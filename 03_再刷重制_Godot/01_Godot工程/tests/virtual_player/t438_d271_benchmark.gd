@@ -1248,8 +1248,12 @@ static func _hp_audit_digest(logic: XBattleLogic, done: int) -> Dictionary:
 		if int(u.first_turn) <= 1:
 			open += float(u.open_mhp)
 	var cols := {"action": 0.0, "in_budget": 0.0, "out_budget": 0.0, "boss_heal": 0.0, "other": 0.0}
+	var other_by := {}  # other 栏按 key（untracked:阶段、刷新夹血等）合计，不是 0 就查
 	for r in sm.rows:
 		cols[str(r.col)] = float(cols[str(r.col)]) + float(r.loss)
+		if str(r.col) == "other":
+			var ok := "%s@e%d" % [r.key, int(r.enemy)]
+			other_by[ok] = float(other_by.get(ok, 0.0)) + float(r.loss)
 	var ent := XTianqiHpAudit.entries(sm, done)
 	var known := 0.0
 	var num := 0.0
@@ -1267,7 +1271,7 @@ static func _hp_audit_digest(logic: XBattleLogic, done: int) -> Dictionary:
 	var g := AT.gate(known, pend, maxf(1.0, open))
 	var an := AT.anchor(num, known)
 	return {"open_anchor": open, "units": sm.units, "cols": cols, "recon_n": sm.recon.size(), "recon_bad": sm.recon_bad, "other_abs": sm.other_abs,
-		"d273_n": sm.d273.size(), "d273_bad": sm.d273_bad, "entries": ent, "known_phi": known, "const_num": num,
+		"d273_n": sm.d273.size(), "d273_bad": sm.d273_bad, "entries": ent, "other_by": other_by, "known_phi": known, "const_num": num,
 		"gate": g, "anchor_const_only": an}
 
 

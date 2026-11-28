@@ -1251,6 +1251,15 @@ func _tianqi_enter(h: XActor) -> void:
 
 ## 回合开始（YEP startTurn）：回合数 +1、冷却 -1、排顺序。
 func start_turn() -> void:
+	if not end_turn_audit:
+		_start_turn_body()
+		return
+	_hp_aud().sync(self, "before_turn_start")  # T538：回合开始效果（回合初持续伤害、异化等）单记一步
+	_start_turn_body()
+	hp_audit.step(self, "turn_start", [], -1, -1, "out_budget")
+
+
+func _start_turn_body() -> void:
 	XTianqiWeakAffix.turn_begin(self)  # 天启篇弱者专属词条：自然回合开始，每回合次数清零（多动、强制行动、追加不清）
 	XStateEffects.battle_turn = turn + 1
 	XGuyu.start_turn(turn + 1)  # 谷雨 startTurn 包装（最外层）：原 startTurn 期间 round＝turnCount＋1
@@ -1795,6 +1804,15 @@ var _drain_rounds := 0
 
 
 func _drive_events() -> Array:
+	if not end_turn_audit:
+		return _drive_events_body()
+	_hp_aud().sync(self, "before_event")  # T538：敌群事件里改的血（化形回满、事件扣血）单记 event 一步，不落进 other
+	var out := _drive_events_body()
+	hp_audit.step(self, "event", out, 0, -1, "out_budget")
+	return out
+
+
+func _drive_events_body() -> Array:
 	var logs := []
 	var pages: Array = XDB.rec("Troops", troop_id).get("pages", [])
 	while not _check.is_empty():
