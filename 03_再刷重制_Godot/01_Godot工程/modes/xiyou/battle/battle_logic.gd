@@ -148,6 +148,7 @@ func setup(troop: int, s: XState, random_context: XBattleRandom = null) -> void:
 	XShieldLedger.setup(self)  # 护盾账本 startBattle 包装：清空、开始记账
 	s.sync_difficulty_on_battle()
 	XVegetaTune.battle_setup(s)  # 贝吉特优化调整：自我极意功层数每场清零
+	XXiyouNerf.battle_setup(s)  # T624 西游档五河琴里火力值（变量 1510）每场清零（开关 XXiyouNerf.FIRE_RESET）
 	random = random_context if random_context != null else XTianqiRandom.battle_random(s, troop)  # 天启篇档按战斗键钉住布阵与结算（R3）；西游档同 reserve_battle_random
 	replay_runtime_start = s.runtime_random_snapshot()
 	replay_battle_start = random.snapshot()
