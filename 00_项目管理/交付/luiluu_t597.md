@@ -43,6 +43,12 @@
 
 另加（稿第十四节 J1 行余下几条）：`marks_need_6`／`marks_to_nong`（洗痕满 6 改浓、清零、同名不换）、`one_commit`（n／扣款／待选／洗痕同一次提交）、`off`／`on_again`（开关往返，关时锁解除、字段留着；开回来原样）、`xiyou_off`、`copy_strips`、`move_to`、`coef_table`（4.1 表 138／172／234／300）、`amp_nong`（9.2 例随击蚀纹浓 56）、`slot1_pool`。
 
+## 优化登记草稿
+
+| 编号 | 位置 | 原版行为 | 优化 | 理由 | 恢复方法 | 执行者 | 状态 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| O-待定 | `modes/xiyou/core/tianqi_jinran.gd` `XTianqiJinran.ENABLED` | 启封没有法宝浸染，专属法宝拿不全（稿第二节） | 法宝浸染规则核心（本命、品阶、异化残留、二选一、洗一条）；J1 只有规则，**默认关**，J2 接线、J8 标定后再开 | 事项 96 设计稿 v0.5 定稿（Kyo 11-28） | `XTianqiJinran.ENABLED = false`（现即默认） | cc | 保留 |
+
 ## 交接板
 
 - 下一步：J2 接线（`ensure_bound` 四个调用点、本命表、`fabao_param` 取 `coef_pct`、`XFabaoFeed.reason` 与卖／丢调 `is_benming`、`after_load` 迁移、把 `jinran` 加进 `XTianqiSave.WIRED`）；J4 建异源物品后把号填进 `jinran.json` 的 `material_item`。
