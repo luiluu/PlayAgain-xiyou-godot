@@ -2,7 +2,7 @@
 
 - 车道／工作者：T598 法宝浸染 J2 接线（cc，claude-opus-5-5＋medium，P8）
 - 依赖：叠在 J1（luiluu/t597 `c7b844ab0`，规则核心 `971f0731e`）上；J1 还在等小o 换家核，**总装先合 t597 再合本分支**；J1 核出 P1 时本单一起改。
-- 状态：云端选测待填
+- 状态：可合并
 
 ## 变更记录草稿
 
@@ -47,7 +47,7 @@
 
 - 本机：`并行测试.py tianqi_jinran_bind tianqi_jinran` 2/2 通过（40/40、46/46；日志首行 `XTestMode enabled=false unlocked=false`，专项里把测试模式按关着测）。
 - `语法检查.py` 0 问题；`天启篇数据校验.py` 全部通过；`天启篇存档登记.py` 通过。
-- 云端选测：待填。
+- 云端选测：第一次 46165841693（提交 446c8b1c6）757 场景挂 1 个 `xiyou_tianqi_deck_phys_amp`（`p3_conv_plus_orig_phys` 伤害读成 0，首跑和重跑都挂；本机直跑 7 次都 25/25）。上传时提示「上次 --补齐 没刷新」，跑 `新建工作树.sh --补齐` 按本分支重跑转换器后快照变了（4aded69a0→6a8b6fc43），重推第二次 **46168469231（提交 dc5bba705）757 场景、16 片全过**。我猜是合 main 后转换产物旧了，没再细查。
 
 ## 没做／偏离
 
@@ -72,19 +72,20 @@
 
 ## 动了的共用函数和开关
 
-| 函数／开关 | 调用方（grep） | 逐处结论 |
+| 函数／开关 | 调用方 N 处（交付自检粗数，含同名别类） | 逐处结论 |
 | --- | --- | --- |
-| `XState.add_actor` 末尾 | 全工程入队（`git grep -n 'add_actor(' -- '*.gd'`） | 只在这次新入队且入成了才调 `after_join`，开关关／西游档直接返回 |
-| `XTianqi.on_join`、`wear_left` 末尾 | `on_join` 由 `_add_actor` 调；`wear_left` 由 `take_draw` 等入队后调 | 末尾各加一行；`wear_left` 的提前 return 改 if 块，等价 |
-| `XTianqiGear.fabao_param` | `actor.gd` `magic_param` 1 处 | 只在开关开且件上有 `jinran` 时改系数 |
-| `XFabaoFeed.reason` | 预览和实际喂入 | 多一条拦截，开关关恒不拦 |
-| `XItemMarks.can_sell`／`sell`／`sellable_gear`、`XSafeSell.reason` | 商店、一键出售、挂机卖出、安全出售 | 同上 |
-| `XTianqiSave.WIRED`／`after_load`／`_fill` | 门面读档 | `jinran` 进 WIRED，读档补默认；`after_load` 开关关不动 |
+| `XState.add_actor` 末尾 | 586 处（`git grep -n 'add_actor(' -- '*.gd'`，多数是测试） | 只在这次新入队且入成了才调 `after_join`，开关关／西游档直接返回 |
+| `XTianqi.on_join`、`wear_left` 末尾 | 各 3 处（`_add_actor`；`take_draw` 等入队后） | 末尾各加一行；`wear_left` 的提前 return 改 if 块，等价 |
+| `XTianqiGear.fabao_param` | 13 处（游戏里只有 `actor.gd` `magic_param` 1 处，其余测试） | 只在开关开且件上有 `jinran` 时改系数 |
+| `XFabaoFeed.reason`（56 处，与 `XSafeSell.reason` 同名合计） | 预览和实际喂入 | 多一条拦截，开关关恒不拦 |
+| `XItemMarks.can_sell` 18／`sell` 17／`sellable_gear` 11、`XSafeSell.reason` | 商店、一键出售、挂机卖出、安全出售 | 同上 |
+| `XTianqiSave.WIRED`／`after_load` 39／`_fill` 12 | 门面读档、新开档 | `jinran` 进 WIRED，读档补默认；`after_load` 开关关不动 |
 
 ## 本分支提交
 
 - 42395709f WIP: T598 J2 接线（前一会话中断现场）
 - a326fd5b7 合并 github/main
 - 446c8b1c6 T598 法宝浸染 J2 接线（含专项 .uid）
+- dc5bba705 交付单
 
-可合并（待云端选测结果）
+可合并
