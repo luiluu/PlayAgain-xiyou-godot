@@ -190,7 +190,7 @@ func _elem_lock(logic, e, n: int) -> Dictionary:
 func regen_pre(logic, b) -> Dictionary:
 	_unit(logic, b)
 	var parts: Dictionary = b.regen_audit_parts(XAlienBattle.prayer_regen_block(b)) if b.has_method("regen_audit_parts") else {}
-	return {"parts": parts, "mhp": float(b.mhp), "hp": float(b.hp), "shield": float(b.shield) + XShieldLedger.total(b),
+	return {"parts": parts, "mhp": float(b.mhp), "hp": float(b.hp), "shield": XShieldLedger.total(b),
 		"ledger": b.has_meta(XTianqiCombat.META_DOT_USED), "used": XTianqiCombat.dot_budget_used(b)}
 
 
@@ -204,16 +204,21 @@ func regen_post(logic, b, pre: Dictionary, logs: Array, from: int) -> void:
 		var l = logs[i]
 		if l is Dictionary and l.get("target") == b and str(l.get("type", "")) == "regen" and not l.has("state"):
 			shown += -float(l.get("hp", 0.0))  # 正＝回
-	var diag := regen_diag(pre, -net, shown, float(b.shield) + XShieldLedger.total(b))
-	var extra := {"diag": diag, "step": "regen"}
-	if net > 0.0:
-		_row(logic, b, "in_budget", "regen", net, FOLLOW, extra)
-	elif net < 0.0:
-		_row(logic, b, "boss_heal", "regen", net, FOLLOW, extra)
-	else:
-		_row(logic, b, "in_budget", "regen", 0.0, FOLLOW, extra)
-		_row(logic, b, "boss_heal", "regen", 0.0, FOLLOW, {"step": "regen"})
+	var diag := regen_diag(pre, -net, shown, XShieldLedger.total(b))
+	var first := true
+	for c in regen_cols(net):
+		_row(logic, b, c[0], "regen", c[1], FOLLOW, {"diag": diag, "step": "regen"} if first else {"step": "regen"})
+		first = false
 	_check_d273(logic, b, pre, net)
+
+
+## 再生净写回入栏（配套第四节）：净掉血进预算内，净回血进首领回的血，是 0 两栏都记 0。net：掉为正
+static func regen_cols(net: float) -> Array:
+	if net > 0.0:
+		return [["in_budget", net]]
+	if net < 0.0:
+		return [["boss_heal", net]]
+	return [["in_budget", 0.0], ["boss_heal", 0.0]]
 
 
 ## 再生诊断列（纯函数，五个用例直接喂它）。pre：regen_pre 的结果；actual：实际净变动（正＝回）；shown：弹字合计（正＝回）；shield_after：之后的护盾
