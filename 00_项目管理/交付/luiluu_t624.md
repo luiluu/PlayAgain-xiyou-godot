@@ -105,12 +105,13 @@
 
 | 函数／开关 | 调用方 N 处（附 grep 命令） | 逐处结论 |
 | --- | --- | --- |
-| `XBattleLogic.setup` 加一行 `XXiyouNerf.battle_setup(s)` | 新增调用 1 处（`git grep -n 'XXiyouNerf.battle_setup' -- '*.gd'`） | 只在西游档、ENABLED 与 FIRE_RESET 都开时把变量 1510 置 0 并收回 4 个技能、2 个状态；天启篇直接返回 |
-| `XXiyouNerf.sync_gear_item` 改成多版本来源 | 调用方 3 处（`git grep -nE 'sync_gear_item' -- '*.gd'`：after_load、sync_gear_for_state、测试） | 按专属技能伤认来源版本再整套替换；原版→T624、T465→T624、T624→原版都有专项 |
+| `XBattleLogic.setup` 加一行 `XXiyouNerf.battle_setup(s)`（自检粗数 setup 1313 处是同名函数，真调用 `XBattleLogic.new()…setup` 与本改动无关：只在函数体里加一行，签名不变） | 新增调用 1 处（`git grep -n 'XXiyouNerf.battle_setup' -- '*.gd'`） | 只在西游档、ENABLED 与 FIRE_RESET 都开时把变量 1510 置 0 并收回 4 个技能、2 个状态；天启篇直接返回 |
+| `XXiyouNerf.sync_gear_item` 改成多版本来源（签名不变；`_patch_kotori_skill`、`_patch_kotori_wpn87`、`_walk_kotori_ast` 是本文件私有，调用都在 xiyou_nerf.gd 内，已随改） | 自检粗数 6 处，实际调用方（`git grep -nE 'sync_gear_item' -- '*.gd'`：after_load、sync_gear_for_state、测试） | 按专属技能伤认来源版本再整套替换；原版→T624、T465→T624、T624→原版都有专项 |
 | `XXiyouNerf.KOTORI_WPN_EL_AMP` 等三个常量删掉，换成 `wpn87_values()` | 原调用 1 处（`tests/xiyou_tianqi_deck_phys_amp.gd`），已改 | 该专项 25/25 |
 
 ## 本分支提交
 
 - dc4814920 T624 代码与专项
 - 7bc1ec912 交付单草稿
-- （本提交）交付单补云端结果、标可合并
+- d14cdd9f8 交付单补云端结果、标可合并
+- （本提交）补专项 .gd.uid、逐处结论
