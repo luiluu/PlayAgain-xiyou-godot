@@ -159,6 +159,8 @@ static func _grown(e: Dictionary, b: Dictionary) -> bool:
 static func reason(s: XState, e: Dictionary) -> String:
 	if str(e.get("name", "")).contains(XItemMarks.LOCK):
 		return "锁定"
+	if XTianqiJinran.is_benming(s, e):
+		return "本命"  # 法宝浸染本命锁（T598 J2）：一键出售、挂机卖出、多选都留下
 	var b := template(e)
 	if b.is_empty():
 		return "装备来源待确认"

@@ -658,6 +658,7 @@ static func on_join(s: XState, id: int) -> bool:
 		_unworn.erase(id)
 	else:
 		_unworn[id] = left
+	XTianqiJinran.bind_later(s)  # 法宝浸染（T598 J2）：模块 recruit() 发完货、换完装，这时才绑本命
 	return handled
 
 
@@ -665,10 +666,10 @@ static func on_join(s: XState, id: int) -> bool:
 static func wear_left(s: XState, id: int) -> void:
 	var left: Array = _unworn.get(id, [])
 	_unworn.erase(id)
-	if left.is_empty() or not s.party.has(id):
-		return
-	var items := left.filter(func(e): return s.gear.any(func(g): return is_same(g, e)))
-	_wear_items(s, s.actor(id), items)
+	if not left.is_empty() and s.party.has(id):
+		var items := left.filter(func(e): return s.gear.any(func(g): return is_same(g, e)))
+		_wear_items(s, s.actor(id), items)
+	XTianqiJinran.retry_wear(s, id)  # 法宝浸染（T598 J2）：入队时穿不上的本命按 bound 实例号再试
 
 
 static func _module_recruit(s: XState, id: int) -> void:

@@ -184,12 +184,15 @@ static func draws_gold(rec: Dictionary) -> bool:
 ## installAlienationRuntime：异化装备不能在商店出售（Window_ShopSell.isEnabled）；installAlienationAdvanced 90：吞器占用的供体也不能
 static func can_sell(rec: Dictionary) -> bool:
 	return not rec.is_empty() and (int(rec.get("price", 0)) > 0 or has_sell_rewards(rec)) and XAlienation.mark(rec).is_empty() and not XFestRing.is_ring(rec) \
-		and not (XState.current != null and XAlienation.reserved(XState.current, rec))
+		and not (XState.current != null and XAlienation.reserved(XState.current, rec)) \
+		and not (XState.current != null and XTianqiJinran.is_benming(XState.current, rec))  # 法宝浸染本命锁（T598 J2，开关关着＝不锁）
 
 
 ## Scene_Shop.doSell(number)／XdRsData.hangUp.doSell：金币 sellingPrice×数量，报酬变量与物品各加 值×数量，再失去物品。
 ## 物品按 ID 减数量；装备移除该实例（身上的不经过这里）。
 static func sell(s: XState, rec: Dictionary, number := 1) -> void:
+	if XTianqiJinran.is_benming(s, rec):
+		return  # 法宝浸染本命锁（T598 J2）：兜底，哪条出售路漏查都卖不掉、也不给钱
 	s.gain_gold(selling_price(rec) * number)
 	var r := sell_rewards(rec)
 	for v in r.vars:
@@ -819,6 +822,7 @@ static func sellable_gear(s: XState, legacy: Array, onekey := false) -> Array:
 		var q := str(e.get("meta", {}).get("quality", "")).strip_edges()
 		# 异化装备跳过：原版挂机卖出（XdRsData.hangUp.doSell）挡了；一键出售原版没挡，这里一并跳过（O-081）
 		if q.is_valid_int() and legacy.has(int(q)) and not is_locked(s, e) and XAlienation.mark(e).is_empty() and not XFestRing.is_ring(e) \
+				and not XTianqiJinran.is_benming(s, e) \
 				and (onekey and not XAlienation.o_reserved_onekey or not XAlienation.reserved(s, e)):
 			out.append(e)
 	XAlienation.end_batch()
