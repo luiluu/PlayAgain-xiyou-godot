@@ -247,7 +247,7 @@ func _check_t465_table_pure_and_kotori() -> void:
 	# 2. 五河琴里 10055~10058 公式与卡面同步（v[1510]=0 与 500 实算验证）
 	for sid in [10055, 10056, 10057, 10058]:
 		var sk := XDB.rec("Skills", sid)
-		var atk_c := 30.0 if sid in [10055, 10058] else 300.0
+		var atk_c := 30.0 if sid in [10055, 10058] else (float(XXiyouNerf.KOTORI_JUHE_ATK) if sid == 10056 else 300.0)  # T624 聚合炮攻击系数
 		var vars0 := []
 		vars0.resize(1600)
 		vars0.fill(0)
@@ -258,22 +258,24 @@ func _check_t465_table_pure_and_kotori() -> void:
 		var lv_f := 1.0 + float(k.level) * 0.25
 		var m_f := 1.0 + float(XSkillMastery.level(k, sid))
 		var want0 := (5000.0 + float(k.atk) * atk_c) * 1.0 * m_f * lv_f
-		var want500 := (5000.0 + float(k.atk) * atk_c) * (1.0 + 500.0 * 2.0) * m_f * lv_f
+		var n := float(XXiyouNerf.fire_n(sid))  # T624 改法 A：火力项 1+火力值/100*N
+		var want500 := (5000.0 + float(k.atk) * atk_c) * (1.0 + 5.0 * n) * m_f * lv_f
 		check("t465.kotori_sk_%d" % sid,
 			absf(v0 - want0) < 1.0 and absf(v500 - want500) < 10.0
-			and str(sk.note).contains("[5000+") and str(sk.note).contains("火力值*2]"),
+			and str(sk.note).contains("[5000+") and str(sk.note).contains("[1+" + XXiyouNerf.fire_card(sid)),
 			[v0, want0, v500, want500])
 
 	# 3. 琴里专武 WPN 87 数值与卡面同步（注意 XTextFix 已把「最终伤害」规范为「伤害」）
 	var w87 := XDB.rec("Weapons", 87)
+	var wv := XXiyouNerf.wpn87_values()  # T624 重配后取当前生效值
 	check("t465.kotori_wpn87_data_and_text",
-		is_equal_approx(float(w87.yep.elementAmplify["1"]), 2.0)
-		and is_equal_approx(float(w87.yep.elementAmplify["2"]), 2.0)
-		and str(w87.meta.get("passiveHarmRi", "")) == "150"
-		and str(w87.meta.get("SkillPass10055", "")).strip_edges() == "200%"
-		and (str(w87.note).contains("神兵(伤害+150%)") or str(w87.note).contains("神兵(最终伤害+150%)"))
-		and str(w87.note).contains("火焰/物理伤害+200%")
-		and str(w87.note).contains("专属技能伤害+200%"),
+		is_equal_approx(float(w87.yep.elementAmplify["1"]), float(wv.el1) / 100.0)
+		and is_equal_approx(float(w87.yep.elementAmplify["2"]), float(wv.el2) / 100.0)
+		and str(w87.meta.get("passiveHarmRi", "")) == str(wv.hm)
+		and str(w87.meta.get("SkillPass10055", "")).strip_edges() == "%d%%" % int(wv.sp)
+		and (str(w87.note).contains("神兵(伤害+%d%%)" % int(wv.hm)) or str(w87.note).contains("神兵(最终伤害+%d%%)" % int(wv.hm)))
+		and str(w87.note).contains(XXiyouNerf._el_text(wv))
+		and str(w87.note).contains("专属技能伤害+%d%%" % int(wv.sp)),
 		[w87.yep, w87.meta.get("passiveHarmRi"), w87.meta.get("SkillPass10055"), w87.note])
 
 
@@ -305,7 +307,7 @@ func _check_t465_wpn87_save_sync() -> void:
 	XXiyouNerf.ENABLED = true
 	XXiyouNerf.clear_cache()
 	check("t465.wpn87_save_roundtrip_preserves_orb",
-		absf(e1_nerf - (2.0 + orb_delta)) < 0.001
+		absf(e1_nerf - (float(XXiyouNerf.wpn87_values().el1) / 100.0 + orb_delta)) < 0.001
 		and absf(e1_back - (12.0 + orb_delta)) < 0.001
 		and (str(w_nerf.note).contains("神兵(伤害+150%)") or str(w_nerf.note).contains("神兵(最终伤害+150%)"))
 		and (str(w_back.note).contains("神兵(伤害+600%)") or str(w_back.note).contains("神兵(最终伤害+600%)")),
@@ -332,10 +334,10 @@ func _check_t465_wpn87_runeword_save_sync() -> void:
 	var expected := old_meta.duplicate(true)
 	expected["passiveHarmRi"] = " " + str(230.0)
 	for id in XXiyouNerf.KOTORI_SKILLS:
-		expected["SkillPass%d" % id] = " 200%"
+		expected["SkillPass%d" % id] = " %d%%" % int(XXiyouNerf.wpn87_values().sp)
 	check("t465.wpn87_runeword_preserves_meta",
 		w.runewords == [int(recipe.id)] and float(old_meta.get("passiveHarmRi", 0)) == 680.0
-		and w_nerf.meta == expected and is_equal_approx(float(w_nerf.yep.elementAmplify["1"]), 2.5)
+		and w_nerf.meta == expected and is_equal_approx(float(w_nerf.yep.elementAmplify["1"]), float(XXiyouNerf.wpn87_values().el1) / 100.0 + 0.5)
 		and not XXiyouNerf.sync_gear_item(w_nerf, true),
 		[w.runewords, old_meta, w_nerf.meta, expected])
 

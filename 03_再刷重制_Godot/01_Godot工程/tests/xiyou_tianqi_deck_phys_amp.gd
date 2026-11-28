@@ -194,7 +194,7 @@ func _run() -> void:
 	_check("west_unchanged", JSON.stringify(r_w) == JSON.stringify(r_w_old) and absf(float(r_w[1]) - 1.0) < 1e-6, [r_w, r_w_old])
 	# 西游档下 T451 全部新视图与扩展 passiveELUP 恒不生效
 	var w87_west := XGear.template("weapon", 87)
-	var w87_want := float(XXiyouNerf.KOTORI_WPN_EL_AMP) / 100.0 if XXiyouNerf.ENABLED else 12.0  # T465：西游档琴里专武 87 已下调至 +200%
+	var w87_want := float(XXiyouNerf.wpn87_values().el1) / 100.0 if XXiyouNerf.ENABLED else 12.0  # T465／T624：西游档琴里专武 87 物/火增幅取当前生效值
 	var w1826_west := XGear.template("weapon", 1826)
 	var a4535_west := XGear.template("armor", 4535)
 	_check("west_t451_views_noop",
