@@ -171,6 +171,7 @@ const TROOP175 := [559, 560, 561, 562, 563, 564, 565, 566, 567, 568]
 
 
 func _run() -> void:
+	XAbyssMerchant.EXTRA_ROUTES = false   # 原版流程：175 首领不出商人；T621 补的商人（当场打开）由 xiyou_t621_merchant 核
 	XSave.dir_override = "user://test_xiyou_floor_reach173"
 	XConfig.path_override = XSave.dir().path_join("options.json")
 	XMessageBox.auto = true
@@ -288,6 +289,7 @@ func _finish() -> void:
 	DirAccess.remove_absolute(XSave.dir().path_join("options.json"))
 	DirAccess.remove_absolute(XSave.dir())
 	print("战斗：", JSON.stringify(battles))
+	XAbyssMerchant.EXTRA_ROUTES = true
 	var passed := results.filter(func(r): return r.passed).size()
 	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": results.size()}))
 	get_tree().quit.call_deferred(0 if passed == results.size() else 1)
