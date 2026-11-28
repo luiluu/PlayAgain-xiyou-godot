@@ -59,18 +59,18 @@ func _signed(logic, e, col: String, key: String, loss: float, tag: String, extra
 
 
 ## 进任何一步之前：哪只敌人的血和上次记到的不一样，差额记 other（untracked）
-func sync(logic) -> void:
+func sync(logic, where := "") -> void:
 	for e in logic.enemies:
 		var u := _unit(logic, e)
 		var d := float(u.last_hp) - float(e.hp)
 		if d != 0.0:
-			_row(logic, e, "other", "untracked", d, PENDING)
+			_row(logic, e, "other", "untracked:" + where if where != "" else "untracked", d, PENDING)
 		u.last_hp = float(e.hp)
 
 
 func begin_act(logic, user, skill) -> void:
 	if _act_depth == 0:
-		sync(logic)
+		sync(logic, "before_act")  # 上一次记账之后、这一次行动之前：敌群事件、回合开始效果等
 		_act_info = {"user": user, "skill": skill}
 	_act_depth += 1
 
@@ -93,7 +93,9 @@ func end_act(logic, logs: Array) -> void:
 		if loss == 0.0:
 			continue
 		var side := "actor" if user is XActor else "enemy"
-		_signed(logic, e, "action", "skill:%d" % sid, loss, action_tag(sk, user, loss), {"side": side, "popup": float(popup.get(e, 0.0))})
+		var pp := float(popup.get(e, 0.0))
+		var br := "dead" if e.is_dead() else ("overflow" if loss > 0.0 and pp > loss + 0.5 else "plain")  # 三档配对用的分支：打死、弹字比实扣大（护盾、溢出）、普通
+		_signed(logic, e, "action", "skill:%d" % sid, loss, action_tag(sk, user, loss), {"side": side, "popup": pp, "branch": br})
 
 
 static func _skill_dict(user, skill) -> Dictionary:
@@ -152,6 +154,7 @@ func step(logic, key: String, logs: Array = [], from := -1, elem_from := -1, def
 					elem_seen[e] = n + 1
 					var lk := _elem_lock(logic, e, n)
 					extra.merge(lk, true)
+					extra["branch"] = "capped" if bool(lk.get("capped", false)) else "free"
 					_row(logic, e, "out_budget", "elem:" + str(lk.get("elem_key", "dot")), loss, FOLLOW if bool(lk.get("capped", false)) else CONST, extra)
 			else:
 				_signed(logic, e, default_col, key, loss, PENDING, extra)
@@ -205,9 +208,10 @@ func regen_post(logic, b, pre: Dictionary, logs: Array, from: int) -> void:
 		if l is Dictionary and l.get("target") == b and str(l.get("type", "")) == "regen" and not l.has("state"):
 			shown += -float(l.get("hp", 0.0))  # 正＝回
 	var diag := regen_diag(pre, -net, shown, XShieldLedger.total(b))
+	var br := "capped" if float(diag.cap_clipped) > 0.5 else "free"
 	var first := true
 	for c in regen_cols(net):
-		_row(logic, b, c[0], "regen", c[1], FOLLOW, {"diag": diag, "step": "regen"} if first else {"step": "regen"})
+		_row(logic, b, c[0], "regen", c[1], FOLLOW, {"diag": diag, "step": "regen", "branch": br} if first else {"step": "regen", "branch": br})
 		first = false
 	_check_d273(logic, b, pre, net)
 
@@ -269,7 +273,7 @@ func _check_d273(logic, b, pre: Dictionary, net: float) -> void:
 
 ## 回合末收尾：逐只对总账
 func close_turn(logic) -> void:
-	sync(logic)
+	sync(logic, "close")
 	for e in units:
 		var u: Dictionary = units[e]
 		var sums := {"action": 0.0, "in_budget": 0.0, "out_budget": 0.0, "boss_heal": 0.0, "other": 0.0}
@@ -312,7 +316,9 @@ static func entries(sum: Dictionary, turns: int) -> Array:
 			continue
 		var k := "%s|%s|%s" % [r.col, r.key, r.tag]
 		if not acc.has(k):
-			acc[k] = {"col": r.col, "key": r.key, "tag": r.tag, "loss": 0.0, "n": 0}
+			acc[k] = {"col": r.col, "key": r.key, "tag": r.tag, "loss": 0.0, "n": 0, "branch": str(r.get("branch", ""))}
+		elif str(acc[k].branch) != str(r.get("branch", "")):
+			acc[k].branch = "mixed"  # 同一入口这一场走过不止一支：三档拆的时候整入口只和同样 mixed 的配
 		acc[k].loss = float(acc[k].loss) + float(r.loss)
 		acc[k].n = int(acc[k].n) + 1
 	return acc.values()

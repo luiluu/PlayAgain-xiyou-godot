@@ -266,9 +266,13 @@ func param_base(i: int) -> float:
 ## 正式版 Vitsuno_Difficulty 在 Game_Enemy.paramRate 里乘难度倍率：(基础＋加值)×((特性比率×难度倍率)×强化率)＋状态固定值。
 ## 乘法次序照 JS，倍率不预乘进基础值：预乘时 10250×1.4 得 14349.999999999998，再×1.25＋1500 为 19437.499999999996，
 ## 四舍五入少 1（二十七层多宝 463 攻击 19438，敌群事件参照）。战斗中经 krz 能力值缓存（见 XBattler.param_cells）。
+## T538：三档试测的开场血倍率（量数工具用，只在 tests/virtual_player 里改、跑完改回；1.0＝不动，正常游戏恒为 1.0）
+static var measure_hp_mult := 1.0
+
 func param(i: int) -> float:
 	if i == 0:
-		return XTianqiBase.scale_enemy_mhp(_param_raw(i))  # T501 R2：天启篇敌人最大生命统一 ×enemy_hp_pct%（西游档 100 原样）
+		var v := XTianqiBase.scale_enemy_mhp(_param_raw(i))  # T501 R2：天启篇敌人最大生命统一 ×enemy_hp_pct%（西游档 100 原样）
+		return v if measure_hp_mult == 1.0 else roundf(v * measure_hp_mult)
 	return _param_raw(i)
 
 

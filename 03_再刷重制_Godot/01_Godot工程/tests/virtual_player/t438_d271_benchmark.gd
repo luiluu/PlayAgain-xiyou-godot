@@ -4,7 +4,9 @@ extends Node
 ##   03_再刷重制_Godot/07_开发环境/godot --headless --audio-driver Dummy --path 03_再刷重制_Godot/01_Godot工程 \
 ##     -s res://tests/test_main_loop.gd res://tests/virtual_player/t438_d271_benchmark.tscn -- \
 ##     [--templates=A,B,C,D] [--floors=31-36] [--lines=war,famine,death,plague] [--teams=4] [--seeds=1,2] \
-##     [--artifact=none|mid|cap|hh_mid|hh_cap|crown_mid|crown_cap] [--max-turns=50] [--force-diff=] [--out=<json>] [--verbose]
+##     [--artifact=none|mid|cap|hh_mid|hh_cap|crown_mid|crown_cap] [--max-turns=50] [--force-diff=] [--out=<json>] [--verbose] [--hp-audit]
+## T538：--hp-audit 开 XBattleLogic.end_turn_audit，每场结果多一栏 hp_audit（四栏逐只记账的整场摘要、对账、D273、按入口合计、50% 线与初始锚）；
+##   1～30 层（--floors 给 ≤30 的层）读 XGuardianRework.TROOPS 的守层者敌群（只做记账冒烟，不是进度标尺口径）
 ##
 ## 4 套 D271 标准测算模板（严格按装备需求等级 req_level ＋ 品质区分同层毕业装，严禁低级不朽混充毕业装）：
 ## - A（艰险 jianxian）：顺推混搭对照（对标 T432 均 req_level ≈ 58，无七印神话、随机常规词条、2强2弱合理职责阵容）
@@ -41,6 +43,9 @@ var force_diff := ""
 var artifact_mode := "none"
 var out_path := ""
 var verbose := false
+var hp_audit := false  # T538
+var hp_trial := false  # T538：三档试测（带 --hp-audit 才有意义）
+var _audit_turns := -1  # T538：试测那几档只数量的那一场打了的回合（不改 _fight_floor 签名，子类 t533／t534 覆写它）
 
 static var _db_cache := {}
 static var _pick_cache := {}
@@ -79,6 +84,11 @@ func _ready() -> void:
 			out_path = a.substr(6)
 		elif a == "--verbose":
 			verbose = true
+		elif a == "--hp-audit":
+			hp_audit = true
+		elif a == "--hp-trial":
+			hp_audit = true
+			hp_trial = true
 	_run.call_deferred()
 
 
@@ -159,6 +169,8 @@ func _run() -> void:
 						if si == 0:
 							gear_samples.append(built.gear_stats)
 						var rec := _fight_floor(built.state, fi, ln, build_seed)
+						if hp_trial:
+							rec["hp_trial"] = _hp_trial(func(): return _build_state(str(tpl), diff, tinfo, fi, lv, ln, build_seed).state, fi, ln, build_seed, rec)
 						var tf1 := Time.get_ticks_msec()
 						if verbose:
 							print("  [TIME] f=%d build=%dms fight=%dms ehp=%d eleft=%.1f%%" % [fi, tb1 - tb0, tf1 - tb1, int(rec.enemy_hp0), float(rec.enemy_hp_left_pct) * 100.0])
@@ -197,6 +209,8 @@ func _run() -> void:
 							if ln == str(lines[0]) and si == 0:
 								gear_samples.append(built.gear_stats)
 							var rec := _fight_floor(built.state, fi, ln, build_seed)
+							if hp_trial:
+								rec["hp_trial"] = _hp_trial(func(): return _build_state(str(tpl), diff, tinfo, fi, lv, ln, build_seed).state, fi, ln, build_seed, rec)
 							rec["team_idx"] = ti
 							rec["team"] = tinfo.field
 							rec["helper"] = int(tinfo.helper)
@@ -1131,7 +1145,7 @@ func _fight_floor(s: XState, f: int, ln: String, sd: int) -> Dictionary:
 	var troop := 0
 	var run_events := f <= 34
 	if f <= 33:
-		troop = int(GUARDIAN[f])
+		troop = int(GUARDIAN[f]) if GUARDIAN.has(f) else int(XGuardianRework.TROOPS[f])  # T538：≤30 层守层者（记账冒烟用）
 	elif f == 34:
 		XTianqiSummit.prepare_hongjun(s)
 		troop = int(XTianqiSummit.data().hongjun.troop)
@@ -1149,6 +1163,7 @@ func _fight_floor(s: XState, f: int, ln: String, sd: int) -> Dictionary:
 	var logic := VPLogic.new()
 	logic.setup(troop, s, XBattleRandom.create(str(s.random_master)))
 	logic.auto = true
+	logic.end_turn_audit = hp_audit  # T538：四栏逐只记账（默认关）
 	if run_events:
 		_drain(logic, logic.troop_events())
 
@@ -1202,8 +1217,10 @@ func _fight_floor(s: XState, f: int, ln: String, sd: int) -> Dictionary:
 		if e.is_alive():
 			enemy_hp_left += maxf(0.0, float(e.hp))
 	var alien := _alien_desc(logic)
+	var audit := _hp_audit_digest(logic, done if _audit_turns < 0 else _audit_turns) if hp_audit and logic.hp_audit != null else {}
 	logic.end_battle(0 if won else 2)
 	return {
+		"hp_audit": audit,
 		"won": won,
 		"lost": lost,
 		"timeout": timeout,
@@ -1218,6 +1235,114 @@ func _fight_floor(s: XState, f: int, ln: String, sd: int) -> Dictionary:
 		"party_hp0": roundi(party_hp0),
 		"alien": alien,
 	}
+
+
+## T538：整场记账摘要。开场锚 ＝ 第一回合就在场的敌人开场最大生命合计；按入口合计只数打了的回合；
+## 50% 线：跟着变的净比例 ＝ Σ 跟着变的净掉血 ÷ 开场锚，待测入口全部交 gate（没拆开 → 50% 待判）；初始锚用 Σ 不跟着变的净掉血 ÷（1 − 跟着变的比例）。
+## 这是「量的那一场」那一档；三档试测要另把开场血换两档重打同一场（T450 接）。
+static func _hp_audit_digest(logic: XBattleLogic, done: int) -> Dictionary:
+	const AT := preload("res://tests/virtual_player/t538_anchor_tools.gd")
+	var sm: Dictionary = logic.hp_audit.summary()
+	var open := 0.0
+	for u in sm.units:
+		if int(u.first_turn) <= 1:
+			open += float(u.open_mhp)
+	var cols := {"action": 0.0, "in_budget": 0.0, "out_budget": 0.0, "boss_heal": 0.0, "other": 0.0}
+	for r in sm.rows:
+		cols[str(r.col)] = float(cols[str(r.col)]) + float(r.loss)
+	var ent := XTianqiHpAudit.entries(sm, done)
+	var known := 0.0
+	var num := 0.0
+	var pend := []
+	for e in ent:
+		var loss := float(e.loss)
+		match str(e.tag):
+			XTianqiHpAudit.FOLLOW:
+				known += loss / maxf(1.0, open)
+			XTianqiHpAudit.CONST:
+				num += loss
+			_:
+				if loss != 0.0:
+					pend.append(AT.pend("扣" if loss > 0.0 else "回", absf(loss), null, false, "%s|%s" % [e.col, e.key]))
+	var g := AT.gate(known, pend, maxf(1.0, open))
+	var an := AT.anchor(num, known)
+	return {"open_anchor": open, "units": sm.units, "cols": cols, "recon_n": sm.recon.size(), "recon_bad": sm.recon_bad, "other_abs": sm.other_abs,
+		"d273_n": sm.d273.size(), "d273_bad": sm.d273_bad, "entries": ent, "known_phi": known, "const_num": num,
+		"gate": g, "anchor_const_only": an}
+
+
+## T538：三档试测（配套第四节「待测的怎么拆」）。量的那一场（base）之外，同一队、同一种子、同一层把敌人开场血换两档重打：
+## 两档血量取「待测全当常数」「待测全当比例」两个敏感度锚（只当试测血量），不够就 ×0.75／×1.25；每个待测入口按目标回合（＝量的那一场打了的回合）
+## 内的合计拆常数和斜率，同一入口同一分支才配对（那一档提前打完的记 short，配不上）；拆开的进 gate／anchor，锚落三档外再打第四档验。
+## 这只是流程冒烟：真实战斗里换了血，打法、死人、随机数消耗都会变，拆不开、不共线是常态，照实记待判。
+func _hp_trial(make_state: Callable, f: int, ln: String, sd: int, base: Dictionary) -> Dictionary:
+	const AT := preload("res://tests/virtual_player/t538_anchor_tools.gd")
+	var a0: Dictionary = base.get("hp_audit", {})
+	if a0.is_empty():
+		return {}
+	var T := int(base.turns)
+	var h0 := float(a0.open_anchor)
+	var pend_net := 0.0
+	for e in a0.entries:
+		if str(e.tag) == XTianqiHpAudit.PENDING:
+			pend_net += float(e.loss)
+	var c1 = AT.anchor(float(a0.const_num) + pend_net, float(a0.known_phi)).anchor
+	var c2 = AT.anchor(float(a0.const_num), float(a0.known_phi) + pend_net / maxf(1.0, h0)).anchor
+	var lv := AT.trial_levels(h0, [c1, c2])
+	var runs := [{"h": h0, "rec": base}]
+	for h in lv:
+		XEnemy.measure_hp_mult = float(h) / maxf(1.0, h0)
+		_audit_turns = T
+		var r := _fight_floor(make_state.call(), f, ln, sd)
+		_audit_turns = -1
+		XEnemy.measure_hp_mult = 1.0
+		runs.append({"h": float(r.get("hp_audit", {}).get("open_anchor", h)), "rec": r})
+	var keys := []
+	for e in a0.entries:
+		if str(e.tag) == XTianqiHpAudit.PENDING and float(e.loss) != 0.0:
+			keys.append(e)
+	var splits := []
+	var pend := []
+	var num := float(a0.const_num)
+	var phi := float(a0.known_phi)
+	for e in keys:
+		var heal := float(e.loss) < 0.0
+		var samples := []
+		for run in runs:
+			var hit := {}
+			for x in (run.rec.get("hp_audit", {}).get("entries", []) as Array):
+				if str(x.col) == str(e.col) and str(x.key) == str(e.key) and str(x.tag) == str(e.tag):
+					hit = x
+			var short := int(run.rec.get("turns", 0)) < T
+			samples.append({"h": float(run.h), "a": absf(float(hit.get("loss", 0.0))), "branch": ("absent" if hit.is_empty() else str(hit.get("branch", ""))) + ("|short" if short else "")})
+		var sp := AT.split(samples, 1e-3)
+		splits.append({"entry": "%s|%s" % [e.col, e.key], "samples": samples, "split": sp})
+		pend.append(AT.pend("回" if heal else "扣", absf(float(e.loss)), float(sp.beta) if sp.ok else null, false, "%s|%s" % [e.col, e.key]))
+		if sp.ok:
+			num += -float(sp.alpha) if heal else float(sp.alpha)
+			phi += -float(sp.beta) if heal else float(sp.beta)
+	var g := AT.gate(float(a0.known_phi), pend, maxf(1.0, h0))
+	var an := AT.anchor(num, phi) if g.verdict != AT.WAIT50 else {"ok": false, "kind": "wait50", "anchor": null}
+	var fourth := {}
+	var levels := [h0] + lv
+	if bool(an.ok) and (float(an.anchor) < float(levels.min()) or float(an.anchor) > float(levels.max())):
+		XEnemy.measure_hp_mult = float(an.anchor) / maxf(1.0, h0)
+		_audit_turns = T
+		var r4 := _fight_floor(make_state.call(), f, ln, sd)
+		_audit_turns = -1
+		XEnemy.measure_hp_mult = 1.0
+		var checks := []
+		for x in splits:
+			if not bool(x.split.ok):
+				continue
+			var m := 0.0
+			for y in (r4.get("hp_audit", {}).get("entries", []) as Array):
+				if "%s|%s" % [y.col, y.key] == str(x.entry):
+					m = absf(float(y.loss))
+			checks.append({"entry": x.entry, "ok": AT.extrap_ok(levels, float(x.split.alpha), float(x.split.beta), float(an.anchor), m, 1e-3), "measured": m})
+		fourth = {"h": float(an.anchor), "checks": checks}
+	return {"levels": levels, "sensitivity": [c1, c2], "entries": splits, "gate": g, "anchor": an, "fourth": fourth,
+		"turns_by_level": runs.map(func(r): return int(r.rec.get("turns", 0)))}
 
 
 static func _drain(logic: XBattleLogic, logs: Array) -> void:

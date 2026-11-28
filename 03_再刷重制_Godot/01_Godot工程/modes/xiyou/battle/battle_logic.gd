@@ -1553,7 +1553,7 @@ func end_turn() -> Array:
 		end_turn_sources.clear()
 		end_turn_states.clear()
 		ahp = _audit_enemy_hp()
-		_hp_aud().sync(self)
+		_hp_aud().sync(self, "before_end_turn")
 	for a in actors:
 		if a is XActor:
 			a.stale_state_ids.clear()  # 回合末 onTurnEnd 标 need_refresh，随后的 refresh 重建特性缓存
