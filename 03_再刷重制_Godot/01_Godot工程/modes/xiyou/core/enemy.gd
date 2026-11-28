@@ -351,6 +351,32 @@ func regen_rates(drop := 0.0) -> Array:
 	return [self.hrg - drop if drop != 0.0 else self.hrg, self.rec, false]
 
 
+## T538：怪物重标逐状态记账（XTianqiHpAudit，只在 end_turn_audit 时调）读的再生两侧拆分，照 regen_rates 同一顺序只读、不改状态：
+## pos＝正侧率（已乘仓库倍率）、neg_raw＝负侧原率（扣过 drop）、neg_eff＝封顶后的负侧率、rec＝恢复效果率、split＝是否走天启篇拆算
+func regen_audit_parts(drop := 0.0) -> Dictionary:
+	var rr := regen_rates(drop)
+	var out := {"rate": float(rr[0]), "rec": float(rr[1]), "split": bool(rr[2]), "pos": 0.0, "neg_raw": 0.0, "neg_eff": 0.0}
+	if not bool(rr[2]):
+		var h := float(rr[0])
+		out.pos = maxf(0.0, h)
+		out.neg_raw = minf(0.0, h)
+		out.neg_eff = out.neg_raw
+		return out
+	var pos := 0.0
+	var neg := 0.0
+	for t in traits_with_id(TRAIT_XPARAM, 7):
+		var v := float(t.value)
+		if v < 0.0:
+			neg += v
+		else:
+			pos += v
+	var w := warehouse_rate()
+	out.pos = pos * w * w
+	out.neg_raw = neg - drop
+	out.neg_eff = cap_neg_hrg(neg - drop, float(rr[1]))
+	return out
+
+
 ## T405（D273）＋T456：按守层者／首领负再生上限夹住负再生率，先扣掉本回合 XExtDot 已用预算，确保 eff_neg × b_rec ≥ 剩余上限（合计最多扣 cap% 最大生命，不吃正再生）。
 func cap_neg_hrg(eff_neg: float, b_rec: float) -> float:
 	var cap := XTianqiCombat.boss_neg_hrg_cap(self)
