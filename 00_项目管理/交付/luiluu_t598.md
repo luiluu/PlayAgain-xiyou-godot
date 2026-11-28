@@ -58,7 +58,9 @@
 
 ## 优化登记草稿
 
-无新开关（沿用 J1 的 `XTianqiJinran.ENABLED`，O-待定，默认关）。
+无
+
+（不新增开关，沿用 J1 登记的 `XTianqiJinran.ENABLED`，默认关。）
 
 ## 交接板
 
@@ -86,6 +88,6 @@
 - 42395709f WIP: T598 J2 接线（前一会话中断现场）
 - a326fd5b7 合并 github/main
 - 446c8b1c6 T598 法宝浸染 J2 接线（含专项 .uid）
-- dc5bba705 交付单
+- dc5bba705、91d69b50f 交付单
 
 可合并
