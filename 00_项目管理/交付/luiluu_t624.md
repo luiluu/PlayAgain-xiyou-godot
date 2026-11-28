@@ -1,7 +1,7 @@
 # 交付：luiluu/t624
 
 - 车道／工作者：T624 西游档五河琴里调到约 0.8 倍狂刀（改法 A＋火力每战清零＋50/70 级连专武压平）／cc（Opus 5.5＋medium，P8）
-- 状态：进行中
+- 状态：可合并
 
 ## 变更记录草稿
 
@@ -79,7 +79,7 @@
 
 - 本机：`xiyou_t624_kotori` 25/25；`xiyou_t463_t465` 20/20；`xiyou_tianqi_deck_phys_amp` 25/25；`xiyou_kotori_firepower` 18/18；`xiyou_action_sequence` 117/117；`xiyou_item_use` 13/13；`xiyou_t581_states_memo` 17/17；`xiyou_t563_hunyuan` 27/27；`xiyou_tianqi_fate_copy` 58/58；`xiyou_tianqi_t566` 20/20。全部 `--audio-driver Dummy`，专项开头打 `T624_TEST_MODE real=true isolated=false`。
 - 顺带：本机不隔离测试模式直接跑 `xiyou_xufeng_rework` 会挂（本机测试模式开着），跟本单无关，没处理。
-- 云端选测：待填
+- 云端选测：✓ 通过，提交 dc4814920a，385 个场景、16 片（基准 d4df54736e），https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/46159760682
 
 ## 没测／偏离
 
@@ -112,3 +112,5 @@
 ## 本分支提交
 
 - dc4814920 T624 代码与专项
+- 7bc1ec912 交付单草稿
+- （本提交）交付单补云端结果、标可合并
