@@ -36,6 +36,11 @@ func _run() -> void:
 	_parse()
 	var kit := Kit.new("hangup_rate_%d_%s" % [int(args.map), "fast" if args.fast else "std"])
 	XMessageBox.auto = true
+	print("TEST_MODE enabled=%s unlocked=%s exp_rate=%d unlock_path=%s" % [XTestMode.enabled(), XTestMode.unlocked(), XTestMode.exp_rate(), XTestMode.unlock_path()])
+	if XTestMode.enabled():
+		push_error("测试模式开着，量数作废")
+		get_tree().quit(2)
+		return
 	var lineup := XTier.ids(str(args.tier)).filter(func(id): return not XImportedBalance.is_disabled_actor(id) and not XActorModules.IDS.has(id)).slice(0, 5)
 	var s := XTianqi.start_new_game(3, str(args.diff), lineup)
 	XTianqi.take_pending()
@@ -90,7 +95,7 @@ func _run() -> void:
 	var out := {"map": args.map, "floor": args.floor, "diff": args.diff, "level": args.level, "tier": args.tier, "boost": args.boost,
 		"fast": args.fast, "lineup": lineup, "start_msg": why, "game_secs": frames / 60.0, "wall_secs": (Time.get_ticks_msec() - t0) / 1000.0,
 		"battles_started": battles, "battles_done": done, "battle_secs_avg": (b_frames / 60.0 / maxi(done, 1)),
-		"per_hour": done * 3600.0 / maxf(frames / 60.0, 1.0), "stopped": stopped,
+		"per_hour": done * 3600.0 / maxf(frames / 60.0, 1.0), "stopped": stopped, "test_mode": XTestMode.enabled(),
 		"dead": s.members().filter(func(a): return a.is_dead()).map(func(a): return a.actor_id)}
 	print("HANGUP_RATE ", JSON.stringify(out))
 	if str(args.out) != "":
