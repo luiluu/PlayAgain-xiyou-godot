@@ -1,0 +1,3839 @@
+{
+  "artifact_cap_table": {
+    "crown_bonus_pct": 30.0,
+    "heartsteel_stage": 5.0,
+    "hubris_stage": 1.0
+  },
+  "artifact_mode": "none",
+  "base_seed": 20261123,
+  "basis": "D271",
+  "floors": [
+    22,
+    29,
+    31
+  ],
+  "force_diff": "",
+  "lines": [
+    "war"
+  ],
+  "max_turns": 50,
+  "seconds": 715.95,
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "task": "T438",
+  "teams_per_template": 1,
+  "templates": {
+    "C": {
+      "artifact_mode": "none",
+      "difficulty": "lianyu",
+      "floors": {
+        "22": {
+          "cases": [
+            {
+              "alien": [
+                "525:huaxing:commander"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 6672000,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 2,
+              "helper": 59,
+              "hp_audit": {
+                "anchor_const_only": {
+                  "anchor": 6645850.0,
+                  "kind": "ok",
+                  "ok": true
+                },
+                "cols": {
+                  "action": 6655975.0,
+                  "boss_heal": -2406.0,
+                  "in_budget": 0.0,
+                  "other": 0.0,
+                  "out_budget": 18431.0
+                },
+                "const_num": 6645850.0,
+                "d273_bad": 0,
+                "d273_n": 6,
+                "entries": [
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5706",
+                    "loss": 205518.0,
+                    "n": 1,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "mixed",
+                    "col": "action",
+                    "key": "skill:10730",
+                    "loss": 391755.0,
+                    "n": 7,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5646",
+                    "loss": 247488.0,
+                    "n": 4,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "free",
+                    "col": "in_budget",
+                    "key": "regen",
+                    "loss": 0.0,
+                    "n": 6,
+                    "tag": "follow"
+                  },
+                  {
+                    "branch": "free",
+                    "col": "boss_heal",
+                    "key": "regen",
+                    "loss": 0.0,
+                    "n": 6,
+                    "tag": "follow"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:3560",
+                    "loss": 6911.0,
+                    "n": 4,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5708",
+                    "loss": 359174.0,
+                    "n": 1,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "",
+                    "col": "out_budget",
+                    "key": "event",
+                    "loss": 18431.0,
+                    "n": 2,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5703",
+                    "loss": 2270114.0,
+                    "n": 2,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:919",
+                    "loss": 1607.0,
+                    "n": 1,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:1835",
+                    "loss": 1607.0,
+                    "n": 1,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5704",
+                    "loss": 505627.0,
+                    "n": 1,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "",
+                    "col": "boss_heal",
+                    "key": "battler_refresh",
+                    "loss": -2406.0,
+                    "n": 2,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5705",
+                    "loss": 828712.0,
+                    "n": 1,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:8119",
+                    "loss": 57008.0,
+                    "n": 1,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:0",
+                    "loss": 7123.0,
+                    "n": 1,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5709",
+                    "loss": 1773331.0,
+                    "n": 1,
+                    "tag": "const"
+                  }
+                ],
+                "gate": {
+                  "hi": null,
+                  "known": 0.0,
+                  "lo": null,
+                  "stuck": [
+                    "action|skill:3560：扣血入口没拆开（没有可证范围）",
+                    "out_budget|event：扣血入口没拆开（没有可证范围）",
+                    "action|skill:919：扣血入口没拆开（没有可证范围）",
+                    "action|skill:1835：扣血入口没拆开（没有可证范围）",
+                    "boss_heal|battler_refresh：回血入口没拆开、也没证斜率 ≥ 0"
+                  ],
+                  "verdict": "50% 待判"
+                },
+                "known_phi": 0.0,
+                "open_anchor": 6672000.0,
+                "other_abs": 0.0,
+                "other_by": {},
+                "recon_bad": 0,
+                "recon_n": 6,
+                "units": [
+                  {
+                    "first_turn": 0,
+                    "id": 525,
+                    "idx": 0,
+                    "mhp_peak": 6672000.0,
+                    "name": "化形·【守层者】三眼娃",
+                    "open_mhp": 6672000.0
+                  }
+                ]
+              },
+              "hp_trial": {
+                "anchor": {
+                  "anchor": null,
+                  "kind": "wait50",
+                  "ok": false
+                },
+                "entries": [
+                  {
+                    "entry": "action|skill:3560",
+                    "samples": [
+                      {
+                        "a": 6911.0,
+                        "branch": "plain",
+                        "h": 6672000.0
+                      },
+                      {
+                        "a": 6911.0,
+                        "branch": "plain|short",
+                        "h": 5004000.0
+                      },
+                      {
+                        "a": 6911.0,
+                        "branch": "plain",
+                        "h": 8340000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "out_budget|event",
+                    "samples": [
+                      {
+                        "a": 18431.0,
+                        "branch": "",
+                        "h": 6672000.0
+                      },
+                      {
+                        "a": 18431.0,
+                        "branch": "|short",
+                        "h": 5004000.0
+                      },
+                      {
+                        "a": 18431.0,
+                        "branch": "",
+                        "h": 8340000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "action|skill:919",
+                    "samples": [
+                      {
+                        "a": 1607.0,
+                        "branch": "plain",
+                        "h": 6672000.0
+                      },
+                      {
+                        "a": 1607.0,
+                        "branch": "plain|short",
+                        "h": 5004000.0
+                      },
+                      {
+                        "a": 1607.0,
+                        "branch": "plain",
+                        "h": 8340000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "action|skill:1835",
+                    "samples": [
+                      {
+                        "a": 1607.0,
+                        "branch": "plain",
+                        "h": 6672000.0
+                      },
+                      {
+                        "a": 1607.0,
+                        "branch": "plain|short",
+                        "h": 5004000.0
+                      },
+                      {
+                        "a": 1607.0,
+                        "branch": "plain",
+                        "h": 8340000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "boss_heal|battler_refresh",
+                    "samples": [
+                      {
+                        "a": 2406.0,
+                        "branch": "",
+                        "h": 6672000.0
+                      },
+                      {
+                        "a": 2406.0,
+                        "branch": "|short",
+                        "h": 5004000.0
+                      },
+                      {
+                        "a": 2406.0,
+                        "branch": "",
+                        "h": 8340000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  }
+                ],
+                "fourth": {},
+                "gate": {
+                  "hi": null,
+                  "known": 0.0,
+                  "lo": null,
+                  "stuck": [
+                    "action|skill:3560：扣血入口没拆开（没有可证范围）",
+                    "out_budget|event：扣血入口没拆开（没有可证范围）",
+                    "action|skill:919：扣血入口没拆开（没有可证范围）",
+                    "action|skill:1835：扣血入口没拆开（没有可证范围）",
+                    "boss_heal|battler_refresh：回血入口没拆开、也没证斜率 ≥ 0"
+                  ],
+                  "verdict": "50% 待判"
+                },
+                "levels": [
+                  6672000.0,
+                  5004000.0,
+                  8340000.0
+                ],
+                "sensitivity": [
+                  6672000.0,
+                  6672000.0
+                ],
+                "turns_by_level": [
+                  7,
+                  6,
+                  7
+                ]
+              },
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "party_hp0": 1182385,
+              "revive_casts": 1,
+              "revive_items": 1,
+              "seed": 1,
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 7,
+              "won": true
+            },
+            {
+              "alien": [
+                "525:huaxing:commander"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 6672000,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 0,
+              "helper": 59,
+              "hp_audit": {
+                "anchor_const_only": {
+                  "anchor": 8066838.0,
+                  "kind": "ok",
+                  "ok": true
+                },
+                "cols": {
+                  "action": 8080090.0,
+                  "boss_heal": -1423146.0,
+                  "in_budget": 0.0,
+                  "other": 0.0,
+                  "out_budget": 15056.0
+                },
+                "const_num": 8066838.0,
+                "d273_bad": 0,
+                "d273_n": 6,
+                "entries": [
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:3560",
+                    "loss": 3272.0,
+                    "n": 2,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5646",
+                    "loss": 343710.0,
+                    "n": 5,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:10730",
+                    "loss": 586324.0,
+                    "n": 7,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:8119",
+                    "loss": 56488.0,
+                    "n": 1,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5706",
+                    "loss": 385079.0,
+                    "n": 1,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "free",
+                    "col": "in_budget",
+                    "key": "regen",
+                    "loss": 0.0,
+                    "n": 6,
+                    "tag": "follow"
+                  },
+                  {
+                    "branch": "free",
+                    "col": "boss_heal",
+                    "key": "regen",
+                    "loss": 0.0,
+                    "n": 6,
+                    "tag": "follow"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:1835",
+                    "loss": 8344.0,
+                    "n": 5,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5708",
+                    "loss": 674288.0,
+                    "n": 1,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "",
+                    "col": "boss_heal",
+                    "key": "event",
+                    "loss": -1414464.0,
+                    "n": 2,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "",
+                    "col": "out_budget",
+                    "key": "event",
+                    "loss": 15056.0,
+                    "n": 2,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "mixed",
+                    "col": "action",
+                    "key": "skill:5703",
+                    "loss": 2526428.0,
+                    "n": 2,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5704",
+                    "loss": 731162.0,
+                    "n": 1,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "",
+                    "col": "boss_heal",
+                    "key": "battler_refresh",
+                    "loss": -8682.0,
+                    "n": 3,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5705",
+                    "loss": 968957.0,
+                    "n": 1,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5709",
+                    "loss": 1794402.0,
+                    "n": 1,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:919",
+                    "loss": 1636.0,
+                    "n": 1,
+                    "tag": "pending"
+                  }
+                ],
+                "gate": {
+                  "hi": null,
+                  "known": 0.0,
+                  "lo": null,
+                  "stuck": [
+                    "action|skill:3560：扣血入口没拆开（没有可证范围）",
+                    "action|skill:1835：扣血入口没拆开（没有可证范围）",
+                    "boss_heal|event：回血入口没拆开、也没证斜率 ≥ 0",
+                    "out_budget|event：扣血入口没拆开（没有可证范围）",
+                    "boss_heal|battler_refresh：回血入口没拆开、也没证斜率 ≥ 0",
+                    "action|skill:919：扣血入口没拆开（没有可证范围）"
+                  ],
+                  "verdict": "50% 待判"
+                },
+                "known_phi": 0.0,
+                "open_anchor": 6672000.0,
+                "other_abs": 0.0,
+                "other_by": {},
+                "recon_bad": 0,
+                "recon_n": 6,
+                "units": [
+                  {
+                    "first_turn": 0,
+                    "id": 525,
+                    "idx": 0,
+                    "mhp_peak": 8273280.0,
+                    "name": "化形·【守层者】三眼娃",
+                    "open_mhp": 6672000.0
+                  }
+                ]
+              },
+              "hp_trial": {
+                "anchor": {
+                  "anchor": null,
+                  "kind": "wait50",
+                  "ok": false
+                },
+                "entries": [
+                  {
+                    "entry": "action|skill:3560",
+                    "samples": [
+                      {
+                        "a": 3272.0,
+                        "branch": "plain",
+                        "h": 6672000.0
+                      },
+                      {
+                        "a": 3272.0,
+                        "branch": "plain|short",
+                        "h": 5004000.0
+                      },
+                      {
+                        "a": 3272.0,
+                        "branch": "plain",
+                        "h": 8340000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "action|skill:1835",
+                    "samples": [
+                      {
+                        "a": 8344.0,
+                        "branch": "plain",
+                        "h": 6672000.0
+                      },
+                      {
+                        "a": 8344.0,
+                        "branch": "plain|short",
+                        "h": 5004000.0
+                      },
+                      {
+                        "a": 8344.0,
+                        "branch": "plain",
+                        "h": 8340000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "boss_heal|event",
+                    "samples": [
+                      {
+                        "a": 1414464.0,
+                        "branch": "",
+                        "h": 6672000.0
+                      },
+                      {
+                        "a": 1060848.0,
+                        "branch": "|short",
+                        "h": 5004000.0
+                      },
+                      {
+                        "a": 1768080.0,
+                        "branch": "",
+                        "h": 8340000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "out_budget|event",
+                    "samples": [
+                      {
+                        "a": 15056.0,
+                        "branch": "",
+                        "h": 6672000.0
+                      },
+                      {
+                        "a": 15056.0,
+                        "branch": "|short",
+                        "h": 5004000.0
+                      },
+                      {
+                        "a": 15056.0,
+                        "branch": "",
+                        "h": 8340000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "boss_heal|battler_refresh",
+                    "samples": [
+                      {
+                        "a": 8682.0,
+                        "branch": "",
+                        "h": 6672000.0
+                      },
+                      {
+                        "a": 5048.0,
+                        "branch": "|short",
+                        "h": 5004000.0
+                      },
+                      {
+                        "a": 10902.0,
+                        "branch": "",
+                        "h": 8340000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "action|skill:919",
+                    "samples": [
+                      {
+                        "a": 1636.0,
+                        "branch": "plain",
+                        "h": 6672000.0
+                      },
+                      {
+                        "a": 0.0,
+                        "branch": "absent|short",
+                        "h": 5004000.0
+                      },
+                      {
+                        "a": 1636.0,
+                        "branch": "plain",
+                        "h": 8340000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  }
+                ],
+                "fourth": {},
+                "gate": {
+                  "hi": null,
+                  "known": 0.0,
+                  "lo": null,
+                  "stuck": [
+                    "action|skill:3560：扣血入口没拆开（没有可证范围）",
+                    "action|skill:1835：扣血入口没拆开（没有可证范围）",
+                    "boss_heal|event：回血入口没拆开、也没证斜率 ≥ 0",
+                    "out_budget|event：扣血入口没拆开（没有可证范围）",
+                    "boss_heal|battler_refresh：回血入口没拆开、也没证斜率 ≥ 0",
+                    "action|skill:919：扣血入口没拆开（没有可证范围）"
+                  ],
+                  "verdict": "50% 待判"
+                },
+                "levels": [
+                  6672000.0,
+                  5004000.0,
+                  8340000.0
+                ],
+                "sensitivity": [
+                  6672000.0,
+                  6672000.0
+                ],
+                "turns_by_level": [
+                  7,
+                  6,
+                  8
+                ]
+              },
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "party_hp0": 1119758,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 7,
+              "won": true
+            },
+            {
+              "alien": [
+                "525:huaxing:fervor"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 6672000,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 1,
+              "helper": 59,
+              "hp_audit": {
+                "anchor_const_only": {
+                  "anchor": 7282092.0,
+                  "kind": "ok",
+                  "ok": true
+                },
+                "cols": {
+                  "action": 7296877.0,
+                  "boss_heal": -667200.0,
+                  "in_budget": 0.0,
+                  "other": 0.0,
+                  "out_budget": 42323.0
+                },
+                "const_num": 7282092.0,
+                "d273_bad": 0,
+                "d273_n": 6,
+                "entries": [
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5646",
+                    "loss": 329682.0,
+                    "n": 5,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:10730",
+                    "loss": 475441.0,
+                    "n": 6,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5706",
+                    "loss": 251515.0,
+                    "n": 1,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:919",
+                    "loss": 3375.0,
+                    "n": 2,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "free",
+                    "col": "in_budget",
+                    "key": "regen",
+                    "loss": 0.0,
+                    "n": 6,
+                    "tag": "follow"
+                  },
+                  {
+                    "branch": "free",
+                    "col": "boss_heal",
+                    "key": "regen",
+                    "loss": 0.0,
+                    "n": 6,
+                    "tag": "follow"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:1835",
+                    "loss": 4982.0,
+                    "n": 3,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5708",
+                    "loss": 425082.0,
+                    "n": 1,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "",
+                    "col": "boss_heal",
+                    "key": "event",
+                    "loss": -667200.0,
+                    "n": 1,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "",
+                    "col": "out_budget",
+                    "key": "event",
+                    "loss": 42323.0,
+                    "n": 6,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5703",
+                    "loss": 3083621.0,
+                    "n": 2,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:3560",
+                    "loss": 6428.0,
+                    "n": 4,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "mixed",
+                    "col": "action",
+                    "key": "skill:5704",
+                    "loss": 1301632.0,
+                    "n": 2,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5709",
+                    "loss": 1218916.0,
+                    "n": 1,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5725",
+                    "loss": 33498.0,
+                    "n": 1,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:1",
+                    "loss": 162705.0,
+                    "n": 1,
+                    "tag": "const"
+                  }
+                ],
+                "gate": {
+                  "hi": null,
+                  "known": 0.0,
+                  "lo": null,
+                  "stuck": [
+                    "action|skill:919：扣血入口没拆开（没有可证范围）",
+                    "action|skill:1835：扣血入口没拆开（没有可证范围）",
+                    "boss_heal|event：回血入口没拆开、也没证斜率 ≥ 0",
+                    "out_budget|event：扣血入口没拆开（没有可证范围）",
+                    "action|skill:3560：扣血入口没拆开（没有可证范围）"
+                  ],
+                  "verdict": "50% 待判"
+                },
+                "known_phi": 0.0,
+                "open_anchor": 6672000.0,
+                "other_abs": 0.0,
+                "other_by": {},
+                "recon_bad": 0,
+                "recon_n": 6,
+                "units": [
+                  {
+                    "first_turn": 0,
+                    "id": 525,
+                    "idx": 0,
+                    "mhp_peak": 7472640.0,
+                    "name": "化形·【守层者】三眼娃",
+                    "open_mhp": 6672000.0
+                  }
+                ]
+              },
+              "hp_trial": {
+                "anchor": {
+                  "anchor": 6672000.0,
+                  "kind": "ok",
+                  "ok": true
+                },
+                "entries": [
+                  {
+                    "entry": "action|skill:919",
+                    "samples": [
+                      {
+                        "a": 3375.0,
+                        "branch": "plain",
+                        "h": 6672000.0
+                      },
+                      {
+                        "a": 3375.0,
+                        "branch": "plain",
+                        "h": 5004000.0
+                      },
+                      {
+                        "a": 3375.0,
+                        "branch": "plain",
+                        "h": 8340000.0
+                      }
+                    ],
+                    "split": {
+                      "alpha": 3375.0,
+                      "beta": 0.0,
+                      "ok": true,
+                      "reason": ""
+                    }
+                  },
+                  {
+                    "entry": "action|skill:1835",
+                    "samples": [
+                      {
+                        "a": 4982.0,
+                        "branch": "plain",
+                        "h": 6672000.0
+                      },
+                      {
+                        "a": 4982.0,
+                        "branch": "plain",
+                        "h": 5004000.0
+                      },
+                      {
+                        "a": 4982.0,
+                        "branch": "plain",
+                        "h": 8340000.0
+                      }
+                    ],
+                    "split": {
+                      "alpha": 4982.0,
+                      "beta": 0.0,
+                      "ok": true,
+                      "reason": ""
+                    }
+                  },
+                  {
+                    "entry": "boss_heal|event",
+                    "samples": [
+                      {
+                        "a": 667200.0,
+                        "branch": "",
+                        "h": 6672000.0
+                      },
+                      {
+                        "a": 500400.0,
+                        "branch": "",
+                        "h": 5004000.0
+                      },
+                      {
+                        "a": 834000.0,
+                        "branch": "",
+                        "h": 8340000.0
+                      }
+                    ],
+                    "split": {
+                      "alpha": 0.0,
+                      "beta": 0.1,
+                      "ok": true,
+                      "reason": ""
+                    }
+                  },
+                  {
+                    "entry": "out_budget|event",
+                    "samples": [
+                      {
+                        "a": 42323.0,
+                        "branch": "",
+                        "h": 6672000.0
+                      },
+                      {
+                        "a": 42323.0,
+                        "branch": "",
+                        "h": 5004000.0
+                      },
+                      {
+                        "a": 42323.0,
+                        "branch": "",
+                        "h": 8340000.0
+                      }
+                    ],
+                    "split": {
+                      "alpha": 42323.0,
+                      "beta": 0.0,
+                      "ok": true,
+                      "reason": ""
+                    }
+                  },
+                  {
+                    "entry": "action|skill:3560",
+                    "samples": [
+                      {
+                        "a": 6428.0,
+                        "branch": "plain",
+                        "h": 6672000.0
+                      },
+                      {
+                        "a": 6428.0,
+                        "branch": "plain",
+                        "h": 5004000.0
+                      },
+                      {
+                        "a": 6428.0,
+                        "branch": "plain",
+                        "h": 8340000.0
+                      }
+                    ],
+                    "split": {
+                      "alpha": 6428.0,
+                      "beta": 0.0,
+                      "ok": true,
+                      "reason": ""
+                    }
+                  }
+                ],
+                "fourth": {},
+                "gate": {
+                  "hi": -0.1,
+                  "known": 0.0,
+                  "lo": -0.1,
+                  "stuck": [],
+                  "verdict": "不报"
+                },
+                "levels": [
+                  6672000.0,
+                  5004000.0,
+                  8340000.0
+                ],
+                "sensitivity": [
+                  6672000.0,
+                  6672000.0
+                ],
+                "turns_by_level": [
+                  7,
+                  7,
+                  7
+                ]
+              },
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "party_hp0": 1167047,
+              "revive_casts": 1,
+              "revive_items": 0,
+              "seed": 3,
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 7,
+              "won": true
+            }
+          ],
+          "gear": {
+            "bands": {
+              "60-69": 0,
+              "70-75": 40,
+              "80-81": 0,
+              "<60": 0
+            },
+            "grades": {
+              "不朽": 11,
+              "传说": 0,
+              "史诗及以下": 0,
+              "神话": 29
+            },
+            "myth_ratio": 0.725,
+            "qiyin": 29,
+            "req_max": 75,
+            "req_mean": 74.4,
+            "req_median": 75.0,
+            "req_min": 70,
+            "teams": 1,
+            "total_items": 40,
+            "true_seal": 0
+          },
+          "level": 75,
+          "summary": {
+            "deaths_mean": 0.0,
+            "falls_mean": 1.0,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 0.0,
+            "n": 3,
+            "timeouts": 0,
+            "turns_mean": 7.0,
+            "turns_won_mean": 7.0,
+            "win_rate": 1.0,
+            "wins": 3
+          }
+        },
+        "29": {
+          "cases": [
+            {
+              "alien": [
+                "533:huaxing:fervor"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 15408000,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 2,
+              "helper": 59,
+              "hp_audit": {
+                "anchor_const_only": {
+                  "anchor": 15829971.0,
+                  "kind": "ok",
+                  "ok": true
+                },
+                "cols": {
+                  "action": 15847901.0,
+                  "boss_heal": -459776.0,
+                  "in_budget": 0.0,
+                  "other": 0.0,
+                  "out_budget": 19875.0
+                },
+                "const_num": 15829971.0,
+                "d273_bad": 0,
+                "d273_n": 12,
+                "entries": [
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:10730",
+                    "loss": 769315.0,
+                    "n": 10,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5646",
+                    "loss": 462986.0,
+                    "n": 8,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "free",
+                    "col": "in_budget",
+                    "key": "regen",
+                    "loss": 0.0,
+                    "n": 12,
+                    "tag": "follow"
+                  },
+                  {
+                    "branch": "free",
+                    "col": "boss_heal",
+                    "key": "regen",
+                    "loss": 0.0,
+                    "n": 12,
+                    "tag": "follow"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:2723",
+                    "loss": 1834.0,
+                    "n": 1,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "",
+                    "col": "out_budget",
+                    "key": "event",
+                    "loss": 19875.0,
+                    "n": 4,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5706",
+                    "loss": 2689486.0,
+                    "n": 2,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:3798",
+                    "loss": 5335.0,
+                    "n": 3,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:3807",
+                    "loss": 7427.0,
+                    "n": 6,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5703",
+                    "loss": 4821354.0,
+                    "n": 3,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "boss_heal",
+                    "key": "skill:3803",
+                    "loss": -115480.0,
+                    "n": 1,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "mixed",
+                    "col": "action",
+                    "key": "skill:5704",
+                    "loss": 3994019.0,
+                    "n": 3,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "boss_heal",
+                    "key": "skill:3805",
+                    "loss": -344021.0,
+                    "n": 4,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5705",
+                    "loss": 3028221.0,
+                    "n": 2,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5649",
+                    "loss": 47329.0,
+                    "n": 1,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:0",
+                    "loss": 17261.0,
+                    "n": 2,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:3799",
+                    "loss": 3334.0,
+                    "n": 2,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "boss_heal",
+                    "key": "skill:3807",
+                    "loss": -275.0,
+                    "n": 1,
+                    "tag": "pending"
+                  }
+                ],
+                "gate": {
+                  "hi": null,
+                  "known": 0.0,
+                  "lo": null,
+                  "stuck": [
+                    "action|skill:2723：扣血入口没拆开（没有可证范围）",
+                    "out_budget|event：扣血入口没拆开（没有可证范围）",
+                    "action|skill:3798：扣血入口没拆开（没有可证范围）",
+                    "action|skill:3807：扣血入口没拆开（没有可证范围）",
+                    "boss_heal|skill:3803：回血入口没拆开、也没证斜率 ≥ 0",
+                    "boss_heal|skill:3805：回血入口没拆开、也没证斜率 ≥ 0",
+                    "action|skill:3799：扣血入口没拆开（没有可证范围）",
+                    "boss_heal|skill:3807：回血入口没拆开、也没证斜率 ≥ 0"
+                  ],
+                  "verdict": "50% 待判"
+                },
+                "known_phi": 0.0,
+                "open_anchor": 15408000.0,
+                "other_abs": 0.0,
+                "other_by": {},
+                "recon_bad": 0,
+                "recon_n": 12,
+                "units": [
+                  {
+                    "first_turn": 0,
+                    "id": 533,
+                    "idx": 0,
+                    "mhp_peak": 15408000.0,
+                    "name": "化形·【守层者】太白金星",
+                    "open_mhp": 15408000.0
+                  }
+                ]
+              },
+              "hp_trial": {
+                "anchor": {
+                  "anchor": null,
+                  "kind": "wait50",
+                  "ok": false
+                },
+                "entries": [
+                  {
+                    "entry": "action|skill:2723",
+                    "samples": [
+                      {
+                        "a": 1834.0,
+                        "branch": "plain",
+                        "h": 15408000.0
+                      },
+                      {
+                        "a": 1834.0,
+                        "branch": "plain|short",
+                        "h": 11556000.0
+                      },
+                      {
+                        "a": 1834.0,
+                        "branch": "plain",
+                        "h": 19260000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "out_budget|event",
+                    "samples": [
+                      {
+                        "a": 19875.0,
+                        "branch": "",
+                        "h": 15408000.0
+                      },
+                      {
+                        "a": 19875.0,
+                        "branch": "|short",
+                        "h": 11556000.0
+                      },
+                      {
+                        "a": 19875.0,
+                        "branch": "",
+                        "h": 19260000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "action|skill:3798",
+                    "samples": [
+                      {
+                        "a": 5335.0,
+                        "branch": "plain",
+                        "h": 15408000.0
+                      },
+                      {
+                        "a": 5335.0,
+                        "branch": "plain|short",
+                        "h": 11556000.0
+                      },
+                      {
+                        "a": 5335.0,
+                        "branch": "plain",
+                        "h": 19260000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "action|skill:3807",
+                    "samples": [
+                      {
+                        "a": 7427.0,
+                        "branch": "plain",
+                        "h": 15408000.0
+                      },
+                      {
+                        "a": 6315.0,
+                        "branch": "plain|short",
+                        "h": 11556000.0
+                      },
+                      {
+                        "a": 7427.0,
+                        "branch": "plain",
+                        "h": 19260000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "boss_heal|skill:3803",
+                    "samples": [
+                      {
+                        "a": 115480.0,
+                        "branch": "plain",
+                        "h": 15408000.0
+                      },
+                      {
+                        "a": 115480.0,
+                        "branch": "plain|short",
+                        "h": 11556000.0
+                      },
+                      {
+                        "a": 115480.0,
+                        "branch": "plain",
+                        "h": 19260000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "boss_heal|skill:3805",
+                    "samples": [
+                      {
+                        "a": 344021.0,
+                        "branch": "plain",
+                        "h": 15408000.0
+                      },
+                      {
+                        "a": 344021.0,
+                        "branch": "plain|short",
+                        "h": 11556000.0
+                      },
+                      {
+                        "a": 344021.0,
+                        "branch": "plain",
+                        "h": 19260000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "action|skill:3799",
+                    "samples": [
+                      {
+                        "a": 3334.0,
+                        "branch": "plain",
+                        "h": 15408000.0
+                      },
+                      {
+                        "a": 3334.0,
+                        "branch": "plain|short",
+                        "h": 11556000.0
+                      },
+                      {
+                        "a": 3334.0,
+                        "branch": "plain",
+                        "h": 19260000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "boss_heal|skill:3807",
+                    "samples": [
+                      {
+                        "a": 275.0,
+                        "branch": "plain",
+                        "h": 15408000.0
+                      },
+                      {
+                        "a": 275.0,
+                        "branch": "plain|short",
+                        "h": 11556000.0
+                      },
+                      {
+                        "a": 275.0,
+                        "branch": "plain",
+                        "h": 19260000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  }
+                ],
+                "fourth": {},
+                "gate": {
+                  "hi": null,
+                  "known": 0.0,
+                  "lo": null,
+                  "stuck": [
+                    "action|skill:2723：扣血入口没拆开（没有可证范围）",
+                    "out_budget|event：扣血入口没拆开（没有可证范围）",
+                    "action|skill:3798：扣血入口没拆开（没有可证范围）",
+                    "action|skill:3807：扣血入口没拆开（没有可证范围）",
+                    "boss_heal|skill:3803：回血入口没拆开、也没证斜率 ≥ 0",
+                    "boss_heal|skill:3805：回血入口没拆开、也没证斜率 ≥ 0",
+                    "action|skill:3799：扣血入口没拆开（没有可证范围）",
+                    "boss_heal|skill:3807：回血入口没拆开、也没证斜率 ≥ 0"
+                  ],
+                  "verdict": "50% 待判"
+                },
+                "levels": [
+                  15408000.0,
+                  11556000.0,
+                  19260000.0
+                ],
+                "sensitivity": [
+                  15408000.0,
+                  15408000.0
+                ],
+                "turns_by_level": [
+                  13,
+                  12,
+                  14
+                ]
+              },
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "party_hp0": 1227320,
+              "revive_casts": 1,
+              "revive_items": 1,
+              "seed": 1,
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 13,
+              "won": true
+            },
+            {
+              "alien": [
+                "533:huaxing:commander"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 15408000,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 0,
+              "helper": 59,
+              "hp_audit": {
+                "anchor_const_only": {
+                  "anchor": 16462239.0,
+                  "kind": "ok",
+                  "ok": true
+                },
+                "cols": {
+                  "action": 16478629.0,
+                  "boss_heal": -1109691.0,
+                  "in_budget": 0.0,
+                  "other": 0.0,
+                  "out_budget": 39062.0
+                },
+                "const_num": 16462239.0,
+                "d273_bad": 0,
+                "d273_n": 13,
+                "entries": [
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:10730",
+                    "loss": 592358.0,
+                    "n": 11,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5706",
+                    "loss": 1791450.0,
+                    "n": 2,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "free",
+                    "col": "in_budget",
+                    "key": "regen",
+                    "loss": 0.0,
+                    "n": 13,
+                    "tag": "follow"
+                  },
+                  {
+                    "branch": "free",
+                    "col": "boss_heal",
+                    "key": "regen",
+                    "loss": 0.0,
+                    "n": 13,
+                    "tag": "follow"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "boss_heal",
+                    "key": "skill:3807",
+                    "loss": -2943.0,
+                    "n": 3,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:3797",
+                    "loss": 3242.0,
+                    "n": 2,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5708",
+                    "loss": 2340046.0,
+                    "n": 2,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "",
+                    "col": "out_budget",
+                    "key": "event",
+                    "loss": 39062.0,
+                    "n": 8,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:1",
+                    "loss": 989579.0,
+                    "n": 15,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:3798",
+                    "loss": 6330.0,
+                    "n": 4,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5725",
+                    "loss": 27461.0,
+                    "n": 1,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:3799",
+                    "loss": 3088.0,
+                    "n": 2,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "boss_heal",
+                    "key": "skill:3803",
+                    "loss": -890338.0,
+                    "n": 3,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5703",
+                    "loss": 6090069.0,
+                    "n": 3,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5735",
+                    "loss": 21944.0,
+                    "n": 1,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "mixed",
+                    "col": "action",
+                    "key": "skill:0",
+                    "loss": 20706.0,
+                    "n": 3,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:2723",
+                    "loss": 3088.0,
+                    "n": 2,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "boss_heal",
+                    "key": "skill:3805",
+                    "loss": -216410.0,
+                    "n": 2,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:3807",
+                    "loss": 642.0,
+                    "n": 1,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5709",
+                    "loss": 4588626.0,
+                    "n": 1,
+                    "tag": "const"
+                  }
+                ],
+                "gate": {
+                  "hi": null,
+                  "known": 0.0,
+                  "lo": null,
+                  "stuck": [
+                    "boss_heal|skill:3807：回血入口没拆开、也没证斜率 ≥ 0",
+                    "action|skill:3797：扣血入口没拆开（没有可证范围）",
+                    "out_budget|event：扣血入口没拆开（没有可证范围）",
+                    "action|skill:3798：扣血入口没拆开（没有可证范围）",
+                    "action|skill:3799：扣血入口没拆开（没有可证范围）",
+                    "boss_heal|skill:3803：回血入口没拆开、也没证斜率 ≥ 0",
+                    "action|skill:2723：扣血入口没拆开（没有可证范围）",
+                    "boss_heal|skill:3805：回血入口没拆开、也没证斜率 ≥ 0",
+                    "action|skill:3807：扣血入口没拆开（没有可证范围）"
+                  ],
+                  "verdict": "50% 待判"
+                },
+                "known_phi": 0.0,
+                "open_anchor": 15408000.0,
+                "other_abs": 0.0,
+                "other_by": {},
+                "recon_bad": 0,
+                "recon_n": 13,
+                "units": [
+                  {
+                    "first_turn": 0,
+                    "id": 533,
+                    "idx": 0,
+                    "mhp_peak": 15408000.0,
+                    "name": "化形·【守层者】太白金星",
+                    "open_mhp": 15408000.0
+                  }
+                ]
+              },
+              "hp_trial": {
+                "anchor": {
+                  "anchor": null,
+                  "kind": "wait50",
+                  "ok": false
+                },
+                "entries": [
+                  {
+                    "entry": "boss_heal|skill:3807",
+                    "samples": [
+                      {
+                        "a": 2943.0,
+                        "branch": "plain",
+                        "h": 15408000.0
+                      },
+                      {
+                        "a": 1632.0,
+                        "branch": "plain|short",
+                        "h": 11556000.0
+                      },
+                      {
+                        "a": 2943.0,
+                        "branch": "plain",
+                        "h": 19260000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "action|skill:3797",
+                    "samples": [
+                      {
+                        "a": 3242.0,
+                        "branch": "plain",
+                        "h": 15408000.0
+                      },
+                      {
+                        "a": 3242.0,
+                        "branch": "plain|short",
+                        "h": 11556000.0
+                      },
+                      {
+                        "a": 3242.0,
+                        "branch": "plain",
+                        "h": 19260000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "out_budget|event",
+                    "samples": [
+                      {
+                        "a": 39062.0,
+                        "branch": "",
+                        "h": 15408000.0
+                      },
+                      {
+                        "a": 39062.0,
+                        "branch": "|short",
+                        "h": 11556000.0
+                      },
+                      {
+                        "a": 39062.0,
+                        "branch": "",
+                        "h": 19260000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "action|skill:3798",
+                    "samples": [
+                      {
+                        "a": 6330.0,
+                        "branch": "plain",
+                        "h": 15408000.0
+                      },
+                      {
+                        "a": 4786.0,
+                        "branch": "plain|short",
+                        "h": 11556000.0
+                      },
+                      {
+                        "a": 6330.0,
+                        "branch": "plain",
+                        "h": 19260000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "action|skill:3799",
+                    "samples": [
+                      {
+                        "a": 3088.0,
+                        "branch": "plain",
+                        "h": 15408000.0
+                      },
+                      {
+                        "a": 3088.0,
+                        "branch": "plain|short",
+                        "h": 11556000.0
+                      },
+                      {
+                        "a": 3088.0,
+                        "branch": "plain",
+                        "h": 19260000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "boss_heal|skill:3803",
+                    "samples": [
+                      {
+                        "a": 890338.0,
+                        "branch": "plain",
+                        "h": 15408000.0
+                      },
+                      {
+                        "a": 569516.0,
+                        "branch": "plain|short",
+                        "h": 11556000.0
+                      },
+                      {
+                        "a": 890338.0,
+                        "branch": "plain",
+                        "h": 19260000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "action|skill:2723",
+                    "samples": [
+                      {
+                        "a": 3088.0,
+                        "branch": "plain",
+                        "h": 15408000.0
+                      },
+                      {
+                        "a": 1544.0,
+                        "branch": "plain|short",
+                        "h": 11556000.0
+                      },
+                      {
+                        "a": 3088.0,
+                        "branch": "plain",
+                        "h": 19260000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "boss_heal|skill:3805",
+                    "samples": [
+                      {
+                        "a": 216410.0,
+                        "branch": "plain",
+                        "h": 15408000.0
+                      },
+                      {
+                        "a": 112803.0,
+                        "branch": "plain|short",
+                        "h": 11556000.0
+                      },
+                      {
+                        "a": 216410.0,
+                        "branch": "plain",
+                        "h": 19260000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "action|skill:3807",
+                    "samples": [
+                      {
+                        "a": 642.0,
+                        "branch": "plain",
+                        "h": 15408000.0
+                      },
+                      {
+                        "a": 642.0,
+                        "branch": "plain|short",
+                        "h": 11556000.0
+                      },
+                      {
+                        "a": 642.0,
+                        "branch": "plain",
+                        "h": 19260000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  }
+                ],
+                "fourth": {},
+                "gate": {
+                  "hi": null,
+                  "known": 0.0,
+                  "lo": null,
+                  "stuck": [
+                    "boss_heal|skill:3807：回血入口没拆开、也没证斜率 ≥ 0",
+                    "action|skill:3797：扣血入口没拆开（没有可证范围）",
+                    "out_budget|event：扣血入口没拆开（没有可证范围）",
+                    "action|skill:3798：扣血入口没拆开（没有可证范围）",
+                    "action|skill:3799：扣血入口没拆开（没有可证范围）",
+                    "boss_heal|skill:3803：回血入口没拆开、也没证斜率 ≥ 0",
+                    "action|skill:2723：扣血入口没拆开（没有可证范围）",
+                    "boss_heal|skill:3805：回血入口没拆开、也没证斜率 ≥ 0",
+                    "action|skill:3807：扣血入口没拆开（没有可证范围）"
+                  ],
+                  "verdict": "50% 待判"
+                },
+                "levels": [
+                  15408000.0,
+                  11556000.0,
+                  19260000.0
+                ],
+                "sensitivity": [
+                  15408000.0,
+                  15408000.0
+                ],
+                "turns_by_level": [
+                  14,
+                  12,
+                  14
+                ]
+              },
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "party_hp0": 1156431,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 14,
+              "won": true
+            },
+            {
+              "alien": [
+                "533:huaxing:pyro"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 15408000,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 0,
+              "helper": 59,
+              "hp_audit": {
+                "anchor_const_only": {
+                  "anchor": 15506618.0,
+                  "kind": "ok",
+                  "ok": true
+                },
+                "cols": {
+                  "action": 15511786.0,
+                  "boss_heal": -134014.0,
+                  "in_budget": 0.0,
+                  "other": 0.0,
+                  "out_budget": 30228.0
+                },
+                "const_num": 15506618.0,
+                "d273_bad": 0,
+                "d273_n": 7,
+                "entries": [
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:10730",
+                    "loss": 290784.0,
+                    "n": 5,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:8119",
+                    "loss": 35288.0,
+                    "n": 1,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5646",
+                    "loss": 54750.0,
+                    "n": 1,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "free",
+                    "col": "in_budget",
+                    "key": "regen",
+                    "loss": 0.0,
+                    "n": 7,
+                    "tag": "follow"
+                  },
+                  {
+                    "branch": "free",
+                    "col": "boss_heal",
+                    "key": "regen",
+                    "loss": 0.0,
+                    "n": 7,
+                    "tag": "follow"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:3797",
+                    "loss": 1834.0,
+                    "n": 1,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:1",
+                    "loss": 385014.0,
+                    "n": 8,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "",
+                    "col": "out_budget",
+                    "key": "event",
+                    "loss": 30228.0,
+                    "n": 6,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5706",
+                    "loss": 269081.0,
+                    "n": 1,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "mixed",
+                    "col": "action",
+                    "key": "skill:5703",
+                    "loss": 2473714.0,
+                    "n": 2,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "boss_heal",
+                    "key": "skill:3805",
+                    "loss": -22939.0,
+                    "n": 1,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "boss_heal",
+                    "key": "skill:3803",
+                    "loss": -111075.0,
+                    "n": 1,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:3798",
+                    "loss": 1667.0,
+                    "n": 1,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5725",
+                    "loss": 20586.0,
+                    "n": 1,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5708",
+                    "loss": 11977401.0,
+                    "n": 1,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:3799",
+                    "loss": 1667.0,
+                    "n": 1,
+                    "tag": "pending"
+                  }
+                ],
+                "gate": {
+                  "hi": null,
+                  "known": 0.0,
+                  "lo": null,
+                  "stuck": [
+                    "action|skill:3797：扣血入口没拆开（没有可证范围）",
+                    "out_budget|event：扣血入口没拆开（没有可证范围）",
+                    "boss_heal|skill:3805：回血入口没拆开、也没证斜率 ≥ 0",
+                    "boss_heal|skill:3803：回血入口没拆开、也没证斜率 ≥ 0",
+                    "action|skill:3798：扣血入口没拆开（没有可证范围）",
+                    "action|skill:3799：扣血入口没拆开（没有可证范围）"
+                  ],
+                  "verdict": "50% 待判"
+                },
+                "known_phi": 0.0,
+                "open_anchor": 15408000.0,
+                "other_abs": 0.0,
+                "other_by": {},
+                "recon_bad": 0,
+                "recon_n": 7,
+                "units": [
+                  {
+                    "first_turn": 0,
+                    "id": 533,
+                    "idx": 0,
+                    "mhp_peak": 15408000.0,
+                    "name": "化形·【守层者】太白金星",
+                    "open_mhp": 15408000.0
+                  }
+                ]
+              },
+              "hp_trial": {
+                "anchor": {
+                  "anchor": null,
+                  "kind": "wait50",
+                  "ok": false
+                },
+                "entries": [
+                  {
+                    "entry": "action|skill:3797",
+                    "samples": [
+                      {
+                        "a": 1834.0,
+                        "branch": "plain",
+                        "h": 15408000.0
+                      },
+                      {
+                        "a": 1834.0,
+                        "branch": "plain|short",
+                        "h": 11556000.0
+                      },
+                      {
+                        "a": 1834.0,
+                        "branch": "plain",
+                        "h": 19260000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "out_budget|event",
+                    "samples": [
+                      {
+                        "a": 30228.0,
+                        "branch": "",
+                        "h": 15408000.0
+                      },
+                      {
+                        "a": 30228.0,
+                        "branch": "|short",
+                        "h": 11556000.0
+                      },
+                      {
+                        "a": 30228.0,
+                        "branch": "",
+                        "h": 19260000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "boss_heal|skill:3805",
+                    "samples": [
+                      {
+                        "a": 22939.0,
+                        "branch": "plain",
+                        "h": 15408000.0
+                      },
+                      {
+                        "a": 22939.0,
+                        "branch": "plain|short",
+                        "h": 11556000.0
+                      },
+                      {
+                        "a": 22939.0,
+                        "branch": "plain",
+                        "h": 19260000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "boss_heal|skill:3803",
+                    "samples": [
+                      {
+                        "a": 111075.0,
+                        "branch": "plain",
+                        "h": 15408000.0
+                      },
+                      {
+                        "a": 111075.0,
+                        "branch": "plain|short",
+                        "h": 11556000.0
+                      },
+                      {
+                        "a": 111075.0,
+                        "branch": "plain",
+                        "h": 19260000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "action|skill:3798",
+                    "samples": [
+                      {
+                        "a": 1667.0,
+                        "branch": "plain",
+                        "h": 15408000.0
+                      },
+                      {
+                        "a": 1667.0,
+                        "branch": "plain|short",
+                        "h": 11556000.0
+                      },
+                      {
+                        "a": 1667.0,
+                        "branch": "plain",
+                        "h": 19260000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "action|skill:3799",
+                    "samples": [
+                      {
+                        "a": 1667.0,
+                        "branch": "plain",
+                        "h": 15408000.0
+                      },
+                      {
+                        "a": 0.0,
+                        "branch": "absent|short",
+                        "h": 11556000.0
+                      },
+                      {
+                        "a": 1667.0,
+                        "branch": "plain",
+                        "h": 19260000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  }
+                ],
+                "fourth": {},
+                "gate": {
+                  "hi": null,
+                  "known": 0.0,
+                  "lo": null,
+                  "stuck": [
+                    "action|skill:3797：扣血入口没拆开（没有可证范围）",
+                    "out_budget|event：扣血入口没拆开（没有可证范围）",
+                    "boss_heal|skill:3805：回血入口没拆开、也没证斜率 ≥ 0",
+                    "boss_heal|skill:3803：回血入口没拆开、也没证斜率 ≥ 0",
+                    "action|skill:3798：扣血入口没拆开（没有可证范围）",
+                    "action|skill:3799：扣血入口没拆开（没有可证范围）"
+                  ],
+                  "verdict": "50% 待判"
+                },
+                "levels": [
+                  15408000.0,
+                  11556000.0,
+                  19260000.0
+                ],
+                "sensitivity": [
+                  15408000.0,
+                  15408000.0
+                ],
+                "turns_by_level": [
+                  8,
+                  7,
+                  8
+                ]
+              },
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "party_hp0": 1230901,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 3,
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 8,
+              "won": true
+            }
+          ],
+          "gear": {
+            "bands": {
+              "60-69": 0,
+              "70-75": 40,
+              "80-81": 0,
+              "<60": 0
+            },
+            "grades": {
+              "不朽": 11,
+              "传说": 0,
+              "史诗及以下": 0,
+              "神话": 29
+            },
+            "myth_ratio": 0.725,
+            "qiyin": 29,
+            "req_max": 75,
+            "req_mean": 74.4,
+            "req_median": 75.0,
+            "req_min": 70,
+            "teams": 1,
+            "total_items": 40,
+            "true_seal": 0
+          },
+          "level": 75,
+          "summary": {
+            "deaths_mean": 0.0,
+            "falls_mean": 0.67,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 0.0,
+            "n": 3,
+            "timeouts": 0,
+            "turns_mean": 11.7,
+            "turns_won_mean": 11.7,
+            "win_rate": 1.0,
+            "wins": 3
+          }
+        },
+        "31": {
+          "cases": [
+            {
+              "alien": [
+                "535:huaxing:fervor"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 7776000,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 0,
+              "helper": 59,
+              "hp_audit": {
+                "anchor_const_only": {
+                  "anchor": 24005600.0,
+                  "kind": "ok",
+                  "ok": true
+                },
+                "cols": {
+                  "action": 24007443.0,
+                  "boss_heal": -16248727.0,
+                  "in_budget": 0.0,
+                  "other": 0.0,
+                  "out_budget": 17284.0
+                },
+                "const_num": 24005600.0,
+                "d273_bad": 0,
+                "d273_n": 13,
+                "entries": [
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:10730",
+                    "loss": 557129.0,
+                    "n": 9,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "mixed",
+                    "col": "action",
+                    "key": "skill:5706",
+                    "loss": 3740531.0,
+                    "n": 2,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "free",
+                    "col": "in_budget",
+                    "key": "regen",
+                    "loss": 0.0,
+                    "n": 13,
+                    "tag": "follow"
+                  },
+                  {
+                    "branch": "free",
+                    "col": "boss_heal",
+                    "key": "regen",
+                    "loss": 0.0,
+                    "n": 13,
+                    "tag": "follow"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:10",
+                    "loss": 1843.0,
+                    "n": 1,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "mixed",
+                    "col": "action",
+                    "key": "skill:5708",
+                    "loss": 5974331.0,
+                    "n": 2,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "",
+                    "col": "boss_heal",
+                    "key": "event",
+                    "loss": -16248727.0,
+                    "n": 6,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5725",
+                    "loss": 20253.0,
+                    "n": 1,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "",
+                    "col": "out_budget",
+                    "key": "event",
+                    "loss": 17284.0,
+                    "n": 5,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:1",
+                    "loss": 62900.0,
+                    "n": 5,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5646",
+                    "loss": 350776.0,
+                    "n": 8,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5703",
+                    "loss": 5718253.0,
+                    "n": 3,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5704",
+                    "loss": 6460420.0,
+                    "n": 3,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5709",
+                    "loss": 1105831.0,
+                    "n": 1,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:0",
+                    "loss": 15176.0,
+                    "n": 3,
+                    "tag": "const"
+                  }
+                ],
+                "gate": {
+                  "hi": null,
+                  "known": 0.0,
+                  "lo": null,
+                  "stuck": [
+                    "action|skill:10：扣血入口没拆开（没有可证范围）",
+                    "boss_heal|event：回血入口没拆开、也没证斜率 ≥ 0",
+                    "out_budget|event：扣血入口没拆开（没有可证范围）"
+                  ],
+                  "verdict": "50% 待判"
+                },
+                "known_phi": 0.0,
+                "open_anchor": 7776000.0,
+                "other_abs": 0.0,
+                "other_by": {},
+                "recon_bad": 0,
+                "recon_n": 13,
+                "units": [
+                  {
+                    "first_turn": 0,
+                    "id": 535,
+                    "idx": 0,
+                    "mhp_peak": 10575359.0,
+                    "name": "化形·【守层者】女娲",
+                    "open_mhp": 7776000.0
+                  }
+                ]
+              },
+              "hp_trial": {
+                "anchor": {
+                  "anchor": null,
+                  "kind": "wait50",
+                  "ok": false
+                },
+                "entries": [
+                  {
+                    "entry": "action|skill:10",
+                    "samples": [
+                      {
+                        "a": 1843.0,
+                        "branch": "plain",
+                        "h": 7776000.0
+                      },
+                      {
+                        "a": 1843.0,
+                        "branch": "plain|short",
+                        "h": 5832000.0
+                      },
+                      {
+                        "a": 1843.0,
+                        "branch": "plain",
+                        "h": 9720000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "boss_heal|event",
+                    "samples": [
+                      {
+                        "a": 16248727.0,
+                        "branch": "",
+                        "h": 7776000.0
+                      },
+                      {
+                        "a": 7572425.0,
+                        "branch": "|short",
+                        "h": 5832000.0
+                      },
+                      {
+                        "a": 18309848.0,
+                        "branch": "",
+                        "h": 9720000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "out_budget|event",
+                    "samples": [
+                      {
+                        "a": 17284.0,
+                        "branch": "",
+                        "h": 7776000.0
+                      },
+                      {
+                        "a": 17268.0,
+                        "branch": "|short",
+                        "h": 5832000.0
+                      },
+                      {
+                        "a": 17284.0,
+                        "branch": "",
+                        "h": 9720000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  }
+                ],
+                "fourth": {},
+                "gate": {
+                  "hi": null,
+                  "known": 0.0,
+                  "lo": null,
+                  "stuck": [
+                    "action|skill:10：扣血入口没拆开（没有可证范围）",
+                    "boss_heal|event：回血入口没拆开、也没证斜率 ≥ 0",
+                    "out_budget|event：扣血入口没拆开（没有可证范围）"
+                  ],
+                  "verdict": "50% 待判"
+                },
+                "levels": [
+                  7776000.0,
+                  5832000.0,
+                  9720000.0
+                ],
+                "sensitivity": [
+                  7776000.0,
+                  7776000.0
+                ],
+                "turns_by_level": [
+                  14,
+                  11,
+                  16
+                ]
+              },
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "party_hp0": 1218259,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 1,
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 14,
+              "won": true
+            },
+            {
+              "alien": [
+                "929:huaxing:commander"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 7776000,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 0,
+              "helper": 59,
+              "hp_audit": {
+                "anchor_const_only": {
+                  "anchor": 29387665.0,
+                  "kind": "ok",
+                  "ok": true
+                },
+                "cols": {
+                  "action": 29392786.0,
+                  "boss_heal": -21634596.0,
+                  "in_budget": 0.0,
+                  "other": 0.0,
+                  "out_budget": 17810.0
+                },
+                "const_num": 29387665.0,
+                "d273_bad": 0,
+                "d273_n": 15,
+                "entries": [
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:10",
+                    "loss": 5121.0,
+                    "n": 3,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:10730",
+                    "loss": 467019.0,
+                    "n": 12,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5706",
+                    "loss": 7831896.0,
+                    "n": 3,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "free",
+                    "col": "in_budget",
+                    "key": "regen",
+                    "loss": 0.0,
+                    "n": 15,
+                    "tag": "follow"
+                  },
+                  {
+                    "branch": "free",
+                    "col": "boss_heal",
+                    "key": "regen",
+                    "loss": 0.0,
+                    "n": 15,
+                    "tag": "follow"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5708",
+                    "loss": 315188.0,
+                    "n": 1,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "",
+                    "col": "boss_heal",
+                    "key": "event",
+                    "loss": -21632549.0,
+                    "n": 7,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:0",
+                    "loss": 7584.0,
+                    "n": 3,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5703",
+                    "loss": 7211146.0,
+                    "n": 4,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5646",
+                    "loss": 489539.0,
+                    "n": 10,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5704",
+                    "loss": 6259484.0,
+                    "n": 3,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "mixed",
+                    "col": "action",
+                    "key": "skill:5705",
+                    "loss": 6485995.0,
+                    "n": 3,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:8119",
+                    "loss": 28905.0,
+                    "n": 1,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "",
+                    "col": "out_budget",
+                    "key": "event",
+                    "loss": 17810.0,
+                    "n": 5,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:1",
+                    "loss": 273043.0,
+                    "n": 3,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5725",
+                    "loss": 17866.0,
+                    "n": 1,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "boss_heal",
+                    "key": "skill:3805",
+                    "loss": -2047.0,
+                    "n": 1,
+                    "tag": "pending"
+                  }
+                ],
+                "gate": {
+                  "hi": null,
+                  "known": 0.0,
+                  "lo": null,
+                  "stuck": [
+                    "action|skill:10：扣血入口没拆开（没有可证范围）",
+                    "boss_heal|event：回血入口没拆开、也没证斜率 ≥ 0",
+                    "out_budget|event：扣血入口没拆开（没有可证范围）",
+                    "boss_heal|skill:3805：回血入口没拆开、也没证斜率 ≥ 0"
+                  ],
+                  "verdict": "50% 待判"
+                },
+                "known_phi": 0.0,
+                "open_anchor": 7776000.0,
+                "other_abs": 0.0,
+                "other_by": {},
+                "recon_bad": 0,
+                "recon_n": 15,
+                "units": [
+                  {
+                    "first_turn": 0,
+                    "id": 535,
+                    "idx": 0,
+                    "mhp_peak": 10575359.0,
+                    "name": "化形·【守层者】女娲",
+                    "open_mhp": 7776000.0
+                  }
+                ]
+              },
+              "hp_trial": {
+                "anchor": {
+                  "anchor": null,
+                  "kind": "wait50",
+                  "ok": false
+                },
+                "entries": [
+                  {
+                    "entry": "action|skill:10",
+                    "samples": [
+                      {
+                        "a": 5121.0,
+                        "branch": "plain",
+                        "h": 7776000.0
+                      },
+                      {
+                        "a": 5121.0,
+                        "branch": "plain|short",
+                        "h": 5832000.0
+                      },
+                      {
+                        "a": 5121.0,
+                        "branch": "plain|short",
+                        "h": 9720000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "boss_heal|event",
+                    "samples": [
+                      {
+                        "a": 21632549.0,
+                        "branch": "",
+                        "h": 7776000.0
+                      },
+                      {
+                        "a": 9882502.0,
+                        "branch": "|short",
+                        "h": 5832000.0
+                      },
+                      {
+                        "a": 16752692.0,
+                        "branch": "|short",
+                        "h": 9720000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "out_budget|event",
+                    "samples": [
+                      {
+                        "a": 17810.0,
+                        "branch": "",
+                        "h": 7776000.0
+                      },
+                      {
+                        "a": 218.0,
+                        "branch": "|short",
+                        "h": 5832000.0
+                      },
+                      {
+                        "a": 17810.0,
+                        "branch": "|short",
+                        "h": 9720000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "boss_heal|skill:3805",
+                    "samples": [
+                      {
+                        "a": 2047.0,
+                        "branch": "plain",
+                        "h": 7776000.0
+                      },
+                      {
+                        "a": 0.0,
+                        "branch": "absent|short",
+                        "h": 5832000.0
+                      },
+                      {
+                        "a": 0.0,
+                        "branch": "absent|short",
+                        "h": 9720000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  }
+                ],
+                "fourth": {},
+                "gate": {
+                  "hi": null,
+                  "known": 0.0,
+                  "lo": null,
+                  "stuck": [
+                    "action|skill:10：扣血入口没拆开（没有可证范围）",
+                    "boss_heal|event：回血入口没拆开、也没证斜率 ≥ 0",
+                    "out_budget|event：扣血入口没拆开（没有可证范围）",
+                    "boss_heal|skill:3805：回血入口没拆开、也没证斜率 ≥ 0"
+                  ],
+                  "verdict": "50% 待判"
+                },
+                "levels": [
+                  7776000.0,
+                  5832000.0,
+                  9720000.0
+                ],
+                "sensitivity": [
+                  7776000.0,
+                  7776000.0
+                ],
+                "turns_by_level": [
+                  16,
+                  12,
+                  15
+                ]
+              },
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "party_hp0": 1246345,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 16,
+              "won": true
+            },
+            {
+              "alien": [
+                "929:huaxing:fervor"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 7776000,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 0,
+              "helper": 59,
+              "hp_audit": {
+                "anchor_const_only": {
+                  "anchor": 26312207.0,
+                  "kind": "ok",
+                  "ok": true
+                },
+                "cols": {
+                  "action": 26320122.0,
+                  "boss_heal": -18565734.0,
+                  "in_budget": 0.0,
+                  "other": 0.0,
+                  "out_budget": 21612.0
+                },
+                "const_num": 26312207.0,
+                "d273_bad": 0,
+                "d273_n": 12,
+                "entries": [
+                  {
+                    "branch": "",
+                    "col": "out_budget",
+                    "key": "event",
+                    "loss": 21612.0,
+                    "n": 6,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:2581",
+                    "loss": 1552.0,
+                    "n": 1,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:2453",
+                    "loss": 1552.0,
+                    "n": 1,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:10730",
+                    "loss": 579266.0,
+                    "n": 13,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "free",
+                    "col": "in_budget",
+                    "key": "regen",
+                    "loss": 0.0,
+                    "n": 12,
+                    "tag": "follow"
+                  },
+                  {
+                    "branch": "free",
+                    "col": "boss_heal",
+                    "key": "regen",
+                    "loss": 0.0,
+                    "n": 12,
+                    "tag": "follow"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5710",
+                    "loss": 18676052.0,
+                    "n": 9,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:2723",
+                    "loss": 1707.0,
+                    "n": 1,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "",
+                    "col": "boss_heal",
+                    "key": "event",
+                    "loss": -18557973.0,
+                    "n": 6,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5646",
+                    "loss": 428831.0,
+                    "n": 9,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:5725",
+                    "loss": 20754.0,
+                    "n": 1,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "boss_heal",
+                    "key": "skill:3807",
+                    "loss": -56.0,
+                    "n": 1,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "boss_heal",
+                    "key": "skill:3805",
+                    "loss": -2919.0,
+                    "n": 1,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "mixed",
+                    "col": "action",
+                    "key": "skill:1",
+                    "loss": 6607304.0,
+                    "n": 2,
+                    "tag": "const"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "boss_heal",
+                    "key": "skill:3803",
+                    "loss": -4786.0,
+                    "n": 1,
+                    "tag": "pending"
+                  },
+                  {
+                    "branch": "plain",
+                    "col": "action",
+                    "key": "skill:3798",
+                    "loss": 3104.0,
+                    "n": 2,
+                    "tag": "pending"
+                  }
+                ],
+                "gate": {
+                  "hi": null,
+                  "known": 0.0,
+                  "lo": null,
+                  "stuck": [
+                    "out_budget|event：扣血入口没拆开（没有可证范围）",
+                    "action|skill:2581：扣血入口没拆开（没有可证范围）",
+                    "action|skill:2453：扣血入口没拆开（没有可证范围）",
+                    "action|skill:2723：扣血入口没拆开（没有可证范围）",
+                    "boss_heal|event：回血入口没拆开、也没证斜率 ≥ 0",
+                    "boss_heal|skill:3807：回血入口没拆开、也没证斜率 ≥ 0",
+                    "boss_heal|skill:3805：回血入口没拆开、也没证斜率 ≥ 0",
+                    "boss_heal|skill:3803：回血入口没拆开、也没证斜率 ≥ 0",
+                    "action|skill:3798：扣血入口没拆开（没有可证范围）"
+                  ],
+                  "verdict": "50% 待判"
+                },
+                "known_phi": 0.0,
+                "open_anchor": 7776000.0,
+                "other_abs": 0.0,
+                "other_by": {},
+                "recon_bad": 0,
+                "recon_n": 12,
+                "units": [
+                  {
+                    "first_turn": 0,
+                    "id": 535,
+                    "idx": 0,
+                    "mhp_peak": 10575359.0,
+                    "name": "化形·【守层者】女娲",
+                    "open_mhp": 7776000.0
+                  }
+                ]
+              },
+              "hp_trial": {
+                "anchor": {
+                  "anchor": null,
+                  "kind": "wait50",
+                  "ok": false
+                },
+                "entries": [
+                  {
+                    "entry": "out_budget|event",
+                    "samples": [
+                      {
+                        "a": 21612.0,
+                        "branch": "",
+                        "h": 7776000.0
+                      },
+                      {
+                        "a": 1704.0,
+                        "branch": "|short",
+                        "h": 5832000.0
+                      },
+                      {
+                        "a": 18443.0,
+                        "branch": "",
+                        "h": 9720000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "action|skill:2581",
+                    "samples": [
+                      {
+                        "a": 1552.0,
+                        "branch": "plain",
+                        "h": 7776000.0
+                      },
+                      {
+                        "a": 1552.0,
+                        "branch": "plain|short",
+                        "h": 5832000.0
+                      },
+                      {
+                        "a": 1552.0,
+                        "branch": "plain",
+                        "h": 9720000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "action|skill:2453",
+                    "samples": [
+                      {
+                        "a": 1552.0,
+                        "branch": "plain",
+                        "h": 7776000.0
+                      },
+                      {
+                        "a": 1552.0,
+                        "branch": "plain|short",
+                        "h": 5832000.0
+                      },
+                      {
+                        "a": 1552.0,
+                        "branch": "plain",
+                        "h": 9720000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "action|skill:2723",
+                    "samples": [
+                      {
+                        "a": 1707.0,
+                        "branch": "plain",
+                        "h": 7776000.0
+                      },
+                      {
+                        "a": 1707.0,
+                        "branch": "plain|short",
+                        "h": 5832000.0
+                      },
+                      {
+                        "a": 1707.0,
+                        "branch": "plain",
+                        "h": 9720000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "boss_heal|event",
+                    "samples": [
+                      {
+                        "a": 18557973.0,
+                        "branch": "",
+                        "h": 7776000.0
+                      },
+                      {
+                        "a": 8554295.0,
+                        "branch": "|short",
+                        "h": 5832000.0
+                      },
+                      {
+                        "a": 23698753.0,
+                        "branch": "",
+                        "h": 9720000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "boss_heal|skill:3807",
+                    "samples": [
+                      {
+                        "a": 56.0,
+                        "branch": "plain",
+                        "h": 7776000.0
+                      },
+                      {
+                        "a": 0.0,
+                        "branch": "absent|short",
+                        "h": 5832000.0
+                      },
+                      {
+                        "a": 0.0,
+                        "branch": "absent",
+                        "h": 9720000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "boss_heal|skill:3805",
+                    "samples": [
+                      {
+                        "a": 2919.0,
+                        "branch": "plain",
+                        "h": 7776000.0
+                      },
+                      {
+                        "a": 0.0,
+                        "branch": "absent|short",
+                        "h": 5832000.0
+                      },
+                      {
+                        "a": 0.0,
+                        "branch": "absent",
+                        "h": 9720000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "boss_heal|skill:3803",
+                    "samples": [
+                      {
+                        "a": 4786.0,
+                        "branch": "plain",
+                        "h": 7776000.0
+                      },
+                      {
+                        "a": 0.0,
+                        "branch": "absent|short",
+                        "h": 5832000.0
+                      },
+                      {
+                        "a": 0.0,
+                        "branch": "absent",
+                        "h": 9720000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  },
+                  {
+                    "entry": "action|skill:3798",
+                    "samples": [
+                      {
+                        "a": 3104.0,
+                        "branch": "plain",
+                        "h": 7776000.0
+                      },
+                      {
+                        "a": 0.0,
+                        "branch": "absent|short",
+                        "h": 5832000.0
+                      },
+                      {
+                        "a": 0.0,
+                        "branch": "absent",
+                        "h": 9720000.0
+                      }
+                    ],
+                    "split": {
+                      "ok": false,
+                      "reason": "branch_mismatch"
+                    }
+                  }
+                ],
+                "fourth": {},
+                "gate": {
+                  "hi": null,
+                  "known": 0.0,
+                  "lo": null,
+                  "stuck": [
+                    "out_budget|event：扣血入口没拆开（没有可证范围）",
+                    "action|skill:2581：扣血入口没拆开（没有可证范围）",
+                    "action|skill:2453：扣血入口没拆开（没有可证范围）",
+                    "action|skill:2723：扣血入口没拆开（没有可证范围）",
+                    "boss_heal|event：回血入口没拆开、也没证斜率 ≥ 0",
+                    "boss_heal|skill:3807：回血入口没拆开、也没证斜率 ≥ 0",
+                    "boss_heal|skill:3805：回血入口没拆开、也没证斜率 ≥ 0",
+                    "boss_heal|skill:3803：回血入口没拆开、也没证斜率 ≥ 0",
+                    "action|skill:3798：扣血入口没拆开（没有可证范围）"
+                  ],
+                  "verdict": "50% 待判"
+                },
+                "levels": [
+                  7776000.0,
+                  5832000.0,
+                  9720000.0
+                ],
+                "sensitivity": [
+                  7776000.0,
+                  7776000.0
+                ],
+                "turns_by_level": [
+                  13,
+                  10,
+                  14
+                ]
+              },
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "party_hp0": 1141078,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 3,
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 13,
+              "won": true
+            }
+          ],
+          "gear": {
+            "bands": {
+              "60-69": 0,
+              "70-75": 40,
+              "80-81": 0,
+              "<60": 0
+            },
+            "grades": {
+              "不朽": 11,
+              "传说": 0,
+              "史诗及以下": 0,
+              "神话": 29
+            },
+            "myth_ratio": 0.725,
+            "qiyin": 29,
+            "req_max": 75,
+            "req_mean": 74.4,
+            "req_median": 75.0,
+            "req_min": 70,
+            "teams": 1,
+            "total_items": 40,
+            "true_seal": 0
+          },
+          "level": 75,
+          "summary": {
+            "deaths_mean": 0.0,
+            "falls_mean": 0.0,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 0.0,
+            "n": 3,
+            "timeouts": 0,
+            "turns_mean": 14.3,
+            "turns_won_mean": 14.3,
+            "win_rate": 1.0,
+            "wins": 3
+          }
+        }
+      },
+      "gear_summary": {
+        "22": {
+          "bands": {
+            "60-69": 0,
+            "70-75": 40,
+            "80-81": 0,
+            "<60": 0
+          },
+          "grades": {
+            "不朽": 11,
+            "传说": 0,
+            "史诗及以下": 0,
+            "神话": 29
+          },
+          "myth_ratio": 0.725,
+          "qiyin": 29,
+          "req_max": 75,
+          "req_mean": 74.4,
+          "req_median": 75.0,
+          "req_min": 70,
+          "teams": 1,
+          "total_items": 40,
+          "true_seal": 0
+        },
+        "29": {
+          "bands": {
+            "60-69": 0,
+            "70-75": 40,
+            "80-81": 0,
+            "<60": 0
+          },
+          "grades": {
+            "不朽": 11,
+            "传说": 0,
+            "史诗及以下": 0,
+            "神话": 29
+          },
+          "myth_ratio": 0.725,
+          "qiyin": 29,
+          "req_max": 75,
+          "req_mean": 74.4,
+          "req_median": 75.0,
+          "req_min": 70,
+          "teams": 1,
+          "total_items": 40,
+          "true_seal": 0
+        },
+        "31": {
+          "bands": {
+            "60-69": 0,
+            "70-75": 40,
+            "80-81": 0,
+            "<60": 0
+          },
+          "grades": {
+            "不朽": 11,
+            "传说": 0,
+            "史诗及以下": 0,
+            "神话": 29
+          },
+          "myth_ratio": 0.725,
+          "qiyin": 29,
+          "req_max": 75,
+          "req_mean": 74.4,
+          "req_median": 75.0,
+          "req_min": 70,
+          "teams": 1,
+          "total_items": 40,
+          "true_seal": 0
+        }
+      },
+      "label": "C_炼狱2超2强同级毕业(养成80%)",
+      "teams": [
+        {
+          "field": [
+            95,
+            108,
+            131,
+            127
+          ],
+          "helper": 59,
+          "helper_name": "大羿",
+          "helper_tier": "强者",
+          "names": [
+            "三爷",
+            "白色恶魔",
+            "压力怪",
+            "我们的光"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "坦克",
+            "辅助"
+          ],
+          "shape": "A",
+          "tiers": [
+            "超强者",
+            "超强者",
+            "强者",
+            "强者"
+          ]
+        }
+      ],
+      "template": "C"
+    }
+  },
+  "version": 2
+}

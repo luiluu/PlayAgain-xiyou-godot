@@ -108,7 +108,8 @@ def main() -> int:
             lines.append(f"| {r['id']} {r['name']} | {r['guardian_floor'] or '—'} | {src} | {cond} | {el} | {value:g} | {now} |")
     out_md.write_text("\n".join(lines) + "\n", encoding="utf-8")
     if out_js:
-        out_js.write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
+        plain_only = [{"id": r["id"], "name": r["name"], "guardian_floor": r["guardian_floor"]} for r in rows if not r["candidate"]]
+        out_js.write_text(json.dumps({"candidates": cand, "plain_only": plain_only}, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"带来源 {len(rows)} 只，机制候选 {len(cand)} 只")
     return 0
 
