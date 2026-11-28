@@ -1,6 +1,6 @@
 # 交付：luiluu/t538
 - 车道／工作者：C 规则·机制／cc（claude-opus-5-5＋high，P8，T538）
-- 状态：进行中
+- 状态：可合并
 
 ## 变更记录草稿
 
@@ -82,7 +82,7 @@
 ## 验证
 - 专项 `xiyou_t538_hp_audit` 67/67（本机）。
 - `语法检查.py` 0 个问题；`工具回归.py` 全部通过。
-- 云端选测：待跑（见下）。
+- 云端选测：通过，提交 446bebe0e2，整轮 866 个场景、16 片，最长一片 17.7 分钟；偶发 1 个 `xiyou_tianqi_gongfa_shop`（并行失败、单跑通过，和本卡无关）。运行页 https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/46170316097（`gh run watch` 与 `云端选测.py wait` 都等到跑完）。
 
 ## 本分支提交
 - 55ff7b596 逐状态逐只四栏记账＋battle_logic 记账钩子
@@ -90,3 +90,5 @@
 - 408f7255d 首领机制免伤候选名单扫描
 - 73841ac42 T438 脚手架 --hp-audit／--hp-trial
 - cd7d030b6 敌群事件、回合开始各记一步
+- 446bebe0e 交付单＋冒烟逐种子数据＋名单 JSON 瘦身
+- （本提交）云端结果、两个新脚本的 .uid
