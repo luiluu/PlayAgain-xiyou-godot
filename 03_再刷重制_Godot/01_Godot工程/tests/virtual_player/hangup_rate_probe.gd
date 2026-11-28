@@ -1,0 +1,100 @@
+extends Node
+## 挂机速度量数（事项 96 法宝浸染 v0.4，cc）：启封档在一张楼层图上真挂机，按真实帧率跑（不加速），数每分钟打完几场。
+## 用法：godot --headless --audio-driver Dummy --path <工程> -s res://tests/test_main_loop.gd res://tests/virtual_player/hangup_rate_probe.tscn -- \
+##   --map=117 --x=24 --y=22 --floor=21 --diff=zhengdao --level=80 --secs=480 [--fast] [--tier=强者] [--boost=N] --out=<json>
+## 物理帧 60／秒是游戏节拍（战斗流程按物理帧走），量的是 60 帧／秒下的「游戏时间」，同时记墙钟。存档、配置都在 user://test_hangup_rate_*，不碰本机。
+const Kit := preload("res://tests/lib/tq_save_kit.gd")
+
+var args := {"map": 117, "x": 24, "y": 22, "floor": 21, "diff": "zhengdao", "level": 80, "secs": 480, "fast": false, "tier": "强者", "boost": 1, "out": ""}
+
+
+func _ready() -> void:
+	if has_meta("runner"):
+		_run.call_deferred()
+		return
+	var runner := Node.new()
+	runner.set_script(get_script())
+	runner.set_meta("runner", true)
+	get_tree().root.add_child.call_deferred(runner)
+
+
+func _parse() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a == "--fast":
+			args.fast = true
+			continue
+		if not a.begins_with("--") or not a.contains("="):
+			continue
+		var kv := a.substr(2).split("=", true, 1)
+		var k := kv[0]
+		if not args.has(k):
+			continue
+		args[k] = int(kv[1]) if args[k] is int else kv[1]
+
+
+func _run() -> void:
+	_parse()
+	var kit := Kit.new("hangup_rate_%d_%s" % [int(args.map), "fast" if args.fast else "std"])
+	XMessageBox.auto = true
+	var lineup := XTier.ids(str(args.tier)).filter(func(id): return not XImportedBalance.is_disabled_actor(id) and not XActorModules.IDS.has(id)).slice(0, 5)
+	var s := XTianqi.start_new_game(3, str(args.diff), lineup)
+	XTianqi.take_pending()
+	for id in lineup:
+		XTianqi._joining = true
+		s.add_actor(int(id))
+		XTianqi._joining = false
+	XState.current = s
+	XTextFix.sync_mode()
+	s.set_variable(20, int(args.floor) + 1)
+	for a in s.members():
+		a.change_level(int(args.level))
+		if int(args.boost) > 1:
+			for i in range(8):
+				if i >= 2:
+					a.add_param(i, a.param(i) * (int(args.boost) - 1))
+		a.recover_all()
+	s.flags.HangUpProhibited = false
+	XHangUp.settings(s).fastFt = bool(args.fast)
+	var map := XMapScene.new()
+	add_child(map)
+	for i in 4:
+		await get_tree().process_frame
+	await map.load_map(int(args.map), int(args.x), int(args.y), 2)
+	for i in 4:
+		await get_tree().physics_frame
+	var why := XHangUp.ready_start(s, true, map.player.grid)
+	var f0 := Engine.get_physics_frames()
+	var t0 := Time.get_ticks_msec()
+	var limit := int(args.secs) * 60
+	var battles := 0
+	var won := 0
+	var in_b := false
+	var b_start := 0
+	var b_frames := 0
+	var stopped := ""
+	while Engine.get_physics_frames() - f0 < limit:
+		await get_tree().physics_frame
+		var now: bool = map._in_battle
+		if now and not in_b:
+			battles += 1
+			b_start = Engine.get_physics_frames()
+		elif in_b and not now:
+			b_frames += Engine.get_physics_frames() - b_start
+			won += 1 if s.members().any(func(a): return not a.is_dead()) else 0
+		in_b = now
+		if not XHangUp.is_active(s) and not in_b and not map.busy:
+			stopped = "挂机停了（有人阵亡或别的原因）"
+			break
+	var frames := Engine.get_physics_frames() - f0
+	var done := won
+	var out := {"map": args.map, "floor": args.floor, "diff": args.diff, "level": args.level, "tier": args.tier, "boost": args.boost,
+		"fast": args.fast, "lineup": lineup, "start_msg": why, "game_secs": frames / 60.0, "wall_secs": (Time.get_ticks_msec() - t0) / 1000.0,
+		"battles_started": battles, "battles_done": done, "battle_secs_avg": (b_frames / 60.0 / maxi(done, 1)),
+		"per_hour": done * 3600.0 / maxf(frames / 60.0, 1.0), "stopped": stopped,
+		"dead": s.members().filter(func(a): return a.is_dead()).map(func(a): return a.actor_id)}
+	print("HANGUP_RATE ", JSON.stringify(out))
+	if str(args.out) != "":
+		var f := FileAccess.open(str(args.out), FileAccess.WRITE)
+		f.store_string(JSON.stringify(out, " "))
+	kit.teardown()
+	get_tree().quit()
