@@ -38,7 +38,7 @@
 
 ## 验证
 
-- 审查（Fable 5.2）P2-2 的回答：没设 `dir_override` 的专项很多（`grep -rln 'XTianqi.locked\|TianqiDifficulty_\|build_difficulty\|_tq_difficulty\|zhengdao' tests/*.gd` 列出 40 个，其中 32 个没设，如 xiyou_tianqi_zhengdao_knights、xiyou_tianqi_e2e、xiyou_tianqi_balance），所以没走「逐个确认」，改成按专项场景统一判定（项目里原来没有现成的「正在跑测试」判定）。
+- 审查（Fable 5.2）P2-2 的回答：没设 `dir_override` 的专项很多（`grep -rln 'XTianqi.locked\|TianqiDifficulty_\|build_difficulty\|_tq_difficulty\|zhengdao' tests/*.gd` 列出 40 个，其中 33 个没设，如 xiyou_tianqi_zhengdao_knights、xiyou_tianqi_e2e、xiyou_tianqi_balance），所以没走「逐个确认」，改成按专项场景统一判定（项目里原来没有现成的「正在跑测试」判定）。
 - 本机实测（真实 HOME、Kyo 的 zhengdao_unlock 在）：工程根下的临时场景 test_scene=false、locked=false；`res://tests/` 下的临时场景 test_scene=true、local=false、locked=true。临时场景跑完已删。
 
 - `语法检查.py` 0 问题；`并行测试.py` 第一轮 xiyou_tianqi_opening、xiyou_gojo、xiyou_tianqi_hall、xiyou_tianqi_summit、xiyou_ui_skin_3b、xiyou_tianqi_battle_rules 全过；返修后 xiyou_tianqi_opening（70/70）、xiyou_gojo、xiyou_tianqi_title_flow、xiyou_tianqi_zhengdao_party、xiyou_tianqi_zhengdao_knights、xiyou_newgame_back、xiyou_tianqi_hall、xiyou_ui_skin_3b 全过；`工具回归.py` 全过；`发行空壳.py check` 通过。
