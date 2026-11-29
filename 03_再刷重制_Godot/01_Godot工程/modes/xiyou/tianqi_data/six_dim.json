@@ -2706,6 +2706,54 @@
    "wit": "SS",
    "resolve": "C",
    "support": "E"
+  },
+  "181": {
+   "name": "芙空",
+   "class": "super",
+   "output": "S",
+   "survive": "D",
+   "speed": "SS",
+   "wit": "A",
+   "resolve": "C",
+   "support": "E"
+  },
+  "182": {
+   "name": "咩咩子",
+   "class": "super",
+   "output": "S",
+   "survive": "B",
+   "speed": "B",
+   "wit": "B",
+   "resolve": "A",
+   "support": "E"
+  }
+ },
+ "pending": {
+  "_note": "启封占位角色里六维没定的（事项 116，XTianqiPlaceholders）：轮回者·里德（超强者，技能重构 v0.2 第 11 节，六维没出稿）；四骑士入队版（档位、六维都没定，跟 knights 段的首领那份分开）。定了以后挪进 actors。181 芙空、182 咩咩子照新角色设定 v0.7 §8.1 草稿进了 actors（以 T558 实测为准）。",
+  "183": {
+   "name": "轮回者·里德",
+   "class": "super",
+   "dims": "待定"
+  },
+  "184": {
+   "name": "勇者",
+   "class": "待定",
+   "dims": "待定"
+  },
+  "185": {
+   "name": "莉co",
+   "class": "待定",
+   "dims": "待定"
+  },
+  "186": {
+   "name": "小镇做题家",
+   "class": "待定",
+   "dims": "待定"
+  },
+  "187": {
+   "name": "混子",
+   "class": "待定",
+   "dims": "待定"
   }
  }
 }

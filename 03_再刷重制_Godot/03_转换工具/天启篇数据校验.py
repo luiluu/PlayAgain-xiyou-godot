@@ -4910,6 +4910,47 @@ def actor_names_leftover_rules(table: dict, rework) -> list:
     return bad
 
 
+# ---- 启封占位角色（事项 116，Kyo 11-29；core/tianqi_placeholders.gd XTianqiPlaceholders） ----
+PLACEHOLDER_IDS = ('181', '182', '183', '184', '185', '186', '187')
+
+
+def placeholder_rules(names: dict, notes: dict, base: dict, six: dict) -> list:
+    """七个占位角色号在四张表里对得上：actor_names.placeholders 名字齐、不进天启篇改名表 names；
+    actor_notes.placeholders 齐、不进图鉴全员 actors；base_line、six_dim 里每人要么在 actors（定了的）要么在 pending（待定），不两边都有。"""
+    bad = []
+    ph = names.get('placeholders')
+    if not isinstance(ph, dict) or sorted(ph) != sorted(PLACEHOLDER_IDS) or any(not isinstance(v, str) or not v.strip() for v in ph.values()):
+        return ['actor_names.placeholders 要正好是 %s 且名字非空：%r' % ('、'.join(PLACEHOLDER_IDS), ph)]
+    for i in PLACEHOLDER_IDS:
+        if i in names.get('names', {}):
+            bad.append('占位角色 %s 不进 actor_names.names（开放时再并）' % i)
+        nrow = (notes.get('placeholders') or {}).get(i)
+        if not isinstance(nrow, dict) or nrow.get('name') != ph[i]:
+            bad.append('actor_notes.placeholders.%s 要有、名字同 actor_names：%r' % (i, nrow))
+        if i in (notes.get('actors') or {}):
+            bad.append('占位角色 %s 不进 actor_notes.actors（图鉴不列）' % i)
+        for fname, tbl in (('base_line', base), ('six_dim', six)):
+            a, p = (tbl.get('actors') or {}).get(i), (tbl.get('pending') or {}).get(i)
+            if (a is None) == (p is None):
+                bad.append('%s：占位角色 %s 要正好在 actors 或 pending 里一处' % (fname, i))
+            row = a if a is not None else p
+            if isinstance(row, dict) and row.get('name') != ph[i]:
+                bad.append('%s：占位角色 %s 名字 %r 跟 actor_names 的 %r 不一样' % (fname, i, row.get('name'), ph[i]))
+    for fname, tbl in (('base_line', base), ('six_dim', six)):
+        for k in (tbl.get('pending') or {}):
+            if not str(k).startswith('_') and k not in PLACEHOLDER_IDS:
+                bad.append('%s.pending 只放占位角色，%s 不是' % (fname, k))
+    return bad
+
+
+def check_placeholders(_args) -> bool:
+    if not (DATA_DIR / 'actor_names.json').is_file():
+        print('跳过：没有 actor_names.json')
+        return True
+    return _run_table('actor_names.json', lambda t: placeholder_rules(
+        t, _load_opt('actor_notes.json') or {}, _load_opt('base_line.json') or {}, _load_opt('six_dim.json') or {}))
+
+
 # 每张表一个检查函数：(名字, 函数(args) -> 是否通过)。词条表那张单加 affix_table 时往这里登记。
 CHECKS = [
     ('balance_table', lambda args: check_balance_table(args.params)),
@@ -4964,6 +5005,7 @@ CHECKS = [
     ('actor_refs', check_actor_refs),
     ('actor_names', lambda _args: _run_table('actor_names.json', lambda t: actor_names_rules(t)
                                              + actor_names_leftover_rules(t, _load_opt('skill_rework.json')))),
+    ('placeholders', check_placeholders),
 ]
 
 

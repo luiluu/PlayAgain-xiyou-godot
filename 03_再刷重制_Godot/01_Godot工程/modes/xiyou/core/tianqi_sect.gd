@@ -674,7 +674,7 @@ static func grant_fetter(s, tier: int) -> bool:
 	s.set_variable(YI_CAP_VAR, int(s.variable(YI_CAP_VAR)) + 1)
 	var sid := int(YI_SKILLS[tier - 1])
 	for rec in XDB.table("Actors"):  # 原版公共事件 1324～1326：for $dataActors → learnSkill
-		if rec == null or str(rec.get("name", "")) == "":
+		if rec == null or str(rec.get("name", "")) == "" or XTianqiPlaceholders.hidden(int(rec.id)):  # 启封占位角色没开放：不建
 			continue
 		var a: XActor = s.actor(int(rec.id))
 		if not a.skill_ids.has(sid):

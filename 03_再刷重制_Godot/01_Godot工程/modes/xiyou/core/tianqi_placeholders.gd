@@ -1,0 +1,99 @@
+class_name XTianqiPlaceholders
+extends RefCounted
+## 【cc·未经审查】天启篇启封占位角色（Kyo 11-29「你把这几个角色先接进启封占位吧，还有超里德以及四骑士」，事项 116）。
+## 只在天启篇：七个新角色号先占住，数据表认得出（名字、档位、base_line／six_dim 占位行），玩家看不到、拿不到；
+## 技能、美术、解锁机制都不在这一步做（芙空、咩咩子见设定 v0.7 第十一节 K1～K7；轮回者·里德见技能重构 v0.2 第 11 节；
+## 四骑士入队版见主线大纲 v0.2 Q4「以后再开放入队」，跟 36 层首领那份（horsemen.json、XTianqiHorsemen）分开，不动首领）。
+##
+## - 角色记录：XDB 打开 Actors 表时照五条悟（XGojo.patch_actors）补进去，底子抄 11 里德（职业、图、特性都是里德的，占位用），
+##   名字读 tianqi_data/actor_names.json 的 placeholders 段；备注清空（不带 <KyoTier> 等标签，XTier、超强者缓存都认不到）。
+##   编号被正式源占用时不覆盖、报错。
+## - 隐藏：hidden(id) 为真时 XImportedBalance 当停用（不能入队）、图鉴与仓库不列，全角色学技能的循环跳过（跟 XGojo.hidden 同一批地方）。
+##   没开放的一律 hidden（西游档、天启篇都一样）；开放接口 unlocked(id)：现在恒为否（测试用 unlock_override），
+##   以后的解锁卡（芙空、咩咩子 K4；轮回者·里德「用里德通关炼狱并进入轮回」；四骑士进「审判」）把各自的条件接到这里。
+##   开放了也只在天启篇存档里不隐藏（XTianqi.active）。
+## - 不进候选池：skill_rework.json 档位名单里没有他们（芙空、咩咩子进超强者名单是 K1 之后的事，天启篇数据校验.py 写死 17 人）。
+## 开关：ENABLED＝false 不补记录、不隐藏（回到没有这七个号）。
+
+static var ENABLED := true
+
+const TEMPLATE_ACTOR := 11  # 里德：占位记录的底子
+
+const FUKONG := 181
+const MIEMIEZI := 182
+const REINCARNATED_REID := 183
+const KNIGHT_DEATH := 184
+const KNIGHT_WAR := 185
+const KNIGHT_FAMINE := 186
+const KNIGHT_PLAGUE := 187
+
+## 角色号 → 档位、来历（名字在 actor_names.json placeholders；档位「待定」＝设计稿没定）
+const ROSTER := {
+	FUKONG: {"key": "fukong", "tier": "超强者", "source": "新角色设定 v0.7"},
+	MIEMIEZI: {"key": "miemiezi", "tier": "超强者", "source": "新角色设定 v0.7"},
+	REINCARNATED_REID: {"key": "reincarnated_reid", "tier": "超强者", "source": "技能重构 v0.2 第 11 节"},
+	KNIGHT_DEATH: {"key": "knight_death", "tier": "待定", "knight": "death", "source": "主线大纲 v0.2 Q4"},
+	KNIGHT_WAR: {"key": "knight_war", "tier": "待定", "knight": "war", "source": "主线大纲 v0.2 Q4"},
+	KNIGHT_FAMINE: {"key": "knight_famine", "tier": "待定", "knight": "famine", "source": "主线大纲 v0.2 Q4"},
+	KNIGHT_PLAGUE: {"key": "knight_plague", "tier": "待定", "knight": "plague", "source": "主线大纲 v0.2 Q4"},
+}
+
+## 测试用：{角色号: true／false} 强制开放与否；没写的按 unlocked() 的真条件（现在都没开放）
+static var unlock_override := {}
+
+
+static func is_placeholder(id: int) -> bool:
+	return ENABLED and ROSTER.has(id)
+
+
+static func ids() -> Array:
+	return ROSTER.keys() if ENABLED else []
+
+
+## 开放了没有（接口；解锁机制不在这一单，现在只认 unlock_override）
+static func unlocked(id: int) -> bool:
+	return bool(unlock_override.get(id, false))
+
+
+## 玩家看不到：没开放，或者不是天启篇存档
+static func hidden(id: int) -> bool:
+	if not is_placeholder(id):
+		return false
+	return not unlocked(id) or XState.current == null or not XTianqi.active(XState.current)
+
+
+## 档位（超强者／待定）；不是占位角色返回空
+static func tier_of(id: int) -> String:
+	return str(ROSTER[id].tier) if is_placeholder(id) else ""
+
+
+static func name_of(id: int) -> String:
+	if not is_placeholder(id):
+		return ""
+	var d = XTextFix.actor_names().get("placeholders", {})
+	return str(d.get(str(id), "")) if d is Dictionary else ""
+
+
+# ---- 数据（XDB.table 打开 Actors 表时补） ----
+
+static func patch_actors(t: Array) -> void:
+	if not ENABLED or t.size() <= TEMPLATE_ACTOR or not t[TEMPLATE_ACTOR] is Dictionary:
+		return
+	for id in ROSTER:
+		while t.size() <= id:
+			t.append(null)
+		if t[id] is Dictionary and str(t[id].get("name", "")) != "" and not bool(t[id].get("_tq_placeholder", false)):
+			push_error("XTianqiPlaceholders: 角色 %d 已被占用，占位角色没有补进去（要整体挪号）" % id)
+			continue
+		var nm := name_of(id)
+		if nm == "":
+			continue  # 名字表读不到（发行包没有天启篇数据）：不补
+		var r: Dictionary = (t[TEMPLATE_ACTOR] as Dictionary).duplicate(true)
+		r.id = id
+		r._tq_placeholder = true
+		r.name = nm
+		r.nickname = ""
+		r.profile = ""
+		r.note = ""
+		r.meta = {}
+		t[id] = r

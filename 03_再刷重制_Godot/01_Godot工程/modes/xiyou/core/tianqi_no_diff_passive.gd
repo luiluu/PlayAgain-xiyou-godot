@@ -88,7 +88,7 @@ static func restore(s: XState) -> int:
 		return 0
 	var n := 0
 	for rec in XDB.table("Actors"):
-		if rec == null or str(rec.get("name", "")) == "":
+		if rec == null or str(rec.get("name", "")) == "" or XTianqiPlaceholders.hidden(int(rec.id)):  # 启封占位角色没开放：不建
 			continue
 		var a := s.actor(int(rec.id))
 		var before := n

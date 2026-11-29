@@ -1690,5 +1690,31 @@ class ActorRefsT568(unittest.TestCase):
         self.assertIn('香甜的菠萝包', notes['actors']['154']['story'])  # 指食物，不跟着改
 
 
+class PlaceholdersK116(unittest.TestCase):
+    """启封占位角色 181～187（事项 116）：现表通过；名单缺人、进了改名表或图鉴、两处都有／都没有、名字对不上要报。"""
+    def setUp(self):
+        self.args = [chk._load_opt(f) for f in ('actor_names.json', 'actor_notes.json', 'base_line.json', 'six_dim.json')]
+
+    def test_current_passes(self):
+        self.assertEqual(chk.placeholder_rules(*self.args), [])
+
+    def test_broken(self):
+        cases = [
+            (lambda n, no, b, s: n['placeholders'].pop('187'), '要正好是'),
+            (lambda n, no, b, s: n['names'].__setitem__('181', '芙空'), '不进 actor_names.names'),
+            (lambda n, no, b, s: no['actors'].__setitem__('182', {'name': '咩咩子'}), '不进 actor_notes.actors'),
+            (lambda n, no, b, s: no['placeholders']['183'].__setitem__('name', '超里德'), 'actor_notes.placeholders.183'),
+            (lambda n, no, b, s: b['actors'].__setitem__('184', dict(b['pending']['184'])), '正好在 actors 或 pending 里一处'),
+            (lambda n, no, b, s: s['actors'].pop('181'), '正好在 actors 或 pending 里一处'),
+            (lambda n, no, b, s: s['pending']['186'].__setitem__('name', '吕茂'), '名字'),
+            (lambda n, no, b, s: b['pending'].__setitem__('11', {'name': '里德'}), 'pending 只放占位角色'),
+        ]
+        for mut, word in cases:
+            a = copy.deepcopy(self.args)
+            mut(*a)
+            bad = chk.placeholder_rules(*a)
+            self.assertTrue(any(word in str(x) for x in bad), (word, bad))
+
+
 if __name__ == '__main__':
     unittest.main()
