@@ -121,6 +121,22 @@ func _lineups() -> void:
 		and XTianqi.lineup_ok("zhengdao", [sup[0], sup[1], st[0], st[1], sup[2]])
 		and XTianqi.DIFFICULTIES.all(func(d0): return XTianqi.lineup_ok(d0.key, [w[0], w[1], w[2], w[3], w[4]])))
 	_check("zhengdao_locked", XTianqi.locked("zhengdao") and not XTianqi.locked("lianyu"))
+	# 事项 117：本机文件开证道（开发构建才读；改了存档目录不读真实路径；发行构建一律不读）
+	_check("zhengdao_local_ignored_with_dir_override", XTianqi.local_zhengdao_override == "" and not XTianqi.local_zhengdao())
+	var zd_file := "user://test_xiyou_tianqi_zhengdao_unlock"
+	XTianqi.local_zhengdao_override = zd_file
+	_check("zhengdao_local_no_file", XTianqi.locked("zhengdao"))
+	var zf := FileAccess.open(zd_file, FileAccess.WRITE)
+	zf.store_string("1")
+	zf.close()
+	_check("zhengdao_local_open", not XTianqi.locked("zhengdao") and XTianqi.zhengdao_open())
+	_check("zhengdao_local_gojo_rule_unchanged", XGojo.unlock_difficulties().has("lianyu"))
+	ReleaseEntry.simulate_release = true
+	_check("zhengdao_local_release_ignored", XTianqi.locked("zhengdao"))
+	ReleaseEntry.simulate_release = false
+	DirAccess.remove_absolute(zd_file)
+	_check("zhengdao_local_removed", XTianqi.locked("zhengdao"))
+	XTianqi.local_zhengdao_override = ""
 
 
 func _title_pages() -> void:
