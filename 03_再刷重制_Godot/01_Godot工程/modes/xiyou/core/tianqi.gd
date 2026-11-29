@@ -181,9 +181,22 @@ static func local_zhengdao() -> bool:
 		return false
 	if local_zhengdao_override != "":
 		return FileAccess.file_exists(local_zhengdao_override)
-	if XSave.dir_override != "" or XConfig.screenshot_mode():
+	if not _local_allowed(XSave.dir_override, XConfig.screenshot_mode(), _test_scene()):
 		return false
 	return FileAccess.file_exists(LOCAL_ZHENGDAO_PATH)
+
+
+## 读不读真实的本机文件：测试改了存档目录、截图模式、主场景是 res://tests/ 下的专项，一律不读（Kyo 本机所有工作树共用同一个 user 目录）
+static func _local_allowed(dir_override: String, screenshot: bool, test_scene: bool) -> bool:
+	return dir_override == "" and not screenshot and not test_scene
+
+
+## 这次启动的主场景是不是专项（并行测试、单跑都把 res://tests/….tscn 放在命令行上）
+static func _test_scene() -> bool:
+	for a in OS.get_cmdline_args():
+		if str(a).begins_with("res://tests/"):
+			return true
+	return false
 
 
 static func badge_path(d: Dictionary) -> String:

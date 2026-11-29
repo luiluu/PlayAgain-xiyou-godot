@@ -121,14 +121,26 @@ func _lineups() -> void:
 		and XTianqi.lineup_ok("zhengdao", [sup[0], sup[1], st[0], st[1], sup[2]])
 		and XTianqi.DIFFICULTIES.all(func(d0): return XTianqi.lineup_ok(d0.key, [w[0], w[1], w[2], w[3], w[4]])))
 	_check("zhengdao_locked", XTianqi.locked("zhengdao") and not XTianqi.locked("lianyu"))
-	# 事项 117：本机文件开证道（开发构建才读；改了存档目录不读真实路径；发行构建一律不读）
-	_check("zhengdao_local_ignored_with_dir_override", XTianqi.local_zhengdao_override == "" and not XTianqi.local_zhengdao())
-	var zd_file := "user://test_xiyou_tianqi_zhengdao_unlock"
+	# 事项 117：本机文件开证道（开发构建才读；改了存档目录、截图模式、专项场景不读真实路径；发行构建一律不读）
+	_check("zhengdao_local_ignored_with_dir_override", XSave.dir_override != "" and XTianqi.local_zhengdao_override == "" and not XTianqi.local_zhengdao())
+	_check("zhengdao_local_guard_branches", XTianqi._local_allowed("", false, false) and not XTianqi._local_allowed("user://x", false, false)
+		and not XTianqi._local_allowed("", true, false) and not XTianqi._local_allowed("", false, true))
+	var dir0 := XSave.dir_override
+	XSave.dir_override = ""
+	var guard_flip := XTianqi._local_allowed(XSave.dir_override, false, false) and not XTianqi._local_allowed(dir0, false, false)
+	var still_test := not XTianqi.local_zhengdao() and XTianqi._test_scene()  # 清空存档目录后仍是专项场景：照样不读真实文件
+	XSave.dir_override = dir0
+	_check("zhengdao_local_guard_flip", guard_flip and still_test and XSave.dir_override == dir0, [guard_flip, still_test])
+	var zd_file := XSave.dir().path_join("zhengdao_unlock_test")
+	DirAccess.make_dir_recursive_absolute(XSave.dir())
+	DirAccess.remove_absolute(zd_file)
 	XTianqi.local_zhengdao_override = zd_file
 	_check("zhengdao_local_no_file", XTianqi.locked("zhengdao"))
 	var zf := FileAccess.open(zd_file, FileAccess.WRITE)
-	zf.store_string("1")
-	zf.close()
+	_check("zhengdao_local_file_written", zf != null, FileAccess.get_open_error())
+	if zf != null:
+		zf.store_string("1")
+		zf.close()
 	_check("zhengdao_local_open", not XTianqi.locked("zhengdao") and XTianqi.zhengdao_open())
 	_check("zhengdao_local_gojo_rule_unchanged", XGojo.unlock_difficulties().has("lianyu"))
 	ReleaseEntry.simulate_release = true
