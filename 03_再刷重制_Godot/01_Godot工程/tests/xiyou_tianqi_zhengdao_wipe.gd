@@ -154,6 +154,15 @@ func _core() -> void:
 	var r5 := XTianqiZhengdaoWipe.on_wipe(run)
 	_check("stale_slot_other_mode_kept", str(r4.slot_why) == "other_run" and str(r5.slot_why) == "other_run" and _same(keep).is_empty(), [r4, r5])
 
+	# 同一个种子、文件里不是证道（种子核对之外的第二道）：不删
+	XState.current = run
+	run.flags.tianqi["difficulty"] = "lianyu"
+	XSave.save(10)
+	run.flags.tianqi["difficulty"] = "zhengdao"
+	var r45 := XTianqiZhengdaoWipe.on_wipe(run)
+	_check("same_seed_not_zhengdao_kept", str(r45.slot_why) == "other_run" and XSave.exists(10), r45)
+	DirAccess.remove_absolute(XSave.path(10))
+
 	# 没绑格（新局还没首存）：只删同一局的自动存档
 	XState.current = run
 	XSave.current_slot = 0
