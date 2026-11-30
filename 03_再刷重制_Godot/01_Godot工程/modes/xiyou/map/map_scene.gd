@@ -2132,7 +2132,14 @@ static var GAME_OVER_TO_LOBBY := false
 var _game_over_locked := false
 
 func game_over() -> void:
-	if GAME_OVER_TO_LOBBY:
+	# 证道全灭即删档（T627，XTianqiZhengdaoWipe）：任何 await 之前先删（结束画面期间杀进程也逃不掉），再出说明、结束画面、回标题；
+	# 证道档不走 GAME_OVER_TO_LOBBY（档都删了，不能回大厅接着玩）。别的档 on_wipe 什么都不做
+	var zd := XTianqiZhengdaoWipe.on_wipe(XState.current)
+	if bool(zd.get("applies", false)):
+		_set_busy(true)
+		_game_over_locked = true
+		await message.show_text("", 0, XTianqiZhengdaoWipe.notice_lines(zd))
+	elif GAME_OVER_TO_LOBBY:
 		_game_over_locked = false
 		await message.show_text("", 0, ["全军覆没……将在方桌大厅复活。"])
 		for a in XState.current.members():
