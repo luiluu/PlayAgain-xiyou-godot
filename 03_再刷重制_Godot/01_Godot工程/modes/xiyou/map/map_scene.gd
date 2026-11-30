@@ -2132,9 +2132,9 @@ static var GAME_OVER_TO_LOBBY := false
 var _game_over_locked := false
 
 func game_over() -> void:
-	# 证道全灭即删档（T627，XTianqiZhengdaoWipe）：任何 await 之前先删（结束画面期间杀进程也逃不掉），再出说明、结束画面、回标题；
-	# 证道档不走 GAME_OVER_TO_LOBBY（档都删了，不能回大厅接着玩）。别的档 on_wipe 什么都不做
-	var zd := XTianqiZhengdaoWipe.on_wipe(XState.current)
+	# 证道全灭即删档（T627，XTianqiZhengdaoWipe）：不可败战斗在判输那一刻（XBattleScene）已经删过，这里取结果；没删过的（可败战斗里 353）
+	# 任何 await 之前现在删。再出说明、结束画面、回标题；证道档不走 GAME_OVER_TO_LOBBY（档都删了，不能回大厅接着玩）。别的档什么都不做
+	var zd := XTianqiZhengdaoWipe.take_result(XState.current)
 	if bool(zd.get("applies", false)):
 		_set_busy(true)
 		_game_over_locked = true

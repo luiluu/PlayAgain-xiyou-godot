@@ -2,8 +2,10 @@ extends Node
 ## 证道全灭即删档（T627，XTianqiZhengdaoWipe）：
 ## 一、删档本身（只在临时存档目录里，XSave.dir_override）：
 ##   证道档全灭删这一局的存档位和同一局的自动存档；别的存档位（天启篇别的难度、西游档、另一局证道、11～30 备份格）、
-##   存档目录里别的文件、局外设置文件逐字节不变；current_slot 指着别的局（种子不同）不删；没绑格只删同一局自动存档；
-##   别的局的自动存档不删；坏档不删；天启篇别的难度、西游档、开关关掉都什么都不删。
+##   存档目录里别的文件、局外设置文件逐字节不变；删的是开局绑定格（fixed_save_slot），不认 current_slot（真实 XSave.backup 之后
+##   current_slot 是 11，仍只删绑定的 3 号）；绑定格里是别的局不删；没绑格只删同一局自动存档；别的局的自动存档不删；
+##   坏档、封存包着的残缺 JSON、种子不是整数都不删；同一格 .ksv＋明文 .json 各核各删；没迁移过的目录删档不触发迁移、
+##   别的文件逐字节不变；天启篇别的难度、西游档、开关关掉都什么都不删。
 ## 二、真实地图全灭：证道档先出说明（消息窗两行）、再出结束画面、回标题；结束画面出来时文件已删；
 ##   GAME_OVER_TO_LOBBY 开着证道档也回标题、照删；西游档全灭照旧、存档不动。
 ## 四、证道局只许存回绑定格（Kyo 12-01 事项 120 选 A，ONE_SLOT）：XSave.save 存别的格返回 false 不写、备份不写；
@@ -104,26 +106,30 @@ func _run() -> void:
 	await _one_slot()
 	await _map_flow()
 	await _confirm_pages()
-	_finish()
+	await _finish()
 
 
 # ---------------------------------------------------------------- 一、删档本身
 
 func _core() -> void:
+	XTianqiZhengdaoWipe.ONE_SLOT = false   # 本节要先造出「同一局存在别的格」的现场（备份、另存），限格见第四节
+	_check("seal_active", XSaveSeal.active_now())   # 本节按封存开着写（.ksv＋迁移留下的 .json）
 	# 别的档：1 号天启篇艰险、2 号西游档、4 号另一局证道（种子不同）
 	_state("jianxian")
 	_save_as(1)
 	_state("")
 	_save_as(2)
 	var other_run := _state("zhengdao")
+	_bind(other_run, 4)
 	_save_as(4)
-	# 本局：证道，存 3 号，再存一份 12 号备份格（同一局）和自动存档
+	# 本局：证道，绑定 3 号；先存 3 号、再按真实备份（存到 11 号，current_slot 跟着变成 11，小o P1-1），再存自动存档
 	var run := _state("zhengdao")
+	_bind(run, 3)
 	_check("seeds_differ", run.orb_seed != other_run.orb_seed, [run.orb_seed, other_run.orb_seed])
-	_save_as(12)
 	_save_as(3)
+	var bk := XSave.backup()
+	_check("backup_moves_current_slot", bk == XSave.BACKUP_FIRST and XSave.current_slot == bk, [bk, XSave.current_slot])
 	_check("save_auto_written", XSave.save_auto())
-	_check("current_slot_3", XSave.current_slot == 3, XSave.current_slot)
 	# 局外文件：设置文件、目录里别的文件
 	var opt := FileAccess.open(XConfig.path_override, FileAccess.WRITE)
 	opt.store_string("{\"keep\": true}")
@@ -132,45 +138,42 @@ func _core() -> void:
 	var kf := FileAccess.open(other_file, FileAccess.WRITE)
 	kf.store_string("{\"keep\": 1}")
 	kf.close()
-	var keep := _snapshot([XSave.path(1), XSave.path(2), XSave.path(4), XSave.path(12), XConfig.path_override, other_file])
+	var keep := _snapshot([XSave.path(1), XSave.path(2), XSave.path(4), XSave.path(bk), XConfig.path_override, other_file])
 	_check("applies_zhengdao", XTianqiZhengdaoWipe.applies(run))
 	var r := XTianqiZhengdaoWipe.on_wipe(run)
-	_check("wipe_slot_deleted", bool(r.slot_deleted) and int(r.slot) == 3 and not XSave.exists(3), r)
+	_check("wipe_bound_slot_deleted", bool(r.slot_deleted) and int(r.slot) == 3 and not XSave.exists(3), r)
 	_check("wipe_auto_deleted", bool(r.auto_deleted) and not XSave.exists_auto(), r)
-	_check("wipe_current_slot_cleared", XSave.current_slot == 0, XSave.current_slot)
+	_check("wipe_backup_copy_kept", XSave.exists(bk), r)   # 同一局的备份副本不删（只删绑定格；限格后备份存不进去，见第四节）
 	_check("wipe_others_untouched", _same(keep).is_empty(), _same(keep))
 	_check("wipe_other_saves_still_load", XSave.load_slot(1) and XTianqi.active(XState.current) and str(XState.current.flags.tianqi.difficulty) == "jianxian"
 		and XSave.load_slot(2) and not XTianqi.active(XState.current) and XSave.load_slot(4) and XState.current.orb_seed == other_run.orb_seed)
 	# 已经删过再来一次：没有文件可删，什么都不坏
-	XSave.current_slot = 3
 	var r2 := XTianqiZhengdaoWipe.on_wipe(run)
 	_check("wipe_again_missing", str(r2.slot_why) == "missing" and str(r2.auto_why) == "missing" and _same(keep).is_empty(), r2)
 
-	# current_slot 指着别的局（4 号是另一局证道，种子不同）：不删
-	XState.current = run
-	XSave.current_slot = 4
-	var r3 := XTianqiZhengdaoWipe.on_wipe(run)
-	_check("stale_slot_other_run_kept", str(r3.slot_why) == "other_run" and XSave.exists(4) and XSave.current_slot == 4, r3)
-	# current_slot 指着天启篇别的难度、西游档：不删
-	XSave.current_slot = 1
-	var r4 := XTianqiZhengdaoWipe.on_wipe(run)
-	XSave.current_slot = 2
-	var r5 := XTianqiZhengdaoWipe.on_wipe(run)
-	_check("stale_slot_other_mode_kept", str(r4.slot_why) == "other_run" and str(r5.slot_why) == "other_run" and _same(keep).is_empty(), [r4, r5])
-
-	# 同一个种子、文件里不是证道（种子核对之外的第二道）：不删
+	# 绑定格里是别的局（种子不同）、天启篇别的难度、西游档：不删
+	var probe := _state("zhengdao")
+	probe.orb_seed = run.orb_seed
+	var stale := {}
+	for slot in [4, 1, 2]:
+		_bind(probe, slot)
+		stale[slot] = XTianqiZhengdaoWipe.on_wipe(probe).slot_why
+	_check("bound_slot_other_run_kept", stale.values().all(func(w): return w == "other_run") and _same(keep).is_empty(), stale)
+	# 同一个种子、文件里不是证道：不删
 	XState.current = run
 	run.flags.tianqi["difficulty"] = "lianyu"
-	XSave.save(10)
+	_bind(run, 5)
+	XSave.save(5)
 	run.flags.tianqi["difficulty"] = "zhengdao"
 	var r45 := XTianqiZhengdaoWipe.on_wipe(run)
-	_check("same_seed_not_zhengdao_kept", str(r45.slot_why) == "other_run" and XSave.exists(10), r45)
-	DirAccess.remove_absolute(XSave.path(10))
+	_check("same_seed_not_zhengdao_kept", str(r45.slot_why) == "other_run" and XSave.exists(5), r45)
+	DirAccess.remove_absolute(XSave.path(5))
 
-	# 没绑格（新局还没首存）：只删同一局的自动存档
+	# 没绑格（开局指令还没跑）：只删同一局的自动存档；current_slot 指着哪格都不管
+	_bind(run, 0)
 	XState.current = run
-	XSave.current_slot = 0
 	XSave.save_auto()
+	XSave.current_slot = 4
 	var r6 := XTianqiZhengdaoWipe.on_wipe(run)
 	_check("no_slot_auto_deleted", str(r6.slot_why) == "no_slot" and bool(r6.auto_deleted) and not XSave.exists_auto() and _same(keep).is_empty(), r6)
 	# 别的局的自动存档：不删
@@ -181,19 +184,73 @@ func _core() -> void:
 	_check("auto_other_run_kept", str(r7.auto_why) == "other_run" and XSave.exists_auto(), r7)
 	XSave.remove_auto()
 
-	# 坏档：这格文件读不出来就不删
-	var bad_slot := 5
-	var bf := FileAccess.open(XSave.path(bad_slot), FileAccess.WRITE)
+	# 坏档：不是封存也不是 JSON 的文本
+	_bind(run, 5)
+	var bf := FileAccess.open(XSave.path(5), FileAccess.WRITE)
 	bf.store_string("not a save")
 	bf.close()
-	XSave.current_slot = bad_slot
 	var r8 := XTianqiZhengdaoWipe.on_wipe(run)
-	_check("bad_file_kept", ["failed", "invalid"].has(str(r8.slot_why)) and FileAccess.file_exists(XSave.path(bad_slot)), r8)
-	DirAccess.remove_absolute(XSave.path(bad_slot))
+	_check("bad_file_kept", ["failed", "invalid"].has(str(r8.slot_why)) and FileAccess.file_exists(XSave.path(5)), r8)
+	DirAccess.remove_absolute(XSave.path(5))
+	# 能验签、能解析、同局同难度同种子，但结构不全读不进（只有 flags、orbSeed，小o P2-1）：不删
+	var partial := JSON.stringify({"mode": "xiyou", "flags": {"tianqi": {"rules": 1, "difficulty": "zhengdao"}}, "orbSeed": run.orb_seed})
+	var pf := FileAccess.open(DIR.path_join("save_5.ksv"), FileAccess.WRITE)
+	pf.store_buffer(XSaveSeal.seal(partial))
+	pf.close()
+	var r8b := XTianqiZhengdaoWipe.on_wipe(run)
+	_check("sealed_partial_kept", str(r8b.slot_why) == "other_run" and FileAccess.file_exists(DIR.path_join("save_5.ksv")), r8b)
+	DirAccess.remove_absolute(DIR.path_join("save_5.ksv"))
+	# 种子是字符串、小数：不认
+	var dd := run.to_dict()
+	dd["orbSeed"] = str(run.orb_seed)
+	var dd2 := run.to_dict()
+	dd2["orbSeed"] = float(run.orb_seed) + 0.5
+	_check("seed_type_checked", not XTianqiZhengdaoWipe.same_run(dd, run) and not XTianqiZhengdaoWipe.same_run(dd2, run) and XTianqiZhengdaoWipe.same_run(run.to_dict(), run))
 
-	# 别的档全灭什么都不删：天启篇艰险（1 号）、西游档（2 号）
+	# 同一格封存 .ksv＋迁移留下的明文 .json 都是本局（小o P2-2）：两份各核各删；明文 .json 是别的局就留着
+	_bind(run, 6)
+	XState.current = run
+	XSave.save(6)
+	var plain6 := FileAccess.open(DIR.path_join("save_6.json"), FileAccess.WRITE)
+	plain6.store_string(JSON.stringify(run.to_dict()))
+	plain6.close()
+	var r9 := XTianqiZhengdaoWipe.on_wipe(run)
+	_check("ksv_and_json_both_deleted", bool(r9.slot_deleted) and (r9.files as Array).size() == 2 and not FileAccess.file_exists(DIR.path_join("save_6.ksv"))
+		and not FileAccess.file_exists(DIR.path_join("save_6.json")), r9)
+	XSave.save(6)
+	var plain6b := FileAccess.open(DIR.path_join("save_6.json"), FileAccess.WRITE)
+	plain6b.store_string(JSON.stringify(other_run.to_dict()))
+	plain6b.close()
+	var r9b := XTianqiZhengdaoWipe.on_wipe(run)
+	_check("json_other_run_kept", bool(r9b.slot_deleted) and not FileAccess.file_exists(DIR.path_join("save_6.ksv")) and FileAccess.file_exists(DIR.path_join("save_6.json")), r9b)
+	DirAccess.remove_absolute(DIR.path_join("save_6.json"))
+
+	# 没迁移过的目录（小o P1-3）：去掉迁移记号，9 号放一份只有明文 .json 的西游档（经 XSaveSeal 读任何档都会触发整目录迁移、把它封成
+	# save_9.ksv）。删档只读不迁移，别的文件（含目录清单）一个字节不变。（「比 .ksv 新的 .json」按秒比修改时间，同一秒写的不算新，所以用没有 .ksv 的格）
+	XState.current = run
+	_bind(run, 7)
+	XSave.save(7)
+	XSave.save_auto()
+	var xiyou_text := JSON.stringify(_state("").to_dict())   # 先建好（建状态会读跨存档变量、顺手迁移目录），再去掉记号
+	XState.current = run
+	XSaveSeal.forget_dirs()
+	DirAccess.remove_absolute(DIR.path_join(XSaveSeal.MARKER))
+	var newer := FileAccess.open(DIR.path_join("save_9.json"), FileAccess.WRITE)
+	newer.store_string(xiyou_text)
+	newer.close()
+	var before := _dir_snapshot()
+	var r10 := XTianqiZhengdaoWipe.on_wipe(run)
+	var after := _dir_snapshot()
+	for f in ["save_7.ksv", "save_7.json", "save_auto.ksv", "save_auto.json"]:
+		before.erase(f)
+	_check("unmigrated_dir_untouched", before.has("save_9.json") and not before.has("save_9.ksv") and not before.has(XSaveSeal.MARKER) and bool(r10.slot_deleted) and bool(r10.auto_deleted) and before == after,
+		[r10, before.keys(), after.keys(), before.keys().filter(func(k): return not after.has(k) or after[k] != before[k])])
+	XSaveSeal.forget_dirs()
+
+	# 别的档全灭什么都不删：天启篇艰险、西游档
 	for pair in [[1, "jianxian"], [2, ""]]:
 		var s := _state(str(pair[1]))
+		_bind(s, int(pair[0]))
 		XSave.save(int(pair[0]))
 		var snap := _snapshot([XSave.path(int(pair[0]))])
 		XSave.save_auto()
@@ -203,22 +260,47 @@ func _core() -> void:
 		XSave.remove_auto()
 	# 开关关掉：证道全灭也不删
 	var off_run := _state("zhengdao")
-	XSave.save(6)
+	_bind(off_run, 8)
+	XSave.save(8)
 	XSave.save_auto()
 	XTianqiZhengdaoWipe.ENABLED = false
-	var r9 := XTianqiZhengdaoWipe.on_wipe(off_run)
-	_check("switch_off_noop", not bool(r9.applies) and XSave.exists(6) and XSave.exists_auto() and not XTianqiZhengdaoWipe.confirm_needed("zhengdao"), r9)
+	var r11 := XTianqiZhengdaoWipe.on_wipe(off_run)
+	_check("switch_off_noop", not bool(r11.applies) and XSave.exists(8) and XSave.exists_auto() and not XTianqiZhengdaoWipe.confirm_needed("zhengdao"), r11)
 	XTianqiZhengdaoWipe.ENABLED = true
 	_check("confirm_only_zhengdao", XTianqiZhengdaoWipe.confirm_needed("zhengdao")
 		and XTianqi.DIFFICULTIES.filter(func(d): return d.key != "zhengdao").all(func(d): return not XTianqiZhengdaoWipe.confirm_needed(str(d.key))))
-	DirAccess.remove_absolute(XSave.path(6))
+	DirAccess.remove_absolute(XSave.path(8))
 	XSave.remove_auto()
-	# 说明文字三种情形
-	var t_del := XTianqiZhengdaoWipe.notice_lines({"slot": 3, "slot_deleted": true, "slot_why": "deleted"})
-	var t_none := XTianqiZhengdaoWipe.notice_lines({"slot": 0, "slot_deleted": false, "slot_why": "no_slot"})
-	var t_fail := XTianqiZhengdaoWipe.notice_lines({"slot": 3, "slot_deleted": false, "slot_why": "remove_failed"})
-	_check("notice_lines", t_del.size() == 2 and str(t_del[1]).contains("存档 3 已删除") and str(t_none[1]).contains("还没有存档")
-		and str(t_fail[1]).contains("没能删除"), [t_del, t_none, t_fail])
+	# take_result：战斗里删过的结果只取一次、不重删；别的局的结果不认
+	XTianqiZhengdaoWipe.on_defeat(off_run)
+	var t1 := XTianqiZhengdaoWipe.take_result(off_run)
+	var t2 := XTianqiZhengdaoWipe.take_result(off_run)
+	_check("take_result_once", bool(t1.applies) and int(t1.seed) == off_run.orb_seed and bool(t2.applies), [t1, t2])
+	XTianqiZhengdaoWipe.on_defeat(off_run)
+	var t3 := XTianqiZhengdaoWipe.take_result(run)
+	_check("take_result_other_run_redo", int(t3.seed) == run.orb_seed, t3)
+	# 说明文字（存档位、自动存档分开说，小o P3-1）
+	var base := {"slot": 3, "slot_deleted": false, "slot_why": "missing", "auto_deleted": false, "auto_why": "missing"}
+	var t_del := XTianqiZhengdaoWipe.notice_lines(base.merged({"slot_deleted": true, "slot_why": "deleted"}, true))
+	var t_auto := XTianqiZhengdaoWipe.notice_lines(base.merged({"slot_why": "no_slot", "auto_deleted": true, "auto_why": "deleted"}, true))
+	var t_none := XTianqiZhengdaoWipe.notice_lines(base.merged({"slot_why": "no_slot"}, true))
+	var t_fail := XTianqiZhengdaoWipe.notice_lines(base.merged({"slot_deleted": true, "slot_why": "deleted", "auto_why": "remove_failed"}, true))
+	_check("notice_lines", t_del.size() == 2 and str(t_del[1]).contains("存档 3 已删除") and str(t_auto[1]).contains("自动存档已删除")
+		and str(t_none[1]).contains("还没有存档") and str(t_fail[1]).contains("没能删除"), [t_del, t_auto, t_none, t_fail])
+	XTianqiZhengdaoWipe.ONE_SLOT = true
+	_wipe_dir()
+
+
+## 存档目录里每个文件的字节（文件名 → 字节）
+func _dir_snapshot() -> Dictionary:
+	var out := {}
+	var d := DirAccess.open(DIR)
+	if d == null:
+		return out
+	d.include_hidden = true
+	for f in d.get_files():
+		out[f] = FileAccess.get_file_as_bytes(DIR.path_join(f))
+	return out
 
 
 # ---------------------------------------------------------------- 四、只许存回绑定格
@@ -396,12 +478,13 @@ func _map_flow() -> void:
 	if not _check("map_lobby_open", m != null):
 		return
 	var run := XState.current
+	_bind(run, 7)
 	XSave.save(7)
 	XSave.save_auto()
 	var other := _state("jianxian")
 	XSave.save(8)
 	XState.current = run
-	XSave.current_slot = 7
+	XSave.current_slot = 8   # 删档认绑定格，不认最近存读格
 	var keep := _snapshot([XSave.path(8)])
 	var r := await _game_over_once(m, func(): return {"slot": XSave.exists(7), "auto": XSave.exists_auto(), "said": XMessageBox.transcript.duplicate()})
 	var seen: Dictionary = r.seen if r.seen is Dictionary else {}
@@ -414,6 +497,7 @@ func _map_flow() -> void:
 	# GAME_OVER_TO_LOBBY 开着：证道档也回标题、照删
 	var m2 := await _open_lobby("zhengdao")
 	if _check("map_lobby_reopen", m2 != null):
+		_bind(XState.current, 7)
 		XSave.save(7)
 		titled[0] = 0
 		XMapScene.GAME_OVER_TO_LOBBY = true
@@ -432,6 +516,70 @@ func _map_flow() -> void:
 		var said3: Array = r3.seen if r3.seen is Array else []
 		_check("map_xiyou_unchanged", bool(r3.screen) and titled[0] == 1 and _same(keep9).is_empty()
 			and not said3.any(func(t): return str(t).contains("证道")) and not bool(XTianqiZhengdaoWipe.last.get("applies", true)), [r3, _same(keep9)])
+	# 不可败战斗判输那一刻就删（小o P1-2）：真实随机遇敌（挂机快速战斗同一条路），「被击败了」出来时盘上已经没了、结束画面还没出
+	var m4 := await _open_lobby("zhengdao")
+	if _check("map_lobby_reopen_battle", m4 != null):
+		_bind(XState.current, 7)
+		XSave.save(7)
+		XSave.save_auto()
+		for a in XState.current.members():
+			a.hp = 1
+		m4.map_data.encounterList = [{"weight": 1, "troopId": 4, "regionSet": []}]
+		titled[0] = 0
+		XBattleScene.force_auto = true
+		XMessageBox.transcript.clear()
+		m4._encounter()   # 不 await
+		var at_defeat = null
+		var tb := WaitBudget.new(60000)
+		while tb.waiting() and at_defeat == null:
+			if XMessageBox.transcript.any(func(x): return str(x).contains("被击败")):
+				at_defeat = {"slot": XSave.exists(7), "auto": XSave.exists_auto(), "screen": _screen(m4) != null, "in_battle": m4._in_battle}
+			await get_tree().process_frame
+		_check("battle_deleted_at_defeat", at_defeat is Dictionary and not at_defeat.slot and not at_defeat.auto and not at_defeat.screen and at_defeat.in_battle, at_defeat)
+		var scr4: XGameOverScreen = null
+		var t4 := WaitBudget.new(20000)
+		while t4.waiting() and scr4 == null:
+			scr4 = _screen(m4)
+			await get_tree().process_frame
+		var said4: Array = XMessageBox.transcript.duplicate()
+		_check("battle_notice_then_screen", scr4 != null and said4.any(func(x): return str(x).contains("存档 7 已删除")), said4)
+		for k in range(6):
+			if scr4 == null or not is_instance_valid(scr4):
+				break
+			scr4.step(true)
+			for i in range(XGameOverScreen.FADE_FRAMES + 2):
+				if is_instance_valid(scr4):
+					scr4.step(false)
+			await get_tree().process_frame
+		await _wait(func(): return titled[0] == 1, 5000)
+		_check("battle_to_title", titled[0] == 1, titled)
+		XBattleScene.force_auto = false
+	# 可败战斗（301 可败）输了：照原版回 1 血往下走，不删、不出结束画面
+	var m5 := await _open_lobby("zhengdao")
+	if _check("map_lobby_reopen_canlose", m5 != null):
+		_bind(XState.current, 7)
+		XSave.save(7)
+		XTianqiZhengdaoWipe.last = {}
+		for a in XState.current.members():
+			a.hp = 1
+		titled[0] = 0
+		XBattleScene.force_auto = true
+		m5._set_busy(true)
+		var interp := MVInterpreter.new(m5, 4, 0, [
+			{"code": 301, "indent": 0, "parameters": [0, 4, false, true]},
+			{"code": 0, "indent": 0, "parameters": []},
+		])
+		var ev_done := [false]
+		var go_ev := func():
+			await interp.run()
+			m5._set_busy(false)
+			ev_done[0] = true
+		go_ev.call()
+		await _wait(func(): return ev_done[0], 60000)
+		# 输了之后原版战后事件可能照常自动存一次（文件会变），这里只核：没删、删档没跑、没出结束画面
+		_check("can_lose_not_deleted", ev_done[0] and XSave.exists(7) and XTianqiZhengdaoWipe.last.is_empty() and titled[0] == 0 and _screen(m5) == null,
+			[ev_done[0], XSave.exists(7), XTianqiZhengdaoWipe.last, titled])
+		XBattleScene.force_auto = false
 	var cur := _scene()
 	if cur is XMapScene:
 		cur.queue_free()
@@ -544,12 +692,19 @@ func _confirm_pages() -> void:
 
 
 func _finish() -> void:
+	# 先放掉当前场景（标题入口）再退出，免得退出时报资源还在用（并行测试会把它当失败）
+	var cur := _scene()
+	if cur != null:
+		cur.queue_free()
+	for i in range(8):
+		await get_tree().process_frame
 	XTianqi.ZHENGDAO_OPEN = false
 	XTianqiZhengdaoWipe.ENABLED = true
 	XTianqiZhengdaoWipe.ONE_SLOT = true
 	XMapScene.GAME_OVER_TO_LOBBY = false
 	XMapScene.return_to_title_hook = Callable()
 	XMessageBox.auto = false
+	XBattleScene.force_auto = false
 	_wipe_dir()
 	DirAccess.remove_absolute(DIR)
 	XSave.dir_override = ""

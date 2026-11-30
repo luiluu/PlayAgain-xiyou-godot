@@ -240,5 +240,6 @@
   "XTianqiBrandRealm.debuff_rate": "1.0",
   "XTianqiBrandRealm.picked_count": "0",
   "XTianqiZhengdaoWipe.on_wipe": "{\"applies\": false}",
-  "XTianqiZhengdaoWipe.bound_slot": "0"
+  "XTianqiZhengdaoWipe.bound_slot": "0",
+  "XTianqiZhengdaoWipe.take_result": "{\"applies\": false}"
 }
