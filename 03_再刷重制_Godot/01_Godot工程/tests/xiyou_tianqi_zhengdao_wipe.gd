@@ -6,6 +6,9 @@ extends Node
 ##   别的局的自动存档不删；坏档不删；天启篇别的难度、西游档、开关关掉都什么都不删。
 ## 二、真实地图全灭：证道档先出说明（消息窗两行）、再出结束画面、回标题；结束画面出来时文件已删；
 ##   GAME_OVER_TO_LOBBY 开着证道档也回标题、照删；西游档全灭照旧、存档不动。
+## 四、证道局只许存回绑定格（Kyo 12-01 事项 120 选 A，ONE_SLOT）：XSave.save 存别的格返回 false 不写、备份不写；
+##   存档页别的格「保存」灰掉、按了出提示、绑定格照存；地图备份出提示、11～30 不多文件；天启篇别的难度、西游档、
+##   绑定格未定、开关关掉都照旧能存任意格。
 ## 三、选难度二次确认：新界面（XSkinConfirm，光标默认停「再想想」）和旧窗口两种画法；取消／再想想留在难度页、确定才进阵容页；
 ##   别的难度不弹；开关关掉不弹。
 ## 绝不碰真实存档：开头就设 dir_override、设置文件也改到临时路径，结束整目录删掉。
@@ -98,6 +101,7 @@ func _run() -> void:
 	_wipe_dir()
 	XTianqiZhengdaoWipe.ENABLED = true
 	_core()
+	await _one_slot()
 	await _map_flow()
 	await _confirm_pages()
 	_finish()
@@ -215,6 +219,111 @@ func _core() -> void:
 	var t_fail := XTianqiZhengdaoWipe.notice_lines({"slot": 3, "slot_deleted": false, "slot_why": "remove_failed"})
 	_check("notice_lines", t_del.size() == 2 and str(t_del[1]).contains("存档 3 已删除") and str(t_none[1]).contains("还没有存档")
 		and str(t_fail[1]).contains("没能删除"), [t_del, t_none, t_fail])
+
+
+# ---------------------------------------------------------------- 四、只许存回绑定格
+
+## 状态绑定到 slot（开局指令设的固定存档位开关 161～165／276～280）
+func _bind(s: XState, slot: int) -> void:
+	for i in range(5):
+		s.set_switch(161 + i, false)
+		s.set_switch(276 + i, false)
+	if slot >= 1:
+		s.set_switch(161 + slot - 1 if slot <= 5 else 276 + slot - 6, true)
+
+
+func _backups() -> Array:
+	return range(XSave.BACKUP_FIRST, XSave.SLOTS + 1).filter(func(i): return XSave.exists(i))
+
+
+func _one_slot() -> void:
+	_wipe_dir()
+	XTianqiZhengdaoWipe.ONE_SLOT = true
+	var run := _state("zhengdao")
+	_bind(run, 3)
+	_check("bound_slot_3", XTianqiZhengdaoWipe.bound_slot(run) == 3, XTianqiZhengdaoWipe.bound_slot(run))
+	_check("one_slot_other_refused", not XSave.save(5) and not XSave.exists(5))
+	_check("one_slot_bound_ok", XSave.save(3) and XSave.exists(3) and XSave.current_slot == 3)
+	_check("one_slot_backup_refused", XTianqiZhengdaoWipe.backup_blocked(run) and XSave.backup() == -1 and _backups().is_empty(), _backups())
+	_check("one_slot_text", XTianqiZhengdaoWipe.one_slot_text(run).contains("存档 3"), XTianqiZhengdaoWipe.one_slot_text(run))
+	# 存档页：别的格「保存」灰掉、按了出提示且不写；绑定格照存
+	var sp := XSaveScene.new()
+	sp.mode = "save"
+	sp.use_skin = false   # 旧页（列表 → 操作窗 → 确定）；新页按钮走 press_action，见下
+	add_child(sp)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	sp.index = 4   # 存档 5
+	_check("page_other_save_dim", not sp.action_enabled(1) and sp.action_enabled(0) == false)
+	sp.ok()        # 列表 → 操作窗（停在保存）
+	sp.ok()        # 按保存
+	_check("page_other_save_notice", sp._phase == "notice" and sp.confirm_text.contains("存档 3") and not XSave.exists(5), [sp._phase, sp.confirm_text])
+	sp.ok()        # 关提示
+	sp._back_to_list()
+	sp.index = 2   # 存档 3（绑定格，已有档 → 先确认再覆盖）
+	_check("page_bound_save_enabled", sp.action_enabled(1))
+	var before := FileAccess.get_modified_time(XSave.path(3))
+	sp.ok()
+	sp.ok()
+	_check("page_bound_confirm", sp._phase == "confirm", sp._phase)
+	sp.confirm_index = 0
+	sp.ok()
+	_check("page_bound_saved", sp._phase == "list" and XSave.exists(3) and XState.current.save_count >= 2, [sp._phase, XState.current.save_count, before])
+	sp.queue_free()
+	# 新界面存档页（XSkinSavePage）：别的格「保存」钮灰着，按了出提示不写；绑定格能按
+	var sk := XSaveScene.new()
+	sk.mode = "save"
+	sk.use_skin = true
+	add_child(sk)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if _check("skin_page_on", sk.skin != null):
+		sk.index = 4
+		sk._refresh()
+		sk.skin.press_action(1)
+		_check("skin_other_save_notice", not sk.action_enabled(1) and sk._phase == "notice" and sk.confirm_text.contains("存档 3") and not XSave.exists(5), [sk._phase, sk.confirm_text])
+		sk.ok()
+		sk.index = 2
+		sk._refresh()
+		_check("skin_bound_save_enabled", sk.action_enabled(1))
+	sk.queue_free()
+	# 别的档照旧：天启篇艰险（也绑 3）、西游档、证道绑定格未定、开关关掉
+	var jx := _state("jianxian")
+	_bind(jx, 3)
+	_check("one_slot_jianxian_free", XSave.save(6) and XSave.backup() >= XSave.BACKUP_FIRST)
+	var xy := _state("")
+	_bind(xy, 3)
+	_check("one_slot_xiyou_free", XSave.save(7) and not XTianqiZhengdaoWipe.backup_blocked(xy))
+	_state("zhengdao")
+	_check("one_slot_unbound_free", XSave.save(8))
+	var run2 := _state("zhengdao")
+	_bind(run2, 2)
+	XTianqiZhengdaoWipe.ONE_SLOT = false
+	_check("one_slot_switch_off_free", XSave.save(9) and not XTianqiZhengdaoWipe.backup_blocked(run2))
+	XTianqiZhengdaoWipe.ONE_SLOT = true
+	XTianqiZhengdaoWipe.ENABLED = false
+	_check("one_slot_wipe_off_free", XSave.save(10))
+	XTianqiZhengdaoWipe.ENABLED = true
+	# 地图备份：证道局出提示、不多备份文件
+	_wipe_dir()
+	XMessageBox.auto = true
+	XMessageBox.transcript.clear()
+	var m := await _open_lobby("zhengdao")
+	if _check("one_slot_lobby_open", m != null):
+		_bind(XState.current, 4)
+		await m.backup_game()
+		var said: Array = XMessageBox.transcript.duplicate()
+		_check("one_slot_map_backup_refused", _backups().is_empty() and said.any(func(x): return str(x).contains("只能存在存档 4")) and not m.busy, [said, _backups()])
+		# 西游档备份照旧
+		XState.current.flags.erase("tianqi")
+		m._backup_until = 0
+		await m.backup_game()
+		_check("one_slot_map_backup_xiyou", _backups().size() == 1, _backups())
+		m.queue_free()
+		for i in range(5):
+			await get_tree().process_frame
+	XMessageBox.auto = false
+	_wipe_dir()
 
 
 # ---------------------------------------------------------------- 二、真实地图全灭
@@ -437,6 +546,7 @@ func _confirm_pages() -> void:
 func _finish() -> void:
 	XTianqi.ZHENGDAO_OPEN = false
 	XTianqiZhengdaoWipe.ENABLED = true
+	XTianqiZhengdaoWipe.ONE_SLOT = true
 	XMapScene.GAME_OVER_TO_LOBBY = false
 	XMapScene.return_to_title_hook = Callable()
 	XMessageBox.auto = false

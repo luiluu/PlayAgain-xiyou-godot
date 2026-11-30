@@ -149,7 +149,7 @@ func action_enabled(i: int) -> bool:
 		"load":
 			return data(slot()) != null or seal_failed(slot())
 		"save":
-			return mode == "save"
+			return mode == "save" and not XTianqiZhengdaoWipe.save_blocked(XState.current, slot())  # T627：证道局别的格「保存」灰掉
 		_:
 			return XSave.exists(slot())
 
@@ -481,6 +481,10 @@ func ok() -> void:
 			act = 0 if mode == "load" else 1
 			_update_action_help()
 		"action":
+			if mode == "save" and str(ACTIONS[act][1]) == "save" and XTianqiZhengdaoWipe.save_blocked(XState.current, slot()):
+				_start_notice(XTianqiZhengdaoWipe.one_slot_text(XState.current))   # T627：证道局只许存回绑定格，按了说清楚
+				_refresh()
+				return
 			if not action_enabled(act):
 				XSound.system(3)
 				return

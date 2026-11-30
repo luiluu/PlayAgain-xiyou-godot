@@ -2447,6 +2447,12 @@ func backup_game() -> void:
 		return
 	busy = true
 	busy_changed.emit(true)
+	if XTianqiZhengdaoWipe.backup_blocked(XState.current):  # T627：证道局只许存回绑定格，不能备份到别的格
+		XSound.system(3)
+		await message.show_text("", 0, [XTianqiZhengdaoWipe.one_slot_text(XState.current)])
+		busy = false
+		busy_changed.emit(false)
+		return
 	var slot := XSave.backup()
 	if slot > 0:
 		_backup_until = Time.get_ticks_msec() + 2000
