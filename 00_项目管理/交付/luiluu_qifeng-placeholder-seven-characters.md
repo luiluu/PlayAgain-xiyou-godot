@@ -1,7 +1,7 @@
 # 交付：luiluu/qifeng-placeholder-seven-characters
 
 - 车道／工作者：天启篇启封占位七人（事项 116，卡号待协调补登）／cc（claude-opus-5-5＋medium）
-- 状态：进行中
+- 状态：待合并
 
 ## 变更记录草稿
 
@@ -54,8 +54,13 @@
 
 ## 验证
 
-- 待写
+- `检查.sh --affected github/main --cloud`：通过（选测 715 个场景云端全过，提交 0b1568394；改了 XDB Actors 表所以面很宽；工具回归、语法检查、文档登记照常本机过）。
+- `天启篇数据校验.py`：全部通过；`测试天启篇数据校验.py`：179 项通过（含 PlaceholdersK116）。
+- `发行空壳.py check`：90 个脚本、883 个函数都有（XTianqiPlaceholders 空壳齐；警告列的 return true 函数都是旧有的，不含本单）。
+- 专项 `xiyou_tianqi_placeholders`（29 项）随选测通过。
 
 ## 本分支提交
 
-- 待写
+- faff38447 WIP: 启封占位七人（181～187）：XTianqiPlaceholders、四张天启篇表占位行、隐藏接线、专项与数据校验
+- a097f8ac0 启封占位：事件对照、轮回入口两份测试的原版参照不算占位角色
+- 合并 github/main（f3bee9427）＋本交付单收尾
