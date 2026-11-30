@@ -20,6 +20,13 @@ static var ENABLED := true
 static var RELEASE_OPEN := false
 ## 证道一命通关：Kyo 平衡好之前不开放（数值重构方案第五节），选难度页显示锁定。
 static var ZHENGDAO_OPEN := false
+## 本机开证道（事项 117，Kyo 11-29「要，只在本机开」）：开发构建里 user://modes/xiyou/zhengdao_unlock 这个文件在就当证道已开放
+## （照测试模式解锁文件：user:// 在工程外，不进 Git、不进导出包；内容随意）。发行构建（ReleaseEntry.is_release）一律不读；
+## 测试改了存档目录（XSave.dir_override）或截图模式也不读，免得 Kyo 本机的文件带偏专项。只管选难度页的锁，
+## 五条悟「最强之名」的认哪档难度照旧看 ZHENGDAO_OPEN（公共规则不因本机文件变）。删掉这个文件就回到锁定。
+const LOCAL_ZHENGDAO_PATH := "user://modes/xiyou/zhengdao_unlock"
+## 测试用：非空时替代上面的路径
+static var local_zhengdao_override := ""
 
 const RULES_VERSION := 1
 const HALL_MAP := 4
@@ -161,7 +168,35 @@ static func legacy_of(key: String) -> int:
 
 
 static func locked(key: String) -> bool:
-	return key == "zhengdao" and not ZHENGDAO_OPEN
+	return key == "zhengdao" and not zhengdao_open()
+
+
+## 证道开放了没有：公共开关，或（开发构建、没改存档目录）本机有 zhengdao_unlock 文件
+static func zhengdao_open() -> bool:
+	return ZHENGDAO_OPEN or local_zhengdao()
+
+
+static func local_zhengdao() -> bool:
+	if ReleaseEntry.is_release():
+		return false
+	if local_zhengdao_override != "":
+		return FileAccess.file_exists(local_zhengdao_override)
+	if not _local_allowed(XSave.dir_override, XConfig.screenshot_mode(), _test_scene()):
+		return false
+	return FileAccess.file_exists(LOCAL_ZHENGDAO_PATH)
+
+
+## 读不读真实的本机文件：测试改了存档目录、截图模式、主场景是 res://tests/ 下的专项，一律不读（Kyo 本机所有工作树共用同一个 user 目录）
+static func _local_allowed(dir_override: String, screenshot: bool, test_scene: bool) -> bool:
+	return dir_override == "" and not screenshot and not test_scene
+
+
+## 这次启动的主场景是不是专项（并行测试、单跑都把 res://tests/….tscn 放在命令行上）
+static func _test_scene() -> bool:
+	for a in OS.get_cmdline_args():
+		if str(a).begins_with("res://tests/"):
+			return true
+	return false
 
 
 static func badge_path(d: Dictionary) -> String:
