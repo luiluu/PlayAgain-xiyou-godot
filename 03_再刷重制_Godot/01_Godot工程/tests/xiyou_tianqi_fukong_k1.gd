@@ -358,6 +358,15 @@ func _test_radiant_wings_and_derived_budget() -> void:
 	logic.act(e, atk_skill, fk)
 	check("radiant_once_per_battle", fk.is_dead(), [fk.hp, fk.is_dead()])
 
+	# 同场阵亡复活后：龙气与彗尾层数已清零，但赫耀之翼每场 1 次记录不重置
+	check("on_death_clears_qi_and_comet", XTianqiFukong.qi(fk) == 0 and XTianqiFukong.comet_stacks(fk) == 0,
+			[XTianqiFukong.qi(fk), XTianqiFukong.comet_stacks(fk)])
+	logic._state_remove(fk, 1)
+	fk.hp = 100.0
+	XTianqiFukong.set_qi(logic, fk, 3)
+	logic.act(e, atk_skill, fk)
+	check("radiant_not_reset_after_revive", fk.is_dead(), [fk.hp, fk.is_dead()])
+
 	# 无龙气受致命伤直接倒下（新开一场）
 	var logic2 := _make_logic(s, [181], 2)
 	_make_tanky(logic2)

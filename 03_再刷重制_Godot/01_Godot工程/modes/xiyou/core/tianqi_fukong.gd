@@ -822,8 +822,11 @@ static func end_battle(logic) -> void:
 
 
 static func on_death(b) -> void:
-	if own(b):
-		_temp.erase(b)
+	if own(b) and _temp.has(b):
+		var d: Dictionary = _temp[b]
+		d.qi = 0
+		d.comet_stacks = 0
+		b.param_mark_dirty()
 
 
 # ---- 5.3 挂点 2（含小A 复核 P2-6 细节 1）：下回合最先出手 ----
@@ -1094,25 +1097,27 @@ static func finish(logic, u, skill) -> Array:
 		logs.append_array(flush_counters(logic))
 	if _in_counter:
 		return logs
-	var id := int(skill.get("id", 0)) if skill is Dictionary and not skill.is_empty() else 0
-	if id == 0 or u == null or not u.is_alive():
+	var is_skill: bool = skill is Dictionary and not skill.is_empty() and not XBattleLogic.is_item(skill)
+	var id := int(skill.get("id", 0)) if is_skill else 0
+	if u == null or not u.is_alive():
 		return logs
 	if own_fukong(u):
-		match id:
-			FK_WING_SWEEP:
-				add_qi(logic, u, 1)
-			FK_REVERSE_THRUST:
-				add_qi(logic, u, -1)
-			FK_SUPERSONIC_INHALE:
-				set_qi(logic, u, QI_MAX)
-				queue_extra(logic, u, "fukong.inhale")
-		if knows(u, FK_COMET_JET):
+		if id > 0:
+			match id:
+				FK_WING_SWEEP:
+					add_qi(logic, u, 1)
+				FK_REVERSE_THRUST:
+					add_qi(logic, u, -1)
+				FK_SUPERSONIC_INHALE:
+					set_qi(logic, u, QI_MAX)
+					queue_extra(logic, u, "fukong.inhale")
+		if skill is Dictionary and not skill.is_empty() and knows(u, FK_COMET_JET):
 			var d := temp(u)
 			if int(d.comet_stacks) < COMET_ACTION_CAP:
 				d.comet_stacks = int(d.comet_stacks) + 1
 				u.param_mark_dirty()
 				u.param_refresh()
-	elif own_miemiezi(u) and (id == MM_DRAGON_ROAR or id == MM_THORN_ROAR):
+	elif own_miemiezi(u) and id > 0 and (id == MM_DRAGON_ROAR or id == MM_THORN_ROAR):
 		queue_extra(logic, u, "miemiezi.roar")
 	return logs
 
