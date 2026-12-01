@@ -185,6 +185,12 @@ static func rec(name: String, id: int) -> Dictionary:
 		return _rec_xiyou(name, id, t)
 	if name == "Skills" and id >= t.size() and XTianqiSkills.has_new(id):
 		return XTianqiSkills.new_rec(id, t)  # 天启篇技能重构补的招（表外号段，按底号复制）
+	if name == "Classes" and id >= t.size() and XTianqiFukong.has_class(id):
+		return XTianqiFukong.class_rec(id, t)  # 天启篇芙空／咩咩子职业（T647，表外 179／180，仅天启篇）
+	if name == "Skills" and id >= t.size() and XTianqiFukong.has_skill(id):
+		return XTianqiFukong.skill_rec(id, t)  # 天启篇芙空／咩咩子技能（T647，表外 11501～11559，仅天启篇）
+	if name == "States" and id >= t.size() and XTianqiFukong.has_state(id):
+		return XTianqiFukong.state_rec(id, t)  # 天启篇芙空／咩咩子状态（T647，表外 11501～11505，仅天启篇）
 	if name == "States" and id >= t.size() and XTianqiSkills.has_new_state(id):
 		return XTianqiSkills.new_state_rec(id, t)  # 天启篇技能重构新加的状态（表外号段 10801 起）
 	if name == "States" and id >= t.size() and XTianqiElementEffects.has_state(id):
@@ -206,6 +212,8 @@ static func rec(name: String, id: int) -> Dictionary:
 	if id <= 0 or id >= t.size() or t[id] == null:
 		return {}
 	var out: Dictionary = t[id]
+	if name == "Actors" and XTianqiFukong.touches_actor(id):
+		out = XTianqiFukong.actor_rec(id, out)  # 天启篇芙空／咩咩子角色记录（T647，仅天启篇）
 	if name == "Items" and XTianqiOrbs.touches_item(id):
 		out = XTianqiOrbs.item_view(id, out)  # 天启篇宝珠新表：说明文字换新表数（T518）
 	if name == "Items" and XTianqiSect.has_item(XState.current, id):

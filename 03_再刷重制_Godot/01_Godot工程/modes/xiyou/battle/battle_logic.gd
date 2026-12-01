@@ -255,6 +255,7 @@ func setup(troop: int, s: XState, random_context: XBattleRandom = null) -> void:
 	XToji.start_battle(self)  # 甚尔 startBattle 包装（原 startBattle 之前）：设第一形态（随后开战清 removeAtBattleEnd 状态）
 	XSukuna.start_battle(self)  # 宿傩 startBattle 包装（之前）：清战斗数据、同步技能
 	XGojo.start_battle(self)  # 天启篇五条悟：清苍印赫印、领域
+	XTianqiFukong.start_battle(self)  # 天启篇芙空／咩咩子（T647）：清龙气、彗尾喷射与下回合最先出手标记
 	XBlackFlash.start_battle(self)  # 黑闪 startBattle 包装（宿傩之内）：round 归 0、清数据
 	if XStateEffects.FIX_QUEUE_CLEAR:
 		XStateEffects.clear_queues()  # rules9 审查 39 P3-5：先清上一场遗留，再移除 removeAtBattleEnd 状态（1307 崩坏能 remove 阶段预约的 CE1505 要留下）
@@ -761,6 +762,8 @@ func can_use(a: XBattler, skill: Dictionary) -> bool:
 	if not XSukuna.meets(a, skill, self):  # 宿傩 meetsSkillConditions：解锁、领域冷却、神灶要蓄力目标、神灶：开要准备层
 		return false
 	if not XGojo.meets(a, skill):  # 天启篇五条悟：茈要两种印、形状对；领域开着不能再展开
+		return false
+	if not XTianqiFukong.meets(a, skill):  # 天启篇芙空／咩咩子（T647）：逆喷射突袭需龙气≥1
 		return false
 	if not XMira.meets(a, skill):  # 米拉 meetsSkillConditions：人形／黑龙技按形态、解放的进阶与等级、劫焰不能单放
 		return false
@@ -1277,6 +1280,7 @@ func start_turn() -> void:
 	XTianqiTrumpet.turn_begin(self)  # 天启篇号卷五号：阵亡的人下一回合开始时站起来（排顺序之前）
 	_make_action_orders()
 	XTianqiTrumpet.start_turn(self)  # 天启篇号卷六号：第 1 回合排到所有人前面
+	XTianqiFukong.start_turn(self)  # T647（5.3 挂点 2）：下回合最先出手按当前速度降序置顶 current_order（只管下一回合）
 	XTianqiQiyinEffects.start_turn(self)  # 天启篇七印装备：砝码、震印 5 件计数、一力降十会少动一次
 	XYunshang.start_turn(self)  # 云裳 startTurn 包装：resetRound（储行加份、神纹自鸣随机唤醒）
 	XAlienBattle.start_turn(self)  # 异化 startTurn 包装：镜骸重新充能
@@ -1335,6 +1339,9 @@ func decide(b: XBattler) -> Array:
 	var fit := brand_forced(b)  # 天启篇烙印发作：不听指挥（同 BattleScene._command 最顶上那一问；没有发作不取数）
 	if not fit.is_empty():
 		return fit
+	var auto_roar := XTianqiFukong.auto_roar_command(self, b)  # T647（5.3 挂点 3）：受控且咆哮可用时自动放出
+	if not auto_roar.is_empty():
+		return auto_roar
 	return auto_battle_action(b) if auto else [b.attack_skill(), null]
 
 
@@ -1375,12 +1382,13 @@ func act(u: XBattler, skill, target) -> Array:
 	# 行动无效（敌人没有行动、或 isValid 假整次跳过）：原版 processTurn 不 startAction／endAction，onAllActionsEnd 在
 	# _processTurn 里不 updateStateActionEnd（YEP_BattleEngineCore:4166），行动结束的状态不减回合
 	var started := true
-	var skipped := not can_move(u)
-	var overloaded := not skipped and XGojo.overload(self, u)  # 天启篇五条悟无量空处：信息过载，敌人这次不能行动
+	var auto_roar := XTianqiFukong.is_auto_roar(self, u, skill)  # T647（5.3 挂点 3）：受控自动咆哮放行一次
+	var skipped := false if auto_roar else not can_move(u)
+	var overloaded := not skipped and not auto_roar and XGojo.overload(self, u)  # 天启篇五条悟无量空处：信息过载，敌人这次不能行动
 	if overloaded:
 		skipped = true
 		logs.append(XGojo.overload_text(u))
-	var elem_skip := "" if (skipped and can_move(u)) else XTianqiElementEffects.take_skip(self, u, skipped)  # 天启篇元素停手（T480，§3.6）：只跳这一个行动位；被旧控跳过的记停手计数
+	var elem_skip := "" if (auto_roar or (skipped and can_move(u))) else XTianqiElementEffects.take_skip(self, u, skipped)  # 天启篇元素停手（T480，§3.6）：只跳这一个行动位；被旧控跳过的记停手计数
 	if elem_skip != "":
 		skipped = true
 		logs.append(XTianqiElementEffects.skip_log(self, u, elem_skip))
@@ -1443,6 +1451,7 @@ func act(u: XBattler, skill, target) -> Array:
 		logs.append_array(XGarou.finish(self, u, skill))  # 饿狼 endAction 包装（原 endAction 之前）：进化、解析、追击、流水回 TP；敌人命中饿狼的进化、解析、反击
 		logs.append_array(XSukuna.finish(self, u, skill))  # 宿傩 endAction 包装（原 endAction 之前）：神灶：开、追斩、看破、适应
 		logs.append_array(XGojo.finish(self, u, skill))  # 天启篇五条悟：加印、茈清印、六眼再动
+		logs.append_array(XTianqiFukong.finish(self, u, skill))  # 天启篇芙空／咩咩子（T647）：龙气、彗尾喷射、赫耀之翼反击、再动预约
 		XBlackFlash.finish(self, u, skill)  # 黑闪 endAction 包装（宿傩之内）：集中、连闪、觉醒
 		logs.append_array(XYomiJingliu.j_finish(self, u, skill))  # 镜流 endAction 包装（黑闪之内、渡鸦之外）：追加段、霜痕／裂隙、月魄、追加行动
 		XToji.finish(self, u, skill)  # 甚尔 endAction 包装（原 endAction 之后，镜流在里层）：切换技能换形态
@@ -1459,6 +1468,8 @@ func act(u: XBattler, skill, target) -> Array:
 		XLiuying.end_action(self, u, skill)  # 流萤 endAction 包装（原 endAction 之后）：燃烧后刷新负面免疫与免死
 	XYomiJingliu.queue_extra(self, u)  # 镜流 queueJingliu（原 endAction 之后）：追加行动插队
 	XGojo.queue_again(self, u)  # 天启篇五条悟六眼：再动插队
+	logs.append_array(XTianqiFukong.flush_counters(self))  # T647：保底结算非标准行动（如骑士合成技）触发的赫耀之翼反击
+	XTianqiFukong.queue_again(self, u)  # 天启篇芙空／咩咩子（T647）：再动插队（走 XTianqiLedger.take_extra ≤1）
 	logs.append_array(XTianqiQiyinEffects.end_action(self, u, skill))  # 天启篇七印装备：击倒再动、连斩、横扫、再射、放两次、补刀
 	XTianqiWeakAffix.push_kind(self, XTianqiWeakAffix.RECAST)
 	logs.append_array(XTianqiAffixBattle.end_action(self, u, skill))  # 天启篇词条「再释放」（弱者专属词条：原生再释放）
@@ -1686,7 +1697,8 @@ func run_turn(commands: Dictionary) -> Array:
 			break
 		var cleared := take_cleared(u)  # 只调一次：它会记「首位这一格已清过」
 		var fit := [] if cleared else brand_forced(u)  # 天启篇烙印发作：排在给定指令之前
-		var cmd: Array = [null, null] if cleared else (fit if not fit.is_empty() else ((commands[u] if commands.has(u) else decide(u)) if u is XActor else decide(u)))
+		var roar := [] if cleared or not fit.is_empty() else XTianqiFukong.auto_roar_command(self, u)  # T647（5.3 挂点 3）：受控自动咆哮
+		var cmd: Array = [null, null] if cleared else (fit if not fit.is_empty() else (roar if not roar.is_empty() else ((commands[u] if commands.has(u) else decide(u)) if u is XActor else decide(u))))
 		logs.append_array(act(u, cmd[0], cmd[1]))
 	if not is_over():
 		logs.append_array(end_turn())
@@ -2228,8 +2240,8 @@ func _make_action_times(b: XBattler) -> int:
 ## otbClearActionOrdersOfUnableBattlers
 func _clear_unable() -> void:
 	var members := actors + enemies
-	current_order = current_order.filter(func(b): return members.has(b) and can_move(b))
-	next_order = next_order.filter(func(b): return members.has(b) and b.is_alive() and (can_move(b) or _movable_after_turn_end(b)))
+	current_order = current_order.filter(func(b): return members.has(b) and (can_move(b) or XTianqiFukong.keep_controlled_order(self, b)))
+	next_order = next_order.filter(func(b): return members.has(b) and b.is_alive() and (can_move(b) or _movable_after_turn_end(b) or XTianqiFukong.keep_controlled_order(self, b)))
 
 
 ## 下个回合是否能动：模拟一次回合结束的状态回合递减（YEP updateStateTurns 会移除到期的回合结束型状态）。
@@ -2552,6 +2564,7 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 		XBlackFlash.begin(u, skill, list, forcing)  # 黑闪 startAction 包装（宿傩之内）：建施放帧
 		logs.append_array(XSukuna.begin(self, u, skill, list))  # 宿傩 startAction 包装：领域展开、施放帧
 		logs.append_array(XGojo.begin(self, u, skill))  # 天启篇五条悟：茈记对数、领域展开
+		logs.append_array(XTianqiFukong.begin(self, u, skill))  # 天启篇芙空／咩咩子（T647）：咆哮解控
 		var lotus_seq := _lotus_hp(skill, list)
 		var seq := XActionSequence.create(self, u, skill, list)
 		if stream_root:
@@ -2570,6 +2583,7 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 	XBlackFlash.begin(u, skill, targets, forcing)  # 黑闪 startAction 包装（宿傩之内）：建施放帧
 	logs.append_array(XSukuna.begin(self, u, skill, targets))  # 宿傩 startAction 包装：领域展开、施放帧
 	logs.append_array(XGojo.begin(self, u, skill))  # 天启篇五条悟：茈记对数、领域展开
+	logs.append_array(XTianqiFukong.begin(self, u, skill))  # 天启篇芙空／咩咩子（T647）：咆哮解控
 	var lotus_before := _lotus_hp(skill, targets)
 	for t0 in targets:
 		var t: XBattler = t0
@@ -3208,6 +3222,7 @@ func _apply_core(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 	XZhenqi.pojia_actor = before
 	XMira.after_apply(u, skill, t, r)  # 米拉 Game_Action.apply 包装：记劫火累计
 	XGojo.after_apply(self, u, skill, t, r)  # 天启篇五条悟进阶一：茈·收减速
+	XTianqiFukong.after_apply(self, u, skill, t, r)  # 天启篇芙空（T647）：逆喷射突袭附加空间易伤
 	XGojo.after_hit(self, t)  # 天启篇五条悟进阶三：自动反转
 	XTianqiBrandRealm.after_hit(self)  # 天启篇逆命境底（T514 核 P1-1）：独立回复，不改写这一击的伤害结果和弹字
 	XBlackFlash.apply_end(black_flash)
@@ -3359,6 +3374,7 @@ func execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool, item
 	value = XTianqiQiyinEffects.hp_damage(self, u, t, value)  # 天启篇七印装备：殉印 3 件替挡一半、灰印 5 件免死
 	value = XTianqiAlienAffix.hp_damage(self, u, t, value)  # 天启篇新异化词条「临终」：致命一击留一口气
 	value = XTianqiTrumpet.hp_damage(self, u, t, value)  # 天启篇号卷四号：每场一次致命伤留 1 点
+	value = XTianqiFukong.hp_damage(self, u, t, value)  # 天启篇芙空（T647）：赫耀之翼有龙气受致命伤留 1 点并预约反击
 	var tusu_cuoshi := XTusu.hp_before(u, t, value, item)  # 止戈环 60 级 executeHpDamage 包装（护盾账本之外）：护阵首伤护盾、打前有没有挫势
 	var hubris_before := t.hp
 	var out := _execute_hp_damage_ledger(u, t, value, drain, item)
@@ -4178,6 +4194,7 @@ func end_battle(result := -1) -> void:
 	XLiuying.end_battle(self)  # 流萤 endBattle 包装：去掉形态、免疫、免死，清本场字段
 	XSukuna.end_battle(self)  # 宿傩 endBattle 包装：清战斗数据与领域、适应、觉醒状态
 	XGojo.end_battle(self)  # 天启篇五条悟：清苍印赫印、领域
+	XTianqiFukong.end_battle(self)  # 天启篇芙空／咩咩子（T647）：清战斗内临时数据与下回合最先出手标记
 	XHubris.end_battle(self, result)  # 狂妄 endBattle 包装（在心钢外层）：胜利存盛名，清扬名
 	XHeartsteel.end_battle(result)  # 心钢 endBattle 包装：胜利存层数
 	XYunshang.end_battle(self, result)  # 云裳 endBattle 包装：不朽天丝，结清赊账、结束衣魂，清战斗数据、御风、余辉、符针
