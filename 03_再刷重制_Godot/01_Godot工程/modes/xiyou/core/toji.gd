@@ -526,8 +526,13 @@ static func begin(logic, u, skill: Dictionary, targets: Array) -> Array:
 		return out
 	targets.append(target)
 	action.extra = extra
-	action.count = 5 + extra if index == 0 else (1 if index == 2 else 1 + extra)
+	action.count = 5 + extra if index == 0 else (shihun_hits() if index == 2 else 1 + extra)
 	return out
+
+
+## 释魂刀段数：原版 1 段；天启篇 T644（T628 K-D 第 7 件，释魂刀归爆发、冷却 3）2 段，卡上系数写每段。回退 XTianqiBase.TUNE_T644＝false
+static func shihun_hits() -> int:
+	return 2 if _tq() and XTianqiBase.TUNE_T644 else 1
 
 
 ## 黑闪 startAction 包装：觉醒中的游云多 1 段（读施放帧，第一次打段时算）
@@ -735,7 +740,7 @@ static func ai_profile(a, skill: Dictionary) -> Dictionary:
 	var extra := maxi(0, floori(float(a.attack_times_add())))
 	var awake: bool = knows(a, AWAKENING) and a.state_ids.has(XBlackFlash.STATE) \
 		and int(XBlackFlash._temp.get(a, {}).get("expires", -1)) >= XBlackFlash.round
-	var hits := float(5 + extra + (1 if awake else 0)) if index == 0 else 1.0 if index == 2 else 1.0 + extra * 0.2
+	var hits := float(5 + extra + (1 if awake else 0)) if index == 0 else float(shihun_hits()) if index == 2 else 1.0 + extra * 0.2  # T644：释魂刀段数同实战（天启篇 2，西游 1）
 	var mult := (output_growth(a, true) * 3 if knows(a, TYRANT) else output_growth(a, false)) * (1.11 if weapon(a) else 1.0) * (1.2 if awake else 1.0)
 	return {"hits": hits, "multiplier": mult, "splash": (0.50 if awake else 0.33) if index == 1 else 0.0,
 		"pierce": (0.80 if awake else 0.66) if index == 2 else 0.0, "extra": extra}

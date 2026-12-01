@@ -1200,6 +1200,7 @@ func tianqi_swap(out: XActor, forced := false) -> XActor:
 	if not can_tianqi_swap(out, forced):
 		return null
 	var h := state.helper()
+	XTianqiSkills.prep_leave(self, out)  # T644（小A 核 P2-4）：离场清准备状态与记号，换回来要重新准备
 	_swap_logs.append_array(XGojo.leave(self, out))  # T086-a：五条悟离场（发作、手动都算），无量空处当场消散
 	XTianqiWeakClear.note_actor(h, state)  # 天启篇全弱者通关资格：换上场的记下（没行动就倒下也算）
 	actors[actors.find(out)] = h

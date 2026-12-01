@@ -82,8 +82,8 @@ static func data() -> Dictionary:
 			return {}
 		XTextFix.expand_actor_refs(parsed)  # T568：{角色号} → actor_names.json 的名字；只在首次读表时做一次
 		_data = parsed
-		for key in ["D189", "D200", "D198", "D208", "D209", "D287"]:  # T191：D200（小数系数全表取整）叠在 D189 之后；T192：D198（偏弱超强者调高）再叠在后面；T204：D208（宿傩终式按段）、D209（超强者按名次重排）；T496：D287（三档收拢）最后，各自开关
-			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287}[key]:
+		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644"]:  # T191：D200（小数系数全表取整）叠在 D189 之后；T192：D198（偏弱超强者调高）再叠在后面；T204：D208（宿傩终式按段）、D209（超强者按名次重排）；T496：D287（三档收拢）；T644：K-D 四处改型最后，各自开关
+			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644}[key]:
 				continue
 			var tune: Dictionary = _data.get("tune", {}).get(key, {})
 			for sec in ["skills", "actors", "gear"]:  # gear：T209＋D213 改百谷生卡面
@@ -732,6 +732,8 @@ static func rec_state(id: int, base: Dictionary) -> Dictionary:
 		r.maxTurns = int(sp.turns)
 	if sp.has("auto"):  # 解除时机（0 不自动、1 行动结束、2 回合结束）：原版「整场」的状态改成按回合
 		r.autoRemovalTiming = int(sp.auto)
+	if sp.has("restrict_remove"):  # T644（小A 核 P2-4）：受控（眩晕、混乱等 restriction>0）时去掉（removeByRestriction，蓄焰这类准备状态被打断）
+		r.removeByRestriction = bool(sp.restrict_remove)
 	if sp.has("battle_end"):  # 战斗结束是否移除（T263 R1：命运-火5 1485 原版跨战残留，天启篇改成战斗结束移除）
 		r.removeAtBattleEnd = bool(sp.battle_end)
 	if sp.get("dot_remove", false):  # 固定量的持续伤害／回复改成按比例（traits 里的再生率），原来的公式去掉
@@ -1076,9 +1078,19 @@ static func attack1_applies(item: Dictionary, a) -> bool:
 
 static func attack1_formula(a, b, item: Dictionary) -> float:
 	var prev := _cur_skill
-	var v := _formula(a, b, item, ATTACK1_SPEC)
+	var v := _formula(a, b, item, attack1_spec(a))
 	_cur_skill = prev
 	return v
+
+
+## T644（T628 K-D）：角色行 attack1 给这名角色单独的 1 号普攻规格（徐凤年普攻进常规档）；没写的照 ATTACK1_SPEC。
+## 只在 attack1_applies（cards_on）之后读；表里的 attack1 只写在 tune.T644 里，关 XTianqiBase.TUNE_T644＋reload_table() 回物攻×1
+static func attack1_spec(a) -> Dictionary:
+	if a is XActor:
+		var ov = data().get("actors", {}).get(str(int(a.actor_id)), {}).get("attack1")
+		if ov is Dictionary and not (ov as Dictionary).is_empty():
+			return ov
+	return ATTACK1_SPEC
 
 
 static func _formula(a, b, item: Dictionary, sp_override: Dictionary = {}) -> float:
@@ -2479,6 +2491,9 @@ static func clear_marks(list: Array) -> void:
 			for k in MARKS:
 				if a.has_meta(k):
 					a.remove_meta(k)
+			for k in a.get_meta_list():  # T644（小A 核 P2-4）：准备回合记号 xtq_prep_turn_<技能号> 开战／战后一并清
+				if str(k).begins_with(PREP_META):
+					a.remove_meta(k)
 
 
 static func finish(logic) -> void:
@@ -2545,9 +2560,70 @@ static func _guard(logic, u) -> Array:
 
 # ---- 变招（替换这次放的技能：克比六式这类按几率换招；原版的 ChangeTo 在表里删掉时用）----
 ## 技能行 variants [{cast, rate, need_skill, rate_with}]：按顺序逐个掷，第一个掷中的换掉
+## T644（T628 v1.1 §1.2「准备」、§6 第 3 件 A；小o 核 P1-1）：技能行 prep {state, cast}＝每次施放前紧挨着准备 1 回合。
+## 身上没有准备状态（或是本回合才挂上的）→ 这次行动换成准备招 cast（不出伤、不付本招消耗与冷却，放完挂 state，见 cast 行 self_states）；
+## 有、且是之前回合挂上的 → 照常放本招并去掉准备状态。准备状态 2 回合、回合末减，下一回合不放就过期。表里 prep 只写在 tune.T644（米拉黑日焚界），
+## 关 XTianqiBase.TUNE_T644＋reload_table() 就没有这一步。返回 null＝不换
+const PREP_META := "xtq_prep_turn_"
+
+
+## 准备阶段（只读，智能 AI 用；判法同 _prep_change）：""＝没有 prep 或卡没开；"ready"＝上一回合已准备、这次放出；
+## "same"＝本回合刚准备过（同回合再选仍只准备）；"prep"＝这次只会准备
+static func prep_phase(logic, u, rec: Dictionary) -> String:
+	if not (u is XActor) or not cards_on():
+		return ""
+	var pr = spec(int(rec.get("id", 0))).get("prep")
+	if not (pr is Dictionary) or (pr as Dictionary).is_empty():
+		return ""
+	var st := int(pr.get("state", 0))
+	var turn := int(logic.turn) if logic != null else 0
+	var key := PREP_META + str(int(rec.get("id", 0)))
+	if st > 0 and u.is_state_affected(st):
+		return "ready" if int(u.get_meta(key, turn)) < turn else "same"
+	return "prep"
+
+
+## 离场（天启篇助力位换人）：去掉身上的准备状态和准备记号，换回来要重新准备（小A 核 P2-4）
+static func prep_leave(logic, u) -> void:
+	if not (u is Object):
+		return
+	for k in u.get_meta_list():
+		if not str(k).begins_with(PREP_META):
+			continue
+		var pr = spec(int(str(k).substr(PREP_META.length()))).get("prep")
+		var st := int(pr.get("state", 0)) if pr is Dictionary else 0
+		if st > 0 and u.is_state_affected(st):
+			if logic != null:
+				logic._state_remove(u, st)
+			else:
+				u.remove_state(st)
+		u.remove_meta(k)
+
+
+static func _prep_change(logic, u, skill: Dictionary):
+	var pr = spec(int(skill.get("id", 0))).get("prep")
+	if not (pr is Dictionary) or (pr as Dictionary).is_empty():
+		return null
+	var st := int(pr.get("state", 0))
+	var key := PREP_META + str(int(skill.get("id", 0)))
+	var turn := int(logic.turn) if logic != null else 0
+	if st > 0 and u.is_state_affected(st) and int(u.get_meta(key, turn)) < turn:
+		u.remove_state(st)
+		u.remove_meta(key)
+		return null
+	var cast := XDB.rec("Skills", int(pr.get("cast", 0)))
+	if cast.is_empty():
+		return null
+	u.set_meta(key, turn)
+	return cast
+
+
 static func change_to(logic, u, skill):
 	if not (skill is Dictionary) or skill.is_empty() or not (u is XActor) or not cards_on():
 		return skill
+	var prepped = _prep_change(logic, u, skill)
+	if prepped != null:
+		return prepped
 	var rows: Array = spec(int(skill.get("id", 0))).get("variants", [])
 	for r in rows:
 		if r.has("need_skill") and not owns(u, r.need_skill):

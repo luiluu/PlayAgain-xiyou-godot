@@ -199,12 +199,16 @@ func _run() -> void:
 	e0.hp = e0.mhp * 0.25
 	var logs9995: Array = logic.act(a, sk9995, e0)
 	var hits9995 := logs9995.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("target"), e0))
-	check("tq.9995.8hits_and_stun", hits9995.size() == 8 and a.is_state_affected(10833) and not logic.can_move(a),
-		{"hits": hits9995.size(), "states": a.state_ids, "can_move": logic.can_move(a)})
-	logic.end_turn()  # 本回合结束：2 → 1，下回合仍无法行动
-	check("tq.9995.stun_next_turn", a.is_state_affected(10833) and not logic.can_move(a), {"turns": a.state_turns.get(10833), "can_move": logic.can_move(a)})
-	logic.end_turn()  # 下回合结束：1 → 0，解除恢复
-	check("tq.9995.stun_recovers", not a.is_state_affected(10833) and logic.can_move(a), {"states": a.state_ids, "can_move": logic.can_move(a)})
+	if XTianqiBase.TUNE_T644:  # T644（T628 K-D 第 5 件 A）：剑九改可重复大招，冷却 6、放完不挂剑竭、照常能动
+		check("tq.9995.8hits_no_stun_t644", hits9995.size() == 8 and not a.is_state_affected(10833) and logic.can_move(a) and a.cooldown_left(9995) == 6,
+			{"hits": hits9995.size(), "states": a.state_ids, "can_move": logic.can_move(a), "cd": a.cooldown_left(9995)})
+	else:
+		check("tq.9995.8hits_and_stun", hits9995.size() == 8 and a.is_state_affected(10833) and not logic.can_move(a),
+			{"hits": hits9995.size(), "states": a.state_ids, "can_move": logic.can_move(a)})
+		logic.end_turn()  # 本回合结束：2 → 1，下回合仍无法行动
+		check("tq.9995.stun_next_turn", a.is_state_affected(10833) and not logic.can_move(a), {"turns": a.state_turns.get(10833), "can_move": logic.can_move(a)})
+		logic.end_turn()  # 下回合结束：1 → 0，解除恢复
+		check("tq.9995.stun_recovers", not a.is_state_affected(10833) and logic.can_move(a), {"states": a.state_ids, "can_move": logic.can_move(a)})
 	# 战斗结束后 2530～2537（battle_end: true）自动清除不残留
 	logic.end_battle(0)
 	var leftover := []
