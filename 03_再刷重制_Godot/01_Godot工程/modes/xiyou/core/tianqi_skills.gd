@@ -1431,6 +1431,11 @@ static func tier_of(actor_or_id, force := false) -> String:
 	data()
 	if id == XGojo.ACTOR and XGojo.locked(id):
 		return ""  # 五条悟没解锁最强之名
+	if XTianqiDuo.own(id):  # T631 芙空、咩咩子：XTier 不认占位号，没开放（解锁归 K4）返回空，开放了照表
+		if not XTianqiPlaceholders.unlocked(id):
+			return ""
+		var td := str(_tier.get(id, ""))
+		return "" if td == HIDDEN else td
 	if XTier.tier_of(id) == "" and id != XGojo.ACTOR:  # XTier 在原版档不算五条悟，天启篇名单照表
 		return ""
 	var t := str(_tier.get(id, XTier.WEAK))
@@ -1452,6 +1457,9 @@ static func ids(tier: String, force := false) -> Array:
 				out.append(int(id))
 	if XGojo.ENABLED and not out.has(XGojo.ACTOR) and tier_of(XGojo.ACTOR, true) == tier:
 		out.append(XGojo.ACTOR)  # 五条悟：XTier 在当前不是天启篇存档时不列他（开新局抽阵容时）
+	for id in XTianqiDuo.IDS:
+		if XTianqiDuo.own(id) and not out.has(id) and tier_of(id, true) == tier:
+			out.append(id)  # T631 芙空、咩咩子：开放了才列（XTier 不认占位号）
 	out.sort()
 	return out
 

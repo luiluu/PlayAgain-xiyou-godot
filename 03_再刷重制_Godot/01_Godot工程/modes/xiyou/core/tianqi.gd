@@ -274,6 +274,8 @@ static func pool(key: String) -> Dictionary:
 static func _disabled(id: int) -> bool:
 	if id == XImportedBalance.XUFENG and not XImportedBalance.XUFENG_TIANQI:
 		return true  # T411：徐凤年天启篇技能卡未接线前不进候选池
+	if XTianqiDuo.own(id):
+		return not XTianqiPlaceholders.unlocked(id)  # T631 芙空、咩咩子：只看开放没有（开新局时当前存档还不是天启篇，hidden 不作数）
 	return XGojo.locked(id) if id == XGojo.ACTOR else XImportedBalance.is_disabled_actor(id)
 
 

@@ -50,6 +50,8 @@ static func of_actor(actor_id: int) -> Dictionary:
 	if not active():
 		return neutral()
 	var row = data().get("actors", {}).get(str(actor_id))
+	if row == null and XTianqiDuo.own(actor_id):
+		row = data().get("placeholders", {}).get(str(actor_id))  # T631 芙空、咩咩子：六维还在 placeholders 段（v1.1 §8.1），照读
 	return _six(row) if row is Dictionary else neutral()
 
 

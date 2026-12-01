@@ -50,7 +50,7 @@ func _records() -> void:
 	for id in IDS:
 		var r := XDB.rec("Actors", id)
 		got.append(str(r.get("name", "")))
-		if not bool(r.get("_tq_placeholder", false)) or str(r.get("note", "x")) != "" or int(r.get("id", 0)) != id or int(r.get("classId", 0)) != 11:
+		if not bool(r.get("_tq_placeholder", false)) or (str(r.get("note", "x")) != "" and not XTianqiDuo.own(id)) or int(r.get("id", 0)) != id or int(r.get("classId", 0)) != int(XTianqiDuo.CLASS.get(id, 11)):  # T631：芙空、咩咩子改挂自己的职业 179／180（XTianqiDuo）
 			bad.append(id)
 	check("records_names", got == NAMES, got)
 	check("records_shape", bad.is_empty(), bad)

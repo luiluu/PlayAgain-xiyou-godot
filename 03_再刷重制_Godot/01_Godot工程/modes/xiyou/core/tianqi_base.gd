@@ -141,13 +141,21 @@ static func line(level: float, stat: String) -> float:
 
 ## 表里有没有这个人（不开放的 12 人、敌人、表外角色没有：照原版职业曲线）
 static func has_actor(actor_id: int) -> bool:
-	return line_data().get("actors", {}).has(str(actor_id))
+	return not _row(line_data(), actor_id).is_empty()
+
+
+## actors 段的一行；T631 芙空、咩咩子（XTianqiDuo）还在 placeholders 段（六维打分、对账只认 actors，开放时再挪），照读
+static func _row(d: Dictionary, actor_id: int) -> Dictionary:
+	var row = d.get("actors", {}).get(str(actor_id))
+	if row == null and XTianqiDuo.own(actor_id):
+		row = d.get("placeholders", {}).get(str(actor_id))
+	return row if row is Dictionary else {}
 
 
 ## 这一项的职责×速度档×个人微调
 static func actor_mult(actor_id: int, stat: String) -> float:
 	var d := line_data()
-	var row: Dictionary = d.get("actors", {}).get(str(actor_id), {})
+	var row: Dictionary = _row(d, actor_id)
 	if row.is_empty():
 		return 1.0
 	var role: Dictionary = d.get("roles", {}).get(str(row.get("role", "均衡")), {})
