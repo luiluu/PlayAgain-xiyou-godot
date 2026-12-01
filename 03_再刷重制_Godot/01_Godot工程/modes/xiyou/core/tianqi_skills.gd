@@ -1554,6 +1554,8 @@ static func tier_of(actor_or_id, force := false) -> String:
 	data()
 	if id == XGojo.ACTOR and XGojo.locked(id):
 		return ""  # 五条悟没解锁最强之名
+	if XTianqiFukong.owns_actor(id):
+		return "" if XTianqiPlaceholders.hidden(id) else XTier.SUPER  # T647：芙空／咩咩子仅在天启篇且开放时算超强者
 	if XTier.tier_of(id) == "" and id != XGojo.ACTOR:  # XTier 在原版档不算五条悟，天启篇名单照表
 		return ""
 	var t := str(_tier.get(id, XTier.WEAK))

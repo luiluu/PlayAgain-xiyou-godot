@@ -1298,6 +1298,9 @@ func _command(u: XBattler):
 	var fit := logic.brand_forced(u)
 	if not fit.is_empty():
 		return fit
+	var auto_roar := XTianqiFukong.auto_roar_command(logic, u)  # T647（5.3 挂点 3）：受控且咆哮可用时自动放出解控并再动
+	if not auto_roar.is_empty():
+		return auto_roar
 	if u is XActor and XTianqiElementEffects.pending_skip(logic, u):
 		return logic.decide(u)  # 天启篇元素停手（T480）：这一位会被跳过，不开指令窗
 	# 挂机中队员按自动战斗行动（Game_BattlerBase.isAutoBattle）

@@ -178,7 +178,7 @@ static func formula_safe(formula: String) -> bool:
 static func tq_module(rec: Dictionary) -> bool:
 	var program: Dictionary = rec.get("damage", {}).get("formulaProgram", {})
 	var mod := str(program.get("module", ""))
-	return str(program.get("status", "")) == "module" and not mod.is_empty() and mod in [XTianqiSkills.MODULE, XTianqiGeneralBooks.MODULE, "gojo"]
+	return str(program.get("status", "")) == "module" and not mod.is_empty() and mod in [XTianqiSkills.MODULE, XTianqiGeneralBooks.MODULE, "gojo", XTianqiFukong.MODULE]
 
 
 ## 公式只读求值：randf 固定 0.5（不抽实战随机数）；五条悟茈读当前对数（XGojo.ai_preview，只读）
