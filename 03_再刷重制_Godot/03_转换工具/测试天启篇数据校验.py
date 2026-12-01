@@ -1769,5 +1769,75 @@ class PlaceholdersK116(unittest.TestCase):
             self.assertTrue(any(word in str(x) for x in bad), (word, bad))
 
 
+class SingleHitCapT641Tests(unittest.TestCase):
+    """T641（T628 K-A）：单段有效系数与伤池解耦、超强者含档单段上限改拦、超强者区间表格式与全整数校验。"""
+
+    def setUp(self):
+        self.raw = json.loads((chk.DATA_DIR / 'skill_rework.json').read_text(encoding='utf-8'))
+        self.bal = json.loads((chk.DATA_DIR / 'balance_table.json').read_text(encoding='utf-8'))
+        self.merged = chk.apply_skill_tune(self.raw)
+
+    def test_real_table_passes(self):
+        self.assertEqual(chk.single_hit_cap_rules(self.raw, self.bal), [])
+
+    def test_decouple_pool_vs_skills_filter(self):
+        # 渡鸦 10122 渡魂鸦啄（coef=4，伤池 ×1.2×1.3=×1.56）：伤池不进 eff → 4.0（含档 10.0 ≤ 11）
+        self.assertAlmostEqual(chk.single_hit_effective(self.merged, '10122', self.merged['skills']['10122']), 4.0, places=6)
+        # 流萤 10622 天火轰击（coef=5, cap_hits=5，伤池 ×1.3×1.05^3）：伤池不进 eff → 1.0
+        self.assertAlmostEqual(chk.single_hit_effective(self.merged, '10622', self.merged['skills']['10622']), 1.0, places=6)
+        # 三笠 10730 雷枪（coef=3，伤池 ×1.3×1.1=×1.43）：伤池不进 eff → 3.0
+        self.assertAlmostEqual(chk.single_hit_effective(self.merged, '10730', self.merged['skills']['10730']), 3.0, places=6)
+        # 米拉 10140 赤鳞断（coef=3.6，鳞甲护身带 skills 过滤 ×1.3）：仍进 eff → 4.68（含档 11.7 > 11）
+        self.assertAlmostEqual(chk.single_hit_effective(self.merged, '10140', self.merged['skills']['10140']), 4.68, places=6)
+        # 钟离 5670 地心·岩脊（带 skills 过滤 岩者 ×1.2）：仍进 eff（与未过滤前一致）
+        r5670 = self.merged['skills']['5670']
+        expected_5670 = float(r5670['damage']['coef']) * chk.skill_weight(r5670['damage']) * 1.2 / chk.cap_hits(r5670['damage'])
+        for c in r5670['damage'].get('conds', []):
+            expected_5670 *= chk.cond_max(c)
+        self.assertAlmostEqual(chk.single_hit_effective(self.merged, '5670', r5670), expected_5670, places=6)
+
+    def test_super_cap_blocks_unregistered_and_stale_pending(self):
+        # 删掉一条超 4.4 的待拆登记 → 必须拦
+        t1 = copy.deepcopy(self.raw)
+        t1['rules']['single_hit_cap_pending'].pop('10126')
+        bad1 = chk.single_hit_cap_rules(t1, self.bal)
+        self.assertTrue(any('10126' in x and '含档' in x for x in bad1), bad1)
+        # 新增一条未登记的超强者技能 coef=5（含档 12.5 > 11）→ 必须拦
+        t2 = copy.deepcopy(self.raw)
+        t2['skills']['999991'] = {'actor': 167, 'name': '测试超限招', 'kind': '常规', 'damage': {'coef': 5, 'stats': {'atk': 1}}}
+        bad2 = chk.single_hit_cap_rules(t2, self.bal)
+        self.assertTrue(any('999991' in x and '超过上限' in x for x in bad2), bad2)
+        # 把一条已不超 4.4 的超强者技能（渡鸦 10122 eff=4.0 ≤ 4.4）塞进 pending → 必须拦
+        t3 = copy.deepcopy(self.raw)
+        t3['rules']['single_hit_cap_pending']['10122'] = '误登'
+        bad3 = chk.single_hit_cap_rules(t3, self.bal)
+        self.assertTrue(any('10122' in x and '已经不超上限' in x for x in bad3), bad3)
+
+    def test_weak_and_strong_caps_unchanged(self):
+        # 弱者超 8、强者超 11 仍然拦（且原卡也查）
+        t1 = copy.deepcopy(self.raw)
+        t1['skills']['999992'] = {'actor': 1, 'name': '强者超限', 'kind': '爆发', 'damage': {'coef': 12, 'stats': {'atk': 1}}}
+        bad1 = chk.single_hit_cap_rules(t1, self.bal)
+        self.assertTrue(any('999992' in x and '超过上限 11' in x for x in bad1), bad1)
+        t2 = copy.deepcopy(self.raw)
+        t2['skills']['999993'] = {'actor': 3, 'name': '弱者超限', 'kind': '爆发', 'damage': {'coef': 9, 'stats': {'atk': 1}}}
+        bad2 = chk.single_hit_cap_rules(t2, self.bal)
+        self.assertTrue(any('999993' in x and '超过上限 8' in x for x in bad2), bad2)
+
+    def test_super_coef_bands_validation(self):
+        cases = [
+            (lambda r: r['rules'].__setitem__('single_hit_cap_incl_tier', []), 'single_hit_cap_incl_tier'),
+            (lambda r: r['rules'].pop('super_coef_bands'), 'super_coef_bands 缺失'),
+            (lambda r: r['rules']['super_coef_bands']['output']['常规'].__setitem__('main', [8.0, 11]), '整数'),
+            (lambda r: r['rules']['super_coef_bands'].__setitem__('single_hit_max', 10), 'single_hit_max'),
+            (lambda r: r['rules']['super_coef_bands'].__setitem__('followup_max_per_turn', 4), 'followup_max_per_turn'),
+        ]
+        for mut, word in cases:
+            t = copy.deepcopy(self.raw)
+            mut(t)
+            bad = chk.single_hit_cap_rules(t, self.bal)
+            self.assertTrue(any(word in x for x in bad), (word, bad))
+
+
 if __name__ == '__main__':
     unittest.main()

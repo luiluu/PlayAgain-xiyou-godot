@@ -1279,7 +1279,7 @@ func _p7() -> void:
 	XBinding.bind(tusu, host, "huawu")
 	var sk_gr := XDB.rec("Skills", 10315)
 	var sp_gr := XTianqiSkills.spec(10315)
-	# 1) 81 级戴止戈环：3 段，cap_hits=3，公式按 atk×23 结算
+	# 1) 81 级戴止戈环：3 段，cap_hits=3，公式按 atk×23 结算（10315 在 rules.single_hit_cap_pending 待 K-E 重标前暂沿用 11；无 sid 时 single_hit_cap 为含档 4.4）
 	tusu.equips[rslot] = relic
 	tusu.param_mark_dirty()
 	tusu.recover_all()
@@ -1311,7 +1311,8 @@ func _p7() -> void:
 	var hits_lv50 := tlg.execute(host, sk_gr, te, true).filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("target"), te)).size()
 	tlg.end_battle(0)
 	_check("p7_d287_tusu_cap_hits",
-		is_equal_approx(cap_with, 3.0) and is_equal_approx(f_with, exp_with) and hits_with == 3
+		is_equal_approx(XTianqiBase.single_hit_cap(tusu), 11.0 / 2.5) and is_equal_approx(XTianqiBase.single_hit_cap(tusu, 10315), 11.0)
+		and is_equal_approx(cap_with, 3.0) and is_equal_approx(f_with, exp_with) and hits_with == 3
 		and is_equal_approx(cap_no, 1.0) and is_equal_approx(f_no, exp_no) and hits_no == 1
 		and is_equal_approx(cap_lv50, 1.0) and is_equal_approx(f_lv50, exp_lv50) and hits_lv50 == 1,
 		[[cap_with, f_with, exp_with, hits_with], [cap_no, f_no, exp_no, hits_no], [cap_lv50, f_lv50, exp_lv50, hits_lv50]])
