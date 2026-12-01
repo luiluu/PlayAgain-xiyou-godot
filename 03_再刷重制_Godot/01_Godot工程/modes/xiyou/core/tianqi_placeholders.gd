@@ -68,6 +68,17 @@ static func reserved(id: int) -> bool:
 	return ROSTER.has(id)
 
 
+## 核查 P1-1（R2）：这个号在存档里该不该丢弃——
+## ① 占位关着（预留号 181～187 在 Actors 表里没有记录）；
+## ② 占位开着且对本档隐藏（未开放，或不是天启篇档）。
+static func drop_from_save(id: int, is_tianqi: bool) -> bool:
+	if not reserved(id):
+		return false
+	if XDB.rec("Actors", id).is_empty():
+		return true
+	return is_placeholder(id) and (not unlocked(id) or not is_tianqi)
+
+
 ## 档位（超强者／待定）；不是占位角色返回空
 static func tier_of(id: int) -> String:
 	return str(ROSTER[id].tier) if is_placeholder(id) else ""

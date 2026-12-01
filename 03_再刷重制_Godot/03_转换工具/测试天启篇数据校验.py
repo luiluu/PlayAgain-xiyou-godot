@@ -1715,6 +1715,15 @@ class PlaceholdersK116(unittest.TestCase):
             (lambda n, no, b, s: s['placeholders']['186'].__setitem__('name', '吕茂'), '名字'),
             (lambda n, no, b, s: b['placeholders'].__setitem__('11', {'name': '里德'}), 'base_line.placeholders 要正好是'),
             (lambda n, no, b, s: b.__setitem__('pending', {}), '不再用 pending'),
+            # 核查 P3-2（R2）：占位草稿的职责、速度、tweak、class、六维字母与 R1～R3 都要校验
+            (lambda n, no, b, s: b['placeholders']['181'].__setitem__('role', '错位'), 'base_line.placeholders.181 职责要是'),
+            (lambda n, no, b, s: b['placeholders']['181'].__setitem__('speed', '极快'), 'base_line.placeholders.181 速度档要是'),
+            (lambda n, no, b, s: b['placeholders']['181'].__setitem__('tweak', {'atk': {'mult': 1.5, 'reason': 'x'}}), 'base_line.placeholders.181 微调 atk'),
+            (lambda n, no, b, s: s['placeholders']['181'].__setitem__('output', 'SSSS'), '不在'),
+            (lambda n, no, b, s: s['placeholders']['181'].__setitem__('survive', 'SS'), 'R2 SS 与 SSS 合计至多 1 个'),
+            (lambda n, no, b, s: s['placeholders']['183'].__setitem__('class', 'knight'), 'six_dim.placeholders.183 class 要是'),
+            (lambda n, no, b, s: s['placeholders']['184'].__setitem__('dims', '错'), '待定行只能写 dims="待定"'),
+            (lambda n, no, b, s: s['placeholders']['183'].__setitem__('output', 'S'), '待定行只能写 dims="待定"'),
         ]
         for mut, word in cases:
             a = copy.deepcopy(self.args)

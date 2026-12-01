@@ -4932,6 +4932,7 @@ def placeholder_rules(names: dict, notes: dict, base: dict, six: dict) -> list:
         seg = tbl.get('placeholders')
         if not isinstance(seg, dict) or sorted(k for k in seg if not str(k).startswith('_')) != sorted(PLACEHOLDER_IDS):
             bad.append('%s.placeholders 要正好是 %s：%r' % (fname, '、'.join(PLACEHOLDER_IDS), sorted(seg) if isinstance(seg, dict) else seg))
+    lo, hi = base.get('tweak_range', [0.8, 1.2])
     for i in PLACEHOLDER_IDS:
         if i in names.get('names', {}):
             bad.append('占位角色 %s 不进 actor_names.names（开放时再并）' % i)
@@ -4947,8 +4948,40 @@ def placeholder_rules(names: dict, notes: dict, base: dict, six: dict) -> list:
             row = seg.get(i) if isinstance(seg, dict) else None
             if not isinstance(row, dict):
                 bad.append('%s.placeholders.%s 要是对象：%r' % (fname, i, row))
-            elif row.get('name') != ph[i]:
+                continue
+            if row.get('name') != ph[i]:
                 bad.append('%s：占位角色 %s 名字 %r 跟 actor_names 的 %r 不一样' % (fname, i, row.get('name'), ph[i]))
+            if fname == 'base_line':
+                # 核查 P3-2：复用职责、速度与 tweak 校验，明确允许待定行
+                if row.get('role') != '待定' and row.get('role') not in ROLE_NAMES:
+                    bad.append('base_line.placeholders.%s 职责要是 %s 或待定：%r' % (i, '／'.join(ROLE_NAMES), row.get('role')))
+                if row.get('speed') != '待定' and row.get('speed') not in SPEED_NAMES:
+                    bad.append('base_line.placeholders.%s 速度档要是 %s 或待定：%r' % (i, '／'.join(SPEED_NAMES), row.get('speed')))
+                if 'tweak' in row:
+                    tws = row.get('tweak')
+                    if not isinstance(tws, dict):
+                        bad.append('base_line.placeholders.%s tweak 要是对象：%r' % (i, tws))
+                    else:
+                        for stat, tw in tws.items():
+                            if stat not in ('mhp', 'mmp', 'atk', 'def', 'mat', 'mdf', 'agi', 'luk'):
+                                bad.append('base_line.placeholders.%s 微调的项不认识：%s' % (i, stat))
+                            if not isinstance(tw, dict) or not lo <= float(tw.get('mult', 0)) <= hi or not tw.get('reason'):
+                                bad.append('base_line.placeholders.%s 微调 %s 要写成 {mult: 0.8～1.2, reason: 理由}' % (i, stat))
+            else:
+                # 核查 P3-2：复用六维档字母与 R1～R3 校验，明确允许 dims="待定" 的待定行，且仍排除在 R4 与对账统计外
+                cls = row.get('class')
+                if cls not in ('weak', 'strong', 'super', '待定'):
+                    bad.append('six_dim.placeholders.%s class 要是 weak／strong／super 或待定：%r' % (i, cls))
+                    continue
+                has_dims = any(d in row for d in SIX_DIMS)
+                if row.get('dims') == '待定' and not has_dims:
+                    continue
+                if 'dims' in row:
+                    bad.append('six_dim.placeholders.%s 待定行只能写 dims="待定" 且不带六维，已填草稿不写 dims' % i)
+                elif cls == '待定':
+                    bad.append('six_dim.placeholders.%s 已填六维草稿时 class 不能待定' % i)
+                else:
+                    bad += six_dim_row_rules('six_dim.placeholders/%s' % i, row, cls)
     return bad
 
 

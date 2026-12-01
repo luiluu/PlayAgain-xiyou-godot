@@ -142,12 +142,17 @@ func _leaked(s: XState) -> Array:
 	return IDS.filter(func(id): return s.actors.has(id))
 
 
-## 核查 P1-1：占位人绝不进存档（西游／天启篇双状态 CE17、全员学技、落盘、漏存档开关占位读档与摘要）
+func _leaked_race(s: XState) -> Array:
+	var ra = s.race.get("actors", {}) if s.race is Dictionary else {}
+	return IDS.filter(func(id): return ra is Dictionary and ra.has(str(id)))
+
+
+## 核查 P1-1（含 R2）：占位人绝不进存档（西游／天启双状态 CE17、全员学技、落盘、含种族记录旧档的完整存→读→关占位→选祝福→再存→冷读链路）
 func _persist() -> void:
 	XSave.dir_override = OS.get_user_data_dir().path_join("test_tq_placeholders_%d" % OS.get_process_id())
 	DirAccess.make_dir_recursive_absolute(XSave.dir_override)
 	XYunshangOrders.path_override = XSave.dir_override.path_join(XYunshangOrders.FILE)
-	# 一、西游档：公共事件 17「水流」（水泡术关联，for i=1..998）→ 零创建、落盘零行
+	# 一、西游档：公共事件 17「水流」（水泡术关联，for i=1..998）→ 零创建、种族零新增、落盘零行
 	var s := XState.new_game(3, 23, [8, 9, 10])
 	s.map_id = 4
 	XState.current = s
@@ -156,24 +161,28 @@ func _persist() -> void:
 	l.setup(2, s)
 	var r := XBattleEventRunner.new(l, XDB.rec("CommonEvents", 17).list)
 	r.advance()
-	check("ce17_no_create", _leaked(s).is_empty(), _leaked(s))
-	# 直接取：给临时对象，不记进 actors
+	check("ce17_no_create", _leaked(s).is_empty() and _leaked_race(s).is_empty(), [_leaked(s), _leaked_race(s)])
+	# 直接取：给临时对象，不记进 actors 与 race.actors
 	var tmp := s.actor(181)
-	check("actor_transient", tmp != null and tmp.actor_id == 181 and not s.actors.has(181))
+	check("actor_transient", tmp != null and tmp.actor_id == 181 and not s.actors.has(181) and _leaked_race(s).is_empty())
 	# 全员学技（公共事件 839 这类延期操作）：已混入的隐藏占位也不学，之后再取也不建、不学
 	s.actors[181] = XActor.new().setup(181)
 	s.add_actor_op({"op": "learn", "skill": 2747})
 	check("actor_op_skips_hidden", not s.actors[181].skill_ids.has(2747))
 	var tmp2 := s.actor(182)
 	check("actor_op_no_create", not s.actors.has(182) and not tmp2.skill_ids.has(2747))
-	# 模拟以前漏存进来的占位行：存档时不落盘
+	# 模拟以前漏存进来的占位行与种族记录：存档时不落盘
 	s.actor(11)
+	XRace.data(s, s.actor(11))
+	XRace.state(s).actors["181"] = {"race": -1, "rank": 1, "free": true, "blood": false, "legacy": []}
 	var d := s.to_dict()
-	check("to_dict_drops", not IDS.any(func(id): return d.actors.has(str(id))), d.actors.keys())
+	check("to_dict_drops", not IDS.any(func(id): return d.actors.has(str(id)))
+			and not IDS.any(func(id): return (d.race.get("actors", {}) as Dictionary).has(str(id))), d.actors.keys())
 	check("save_slot", XSave.save(1))
 	var disk = XSave._parse(str(XSave.read_file(XSave.path(1)).text))
-	check("disk_no_rows", disk is Dictionary and not IDS.any(func(id): return disk.actors.has(str(id))))
-	# 二、天启篇档：同样跑公共事件 17「水流」＋落盘，七人零创建、落盘零行
+	check("disk_no_rows", disk is Dictionary and not IDS.any(func(id): return disk.actors.has(str(id)))
+			and not IDS.any(func(id): return (disk.get("race", {}).get("actors", {}) as Dictionary).has(str(id))))
+	# 二、天启篇档：同样跑公共事件 17「水流」＋落盘，七人零创建、种族零新增、落盘零行
 	var w := XTianqiSkills.ids(XTier.WEAK, true).filter(func(id): return not XImportedBalance.is_disabled_actor(id) and not XActorModules.IDS.has(id))
 	var stq := XTianqi.start_new_game(3, "lianyu", [w[0], w[1], w[2]])
 	XTianqi.take_pending()
@@ -182,25 +191,52 @@ func _persist() -> void:
 	ltq.elite_roll = 100.0
 	ltq.setup(2, stq)
 	XBattleEventRunner.new(ltq, XDB.rec("CommonEvents", 17).list).advance()
-	check("tianqi_ce17_no_create", _leaked(stq).is_empty(), _leaked(stq))
+	check("tianqi_ce17_no_create", _leaked(stq).is_empty() and _leaked_race(stq).is_empty(), [_leaked(stq), _leaked_race(stq)])
 	check("tianqi_save_slot", XSave.save(2))
 	var disk_tq = XSave._parse(str(XSave.read_file(XSave.path(2)).text))
-	check("tianqi_disk_no_rows", disk_tq is Dictionary and not IDS.any(func(id): return disk_tq.actors.has(str(id))))
-	# 三、旧档里漏存全部七名占位行（真实落盘到槽位 3）：开着占位读档页摘要有效、读进来就丢掉
+	check("tianqi_disk_no_rows", disk_tq is Dictionary and not IDS.any(func(id): return disk_tq.actors.has(str(id)))
+			and not IDS.any(func(id): return (disk_tq.get("race", {}).get("actors", {}) as Dictionary).has(str(id))))
+	# 三、受影响旧档（同时带 7 个角色行与 7 条 race.actors 种族记录，真实写盘到槽位 3）：
+	# 开着占位读入即清掉演员与种族记录、不登记占位装备、再存落盘零残留
 	var bad := d.duplicate(true)
+	if not bad.has("race") or not bad.race is Dictionary:
+		bad["race"] = {"default": -1, "actors": {}}
+	if not bad.race.has("actors") or not bad.race.actors is Dictionary:
+		bad.race["actors"] = {}
+	bad.race.default = -1
+	bad.race.actors["11"] = {"race": -1, "rank": 1, "free": true, "blood": false, "legacy": []}
+	var base_next_gear := int(bad.get("nextGearId", 1))
 	for id in IDS:
 		bad.actors[str(id)] = (bad.actors["11"] as Dictionary).duplicate(true)
+		bad.race.actors[str(id)] = {"race": -1, "rank": 1, "free": true, "blood": false, "legacy": []}
 	check("leaked_write_slot", XSave._write(XSave.path(3), bad))
 	check("leaked_valid_on", XSave.valid_data(bad))
 	check("leaked_summary_on", str(XSave.summary_dict(3).get("state", "")) == "ok", XSave.summary_dict(3))
-	check("leaked_load_on", XSave.load_slot(3) and _leaked(XState.current).is_empty() and XState.current.actors.has(11))
-	# 四、关了占位模块（Actors 表没有 181～187）：同一槽位读档页摘要不丢、读档通过、占位行跳过、非对象坏行仍拒
+	check("leaked_load_on", XSave.load_slot(3) and _leaked(XState.current).is_empty() and _leaked_race(XState.current).is_empty()
+			and XState.current.actors.has(11) and XState.current.next_gear_id == base_next_gear)
+	check("leaked_resave_on", XSave.save(4))
+	var disk4 = XSave._parse(str(XSave.read_file(XSave.path(4)).text))
+	check("leaked_resave_clean_on", disk4 is Dictionary and not IDS.any(func(id): return disk4.actors.has(str(id)))
+			and not IDS.any(func(id): return (disk4.get("race", {}).get("actors", {}) as Dictionary).has(str(id))))
+	# 四、关了占位模块（Actors 表没有 181～187）：完整「读受影响旧档 → 选开局默认种族祝福 → 再存 → 冷读」全链路通过，零报错、原有角色与种族可用
 	XTianqiPlaceholders.ENABLED = false
 	XDB._tables.erase("Actors")
 	check("off_no_record", XDB.rec("Actors", 181).is_empty())
 	check("leaked_valid_off", XSave.valid_data(bad))
 	check("leaked_summary_off", str(XSave.summary_dict(3).get("state", "")) == "ok", XSave.summary_dict(3))
-	check("leaked_load_off", XSave.load_slot(3) and _leaked(XState.current).is_empty() and XState.current.actors.has(11))
+	check("leaked_load_off", XSave.load_slot(3) and _leaked(XState.current).is_empty() and _leaked_race(XState.current).is_empty()
+			and XState.current.actors.has(11) and (XState.current.race.get("actors", {}) as Dictionary).has("11"))
+	check("off_race_set_default", XRace.set_default(XState.current, 2)
+			and _leaked(XState.current).is_empty() and _leaked_race(XState.current).is_empty()
+			and int(XRace.data(XState.current, XState.current.actor(11)).race) == 2)
+	check("off_resave_after_race", XSave.save(5))
+	var disk5 = XSave._parse(str(XSave.read_file(XSave.path(5)).text))
+	check("off_resave_clean", disk5 is Dictionary and not IDS.any(func(id): return disk5.actors.has(str(id)))
+			and not IDS.any(func(id): return (disk5.get("race", {}).get("actors", {}) as Dictionary).has(str(id))))
+	XState.current = null
+	check("off_cold_reload", XSave.load_slot(5) and _leaked(XState.current).is_empty() and _leaked_race(XState.current).is_empty()
+			and XState.current.actors.has(11) and int(XRace.data(XState.current, XState.current.actor(11)).race) == 2
+			and XRace.default_race(XState.current) == 2)
 	var bad_corrupt := d.duplicate(true)
 	bad_corrupt.actors["181"] = "corrupt"
 	check("leaked_corrupt_rejected_off", not XSave.valid_data(bad_corrupt))
