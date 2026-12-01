@@ -1352,6 +1352,7 @@ func _p7() -> void:
 		and is_equal_approx(new_single, tusu.atk * 4.0 * XTianqiSkills.level_scale(tusu))
 		and is_equal_approx(XTianqiBase.single_hit_cap(tusu, 10315), 11.0 / 2.5), [new_with, new_without, new_single])
 	tlg.end_battle(0)
+	_t645_zhongli_hits()
 	XTianqiBase.TUNE_T645 = t645_was
 	XTianqiBase.PHASE4 = p4_was
 	XTianqiSkills.reload_table()
@@ -1360,6 +1361,28 @@ func _p7() -> void:
 	var view: Dictionary = XTianqiSkills.gear_view(XDB.rec("Armors", 4577).merged({"kind": "armor", "base": 4577}, true))
 	_check("p7_gear", (view.get("traits", []) as Array).filter(func(t): return int(t.code) == 21).is_empty(), view.get("traits"))
 	lg.end_battle(0)
+
+
+func _t645_zhongli_hits() -> void:
+	var s := _state()
+	s.flags.tianqi.difficulty = "jiusi"
+	XTianqi._joining = true
+	s.add_actor(107)
+	XTianqi._joining = false
+	s.set_battle_slot(3, 107)
+	var zhongli: XActor = s.actor(107)
+	var logic := XBattleLogic.new()
+	logic.setup(2, s)
+	var enemy := _enemy(logic)
+	enemy.add_param(0, 1.0e8)
+	var hits := []
+	for sid in [5670, 5673]:
+		enemy.recover_all()
+		zhongli.recover_all()
+		var logs := logic.execute(zhongli, XDB.rec("Skills", sid), enemy, true)
+		hits.append(logs.filter(func(x): return x is Dictionary and x.get("type") == "hit" and is_same(x.get("target"), enemy)).size())
+	_check("p7_t645_zhongli_hits", hits == [2, 2], hits)
+	logic.end_battle(0)
 
 
 func _heup(a) -> float:
