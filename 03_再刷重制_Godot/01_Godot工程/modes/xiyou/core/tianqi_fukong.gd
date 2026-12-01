@@ -291,7 +291,7 @@ static func clear_cache() -> void:
 ## 当前形态键：芙空 "fukong_base"｜"fukong_red"｜"fukong_alien"；咩咩子 "miemiezi_base"｜"miemiezi_king"
 static func form_of(a) -> String:
 	if own_fukong(a):
-		var route := str(a.get_meta("tq_fukong_route", "base")) if a.has_meta("tq_fukong_route") else "base"
+		var route := route_of()
 		if int(a.level) >= 35 and route == "red":
 			return "fukong_red"
 		if int(a.level) >= 35 and route == "alien":
@@ -305,12 +305,37 @@ static func form_of(a) -> String:
 	return ""
 
 
-## 设置芙空 35 级觉醒路线（"base"｜"red"｜"alien"）并同步技能表
+## 芙空 35 级觉醒路线（T648，T647 核 P3④）：存在天启篇存档 flags.tianqi.fukong.route（"base"｜"red"｜"alien"），
+## 不再挂对象 meta（meta 不进存档，读档后路线会丢）。老档缺这个分区或缺键一律当 "base"；西游档读不到天启篇区，恒 "base"。
+## 觉醒入口未接（Kyo 12-01：进阶条件还没设计）：不做到 35 级自动觉醒、不做读档补觉醒，只留 set_fukong_route 接口。
+const SAVE_SECTION := "fukong"
+const ROUTES := ["base", "red", "alien"]
+
+
+## XTianqiSave 门面补缺键（老档没 route 当 "base"）
+static func fill(d: Dictionary) -> void:
+	if not ROUTES.has(str(d.get("route", ""))):
+		d["route"] = "base"
+
+
+static func route_of(s = null) -> String:
+	var st = s if s != null else XState.current
+	if st == null:
+		return "base"
+	var d = XTianqiSave.peek(st, SAVE_SECTION)
+	var r := str(d.get("route", "base")) if d is Dictionary else "base"
+	return r if ROUTES.has(r) else "base"
+
+
+## 设置芙空 35 级觉醒路线（"base"｜"red"｜"alien"）并同步技能表；只在天启篇档落盘（西游档 section 给不落盘的空表）
 static func set_fukong_route(a, route: String) -> void:
 	if not own_fukong(a):
 		return
-	var norm := route if route in ["base", "red", "alien"] else "base"
-	a.set_meta("tq_fukong_route", norm)
+	var norm := route if ROUTES.has(route) else "base"
+	var st = XState.current
+	if st != null:
+		var d: Dictionary = XTianqiSave.section(st, SAVE_SECTION)
+		d["route"] = norm
 	sync_skills(a)
 
 
@@ -468,7 +493,14 @@ static func class_rec(id: int, base_table: Array) -> Dictionary:
 
 
 static func has_skill(id: int) -> bool:
-	return _on() and _skill_specs().has(id)
+	return _on() and (_skill_specs().has(id) or XTianqiFukongRed.hidden_specs().has(id))  # T648 红光路隐藏内部技能 11551～11553
+
+
+## 全部技能规格＝本表＋各路线模块的隐藏内部技能（T648 起；红光路在前）
+static func _all_specs() -> Dictionary:
+	var d := _skill_specs()
+	d.merge(XTianqiFukongRed.hidden_specs())  # T648 红光路
+	return d
 
 
 ## 全部技能规格：[名称, 主动否, scope, hitType, damageType, elementId, cooldown, iconIndex, animationId, 卡面行(≤3行,每行≤35字)]
@@ -502,7 +534,7 @@ static func _skill_specs() -> Dictionary:
 			"效果：消耗全部龙气，保留1点生命，并反击攻击者",
 			"伤害：空间，每层龙气攻击×1.1",
 		]],
-		# 芙空 红光路（骨架，逻辑交 K2）
+		# 芙空 红光路（T648 K2 实装；系数在 XTianqiFukongRed，待 T643 统一）
 		FK_RED_GLIDE: ["双翼滑翔斩", true, 2, 1, 1, ELEM_SPACE, 0, 64, 1, ["目标：敌方全体", "伤害：空间，攻击×1.75", "效果：龙气+1；进入滞空"]],
 		FK_RED_DIVE: ["高空俯冲爆破", true, 1, 1, 1, ELEM_SPACE, 0, 512, 120, ["条件：滞空｜目标：敌方单体，波及其余敌人", "主目标：空间，攻击×3.5，无视30%防御", "其余敌人：火焰，攻击×1.1；放完滞空结束"]],
 		FK_RED_OVERLOAD: ["龙气过载吸气", true, 11, 0, 0, ELEM_NONE, 3, 72, 45, ["目标：自己｜冷却：3回合｜代价：当前生命15%（至少留1点）", "效果：龙气补满；获得护盾（最大生命15%）", "效果：2回合内的下一招伤害招，伤害+80%"]],
@@ -562,7 +594,7 @@ static func skill_rec(id: int, base_table: Array) -> Dictionary:
 	if not has_skill(id):
 		return {}
 	if not _skill_cache.has(id):
-		var sp: Array = _skill_specs()[id]
+		var sp: Array = _all_specs()[id]
 		var is_active: bool = bool(sp[1])
 		var tmpl := TEMPLATE_SKILL if is_active else TEMPLATE_PASSIVE
 		if base_table.size() <= tmpl or not (base_table[tmpl] is Dictionary):
@@ -598,7 +630,7 @@ static func skill_rec(id: int, base_table: Array) -> Dictionary:
 		if is_active:
 			lines.append("<quality:13>")
 			lines.append("<ici:9>")
-			if id == FK_RADIANT_COUNTER:
+			if id == FK_RADIANT_COUNTER or XTianqiFukongRed.hidden_specs().has(id):  # T648 红光路隐藏内部技能
 				lines.append("<Hide in Battle>")
 			if int(sp[6]) > 0:
 				lines.append("<Cooldown: %d>" % int(sp[6]))
@@ -620,10 +652,16 @@ static func skill_rec(id: int, base_table: Array) -> Dictionary:
 
 
 static func has_state(id: int) -> bool:
-	return _on() and STATE_IDS.has(id)
+	return _on() and (STATE_IDS.has(id) or XTianqiFukongRed.STATE_IDS.has(id))  # T648 红光路状态 11506～11510
 
 
 static func state_rec(id: int, base_table: Array) -> Dictionary:
+	if XTianqiFukongRed.STATE_IDS.has(id):  # T648 红光路
+		if not has_state(id) or base_table.size() <= TEMPLATE_STATE or not (base_table[TEMPLATE_STATE] is Dictionary):
+			return {}
+		if not _state_cache.has(id):
+			_state_cache[id] = XTianqiFukongRed.state_rec(id, base_table)  # 同 K1 状态进 _state_cache（clear_cache 清）
+		return _state_cache[id]
 	if not has_state(id) or base_table.size() <= TEMPLATE_STATE or not (base_table[TEMPLATE_STATE] is Dictionary):
 		return {}
 	if not _state_cache.has(id):
@@ -680,6 +718,8 @@ static func state_rec(id: int, base_table: Array) -> Dictionary:
 
 static func formula(a, _b, item: Dictionary) -> float:
 	var id := int(item.get("id", 0))
+	if XTianqiFukongRed.owns_formula(id):  # T648 红光路
+		return XTianqiFukongRed.formula(a, item)
 	var scale := XTianqiSkills.level_scale(a)
 	var atk := float(a.atk) if a != null else 0.0
 	match id:
@@ -690,15 +730,7 @@ static func formula(a, _b, item: Dictionary) -> float:
 		FK_RADIANT_COUNTER:
 			var stacks := maxi(1, _counter_qi) if _in_counter else maxi(1, qi(a))
 			return maxf(0.0, atk * (COEF_RADIANT_COUNTER * float(stacks)) * scale)
-		# K1 骨架占位系数（红光／异化／咩咩子后续 K2／K3 实装）
-		FK_RED_GLIDE:
-			return maxf(0.0, atk * 1.75 * scale)
-		FK_RED_DIVE:
-			return maxf(0.0, atk * 3.5 * scale)
-		FK_RED_DRAGON_FLASH:
-			return maxf(0.0, atk * 1.45 * float(maxi(1, qi(a))) * scale)
-		FK_RED_COMET_ULT:
-			return maxf(0.0, atk * 5.5 * scale)
+		# K1 骨架占位系数（异化／咩咩子后续实装；红光路 T648 已移到 XTianqiFukongRed.formula）
 		FK_ALIEN_THRUSTS:
 			return maxf(0.0, atk * 0.65 * scale)
 		FK_ALIEN_BLOOD_JET:
@@ -774,6 +806,7 @@ static func _sync_qi_states(logic, a) -> void:
 			logic._state_add(a, ST_QI_ACTIVE)
 	elif a.state_ids.has(ST_QI_ACTIVE):
 		logic._state_remove(a, ST_QI_ACTIVE)
+	XTianqiFukongRed.sync_active(logic, a, cur)  # T648 红光路：满 3 层挂红光活性
 	a.param_mark_dirty()
 	a.param_refresh()
 
@@ -784,6 +817,7 @@ static func _clear_unit(logic, a) -> void:
 		for st_id in [ST_QI_1, ST_QI_2, ST_QI_3, ST_QI_ACTIVE]:
 			if a.state_ids.has(st_id):
 				logic._state_remove(a, st_id)
+		XTianqiFukongRed.clear_unit(logic, a)  # T648 红光路
 		a.param_mark_dirty()
 		a.param_refresh()
 
@@ -796,6 +830,7 @@ static func start_battle(logic) -> void:
 	_pending_counters.clear()
 	_in_counter = false
 	_counter_qi = 0
+	XTianqiFukongRed.start_battle()  # T648 红光路
 	if logic == null:
 		return
 	if logic.has_meta(META_NEXT_FIRST):
@@ -819,9 +854,11 @@ static func end_battle(logic) -> void:
 	_pending_counters.clear()
 	_in_counter = false
 	_counter_qi = 0
+	XTianqiFukongRed.end_battle()  # T648 红光路
 
 
 static func on_death(b) -> void:
+	XTianqiFukongRed.on_death(b)  # T648 红光路：清本次出招上下文（每场 1 次的记录保留）
 	if own(b) and _temp.has(b):
 		var d: Dictionary = _temp[b]
 		d.qi = 0
@@ -979,6 +1016,8 @@ static func meets(a, skill: Dictionary) -> bool:
 	var id := int(skill.get("id", 0))
 	if id == FK_REVERSE_THRUST:
 		return qi(a) >= 1
+	if XTianqiFukongRed.owns_formula(id):  # T648 红光路：俯冲要滞空、龙闪要龙气≥1、奥义要龙气·三（不灭红光送的那发免）
+		return XTianqiFukongRed.meets(a, id)
 	return true
 
 
@@ -999,7 +1038,7 @@ static func damage_ops(item: Dictionary, a, b) -> Array:
 	var dtype := int(item.get("damage", {}).get("type", 0))
 	if not (dtype in [1, 5]):
 		return []
-	var ops := []
+	var ops := XTianqiFukongRed.damage_ops(item, a, b)  # T648 红光路：活性／滞空爆伤、无视防御（合计≤50%）、过载增伤、滞空受全体招 −30%
 	if own_fukong(a) and knows(a, FK_COMET_JET):
 		var sa := float(a.agi)
 		var sb := float(b.agi)
@@ -1022,6 +1061,7 @@ static func begin(logic, u, skill: Dictionary) -> Array:
 	if logic == null or not _on(logic.state) or XBattleLogic.is_item(skill) or skill.is_empty():
 		return []
 	var id := int(skill.get("id", 0))
+	XTianqiFukongRed.begin(logic, u, id)  # T648 红光路：记出招那一刻的活性、吃过载增伤
 	if own_miemiezi(u) and (id == MM_DRAGON_ROAR or id == MM_THORN_ROAR):
 		_cleanse_negative_states(logic, u)
 		return [_text("%s发出咆哮，挣脱了身上的异常状态！" % u.display_name())]
@@ -1031,6 +1071,7 @@ static func begin(logic, u, skill: Dictionary) -> Array:
 static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 	if logic == null or not _on(logic.state) or XBattleLogic.is_item(skill) or skill.is_empty():
 		return
+	XTianqiFukongRed.after_apply(u, skill, t, r)  # T648 红光路：记这一招命中过敌人（余震条件）
 	if not own_fukong(u) or int(skill.get("id", 0)) != FK_REVERSE_THRUST:
 		return
 	if t == null or not t.is_alive() or bool(r.get("missed", false)) or bool(r.get("evaded", false)):
@@ -1042,6 +1083,7 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 static func hp_damage(logic, u, t, value: float) -> float:
 	if logic == null or not _on(logic.state) or value <= 0.0:
 		return value
+	value = XTianqiFukongRed.hp_damage(logic, u, t, value)  # T648 红光路：不灭红光（红光路不会赫耀之翼，两条免死互斥）
 	if not own_fukong(t) or not t.is_alive() or not knows(t, FK_RADIANT_WINGS):
 		return value
 	if XTianqiQiyinEffects.doom_kill or XTianqiDeathAlien.breaks_saves(logic):
@@ -1062,9 +1104,11 @@ static func hp_damage(logic, u, t, value: float) -> float:
 
 ## 5.3 挂点 10：执行赫耀之翼派生反击（走 take_module_derived，不占 take_extra 再动预算）
 static func flush_counters(logic) -> Array:
-	if logic == null or not _on(logic.state) or _pending_counters.is_empty() or _in_counter:
+	if logic == null or not _on(logic.state) or _in_counter:
 		return []
-	var logs := []
+	var logs := XTianqiFukongRed.flush(logic)  # T648 红光路：被控滞空结束、危机暴走
+	if _pending_counters.is_empty():
+		return logs
 	var queue := _pending_counters.duplicate()
 	_pending_counters.clear()
 	for entry in queue:
@@ -1102,6 +1146,7 @@ static func finish(logic, u, skill) -> Array:
 	if u == null or not u.is_alive():
 		return logs
 	if own_fukong(u):
+		logs.append_array(XTianqiFukongRed.finish(logic, u, id))  # T648 红光路：波及、余震、龙气增减、滞空、焦土、过载
 		if id > 0:
 			match id:
 				FK_WING_SWEEP:
@@ -1147,3 +1192,30 @@ static func queue_again(logic, u) -> void:
 	if XTianqiLedger.take_extra(logic, u, source):
 		d.extra_turn = int(logic.turn)
 		logic.current_order.push_front(u)
+
+
+# ---- 战斗流程里新增的公共入口（T648 起；各路线模块按「红光路在前、咩咩子在后」转发） ----
+
+## 5.3 挂点 7「敌方行动前」统一入口：battle_logic.act 开头（死活判断之后）调；返回战报。龙气焦土在这里掉血
+static func before_action(logic, u) -> Array:
+	if logic == null or u == null or not _on(logic.state) or not u.is_alive():
+		return []
+	var logs := XTianqiFukongRed.before_action(logic, u)  # T648 红光路：龙气焦土
+	return logs
+
+
+## 5.3 挂点 6：出手者不被原生反击（battle_logic 原生反击 cnt 判断处调）
+static func uncounterable(u) -> bool:
+	return _on() and XTianqiFukongRed.uncounterable(u)  # T648 红光路：滞空不被反击
+
+
+## 5.3 挂点 5：无视护盾（execute_hp_damage 进账本／原生护盾之前摘下、之后放回；原生护盾和账本护盾两套都认）
+static func strip_shield(u, t, item: Dictionary) -> Dictionary:
+	if not _on() or t == null:
+		return {}
+	return XTianqiFukongRed.strip_shield(u, t, item)  # T648 红光路：龙闪
+
+
+static func restore_shield(t, saved: Dictionary) -> void:
+	if not saved.is_empty():
+		XTianqiFukongRed.restore_shield(t, saved)
