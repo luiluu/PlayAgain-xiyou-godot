@@ -55,6 +55,26 @@
 - 云端 ⚠：`云端选测.py run` 提示上次 `--补齐` 时总装正在合并、参照没刷新。
 - 截图：无（本单无界面改动；状态栏名称在专项里核）。
 
+## R1：小A Neon 核查逐条回应（P1 0／P2×6／P3×3＋文字）
+
+| 编号 | 处理 | 回归断言（xiyou_tianqi_miemiezi_k4） |
+| --- | --- | --- |
+| P2-1 流血、引爆可能未命中 | 已改：SK_BLEED 11561、SK_DETONATE 11562 hitType 改 0（必中），伤害类型仍物理 | `r1_p2_1_bleed_certain_hit` |
+| P2-2 引爆先移层后结算 | 已改：`_detonate` 先 `_derived_hit` 结算，再移层（目标被打死时 on_death 已清，判 `_lacer.has`）；嗜血狂战暴伤与吸血按引爆前层数 | `r1_p2_2_detonate_settle_then_remove`（全场只这 5 层，引爆后有吸血回复） |
+| P2-3 噬龙威压不认增益状态 | 已改：`_has_buff` 补查敌方状态，BossStatus 归 Buff 且有图标（同 xinmo_traits.steal_safe_state） | `r1_p2_3_pressure_buff_state` |
+| P2-4 主目标闪避时溅射落回主目标、溅射命中反触发 +2 | 已改：主招第一个目标在 after_apply 记为 `_cast.main`（未命中也记），溅射池排除它；长刺、冲撞破甲眩晕与引爆、棘钉再动都只认「主目标本身被这一招打中」 | `r1_p2_4_evaded_main_no_splash_no_spike` |
+| P2-5 非标准行动不 flush | 已改：`battle_logic.act` 收尾在 `XTianqiFukong.flush_counters` 后加一行 `XTianqiMiemiezi.flush`（不动 fukong.flush_counters，避免和 T648 撞；T648 那边去提前返回的改动照合） | `r1_p2_5_apex_flush_nonstandard`（敌人无行动 started＝false，霸主免死后解控＋反击照出） |
+| P2-6 cracked_now 残留、多段第 2 段顶掉软化 | 已改：去掉 cracked_now 标记，碎层时直接记 `hit_turn＝本回合`（占掉本回合受击长刺），多段后几段、致死保命后都不会再长回黑刺；下回合受击照常长 | `r1_p2_6_crack_multi_hit_keeps_soft`、`r1_p2_6_next_turn_regrow` |
+| P3 tianqi_save.gd 误粘注释 | 已改：jinran 注释还回 jinran 那行，miemiezi 行只留自己的 | 存档登记 0、xiyou_tianqi_save 82/82 |
+| P3 _bleeding 只写不读 | 已删 | `r1_p3_no_bleeding_var` |
+| P3 第三条 | 派单没列具体内容，没改 | — |
+| 文字 4 处 | 照派单原文改：裂伤说明、金刚棘 0 层单写、狂热追击「顺势追击」、生态霸主「触发生态霸主」 | `r1_text_lacer`、`r1_text_diamond0`、`r1_text_frenzy`、`r1_p2_5_apex_flush_nonstandard`（比全文） |
+
+- R1 验证：专项 `xiyou_tianqi_miemiezi_k4` 70/70，`xiyou_tianqi_fukong_k1` 62/62，`xiyou_tianqi_save` 82/82（本机 `--audio-driver Dummy`）；发行空壳 check 0；天启篇存档登记 0。
+- R1 云端选测：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/46763541398 （提交 6658f8781，585 场景 16 片）：唯一失败仍是 `xiyou_tianqi_swap_view.tscn`，与 R0 同一个既有问题（基准 main 上本机也失败，见上方「验证」），无新增失败。
+- 发行空壳：`XTianqiMiemiezi.flush` 被西游代码调用，登记进「已确认空值安全」。
+- 棘王仍不自动进阶。
+
 ## 已知边界
 
 - 同一行动结果里移除过的状态当次加不回（原版 isStateRemoved）：裂伤／金刚棘层数在一次行动里先升后降回到本行动已移除过的层时，状态栏图标可能当次缺一格，层数本身（模块内计数）不受影响，下一次行动刷新。纸面上冲撞「挂 1 爆 2」、奥义爆全场都不会撞上，没专门处理。
@@ -68,3 +88,5 @@
 - bc4568a07 T650 棘王存档字段改登记分区，测试加存读档往返
 - bb4c916a5 T650 交付单
 - 643914c9b T650 补 .gd.uid（云端选测跑在 bc4568a07，之后只加交付单和 .uid）
+- 6658f8781 T650 R1：修小A Neon 核查 P2×6、P3×2、文字 4 处，补回归断言
+- （本条交付单更新）
