@@ -6,13 +6,13 @@
 
 ## 2026-12-01 【小A·T538·未经审查】怪物基建：逐状态逐只四栏记账＋三档试测／50% 线工具＋首领机制免伤候选名单＋核查返修（dev.待定）
 - 依据：预算稿 v0.16 七.5～6、配套第四节与附表一·三、D290；v0.16 复核带进本卡的小A P2-23、小o P2-17／P2-23、cc P3-30；以及换家核查报告 `核查_T538_小A.md`（P1×4、P2×5、P3×3 全清）。只改天启篇量数口径：记账只在 `XBattleLogic.end_turn_audit` 为真时跑（虚拟玩家量数开，正常战斗和西游档恒假）。
-- 新 `modes/xiyou/core/tianqi_hp_audit.gd`（`XTianqiHpAudit`）：逐只敌人、逐条（招／状态／再生／元素跳伤／敌群事件／回合开始）记**实际掉的血**，分四栏（行动里打的、5% 预算内、预算外、首领回的血）＋诊断栏 other；提供 13 个 `*_of` 静态门面供西游脚本调用，兼容发行空壳且 `发行空壳特例.json` 零新增；再生只记一次净写回（负进预算内、正进首领回血、0 两栏都记 0），正负两侧估值与各源占比、封顶夹掉、取整、护盾吸收／击穿减半、1 血夹断、满血溢出、减疗全在 `regen_diag` 拆清；每行带「跟不跟开场血变」标记（拿不准一律待测）和结算时最大生命，元素跳伤另记锁值时的最大生命；每回合逐只对总账；D273 核对「实扣＋预算消耗＋ExtDoT 击杀」全口径。
-- `battle_logic.gd` 只加静态门面调用：`var hp_audit = null` 去类型注解，`act`／`_forced_run`／`start_turn`／`_drive_events` 外包一层（`end_turn_audit` 假时直接调原函数体），`end_turn`／`turn_end_battler`（含 `actor` 侧敌源寄生回血归因、ExtDoT 击杀后的 D273 检查）和 `_regenerate`（护盾前中段值记录）只在 `end_turn_audit` 为真时喂记账，`_audit_step` 多三个带默认值的参数。`enemy.gd` 加只读的 `regen_audit_parts()`（含 `pos_rates`/`neg_rates`）和量数用的 `XEnemy.measure_hp_mult`（默认 1.0）。`ext_dot.gd` 与 `tianqi_qiyin_effects.gd` 在 `end_turn_audit` 为真时分别记预算扣减与灰镰／队友追击目标血量依赖。
-- 新 `tests/virtual_player/t538_anchor_tools.gd`：三档拆分（校验正血量、三档互异、同分支才配对、非有限防护）、50% 线 gate（**删掉扣血的 nonneg 口子**，没拆开一律「50% 待判」；回血只证斜率 ≥ 0 就给上沿；非有限待判）、试测血量、三档待测并集评估、短场线性外推、第四档校验与不符回退、初始锚（只自动采用正／正且有限的解，负／负、0／0、非有限、分子不正、分母不正分开标）。
+- 新 `modes/xiyou/core/tianqi_hp_audit.gd`（`XTianqiHpAudit`）：逐只敌人、逐条（招／状态／再生／元素跳伤／敌群事件／回合开始）记**实际掉的血**，分四栏（行动里打的、5% 预算内、预算外、首领回的血）＋诊断栏 other；提供 14 个 `*_of` 静态门面供西游脚本调用，兼容发行空壳且 `发行空壳特例.json` 零新增；再生只记一次净写回（负进预算内、正进首领回血、0 两栏都记 0），正负两侧估值与各源占比（排除逆祷挡掉的负再生源）、封顶夹掉、取整、护盾吸收／击穿减半、1 血夹断、满血溢出、减疗全在 `regen_diag` 拆清；每行带「跟不跟开场血变」标记（拿不准一律待测）和结算时最大生命，元素跳伤在 `tick_dot` 发生时即记录来源与锁值上限（致死清状态不丢来源）；每回合逐只对总账；D273 核对「实扣＋预算消耗＋ExtDoT 击杀」全口径；`entries()` 保留逐笔分支序列 `branches` 并用精确序列取代笼统 `"mixed"`。
+- `battle_logic.gd` 只加静态门面调用：`var hp_audit = null` 去类型注解，`act`／`_forced_run`／`start_turn`／`_drive_events` 外包一层（`end_turn_audit` 假时直接调原函数体），`end_turn`／`turn_end_battler`（含 `actor` 侧敌源寄生回血归因、ExtDoT 击杀后的 D273 检查）和 `_regenerate`（护盾前中段值记录）只在 `end_turn_audit` 为真时喂记账，`_audit_step` 多三个带默认值的参数。`enemy.gd` 加只读的 `regen_audit_parts()`（含按源拆分的 `pos_rates`/`neg_rates`，`drop != 0` 时排除逆祷挡掉的状态）和量数用的 `XEnemy.measure_hp_mult`（默认 1.0）。`action_sequence.gd`、`ext_dot.gd`、`tianqi_element_effects.gd` 与 `tianqi_qiyin_effects.gd` 仅在 `end_turn_audit` 为真时分别上报行动序列 HP 百分比／条件读血、预算扣减、元素跳伤来源与灰镰／队友追击目标血量依赖。
+- 新 `tests/virtual_player/t538_anchor_tools.gd`：三档拆分（校验正血量、三档互异、同分支才配对、拒绝笼统 `"mixed"` 分支、非有限防护）、50% 线 gate（**删掉扣血的 nonneg 口子**，没拆开一律「50% 待判」；回血只证斜率 ≥ 0 就给上沿；非有限待判）、试测血量、三档待测并集评估、短场线性外推、第四档校验与整场级短场／分支不符回退（覆盖空待测列表）、初始锚（只自动采用正／正且有限的解，负／负、0／0、非有限、分子不正、分母不正分开标）。
 - T438 脚手架加 `--hp-audit`、`--hp-trial`、`--target-turns=N`（默认或显式目标回合，支持短场外推打 `short` 标、三档待测并集与第四档实测 `open_anchor` 及不符回退），1～30 层读 `XGuardianRework.TROOPS`（只做记账冒烟）。
 - 新 `tests/virtual_player/t538_mech_flat_scan.py`：只读扫出「首领机制免伤候选名单」（13 只），没填进 `boss_mech_flat_states`，报 Kyo 定。
 - `07_开发环境/选测对照.json` 新增 `virtual_player` 分组（`tests/virtual_player/*` 命中时只选测对应引用场景与回退 `xiyou_t538_hp_audit.tscn`，不再把云端选测打满全仓 866 场景）。
-- 新专项 `tests/xiyou_t538_hp_audit.tscn` 98 条（原 67 条＋返修补齐 31 条覆盖全部 P1/P2/P3）。
+- 新专项 `tests/xiyou_t538_hp_audit.tscn` 108 条（原 67 条＋首轮返修 31 条＋小o 复核再修 10 条）。
 
 ## 核查返修逐条回应（核查_T538_小A.md）
 
@@ -51,6 +51,20 @@
 1. **P3-1（`CONST_STATE_SCRIPTS` 误填 `[864]` 而漏 18 个叠毒状态）**：替换为源码实查的 18 个 `_stackingPoison` 状态 ID `[106, 460, 484, 488, 498, 502, 504, 505, 506, 547, 548, 550, 551, 687, 703, 732, 831, 894]`，专项 `p3_1.*` 覆盖。
 2. **P3-2（`entries()` 注释与 `open_anchor` 含隐藏／援军敌人）**：注释统一为 `turn <= turns`；`_unit` 记 `open_present := (t0 == 0 and not bool(e.hidden))`，`sync` 跳过未出场隐藏敌人，`t438_d271_benchmark.gd` `open_anchor` 仅加 `open_present` 单位，专项 `p3_2.*` 覆盖。
 3. **P3-3（改 `tests/virtual_player/*` 触发全仓 866 场景选测）**：`07_开发环境/选测对照.json` 新增 `virtual_player` 分组（`refs: true`, `fallback: ["xiyou_t538_hp_audit.tscn"]`），本次云端选测由 866 降为 533 场景且 `测试选测.py` 全绿。
+
+### 小o 复核再修逐条回应（核查_T538_小A.md「小o 复核」，共 4 条，全清）
+1. **P1-3（顶上限寄生／灼烧致死时 `_die` 清空状态导致错标 `elem:dot`／`CONST`）**：
+   - 改法：`modes/xiyou/core/tianqi_element_effects.gd` `tick_dot()` 在扣血及 `logic._die(b)` 之前、仅 `logic.end_turn_audit and b is XEnemy` 时调 `XTianqiHpAudit.note_elem_dot_of(logic, b, key, n)` 预先记录元素来源与封顶（`capped`／`mhp_lock`）；`tianqi_hp_audit.gd` 新增 `_elem_dot_q` 队列，在 `step()` 跳过 `loss == 0.0` 前消费队列并优先采用队列记录，若队列与回退均无法识别来源则保守标 `PENDING`（不再默认 `CONST`），`close_turn()` 清空队列。
+   - 复现确认：按小o 探针（29 层守层者剩 300 血、500 护盾、灼烧 500＋5% 顶上限寄生）补进专项 `live.p13.shielded_burn_parasite_lethal_follow`，另补灼烧致死两例 `live.p13.burn_lethal_free_const`、`live.p13.burn_lethal_capped_follow`，全部实测通过（`elem:parasite`／`FOLLOW`／`capped`／实扣 300、`recon_bad == 0`）。
+2. **P1-4（行动序列按目标最大生命百分比扣血漏标，如曹操 1067 枭雄霸气 `Hp -1%: target`）**：
+   - 改法：`modes/xiyou/battle/action_sequence.gd` `_modify()` 在 `boss_pct_immune` 过滤之后、实际执行 `percent and kind == "HP" and t is XEnemy and v != 0.0` 时（且 `logic.end_turn_audit` 为真）调 `XTianqiHpAudit.note_target_dep_of(logic, t, "seq_hp_pct")`；同文件条件判断读取敌人 `hp`/`mhp` 时亦上报 `"seq_cond_hp"`；`tianqi_hp_audit.gd` `end_act()` 对 `_act_dep_targets` 动态依赖无论 `loss` 正负均升格 `PENDING`。
+   - 复现确认：按小o 探针（曹操 38 对高血普通敌群施放 1067 枭雄霸气）补进专项 `live.p14.seq_hp_pct_caocao_1067_pending`（整笔含普通命中＋1% 血段标 `PENDING`、`dep_reasons` 含 `seq_hp_pct`）及首领免疫对照 `live.p14.seq_hp_pct_boss_immune_const`（免疫跳过百分比段时保持 `CONST`），全部通过。
+3. **P2-2（逆祷挡掉的负再生状态仍参与 `neg_shares` 分摊）**：
+   - 改法：`modes/xiyou/core/enemy.gd` `regen_audit_parts(drop := 0.0)` 收集 `states()` 负特性 22-7 时，在 `drop != 0.0` 下照 `XAlienBattle.prayer_regen_block` 同一口径判断 `XImportedBalance.origin(self, sid)` 是否带 `prayer` 词条，命中则排除负再生率（正再生与 `floor_states()` 不受影响）。
+   - 复现确认：按小o 探针（普通敌人挂逆祷来源状态 21 −5% ＋普通来源状态 18 −2%）补进专项 `live.p22.prayer_blocked_state_excluded_from_shares`，确认 `neg_shares` 不含 `state:21`、仅含 `state:18` 且占比 1.0、`est == neg_capped_est`。
+4. **P2-4（第四档空待测列表短场被放过＋三档／第四档不同分支折成 `"mixed"` 误配）**：
+   - 改法：① `tianqi_hp_audit.gd` `entries()` 保留逐笔分支数组 `branches`，同一入口出现多种分支时不再折叠为 `"mixed"`，改记精确逐笔序列 `"seq:" + ",".join(branches)`；② `t538_anchor_tools.gd` 新增 `_is_mixed_branch` 与 `_sample_branch`，`split()` 与 `apply_fourth_level()` 均拒绝笼统 `"mixed"`（返回 `branch_mixed`）并按精确逐笔序列比对分支；③ `apply_fourth_level()` 将第四档短场（`T > 0 and turns4 < T`）与非正血量提升到整场层面判 `whole_ok = false`，即使待测列表为空也退回 `fourth.ok = false`、`fourth.short = true`、`gate.verdict = WAIT50`、`anchor.ok = false`（`kind = "wait50"`）。
+   - 复现确认：按小o 探针补进专项 `tools.p24.fourth_short_empty_pending_reverts`、`tools.p24.mixed_branches_rejected_three_levels`、`tools.p24.explicit_mixed_rejected_split`、`tools.p24.fourth_rejects_diff_seq_and_mixed`，全部通过。
 
 ## 交接板
 - 下一步：T450（全层重标）挂本卡的 `--hp-trial --target-turns=N` 跑 1～36 层；动手前先看「没核」第 1、2 条与「要 Kyo 定」第 2 条。
@@ -102,9 +116,11 @@
 | `XBattleLogic._audit_step` | 25 处（`git grep -n '_audit_step(' -- '*.gd'`） | 新加的三个参数都有默认值，旧调用不变；它本来就只在 `aud` 为真时调；`end_turn_sources`／`end_turn_states`（baseline_dps 读）照旧 |
 | `XBattleLogic.turn_end_battler`／`end_turn`／`_regenerate` | `_regenerate` 20 处（`git grep -n '_regenerate(' -- '*.gd'`）；其余各 1 处 | 只在 `end_turn_audit` 为真的分支里加静态门面调用；西游档和正常战斗 `end_turn_audit` 恒假，零路径变化 |
 | `XExtDot.tick` | 10 处（`git grep -n 'XExtDot\.tick(' -- '*.gd'`） | 仅在 `logic.end_turn_audit and b is XEnemy` 时调 `XTianqiHpAudit.note_extdot_budget_of` 记录预算消耗，不改变伤害与状态结算 |
+| `XActionSequence._modify`／条件读取 | `action_sequence.gd` 内部（行动序列执行器） | 仅在 `logic.end_turn_audit` 为真、实际执行敌方 `HP` 百分比修改或条件读取敌人 `hp`/`mhp` 时调静态门面 `XTianqiHpAudit.note_target_dep_of`；审计关或西游发行包零路径变化 |
+| `XTianqiElementEffects.tick_dot` | 3 处（`git grep -n 'tick_dot(' -- '*.gd'`） | 仅在 `logic.end_turn_audit and b is XEnemy` 时、致死清状态前调 `XTianqiHpAudit.note_elem_dot_of` 记录来源与封顶，不改变伤害与状态结算 |
 | `XTianqiQiyinEffects`（灰镰处决／队友追击处决） | 天启篇奇印内部钩子 | 仅在 `logic.end_turn_audit` 为真时上报 `XTianqiHpAudit.note_target_dep_of`，不改变奇印伤害逻辑 |
 | `XEnemy.param(0)`＋`XEnemy.measure_hp_mult` | 32 处 `param(0)`（`git grep -nE 'param\(0\)' -- '*.gd'`） | `measure_hp_mult == 1.0` 时返回值和原来完全一样（先判等再乘）；只有 t438 脚手架试测时改，跑完改回 1.0 |
-| `XEnemy.regen_audit_parts`（新） | 1 处（`tianqi_hp_audit.gd`） | 只读，调 `regen_rates`／`cap_neg_hrg`，两者都不改状态 |
+| `XEnemy.regen_audit_parts`（新） | 1 处（`tianqi_hp_audit.gd`） | 只读，调 `regen_rates`／`cap_neg_hrg`，`drop != 0` 时照 `XAlienBattle.prayer_regen_block` 排除逆祷挡掉的负再生源，不改状态 |
 | `07_开发环境/选测对照.json` | 选测映射表 | 新增 `virtual_player` 组（`tests/virtual_player/*`），`测试选测.py` 全绿；`发行空壳特例.json` 相对 `main` 零改动 |
 
 ## 数值报告：逐种子分布（返修后复跑）
@@ -125,11 +141,13 @@
 统计量：回合中位数 22 层 7（6～7）、29 层 12（8～14）、31 层 14（13～16）；胜率 9/9；对账总计 0/93、D273 总计 0/93、`out_budget|event` 0、`battler_refresh` 0、`other` 0。
 
 ## 验证
-- **专项回归**：`xiyou_t538_hp_audit` **98/98** 通过（本机）；相关 13 场景并行测试全绿（0 偶发）：`xiyou_t538_hp_audit`（98/98）、`xiyou_battle`（9/9）、`xiyou_battle_events`（108/108）、`xiyou_entry_release`（18/18）、`xiyou_guardian_burn_regen`（48/48）、`xiyou_regen_popup`（28/28）、`xiyou_save_cold_load`（27/27）、`xiyou_t530_ledger_core`（59/59）、`xiyou_tianqi_abs_skill`（43/43）、`xiyou_tianqi_element_effects`（101/101）、`xiyou_tianqi_extdot_cap`（23/23）、`xiyou_tianqi_qiyin_effects`（71/71）、`xiyou_tianqi_save`（82/82）。
-- **语法与工具检查**：`语法检查.py` 0 问题（1298 `.gd`）；`工具回归.py` **24/24** 全通过；`测试发行空壳.py` **29/29** 全通过（`DIRECT_RC=0`）；`发行空壳.py check` 通过（91 脚本 / 906 函数）。
-- **发行空壳开战冒烟**：`发行空壳.py tree`＋`smoke` 实测零 `Parse Error`、零 `SCRIPT ERROR`，`xiyou_battle` **9/9** 通过；`xiyou_battle_ui` 在本机负载下出现 1 条既有时序断言 `action_log_shown`（181/182，已在无 T538 改动的基线 `ef322203f` 复现，且云端 CI 已全绿通过，详见「发现」）。
-- **云端选测（`检查.sh --affected main --cloud`）**：通过，提交 `c79c5ef1a`（合并 `main` `fb4fcb3bf` 后），选测 **533/533** 场景全绿（16 片，最长一片 15.5 分钟，0 失败、0 偶发），运行页 https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/46563462723；本地非 Godot 关卡全过（`测试发行空壳.py` 因当时 `发行空壳特例.json` 多写一条冗余白名单失败，现已删去并复测 29/29 通过，工程代码相对 `c79c5ef1a` 零改动）。
-- **记账冒烟**：模板 C 炼狱 22/29/31 层 × 种子 1～3 `--hp-trial --target-turns=8` 9/9 胜、对账 0/93、D273 0/93、`out_budget|event = 0`、`battler_refresh = 0`、`other = 0`。
+- **专项回归**：`xiyou_t538_hp_audit` **108/108** 通过（本机隔离 `HOME`，零 `SCRIPT ERROR`）；提交 `ac5796df0` 上相关 15 场景本机并行全绿（0 偶发）：`xiyou_t538_hp_audit`（108/108）、`xiyou_action_sequence`（117/117）、`xiyou_boss_sequence`（8315/8315）、`xiyou_alien_affix`（2184/2184）、`xiyou_battle`（9/9）、`xiyou_battle_events`（108/108）、`xiyou_entry_release`（18/18）、`xiyou_guardian_burn_regen`（48/48）、`xiyou_regen_popup`（28/28）、`xiyou_save_cold_load`（27/27）、`xiyou_t530_ledger_core`（59/59）、`xiyou_tianqi_element_effects`（101/101）、`xiyou_tianqi_extdot_cap`（23/23）、`xiyou_tianqi_qiyin_effects`（71/71）、`xiyou_tianqi_save`（82/82）。
+- **语法与工具检查**：`语法检查.py` 0 问题（1300 `.gd`）；`工具回归.py` **24/24** 全通过；`测试发行空壳.py` **29/29** 全通过（`DIRECT_RC=0`）；`发行空壳.py check` 通过（91 脚本 / 907 函数，生成 `XTianqiHpAudit` 全部 14 个静态方法）。
+- **发行空壳开战冒烟**：隔离目录＋独立 `HOME` 实跑 `发行空壳.py tree`＋`发行空壳.py smoke` **退出码 0 通过**（`空壳树开战冒烟通过：xiyou_battle、xiyou_battle_ui`，双场景零 `Parse Error`、零 `SCRIPT ERROR`）。
+- **`检查.sh --affected main --cloud`**：提交 `ac5796df0` 前台完整跑完 **退出码 0**（`选测全部通过`）：
+  - 云端选测（基准 `22269d732f`，相对已通过的 533 场景 `c79c5ef1a` 增量跑 419 场景）：**419/419 全绿**（16 片，最长一片 13.9 分钟，0 失败、0 偶发），运行页 https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/46582058464（首轮 `c79c5ef1a` 533/533 运行页：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/46563462723）。
+  - 本地文档与登记、全部守卫、发行空壳、工具回归、内容覆盖、事件空绿全部通过。
+- **记账冒烟**：首轮返修后 22/29/31 层 × 种子 1～3 `--hp-trial --target-turns=8` 9/9 胜、对账 0/93、D273 0/93、`out_budget|event = 0`、`battler_refresh = 0`、`other = 0`；二次返修后复跑 22 层 s1 `--hp-trial --target-turns=8` 确认 `won=True`、`turns=6`、`recon=0/5`、`d273=0/5`、`other_abs=0.0`、`out_budget=0.0`，且 `branches` 字段正常落盘。
 
 ## 本分支提交
 - `55ff7b596` 逐状态逐只四栏记账＋battle_logic 记账钩子
@@ -141,4 +159,6 @@
 - `f06d72a7e` 交付单：云端选测整轮通过、可合并；补两个 .uid
 - `9d4d203ff` T538 返修（小A 接手）：逐条修小A 核查 P1×4、P2×5、P3×3，专项 98/98
 - `c79c5ef1a` 合并 `main`（解决 `发行空壳特例.json` 追加冲突）
-- （本提交）删 `发行空壳特例.json` 冗余条目、更新返修后冒烟数据与交付单逐条回应
+- `22269d732` T538 返修收尾：删空壳特例冗余条目、更新返修后冒烟数据与交付单逐条回应
+- `ac5796df0` T538 二次返修（小o 复核 P1-3/P1-4/P2-2/P2-4）：元素致死留源、行动序列百分比上报、逆祷排除分摊、第四档整场短场与禁 mixed 误配（专项 108/108，云端选测 419/419 全绿）
+- （本提交）交付单补全小o 复核 4 项逐条回应与二次返修全绿验证记录
