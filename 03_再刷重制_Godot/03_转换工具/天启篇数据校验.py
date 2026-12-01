@@ -5057,6 +5057,115 @@ def actor_names_leftover_rules(table: dict, rework) -> list:
     return bad
 
 
+def skill_overrides_rules(table: dict) -> list:
+    """E3 影子表字段和查找键。战斗层的判档与生效守卫由 E1 接线。"""
+    bad, check = _checker()
+    check('version', type(table.get('version')) is int and table['version'] == 1, '须为 1')
+    check('mode', table.get('mode') == 'shadow', 'E3 只认影子')
+    check('scope', table.get('scope') == {
+        'mode': 'tianqi', 'guard': 'XTianqi.active', 'caster': 'enemy',
+    }, '须为启封敌方')
+    check('fallback', table.get('fallback') == {
+        'on_miss': 'warn_and_keep_original', 'on_pending': 'review_and_keep_original',
+    }, '缺行和待判须保留原式')
+
+    default = table['default']
+    check('default.1', default.get('1', {}).get('role') == 'attack', '普攻缺失')
+    grades = {'minion', 'uncommon', 'rare', 'elite', 'boss', 'unseen', 'abyss',
+              'guardian', 'outer_boss', 'horseman'}
+    power = {'attack': 100, 'minor': 150, 'major': 250, 'finisher': 400}
+    review = {}
+    for level, buckets in (
+        ('by_enemy', table['by_enemy']), ('by_battle_grade', table['by_battle_grade']),
+        ('default', {'': default}),
+    ):
+        for key, rows in buckets.items():
+            if level == 'by_enemy':
+                check(level, re.fullmatch(r'[1-9][0-9]*', key) is not None, '敌人键须为正整数串')
+            if level == 'by_battle_grade':
+                check(level, key in grades, '战斗档键无效')
+            for skill, row in rows.items():
+                loc = '.'.join(filter(None, (level, key, skill)))
+                check(loc, re.fullmatch(r'[1-9][0-9]*', skill) is not None and skill in default,
+                      '招式键须为清单内的正整数串')
+                target = row['target']
+                scope = target['scope']
+                grouped = scope in (2, 4, 5, 6)
+                check(loc, _is_int(scope) and 0 <= scope <= 11
+                      and target['mode'] in ('original', 'override')
+                      and _is_int(target['group_pct']) and target['group_pct'] == (60 if grouped else 100)
+                      and target['random_can_repeat'] is (scope in (4, 5, 6)), '目标须符合档值口径')
+                side = row['side_effects']
+                check(loc, side.get('preserve_original') is True, '须显式保留原副作用')
+                if 'lifesteal_cap' in side:
+                    cap = side['lifesteal_cap']
+                    amount = cap['pct']
+                    check(loc, cap['basis'] == 'caster_max_hp' and cap['window'] == 'turn'
+                          and (amount is None or _int_pct(amount, 0, 100)), '吸血须按每回合最大生命百分比')
+                segments = row['segments']
+                count = segments['count']
+                kind = row['kind']
+                role = row.get('role')
+                check(loc, kind in ('direct', 'mechanic_hp', 'keep', 'pending'), '未知行类型')
+                check(loc, segments['mode'] in ('original', 'equal')
+                      and (count is None or _is_int(count) and count >= 1), '段数须为正整数或待核')
+                if 'guardian_floor' in row:
+                    check(loc, level == 'by_enemy' and _is_int(row['guardian_floor'])
+                          and 1 <= row['guardian_floor'] <= 33, '守层者场合限制无效')
+                if kind == 'pending':
+                    review.setdefault(row['reason'], []).append([level, key, int(skill)])
+                if kind == 'direct':
+                    check(loc, segments['mode'] == 'equal' and count is not None
+                          and row['stat'] in ('atk', 'mat', 'atk_mat'), '直伤须有主属性及编译生效段数')
+                    amount = row['power_pct']
+                    if role == 'focus':
+                        check(loc, level == 'by_enemy' and 'guardian_floor' in row
+                              and row.get('focus_ref') == 'D248' and amount is None, '集火须按本层 D248 反解')
+                    else:
+                        check(loc, role in power and _is_int(amount) and amount == power.get(role)
+                              and (role != 'attack' or skill == '1'), '直伤档值无效')
+                    if 'modifier' in row:
+                        modifier = row['modifier']
+                        check(loc, _int_pct(modifier['target_hp_lte_pct'], 1, 100)
+                              and _is_int(modifier['power_pct']) and modifier['power_pct'] > amount,
+                              '条件倍率与含等号的血线须为整数')
+                if role == 'finisher':
+                    cue = row['telegraph'] or {}
+                    check(loc, _is_int(cue.get('lead_turns')) and cue['lead_turns'] >= 1
+                          and _is_int(cue.get('max_per_battle')) and cue['max_per_battle'] == 1,
+                          '终结须有预告且每场最多一次')
+                else:
+                    check(loc, row['telegraph'] is None, '预告未定时须留空')
+                if kind == 'mechanic_hp':
+                    hp = row['hp']
+                    current = hp['basis'] == 'target_current_hp'
+                    check(loc, hp['basis'] in ('target_current_hp', 'target_max_hp')
+                          and _int_pct(hp['cap_per_target_cast_pct'], 1, 50 if current else 25)
+                          and _int_pct(hp['rate_pct'], 1, hp['cap_per_target_cast_pct'])
+                          and hp['nonlethal'] is current and hp['route'] == 'original',
+                          '生命机制须记录单目标整招封顶和原结算路径')
+
+    queue = table['review_queue']
+    check('review_queue', {k: sorted(v) for k, v in queue.items()} ==
+          {k: sorted(v) for k, v in review.items()} and set(queue) <= set(table['review_reasons']),
+          '待判索引须逐行对应覆盖表')
+    gojo = table['gojo_trials']
+    check('gojo_trials', gojo['status'] == 'shadow_inventory_only'
+          and len(gojo['skills']) == 8 and not (set(gojo['skills']) & set(default))
+          and all(row.get('kind') == 'keep' for row in gojo['skills'].values()), '进阶影子八招须独立保留')
+    war = table['summon_samples']['war_reinforcement']
+    check('summon_samples', war['guard'] == 'XTianqi.active' and war['spawn']['damage'] is False
+          and war['spawn']['book'] == 'member_and_arrival_turn' and war['action']['kind'] == 'pending'
+          and war['action']['skill_key'] == 'add_attack', '召唤和无号招须独立记账')
+    # 30～33 层守层者变身二阶段（XGuardianRework.transform_after 保留原层集火身份）须各有 D248 行
+    by_enemy = table['by_enemy']
+    for eid, sid, fl in (('538', '3798', 30), ('929', '3801', 31), ('929', '3798', 32), ('930', '3798', 33)):
+        row = (by_enemy.get(eid) or {}).get(sid) or {}
+        check(f'by_enemy.{eid}.{sid}', row.get('guardian_floor') == fl and row.get('focus_ref') == 'D248',
+              f'守层者变身二阶段 {fl} 层集火缺失')
+    return bad
+
+
 # ---- 启封占位角色（事项 116，Kyo 11-29；core/tianqi_placeholders.gd XTianqiPlaceholders） ----
 PLACEHOLDER_IDS = ('181', '182', '183', '184', '185', '186', '187')
 
@@ -5138,8 +5247,6 @@ def check_placeholders(_args) -> bool:
         return True
     return _run_table('actor_names.json', lambda t: placeholder_rules(
         t, _load_opt('actor_notes.json') or {}, _load_opt('base_line.json') or {}, _load_opt('six_dim.json') or {}))
-
-
 # 每张表一个检查函数：(名字, 函数(args) -> 是否通过)。词条表那张单加 affix_table 时往这里登记。
 CHECKS = [
     ('jinran', check_jinran),
@@ -5160,6 +5267,7 @@ CHECKS = [
     ('qiyin_altar', lambda _args: check_qiyin('altar')),
     ('qiyin_refs', check_qiyin_refs),
     ('skill_rework', check_skill_rework),
+    ('skill_overrides', lambda _args: _run_table('skill_overrides.json', skill_overrides_rules)),
     ('elements_table', check_elements_table),
     ('enemy_nature', check_enemy_nature),
     ('actor_nature', check_actor_nature),
