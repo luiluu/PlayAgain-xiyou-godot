@@ -298,10 +298,7 @@ static func form_of(a) -> String:
 			return "fukong_alien"
 		return "fukong_base"
 	if own_miemiezi(a):
-		var king := bool(a.get_meta("tq_miemiezi_king", false)) if a.has_meta("tq_miemiezi_king") else false
-		if int(a.level) >= 50 and king:
-			return "miemiezi_king"
-		return "miemiezi_base"
+		return XTianqiMiemiezi.form_of(a)  # T650 咩咩子转发（棘王存存档字段 flags.tianqi.miemiezi_king，T647 核 P3④）
 	return ""
 
 
@@ -318,7 +315,7 @@ static func set_fukong_route(a, route: String) -> void:
 static func set_miemiezi_king(a, is_king: bool) -> void:
 	if not own_miemiezi(a):
 		return
-	a.set_meta("tq_miemiezi_king", is_king)
+	XTianqiMiemiezi.set_king(is_king)  # T650 咩咩子转发：写存档字段；入口（进阶条件）未接
 	sync_skills(a)
 
 
@@ -555,7 +552,7 @@ static func _skill_specs() -> Dictionary:
 			"目标：敌方单体",
 			"伤害：空间，每层消耗龙气攻击×1.1",
 		]],
-	}
+	}.merged(XTianqiMiemiezi.skill_specs(), true)  # T650 咩咩子转发：内部隐藏技能 11560～11562
 
 
 static func skill_rec(id: int, base_table: Array) -> Dictionary:
@@ -615,15 +612,18 @@ static func skill_rec(id: int, base_table: Array) -> Dictionary:
 		r.description = "\n".join(sp[9])
 		r.meta = XTianqiSkills.parse_meta(r.note)
 		r.erase("yep")
+		XTianqiMiemiezi.patch_skill(id, r)  # T650 咩咩子转发：连斩 5 段、棘钉 6 段、隐藏技能
 		_skill_cache[id] = r
 	return _skill_cache[id]
 
 
 static func has_state(id: int) -> bool:
-	return _on() and STATE_IDS.has(id)
+	return _on() and (STATE_IDS.has(id) or XTianqiMiemiezi.owns_state(id))  # T650 咩咩子转发
 
 
 static func state_rec(id: int, base_table: Array) -> Dictionary:
+	if XTianqiMiemiezi.owns_state(id):
+		return XTianqiMiemiezi.state_rec(id, base_table) if has_state(id) else {}  # T650 咩咩子转发（状态 11520～11529、11600～11629）
 	if not has_state(id) or base_table.size() <= TEMPLATE_STATE or not (base_table[TEMPLATE_STATE] is Dictionary):
 		return {}
 	if not _state_cache.has(id):
@@ -680,6 +680,8 @@ static func state_rec(id: int, base_table: Array) -> Dictionary:
 
 static func formula(a, _b, item: Dictionary) -> float:
 	var id := int(item.get("id", 0))
+	if XTianqiMiemiezi.owns_skill(id):
+		return XTianqiMiemiezi.formula(a, _b, item)  # T650 咩咩子转发
 	var scale := XTianqiSkills.level_scale(a)
 	var atk := float(a.atk) if a != null else 0.0
 	match id:
@@ -805,6 +807,7 @@ static func start_battle(logic) -> void:
 	for a in logic.actors:
 		if own_fukong(a):
 			_clear_unit(logic, a)
+	XTianqiMiemiezi.start_battle(logic)  # T650 咩咩子转发
 
 
 static func end_battle(logic) -> void:
@@ -814,6 +817,7 @@ static func end_battle(logic) -> void:
 		for a in logic.actors:
 			if own_fukong(a):
 				_clear_unit(logic, a)
+	XTianqiMiemiezi.end_battle(logic)  # T650 咩咩子转发
 	_temp.clear()
 	_queued_extra = null
 	_pending_counters.clear()
@@ -822,6 +826,7 @@ static func end_battle(logic) -> void:
 
 
 static func on_death(b) -> void:
+	XTianqiMiemiezi.on_death(b)  # T650 咩咩子转发
 	if own(b) and _temp.has(b):
 		var d: Dictionary = _temp[b]
 		d.qi = 0
@@ -868,6 +873,7 @@ static func mark_next_turn_first(logic, u) -> void:
 
 ## 回合开始、_make_action_orders 之后调用：兑现本回合的「下回合最先出手」并清除，不影响再下一回合
 static func start_turn(logic) -> void:
+	XTianqiMiemiezi.start_turn(logic)  # T650 咩咩子转发：金刚棘长回、软化／领域／裂伤到期
 	if logic == null or not _on(logic.state) or not logic.has_meta(META_NEXT_FIRST):
 		return
 	var m := _next_first_map(logic)
@@ -979,11 +985,15 @@ static func meets(a, skill: Dictionary) -> bool:
 	var id := int(skill.get("id", 0))
 	if id == FK_REVERSE_THRUST:
 		return qi(a) >= 1
+	if own_miemiezi(a):
+		return XTianqiMiemiezi.meets(a, skill)  # T650 咩咩子转发
 	return true
 
 
 ## XActor.param_rate 挂点：彗尾喷射每次行动后速度 +5%，最多叠 3 次（+15%）
 static func param_rate(a, i: int) -> float:
+	if own_miemiezi(a):
+		return XTianqiMiemiezi.param_rate(a, i)  # T650 咩咩子转发：生态霸主
 	if i != 6 or not _on() or not own_fukong(a) or not knows(a, FK_COMET_JET):
 		return 1.0
 	var stacks := clampi(comet_stacks(a), 0, COMET_ACTION_CAP)
@@ -1013,6 +1023,7 @@ static func damage_ops(item: Dictionary, a, b) -> Array:
 		var es := XDamage.action_elements(item, a)
 		if es.any(func(e): return XTianqiElements.map_element_id(int(e)) == ELEM_SPACE):
 			ops.append({"op": "mul", "field": "incomingMultiplier", "value": 1.0 + SPACE_VULN_RATE})
+	ops.append_array(XTianqiMiemiezi.damage_ops(item, a, b))  # T650 咩咩子转发：棘刺暴伤、无视防御、狂热、棘钉
 	return ops
 
 
@@ -1022,6 +1033,7 @@ static func begin(logic, u, skill: Dictionary) -> Array:
 	if logic == null or not _on(logic.state) or XBattleLogic.is_item(skill) or skill.is_empty():
 		return []
 	var id := int(skill.get("id", 0))
+	XTianqiMiemiezi.begin(logic, u, skill)  # T650 咩咩子转发：开施放帧
 	if own_miemiezi(u) and (id == MM_DRAGON_ROAR or id == MM_THORN_ROAR):
 		_cleanse_negative_states(logic, u)
 		return [_text("%s发出咆哮，挣脱了身上的异常状态！" % u.display_name())]
@@ -1031,6 +1043,7 @@ static func begin(logic, u, skill: Dictionary) -> Array:
 static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 	if logic == null or not _on(logic.state) or XBattleLogic.is_item(skill) or skill.is_empty():
 		return
+	XTianqiMiemiezi.after_apply(logic, u, skill, t, r)  # T650 咩咩子转发：记命中、受击长刺、反击、吸血
 	if not own_fukong(u) or int(skill.get("id", 0)) != FK_REVERSE_THRUST:
 		return
 	if t == null or not t.is_alive() or bool(r.get("missed", false)) or bool(r.get("evaded", false)):
@@ -1042,6 +1055,8 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 static func hp_damage(logic, u, t, value: float) -> float:
 	if logic == null or not _on(logic.state) or value <= 0.0:
 		return value
+	if own_miemiezi(t):
+		return XTianqiMiemiezi.hp_damage(logic, u, t, value)  # T650 咩咩子转发：黑刺碎层、生态霸主免死
 	if not own_fukong(t) or not t.is_alive() or not knows(t, FK_RADIANT_WINGS):
 		return value
 	if XTianqiQiyinEffects.doom_kill or XTianqiDeathAlien.breaks_saves(logic):
@@ -1095,6 +1110,7 @@ static func finish(logic, u, skill) -> Array:
 	# 敌人或队友行动触发的赫耀之翼反击先结算
 	if not _in_counter and not _pending_counters.is_empty():
 		logs.append_array(flush_counters(logic))
+	logs.append_array(XTianqiMiemiezi.finish(logic, u, skill))  # T650 咩咩子转发：施放收尾（溅射、飞射、裂伤、引爆、资源）
 	if _in_counter:
 		return logs
 	var is_skill: bool = skill is Dictionary and not skill.is_empty() and not XBattleLogic.is_item(skill)
