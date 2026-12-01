@@ -237,26 +237,29 @@ static func _clear_wh_track(b: Dictionary, aid: String) -> void:
 				b.erase(map_key)
 
 
-## 星级仓库存入前（关开关存本档已绑本命时签发一次性随机凭条；写盘失败调 rollback 撤销，成功调 commit 落盘；西游档／干净启封档空操作）
-static func before_star_deposit(s: XState, rec: Dictionary) -> String:
-	if s == null or not XTianqi.active(s) or not rec.get(FIELD) is Dictionary:
+## 星级仓库存入前（关开关存本档已绑本命时签发一次性随机凭条；取消未存档取出时从仓库事务快照恢复原凭条，外档仅随实物退回不改外档记录；写盘失败调 rollback 撤销，成功调 commit 落盘；西游档／干净启封档空操作）
+static func before_star_deposit(s: XState, rec: Dictionary, undo: Dictionary = {}) -> String:
+	if not rec.get(FIELD) is Dictionary:
 		return ""
-	var b = XTianqiSave.peek(s, SECTION)
-	if not b is Dictionary:
-		return ""
-	var iid := str(rec.get("instanceId", ""))
-	if iid == "":
-		return ""
+	var undo_rec = undo.get("rec") if not undo.is_empty() else null
+	var undo_token := str(undo_rec.get(WH_KEY, "")) if undo_rec is Dictionary else ""
 	var aid := ""
-	for map_key in ["bound", "wh_rebound"]:
-		var m = b.get(map_key)
-		if m is Dictionary:
-			for k in m:
-				if str(m[k]) == iid:
-					aid = str(k)
+	if s != null and XTianqi.active(s):
+		var b = XTianqiSave.peek(s, SECTION)
+		var iid := str(rec.get("instanceId", ""))
+		if b is Dictionary and iid != "":
+			for map_key in ["bound", "wh_rebound"]:
+				var m = b.get(map_key)
+				if m is Dictionary:
+					for k in m:
+						if str(m[k]) == iid:
+							aid = str(k)
+							break
+				if aid != "":
 					break
-		if aid != "":
-			break
+	if undo_token != "":
+		rec[WH_KEY] = undo_token
+		return "%s|%s" % [aid, undo_token]  # aid 非空＝本档取消，commit 恢复本档 wh_receipts 并清 wh_rebound；aid 空＝外档取消，仅退回原凭条
 	if aid == "":
 		return ""
 	var token := Crypto.new().generate_random_bytes(16).hex_encode()
