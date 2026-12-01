@@ -342,7 +342,8 @@ func _test_3_t527_outliers() -> void:
 	var desc175 := " ".join(XTianqiSkills.spec(10292).get("desc", []))
 	_check("t3_t527_four_outliers_tuned",
 		is_equal_approx(float(d167.get("mat", 0.0)), 0.85) and is_equal_approx(float(d167.get("mhp", 0.0)), 0.01)
-		and is_equal_approx(float(d171.get("atk", 0.0)), 2.0) and is_equal_approx(float(d171.get("mhp", 0.0)), 0.0)
+		and (is_equal_approx(float(d171.get("atk", 0.0)), 3.0) and is_equal_approx(float(d171.get("mhp", 0.0)), 0.01) if XTianqiBase.TUNE_T644  # T644：释魂刀归爆发，每段物攻3＋生命1%（两段）
+			else is_equal_approx(float(d171.get("atk", 0.0)), 2.0) and is_equal_approx(float(d171.get("mhp", 0.0)), 0.0))
 		and is_equal_approx(float(d107.get("mhp", 0.0)), 0.06) and is_equal_approx(float(d107.get("mat", 0.0)), 0.0)
 		and is_equal_approx(f175, 0.07) and desc175.contains("×7%"),
 		[d167, d171, d107, f175, desc175])
