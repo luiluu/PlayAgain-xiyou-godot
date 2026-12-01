@@ -16,7 +16,7 @@ extends RefCounted
 ## 随机（3.3 第 8 条）：XTianqiRandom.save_stream(s, "jinran|角色号|n|子键")，子键 ok／key／tone／deck。只看存档种子、角色号和这件的 n，
 ## 所以没存档就重开、再做一次，掷出同样的结果；存了档读回来做，也同样。
 ##
-## 开关（O-待定，总装合并时换号）：ENABLED＝false（默认，J2 接线、J8 标定前不开）时 on() 为假：不能浸染、不能再浸、不能洗，
+## 开关（O-705，总装合并时换号）：ENABLED＝false（默认，J2 接线、J8 标定前不开）时 on() 为假：不能浸染、不能再浸、不能洗，
 ## is_benming 为假（本命锁解除，玩家自己的出售锁不归这里管），jinran 字段留着不读不删。
 
 static var ENABLED := false
