@@ -59,10 +59,14 @@
 
 ## 云端选测
 
+- 返修 run：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/46696520668 ✓ 通过（提交 da7333337，基准 64892e621，386 个场景、16 片，最长一片 12.8 分钟）
+- 返修本机专项：`xiyou_tianqi_t654` 24/24、`xiyou_tianqi_smart_ai` 95/95、`xiyou_confusion` 406/406、`xiyou_attack_query` 381/381（--headless --audio-driver Dummy）；`发行空壳.py check` 退出码 0
+- 首轮：
 - run：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/46679101502 ✓ 通过（提交 1357ca435，基准 93d8380b5，385 个场景、16 片，最长一片 14.1 分钟；`gh run watch` 前台等完 completed success）
 - 本机专项：`xiyou_tianqi_t654` 18/18（--headless --audio-driver Dummy）；`发行空壳.py check` 退出码 0
 
 ## 本分支提交
 
+- da7333337 T654 返修（小A 核 P1×1 P2×2 P3×2）；专项 24/24
 - 342167af7 交付单
 - 1357ca435 T654 天启篇智能 AI 关的自动战斗：攻击指令用不了时借智能 AI 代选技能，选不出防御；专项 18/18
