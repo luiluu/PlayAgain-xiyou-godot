@@ -55,11 +55,17 @@ static func unlocked(id: int) -> bool:
 	return bool(unlock_override.get(id, false))
 
 
-## 玩家看不到：没开放，或者不是天启篇存档
-static func hidden(id: int) -> bool:
+## 玩家看不到：没开放，或者不是天启篇存档（st 不给时看 XState.current）
+static func hidden(id: int, st: XState = null) -> bool:
 	if not is_placeholder(id):
 		return false
-	return not unlocked(id) or XState.current == null or not XTianqi.active(XState.current)
+	var s := st if st != null else XState.current
+	return not unlocked(id) or s == null or not XTianqi.active(s)
+
+
+## 核查 P1-1：这个号是不是占位预留号（不看 ENABLED；关了占位再读旧档时用来放过存档里留下的占位行）
+static func reserved(id: int) -> bool:
+	return ROSTER.has(id)
 
 
 ## 档位（超强者／待定）；不是占位角色返回空

@@ -329,6 +329,9 @@ func max_level() -> int:
 
 
 func actor(id: int) -> XActor:
+	if not actors.has(id) and XTianqiPlaceholders.hidden(id, self):
+		# 核查 P1-1：没开放的启封占位角色当作不存在——给个临时对象免得调用方拿到 null 崩，不记进 actors、不套全员学技、不登记装备，存档里就不会有他
+		return XActor.new().setup(id)
 	if not actors.has(id):
 		actors[id] = XActor.new().setup(id)
 		for op in actor_ops:
@@ -892,6 +895,8 @@ func to_dict() -> Dictionary:
 	_ensure_slots()
 	var a := {}
 	for id in actors:
+		if XTianqiPlaceholders.hidden(int(id), self):
+			continue  # 核查 P1-1：没开放的启封占位角色不落盘（以前漏进来的，下次存档就清掉）
 		var x2: XActor = actors[id]
 		a[str(id)] = {"level": x2.level, "exp": x2.exp_total, "skills": x2.skill_ids, "equips": x2.equips,
 			"hp": x2.hp, "mp": x2.mp, "tp": x2.tp, "states": x2.state_ids, "stateTurns": x2.state_turns,
@@ -935,6 +940,8 @@ static func from_dict(d: Dictionary) -> XState:
 	s.difficulty = int(d.difficulty)
 	for id_s in d.actors:
 		var row: Dictionary = d.actors[id_s]
+		if XTianqiPlaceholders.reserved(int(id_s)) and XDB.rec("Actors", int(id_s)).is_empty():
+			continue  # 核查 P1-1：占位模块关着时，旧档里漏存的占位行跳过（XSave.valid_data 同样放过）
 		var x2 := XActor.new().setup(int(id_s))
 		if row.has("classId") and not XDB.rec("Classes", int(row.classId)).is_empty():
 			x2.class_id = int(row.classId)
@@ -1112,6 +1119,9 @@ static func from_dict(d: Dictionary) -> XState:
 		# dev.016 及以前的 Godot 档没有解锁记录：已到过大厅的补大厅（所在地图由 load_map 照常解锁）
 		s.unlocked_maps[4] = true
 	XGlobalVars.apply(s)  # extractSaveContents 之后：跨存档变量盖掉档里的值
+	for aid in s.actors.keys():  # 核查 P1-1：旧档漏存的、没开放的启封占位角色读进来就丢掉（flags 读完才知道是不是天启篇档）
+		if XTianqiPlaceholders.hidden(int(aid), s):
+			s.actors.erase(aid)
 	s.sync_difficulty_after_load()
 	_become_current(s)
 	# 谷雨 extractSaveContents 包装：syncAll。原版包装在原函数之后，读的是新档的进阶次数；

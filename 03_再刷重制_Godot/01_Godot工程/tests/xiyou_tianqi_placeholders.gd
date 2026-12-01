@@ -3,8 +3,9 @@ extends Node
 ## 一、记录补进 Actors 表（名字读 actor_names.json placeholders，底子抄 11 里德、备注清空），11 里德与 180 五条悟不受影响；
 ## 二、西游档：停用、图鉴仓库不列、XTier 不认、入队不进；
 ## 三、天启篇：没开放时同样停用、不进候选池、入队不进；unlock_override 开了才在天启篇不隐藏（西游档仍隐藏）；
-## 四、数据表：base_line actors／pending、six_dim actors／pending、actor_notes placeholders 都认得这七个号；
-## 五、开关 ENABLED 关掉不认。
+## 四、数据表：base_line、six_dim、actor_notes 的 placeholders 段认得这七个号，且都不进 actors（核查 P2-1／P2-2）；
+## 五、开关 ENABLED 关掉不认；
+## 六、核查 P1-1：战斗事件（公共事件 17 水流扫 1～998）、全员学技、存档都不建／不存占位人；旧档漏存的占位行读档丢掉，关了占位模块也读得了。
 
 const IDS := [181, 182, 183, 184, 185, 186, 187]
 const NAMES := ["芙空", "咩咩子", "轮回者·里德", "勇者", "莉co", "小镇做题家", "混子"]
@@ -36,6 +37,7 @@ func _run() -> void:
 	_xiyou()
 	_tianqi()
 	_data()
+	_persist()
 	_switch()
 	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": total}))
 	get_tree().quit.call_deferred(0 if passed == total else 1)
@@ -119,19 +121,73 @@ func _tianqi() -> void:
 
 
 func _data() -> void:
+	var keys := IDS.map(func(id): return str(id))
 	var base := _json("res://modes/xiyou/tianqi_data/base_line.json")
-	var ba: Dictionary = base.get("actors", {})
-	var bp: Dictionary = base.get("pending", {})
-	check("base_line_actors", [ba.get("181", {}).get("role"), ba.get("181", {}).get("speed"), ba.get("182", {}).get("speed"), ba.get("183", {}).get("role")] == ["输出", "快", "中", "均衡"])
-	check("base_line_pending", ["184", "185", "186", "187"].all(func(k): return bp.get(k, {}).get("role") == "待定") and not ["184", "185", "186", "187"].any(func(k): return ba.has(k)))
+	var bp: Dictionary = base.get("placeholders", {})
+	check("base_line_placeholders", [bp.get("181", {}).get("role"), bp.get("181", {}).get("speed"), bp.get("182", {}).get("speed"), bp.get("183", {}).get("role")] == ["输出", "快", "中", "均衡"]
+			and ["184", "185", "186", "187"].all(func(k): return bp.get(k, {}).get("role") == "待定"))
+	check("base_line_not_in_actors", not keys.any(func(k): return base.get("actors", {}).has(k)) and not base.has("pending"))
 	var six := _json("res://modes/xiyou/tianqi_data/six_dim.json")
-	check("six_dim_actors", six.get("actors", {}).get("181", {}).get("speed") == "SS" and six.get("actors", {}).get("182", {}).get("class") == "super")
-	check("six_dim_pending", ["183", "184", "185", "186", "187"].all(func(k): return six.get("pending", {}).has(k)) and six.get("pending", {}).get("183", {}).get("class") == "super")
+	var sp: Dictionary = six.get("placeholders", {})
+	check("six_dim_placeholders", sp.get("181", {}).get("speed") == "SS" and sp.get("182", {}).get("class") == "super" and sp.get("183", {}).get("class") == "super" and keys.all(func(k): return sp.has(k)))
+	check("six_dim_not_in_actors", not keys.any(func(k): return six.get("actors", {}).has(k)) and not six.has("pending"))
 	check("six_dim_knights_untouched", (six.get("knights", {}) as Dictionary).keys().size() == 4)
 	var notes := _json("res://modes/xiyou/tianqi_data/actor_notes.json")
 	check("notes_placeholders", IDS.all(func(id): return notes.get("placeholders", {}).has(str(id)) and not notes.get("actors", {}).has(str(id))))
 	var names: Dictionary = XTextFix.actor_names()
 	check("names_not_in_tq_rename", IDS.all(func(id): return not names.get("names", {}).has(str(id))))
+
+
+func _leaked(s: XState) -> Array:
+	return IDS.filter(func(id): return s.actors.has(id))
+
+
+## 核查 P1-1：占位人绝不进存档
+func _persist() -> void:
+	XSave.dir_override = OS.get_user_data_dir().path_join("test_tq_placeholders_%d" % OS.get_process_id())
+	DirAccess.make_dir_recursive_absolute(XSave.dir_override)
+	XYunshangOrders.path_override = XSave.dir_override.path_join(XYunshangOrders.FILE)
+	var s := XState.new_game(3, 23, [8, 9, 10])
+	XState.current = s
+	var l := XBattleLogic.new()
+	l.elite_roll = 100.0
+	l.setup(2, s)
+	# 公共事件 17「水流」（水泡术关联）：for(i=1;i<999) $gameActors.actor(i)——以前一查到记录就建角色
+	var r := XBattleEventRunner.new(l, XDB.rec("CommonEvents", 17).list)
+	r.advance()
+	check("ce17_no_create", _leaked(s).is_empty(), _leaked(s))
+	# 直接取：给临时对象，不记进 actors
+	var tmp := s.actor(181)
+	check("actor_transient", tmp != null and tmp.actor_id == 181 and not s.actors.has(181))
+	# 全员学技（公共事件 839 这类延期操作）：之后再取也不建、不学
+	s.add_actor_op({"op": "learn", "skill": 2747})
+	s.actor(182)
+	check("actor_op_no_create", _leaked(s).is_empty(), _leaked(s))
+	# 模拟以前漏存进来的占位行：存档时不落盘
+	s.actors[181] = XActor.new().setup(181)
+	s.actor(11)
+	var d := s.to_dict()
+	check("to_dict_drops", not IDS.any(func(id): return d.actors.has(str(id))), d.actors.keys())
+	check("save_slot", XSave.save(1))
+	var disk = XSave._parse(str(XSave.read_file(XSave.path(1)).text))
+	check("disk_no_rows", disk is Dictionary and not IDS.any(func(id): return disk.actors.has(str(id))))
+	# 旧档里漏存的占位行：开着占位读进来就丢掉
+	var bad := d.duplicate(true)
+	bad.actors["181"] = (bad.actors["11"] as Dictionary).duplicate(true)
+	check("leaked_valid_on", XSave.valid_data(bad))
+	XState.from_dict(bad)
+	check("leaked_dropped_on", _leaked(XState.current).is_empty(), _leaked(XState.current))
+	# 关了占位模块（Actors 表没有 181～187）：旧档照样读得了，占位行跳过
+	XTianqiPlaceholders.ENABLED = false
+	XDB._tables.erase("Actors")
+	check("off_no_record", XDB.rec("Actors", 181).is_empty())
+	check("leaked_valid_off", XSave.valid_data(bad))
+	XState.from_dict(bad)
+	check("leaked_dropped_off", _leaked(XState.current).is_empty() and XState.current.actors.has(11))
+	XTianqiPlaceholders.ENABLED = true
+	XDB._tables.erase("Actors")
+	check("on_record_back", str(XDB.rec("Actors", 181).get("name", "")) == "芙空")
+	XState.current = null
 
 
 func _switch() -> void:

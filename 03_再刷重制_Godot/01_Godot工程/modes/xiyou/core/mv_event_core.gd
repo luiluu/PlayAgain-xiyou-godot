@@ -599,7 +599,7 @@ func _change_resource(a: XActor, code: int, value: float, allow_death: bool) -> 
 
 ## $gameActors.actor(id)：数据库有这个角色才有（没建过的现建）
 func _event_actor(id: int) -> XActor:
-	return state().actor(id) if id > 0 and not XDB.rec("Actors", id).is_empty() else null
+	return state().actor(id) if id > 0 and not XDB.rec("Actors", id).is_empty() and not XTianqiPlaceholders.hidden(id, state()) else null  # 没开放的占位角色当不存在
 
 
 ## 313 [指定方式, 角色/变量, 0 附加 1 解除, 状态]
@@ -824,7 +824,7 @@ func _actors_ex(kind: int, param: int) -> Array:
 	var id := param if kind == 0 else int(s.variable(param))
 	if id == 0:
 		return _party_members()
-	return [s.actor(id)] if not XDB.rec("Actors", id).is_empty() else []
+	return [s.actor(id)] if not XDB.rec("Actors", id).is_empty() and not XTianqiPlaceholders.hidden(id, s) else []
 
 
 ## Game_Actor.displayLevelUp：新的一页写「%1升到了 %2 %3！」，再逐个「学会了%1！」

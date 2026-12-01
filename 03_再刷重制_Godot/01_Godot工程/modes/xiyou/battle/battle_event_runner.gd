@@ -195,7 +195,7 @@ func _set_armor_troop_state_script(code: String) -> bool:
 	var marker := int(m.get_string(2))
 	var armor := int(m.get_string(3))
 	for i in range(1, int(m.get_string(1))):
-		if XDB.rec("Actors", i).is_empty():
+		if XDB.rec("Actors", i).is_empty() or XTianqiPlaceholders.hidden(i, state()):  # 没开放的占位角色当不存在（原版表到 180 就是 null）
 			return true   # 原版读 null 的 _states 抛错、YEP 吞掉：后面的都不做
 		var a = null
 		for b in logic.actors:
@@ -257,7 +257,7 @@ func _recast_script(code: String) -> bool:
 		return false
 	var ids: Array = range(1, int(loop.get_string(1))) if loop != null else [_recast_actor_id(by_var.get_string(1))]
 	for i in ids:
-		var a = null if XDB.rec("Actors", int(i)).is_empty() else state().actor(int(i))
+		var a = null if XDB.rec("Actors", int(i)).is_empty() or XTianqiPlaceholders.hidden(int(i), state()) else state().actor(int(i))  # 没开放的占位角色当不存在
 		var taken := false
 		for cl in clauses:
 			if bool(cl[2]) and taken:

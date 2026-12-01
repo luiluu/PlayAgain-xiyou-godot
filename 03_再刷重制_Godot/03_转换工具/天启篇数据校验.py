@@ -4916,30 +4916,39 @@ PLACEHOLDER_IDS = ('181', '182', '183', '184', '185', '186', '187')
 
 def placeholder_rules(names: dict, notes: dict, base: dict, six: dict) -> list:
     """七个占位角色号在四张表里对得上：actor_names.placeholders 名字齐、不进天启篇改名表 names；
-    actor_notes.placeholders 齐、不进图鉴全员 actors；base_line、six_dim 里每人要么在 actors（定了的）要么在 pending（待定），不两边都有。"""
+    actor_notes.placeholders 正好是这七个号、不进图鉴全员 actors；base_line、six_dim 的 placeholders 段正好是这七个号、
+    每行是对象且名字同 actor_names，且不进 actors（核查 P2-1／P2-2：六维打分、R4 均值、对账都读 actors，占位行进去会被算进名额）。"""
     bad = []
     ph = names.get('placeholders')
     if not isinstance(ph, dict) or sorted(ph) != sorted(PLACEHOLDER_IDS) or any(not isinstance(v, str) or not v.strip() for v in ph.values()):
         return ['actor_names.placeholders 要正好是 %s 且名字非空：%r' % ('、'.join(PLACEHOLDER_IDS), ph)]
+    nph = notes.get('placeholders')
+    if not isinstance(nph, dict) or sorted(k for k in nph if not str(k).startswith('_')) != sorted(PLACEHOLDER_IDS):
+        bad.append('actor_notes.placeholders 要正好是 %s：%r' % ('、'.join(PLACEHOLDER_IDS), sorted(nph) if isinstance(nph, dict) else nph))
+        nph = nph if isinstance(nph, dict) else {}
+    for fname, tbl in (('base_line', base), ('six_dim', six)):
+        if 'pending' in tbl:
+            bad.append('%s：占位行放 placeholders 段，不再用 pending' % fname)
+        seg = tbl.get('placeholders')
+        if not isinstance(seg, dict) or sorted(k for k in seg if not str(k).startswith('_')) != sorted(PLACEHOLDER_IDS):
+            bad.append('%s.placeholders 要正好是 %s：%r' % (fname, '、'.join(PLACEHOLDER_IDS), sorted(seg) if isinstance(seg, dict) else seg))
     for i in PLACEHOLDER_IDS:
         if i in names.get('names', {}):
             bad.append('占位角色 %s 不进 actor_names.names（开放时再并）' % i)
-        nrow = (notes.get('placeholders') or {}).get(i)
+        nrow = nph.get(i)
         if not isinstance(nrow, dict) or nrow.get('name') != ph[i]:
             bad.append('actor_notes.placeholders.%s 要有、名字同 actor_names：%r' % (i, nrow))
         if i in (notes.get('actors') or {}):
             bad.append('占位角色 %s 不进 actor_notes.actors（图鉴不列）' % i)
         for fname, tbl in (('base_line', base), ('six_dim', six)):
-            a, p = (tbl.get('actors') or {}).get(i), (tbl.get('pending') or {}).get(i)
-            if (a is None) == (p is None):
-                bad.append('%s：占位角色 %s 要正好在 actors 或 pending 里一处' % (fname, i))
-            row = a if a is not None else p
-            if isinstance(row, dict) and row.get('name') != ph[i]:
+            if i in (tbl.get('actors') or {}):
+                bad.append('%s：占位角色 %s 不进 actors（只放 placeholders 段）' % (fname, i))
+            seg = tbl.get('placeholders')
+            row = seg.get(i) if isinstance(seg, dict) else None
+            if not isinstance(row, dict):
+                bad.append('%s.placeholders.%s 要是对象：%r' % (fname, i, row))
+            elif row.get('name') != ph[i]:
                 bad.append('%s：占位角色 %s 名字 %r 跟 actor_names 的 %r 不一样' % (fname, i, row.get('name'), ph[i]))
-    for fname, tbl in (('base_line', base), ('six_dim', six)):
-        for k in (tbl.get('pending') or {}):
-            if not str(k).startswith('_') and k not in PLACEHOLDER_IDS:
-                bad.append('%s.pending 只放占位角色，%s 不是' % (fname, k))
     return bad
 
 
