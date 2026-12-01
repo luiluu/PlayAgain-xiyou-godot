@@ -375,12 +375,24 @@ func _free_pick() -> void:
 	entry._tq_lineup(4, "lianyu", [])
 	await get_tree().process_frame
 	var fp_btn = _find(entry, "TianqiFreePick") as Button
+	var roll_btn = _find(entry, "TianqiReroll") as Button
 	var slot_pick0 = _find(entry, "TianqiSlotPick0") as Button
 	_check("fp_skin_ui_shown", fp_btn != null and slot_pick0 != null)
+	# 打开前焦点在背后 roll 按钮上；打开后必须切入弹窗内 FreePickSlot0，且企图逃回背后按钮时会被焦点围栏拦回弹窗内
+	roll_btn.grab_focus()
+	await get_tree().process_frame
 	fp_btn.pressed.emit()
 	await get_tree().process_frame
 	var dlg = _find(entry, "TianqiFreePickModal") as XTianqiFreePick
 	_check("fp_modal_opened", dlg != null)
+	var fo_open := get_viewport().gui_get_focus_owner()
+	var focus_in_modal: bool = dlg != null and fo_open != null and dlg.is_ancestor_of(fo_open) and str(fo_open.name) == "FreePickSlot0" and fo_open != roll_btn
+	roll_btn.grab_focus()
+	await get_tree().process_frame
+	var fo_trapped := get_viewport().gui_get_focus_owner()
+	var focus_trapped: bool = dlg != null and fo_trapped != null and dlg.is_ancestor_of(fo_trapped) and fo_trapped != roll_btn
+	_check("fp_modal_focus_trapped", focus_in_modal and focus_trapped,
+		{"open": fo_open.name if fo_open != null else null, "trapped": fo_trapped.name if fo_trapped != null else null})
 	var search = _find(dlg, "FreePickSearch") as LineEdit
 	search.text = str(sup[0])
 	search.text_changed.emit(search.text)
@@ -427,6 +439,9 @@ func _free_pick() -> void:
 	if xc_dlg != null:
 		xc_dlg.cancel()
 		await get_tree().process_frame
+	var fo_after_cancel := get_viewport().gui_get_focus_owner()
+	_check("fp_cancel_restores_focus", fo_after_cancel != null and str(fo_after_cancel.name) == "TianqiFreePick",
+		fo_after_cancel.name if fo_after_cancel != null else null)
 	# 旧窗口回退路径也能打开并取消
 	XConfig._values["codexUiSkin"] = false
 	entry._tq_lineup(4, "lianyu", custom_lianyu)

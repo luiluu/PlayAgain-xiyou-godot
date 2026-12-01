@@ -29,9 +29,12 @@ var _box: Panel
 var _slot_btns: Array = []
 var _tier_btns: Dictionary = {}
 var _search: LineEdit
+var _rnd_btn: Button
 var _grid: GridContainer
 var _status_lbl: Label
 var _apply_btn: Button
+var _cancel_btn: Button
+var _closing := false
 
 
 ## 入口硬闸门：非本机开发自选环境直接返回 null，不创建节点。
@@ -53,11 +56,42 @@ func _init() -> void:
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = XUiSkin.theme()
-	if get_viewport() != null:
-		get_viewport().size_changed.connect(_relayout)
+	var vp := get_viewport()
+	if vp != null:
+		vp.size_changed.connect(_relayout)
+		vp.gui_focus_changed.connect(_on_focus_changed)
 	_build()
 	_relayout()
 	_refresh_all()
+	_focus_active_slot()
+	_focus_active_slot.call_deferred()
+
+
+func _exit_tree() -> void:
+	_closing = true
+	var vp := get_viewport()
+	if vp != null and vp.gui_focus_changed.is_connected(_on_focus_changed):
+		vp.gui_focus_changed.disconnect(_on_focus_changed)
+
+
+func _focus_active_slot() -> void:
+	if _closing or not is_inside_tree():
+		return
+	if _active_slot >= 0 and _active_slot < _slot_btns.size():
+		var b: Button = _slot_btns[_active_slot]
+		if is_instance_valid(b):
+			b.grab_focus()
+			return
+	if _cancel_btn != null and is_instance_valid(_cancel_btn):
+		_cancel_btn.grab_focus()
+
+
+## 焦点围栏：弹窗打开期间焦点绝不逃回背后页面按钮（键盘方向键／Tab／手柄均限制在弹窗内）
+func _on_focus_changed(node: Control) -> void:
+	if _closing or not is_inside_tree():
+		return
+	if node == null or not is_ancestor_of(node):
+		_focus_active_slot.call_deferred()
 
 
 func _setup(key: String, lineup: Array, focus_slot: int, on_apply: Callable, on_cancel: Callable) -> void:
@@ -151,13 +185,13 @@ func _build() -> void:
 		_tier_btns[k] = tb
 		tx += 122.0
 
-	var rnd := Button.new()
-	rnd.name = "FreePickRandom"
-	rnd.text = "随机填满"
-	rnd.focus_mode = Control.FOCUS_ALL
-	XSkinButton.apply(rnd, "", XUiSkin.fs(15))
-	_put(_box, rnd, Vector2(BOX_SIZE.x - 24 - 140, fy), Vector2(140, 38))
-	rnd.pressed.connect(_roll_random)
+	_rnd_btn = Button.new()
+	_rnd_btn.name = "FreePickRandom"
+	_rnd_btn.text = "随机填满"
+	_rnd_btn.focus_mode = Control.FOCUS_ALL
+	XSkinButton.apply(_rnd_btn, "", XUiSkin.fs(15))
+	_put(_box, _rnd_btn, Vector2(BOX_SIZE.x - 24 - 140, fy), Vector2(140, 38))
+	_rnd_btn.pressed.connect(_roll_random)
 
 	# 角色候选网格
 	var sc := ScrollContainer.new()
@@ -182,9 +216,9 @@ func _build() -> void:
 	_put(_box, _apply_btn, Vector2(BOX_SIZE.x - 24 - 140 - 12 - 180, 584), Vector2(180, 48))
 	_apply_btn.pressed.connect(_apply)
 
-	var cancel_btn := XTianqiStartPage._button("取消", "FreePickCancel", false, 18)
-	_put(_box, cancel_btn, Vector2(BOX_SIZE.x - 24 - 140, 584), Vector2(140, 48))
-	cancel_btn.pressed.connect(cancel)
+	_cancel_btn = XTianqiStartPage._button("取消", "FreePickCancel", false, 18)
+	_put(_box, _cancel_btn, Vector2(BOX_SIZE.x - 24 - 140, 584), Vector2(140, 48))
+	_cancel_btn.pressed.connect(cancel)
 
 
 func _relayout() -> void:
@@ -199,6 +233,7 @@ func _refresh_all() -> void:
 	_refresh_tier_buttons()
 	_refresh_grid()
 	_refresh_status()
+	_wire_focus()
 
 
 func _refresh_slots() -> void:
@@ -293,6 +328,12 @@ func _filtered_ids() -> Array:
 func _refresh_grid() -> void:
 	if _grid == null:
 		return
+	var refocus_aid := 0
+	var vp := get_viewport()
+	if vp != null:
+		var fo := vp.gui_get_focus_owner()
+		if fo != null and _grid.is_ancestor_of(fo):
+			refocus_aid = int(fo.get_meta("actor_id", 0))
 	for c in _grid.get_children():
 		_grid.remove_child(c)
 		c.queue_free()
@@ -300,9 +341,98 @@ func _refresh_grid() -> void:
 	if ids.is_empty():
 		var empty := _lbl("当前筛选条件下没有可选角色（可清空搜索条件）", "body", XUiSkin.fs(16), XUiSkin.TEXT_2)
 		_grid.add_child(empty)
+		_wire_focus()
+		if refocus_aid > 0:
+			_focus_active_slot()
 		return
+	var refocus_btn: Button = null
 	for aid in ids:
-		_grid.add_child(_actor_button(int(aid)))
+		var ab := _actor_button(int(aid))
+		_grid.add_child(ab)
+		if refocus_aid > 0 and int(aid) == refocus_aid:
+			refocus_btn = ab
+	_wire_focus()
+	if refocus_btn != null:
+		refocus_btn.grab_focus()
+	elif refocus_aid > 0:
+		_focus_active_slot()
+
+
+## 把键盘方向键、手柄与 Tab/Shift+Tab 的焦点环完全闭合在弹窗内部，防止焦距逸出到背后页面
+func _wire_focus() -> void:
+	if _slot_btns.is_empty() or _cancel_btn == null:
+		return
+	var filter_row: Array = []
+	if _search != null:
+		filter_row.append(_search)
+	for tf in TIER_FILTERS:
+		var tb: Button = _tier_btns.get(str(tf.key))
+		if tb != null and not tb.disabled:
+			filter_row.append(tb)
+	if _rnd_btn != null:
+		filter_row.append(_rnd_btn)
+	var grid_btns: Array = []
+	if _grid != null:
+		for c in _grid.get_children():
+			if c is Button and not (c as Button).disabled:
+				grid_btns.append(c)
+	var bottom_row: Array = []
+	if _apply_btn != null and not _apply_btn.disabled:
+		bottom_row.append(_apply_btn)
+	bottom_row.append(_cancel_btn)
+
+	var first_filter: Control = filter_row[0] if not filter_row.is_empty() else bottom_row[0]
+	var first_grid: Control = grid_btns[0] if not grid_btns.is_empty() else bottom_row[0]
+	var last_grid: Control = grid_btns[grid_btns.size() - 1] if not grid_btns.is_empty() else first_filter
+	var active_slot_btn: Control = _slot_btns[clampi(_active_slot, 0, _slot_btns.size() - 1)]
+
+	# 槽位行
+	for i in _slot_btns.size():
+		var b: Control = _slot_btns[i]
+		b.focus_neighbor_left = b.get_path_to(_slot_btns[posmod(i - 1, _slot_btns.size())])
+		b.focus_neighbor_right = b.get_path_to(_slot_btns[posmod(i + 1, _slot_btns.size())])
+		b.focus_neighbor_top = b.get_path_to(bottom_row[0])
+		b.focus_neighbor_bottom = b.get_path_to(first_filter)
+
+	# 筛选行
+	for i in filter_row.size():
+		var c: Control = filter_row[i]
+		c.focus_neighbor_left = c.get_path_to(filter_row[posmod(i - 1, filter_row.size())])
+		c.focus_neighbor_right = c.get_path_to(filter_row[posmod(i + 1, filter_row.size())])
+		c.focus_neighbor_top = c.get_path_to(active_slot_btn)
+		c.focus_neighbor_bottom = c.get_path_to(first_grid)
+
+	# 候选网格（4 列）
+	var cols := maxi(_grid.columns if _grid != null else 4, 1)
+	for i in grid_btns.size():
+		var c: Control = grid_btns[i]
+		var prev_x: Control = grid_btns[i - 1] if i > 0 else grid_btns[grid_btns.size() - 1]
+		var next_x: Control = grid_btns[i + 1] if i + 1 < grid_btns.size() else grid_btns[0]
+		var up: Control = grid_btns[i - cols] if i >= cols else first_filter
+		var down: Control = grid_btns[i + cols] if i + cols < grid_btns.size() else bottom_row[0]
+		c.focus_neighbor_left = c.get_path_to(prev_x)
+		c.focus_neighbor_right = c.get_path_to(next_x)
+		c.focus_neighbor_top = c.get_path_to(up)
+		c.focus_neighbor_bottom = c.get_path_to(down)
+
+	# 底部按钮行
+	for i in bottom_row.size():
+		var c: Control = bottom_row[i]
+		c.focus_neighbor_left = c.get_path_to(bottom_row[posmod(i - 1, bottom_row.size())])
+		c.focus_neighbor_right = c.get_path_to(bottom_row[posmod(i + 1, bottom_row.size())])
+		c.focus_neighbor_top = c.get_path_to(last_grid)
+		c.focus_neighbor_bottom = c.get_path_to(active_slot_btn)
+
+	# Tab / Shift+Tab 闭合循环
+	var all: Array = []
+	all.append_array(_slot_btns)
+	all.append_array(filter_row)
+	all.append_array(grid_btns)
+	all.append_array(bottom_row)
+	for i in all.size():
+		var c: Control = all[i]
+		c.focus_previous = c.get_path_to(all[posmod(i - 1, all.size())])
+		c.focus_next = c.get_path_to(all[posmod(i + 1, all.size())])
 
 
 func _actor_button(aid: int) -> Button:
@@ -388,6 +518,7 @@ func _refresh_status() -> void:
 	var n_weak := _picked.filter(func(id): return int(id) > 0 and XTianqiSkills.tier_of(int(id), true) == XTier.WEAK).size()
 	var cap := int(d.get("super_cap", 0))
 	_apply_btn.disabled = not ok
+	_wire_focus()
 	if ok:
 		_status_lbl.add_theme_color_override("font_color", XUiSkin.UP)
 		if cap <= 0:
@@ -409,6 +540,13 @@ func _refresh_status() -> void:
 		_status_lbl.text = "请按当前难度规则选满 5 名不重复角色后再应用。"
 
 
+func _detach_focus_fence() -> void:
+	_closing = true
+	var vp := get_viewport()
+	if vp != null and vp.gui_focus_changed.is_connected(_on_focus_changed):
+		vp.gui_focus_changed.disconnect(_on_focus_changed)
+
+
 func _apply() -> void:
 	if not XTianqi.local_free_pick():
 		cancel()
@@ -416,6 +554,7 @@ func _apply() -> void:
 	if not XTianqi.lineup_ok(_key, _picked):
 		_refresh_status()
 		return
+	_detach_focus_fence()
 	var res := _picked.duplicate()
 	var fn := _on_apply
 	queue_free()
@@ -424,6 +563,7 @@ func _apply() -> void:
 
 
 func cancel() -> void:
+	_detach_focus_fence()
 	var fn := _on_cancel
 	queue_free()
 	if fn.is_valid():
