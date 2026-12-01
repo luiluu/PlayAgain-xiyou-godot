@@ -316,12 +316,31 @@ static func after_star_withdraw(s: XState, rec: Dictionary) -> void:
 		return
 	if not benming_row(actor_id).is_empty() and not _is_legal(actor_id, rec):
 		return
-	if not b.get("wh_rebound") is Dictionary:
-		b["wh_rebound"] = {}
-	b.wh_rebound[aid] = new_iid
+	var orig_iid := str(b.get("bound", {}).get(aid, "")) if b.get("bound") is Dictionary else ""
+	if _find_owned_by_iid(s, orig_iid) != null or _find_warehouse_by_iid(s, orig_iid) != null:
+		return
+	if on(s):
+		if not b.get("bound") is Dictionary:
+			b["bound"] = {}
+		b.bound[aid] = new_iid
+		_record_seed(s, actor_id, rec)
+		if b.get("wh_rebound") is Dictionary:
+			b.wh_rebound.erase(aid)
+			if (b.wh_rebound as Dictionary).is_empty():
+				b.erase("wh_rebound")
+	else:
+		if not b.get("wh_rebound") is Dictionary:
+			b["wh_rebound"] = {}
+		b.wh_rebound[aid] = new_iid
 	receipts.erase(aid)
 	if receipts.is_empty():
 		b.erase("wh_receipts")
+
+
+static func _has_wh_receipt(s: XState, actor_id: int) -> bool:
+	var b = XTianqiSave.peek(s, SECTION)
+	return b is Dictionary and b.get("wh_receipts") is Dictionary \
+		and str((b.wh_receipts as Dictionary).get(str(actor_id), "")) != ""
 
 
 ## 核验经本档一次性存仓凭条登记的重编号实例（不再仅凭 tq_seed_id 扫描背包，彻底防同源复制／分档认领外档件）
@@ -552,7 +571,7 @@ static func _roll_entry(s: XState, actor_id: int, j: Dictionary, slot: int) -> D
 static func activate(s: XState, actor_id: int, item: Dictionary) -> Dictionary:
 	if not on(s):
 		return {"error": "现在不能浸染"}
-	if _bound_source(s, actor_id) != null:
+	if _bound_source(s, actor_id) != null or _has_wh_receipt(s, actor_id):
 		return {"error": "已有本命"}
 	if item.get(FIELD) is Dictionary:
 		return {"error": "这件已浸染过"}
@@ -874,7 +893,7 @@ static func _has_armor_base(s: XState, base: int) -> bool:
 	return false
 
 
-## 记过的本命实例还在不在：先按持久身份恢复重编号绑定；在背包、身上（含离队的人）返回那件；存进仓库的返回 true（还算有，不另绑）；没了返回 null
+## 记过的本命实例还在不在：先按持久身份恢复重编号绑定；在背包、身上（含离队的人）返回那件；存进普通方桌仓库或带本档星级仓库凭条的返回 true（还算有，不另绑）；没了返回 null
 static func _bound_alive(s: XState, actor_id: int) -> Variant:
 	_recover_bound_for(s, actor_id)
 	var it = bound_item(s, actor_id)
@@ -882,7 +901,7 @@ static func _bound_alive(s: XState, actor_id: int) -> Variant:
 		return it
 	var b = XTianqiSave.peek(s, SECTION)
 	var iid := str(b.get("bound", {}).get(str(actor_id), "")) if b is Dictionary and b.get("bound") is Dictionary else ""
-	if _find_warehouse_by_iid(s, iid) != null:
+	if _find_warehouse_by_iid(s, iid) != null or _has_wh_receipt(s, actor_id):
 		return true
 	return null
 
@@ -1115,8 +1134,8 @@ static func after_load(s: XState) -> void:
 
 
 ## fabao_param 用（4.1 C 案）：本命按品阶在原品质百分数上乘倍率；不是本命、开关关返回原值
-static func item_coef_pct(item: Dictionary, orig_pct: int) -> int:
-	if not ENABLED or not item.get(FIELD) is Dictionary:
+static func item_coef_pct(item: Dictionary, orig_pct: int, s: XState = null) -> int:
+	if not is_benming(s if s != null else XState.current, item):
 		return orig_pct
 	return coef_pct(orig_pct, clampi(int(item[FIELD].get("tier", 1)), 1, MAX_TIER))
 

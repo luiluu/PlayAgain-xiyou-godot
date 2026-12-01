@@ -717,6 +717,70 @@ func _run() -> void:
 		and not mix_re_bm.has(J.WH_KEY) and _count_base(mix_a_re, 3672) == 2 \
 		and mix_foreign.size() == 1 and not mix_foreign[0].has(J.WH_KEY) and not J.is_benming(mix_a_re, mix_foreign[0])
 	_check("mv_star_wh_off_double_roundtrip_and_mixed", dbl_ok and mix_ok, [dbl_ok, mix_ok])
+	# P2-1（R5）：外档四阶件凭条对不上不被认本命，穿上后取系数仍等于原品质底子，不吃四阶倍率；本档真本命设四阶仍正常吃倍率
+	var p21_foreign: Dictionary = mix_foreign[0] if mix_foreign.size() == 1 else {}
+	XState.current = mix_a_re
+	var p21_a := mix_a_re.actor(1)
+	var p21_slot := p21_a.equip_slots().find(13)
+	var p21_wore := not p21_foreign.is_empty() and p21_slot >= 0 and XEquipment.change(mix_a_re, p21_a, p21_slot, p21_foreign) and _worn(mix_a_re, 1, p21_foreign)
+	var p21_plain: Dictionary = _strip(p21_foreign) if p21_wore else {}
+	var p21_foreign_p := XTianqiGear.fabao_param(p21_foreign, 0) if p21_wore else -1.0
+	var p21_plain_p := XTianqiGear.fabao_param(p21_plain, 0) if p21_wore else -2.0
+	var p21_magic_ok := p21_wore and XActor.magic_param(p21_foreign, 0) == XActor.magic_param(p21_plain, 0)
+	var p21_coef_plain := p21_wore and p21_foreign_p > 0.0 and p21_foreign_p == p21_plain_p and p21_magic_ok and J.item_coef_pct(p21_foreign, 100) == 100
+	mix_re_bm[J.FIELD].tier = 4
+	var p21_real_boost := XTianqiGear.fabao_param(mix_re_bm, 0) > XTianqiGear.fabao_param(_strip(mix_re_bm), 0)
+	_check("mv_star_wh_foreign_coef_plain", p21_wore and not J.is_benming(mix_a_re, p21_foreign) and p21_coef_plain and p21_real_boost,
+		[p21_wore, p21_foreign_p, p21_plain_p, p21_magic_ok, J.item_coef_pct(p21_foreign, 100), p21_real_boost])
+	# P2-2（R5）：开→有四阶带词条待选本命→关→存星级仓库→保存→开→读档（不另绑、不清凭条）→开开关取回：仍是原本命，品阶／词条／待选不丢
+	XStarWarehouse._loaded_path = "<unloaded>"
+	XStarWarehouse._gear = []
+	XStarWarehouse._pets = []
+	XStarWarehouse._pending = []
+	XStarWarehouse._owners = {}
+	for p in [XStarWarehouse.path(), p1_dir.path_join("star_wh.json"), p1_dir.path_join("star_wh.ksv")]:
+		var ap := ProjectSettings.globalize_path(p)
+		if FileAccess.file_exists(ap):
+			DirAccess.remove_absolute(ap)
+	var p22 := _new([])
+	_join(p22, 1)
+	var a22 := p22.actor(1)
+	var bm22 = J.bound_item(p22, 1)
+	bm22[J.FIELD].tier = 4
+	bm22[J.FIELD].slots = [{"key": "suiji", "tone": "nong"}, {"key": "dangzai", "tone": "dan"}, {"key": "manying", "tone": "dan"}]
+	bm22[J.FIELD].pending = {"kind": "wash", "slot": 2, "old": {"key": "dangzai", "tone": "dan"}, "cands": [{"key": "yishi", "tone": "nong"}]}
+	bm22[J.FIELD].wash_marks = 4
+	bm22[J.FIELD].n = 27
+	var keep22 := _js(bm22[J.FIELD])
+	var sid22 := str(bm22.get("tq_seed_id", ""))
+	XEquipment.change(p22, a22, _slot_of(a22, bm22), null)
+	XState.current = p22
+	J.ENABLED = false
+	var dep22 := XStarWarehouse.deposit_gear(p22, bm22)
+	var saved22 := XSave.save(7)
+	J.ENABLED = true
+	var loaded22 := saved22 and XSave.load_slot(7)
+	var p22_re := XState.current
+	var ensure22 := J.ensure_bound(p22_re, 1, false)
+	var no_rebind22: bool = loaded22 and ensure22.get("state") == "bound" and ensure22.get("item") == null \
+		and J.bound_item(p22_re, 1) == null \
+		and _marked(p22_re, 1).is_empty() and _count_base(p22_re, 3672) == 0 \
+		and J._has_wh_receipt(p22_re, 1)
+	var wd22 := no_rebind22 and not XStarWarehouse.gear().is_empty() and XStarWarehouse.withdraw_gear(p22_re, XStarWarehouse.gear()[0])
+	var back22 = J.bound_item(p22_re, 1)
+	var restored22: bool = wd22 and back22 != null and not back22.has(J.WH_KEY) \
+		and str(J.book(p22_re).bound.get("1", "")) == str(back22.instanceId) \
+		and str(back22.get("tq_seed_id", "")) == sid22 and _js(back22[J.FIELD]) == keep22 \
+		and _marked(p22_re, 1).size() == 1 and _count_base(p22_re, 3672) == 1 \
+		and J.is_benming(p22_re, back22) and XStarWarehouse.deposit_gear(p22_re, back22) == "不可存放"
+	var saved22b := restored22 and XSave.save(8)
+	var loaded22b := saved22b and XSave.load_slot(8)
+	var p22_re2 := XState.current
+	var back22b = J.bound_item(p22_re2, 1)
+	var boost22b: bool = back22b != null and XTianqiGear.fabao_param(back22b, 0) > XTianqiGear.fabao_param(_strip(back22b), 0)
+	_check("mv_star_wh_stored_reload_withdraw", dep22 == "" and no_rebind22 and restored22 and loaded22b
+		and back22b != null and _js(back22b[J.FIELD]) == keep22 and _marked(p22_re2, 1).size() == 1 and boost22b,
+		[dep22, no_rebind22, wd22, restored22, loaded22b, boost22b])
 	XSave.dir_override = prev_save_dir_p1
 	XStarWarehouse.path_override = prev_wh_path_p1
 	XStarWarehouse._loaded_path = "<unloaded>"
