@@ -17,13 +17,46 @@ static func _finite(x) -> bool:
 	return (x is float or x is int) and is_finite(float(x))
 
 
+static func _is_mixed_branch(br: String) -> bool:
+	return br == "mixed" or br.begins_with("mixed|")
+
+
+static func _sample_branch(hit: Dictionary, short: bool) -> String:
+	var base := "absent"
+	if not hit.is_empty():
+		if hit.has("branches") and hit.branches is Array and not (hit.branches as Array).is_empty():
+			var brs: Array = hit.branches
+			var first_b := str(brs[0])
+			var has_mixed := false
+			var all_same := true
+			var parts := PackedStringArray()
+			for b in brs:
+				var bs := str(b)
+				if _is_mixed_branch(bs):
+					has_mixed = true
+				if bs != first_b:
+					all_same = false
+				parts.append(bs)
+			if has_mixed:
+				base = "mixed"
+			elif all_same:
+				base = first_b
+			else:
+				base = "seq:" + ",".join(parts)
+		else:
+			base = str(hit.get("branch", ""))
+	return base + ("|short" if short else "")
+
+
 ## 三档拆一个待测入口：samples ＝ [{h: 开场血, a: 这一入口目标回合内的实扣, branch: 分支标签}, …]，第一个是量的那一场。
-## 同一入口、同一分支才配对（小o：有没有被上限夹住、夹没夹到 0、固定免伤扣没扣、在血线哪一侧）；要求全部 h > 0 且两两互异（至少 3 档不同血量，P2-5）。
-## 返回 {ok, alpha, beta, reason}；reason：too_few／non_finite／non_positive_level／branch_mismatch／same_level／not_collinear
+## 同一入口、同一分支才配对（小o：有没有被上限夹住、夹没夹到 0、固定免伤扣没扣、在血线哪一侧）；拒绝笼统 "mixed" 分支，要求全部 h > 0 且两两互异（至少 3 档不同血量，P2-4／P2-5）。
+## 返回 {ok, alpha, beta, reason}；reason：too_few／non_finite／non_positive_level／branch_mixed／branch_mismatch／same_level／not_collinear
 static func split(samples: Array, tol := 1e-6) -> Dictionary:
 	if samples.size() < 3:
 		return {"ok": false, "reason": "too_few"}
-	var br = samples[0].get("branch", "")
+	var br := str(samples[0].get("branch", ""))
+	if _is_mixed_branch(br):
+		return {"ok": false, "reason": "branch_mixed"}
 	var hs := []
 	for s in samples:
 		if not _finite(s.get("h")) or not _finite(s.get("a")):
@@ -31,7 +64,10 @@ static func split(samples: Array, tol := 1e-6) -> Dictionary:
 		var hv := float(s.h)
 		if hv <= 0.0:
 			return {"ok": false, "reason": "non_positive_level"}
-		if s.get("branch", "") != br:
+		var sb := str(s.get("branch", ""))
+		if _is_mixed_branch(sb):
+			return {"ok": false, "reason": "branch_mixed"}
+		if sb != br:
 			return {"ok": false, "reason": "branch_mismatch"}
 		hs.append(hv)
 	for i in range(hs.size()):
@@ -225,9 +261,10 @@ static func eval_three_levels(a0: Dictionary, h0: float, T: int, runs: Array, to
 			for x in (run.rec.get("hp_audit", {}).get("entries", []) as Array):
 				if str(x.col) == str(meta.col) and str(x.key) == str(meta.key) and str(x.tag) == str(meta.tag):
 					hit = x
-			var short := int(run.rec.get("turns", 0)) < T
+			var short := T > 0 and int(run.rec.get("turns", 0)) < T
 			samples.append({"h": float(run.h), "a": absf(float(hit.get("loss", 0.0))),
-				"branch": ("absent" if hit.is_empty() else str(hit.get("branch", ""))) + ("|short" if short else "")})
+				"branch": _sample_branch(hit, short),
+				"branches": (hit.get("branches", []) as Array).duplicate() if hit.get("branches") is Array else []})
 		var sp := split(samples, tol)
 		splits.append({"entry": eid, "col": meta.col, "key": meta.key, "heal": heal, "base_loss": float(meta.base_loss), "samples": samples, "split": sp})
 		pend_list.append(pend("回" if heal else "扣", absf(float(meta.base_loss)), float(sp.beta) if sp.ok else null, false, eid))
@@ -248,7 +285,8 @@ static func apply_fourth_level(res: Dictionary, h0: float, T: int, r4: Dictionar
 	var h_target := float(an0.get("anchor", 0.0))
 	var h4 := float(r4.get("hp_audit", {}).get("open_anchor", h_target))
 	var turns4 := int(r4.get("turns", 0))
-	var short4 := turns4 < T
+	var short4 := T > 0 and turns4 < T
+	var bad_h4 := not _finite(h4) or h4 <= 0.0
 	var levels: Array = res.get("levels", [])
 	var r4_entries: Array = r4.get("hp_audit", {}).get("entries", [])
 	var checks := []
@@ -263,17 +301,20 @@ static func apply_fourth_level(res: Dictionary, h0: float, T: int, r4: Dictionar
 			if "%s|%s" % [y.col, y.key] == str(x.entry) and str(y.tag) == XTianqiHpAudit.PENDING:
 				hit = y
 		var m := absf(float(hit.get("loss", 0.0)))
-		var br4 := ("absent" if hit.is_empty() else str(hit.get("branch", ""))) + ("|short" if short4 else "")
+		var br4 := _sample_branch(hit, short4)
 		var base_br := str(x.samples[0].branch) if not (x.samples as Array).is_empty() else ""
 		var reason := ""
 		var ok_i := true
 		if short4:
 			ok_i = false
 			reason = "short"
+		elif _is_mixed_branch(br4) or _is_mixed_branch(base_br):
+			ok_i = false
+			reason = "branch_mixed"
 		elif br4 != base_br:
 			ok_i = false
 			reason = "branch_mismatch"
-		elif not extrap_ok(levels, float(x.split.alpha), float(x.split.beta), h4, m, tol):
+		elif bad_h4 or not extrap_ok(levels, float(x.split.alpha), float(x.split.beta), h4, m, tol):
 			ok_i = false
 			reason = "extrap_mismatch"
 		checks.append({"entry": x.entry, "ok": ok_i, "reason": reason, "measured": m, "branch": br4})
@@ -285,10 +326,16 @@ static func apply_fourth_level(res: Dictionary, h0: float, T: int, r4: Dictionar
 			var eid := "%s|%s" % [y.col, y.key]
 			if not known_eids.has(eid):
 				failed[eid] = "new_pending_in_fourth"
-				checks.append({"entry": eid, "ok": false, "reason": "new_pending_in_fourth", "measured": absf(float(y.loss)), "branch": str(y.get("branch", ""))})
+				checks.append({"entry": eid, "ok": false, "reason": "new_pending_in_fourth", "measured": absf(float(y.loss)), "branch": _sample_branch(y, short4)})
 				extra_pends.append(pend("回" if float(y.loss) < 0.0 else "扣", absf(float(y.loss)), null, false, eid))
-	res["fourth"] = {"h": h4, "h_target": h_target, "turns": turns4, "ok": failed.is_empty(), "checks": checks}
-	if not failed.is_empty():
+	if short4:
+		checks.append({"entry": "__whole__", "ok": false, "reason": "short", "measured": float(turns4), "branch": "short"})
+	if bad_h4:
+		checks.append({"entry": "__whole__", "ok": false, "reason": "non_positive_level", "measured": h4, "branch": ""})
+	var whole_ok := (not short4) and (not bad_h4) and failed.is_empty()
+	var whole_reason := "" if whole_ok else ("short" if short4 else ("non_positive_level" if bad_h4 else "check_failed"))
+	res["fourth"] = {"h": h4, "h_target": h_target, "turns": turns4, "target_turns": T, "short": short4, "ok": whole_ok, "reason": whole_reason, "checks": checks}
+	if not whole_ok:
 		var new_pend := []
 		for x in (res.get("entries", []) as Array):
 			var eid := str(x.entry)
@@ -302,6 +349,13 @@ static func apply_fourth_level(res: Dictionary, h0: float, T: int, r4: Dictionar
 				x["split"] = sp
 			new_pend.append(pend("回" if heal else "扣", absf(float(x.get("base_loss", 0.0))), float(sp.beta) if bool(sp.get("ok", false)) else null, false, eid))
 		new_pend.append_array(extra_pends)
-		res["gate"] = gate(float(res.get("known_phi", 0.0)), new_pend, maxf(1.0, h0))
-		res["anchor"] = {"ok": false, "kind": "wait50", "anchor": null, "rejected_anchor": h_target}
+		var g4 := gate(float(res.get("known_phi", 0.0)), new_pend, maxf(1.0, h0))
+		if str(g4.verdict) != WAIT50:
+			g4["verdict"] = WAIT50
+			g4["hi"] = null
+			var st_arr: Array = (g4.get("stuck", []) as Array).duplicate()
+			st_arr.append("第四档提前打完（%d < 目标 %d 回合）" % [turns4, T] if short4 else "第四档开场血非正或非有限")
+			g4["stuck"] = st_arr
+		res["gate"] = g4
+		res["anchor"] = {"ok": false, "kind": "wait50", "anchor": null, "rejected_anchor": h_target, "reason": "fourth_" + whole_reason}
 	return res

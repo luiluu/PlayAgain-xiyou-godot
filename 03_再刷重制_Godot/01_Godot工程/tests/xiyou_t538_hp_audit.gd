@@ -193,6 +193,55 @@ func _tools() -> void:
 		elif str(ee.key) == "regen":
 			ext_f = float(ee.loss)
 	_check("tools.p24.extrapolate_short_run", bool(ext_r.extrapolated) and int(ext_r.missing_turns) == 3 and _near(ext_c, 1600.0, 1e-6) and _near(ext_f, 600.0, 1e-6), ext_r)
+	# 【小o 复核 P2-4a】空待测列表下第四档提前打完（7 < 8 回合），整场层面退回 fourth.ok=false、gate=WAIT50、anchor.ok=false
+	var empty_runs := [
+		{"h": 3000.0, "rec": {"turns": 8, "hp_audit": {"open_anchor": 3000.0, "known_phi": 0.0, "const_num": 6000.0, "entries": []}}},
+		{"h": 4000.0, "rec": {"turns": 8, "hp_audit": {"open_anchor": 4000.0, "known_phi": 0.0, "const_num": 6000.0, "entries": []}}},
+		{"h": 5000.0, "rec": {"turns": 8, "hp_audit": {"open_anchor": 5000.0, "known_phi": 0.0, "const_num": 6000.0, "entries": []}}},
+	]
+	var tri_empty := AT.eval_three_levels(empty_runs[0].rec.hp_audit, 3000.0, 8, empty_runs, 1e-3)
+	var r4_empty_short := {"turns": 7, "hp_audit": {"open_anchor": 6000.0, "entries": []}}
+	var tri_empty_s4 := AT.apply_fourth_level(tri_empty.duplicate(true), 3000.0, 8, r4_empty_short, 1e-3)
+	_check("tools.p24.fourth_short_empty_pending_reverts", not bool(tri_empty_s4.fourth.ok) and bool(tri_empty_s4.fourth.short)
+		and not bool(tri_empty_s4.anchor.ok) and str(tri_empty_s4.anchor.kind) == "wait50" and str(tri_empty_s4.gate.verdict) == AT.WAIT50, tri_empty_s4)
+	# 【小o 复核 P2-4b】三档同一入口分别走 plain+dead／plain+overflow／plain+dead（共线总量 600/800/1000），不得折成 mixed 放过
+	var mk_mix_run := func(hv: float, b2: String, total: float) -> Dictionary:
+		var sum_m := {"rows": [
+			{"turn": 1, "col": "action", "key": "skill:1", "tag": A.PENDING, "loss": total * 0.5, "branch": "plain"},
+			{"turn": 2, "col": "action", "key": "skill:1", "tag": A.PENDING, "loss": total * 0.5, "branch": b2},
+		]}
+		return {"h": hv, "rec": {"turns": 8, "hp_audit": {"open_anchor": hv, "known_phi": 0.0, "const_num": 1200.0, "entries": A.entries(sum_m, 8)}}}
+	var mix_runs := [
+		mk_mix_run.call(3000.0, "dead", 600.0),
+		mk_mix_run.call(4000.0, "overflow", 800.0),
+		mk_mix_run.call(5000.0, "dead", 1000.0),
+	]
+	var tri_mix := AT.eval_three_levels(mix_runs[0].rec.hp_audit, 3000.0, 8, mix_runs, 1e-3)
+	_check("tools.p24.mixed_branches_rejected_three_levels", tri_mix.entries.size() == 1 and not bool(tri_mix.entries[0].split.ok)
+		and str(tri_mix.entries[0].split.reason) == "branch_mismatch" and str(tri_mix.gate.verdict) == AT.WAIT50 and not bool(tri_mix.anchor.ok), tri_mix)
+	# 手工传入笼统 "mixed" 分支在 split() 与 apply_fourth_level() 均必须被拒
+	var sp_mixed := AT.split([
+		{"h": 3000.0, "a": 600.0, "branch": "mixed"},
+		{"h": 4000.0, "a": 800.0, "branch": "mixed"},
+		{"h": 5000.0, "a": 1000.0, "branch": "mixed"},
+	])
+	_check("tools.p24.explicit_mixed_rejected_split", not bool(sp_mixed.ok) and str(sp_mixed.reason) == "branch_mixed", sp_mixed)
+	var same_seq_runs := [
+		mk_mix_run.call(3000.0, "dead", 600.0),
+		mk_mix_run.call(4000.0, "dead", 800.0),
+		mk_mix_run.call(5000.0, "dead", 1000.0),
+	]
+	var tri_seq := AT.eval_three_levels(same_seq_runs[0].rec.hp_audit, 3000.0, 8, same_seq_runs, 1e-3)
+	var r4_diff_seq := {"turns": 8, "hp_audit": {"open_anchor": 1500.0, "entries": A.entries({"rows": [
+		{"turn": 1, "col": "action", "key": "skill:1", "tag": A.PENDING, "loss": 150.0, "branch": "plain"},
+		{"turn": 2, "col": "action", "key": "skill:1", "tag": A.PENDING, "loss": 150.0, "branch": "overflow"},
+	]}, 8)}}
+	var tri_seq_r4 := AT.apply_fourth_level(tri_seq.duplicate(true), 3000.0, 8, r4_diff_seq, 1e-3)
+	var r4_exp_mix := {"turns": 8, "hp_audit": {"open_anchor": 1500.0, "entries": [{"col": "action", "key": "skill:1", "tag": A.PENDING, "loss": 300.0, "branch": "mixed"}]}}
+	var tri_seq_mix4 := AT.apply_fourth_level(tri_seq.duplicate(true), 3000.0, 8, r4_exp_mix, 1e-3)
+	_check("tools.p24.fourth_rejects_diff_seq_and_mixed", bool(tri_seq.anchor.ok)
+		and not bool(tri_seq_r4.fourth.ok) and str(tri_seq_r4.gate.verdict) == AT.WAIT50
+		and not bool(tri_seq_mix4.fourth.ok) and str(tri_seq_mix4.gate.verdict) == AT.WAIT50, [tri_seq_r4.fourth, tri_seq_mix4.fourth])
 
 
 # ---------------- 二、再生净写回五例 ----------------
@@ -452,6 +501,114 @@ func _live(s: XState) -> void:
 	var e7b_rows: Array = s7b.rows.filter(func(r): return str(r.key).begins_with("elem:"))
 	_check("live.p13.zero_tick_burn_parasite_ok", e7b_rows.size() == 1 and str(e7b_rows[0].key) == "elem:parasite"
 		and str(e7b_rows[0].tag) == A.FOLLOW and int(s7b.recon_bad) == 0, e7b_rows)
+
+	# 7c. 【小o 复核 P1-3】护盾全吸灼烧＋顶上限寄生致死（_die 清空 state_ids）：仍须保留 elem:parasite 与 FOLLOW／capped
+	var l7c := XBattleLogic.new()
+	l7c.setup(465, s)
+	l7c.end_turn_audit = true
+	var e7c: XEnemy = l7c.enemies[0]
+	var cap7c := floorf(float(e7c.mhp) * float(XTianqiElementEffects._rules().get("dot_tick_cap", 0.05)))
+	var fx7c: Dictionary = XTianqiElementEffects._fx(l7c)
+	var un7c: Dictionary = XTianqiElementEffects._unit(fx7c, e7c)
+	un7c.dot["burn"] = {"tick": 500.0, "src": l7c.actors[0], "elem": 2}
+	un7c.dot["parasite"] = {"tick": cap7c, "src": l7c.actors[0], "elem": 6}
+	_add_states(e7c, [int(XTianqiElementEffects.KEY_STATE["burn"]), int(XTianqiElementEffects.KEY_STATE["parasite"])])
+	e7c.hp = 300.0
+	e7c.shield = 500.0
+	l7c.end_turn()
+	var s7c: Dictionary = l7c.hp_audit.summary()
+	var e7c_rows: Array = s7c.rows.filter(func(r): return str(r.key).begins_with("elem:"))
+	_check("live.p13.shielded_burn_parasite_lethal_follow", e7c.is_dead() and e7c_rows.size() == 1
+		and str(e7c_rows[0].key) == "elem:parasite" and str(e7c_rows[0].tag) == A.FOLLOW
+		and str(e7c_rows[0].branch) == "capped" and bool(e7c_rows[0].get("capped", false))
+		and _near(e7c_rows[0].loss, 300.0, 1e-6) and int(s7c.recon_bad) == 0, e7c_rows)
+
+	# 7d. 【小o 复核 P1-3】灼烧致死（未顶上限 CONST 与顶上限 FOLLOW 两种）：同样不丢来源
+	var l7d := XBattleLogic.new()
+	l7d.setup(465, s)
+	l7d.end_turn_audit = true
+	var e7d: XEnemy = l7d.enemies[0]
+	var fx7d: Dictionary = XTianqiElementEffects._fx(l7d)
+	var un7d: Dictionary = XTianqiElementEffects._unit(fx7d, e7d)
+	un7d.dot["burn"] = {"tick": 500.0, "src": l7d.actors[0], "elem": 2}
+	_add_states(e7d, [int(XTianqiElementEffects.KEY_STATE["burn"])])
+	e7d.hp = 300.0
+	l7d.end_turn()
+	var s7d: Dictionary = l7d.hp_audit.summary()
+	var e7d_rows: Array = s7d.rows.filter(func(r): return str(r.key).begins_with("elem:"))
+	_check("live.p13.burn_lethal_free_const", e7d.is_dead() and e7d_rows.size() == 1
+		and str(e7d_rows[0].key) == "elem:burn" and str(e7d_rows[0].tag) == A.CONST
+		and str(e7d_rows[0].branch) == "free" and _near(e7d_rows[0].loss, 300.0, 1e-6) and int(s7d.recon_bad) == 0, e7d_rows)
+
+	var l7e := XBattleLogic.new()
+	l7e.setup(465, s)
+	l7e.end_turn_audit = true
+	var e7e: XEnemy = l7e.enemies[0]
+	var cap7e := floorf(float(e7e.mhp) * float(XTianqiElementEffects._rules().get("dot_tick_cap", 0.05)))
+	var fx7e: Dictionary = XTianqiElementEffects._fx(l7e)
+	var un7e: Dictionary = XTianqiElementEffects._unit(fx7e, e7e)
+	un7e.dot["burn"] = {"tick": cap7e, "src": l7e.actors[0], "elem": 2}
+	_add_states(e7e, [int(XTianqiElementEffects.KEY_STATE["burn"])])
+	e7e.hp = 300.0
+	l7e.end_turn()
+	var s7e: Dictionary = l7e.hp_audit.summary()
+	var e7e_rows: Array = s7e.rows.filter(func(r): return str(r.key).begins_with("elem:"))
+	_check("live.p13.burn_lethal_capped_follow", e7e.is_dead() and e7e_rows.size() == 1
+		and str(e7e_rows[0].key) == "elem:burn" and str(e7e_rows[0].tag) == A.FOLLOW
+		and str(e7e_rows[0].branch) == "capped" and _near(e7e_rows[0].loss, 300.0, 1e-6) and int(s7e.recon_bad) == 0, e7e_rows)
+
+	# 8b. 【小o 复核 P1-4】行动序列按目标最大生命百分比扣血（曹操 1067 枭雄霸气 Hp -1%: target）：
+	#     对普通敌群实际触发百分比段时，整笔行动（含普通命中）必须标 PENDING；对首领免疫跳过百分比段时保持 CONST
+	var s_cao := _state(true)
+	XTianqi._joining = true
+	s_cao.add_actor(38)  # 38＝曹操
+	XTianqi._joining = false
+	var prev_mult := XEnemy.measure_hp_mult
+	XEnemy.measure_hp_mult = 100000.0
+	var l8b := XBattleLogic.new()
+	l8b.setup(2, s_cao)
+	l8b.end_turn_audit = true
+	var e8b: XEnemy = l8b.enemies[0]
+	var cao8b: XActor = l8b.actors[l8b.actors.size() - 1]
+	l8b.act(cao8b, XDB.skill_for(cao8b, 1067), e8b)
+	XEnemy.measure_hp_mult = prev_mult
+	var s8b: Dictionary = l8b.hp_audit.summary()
+	var a8b_rows: Array = s8b.rows.filter(func(r): return str(r.col) == "action" and int(r.enemy) == 0)
+	_check("live.p14.seq_hp_pct_caocao_1067_pending", a8b_rows.size() == 1 and float(a8b_rows[0].loss) >= floorf(float(e8b.mhp) * 0.01)
+		and str(a8b_rows[0].tag) == A.PENDING and (a8b_rows[0].get("dep_reasons", []) as Array).has("seq_hp_pct"), a8b_rows)
+	var l8c := XBattleLogic.new()
+	l8c.setup(465, s_cao)  # 29 层守层者首领：boss_pct_immune 跳过 1067 百分比扣血
+	l8c.end_turn_audit = true
+	var e8c: XEnemy = l8c.enemies[0]
+	var cao8c: XActor = l8c.actors[l8c.actors.size() - 1]
+	l8c.act(cao8c, XDB.skill_for(cao8c, 1067), e8c)
+	var s8c: Dictionary = l8c.hp_audit.summary()
+	var a8c_rows: Array = s8c.rows.filter(func(r): return str(r.col) == "action" and int(r.enemy) == 0)
+	_check("live.p14.seq_hp_pct_boss_immune_const", a8c_rows.size() == 1 and str(a8c_rows[0].tag) == A.CONST
+		and not (a8c_rows[0].get("dep_reasons", []) as Array).has("seq_hp_pct"), a8c_rows)
+
+	# 9b. 【小o 复核 P2-2】逆祷挡掉的负再生状态（如状态 21 -5%）不得参与 neg_shares 分摊，只分给实际生效的状态 18（-2%）
+	var l9b := XBattleLogic.new()
+	l9b.setup(2, s)  # 普通小怪
+	l9b.end_turn_audit = true
+	var e9b: XEnemy = l9b.enemies[0]
+	var a_pray: XActor = l9b.actors[0]
+	var a_norm: XActor = l9b.actors[1]
+	XAlienBattle._store(l9b).party[a_pray] = {"affix": "prayer", "item": {}, "config": {}}
+	_add_states(e9b, [21, 18])
+	e9b.state_origins[21] = weakref(a_pray)
+	e9b.state_origins[18] = weakref(a_norm)
+	l9b.end_turn()
+	XAlienBattle._store(l9b).party.erase(a_pray)
+	var s9b: Dictionary = l9b.hp_audit.summary()
+	var r9b: Array = s9b.rows.filter(func(r): return str(r.key) == "regen" and r.has("diag"))
+	var d9b: Dictionary = r9b[0].diag if not r9b.is_empty() else {}
+	var ns9b: Dictionary = d9b.get("neg_shares", {})
+	_check("live.p22.prayer_blocked_state_excluded_from_shares", not r9b.is_empty()
+		and not ns9b.has("state:21") and ns9b.has("state:18")
+		and _near(float(ns9b.get("state:18", {}).get("ratio", 0.0)), 1.0, 1e-6)
+		and _near(float(ns9b.get("state:18", {}).get("est", 0.0)), float(d9b.get("neg_capped_est", 0.0)), 1e-4)
+		and int(s9b.recon_bad) == 0, [d9b.get("neg_raw_est"), d9b.get("neg_capped_est"), ns9b])
 
 	# 8. 【T538 核 P1-4】灰镰处决普通小怪（非公式路径）：必须标 PENDING 而非 CONST
 	var was_qy := XTianqiQiyinEffects.ENABLED

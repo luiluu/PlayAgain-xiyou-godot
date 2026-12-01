@@ -362,18 +362,25 @@ func regen_audit_parts(drop := 0.0) -> Dictionary:
 	var rr := regen_rates(drop)
 	var pos_rates := {}
 	var neg_rates := {}
-	var _collect := func(key: String, obj: Dictionary) -> void:
+	var _collect := func(key: String, obj: Dictionary, skip_neg := false) -> void:
 		for t in obj.get("traits", []):
 			if int(t.code) == TRAIT_XPARAM and int(t.dataId) == 7:
 				var v := float(t.value)
 				if v > 0.0:
 					pos_rates[key] = float(pos_rates.get(key, 0.0)) + v
-				elif v < 0.0:
+				elif v < 0.0 and not skip_neg:
 					neg_rates[key] = float(neg_rates.get(key, 0.0)) + v
-	_collect.call("enemy", data())
-	for st in states() + floor_states():
+	_collect.call("enemy", data(), false)
+	for st in states():
 		if st is Dictionary:
-			_collect.call("state:%d" % int(st.get("id", 0)), st)
+			var skip_neg := false
+			if drop != 0.0:
+				var src = XImportedBalance.origin(self, int(st.get("id", 0)))
+				skip_neg = src != null and XAlienBattle.has(src, "prayer")
+			_collect.call("state:%d" % int(st.get("id", 0)), st, skip_neg)
+	for st in floor_states():
+		if st is Dictionary:
+			_collect.call("state:%d" % int(st.get("id", 0)), st, false)
 	var out := {"rate": float(rr[0]), "rec": float(rr[1]), "split": bool(rr[2]), "pos": 0.0, "neg_raw": 0.0, "neg_eff": 0.0,
 		"pos_rates": pos_rates, "neg_rates": neg_rates}
 	if not bool(rr[2]):

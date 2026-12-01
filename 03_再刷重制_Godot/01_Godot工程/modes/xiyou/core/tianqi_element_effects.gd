@@ -899,6 +899,8 @@ static func tick_dot(logic, b, logs: Array) -> void:
 		var n := float(d.get("tick", 0.0))
 		if n <= 0.0:
 			continue
+		if bool(logic.end_turn_audit) and b is XEnemy:
+			XTianqiHpAudit.note_elem_dot_of(logic, b, key, n)
 		var before: float = b.hp
 		var v: float = float(b.absorb_shield(n))
 		b.hp = maxf(0.0, b.hp - v)

@@ -37,6 +37,7 @@ var _event_depth := 0
 var _runner_log_pos := 0
 var _runner_forced_seen := false
 var _extdot_budget_q := {}   # XEnemy -> Array[{state, spent}]
+var _elem_dot_q := {}        # XEnemy -> Array[{elem_key, tick, capped, mhp_lock}]（tick_dot 发生时记录，防致死清状态丢来源，P1-3）
 var _regen_mid := {}         # XEnemy -> float（_regenerate 折减后、进 clamp+shield 前的 dh）
 
 
@@ -94,6 +95,12 @@ static func note_extdot_budget_of(logic, e, state_id: int, spent: float) -> void
 	if logic == null or not bool(logic.end_turn_audit) or not (e is XEnemy) or spent <= 0.0:
 		return
 	_of(logic).note_extdot_budget(e, state_id, spent)
+
+
+static func note_elem_dot_of(logic, e, elem_key: String, tick: float) -> void:
+	if logic == null or not bool(logic.end_turn_audit) or not (e is XEnemy) or tick <= 0.0:
+		return
+	_of(logic).note_elem_dot(logic, e, elem_key, tick)
 
 
 static func note_target_dep_of(logic, e, reason: String) -> void:
@@ -270,8 +277,8 @@ func end_act(logic, logs: Array) -> void:
 		var extra := {"side": side, "popup": pp, "branch": br}
 		if is_forced:
 			extra["forced"] = true
-		if tag == CONST and user is XActor and loss > 0.0:
-			var dep_reasons: Array = _target_dep_reasons(logic, user, e)
+		if tag == CONST and user is XActor:
+			var dep_reasons: Array = _target_dep_reasons(logic, user, e, loss)
 			if not dep_reasons.is_empty():
 				tag = PENDING
 				extra["dep_reasons"] = dep_reasons
@@ -280,7 +287,7 @@ func end_act(logic, logs: Array) -> void:
 	_act_nested_pending = false
 
 
-func _target_dep_reasons(logic, user, e) -> Array:
+func _target_dep_reasons(logic, user, e, loss: float = 1.0) -> Array:
 	var out := []
 	if _act_nested_pending:
 		out.append("nested_act")
@@ -288,6 +295,8 @@ func _target_dep_reasons(logic, user, e) -> Array:
 		for r in (_act_dep_targets[e] as Array):
 			if not out.has(r):
 				out.append(r)
+	if loss <= 0.0:
+		return out
 	if not XTianqiQiyinEffects._p(logic, user, "execute_normal").is_empty() and not XBossStatus.is_boss(e):
 		out.append("qiyin:execute_normal")
 	if not XTianqiQiyinEffects._p(logic, user, "low_hp_target_dmg_pct").is_empty():
@@ -374,6 +383,31 @@ func _take_extdot_budget(e, state_id: int) -> float:
 	return 0.0
 
 
+func note_elem_dot(logic, e, elem_key: String, tick: float) -> void:
+	if not _elem_dot_q.has(e):
+		_elem_dot_q[e] = []
+	(_elem_dot_q[e] as Array).append(_elem_cap_info(logic, e, elem_key, tick))
+
+
+func _take_elem_dot(e) -> Dictionary:
+	if not _elem_dot_q.has(e):
+		return {}
+	var q: Array = _elem_dot_q[e]
+	if q.is_empty():
+		return {}
+	var rec: Dictionary = q[0]
+	q.remove_at(0)
+	return rec
+
+
+func _elem_cap_info(logic, e, elem_key: String, tick: float) -> Dictionary:
+	var rate := float(XTianqiElementEffects._rules().get("dot_tick_cap", 0.05))
+	for m in (_unit(logic, e).mhp_seen as Array):
+		if tick > 0.0 and is_equal_approx(tick, floorf(float(m) * rate)):
+			return {"elem_key": elem_key, "tick": tick, "capped": true, "mhp_lock": float(m)}
+	return {"elem_key": elem_key, "tick": tick, "capped": false}
+
+
 ## 回合末的一步：先按日志里每一条（目标是敌人、带 views）逐条算实扣，剩下没被日志认领的血差按这一步的 key 记一行。
 ## elem_from：这一步里元素效果跳伤（灼烧、寄生）日志开始的下标（-1＝没有）。default_col：认不出来源时进哪一栏。
 func step(logic, key: String, logs: Array = [], from := -1, elem_from := -1, default_col := "out_budget") -> void:
@@ -393,12 +427,14 @@ func step(logic, key: String, logs: Array = [], from := -1, elem_from := -1, def
 			var now := float((l.views[e] as Dictionary).get("hp", prev))
 			cursor[e] = now
 			var loss := prev - now
-			# P1-3：元素跳伤（type == "regen"、无 state、hp >= 0）即使被护盾全吸（loss == 0）也占一个槽位，先递增 elem_seen[e] 再跳过 0 掉血
+			# P1-3：元素跳伤（type == "regen"、无 state、hp >= 0）即使被护盾全吸（loss == 0）也占一个槽位，先消费队列并递增 elem_seen[e] 再跳过 0 掉血
 			var is_elem_dot: bool = elem_from >= 0 and i >= elem_from and str(l.get("type", "")) == "regen" and not l.has("state") and float(l.get("hp", 0.0)) >= 0.0
 			var elem_idx := -1
+			var elem_rec := {}
 			if is_elem_dot:
 				elem_idx = int(elem_seen.get(e, 0))
 				elem_seen[e] = elem_idx + 1
+				elem_rec = _take_elem_dot(e)
 			var extra := {"popup": float(l.get("hp", 0.0)), "step": key}
 			if l.has("state"):
 				var st := int(l.state)
@@ -420,10 +456,14 @@ func step(logic, key: String, logs: Array = [], from := -1, elem_from := -1, def
 				if loss < 0.0:
 					_row(logic, e, "boss_heal", "elem:parasite_heal", loss, CONST, extra)
 				else:
-					var lk := _elem_lock(logic, e, elem_idx if elem_idx >= 0 else 0)
-					extra.merge(lk, true)
-					extra["branch"] = "capped" if bool(lk.get("capped", false)) else "free"
-					_row(logic, e, "out_budget", "elem:" + str(lk.get("elem_key", "dot")), loss, FOLLOW if bool(lk.get("capped", false)) else CONST, extra)
+					var lk: Dictionary = elem_rec if not elem_rec.is_empty() else _elem_lock(logic, e, elem_idx if elem_idx >= 0 else 0)
+					if lk.is_empty():
+						extra["branch"] = "unknown"
+						_row(logic, e, "out_budget", "elem:dot", loss, PENDING, extra)
+					else:
+						extra.merge(lk, true)
+						extra["branch"] = "capped" if bool(lk.get("capped", false)) else "free"
+						_row(logic, e, "out_budget", "elem:" + str(lk.get("elem_key", "dot")), loss, FOLLOW if bool(lk.get("capped", false)) else CONST, extra)
 			else:
 				_signed(logic, e, default_col, key, loss, PENDING, extra)
 	for e in logic.enemies:
@@ -437,8 +477,7 @@ func step(logic, key: String, logs: Array = [], from := -1, elem_from := -1, def
 			_signed(logic, e, default_col, key, rest, PENDING, {"step": key, "unlogged": true})
 
 
-## 元素效果跳伤：第 n 条跳伤对应这只敌人身上第 n 个在跳的（先灼烧后寄生，同 tick_dot 的顺序；过滤 tick <= 0.0，P1-3）。
-## 挂上时锁的每跳值顶到了「挂上那一刻最大生命 × dot_tick_cap」就跟着变（mhp_lock 是凑得上的那个最大生命），没顶到不跟着变。
+## 元素效果跳伤回退查询：实战由 tick_dot 在致死清状态前经 note_elem_dot_of 记录；此处保留作无队列单测回退（P1-3）。
 func _elem_lock(logic, e, n: int) -> Dictionary:
 	var fx: Dictionary = XTianqiElementEffects._fx(logic)
 	if fx.is_empty() or not (fx.get("units", {}) as Dictionary).has(e):
@@ -451,12 +490,7 @@ func _elem_lock(logic, e, n: int) -> Dictionary:
 	if n < 0 or n >= live.size():
 		return {}
 	var k: String = live[n]
-	var tick := float(dot[k].get("tick", 0.0))
-	var rate := float(XTianqiElementEffects._rules().get("dot_tick_cap", 0.05))
-	for m in (_unit(logic, e).mhp_seen as Array):
-		if tick > 0.0 and is_equal_approx(tick, floorf(float(m) * rate)):
-			return {"elem_key": k, "tick": tick, "capped": true, "mhp_lock": float(m)}
-	return {"elem_key": k, "tick": tick, "capped": false}
+	return _elem_cap_info(logic, e, k, float(dot[k].get("tick", 0.0)))
 
 
 # ---------------- 再生记账、诊断与 D273 断言（P2-2／P2-3） ----------------
@@ -632,6 +666,7 @@ func check_d273_dead(logic, b) -> void:
 func close_turn(logic) -> void:
 	sync(logic, "close")
 	_extdot_budget_q.clear()
+	_elem_dot_q.clear()
 	_regen_mid.clear()
 	for e in units:
 		var u: Dictionary = units[e]
@@ -668,17 +703,36 @@ func summary() -> Dictionary:
 	return {"units": us, "rows": rs, "recon": recon.duplicate(true), "recon_bad": bad, "other_abs": other, "d273": d273.duplicate(true), "d273_bad": d_bad}
 
 
-## 按入口合计（招／状态／再生 × 栏 × 标记），只数 turn <= turns 的行（含开场第 0 回合与第 1～turns 回合，P3-2）；给 t538_anchor_tools 当输入
+## 按入口合计（招／状态／再生 × 栏 × 标记），只数 turn <= turns 的行（含开场第 0 回合与第 1～turns 回合，P3-2）；给 t538_anchor_tools 当输入。
+## 保留每笔分支数组 branches；同一入口走过多种分支时记精确逐笔序列 "seq:..."（不再折叠为笼统 "mixed"，防三档/四档误配，P2-4）。
 static func entries(sum: Dictionary, turns: int) -> Array:
 	var acc := {}
 	for r in sum.get("rows", []):
 		if int(r.turn) > turns or str(r.col) == "other":
 			continue
 		var k := "%s|%s|%s" % [r.col, r.key, r.tag]
+		var rb := str(r.get("branch", ""))
 		if not acc.has(k):
-			acc[k] = {"col": r.col, "key": r.key, "tag": r.tag, "loss": 0.0, "n": 0, "branch": str(r.get("branch", ""))}
-		elif str(acc[k].branch) != str(r.get("branch", "")):
-			acc[k].branch = "mixed"  # 同一入口这一场走过不止一支：三档拆的时候整入口只和同样 mixed 的配
+			acc[k] = {"col": r.col, "key": r.key, "tag": r.tag, "loss": 0.0, "n": 0, "branch": rb, "branches": [rb]}
+		else:
+			(acc[k].branches as Array).append(rb)
 		acc[k].loss = float(acc[k].loss) + float(r.loss)
 		acc[k].n = int(acc[k].n) + 1
-	return acc.values()
+	var out := []
+	for item in acc.values():
+		var brs: Array = item.branches
+		var first_b := str(brs[0]) if not brs.is_empty() else ""
+		var all_same := true
+		for b in brs:
+			if str(b) != first_b:
+				all_same = false
+				break
+		if all_same:
+			item["branch"] = first_b
+		else:
+			var parts := PackedStringArray()
+			for b in brs:
+				parts.append(str(b))
+			item["branch"] = "seq:" + ",".join(parts)
+		out.append(item)
+	return out
