@@ -142,15 +142,28 @@ static func line(level: float, stat: String) -> float:
 	return v
 
 
-## 表里有没有这个人（不开放的 12 人、敌人、表外角色没有：照原版职业曲线）
+## 表里有没有这个人（不开放的 12 人、敌人、表外角色没有：照原版职业曲线；芙空／咩咩子 T647 读 placeholders 段）
+static func _actor_row(actor_id: int) -> Dictionary:
+	var d := line_data()
+	var k := str(actor_id)
+	var row = d.get("actors", {}).get(k, {})
+	if row is Dictionary and not row.is_empty():
+		return row
+	if XTianqiFukong.owns_actor(actor_id) and on():
+		var ph = d.get("placeholders", {}).get(k, {})
+		if ph is Dictionary and not ph.is_empty():
+			return ph
+	return {}
+
+
 static func has_actor(actor_id: int) -> bool:
-	return line_data().get("actors", {}).has(str(actor_id))
+	return not _actor_row(actor_id).is_empty()
 
 
 ## 这一项的职责×速度档×个人微调
 static func actor_mult(actor_id: int, stat: String) -> float:
 	var d := line_data()
-	var row: Dictionary = d.get("actors", {}).get(str(actor_id), {})
+	var row := _actor_row(actor_id)
 	if row.is_empty():
 		return 1.0
 	var role: Dictionary = d.get("roles", {}).get(str(row.get("role", "均衡")), {})

@@ -42,6 +42,7 @@ func setup(id: int) -> XActor:
 		learn_skill(AFFIX_ABSORB_SKILL)
 	recover_all()
 	XActorModules.setup(self)  # 专属角色模块的 Game_Actor.setup 包装（饿狼同步形态等）
+	XTianqiFukong.sync_skills(self)  # T647：芙空／咩咩子按 1.3 习得等级表同步（仅天启篇）
 	XTianqiGear.on_setup(self)  # 天启篇：删除栏位的软绑定改成角色自己的技能（茉蕾强化·嘤嘤嘤、鼬通灵·乌鸦）
 	return self
 
@@ -523,6 +524,7 @@ func _level_up() -> void:
 		var points := str(XDB.plugin("PKD_SimpleSkillsTree").get("skillPointsPerLevelUpGain:i", "1"))
 		XState.current.set_variable(int(var_id), XState.current.variable(int(var_id)) + (int(points) if points.is_valid_int() else 1))
 	XActorModules.level_up(self)  # 专属角色模块的 levelUp 包装
+	XTianqiFukong.sync_skills(self)  # T647：芙空／咩咩子按 1.3 习得等级表同步（仅天启篇）
 
 ## Olivia_AntiPlayerStress.levelUpRecover：每升一级（levelUp 包装，在基础 levelUp 之后）HP／MP 回满（西游参数 Recover Full HP／MP 都是 true），再 refresh。
 ## 这里不调 refresh_passive：回满直接取当时的 mhp／mmp，之后只 refresh_resources 夹值（events5c 交付单曾写「先 refresh_passive 再回满」，与代码不符，审查 43 P3-3 订正；实机 566/566、806/806 一致）。
@@ -551,6 +553,7 @@ func change_level_mv(lv: int) -> Array:
 		_lv -= 1
 		hold_touch()  # T576
 		XActorModules.level_down(self)  # 专属角色模块的 levelDown 包装
+		XTianqiFukong.sync_skills(self)  # T647：芙空／咩咩子按 1.3 习得等级表同步（仅天启篇）
 	XLiuying.sync(self)  # 流萤 changeLevel 包装：同级也整理一次（原版 changeLevel 之后 L.sync）
 	refresh_passive()
 	refresh_resources()  # Game_Actor.changeExp 最后 refresh，降级后夹回新 HP/MP 上限。
@@ -566,6 +569,7 @@ func change_level(lv: int) -> void:
 		if int(l.level) <= _lv:
 			learn_skill(int(l.skillId))
 	XActorModules.level_changed(self, before)  # 直接改等级：按升／降调专属角色模块的 levelUp／levelDown 包装
+	XTianqiFukong.sync_skills(self)  # T647：芙空／咩咩子按 1.3 习得等级表同步（仅天启篇）
 	refresh_passive()
 
 ## 获得经验，返回升了几级。
@@ -1298,7 +1302,7 @@ static func _sort_by_priority(rows: Array) -> Array:
 func param_rate(i: int) -> float:
 	var suit := XEquipSuits.value(self,"param",i,true)
 	var base := XTianqiBase.class_rate_strip(self, i, super.param_rate(i))  # 天启篇期四：职业属性倍率不算（CLASS_RATE_OFF）
-	return base * suit * XTianqiLedger.param_cap(self, i, base, suit) * (1.0 + XPowerBooks.param_rate_bonus(self, i) / 100.0) * XActorModules.param_rate(self, i) * XTianqiQiyinEffects.param_rate(self, i) * XTianqiQiyinDragonRun.param_rate(self, i) * XTianqiAffixBattle.param_rate(self, i) * XTianqiSkills.param_rate(self, i) * XTianqiBrand.def_rate(self, i) * XTianqiBrandRealm.param_rate(self, i)  # 天启篇境底＋境支属性（T514）；天启篇烙印皮薄（物防、魔防）；伤害加成总账期三：九线属性封顶（param_cap，天启篇才不为 1）；天启篇技能重构：击杀成长；天启篇殉印 2 件最大生命、七首之龙龙血全属性、天启篇词条属性%；专属角色模块的 paramRate 包装（饿狼形态倍率）
+	return base * suit * XTianqiLedger.param_cap(self, i, base, suit) * (1.0 + XPowerBooks.param_rate_bonus(self, i) / 100.0) * XActorModules.param_rate(self, i) * XTianqiQiyinEffects.param_rate(self, i) * XTianqiQiyinDragonRun.param_rate(self, i) * XTianqiAffixBattle.param_rate(self, i) * XTianqiSkills.param_rate(self, i) * XTianqiBrand.def_rate(self, i) * XTianqiBrandRealm.param_rate(self, i) * XTianqiFukong.param_rate(self, i)  # 天启篇境底＋境支属性（T514）；天启篇芙空彗尾喷射（T647）；天启篇烙印皮薄（物防、魔防）；伤害加成总账期三：九线属性封顶（param_cap，天启篇才不为 1）；天启篇技能重构：击杀成长；天启篇殉印 2 件最大生命、七首之龙龙血全属性、天启篇词条属性%；专属角色模块的 paramRate 包装（饿狼形态倍率）
 
 # ---- dsPassiveSkill：被动标签只从已有技能读取 ----
 func passive_values(tag: String) -> Array:
@@ -1372,7 +1376,7 @@ func attack_skill_id() -> int:
 		return 10238
 	if actor_id == XTusu.ACTOR:
 		return XTusu.attack_id(self, super.attack_skill_id())  # 屠苏 attackSkillId 包装：武具态恒为归形
-	return super.attack_skill_id()
+	return XTianqiFukong.attack_id(self, super.attack_skill_id())  # T647：芙空／咩咩子按形态替换普攻（仅天启篇）
 
 ## 指令窗「攻击」那一项的名字：YEP_WeaponUnleash addAttackCommand 取技能的 commandAttackText（备注 <Command Text: x>／<Attack Text: x>，
 ## 同义 Name，后写的盖前面；没有就技能名）；甚尔（installNativeTojiRuntime）直接用技能名

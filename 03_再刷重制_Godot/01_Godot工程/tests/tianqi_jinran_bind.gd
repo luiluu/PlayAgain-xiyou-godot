@@ -781,6 +781,146 @@ func _run() -> void:
 	_check("mv_star_wh_stored_reload_withdraw", dep22 == "" and no_rebind22 and restored22 and loaded22b
 		and back22b != null and _js(back22b[J.FIELD]) == keep22 and _marked(p22_re2, 1).size() == 1 and boost22b,
 		[dep22, no_rebind22, wd22, restored22, loaded22b, boost22b])
+	# P1-2（T640）：同档取消未存档的取出（含写盘失败回滚重试与连续两次取消）从仓库事务快照恢复原凭条与本档记录，读原档取回开浸染仍是四阶本命且待选可结算
+	XStarWarehouse._loaded_path = "<unloaded>"
+	XStarWarehouse._gear = []
+	XStarWarehouse._pets = []
+	XStarWarehouse._pending = []
+	XStarWarehouse._owners = {}
+	for p in [XStarWarehouse.path(), p1_dir.path_join("star_wh.json"), p1_dir.path_join("star_wh.ksv")]:
+		var ap := ProjectSettings.globalize_path(p)
+		if FileAccess.file_exists(ap):
+			DirAccess.remove_absolute(ap)
+	var cs1 := _new([])
+	_join(cs1, 1)
+	var a_cs1 := cs1.actor(1)
+	var bm_cs1 = J.bound_item(cs1, 1)
+	bm_cs1[J.FIELD].tier = 4
+	bm_cs1[J.FIELD].slots = [{"key": "suiji", "tone": "nong"}, {"key": "dangzai", "tone": "dan"}, {"key": "manying", "tone": "dan"}]
+	bm_cs1[J.FIELD].pending = {"kind": "wash", "slot": 2, "old": {"key": "dangzai", "tone": "dan"}, "cands": [{"key": "yishi", "tone": "nong"}]}
+	bm_cs1[J.FIELD].wash_marks = 3
+	bm_cs1[J.FIELD].n = 29
+	var cs1_keep := _js(bm_cs1[J.FIELD])
+	var cs1_pending_keep := _js(J.pending(cs1, 1))
+	var cs1_sid := str(bm_cs1.get("tq_seed_id", ""))
+	XEquipment.change(cs1, a_cs1, _slot_of(a_cs1, bm_cs1), null)
+	XState.current = cs1
+	J.ENABLED = false
+	var cs1_dep := XStarWarehouse.deposit_gear(cs1, bm_cs1)
+	var cs1_tok := str(XStarWarehouse.gear()[0].get(J.WH_KEY, "")) if XStarWarehouse.gear().size() == 1 else ""
+	var cs1_saved1 := cs1_dep == "" and cs1_tok != "" and XSave.save(9)
+	var cs1_wd_tmp := cs1_saved1 and XStarWarehouse.withdraw_gear(cs1, XStarWarehouse.gear()[0])
+	var cs1_tmp: Dictionary = cs1.gear[cs1.gear.size() - 1] if cs1_wd_tmp else {}
+	var cs1_consumed: bool = cs1_wd_tmp and not J._has_wh_receipt(cs1, 1) \
+		and str(cs1.flags.tianqi.jinran.get("wh_rebound", {}).get("1", "")) == str(cs1_tmp.get("instanceId", ""))
+	XStarWarehouse.seal_failed = true
+	var cs1_rb_err := XStarWarehouse.deposit_gear(cs1, cs1_tmp)
+	var cs1_rb_ok: bool = cs1_rb_err == XStarWarehouse.SEAL_FAILED and not cs1_tmp.has(J.WH_KEY) \
+		and XStarWarehouse._pending.size() == 1 and not J._has_wh_receipt(cs1, 1)
+	XStarWarehouse.seal_failed = false
+	var cs1_back1 := XStarWarehouse.deposit_gear(cs1, cs1_tmp)
+	var cs1_restored1: bool = cs1_back1 == "" and XStarWarehouse.gear().size() == 1 \
+		and str(XStarWarehouse.gear()[0].get(J.WH_KEY, "")) == cs1_tok \
+		and str(cs1.flags.tianqi.jinran.get("wh_receipts", {}).get("1", "")) == cs1_tok \
+		and not cs1.flags.tianqi.jinran.has("wh_rebound")
+	# 同会话连续第二次临时取出再取消：仍保持原凭条与本档记录
+	var cs1_wd_tmp2 := cs1_restored1 and XStarWarehouse.withdraw_gear(cs1, XStarWarehouse.gear()[0])
+	var cs1_tmp2: Dictionary = cs1.gear[cs1.gear.size() - 1] if cs1_wd_tmp2 else {}
+	var cs1_back2 := XStarWarehouse.deposit_gear(cs1, cs1_tmp2) if cs1_wd_tmp2 else "skip"
+	var cs1_restored2: bool = cs1_back2 == "" and XStarWarehouse.gear().size() == 1 \
+		and str(XStarWarehouse.gear()[0].get(J.WH_KEY, "")) == cs1_tok \
+		and str(cs1.flags.tianqi.jinran.get("wh_receipts", {}).get("1", "")) == cs1_tok \
+		and not cs1.flags.tianqi.jinran.has("wh_rebound")
+	# 读原档、取回原件并保存、开浸染读档：仍是四阶本命且待选可结算
+	var cs1_load1 := cs1_restored2 and XSave.load_slot(9)
+	var cs1_re := XState.current
+	var cs1_wd_real := cs1_load1 and not XStarWarehouse.gear().is_empty() and XStarWarehouse.withdraw_gear(cs1_re, XStarWarehouse.gear()[0])
+	var cs1_saved2 := cs1_wd_real and XSave.save(10)
+	J.ENABLED = true
+	var cs1_load2 := cs1_saved2 and XSave.load_slot(10)
+	var cs1_fin := XState.current
+	var cs1_bm = J.bound_item(cs1_fin, 1)
+	var cs1_fin_ok: bool = cs1_load2 and cs1_bm != null and not cs1_bm.has(J.WH_KEY) \
+		and not J._has_wh_receipt(cs1_fin, 1) and str(cs1_bm.get("tq_seed_id", "")) == cs1_sid \
+		and int(cs1_bm[J.FIELD].tier) == 4 and _js(cs1_bm[J.FIELD]) == cs1_keep \
+		and _marked(cs1_fin, 1).size() == 1 and _count_base(cs1_fin, 3672) == 1 \
+		and J.is_benming(cs1_fin, cs1_bm) and _js(J.pending(cs1_fin, 1)) == cs1_pending_keep
+	var cs1_choose_ok: bool = cs1_fin_ok and J.choose(cs1_fin, 1, 0).has("ok") and J.pending(cs1_fin, 1) == null
+	_check("mv_star_wh_cancel_same_save", cs1_consumed and cs1_rb_ok and cs1_restored1 and cs1_restored2 and cs1_choose_ok,
+		[cs1_consumed, cs1_rb_ok, cs1_restored1, cs1_restored2, cs1_fin_ok, cs1_choose_ok])
+	# P1-2（T640）：外档（天启外档与西游档）临时取出未保存即放回（含写盘失败回滚重试），仅随实物退回原凭条、不改外档记录，原档读档取回开浸染仍是四阶本命且待选可结算
+	XStarWarehouse._loaded_path = "<unloaded>"
+	XStarWarehouse._gear = []
+	XStarWarehouse._pets = []
+	XStarWarehouse._pending = []
+	XStarWarehouse._owners = {}
+	for p in [XStarWarehouse.path(), p1_dir.path_join("star_wh.json"), p1_dir.path_join("star_wh.ksv")]:
+		var ap := ProjectSettings.globalize_path(p)
+		if FileAccess.file_exists(ap):
+			DirAccess.remove_absolute(ap)
+	var cf1 := _new([])
+	_join(cf1, 1)
+	var a_cf1 := cf1.actor(1)
+	var bm_cf1 = J.bound_item(cf1, 1)
+	bm_cf1[J.FIELD].tier = 4
+	bm_cf1[J.FIELD].slots = [{"key": "suiji", "tone": "nong"}, {"key": "dangzai", "tone": "dan"}, {"key": "manying", "tone": "dan"}]
+	bm_cf1[J.FIELD].pending = {"kind": "wash", "slot": 2, "old": {"key": "dangzai", "tone": "dan"}, "cands": [{"key": "yishi", "tone": "nong"}]}
+	bm_cf1[J.FIELD].wash_marks = 4
+	bm_cf1[J.FIELD].n = 31
+	var cf1_keep := _js(bm_cf1[J.FIELD])
+	var cf1_pending_keep := _js(J.pending(cf1, 1))
+	var cf1_sid := str(bm_cf1.get("tq_seed_id", ""))
+	XEquipment.change(cf1, a_cf1, _slot_of(a_cf1, bm_cf1), null)
+	XState.current = cf1
+	J.ENABLED = false
+	var cf1_dep := XStarWarehouse.deposit_gear(cf1, bm_cf1)
+	var cf1_tok := str(XStarWarehouse.gear()[0].get(J.WH_KEY, "")) if XStarWarehouse.gear().size() == 1 else ""
+	var cf1_saved1 := cf1_dep == "" and cf1_tok != "" and XSave.save(11)
+	# 天启外档临时取出、未保存即放回（先验证写盘失败回滚）
+	J.ENABLED = true
+	var cf2 := _new([])
+	cf2.orb_seed = int(cf1.orb_seed) + 999991
+	_join(cf2, 1)
+	var cf2_jr_before := _js(cf2.flags.tianqi.get("jinran"))
+	J.ENABLED = false
+	XState.current = cf2
+	var cf2_wd := cf1_saved1 and XStarWarehouse.withdraw_gear(cf2, XStarWarehouse.gear()[0])
+	var cf2_tmp: Dictionary = cf2.gear[cf2.gear.size() - 1] if cf2_wd else {}
+	XStarWarehouse.seal_failed = true
+	var cf2_rb_err := XStarWarehouse.deposit_gear(cf2, cf2_tmp)
+	var cf2_rb_ok: bool = cf2_rb_err == XStarWarehouse.SEAL_FAILED and not cf2_tmp.has(J.WH_KEY) \
+		and XStarWarehouse._pending.size() == 1
+	XStarWarehouse.seal_failed = false
+	var cf2_back := XStarWarehouse.deposit_gear(cf2, cf2_tmp)
+	var cf2_ok: bool = cf2_wd and cf2_rb_ok and cf2_back == "" and XStarWarehouse.gear().size() == 1 \
+		and str(XStarWarehouse.gear()[0].get(J.WH_KEY, "")) == cf1_tok \
+		and _js(cf2.flags.tianqi.get("jinran")) == cf2_jr_before
+	# 西游外档临时取出、未保存即放回：仅退回原凭条，西游档零写入
+	var cf_xy := XState.new_game_blank()
+	XState.current = cf_xy
+	var cf_xy_wd := cf2_ok and XStarWarehouse.withdraw_gear(cf_xy, XStarWarehouse.gear()[0])
+	var cf_xy_tmp: Dictionary = cf_xy.gear[cf_xy.gear.size() - 1] if cf_xy_wd else {}
+	var cf_xy_back := XStarWarehouse.deposit_gear(cf_xy, cf_xy_tmp) if cf_xy_wd else "skip"
+	var cf_xy_ok: bool = cf_xy_wd and cf_xy_back == "" and XStarWarehouse.gear().size() == 1 \
+		and str(XStarWarehouse.gear()[0].get(J.WH_KEY, "")) == cf1_tok \
+		and not cf_xy.flags.has("tianqi")
+	# 原档读档、取回原件并保存、开浸染读档：仍是四阶本命且待选可结算
+	var cf1_load1 := cf_xy_ok and XSave.load_slot(11)
+	var cf1_re := XState.current
+	var cf1_wd_real := cf1_load1 and not XStarWarehouse.gear().is_empty() and XStarWarehouse.withdraw_gear(cf1_re, XStarWarehouse.gear()[0])
+	var cf1_saved2 := cf1_wd_real and XSave.save(12)
+	J.ENABLED = true
+	var cf1_load2 := cf1_saved2 and XSave.load_slot(12)
+	var cf1_fin := XState.current
+	var cf1_bm = J.bound_item(cf1_fin, 1)
+	var cf1_fin_ok: bool = cf1_load2 and cf1_bm != null and not cf1_bm.has(J.WH_KEY) \
+		and not J._has_wh_receipt(cf1_fin, 1) and str(cf1_bm.get("tq_seed_id", "")) == cf1_sid \
+		and int(cf1_bm[J.FIELD].tier) == 4 and _js(cf1_bm[J.FIELD]) == cf1_keep \
+		and _marked(cf1_fin, 1).size() == 1 and _count_base(cf1_fin, 3672) == 1 \
+		and J.is_benming(cf1_fin, cf1_bm) and _js(J.pending(cf1_fin, 1)) == cf1_pending_keep
+	var cf1_choose_ok: bool = cf1_fin_ok and J.choose(cf1_fin, 1, 0).has("ok") and J.pending(cf1_fin, 1) == null
+	_check("mv_star_wh_cancel_foreign_save", cf2_ok and cf_xy_ok and cf1_choose_ok,
+		[cf2_ok, cf_xy_ok, cf1_fin_ok, cf1_choose_ok])
 	XSave.dir_override = prev_save_dir_p1
 	XStarWarehouse.path_override = prev_wh_path_p1
 	XStarWarehouse._loaded_path = "<unloaded>"
