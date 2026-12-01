@@ -1,7 +1,7 @@
 # 交付：luiluu/t654
 
 - 车道／工作者：T654 天启篇自动战斗攻击指令冷却换招（cc，Opus＋medium，P8）
-- 状态：进行中
+- 状态：可合并
 
 ## 变更记录草稿
 
@@ -47,8 +47,10 @@
 
 ## 云端选测
 
-- run：待填
+- run：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/46679101502 ✓ 通过（提交 1357ca435，基准 93d8380b5，385 个场景、16 片，最长一片 14.1 分钟；`gh run watch` 前台等完 completed success）
+- 本机专项：`xiyou_tianqi_t654` 18/18（--headless --audio-driver Dummy）；`发行空壳.py check` 退出码 0
 
 ## 本分支提交
 
+- 342167af7 交付单
 - 1357ca435 T654 天启篇智能 AI 关的自动战斗：攻击指令用不了时借智能 AI 代选技能，选不出防御；专项 18/18
