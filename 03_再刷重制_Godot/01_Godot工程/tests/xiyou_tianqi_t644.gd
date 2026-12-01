@@ -1,6 +1,6 @@
 extends Node
 ## T644（T628 v1.1 第七节 K-D；Kyo 12-01 事项 125 第六节第 3、4、5、7 件）：skill_rework.json tune.T644 四处改型专项。
-## 一、徐凤年剑九 9995：冷却 6、不挂剑竭 10833（放完能动）、八段×物攻75%、斩杀翻倍保留；徐凤年 1 号普攻＝物攻3＋生命上限1%（actors.152.attack1），别人照物攻×1；
+## 一、徐凤年剑九 9995：冷却 6、不挂剑竭 10833（放完能动）、八段×物攻75%、斩杀翻倍保留；徐凤年 1 号普攻＝物攻2＋生命上限1%（actors.152.attack1，Kyo 12-01 按剑意叠满定），别人照物攻×1；
 ## 二、甚尔释魂刀 10218：冷却 3、两段（XToji.shihun_hits）、每段 物攻3＋生命上限1%，冷却中攻击指令不可用；
 ## 三、米拉黑日焚界 10151：每次施放前准备 1 回合（prep：第一次选换成 10780 蓄焰、不出伤不付冷却，下一回合再选才放；同回合再选仍是准备；隔一回合不放就过期），
 ##    不再有开战预热、四段、每段 物攻3＋魔攻1；走 XBattleLogic.act 真回合入口（小o 核 P1-1）；
@@ -217,7 +217,15 @@ func _run() -> void:
 	var prep_score := float(ai2.score_candidate(hr, false, c2).score)
 	var c2p := c2.duplicate()
 	c2p.prepTurn = true
-	_check("ai_prep_phase_diluted", XTianqiSkills.prep_phase(lg, mira, hr) == "prep" and prep_score > 0.0, [XTianqiSkills.prep_phase(lg, mira, hr), prep_score])
+	# T658：准备回合分数要严格低于「已准备好、这回合真放」的分数（摊薄且不吃斩杀加分）；造「ready」＝挂上蓄焰且记号是上一回合
+	var phase_prep := XTianqiSkills.prep_phase(lg, mira, hr)
+	mira.add_state(10834)
+	mira.set_meta("xtq_prep_turn_10151", int(lg.turn) - 1)
+	var phase_ready := XTianqiSkills.prep_phase(lg, mira, hr)
+	var ready_score := float(ai2.score_candidate(hr, false, c2).score)
+	mira.remove_state(10834)
+	mira.remove_meta("xtq_prep_turn_10151")
+	_check("ai_prep_phase_diluted", phase_prep == "prep" and phase_ready == "ready" and prep_score > 0.0 and prep_score < ready_score, [phase_prep, phase_ready, prep_score, ready_score])
 	for en in lg.enemies:
 		en.hp = 1.0
 	var pick := XSmartAI.choose(lg, mira)
