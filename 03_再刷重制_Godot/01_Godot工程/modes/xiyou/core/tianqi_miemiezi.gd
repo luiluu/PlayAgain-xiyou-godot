@@ -7,14 +7,15 @@ extends RefCounted
 ## - 骨架（角色、职业、技能号 11531～11550、习得表、卡面、受控自动咆哮三步）在 XTianqiFukong（K1）；本文件只放咩咩子的战斗逻辑，
 ##   XTianqiFukong 的分发处各加一行转发到这里（和 K2 红光路、K3 异化路的约定，减少合并冲突）。
 ## - 号段：状态 11520～11529、11600～11629（协调 12-01 定）；内部隐藏技能 11560～11569。
-## - 棘王入口未接：形态由存档字段 flags.tianqi.miemiezi_king 决定（set_king），等以后的进阶条件／界面另单接（Kyo 12-01「进阶条件和需求我们还没做」）。
+## - 棘王入口未接：形态由存档字段 flags.tianqi.miemiezi.king 决定（set_king），等以后的进阶条件／界面另单接（Kyo 12-01「进阶条件和需求我们还没做」）。
 ## - 数值按稿区间取中值暂填，全部标待 T643 统一重排（PROVISIONAL_T643）。
 ## - 开关：ENABLED＝false 时咩咩子只剩 K1 骨架（棘刺、裂伤等全部不结算）。
 
 static var ENABLED := true
 
 const ACTOR := 182
-const SAVE_KEY := "miemiezi_king"
+const SAVE_SECTION := "miemiezi"   # flags.tianqi.miemiezi（XTianqiSave 分区）
+const SAVE_KEY := "king"
 
 # ---- 技能号（K1 定的号位，照抄便于读） ----
 const MM_FLYING_SPIKE := 11531
@@ -169,24 +170,25 @@ static func _text(t: String) -> Dictionary:
 	return {"type": "battle_text", "text": t}
 
 
-# ---- 棘王形态（存档字段 flags.tianqi.miemiezi_king；T647 核 P3④） ----
+# ---- 棘王形态（存档字段 flags.tianqi.miemiezi.king；T647 核 P3④） ----
 
 static func is_king_saved(s = null) -> bool:
 	var st = s if s != null else XState.current
-	if st == null or not (st.flags.get("tianqi") is Dictionary):
-		return false
-	return bool(st.flags.tianqi.get(SAVE_KEY, false))
+	var d = XTianqiSave.peek(st, SAVE_SECTION) if st != null else null
+	return d is Dictionary and bool(d.get(SAVE_KEY, false))
 
 
 ## 只写存档字段；入口（进阶条件、界面）未接，等另单
 static func set_king(is_king: bool, s = null) -> void:
 	var st = s if s != null else XState.current
-	if st == null or not (st.flags.get("tianqi") is Dictionary):
+	if st == null or not XTianqiSave.live(st):
 		return
 	if is_king:
-		st.flags.tianqi[SAVE_KEY] = true
+		XTianqiSave.section(st, SAVE_SECTION)[SAVE_KEY] = true
 	else:
-		st.flags.tianqi.erase(SAVE_KEY)
+		var d = XTianqiSave.peek(st, SAVE_SECTION)
+		if d is Dictionary:
+			d.erase(SAVE_KEY)
 
 
 static func form_of(a) -> String:

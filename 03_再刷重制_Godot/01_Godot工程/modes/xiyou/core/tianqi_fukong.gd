@@ -298,7 +298,7 @@ static func form_of(a) -> String:
 			return "fukong_alien"
 		return "fukong_base"
 	if own_miemiezi(a):
-		return XTianqiMiemiezi.form_of(a)  # T650 咩咩子转发（棘王存存档字段 flags.tianqi.miemiezi_king，T647 核 P3④）
+		return XTianqiMiemiezi.form_of(a)  # T650 咩咩子转发（棘王存存档字段 flags.tianqi.miemiezi.king，T647 核 P3④）
 	return ""
 
 

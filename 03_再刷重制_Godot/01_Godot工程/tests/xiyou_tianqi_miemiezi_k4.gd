@@ -424,14 +424,15 @@ func _test_save_field_and_xiyou_guard() -> void:
 	var mm := s.actor(182)
 	mm.change_level(50)
 	XTianqiFukong.set_miemiezi_king(mm, true)
-	check("king_in_save_flags", bool(s.flags.tianqi.get(XTianqiMiemiezi.SAVE_KEY, false)) and not mm.has_meta("tq_miemiezi_king")
+	check("king_in_save_flags", bool(s.flags.tianqi.get(XTianqiMiemiezi.SAVE_SECTION, {}).get(XTianqiMiemiezi.SAVE_KEY, false)) and not mm.has_meta("tq_miemiezi_king")
 			and mm.skill_ids.has(XTianqiMiemiezi.MM_KING_IMMORTAL))
-	var data := s.to_dict() if s.has_method("to_dict") else {}
-	check("king_survives_dict", data.is_empty() or JSON.stringify(data).contains(XTianqiMiemiezi.SAVE_KEY))
+	var back := XState.from_dict(JSON.parse_string(JSON.stringify(s.to_dict())))
+	check("king_survives_save", XTianqiMiemiezi.is_king_saved(back))
+	XState.current = s
 	mm.change_level(49)
 	check("king_needs_lv50", XTianqiFukong.form_of(mm) == "miemiezi_base")
 	XTianqiFukong.set_miemiezi_king(mm, false)
-	check("king_cleared", not s.flags.tianqi.has(XTianqiMiemiezi.SAVE_KEY))
+	check("king_cleared", not XTianqiMiemiezi.is_king_saved(s) and not s.flags.tianqi.get(XTianqiMiemiezi.SAVE_SECTION, {}).has(XTianqiMiemiezi.SAVE_KEY))
 
 	var xiyou := XState.new_game_blank()
 	XState.current = xiyou
