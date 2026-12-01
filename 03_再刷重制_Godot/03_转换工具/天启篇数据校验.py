@@ -1314,6 +1314,39 @@ def skill_rework_rules(table: dict) -> list:
             tr = row['traits_remove']
             if not (isinstance(tr, list) and all(isinstance(p, list) and len(p) == 2 and all(isinstance(x, int) and not isinstance(x, bool) for x in p) for p in tr)):
                 bad.append('actors/%s traits_remove（角色本体特性移除，T411）要是 [[code, dataId]…] 整数对列表：%r' % (aid, tr))
+        if isinstance(row, dict) and 'attack1' in row:
+            bad += _attack1_shape(aid, row['attack1'])
+    for sid, row in table.get('skills', {}).items():
+        if isinstance(row, dict) and 'prep' in row:
+            pr = row['prep']
+            ok = isinstance(pr, dict) and all(isinstance(pr.get(k), int) and not isinstance(pr.get(k), bool) and pr.get(k) > 0 for k in ('state', 'cast'))
+            if not ok:
+                bad.append('skills/%s prep（每次施放前准备，T644）要是 {state: 状态号, cast: 准备招号} 正整数：%r' % (sid, pr))
+            elif str(pr['cast']) not in table.get('skills', {}) and str(pr['cast']) not in table.get('new_skills', {}):
+                bad.append('skills/%s prep.cast %s 不在 skills／new_skills 里' % (sid, pr['cast']))
+    return bad
+
+
+def _attack1_shape(aid, a1) -> list:
+    """T644（小o 核 P3-1）：角色行 attack1（这名角色的 1 号普攻规格，XTianqiSkills.attack1_spec 读）：
+    要是字典，damage 是字典，stats 是 {属性: 正数} 字典（属性在 atk def mat mdf agi luk mhp mmp 里），coef 是正数；游戏按 Dictionary 读，坏了会直接报错或算 0。"""
+    bad = []
+    tag = 'actors/%s attack1（T644 角色普攻规格）' % aid
+    if not isinstance(a1, dict):
+        return [tag + ' 要是字典：%r' % (a1,)]
+    d = a1.get('damage')
+    if not isinstance(d, dict):
+        return [tag + ' 的 damage 要是字典：%r' % (d,)]
+    st = d.get('stats')
+    if not isinstance(st, dict) or not st:
+        bad.append(tag + ' 的 damage.stats 要是非空字典：%r' % (st,))
+    else:
+        for k, w in st.items():
+            if k not in ('atk', 'def', 'mat', 'mdf', 'agi', 'luk', 'mhp', 'mmp') or isinstance(w, bool) or not isinstance(w, (int, float)) or w <= 0:
+                bad.append(tag + ' 的 damage.stats.%s 要是认识的属性、正数：%r' % (k, w))
+    c = d.get('coef')
+    if isinstance(c, bool) or not isinstance(c, (int, float)) or c <= 0:
+        bad.append(tag + ' 的 damage.coef 要是正数：%r' % (c,))
     return bad
 
 
@@ -1403,6 +1436,20 @@ def coef_integer_rules(table: dict) -> list:
             for line in row.get('desc', []):
                 if str(line).startswith('伤害') and re.search(r'\d\.\d', str(line)):
                     bad.append('卡面伤害行带小数：skills/%s「%s」' % (sid, line))
+    for aid, row in merged.get('actors', {}).items():  # T644（小o 核 P3-1）：角色普攻规格 attack1 同技能一样守整数
+        a1 = row.get('attack1') if isinstance(row, dict) else None
+        d = a1.get('damage') if isinstance(a1, dict) else None
+        if not isinstance(d, dict) or not isinstance(d.get('stats'), dict):
+            continue
+        try:
+            coef = float(d.get('coef', 1))
+        except (TypeError, ValueError):
+            continue
+        if not _int_or_pct(coef):
+            bad.append('系数不得有小数：actors/%s/attack1/damage/coef=%s' % (aid, num_text(d.get('coef'))))
+        for st, w in d['stats'].items():
+            if isinstance(w, bool) or not isinstance(w, (int, float)) or not _int_or_pct(float(w)):
+                bad.append('属性权重要整数或整数百分比：actors/%s/attack1/damage/stats/%s=%r' % (aid, st, w))
     return bad
 
 

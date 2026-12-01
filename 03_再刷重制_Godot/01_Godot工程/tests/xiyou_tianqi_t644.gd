@@ -2,7 +2,9 @@ extends Node
 ## T644（T628 v1.1 第七节 K-D；Kyo 12-01 事项 125 第六节第 3、4、5、7 件）：skill_rework.json tune.T644 四处改型专项。
 ## 一、徐凤年剑九 9995：冷却 6、不挂剑竭 10833（放完能动）、八段×物攻75%、斩杀翻倍保留；徐凤年 1 号普攻＝物攻3＋生命上限1%（actors.152.attack1），别人照物攻×1；
 ## 二、甚尔释魂刀 10218：冷却 3、两段（XToji.shihun_hits）、每段 物攻3＋生命上限1%，冷却中攻击指令不可用；
-## 三、米拉黑日焚界 10151：Warmup 1（开战预热 1 回合）、四段、每段 物攻3＋魔攻1、卡面准备时间 1 回合；
+## 三、米拉黑日焚界 10151：每次施放前准备 1 回合（prep：第一次选换成 10780 蓄焰、不出伤不付冷却，下一回合再选才放；同回合再选仍是准备；隔一回合不放就过期），
+##    不再有开战预热、四段、每段 物攻3＋魔攻1；走 XBattleLogic.act 真回合入口（小o 核 P1-1）；
+## 二补：智能 AI 两条估值（默认、统一预览）释魂刀段数＝实战 2，开关关、西游档回 1（小o 核 P2-1）；
 ## 四、拳一普通一拳 9934：随机两敌不动、每拳物攻2；
 ## 五、回退 XTianqiBase.TUNE_T644＝false＋reload_table() 回 D287（剑九冷却 99＋剑竭、释魂刀一段无冷却、Warmup 2、每拳物攻3＋生命1%、普攻物攻×1）；
 ## 六、西游档零改动（cards_on 关：剑九照 XXufeng 西游档、释魂刀一段、1 号普攻物攻×4）。
@@ -124,6 +126,19 @@ func _run() -> void:
 	var logs_s: Array = lg.act(toji, shk, e)
 	var hits_s := logs_s.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("target"), e) and int((x.get("skill", {}) as Dictionary).get("id", 0)) == 10218)
 	_check("shihun_two_hits", hits_s.size() == 2 and toji.cooldown_left(10218) == 3 and not lg.can_use(toji, shk), {"hits": hits_s.size(), "cd": toji.cooldown_left(10218)})
+	# 智能 AI 估段数（T644 小o 核 P2-1）：档案、默认估值、统一预览都按实战 2 段
+	var ai := XSmartAI.new(lg, toji)
+	var prev_was := XSmartAI.o_tianqi_preview_damage
+	XSmartAI.o_tianqi_preview_damage = false
+	var rep_plain := float(ai._parts(toji, e, shk).get("repeats", 0))
+	XSmartAI.o_tianqi_preview_damage = true
+	var rep_prev := float(ai._parts(toji, e, shk).get("repeats", 0))
+	XSmartAI.o_tianqi_preview_damage = prev_was
+	_check("shihun_ai_hits2", int(XToji.ai_profile(toji, shk).get("hits", 0)) == 2 and is_equal_approx(rep_plain, 2.0) and is_equal_approx(rep_prev, 2.0) and is_equal_approx(ai.tq_hits(toji, shk), 2.0),
+		[XToji.ai_profile(toji, shk).get("hits"), rep_plain, rep_prev, ai.tq_hits(toji, shk)])
+	XTianqiBase.TUNE_T644 = false
+	_check("shihun_ai_hits_off1", int(XToji.ai_profile(toji, shk).get("hits", 0)) == 1 and XToji.shihun_hits() == 1, XToji.ai_profile(toji, shk).get("hits"))
+	XTianqiBase.TUNE_T644 = true
 
 	lg.end_battle(0)
 	# 三、黑日焚界
@@ -133,11 +148,47 @@ func _run() -> void:
 	e = st[3]
 	var hr := XDB.rec("Skills", 10151)
 	var nhr := str(hr.get("note", ""))
-	_check("mira_warmup1", str(hr.get("meta", {}).get("Warmup", "")).strip_edges() == "1" and nhr.contains("准备时间：1回合") and not nhr.contains("准备时间：2回合") and nhr.contains("攻击次数：4"), hr.get("meta", {}).get("Warmup"))
+	_check("mira_no_warmup", not hr.get("meta", {}).has("Warmup") and nhr.contains("准备时间：每次1回合") and not nhr.contains("准备时间：2回合") and nhr.contains("攻击次数：4") and XTianqiSkills.spec(10151).get("prep", {}).get("cast") != null, hr.get("meta", {}).get("Warmup"))
 	_check("mira_4hits", int(hr.get("yepEffects", 0)) == 4, hr.get("yepEffects"))
 	var want_m := (3.0 * mira.atk + 1.0 * mira.mat) / mira.atk
 	_check("mira_coef", absf(_ratio(mira, e, 10151) - want_m) < 1e-6, [_ratio(mira, e, 10151), want_m])
-	_check("mira_card", nhr.contains("准备1回合") and not nhr.contains("+50%"), nhr)
+	_check("mira_card", nhr.contains("每次施放前先准备1回合") and not nhr.contains("+50%"), nhr)
+	# 真回合入口：变黑龙、学会黑日焚界，开战预热没有
+	XState.current.actor_advance[MIRA] = 3  # 三阶才能变黑龙（XMira.dragon 要 rank≥3＋10161）
+	for sk in [10151, 10161]:
+		if not mira.skill_ids.has(sk):
+			mira.learn_skill(sk)
+	lg._state_add(mira, XMira.DRAGON)
+	mira.hp = mira.mhp
+	mira.mp = mira.mmp
+	_check("mira_usable_turn1", lg.can_use(mira, hr) and mira.cooldown_left(10151) == 0, [mira.cooldown_left(10151), mira.state_ids])
+	var mp0: float = mira.mp
+	var l1: Array = lg.act(mira, hr, e)
+	var h1 := l1.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("target"), e) and int((x.get("skill", {}) as Dictionary).get("id", 0)) == 10151)
+	_check("mira_prep_turn", h1.is_empty() and mira.is_state_affected(10834) and mira.cooldown_left(10151) == 0 and is_equal_approx(float(mira.mp), mp0), {"hits": h1.size(), "states": mira.state_ids, "cd": mira.cooldown_left(10151), "mp": [mp0, mira.mp]})
+	var l1b: Array = lg.act(mira, hr, e)  # 同一回合再选（多次行动）：仍是准备，不放
+	_check("mira_same_turn_still_prep", l1b.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and int((x.get("skill", {}) as Dictionary).get("id", 0)) == 10151).is_empty(), l1b.size())
+	lg.end_turn()
+	lg.start_turn()
+	mira.hp = mira.mhp
+	mira.mp = mira.mmp
+	var l2: Array = lg.act(mira, hr, e)
+	var h2 := l2.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("target"), e) and int((x.get("skill", {}) as Dictionary).get("id", 0)) == 10151)
+	_check("mira_cast_next_turn", h2.size() == 4 and not mira.is_state_affected(10834) and mira.cooldown_left(10151) == 6, {"hits": h2.size(), "states": mira.state_ids, "cd": mira.cooldown_left(10151)})
+	# 冷却好了再放：又要先准备；准备后隔一回合不放，准备过期，再选还是准备
+	for i in 6:
+		mira.update_cooldowns()
+	mira.hp = mira.mhp
+	mira.mp = mira.mmp
+	var l3: Array = lg.act(mira, hr, e)
+	_check("mira_prep_again_after_cd", l3.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and int((x.get("skill", {}) as Dictionary).get("id", 0)) == 10151).is_empty() and mira.is_state_affected(10834), mira.state_ids)
+	lg.end_turn()
+	lg.start_turn()
+	lg.end_turn()
+	lg.start_turn()
+	_check("mira_prep_expires", not mira.is_state_affected(10834), mira.state_ids)
+	var l4: Array = lg.act(mira, hr, e)
+	_check("mira_expired_preps_again", l4.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and int((x.get("skill", {}) as Dictionary).get("id", 0)) == 10151).is_empty() and mira.is_state_affected(10834), mira.state_ids)
 
 	lg.end_battle(0)
 	# 四、普通一拳
@@ -165,7 +216,7 @@ func _run() -> void:
 	var ohr := XDB.rec("Skills", 10151)
 	_check("rollback", str(o9.get("meta", {}).get("Cooldown", "")).strip_edges() == "99" and (XTianqiSkills.spec(9995).get("self_states", []) as Array).map(func(x): return int(x)) == [10833]
 		and not XDB.rec("Skills", 10218).get("meta", {}).has("Cooldown") and XToji.shihun_hits() == 1
-		and str(ohr.get("meta", {}).get("Warmup", "")).strip_edges() == "2" and int(ohr.get("yepEffects", 0)) == 3
+		and str(ohr.get("meta", {}).get("Warmup", "")).strip_edges() == "2" and int(ohr.get("yepEffects", 0)) == 3 and not XTianqiSkills.spec(10151).has("prep")
 		and absf(_ratio(quan2, e2, 9934) - (3.0 * quan2.atk + 0.01 * quan2.mhp) / quan2.atk) < 1e-6
 		and XTianqiSkills.attack1_spec(_xu_dummy()) == XTianqiSkills.ATTACK1_SPEC,
 		[o9.get("meta", {}).get("Cooldown"), XTianqiSkills.spec(9995).get("self_states"), XDB.rec("Skills", 10218).get("meta", {}).get("Cooldown"), ohr.get("meta", {}).get("Warmup"), ohr.get("yepEffects"), _ratio(quan2, e2, 9934)])

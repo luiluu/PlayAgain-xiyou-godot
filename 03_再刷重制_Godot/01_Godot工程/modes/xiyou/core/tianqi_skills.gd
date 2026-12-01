@@ -2424,9 +2424,34 @@ static func _guard(logic, u) -> Array:
 
 # ---- 变招（替换这次放的技能：克比六式这类按几率换招；原版的 ChangeTo 在表里删掉时用）----
 ## 技能行 variants [{cast, rate, need_skill, rate_with}]：按顺序逐个掷，第一个掷中的换掉
+## T644（T628 v1.1 §1.2「准备」、§6 第 3 件 A；小o 核 P1-1）：技能行 prep {state, cast}＝每次施放前紧挨着准备 1 回合。
+## 身上没有准备状态（或是本回合才挂上的）→ 这次行动换成准备招 cast（不出伤、不付本招消耗与冷却，放完挂 state，见 cast 行 self_states）；
+## 有、且是之前回合挂上的 → 照常放本招并去掉准备状态。准备状态 2 回合、回合末减，下一回合不放就过期。表里 prep 只写在 tune.T644（米拉黑日焚界），
+## 关 XTianqiBase.TUNE_T644＋reload_table() 就没有这一步。返回 null＝不换
+static func _prep_change(logic, u, skill: Dictionary):
+	var pr = spec(int(skill.get("id", 0))).get("prep")
+	if not (pr is Dictionary) or (pr as Dictionary).is_empty():
+		return null
+	var st := int(pr.get("state", 0))
+	var key := "xtq_prep_turn_%d" % int(skill.get("id", 0))
+	var turn := int(logic.turn) if logic != null else 0
+	if st > 0 and u.is_state_affected(st) and int(u.get_meta(key, turn)) < turn:
+		u.remove_state(st)
+		u.remove_meta(key)
+		return null
+	var cast := XDB.rec("Skills", int(pr.get("cast", 0)))
+	if cast.is_empty():
+		return null
+	u.set_meta(key, turn)
+	return cast
+
+
 static func change_to(logic, u, skill):
 	if not (skill is Dictionary) or skill.is_empty() or not (u is XActor) or not cards_on():
 		return skill
+	var prepped = _prep_change(logic, u, skill)
+	if prepped != null:
+		return prepped
 	var rows: Array = spec(int(skill.get("id", 0))).get("variants", [])
 	for r in rows:
 		if r.has("need_skill") and not owns(u, r.need_skill):

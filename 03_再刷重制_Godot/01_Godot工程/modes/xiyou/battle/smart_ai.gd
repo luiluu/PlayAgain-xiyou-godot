@@ -701,6 +701,8 @@ func _parts(a: XBattler, t: XBattler, rec: Dictionary) -> Dictionary:
 		repeats *= float(p.hits) if p.has("hits") else seq_hits(a, rec)
 	if tq_rec and previewed(rec):
 		repeats = tq_hits(a, rec)  # 统一预览：模块钩子按实战段数折了单段（流萤 1/5、1/9，游云 ×0.2，双针 ×0.555），段数要对齐实战（T282 核查 P1-1）
+	elif tq_rec and XToji.own(a) and XToji.MAIN.find(id) == 2:
+		repeats = float(XToji.shihun_hits())  # T644（小o 核 P2-1）：天启篇释魂刀实战按 XToji 段数逐段打（第一条 ACTION EFFECT 打完全部段），不按序列条数
 	return {"raw": value, "profile": p, "tq_rec": tq_rec, "repeats": clampf(repeats, 1, 32)}
 
 
@@ -710,7 +712,7 @@ func _parts(a: XBattler, t: XBattler, rec: Dictionary) -> Dictionary:
 func tq_hits(a: XBattler, rec: Dictionary) -> float:
 	var id := int(rec.get("id", 0))
 	var tp := XToji.ai_profile(a, rec)
-	if tp.has("hits") and XToji.MAIN.find(id) == 0:
+	if tp.has("hits") and XToji.MAIN.find(id) in [0, 2]:  # T644：释魂刀同游云，按 XToji 记的段数（天启篇 2）
 		return float(tp.hits)
 	var n := XRaven.repeats(a, rec, XBattleLogic.attack_repeats(a, rec, 1))
 	if XYomiJingliu._j_action(a, rec):

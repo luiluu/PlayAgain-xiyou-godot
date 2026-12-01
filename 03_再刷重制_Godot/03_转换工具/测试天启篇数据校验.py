@@ -541,6 +541,46 @@ class Batch3Fixture(unittest.TestCase):
         self.assertNotIn('带 4', out)
 
 
+class SkillReworkT644(unittest.TestCase):
+    """T644（小o 核 P3-1）：角色行 attack1 的伤害结构与整数约束、技能行 prep 结构；坏字段要拒绝。"""
+
+    def _table(self):
+        return chk._load_opt('skill_rework.json')
+
+    def _bad(self, t):
+        return chk._with_tune(chk.skill_rework_rules)(t) + chk.coef_integer_rules(t)
+
+    def test_real_ok(self):
+        self.assertFalse([b for b in self._bad(self._table()) if 'attack1' in b or 'prep' in b])
+
+    def test_attack1_damage_array(self):
+        t = self._table()
+        t['tune']['T644']['actors']['152']['attack1']['damage'] = [1, 2]
+        self.assertTrue(any('attack1' in b and 'damage 要是字典' in b for b in self._bad(t)))
+
+    def test_attack1_bad_stat(self):
+        t = self._table()
+        t['tune']['T644']['actors']['152']['attack1']['damage']['stats'] = {'foo': 1}
+        self.assertTrue(any('stats.foo' in b for b in self._bad(t)))
+
+    def test_attack1_decimal(self):
+        t = self._table()
+        t['tune']['T644']['actors']['152']['attack1']['damage']['stats'] = {'atk': 3.3}
+        self.assertTrue(any('actors/152/attack1/damage/stats/atk' in b for b in self._bad(t)))
+
+    def test_attack1_not_dict(self):
+        t = self._table()
+        t['tune']['T644']['actors']['152']['attack1'] = 'atk*3'
+        self.assertTrue(any('attack1' in b and '要是字典' in b for b in self._bad(t)))
+
+    def test_prep_bad(self):
+        t = self._table()
+        t['tune']['T644']['skills']['10151']['prep'] = {'state': 10834}
+        self.assertTrue(any('prep' in b and '正整数' in b for b in self._bad(t)))
+        t['tune']['T644']['skills']['10151']['prep'] = {'state': 10834, 'cast': 99999}
+        self.assertTrue(any('prep.cast 99999' in b for b in self._bad(t)))
+
+
 class SkillReworkGrowth(unittest.TestCase):
     """tiers.growth 成长型名单非空（XTianqiWeakClear 失败即关闭靠它，gpt 复核 P2）。"""
 
