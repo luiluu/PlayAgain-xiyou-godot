@@ -461,7 +461,11 @@ static func _pick_one(list: Array, used: Dictionary, rng: RandomNumberGenerator)
 
 # ---- 2. 状态、严格 req_level 装备、神器成长构造 ----
 
-func _build_state(tpl: String, diff: String, tinfo: Dictionary, f: int, lv: int, ln: String, sd: int, helper_roll: Dictionary = {}) -> Dictionary:
+func _build_state(tpl: String, diff: String, tinfo: Dictionary, f: int, lv: int, ln: String, sd: int) -> Dictionary:
+	return _build_d271_state(tpl, diff, tinfo, f, lv, ln, sd, {})
+
+
+func _build_d271_state(tpl: String, diff: String, tinfo: Dictionary, f: int, lv: int, ln: String, sd: int, helper_roll: Dictionary) -> Dictionary:
 	var ids: Array = tinfo.field.duplicate()
 	var helper_id := int(tinfo.helper)
 	var all_ids := ids + [helper_id]
@@ -1131,7 +1135,11 @@ static func _learn_secrets_cached(a: XActor, ratio: float) -> void:
 
 # ---- 3. 战斗执行 ----
 
-func _fight_floor(s: XState, f: int, ln: String, sd: int, logic: XBattleLogic = null) -> Dictionary:
+func _fight_floor(s: XState, f: int, ln: String, sd: int) -> Dictionary:
+	return _fight_d271_floor(s, f, ln, sd, VPLogic.new())
+
+
+func _fight_d271_floor(s: XState, f: int, ln: String, sd: int, logic: XBattleLogic) -> Dictionary:
 	XState._become_current(s)
 	seed(sd + 55555)
 	var troop := 0
@@ -1152,8 +1160,6 @@ func _fight_floor(s: XState, f: int, ln: String, sd: int, logic: XBattleLogic = 
 			return {"error": "prepare body 失败: " + ln, "won": false, "turns": 0, "deaths": 4, "falls_total": 0}
 		troop = int(XTianqiLine.data(ln).shell_troop)
 
-	if logic == null:
-		logic = VPLogic.new()
 	logic.setup(troop, s, XBattleRandom.create(str(s.random_master)))
 	logic.auto = true
 	if run_events:

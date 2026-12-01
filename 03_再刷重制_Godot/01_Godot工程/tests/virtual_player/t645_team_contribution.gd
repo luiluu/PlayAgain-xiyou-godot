@@ -141,7 +141,7 @@ func _sample(crown: String, tpl: String, diff: String, team: Dictionary, sd: int
 		roster.super_cap = real_cap + 1
 		rng = team.t645_helper_roll
 		tinfo.field[3] = aid
-	var built := _build_state(tpl, diff, tinfo, CASE_FLOOR, lv, CASE_LINE, sd, rng)
+	var built := _build_d271_state(tpl, diff, tinfo, CASE_FLOOR, lv, CASE_LINE, sd, rng)
 	if aid == 0:
 		team.t645_helper_roll = tinfo.t645_capture_helper
 	var s: XState = built.state
@@ -159,7 +159,7 @@ func _sample(crown: String, tpl: String, diff: String, team: Dictionary, sd: int
 	roster.super_cap = maxi(real_cap, required)
 	var logic := ContributionLogic.new()
 	logic.trial_bloom = trial
-	var result := _fight_floor(s, CASE_FLOOR, CASE_LINE, sd, logic)
+	var result := _fight_d271_floor(s, CASE_FLOOR, CASE_LINE, sd, logic)
 	roster.super_cap = real_cap
 	result["lineup"] = lineup
 	result["counterfactual"] = required > real_cap
