@@ -1223,6 +1223,8 @@ func _p7() -> void:
 		and is_equal_approx(nano_off[0], 12.0) and int(nano_off[1][0].n) == 2, [d9.size(), d9_int, nano, gy_on, gy_off, nano_off, gy_pct_on, gy_pct_off])
 	_check("p7_d209_guyu_cards", gy_card_on and gy_card_off, [gy_card_on, gy_card_off, gy_note.call(10288)])
 	# 【cc·T496】D287 路线一（Kyo 11-25 事项 55 选 A）：超强者主招按炼狱 80% 实测收拢、五人离群修；系数整数或整数百分比；关掉 TUNE_D287 回 D209
+	var t645_was := XTianqiBase.TUNE_T645
+	XTianqiBase.TUNE_T645 = false  # 下方保留 D287／T502 历史回归
 	XTianqiBase.TUNE_D287 = d287_on
 	XTianqiSkills.reload_table()
 	var d287 := XTianqiSkills.data().get("tune", {}).get("D287", {}).get("skills", {}) as Dictionary
@@ -1309,7 +1311,6 @@ func _p7() -> void:
 	var f_lv50 := XTianqiSkills.formula(tusu, te, sk_gr)
 	var exp_lv50 := tusu.atk * 11.0 * XTianqiSkills.level_scale(tusu)
 	var hits_lv50 := tlg.execute(host, sk_gr, te, true).filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("target"), te)).size()
-	tlg.end_battle(0)
 	_check("p7_d287_tusu_cap_hits",
 		is_equal_approx(XTianqiBase.single_hit_cap(tusu), 11.0 / 2.5) and is_equal_approx(XTianqiBase.single_hit_cap(tusu, 10315), 11.0)
 		and is_equal_approx(cap_with, 3.0) and is_equal_approx(f_with, exp_with) and hits_with == 3
@@ -1324,6 +1325,34 @@ func _p7() -> void:
 		and not lg_text.contains("多命中一次") and not lg_text.contains("命中后降低目标物防、魔防")
 		and lg_text.contains("主动施放打两段") and lg_text.contains("魔法攻击×6＋生命上限×1%") and lg_text.contains("每个星影再打两段") and lg_text.contains("提高20%") and lg_text.contains("最多提高60%") and lg_text.contains("每次命中降低目标物防和魔防，持续2回合"),
 		{"guanri": gr_text, "lengguang": lg_text})
+	XTianqiBase.TUNE_T645 = true
+	XTianqiSkills.reload_table()
+	var gr645 := XDB.rec("Skills", 10315)
+	var d645: Dictionary = XTianqiSkills.spec(10315).damage
+	var lens645: Dictionary = XTianqiSkills.spec(10337)
+	var zl645: Dictionary = XTianqiSkills.spec(5670).damage
+	var meteor645: Dictionary = XTianqiSkills.spec(5673).damage
+	_check("p7_t645_switch", int(d645.stats.atk) == 4 and int(lens645.damage.stats.mat) == 1
+		and is_equal_approx(float(lens645.damage.stats.mhp), 0.01) and int(lens645.seq[0].n) == 2
+		and int(zl645.coef) == 2 and int(zl645.sub_coef) == 1 and int(meteor645.coef) == 2 and int(meteor645.sub_coef) == 1
+		and is_equal_approx(XGuyu.tq_pct("finish_pct", 100.0), 0.07), [d645, lens645.damage, zl645, meteor645])
+	tusu.change_level_mv(81)
+	tusu.recover_all()
+	host.recover_all()
+	te.recover_all()
+	var new_with := tlg.execute(host, gr645, te, true).filter(func(x): return x is Dictionary and x.get("type") == "hit" and is_same(x.get("target"), te)).size()
+	tusu.equips[rslot] = null
+	tusu.param_mark_dirty()
+	tusu.recover_all()
+	host.recover_all()
+	te.recover_all()
+	var new_single := XTianqiSkills.formula(tusu, te, gr645)
+	var new_without := tlg.execute(host, gr645, te, true).filter(func(x): return x is Dictionary and x.get("type") == "hit" and is_same(x.get("target"), te)).size()
+	_check("p7_t645_tusu_hits", new_with == 3 and new_without == 1
+		and is_equal_approx(new_single, tusu.atk * 4.0 * XTianqiSkills.level_scale(tusu))
+		and is_equal_approx(XTianqiBase.single_hit_cap(tusu, 10315), 11.0 / 2.5), [new_with, new_without, new_single])
+	tlg.end_battle(0)
+	XTianqiBase.TUNE_T645 = t645_was
 	XTianqiBase.PHASE4 = p4_was
 	XTianqiSkills.reload_table()
 	XState._become_current(s)

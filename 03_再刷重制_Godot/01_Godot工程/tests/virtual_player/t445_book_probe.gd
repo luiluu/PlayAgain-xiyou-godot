@@ -7,7 +7,7 @@ extends "res://tests/virtual_player/k_calibrate.gd"
 ## zhengdao：T488，T438 证道 D 模板满配（Lv81、100% 熟练度/烙印、3 槽极品词条、D282 9/7/6 秘籍格、0 抽奖书），与 lianyu 同口径。
 ## --t488-proposal：T488 开关式试改（默认关闭，仅内存覆写，不改正式数据表；供 Kyo 拍板前量数验证）。
 ## --noisy --seed=101/202/303 为随机样本；不带 --noisy 跑确定值。JSON 输出可加 --out=<路径>。
-## T645：--team-contribution [--out=<路径>] 走 T502 编组的 D271 五档对照；--no-t645 可量覆盖前。
+## T645：--team-contribution [--difficulty=<单档>] [--out=<路径>] 走 T502 编组的 D271 对照；--no-t645 可量覆盖前。
 
 const D271 := preload("res://tests/virtual_player/t438_d271_benchmark.gd")
 const LIANYU := "lianyu"
@@ -157,8 +157,12 @@ func _ready() -> void:
 			weak_tail = true
 		elif arg == "--no-bind-probe":
 			bind_probe = false
+		elif arg == "--no-t645":
+			XTianqiBase.TUNE_T645 = false
+			XTianqiSkills.reload_table()
 		elif arg == "--no-d287":  # T496：关掉 D287 收拢覆盖层（改前对照）；k_calibrate 也会读到同一开关
 			XTianqiBase.TUNE_D287 = false
+			XTianqiBase.TUNE_T645 = false  # D287 前的 T502 木桩对照也关掉更新的辅助层
 			XTianqiSkills.reload_table()
 	if book_build not in ["normal", "empty", "balanced", "extreme", LIANYU, ZHENGDAO]:
 		push_error("未知量数配法：" + book_build)

@@ -6,7 +6,8 @@ const GRADES := {"xunchang": "A", "jianxian": "A", "jiusi": "B", "lianyu": "C", 
 const CASE_FLOOR := 36
 const CASE_LINE := "war"
 const SEEDS := [1, 2, 3]
-const GUYU_PROPOSAL := "--guyu-self-bloom-5"
+const ROUND_LIMIT := 14  # T628 的对照观察窗上沿。到顶记超时，仍入样。
+var difficulty_filter := ""
 
 
 class ContributionLogic extends VPLogic:
@@ -53,6 +54,8 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			out_path = arg.trim_prefix("--out=")
+		elif arg.begins_with("--difficulty="):
+			difficulty_filter = arg.trim_prefix("--difficulty=")
 		elif arg == "--no-t645":
 			XTianqiBase.TUNE_T645 = false
 			XTianqiSkills.reload_table()
@@ -60,17 +63,23 @@ func _ready() -> void:
 
 
 func _run() -> void:
+	if difficulty_filter != "" and not GRADES.has(difficulty_filter):
+		push_error("T645 未知难度：" + difficulty_filter)
+		get_tree().quit(2)
+		return
 	preload("res://tests/xiyou_test_env.gd").isolate("t645_%d" % OS.get_process_id(), false)
 	XMessageBox.auto = true
 	XEnemy.force_roll = 100.0
 	var tmp_crown := OS.get_cache_dir().path_join("t645_crown_%d.json" % OS.get_process_id())
 	var prev_crown := XDemonCrown.path_override
 	XDemonCrown.path_override = tmp_crown
-	var trial := OS.get_cmdline_user_args().has(GUYU_PROPOSAL)
+	max_turns = ROUND_LIMIT
 	teams_n = 4
 	var results := []
 	var failed := false
 	for diff in GRADES:
+		if difficulty_filter != "" and diff != difficulty_filter:
+			continue
 		var tpl: String = GRADES[diff]
 		var team := _reference_team(tpl)
 		if team.is_empty():
@@ -81,9 +90,16 @@ func _run() -> void:
 			for sample in SEEDS:
 				var sd := base_seed + _tpl_offset(tpl) + CASE_FLOOR * 1000 + _line_offset(CASE_LINE) + int(sample)
 				var control := _sample(tmp_crown, tpl, diff, team, sd, size, 0, false)
-				for actor_id in ([XGuyu.ACTOR] if trial else SUPPORTS):
-					var candidate := _sample(tmp_crown, tpl, diff, team, sd, size, actor_id, trial)
+				for actor_id in SUPPORTS:
+					var candidate := _sample(tmp_crown, tpl, diff, team, sd, size, actor_id, false)
 					var pair := _pair(diff, size, sample, actor_id, control, candidate)
+					# 到第一次本人绽放前两种规则完全相同；没触发时可以直接复用同场结果。
+					if actor_id == XGuyu.ACTOR and not pair.has("error"):
+						var proposal := candidate
+						if int(candidate.own_bloom_casts) > 0:
+							proposal = _sample(tmp_crown, tpl, diff, team, sd, size, actor_id, true)
+						pair["guyu_proposal"] = _pair(diff, size, sample, actor_id, candidate, proposal)
+						failed = failed or pair.guyu_proposal.has("error")
 					failed = failed or pair.has("error")
 					results.append(pair)
 					print("T645_PAIR ", JSON.stringify(pair))
@@ -94,7 +110,7 @@ func _run() -> void:
 			push_error("T645 无法写入量数文件")
 			failed = true
 		else:
-			out.store_string(JSON.stringify({"floor": CASE_FLOOR, "line": CASE_LINE, "tune": XTianqiBase.TUNE_T645, "guyu_trial": trial, "pairs": results}, "  "))
+			out.store_string(JSON.stringify({"floor": CASE_FLOOR, "line": CASE_LINE, "round_limit": ROUND_LIMIT, "tune": XTianqiBase.TUNE_T645, "pairs": results}, "  "))
 			out.close()
 	print("T645_DONE pairs=%d errors=%s" % [results.size(), failed])
 	get_tree().quit(2 if failed else 0)

@@ -293,6 +293,8 @@ func _tune_d189() -> void:
 	XTianqiBase.TUNE_D287 = false  # T496/T502/T528：D287 叠在 D189/D200/D198 之上，本段只看 D189/D200/D198 各自层，D287 层由 xiyou_tianqi_skills p7_d287_table 管
 	var t644_was := XTianqiBase.TUNE_T644
 	XTianqiBase.TUNE_T644 = false  # T644：K-D 改型层叠在 D287 之后（9934、10151、10218、9995），本段同样只看下面几层，T644 层由 xiyou_tianqi_t644 管
+	var t645_was := XTianqiBase.TUNE_T645
+	XTianqiBase.TUNE_T645 = false  # T645：贯日和棱光的历史覆盖值仍按原测试验证
 	XTianqiSkills.reload_table()
 	var on_coef := float(XTianqiSkills.spec(10727).damage.coef)
 	var on_hp := float(XTianqiSkills.spec(7057).damage.stats.mhp)
@@ -371,6 +373,7 @@ func _tune_d189() -> void:
 	XTianqiBase.TUNE_D209 = d209_was
 	XTianqiBase.TUNE_D287 = d287_was
 	XTianqiBase.TUNE_T644 = t644_was
+	XTianqiBase.TUNE_T645 = t645_was
 	XTianqiSkills.reload_table()
 
 ## 开着但是西游档：全走关着
@@ -733,6 +736,9 @@ func _hit_cap_t641() -> void:
 	if keep_10140 != null:
 		pend_dict["10140"] = keep_10140
 	var mira_cap := mira_base * cap44 / XTianqiSkills.hit_weight(d_mira)
+	var t645_was := XTianqiBase.TUNE_T645
+	XTianqiBase.TUNE_T645 = false  # 钟离用 T641 当时的权重，验证原有条件确实会触发上限
+	XTianqiSkills.reload_table()
 	var zl: XActor = s.actor(107)
 	zl.learn_skill(5675)
 	var sk_zl := XDB.rec("Skills", 5670)
@@ -751,6 +757,8 @@ func _hit_cap_t641() -> void:
 		d_zl["conds"] = keep_zl_conds
 	else:
 		d_zl.erase("conds")
+	XTianqiBase.TUNE_T645 = t645_was
+	XTianqiSkills.reload_table()
 	_check("t641.skills_filtered_still_capped",
 		is_equal_approx(mira_pend_cap, 11.0) and is_equal_approx(mira_got, mira_cap) and is_equal_approx(zl_got, zl_cap),
 		[mira_pend_cap, mira_got, mira_cap, zl_got, zl_cap])
