@@ -1,13 +1,13 @@
 {
   "projectId": "kyo.godot_remake",
   "scope": "独立 Godot 工程开发修订；不替代现有西游 MOD 更新编号",
-  "current": "dev.994",
-  "sequence": 994,
-  "next": "dev.995",
-  "nextSequence": 995,
+  "current": "dev.995",
+  "sequence": 995,
+  "next": "dev.996",
+  "nextSequence": 996,
   "releaseVersion": null,
   "publicReleaseCreated": false,
-  "currentChange": "t654",
+  "currentChange": "t644",
   "runtimeVersionFile": "01_Godot工程/content/build_info.json",
   "legacyModVersionUnchanged": "v0.04"
 }
