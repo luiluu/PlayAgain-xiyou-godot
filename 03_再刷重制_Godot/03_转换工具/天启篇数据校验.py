@@ -5097,6 +5097,12 @@ def skill_overrides_rules(table: dict) -> list:
     check('summon_samples', war['guard'] == 'XTianqi.active' and war['spawn']['damage'] is False
           and war['spawn']['book'] == 'member_and_arrival_turn' and war['action']['kind'] == 'pending'
           and war['action']['skill_key'] == 'add_attack', '召唤和无号招须独立记账')
+    # 30～33 层守层者变身二阶段（XGuardianRework.transform_after 保留原层集火身份）须各有 D248 行
+    by_enemy = table['by_enemy']
+    for eid, sid, fl in (('538', '3798', 30), ('929', '3801', 31), ('929', '3798', 32), ('930', '3798', 33)):
+        row = (by_enemy.get(eid) or {}).get(sid) or {}
+        check(f'by_enemy.{eid}.{sid}', row.get('guardian_floor') == fl and row.get('focus_ref') == 'D248',
+              f'守层者变身二阶段 {fl} 层集火缺失')
     return bad
 
 
