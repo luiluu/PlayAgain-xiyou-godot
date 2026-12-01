@@ -547,6 +547,9 @@ func build_difficulty(slot: int, focus_key: String, on_pick: Callable, on_back: 
 				_shake(b)
 				_show_toast(ZHENGDAO_TOAST)
 				return
+			if XTianqiZhengdaoWipe.confirm_needed(key):
+				_confirm_zhengdao(b, slot, on_pick.bind(key))   # T627：证道全灭即删档，二次确认
+				return
 			on_pick.call(key))
 		if key == focus_key or (focus_btn == null and focus_key == "" and not locked):
 			focus_btn = b
@@ -564,6 +567,44 @@ func build_difficulty(slot: int, focus_key: String, on_pick: Callable, on_back: 
 		focus_btn = cards[0]
 	focus_btn.grab_focus.call_deferred()
 	relayout()
+
+
+## 证道二次确认（T627，XTianqiZhengdaoWipe）：统一确认弹窗、危险样式（光标默认停「再想想」）。确定＝go；再想想／取消＝回到证道卡
+var _dlg: XSkinConfirm = null
+
+
+func _confirm_zhengdao(card_btn: Button, slot: int, go: Callable) -> void:
+	get_viewport().gui_release_focus()   # 底下的难度卡别再吃确定键
+	_dlg = XSkinConfirm.open(self, {"title": XTianqiZhengdaoWipe.confirm_title(), "body": XTianqiZhengdaoWipe.confirm_body(slot),
+		"buttons": [XTianqiZhengdaoWipe.CONFIRM_YES, XTianqiZhengdaoWipe.CONFIRM_NO], "danger": true})
+	_dlg.name = "ZhengdaoConfirm"
+	var back := func():
+		_close_dlg()
+		if is_instance_valid(card_btn):
+			card_btn.grab_focus()
+	_dlg.chosen.connect(func(i: int):
+		if i == 0:
+			_close_dlg()
+			go.call()
+		else:
+			back.call())
+	_dlg.cancelled.connect(back)
+
+
+func _close_dlg() -> void:
+	if _dlg != null and is_instance_valid(_dlg):
+		_dlg.queue_free()
+	_dlg = null
+
+
+## 弹窗开着时键盘／手柄先给它（吞掉，不穿到底下的卡片和 entry 的取消键）
+func _input(event: InputEvent) -> void:
+	if _dlg != null and is_instance_valid(_dlg) and _dlg.handle_input(event):
+		XKeyMap.handled(self)
+
+
+func zhengdao_dialog() -> XSkinConfirm:
+	return _dlg if _dlg != null and is_instance_valid(_dlg) else null
 
 
 func _difficulty_card(d: Dictionary) -> Button:

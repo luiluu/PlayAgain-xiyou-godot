@@ -1050,6 +1050,8 @@ func _main() -> void:
 		# BattleManager.checkBattleEnd（rpg_managers.js 2614）先判 $gameParty.isAllDead 再判 $gameTroop.isAllDead：
 		# 反伤、自爆同时打死最后一个敌人和最后一个我方时算输（审查第 75 期 P2-1，原来先判赢）
 		if logic.is_lost():
+			if not can_lose:
+				XTianqiZhengdaoWipe.on_defeat(XState.current)  # T627：证道全灭即删档，判输那一刻就删（战败消息、淡出之前；小o 核 P1-2）
 			await _defeat()
 			XEnemyBook.on_battle_end(XState.current, book_appeared, logic.enemies)
 			logic.end_battle(2)

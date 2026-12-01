@@ -38,6 +38,8 @@ var top := 0
 var act := 0
 var confirm_index := 0
 var confirm_text := ""
+## 提示框（notice）的标题：空＝存档校验失败那条（新界面照旧画校验失败标题）；T627 限格提示传「无法保存」
+var notice_title := ""
 var help_text := ""
 var help_win: XMVWindow
 var list_win: XMVWindow
@@ -149,7 +151,7 @@ func action_enabled(i: int) -> bool:
 		"load":
 			return data(slot()) != null or seal_failed(slot())
 		"save":
-			return mode == "save"
+			return mode == "save" and not XTianqiZhengdaoWipe.save_blocked(XState.current, slot())  # T627：证道局别的格「保存」灰掉
 		_:
 			return XSave.exists(slot())
 
@@ -481,6 +483,10 @@ func ok() -> void:
 			act = 0 if mode == "load" else 1
 			_update_action_help()
 		"action":
+			if mode == "save" and str(ACTIONS[act][1]) == "save" and XTianqiZhengdaoWipe.save_blocked(XState.current, slot()):
+				_start_notice(XTianqiZhengdaoWipe.one_slot_text(XState.current), "无法保存")   # T627：证道局只许存回绑定格，按了说清楚
+				_refresh()
+				return
 			if not action_enabled(act):
 				XSound.system(3)
 				return
@@ -545,7 +551,8 @@ func _start_confirm(text: String) -> void:
 
 
 ## 只有「确定」的提示框（存档校验失败）：宽按最长一行，高＝行数＋1
-func _start_notice(text: String) -> void:
+func _start_notice(text: String, title := "") -> void:
+	notice_title = title
 	XSound.system(3)
 	confirm_text = text
 	confirm_index = 0
