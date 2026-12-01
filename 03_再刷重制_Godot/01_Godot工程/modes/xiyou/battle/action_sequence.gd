@@ -355,6 +355,8 @@ func _modify(kind: String, name: String, list: Array) -> void:
 			continue  # 天启篇：卡里按目标生命比例扣血的招对首领无效（曹操枭雄霸气、希格雯心意注射）
 		var base: float = t.mhp if kind == "HP" else (t.mmp if kind == "MP" else t.max_tp())
 		var v := js_parse_int(base * change * 0.01 if percent else change)
+		if logic.end_turn_audit and percent and kind == "HP" and t is XEnemy and v != 0.0:
+			XTianqiHpAudit.note_target_dep_of(logic, t, "seq_hp_pct")
 		_gains.append([t, kind, logic.sequence_gain(t, kind, v, user, _resources if kind in ["HP", "MP"] else null)])
 	_resources.boss_output.leave_action()
 
@@ -563,12 +565,19 @@ func _atom(a: String):
 		var rb2 := _who(m.get_string(4), target)
 		if lb == null or rb2 == null:
 			return null
+		if logic.end_turn_audit:
+			if lb is XEnemy and m.get_string(2) in ["hp", "mhp"]:
+				XTianqiHpAudit.note_target_dep_of(logic, lb, "seq_cond_hp")
+			if rb2 is XEnemy and m.get_string(5) in ["hp", "mhp"]:
+				XTianqiHpAudit.note_target_dep_of(logic, rb2, "seq_cond_hp")
 		return _compare(float(lb.get(m.get_string(2))), m.get_string(3), float(rb2.get(m.get_string(5))) * float(m.get_string(6)))
 	m = _re("^(user|target)\\.(agi|atk|def|mat|mdf|luk|hp|mp|mhp|mmp|tp)\\s*(>=|<=|>|<|==|===)\\s*(user|target)?\\.?(agi|atk|def|mat|mdf|luk|hp|mp|mhp|mmp|tp)?(\\d+(?:\\.\\d+)?)?$").search(a)
 	if m:
 		var left := _who(m.get_string(1), target)
 		if left == null:
 			return null
+		if logic.end_turn_audit and left is XEnemy and m.get_string(2) in ["hp", "mhp"]:
+			XTianqiHpAudit.note_target_dep_of(logic, left, "seq_cond_hp")
 		var right: float
 		if m.get_string(6) != "":
 			right = float(m.get_string(6))
@@ -576,6 +585,8 @@ func _atom(a: String):
 			var rb := _who(m.get_string(4), target)
 			if rb == null or m.get_string(5) == "":
 				return null
+			if logic.end_turn_audit and rb is XEnemy and m.get_string(5) in ["hp", "mhp"]:
+				XTianqiHpAudit.note_target_dep_of(logic, rb, "seq_cond_hp")
 			right = float(rb.get(m.get_string(5)))
 		return _compare(float(left.get(m.get_string(2))), m.get_string(3), right)
 	if a == "true":

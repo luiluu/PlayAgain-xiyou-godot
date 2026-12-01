@@ -114,7 +114,12 @@ static func _one(logic: XBattleLogic, rc: XResourceContext, b: XBattler, st: Dic
 	if element != 0:
 		value *= float(test_hooks.element_rate.call(b, element)) if test_hooks.has("element_rate") else b.element_rate(element)
 	value = floorf(value + 0.5)  # Math.round
+	var _dot_used_before := XTianqiCombat.dot_budget_used(b) if logic.end_turn_audit else 0.0
 	value = XTianqiCombat.cap_extdot(b, id, value)  # T453（D273）：守层者／首领的火海类持续伤害并进每回合 5% 预算
+	if logic.end_turn_audit and b is XEnemy:
+		var _dot_spent := XTianqiCombat.dot_budget_used(b) - _dot_used_before
+		if _dot_spent > 0.0:
+			XTianqiHpAudit.note_extdot_budget_of(logic, b, id, _dot_spent)
 	if value == 0.0:
 		return
 	rc.seed_result(b, XResourceContext.empty_result())

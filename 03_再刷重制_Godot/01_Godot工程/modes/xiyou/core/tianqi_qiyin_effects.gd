@@ -563,6 +563,8 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 	# 灰镰：普通敌人低于线直接处决
 	var ex := _p(logic, u, "execute_normal")
 	if not ex.is_empty() and t.is_alive() and not XBossStatus.is_boss(t) and t.hp < t.mhp * float(ex.below_pct) / 100.0:
+		if logic.end_turn_audit:
+			XTianqiHpAudit.note_target_dep_of(logic, t, "qiyin:execute_normal")
 		_lose_hp(logic, t, t.hp, st.logs)
 		fu_mark(logic, u, t, r)  # T243（T240 复核 P3-2）：灰镰处决同上，补记致命一击
 	# 无字：普攻后给生命最低的队友回这次伤害的一成
@@ -697,6 +699,8 @@ static func end_action(logic, u, skill) -> Array:
 			if int(hu.followups) >= int(fu.per_turn) or n >= int(TUNE.followup_max_per_action):
 				break
 			if t.is_alive() and t.hp < t.mhp * float(fu.below_pct) / 100.0:
+				if logic.end_turn_audit:
+					XTianqiHpAudit.note_target_dep_of(logic, t, "qiyin:ally_followup_execute")
 				hu.followups = int(hu.followups) + 1
 				n += 1
 				st.depth = int(st.depth) + 1
