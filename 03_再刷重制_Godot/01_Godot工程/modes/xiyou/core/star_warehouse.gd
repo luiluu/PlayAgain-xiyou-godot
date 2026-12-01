@@ -136,7 +136,7 @@ static func deposit_gear(s: XState, rec: Dictionary) -> String:
 	var pre_sync = rec.duplicate(true) if (XXufeng.is_tracked_gear(rec) or XXiyouNerf.is_tracked_gear(rec)) else null
 	XXufeng.sync_gear_for_state(s, rec)  # 西游档徐凤年重做（T440）：存入星级仓库前按当前开关与存档模式同步 76/129/143
 	XXiyouNerf.sync_gear_for_state(s, rec)  # 西游档离群削弱（T465）：存入星级仓库前同步 Weapon 87
-	var jinran_wh := XTianqiJinran.before_star_deposit(s, rec)  # 天启篇法宝浸染（T598）：关开关存本档本命时签发一次性存仓凭条（西游档／干净档空操作）
+	var jinran_wh := XTianqiJinran.before_star_deposit(s, rec, undo)  # 天启篇法宝浸染（T598／T640）：关开关存本档本命时签发一次性存仓凭条，取消未存档取出时从事务快照恢复原凭条（西游档／干净档空操作）
 	_gear.append(rec)
 	if not _changed():
 		_gear.pop_back()
