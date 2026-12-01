@@ -174,7 +174,7 @@ static func run(code: String, interp) -> Array:
 	if gaze:
 		var table: Array = XDB.table("Actors")
 		for id in range(1, table.size()):
-			if not table[id] is Dictionary or str(table[id].get("name", "")) == "" or XGojo.hidden(id):  # 五条悟只在天启篇
+			if not table[id] is Dictionary or str(table[id].get("name", "")) == "" or XGojo.hidden(id) or XTianqiPlaceholders.hidden(id, s):  # 五条悟只在天启篇；启封占位角色没开放
 				continue
 			var who: XActor = s.actor(id)
 			if XWeakChallenge.is_weak(who):
@@ -240,7 +240,7 @@ static func run(code: String, interp) -> Array:
 	var one := _actor_by_variable(js)
 	if not one.is_empty():
 		var aid := int(s.variable(int(one.variable)))
-		if not XDB.rec("Actors", aid).is_empty():
+		if not XDB.rec("Actors", aid).is_empty() and not XTianqiPlaceholders.hidden(aid, s):
 			var who := s.actor(aid)
 			var sec_blocked := false
 			for call in one.calls:

@@ -84,6 +84,6 @@ func _run() -> void:
 	get_tree().quit(0 if passed == total else 1)
 
 
-## 图鉴目录的原版槽数：重制新加的五条悟 180（XGojo）天启篇以外不进目录
+## 图鉴目录的原版槽数：重制新加的五条悟 180（XGojo）天启篇以外不进目录；启封占位角色 181～187（XTianqiPlaceholders）没开放都不进
 func _slots() -> int:
-	return (XDB.table("Actors") as Array).size() - (1 if XGojo.ENABLED else 0)
+	return (XDB.table("Actors") as Array).size() - (1 if XGojo.ENABLED else 0) - XTianqiPlaceholders.ids().size()
