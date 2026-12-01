@@ -2707,5 +2707,53 @@
    "resolve": "C",
    "support": "E"
   }
+ },
+ "placeholders": {
+  "_note": "启封占位角色 181～187 的六维（事项 116，XTianqiPlaceholders）。核查 P2-2：放在 actors 之外，R4 档位均值、对账名单都不算；开放时再挪进 actors。181 芙空、182 咩咩子是新角色设定 v0.7 §8.1 草稿（以 T558 实测为准）；183 轮回者·里德（超强者，技能重构 v0.2 第 11 节）六维没出稿；184～187 四骑士入队版档位、六维都没定，跟 knights 段的首领那份分开。",
+  "181": {
+   "name": "芙空",
+   "class": "super",
+   "output": "S",
+   "survive": "D",
+   "speed": "SS",
+   "wit": "A",
+   "resolve": "C",
+   "support": "E"
+  },
+  "182": {
+   "name": "咩咩子",
+   "class": "super",
+   "output": "S",
+   "survive": "B",
+   "speed": "B",
+   "wit": "B",
+   "resolve": "A",
+   "support": "E"
+  },
+  "183": {
+   "name": "轮回者·里德",
+   "class": "super",
+   "dims": "待定"
+  },
+  "184": {
+   "name": "勇者",
+   "class": "待定",
+   "dims": "待定"
+  },
+  "185": {
+   "name": "莉co",
+   "class": "待定",
+   "dims": "待定"
+  },
+  "186": {
+   "name": "小镇做题家",
+   "class": "待定",
+   "dims": "待定"
+  },
+  "187": {
+   "name": "混子",
+   "class": "待定",
+   "dims": "待定"
+  }
  }
 }

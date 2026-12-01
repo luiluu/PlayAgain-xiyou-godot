@@ -5057,6 +5057,89 @@ def actor_names_leftover_rules(table: dict, rework) -> list:
     return bad
 
 
+# ---- 启封占位角色（事项 116，Kyo 11-29；core/tianqi_placeholders.gd XTianqiPlaceholders） ----
+PLACEHOLDER_IDS = ('181', '182', '183', '184', '185', '186', '187')
+
+
+def placeholder_rules(names: dict, notes: dict, base: dict, six: dict) -> list:
+    """七个占位角色号在四张表里对得上：actor_names.placeholders 名字齐、不进天启篇改名表 names；
+    actor_notes.placeholders 正好是这七个号、不进图鉴全员 actors；base_line、six_dim 的 placeholders 段正好是这七个号、
+    每行是对象且名字同 actor_names，且不进 actors（核查 P2-1／P2-2：六维打分、R4 均值、对账都读 actors，占位行进去会被算进名额）。"""
+    bad = []
+    ph = names.get('placeholders')
+    if not isinstance(ph, dict) or sorted(ph) != sorted(PLACEHOLDER_IDS) or any(not isinstance(v, str) or not v.strip() for v in ph.values()):
+        return ['actor_names.placeholders 要正好是 %s 且名字非空：%r' % ('、'.join(PLACEHOLDER_IDS), ph)]
+    nph = notes.get('placeholders')
+    if not isinstance(nph, dict) or sorted(k for k in nph if not str(k).startswith('_')) != sorted(PLACEHOLDER_IDS):
+        bad.append('actor_notes.placeholders 要正好是 %s：%r' % ('、'.join(PLACEHOLDER_IDS), sorted(nph) if isinstance(nph, dict) else nph))
+        nph = nph if isinstance(nph, dict) else {}
+    for fname, tbl in (('base_line', base), ('six_dim', six)):
+        if 'pending' in tbl:
+            bad.append('%s：占位行放 placeholders 段，不再用 pending' % fname)
+        seg = tbl.get('placeholders')
+        if not isinstance(seg, dict) or sorted(k for k in seg if not str(k).startswith('_')) != sorted(PLACEHOLDER_IDS):
+            bad.append('%s.placeholders 要正好是 %s：%r' % (fname, '、'.join(PLACEHOLDER_IDS), sorted(seg) if isinstance(seg, dict) else seg))
+    lo, hi = base.get('tweak_range', [0.8, 1.2])
+    for i in PLACEHOLDER_IDS:
+        if i in names.get('names', {}):
+            bad.append('占位角色 %s 不进 actor_names.names（开放时再并）' % i)
+        nrow = nph.get(i)
+        if not isinstance(nrow, dict) or nrow.get('name') != ph[i]:
+            bad.append('actor_notes.placeholders.%s 要有、名字同 actor_names：%r' % (i, nrow))
+        if i in (notes.get('actors') or {}):
+            bad.append('占位角色 %s 不进 actor_notes.actors（图鉴不列）' % i)
+        for fname, tbl in (('base_line', base), ('six_dim', six)):
+            if i in (tbl.get('actors') or {}):
+                bad.append('%s：占位角色 %s 不进 actors（只放 placeholders 段）' % (fname, i))
+            seg = tbl.get('placeholders')
+            row = seg.get(i) if isinstance(seg, dict) else None
+            if not isinstance(row, dict):
+                bad.append('%s.placeholders.%s 要是对象：%r' % (fname, i, row))
+                continue
+            if row.get('name') != ph[i]:
+                bad.append('%s：占位角色 %s 名字 %r 跟 actor_names 的 %r 不一样' % (fname, i, row.get('name'), ph[i]))
+            if fname == 'base_line':
+                # 核查 P3-2：复用职责、速度与 tweak 校验，明确允许待定行
+                if row.get('role') != '待定' and row.get('role') not in ROLE_NAMES:
+                    bad.append('base_line.placeholders.%s 职责要是 %s 或待定：%r' % (i, '／'.join(ROLE_NAMES), row.get('role')))
+                if row.get('speed') != '待定' and row.get('speed') not in SPEED_NAMES:
+                    bad.append('base_line.placeholders.%s 速度档要是 %s 或待定：%r' % (i, '／'.join(SPEED_NAMES), row.get('speed')))
+                if 'tweak' in row:
+                    tws = row.get('tweak')
+                    if not isinstance(tws, dict):
+                        bad.append('base_line.placeholders.%s tweak 要是对象：%r' % (i, tws))
+                    else:
+                        for stat, tw in tws.items():
+                            if stat not in ('mhp', 'mmp', 'atk', 'def', 'mat', 'mdf', 'agi', 'luk'):
+                                bad.append('base_line.placeholders.%s 微调的项不认识：%s' % (i, stat))
+                            if not isinstance(tw, dict) or not lo <= float(tw.get('mult', 0)) <= hi or not tw.get('reason'):
+                                bad.append('base_line.placeholders.%s 微调 %s 要写成 {mult: 0.8～1.2, reason: 理由}' % (i, stat))
+            else:
+                # 核查 P3-2：复用六维档字母与 R1～R3 校验，明确允许 dims="待定" 的待定行，且仍排除在 R4 与对账统计外
+                cls = row.get('class')
+                if cls not in ('weak', 'strong', 'super', '待定'):
+                    bad.append('six_dim.placeholders.%s class 要是 weak／strong／super 或待定：%r' % (i, cls))
+                    continue
+                has_dims = any(d in row for d in SIX_DIMS)
+                if row.get('dims') == '待定' and not has_dims:
+                    continue
+                if 'dims' in row:
+                    bad.append('six_dim.placeholders.%s 待定行只能写 dims="待定" 且不带六维，已填草稿不写 dims' % i)
+                elif cls == '待定':
+                    bad.append('six_dim.placeholders.%s 已填六维草稿时 class 不能待定' % i)
+                else:
+                    bad += six_dim_row_rules('six_dim.placeholders/%s' % i, row, cls)
+    return bad
+
+
+def check_placeholders(_args) -> bool:
+    if not (DATA_DIR / 'actor_names.json').is_file():
+        print('跳过：没有 actor_names.json')
+        return True
+    return _run_table('actor_names.json', lambda t: placeholder_rules(
+        t, _load_opt('actor_notes.json') or {}, _load_opt('base_line.json') or {}, _load_opt('six_dim.json') or {}))
+
+
 # 每张表一个检查函数：(名字, 函数(args) -> 是否通过)。词条表那张单加 affix_table 时往这里登记。
 CHECKS = [
     ('jinran', check_jinran),
@@ -5112,6 +5195,7 @@ CHECKS = [
     ('actor_refs', check_actor_refs),
     ('actor_names', lambda _args: _run_table('actor_names.json', lambda t: actor_names_rules(t)
                                              + actor_names_leftover_rules(t, _load_opt('skill_rework.json')))),
+    ('placeholders', check_placeholders),
 ]
 
 

@@ -230,9 +230,16 @@
     "XTianqiBrandRealm.set_page": "T514：闭关菜单的「branch／branch_pick／branch_set」三页只从天启篇人物页（XZhenqi._brand_page，XTianqiBrand.on 为真）的「加深分支」进；branches 只在 XTianqiBrandRealm.on(s) 为真之后调（and 短路）。发行里天启篇关着，走不到",
     "XTianqiNature.natures_of_actor_id": "T554：只在 XSkinBookPage.head_rows_on() 为真（天启篇存档且元素效果开着）时调，给人物图鉴「角色属性」上色；发行里天启篇关着走不到；即便走到，空数组只显示「无」",
     "XTianqiBase.line_data": "T533：只在 XDamage.main_stat_value 里读标准线 hp_mult／mp_mult；调用方 pass_attack 先判 XTianqi.active，发行里天启篇关着走不到；即便走到，空表取默认 25",
-    "XTianqiWeakAffix.swap_stats": "T533：只在 XDamage.card_damage_spec 里 proj_of 有 stat_swap 时调；空壳 proj_of 返回 {} 不进分支，发行里走不到"
+    "XTianqiWeakAffix.swap_stats": "T533：只在 XDamage.card_damage_spec 里 proj_of 有 stat_swap 时调；空壳 proj_of 返回 {} 不进分支，发行里走不到",
+    "XTianqiZhengdaoWipe.confirm_title": "T627：只在 confirm_needed 为真时调（entry 旧窗口画法、XTianqiStartPage），空壳 confirm_needed 恒 false，走不到",
+    "XTianqiZhengdaoWipe.confirm_body": "T627：同 confirm_title，只在 confirm_needed 为真时调，发行走不到",
+    "XTianqiZhengdaoWipe.notice_lines": "T627：XMapScene.game_over 只在 on_wipe 返回 applies 为真时调，空壳 on_wipe 返回 applies＝false，走不到",
+    "XTianqiZhengdaoWipe.one_slot_text": "T627：只在 save_blocked／backup_blocked 为真时调（存档页、备份），空壳两者恒 false，走不到"
   },
   "_已确认空值安全说明": "T149：被西游代码调用、空壳按类型返回 []／{}／\"\"／null 的成员，逐个核对调用处后登记在此（值是理由）。新加的天启篇函数被西游档调用时，check 会要求来这里登记或写特例。",
   "XTianqiBrandRealm.debuff_rate": "1.0",
-  "XTianqiBrandRealm.picked_count": "0"
+  "XTianqiBrandRealm.picked_count": "0",
+  "XTianqiZhengdaoWipe.on_wipe": "{\"applies\": false}",
+  "XTianqiZhengdaoWipe.bound_slot": "0",
+  "XTianqiZhengdaoWipe.take_result": "{\"applies\": false}"
 }

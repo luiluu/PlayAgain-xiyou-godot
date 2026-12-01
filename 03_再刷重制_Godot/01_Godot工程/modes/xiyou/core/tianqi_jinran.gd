@@ -16,7 +16,7 @@ extends RefCounted
 ## 随机（3.3 第 8 条）：XTianqiRandom.save_stream(s, "jinran|角色号|n|子键")，子键 ok／key／tone／deck。只看存档种子、角色号和这件的 n，
 ## 所以没存档就重开、再做一次，掷出同样的结果；存了档读回来做，也同样。
 ##
-## 开关（O-待定，总装合并时换号）：ENABLED＝false（默认，J2 接线、J8 标定前不开）时 on() 为假：不能浸染、不能再浸、不能洗，
+## 开关（O-705，总装合并时换号）：ENABLED＝false（默认，J2 接线、J8 标定前不开）时 on() 为假：不能浸染、不能再浸、不能洗，
 ## is_benming 为假（本命锁解除，玩家自己的出售锁不归这里管），jinran 字段留着不读不删。
 
 static var ENABLED := false
@@ -104,17 +104,42 @@ static func base_pool(slot: int) -> Array:
 	return all_keys().filter(func(k): return kinds.has(str(affix(k).get("kind", ""))) or extra.has(k))
 
 
-## 词条幅度：四档起点按品阶取，浓的 ×nong_amp_pct÷100 向下取整（4.3、5.2）
-static func amp(entry, tier: int) -> int:
-	if not entry is Dictionary:
-		return 0
-	var a: Array = affix(str(entry.get("key", ""))).get("amp", [])
+## 是否是放大器词条（4.3 放大池里的满盈／聚异／无定，表里 kind=="fabao"）：放大器不放大放大器
+static func is_amplifier(key: String) -> bool:
+	return str(affix(key).get("kind", "")) == "fabao"
+
+
+## 词条四档基础幅度（未进放大池、未乘浓；4.3、5.2）。J3 结算合并多个放大来源时从这里取基础值
+static func base_amp(key: String, tier: int) -> int:
+	var a: Array = affix(key).get("amp", [])
 	if a.is_empty():
 		return 0
-	var v := int(a[clampi(tier, 1, a.size()) - 1])
+	return int(a[clampi(tier, 1, a.size()) - 1])
+
+
+## 放大池一次取整（4.3）：把浓(+25)／满盈／聚异／无定等放大百分数相加并封顶 amp_cap_pct(+50)，再 base × (100+合计) ÷ 100 向下取整
+static func pool_amp(base: int, bonus_pct: int) -> int:
+	var cap := int(data().get("amp_cap_pct", 50))
+	var add := clampi(bonus_pct, 0, cap) if cap > 0 else maxi(0, bonus_pct)
+	return base * (100 + add) / 100
+
+
+## 词条幅度（4.3、5.2、9.2）：
+## - 放大器词条（满盈／聚异／无定）按 4.3「放大器不放大放大器」直接返回基础档位值，不乘浓也不叠加额外放大；
+## - 吞咽（tunyan）的 amp 实为每场触发次数，按 4.3「只放大『幅度』字段，不改触发次数」同样返回基础档位值；
+## - 其余非放大器词条：2 参调用仅作单条无其他放大器的预览（浓按 +25 进放大池）；
+##   J3 结算叠加满盈／聚异／无定时，传 extra_bonus_pct 或从 base_amp 合并放大池后调 pool_amp，封顶 amp_cap_pct 后一次向下取整。
+static func amp(entry, tier: int, extra_bonus_pct := 0) -> int:
+	if not entry is Dictionary:
+		return 0
+	var key := str(entry.get("key", ""))
+	var v := base_amp(key, tier)
+	if v <= 0 or is_amplifier(key) or key == "tunyan":
+		return v
+	var bonus := extra_bonus_pct
 	if str(entry.get("tone", "")) == "nong":
-		v = v * int(data().get("tone", {}).get("nong_amp_pct", 125)) / 100
-	return v
+		bonus += maxi(0, int(data().get("tone", {}).get("nong_amp_pct", 125)) - 100)
+	return pool_amp(v, bonus)
 
 
 ## 品阶系数（4.1 C 案）：原品质百分数 × 品阶倍率 ÷100，向下取整；coef_cap_pct>0 时封顶。J2 在 fabao_param 里用
@@ -127,8 +152,10 @@ static func coef_pct(orig_pct: int, tier: int) -> int:
 
 # ---- 存档 ----
 
-## flags.tianqi.jinran（门面分区）；西游档返回不落盘的空表
+## flags.tianqi.jinran（门面分区）；开关关或西游档返回不落盘的空表
 static func book(s: XState) -> Dictionary:
+	if not on(s):
+		return {"bound": {}, "got": []}
 	var d: Dictionary = XTianqiSave.section(s, SECTION)
 	if not d.get("bound") is Dictionary:
 		d["bound"] = {}
@@ -138,7 +165,7 @@ static func book(s: XState) -> Dictionary:
 
 
 static func state_of(item) -> Dictionary:
-	if item is Dictionary and item.get(FIELD) is Dictionary:
+	if ENABLED and item is Dictionary and item.get(FIELD) is Dictionary:
 		return item[FIELD]
 	return {}
 
@@ -153,9 +180,9 @@ static func _owned(s: XState) -> Array:
 	return out
 
 
-## 这个角色的本命实例；没有（还没绑、实例已不在身上和背包里）返回 null
+## 这个角色的本命实例；没有（开关关、西游档、还没绑、实例已不在身上和背包里）返回 null
 static func bound_item(s: XState, actor_id: int) -> Variant:
-	if s == null or not XTianqi.active(s):
+	if not on(s):
 		return null
 	var b = XTianqiSave.peek(s, SECTION)
 	var iid := str(b.get("bound", {}).get(str(actor_id), "")) if b is Dictionary and b.get("bound") is Dictionary else ""
@@ -283,7 +310,10 @@ static func move_to(s: XState, actor_id: int, new_item: Dictionary) -> Dictionar
 	if old == null:
 		return {"error": "没有本命"}
 	var iid := str(new_item.get("instanceId", ""))
-	if iid == "" or is_same(old, new_item):
+	var b = XTianqiSave.peek(s, SECTION)
+	var bound_used: bool = b is Dictionary and b.get("bound") is Dictionary and (b.bound as Dictionary).values().any(func(v): return str(v) == iid)
+	if iid == "" or is_same(old, new_item) or iid == str(old.get("instanceId", "")) \
+			or new_item.get(FIELD) is Dictionary or is_benming(s, new_item) or bound_used:
 		return {"error": "新件不对"}
 	new_item[FIELD] = old[FIELD]
 	old.erase(FIELD)
@@ -402,7 +432,8 @@ static func wash(s: XState, actor_id: int, slot: int) -> Dictionary:
 
 ## 从第 slot 格的洗牌堆抽这一次的候选（3.6）：
 ## - 轮开始（没有堆或本轮次数用完）：把这一格当时的合法池洗成一叠，本轮次数＝per_round；
-## - 轮中：叠里删掉已经不合法的；新变合法、本轮还没出过的随机插进剩下的叠里；
+## - 轮中：叠里删掉已经不合法的；新变合法、本轮还没出过的洗乱后，仅在不超过本轮剩余槽位（left×cands）的前提下随机插进剩下的叠里，
+##   确保不把「整轮从头到尾都合法」的旧牌挤出本轮，塞不下的留待下一轮；
 ## - 先按叠的次序抽，叠空了从合法池里随便补；同一次的候选不重复。抽到的记进本轮 seen，本轮次数 -1。
 ## 各格的堆各走各的：洗这一格不碰别格的堆。
 static func _draw(s: XState, actor_id: int, j: Dictionary, slot: int) -> Array:
@@ -410,6 +441,7 @@ static func _draw(s: XState, actor_id: int, j: Dictionary, slot: int) -> Array:
 	var dst := _stream(s, actor_id, n, "deck")
 	var kst := _stream(s, actor_id, n, "key")
 	var pool := legal_pool(j, slot)
+	var want := wash_cfg("cands", 3)
 	var d = j.deck.get(str(slot))
 	if not d is Dictionary or int(d.get("left", 0)) <= 0:
 		var cards := pool.duplicate()
@@ -417,15 +449,21 @@ static func _draw(s: XState, actor_id: int, j: Dictionary, slot: int) -> Array:
 		d = {"left": wash_cfg("per_round", 3), "cards": cards, "seen": []}
 		j.deck[str(slot)] = d
 	else:
-		var cards: Array = (d.get("cards", []) as Array).filter(func(k): return pool.has(k))
-		var seen: Array = d.get("seen", [])
+		var raw_cards: Array = d.get("cards") if d.get("cards") is Array else []
+		var cards: Array = raw_cards.filter(func(k): return pool.has(k))
+		if not d.get("seen") is Array:
+			d["seen"] = []
+		var seen: Array = d.seen
+		var cap := int(d.get("left", 0)) * want
+		var added := []
 		for k in pool:
 			if not cards.has(k) and not seen.has(k):
-				cards.insert(dst.next_index_mod(cards.size() + 1, "jinran_deck"), k)
+				added.append(k)
+		_shuffle(added, dst)
+		var room := maxi(0, cap - cards.size())
+		for i in mini(room, added.size()):
+			cards.insert(dst.next_index_mod(cards.size() + 1, "jinran_deck"), added[i])
 		d.cards = cards
-		if not d.get("seen") is Array:
-			d.seen = []
-	var want := wash_cfg("cands", 3)
 	var out := []
 	while out.size() < want and not (d.cards as Array).is_empty():
 		var k = d.cards.pop_front()

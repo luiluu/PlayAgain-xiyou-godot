@@ -1690,5 +1690,47 @@ class ActorRefsT568(unittest.TestCase):
         self.assertIn('香甜的菠萝包', notes['actors']['154']['story'])  # 指食物，不跟着改
 
 
+class PlaceholdersK116(unittest.TestCase):
+    """启封占位角色 181～187（事项 116）：现表通过；名单缺人、进了改名表或图鉴、进了 actors、段里多号缺号、行不是对象、名字对不上要报。"""
+    def setUp(self):
+        self.args = [chk._load_opt(f) for f in ('actor_names.json', 'actor_notes.json', 'base_line.json', 'six_dim.json')]
+
+    def test_current_passes(self):
+        self.assertEqual(chk.placeholder_rules(*self.args), [])
+
+    def test_broken(self):
+        cases = [
+            (lambda n, no, b, s: n['placeholders'].pop('187'), '要正好是'),
+            (lambda n, no, b, s: n['names'].__setitem__('181', '芙空'), '不进 actor_names.names'),
+            (lambda n, no, b, s: no['actors'].__setitem__('182', {'name': '咩咩子'}), '不进 actor_notes.actors'),
+            (lambda n, no, b, s: no['placeholders']['183'].__setitem__('name', '超里德'), 'actor_notes.placeholders.183'),
+            # 核查 P3-1：备注段多一个现役角色号、占位行换成字符串都要报
+            (lambda n, no, b, s: no['placeholders'].__setitem__('11', {'name': '里德'}), 'actor_notes.placeholders 要正好是'),
+            (lambda n, no, b, s: b['placeholders'].__setitem__('184', '待定'), 'base_line.placeholders.184 要是对象'),
+            (lambda n, no, b, s: s['placeholders'].__setitem__('183', 'x'), 'six_dim.placeholders.183 要是对象'),
+            # 核查 P2-1／P2-2：占位行进 actors 要报（六维打分、R4、对账都读 actors）
+            (lambda n, no, b, s: b['actors'].__setitem__('181', dict(b['placeholders']['181'])), 'base_line：占位角色 181 不进 actors'),
+            (lambda n, no, b, s: s['actors'].__setitem__('182', dict(s['placeholders']['182'])), 'six_dim：占位角色 182 不进 actors'),
+            (lambda n, no, b, s: s['placeholders'].pop('181'), 'six_dim.placeholders 要正好是'),
+            (lambda n, no, b, s: s['placeholders']['186'].__setitem__('name', '吕茂'), '名字'),
+            (lambda n, no, b, s: b['placeholders'].__setitem__('11', {'name': '里德'}), 'base_line.placeholders 要正好是'),
+            (lambda n, no, b, s: b.__setitem__('pending', {}), '不再用 pending'),
+            # 核查 P3-2（R2）：占位草稿的职责、速度、tweak、class、六维字母与 R1～R3 都要校验
+            (lambda n, no, b, s: b['placeholders']['181'].__setitem__('role', '错位'), 'base_line.placeholders.181 职责要是'),
+            (lambda n, no, b, s: b['placeholders']['181'].__setitem__('speed', '极快'), 'base_line.placeholders.181 速度档要是'),
+            (lambda n, no, b, s: b['placeholders']['181'].__setitem__('tweak', {'atk': {'mult': 1.5, 'reason': 'x'}}), 'base_line.placeholders.181 微调 atk'),
+            (lambda n, no, b, s: s['placeholders']['181'].__setitem__('output', 'SSSS'), '不在'),
+            (lambda n, no, b, s: s['placeholders']['181'].__setitem__('survive', 'SS'), 'R2 SS 与 SSS 合计至多 1 个'),
+            (lambda n, no, b, s: s['placeholders']['183'].__setitem__('class', 'knight'), 'six_dim.placeholders.183 class 要是'),
+            (lambda n, no, b, s: s['placeholders']['184'].__setitem__('dims', '错'), '待定行只能写 dims="待定"'),
+            (lambda n, no, b, s: s['placeholders']['183'].__setitem__('output', 'S'), '待定行只能写 dims="待定"'),
+        ]
+        for mut, word in cases:
+            a = copy.deepcopy(self.args)
+            mut(*a)
+            bad = chk.placeholder_rules(*a)
+            self.assertTrue(any(word in str(x) for x in bad), (word, bad))
+
+
 if __name__ == '__main__':
     unittest.main()

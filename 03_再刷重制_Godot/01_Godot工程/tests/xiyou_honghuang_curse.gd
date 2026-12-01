@@ -126,7 +126,7 @@ func run_case(c: Dictionary, host: PickHost) -> void:
 		check("%s.actor%s" % [c.id, id], _curses(s.actor(int(id))) == o.actors[id].map(func(v): return int(v)), [o.actors[id], _curses(s.actor(int(id)))])
 	var named := []
 	for rec in XDB.table("Actors"):
-		if rec != null and str(rec.get("name", "")) != "":
+		if rec != null and str(rec.get("name", "")) != "" and not XTianqiPlaceholders.is_placeholder(int(rec.id)):  # 启封占位角色没开放＝不存在，原版参照也没有
 			named.append(int(rec.id))
 	var learners := {}
 	for id in named:

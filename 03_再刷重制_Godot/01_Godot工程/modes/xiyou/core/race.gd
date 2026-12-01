@@ -57,6 +57,8 @@ static func data(s: XState, a: XActor) -> Dictionary:
 
 ## Game_Actor.setup 包装（migrateActor）：角色一建出就补种族数据（种族数据表在才做）
 static func on_actor_created(s: XState, a: XActor) -> void:
+	if XTianqiPlaceholders.hidden(a.actor_id, s):
+		return  # 核查 P1-1（R2）：隐藏占位角色不建种族记录
 	if not config().is_empty() and not state(s).actors.has(str(a.actor_id)):
 		_migrate_actor(s, a)
 
@@ -159,6 +161,8 @@ static func set_default(s: XState, r: int, in_menu := false) -> bool:
 			d.race = r
 			sync(s, a)
 	for key in state(s).actors.keys():
+		if XDB.rec("Actors", int(key)).is_empty() or XTianqiPlaceholders.hidden(int(key), s):
+			continue  # 核查 P1-1（R2）：无效／隐藏占位号不经 s.actor 建空对象
 		var d: Dictionary = state(s).actors[key]
 		if int(d.race) < 0 and (d.legacy as Array).is_empty():
 			d.race = r
