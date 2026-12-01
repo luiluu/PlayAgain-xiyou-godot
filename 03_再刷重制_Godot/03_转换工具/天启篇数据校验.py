@@ -1727,6 +1727,43 @@ _RE_NEED_E = re.compile(r'e(\d+)')
 _RE_NEED_GEAR = re.compile(r'(weapon|armor):(\d+)')
 
 
+def sub_coef_rules(table: dict, db_dir=None) -> list:
+    """T642（T628 v1.1 第一节 1.2、第六节第 8 件 (a)）：全体招主副分算的副目标系数 damage.sub_coef（XTianqiSkills.splits）。
+    覆盖层全开后：副系数要大于 0、不超过主系数 coef，同 coef 写整数或小于 1 的整数百分比（附则 E），副系数×属性权重同样整数或 1%～99%；
+    不能和固定伤害 flat 一起写；招要是敌方全体（行上 scope，没写看原表 Skills.json），别的范围游戏不分主副、写了也不生效。"""
+    bad = []
+    merged = apply_skill_tune(table)
+    db_dir = Path(db_dir) if db_dir else DB_DIR
+    db_skills = {}
+    if (db_dir / 'Skills.json').is_file():
+        db_skills = {str(x['id']): x for x in json.loads((db_dir / 'Skills.json').read_text(encoding='utf-8')) if x}
+    for sid, row in merged.get('skills', {}).items():
+        if not str(sid).isdigit() or not isinstance(row, dict):
+            continue
+        d = row.get('damage')
+        if not isinstance(d, dict) or 'sub_coef' not in d:
+            continue
+        sub = d['sub_coef']
+        if isinstance(sub, bool) or not isinstance(sub, (int, float)) or not sub > 0:
+            bad.append('skills/%s/damage/sub_coef 要是大于 0 的数：%r' % (sid, sub))
+            continue
+        if 'flat' in d:
+            bad.append('skills/%s 固定伤害 flat 不分主副，不能写 sub_coef' % sid)
+        if float(sub) > float(d.get('coef', 0)) + 1e-9:
+            bad.append('skills/%s/damage/sub_coef=%s 超过主目标系数 coef=%s' % (sid, num_text(sub), num_text(d.get('coef', 0))))
+        if not _int_or_pct(float(sub)):
+            bad.append('系数不得有小数：skills/%s/damage/sub_coef=%s' % (sid, num_text(sub)))
+        else:
+            for st, w in d.get('stats', {}).items():
+                e = float(sub) * float(w)
+                if _int_or_pct(float(w)) and e and not (_int_like(e) or (0.01 - 1e-9 <= e < 1 and _int_like(e, 100))):
+                    bad.append('有效副系数（副系数×权重）要整数或不低于 1%% 的整数百分比：skills/%s/damage %s=%s' % (sid, st, num_text(round(e, 6))))
+        scope = row.get('scope', db_skills.get(str(sid), {}).get('scope'))
+        if scope is not None and int(scope) != 2:
+            bad.append('skills/%s 写了 sub_coef，但范围 scope=%s 不是敌方全体（2），游戏不分主副' % (sid, scope))
+    return bad
+
+
 def need_gear_rules(table: dict) -> list:
     """T579：条件「要有」的装备键。"e底号" 按 gear 表里这个底号登记的类别（武器／防具）比，所以底号在表里只能有一类；
     两类都有的要写明 "weapon:底号"／"armor:底号"，写明的要在 gear 表里。"""
@@ -1766,7 +1803,7 @@ def check_skill_rework(_args) -> bool:
         return True
     try:
         table = _read_table('skill_rework.json')
-        bad = _with_tune(skill_rework_rules)(table) + coef_integer_rules(table) + forced_copy_rules(table) + actor_innate_cap_rules(table) + need_gear_rules(table)
+        bad = _with_tune(skill_rework_rules)(table) + coef_integer_rules(table) + forced_copy_rules(table) + actor_innate_cap_rules(table) + need_gear_rules(table) + sub_coef_rules(table)
     except Exception as e:
         bad = ['能读表并跑完全部检查：%s: %s' % (type(e).__name__, e)]
     return _report('skill_rework.json', '规则自检', bad)

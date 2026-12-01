@@ -1101,11 +1101,14 @@ static func _formula(a, b, item: Dictionary, sp_override: Dictionary = {}) -> fl
 		for k in d.max_of:
 			hi = maxf(hi, float(a.param(STATS.find(str(k)))))
 		base += hi
-	var v := base * float(d.get("coef", 0.0)) * level_scale(a) * follow_scale * float(wp.get("mult", 1))
+	var coef := float(d.get("coef", 0.0))
+	if d.has("sub_coef") and _is_sub(a, b, item):
+		coef = float(d.sub_coef)  # T642：全体招主副分算，这一位不是主目标，吃副系数（单段上限按副系数算）
+	var v := base * coef * level_scale(a) * follow_scale * float(wp.get("mult", 1))
 	if NATIVE_COUNTER and a is XActor and a.has_meta("xtq_cnext_on") and follow_scale == 1.0:
 		v *= float(a.get_meta("xtq_cnext_on"))  # 牛马之魂：反击后下一招（不含追加、反击本身）
 	var hit_cap := XTianqiBase.single_hit_cap(a)  # 期四：单段有效系数上限（总开关关着 0，不封）
-	var eff := float(d.get("coef", 0.0)) * (hit_weight(d) if hit_cap > 0.0 else 1.0) * float(wp.get("mult", 1))  # 口径同 天启篇数据校验.py single_hit_effective（专属倍率也算进单段上限）
+	var eff := coef * (hit_weight(d) if hit_cap > 0.0 else 1.0) * float(wp.get("mult", 1))  # 口径同 天启篇数据校验.py single_hit_effective（专属倍率也算进单段上限）
 	for c in d.get("conds", []):
 		var m := _cond(c, a, b)
 		v *= m
@@ -1123,6 +1126,126 @@ static func _formula(a, b, item: Dictionary, sp_override: Dictionary = {}) -> fl
 		v *= wpct / 100.0
 	v = maxf(0.0, v)
 	return -v if kind in [3, 4] else v
+
+
+# ---- 全体招主副分算（T642：T628 v1.1 第一节 1.2「全体招两种写法」、第六节第 8 件 (a)，Kyo 12-01 全按推荐）----
+## 技能行 damage.sub_coef：对全体敌人（scope 2）的招，coef 只给主目标，其余每个敌人按 sub_coef 算（属性、条件、等级缩放、单段上限同一口径，
+## 只换系数）。没写 sub_coef 的全体招照旧每个敌人同一系数、不选主目标。
+## 主目标怎么定（main_of）：
+## - 玩家手动：BattleScene._pick_target 点一名敌人（闪红，同妖族猎物），点的那位作为行动目标（chosen）传进 execute；
+## - 我方智能 AI：XSmartAI.score_candidate 按「这一位吃主伤比吃副伤多出来的收益」挑最大的，同样作 chosen；
+## - 敌人：照单体招的点名（XBattleLogic._random_target：嘲讽率、烙印仇恨、战商权重都算）；
+## - 我方没有指定的（挂机预定、强制行动、追加释放）：main_default（首领优先，再挑主伤预演最高、并列取靠前，同妖族猎物）。
+## execute 定好后记在 _mains，act 收尾（clear_main）清掉；没记的（AI 预演、伤害预览）一律按主目标系数算。
+## 只在天启篇角色卡开着时生效（cards_on），西游档不进。开关 MAIN_SUB：false 回到旧样（全体同系数＝coef、不选主目标）
+static var MAIN_SUB := true
+static var _mains := {}  # 行动者 → {技能号: 主目标}
+static var _force_sub := false  # sub_ratio 试算副目标用
+
+
+## 这一招（按此刻的记录：scope 已经过投影）要不要分主副
+static func splits(skill) -> bool:
+	if not MAIN_SUB or not (skill is Dictionary) or int(skill.get("scope", 0)) != 2 or not cards_on():
+		return false
+	var d = spec(int(skill.get("id", 0))).get("damage", {})
+	return d is Dictionary and d.has("sub_coef") and not d.has("flat")
+
+
+static func _is_sub(a, b, item: Dictionary) -> bool:
+	if not MAIN_SUB or int(item.get("scope", 0)) != 2:
+		return false
+	if _force_sub:
+		return true
+	if a == null or not _mains.has(a):
+		return false
+	var m: Dictionary = _mains[a]
+	var id := int(item.get("id", 0))
+	return m.has(id) and not is_same(m[id], b)
+
+
+## execute 选完目标后调：分主副的招定主目标并记下；返回主目标（不分的返回 null）
+static func set_main(logic, u, skill, chosen, targets: Array):
+	if u == null or not splits(skill):
+		return null
+	var t = main_of(logic, u, skill, chosen, targets)
+	if t != null:
+		if not _mains.has(u):
+			_mains[u] = {}
+		_mains[u][int(skill.get("id", 0))] = t
+	return t
+
+
+## 主目标：指定的还在目标里就是它；只有一个目标就是它；敌人照单体招点名；我方没指定的按 main_default
+static func main_of(logic, u, skill: Dictionary, chosen, targets: Array):
+	var list := []
+	for t in targets:
+		if t is XBattler and t.is_alive() and not list.has(t):
+			list.append(t)
+	if list.is_empty():
+		return null
+	if chosen != null and list.has(chosen):
+		return chosen
+	if list.size() == 1:
+		return list[0]
+	if not (u is XActor) and logic is XBattleLogic:
+		return logic._random_target(list, u, skill)
+	return main_default(logic, u, skill, list)
+
+
+## 我方没指定主目标时：有首领只在首领里挑；再按主目标系数预演伤害取最高、并列取靠前（不取随机数）
+static func main_default(logic, u, skill: Dictionary, list: Array):
+	var pool := list.filter(func(t): return t is XEnemy and XZhenqi.is_boss_enemy(t))
+	if pool.is_empty():
+		pool = list
+	var best = pool[0]
+	var score := -INF
+	for t in pool:
+		var v := float(XDamage.calculate(skill, u, t, {"preview": true, "vars": logic.vars() if logic is XBattleLogic else []}).get("value", 0.0))
+		if v > score:
+			best = t
+			score = v
+	return best
+
+
+## 已定的主目标（没有＝null；专项、画面读）
+static func main_target(u, skill_id: int):
+	if u == null or not _mains.has(u):
+		return null
+	return (_mains[u] as Dictionary).get(skill_id)
+
+
+## 追加释放（_cast）的全体招也分主副：同一次行动定过主目标且还在目标里就沿用，否则按 main_of 重定
+static func _cast_main(logic, u, cast: Dictionary, targets: Array) -> void:
+	if not splits(cast):
+		return
+	var keep = null
+	if _mains.has(u):
+		for t in (_mains[u] as Dictionary).values():
+			if targets.has(t) and t is XBattler and t.is_alive():
+				keep = t
+				break
+	set_main(logic, u, cast, keep, targets)
+
+
+## act 收尾（追加释放之后）清掉这位行动者记的主目标
+static func clear_main(u) -> void:
+	_mains.erase(u)
+
+
+## 副目标伤害 ÷ 主目标伤害（只算模块公式这一层；其余乘区对两者一样）。AI 估分用；不分主副的招为 1
+static func sub_ratio(a, b, skill: Dictionary) -> float:
+	if not splits(skill):
+		return 1.0
+	var prev := _cur_skill
+	var main_v := absf(_formula(a, b, skill))
+	_force_sub = true
+	var sub_v := absf(_formula(a, b, skill))
+	_force_sub = false
+	_cur_skill = prev
+	if main_v <= 0.0:
+		var d: Dictionary = spec(int(skill.get("id", 0))).get("damage", {})
+		return float(d.get("sub_coef", 0.0)) / maxf(0.000001, float(d.get("coef", 1.0)))
+	return sub_v / main_v
 
 
 ## T192（D198 A，协调 11-18）：卡上系数是「N 段合计」、由模块代码按段分的技能（流萤天火 5、完全燃烧 9、屠苏贯日 3），damage.cap_hits 写段数，
@@ -2157,6 +2280,7 @@ static func _cast(logic, u, cast: Dictionary, targets: Array) -> Array:
 
 
 static func _cast_run(logic, u, cast: Dictionary, targets: Array) -> Array:
+	_cast_main(logic, u, cast, targets)  # T642：追加的全体招也分主副
 	var logs := [{"type": "action", "user": u, "skill": cast, "views": logic.views()}]
 	if not FOLLOW_FULL:
 		for t in targets:
@@ -2354,6 +2478,7 @@ static func clear_marks(list: Array) -> void:
 static func finish(logic) -> void:
 	clear_marks(logic.actors)
 	counter_depth = 0
+	_mains.clear()
 
 
 # ---- 护短（T016 欠账 3：张三丰）----

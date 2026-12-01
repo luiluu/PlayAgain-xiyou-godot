@@ -2243,12 +2243,14 @@ func _pick_target(skill: Dictionary, a: XActor, forced := true):
 	var scope := int(skill.get("scope", 1))
 	# 种族 needsSelection 包装：妖族的全体伤害也选一名敌人，选中的记作猎物（onEnemyOk 包装），行动对象仍是全体
 	var prey_pick := XRaceBattle.needs_prey_selection(a, skill)
+	# T642 天启篇全体招主副分算：写了副系数的全体招要选一名敌人当主目标（闪红，同猎物），选的那位作为行动目标传给 execute；行动对象仍是全体
+	var main_pick := XTianqiSkills.splits(skill)
 	# 原版 Game_Action.needsSelection 包装：scope 0 永不选；forceSelection 时其余都选。帮助窗是 HelpExtend 的说明卡，
 	# 没有 setBattler（YEP 在 updateHelp 里调用时抛错被吞），所以「All Enemies」之类的范围文字和全体高亮（startAllSelection）原版都不出现。
 	var confirm := forced and scope != 0
-	if not [1, 7, 9].has(scope) and not prey_pick and not confirm:
+	if not [1, 7, 9].has(scope) and not prey_pick and not main_pick and not confirm:
 		return a
-	var foe := (scope >= 1 and scope <= 6) or prey_pick
+	var foe := (scope >= 1 and scope <= 6) or prey_pick or main_pick
 	var pool: Array
 	if foe:
 		pool = XSukuna.selectable_enemies(a, skill, logic.alive(logic.enemies))  # 宿傩 Window_BattleEnemy.refresh 包装：神灶只列蓄力的敌人
@@ -2266,8 +2268,8 @@ func _pick_target(skill: Dictionary, a: XActor, forced := true):
 		return null
 	_target_mode = "enemy" if foe else "ally"
 	_target_pool = pool
-	_target_group = _select_all_group(scope, prey_pick)
-	_target_prey = prey_pick and SELECT_ALL_HIGHLIGHT
+	_target_group = _select_all_group(scope, prey_pick or main_pick)
+	_target_prey = (prey_pick or main_pick) and SELECT_ALL_HIGHLIGHT
 	# Olivia_SideBattleUI 选敌／选我方窗激活时每帧 updateFadeOut：指令窗不透明度每帧 −16，16 帧淡到 0（不先 hide）；
 	# 技能／物品窗 onSelectAction 时已 hide。取消回来 updatePosition→updateFadeIn 立刻 255。
 	var cmd_was_active := false
@@ -2313,6 +2315,9 @@ func _pick_target(skill: Dictionary, a: XActor, forced := true):
 	if r is XBattler and pool.has(r):
 		if prey_pick:
 			XRaceBattle.set_manual_prey(logic, a, skill, r)
+		if main_pick:
+			return r  # T642：主目标
+		if prey_pick:
 			return a
 		# 全体／随机／自身：选的那一位只是确认（makeTargets 不看序号），行动对象照旧
 		return r if [1, 7, 9].has(scope) else a
