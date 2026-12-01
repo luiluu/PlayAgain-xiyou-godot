@@ -336,6 +336,83 @@ func _run() -> void:
 			up_all_bad.append([spec, ok4, is_same(J.bound_item(st4, int(spec[0])), bu)])
 	_check("mv_upgrade_all_four", up_all_bad.is_empty(), up_all_bad)
 
+	# P2-1（R2）：基础件存于普通方桌仓库时，穿强化件当场搬走完整 jinran 并清仓库旧件；保存→读档稳定；关开关穿强化→开开关读档同样恢复
+	var p2_dir := "user://test_jinran_bind_p2_1"
+	var p2_abs := ProjectSettings.globalize_path(p2_dir)
+	DirAccess.make_dir_recursive_absolute(p2_abs)
+	var prev_save_dir := XSave.dir_override
+	XSave.dir_override = p2_dir
+	var sup_wh := _new([])
+	_join(sup_wh, 1)
+	var a_p2 := sup_wh.actor(1)
+	a_p2.change_level(80)
+	var p2_base = J.bound_item(sup_wh, 1)
+	p2_base[J.FIELD].tier = 4
+	p2_base[J.FIELD].slots = [{"key": "suiji", "tone": "nong"}, {"key": "dangzai", "tone": "dan"}, {"key": "manying", "tone": "dan"}]
+	p2_base[J.FIELD].pending = {"kind": "wash", "slot": 2, "old": {"key": "dangzai", "tone": "dan"}, "cands": [{"key": "yishi", "tone": "nong"}]}
+	p2_base[J.FIELD].wash_marks = 4
+	p2_base[J.FIELD].n = 11
+	var p2_keep := _js(p2_base[J.FIELD])
+	var p2_slot := _slot_of(a_p2, p2_base)
+	XEquipment.change(sup_wh, a_p2, p2_slot, null)
+	XWarehouse.create(sup_wh, "<测试方桌搬迁:99>")
+	var p2_dep := XWarehouse.deposit(sup_wh, "armor", p2_base)
+	sup_wh.gain_gear("armor", 4512, 1)
+	var p2_up: Dictionary = sup_wh.gear[sup_wh.gear.size() - 1]
+	var p2_ch := XEquipment.change(sup_wh, a_p2, p2_slot, p2_up)
+	var p2_now_ok: bool = p2_dep and p2_ch and is_same(J.bound_item(sup_wh, 1), p2_up) \
+		and str(J.book(sup_wh).bound.get("1", "")) == str(p2_up.instanceId) \
+		and p2_up.get(J.FIELD) is Dictionary and _js(p2_up[J.FIELD]) == p2_keep \
+		and not p2_base.has(J.FIELD) and not J.is_benming(sup_wh, p2_base) and _marked(sup_wh, 1).size() == 1
+	XState.current = sup_wh
+	var p2_saved := XSave.save(2)
+	var p2_loaded := p2_saved and XSave.load_slot(2)
+	var sup_re := XState.current
+	var p2_re_bm = J.bound_item(sup_re, 1)
+	XWarehouse.open(sup_re, "<测试方桌搬迁>")
+	var p2_re_wh := XWarehouse.stored(sup_re, "armor")
+	var p2_re_old_clean := p2_re_wh.size() == 1 and not (p2_re_wh[0].rec as Dictionary).has(J.FIELD)
+	var p2_re_wd := p2_re_old_clean and XWarehouse.withdraw(sup_re, "armor", p2_re_wh[0].rec)
+	var p2_re_old_item: Dictionary = p2_re_wh[0].rec if p2_re_old_clean else {}
+	_check("mv_upgrade_from_ph_wh", p2_now_ok and p2_loaded and p2_re_bm != null and int(p2_re_bm.base) == 4512
+		and _worn(sup_re, 1, p2_re_bm) and _js(p2_re_bm[J.FIELD]) == p2_keep and _marked(sup_re, 1).size() == 1
+		and p2_re_wd and not p2_re_old_item.has(J.FIELD) and not J.is_benming(sup_re, p2_re_old_item),
+		[p2_now_ok, p2_saved, p2_loaded, p2_re_bm != null and int(p2_re_bm.base) == 4512, p2_re_old_clean])
+	# P2-1 读档恢复路径：旧基础件在方桌仓库，关开关穿上强化件并保存，重开开关读档后搬迁
+	var sup_off := _new([])
+	_join(sup_off, 1)
+	var a_p2r := sup_off.actor(1)
+	a_p2r.change_level(80)
+	var p2r_base = J.bound_item(sup_off, 1)
+	p2r_base[J.FIELD].tier = 4
+	p2r_base[J.FIELD].pending = {"kind": "wash", "slot": 1, "old": {"key": "suiji", "tone": "dan"}, "cands": [{"key": "suihen", "tone": "nong"}]}
+	p2r_base[J.FIELD].n = 12
+	var p2r_keep := _js(p2r_base[J.FIELD])
+	var p2r_slot := _slot_of(a_p2r, p2r_base)
+	XEquipment.change(sup_off, a_p2r, p2r_slot, null)
+	XWarehouse.create(sup_off, "<测试方桌读档:99>")
+	var p2r_dep := XWarehouse.deposit(sup_off, "armor", p2r_base)
+	J.ENABLED = false
+	sup_off.gain_gear("armor", 4512, 1)
+	var p2r_up: Dictionary = sup_off.gear[sup_off.gear.size() - 1]
+	var p2r_ch := XEquipment.change(sup_off, a_p2r, p2r_slot, p2r_up)
+	XState.current = sup_off
+	var p2r_saved := XSave.save(3)
+	J.ENABLED = true
+	var p2r_loaded := p2r_saved and XSave.load_slot(3)
+	var sup_off_re := XState.current
+	var p2r_bm = J.bound_item(sup_off_re, 1)
+	XWarehouse.open(sup_off_re, "<测试方桌读档>")
+	var p2r_wh := XWarehouse.stored(sup_off_re, "armor")
+	_check("mv_upgrade_from_ph_wh_reload", p2r_dep and p2r_ch and p2r_loaded and p2r_bm != null and int(p2r_bm.base) == 4512
+		and _worn(sup_off_re, 1, p2r_bm) and _js(p2r_bm[J.FIELD]) == p2r_keep and _marked(sup_off_re, 1).size() == 1
+		and p2r_wh.size() == 1 and not (p2r_wh[0].rec as Dictionary).has(J.FIELD),
+		[p2r_dep, p2r_ch, p2r_loaded, p2r_bm != null and int(p2r_bm.base) == 4512, p2r_wh.size()])
+	XSave.dir_override = prev_save_dir
+	for f in DirAccess.get_files_at(p2_abs):
+		DirAccess.remove_absolute(p2_abs.path_join(f))
+	DirAccess.remove_absolute(p2_abs)
+
 	# 星级仓库拦本命（P1-1）：启封开开关时列表不列本命、deposit_gear 拒收且实例号／绑定表／品阶／待选原样；普通方桌仓库保号；西游档和关开关原行为
 	var wh_path := "user://test_jinran_bind_star_wh.json"
 	XStarWarehouse.path_override = wh_path
@@ -384,6 +461,100 @@ func _run() -> void:
 	J.ENABLED = true
 	_check("mv_star_wh_off_normal", star_list_off.any(func(e): return is_same(e, bm_back)) and star_dep_off == "" and star_wd_off,
 		[star_dep_off, star_wd_off])
+	# P1-1（R2）：关开关星级仓库存→取（重编号）→真存档→重开开关→真读档：仍只有原本命、品阶与待选原样、不补发一阶新本命
+	var p1_dir := "user://test_jinran_bind_p1_1"
+	var p1_abs := ProjectSettings.globalize_path(p1_dir)
+	DirAccess.make_dir_recursive_absolute(p1_abs)
+	var prev_save_dir_p1 := XSave.dir_override
+	var prev_wh_path_p1 := XStarWarehouse.path_override
+	XSave.dir_override = p1_dir
+	XStarWarehouse.path_override = p1_dir.path_join("star_wh.json")
+	XStarWarehouse._loaded_path = "<unloaded>"
+	XStarWarehouse._gear = []
+	XStarWarehouse._pets = []
+	XStarWarehouse._pending = []
+	XStarWarehouse._owners = {}
+	var swh_rt := _new([])
+	_join(swh_rt, 1)
+	var awh_rt := swh_rt.actor(1)
+	var rt_bm = J.bound_item(swh_rt, 1)
+	rt_bm[J.FIELD].tier = 4
+	rt_bm[J.FIELD].pending = {"kind": "wash", "slot": 1, "old": {"key": "suiji", "tone": "dan"}, "cands": [{"key": "suihen", "tone": "nong"}]}
+	rt_bm[J.FIELD].wash_marks = 5
+	rt_bm[J.FIELD].n = 15
+	var rt_orig_iid := str(rt_bm.instanceId)
+	var rt_orig_sid := str(rt_bm.get("tq_seed_id", ""))
+	var rt_keep := _js(rt_bm[J.FIELD])
+	var rt_pending_keep := _js(J.pending(swh_rt, 1))
+	XEquipment.change(swh_rt, awh_rt, _slot_of(awh_rt, rt_bm), null)
+	XState.current = swh_rt
+	var rt_block_on := XStarWarehouse.deposit_gear(swh_rt, rt_bm) == "不可存放"
+	J.ENABLED = false
+	var rt_dep_off := XStarWarehouse.deposit_gear(swh_rt, rt_bm)
+	var rt_wd_off := not XStarWarehouse.gear().is_empty() and XStarWarehouse.withdraw_gear(swh_rt, XStarWarehouse.gear()[0])
+	var rt_back: Dictionary = swh_rt.gear[swh_rt.gear.size() - 1] if not swh_rt.gear.is_empty() else {}
+	var rt_renumbered := not rt_back.is_empty() and str(rt_back.get("instanceId", "")) != rt_orig_iid \
+		and str(rt_back.get("tq_seed_id", "")) == rt_orig_sid
+	var rt_saved := XSave.save(1)
+	J.ENABLED = true
+	var rt_loaded := rt_saved and XSave.load_slot(1)
+	var swh_rt_re := XState.current
+	var rt_re_bm = J.bound_item(swh_rt_re, 1)
+	var rt_re_ok: bool = rt_block_on and rt_dep_off == "" and rt_wd_off and rt_renumbered and rt_loaded \
+		and rt_re_bm != null and _marked(swh_rt_re, 1).size() == 1 and _count_base(swh_rt_re, 3672) == 1 \
+		and str(J.book(swh_rt_re).bound.get("1", "")) == str(rt_re_bm.instanceId) \
+		and str(rt_re_bm.get("tq_seed_id", "")) == rt_orig_sid \
+		and int(rt_re_bm[J.FIELD].tier) == 4 and _js(rt_re_bm[J.FIELD]) == rt_keep \
+		and _js(J.pending(swh_rt_re, 1)) == rt_pending_keep and J.is_benming(swh_rt_re, rt_re_bm)
+	var rt_choose_ok: bool = rt_re_ok and J.choose(swh_rt_re, 1, 0).has("ok") and J.pending(swh_rt_re, 1) == null
+	_check("mv_star_wh_off_roundtrip_rebind", rt_re_ok and rt_choose_ok,
+		[rt_block_on, rt_dep_off, rt_wd_off, rt_renumbered, rt_loaded, _marked(swh_rt_re, 1).size(),
+			_count_base(swh_rt_re, 3672), int(rt_re_bm[J.FIELD].tier) if rt_re_bm != null else 0, rt_choose_ok])
+	# P1-1 跨档防伪：另一启封档的四阶紫电经星级仓库带入本档（关开关取出→保存→开开关读档），不能被本档误认为原绑定
+	var s_foreign := _new([])
+	s_foreign.orb_seed = int(swh_rt.orb_seed) + 777777
+	_join(s_foreign, 1)
+	var af := s_foreign.actor(1)
+	var f_bm = J.bound_item(s_foreign, 1)
+	f_bm[J.FIELD].tier = 4
+	var f_sid := str(f_bm.get("tq_seed_id", ""))
+	XEquipment.change(s_foreign, af, _slot_of(af, f_bm), null)
+	XState.current = s_foreign
+	J.ENABLED = false
+	var f_dep := XStarWarehouse.deposit_gear(s_foreign, f_bm)
+	# 档 A：本档狗逍遥原本已有自己的一阶本命，假设丢失后只剩档 B 的四阶紫电在背包，重开开关读档绝不认领档 B 的件
+	J.ENABLED = true
+	var s_local := _new([])
+	s_local.orb_seed = int(swh_rt.orb_seed) + 888888
+	_join(s_local, 1)
+	var al := s_local.actor(1)
+	var l_bm = J.bound_item(s_local, 1)
+	var l_orig_sid := str(l_bm.get("tq_seed_id", ""))
+	XEquipment.change(s_local, al, _slot_of(al, l_bm), null)
+	s_local.lose_gear(l_bm, false)
+	XState.current = s_local
+	J.ENABLED = false
+	var f_wd := not XStarWarehouse.gear().is_empty() and XStarWarehouse.withdraw_gear(s_local, XStarWarehouse.gear()[0])
+	var f_saved := XSave.save(2)
+	J.ENABLED = true
+	var f_loaded := f_saved and XSave.load_slot(2)
+	var s_local_re := XState.current
+	var l_re_bm = J.bound_item(s_local_re, 1)
+	var foreign_in_bag := s_local_re.gear.filter(func(e): return str(e.get("tq_seed_id", "")) == f_sid)
+	_check("mv_star_wh_cross_save_no_steal", f_dep == "" and f_wd and f_loaded and f_sid != l_orig_sid
+		and l_re_bm != null and str(l_re_bm.get("tq_seed_id", "")) != f_sid and int(l_re_bm[J.FIELD].tier) == 1
+		and foreign_in_bag.size() == 1 and not J.is_benming(s_local_re, foreign_in_bag[0]),
+		[f_dep, f_wd, f_loaded, str(l_re_bm.get("tq_seed_id", "")) == f_sid if l_re_bm != null else false, foreign_in_bag.size()])
+	XSave.dir_override = prev_save_dir_p1
+	XStarWarehouse.path_override = prev_wh_path_p1
+	XStarWarehouse._loaded_path = "<unloaded>"
+	XStarWarehouse._gear = []
+	XStarWarehouse._pets = []
+	XStarWarehouse._pending = []
+	XStarWarehouse._owners = {}
+	for f in DirAccess.get_files_at(p1_abs):
+		DirAccess.remove_absolute(p1_abs.path_join(f))
+	DirAccess.remove_absolute(p1_abs)
 	# 西游档时星级仓库照原行为（即使 ENABLED=true 也能列出并存取）
 	var sy_wh := XState.new_game_blank()
 	XState.current = sy_wh
