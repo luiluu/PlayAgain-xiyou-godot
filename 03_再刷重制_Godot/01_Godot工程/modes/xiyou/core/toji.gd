@@ -526,8 +526,13 @@ static func begin(logic, u, skill: Dictionary, targets: Array) -> Array:
 		return out
 	targets.append(target)
 	action.extra = extra
-	action.count = 5 + extra if index == 0 else (1 if index == 2 else 1 + extra)
+	action.count = 5 + extra if index == 0 else (shihun_hits() if index == 2 else 1 + extra)
 	return out
+
+
+## 释魂刀段数：原版 1 段；天启篇 T644（T628 K-D 第 7 件，释魂刀归爆发、冷却 3）2 段，卡上系数写每段。回退 XTianqiBase.TUNE_T644＝false
+static func shihun_hits() -> int:
+	return 2 if _tq() and XTianqiBase.TUNE_T644 else 1
 
 
 ## 黑闪 startAction 包装：觉醒中的游云多 1 段（读施放帧，第一次打段时算）

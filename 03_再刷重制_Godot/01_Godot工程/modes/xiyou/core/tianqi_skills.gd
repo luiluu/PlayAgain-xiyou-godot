@@ -79,8 +79,8 @@ static func data() -> Dictionary:
 			return {}
 		XTextFix.expand_actor_refs(parsed)  # T568：{角色号} → actor_names.json 的名字；只在首次读表时做一次
 		_data = parsed
-		for key in ["D189", "D200", "D198", "D208", "D209", "D287"]:  # T191：D200（小数系数全表取整）叠在 D189 之后；T192：D198（偏弱超强者调高）再叠在后面；T204：D208（宿傩终式按段）、D209（超强者按名次重排）；T496：D287（三档收拢）最后，各自开关
-			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287}[key]:
+		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644"]:  # T191：D200（小数系数全表取整）叠在 D189 之后；T192：D198（偏弱超强者调高）再叠在后面；T204：D208（宿傩终式按段）、D209（超强者按名次重排）；T496：D287（三档收拢）；T644：K-D 四处改型最后，各自开关
+			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644}[key]:
 				continue
 			var tune: Dictionary = _data.get("tune", {}).get(key, {})
 			for sec in ["skills", "actors", "gear"]:  # gear：T209＋D213 改百谷生卡面
@@ -1073,9 +1073,19 @@ static func attack1_applies(item: Dictionary, a) -> bool:
 
 static func attack1_formula(a, b, item: Dictionary) -> float:
 	var prev := _cur_skill
-	var v := _formula(a, b, item, ATTACK1_SPEC)
+	var v := _formula(a, b, item, attack1_spec(a))
 	_cur_skill = prev
 	return v
+
+
+## T644（T628 K-D）：角色行 attack1 给这名角色单独的 1 号普攻规格（徐凤年普攻进常规档）；没写的照 ATTACK1_SPEC。
+## 只在 attack1_applies（cards_on）之后读；表里的 attack1 只写在 tune.T644 里，关 XTianqiBase.TUNE_T644＋reload_table() 回物攻×1
+static func attack1_spec(a) -> Dictionary:
+	if a is XActor:
+		var ov = data().get("actors", {}).get(str(int(a.actor_id)), {}).get("attack1")
+		if ov is Dictionary and not (ov as Dictionary).is_empty():
+			return ov
+	return ATTACK1_SPEC
 
 
 static func _formula(a, b, item: Dictionary, sp_override: Dictionary = {}) -> float:
