@@ -101,6 +101,8 @@ func _formula() -> void:
 	_check("sub_ratio", is_equal_approx(XTianqiSkills.sub_ratio(a, es[0], sk), cs[1] / cs[0]), XTianqiSkills.sub_ratio(a, es[0], sk))
 	XTianqiSkills.set_main(lg, a, sk, es[1], es)
 	_check("main_recorded", XTianqiSkills.main_target(a, SKILL) == es[1])
+	# T643（修 T642 P2-1）：_mains 已记录主目标时，对副目标调 sub_ratio 仍须屏蔽 _mains 返回正确副/主比
+	_check("sub_ratio_ignores_mains", is_equal_approx(XTianqiSkills.sub_ratio(a, es[0], sk), cs[1] / cs[0]), XTianqiSkills.sub_ratio(a, es[0], sk))
 	_check("main_full", is_equal_approx(XTianqiSkills.formula(a, es[1], sk), base), XTianqiSkills.formula(a, es[1], sk))
 	_check("sub_half", is_equal_approx(XTianqiSkills.formula(a, es[0], sk), base * cs[1] / cs[0]) and is_equal_approx(XTianqiSkills.formula(a, es[2], sk), base * cs[1] / cs[0]),
 		[XTianqiSkills.formula(a, es[0], sk), base])
@@ -125,10 +127,27 @@ func _pick() -> void:
 	_check("pick_chosen_not_target", XTianqiSkills.main_of(lg, a, sk, s.actor(LVSIJI), es) == es[0])  # 指定的不在目标里：我方按默认（一样的敌人取靠前）
 	_check("pick_single", XTianqiSkills.main_of(lg, a, sk, null, [es[1]]) == es[1])
 	_check("pick_empty", XTianqiSkills.main_of(lg, a, sk, null, []) == null)
-	# 我方默认：主伤预演最高（压低前两个的魔防……这里改成让第三个怕冰：元素有效度看敌人特性，直接比预演）
+	# T643（T642 P3）：用不同防御怪真测主伤预演最高（es[0]/es[1] 拉高魔防、es[2] 保持低魔防），且已有 _mains[es[0]] 不干扰 main_default
+	a.change_level(99)
+	es[0].add_param(5, 5000.0)
+	es[0].param_refresh()
+	es[1].add_param(5, 5000.0)
+	es[1].param_refresh()
 	var v := es.map(func(t): return float(XDamage.calculate(sk, a, t, {"preview": true, "vars": lg.vars()}).get("value", 0.0)))
-	var want = es[v.find(v.max())]
-	_check("pick_default_best", XTianqiSkills.main_of(lg, a, sk, null, es) == want, v)
+	_check("pick_default_diff_dmg", v[2] > v[0] * 1.1 and v[2] > v[1] * 1.1, v)
+	XTianqiSkills._mains[a] = {SKILL: es[0]}  # 残留旧主目标 es[0]，main_default 必须屏蔽 _mains 仍选伤害最高的 es[2]
+	_check("pick_default_best", XTianqiSkills.main_of(lg, a, sk, null, es) == es[2], v)
+	XTianqiSkills.clear_main(a)
+	# 首领优先：把高防低伤的 es[1] 设为首领，即使 es[2] 伤害更高也必须选首领 es[1]
+	var boss_rec: Dictionary = es[1].data().duplicate(true)
+	boss_rec.note = str(boss_rec.get("note", "")) + "\n<boss>"
+	es[1].horseman = {"rec": boss_rec, "knight": false}
+	_check("pick_default_boss_first", XZhenqi.is_boss_enemy(es[1]) and XTianqiSkills.main_of(lg, a, sk, null, es) == es[1], [XZhenqi.is_boss_enemy(es[1]), v])
+	es[1].horseman = {}
+	# start_turns 开战清 _mains
+	XTianqiSkills._mains[a] = {SKILL: es[0]}
+	XTianqiSkills.start_turns([a], es)
+	_check("start_turns_clears_mains", XTianqiSkills._mains.is_empty())
 	# 敌人：照单体招点名，结果在我方活人里
 	var e: XEnemy = es[0]
 	var foes: Array = lg.alive(lg.actors)
@@ -166,14 +185,32 @@ func _action() -> void:
 	a.mp = a.mmp
 	lg.act(a, sk, es[2])
 	_check("act_clears_main", XTianqiSkills.main_target(a, SKILL) == null)
+	# T643（修 T642 P2-1）：_forced_run 收尾清掉 _mains
+	for t in es:
+		t.hp = t.mhp
+	a.mp = a.mmp
+	lg._forced_run(a, sk, es[1], a)
+	_check("forced_run_clears_main", XTianqiSkills.main_target(a, SKILL) == null)
+	# T643（修 T642 P2-1）：_cast_run 复原本次写入的 _mains（无外层时不残留；有外层同号记录时恢复原值）
+	for t in es:
+		t.hp = t.mhp
+	XTianqiSkills.clear_main(a)
+	XTianqiSkills._cast_run(lg, a, sk, es)
+	_check("cast_run_no_leak", not XTianqiSkills._mains.has(a))
+	XTianqiSkills._mains[a] = {SKILL: es[2]}
+	XTianqiSkills._cast_run(lg, a, sk, [es[0], es[1]])
+	_check("cast_run_restores_prev", XTianqiSkills.main_target(a, SKILL) == es[2])
+	XTianqiSkills.clear_main(a)
 	# 追加释放：同一次行动已定的主目标还在就沿用；不在就重定
 	XTianqiSkills._mains[a] = {999: es[2]}
-	XTianqiSkills._cast_main(lg, a, sk, es)
+	var snap1 := XTianqiSkills._cast_main(lg, a, sk, es)
 	_check("cast_keeps_main", XTianqiSkills.main_target(a, SKILL) == es[2])
+	XTianqiSkills._cast_main_restore(snap1)
 	XTianqiSkills.clear_main(a)
 	XTianqiSkills._mains[a] = {999: s.actor(LVSIJI)}
-	XTianqiSkills._cast_main(lg, a, sk, es)
+	var snap2 := XTianqiSkills._cast_main(lg, a, sk, es)
 	_check("cast_redecides_main", es.has(XTianqiSkills.main_target(a, SKILL)))
+	XTianqiSkills._cast_main_restore(snap2)
 	XTianqiSkills.clear_main(a)
 	# 不分主副的招 execute 不记
 	var plain := _steady(XDB.rec("Skills", 161))
@@ -208,6 +245,11 @@ func _smart_ai() -> void:
 	var r2: Dictionary = ai2.score_candidate(sk, false, ctx)
 	XTianqiSkills.MAIN_SUB = true
 	_check("ai_off_all_target", r2.target == null and float(r2.score) > float(r.score), [r2.score, r.score])
+	# T643（修 T642 P2-2）：同号道具不进主副分算（splits 为假且 score_candidate item=true 时 target 为 null）
+	var fake_item := {"id": SKILL, "name": "同号道具", "itypeId": 1, "scope": 2, "hitType": 0, "successRate": 100,
+		"damage": {"type": 1, "elementId": 0, "formula": "XTianqiSkills.formula(a,b,%d)" % SKILL, "variance": 0, "critical": false}, "effects": []}
+	var ri: Dictionary = ai.score_candidate(fake_item, true, ctx)
+	_check("same_id_item_no_split", not XTianqiSkills.splits(fake_item) and ri.target == null, [XTianqiSkills.splits(fake_item), ri.target])
 	lg.end_battle(0)
 
 
@@ -219,6 +261,12 @@ func _edges() -> void:
 	_inject()
 	_check("split_on", XTianqiSkills.splits(XDB.rec("Skills", SKILL)))
 	_check("single_scope_no_split", not XTianqiSkills.splits({"id": SKILL, "scope": 1}))
+	# T643（修 T642 P2-2）：actor_only 装备全体招（662 火海）在敌方 foe_skill 下必须不分主副（formula 非 XTianqiSkills.formula）
+	XTianqiSkills.spec(662).damage["sub_coef"] = 1.0
+	_check("foe_actor_only_no_split", XTianqiSkills.splits(XDB.rec("Skills", 662)) and not XTianqiSkills.splits(XDB.foe_skill(662)),
+		[XTianqiSkills.splits(XDB.rec("Skills", 662)), XTianqiSkills.splits(XDB.foe_skill(662))])
+	# 同号无 stypeId 的道具记录不分主副
+	_check("item_no_stype_no_split", not XTianqiSkills.splits({"id": SKILL, "itypeId": 1, "scope": 2, "damage": {"formula": "XTianqiSkills.formula(a,b,%d)" % SKILL}}))
 	XTianqiSkills.MAIN_SUB = false
 	_check("switch_off", not XTianqiSkills.splits(XDB.rec("Skills", SKILL)))
 	var lg := XBattleLogic.new()

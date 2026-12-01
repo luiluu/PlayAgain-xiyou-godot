@@ -3136,7 +3136,7 @@ def ledger_phase4_rules(table: dict, balance: dict = None) -> list:
             bad.append('phase4.derived_qiyin/%s 要照 derived 现值，一个不改（D16）' % r['id'])
     mods = [r['id'] for r in p4.get('derived_module', [])]
     if mods != [i for i in now if i.startswith('module.')]:
-        bad.append('phase4.derived_module 要正好是 derived 里的模块 7 行（同序）：%s' % mods)
+        bad.append('phase4.derived_module 要正好是 derived 里的全部 module.* 行（同序）：%s' % mods)
     if p4.get('nine_crit_dmg_cap') != 0.3:
         bad.append('phase4.nine_crit_dmg_cap 要是 0.3（九线爆伤合计封顶 +30%）')
     if p4.get('secret_slot') != 0.15:

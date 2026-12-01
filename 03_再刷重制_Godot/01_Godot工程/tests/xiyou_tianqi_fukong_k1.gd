@@ -224,6 +224,7 @@ func _test_fukong_base_qi_and_skills() -> void:
 	var e = logic.enemies[0]
 	var base_agi := float(fk.agi)
 	var base_def := float(fk.def)
+	var base_mdf := float(fk.mdf)
 	var base_fire_rate := fk.element_rate(XTianqiFukong.ELEM_FIRE)
 	var base_space_rate := fk.element_rate(XTianqiFukong.ELEM_SPACE)
 
@@ -241,14 +242,16 @@ func _test_fukong_base_qi_and_skills() -> void:
 	logic.act(fk, sweep, e)
 	check("qi_cap_3", XTianqiFukong.qi(fk) == 3 and fk.state_ids.has(XTianqiFukong.ST_QI_3), [XTianqiFukong.qi(fk), fk.state_ids])
 
-	# 龙气活性属性：防御 -20%、属性抗性 +30%（加算 -0.3）、速度含 +20% 与彗尾喷射叠满 +15%
+	# 龙气活性属性：双防（物防、魔防）-20%、属性抗性 +30%（加算 -0.3）、速度含 +20% 与彗尾喷射叠满 +15%
 	var expect_def := floorf(base_def * 0.8)
+	var expect_mdf := floorf(base_mdf * 0.8)
 	var expect_agi := floorf(base_agi * 1.2 * 1.15)
 	check("qi_active_stats", absf(float(fk.def) - expect_def) <= 2.0
+			and absf(float(fk.mdf) - expect_mdf) <= 2.0
 			and absf(float(fk.agi) - expect_agi) <= 4.0
 			and is_equal_approx(fk.element_rate(XTianqiFukong.ELEM_FIRE), maxf(0.0, base_fire_rate - 0.3))
 			and is_equal_approx(fk.element_rate(XTianqiFukong.ELEM_SPACE), maxf(0.0, base_space_rate - 0.3)),
-			[fk.def, expect_def, fk.agi, expect_agi, fk.element_rate(XTianqiFukong.ELEM_FIRE), base_fire_rate, fk.element_rate(XTianqiFukong.ELEM_SPACE), base_space_rate])
+			[fk.def, expect_def, fk.mdf, expect_mdf, fk.agi, expect_agi, fk.element_rate(XTianqiFukong.ELEM_FIRE), base_fire_rate, fk.element_rate(XTianqiFukong.ELEM_SPACE), base_space_rate])
 
 	# 逆喷射突袭：消耗 1 层龙气（3→2），退出龙气活性，给目标挂 2 回合空间易伤
 	var thrust := XDB.rec("Skills", XTianqiFukong.FK_REVERSE_THRUST)
@@ -260,7 +263,8 @@ func _test_fukong_base_qi_and_skills() -> void:
 			and e.state_ids.has(XTianqiFukong.ST_SPACE_VULN)
 			and int(e.state_turns.get(XTianqiFukong.ST_SPACE_VULN, 0)) == 2,
 			[XTianqiFukong.qi(fk), fk.state_ids, e.state_turns.get(XTianqiFukong.ST_SPACE_VULN, 0)])
-	check("def_restored_after_exit", absf(float(fk.def) - base_def) <= 2.0 and is_equal_approx(fk.element_rate(XTianqiFukong.ELEM_FIRE), base_fire_rate))
+	check("def_restored_after_exit", absf(float(fk.def) - base_def) <= 2.0 and absf(float(fk.mdf) - base_mdf) <= 2.0 and is_equal_approx(fk.element_rate(XTianqiFukong.ELEM_FIRE), base_fire_rate))
+	check("radiant_ledger_registered", not XTianqiLedger.module_derived_row("module.fukong.radiant_counter").is_empty())
 
 	# 超音速吸气：从 0 层一口补满到 3 层、进入活性、进 3 回合冷却、预约再动
 	XTianqiFukong.set_qi(logic, fk, 0)

@@ -121,7 +121,7 @@ const SPACE_VULN_TURNS := 2         # 持续 2 回合
 const INHALE_COOLDOWN := 3          # 超音速吸气冷却 3 回合
 const ROAR_COOLDOWN := 5            # 噬龙咆哮／棘王咆哮冷却 5 回合
 const ACTIVE_AGI_RATE := 1.2        # 龙气活性：速度 +20%
-const ACTIVE_DEF_RATE := 0.8        # 龙气活性：防御 −20%
+const ACTIVE_DEF_RATE := 0.8        # 龙气活性：双防（物防、魔防）−20%（T643 定：卡面写防御、对照全稿双防口径）
 const ACTIVE_ELEM_RATE := 0.7       # 龙气活性：属性抗性 +30%（承伤 ×0.7）
 const COMET_SPD_STEP := 0.10        # 彗尾喷射：速度每高于目标 10%
 const COMET_DMG_PER_STEP := 0.05    # 每档伤害 +5%
@@ -491,7 +491,7 @@ static func _skill_specs() -> Dictionary:
 		]],
 		FK_DRAGON_ACTIVITY: ["龙气活性", false, 0, 0, 0, ELEM_NONE, 0, 615, 0, [
 			"效果：龙气上限3层；满3层时处于龙气活性，不满就结束",
-			"龙气活性：速度+20%、属性抗性+30%、防御−20%",
+			"龙气活性：速度+20%、属性抗性+30%、双防−20%",
 		]],
 		FK_COMET_JET: ["彗尾喷射", false, 0, 0, 0, ELEM_NONE, 0, 622, 0, [
 			"效果：速度高于目标时，每高10%伤害+5%，最多+30%",
@@ -654,10 +654,11 @@ static func state_rec(id: int, base_table: Array) -> Dictionary:
 			ST_QI_ACTIVE:
 				r.name = "龙气活性"
 				r.iconIndex = 615
-				desc = "速度+20%、属性抗性+30%、防御−20%；龙气不满 3 层即结束。"
+				desc = "速度+20%、属性抗性+30%、双防−20%；龙气不满 3 层即结束。"
 				r.traits = [
 					{"code": XBattler.TRAIT_PARAM, "dataId": 6, "value": ACTIVE_AGI_RATE},
 					{"code": XBattler.TRAIT_PARAM, "dataId": 3, "value": ACTIVE_DEF_RATE},
+					{"code": XBattler.TRAIT_PARAM, "dataId": 5, "value": ACTIVE_DEF_RATE},
 				]
 				for e in ALL_ELEMENT_IDS:
 					r.traits.append({"code": XBattler.TRAIT_ELEMENT_RATE, "dataId": e, "value": ACTIVE_ELEM_RATE})

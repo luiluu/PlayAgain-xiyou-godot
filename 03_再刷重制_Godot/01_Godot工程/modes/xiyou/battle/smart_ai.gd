@@ -1060,7 +1060,7 @@ func score_candidate(rec: Dictionary, item: bool, ctx: Dictionary, dir := {}) ->
 	var random := for_random(d) or prayer_n > 0
 	var score := 0.0 if random else total if for_all(d) else float(best.score)
 	var main_pick = null
-	if for_all(d) and not random and for_opponent(d) and dmg_type in [1, 5] and XTianqiSkills.splits(rec):
+	if not item and for_all(d) and not random and for_opponent(d) and dmg_type in [1, 5] and XTianqiSkills.splits(rec):
 		# T642 天启篇全体招主副分算：上面每位都按主目标估；改成每位吃副伤、再加上「挑一位吃主伤」多出来的收益最大的那位，它就是主目标
 		var gain := -INF
 		total = 0.0
