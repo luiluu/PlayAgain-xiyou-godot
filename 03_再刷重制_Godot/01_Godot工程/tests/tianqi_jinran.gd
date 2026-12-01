@@ -476,18 +476,20 @@ func _run() -> void:
 	# 此时第 2 格处于轮中（left==2）且挂着 pending，正好验关开关时全部遮蔽、开回来原样恢复
 	var keep_j := _js(j)
 	var item = J.bound_item(s, aid)
-	var clean_tq := _state()
 	J.ENABLED = false
-	var off_book := J.book(clean_tq)
+	var clean_tq := _state()
 	var clean_tq_flags: Dictionary = clean_tq.flags.get("tianqi", {})
 	var clean_v: Dictionary = clean_tq_flags.get("v", {})
+	var before_clean := _js(clean_tq_flags)
+	var off_book := J.book(clean_tq)
 	_check("off", J.advance(s, aid).has("error") and J.wash(s, aid, 1).has("error") and J.choose(s, aid, 0).has("error")
 		and not J.is_benming(s, item) and J.preview(s, aid).is_empty()
 		and J.bound_item(s, aid) == null and J.pending(s, aid) == null and J.round_left(s, aid, 2) == 3
 		and J.state_of(item).is_empty() and _js(item[J.FIELD]) == keep_j,
 		[J.bound_item(s, aid), J.pending(s, aid), J.round_left(s, aid, 2)])
 	_check("off_book_no_write", off_book.get("bound") is Dictionary and (off_book.bound as Dictionary).is_empty()
-		and not clean_tq_flags.has("jinran") and not clean_v.has("jinran"), [clean_tq_flags.keys(), clean_v.keys()])
+		and not clean_tq_flags.has("jinran") and not clean_v.has("jinran") and _js(clean_tq_flags) == before_clean,
+		[clean_tq_flags.keys(), clean_v.keys()])
 	var off_back := _reload(_save(s))
 	J.ENABLED = true
 	_check("on_again", J.is_benming(off_back, J.bound_item(off_back, aid)) and J.pending(off_back, aid) is Dictionary

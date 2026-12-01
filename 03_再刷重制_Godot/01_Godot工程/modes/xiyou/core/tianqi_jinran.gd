@@ -577,15 +577,30 @@ static func _bag_legal(s: XState, actor_id: int, bases: Array = []) -> Array:
 	return out
 
 
-static func _worn_legal(s: XState, actor_id: int) -> Variant:
+static func _worn_legal(s: XState, actor_id: int, bases: Array = []) -> Variant:
+	var use := bases if not bases.is_empty() else legal_bases(actor_id)
 	for e in s.actor(actor_id).raw_equip_list():
-		if _is_legal(actor_id, e) and not e.get(FIELD) is Dictionary and str(e.get("instanceId", "")) != "":
+		if e is Dictionary and str(e.get("kind", "")) == "armor" and use.has(int(e.get("base", 0))) \
+				and not e.get(FIELD) is Dictionary and str(e.get("instanceId", "")) != "":
 			return e
 	return null
 
 
 static func _is_worn(s: XState, actor_id: int, item) -> bool:
 	return s.actor(actor_id).raw_equip_list().any(func(e): return is_same(e, item))
+
+
+static func _has_armor_base(s: XState, base: int) -> bool:
+	for e in _owned(s):
+		if str(e.get("kind", "")) == "armor" and int(e.get("base", 0)) == base:
+			return true
+	for w in s.warehouses.values():
+		if not w is Dictionary or not w.get("items") is Dictionary:
+			continue
+		for e in w.items.get("armor", []):
+			if e is Dictionary and str(e.get("kind", "")) == "armor" and int(e.get("base", 0)) == base:
+				return true
+	return false
 
 
 ## 记过的本命实例还在不在：在背包、身上（含离队的人）返回那件；存进仓库的返回 true（还算有，不另绑）；没了返回 null
@@ -641,22 +656,27 @@ static func _make(s: XState, actor_id: int, base: int, key := "") -> Dictionary:
 	return {}
 
 
-## 要不要让玩家自选（表里是 pick、还没有本命、身上没穿合法件）；返回候选底本，不要返回 []（D300：艾坤 12 选 1、小明 9 选 1）
+## 要不要让玩家自选（表里是 pick 且还没有本命；无论身上或背包已有合法旧件，首次都先等玩家选）；返回候选底本，不要返回 []（D300：艾坤 12 选 1、小明 9 选 1）
 static func pick_options(s: XState, actor_id: int) -> Array:
 	if not on(s) or not s.party.has(actor_id):
 		return []
 	var r := benming_row(actor_id)
-	if not r.has("pick") or _bound_alive(s, actor_id) != null or _worn_legal(s, actor_id) != null:
+	if not r.has("pick") or _bound_alive(s, actor_id) != null:
 		return []
 	return (r.pick as Array).map(func(b): return int(b))
 
 
-## 自选定本命（J5 界面调）：背包里有这个底本就拿等级高的那件，没有就生成；激活后穿上（穿不上登记重试）
+## 自选定本命（J5 界面调）：优先原地绑定身上已穿的所选底本实例，再查所选底本的背包候选，没有才生成；激活后穿上（已穿则不动，穿不上登记重试）
 static func pick(s: XState, actor_id: int, base: int) -> Dictionary:
 	if not pick_options(s, actor_id).has(base):
 		return {"error": "现在不能选"}
-	var have := _bag_legal(s, actor_id, [base])
-	var item: Dictionary = have[0] if not have.is_empty() else _make(s, actor_id, base)
+	var worn = _worn_legal(s, actor_id, [base])
+	var item: Dictionary
+	if worn is Dictionary:
+		item = worn
+	else:
+		var have := _bag_legal(s, actor_id, [base])
+		item = have[0] if not have.is_empty() else _make(s, actor_id, base)
 	if item.is_empty():
 		return {"error": "生成失败"}
 	var r := activate(s, actor_id, item)
@@ -678,17 +698,21 @@ static func ensure_bound(s: XState, actor_id: int, at_join: bool) -> Dictionary:
 		alive = bound_item(s, actor_id)
 		if at_join and not _is_worn(s, actor_id, alive):
 			_wear(s, actor_id, alive)
+		_ensure_side(s, actor_id, at_join)
 		return {"state": "bound", "item": alive}
 	if alive != null:
+		_ensure_side(s, actor_id, at_join)
 		return {"state": "bound", "item": null}  # 存在仓库里：还算有，不另绑
-	# 2. 已有实例原地激活：① 身上穿着的合法件 ② 背包里的（自选的人背包里有也要玩家选）
+	# 2. 自选角色未绑定：无论合法旧件穿在身上还是在背包，首次都先进入待选（D300／J0）
+	if row.has("pick"):
+		_ensure_side(s, actor_id, at_join)
+		return {"state": "pick", "item": null}
+	# 3. 已有实例原地激活：① 身上穿着的合法件 ② 背包里的（等级高先、同级实例号小先）
 	var item = _worn_legal(s, actor_id)
-	if item == null and not row.has("pick"):
+	if item == null:
 		var bag := _bag_legal(s, actor_id)
 		item = bag[0] if not bag.is_empty() else null
-	if item == null and row.has("pick"):
-		return {"state": "pick", "item": null}
-	# 3. 一件都没有：照表生成
+	# 4. 一件都没有：照表生成
 	if item == null:
 		item = _make(s, actor_id, int(row.get("base", 0)))
 		if item.is_empty():
@@ -698,33 +722,80 @@ static func ensure_bound(s: XState, actor_id: int, at_join: bool) -> Dictionary:
 		return {"state": "none", "error": r.error}
 	if at_join:
 		_wear(s, actor_id, item)
-		_give_side(s, actor_id)
+	_ensure_side(s, actor_id, at_join)
 	return {"state": "bound", "item": item}
 
 
-## 副件（D300 西西卡：带土的面具照常给、照常穿，不是本命）：第一次绑本命那次入队，身上和背包都没有就给一件并穿上（只给这一次）
-static func _give_side(s: XState, actor_id: int) -> void:
-	for b in benming_row(actor_id).get("side", []):
+## 副件一次性发放（D300 西西卡：带土的面具不是本命；独立于本命是否刚生成，记在 flags.tianqi.jinran.side_got）：
+## - 已记过发放（含卖出、重入队）不再发；
+## - 已有普通副件（身上／背包／仓库）直接复用并记发放，不重复生成；
+## - 都没有时生成一件并记发放：at_join（正常首招）并穿，迁移（at_join＝false）补进背包、保留玩家旧装备。
+static func _ensure_side(s: XState, actor_id: int, at_join: bool) -> void:
+	var sides: Array = benming_row(actor_id).get("side", [])
+	if sides.is_empty():
+		return
+	var d := book(s)
+	if not d.get("side_got") is Array:
+		d["side_got"] = []
+	var got: Array = d.side_got
+	var a := s.actor(actor_id)
+	for b in sides:
 		var base := int(b)
-		var a := s.actor(actor_id)
-		if a.raw_equip_list().any(func(e): return int(e.get("base", 0)) == base and str(e.get("kind", "")) == "armor"):
+		var key := "%d:%d" % [actor_id, base]
+		if got.has(key):
+			continue
+		if a.raw_equip_list().any(func(e): return str(e.get("kind", "")) == "armor" and int(e.get("base", 0)) == base):
+			got.append(key)
 			continue
 		var have := s.gear.filter(func(e): return e is Dictionary and str(e.get("kind", "")) == "armor" and int(e.get("base", 0)) == base)
-		var it: Dictionary = have[0] if not have.is_empty() else _make(s, actor_id, base, "jinran|%d|%d" % [actor_id, base])
+		if not have.is_empty():
+			have.sort_custom(func(x, y):
+				var lx := XMagicWeapon.level_of(x)
+				var ly := XMagicWeapon.level_of(y)
+				return lx > ly if lx != ly else _iid_num(x) < _iid_num(y))
+			got.append(key)
+			if at_join:
+				_wear(s, actor_id, have[0])
+			continue
+		if _has_armor_base(s, base):
+			got.append(key)
+			continue
+		var it := _make(s, actor_id, base, "jinran|%d|%d" % [actor_id, base])
 		if not it.is_empty():
-			_wear(s, actor_id, it)
+			got.append(key)
+			if at_join:
+				_wear(s, actor_id, it)
 
 
-## 强化换件（3.2 例外、4.5「基础件＋强化件」）：本命是底本、身上穿着它的强化件（up）时，整份 jinran 搬过去（move_to）。
-## 原版这四人（狗逍遥、茉蕾、命运编织者、奈叶）都是另发一件、玩家自己换上（J0 第二节），所以在换上强化件之后的下一次 ensure_bound 搬
+## 换装完成钩子（XEquipment.change 末尾）：四组表内的基础件→对应强化件，成功换上当场整份搬本命（move_to）
+static func on_equip_changed(s: XState, a: XActor, slot: int) -> void:
+	if not on(s) or a == null or slot < 0 or slot >= a.equips.size():
+		return
+	var worn = a.equips[slot]
+	if not worn is Dictionary or str(worn.get("kind", "")) != "armor" or worn.get(FIELD) is Dictionary:
+		return
+	var row := benming_row(a.actor_id)
+	var up: Array = (row.get("up", []) as Array).map(func(b): return int(b))
+	if up.is_empty() or not up.has(int(worn.get("base", 0))):
+		return
+	var cur = bound_item(s, a.actor_id)
+	if cur == null or int(cur.get("base", 0)) != int(row.get("base", 0)):
+		return
+	if move_to(s, a.actor_id, worn).has("ok"):
+		XActor.read_touch()
+
+
+## 强化换件恢复路径（旧档读档／重入队兜底）：本命是表内基础件、身上穿着对应强化件（up）时整份搬过去（move_to）
 static func _sync_up(s: XState, actor_id: int) -> void:
-	var up: Array = (benming_row(actor_id).get("up", []) as Array).map(func(b): return int(b))  # 表读回来是浮点，Array.has 分类型
+	var row := benming_row(actor_id)
+	var up: Array = (row.get("up", []) as Array).map(func(b): return int(b))  # 表读回来是浮点，Array.has 分类型
 	var cur = bound_item(s, actor_id)
-	if up.is_empty() or cur == null or up.has(int(cur.get("base", 0))):
+	if up.is_empty() or cur == null or int(cur.get("base", 0)) != int(row.get("base", 0)):
 		return
 	for e in s.actor(actor_id).raw_equip_list():
 		if str(e.get("kind", "")) == "armor" and up.has(int(e.get("base", 0))) and not e.get(FIELD) is Dictionary:
-			move_to(s, actor_id, e)
+			if move_to(s, actor_id, e).has("ok"):
+				XActor.read_touch()
 			return
 
 

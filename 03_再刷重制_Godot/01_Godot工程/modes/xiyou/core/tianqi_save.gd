@@ -208,6 +208,10 @@ static func _migrate(s: XState) -> void:
 		match name:
 			"gojo":
 				XTianqiGojoTrial.migrate(s)  # 自带版本（vkey）、档型判断和关开关反迁移；以前在 XSave._load_data
+			"jinran":
+				if XTianqiJinran.on(s) and _shaped(name, tq.get(name)) and version(s, name) < int(SECTIONS[name].v):
+					_fill(s, name, tq[name], false)
+					set_version(s, name, int(SECTIONS[name].v))
 			_:
 				if _shaped(name, tq.get(name)) and version(s, name) < int(SECTIONS[name].v):
 					_fill(s, name, tq[name], false)

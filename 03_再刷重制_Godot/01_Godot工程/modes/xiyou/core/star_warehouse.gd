@@ -105,9 +105,12 @@ static func stored_pet_name(pet: Dictionary) -> String:
 	return (XEnemy.elite_title() if bool(pet.get("elite", false)) else "") + str(XDB.rec("Enemies", int(pet.get("enemy", 0))).get("name", "")) + str(pet.get("letter", ""))
 
 
-## 存放列表（原版 $gameParty.armors().concat(weapons())：防具在前，各按本体、编号）
+## 存放列表（原版 $gameParty.armors().concat(weapons())：防具在前，各按本体、编号）；启封法宝浸染开时不列本命
 static func carried_gear() -> Array:
-	return XItemScene.bag_gear("armor") + XItemScene.bag_gear("weapon")
+	var list := XItemScene.bag_gear("armor") + XItemScene.bag_gear("weapon")
+	if XState.current != null and XTianqiJinran.on(XState.current):
+		return list.filter(func(e): return not XTianqiJinran.is_benming(XState.current, e))
+	return list
 
 
 static func push_dct(rec: Dictionary) -> bool:
@@ -120,7 +123,7 @@ static func deposit_gear(s: XState, rec: Dictionary) -> String:
 	var i := s.gear.find_custom(func(e): return is_same(e, rec))
 	if i < 0:
 		return "不可存放"
-	if push_dct(rec) or o_block_bound and (XAlienation.reserved(s, rec) or XAlienation.is_pending(s, rec)):
+	if push_dct(rec) or XTianqiJinran.is_benming(s, rec) or o_block_bound and (XAlienation.reserved(s, rec) or XAlienation.is_pending(s, rec)):
 		return "不可存放"
 	ensure_loaded()
 	# Codex 审查第 4 项：先写盘、写好了才从背包拿掉；写盘失败什么都不动（异化配置也还原），把原因交给画面

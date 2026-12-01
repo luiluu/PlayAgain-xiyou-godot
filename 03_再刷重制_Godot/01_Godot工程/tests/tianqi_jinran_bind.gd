@@ -265,22 +265,151 @@ func _run() -> void:
 	_check("mv_switch_off", off_ok and off_sellable)
 	_check("mv_switch_on_again", J.is_benming(sw, wit) and not XItemMarks.can_sell(wit) and _one(sw, wid, false)[0])
 
-	# 强化换件：狗逍遥本命紫电，换上紫电*极后 bound、jinran 整份跟过去
+	# 强化换件（P2-1）：狗逍遥本命紫电走真实换装 XEquipment.change 换上紫电*极，返回时当场搬走完整 jinran 与绑定表；补重复换装、读档、未能穿上及四组全覆
 	var su := _new([])
 	_join(su, 1)
+	var a1 := su.actor(1)
+	a1.change_level(80)
 	var u0 = J.bound_item(su, 1)
+	u0[J.FIELD].tier = 4
+	u0[J.FIELD].slots = [{"key": "suiji", "tone": "nong"}, {"key": "dangzai", "tone": "dan"}, {"key": "manying", "tone": "dan"}]
+	u0[J.FIELD].pending = {"kind": "wash", "slot": 2, "old": {"key": "dangzai", "tone": "dan"}, "cands": [{"key": "yishi", "tone": "nong"}]}
+	u0[J.FIELD].wash_marks = 3
+	u0[J.FIELD].n = 7
 	var keep := _js(u0[J.FIELD])
+	var u_slot := _slot_of(a1, u0)
 	su.gain_gear("armor", 4512, 1)
 	var up: Dictionary = su.gear[su.gear.size() - 1]
-	XTianqi._wear_items(su, su.actor(1), [up])
-	J.ensure_bound(su, 1, false)
+	var ch_ok := XEquipment.change(su, a1, u_slot, up)
 	var u1 = J.bound_item(su, 1)
-	_check("mv_upgrade_move", is_same(u1, up) and _js(up[J.FIELD]) == keep and not u0.has(J.FIELD) and _marked(su, 1).size() == 1,
-		[u1 != null and is_same(u1, up), u0.has(J.FIELD)])
+	_check("mv_upgrade_move", ch_ok and is_same(u1, up) and str(J.book(su).bound.get("1", "")) == str(up.instanceId)
+		and _js(up[J.FIELD]) == keep and not u0.has(J.FIELD) and _marked(su, 1).size() == 1,
+		[ch_ok, u1 != null and is_same(u1, up), u0.has(J.FIELD)])
+	# 重复换装：穿回旧件、再穿第二件强化件、再穿回原强化件，绑定始终留在原强化件 up
+	su.gain_gear("armor", 4512, 1)
+	var up2: Dictionary = su.gear[su.gear.size() - 1]
+	var rep1 := XEquipment.change(su, a1, u_slot, u0)
+	var rep2 := XEquipment.change(su, a1, u_slot, up2)
+	var rep3 := XEquipment.change(su, a1, u_slot, up)
+	_check("mv_upgrade_repeat", rep1 and rep2 and rep3 and is_same(J.bound_item(su, 1), up)
+		and _js(up[J.FIELD]) == keep and not u0.has(J.FIELD) and not up2.has(J.FIELD) and _marked(su, 1).size() == 1,
+		[rep1, rep2, rep3, is_same(J.bound_item(su, 1), up), u0.has(J.FIELD), up2.has(J.FIELD)])
 	var ul := _reload(_save(su))
-	_check("mv_upgrade_reload", int(J.bound_item(ul, 1).base) == 4512 and _one(ul, 1)[0])
+	_check("mv_upgrade_reload", int(J.bound_item(ul, 1).base) == 4512 and _js(J.bound_item(ul, 1)[J.FIELD]) == keep and _one(ul, 1)[0])
+	# 未能穿上：不在背包／错槽位，XEquipment.change 返回 false，绑定表与旧件原样不动
+	var suf := _new([])
+	_join(suf, 1)
+	var af1 := suf.actor(1)
+	var uf0 = J.bound_item(suf, 1)
+	var keep_f := _js(uf0[J.FIELD])
+	var uf0_iid := str(uf0.instanceId)
+	var uf_slot := _slot_of(af1, uf0)
+	var ghost_up := XGear.create("armor", 4512, suf)
+	suf.register_gear(ghost_up)
+	var fail_absent := not XEquipment.change(suf, af1, uf_slot, ghost_up)
+	suf.gain_gear("armor", 4512, 1)
+	var up_bad_slot: Dictionary = suf.gear[suf.gear.size() - 1]
+	var fail_slot := not XEquipment.change(suf, af1, 0, up_bad_slot)
+	_check("mv_upgrade_fail_no_move", fail_absent and fail_slot and is_same(J.bound_item(suf, 1), uf0)
+		and str(J.book(suf).bound.get("1", "")) == uf0_iid and _js(uf0[J.FIELD]) == keep_f
+		and not ghost_up.has(J.FIELD) and not up_bad_slot.has(J.FIELD),
+		[fail_absent, fail_slot, str(J.book(suf).bound.get("1", "")) == uf0_iid])
+	# 其余三组表内强化件（茉蕾 7、命运编织者 94、奈叶 108）均当场搬迁
+	var up_all_bad := []
+	for spec in [[7, 4513], [94, 4521], [108, 4574]]:
+		var st4 := _new([])
+		_join(st4, int(spec[0]))
+		var ax := st4.actor(int(spec[0]))
+		ax.change_level(80)
+		var b0 = J.bound_item(st4, int(spec[0]))
+		var b_slot := _slot_of(ax, b0)
+		if b_slot < 0:
+			var sls := ax.equip_slots()
+			b_slot = sls.find(13)
+		b0[J.FIELD].tier = 3
+		b0[J.FIELD].n = 4
+		var bkeep := _js(b0[J.FIELD])
+		st4.gain_gear("armor", int(spec[1]), 1)
+		var bu: Dictionary = st4.gear[st4.gear.size() - 1]
+		var ok4 := XEquipment.change(st4, ax, b_slot, bu)
+		if not (ok4 and is_same(J.bound_item(st4, int(spec[0])), bu) and _js(bu[J.FIELD]) == bkeep and not b0.has(J.FIELD)):
+			up_all_bad.append([spec, ok4, is_same(J.bound_item(st4, int(spec[0])), bu)])
+	_check("mv_upgrade_all_four", up_all_bad.is_empty(), up_all_bad)
 
-	# ---- 7 D300 艾坤：入队不自动给，从 12 件里自选一件当本命 ----
+	# 星级仓库拦本命（P1-1）：启封开开关时列表不列本命、deposit_gear 拒收且实例号／绑定表／品阶／待选原样；普通方桌仓库保号；西游档和关开关原行为
+	var wh_path := "user://test_jinran_bind_star_wh.json"
+	XStarWarehouse.path_override = wh_path
+	XStarWarehouse._loaded_path = "<unloaded>"
+	XStarWarehouse._gear = []
+	XStarWarehouse._pets = []
+	XStarWarehouse._pending = []
+	var swh := _new([])
+	_join(swh, 1)
+	var awh := swh.actor(1)
+	var bm = J.bound_item(swh, 1)
+	bm[J.FIELD].tier = 4
+	bm[J.FIELD].pending = {"kind": "wash", "slot": 1, "old": {"key": "suiji", "tone": "dan"}, "cands": [{"key": "suihen", "tone": "nong"}]}
+	bm[J.FIELD].n = 9
+	var bm_iid := str(bm.instanceId)
+	var bm_keep := _js(bm[J.FIELD])
+	var bound_keep := _js(J.book(swh).bound)
+	XEquipment.change(swh, awh, _slot_of(awh, bm), null)  # 卸下本命进背包
+	XState.current = swh
+	var star_list_on := XStarWarehouse.carried_gear()
+	var star_dep_on := XStarWarehouse.deposit_gear(swh, bm)
+	_check("mv_star_wh_block_benming", not star_list_on.any(func(e): return is_same(e, bm))
+		and star_dep_on == "不可存放" and swh.gear.any(func(e): return is_same(e, bm))
+		and str(bm.instanceId) == bm_iid and _js(J.book(swh).bound) == bound_keep
+		and int(bm[J.FIELD].tier) == 4 and _js(bm[J.FIELD]) == bm_keep and XStarWarehouse.gear().is_empty(),
+		[star_dep_on, str(bm.instanceId) == bm_iid, XStarWarehouse.gear().size()])
+	# 普通方桌仓库保号存取：存入后读档不另生成、取出恢复原实例和全部浸染状态
+	XWarehouse.create(swh, "<测试方桌:99>")
+	var ph_dep := XWarehouse.deposit(swh, "armor", bm)
+	var swh_re := _reload(_save(swh))
+	XWarehouse.open(swh_re, "<测试方桌>")
+	var stored_list := XWarehouse.stored(swh_re, "armor")
+	var ph_same_after_load := stored_list.size() == 1 and str(stored_list[0].rec.instanceId) == bm_iid \
+		and str(J.book(swh_re).bound.get("1", "")) == bm_iid and _marked(swh_re, 1).is_empty()
+	var ph_wd := stored_list.size() == 1 and XWarehouse.withdraw(swh_re, "armor", stored_list[0].rec)
+	var bm_back = J.bound_item(swh_re, 1)
+	_check("mv_ph_wh_keeps_benming", ph_dep and ph_same_after_load and ph_wd and bm_back != null
+		and str(bm_back.instanceId) == bm_iid and _js(bm_back[J.FIELD]) == bm_keep,
+		[ph_dep, ph_same_after_load, ph_wd, bm_back != null])
+	# 关开关时星级仓库恢复原行为（列出并可存取）
+	XState.current = swh_re
+	J.ENABLED = false
+	var star_list_off := XStarWarehouse.carried_gear()
+	var star_dep_off := XStarWarehouse.deposit_gear(swh_re, bm_back)
+	var star_wd_off := not XStarWarehouse.gear().is_empty() and XStarWarehouse.withdraw_gear(swh_re, XStarWarehouse.gear()[0])
+	J.ENABLED = true
+	_check("mv_star_wh_off_normal", star_list_off.any(func(e): return is_same(e, bm_back)) and star_dep_off == "" and star_wd_off,
+		[star_dep_off, star_wd_off])
+	# 西游档时星级仓库照原行为（即使 ENABLED=true 也能列出并存取）
+	var sy_wh := XState.new_game_blank()
+	XState.current = sy_wh
+	var plain_wh_id := 0
+	for r in XDB.table("Armors"):
+		if r is Dictionary and str(r.get("name", "")) != "" and not XStarWarehouse.push_dct(r) and int(r.get("etypeId", 0)) == 3:
+			plain_wh_id = int(r.id)
+			break
+	sy_wh.gain_gear("armor", plain_wh_id, 1)
+	var sy_item: Dictionary = sy_wh.gear[sy_wh.gear.size() - 1]
+	var sy_list := XStarWarehouse.carried_gear()
+	var sy_dep := XStarWarehouse.deposit_gear(sy_wh, sy_item)
+	var sy_wd := not XStarWarehouse.gear().is_empty() and XStarWarehouse.withdraw_gear(sy_wh, XStarWarehouse.gear()[0])
+	_check("mv_star_wh_xiyou_normal", plain_wh_id > 0 and sy_list.any(func(e): return is_same(e, sy_item)) and sy_dep == "" and sy_wd,
+		[plain_wh_id, sy_dep, sy_wd])
+	XStarWarehouse.path_override = ""
+	XStarWarehouse._loaded_path = "<unloaded>"
+	XStarWarehouse._gear = []
+	XStarWarehouse._pets = []
+	XStarWarehouse._pending = []
+	for p in [wh_path, wh_path.replace(".json", ".ksv")]:
+		var abs_p := ProjectSettings.globalize_path(p)
+		if FileAccess.file_exists(abs_p):
+			DirAccess.remove_absolute(abs_p)
+
+	# ---- 7 D300 艾坤：入队不自动给，从 12 件里自选一件当本命；旧档已穿合法件不绕过首次自选（P2-3） ----
 	var sk := _new([])
 	_join(sk, 3)
 	var ak_opts := J.pick_options(sk, 3)
@@ -290,8 +419,40 @@ func _run() -> void:
 		and J.pick(sk, 3, 4151).has("error"), [ak_none, ak])
 	var akl := _reload(_save(sk))
 	_check("7_aikun_reload", int(J.bound_item(akl, 3).base) == 4150 and _one(akl, 3)[0])
+	# P2-3：艾坤关开关时已穿合法件 4147、背包另有 4150；开开关读档进待选、保持穿戴；选身上优先原地绑定，选背包复用背包实例
+	J.ENABLED = false
+	var sk_old := _new([])
+	_join(sk_old, 3)
+	sk_old.actor(3).change_level(80)
+	sk_old.gain_gear("armor", 4147, 1)
+	var ak_worn: Dictionary = sk_old.gear[sk_old.gear.size() - 1]
+	var ak_worn_iid := str(ak_worn.instanceId)
+	XTianqi._wear_items(sk_old, sk_old.actor(3), [ak_worn])
+	sk_old.gain_gear("armor", 4150, 1)
+	var ak_bag: Dictionary = sk_old.gear[sk_old.gear.size() - 1]
+	var ak_bag_iid := str(ak_bag.instanceId)
+	var sk_old_save := _save(sk_old)
+	J.ENABLED = true
+	var sk_m1 := _reload(sk_old_save)
+	var sk_pending_ok := J.bound_item(sk_m1, 3) == null and _marked(sk_m1, 3).is_empty() \
+		and J.pick_options(sk_m1, 3).size() == 12 \
+		and sk_m1.actor(3).raw_equip_list().any(func(e): return str(e.get("instanceId", "")) == ak_worn_iid)
+	var sk_p1 := J.pick(sk_m1, 3, 4147)
+	var sk_m1_re := _reload(_save(sk_m1))
+	_check("7_aikun_old_worn_pick_worn", sk_pending_ok and sk_p1.has("ok")
+		and str(J.bound_item(sk_m1, 3).instanceId) == ak_worn_iid and _worn(sk_m1, 3, J.bound_item(sk_m1, 3))
+		and _count_base(sk_m1, 4147) == 1 and str(J.bound_item(sk_m1_re, 3).instanceId) == ak_worn_iid
+		and _worn(sk_m1_re, 3, J.bound_item(sk_m1_re, 3)),
+		[sk_pending_ok, sk_p1, _count_base(sk_m1, 4147)])
+	var sk_m2 := _reload(sk_old_save)
+	var sk_p2 := J.pick(sk_m2, 3, 4150)
+	var sk_m2_re := _reload(_save(sk_m2))
+	_check("7_aikun_old_worn_pick_bag", sk_p2.has("ok") and str(J.bound_item(sk_m2, 3).instanceId) == ak_bag_iid
+		and _count_base(sk_m2, 4150) == 1 and _marked(sk_m2, 3).size() == 1
+		and str(J.bound_item(sk_m2_re, 3).instanceId) == ak_bag_iid and _worn(sk_m2_re, 3, J.bound_item(sk_m2_re, 3)),
+		[sk_p2, _count_base(sk_m2, 4150)])
 
-	# ---- 8 D300 西西卡：亲热天堂是本命，带土的面具照常给、照常穿，不是本命 ----
+	# ---- 8 D300 西西卡：亲热天堂是本命，带土的面具照常给、照常穿，不是本命；覆盖新招、旧档、重入队、卖出与复用（P2-4） ----
 	var sx := _new([])
 	_join(sx, 88)
 	var mask88 := sx.actor(88).raw_equip_list().filter(func(e): return int(e.get("base", 0)) == 1906)
@@ -300,20 +461,106 @@ func _run() -> void:
 	sx.remove_actor(88)
 	_join(sx, 88)
 	_check("8_xixika_rejoin_no_extra", _count_base(sx, 1906) == 1 and _count_base(sx, 1905) == 1)
+	# 卖掉普通副件后再离队重入队：不重复发
+	var a88 := sx.actor(88)
+	var m88: Dictionary = a88.raw_equip_list().filter(func(e): return int(e.get("base", 0)) == 1906)[0]
+	XEquipment.change(sx, a88, _slot_of(a88, m88), null)
+	XItemMarks.sell(sx, m88, 1)
+	var sold_gone := _count_base(sx, 1906) == 0
+	sx.remove_actor(88)
+	_join(sx, 88)
+	_check("8_xixika_sold_no_regive", sold_gone and _count_base(sx, 1906) == 0 and _count_base(sx, 1905) == 1,
+		[sold_gone, _count_base(sx, 1906)])
+	# 旧档迁移：关开关入队并穿旧头饰、无面具 → 开开关读档：本命绑定、旧头饰保留、面具补进背包并记发放；重入队与再读档不重复发
+	var old_hat_id := 0
+	for r in XDB.table("Armors"):
+		if r is Dictionary and int(r.get("etypeId", 0)) == 3 and int(r.get("id", 0)) != 1906 \
+				and str(r.get("name", "")) != "" and str(r.get("meta", {}).get("req_actors", "")).strip_edges() == "":
+			old_hat_id = int(r.id)
+			break
+	J.ENABLED = false
+	var sx_old := _new([])
+	_join(sx_old, 88)
+	sx_old.actor(88).change_level(80)
+	sx_old.gain_gear("armor", old_hat_id, 1)
+	var old_hat: Dictionary = sx_old.gear[sx_old.gear.size() - 1]
+	var old_hat_iid := str(old_hat.instanceId)
+	XTianqi._wear_items(sx_old, sx_old.actor(88), [old_hat])
+	var sx_old_save := _save(sx_old)
+	J.ENABLED = true
+	var sx_mig := _reload(sx_old_save)
+	var kept_hat := sx_mig.actor(88).raw_equip_list().any(func(e): return str(e.get("instanceId", "")) == old_hat_iid)
+	var bag_mask := sx_mig.gear.filter(func(e): return str(e.get("kind", "")) == "armor" and int(e.get("base", 0)) == 1906)
+	var sx_mig_once := _js(_save(sx_mig))
+	var sx_mig2 := _reload(_save(sx_mig))
+	sx_mig2.remove_actor(88)
+	_join(sx_mig2, 88)
+	_check("8_xixika_old_migrate", old_hat_id > 0 and _one(sx_mig, 88, false)[0] and int(J.bound_item(sx_mig, 88).base) == 1905
+		and kept_hat and bag_mask.size() == 1 and not J.is_benming(sx_mig, bag_mask[0]) and not bag_mask[0].has(J.FIELD)
+		and _count_base(sx_mig, 1906) == 1 and _js(_save(_reload(_save(sx_mig)))) == sx_mig_once
+		and _count_base(sx_mig2, 1906) == 1,
+		[kept_hat, bag_mask.size(), _count_base(sx_mig, 1906), _count_base(sx_mig2, 1906)])
+	# 已有普通副件复用：背包已有 1906（新招复用并穿；旧档迁移复用留背包、保留旧头饰）
+	var sx_pre := _new([])
+	sx_pre.gain_gear("armor", 1906, 1)
+	var pre_mask_iid := str(sx_pre.gear[sx_pre.gear.size() - 1].instanceId)
+	_join(sx_pre, 88)
+	var reused_new := sx_pre.actor(88).raw_equip_list().any(func(e): return str(e.get("instanceId", "")) == pre_mask_iid) and _count_base(sx_pre, 1906) == 1
+	J.ENABLED = false
+	var sx_pre_old := _new([])
+	_join(sx_pre_old, 88)
+	sx_pre_old.actor(88).change_level(80)
+	sx_pre_old.gain_gear("armor", old_hat_id, 1)
+	var old_hat2: Dictionary = sx_pre_old.gear[sx_pre_old.gear.size() - 1]
+	var old_hat2_iid := str(old_hat2.instanceId)
+	XTianqi._wear_items(sx_pre_old, sx_pre_old.actor(88), [old_hat2])
+	sx_pre_old.gain_gear("armor", 1906, 1)
+	var pre_mask2_iid := str(sx_pre_old.gear[sx_pre_old.gear.size() - 1].instanceId)
+	var sx_pre_old_save := _save(sx_pre_old)
+	J.ENABLED = true
+	var sx_pre_mig := _reload(sx_pre_old_save)
+	var reused_old := _count_base(sx_pre_mig, 1906) == 1 \
+		and sx_pre_mig.gear.any(func(e): return str(e.get("instanceId", "")) == pre_mask2_iid) \
+		and sx_pre_mig.actor(88).raw_equip_list().any(func(e): return str(e.get("instanceId", "")) == old_hat2_iid)
+	_check("8_xixika_reuse_side", reused_new and reused_old, [reused_new, reused_old])
 
-	# ---- 9 D300 小明：选一件当本命，其余八件照原版可换穿 ----
+	# ---- 9 D300 小明：选一件当本命，其余八件照原版可换穿；旧档已穿合法件不绕过首次自选（P2-3） ----
 	var sxm := _new([])
 	_join(sxm, 99)
 	var xm := J.pick(sxm, 99, 4991)
-	sxm.gain_gear("armor", 4992, 1)
-	var other: Dictionary = sxm.gear[sxm.gear.size() - 1]
-	var xa := sxm.actor(99)
-	var swapped := XTianqi._wear_items(sxm, xa, [other]).is_empty()
+	sxm.actor(99).change_level(80)
+	var other_ok := true
+	for ob in range(4992, 5000):
+		sxm.gain_gear("armor", ob, 1)
+		var oi: Dictionary = sxm.gear[sxm.gear.size() - 1]
+		if not XTianqi._wear_items(sxm, sxm.actor(99), [oi]).is_empty():
+			other_ok = false
+		if int(J.bound_item(sxm, 99).base) != 4991 or J.is_benming(sxm, oi):
+			other_ok = false
 	var xml := _reload(_save(sxm))
-	var worn_other := xml.actor(99).raw_equip_list().filter(func(e): return int(e.get("base", 0)) == 4992)
-	_check("9_xiaoming", xm.has("ok") and swapped and worn_other.size() == 1 and int(J.bound_item(xml, 99).base) == 4991
+	var worn_other := xml.actor(99).raw_equip_list().filter(func(e): return int(e.get("base", 0)) == 4999)
+	_check("9_xiaoming", xm.has("ok") and other_ok and worn_other.size() == 1 and int(J.bound_item(xml, 99).base) == 4991
 		and not _worn(xml, 99, J.bound_item(xml, 99)) and XItemMarks.can_sell(worn_other[0]) == XItemMarks.can_sell(_strip(worn_other[0]))
-		and not J.is_benming(xml, worn_other[0]) and _marked(xml, 99).size() == 1, [xm, swapped, worn_other.size()])
+		and not J.is_benming(xml, worn_other[0]) and _marked(xml, 99).size() == 1, [xm, other_ok, worn_other.size()])
+	J.ENABLED = false
+	var sxm_old := _new([])
+	_join(sxm_old, 99)
+	sxm_old.actor(99).change_level(80)
+	sxm_old.gain_gear("armor", 4992, 1)
+	var xm_worn: Dictionary = sxm_old.gear[sxm_old.gear.size() - 1]
+	var xm_worn_iid := str(xm_worn.instanceId)
+	XTianqi._wear_items(sxm_old, sxm_old.actor(99), [xm_worn])
+	var sxm_old_save := _save(sxm_old)
+	J.ENABLED = true
+	var sxm_mig := _reload(sxm_old_save)
+	var xm_wait := J.bound_item(sxm_mig, 99) == null and J.pick_options(sxm_mig, 99).size() == 9 \
+		and sxm_mig.actor(99).raw_equip_list().any(func(e): return str(e.get("instanceId", "")) == xm_worn_iid)
+	var xm_pick := J.pick(sxm_mig, 99, 4992)
+	var sxm_mig_re := _reload(_save(sxm_mig))
+	_check("9_xiaoming_old_worn_pick", xm_wait and xm_pick.has("ok")
+		and str(J.bound_item(sxm_mig, 99).instanceId) == xm_worn_iid and _count_base(sxm_mig, 4992) == 1
+		and str(J.bound_item(sxm_mig_re, 99).instanceId) == xm_worn_iid and _worn(sxm_mig_re, 99, J.bound_item(sxm_mig_re, 99)),
+		[xm_wait, xm_pick])
 
 	# ---- 4.1 C 案：fabao_param 按品阶乘倍率；通用法宝不变 ----
 	var sc := _new([])
@@ -355,13 +602,48 @@ func _run() -> void:
 	_check("4_xiyou_off", not XTianqi.active(sy) and y_items.all(func(e): return not e.has(J.FIELD)) and not sy.flags.has("tianqi")
 		and J.ensure_bound(sy, nogift, true).state == "off" and y_items.all(func(e): return not J.is_benming(sy, e)))
 
-	# ---- 开关关着：入队不绑、after_load 不动 ----
+	# ---- 开关关着：入队不绑、after_load 不动；门面 _migrate 关开关不写档，开开关正常迁移（P2-2） ----
 	J.ENABLED = false
 	var sf := _new(_weak(2))
-	var f_ok := _owned(sf).all(func(e): return not e.has(J.FIELD)) and sf.flags.tianqi.get("jinran") == null
+	var f_ok := _owned(sf).all(func(e): return not e.has(J.FIELD)) and sf.flags.tianqi.get("jinran") == null \
+		and not (sf.flags.tianqi.get("v", {}) as Dictionary).has("jinran")
 	var sfl := _reload(_save(sf))
-	_check("off_no_bind", f_ok and _owned(sfl).all(func(e): return not e.has(J.FIELD)) and sfl.flags.tianqi.get("jinran") == null)
+	_check("off_no_bind", f_ok and _owned(sfl).all(func(e): return not e.has(J.FIELD)) and sfl.flags.tianqi.get("jinran") == null
+		and not (sfl.flags.tianqi.get("v", {}) as Dictionary).has("jinran"))
+	# 未登记版本的已有分区 {bound:{}, sentinel:7}：关开关读档原样不补 got、不记版本；开开关读档补 got、保留 sentinel 并记版本 1
+	var sf_raw := _save(sf)
+	sf_raw.flags.tianqi["jinran"] = {"bound": {}, "sentinel": 7}
+	if sf_raw.flags.tianqi.get("v") is Dictionary:
+		sf_raw.flags.tianqi.v.erase("jinran")
+	var sf_off_mig := _reload(sf_raw)
+	var off_unreg_ok := _js(sf_off_mig.flags.tianqi.get("jinran")) == _js({"bound": {}, "sentinel": 7}) \
+		and not (sf_off_mig.flags.tianqi.get("v", {}) as Dictionary).has("jinran")
+	# 已有待选的版本 1 分区：关开关读档原样，开开关恢复
 	J.ENABLED = true
+	var sf_v1 := _new(_weak(1))
+	var v1_id := int(sf_v1.party[0])
+	var v1_bm = J.bound_item(sf_v1, v1_id)
+	v1_bm[J.FIELD].tier = 2
+	v1_bm[J.FIELD].pending = {"kind": "pick", "slot": 2, "old": {"key": "suiji", "tone": "dan"}, "cands": [{"key": "yishi", "tone": "nong"}]}
+	var v1_save := _save(sf_v1)
+	var v1_sec_keep := _js(v1_save.flags.tianqi.jinran)
+	var v1_item_keep := _js(v1_bm[J.FIELD])
+	J.ENABLED = false
+	var sf_v1_off := _reload(v1_save)
+	var off_v1_ok := _js(sf_v1_off.flags.tianqi.get("jinran")) == v1_sec_keep \
+		and XTianqiSave.version(sf_v1_off, "jinran") == 1 \
+		and _owned(sf_v1_off).any(func(e): return e.get(J.FIELD) is Dictionary and _js(e[J.FIELD]) == v1_item_keep)
+	J.ENABLED = true
+	var sf_on_mig := _reload(sf_raw)
+	var on_unreg_ok: bool = int(sf_on_mig.flags.tianqi.jinran.get("sentinel", 0)) == 7 \
+		and sf_on_mig.flags.tianqi.jinran.get("got") is Array \
+		and XTianqiSave.version(sf_on_mig, "jinran") == 1 \
+		and bool(_one(sf_on_mig, int(sf_on_mig.party[0]), false)[0])
+	var sf_v1_on := _reload(_save(sf_v1_off))
+	var on_v1_ok := J.pending(sf_v1_on, v1_id) is Dictionary and _js(J.bound_item(sf_v1_on, v1_id)[J.FIELD]) == v1_item_keep \
+		and XTianqiSave.version(sf_v1_on, "jinran") == 1
+	_check("off_facade_no_write", off_unreg_ok and off_v1_ok and on_unreg_ok and on_v1_ok,
+		[off_unreg_ok, off_v1_ok, on_unreg_ok, on_v1_ok])
 
 	# 存档登记：jinran 进了 WIRED
 	_check("save_wired", XTianqiSave.WIRED.has("jinran") and XTianqiSave.version(mig, "jinran") == 1)

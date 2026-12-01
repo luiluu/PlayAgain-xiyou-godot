@@ -124,6 +124,7 @@ static func change(s: XState, a: XActor, slot: int, item) -> bool:
 	a.refresh_passive()
 	XActorModules.equip_changed(a)  # 专属角色模块的 changeEquip 包装（饿狼同步、法宝进化）
 	XDemonCrown.equip_changed(a)  # 魔冠 changeEquip 包装：战斗中换掉开战穿的那件，这一场不算成长
+	XTianqiJinran.on_equip_changed(s, a, slot)  # 法宝浸染（T598 J2）：四组强化件成功换上当场整份搬本命
 	a.hp = minf(a.hp, a.mhp)
 	a.mp = minf(a.mp, a.mmp)
 	return true
