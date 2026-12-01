@@ -105,9 +105,12 @@ static func stored_pet_name(pet: Dictionary) -> String:
 	return (XEnemy.elite_title() if bool(pet.get("elite", false)) else "") + str(XDB.rec("Enemies", int(pet.get("enemy", 0))).get("name", "")) + str(pet.get("letter", ""))
 
 
-## 存放列表（原版 $gameParty.armors().concat(weapons())：防具在前，各按本体、编号）
+## 存放列表（原版 $gameParty.armors().concat(weapons())：防具在前，各按本体、编号）；启封法宝浸染开时不列本命
 static func carried_gear() -> Array:
-	return XItemScene.bag_gear("armor") + XItemScene.bag_gear("weapon")
+	var list := XItemScene.bag_gear("armor") + XItemScene.bag_gear("weapon")
+	if XState.current != null and XTianqiJinran.on(XState.current):
+		return list.filter(func(e): return not XTianqiJinran.is_benming(XState.current, e))
+	return list
 
 
 static func push_dct(rec: Dictionary) -> bool:
@@ -120,7 +123,7 @@ static func deposit_gear(s: XState, rec: Dictionary) -> String:
 	var i := s.gear.find_custom(func(e): return is_same(e, rec))
 	if i < 0:
 		return "不可存放"
-	if push_dct(rec) or o_block_bound and (XAlienation.reserved(s, rec) or XAlienation.is_pending(s, rec)):
+	if push_dct(rec) or XTianqiJinran.is_benming(s, rec) or o_block_bound and (XAlienation.reserved(s, rec) or XAlienation.is_pending(s, rec)):
 		return "不可存放"
 	ensure_loaded()
 	# Codex 审查第 4 项：先写盘、写好了才从背包拿掉；写盘失败什么都不动（异化配置也还原），把原因交给画面
@@ -133,9 +136,11 @@ static func deposit_gear(s: XState, rec: Dictionary) -> String:
 	var pre_sync = rec.duplicate(true) if (XXufeng.is_tracked_gear(rec) or XXiyouNerf.is_tracked_gear(rec)) else null
 	XXufeng.sync_gear_for_state(s, rec)  # 西游档徐凤年重做（T440）：存入星级仓库前按当前开关与存档模式同步 76/129/143
 	XXiyouNerf.sync_gear_for_state(s, rec)  # 西游档离群削弱（T465）：存入星级仓库前同步 Weapon 87
+	var jinran_wh := XTianqiJinran.before_star_deposit(s, rec)  # 天启篇法宝浸染（T598）：关开关存本档本命时签发一次性存仓凭条（西游档／干净档空操作）
 	_gear.append(rec)
 	if not _changed():
 		_gear.pop_back()
+		XTianqiJinran.rollback_star_deposit(rec, jinran_wh)
 		if pre_sync != null:
 			rec.clear()
 			rec.merge(pre_sync, true)
@@ -145,6 +150,7 @@ static func deposit_gear(s: XState, rec: Dictionary) -> String:
 		last_error = SEAL_FAILED if seal_failed else WRITE_FAILED
 		return last_error
 	s.lose_gear(rec, false)  # 原版直接改 $gameParty._armors，不经 gainItem，不记云裳账本
+	XTianqiJinran.commit_star_deposit(s, jinran_wh)
 	return ""
 
 
@@ -165,6 +171,7 @@ static func withdraw_gear(s: XState, rec: Dictionary) -> bool:
 	XTianqiRandom.before_renumber(s, rec)  # 天启篇装备随机身份：没号的老件趁旧 instanceId 还在补号，与取出顺序无关
 	rec.erase("instanceId")
 	s.register_gear(rec)
+	XTianqiJinran.after_star_withdraw(s, rec)  # 天启篇法宝浸染（T598）：核验一次性存仓凭条，仅本档亲手存入的原件记新实例号，外档件只清凭条不认领
 	if XAlienHide.active():
 		XAlienHide.restore(rec)  # 异化隐藏生效：取出的异化装备还原成普通装备（同读档迁移）
 	XXufeng.sync_gear_for_state(s, rec)  # 西游档徐凤年重做（T440）：从星级仓库取出时按本档模式与 REWORK 开关同步 76/129/143，取出即穿正确数值

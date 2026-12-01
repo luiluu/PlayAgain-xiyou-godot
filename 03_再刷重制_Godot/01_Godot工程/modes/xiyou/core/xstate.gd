@@ -385,10 +385,13 @@ func fixed_save_slot() -> int:
 ## installBossDifficultyRuntime 在外层前后各清一次出战栏里的超强者（XItemMarks.enforce_party）
 ## notice：不能入队时的提示去处（事件解释器传自己的，默认右上角提示）
 func add_actor(id: int, notice := Callable()) -> void:
+	var joining := not party.has(id)
 	XItemMarks.enforce_party(self)
 	_add_actor(id, notice)
 	XItemMarks.enforce_party(self)
 	XWeakChallenge.check(self)  # 弱者挑战 addActor 包装：最终战阵容重判
+	if joining and party.has(id):
+		XTianqiJinran.after_join(self, id)  # 天启篇法宝浸染（T598 J2）：发货换装都完了才绑本命；模块内层入队只记稍后绑
 
 
 func _add_actor(id: int, notice := Callable()) -> void:

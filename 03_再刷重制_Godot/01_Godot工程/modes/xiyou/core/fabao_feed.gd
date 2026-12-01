@@ -50,6 +50,8 @@ static func reason(s: XState, fabao: Dictionary, item: Dictionary) -> String:
 		return "不是法宝"
 	if XMagicWeapon.level_of(fabao) >= XMagicWeapon.max_level(fabao):
 		return "法宝已到本层上限"
+	if XTianqiJinran.is_benming(s, item):
+		return "本命不能喂入"  # 法宝浸染（T598 J2，稿 3.2）：主要拦五条悟的眼罩（不是 Magic Weapon）；预览和实际喂入同走这里
 	if not item.has("instanceId") or XMagicWeapon.is_magic(item) or is_same(item, fabao):
 		return "无法喂入"
 	if not s.gear.any(func(e): return is_same(e, item)):

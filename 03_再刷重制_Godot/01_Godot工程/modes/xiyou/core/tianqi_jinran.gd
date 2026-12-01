@@ -28,6 +28,7 @@ static var ok_tape: Array = []
 const PATH := "res://modes/xiyou/tianqi_data/jinran.json"
 const SECTION := "jinran"
 const FIELD := "jinran"
+const WH_KEY := "tq_jinran_wh"
 const MAX_TIER := 4
 const SLOTS := 3
 const SLEEP_SLOT := 2  # 只有第 2 格会沉睡（3.6）
@@ -173,19 +174,16 @@ static func state_of(item) -> Dictionary:
 ## 身上和背包里的装备（本命只认这两处，3.2）
 static func _owned(s: XState) -> Array:
 	var out: Array = s.gear.filter(func(e): return e is Dictionary)
-	for a in s.actors.values():
-		for e in a.raw_equip_list():
+	var ids := s.actors.keys()
+	ids.sort()
+	for id in ids:
+		for e in s.actors[id].raw_equip_list():
 			if e is Dictionary:
 				out.append(e)
 	return out
 
 
-## 这个角色的本命实例；没有（开关关、西游档、还没绑、实例已不在身上和背包里）返回 null
-static func bound_item(s: XState, actor_id: int) -> Variant:
-	if not on(s):
-		return null
-	var b = XTianqiSave.peek(s, SECTION)
-	var iid := str(b.get("bound", {}).get(str(actor_id), "")) if b is Dictionary and b.get("bound") is Dictionary else ""
+static func _find_owned_by_iid(s: XState, iid: String) -> Variant:
 	if iid == "":
 		return null
 	for e in _owned(s):
@@ -194,15 +192,301 @@ static func bound_item(s: XState, actor_id: int) -> Variant:
 	return null
 
 
+## 普通方桌仓库里按实例号找带 jinran 的本命原件（固定顺序：仓库名排序、类别按 XWarehouse.CATEGORIES）
+static func _find_warehouse_by_iid(s: XState, iid: String) -> Variant:
+	if iid == "":
+		return null
+	var titles := s.warehouses.keys()
+	titles.sort()
+	for title in titles:
+		var w = s.warehouses[title]
+		if not w is Dictionary or not w.get("items") is Dictionary:
+			continue
+		for cat in XWarehouse.CATEGORIES:
+			for e in w.items.get(cat, []):
+				if e is Dictionary and str(e.get("instanceId", "")) == iid and e.get(FIELD) is Dictionary:
+					return e
+	return null
+
+
+## 装备的同档持久身份（tq_seed_id：跨星级仓库重编号不改，复制时 strip_on_copy 剥离）
+static func _item_seed(s: XState, item: Dictionary) -> String:
+	if not item is Dictionary:
+		return ""
+	if XTianqiRandom.has_seed_id(item):
+		return str(item.get("tq_seed_id", ""))
+	return XTianqiRandom.seed_id(s, item)
+
+
+static func _record_seed(s: XState, actor_id: int, item: Dictionary) -> void:
+	var sid := _item_seed(s, item)
+	if sid == "":
+		return
+	var d := book(s)
+	if not d.get("bound_seeds") is Dictionary:
+		d["bound_seeds"] = {}
+	d.bound_seeds[str(actor_id)] = sid
+
+
+static func _clear_wh_track(b: Dictionary, aid: String) -> void:
+	for map_key in ["wh_receipts", "wh_rebound"]:
+		var m = b.get(map_key)
+		if m is Dictionary:
+			m.erase(aid)
+			if (m as Dictionary).is_empty():
+				b.erase(map_key)
+
+
+## 星级仓库存入前（关开关存本档已绑本命时签发一次性随机凭条；写盘失败调 rollback 撤销，成功调 commit 落盘；西游档／干净启封档空操作）
+static func before_star_deposit(s: XState, rec: Dictionary) -> String:
+	if s == null or not XTianqi.active(s) or not rec.get(FIELD) is Dictionary:
+		return ""
+	var b = XTianqiSave.peek(s, SECTION)
+	if not b is Dictionary:
+		return ""
+	var iid := str(rec.get("instanceId", ""))
+	if iid == "":
+		return ""
+	var aid := ""
+	for map_key in ["bound", "wh_rebound"]:
+		var m = b.get(map_key)
+		if m is Dictionary:
+			for k in m:
+				if str(m[k]) == iid:
+					aid = str(k)
+					break
+		if aid != "":
+			break
+	if aid == "":
+		return ""
+	var token := Crypto.new().generate_random_bytes(16).hex_encode()
+	rec[WH_KEY] = token
+	return "%s|%s" % [aid, token]
+
+
+static func rollback_star_deposit(rec: Dictionary, tag: String) -> void:
+	if tag == "" or not rec is Dictionary:
+		return
+	rec.erase(WH_KEY)
+
+
+static func commit_star_deposit(s: XState, tag: String) -> void:
+	if tag == "" or s == null or not XTianqi.active(s):
+		return
+	var b = XTianqiSave.peek(s, SECTION)
+	if not b is Dictionary:
+		return
+	var parts := tag.split("|")
+	if parts.size() != 2 or parts[0] == "" or parts[1] == "":
+		return
+	if not b.get("wh_receipts") is Dictionary:
+		b["wh_receipts"] = {}
+	b.wh_receipts[parts[0]] = parts[1]
+	if b.get("wh_rebound") is Dictionary:
+		b.wh_rebound.erase(parts[0])
+		if (b.wh_rebound as Dictionary).is_empty():
+			b.erase("wh_rebound")
+
+
+## 星级仓库取出并重编号后：核验一次性随机凭条；仅与本档存入凭条匹配（且同档种子与底本合法）才登记 wh_rebound，同源分档／外档件只清凭条绝不认领
+static func after_star_withdraw(s: XState, rec: Dictionary) -> void:
+	if not rec is Dictionary:
+		return
+	var token := str(rec.get(WH_KEY, ""))
+	rec.erase(WH_KEY)
+	if token == "" or s == null or not XTianqi.active(s) or not rec.get(FIELD) is Dictionary:
+		return
+	var b = XTianqiSave.peek(s, SECTION)
+	if not b is Dictionary or not b.get("wh_receipts") is Dictionary:
+		return
+	var receipts: Dictionary = b.wh_receipts
+	var aid := ""
+	for k in receipts:
+		if str(receipts[k]) == token:
+			aid = str(k)
+			break
+	if aid == "":
+		return
+	var new_iid := str(rec.get("instanceId", ""))
+	if new_iid == "":
+		return
+	var actor_id := int(aid)
+	var sid := str(b.get("bound_seeds", {}).get(aid, "")) if b.get("bound_seeds") is Dictionary else ""
+	if sid != "" and str(rec.get("tq_seed_id", "")) != sid:
+		return
+	if not benming_row(actor_id).is_empty() and not _is_legal(actor_id, rec):
+		return
+	var orig_iid := str(b.get("bound", {}).get(aid, "")) if b.get("bound") is Dictionary else ""
+	if _find_owned_by_iid(s, orig_iid) != null or _find_warehouse_by_iid(s, orig_iid) != null:
+		return
+	if on(s):
+		if not b.get("bound") is Dictionary:
+			b["bound"] = {}
+		b.bound[aid] = new_iid
+		_record_seed(s, actor_id, rec)
+		if b.get("wh_rebound") is Dictionary:
+			b.wh_rebound.erase(aid)
+			if (b.wh_rebound as Dictionary).is_empty():
+				b.erase("wh_rebound")
+	else:
+		if not b.get("wh_rebound") is Dictionary:
+			b["wh_rebound"] = {}
+		b.wh_rebound[aid] = new_iid
+	receipts.erase(aid)
+	if receipts.is_empty():
+		b.erase("wh_receipts")
+
+
+static func _has_wh_receipt(s: XState, actor_id: int) -> bool:
+	var b = XTianqiSave.peek(s, SECTION)
+	return b is Dictionary and b.get("wh_receipts") is Dictionary \
+		and str((b.wh_receipts as Dictionary).get(str(actor_id), "")) != ""
+
+
+## 核验经本档一次性存仓凭条登记的重编号实例（不再仅凭 tq_seed_id 扫描背包，彻底防同源复制／分档认领外档件）
+static func _valid_wh_rebound_item(s: XState, actor_id: int, item, b: Dictionary) -> bool:
+	if not item is Dictionary or not item.get(FIELD) is Dictionary:
+		return false
+	var aid := str(actor_id)
+	var iid := str(item.get("instanceId", ""))
+	if iid == "":
+		return false
+	if b.get("bound") is Dictionary:
+		for k in b.bound:
+			if str(k) != aid and str(b.bound[k]) == iid:
+				return false
+	var sid := str(b.get("bound_seeds", {}).get(aid, "")) if b.get("bound_seeds") is Dictionary else ""
+	if sid != "" and str(item.get("tq_seed_id", "")) != sid:
+		return false
+	if not benming_row(actor_id).is_empty() and not _is_legal(actor_id, item):
+		return false
+	return true
+
+
+static func _find_wh_rebound(s: XState, actor_id: int, include_warehouse: bool) -> Variant:
+	var b = XTianqiSave.peek(s, SECTION)
+	if not b is Dictionary or not b.get("wh_rebound") is Dictionary:
+		return null
+	var rid := str(b.wh_rebound.get(str(actor_id), ""))
+	if rid == "":
+		return null
+	var it = _find_owned_by_iid(s, rid)
+	if it == null and include_warehouse:
+		it = _find_warehouse_by_iid(s, rid)
+	return it if _valid_wh_rebound_item(s, actor_id, it, b) else null
+
+
+## 修复该角色绑定：原实例仍在则补齐缺失的 bound_seeds；原实例失联则仅认经本档存仓凭条核验通过的 wh_rebound 新实例号
+static func _recover_bound_for(s: XState, actor_id: int) -> void:
+	if not on(s):
+		return
+	var b = XTianqiSave.peek(s, SECTION)
+	if not b is Dictionary:
+		return
+	var aid := str(actor_id)
+	var iid := str(b.get("bound", {}).get(aid, "")) if b.get("bound") is Dictionary else ""
+	var cur = _find_owned_by_iid(s, iid)
+	if cur == null:
+		cur = _find_warehouse_by_iid(s, iid)
+	if cur is Dictionary:
+		var seeds = b.get("bound_seeds")
+		if not (seeds is Dictionary and str(seeds.get(aid, "")) != ""):
+			_record_seed(s, actor_id, cur)
+		if b.get("wh_rebound") is Dictionary and (b.wh_rebound as Dictionary).has(aid):
+			b.wh_rebound.erase(aid)
+			if (b.wh_rebound as Dictionary).is_empty():
+				b.erase("wh_rebound")
+		return
+	var found = _find_wh_rebound(s, actor_id, true)
+	if found is Dictionary:
+		var d := book(s)
+		d.bound[aid] = str(found.get("instanceId", ""))
+		_record_seed(s, actor_id, found)
+		if d.get("wh_rebound") is Dictionary:
+			d.wh_rebound.erase(aid)
+			if (d.wh_rebound as Dictionary).is_empty():
+				d.erase("wh_rebound")
+	elif b.get("wh_rebound") is Dictionary and (b.wh_rebound as Dictionary).has(aid):
+		b.wh_rebound.erase(aid)
+		if (b.wh_rebound as Dictionary).is_empty():
+			b.erase("wh_rebound")
+
+
+static func _reconcile_bounds(s: XState) -> void:
+	if not on(s):
+		return
+	var b = XTianqiSave.peek(s, SECTION)
+	if not b is Dictionary:
+		return
+	var aids := []
+	for map_key in ["bound", "wh_rebound"]:
+		var m = b.get(map_key)
+		if m is Dictionary:
+			for k in m:
+				var id := int(k)
+				if not aids.has(id):
+					aids.append(id)
+	aids.sort()
+	for id in aids:
+		_recover_bound_for(s, id)
+
+
+## 这个角色的本命实例；没有（开关关、西游档、还没绑、实例已不在身上和背包里）返回 null
+static func bound_item(s: XState, actor_id: int) -> Variant:
+	if not on(s):
+		return null
+	var b = XTianqiSave.peek(s, SECTION)
+	if not b is Dictionary:
+		return null
+	var aid := str(actor_id)
+	var iid := str(b.get("bound", {}).get(aid, "")) if b.get("bound") is Dictionary else ""
+	var it = _find_owned_by_iid(s, iid)
+	if it != null:
+		return it
+	if _find_warehouse_by_iid(s, iid) != null:
+		return null  # 原本命仍在普通方桌仓库里，不跨回退
+	return _find_wh_rebound(s, actor_id, false)
+
+
+## 搬迁／查重用本命原件：先查身上与背包，再查普通方桌仓库（支持基础件存于方桌仓库时穿强化件直接搬迁）
+static func _bound_source(s: XState, actor_id: int) -> Variant:
+	if not on(s):
+		return null
+	var it = bound_item(s, actor_id)
+	if it != null:
+		return it
+	var b = XTianqiSave.peek(s, SECTION)
+	if not b is Dictionary:
+		return null
+	var aid := str(actor_id)
+	var iid := str(b.get("bound", {}).get(aid, "")) if b.get("bound") is Dictionary else ""
+	var wh = _find_warehouse_by_iid(s, iid)
+	if wh != null:
+		return wh
+	return _find_wh_rebound(s, actor_id, true)
+
+
 ## 这件是不是谁的本命（本命锁：不能卖、丢、喂入；J2 在各处调）。开关关着＝锁解除
 static func is_benming(s: XState, item) -> bool:
 	if not on(s) or not item is Dictionary or not item.get(FIELD) is Dictionary:
 		return false
 	var b = XTianqiSave.peek(s, SECTION)
-	if not b is Dictionary or not b.get("bound") is Dictionary:
+	if not b is Dictionary:
 		return false
 	var iid := str(item.get("instanceId", ""))
-	return iid != "" and b.bound.values().any(func(v): return str(v) == iid)
+	if iid != "" and b.get("bound") is Dictionary and (b.bound as Dictionary).values().any(func(v): return str(v) == iid):
+		return true
+	if iid != "" and b.get("wh_rebound") is Dictionary:
+		for k in b.wh_rebound:
+			if str(b.wh_rebound[k]) != iid:
+				continue
+			var aid := int(k)
+			var orig_iid := str(b.get("bound", {}).get(str(k), "")) if b.get("bound") is Dictionary else ""
+			if _find_owned_by_iid(s, orig_iid) != null or _find_warehouse_by_iid(s, orig_iid) != null:
+				continue  # 原绑定实例仍在，不认副本
+			if _valid_wh_rebound_item(s, aid, item, b):
+				return true
+	return false
 
 
 static func _blank() -> Dictionary:
@@ -287,7 +571,7 @@ static func _roll_entry(s: XState, actor_id: int, j: Dictionary, slot: int) -> D
 static func activate(s: XState, actor_id: int, item: Dictionary) -> Dictionary:
 	if not on(s):
 		return {"error": "现在不能浸染"}
-	if bound_item(s, actor_id) != null:
+	if _bound_source(s, actor_id) != null or _has_wh_receipt(s, actor_id):
 		return {"error": "已有本命"}
 	if item.get(FIELD) is Dictionary:
 		return {"error": "这件已浸染过"}
@@ -298,15 +582,18 @@ static func activate(s: XState, actor_id: int, item: Dictionary) -> Dictionary:
 	j.slots[0] = _roll_entry(s, actor_id, j, 1)
 	j.n = 1
 	item[FIELD] = j
-	book(s).bound[str(actor_id)] = iid
+	var d := book(s)
+	d.bound[str(actor_id)] = iid
+	_clear_wh_track(d, str(actor_id))
+	_record_seed(s, actor_id, item)
 	return {"ok": j}
 
 
-## 强化换件（3.2 唯一例外）：本命的整份 jinran 搬到 new_item、bound 改指新实例，旧件的 jinran 清掉。J2 在原机制换件的同一次提交里调
+## 强化换件（3.2 唯一例外）：本命的整份 jinran 搬到 new_item、bound 改指新实例，旧件的 jinran 清掉（含旧件存于普通方桌仓库）。J2 在原机制换件的同一次提交里调
 static func move_to(s: XState, actor_id: int, new_item: Dictionary) -> Dictionary:
 	if not on(s):
 		return {"error": "现在不能搬"}
-	var old = bound_item(s, actor_id)
+	var old = _bound_source(s, actor_id)
 	if old == null:
 		return {"error": "没有本命"}
 	var iid := str(new_item.get("instanceId", ""))
@@ -317,7 +604,10 @@ static func move_to(s: XState, actor_id: int, new_item: Dictionary) -> Dictionar
 		return {"error": "新件不对"}
 	new_item[FIELD] = old[FIELD]
 	old.erase(FIELD)
-	book(s).bound[str(actor_id)] = iid
+	var d := book(s)
+	d.bound[str(actor_id)] = iid
+	_clear_wh_track(d, str(actor_id))
+	_record_seed(s, actor_id, new_item)
 	return {"ok": new_item[FIELD]}
 
 
@@ -523,3 +813,338 @@ static func round_left(s: XState, actor_id: int, slot: int) -> int:
 	var d = state_of(it).get("deck", {}).get(str(slot)) if it != null else null
 	var left := int(d.get("left", 0)) if d is Dictionary else 0
 	return left if left > 0 else wash_cfg("per_round", 3)
+
+
+# ---- J2 接线（T598；稿 3.2、4.1、4.5、4.6、第十节）----
+# 调用点：XState.add_actor 末尾 after_join（新入队的人；XTianqi._gifting 时只记稍后绑）、XTianqi.on_join 末尾 bind_later、
+# XTianqi.wear_left 末尾 retry_wear、XTianqiSave.after_load 里 after_load（队里每人 at_join＝false，只激活不换装）。
+# 本命表在 jinran.json 的 benming：角色号 → {base 底本, up [强化件], forms [原地形态], pick [自选候选], side [副件], special}。
+
+## 稍后绑（模块 recruit() 里内层 add_actor 时记下，on_join 末尾绑）；只在内存，不存档（稿第十节）
+static var _later: Array = []
+## 要穿没穿上的（角色号 → [实例号]）：wear_left 按实例号重试；不存档
+static var _retry: Dictionary = {}
+
+
+## 本命表这一行；没有返回 {}
+static func benming_row(actor_id: int) -> Dictionary:
+	var t = data().get("benming", {})
+	var r = t.get(str(actor_id)) if t is Dictionary else null
+	return r if r is Dictionary else {}
+
+
+## 这个人的合法本命底本（含强化件、原地形态、自选候选；副件不算）
+static func legal_bases(actor_id: int) -> Array:
+	var r := benming_row(actor_id)
+	var out := []
+	if r.has("base"):
+		out.append(int(r.base))
+	for k in ["up", "forms", "pick"]:
+		for b in r.get(k, []):
+			if not out.has(int(b)):
+				out.append(int(b))
+	return out
+
+
+static func _is_legal(actor_id: int, item) -> bool:
+	return item is Dictionary and str(item.get("kind", "")) == "armor" and legal_bases(actor_id).has(int(item.get("base", 0)))
+
+
+static func _iid_num(item: Dictionary) -> int:
+	var t := str(item.get("instanceId", ""))
+	return int(t.get_slice(":", 1)) if t.contains(":") else int(t)
+
+
+## 背包里的合法件，等级高的先、同级实例号小的先（3.2 第 2 步②）；已带 jinran 的（别人的或残留）不要
+static func _bag_legal(s: XState, actor_id: int, bases: Array = []) -> Array:
+	var use := bases if not bases.is_empty() else legal_bases(actor_id)
+	var out: Array = s.gear.filter(func(e): return e is Dictionary and str(e.get("kind", "")) == "armor" \
+		and use.has(int(e.get("base", 0))) and not e.get(FIELD) is Dictionary and str(e.get("instanceId", "")) != "")
+	out.sort_custom(func(a, b):
+		var la := XMagicWeapon.level_of(a)
+		var lb := XMagicWeapon.level_of(b)
+		return la > lb if la != lb else _iid_num(a) < _iid_num(b))
+	return out
+
+
+static func _worn_legal(s: XState, actor_id: int, bases: Array = []) -> Variant:
+	var use := bases if not bases.is_empty() else legal_bases(actor_id)
+	for e in s.actor(actor_id).raw_equip_list():
+		if e is Dictionary and str(e.get("kind", "")) == "armor" and use.has(int(e.get("base", 0))) \
+				and not e.get(FIELD) is Dictionary and str(e.get("instanceId", "")) != "":
+			return e
+	return null
+
+
+static func _is_worn(s: XState, actor_id: int, item) -> bool:
+	return s.actor(actor_id).raw_equip_list().any(func(e): return is_same(e, item))
+
+
+static func _has_armor_base(s: XState, base: int) -> bool:
+	for e in _owned(s):
+		if str(e.get("kind", "")) == "armor" and int(e.get("base", 0)) == base:
+			return true
+	for w in s.warehouses.values():
+		if not w is Dictionary or not w.get("items") is Dictionary:
+			continue
+		for e in w.items.get("armor", []):
+			if e is Dictionary and str(e.get("kind", "")) == "armor" and int(e.get("base", 0)) == base:
+				return true
+	return false
+
+
+## 记过的本命实例还在不在：先按持久身份恢复重编号绑定；在背包、身上（含离队的人）返回那件；存进普通方桌仓库或带本档星级仓库凭条的返回 true（还算有，不另绑）；没了返回 null
+static func _bound_alive(s: XState, actor_id: int) -> Variant:
+	_recover_bound_for(s, actor_id)
+	var it = bound_item(s, actor_id)
+	if it != null:
+		return it
+	var b = XTianqiSave.peek(s, SECTION)
+	var iid := str(b.get("bound", {}).get(str(actor_id), "")) if b is Dictionary and b.get("bound") is Dictionary else ""
+	if _find_warehouse_by_iid(s, iid) != null or _has_wh_receipt(s, actor_id):
+		return true
+	return null
+
+
+## 穿上（背包里的 item）；穿不上登记重试，返回穿没穿上
+static func _wear(s: XState, actor_id: int, item: Dictionary) -> bool:
+	if _is_worn(s, actor_id, item):
+		return true
+	if s.gear.any(func(e): return is_same(e, item)) and XTianqi._wear_items(s, s.actor(actor_id), [item]).is_empty():
+		_retry_drop(actor_id, str(item.get("instanceId", "")))
+		return true
+	var l: Array = _retry.get(actor_id, [])
+	if not l.has(str(item.get("instanceId", ""))):
+		l.append(str(item.get("instanceId", "")))
+	_retry[actor_id] = l
+	return false
+
+
+static func _retry_drop(actor_id: int, iid: String) -> void:
+	var l: Array = _retry.get(actor_id, [])
+	l.erase(iid)
+	if l.is_empty():
+		_retry.erase(actor_id)
+	else:
+		_retry[actor_id] = l
+
+
+## 按本命表生成一件（来源键 jinran|角色号，存档派生、读档不变；副件 jinran|角色号|底本），返回新实例
+static func _make(s: XState, actor_id: int, base: int, key := "") -> Dictionary:
+	var before := s.gear.size()
+	s.gain_gear("armor", base, 1, key if key != "" else "jinran|%d" % actor_id)
+	for i in range(s.gear.size() - 1, before - 1, -1):
+		var e = s.gear[i]
+		if e is Dictionary and str(e.get("kind", "")) == "armor" and int(e.get("base", 0)) == base:
+			return e
+	return {}
+
+
+## 要不要让玩家自选（表里是 pick 且还没有本命；无论身上或背包已有合法旧件，首次都先等玩家选）；返回候选底本，不要返回 []（D300：艾坤 12 选 1、小明 9 选 1）
+static func pick_options(s: XState, actor_id: int) -> Array:
+	if not on(s) or not s.party.has(actor_id):
+		return []
+	var r := benming_row(actor_id)
+	if not r.has("pick") or _bound_alive(s, actor_id) != null:
+		return []
+	return (r.pick as Array).map(func(b): return int(b))
+
+
+## 自选定本命（J5 界面调）：优先原地绑定身上已穿的所选底本实例，再查所选底本的背包候选，没有才生成；激活后穿上（已穿则不动，穿不上登记重试）
+static func pick(s: XState, actor_id: int, base: int) -> Dictionary:
+	if not pick_options(s, actor_id).has(base):
+		return {"error": "现在不能选"}
+	var worn = _worn_legal(s, actor_id, [base])
+	var item: Dictionary
+	if worn is Dictionary:
+		item = worn
+	else:
+		var have := _bag_legal(s, actor_id, [base])
+		item = have[0] if not have.is_empty() else _make(s, actor_id, base)
+	if item.is_empty():
+		return {"error": "生成失败"}
+	var r := activate(s, actor_id, item)
+	if r.has("error"):
+		return r
+	_wear(s, actor_id, item)
+	return {"ok": item}
+
+
+## 唯一入口（3.2）：幂等。返回 {state: off／bound／pick／none, item}
+static func ensure_bound(s: XState, actor_id: int, at_join: bool) -> Dictionary:
+	if not on(s) or benming_row(actor_id).is_empty():
+		return {"state": "off" if not on(s) else "none"}
+	var row := benming_row(actor_id)
+	# 1. 已有本命
+	var alive = _bound_alive(s, actor_id)
+	if alive is Dictionary:
+		_sync_up(s, actor_id)
+		alive = bound_item(s, actor_id)
+		if at_join and not _is_worn(s, actor_id, alive):
+			_wear(s, actor_id, alive)
+		_ensure_side(s, actor_id, at_join)
+		return {"state": "bound", "item": alive}
+	if alive != null:
+		_sync_up(s, actor_id)
+		var moved = bound_item(s, actor_id)
+		_ensure_side(s, actor_id, at_join)
+		return {"state": "bound", "item": moved}  # 存在仓库里：身上穿着强化件时已搬过去；否则仍算有，不另绑
+	# 2. 自选角色未绑定：无论合法旧件穿在身上还是在背包，首次都先进入待选（D300／J0）
+	if row.has("pick"):
+		_ensure_side(s, actor_id, at_join)
+		return {"state": "pick", "item": null}
+	# 3. 已有实例原地激活：① 身上穿着的合法件 ② 背包里的（等级高先、同级实例号小先）
+	var item = _worn_legal(s, actor_id)
+	if item == null:
+		var bag := _bag_legal(s, actor_id)
+		item = bag[0] if not bag.is_empty() else null
+	# 4. 一件都没有：照表生成
+	if item == null:
+		item = _make(s, actor_id, int(row.get("base", 0)))
+		if item.is_empty():
+			return {"state": "none"}
+	var r := activate(s, actor_id, item)
+	if r.has("error"):
+		return {"state": "none", "error": r.error}
+	if at_join:
+		_wear(s, actor_id, item)
+	_ensure_side(s, actor_id, at_join)
+	return {"state": "bound", "item": item}
+
+
+## 副件一次性发放（D300 西西卡：带土的面具不是本命；独立于本命是否刚生成，记在 flags.tianqi.jinran.side_got）：
+## - 已记过发放（含卖出、重入队）不再发；
+## - 已有普通副件（身上／背包／仓库）直接复用并记发放，不重复生成；
+## - 都没有时生成一件并记发放：at_join（正常首招）并穿，迁移（at_join＝false）补进背包、保留玩家旧装备。
+static func _ensure_side(s: XState, actor_id: int, at_join: bool) -> void:
+	var sides: Array = benming_row(actor_id).get("side", [])
+	if sides.is_empty():
+		return
+	var d := book(s)
+	if not d.get("side_got") is Array:
+		d["side_got"] = []
+	var got: Array = d.side_got
+	var a := s.actor(actor_id)
+	for b in sides:
+		var base := int(b)
+		var key := "%d:%d" % [actor_id, base]
+		if got.has(key):
+			continue
+		if a.raw_equip_list().any(func(e): return str(e.get("kind", "")) == "armor" and int(e.get("base", 0)) == base):
+			got.append(key)
+			continue
+		var have := s.gear.filter(func(e): return e is Dictionary and str(e.get("kind", "")) == "armor" and int(e.get("base", 0)) == base)
+		if not have.is_empty():
+			have.sort_custom(func(x, y):
+				var lx := XMagicWeapon.level_of(x)
+				var ly := XMagicWeapon.level_of(y)
+				return lx > ly if lx != ly else _iid_num(x) < _iid_num(y))
+			got.append(key)
+			if at_join:
+				_wear(s, actor_id, have[0])
+			continue
+		if _has_armor_base(s, base):
+			got.append(key)
+			continue
+		var it := _make(s, actor_id, base, "jinran|%d|%d" % [actor_id, base])
+		if not it.is_empty():
+			got.append(key)
+			if at_join:
+				_wear(s, actor_id, it)
+
+
+## 换装完成钩子（XEquipment.change 末尾）：四组表内的基础件→对应强化件，成功换上当场整份搬本命（move_to；支持基础件在普通方桌仓库）
+static func on_equip_changed(s: XState, a: XActor, slot: int) -> void:
+	if not on(s) or a == null or slot < 0 or slot >= a.equips.size():
+		return
+	var worn = a.equips[slot]
+	if not worn is Dictionary or str(worn.get("kind", "")) != "armor" or worn.get(FIELD) is Dictionary:
+		return
+	var row := benming_row(a.actor_id)
+	var up: Array = (row.get("up", []) as Array).map(func(b): return int(b))
+	if up.is_empty() or not up.has(int(worn.get("base", 0))):
+		return
+	var cur = _bound_source(s, a.actor_id)
+	if cur == null or int(cur.get("base", 0)) != int(row.get("base", 0)):
+		return
+	if move_to(s, a.actor_id, worn).has("ok"):
+		XActor.read_touch()
+
+
+## 强化换件恢复路径（旧档读档／重入队兜底）：本命是表内基础件（含存于普通方桌仓库）、身上穿着对应强化件（up）时整份搬过去（move_to）
+static func _sync_up(s: XState, actor_id: int) -> void:
+	var row := benming_row(actor_id)
+	var up: Array = (row.get("up", []) as Array).map(func(b): return int(b))  # 表读回来是浮点，Array.has 分类型
+	var cur = _bound_source(s, actor_id)
+	if up.is_empty() or cur == null or int(cur.get("base", 0)) != int(row.get("base", 0)):
+		return
+	for e in s.actor(actor_id).raw_equip_list():
+		if str(e.get("kind", "")) == "armor" and up.has(int(e.get("base", 0))) and not e.get(FIELD) is Dictionary:
+			if move_to(s, actor_id, e).has("ok"):
+				XActor.read_touch()
+			return
+
+
+## XState.add_actor 末尾（新入队的人）：模块 recruit() 里的内层入队（XTianqi._gifting）只记下，等 on_join 发完货再绑
+static func after_join(s: XState, actor_id: int) -> void:
+	if not on(s):
+		return
+	if XTianqi._gifting:
+		if not _later.has(actor_id):
+			_later.append(actor_id)
+		return
+	ensure_bound(s, actor_id, true)
+
+
+## XTianqi.on_join 末尾：稍后绑名单里的人现在绑
+static func bind_later(s: XState) -> void:
+	var l := _later.duplicate()
+	_later.clear()
+	for id in l:
+		if s.party.has(int(id)):
+			ensure_bound(s, int(id), true)
+
+
+## XTianqi.wear_left 末尾：按 bound 实例号重试穿本命（和副件）
+static func retry_wear(s: XState, actor_id: int) -> void:
+	var l: Array = _retry.get(actor_id, [])
+	if l.is_empty() or not on(s) or not s.party.has(actor_id):
+		return
+	for iid in l.duplicate():
+		var it = null
+		for e in s.gear:
+			if e is Dictionary and str(e.get("instanceId", "")) == str(iid):
+				it = e
+				break
+		if it == null:
+			_retry_drop(actor_id, str(iid))
+		else:
+			_wear(s, actor_id, it)
+
+
+## XTianqiSave.after_load：旧档、开关关→开，先按持久身份修复所有已绑角色的失联绑定，再对队里每人只激活不换装（at_join＝false），幂等
+static func after_load(s: XState) -> void:
+	_later.clear()
+	_retry.clear()
+	if not on(s):
+		return
+	_reconcile_bounds(s)
+	for id in s.party:
+		ensure_bound(s, int(id), false)
+
+
+## fabao_param 用（4.1 C 案）：本命按品阶在原品质百分数上乘倍率；不是本命、开关关返回原值
+static func item_coef_pct(item: Dictionary, orig_pct: int, s: XState = null) -> int:
+	if not is_benming(s if s != null else XState.current, item):
+		return orig_pct
+	return coef_pct(orig_pct, clampi(int(item[FIELD].get("tier", 1)), 1, MAX_TIER))
+
+
+## 门面 _fill（XTianqiSave）：flags.tianqi.jinran 缺键补默认，只补不改
+static func fill(d) -> void:
+	if not d is Dictionary:
+		return
+	if not d.get("bound") is Dictionary:
+		d["bound"] = {}
+	if not d.get("got") is Array:
+		d["got"] = []

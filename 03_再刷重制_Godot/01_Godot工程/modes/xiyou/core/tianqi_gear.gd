@@ -636,6 +636,8 @@ static func fabao_param(item: Dictionary, i: int) -> float:
 	var eq_lv := minf(lv, float(fb.get("full_level", 99))) * float(fb.get("equip_level_at_full", 80)) / float(fb.get("full_level", 99))
 	var conv := 1.0 + eq_lv * 98.0 / 90.0
 	var grade := float(_gb.get("grades", {}).get(XTianqiAffixRoll.QUALITY_KEYS[clampi(XQuality.grade(item), 0, 6)], 1.0))
+	if XTianqiJinran.ENABLED and item.has(XTianqiJinran.FIELD):  # 法宝浸染（T598 J2，稿 4.1 C 案）：本命＝原品质百分数×品阶倍率÷100（整数向下取整）
+		grade = XTianqiJinran.item_coef_pct(item, roundi(grade * 100.0)) / 100.0
 	var share := float(fb.get("share", {}).get("hp" if i == 0 else "atk", 0.0))
 	return floorf(XTianqiBase.line(conv, XTianqiBase.STATS[i]) * share * grade)
 
