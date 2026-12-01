@@ -416,6 +416,10 @@ func _on_card_gui(event: InputEvent) -> void:
 		return
 	for i in card.buttons.size():
 		if card.button_rect(i).has_point(event.position) and bool(card.buttons[i].get("disabled", false)):
+			if scene._phase == "list" and scene.mode == "save" and str(XSaveScene.ACTIONS[i][1]) == "save" \
+					and XTianqiZhengdaoWipe.save_blocked(XState.current, scene.slot()):
+				press_action(i)   # T627（小o 核 P2-4）：证道局点灰掉的「保存」出限格提示（钮照旧灰、底层照旧不写），不只蜂鸣
+				return
 			XSound.system(3)
 			_restore_card_focus.call_deferred()
 			return

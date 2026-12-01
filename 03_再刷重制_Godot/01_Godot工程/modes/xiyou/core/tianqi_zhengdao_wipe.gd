@@ -70,6 +70,21 @@ static func one_slot_text(s: XState) -> String:
 	return "证道仅限存回存档 %d，不可另存或备份。" % bound_slot(s)
 
 
+## 存档导入（XSaveTransfer）：证道档一律不收（小o 核 T627 P1-4）。导入能把同一局写到别的格、或拿旧导出把已落败的局写回绑定格，
+## 两条都等于复制存档位回滚；只许导回绑定格堵不住后一条（要另做落败记录），所以整份拒收。导出照旧（反馈问卷要用）。
+## 跟限格同一个开关 ONE_SLOT（ENABLED 关掉也不拦）。d 是导入文件里解出来、过了读档校验的存档字典
+static func import_blocked(d) -> bool:
+	if not ONE_SLOT or not ENABLED or not d is Dictionary:
+		return false
+	var flags = d.get("flags")
+	var tq = flags.get("tianqi") if flags is Dictionary else null
+	return tq is Dictionary and int(tq.get("rules", 0)) >= 1 and str(tq.get("difficulty", "")) == KEY
+
+
+## 拒收时的提示（玩家可见，待小A 审）
+const IMPORT_BLOCKED_TEXT := "证道仅此一命，存档不可导入。"
+
+
 ## 盘上这份存档是不是内存里这一局：过读档校验、天启篇、证道、存档种子是整数且相同
 static func same_run(d, s: XState) -> bool:
 	if not d is Dictionary or s == null or not XSave.valid_data(d):

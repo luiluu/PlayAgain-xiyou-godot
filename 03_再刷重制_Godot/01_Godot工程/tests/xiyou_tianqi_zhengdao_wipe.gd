@@ -8,7 +8,7 @@ extends Node
 ##   别的文件逐字节不变；天启篇别的难度、西游档、开关关掉都什么都不删。
 ## 二、真实地图全灭：证道档先出说明（消息窗两行）、再出结束画面、回标题；结束画面出来时文件已删；
 ##   GAME_OVER_TO_LOBBY 开着证道档也回标题、照删；西游档全灭照旧、存档不动。
-## 四、证道局只许存回绑定格（Kyo 12-01 事项 120 选 A，ONE_SLOT）：XSave.save 存别的格返回 false 不写、备份不写；
+## 四、证道局只许存回绑定格（Kyo 12-01 事项 120 选 A，ONE_SLOT）：XSave.save 存别的格返回 false 不写、备份不写；证道档不收导入；
 ##   存档页别的格「保存」灰掉、按了出提示、绑定格照存；地图备份出提示、11～30 不多文件；天启篇别的难度、西游档、
 ##   绑定格未定、开关关掉都照旧能存任意格。
 ## 三、选难度二次确认：新界面（XSkinConfirm，光标默认停「再想想」）和旧窗口两种画法；取消／再想想留在难度页、确定才进阵容页；
@@ -377,10 +377,55 @@ func _one_slot() -> void:
 		var df: Dictionary = sk.skin.confirm_data()
 		_check("skin_seal_fail_notice_unchanged", sk.notice_title == "" and df.title == XSaveSeal.FAIL_TEXT + "，无法读取" and df.body == XSaveSeal.FAIL_HINT, df)
 		sk.ok()
+		# 真实指针路径（小o 核 P2-4）：鼠标在灰掉的「保存」钮上按下、松开 → 出限格提示（钮照旧灰、不写），不只蜂鸣
+		sk.index = 4
+		sk._refresh()
+		await get_tree().process_frame
+		var card: Control = sk.skin.card
+		var at: Vector2 = card.get_global_transform_with_canvas() * card.button_rect(1).get_center()
+		for pressed in [true, false]:
+			var mb := InputEventMouseButton.new()
+			mb.button_index = MOUSE_BUTTON_LEFT
+			mb.pressed = pressed
+			mb.position = at
+			mb.global_position = at
+			get_viewport().push_input(mb, true)
+			await get_tree().process_frame
+		var dp = sk.skin.dialog
+		_check("skin_pointer_disabled_save_notice", card.buttons.size() > 1 and bool(card.buttons[1].get("disabled", false)) and sk._phase == "notice"
+			and dp != null and is_instance_valid(dp) and dp.title == "无法保存" and dp.body == XTianqiZhengdaoWipe.one_slot_text(XState.current) and not XSave.exists(5),
+			[sk._phase, at, card.buttons.size()])
+		sk.ok()
 		sk.index = 2
 		sk._refresh()
 		_check("skin_bound_save_enabled", sk.action_enabled(1))
 	sk.queue_free()
+	# 存档导入（小o 核 P1-4）：证道档一律不收——选格页之前（read_import）和写入口（import_to）各拦一道，别的格、绑定格都不写；
+	# 别的档照旧能导；ONE_SLOT 关掉放行
+	XState.current = run
+	var ex := XSaveTransfer.export_text(3)
+	var exf := DIR.path_join("export_zd.json")
+	var ef := FileAccess.open(exf, FileAccess.WRITE)
+	ef.store_string(str(ex.get("text", "")))
+	ef.close()
+	var ri := XSaveTransfer.read_import(exf)
+	_check("import_zhengdao_refused_before_pick", ri.get("error", "") == XTianqiZhengdaoWipe.IMPORT_BLOCKED_TEXT and not ri.has("data") and bool(ex.get("tianqi", false)), ri)
+	var pdata = XSaveTransfer.parse_import(str(ex.get("text", ""))).get("data")
+	var e5 := XSaveTransfer.import_to(5, pdata) if pdata is Dictionary else "no data"
+	var e3 := XSaveTransfer.import_to(3, pdata) if pdata is Dictionary else "no data"
+	_check("import_zhengdao_write_refused", e5 == XTianqiZhengdaoWipe.IMPORT_BLOCKED_TEXT and e3 == e5 and not XSave.exists(5) and XSave.load_slot(3) and XState.current.save_count >= 2, [e5, e3])
+	XState.current = run
+	_state("jianxian")
+	XSave.save(9)
+	var exj := XSaveTransfer.export_text(9)
+	var pj = XSaveTransfer.parse_import(str(exj.get("text", ""))).get("data")
+	_check("import_other_difficulty_ok", pj is Dictionary and XSaveTransfer.import_to(10, pj) == "" and XSave.exists(10))
+	XTianqiZhengdaoWipe.ONE_SLOT = false
+	_check("import_switch_off_ok", pdata is Dictionary and XSaveTransfer.import_to(5, pdata) == "" and XSave.exists(5))
+	XTianqiZhengdaoWipe.ONE_SLOT = true
+	for sl in [5, 9, 10]:
+		DirAccess.remove_absolute(XSave.path(sl))
+	DirAccess.remove_absolute(exf)
 	# 别的档照旧：天启篇艰险（也绑 3）、西游档、证道绑定格未定、开关关掉
 	var jx := _state("jianxian")
 	_bind(jx, 3)
