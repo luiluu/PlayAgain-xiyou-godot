@@ -1081,9 +1081,43 @@ func auto_battle_action(a: XActor) -> Array:
 	var guyu := XGuyu.auto_action(self, a)  # 谷雨 makeAutoBattleActions 包装（云裳之外：modules.json 谷雨第 37、云裳第 30）：固定判断压过挂机与智能 AI
 	if not guyu.is_empty():
 		return guyu
-	var r := XTusu.auto(self, a, XXuanBattle.auto_action(self, a, _auto_battle_action(a)))  # 璇 makeAutoBattleActions 包装（屠苏之内）：附身自律时防御，本体救人、寄星；屠苏 makeAutoBattleActions 包装：屠苏自己按规则易武／支援／化武，持武者比武装技能
+	var r := XTusu.auto(self, a, XXuanBattle.auto_action(self, a, tq_attack_swap(a, _auto_battle_action(a))))  # T654：天启篇智能 AI 关着、攻击指令用不了时换招  # 璇 makeAutoBattleActions 包装（屠苏之内）：附身自律时防御，本体救人、寄星；屠苏 makeAutoBattleActions 包装：屠苏自己按规则易武／支援／化武，持武者比武装技能
 	XYunshang.auto_battle(self, a)  # 云裳 makeAutoBattleActions 包装（原选择之后）：免费赠行、放行、六衡裁身、收袖
 	return r
+
+
+## T654（Kyo 12-01 事项 125「要，补这条规则」）：天启篇存档、智能 AI 关着的自动战斗（挂机、自动按钮）本来要出「攻击」指令——
+## 技能顺序表没排、表里排的是 1 号、表里的招用不了退回、小魔炮挂机退回——而攻击指令此刻因冷却／预热用不了时换招：
+## 一、借智能 AI 代选这一下（XSmartAI.choose，allow_items＝false：候选里不放背包消耗品，不替没开智能 AI 的玩家吃药）；
+## 二、选不出技能就防御；三、防御也用不了才照原版硬出攻击。
+## 只认冷却／预热（小A 核 P2-2 收窄回 Kyo 原话「冷却中」）：TP／MP 不够、武器类型不符、技能类型没有或被封、沉默等别的原因照原版不换。
+## 不换的情况（原样返回）：混乱类状态（restriction 1～3，照原版混乱流程，P2-1）、屠苏武具态（屠苏包装另管）、禁用的导入角色、
+## 攻击能用、智能 AI 开着、手动、西游档。全体角色通用（看此刻的攻击指令：甚尔各形态主技能、宿傩、<Replace Attack> 装备／状态／技能等）。
+## 回退：TQ_AUTO_ATTACK_SWAP = false（照原版：角色行动不查冷却，冷却中照放）
+static var TQ_AUTO_ATTACK_SWAP := true
+
+
+func tq_attack_swap(a: XActor, r: Array) -> Array:
+	if not TQ_AUTO_ATTACK_SWAP or r.is_empty() or not (r[0] is Dictionary) or not XTianqi.active(state) or XConfig.smart_ai():
+		return r
+	var sk: Dictionary = r[0]
+	if not a.is_attack(sk) or can_use(a, sk) or not tq_attack_cooling(a, sk):
+		return r
+	if XConfusion.confused(a) or XTusu.bound_tusu(a) or XImportedBalance.is_disabled_actor(a):
+		return r
+	var pick := XSmartAI.choose(self, a, false, false)
+	if pick.has("skill") and not is_item(pick.skill) and can_use(a, pick.skill):
+		return [pick.skill, pick.get("target")]
+	var grd := XDB.rec("Skills", GUARD_SKILL)
+	if can_use(a, grd):
+		return [grd, null]
+	return r
+
+
+## 攻击指令这一下是不是卡在冷却／预热上（同 can_use 那一问：云裳针眼不看冷却时照判预热）
+func tq_attack_cooling(a: XActor, sk: Dictionary) -> bool:
+	var id := int(sk.get("id", 0))
+	return (a.cooldown_left(id) if not XYunshang.eye_bypass(a, sk) else ceili(float(a.warmups.get(id, 0)))) > 0
 
 
 func _auto_battle_action(a: XActor) -> Array:

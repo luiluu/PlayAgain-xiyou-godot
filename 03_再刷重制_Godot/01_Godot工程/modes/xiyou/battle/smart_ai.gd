@@ -88,13 +88,14 @@ func _init(l: XBattleLogic, a: XActor) -> void:
 
 ## 返回 {skill, target(XBattler 或 null＝全体/随机/自动), score, candidates:[{id, item, score, target}]}；没有可选时 skill 为空
 ## cannon_only（choose(actor, cannonOnly)）：只在六档魔炮里挑，不看物品、不退回攻击防御，没得挑返回空
-static func choose(l: XBattleLogic, a: XActor, cannon_only := false) -> Dictionary:
+## allow_items＝false（T654）：不把背包消耗品放进候选（天启篇智能 AI 关的自动战斗攻击冷却换招用），其余照常
+static func choose(l: XBattleLogic, a: XActor, cannon_only := false, allow_items := true) -> Dictionary:
 	if not CHOOSE_WINDOW:
-		return XSmartAI.new(l, a)._choose(cannon_only)
+		return XSmartAI.new(l, a)._choose(cannon_only, allow_items)
 	# 整段选招是只读的估算（几百次读能力值）：包进一个只读窗口（O-348 的机制），同一名角色的技能表、特性表、能力值只算一次。
 	# 估算里临时改写角色的几处（付费用后的 MP、铺垫后的视图）改写前后都作废（XActor.read_touch），读到的值和逐次重算一样。
 	XActor.read_begin()
-	var r := XSmartAI.new(l, a)._choose(cannon_only)
+	var r := XSmartAI.new(l, a)._choose(cannon_only, allow_items)
 	XActor.read_end()
 	return r
 
@@ -1128,7 +1129,7 @@ func _followup_score(rec: Dictionary, p: Dictionary, ctx: Dictionary) -> float:
 	return best
 
 
-func _choose(cannon_only := false) -> Dictionary:
+func _choose(cannon_only := false, allow_items := true) -> Dictionary:
 	var friends: Array = logic.actors
 	var foes: Array = logic.alive(logic.enemies)
 	var attack := actor.attack_skill()  # $dataSkills[actor.attackSkillId()]
@@ -1167,7 +1168,7 @@ func _choose(cannon_only := false) -> Dictionary:
 	context.longFight = not foes.is_empty() and best_attack < whole * 0.92
 	var ids := logic.state.items.keys().map(func(k): return int(k))
 	ids.sort()
-	for id in ([] if cannon_only else ids):
+	for id in ([] if cannon_only or not allow_items else ids):
 		var it := XDB.rec("Items", id)
 		if bool(it.get("consumable", false)) and legal(it, true) and it.get("effects", []).any(func(e): return int(e.code) in [11, 12, 22, 34]):
 			candidates.append({"rec": it, "item": true, "eval": it, "dir": it})
