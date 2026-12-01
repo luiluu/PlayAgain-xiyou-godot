@@ -101,7 +101,7 @@ func _run() -> void:
 	_check("j9_repeatable", xu.cooldown_left(9995) == 0 and lg.can_use(xu, j9), xu.cooldown_left(9995))
 	# 徐凤年普攻进常规档；别人（拳一）1 号普攻照物攻×1
 	var atk1 := XDB.rec("Skills", 1)
-	var want_xu := (3.0 * xu.atk + 0.01 * xu.mhp) / xu.atk
+	var want_xu := (2.0 * xu.atk + 0.01 * xu.mhp) / xu.atk  # Kyo 12-01：按剑一到剑八叠满算纸面，底子物攻2＋生命上限1%
 	var got_xu := XTianqiSkills.attack1_formula(xu, e, atk1) / maxf(1e-9, _unit(xu, e, 1))
 	_check("xu_attack1", XTianqiSkills.attack1_applies(atk1, xu) and absf(got_xu - want_xu) < 1e-6, [got_xu, want_xu])
 	_check("xu_attack1_formal_eq_preview", is_equal_approx(float(XFormulaExecution.run_item(atk1, xu, e, {}).value), XTianqiSkills.attack1_formula(xu, e, atk1)))
@@ -163,9 +163,16 @@ func _run() -> void:
 	mira.mp = mira.mmp
 	_check("mira_usable_turn1", lg.can_use(mira, hr) and mira.cooldown_left(10151) == 0, [mira.cooldown_left(10151), mira.state_ids])
 	var mp0: float = mira.mp
+	var tp0: float = mira.tp
+	var pr780 := XDB.rec("Skills", 10780)
+	_check("prep_skill_no_speed_tp", int(pr780.get("speed", -1)) == 0 and int(pr780.get("tpGain", -1)) == 0, [pr780.get("speed"), pr780.get("tpGain")])  # 小A 核 P1-1：防御底子的先手 2000、TP+10 去掉
 	var l1: Array = lg.act(mira, hr, e)
 	var h1 := l1.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("target"), e) and int((x.get("skill", {}) as Dictionary).get("id", 0)) == 10151)
-	_check("mira_prep_turn", h1.is_empty() and mira.is_state_affected(10834) and mira.cooldown_left(10151) == 0 and is_equal_approx(float(mira.mp), mp0), {"hits": h1.size(), "states": mira.state_ids, "cd": mira.cooldown_left(10151), "mp": [mp0, mira.mp]})
+	_check("mira_prep_turn", h1.is_empty() and mira.is_state_affected(10834) and mira.cooldown_left(10151) == 0 and is_equal_approx(float(mira.mp), mp0) and is_equal_approx(float(mira.tp), tp0), {"hits": h1.size(), "states": mira.state_ids, "cd": mira.cooldown_left(10151), "mp": [mp0, mira.mp], "tp": [tp0, mira.tp]})
+	# 智能 AI（小A 核 P2-3）：本回合已准备过（同回合二动）→ 0 分；下面另验准备回合摊薄、残血不选
+	var mai := XSmartAI.new(lg, mira)
+	var ctx := {"friends": lg.alive(lg.actors), "foes": lg.alive(lg.enemies), "urgent": false, "longFight": false, "damageScale": 0.0}
+	_check("ai_same_turn_zero", XTianqiSkills.prep_phase(lg, mira, hr) == "same" and float(mai.score_candidate(hr, false, ctx).score) == 0.0, XTianqiSkills.prep_phase(lg, mira, hr))
 	var l1b: Array = lg.act(mira, hr, e)  # 同一回合再选（多次行动）：仍是准备，不放
 	_check("mira_same_turn_still_prep", l1b.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and int((x.get("skill", {}) as Dictionary).get("id", 0)) == 10151).is_empty(), l1b.size())
 	lg.end_turn()
@@ -189,6 +196,34 @@ func _run() -> void:
 	_check("mira_prep_expires", not mira.is_state_affected(10834), mira.state_ids)
 	var l4: Array = lg.act(mira, hr, e)
 	_check("mira_expired_preps_again", l4.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and int((x.get("skill", {}) as Dictionary).get("id", 0)) == 10151).is_empty() and mira.is_state_affected(10834), mira.state_ids)
+	# 受控打断（小A 核 P2-4）：身上有蓄焰时被睡眠（restriction 4）→ 蓄焰去掉
+	_check("prep_state_restrict_remove", bool(XDB.rec("States", 10834).get("removeByRestriction", false)))
+	lg._state_add(mira, 10)
+	_check("prep_broken_by_restrict", mira.is_state_affected(10) and not mira.is_state_affected(10834), {"states": mira.state_ids})
+	lg._state_remove(mira, 10)
+	# 离场清（tianqi_swap 调 prep_leave）、战后清记号（clear_marks）
+	lg.act(mira, hr, e)
+	XTianqiSkills.prep_leave(lg, mira)
+	_check("prep_leave_clears", not mira.is_state_affected(10834) and not mira.has_meta("xtq_prep_turn_10151"), {"states": mira.state_ids, "meta": mira.get_meta_list()})
+	mira.set_meta("xtq_prep_turn_10151", 3)
+	XTianqiSkills.clear_marks([mira])
+	_check("clear_marks_prep_meta", not mira.has_meta("xtq_prep_turn_10151"))
+	# 智能 AI 准备回合（这次只会准备）：不吃斩杀加分、按 2 回合摊薄；敌人残血时选能当场打死的招，不选 0 伤蓄焰
+	for sk in [10148]:
+		if not mira.skill_ids.has(sk):
+			mira.learn_skill(sk)
+	var ai2 := XSmartAI.new(lg, mira)
+	var c2 := {"friends": lg.alive(lg.actors), "foes": lg.alive(lg.enemies), "urgent": false, "longFight": false, "damageScale": 0.0}
+	var prep_score := float(ai2.score_candidate(hr, false, c2).score)
+	var c2p := c2.duplicate()
+	c2p.prepTurn = true
+	_check("ai_prep_phase_diluted", XTianqiSkills.prep_phase(lg, mira, hr) == "prep" and prep_score > 0.0, [XTianqiSkills.prep_phase(lg, mira, hr), prep_score])
+	for en in lg.enemies:
+		en.hp = 1.0
+	var pick := XSmartAI.choose(lg, mira)
+	_check("ai_low_hp_not_prep", pick.has("skill") and int(pick.skill.get("id", 0)) != 10151, int(pick.get("skill", {}).get("id", 0)))
+	for en in lg.enemies:
+		en.hp = en.mhp
 
 	lg.end_battle(0)
 	# 四、普通一拳

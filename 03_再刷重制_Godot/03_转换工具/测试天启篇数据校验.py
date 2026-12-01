@@ -573,6 +573,16 @@ class SkillReworkT644(unittest.TestCase):
         t['tune']['T644']['actors']['152']['attack1'] = 'atk*3'
         self.assertTrue(any('attack1' in b and '要是字典' in b for b in self._bad(t)))
 
+    def test_attack1_product(self):
+        t = self._table()
+        t['tune']['T644']['actors']['152']['attack1']['damage'] = {'stats': {'mhp': 0.01}, 'coef': 0.5}
+        self.assertTrue(any('actors/152/attack1/damage mhp' in b for b in self._bad(t)))
+
+    def test_prep_state_missing(self):
+        t = self._table()
+        t['tune']['T644']['skills']['10151']['prep'] = {'state': 99999, 'cast': 10780}
+        self.assertTrue(any('prep.state 99999' in b for b in self._bad(t)))
+
     def test_prep_bad(self):
         t = self._table()
         t['tune']['T644']['skills']['10151']['prep'] = {'state': 10834}

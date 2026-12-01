@@ -1322,9 +1322,21 @@ def skill_rework_rules(table: dict) -> list:
             ok = isinstance(pr, dict) and all(isinstance(pr.get(k), int) and not isinstance(pr.get(k), bool) and pr.get(k) > 0 for k in ('state', 'cast'))
             if not ok:
                 bad.append('skills/%s prep（每次施放前准备，T644）要是 {state: 状态号, cast: 准备招号} 正整数：%r' % (sid, pr))
-            elif str(pr['cast']) not in table.get('skills', {}) and str(pr['cast']) not in table.get('new_skills', {}):
-                bad.append('skills/%s prep.cast %s 不在 skills／new_skills 里' % (sid, pr['cast']))
+            else:
+                if str(pr['cast']) not in table.get('skills', {}) and str(pr['cast']) not in table.get('new_skills', {}):
+                    bad.append('skills/%s prep.cast %s 不在 skills／new_skills 里' % (sid, pr['cast']))
+                if str(pr['state']) not in table.get('states', {}) and str(pr['state']) not in table.get('new_states', {}) and not _db_state_exists(pr['state']):
+                    bad.append('skills/%s prep.state %s 不在 states／new_states、也不是原表状态' % (sid, pr['state']))
     return bad
+
+
+def _db_state_exists(sid) -> bool:
+    """原表 States.json 里有没有这个号（转换产物不在时按没有算；小A 核 P3-2）。"""
+    try:
+        rows = json.loads((PROJECT / 'modes' / 'xiyou' / 'generated' / 'db' / 'States.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return False
+    return isinstance(sid, int) and 0 < sid < len(rows) and isinstance(rows[sid], dict)
 
 
 def _attack1_shape(aid, a1) -> list:
@@ -1450,6 +1462,10 @@ def coef_integer_rules(table: dict) -> list:
         for st, w in d['stats'].items():
             if isinstance(w, bool) or not isinstance(w, (int, float)) or not _int_or_pct(float(w)):
                 bad.append('属性权重要整数或整数百分比：actors/%s/attack1/damage/stats/%s=%r' % (aid, st, w))
+                continue
+            e = coef * float(w)  # 小A 核 P3-2：同技能行，乘积有效系数也要整数或不低于 1% 的整数百分比
+            if _int_or_pct(coef) and e and not (_int_like(e) or (0.01 - 1e-9 <= e < 1 and _int_like(e, 100))):
+                bad.append('有效系数（系数×权重）要整数或不低于 1%% 的整数百分比：actors/%s/attack1/damage %s=%s' % (aid, st, num_text(round(e, 6))))
     return bad
 
 

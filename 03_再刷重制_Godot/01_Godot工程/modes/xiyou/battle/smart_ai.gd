@@ -58,6 +58,8 @@ static var o_projection := true
 ## O-131（优化登记）：档案给了段数 hits 时，原版仍再乘 action.numRepeats（普攻带追加次数），甚尔游云「5＋追加」段又乘了
 ## 一次（1＋追加），追加次数大于 0 时估伤翻倍（实战甚尔把目标收成一个，只打 hits 段）。true＝hits 就是总段数；false＝照原版相乘
 static var o_profile_hits := true
+## T644（小A 核 P2-3）：每次施放前准备 1 回合的招（XTianqiSkills prep），准备回合的估值按「2 回合打出 1 次」摊薄（整数百分比 50%）
+const PREP_DILUTE := 0.5
 ## O-627（T331，优化登记）：自动战斗会放带公共事件的复活技。默认关（协调 11-21：Kyo 还没定西游档放不放，推荐不放；定了要放再翻开）。原版 legalCandidate 一律不放带公共事件的非伤害技，
 ## 次级复活术 4549、复苏之歌 622、生命赞歌 825、沉鱼萝雁 3760、妙语生花 4829、圣光救赎·圣 5782 这类在自动战斗里从来用不上。
 ## 现在：目标是倒下的队友（范围 9／10）、会复活（效果 22 解除战斗不能，或伤害类型生命回复）、公共事件（含 117 子事件）里没有 TQ_CE_BLOCK
@@ -931,6 +933,8 @@ func damage_utility(t: XBattler, damage: float, foes: Array, ctx := {}) -> float
 	if effective <= 0.0:
 		return 0.0
 	var relative := 4000.0 * effective / float(ctx.damageScale) if float(ctx.get("damageScale", 0.0)) > 0.0 else 0.0
+	if ctx.get("prepTurn", false):  # T644（小A 核 P2-3）：准备回合本回合不出伤：不吃斩杀加分、不比本回合伤害尺度，按铺垫 2 回合摊薄
+		return threat(t, foes) * 11000.0 * effective / hp * PREP_DILUTE
 	return threat(t, foes) * (11000.0 * effective / hp + (7000.0 if damage >= hp else 0.0) + relative)
 
 
@@ -1002,6 +1006,13 @@ func valued(rec: Dictionary, item: bool) -> Dictionary:
 ## scoreCandidate：返回 {score, target}。rec 是估值读的技能（valued），dir 是目标方向与范围读的（directed，缺省同 rec）
 func score_candidate(rec: Dictionary, item: bool, ctx: Dictionary, dir := {}) -> Dictionary:
 	var d: Dictionary = rec if dir.is_empty() else dir
+	if not item:  # T644（小A 核 P2-3）：天启篇每次施放前准备的招（prep）。本回合刚准备过（同回合二动）再选仍只准备：0 分；这次只会准备：按铺垫摊薄估
+		var ph := XTianqiSkills.prep_phase(logic, actor, rec)
+		if ph == "same":
+			return {"score": 0.0, "target": null}
+		if ph == "prep" and not ctx.get("prepTurn", false):
+			ctx = ctx.duplicate()
+			ctx.prepTurn = true
 	var targets: Array = ctx.foes if for_opponent(d) else [actor] if for_user(d) else \
 		ctx.friends.filter(func(t): return (t.is_dead() and not revive_planned(logic, t)) if for_dead_friend(d) else t.is_alive())
 	targets = XAlienBattle.filter_targets(actor, rec, targets)  # 恶愿：除自己外
@@ -1141,6 +1152,8 @@ func _choose(cannon_only := false) -> Dictionary:
 		var entry := _tq_entry(rec)  # 命运之手这类入口技也算本回合能打出的伤害（T281 核查 P2-3）
 		if not (entry or int(rec.get("damage", {}).get("type", 0)) in [1, 5]) or not for_opponent(c.dir):
 			continue
+		if XTianqiSkills.prep_phase(logic, actor, rec) in ["prep", "same"]:
+			continue  # T644（小A 核 P2-3）：这次只会准备的招本回合不出伤，不算进本回合伤害尺度
 		var reps := maxf(1.0, num_targets(c.dir) / maxf(1.0, foes.size())) if for_random(c.dir) else 1.0
 		for t in foes:
 			scale = maxf(scale, (tq_entry_damage(t, rec) if entry else expected_damage(actor, t, rec)) * reps)
@@ -1149,7 +1162,7 @@ func _choose(cannon_only := false) -> Dictionary:
 	var no_setup := context.duplicate()
 	no_setup.noSetup = true
 	for c in candidates:
-		if int(c.eval.get("damage", {}).get("type", 0)) in [1, 5] or _tq_entry(c.eval):
+		if (int(c.eval.get("damage", {}).get("type", 0)) in [1, 5] or _tq_entry(c.eval)) and not XTianqiSkills.prep_phase(logic, actor, c.eval) in ["prep", "same"]:  # T644：准备回合不算本回合最好的一击
 			best_attack = maxf(best_attack, float(score_candidate(c.eval, false, no_setup, c.dir).score))
 	var whole := 0.0
 	for t in foes:
