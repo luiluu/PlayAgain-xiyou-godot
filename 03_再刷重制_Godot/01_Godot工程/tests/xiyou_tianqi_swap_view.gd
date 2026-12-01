@@ -155,6 +155,9 @@ func _troop_fabao_exp(lg: XBattleLogic) -> float:
 func _run() -> void:
 	XMessageBox.auto = true
 	seed(20261118)
+	# T661：XConfig 默认读本机真实 options.json，里头「进战斗默认自动」一开，场景开局就自动打、永远停不到玩家输入；用不存在的独立配置路径（默认全关）
+	XConfig.path_override = "user://xiyou_tianqi_swap_view_options.json"
+	XConfig.ensure_loaded()
 	XTianqiBrand.ENABLED = true
 	_real(true)
 	_commands()
@@ -167,6 +170,8 @@ func _run() -> void:
 	_real(false)
 	XTianqiBrand.ENABLED = false
 	XZhenqi.battle = {}
+	XConfig.path_override = ""
+	XConfig.ensure_loaded()
 	if not results.any(func(r): return r.name == "victory_reached_end"):
 		_check("victory_reached_end", false)
 	var passed := results.filter(func(r): return r.passed).size()
