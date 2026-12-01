@@ -1045,6 +1045,18 @@ func score_candidate(rec: Dictionary, item: bool, ctx: Dictionary, dir := {}) ->
 	var prayer_n := XAlienBattle.prayer_random_count(rec)  # 逆祷原 scope 3～6：投影 scope 8，实际随机友方 n 个
 	var random := for_random(d) or prayer_n > 0
 	var score := 0.0 if random else total if for_all(d) else float(best.score)
+	var main_pick = null
+	if for_all(d) and not random and for_opponent(d) and dmg_type in [1, 5] and XTianqiSkills.splits(rec):
+		# T642 天启篇全体招主副分算：上面每位都按主目标估；改成每位吃副伤、再加上「挑一位吃主伤」多出来的收益最大的那位，它就是主目标
+		var gain := -INF
+		total = 0.0
+		for r in rows:
+			var sub_score := damage_utility(r.target, float(r.hitDamage) * XTianqiSkills.sub_ratio(actor, r.target, rec), ctx.foes, ctx)
+			total += float(r.score) - float(r.hitScore) + sub_score
+			if float(r.hitScore) - sub_score > gain:
+				gain = float(r.hitScore) - sub_score
+				main_pick = r.target
+		score = total + maxf(0.0, gain)
 	if random:
 		var weight_sum := 0.0
 		for t in targets:
@@ -1075,7 +1087,7 @@ func score_candidate(rec: Dictionary, item: bool, ctx: Dictionary, dir := {}) ->
 		var steps := maxf(1.0, float(p.get("setupActions", 1)) + 1.0)
 		var span := maxf(1.0, float(p.get("duration", 1)))
 		score = maxf(score, (score + _followup_score(rec, p, ctx) * span) / (steps - 1.0 + span) * 0.92 * (0.6 if ctx.urgent else 1.0))
-	var out := {"score": score, "target": null if for_all(d) or random else best.target}
+	var out := {"score": score, "target": main_pick if main_pick != null else null if for_all(d) or random else best.target}
 	if p.has("prepareTarget"):
 		out.prepare = p.prepareTarget.bind(best.target, ctx, self)  # 选中这个候选时再记（原版记在各候选自己的 action 上）
 	return out

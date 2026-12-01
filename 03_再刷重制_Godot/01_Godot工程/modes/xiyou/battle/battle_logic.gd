@@ -1466,6 +1466,7 @@ func act(u: XBattler, skill, target) -> Array:
 	logs.append_array(XTianqiSkills.end_action(self, u, skill))  # 天启篇技能重构：追加释放（每人每回合最多 1 次）
 	logs.append_array(XTianqiQiyinEffects.followup_settle(self, u, skill))  # 天启篇 T240：追加出手打倒的也算击倒（叠层、连斩、斩获、再动，最多 3 轮）
 	logs.append_array(XTianqiQiyinDragonRun.end_action(self))  # 七首之龙：打到段底断首、揭下一道印
+	XTianqiSkills.clear_main(u)  # T642：这次行动（含追加释放）定的主目标到此为止，之后的 AI 预演按主目标系数
 	if ended:
 		XBinding.end_action()  # 绑定 endAction 包装（原 endAction 之后）：清行动者、validate（被控角色也走，参照 xuan_auto skip_validate）
 	if started:
@@ -2541,7 +2542,9 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 		var times := XLiuying.repeats(u, skill, XYunshang.repeats(u, skill, XYomiJingliu.begin_action(u, skill, XRaven.repeats(u, skill, passive_repeats(u, skill, attack_repeats(u, skill, 1))))))
 		times = XTianqiQiyinEffects.repeats(self, u, skill, times)  # dsPassiveSkill 被动 atkk／AgainUse 在渡鸦里层（passive_repeats；天启篇只读改写稿写的再释放）。天启篇战流派攻击次数 +1。黄泉 numRepeats 包装（也开始新行动）；渡鸦包装在里层、云裳双针 ×2 在外层
 		var list := []
-		for t in _guided_targets(u, skill, chosen, forcing):
+		var guided := _guided_targets(u, skill, chosen, forcing)
+		XTianqiSkills.set_main(self, u, skill, chosen, guided)  # T642 天启篇全体招主副分算：定主目标（不分主副的招不做事）
+		for t in guided:
 			for i in range(maxi(1, times)):
 				list.append(t)
 		XSmartAI.note_revive(self, u, skill, list)  # O-628（T331）：真出手才记这回合救的是谁（同回合同一个倒下的人只派一次）
@@ -2563,6 +2566,7 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 	var repeats := XLiuying.repeats(u, skill, XYunshang.repeats(u, skill, XYomiJingliu.begin_action(u, skill, XRaven.repeats(u, skill, passive_repeats(u, skill, attack_repeats(u, skill, int(skill.get("repeats", 1))))))))
 	repeats = XTianqiQiyinEffects.repeats(self, u, skill, repeats)  # 天启篇战流派攻击次数 +1。黄泉 numRepeats 包装；渡鸦冥羽连葬在里层；流萤（新源第 34 个）在云裳外层
 	var targets := _guided_targets(u, skill, chosen, forcing)
+	XTianqiSkills.set_main(self, u, skill, chosen, targets)  # T642：同上
 	XSmartAI.note_revive(self, u, skill, targets)  # O-628（T331）：同上
 	XAlienBattle.set_heal_targets(skill, targets.size() * maxi(1, repeats))  # 逆祷治疗按目标数（含重复）分摊
 	XRaceBattle.begin(self, u, skill, targets, logs)  # 种族祝福行动根（startAction＋makeTargets 包装），endAction 时 finish

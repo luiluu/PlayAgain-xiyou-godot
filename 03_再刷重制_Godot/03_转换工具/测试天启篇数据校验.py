@@ -756,6 +756,43 @@ class SkillTune(unittest.TestCase):
         self.assertEqual(rules(self.table(4.2)), ['tune 覆盖后：skills/1/damage/coef=4.2'])
 
 
+class SubCoef(unittest.TestCase):
+    """T642：全体招主副分算的副目标系数 damage.sub_coef。"""
+    def _t(self, dm, scope=2, tune=None):
+        row = {'damage': dm}
+        if scope is not None:
+            row['scope'] = scope
+        t = {'skills': {'1': row}}
+        if tune:
+            t['tune'] = tune
+        return t
+
+    def test_ok(self):
+        self.assertEqual(chk.sub_coef_rules(self._t({'coef': 4, 'sub_coef': 2, 'stats': {'atk': 1}})), [])
+        self.assertEqual(chk.sub_coef_rules(self._t({'coef': 1, 'sub_coef': 0.6, 'stats': {'mat': 1}})), [])
+        self.assertEqual(chk.sub_coef_rules(self._t({'coef': 4, 'stats': {'atk': 1}}, scope=1)), [])  # 没写不查
+
+    def test_bad_value(self):
+        self.assertEqual(len(chk.sub_coef_rules(self._t({'coef': 4, 'sub_coef': 0, 'stats': {'atk': 1}}))), 1)
+        self.assertEqual(len(chk.sub_coef_rules(self._t({'coef': 4, 'sub_coef': '2', 'stats': {'atk': 1}}))), 1)
+        self.assertIn('超过主目标系数', chk.sub_coef_rules(self._t({'coef': 4, 'sub_coef': 5, 'stats': {'atk': 1}}))[0])
+        self.assertIn('小数', chk.sub_coef_rules(self._t({'coef': 4, 'sub_coef': 2.5, 'stats': {'atk': 1}}))[0])
+        self.assertIn('有效副系数', chk.sub_coef_rules(self._t({'coef': 4, 'sub_coef': 0.5, 'stats': {'atk': 0.15}}))[0])
+
+    def test_scope_and_flat(self):
+        self.assertIn('不是敌方全体', chk.sub_coef_rules(self._t({'coef': 4, 'sub_coef': 2, 'stats': {'atk': 1}}, scope=1))[0])
+        self.assertTrue(any('flat' in x for x in chk.sub_coef_rules(self._t({'flat': 100, 'sub_coef': 2}))))
+
+    def test_tune_merged(self):
+        t = self._t({'coef': 4, 'stats': {'atk': 1}}, tune={'D189': {'skills': {'1': {'damage': {'sub_coef': 6}}}}})
+        bad = chk.sub_coef_rules(t)
+        self.assertTrue(any('超过主目标系数' in x for x in bad), bad)
+
+    def test_live_table_clean(self):
+        table = chk._read_table('skill_rework.json')
+        self.assertEqual(chk.sub_coef_rules(table), [])
+
+
 class CoefInteger(unittest.TestCase):
     """T175／T191：覆盖层全开（D189＋D200）后游戏读到的系数一律整数或小于 1 的整数百分比（附则 E、D200 A）；权重同；
     无条件 always 要并进系数；卡面伤害行不带小数（代码常数的几招豁免）；本体成长覆盖层合并后照查范围（T163 甲核 P3-2）。"""
