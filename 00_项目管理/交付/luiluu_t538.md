@@ -1,18 +1,18 @@
 # 交付：luiluu/t538
-- 车道／工作者：C 规则·机制／原 cc（claude-opus-5-5＋high，P8）→ **小A 接手返修（Antigravity Neon＋high，T538，事项 73）**
+- 车道／工作者：C 规则·机制／原 cc（claude-opus-5-5＋high，P8）→ 小A 接手返修（Antigravity Neon＋high，T538，事项 73）→ **cc 接回 R3 返修（claude-opus-5-5＋high，P8，小o 复核 R2 P1-3／P2-4）**
 - 状态：可合并
 
 ## 变更记录草稿
 
 ## 2026-12-01 【小A·T538·未经审查】怪物基建：逐状态逐只四栏记账＋三档试测／50% 线工具＋首领机制免伤候选名单＋核查返修（dev.待定）
 - 依据：预算稿 v0.16 七.5～6、配套第四节与附表一·三、D290；v0.16 复核带进本卡的小A P2-23、小o P2-17／P2-23、cc P3-30；以及换家核查报告 `核查_T538_小A.md`（P1×4、P2×5、P3×3 全清）。只改天启篇量数口径：记账只在 `XBattleLogic.end_turn_audit` 为真时跑（虚拟玩家量数开，正常战斗和西游档恒假）。
-- 新 `modes/xiyou/core/tianqi_hp_audit.gd`（`XTianqiHpAudit`）：逐只敌人、逐条（招／状态／再生／元素跳伤／敌群事件／回合开始）记**实际掉的血**，分四栏（行动里打的、5% 预算内、预算外、首领回的血）＋诊断栏 other；提供 14 个 `*_of` 静态门面供西游脚本调用，兼容发行空壳且 `发行空壳特例.json` 零新增；再生只记一次净写回（负进预算内、正进首领回血、0 两栏都记 0），正负两侧估值与各源占比（排除逆祷挡掉的负再生源）、封顶夹掉、取整、护盾吸收／击穿减半、1 血夹断、满血溢出、减疗全在 `regen_diag` 拆清；每行带「跟不跟开场血变」标记（拿不准一律待测）和结算时最大生命，元素跳伤在 `tick_dot` 发生时即记录来源与锁值上限（致死清状态不丢来源）；每回合逐只对总账；D273 核对「实扣＋预算消耗＋ExtDoT 击杀」全口径；`entries()` 保留逐笔分支序列 `branches` 并用精确序列取代笼统 `"mixed"`。
+- 新 `modes/xiyou/core/tianqi_hp_audit.gd`（`XTianqiHpAudit`）：逐只敌人、逐条（招／状态／再生／元素跳伤／敌群事件／回合开始）记**实际掉的血**，分四栏（行动里打的、5% 预算内、预算外、首领回的血）＋诊断栏 other；提供 14 个 `*_of` 静态门面供西游脚本调用，兼容发行空壳且 `发行空壳特例.json` 零新增；再生只记一次净写回（负进预算内、正进首领回血、0 两栏都记 0），正负两侧估值与各源占比（排除逆祷挡掉的负再生源）、封顶夹掉、取整、护盾吸收／击穿减半、1 血夹断、满血溢出、减疗全在 `regen_diag` 拆清；每行带「跟不跟开场血变」标记（拿不准一律待测）和结算时最大生命，元素跳伤挂状态时就存封顶依据（原始每跳、上限、锁值最大生命、是否封顶，`XTianqiElementEffects.dot_record`），`tick_dot` 发生时连同来源交给记账（致死清状态不丢来源，不拿历史最大生命倒推）；每回合逐只对总账；D273 核对「实扣＋预算消耗＋ExtDoT 击杀」全口径；`entries()` 保留逐笔分支序列 `branches` 并用精确序列取代笼统 `"mixed"`。
 - `battle_logic.gd` 只加静态门面调用：`var hp_audit = null` 去类型注解，`act`／`_forced_run`／`start_turn`／`_drive_events` 外包一层（`end_turn_audit` 假时直接调原函数体），`end_turn`／`turn_end_battler`（含 `actor` 侧敌源寄生回血归因、ExtDoT 击杀后的 D273 检查）和 `_regenerate`（护盾前中段值记录）只在 `end_turn_audit` 为真时喂记账，`_audit_step` 多三个带默认值的参数。`enemy.gd` 加只读的 `regen_audit_parts()`（含按源拆分的 `pos_rates`/`neg_rates`，`drop != 0` 时排除逆祷挡掉的状态）和量数用的 `XEnemy.measure_hp_mult`（默认 1.0）。`action_sequence.gd`、`ext_dot.gd`、`tianqi_element_effects.gd` 与 `tianqi_qiyin_effects.gd` 仅在 `end_turn_audit` 为真时分别上报行动序列 HP 百分比／条件读血、预算扣减、元素跳伤来源与灰镰／队友追击目标血量依赖。
 - 新 `tests/virtual_player/t538_anchor_tools.gd`：三档拆分（校验正血量、三档互异、同分支才配对、拒绝笼统 `"mixed"` 分支、非有限防护）、50% 线 gate（**删掉扣血的 nonneg 口子**，没拆开一律「50% 待判」；回血只证斜率 ≥ 0 就给上沿；非有限待判）、试测血量、三档待测并集评估、短场线性外推、第四档校验与整场级短场／分支不符回退（覆盖空待测列表）、初始锚（只自动采用正／正且有限的解，负／负、0／0、非有限、分子不正、分母不正分开标）。
 - T438 脚手架加 `--hp-audit`、`--hp-trial`、`--target-turns=N`（默认或显式目标回合，支持短场外推打 `short` 标、三档待测并集与第四档实测 `open_anchor` 及不符回退），1～30 层读 `XGuardianRework.TROOPS`（只做记账冒烟）。
 - 新 `tests/virtual_player/t538_mech_flat_scan.py`：只读扫出「首领机制免伤候选名单」（13 只），没填进 `boss_mech_flat_states`，报 Kyo 定。
 - `07_开发环境/选测对照.json` 新增 `virtual_player` 分组（`tests/virtual_player/*` 命中时只选测对应引用场景与回退 `xiyou_t538_hp_audit.tscn`，不再把云端选测打满全仓 866 场景）。
-- 新专项 `tests/xiyou_t538_hp_audit.tscn` 108 条（原 67 条＋首轮返修 31 条＋小o 复核再修 10 条）。
+- 新专项 `tests/xiyou_t538_hp_audit.tscn` 115 条（原 67 条＋首轮返修 31 条＋小o 复核再修 10 条＋小o 复核 R2 再修 7 条）。
 
 ## 核查返修逐条回应（核查_T538_小A.md）
 
@@ -65,6 +65,16 @@
 4. **P2-4（第四档空待测列表短场被放过＋三档／第四档不同分支折成 `"mixed"` 误配）**：
    - 改法：① `tianqi_hp_audit.gd` `entries()` 保留逐笔分支数组 `branches`，同一入口出现多种分支时不再折叠为 `"mixed"`，改记精确逐笔序列 `"seq:" + ",".join(branches)`；② `t538_anchor_tools.gd` 新增 `_is_mixed_branch` 与 `_sample_branch`，`split()` 与 `apply_fourth_level()` 均拒绝笼统 `"mixed"`（返回 `branch_mixed`）并按精确逐笔序列比对分支；③ `apply_fourth_level()` 将第四档短场（`T > 0 and turns4 < T`）与非正血量提升到整场层面判 `whole_ok = false`，即使待测列表为空也退回 `fourth.ok = false`、`fourth.short = true`、`gate.verdict = WAIT50`、`anchor.ok = false`（`kind = "wait50"`）。
    - 复现确认：按小o 探针补进专项 `tools.p24.fourth_short_empty_pending_reverts`、`tools.p24.mixed_branches_rejected_three_levels`、`tools.p24.explicit_mixed_rejected_split`、`tools.p24.fourth_rejects_diff_seq_and_mixed`，全部通过。
+
+### 小o 复核 R2 再修逐条回应（核查_T538_小A.md「小o 复核 R2」，共 2 条，全清；cc 接回返修，claude-opus-5-5＋high）
+1. **P1-3（拿历史最大生命倒推挂状态是否封顶，两类跳伤对调）**：
+   - 改法：`modes/xiyou/core/tianqi_element_effects.gd` 新 `dot_record(t, raw_tick, src, elem)`，`_try_apply` 挂灼烧／寄生时就存 `tick`（＝min(原始, 上限)，与原来同值，游戏结算不变）、`raw`（未封顶每跳）、`cap`（挂上时 floor(最大生命×5%)）、`mhp_lock`（挂上时最大生命）、`capped`（原始＞上限）、`cap_tie`（原始恰等于上限）；`tick_dot` 把整笔记录交给 `XTianqiHpAudit.note_elem_dot_of`。`tianqi_hp_audit.gd` `_elem_cap_info` 只认这笔依据：`capped`→`FOLLOW`、未封顶→`CONST`、恰等于上限（放大缩小血量分支不同）或缺依据的旧记录→`PENDING`；删掉 `mhp_seen` 与倒推。新字段只在战斗运行时 meta 里，不进存档。
+   - 反例进专项（`live.r2p13.*` 4 条）：普通敌人开场最大生命 1,333 先进审计，`measure_hp_mult` 抬到 8 倍（10,664）后走真实 `_try_apply` 挂灼烧，跳前回落 1 倍。例一原始每跳 66＝开场上限、低于挂上时上限 533 → `free／CONST`、`mhp_lock=10,664`；例二原始远超上限被截到 533 → `capped／FOLLOW`、`mhp_lock=10,664`、实扣 533；另 `tie`、`unknown` 两例都 `PENDING`；四例对账都无差。
+   - 反证：把审计换回 HEAD 的倒推逻辑实跑，4 条全失败（例一错标 `capped`、例二错标 `free`，与小o 报告一致）。
+2. **P2-4（同标签不同触发次数被三档与第四档当可配对）**：
+   - 改法：`tests/virtual_player/t538_anchor_tools.gd` `_sample_branch()` 连次数一起比：逐笔全同记「标签×次数」、不同记逐笔序列（自带长度）、只有 `branch`＋`n` 的记「标签×n」；三档 `split()` 与第四档 `apply_fourth_level()` 都经它取标签。
+   - 反例进专项（`tools.r2p24.*` 3 条）：三档 3,000／4,000／5,000 每笔扣 500、分别触发 1／2／3 次 → `branch_mismatch`、「50% 待判」、无自动锚（旧版给出 60% 与锚 6,250）；对照三档各两次共线、锚 6,000，第四档两次被接受、一次退回 `branch_mismatch`。
+   - 反证：把工具换回 HEAD 版实跑，两条误配断言失败（113/115），对照那条照过。
 
 ## 交接板
 - 下一步：T450（全层重标）挂本卡的 `--hp-trial --target-turns=N` 跑 1～36 层；动手前先看「没核」第 1、2 条与「要 Kyo 定」第 2 条。
