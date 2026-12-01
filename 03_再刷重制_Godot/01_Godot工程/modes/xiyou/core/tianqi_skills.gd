@@ -82,8 +82,8 @@ static func data() -> Dictionary:
 			return {}
 		XTextFix.expand_actor_refs(parsed)  # T568：{角色号} → actor_names.json 的名字；只在首次读表时做一次
 		_data = parsed
-		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644"]:  # T191：D200（小数系数全表取整）叠在 D189 之后；T192：D198（偏弱超强者调高）再叠在后面；T204：D208（宿傩终式按段）、D209（超强者按名次重排）；T496：D287（三档收拢）；T644：K-D 四处改型最后，各自开关
-			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644}[key]:
+		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643"]:  # T191：D200 叠在 D189 之后；T192：D198；T204：D208、D209；T496：D287；T644：K-D 四处改型；T643：K-C 13 人落表，各自开关
+			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644, "T643": XTianqiBase.TUNE_T643}[key]:
 				continue
 			var tune: Dictionary = _data.get("tune", {}).get(key, {})
 			for sec in ["skills", "actors", "gear"]:  # gear：T209＋D213 改百谷生卡面

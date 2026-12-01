@@ -83,6 +83,7 @@
   "XTianqiSkills.boss_add": "0",
   "XTianqiSkills.dot_value": "0.0",
   "XTianqiSkills.formula": "0.0",
+  "XTianqiSkills.hit_weight": "1.0",
   "XTianqiSect.drop_rows": "rows",
   "XTianqiSect.enemy_rec": "{}",
   "XTianqiSect.has_enemy": "false",

@@ -156,6 +156,9 @@ func _ready() -> void:
 		elif arg == "--no-d287":  # T496：关掉 D287 收拢覆盖层（改前对照）；k_calibrate 也会读到同一开关
 			XTianqiBase.TUNE_D287 = false
 			XTianqiSkills.reload_table()
+		elif arg == "--no-t643":  # T643：关掉 K-C 13 人落表覆盖层（改前对照）
+			XTianqiBase.TUNE_T643 = false
+			XTianqiSkills.reload_table()
 	if book_build not in ["normal", "empty", "balanced", "extreme", LIANYU, ZHENGDAO]:
 		push_error("未知量数配法：" + book_build)
 		get_tree().quit(2)
@@ -591,6 +594,12 @@ func _sample_lianyu(snapshot: Dictionary, id: int, sk: Dictionary, sample_seed: 
 				a.add_state(2592)  # 米拉黑龙技要黑龙形态（XMira：重制以状态 2592 代替）
 			if XSukuna.own(a) and XSukuna.PRIMARY.has(int(sk.get("id", 0))):
 				XSukuna._layers(logic, e, 3)
+			var pr = XTianqiSkills.spec(int(sk.get("id", 0))).get("prep")
+			if pr is Dictionary and int(pr.get("state", 0)) > 0:  # T643（适配 T644 prep）：强制量条件全中时置已准备状态（如 10151 黑日焚界）
+				var st_id := int(pr.state)
+				if not a.state_ids.has(st_id):
+					a.add_state(st_id)
+				a.set_meta(XTianqiSkills.PREP_META + str(int(sk.get("id", 0))), logic.turn - 1)
 			if act_tail and module_tail and module_prime and cond_full:
 				_prime_module(a, e)
 		var facs := _cond_facs(a, e, sk) if forced and _prime_forced and cond_full else {}
