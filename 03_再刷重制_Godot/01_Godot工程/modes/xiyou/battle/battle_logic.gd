@@ -1509,6 +1509,7 @@ func act(u: XBattler, skill, target) -> Array:
 	XYomiJingliu.queue_extra(self, u)  # 镜流 queueJingliu（原 endAction 之后）：追加行动插队
 	XGojo.queue_again(self, u)  # 天启篇五条悟六眼：再动插队
 	logs.append_array(XTianqiFukong.flush_counters(self))  # T647：保底结算非标准行动（如骑士合成技）触发的赫耀之翼反击
+	logs.append_array(XTianqiMiemiezi.flush(self))  # T650 R1（P2-5）：非标准行动（started＝false）里攒下的剥落反击、生态霸主解控反击也保底结算
 	XTianqiFukong.queue_again(self, u)  # 天启篇芙空／咩咩子（T647）：再动插队（走 XTianqiLedger.take_extra ≤1）
 	logs.append_array(XTianqiQiyinEffects.end_action(self, u, skill))  # 天启篇七印装备：击倒再动、连斩、横扫、再射、放两次、补刀
 	XTianqiWeakAffix.push_kind(self, XTianqiWeakAffix.RECAST)

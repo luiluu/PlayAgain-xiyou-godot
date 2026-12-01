@@ -137,7 +137,6 @@ static var _cast := {}             # 本次主动施放帧：{user, id, hits: Ar
 static var _derived := {}          # 派生结算参数：{coef, ignore, kind}
 static var _in_derived := false
 static var _pending := []          # 待结算的派生：[{kind, user, target}]
-static var _bleeding := false
 static var _logic = null          # 本场战斗（开战记、战末清）
 
 
@@ -396,13 +395,16 @@ static func state_rec(id: int, base_table: Array) -> Dictionary:
 		r.iconIndex = 881
 		if n > 0:
 			r.traits = [{"code": XBattler.TRAIT_XPARAM, "dataId": 2, "value": DIAMOND_CRI * n}]
-		desc = "金刚棘%d层：暴击率+%d%%、暴击伤害+%d%%；不论几层都无视25%%防御，出手必附裂伤。" % [n, roundi(DIAMOND_CRI * n * 100), roundi(DIAMOND_CDMG * n * 100)]
+		if n > 0:
+			desc = "金刚棘%d层：暴击率+%d%%、暴击伤害+%d%%；不论几层都无视25%%防御，出手必附裂伤。" % [n, roundi(DIAMOND_CRI * n * 100), roundi(DIAMOND_CDMG * n * 100)]
+		else:
+			desc = "金刚棘0层：当前无暴击加成；仍无视25%防御，出手必附裂伤。"
 	elif id >= ST_LACER_1 and id < ST_LACER_1 + LACER_MAX:
 		var n := id - ST_LACER_1 + 1
 		r.name = "裂伤·" + CN_NUM[n]
 		r.iconIndex = 706  # 独立编号与图标，不和宿傩「裂伤」（状态 2637、它自己的图标）共用（5.3 挂点 8）；图标暂借，美术另单
 		buff_type = "流血"
-		desc = "咩咩子挂的裂伤%d层：最多5层，持续3回合；目标行动前每层受咩咩子攻击力80%%物理伤害，可暴击。" % n
+		desc = "裂伤（咩咩子，%d/5层）：持续3回合；行动前每层受咩咩子攻击力80%%物理伤害，可暴击。" % n
 	r.note = "<BuffType:%s>\n<StateNote>%s</StateNote>" % [buff_type, desc]
 	r.meta = XTianqiSkills.parse_meta(r.note)
 	r.erase("yep")
@@ -415,8 +417,8 @@ static func skill_specs() -> Dictionary:
 		return {}
 	return {
 		SK_THORN: ["飞刺", true, 1, 1, 1, 0, 0, 64, 1, ["目标：敌方单体", "伤害：物理，按触发它的招的系数"]],
-		SK_BLEED: ["裂伤", true, 1, 1, 1, 0, 0, 706, 0, ["目标：敌方单体", "伤害：物理，每层裂伤咩咩子攻击×0.8"]],
-		SK_DETONATE: ["裂伤·引爆", true, 1, 1, 1, 0, 0, 706, 120, ["目标：敌方单体", "伤害：物理，引爆的每层咩咩子攻击×0.8"]],
+		SK_BLEED: ["裂伤", true, 1, 0, 1, 0, 0, 706, 0, ["目标：敌方单体", "伤害：物理，每层裂伤咩咩子攻击×0.8"]],
+		SK_DETONATE: ["裂伤·引爆", true, 1, 0, 1, 0, 0, 706, 120, ["目标：敌方单体", "伤害：物理，引爆的每层咩咩子攻击×0.8"]],
 	}
 
 
@@ -530,9 +532,14 @@ static func damage_ops(item: Dictionary, a, b) -> Array:
 	return ops
 
 
+## 噬龙威压：敌人身上有能力值增益（buffs），或带正面状态（同 xinmo_traits.steal_safe_state 的认法：BossStatus 归 Buff 且有图标）
 static func _has_buff(b) -> bool:
 	for v in b.buffs:
 		if int(v) > 0:
+			return true
+	for sid in b.state_ids:
+		var st := XDB.rec("States", int(sid))
+		if not st.is_empty() and XBossStatus.kind_of(st) == "Buff" and int(st.get("iconIndex", 0)) > 0:
 			return true
 	return false
 
@@ -546,7 +553,6 @@ static func start_battle(logic) -> void:
 	_derived = {}
 	_in_derived = false
 	_pending.clear()
-	_bleeding = false
 	_logic = null
 	if logic == null or not _on(logic.state):
 		return
@@ -581,7 +587,6 @@ static func end_battle(logic) -> void:
 	_derived = {}
 	_in_derived = false
 	_pending.clear()
-	_bleeding = false
 	_logic = null
 
 
@@ -658,9 +663,7 @@ static func before_action(logic, u) -> Array:
 	var mm = _owner(logic)
 	if mm == null:
 		return logs
-	_bleeding = true
 	logs.append_array(_derived_hit(logic, mm, u, LACER_COEF * float(n), "bleed"))
-	_bleeding = false
 	logs.append_array(flush(logic))
 	return logs
 
@@ -717,6 +720,9 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 		return
 	var hit := not bool(r.get("missed", false)) and not bool(r.get("evaded", false))
 	var id := int(skill.get("id", 0))
+	# 咩咩子主招的第一个目标（未命中也记，溅射池要排除它）
+	if own(u) and not t.is_actor() and not _in_derived and not _cast.is_empty() and is_same(_cast.get("user"), u) and not _cast.has("main"):
+		_cast.main = t
 	# 咩咩子打敌人
 	if own(u) and not t.is_actor() and hit:
 		var kind := str(_derived.get("kind", "")) if _in_derived else "cast"
@@ -743,10 +749,9 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 		var d := temp(t)
 		var turn := int(logic.turn)
 		if not is_king(t):
-			if int(d.hit_turn) != turn and not bool(d.get("cracked_now", false)):
+			if int(d.hit_turn) != turn:
 				d.hit_turn = turn
 				gain_spikes(logic, t, 1)
-			d.erase("cracked_now")
 		elif knows(t, MM_KING_COUNTER):
 			if int(d.counters_turn) != turn:
 				d.counters_turn = turn
@@ -779,7 +784,7 @@ static func hp_damage(logic, u, t, value: float) -> float:
 	var d := temp(t)
 	if is_black(t) and value > float(t.mhp) * CRACK_RATE and (u == null or not u.is_actor()):
 		set_spikes(logic, t, SPIKE_MAX - 1)
-		d.cracked_now = true
+		d.hit_turn = int(logic.turn)  # 碎层这一下占掉本回合的受击长刺（多段招后几段、致死保命后都不会再长回黑刺把软化顶掉）
 		enter_soft(logic, t)
 	if knows(t, MM_KING_APEX) and not bool(d.apex_used):
 		if XTianqiQiyinEffects.doom_kill or XTianqiDeathAlien.breaks_saves(logic):
@@ -811,8 +816,10 @@ static func finish(logic, u, skill) -> Array:
 
 static func _finish_cast(logic, u, id: int) -> Array:
 	var logs := []
-	var hits: Array = _cast.hits
-	var main = hits[0] if not hits.is_empty() else null
+	var cast_hits: Array = (_cast.hits as Array).duplicate()  # 主招本身打到的（溅射、飞射之前）
+	var main = _cast.get("main")  # 主招第一个目标（命中与否都记；闪避时溅射也不落到它身上）
+	var main_hit: bool = main != null and cast_hits.has(main)
+	var hits: Array = cast_hits
 	var king := is_king(u)
 	match id:
 		MM_FLYING_SPIKE, MM_KING_SPIKE:
@@ -823,7 +830,7 @@ static func _finish_cast(logic, u, id: int) -> Array:
 				if not u.state_ids.has(ST_FIELD):
 					logic._state_add(u, ST_FIELD)
 		MM_BRUTAL_CHARGE, MM_KING_CHARGE:
-			if main != null and main.is_alive():
+			if main_hit and main.is_alive():
 				logic._state_add(main, ST_ARMOR_BREAK)
 				if id == MM_KING_CHARGE or bool(_cast.get("black", false)):
 					logic._state_add(main, STUN_STATE)
@@ -852,7 +859,7 @@ static func _finish_cast(logic, u, id: int) -> Array:
 			else:
 				add_lacer(logic, e, 1)
 	# 引爆：冲撞爆目标 2 层，奥义爆全场
-	if id == MM_KING_CHARGE and main != null and main.is_alive():
+	if id == MM_KING_CHARGE and main_hit and main.is_alive():
 		logs.append_array(_detonate(logic, u, main, 2))
 	elif id == MM_KING_DIVE:
 		var total := 0
@@ -866,10 +873,10 @@ static func _finish_cast(logic, u, id: int) -> Array:
 	if not king:
 		match id:
 			MM_FLYING_SPIKE:
-				if not hits.is_empty():
-					gain_spikes(logic, u, 2)  # 命中 +1，再「额外 +1」
+				if main_hit:
+					gain_spikes(logic, u, 2)  # 主目标命中 +1，再「额外 +1」（只打中溅射不算）
 			MM_BRUTAL_CHARGE:
-				if not hits.is_empty():
+				if main_hit:
 					gain_spikes(logic, u, 1)
 			MM_DRAGON_ROAR:
 				set_spikes(logic, u, SPIKE_MAX)
@@ -887,7 +894,7 @@ static func _finish_cast(logic, u, id: int) -> Array:
 				set_diamond(logic, u, diamond(u) - SLASH_STRIP)  # 先算完伤害暴击再扣；放出去就扣
 			MM_KING_NEEDLES:
 				set_diamond(logic, u, diamond(u) - NEEDLES_STRIP)
-				if main != null and main.is_alive() and float(main.hp) <= float(main.mhp) * 0.5:
+				if main_hit and main.is_alive() and float(main.hp) <= float(main.mhp) * 0.5:
 					XTianqiFukong.queue_extra(logic, u, "miemiezi.needles")
 	logs.append_array(flush(logic))
 	return logs
@@ -897,8 +904,10 @@ static func _detonate(logic, u, e, n: int) -> Array:
 	n = mini(n, lacer(e))
 	if n <= 0 or not e.is_alive():
 		return []
-	set_lacer(logic, e, lacer(e) - n)
-	return _derived_hit(logic, u, e, LACER_COEF * float(n), "detonate")
+	var logs := _derived_hit(logic, u, e, LACER_COEF * float(n), "detonate")  # 设定 1.4／4.2：先结算再移除（这一下的嗜血狂战按引爆前层数算）
+	if _lacer.has(e):
+		set_lacer(logic, e, lacer(e) - n)
+	return logs
 
 
 ## 结算待办的派生：剥落反击、噬龙狂热追击、生态霸主反击（每条一次出手，各自必附 1 层裂伤；追击、反击不长刺）
@@ -932,11 +941,11 @@ static func flush(logic) -> Array:
 				var foes: Array = logic.alive(logic.enemies)
 				if foes.is_empty():
 					continue
-				logs.append(_text("%s陷入噬龙狂热，追击！" % mm.display_name()))
+				logs.append(_text("%s陷入噬龙狂热，顺势追击！" % mm.display_name()))
 				logs.append_array(_chase(logic, mm, sid, foes[0]))
 			"apex":
 				XTianqiFukong._cleanse_negative_states(logic, mm)
-				logs.append(_text("%s生态霸主觉醒，保留1点生命！" % mm.display_name()))
+				logs.append(_text("%s触发生态霸主，保留1点生命！" % mm.display_name()))
 				var tgt2 = p.target
 				if tgt2 != null and tgt2.is_alive():
 					logs.append_array(_chase(logic, mm, MM_KING_SPIKE, tgt2))

@@ -87,6 +87,7 @@ func _run() -> void:
 	_test_king_roar_control()
 	_test_king_counter_apex()
 	_test_save_field_and_xiyou_guard()
+	_test_r1_fixes()
 
 	XTianqiPlaceholders.unlock_override = {}
 	XTianqiFukong.ENABLED = true
@@ -446,3 +447,110 @@ func _test_save_field_and_xiyou_guard() -> void:
 	XTianqiMiemiezi.ENABLED = true
 	check("switch_on", not XDB.rec("States", XTianqiMiemiezi.ST_WHITE_1).is_empty() and not XDB.rec("Skills", XTianqiMiemiezi.SK_THORN).is_empty())
 	XState.current = tq
+
+
+# ---- 6. R1（小A Neon 核查 P2×6、P3、文字）回归 ----
+
+func _find_buff_state() -> int:
+	var states: Array = XDB.table("States")
+	for i in range(2, states.size()):
+		var st = states[i]
+		if st is Dictionary and str(st.get("name", "")) != "" and int(st.get("restriction", 0)) == 0 \
+				and XBossStatus.kind_of(st) == "Buff" and int(st.get("iconIndex", 0)) > 0 and (st.get("traits", []) as Array).is_empty():
+			return i
+	return 0
+
+
+func _test_r1_fixes() -> void:
+	var M := XTianqiMiemiezi
+	# P2-1：流血、引爆必中（hitType 0），仍是物理伤害
+	var sb := XDB.rec("Skills", M.SK_BLEED)
+	var sd := XDB.rec("Skills", M.SK_DETONATE)
+	check("r1_p2_1_bleed_certain_hit", int(sb.get("hitType", -1)) == 0 and int(sd.get("hitType", -1)) == 0
+			and int(sb.damage.type) == 1 and int(sd.damage.type) == 1, [sb.get("hitType"), sd.get("hitType")])
+
+	# P2-2：引爆先结算再移层——嗜血狂战按引爆前的层数吸血
+	var r := _king_logic(60)
+	var s: XState = r[0]
+	var logic: XBattleLogic = r[1]
+	var mmb = r[2]
+	var e = logic.enemies[0]
+	for x in logic.enemies:
+		M.set_lacer(logic, x, 0)
+	M.set_lacer(logic, e, 5)
+	mmb.hp = 1
+	var dl := M._detonate(logic, mmb, e, 5)
+	check("r1_p2_2_detonate_settle_then_remove", _hits(dl, mmb, M.SK_DETONATE).size() == 1 and M.lacer(e) == 0 and float(mmb.hp) > 1.0,
+			[M.lacer(e), mmb.hp])
+	# 文字：裂伤、金刚棘 0 层
+	check("r1_text_lacer", str(XDB.rec("States", M.ST_LACER_1 + 2).get("note", "")).contains("裂伤（咩咩子，3/5层）：持续3回合；行动前每层受咩咩子攻击力80%物理伤害，可暴击。</StateNote>"),
+			XDB.rec("States", M.ST_LACER_1 + 2).get("note"))
+	check("r1_text_diamond0", str(XDB.rec("States", M.ST_DIAMOND_0).get("note", "")).contains("金刚棘0层：当前无暴击加成；仍无视25%防御，出手必附裂伤。</StateNote>"),
+			XDB.rec("States", M.ST_DIAMOND_0).get("note"))
+
+	# P2-5：非标准行动（敌人没有行动，started＝false）也保底结算生态霸主免死后的解控与反击
+	mmb.hp = 100
+	var stun_id := _find_state_by_restriction(4, 4)
+	logic._state_add(mmb, stun_id)
+	var v := M.hp_damage(logic, e, mmb, 999999.0)
+	var la := logic.act(e, null, null)
+	var apex_txt := la.any(func(l): return str(l.get("text", "")) == "%s触发生态霸主，保留1点生命！" % mmb.display_name())
+	check("r1_p2_5_apex_flush_nonstandard", is_equal_approx(v, 99.0) and apex_txt and not mmb.state_ids.has(stun_id)
+			and M._pending.is_empty() and _hits(la, mmb, M.MM_KING_SPIKE).size() >= 1, [v, apex_txt, mmb.state_ids])
+	logic.end_battle()
+	M.set_king(false, s)
+
+	# P2-3：噬龙威压认敌方正面状态
+	var s2 := _new_tianqi_state()
+	M.set_king(false, s2)
+	s2.actor(182).change_level(40)
+	var lg := _make_logic(s2, [182], 2)
+	_make_tanky(lg)
+	var m2 = lg.actors[0]
+	var e2 = lg.enemies[0]
+	M.set_spikes(lg, m2, 1)
+	var buff_id := _find_buff_state()
+	var before := M._has_buff(e2)
+	if buff_id > 0:
+		lg._state_add(e2, buff_id)
+	var ign := 1.0
+	for o in M.damage_ops(_sk(M.MM_FLYING_SPIKE), m2, e2):
+		if str(o.field) == "physicalDefenseRate":
+			ign *= float(o.value)
+	check("r1_p2_3_pressure_buff_state", buff_id > 0 and not before and e2.state_ids.has(buff_id) and M._has_buff(e2)
+			and is_equal_approx(ign, 1.0 - M.PRESSURE_IGNORE_DEF), [buff_id, before, e2.state_ids, ign])
+	e2.remove_state(buff_id)
+
+	# P2-4：主目标闪避——溅射不落到原主目标，也不给 +2 棘刺
+	M.set_spikes(lg, m2, 1)
+	M.begin(lg, m2, _sk(M.MM_FLYING_SPIKE))
+	M._cast.main = e2
+	var fl := M._finish_cast(lg, m2, M.MM_FLYING_SPIKE)
+	var splash_on_main := _hits(fl, m2, M.SK_THORN).any(func(l): return is_same(l.get("target"), e2))
+	check("r1_p2_4_evaded_main_no_splash_no_spike", not splash_on_main and M.spikes(m2) == 1
+			and _hits(fl, m2, M.SK_THORN).size() == mini(M.SPLASH_COUNT, lg.alive(lg.enemies).size() - 1),
+			[splash_on_main, M.spikes(m2), _hits(fl, m2, M.SK_THORN).size()])
+	M._cast = {}
+
+	# P2-6：黑刺被敌人多段招打碎——第 2 段不长回黑刺、不顶掉软化；不留 cracked_now 标记
+	M.set_spikes(lg, m2, 5)
+	var atk: Dictionary = e2.attack_skill()
+	M.hp_damage(lg, e2, m2, float(m2.mhp) * 0.31)
+	M.after_apply(lg, e2, atk, m2, {"hp": 1.0})
+	M.after_apply(lg, e2, atk, m2, {"hp": 1.0})
+	check("r1_p2_6_crack_multi_hit_keeps_soft", M.spikes(m2) == 4 and M.is_soft(m2) and not M.temp(m2).has("cracked_now"),
+			[M.spikes(m2), m2.state_ids, M.temp(m2)])
+	# 下一回合受击照常长刺（长回黑刺、软化结束）
+	lg.turn = int(lg.turn) + 1
+	M.after_apply(lg, e2, atk, m2, {"hp": 1.0})
+	check("r1_p2_6_next_turn_regrow", M.spikes(m2) == 5 and not M.is_soft(m2), [M.spikes(m2), m2.state_ids])
+
+	# 文字：噬龙狂热追击
+	var e3: XBattler = lg.enemies[lg.enemies.size() - 1]
+	e3.hp = 1
+	M.temp(m2).frenzy_turn = -1
+	var fz := lg.act(m2, _sk(M.MM_FLYING_SPIKE), e3)
+	check("r1_text_frenzy", fz.any(func(l): return str(l.get("text", "")) == "%s陷入噬龙狂热，顺势追击！" % m2.display_name()))
+	# P3：_bleeding 去掉
+	check("r1_p3_no_bleeding_var", not FileAccess.get_file_as_string("res://modes/xiyou/core/tianqi_miemiezi.gd").contains("_bleeding"))
+	lg.end_battle()
