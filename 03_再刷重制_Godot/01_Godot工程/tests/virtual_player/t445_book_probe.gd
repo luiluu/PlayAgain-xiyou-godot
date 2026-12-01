@@ -361,9 +361,8 @@ func _cond_fac(a, e, sid: int, fixed_states: Array = []) -> float:
 	var id := int(a.actor_id)
 	var sk := XDB.rec("Skills", sid)
 	var cap := XTianqiBase.single_hit_cap(a)
-	var full := eff_full(id, sid, a, e, fixed_states) * _always_reduce(a, e, d, id, sid)  # R4：合法配装＋同一状态联合取最大（k_calibrate eff_full）
-	if cap > 0.0:
-		full = minf(full, cap * XTianqiSkills.cap_hits(d, sk))
+	var ar := _always_reduce_pair(a, e, d, id, sid)
+	var full := eff_full_capped(id, sid, cap * XTianqiSkills.cap_hits(d, sk) if cap > 0.0 else 0.0, a, e, fixed_states, float(ar[0]), float(ar[1]))  # R4：合法配装＋同一状态联合取最大；T641：伤池不进单段封顶
 	var now := XTianqiSkills.hit_weight(d) * _coef_now(a, e, d, sid)
 	XTianqiSkills._cur_skill = prev
 	if now <= 0.0:

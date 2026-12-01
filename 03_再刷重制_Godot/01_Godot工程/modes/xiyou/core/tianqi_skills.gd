@@ -50,6 +50,9 @@ static var ACTOR_TRAITS_STRIP := true
 static var YEP_RECOMPUTE := true
 ## T451（T449 核 P2-1）：修通 skill_rework.json 6 装备（armor:4995/4519、weapon:2023/1698~1700）＋2 状态（state:173/2733）的 note_add passiveELUP 读取；false＝回退
 static var PASSIVE_ELUP_EXT := true
+## T641（T628 K-A，Kyo 12-01 事项 125 第 2 件）：单段有效系数 eff 只乘技能行 conds 与带 skills 过滤、点到本招的角色行 conds；
+## 不带 skills 过滤的角色行 conds 是伤池，只乘伤害 v、不乘 eff。false＝回退到旧耦合口径
+static var CAP_DECOUPLE_POOL := true
 static var _again: Dictionary = {}  # again_sources：读再释放的改写技能号（int）／装备键 → true（空表＝还没建）
 static var _passive_elup: Dictionary = {}  # passive_elup_sources：note_add 写了 passiveELUP 的装备键／"state:号" → true
 static var _elem_name_ids: Dictionary = {}  # 元素名（大写）→ 元素号（parse_yep 用）
@@ -1114,7 +1117,8 @@ static func _formula(a, b, item: Dictionary, sp_override: Dictionary = {}) -> fl
 		for c in data().get("actors", {}).get(str(int(a.actor_id)), {}).get("conds", []):
 			var m2 := _cond(c, a, b)
 			v *= m2
-			eff *= m2
+			if not CAP_DECOUPLE_POOL or c.has("skills"):  # T641（T628 K-A）：伤池（无 skills 过滤）只乘伤害 v、不乘 eff
+				eff *= m2
 	var hits_cap := cap_hits(d, item)
 	if hit_cap > 0.0 and eff > hit_cap * hits_cap:  # T192：卡上写合计、模块再按段分的（cap_hits），按每段封；T502 R2：屠苏分段技按实际段数封
 		v *= hit_cap * hits_cap / eff  # 卡面系数×条件全中后超过上限：压回上限（数据校验已按上限拆段，这里只兜底）

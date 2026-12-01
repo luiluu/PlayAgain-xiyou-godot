@@ -381,6 +381,7 @@ func _xiyou() -> void:
 	_check("xiyou.k", XTianqiBase.k_for(a) == 1.0 and XTianqiBase.gaze_row().is_empty())
 	_check("xiyou.abs", XTianqiBase.abs_value("item_fixed_heal", 1, 500.0, a, "mhp") == 500.0)
 	_check("xiyou.cards", not XTianqiSkills.cards_on())
+	_check("xiyou.hit_cap_super", XTianqiBase.single_hit_cap(s.actor(167)) == 0.0 and XTianqiBase.single_hit_cap(a) == 0.0)
 	XTianqiBase.PHASE4 = false
 
 
@@ -612,6 +613,172 @@ func _hit_cap() -> void:
 	row.coef = keep
 	# 权重口径：寒锋（物攻 1.8＋敏捷 1.8，T191 取整成 2＋2）权重 4，和数据校验同口径
 	_check("cap.weight", is_equal_approx(XTianqiSkills.hit_weight(XTianqiSkills.data().skills["3645"].damage), 4.0) and is_equal_approx(XTianqiSkills.hit_weight({"stats": {"atk": 1, "mhp": 0.007}}), 1.175))
+	_hit_cap_t641()
+
+
+## T641（T628 K-A，Kyo 12-01 事项 125 第 1、2 件）：
+## 1) 超强者 single_hit_cap 含档 11（游戏表 11÷2.5＝4.4），弱者 8／强者 11 不变，关 CAP_SUPER_INCL_TIER 回 11；
+## 2) 伤池（角色行无 skills 过滤的 conds）只乘伤害 v、不乘单段 eff：渡鸦／流萤／三笠单段不再被伤池截断；
+## 3) 带 skills 过滤的角色行 conds（米拉鳞甲护身、钟离岩者）仍计入单段 eff 并受上限约束；
+## 4) 弱者、强者全部伤害招逐位不变（精确 ==）。
+func _hit_cap_t641() -> void:
+	XTianqiBase.PHASE4 = true
+	XTianqiBase.CAP_SUPER_INCL_TIER = true
+	XTianqiSkills.CAP_DECOUPLE_POOL = true
+	XTianqiSkills.reload_table()
+	var s := XTianqi.start_new_game(3, "jiusi", [167, 179, 95, 168])
+	XTianqi.take_pending()
+	for id in [167, 179, 95, 168, 107, 1, 2, 39, 102, 151, 162]:
+		XTianqi._joining = true
+		if not s.party.has(id):
+			s.add_actor(id)
+		XTianqi._joining = false
+		var act: XActor = s.actor(id)
+		act.change_level(99)
+		act.param_mark_dirty()
+		act.recover_all()
+	s.map_id = 4
+	XState.current = s
+	var lg := XBattleLogic.new()
+	lg.setup(2, s)
+	var foe: XBattler = lg.enemies[0]
+	var rules: Dictionary = XTianqiSkills.data().get("rules", {})
+	var cap44 := 11.0 / 2.5
+	# (1) 含档单段上限与回退
+	var raven: XActor = s.actor(167)
+	var cap_on := XTianqiBase.single_hit_cap(raven)
+	XTianqiBase.CAP_SUPER_INCL_TIER = false
+	var cap_off := XTianqiBase.single_hit_cap(raven)
+	XTianqiBase.CAP_SUPER_INCL_TIER = true
+	_check("t641.super_cap_incl",
+		is_equal_approx(cap_on, cap44) and is_equal_approx(cap_off, 11.0)
+		and is_equal_approx(XTianqiBase.single_hit_cap(s.actor(1)), 11.0)
+		and is_equal_approx(XTianqiBase.single_hit_cap(s.actor(39)), 8.0)
+		and rules.get("single_hit_cap_incl_tier") == ["超强者"]
+		and int(rules.get("super_coef_bands", {}).get("single_hit_max", 0)) == 11,
+		[cap_on, cap_off, rules.get("single_hit_cap_incl_tier")])
+	# (2a) 渡鸦 10122 渡魂鸦啄（coef=4，伤池 神话×1.2 × 灵魂满×1.3 = ×1.56）：解耦后 eff=4.0≤4.4 不被截，旧耦合 eff=6.24 被截成 4.4
+	raven.learn_skill(10131)
+	s.raven["soul"] = XRaven.REQUIRE[5]
+	s.raven["myth"] = 3
+	var sk_rv := XDB.rec("Skills", 10122)
+	var rv_new := XTianqiSkills.formula(raven, foe, sk_rv)
+	var rv_want := raven.mat * 4.0 * 1.2 * 1.3
+	XTianqiSkills.CAP_DECOUPLE_POOL = false
+	var rv_old := XTianqiSkills.formula(raven, foe, sk_rv)
+	XTianqiSkills.CAP_DECOUPLE_POOL = true
+	_check("t641.raven_unclamped",
+		is_equal_approx(rv_new, rv_want) and is_equal_approx(rv_old, raven.mat * cap44) and rv_new > rv_old * 1.4,
+		[rv_new, rv_want, rv_old, raven.mat * cap44])
+	# (2b) 流萤 10622 天火轰击（伤池 ×1.3×1.05^3 = ×1.5049125）：实表不被截；按单段纸面 10（coef=4, cap_hits=1）验证解耦后不被截、旧耦合被截
+	var ly: XActor = s.actor(179)
+	for sid in [10626, 10628, 10629, 10631]:
+		ly.learn_skill(sid)
+	var ly_pool := 1.3 * 1.05 * 1.05 * 1.05
+	var sk_ly := XDB.rec("Skills", 10622)
+	var d_ly: Dictionary = XTianqiSkills.data().skills["10622"].damage
+	var keep_ly_c = d_ly.get("coef")
+	var keep_ly_ch = d_ly.get("cap_hits")
+	var ly_real := XTianqiSkills.formula(ly, foe, sk_ly)
+	d_ly["coef"] = 4.0
+	d_ly["cap_hits"] = 1
+	var ly_new := XTianqiSkills.formula(ly, foe, sk_ly)
+	var ly_want := ly.atk * 4.0 * ly_pool
+	XTianqiSkills.CAP_DECOUPLE_POOL = false
+	var ly_old := XTianqiSkills.formula(ly, foe, sk_ly)
+	XTianqiSkills.CAP_DECOUPLE_POOL = true
+	d_ly["coef"] = keep_ly_c
+	d_ly["cap_hits"] = keep_ly_ch
+	_check("t641.liuying_unclamped",
+		is_equal_approx(ly_real, ly.atk * float(keep_ly_c) * ly_pool)
+		and is_equal_approx(ly_new, ly_want) and is_equal_approx(ly_old, ly.atk * cap44) and ly_new > ly_old * 1.3,
+		[ly_real, ly_new, ly_want, ly_old, ly.atk * cap44])
+	# (2c) 三笠 10730 雷枪（伤池 锻炼满×1.3 × 残血觉醒×1.1 = ×1.43）：实表 coef=3 不被截；按单段纸面 10（coef=4）验证解耦后不被截、旧耦合被截
+	var mk: XActor = s.actor(95)
+	mk.learn_skill(8115)
+	s.set_variable(1490, 10)
+	mk.hp = 1.0
+	var mk_pool := 1.3 * 1.1
+	var sk_mk := XDB.rec("Skills", 10730)
+	var d_mk: Dictionary = XTianqiSkills.data().skills["10730"].damage
+	var keep_mk_c = d_mk.get("coef")
+	var mk_real := XTianqiSkills.formula(mk, foe, sk_mk)
+	d_mk["coef"] = 4.0
+	var mk_new := XTianqiSkills.formula(mk, foe, sk_mk)
+	var mk_want := mk.atk * 4.0 * mk_pool
+	XTianqiSkills.CAP_DECOUPLE_POOL = false
+	var mk_old := XTianqiSkills.formula(mk, foe, sk_mk)
+	XTianqiSkills.CAP_DECOUPLE_POOL = true
+	d_mk["coef"] = keep_mk_c
+	_check("t641.mikasa_unclamped",
+		is_equal_approx(mk_real, mk.atk * float(keep_mk_c) * mk_pool)
+		and is_equal_approx(mk_new, mk_want) and is_equal_approx(mk_old, mk.atk * cap44) and mk_new > mk_old * 1.25,
+		[mk_real, mk_new, mk_want, mk_old, mk.atk * cap44])
+	# (3) 带 skills 过滤的角色行 conds 仍进单段 eff（米拉 10140 鳞甲护身 ×1.3 → 4.68 压到 4.4；钟离 5670 岩者 ×1.2 → 4.8 压到 4.4）
+	var mira: XActor = s.actor(168)
+	mira.learn_skill(10144)
+	var sk_mira := XDB.rec("Skills", 10140)
+	var d_mira: Dictionary = XTianqiSkills.data().skills["10140"].damage
+	var mira_base := 0.0
+	for k in d_mira.get("stats", {"atk": 1}):
+		mira_base += float(d_mira.stats[k]) * float(mira.param(XTianqiSkills.STATS.find(str(k))))
+	var mira_got := XTianqiSkills.formula(mira, foe, sk_mira)
+	var mira_cap := mira_base * cap44 / XTianqiSkills.hit_weight(d_mira)
+	var zl: XActor = s.actor(107)
+	zl.learn_skill(5675)
+	var sk_zl := XDB.rec("Skills", 5670)
+	var d_zl: Dictionary = XTianqiSkills.data().skills["5670"].damage
+	var keep_zl_c = d_zl.get("coef")
+	var keep_zl_conds = d_zl.get("conds")
+	d_zl["coef"] = 4.0
+	d_zl["conds"] = []
+	var zl_base := 0.0
+	for k in d_zl.get("stats", {"atk": 1}):
+		zl_base += float(d_zl.stats[k]) * float(zl.param(XTianqiSkills.STATS.find(str(k))))
+	var zl_got := XTianqiSkills.formula(zl, foe, sk_zl)
+	var zl_cap := zl_base * cap44 / XTianqiSkills.hit_weight(d_zl)
+	d_zl["coef"] = keep_zl_c
+	if keep_zl_conds != null:
+		d_zl["conds"] = keep_zl_conds
+	else:
+		d_zl.erase("conds")
+	_check("t641.skills_filtered_still_capped",
+		is_equal_approx(mira_got, mira_cap) and is_equal_approx(zl_got, zl_cap),
+		[mira_got, mira_cap, zl_got, zl_cap])
+	# (4) 弱者、强者逐位不变（带无 skills 过滤角色 conds 的全员在条件激活状态下逐招比对精确 ==）
+	s.actor(2).learn_skill(3792)
+	foe.add_state(7)
+	s.actor(39).learn_skill(4912)
+	s.actor(151).learn_skill(9979)
+	s.actor(162).learn_skill(10457)
+	s.actor(162).hp = 1.0
+	var ws_ids := [1, 2, 39, 102, 151, 162]
+	var ws_checked := 0
+	var ws_diff := []
+	for sid_s in XTianqiSkills.data().get("skills", {}):
+		if not str(sid_s).is_valid_int():
+			continue
+		var sp: Dictionary = XTianqiSkills.data().skills[sid_s]
+		if not sp.has("damage") or sp.damage.has("flat"):
+			continue
+		var aid := int(sp.get("actor", -1))
+		if not ws_ids.has(aid):
+			continue
+		var sk_w := XDB.rec("Skills", int(sid_s))
+		if sk_w.is_empty():
+			continue
+		var act_w: XActor = s.actor(aid)
+		var v_new := XTianqiSkills.formula(act_w, foe, sk_w)
+		XTianqiSkills.CAP_DECOUPLE_POOL = false
+		XTianqiBase.CAP_SUPER_INCL_TIER = false
+		var v_old := XTianqiSkills.formula(act_w, foe, sk_w)
+		XTianqiSkills.CAP_DECOUPLE_POOL = true
+		XTianqiBase.CAP_SUPER_INCL_TIER = true
+		ws_checked += 1
+		if v_new != v_old:
+			ws_diff.append([aid, int(sid_s), v_new, v_old])
+	_check("t641.weak_strong_bitwise_same", ws_checked >= 20 and ws_diff.is_empty(), [ws_checked, ws_diff])
+	XTianqiBase.PHASE4 = false
 
 
 ## 端到端：每一处结算点开、关各断一次（只改测试里的临时数据，结束复原）

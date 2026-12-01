@@ -2649,7 +2649,7 @@ def tier_of(rework: dict, actor) -> str:
 
 
 def single_hit_effective(rework: dict, sid: str, row: dict) -> float:
-    """单段有效系数 ＝ 卡上的系数 × Σ属性权重 × 这一段能同时成立的全部条件倍率（技能自己的 conds＋角色行里点到这个技能的 conds）÷ cap_hits（T192）。"""
+    """单段有效系数 ＝ 卡上的系数 × Σ属性权重 × 这一段能同时成立的技能条件倍率（技能行 conds＋角色行带 skills 过滤且点到本招的 conds；不带 skills 过滤的角色行 conds 是伤池，不乘进单段有效系数）÷ cap_hits（T192／T641）。"""
     d = row['damage']
     m = 1.0
     for c in d.get('conds', []):
@@ -2657,7 +2657,7 @@ def single_hit_effective(rework: dict, sid: str, row: dict) -> float:
     a = row.get('actor')
     if a is not None:
         for c in rework.get('actors', {}).get(str(a), {}).get('conds', []):
-            if 'skills' in c and int(sid) not in [int(x) for x in c['skills']]:
+            if 'skills' not in c or int(sid) not in [int(x) for x in c['skills']]:
                 continue
             m *= cond_max(c)
     return float(d.get('coef', 0)) * skill_weight(d) * m / cap_hits(d)
@@ -2668,31 +2668,172 @@ def cap_hits(d: dict) -> float:
     return max(1.0, float(d.get('cap_hits', 1)))
 
 
-def single_hit_cap_rules(rework: dict) -> list:
+def _tier_damage_mults(balance: dict = None) -> dict:
+    """各档位出伤倍率（1＋balance_table.tiers.<档>.damage_dealt，缺表回落 1.0/1.5/2.5）。"""
+    out = {WEAK: 1.0, STRONG: 1.5, SUPER: 2.5}
+    if isinstance(balance, dict):
+        tiers = balance.get('tiers', {})
+        for t in (WEAK, STRONG, SUPER):
+            if isinstance(tiers.get(t), dict) and 'damage_dealt' in tiers[t]:
+                out[t] = 1.0 + float(tiers[t]['damage_dealt'])
+    return out
+
+
+def _is_pure_int(x) -> bool:
+    return isinstance(x, int) and not isinstance(x, bool)
+
+
+SUPER_BANDS_OUTPUT = {
+    '常规': {'main': [8, 11], 'sub_max': 6, 'min_hits': 1},
+    '爆发': {'main': [16, 20], 'sub_max': 10, 'min_hits': 2},
+    '大招': {'main': [24, 30], 'sub_max': 16, 'min_hits': 3},
+}
+SUPER_BANDS_SUPPORT = {
+    '常规': {'main': [5, 7]},
+    '爆发': {'main': [11, 13]},
+    '大招': {'main': [16, 20]},
+}
+
+
+def super_coef_bands_rules(rules: dict) -> list:
+    """T641（T628 v1.1，Kyo 12-01 事项 125 全按推荐）：rules.super_coef_bands 结构与全整数校验（附则 E）。"""
+    bad = []
+    bands = rules.get('super_coef_bands')
+    if not isinstance(bands, dict):
+        return ['rules.super_coef_bands 缺失或不是字典（T628 v1.1 超强者含档区间表）']
+    out = bands.get('output')
+    if not isinstance(out, dict) or set(out) != set(SUPER_BANDS_OUTPUT):
+        bad.append('rules.super_coef_bands.output 要含 常规／爆发／大招 三档，现在 %s' % (list(out) if isinstance(out, dict) else out))
+    else:
+        for k, want in SUPER_BANDS_OUTPUT.items():
+            row = out.get(k)
+            if not isinstance(row, dict) or row != want or not (
+                isinstance(row.get('main'), list) and len(row['main']) == 2
+                and all(_is_pure_int(x) for x in row['main'])
+                and _is_pure_int(row.get('sub_max')) and _is_pure_int(row.get('min_hits'))
+            ):
+                bad.append('rules.super_coef_bands.output.%s 要是整数 %s，现在 %s' % (k, want, row))
+    sup = bands.get('support')
+    if not isinstance(sup, dict) or set(sup) != set(SUPER_BANDS_SUPPORT):
+        bad.append('rules.super_coef_bands.support 要含 常规／爆发／大招 三档，现在 %s' % (list(sup) if isinstance(sup, dict) else sup))
+    else:
+        for k, want in SUPER_BANDS_SUPPORT.items():
+            row = sup.get(k)
+            if not isinstance(row, dict) or row != want or not (
+                isinstance(row.get('main'), list) and len(row['main']) == 2
+                and all(_is_pure_int(x) for x in row['main'])
+            ):
+                bad.append('rules.super_coef_bands.support.%s 要是整数 %s，现在 %s' % (k, want, row))
+    cap_super = rules.get('single_hit_cap', {}).get(SUPER)
+    if not _is_pure_int(bands.get('single_hit_max')) or bands.get('single_hit_max') != cap_super:
+        bad.append('rules.super_coef_bands.single_hit_max 要是整数且等于 single_hit_cap.超强者(%s)，现在 %s' % (cap_super, bands.get('single_hit_max')))
+    prep = bands.get('prep_bonus_per_turn')
+    if not isinstance(prep, dict) or prep != {'main': 11, 'sub': 5} or not all(_is_pure_int(v) for v in prep.values()):
+        bad.append('rules.super_coef_bands.prep_bonus_per_turn 要是整数 {main: 11, sub: 5}，现在 %s' % prep)
+    if not _is_pure_int(bands.get('followup_max_per_turn')) or bands.get('followup_max_per_turn') != 3:
+        bad.append('rules.super_coef_bands.followup_max_per_turn 要是整数 3，现在 %s' % bands.get('followup_max_per_turn'))
+    return bad
+
+
+def single_hit_cap_rules(rework: dict, balance: dict = None) -> list:
+    """T080／T641（T628 K-A，Kyo 12-01 第 2 件改拦）：
+    - rules.single_hit_cap 全整数 {弱者 8, 强者 11, 超强者 11}；single_hit_cap_incl_tier 为 [超强者]（含档口径，游戏表 11÷2.5＝4.4）。
+    - 弱者、强者：原卡与 tune 覆盖后全查（不含档）；超强者：查 tune 覆盖后实表（含档，同 coef_integer_rules；原卡留 D189 前旧数）。
+    - 超上限技能必须登记进 rules.single_hit_cap_pending 写理由，否则拦；已不超上限的必须从 pending 删掉。"""
     bad = []
     rules = rework.get('rules', {})
     cap = rules.get('single_hit_cap')
-    if cap != {WEAK: 8, STRONG: 11, SUPER: 11}:
-        bad.append('rules.single_hit_cap 要是 {弱者 8、强者 11、超强者 11}（D137，整数），现在 %s' % cap)
+    if cap != {WEAK: 8, STRONG: 11, SUPER: 11} or not all(_is_pure_int(v) for v in cap.values()):
+        bad.append('rules.single_hit_cap 要是 {弱者 8、强者 11、超强者 11}（D137／T641，整数），现在 %s' % cap)
         return bad
+    incl = rules.get('single_hit_cap_incl_tier')
+    if incl != [SUPER]:
+        bad.append('rules.single_hit_cap_incl_tier 要是 ["超强者"]（T641 含档口径），现在 %s' % incl)
+        return bad
+    bad.extend(super_coef_bands_rules(rules))
     pending = rules.get('single_hit_cap_pending', {})
-    over = []
-    for sid, row in rework.get('skills', {}).items():
-        if not str(sid).isdigit() or 'damage' not in row or row.get('actor') is None:
-            continue
-        tier = tier_of(rework, row['actor'])
-        if tier not in cap:
-            continue
-        eff = single_hit_effective(rework, sid, row)
-        if eff > cap[tier] + 1e-6:
-            over.append((sid, row['name'], tier, eff))
-    for sid, name, tier, eff in over:
-        if sid not in pending:
-            bad.append('skills/%s %s（%s）单段有效系数 %.2f 超过上限 %s，要拆段（合计不变），或登记进 rules.single_hit_cap_pending 写理由' % (sid, name, tier, eff, cap[tier]))
+    if not isinstance(pending, dict):
+        bad.append('rules.single_hit_cap_pending 要是字典，现在 %s' % type(pending).__name__)
+        return bad
+    for sid, reason in pending.items():
+        if not isinstance(reason, str) or not reason.strip():
+            bad.append('rules.single_hit_cap_pending[%s] 要写非空理由' % sid)
+    mults = _tier_damage_mults(balance)
+    incl_set = set(incl)
+
+    def _scan_over(tbl: dict, tiers_allow: set) -> list:
+        res = []
+        for sid, row in tbl.get('skills', {}).items():
+            if not str(sid).isdigit() or 'damage' not in row or 'flat' in row['damage'] or row.get('actor') is None:
+                continue
+            tier = tier_of(tbl, row['actor'])
+            if tier not in cap or tier not in tiers_allow:
+                continue
+            eff = single_hit_effective(tbl, sid, row)
+            tmult = mults[tier] if tier in incl_set else 1.0
+            if eff * tmult > cap[tier] + 1e-6:
+                res.append((sid, row['name'], tier, eff, eff * tmult, tier in incl_set))
+        return res
+
+    merged = apply_skill_tune(rework) if rework.get('tune') else rework
+    over_merged = _scan_over(merged, {WEAK, STRONG, SUPER})
+    over_base = _scan_over(rework, {WEAK, STRONG} - incl_set) if rework.get('tune') else []
+    seen_over = set()
+    for tag, rows in (('', over_base), ('tune 覆盖后：' if rework.get('tune') else '', over_merged)):
+        for sid, name, tier, eff, paper, is_incl in rows:
+            seen_over.add(sid)
+            if sid not in pending:
+                if is_incl:
+                    bad.append('%sskills/%s %s（%s）单段有效系数 %.2f（含档 %.2f）超过上限 %s（游戏表 %.2f），要拆段（合计不变），或登记进 rules.single_hit_cap_pending 写理由'
+                               % (tag, sid, name, tier, eff, paper, cap[tier], cap[tier] / mults[tier]))
+                else:
+                    bad.append('%sskills/%s %s（%s）单段有效系数 %.2f 超过上限 %s，要拆段（合计不变），或登记进 rules.single_hit_cap_pending 写理由'
+                               % (tag, sid, name, tier, eff, cap[tier]))
     for sid in pending:
-        if sid not in [o[0] for o in over]:
+        if sid not in seen_over:
             bad.append('rules.single_hit_cap_pending 里的 %s 已经不超上限，把它从待拆名单里删掉' % sid)
     return bad
+
+
+def super_coef_bands_report(rework: dict, balance: dict = None) -> list:
+    """T641：超强者含档区间表非阻塞报告（T628 第五节：不加一招总系数上限，区间是设计口径，校验只报不拦）。"""
+    merged = apply_skill_tune(rework) if rework.get('tune') else rework
+    bands = merged.get('rules', {}).get('super_coef_bands', {})
+    out_bands = bands.get('output', {})
+    if not out_bands:
+        return []
+    tmult = _tier_damage_mults(balance)[SUPER]
+    pending = merged.get('rules', {}).get('single_hit_cap_pending', {})
+    up_map = {'常规': out_bands['常规']['main'][1], '爆发': out_bands['爆发']['main'][1],
+              '大招': out_bands['大招']['main'][1], '终式': out_bands['大招']['main'][1]}
+    sub_map = {'常规': out_bands['常规']['sub_max'], '爆发': out_bands['爆发']['sub_max'],
+               '大招': out_bands['大招']['sub_max'], '终式': out_bands['大招']['sub_max']}
+    cap_paper = float(bands.get('single_hit_max', 11))
+    n_scan = n_over_single = n_over_band = 0
+    for sid, row in merged.get('skills', {}).items():
+        if not str(sid).isdigit() or 'damage' not in row or 'flat' in row['damage'] or row.get('actor') is None:
+            continue
+        if tier_of(merged, row['actor']) != SUPER:
+            continue
+        kind = str(row.get('kind') or '')
+        base_kind = kind.replace('全体', '')
+        if base_kind not in up_map:
+            continue
+        n_scan += 1
+        d = row['damage']
+        per_paper = single_hit_effective(merged, sid, row) * tmult
+        if per_paper > cap_paper + 1e-6:
+            n_over_single += 1
+        hits = int(cap_hits(d))
+        for q in row.get('seq') or []:
+            if isinstance(q, dict) and q.get('op') in ('split_effects', 'keep_effects'):
+                hits = max(hits, int(q.get('n', 1)))
+        tot_paper = per_paper * hits
+        lim = sub_map[base_kind] if '全体' in kind else up_map[base_kind]
+        if tot_paper > lim + 1e-6:
+            n_over_band += 1
+    return ['T628 区间报告（只报不拦）：超强者主动伤害招 %d 条，单段含档 >%g 共 %d 条（待拆登记 %d 条），单段/已知分段合计超输出档上限 %d 条'
+            % (n_scan, cap_paper, n_over_single, len(pending), n_over_band)]
 
 
 def backtest_rules(base: dict, rework: dict) -> list:
@@ -3033,7 +3174,15 @@ def check_enemy_xparam_cap(_args) -> bool:
 
 
 def check_single_hit_cap(_args) -> bool:
-    return _run_table('skill_rework.json', _with_tune(single_hit_cap_rules))
+    bal = _load_opt('balance_table.json')
+    ok = _run_table('skill_rework.json', lambda t: single_hit_cap_rules(t, bal))
+    if (DATA_DIR / 'skill_rework.json').is_file():
+        try:
+            for line in super_coef_bands_report(json.loads((DATA_DIR / 'skill_rework.json').read_text(encoding='utf-8')), bal):
+                print('  ' + line)
+        except Exception as e:
+            print('  T628 区间报告读不出来：%s: %s' % (type(e).__name__, e))
+    return ok
 
 
 def abs_rescale_rules(table: dict) -> list:

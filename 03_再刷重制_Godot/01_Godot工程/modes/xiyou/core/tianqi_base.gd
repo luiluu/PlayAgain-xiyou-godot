@@ -67,6 +67,9 @@ static var ENEMY_HEAL_CAP := 100
 ## T246：公式型状态持续伤害（43 猛击之伤、643 奇怪的治疗、644 奇怪的复活）公式最前面写死的底数 1025 换成「持有者生命上限 × 表里整数 %」，
 ## 公式其余部分照旧。只在总开关开着、天启篇存档时生效；false＝照原公式（回退，常数持续伤害不受它管）
 static var ABS_DOT_FORMULA := true
+## T641（T628 K-A，Kyo 12-01 事项 125 第 1、2 件）：rules.single_hit_cap_incl_tier 列出的档位（超强者）单段上限按含档口径记整数 11，
+## 运行时除以该档位出伤倍率（balance_table.tiers.超强者.damage_dealt + 1 = 2.5）得游戏表单段上限 4.4；false＝回退照旧 11
+static var CAP_SUPER_INCL_TIER := true
 const REALM_IDS := [5707, 5714, 5777, 5778, 8083, 9976, 9982, 10018]
 const REALM_NOTE_REMOVE := ["passivePBST\\d", "passiveXPBST\\d", "passiveELUP\\d+", "passiveEWPN\\d+", "passiveHarmRi", "passiveCrHarmRi", "passiveHarmRe\\d+",
 	"SkillPass\\d+", "passiveAPLUS", "AgainUseAll", "passiveIRUP", "passiveGRUP", "passiveSPBST\\d", "ConsumeReduce\\w+", "passiveEXTTP", "DepassiveHarmRe\\d+",
@@ -319,17 +322,24 @@ static var HEAL_SKIP_ALLY := true
 
 # ---- 单段有效系数上限（skill_rework.rules.single_hit_cap，按名单档位）----
 
-## 这个角色单段有效系数（卡面系数×条件）的上限；关着、敌人、没档位为 0（不封）
+## 这个角色单段有效系数（卡面系数×技能条件）的游戏表上限；关着、敌人、没档位为 0（不封）。
+## T641（T628 K-A）：rules.single_hit_cap_incl_tier 里的档位（超强者）表里记含档整数 11，这里除以档位出伤倍率（2.5）折成游戏表上限 4.4
 static func single_hit_cap(a) -> float:
 	if not a is XActor or not on():
 		return 0.0
-	var caps = XTianqiSkills.data().get("rules", {}).get("single_hit_cap", {})
+	var rules = XTianqiSkills.data().get("rules", {})
+	var caps = rules.get("single_hit_cap", {})
 	if not caps is Dictionary:
 		return 0.0
 	var tier := XTianqiSkills.tier_of(a)
 	if tier == "":
 		tier = XTier.WEAK
-	return float(caps.get(tier, 0.0))
+	var cap := float(caps.get(tier, 0.0))
+	if CAP_SUPER_INCL_TIER and cap > 0.0:
+		var incl = rules.get("single_hit_cap_incl_tier", [])
+		if incl is Array and incl.has(tier):
+			cap /= maxf(1.0, XTianqiBalance.tier_damage_mult(tier))
+	return cap
 
 
 # ---- 九线爆伤封顶、秘籍格（damage_ledger.phase4）----

@@ -411,6 +411,141 @@ static func conds_of(actor_id: int, sid: int) -> Array:
 	return out
 
 
+## T641（T628 K-A）：把本招条件拆成「技能条件（进单段上限）」与「伤池（角色行无 skills 过滤，只乘伤害不进单段上限）」
+static func conds_split(actor_id: int, sid: int) -> Dictionary:
+	var sk_c: Array = (XTianqiSkills.spec(sid).get("damage", {}).get("conds", []) as Array).duplicate()
+	var pool_c: Array = []
+	for c in XTianqiSkills.data().get("actors", {}).get(str(actor_id), {}).get("conds", []):
+		if c.has("skills"):
+			if (c.skills as Array).any(func(x): return int(x) == sid):
+				sk_c.append(c)
+		elif XTianqiSkills.CAP_DECOUPLE_POOL:
+			pool_c.append(c)
+		else:
+			sk_c.append(c)
+	return {"skill": sk_c, "pool": pool_c}
+
+
+## T641：只含技能条件（不含伤池）的满条件单段有效系数，与 single_hit_effective 同口径
+static func eff_full_skill(actor_id: int, sid: int, a = null, e = null, fixed_states: Array = []) -> float:
+	if not XTianqiSkills.CAP_DECOUPLE_POOL:
+		return eff_full(actor_id, sid, a, e, fixed_states)
+	var d: Dictionary = XTianqiSkills.spec(sid).get("damage", {})
+	var sk_c: Array = conds_split(actor_id, sid).skill
+	var keys := {}
+	for c in sk_c:
+		var need = c.get("need", null)
+		if need is String and need.begins_with("e"):
+			keys[need] = true
+		for f in _EQUIP_KEYS:
+			for k in c.get(f, {}):
+				if str(k).begins_with("e"):
+					keys[str(k)] = true
+	var best := -1.0
+	for own in _loadouts(keys.keys(), a):
+		best = maxf(best, _joint(sk_c, own, sid, a, e, fixed_states))
+	return float(d.get("coef", 0.0)) * XTianqiSkills.hit_weight(d) * best
+
+
+## T641（T628 K-A）：条件全中并按单段上限封顶后的等效总系数（技能条件封到 cap_lim，伤池另乘不封顶；CAP_DECOUPLE_POOL 关时回旧耦合口径）
+static func eff_full_capped(actor_id: int, sid: int, cap_lim: float, a = null, e = null, fixed_states: Array = [], reduce_skill := 1.0, reduce_pool := 1.0) -> float:
+	if not XTianqiSkills.CAP_DECOUPLE_POOL or cap_lim <= 0.0:
+		var raw := eff_full(actor_id, sid, a, e, fixed_states) * reduce_skill * reduce_pool
+		return minf(raw, cap_lim) if cap_lim > 0.0 else raw
+	var d: Dictionary = XTianqiSkills.spec(sid).get("damage", {})
+	var base_eff := float(d.get("coef", 0.0)) * XTianqiSkills.hit_weight(d)
+	var sp := conds_split(actor_id, sid)
+	var sk_c: Array = sp.skill
+	var pool_c: Array = sp.pool
+	var all_c: Array = sk_c + pool_c
+	var keys := {}
+	for c in all_c:
+		var need = c.get("need", null)
+		if need is String and need.begins_with("e"):
+			keys[need] = true
+		for f in _EQUIP_KEYS:
+			for k in c.get(f, {}):
+				if str(k).begins_with("e"):
+					keys[str(k)] = true
+	var best := -1.0
+	for own in _loadouts(keys.keys(), a):
+		best = maxf(best, _joint_capped(base_eff, cap_lim, sk_c, pool_c, own, sid, a, e, fixed_states, reduce_skill, reduce_pool))
+	return best
+
+
+static func _joint_capped(base_eff: float, cap_lim: float, sk_c: Array, pool_c: Array, own: Dictionary, sid: int, a, e, fixed_states: Array, reduce_skill: float, reduce_pool: float) -> float:
+	var ms := reduce_skill
+	var mp := reduce_pool
+	var dims_s := {}
+	var dims_p := {}
+	for pair in [[sk_c, true], [pool_c, false]]:
+		var is_s: bool = pair[1]
+		for c in pair[0]:
+			var need = c.get("need", null)
+			if need is String and need.begins_with("e") and not _has_eq(own, need):
+				continue
+			var iff := str(c.get("if", ""))
+			if not fixed_states.is_empty() and iff in _STATE_IFS and _hits_states(c, fixed_states) and a != null and e != null:
+				XTianqiSkills._cur_skill = sid
+				var mv := XTianqiSkills._cond(c, a, e)
+				if is_s:
+					ms *= mv
+				else:
+					mp *= mv
+				continue
+			if _DIM_OF.has(iff):
+				var dk: String = _DIM_OF[iff]
+				var bucket: Dictionary = dims_s if is_s else dims_p
+				if not bucket.has(dk):
+					bucket[dk] = []
+				bucket[dk].append(c)
+				continue
+			var mx := _cond_max_own(c, own)
+			if is_s:
+				ms *= mx
+			else:
+				mp *= mx
+	var shared := []
+	for dk in dims_s:
+		if dims_p.has(dk):
+			shared.append(dk)
+		else:
+			ms *= _dim_best(dk, dims_s[dk], own)
+	for dk in dims_p:
+		if not dims_s.has(dk):
+			mp *= _dim_best(dk, dims_p[dk], own)
+	if shared.is_empty():
+		return minf(base_eff * ms, cap_lim) * mp
+	return _shared_dim_best(shared, 0, base_eff, cap_lim, ms, mp, dims_s, dims_p, own)
+
+
+static func _shared_dim_best(shared: Array, idx: int, base_eff: float, cap_lim: float, ms: float, mp: float, dims_s: Dictionary, dims_p: Dictionary, own: Dictionary) -> float:
+	if idx >= shared.size():
+		return minf(base_eff * ms, cap_lim) * mp
+	var dk: String = shared[idx]
+	var vals := []
+	if dk == "g":
+		vals = [-1.0, 1.0]
+	else:
+		for i in 101:
+			vals.append(i / 100.0)
+		for c in dims_s[dk] + dims_p[dk]:
+			if c.has("rate") or c.has("rate_with") or c.has("rate_add_with"):
+				var r := _rate_own(c, own)
+				vals.append(r)
+				vals.append(maxf(0.0, r - 0.000001))
+	var best := -1.0
+	for v in vals:
+		var ps := 1.0
+		for c in dims_s[dk]:
+			ps *= _dim_val(c, float(v), own)
+		var pp := 1.0
+		for c in dims_p[dk]:
+			pp *= _dim_val(c, float(v), own)
+		best = maxf(best, _shared_dim_best(shared, idx + 1, base_eff, cap_lim, ms * ps, mp * pp, dims_s, dims_p, own))
+	return best
+
+
 const _EQUIP_KEYS := ["cap_with", "per_with", "scale_with", "rate_with", "rate_add_with"]  # offset_with 只挪起点、条件照样封到 cap，不影响上限
 const _DIM_OF := {"self_hp_lost": "h", "self_hp_below": "h", "self_hp_above": "h",
 	"self_mp_lost": "m", "self_mp_rate": "m", "self_mp_frac": "m",
@@ -898,7 +1033,7 @@ static func _key_of(a) -> String:
 
 func _measure_in(s: XState, a, tier: String, greedy: bool) -> Dictionary:
 	var id := int(a.actor_id)
-	var cap := float(XTianqiSkills.data().get("rules", {}).get("single_hit_cap", {}).get(tier, 0.0))
+	var cap := XTianqiBase.single_hit_cap(a)
 	var logic := XBattleLogic.new()
 	logic.setup(_troop(s), s, XBattleRandom.create(str(s.random_master)))
 	var foes: Array = logic.alive(logic.enemies)
@@ -1101,8 +1236,8 @@ func _scan(a, e, logic, sids: Array, cap: float) -> Dictionary:
 		var d: Dictionary = sp.get("damage", {})
 		# D195：「一直生效」的减成条件（如 3922 三连击时每段 ×1/3、4848 每段 ×0.6）是拿段数换的，按总伤算时要算进去，
 		# 不然「峰值单段（不含减成）× 段数」会多算 3 倍（T175 v12：9、10、19）。--single 照旧口径不算
-		var full_raw := (float((sp.gojo_pairs as Array).max()) if gojo_pairs else eff_full(id, int(sid), a) * (1.0 if single else _always_reduce(a, e, d, id, int(sid))))
-		var full := minf(full_raw, cap * XTianqiSkills.cap_hits(d, sk)) if cap > 0.0 else full_raw  # T192：cap_hits 按每段封；T502 R2：传 sk 按实际段数封
+		var ar := [1.0, 1.0] if (single or gojo_pairs) else _always_reduce_pair(a, e, d, id, int(sid))
+		var full := (minf(float((sp.gojo_pairs as Array).max()), cap * XTianqiSkills.cap_hits(d, sk)) if cap > 0.0 else float((sp.gojo_pairs as Array).max())) if gojo_pairs else eff_full_capped(id, int(sid), cap * XTianqiSkills.cap_hits(d, sk) if cap > 0.0 else 0.0, a, e, [], float(ar[0]), float(ar[1]))  # T192：cap_hits 按每段封；T502 R2：传 sk 按实际段数封；T641：伤池不进单段封顶
 		var w := XTianqiSkills.hit_weight(d)
 		var sk_best := {}
 		for n in hits:
@@ -1137,8 +1272,8 @@ func _scan(a, e, logic, sids: Array, cap: float) -> Dictionary:
 			XSukuna.cast = {}
 			XSukuna.term_seg = 0
 			if term != 1.0 and cap > 0.0:
-				# 终式倍数乘在单段上限后面：按「条件全中×终式」再封一次上限折回（报告 term、term_capped 两个数都留）
-				var ef := eff_full(id, int(sid), a)
+				# 终式倍数乘在单段上限后面：按「技能条件全中×终式」再封一次上限折回（T641：不含伤池）
+				var ef := eff_full_skill(id, int(sid), a)
 				dealt *= minf(ef * term, cap * XTianqiSkills.cap_hits(d, sk)) / (minf(ef, cap * XTianqiSkills.cap_hits(d, sk)) * term)
 			if v0 <= 0.0 or dealt <= 0.0:
 				if per_skill and n == 0:
@@ -1298,31 +1433,49 @@ static func _troop(s) -> int:
 
 ## D195：卡上和角色行里 if＝always、倍率＜1 的条件（学会某招后每段打折、换更多段），按当下是否成立取实际倍率
 static func _always_reduce(a, e, d: Dictionary, id: int, sid: int) -> float:
-	var m := 1.0
+	var p := _always_reduce_pair(a, e, d, id, sid)
+	return float(p[0]) * float(p[1])
+
+
+## T641：把 always 减成拆成 [技能条件侧, 伤池侧]
+static func _always_reduce_pair(a, e, d: Dictionary, id: int, sid: int) -> Array:
+	var ms := 1.0
+	var mp := 1.0
 	XTianqiSkills._cur_skill = sid
-	var conds: Array = (d.get("conds", []) as Array) + (XTianqiSkills.data().get("actors", {}).get(str(id), {}).get("conds", []) as Array)
-	for c in conds:
+	for c in d.get("conds", []):
+		if str(c.get("if", "")) == "always" and float(c.get("mult", 1.0)) < 1.0:
+			ms *= minf(1.0, XTianqiSkills._cond(c, a, e))
+	for c in XTianqiSkills.data().get("actors", {}).get(str(id), {}).get("conds", []):
 		if c.has("skills") and not (c.skills as Array).any(func(x): return int(x) == sid):
 			continue
 		if str(c.get("if", "")) == "always" and float(c.get("mult", 1.0)) < 1.0:
-			m *= minf(1.0, XTianqiSkills._cond(c, a, e))
-	return m
+			var mv := minf(1.0, XTianqiSkills._cond(c, a, e))
+			if not XTianqiSkills.CAP_DECOUPLE_POOL or c.has("skills"):
+				ms *= mv
+			else:
+				mp *= mv
+	return [ms, mp]
 
 
 ## 这一下卡面系数×当下条件（不含属性基数和等级缩放）：formula 的 v0 ÷ 它 ＝ 基数×等级缩放
 func _coef_now(a, e, d: Dictionary, sid: int) -> float:
-	var m := float(d.get("coef", 0.0))
+	var m_skill := float(d.get("coef", 0.0))
+	var m_pool := 1.0
 	XTianqiSkills._cur_skill = sid
 	for c in d.get("conds", []):
-		m *= XTianqiSkills._cond(c, a, e)
+		m_skill *= XTianqiSkills._cond(c, a, e)
 	for c in XTianqiSkills.data().get("actors", {}).get(str(int(a.actor_id)), {}).get("conds", []):
-		m *= XTianqiSkills._cond(c, a, e)
+		var m2 := XTianqiSkills._cond(c, a, e)
+		if not XTianqiSkills.CAP_DECOUPLE_POOL or c.has("skills"):
+			m_skill *= m2
+		else:
+			m_pool *= m2
 	var cap := XTianqiBase.single_hit_cap(a)
 	var w := XTianqiSkills.hit_weight(d)
 	var sk_rec := XDB.rec("Skills", sid)
-	if cap > 0.0 and m * w > cap * XTianqiSkills.cap_hits(d, sk_rec):  # T192：cap_hits 按每段封（同 XTianqiSkills.formula）；T502 R2：传技能记录按实际段数封
-		m = cap * XTianqiSkills.cap_hits(d, sk_rec) / w
-	return m
+	if cap > 0.0 and m_skill * w > cap * XTianqiSkills.cap_hits(d, sk_rec):  # T192：cap_hits 按每段封（同 XTianqiSkills.formula）；T502 R2：传技能记录按实际段数封；T641：伤池不封顶
+		m_skill = cap * XTianqiSkills.cap_hits(d, sk_rec) / w
+	return m_skill * m_pool
 
 
 # ---- 甲档补齐（稿第三节第 3 条「养成」；T082 第三会话） ----

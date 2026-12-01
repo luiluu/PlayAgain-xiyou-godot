@@ -1279,16 +1279,21 @@ func _p7() -> void:
 	XBinding.bind(tusu, host, "huawu")
 	var sk_gr := XDB.rec("Skills", 10315)
 	var sp_gr := XTianqiSkills.spec(10315)
-	# 1) 81 级戴止戈环：3 段，cap_hits=3，公式按 atk×23 结算
+	# 1) 81 级戴止戈环：3 段，cap_hits=3；T641 起超强者单段上限按含档 11÷2.5＝4.4 封顶（3 段上限 13.2，关 CAP_SUPER_INCL_TIER 回 D287 的 23）
 	tusu.equips[rslot] = relic
 	tusu.param_mark_dirty()
 	tusu.recover_all()
 	host.recover_all()
 	var cap_with := XTianqiSkills.cap_hits(sp_gr.damage, sk_gr)
 	var f_with := XTianqiSkills.formula(tusu, te, sk_gr)
-	var exp_with := tusu.atk * 23.0 * XTianqiSkills.level_scale(tusu)
+	var cap_super := XTianqiBase.single_hit_cap(tusu)
+	var exp_with := tusu.atk * minf(23.0, cap_super * 3.0) * XTianqiSkills.level_scale(tusu)
+	XTianqiBase.CAP_SUPER_INCL_TIER = false
+	var f_with_old := XTianqiSkills.formula(tusu, te, sk_gr)
+	var exp_with_old := tusu.atk * 23.0 * XTianqiSkills.level_scale(tusu)
+	XTianqiBase.CAP_SUPER_INCL_TIER = true
 	var hits_with := tlg.execute(host, sk_gr, te, true).filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("target"), te)).size()
-	# 2) 81 级卸下止戈环：1 段，cap_hits=1，公式压回单段上限 atk×11
+	# 2) 81 级卸下止戈环：1 段，cap_hits=1，公式压回单段上限 atk×cap_super（4.4；关开关回 11）
 	tusu.equips[rslot] = null
 	tusu.param_mark_dirty()
 	tusu.recover_all()
@@ -1296,9 +1301,13 @@ func _p7() -> void:
 	te.recover_all()
 	var cap_no := XTianqiSkills.cap_hits(sp_gr.damage, sk_gr)
 	var f_no := XTianqiSkills.formula(tusu, te, sk_gr)
-	var exp_no := tusu.atk * 11.0 * XTianqiSkills.level_scale(tusu)
+	var exp_no := tusu.atk * cap_super * XTianqiSkills.level_scale(tusu)
+	XTianqiBase.CAP_SUPER_INCL_TIER = false
+	var f_no_old := XTianqiSkills.formula(tusu, te, sk_gr)
+	var exp_no_old := tusu.atk * 11.0 * XTianqiSkills.level_scale(tusu)
+	XTianqiBase.CAP_SUPER_INCL_TIER = true
 	var hits_no := tlg.execute(host, sk_gr, te, true).filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("target"), te)).size()
-	# 3) 50 级戴止戈环（未满 60 级）：1 段，cap_hits=1，公式压回单段上限 atk×11
+	# 3) 50 级戴止戈环（未满 60 级）：1 段，cap_hits=1，公式压回单段上限 atk×cap_super（4.4）
 	tusu.equips[rslot] = relic
 	tusu.change_level_mv(50)
 	tusu.param_mark_dirty()
@@ -1307,14 +1316,15 @@ func _p7() -> void:
 	te.recover_all()
 	var cap_lv50 := XTianqiSkills.cap_hits(sp_gr.damage, sk_gr)
 	var f_lv50 := XTianqiSkills.formula(tusu, te, sk_gr)
-	var exp_lv50 := tusu.atk * 11.0 * XTianqiSkills.level_scale(tusu)
+	var exp_lv50 := tusu.atk * cap_super * XTianqiSkills.level_scale(tusu)
 	var hits_lv50 := tlg.execute(host, sk_gr, te, true).filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("target"), te)).size()
 	tlg.end_battle(0)
 	_check("p7_d287_tusu_cap_hits",
-		is_equal_approx(cap_with, 3.0) and is_equal_approx(f_with, exp_with) and hits_with == 3
-		and is_equal_approx(cap_no, 1.0) and is_equal_approx(f_no, exp_no) and hits_no == 1
+		is_equal_approx(cap_super, 11.0 / 2.5)
+		and is_equal_approx(cap_with, 3.0) and is_equal_approx(f_with, exp_with) and is_equal_approx(f_with_old, exp_with_old) and hits_with == 3
+		and is_equal_approx(cap_no, 1.0) and is_equal_approx(f_no, exp_no) and is_equal_approx(f_no_old, exp_no_old) and hits_no == 1
 		and is_equal_approx(cap_lv50, 1.0) and is_equal_approx(f_lv50, exp_lv50) and hits_lv50 == 1,
-		[[cap_with, f_with, exp_with, hits_with], [cap_no, f_no, exp_no, hits_no], [cap_lv50, f_lv50, exp_lv50, hits_lv50]])
+		[[cap_super, cap_with, f_with, exp_with, f_with_old, exp_with_old, hits_with], [cap_no, f_no, exp_no, f_no_old, exp_no_old, hits_no], [cap_lv50, f_lv50, exp_lv50, hits_lv50]])
 	var gr_text := "\n".join(XHelpCard.content(XDB.rec("Skills", 10315), "skill").map(func(r): return str(r[0])))
 	var lg_text := "\n".join(XHelpCard.content(XDB.rec("Skills", 10337), "skill").map(func(r): return str(r[0])))
 	_check("p7_d287_tusu_xuan_cards",
