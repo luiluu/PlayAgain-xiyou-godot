@@ -76,6 +76,7 @@ const GEAR_KEYS := {
 	"tq_seed_id": {"owner": "XTianqi", "copy": false},  # 随机身份（cc/tianqi-seed-fix）：复制品另拿新号
 	"tq_rng_n": {"owner": "XTianqi", "copy": false},  # 装备上的随机计数：复制品从 0 起
 	"jinran": {"owner": "XTianqiJinran", "copy": false},  # 法宝浸染（T597 J1）：本命一人一件，复制品不带品阶和词条
+	"tq_jinran_wh": {"owner": "XTianqiJinran", "copy": false},  # 法宝浸染（T598 R4）：关开关星级仓库一次性存仓凭条，取出即删、复制不带走
 }
 
 

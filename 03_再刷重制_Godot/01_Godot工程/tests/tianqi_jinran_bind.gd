@@ -545,6 +545,178 @@ func _run() -> void:
 		and l_re_bm != null and str(l_re_bm.get("tq_seed_id", "")) != f_sid and int(l_re_bm[J.FIELD].tier) == 1
 		and foreign_in_bag.size() == 1 and not J.is_benming(s_local_re, foreign_in_bag[0]),
 		[f_dep, f_wd, f_loaded, str(l_re_bm.get("tq_seed_id", "")) == f_sid if l_re_bm != null else false, foreign_in_bag.size()])
+	# P1-1（R3）同源分档防伪 ①：绑定前从同一存档分出两档（共享 orb_seed 与 tq_seed_id），外档后来取得的四阶本命经星级仓库带回本档，本档绝不认领
+	XStarWarehouse._loaded_path = "<unloaded>"
+	XStarWarehouse._gear = []
+	XStarWarehouse._pets = []
+	XStarWarehouse._pending = []
+	XStarWarehouse._owners = {}
+	for p in [XStarWarehouse.path(), p1_dir.path_join("star_wh.json"), p1_dir.path_join("star_wh.ksv")]:
+		var ap := ProjectSettings.globalize_path(p)
+		if FileAccess.file_exists(ap):
+			DirAccess.remove_absolute(ap)
+	var fork_root := _new([])
+	var fork_snap := _save(fork_root)
+	var fork_b := _reload(fork_snap)
+	_join(fork_b, 1)
+	var fb_a := fork_b.actor(1)
+	var fb_bm = J.bound_item(fork_b, 1)
+	fb_bm[J.FIELD].tier = 4
+	fb_bm[J.FIELD].pending = {"kind": "wash", "slot": 1, "old": {"key": "suiji", "tone": "dan"}, "cands": [{"key": "suihen", "tone": "nong"}]}
+	fb_bm[J.FIELD].n = 19
+	var fb_sid := str(fb_bm.get("tq_seed_id", ""))
+	XEquipment.change(fork_b, fb_a, _slot_of(fb_a, fb_bm), null)
+	XState.current = fork_b
+	J.ENABLED = false
+	var fb_dep := XStarWarehouse.deposit_gear(fork_b, fb_bm)
+	J.ENABLED = true
+	var fork_a := _reload(fork_snap)
+	_join(fork_a, 1)
+	var fa_a := fork_a.actor(1)
+	var fa_bm = J.bound_item(fork_a, 1)
+	var fa_sid := str(fa_bm.get("tq_seed_id", ""))
+	XEquipment.change(fork_a, fa_a, _slot_of(fa_a, fa_bm), null)
+	fork_a.lose_gear(fa_bm, false)
+	XState.current = fork_a
+	J.ENABLED = false
+	var fa_wd := not XStarWarehouse.gear().is_empty() and XStarWarehouse.withdraw_gear(fork_a, XStarWarehouse.gear()[0])
+	var fa_saved := XSave.save(3)
+	J.ENABLED = true
+	var fa_loaded := fa_saved and XSave.load_slot(3)
+	var fork_a_re := XState.current
+	var fa_re_bm = J.bound_item(fork_a_re, 1)
+	var fa_tier4 := fork_a_re.gear.filter(func(e): return int(e.get("base", 0)) == 3672 and e.get(J.FIELD) is Dictionary and int(e[J.FIELD].get("tier", 0)) == 4)
+	_check("mv_star_wh_fork_before_bind_no_steal", fb_dep == "" and fa_wd and fa_loaded and fb_sid != "" and fb_sid == fa_sid
+		and fa_re_bm != null and int(fa_re_bm[J.FIELD].tier) == 1
+		and fa_tier4.size() == 1 and not is_same(fa_re_bm, fa_tier4[0]) and not J.is_benming(fork_a_re, fa_tier4[0]),
+		[fb_dep, fa_wd, fa_loaded, fb_sid == fa_sid, int(fa_re_bm[J.FIELD].tier) if fa_re_bm != null else 0, fa_tier4.size(),
+			J.is_benming(fork_a_re, fa_tier4[0]) if fa_tier4.size() == 1 else false])
+	# P1-1（R3）同源分档防伪 ②：绑定一阶后复制同一存档分出本档与外档，外档后来升到四阶经星级仓库带回本档，本档绝不认领
+	XStarWarehouse._loaded_path = "<unloaded>"
+	XStarWarehouse._gear = []
+	XStarWarehouse._pets = []
+	XStarWarehouse._pending = []
+	XStarWarehouse._owners = {}
+	for p in [XStarWarehouse.path(), p1_dir.path_join("star_wh.json"), p1_dir.path_join("star_wh.ksv")]:
+		var ap := ProjectSettings.globalize_path(p)
+		if FileAccess.file_exists(ap):
+			DirAccess.remove_absolute(ap)
+	var clone_root := _new([])
+	_join(clone_root, 1)
+	var clone_snap := _save(clone_root)
+	var clone_b := _reload(clone_snap)
+	var cb_a := clone_b.actor(1)
+	var cb_bm = J.bound_item(clone_b, 1)
+	cb_bm[J.FIELD].tier = 4
+	cb_bm[J.FIELD].pending = {"kind": "wash", "slot": 1, "old": {"key": "suiji", "tone": "dan"}, "cands": [{"key": "suihen", "tone": "nong"}]}
+	cb_bm[J.FIELD].n = 21
+	XEquipment.change(clone_b, cb_a, _slot_of(cb_a, cb_bm), null)
+	XState.current = clone_b
+	J.ENABLED = false
+	var cb_dep := XStarWarehouse.deposit_gear(clone_b, cb_bm)
+	J.ENABLED = true
+	var clone_a := _reload(clone_snap)
+	var ca_a := clone_a.actor(1)
+	var ca_bm = J.bound_item(clone_a, 1)
+	XEquipment.change(clone_a, ca_a, _slot_of(ca_a, ca_bm), null)
+	clone_a.lose_gear(ca_bm, false)
+	XState.current = clone_a
+	J.ENABLED = false
+	var ca_wd := not XStarWarehouse.gear().is_empty() and XStarWarehouse.withdraw_gear(clone_a, XStarWarehouse.gear()[0])
+	var ca_saved := XSave.save(4)
+	J.ENABLED = true
+	var ca_loaded := ca_saved and XSave.load_slot(4)
+	var clone_a_re := XState.current
+	var ca_re_bm = J.bound_item(clone_a_re, 1)
+	var ca_tier4 := clone_a_re.gear.filter(func(e): return int(e.get("base", 0)) == 3672 and e.get(J.FIELD) is Dictionary and int(e[J.FIELD].get("tier", 0)) == 4)
+	_check("mv_star_wh_fork_after_bind_no_steal", cb_dep == "" and ca_wd and ca_loaded
+		and ca_re_bm != null and int(ca_re_bm[J.FIELD].tier) == 1
+		and ca_tier4.size() == 1 and not is_same(ca_re_bm, ca_tier4[0]) and not J.is_benming(clone_a_re, ca_tier4[0]),
+		[cb_dep, ca_wd, ca_loaded, int(ca_re_bm[J.FIELD].tier) if ca_re_bm != null else 0, ca_tier4.size(),
+			J.is_benming(clone_a_re, ca_tier4[0]) if ca_tier4.size() == 1 else false])
+	# P1-1（R3）同档连续两次星级仓库往返 ＋ 仓库同时含本档与外档同种本命时仅认回本档凭条那件（且不残留 tq_jinran_wh）
+	XStarWarehouse._loaded_path = "<unloaded>"
+	XStarWarehouse._gear = []
+	XStarWarehouse._pets = []
+	XStarWarehouse._pending = []
+	XStarWarehouse._owners = {}
+	for p in [XStarWarehouse.path(), p1_dir.path_join("star_wh.json"), p1_dir.path_join("star_wh.ksv")]:
+		var ap := ProjectSettings.globalize_path(p)
+		if FileAccess.file_exists(ap):
+			DirAccess.remove_absolute(ap)
+	var dbl := _new([])
+	_join(dbl, 1)
+	var ad := dbl.actor(1)
+	var d_bm = J.bound_item(dbl, 1)
+	d_bm[J.FIELD].tier = 4
+	d_bm[J.FIELD].pending = {"kind": "wash", "slot": 1, "old": {"key": "suiji", "tone": "dan"}, "cands": [{"key": "suihen", "tone": "nong"}]}
+	d_bm[J.FIELD].n = 23
+	var d_keep := _js(d_bm[J.FIELD])
+	var d_sid := str(d_bm.get("tq_seed_id", ""))
+	XEquipment.change(dbl, ad, _slot_of(ad, d_bm), null)
+	XState.current = dbl
+	J.ENABLED = false
+	var d_dep1 := XStarWarehouse.deposit_gear(dbl, d_bm)
+	var d_wd1 := not XStarWarehouse.gear().is_empty() and XStarWarehouse.withdraw_gear(dbl, XStarWarehouse.gear()[0])
+	var d_mid: Dictionary = dbl.gear[dbl.gear.size() - 1] if not dbl.gear.is_empty() else {}
+	var d_dep2 := not d_mid.is_empty() and XStarWarehouse.deposit_gear(dbl, d_mid) == ""
+	var d_wd2 := not XStarWarehouse.gear().is_empty() and XStarWarehouse.withdraw_gear(dbl, XStarWarehouse.gear()[0])
+	var d_saved := XSave.save(5)
+	J.ENABLED = true
+	var d_loaded := d_saved and XSave.load_slot(5)
+	var dbl_re := XState.current
+	var d_re_bm = J.bound_item(dbl_re, 1)
+	var dbl_ok: bool = d_dep1 == "" and d_wd1 and d_dep2 and d_wd2 and d_loaded \
+		and d_re_bm != null and not d_re_bm.has(J.WH_KEY) \
+		and _marked(dbl_re, 1).size() == 1 and _count_base(dbl_re, 3672) == 1 \
+		and str(d_re_bm.get("tq_seed_id", "")) == d_sid and _js(d_re_bm[J.FIELD]) == d_keep \
+		and J.is_benming(dbl_re, d_re_bm)
+	# 混合仓库：本档存 1 阶拿凭条 A，同源外档存 4 阶拿凭条 B，本档误取外档 4 阶不认领、取回自己 1 阶准确恢复
+	XStarWarehouse._loaded_path = "<unloaded>"
+	XStarWarehouse._gear = []
+	XStarWarehouse._pets = []
+	XStarWarehouse._pending = []
+	XStarWarehouse._owners = {}
+	for p in [XStarWarehouse.path(), p1_dir.path_join("star_wh.json"), p1_dir.path_join("star_wh.ksv")]:
+		var ap := ProjectSettings.globalize_path(p)
+		if FileAccess.file_exists(ap):
+			DirAccess.remove_absolute(ap)
+	var mix_root := _new([])
+	_join(mix_root, 1)
+	var mix_snap := _save(mix_root)
+	var mix_a := _reload(mix_snap)
+	var ma_a := mix_a.actor(1)
+	var ma_bm = J.bound_item(mix_a, 1)
+	var ma_keep := _js(ma_bm[J.FIELD])
+	XEquipment.change(mix_a, ma_a, _slot_of(ma_a, ma_bm), null)
+	XState.current = mix_a
+	J.ENABLED = false
+	var ma_dep := XStarWarehouse.deposit_gear(mix_a, ma_bm)
+	J.ENABLED = true
+	var mix_b := _reload(mix_snap)
+	var mb_a := mix_b.actor(1)
+	var mb_bm = J.bound_item(mix_b, 1)
+	mb_bm[J.FIELD].tier = 4
+	mb_bm[J.FIELD].n = 25
+	XEquipment.change(mix_b, mb_a, _slot_of(mb_a, mb_bm), null)
+	XState.current = mix_b
+	J.ENABLED = false
+	var mb_dep := XStarWarehouse.deposit_gear(mix_b, mb_bm)
+	# 本档把两件都取回来（先取外档 4 阶，再取自己 1 阶），存档并开开关读档：应精确恢复自己那件 1 阶，外档 4 阶不锁
+	XState.current = mix_a
+	var mix_wd_b := XStarWarehouse.gear().size() == 2 and XStarWarehouse.withdraw_gear(mix_a, XStarWarehouse.gear()[1])
+	var mix_wd_a := XStarWarehouse.gear().size() == 1 and XStarWarehouse.withdraw_gear(mix_a, XStarWarehouse.gear()[0])
+	var mix_saved := XSave.save(6)
+	J.ENABLED = true
+	var mix_loaded := mix_saved and XSave.load_slot(6)
+	var mix_a_re := XState.current
+	var mix_re_bm = J.bound_item(mix_a_re, 1)
+	var mix_foreign := mix_a_re.gear.filter(func(e): return int(e.get("base", 0)) == 3672 and e.get(J.FIELD) is Dictionary and int(e[J.FIELD].get("tier", 0)) == 4)
+	var mix_ok: bool = ma_dep == "" and mb_dep == "" and mix_wd_b and mix_wd_a and mix_loaded \
+		and mix_re_bm != null and int(mix_re_bm[J.FIELD].tier) == 1 and _js(mix_re_bm[J.FIELD]) == ma_keep \
+		and not mix_re_bm.has(J.WH_KEY) and _count_base(mix_a_re, 3672) == 2 \
+		and mix_foreign.size() == 1 and not mix_foreign[0].has(J.WH_KEY) and not J.is_benming(mix_a_re, mix_foreign[0])
+	_check("mv_star_wh_off_double_roundtrip_and_mixed", dbl_ok and mix_ok, [dbl_ok, mix_ok])
 	XSave.dir_override = prev_save_dir_p1
 	XStarWarehouse.path_override = prev_wh_path_p1
 	XStarWarehouse._loaded_path = "<unloaded>"

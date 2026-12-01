@@ -28,6 +28,7 @@ static var ok_tape: Array = []
 const PATH := "res://modes/xiyou/tianqi_data/jinran.json"
 const SECTION := "jinran"
 const FIELD := "jinran"
+const WH_KEY := "tq_jinran_wh"
 const MAX_TIER := 4
 const SLOTS := 3
 const SLEEP_SLOT := 2  # 只有第 2 格会沉睡（3.6）
@@ -227,58 +228,136 @@ static func _record_seed(s: XState, actor_id: int, item: Dictionary) -> void:
 	d.bound_seeds[str(actor_id)] = sid
 
 
-## 按同档持久身份找回重编号后的原本命（用于关开关经星级仓库往返后的恢复；跨档装备 tq_seed_id 不同，不会误认）
-static func _find_by_seed(s: XState, actor_id: int, sid: String, include_warehouse: bool) -> Variant:
-	if sid == "":
-		return null
+static func _clear_wh_track(b: Dictionary, aid: String) -> void:
+	for map_key in ["wh_receipts", "wh_rebound"]:
+		var m = b.get(map_key)
+		if m is Dictionary:
+			m.erase(aid)
+			if (m as Dictionary).is_empty():
+				b.erase(map_key)
+
+
+## 星级仓库存入前（关开关存本档已绑本命时签发一次性随机凭条；写盘失败调 rollback 撤销，成功调 commit 落盘；西游档／干净启封档空操作）
+static func before_star_deposit(s: XState, rec: Dictionary) -> String:
+	if s == null or not XTianqi.active(s) or not rec.get(FIELD) is Dictionary:
+		return ""
 	var b = XTianqiSave.peek(s, SECTION)
-	var used_other := {}
-	if b is Dictionary and b.get("bound") is Dictionary:
+	if not b is Dictionary:
+		return ""
+	var iid := str(rec.get("instanceId", ""))
+	if iid == "":
+		return ""
+	var aid := ""
+	for map_key in ["bound", "wh_rebound"]:
+		var m = b.get(map_key)
+		if m is Dictionary:
+			for k in m:
+				if str(m[k]) == iid:
+					aid = str(k)
+					break
+		if aid != "":
+			break
+	if aid == "":
+		return ""
+	var token := Crypto.new().generate_random_bytes(16).hex_encode()
+	rec[WH_KEY] = token
+	return "%s|%s" % [aid, token]
+
+
+static func rollback_star_deposit(rec: Dictionary, tag: String) -> void:
+	if tag == "" or not rec is Dictionary:
+		return
+	rec.erase(WH_KEY)
+
+
+static func commit_star_deposit(s: XState, tag: String) -> void:
+	if tag == "" or s == null or not XTianqi.active(s):
+		return
+	var b = XTianqiSave.peek(s, SECTION)
+	if not b is Dictionary:
+		return
+	var parts := tag.split("|")
+	if parts.size() != 2 or parts[0] == "" or parts[1] == "":
+		return
+	if not b.get("wh_receipts") is Dictionary:
+		b["wh_receipts"] = {}
+	b.wh_receipts[parts[0]] = parts[1]
+	if b.get("wh_rebound") is Dictionary:
+		b.wh_rebound.erase(parts[0])
+		if (b.wh_rebound as Dictionary).is_empty():
+			b.erase("wh_rebound")
+
+
+## 星级仓库取出并重编号后：核验一次性随机凭条；仅与本档存入凭条匹配（且同档种子与底本合法）才登记 wh_rebound，同源分档／外档件只清凭条绝不认领
+static func after_star_withdraw(s: XState, rec: Dictionary) -> void:
+	if not rec is Dictionary:
+		return
+	var token := str(rec.get(WH_KEY, ""))
+	rec.erase(WH_KEY)
+	if token == "" or s == null or not XTianqi.active(s) or not rec.get(FIELD) is Dictionary:
+		return
+	var b = XTianqiSave.peek(s, SECTION)
+	if not b is Dictionary or not b.get("wh_receipts") is Dictionary:
+		return
+	var receipts: Dictionary = b.wh_receipts
+	var aid := ""
+	for k in receipts:
+		if str(receipts[k]) == token:
+			aid = str(k)
+			break
+	if aid == "":
+		return
+	var new_iid := str(rec.get("instanceId", ""))
+	if new_iid == "":
+		return
+	var actor_id := int(aid)
+	var sid := str(b.get("bound_seeds", {}).get(aid, "")) if b.get("bound_seeds") is Dictionary else ""
+	if sid != "" and str(rec.get("tq_seed_id", "")) != sid:
+		return
+	if not benming_row(actor_id).is_empty() and not _is_legal(actor_id, rec):
+		return
+	if not b.get("wh_rebound") is Dictionary:
+		b["wh_rebound"] = {}
+	b.wh_rebound[aid] = new_iid
+	receipts.erase(aid)
+	if receipts.is_empty():
+		b.erase("wh_receipts")
+
+
+## 核验经本档一次性存仓凭条登记的重编号实例（不再仅凭 tq_seed_id 扫描背包，彻底防同源复制／分档认领外档件）
+static func _valid_wh_rebound_item(s: XState, actor_id: int, item, b: Dictionary) -> bool:
+	if not item is Dictionary or not item.get(FIELD) is Dictionary:
+		return false
+	var aid := str(actor_id)
+	var iid := str(item.get("instanceId", ""))
+	if iid == "":
+		return false
+	if b.get("bound") is Dictionary:
 		for k in b.bound:
-			if str(k) != str(actor_id):
-				used_other[str(b.bound[k])] = true
-	var has_row := not benming_row(actor_id).is_empty()
-	var matches := func(e) -> bool:
-		if not e is Dictionary or not e.get(FIELD) is Dictionary:
-			return false
-		if str(e.get("tq_seed_id", "")) != sid:
-			return false
-		var iid := str(e.get("instanceId", ""))
-		if iid == "" or used_other.has(iid):
-			return false
-		if has_row and not _is_legal(actor_id, e):
-			return false
-		return true
-	if s.actors.has(actor_id):
-		for e in s.actor(actor_id).raw_equip_list():
-			if matches.call(e):
-				return e
-	var ids := s.actors.keys()
-	ids.sort()
-	for id in ids:
-		if int(id) == actor_id:
-			continue
-		for e in s.actors[id].raw_equip_list():
-			if matches.call(e):
-				return e
-	for e in s.gear:
-		if matches.call(e):
-			return e
-	if include_warehouse:
-		var titles := s.warehouses.keys()
-		titles.sort()
-		for title in titles:
-			var w = s.warehouses[title]
-			if not w is Dictionary or not w.get("items") is Dictionary:
-				continue
-			for cat in XWarehouse.CATEGORIES:
-				for e in w.items.get(cat, []):
-					if matches.call(e):
-						return e
-	return null
+			if str(k) != aid and str(b.bound[k]) == iid:
+				return false
+	var sid := str(b.get("bound_seeds", {}).get(aid, "")) if b.get("bound_seeds") is Dictionary else ""
+	if sid != "" and str(item.get("tq_seed_id", "")) != sid:
+		return false
+	if not benming_row(actor_id).is_empty() and not _is_legal(actor_id, item):
+		return false
+	return true
 
 
-## 按持久身份修复该角色绑定：原实例仍在则补齐缺失的 bound_seeds；原实例号失联（如关开关星级仓库重编号）则按 bound_seeds 恢复 bound 指向新实例号
+static func _find_wh_rebound(s: XState, actor_id: int, include_warehouse: bool) -> Variant:
+	var b = XTianqiSave.peek(s, SECTION)
+	if not b is Dictionary or not b.get("wh_rebound") is Dictionary:
+		return null
+	var rid := str(b.wh_rebound.get(str(actor_id), ""))
+	if rid == "":
+		return null
+	var it = _find_owned_by_iid(s, rid)
+	if it == null and include_warehouse:
+		it = _find_warehouse_by_iid(s, rid)
+	return it if _valid_wh_rebound_item(s, actor_id, it, b) else null
+
+
+## 修复该角色绑定：原实例仍在则补齐缺失的 bound_seeds；原实例失联则仅认经本档存仓凭条核验通过的 wh_rebound 新实例号
 static func _recover_bound_for(s: XState, actor_id: int) -> void:
 	if not on(s):
 		return
@@ -294,13 +373,24 @@ static func _recover_bound_for(s: XState, actor_id: int) -> void:
 		var seeds = b.get("bound_seeds")
 		if not (seeds is Dictionary and str(seeds.get(aid, "")) != ""):
 			_record_seed(s, actor_id, cur)
+		if b.get("wh_rebound") is Dictionary and (b.wh_rebound as Dictionary).has(aid):
+			b.wh_rebound.erase(aid)
+			if (b.wh_rebound as Dictionary).is_empty():
+				b.erase("wh_rebound")
 		return
-	var sid := str(b.get("bound_seeds", {}).get(aid, "")) if b.get("bound_seeds") is Dictionary else ""
-	if sid == "":
-		return
-	var found = _find_by_seed(s, actor_id, sid, true)
+	var found = _find_wh_rebound(s, actor_id, true)
 	if found is Dictionary:
-		book(s).bound[aid] = str(found.get("instanceId", ""))
+		var d := book(s)
+		d.bound[aid] = str(found.get("instanceId", ""))
+		_record_seed(s, actor_id, found)
+		if d.get("wh_rebound") is Dictionary:
+			d.wh_rebound.erase(aid)
+			if (d.wh_rebound as Dictionary).is_empty():
+				d.erase("wh_rebound")
+	elif b.get("wh_rebound") is Dictionary and (b.wh_rebound as Dictionary).has(aid):
+		b.wh_rebound.erase(aid)
+		if (b.wh_rebound as Dictionary).is_empty():
+			b.erase("wh_rebound")
 
 
 static func _reconcile_bounds(s: XState) -> void:
@@ -310,7 +400,7 @@ static func _reconcile_bounds(s: XState) -> void:
 	if not b is Dictionary:
 		return
 	var aids := []
-	for map_key in ["bound", "bound_seeds"]:
+	for map_key in ["bound", "wh_rebound"]:
 		var m = b.get(map_key)
 		if m is Dictionary:
 			for k in m:
@@ -336,8 +426,7 @@ static func bound_item(s: XState, actor_id: int) -> Variant:
 		return it
 	if _find_warehouse_by_iid(s, iid) != null:
 		return null  # 原本命仍在普通方桌仓库里，不跨回退
-	var sid := str(b.get("bound_seeds", {}).get(aid, "")) if b.get("bound_seeds") is Dictionary else ""
-	return _find_by_seed(s, actor_id, sid, false) if sid != "" else null
+	return _find_wh_rebound(s, actor_id, false)
 
 
 ## 搬迁／查重用本命原件：先查身上与背包，再查普通方桌仓库（支持基础件存于方桌仓库时穿强化件直接搬迁）
@@ -355,8 +444,7 @@ static func _bound_source(s: XState, actor_id: int) -> Variant:
 	var wh = _find_warehouse_by_iid(s, iid)
 	if wh != null:
 		return wh
-	var sid := str(b.get("bound_seeds", {}).get(aid, "")) if b.get("bound_seeds") is Dictionary else ""
-	return _find_by_seed(s, actor_id, sid, true) if sid != "" else null
+	return _find_wh_rebound(s, actor_id, true)
 
 
 ## 这件是不是谁的本命（本命锁：不能卖、丢、喂入；J2 在各处调）。开关关着＝锁解除
@@ -369,18 +457,16 @@ static func is_benming(s: XState, item) -> bool:
 	var iid := str(item.get("instanceId", ""))
 	if iid != "" and b.get("bound") is Dictionary and (b.bound as Dictionary).values().any(func(v): return str(v) == iid):
 		return true
-	var sid := str(item.get("tq_seed_id", ""))
-	if sid != "" and b.get("bound_seeds") is Dictionary:
-		for k in b.bound_seeds:
-			if str(b.bound_seeds[k]) != sid:
+	if iid != "" and b.get("wh_rebound") is Dictionary:
+		for k in b.wh_rebound:
+			if str(b.wh_rebound[k]) != iid:
 				continue
 			var aid := int(k)
 			var orig_iid := str(b.get("bound", {}).get(str(k), "")) if b.get("bound") is Dictionary else ""
 			if _find_owned_by_iid(s, orig_iid) != null or _find_warehouse_by_iid(s, orig_iid) != null:
 				continue  # 原绑定实例仍在，不认副本
-			if not benming_row(aid).is_empty() and not _is_legal(aid, item):
-				continue
-			return true
+			if _valid_wh_rebound_item(s, aid, item, b):
+				return true
 	return false
 
 
@@ -477,7 +563,9 @@ static func activate(s: XState, actor_id: int, item: Dictionary) -> Dictionary:
 	j.slots[0] = _roll_entry(s, actor_id, j, 1)
 	j.n = 1
 	item[FIELD] = j
-	book(s).bound[str(actor_id)] = iid
+	var d := book(s)
+	d.bound[str(actor_id)] = iid
+	_clear_wh_track(d, str(actor_id))
 	_record_seed(s, actor_id, item)
 	return {"ok": j}
 
@@ -497,7 +585,9 @@ static func move_to(s: XState, actor_id: int, new_item: Dictionary) -> Dictionar
 		return {"error": "新件不对"}
 	new_item[FIELD] = old[FIELD]
 	old.erase(FIELD)
-	book(s).bound[str(actor_id)] = iid
+	var d := book(s)
+	d.bound[str(actor_id)] = iid
+	_clear_wh_track(d, str(actor_id))
 	_record_seed(s, actor_id, new_item)
 	return {"ok": new_item[FIELD]}
 
