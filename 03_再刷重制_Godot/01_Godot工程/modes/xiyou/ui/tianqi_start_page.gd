@@ -51,6 +51,8 @@ var _on_exit := Callable()      # 列表里按取消：回标题
 var _sprites: Array = []        # [{rect, frames:[AtlasTexture]}]
 var _sprite_t := 0.0
 var _reroll: Button
+var _free_pick: XTianqiFreePick
+var _free_pick_btn: Button
 
 
 func _init() -> void:
@@ -70,6 +72,9 @@ var _cancel_fn := Callable()
 
 
 func cancel() -> void:
+	if _free_pick != null and is_instance_valid(_free_pick):
+		_free_pick.cancel()
+		return
 	if card_mode:
 		_leave_card()
 		return
@@ -288,7 +293,9 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	# 阵容页：Y 键（手柄 Y）＝重新随机
+	# 阵容页：Y 键（手柄 Y）＝重新随机（本机开发自选弹窗打开时不响应）
+	if _free_pick != null and is_instance_valid(_free_pick):
+		return
 	if _reroll == null or not is_instance_valid(_reroll):
 		return
 	var hit := false
@@ -711,11 +718,13 @@ func _tween_prop(n: Node, prop: String, to, t: float) -> void:
 
 # ---------------------------------------------------------------- ③ 随机阵容
 
-## 五张角色卡（前 4 上场位、第 5 助力位）＋计数、规则句＋三个按钮。按钮由 entry.gd 接（TianqiConfirm 的 pressed 要绑 slot、key、lineup）。
-## 返回 {reroll, confirm, back}
-func build_lineup(slot: int, key: String, lineup: Array, on_back: Callable) -> Dictionary:
+## 五张角色卡（前 4 上场位、第 5 助力位）＋计数、规则句＋按钮。按钮由 entry.gd 接（TianqiConfirm 的 pressed 要绑 slot、key、lineup）。
+## 仅当 XTianqi.local_free_pick() 为真且传入 on_free_pick(picked) 时，显示本机开发「自选角色」入口与卡片点击换人；
+## 发行构建及闸门关闭时零改动。返回 {reroll, confirm, back, free_pick}
+func build_lineup(slot: int, key: String, lineup: Array, on_back: Callable, on_free_pick := Callable()) -> Dictionary:
+	var can_free := XTianqi.local_free_pick() and on_free_pick.is_valid()
 	var touch := XSkinKeyHints.touch_mode()
-	_frame(2, on_back, [["Y", "重新随机"], ["确定", "确认"], ["取消", "换难度"]], not touch)   # 触屏不挂（三个大按钮自己能点）
+	_frame(2, on_back, [["Y", "重新随机"], ["确定", "确认"], ["取消", "换难度"]], not touch)   # 触屏不挂（大按钮自己能点）
 	var d := XTianqi.difficulty(key)
 	_info_text("存档", "body", XUiSkin.TEXT_2)
 	_info_text(str(slot), "num", XUiSkin.TEXT, 19)
@@ -726,21 +735,38 @@ func build_lineup(slot: int, key: String, lineup: Array, on_back: Callable) -> D
 		r.custom_minimum_size = Vector2(28, 28)
 		info.add_child(r)
 	_info_text(str(d.get("name", "")), "body", XUiSkin.TEXT, 17)
+	if can_free:
+		info.add_child(_chip("开发自选", XUiSkin.GOLD, XUiSkin.fs(14)))
 	# 组头
 	var front_w := XTianqi.FIGHTERS * ACTOR_W + (XTianqi.FIGHTERS - 1) * ACTOR_GAP
 	var x0 := (1280.0 - (front_w + HELPER_GAP + ACTOR_W)) / 2.0
 	_group_head("上场位", "4 人直接参战", Vector2(x0, ACTOR_TOP - 34))
 	_group_head("助力位", "战斗中可换上", Vector2(x0 + front_w + HELPER_GAP, ACTOR_TOP - 34))
+	var open_picker := func(focus_idx: int):
+		if not XTianqi.local_free_pick():
+			return
+		if _free_pick != null and is_instance_valid(_free_pick):
+			return
+		_free_pick = XTianqiFreePick.open(self, key, lineup, focus_idx,
+			func(picked: Array):
+				_free_pick = null
+				on_free_pick.call(picked),
+			func():
+				_free_pick = null
+				if _free_pick_btn != null and is_instance_valid(_free_pick_btn):
+					_free_pick_btn.grab_focus())
 	_sprites.clear()
 	var cards: Array = []
 	for i in lineup.size():
 		var x := x0 + i * (ACTOR_W + ACTOR_GAP) + (HELPER_GAP - ACTOR_GAP if i >= XTianqi.FIGHTERS else 0.0)
 		var c := _actor_card(int(lineup[i]), i)
+		if can_free:
+			_attach_slot_pick(c, i, open_picker)
 		c.position = Vector2(x, ACTOR_TOP)
 		stage.add_child(c)
 		cards.append(c)
 	_flip_in(cards)
-	# 底部左：计数＋规则句（右边界 ≤ 596）
+	# 底部左：计数＋规则句（默认右边界 ≤ 596；本机开发自选开启时缩至 ≤ 580 给「自选角色」让位）
 	var n_super := lineup.filter(func(id): return XTianqiSkills.tier_of(int(id), true) == XTier.SUPER).size()
 	var n_strong := lineup.filter(func(id): return XTianqiSkills.tier_of(int(id), true) == XTier.STRONG).size()
 	var n_weak := lineup.filter(func(id): return XTianqiSkills.tier_of(int(id), true) == XTier.WEAK).size()
@@ -758,25 +784,32 @@ func build_lineup(slot: int, key: String, lineup: Array, on_back: Callable) -> D
 	var rl := _label(rule, "body", XUiSkin.fs(15), XUiSkin.TEXT_2)
 	rl.name = "LineupRule"
 	rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	stage.add_child(_at(rl, Vector2(x0, 574), Vector2(596 - x0, 48)))
-	# 底部右：三个按钮
+	stage.add_child(_at(rl, Vector2(x0, 574), Vector2((580.0 if can_free else 596.0) - x0, 48)))
+	# 底部右：按钮（默认 3 个；本机开发自选开启时左侧加「自选角色」）
+	var free_btn: Button = null
 	var roll := _button("重新随机", "TianqiReroll")
 	var ok := _button("就是他们了", "TianqiConfirm", true)
 	var back := _button("返回", "WindowBack")
 	var right := 1280.0 - x0
-	var specs := [[roll, 172.0], [ok, 212.0], [back, 132.0]]
+	var specs: Array = [[roll, 172.0], [ok, 212.0], [back, 132.0]]
+	var gap := 12.0
+	if can_free:
+		free_btn = _button("自选角色", "TianqiFreePick", false, 18)
+		free_btn.pressed.connect(open_picker.bind(0))
+		specs = [[free_btn, 136.0], [roll, 160.0], [ok, 200.0], [back, 120.0]]
+		gap = 10.0
 	var x := right
 	for i in range(specs.size() - 1, -1, -1):
 		var bw: float = specs[i][1]
 		x -= bw
 		var b: Button = specs[i][0]
 		stage.add_child(_at(b, Vector2(x, 548), Vector2(bw, 56)))
-		x -= 12.0
-	var btns := [roll, ok, back]
-	for i in 3:
+		x -= gap
+	var btns: Array = [free_btn, roll, ok, back] if can_free else [roll, ok, back]
+	for i in btns.size():
 		var b: Button = btns[i]
-		var prev: Button = btns[posmod(i - 1, 3)]
-		var next: Button = btns[posmod(i + 1, 3)]
+		var prev: Button = btns[posmod(i - 1, btns.size())]
+		var next: Button = btns[posmod(i + 1, btns.size())]
 		b.focus_neighbor_left = b.get_path_to(prev)
 		b.focus_neighbor_top = b.get_path_to(prev)
 		b.focus_neighbor_right = b.get_path_to(next)
@@ -784,9 +817,34 @@ func build_lineup(slot: int, key: String, lineup: Array, on_back: Callable) -> D
 		b.focus_previous = b.focus_neighbor_left
 		b.focus_next = b.focus_neighbor_right
 	_reroll = roll
+	_free_pick_btn = free_btn
 	roll.grab_focus.call_deferred()
 	relayout()
-	return {"reroll": roll, "confirm": ok, "back": back}
+	return {"reroll": roll, "confirm": ok, "back": back, "free_pick": free_btn}
+
+
+func _attach_slot_pick(card_panel: Panel, slot_idx: int, open_picker: Callable) -> void:
+	var btn := Button.new()
+	btn.name = "TianqiSlotPick%d" % slot_idx
+	btn.flat = true
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	btn.size = Vector2(ACTOR_W, ACTOR_H)
+	var empty := StyleBoxEmpty.new()
+	var hov := StyleBoxFlat.new()
+	hov.bg_color = Color(XUiSkin.GOLD, 0.08)
+	hov.border_color = Color(XUiSkin.GOLD, 0.9)
+	hov.set_border_width_all(2)
+	hov.set_corner_radius_all(XUiSkin.RADIUS)
+	btn.add_theme_stylebox_override("normal", empty)
+	btn.add_theme_stylebox_override("hover", hov)
+	btn.add_theme_stylebox_override("pressed", hov)
+	btn.add_theme_stylebox_override("focus", empty)
+	btn.pressed.connect(open_picker.bind(slot_idx))
+	card_panel.add_child(btn)
+	var tip := _label("点击换人", "body", XUiSkin.fs(12), XUiSkin.GOLD_LIGHT)
+	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	card_panel.add_child(_at(tip, Vector2(ACTOR_W - 84, 12), Vector2(72, 18)))
 
 
 func _group_head(title: String, sub: String, pos: Vector2) -> void:
