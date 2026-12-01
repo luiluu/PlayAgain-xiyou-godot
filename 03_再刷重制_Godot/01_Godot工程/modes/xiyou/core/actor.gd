@@ -376,6 +376,8 @@ func add_state(id: int, random: XRandomStream = null) -> void:
 		return  # 米拉终焉 isStateResist／addState 包装：黑龙形态挡名单状态
 	if XToji.blocks_state(self, id):
 		return  # 甚尔 addState 包装：暴君挡负面状态
+	if XTianqiMiemiezi.blocks_state(self, id):
+		return  # 天启篇咩咩子（T650）：棘王咆哮 2 回合免疫控制
 	if XYunshang.ghost_death(self, id):
 		return  # 云裳不渡黄泉 addState／die 包装：首次倒下留衣魂，衣魂期间不阵亡
 	var fresh := not state_ids.has(id)

@@ -426,6 +426,8 @@ static func patch_skill(id: int, r: Dictionary) -> void:
 		r.repeats = SLASH_HITS
 	elif id == MM_KING_NEEDLES:
 		r.repeats = NEEDLES_HITS
+	if id == MM_KING_SLASH or id == MM_KING_NEEDLES:
+		r.erase("yepSeq")  # 模板技能带行动序列时 repeats 不生效（段数在序列里）；多段招去掉序列走 repeats
 	if HIDDEN_SKILLS.has(id):
 		r._tq_miemiezi_hidden = true
 		if not str(r.note).contains("<Hide in Battle>"):
@@ -554,6 +556,15 @@ static func start_battle(logic) -> void:
 				d.diamond = SPIKE_MAX  # 不灭金刚棘：开战满 5 层
 			elif knows(a, MM_DRAGON_PRESSURE):
 				d.spikes = PRESSURE_START  # 噬龙威压：开战自带 2 层
+			_sync_spike_states(logic, a)
+
+
+## 开战移除 removeAtBattleEnd 状态之后（battle_logic.setup）：补挂棘刺／金刚棘状态栏
+static func start_states(logic) -> void:
+	if logic == null or not _on(logic.state):
+		return
+	for a in logic.actors:
+		if own(a) and _temp.has(a):
 			_sync_spike_states(logic, a)
 
 
@@ -719,7 +730,7 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 				rate += BERSERK_DRAIN * float(mini(BERSERK_CAP, field_lacer_total(logic)))
 			if rate > 0.0 and u.is_alive():
 				logic.gain_hp(u, dmg * rate)
-		if t.is_dead():
+		if t.is_dead() or bool(r.get("died", false)) or float(t.hp) <= 0.0:
 			_note_kill(u)
 		elif not _cast.is_empty():
 			var before := float(_cast.shields.get(t, 0.0))
@@ -792,6 +803,7 @@ static func finish(logic, u, skill) -> Array:
 	if own(u) and u.is_alive() and OWN_ACTIVE.has(id) and not _cast.is_empty() and is_same(_cast.get("user"), u):
 		logs.append_array(_finish_cast(logic, u, id))
 	_cast = {}
+	logs.append_array(flush(logic))  # 敌人行动里攒下的剥落反击、生态霸主反击在这次行动收尾结算
 	return logs
 
 
