@@ -717,14 +717,15 @@ func _tq_zhengdao_confirm(slot: int) -> void:
 		no.grab_focus.call_deferred()
 
 
-## 随机阵容：5 人，第一个是 1 号位；不满意就重抽，次数不限
+## 随机阵容：5 人，第一个是 1 号位；不满意就重抽，次数不限。本机开发闸门开启时（XTianqi.local_free_pick）允许按当前难度规则自选角色。
 func _tq_lineup(slot: int, key: String, lineup: Array) -> void:
 	if lineup.is_empty():
 		_tq_rng.randomize()
 		lineup = XTianqi.roll_lineup(key, _tq_rng)
 	if _tq_skin():
 		var p := _tq_page()
-		var b: Dictionary = p.build_lineup(slot, key, lineup, _tq_difficulty.bind(slot, key))
+		var b: Dictionary = p.build_lineup(slot, key, lineup, _tq_difficulty.bind(slot, key),
+			func(picked: Array): _tq_lineup(slot, key, picked))
 		(b.reroll as Button).pressed.connect(func(): _tq_lineup(slot, key, []))
 		(b.confirm as Button).pressed.connect(_tq_start.bind(slot, key, lineup))
 		(b.back as Button).pressed.connect(_tq_difficulty.bind(slot, key))
@@ -746,6 +747,19 @@ func _tq_lineup(slot: int, key: String, lineup: Array) -> void:
 	var roll := XUI.button("重新随机")
 	roll.name = "TianqiReroll"
 	_add(roll, func(): _tq_lineup(slot, key, []))
+	if XTianqi.local_free_pick():
+		var fp_btn := XUI.button("自选角色（开发）")
+		fp_btn.name = "TianqiFreePick"
+		_add(fp_btn, func():
+			var prev_back := _back
+			var dlg := XTianqiFreePick.open(_layer, key, lineup, 0,
+				func(picked: Array): _tq_lineup(slot, key, picked),
+				func():
+					_back = prev_back
+					if is_instance_valid(fp_btn):
+						fp_btn.grab_focus())
+			if dlg != null:
+				_back = dlg.cancel)
 	var ok := XUI.button("就是他们了")
 	ok.name = "TianqiConfirm"
 	_add(ok, _tq_start.bind(slot, key, lineup))

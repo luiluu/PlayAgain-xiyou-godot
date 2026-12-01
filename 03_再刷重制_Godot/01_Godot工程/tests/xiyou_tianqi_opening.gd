@@ -53,6 +53,7 @@ func _run() -> void:
 	seed(20261110)
 	_lineups()
 	await _title_pages()
+	await _free_pick()
 	await _opening()
 	_rules()
 	await _revert()
@@ -321,6 +322,187 @@ func _title_pages() -> void:
 				old_title_bad[k] = {"got": title_txt, "want": want_old_titles[k]}
 		_check("old_lineup_title_super_cap_text_t433", old_title_bad.is_empty(), old_title_bad)
 		XConfig._values["codexUiSkin"] = true
+
+
+func _free_pick() -> void:
+	var w: Array = XTianqiSkills.ids(XTier.WEAK, true).filter(func(id): return not XImportedBalance.is_disabled_actor(id))
+	var st: Array = XTianqiSkills.ids(XTier.STRONG, true).filter(func(id): return not XImportedBalance.is_disabled_actor(id))
+	var sup: Array = XTianqiSkills.ids(XTier.SUPER, true).filter(func(id): return not XImportedBalance.is_disabled_actor(id) and not [95, 173].has(id))
+	var bad_xunchang := [sup[0], st[0], w[0], w[1], w[2]]
+	var custom_lianyu := [sup[0], sup[1], st[0], w[0], w[1]]
+	var bad_lianyu_helper := [sup[0], st[0], w[0], w[1], sup[1]]
+	var entry = _scene()
+	# 1. 默认／未放开关文件：闸门关闭、无按钮、硬拦截、弹窗拒绝创建
+	_check("fp_ignored_with_dir_override", XSave.dir_override != "" and XTianqi.local_free_pick_override == "" and not XTianqi.local_free_pick())
+	var dir0 := XSave.dir_override
+	XSave.dir_override = ""
+	var fp_test_guard := not XTianqi.local_free_pick() and XTianqi._test_scene()
+	XSave.dir_override = dir0
+	_check("fp_ignored_in_test_scene", fp_test_guard)
+	var fp_file := XSave.dir().path_join("free_pick_unlock_test")
+	DirAccess.make_dir_recursive_absolute(XSave.dir())
+	DirAccess.remove_absolute(fp_file)
+	XTianqi.local_free_pick_override = fp_file
+	_check("fp_no_file_off", not XTianqi.local_free_pick() and XTianqi.free_pick_pool("lianyu").is_empty())
+	entry._tq_lineup(2, "lianyu", [])
+	await get_tree().process_frame
+	_check("fp_no_file_no_ui", _find(entry, "TianqiFreePick") == null and _find(entry, "TianqiSlotPick0") == null)
+	_check("fp_no_file_open_null", XTianqiFreePick.open(entry, "lianyu", custom_lianyu, 0, Callable(), Callable()) == null)
+	# 闸门关闭时强行用违规阵容调用 _tq_start：必须拦下并回退合法随机阵容，不进地图
+	entry._tq_start(2, "xunchang", bad_xunchang)
+	await get_tree().process_frame
+	var fallback_ids := range(XTianqi.LINEUP_SIZE).map(func(i):
+		var n = _find(entry, "TianqiActor%d" % i)
+		return int(n.get_meta("actor_id", 0)) if n != null else 0)
+	_check("fp_closed_start_fallback_random", _scene() == entry and XTianqi.lineup_ok("xunchang", fallback_ids), fallback_ids)
+
+	# 2. 放上本机开关文件：闸门开启，严格按当前难度候选池与规则（选 a）
+	var f := FileAccess.open(fp_file, FileAccess.WRITE)
+	_check("fp_file_written", f != null, FileAccess.get_open_error())
+	if f != null:
+		f.store_string("1")
+		f.close()
+	var pool_xc := XTianqi.free_pick_pool("xunchang")
+	var pool_ly := XTianqi.free_pick_pool("lianyu")
+	_check("fp_enabled_pools_strict", XTianqi.local_free_pick()
+		and (pool_xc.get(XTier.SUPER, []) as Array).is_empty()
+		and not (pool_xc.get(XTier.WEAK, []) as Array).is_empty()
+		and not (pool_ly.get(XTier.SUPER, []) as Array).is_empty()
+		and not XTianqi.lineup_ok("xunchang", bad_xunchang)
+		and not XTianqi.lineup_ok("lianyu", bad_lianyu_helper)
+		and XTianqi.lineup_ok("lianyu", custom_lianyu))
+	# 新界面 UI（炼狱）：按钮＋槽位点击打开＋搜索＋违规放助力位超强者禁用应用＋合法 5 人阵容启用应用
+	entry._tq_lineup(4, "lianyu", [])
+	await get_tree().process_frame
+	var fp_btn = _find(entry, "TianqiFreePick") as Button
+	var roll_btn = _find(entry, "TianqiReroll") as Button
+	var slot_pick0 = _find(entry, "TianqiSlotPick0") as Button
+	_check("fp_skin_ui_shown", fp_btn != null and slot_pick0 != null)
+	# 打开前焦点在背后 roll 按钮上；打开后必须切入弹窗内 FreePickSlot0，且企图逃回背后按钮时会被焦点围栏拦回弹窗内
+	roll_btn.grab_focus()
+	await get_tree().process_frame
+	fp_btn.pressed.emit()
+	await get_tree().process_frame
+	var dlg = _find(entry, "TianqiFreePickModal") as XTianqiFreePick
+	_check("fp_modal_opened", dlg != null)
+	var fo_open := get_viewport().gui_get_focus_owner()
+	var focus_in_modal: bool = dlg != null and fo_open != null and dlg.is_ancestor_of(fo_open) and str(fo_open.name) == "FreePickSlot0" and fo_open != roll_btn
+	roll_btn.grab_focus()
+	await get_tree().process_frame
+	var fo_trapped := get_viewport().gui_get_focus_owner()
+	var focus_trapped: bool = dlg != null and fo_trapped != null and dlg.is_ancestor_of(fo_trapped) and fo_trapped != roll_btn
+	_check("fp_modal_focus_trapped", focus_in_modal and focus_trapped,
+		{"open": fo_open.name if fo_open != null else null, "trapped": fo_trapped.name if fo_trapped != null else null})
+	var search = _find(dlg, "FreePickSearch") as LineEdit
+	search.text = str(sup[0])
+	search.text_changed.emit(search.text)
+	await get_tree().process_frame
+	var found_sup0 = _find(dlg, "FreePickActor_%d" % sup[0]) as Button
+	_check("fp_search_found", found_sup0 != null)
+	search.text = ""
+	search.text_changed.emit("")
+	await get_tree().process_frame
+	# 先故意在炼狱把超强者放进助力位（第 5 格）：应严格拦截，应用按钮禁用
+	for idx in bad_lianyu_helper.size():
+		var sb_bad = _find(dlg, "FreePickSlot%d" % idx) as Button
+		sb_bad.pressed.emit()
+		var ab_bad = _find(dlg, "FreePickActor_%d" % bad_lianyu_helper[idx]) as Button
+		if ab_bad != null:
+			ab_bad.pressed.emit()
+	await get_tree().process_frame
+	var apply_btn = _find(dlg, "FreePickApply") as Button
+	_check("fp_illegal_helper_super_blocked", apply_btn != null and apply_btn.disabled)
+	# 改为合规的炼狱自选阵容：应用按钮可用，确认后页面刷新为所选 5 人
+	for idx in custom_lianyu.size():
+		var sb = _find(dlg, "FreePickSlot%d" % idx) as Button
+		sb.pressed.emit()
+		var ab = _find(dlg, "FreePickActor_%d" % custom_lianyu[idx]) as Button
+		if ab != null:
+			ab.pressed.emit()
+	await get_tree().process_frame
+	_check("fp_apply_enabled", apply_btn != null and not apply_btn.disabled)
+	apply_btn.pressed.emit()
+	await get_tree().process_frame
+	var applied_ids := range(XTianqi.LINEUP_SIZE).map(func(i):
+		var n = _find(entry, "TianqiActor%d" % i)
+		return int(n.get_meta("actor_id", 0)) if n != null else 0)
+	_check("fp_applied_lineup", applied_ids == custom_lianyu and _find(entry, "TianqiFreePick") is Button, applied_ids)
+	# 寻常难度打开自选弹窗：超强者筛选按钮禁用（0 人）
+	entry._tq_lineup(4, "xunchang", [])
+	await get_tree().process_frame
+	var xc_fp = _find(entry, "TianqiFreePick") as Button
+	xc_fp.pressed.emit()
+	await get_tree().process_frame
+	var xc_dlg = _find(entry, "TianqiFreePickModal") as XTianqiFreePick
+	var xc_sup_tab = _find(xc_dlg, "FreePickTier_super") as Button if xc_dlg != null else null
+	_check("fp_xunchang_no_super_pool", xc_sup_tab != null and xc_sup_tab.disabled and xc_sup_tab.text.contains("(0)"))
+	if xc_dlg != null:
+		xc_dlg.cancel()
+		await get_tree().process_frame
+	var fo_after_cancel := get_viewport().gui_get_focus_owner()
+	_check("fp_cancel_restores_focus", fo_after_cancel != null and str(fo_after_cancel.name) == "TianqiFreePick",
+		fo_after_cancel.name if fo_after_cancel != null else null)
+	# 旧窗口回退路径也能打开并取消
+	XConfig._values["codexUiSkin"] = false
+	entry._tq_lineup(4, "lianyu", custom_lianyu)
+	await get_tree().process_frame
+	var old_fp = _find(entry, "TianqiFreePick") as Button
+	var old_opened := false
+	if old_fp != null:
+		old_fp.pressed.emit()
+		await get_tree().process_frame
+		var old_dlg = _find(entry, "TianqiFreePickModal") as XTianqiFreePick
+		old_opened = old_dlg != null
+		if old_dlg != null:
+			old_dlg.cancel()
+			await get_tree().process_frame
+	_check("fp_legacy_window_works", old_fp != null and old_opened)
+	XConfig._values["codexUiSkin"] = true
+
+	# 3. 实跑开局进大厅：验证自选炼狱阵容完整入队、出战栏合规、1 号位技能到位、enforce_party 不放宽
+	XMessageBox.auto_answers = ["自选测试"]
+	entry._tq_lineup(4, "lianyu", custom_lianyu)
+	await get_tree().process_frame
+	var ok_btn = _find(entry, "TianqiConfirm") as Button
+	ok_btn.pressed.emit()
+	var s := XState.current
+	var reached := await _wait(func(): return _map_idle(4) and s.self_switch(4, 20, "A"))
+	_check("fp_opening_hub_reached", reached and s.party == custom_lianyu and s.battle_slots == custom_lianyu,
+		{"reached": reached, "party": s.party, "slots": s.battle_slots})
+	_check("fp_opening_rules_strict", XTianqi.active(s) and XTianqi.super_cap(s) == 2 and not XTianqi.helper_super_ok(s)
+		and s.actor(custom_lianyu[0]).skill_ids.has(2571) and s.actor(custom_lianyu[0]).skill_ids.has(2786))
+	await _wait(func(): return _map_idle(4) and s.self_switch(4, 76, "A") and (not XRift.STAGE2 or s.self_switch(4, XRift.RIFT2, "A")))
+
+	# 4. 模拟未来发行版（即使 RELEASE_OPEN=true 且开关文件仍在）：彻底硬拦截
+	var prev_sim := ReleaseEntry.simulate_release
+	var prev_open := XTianqi.RELEASE_OPEN
+	var dummy := Control.new()
+	ReleaseEntry.simulate_release = true
+	XTianqi.RELEASE_OPEN = true
+	var rel_blocked := not XTianqi.local_free_pick() \
+		and XTianqi.free_pick_pool("lianyu").is_empty() \
+		and XTianqiFreePick.open(dummy, "lianyu", custom_lianyu, 0, Callable(), Callable()) == null
+	_check("fp_future_release_hard_blocked", rel_blocked)
+	XTianqi.RELEASE_OPEN = prev_open
+	ReleaseEntry.simulate_release = prev_sim
+
+	# 模拟发行预设 custom_features="tianqi_release"：即使在调试构建里同样彻底硬拦截
+	XTianqi.simulate_release_feature = true
+	_check("fp_release_feature_hard_blocked", not XTianqi.local_free_pick()
+		and XTianqi.free_pick_pool("lianyu").is_empty()
+		and XTianqiFreePick.open(dummy, "lianyu", custom_lianyu, 0, Callable(), Callable()) == null)
+	XTianqi.simulate_release_feature = false
+	dummy.free()
+
+	# 5. 西游档零影响（即便本机自选闸门开启）
+	var old := XState.new_game_blank()
+	_check("fp_legacy_save_untouched", not XTianqi.active(old) and XTianqi.super_cap(old) == -1 and XBonds.enabled(old))
+
+	# 6. 清理开关文件并还原
+	DirAccess.remove_absolute(fp_file)
+	_check("fp_removed_off", not XTianqi.local_free_pick())
+	XTianqi.local_free_pick_override = ""
+	XState.current = null
 
 
 func _opening() -> void:

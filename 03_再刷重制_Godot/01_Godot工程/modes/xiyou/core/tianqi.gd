@@ -27,6 +27,19 @@ static var ZHENGDAO_OPEN := false
 const LOCAL_ZHENGDAO_PATH := "user://modes/xiyou/zhengdao_unlock"
 ## 测试用：非空时替代上面的路径
 static var local_zhengdao_override := ""
+## 本机开局自选角色（方案 A，沿用事项 117 证道开关模式；未来任何发行版硬隔离禁用）：
+## 必须同时满足：
+##   1) 构建硬闸门 _free_pick_build_allowed()：非发行构建（not ReleaseEntry.is_release()，即 OS.is_debug_build() 为真且非模拟发行）
+##      且不含三大发行预设的 custom_features="tianqi_release"（not OS.has_feature("tianqi_release")）。
+##      三大平台发行预设均用 --export-release 导出且带 tianqi_release，未来天启篇正式开放后仍恒为 false，反编译或手建文件均无效。
+##   2) 非测试／非截图隔离（复用 _local_allowed，避免本机工作树跑专项或截图被本机开关影响）。
+##   3) 本机开关文件存在：user://modes/xiyou/free_pick_unlock（位于工程外、不入 Git、不进 .pck；删掉即随时还原关闭）。
+## 自选严格遵守当前难度候选池（pool）、超强者上限（super_cap）及助力位规则（lineup_ok），不放宽 XItemMarks.enforce_party。
+const LOCAL_FREE_PICK_PATH := "user://modes/xiyou/free_pick_unlock"
+## 测试用：非空时替代上面的路径（仍受 _free_pick_build_allowed 硬拦，模拟发行或 tianqi_release 必返 false）
+static var local_free_pick_override := ""
+## 测试用：模拟发行预设的 custom_features="tianqi_release"（true 时 _free_pick_build_allowed 恒为 false）
+static var simulate_release_feature := false
 
 const RULES_VERSION := 1
 const HALL_MAP := 4
@@ -184,6 +197,25 @@ static func local_zhengdao() -> bool:
 	if not _local_allowed(XSave.dir_override, XConfig.screenshot_mode(), _test_scene()):
 		return false
 	return FileAccess.file_exists(LOCAL_ZHENGDAO_PATH)
+
+
+## 本机开局自选的构建硬闸门（方案 A）：非发行构建且不含三大发行预设的 tianqi_release 特性。
+static func _free_pick_build_allowed() -> bool:
+	return not ReleaseEntry.is_release() \
+		and not simulate_release_feature \
+		and not OS.has_feature("tianqi_release")
+
+
+## 本机开局自选角色是否开启：构建硬闸门＋非测试／非截图隔离＋本机开关文件存在。
+## 发行构建中恒为 false，即使手动建文件或改存档也完全无效。
+static func local_free_pick() -> bool:
+	if not _free_pick_build_allowed():
+		return false
+	if local_free_pick_override != "":
+		return FileAccess.file_exists(local_free_pick_override)
+	if not _local_allowed(XSave.dir_override, XConfig.screenshot_mode(), _test_scene()):
+		return false
+	return FileAccess.file_exists(LOCAL_FREE_PICK_PATH)
 
 
 ## 读不读真实的本机文件：测试改了存档目录、截图模式、主场景是 res://tests/ 下的专项，一律不读（Kyo 本机所有工作树共用同一个 user 目录）
@@ -349,6 +381,13 @@ static func lineup_ok(key: String, lineup: Array) -> bool:
 	var front := lineup.slice(0, FIGHTERS).filter(func(id): return XTianqiSkills.is_super(id, true)).size()
 	var helper_bad := XTianqiSkills.is_super(lineup[HELPER_SLOT], true) and not helper_super_key(key)
 	return supers <= lineup_super_max(key) and front <= int(d.super_cap) and not helper_bad
+
+
+## 本机开发自选候选池：闸门关闭时返回空表；开启时严格按当前难度候选池 pool(key)（不放宽难度池与超强者限制）。
+static func free_pick_pool(key: String) -> Dictionary:
+	if not local_free_pick():
+		return {}
+	return pool(key)
 
 
 # ---- 开新档 ----
