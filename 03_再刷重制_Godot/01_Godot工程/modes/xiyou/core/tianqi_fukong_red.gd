@@ -111,7 +111,7 @@ static func _knows(a, sid: int) -> bool:
 
 
 static func _d(a) -> Dictionary:
-	var k := a.get_instance_id()
+	var k: int = a.get_instance_id()
 	if not _t.has(k):
 		_t[k] = {"crisis_used": false, "immortal_used": false, "aftershock_turn": -1, "ctx": {}}
 	return _t[k]
@@ -355,7 +355,7 @@ static func uncounterable(u) -> bool:
 static func strip_shield(u, t, item: Dictionary) -> Dictionary:
 	if not is_red(u) or is_same(u, t) or int(item.get("id", 0)) != FLASH:
 		return {}
-	var iid := t.get_instance_id()
+	var iid: int = t.get_instance_id()
 	var saved := {"native": float(t.shield), "rows": XShieldLedger._rows.get(iid)}
 	t.shield = 0.0
 	XShieldLedger._rows.erase(iid)
