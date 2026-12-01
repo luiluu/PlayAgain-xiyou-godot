@@ -450,7 +450,7 @@ func _execute(c: Dictionary):
 		318:
 			# 增减技能 [指定方式, 角色/变量, 0 学会 1 遗忘, 技能]；角色 0 为全队
 			var aid := int(p[1]) if int(p[0]) == 0 else int(state().variable(int(p[1])))
-			var targets: Array = _party_members() if aid == 0 else ([state().actor(aid)] if not XDB.rec("Actors", aid).is_empty() else [])
+			var targets: Array = _party_members() if aid == 0 else ([state().actor(aid)] if not XDB.rec("Actors", aid).is_empty() and not XTianqiPlaceholders.hidden(aid, state()) else [])
 			for a in targets:
 				if int(p[2]) == 0:
 					var sec_reason := XTianqiSecrets.learn_reason(a, int(p[3]), state())

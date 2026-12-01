@@ -347,6 +347,8 @@ func actor(id: int) -> XActor:
 func add_actor_op(op: Dictionary) -> void:
 	actor_ops.append(op)
 	for a in actors.values():
+		if XTianqiPlaceholders.hidden(a.actor_id, self):
+			continue  # 核查 P1-1：延期全员操作不对隐藏占位角色生效
 		_apply_actor_op(a, op)
 		a.refresh_passive()
 
@@ -939,9 +941,9 @@ static func from_dict(d: Dictionary) -> XState:
 	XTextFix.begin_load(tq_flags is Dictionary and int(tq_flags.get("rules", 0)) >= 1)
 	s.difficulty = int(d.difficulty)
 	for id_s in d.actors:
-		var row: Dictionary = d.actors[id_s]
 		if XTianqiPlaceholders.reserved(int(id_s)) and XDB.rec("Actors", int(id_s)).is_empty():
 			continue  # 核查 P1-1：占位模块关着时，旧档里漏存的占位行跳过（XSave.valid_data 同样放过）
+		var row: Dictionary = d.actors[id_s]
 		var x2 := XActor.new().setup(int(id_s))
 		if row.has("classId") and not XDB.rec("Classes", int(row.classId)).is_empty():
 			x2.class_id = int(row.classId)

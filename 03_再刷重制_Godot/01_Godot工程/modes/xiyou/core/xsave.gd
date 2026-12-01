@@ -224,7 +224,7 @@ static func valid_data(d) -> bool:
 			return false
 	for key in d.actors:
 		var row = d.actors[key]
-		if XTianqiPlaceholders.reserved(int(key)) and XDB.rec("Actors", int(key)).is_empty():
+		if row is Dictionary and XTianqiPlaceholders.reserved(int(key)) and XDB.rec("Actors", int(key)).is_empty():
 			continue  # 核查 P1-1：关了占位模块读旧档，漏存的启封占位行不算坏档（from_dict 跳过）
 		if XDB.rec("Actors", int(key)).is_empty() or not row is Dictionary:
 			return false

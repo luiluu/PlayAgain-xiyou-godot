@@ -155,7 +155,7 @@ func _actor_states_script(code: String) -> bool:
 	if ops.is_empty():
 		return false
 	for o in ops:
-		if XDB.rec("Actors", o[0]).is_empty():
+		if XDB.rec("Actors", o[0]).is_empty() or XTianqiPlaceholders.hidden(int(o[0]), state()):
 			return true   # 原版读到 null 抛错、YEP 吞掉：这句起都不做
 		var b = null
 		for a in logic.actors:
@@ -305,7 +305,7 @@ func _push_recast_script(code: String) -> bool:
 		a = user
 	else:
 		var aid := int(state().variable(int(m.get_string(2))))
-		a = null if XDB.rec("Actors", aid).is_empty() else state().actor(aid)
+		a = null if XDB.rec("Actors", aid).is_empty() or XTianqiPlaceholders.hidden(aid, state()) else state().actor(aid)
 	if a is XActor and _recast_meets(a, [["has_skill", int(m.get_string(3)), 0]]) and logic.actors.has(a) and not logic.alive(logic.enemies).is_empty() and XTianqiLedger.take_extra(logic, a, "event.push_recast", true):  # 回合预算（期三）
 		logic.pending_force = {"user": a, "skill": int(m.get_string(4))}
 	return true
@@ -388,7 +388,7 @@ func _count_skills_script(code: String) -> bool:
 		js = js.substr(m.get_end())
 	if loops.is_empty():
 		return false
-	if XDB.rec("Actors", aid).is_empty():
+	if XDB.rec("Actors", aid).is_empty() or XTianqiPlaceholders.hidden(aid, state()):
 		return true
 	var learned := {}
 	for k in state().actor(aid).skills():
