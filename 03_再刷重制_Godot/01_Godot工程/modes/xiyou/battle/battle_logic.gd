@@ -1078,8 +1078,32 @@ func auto_battle_action(a: XActor) -> Array:
 	var guyu := XGuyu.auto_action(self, a)  # 谷雨 makeAutoBattleActions 包装（云裳之外：modules.json 谷雨第 37、云裳第 30）：固定判断压过挂机与智能 AI
 	if not guyu.is_empty():
 		return guyu
-	var r := XTusu.auto(self, a, XXuanBattle.auto_action(self, a, _auto_battle_action(a)))  # 璇 makeAutoBattleActions 包装（屠苏之内）：附身自律时防御，本体救人、寄星；屠苏 makeAutoBattleActions 包装：屠苏自己按规则易武／支援／化武，持武者比武装技能
+	var r := XTusu.auto(self, a, XXuanBattle.auto_action(self, a, tq_attack_swap(a, _auto_battle_action(a))))  # T654：天启篇智能 AI 关着、攻击指令用不了时换招  # 璇 makeAutoBattleActions 包装（屠苏之内）：附身自律时防御，本体救人、寄星；屠苏 makeAutoBattleActions 包装：屠苏自己按规则易武／支援／化武，持武者比武装技能
 	XYunshang.auto_battle(self, a)  # 云裳 makeAutoBattleActions 包装（原选择之后）：免费赠行、放行、六衡裁身、收袖
+	return r
+
+
+## T654（Kyo 12-01 事项 125「要，补这条规则」）：天启篇存档、智能 AI 关着的自动战斗（挂机、自动按钮）本来要出「攻击」指令——
+## 技能顺序表没排、表里排的是 1 号、表里的招用不了退回、小魔炮挂机退回——而攻击指令此刻用不了（冷却／预热中，或别的让手动指令窗把「攻击」灰显的原因，即 can_use 否）时换招：
+## 一、借智能 AI 代选这一下（XSmartAI.choose，只收技能；它选中物品不算，不替没开智能 AI 的玩家吃药）；
+## 二、选不出技能就防御；三、防御也用不了才照原版硬出攻击。
+## 全体角色通用（看的是此刻的攻击指令：甚尔各形态主技能、宿傩、屠苏武具态、<Replace Attack> 装备／状态等）。攻击能用、智能 AI 开着、手动、西游档都原样返回。
+## 回退：TQ_AUTO_ATTACK_SWAP = false（照原版：角色行动不查冷却，冷却中照放）
+static var TQ_AUTO_ATTACK_SWAP := true
+
+
+func tq_attack_swap(a: XActor, r: Array) -> Array:
+	if not TQ_AUTO_ATTACK_SWAP or r.is_empty() or not (r[0] is Dictionary) or not XTianqi.active(state) or XConfig.smart_ai():
+		return r
+	var sk: Dictionary = r[0]
+	if not a.is_attack(sk) or can_use(a, sk):
+		return r
+	var pick := XSmartAI.choose(self, a)
+	if pick.has("skill") and not is_item(pick.skill) and can_use(a, pick.skill):
+		return [pick.skill, pick.get("target")]
+	var grd := XDB.rec("Skills", GUARD_SKILL)
+	if can_use(a, grd):
+		return [grd, null]
 	return r
 
 
