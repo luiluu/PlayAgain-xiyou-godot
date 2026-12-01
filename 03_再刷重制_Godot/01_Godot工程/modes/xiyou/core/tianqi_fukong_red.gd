@@ -144,7 +144,7 @@ static func hidden_specs() -> Dictionary:
 	return {
 		SK_AFTERSHOCK: ["龙气余震", true, 2, 1, 1, XTianqiFukong.ELEM_FIRE, 0, 881, 697, ["目标：敌方全体", "伤害：火焰，攻击×1.1"]],
 		SK_DIVE_SPLASH: ["俯冲波及", true, 1, 1, 1, XTianqiFukong.ELEM_FIRE, 0, 512, 697, ["目标：敌方单体", "伤害：火焰，攻击×1.1"]],
-		SK_SCORCH_TICK: ["龙气焦土", true, 1, 1, 1, XTianqiFukong.ELEM_FIRE, 0, 467, 697, ["目标：敌方单体", "伤害：火焰，攻击×0.55"]],
+		SK_SCORCH_TICK: ["龙气焦土", true, 1, 0, 1, XTianqiFukong.ELEM_FIRE, 0, 467, 697, ["目标：敌方单体", "伤害：火焰，攻击×0.55"]],
 	}
 
 
@@ -176,6 +176,8 @@ static func state_rec(id: int, base_table: Array) -> Dictionary:
 				{"code": XBattler.TRAIT_XPARAM, "dataId": 2, "value": ACTIVE_CRI},
 			]
 			for sid in XTianqiElementEffects.STATE_IDS:
+				if int(sid) == XTianqiElementEffects.ST_HOLY:
+					continue  # 圣佑是增益，不免疫（小A 核 P2-1）
 				r.traits.append({"code": XBattler.TRAIT_STATE_RESIST, "dataId": int(sid), "value": 1.0})
 		ST_SCORCH:
 			r.name = "龙气焦土"
@@ -363,8 +365,8 @@ static func strip_shield(u, t, item: Dictionary) -> Dictionary:
 
 
 static func restore_shield(t, saved: Dictionary) -> void:
-	if t == null:
-		return
+	if t == null or not t.is_alive():
+		return  # 目标已倒下不放回（小A 核 P3）
 	t.shield = maxf(float(t.shield), float(saved.get("native", 0.0)))
 	var rows = saved.get("rows")
 	if rows != null:

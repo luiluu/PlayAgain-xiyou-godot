@@ -657,7 +657,11 @@ static func has_state(id: int) -> bool:
 
 static func state_rec(id: int, base_table: Array) -> Dictionary:
 	if XTianqiFukongRed.STATE_IDS.has(id):  # T648 红光路
-		return XTianqiFukongRed.state_rec(id, base_table) if has_state(id) and base_table.size() > TEMPLATE_STATE and base_table[TEMPLATE_STATE] is Dictionary else {}
+		if not has_state(id) or base_table.size() <= TEMPLATE_STATE or not (base_table[TEMPLATE_STATE] is Dictionary):
+			return {}
+		if not _state_cache.has(id):
+			_state_cache[id] = XTianqiFukongRed.state_rec(id, base_table)  # 同 K1 状态进 _state_cache（clear_cache 清）
+		return _state_cache[id]
 	if not has_state(id) or base_table.size() <= TEMPLATE_STATE or not (base_table[TEMPLATE_STATE] is Dictionary):
 		return {}
 	if not _state_cache.has(id):

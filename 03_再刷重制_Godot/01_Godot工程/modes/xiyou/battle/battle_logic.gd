@@ -1400,9 +1400,6 @@ func act(u: XBattler, skill, target) -> Array:
 	var before := _movable_snapshot()
 	if is_over() or u.is_dead():
 		return logs
-	logs.append_array(XTianqiFukong.before_action(self, u))  # T648（5.3 挂点 7）：敌方行动前统一入口（红光路龙气焦土掉血）
-	if is_over() or u.is_dead():
-		return logs
 	logs.append_array(XTianqiEnemyAI.take_logs(u))  # 天启篇六维（T277）：低韧性慌乱战报
 	XTianqiBrand.act_begin(self)  # 天启篇烙印灼痕：开一次新的行动（一次行动对同一个人最多涨一次）
 	XTianqiXinmoTraits.act_begin(self, u, skill)  # 天启篇心魔特点（T318／T319）：一次行动对同一个人最多判一次；发作替换之前记是不是发作行动
@@ -1430,6 +1427,10 @@ func act(u: XBattler, skill, target) -> Array:
 	if elem_skip != "":
 		skipped = true
 		logs.append(XTianqiElementEffects.skip_log(self, u, elem_skip))
+	if not skipped:
+		logs.append_array(XTianqiFukong.before_action(self, u))  # T648（5.3 挂点 7）：敌方行动前统一入口（红光路龙气焦土掉血）；被控跳过的不吃
+		if u.is_dead() or is_over():
+			skill = null  # 焦土烧死：这次没有行动（started 假），照常走完末尾收尾（_sync_orders 等）
 	if not skipped:
 		XTianqiXinmoTraits.mirror_note(self, u, skill)  # 天启篇心魔特点【影劫】（T323）：判完能不能行动再记挑战者的招，被控跳过的不记
 	if skipped:

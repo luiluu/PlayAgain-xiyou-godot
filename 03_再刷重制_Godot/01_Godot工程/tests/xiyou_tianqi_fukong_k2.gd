@@ -192,7 +192,10 @@ func _test_db_records() -> void:
 	check("red_hidden_skills_records", ok_hidden)
 	var act := XDB.rec("States", R.ST_RED_ACTIVE)
 	var resist := (act.get("traits", []) as Array).filter(func(t): return int(t.code) == XBattler.TRAIT_STATE_RESIST).size()
-	check("red_active_resists_element_states", resist == XTianqiElementEffects.STATE_IDS.size(), resist)
+	var resists_holy := (act.get("traits", []) as Array).any(func(t): return int(t.code) == XBattler.TRAIT_STATE_RESIST and int(t.dataId) == XTianqiElementEffects.ST_HOLY)
+	check("red_active_resists_element_states", resist == XTianqiElementEffects.STATE_IDS.size() - 1 and not resists_holy, [resist, resists_holy])
+	check("red_state_cached", XTianqiFukong._state_cache.has(R.ST_RED_ACTIVE))
+	check("scorch_tick_certain_hit", int(XDB.rec("Skills", R.SK_SCORCH_TICK).get("hitType", -1)) == 0)
 	check("red_numbers_marked_t643", str(R.PROVISIONAL_T643.status) == "待T643统一")
 
 
@@ -327,6 +330,30 @@ func _test_ult_scorch_free_ult() -> void:
 	XTianqiFukong.set_qi(logic, fk, 0)
 	logic._state_add(fk, R.ST_FREE_ULT)
 	check("free_ult_meets_without_qi", XTianqiFukong.meets(fk, ult))
+	# 走完整 act：被控跳过行动的敌人不吃焦土（小A 核 P2-2）
+	var stun := 0
+	for i in range(2, XDB.table("States").size()):
+		var st = XDB.table("States")[i]
+		if st is Dictionary and int(st.get("restriction", 0)) == 4 and str(st.get("name", "")) != "":
+			stun = i
+			break
+	var atk := XDB.rec("Skills", 1)
+	logic._state_add(e, stun)
+	var hp1 := float(e.hp)
+	var logs_stun := logic.act(e, atk, fk)
+	check("scorch_skipped_when_controlled", stun > 0 and is_equal_approx(float(e.hp), hp1) and not _has_text(logs_stun, "龙气焦土"), [stun, hp1, e.hp])
+	logic._state_remove(e, stun)
+	# 焦土烧死：不提前返回，走完行动收尾（_acted 计数照记、敌人没出手）
+	e.hp = 1.0
+	var fk_hp := float(fk.hp)
+	var acted0 := int(logic._acted.get(e, 0))
+	var logs_kill := logic.act(e, atk, fk)
+	check("scorch_kill_runs_act_tail", e.is_dead() and _has_text(logs_kill, "龙气焦土") and int(logic._acted.get(e, 0)) == acted0 + 1
+			and is_equal_approx(float(fk.hp), fk_hp), [e.hp, logic._acted.get(e, 0), acted0, fk.hp, fk_hp])
+	# restore_shield：目标已倒下不放回
+	var saved := {"native": 500.0, "rows": null}
+	R.restore_shield(e, saved)
+	check("restore_shield_skips_dead", float(e.shield) == 0.0, e.shield)
 	logic.end_battle()
 	check("battle_end_clears_red_temp", R._t.is_empty() and R._scorch.is_empty())
 
