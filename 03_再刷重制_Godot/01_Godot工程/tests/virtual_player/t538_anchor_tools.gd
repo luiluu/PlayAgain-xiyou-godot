@@ -21,6 +21,9 @@ static func _is_mixed_branch(br: String) -> bool:
 	return br == "mixed" or br.begins_with("mixed|")
 
 
+## 一档里一个入口的分支标签（小o R2 P2-4：连触发次数一起比）。
+## 有逐笔 branches（entries() 产出的都有）：全同记「标签×次数」，不同记「seq:逐笔序列」，两种都带长度；含 mixed 记 mixed。
+## 只有 branch、带 n 的记「标签×n」；两样都没有（手写给工具的样本）才只认 branch 本身，由调用方保证可配对。
 static func _sample_branch(hit: Dictionary, short: bool) -> String:
 	var base := "absent"
 	if not hit.is_empty():
@@ -40,16 +43,18 @@ static func _sample_branch(hit: Dictionary, short: bool) -> String:
 			if has_mixed:
 				base = "mixed"
 			elif all_same:
-				base = first_b
+				base = "%s×%d" % [first_b, brs.size()]
 			else:
 				base = "seq:" + ",".join(parts)
+		elif hit.has("n") and not _is_mixed_branch(str(hit.get("branch", ""))):
+			base = "%s×%d" % [str(hit.get("branch", "")), int(hit.n)]
 		else:
 			base = str(hit.get("branch", ""))
 	return base + ("|short" if short else "")
 
 
 ## 三档拆一个待测入口：samples ＝ [{h: 开场血, a: 这一入口目标回合内的实扣, branch: 分支标签}, …]，第一个是量的那一场。
-## 同一入口、同一分支才配对（小o：有没有被上限夹住、夹没夹到 0、固定免伤扣没扣、在血线哪一侧）；拒绝笼统 "mixed" 分支，要求全部 h > 0 且两两互异（至少 3 档不同血量，P2-4／P2-5）。
+## 同一入口、同一分支序列（含触发次数，小o R2 P2-4）才配对（小o：有没有被上限夹住、夹没夹到 0、固定免伤扣没扣、在血线哪一侧）；拒绝笼统 "mixed" 分支，要求全部 h > 0 且两两互异（至少 3 档不同血量，P2-4／P2-5）。
 ## 返回 {ok, alpha, beta, reason}；reason：too_few／non_finite／non_positive_level／branch_mixed／branch_mismatch／same_level／not_collinear
 static func split(samples: Array, tol := 1e-6) -> Dictionary:
 	if samples.size() < 3:

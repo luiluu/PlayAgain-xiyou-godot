@@ -25,7 +25,7 @@ const CONST_STATE_SCRIPTS := [106, 460, 484, 488, 498, 502, 504, 505, 506, 547, 
 
 static var _re_target_hp: RegEx = null
 
-var units := {}       # XEnemy -> {idx, id, name, open_mhp, mhp_peak, first_turn, open_present, last_hp, turn_hp, mhp_seen}
+var units := {}       # XEnemy -> {idx, id, name, open_mhp, mhp_peak, first_turn, open_present, last_hp, turn_hp}
 var rows: Array = []
 var recon: Array = []
 var d273: Array = []
@@ -97,10 +97,11 @@ static func note_extdot_budget_of(logic, e, state_id: int, spent: float) -> void
 	_of(logic).note_extdot_budget(e, state_id, spent)
 
 
-static func note_elem_dot_of(logic, e, elem_key: String, tick: float) -> void:
-	if logic == null or not bool(logic.end_turn_audit) or not (e is XEnemy) or tick <= 0.0:
+## rec：XTianqiElementEffects.dot_record 挂状态时存的那笔（tick、raw、cap、mhp_lock、capped、cap_tie）
+static func note_elem_dot_of(logic, e, elem_key: String, rec: Dictionary) -> void:
+	if logic == null or not bool(logic.end_turn_audit) or not (e is XEnemy) or float(rec.get("tick", 0.0)) <= 0.0:
 		return
-	_of(logic).note_elem_dot(logic, e, elem_key, tick)
+	_of(logic).note_elem_dot(e, elem_key, rec)
 
 
 static func note_target_dep_of(logic, e, reason: String) -> void:
@@ -146,13 +147,11 @@ func _unit(logic, e) -> Dictionary:
 		var t0 := int(logic.turn)
 		var open_pres := (t0 == 0 and not bool(e.hidden))
 		units[e] = {"idx": units.size(), "id": int(e.enemy_id), "name": str(e.display_name()), "open_mhp": float(e.mhp),
-			"mhp_peak": float(e.mhp), "first_turn": t0, "open_present": open_pres, "last_hp": float(e.hp), "turn_hp": float(e.hp), "mhp_seen": [float(e.mhp)]}
+			"mhp_peak": float(e.mhp), "first_turn": t0, "open_present": open_pres, "last_hp": float(e.hp), "turn_hp": float(e.hp)}
 	var u: Dictionary = units[e]
 	var m := float(e.mhp)
 	if m > float(u.mhp_peak):
 		u.mhp_peak = m
-	if not (u.mhp_seen as Array).has(m):
-		(u.mhp_seen as Array).append(m)
 	return u
 
 
@@ -383,10 +382,10 @@ func _take_extdot_budget(e, state_id: int) -> float:
 	return 0.0
 
 
-func note_elem_dot(logic, e, elem_key: String, tick: float) -> void:
+func note_elem_dot(e, elem_key: String, rec: Dictionary) -> void:
 	if not _elem_dot_q.has(e):
 		_elem_dot_q[e] = []
-	(_elem_dot_q[e] as Array).append(_elem_cap_info(logic, e, elem_key, tick))
+	(_elem_dot_q[e] as Array).append(_elem_cap_info(elem_key, rec))
 
 
 func _take_elem_dot(e) -> Dictionary:
@@ -400,12 +399,22 @@ func _take_elem_dot(e) -> Dictionary:
 	return rec
 
 
-func _elem_cap_info(logic, e, elem_key: String, tick: float) -> Dictionary:
-	var rate := float(XTianqiElementEffects._rules().get("dot_tick_cap", 0.05))
-	for m in (_unit(logic, e).mhp_seen as Array):
-		if tick > 0.0 and is_equal_approx(tick, floorf(float(m) * rate)):
-			return {"elem_key": elem_key, "tick": tick, "capped": true, "mhp_lock": float(m)}
-	return {"elem_key": elem_key, "tick": tick, "capped": false}
+## 小o R2 P1-3：封顶与否只认挂状态时 dot_record 存下的依据（capped／cap_tie／mhp_lock），不拿历史最大生命倒推。
+## 返回 lock：capped→FOLLOW、free→CONST、tie（raw 恰等于上限）或缺依据（unknown）→PENDING。
+func _elem_cap_info(elem_key: String, rec: Dictionary) -> Dictionary:
+	var out := {"elem_key": elem_key, "tick": float(rec.get("tick", 0.0))}
+	if not rec.has("capped") or not rec.has("mhp_lock"):
+		out["lock"] = "unknown"
+		return out
+	out["raw"] = float(rec.get("raw", out.tick))
+	out["cap"] = float(rec.get("cap", 0.0))
+	out["mhp_lock"] = float(rec.mhp_lock)
+	out["capped"] = bool(rec.capped)
+	if bool(rec.get("cap_tie", false)):
+		out["lock"] = "tie"
+	else:
+		out["lock"] = "capped" if bool(rec.capped) else "free"
+	return out
 
 
 ## 回合末的一步：先按日志里每一条（目标是敌人、带 views）逐条算实扣，剩下没被日志认领的血差按这一步的 key 记一行。
@@ -462,8 +471,10 @@ func step(logic, key: String, logs: Array = [], from := -1, elem_from := -1, def
 						_row(logic, e, "out_budget", "elem:dot", loss, PENDING, extra)
 					else:
 						extra.merge(lk, true)
-						extra["branch"] = "capped" if bool(lk.get("capped", false)) else "free"
-						_row(logic, e, "out_budget", "elem:" + str(lk.get("elem_key", "dot")), loss, FOLLOW if bool(lk.get("capped", false)) else CONST, extra)
+						var lock := str(lk.get("lock", "unknown"))
+						extra["branch"] = lock
+						var etag := FOLLOW if lock == "capped" else (CONST if lock == "free" else PENDING)
+						_row(logic, e, "out_budget", "elem:" + str(lk.get("elem_key", "dot")), loss, etag, extra)
 			else:
 				_signed(logic, e, default_col, key, loss, PENDING, extra)
 	for e in logic.enemies:
@@ -490,7 +501,7 @@ func _elem_lock(logic, e, n: int) -> Dictionary:
 	if n < 0 or n >= live.size():
 		return {}
 	var k: String = live[n]
-	return _elem_cap_info(logic, e, k, float(dot[k].get("tick", 0.0)))
+	return _elem_cap_info(k, dot[k])
 
 
 # ---------------- 再生记账、诊断与 D273 断言（P2-2／P2-3） ----------------

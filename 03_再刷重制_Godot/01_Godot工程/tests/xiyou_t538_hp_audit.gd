@@ -243,6 +243,33 @@ func _tools() -> void:
 		and not bool(tri_seq_r4.fourth.ok) and str(tri_seq_r4.gate.verdict) == AT.WAIT50
 		and not bool(tri_seq_mix4.fourth.ok) and str(tri_seq_mix4.gate.verdict) == AT.WAIT50, [tri_seq_r4.fourth, tri_seq_mix4.fourth])
 
+	# 【小o R2 P2-4】同标签不同触发次数不得配对：三档 3,000／4,000／5,000 每笔固定扣 500、分别触发 1／2／3 次（总量共线、斜率 0.5）
+	var mk_n_run := func(hv: float, n: int, per: float, cn: float) -> Dictionary:
+		var rows_n := []
+		for i in n:
+			rows_n.append({"turn": i + 1, "col": "action", "key": "skill:7", "tag": A.PENDING, "loss": per, "branch": "plain"})
+		return {"h": hv, "rec": {"turns": 8, "hp_audit": {"open_anchor": hv, "known_phi": 0.1, "const_num": cn, "entries": A.entries({"rows": rows_n}, 8)}}}
+	var cnt_runs := [mk_n_run.call(3000.0, 1, 500.0, 2000.0), mk_n_run.call(4000.0, 2, 500.0, 2000.0), mk_n_run.call(5000.0, 3, 500.0, 2000.0)]
+	var tri_cnt := AT.eval_three_levels(cnt_runs[0].rec.hp_audit, 3000.0, 8, cnt_runs, 1e-3)
+	_check("tools.r2p24.count_mismatch_three_levels", tri_cnt.entries.size() == 1 and not bool(tri_cnt.entries[0].split.ok)
+		and str(tri_cnt.entries[0].split.reason) == "branch_mismatch" and str(tri_cnt.gate.verdict) == AT.WAIT50 and not bool(tri_cnt.anchor.ok), tri_cnt)
+	# 对照：三档各触发两次、每笔 0.1×开场血（共线斜率 0.2），已知常数 4,800 → 锚 6,000；第四档 6,000 实扣 1,200
+	var mk_n2_run := func(hv: float, n: int) -> Dictionary:
+		var rows_n := []
+		for i in n:
+			rows_n.append({"turn": i + 1, "col": "action", "key": "skill:7", "tag": A.PENDING, "loss": hv * 0.2 / float(n), "branch": "plain"})
+		return {"h": hv, "rec": {"turns": 8, "hp_audit": {"open_anchor": hv, "known_phi": 0.0, "const_num": 4800.0, "entries": A.entries({"rows": rows_n}, 8)}}}
+	var two_runs := [mk_n2_run.call(3000.0, 2), mk_n2_run.call(4000.0, 2), mk_n2_run.call(5000.0, 2)]
+	var tri_two := AT.eval_three_levels(two_runs[0].rec.hp_audit, 3000.0, 8, two_runs, 1e-3)
+	var r4_two: Dictionary = mk_n2_run.call(6000.0, 2).rec
+	var r4_one: Dictionary = mk_n2_run.call(6000.0, 1).rec
+	var tri_two_ok := AT.apply_fourth_level(tri_two.duplicate(true), 3000.0, 8, r4_two, 1e-3)
+	var tri_two_bad := AT.apply_fourth_level(tri_two.duplicate(true), 3000.0, 8, r4_one, 1e-3)
+	_check("tools.r2p24.fourth_same_count_accepted", bool(tri_two.anchor.ok) and _near(float(tri_two.anchor.anchor), 6000.0, 1e-6)
+		and bool(tri_two_ok.fourth.ok) and bool(tri_two_ok.anchor.ok), tri_two_ok.fourth)
+	_check("tools.r2p24.fourth_count_mismatch_reverts", not bool(tri_two_bad.fourth.ok) and str(tri_two_bad.gate.verdict) == AT.WAIT50
+		and not bool(tri_two_bad.anchor.ok) and (tri_two_bad.fourth.checks as Array).any(func(c): return str(c.reason) == "branch_mismatch"), tri_two_bad.fourth)
+
 
 # ---------------- 二、再生净写回五例 ----------------
 func _regen_cases() -> void:
@@ -474,8 +501,8 @@ func _live(s: XState) -> void:
 	var cap7 := floorf(m7 * float(XTianqiElementEffects._rules().get("dot_tick_cap", 0.05)))
 	var fx7: Dictionary = XTianqiElementEffects._fx(l7)
 	var un7: Dictionary = XTianqiElementEffects._unit(fx7, e7)
-	un7.dot["burn"] = {"tick": 500.0, "src": l7.actors[0], "elem": 2}
-	un7.dot["parasite"] = {"tick": cap7, "src": l7.actors[0], "elem": 6}
+	un7.dot["burn"] = XTianqiElementEffects.dot_record(e7, 500.0, l7.actors[0], 2)
+	un7.dot["parasite"] = XTianqiElementEffects.dot_record(e7, cap7 * 2.0, l7.actors[0], 6)  # 原始每跳是上限两倍：挂上时被截
 	_add_states(e7, [int(XTianqiElementEffects.KEY_STATE["burn"]), int(XTianqiElementEffects.KEY_STATE["parasite"])])
 	e7.shield = 500.0
 	l7.end_turn()
@@ -493,8 +520,8 @@ func _live(s: XState) -> void:
 	var cap7b := floorf(float(e7b.mhp) * float(XTianqiElementEffects._rules().get("dot_tick_cap", 0.05)))
 	var fx7b: Dictionary = XTianqiElementEffects._fx(l7b)
 	var un7b: Dictionary = XTianqiElementEffects._unit(fx7b, e7b)
-	un7b.dot["burn"] = {"tick": 0.0, "src": l7b.actors[0], "elem": 2}
-	un7b.dot["parasite"] = {"tick": cap7b, "src": l7b.actors[0], "elem": 6}
+	un7b.dot["burn"] = XTianqiElementEffects.dot_record(e7b, 0.0, l7b.actors[0], 2)
+	un7b.dot["parasite"] = XTianqiElementEffects.dot_record(e7b, cap7b * 2.0, l7b.actors[0], 6)
 	_add_states(e7b, [int(XTianqiElementEffects.KEY_STATE["burn"]), int(XTianqiElementEffects.KEY_STATE["parasite"])])
 	l7b.end_turn()
 	var s7b: Dictionary = l7b.hp_audit.summary()
@@ -510,8 +537,8 @@ func _live(s: XState) -> void:
 	var cap7c := floorf(float(e7c.mhp) * float(XTianqiElementEffects._rules().get("dot_tick_cap", 0.05)))
 	var fx7c: Dictionary = XTianqiElementEffects._fx(l7c)
 	var un7c: Dictionary = XTianqiElementEffects._unit(fx7c, e7c)
-	un7c.dot["burn"] = {"tick": 500.0, "src": l7c.actors[0], "elem": 2}
-	un7c.dot["parasite"] = {"tick": cap7c, "src": l7c.actors[0], "elem": 6}
+	un7c.dot["burn"] = XTianqiElementEffects.dot_record(e7c, 500.0, l7c.actors[0], 2)
+	un7c.dot["parasite"] = XTianqiElementEffects.dot_record(e7c, cap7c * 2.0, l7c.actors[0], 6)
 	_add_states(e7c, [int(XTianqiElementEffects.KEY_STATE["burn"]), int(XTianqiElementEffects.KEY_STATE["parasite"])])
 	e7c.hp = 300.0
 	e7c.shield = 500.0
@@ -530,7 +557,7 @@ func _live(s: XState) -> void:
 	var e7d: XEnemy = l7d.enemies[0]
 	var fx7d: Dictionary = XTianqiElementEffects._fx(l7d)
 	var un7d: Dictionary = XTianqiElementEffects._unit(fx7d, e7d)
-	un7d.dot["burn"] = {"tick": 500.0, "src": l7d.actors[0], "elem": 2}
+	un7d.dot["burn"] = XTianqiElementEffects.dot_record(e7d, 500.0, l7d.actors[0], 2)
 	_add_states(e7d, [int(XTianqiElementEffects.KEY_STATE["burn"])])
 	e7d.hp = 300.0
 	l7d.end_turn()
@@ -547,7 +574,7 @@ func _live(s: XState) -> void:
 	var cap7e := floorf(float(e7e.mhp) * float(XTianqiElementEffects._rules().get("dot_tick_cap", 0.05)))
 	var fx7e: Dictionary = XTianqiElementEffects._fx(l7e)
 	var un7e: Dictionary = XTianqiElementEffects._unit(fx7e, e7e)
-	un7e.dot["burn"] = {"tick": cap7e, "src": l7e.actors[0], "elem": 2}
+	un7e.dot["burn"] = XTianqiElementEffects.dot_record(e7e, cap7e * 2.0, l7e.actors[0], 2)
 	_add_states(e7e, [int(XTianqiElementEffects.KEY_STATE["burn"])])
 	e7e.hp = 300.0
 	l7e.end_turn()
@@ -556,6 +583,9 @@ func _live(s: XState) -> void:
 	_check("live.p13.burn_lethal_capped_follow", e7e.is_dead() and e7e_rows.size() == 1
 		and str(e7e_rows[0].key) == "elem:burn" and str(e7e_rows[0].tag) == A.FOLLOW
 		and str(e7e_rows[0].branch) == "capped" and _near(e7e_rows[0].loss, 300.0, 1e-6) and int(s7e.recon_bad) == 0, e7e_rows)
+
+	# 7f. 【小o R2 P1-3】封顶依据在挂状态时就存下：最大生命挂上前抬高、跳前回落，不许拿历史最大生命倒推（两例对调）
+	_elem_lock_cases(s)
 
 	# 8b. 【小o 复核 P1-4】行动序列按目标最大生命百分比扣血（曹操 1067 枭雄霸气 Hp -1%: target）：
 	#     对普通敌群实际触发百分比段时，整笔行动（含普通命中）必须标 PENDING；对首领免疫跳过百分比段时保持 CONST
@@ -651,7 +681,7 @@ func _live(s: XState) -> void:
 	e9p.hp = float(e9p.mhp) - 5000.0
 	var fx9p: Dictionary = XTianqiElementEffects._fx(l9p)
 	var un9p: Dictionary = XTianqiElementEffects._unit(fx9p, a9p)
-	un9p.dot["parasite"] = {"tick": 1000.0, "src": e9p, "elem": 6}
+	un9p.dot["parasite"] = XTianqiElementEffects.dot_record(a9p, 1000.0, e9p, 6)
 	a9p.state_ids.append(int(XTianqiElementEffects.KEY_STATE["parasite"]))
 	l9p.end_turn()
 	var s9p: Dictionary = l9p.hp_audit.summary()
@@ -678,6 +708,77 @@ func _live(s: XState) -> void:
 
 
 # ---------------- 四、零改动 ----------------
+## 小o R2 P1-3 反例：普通敌人开场最大生命 m0 先进审计；measure_hp_mult 抬到 8 倍后走真实 _try_apply 挂灼烧；跳前回落到 1 倍再回合末。
+## 例一：原始每跳恰等于开场上限 floor(m0×5%)、低于挂上时上限 → 未封顶 free／CONST（旧逻辑碰上开场 m0 错标 capped）。
+## 例二：挂上时原始每跳远超上限、被截到 floor(m1×5%) → capped／FOLLOW、mhp_lock＝m1（旧逻辑没见过 m1 错标 free）。
+## 另：原始每跳恰等于上限记 tie、缺封顶依据的旧记录记 unknown，两者都 PENDING。
+func _elem_lock_case(s: XState, raw_mode: String) -> Dictionary:
+	var prev := XEnemy.measure_hp_mult
+	XEnemy.measure_hp_mult = 1.0
+	var l := XBattleLogic.new()
+	l.setup(2, s)
+	l.end_turn_audit = true
+	var e: XEnemy = l.enemies[0]
+	XTianqiHpAudit.sync_of(l, "t538_r2_open")
+	var rate := float(XTianqiElementEffects._rules().get("dot_tick_cap", 0.05))
+	var m0 := float(e.mhp)
+	var cap0 := floorf(m0 * rate)
+	XEnemy.measure_hp_mult = 8.0
+	var m1 := float(e.mhp)
+	var cap1 := floorf(m1 * rate)
+	var fx: Dictionary = XTianqiElementEffects._fx(l)
+	var tape := []
+	for i in 16:
+		tape.append({"kind": "float", "value": 0.0})
+	fx.stream = XRandomStream.scripted(tape)
+	var value := float(XTianqiElementEffects._spec(2).get("value", 0.0))
+	var boost := float(XTianqiElementEffects._boost(e, 2))
+	var base_hp := (cap0 + 0.5) / value if raw_mode == "open_cap" else m1
+	XTianqiElementEffects._try_apply(l, l.actors[0], e, 2, base_hp, {})
+	var applied: bool = e.state_ids.has(XTianqiElementEffects.ST_BURN)
+	var rec: Dictionary = (XTianqiElementEffects._unit(fx, e).dot as Dictionary).get("burn", {}).duplicate()
+	rec.erase("src")
+	XEnemy.measure_hp_mult = 1.0
+	l.end_turn()
+	XEnemy.measure_hp_mult = prev
+	var rows: Array = l.hp_audit.summary().rows.filter(func(r): return str(r.key).begins_with("elem:"))
+	return {"applied": applied, "m0": m0, "m1": m1, "cap0": cap0, "cap1": cap1, "boost": boost, "rec": rec, "rows": rows,
+		"recon_bad": int(l.hp_audit.summary().recon_bad)}
+
+
+func _elem_lock_cases(s: XState) -> void:
+	var c1 := _elem_lock_case(s, "open_cap")
+	var r1: Array = c1.rows
+	_check("live.r2p13.raw_eq_open_cap_is_free_const", bool(c1.applied) and _near(float(c1.rec.get("raw", -1.0)), float(c1.cap0), 1e-6)
+		and float(c1.cap1) > float(c1.cap0) and not bool(c1.rec.get("capped", true)) and r1.size() == 1
+		and str(r1[0].key) == "elem:burn" and str(r1[0].tag) == A.CONST and str(r1[0].branch) == "free"
+		and _near(float(r1[0].get("mhp_lock", -1.0)), float(c1.m1), 1e-6) and int(c1.recon_bad) == 0, c1)
+	var c2 := _elem_lock_case(s, "big")
+	var r2: Array = c2.rows
+	_check("live.r2p13.capped_at_raised_mhp_is_follow", bool(c2.applied) and float(c2.rec.get("raw", 0.0)) > float(c2.cap1)
+		and _near(float(c2.rec.get("tick", -1.0)), float(c2.cap1), 1e-6) and r2.size() == 1
+		and str(r2[0].key) == "elem:burn" and str(r2[0].tag) == A.FOLLOW and str(r2[0].branch) == "capped"
+		and _near(float(r2[0].get("mhp_lock", -1.0)), float(c2.m1), 1e-6) and _near(float(r2[0].loss), float(c2.cap1), 1e-6)
+		and int(c2.recon_bad) == 0, c2)
+	# 原始每跳恰等于上限（tie）与缺封顶依据的旧记录（unknown）：都 PENDING，不猜
+	for mode in ["tie", "unknown"]:
+		var l := XBattleLogic.new()
+		l.setup(2, s)
+		l.end_turn_audit = true
+		var e: XEnemy = l.enemies[0]
+		var cap := floorf(float(e.mhp) * float(XTianqiElementEffects._rules().get("dot_tick_cap", 0.05)))
+		var un: Dictionary = XTianqiElementEffects._unit(XTianqiElementEffects._fx(l), e)
+		if mode == "tie":
+			un.dot["burn"] = XTianqiElementEffects.dot_record(e, cap, l.actors[0], 2)
+		else:
+			un.dot["burn"] = {"tick": 500.0, "src": l.actors[0], "elem": 2}
+		_add_states(e, [int(XTianqiElementEffects.KEY_STATE["burn"])])
+		l.end_turn()
+		var rs: Array = l.hp_audit.summary().rows.filter(func(r): return str(r.key).begins_with("elem:"))
+		_check("live.r2p13.%s_is_pending" % mode, rs.size() == 1 and str(rs[0].tag) == A.PENDING and str(rs[0].branch) == mode
+			and int(l.hp_audit.summary().recon_bad) == 0, rs)
+
+
 func _battle_hp(tianqi: bool, audit: bool, troop: int) -> Array:
 	seed(538)
 	var s := _state(tianqi)  # 每一遍新建存档：同一份存档连打两遍，世界流已经往前走了，不可比
