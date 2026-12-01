@@ -471,7 +471,7 @@ func _rollback_opening(s: XState, lineup: Array) -> void:
 	var a := s.actor(lineup[0])
 	var ref := _snapshot(s, a, enemy, s.actor(lineup[1]))
 	var s2 := _reload(s, false)
-	var named: Array = XDB.table("Actors").filter(func(r): return r != null and str(r.get("name", "")) != "").map(func(r): return int(r.id))
+	var named: Array = XDB.table("Actors").filter(func(r): return r != null and str(r.get("name", "")) != "" and not XTianqiPlaceholders.is_placeholder(int(r.id))).map(func(r): return int(r.id))  # 启封占位角色没开放＝不建
 	var missing: Array = named.filter(func(id): return _has_any(s2.actor(id)) != SKILLS)
 	_check("op_off_restored_all_named", missing.is_empty(), missing.slice(0, 10))
 	var a2 := s2.actor(lineup[0])
