@@ -65,10 +65,11 @@
 
 - 本机专项（`07_开发环境/并行测试.py`，`--headless --audio-driver Dummy`）：`xiyou_tianqi_t644` 27/27；另 21 个全过：`xiyou_tianqi_xufeng`、`xiyou_tianqi_skills`、`xiyou_tianqi_phase4`、`xiyou_tianqi_t528`、`xiyou_toji`、`xiyou_toji_battle`、`xiyou_mira_battle`、`xiyou_tianqi_attack1`、`xiyou_xufeng_t586`、`xiyou_xufeng_t585`、`xiyou_xufeng_rework`、`xiyou_tianqi_smart_ai`、`xiyou_tianqi_balance`、`xiyou_garou_battle`、`xiyou_tianqi_trumpet`、`xiyou_tianqi_suit_template`、`xiyou_qiyu`、`xiyou_battle_stream`、`xiyou_gojo`、`xiyou_tianqi_shell_hide`、`xiyou_json_cache`（phase4、t528 第一轮挂，是它们关 D287 看下层时 T644 还开着，跟改后重跑过）。
 - `03_转换工具/天启篇数据校验.py` 0；`测试天启篇数据校验.py` 179 OK；`测试天启篇漏项扫描.py` OK；`07_开发环境/语法检查.py` 通过；`07_开发环境/工具回归.py` 全过；`07_开发环境/发行空壳.py check` 0。
-- 云端选测：待填
+- 云端选测：通过，提交 `9801927c9`（ci/luiluu/t644），基准 main `0ae4dc7a0`，117 个场景、16 片，`gh run watch` 前台等完 success：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/46674776445
 - 没量数（量数口径：本卡不量数，量数在 K-C T643）。
 
 ## 本分支提交
 
 - `280154796` WIP: T644 K-D 改型（tune.T644）
 - `9801927c9` T644 专项跟改：phase4、t528
+- 交付单提交（本条之后）
