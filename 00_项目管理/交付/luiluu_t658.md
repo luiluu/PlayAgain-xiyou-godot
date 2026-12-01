@@ -42,7 +42,7 @@
 - 本地专项（`并行测试.py`，7 个场景全过，152 秒）：xiyou_tianqi_skills、xiyou_tianqi_t644（44/44，原 43 过 1 个新断言需改）、xiyou_xufeng_rework、xiyou_tianqi_xufeng、xiyou_help_card、xiyou_determinism、xiyou_tianqi_smart_ai_eval。
 - `天启篇数据校验.py`：跑到 0。
 - 西游档零改动：改动只在天启篇卡表（`cards_on`）与测试，`_rewrite_desc` 只被天启篇改写调用。
-- 云端选测：（待填）
+- 云端选测：通过，105 个场景、16 片，https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/46749814754
 
 ## 本分支提交
 
