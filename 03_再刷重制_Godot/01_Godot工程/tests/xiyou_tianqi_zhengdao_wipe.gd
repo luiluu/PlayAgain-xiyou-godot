@@ -285,8 +285,9 @@ func _core() -> void:
 	var t_auto := XTianqiZhengdaoWipe.notice_lines(base.merged({"slot_why": "no_slot", "auto_deleted": true, "auto_why": "deleted"}, true))
 	var t_none := XTianqiZhengdaoWipe.notice_lines(base.merged({"slot_why": "no_slot"}, true))
 	var t_fail := XTianqiZhengdaoWipe.notice_lines(base.merged({"slot_deleted": true, "slot_why": "deleted", "auto_why": "remove_failed"}, true))
-	_check("notice_lines", t_del.size() == 2 and str(t_del[1]).contains("存档 3 已删除") and str(t_auto[1]).contains("自动存档已删除")
-		and str(t_none[1]).contains("还没有存档") and str(t_fail[1]).contains("没能删除"), [t_del, t_auto, t_none, t_fail])
+	_check("notice_lines", t_del.size() == 2 and str(t_del[1]) == "存档 3 已抹除，即将返回标题。" and str(t_auto[1]) == "本局自动存档已抹除，即将返回标题。"
+		and str(t_none[1]) == "本局尚未存档，即将返回标题。" and str(t_fail[1]) == "本局有存档未能抹除，即将返回标题。"
+		and str(t_del[0]) == "队伍全灭，证道已终。", [t_del, t_auto, t_none, t_fail])
 	XTianqiZhengdaoWipe.ONE_SLOT = true
 	_wipe_dir()
 
@@ -327,7 +328,7 @@ func _one_slot() -> void:
 	_check("one_slot_other_refused", not XSave.save(5) and not XSave.exists(5))
 	_check("one_slot_bound_ok", XSave.save(3) and XSave.exists(3) and XSave.current_slot == 3)
 	_check("one_slot_backup_refused", XTianqiZhengdaoWipe.backup_blocked(run) and XSave.backup() == -1 and _backups().is_empty(), _backups())
-	_check("one_slot_text", XTianqiZhengdaoWipe.one_slot_text(run).contains("存档 3"), XTianqiZhengdaoWipe.one_slot_text(run))
+	_check("one_slot_text", XTianqiZhengdaoWipe.one_slot_text(run) == "证道仅限存回存档 3，不可另存或备份。", XTianqiZhengdaoWipe.one_slot_text(run))
 	# 存档页：别的格「保存」灰掉、按了出提示且不写；绑定格照存
 	var sp := XSaveScene.new()
 	sp.mode = "save"
@@ -363,7 +364,18 @@ func _one_slot() -> void:
 		sk.index = 4
 		sk._refresh()
 		sk.skin.press_action(1)
-		_check("skin_other_save_notice", not sk.action_enabled(1) and sk._phase == "notice" and sk.confirm_text.contains("存档 3") and not XSave.exists(5), [sk._phase, sk.confirm_text])
+		# 新界面弹窗真的画限格提示，不是「存档校验失败」（小A 文字审查出的硬伤）
+		var dd: Dictionary = sk.skin.confirm_data()
+		var dl = sk.skin.dialog
+		_check("skin_other_save_notice", not sk.action_enabled(1) and sk._phase == "notice" and sk.confirm_text.contains("存档 3") and not XSave.exists(5)
+			and dd.title == "无法保存" and dd.body == XTianqiZhengdaoWipe.one_slot_text(XState.current)
+			and dl != null and is_instance_valid(dl) and dl.title == "无法保存" and dl.body == dd.body and not dl.title.contains(XSaveSeal.FAIL_TEXT), [sk._phase, sk.confirm_text, dd])
+		sk.ok()
+		# 校验失败那条提示（没给标题）照旧画「存档校验失败，无法读取」
+		sk._start_notice(XSaveSeal.FAIL_TEXT + "，无法读取。\n" + XSaveSeal.FAIL_HINT)
+		sk._refresh()
+		var df: Dictionary = sk.skin.confirm_data()
+		_check("skin_seal_fail_notice_unchanged", sk.notice_title == "" and df.title == XSaveSeal.FAIL_TEXT + "，无法读取" and df.body == XSaveSeal.FAIL_HINT, df)
 		sk.ok()
 		sk.index = 2
 		sk._refresh()
@@ -395,7 +407,7 @@ func _one_slot() -> void:
 		_bind(XState.current, 4)
 		await m.backup_game()
 		var said: Array = XMessageBox.transcript.duplicate()
-		_check("one_slot_map_backup_refused", _backups().is_empty() and said.any(func(x): return str(x).contains("只能存在存档 4")) and not m.busy, [said, _backups()])
+		_check("one_slot_map_backup_refused", _backups().is_empty() and said.any(func(x): return str(x).contains("证道仅限存回存档 4，不可另存或备份。")) and not m.busy, [said, _backups()])
 		# 西游档备份照旧
 		XState.current.flags.erase("tianqi")
 		m._backup_until = 0
@@ -491,7 +503,7 @@ func _map_flow() -> void:
 	var said: Array = seen.get("said", [])
 	_check("map_zhengdao_screen", bool(r.screen) and bool(r.done) and titled[0] == 1, [r, titled])
 	_check("map_zhengdao_deleted_before_screen", not bool(seen.get("slot", true)) and not bool(seen.get("auto", true)), seen)
-	_check("map_zhengdao_notice_before_screen", said.any(func(t): return str(t).contains("证道失败") and str(t).contains("存档 7 已删除")), said)
+	_check("map_zhengdao_notice_before_screen", said.any(func(t): return str(t).contains("证道已终") and str(t).contains("存档 7 已抹除")), said)
 	_check("map_zhengdao_other_kept", _same(keep).is_empty(), _same(keep))
 	_check("map_zhengdao_last", bool(XTianqiZhengdaoWipe.last.get("slot_deleted", false)), XTianqiZhengdaoWipe.last)
 	# GAME_OVER_TO_LOBBY 开着：证道档也回标题、照删
@@ -542,7 +554,7 @@ func _map_flow() -> void:
 			scr4 = _screen(m4)
 			await get_tree().process_frame
 		var said4: Array = XMessageBox.transcript.duplicate()
-		_check("battle_notice_then_screen", scr4 != null and said4.any(func(x): return str(x).contains("存档 7 已删除")), said4)
+		_check("battle_notice_then_screen", scr4 != null and said4.any(func(x): return str(x).contains("存档 7 已抹除")), said4)
 		for k in range(6):
 			if scr4 == null or not is_instance_valid(scr4):
 				break
@@ -611,7 +623,7 @@ func _confirm_pages() -> void:
 		await get_tree().process_frame
 		var dlg: XSkinConfirm = page.zhengdao_dialog() if page != null else null
 		_check("skin_confirm_shown", dlg != null and dlg.danger and dlg.index == 1 and dlg.title.contains("证道") and dlg.body.contains("存档 2")
-			and dlg.body.contains("删除") and _find(entry, "TianqiReroll") == null,
+			and dlg.body.contains("将立即抹除") and not dlg.body.contains("删") and dlg.buttons[0].text == "踏入证道" and _find(entry, "TianqiReroll") == null,
 			[dlg.title, dlg.body, dlg.index] if dlg != null else null)
 		if dlg != null:
 			dlg.cancelled.emit()

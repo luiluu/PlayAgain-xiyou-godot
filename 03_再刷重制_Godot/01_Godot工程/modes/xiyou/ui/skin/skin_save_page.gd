@@ -258,6 +258,8 @@ func _sync_dialog() -> void:
 func confirm_data() -> Dictionary:
 	var sc := scene
 	if sc._phase == "notice":
+		if sc.notice_title != "":   # T627 限格等普通提示：标题＋提示原文（同旧页 confirm_text，小A 文字审查出原来一律画成校验失败）
+			return {"title": sc.notice_title, "body": sc.confirm_text, "buttons": ["知道了"]}
 		return {"title": XSaveSeal.FAIL_TEXT + "，无法读取", "body": XSaveSeal.FAIL_HINT, "buttons": ["知道了"]}
 	var what := file_name(sc.slot())
 	var d = sc.data(sc.slot())

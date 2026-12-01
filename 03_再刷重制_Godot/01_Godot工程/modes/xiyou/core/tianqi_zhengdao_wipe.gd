@@ -67,7 +67,7 @@ static func backup_blocked(s: XState) -> bool:
 
 ## 拦下时的提示（玩家可见，草稿待小A 审）
 static func one_slot_text(s: XState) -> String:
-	return "证道只能存在存档 %d。" % bound_slot(s)
+	return "证道仅限存回存档 %d，不可另存或备份。" % bound_slot(s)
 
 
 ## 盘上这份存档是不是内存里这一局：过读档校验、天启篇、证道、存档种子是整数且相同
@@ -185,26 +185,26 @@ static func _peek(p: String) -> Dictionary:
 	return {"status": "plain", "text": bytes.get_string_from_utf8()}
 
 
-## 说明画面的话（消息窗两行；玩家可见，草稿待小A 审）。存档位、自动存档两份结果分开说（小o P3-1）
+## 说明画面的话（消息窗两行；玩家可见，文字照小A 文字审 T627 定稿）。存档位、自动存档两份结果分开说（小o P3-1）
 static func notice_lines(r: Dictionary) -> Array:
-	var head := "证道失败：队伍全灭。"
+	var head := "队伍全灭，证道已终。"
 	if not ok(r):
-		return [head, "有存档没能删除，即将返回标题。"]
+		return [head, "本局有存档未能抹除，即将返回标题。"]
 	if r.slot_deleted:
-		return [head, "存档 %d 已删除，即将返回标题。" % int(r.slot)]
+		return [head, "存档 %d 已抹除，即将返回标题。" % int(r.slot)]
 	if r.auto_deleted:
-		return [head, "这一局的自动存档已删除，即将返回标题。"]
-	return [head, "这一局还没有存档，即将返回标题。"]
+		return [head, "本局自动存档已抹除，即将返回标题。"]
+	return [head, "本局尚未存档，即将返回标题。"]
 
 
 ## 选证道时二次确认的话（玩家可见，草稿待小A 审）
 static func confirm_title() -> String:
-	return "选择「证道」？"
+	return "踏入「证道」？"
 
 
 static func confirm_body(slot: int) -> String:
-	return "证道一命通关：战斗中队伍全灭，存档 %d 会被立即删除，无法恢复。\n其他存档位不受影响。" % slot
+	return "证道仅此一命：战斗中队伍全灭，存档 %d 将立即抹除，无法恢复。\n其他存档位不受影响。" % slot
 
 
-const CONFIRM_YES := "确定，选证道"
+const CONFIRM_YES := "踏入证道"
 const CONFIRM_NO := "再想想"
