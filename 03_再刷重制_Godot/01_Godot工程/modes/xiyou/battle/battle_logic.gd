@@ -1084,10 +1084,12 @@ func auto_battle_action(a: XActor) -> Array:
 
 
 ## T654（Kyo 12-01 事项 125「要，补这条规则」）：天启篇存档、智能 AI 关着的自动战斗（挂机、自动按钮）本来要出「攻击」指令——
-## 技能顺序表没排、表里排的是 1 号、表里的招用不了退回、小魔炮挂机退回——而攻击指令此刻用不了（冷却／预热中，或别的让手动指令窗把「攻击」灰显的原因，即 can_use 否）时换招：
-## 一、借智能 AI 代选这一下（XSmartAI.choose，只收技能；它选中物品不算，不替没开智能 AI 的玩家吃药）；
+## 技能顺序表没排、表里排的是 1 号、表里的招用不了退回、小魔炮挂机退回——而攻击指令此刻因冷却／预热用不了时换招：
+## 一、借智能 AI 代选这一下（XSmartAI.choose，allow_items＝false：候选里不放背包消耗品，不替没开智能 AI 的玩家吃药）；
 ## 二、选不出技能就防御；三、防御也用不了才照原版硬出攻击。
-## 全体角色通用（看的是此刻的攻击指令：甚尔各形态主技能、宿傩、屠苏武具态、<Replace Attack> 装备／状态等）。攻击能用、智能 AI 开着、手动、西游档都原样返回。
+## 只认冷却／预热（小A 核 P2-2 收窄回 Kyo 原话「冷却中」）：TP／MP 不够、武器类型不符、技能类型没有或被封、沉默等别的原因照原版不换。
+## 不换的情况（原样返回）：混乱类状态（restriction 1～3，照原版混乱流程，P2-1）、屠苏武具态（屠苏包装另管）、禁用的导入角色、
+## 攻击能用、智能 AI 开着、手动、西游档。全体角色通用（看此刻的攻击指令：甚尔各形态主技能、宿傩、<Replace Attack> 装备／状态／技能等）。
 ## 回退：TQ_AUTO_ATTACK_SWAP = false（照原版：角色行动不查冷却，冷却中照放）
 static var TQ_AUTO_ATTACK_SWAP := true
 
@@ -1096,15 +1098,23 @@ func tq_attack_swap(a: XActor, r: Array) -> Array:
 	if not TQ_AUTO_ATTACK_SWAP or r.is_empty() or not (r[0] is Dictionary) or not XTianqi.active(state) or XConfig.smart_ai():
 		return r
 	var sk: Dictionary = r[0]
-	if not a.is_attack(sk) or can_use(a, sk):
+	if not a.is_attack(sk) or can_use(a, sk) or not tq_attack_cooling(a, sk):
 		return r
-	var pick := XSmartAI.choose(self, a)
+	if XConfusion.confused(a) or XTusu.bound_tusu(a) or XImportedBalance.is_disabled_actor(a):
+		return r
+	var pick := XSmartAI.choose(self, a, false, false)
 	if pick.has("skill") and not is_item(pick.skill) and can_use(a, pick.skill):
 		return [pick.skill, pick.get("target")]
 	var grd := XDB.rec("Skills", GUARD_SKILL)
 	if can_use(a, grd):
 		return [grd, null]
 	return r
+
+
+## 攻击指令这一下是不是卡在冷却／预热上（同 can_use 那一问：云裳针眼不看冷却时照判预热）
+func tq_attack_cooling(a: XActor, sk: Dictionary) -> bool:
+	var id := int(sk.get("id", 0))
+	return (a.cooldown_left(id) if not XYunshang.eye_bypass(a, sk) else ceili(float(a.warmups.get(id, 0)))) > 0
 
 
 func _auto_battle_action(a: XActor) -> Array:

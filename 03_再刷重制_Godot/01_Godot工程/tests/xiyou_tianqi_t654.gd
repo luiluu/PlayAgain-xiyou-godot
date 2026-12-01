@@ -6,11 +6,14 @@ extends Node
 ## 四、选不出技能（全部技能冷却）退防御；
 ## 五、通用：宿傩普攻 10238 冷却中同样换招；
 ## 六、回退 XBattleLogic.TQ_AUTO_ATTACK_SWAP＝false：照原版冷却中照放；
-## 七、西游档零改动（同样冷却中照放）。
+## 七、西游档零改动（同样冷却中照放）；
+## 八、混乱类状态不换（P2-1）；九、只认冷却：TP 不够照原版（P2-2）；一之二、残血＋有药时不吃药照选技能（P1-1）。
 
 const T541 = preload("res://tests/xiyou_t541_equip_skills.gd")
 const TOJI := 171
 const SUKUNA := XSukuna.ACTOR
+const JINCHAN := 29
+const CONFUSE := 124  # 天启篇瘟疫线混乱（restriction 1～3 之一）
 var results: Array = []
 var _h
 
@@ -85,7 +88,7 @@ func _run() -> void:
 	_check("swap_not_shihun", _id(r) != 10218 and _id(r) > 0 and not _is_item(r) and lg.can_use(toji, r[0]), [_id(r), toji.cooldowns])
 	var raw := lg._auto_battle_action(toji)
 	_check("raw_was_attack", _id(raw) == 10218, _id(raw))
-	var pick := XSmartAI.choose(lg, toji)
+	var pick := XSmartAI.choose(lg, toji, false, false)
 	_check("swap_eq_smart_pick", pick.has("skill") and _id(r) == int(pick.skill.id), [_id(r), pick.get("skill", {}).get("id")])
 	print("T654 甚尔释魂刀冷却中换成：", _id(r), " ", str((r[0] as Dictionary).get("name", "")))
 	# 决定入口（挂机／自动按钮走 decide）
@@ -94,6 +97,18 @@ func _run() -> void:
 	# 三之一、手动不变：decide 在 auto 关时照旧给攻击指令（指令窗另有灰显）
 	lg.auto = false
 	_check("manual_unchanged", _id(lg.decide(toji)) == 10218, _id(lg.decide(toji)))
+
+	# 一之二（小A 核 P1-1）：自己残血＋包里有回血／复活药：智能 AI 本身会挑药，换招不吃药、照常选技能，不退防御
+	toji.hp = maxf(1.0, toji.mhp * 0.1)
+	s.items[26] = 5
+	s.items[183] = 5
+	var with_items := XSmartAI.choose(lg, toji)
+	_check("p1_smart_would_pick_item", with_items.has("skill") and XBattleLogic.is_item(with_items.skill), with_items.get("skill", {}).get("id"))
+	var ri := lg.auto_battle_action(toji)
+	_check("p1_items_still_skill", _id(ri) > XBattleLogic.GUARD_SKILL and _id(ri) != 10218 and not _is_item(ri) and s.items.get(26, 0) == 5, [_id(ri), s.items.get(26, 0)])
+	s.items.erase(26)
+	s.items.erase(183)
+	toji.hp = toji.mhp  # 不用 recover_all：它会清掉形态状态
 
 	# 二、攻击能用时不换
 	toji.cooldowns.erase(10218)
@@ -131,6 +146,28 @@ func _run() -> void:
 	suk.cooldowns[10238] = 2.0
 	var rs := lg.auto_battle_action(suk)
 	_check("sukuna_swap", _id(rs) != 10238 and _id(rs) > 0 and lg.can_use(suk, rs[0]), _id(rs))
+	lg.end_battle(0)
+
+	# 八（小A 核 P2-1）：混乱类状态不换，照原版
+	st = _setup(SUKUNA)
+	lg = st[1]
+	suk = st[2]
+	suk.cooldowns[10238] = 2.0
+	suk.add_state(CONFUSE)
+	_check("confused_set", XConfusion.confused(suk), suk.state_ids)
+	_check("confused_no_swap", _id(lg.auto_battle_action(suk)) == 10238, _id(lg.auto_battle_action(suk)))
+	lg.end_battle(0)
+
+	# 九（小A 核 P2-2）：只认冷却／预热；攻击因 TP 不够用不了（武器 93 野调终章 5636 要 100 TP）照原版不换
+	st = _setup(JINCHAN)
+	lg = st[1]
+	var jc: XActor = st[2]
+	_h._equip_weapon(jc, 93)
+	jc.refresh_passive()
+	jc.tp = 0
+	var jatk := jc.attack_skill()
+	_check("tp_attack_setup", jc.attack_skill_id() == 5636 and not lg.can_use(jc, jatk) and not lg.tq_attack_cooling(jc, jatk), [jc.attack_skill_id(), lg.can_use(jc, jatk)])
+	_check("tp_short_no_swap", _id(lg.auto_battle_action(jc)) == 5636, _id(lg.auto_battle_action(jc)))
 	lg.end_battle(0)
 
 	# 七、西游档零改动
