@@ -714,7 +714,7 @@ func _hit_cap_t641() -> void:
 		is_equal_approx(mk_real, mk.atk * float(keep_mk_c) * mk_pool)
 		and is_equal_approx(mk_new, mk_want) and is_equal_approx(mk_old, mk.atk * cap44) and mk_new > mk_old * 1.25,
 		[mk_real, mk_new, mk_want, mk_old, mk.atk * cap44])
-	# (3) 带 skills 过滤的角色行 conds 仍进单段 eff（米拉 10140 鳞甲护身 ×1.3 → 4.68 压到 4.4；钟离 5670 岩者 ×1.2 → 4.8 压到 4.4）
+	# (3) 带 skills 过滤的角色行 conds 仍进单段 eff（米拉 10140 鳞甲护身 ×1.3 → 4.68 压到 4.4，且测待拆过渡：10140 在 pending 时按 11、清 pending 后压到 4.4；钟离 5670 岩者 ×1.2 → 4.8 压到 4.4）
 	var mira: XActor = s.actor(168)
 	mira.learn_skill(10144)
 	var sk_mira := XDB.rec("Skills", 10140)
@@ -722,7 +722,13 @@ func _hit_cap_t641() -> void:
 	var mira_base := 0.0
 	for k in d_mira.get("stats", {"atk": 1}):
 		mira_base += float(d_mira.stats[k]) * float(mira.param(XTianqiSkills.STATS.find(str(k))))
+	var mira_pend_cap := XTianqiBase.single_hit_cap(mira, 10140)
+	var pend_dict: Dictionary = rules.get("single_hit_cap_pending", {})
+	var keep_10140 = pend_dict.get("10140")
+	pend_dict.erase("10140")
 	var mira_got := XTianqiSkills.formula(mira, foe, sk_mira)
+	if keep_10140 != null:
+		pend_dict["10140"] = keep_10140
 	var mira_cap := mira_base * cap44 / XTianqiSkills.hit_weight(d_mira)
 	var zl: XActor = s.actor(107)
 	zl.learn_skill(5675)
@@ -743,8 +749,8 @@ func _hit_cap_t641() -> void:
 	else:
 		d_zl.erase("conds")
 	_check("t641.skills_filtered_still_capped",
-		is_equal_approx(mira_got, mira_cap) and is_equal_approx(zl_got, zl_cap),
-		[mira_got, mira_cap, zl_got, zl_cap])
+		is_equal_approx(mira_pend_cap, 11.0) and is_equal_approx(mira_got, mira_cap) and is_equal_approx(zl_got, zl_cap),
+		[mira_pend_cap, mira_got, mira_cap, zl_got, zl_cap])
 	# (4) 弱者、强者逐位不变（带无 skills 过滤角色 conds 的全员在条件激活状态下逐招比对精确 ==）
 	s.actor(2).learn_skill(3792)
 	foe.add_state(7)

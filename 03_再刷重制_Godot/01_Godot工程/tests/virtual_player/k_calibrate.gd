@@ -1236,8 +1236,9 @@ func _scan(a, e, logic, sids: Array, cap: float) -> Dictionary:
 		var d: Dictionary = sp.get("damage", {})
 		# D195：「一直生效」的减成条件（如 3922 三连击时每段 ×1/3、4848 每段 ×0.6）是拿段数换的，按总伤算时要算进去，
 		# 不然「峰值单段（不含减成）× 段数」会多算 3 倍（T175 v12：9、10、19）。--single 照旧口径不算
+		var cap_sk := XTianqiBase.single_hit_cap(a, int(sid)) if cap > 0.0 else 0.0
 		var ar := [1.0, 1.0] if (single or gojo_pairs) else _always_reduce_pair(a, e, d, id, int(sid))
-		var full := (minf(float((sp.gojo_pairs as Array).max()), cap * XTianqiSkills.cap_hits(d, sk)) if cap > 0.0 else float((sp.gojo_pairs as Array).max())) if gojo_pairs else eff_full_capped(id, int(sid), cap * XTianqiSkills.cap_hits(d, sk) if cap > 0.0 else 0.0, a, e, [], float(ar[0]), float(ar[1]))  # T192：cap_hits 按每段封；T502 R2：传 sk 按实际段数封；T641：伤池不进单段封顶
+		var full := (minf(float((sp.gojo_pairs as Array).max()), cap_sk * XTianqiSkills.cap_hits(d, sk)) if cap_sk > 0.0 else float((sp.gojo_pairs as Array).max())) if gojo_pairs else eff_full_capped(id, int(sid), cap_sk * XTianqiSkills.cap_hits(d, sk) if cap_sk > 0.0 else 0.0, a, e, [], float(ar[0]), float(ar[1]))  # T192：cap_hits 按每段封；T502 R2：传 sk 按实际段数封；T641：伤池不进单段封顶
 		var w := XTianqiSkills.hit_weight(d)
 		var sk_best := {}
 		for n in hits:
@@ -1271,10 +1272,10 @@ func _scan(a, e, logic, sids: Array, cap: float) -> Dictionary:
 			XStateEffects.force_critical = false
 			XSukuna.cast = {}
 			XSukuna.term_seg = 0
-			if term != 1.0 and cap > 0.0:
+			if term != 1.0 and cap_sk > 0.0:
 				# 终式倍数乘在单段上限后面：按「技能条件全中×终式」再封一次上限折回（T641：不含伤池）
 				var ef := eff_full_skill(id, int(sid), a)
-				dealt *= minf(ef * term, cap * XTianqiSkills.cap_hits(d, sk)) / (minf(ef, cap * XTianqiSkills.cap_hits(d, sk)) * term)
+				dealt *= minf(ef * term, cap_sk * XTianqiSkills.cap_hits(d, sk)) / (minf(ef, cap_sk * XTianqiSkills.cap_hits(d, sk)) * term)
 			if v0 <= 0.0 or dealt <= 0.0:
 				if per_skill and n == 0:
 					print("K_SKILL %d %d skip=zero v0=%s dealt=%s" % [id, int(sid), v0, dealt])
@@ -1470,7 +1471,7 @@ func _coef_now(a, e, d: Dictionary, sid: int) -> float:
 			m_skill *= m2
 		else:
 			m_pool *= m2
-	var cap := XTianqiBase.single_hit_cap(a)
+	var cap := XTianqiBase.single_hit_cap(a, sid)
 	var w := XTianqiSkills.hit_weight(d)
 	var sk_rec := XDB.rec("Skills", sid)
 	if cap > 0.0 and m_skill * w > cap * XTianqiSkills.cap_hits(d, sk_rec):  # T192：cap_hits 按每段封（同 XTianqiSkills.formula）；T502 R2：传技能记录按实际段数封；T641：伤池不封顶

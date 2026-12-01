@@ -1107,7 +1107,7 @@ static func _formula(a, b, item: Dictionary, sp_override: Dictionary = {}) -> fl
 	var v := base * float(d.get("coef", 0.0)) * level_scale(a) * follow_scale * float(wp.get("mult", 1))
 	if NATIVE_COUNTER and a is XActor and a.has_meta("xtq_cnext_on") and follow_scale == 1.0:
 		v *= float(a.get_meta("xtq_cnext_on"))  # 牛马之魂：反击后下一招（不含追加、反击本身）
-	var hit_cap := XTianqiBase.single_hit_cap(a)  # 期四：单段有效系数上限（总开关关着 0，不封）
+	var hit_cap := XTianqiBase.single_hit_cap(a, _cur_skill)  # 期四：单段有效系数上限（总开关关着 0，不封；T641 传 _cur_skill 过渡识别待拆名单）
 	var eff := float(d.get("coef", 0.0)) * (hit_weight(d) if hit_cap > 0.0 else 1.0) * float(wp.get("mult", 1))  # 口径同 天启篇数据校验.py single_hit_effective（专属倍率也算进单段上限）
 	for c in d.get("conds", []):
 		var m := _cond(c, a, b)

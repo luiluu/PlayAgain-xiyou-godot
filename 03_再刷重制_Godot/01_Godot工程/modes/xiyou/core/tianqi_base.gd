@@ -323,8 +323,9 @@ static var HEAL_SKIP_ALLY := true
 # ---- 单段有效系数上限（skill_rework.rules.single_hit_cap，按名单档位）----
 
 ## 这个角色单段有效系数（卡面系数×技能条件）的游戏表上限；关着、敌人、没档位为 0（不封）。
-## T641（T628 K-A）：rules.single_hit_cap_incl_tier 里的档位（超强者）表里记含档整数 11，这里除以档位出伤倍率（2.5）折成游戏表上限 4.4
-static func single_hit_cap(a) -> float:
+## T641（T628 K-A）：rules.single_hit_cap_incl_tier 里的档位（超强者）表里记含档整数 11，这里除以档位出伤倍率（2.5）折成游戏表上限 4.4；
+## 传入 sid 且该招仍在 rules.single_hit_cap_pending（待 K-C/K-E 拆段的现表超强者招）时暂沿用拆段前上限 11，避免拆段落地前把未拆招硬截 37%（pending 清空后自动失效）
+static func single_hit_cap(a, sid := 0) -> float:
 	if not a is XActor or not on():
 		return 0.0
 	var rules = XTianqiSkills.data().get("rules", {})
@@ -337,7 +338,9 @@ static func single_hit_cap(a) -> float:
 	var cap := float(caps.get(tier, 0.0))
 	if CAP_SUPER_INCL_TIER and cap > 0.0:
 		var incl = rules.get("single_hit_cap_incl_tier", [])
-		if incl is Array and incl.has(tier):
+		var pending = rules.get("single_hit_cap_pending", {})
+		var is_pending: bool = sid > 0 and pending is Dictionary and pending.has(str(sid))
+		if incl is Array and incl.has(tier) and not is_pending:
 			cap /= maxf(1.0, XTianqiBalance.tier_damage_mult(tier))
 	return cap
 
