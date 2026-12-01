@@ -329,6 +329,9 @@ func max_level() -> int:
 
 
 func actor(id: int) -> XActor:
+	if not actors.has(id) and XTianqiPlaceholders.hidden(id, self):
+		# 核查 P1-1：没开放的启封占位角色当作不存在——给个临时对象免得调用方拿到 null 崩，不记进 actors、不套全员学技、不登记装备，存档里就不会有他
+		return XActor.new().setup(id)
 	if not actors.has(id):
 		actors[id] = XActor.new().setup(id)
 		for op in actor_ops:
@@ -344,6 +347,8 @@ func actor(id: int) -> XActor:
 func add_actor_op(op: Dictionary) -> void:
 	actor_ops.append(op)
 	for a in actors.values():
+		if XTianqiPlaceholders.hidden(a.actor_id, self):
+			continue  # 核查 P1-1：延期全员操作不对隐藏占位角色生效
 		_apply_actor_op(a, op)
 		a.refresh_passive()
 
@@ -890,8 +895,11 @@ func gain_gold(amount: int) -> void:
 # ---- 存档 ----
 func to_dict() -> Dictionary:
 	_ensure_slots()
+	var is_tq := XTianqi.active(self)
 	var a := {}
 	for id in actors:
+		if XTianqiPlaceholders.drop_from_save(int(id), is_tq):
+			continue  # 核查 P1-1：没开放或已关模块的启封占位角色不落盘（以前漏进来的，下次存档就清掉）
 		var x2: XActor = actors[id]
 		a[str(id)] = {"level": x2.level, "exp": x2.exp_total, "skills": x2.skill_ids, "equips": x2.equips,
 			"hp": x2.hp, "mp": x2.mp, "tp": x2.tp, "states": x2.state_ids, "stateTurns": x2.state_turns,
@@ -917,12 +925,24 @@ func to_dict() -> Dictionary:
 		# 状态脚本的私有字段（Game_Actor 上的 _stackingPoison 等随局内存档）；没有就不写
 		if not x2.state_data.is_empty():
 			a[str(id)]["stateData"] = x2.state_data.duplicate(true)
+	var race_out := race
+	if race.get("actors") is Dictionary:
+		var rclean := {}
+		var dropped_race := false
+		for rk in race.actors:
+			if XTianqiPlaceholders.drop_from_save(int(rk), is_tq):
+				dropped_race = true
+				continue
+			rclean[rk] = race.actors[rk]
+		if dropped_race:
+			race_out = race.duplicate()
+			race_out["actors"] = rclean
 	return {"version": SAVE_VERSION, "mode": "xiyou", "difficulty": difficulty, "party": party, "battleSlots": battle_slots, "actors": a, "gold": gold,
 		"items": items, "lastItem": last_item, "gear": gear, "nextGearId":next_gear_id, "orbSeed": orb_seed, "saveCount": save_count, "orbState": orb_state, "switches": switches, "variables": variables, "selfSwitches": self_switches,
 		"mapId": map_id, "x": x, "y": y, "direction": direction, "steps": steps, "playSeconds": play_seconds, "rom": rom,
 		"seen": seen.keys(), "flags": flags, "actorName": actor_name, "designation": designation, "actorOps": actor_ops,
 		"unlockedMaps": unlocked_maps.keys(), "hangUp": hang_up, "hangUpTotal": hang_up_total, "lotteryRandom": lottery_random, "pingbiQuality": pingbi_quality, "followersVisible": followers_visible, "playerMoveSpeed": player_move_speed, "battleBgm": battle_bgm, "vehicles": [vehicle(0), vehicle(1), vehicle(2)], "vehicleType": vehicle_type, "walkingBgm": walking_bgm, "battleback": battleback, "erasedEvents": erased_events, "mapEvents": map_event_snapshot.call() if map_event_snapshot.is_valid() else map_events, "encounterEnabled": encounter_enabled, "allowAutosave": allow_autosave, "screen": screen.to_dict(), "actorMaxLevel": actor_max_level,
-		"dungeon": dungeon, "bossMastery": boss_mastery, "raceSupply": race_supply, "race": race, "alienLedger": alien_ledger, "unknownOrigin": unknown_origin, "ecoFrac": eco_frac,
+		"dungeon": dungeon, "bossMastery": boss_mastery, "raceSupply": race_supply, "race": race_out, "alienLedger": alien_ledger, "unknownOrigin": unknown_origin, "ecoFrac": eco_frac,
 		"shopStock": shop_stock, "zhenqiSpec": zhenqi_spec, "guideSeen": guide_seen, "achievements": achievements, "enemyBook": enemy_book, "crafting": crafting, "pets": pets, "training": training, "mvParamPlus": mv_param_plus, "phwarehouse": warehouses, "saveactors": saved_actors, "playerCostume": player_costume, "costumeOff": costume_off, "actorAdvance": XAdvance.to_save(actor_advance), "partySkills": XPartySkills.to_save(party_skills), "codexRaven": XRaven.to_save(raven), "codexGarou": XGarou.to_save(garou)}
 
 static func from_dict(d: Dictionary) -> XState:
@@ -931,9 +951,12 @@ static func from_dict(d: Dictionary) -> XState:
 	var s := XState.new()
 	# T562 P1-1：按目标存档的档位读表（没存称号的角色取目标档默认称号，免得再存时把另一档默认写成显式值），_become_current 里收回
 	var tq_flags = d.get("flags", {}).get("tianqi") if d.get("flags") is Dictionary else null
-	XTextFix.begin_load(tq_flags is Dictionary and int(tq_flags.get("rules", 0)) >= 1)
+	var is_tq := tq_flags is Dictionary and int(tq_flags.get("rules", 0)) >= 1
+	XTextFix.begin_load(is_tq)
 	s.difficulty = int(d.difficulty)
 	for id_s in d.actors:
+		if XTianqiPlaceholders.drop_from_save(int(id_s), is_tq):
+			continue  # 核查 P1-1（R2）：角色恢复、装备登记前就排除应丢弃的占位行（开着且隐藏／关了占位）
 		var row: Dictionary = d.actors[id_s]
 		var x2 := XActor.new().setup(int(id_s))
 		if row.has("classId") and not XDB.rec("Classes", int(row.classId)).is_empty():
@@ -1045,6 +1068,10 @@ static func from_dict(d: Dictionary) -> XState:
 	s.race_supply = d.get("raceSupply", {})
 	var rc = d.get("race", {})
 	s.race = rc.duplicate(true) if rc is Dictionary else {}
+	if s.race.get("actors") is Dictionary:
+		for rk in (s.race.actors as Dictionary).keys():  # 核查 P1-1（R2）：清掉旧档里残留的占位种族记录
+			if XTianqiPlaceholders.drop_from_save(int(rk), is_tq):
+				s.race.actors.erase(rk)
 	var al = d.get("alienLedger", {})
 	s.alien_ledger = al.duplicate(true) if al is Dictionary else {}
 	XAlienHide.migrate(s)  # installAlienationHide extractSaveContents 包装：隐藏生效时异化实例还原、六件物品归档（只跑一次，O-283）
@@ -1112,6 +1139,9 @@ static func from_dict(d: Dictionary) -> XState:
 		# dev.016 及以前的 Godot 档没有解锁记录：已到过大厅的补大厅（所在地图由 load_map 照常解锁）
 		s.unlocked_maps[4] = true
 	XGlobalVars.apply(s)  # extractSaveContents 之后：跨存档变量盖掉档里的值
+	for aid in s.actors.keys():  # 核查 P1-1：兜底清理未开放／已关模块的启封占位角色
+		if XTianqiPlaceholders.drop_from_save(int(aid), XTianqi.active(s)):
+			s.actors.erase(aid)
 	s.sync_difficulty_after_load()
 	_become_current(s)
 	# 谷雨 extractSaveContents 包装：syncAll。原版包装在原函数之后，读的是新档的进阶次数；

@@ -171,7 +171,7 @@ func _ce1445(c: Dictionary) -> void:
 	var named := 0
 	var learned := 0
 	for rec in XDB.table("Actors"):
-		if rec != null and str(rec.get("name", "")) != "":
+		if rec != null and str(rec.get("name", "")) != "" and not XTianqiPlaceholders.is_placeholder(int(rec.id)):  # 启封占位角色没开放＝不存在，原版参照也没有
 			named += 1
 			if s.actor(int(rec.id)).skill_ids.has(10300):
 				learned += 1

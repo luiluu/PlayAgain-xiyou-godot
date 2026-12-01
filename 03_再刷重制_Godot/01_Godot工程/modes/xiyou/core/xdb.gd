@@ -121,7 +121,9 @@ static func table(name: String) -> Variant:
 			XCanglong.patch_classes(_tables[name])
 		if _tables[name] is Array:  # 天启篇五条悟 180（重制新角色，XGojo）
 			match name:
-				"Actors": XGojo.patch_actors(_tables[name])
+				"Actors":
+					XGojo.patch_actors(_tables[name])
+					XTianqiPlaceholders.patch_actors(_tables[name])  # 天启篇启封占位角色 181～187（没开放、看不到）
 				"Classes": XGojo.patch_classes(_tables[name])
 				"Skills": XGojo.patch_skills(_tables[name])
 				"States": XGojo.patch_states(_tables[name])

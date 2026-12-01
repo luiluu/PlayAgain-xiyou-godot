@@ -258,6 +258,8 @@ func _sync_dialog() -> void:
 func confirm_data() -> Dictionary:
 	var sc := scene
 	if sc._phase == "notice":
+		if sc.notice_title != "":   # T627 限格等普通提示：标题＋提示原文（同旧页 confirm_text，小A 文字审查出原来一律画成校验失败）
+			return {"title": sc.notice_title, "body": sc.confirm_text, "buttons": ["知道了"]}
 		return {"title": XSaveSeal.FAIL_TEXT + "，无法读取", "body": XSaveSeal.FAIL_HINT, "buttons": ["知道了"]}
 	var what := file_name(sc.slot())
 	var d = sc.data(sc.slot())
@@ -414,6 +416,11 @@ func _on_card_gui(event: InputEvent) -> void:
 		return
 	for i in card.buttons.size():
 		if card.button_rect(i).has_point(event.position) and bool(card.buttons[i].get("disabled", false)):
+			if scene._phase == "list" and scene.mode == "save" and str(XSaveScene.ACTIONS[i][1]) == "save" \
+					and XTianqiZhengdaoWipe.save_blocked(XState.current, scene.slot()):
+				press_action(i)   # T627（小o 核 P2-4）：证道局点灰掉的「保存」出限格提示（钮照旧灰、底层照旧不写），不只蜂鸣
+				_restore_card_focus.call_deferred()   # 弹窗期间清掉 card._gui_input 紧接着设上的 button_index
+				return
 			XSound.system(3)
 			_restore_card_focus.call_deferred()
 			return

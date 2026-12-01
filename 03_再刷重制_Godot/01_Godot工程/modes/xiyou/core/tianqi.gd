@@ -47,7 +47,7 @@ const DIFFICULTIES := [
 	{"key": "jianxian", "name": "艰险", "desc": "标准体验", "legacy": 3, "badge": "02_jianxian.png"},
 	{"key": "jiusi", "name": "九死", "desc": "需要搭配与养成", "legacy": 4, "badge": "03_jiusi.png"},
 	{"key": "lianyu", "name": "炼狱", "desc": "敌人大幅强化，可上阵更多超强者", "legacy": 5, "badge": "04_lianyu.png"},
-	{"key": "zhengdao", "name": "证道", "desc": "一命通关，全灭即删档", "legacy": 6, "badge": "05_zhengdao.png"},
+	{"key": "zhengdao", "name": "证道", "desc": "一命通关，全灭即抹除存档", "legacy": 6, "badge": "05_zhengdao.png"},
 ]
 ## 第三批（XTianqiCombat）：五档在数值上都按「艰险」跑，艰险借原版普通（3）。开关（O-278，与 XTianqiCombat.ENABLED 一起）：
 ## true＝开局一律走原版普通难度分支，难度差别只来自数值表（敌人血量、攻击等）；false＝回到第二批，各档借各自的原版难度。

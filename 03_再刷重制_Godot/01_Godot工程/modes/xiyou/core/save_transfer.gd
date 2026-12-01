@@ -101,9 +101,10 @@ static func read_import(path: String) -> Dictionary:
 		return {"error": "文件太大，不是本游戏的存档"}
 	var bytes := f.get_buffer(f.get_length())
 	f.close()
-	if XSaveSeal.is_sealed(bytes):  # 直接选了一份封存格式的存档文件
-		return _parse_sealed(bytes)
-	return parse_import(bytes.get_string_from_utf8())
+	var got := _parse_sealed(bytes) if XSaveSeal.is_sealed(bytes) else parse_import(bytes.get_string_from_utf8())  # 封存格式的存档文件／JSON
+	if got.has("data") and XTianqiZhengdaoWipe.import_blocked(got.data):  # T627：证道档不收（选格页之前就拦）
+		return {"error": XTianqiZhengdaoWipe.IMPORT_BLOCKED_TEXT}
+	return got
 
 
 static func _parse_sealed(bytes: PackedByteArray) -> Dictionary:
@@ -144,6 +145,8 @@ static func parse_import(text: String) -> Dictionary:
 static func import_to(slot: int, data: Dictionary) -> String:
 	if slot < 1 or slot > XSave.SLOTS:
 		return "存档位不对"
+	if XTianqiZhengdaoWipe.import_blocked(data):  # T627：写入入口再拦一道（不经 read_import 直接调的也不写）
+		return XTianqiZhengdaoWipe.IMPORT_BLOCKED_TEXT
 	if DirAccess.make_dir_recursive_absolute(XSave.dir()) != OK:
 		return "建不了存档目录"
 	var target := XSave.path(slot)

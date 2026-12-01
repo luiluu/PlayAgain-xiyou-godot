@@ -2132,7 +2132,14 @@ static var GAME_OVER_TO_LOBBY := false
 var _game_over_locked := false
 
 func game_over() -> void:
-	if GAME_OVER_TO_LOBBY:
+	# 证道全灭即删档（T627，XTianqiZhengdaoWipe）：不可败战斗在判输那一刻（XBattleScene）已经删过，这里取结果；没删过的（可败战斗里 353）
+	# 任何 await 之前现在删。再出说明、结束画面、回标题；证道档不走 GAME_OVER_TO_LOBBY（档都删了，不能回大厅接着玩）。别的档什么都不做
+	var zd := XTianqiZhengdaoWipe.take_result(XState.current)
+	if bool(zd.get("applies", false)):
+		_set_busy(true)
+		_game_over_locked = true
+		await message.show_text("", 0, XTianqiZhengdaoWipe.notice_lines(zd))
+	elif GAME_OVER_TO_LOBBY:
 		_game_over_locked = false
 		await message.show_text("", 0, ["全军覆没……将在方桌大厅复活。"])
 		for a in XState.current.members():
@@ -2440,6 +2447,12 @@ func backup_game() -> void:
 		return
 	busy = true
 	busy_changed.emit(true)
+	if XTianqiZhengdaoWipe.backup_blocked(XState.current):  # T627：证道局只许存回绑定格，不能备份到别的格
+		XSound.system(3)
+		await message.show_text("", 0, [XTianqiZhengdaoWipe.one_slot_text(XState.current)])
+		busy = false
+		busy_changed.emit(false)
+		return
 	var slot := XSave.backup()
 	if slot > 0:
 		_backup_until = Time.get_ticks_msec() + 2000

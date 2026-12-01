@@ -696,9 +696,25 @@ func _tq_difficulty(slot: int, focus_key := "") -> void:
 			b.expand_icon = false
 			b.add_theme_constant_override("icon_max_width", 64)
 		b.disabled = lock
-		_add(b, _tq_lineup.bind(slot, str(d.key), []))
+		if XTianqiZhengdaoWipe.confirm_needed(str(d.key)):
+			_add(b, _tq_zhengdao_confirm.bind(slot))   # T627：证道全灭即删档，二次确认
+		else:
+			_add(b, _tq_lineup.bind(slot, str(d.key), []))
 	_add_back("返回", _tq_slot)
 	_focus_first()
+
+
+## 证道二次确认（T627，旧窗口画法；新界面在 XTianqiStartPage._confirm_zhengdao）：光标默认停「再想想」
+func _tq_zhengdao_confirm(slot: int) -> void:
+	_window(XTianqiZhengdaoWipe.confirm_title(), 760.0)
+	column.add_child(XUI.label(XTianqiZhengdaoWipe.confirm_body(slot)))
+	var yes := XUI.button(XTianqiZhengdaoWipe.CONFIRM_YES)
+	yes.name = "ZhengdaoConfirmYes"
+	_add(yes, _tq_lineup.bind(slot, XTianqiZhengdaoWipe.KEY, []))
+	_add_back(XTianqiZhengdaoWipe.CONFIRM_NO, _tq_difficulty.bind(slot, XTianqiZhengdaoWipe.KEY))
+	var no := column.get_node_or_null("WindowBack") as Button
+	if no != null:
+		no.grab_focus.call_deferred()
 
 
 ## 随机阵容：5 人，第一个是 1 号位；不满意就重抽，次数不限

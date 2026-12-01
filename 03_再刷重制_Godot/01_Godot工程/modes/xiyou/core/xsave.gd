@@ -33,6 +33,9 @@ static func path(slot: int) -> String:
 static func save(slot: int) -> bool:
 	if slot < 1 or slot > SLOTS or XState.current == null:
 		return false
+	if XTianqiZhengdaoWipe.save_blocked(XState.current, slot):  # T627：天启篇证道局只许存回绑定格（界面另有提示，这里兜底不写）
+		push_warning("XSave: 证道局只能存回绑定格 %d，不写存档 %d" % [XTianqiZhengdaoWipe.bound_slot(XState.current), slot])
+		return false
 	if DirAccess.make_dir_recursive_absolute(dir()) != OK:
 		return false
 	# Game_System.onBeforeSave：保存次数加 1（写盘失败也不退回，与正式版相同）
@@ -224,6 +227,8 @@ static func valid_data(d) -> bool:
 			return false
 	for key in d.actors:
 		var row = d.actors[key]
+		if row is Dictionary and XTianqiPlaceholders.reserved(int(key)) and XDB.rec("Actors", int(key)).is_empty():
+			continue  # 核查 P1-1：关了占位模块读旧档，漏存的启封占位行不算坏档（from_dict 跳过）
 		if XDB.rec("Actors", int(key)).is_empty() or not row is Dictionary:
 			return false
 		for field in ["level", "exp", "hp", "mp"]:
