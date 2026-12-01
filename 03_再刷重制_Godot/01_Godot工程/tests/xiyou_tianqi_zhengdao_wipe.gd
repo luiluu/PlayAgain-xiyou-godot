@@ -393,15 +393,22 @@ func _one_slot() -> void:
 			await get_tree().process_frame
 		var dp = sk.skin.dialog
 		_check("skin_pointer_disabled_save_notice", card.buttons.size() > 1 and bool(card.buttons[1].get("disabled", false)) and sk._phase == "notice"
+			and card.button_index == -1
 			and dp != null and is_instance_valid(dp) and dp.title == "无法保存" and dp.body == XTianqiZhengdaoWipe.one_slot_text(XState.current) and not XSave.exists(5),
-			[sk._phase, at, card.buttons.size()])
+			[sk._phase, at, card.buttons.size(), card.button_index])
 		sk.ok()
 		sk.index = 2
 		sk._refresh()
 		_check("skin_bound_save_enabled", sk.action_enabled(1))
 	sk.queue_free()
-	# 存档导入（小o 核 P1-4）：证道档一律不收——选格页之前（read_import）和写入口（import_to）各拦一道，别的格、绑定格都不写；
-	# 别的档照旧能导；ONE_SLOT 关掉放行
+	# 难度卡说明（tianqi.gd:50，小A 文字审附 1）：弃用「删档」，统一「抹除存档」
+	var zd_desc := ""
+	for d_item in XTianqi.DIFFICULTIES:
+		if str(d_item.get("key", "")) == XTianqiZhengdaoWipe.KEY:
+			zd_desc = str(d_item.get("desc", ""))
+	_check("difficulty_card_desc_updated", zd_desc == "一命通关，全灭即抹除存档" and not zd_desc.contains("删档"), zd_desc)
+	# 存档导入（小o 核 P1-4）：证道档一律不收——选格页之前（read_import，含导出 JSON 与原生封存 .ksv）和写入口（import_to）各拦一道，
+	# 别的格、绑定格都不写也不生成导入前备份；别的档照旧能导；ONE_SLOT 关掉放行
 	XState.current = run
 	var ex := XSaveTransfer.export_text(3)
 	var exf := DIR.path_join("export_zd.json")
@@ -410,10 +417,15 @@ func _one_slot() -> void:
 	ef.close()
 	var ri := XSaveTransfer.read_import(exf)
 	_check("import_zhengdao_refused_before_pick", ri.get("error", "") == XTianqiZhengdaoWipe.IMPORT_BLOCKED_TEXT and not ri.has("data") and bool(ex.get("tianqi", false)), ri)
+	var ri_raw := XSaveTransfer.read_import(XSave.path(3))
+	_check("import_zhengdao_sealed_file_refused", ri_raw.get("error", "") == XTianqiZhengdaoWipe.IMPORT_BLOCKED_TEXT and not ri_raw.has("data"), ri_raw)
 	var pdata = XSaveTransfer.parse_import(str(ex.get("text", ""))).get("data")
+	var slot3_snap := _bytes(XSave.path(3))
 	var e5 := XSaveTransfer.import_to(5, pdata) if pdata is Dictionary else "no data"
 	var e3 := XSaveTransfer.import_to(3, pdata) if pdata is Dictionary else "no data"
-	_check("import_zhengdao_write_refused", e5 == XTianqiZhengdaoWipe.IMPORT_BLOCKED_TEXT and e3 == e5 and not XSave.exists(5) and XSave.load_slot(3) and XState.current.save_count >= 2, [e5, e3])
+	var import_baks := Array(DirAccess.open(DIR).get_files()).filter(func(f): return str(f).contains(".before_import_"))
+	_check("import_zhengdao_write_refused", e5 == XTianqiZhengdaoWipe.IMPORT_BLOCKED_TEXT and e3 == e5 and not XSave.exists(5)
+		and _bytes(XSave.path(3)) == slot3_snap and import_baks.is_empty() and XSave.load_slot(3) and XState.current.save_count >= 2, [e5, e3, import_baks])
 	XState.current = run
 	_state("jianxian")
 	XSave.save(9)

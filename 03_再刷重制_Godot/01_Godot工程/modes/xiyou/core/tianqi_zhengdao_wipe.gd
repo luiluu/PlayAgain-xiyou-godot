@@ -20,7 +20,7 @@ extends RefCounted
 ##   - 兜底：XMapScene.game_over() 一开头（可败战斗里 353 游戏结束这类没在战斗里删的），任何 await 之前。
 ##   删完由 game_over 先出说明再出结束画面、回标题（take_result 取战斗里那次的结果，不重删）。
 ## 每个文件是一次 DirAccess.remove_absolute（单文件删除，不会写半截）；先存档位后自动存档。两次删除之间断电，可能留下同局自动存档（没做落败记录）。
-## 可败战斗输了照原版回 1 血往下走，不算全灭、不删（设计稿没写豁免，待 Kyo 定，见 T627 交付单）。
+## 可败战斗输了照原版回 1 血往下走，不算全灭、不删（Kyo 12-01 定稿，小o R1 复核 P2-3 销账）。
 ## 开关（O-待定）：ENABLED = false＝证道全灭照常回标题、不删任何文件（数值重构方案第五节「做成开关」）。
 ## 选难度时的二次确认也看这个开关：关着不弹（不删档就不用警告）。
 
@@ -65,7 +65,7 @@ static func backup_blocked(s: XState) -> bool:
 	return ONE_SLOT and applies(s) and bound_slot(s) > 0
 
 
-## 拦下时的提示（玩家可见，草稿待小A 审）
+## 拦下时的提示（玩家可见，文字照小A 文字审 T627 定稿）
 static func one_slot_text(s: XState) -> String:
 	return "证道仅限存回存档 %d，不可另存或备份。" % bound_slot(s)
 
@@ -81,7 +81,7 @@ static func import_blocked(d) -> bool:
 	return tq is Dictionary and int(tq.get("rules", 0)) >= 1 and str(tq.get("difficulty", "")) == KEY
 
 
-## 拒收时的提示（玩家可见，待小A 审）
+## 拒收时的提示（玩家可见，小A 审定）
 const IMPORT_BLOCKED_TEXT := "证道仅此一命，存档不可导入。"
 
 
@@ -212,7 +212,7 @@ static func notice_lines(r: Dictionary) -> Array:
 	return [head, "本局尚未存档，即将返回标题。"]
 
 
-## 选证道时二次确认的话（玩家可见，草稿待小A 审）
+## 选证道时二次确认的话（玩家可见，文字照小A 文字审 T627 定稿）
 static func confirm_title() -> String:
 	return "踏入「证道」？"
 
