@@ -1259,6 +1259,7 @@ func _p7() -> void:
 	XTianqiBase.PHASE4 = true
 	XTianqiSkills.reload_table()
 	var ts := _state()
+	ts.flags.tianqi.difficulty = "jiusi"  # 夹具里的屠苏须合法上阵，持武者才能走正常付费和冷却。
 	ts.actor_max_level = 99
 	XTianqi._joining = true
 	ts.add_actor(176)
@@ -1351,6 +1352,7 @@ func _p7() -> void:
 	_check("p7_t645_tusu_hits", new_with == 3 and new_without == 1
 		and is_equal_approx(new_single, tusu.atk * 4.0 * XTianqiSkills.level_scale(tusu))
 		and is_equal_approx(XTianqiBase.single_hit_cap(tusu, 10315), 11.0 / 2.5), [new_with, new_without, new_single])
+	_t645_tusu_chiling(tlg, tusu, host, te, relic, rslot)
 	tlg.end_battle(0)
 	_t645_zhongli_hits()
 	XTianqiBase.TUNE_T645 = t645_was
@@ -1361,6 +1363,34 @@ func _p7() -> void:
 	var view: Dictionary = XTianqiSkills.gear_view(XDB.rec("Armors", 4577).merged({"kind": "armor", "base": 4577}, true))
 	_check("p7_gear", (view.get("traits", []) as Array).filter(func(t): return int(t.code) == 21).is_empty(), view.get("traits"))
 	lg.end_battle(0)
+
+
+func _t645_tusu_chiling(logic: XBattleLogic, tusu: XActor, host: XActor, enemy: XBattler, relic: Dictionary, slot: int) -> void:
+	XTusu.data(tusu).weapon = "book"
+	host.refresh_passive()
+	var skill := XDB.rec("Skills", 10317)
+	var evidence := []
+	for with_ring in [false, true]:
+		tusu.equips[slot] = relic if with_ring else null
+		tusu.param_mark_dirty()
+		tusu.recover_all()
+		host.recover_all()
+		enemy.recover_all()
+		host.cooldowns.erase(10317)
+		var ready := logic.can_use(host, skill)
+		var mp_before := tusu.mp
+		var cost := XTusu.own_cost(tusu, "arm.chiling")
+		var logs := logic.execute(host, skill, enemy, true)
+		var hits := logs.filter(func(x): return x is Dictionary and x.get("type") == "hit" and is_same(x.get("target"), enemy)).size()
+		var cd := host.cooldown_left(10317)
+		evidence.append([hits, ready, cd, logic.can_use(host, skill), mp_before - tusu.mp == cost])
+	_check("p7_t645_chiling_segments_cooldown", evidence == [[2, true, 3, false, true], [4, true, 3, false, true]], evidence)
+	var cards := [10314, 10315, 10317].map(func(sid):
+		return "\n".join(XHelpCard.content(XDB.rec("Skills", sid), "skill").map(func(r): return str(r[0]))))
+	_check("p7_t645_tusu_cards", not cards[0].contains("每段60%") and cards[0].contains("分两段，合计伤害不变")
+		and cards[1].contains("合计造成物理攻击×4") and cards[2].contains("合计造成魔法攻击×4")
+		and cards[2].contains("分四段，合计伤害不变") and cards[2].contains("冷却：3回合")
+		and not cards[2].contains("攻击次数") and not cards[2].contains("每段60%") and not cards[2].contains("和鸣倍率"), cards)
 
 
 func _t645_zhongli_hits() -> void:
