@@ -21,7 +21,7 @@
 - guardian_params.json（守层者能力值重锚，T237／T245）：只有 B 组，ref_enemy 是正整数、stats 八项对 0～7、floors 只有 31～34 层、qiyin 行（可没有）和每层只写 stats 里的项（下划线开头的注释键除外）、取值是正整数百分比（附则 E）。
 - growth.json（渡鸦、奈叶、流萤无限成长，T256）：只有 B 组，全表整数（附则 E）、层价分段从 1 层起连续且份数不降、翻倍倍数 ≥2、拐点在分段里、Q6 判定四项范围、三人行齐全且角色号对、一份是正整数、平加只认能力编号 0～7 且渡鸦只加魔攻、奈叶只加生命魔法、流萤不走平加。
 - suit_template.json（原版套装模板，T515／T529）：只有 B 组，件数档、默认一排数（不出 4）、默认各档四阶取数是一排往前挪、values_by_kind（仅攻·本系稿定排放行 4，同 brand.json 先例；其余不出 4；逐阶逐档严格递增）、类型与 standalone／affix／drop 约束、掉率单件封顶 ≤10、样板套装号在 EquipSuits 且有多件档（转换产物不在就跳过这一项）。
-- jinran.json（法宝浸染，T597）：只有 B 组，全表整数、三步成功率／每败加成在 1～100、每步花费不降、品阶倍率异痕 100 且逐阶递增、词条四档幅度不降、第 1 格行为类和每轮候选数装得下（稿 3.6 每轮保证）。
+- jinran.json（法宝浸染，T597）：只有 B 组，全表整数、三步成功率／每败加成在 1～100、每步花费不降、品阶倍率异痕 100 且逐阶递增、词条四档幅度不降、第 1 格行为类和每轮候选数装得下（稿 3.6 每轮保证）；本命表 benming（T598）：字段只认 base／pick／up／forms／side／special，base 与 pick 二选一，一个底本只归一个人，有转换产物时底本要是这个人的专属法宝（五条悟眼罩除外）。
 - six_dim.json（天启篇六维，T275）：只有 B 组，八档刻度、全整数（附则 E）、韧性抗控表 −10～+10 随档不降、R1～R3（SSS 唯一极化、SS 其余五维至少 2 项 ≤C、S 稀有度）逐份过，R4 分档总分只报告不拦（T280）、普通怪模板 8～10 个、样板角色号在 base_line.json、骑士键同 horsemen.json。\n有不一致就逐条打印「项、游戏数据、参数.json」，退出码 1；全过退出码 0。
 """
 import argparse
@@ -2280,6 +2280,66 @@ def jinran_rules(t: dict) -> list:
     # 稿 3.6：每格合法池最多 8 条，一轮 cands×per_round 个候选一定装得下（每轮每条至少出现一次）
     if len(aff) - 2 > cands * rounds:
         bad.append('第 2、3 格合法池 %d 条，一轮 %d 个候选装不下（每轮保证会破）' % (len(aff) - 2, cands * rounds))
+    bad += jinran_benming_rules(t.get('benming'))
+    return bad
+
+
+# T598 J2 本命表 benming：角色号 → {base | pick, up, forms, side, special}（稿 4.5、D300）
+JINRAN_BM_KEYS = {'base', 'up', 'forms', 'pick', 'side', 'special'}
+
+
+def jinran_benming_rules(bm, db_dir: Path = None) -> list:
+    bad = []
+    if not isinstance(bm, dict) or not bm:
+        return ['benming 要是非空表（角色号 → 本命行）']
+    armors = None
+    path = (db_dir or DB_DIR) / 'Armors.json'
+    if path.is_file():
+        armors = {x['id']: x for x in json.loads(path.read_text(encoding='utf-8')) if x}
+    owner = {}
+    for k, r in bm.items():
+        if k.startswith('_'):
+            continue
+        if not k.isdigit():
+            bad.append('benming 的键要是角色号：%r' % k)
+            continue
+        if not isinstance(r, dict):
+            bad.append('benming.%s 要是表' % k)
+            continue
+        extra = set(r) - JINRAN_BM_KEYS
+        if extra:
+            bad.append('benming.%s 有不认识的字段 %s' % (k, sorted(extra)))
+        if ('base' in r) == ('pick' in r):
+            bad.append('benming.%s 要有 base 或 pick 其中一个' % k)
+        ids = []
+        if 'base' in r:
+            if not (_is_int(r['base']) and r['base'] > 0):
+                bad.append('benming.%s.base 要是正整数' % k)
+            else:
+                ids.append(r['base'])
+        for f in ('up', 'forms', 'pick', 'side'):
+            if f in r:
+                v = r[f]
+                if not (isinstance(v, list) and v and all(_is_int(x) and x > 0 for x in v)):
+                    bad.append('benming.%s.%s 要是非空正整数列表' % (k, f))
+                else:
+                    ids += v
+        if 'special' in r and r['special'] != 'gojo':
+            bad.append('benming.%s.special 只认 gojo' % k)
+        for b in ids:
+            if b in owner and owner[b] != k:
+                bad.append('底本 %d 同时在 benming.%s 和 benming.%s（本命一人一件）' % (b, owner[b], k))
+            owner[b] = k
+            # 转换产物在时：底本要是法宝、专属要含这个人（五条悟眼罩是运行时补的模板，不查）
+            if armors is not None and r.get('special') != 'gojo':
+                a = armors.get(b)
+                if a is None:
+                    bad.append('benming.%s 的底本 %d 在 Armors 里不存在' % (k, b))
+                    continue
+                meta = a.get('meta', {})
+                req = [x.strip() for x in str(meta.get('req_actors', '')).split(',') if x.strip()]
+                if 'Magic Weapon' not in meta or int(k) not in [int(x) for x in req if x.isdigit()]:
+                    bad.append('benming.%s 的底本 %d 不是这个人的专属法宝' % (k, b))
     return bad
 
 

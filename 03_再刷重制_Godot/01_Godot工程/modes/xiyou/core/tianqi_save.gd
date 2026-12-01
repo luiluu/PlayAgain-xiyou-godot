@@ -45,14 +45,14 @@ const SECTIONS := {
 	"sect_xin": {"v": 1, "owner": "XTianqiSect"},  # 教派包辛：31～33 层首杀（kills）、19／25／27 层升华（sublimed），键是层号
 	"brand": {"v": 1, "owner": "XTianqiBrand"},  # 烙印首胜表 firsts（稿里叫 brand_firsts）：战斗键 → 打赢时的最高档位（T117）
 	"secrets": {"v": 1, "owner": "XTianqiSecrets"},  # 秘籍格已封列表与老存档免费自选（T446 / T013-1b，D274②）
-	"jinran": {"v": 1, "owner": "XTianqiJinran"},  # 法宝浸染（T597 J1）：bound 角色号→本命实例号、got 异源首胜键；迁移与 after_load 接线归 J2，暂不进 WIRED
+	"jinran": {"v": 1, "owner": "XTianqiJinran"},  # 法宝浸染（T597 J1）：bound 角色号→本命实例号、got 异源首胜键；T598 J2 进 WIRED，读档后 XTianqiJinran.after_load 补绑
 }
 ## 已接进门面（section／after_load 管迁移）的分区（no_diff_passive 是 vkey 标记，由 sync_difficulty_after_load 在能力刷新前跑）
 const WIRED := [
 	"war", "famine", "plague", "death",
 	"famine_prologue", "summit", "weak_clear", "rewards",
 	"qiyin", "drop", "elements", "money", "trumpet", "skill_grow",
-	"gojo", "sect_bing", "fetters", "sect_xin", "brand", "secrets",
+	"gojo", "sect_bing", "fetters", "sect_xin", "brand", "secrets", "jinran",
 ]
 ## 根上的散键（开局写一次或单值）：rules 规则版本、difficulty、lineup、line、draws／offer 抽角色、reincarnate、
 ## join_gifts 入队赠品已给过的角色号（XTianqi.on_join，T398；老档缺当空）
@@ -76,6 +76,7 @@ const GEAR_KEYS := {
 	"tq_seed_id": {"owner": "XTianqi", "copy": false},  # 随机身份（cc/tianqi-seed-fix）：复制品另拿新号
 	"tq_rng_n": {"owner": "XTianqi", "copy": false},  # 装备上的随机计数：复制品从 0 起
 	"jinran": {"owner": "XTianqiJinran", "copy": false},  # 法宝浸染（T597 J1）：本命一人一件，复制品不带品阶和词条
+	"tq_jinran_wh": {"owner": "XTianqiJinran", "copy": false},  # 法宝浸染（T598 R4）：关开关星级仓库一次性存仓凭条，取出即删、复制不带走
 }
 
 
@@ -188,6 +189,7 @@ static func after_load(s: XState) -> void:
 	XTianqiRandom.after_load(s)
 	XTianqiGear.sync_element_fabaos(s)
 	XTianqiSecrets.migrate_after_load(s)
+	XTianqiJinran.after_load(s)  # 法宝浸染（T598 J2）：旧档、开关关→开，队里每人补绑本命（只激活不换装），幂等；开关关着不动
 	_raven_clamp(s)
 
 
@@ -207,6 +209,10 @@ static func _migrate(s: XState) -> void:
 		match name:
 			"gojo":
 				XTianqiGojoTrial.migrate(s)  # 自带版本（vkey）、档型判断和关开关反迁移；以前在 XSave._load_data
+			"jinran":
+				if XTianqiJinran.on(s) and _shaped(name, tq.get(name)) and version(s, name) < int(SECTIONS[name].v):
+					_fill(s, name, tq[name], false)
+					set_version(s, name, int(SECTIONS[name].v))
 			_:
 				if _shaped(name, tq.get(name)) and version(s, name) < int(SECTIONS[name].v):
 					_fill(s, name, tq[name], false)
@@ -230,6 +236,8 @@ static func _fill(s: XState, name: String, d, made: bool) -> void:
 			XTianqiTrumpet.fill(d)
 		"secrets":
 			XTianqiSecrets.fill(d)
+		"jinran":
+			XTianqiJinran.fill(d)
 
 
 ## 复制装备时去掉 copy＝false 的键（复制品另拿随机身份）
