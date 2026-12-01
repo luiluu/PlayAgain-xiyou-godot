@@ -357,9 +357,25 @@ func regen_rates(drop := 0.0) -> Array:
 
 ## T538：怪物重标逐状态记账（XTianqiHpAudit，只在 end_turn_audit 时调）读的再生两侧拆分，照 regen_rates 同一顺序只读、不改状态：
 ## pos＝正侧率（已乘仓库倍率）、neg_raw＝负侧原率（扣过 drop）、neg_eff＝封顶后的负侧率、rec＝恢复效果率、split＝是否走天启篇拆算
+## pos_rates／neg_rates：按来源（"enemy" 或 "state:<id>"）汇总的正／负侧原始再生率（供 regen_diag 按同侧比例分摊，P2-2）
 func regen_audit_parts(drop := 0.0) -> Dictionary:
 	var rr := regen_rates(drop)
-	var out := {"rate": float(rr[0]), "rec": float(rr[1]), "split": bool(rr[2]), "pos": 0.0, "neg_raw": 0.0, "neg_eff": 0.0}
+	var pos_rates := {}
+	var neg_rates := {}
+	var _collect := func(key: String, obj: Dictionary) -> void:
+		for t in obj.get("traits", []):
+			if int(t.code) == TRAIT_XPARAM and int(t.dataId) == 7:
+				var v := float(t.value)
+				if v > 0.0:
+					pos_rates[key] = float(pos_rates.get(key, 0.0)) + v
+				elif v < 0.0:
+					neg_rates[key] = float(neg_rates.get(key, 0.0)) + v
+	_collect.call("enemy", data())
+	for st in states() + floor_states():
+		if st is Dictionary:
+			_collect.call("state:%d" % int(st.get("id", 0)), st)
+	var out := {"rate": float(rr[0]), "rec": float(rr[1]), "split": bool(rr[2]), "pos": 0.0, "neg_raw": 0.0, "neg_eff": 0.0,
+		"pos_rates": pos_rates, "neg_rates": neg_rates}
 	if not bool(rr[2]):
 		var h := float(rr[0])
 		out.pos = maxf(0.0, h)

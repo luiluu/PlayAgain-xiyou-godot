@@ -129,6 +129,71 @@ func _tools() -> void:
 	_check("tools.p330.heal_unproven_wait", AT.gate(k2, [AT.pend("回", 80.0 * T)], H0).verdict == AT.WAIT50)
 	_check("tools.a23.deduct_has_no_nonneg_door", AT.gate(0.10, [AT.pend("扣", 40.0, null, true)], H0).verdict == AT.WAIT50)
 
+	# 8. 【T538 核 P2-5】split 拦截重合血量、非正血量；gate／anchor 拦截极端溢出非有限
+	_check("tools.p25.dup_third_level_rejected", not AT.split([{"h": 4000.0, "a": 100.0}, {"h": 3000.0, "a": 50.0}, {"h": 4000.0, "a": 100.0}]).ok
+		and AT.split([{"h": 4000.0, "a": 100.0}, {"h": 3000.0, "a": 50.0}, {"h": 4000.0, "a": 100.0}]).reason == "same_level")
+	_check("tools.p25.dup_second_third_rejected", AT.split([{"h": 4000.0, "a": 100.0}, {"h": 3000.0, "a": 50.0}, {"h": 3000.0, "a": 50.0}]).reason == "same_level")
+	_check("tools.p25.non_positive_h_rejected", AT.split([{"h": 0.0, "a": 0.0}, {"h": 3000.0, "a": 50.0}, {"h": 4000.0, "a": 100.0}]).reason == "non_positive_level")
+	_check("tools.p25.gate_overflow_wait", AT.gate(1e308, [AT.pend("扣", 1.0, 1e308)], H0).verdict == AT.WAIT50)
+	_check("tools.p25.anchor_overflow_non_finite", AT.anchor(1e308, 1.0 - 1e-10).kind == "non_finite")
+
+	# 9. 【T538 核 P2-4】第四档失败／短局／分支失配退回 WAIT50 与无自动锚、用第四档实际 open_anchor、三档 PENDING 并集、短局末段外推
+	var mk_run := func(h: float, turns: int, entries: Array, kn := 0.24, cn := 1600.0) -> Dictionary:
+		return {"h": h, "rec": {"turns": turns, "hp_audit": {"open_anchor": h, "known_phi": kn, "const_num": cn, "entries": entries}}}
+	var f130_runs := [
+		mk_run.call(4000.0, 8, [{"col": "action", "key": "skill:99", "tag": A.PENDING, "loss": pend2.call(4000.0), "branch": "plain"}]),
+		mk_run.call(3500.0, 8, [{"col": "action", "key": "skill:99", "tag": A.PENDING, "loss": pend2.call(3500.0), "branch": "plain"}]),
+		mk_run.call(3000.0, 8, [{"col": "action", "key": "skill:99", "tag": A.PENDING, "loss": pend2.call(3000.0), "branch": "plain"}]),
+	]
+	var tri := AT.eval_three_levels(f130_runs[0].rec.hp_audit, 4000.0, 8, f130_runs, 1e-3)
+	_check("tools.p24.three_levels_ok_before_fourth", bool(tri.anchor.ok) and _near(tri.anchor.anchor, 1555.56, 0.1), tri)
+	var r4_fail := {"turns": 8, "hp_audit": {"open_anchor": 1556.0, "entries": [{"col": "action", "key": "skill:99", "tag": A.PENDING, "loss": 0.0, "branch": "plain"}]}}
+	var tri_fail := AT.apply_fourth_level(tri.duplicate(true), 4000.0, 8, r4_fail, 1e-3)
+	_check("tools.p24.fourth_fail_reverts_wait50", not bool(tri_fail.fourth.ok) and tri_fail.gate.verdict == AT.WAIT50 and not bool(tri_fail.anchor.ok), tri_fail)
+	# 用第四档实际 open_anchor（取整为 2222.0）验 extrap_ok
+	var f100_runs := [
+		mk_run.call(4000.0, 8, [{"col": "action", "key": "skill:98", "tag": A.PENDING, "loss": pend1.call(4000.0), "branch": "plain"}]),
+		mk_run.call(3157.89, 8, [{"col": "action", "key": "skill:98", "tag": A.PENDING, "loss": pend1.call(3157.89), "branch": "plain"}]),
+		mk_run.call(2857.14, 8, [{"col": "action", "key": "skill:98", "tag": A.PENDING, "loss": pend1.call(2857.14), "branch": "plain"}]),
+	]
+	var tri2 := AT.eval_three_levels(f100_runs[0].rec.hp_audit, 4000.0, 8, f100_runs, 1e-3)
+	var h4_actual := 2222.0
+	var r4_ok := {"turns": 8, "hp_audit": {"open_anchor": h4_actual, "entries": [{"col": "action", "key": "skill:98", "tag": A.PENDING, "loss": pend1.call(h4_actual), "branch": "plain"}]}}
+	var tri2_ok := AT.apply_fourth_level(tri2.duplicate(true), 4000.0, 8, r4_ok, 1e-3)
+	_check("tools.p24.fourth_uses_actual_open_anchor", bool(tri2_ok.fourth.ok) and _near(tri2_ok.fourth.h, h4_actual, 1e-6) and bool(tri2_ok.anchor.ok), tri2_ok.fourth)
+	var r4_short := {"turns": 7, "hp_audit": {"open_anchor": h4_actual, "entries": [{"col": "action", "key": "skill:98", "tag": A.PENDING, "loss": pend1.call(h4_actual), "branch": "plain"}]}}
+	var tri2_short := AT.apply_fourth_level(tri2.duplicate(true), 4000.0, 8, r4_short, 1e-3)
+	_check("tools.p24.fourth_short_reverts_wait50", not bool(tri2_short.fourth.ok) and tri2_short.gate.verdict == AT.WAIT50 and not bool(tri2_short.anchor.ok), tri2_short)
+	# 第 2 档新冒出的 PENDING 入口纳入并集，触发 branch_mismatch 退回 WAIT50
+	var union_runs := [
+		mk_run.call(4000.0, 8, [{"col": "action", "key": "skill:98", "tag": A.PENDING, "loss": pend1.call(4000.0), "branch": "plain"}]),
+		mk_run.call(3157.89, 8, [{"col": "action", "key": "skill:98", "tag": A.PENDING, "loss": pend1.call(3157.89), "branch": "plain"},
+			{"col": "out_budget", "key": "event", "tag": A.PENDING, "loss": 500.0, "branch": ""}]),
+		mk_run.call(2857.14, 8, [{"col": "action", "key": "skill:98", "tag": A.PENDING, "loss": pend1.call(2857.14), "branch": "plain"}]),
+	]
+	var tri_u := AT.eval_three_levels(union_runs[0].rec.hp_audit, 4000.0, 8, union_runs, 1e-3)
+	_check("tools.p24.union_catches_level2_pending", tri_u.entries.size() == 2 and tri_u.gate.verdict == AT.WAIT50 and not bool(tri_u.anchor.ok), tri_u)
+	# 短局末段外推（实打 5 回合、目标 8 回合，末 3 回合每回合 200 CONST ＋ 100 FOLLOW → 外推加 600 与 300）
+	var short_sum := {"rows": [
+		{"turn": 1, "col": "action", "key": "skill:1", "tag": A.CONST, "loss": 200.0, "branch": "plain"},
+		{"turn": 2, "col": "action", "key": "skill:1", "tag": A.CONST, "loss": 200.0, "branch": "plain"},
+		{"turn": 3, "col": "action", "key": "skill:1", "tag": A.CONST, "loss": 200.0, "branch": "plain"},
+		{"turn": 4, "col": "action", "key": "skill:1", "tag": A.CONST, "loss": 200.0, "branch": "plain"},
+		{"turn": 5, "col": "action", "key": "skill:1", "tag": A.CONST, "loss": 200.0, "branch": "plain"},
+		{"turn": 3, "col": "in_budget", "key": "regen", "tag": A.FOLLOW, "loss": 100.0, "branch": "capped"},
+		{"turn": 4, "col": "in_budget", "key": "regen", "tag": A.FOLLOW, "loss": 100.0, "branch": "capped"},
+		{"turn": 5, "col": "in_budget", "key": "regen", "tag": A.FOLLOW, "loss": 100.0, "branch": "capped"},
+	]}
+	var ext_r := AT.extrapolate_entries(short_sum, 5, 8, 3)
+	var ext_c := 0.0
+	var ext_f := 0.0
+	for ee in ext_r.entries:
+		if str(ee.key) == "skill:1":
+			ext_c = float(ee.loss)
+		elif str(ee.key) == "regen":
+			ext_f = float(ee.loss)
+	_check("tools.p24.extrapolate_short_run", bool(ext_r.extrapolated) and int(ext_r.missing_turns) == 3 and _near(ext_c, 1600.0, 1e-6) and _near(ext_f, 600.0, 1e-6), ext_r)
+
 
 # ---------------- 二、再生净写回五例 ----------------
 func _regen_cases() -> void:
@@ -147,6 +212,18 @@ func _regen_cases() -> void:
 	_check("regen.ding", A.regen_cols(-500.0) == [["boss_heal", -500.0]] and _near(d.overflow, 2500.0) and _near(d.reduced, 0.0), d)
 	d = A.regen_diag(mk.call(0.06, -0.14, -0.05), 500.0, 500.0, 0.0)
 	_check("regen.wu", A.regen_cols(-500.0) == [["boss_heal", -500.0]] and _near(d.cap_clipped, 9000.0) and _near(d.reduced, 500.0, 1.0) and _near(d.overflow, 0.0), d)
+	# 【T538 核 P2-2】剩 1 点夹掉记 overflow 不记 reduced；护盾击穿减半记 shield_halved／shield_total 不记 reduced；同侧按状态比例分摊
+	var m_big := 10272000.0
+	var pre_slip := {"parts": {"pos": 0.0, "neg_raw": -0.14, "neg_eff": -0.05, "rec": 1.0, "neg_rates": {"state:17": -0.04, "state:18": -0.10}},
+		"mhp": m_big, "hp": 500.0, "shield": 0.0, "ledger": false, "used": 0.0}
+	var d_slip := A.regen_diag(pre_slip, -499.0, -499.0, 0.0)
+	_check("regen.p22.slip_clamp_is_overflow", _near(d_slip.overflow, 513101.0, 1.0) and _near(d_slip.reduced, 0.0, 1e-6), d_slip)
+	var pre_sh := {"parts": {"pos": 0.0, "neg_raw": -0.14, "neg_eff": -0.05, "rec": 1.0}, "mhp": m_big, "hp": m_big, "shield": 1000.0, "ledger": false, "used": 0.0}
+	var d_sh := A.regen_diag(pre_sh, -256300.0, -256300.0, 0.0)
+	_check("regen.p22.shield_break_halved_in_shield", _near(d_sh.shield_absorbed, 1000.0, 1e-6) and _near(d_sh.shield_halved, 256300.0, 1.0)
+		and _near(d_sh.shield_total, 257300.0, 1.0) and _near(d_sh.reduced, 0.0, 1e-6), d_sh)
+	var sh_sum := float(d_slip.neg_shares.get("state:17", {}).get("est", 0.0)) + float(d_slip.neg_shares.get("state:18", {}).get("est", 0.0))
+	_check("regen.p22.neg_shares_sum_to_eff", d_slip.neg_shares.size() == 2 and _near(sh_sum, float(d_slip.neg_capped_est), 1e-4), d_slip.neg_shares)
 
 
 # ---------------- 三、实战记账 ----------------
@@ -204,6 +281,11 @@ func _live(s: XState) -> void:
 	_check("live.burn5.d273_no_ledger", sm.d273.size() == 1 and not bool(sm.d273[0].ledger) and bool(sm.d273[0].ok), sm.d273)
 	_check("live.burn5.open_mhp", sm.units.size() == 1 and _near(sm.units[0].open_mhp, float(e.mhp), 1e-6), sm.units)
 	_check("live.burn5.diag", _near(regen_rows[0].diag.cap_clipped, float(e.mhp) * 0.09, 2.0), regen_rows[0].get("diag"))
+	var nsh: Dictionary = regen_rows[0].diag.get("neg_shares", {})
+	var nsh_tot := 0.0
+	for k in nsh:
+		nsh_tot += float(nsh[k].est)
+	_check("live.burn5.neg_shares_five_states", nsh.size() == 5 and _near(nsh_tot, float(regen_rows[0].diag.neg_capped_est), 1.0), nsh)
 
 	# 2. 火海 243（表内状态，进同一份预算）＋灼伤：有账本那支 D273 断言（表内状态 ＋ 再生净扣 ≤ ⌊5%⌋）
 	var capped := XTianqiCombat.extdot_capped_states()
@@ -224,8 +306,34 @@ func _live(s: XState) -> void:
 		var st_loss := _sum_rows(s2, func(r): return str(r.key) == "state:%d" % int(capped[0]))
 		var st_rows: Array = s2.rows.filter(func(r): return str(r.key) == "state:%d" % int(capped[0]))
 		_check("live.fire.state_row_in_budget", st_loss > 0.0 and st_rows.all(func(r): return str(r.col) == "in_budget" and str(r.tag) == A.FOLLOW), st_rows)
+		_check("live.fire.budget_used_on_row", st_rows.size() == 1 and float(st_rows[0].get("budget_used", 0.0)) >= st_loss - 1e-6 and float(st_rows[0].get("budget_used", 0.0)) > 0.0, st_rows)
 		_check("live.fire.d273_ledger", s2.d273.size() == 1 and bool(s2.d273[0].ledger) and bool(s2.d273[0].ok), s2.d273)
 		_check("live.fire.total_le_5pct", h2 - float(e2.hp) <= floorf(float(e2.mhp) * 0.05) + 1e-6 and int(s2.recon_bad) == 0, [h2 - float(e2.hp), e2.mhp])
+
+		# 2b. 【T538 核 P2-3】火海 243 打死剩 1 血敌人（跳过 regen）仍验 D273
+		var l2k := XBattleLogic.new()
+		l2k.setup(465, s)
+		l2k.end_turn_audit = true
+		var e2k: XEnemy = l2k.enemies[0]
+		_add_states(e2k, [int(capped[0])])
+		e2k.state_origins[int(capped[0])] = weakref(l2k.actors[0])
+		e2k.hp = 1.0
+		l2k.end_turn()
+		var s2k: Dictionary = l2k.hp_audit.summary()
+		_check("live.fire.kill_still_checks_d273", e2k.is_dead() and s2k.d273.size() == 1 and bool(s2k.d273[0].get("dead_in_extdot", false))
+			and bool(s2k.d273[0].ok) and _near(s2k.d273[0].budget_used, floorf(float(e2k.mhp) * 0.05), 1.0), s2k.d273)
+
+		# 2c. 【T538 核 P2-3】账本花超额但护盾全吸（实扣 0）：D273 仍检出超限（ok == false）
+		var l2b := XBattleLogic.new()
+		l2b.setup(465, s)
+		l2b.end_turn_audit = true
+		var e2b: XEnemy = l2b.enemies[0]
+		var lim2b := floorf(float(e2b.mhp) * 0.05)
+		e2b.set_meta(XTianqiCombat.META_DOT_USED, lim2b + 100.0)
+		var pre2b := XTianqiHpAudit.regen_pre_of(l2b, e2b)
+		l2b.hp_audit._check_d273(l2b, e2b, pre2b, 0.0, {"formula": 0.0})
+		var s2b: Dictionary = l2b.hp_audit.summary()
+		_check("live.d273.budget_over_limit_fails", s2b.d273.size() == 1 and not bool(s2b.d273[0].ok), s2b.d273)
 
 	# 3. 护盾被击穿：护盾 1,000 小于这一回合再生要扣的，实际掉的血 ＝ 血差；护盾吸掉的进诊断列
 	var l3 := XBattleLogic.new()
@@ -241,6 +349,24 @@ func _live(s: XState) -> void:
 	var r3: Array = s3.rows.filter(func(r): return str(r.key) == "regen" and r.has("diag"))
 	_check("live.shield_break.actual_is_hp_diff", r3.size() == 1 and _near(r3[0].loss, h3 - float(e3.hp), 1e-6) and float(r3[0].loss) > 0.0
 		and _near(r3[0].diag.shield_absorbed, 1000.0, 1e-6) and int(s3.recon_bad) == 0, r3)
+	_check("live.shield_break.halved_in_shield_not_reduced", r3.size() == 1 and float(r3[0].diag.shield_halved) > 0.0
+		and _near(r3[0].diag.shield_total, float(r3[0].diag.shield_absorbed) + float(r3[0].diag.shield_halved), 1e-6)
+		and _near(r3[0].diag.reduced, 0.0, 1e-6), r3[0].get("diag") if not r3.is_empty() else r3)
+
+	# 3b. 【T538 核 P2-2】剩 1 点夹掉实战：overflow 记夹掉的数、reduced == 0
+	var l3s := XBattleLogic.new()
+	l3s.setup(465, s)
+	l3s.end_turn_audit = true
+	var e3s: XEnemy = l3s.enemies[0]
+	_add_states(e3s, BURN5)
+	e3s.hp = 500.0
+	l3s.end_turn()
+	var s3s: Dictionary = l3s.hp_audit.summary()
+	var r3s: Array = s3s.rows.filter(func(r): return str(r.key) == "regen" and r.has("diag"))
+	var exp_want3s := floorf(float(e3s.mhp) * 0.05)
+	_check("live.slip_clamp.overflow_not_reduced", r3s.size() == 1 and _near(r3s[0].loss, 499.0, 1e-6)
+		and _near(r3s[0].diag.overflow, exp_want3s - 499.0, 2.0) and _near(r3s[0].diag.reduced, 0.0, 1e-6)
+		and int(s3s.recon_bad) == 0, r3s)
 
 	# 4. 行动一栏：角色普攻守层者，act 前后的血差记一行 action、不读目标生命 → 不跟着变；回合末再对总账
 	var l4 := XBattleLogic.new()
@@ -258,11 +384,140 @@ func _live(s: XState) -> void:
 	var s4: Dictionary = l4.hp_audit.summary()
 	_check("live.action.recon_after_turn", int(s4.recon_bad) == 0 and s4.recon.size() == 1 and _near(s4.recon[0].hp_diff, h4 - float(e4.hp), 1e-6), s4.recon)
 
-	# 5. 读目标生命的招标待测（action_tag 纯函数）
+	# 5. 读目标生命的招标待测（action_tag 纯函数＋P1-4 b.hpRate／target.hp／10125／10020＋P3-1 叠毒集合）
 	_check("tag.reads_bhp_pending", A.action_tag({"damage": {"formula": "b.hp*0.99"}}, u4, 10.0) == A.PENDING)
 	_check("tag.reads_bmhp_pending", A.action_tag({"damage": {"formula": "a.atk*4 + b.mhp*0.05"}}, u4, 10.0) == A.PENDING)
 	_check("tag.plain_const", A.action_tag({"damage": {"formula": "a.atk*4 - b.def*2"}}, u4, 10.0) == A.CONST)
 	_check("tag.enemy_heal_pending", A.action_tag({"damage": {"formula": "a.mat*3"}}, e4, -10.0) == A.PENDING)
+	_check("tag.p14.hprate_10125_pending", A.action_tag(XDB.rec("Skills", 10125), u4, 10.0) == A.PENDING, XDB.rec("Skills", 10125).get("damage"))
+	_check("tag.p14.hprate_10020_pending", A.action_tag(XDB.rec("Skills", 10020), u4, 10.0) == A.PENDING, XDB.rec("Skills", 10020).get("damage"))
+	_check("tag.p14.target_hp_case_insensitive", A.action_tag({"damage": {"formula": "a.atk * (1 - target.hpRate())"}}, u4, 10.0) == A.PENDING
+		and A.action_tag({"damage": {"formula": "B.MHP * 0.1"}}, u4, 10.0) == A.PENDING)
+	_check("tag.p31.const_state_scripts_stacking_poison", not A.CONST_STATE_SCRIPTS.has(864) and A.CONST_STATE_SCRIPTS.has(498)
+		and A.CONST_STATE_SCRIPTS.has(106) and A.CONST_STATE_SCRIPTS.size() == 18, A.CONST_STATE_SCRIPTS)
+
+	# 6. 【T538 核 P1-2】_drive_events 内强制行动（状态预约两次普攻）：归 action|skill:1|const，不进 out_budget|event，无虚假正负拆账
+	var l6 := XBattleLogic.new()
+	l6.setup(465, s)
+	l6.end_turn_audit = true
+	var e6: XEnemy = l6.enemies[0]
+	var u6: XActor = l6.actors[0]
+	var h6 := float(e6.hp)
+	XStateEffects.take_forces()  # 清空残留
+	XStateEffects.queue_force_quiet(u6, 1, 0)
+	XStateEffects.queue_force_quiet(u6, 1, 0)
+	l6.troop_events()
+	l6.end_turn()
+	var s6: Dictionary = l6.hp_audit.summary()
+	var f_act_rows: Array = s6.rows.filter(func(r): return str(r.col) == "action" and str(r.key) == "skill:1")
+	var f_evt_rows: Array = s6.rows.filter(func(r): return str(r.key) == "event")
+	_check("live.p12.forced_in_action_not_event", f_act_rows.size() == 2
+		and f_act_rows.all(func(r): return str(r.tag) == A.CONST and bool(r.get("forced", false)))
+		and f_evt_rows.is_empty() and int(s6.recon_bad) == 0 and _near(float(s6.other_abs), 0.0, 1e-6)
+		and _near(_sum_rows(s6, func(r): return str(r.col) == "action"), h6 - float(e6.hp), 1e-6), s6.rows)
+
+	# 7. 【T538 核 P1-3】元素跳伤：护盾全吸未顶上限灼烧 ＋ 顶上限寄生破盾 → 必须标 elem:parasite (FOLLOW, capped)，不因下标错位标成 elem:burn
+	var l7 := XBattleLogic.new()
+	l7.setup(465, s)
+	l7.end_turn_audit = true
+	var e7: XEnemy = l7.enemies[0]
+	var m7 := float(e7.mhp)
+	var cap7 := floorf(m7 * float(XTianqiElementEffects._rules().get("dot_tick_cap", 0.05)))
+	var fx7: Dictionary = XTianqiElementEffects._fx(l7)
+	var un7: Dictionary = XTianqiElementEffects._unit(fx7, e7)
+	un7.dot["burn"] = {"tick": 500.0, "src": l7.actors[0], "elem": 2}
+	un7.dot["parasite"] = {"tick": cap7, "src": l7.actors[0], "elem": 6}
+	_add_states(e7, [int(XTianqiElementEffects.KEY_STATE["burn"]), int(XTianqiElementEffects.KEY_STATE["parasite"])])
+	e7.shield = 500.0
+	l7.end_turn()
+	var s7: Dictionary = l7.hp_audit.summary()
+	var e7_rows: Array = s7.rows.filter(func(r): return str(r.key).begins_with("elem:"))
+	_check("live.p13.shielded_burn_parasite_capped_follow", e7_rows.size() == 1 and str(e7_rows[0].key) == "elem:parasite"
+		and str(e7_rows[0].tag) == A.FOLLOW and str(e7_rows[0].branch) == "capped" and bool(e7_rows[0].get("capped", false))
+		and int(s7.recon_bad) == 0, e7_rows)
+
+	# 7b. 【T538 核 P1-3】burn tick <= 0 被 tick_dot 跳过时，_elem_lock 同样过滤 tick <= 0，寄生不错位
+	var l7b := XBattleLogic.new()
+	l7b.setup(465, s)
+	l7b.end_turn_audit = true
+	var e7b: XEnemy = l7b.enemies[0]
+	var cap7b := floorf(float(e7b.mhp) * float(XTianqiElementEffects._rules().get("dot_tick_cap", 0.05)))
+	var fx7b: Dictionary = XTianqiElementEffects._fx(l7b)
+	var un7b: Dictionary = XTianqiElementEffects._unit(fx7b, e7b)
+	un7b.dot["burn"] = {"tick": 0.0, "src": l7b.actors[0], "elem": 2}
+	un7b.dot["parasite"] = {"tick": cap7b, "src": l7b.actors[0], "elem": 6}
+	_add_states(e7b, [int(XTianqiElementEffects.KEY_STATE["burn"]), int(XTianqiElementEffects.KEY_STATE["parasite"])])
+	l7b.end_turn()
+	var s7b: Dictionary = l7b.hp_audit.summary()
+	var e7b_rows: Array = s7b.rows.filter(func(r): return str(r.key).begins_with("elem:"))
+	_check("live.p13.zero_tick_burn_parasite_ok", e7b_rows.size() == 1 and str(e7b_rows[0].key) == "elem:parasite"
+		and str(e7b_rows[0].tag) == A.FOLLOW and int(s7b.recon_bad) == 0, e7b_rows)
+
+	# 8. 【T538 核 P1-4】灰镰处决普通小怪（非公式路径）：必须标 PENDING 而非 CONST
+	var was_qy := XTianqiQiyinEffects.ENABLED
+	XTianqiQiyinEffects.ENABLED = true
+	var l8 := XBattleLogic.new()
+	l8.setup(2, s)  # 2 号普通敌群（非首领）
+	l8.end_turn_audit = true
+	XTianqiQiyinEffects.start(l8)
+	var e8: XEnemy = l8.enemies[0]
+	var u8: XActor = l8.actors[0]
+	var qst8: Dictionary = XTianqiQiyinEffects._store(l8)
+	qst8.fx[u8] = {"execute_normal": {"below_pct": 15}}
+	e8.hp = maxf(2.0, floorf(float(e8.mhp) * 0.10))
+	l8.act(u8, XDB.skill_for(u8, 1), e8)
+	XTianqiQiyinEffects.ENABLED = was_qy
+	var s8: Dictionary = l8.hp_audit.summary()
+	var a8_rows: Array = s8.rows.filter(func(r): return str(r.col) == "action")
+	_check("live.p14.grey_scythe_execute_pending", e8.is_dead() and a8_rows.size() == 1 and str(a8_rows[0].tag) == A.PENDING
+		and (a8_rows[0].get("dep_reasons", []) as Array).has("qiyin:execute_normal"), a8_rows)
+
+	# 9. 【T538 核 P2-1】_signed 对 default_col == "other" 负值（血量上涨）不转 boss_heal，other_abs 如实暴露；
+	#    且我方寄生跳伤给敌人回血记进 boss_heal|elem:parasite_heal，不误算进 battler_refresh
+	var l9 := XBattleLogic.new()
+	l9.setup(465, s)
+	l9.end_turn_audit = true
+	var e9: XEnemy = l9.enemies[0]
+	XTianqiHpAudit.sync_of(l9, "init")
+	e9.hp = float(e9.hp) + 500.0
+	XTianqiHpAudit.step_of(l9, "battler_refresh", [], -1, -1, "other")
+	var s9: Dictionary = l9.hp_audit.summary()
+	var o9_rows: Array = s9.rows.filter(func(r): return str(r.key) == "battler_refresh")
+	_check("live.p21.other_neg_stays_other", o9_rows.size() == 1 and str(o9_rows[0].col) == "other"
+		and _near(o9_rows[0].loss, -500.0, 1e-6) and _near(s9.other_abs, 500.0, 1e-6), [o9_rows, s9.other_abs])
+
+	var l9p := XBattleLogic.new()
+	l9p.setup(465, s)
+	l9p.end_turn_audit = true
+	var e9p: XEnemy = l9p.enemies[0]
+	var a9p: XActor = l9p.actors[0]
+	e9p.hp = float(e9p.mhp) - 5000.0
+	var fx9p: Dictionary = XTianqiElementEffects._fx(l9p)
+	var un9p: Dictionary = XTianqiElementEffects._unit(fx9p, a9p)
+	un9p.dot["parasite"] = {"tick": 1000.0, "src": e9p, "elem": 6}
+	a9p.state_ids.append(int(XTianqiElementEffects.KEY_STATE["parasite"]))
+	l9p.end_turn()
+	var s9p: Dictionary = l9p.hp_audit.summary()
+	var ph_rows: Array = s9p.rows.filter(func(r): return str(r.key) == "elem:parasite_heal")
+	var br_rows: Array = s9p.rows.filter(func(r): return str(r.key) == "battler_refresh")
+	_check("live.p21.actor_parasite_heal_not_battler_refresh", ph_rows.size() == 1 and str(ph_rows[0].col) == "boss_heal"
+		and br_rows.is_empty() and _near(s9p.other_abs, 0.0, 1e-6) and int(s9p.recon_bad) == 0, s9p.rows)
+
+	# 10. 【T538 核 P3-2】隐藏敌人在第 1 回合现身不计入 open_present（不混入 open_anchor）
+	var l10 := XBattleLogic.new()
+	l10.setup(4, s)
+	l10.end_turn_audit = true
+	if l10.enemies.size() >= 2:
+		l10.enemies[1].hidden = true
+	l10.start_turn()  # turn 0 sync（enemies[0] open_present=true，enemies[1] hidden 跳过）→ turn=1
+	if l10.enemies.size() >= 2:
+		l10.enemies[1].hidden = false
+		XTianqiHpAudit.sync_of(l10, "appear_t1")
+	var s10: Dictionary = l10.hp_audit.summary()
+	var ok10: bool = s10.units.size() >= 1 and bool(s10.units[0].open_present)
+	if l10.enemies.size() >= 2:
+		ok10 = ok10 and s10.units.size() >= 2 and not bool(s10.units[1].open_present) and int(s10.units[1].first_turn) == 1
+	_check("live.p32.open_present_excludes_turn1_appear", ok10, s10.units)
 
 
 # ---------------- 四、零改动 ----------------

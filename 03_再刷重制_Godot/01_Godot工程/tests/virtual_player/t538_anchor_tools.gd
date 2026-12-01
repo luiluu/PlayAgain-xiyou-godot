@@ -18,28 +18,40 @@ static func _finite(x) -> bool:
 
 
 ## 三档拆一个待测入口：samples ＝ [{h: 开场血, a: 这一入口目标回合内的实扣, branch: 分支标签}, …]，第一个是量的那一场。
-## 同一入口、同一分支才配对（小o：有没有被上限夹住、夹没夹到 0、固定免伤扣没扣、在血线哪一侧）；前两档拆、其余验共线。
-## 返回 {ok, alpha, beta, reason}；reason：too_few／non_finite／branch_mismatch（配不成对）／same_level／not_collinear（不共线）
+## 同一入口、同一分支才配对（小o：有没有被上限夹住、夹没夹到 0、固定免伤扣没扣、在血线哪一侧）；要求全部 h > 0 且两两互异（至少 3 档不同血量，P2-5）。
+## 返回 {ok, alpha, beta, reason}；reason：too_few／non_finite／non_positive_level／branch_mismatch／same_level／not_collinear
 static func split(samples: Array, tol := 1e-6) -> Dictionary:
 	if samples.size() < 3:
 		return {"ok": false, "reason": "too_few"}
 	var br = samples[0].get("branch", "")
+	var hs := []
 	for s in samples:
 		if not _finite(s.get("h")) or not _finite(s.get("a")):
 			return {"ok": false, "reason": "non_finite"}
+		var hv := float(s.h)
+		if hv <= 0.0:
+			return {"ok": false, "reason": "non_positive_level"}
 		if s.get("branch", "") != br:
 			return {"ok": false, "reason": "branch_mismatch"}
-	var h1 := float(samples[0].h)
+		hs.append(hv)
+	for i in range(hs.size()):
+		for j in range(i + 1, hs.size()):
+			if is_equal_approx(float(hs[i]), float(hs[j])):
+				return {"ok": false, "reason": "same_level"}
+	var h1 := float(hs[0])
 	var a1 := float(samples[0].a)
-	var h2 := float(samples[1].h)
+	var h2 := float(hs[1])
 	var a2 := float(samples[1].a)
-	if is_equal_approx(h1, h2):
-		return {"ok": false, "reason": "same_level"}
 	var beta := (a2 - a1) / (h2 - h1)
 	var alpha := a1 - beta * h1
+	if not (_finite(beta) and _finite(alpha)):
+		return {"ok": false, "reason": "non_finite"}
 	for i in range(2, samples.size()):
 		var a3 := float(samples[i].a)
-		if absf(alpha + beta * float(samples[i].h) - a3) > tol * maxf(1.0, absf(a3)):
+		var pred := alpha + beta * float(hs[i])
+		if not (_finite(pred) and _finite(pred - a3)):
+			return {"ok": false, "reason": "non_finite"}
+		if absf(pred - a3) > tol * maxf(1.0, absf(a3)):
 			return {"ok": false, "reason": "not_collinear", "alpha": alpha, "beta": beta}
 	return {"ok": true, "alpha": alpha, "beta": beta, "reason": ""}
 
@@ -54,7 +66,7 @@ static func pend(kind: String, total: float, slope = null, slope_nonneg := false
 
 ## 50% 那条线。known：已标成跟着开场血变的净比例合计（扣是正、回是负）；pending：pend() 的列表；h0：量的那一场这一格的开场锚。
 ## 净比例下沿 ＝ 已标的 ＋ 扣血下沿 − 回血上沿；上沿 ＝ 已标的 ＋ 扣血上沿 − 回血下沿。
-## 返回 {known, lo, hi, verdict, stuck}：有一个入口给不出上沿要的那一侧 → 「50% 待判」（hi 为 null），stuck 写明哪个入口卡在哪；
+## 返回 {known, lo, hi, verdict, stuck}：有一个入口给不出上沿要的那一侧或结果非有限 → 「50% 待判」（hi 为 null），stuck 写明哪个入口卡在哪；
 ## 上沿过线 →「报」；否则「不报」。lo 在回血只证了 β ≥ 0 时给不出（null），不影响判。
 static func gate(known: float, pending: Array, h0: float, line := 0.5) -> Dictionary:
 	var stuck := []
@@ -83,6 +95,8 @@ static func gate(known: float, pending: Array, h0: float, line := 0.5) -> Dictio
 			stuck.append(nm + "：回血入口没拆开、也没证斜率 ≥ 0")
 	if not stuck.is_empty():
 		return {"known": known, "lo": null, "hi": null, "verdict": WAIT50, "stuck": stuck}
+	if not _finite(hi) or (lo != null and not _finite(lo)):
+		return {"known": known, "lo": null, "hi": null, "verdict": WAIT50, "stuck": ["斜率合计溢出非有限"]}
 	return {"known": known, "lo": lo, "hi": hi, "verdict": REPORT if float(hi) > line else NO_REPORT, "stuck": []}
 
 
@@ -110,28 +124,184 @@ static func trial_levels(h0: float, cands: Array, gap := 0.10, lo := 0.5, hi := 
 
 ## 锚落在三档范围以外：拿它当第四档再量一下，和直线对得上才用，对不上退回待测
 static func extrap_ok(levels: Array, alpha: float, beta: float, h_new: float, measured: float, tol := 1e-6) -> bool:
-	if not (_finite(h_new) and _finite(measured)):
+	if levels.is_empty() or not (_finite(alpha) and _finite(beta) and _finite(h_new) and _finite(measured)):
 		return false
+	for lv in levels:
+		if not _finite(lv):
+			return false
 	var mn := float(levels.min())
 	var mx := float(levels.max())
 	if h_new >= mn and h_new <= mx:
 		return true
-	return absf(alpha + beta * h_new - measured) <= tol * maxf(1.0, absf(measured))
+	var pred := alpha + beta * h_new
+	if not (_finite(pred) and _finite(pred - measured)):
+		return false
+	return absf(pred - measured) <= tol * maxf(1.0, absf(measured))
 
 
 ## 初始锚：血 ＝ Σ 不跟着血变的净扣 ÷（1 − Σ 跟着变的净比例）。只自动采用分子、分母都 > 0 且有限的解；其余都「没有自动锚」并分开标：
-## non_finite（分子或分母非有限）／zero_zero（0 比 0，反推不唯一）／neg_neg（都 < 0：有正根 num/den，但对血量扰动不稳，单列）／
+## non_finite（分子、分母或商非有限）／zero_zero（0 比 0，反推不唯一）／neg_neg（都 < 0：有正根 num/den，但对血量扰动不稳，单列）／
 ## num_nonpos（分子 ≤ 0：常数部分被固定免伤、按常数回的血吃掉，血标成多少目标回合都到不了）／den_nonpos（比例合计 ≥ 100%）。
 static func anchor(num: float, phi: float) -> Dictionary:
 	var den := 1.0 - phi
-	if not _finite(num) or not _finite(phi) or not is_finite(den):
+	if not _finite(num) or not _finite(phi) or not _finite(den):
 		return {"ok": false, "kind": "non_finite", "anchor": null}
 	if num == 0.0 and den == 0.0:
 		return {"ok": false, "kind": "zero_zero", "anchor": null}
 	if num < 0.0 and den < 0.0:
-		return {"ok": false, "kind": "neg_neg", "anchor": null, "root": num / den}
+		var root := num / den
+		if not _finite(root):
+			return {"ok": false, "kind": "non_finite", "anchor": null}
+		return {"ok": false, "kind": "neg_neg", "anchor": null, "root": root}
 	if num <= 0.0:
 		return {"ok": false, "kind": "num_nonpos", "anchor": null}
 	if den <= 0.0:
 		return {"ok": false, "kind": "den_nonpos", "anchor": null}
-	return {"ok": true, "kind": "ok", "anchor": num / den}
+	var res := num / den
+	if not _finite(res):
+		return {"ok": false, "kind": "non_finite", "anchor": null}
+	return {"ok": true, "kind": "ok", "anchor": res}
+
+
+## 实打短于目标回合时的末段外推（配套第四节 L410，P2-4）：
+## played_turns >= target_turns 时直接按 XTianqiHpAudit.entries(sum, target_turns) 截取；
+## played_turns < target_turns 时，用末段最多 tail_window 个回合的每回合均值外推补齐缺失回合，并标明 extrapolated = true。
+static func extrapolate_entries(sum: Dictionary, played_turns: int, target_turns: int, tail_window := 3) -> Dictionary:
+	var T := played_turns if target_turns <= 0 else target_turns
+	var base: Array = XTianqiHpAudit.entries(sum, mini(played_turns, T) if target_turns > 0 else played_turns)
+	if target_turns <= 0 or played_turns >= target_turns:
+		return {"entries": base, "extrapolated": false, "played_turns": played_turns, "target_turns": T, "missing_turns": 0, "tail_window": 0}
+	var w := mini(maxi(1, tail_window), maxi(1, played_turns))
+	var from_turn := maxi(1, played_turns - w + 1)
+	var tail := {}
+	for r in sum.get("rows", []):
+		var rt := int(r.turn)
+		if rt < from_turn or rt > played_turns or str(r.col) == "other":
+			continue
+		var k := "%s|%s|%s" % [r.col, r.key, r.tag]
+		tail[k] = float(tail.get(k, 0.0)) + float(r.loss)
+	var missing := target_turns - played_turns
+	var out := []
+	for e in base:
+		var c: Dictionary = (e as Dictionary).duplicate(true)
+		var k := "%s|%s|%s" % [c.col, c.key, c.tag]
+		var add := float(tail.get(k, 0.0)) / float(w) * float(missing)
+		c["loss"] = float(c.loss) + add
+		c["extrapolated_add"] = add
+		out.append(c)
+	return {"entries": out, "extrapolated": true, "played_turns": played_turns, "target_turns": target_turns, "missing_turns": missing, "tail_window": w}
+
+
+## 三档试测汇总（P2-4）：合并三档全部 PENDING 非零入口并集参与拆分，按目标回合 T 判定短局并算 gate 与 anchor。
+static func eval_three_levels(a0: Dictionary, h0: float, T: int, runs: Array, tol := 1e-3) -> Dictionary:
+	var union := {}
+	var order := []
+	for run in runs:
+		for x in (run.rec.get("hp_audit", {}).get("entries", []) as Array):
+			if str(x.tag) == XTianqiHpAudit.PENDING and float(x.loss) != 0.0:
+				var eid := "%s|%s" % [x.col, x.key]
+				if not union.has(eid):
+					union[eid] = {"col": str(x.col), "key": str(x.key), "tag": str(x.tag), "heal": float(x.loss) < 0.0, "base_loss": 0.0}
+					order.append(eid)
+	for x in (a0.get("entries", []) as Array):
+		var eid := "%s|%s" % [x.col, x.key]
+		if union.has(eid) and str(x.tag) == XTianqiHpAudit.PENDING:
+			union[eid]["base_loss"] = float(x.loss)
+			if float(x.loss) != 0.0:
+				union[eid]["heal"] = float(x.loss) < 0.0
+	var splits := []
+	var pend_list := []
+	var num := float(a0.get("const_num", 0.0))
+	var phi := float(a0.get("known_phi", 0.0))
+	var actual_levels := []
+	for run in runs:
+		actual_levels.append(float(run.h))
+	for eid in order:
+		var meta: Dictionary = union[eid]
+		var heal := bool(meta.heal)
+		var samples := []
+		for run in runs:
+			var hit := {}
+			for x in (run.rec.get("hp_audit", {}).get("entries", []) as Array):
+				if str(x.col) == str(meta.col) and str(x.key) == str(meta.key) and str(x.tag) == str(meta.tag):
+					hit = x
+			var short := int(run.rec.get("turns", 0)) < T
+			samples.append({"h": float(run.h), "a": absf(float(hit.get("loss", 0.0))),
+				"branch": ("absent" if hit.is_empty() else str(hit.get("branch", ""))) + ("|short" if short else "")})
+		var sp := split(samples, tol)
+		splits.append({"entry": eid, "col": meta.col, "key": meta.key, "heal": heal, "base_loss": float(meta.base_loss), "samples": samples, "split": sp})
+		pend_list.append(pend("回" if heal else "扣", absf(float(meta.base_loss)), float(sp.beta) if sp.ok else null, false, eid))
+		if sp.ok:
+			num += -float(sp.alpha) if heal else float(sp.alpha)
+			phi += -float(sp.beta) if heal else float(sp.beta)
+	var g := gate(float(a0.get("known_phi", 0.0)), pend_list, maxf(1.0, h0))
+	var an := anchor(num, phi) if g.verdict != WAIT50 else {"ok": false, "kind": "wait50", "anchor": null}
+	return {"levels": actual_levels, "entries": splits, "gate": g, "anchor": an, "fourth": {},
+		"known_phi": float(a0.get("known_phi", 0.0)), "const_num": float(a0.get("const_num", 0.0))}
+
+
+## 第四档外推验收（配套第四节 L426，P2-4）：
+## 使用第四档实际开场血 r4.hp_audit.open_anchor 校验 extrap_ok，并检查第四档是否提前打完、分支是否一致、是否冒出新 PENDING 入口；
+## 任意一项失败即将对应入口退回待测，gate 退回「50% 待判」，anchor 退回无自动锚。
+static func apply_fourth_level(res: Dictionary, h0: float, T: int, r4: Dictionary, tol := 1e-3) -> Dictionary:
+	var an0: Dictionary = res.get("anchor", {})
+	var h_target := float(an0.get("anchor", 0.0))
+	var h4 := float(r4.get("hp_audit", {}).get("open_anchor", h_target))
+	var turns4 := int(r4.get("turns", 0))
+	var short4 := turns4 < T
+	var levels: Array = res.get("levels", [])
+	var r4_entries: Array = r4.get("hp_audit", {}).get("entries", [])
+	var checks := []
+	var failed := {}
+	var known_eids := {}
+	for x in (res.get("entries", []) as Array):
+		known_eids[str(x.entry)] = true
+		if not bool(x.split.get("ok", false)):
+			continue
+		var hit := {}
+		for y in r4_entries:
+			if "%s|%s" % [y.col, y.key] == str(x.entry) and str(y.tag) == XTianqiHpAudit.PENDING:
+				hit = y
+		var m := absf(float(hit.get("loss", 0.0)))
+		var br4 := ("absent" if hit.is_empty() else str(hit.get("branch", ""))) + ("|short" if short4 else "")
+		var base_br := str(x.samples[0].branch) if not (x.samples as Array).is_empty() else ""
+		var reason := ""
+		var ok_i := true
+		if short4:
+			ok_i = false
+			reason = "short"
+		elif br4 != base_br:
+			ok_i = false
+			reason = "branch_mismatch"
+		elif not extrap_ok(levels, float(x.split.alpha), float(x.split.beta), h4, m, tol):
+			ok_i = false
+			reason = "extrap_mismatch"
+		checks.append({"entry": x.entry, "ok": ok_i, "reason": reason, "measured": m, "branch": br4})
+		if not ok_i:
+			failed[str(x.entry)] = reason
+	var extra_pends := []
+	for y in r4_entries:
+		if str(y.tag) == XTianqiHpAudit.PENDING and float(y.loss) != 0.0:
+			var eid := "%s|%s" % [y.col, y.key]
+			if not known_eids.has(eid):
+				failed[eid] = "new_pending_in_fourth"
+				checks.append({"entry": eid, "ok": false, "reason": "new_pending_in_fourth", "measured": absf(float(y.loss)), "branch": str(y.get("branch", ""))})
+				extra_pends.append(pend("回" if float(y.loss) < 0.0 else "扣", absf(float(y.loss)), null, false, eid))
+	res["fourth"] = {"h": h4, "h_target": h_target, "turns": turns4, "ok": failed.is_empty(), "checks": checks}
+	if not failed.is_empty():
+		var new_pend := []
+		for x in (res.get("entries", []) as Array):
+			var eid := str(x.entry)
+			var heal := bool(x.get("heal", false))
+			var sp: Dictionary = x.split
+			if failed.has(eid):
+				sp = sp.duplicate()
+				sp["ok"] = false
+				sp["reason"] = "fourth_" + str(failed[eid])
+				sp["fourth_rejected"] = true
+				x["split"] = sp
+			new_pend.append(pend("回" if heal else "扣", absf(float(x.get("base_loss", 0.0))), float(sp.beta) if bool(sp.get("ok", false)) else null, false, eid))
+		new_pend.append_array(extra_pends)
+		res["gate"] = gate(float(res.get("known_phi", 0.0)), new_pend, maxf(1.0, h0))
+		res["anchor"] = {"ok": false, "kind": "wait50", "anchor": null, "rejected_anchor": h_target}
+	return res

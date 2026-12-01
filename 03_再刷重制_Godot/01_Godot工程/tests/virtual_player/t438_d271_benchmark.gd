@@ -45,7 +45,8 @@ var out_path := ""
 var verbose := false
 var hp_audit := false  # T538
 var hp_trial := false  # T538：三档试测（带 --hp-audit 才有意义）
-var _audit_turns := -1  # T538：试测那几档只数量的那一场打了的回合（不改 _fight_floor 签名，子类 t533／t534 覆写它）
+var target_turns := -1  # T538 P2-4：显式指定本档目标回合（--target-turns=N；未指定时回落 base.turns）
+var _audit_turns := -1  # T538：试测那几档只数目标回合内的实扣（不改 _fight_floor 签名，子类 t533／t534 覆写它）
 
 static var _db_cache := {}
 static var _pick_cache := {}
@@ -89,6 +90,8 @@ func _ready() -> void:
 		elif a == "--hp-trial":
 			hp_audit = true
 			hp_trial = true
+		elif a.begins_with("--target-turns="):
+			target_turns = maxi(1, int(a.substr(15)))
 	_run.call_deferred()
 
 
@@ -1217,7 +1220,7 @@ func _fight_floor(s: XState, f: int, ln: String, sd: int) -> Dictionary:
 		if e.is_alive():
 			enemy_hp_left += maxf(0.0, float(e.hp))
 	var alien := _alien_desc(logic)
-	var audit := _hp_audit_digest(logic, done if _audit_turns < 0 else _audit_turns) if hp_audit and logic.hp_audit != null else {}
+	var audit := _hp_audit_digest(logic, done, _audit_turns if _audit_turns > 0 else target_turns) if hp_audit and logic.hp_audit != null else {}
 	logic.end_battle(0 if won else 2)
 	return {
 		"hp_audit": audit,
@@ -1237,15 +1240,15 @@ func _fight_floor(s: XState, f: int, ln: String, sd: int) -> Dictionary:
 	}
 
 
-## T538：整场记账摘要。开场锚 ＝ 第一回合就在场的敌人开场最大生命合计；按入口合计只数打了的回合；
+## T538：整场记账摘要。开场锚 ＝ 开场即在场（turn==0 且未隐藏，P3-2）的敌人开场最大生命合计；按入口合计支持目标回合截取或短局末段外推（P2-4）；
 ## 50% 线：跟着变的净比例 ＝ Σ 跟着变的净掉血 ÷ 开场锚，待测入口全部交 gate（没拆开 → 50% 待判）；初始锚用 Σ 不跟着变的净掉血 ÷（1 − 跟着变的比例）。
 ## 这是「量的那一场」那一档；三档试测要另把开场血换两档重打同一场（T450 接）。
-static func _hp_audit_digest(logic: XBattleLogic, done: int) -> Dictionary:
+static func _hp_audit_digest(logic: XBattleLogic, done: int, target_t := -1) -> Dictionary:
 	const AT := preload("res://tests/virtual_player/t538_anchor_tools.gd")
 	var sm: Dictionary = logic.hp_audit.summary()
 	var open := 0.0
 	for u in sm.units:
-		if int(u.first_turn) <= 1:
+		if bool(u.get("open_present", int(u.first_turn) == 0)):
 			open += float(u.open_mhp)
 	var cols := {"action": 0.0, "in_budget": 0.0, "out_budget": 0.0, "boss_heal": 0.0, "other": 0.0}
 	var other_by := {}  # other 栏按 key（untracked:阶段、刷新夹血等）合计，不是 0 就查
@@ -1254,7 +1257,8 @@ static func _hp_audit_digest(logic: XBattleLogic, done: int) -> Dictionary:
 		if str(r.col) == "other":
 			var ok := "%s@e%d" % [r.key, int(r.enemy)]
 			other_by[ok] = float(other_by.get(ok, 0.0)) + float(r.loss)
-	var ent := XTianqiHpAudit.entries(sm, done)
+	var ex: Dictionary = AT.extrapolate_entries(sm, done, target_t)
+	var ent: Array = ex.entries
 	var known := 0.0
 	var num := 0.0
 	var pend := []
@@ -1272,19 +1276,20 @@ static func _hp_audit_digest(logic: XBattleLogic, done: int) -> Dictionary:
 	var an := AT.anchor(num, known)
 	return {"open_anchor": open, "units": sm.units, "cols": cols, "recon_n": sm.recon.size(), "recon_bad": sm.recon_bad, "other_abs": sm.other_abs,
 		"d273_n": sm.d273.size(), "d273_bad": sm.d273_bad, "entries": ent, "other_by": other_by, "known_phi": known, "const_num": num,
+		"extrapolated": bool(ex.extrapolated), "played_turns": int(ex.played_turns), "target_turns": int(ex.target_turns),
 		"gate": g, "anchor_const_only": an}
 
 
-## T538：三档试测（配套第四节「待测的怎么拆」）。量的那一场（base）之外，同一队、同一种子、同一层把敌人开场血换两档重打：
-## 两档血量取「待测全当常数」「待测全当比例」两个敏感度锚（只当试测血量），不够就 ×0.75／×1.25；每个待测入口按目标回合（＝量的那一场打了的回合）
-## 内的合计拆常数和斜率，同一入口同一分支才配对（那一档提前打完的记 short，配不上）；拆开的进 gate／anchor，锚落三档外再打第四档验。
-## 这只是流程冒烟：真实战斗里换了血，打法、死人、随机数消耗都会变，拆不开、不共线是常态，照实记待判。
+## T538：三档试测（配套第四节「待测的怎么拆」，P2-4 返修）。量的那一场（base）之外，同一队、同一种子、同一层把敌人开场血换两档重打：
+## 两档血量取「待测全当常数」「待测全当比例」两个敏感度锚（只当试测血量），不够就 ×0.75／×1.25；
+## 合并三档全部 PENDING 入口并集按目标回合 T（优先 --target-turns，否则 base.turns）拆分，同一入口同一分支才配对（提前打完记 short）；
+## 拆开的进 gate／anchor；锚落实际三档范围外再打第四档，按第四档实际 open_anchor 验 extrap_ok、分支与回合，失败退回「50% 待判」与无自动锚。
 func _hp_trial(make_state: Callable, f: int, ln: String, sd: int, base: Dictionary) -> Dictionary:
 	const AT := preload("res://tests/virtual_player/t538_anchor_tools.gd")
 	var a0: Dictionary = base.get("hp_audit", {})
 	if a0.is_empty():
 		return {}
-	var T := int(base.turns)
+	var T := target_turns if target_turns > 0 else int(base.turns)
 	var h0 := float(a0.open_anchor)
 	var pend_net := 0.0
 	for e in a0.entries:
@@ -1301,51 +1306,18 @@ func _hp_trial(make_state: Callable, f: int, ln: String, sd: int, base: Dictiona
 		_audit_turns = -1
 		XEnemy.measure_hp_mult = 1.0
 		runs.append({"h": float(r.get("hp_audit", {}).get("open_anchor", h)), "rec": r})
-	var keys := []
-	for e in a0.entries:
-		if str(e.tag) == XTianqiHpAudit.PENDING and float(e.loss) != 0.0:
-			keys.append(e)
-	var splits := []
-	var pend := []
-	var num := float(a0.const_num)
-	var phi := float(a0.known_phi)
-	for e in keys:
-		var heal := float(e.loss) < 0.0
-		var samples := []
-		for run in runs:
-			var hit := {}
-			for x in (run.rec.get("hp_audit", {}).get("entries", []) as Array):
-				if str(x.col) == str(e.col) and str(x.key) == str(e.key) and str(x.tag) == str(e.tag):
-					hit = x
-			var short := int(run.rec.get("turns", 0)) < T
-			samples.append({"h": float(run.h), "a": absf(float(hit.get("loss", 0.0))), "branch": ("absent" if hit.is_empty() else str(hit.get("branch", ""))) + ("|short" if short else "")})
-		var sp := AT.split(samples, 1e-3)
-		splits.append({"entry": "%s|%s" % [e.col, e.key], "samples": samples, "split": sp})
-		pend.append(AT.pend("回" if heal else "扣", absf(float(e.loss)), float(sp.beta) if sp.ok else null, false, "%s|%s" % [e.col, e.key]))
-		if sp.ok:
-			num += -float(sp.alpha) if heal else float(sp.alpha)
-			phi += -float(sp.beta) if heal else float(sp.beta)
-	var g := AT.gate(float(a0.known_phi), pend, maxf(1.0, h0))
-	var an := AT.anchor(num, phi) if g.verdict != AT.WAIT50 else {"ok": false, "kind": "wait50", "anchor": null}
-	var fourth := {}
-	var levels := [h0] + lv
+	var res: Dictionary = AT.eval_three_levels(a0, h0, T, runs, 1e-3)
+	var an: Dictionary = res.anchor
+	var levels: Array = res.levels
 	if bool(an.ok) and (float(an.anchor) < float(levels.min()) or float(an.anchor) > float(levels.max())):
 		XEnemy.measure_hp_mult = float(an.anchor) / maxf(1.0, h0)
 		_audit_turns = T
 		var r4 := _fight_floor(make_state.call(), f, ln, sd)
 		_audit_turns = -1
 		XEnemy.measure_hp_mult = 1.0
-		var checks := []
-		for x in splits:
-			if not bool(x.split.ok):
-				continue
-			var m := 0.0
-			for y in (r4.get("hp_audit", {}).get("entries", []) as Array):
-				if "%s|%s" % [y.col, y.key] == str(x.entry):
-					m = absf(float(y.loss))
-			checks.append({"entry": x.entry, "ok": AT.extrap_ok(levels, float(x.split.alpha), float(x.split.beta), float(an.anchor), m, 1e-3), "measured": m})
-		fourth = {"h": float(an.anchor), "checks": checks}
-	return {"levels": levels, "sensitivity": [c1, c2], "entries": splits, "gate": g, "anchor": an, "fourth": fourth,
+		res = AT.apply_fourth_level(res, h0, T, r4, 1e-3)
+	return {"levels": res.levels, "sensitivity": [c1, c2], "entries": res.entries, "gate": res.gate, "anchor": res.anchor, "fourth": res.fourth,
+		"target_turns": T, "target_turns_source": "arg" if target_turns > 0 else "base_turns",
 		"turns_by_level": runs.map(func(r): return int(r.rec.get("turns", 0)))}
 
 

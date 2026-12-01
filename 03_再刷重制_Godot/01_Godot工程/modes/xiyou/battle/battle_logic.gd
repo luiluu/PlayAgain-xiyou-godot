@@ -55,8 +55,8 @@ var _stream = null
 var end_turn_audit := false
 var end_turn_sources := {}
 var end_turn_states := {}
-## T538：怪物重标逐状态、逐只敌人四栏记账（XTianqiHpAudit）；只在 end_turn_audit 为真时创建，默认 null，正常战斗与西游档不碰
-var hp_audit: XTianqiHpAudit = null
+## T538：怪物重标逐状态、逐只敌人四栏记账（XTianqiHpAudit）；只在 end_turn_audit 为真时创建，默认 null，正常战斗与西游档不碰（P1-1：不写静态类注解，走 XTianqiHpAudit.*_of 门面）
+var hp_audit = null
 
 func _rule() -> XRandomStream:
 	if random == null and state != null and troop_id == 0:
@@ -1254,9 +1254,9 @@ func start_turn() -> void:
 	if not end_turn_audit:
 		_start_turn_body()
 		return
-	_hp_aud().sync(self, "before_turn_start")  # T538：回合开始效果（回合初持续伤害、异化等）单记一步
+	XTianqiHpAudit.sync_of(self, "before_turn_start")  # T538：回合开始效果（回合初持续伤害、异化等）单记一步
 	_start_turn_body()
-	hp_audit.step(self, "turn_start", [], -1, -1, "out_budget")
+	XTianqiHpAudit.step_of(self, "turn_start", [], -1, -1, "out_budget")
 
 
 func _start_turn_body() -> void:
@@ -1359,20 +1359,10 @@ func brand_forced(b: XBattler) -> Array:
 func act(u: XBattler, skill, target) -> Array:
 	if not end_turn_audit:
 		return _act_body(u, skill, target)
-	var ha := _hp_aud()  # T538：行动里打的那一栏（act 前后逐只敌人的血差）
-	ha.begin_act(self, u, skill)
+	XTianqiHpAudit.begin_act_of(self, u, skill)  # T538：行动里打的那一栏（act 前后逐只敌人的血差）
 	var out := _act_body(u, skill, target)
-	ha.end_act(self, out)
+	XTianqiHpAudit.end_act_of(self, out)
 	return out
-
-
-## T538：end_turn_audit 为真时才创建记账
-func _hp_aud() -> XTianqiHpAudit:
-	if not end_turn_audit:
-		return null
-	if hp_audit == null:
-		hp_audit = XTianqiHpAudit.new()
-	return hp_audit
 
 
 func _act_body(u: XBattler, skill, target) -> Array:
@@ -1534,8 +1524,8 @@ func _audit_enemy_hp() -> float:
 
 
 func _audit_step(key: String, before: float, logs: Array = [], from := -1, elem_from := -1) -> float:
-	if key != "regen" and _hp_aud() != null:  # T538：同一步逐只、逐条入四栏（再生另走 regen_post）
-		hp_audit.step(self, key, logs, from, elem_from, "other" if key in ["battler_refresh", "tick_states", "refresh_all"] else "out_budget")
+	if key != "regen" and end_turn_audit:  # T538：同一步逐只、逐条入四栏（再生另走 regen_post）
+		XTianqiHpAudit.step_of(self, key, logs, from, elem_from, "other" if key in ["battler_refresh", "tick_states", "refresh_all"] else "out_budget")
 	var after := _audit_enemy_hp()
 	var d := before - after
 	if d != 0.0:
@@ -1562,7 +1552,7 @@ func end_turn() -> Array:
 		end_turn_sources.clear()
 		end_turn_states.clear()
 		ahp = _audit_enemy_hp()
-		_hp_aud().sync(self, "before_end_turn")
+		XTianqiHpAudit.sync_of(self, "before_end_turn")
 	for a in actors:
 		if a is XActor:
 			a.stale_state_ids.clear()  # 回合末 onTurnEnd 标 need_refresh，随后的 refresh 重建特性缓存
@@ -1646,13 +1636,14 @@ func end_turn() -> Array:
 	resolve_collapses()
 	if aud:
 		_audit_step("post_other", ahp)
-		hp_audit.close_turn(self)  # T538：逐只对总账
+		XTianqiHpAudit.close_turn_of(self)  # T538：逐只对总账
 	return logs
 
 
 ## 单个战斗者的 onTurnEnd。krz 前后各标一次 dirty，中间 regenerateAll 已 refresh（活着时）。
 func turn_end_battler(b: XBattler, logs: Array) -> void:
 	var aud := end_turn_audit and b is XEnemy
+	var aud_actor := end_turn_audit and b is XActor
 	var ahp := _audit_enemy_hp() if aud else 0.0
 	b.runtime_result = XResourceContext.empty_result()  # Game_Battler.onTurnEnd 首句 clearResult（之前去掉的状态这时起可以再附加）
 	b.guarding = false
@@ -1663,18 +1654,22 @@ func turn_end_battler(b: XBattler, logs: Array) -> void:
 			ahp = _audit_step("battler_refresh", ahp)
 		var n0 := logs.size()
 		XExtDot.tick(self, b, logs)  # YEP_X_ExtDoT：regenerateAll 开头的持续伤害／再生（先于 HP 再生率）
-		var n0e := logs.size() if aud else -1  # T538：元素效果跳伤的日志从这里开始
+		var n0e := logs.size() if (aud or aud_actor) else -1  # T538：元素效果跳伤的日志从这里开始
 		XTianqiElementEffects.tick_dot(self, b, logs)  # 天启篇元素效果（T480）：灼烧、寄生跳伤（状态递减之前；西游档没有记账）
 		if aud:
 			ahp = _audit_step("extdot", ahp, logs, n0, n0e)
 			_audit_log_states("extdot", logs, n0)
+		elif aud_actor:
+			XTianqiHpAudit.step_of(self, "actor_extdot", logs, n0, n0e, "out_budget")  # T538 P2-1：我方寄生跳伤给敌人回血等，单记不混进 battler_refresh
 		if b.is_alive():
-			var rpre := _hp_aud().regen_pre(self, b) if aud else {}  # T538：再生两侧估值（只读）
+			var rpre: Dictionary = XTianqiHpAudit.regen_pre_of(self, b) if aud else {}  # T538：再生两侧估值（只读）
 			var nr := logs.size()
 			_regenerate(b, logs)  # 原 regenerateAll 自带 isAlive：被 DoT 打倒就不再生了
 			if aud:
-				_hp_aud().regen_post(self, b, rpre, logs, nr)  # T538：再生只记一次净写回
+				XTianqiHpAudit.regen_post_of(self, b, rpre, logs, nr)  # T538：再生只记一次净写回
 				ahp = _audit_step("regen", ahp)
+		elif aud:
+			XTianqiHpAudit.check_d273_dead_of(self, b)  # T538 P2-3：火海 243 等在 extdot 打死敌人时也验 D273
 		_tick_states(b, 2)
 		if aud:
 			ahp = _audit_step("tick_states", ahp)
@@ -1696,11 +1691,15 @@ func turn_end_battler(b: XBattler, logs: Array) -> void:
 	if aud:
 		ahp = _audit_step("state_regen", ahp, logs, n1)
 		_audit_log_states("state_regen", logs, n1)
+	elif aud_actor:
+		XTianqiHpAudit.step_of(self, "actor_state_regen", logs, n1, -1, "out_budget")
 	var n2 := logs.size()
 	XStateEffects.run("turn_end", b, {"emit": emit})
 	if aud:
 		ahp = _audit_step("state_turn_end", ahp, logs, n2)
 		_audit_log_states("state_turn_end", logs, n2)
+	elif aud_actor:
+		XTianqiHpAudit.step_of(self, "actor_state_turn_end", logs, n2, -1, "out_budget")
 	b.decay_shield()  # ShieldSystem 包在 regenerateAll 最外层，倒下的也衰减
 	b.param_mark_dirty()
 	XMira.turn_end(self, b, logs)  # 米拉 Game_Actor.onTurnEnd 包装（之后）：不灭龙血回 5%
@@ -1806,9 +1805,9 @@ var _drain_rounds := 0
 func _drive_events() -> Array:
 	if not end_turn_audit:
 		return _drive_events_body()
-	_hp_aud().sync(self, "before_event")  # T538：敌群事件里改的血（化形回满、事件扣血）单记 event 一步，不落进 other
+	XTianqiHpAudit.begin_event_of(self)  # T538 P1-2：敌群事件与强制行动分段记账
 	var out := _drive_events_body()
-	hp_audit.step(self, "event", out, 0, -1, "out_budget")
+	XTianqiHpAudit.end_event_of(self)
 	return out
 
 
@@ -1845,7 +1844,10 @@ func _drive_events_body() -> Array:
 			_runner = XBattleEventRunner.new(self, pages[found].get("list", []), _check.first)
 			_runner.set_meta("page", found)
 		var r := _runner.advance()
-		logs.append_array(_runner.take_logs())
+		var rl := _runner.take_logs()
+		logs.append_array(rl)
+		if end_turn_audit:
+			XTianqiHpAudit.event_runner_logs_of(self, rl, str(r.kind) == "forced_action")
 		match str(r.kind):
 			"message":
 				if aborted:
@@ -2085,6 +2087,15 @@ func _take_pending_force() -> Array:
 
 ## 强制行动的一次结算（339，以及脚本里的 BattleManager.forceAction，见 pending_force）
 func _forced_run(u: XBattler, skill: Dictionary, target: XBattler, first_subject: XBattler) -> Array:
+	if not end_turn_audit:
+		return _forced_run_body(u, skill, target, first_subject)
+	XTianqiHpAudit.begin_act_of(self, u, skill, true)  # T538 P1-2：强制行动归入 action 栏并按招式打标
+	var out := _forced_run_body(u, skill, target, first_subject)
+	XTianqiHpAudit.end_act_of(self, out)
+	return out
+
+
+func _forced_run_body(u: XBattler, skill: Dictionary, target: XBattler, first_subject: XBattler) -> Array:
 	var logs := []
 	XTianqiEnemyAI.note_decision(self, null, [])  # 天启篇六维（T277 P2-3）：强制行动不是 decide 来的，不套六维点名
 	if u == first_subject:
@@ -3882,6 +3893,8 @@ func _regenerate(b: XBattler, logs: Array) -> void:
 	var alien_hp := b.hp
 	if dh < 0.0 and XBinding.blocks_hp_loss(b):
 		dh = 0.0  # 璇附身期间 Game_Actor.gainHp 包装直接返回：持续伤害不扣、不吸护盾、不弹字（审查第 34 期 P2-1）
+	if end_turn_audit and b is XEnemy:
+		XTianqiHpAudit.note_regen_mid_of(self, b, dh)  # T538 P2-2／P2-3：记录折减后、clamp＋护盾前的 dh 供 regen_diag 与 D273
 	if dh != 0.0:
 		var shown := dh
 		if dh < 0.0:
