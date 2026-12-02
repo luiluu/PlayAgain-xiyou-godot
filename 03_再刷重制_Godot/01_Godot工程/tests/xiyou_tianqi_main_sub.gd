@@ -28,7 +28,10 @@ func _run() -> void:
 	XTianqiSkills.reload_table()
 	XGojo.unlock_override = 0
 	_check("defaults", XTianqiSkills.MAIN_SUB and XTianqiBase.PHASE4)
-	_check("live_table_no_sub", XTianqiSkills.data().skills.values().all(func(v): return not (v is Dictionary and v.get("damage", {}) is Dictionary and v.get("damage", {}).has("sub_coef"))))
+	var zhongli_pairs := [5670, 5673].map(func(sid):
+		var damage: Dictionary = XTianqiSkills.spec(sid).get("damage", {})
+		return [float(damage.get("coef", 0)), float(damage.get("sub_coef", 0))])
+	_check("live_table_zhongli_main_sub", zhongli_pairs == [[2.0, 1.0], [2.0, 1.0]], zhongli_pairs)
 	_formula()
 	_pick()
 	_action()

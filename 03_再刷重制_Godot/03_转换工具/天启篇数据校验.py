@@ -1362,7 +1362,7 @@ def _attack1_shape(aid, a1) -> list:
     return bad
 
 
-TUNE_KEYS = ('D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644')  # 同 XTianqiSkills.data()：按这个顺序叠（T192 加 D198；T204 加 D208、D209；T496 加 D287；T644 加 K-D 改型）
+TUNE_KEYS = ('D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T645')  # 同 XTianqiSkills.data() 的覆盖顺序
 
 
 def tune_merge(base: dict, patch: dict) -> dict:
@@ -1391,6 +1391,10 @@ def apply_skill_tune(table: dict) -> dict:
                     continue
                 cur = out.setdefault(sec, {}).get(k)
                 out[sec][k] = tune_merge(cur if isinstance(cur, dict) else {}, v)
+                if key == 'T645' and sec == 'skills':
+                    pending = out.get('rules', {}).get('single_hit_cap_pending', {})
+                    if isinstance(pending, dict):
+                        pending.pop(k, None)
     return out
 
 
@@ -2876,6 +2880,8 @@ def single_hit_cap_rules(rework: dict, balance: dict = None) -> list:
         return res
 
     merged = apply_skill_tune(rework) if rework.get('tune') else rework
+    # T645：覆盖层解析后，已完成重标的招式退出临时上限。
+    pending = merged.get('rules', {}).get('single_hit_cap_pending', {})
     over_merged = _scan_over(merged, {WEAK, STRONG, SUPER})
     over_base = _scan_over(rework, {WEAK, STRONG} - incl_set) if rework.get('tune') else []
     seen_over = set()
