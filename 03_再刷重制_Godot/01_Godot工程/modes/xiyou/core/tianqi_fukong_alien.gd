@@ -355,13 +355,13 @@ static func state_rec(id: int, base_table: Array) -> Dictionary:
 		r.name = "侵蚀·" + CN_NUM[n]
 		r.iconIndex = 706
 		buff_type = "减益"
-		desc = "侵蚀（%d/5层）：持续3回合；行动前每层受芙空攻击力30%%物理伤害，每层受芙空伤害+3%%、被芙空暴击率+6%%；行动后侵蚀+1。" % n
+		desc = "侵蚀（芙空，%d/5层）：持续3回合；行动前每层受芙空攻击力30%%物理伤害，可暴击；每层受芙空伤害+3%%、芙空对其暴击率+6%%；行动后侵蚀+1。" % n
 	elif id == ST_PULSE:
 		r.name = "脉动"
 		r.iconIndex = 615
 		buff_type = "祝福"
 		r.traits = [{"code": XBattler.TRAIT_PARAM, "dataId": 6, "value": PULSE_AGI_RATE}]
-		desc = "速度+30%，多段招每段无视15%防御，翼刃连刺变为5段；持续3回合（进入那回合算第1回合）。"
+		desc = "速度+30%；多段招每段无视15%防御；翼刃连刺变为5段；共生吸气给的暴击伤害加成随脉动结束。持续3回合（进入那回合算第1回合）。"
 	r.note = "<BuffType:%s>\n<StateNote>%s</StateNote>" % [buff_type, desc]
 	r.meta = XTianqiSkills.parse_meta(r.note)
 	r.erase("yep")

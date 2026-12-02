@@ -742,6 +742,17 @@ static func formula(a, _b, item: Dictionary) -> float:
 		FK_RADIANT_COUNTER:
 			var stacks := maxi(1, _counter_qi) if _in_counter else maxi(1, qi(a))
 			return maxf(0.0, atk * (COEF_RADIANT_COUNTER * float(stacks)) * scale)
+		# K1 异化占位系数（XTianqiFukongAlien.ENABLED＝false 回退时保底不归零）
+		FK_ALIEN_THRUSTS:
+			return maxf(0.0, atk * 0.65 * scale)
+		FK_ALIEN_BLOOD_JET:
+			return maxf(0.0, atk * 3.3 * scale)
+		FK_ALIEN_PULSE_SWEEP:
+			return maxf(0.0, atk * 0.65 * scale)
+		FK_ALIEN_PHANTOM:
+			return maxf(0.0, atk * 0.55 * scale)
+		FK_ALIEN_FINALE:
+			return maxf(0.0, atk * 3.3 * scale)
 	return 0.0
 
 

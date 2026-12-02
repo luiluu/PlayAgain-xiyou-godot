@@ -731,12 +731,20 @@ func _test_xiyou_guard_and_weakref() -> void:
 	for kid in A.HIDDEN_SKILLS:
 		xiyou_clean = xiyou_clean and not XTianqiFukong.has_skill(kid) and XDB.rec("Skills", kid).is_empty()
 	check("xiyou_no_alien_states_or_skills", xiyou_clean)
-	# 开关回退（ENABLED=false）
+	# 开关回退（ENABLED=false）：停用异化状态／隐藏技能，主动技伤害公式回退到 K1 占位系数（>0）
 	XTianqiPlaceholders.unlock_override = {181: true, 182: true}
 	var s := _new_tianqi_state()
+	var fk_off := s.actor(181)
+	fk_off.change_level(65)
+	XTianqiFukong.set_fukong_route(fk_off, "alien")
 	A.ENABLED = false
 	XTianqiFukong.clear_cache()
 	check("switch_off_hides_alien", not XTianqiFukong.has_state(A.ST_PULSE) and not XTianqiFukong.has_skill(A.SK_SPIN_SLASH))
+	var fallback_ok := true
+	for sid in [A.THRUSTS, A.BLOOD_JET, A.PULSE_SWEEP, A.PHANTOM, A.FINALE]:
+		var dmg := XTianqiFukong.formula(fk_off, null, XDB.rec("Skills", sid))
+		fallback_ok = fallback_ok and dmg > 0.0
+	check("switch_off_active_formula_fallback_gt0", fallback_ok)
 	A.ENABLED = true
 	XTianqiFukong.clear_cache()
 	# 弱引用：end_battle 后 _logic_ref 清空
