@@ -249,5 +249,8 @@
   "XTianqiZhengdaoWipe.take_result": "{\"applies\": false}",
   "XTianqiFukong.MODULE": "\"\"",
   "XTianqiFukong.formula": "0.0",
-  "XTianqiFukong.param_rate": "1.0"
+  "XTianqiFukong.param_rate": "1.0",
+  "XTianqiFukong.repeats": "n",
+  "XTianqiFukong.retarget_segment": "seg",
+  "XTianqiFukong.cri_bonus": "0.0"
 }

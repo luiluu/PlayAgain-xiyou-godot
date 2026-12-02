@@ -2681,6 +2681,7 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 		return logs
 	var repeats := XLiuying.repeats(u, skill, XYunshang.repeats(u, skill, XYomiJingliu.begin_action(u, skill, XRaven.repeats(u, skill, passive_repeats(u, skill, attack_repeats(u, skill, int(skill.get("repeats", 1))))))))
 	repeats = XTianqiQiyinEffects.repeats(self, u, skill, repeats)  # 天启篇战流派攻击次数 +1。黄泉 numRepeats 包装；渡鸦冥羽连葬在里层；流萤（新源第 34 个）在云裳外层
+	repeats = XTianqiFukong.repeats(u, skill, repeats)  # 天启篇芙空异化路（T649）：脉动中翼刃连刺 5 段
 	var targets := _guided_targets(u, skill, chosen, forcing)
 	XTianqiSkills.set_main(self, u, skill, chosen, targets)  # T642：同上
 	XSmartAI.note_revive(self, u, skill, targets)  # O-628（T331）：同上
@@ -2699,6 +2700,9 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 			var seg = XTianqiWeakAffix.segment_target(self, u, skill, t)
 			if seg == null:
 				continue
+			seg = XTianqiFukong.retarget_segment(self, u, skill, seg, i, targets)  # 天启篇芙空异化路（T649）：残影乱舞·绝每段独立随机存活敌人
+			if seg == null:
+				break
 			if seg.is_dead() and not [9, 10].has(int(skill.scope)) and not _lotus_all(skill):
 				var nt = XTianqiQiyinEffects.redirect(self, u, skill, seg)  # 天启篇战真印：剩下的段转给另一个敌人（取第一个活着的，每段重判结果相同）
 				if nt == null:
@@ -3083,7 +3087,7 @@ func item_cri(u: XBattler, skill: Dictionary, dt: XBattler) -> float:
 	# （修负暴击率碰上 >100% 暴击回避负负得正），下面猫心必暴、云裳加成照旧（Kyo 11-01：必暴可以暴）
 	# 米拉／渡鸦数值池 itemCri 包装（在甚尔里面）：渡鸦的非归属动作读面板暴击不带魂海加成
 	var cri := XNumberBoost.item_cri(skill, u, dt, func():
-		var rate := u.cri + ((u as XActor).crit_push(skill) if u is XActor else 0.0)
+		var rate := u.cri + ((u as XActor).crit_push(skill) if u is XActor else 0.0) + XTianqiFukong.cri_bonus(u, dt)  # T649 芙空异化路：侵蚀每层暴击率 +6%
 		return XTianqiCombat.crit_after_cev(rate, u, skill, dt) if bool(skill.damage.critical) else 0.0)  # 甚尔 itemCri 包装：五感时目标暴击闪避 ×0.34；天启篇减法、甚尔底子减半（T285）
 	if XCat.weak_segment(u):  # 哈基米必中剑段且学了至圣喵心：itemCri 1
 		cri = 1.0
@@ -3817,6 +3821,8 @@ func sequence_buff(t: XBattler, pid: int, add: bool, buff: bool, turns: int, ali
 ## Game_Action.itemEffectAddDebuff：减益有效度 × 幸运差掷一次，中了才加减益
 func add_debuff_effect(u: XBattler, t: XBattler, pid: int, turns: int) -> bool:
 	if _float("add_debuff") >= t.debuff_rate(pid) * _luk_rate(u, t) * XTianqiBrandRealm.debuff_rate(t):  # 天启篇不染境底（T514）：减益 10% 不中
+		return false
+	if XTianqiFukong.blocks_debuff(self, u, t, pid):  # 天启篇芙空异化路（T649）：异常转化每回合免第一次负面／减速减益
 		return false
 	sequence_buff(t, pid, true, false, turns)
 	return true
