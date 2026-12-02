@@ -187,6 +187,7 @@ func _ready() -> void:
 	# $gameScreen 的闪烁与淡出淡入（Spriteset_Base 的 _flashSprite／_fadeSprite，rules-gaps11）：在战斗画面之上、伤害记录与窗口之下，不随镜头动
 	screen_fx = XBattleScreen.new()
 	add_child(screen_fx)
+	_build_fukong_ult_cover()
 	# 设置「战斗伤害记录」：开战时开着才建（Star_CombatDamageRecord），在战斗画面之上、窗口之下，不随胜利镜头缩放
 	if XConfig.flag("CombatDamageRecordKey"):
 		record = XDamageRecord.new()
@@ -455,26 +456,39 @@ func _sukuna_fx(kind: String) -> void:
 		_sukuna_domain_on = true
 
 
-## 天启篇芙空／咩咩子四个大招的一次性全屏演出（T656）：层级在背景／领域之上、角色与界面之下；西游档不挂载
+## 天启篇芙空／咩咩子四个大招的一次性全屏演出（T656 R1 双节点拆层）：
+## _fukong_ult（特效舞台与战场压暗）在背景／领域／压暗层之上、field 之下；
+## _fukong_ult_cover（封面停拍与封面压暗）在 screen_fx 之后、record 与 ui 之前；两者均入 _cam_base 跟镜头；西游档不挂载
 var _fukong_ult: XTianqiFukongUltFx = null
+var _fukong_ult_cover: Control = null
 
 
 func _build_fukong_ult() -> void:
 	_fukong_ult = XTianqiFukongUltFx.mount(self, logic, _origin)
 
 
-func _fukong_ult_fx(skill_id: int) -> void:
+func _build_fukong_ult_cover() -> void:
+	_fukong_ult_cover = XTianqiFukongUltFx.mount_cover(self, _fukong_ult, logic)
+
+
+func _stop_fukong_ult() -> void:
+	if _fukong_ult != null and is_instance_valid(_fukong_ult):
+		_fukong_ult.stop()
+	if _fukong_ult_cover != null and is_instance_valid(_fukong_ult_cover):
+		_fukong_ult_cover.visible = false
+
+
+func _fukong_ult_fx(l: Dictionary, hits: Array = []) -> void:
 	if _fukong_ult == null:
 		return
-	var frames := _fukong_ult.start(skill_id, XConfig.battle_speed())
+	var frames := _fukong_ult.start_for_scene(self, l, hits)
 	if frames <= 0:
 		return
 	var guard := frames + 4
 	while guard > 0 and is_instance_valid(_fukong_ult) and _fukong_ult.is_playing():
 		await get_tree().physics_frame
 		guard -= 1
-	if is_instance_valid(_fukong_ult):
-		_fukong_ult.stop()
+	_stop_fukong_ult()
 
 
 ## Codex_MiraRavenMultiFrame partyLayout：中线 x = 宽×0.64；1～4 人竖排一列（上 max(高+36, 高×0.32)、下 高×0.73，
@@ -2612,8 +2626,7 @@ func _stream_finish() -> void:
 
 
 func _exit_tree() -> void:
-	if _fukong_ult != null and is_instance_valid(_fukong_ult):
-		_fukong_ult.stop()
+	_stop_fukong_ult()
 	if _stream != null:
 		_stream.finish()  # 战斗中途被关掉：剩下的段算完、收线程（不留挂着的线程）
 		_stream = null
@@ -2655,7 +2668,7 @@ func _play(logs: Array) -> void:
 			if XSukunaFx.shrine_action(l):
 				await _sukuna_fx("shrine")
 			if XTianqiFukongUltFx.ult_action(logic, l):
-				await _fukong_ult_fx(int(l.skill.get("id", 0)))
+				await _fukong_ult_fx(l)
 			var player := XSequencePlayer.create(self, l, logs.slice(i, j + 1))
 			player.turbo = _seq_turbo()
 			if j >= logs.size() and _stream != null and is_same(logs, _stream.out):
@@ -2701,7 +2714,7 @@ func _play(logs: Array) -> void:
 					await _sukuna_fx("shrine")
 					started = Engine.get_physics_frames()
 				if XTianqiFukongUltFx.ult_action(logic, l):
-					await _fukong_ult_fx(int(l.skill.get("id", 0)))
+					await _fukong_ult_fx(l, _raven_hits)
 					started = Engine.get_physics_frames()
 				await _wait_frames(ACT_MOTION_FRAMES)
 				if l.user is XActor:
@@ -2777,8 +2790,7 @@ func _play(logs: Array) -> void:
 		_refresh_status()
 	if acting:
 		await _finish_action(started)
-	if _fukong_ult != null and is_instance_valid(_fukong_ult):
-		_fukong_ult.stop()
+	_stop_fukong_ult()
 	_banner("")
 	_set_active(null)
 	clear_views()
