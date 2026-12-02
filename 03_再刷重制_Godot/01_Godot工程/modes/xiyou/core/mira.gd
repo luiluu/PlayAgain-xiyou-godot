@@ -50,6 +50,10 @@ static var LIFT_ART := true
 static var FILL_ON_LIFT := true
 const ARMOR := 4577
 const DRAGON := 2592
+const DEBUFF_PDEF := 2593
+const DEBUFF_MDEF := 2594
+const DEBUFF_AGI_PARAM := 6
+const SOVEREIGNTY_PCT := 5
 const DRAGON_ATTACKS := [10148, 10149, 10150, 10151]
 const LIBERATE := 10146
 const FLAME := 10147
@@ -345,17 +349,37 @@ static func turn_end(logic, b, logs: Array) -> void:
 		logs.append({"type": "regen", "target": b, "hp": before - b.hp, "views": logic.views([b])})
 
 
-## 天启篇开战：终焉王权 10164 时黑日焚界准备减到 1 回合
-static func tq_battle_start(a) -> void:
-	if has(a, 10164, 3) and a.warmups.has(10151):
-		a.warmups[10151] = minf(float(a.warmups[10151]), 1.0)
+## 天启篇开战（T655）：原终焉王权 10164 减黑日焚界准备回合已随 T644 改 prep 移除，终焉王权现改在 tq_ops 生效；保留空入口免断调用方
+static func tq_battle_start(_a) -> void:
+	if not XTianqiSkills.cards_on():
+		return
 
 
-## 天启篇伤害（XTianqiModules.damage_ops）：禁忌 放主动技伤害 +10%；人形戴黑龙心鳞受到的伤害 −10%
+## 终焉王权 10164（天启篇 T655）：数目标身上物防崩解（2593）、魔防崩解（2594）、敏捷下降（buffs[6] < 0）三种减益的种数（0～3）
+static func tq_sovereignty_kinds(b) -> int:
+	if not (b is XBattler):
+		return 0
+	var n := 0
+	if b.state_ids.has(DEBUFF_PDEF):
+		n += 1
+	if b.state_ids.has(DEBUFF_MDEF):
+		n += 1
+	if b.buffs.size() > DEBUFF_AGI_PARAM and int(b.buffs[DEBUFF_AGI_PARAM]) < 0:
+		n += 1
+	return n
+
+
+## 天启篇伤害（XTianqiModules.damage_ops）：禁忌 放主动技伤害 +10%；终焉王权 黑龙形态按目标三减益种数每种 +5%（最多 +15%）；人形戴黑龙心鳞受到的伤害 −10%
 static func tq_ops(item: Dictionary, a, b) -> Array:
+	if not XTianqiSkills.cards_on() or XBattleLogic.is_item(item):
+		return []
 	var ops := []
 	if own(a) and has(a, 10166, 2) and ACTIVE_SKILLS.has(int(item.get("id", 0))):
 		ops.append({"op": "mul", "field": "finalMultiplier", "value": 1.1})
+	if dragon(a) and has(a, 10164, 3):
+		var kinds := tq_sovereignty_kinds(b)
+		if kinds > 0:
+			ops.append({"op": "mul", "field": "finalMultiplier", "value": float(100 + SOVEREIGNTY_PCT * kinds) / 100.0})
 	if own(b) and not dragon(b) and heart_equipped(b):
 		ops.append({"op": "mul", "field": "incomingMultiplier", "value": 0.9})
 	return ops
