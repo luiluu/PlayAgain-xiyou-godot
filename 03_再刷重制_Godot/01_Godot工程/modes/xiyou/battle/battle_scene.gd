@@ -173,6 +173,7 @@ func _ready() -> void:
 	var dim := XSkin4A.make_dim_layer(vs)  # 新界面 4A（C8）：背景压暗，盖在背景（含领域）上、角色和界面下；关着不加
 	if dim != null:
 		add_child(dim)
+	_build_fukong_ult()
 	field = Node2D.new()
 	field.position = _origin
 	add_child(field)
@@ -452,6 +453,28 @@ func _sukuna_fx(kind: String) -> void:
 			await _wait_frames(XSukunaFx.wait_frames(hold))
 	if kind == "shrine":
 		_sukuna_domain_on = true
+
+
+## 天启篇芙空／咩咩子四个大招的一次性全屏演出（T656）：层级在背景／领域之上、角色与界面之下；西游档不挂载
+var _fukong_ult: XTianqiFukongUltFx = null
+
+
+func _build_fukong_ult() -> void:
+	_fukong_ult = XTianqiFukongUltFx.mount(self, logic, _origin)
+
+
+func _fukong_ult_fx(skill_id: int) -> void:
+	if _fukong_ult == null:
+		return
+	var frames := _fukong_ult.start(skill_id, XConfig.battle_speed())
+	if frames <= 0:
+		return
+	var guard := frames + 4
+	while guard > 0 and is_instance_valid(_fukong_ult) and _fukong_ult.is_playing():
+		await get_tree().physics_frame
+		guard -= 1
+	if is_instance_valid(_fukong_ult):
+		_fukong_ult.stop()
 
 
 ## Codex_MiraRavenMultiFrame partyLayout：中线 x = 宽×0.64；1～4 人竖排一列（上 max(高+36, 高×0.32)、下 高×0.73，
@@ -2589,6 +2612,8 @@ func _stream_finish() -> void:
 
 
 func _exit_tree() -> void:
+	if _fukong_ult != null and is_instance_valid(_fukong_ult):
+		_fukong_ult.stop()
 	if _stream != null:
 		_stream.finish()  # 战斗中途被关掉：剩下的段算完、收线程（不留挂着的线程）
 		_stream = null
@@ -2629,6 +2654,8 @@ func _play(logs: Array) -> void:
 				_set_active(l.user)
 			if XSukunaFx.shrine_action(l):
 				await _sukuna_fx("shrine")
+			if XTianqiFukongUltFx.ult_action(logic, l):
+				await _fukong_ult_fx(int(l.skill.get("id", 0)))
 			var player := XSequencePlayer.create(self, l, logs.slice(i, j + 1))
 			player.turbo = _seq_turbo()
 			if j >= logs.size() and _stream != null and is_same(logs, _stream.out):
@@ -2672,6 +2699,9 @@ func _play(logs: Array) -> void:
 					_set_active(l.user)
 				if XSukunaFx.shrine_action(l):
 					await _sukuna_fx("shrine")
+					started = Engine.get_physics_frames()
+				if XTianqiFukongUltFx.ult_action(logic, l):
+					await _fukong_ult_fx(int(l.skill.get("id", 0)))
 					started = Engine.get_physics_frames()
 				await _wait_frames(ACT_MOTION_FRAMES)
 				if l.user is XActor:
@@ -2747,6 +2777,8 @@ func _play(logs: Array) -> void:
 		_refresh_status()
 	if acting:
 		await _finish_action(started)
+	if _fukong_ult != null and is_instance_valid(_fukong_ult):
+		_fukong_ult.stop()
 	_banner("")
 	_set_active(null)
 	clear_views()
