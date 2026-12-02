@@ -1391,6 +1391,11 @@ def apply_skill_tune(table: dict) -> dict:
                     continue
                 cur = out.setdefault(sec, {}).get(k)
                 out[sec][k] = tune_merge(cur if isinstance(cur, dict) else {}, v)
+        if key == 'T643':  # T643 R1（P2-1）：同 tianqi_skills.gd，叠入 T643 时才清 K-C 17 条待拆，底表留 23 条供回退
+            pend = out.get('rules', {}).get('single_hit_cap_pending')
+            if isinstance(pend, dict):
+                for sid in ('5696', '5703', '5704', '5705', '6027', '10126', '10140', '10142', '10148', '10150', '10173', '10230', '10232', '10233', '10256', '10257', '10639'):
+                    pend.pop(sid, None)
     return out
 
 
@@ -2876,20 +2881,21 @@ def single_hit_cap_rules(rework: dict, balance: dict = None) -> list:
         return res
 
     merged = apply_skill_tune(rework) if rework.get('tune') else rework
+    live_pending = merged.get('rules', {}).get('single_hit_cap_pending', {})
     over_merged = _scan_over(merged, {WEAK, STRONG, SUPER})
     over_base = _scan_over(rework, {WEAK, STRONG} - incl_set) if rework.get('tune') else []
     seen_over = set()
     for tag, rows in (('', over_base), ('tune 覆盖后：' if rework.get('tune') else '', over_merged)):
         for sid, name, tier, eff, paper, is_incl in rows:
             seen_over.add(sid)
-            if sid not in pending:
+            if sid not in live_pending:
                 if is_incl:
                     bad.append('%sskills/%s %s（%s）单段有效系数 %.2f（含档 %.2f）超过上限 %s（游戏表 %.2f），要拆段（合计不变），或登记进 rules.single_hit_cap_pending 写理由'
                                % (tag, sid, name, tier, eff, paper, cap[tier], cap[tier] / mults[tier]))
                 else:
                     bad.append('%sskills/%s %s（%s）单段有效系数 %.2f 超过上限 %s，要拆段（合计不变），或登记进 rules.single_hit_cap_pending 写理由'
                                % (tag, sid, name, tier, eff, cap[tier]))
-    for sid in pending:
+    for sid in live_pending:
         if sid not in seen_over:
             bad.append('rules.single_hit_cap_pending 里的 %s 已经不超上限，把它从待拆名单里删掉' % sid)
     return bad

@@ -730,10 +730,9 @@ func _hit_cap_t641() -> void:
 	var mira_base := 0.0
 	for k in d_mira.get("stats", {"atk": 1}):
 		mira_base += float(d_mira.stats[k]) * float(mira.param(XTianqiSkills.STATS.find(str(k))))
+	var mira_pend_cap := XTianqiBase.single_hit_cap(mira, 10140)
 	var pend_dict: Dictionary = rules.get("single_hit_cap_pending", {})
 	var keep_10140 = pend_dict.get("10140")
-	pend_dict["10140"] = "T641测试临时登记"  # T643 已清 10140 pending，临时挂上验 pending 放行至 11.0
-	var mira_pend_cap := XTianqiBase.single_hit_cap(mira, 10140)
 	pend_dict.erase("10140")
 	var mira_got := XTianqiSkills.formula(mira, foe, sk_mira)
 	if keep_10140 != null:

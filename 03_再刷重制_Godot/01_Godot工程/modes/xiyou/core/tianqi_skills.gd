@@ -92,6 +92,11 @@ static func data() -> Dictionary:
 						continue
 					var cur = _data.get(sec, {}).get(k)
 					_data[sec][k] = tune_merge(cur if cur is Dictionary else {}, tune[sec][k])
+			if key == "T643":  # T643 R1（P2-1）：只在 TUNE_T643 开着时清 K-C 17 条待拆；关掉保留底表 23 条供完整回退至 T644
+				var pend = _data.get("rules", {}).get("single_hit_cap_pending")
+				if pend is Dictionary:
+					for sid in ["5696", "5703", "5704", "5705", "6027", "10126", "10140", "10142", "10148", "10150", "10173", "10230", "10232", "10233", "10256", "10257", "10639"]:
+						pend.erase(sid)
 		_skills = {}
 		for k in _data.get("skills", {}):
 			_skills[int(k)] = _data.skills[k]

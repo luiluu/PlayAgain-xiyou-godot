@@ -337,6 +337,13 @@ func _test_garou_growth_and_two_actions() -> void:
 
 ## 六、TUNE_T643 回退至 T644 与西游档零改动
 func _test_rollback_and_xiyou() -> void:
+	const T643_CLEARED_PENDING := [5696, 5703, 5704, 5705, 6027, 10126, 10140, 10142, 10148, 10150, 10173, 10230, 10232, 10233, 10256, 10257, 10639]
+	var st_on := _setup(152)
+	var lg_on: XBattleLogic = st_on[1]
+	var xu_on: XActor = st_on[2]
+	var on_caps_bad := T643_CLEARED_PENDING.filter(func(sid): return not is_equal_approx(XTianqiBase.single_hit_cap(xu_on, sid), 4.4))
+	lg_on.end_battle(0)
+
 	XTianqiBase.TUNE_T643 = false
 	XTianqiSkills.reload_table()
 	var st := _setup(152)
@@ -346,9 +353,11 @@ func _test_rollback_and_xiyou() -> void:
 	var r9995_off := _ratio(xu, e, 9995)
 	var d10218_off: Dictionary = XTianqiSkills.spec(10218).damage.stats
 	var any_sub_off := SUB_SKILLS.any(func(sid): return XTianqiSkills.spec(sid).get("damage", {}).has("sub_coef"))
+	var off_caps_bad := T643_CLEARED_PENDING.filter(func(sid): return not is_equal_approx(XTianqiBase.single_hit_cap(xu, sid), 11.0))
 	_check("rollback_to_t644", is_equal_approx(r9995_off, 0.75) and is_equal_approx(float(d10218_off.get("atk", 0.0)), 3.0)
-		and is_equal_approx(float(d10218_off.get("mhp", 0.0)), 0.01) and not any_sub_off,
-		[r9995_off, d10218_off, any_sub_off])
+		and is_equal_approx(float(d10218_off.get("mhp", 0.0)), 0.01) and not any_sub_off
+		and on_caps_bad.is_empty() and off_caps_bad.is_empty(),
+		[r9995_off, d10218_off, any_sub_off, on_caps_bad, off_caps_bad])
 	lg.end_battle(0)
 
 	XTianqiBase.TUNE_T643 = true

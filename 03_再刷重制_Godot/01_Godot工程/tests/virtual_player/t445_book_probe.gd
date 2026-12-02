@@ -117,6 +117,7 @@ var weak_tail := false  # T580 对照：--weak-tail 开根（root_begin）并收
 var module_prime := true  # T580（协调 11-27 选 A）：强制量条件全中时把模块收尾的触发状态按实战上限摆满（_prime_module）；--no-module-prime 关（对照用，分出摆状态带来的主招增量）
 const MODULE_SUSPECT_X := 10.0  # T580 保险（协调 11-27）：模块段单段超过被量主招单段 10 倍的单列 tail_suspect，不计入
 var bind_probe := true  # T502：炼狱/证道下对 176 屠苏（2 人化武）、177 璇（4 人列星＋2 人自律同调监控）启用编组探针；--no-bind-probe 回退单人对照
+var mira_sovereignty := false  # T643 R1（验收 12）：--mira-sovereignty 给米拉木桩预挂 2593 物防崩解＋2594 魔防崩解＋敏捷下降，实测满终焉王权（+15%）口径；默认关
 
 
 func _is_d271_build() -> bool:
@@ -159,6 +160,8 @@ func _ready() -> void:
 		elif arg == "--no-t643":  # T643：关掉 K-C 13 人落表覆盖层（改前对照）
 			XTianqiBase.TUNE_T643 = false
 			XTianqiSkills.reload_table()
+		elif arg == "--mira-sovereignty":  # T643 R1（验收 12）：米拉满终焉王权三减益实测口径
+			mira_sovereignty = true
 	if book_build not in ["normal", "empty", "balanced", "extreme", LIANYU, ZHENGDAO]:
 		push_error("未知量数配法：" + book_build)
 		get_tree().quit(2)
@@ -592,6 +595,16 @@ func _sample_lianyu(snapshot: Dictionary, id: int, sk: Dictionary, sample_seed: 
 			_prime(logic, a, e, sk)
 			if XMira.own(a) and int(sk.get("id", 0)) >= 10148 and int(sk.get("id", 0)) <= 10152 and not a.state_ids.has(2592):
 				a.add_state(2592)  # 米拉黑龙技要黑龙形态（XMira：重制以状态 2592 代替）
+			if mira_sovereignty and XMira.own(a):  # T643 R1（验收 12）：挂 2593 物防崩解、2594 魔防崩解与敏捷降低（终焉王权 3 种减益 +15%）
+				if not e.state_ids.has(XMira.DEBUFF_PDEF):
+					e.add_state(XMira.DEBUFF_PDEF)
+				if not e.state_ids.has(XMira.DEBUFF_MDEF):
+					e.add_state(XMira.DEBUFF_MDEF)
+				if e.buffs.size() > XMira.DEBUFF_AGI_PARAM:
+					e.buffs[XMira.DEBUFF_AGI_PARAM] = -1
+				if e.buff_turns.size() > XMira.DEBUFF_AGI_PARAM:
+					e.buff_turns[XMira.DEBUFF_AGI_PARAM] = 3
+				e.param_mark_dirty()
 			if XSukuna.own(a) and XSukuna.PRIMARY.has(int(sk.get("id", 0))):
 				XSukuna._layers(logic, e, 3)
 			var pr = XTianqiSkills.spec(int(sk.get("id", 0))).get("prep")
