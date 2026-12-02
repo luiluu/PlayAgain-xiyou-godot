@@ -71,6 +71,8 @@ func _run() -> void:
 	XTianqi.JOIN_GIFTS = false
 	XMessageBox.auto = true
 	seed(20261201)
+	var t643_was := XTianqiBase.TUNE_T643
+	XTianqiBase.TUNE_T643 = false  # T643（D305）：K-C 落表层叠在 T644 之上，本专项只测 T644 层，T643 由 xiyou_tianqi_t643 管
 	XTianqiSkills.reload_table()
 	_h = T541.new()
 	_check("default_on", XTianqiBase.TUNE_T644 and XTianqiSkills.cards_flag())
@@ -269,6 +271,8 @@ func _run() -> void:
 	_check("xiyou_unchanged", str(x9.get("meta", {}).get("Cooldown", "")).strip_edges() != "6" and not xs.get("meta", {}).has("Cooldown")
 		and str(xh.get("meta", {}).get("Warmup", "")).strip_edges() == "2" and not XTianqiSkills.attack1_applies(XDB.rec("Skills", 1), s3.actor(XU)),
 		[x9.get("meta", {}).get("Cooldown"), xs.get("meta", {}).get("Cooldown"), xh.get("meta", {}).get("Warmup")])
+	XTianqiBase.TUNE_T643 = t643_was
+	XTianqiSkills.reload_table()
 	XState.current = null
 	_h.free()
 

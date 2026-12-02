@@ -293,6 +293,8 @@ func _tune_d189() -> void:
 	XTianqiBase.TUNE_D287 = false  # T496/T502/T528：D287 叠在 D189/D200/D198 之上，本段只看 D189/D200/D198 各自层，D287 层由 xiyou_tianqi_skills p7_d287_table 管
 	var t644_was := XTianqiBase.TUNE_T644
 	XTianqiBase.TUNE_T644 = false  # T644：K-D 改型层叠在 D287 之后（9934、10151、10218、9995），本段同样只看下面几层，T644 层由 xiyou_tianqi_t644 管
+	var t643_was := XTianqiBase.TUNE_T643
+	XTianqiBase.TUNE_T643 = false  # T643：K-C 13 人落表层叠在 T644 之后，本段只看下面几层，T643 层由 xiyou_tianqi_t643 管
 	XTianqiSkills.reload_table()
 	var on_coef := float(XTianqiSkills.spec(10727).damage.coef)
 	var on_hp := float(XTianqiSkills.spec(7057).damage.stats.mhp)
@@ -371,6 +373,7 @@ func _tune_d189() -> void:
 	XTianqiBase.TUNE_D209 = d209_was
 	XTianqiBase.TUNE_D287 = d287_was
 	XTianqiBase.TUNE_T644 = t644_was
+	XTianqiBase.TUNE_T643 = t643_was
 	XTianqiSkills.reload_table()
 
 ## 开着但是西游档：全走关着
@@ -625,6 +628,8 @@ func _hit_cap() -> void:
 ## 3) 带 skills 过滤的角色行 conds（米拉鳞甲护身、钟离岩者）仍计入单段 eff 并受上限约束；
 ## 4) 弱者、强者全部伤害招逐位不变（精确 ==）。
 func _hit_cap_t641() -> void:
+	var t643_was := XTianqiBase.TUNE_T643
+	XTianqiBase.TUNE_T643 = false  # T643 已把渡鸦／流萤／三笠伤池压到 ≤1.3 且调低 10122／10140；本段隔离 T643 验 T641 解耦回归
 	XTianqiBase.PHASE4 = true
 	XTianqiBase.CAP_SUPER_INCL_TIER = true
 	XTianqiSkills.CAP_DECOUPLE_POOL = true
@@ -725,9 +730,10 @@ func _hit_cap_t641() -> void:
 	var mira_base := 0.0
 	for k in d_mira.get("stats", {"atk": 1}):
 		mira_base += float(d_mira.stats[k]) * float(mira.param(XTianqiSkills.STATS.find(str(k))))
-	var mira_pend_cap := XTianqiBase.single_hit_cap(mira, 10140)
 	var pend_dict: Dictionary = rules.get("single_hit_cap_pending", {})
 	var keep_10140 = pend_dict.get("10140")
+	pend_dict["10140"] = "T641测试临时登记"  # T643 已清 10140 pending，临时挂上验 pending 放行至 11.0
+	var mira_pend_cap := XTianqiBase.single_hit_cap(mira, 10140)
 	pend_dict.erase("10140")
 	var mira_got := XTianqiSkills.formula(mira, foe, sk_mira)
 	if keep_10140 != null:
@@ -787,6 +793,8 @@ func _hit_cap_t641() -> void:
 		if v_new != v_old:
 			ws_diff.append([aid, int(sid_s), v_new, v_old])
 	_check("t641.weak_strong_bitwise_same", ws_checked >= 20 and ws_diff.is_empty(), [ws_checked, ws_diff])
+	XTianqiBase.TUNE_T643 = t643_was
+	XTianqiSkills.reload_table()
 	XTianqiBase.PHASE4 = false
 
 

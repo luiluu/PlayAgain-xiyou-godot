@@ -28,7 +28,23 @@ func _run() -> void:
 	XTianqiSkills.reload_table()
 	XGojo.unlock_override = 0
 	_check("defaults", XTianqiSkills.MAIN_SUB and XTianqiBase.PHASE4)
-	_check("live_table_no_sub", XTianqiSkills.data().skills.values().all(func(v): return not (v is Dictionary and v.get("damage", {}) is Dictionary and v.get("damage", {}).has("sub_coef"))))
+	# T643：现表已按 K-C 写入全体招 sub_coef；检现表所有 sub_coef 合法，且关 TUNE_T643 后 T643 12 招无 sub_coef
+	var bad_sub := []
+	for sid in XTianqiSkills.data().skills:
+		var sp = XTianqiSkills.data().skills[sid]
+		var dm = sp.get("damage", {}) if sp is Dictionary else {}
+		if dm is Dictionary and dm.has("sub_coef"):
+			var sc := float(dm.sub_coef)
+			var c := float(dm.get("coef", 0.0))
+			if not (sc > 0.0 and sc < c and int(XDB.rec("Skills", int(sid)).get("scope", 0)) == 2):
+				bad_sub.append([sid, c, sc])
+	var t643_was := XTianqiBase.TUNE_T643
+	XTianqiBase.TUNE_T643 = false
+	XTianqiSkills.reload_table()
+	var t643_off_sub := [5696, 5703, 5704, 5705, 5710, 6028, 10126, 10143, 10150, 10151, 10261, 10623].filter(func(i): return XTianqiSkills.spec(i).get("damage", {}).has("sub_coef"))
+	XTianqiBase.TUNE_T643 = t643_was
+	XTianqiSkills.reload_table()
+	_check("live_table_sub_valid", bad_sub.is_empty() and t643_off_sub.is_empty(), [bad_sub, t643_off_sub])
 	_formula()
 	_pick()
 	_action()

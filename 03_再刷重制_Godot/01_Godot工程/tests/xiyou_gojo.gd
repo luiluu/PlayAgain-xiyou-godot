@@ -121,7 +121,7 @@ func _data() -> void:
 	var blue := XDB.rec("Skills", XGojo.BLUE)
 	_check("blue_cost_pct", is_equal_approx(float(XBattleLogic.note_costs(blue).get("mpCostPer", 0.0)), 0.1), XBattleLogic.note_costs(blue))
 	_check("max_cooldown", str(XDB.rec("Skills", XGojo.RED_MAX).meta.get("Cooldown", "")).strip_edges() == "3" and str(XDB.rec("Skills", XGojo.DOMAIN).meta.get("Cooldown", "")).strip_edges() == "6")
-	_check("strongest_tag", str(XDB.rec("Skills", XGojo.STRONGEST).meta.get("passiveHarmRi", "")) == "10")
+	_check("strongest_tag", str(XDB.rec("Skills", XGojo.STRONGEST).meta.get("passiveHarmRi", "")) == ("15" if XTianqiBase.TUNE_T643 else "10"))  # T643（D305）：10→15 保第 7 名梯距
 
 
 func _marks() -> void:
@@ -181,7 +181,7 @@ func _purple() -> void:
 	XGojo.temp(a).red = 3
 	XGojo.temp(a).last = "blue"
 	XGojo.begin(lg, a, p_in)
-	_check("purple_in_1", is_equal_approx(XGojo.formula(a, b, p_in), a.mat * 2.0))  # T191 1.8 取整成 2
+	_check("purple_in_1", is_equal_approx(XGojo.formula(a, b, p_in), a.mat * (1.0 if XTianqiBase.TUNE_T643 else 2.0)))  # T191 1.8 取整成 2；T643 10640 拆 2 段每段 1（合计仍 2）
 	XGojo.cast = {}
 	var red := XDB.rec("Skills", XGojo.RED)
 	_check("red_table_coef", is_equal_approx(XTianqiSkills.formula(a, b, red), a.mat * 4.0))  # T191（D200）卡上 3.6 取整成 4
@@ -326,8 +326,10 @@ func _purple_segments() -> void:
 	# 回退：TUNE_D209 关掉＋reload_table → 1 段、3 对 ×11；再开回 4 段
 	var d209 := XTianqiBase.TUNE_D209
 	var d287 := XTianqiBase.TUNE_D287
+	var t643 := XTianqiBase.TUNE_T643
 	XTianqiBase.TUNE_D209 = false
 	XTianqiBase.TUNE_D287 = false  # T496：D287 叠在 D209 后，回退要一起关
+	XTianqiBase.TUNE_T643 = false  # T643：叠在 D287 后，回退要一起关
 	XTianqiSkills.reload_table()
 	var off := XDB.rec("Skills", XGojo.PURPLE_OUT)
 	var sp_off := XTianqiSkills.spec(XGojo.PURPLE_OUT)
@@ -335,6 +337,7 @@ func _purple_segments() -> void:
 		[fx.call(off), off.get("yepEffects"), sp_off.get("gojo_hits"), sp_off.get("gojo_pairs")])
 	XTianqiBase.TUNE_D209 = d209
 	XTianqiBase.TUNE_D287 = d287
+	XTianqiBase.TUNE_T643 = t643
 	XTianqiSkills.reload_table()
 	var back := XDB.rec("Skills", XGojo.PURPLE_OUT)
 	_check("purple_d209_back_seg4", fx.call(back) == (4 if d209 else 1), fx.call(back))

@@ -1097,7 +1097,7 @@ func _p7() -> void:
 	_check("p7_yomi_hits", XYomiJingliu.repeats(yq, 10171) == 2 + n and XYomiJingliu.repeats(yq, 10174) == 6 + n and n <= 2, n)
 	# 甚尔：暴君按等级的暴击去掉；武器库追击换标准系数
 	var tj: XActor = s.actor(171)
-	_check("p7_toji", is_equal_approx(XToji.xparam(tj, 2, 0.0), 0.0) and is_equal_approx(float(XTianqiSkills.spec(10220).damage.coef), 0.75) and not str(XDB.rec("Skills", 10220).damage.formula).contains("CodexToji"))
+	_check("p7_toji", is_equal_approx(XToji.xparam(tj, 2, 0.0), 0.0) and is_equal_approx(float(XTianqiSkills.spec(10220).damage.coef), 0.4 if XTianqiBase.TUNE_T643 else 0.75) and not str(XDB.rec("Skills", 10220).damage.formula).contains("CodexToji"))
 	# 宿傩：终式不再是真实伤害
 	_check("p7_sukuna_true", not XSukuna.true_hit(s.actor(172), XDB.rec("Skills", 10229).merged({"id": 10234}, true)))
 	# 饿狼：战斗进化最多 10 层（卡关 3）；四臂、星空不再固定行动 2 次
@@ -1131,15 +1131,17 @@ func _p7() -> void:
 	for op in XLiuying.tq_ops(XDB.rec("Skills", 10622), ly, _enemy(lg)):
 		if str(op.field) == "finalMultiplier":
 			tq_m = float(op.value)
-	_check("p7_liuying_total_card", is_equal_approx(tq_per, 5.0 if XTianqiBase.TUNE_D287 else 6.0) and is_equal_approx(tq_m * tq_per * 5.0, tq_per), [tq_per, tq_m])
+	_check("p7_liuying_total_card", is_equal_approx(tq_per, 3.0 if XTianqiBase.TUNE_T643 else (5.0 if XTianqiBase.TUNE_D287 else 6.0)) and is_equal_approx(tq_m * tq_per * 5.0, tq_per), [tq_per, tq_m])
 	_check("p7_sukuna_terminal_card", is_equal_approx(XSukuna.tq_terminal_coef(10234), 9.0) and is_equal_approx(XSukuna.tq_terminal_coef(10235), 11.0)
 		and str(XTianqiSkills.spec(10245).get("desc", [""])[0]).contains("10.8") == false, [XSukuna.tq_terminal_coef(10234), XSukuna.tq_terminal_coef(10235), XTianqiSkills.spec(10245).get("desc")])
 	# 【cc·T204】D208：终式按段打（10245 terminal_hits 空间斩 4、5，次元斩 5、6，合计同原 9／11；整数、×诅咒之王 1.3 后每段 ≤ 单段上限 11、最后一段最大）；
 	# D209（T204＋T209）再改成空间斩 5、6、7，次元斩 6、7、8（每段×1.3 最大 10.4）；
 	# 二十指宿傩打看破三层的目标：解转次元斩、三段跳数，每段 finalMultiplier＝段倍率÷解卡上 4；TUNE_D209 关掉照 D208 两段，再关 TUNE_D208 照一段 9／11
-	# T496：下面这段查 D208／D209 两层自己的数，先关 D287（三段收拢覆盖层），查完再开、另查 p7_d287_table
+	# T496：下面这段查 D208／D209 两层自己的数，先关 D287（三段收拢覆盖层）与 T643，查完再开、另查 p7_d287_table
 	var d287_on := XTianqiBase.TUNE_D287
+	var t643_on := XTianqiBase.TUNE_T643
 	XTianqiBase.TUNE_D287 = false
+	XTianqiBase.TUNE_T643 = false
 	XTianqiSkills.reload_table()
 	var h34 := XSukuna.tq_terminal_hits(10234)
 	var h35 := XSukuna.tq_terminal_hits(10235)
@@ -1253,6 +1255,7 @@ func _p7() -> void:
 		and int(off287[0]) == 5 and off287[1] == [6.0, 7.0, 8.0] and is_equal_approx(off287[3], 0.93) and is_equal_approx(off287[4], 6.0)
 		and int(off287[5]) == 10 and int(off287[6]) == 1 and is_equal_approx(float(off287[7]), 10.0)), [d287_int, on287, off287])
 	# 【小A·T502 R2】修小o 核 P1-1（贯日按实际段数封顶）＋P2-1/P2-2（贯日／棱光卡面 XHelpCard.content 实测）
+	XTianqiBase.TUNE_T643 = t643_on
 	var p4_was := XTianqiBase.PHASE4
 	XTianqiBase.PHASE4 = true
 	XTianqiSkills.reload_table()
