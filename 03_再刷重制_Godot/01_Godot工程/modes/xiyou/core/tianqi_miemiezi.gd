@@ -137,10 +137,10 @@ static var _cast := {}             # 本次主动施放帧：{user, id, hits: Ar
 static var _derived := {}          # 派生结算参数：{coef, ignore, kind}
 static var _in_derived := false
 static var _pending := []          # 待结算的派生：[{kind, user, target}]
-static var _logic_ref: WeakRef = null  # 本场战斗弱引用（防强引用 XBattleLogic 阻止 swap_hold 释放）
+static var _logic_ref: WeakRef = null  # 本场战斗（开战记、战末清）；合并 T650 时改弱引用：没走 end_battle 的战斗对象也能释放（swap_view p3_2，参照 XTianqiBrand._holds）
 
 
-static func _live_logic():
+static func _cur_logic():
 	return _logic_ref.get_ref() if _logic_ref != null else null
 
 
@@ -510,9 +510,9 @@ static func damage_ops(item: Dictionary, a, b) -> Array:
 		cdmg += BLACK_CDMG if n >= SPIKE_MAX else WHITE_CDMG * float(n)
 	if id == MM_KING_CHARGE or (id == MM_BRUTAL_CHARGE and bool(_cast.get("black", false))):
 		cdmg += CHARGE_CDMG
-	var live_lg = _live_logic()
-	if knows(a, MM_KING_BERSERK) and live_lg != null:
-		cdmg += BERSERK_CDMG * float(mini(BERSERK_CAP, field_lacer_total(live_lg)))
+	var cur_logic = _cur_logic()
+	if knows(a, MM_KING_BERSERK) and cur_logic != null:
+		cdmg += BERSERK_CDMG * float(mini(BERSERK_CAP, field_lacer_total(cur_logic)))
 	if cdmg > 0.0:
 		ops.append({"op": "add", "field": "criticalAdd", "value": cdmg})
 	# 无视防御（合计封顶 50%）
@@ -771,7 +771,7 @@ static func _note_kill(u) -> void:
 	if not own(u):
 		return
 	var d := temp(u)
-	var logic = _live_logic()
+	var logic = _cur_logic()
 	if logic == null:
 		return
 	if int(d.frenzy_turn) == int(logic.turn):

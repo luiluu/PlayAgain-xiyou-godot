@@ -82,8 +82,8 @@ static func data() -> Dictionary:
 			return {}
 		XTextFix.expand_actor_refs(parsed)  # T568：{角色号} → actor_names.json 的名字；只在首次读表时做一次
 		_data = parsed
-		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643"]:  # T191：D200 叠在 D189 之后；T192：D198；T204：D208、D209；T496：D287；T644：K-D 四处改型；T643：K-C 13 人落表，各自开关
-			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644, "T643": XTianqiBase.TUNE_T643}[key]:
+		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645"]:  # T191：D200 叠在 D189 之后；T192：D198；T204：D208、D209；T496：D287；T644：K-D 四处改型；T643：K-C 13 人落表；T645：K-E 辅助出伤档，各自开关
+			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644, "T643": XTianqiBase.TUNE_T643, "T645": XTianqiBase.TUNE_T645}[key]:
 				continue
 			var tune: Dictionary = _data.get("tune", {}).get(key, {})
 			for sec in ["skills", "actors", "gear"]:  # gear：T209＋D213 改百谷生卡面
@@ -92,6 +92,9 @@ static func data() -> Dictionary:
 						continue
 					var cur = _data.get(sec, {}).get(k)
 					_data[sec][k] = tune_merge(cur if cur is Dictionary else {}, tune[sec][k])
+					if key == "T645" and sec == "skills":
+						# 已按辅助档拆好的招退出 T641 临时上限。覆盖关闭时保留底表待拆项。
+						_data.get("rules", {}).get("single_hit_cap_pending", {}).erase(k)
 			if key == "T643":  # T643 R1（P2-1）：只在 TUNE_T643 开着时清 K-C 17 条待拆；关掉保留底表 23 条供完整回退至 T644
 				var pend = _data.get("rules", {}).get("single_hit_cap_pending")
 				if pend is Dictionary:

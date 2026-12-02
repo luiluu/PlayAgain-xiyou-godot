@@ -1847,11 +1847,12 @@ class SingleHitCapT641Tests(unittest.TestCase):
         self.assertAlmostEqual(chk.single_hit_effective(self.merged, '5670', r5670), expected_5670, places=6)
 
     def test_super_cap_blocks_unregistered_and_stale_pending(self):
-        # 删掉一条超 4.4 的待拆登记（T643 已清 K-C 10126，取留存 K-E 10315）→ 必须拦
+        # 删掉一条超 4.4 的待拆登记（现表 T643+T645 已清空 23 条待拆；关掉 T643 层复原 10126 超限后删其登记）→ 必须拦
         t1 = copy.deepcopy(self.raw)
-        t1['rules']['single_hit_cap_pending'].pop('10315')
+        t1['tune'].pop('T643', None)
+        t1['rules']['single_hit_cap_pending'].pop('10126')
         bad1 = chk.single_hit_cap_rules(t1, self.bal)
-        self.assertTrue(any('10315' in x and '含档' in x for x in bad1), bad1)
+        self.assertTrue(any('10126' in x and '含档' in x for x in bad1), bad1)
         # 新增一条未登记的超强者技能 coef=5（含档 12.5 > 11）→ 必须拦
         t2 = copy.deepcopy(self.raw)
         t2['skills']['999991'] = {'actor': 167, 'name': '测试超限招', 'kind': '常规', 'damage': {'coef': 5, 'stats': {'atk': 1}}}

@@ -45,6 +45,10 @@ func _run() -> void:
 	XTianqiBase.TUNE_T643 = t643_was
 	XTianqiSkills.reload_table()
 	_check("live_table_sub_valid", bad_sub.is_empty() and t643_off_sub.is_empty(), [bad_sub, t643_off_sub])
+	var zhongli_pairs := [5670, 5673].map(func(sid):
+		var damage: Dictionary = XTianqiSkills.spec(sid).get("damage", {})
+		return [float(damage.get("coef", 0)), float(damage.get("sub_coef", 0))])
+	_check("live_table_zhongli_main_sub", zhongli_pairs == [[2.0, 1.0], [2.0, 1.0]], zhongli_pairs)
 	_formula()
 	_pick()
 	_action()

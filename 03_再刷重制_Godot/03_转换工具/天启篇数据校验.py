@@ -1362,7 +1362,7 @@ def _attack1_shape(aid, a1) -> list:
     return bad
 
 
-TUNE_KEYS = ('D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T643')  # 同 XTianqiSkills.data()：按这个顺序叠（T192 加 D198；T204 加 D208、D209；T496 加 D287；T644 加 K-D 改型；T643 加 K-C 13 人落表）
+TUNE_KEYS = ('D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T643', 'T645')  # 同 XTianqiSkills.data()：按这个顺序叠（T192 加 D198；T204 加 D208、D209；T496 加 D287；T644 加 K-D 改型；T643 加 K-C 13 人落表；T645 加 K-E 辅助出伤档）
 
 
 def tune_merge(base: dict, patch: dict) -> dict:
@@ -1391,6 +1391,10 @@ def apply_skill_tune(table: dict) -> dict:
                     continue
                 cur = out.setdefault(sec, {}).get(k)
                 out[sec][k] = tune_merge(cur if isinstance(cur, dict) else {}, v)
+                if key == 'T645' and sec == 'skills':
+                    pending = out.get('rules', {}).get('single_hit_cap_pending', {})
+                    if isinstance(pending, dict):
+                        pending.pop(k, None)
         if key == 'T643':  # T643 R1（P2-1）：同 tianqi_skills.gd，叠入 T643 时才清 K-C 17 条待拆，底表留 23 条供回退
             pend = out.get('rules', {}).get('single_hit_cap_pending')
             if isinstance(pend, dict):
@@ -2881,6 +2885,7 @@ def single_hit_cap_rules(rework: dict, balance: dict = None) -> list:
         return res
 
     merged = apply_skill_tune(rework) if rework.get('tune') else rework
+    # T643/T645：覆盖层解析后，已完成重标的招式退出临时上限。
     live_pending = merged.get('rules', {}).get('single_hit_cap_pending', {})
     over_merged = _scan_over(merged, {WEAK, STRONG, SUPER})
     over_base = _scan_over(rework, {WEAK, STRONG} - incl_set) if rework.get('tune') else []

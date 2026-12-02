@@ -337,7 +337,12 @@ func _test_3_t527_outliers() -> void:
 	_new_tianqi_state([107, 167, 171, 175])
 	var d167: Dictionary = XTianqiSkills.spec(10125).damage.stats
 	var d171: Dictionary = XTianqiSkills.spec(10218).damage.stats
+	var t645_was := XTianqiBase.TUNE_T645
+	XTianqiBase.TUNE_T645 = false  # 仍核 T528 当时天星·陨的 6% 生命上限权重
+	XTianqiSkills.reload_table()
 	var d107: Dictionary = XTianqiSkills.spec(5673).damage.stats
+	XTianqiBase.TUNE_T645 = t645_was
+	XTianqiSkills.reload_table()
 	var f175 := XGuyu.tq_pct("finish_pct", 100.0)
 	var desc175 := " ".join(XTianqiSkills.spec(10292).get("desc", []))
 	var ok167 := (is_equal_approx(float(d167.get("mat", 0.0)), 0.80) if XTianqiBase.TUNE_T643 else is_equal_approx(float(d167.get("mat", 0.0)), 0.85)) and is_equal_approx(float(d167.get("mhp", 0.0)), 0.01)

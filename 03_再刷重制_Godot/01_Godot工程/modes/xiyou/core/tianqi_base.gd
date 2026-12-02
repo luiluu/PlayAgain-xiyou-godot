@@ -58,6 +58,8 @@ static var TUNE_T644 := true
 ## T643（T628 v1.1 K-C，Kyo 12-01 事项 125 全按推荐，第 9 件选 A）：13 名输出型超强者（渡鸦、米拉、拳一、饿狼、宿傩、五条悟、徐凤年、奈叶、三笠、甚尔、狂刀、黄泉、流萤）
 ## 新口径落表＋全体招主副分算（sub_coef）＋渡鸦／三笠／流萤伤池压至 ≤×1.3；false＋XTianqiSkills.reload_table() 回退至 T644
 static var TUNE_T643 := true
+## T645（D304 K-E）：辅助出伤档。关后 reload_table() 回到 D287 的辅助招和单段待拆名单。
+static var TUNE_T645 := true
 ## T228（协调 11-19 定 A）：状态备注 <G_ShuXing> 写死的八项加减换成「持有者自身该项的整数百分比」（abs_rescale.json 的 state_shuxing 行）。
 ## 只在总开关开着时生效；false＝照原数加减（回退）。原版量级的 ±500～±30000 在期四本体（81 级攻击约 3766，原量级主攻中位 1854）上的分量对不上
 static var ABS_SHUXING := true

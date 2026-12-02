@@ -479,6 +479,10 @@ static func _pick_one(list: Array, used: Dictionary, rng: RandomNumberGenerator)
 # ---- 2. 状态、严格 req_level 装备、神器成长构造 ----
 
 func _build_state(tpl: String, diff: String, tinfo: Dictionary, f: int, lv: int, ln: String, sd: int) -> Dictionary:
+	return _build_d271_state(tpl, diff, tinfo, f, lv, ln, sd, {})
+
+
+func _build_d271_state(tpl: String, diff: String, tinfo: Dictionary, f: int, lv: int, ln: String, sd: int, helper_roll: Dictionary) -> Dictionary:
 	var ids: Array = tinfo.field.duplicate()
 	var helper_id := int(tinfo.helper)
 	var all_ids := ids + [helper_id]
@@ -508,6 +512,12 @@ func _build_state(tpl: String, diff: String, tinfo: Dictionary, f: int, lv: int,
 	for idx in all_ids.size():
 		var aid := int(all_ids[idx])
 		var is_helper := idx == 4
+		# T645：替换第 4 人后，助力位仍沿用基准队的随机流位置和配装。
+		if is_helper and tinfo.has("t645_capture_helper"):
+			tinfo.t645_capture_helper = {"rng": rng.state, "qstream": qstream.snapshot()}
+		elif is_helper and not helper_roll.is_empty():
+			rng.state = int(helper_roll.rng)
+			qstream = XRandomStream.restore(helper_roll.qstream)
 		var role := str(tinfo.roles[idx]) if not is_helper else TB.role_of(aid)
 		if role == "" or role == "均衡":
 			role = "输出"
@@ -1143,6 +1153,10 @@ static func _learn_secrets_cached(a: XActor, ratio: float) -> void:
 # ---- 3. 战斗执行 ----
 
 func _fight_floor(s: XState, f: int, ln: String, sd: int) -> Dictionary:
+	return _fight_d271_floor(s, f, ln, sd, VPLogic.new())
+
+
+func _fight_d271_floor(s: XState, f: int, ln: String, sd: int, logic: XBattleLogic) -> Dictionary:
 	XState._become_current(s)
 	seed(sd + 55555)
 	var troop := 0
@@ -1163,7 +1177,6 @@ func _fight_floor(s: XState, f: int, ln: String, sd: int) -> Dictionary:
 			return {"error": "prepare body 失败: " + ln, "won": false, "turns": 0, "deaths": 4, "falls_total": 0}
 		troop = int(XTianqiLine.data(ln).shell_troop)
 
-	var logic := VPLogic.new()
 	logic.setup(troop, s, XBattleRandom.create(str(s.random_master)))
 	logic.auto = true
 	logic.end_turn_audit = hp_audit  # T538：四栏逐只记账（默认关）
@@ -1171,9 +1184,11 @@ func _fight_floor(s: XState, f: int, ln: String, sd: int) -> Dictionary:
 		_drain(logic, logic.troop_events())
 
 	var enemy_hp0 := 0.0
+	var opening_enemies := []
 	for e in logic.enemies:
 		if e.is_alive():
 			enemy_hp0 += float(e.mhp)
+			opening_enemies.append([int(e.enemy_id), float(e.mhp)])
 	var party_hp0 := 0.0
 	for a in logic.actors:
 		party_hp0 += float(a.mhp)
@@ -1224,6 +1239,8 @@ func _fight_floor(s: XState, f: int, ln: String, sd: int) -> Dictionary:
 	logic.end_battle(0 if won else 2)
 	return {
 		"hp_audit": audit,
+		"aborted": logic.aborted,
+		"opening_enemies": opening_enemies,
 		"won": won,
 		"lost": lost,
 		"timeout": timeout,

@@ -7,6 +7,7 @@ extends "res://tests/virtual_player/k_calibrate.gd"
 ## zhengdao：T488，T438 证道 D 模板满配（Lv81、100% 熟练度/烙印、3 槽极品词条、D282 9/7/6 秘籍格、0 抽奖书），与 lianyu 同口径。
 ## --t488-proposal：T488 开关式试改（默认关闭，仅内存覆写，不改正式数据表；供 Kyo 拍板前量数验证）。
 ## --noisy --seed=101/202/303 为随机样本；不带 --noisy 跑确定值。JSON 输出可加 --out=<路径>。
+## T645：--team-contribution [--difficulty=<单档>] [--out=<路径>] 走 T502 编组的 D271 对照；--no-t645 可量覆盖前。
 
 const D271 := preload("res://tests/virtual_player/t438_d271_benchmark.gd")
 const LIANYU := "lianyu"
@@ -125,6 +126,9 @@ func _is_d271_build() -> bool:
 
 
 func _ready() -> void:
+	if OS.get_cmdline_user_args().has("--team-contribution"):
+		add_child(preload("res://tests/virtual_player/t645_team_contribution.gd").new())
+		return
 	# T580（T591 a2ad33fc9）：本探针不经 TestEnv.isolate（k_calibrate 自己建档），本机开着测试模式时技能升满、经验 ×10；这里把测试模式指到测试目录（关）
 	var real_on := XTestMode.enabled()
 	preload("res://tests/xiyou_test_env.gd").isolate_test_mode("user://test_t445_book_probe")
@@ -154,8 +158,12 @@ func _ready() -> void:
 			weak_tail = true
 		elif arg == "--no-bind-probe":
 			bind_probe = false
+		elif arg == "--no-t645":
+			XTianqiBase.TUNE_T645 = false
+			XTianqiSkills.reload_table()
 		elif arg == "--no-d287":  # T496：关掉 D287 收拢覆盖层（改前对照）；k_calibrate 也会读到同一开关
 			XTianqiBase.TUNE_D287 = false
+			XTianqiBase.TUNE_T645 = false  # D287 前的 T502 木桩对照也关掉更新的辅助层
 			XTianqiSkills.reload_table()
 		elif arg == "--no-t643":  # T643：关掉 K-C 13 人落表覆盖层（改前对照）
 			XTianqiBase.TUNE_T643 = false
