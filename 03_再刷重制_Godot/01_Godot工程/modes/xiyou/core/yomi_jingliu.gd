@@ -432,6 +432,16 @@ const STAR_ROWS := [
 	[40, "特效：星魂 V：晦入三台：额外最大生命＋100%"],
 	[45, "特效：星魂 VI：蚀变于娄：强化战技伤害＋100%"]]
 
+## 天启篇（T663）：j_damage_ops 里的星魂 II／III／VI 增伤已被 MODULE_CAP 收口，仅保留 param_base 仍生效的 I／IV／V
+const TQ_STAR_ROWS := [
+	[20, "特效：星魂 I：月犯天关：最大生命＋100%"],
+	[35, "特效：星魂 IV：持秉玄烛：物攻＋100%"],
+	[40, "特效：星魂 V：晦入三台：额外最大生命＋100%"]]
+
+
+static func star_rows() -> Array:
+	return TQ_STAR_ROWS if _tq() and XTianqiSkills.MODULE_CAP else STAR_ROWS
+
 
 ## J.visibleSoulRows＋Sprite_ItemHelp.setItem 包装（原版 541-556）：10194 的卡去掉备注里原有的「特效:星魂」行，
 ## 末尾按全局镜流（$gameActors.actor(170)，不看是谁在翻技能页）已解锁的星魂各加一行（18 号白字，\c[1]）。非 10194 或没有说明行返回 rows 原样。
@@ -441,7 +451,7 @@ static func help_rows(skill: Dictionary, rows: Array) -> Array:
 	# 原版备注里的旧星魂行是半角「特效:星魂」；STAR_ROWS 改成全角后（文字审 18-004）两种都滤掉
 	var out := rows.filter(func(r): var t := XHelpCard.plain(str(r[0])); return not (t.contains("特效:星魂") or t.contains("特效：星魂")))
 	var who = XState.current.actors.get(JINGLIU)
-	for e in STAR_ROWS:
+	for e in star_rows():
 		if soul(who, int(e[0])):
 			out.append(["\\c[1]" + str(e[1]), 18, "rgba(255,255,255,1)", false, 0])
 	return out

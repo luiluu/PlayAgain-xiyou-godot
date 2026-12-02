@@ -594,11 +594,11 @@ static func _dyn2(obj: Dictionary, a) -> Dictionary:
 			out["成长：共鸣倍率"] = "成长：共鸣倍率×" + n2.call(dmg if on and not dragon and lv >= 5 else 1.0) + "；暴击率＋" + pc.call(cr * 100 if on else 0.0)
 	if who == 169 and id >= 10171 and id <= 10174:
 		var seg := XYomiJingliu.repeats(a, id)
-		out["段数："] = "段数：" + str(seg) + "（幸运每6666点＋1段，最多＋6）"
+		out["段数："] = "段数：" + str(seg) + ("（幸运达到物攻一半 +1段、等于物攻 +2段，多的每段算半段）" if XTianqiSkills.cards_on() else "（幸运每6666点＋1段，最多＋6）")
 	if who == 170:  # chars-gaps2：原版 dyn2 who===170（J.visibleSoulRows 取「：」后最后一段）
 		if id == 10194:
 			var souls := []
-			for e in XYomiJingliu.STAR_ROWS:
+			for e in XYomiJingliu.star_rows():
 				if XYomiJingliu.soul(a, int(e[0])):
 					souls.append(str(e[1]).split("：")[-1])
 			out["成长：已解锁星魂"] = "成长：已解锁星魂：" + ("；".join(souls) if not souls.is_empty() else "无")
