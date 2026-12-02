@@ -174,6 +174,7 @@ func _run() -> void:
 	_test_erosion_before_after_and_expire()
 	_test_convert_crit_overflow_and_phoenix()
 	_test_cycle_4_3_exact()
+	_test_before_action_order_and_co_team()
 	_test_xiyou_guard_and_weakref()
 
 	XTianqiPlaceholders.unlock_override = {}
@@ -627,7 +628,94 @@ func _test_cycle_4_3_exact() -> void:
 	logic.end_battle()
 
 
-# ---- 9. 西游档零改动、开关回退、弱引用清理 ----
+# ---- 9. 验收 8：敌方行动前统一入口顺序（先尖刺领域 +1 裂伤 → 裂伤流血 → 焦土／侵蚀；同队残血归咩咩子并触发噬龙狂热·强化） ----
+
+func _hit_index(logs: Array, skill_id: int) -> int:
+	for i in range(logs.size()):
+		var l = logs[i]
+		if l is Dictionary and str(l.get("type", "")) == "hit" and int(l.get("skill", {}).get("id", 0)) == skill_id:
+			return i
+	return -1
+
+
+func _test_before_action_order_and_co_team() -> void:
+	var s := _new_tianqi_state()
+	var fk0 := s.actor(181)
+	var mm0 := s.actor(182)
+	fk0.change_level(65)
+	mm0.change_level(60)
+	XTianqiFukong.set_fukong_route(fk0, "red")
+	XTianqiFukong.set_miemiezi_king(mm0, true)
+	var logic := _make_logic(s, [181, 182], _multi_troop(s))
+	_make_tanky(logic)
+	var fk: XActor = logic.actors[0]
+	var mm: XActor = logic.actors[1]
+	fk.hp = fk.mhp
+	mm.hp = mm.mhp
+	mm.tp = 0.0
+	var e0 = logic.enemies[0]
+	var e1 = logic.enemies[1]
+	# 挂尖刺领域（咩咩子放一次金刚飞刺砸）与龙气焦土（芙空放一次奥义·赤红彗星）
+	logic.turn = 1
+	logic._acted = {}
+	logic.act(mm, XDB.rec("Skills", XTianqiFukong.MM_KING_SPIKE), e1)
+	XTianqiFukong.set_qi(logic, fk, 3)
+	logic.act(fk, XDB.rec("Skills", XTianqiFukong.FK_RED_COMET_ULT), e1)
+	# 清空 e0／e1 已有裂伤，让行动前由尖刺领域从 0→1 挂层，检验「先加层再掉血」
+	XTianqiMiemiezi.set_lacer(logic, e0, 0)
+	XTianqiMiemiezi.set_lacer(logic, e1, 0)
+	check("co_team_both_field_and_scorch_ready", mm.state_ids.has(XTianqiMiemiezi.ST_FIELD)
+		and e0.state_ids.has(XTianqiFukongRed.ST_SCORCH)
+		and e1.state_ids.has(XTianqiFukongRed.ST_SCORCH))
+
+	# 场景 A：1 号怪仅剩 1 点血（焦土这一下本来也会烧死它），连斩在冷却中，咩咩子本回合未触发狂热
+	_advance_turn(logic, 2)
+	e0.hp = 1.0
+	mm.tp = 0.0
+	mm.cooldowns[XTianqiFukong.MM_KING_SLASH] = 3.0
+	var e1_hp_before := float(e1.hp)
+	var logs_a := logic.act(e0, _dummy_enemy_skill(), fk)
+	var bleed_hits_a := _hits_in(logs_a, XTianqiMiemiezi.SK_BLEED)
+	var scorch_hits_a := _hits_in(logs_a, XTianqiFukongRed.SK_SCORCH_TICK)
+	check("co_team_low_hp_killed_by_miemiezi_bleed_not_scorch", e0.is_dead()
+		and bleed_hits_a.size() == 1
+		and is_same(bleed_hits_a[0].get("user"), mm)
+		and scorch_hits_a.is_empty(), [e0.is_dead(), bleed_hits_a.size(), scorch_hits_a.size()])
+	check("co_team_frenzy_triggered_on_bleed_kill", mm.tp >= XTianqiMiemiezi.FRENZY_TP - 0.1
+		and is_equal_approx(float(mm.cooldowns.get(XTianqiFukong.MM_KING_SLASH, 0.0)), 2.0)
+		and _has_text(logs_a, "噬龙狂热")
+		and float(e1.hp) < e1_hp_before, [mm.tp, mm.cooldowns.get(XTianqiFukong.MM_KING_SLASH, 0.0), e1.hp, e1_hp_before])
+	check("co_team_dead_enemy_skips_own_skill_and_records_acted", _hits_in(logs_a, 99901).is_empty() and int(logic._acted.get(e0, 0)) >= 1)
+
+	# 场景 B：2 号怪血量充足，先尖刺领域 +1 裂伤，再裂伤流血，最后焦土掉血
+	XTianqiMiemiezi.set_lacer(logic, e1, 0)
+	var logs_b := logic.act(e1, _dummy_enemy_skill(), fk)
+	var idx_bleed := _hit_index(logs_b, XTianqiMiemiezi.SK_BLEED)
+	var idx_scorch := _hit_index(logs_b, XTianqiFukongRed.SK_SCORCH_TICK)
+	check("co_team_bleed_before_scorch_on_alive_enemy", XTianqiMiemiezi.lacer(e1) == 1 and idx_bleed >= 0 and idx_scorch > idx_bleed, [XTianqiMiemiezi.lacer(e1), idx_bleed, idx_scorch])
+	logic.end_battle()
+
+	# 场景 C：芙空异化路 + 咩咩子棘王同队，先尖刺领域 +1 裂伤 → 裂伤流血 → 侵蚀掉血，行动后侵蚀 +1
+	XTianqiFukong.set_fukong_route(fk0, "alien")
+	var logic2 := _make_logic(s, [181, 182], _multi_troop(s))
+	_make_tanky(logic2)
+	var fk2: XActor = logic2.actors[0]
+	var mm2: XActor = logic2.actors[1]
+	var f0 = logic2.enemies[0]
+	logic2.turn = 1
+	logic2._acted = {}
+	logic2.act(mm2, XDB.rec("Skills", XTianqiFukong.MM_KING_SPIKE), f0)
+	XTianqiMiemiezi.set_lacer(logic2, f0, 0)
+	A.set_erosion(logic2, f0, 2, fk2)
+	var logs_c := logic2.act(f0, _dummy_enemy_skill(), fk2)
+	var idx_b2 := _hit_index(logs_c, XTianqiMiemiezi.SK_BLEED)
+	var idx_e2 := _hit_index(logs_c, A.SK_EROSION_TICK)
+	check("co_team_bleed_before_erosion_and_erosion_grows", XTianqiMiemiezi.lacer(f0) == 1
+		and idx_b2 >= 0 and idx_e2 > idx_b2 and A.erosion(f0) == 3, [XTianqiMiemiezi.lacer(f0), idx_b2, idx_e2, A.erosion(f0)])
+	logic2.end_battle()
+
+
+# ---- 10. 西游档零改动、开关回退、弱引用清理 ----
 
 func _test_xiyou_guard_and_weakref() -> void:
 	# 西游档：异化路状态与隐藏技能均不出表，181 对西游档隐藏，route 恒 base

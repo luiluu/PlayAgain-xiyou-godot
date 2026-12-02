@@ -1449,13 +1449,9 @@ func _act_body(u: XBattler, skill, target) -> Array:
 		skipped = true
 		logs.append(XTianqiElementEffects.skip_log(self, u, elem_skip))
 	if not skipped:
-		logs.append_array(XTianqiFukong.before_action(self, u))  # T648（5.3 挂点 7）：敌方行动前统一入口（红光路龙气焦土掉血）；被控跳过的不吃
+		logs.append_array(XTianqiFukong.before_action(self, u))  # T649（5.3 挂点 7 统一入口，协调定顺序）：先尖刺领域 +1 裂伤，再裂伤流血，最后芙空焦土／侵蚀掉血；被控跳过的不吃
 		if u.is_dead() or is_over():
-			skill = null  # 焦土烧死：这次没有行动（started 假），照常走完末尾收尾（_sync_orders 等）
-	if not skipped and not u.is_actor() and not u.is_dead() and not is_over():  # 合并 T648/T650：红光路在前、咩咩子在后；焦土已烧死就不再结算尖刺领域
-		logs.append_array(XTianqiMiemiezi.before_action(self, u))  # T650（5.3 挂点 7）：咩咩子尖刺领域先 +1 裂伤，再按层数流血；流血致死就不行动
-		if u.is_dead() or is_over():
-			skill = null
+			skill = null  # 行动前掉血致死：这次没有行动（started 假），照常走完末尾收尾（_sync_orders 等）
 	if not skipped:
 		XTianqiXinmoTraits.mirror_note(self, u, skill)  # 天启篇心魔特点【影劫】（T323）：判完能不能行动再记挑战者的招，被控跳过的不记
 	if skipped:

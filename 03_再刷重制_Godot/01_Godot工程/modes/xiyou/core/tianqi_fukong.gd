@@ -1219,11 +1219,14 @@ static func queue_again(logic, u) -> void:
 
 # ---- 战斗流程里新增的公共入口（T648 起；各路线模块按「红光路在前、咩咩子在后」转发） ----
 
-## 5.3 挂点 7「敌方行动前」统一入口：battle_logic.act 开头（skipped 判定之后）调；返回战报。红光路焦土、异化路侵蚀掉血在这里（咩咩子裂伤紧跟在后）
+## 5.3 挂点 7「敌方行动前」统一入口：battle_logic.act 开头（skipped 判定之后）调；返回战报。
+## 顺序（设定 5.3 挂点 7「先加层再掉血」＋协调 12-02 定掉血内部先后）：先尖刺领域 +1 裂伤、再咩咩子裂伤流血、最后芙空焦土／侵蚀掉血
 static func before_action(logic, u) -> Array:
 	if logic == null or u == null or not _on(logic.state) or not u.is_alive():
 		return []
-	var logs := XTianqiFukongRed.before_action(logic, u)  # T648 红光路：龙气焦土
+	var logs := XTianqiMiemiezi.before_action(logic, u)  # T650／T649：先尖刺领域 +1 裂伤，再裂伤流血（致死归咩咩子、触发噬龙狂热·强化）
+	if u.is_alive() and not logic.is_over():
+		logs.append_array(XTianqiFukongRed.before_action(logic, u))  # T648 红光路：龙气焦土
 	if u.is_alive() and not logic.is_over():
 		logs.append_array(XTianqiFukongAlien.before_action(logic, u))  # T649 异化路：侵蚀行动前掉血
 	return logs
