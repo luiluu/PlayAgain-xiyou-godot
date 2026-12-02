@@ -1,0 +1,32 @@
+{
+ "sha": "6f4475668d456720c8130a486afc9b8c7cb823a9",
+ "branch": "ci/luiluu/t665",
+ "mode": "affected",
+ "base": "3fffcb81624b9787a6d80744db09c519e596958e",
+ "passed": true,
+ "scenes": 11,
+ "failed": [],
+ "flaky": [],
+ "lostShards": [],
+ "jobStatus": "success",
+ "shards": 1,
+ "longestShardSeconds": 364.7,
+ "testSeconds": 686,
+ "generatedRef": "refs/ci/generated/luiluu/t665",
+ "generatedCommit": "301aaa3214fed5e4bfa6cd68c2e9729f63b54af6",
+ "runUrl": "https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/46834483250",
+ "sceneNames": [
+  "xiyou_json_cache.tscn",
+  "xiyou_t523_lindong_qishang.tscn",
+  "xiyou_t549_gear_skills.tscn",
+  "xiyou_text_batch23.tscn",
+  "xiyou_tianqi_balance.tscn",
+  "xiyou_tianqi_ledger.tscn",
+  "xiyou_tianqi_phase4.tscn",
+  "xiyou_tianqi_phase4_modules.tscn",
+  "xiyou_tianqi_qishi_states.tscn",
+  "xiyou_tianqi_t568.tscn",
+  "xiyou_tianqi_t644.tscn"
+ ],
+ "time": "2026-12-02T07:49:16+00:00"
+}
