@@ -54,7 +54,7 @@ DB_DIR = GODOT_DIR / "modes/xiyou/generated/db"
 MAP_DIR = GODOT_DIR / "modes/xiyou/generated/maps"
 TQ_DIR = GODOT_DIR / "modes/xiyou/tianqi_data"
 
-TUNE_ORDER = ("D189", "D200", "D198", "D208", "D209", "D287", "T644")
+TUNE_ORDER = ("D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643")
 
 # 参与战斗数值结算的旧标签正则（用于 A 类残留检测）
 COMBAT_TAG_RE = re.compile(

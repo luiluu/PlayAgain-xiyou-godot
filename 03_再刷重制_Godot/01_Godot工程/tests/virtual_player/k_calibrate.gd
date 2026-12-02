@@ -183,7 +183,7 @@ func _run() -> void:
 		rules["base_damage"] = k_arg
 	report = {"k": float(rules.get("base_damage", 1.0)), "hits": hits, "tune_d189": XTianqiBase.TUNE_D189, "tune_d198": XTianqiBase.TUNE_D198, "tune_d208": XTianqiBase.TUNE_D208, "tune_d209": XTianqiBase.TUNE_D209, "level": level, "gear_level": gear_level, "fabao_level": fabao_level, "def": DEF, "rows": [], "tiers": {},
 		"brand_max_bonus": float(XTianqiBrand.data().get("power", {}).get("max_bonus", 0.5)),
-		"caps": XTianqiSkills.data().get("rules", {}).get("single_hit_cap", {}),
+		"caps": _runtime_caps(),  # T643 R1（验收 11）：改读运行时 XTianqiBase.single_hit_cap(a)（超强者含档折算为 4.4）
 		"build": "bare" if bare else "full", "metric": "single" if single else "cast_total",
 		"brand_pct": brand_pct,
 		"missing": (["词条掷满挑最大", "黑印满配攒五层", "真印无视防御", "秘籍格", "号卷"] if bare else []) + ([] if brand_pct > 0.0 else ["烙印（--brand=0＝烙印 0；锚临时取 200 万＝300 万÷1.50，稿第九节第 3 条）"])}
@@ -236,6 +236,20 @@ func _run() -> void:
 		else:
 			f.store_string(JSON.stringify(report, " "))
 	get_tree().quit.call_deferred(0)
+
+
+## T643 R1（验收 11）：按三档代表角色实时读 XTianqiBase.single_hit_cap(a)，反映运行时含档折算后的实际封顶
+func _runtime_caps() -> Dictionary:
+	var prev := XState.current
+	var reps := {XTier.WEAK: 3, XTier.STRONG: 1, XTier.SUPER: 167}
+	var s := XTianqi.start_new_game(3, "lianyu", reps.values())
+	XTianqi.take_pending()
+	XState.current = s
+	var out := {}
+	for t in reps:
+		out[t] = XTianqiBase.single_hit_cap(s.actor(int(reps[t])))
+	XState.current = prev
+	return out
 
 
 ## T280：生存实测（K_SURV 行）。单人对木桩敌人，敌人每回合固定打两下——物理（技能 3，hitType 1）和魔法（技能 1，hitType 2），伤害基数＝敌人攻击×4，

@@ -22,7 +22,7 @@ const MODULE_FILES := {167: "raven", 168: "mira", 169: "yomi_jingliu", 170: "yom
 ## 派生情形用的技能号：模块内部再打一下的那一招（甚尔武器库游云、饿狼神杀瞬击），其余借普攻号
 const DERIVED_SKILL := {171: 10220, 173: 10258}
 const DERIVED_SOURCES := ["module.toji.armory", "module.garou.follow", "module.xuan.follow_up", "module.jingliu.segment", "module.yunshang.derived",
-	"module.liuying.segment", "module.tusu.segments"]
+	"module.liuying.segment", "module.tusu.segments", "module.fukong.radiant_counter"]
 const EXCLUSIVE := [2005, 2006, 2007, 1529, 1546, 1694, 1696, 4003]
 const TROOP := 77  # 四个同级小怪（扩散、分光要有别的敌人）
 
@@ -468,10 +468,10 @@ func _review_table() -> void:
 		_check("whitelist_phase4_only", cards_only.is_empty() and on.size() == 1, [w, cards_only, on, injected])
 
 
-# ---- 三：派生 7 行的登记 ----
+# ---- 三：派生模块行的登记 ----
 func _derived_rows() -> void:
 	var rows: Array = _p4().get("derived_module", [])
-	_check("derived_rows_seven", rows.size() == 7 and DERIVED_SOURCES.all(func(k): return rows.any(func(r): return str(r.get("id")) == k)), rows.map(func(r): return r.get("id")))
+	_check("derived_rows_seven", rows.size() == DERIVED_SOURCES.size() and DERIVED_SOURCES.all(func(k): return rows.any(func(r): return str(r.get("id")) == k)), rows.map(func(r): return r.get("id")))
 	var bad := []
 	for r in rows:
 		var filled: bool = r.get("per_turn") != null and r.get("ratio") != null

@@ -1362,7 +1362,7 @@ def _attack1_shape(aid, a1) -> list:
     return bad
 
 
-TUNE_KEYS = ('D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T645')  # 同 XTianqiSkills.data() 的覆盖顺序
+TUNE_KEYS = ('D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T643', 'T645')  # 同 XTianqiSkills.data()：按这个顺序叠（T192 加 D198；T204 加 D208、D209；T496 加 D287；T644 加 K-D 改型；T643 加 K-C 13 人落表；T645 加 K-E 辅助出伤档）
 
 
 def tune_merge(base: dict, patch: dict) -> dict:
@@ -1395,6 +1395,11 @@ def apply_skill_tune(table: dict) -> dict:
                     pending = out.get('rules', {}).get('single_hit_cap_pending', {})
                     if isinstance(pending, dict):
                         pending.pop(k, None)
+        if key == 'T643':  # T643 R1（P2-1）：同 tianqi_skills.gd，叠入 T643 时才清 K-C 17 条待拆，底表留 23 条供回退
+            pend = out.get('rules', {}).get('single_hit_cap_pending')
+            if isinstance(pend, dict):
+                for sid in ('5696', '5703', '5704', '5705', '6027', '10126', '10140', '10142', '10148', '10150', '10173', '10230', '10232', '10233', '10256', '10257', '10639'):
+                    pend.pop(sid, None)
     return out
 
 
@@ -2880,22 +2885,22 @@ def single_hit_cap_rules(rework: dict, balance: dict = None) -> list:
         return res
 
     merged = apply_skill_tune(rework) if rework.get('tune') else rework
-    # T645：覆盖层解析后，已完成重标的招式退出临时上限。
-    pending = merged.get('rules', {}).get('single_hit_cap_pending', {})
+    # T643/T645：覆盖层解析后，已完成重标的招式退出临时上限。
+    live_pending = merged.get('rules', {}).get('single_hit_cap_pending', {})
     over_merged = _scan_over(merged, {WEAK, STRONG, SUPER})
     over_base = _scan_over(rework, {WEAK, STRONG} - incl_set) if rework.get('tune') else []
     seen_over = set()
     for tag, rows in (('', over_base), ('tune 覆盖后：' if rework.get('tune') else '', over_merged)):
         for sid, name, tier, eff, paper, is_incl in rows:
             seen_over.add(sid)
-            if sid not in pending:
+            if sid not in live_pending:
                 if is_incl:
                     bad.append('%sskills/%s %s（%s）单段有效系数 %.2f（含档 %.2f）超过上限 %s（游戏表 %.2f），要拆段（合计不变），或登记进 rules.single_hit_cap_pending 写理由'
                                % (tag, sid, name, tier, eff, paper, cap[tier], cap[tier] / mults[tier]))
                 else:
                     bad.append('%sskills/%s %s（%s）单段有效系数 %.2f 超过上限 %s，要拆段（合计不变），或登记进 rules.single_hit_cap_pending 写理由'
                                % (tag, sid, name, tier, eff, cap[tier]))
-    for sid in pending:
+    for sid in live_pending:
         if sid not in seen_over:
             bad.append('rules.single_hit_cap_pending 里的 %s 已经不超上限，把它从待拆名单里删掉' % sid)
     return bad
@@ -3142,7 +3147,7 @@ def ledger_phase4_rules(table: dict, balance: dict = None) -> list:
             bad.append('phase4.derived_qiyin/%s 要照 derived 现值，一个不改（D16）' % r['id'])
     mods = [r['id'] for r in p4.get('derived_module', [])]
     if mods != [i for i in now if i.startswith('module.')]:
-        bad.append('phase4.derived_module 要正好是 derived 里的模块 7 行（同序）：%s' % mods)
+        bad.append('phase4.derived_module 要正好是 derived 里的全部 module.* 行（同序）：%s' % mods)
     if p4.get('nine_crit_dmg_cap') != 0.3:
         bad.append('phase4.nine_crit_dmg_cap 要是 0.3（九线爆伤合计封顶 +30%）')
     if p4.get('secret_slot') != 0.15:

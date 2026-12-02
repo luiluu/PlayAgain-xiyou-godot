@@ -82,8 +82,8 @@ static func data() -> Dictionary:
 			return {}
 		XTextFix.expand_actor_refs(parsed)  # T568：{角色号} → actor_names.json 的名字；只在首次读表时做一次
 		_data = parsed
-		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644", "T645"]:
-			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644, "T645": XTianqiBase.TUNE_T645}[key]:
+		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645"]:  # T191：D200 叠在 D189 之后；T192：D198；T204：D208、D209；T496：D287；T644：K-D 四处改型；T643：K-C 13 人落表；T645：K-E 辅助出伤档，各自开关
+			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644, "T643": XTianqiBase.TUNE_T643, "T645": XTianqiBase.TUNE_T645}[key]:
 				continue
 			var tune: Dictionary = _data.get("tune", {}).get(key, {})
 			for sec in ["skills", "actors", "gear"]:  # gear：T209＋D213 改百谷生卡面
@@ -95,6 +95,11 @@ static func data() -> Dictionary:
 					if key == "T645" and sec == "skills":
 						# 已按辅助档拆好的招退出 T641 临时上限。覆盖关闭时保留底表待拆项。
 						_data.get("rules", {}).get("single_hit_cap_pending", {}).erase(k)
+			if key == "T643":  # T643 R1（P2-1）：只在 TUNE_T643 开着时清 K-C 17 条待拆；关掉保留底表 23 条供完整回退至 T644
+				var pend = _data.get("rules", {}).get("single_hit_cap_pending")
+				if pend is Dictionary:
+					for sid in ["5696", "5703", "5704", "5705", "6027", "10126", "10140", "10142", "10148", "10150", "10173", "10230", "10232", "10233", "10256", "10257", "10639"]:
+						pend.erase(sid)
 		_skills = {}
 		for k in _data.get("skills", {}):
 			_skills[int(k)] = _data.skills[k]
@@ -1163,12 +1168,15 @@ static func _formula(a, b, item: Dictionary, sp_override: Dictionary = {}) -> fl
 static var MAIN_SUB := true
 static var _mains := {}  # 行动者 → {技能号: 主目标}
 static var _force_sub := false  # sub_ratio 试算副目标用
+static var _ignore_mains := false  # sub_ratio／main_default 试算主目标时屏蔽已有 _mains 查表（T643 修 T642 P2-1）
 
 
 ## 这一招（按此刻的记录：scope 已经过投影）要不要分主副
 static func splits(skill) -> bool:
-	if not MAIN_SUB or not (skill is Dictionary) or int(skill.get("scope", 0)) != 2 or not cards_on():
+	if not MAIN_SUB or not (skill is Dictionary) or not skill.has("stypeId") or int(skill.get("scope", 0)) != 2 or not cards_on():
 		return false
+	if not str(skill.get("damage", {}).get("formula", "")).begins_with("XTianqiSkills.formula("):
+		return false  # T643 修 T642 P2-2：屏蔽同号道具与敌方 foe_skill(actor_only) 原记录
 	var d = spec(int(skill.get("id", 0))).get("damage", {})
 	return d is Dictionary and d.has("sub_coef") and not d.has("flat")
 
@@ -1178,9 +1186,15 @@ static func _is_sub(a, b, item: Dictionary) -> bool:
 		return false
 	if _force_sub:
 		return true
-	if a == null or not _mains.has(a):
+	if _ignore_mains or a == null:
 		return false
-	var m: Dictionary = _mains[a]
+	var m = _mains.get(a)
+	if m == null:
+		var outer = XTusu.outer_subject(a, item)  # T643（T642 P3）：屠苏持武者换人后回溯持武者的 _mains
+		if outer != null and not is_same(outer, a):
+			m = _mains.get(outer)
+	if not (m is Dictionary):
+		return false
 	var id := int(item.get("id", 0))
 	return m.has(id) and not is_same(m[id], b)
 
@@ -1221,11 +1235,17 @@ static func main_default(logic, u, skill: Dictionary, list: Array):
 		pool = list
 	var best = pool[0]
 	var score := -INF
+	var prev_ign := _ignore_mains
+	var prev_f := _force_sub
+	_ignore_mains = true
+	_force_sub = false
 	for t in pool:
 		var v := float(XDamage.calculate(skill, u, t, {"preview": true, "vars": logic.vars() if logic is XBattleLogic else []}).get("value", 0.0))
 		if v > score:
 			best = t
 			score = v
+	_ignore_mains = prev_ign
+	_force_sub = prev_f
 	return best
 
 
@@ -1237,19 +1257,42 @@ static func main_target(u, skill_id: int):
 
 
 ## 追加释放（_cast）的全体招也分主副：同一次行动定过主目标且还在目标里就沿用，否则按 main_of 重定
-static func _cast_main(logic, u, cast: Dictionary, targets: Array) -> void:
-	if not splits(cast):
-		return
+## 返回复原快照，供 _cast_run 收尾还原本次写入的 _mains（T643 修 T642 P2-1）
+static func _cast_main(logic, u, cast: Dictionary, targets: Array) -> Dictionary:
+	if u == null or not splits(cast):
+		return {}
+	var cid := int(cast.get("id", 0))
+	var had_u := _mains.has(u)
+	var had_id := had_u and (_mains[u] as Dictionary).has(cid)
+	var prev = (_mains[u] as Dictionary).get(cid) if had_id else null
 	var keep = null
-	if _mains.has(u):
+	if had_u:
 		for t in (_mains[u] as Dictionary).values():
 			if targets.has(t) and t is XBattler and t.is_alive():
 				keep = t
 				break
-	set_main(logic, u, cast, keep, targets)
+	if set_main(logic, u, cast, keep, targets) == null:
+		return {}
+	return {"u": u, "id": cid, "had_u": had_u, "had_id": had_id, "prev": prev}
 
 
-## act 收尾（追加释放之后）清掉这位行动者记的主目标
+static func _cast_main_restore(snap: Dictionary) -> void:
+	if snap.is_empty():
+		return
+	var u = snap.u
+	var cid := int(snap.id)
+	if not _mains.has(u):
+		return
+	var m: Dictionary = _mains[u]
+	if bool(snap.had_id):
+		m[cid] = snap.prev
+	else:
+		m.erase(cid)
+		if not bool(snap.had_u) and m.is_empty():
+			_mains.erase(u)
+
+
+## act／_forced_run 收尾（追加释放之后）清掉这位行动者记的主目标
 static func clear_main(u) -> void:
 	_mains.erase(u)
 
@@ -1259,10 +1302,15 @@ static func sub_ratio(a, b, skill: Dictionary) -> float:
 	if not splits(skill):
 		return 1.0
 	var prev := _cur_skill
+	var prev_ign := _ignore_mains
+	var prev_f := _force_sub
+	_ignore_mains = true
+	_force_sub = false
 	var main_v := absf(_formula(a, b, skill))
 	_force_sub = true
 	var sub_v := absf(_formula(a, b, skill))
-	_force_sub = false
+	_force_sub = prev_f
+	_ignore_mains = prev_ign
 	_cur_skill = prev
 	if main_v <= 0.0:
 		var d: Dictionary = spec(int(skill.get("id", 0))).get("damage", {})
@@ -1929,6 +1977,7 @@ static func dot_value(a, b, d: Dictionary) -> float:
 ## （状态本身还被技能用，不改状态记录）
 static func start_turns(list: Array, foes: Array = []) -> void:
 	clear_marks(list)  # 开战清掉上一场残留的反击后加成（不看卡开没开）
+	_mains.clear()  # T643（T642 P3）：开战清掉可能残留的主目标记录
 	if not cards_flag() or not cards_on():
 		return
 	for a in list:
@@ -2304,24 +2353,24 @@ static func _cast(logic, u, cast: Dictionary, targets: Array) -> Array:
 
 
 static func _cast_run(logic, u, cast: Dictionary, targets: Array) -> Array:
-	_cast_main(logic, u, cast, targets)  # T642：追加的全体招也分主副
+	var main_snap := _cast_main(logic, u, cast, targets)  # T642：追加的全体招也分主副；T643（P2-1）收尾复原本次写入
 	var logs := [{"type": "action", "user": u, "skill": cast, "views": logic.views()}]
 	if not FOLLOW_FULL:
 		for t in targets:
 			logs.append_array(logic.mark_views([logic.apply(u, cast, t)]))  # 打完当场取画面快照（评审 v0.1 第 8 条）
-		return logs
-	if XActionSequence.has_sequence(cast):
+	elif XActionSequence.has_sequence(cast):
 		logs.append_array(XActionSequence.create(logic, u, cast, targets).run())  # 同 XBattleLogic.execute 的序列路：段数在序列里
 		_confirm_kills(logic)  # T232 R1：序列跑完、IMMORTAL 已解除，认这一招打倒的
-		return logs
-	for t in targets:
-		for i in range(maxi(1, int(cast.get("repeats", 1)))):
-			if not t.is_alive() or not u.is_alive():
-				break
-			logs.append_array(logic.mark_views([logic.apply(u, cast, t)]))
-	for t in targets:
-		t.param_refresh()
-		logic.stale_refreshed(t)
+	else:
+		for t in targets:
+			for i in range(maxi(1, int(cast.get("repeats", 1)))):
+				if not t.is_alive() or not u.is_alive():
+					break
+				logs.append_array(logic.mark_views([logic.apply(u, cast, t)]))
+		for t in targets:
+			t.param_refresh()
+			logic.stale_refreshed(t)
+	_cast_main_restore(main_snap)
 	return logs
 
 

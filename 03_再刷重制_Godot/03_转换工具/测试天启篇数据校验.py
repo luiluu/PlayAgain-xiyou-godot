@@ -1831,14 +1831,14 @@ class SingleHitCapT641Tests(unittest.TestCase):
         self.assertEqual(chk.single_hit_cap_rules(self.raw, self.bal), [])
 
     def test_decouple_pool_vs_skills_filter(self):
-        # 渡鸦 10122 渡魂鸦啄（coef=4，伤池 ×1.2×1.3=×1.56）：伤池不进 eff → 4.0（含档 10.0 ≤ 11）
-        self.assertAlmostEqual(chk.single_hit_effective(self.merged, '10122', self.merged['skills']['10122']), 4.0, places=6)
-        # 流萤 10622 天火轰击（coef=5, cap_hits=5，伤池 ×1.3×1.05^3）：伤池不进 eff → 1.0
-        self.assertAlmostEqual(chk.single_hit_effective(self.merged, '10622', self.merged['skills']['10622']), 1.0, places=6)
-        # 三笠 10730 雷枪（coef=3，伤池 ×1.3×1.1=×1.43）：伤池不进 eff → 3.0
-        self.assertAlmostEqual(chk.single_hit_effective(self.merged, '10730', self.merged['skills']['10730']), 3.0, places=6)
-        # 米拉 10140 赤鳞断（coef=3.6，鳞甲护身带 skills 过滤 ×1.3）：仍进 eff → 4.68（含档 11.7 > 11）
-        self.assertAlmostEqual(chk.single_hit_effective(self.merged, '10140', self.merged['skills']['10140']), 4.68, places=6)
+        # T643：渡鸦 10122 渡魂鸦啄（mat4＋mhp1%，权重 4.25，伤池不进 eff → 4.25 ≤ 4.4）
+        self.assertAlmostEqual(chk.single_hit_effective(self.merged, '10122', self.merged['skills']['10122']), 4.25, places=6)
+        # T643：流萤 10622 天火轰击（atk2＋mat1, cap_hits=5，伤池不进 eff → 0.6）
+        self.assertAlmostEqual(chk.single_hit_effective(self.merged, '10622', self.merged['skills']['10622']), 0.6, places=6)
+        # T643：三笠 10730 雷枪（atk2，伤池不进 eff → 2.0）
+        self.assertAlmostEqual(chk.single_hit_effective(self.merged, '10730', self.merged['skills']['10730']), 2.0, places=6)
+        # T643：米拉 10140 赤鳞断（atk3.3 → 3＋mat? 现 atk3＋mat0.3 权重 3.3 × 鳞甲护身带 skills 过滤 1.3 → 4.29 ≤ 4.4）
+        self.assertAlmostEqual(chk.single_hit_effective(self.merged, '10140', self.merged['skills']['10140']), 4.29, places=6)
         # 钟离 5670 地心·岩脊（带 skills 过滤 岩者 ×1.2）：仍进 eff（与未过滤前一致）
         r5670 = self.merged['skills']['5670']
         expected_5670 = float(r5670['damage']['coef']) * chk.skill_weight(r5670['damage']) * 1.2 / chk.cap_hits(r5670['damage'])
@@ -1847,8 +1847,9 @@ class SingleHitCapT641Tests(unittest.TestCase):
         self.assertAlmostEqual(chk.single_hit_effective(self.merged, '5670', r5670), expected_5670, places=6)
 
     def test_super_cap_blocks_unregistered_and_stale_pending(self):
-        # 删掉一条超 4.4 的待拆登记 → 必须拦
+        # 删掉一条超 4.4 的待拆登记（现表 T643+T645 已清空 23 条待拆；关掉 T643 层复原 10126 超限后删其登记）→ 必须拦
         t1 = copy.deepcopy(self.raw)
+        t1['tune'].pop('T643', None)
         t1['rules']['single_hit_cap_pending'].pop('10126')
         bad1 = chk.single_hit_cap_rules(t1, self.bal)
         self.assertTrue(any('10126' in x and '含档' in x for x in bad1), bad1)

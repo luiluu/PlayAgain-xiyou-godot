@@ -205,7 +205,9 @@ static func tq_ops(item: Dictionary, a, b) -> Array:
 	if terminal != 0 or actual in [10234, 10235]:
 		ops.append({"op": "mul", "field": "physicalDefenseRate", "value": 0.5})
 	if terminal != 0:
-		m *= tq_terminal_seg_coef(terminal) / maxf(0.01, float(XTianqiSkills.spec(id).get("damage", {}).get("coef", 1.0)))  # T204：按段取倍率
+		var sd: Dictionary = XTianqiSkills.spec(id).get("damage", {})
+		var base_eff := maxf(0.01, float(sd.get("coef", 1.0)) * XTianqiSkills.hit_weight(sd))
+		m *= tq_terminal_seg_coef(terminal) / base_eff  # T204/T643：按段取倍率（同时除掉原招权重，防 stats 权重非 1 时放大终式）
 	if id == 10230 and terminal == 0:
 		m *= (0.3 if part == "impact" else 1.6) / 1.9
 	if actual == 10233:
@@ -478,8 +480,12 @@ static func apply(logic, a, skill: Dictionary, t) -> Array:
 			return logs
 	var used: bool = t.is_alive() or int(skill.get("scope", 0)) in [9, 10]
 	# T204（D208）：天启篇终式按 10245 卡上的段数打（每段一次 action.apply，倍率见 tq_terminal_hits）；目标倒了就停。别的照旧一段
+	# T643：主招拆成多条 ACTION EFFECT（如 10230 捌 split_effects:2）时，终式一次行动只打一遍，不重复触发
 	var segs := 1
 	if _tq() and not internal and not cast.is_empty() and int(cast.terminal) != 0:
+		if bool(cast.get("term_done", false)):
+			return logs
+		cast["term_done"] = true
 		segs = tq_terminal_hits(int(cast.terminal)).size()
 	part = "slash"
 	var landed := false
