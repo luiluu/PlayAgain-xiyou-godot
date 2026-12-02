@@ -52,6 +52,8 @@ const LIANYU_SECRETS := {
 	171: [2471, 2480, 6139, 6159, 488], 176: [2471, 2480, 6139, 6159, 488],
 	177: [2471, 2480, 6139, 6159, 489], 169: [2475, 2480, 6139, 6159, 488],
 	107: [2471, 2480, 6139, 6159, 488], 179: [2472, 2480, 6139, 6159, 488],
+	# T662：181 芙空（空间＋物理，物攻超强者 5 格）、182 咩咩子（无属性物理，物攻超强者 5 格），与 95/163/173/172/152/171 同口径
+	181: [2471, 2480, 6139, 6159, 488], 182: [2471, 2480, 6139, 6159, 488],
 	3: [2474, 2480, 6139, 6159, 488, 489, 490, 2471],
 	12: [2471, 2480, 6139, 6159, 488, 489, 490, 2472],
 	18: [2473, 2480, 6139, 6159, 488, 489, 490, 2471],
@@ -119,6 +121,9 @@ var module_prime := true  # T580（协调 11-27 选 A）：强制量条件全中
 const MODULE_SUSPECT_X := 10.0  # T580 保险（协调 11-27）：模块段单段超过被量主招单段 10 倍的单列 tail_suspect，不计入
 var bind_probe := true  # T502：炼狱/证道下对 176 屠苏（2 人化武）、177 璇（4 人列星＋2 人自律同调监控）启用编组探针；--no-bind-probe 回退单人对照
 var mira_sovereignty := false  # T643 R1（验收 12）：--mira-sovereignty 给米拉木桩预挂 2593 物防崩解＋2594 魔防崩解＋敏捷下降，实测满终焉王权（+15%）口径；默认关
+var fukong_route := "both"  # T662：--fukong-route=both|red|alien 量 181 芙空形态（默认两路都量）
+var fukong_overload := false  # T662 R1：默认不预挂过载增伤（靠自身系数落位）；--fukong-overload 开（诊断对照用）
+var miemiezi_base := false  # T662：--miemiezi-base 量 182 咩咩子 1～49 级基础态（默认 Lv81 棘王态）
 
 
 func _is_d271_build() -> bool:
@@ -170,6 +175,14 @@ func _ready() -> void:
 			XTianqiSkills.reload_table()
 		elif arg == "--mira-sovereignty":  # T643 R1（验收 12）：米拉满终焉王权三减益实测口径
 			mira_sovereignty = true
+		elif arg.begins_with("--fukong-route="):
+			fukong_route = arg.trim_prefix("--fukong-route=")
+		elif arg == "--fukong-overload":
+			fukong_overload = true
+		elif arg == "--no-fukong-overload":
+			fukong_overload = false
+		elif arg == "--miemiezi-base":
+			miemiezi_base = true
 	if book_build not in ["normal", "empty", "balanced", "extreme", LIANYU, ZHENGDAO]:
 		push_error("未知量数配法：" + book_build)
 		get_tree().quit(2)
@@ -666,6 +679,8 @@ func _lianyu_cast_peaks(snapshot: Dictionary, id: int, sk: Dictionary, battle_se
 
 
 func _measure_lianyu(s: XState, a: XActor, tier: String) -> Dictionary:
+	if XTianqiFukong.own(a):
+		return _measure_lianyu_fukong_pair(s, a, tier)
 	var id := int(a.actor_id)
 	var active := XTianqiSecrets.active_ids(a, s)
 	var limit := XTianqiSecrets.limit(a, s)
@@ -1198,4 +1213,154 @@ func _measure_lianyu_xuan(tier: String) -> Dictionary:
 		"mastery": mastery, "mastery_cap": XSkillMastery.max_level(int(row.input_skill)),
 		"skill_learned": xuan.skill_ids.has(int(row.input_skill)), "secret_limit": limit,
 		"cast_peaks": [], "forced_diagnostics": [], "forced_main": [best]}
+	return row
+
+
+# ---- T662：181 芙空（红光路／异化路）与 182 咩咩子（棘王／基础）炼狱量数 ----
+
+func _sync_fukong_mastery(a: XActor) -> void:
+	var ratio := 1.0 if book_build == ZHENGDAO else 0.8
+	for sid in a.skill_ids:
+		var mx := XSkillMastery.max_level(int(sid))
+		if mx > 0:
+			XSkillMastery.set_level(a, int(sid), maxi(1, floori(float(mx) * ratio)))
+
+
+func _prime_fukong_form(logic: XBattleLogic, a: XActor, e, form: String, sk: Dictionary) -> void:
+	if form == "fukong_red":
+		XTianqiFukong.set_qi(logic, a, XTianqiFukong.QI_MAX)  # 满 3 层龙气 → 红光活性
+		XTianqiFukongRed.enter_airborne(logic, a)             # 滞空（俯冲条件、暴伤 +30%）
+		if fukong_overload and int(sk.get("id", 0)) in XTianqiFukongRed.DAMAGE_ACTIVES:
+			logic._state_add(a, XTianqiFukongRed.ST_OVERLOAD)
+	elif form == "fukong_alien":
+		XTianqiFukongAlien.add_erosion(logic, e, XTianqiFukongAlien.EROSION_MAX, a)
+		var d := XTianqiFukongAlien._d(a)
+		d.pulse_until = int(logic.turn) + XTianqiFukongAlien.PULSE_TURNS
+		d.pulse_cdmg = XTianqiFukongAlien.SYMBIOSIS_CDMG_PER * float(XTianqiFukongAlien.EROSION_MAX)  # 单体木桩实战吸满 5 层
+		if not a.state_ids.has(XTianqiFukongAlien.ST_PULSE):
+			logic._state_add(a, XTianqiFukongAlien.ST_PULSE)
+	elif form == "miemiezi_king":
+		XTianqiMiemiezi.set_diamond(logic, a, XTianqiMiemiezi.SPIKE_MAX)
+		XTianqiMiemiezi.add_lacer(logic, e, XTianqiMiemiezi.LACER_MAX)
+	elif form == "miemiezi_base":
+		XTianqiMiemiezi.set_spikes(logic, a, XTianqiMiemiezi.SPIKE_MAX)
+	a.param_mark_dirty()
+	a.param_refresh()
+
+
+func _sample_fukong_pair(snapshot: Dictionary, id: int, form: String, sk: Dictionary, sample_seed: int) -> Dictionary:
+	var s := XState.from_dict(snapshot.duplicate(true))
+	XState._become_current(s)
+	var a := s.actor(id)
+	if id == XTianqiFukong.ACTOR_FUKONG:
+		var rt := "red" if form == "fukong_red" else ("alien" if form == "fukong_alien" else "base")
+		XTianqiFukong.set_fukong_route(a, rt)
+	elif id == XTianqiFukong.ACTOR_MIEMIEZI:
+		XTianqiFukong.set_miemiezi_king(a, form == "miemiezi_king")
+	_sync_fukong_mastery(a)
+	a.param_mark_dirty()
+	a.refresh_passive()
+	a.recover_all()
+	var logic := _lianyu_battle(s, a, sample_seed)
+	var e = logic.enemies[0]
+	e.hp = e.mhp * _target_hp_rate(a, sk)
+	_prime_fukong_form(logic, a, e, form, sk)
+	var stats := {"atk": a.atk, "mat": a.mat, "mhp": a.mhp, "cri": a.cri}
+	XStateEffects.force_critical = true
+	var logs: Array = logic.execute(a, sk, e, true)
+	var main_segs := []
+	_collect_hits(logs, e, main_segs)
+	# 结算本招自带的派生段（飞刺、剥落飞刺、引爆、回旋斩、终焉爆炸、余震等；不走 queue_again 再动）
+	var flogs: Array = XTianqiFukong.finish(logic, a, sk)
+	var fin_segs := []
+	_collect_hits(flogs, e, fin_segs)
+	XStateEffects.force_critical = false
+	logic.end_battle()
+	var all_segs := main_segs + fin_segs
+	if all_segs.is_empty():
+		return {}
+	var main_sum := 0.0
+	for v in main_segs:
+		main_sum += float(v)
+	var total := main_sum
+	for v in fin_segs:
+		total += float(v)
+	return {
+		"actor": id, "form": form,
+		"input_skill": int(sk.id), "input_name": str(sk.name),
+		"skill": int(sk.id), "skill_name": str(sk.name),
+		"segments": all_segs, "main_segments": main_segs, "finish_segments": fin_segs,
+		"peak": roundi(total), "peak_execute_only": roundi(main_sum),
+		"peak_single": roundi(float(all_segs.max())),
+		"variance": int(sk.get("damage", {}).get("variance", 0)),
+		"atk": stats.atk, "mat": stats.mat, "mhp": stats.mhp, "cri": snappedf(float(stats.cri), 0.001),
+		"forced": true,
+	}
+
+
+func _measure_lianyu_fukong_pair(s: XState, a: XActor, tier: String) -> Dictionary:
+	var id := int(a.actor_id)
+	var limit := _check_d282_slots(s, a, tier)
+	var snapshot := s.to_dict().duplicate(true)
+	var battle_seed := 20261117 + id + seed_off
+	var forms := []
+	if id == XTianqiFukong.ACTOR_FUKONG:
+		if fukong_route == "red":
+			forms = ["fukong_red"]
+		elif fukong_route == "alien":
+			forms = ["fukong_alien"]
+		else:
+			forms = ["fukong_red", "fukong_alien"]
+	else:
+		forms = ["miemiezi_base"] if miemiezi_base else ["miemiezi_king"]
+	var best := {}
+	var all_rows := []
+	var by_form := {}
+	for form in forms:
+		var probe_s := XState.from_dict(snapshot.duplicate(true))
+		XState._become_current(probe_s)
+		var pa := probe_s.actor(id)
+		if id == XTianqiFukong.ACTOR_FUKONG:
+			XTianqiFukong.set_fukong_route(pa, "red" if form == "fukong_red" else "alien")
+		else:
+			XTianqiFukong.set_miemiezi_king(pa, form == "miemiezi_king")
+		var active_ids := XTianqiFukong.active_skill_ids(pa)
+		var form_best := {}
+		for sid in active_ids:
+			var sk := XDB.rec("Skills", int(sid))
+			if sk.is_empty() or int(sk.get("damage", {}).get("type", 0)) != 1:
+				continue
+			var sk_best := {}
+			for n in hits:
+				var r := _sample_fukong_pair(snapshot, id, form, sk, battle_seed + n)
+				if r.is_empty():
+					continue
+				if sk_best.is_empty() or int(r.peak) > int(sk_best.peak):
+					sk_best = r
+			if not sk_best.is_empty():
+				all_rows.append(sk_best)
+				if form_best.is_empty() or int(sk_best.peak) > int(form_best.peak):
+					form_best = sk_best
+				if best.is_empty() or int(sk_best.peak) > int(best.peak):
+					best = sk_best
+		if not form_best.is_empty():
+			by_form[form] = {
+				"skill": int(form_best.skill), "skill_name": str(form_best.skill_name),
+				"peak": int(form_best.peak), "peak_execute_only": int(form_best.peak_execute_only),
+				"peak_single": int(form_best.peak_single),
+			}
+	if best.is_empty():
+		return {}
+	XState._become_current(s)
+	var row := best.duplicate()
+	row["build"] = _build_desc(a)
+	row["brand_mult"] = XTianqiBrand.mult(a, s)
+	row["battle_tier"] = XTianqiSkills.battle_tier(a, s)
+	row["forms"] = by_form
+	var mastery := maxi(1, floori(float(XSkillMastery.max_level(int(row.input_skill))) * (1.0 if book_build == ZHENGDAO else 0.8)))
+	mastery_seen = maxi(mastery_seen, mastery)
+	row["lianyu"] = {"gear": a.get_meta("lianyu_gear"), "race_rank": int(XRace.data(s, a).rank),
+		"mastery": mastery, "mastery_cap": XSkillMastery.max_level(int(row.input_skill)),
+		"skill_learned": true, "secret_limit": limit,
+		"cast_peaks": [], "forced_diagnostics": [], "forced_main": all_rows}
 	return row

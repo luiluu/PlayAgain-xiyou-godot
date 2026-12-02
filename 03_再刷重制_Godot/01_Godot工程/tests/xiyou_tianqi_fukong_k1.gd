@@ -242,16 +242,15 @@ func _test_fukong_base_qi_and_skills() -> void:
 	logic.act(fk, sweep, e)
 	check("qi_cap_3", XTianqiFukong.qi(fk) == 3 and fk.state_ids.has(XTianqiFukong.ST_QI_3), [XTianqiFukong.qi(fk), fk.state_ids])
 
-	# 龙气活性属性：双防（物防、魔防）-20%、属性抗性 +30%（加算 -0.3）、速度含 +20% 与彗尾喷射叠满 +15%
+	# 龙气活性属性（Kyo 12-02 定）：只降物防 -20%（魔防不变）、属性抗性 +30%（加算 -0.3）、速度含 +20% 与彗尾喷射叠满 +15%
 	var expect_def := floorf(base_def * 0.8)
-	var expect_mdf := floorf(base_mdf * 0.8)
 	var expect_agi := floorf(base_agi * 1.2 * 1.15)
 	check("qi_active_stats", absf(float(fk.def) - expect_def) <= 2.0
-			and absf(float(fk.mdf) - expect_mdf) <= 2.0
+			and absf(float(fk.mdf) - base_mdf) <= 1.0
 			and absf(float(fk.agi) - expect_agi) <= 4.0
 			and is_equal_approx(fk.element_rate(XTianqiFukong.ELEM_FIRE), maxf(0.0, base_fire_rate - 0.3))
 			and is_equal_approx(fk.element_rate(XTianqiFukong.ELEM_SPACE), maxf(0.0, base_space_rate - 0.3)),
-			[fk.def, expect_def, fk.mdf, expect_mdf, fk.agi, expect_agi, fk.element_rate(XTianqiFukong.ELEM_FIRE), base_fire_rate, fk.element_rate(XTianqiFukong.ELEM_SPACE), base_space_rate])
+			[fk.def, expect_def, fk.mdf, base_mdf, fk.agi, expect_agi, fk.element_rate(XTianqiFukong.ELEM_FIRE), base_fire_rate, fk.element_rate(XTianqiFukong.ELEM_SPACE), base_space_rate])
 
 	# 逆喷射突袭：消耗 1 层龙气（3→2），退出龙气活性，给目标挂 2 回合空间易伤
 	var thrust := XDB.rec("Skills", XTianqiFukong.FK_REVERSE_THRUST)
@@ -467,6 +466,7 @@ func _test_auto_roar_three_step() -> void:
 	var s := _new_tianqi_state()
 	var mm := s.actor(182)
 	mm.change_level(30)  # 已学 25 级噬龙咆哮 11533
+	mm.recover_all()  # T662 咆哮落 15% MP 消耗，升级后补满蓝
 	var logic := _make_logic(s, [182], 2)
 	_make_tanky(logic)
 	var e = logic.enemies[0]
@@ -519,11 +519,14 @@ func _test_auto_roar_three_step() -> void:
 # ---- 8. 暂填数值标记 ＋ 西游档零改动与开关回退 ----
 
 func _test_provisional_and_xiyou_guard() -> void:
-	var p := XTianqiFukong.PROVISIONAL_T643
-	check("provisional_t643_marked", str(p.get("status", "")) == "待T643统一"
-			and XTianqiFukong.COEF_WING_SWEEP >= 1.6 and XTianqiFukong.COEF_WING_SWEEP <= 1.9
-			and XTianqiFukong.COEF_REVERSE_THRUST >= 3.0 and XTianqiFukong.COEF_REVERSE_THRUST <= 3.6
-			and XTianqiFukong.COEF_RADIANT_COUNTER >= 1.0 and XTianqiFukong.COEF_RADIANT_COUNTER <= 1.2)
+	var p := XTianqiFukong.NUMBERS_T662
+	check("numbers_t662_settled", str(p.get("status", "")) == "T662已定值"
+			and is_equal_approx(XTianqiFukong.COEF_WING_SWEEP, 2.0)
+			and is_equal_approx(XTianqiFukong.COEF_REVERSE_THRUST, 3.0)
+			and is_equal_approx(XTianqiFukong.COEF_RADIANT_COUNTER, 1.0)
+			and int(XTianqiFukong.MP_COST_PCT.get(XTianqiFukong.FK_WING_SWEEP, -1)) == 0
+			and int(XTianqiFukong.MP_COST_PCT.get(XTianqiFukong.FK_REVERSE_THRUST, 0)) == 5
+			and int(XTianqiFukong.MP_COST_PCT.get(XTianqiFukong.FK_SUPERSONIC_INHALE, 0)) == 10)
 
 	# 西游档：即便测试打开 unlock_override，角色仍对西游档完全隐藏，记录与表外号段均不可见
 	var xiyou := XState.new_game_blank()

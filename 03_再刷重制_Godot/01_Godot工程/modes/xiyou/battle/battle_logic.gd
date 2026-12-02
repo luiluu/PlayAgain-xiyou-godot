@@ -3070,8 +3070,12 @@ func item_hit(u: XBattler, skill: Dictionary, t: XBattler) -> float:
 	return clampf(_hit_formula("Accuracy Formula", "skillHitRate * (userHitRate - targetEvadeRate)", u, skill, t) + XToji.hit_bonus(u, skill, t), 0.0, 1.0)  # 甚尔 itemHit 包装：天与咒缚影速
 
 
-## itemCri（各包装由内到外）
+## itemCri（各包装由内到外；T662 拆出 item_cri_raw 供暴击溢出转化共用同一套 XNumberBoost／crit_after_cev 链）
 func item_cri(u: XBattler, skill: Dictionary, dt: XBattler) -> float:
+	return clampf(item_cri_raw(u, skill, dt), 0.0, 1.0)
+
+
+func item_cri_raw(u: XBattler, skill: Dictionary, dt: XBattler) -> float:
 	if XTianqiHorsemen.crit_immune(dt):  # 天启四骑士：勇者暴击免疫
 		return 0.0
 	if XTianqiQiyinRule.no_crit(self, u):  # 七印祭坛魔塔：没有暴击（七印书卷只让敌人不暴击）
@@ -3093,7 +3097,7 @@ func item_cri(u: XBattler, skill: Dictionary, dt: XBattler) -> float:
 	cri *= XTianqiRewards.cri_mult(u)  # 天启篇奖励：替身的钥匙串（暴击率归零，半强度减半）
 	cri = XTianqiQiyinEffects.cri(self, u, cri)  # 天启篇黑印 5 件：一次用掉 5 层砝码必定暴击
 	cri = XTianqiTrumpet.cri(u, cri)  # 天启篇号卷四号：暴击率 −10%
-	return clampf(cri, 0.0, 1.0)
+	return maxf(0.0, cri)
 
 
 ## itemEva：YEP「Evade Formula」（西游为 0）夹到 0～1。原版闪避已并入命中公式。

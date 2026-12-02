@@ -7,7 +7,7 @@ extends RefCounted
 ## - 觉醒入口未接（Kyo 12-01：进阶条件还没设计）：不做 35 级自动觉醒，路线只经 XTianqiFukong.set_fukong_route 设（存档字段 flags.tianqi.fukong.route＝"alien"）。
 ## - 号段（12-01 与 T648／T650 约定）：状态 11530～11539（实际用 11530～11535）、内部隐藏技能 11570～11579（实际用 11570～11573）。
 ## - 战斗对象引用严格用弱引用 _logic_ref＋_cur_logic()，所有战斗内临时字典按 instance id 建键，不持有战斗对象强引用。
-## - 数值按稿区间取中值暂填，全部集中在 PROVISIONAL_T643 标「待T643统一」；主动技 MP 消耗暂填 0。
+## - T662 数值与 MP 消耗已按 T628 档上限与 D209 第 11 名收口定值（见 NUMBERS_T662）；暴击溢出转化走 item_cri_raw 同一套。
 ## - 开关：ENABLED＝false（或 XTianqiFukong.ENABLED＝false）时异化路逻辑停用，只剩 K1 骨架。
 
 static var ENABLED := true
@@ -23,10 +23,10 @@ const STATE_IDS := [ST_EROSION_1, ST_EROSION_2, ST_EROSION_3, ST_EROSION_4, ST_E
 const CN_NUM := ["", "一", "二", "三", "四", "五"]
 
 # ---- 内部隐藏技能号（11570～11579，不入技能栏） ----
-const SK_SPIN_SLASH := 11570     # 翼刃回旋斩（血色逆喷射对带侵蚀目标追加，物理，攻击×1.65，不连锁）
+const SK_SPIN_SLASH := 11570     # 翼刃回旋斩（血色逆喷射对带侵蚀目标追加，物理，攻击×2，不连锁）
 const SK_EROSION_TICK := 11571   # 侵蚀·掉血（敌方行动前每层受芙空攻击力 30% 物理伤害，必中）
 const SK_EROSION_DETONATE := 11572  # 侵蚀·引爆（横扫引爆每个目标最多 2 层，每层 30% 物理伤害，必中）
-const SK_FINALE_EXPLODE := 11573 # 彗星终焉·爆炸（奥义按全场侵蚀每 2 层追加 1 次，物理全体，攻击×0.9，最多 5 次）
+const SK_FINALE_EXPLODE := 11573 # 彗星终焉·爆炸（奥义按全场侵蚀每 2 层追加 1 次，物理全体，攻击×1，最多 5 次）
 const HIDDEN_SKILLS := [SK_SPIN_SLASH, SK_EROSION_TICK, SK_EROSION_DETONATE, SK_FINALE_EXPLODE]
 
 # ---- 异化路 6 主动 7 被动（K1 定的号位） ----
@@ -47,15 +47,16 @@ const P_PHOENIX := XTianqiFukong.FK_ALIEN_PHOENIX        # 11530 异化不死鸟
 const ACTIVES := [THRUSTS, BLOOD_JET, PULSE_SWEEP, SYMBIOSIS, PHANTOM, FINALE]
 const MULTI_HIT_SKILLS := [THRUSTS, PULSE_SWEEP, PHANTOM]
 
-# ---- 暂填数值（稿区间取中值，全部待 T643 统一） ----
-const COEF_THRUSTS := 0.65          # 0.6～0.7，3 段（脉动中 5 段）
+# ---- 数值（T662 实测定值，全整数／整数百分比，守 T628 档上限与单段≤11） ----
+const COEF_THRUSTS := 0.8           # 翼刃连刺：3 段（脉动中 5 段）每段攻击力 80%（满条件 5×0.8×2.5＝10 ≤ 11）
 const THRUSTS_HITS := 3
 const THRUSTS_PULSE_EXTRA := 2      # 脉动中连刺 5 段（+2）
 const THRUSTS_EROSION := 2          # 合计挂 2 层（已含命中自带 1 层）
-const COEF_BLOOD_JET := 3.3         # 3.0～3.6
+const COEF_BLOOD_JET := 2.0         # 血色逆喷射：2 段每段攻击×2（合计 4，单段含档 5.0 ≤ 11）
+const BLOOD_JET_HITS := 2
 const BLOOD_JET_HP_COST := 0.10     # 代价：当前生命 10%（至少留 1 点）
-const COEF_SPIN_SLASH := 1.65       # 1.5～1.8
-const COEF_SWEEP := 0.65            # 0.6～0.7，3 段
+const COEF_SPIN_SLASH := 2.0        # 翼刃回旋斩：攻击×2（与主段合计含档 15.0 ≤ 20 爆发上限）
+const COEF_SWEEP := 1.0             # 脉动爆发·横扫：3 段每段攻击×1（含档 7.5 ≤ 10.0 全体爆发上限）
 const SWEEP_HITS := 3
 const SWEEP_DETONATE_CAP := 2       # 引爆每个目标最多 2 层
 const SWEEP_EXTRA_MIN := 2          # 合计引爆 2 层以上且本回合没再动过，再动 1 次
@@ -67,12 +68,14 @@ const PULSE_TURNS := 3              # 脉动持续 3 回合（进入那回合算
 const PULSE_AGI_RATE := 1.30        # 脉动：速度 +30%
 const PULSE_IGNORE_DEF := 0.15      # 脉动中多段招每段无视 15% 防御
 const IGNORE_DEF_CAP := 0.50        # 1.4：全稿无视防御合计上限
-const COEF_PHANTOM := 0.55          # 0.5～0.6，随机 8 段
+const COEF_PHANTOM := 1.4           # 残影乱舞·绝：随机 8 段每段攻击力 140%（合计 11.2，含档 28.0 ≤ 30，单段 3.5 ≤ 11）
 const PHANTOM_HITS := 8
 const PHANTOM_DRAIN := 0.15         # 造成伤害的 15% 回复生命
 const PHANTOM_KILL_CD_CUT := 2      # 击败敌人时冷却 −2 回合（每次施放 1 次）
-const COEF_FINALE := 3.3            # 3.0～3.6
-const COEF_FINALE_EXPLODE := 0.90   # 0.8～1.0
+const COEF_FINALE := 2.0            # 奥义·彗星终焉主目标：3 段每段攻击×2（本体 15.0＋满 5 爆 12.5＝27.5 ∈ 24～30，单段 5.0 ≤ 11）
+const SUB_COEF_FINALE := 0.4        # 奥义·彗星终焉副目标：3 段每段攻击力 40%（本体 3.0＋满 5 爆 12.5＝15.5 ≤ 16）
+const FINALE_HITS := 3
+const COEF_FINALE_EXPLODE := 1.0    # 彗星终焉·爆炸：每次攻击×1（最多 5 次含档 12.5；主 27.5、副 15.5）
 const FINALE_LAYERS_PER_BLAST := 2  # 每 2 层追加 1 次爆炸
 const FINALE_MAX_BLASTS := 5        # 最多 5 次
 const EROSION_MAX := 5              # 侵蚀上限 5 层
@@ -89,17 +92,18 @@ const CRIT_OVER_CAP := 0.30         # 最多 +30%
 const PHOENIX_HEAL_PER := 0.03      # 异化不死鸟：每层侵蚀回复最大生命 3%
 const PHOENIX_HEAL_CAP := 0.30      # 最多 30%
 
-const PROVISIONAL_T643 := {
-	"status": "待T643统一",
-	"source": "天启篇_新角色_芙空与咩咩子_设定_v2.3.md 3.3",
-	"mp_cost": {"value": 0, "range": "未定", "note": "异化路主动技 MP 消耗待 T643 全局重排统一"},
-	"thrusts": {"skill_id": THRUSTS, "coef": COEF_THRUSTS, "range": [0.6, 0.7], "hits": [3, 5]},
-	"blood_jet": {"skill_id": BLOOD_JET, "coef": COEF_BLOOD_JET, "range": [3.0, 3.6]},
-	"spin_slash": {"skill_id": SK_SPIN_SLASH, "coef": COEF_SPIN_SLASH, "range": [1.5, 1.8]},
-	"pulse_sweep": {"skill_id": PULSE_SWEEP, "coef": COEF_SWEEP, "range": [0.6, 0.7], "hits": 3},
-	"phantom": {"skill_id": PHANTOM, "coef": COEF_PHANTOM, "range": [0.5, 0.6], "hits": 8},
-	"finale": {"skill_id": FINALE, "coef": COEF_FINALE, "range": [3.0, 3.6]},
-	"finale_explode": {"skill_id": SK_FINALE_EXPLODE, "coef": COEF_FINALE_EXPLODE, "range": [0.8, 1.0]},
+## T662 异化路定值清单（已收口）
+const NUMBERS_T662 := {
+	"status": "T662已定值",
+	"source": "T662（设定 v2.3 3.3＋T628 档上限＋D209 第 11 名）",
+	"thrusts": {"skill_id": THRUSTS, "coef": COEF_THRUSTS, "hits": [THRUSTS_HITS, THRUSTS_HITS + THRUSTS_PULSE_EXTRA], "mp_pct": 0},
+	"blood_jet": {"skill_id": BLOOD_JET, "coef": COEF_BLOOD_JET, "hits": BLOOD_JET_HITS, "mp_pct": 10},
+	"spin_slash": {"skill_id": SK_SPIN_SLASH, "coef": COEF_SPIN_SLASH, "hits": 1},
+	"pulse_sweep": {"skill_id": PULSE_SWEEP, "coef": COEF_SWEEP, "hits": SWEEP_HITS, "mp_pct": 10},
+	"symbiosis": {"skill_id": SYMBIOSIS, "mp_pct": 20},
+	"phantom": {"skill_id": PHANTOM, "coef": COEF_PHANTOM, "hits": PHANTOM_HITS, "mp_pct": 20},
+	"finale": {"skill_id": FINALE, "coef": COEF_FINALE, "sub_coef": SUB_COEF_FINALE, "hits": FINALE_HITS, "mp_pct": 20},
+	"finale_explode": {"skill_id": SK_FINALE_EXPLODE, "coef": COEF_FINALE_EXPLODE, "max_blasts": FINALE_MAX_BLASTS},
 	"erosion": {"tick_id": SK_EROSION_TICK, "detonate_id": SK_EROSION_DETONATE, "coef_per_layer": EROSION_COEF},
 }
 
@@ -301,10 +305,10 @@ static func hidden_specs() -> Dictionary:
 	if not ENABLED:
 		return {}
 	return {
-		SK_SPIN_SLASH: ["翼刃回旋斩", true, 1, 1, 1, XTianqiFukong.ELEM_NONE, 0, 64, 120, ["目标：敌方单体", "伤害：物理，攻击×1.65"]],
-		SK_EROSION_TICK: ["侵蚀", true, 1, 0, 1, XTianqiFukong.ELEM_NONE, 0, 706, 0, ["目标：敌方单体", "伤害：物理，每层侵蚀芙空攻击×0.3"]],
-		SK_EROSION_DETONATE: ["侵蚀·引爆", true, 1, 0, 1, XTianqiFukong.ELEM_NONE, 0, 706, 120, ["目标：敌方单体", "伤害：物理，引爆每层芙空攻击×0.3"]],
-		SK_FINALE_EXPLODE: ["彗星终焉·爆炸", true, 2, 1, 1, XTianqiFukong.ELEM_NONE, 0, 467, 784, ["目标：敌方全体", "伤害：物理，攻击×0.9"]],
+		SK_SPIN_SLASH: ["翼刃回旋斩", true, 1, 1, 1, XTianqiFukong.ELEM_NONE, 0, 64, 120, ["目标：敌方单体", "伤害：物理，攻击×2"]],
+		SK_EROSION_TICK: ["侵蚀", true, 1, 0, 1, XTianqiFukong.ELEM_NONE, 0, 706, 0, ["目标：敌方单体", "伤害：物理，每层侵蚀芙空攻击力30%"]],
+		SK_EROSION_DETONATE: ["侵蚀·引爆", true, 1, 0, 1, XTianqiFukong.ELEM_NONE, 0, 706, 120, ["目标：敌方单体", "伤害：物理，引爆每层芙空攻击力30%"]],
+		SK_FINALE_EXPLODE: ["彗星终焉·爆炸", true, 2, 1, 1, XTianqiFukong.ELEM_NONE, 0, 467, 784, ["目标：敌方全体", "伤害：物理，攻击×1"]],
 	}
 
 
@@ -320,12 +324,18 @@ static func patch_skill(id: int, r: Dictionary) -> void:
 		THRUSTS:
 			r.repeats = THRUSTS_HITS
 			r.erase("yepSeq")
+		BLOOD_JET:
+			r.repeats = BLOOD_JET_HITS
+			r.erase("yepSeq")
 		PULSE_SWEEP:
 			r.repeats = SWEEP_HITS
 			r.erase("yepSeq")
 		PHANTOM:
 			r.scope = 3  # 敌方随机（每段由 retarget_segment 独立随机选存活敌人，共 8 段）
 			r.repeats = PHANTOM_HITS
+			r.erase("yepSeq")
+		FINALE:
+			r.repeats = FINALE_HITS
 			r.erase("yepSeq")
 	if HIDDEN_SKILLS.has(id):
 		r.erase("yepSeq")
@@ -374,7 +384,15 @@ static func owns_formula(id: int) -> bool:
 	return ENABLED and (ACTIVES.has(id) or HIDDEN_SKILLS.has(id))
 
 
-static func formula(a, item: Dictionary) -> float:
+static func sub_coef_of(id: int) -> float:
+	return SUB_COEF_FINALE if ENABLED and id == FINALE else 0.0
+
+
+static func main_coef_of(id: int) -> float:
+	return COEF_FINALE if ENABLED and id == FINALE else 0.0
+
+
+static func formula(a, b, item: Dictionary) -> float:
 	var id := int(item.get("id", 0))
 	var scale := XTianqiSkills.level_scale(a)
 	var atk := float(a.atk) if a != null else 0.0
@@ -384,7 +402,7 @@ static func formula(a, item: Dictionary) -> float:
 		BLOOD_JET: coef = COEF_BLOOD_JET
 		PULSE_SWEEP: coef = COEF_SWEEP
 		PHANTOM: coef = COEF_PHANTOM
-		FINALE: coef = COEF_FINALE
+		FINALE: coef = SUB_COEF_FINALE if XTianqiSkills.is_sub_target(a, b, item) else COEF_FINALE
 		SK_SPIN_SLASH: coef = COEF_SPIN_SLASH
 		SK_FINALE_EXPLODE: coef = COEF_FINALE_EXPLODE
 		SK_EROSION_TICK, SK_EROSION_DETONATE:
@@ -461,12 +479,31 @@ static func damage_ops(item: Dictionary, a, b) -> Array:
 	if _knows(a, P_CONVERT):
 		cdmg += CONVERT_CDMG_PER * float(convert_stacks(a))
 	if _knows(a, P_CRIT_OVER):
-		var raw_cri := float(a.cri) + ((a as XActor).crit_push(item) if a is XActor else 0.0) + cri_bonus(a, b)
+		var raw_cri := _effective_cri(item, a, b)
 		if raw_cri > 1.0:
 			cdmg += minf(CRIT_OVER_CAP, (raw_cri - 1.0) * CRIT_OVER_RATIO)
 	if cdmg > 0.0:
 		ops.append({"op": "add", "field": "criticalAdd", "value": cdmg})
 	return ops
+
+
+## T662（T649 P3-2）：暴击溢出转化共用 XBattleLogic.item_cri_raw 同一套（含免暴击、XNumberBoost、crit_after_cev 等）
+static func _effective_cri(item: Dictionary, a, b) -> float:
+	var logic = _cur_logic()
+	if logic != null:
+		return logic.item_cri_raw(a, item, b)
+	if XTianqiHorsemen.crit_immune(b) or XTianqiCombat.crit_immune(b) or XGuyu.sure(item):
+		return 0.0
+	var dmg = item.get("damage", {})
+	var can_crit := dmg is Dictionary and bool(dmg.get("critical", false))
+	var cri := XNumberBoost.item_cri(item, a, b, func():
+		var rate := float(a.cri) + ((a as XActor).crit_push(item) if a is XActor else 0.0) + XTianqiFukong.cri_bonus(a, b)
+		return XTianqiCombat.crit_after_cev(rate, a, item, b) if can_crit else 0.0)
+	cri = XYunshang.cri(a, item, cri)
+	cri = XTianqiSkills.item_cri(a, item, b, cri)
+	cri *= XTianqiRewards.cri_mult(a)
+	cri = XTianqiTrumpet.cri(a, cri)
+	return maxf(0.0, cri)
 
 
 # ---- 战斗生命周期 ----

@@ -225,7 +225,9 @@ func _test_route_and_db() -> void:
 	check("alien_hidden_skills_11570_11579", sk_ok)
 	check("erosion_tick_and_detonate_certain_hit", int(XDB.rec("Skills", A.SK_EROSION_TICK).get("hitType", -1)) == 0 and int(XDB.rec("Skills", A.SK_EROSION_DETONATE).get("hitType", -1)) == 0)
 	check("alien_multi_skills_no_yepseq", not XDB.rec("Skills", A.THRUSTS).has("yepSeq") and not XDB.rec("Skills", A.PULSE_SWEEP).has("yepSeq") and not XDB.rec("Skills", A.PHANTOM).has("yepSeq"))
-	check("alien_numbers_marked_t643", str(A.PROVISIONAL_T643.status) == "待T643统一")
+	check("alien_numbers_settled_t662", str(A.NUMBERS_T662.status) == "T662已定值"
+			and int(XDB.rec("Skills", A.BLOOD_JET).get("repeats", 0)) == A.BLOOD_JET_HITS
+			and int(XDB.rec("Skills", A.FINALE).get("repeats", 0)) == A.FINALE_HITS)
 	# 异化路不再使用龙气
 	var logic := _alien_battle(s, 65)
 	var u := _fk(logic)

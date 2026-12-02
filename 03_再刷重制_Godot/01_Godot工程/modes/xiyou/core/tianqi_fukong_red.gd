@@ -19,7 +19,7 @@ extends RefCounted
 const ST_AIRBORNE := 11506      # 滞空（闪避+25%；爆伤、不被反击、受全体招−30% 在伤害钩子里）
 const ST_RED_ACTIVE := 11507    # 红光活性（速度+20%、攻击+15%、暴击率+15%、免疫属性异常；爆伤+30% 在伤害钩子里）
 const ST_SCORCH := 11508        # 龙气焦土（敌人身上，2 回合：行动前受火焰伤害）
-const ST_OVERLOAD := 11509      # 龙气过载（自己，2 回合：下一招伤害招伤害+80%）
+const ST_OVERLOAD := 11509      # 龙气过载（自己，2 回合：下一招伤害招伤害+60%）
 const ST_FREE_ULT := 11510      # 彗星待发（不灭红光：下一次奥义·赤红彗星不要龙气、无视冷却）
 const STATE_IDS := [ST_AIRBORNE, ST_RED_ACTIVE, ST_SCORCH, ST_OVERLOAD, ST_FREE_ULT]
 
@@ -42,15 +42,18 @@ const P_IMMORTAL := XTianqiFukong.FK_RED_IMMORTAL
 const ACTIVES := [GLIDE, DIVE, OVERLOAD, FLASH, ULT]
 const DAMAGE_ACTIVES := [GLIDE, DIVE, FLASH, ULT]
 
-# ---- 数值（稿区间取中，全部待 T643 统一） ----
-const COEF_GLIDE := 1.75            # 1.6～1.9
-const COEF_DIVE := 3.5              # 3.2～3.8
-const COEF_DIVE_SPLASH := 1.1       # 1.0～1.2
-const COEF_FLASH := 1.45            # 每层龙气 1.3～1.6
-const COEF_ULT := 5.5               # 5.0～6.0
-const COEF_SCORCH := 0.55           # 0.5～0.6
-const COEF_AFTERSHOCK := 1.1        # 1.0～1.2
-const OVERLOAD_BONUS := 0.8         # +60%～+100%
+# ---- 数值（T662 实测定值，全整数／整数百分比，守 T628 档上限与单段≤11、追击≤3） ----
+const COEF_GLIDE := 2.0             # 常规全体：攻击×2（含档 5.0 ≤ 副目标 6.0）
+const COEF_DIVE := 1.0              # 俯冲主目标：2 段每段攻击×1（合计 2，含档 5.0；叠过载单段 4.0 ≤ 11）
+const DIVE_HITS := 2
+const COEF_DIVE_SPLASH := 1.0       # 俯冲其余敌人波及：攻击×1（含档 2.5 ≤ 6.0）
+const COEF_FLASH := 1.0             # 龙闪：每层龙气 1 段、每段攻击×1（3 层 3 段，单段含档 2.5，叠过载 4.0 ≤ 11）
+const COEF_ULT := 1.6               # 奥义·赤红彗星主目标：4 段每段攻击力 160%（不叠过载本体 16.0＋余震 1.5＋2 回合焦土 2.5＝20.0；叠过载本体 25.6、合计 29.6 ∈ 24～30，单段 6.4 ≤ 11）
+const SUB_COEF_ULT := 0.6           # 奥义·赤红彗星副目标：4 段每段攻击力 60%（不叠过载 6.0＋4.0＝10.0；叠过载 9.6＋4.0＝13.6 ≤ 16）
+const ULT_HITS := 4
+const COEF_SCORCH := 0.5            # 龙气焦土：攻击力 50%（含档 1.25 ≤ 3.0）
+const COEF_AFTERSHOCK := 0.6        # 天灾级余震：攻击力 60%（每回合 1 次，含档 1.5 ≤ 3.0）
+const OVERLOAD_BONUS := 0.6         # 过载吸气下招伤害 +60%（稿区间 +60%～+100%，整数百分比）
 const OVERLOAD_HP_COST := 0.15      # 当前生命 15%（至少留 1 点）
 const OVERLOAD_SHIELD := 0.15       # 护盾＝最大生命 15%
 const OVERLOAD_TURNS := 2
@@ -71,18 +74,18 @@ const AIR_AOE_TAKEN := 0.7          # 受全体招伤害 −30%（Kyo 定第 6 �
 const CRISIS_HP_RATE := 0.5
 const FLASH_CRISIS_STACKS := 3
 
-const PROVISIONAL_T643 := {
-	"status": "待T643统一",
-	"source": "天启篇_新角色_芙空与咩咩子_设定_v2.3.md 3.2",
-	"mp_cost": {"value": 0, "range": "未定", "note": "红光路主动技 MP 消耗待 T643 全局重排统一"},
-	"glide": {"skill_id": GLIDE, "coef": COEF_GLIDE, "range": [1.6, 1.9]},
-	"dive": {"skill_id": DIVE, "coef": COEF_DIVE, "range": [3.2, 3.8]},
-	"dive_splash": {"skill_id": SK_DIVE_SPLASH, "coef": COEF_DIVE_SPLASH, "range": [1.0, 1.2]},
-	"overload_bonus": {"skill_id": OVERLOAD, "value": OVERLOAD_BONUS, "range": [0.6, 1.0]},
-	"flash": {"skill_id": FLASH, "coef_per_qi": COEF_FLASH, "range": [1.3, 1.6]},
-	"ult": {"skill_id": ULT, "coef": COEF_ULT, "range": [5.0, 6.0]},
-	"scorch": {"skill_id": SK_SCORCH_TICK, "coef": COEF_SCORCH, "range": [0.5, 0.6]},
-	"aftershock": {"skill_id": SK_AFTERSHOCK, "coef": COEF_AFTERSHOCK, "range": [1.0, 1.2]},
+## T662 红光路定值清单（已收口）
+const NUMBERS_T662 := {
+	"status": "T662已定值",
+	"source": "T662（设定 v2.3 3.2＋T628 档上限＋D209 第 11 名）",
+	"glide": {"skill_id": GLIDE, "coef": COEF_GLIDE, "hits": 1, "mp_pct": 0},
+	"dive": {"skill_id": DIVE, "coef": COEF_DIVE, "hits": DIVE_HITS, "mp_pct": 5},
+	"dive_splash": {"skill_id": SK_DIVE_SPLASH, "coef": COEF_DIVE_SPLASH, "hits": 1},
+	"overload_bonus": {"skill_id": OVERLOAD, "value": OVERLOAD_BONUS, "mp_pct": 10},
+	"flash": {"skill_id": FLASH, "coef_per_hit": COEF_FLASH, "hits_per_qi": 1, "mp_pct": 10},
+	"ult": {"skill_id": ULT, "coef": COEF_ULT, "sub_coef": SUB_COEF_ULT, "hits": ULT_HITS, "mp_pct": 20},
+	"scorch": {"skill_id": SK_SCORCH_TICK, "coef": COEF_SCORCH},
+	"aftershock": {"skill_id": SK_AFTERSHOCK, "coef": COEF_AFTERSHOCK},
 }
 
 # ---- 战斗内临时数据（开战清、战末清；按 instance id 存，不存战斗对象；不写存档） ----
@@ -142,10 +145,33 @@ static func _text(t: String) -> Dictionary:
 ## 隐藏内部技能规格（格式同 XTianqiFukong._skill_specs）
 static func hidden_specs() -> Dictionary:
 	return {
-		SK_AFTERSHOCK: ["龙气余震", true, 2, 1, 1, XTianqiFukong.ELEM_FIRE, 0, 881, 697, ["目标：敌方全体", "伤害：火焰，攻击×1.1"]],
-		SK_DIVE_SPLASH: ["俯冲波及", true, 1, 1, 1, XTianqiFukong.ELEM_FIRE, 0, 512, 697, ["目标：敌方单体", "伤害：火焰，攻击×1.1"]],
-		SK_SCORCH_TICK: ["龙气焦土", true, 1, 0, 1, XTianqiFukong.ELEM_FIRE, 0, 467, 697, ["目标：敌方单体", "伤害：火焰，攻击×0.55"]],
+		SK_AFTERSHOCK: ["龙气余震", true, 2, 1, 1, XTianqiFukong.ELEM_FIRE, 0, 881, 697, ["目标：敌方全体", "伤害：火焰，攻击力60%"]],
+		SK_DIVE_SPLASH: ["俯冲波及", true, 1, 1, 1, XTianqiFukong.ELEM_FIRE, 0, 512, 697, ["目标：敌方单体", "伤害：火焰，攻击×1"]],
+		SK_SCORCH_TICK: ["龙气焦土", true, 1, 0, 1, XTianqiFukong.ELEM_FIRE, 0, 467, 697, ["目标：敌方单体", "伤害：火焰，攻击力50%"]],
 	}
+
+
+## XTianqiFukong.skill_rec 落缓存前：T662 拆段守单段≤11（俯冲 2 段、龙闪按层 1～3 段、奥义 4 段）
+static func patch_skill(id: int, r: Dictionary) -> void:
+	match id:
+		DIVE:
+			r.repeats = DIVE_HITS
+			r.erase("yepSeq")
+		FLASH:
+			r.repeats = 1
+			r.erase("yepSeq")
+		ULT:
+			r.repeats = ULT_HITS
+			r.erase("yepSeq")
+
+
+## 龙闪按消耗龙气层数打 1～3 段（battle_logic.repeats 经 XTianqiFukong.repeats 转发）
+static func repeats(u, skill: Dictionary, n: int) -> int:
+	if not _on() or not is_red(u) or XBattleLogic.is_item(skill):
+		return n
+	if int(skill.get("id", 0)) == FLASH:
+		return maxi(1, flash_stacks(u))
+	return n
 
 
 static func state_rec(id: int, base_table: Array) -> Dictionary:
@@ -186,14 +212,14 @@ static func state_rec(id: int, base_table: Array) -> Dictionary:
 			r.autoRemovalTiming = 2
 			r.minTurns = SCORCH_TURNS
 			r.maxTurns = SCORCH_TURNS
-			desc = "2回合内，每次行动前受到芙空的火焰伤害（攻击×0.55）。"
+			desc = "2回合内，每次行动前受到芙空的火焰伤害（攻击力50%）。"
 		ST_OVERLOAD:
 			r.name = "龙气过载"
 			r.iconIndex = 72
 			r.autoRemovalTiming = 2
 			r.minTurns = OVERLOAD_TURNS
 			r.maxTurns = OVERLOAD_TURNS
-			desc = "2回合内自己主动放的下一招伤害招，伤害+80%。"
+			desc = "2回合内自己主动放的下一招伤害招，伤害+60%。"
 		ST_FREE_ULT:
 			r.name = "彗星待发"
 			r.iconIndex = 881
@@ -210,13 +236,21 @@ static func owns_formula(id: int) -> bool:
 	return ACTIVES.has(id) or HIDDEN_SKILLS.has(id)
 
 
+static func sub_coef_of(id: int) -> float:
+	return SUB_COEF_ULT if id == ULT else 0.0
+
+
+static func main_coef_of(id: int) -> float:
+	return COEF_ULT if id == ULT else 0.0
+
+
 static func flash_stacks(a) -> int:
 	if _crisis_casting:
 		return FLASH_CRISIS_STACKS
 	return maxi(1, XTianqiFukong.qi(a))
 
 
-static func formula(a, item: Dictionary) -> float:
+static func formula(a, b, item: Dictionary) -> float:
 	var id := int(item.get("id", 0))
 	var scale := XTianqiSkills.level_scale(a)
 	var atk := float(a.atk) if a != null else 0.0
@@ -224,8 +258,8 @@ static func formula(a, item: Dictionary) -> float:
 	match id:
 		GLIDE: coef = COEF_GLIDE
 		DIVE: coef = COEF_DIVE
-		FLASH: coef = COEF_FLASH * float(flash_stacks(a))
-		ULT: coef = COEF_ULT
+		FLASH: coef = COEF_FLASH  # T662：龙闪按龙气层数打 1～3 段（repeats 返 flash_stacks），每段攻击×1 守单段≤11
+		ULT: coef = SUB_COEF_ULT if XTianqiSkills.is_sub_target(a, b, item) else COEF_ULT
 		SK_AFTERSHOCK: coef = COEF_AFTERSHOCK
 		SK_DIVE_SPLASH: coef = COEF_DIVE_SPLASH
 		SK_SCORCH_TICK: coef = COEF_SCORCH
@@ -545,7 +579,7 @@ static func flush(logic) -> Array:
 	return logs
 
 
-## 危机暴走（35 级）：每场 1 次，生命首次低于 50% → 解除自身控制，龙气补满，立刻自动放一次龙闪（按 3 层，不耗龙气、不进冷却）
+## 危机暴走（35 级）：每场 1 次，生命首次低于 50% → 解除自身控制，龙气补满，立刻自动放一次龙闪（按 3 层，不耗龙气、不耗魔法、不进冷却）
 static func _crisis(logic, a) -> Array:
 	if not _knows(a, P_CRISIS):
 		return []
@@ -561,10 +595,12 @@ static func _crisis(logic, a) -> Array:
 		return logs
 	var had_cd: bool = a.cooldowns.has(FLASH)
 	var cd = a.cooldowns.get(FLASH, 0.0)
+	var prev_mp: float = float(a.mp)
 	_crisis_casting = true
 	_crisis_hit = false
 	logs.append_array(_derived(logic, a, FLASH, foes[0], "module.fukong.crisis"))
 	_crisis_casting = false
+	a.mp = prev_mp
 	if had_cd:
 		a.cooldowns[FLASH] = cd
 	else:

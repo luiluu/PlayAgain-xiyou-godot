@@ -189,16 +189,26 @@ func _run() -> void:
 		"missing": (["词条掷满挑最大", "黑印满配攒五层", "真印无视防御", "秘籍格", "号卷"] if bare else []) + ([] if brand_pct > 0.0 else ["烙印（--brand=0＝烙印 0；锚临时取 200 万＝300 万÷1.50，稿第九节第 3 条）"])}
 	var tiers := [XTier.SUPER, XTier.STRONG, XTier.WEAK] if tier_arg == "all" else [{"super": XTier.SUPER, "strong": XTier.STRONG, "weak": XTier.WEAK}[tier_arg]]
 	# T204＋T209（协调 11-18）：超强者 18 人都要进量表——152 徐凤年（停用中）走 probe_enabled、180 五条悟（天启篇专属、要解锁最强之名）临时当已解锁；量完还原
+	# T662：显式 --actors 包含 181 芙空／182 咩咩子时临时放开占位 unlock_override，量完还原，不波及未传 --actors 的旧跑法
 	var probe_was: Array = XImportedBalance.probe_enabled.duplicate()
 	var gojo_was := XGojo.unlock_override
+	var ph_was: Dictionary = XTianqiPlaceholders.unlock_override.duplicate()
 	XImportedBalance.probe_enabled = probe_was + PROBE_ENABLE
 	XGojo.unlock_override = 1
+	for fid in XTianqiFukong.ACTORS:
+		if only.has(int(fid)):
+			XTianqiPlaceholders.unlock_override[int(fid)] = true
 	for tier in tiers:
 		var peaks := []
-		for id in XTianqiSkills.ids(tier, true):
+		var tier_ids: Array = XTianqiSkills.ids(tier, true).duplicate()
+		if tier == XTier.SUPER:
+			for fid in XTianqiFukong.ACTORS:
+				if only.has(int(fid)) and not tier_ids.has(int(fid)):
+					tier_ids.append(int(fid))
+		for id in tier_ids:
 			if not only.is_empty() and not only.has(int(id)):
 				continue
-			if XImportedBalance.is_disabled_actor(int(id)) and int(id) != XGojo.ACTOR:  # 五条悟的 hidden 看「当前存档」，_state 之前可能还不是天启篇档
+			if XImportedBalance.is_disabled_actor(int(id)) and int(id) != XGojo.ACTOR and not XTianqiFukong.owns_actor(int(id)):  # 五条悟／芙空／咩咩子的 hidden 看「当前存档」，_state 之前可能还不是天启篇档
 				print("K_SKIP %d disabled" % int(id))
 				continue
 			if surv_mode:
@@ -224,6 +234,7 @@ func _run() -> void:
 				"max_brand": peaks[-1] * (1.0 + float(report.brand_max_bonus)) if brand_pct <= 0.0 else peaks[-1]}
 	XImportedBalance.probe_enabled = probe_was
 	XGojo.unlock_override = gojo_was
+	XTianqiPlaceholders.unlock_override = ph_was
 	XTianqiBase.PHASE4 = was[0]
 	XTianqiSkills.MASTERY = was[1]
 	XTianqiBrand.ENABLED = was[2]

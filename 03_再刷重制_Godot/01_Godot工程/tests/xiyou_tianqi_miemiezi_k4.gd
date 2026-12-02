@@ -229,6 +229,7 @@ func _king_logic(level := 60) -> Array:
 	var s := _new_tianqi_state()
 	var mm := s.actor(182)
 	mm.change_level(level)
+	mm.recover_all()  # T662 技能落 MP 消耗，升级后补满蓝
 	XTianqiFukong.set_miemiezi_king(mm, true)
 	var logic := _make_logic(s, [182], 2)
 	_make_tanky(logic)
