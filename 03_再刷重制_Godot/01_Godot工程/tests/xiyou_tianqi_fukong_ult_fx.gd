@@ -122,11 +122,13 @@ func _test_assets() -> void:
 		check("assets.fx_4steps_%d" % sid, fxs.size() == 4, fxs.size())
 		var ok_fx := true
 		for p in fxs:
-			if not ResourceLoader.exists(str(p)):
+			var sp := str(p)
+			if not ResourceLoader.exists(sp):
 				ok_fx = false
 				break
-			var t: Texture2D = load(str(p))
-			if t == null or t.get_size() != Vector2(1280, 720):
+			var t: Texture2D = load(sp)
+			var exp_rect := XTianqiFukongUltFx.fx_rect_for(sp)
+			if t == null or t.get_size() != exp_rect.size or exp_rect.size.x <= 0.0 or exp_rect.size.y <= 0.0:
 				ok_fx = false
 				break
 		check("assets.fx_load_%d" % sid, ok_fx, fxs)
@@ -392,12 +394,16 @@ func _test_target_alignment_and_alt_formation() -> void:
 	ult1.seek_base_frame(104.0)  # 段 3 音爆命中（pos_from = pos_to = ZERO，当前偏移直接等于 target_offset）
 	var expected_off := (boss_center - XTianqiFukongUltFx.REF_TARGET_POS).clamp(
 		XTianqiFukongUltFx.TARGET_OFFSET_MIN, XTianqiFukongUltFx.TARGET_OFFSET_MAX)
+	var red03_rect := XTianqiFukongUltFx.fx_rect_for(XTianqiFukongUltFx.DIR + "fx_red_comet_03.png")
+	var fx_cur_node: Control = ult1.get_node("FxStage/FxCur") as Control
 	check("align.alt_formation_distinct", boss_center.distance_to(all_center) > 25.0, [boss_center, all_center])
-	check("align.alt_formation_tracks_boss",
-		ult1.target_anchor().distance_to(boss_center) < 0.5
-		and ult1.target_offset().distance_to(expected_off) < 0.5
-		and ult1.current_fx_offset().distance_to(expected_off) < 0.5,
-		[ult1.target_anchor(), boss_center, ult1.target_offset(), expected_off, ult1.current_fx_offset()])
+	var ok_a := ult1.target_anchor().distance_to(boss_center) < 0.5
+	var ok_b := ult1.target_offset().distance_to(expected_off) < 0.5
+	var ok_c := ult1.current_fx_offset().distance_to(expected_off) < 0.5
+	var ok_d := fx_cur_node != null and fx_cur_node.size.distance_to(red03_rect.size) < 0.5
+	var ok_e := fx_cur_node != null and fx_cur_node.position.distance_to(red03_rect.position + expected_off) < 0.5
+	check("align.alt_formation_tracks_boss", ok_a and ok_b and ok_c and ok_d and ok_e,
+		[ok_a, ok_b, ok_c, ok_d, ok_e, fx_cur_node.size if fx_cur_node else null, fx_cur_node.position if fx_cur_node else null, red03_rect])
 
 	if shot_dir != "" and DisplayServer.get_name() != "headless":
 		await _capture(shot_dir, "05_alt_formation_fx.png")

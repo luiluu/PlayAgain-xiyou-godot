@@ -13,11 +13,11 @@
 | `cover_ruiner_dive.png` | 咩咩子 · 破棘灭尽旋·天（`11534`） | `T652_r7_破棘灭尽旋·天_封面.png`（提交 `253540e8`） |
 | `cover_king_dive.png` | 咩咩子 · 破棘灭尽旋·极（`11543`） | `T652_r7_破棘灭尽旋·极_封面.png`（提交 `253540e8`） |
 
-## 二、四招 4 段手绘战斗特效层（1280×720 RGBA PNG）
+## 二、四招 4 段独立透明手绘战斗特效层（T664 紧裁有效区 RGBA PNG）
 
-从私密仓 T652 r5（提交 `761012af`）与 r6（提交 `0f1901af`）定稿战斗内特效关键帧剥离 `DemonCastle1` 样稿底图、样例精灵与样稿标注框后得到的独立透明特效层，适配任意战斗背景，播放层级为「战斗背景之上、角色与界面之下」（参考五条悟无量空处），一次性播完退场、不做常驻领域：
+取自私密设计仓 `重制设定/美术定妆图/_候选/T664_特效透明层/`（提交 `a92ba8f9`、`e5c91d2e`），由小o 按 T652 r5/r6 定稿关键帧重绘纯透明手绘特效层并裁有效区压体积；1280×720 参考落位按同目录 `placement_1280x720.csv` 登记在 `XTianqiFukongUltFx.FX_RECTS` 中，并在战斗中按实际目标（单体跟目标、全体跟敌群中心）动态平移对齐：
 
-- **奥义·赤红彗星（`11511`）**：`fx_red_comet_01.png`（逆喷升空）、`fx_red_comet_02.png`（彗星陡降）、`fx_red_comet_03.png`（音爆命中）、`fx_red_comet_04.png`（焦土滞空）
-- **奥义·彗星终焉（`11523`）**：`fx_comet_finale_01.png`（脉动跃迁）、`fx_comet_finale_02.png`（空间星坠）、`fx_comet_finale_03.png`（侵蚀五连爆）、`fx_comet_finale_04.png`（终焉清蚀）
-- **破棘灭尽旋·天（`11534`）**：`fx_ruiner_dive_01.png`（拔高俯冲）、`fx_ruiner_dive_02.png`（破棘旋砸）、`fx_ruiner_dive_03.png`（五根黑刺）、`fx_ruiner_dive_04.png`（残刺软化）
-- **破棘灭尽旋·极（`11543`）**：`fx_king_dive_01.png`（棘王跃空）、`fx_king_dive_02.png`（金刚旋砸）、`fx_king_dive_03.png`（五棘引爆裂伤）、`fx_king_dive_04.png`（回血留棘）
+- **奥义·赤红彗星（`11511`）**：`fx_red_comet_01.png`（462×431 @ 798,137）、`fx_red_comet_02.png`（957×610 @ 166,25）、`fx_red_comet_03.png`（1126×478 @ 20,212）、`fx_red_comet_04.png`（740×172 @ 132,468）
+- **奥义·彗星终焉（`11523`）**：`fx_comet_finale_01.png`（415×527 @ 843,90）、`fx_comet_finale_02.png`（1070×546 @ 97,104）、`fx_comet_finale_03.png`（788×435 @ 100,242）、`fx_comet_finale_04.png`（690×152 @ 105,442）
+- **破棘灭尽旋·天（`11534`）**：`fx_ruiner_dive_01.png`（973×382 @ 177,234）、`fx_ruiner_dive_02.png`（1030×612 @ 35,53）、`fx_ruiner_dive_03.png`（947×588 @ 81,70）、`fx_ruiner_dive_04.png`（655×234 @ 97,423）
+- **破棘灭尽旋·极（`11543`）**：`fx_king_dive_01.png`（1060×538 @ 158,142）、`fx_king_dive_02.png`（987×667 @ 87,16）、`fx_king_dive_03.png`（987×630 @ 121,38）、`fx_king_dive_04.png`（970×339 @ 143,352）

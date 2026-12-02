@@ -49,7 +49,7 @@ const COVERS := {
 	SK_KING_DIVE: DIR + "cover_king_dive.png",
 }
 
-## 四招 4 段战斗特效图（1280×720 RGBA PNG，照 T652 r5/r6 关键帧顺序）
+## 四招 4 段战斗特效图（T664 紧裁有效区 RGBA PNG，照 T652 r5/r6 关键帧顺序）
 const FX_FRAMES := {
 	SK_RED_COMET: [
 		DIR + "fx_red_comet_01.png",
@@ -75,6 +75,26 @@ const FX_FRAMES := {
 		DIR + "fx_king_dive_03.png",
 		DIR + "fx_king_dive_04.png",
 	],
+}
+
+## T664 紧裁特效图在 1280×720 参考战斗画布上的精确落位矩形（来源：私密仓 T664_特效透明层/placement_1280x720.csv）
+const FX_RECTS := {
+	DIR + "fx_red_comet_01.png": Rect2(798, 137, 462, 431),
+	DIR + "fx_red_comet_02.png": Rect2(166, 25, 957, 610),
+	DIR + "fx_red_comet_03.png": Rect2(20, 212, 1126, 478),
+	DIR + "fx_red_comet_04.png": Rect2(132, 468, 740, 172),
+	DIR + "fx_comet_finale_01.png": Rect2(843, 90, 415, 527),
+	DIR + "fx_comet_finale_02.png": Rect2(97, 104, 1070, 546),
+	DIR + "fx_comet_finale_03.png": Rect2(100, 242, 788, 435),
+	DIR + "fx_comet_finale_04.png": Rect2(105, 442, 690, 152),
+	DIR + "fx_ruiner_dive_01.png": Rect2(177, 234, 973, 382),
+	DIR + "fx_ruiner_dive_02.png": Rect2(35, 53, 1030, 612),
+	DIR + "fx_ruiner_dive_03.png": Rect2(81, 70, 947, 588),
+	DIR + "fx_ruiner_dive_04.png": Rect2(97, 423, 655, 234),
+	DIR + "fx_king_dive_01.png": Rect2(158, 142, 1060, 538),
+	DIR + "fx_king_dive_02.png": Rect2(87, 16, 987, 667),
+	DIR + "fx_king_dive_03.png": Rect2(121, 38, 987, 630),
+	DIR + "fx_king_dive_04.png": Rect2(143, 352, 970, 339),
 }
 
 ## 1× 战斗速度下各段物理帧数（60 FPS）；实际每帧步进乘以 XSkin4A.battle_speed_mult()
@@ -281,6 +301,12 @@ static func cover_path_for(skill_id: int) -> String:
 
 static func fx_paths_for(skill_id: int) -> Array:
 	return FX_FRAMES.get(skill_id, []).duplicate()
+
+
+static func fx_rect_for(path: String) -> Rect2:
+	if not ENABLED:
+		return Rect2(Vector2.ZERO, BOX)
+	return FX_RECTS.get(path, Rect2(Vector2.ZERO, BOX))
 
 
 ## 复用项目统一的战斗变速倍率（XSkin4A.battle_speed_mult()）
@@ -591,11 +617,15 @@ func _apply_frame(f: float) -> void:
 		var blend := _smooth(local_f / STEP_XFER_FRAMES)
 		alpha_cur = blend
 		alpha_prev = 1.0 - blend
+		var prev_path := str(paths[idx - 1])
+		var prev_rect := fx_rect_for(prev_path)
 		var prev_st: Array = styles[idx - 1]
 		var prev_dim: Color = prev_st[0]
 		dim_col = prev_dim.lerp(dim_col, blend)
-		_fx_prev.texture = _load_tex(str(paths[idx - 1]))
-		_fx_prev.position = _step_align_offset(prev_st) + prev_st[2]
+		_fx_prev.texture = _load_tex(prev_path)
+		_fx_prev.size = prev_rect.size
+		_fx_prev.pivot_offset = prev_rect.size / 2.0
+		_fx_prev.position = prev_rect.position + _step_align_offset(prev_st) + prev_st[2]
 		_fx_prev.scale = Vector2(float(prev_st[4]), float(prev_st[4]))
 		_fx_prev.modulate = Color(1, 1, 1, alpha_prev)
 		_fx_prev.visible = alpha_prev > 0.001 and _fx_prev.texture != null
@@ -614,9 +644,12 @@ func _apply_frame(f: float) -> void:
 	_dim.visible = dim_col.a > 0.001
 
 	var ep := _smooth(prog)
+	var cur_rect := fx_rect_for(_active_fx)
 	_fx_cur.texture = _load_tex(_active_fx)
+	_fx_cur.size = cur_rect.size
+	_fx_cur.pivot_offset = cur_rect.size / 2.0
 	_last_fx_offset = align_cur + pos_from.lerp(pos_to, ep)
-	_fx_cur.position = _last_fx_offset
+	_fx_cur.position = cur_rect.position + _last_fx_offset
 	var sc := lerpf(sc_from, sc_to, ep)
 	_fx_cur.scale = Vector2(sc, sc)
 	_fx_cur.modulate = Color(1, 1, 1, alpha_cur)
