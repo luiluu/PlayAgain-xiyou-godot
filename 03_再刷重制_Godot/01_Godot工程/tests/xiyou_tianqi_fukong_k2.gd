@@ -196,7 +196,9 @@ func _test_db_records() -> void:
 	check("red_active_resists_element_states", resist == XTianqiElementEffects.STATE_IDS.size() - 1 and not resists_holy, [resist, resists_holy])
 	check("red_state_cached", XTianqiFukong._state_cache.has(R.ST_RED_ACTIVE))
 	check("scorch_tick_certain_hit", int(XDB.rec("Skills", R.SK_SCORCH_TICK).get("hitType", -1)) == 0)
-	check("red_numbers_marked_t643", str(R.PROVISIONAL_T643.status) == "待T643统一")
+	check("red_numbers_settled_t662", str(R.NUMBERS_T662.status) == "T662已定值"
+			and int(XDB.rec("Skills", R.DIVE).get("repeats", 0)) == R.DIVE_HITS
+			and int(XDB.rec("Skills", R.ULT).get("repeats", 0)) == R.ULT_HITS)
 
 
 # ---- 3. 滑翔斩、俯冲 ----

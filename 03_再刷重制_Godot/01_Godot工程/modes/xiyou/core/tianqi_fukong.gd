@@ -4,7 +4,7 @@ extends RefCounted
 ## 依据：私密仓《重制设定/天启篇_新角色_芙空与咩咩子_设定_v2.3.md》（1.3、3.1、5.3）及小A 复核 P2-6、P3-4。
 ## 边界：
 ## - 只在天启篇存档（XTianqi.active）生效；西游档零改动，181／182 仍由 XTianqiPlaceholders.hidden 对西游档及未开放状态隐藏。
-## - 数值按稿区间暂填中值（PROVISIONAL_T643），全部标待 T643 全局重排统一收口；消耗暂填 0，待 T643 统一。
+## - T662 数值与 MP 消耗已按 T628 档上限与 D209 第 11／12 名收口定值（见 NUMBERS_T662、MP_COST_PCT），全整数／整数百分比。
 ## - K1 负责：两人角色号（181／182）、职业号（179／180）、基础表接通（base_line placeholders）、1.3 完整习得等级表与技能栏格数、
 ##   芙空 1～34 级 3 主动 3 被动与龙气 0～3 资源及状态栏、5.3 挂点（再动 ≤1、下回合最先出手含 next_order 实时前移、
 ##   被控自动咆哮三步闭环、空间承伤易伤、派生反击不占再动预算）。红光路／异化路战斗逻辑交 K2，咩咩子战斗逻辑交 K3，解锁入池交 K4。
@@ -111,11 +111,11 @@ const ST_QI_ACTIVE := 11504         # 龙气活性（速度+20%、属性抗性+3
 const ST_SPACE_VULN := 11505        # 空间易伤（受到的空间伤害+15%，持续 2 回合）
 const STATE_IDS := [ST_QI_1, ST_QI_2, ST_QI_3, ST_QI_ACTIVE, ST_SPACE_VULN]
 
-# ---- 暂填数值（全部按设定 v2.3 区间中值先填，标待 T643 统一重排） ----
+# ---- 数值（T662 实测定值，全整数／整数百分比，守 T628 档上限与单段≤11） ----
 const QI_MAX := 3
-const COEF_WING_SWEEP := 1.75       # 稿区间 1.6～1.9，待 T643 统一
-const COEF_REVERSE_THRUST := 3.3    # 稿区间 3.0～3.6，待 T643 统一
-const COEF_RADIANT_COUNTER := 1.1   # 稿区间 1.0～1.2（每层龙气），待 T643 统一
+const COEF_WING_SWEEP := 2.0        # 翼刃横扫：常规全体攻击×2（含档 5.0 ≤ 6.0）
+const COEF_REVERSE_THRUST := 3.0    # 逆喷射突袭：常规单体攻击×3（含档 7.5 ≤ 11，乘空间 10.78 ≤ 11）
+const COEF_RADIANT_COUNTER := 1.0   # 赫耀之翼·反击：每层龙气攻击×1（最多 3 层含档 7.5 ≤ 11）
 const SPACE_VULN_RATE := 0.15       # 目标受到的空间伤害 +15%
 const SPACE_VULN_TURNS := 2         # 持续 2 回合
 const INHALE_COOLDOWN := 3          # 超音速吸气冷却 3 回合
@@ -129,14 +129,42 @@ const COMET_MAX_STEPS := 6          # 最多 6 档（+30%）
 const COMET_ACTION_SPD := 0.05      # 每次行动后速度 +5%
 const COMET_ACTION_CAP := 3         # 最多叠 3 次（+15%）
 
-## 待 T643 统一数值清单（供校准工具与核查脚本直接读取）
-const PROVISIONAL_T643 := {
-	"status": "待T643统一",
-	"source": "天启篇_新角色_芙空与咩咩子_设定_v2.3.md",
-	"mp_cost": {"value": 0, "range": "未定", "note": "主动技 MP 消耗待 T643 全局重排统一"},
-	"fk_wing_sweep": {"skill_id": FK_WING_SWEEP, "coef": COEF_WING_SWEEP, "range": [1.6, 1.9], "element": ELEM_SPACE},
-	"fk_reverse_thrust": {"skill_id": FK_REVERSE_THRUST, "coef": COEF_REVERSE_THRUST, "range": [3.0, 3.6], "element": ELEM_SPACE},
-	"fk_radiant_counter": {"skill_id": FK_RADIANT_COUNTER, "coef_per_qi": COEF_RADIANT_COUNTER, "range": [1.0, 1.2], "element": ELEM_SPACE},
+## T662 两人主动技 MP 消耗（最大魔法整数百分比，经 <MP Cost: N%> 写入 note；替代普攻与隐藏技恒 0）
+const MP_COST_PCT := {
+	FK_WING_SWEEP: 0,
+	FK_REVERSE_THRUST: 5,
+	FK_SUPERSONIC_INHALE: 10,
+	FK_RED_GLIDE: 0,
+	FK_RED_DIVE: 10,
+	FK_RED_OVERLOAD: 10,
+	FK_RED_DRAGON_FLASH: 15,
+	FK_RED_COMET_ULT: 20,
+	FK_ALIEN_THRUSTS: 0,
+	FK_ALIEN_BLOOD_JET: 10,
+	FK_ALIEN_PULSE_SWEEP: 10,
+	FK_ALIEN_SYMBIOSIS: 15,
+	FK_ALIEN_PHANTOM: 15,
+	FK_ALIEN_FINALE: 20,
+	MM_FLYING_SPIKE: 0,
+	MM_BRUTAL_CHARGE: 10,
+	MM_DRAGON_ROAR: 15,
+	MM_RUINER_DIVE: 20,
+	MM_KING_SPIKE: 0,
+	MM_KING_CHARGE: 10,
+	MM_THORN_ROAR: 15,
+	MM_KING_DIVE: 20,
+	MM_KING_SLASH: 15,
+	MM_KING_NEEDLES: 15,
+}
+
+## T662 基础定值清单（已收口）
+const NUMBERS_T662 := {
+	"status": "T662已定值",
+	"source": "T662（设定 v2.3 3.1＋T628 档上限＋D209 第 11／12 名）",
+	"mp_cost_pct": MP_COST_PCT,
+	"fk_wing_sweep": {"skill_id": FK_WING_SWEEP, "coef": COEF_WING_SWEEP, "hits": 1, "element": ELEM_SPACE, "mp_pct": 0},
+	"fk_reverse_thrust": {"skill_id": FK_REVERSE_THRUST, "coef": COEF_REVERSE_THRUST, "hits": 1, "element": ELEM_SPACE, "mp_pct": 5},
+	"fk_radiant_counter": {"skill_id": FK_RADIANT_COUNTER, "coef_per_qi": COEF_RADIANT_COUNTER, "element": ELEM_SPACE},
 }
 
 # ---- 1.3 习得等级表与技能栏格数 ----
@@ -504,15 +532,15 @@ static func _all_specs() -> Dictionary:
 ## 全部技能规格：[名称, 主动否, scope, hitType, damageType, elementId, cooldown, iconIndex, animationId, 卡面行(≤3行,每行≤35字)]
 static func _skill_specs() -> Dictionary:
 	return {
-		# 芙空 基础（1～34 级，K1 实装）
+		# 芙空 基础（1～34 级，K1 实装，T662 定值）
 		FK_WING_SWEEP: ["翼刃横扫", true, 2, 1, 1, ELEM_SPACE, 0, 64, 1, [
 			"目标：敌方全体",
-			"伤害：空间，攻击×1.75",
+			"伤害：空间，攻击×2",
 			"效果：龙气+1",
 		]],
 		FK_REVERSE_THRUST: ["逆喷射突袭", true, 1, 1, 1, ELEM_SPACE, 0, 512, 120, [
 			"条件：龙气≥1｜目标：敌方单体",
-			"伤害：空间，攻击×3.3；消耗1层龙气",
+			"伤害：空间，攻击×3；消耗1层龙气",
 			"效果：目标受到的空间伤害+15%，持续2回合",
 		]],
 		FK_SUPERSONIC_INHALE: ["超音速吸气", true, 11, 0, 0, ELEM_NONE, INHALE_COOLDOWN, 72, 45, [
@@ -530,27 +558,27 @@ static func _skill_specs() -> Dictionary:
 		FK_RADIANT_WINGS: ["赫耀之翼", false, 0, 0, 0, ELEM_NONE, 0, 881, 0, [
 			"条件：每场1次，有龙气时受到致命伤害",
 			"效果：消耗全部龙气，保留1点生命，并反击攻击者",
-			"伤害：空间，每层龙气攻击×1.1",
+			"伤害：空间，每层龙气攻击×1",
 		]],
-		# 芙空 红光路（T648 K2 实装；系数在 XTianqiFukongRed，待 T643 统一）
-		FK_RED_GLIDE: ["双翼滑翔斩", true, 2, 1, 1, ELEM_SPACE, 0, 64, 1, ["目标：敌方全体", "伤害：空间，攻击×1.75", "效果：龙气+1；进入滞空"]],
-		FK_RED_DIVE: ["高空俯冲爆破", true, 1, 1, 1, ELEM_SPACE, 0, 512, 120, ["条件：滞空｜目标：敌方单体，波及其余敌人", "主目标：空间，攻击×3.5，无视30%防御", "其余敌人：火焰，攻击×1.1；放完滞空结束"]],
-		FK_RED_OVERLOAD: ["龙气过载吸气", true, 11, 0, 0, ELEM_NONE, 3, 72, 45, ["目标：自己｜冷却：3回合｜代价：当前生命15%（至少留1点）", "效果：龙气补满；获得护盾（最大生命15%）", "效果：2回合内的下一招伤害招，伤害+80%"]],
-		FK_RED_DRAGON_FLASH: ["龙闪", true, 2, 1, 1, ELEM_FIRE, 3, 426, 697, ["条件：龙气≥1｜目标：敌方全体｜冷却：3回合", "伤害：火焰，每层龙气攻击×1.45，无视护盾，无视25%防御", "效果：消耗全部龙气"]],
-		FK_RED_COMET_ULT: ["奥义·赤红彗星", true, 2, 1, 1, ELEM_FIRE, 5, 467, 784, ["条件：龙气·三｜目标：敌方全体｜冷却：5回合", "伤害：火焰，攻击×5.5；消耗全部龙气，放完进入滞空", "龙气焦土：2回合内敌方行动前受火焰伤害，攻击×0.55"]],
+		# 芙空 红光路（T648 K2 实装；T662 定值）
+		FK_RED_GLIDE: ["双翼滑翔斩", true, 2, 1, 1, ELEM_SPACE, 0, 64, 1, ["目标：敌方全体", "伤害：空间，攻击×2", "效果：龙气+1；进入滞空"]],
+		FK_RED_DIVE: ["高空俯冲爆破", true, 1, 1, 1, ELEM_SPACE, 0, 512, 120, ["条件：滞空｜敌方单体，波及其余敌人", "主目标：空间，攻击×1，打2段，无视30%防御", "其余敌人：火焰，攻击×1；放完滞空结束"]],
+		FK_RED_OVERLOAD: ["龙气过载吸气", true, 11, 0, 0, ELEM_NONE, 3, 72, 45, ["目标：自己｜冷却：3回合｜代价：当前生命15%（至少留1点）", "效果：龙气补满；获得护盾（最大生命15%）", "效果：2回合内的下一招伤害招，伤害+60%"]],
+		FK_RED_DRAGON_FLASH: ["龙闪", true, 2, 1, 1, ELEM_FIRE, 3, 426, 697, ["条件：龙气≥1｜敌方全体｜冷却：3回合", "伤害：火焰，每层龙气打1段攻击×1，无视护盾与25%防御", "效果：消耗全部龙气"]],
+		FK_RED_COMET_ULT: ["奥义·赤红彗星", true, 2, 1, 1, ELEM_FIRE, 5, 467, 784, ["条件：龙气·三｜敌方全体｜冷却：5回合", "伤害：火焰，攻击×1，打4段；耗尽龙气并进入滞空", "龙气焦土：2回合内敌方行动前受火焰伤害，攻击力50%"]],
 		FK_RED_ACTIVITY: ["红光活性", false, 0, 0, 0, ELEM_NONE, 0, 615, 0, ["效果：龙气满3层时处于红光活性，不满就结束；不再降低防御", "红光活性：速度+20%、攻击+15%、暴击率+15%、暴击伤害+30%", "效果：活性中免疫属性异常状态"]],
 		FK_RED_AIR_DOM: ["制空权支配", false, 0, 0, 0, ELEM_NONE, 0, 622, 0, ["滞空：闪避+25%、暴击伤害+30%，不被反击，受全体招伤害−30%", "限制：放出高空俯冲爆破或被控制时，滞空结束"]],
-		FK_RED_AFTERSHOCK: ["天灾级余震", false, 0, 0, 0, ELEM_NONE, 0, 881, 0, ["效果：红光活性中放出的伤害招命中后，追加一次龙气余震，每回合1次", "龙气余震：敌方全体，火焰，攻击×1.1"]],
+		FK_RED_AFTERSHOCK: ["天灾级余震", false, 0, 0, 0, ELEM_NONE, 0, 881, 0, ["效果：红光活性中放出的伤害招命中后，追加一次龙气余震，每回合1次", "龙气余震：敌方全体，火焰，攻击力60%"]],
 		FK_RED_CRISIS: ["危机暴走", false, 0, 0, 0, ELEM_NONE, 0, 881, 0, ["条件：每场1次，生命首次低于50%", "效果：解除自身控制，龙气补满，立刻自动放一次龙闪", "效果：这次龙闪按3层结算，不耗龙气、不进冷却"]],
 		FK_RED_SUPERSONIC: ["超音速引擎", false, 0, 0, 0, ELEM_NONE, 0, 622, 0, ["效果：速度高于目标时，每高10%无视5%防御，最多25%", "效果：每次滞空结束后，下回合最先出手"]],
 		FK_RED_IMMORTAL: ["不灭红光", false, 0, 0, 0, ELEM_NONE, 0, 881, 0, ["条件：每场1次，有龙气时受到致命伤害", "效果：消耗全部龙气，保留1点生命，进入滞空", "效果：下一次奥义·赤红彗星不需要龙气，且无视冷却"]],
-		# 芙空 异化路（骨架，逻辑交 K2；血色逆喷射首行按小A 复核 P3-4 去空格压至 34 字）
-		FK_ALIEN_THRUSTS: ["翼刃连刺", true, 1, 1, 1, ELEM_NONE, 0, 64, 1, ["目标：敌方单体", "伤害：物理，攻击×0.65，连刺3段；脉动中连刺5段", "效果：目标侵蚀+2（已含命中自带的1层）"]],
-		FK_ALIEN_BLOOD_JET: ["血色逆喷射", true, 1, 1, 1, ELEM_SPACE, 2, 512, 120, ["目标：敌方单体｜冷却：2回合｜代价：当前生命10%（至少留1点）", "伤害：空间，攻击×3.3", "目标带侵蚀：追加翼刃回旋斩（物理，攻击×1.65），不连锁"]],
-		FK_ALIEN_PULSE_SWEEP: ["脉动爆发·横扫", true, 2, 1, 1, ELEM_NONE, 2, 64, 120, ["目标：敌方全体｜冷却：2回合", "伤害：物理，攻击×0.65，打3段；再引爆每个目标最多2层侵蚀", "效果：合计引爆2层以上且本回合没再动过，立刻再动1次"]],
+		# 芙空 异化路（T649 K3 实装；T662 定值）
+		FK_ALIEN_THRUSTS: ["翼刃连刺", true, 1, 1, 1, ELEM_NONE, 0, 64, 1, ["目标：敌方单体", "伤害：物理，攻击×1，连刺3段；脉动中连刺5段", "效果：目标侵蚀+2（已含命中自带的1层）"]],
+		FK_ALIEN_BLOOD_JET: ["血色逆喷射", true, 1, 1, 1, ELEM_SPACE, 2, 512, 120, ["目标：敌方单体｜冷却：2回合｜代价：当前生命10%（至少留1点）", "伤害：空间，攻击×2，打2段", "目标带侵蚀：追加翼刃回旋斩（物理，攻击×2），不连锁"]],
+		FK_ALIEN_PULSE_SWEEP: ["脉动爆发·横扫", true, 2, 1, 1, ELEM_NONE, 2, 64, 120, ["目标：敌方全体｜冷却：2回合", "伤害：物理，攻击×1，打3段；再引爆每个目标最多2层侵蚀", "效果：合计引爆2层以上且本回合没再动过，立刻再动1次"]],
 		FK_ALIEN_SYMBIOSIS: ["共生吸气", true, 11, 0, 0, ELEM_NONE, 5, 72, 45, ["条件：全场侵蚀合计≥3层｜目标：自己｜冷却：5回合", "效果：吸走全场侵蚀（最多算10层），每层给最大生命3%的护盾", "效果：每层暴击伤害+5%（随脉动结束）；进入脉动3回合，立刻再动1次"]],
-		FK_ALIEN_PHANTOM: ["残影乱舞·绝", true, 6, 1, 1, ELEM_NONE, 5, 467, 120, ["目标：敌方随机｜冷却：5回合", "伤害：物理，攻击×0.55，打8段，每段单独判定暴击", "效果：造成伤害的15%回复生命；击败敌人时冷却−2回合，每次施放1次"]],
-		FK_ALIEN_FINALE: ["奥义·彗星终焉", true, 2, 1, 1, ELEM_SPACE, 5, 467, 784, ["条件：脉动中｜目标：敌方全体｜冷却：5回合", "伤害：空间，攻击×3.3；全场侵蚀每2层追加1次爆炸，最多5次", "爆炸：物理，攻击×0.9；放完清除全场侵蚀，脉动结束"]],
+		FK_ALIEN_PHANTOM: ["残影乱舞·绝", true, 6, 1, 1, ELEM_NONE, 5, 467, 120, ["目标：敌方随机｜冷却：5回合", "伤害：物理，攻击力140%，打8段，每段单独判定暴击", "效果：造成伤害的15%回复生命；击败敌人时冷却−2回合，每次施放1次"]],
+		FK_ALIEN_FINALE: ["奥义·彗星终焉", true, 2, 1, 1, ELEM_SPACE, 5, 467, 784, ["条件：脉动中｜目标：敌方全体｜冷却：5回合", "伤害：空间，攻击×2，打3段；全场侵蚀每2层追加1次爆炸，最多5次", "爆炸：物理，攻击×1；放完清除全场侵蚀，脉动结束"]],
 		FK_ALIEN_PULSE: ["脉动", false, 0, 0, 0, ELEM_NONE, 0, 615, 0, ["脉动：由共生吸气进入，持续3回合（进入的那回合算第1回合）", "效果：速度+30%；进入时其余主动技能的剩余冷却各−1回合", "效果：脉动中多段招每段无视15%防御"]],
 		FK_ALIEN_SPREAD: ["侵蚀蔓延", false, 0, 0, 0, ELEM_NONE, 0, 622, 0, ["侵蚀：最多5层，持续3回合；目标行动前每层受芙空攻击力30%物理伤害", "带侵蚀的目标：每层受芙空伤害+3%，芙空对它暴击率+6%", "效果：芙空每招命中的目标侵蚀+1；带侵蚀的敌人行动后侵蚀+1"]],
 		FK_ALIEN_BLOODFEED: ["以战养血", false, 0, 0, 0, ELEM_NONE, 0, 881, 0, ["代价：每次行动后失去最大生命3%（至少留1点）", "效果：场上有带侵蚀的敌人时，造成伤害的15%回复生命"]],
@@ -558,32 +586,32 @@ static func _skill_specs() -> Dictionary:
 		FK_ALIEN_CONVERT: ["异常转化", false, 0, 0, 0, ELEM_NONE, 0, 615, 0, ["效果：每回合第一次被附加控制、减速或其他负面状态时，免掉这一次", "效果：免掉后暴击伤害+10%（最多+30%），施加者侵蚀+1"]],
 		FK_ALIEN_CRIT_OVER: ["暴击溢出转化", false, 0, 0, 0, ELEM_NONE, 0, 881, 0, ["效果：暴击率超过100%的部分，每1%转为暴击伤害+2%，最多+30%"]],
 		FK_ALIEN_PHOENIX: ["异化不死鸟", false, 0, 0, 0, ELEM_NONE, 0, 881, 0, ["条件：每场1次，受到致命伤害", "效果：保留1点生命，所有技能冷却清零", "效果：清除全场侵蚀（不造成伤害），每层回复最大生命3%，最多30%"]],
-		# 咩咩子 1～49 级（骨架，战斗机制交 K3）
-		MM_FLYING_SPIKE: ["飞刺重砸", true, 1, 1, 1, ELEM_NONE, 0, 64, 1, ["目标：敌方单体，飞刺溅到另外2个敌人", "伤害：物理，攻击×2.4；溅射每个攻击×0.55", "效果：棘刺额外+1"]],
-		MM_BRUTAL_CHARGE: ["残暴冲撞", true, 1, 1, 1, ELEM_NONE, 2, 512, 120, ["目标：敌方单体｜冷却：2回合", "伤害：物理，攻击×3.4；目标防御−20%，持续2回合", "效果：黑刺时追加眩晕1回合，本招暴击伤害+30%"]],
+		# 咩咩子 1～49 级（T650 K4 实装；T662 定值）
+		MM_FLYING_SPIKE: ["飞刺重砸", true, 1, 1, 1, ELEM_NONE, 0, 64, 1, ["目标：敌方单体，飞刺溅到另外2个敌人", "伤害：物理，攻击×3；溅射每个攻击力60%", "效果：棘刺额外+1"]],
+		MM_BRUTAL_CHARGE: ["残暴冲撞", true, 1, 1, 1, ELEM_NONE, 2, 512, 120, ["目标：敌方单体｜冷却：2回合", "伤害：物理，攻击×2，打2段；目标防御−20%（2回合）", "效果：黑刺时追加眩晕1回合，本招暴击伤害+30%"]],
 		MM_DRAGON_ROAR: ["噬龙咆哮", true, 11, 0, 0, ELEM_NONE, ROAR_COOLDOWN, 72, 45, ["目标：自己｜冷却：5回合｜被控时轮到自己会自动放出", "效果：解除自身负面状态（含控制），棘刺补满并硬化为黑刺", "效果：立刻再动1次"]],
-		MM_RUINER_DIVE: ["破棘灭尽旋·天", true, 2, 1, 1, ELEM_NONE, 0, 467, 784, ["条件：黑刺｜目标：敌方全体", "伤害：物理，攻击×5.5；再飞射5根黑刺打随机敌人", "黑刺：每根攻击×0.9；放完棘刺清空，进入软化"]],
+		MM_RUINER_DIVE: ["破棘灭尽旋·天", true, 2, 1, 1, ELEM_NONE, 0, 467, 784, ["条件：黑刺｜目标：敌方全体", "伤害：物理，攻击力80%，打4段；再飞射5根黑刺打随机敌人", "黑刺：每根攻击力80%；放完棘刺清空，进入软化"]],
 		MM_REGEN_SPIKE: ["再生之刺", false, 0, 0, 0, ELEM_NONE, 0, 615, 0, ["效果：主动攻击命中或受击后棘刺+1（受击每回合1次），上限5层", "白刺（未满5层）：每层暴击率+5%、暴击伤害+10%", "黑刺（5层）：加成翻倍，无视25%防御；单次受伤超最大生命30%碎1层"]],
 		MM_SOFTEN_COST: ["软化代价", false, 0, 0, 0, ELEM_NONE, 0, 622, 0, ["效果：黑刺被打碎，或放完破棘灭尽旋·天后，进入软化", "软化：防御−20%、速度+30%；重新长成黑刺时结束，最多2回合"]],
-		MM_DRAGON_FRENZY: ["噬龙狂热", false, 0, 0, 0, ELEM_NONE, 0, 881, 0, ["效果：对生命低于50%的敌人伤害+15%～+20%", "效果：击败敌人或打破护盾时，回复TP并追击一次飞刺重砸，每回合1次"]],
+		MM_DRAGON_FRENZY: ["噬龙狂热", false, 0, 0, 0, ELEM_NONE, 0, 881, 0, ["效果：对生命低于50%的敌人伤害+15%", "效果：击败或破盾时回10点TP，追击飞刺（攻击×1），每回合1次"]],
 		MM_DRAGON_PRESSURE: ["噬龙威压", false, 0, 0, 0, ELEM_NONE, 0, 615, 0, ["效果：开战自带2层棘刺", "效果：攻击有护盾或增益的敌人时，额外无视15%防御"]],
 		MM_DESPERATE_REGEN: ["绝境再生", false, 0, 0, 0, ELEM_NONE, 0, 881, 0, ["效果：软化中获得的棘刺翻倍"]],
-		# 咩咩子 50 级棘王（骨架，战斗机制交 K3）
-		MM_KING_SPIKE: ["金刚飞刺砸", true, 1, 1, 1, ELEM_NONE, 0, 64, 1, ["目标：敌方单体，飞刺溅到另外2个敌人", "伤害：物理，攻击×2.4；溅射每个攻击×0.55", "尖刺领域：2回合内，敌方每次行动前裂伤+1"]],
-		MM_KING_CHARGE: ["裂地冲撞", true, 1, 1, 1, ELEM_NONE, 2, 512, 120, ["目标：敌方单体｜冷却：2回合", "伤害：物理，攻击×3.4，本招暴击伤害+30%", "效果：防御−20%（2回合）、眩晕1回合；再引爆目标2层裂伤"]],
+		# 咩咩子 50 级棘王（T650 K4 实装；T662 定值）
+		MM_KING_SPIKE: ["金刚飞刺砸", true, 1, 1, 1, ELEM_NONE, 0, 64, 1, ["目标：敌方单体，飞刺溅到另外2个敌人", "伤害：物理，攻击×3；溅射每个攻击力60%", "尖刺领域：2回合内，敌方每次行动前裂伤+1"]],
+		MM_KING_CHARGE: ["裂地冲撞", true, 1, 1, 1, ELEM_NONE, 2, 512, 120, ["目标：敌方单体｜冷却：2回合", "伤害：物理，攻击×2，打2段，本招暴击伤害+30%", "效果：防御−20%（2回合）、眩晕1回合；再引爆目标2层裂伤"]],
 		MM_THORN_ROAR: ["棘王咆哮", true, 11, 0, 0, ELEM_NONE, ROAR_COOLDOWN, 72, 45, ["目标：自己与敌方全体｜冷却：5回合｜被控时轮到自己会自动放出", "效果：解除自身负面状态，金刚棘补满，立刻再动1次；2回合内免疫控制", "效果：2回合内伤害的20%回复生命；敌方全体畏缩（攻击−15%）2回合"]],
-		MM_KING_DIVE: ["破棘灭尽旋·极", true, 2, 1, 1, ELEM_NONE, 5, 467, 784, ["目标：敌方全体｜冷却：5回合", "伤害：物理，攻击×5.5；再飞射5根，每根攻击×0.9", "效果：引爆全场裂伤，每层回复最大生命2%，最多30%；不扣金刚棘"]],
-		MM_KING_SLASH: ["金刚崩裂·连斩", true, 1, 1, 1, ELEM_NONE, 3, 426, 120, ["条件：金刚棘≥1｜目标：敌方单体，飞刺打敌方全体｜冷却：3回合", "伤害：物理，攻击×1.0，打5段；主目标裂伤叠满，其余敌人+2", "剥落1层金刚棘：飞刺打全体，攻击×1.1，无视50%防御"]],
-		MM_KING_NEEDLES: ["棘钉连射", true, 1, 1, 1, ELEM_NONE, 3, 512, 120, ["条件：金刚棘≥2｜目标：敌方单体｜冷却：3回合", "伤害：剥落2层金刚棘；物理，攻击×0.75，钉6段", "效果：每层裂伤本招伤害+6%；目标半血以下且本回合没再动过，再动1次"]],
+		MM_KING_DIVE: ["破棘灭尽旋·极", true, 2, 1, 1, ELEM_NONE, 5, 467, 784, ["目标：敌方全体｜冷却：5回合", "伤害：物理，攻击力80%，打4段；再飞射5根，每根攻击力80%", "效果：引爆全场裂伤，每层回复最大生命2%，最多30%；不扣金刚棘"]],
+		MM_KING_SLASH: ["金刚崩裂·连斩", true, 1, 1, 1, ELEM_NONE, 3, 426, 120, ["条件：金刚棘≥1｜目标：敌方单体，飞刺打敌方全体｜冷却：3回合", "伤害：物理，攻击×1，打5段；主目标裂伤叠满，其余敌人+2", "剥落1层金刚棘：飞刺打全体，攻击×1，无视50%防御"]],
+		MM_KING_NEEDLES: ["棘钉连射", true, 1, 1, 1, ELEM_NONE, 3, 512, 120, ["条件：金刚棘≥2｜目标：敌方单体｜冷却：3回合", "伤害：剥落2层金刚棘；物理，攻击力80%，钉6段", "效果：每层裂伤本招伤害+6%；目标半血以下且本回合没再动过，再动1次"]],
 		MM_KING_IMMORTAL: ["不灭金刚棘", false, 0, 0, 0, ELEM_NONE, 0, 615, 0, ["金刚棘：开战满5层，不可被击碎，仅自身招式可剥落", "每层暴击率+10%、暴击伤害+20%；不论几层都无视25%防御", "效果：每次出手对每个命中的目标附加1层裂伤"]],
-		MM_KING_COUNTER: ["剥落反击", false, 0, 0, 0, ELEM_NONE, 0, 622, 0, ["效果：被攻击时向攻击者反击一次飞刺，每回合最多2次；反击不扣金刚棘", "伤害：物理，攻击×0.9，附1层裂伤", "再生：每回合开始时金刚棘+1"]],
-		MM_KING_FRENZY: ["噬龙狂热·强化", false, 0, 0, 0, ELEM_NONE, 0, 881, 0, ["效果：对生命低于50%的敌人伤害+15%～+20%", "效果：击败敌人（含裂伤致死）或打破护盾时，回复TP，每回合1次", "同时追击一次金刚飞刺砸，金刚崩裂·连斩冷却−1回合"]],
+		MM_KING_COUNTER: ["剥落反击", false, 0, 0, 0, ELEM_NONE, 0, 622, 0, ["效果：被攻击时向攻击者反击一次飞刺，每回合最多2次；反击不扣金刚棘", "伤害：物理，攻击力60%，附1层裂伤", "再生：每回合开始时金刚棘+1"]],
+		MM_KING_FRENZY: ["噬龙狂热·强化", false, 0, 0, 0, ELEM_NONE, 0, 881, 0, ["效果：对生命低于50%的敌人伤害+15%", "效果：击败敌人（含裂伤致死）或破盾时，回10点TP，每回合1次", "同时追击飞刺（攻击×1，开领域），金刚崩裂·连斩冷却−1回合"]],
 		MM_KING_BERSERK: ["嗜血狂战", false, 0, 0, 0, ELEM_NONE, 0, 881, 0, ["效果：全场每有1层裂伤，暴击伤害+2%、造成伤害的1%回复生命", "限制：最多按15层算（+30%、15%）"]],
-		MM_KING_APEX: ["生态霸主", false, 0, 0, 0, ELEM_NONE, 0, 881, 0, ["效果：生命每损失10%，攻击+3%、速度+3%，最多+30%", "条件：每场1次，受到致命伤害", "效果：保留1点生命，解除控制，立刻反击一次金刚飞刺砸"]],
+		MM_KING_APEX: ["生态霸主", false, 0, 0, 0, ELEM_NONE, 0, 881, 0, ["效果：生命每损失10%，攻击+3%、速度+3%，最多+30%", "条件：每场1次，受到致命伤害", "效果：保留1点生命，解除控制，立刻反击一次飞刺（攻击×1）"]],
 		# 内部反击技能（隐藏，不入技能栏）
 		FK_RADIANT_COUNTER: ["赫耀之翼·反击", true, 1, 1, 1, ELEM_SPACE, 0, 881, 120, [
 			"目标：敌方单体",
-			"伤害：空间，每层消耗龙气攻击×1.1",
+			"伤害：空间，每层消耗龙气攻击×1",
 		]],
 	}.merged(XTianqiMiemiezi.skill_specs(), true)  # T650 咩咩子转发：内部隐藏技能 11560～11562
 
@@ -632,6 +660,9 @@ static func skill_rec(id: int, base_table: Array) -> Dictionary:
 				lines.append("<Hide in Battle>")
 			if int(sp[6]) > 0:
 				lines.append("<Cooldown: %d>" % int(sp[6]))
+			var mp_pct := int(MP_COST_PCT.get(id, 0))
+			if mp_pct > 0:
+				lines.append("<MP Cost: %d%%>" % mp_pct)
 		else:
 			lines.append("<quality:13>")
 			lines.append("<ici:13>")
@@ -645,8 +676,9 @@ static func skill_rec(id: int, base_table: Array) -> Dictionary:
 		r.description = "\n".join(sp[9])
 		r.meta = XTianqiSkills.parse_meta(r.note)
 		r.erase("yep")
-		XTianqiFukongAlien.patch_skill(id, r)  # T649 异化路转发：连刺／横扫 3 段、残影乱舞随机 8 段、隐藏技能
-		XTianqiMiemiezi.patch_skill(id, r)  # T650 咩咩子转发：连斩 5 段、棘钉 6 段、隐藏技能
+		XTianqiFukongRed.patch_skill(id, r)  # T662 红光路转发：俯冲 2 段、龙闪按层分段、奥义 4 段
+		XTianqiFukongAlien.patch_skill(id, r)  # T649／T662 异化路转发：连刺／横扫 3 段、逆喷射 2 段、残影乱舞随机 8 段、奥义 3 段、隐藏技能
+		XTianqiMiemiezi.patch_skill(id, r)  # T650／T662 咩咩子转发：冲撞 2 段、破棘灭尽旋 3 段、连斩 5 段、棘钉 6 段、隐藏技能
 		_skill_cache[id] = r
 	return _skill_cache[id]
 
@@ -743,17 +775,17 @@ static func formula(a, _b, item: Dictionary) -> float:
 		FK_RADIANT_COUNTER:
 			var stacks := maxi(1, _counter_qi) if _in_counter else maxi(1, qi(a))
 			return maxf(0.0, atk * (COEF_RADIANT_COUNTER * float(stacks)) * scale)
-		# K1 异化占位系数（XTianqiFukongAlien.ENABLED＝false 回退时保底不归零）
+		# K1 异化占位系数（XTianqiFukongAlien.ENABLED＝false 回退时保底不归零，T662 同步定值）
 		FK_ALIEN_THRUSTS:
-			return maxf(0.0, atk * 0.65 * scale)
+			return maxf(0.0, atk * 1.0 * scale)
 		FK_ALIEN_BLOOD_JET:
-			return maxf(0.0, atk * 3.3 * scale)
+			return maxf(0.0, atk * 2.0 * scale)
 		FK_ALIEN_PULSE_SWEEP:
-			return maxf(0.0, atk * 0.65 * scale)
+			return maxf(0.0, atk * 1.0 * scale)
 		FK_ALIEN_PHANTOM:
-			return maxf(0.0, atk * 0.55 * scale)
+			return maxf(0.0, atk * 1.4 * scale)
 		FK_ALIEN_FINALE:
-			return maxf(0.0, atk * 3.3 * scale)
+			return maxf(0.0, atk * 2.0 * scale)
 	return 0.0
 
 
@@ -1244,9 +1276,12 @@ static func before_action(logic, u) -> Array:
 	return logs
 
 
-## T649 异化路转发：翼刃连刺脉动中 5 段（battle_logic.execute repeats 链调）
+## T649／T662 转发：红光路龙闪按龙气层数 1～3 段；异化路翼刃连刺脉动中 5 段（battle_logic.execute repeats 链调）
 static func repeats(u, skill: Dictionary, n: int) -> int:
-	return XTianqiFukongAlien.repeats(u, skill, n) if _on() else n
+	if not _on():
+		return n
+	n = XTianqiFukongRed.repeats(u, skill, n)
+	return XTianqiFukongAlien.repeats(u, skill, n)
 
 
 ## T649 异化路转发：残影乱舞·绝每段独立随机抽取存活目标（battle_logic.execute 多段循环调）

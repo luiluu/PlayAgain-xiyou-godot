@@ -467,6 +467,7 @@ func _test_auto_roar_three_step() -> void:
 	var s := _new_tianqi_state()
 	var mm := s.actor(182)
 	mm.change_level(30)  # 已学 25 级噬龙咆哮 11533
+	mm.recover_all()  # T662 咆哮落 15% MP 消耗，升级后补满蓝
 	var logic := _make_logic(s, [182], 2)
 	_make_tanky(logic)
 	var e = logic.enemies[0]
@@ -519,11 +520,14 @@ func _test_auto_roar_three_step() -> void:
 # ---- 8. 暂填数值标记 ＋ 西游档零改动与开关回退 ----
 
 func _test_provisional_and_xiyou_guard() -> void:
-	var p := XTianqiFukong.PROVISIONAL_T643
-	check("provisional_t643_marked", str(p.get("status", "")) == "待T643统一"
-			and XTianqiFukong.COEF_WING_SWEEP >= 1.6 and XTianqiFukong.COEF_WING_SWEEP <= 1.9
-			and XTianqiFukong.COEF_REVERSE_THRUST >= 3.0 and XTianqiFukong.COEF_REVERSE_THRUST <= 3.6
-			and XTianqiFukong.COEF_RADIANT_COUNTER >= 1.0 and XTianqiFukong.COEF_RADIANT_COUNTER <= 1.2)
+	var p := XTianqiFukong.NUMBERS_T662
+	check("numbers_t662_settled", str(p.get("status", "")) == "T662已定值"
+			and is_equal_approx(XTianqiFukong.COEF_WING_SWEEP, 2.0)
+			and is_equal_approx(XTianqiFukong.COEF_REVERSE_THRUST, 3.0)
+			and is_equal_approx(XTianqiFukong.COEF_RADIANT_COUNTER, 1.0)
+			and int(XTianqiFukong.MP_COST_PCT.get(XTianqiFukong.FK_WING_SWEEP, -1)) == 0
+			and int(XTianqiFukong.MP_COST_PCT.get(XTianqiFukong.FK_REVERSE_THRUST, 0)) == 5
+			and int(XTianqiFukong.MP_COST_PCT.get(XTianqiFukong.FK_SUPERSONIC_INHALE, 0)) == 10)
 
 	# 西游档：即便测试打开 unlock_override，角色仍对西游档完全隐藏，记录与表外号段均不可见
 	var xiyou := XState.new_game_blank()
