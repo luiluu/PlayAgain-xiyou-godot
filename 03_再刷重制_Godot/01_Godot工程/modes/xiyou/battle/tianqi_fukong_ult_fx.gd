@@ -11,6 +11,7 @@ extends Control
 ##      两个节点均纳入 XBattleScene._cam_base 随镜头震动，stop() 与 _exit_tree() 同步清理。
 ## - 特效位置（T656 R1）：按实际目标对齐（单体跟目标中心、全体跟敌群中心，起势段芙空跟施法者），不写死样稿站位。
 ## - 变速倍率复用 XSkin4A.battle_speed_mult()。
+## - 跟设置「显示技能动画」（CombatSkillAnimation，默认关）走（T666，照宿傩演出口径）：关时不播全屏演出、技能照常结算；开时照旧播放。
 ## - 回退：ENABLED = false（四个大招不再播全屏演出，行为回到接入前）。
 
 static var ENABLED := true
@@ -230,8 +231,12 @@ static func mount_cover(scene: Control, ult: XTianqiFukongUltFx, logic) -> Contr
 
 
 ## 这次行动是否触发芙空／咩咩子大招全屏演出
+## 照宿傩演出（XBattleScene._sukuna_fx）跟「显示技能动画」开关（CombatSkillAnimation，默认关）走：
+## 开关关时不播全屏演出，技能照常结算；开时照旧播放。
 static func ult_action(logic, l: Dictionary) -> bool:
 	if not ENABLED or logic == null or logic.state == null or not XTianqi.active(logic.state):
+		return false
+	if not XConfig.flag("CombatSkillAnimation"):
 		return false
 	if XHangUp.fast_fighting(logic.state):
 		return false

@@ -11,7 +11,8 @@ extends Node
 ## 5) R1 P3-1 变速倍率复用 XSkin4A.battle_speed_mult()；
 ## 6) R1 P3-3 隔离本机 options.json（XConfig.path_override）；
 ## 7) 四招端到端 XBattleScene._play 实播、普通技能不触发、回退开关 ENABLED 与 force_auto 保护；
-## 8) 当环境变量 T656_SHOT_DIR 非空且非 headless 时，重拍 4 招封面／特效／结束后（12 张）＋换敌群站位（1 张）共 13 张实机截图。
+## 8) T666「显示技能动画」（CombatSkillAnimation，默认关）开关：关时不播全屏演出、技能照常结算；开时照旧触发播放；
+## 9) 当环境变量 T656_SHOT_DIR 非空且非 headless 时，重拍 4 招封面／特效／结束后（12 张）＋换敌群站位（1 张）共 13 张实机截图。
 
 const SK_RED := XTianqiFukongUltFx.SK_RED_COMET          # 11511 奥义·赤红彗星
 const SK_FIN := XTianqiFukongUltFx.SK_COMET_FINALE       # 11523 奥义·彗星终焉
@@ -75,6 +76,7 @@ func _run() -> void:
 	DirAccess.remove_absolute(TEST_CFG_PATH)
 	XConfig.ensure_loaded()
 	check("config.path_overridden", XConfig.path() == TEST_CFG_PATH, XConfig.path())
+	check("config.skill_anim_default_off", not XConfig.flag("CombatSkillAnimation"), XConfig.flag("CombatSkillAnimation"))
 	XConfig.set_flag("CombatDamageRecordKey", true)  # 顺便构造 record 节点以核验 cover 在 record 之前
 
 	var prev_force_auto := XBattleScene.force_auto
@@ -164,7 +166,10 @@ func _test_xiyou_isolation() -> void:
 	check("xiyou.should_mount_false", not XTianqiFukongUltFx.should_mount(b.logic))
 	var fake_actor: XActor = sx.actor(sx.party[0])
 	var fake_log := {"type": "action", "user": fake_actor, "skill": {"id": SK_RED, "name": "奥义·赤红彗星"}}
+	var prev_anim := XConfig.flag("CombatSkillAnimation")
+	XConfig.set_flag("CombatSkillAnimation", true)  # 开着技能动画也绝不在西游档触发
 	check("xiyou.ult_action_false", not XTianqiFukongUltFx.ult_action(b.logic, fake_log))
+	XConfig.set_flag("CombatSkillAnimation", prev_anim)
 	b.queue_free()
 	for _i in range(3):
 		await get_tree().process_frame
@@ -294,7 +299,50 @@ func _test_e2e_play_and_shots() -> void:
 	var fk: XActor = b.logic.state.actor(XTianqiFukong.ACTOR_FUKONG)
 	var mm: XActor = b.logic.state.actor(XTianqiFukong.ACTOR_MIEMIEZI)
 
-	# 1. 普通技能不触发大招演出
+	# 0. T666：「显示技能动画」开关关时不播全屏演出、技能照常结算；开时照旧播放并结算
+	var sk_red := XDB.rec("Skills", SK_RED)
+	var red_act_log := {"type": "action", "user": fk, "skill": sk_red}
+	XConfig.set_flag("CombatSkillAnimation", false)
+	check("e2e.skill_anim_off_ult_action_false", not XTianqiFukongUltFx.ult_action(b.logic, red_act_log))
+	fk.mp = fk.mmp
+	var hp_before_off := 0.0
+	for e in b.logic.enemies:
+		hp_before_off += float(e.hp)
+	ult.played_history.clear()
+	var off_logs := b.logic.execute(fk, sk_red, b.logic.enemies[0])
+	await b._play(off_logs)
+	var hp_after_off := 0.0
+	for e in b.logic.enemies:
+		hp_after_off += float(e.hp)
+	var off_hits := off_logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit")
+	check("e2e.skill_anim_off_skips_fx_and_resolves",
+		ult.played_history.is_empty()
+		and not ult.is_playing() and not ult.visible and not cov.visible
+		and not off_hits.is_empty() and hp_after_off < hp_before_off,
+		{"hist": ult.played_history.size(), "hits": off_hits.size(), "hp_before": hp_before_off, "hp_after": hp_after_off})
+
+	XConfig.set_flag("CombatSkillAnimation", true)
+	check("e2e.skill_anim_on_ult_action_true", XTianqiFukongUltFx.ult_action(b.logic, red_act_log))
+	fk.mp = fk.mmp
+	var hp_before_on := 0.0
+	for e in b.logic.enemies:
+		hp_before_on += float(e.hp)
+	ult.played_history.clear()
+	var on_logs := b.logic.execute(fk, sk_red, b.logic.enemies[0])
+	await b._play(on_logs)
+	var hp_after_on := 0.0
+	for e in b.logic.enemies:
+		hp_after_on += float(e.hp)
+	var on_hits := on_logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit")
+	check("e2e.skill_anim_on_plays_fx_and_resolves",
+		ult.played_history.size() == 1
+		and int(ult.played_history[0].skill_id) == SK_RED
+		and ult.played_history[0].steps_seen == [1, 2, 3, 4]
+		and bool(ult.played_history[0].ended)
+		and not on_hits.is_empty() and hp_after_on < hp_before_on,
+		{"hist": ult.played_history, "hits": on_hits.size(), "hp_before": hp_before_on, "hp_after": hp_after_on})
+
+	# 1. 普通技能不触发大招演出（即使显示技能动画开启）
 	var norm_log := {"type": "action", "user": fk, "skill": {"id": XTianqiFukong.FK_WING_SWEEP, "name": "翼刃横扫"}}
 	check("e2e.normal_skill_not_ult", not XTianqiFukongUltFx.ult_action(b.logic, norm_log))
 	var norm_mm := {"type": "action", "user": mm, "skill": {"id": XTianqiFukong.MM_FLYING_SPIKE, "name": "飞刺重砸"}}
@@ -347,6 +395,7 @@ func _test_e2e_play_and_shots() -> void:
 		if shot_dir != "" and DisplayServer.get_name() != "headless":
 			await _capture(shot_dir, prefix + "_after.png")
 
+	XConfig.set_flag("CombatSkillAnimation", false)
 	b.queue_free()
 	for _i in range(3):
 		await get_tree().process_frame
@@ -422,6 +471,12 @@ func _test_switches() -> void:
 	var fk: XActor = s.actor(XTianqiFukong.ACTOR_FUKONG)
 	var act_log := {"type": "action", "user": fk, "skill": {"id": SK_RED, "name": "奥义·赤红彗星"}}
 
+	# T666：显示技能动画（CombatSkillAnimation）开关开／关断言
+	XConfig.set_flag("CombatSkillAnimation", false)
+	check("switch.skill_anim_off_no_action", not XTianqiFukongUltFx.ult_action(lg, act_log))
+	XConfig.set_flag("CombatSkillAnimation", true)
+	check("switch.skill_anim_on_allows", XTianqiFukongUltFx.ult_action(lg, act_log))
+
 	XTianqiFukongUltFx.ENABLED = false
 	check("switch.disabled_no_mount", not XTianqiFukongUltFx.should_mount(lg))
 	check("switch.disabled_no_action", not XTianqiFukongUltFx.ult_action(lg, act_log))
@@ -436,3 +491,4 @@ func _test_switches() -> void:
 	check("switch.force_in_auto_allows", XTianqiFukongUltFx.ult_action(lg, act_log))
 	XBattleScene.force_auto = false
 	XTianqiFukongUltFx.FORCE_IN_AUTO = false
+	XConfig.set_flag("CombatSkillAnimation", false)
