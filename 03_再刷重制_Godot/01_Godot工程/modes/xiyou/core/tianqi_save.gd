@@ -47,6 +47,7 @@ const SECTIONS := {
 	"secrets": {"v": 1, "owner": "XTianqiSecrets"},  # 秘籍格已封列表与老存档免费自选（T446 / T013-1b，D274②）
 	"jinran": {"v": 1, "owner": "XTianqiJinran"},  # 法宝浸染（T597 J1）：bound 角色号→本命实例号、got 异源首胜键；T598 J2 进 WIRED，读档后 XTianqiJinran.after_load 补绑
 	"fukong": {"v": 1, "owner": "XTianqiFukong"},  # 芙空 35 级觉醒路线（T648，T647 核 P3④）：route＝"base"｜"red"｜"alien"，缺键当 "base"
+	"miemiezi": {"v": 1, "owner": "XTianqiMiemiezi"},  # T650 咩咩子：king＝已进阶棘王（T647 核 P3④，原为对象 meta 不进存档）；老档缺当 false
 }
 ## 已接进门面（section／after_load 管迁移）的分区（no_diff_passive 是 vkey 标记，由 sync_difficulty_after_load 在能力刷新前跑）
 const WIRED := [
