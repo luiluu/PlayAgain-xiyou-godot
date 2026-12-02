@@ -266,9 +266,13 @@ func param_base(i: int) -> float:
 ## 正式版 Vitsuno_Difficulty 在 Game_Enemy.paramRate 里乘难度倍率：(基础＋加值)×((特性比率×难度倍率)×强化率)＋状态固定值。
 ## 乘法次序照 JS，倍率不预乘进基础值：预乘时 10250×1.4 得 14349.999999999998，再×1.25＋1500 为 19437.499999999996，
 ## 四舍五入少 1（二十七层多宝 463 攻击 19438，敌群事件参照）。战斗中经 krz 能力值缓存（见 XBattler.param_cells）。
+## T538：三档试测的开场血倍率（量数工具用，只在 tests/virtual_player 里改、跑完改回；1.0＝不动，正常游戏恒为 1.0）
+static var measure_hp_mult := 1.0
+
 func param(i: int) -> float:
 	if i == 0:
-		return XTianqiBase.scale_enemy_mhp(_param_raw(i))  # T501 R2：天启篇敌人最大生命统一 ×enemy_hp_pct%（西游档 100 原样）
+		var v := XTianqiBase.scale_enemy_mhp(_param_raw(i))  # T501 R2：天启篇敌人最大生命统一 ×enemy_hp_pct%（西游档 100 原样）
+		return v if measure_hp_mult == 1.0 else roundf(v * measure_hp_mult)
 	return _param_raw(i)
 
 
@@ -349,6 +353,55 @@ func regen_rates(drop := 0.0) -> Array:
 			var w := warehouse_rate()
 			return [pos * w * w + eff_neg, b_rec, true]
 	return [self.hrg - drop if drop != 0.0 else self.hrg, self.rec, false]
+
+
+## T538：怪物重标逐状态记账（XTianqiHpAudit，只在 end_turn_audit 时调）读的再生两侧拆分，照 regen_rates 同一顺序只读、不改状态：
+## pos＝正侧率（已乘仓库倍率）、neg_raw＝负侧原率（扣过 drop）、neg_eff＝封顶后的负侧率、rec＝恢复效果率、split＝是否走天启篇拆算
+## pos_rates／neg_rates：按来源（"enemy" 或 "state:<id>"）汇总的正／负侧原始再生率（供 regen_diag 按同侧比例分摊，P2-2）
+func regen_audit_parts(drop := 0.0) -> Dictionary:
+	var rr := regen_rates(drop)
+	var pos_rates := {}
+	var neg_rates := {}
+	var _collect := func(key: String, obj: Dictionary, skip_neg := false) -> void:
+		for t in obj.get("traits", []):
+			if int(t.code) == TRAIT_XPARAM and int(t.dataId) == 7:
+				var v := float(t.value)
+				if v > 0.0:
+					pos_rates[key] = float(pos_rates.get(key, 0.0)) + v
+				elif v < 0.0 and not skip_neg:
+					neg_rates[key] = float(neg_rates.get(key, 0.0)) + v
+	_collect.call("enemy", data(), false)
+	for st in states():
+		if st is Dictionary:
+			var skip_neg := false
+			if drop != 0.0:
+				var src = XImportedBalance.origin(self, int(st.get("id", 0)))
+				skip_neg = src != null and XAlienBattle.has(src, "prayer")
+			_collect.call("state:%d" % int(st.get("id", 0)), st, skip_neg)
+	for st in floor_states():
+		if st is Dictionary:
+			_collect.call("state:%d" % int(st.get("id", 0)), st, false)
+	var out := {"rate": float(rr[0]), "rec": float(rr[1]), "split": bool(rr[2]), "pos": 0.0, "neg_raw": 0.0, "neg_eff": 0.0,
+		"pos_rates": pos_rates, "neg_rates": neg_rates}
+	if not bool(rr[2]):
+		var h := float(rr[0])
+		out.pos = maxf(0.0, h)
+		out.neg_raw = minf(0.0, h)
+		out.neg_eff = out.neg_raw
+		return out
+	var pos := 0.0
+	var neg := 0.0
+	for t in traits_with_id(TRAIT_XPARAM, 7):
+		var v := float(t.value)
+		if v < 0.0:
+			neg += v
+		else:
+			pos += v
+	var w := warehouse_rate()
+	out.pos = pos * w * w
+	out.neg_raw = neg - drop
+	out.neg_eff = cap_neg_hrg(neg - drop, float(rr[1]))
+	return out
 
 
 ## T405（D273）＋T456：按守层者／首领负再生上限夹住负再生率，先扣掉本回合 XExtDot 已用预算，确保 eff_neg × b_rec ≥ 剩余上限（合计最多扣 cap% 最大生命，不吃正再生）。

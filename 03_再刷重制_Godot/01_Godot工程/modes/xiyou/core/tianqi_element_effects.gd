@@ -666,12 +666,22 @@ static func _try_apply(logic, src, t, elem: int, base_hp: float, budget := {}) -
 		un.frozen = int(un.frozen) + 1
 		un.slow_n = int(un.slow_n) + 1  # 冰冻也算这一次迟缓
 	if key in ["burn", "parasite"]:
-		var cap := float(t.mhp) * float(_rules().get("dot_tick_cap", 0.05))
 		var tick := floorf(base_hp * value)
 		if key == "burn":
 			tick = floorf(tick * _boost(t, elem))  # 自然体质受灼烧 ×1.5，仍受每跳上限
-		un.dot[key] = {"tick": minf(tick, floorf(cap)), "src": src, "elem": elem}
+		un.dot[key] = dot_record(t, tick, src, elem)
 	_say(fx, "%s 陷入了%s！" % [t.display_name(), str(SPECS[sid][0])], t, str(SPECS[sid][0]))
+
+
+## 灼烧／寄生的每跳记录：挂上那一刻就锁定上限，并把封顶依据一起存下（T538 小o R2 P1-3）。
+## raw＝未封顶的每跳；cap＝挂上时受者最大生命 × 5% 取整；mhp_lock＝挂上时受者最大生命；
+## capped＝raw 超过 cap 被截（每跳跟着受者最大生命走）；cap_tie＝raw 恰好等于 cap（放大与缩小血量时分支不同，审计按待判）。
+## 审计（XTianqiHpAudit）只认这几项，不再拿历史最大生命倒推是否封顶。
+static func dot_record(t, raw_tick: float, src, elem: int) -> Dictionary:
+	var m := float(t.mhp)
+	var cap := floorf(m * float(_rules().get("dot_tick_cap", 0.05)))
+	return {"tick": minf(raw_tick, cap), "raw": raw_tick, "cap": cap, "mhp_lock": m,
+		"capped": raw_tick > cap, "cap_tie": is_equal_approx(raw_tick, cap), "src": src, "elem": elem}
 
 
 ## 用效果子流挂状态（持续回合不吃战斗主流），挂上后把回合数写成最终值（首领版不再减半，§4.3）
@@ -899,6 +909,8 @@ static func tick_dot(logic, b, logs: Array) -> void:
 		var n := float(d.get("tick", 0.0))
 		if n <= 0.0:
 			continue
+		if bool(logic.end_turn_audit) and b is XEnemy:
+			XTianqiHpAudit.note_elem_dot_of(logic, b, key, d)
 		var before: float = b.hp
 		var v: float = float(b.absorb_shield(n))
 		b.hp = maxf(0.0, b.hp - v)

@@ -1889,5 +1889,71 @@ class SingleHitCapT641Tests(unittest.TestCase):
             self.assertTrue(any(word in x for x in bad), (word, bad))
 
 
+class SkillOverridesPhase2GuardT646Tests(unittest.TestCase):
+    """T646（T609 R1 P2-3）：30～33 层守层者变身二阶段 D248 守卫检查 F31 待判原因与 F30/F32/F33 集火类型、段数。"""
+
+    def setUp(self):
+        self.t = json.loads((chk.DATA_DIR / 'skill_overrides.json').read_text(encoding='utf-8'))
+
+    def test_real_table_passes(self):
+        self.assertEqual(chk.skill_overrides_rules(self.t), [])
+
+    def test_f31_pending_reason_keep_and_segments_guarded(self):
+        # F31 (929/3801) 改待判原因 → 必须拦
+        t1 = copy.deepcopy(self.t)
+        t1['by_enemy']['929']['3801']['reason'] = 'role_condition'
+        t1['review_queue']['focus_sequence'].remove(['by_enemy', '929', 3801])
+        t1['review_queue'].setdefault('role_condition', []).append(['by_enemy', '929', 3801])
+        bad1 = chk.skill_overrides_rules(t1)
+        self.assertTrue(any('by_enemy.929.3801' in x and '31 层集火' in x for x in bad1), bad1)
+
+        # F31 (929/3801) 改 kind=keep（仍保留 guardian_floor/focus_ref）→ 必须拦
+        t2 = copy.deepcopy(self.t)
+        row2 = t2['by_enemy']['929']['3801']
+        row2['kind'] = 'keep'
+        row2.pop('reason', None)
+        t2['review_queue']['focus_sequence'].remove(['by_enemy', '929', 3801])
+        bad2 = chk.skill_overrides_rules(t2)
+        self.assertTrue(any('by_enemy.929.3801' in x and '31 层集火' in x for x in bad2), bad2)
+
+        # F31 (929/3801) 改段数为 7 → 必须拦
+        t3 = copy.deepcopy(self.t)
+        t3['by_enemy']['929']['3801']['segments'] = {'mode': 'original', 'count': 7}
+        bad3 = chk.skill_overrides_rules(t3)
+        self.assertTrue(any('by_enemy.929.3801' in x and '31 层集火' in x for x in bad3), bad3)
+
+    def test_f30_f32_f33_focus_kind_role_and_segments_guarded(self):
+        for eid, sid, fl in (('538', '3798', 30), ('929', '3798', 32), ('930', '3798', 33)):
+            # 改段数（7 → 6）→ 必须拦
+            t1 = copy.deepcopy(self.t)
+            t1['by_enemy'][eid][sid]['segments']['count'] = 6
+            bad1 = chk.skill_overrides_rules(t1)
+            self.assertTrue(any(f'by_enemy.{eid}.{sid}' in x and f'{fl} 层集火' in x for x in bad1), bad1)
+
+            # 改 segments.mode（equal → original）→ 必须拦
+            t2 = copy.deepcopy(self.t)
+            t2['by_enemy'][eid][sid]['segments']['mode'] = 'original'
+            bad2 = chk.skill_overrides_rules(t2)
+            self.assertTrue(any(f'by_enemy.{eid}.{sid}' in x and f'{fl} 层集火' in x for x in bad2), bad2)
+
+            # 改 kind=keep（仍保留 guardian_floor/focus_ref）→ 必须拦
+            t3 = copy.deepcopy(self.t)
+            row3 = t3['by_enemy'][eid][sid]
+            row3['kind'] = 'keep'
+            row3.pop('role', None)
+            row3.pop('stat', None)
+            row3.pop('power_pct', None)
+            bad3 = chk.skill_overrides_rules(t3)
+            self.assertTrue(any(f'by_enemy.{eid}.{sid}' in x and f'{fl} 层集火' in x for x in bad3), bad3)
+
+            # 改 role=major（即使补 power_pct=250 过直伤基本校验）→ 二阶段守卫必须拦
+            t4 = copy.deepcopy(self.t)
+            row4 = t4['by_enemy'][eid][sid]
+            row4['role'] = 'major'
+            row4['power_pct'] = 250
+            bad4 = chk.skill_overrides_rules(t4)
+            self.assertTrue(any(f'by_enemy.{eid}.{sid}' in x and f'{fl} 层集火' in x for x in bad4), bad4)
+
+
 if __name__ == '__main__':
     unittest.main()

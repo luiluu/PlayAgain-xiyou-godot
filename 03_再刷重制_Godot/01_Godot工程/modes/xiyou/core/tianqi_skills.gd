@@ -869,7 +869,10 @@ static func _rewrite_desc(note: String, sp: Dictionary) -> String:
 	if m != null:
 		style = m.get_string(1)
 	for key in sp.get("header", {}):
-		note = RegEx.create_from_string("<pos=APs text=%s:[^>]*?( size=[^>]*)>" % str(key)).sub(note, "<pos=APs text=%s:%s$1>" % [key, sp.header[key]], true)
+		var hits := RegEx.create_from_string("<pos=APs text=%s([：:])[^>]*?( size=[^>]*)>" % str(key)).search_all(note)  # T658：原备注多是全角冒号，半角、全角都认，原样保留
+		for k in range(hits.size() - 1, -1, -1):  # 从后往前换，位置不乱；不用 $1 写回（$1 后面跟数字会被当成第 N 组）
+			var h := hits[k]
+			note = note.substr(0, h.get_start()) + "<pos=APs text=%s%s%s%s>" % [key, h.get_string(1), sp.header[key], h.get_string(2)] + note.substr(h.get_end())
 	if sp.has("desc"):
 		note = RegEx.create_from_string("<pos=APs text=\\\\c\\[1\\][^>]*>").sub(note, "", true)
 		for line in sp.desc:
