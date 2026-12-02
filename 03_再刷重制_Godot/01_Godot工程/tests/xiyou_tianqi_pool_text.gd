@@ -173,9 +173,11 @@ func _run() -> void:
 	_check("crystal_note_fallback", n7316.contains("伤害加成 +13%，最终结算受伤 −26%") and not n7316.contains("提高13%的最终结算伤害"), n7316)
 	_check("crystal_card", XTianqiSkills.spec(7316).desc == ["效果：处于「始源之律者」状态时，普通攻击变为「星海圆舞曲」，伤害加成 +13%，承伤 −13%"], XTianqiSkills.spec(7316).desc)
 	_check("sword9_untouched", not by_id.States.has("2539") and not by_id.Skills.has("9998"))
-	# 四、10223 卡面（系数不动）
+	# 四、10223 卡面（T643 调至 30%，关 TUNE_T643 回 60%）
 	var d23: Array = XTianqiSkills.spec(10223).get("desc", [])
-	_check("toji_10223_desc", d23 == ["伤害：物理攻击×60%"] and is_equal_approx(float(XTianqiSkills.spec(10223).damage.coef), 0.6), d23)
+	var want_23_desc := ["伤害：物理攻击×30%"] if XTianqiBase.TUNE_T643 else ["伤害：物理攻击×60%"]
+	var want_23_coef := 0.3 if XTianqiBase.TUNE_T643 else 0.6
+	_check("toji_10223_desc", d23 == want_23_desc and is_equal_approx(float(XTianqiSkills.spec(10223).damage.coef), want_23_coef), d23)
 	bad = []
 	for id in [10220, 10221, 10222, 10223]:
 		for line in XTianqiSkills.spec(id).get("desc", []):

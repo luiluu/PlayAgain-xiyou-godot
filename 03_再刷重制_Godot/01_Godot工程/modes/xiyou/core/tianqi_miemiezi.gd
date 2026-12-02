@@ -137,7 +137,11 @@ static var _cast := {}             # 本次主动施放帧：{user, id, hits: Ar
 static var _derived := {}          # 派生结算参数：{coef, ignore, kind}
 static var _in_derived := false
 static var _pending := []          # 待结算的派生：[{kind, user, target}]
-static var _logic = null          # 本场战斗（开战记、战末清）
+static var _logic_ref: WeakRef = null  # 本场战斗弱引用（防强引用 XBattleLogic 阻止 swap_hold 释放）
+
+
+static func _live_logic():
+	return _logic_ref.get_ref() if _logic_ref != null else null
 
 
 # ---- 守卫 ----
@@ -506,8 +510,9 @@ static func damage_ops(item: Dictionary, a, b) -> Array:
 		cdmg += BLACK_CDMG if n >= SPIKE_MAX else WHITE_CDMG * float(n)
 	if id == MM_KING_CHARGE or (id == MM_BRUTAL_CHARGE and bool(_cast.get("black", false))):
 		cdmg += CHARGE_CDMG
-	if knows(a, MM_KING_BERSERK) and _logic != null:
-		cdmg += BERSERK_CDMG * float(mini(BERSERK_CAP, field_lacer_total(_logic)))
+	var live_lg = _live_logic()
+	if knows(a, MM_KING_BERSERK) and live_lg != null:
+		cdmg += BERSERK_CDMG * float(mini(BERSERK_CAP, field_lacer_total(live_lg)))
 	if cdmg > 0.0:
 		ops.append({"op": "add", "field": "criticalAdd", "value": cdmg})
 	# 无视防御（合计封顶 50%）
@@ -553,10 +558,10 @@ static func start_battle(logic) -> void:
 	_derived = {}
 	_in_derived = false
 	_pending.clear()
-	_logic = null
+	_logic_ref = null
 	if logic == null or not _on(logic.state):
 		return
-	_logic = logic
+	_logic_ref = weakref(logic)
 	for a in logic.actors:
 		if own(a):
 			var d := temp(a)
@@ -587,7 +592,7 @@ static func end_battle(logic) -> void:
 	_derived = {}
 	_in_derived = false
 	_pending.clear()
-	_logic = null
+	_logic_ref = null
 
 
 static func _clear_unit(logic, a) -> void:
@@ -766,7 +771,7 @@ static func _note_kill(u) -> void:
 	if not own(u):
 		return
 	var d := temp(u)
-	var logic = _logic
+	var logic = _live_logic()
 	if logic == null:
 		return
 	if int(d.frenzy_turn) == int(logic.turn):
