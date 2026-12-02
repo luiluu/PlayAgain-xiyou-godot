@@ -11,17 +11,18 @@
 2. **敌方侵蚀 0～5 成环，4.3 逐回合层数实跑对上**：专项 `tests/xiyou_tianqi_fukong_k3.tscn` `_test_cycle_4_3_exact` 完整实跑 6 回合循环：回合 1 连刺 0→2、敌动后 3；回合 2 逆喷射 3→4（带回旋斩不重复挂）、敌动后 5；回合 3 横扫 5→3（引爆 2 层触发再动）→再动连刺 3→5、敌动后 5；回合 4 共生吸气 5→0（进脉动第 1 回合、再动）→再动残影乱舞·绝 0→1（不二次再动）、敌动后 2；回合 5 脉动第 2 回合连刺 5 段 2→4（引擎再动）→再动逆喷射 4→5、敌动后 5；回合 6 脉动第 3 回合奥义 5 层追加 2 次爆炸，放完侵蚀清 0、脉动结束。
 3. **引爆按每层原伤害 30%**：`SK_EROSION_DETONATE`（11572）与 `SK_EROSION_TICK`（11571）共用 `EROSION_COEF = 0.30`、必中（`hitType = 0`）、物理伤害；先结算引爆伤害再移除层数，专项已验证公式与实跑伤害同口径。
 4. **只管天启篇，西游档零改动**：所有入口经 `XTianqiFukong._on()`（`ENABLED` 且 `XTianqi.active`）与 `XTianqiFukongAlien.ENABLED` 守卫；西游档下异化路状态与隐藏技能均不出表，181 芙空仍由 `XTianqiPlaceholders` 对西游档隐藏，路线恒 `"base"`。
-5. **状态号 11530～11539，逻辑放新文件，`tianqi_fukong.gd` 只加转发行**：状态实际占用 11530～11534（`侵蚀·一`～`侵蚀·五`）与 11535（`脉动`），全进 `XTianqiFukong._state_cache`；战斗对象仅以弱引用 `_logic_ref` + `_cur_logic()` 保存，临时字典按 `instance_id` 建键，无强引用泄漏；`before_action` 保持在 `battle_logic.gd` `if not skipped:` 之后且红光路在前、咩咩子在后。
+5. **状态号 11530～11539，逻辑放新文件，`tianqi_fukong.gd` 只加转发行**：状态实际占用 11530～11534（`侵蚀·一`～`侵蚀·五`）与 11535（`脉动`），全进 `XTianqiFukong._state_cache`；战斗对象仅以弱引用 `_logic_ref` + `_cur_logic()` 保存，临时字典按 `instance_id` 建键，无强引用泄漏。
 6. **内部技能号 11570～11579**：实际占用 11570（翼刃回旋斩）、11571（侵蚀·掉血）、11572（侵蚀·引爆）、11573（彗星终焉·爆炸），全部标 `<Hide in Battle>`。
 7. **Kyo 12-01 不做 35 级自动觉醒**：沿用已有存档字段 `flags.tianqi.fukong.route` 与 `XTianqiFukong.set_fukong_route(a, "alien")` 接口，升到 35 级默认仍保持 `"base"`。
+8. **【T650 合并核 P2-1】敌方行动前统一入口顺序（焦土与尖刺领域）**：按设定 v2.3 第 5.3 节挂点 7「同一入口里先加层再掉血」与**协调 12-02 定的掉血内部先后顺序**（稿上只写了先加层再掉血，未定掉血内部先后，经协调确认选方案 A）：在 `battle_logic.gd`（`if not skipped:` 之后）删掉总装合并 T650 时加的「焦土烧死就不结算尖刺领域」拆分判断，全部收口进统一入口 `XTianqiFukong.before_action(self, u)`，按「① 咩咩子尖刺领域 +1 裂伤 → ② 咩咩子裂伤流血 → ③ 芙空红光路龙气焦土 → ④ 芙空异化路侵蚀掉血」依次执行。专项 `tests/xiyou_tianqi_fukong_k3.tscn` `_test_before_action_order_and_co_team` 已覆盖：芙空咩咩子同队、1 血敌人带焦土与尖刺领域时由咩咩子裂伤先致死、击杀归咩咩子且「噬龙狂热·强化」（回 TP、连斩冷却 −1、追击金刚飞刺砸）照常触发；血量充足时验证 `SK_BLEED` 严格先于 `SK_SCORCH_TICK` 与 `SK_EROSION_TICK`。
 
 ## 变更记录草稿
 
 ## 2026-12-02 【小A·未经审查】T649 芙空 K3 异化路（35 级觉醒）（dev.待定）
 
 - 新增 `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_fukong_alien.gd`（`XTianqiFukongAlien`）：实装芙空 35 级觉醒异化路 6 主动 7 被动、敌方侵蚀 0～5 成环、引爆每层 30% 原伤害、脉动 3 回合、异常转化、暴击溢出转化、异化不死鸟；使用状态号 11530～11535 与内部隐藏技能号 11570～11573；弱引用 `_logic_ref` 保存战斗对象；数值按稿区间取中值，集中在 `PROVISIONAL_T643` 标「待T643统一」。
-- `modes/xiyou/core/tianqi_fukong.gd` 各分发处加转发行，新增 `repeats`、`retarget_segment`、`cri_bonus`、`blocks_state`、`blocks_debuff` 薄转发，并在 `battle_logic.gd`（4 处）与 `actor.gd`（1 处）完成最小接线；`发行空壳特例.json` 补记 3 个西游调用特例。
-- 新增专项 `tests/xiyou_tianqi_fukong_k3.tscn`（76/76），回归 K1（62/62）、K2（63/63）、K4（70/70）全过，云端选测 605 场景全过。
+- `modes/xiyou/core/tianqi_fukong.gd` 各分发处加转发行，新增 `repeats`、`retarget_segment`、`cri_bonus`、`blocks_state`、`blocks_debuff` 薄转发，并在 `battle_logic.gd`（4 处）与 `actor.gd`（1 处）完成最小接线；`发行空壳特例.json` 补记 3 个西游调用特例；同时收口 `battle_logic.gd` 敌方行动前统一入口（验收 8，按协调 12-02 确认的方案 A：先尖刺领域 +1 裂伤 → 咩咩子裂伤流血 → 芙空焦土／侵蚀掉血，删掉焦土烧死跳过尖刺领域的拆分）。
+- 新增专项 `tests/xiyou_tianqi_fukong_k3.tscn`（82/82），回归 K1（62/62）、K2（63/63）、K4（70/70）全过，云端选测两轮（605 场景＋验收 8 补测 393 场景）全过。
 - 玩家可见：无（芙空仍隐藏，35 级觉醒入口未接）。
 
 ## 交接板
@@ -46,7 +47,8 @@
 | `XBattleLogic.item_cri` | 1 处（`git grep -nE 'XTianqiFukong\.cri_bonus[[:space:]]*\(' -- '*.gd'`） | 调用方 1 处：只在 `rate` 上加 `XTianqiFukong.cri_bonus(u, dt)`；非天启篇或非异化路芙空恒返 `0.0`，不改原有暴击率与暴击闪避公式。 |
 | `XBattleLogic.add_debuff_effect` | 1 处（`git grep -nE 'XTianqiFukong\.blocks_debuff[[:space:]]*\(' -- '*.gd'`） | 调用方 1 处：在掷骰通过之后、加能力减益之前拦一次；非天启篇或非异化路芙空恒返 `false`，不影响原有减益结算。 |
 | `XActor.add_state` | 1 处（`git grep -nE 'XTianqiFukong\.blocks_state[[:space:]]*\(' -- '*.gd'`） | 调用方 1 处（紧跟 `XTianqiMiemiezi.blocks_state` 之后）：非天启篇或非异化路芙空（或未学异常转化、死亡状态、永久状态、己方状态）恒返 `false`，不影响任何其他角色状态附加。 |
-| `XTianqiFukong` 各转发入口（`has_skill`、`_all_specs`、`skill_rec`、`has_state`、`state_rec`、`formula`、`meets`、`damage_ops`、`begin`、`after_apply`、`hp_damage`、`flush_counters`、`finish`、`before_action`、`start_battle`、`end_battle`、`on_death`、`start_turn`、`_sync_qi_states`、`_clear_unit`） | 各 1～2 处（`git grep -nE 'XTianqiFukong\.(before_action\|formula\|damage_ops\|hp_damage\|finish)[[:space:]]*\(' -- '*.gd'`） | 全部只加转发行；异化路按 `is_alien` 与独占号段（11530～11535／11570～11573）隔离，不打乱 `before_action` 红光路在前、咩咩子在后的既有顺序；K1（62/62）、K2（63/63）、K4（70/70）回归全过。 |
+| `XBattleLogic.act`（`before_action` 统一入口） | 1 处（`git grep -nE 'XTianqiFukong\.before_action[[:space:]]*\(' -- '*.gd'`） | 调用方 1 处（紧跟 `if not skipped:` 之后）：删掉原先单独的 `XTianqiMiemiezi.before_action` 拆分判断，由 `XTianqiFukong.before_action` 统一按「尖刺领域 +1 裂伤 → 裂伤流血 → 芙空焦土 → 芙空侵蚀」执行（协调 12-02 选 A 定序），行动前致死置 `skill = null` 照常走完收尾；K2（63/63）、K3（82/82）、K4（70/70）全过。 |
+| `XTianqiFukong` 各转发入口（`has_skill`、`_all_specs`、`skill_rec`、`has_state`、`state_rec`、`formula`、`meets`、`damage_ops`、`begin`、`after_apply`、`hp_damage`、`flush_counters`、`finish`、`before_action`、`start_battle`、`end_battle`、`on_death`、`start_turn`、`_sync_qi_states`、`_clear_unit`） | 各 1～2 处（`git grep -nE 'XTianqiFukong\.(before_action\|formula\|damage_ops\|hp_damage\|finish)[[:space:]]*\(' -- '*.gd'`） | 全部只加转发行；异化路按 `is_alien` 与独占号段（11530～11535／11570～11573）隔离，`before_action` 统一入口按设定 5.3 挂点 7 与协调定序执行；K1（62/62）、K2（63/63）、K4（70/70）回归全过。 |
 | `XTianqiFukongAlien.ENABLED` | 新增开关（默认 `true`） | 关掉后异化路全部状态、隐藏技能、公式与战斗逻辑立刻回退停用，K3 专项已验。 |
 
 ## 没做／偏离
@@ -58,17 +60,21 @@
 ## 验证
 
 - 本地专项（`--headless --audio-driver Dummy`）：
-  - `res://tests/xiyou_tianqi_fukong_k3.tscn`：**76/76**
+  - `res://tests/xiyou_tianqi_fukong_k3.tscn`：**82/82**（含验收 8 同队残血与顺序 6 条断言；初版 76/76）
   - `res://tests/xiyou_tianqi_fukong_k1.tscn`：**62/62**
-  - `res://tests/xiyou_tianqi_fukong_k2.tscn`：**63/63**
-  - `res://tests/xiyou_tianqi_miemiezi_k4.tscn`：**70/70**
+  - `res://tests/xiyou_tianqi_fukong_k2.tscn`：**63/63**（验收 8 改序后回归）
+  - `res://tests/xiyou_tianqi_miemiezi_k4.tscn`：**70/70**（验收 8 改序后回归）
 - `python3 03_再刷重制_Godot/07_开发环境/语法检查.py`：1319 个 .gd，0 个问题（26 秒）。
 - `python3 03_再刷重制_Godot/07_开发环境/天启篇存档登记.py`：通过。
-- `python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check`：98 个脚本，970 个函数都有（退出码 0）。
-- 云端选测：提交 `3d6660dae6`（`ci/luiluu/t649`，基准 `56687af078013d5b8080d55e7d01dcca1ea116b8`），605 个场景、16 片**全部通过**（最长一片 19.3 分钟），run `46793833776`（https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/46793833776）。注：推送时主工作区正合并 `luiluu/t645`，产物参照未刷新，属既有提示。
+- `python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check`：98 个脚本，969 个函数都有（退出码 0）。
+- 云端选测：
+  - 首轮（提交 `3d6660dae6`，基准 `56687af078013d5b8080d55e7d01dcca1ea116b8`）：605 个场景、16 片**全部通过**（最长一片 19.3 分钟），run `46793833776`（https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/46793833776）。
+  - 验收 8 补测（提交 `31a32acd89`，基准 `9c8af0534e2a5426ee4fa81bfc8b2491bafebb23`）：393 个场景、16 片**全部通过**（最长一片 14.9 分钟），run `46797724555`（https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/46797724555）。注：推送时主工作区正合并并行车道，产物参照未刷新，属既有提示。
 - 截图：无（逻辑接线，芙空仍隐藏，没有新画面）。
 
 ## 本分支提交
 
 - `3d6660dae` T649 芙空 K3 异化路（35 级觉醒）战斗逻辑与专项
-- 本提交：补入交付单 `00_项目管理/交付/luiluu_t649.md`（含云端选测 run `46793833776` 结果）
+- `9c8af0534` T649 交付单入仓（含云端选测 run `46793833776`）
+- `31a32acd8` T649 验收 8：统一敌方行动前入口顺序（尖刺领域+1→裂伤流血→焦土／侵蚀）并补同队测试
+- 本提交：交付单补充验收 8（协调定序说明）与云端选测 run `46797724555` 结果
