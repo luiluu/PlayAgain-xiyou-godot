@@ -8,7 +8,7 @@
 
 ### 2026-12-02 【小A·T643·未经审查】天启篇 T628 K-C 13 名输出型超强者系数落表（D305 面板收口）与 T642/T647 前置核查修复（dev.待定）
 - 玩家可见：天启篇 13 名输出型超强者（渡鸦、米拉、拳一、饿狼、宿傩、五条悟、徐凤年、奈叶、三笠、甚尔、狂刀、黄泉、流萤）技能系数与全体招主副分算（12 个全体招施放时可选主目标、主副伤害分算与统一卡面）实装，渡鸦／三笠／流萤自带伤池统一收拢至 ≤30%，宿傩伤池 1.3→1.2（诅咒之王 +30%→+20%）；芙空龙气活性双防 −20% 对齐卡面；修复天启篇宿傩多段主招触发终式重复结算与倍率放大问题（仅天启篇生效，西游档零改动）。
-- 覆盖层与开关：`03_再刷重制_Godot/01_Godot工程/modes/xiyou/tianqi_data/skill_rework.json` 新增 `tune.T643`（叠在 `T644` 之后，由 `XTianqiBase.TUNE_T643` 控制，默认开，关掉＋`reload_table()` 完整回退至 T644）。依 D305 批复覆写 `9995 剑九`（0.75→0.40）与 `10218 释魂刀`（物攻 3＋生命 1%→物攻 0.95），不动 T644 机制与徐凤年普攻 `attack1`；底表 `rules.single_hit_cap_pending` 保留全部 23 条供回退，仅在 `tianqi_skills.gd` 与 `天启篇数据校验.py` 叠入 `T643` 时动态擦除 K-C 17 条（实表仅留 K-E 6 条：10312/10314/10315/10317/10318/10337）；13 人所有主动伤害招均严格守住 T628 1.2 档上限（饿狼 10263 25.8≤30、奈叶 5706～5709 25.0≤30、黄泉 10173 满幸运加段等效 3 段 16.875≤20）。
+- 覆盖层与开关：`03_再刷重制_Godot/01_Godot工程/modes/xiyou/tianqi_data/skill_rework.json` 新增 `tune.T643`（叠在 `T644` 之后、`T645` 之前，由 `XTianqiBase.TUNE_T643` 控制，默认开，关掉＋`reload_table()` 完整回退至 T644）。依 D305 批复覆写 `9995 剑九`（0.75→0.40）与 `10218 释魂刀`（物攻 3＋生命 1%→物攻 0.95），不动 T644 机制与徐凤年普攻 `attack1`；底表 `rules.single_hit_cap_pending` 保留全部 23 条供回退，仅在 `tianqi_skills.gd` 与 `天启篇数据校验.py` 叠入 `T643` 时动态擦除 K-C 17 条（合入 `main` T645 后实表 23 条全部清零）；13 人所有主动伤害招均严格守住 T628 1.2 档上限（饿狼 10263 25.8≤30、奈叶 5706～5709 25.0≤30、黄泉 10173 满幸运加段等效 3 段 16.875≤20）。
 - 全体招主副分算与卡面定稿（验收 6）：12 个全体招（5696/5703/5704/5705/5710/6028/10126/10143/10150/10151/10261/10623）接入 `sub_coef`，按小A 定稿写法统一卡面（单段 `伤害：主目标 …×A，其余每个敌人 …×B`；多段 `伤害：主目标每段 …×A（N段），其余每个敌人每段 …×B`；效果行统一加 `效果：施放时选一名敌人作主目标`）；核查屠苏持武者换人（`_is_sub` 回溯 `XTusu.outer_subject`）与云裳千军入袖（`XYunshang.targets` 收袖后 `set_main`＋`calculate_split` 语义一致）。
 - 前置修复（验收 7～10）：
   - T642 核 P2-1：`battle_logic.gd` `_forced_run` 收尾补 `XTianqiSkills.clear_main(u)`；`tianqi_skills.gd` `_cast_run` 经 `_cast_main_restore` 复原本次写入的 `_mains`；`sub_ratio` 与 `main_default` 以 `_ignore_mains` 屏蔽既有 `_mains` 查表。
@@ -21,8 +21,7 @@
 ## 交接板
 
 - 下一步：
-  - 本单（T643 / K-C 输出型 13 人）已完成；后续 K-E（T645 辅助 4 人：钟离 107、谷雨 175、屠苏 176、璇 177）合入后清空 `single_hit_cap_pending` 余下 6 条（10312/10314/10315/10317/10318/10337）。
-  - **与并行车道 T645 合并提示**：T645 同期修改了 `skill_rework.json`、`tianqi_base.gd`、`tianqi_skills.gd`、`天启篇数据校验.py` 与 `tests/xiyou_tianqi_main_sub.gd` 的 `live_table_no_sub` 断言；本分支已将 `T643` 独立分段，并将 `xiyou_tianqi_main_sub.gd` 改为 `live_table_sub_valid`（检验现表所有带 `sub_coef` 的技能行均合法，不限定具体哪几招），若与 T645 同行冲突留总装按两段合并即可。
+  - 本单（T643 / K-C 输出型 13 人）已完成并合入最新 `main`（`e23493f68`，含 T645/T650），按 `T644 → T643 → T645` 顺序解完冲突，实表 `single_hit_cap_pending` 23 条已全部清零（底表保留 23 条供回退），`交付自检.py` 无冲突，可直接合入 `main`。
 - 用户试玩说明：
   - 天启篇 13 名输出型超强者的全体招（如米拉黑日焚界、饿狼伽马射线暴、流萤完全燃烧等 12 招）施放时现在可指定一名「主目标」，主目标吃全额系数、其余敌人按副系数结算，技能说明已按统一格式更新。
   - 13 名输出型超强者在炼狱 80% 下的峰值梯队收口为 `#1 渡鸦 962k → #20 流萤 544k`（全种子 ≤3.39× 弱顶，无倒挂），芙空龙气活性双防 −20% 与卡面一致。
@@ -139,14 +138,14 @@
 
 - 本机单跑（隔离 `HOME`，全部通过）：
   - `tests/xiyou_tianqi_t643.tscn`：13/13
-  - `tests/xiyou_tianqi_main_sub.tscn`：51/51
+  - `tests/xiyou_tianqi_main_sub.tscn`：52/52（合并 T645 后同时过 `live_table_sub_valid` 与 `live_table_zhongli_main_sub`）
   - `tests/xiyou_tianqi_t644.tscn`：44/44
   - `tests/xiyou_tianqi_fukong_k1.tscn`：63/63
   - `tests/xiyou_tianqi_t528.tscn`：19/19
   - `tests/xiyou_gojo.tscn`：96/96
   - `tests/xiyou_tianqi_phase4.tscn`：185/185
   - `tests/xiyou_tianqi_phase4_modules.tscn`：85/85
-  - `tests/xiyou_tianqi_skills.tscn`：252/252
+  - `tests/xiyou_tianqi_skills.tscn`：257/257
   - `tests/xiyou_tianqi_pool_text.tscn`：28/28
   - `tests/xiyou_tianqi_swap_view.tscn`：62/62
   - `tests/xiyou_tianqi_miemiezi_k4.tscn`：70/70
@@ -154,11 +153,11 @@
   - `tests/xiyou_garou_battle.tscn`：255/255
   - `tests/xiyou_sukuna_battle.tscn`：700/700
 - 静态与工具检查（全部退出码 0）：
-  - `python3 03_再刷重制_Godot/03_转换工具/天启篇数据校验.py`：全部通过
+  - `python3 03_再刷重制_Godot/03_转换工具/天启篇数据校验.py`：全部通过（单段含档 >11 共 0 条，待拆登记 0 条）
   - `python3 03_再刷重制_Godot/03_转换工具/测试天启篇数据校验.py`：200/200 OK
   - `python3 03_再刷重制_Godot/03_转换工具/测试天启篇漏项扫描.py`：17/17 OK
   - `python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check`：97 个脚本，966 个函数都有
-  - `python3 03_再刷重制_Godot/07_开发环境/语法检查.py`：1317 个 `.gd`，0 个问题
+  - `python3 03_再刷重制_Godot/07_开发环境/语法检查.py`：1318 个 `.gd`，0 个问题
 - 云端选测：
   - 首轮（`aebf98492`）：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/46778558095 （650/652 通过，定位出 `xiyou_tianqi_pool_text` 10223 断言与合入 `main` T650 咩咩子 `_logic` 强引用导致 `xiyou_tianqi_swap_view` 失败，已于 `a1da18a77` 全修）。
   - 复跑（`a1da18a77`）：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/46782312721 （**通过**，652/652 个场景、16 片全绿，最长一片 16.2 分钟）。
@@ -173,3 +172,5 @@
 - `a1da18a77` T643 云端选测收尾：同步 pool_text 10223 分态＋修合入 main T650 咩咩子 _logic 弱引用防 swap_view 泄漏
 - `d253fe1fc` T643 交付单定稿：补云端选测 46782312721（652/652 通过），状态可合并
 - `0357c68cc` T643 R1 返修：P2-1 回退保留底表 pending、P2-2 三招压回档内、验收 11/12 收口
+- `d76d6291e` T643 R1 交付单定稿：补云端选测 46790638020（111/111 通过），状态可合并
+- `824d01ead` 合并 main（e23493f68，含 T645/T650）：按 T644→T643→T645 顺序合并覆盖层与校验测试
