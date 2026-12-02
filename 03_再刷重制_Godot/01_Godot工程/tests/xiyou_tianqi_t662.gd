@@ -30,6 +30,8 @@ func _ready() -> void:
 
 	_test_t628_caps_and_integer_cards()
 	_test_split_hits_runtime()
+	_test_main_sub_ults_runtime()
+	_test_crisis_free_mp_and_pdef_only()
 	_test_mp_costs_and_low_mp_guard()
 	_test_provisional_cleared()
 	_test_crit_overflow_via_item_cri()
@@ -64,7 +66,7 @@ func _make_logic(s: XState, actor_ids: Array, enemy_count := 2) -> XBattleLogic:
 		XTianqi._joining = false
 	var logic := XBattleLogic.new()
 	logic.elite_roll = 100.0
-	var tid := 2 if enemy_count <= 2 else 10
+	var tid := 2
 	logic.setup(tid, s, XBattleRandom.create(XRandomStream.hex64(20261202)))
 	while logic.enemies.size() > enemy_count:
 		logic.enemies.pop_back()
@@ -119,11 +121,11 @@ func _test_t628_caps_and_integer_cards() -> void:
 			over_single[k] = single_checks[k]
 	check("all_single_hits_le_11", over_single.is_empty(), over_single)
 
-	# 2) 追击／反击每回合合计含档 ≤ 3.0
+	# 2) 追击／反击每回合合计含档 ≤ 3.0（含 P3-3 追击溅射另 2 敌各 10%）
 	var follow_checks := {
 		"red_aftershock": R.COEF_AFTERSHOCK * 2.5,
 		"mm_counter_x2": M.COEF_COUNTER * float(M.COUNTER_PER_TURN) * 2.5,
-		"mm_frenzy_chase": M.COEF_CHASE * 2.5,
+		"mm_frenzy_chase_with_splash": (M.COEF_CHASE + M.COEF_CHASE_SPLASH * float(M.SPLASH_COUNT)) * 2.5,
 	}
 	var over_follow := {}
 	for k in follow_checks:
@@ -131,14 +133,23 @@ func _test_t628_caps_and_integer_cards() -> void:
 			over_follow[k] = follow_checks[k]
 	check("all_followups_le_3_per_turn", over_follow.is_empty(), over_follow)
 
-	# 3) 大招合计含档 ≤ 30.0（含全体与追加段）
-	var ult_red := R.COEF_ULT * float(R.ULT_HITS) * red_ov * 2.5  # 16.0 ≤ 16.0（全体大招）
-	var ult_alien := (A.COEF_FINALE * float(A.FINALE_HITS) + A.COEF_FINALE_EXPLODE * float(A.FINALE_MAX_BLASTS)) * 2.5  # 27.5 ≤ 30.0
-	var ult_alien_phantom := A.COEF_PHANTOM * float(A.PHANTOM_HITS) * 2.5  # 28.0 ≤ 30.0
-	var ult_mm := (M.COEF_DIVE * float(M.DIVE_HITS) + M.COEF_BLACK_THORN * float(M.BLACK_THORN_COUNT) + M.LACER_COEF * float(M.LACER_MAX)) * 2.5  # 28.0 ≤ 30.0
-	check("all_ults_within_t628_cap", ult_red <= 16.0 + 1e-6 and ult_alien <= 30.0 + 1e-6
-			and ult_alien_phantom <= 30.0 + 1e-6 and ult_mm <= 30.0 + 1e-6,
-			[ult_red, ult_alien, ult_alien_phantom, ult_mm])
+	# 2.5) P2-1：翼刃连刺脉动 5 段含档 ≤ 11（常规单体上限）
+	var thrusts_pulse_full := A.COEF_THRUSTS * float(A.THRUSTS_HITS + A.THRUSTS_PULSE_EXTRA) * 2.5
+	check("alien_thrusts_pulse_5_hits_le_11", is_equal_approx(A.COEF_THRUSTS, 0.8) and thrusts_pulse_full <= 11.0 + 1e-6, [A.COEF_THRUSTS, thrusts_pulse_full])
+
+	# 3) 大招主目标 ≤ 30.0、副目标 ≤ 16.0（P2-2／P3-1：附带爆炸、引爆、焦土／余震算进各自目标合计）
+	var ult_red_main_ov := (R.COEF_ULT * float(R.ULT_HITS) * red_ov + R.COEF_AFTERSHOCK + R.COEF_SCORCH * float(R.SCORCH_TURNS)) * 2.5
+	var ult_red_sub_ov := (R.SUB_COEF_ULT * float(R.ULT_HITS) * red_ov + R.COEF_AFTERSHOCK + R.COEF_SCORCH * float(R.SCORCH_TURNS)) * 2.5
+	var ult_alien_main := (A.COEF_FINALE * float(A.FINALE_HITS) + A.COEF_FINALE_EXPLODE * float(A.FINALE_MAX_BLASTS)) * 2.5  # 27.5
+	var ult_alien_sub := (A.SUB_COEF_FINALE * float(A.FINALE_HITS) + A.COEF_FINALE_EXPLODE * float(A.FINALE_MAX_BLASTS)) * 2.5  # 15.5
+	var ult_alien_phantom := A.COEF_PHANTOM * float(A.PHANTOM_HITS) * 2.5  # 28.0
+	var ult_mm_main := (M.COEF_DIVE * float(M.DIVE_HITS) + M.COEF_BLACK_THORN * float(M.BLACK_THORN_COUNT) + M.LACER_COEF * float(M.LACER_MAX)) * 2.5  # 28.0
+	var ult_mm_sub := (M.SUB_COEF_DIVE * float(M.DIVE_HITS) + M.LACER_COEF * float(M.LACER_MAX)) * 2.5  # 14.0（+期望 1 刺 = 16.0）
+	check("all_ults_within_t628_cap", ult_red_main_ov <= 30.0 + 1e-6 and ult_red_sub_ov <= 16.0 + 1e-6
+			and ult_alien_main >= 24.0 - 1e-6 and ult_alien_main <= 30.0 + 1e-6 and ult_alien_sub <= 16.0 + 1e-6
+			and ult_alien_phantom <= 30.0 + 1e-6
+			and ult_mm_main >= 24.0 - 1e-6 and ult_mm_main <= 30.0 + 1e-6 and ult_mm_sub <= 16.0 + 1e-6,
+			[ult_red_main_ov, ult_red_sub_ov, ult_alien_main, ult_alien_sub, ult_alien_phantom, ult_mm_main, ult_mm_sub])
 
 	# 4) 附则 E：全部 50+ 技能卡与状态词条不含小数倍数（×a.b）或小数百分比（a.b%），且 ≤3 行、每行 ≤35 字
 	var dec_re := RegEx.create_from_string("(×\\d+\\.\\d+|\\d+\\.\\d+%)")
@@ -225,22 +236,184 @@ func _test_split_hits_runtime() -> void:
 	var logs_dv := logic3.execute(u3, XDB.rec("Skills", M.MM_KING_DIVE), e3, true)
 	var dv_hits := logs_dv.filter(func(x): return x is Dictionary and x.get("type") == "hit" and is_same(x.get("target"), e3))
 	check("miemiezi_charge_2_and_dive_4_hits", ch_hits.size() == M.CHARGE_HITS and dv_hits.size() == M.DIVE_HITS, [ch_hits.size(), dv_hits.size()])
-	# 噬龙狂热追击：只打 1 目标、不溅射其余敌人，公式按 COEF_CHASE=1.0
+	# P3-3：噬龙狂热追击恢复溅射另 2 敌各 10%（主 2.5＋2×0.25＝3.0 ≤ 3.0），3 敌场应命中全部 3 敌且主伤约溅射 10 倍
 	var e_kill = logic3.enemies[0]
 	var e_other1 = logic3.enemies[1]
 	var e_other2 = logic3.enemies[2]
+	var hp0_before := float(e_kill.hp)
 	var hp1_before := float(e_other1.hp)
 	var hp2_before := float(e_other2.hp)
+	XStateEffects.force_critical = true
 	var chase_logs := M._chase(logic3, u3, M.MM_KING_SPIKE, e_other1)
+	XStateEffects.force_critical = false
 	var chase_targets := {}
 	for x in chase_logs:
 		if x is Dictionary and x.get("type") == "hit" and x.get("target") != null:
 			chase_targets[x.target.get_instance_id()] = true
-	check("frenzy_chase_no_splash_and_single_target",
-			chase_targets.size() == 1 and float(e_other1.hp) < hp1_before and is_equal_approx(float(e_other2.hp), hp2_before),
-			[chase_targets.size(), hp1_before - float(e_other1.hp), hp2_before - float(e_other2.hp)])
-	var _unused = e_kill
+	var d_main := hp1_before - float(e_other1.hp)
+	var d_sp0 := hp0_before - float(e_kill.hp)
+	var d_sp2 := hp2_before - float(e_other2.hp)
+	check("frenzy_chase_restores_splash_le_3",
+			chase_targets.size() == 3 and d_main > 0.0 and d_sp0 > 0.0 and d_sp2 > 0.0
+			and d_main > d_sp0 * 5.0 and d_main > d_sp2 * 5.0,
+			[chase_targets.size(), d_main, d_sp0, d_sp2])
 	logic3.end_battle()
+
+
+# ---- 2.5. P2-2／P3-1 全体大招主副分算实跑 ----
+
+func _test_main_sub_ults_runtime() -> void:
+	var s := _new_tq_state()
+	var fk := s.actor(181)
+	var mm := s.actor(182)
+	fk.change_level(65)
+	mm.change_level(65)
+	fk.recover_all()
+	mm.recover_all()
+	var logic := _make_logic(s, [181, 182], 3)
+	var u_fk = logic.actors[0]
+	var u_mm = logic.actors[1]
+	var es := logic.enemies
+
+	# 1) splits 识别：四招全体大招分主副，其余全体招不分
+	var sk_red_ult := XDB.rec("Skills", R.ULT)
+	var sk_alien_ult := XDB.rec("Skills", A.FINALE)
+	var sk_mm_base_ult := XDB.rec("Skills", M.MM_RUINER_DIVE)
+	var sk_mm_king_ult := XDB.rec("Skills", M.MM_KING_DIVE)
+	check("ults_splits_true_others_false",
+			XTianqiSkills.splits(sk_red_ult) and XTianqiSkills.splits(sk_alien_ult)
+			and XTianqiSkills.splits(sk_mm_base_ult) and XTianqiSkills.splits(sk_mm_king_ult)
+			and not XTianqiSkills.splits(XDB.rec("Skills", R.FLASH))
+			and not XTianqiSkills.splits(XDB.rec("Skills", A.PULSE_SWEEP))
+			and not XTianqiSkills.splits(XDB.rec("Skills", F.FK_WING_SWEEP)))
+
+	# 2) sub_ratio 匹配副÷主
+	F.set_fukong_route(u_fk, "red")
+	var r_red := XTianqiSkills.sub_ratio(u_fk, es[0], sk_red_ult)
+	F.set_fukong_route(u_fk, "alien")
+	var r_alien := XTianqiSkills.sub_ratio(u_fk, es[0], sk_alien_ult)
+	F.set_miemiezi_king(u_mm, true)
+	var r_mm := XTianqiSkills.sub_ratio(u_mm, es[0], sk_mm_king_ult)
+	check("ults_sub_ratio_exact",
+			is_equal_approx(r_red, R.SUB_COEF_ULT / R.COEF_ULT)
+			and is_equal_approx(r_alien, A.SUB_COEF_FINALE / A.COEF_FINALE)
+			and is_equal_approx(r_mm, M.SUB_COEF_DIVE / M.COEF_DIVE),
+			[r_red, r_alien, r_mm])
+
+	# 3) 实打 3 敌人：指定 es[1] 为主目标，主目标吃主系数、其余两副目标吃副系数，act 收尾清 _mains
+	for t in es:
+		t.hp = t.mhp
+	F.set_fukong_route(u_fk, "red")
+	F.set_qi(logic, u_fk, 3)
+	XStateEffects.force_critical = true
+	var hp_r0: Array = es.map(func(t): return float(t.hp))
+	logic.execute(u_fk, sk_red_ult, es[1], true)
+	var main_recorded_red = XTianqiSkills.main_target(u_fk, R.ULT)
+	var lost_r := [hp_r0[0] - float(es[0].hp), hp_r0[1] - float(es[1].hp), hp_r0[2] - float(es[2].hp)]
+	XTianqiSkills.clear_main(u_fk)
+	check("red_ult_main_hits_harder_than_subs",
+			is_same(main_recorded_red, es[1]) and lost_r[1] > lost_r[0] * 2.0 and is_equal_approx(lost_r[0], lost_r[2]),
+			lost_r)
+
+	for t in es:
+		t.hp = t.mhp
+	F.set_fukong_route(u_fk, "alien")
+	var hp_a0: Array = es.map(func(t): return float(t.hp))
+	logic.execute(u_fk, sk_alien_ult, es[2], true)
+	var lost_a := [hp_a0[0] - float(es[0].hp), hp_a0[1] - float(es[1].hp), hp_a0[2] - float(es[2].hp)]
+	XTianqiSkills.clear_main(u_fk)
+	check("alien_ult_main_hits_harder_than_subs",
+			lost_a[2] > lost_a[0] * 4.0 and is_equal_approx(lost_a[0], lost_a[1]), lost_a)
+
+	for t in es:
+		t.hp = t.mhp
+	var hp_m0: Array = es.map(func(t): return float(t.hp))
+	logic.execute(u_mm, sk_mm_king_ult, es[0], true)
+	var lost_m := [hp_m0[0] - float(es[0].hp), hp_m0[1] - float(es[1].hp), hp_m0[2] - float(es[2].hp)]
+	XTianqiSkills.clear_main(u_mm)
+	XStateEffects.force_critical = false
+	check("mm_ult_main_hits_harder_than_subs",
+			lost_m[0] > lost_m[1] * 1.8 and is_equal_approx(lost_m[1], lost_m[2]), lost_m)
+
+	# 4) MAIN_SUB=false 回退：全体同系数且 splits 返假
+	XTianqiSkills.MAIN_SUB = false
+	var off_splits := XTianqiSkills.splits(sk_red_ult) or XTianqiSkills.splits(sk_alien_ult) or XTianqiSkills.splits(sk_mm_king_ult)
+	XTianqiSkills.MAIN_SUB = true
+	check("main_sub_switch_off_reverts", not off_splits)
+	logic.end_battle()
+
+
+# ---- 2.6. P2-3 危机暴走不扣 MP ＋ Kyo 12-02 物防−20%（魔防不变）＋ 文字核对 ----
+
+func _test_crisis_free_mp_and_pdef_only() -> void:
+	# 1) P2-3：危机暴走自动龙闪不扣 MP，且 0 MP 也能放出 3 段龙闪
+	var s := _new_tq_state()
+	var fk := s.actor(181)
+	fk.change_level(50)
+	fk.recover_all()
+	F.set_fukong_route(fk, "red")
+	var logic := _make_logic(s, [181], 1)
+	var u = logic.actors[0]
+	var e = logic.enemies[0]
+	u.mp = 0.0
+	u.hp = floorf(float(u.mhp) * 0.4)
+	var ehp0 := float(e.hp)
+	var logs := F.flush_counters(logic)
+	var hits := logs.filter(func(x): return x is Dictionary and x.get("type") == "hit" and is_same(x.get("target"), e))
+	check("crisis_flash_fires_at_zero_mp_and_stays_zero",
+			float(e.hp) < ehp0 and hits.size() >= 3 and is_equal_approx(float(u.mp), 0.0) and not u.cooldowns.has(R.FLASH),
+			[ehp0 - float(e.hp), hits.size(), u.mp, u.cooldowns])
+	logic.end_battle()
+
+	# 2) Kyo 12-02：芙空龙气活性与咩咩子软化／破甲仅降物防 20%，魔防不变
+	var s2 := _new_tq_state()
+	var fk2 := s2.actor(181)
+	var mm2 := s2.actor(182)
+	fk2.change_level(30)
+	mm2.change_level(40)
+	fk2.recover_all()
+	mm2.recover_all()
+	var logic2 := _make_logic(s2, [181, 182], 1)
+	var uf = logic2.actors[0]
+	var um = logic2.actors[1]
+	var e2 = logic2.enemies[0]
+	var f_def0 := float(uf.def)
+	var f_mdf0 := float(uf.mdf)
+	F.set_qi(logic2, uf, 3)
+	check("fukong_qi_active_only_lowers_pdef",
+			uf.state_ids.has(F.ST_QI_ACTIVE) and absf(float(uf.def) - floorf(f_def0 * 0.8)) <= 2.0 and is_equal_approx(float(uf.mdf), f_mdf0),
+			[f_def0, uf.def, f_mdf0, uf.mdf])
+	var m_def0 := float(um.def)
+	var m_mdf0 := float(um.mdf)
+	M.enter_soft(logic2, um)
+	check("mm_soft_only_lowers_pdef",
+			um.state_ids.has(M.ST_SOFT) and absf(float(um.def) - floorf(m_def0 * 0.8)) <= 2.0 and is_equal_approx(float(um.mdf), m_mdf0),
+			[m_def0, um.def, m_mdf0, um.mdf])
+	var e_def0 := float(e2.def)
+	var e_mdf0 := float(e2.mdf)
+	logic2._state_add(e2, M.ST_ARMOR_BREAK)
+	e2.param_mark_dirty()
+	e2.param_refresh()
+	check("mm_armor_break_only_lowers_pdef",
+			e2.state_ids.has(M.ST_ARMOR_BREAK) and absf(float(e2.def) - floorf(e_def0 * 0.8)) <= 2.0 and is_equal_approx(float(e2.mdf), e_mdf0),
+			[e_def0, e2.def, e_mdf0, e2.mdf])
+	logic2.end_battle()
+
+	# 3) R1 文字精确核对（7①②③④＋物防−20%）
+	var d_dive := str(XDB.rec("Skills", R.DIVE).get("description", ""))
+	var d_flash := str(XDB.rec("Skills", R.FLASH).get("description", ""))
+	var d_ult := str(XDB.rec("Skills", R.ULT).get("description", ""))
+	var d_kfrenzy := str(XDB.rec("Skills", M.MM_KING_FRENZY).get("description", ""))
+	var d_qiact := str(XDB.rec("Skills", F.FK_DRAGON_ACTIVITY).get("description", ""))
+	check("r1_card_texts_exact",
+			d_dive.contains("条件：滞空｜目标：敌方单体，波及其余敌人")
+			and d_flash.contains("条件：龙气≥1｜目标：敌方全体｜冷却：3回合")
+			and d_flash.contains("伤害：火焰，每层龙气打1段，每段攻击×1，无视护盾与25%防御")
+			and d_ult.contains("条件：龙气·三｜目标：敌方全体｜冷却：5回合")
+			and d_ult.contains("消耗全部龙气，放完进入滞空")
+			and d_kfrenzy.contains("同时追击一次金刚飞刺砸（攻击×1，溅射其余敌人），连斩冷却−1回合")
+			and d_qiact.contains("物防−20%"),
+			[d_dive, d_flash, d_ult, d_kfrenzy, d_qiact])
 
 
 # ---- 3. 验收 2：全部主动技 MP 消耗落值与低蓝守卫 ----
@@ -256,7 +429,7 @@ func _test_mp_costs_and_low_mp_guard() -> void:
 	var logic := _make_logic(s, [181, 182], 1)
 	var u_fk = logic.actors[0]
 	var u_mm = logic.actors[1]
-	# 检查全部 24 个主动技：5 个普攻替代为 0%，19 个技能为 5%/10%/15%/20% 最大魔法
+	# 检查全部 24 个主动技：5 个普攻替代为 0%，19 个技能向库里同档靠拢（常规 5%、爆发 10%、大招 20%、功能 10% 或 20%，无 15%）
 	var free_basics := [F.FK_WING_SWEEP, F.FK_RED_GLIDE, F.FK_ALIEN_THRUSTS, F.MM_FLYING_SPIKE, F.MM_KING_SPIKE]
 	var bad_mp := []
 	for sid in F.MP_COST_PCT.keys():
@@ -269,7 +442,7 @@ func _test_mp_costs_and_low_mp_guard() -> void:
 			if pct != 0 or float(cost.mp) != 0.0:
 				bad_mp.append([sid, "basic_not_zero", pct, cost.mp])
 		else:
-			if pct <= 0 or not is_equal_approx(float(cost.mp), expect) or float(cost.mp) <= 0.0:
+			if not (pct in [5, 10, 20]) or not is_equal_approx(float(cost.mp), expect) or float(cost.mp) <= 0.0:
 				bad_mp.append([sid, "mismatch", pct, cost.mp, expect])
 	check("all_24_active_mp_costs_match", bad_mp.is_empty() and F.MP_COST_PCT.size() == 24, bad_mp)
 	# 隐藏派生技 MP 消耗全为 0

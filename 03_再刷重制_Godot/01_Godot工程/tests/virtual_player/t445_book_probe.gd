@@ -122,7 +122,7 @@ const MODULE_SUSPECT_X := 10.0  # T580 保险（协调 11-27）：模块段单�
 var bind_probe := true  # T502：炼狱/证道下对 176 屠苏（2 人化武）、177 璇（4 人列星＋2 人自律同调监控）启用编组探针；--no-bind-probe 回退单人对照
 var mira_sovereignty := false  # T643 R1（验收 12）：--mira-sovereignty 给米拉木桩预挂 2593 物防崩解＋2594 魔防崩解＋敏捷下降，实测满终焉王权（+15%）口径；默认关
 var fukong_route := "both"  # T662：--fukong-route=both|red|alien 量 181 芙空形态（默认两路都量）
-var fukong_overload := true  # T662：红光路是否按实战循环（过载吸气→奥义/龙闪）预挂过载增伤；--no-fukong-overload 关
+var fukong_overload := false  # T662 R1：默认不预挂过载增伤（靠自身系数落位）；--fukong-overload 开（诊断对照用）
 var miemiezi_base := false  # T662：--miemiezi-base 量 182 咩咩子 1～49 级基础态（默认 Lv81 棘王态）
 
 
@@ -177,6 +177,8 @@ func _ready() -> void:
 			mira_sovereignty = true
 		elif arg.begins_with("--fukong-route="):
 			fukong_route = arg.trim_prefix("--fukong-route=")
+		elif arg == "--fukong-overload":
+			fukong_overload = true
 		elif arg == "--no-fukong-overload":
 			fukong_overload = false
 		elif arg == "--miemiezi-base":

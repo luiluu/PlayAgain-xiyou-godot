@@ -48,7 +48,8 @@ const COEF_DIVE := 1.0              # 俯冲主目标：2 段每段攻击×1（�
 const DIVE_HITS := 2
 const COEF_DIVE_SPLASH := 1.0       # 俯冲其余敌人波及：攻击×1（含档 2.5 ≤ 6.0）
 const COEF_FLASH := 1.0             # 龙闪：每层龙气 1 段、每段攻击×1（3 层 3 段，单段含档 2.5，叠过载 4.0 ≤ 11）
-const COEF_ULT := 1.0               # 奥义·赤红彗星：4 段每段攻击×1（合计 4，叠过载单段 4.0 ≤ 11，合计 16.0 ≤ 16.0）
+const COEF_ULT := 1.6               # 奥义·赤红彗星主目标：4 段每段攻击力 160%（不叠过载本体 16.0＋余震 1.5＋2 回合焦土 2.5＝20.0；叠过载本体 25.6、合计 29.6 ∈ 24～30，单段 6.4 ≤ 11）
+const SUB_COEF_ULT := 0.6           # 奥义·赤红彗星副目标：4 段每段攻击力 60%（不叠过载 6.0＋4.0＝10.0；叠过载 9.6＋4.0＝13.6 ≤ 16）
 const ULT_HITS := 4
 const COEF_SCORCH := 0.5            # 龙气焦土：攻击力 50%（含档 1.25 ≤ 3.0）
 const COEF_AFTERSHOCK := 0.6        # 天灾级余震：攻击力 60%（每回合 1 次，含档 1.5 ≤ 3.0）
@@ -78,11 +79,11 @@ const NUMBERS_T662 := {
 	"status": "T662已定值",
 	"source": "T662（设定 v2.3 3.2＋T628 档上限＋D209 第 11 名）",
 	"glide": {"skill_id": GLIDE, "coef": COEF_GLIDE, "hits": 1, "mp_pct": 0},
-	"dive": {"skill_id": DIVE, "coef": COEF_DIVE, "hits": DIVE_HITS, "mp_pct": 10},
+	"dive": {"skill_id": DIVE, "coef": COEF_DIVE, "hits": DIVE_HITS, "mp_pct": 5},
 	"dive_splash": {"skill_id": SK_DIVE_SPLASH, "coef": COEF_DIVE_SPLASH, "hits": 1},
 	"overload_bonus": {"skill_id": OVERLOAD, "value": OVERLOAD_BONUS, "mp_pct": 10},
-	"flash": {"skill_id": FLASH, "coef_per_hit": COEF_FLASH, "hits_per_qi": 1, "mp_pct": 15},
-	"ult": {"skill_id": ULT, "coef": COEF_ULT, "hits": ULT_HITS, "mp_pct": 20},
+	"flash": {"skill_id": FLASH, "coef_per_hit": COEF_FLASH, "hits_per_qi": 1, "mp_pct": 10},
+	"ult": {"skill_id": ULT, "coef": COEF_ULT, "sub_coef": SUB_COEF_ULT, "hits": ULT_HITS, "mp_pct": 20},
 	"scorch": {"skill_id": SK_SCORCH_TICK, "coef": COEF_SCORCH},
 	"aftershock": {"skill_id": SK_AFTERSHOCK, "coef": COEF_AFTERSHOCK},
 }
@@ -235,13 +236,21 @@ static func owns_formula(id: int) -> bool:
 	return ACTIVES.has(id) or HIDDEN_SKILLS.has(id)
 
 
+static func sub_coef_of(id: int) -> float:
+	return SUB_COEF_ULT if id == ULT else 0.0
+
+
+static func main_coef_of(id: int) -> float:
+	return COEF_ULT if id == ULT else 0.0
+
+
 static func flash_stacks(a) -> int:
 	if _crisis_casting:
 		return FLASH_CRISIS_STACKS
 	return maxi(1, XTianqiFukong.qi(a))
 
 
-static func formula(a, item: Dictionary) -> float:
+static func formula(a, b, item: Dictionary) -> float:
 	var id := int(item.get("id", 0))
 	var scale := XTianqiSkills.level_scale(a)
 	var atk := float(a.atk) if a != null else 0.0
@@ -250,7 +259,7 @@ static func formula(a, item: Dictionary) -> float:
 		GLIDE: coef = COEF_GLIDE
 		DIVE: coef = COEF_DIVE
 		FLASH: coef = COEF_FLASH  # T662：龙闪按龙气层数打 1～3 段（repeats 返 flash_stacks），每段攻击×1 守单段≤11
-		ULT: coef = COEF_ULT
+		ULT: coef = SUB_COEF_ULT if XTianqiSkills.is_sub_target(a, b, item) else COEF_ULT
 		SK_AFTERSHOCK: coef = COEF_AFTERSHOCK
 		SK_DIVE_SPLASH: coef = COEF_DIVE_SPLASH
 		SK_SCORCH_TICK: coef = COEF_SCORCH
@@ -570,7 +579,7 @@ static func flush(logic) -> Array:
 	return logs
 
 
-## 危机暴走（35 级）：每场 1 次，生命首次低于 50% → 解除自身控制，龙气补满，立刻自动放一次龙闪（按 3 层，不耗龙气、不进冷却）
+## 危机暴走（35 级）：每场 1 次，生命首次低于 50% → 解除自身控制，龙气补满，立刻自动放一次龙闪（按 3 层，不耗龙气、不耗魔法、不进冷却）
 static func _crisis(logic, a) -> Array:
 	if not _knows(a, P_CRISIS):
 		return []
@@ -586,10 +595,12 @@ static func _crisis(logic, a) -> Array:
 		return logs
 	var had_cd: bool = a.cooldowns.has(FLASH)
 	var cd = a.cooldowns.get(FLASH, 0.0)
+	var prev_mp: float = float(a.mp)
 	_crisis_casting = true
 	_crisis_hit = false
 	logs.append_array(_derived(logic, a, FLASH, foes[0], "module.fukong.crisis"))
 	_crisis_casting = false
+	a.mp = prev_mp
 	if had_cd:
 		a.cooldowns[FLASH] = cd
 	else:

@@ -48,7 +48,7 @@ const ACTIVES := [THRUSTS, BLOOD_JET, PULSE_SWEEP, SYMBIOSIS, PHANTOM, FINALE]
 const MULTI_HIT_SKILLS := [THRUSTS, PULSE_SWEEP, PHANTOM]
 
 # ---- 数值（T662 实测定值，全整数／整数百分比，守 T628 档上限与单段≤11） ----
-const COEF_THRUSTS := 1.0           # 翼刃连刺：3 段（脉动中 5 段）每段攻击×1（单段含档 2.5 ≤ 11）
+const COEF_THRUSTS := 0.8           # 翼刃连刺：3 段（脉动中 5 段）每段攻击力 80%（满条件 5×0.8×2.5＝10 ≤ 11）
 const THRUSTS_HITS := 3
 const THRUSTS_PULSE_EXTRA := 2      # 脉动中连刺 5 段（+2）
 const THRUSTS_EROSION := 2          # 合计挂 2 层（已含命中自带 1 层）
@@ -72,9 +72,10 @@ const COEF_PHANTOM := 1.4           # 残影乱舞·绝：随机 8 段每段攻�
 const PHANTOM_HITS := 8
 const PHANTOM_DRAIN := 0.15         # 造成伤害的 15% 回复生命
 const PHANTOM_KILL_CD_CUT := 2      # 击败敌人时冷却 −2 回合（每次施放 1 次）
-const COEF_FINALE := 2.0            # 奥义·彗星终焉：3 段每段攻击×2（合计 6，含档 15.0 ≤ 16 全体大招上限，单段 5.0 ≤ 11）
+const COEF_FINALE := 2.0            # 奥义·彗星终焉主目标：3 段每段攻击×2（本体 15.0＋满 5 爆 12.5＝27.5 ∈ 24～30，单段 5.0 ≤ 11）
+const SUB_COEF_FINALE := 0.4        # 奥义·彗星终焉副目标：3 段每段攻击力 40%（本体 3.0＋满 5 爆 12.5＝15.5 ≤ 16）
 const FINALE_HITS := 3
-const COEF_FINALE_EXPLODE := 1.0    # 彗星终焉·爆炸：每次攻击×1（最多 5 次含档 12.5；整招上限 27.5 ≤ 30）
+const COEF_FINALE_EXPLODE := 1.0    # 彗星终焉·爆炸：每次攻击×1（最多 5 次含档 12.5；主 27.5、副 15.5）
 const FINALE_LAYERS_PER_BLAST := 2  # 每 2 层追加 1 次爆炸
 const FINALE_MAX_BLASTS := 5        # 最多 5 次
 const EROSION_MAX := 5              # 侵蚀上限 5 层
@@ -99,9 +100,9 @@ const NUMBERS_T662 := {
 	"blood_jet": {"skill_id": BLOOD_JET, "coef": COEF_BLOOD_JET, "hits": BLOOD_JET_HITS, "mp_pct": 10},
 	"spin_slash": {"skill_id": SK_SPIN_SLASH, "coef": COEF_SPIN_SLASH, "hits": 1},
 	"pulse_sweep": {"skill_id": PULSE_SWEEP, "coef": COEF_SWEEP, "hits": SWEEP_HITS, "mp_pct": 10},
-	"symbiosis": {"skill_id": SYMBIOSIS, "mp_pct": 15},
-	"phantom": {"skill_id": PHANTOM, "coef": COEF_PHANTOM, "hits": PHANTOM_HITS, "mp_pct": 15},
-	"finale": {"skill_id": FINALE, "coef": COEF_FINALE, "hits": FINALE_HITS, "mp_pct": 20},
+	"symbiosis": {"skill_id": SYMBIOSIS, "mp_pct": 20},
+	"phantom": {"skill_id": PHANTOM, "coef": COEF_PHANTOM, "hits": PHANTOM_HITS, "mp_pct": 20},
+	"finale": {"skill_id": FINALE, "coef": COEF_FINALE, "sub_coef": SUB_COEF_FINALE, "hits": FINALE_HITS, "mp_pct": 20},
 	"finale_explode": {"skill_id": SK_FINALE_EXPLODE, "coef": COEF_FINALE_EXPLODE, "max_blasts": FINALE_MAX_BLASTS},
 	"erosion": {"tick_id": SK_EROSION_TICK, "detonate_id": SK_EROSION_DETONATE, "coef_per_layer": EROSION_COEF},
 }
@@ -383,7 +384,15 @@ static func owns_formula(id: int) -> bool:
 	return ENABLED and (ACTIVES.has(id) or HIDDEN_SKILLS.has(id))
 
 
-static func formula(a, item: Dictionary) -> float:
+static func sub_coef_of(id: int) -> float:
+	return SUB_COEF_FINALE if ENABLED and id == FINALE else 0.0
+
+
+static func main_coef_of(id: int) -> float:
+	return COEF_FINALE if ENABLED and id == FINALE else 0.0
+
+
+static func formula(a, b, item: Dictionary) -> float:
 	var id := int(item.get("id", 0))
 	var scale := XTianqiSkills.level_scale(a)
 	var atk := float(a.atk) if a != null else 0.0
@@ -393,7 +402,7 @@ static func formula(a, item: Dictionary) -> float:
 		BLOOD_JET: coef = COEF_BLOOD_JET
 		PULSE_SWEEP: coef = COEF_SWEEP
 		PHANTOM: coef = COEF_PHANTOM
-		FINALE: coef = COEF_FINALE
+		FINALE: coef = SUB_COEF_FINALE if XTianqiSkills.is_sub_target(a, b, item) else COEF_FINALE
 		SK_SPIN_SLASH: coef = COEF_SPIN_SLASH
 		SK_FINALE_EXPLODE: coef = COEF_FINALE_EXPLODE
 		SK_EROSION_TICK, SK_EROSION_DETONATE:

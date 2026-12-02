@@ -411,18 +411,20 @@ func _test_crisis_and_immortal_order() -> void:
 	var s := _new_tianqi_state()
 	var atk := XDB.rec("Skills", 1)
 
-	# 非致命打到半血以下：危机暴走按 3 层放龙闪，不耗龙气、不进冷却、不吃过载
+	# 非致命打到半血以下：危机暴走按 3 层放龙闪，不耗龙气、不耗魔法、不进冷却、不吃过载
 	var logic := _red_battle(s, 40)
 	var fk := _fk(logic)
 	var e: XEnemy = logic.enemies[0]
 	fk.hp = fk.mhp
+	fk.mp = fk.mmp
+	var mp0 := float(fk.mp)
 	XTianqiFukong.set_qi(logic, fk, 0)
 	logic._state_add(fk, R.ST_OVERLOAD)
 	fk.hp = floorf(float(fk.mhp) * 0.4)
 	var ehp := float(e.hp)
 	var logs := XTianqiFukong.flush_counters(logic)
 	check("crisis_fires", _has_text(logs, "红光暴走") and float(e.hp) < ehp and R.crisis_used(fk), [ehp, e.hp])
-	check("crisis_flash_keeps_qi_no_cd", XTianqiFukong.qi(fk) == 3 and not fk.cooldowns.has(R.FLASH), [XTianqiFukong.qi(fk), fk.cooldowns])
+	check("crisis_flash_keeps_qi_no_cd_no_mp", XTianqiFukong.qi(fk) == 3 and not fk.cooldowns.has(R.FLASH) and is_equal_approx(float(fk.mp), mp0), [XTianqiFukong.qi(fk), fk.cooldowns, fk.mp, mp0])
 	check("crisis_flash_keeps_overload", fk.state_ids.has(R.ST_OVERLOAD))
 	var logs2 := XTianqiFukong.flush_counters(logic)
 	check("crisis_once_per_battle", not _has_text(logs2, "红光暴走"))

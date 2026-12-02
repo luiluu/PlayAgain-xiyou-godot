@@ -1175,10 +1175,17 @@ static var _ignore_mains := false  # sub_ratio／main_default 试算主目标时
 static func splits(skill) -> bool:
 	if not MAIN_SUB or not (skill is Dictionary) or not skill.has("stypeId") or int(skill.get("scope", 0)) != 2 or not cards_on():
 		return false
+	if XTianqiFukong.splits(skill):  # T662：芙空／咩咩子全体大招同走主副分算与选主目标
+		return true
 	if not str(skill.get("damage", {}).get("formula", "")).begins_with("XTianqiSkills.formula("):
 		return false  # T643 修 T642 P2-2：屏蔽同号道具与敌方 foe_skill(actor_only) 原记录
 	var d = spec(int(skill.get("id", 0))).get("damage", {})
 	return d is Dictionary and d.has("sub_coef") and not d.has("flat")
+
+
+## 供表外角色模块（XTianqiFukong 等）复用的主副判定
+static func is_sub_target(a, b, item: Dictionary) -> bool:
+	return _is_sub(a, b, item)
 
 
 static func _is_sub(a, b, item: Dictionary) -> bool:
@@ -1301,18 +1308,21 @@ static func clear_main(u) -> void:
 static func sub_ratio(a, b, skill: Dictionary) -> float:
 	if not splits(skill):
 		return 1.0
+	var is_fk := XTianqiFukong.splits(skill)
 	var prev := _cur_skill
 	var prev_ign := _ignore_mains
 	var prev_f := _force_sub
 	_ignore_mains = true
 	_force_sub = false
-	var main_v := absf(_formula(a, b, skill))
+	var main_v := absf(XTianqiFukong.formula(a, b, skill) if is_fk else _formula(a, b, skill))
 	_force_sub = true
-	var sub_v := absf(_formula(a, b, skill))
+	var sub_v := absf(XTianqiFukong.formula(a, b, skill) if is_fk else _formula(a, b, skill))
 	_force_sub = prev_f
 	_ignore_mains = prev_ign
 	_cur_skill = prev
 	if main_v <= 0.0:
+		if is_fk:
+			return XTianqiFukong.sub_ratio(int(skill.get("id", 0)))
 		var d: Dictionary = spec(int(skill.get("id", 0))).get("damage", {})
 		return float(d.get("sub_coef", 0.0)) / maxf(0.000001, float(d.get("coef", 1.0)))
 	return sub_v / main_v

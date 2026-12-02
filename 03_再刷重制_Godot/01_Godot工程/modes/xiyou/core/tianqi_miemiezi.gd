@@ -51,7 +51,7 @@ const HIDDEN_SKILLS := [SK_THORN, SK_BLEED, SK_DETONATE]
 const ST_WHITE_1 := 11520      # 11520～11523 白刺·一～四
 const ST_BLACK := 11524        # 黑刺
 const ST_SOFT := 11525         # 软化
-const ST_ARMOR_BREAK := 11526  # 破甲（防御−20%，2 回合）
+const ST_ARMOR_BREAK := 11526  # 破甲（物防−20%，2 回合）
 const ST_COWER := 11527        # 畏缩（攻击−15%，2 回合）
 const ST_FIELD := 11528        # 尖刺领域（咩咩子身上显示，2 回合）
 const ST_ROAR_KING := 11529    # 棘王咆哮（免疫控制、伤害 20% 回复生命，2 回合）
@@ -83,14 +83,16 @@ const PRESSURE_START := 2
 const COEF_SPIKE := 3.0            # 飞刺重砸／金刚飞刺砸：常规单体攻击×3（含档 7.5 ≤ 11）
 const COEF_SPLASH := 0.6           # 溅射 2 敌：每个攻击力 60%（含档 1.5 ≤ 6.0）
 const SPLASH_COUNT := 2
-const COEF_CHASE := 1.0            # 噬龙狂热追击／生态霸主反击专用：攻击×1（含档 2.5 ≤ 3.0，守追击上限）
+const COEF_CHASE := 1.0            # 噬龙狂热追击／生态霸主反击主目标：攻击×1（含档 2.5）
+const COEF_CHASE_SPLASH := 0.1     # 追击／霸主反击溅射另 2 敌：每个攻击力 10%（2×0.1 含档 0.5；主+2溅射＝3.0 ≤ 3.0 守追击上限）
 const COEF_CHARGE := 2.0           # 残暴冲撞／裂地冲撞：2 段每段攻击×2（合计 4，含档 10.0 ≤ 20，单段 5.0 ≤ 11）
 const CHARGE_HITS := 2
 const CHARGE_CDMG := 0.30
 const ARMOR_BREAK_RATE := 0.8
-const COEF_DIVE := 0.8             # 破棘灭尽旋·天／极全体本体：4 段每段攻击力 80%（合计 3.2，含档 8.0 ≤ 16，单段 2.0 ≤ 11）
+const COEF_DIVE := 0.8             # 破棘灭尽旋·天／极主目标本体：4 段每段攻击力 80%（本体 8.0＋5 刺 10.0＋极引爆 5 裂伤 10.0＝28.0 ∈ 24～30）
+const SUB_COEF_DIVE := 0.4         # 破棘灭尽旋·天／极副目标本体：4 段每段攻击力 40%（本体 4.0＋极引爆 5 裂伤 10.0＝14.0 ≤ 16，含期望 1 刺 16.0）
 const DIVE_HITS := 4
-const COEF_BLACK_THORN := 0.8      # 飞射 5 根黑刺：每根攻击力 80%（合计 4.0，含档 10.0；整招含引爆 5 层合计 28.0 ≤ 30）
+const COEF_BLACK_THORN := 0.8      # 飞射 5 根黑刺：每根攻击力 80%（合计 4.0，含档 10.0；整招主目标 28.0 ∈ 24～30）
 const BLACK_THORN_COUNT := 5
 const FRENZY_RATE := 0.15          # 噬龙狂热：对生命低于 50% 敌人伤害 +15%（稿区间 15%～20%，整数）
 const FRENZY_TP := 10.0            # 击败或破盾回复 10 点 TP（天启篇通用秘籍含花 TP 技能，保留回 TP）
@@ -125,13 +127,13 @@ const APEX_CAP := 0.30
 const NUMBERS_T662 := {
 	"status": "T662已定值",
 	"source": "T662（设定 v2.3 4.1～4.2＋T628 档上限＋D209 第 12 名）",
-	"spike": {"coef": COEF_SPIKE, "hits": 1, "splash": COEF_SPLASH, "chase": COEF_CHASE, "mp_pct": 0},
+	"spike": {"coef": COEF_SPIKE, "hits": 1, "splash": COEF_SPLASH, "chase": COEF_CHASE, "chase_splash": COEF_CHASE_SPLASH, "mp_pct": 0},
 	"charge": {"coef": COEF_CHARGE, "hits": CHARGE_HITS, "mp_pct": 10},
-	"roar": {"mp_pct": 15},
-	"dive": {"coef": COEF_DIVE, "hits": DIVE_HITS, "thorn": COEF_BLACK_THORN, "thorns": BLACK_THORN_COUNT, "mp_pct": 20},
-	"frenzy": {"rate": FRENZY_RATE, "tp": FRENZY_TP, "chase_coef": COEF_CHASE},
-	"slash": {"coef": COEF_SLASH, "hits": SLASH_HITS, "strip_thorn": COEF_STRIP_THORN, "mp_pct": 15},
-	"needles": {"coef": COEF_NEEDLES, "hits": NEEDLES_HITS, "mp_pct": 15},
+	"roar": {"mp_pct": 10},
+	"dive": {"coef": COEF_DIVE, "sub_coef": SUB_COEF_DIVE, "hits": DIVE_HITS, "thorn": COEF_BLACK_THORN, "thorns": BLACK_THORN_COUNT, "mp_pct": 20},
+	"frenzy": {"rate": FRENZY_RATE, "tp": FRENZY_TP, "chase_coef": COEF_CHASE, "chase_splash": COEF_CHASE_SPLASH},
+	"slash": {"coef": COEF_SLASH, "hits": SLASH_HITS, "strip_thorn": COEF_STRIP_THORN, "mp_pct": 10},
+	"needles": {"coef": COEF_NEEDLES, "hits": NEEDLES_HITS, "mp_pct": 10},
 	"counter": {"coef": COEF_COUNTER, "per_turn": COUNTER_PER_TURN},
 }
 
@@ -368,7 +370,7 @@ static func state_rec(id: int, base_table: Array) -> Dictionary:
 		r.iconIndex = 622
 		buff_type = "减益"
 		r.traits = [{"code": XBattler.TRAIT_PARAM, "dataId": 3, "value": SOFT_DEF_RATE}, {"code": XBattler.TRAIT_PARAM, "dataId": 6, "value": SOFT_AGI_RATE}]
-		desc = "防御−20%、速度+30%；重新长成黑刺时结束，最多2回合。"
+		desc = "物防−20%、速度+30%；重新长成黑刺时结束，最多2回合。"
 	elif id == ST_ARMOR_BREAK:
 		r.name = "破甲"
 		r.iconIndex = 706
@@ -377,7 +379,7 @@ static func state_rec(id: int, base_table: Array) -> Dictionary:
 		r.minTurns = 2
 		r.maxTurns = 2
 		r.traits = [{"code": XBattler.TRAIT_PARAM, "dataId": 3, "value": ARMOR_BREAK_RATE}]
-		desc = "防御−20%，持续2回合。"
+		desc = "物防−20%，持续2回合。"
 	elif id == ST_COWER:
 		r.name = "畏缩"
 		r.iconIndex = 706
@@ -457,7 +459,15 @@ static func patch_skill(id: int, r: Dictionary) -> void:
 
 # ---- 公式 ----
 
-static func formula(a, _b, item: Dictionary) -> float:
+static func sub_coef_of(id: int) -> float:
+	return SUB_COEF_DIVE if ENABLED and (id == MM_RUINER_DIVE or id == MM_KING_DIVE) else 0.0
+
+
+static func main_coef_of(id: int) -> float:
+	return COEF_DIVE if ENABLED and (id == MM_RUINER_DIVE or id == MM_KING_DIVE) else 0.0
+
+
+static func formula(a, b, item: Dictionary) -> float:
 	var id := int(item.get("id", 0))
 	var scale := XTianqiSkills.level_scale(a)
 	var atk := float(a.atk) if a != null else 0.0
@@ -468,7 +478,7 @@ static func formula(a, _b, item: Dictionary) -> float:
 		MM_BRUTAL_CHARGE, MM_KING_CHARGE:
 			coef = COEF_CHARGE
 		MM_RUINER_DIVE, MM_KING_DIVE:
-			coef = COEF_DIVE
+			coef = SUB_COEF_DIVE if XTianqiSkills.is_sub_target(a, b, item) else COEF_DIVE
 		MM_KING_SLASH:
 			coef = COEF_SLASH
 		MM_KING_NEEDLES:
@@ -969,7 +979,7 @@ static func flush(logic) -> Array:
 	return logs
 
 
-## 追击／霸主反击：按追击档系数（攻击×1，含档 2.5 ≤ 3）打一次飞刺重砸，不长刺、不进冷却、不额外溅射
+## 追击／霸主反击：按追击档系数（主目标攻击×1、溅射另 2 敌各攻击力 10%，主 2.5＋2×0.25＝3.0 ≤ 3）打一次飞刺重砸，不长刺、不进冷却
 static func _chase(logic, mm, sid: int, target) -> Array:
 	var logs := []
 	var sk := XDB.rec("Skills", sid)
@@ -982,6 +992,8 @@ static func _chase(logic, mm, sid: int, target) -> Array:
 	logs.append_array(logic.execute(mm, sk, target, true))
 	_derived = {}
 	_in_derived = prev_in
+	for e in _thorn_targets(logic, [target] if target != null else [], SPLASH_COUNT):
+		logs.append_array(_derived_hit(logic, mm, e, COEF_CHASE_SPLASH, "chase_splash"))
 	if sid == MM_KING_SPIKE:
 		temp(mm).field_until = int(logic.turn) + FIELD_TURNS
 		if not mm.state_ids.has(ST_FIELD):

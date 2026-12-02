@@ -242,16 +242,15 @@ func _test_fukong_base_qi_and_skills() -> void:
 	logic.act(fk, sweep, e)
 	check("qi_cap_3", XTianqiFukong.qi(fk) == 3 and fk.state_ids.has(XTianqiFukong.ST_QI_3), [XTianqiFukong.qi(fk), fk.state_ids])
 
-	# 龙气活性属性：双防（物防、魔防）-20%、属性抗性 +30%（加算 -0.3）、速度含 +20% 与彗尾喷射叠满 +15%
+	# 龙气活性属性（Kyo 12-02 定）：只降物防 -20%（魔防不变）、属性抗性 +30%（加算 -0.3）、速度含 +20% 与彗尾喷射叠满 +15%
 	var expect_def := floorf(base_def * 0.8)
-	var expect_mdf := floorf(base_mdf * 0.8)
 	var expect_agi := floorf(base_agi * 1.2 * 1.15)
 	check("qi_active_stats", absf(float(fk.def) - expect_def) <= 2.0
-			and absf(float(fk.mdf) - expect_mdf) <= 2.0
+			and absf(float(fk.mdf) - base_mdf) <= 1.0
 			and absf(float(fk.agi) - expect_agi) <= 4.0
 			and is_equal_approx(fk.element_rate(XTianqiFukong.ELEM_FIRE), maxf(0.0, base_fire_rate - 0.3))
 			and is_equal_approx(fk.element_rate(XTianqiFukong.ELEM_SPACE), maxf(0.0, base_space_rate - 0.3)),
-			[fk.def, expect_def, fk.mdf, expect_mdf, fk.agi, expect_agi, fk.element_rate(XTianqiFukong.ELEM_FIRE), base_fire_rate, fk.element_rate(XTianqiFukong.ELEM_SPACE), base_space_rate])
+			[fk.def, expect_def, fk.mdf, base_mdf, fk.agi, expect_agi, fk.element_rate(XTianqiFukong.ELEM_FIRE), base_fire_rate, fk.element_rate(XTianqiFukong.ELEM_SPACE), base_space_rate])
 
 	# 逆喷射突袭：消耗 1 层龙气（3→2），退出龙气活性，给目标挂 2 回合空间易伤
 	var thrust := XDB.rec("Skills", XTianqiFukong.FK_REVERSE_THRUST)
