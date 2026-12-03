@@ -172,9 +172,14 @@ static func _dig(s: XState, spot: Dictionary, out: Dictionary) -> void:
 			s.gain_item(ticket, 1)
 			out.toasts.append("获取物品失败：请重新使用")
 		else:
+			var jid := XTianqiJinran.treasure_item_id(s)
+			if jid > 0:
+				items = items.duplicate()
+				items.append(jid)
 			var id: int = items[v % items.size()]
-			s.gain_item(id, 1)
-			out.toasts.append("获得物品：" + str(XDB.rec("Items", id).get("name", "")))
+			var cnt := XTianqiJinran.treasure_amount(s, v) if jid > 0 and id == jid else 1
+			s.gain_item(id, cnt)
+			out.toasts.append("获得物品：" + str(XDB.rec("Items", id).get("name", "")) + (" ×%d" % cnt if cnt > 1 else ""))
 	elif roll < 40:
 		if spot.armor.is_empty():
 			s.gain_item(ticket, 1)

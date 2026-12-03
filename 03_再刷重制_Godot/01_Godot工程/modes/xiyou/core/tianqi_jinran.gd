@@ -24,6 +24,8 @@ static var ENABLED := false
 static var material_override := 0
 ## 测试用：成功判定的掷数磁带（0～99，非空时先取它，代替存档派生流；只用来摆出「这一步成功／失败」的场面）
 static var ok_tape: Array = []
+## 测试用：材料掉落千分掷数磁带（0～999，非空时先取它，用于验证普通战斗与副本首领千分边界）
+static var drop_roll_tape: Array = []
 
 const PATH := "res://modes/xiyou/tianqi_data/jinran.json"
 const SECTION := "jinran"
@@ -32,7 +34,11 @@ const WH_KEY := "tq_jinran_wh"
 const MAX_TIER := 4
 const SLOTS := 3
 const SLEEP_SLOT := 2  # 只有第 2 格会沉睡（3.6）
+const MATERIAL_TEMPLATE := 2873  # 借「异化石」作表外材料物品底模（普通非消耗、price=0 不可买卖）
+const MATERIAL_NAME := "异源"
+const MATERIAL_DESC := "法宝浸染所用的异化之源。在大厅异源池可用来再浸一次本命法宝，或在异构后洗一条器灵词条。"
 static var _data: Dictionary = {}
+static var _material_rec: Dictionary = {}
 
 
 static func data() -> Dictionary:
@@ -1151,3 +1157,254 @@ static func fill(d) -> void:
 		d["bound"] = {}
 	if not d.get("got") is Array:
 		d["got"] = []
+
+
+# ---- J4：异源物品与材料发放（定稿 8.1／J0 第五节；只管启封档，西游档零改动） ----
+
+## XDB.rec 表外物品：仅天启篇存档（XTianqi.active）可见，西游档返回 false
+static func has_new(table_name: String, id: int) -> bool:
+	if table_name != "Items" or id <= 0:
+		return false
+	var mid := int(data().get("material_item", 0))
+	return mid > 0 and id == mid and XState.current != null and XTianqi.active(XState.current)
+
+
+## 表外物品「异源」（3401）：price=0 不可买卖、非消耗、不可在物品页直接使用
+static func new_rec(id: int, base_table: Array) -> Dictionary:
+	if not has_new("Items", id):
+		return {}
+	if not _material_rec.is_empty() and int(_material_rec.get("id", 0)) == id:
+		return _material_rec
+	var tpl: Dictionary = base_table[MATERIAL_TEMPLATE] if MATERIAL_TEMPLATE < base_table.size() and base_table[MATERIAL_TEMPLATE] is Dictionary else {}
+	var out: Dictionary = tpl.duplicate(true)
+	out["id"] = id
+	out["name"] = MATERIAL_NAME
+	out["description"] = MATERIAL_DESC
+	out["price"] = 0
+	out["itypeId"] = 1
+	out["consumable"] = false
+	out["occasion"] = 3
+	out["note"] = "<Not Independent Item>\n<quality:4>\n<ici:4>"
+	out["meta"] = {"Not Independent Item": true, "quality": "4", "ici": "4"}
+	_material_rec = out
+	return out
+
+
+static func _sources() -> Dictionary:
+	var v = data().get("sources")
+	return v if v is Dictionary else {}
+
+
+## 按层取普通战斗每场异源掉落千分数（1～10／11～20／21 及以上；<=0 为 0）
+static func battle_permille(floor_no: int) -> int:
+	if floor_no <= 0:
+		return 0
+	var arr: Array = _sources().get("battle_permille", [8, 21, 42])
+	if arr.size() < 3:
+		return 0
+	if floor_no <= 10:
+		return int(arr[0])
+	if floor_no <= 20:
+		return int(arr[1])
+	return int(arr[2])
+
+
+## 副本首领每趟异源千分期望：同层普通战斗 × 副本档位倍数（1 普通／2 冒险／3 勇士／4 王者）
+static func dungeon_permille(floor_no: int, tier: int) -> int:
+	var base := battle_permille(floor_no)
+	if base <= 0:
+		return 0
+	var mults: Array = _sources().get("dungeon_mult", [4, 6, 8, 10])
+	if mults.is_empty():
+		return 0
+	var idx := clampi(tier - 1, 0, mults.size() - 1)
+	return base * int(mults[idx])
+
+
+## 1～30 层守层者（含替身 STAND_IN_GUARDIANS）层号；不是或 31+ 返回 0
+static func guardian_floor_1_30(troop_id: int) -> int:
+	if troop_id <= 0:
+		return 0
+	var f := int(XZhenqi.GUARDIANS.get(troop_id, 0))
+	if f == 0:
+		f = int(XZhenqi.STAND_IN_GUARDIANS.get(troop_id, 0))
+	return f if f >= 1 and f <= 30 else 0
+
+
+## 31～33 层守层者层号（467／468／469）；不是返回 0
+static func guardian_floor_31_33(troop_id: int) -> int:
+	var f := int(XZhenqi.GUARDIANS.get(troop_id, 0))
+	return f if f >= 31 and f <= 33 else 0
+
+
+## 1～30 层守层者首胜应发量（含 10／20／30 节点另给）
+static func guardian_first_amount(floor_no: int) -> int:
+	if floor_no < 1 or floor_no > 30:
+		return 0
+	var arr: Array = _sources().get("guardian_first", [2, 4, 6])
+	if arr.size() < 3:
+		return 0
+	var base := int(arr[0]) if floor_no <= 10 else (int(arr[1]) if floor_no <= 20 else int(arr[2]))
+	var ms = _sources().get("guardian_milestones", {})
+	var extra := int((ms as Dictionary).get(str(floor_no), 0)) if ms is Dictionary else 0
+	return base + extra
+
+
+## 只读查首胜去重表（走 peek，不新建 flags.tianqi.jinran 分区）
+static func has_got(s: XState, key: String) -> bool:
+	if s == null or not XTianqi.active(s) or key == "":
+		return false
+	var b = XTianqiSave.peek(s, SECTION)
+	if not b is Dictionary or not b.get("got") is Array:
+		return false
+	return (b.got as Array).has(key)
+
+
+static func _mark_got(s: XState, key: String) -> void:
+	if key == "" or not on(s):
+		return
+	var d := book(s)
+	if not (d.got as Array).has(key):
+		d.got.append(key)
+
+
+static func _roll_permille(permille: int, next_fn: Callable) -> int:
+	if permille <= 0:
+		return 0
+	var base := permille / 1000
+	var rem := permille % 1000
+	if rem == 0:
+		return base
+	var r := int(drop_roll_tape.pop_front()) if not drop_roll_tape.is_empty() else int(next_fn.call())
+	return base + (1 if r < rem else 0)
+
+
+## XBattleLogic.rewards 调（一场缓存一次，不落盘，仅胜利 grant 时实发并 commit_battle）：
+## - 1～30 层守层者（含替身）：同时校验持久 got（g:层）与 var20 <= 层；再战（含牢妲 EV062）不发首胜量、也不落回普通战斗；
+## - 31～33 层守层者与 34～36 层（鸿钧／影子／骑士）：留给 XTianqiRewards 结算，不在这里重复掷；
+## - 副本首领战（副本内且敌群含 Boss）：留给 XDungeon.boss_reward 结算，不在这里重复掷；
+## - 其余普通战斗（挂机与手打一致）：按 XTianqiDrop.floor_of(s) 取层，不吃难度倍率与掉率加成、不被屏蔽。
+static func battle_drops(logic) -> Array:
+	if logic == null or not on(logic.state):
+		return []
+	var mid := material_id()
+	if mid <= 0:
+		return []
+	if logic.has_meta("tianqi_jinran_drops"):
+		var cached = logic.get_meta("tianqi_jinran_drops")
+		if cached is Dictionary and int(cached.get("troop", -1)) == int(logic.troop_id) and cached.get("rng") == logic.random:
+			return (cached.drops as Array).duplicate(true)
+	var out := []
+	var s: XState = logic.state
+	var trial: bool = logic.enemies.any(func(e): return e.zq_trial_loot) or XTianqiGojoTrial.no_rewards(logic)
+	var has_visible: bool = logic.enemies.any(func(e): return not e.hidden)
+	var summit_fight: bool = XTianqiSummit.last_was_hongjun() or logic.enemies.any(func(e): return not e.horseman.is_empty())
+	if not trial and has_visible and not summit_fight and guardian_floor_31_33(int(logic.troop_id)) == 0:
+		var gf := guardian_floor_1_30(int(logic.troop_id))
+		if gf > 0:
+			var key := "g:%d" % gf
+			if not has_got(s, key) and int(s.variable(20)) <= gf:
+				var amt := guardian_first_amount(gf)
+				for i in amt:
+					var row := {"kind": 1, "id": mid, "jinran": true}
+					if i == 0:
+						row["jinran_got"] = key
+					out.append(row)
+		elif not (XDungeon.inside(s) and logic.enemies.any(func(e): return XEnemy.boss_id(int(e.enemy_id)))):
+			var floor_no := XTianqiDrop.floor_of(s)
+			var pm := battle_permille(floor_no)
+			var cnt := _roll_permille(pm, func():
+				var st: XRandomStream = logic.random.reward_for("tianqi_jinran") if logic.random != null else \
+					XTianqiRandom.save_stream(s, "jinran|battle|" + XTianqiRandom.battle_key(s, int(logic.troop_id)))
+				return st.next_index_mod(1000, "jinran_battle"))
+			for i in cnt:
+				out.append({"kind": 1, "id": mid, "jinran": true})
+	logic.set_meta("tianqi_jinran_drops", {"troop": int(logic.troop_id), "rng": logic.random, "drops": out})
+	return out.duplicate(true)
+
+
+## XBattleLogic.grant 调（只在胜利结算提交一次）：把本场首胜去重键写进 flags.tianqi.jinran.got
+static func commit_battle(logic, rewards: Dictionary) -> void:
+	if logic == null or not on(logic.state):
+		return
+	for d in rewards.get("drops", []):
+		if d is Dictionary and str(d.get("jinran_got", "")) != "":
+			_mark_got(logic.state, str(d.jinran_got))
+
+
+## XDungeon.boss_reward 调（每场胜限一次）：按副本楼层与所选档位（1～4）掷异源，不吃难度倍率与掉率加成
+static func grant_dungeon_boss(s: XState, floor_no: int, tier: int, troop_id := 0, mastery_n := 0) -> int:
+	if not on(s):
+		return 0
+	var mid := material_id()
+	if mid <= 0:
+		return 0
+	var pm := dungeon_permille(floor_no, tier)
+	var cnt := _roll_permille(pm, func():
+		return XTianqiRandom.save_stream(s, "jinran|dungeon|%d|%d" % [troop_id, mastery_n]).next_index_mod(1000, "jinran_dungeon") \
+			if troop_id > 0 else s.world_random().next_index_mod(1000, "jinran_dungeon"))
+	if cnt > 0:
+		s.gain_item(mid, cnt)
+	return cnt
+
+
+## XTianqiRewards.after_map_battle 调（仅胜利）：31～33 层守层者首胜（排除 34 层鸿钧借 469），持久 got 与 var20 双检
+static func grant_guardian_31_33(s: XState, troop_id: int) -> int:
+	if not on(s) or XTianqiSummit.last_was_hongjun():
+		return 0
+	var f := guardian_floor_31_33(troop_id)
+	if f == 0:
+		return 0
+	var key := "g:%d" % f
+	if has_got(s, key) or int(s.variable(20)) > f:
+		return 0
+	var mid := material_id()
+	var amt := int(_sources().get("guardian_31_33", 8))
+	if mid <= 0 or amt <= 0:
+		return 0
+	_mark_got(s, key)
+	s.gain_item(mid, amt)
+	return amt
+
+
+## XTianqiRewards.after_hongjun／after_shadow／after_final 调（仅胜利）：
+## 34～36 层首胜每层 10（来源键 jinran|summit|层，只一次）；大厅再挑战每场 6
+static func grant_summit(s: XState, floor_no: int, rechallenge: bool) -> int:
+	if not on(s) or floor_no < 34 or floor_no > 36:
+		return 0
+	var mid := material_id()
+	if mid <= 0:
+		return 0
+	if rechallenge:
+		var rep := int(_sources().get("summit_repeat", 6))
+		if rep > 0:
+			s.gain_item(mid, rep)
+		return rep
+	var key := "jinran|summit|%d" % floor_no
+	if has_got(s, key):
+		return 0
+	var first := int(_sources().get("summit_first", 10))
+	if first <= 0:
+		return 0
+	_mark_got(s, key)
+	s.gain_item(mid, first)
+	return first
+
+
+## XTreasureMap._dig 调：启封且浸染开启时返回异源物品号（加入物品候选池），否则 0（西游档零改动）
+static func treasure_item_id(s: XState) -> int:
+	if not on(s):
+		return 0
+	return material_id()
+
+
+## XTreasureMap._dig 调：宝点掷中异源时按 v 确定 1～3 个（无额外随机，读档一致）
+static func treasure_amount(s: XState, v: int) -> int:
+	if not on(s):
+		return 0
+	var r: Array = _sources().get("treasure_range", [1, 3])
+	if r.size() < 2:
+		return 1
+	var lo := maxi(1, int(r[0]))
+	var hi := maxi(lo, int(r[1]))
+	return lo + (absi(int(v / 80)) % (hi - lo + 1))
