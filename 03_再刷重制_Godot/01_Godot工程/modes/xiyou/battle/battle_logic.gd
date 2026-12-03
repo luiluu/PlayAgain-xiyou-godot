@@ -4067,6 +4067,7 @@ func rewards() -> Dictionary:
 	drops.append_array(_liuying_core())  # 流萤 makeRewards 包装（第 34 个，奖励最后）：萨姆残核
 	drops.append_array(_elemental_king_drops())  # 西游档：未知存在图＋第二层深渊全部敌人固定 1/888 掉落「元素之王的赐福」＋888 只保底（T622；不吃掉率、不被屏蔽）
 	drops.append_array(_tag_src(XTianqiDrop.battle_drops(self), "generic"))  # 天启篇通用掉落：每场掷一次（带 generic 标记，倒下即发的锁不拦它，见 grant）
+	drops = _tianqi_gainable(drops)  # T688：附加掉落里被背包入口挡下的也拿掉（敌人掉落在 drops_of 里已滤）
 	var gold_total := floorf(gold * (2.0 if state.party_ability(4) else 1.0))
 	var out := {"exp": int(XEquipSuits.reward(reward_members, exp, 0)) * 8 * XTestMode.exp_rate(), "gold": int(XEquipSuits.reward(reward_members, gold_total, 1)) * 5, "drops": drops}
 	# 真气 makeRewards 包装（装在奖励插件之后）：幻化之战清掉物品（含地图额外掉落）；v0.45 神兵试炼经验、金钱也为 0
@@ -4093,8 +4094,16 @@ func drops_of(e: XEnemy) -> Array:
 	var id := stable_id(e)
 	if not _treasure.has(id):
 		var sub := random.reward_for(id + "|drop")  # 天启篇钉住时按敌人分子流（谁先倒下不串号）；没钉住就是 reward
-		_treasure[id] = XPingbi.filter_drops(state, XHangUp.shield_drops(state, XTianqiGear.reroll_drops(_tag_src(_roll_drops(e), id), func(): return sub.next_float("tianqi_reroll", id))))  # 天启篇：删除栏位的防具重抽
+		_treasure[id] = _tianqi_gainable(XPingbi.filter_drops(state, XHangUp.shield_drops(state, XTianqiGear.reroll_drops(_tag_src(_roll_drops(e), id), func(): return sub.next_float("tianqi_reroll", id)))))  # 天启篇：删除栏位的防具重抽
 	return _treasure[id].duplicate(true)
+
+
+## T688 天启篇：背包入口会悄悄挡下的物品（宠物口粮、魔兽要诀、捕获道具、号角、下架丹药，XState.item_gain_blocked）
+## 掷完以后从掉落里拿掉，倒下弹图标、结算页、入包看到的是同一份；掷骰不变（不动随机流）。西游档原样返回
+func _tianqi_gainable(drops: Array) -> Array:
+	if not XTianqi.active(state):
+		return drops
+	return drops.filter(func(d): return int(d.get("kind", 0)) != 1 or not state.item_gain_blocked(int(d.id)))
 
 
 func drop_snapshot(e: XEnemy) -> Array:

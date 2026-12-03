@@ -762,16 +762,23 @@ const ECO_TO_ITEM := {184: [188, 1.0], 185: [188, 1.0], 186: [188, 1.0], 187: [1
 	2500: [2480, 1.0], 2501: [2481, 1.0], 2502: [2482, 1.0], 2503: [2483, 1.0], 2504: [2484, 1.0], 2505: [2485, 1.0], 2506: [2486, 1.0],
 	2508: [2509, 1.0], 2510: [2511, 1.0], 2512: [2513, 1.0], 2514: [2515, 1.0], 2516: [2517, 1.0], 2518: [2519, 1.0], 2520: [2521, 1.0]}
 
-func gain_item(id: int, amount: int) -> void:
-	var before := id
-	# installBossDifficultyRuntime 包在 Game_Party.gainItem 外：超强者伙伴号角在地狱以下得不到（不弹提示）
-	if amount > 0 and not XItemMarks.can_acquire_item(self, XDB.rec("Items", id)):
-		return
+## 这件物品现在 gain_item(id, 正数) 会不会整件挡下（不入包、不改记、不提示）。显示端在天启篇拿它先滤掉（T688）
+func item_gain_blocked(id: int) -> bool:
+	# installBossDifficultyRuntime 包在 Game_Party.gainItem 外：超强者伙伴号角在地狱以下得不到（不弹提示）；天启篇号角、下架丹药同（can_acquire_item）
+	if not XItemMarks.can_acquire_item(self, XDB.rec("Items", id)):
+		return true
 	# installAlienationHide 包 Game_Party.gainItem：隐藏生效时异化能量、异化石得不到（O-283，见 XAlienHide）
-	if amount > 0 and XAlienHide.blocks_item(id):
-		return
-	if amount > 0 and XTianqiPetHide.blocks_item(id):  # 天启篇隐藏宠物：捕获道具、魔兽要诀、宠物口粮得不到
-		return
+	if XAlienHide.blocks_item(id):
+		return true
+	return XTianqiPetHide.blocks_item(id)  # 天启篇隐藏宠物：捕获道具、魔兽要诀、宠物口粮得不到
+
+
+## 返回这次实际进包（或改记）的件数（T688）：被挡下＝0；到上限截掉的不算；改记成积分／合并货币的按原数算（结算照原名显示，原版设计）。
+## 返回值只给显示端用，入包行为不变
+func gain_item(id: int, amount: int) -> int:
+	var before := id
+	if amount > 0 and item_gain_blocked(id):
+		return 0
 	if amount > 0:
 		# installNativeRaceRuntime：得到旧版祝福进阶石时换成正规 ID（CodexRaces.legacyItems）
 		var races = XDB.table("CodexRaces")
@@ -779,7 +786,7 @@ func gain_item(id: int, amount: int) -> void:
 			id = int(races.legacyItems[str(id)])
 		if ECO_TO_SCORE.has(id):
 			set_variable(ECO_SCORE_VAR, variable(ECO_SCORE_VAR) + amount * ECO_TO_SCORE[id])
-			return
+			return amount
 		if ECO_TO_ITEM.has(id):
 			var t: Array = ECO_TO_ITEM[id]
 			var total := float(eco_frac.get(str(t[0]), 0.0)) + amount * float(t[1])
@@ -788,10 +795,12 @@ func gain_item(id: int, amount: int) -> void:
 			if n > 0:
 				_gain_raw(int(t[0]), n)
 				XAchievement.on_item_gain(self, int(t[0]), n, before)
-			return
+			return amount
+	var had := item_count(id)
 	_gain_raw(id, amount)
 	# Star_AchievementSystem 包在 Game_Party.gainItem 里层：判定的是改记之后的物品（O-076 另看改记前的）
 	XAchievement.on_item_gain(self, id, amount, before)
+	return item_count(id) - had
 
 ## Game_Party.maxItems：正式版运行时默认 9999；物品备注 <Max Item: x> 改成 max(1, x)（YEP_CoreEngine；练型者雷枝 2933、苦寒晶壳 2934 封顶 130，scan2_probe max_item）
 static func item_max(id: int) -> int:

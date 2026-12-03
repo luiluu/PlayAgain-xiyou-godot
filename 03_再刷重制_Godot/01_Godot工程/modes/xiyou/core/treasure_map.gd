@@ -165,11 +165,14 @@ static func _dig(s: XState, spot: Dictionary, out: Dictionary) -> void:
 	var ticket: int = spot.ticket
 	s.gain_item(ticket, -1)
 	if roll < 20:
-		if spot.item.is_empty():
+		var items: Array = spot.item
+		if XTianqi.active(s):  # T688 天启篇：背包入口会挡下的（捕获网、捕获器等）不进候选，免得扣了藏宝图却空手
+			items = items.filter(func(i): return not s.item_gain_blocked(int(i)))
+		if items.is_empty():
 			s.gain_item(ticket, 1)
 			out.toasts.append("获取物品失败：请重新使用")
 		else:
-			var id: int = spot.item[v % spot.item.size()]
+			var id: int = items[v % items.size()]
 			s.gain_item(id, 1)
 			out.toasts.append("获得物品：" + str(XDB.rec("Items", id).get("name", "")))
 	elif roll < 40:
