@@ -438,5 +438,9 @@ func _run() -> void:
 	_measure_d271_passive_share()
 	_set_rework(true)
 	XTestMode.unlock_override = prev_unlock
+	if h != null:
+		h.free()
+		h = null
 	print("xiyou_t564_gear_passives: %d/%d passed" % [passed, total])
+	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": total}))
 	get_tree().quit(0 if passed == total else 1)

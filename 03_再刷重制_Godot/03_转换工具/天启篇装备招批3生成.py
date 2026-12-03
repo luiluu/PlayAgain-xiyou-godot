@@ -165,7 +165,7 @@ MANUAL_SKILLS: dict[int, dict] = {
         'name': '狮子之舞*极', 'kind': '功能', 'mp_pct': 15, 'tp': 0, 'cooldown': 3,
         'effects': [{'code': 13, 'dataId': 0, 'value1': 30, 'value2': 0}],
         'header': {'对象': '全体友方', '冷却时间': '3回合'},
-        'desc': ['效果：全体友方回复 30 TP，并附加「捕猎之姿」（最终伤害 +10%，3回合）', '消耗：最大魔法15%', '冷却：3回合'],
+        'desc': ['效果：全体友方回复 30 TP，并附加「捕猎之姿」（伤害 +10%，3回合）', '消耗：最大魔法15%', '冷却：3回合'],
         '_note': f'{TAG} 功能主动：原全队回 75 TP＋5 回合捕猎之姿、无冷却 → 30 TP＋状态 533 缩至 3 回合、冷却 3、耗最大魔法 15%',
     },
     4717: {
@@ -192,7 +192,7 @@ MANUAL_SKILLS: dict[int, dict] = {
         'name': '套装:世界树赐福(2)', 'kind': '被动',
         'note_remove': ['RecPushState\\d+'],
         'note_add': '\n<RecPushState0133:20%>',
-        'desc': ['效果：受到伤害时有 20% 概率获得「世界树赐福」（六维属性 +5%，最终伤害 +5%，暴击伤害 +5%，3回合）'],
+        'desc': ['效果：受到伤害时有 20% 概率获得「世界树赐福」（六维属性 +5%，伤害 +5%，暴击伤害 +5%，3回合）'],
         '_note': f'{TAG} 套装被动：受击触发率 100%→20%，联动改写状态 133 去固定 +50 改为 +5% 六维与 +5% 终伤／爆伤',
     },
     1638: {
@@ -226,7 +226,7 @@ MANUAL_SKILLS: dict[int, dict] = {
         'name': '逆转乾坤', 'kind': '被动',
         'note_remove': ['AgainUseAll'],
         'note_add': '\n<passiveHarmRi:10>',
-        'desc': ['效果：最终伤害 +10%'],
+        'desc': ['效果：伤害 +10%'],
         '_note': f'{TAG} 高危套装被动：去 AgainUseAll 10% → 最终伤害 +10%',
     },
     1909: {
@@ -238,7 +238,7 @@ MANUAL_SKILLS: dict[int, dict] = {
         'name': '三头六臂', 'kind': '被动',
         'note_remove': ['AgainUseAll', 'passiveAPLUS'],
         'note_add': '\n<passiveHarmRi:10>',
-        'desc': ['效果：最终伤害 +10%'],
+        'desc': ['效果：伤害 +10%'],
         '_note': f'{TAG} 高危套装被动：去 AgainUseAll 与 passiveAPLUS 各 10% → 最终伤害 +10%',
     },
     2184: {
@@ -271,28 +271,28 @@ MANUAL_SKILLS: dict[int, dict] = {
         'name': '套装:北斗神拳(2)', 'kind': '被动',
         'note_remove': ['SkillPass\\d+'],
         'note_add': '\n<SkillPass2799:10%>',
-        'desc': ['效果：「第一式:崩山」伤害 +10%'],
+        'desc': ['效果：「第一式：崩山」伤害 +10%'],
         '_note': f'{TAG} 高危套装被动：2 件套专属 SkillPass +300% → +10%',
     },
     3618: {
         'name': '套装:北斗神拳(4)', 'kind': '被动',
         'note_remove': ['SkillPass\\d+'],
         'note_add': '\n<SkillPass2800:15%>',
-        'desc': ['效果：「第二式:断海」伤害 +15%'],
+        'desc': ['效果：「第二式：断海」伤害 +15%'],
         '_note': f'{TAG} 高危套装被动：4 件套专属 SkillPass +300% → +15%',
     },
     3619: {
         'name': '套装:北斗神拳(6)', 'kind': '被动',
         'note_remove': ['SkillPass\\d+'],
         'note_add': '\n<SkillPass2801:20%>',
-        'desc': ['效果：「第三式:诛神」伤害 +20%'],
+        'desc': ['效果：「第三式：诛神」伤害 +20%'],
         '_note': f'{TAG} 高危套装被动：6 件套专属 SkillPass +300% → +20%',
     },
     3846: {
         'name': '套装:树界风灵(5)', 'kind': '被动',
         'note_remove': ['passiveAPLUS', 'ConsumeReduce\\w+'],
         'note_add': '\n<ConsumeReduceMf:15%>\n<ConsumeReduceZj:15%>\n<passiveHarmRi:10>',
-        'desc': ['效果：魔法与战技消耗 −15%，最终伤害 +10%'],
+        'desc': ['效果：魔法与战技消耗 −15%，伤害 +10%'],
         '_note': f'{TAG} 套装 5 件被动：去 passiveAPLUS 20%，减耗压至 −15% 并补最终伤害 +10%',
     },
     3850: {
@@ -320,7 +320,7 @@ MANUAL_SKILLS: dict[int, dict] = {
         'name': '套装:九天玄女(5)', 'kind': '被动',
         'note_remove': ['RecPushState\\d+'],
         'note_add': '\n<RecPushState0601:20%>',
-        'desc': ['效果：受到伤害时有 20% 概率获得「神赐」（六维属性 +5%，最终伤害 +5%，暴击伤害 +10%，3回合）'],
+        'desc': ['效果：受到伤害时有 20% 概率获得「神赐」（六维属性 +5%，伤害 +5%，暴击伤害 +10%，3回合）'],
         '_note': f'{TAG} 套装 5 件被动：受击触发率 100%→20%，联动改写状态 601 去固定 +150',
     },
     3855: {
@@ -421,7 +421,7 @@ MANUAL_SKILLS: dict[int, dict] = {
         'name': '今天几号？', 'kind': '被动',
         'note_remove': ['passiveAPLUS', 'passiveCrHarmRi', 'passiveHarmRi'],
         'note_add': '\n<passiveCrHarmRi:10>\n<passiveHarmRi:10>',
-        'desc': ['效果：开局获得「死亡搁浅」（免疫死亡 2 回合），暴击伤害 +10%，最终伤害 +10%'],
+        'desc': ['效果：开局获得「死亡搁浅」（免疫死亡 2 回合），暴击伤害 +10%，伤害 +10%'],
         '_note': f'{TAG} 高危专属法宝被动（好果汁）：去 passiveAPLUS 100%，爆伤与终伤 +100% → +10%，保留死亡搁浅 2 回合免死',
     },
     6242: {
@@ -560,7 +560,7 @@ STATES_PATCH: dict[int, dict] = {
         'note_sub': [['(?is)<G_ShuXing>.*?</G_ShuXing>', '']],
         'note_add': '\n<passiveHarmRi:5>\n<passiveCrHarmRi:5>',
         'traits': [{'code': 21, 'dataId': i, 'value': 1.05} for i in (2, 3, 4, 5, 6, 7)],
-        'state_note': '六维属性 +5%，最终伤害 +5%，暴击伤害 +5%',
+        'state_note': '六维属性 +5%，伤害 +5%，暴击伤害 +5%',
         '_note': f'{TAG}：1314 世界树赐福状态，去固定全属性 +50 → 六维 +5%、终伤 +5%、爆伤 +5%（3回合）',
     },
     381: {
@@ -584,7 +584,7 @@ STATES_PATCH: dict[int, dict] = {
     },
     533: {
         'name': '捕猎之姿', 'state_kind': '增益', 'turns': 3,
-        'state_note': '最终伤害 +10%',
+        'state_note': '伤害 +10%',
         '_note': f'{TAG}：3627 狮子之舞*极状态，持续 5 回合 → 3 回合（最终伤害 +10% 保留）',
     },
     599: {
@@ -606,7 +606,7 @@ STATES_PATCH: dict[int, dict] = {
         'note_sub': [['(?is)<G_ShuXing>.*?</G_ShuXing>', '']],
         'note_add': '\n<passiveHarmRi:5>\n<passiveCrHarmRi:10>',
         'traits': [{'code': 21, 'dataId': i, 'value': 1.05} for i in (2, 3, 4, 5, 6, 7)],
-        'state_note': '六维属性 +5%，最终伤害 +5%，暴击伤害 +10%',
+        'state_note': '六维属性 +5%，伤害 +5%，暴击伤害 +10%',
         '_note': f'{TAG}：3854 套装:九天玄女(5) 状态，去固定全属性 +150 → 六维 +5%、终伤 +5%、爆伤 +10%（3回合）',
     },
     602: {
@@ -739,7 +739,7 @@ def describe_tags(tags: dict[str, str], is_aura: bool, skills_db: dict[int, dict
 
     for k, raw in tags.items():
         if k == 'passiveHarmRi':
-            parts.append(fmt_pct('最终伤害', int(raw)))
+            parts.append(fmt_pct('伤害', int(raw)))
         elif k == 'passiveCrHarmRi':
             parts.append(fmt_pct('暴击伤害', int(raw)))
         elif k == 'passiveIRUP':
@@ -762,7 +762,7 @@ def describe_tags(tags: dict[str, str], is_aura: bool, skills_db: dict[int, dict
             parts.append(fmt_pct('战技暴击率', int(raw.rstrip('%'))))
         elif re.fullmatch(r'SkillCriPush(\d+)', k):
             tid = int(k.removeprefix('SkillCriPush'))
-            nm = skills_db.get(tid, {}).get('name', f'技能{tid}')
+            nm = skills_db.get(tid, {}).get('name', f'技能{tid}').replace(':', '：')
             parts.append(fmt_pct(f'「{nm}」暴击率', int(raw.rstrip('%'))))
         elif re.fullmatch(r'(?:passiveELUP|Element Amplify\s*)(\d+)', k):
             eid = int(re.search(r'\d+$', k)[0])
@@ -792,7 +792,7 @@ def describe_tags(tags: dict[str, str], is_aura: bool, skills_db: dict[int, dict
             stypes[k[-1]] = int(raw.rstrip('%'))
         elif re.fullmatch(r'SkillPass(\d+)', k):
             tid = int(k.removeprefix('SkillPass'))
-            nm = skills_db.get(tid, {}).get('name', f'技能{tid}')
+            nm = skills_db.get(tid, {}).get('name', f'技能{tid}').replace(':', '：')
             spass[int(raw.rstrip('%'))].append(nm)
         elif re.fullmatch(r'SkETypeHarmRi(\d+)', k):
             wid = int(k.removeprefix('SkETypeHarmRi'))
@@ -986,7 +986,7 @@ def build_passive_row(sid: int, sk: dict, sources: list[dict], skills_db: dict[i
             continue
         if k == 'SkillCertainHit':
             tid = int(v)
-            nm = skills_db.get(tid, {}).get('name', f'技能{tid}')
+            nm = skills_db.get(tid, {}).get('name', f'技能{tid}').replace(':', '：')
             extra_notes.append(f'「{nm}」必定命中')
             continue
 
