@@ -18,13 +18,14 @@
     - 老档过渡读时视图：`views(list)` 剥离老档 `297 符石:精准` 的 `xparam` 与原版符文模板的 `traits`/`note`/`yep`（兼容 `XTianqiOrbs.sword_mult`），暂存 `_rw_legacy_params` 供 `tianqi_gear.gd` 扣减，同时在瞬时统计视图上抹去 `runewords`/`runewordName`，使 `tianqi_ledger.gd` 无须改动即可把底装归回正确桶且无负值残差。
   - 瘦钩子接线：`modes/xiyou/core/runewords.gd`、`modes/xiyou/core/gear_upgrade.gd`（符石 280～305 跳过固定属性写入并记 `"no_stat": true`）、`modes/xiyou/core/tianqi_gear.gd`（`stat_list` 接入 `views`，`runeword_params` 归零，`upgrade_fixed`/`_compute_core` 剥离老档符石与旧模板残差）、`modes/xiyou/core/damage.gd`（`_calculate` 独立乘入 `rw_mult`/`rw_guard` 并在天启篇明细追加 `row["runeword"]`，`_healing` 独立乘入 `heal_mult`）。
   - 数据校验：`03_再刷重制_Godot/03_转换工具/天启篇数据校验.py` 与 `测试天启篇数据校验.py` 新增 `runewords.json` 规则与 4 条单测。
-- 顺手修了主线已有的测试隔离问题：
-  - `03_再刷重制_Godot/01_Godot工程/tests/xiyou_tianqi_gem_power.gd` 的 `_damage(s, g)` 复用同一 `XState`，第 1 战（`dmg_cap_on`）结束后 1 号位技能 1 熟练度升至 1 级（伤害 ×1.30），导致第 2 战（`dmg_cap_off`）必然不相等（`[[40.0,19.0],[40.0,24.0]]`，即使 `XTianqiRunewords.ENABLED = false` 在主线亦必败）。按协调者批复，仅在测试辅助函数 `_damage(s, g)` 内每战前清理 `a.mastery_levels.erase(1)` 与 `a.mastery_uses.erase(1)`，不改任何游戏本体代码；同时将 `xiyou_tianqi_gear_params.gd` 与 `xiyou_tianqi_gem_power.gd` 中验证旧版符文模板参数的 2K 前旧断言用 `XTianqiRunewords.ENABLED = false` 隔离。修后 `xiyou_tianqi_gem_power.tscn` 59/59 全通过。
+- 顺手修了主线已有的测试隔离问题与 2K 旧模板测试适配：
+  - `03_再刷重制_Godot/01_Godot工程/tests/xiyou_tianqi_gem_power.gd` 的 `_damage(s, g)` 复用同一 `XState`，第 1 战（`dmg_cap_on`）结束后 1 号位技能 1 熟练度升至 1 级（伤害 ×1.30），导致第 2 战（`dmg_cap_off`）必然不相等（`[[40.0,19.0],[40.0,24.0]]`，即使 `XTianqiRunewords.ENABLED = false` 在主线亦必败）。按协调者批复，仅在测试辅助函数 `_damage(s, g)` 内每战前清理 `a.mastery_levels.erase(1)` 与 `a.mastery_uses.erase(1)`，不改任何游戏本体代码；修后 `xiyou_tianqi_gem_power.tscn` 59/59 全通过。
+  - 将 `xiyou_tianqi_gear_params.gd`、`xiyou_tianqi_gem_power.gd` 与 `xiyou_t530_ledger_core.gd`（`t6_combo3`、`t12_cat_sword_runeword_doubled`）中专测 2K 前旧符文模板参数／归桶的旧断言用 `XTianqiRunewords.ENABLED = false` 隔离至回退路径（`xiyou_t530_ledger_core.tscn` 59/59 全通过）。
 - 全角色矩阵与基准实打（详表与六.5 例外候选卡见 [T675_符文之语全角色矩阵报告.md](../归档/交付截图/luiluu_t675/T675_符文之语全角色矩阵报告.md)）：
   - 矩阵探针 `tests/virtual_player/t675_runeword_matrix_probe.gd` 覆盖全 158 名天启篇可玩角色 × 6 层段 × 3 种子（0 脚本报错）：轮 1 毕业档 149/158 过线；轮 2（放宽 `normal` 覆盖常规／爆发／变招、零调数）**毕业档 156/158（98.7%）过线、段五 157/158（99.4%）过线**；`179 流萤`（8.04%）、`180 五条悟`（8.67%）、`176 屠苏`（`arm`/`body` 15.00% 过线，`support` 7.50% 分列）均过线；旧规则（2K 关、CAP_NINE 旧顶下）152/158 为 0.00%、6 人绕顶暴涨 25%～30%，支撑 T536 拆旧顶。
   - D271 基准队对照 `tests/virtual_player/t675_runeword_bench.gd`（A/B/C/D 四档 × 32～33 层 `war` 线 × 3 种子，共 48 场，0 事件中止）：D 档 32 层保持 3/3 胜、回合中位数 7.0→5.0 且 s2 阵亡 1→0；C 档 32 层 s2 胜场 14→13；A 档 32 层均阵亡 2.33→1.33、s2 残血 106.7%→23.9%。
 - 本地验证：
-  - `xiyou_tianqi_runewords.tscn` 30/30、`xiyou_runewords.tscn` 23/23、`xiyou_equipment.tscn` 1254/1254、`xiyou_tianqi_gear_params.tscn` 38/38、`xiyou_tianqi_gem_power.tscn` 59/59、`xiyou_tianqi_suit_template.tscn` 48/48、`xiyou_tianqi_t532_elem_final.tscn` 12/12、`xiyou_tianqi_ledger.tscn` 83/83。
+  - `xiyou_tianqi_runewords.tscn` 30/30、`xiyou_runewords.tscn` 23/23、`xiyou_equipment.tscn` 1254/1254、`xiyou_tianqi_gear_params.tscn` 38/38、`xiyou_tianqi_gem_power.tscn` 59/59、`xiyou_t530_ledger_core.tscn` 59/59、`xiyou_tianqi_suit_template.tscn` 48/48、`xiyou_tianqi_t532_elem_final.tscn` 12/12、`xiyou_tianqi_ledger.tscn` 83/83。
   - `天启篇数据校验.py` 全部通过、`测试天启篇数据校验.py` 204/204 OK、`发行空壳.py check` 通过（100 个脚本，1007 个函数都有）、`天启篇存档登记.py` 通过。
 - 云端选测：（待跑完补 run 链接与结果）
 
@@ -49,18 +50,19 @@
 
 | 函数／开关 | 调用方 N 处（附 grep 命令） | 逐处结论 |
 | --- | --- | --- |
-| `XRunewords._recipes` | 3 处（`git grep -nE '[^[:alnum:]_]_recipes[[:space:]]*\(' -- '*.gd'`；类外 0 处） | 仅 `runewords.gd` 内部 `match_recipe`/`can_grow`/`all_names` 等调用；`XTianqiRunewords.on()` 为真时返回天启 36 条＋192 外观配方，西游档／开关关走原逻辑不变。 |
-| `XRunewords.match_recipe` | 8 处（`git grep -nE '[^[:alnum:]_]match_recipe[[:space:]]*\(' -- '*.gd'`；类限定 `XRunewords.match_recipe` 5 处） | 调用方在 `runewords.gd`、`tianqi_runewords.gd` 及 `xiyou_runewords.gd`/`xiyou_tianqi_runewords.gd`；天启篇优先匹配 36 条有效配方，西游档原样。 |
-| `XRunewords.can_grow` | 7 处（`git grep -nE '[^[:alnum:]_]can_grow[[:space:]]*\(' -- '*.gd'`；类限定 4 处） | 调用方在 `runewords.gd` 与测试；天启篇仅当可长成更长 36 条有效配方时才延迟触发，不被 192 条外观配方卡死；西游档原样。 |
-| `XRunewords.decide` | 103 处（`git grep -nE '[^[:alnum:]_]decide[[:space:]]*\(' -- '*.gd'`；类限定 `XRunewords.decide` 10 处） | `XRunewords.decide` 10 处均在 `runewords.gd`、镶嵌界面与符文专项；天启篇按有效配方最长优先＋`only_active` 续长判断，返回值结构不变，西游档原样。 |
-| `XRunewords.check` | 13702 处（`git grep -nE '[^[:alnum:]_]check[[:space:]]*\(' -- '*.gd'`；类限定 `XRunewords.check` 8 处） | `XRunewords.check` 8 处均在 `gear_upgrade.gd`、商店／合成与符文专项；天启篇委托 `XTianqiRunewords.apply_crafted` 仅写名与 id、不合入旧模板，返回值与签名不变，西游档原样。 |
-| `XGearUpgrade.apply_effects` | 13 处（`git grep -nE '[^[:alnum:]_]apply_effects[[:space:]]*\(' -- '*.gd'`；类限定 10 处） | 10 处调用方为镶嵌界面、测试与工具；仅在 `XTianqiRunewords.skip_stone_effects` 为真（天启篇＋280～305 符石）时跳过 `param`/`xparam` 写入并记 `no_stat`，仍照旧耗孔、加 `boostCount` 并触发 `XRunewords.check`，其余宝石与西游档零改动。 |
-| `XTianqiGear.stat_list` | 23 处（`git grep -nE '[^[:alnum:]_]stat_list[[:space:]]*\(' -- '*.gd'`；类限定 22 处） | 22 处调用方为角色属性／被动／总账／词条统计；新增 `XTianqiRunewords.views(list)` 仅返回读时不改原件的浅拷贝视图，剥离老档 297 `xparam` 与旧模板 `traits`/`note`/`yep` 并清除视图上 `runewords`/`runewordName`，已过 `xiyou_tianqi_ledger` 83/83 与 `xiyou_tianqi_gear_params` 38/38。 |
-| `XTianqiGear.runeword_params` | 6 处（`git grep -nE '[^[:alnum:]_]runeword_params[[:space:]]*\(' -- '*.gd'`；类限定 3 处） | 3 处调用方在 `tianqi_gear.gd` 与 `xiyou_tianqi_gear_params.gd`；天启 2K 开时符文之语不再通过装备八项加值故返回 8 项零数组，关开关或西游档原样。 |
-| `XTianqiGear.upgrade_fixed` | 7 处（`git grep -nE '[^[:alnum:]_]upgrade_fixed[[:space:]]*\(' -- '*.gd'`；类限定 4 处） | 4 处调用方在 `tianqi_gear.gd`、`tianqi_gem_power.gd` 与测试；保持原返回键 `fixed`/`random` 并新增只读键 `stripped` 供 `_compute_core` 扣减老档符石固定属性，不影响普通宝石与光耀度计算（`xiyou_tianqi_gem_power` 59/59）。 |
-| `XTianqiGear._compute_core` | 2 处（`git grep -nE '[^[:alnum:]_]_compute_core[[:space:]]*\(' -- '*.gd'`；类内私有） | 仅 `tianqi_gear.gd` 内部 `effective_params` 调用；在 `resid` 扣除 `up_strip` 与 `leg_rw`，防止老档旧符石／旧模板参数经残差通道回流，新装备与西游档无影响。 |
-| `XDamage._calculate` | 2 处（`git grep -nE '[^[:alnum:]_]_calculate[[:space:]]*\(' -- '*.gd'`；类内私有） | 仅 `damage.gd` 内部 `calculate` 调用；在 `gross` 独立乘入 `rw_mult`/`rw_guard`，仅在 `XTianqi.active(XState.current)` 下向明细加 `row["runeword"]`，西游档零变化（`xiyou_equipment` 1254/1254）。 |
-| `XDamage._healing` | 5 处（`git grep -nE '[^[:alnum:]_]_healing[[:space:]]*\(' -- '*.gd'`；类限定 3 处） | 3 处调用方在 `damage.gd` 内部；仅在天启篇且 `value < 0`、`a is XActor` 时乘 `XTianqiRunewords.heal_mult(a, item)`，开关关或西游档恒 1.0。 |
+| `XRunewords._recipes` | 3 处（`git grep -nE '[^[:alnum:]_]_recipes[[:space:]]*\(' -- '*.gd'`；类外 0 处） | 调用方 2 处逐处结论：仅 `runewords.gd` 内部 `match_recipe`/`can_grow`/`all_names` 等调用；`XTianqiRunewords.on()` 为真时返回天启 36 条＋192 外观配方，西游档／开关关走原逻辑不变。 |
+| `XRunewords.match_recipe` | 8 处（`git grep -nE '[^[:alnum:]_]match_recipe[[:space:]]*\(' -- '*.gd'`；类限定 `XRunewords.match_recipe` 5 处） | 调用方 5 处逐处结论：调用方在 `runewords.gd`、`tianqi_runewords.gd` 及 `xiyou_runewords.gd`/`xiyou_tianqi_runewords.gd`；天启篇优先匹配 36 条有效配方，西游档原样。 |
+| `XRunewords.can_grow` | 7 处（`git grep -nE '[^[:alnum:]_]can_grow[[:space:]]*\(' -- '*.gd'`；类限定 4 处） | 调用方 4 处逐处结论：调用方在 `runewords.gd` 与测试；天启篇仅当可长成更长 36 条有效配方时才延迟触发，不被 192 条外观配方卡死；西游档原样。 |
+| `XRunewords.decide` | 103 处（`git grep -nE '[^[:alnum:]_]decide[[:space:]]*\(' -- '*.gd'`；类限定 `XRunewords.decide` 10 处） | 调用方 10 处逐处结论：均在 `runewords.gd`、镶嵌界面与符文专项；天启篇按有效配方最长优先＋`only_active` 续长判断，返回值结构不变，西游档原样。 |
+| `XRunewords.check` | 13702 处（`git grep -nE '[^[:alnum:]_]check[[:space:]]*\(' -- '*.gd'`；类限定 `XRunewords.check` 8 处） | 调用方 8 处逐处结论：均在 `gear_upgrade.gd`、商店／合成与符文专项；天启篇委托 `XTianqiRunewords.apply_crafted` 仅写名与 id、不合入旧模板，返回值与签名不变，西游档原样。 |
+| `XGearUpgrade.apply_effects` | 13 处（`git grep -nE '[^[:alnum:]_]apply_effects[[:space:]]*\(' -- '*.gd'`；类限定 10 处） | 调用方 10 处逐处结论：调用方为镶嵌界面、测试与工具；仅在 `XTianqiRunewords.skip_stone_effects` 为真（天启篇＋280～305 符石）时跳过 `param`/`xparam` 写入并记 `no_stat`，仍照旧耗孔、加 `boostCount` 并触发 `XRunewords.check`，其余宝石与西游档零改动。 |
+| `XTianqiGear.stat_list` | 23 处（`git grep -nE '[^[:alnum:]_]stat_list[[:space:]]*\(' -- '*.gd'`；类限定 22 处） | 调用方 22 处逐处结论：调用方为角色属性／被动／总账／词条统计；新增 `XTianqiRunewords.views(list)` 仅返回读时不改原件的浅拷贝视图，剥离老档 297 `xparam` 与旧模板 `traits`/`note`/`yep` 并清除视图上 `runewords`/`runewordName`，已过 `xiyou_tianqi_ledger` 83/83、`xiyou_t530_ledger_core` 59/59 与 `xiyou_tianqi_gear_params` 38/38。 |
+| `XTianqiGear.runeword_params` | 6 处（`git grep -nE '[^[:alnum:]_]runeword_params[[:space:]]*\(' -- '*.gd'`；类限定 3 处） | 调用方 3 处逐处结论：调用方在 `tianqi_gear.gd` 与 `xiyou_tianqi_gear_params.gd`；天启 2K 开时符文之语不再通过装备八项加值故返回 8 项零数组，关开关或西游档原样。 |
+| `XTianqiGear.orb_fixed` | 2 处（`git grep -nE '[^[:alnum:]_]orb_fixed[[:space:]]*\(' -- '*.gd'`） | 调用方 2 处逐处结论：未改函数体，仅在紧邻下方 `upgrade_fixed` 顶部加注释触发 diff 上下文，行为零变化。 |
+| `XTianqiGear.upgrade_fixed` | 7 处（`git grep -nE '[^[:alnum:]_]upgrade_fixed[[:space:]]*\(' -- '*.gd'`；类限定 4 处） | 调用方 4 处逐处结论：调用方在 `tianqi_gear.gd`、`tianqi_gem_power.gd` 与测试；保持原返回键 `fixed`/`random` 并新增只读键 `stripped` 供 `_compute_core` 扣减老档符石固定属性，不影响普通宝石与光耀度计算（`xiyou_tianqi_gem_power` 59/59）。 |
+| `XTianqiGear._compute_core` | 2 处（`git grep -nE '[^[:alnum:]_]_compute_core[[:space:]]*\(' -- '*.gd'`；类内私有） | 调用方 1 处逐处结论：仅 `tianqi_gear.gd` 内部 `effective_params` 调用；在 `resid` 扣除 `up_strip` 与 `leg_rw`，防止老档旧符石／旧模板参数经残差通道回流，新装备与西游档无影响。 |
+| `XDamage._calculate` | 2 处（`git grep -nE '[^[:alnum:]_]_calculate[[:space:]]*\(' -- '*.gd'`；类内私有） | 调用方 1 处逐处结论：仅 `damage.gd` 内部 `calculate` 调用；在 `gross` 独立乘入 `rw_mult`/`rw_guard`，仅在 `XTianqi.active(XState.current)` 下向明细加 `row["runeword"]`，西游档零变化（`xiyou_equipment` 1254/1254）。 |
+| `XDamage._healing` | 5 处（`git grep -nE '[^[:alnum:]_]_healing[[:space:]]*\(' -- '*.gd'`；类限定 3 处） | 调用方 3 处逐处结论：均在 `damage.gd` 内部；仅在天启篇且 `value < 0`、`a is XActor` 时乘 `XTianqiRunewords.heal_mult(a, item)`，开关关或西游档恒 1.0。 |
 
 ## 数值报告：逐种子分布
 

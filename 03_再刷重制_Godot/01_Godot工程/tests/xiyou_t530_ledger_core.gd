@@ -654,6 +654,9 @@ func _test_6_combos_1_3_4_5() -> void:
 		if it is Dictionary and str(it.get("note", "")).to_upper().contains("ELEMENT AMPLIFY 2:"):
 			orb_gem = it
 			break
+	# === 搭配 3（T675 2K 后此步专测回退路径旧模板归桶，先临时关 2K 符文剥离） ===
+	var _prev_rw_c3 := XTianqiRunewords.ENABLED
+	XTianqiRunewords.ENABLED = false
 	var w3 := {"kind": "weapon", "id": 99640, "base": 1, "wtypeId": int(rw_recipe.weaponTypes[0]), "etypeId": 1,
 		"params": [0, 0, 200, 0, 200, 0, 0, 0], "traits": [], "note": "", "meta": {},
 		"yep": {"elementAmplify": {"2": 0.35}}, "augmentSlots": ["武器宝珠"], "augmentSlotItems": []}
@@ -703,6 +706,7 @@ func _test_6_combos_1_3_4_5() -> void:
 		and _near(float(by3_4.get("runeword", 0.0)), rw_e2)
 		and _near(float(by3_4.get("orb", 0.0)), orb_e2),
 		{"rw_e2": rw_e2, "orb_e2": orb_e2, "s1": by3_1, "s2": by3_2, "s3": by3_3, "s4": by3_4})
+	XTianqiRunewords.ENABLED = _prev_rw_c3
 
 	# === 搭配 4：双动多段加斩杀（再释放 20%＋回合预算 1 次＋再动＋连击＋免费行动） ===
 	var items_c4 := [{"kind": "weapon", "id": 99650, "wtypeId": 1, "etypeId": 1, "params": [0, 0, 200, 0, 0, 0, 0, 0],
@@ -960,6 +964,9 @@ func _test_11_all_off_fabao_old_cap() -> void:
 
 # ---- 12. T530 R2（核查 P2-2）：小猫持剑翻倍视图里符文之语模板份额按倍数扣，不把翻倍的那份算给装备本体 ----
 func _test_12_cat_sword_rebuild() -> void:
+	# T675 2K 开启时旧模板已在读时视图剥离，此项专测 2K 回退路径（旧模板归桶翻倍扣除）
+	var _prev_rw_12 := XTianqiRunewords.ENABLED
+	XTianqiRunewords.ENABLED = false
 	var s := _state(true)
 	s.add_actor(XCat.ACTOR)
 	var c := s.actor(XCat.ACTOR)
@@ -979,6 +986,7 @@ func _test_12_cat_sword_rebuild() -> void:
 			tpl_amp = v
 			break
 	if pick.is_empty():
+		XTianqiRunewords.ENABLED = _prev_rw_12
 		_check("t12_cat_sword_runeword_doubled", false, "没找到带火系元素增幅模板的符文之语")
 		return
 	var sword := {"kind": "weapon", "id": 99906, "base": 1, "wtypeId": XCat.SWORD_WTYPE, "etypeId": 1,
@@ -986,6 +994,7 @@ func _test_12_cat_sword_rebuild() -> void:
 		"yep": {"elementAmplify": {"2": tpl_amp}}, "runewords": [int(pick.id)]}
 	_put_equips(c, [sword])
 	var by: Dictionary = c.passive_cache().get("bySource", {}).get("elementAmplify", {}).get(2, {})
+	XTianqiRunewords.ENABLED = _prev_rw_12
 	_check("t12_cat_sword_runeword_doubled",
 		XCat.enabled_sword(c) and _near(float(by.get("runeword", 0.0)), tpl_amp * 2.0) and absf(float(by.get("equip", 0.0))) < 1e-6,
 		{"by": by, "tpl": tpl_amp, "sword": XCat.enabled_sword(c)})
