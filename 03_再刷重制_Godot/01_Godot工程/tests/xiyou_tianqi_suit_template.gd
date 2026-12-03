@@ -128,8 +128,18 @@ func _run() -> void:
 	XTianqiAffixBattle.ENABLED = true
 	XTianqiSuits.reload_template()
 	var tbl := XTianqiSuits.template_table()
-	_check("table_loaded", not tbl.is_empty() and tbl.get("suits", {}).size() == 5 and tbl.get("values_by_kind", {}).has("atk_element"),
+	_check("table_loaded", not tbl.is_empty() and tbl.get("suits", {}).size() == 15 and tbl.get("values_by_kind", {}).has("atk_element"),
 		[tbl.get("suits", {}).keys(), tbl.get("values_by_kind", {}).keys()])
+	# T670 2C：15 套样板四类齐全（攻·伤害、攻·本系、守、功能、掉率各至少一套），归类的套装都有多件档且本系类带元素
+	var kinds_seen := {}
+	var sample_ok := true
+	for sid in tbl.get("suits", {}):
+		var t: Dictionary = tbl.suits[sid]
+		kinds_seen[str(t.get("kind", ""))] = true
+		var low := XTianqiSuits._multi_low(int(sid))
+		if low <= 0 or (str(t.get("kind", "")) == "atk_element" and str(t.get("element", "")) == ""):
+			sample_ok = false
+	_check("sample15_four_types", sample_ok and ["atk_final", "atk_element", "def_reduce", "func_cost", "drop"].all(func(k): return kinds_seen.has(k)), kinds_seen.keys())
 	var defs: Array = XDB.table("EquipSuits")
 	var lg := _logic(true)
 	var a: XActor = lg.state.actor(_ids()[0])
