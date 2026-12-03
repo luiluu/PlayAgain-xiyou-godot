@@ -55,7 +55,7 @@
 
 - 专项 `xiyou_tianqi_suit_template`：49/49（本机）。
 - `天启篇数据校验.py`：全部通过。
-- 云端选测：见下。
+- 云端选测：27 场景 3 片全过，https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47201133214
 
 ## 本分支提交
 
