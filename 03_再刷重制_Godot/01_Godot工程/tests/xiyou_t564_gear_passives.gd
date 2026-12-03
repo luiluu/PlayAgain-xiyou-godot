@@ -20,12 +20,13 @@ const SEEDS := ["0000000000000101", "0000000000000202", "0000000000000303"]
 const DISABLED_ACTORS := [141, 146, 152, 161, 172, 180]
 
 # D271 五档基准队合法阵容（均剔除不开放与停用角色）：寻常／艰险 2强2弱、九死 4强、炼狱 2超2强、证道 2超2强＋助力超强
+# 探测角色与探测招按属性匹配且避开自带元素加成撞 SELF_CAP 30% 硬顶（每档独立新建 XState/XActor 隔离熟练度）
 const D271_TEAMS := [
-	{"diff": "xunchang", "label": "寻常(2强2弱)", "lineup": [1, 22, 3, 12], "helper": 0, "lv": 60, "test_passive": 946, "probe_actor": 3, "probe_skill": 506},
-	{"diff": "jianxian", "label": "艰险(2强2弱)", "lineup": [1, 22, 3, 12], "helper": 0, "lv": 70, "test_passive": 1739, "probe_actor": 3, "probe_skill": 506},
-	{"diff": "jiusi", "label": "九死(4强)", "lineup": [1, 22, 2, 13], "helper": 0, "lv": 75, "test_passive": 3857, "probe_actor": 2, "probe_skill": 504},
-	{"diff": "lianyu", "label": "炼狱(2超2强)", "lineup": [95, 163, 1, 22], "helper": 0, "lv": 80, "test_passive": 5941, "probe_actor": 95, "probe_skill": 10730},
-	{"diff": "zhengdao", "label": "证道(2超2强+助)", "lineup": [95, 163, 1, 22], "helper": 122, "lv": 81, "test_passive": 4544, "probe_actor": 95, "probe_skill": 10730},
+	{"diff": "xunchang", "label": "寻常(2强2弱)", "lineup": [1, 22, 3, 12], "helper": 0, "lv": 60, "test_passive": 946, "probe_actor": 22, "probe_skill": 212},
+	{"diff": "jianxian", "label": "艰险(2强2弱)", "lineup": [1, 22, 3, 12], "helper": 0, "lv": 70, "test_passive": 1739, "probe_actor": 22, "probe_skill": 212},
+	{"diff": "jiusi", "label": "九死(4强)", "lineup": [1, 22, 2, 13], "helper": 0, "lv": 75, "test_passive": 3845, "probe_actor": 2, "probe_skill": 504},
+	{"diff": "lianyu", "label": "炼狱(2超2强)", "lineup": [95, 169, 1, 22], "helper": 0, "lv": 80, "test_passive": 5941, "probe_actor": 95, "probe_skill": 10730},
+	{"diff": "zhengdao", "label": "证道(2超2强+助)", "lineup": [95, 169, 1, 22], "helper": 122, "lv": 81, "test_passive": 4544, "probe_actor": 169, "probe_skill": 10171},
 ]
 
 var passed := 0
@@ -303,6 +304,58 @@ func _test_gear_and_xiyou_zero_diff() -> void:
 	check("t564.xiyou_w1552_orig", str(xy_w1552.note).contains("<passiveHarmRi:50>") and str(xy_w1552.note).contains("异彩(伤害+50%)"))
 
 
+func _test_yep_recompute_and_3857_3892() -> void:
+	# 校验共用函数 XTianqiSkills.build() 在天启篇按 YEP_RECOMPUTE 重算 r.yep（全库 7 招：3857/3892 + 7006/7007/7327/7472/7473），
+	# 以及 3857/3892 从仅显示不进战斗的 Element Amplify 改为 passiveELUP 15%/5% 后在战斗中真实生效。
+	_set_rework(true)
+	XTianqiSkills.YEP_RECOMPUTE = true
+	var s_tq := _make_state_with_diff("jiusi", [1, 22, 2, 13], 75, 0)
+	XState.current = s_tq
+	var sk3857 := XDB.rec("Skills", 3857)
+	var sk3892 := XDB.rec("Skills", 3892)
+	check("t564.yep_3857_cleared_and_elup15",
+		sk3857.get("yep", {}).is_empty() and str(sk3857.note).contains("<passiveELUP06:15%>") and not str(sk3857.note).contains("Element Amplify"),
+		[sk3857.get("yep"), str(sk3857.note).left(240)])
+	check("t564.yep_3892_cleared_and_elup5",
+		sk3892.get("yep", {}).is_empty() and str(sk3892.note).contains("<passiveELUP06:5%>") and not str(sk3892.note).contains("Element Amplify"),
+		[sk3892.get("yep"), str(sk3892.note).left(240)])
+	for sid in [7006, 7007, 7327, 7472, 7473]:
+		var skr := XDB.rec("Skills", sid)
+		check("t564.yep_multi_cleared_%d" % sid, (skr.get("yep", {}).get("multipleElements", []) as Array).is_empty(), skr.get("yep"))
+	# 3857/3892 真实进战斗结算（以前 Element Amplify 在技能上不进 XDamage.own_bonus，现 passiveELUP 实打增伤 +15% / +5%）
+	var a1: XActor = s_tq.actor(1)
+	a1.forget_skill(3857)
+	a1.forget_skill(3892)
+	a1.refresh_passive()
+	var b0 := XDamage.own_bonus(a1, 1)
+	a1.learn_skill(3857)
+	a1.refresh_passive()
+	var b3857 := XDamage.own_bonus(a1, 1)
+	a1.forget_skill(3857)
+	a1.learn_skill(3892)
+	a1.refresh_passive()
+	var b3892 := XDamage.own_bonus(a1, 1)
+	a1.forget_skill(3892)
+	check("t564.skill3857_live_bonus_15pct", absf((b3857 - b0) - 0.15) < 0.001, [b0, b3857])
+	check("t564.skill3892_live_bonus_5pct", absf((b3892 - b0) - 0.05) < 0.001, [b0, b3892])
+	# 回退开关 YEP_RECOMPUTE = false 恢复旧 yep
+	XTianqiSkills.YEP_RECOMPUTE = false
+	var sk3857_off := XDB.rec("Skills", 3857)
+	var sk7006_off := XDB.rec("Skills", 7006)
+	check("t564.yep_recompute_off_fallback",
+		absf(_elem_amp(sk3857_off, 1) - 0.5) < 0.001 and (sk7006_off.get("yep", {}).get("multipleElements", []) as Array).size() == 3,
+		[sk3857_off.get("yep"), sk7006_off.get("yep")])
+	XTianqiSkills.YEP_RECOMPUTE = true
+	# 西游档零改动：3857 与 7006 完整保留原 yep
+	var s_xy: XState = h._make_xiyou([1, 2, 3, 4], 25)
+	XState.current = s_xy
+	var xy3857 := XDB.rec("Skills", 3857)
+	var xy7006 := XDB.rec("Skills", 7006)
+	check("t564.xiyou_yep_3857_7006_orig",
+		absf(_elem_amp(xy3857, 1) - 0.5) < 0.001 and (xy7006.get("yep", {}).get("multipleElements", []) as Array).size() == 3,
+		[xy3857.get("yep"), xy7006.get("yep")])
+
+
 func _cast_once(s: XState, a: XActor, sid: int, seed_hex: String) -> float:
 	a.recover_all()
 	a.tp = 100
@@ -321,6 +374,7 @@ func _cast_once(s: XState, a: XActor, sid: int, seed_hex: String) -> float:
 
 func _measure_d271_passive_share() -> void:
 	# 按任务卡量数口径：D271 五档基准队 × 3 种子，剔除停用角色，实测高危装备被动加成占比（(带被动-裸基线)/裸基线）
+	# 每次（裸基线／改后／改前）均新建独立 XState/XActor，避免复用状态与熟练度串扰
 	var all_ok := true
 	for cfg in D271_TEAMS:
 		for id in cfg.lineup:
@@ -330,24 +384,30 @@ func _measure_d271_passive_share() -> void:
 		for i in SEEDS.size():
 			var sd: String = SEEDS[i]
 			_set_rework(true)
-			var s := _make_state_with_diff(cfg.diff, cfg.lineup, cfg.lv, cfg.helper)
-			var a: XActor = s.actor(cfg.probe_actor)
-			a.forget_skill(cfg.test_passive)
-			a.refresh_passive()
-			var base_dmg := _cast_once(s, a, cfg.probe_skill, sd)
+			# 1) 裸基线（独立 XState）
+			var s_base := _make_state_with_diff(cfg.diff, cfg.lineup, cfg.lv, cfg.helper)
+			var a_base: XActor = s_base.actor(cfg.probe_actor)
+			a_base.forget_skill(cfg.test_passive)
+			a_base.refresh_passive()
+			var base_dmg := _cast_once(s_base, a_base, cfg.probe_skill, sd)
 
-			# 改后（带 T564 改写后的装备被动）
-			a.learn_skill(cfg.test_passive)
-			a.refresh_passive()
-			var new_dmg := _cast_once(s, a, cfg.probe_skill, sd)
+			# 2) 改后（独立 XState，带 T564 改写后的装备被动）
+			var s_new := _make_state_with_diff(cfg.diff, cfg.lineup, cfg.lv, cfg.helper)
+			var a_new: XActor = s_new.actor(cfg.probe_actor)
+			a_new.learn_skill(cfg.test_passive)
+			a_new.refresh_passive()
+			var new_dmg := _cast_once(s_new, a_new, cfg.probe_skill, sd)
 
-			# 改前（原版未改写装备被动：从 XTianqiSkills._skills 临时摘除该号再测）
+			# 3) 改前（独立 XState，从 XTianqiSkills._skills 临时摘除该号以还原原版装备被动）
 			var saved = XTianqiSkills._skills.get(cfg.test_passive)
 			XTianqiSkills._skills.erase(cfg.test_passive)
 			XTianqiSkills._recs.erase(cfg.test_passive)
 			XActor.skills_touch()
-			a.refresh_passive()
-			var old_dmg := _cast_once(s, a, cfg.probe_skill, sd)
+			var s_old := _make_state_with_diff(cfg.diff, cfg.lineup, cfg.lv, cfg.helper)
+			var a_old: XActor = s_old.actor(cfg.probe_actor)
+			a_old.learn_skill(cfg.test_passive)
+			a_old.refresh_passive()
+			var old_dmg := _cast_once(s_old, a_old, cfg.probe_skill, sd)
 			if saved != null:
 				XTianqiSkills._skills[cfg.test_passive] = saved
 			XTianqiSkills._recs.erase(cfg.test_passive)
@@ -357,22 +417,26 @@ func _measure_d271_passive_share() -> void:
 			var new_pct := ((new_dmg - base_dmg) / maxf(1.0, base_dmg)) * 100.0
 			old_shares.append(old_pct)
 			new_shares.append(new_pct)
-			if base_dmg <= 0.0 or new_pct > 25.0 or new_pct >= old_pct:
+			if base_dmg <= 0.0 or new_pct > 25.0 or new_pct <= 0.0 or new_pct >= old_pct:
 				all_ok = false
-			print("T564_D271 diff=%s label=%s seed=%d passive=%d base=%.0f old=%.0f(%.1f%%) new=%.0f(%.1f%%)" % [
-				cfg.diff, cfg.label, i + 1, cfg.test_passive, base_dmg, old_dmg, old_pct, new_dmg, new_pct
+			print("T564_D271 diff=%s label=%s seed=%d passive=%d actor=%d skill=%d base=%.0f old=%.0f(%.1f%%) new=%.0f(%.1f%%)" % [
+				cfg.diff, cfg.label, i + 1, cfg.test_passive, cfg.probe_actor, cfg.probe_skill, base_dmg, old_dmg, old_pct, new_dmg, new_pct
 			])
 		check("t564.d271_%s_within_budget" % cfg.diff, new_shares.all(func(x): return x <= 25.0 and x > 0.0), [old_shares, new_shares])
 	check("t564.d271_all_5tiers_3seeds_ok", all_ok)
 
 
 func _run() -> void:
+	var prev_unlock := XTestMode.unlock_override
+	XTestMode.unlock_override = "user://__t564_no_test_mode__"
 	h = T541.new()
 	_test_table_rules()
 	_test_high_risk_states()
 	_test_auras_passives_actives()
 	_test_gear_and_xiyou_zero_diff()
+	_test_yep_recompute_and_3857_3892()
 	_measure_d271_passive_share()
 	_set_rework(true)
+	XTestMode.unlock_override = prev_unlock
 	print("xiyou_t564_gear_passives: %d/%d passed" % [passed, total])
 	get_tree().quit(0 if passed == total else 1)

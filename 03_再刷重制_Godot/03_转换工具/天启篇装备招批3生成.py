@@ -336,9 +336,9 @@ MANUAL_SKILLS: dict[int, dict] = {
     3857: {
         'name': '套装:黄金律法(5)', 'kind': '被动',
         'note_remove': ['Element Amplify \\d+'],
-        'note_add': '\n' + '\n'.join(f'<Element Amplify {e}: +15%>' for e in (1, 2, 4, 5, 6, 7, 8, 9)),
+        'note_add': '\n' + '\n'.join(f'<passiveELUP{e:02d}:15%>' for e in (1, 2, 4, 5, 6, 7, 8, 9)),
         'desc': ['效果：物理、火焰、大地、雷电、自然、奥术、神圣、黑暗伤害 +15%，开战获得「回能」（每回合 TP 回复 +10，3回合）'],
-        '_note': f'{TAG} 高危套装 5 件被动：八系元素增幅 +50% → +15%，联动改写状态 602 回能 +30%→+10%',
+        '_note': f'{TAG} 高危套装 5 件被动：清原版仅显示不进战斗的 Element Amplify +50%，改为 passiveELUP 8系 +15% 使战斗与卡面一致，联动改写状态 602 回能 +30%→+10%',
     },
     3863: {
         'name': '套装:上古黄金(3)', 'kind': '被动',
@@ -378,9 +378,9 @@ MANUAL_SKILLS: dict[int, dict] = {
     3892: {
         'name': '光环:天尊长袍', 'kind': '光环',
         'note_remove': ['Element Amplify \\d+'],
-        'note_add': '\n' + '\n'.join(f'<Element Amplify {e}: +5%>' for e in range(1, 10)),
+        'note_add': '\n' + '\n'.join(f'<passiveELUP{e:02d}:5%>' for e in range(1, 10)),
         'desc': ['效果：全队全系伤害 +5%'],
-        '_note': f'{TAG} 全队光环：九系元素增幅 +25% → +5%（技能重构 v0.3 §一.3 光环标准）',
+        '_note': f'{TAG} 全队光环：清原版仅显示不进战斗的 Element Amplify +25%，改为 passiveELUP 9系 +5% 使战斗与卡面一致（技能重构 v0.3 §一.3 光环标准）',
     },
     3894: {
         'name': '光环:风母珠', 'kind': '光环',
