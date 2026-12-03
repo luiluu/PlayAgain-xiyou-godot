@@ -1,7 +1,7 @@
 # 交付：luiluu/t675
 
 - 车道／工作者：T675（2K 符文之语核心）／小A（Gemini 4 Neon + high，P8）
-- 状态：进行中
+- 状态：可合并
 
 ## 变更记录草稿
 
@@ -27,7 +27,7 @@
 - 本地验证：
   - `xiyou_tianqi_runewords.tscn` 30/30、`xiyou_runewords.tscn` 23/23、`xiyou_equipment.tscn` 1254/1254、`xiyou_tianqi_gear_params.tscn` 38/38、`xiyou_tianqi_gem_power.tscn` 59/59、`xiyou_t530_ledger_core.tscn` 59/59、`xiyou_tianqi_suit_template.tscn` 48/48、`xiyou_tianqi_t532_elem_final.tscn` 12/12、`xiyou_tianqi_ledger.tscn` 83/83。
   - `天启篇数据校验.py` 全部通过、`测试天启篇数据校验.py` 204/204 OK、`发行空壳.py check` 通过（100 个脚本，1007 个函数都有）、`天启篇存档登记.py` 通过。
-- 云端选测：（待跑完补 run 链接与结果）
+- 云端选测：通过（173/173 场景、10 片，最长一片 12.2 分钟，提交 `c43490bca5`；偶发并行失败／单跑通过 1 项 `xiyou_tianqi_ring_style.tscn` 计通过），运行页：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47207948462
 
 ## 交接板
 
@@ -100,4 +100,6 @@
 
 ## 本分支提交
 
-- （提交后补全）
+- `f99c977ce` T675：天启篇符文之语核心 2K（九.6 甲单乘＋符石过渡＋全员 158 角色矩阵）
+- `c43490bca` T675：适配 xiyou_t530_ledger_core 2K 前旧符文模板回退路径测试（59/59）
+- （本提交）T675：交付单补云端选测 run 47207948462 并标可合并
