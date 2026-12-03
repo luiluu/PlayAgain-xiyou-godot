@@ -114,7 +114,7 @@
 
 - 专项 `xiyou_tianqi_suit_template`：55/55（本机，`并行测试.py --full` 单跑）。
 - `天启篇数据校验.py`：全部通过（退出码 0）。
-- 云端选测：云端结果待补（见回执）。
+- 云端选测：6 场景 1 片全过，https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47230414892（提交 da05db3763）；上一轮 run 47201133214 为返修前。
 
 ## 本分支提交
 
