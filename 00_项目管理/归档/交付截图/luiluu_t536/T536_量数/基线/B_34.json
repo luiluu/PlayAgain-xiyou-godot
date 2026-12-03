@@ -1,0 +1,287 @@
+{
+  "artifact_cap_table": {
+    "crown_bonus_pct": 30.0,
+    "heartsteel_stage": 5.0,
+    "hubris_stage": 1.0
+  },
+  "artifact_mode": "none",
+  "base_seed": 20261123,
+  "basis": "D271",
+  "floors": [
+    34
+  ],
+  "force_diff": "",
+  "lines": [
+    "0"
+  ],
+  "max_turns": 25,
+  "seconds": 272.91,
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "task": "T438",
+  "teams_per_template": 1,
+  "templates": {
+    "B": {
+      "artifact_mode": "none",
+      "difficulty": "jiusi",
+      "floors": {
+        "34": {
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 30000000,
+              "enemy_hp_left_pct": 1.327,
+              "falls_total": 0,
+              "fixed": -1,
+              "helper": 162,
+              "hits": 304,
+              "hp_audit": {},
+              "hp_lost": 21966288.0,
+              "instant_loss": false,
+              "line": "0",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  30000000.0
+                ]
+              ],
+              "party_hp0": 1887830,
+              "rand": -1,
+              "relem": 0,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 1,
+              "taken": {
+                "0": 55026.0,
+                "15": 16918.0,
+                "2": 6104.0,
+                "9": 13611.0
+              },
+              "taken_raw": {
+                "0": 55026.0,
+                "15": 16918.0,
+                "2": 6165.33333333333,
+                "9": 13930.5555555556
+              },
+              "team": [
+                118,
+                99,
+                102,
+                130
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "turns": 25,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 30000000,
+              "enemy_hp_left_pct": 1.354,
+              "falls_total": 0,
+              "fixed": -1,
+              "helper": 162,
+              "hits": 307,
+              "hp_audit": {},
+              "hp_lost": 24036363.0,
+              "instant_loss": false,
+              "line": "0",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  30000000.0
+                ]
+              ],
+              "party_hp0": 1781614,
+              "rand": -1,
+              "relem": 0,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "taken": {
+                "0": 37891.0,
+                "15": 15864.0,
+                "2": 8016.0,
+                "9": 22534.0
+              },
+              "taken_raw": {
+                "0": 37891.0,
+                "15": 15864.0,
+                "2": 8195.55555555555,
+                "9": 23658.4444444444
+              },
+              "team": [
+                118,
+                99,
+                102,
+                130
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "turns": 25,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 30000000,
+              "enemy_hp_left_pct": 1.346,
+              "falls_total": 0,
+              "fixed": -1,
+              "helper": 162,
+              "hits": 333,
+              "hp_audit": {},
+              "hp_lost": 19212163.0,
+              "instant_loss": false,
+              "line": "0",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  30000000.0
+                ]
+              ],
+              "party_hp0": 1862907,
+              "rand": -1,
+              "relem": 0,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 3,
+              "taken": {
+                "0": 48143.0,
+                "15": 19648.0,
+                "2": 11028.0,
+                "9": 7870.0
+              },
+              "taken_raw": {
+                "0": 48143.0,
+                "15": 19648.0,
+                "2": 11546.6666666667,
+                "9": 8064.0
+              },
+              "team": [
+                118,
+                99,
+                102,
+                130
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "turns": 25,
+              "won": false
+            }
+          ],
+          "gear": {
+            "bands": {
+              "60-69": 0,
+              "70-75": 12,
+              "80-81": 28,
+              "<60": 0
+            },
+            "grades": {
+              "不朽": 12,
+              "传说": 0,
+              "史诗及以下": 0,
+              "神话": 28
+            },
+            "myth_ratio": 0.7,
+            "qiyin": 20,
+            "req_max": 80,
+            "req_mean": 77.9,
+            "req_median": 80.0,
+            "req_min": 70,
+            "teams": 1,
+            "total_items": 40,
+            "true_seal": 0
+          },
+          "level": 80,
+          "summary": {
+            "deaths_mean": 0.0,
+            "falls_mean": 0.0,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 1.342,
+            "n": 3,
+            "timeouts": 3,
+            "turns_mean": 25.0,
+            "turns_won_mean": -1.0,
+            "win_rate": 0.0,
+            "wins": 0
+          }
+        }
+      },
+      "gear_summary": {
+        "34": {
+          "bands": {
+            "60-69": 0,
+            "70-75": 12,
+            "80-81": 28,
+            "<60": 0
+          },
+          "grades": {
+            "不朽": 12,
+            "传说": 0,
+            "史诗及以下": 0,
+            "神话": 28
+          },
+          "myth_ratio": 0.7,
+          "qiyin": 20,
+          "req_max": 80,
+          "req_mean": 77.9,
+          "req_median": 80.0,
+          "req_min": 70,
+          "teams": 1,
+          "total_items": 40,
+          "true_seal": 0
+        }
+      },
+      "label": "B_九死4强同级毕业装(含常规神话)",
+      "teams": [
+        {
+          "field": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "helper": 162,
+          "helper_name": "诛仙",
+          "helper_tier": "强者",
+          "names": [
+            "咕咕嘎嘎",
+            "小明",
+            "碧霄",
+            "重力贝斯"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "坦克",
+            "辅助"
+          ],
+          "shape": "A",
+          "tiers": [
+            "强者",
+            "强者",
+            "强者",
+            "强者"
+          ]
+        }
+      ],
+      "template": "B"
+    }
+  },
+  "version": 2
+}

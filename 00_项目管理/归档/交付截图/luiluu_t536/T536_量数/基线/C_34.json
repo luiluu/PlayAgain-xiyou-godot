@@ -1,0 +1,644 @@
+{
+  "artifact_cap_table": {
+    "crown_bonus_pct": 30.0,
+    "heartsteel_stage": 5.0,
+    "hubris_stage": 1.0
+  },
+  "artifact_mode": "none",
+  "base_seed": 20261123,
+  "basis": "D271",
+  "floors": [
+    34
+  ],
+  "force_diff": "",
+  "lines": [
+    "0"
+  ],
+  "max_turns": 25,
+  "seconds": 922.011,
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "task": "T438",
+  "teams_per_template": 3,
+  "templates": {
+    "C": {
+      "artifact_mode": "none",
+      "difficulty": "lianyu",
+      "floors": {
+        "34": {
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 36000000,
+              "enemy_hp_left_pct": 0.736,
+              "falls_total": 0,
+              "fixed": -1,
+              "helper": 59,
+              "hits": 318,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "0",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  36000000.0
+                ]
+              ],
+              "party_hp0": 1278889,
+              "rand": -1,
+              "relem": 0,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 1,
+              "taken": {
+                "0": 83840.0,
+                "15": 27523.0,
+                "2": 10972.0,
+                "9": 21531.0
+              },
+              "taken_raw": {
+                "0": 83840.0,
+                "15": 27523.0,
+                "2": 10972.0,
+                "9": 21531.0
+              },
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "turns": 25,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 36000000,
+              "enemy_hp_left_pct": 1.222,
+              "falls_total": 0,
+              "fixed": -1,
+              "helper": 59,
+              "hits": 262,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "0",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  36000000.0
+                ]
+              ],
+              "party_hp0": 1300985,
+              "rand": -1,
+              "relem": 0,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "taken": {
+                "0": 86381.0,
+                "15": 23439.0,
+                "2": 5180.0,
+                "9": 35220.0
+              },
+              "taken_raw": {
+                "0": 86381.0,
+                "15": 23439.0,
+                "2": 5289.41176470588,
+                "9": 35220.0
+              },
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "turns": 25,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 36000000,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 0,
+              "fixed": -1,
+              "helper": 59,
+              "hits": 186,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "0",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  36000000.0
+                ]
+              ],
+              "party_hp0": 1276061,
+              "rand": -1,
+              "relem": 0,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 3,
+              "taken": {
+                "0": 44702.0,
+                "15": 21770.0,
+                "2": 5836.0,
+                "9": 15034.0
+              },
+              "taken_raw": {
+                "0": 44702.0,
+                "15": 21770.0,
+                "2": 5836.0,
+                "9": 15034.0
+              },
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 18,
+              "won": true
+            },
+            {
+              "aborted": false,
+              "alien": [],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 36000000,
+              "enemy_hp_left_pct": 1.322,
+              "falls_total": 0,
+              "fixed": -1,
+              "helper": 151,
+              "hits": 303,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "0",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  36000000.0
+                ]
+              ],
+              "party_hp0": 1193620,
+              "rand": -1,
+              "relem": 0,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 1,
+              "taken": {
+                "0": 136831.0,
+                "15": 28785.0,
+                "2": 12164.0,
+                "9": 26919.0
+              },
+              "taken_raw": {
+                "0": 136831.0,
+                "15": 28785.0,
+                "2": 12428.0,
+                "9": 27803.0
+              },
+              "team": [
+                95,
+                163,
+                117,
+                130
+              ],
+              "team_idx": 1,
+              "timeout": true,
+              "turns": 25,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 36000000,
+              "enemy_hp_left_pct": 1.348,
+              "falls_total": 0,
+              "fixed": -1,
+              "helper": 151,
+              "hits": 330,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "0",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  36000000.0
+                ]
+              ],
+              "party_hp0": 1215491,
+              "rand": -1,
+              "relem": 0,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "taken": {
+                "0": 116756.0,
+                "15": 22706.0,
+                "2": 13204.0,
+                "9": 46637.0
+              },
+              "taken_raw": {
+                "0": 116756.0,
+                "15": 22706.0,
+                "2": 13534.0,
+                "9": 48192.5
+              },
+              "team": [
+                95,
+                163,
+                117,
+                130
+              ],
+              "team_idx": 1,
+              "timeout": true,
+              "turns": 25,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 36000000,
+              "enemy_hp_left_pct": 1.337,
+              "falls_total": 0,
+              "fixed": -1,
+              "helper": 151,
+              "hits": 320,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "0",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  36000000.0
+                ]
+              ],
+              "party_hp0": 1273727,
+              "rand": -1,
+              "relem": 0,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 3,
+              "taken": {
+                "0": 119121.0,
+                "15": 20752.0,
+                "2": 14528.0,
+                "9": 49656.0
+              },
+              "taken_raw": {
+                "0": 119121.0,
+                "15": 20752.0,
+                "2": 15018.0,
+                "9": 51272.5
+              },
+              "team": [
+                95,
+                163,
+                117,
+                130
+              ],
+              "team_idx": 1,
+              "timeout": true,
+              "turns": 25,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 36000000,
+              "enemy_hp_left_pct": 1.3,
+              "falls_total": 0,
+              "fixed": -1,
+              "helper": 106,
+              "hits": 305,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "0",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  36000000.0
+                ]
+              ],
+              "party_hp0": 1396480,
+              "rand": -1,
+              "relem": 0,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 1,
+              "taken": {
+                "0": 74643.0,
+                "15": 33779.0,
+                "2": 6400.0,
+                "9": 35100.0
+              },
+              "taken_raw": {
+                "0": 74643.0,
+                "15": 33779.0,
+                "2": 6753.0,
+                "9": 39993.5131578947
+              },
+              "team": [
+                163,
+                122,
+                131,
+                100
+              ],
+              "team_idx": 2,
+              "timeout": true,
+              "turns": 25,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 36000000,
+              "enemy_hp_left_pct": 1.305,
+              "falls_total": 0,
+              "fixed": -1,
+              "helper": 106,
+              "hits": 330,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "0",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  36000000.0
+                ]
+              ],
+              "party_hp0": 1304351,
+              "rand": -1,
+              "relem": 0,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "taken": {
+                "0": 109160.0,
+                "15": 26632.0,
+                "2": 6692.0,
+                "9": 23088.0
+              },
+              "taken_raw": {
+                "0": 109160.0,
+                "15": 26632.0,
+                "2": 7396.0,
+                "9": 26316.6184210526
+              },
+              "team": [
+                163,
+                122,
+                131,
+                100
+              ],
+              "team_idx": 2,
+              "timeout": true,
+              "turns": 25,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 36000000,
+              "enemy_hp_left_pct": 1.32,
+              "falls_total": 0,
+              "fixed": -1,
+              "helper": 106,
+              "hits": 280,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "0",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  36000000.0
+                ]
+              ],
+              "party_hp0": 1430015,
+              "rand": -1,
+              "relem": 0,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 3,
+              "taken": {
+                "0": 83271.0,
+                "15": 17305.0,
+                "2": 5064.0,
+                "9": 28456.0
+              },
+              "taken_raw": {
+                "0": 83271.0,
+                "15": 17305.0,
+                "2": 5684.0,
+                "9": 32517.2105263158
+              },
+              "team": [
+                163,
+                122,
+                131,
+                100
+              ],
+              "team_idx": 2,
+              "timeout": true,
+              "turns": 25,
+              "won": false
+            }
+          ],
+          "gear": {
+            "bands": {
+              "60-69": 0,
+              "70-75": 22,
+              "80-81": 98,
+              "<60": 0
+            },
+            "grades": {
+              "不朽": 22,
+              "传说": 0,
+              "史诗及以下": 0,
+              "神话": 98
+            },
+            "myth_ratio": 0.817,
+            "qiyin": 86,
+            "req_max": 80,
+            "req_mean": 78.5,
+            "req_median": 80.0,
+            "req_min": 70,
+            "teams": 3,
+            "total_items": 120,
+            "true_seal": 36
+          },
+          "level": 80,
+          "summary": {
+            "deaths_mean": 0.0,
+            "falls_mean": 0.0,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 1.236,
+            "n": 9,
+            "timeouts": 8,
+            "turns_mean": 24.2,
+            "turns_won_mean": 18.0,
+            "win_rate": 0.111,
+            "wins": 1
+          }
+        }
+      },
+      "gear_summary": {
+        "34": {
+          "bands": {
+            "60-69": 0,
+            "70-75": 22,
+            "80-81": 98,
+            "<60": 0
+          },
+          "grades": {
+            "不朽": 22,
+            "传说": 0,
+            "史诗及以下": 0,
+            "神话": 98
+          },
+          "myth_ratio": 0.817,
+          "qiyin": 86,
+          "req_max": 80,
+          "req_mean": 78.5,
+          "req_median": 80.0,
+          "req_min": 70,
+          "teams": 3,
+          "total_items": 120,
+          "true_seal": 36
+        }
+      },
+      "label": "C_炼狱2超2强同级毕业(养成80%)",
+      "teams": [
+        {
+          "field": [
+            95,
+            108,
+            131,
+            127
+          ],
+          "helper": 59,
+          "helper_name": "大羿",
+          "helper_tier": "强者",
+          "names": [
+            "三爷",
+            "白色恶魔",
+            "压力怪",
+            "我们的光"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "坦克",
+            "辅助"
+          ],
+          "shape": "A",
+          "tiers": [
+            "超强者",
+            "超强者",
+            "强者",
+            "强者"
+          ]
+        },
+        {
+          "field": [
+            95,
+            163,
+            117,
+            130
+          ],
+          "helper": 151,
+          "helper_name": "闪光剑姬",
+          "helper_tier": "强者",
+          "names": [
+            "三爷",
+            "拳一",
+            "绯红蔷薇",
+            "重力贝斯"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "辅助",
+            "辅助"
+          ],
+          "shape": "D",
+          "tiers": [
+            "超强者",
+            "超强者",
+            "强者",
+            "强者"
+          ]
+        },
+        {
+          "field": [
+            163,
+            122,
+            131,
+            100
+          ],
+          "helper": 106,
+          "helper_name": "椰羊",
+          "helper_tier": "强者",
+          "names": [
+            "拳一",
+            "黑白狂人·狂刀",
+            "压力怪",
+            "云霄"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "坦克",
+            "辅助"
+          ],
+          "shape": "A",
+          "tiers": [
+            "超强者",
+            "超强者",
+            "强者",
+            "强者"
+          ]
+        }
+      ],
+      "template": "C"
+    }
+  },
+  "version": 2
+}
