@@ -847,5 +847,5 @@ static func core_drops(logic) -> Array:
 			continue  # deadMembers
 		var rate := core_rate_for(s, str(e.data().get("note", "")))
 		if rate > 0.0 and logic.random.reward_for(logic.stable_id(e) + "|liuying").next_float("liuying_core", "0") < rate:
-			out.append({"kind": 1, "id": CORE_ITEM})
+			out.append({"kind": 1, "id": CORE_ITEM, "liuying_core": true})
 	return out
