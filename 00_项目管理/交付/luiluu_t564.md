@@ -11,8 +11,8 @@
 - 联动改写 **20 条**高危／固定值状态入 `skill_rework.states`（含 801 雷火充能 +200%→+20%、414 屠龙之吼承伤 −50%→−20%、381 不死蚩尤停用百倍血量反伤脚本、722～730 元素易伤 +50%/5回合→+10%/3回合、599/600/601/602/71/78/133/533）。
 - 3857 套装:黄金律法(5) 与 3892 光环:天尊长袍：清除原版仅在 UI 说明卡显示、战斗 `XDamage._yep_objects` 不读取的 `<Element Amplify>`，改为 `<passiveELUPxx:15%>` / `<passiveELUPxx:5%>`，使战斗结算与卡面一致真实生效。
 - 装备与 C 类登记清空：烧火棍 `weapon:1552` 按 `damage_ledger`（`equip.bonus_pct=10`）将伤害 +50% 压至 +10% 并同步卡面（保留 T549 噬魂卡面），移出 `PENDING_CLASS_A`；同步石中剑 `weapon:1044`、修补能量锤 `weapon:1390` 装备卡面。清空 `03_再刷重制_Godot/03_转换工具/天启篇漏项扫描_C类登记.json`（`skills={}`、`manual=[]`），`天启篇漏项扫描.py` 补齐 `ShareSkill` 追踪并将 5 空壳／2 测试套装／1 非运行期条目记入 `dropped`，`--strict` 不再靠登记放行。
-- 共用函数补齐：`03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_skills.gd` 的 `build()` 在天启篇（`XTianqi.active(XState.current)` 或 `_tq_always` 守卫）下按 `YEP_RECOMPUTE` 开关调 `parse_yep(note)` 重算 `r.yep`，`rec()` 缓存键同步带上 `YEP_RECOMPUTE`；全库清 7 招残留 `yep`（3857/3892 与旧卡漏清多属性的 7006/7007/7327/7472/7473），西游档零改动。
-- 专项与回归验证：新增 `03_再刷重制_Godot/01_Godot工程/tests/xiyou_t564_gear_passives.gd/.tscn`（91/91 通过，含 D271 五档基准队 × 3 种子实量、20 条联动状态与 7 招 `yep` 重算／回退／西游档零改动）；同步调整 `xiyou_t549_gear_skills.gd` `actor_only` 下限（2289/2289）与 `xiyou_tianqi_t570.gd` 异常计数下限（39/39）；`xiyou_multi_element`（675/675）、`xiyou_tianqi_elements`（60/60）、`xiyou_tianqi_shell_hide`（15/15）、`xiyou_text_batch23`（28/28）及云端选测 114 场景全通过。
+- 共用函数补齐：`03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_skills.gd` 的 `build()` 在天启篇（`XTianqi.active(XState.current)` 或 `_tq_always` 守卫）下按 `YEP_RECOMPUTE` 开关调 `parse_yep(note)` 重算 `r.yep`，`rec()` 缓存键同步带上 `YEP_RECOMPUTE`；全库语义变化共 7 招（3857/3892 与旧卡漏清多属性的 7006/7007/7327/7472/7473，其中 **7006/7007 角色 92 两招由火冰雷取最优改为只火焰，属有意削弱**）；另有 8 招（7057/9959/9962/9963/10007/10008/10622/10623）`multipleElements` 由 JSON 浮点数组重算为整型数组（10622/10623 的 `deck_physical` 由 `false` 变为 `true`，实测伤害不变），西游档零改动。
+- 专项与回归验证：新增 `03_再刷重制_Godot/01_Godot工程/tests/xiyou_t564_gear_passives.gd/.tscn`（91/91 通过，含 D271 五档基准队 × 3 种子实量、20 条联动状态与 7 招 `yep` 重算／回退／西游档零改动）；同步将 `xiyou_t549_gear_skills.gd` 两处计数写死相等（`actor_only` `==468`、共用敌 `==43`，2289/2289）及 `xiyou_tianqi_t570.gd` 异常计数写死相等（`==50`，39/39）；核查返修 6242/1352/10592/6990～6997/7510～7513 及状态 381 卡面文字（去开发用语、模式名与内部号，原版有效果的照原效果写，6242 去 `desc` 免与 `XTianqiGear.skill_view` 重复）；`xiyou_multi_element`（675/675）、`xiyou_tianqi_elements`（60/60）、`xiyou_tianqi_shell_hide`（15/15）、`xiyou_text_batch23`（28/28）及云端选测全通过。
 - 玩家可见：天启篇全部装备附带被动、光环与功能主动技能（含套装被动、雷火充能、屠龙之吼、不死蚩尤、石中剑、烧火棍等）已按天启篇数值标准平衡重制并同步技能／装备说明文字，原版西游档不受影响。
 
 ## 交接板
@@ -36,24 +36,25 @@
 
 | 函数／开关 | 调用方 N 处（附 grep 命令） | 逐处结论 |
 | --- | --- | --- |
-| `XTianqiSkills.build` | 实际调用方 1 处（`git grep -nE '[^[:alnum:]_]build[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_skills.gd'`；全工程同名 `build(` 粗数 16 处含 `XActorDamageHooks`/`XRaceBattle`/`XElementalKing`/`XCatDamageHooks`/`XFestRing`/`XTianqiGeneralBooks`/`XAlienWorkshop` 等无关类） | 调用方 1 处逐处结论：唯一调用点为同文件 `XTianqiSkills.rec`（`tianqi_skills.gd:247`）。`build()` 内新增 `if YEP_RECOMPUTE and (XTianqi.active(XState.current) or bool(base.get("_tq_always", false))):` 调用 `parse_yep(note)` 重算 `r.yep`（为空则 `r.erase("yep")`）。全库扫描 `skill_rework.json`（含全部 `tune.*`）对比 `Skills.json` 仅影响下表 7 招，其余所有技能 `base.yep == parse_yep(new_note)` 零变化。 |
+| `XTianqiSkills.build` | 实际调用方 1 处（`git grep -nE '[^[:alnum:]_]build[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_skills.gd'`；全工程同名 `build(` 粗数 16 处含 `XActorDamageHooks`/`XRaceBattle`/`XElementalKing`/`XCatDamageHooks`/`XFestRing`/`XTianqiGeneralBooks`/`XAlienWorkshop` 等无关类） | 调用方 1 处逐处结论：唯一调用点为同文件 `XTianqiSkills.rec`（`tianqi_skills.gd:247`）。`build()` 内新增 `if YEP_RECOMPUTE and (XTianqi.active(XState.current) or bool(base.get("_tq_always", false))):` 调用 `parse_yep(note)` 重算 `r.yep`（为空则 `r.erase("yep")`）。全库扫描 `skill_rework.json`（含全部 `tune.*`）对比 `Skills.json`：语义变化的共下表 7 招（其中 7006/7007 由火冰雷取最优改为只火焰，属有意削弱）；另有 8 招（7057/9959/9962/9963/10007/10008/10622/10623）因 JSON 浮点数组被 `parse_yep()` 重算为整型数组，`multipleElements` 元素由小数变整数（其中 10622/10623 使 `deck_physical` 由 `false` 变为 `true`，实测伤害不变）；其余技能 `yep` 无变化。 |
 | `XTianqiSkills.rec` | 实际调用方 4 处（`git grep -nE 'XTianqiSkills\.rec\(' -- '*.gd'` 2 处 + 同文件 `new_rec` 2 处；全工程同名 `rec(` 粗数 3448 处绝大多数为 `XDB.rec` 等其他类） | 调用方 4 处逐处结论：`xdb.gd:245`（普通技能改写）、`xdb.gd:276`（五条悟等表内兜底）、`tianqi_skills.gd:481` 与 `492`（表外新招 `new_rec`）。仅将 `_recs[id]` 缓存元组由 `[base, out]` 改为 `[base, YEP_RECOMPUTE, out]`（与 `rec_state` 一致），保证切换 `YEP_RECOMPUTE` 开关时即时失效不返回过期缓存；返回值结构与守卫条件 `cards_on() or base._tq_always` 不变，西游档直接返回 `base`。 |
 | `XTianqiSkills.YEP_RECOMPUTE` | 14 处（`git grep -n 'YEP_RECOMPUTE' -- '*.gd'`：`tianqi_skills.gd` 8 处 + `xiyou_t564_gear_passives.gd` 4 处 + `xiyou_tianqi_deck_phys_amp.gd` 2 处） | 调用方 14 处逐处结论：复用 T451 已有布尔开关（默认 `true`），原控制 `gear_view` 与 `rec_state` 重算 `yep`，现同步覆盖 `build()` 与 `rec()` 缓存键。设为 `false` 时 `rec()`/`build()`、`gear_view()`、`rec_state()` 统一回退到保留原记录 `yep`（`xiyou_t564_gear_passives` 与 `xiyou_tianqi_deck_phys_amp` 均已验证回退）。 |
 
-### `XTianqiSkills.build()` 重算 `r.yep` 全库影响面（共 7 招，改前 vs 改后）
+### `XTianqiSkills.build()` 重算 `r.yep` 全库影响面（语义变化 7 招＋浮点转整型 8 招）
 
-全库遍历 `skill_rework.json`（叠合全部启用的 `tune` 层）对比 `Skills.json`，`base.yep` 与 `parse_yep(new_note)` 存在差异的仅以下 7 招（其中 2 招在本单 298 招内，5 招为旧角色卡改写时已写 `note_remove: ["Multiple Elements", "Multi-Element Rule"]` 但因 `build()` 未重算 `yep` 而残留的 `multipleElements`）：
+全库遍历 `skill_rework.json`（叠合全部启用的 `tune` 层）对比 `Skills.json`，`base.yep` 与 `parse_yep(new_note)` 存在**语义变化**的共以下 7 招（其中 2 招在本单 298 招内，5 招为旧角色卡改写时已写 `note_remove: ["Multiple Elements", "Multi-Element Rule"]` 但因 `build()` 未重算 `yep` 而残留的 `multipleElements`）：
 
 | 技能号 | 技能名 | 所属范围 | 改前 `r.yep`（旧残留） | 改后 `r.yep` | 说明 |
 | --- | --- | --- | --- | --- | --- |
 | 3857 | 套装:黄金律法(5) | 本单 T564 | `elementAmplify: 1,2,4..9 = +0.50` | `{}`（移除） | 以前 `<Element Amplify>` 在技能上仅 `help_card.gd` 显示、不进 `XDamage.own_bonus` 战斗结算；本单清除该残留并改用 `<passiveELUPxx:15%>`（8系），战斗与卡面一致真实生效 +15% |
 | 3892 | 光环:天尊长袍 | 本单 T564 | `elementAmplify: 1..9 = +0.25` | `{}`（移除） | 同上，以前仅显示不进战斗；本单清除残留并改用 `<passiveELUPxx:5%>`（9系），战斗与卡面一致真实生效 +5% |
-| 7006 | 八重火恒 | 角色 92 旧卡 | `multipleElements: [2, 3, 5]` | `{}`（移除） | 旧卡已写 `note_remove: ["Multiple Elements", "Multi-Element Rule"]`、卡面「五段火焰伤害」，现落实单火焰（`damage.elementId=2`） |
-| 7007 | 「刹那一刀，万象无名」 | 角色 92 旧卡 | `multipleElements: [2, 3, 5]` | `{}`（移除） | 同上，落实旧卡 `note_remove` 意图，回归 `damage.elementId=2` |
+| 7006 | 八重火恒 | 角色 92 旧卡 | `multipleElements: [2, 3, 5]` | `{}`（移除） | 旧卡已写 `note_remove: ["Multiple Elements", "Multi-Element Rule"]`、卡面「五段火焰伤害」，现由火冰雷三属性取最优改为只火焰（`damage.elementId=2`），**属有意削弱** |
+| 7007 | 「刹那一刀，万象无名」 | 角色 92 旧卡 | `multipleElements: [2, 3, 5]` | `{}`（移除） | 同上，由火冰雷三属性取最优改为只火焰（`damage.elementId=2`），**属有意削弱** |
 | 7327 | 一与无限之约 | 角色 85 旧卡 | `multipleElements: [1..12]` | `{}`（移除） | 落实旧卡 `note_remove` 意图；`XDB.rec` 下游 `XTianqiElements.rec_skill` 照常改属为 12 混沌（`xiyou_tianqi_elements` 60/60 通过） |
 | 7472 | 豪龙火之术 | 角色 91 旧卡 | `multipleElements: [2]` | `{}`（移除） | 与 `damage.elementId=2` 等效，清理冗余多属性残留 |
 | 7473 | 水龙弹之术 | 角色 91 旧卡 | `multipleElements: [3]` | `{}`（移除） | 与 `damage.elementId=3` 等效，清理冗余多属性残留 |
 
+- **其余 8 招仅类型由小数变整数（非零变化）**：`7057`、`9959`、`9962`、`9963`、`10007`、`10008`、`10622`、`10623` 原 `Skills.json` 经 JSON 解析后 `multipleElements` 为浮点数组，经 `parse_yep()` 重算后元素类型变为整数；其中 `10622`（天火轰击）／`10623`（完全燃烧）因 `[1.0].has(1)`→`[1].has(1)` 使 `XDamage.deck_physical()` 由 `false` 变为 `true`，实测伤害不变。
 - **西游档零影响验证**：`xiyou_multi_element.tscn` 实跑 **675/675 通过**（含 `multi.7006.best` 等多属性与反弹全量对照），`xiyou_t564_gear_passives.tscn` 断言西游档下 3857 保留 `elementAmplify: 0.50`、7006 保留 3 元素 `multipleElements`、801/414/381/5941/4863/546/weapon:1552 均保持原样。
 
 ## 高危联动状态改前改后（20 条）
@@ -116,9 +117,9 @@
   - `python3 03_再刷重制_Godot/03_转换工具/测试天启篇数据校验.py`：200/200 通过
   - `python3 03_再刷重制_Godot/03_转换工具/天启篇装备招批3生成.py`：改写表已是最新（298 招＋20 状态＋3 装备）
   - `python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check`：退出码 0（99 个脚本，998 个函数都有）
-- **云端选测（`gh run watch 47182655555 --exit-status` 前台等完）**：
-  - 提交 `34837324f6`（`ci/luiluu/t564`，基准 `43a0caff193ab3f6ca29465d1cae4dd52c2902b9`），**114 个场景、5 片全部通过**（最长一片 9.8 分钟；其中 `xiyou_tianqi_fukong_k3.tscn` 并行偶发、单跑通过，算通过）。
-  - 运行页：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47182655555
+- **云端选测（`gh run watch` 前台等完）**：
+  - 返修前全影响面（`gh run watch 47182655555 --exit-status`）：提交 `34837324f6`（`ci/luiluu/t564`，基准 `43a0caff193ab3f6ca29465d1cae4dd52c2902b9`），**114 个场景、5 片全部通过**（最长一片 9.8 分钟；其中 `xiyou_tianqi_fukong_k3.tscn` 并行偶发、单跑通过，算通过）；运行页：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47182655555
+  - 本次返修（`gh run watch 47192897753 --exit-status`）：提交 `68c3f25e76`（`ci/luiluu/t564`，基准 `8b4af3e87d26e6a5c6f89c70af1baabda295ae28`），**13 个场景、1 片全部通过**（最长一片 6.5 分钟）；运行页：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47192897753
 
 ## 本分支提交
 
@@ -128,4 +129,6 @@
 - `c323ef5ca` 合并 main（2a937c476）进 luiluu/t564
 - `efc1454fa` T564：修复云端选测 3 项失败（文风「伤害」与全角冒号、TEST_RESULT/释放、T570 异常计数下限）
 - `34837324f` 合并 main（43a0caff1）进 luiluu/t564
-- （本交付单提交）T564：交付单 luiluu_t564.md 入仓
+- `8b4af3e87` T564：交付单 luiluu_t564.md 入仓
+- `68c3f25e7` T564 返修：卡面文字清理（P2 a～d、P3 e）与 t549/t570 计数断言写死相等
+- （本交付单提交）T564 返修：更新交付单 luiluu_t564.md（更正 yep 影响面说明、写明 7006/7007 有意削弱与返修云端选测结果）
