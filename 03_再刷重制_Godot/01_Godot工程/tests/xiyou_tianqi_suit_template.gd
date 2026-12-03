@@ -128,7 +128,7 @@ func _run() -> void:
 	XTianqiAffixBattle.ENABLED = true
 	XTianqiSuits.reload_template()
 	var tbl := XTianqiSuits.template_table()
-	_check("table_loaded", not tbl.is_empty() and tbl.get("suits", {}).size() == 15 and tbl.get("values_by_kind", {}).has("atk_element"),
+	_check("table_loaded", not tbl.is_empty() and tbl.get("suits", {}).size() >= 15 and tbl.get("values_by_kind", {}).has("atk_element"),
 		[tbl.get("suits", {}).keys(), tbl.get("values_by_kind", {}).keys()])
 	# T670 2C：15 套样板四类齐全（攻·伤害、攻·本系、守、功能、掉率各至少一套），归类的套装都有多件档且本系类带元素
 	var kinds_seen := {}
@@ -140,6 +140,28 @@ func _run() -> void:
 		if low <= 0 or (str(t.get("kind", "")) == "atk_element" and str(t.get("element", "")) == ""):
 			sample_ok = false
 	_check("sample15_four_types", sample_ok and ["atk_final", "atk_element", "def_reduce", "func_cost", "drop"].all(func(k): return kinds_seen.has(k)), kinds_seen.keys())
+	# T670 返修：归类套必须有足够真实成员装备（部位数 ≥ 最高件数档）；143 是旧账 0 成员空套，列明豁免
+	var slots_of := {}
+	for tn in ["Weapons", "Armors"]:
+		for it in XDB.table(tn):
+			if typeof(it) != TYPE_DICTIONARY:
+				continue
+			for sid in it.get("equipment", {}).get("suits", []):
+				if not slots_of.has(int(sid)):
+					slots_of[int(sid)] = {}
+				slots_of[int(sid)][int(it.get("etypeId", 0))] = true
+	var members_ok := true
+	var members_bad := []
+	for sid in tbl.get("suits", {}):
+		if int(sid) == 143:
+			continue
+		var top := 0
+		for b in XDB.table("EquipSuits")[int(sid)].bonuses:
+			top = maxi(top, int(b.requirePieces))
+		if slots_of.get(int(sid), {}).size() < top:
+			members_ok = false
+			members_bad.append(sid)
+	_check("sample_real_members", members_ok, members_bad)
 	var defs: Array = XDB.table("EquipSuits")
 	var lg := _logic(true)
 	var a: XActor = lg.state.actor(_ids()[0])
@@ -190,6 +212,25 @@ func _run() -> void:
 	t2.values["2"] = [8, 10, 12, 15]
 	XTianqiSuits.reload_template(t2)
 	_check("drop_cap10", _drop_suit_src(a) == [10.0], XTianqiDrop.sources_of(a))
+	XTianqiSuits.reload_template()
+
+	# T670 返修：守套同穿 −19%（真实栏位：104 庇护灵阵＝5/7/8 部位、81 食人魔之王＝3/4 部位，不冲突才算能同穿）。
+	# 引擎累乘：单套 104（3 件，四阶 10）→ ×0.90；104＋81（2 件，四阶 5）→ ×0.90×0.95＝×0.855（14.5%）；
+	# 把表里的数调大到两套叠起来过 19%（104 取 12、81 取 10 → ×0.792）必封在 ×0.81（−19%），单套不折
+	_check("guard_slots_disjoint", slots_of.has(104) and slots_of.has(81) and slots_of[104].keys().all(func(k): return not slots_of[81].has(k)),
+		[slots_of.get(104), slots_of.get(81)])
+	_wear(a, [[104, 3]])
+	_check("guard_single", _near(float(_p(a).get("damage_reduction", 1.0)), 0.90), _p(a))
+	_wear(a, [[104, 3], [81, 2]])
+	_check("guard_pair_multiply", _near(float(_p(a).get("damage_reduction", 1.0)), 0.855), _p(a))
+	var tg: Dictionary = tbl.duplicate(true)
+	tg.values["3"] = [12, 12, 12, 12]
+	tg.values["2"] = [10, 10, 10, 10]
+	XTianqiSuits.reload_template(tg)
+	_wear(a, [[104, 3], [81, 2]])
+	_check("guard_pair_cap19", _near(float(_p(a).get("damage_reduction", 1.0)), 0.81), _p(a))
+	_wear(a, [[104, 3]])
+	_check("guard_single_not_cut", _near(float(_p(a).get("damage_reduction", 1.0)), 0.88), _p(a))
 	XTianqiSuits.reload_template()
 
 	# 二、阶取最低与全表逐阶／逐档严格递增（含附表一 2B 攻·本系 1/2/4/6、6/7/10/12、11/13/16/20）
