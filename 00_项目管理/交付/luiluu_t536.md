@@ -1,7 +1,7 @@
 # 交付：luiluu/t536
 
 - 车道／工作者：T536 抗性矩阵＋拆旧封顶＋二次复量（cc，Opus 5.5＋medium，职级 P8）
-- 状态：进行中
+- 状态：可合并
 
 ## 变更记录草稿
 
@@ -57,8 +57,8 @@
 ## 验证
 
 - `选测.py main --list`：Godot 场景 1 个 `xiyou_t538_hp_audit`；非 Godot：guards、tools。
-- 工具回归：（待填）
-- 云端选测：（待填）
+- 工具回归：`工具回归.py` 全部通过（162 秒）
+- 云端选测：通过，`xiyou_t538_hp_audit` 1 个场景 1 片，https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47176884233（提交 315eed6ed）
 - `启封数值对账.py` 改后跑通（退出 0，③／② 不再含套装，新栏「套装攻类单独乘%」26／20）。
 
 ## 本分支提交
@@ -66,3 +66,4 @@
 - 395f7c30b 对账改套装攻类单独乘口径
 - f6ffa3329 / 2218c3a91 / a29e877f7 / a8e24a372 量数脚手架、队列与基线
 - ffd3fde9b 拍板卡
+- 315eed6ed 报告、四态实打、交付单
