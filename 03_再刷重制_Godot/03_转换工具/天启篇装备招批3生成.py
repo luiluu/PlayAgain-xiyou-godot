@@ -426,8 +426,7 @@ MANUAL_SKILLS: dict[int, dict] = {
     },
     6242: {
         'name': '究极嘤雄', 'kind': '被动',
-        'desc': ['效果：由天启篇茉蕾软绑定被动「嘤雄」接管'],
-        '_note': f'{TAG} 软绑定标记（运行期由 XTianqiGear.SOFT_PASSIVES 接管，技能行本身无数值标签）',
+        '_note': f'{TAG} 软绑定被动（运行期由 XTianqiGear.SOFT_PASSIVES 替换名称与卡面，不写全角 desc 以免 _APS 漏剥）',
     },
     7236: {
         'name': '星鹫赤羽·伤害转换·冰', 'kind': '被动',
@@ -447,8 +446,13 @@ MANUAL_SKILLS: dict[int, dict] = {
     },
     10592: {
         'name': '圣剑三绝', 'kind': '被动',
-        'desc': ['效果：麒麟啸风甲专属标记（无额外数值标签）'],
-        '_note': f'{TAG} 专甲标记技能（Skills.json 无数值标签）',
+        'desc': [
+            '效果：乾阳绝剑；至刚至阳，无物不摧，人剑追加 3 段伤害。',
+            '效果：坤阴绝剑；至柔至阴，可化万物，地剑追加 3 段伤害。',
+            '效果：乾坤灭；天乾地坤，万物灭，天剑追加 2 段伤害。',
+            '圣剑*绝；{142} 除魔值上限 +50',
+        ],
+        '_note': f'{TAG} 专甲被动（Skills.json 无数值标签，保留原 4 行效果说明并按 D294 展开角色名）',
     },
     10620: {
         'name': '装备:纯阳*破军', 'kind': '被动',
@@ -510,12 +514,12 @@ MARKER_DESCS: dict[int, str] = {
     1044: '效果：自然先知 2 件套效果说明（具体数值以套装表为准）',
     1047: '效果：秘典 2 件套效果说明（具体数值以套装表为准）',
     1048: '效果：英勇 2 件套效果说明（具体数值以套装表为准）',
-    1352: '效果：枪神一击联动标记（无额外数值标签）',
+    1352: '效果：枪神一击额外造成 3 段伤害',
     4537: '效果：蓝染套装 3 件套效果说明（具体数值以套装状态表为准）',
     4538: '效果：红魔套装 3 件套效果说明（具体数值以套装状态表为准）',
 }
-for _sid in range(6990, 6998):
-    MARKER_DESCS[_sid] = '效果：专属装备刻印标记（无额外数值标签）'
+# 6990～6997：真我之钥·无暇回归／花与鸟之矢附带饰名被动，原版无效果行与数值标签，不额外添加开发说明
+NO_DESC_MARKER_IDS = frozenset(range(6990, 6998))
 
 # 4540～4548 九系易伤被动（PushState722..730: 100% → 20%，并联动改写状态 722..730 易伤 +50%→+10% 3 回合）
 ELEM_VULN_SPECS = [
@@ -567,7 +571,6 @@ STATES_PATCH: dict[int, dict] = {
         'name': '反伤属性', 'state_kind': '常驻',
         'effects_remove': ['react'],
         'note_sub': [['(?s)<Custom React Effect>.*?</Custom React Effect>', '']],
-        'state_note': '天启篇已停用原版百倍血量反伤脚本',
         '_note': f'{TAG} 高危状态：3866 套装:不死蚩尤(6) 原 100×自身最大生命反伤脚本停用',
     },
     414: {
@@ -907,8 +910,13 @@ def build_passive_row(sid: int, sk: dict, sources: list[dict], skills_db: dict[i
         return {
             'name': name, 'kind': '被动',
             'note_remove': ['StartPushState\\d+'],
-            'desc': ['效果：天启篇停用 3550 烽舞按等级领悟'],
+            'desc': ['效果：此被动效果已停用'],
             '_note': f'{TAG}：由 XMagicWeapon.TIANQI_SKIP_LEARN_SKILL 接管停用，去 StartPushState 并补清 C 类扫描',
+        }
+    if sid in NO_DESC_MARKER_IDS:
+        return {
+            'name': name, 'kind': '被动',
+            '_note': f'{TAG}：原版无效果行与数值标签，不额外添加说明',
         }
     if sid in MARKER_DESCS:
         return {
