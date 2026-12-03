@@ -103,9 +103,11 @@ func _registry_shape() -> void:
 	_check("ledger_rows_valid", bad.is_empty(), bad)
 	_check("module_whitelist_empty_at_p1", (d.get("module_whitelist", []) as Array).is_empty())
 	# 期二：期一「豁免·期二到期」的七行全部改成已归池、各挂一个回退开关；套装确认阶段、万灵增元丹被动也是已归池；不再有期二到期的豁免
-	var p2_rows := ["qiyin", "orb_resonance", "race", "affix_skill", "skill_pass", "enemy_race_bonus", "self_rate", "suit_confirm", "pill_passives"]
+	# T677（3D，预算稿 v0.16 九.6＋D290）：race 行退出终伤池改为独立乘区 allowed（回退开关 XRaceBattle.TIANQI_3D）
+	var p2_rows := ["qiyin", "orb_resonance", "affix_skill", "skill_pass", "enemy_race_bonus", "self_rate", "suit_confirm", "pill_passives"]
 	var not_pooled := p2_rows.filter(func(k): return XTianqiLedger.row(k).get("status") != "pooled" or str(XTianqiLedger.row(k).get("switch", "")) == "")
 	_check("p2_rows_pooled", not_pooled.is_empty(), not_pooled)
+	_check("p2_race_3d_allowed", XTianqiLedger.row("race").get("status") == "allowed" and str(XTianqiLedger.row("race").get("switch", "")) == "POOL_RACE", XTianqiLedger.row("race"))
 	var left := (d.get("rows", []) as Array).filter(func(r): return str(r.get("status")) == "exempt" and int(r.get("expires", 0)) <= 2).map(func(r): return r.id)
 	_check("p2_no_exempt_left", left.is_empty(), left)
 	_check("p2_new_rows", ["qiyin_derived", "combat_rules"].all(func(k): return XTianqiLedger.row(k).get("status") == "allowed"))
@@ -679,7 +681,7 @@ func _p2_items() -> void:
 	var trace_orb: Array = base.moduleTrace.filter(func(t): return str(t.module) == "orb-sets")
 	_check("p2_orb_pooled", orb_on.ops[0].field == "finalAdd" and is_equal_approx(float(orb_on.ops[0].value), 0.3) and orb_off.ops[0].field == "finalMultiplier" \
 		and not trace_orb.is_empty() and trace_orb[0].ops[0].field == "finalAdd", [orb_on, trace_orb])
-	# 5. 种族祝福：出伤乘改 ＋q 进③；只对物理（魔族）的按伤害方式折（对口全额、混合一半、不对口 0）；爆伤、防御率照旧
+	# 5. 种族祝福：回退态（tianqi3d=false, pooled=true）仍走期二归池进③；T677 3D（tianqi3d=true）退出终伤池走独立乘区且单次 ≤+15%，总账守卫放行
 	var mk := func(race: int, mode: String, pooled: bool, extra := {}):
 		var f := {"race": race, "q": 0.2, "blood": true, "divine": false, "weapon": true, "hunter": true, "low": true, "counter": true, "pooled": pooled}
 		f.merge(extra, true)
@@ -703,6 +705,14 @@ func _p2_items() -> void:
 	_check("p2_race_counter_weapon", is_equal_approx(sum_add.call(mk.call(6, "physical", true), "finalAdd"), 0.3) and is_equal_approx(sum_add.call(mk.call(5, "physical", true), "finalAdd"), 0.2))
 	var god_m: Array = mk.call(0, "magical", true)
 	_check("p2_race_god", is_equal_approx(sum_add.call(god_m, "finalAdd"), 0.2) and is_equal_approx(sum_add.call(mk.call(0, "physical", true), "finalAdd"), 0.0), god_m)
+	# T677 3D：tianqi3d=true 时退出终伤池（finalAdd=0），魔/蛮/神/妖/灵均走独立乘区且单次 ≤1.15
+	var d3_ops: Array = mk.call(3, "physical", true, {"q": 0.15, "tianqi3d": true, "demonBase": 0.10, "demonBlood": 0.05})
+	var d3_phys: Array = d3_ops.filter(func(o): return o.field == "physicalDamageMultiplier")
+	var b3_ops: Array = mk.call(6, "physical", true, {"q": 0.15, "tianqi3d": true})
+	var b3_fin: Array = b3_ops.filter(func(o): return o.field == "finalMultiplier")
+	_check("p2_race_3d_standalone", is_equal_approx(sum_add.call(d3_ops, "finalAdd"), 0.0) and d3_phys.size() == 1 and is_equal_approx(float(d3_phys[0].value), 1.15) \
+		and is_equal_approx(sum_add.call(d3_ops, "criticalAdd"), 0.075) and is_equal_approx(sum_add.call(b3_ops, "finalAdd"), 0.0) \
+		and b3_fin.size() == 1 and is_equal_approx(float(b3_fin[0].value), 1.15) and XTianqiLedger.check("race", "finalMultiplier") == "", [d3_ops, b3_ops])
 	# 6. 原版套装状态「结果 ×k」（红魔套装 3 件 → 铁头娃II 713 ×2）：打敌人 ＋1 进③、确认阶段那一步对敌人不乘；治疗、打自己人照旧 ×2
 	var b := s.actor(int(s.battle_slots[1]))
 	b.change_level(40)

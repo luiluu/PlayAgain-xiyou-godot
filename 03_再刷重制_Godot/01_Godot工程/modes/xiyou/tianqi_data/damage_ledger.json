@@ -50,7 +50,7 @@
     "hrg_max_suits": 1
    },
    "race": {
-    "name": "种族",
+    "name": "种族（T677 3D 已退终伤池为独立乘区 ≤+15%；bonus_pct 仅留 TIANQI_3D 回退兼容）",
     "bonus_pct": 15
    },
    "enhance": {
@@ -360,10 +360,10 @@
     "physicalDamageMultiplier",
     "magicalDamageMultiplier"
    ],
-   "status": "pooled",
-   "pool": "③；魔族爆伤进④",
+   "status": "allowed",
+   "pool": "独立乘区（T677 3D / 九.6 退出终伤池，各族单次 ≤+15%）；魔族爆伤进④，妖／神无视防御记无视防御额度",
    "switch": "POOL_RACE",
-   "phase2": "＋q 进③（只对物理／魔法的按这一下的伤害方式折：对口全额、混合一半、不对口 0）；魔族爆伤照旧④"
+   "phase2": "原期二 ＋q 进③；T677（3D，预算稿 v0.16 九.6＋D290）退出终伤池为独立乘区（回退开关 XRaceBattle.TIANQI_3D，false 退回期二归池）"
   },
   {
    "id": "affix_skill",

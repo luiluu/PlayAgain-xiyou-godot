@@ -18,6 +18,20 @@ extends RefCounted
 ##   画面在 battle_scene.gd。旧道具合并与商店在 XItemMarks／XState.gain_item。
 ## 不移植：状态说明 R.status（冻结源里没有调用处）。
 
+## T677（3D，预算稿 v0.16 九.6＋D290；养成方案 v0.3）：天启篇种族祝福退出终伤池，各族独立乘区严格 ≤+15%，
+## 七阶强度改全整数 [3, 5, 6, 8, 10, 12, 15]%（蛮族最大生命照附表一保 ×1.20）。
+## 回退开关：false＝天启篇退回 3D 之前（原版 5～20% 阶表、魔血契与蛮反攻原式、按 POOL_RACE 归入终伤池③）。
+## 西游档（XTianqi.active 为假）恒不受影响。
+static var TIANQI_3D := true
+
+
+static func tianqi_3d_on(s: XState = null) -> bool:
+	if not TIANQI_3D:
+		return false
+	var st := s if s != null else XState.current
+	return st != null and XTianqi.active(st)
+
+
 static func config() -> Dictionary:
 	return XRace.config()
 
@@ -31,8 +45,28 @@ static func data_of(a) -> Dictionary:
 
 
 static func rate_of(a) -> float:
-	var d := data_of(a)
-	return float(config().rates[int(d.rank) - 1]) if not d.is_empty() and int(d.race) >= 0 else 0.0
+	var r := XRace.effective_rank(a)
+	if r <= 0:
+		return 0.0
+	return XRace.tianqi_rate_for_rank(r) if tianqi_3d_on() else XRace.raw_rate_for_rank(r)
+
+
+## 蛮族最大生命倍率：西游档与天启篇均沿用原版 5%～20%（满阶 ×1.20，预算稿 v0.16 附表一 3D 行＋附表四）
+static func hp_rate_of(a) -> float:
+	var r := XRace.effective_rank(a)
+	return XRace.raw_rate_for_rank(r) if r > 0 else 0.0
+
+
+## 天启篇 3D 魔族常驻物理独立乘区（1～7 阶：2/3/4/5/7/8/10%）
+static func demon_base_rate_of(a) -> float:
+	var r := XRace.effective_rank(a)
+	return XRace.tianqi_demon_base_for_rank(r) if r > 0 else 0.0
+
+
+## 天启篇 3D 魔族血契同乘区额外增伤（1～7 阶：1/2/2/3/3/4/5%，与常驻相加满阶 +15%）
+static func demon_blood_rate_of(a) -> float:
+	var r := XRace.effective_rank(a)
+	return XRace.tianqi_demon_blood_for_rank(r) if r > 0 else 0.0
 
 
 static func race_of(a) -> int:
@@ -57,7 +91,7 @@ static func param(a: XActor, i: int, v: float) -> float:
 	if r == 4 and i == 1:
 		v *= 1.0 + q
 	if r == 6 and i == 0:
-		v *= 1.0 + q
+		v *= 1.0 + hp_rate_of(a)
 	return js_round(v)
 
 
@@ -385,7 +419,7 @@ static func limit_loss(logic, t, loss: float) -> float:
 	if cap == null or not is_same(cap.root, hit.root):
 		return loss
 	var cap_rate := 0.75 - 2.0 * rate_of(t)
-	if absf(cap_rate - 0.45) < 1e-9:
+	if not tianqi_3d_on() and absf(cap_rate - 0.45) < 1e-9:
 		cap_rate = 0.5
 	var most := floorf(float(s.maxHp) * cap_rate)
 	var allowed := minf(loss, maxf(0.0, most - float(cap.spent)))
@@ -645,6 +679,10 @@ static func capture(item: Dictionary, a: XBattler, b: XBattler, options: Diction
 	var s = state(logic, a) if in_battle else null
 	out.race = int(d.race)
 	out.q = rate_of(a)
+	if tianqi_3d_on():
+		out.tianqi3d = true
+		out.demonBase = demon_base_rate_of(a)
+		out.demonBlood = demon_blood_rate_of(a)
 	out.divine = bool(r.divine) if r != null else (s == null or int(s.godTurn) != turn(logic))
 	out.blood = r != null and bool(r.blood)
 	out.weapon = weapon_matches(a, item)
@@ -660,9 +698,14 @@ static func capture(item: Dictionary, a: XBattler, b: XBattler, options: Diction
 static func _capture_power(item: Dictionary, a, b, options: Dictionary, p: Dictionary, d: Dictionary) -> Dictionary:
 	if not _is_skill(item):
 		return {"race": -1}
-	return {"race": int(d.race), "q": rate_of(a), "divine": not bool(p.godUsed),
+	var out := {"race": int(d.race), "q": rate_of(a), "divine": not bool(p.godUsed),
 		"blood": bool(options.get("racePowerBlood", false)) or power_blood(a, item, p), "weapon": weapon_matches(a, item),
 		"hunter": b != null, "low": b != null and b.hp / maxf(b.mhp, 1.0) <= 0.3, "counter": false}
+	if tianqi_3d_on():
+		out.tianqi3d = true
+		out.demonBase = demon_base_rate_of(a)
+		out.demonBlood = demon_blood_rate_of(a)
+	return out
 
 
 # ---- 战力预演（installCombatPowerRuntime 调的 R.resetPowerCycle／startPowerTurn／powerBlood／powerCost／powerAdjust／commitPowerRoot） ----
@@ -738,8 +781,9 @@ static func _op(field: String, value: float, operation := "mul") -> Dictionary:
 	return {"op": operation, "field": field, "value": value}
 
 
-## 天启篇伤害加成总账期二（XTianqiLedger.POOL_RACE，facts.race.pooled）：出伤的 ×(1＋x) 一律改成 ＋x 进③（finalAdd）；
-## 只对物理（魔族）／魔法（神族）生效的那几条按这一下的伤害方式折：对口 ＋x、混合 ＋x/2、不对口 0。治疗、防御率、固定减伤、爆伤照旧。
+## T677（3D，预算稿 v0.16 九.6＋D290）：facts.race.tianqi3d 为真时退出终伤池（忽略 pooled），
+## 各族出伤走独立乘区且单次严格 ≤+15%（神魔法 ×(1+q)、妖猎物 ×(1+q/2 或 q)、魔常驻+血契同乘区相加 ≤×(1+q)、灵匹配兵器 ×(1+q)、蛮反攻 ×(1+q)）；
+## 妖／神无视防御、魔爆伤照旧。回退（TIANQI_3D=false）且 facts.race.pooled 为真时回到期二归池（＋x 进③ finalAdd）。
 static func build(context: Dictionary, frame: Dictionary) -> Dictionary:
 	var f: Dictionary = context.facts.get("race", {})
 	var ops := []
@@ -748,7 +792,8 @@ static func build(context: Dictionary, frame: Dictionary) -> Dictionary:
 	var q := float(f.q)
 	var race := int(f.race)
 	var heal := int(context.item.get("damage", {}).get("type", 0)) in [3, 4]
-	var pooled := bool(f.get("pooled", false))
+	var t3d := bool(f.get("tianqi3d", false))
+	var pooled := bool(f.get("pooled", false)) and not t3d
 	var mode := str(frame.get("mode", "physical"))
 	if race == 0:
 		if heal:
@@ -760,10 +805,16 @@ static func build(context: Dictionary, frame: Dictionary) -> Dictionary:
 	if heal:
 		return {"ops": ops}
 	if race == 3:
-		ops.append(_pooled_op("physicalDamageMultiplier", q, pooled, mode, "physical"))
-		ops.append(_op("criticalAdd", q / 2.0, "add"))
-		if bool(f.blood):
-			ops.append(_pooled_op("physicalDamageMultiplier", q / 2.0, pooled, mode, "physical"))
+		if t3d:
+			var base_p := float(f.get("demonBase", q * 2.0 / 3.0))
+			var blood_p := float(f.get("demonBlood", maxf(0.0, q - base_p))) if bool(f.blood) else 0.0
+			ops.append(_op("physicalDamageMultiplier", 1.0 + base_p + blood_p))
+			ops.append(_op("criticalAdd", q / 2.0, "add"))
+		else:
+			ops.append(_pooled_op("physicalDamageMultiplier", q, pooled, mode, "physical"))
+			ops.append(_op("criticalAdd", q / 2.0, "add"))
+			if bool(f.blood):
+				ops.append(_pooled_op("physicalDamageMultiplier", q / 2.0, pooled, mode, "physical"))
 	if race == 5 and bool(f.weapon):
 		ops.append(_pooled_op("finalMultiplier", q, pooled))
 	if race == 1 and bool(f.hunter):
@@ -772,7 +823,7 @@ static func build(context: Dictionary, frame: Dictionary) -> Dictionary:
 		ops.append(_op("flatMitigationRate", 1.0 - q))
 		ops.append(_pooled_op("finalMultiplier", q if bool(f.low) else q / 2.0, pooled))
 	if race == 6 and bool(f.counter):
-		ops.append(_pooled_op("finalMultiplier", 1.5 * q, pooled))
+		ops.append(_pooled_op("finalMultiplier", q if t3d else 1.5 * q, pooled))
 	return {"ops": ops}
 
 
