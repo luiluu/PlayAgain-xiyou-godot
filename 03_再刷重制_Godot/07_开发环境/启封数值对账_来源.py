@@ -129,6 +129,7 @@ TRACE = [
     ('伤害 ③加成池', '种族祝福 ＋q（race-blessings 钩子）', 'core/damage.gd', 'facts.race.pooled = true', '种族（新发现）'),
     ('伤害 ③加成池', '对某族敌人 <EnemyRaceBo>', 'core/damage.gd', 'static func _race_factors', '被动心法'),
     ('伤害 ③加成池', '原版套装状态确认阶段 ×k → ＋(k−1)', 'core/tianqi_ledger.gd', 'static func suit_confirm_add', '套装'),
+    ('伤害 池外', '模板套装攻类（攻·伤害／攻·本系）单独乘、同区相加（T529，damage.gd 调）', 'core/tianqi_suits.gd', 'static func attack_mult', '套装'),
     ('伤害 ③加成池', '状态确认阶段 ×k 归池（POOL_LIVE，七印条件增伤等）', 'core/tianqi_ledger.gd', 'static func live_confirm_add', '临时增益光环'),
     ('伤害 ③加成池', '九线封顶（秘籍格每本 8%、其余九线 ①15 ②30 ③35）', 'core/tianqi_ledger.gd', 'static func apply_nine_cap', '技能书秘籍'),
     ('伤害 ④暴击', '暴击底 1.5＋critical_multiplier_bonus＋critHarmRi', 'core/damage.gd', 'static func critical_multiplier_bonus', '被动心法'),

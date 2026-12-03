@@ -1290,14 +1290,16 @@ def sec_cross(D, pool, sig_pool, tier_of):
     tv = D.st['values']
     tvk = D.st.get('values_by_kind', {})
     kmap = {'final_damage': '③伤害加成%', 'element_damage': '②元素伤%(单系)', 'mhp': '生命%', 'damage_reduction': '承伤%'}
+    # T536 返修（小A 核 P3-1）：攻类几种（攻·伤害 全招、攻·本系 本系招）写同一栏，先收齐再按单套档取最大的一种报，
+    # 其余几种写进说明，不靠 suit_template.json 键序让后写的覆盖前写的
+    standalone = []
     for k, kd in D.st['kinds'].items():
         rows = tvk.get(k, tv)
         top_k = max(v[-1] for v in rows.values())
         two_k = rows['2'][-1]
         if kd.get('standalone'):
             note = '本系招才乘' if kd.get('needs_element') else '全招'
-            put('套装模板（单套 5 件·四阶）', '套装攻类单独乘%', top_k, two_k, kd['name'], f"suit_template.json values_by_kind／values（{note}；单独乘区，不进池）")
-            put('套装模板（两套同穿 5＋2·四阶）', '套装攻类单独乘%', top_k + two_k, top_k, kd['name'], 'XTianqiSuits.attack_mult：同一乘区相加、不逐套相乘')
+            standalone.append((top_k, two_k, kd['name'], note))
             continue
         attr = kmap.get(kd.get('affix'))
         if attr:
@@ -1305,6 +1307,16 @@ def sec_cross(D, pool, sig_pool, tier_of):
             v2 = -((1.0 - (1.0 - top_k / 100.0) * (1.0 - two_k / 100.0)) * 100.0) if attr == '承伤%' else top_k + two_k
             put('套装模板（单套 5 件·四阶）', attr, v1, two_k, kd['name'], f"suit_template.json（已归类 {len(D.st.get('suits', {}))} 套）")
             put('套装模板（两套同穿 5＋2·四阶）', attr, round(v2, 2), v1, kd['name'], 'XTianqiSuits.CAP=2；两套5+2可达合计（5+5无重叠栏位更高）')
+
+    if standalone:
+        standalone.sort(key=lambda r: (r[0], r[1]), reverse=True)
+        top_k, two_k, name, note = standalone[0]
+        others = '；'.join(f"{n}（{nt}）{t}／{t + w}" for t, w, n, nt in standalone[1:])
+        tail = f"；另有 {others}（单套／5＋2）" if others else ''
+        put('套装模板（单套 5 件·四阶）', '套装攻类单独乘%', top_k, two_k, f"{name}（{note}）",
+            f"suit_template.json values_by_kind／values（单独乘区，不进池；攻类取单套档最大的一种{tail}）")
+        put('套装模板（两套同穿 5＋2·四阶）', '套装攻类单独乘%', top_k + two_k, top_k, f"{name}（{note}）",
+            f"XTianqiSuits.attack_mult：同一乘区相加、不逐套相乘{tail}")
 
     # 5. 宝珠（口径 4：属性% 按九线 param_cap +30% 封顶后算，未封理论值注明）
     caps = D.ledger['nine_caps']
