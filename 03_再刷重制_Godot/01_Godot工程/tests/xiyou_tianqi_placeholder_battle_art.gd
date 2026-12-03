@@ -115,6 +115,8 @@ func _capture_battle_poses(shot_dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(shot_dir)
 	var shots := {"walk": "01_idle", "damage": "02_damage", "skill": "03_skill", "victory": "04_victory", "dead": "05_dead"}
 	for action in shots:
+		if action != "walk" and battle.cmd_win != null:
+			battle.cmd_win.hide()
 		for sprite in sprites:
 			sprite.set_motion(action)
 			sprite._frame = 1
@@ -126,6 +128,8 @@ func _capture_battle_poses(shot_dir: String) -> void:
 				and is_equal_approx(sprite.body_scale, 99.0 / 104.0)
 				and sprite.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST
 				and body.texture_filter != CanvasItem.TEXTURE_FILTER_LINEAR)
+		# 先退出上一张的绘制信号回调，再等下一次实际绘制。
+		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		var file := shot_dir.path_join(shots[action] + ".png")
 		check("shot." + action, get_viewport().get_texture().get_image().save_png(file) == OK)
