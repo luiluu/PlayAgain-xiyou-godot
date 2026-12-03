@@ -83,7 +83,6 @@ PENDING_CLASS_A: list[tuple[str, str, str, str]] = [
     ("skills", "4701", r"^AgainUseAll$", "食人魔·血脉（Boss血脉未停用）：AgainUseAll 已被 tianqi_skills.gd again_sources() 拦截不生效"),
     ("skills", "4706", r"^(?:passivePBST[35]|passiveHarmRe\d+)$", "天尊·血脉（Boss血脉未停用）：无%固定双防+100/减伤+500，待核是否清理"),
     ("skills", "4707", r"^passivePBST[67]$", "圣兽·血脉（Boss血脉未停用）：无%固定敏幸+100，待核是否清理"),
-    ("gear", "weapon:1552", r"^passiveHarmRi$", "烧火棍终伤 +50%：T549 R1 只为改卡面（噬魂）进 gear 表，装备本体数值不在 T549 范围，同其他未改装备待装备数值线"),
 ]
 
 
@@ -891,8 +890,13 @@ GEAR_WEAPON_UNLEASH_OK_RE = re.compile(r"^\s+\d+\s*[%％]\s*:\s*(\d+)\s*$")
 GEAR_WEAPON_UNLEASH_RATE_RE = re.compile(r"^\s*:\s*[+-]?\d+(?:\.\d+)?\s*[%％]\s*$")
 GEAR_MW_LEARN_RE = re.compile(r"<\s*Magic\s+Weapon\s+Learn\s+Skill\b([^>]*)>", re.I)
 GEAR_MW_LEARN_OK_RE = re.compile(r"^\s+(\d+)\s*:\s*\S")
+GEAR_NON_RUNTIME_LEARN_RE = re.compile(r"<\s*learningSkill\d+\s*:\s*\d+\s*>", re.I)
 GEAR_UNKNOWN_LEARN_RE = re.compile(r"<\s*(?:learningSkill\w*|LearnSkill\w*|AddSkill\w*)\b(?:\s*:\s*([^>]*))?>", re.I)
 GEAR_REQ_ACTORS_RE = re.compile(r"<\s*req_actors\s*:\s*([^>]*)>", re.I)
+SHARE_SKILL_RE = re.compile(r"<\s*ShareSkill\s*:\s*(\d+)\s*>", re.I)
+# T564：永久非改写项（空壳无效果／测试套装固定 100 伤害测试招），在 C 类显式记入 dropped、不再靠登记放行
+CLASS_C_EMPTY_SHELL_IDS = frozenset({1982, 3676, 6289, 7434, 7435})
+CLASS_C_TEST_SUIT_IDS = frozenset({1926, 1936})
 
 
 def _apply_gear_spec(row: dict, sp: dict | None) -> tuple[list[dict], str]:
@@ -1070,6 +1074,18 @@ def scan_class_c(
                     })
 
             for ch, raw, reason in eff_manual:
+                if ch == "unknown_learn_tag" and GEAR_NON_RUNTIME_LEARN_RE.fullmatch(raw):
+                    m_ls = re.search(r":\s*(\d+)", raw)
+                    ls_sid = int(m_ls.group(1)) if m_ls else 0
+                    dropped.append({
+                        "gear": gkey,
+                        "gear_name": gname,
+                        "channel": ch,
+                        "raw": raw,
+                        "reason": "non_runtime_learning_skill_tag",
+                        "skill": _summarize_skill(ls_sid, skills, states, reworked_states) if ls_sid in skills else {"id": ls_sid, "name": ""},
+                    })
+                    continue
                 manual.append({
                     "gear": gkey,
                     "gear_name": gname,
@@ -1115,26 +1131,45 @@ def scan_class_c(
                     continue
                 by_skill[sid].append({"gear": f"suit:{suit_id}", "gear_name": sname, "channel": "suit_skill", "raw": raw})
 
-    # T549：装备招带 <ChangeTo[号]: 条件> 的（红牌 3651 两成变黄牌 3652／蓝牌 3653），变出来的招同样要改写，沿链追。
-    # 起点是全部有效授予的技能（含已改写的来源招，T549 R1 P2-1：原来只从未改写的追，红牌已改写时黄牌漏改也扫不出）；
-    # 每个目标是否已改写单独判
+    # T549／T564：沿 <ChangeTo[号]> 与 <ShareSkill:号> 追变招／光环目标技能。
+    # 起点是全部有效授予的技能（含已改写的来源招）；每个目标是否已改写单独判
     queue = sorted(granted | set(by_skill))
     seen_ct = set(queue)
     while queue:
         src = queue.pop()
-        for m in CHANGE_TO_RE.finditer(str(skills.get(src, {}).get("note", ""))):
-            tid = int(m.group(1))
-            if tid not in reworked_skills and not any(x["channel"] == "change_to" and x["gear"] == f"skill:{src}" for x in by_skill.get(tid, [])):
-                by_skill[tid].append({"gear": f"skill:{src}", "gear_name": str(skills.get(src, {}).get("name", "")),
-                                      "channel": "change_to", "raw": m.group(0)})
-            if tid not in seen_ct:
-                seen_ct.add(tid)
-                queue.append(tid)
+        src_note = str(skills.get(src, {}).get("note", ""))
+        src_name = str(skills.get(src, {}).get("name", ""))
+        for ch_name, pat in (("change_to", CHANGE_TO_RE), ("share_skill", SHARE_SKILL_RE)):
+            for m in pat.finditer(src_note):
+                tid = int(m.group(1))
+                if tid not in reworked_skills and not any(x["channel"] == ch_name and x["gear"] == f"skill:{src}" for x in by_skill.get(tid, [])):
+                    by_skill[tid].append({"gear": f"skill:{src}", "gear_name": src_name,
+                                          "channel": ch_name, "raw": m.group(0)})
+                if tid not in seen_ct:
+                    seen_ct.add(tid)
+                    queue.append(tid)
 
+    # T564：永久非改写项（真无伤害无效果无标签的空壳、xx套装固定 100 测试招）显式记进 dropped，不靠登记放行
     items: list[dict] = []
     for sid in sorted(by_skill):
         sk_info = _summarize_skill(sid, skills, states, reworked_states)
         sources = sorted(by_skill[sid], key=lambda x: (x["gear"], x["channel"]))
+        sk_row = skills.get(sid, {})
+        if (
+            sid in CLASS_C_EMPTY_SHELL_IDS
+            and not sk_info["damage_formula"]
+            and not sk_info["combat_tags"]
+            and not sk_info["states"]
+            and not sk_row.get("effects")
+            and not str(sk_row.get("note", "")).strip()
+        ):
+            for s in sources:
+                dropped.append({**s, "reason": "empty_shell_skill", "skill": sk_info})
+            continue
+        if sid in CLASS_C_TEST_SUIT_IDS and all(s["channel"] == "suit_skill" and s["gear_name"] == "xx套装" for s in sources):
+            for s in sources:
+                dropped.append({**s, "reason": "test_suit_fixed_100", "skill": sk_info})
+            continue
         items.append({
             **sk_info,
             "sources": sources,

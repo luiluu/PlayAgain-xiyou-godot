@@ -46,7 +46,7 @@ static var _actor_trait_cache: Dictionary = {}  # int 角色号 → [原 data �
 ## T411：天启篇状态命中追加伤害（hit_extra_pct，徐凤年剑一～剑八）与角色本体 traits_remove 开关；false＝回退
 static var HIT_EXTRA_ON := true
 static var ACTOR_TRAITS_STRIP := true
-## T451：gear_view 与 rec_state 按改写后 note 重算 yep（清 60 件专武/防具＋36 个状态残留原版 elementAmplify）；false＝回退
+## T451/T564：gear_view、rec_state 与 build（仅天启篇）按改写后 note 重算 yep（清 60 件专武/防具＋36 个状态残留原版 elementAmplify，以及技能改写后 3857/3892 与 7006/7007/7327/7472/7473 残留 yep）；false＝回退
 static var YEP_RECOMPUTE := true
 ## T451（T449 核 P2-1）：修通 skill_rework.json 6 装备（armor:4995/4519、weapon:2023/1698~1700）＋2 状态（state:173/2733）的 note_add passiveELUP 读取；false＝回退
 static var PASSIVE_ELUP_EXT := true
@@ -242,10 +242,10 @@ static func rec(id: int, base: Dictionary) -> Dictionary:
 	if foe_view and actor_only(id):
 		return base  # T549 R1 P1-1：装备招改写只给我方装备来源，敌方共用招（捕猎冲锋、炎鬼等 42 个敌人）照原记录
 	var hit = _recs.get(id)
-	if hit is Array and is_same(hit[0], base):
-		return hit[1]
+	if hit is Array and is_same(hit[0], base) and bool(hit[1]) == YEP_RECOMPUTE:
+		return hit[2]
 	var out := build(id, base)
-	_recs[id] = [base, out]
+	_recs[id] = [base, YEP_RECOMPUTE, out]
 	return out
 
 
@@ -276,6 +276,12 @@ static func build(id: int, base: Dictionary) -> Dictionary:
 	note = _rewrite_desc(note, sp)
 	r.note = note
 	r.meta = parse_meta(note)
+	if YEP_RECOMPUTE and (XTianqi.active(XState.current) or bool(base.get("_tq_always", false))):
+		var ny := parse_yep(note)
+		if ny.is_empty():
+			r.erase("yep")
+		else:
+			r.yep = ny
 	if sp.has("damage") or sp.has("heal"):
 		var dmg: Dictionary = r.get("damage", {}).duplicate(true)
 		dmg.formula = "XTianqiSkills.formula(a,b,%d)" % id

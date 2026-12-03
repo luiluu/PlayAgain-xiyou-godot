@@ -317,7 +317,8 @@ func _test_foe() -> void:
 	var s: XState = h._make_tianqi([3, 1, 2, 4], 25)
 	XState.current = s
 	var ids := _actor_only_ids()
-	check("t549.foe.actor_only_count", ids.size() == 170, ids.size())
+	# T549 原 170 招；T564 批 3 补齐 298 招 actor_only 后合计 468 招
+	check("t549.foe.actor_only_count", ids.size() == 468, ids.size())
 	var pairs := []  # [敌人号, 技能号]
 	var enemies := {}
 	var et: Array = XDB.table("Enemies")
@@ -329,7 +330,8 @@ func _test_foe() -> void:
 			if int(act.skillId) in ids:
 				pairs.append([i, int(act.skillId)])
 				enemies[i] = true
-	check("t549.foe.enemy_refs_42", enemies.size() == 42, enemies.size())
+	# T549 原 42 敌；T564 546 PUA 新增 1 敌共用，合计 43 敌，逐条核对 foe_skill 保持原记录
+	check("t549.foe.enemy_refs_42", enemies.size() == 43, enemies.size())
 	var foe := {}
 	var mine := {}
 	for p in pairs:
