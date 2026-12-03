@@ -438,7 +438,7 @@ static func battle_rules(logic) -> Array:
 			var h := float(g.get("hp", 0.0))
 			if a + d + h > 0.0 and not book:
 				o["tone"] = "buff"
-				o["detail_extra"] = "红攻 +%s · 蓝防 +%s · 绿命 +%s" % [XTianqiBattleRules.pct(a), XTianqiBattleRules.pct(d), XTianqiBattleRules.pct(h)]
+				o["detail_extra"] = "红攻 +%s · 受到伤害 −%s · 绿命 +%s" % [XTianqiBattleRules.pct(a), XTianqiBattleRules.pct(d), XTianqiBattleRules.pct(h)]
 		"sacrifice":
 			var up := XTianqiBattleRules.pct(float(param("sacrifice").get("dmg_up", 0.1)))
 			match str(f.get("side_bonus", "")):

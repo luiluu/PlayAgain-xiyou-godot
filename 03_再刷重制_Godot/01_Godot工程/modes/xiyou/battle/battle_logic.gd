@@ -4239,6 +4239,8 @@ func grant(r: Dictionary) -> Array:
 		gain_drops(r.drops)
 	else:
 		gain_drops((r.drops as Array).filter(func(d): return d.get("generic", false) or d.get("elem_king", false) or d.get("jinran", false)))  # 天启篇通用掉落、西游档元素之王的赐福、启封法宝浸染异源不是哪只怪倒下时发的，锁着也要发
+		if not XTianqi.active(state):
+			gain_drops((r.drops as Array).filter(func(d): return d.get("mira_abyss", false) or d.get("liuying_core", false)))  # T683 西游档：黑龙进阶石／萨姆残核属胜利结算附加掉落，drop_lock 时照发（不动天启篇）
 	XElementalKing.commit(self, r)  # T622 西游档：元素之王的赐福 888 只保底计数写进存档（本场掉了就重算）
 	XTianqiJinran.commit_battle(self, r)  # T602 启封法宝浸染（J4）：仅胜利结算提交 1～30 层守层者（含替身）首胜去重
 	XAlienBattle.grant(self)  # 异化 gainDropItems 包装：异化敌人倒下就发奖励装备
