@@ -32,11 +32,11 @@
 
 | 函数／开关 | 调用方 N 处（附 grep 命令） | 逐处结论 |
 | --- | --- | --- |
-| `XState.gain_item`（`-> void` 改 `-> int`） | 生产 103 处、测试 349 处（`git grep -n "gain_item(" -- '*.gd'`，按有没有 `/tests/` 分） | 入包逻辑一行没改，只加了 `return`；用返回值的只有 `mv_event_core.gd` 的 126 一处（天启篇分支）。其余 102 处照旧忽略返回值，GDScript 允许。没有子类覆写 `gain_item`（`git grep -n "func gain_item"` 只有 1 处）。语法检查 1326 个 .gd 0 问题 |
+| `XState.gain_item`（`-> void` 改 `-> int`） | 生产 103 处、测试 349 处（自检粗数 446 处）（`git grep -n "gain_item(" -- '*.gd'`，按有没有 `/tests/` 分） | 入包逻辑一行没改，只加了 `return`；用返回值的只有 `mv_event_core.gd` 的 126 一处（天启篇分支）。其余 102 处照旧忽略返回值，GDScript 允许。没有子类覆写 `gain_item`（`git grep -n "func gain_item"` 只有 1 处）。语法检查 1326 个 .gd 0 问题 |
 | `XState.item_gain_blocked`（新） | 4 处：`gain_item`、`battle_logic._tianqi_gainable`、`treasure_map._dig`、专项 | 与原 `gain_item` 里三道挡的条件、顺序一样，只是挪进函数；`XTianqiPetHide.blocks_item` 照旧读 `XState.current`（原样，没改） |
 | `XBattleLogic.drops_of` | 9 处（`git grep -nE '[^[:alnum:]_]drops_of[[:space:]]*\(' -- '*.gd'`；生产 2 处：`rewards()`、`resolve_collapse`） | 西游档 `_tianqi_gainable` 原样返回。天启篇只拿掉 kind 1 被挡物品；`resolve_collapse` 若只掉被挡物品，候选为空就不上 `drop_lock`——那本来就没发东西，和结算一致 |
-| `XBattleLogic.rewards` | 末尾加一道 `_tianqi_gainable` | 同上，西游档不动；米拉、流萤、元素之王、天启篇通用掉落的附加项在天启篇也走一遍滤网 |
-| 事件 126（`mv_event_core.gd`） | 所有地图／公共事件的「增减物品」 | 西游档、以及天启篇的减少物品都走原 `else` 分支，照指令数弹；只有天启篇增加物品改按实际数 |
+| `XBattleLogic.rewards` | 末尾加一道 `_tianqi_gainable`；自检粗数 73 处（同名 rewards 别的类也算），本类生产调用在 `battle_scene` 胜利结算 | 同上，西游档不动；米拉、流萤、元素之王、天启篇通用掉落的附加项在天启篇也走一遍滤网 |
+| 事件 126（`mv_event_core.gd` 的 `_execute`，自检粗数 9 处） | 所有地图／公共事件的「增减物品」 | 西游档、以及天启篇的减少物品都走原 `else` 分支，照指令数弹；只有天启篇增加物品改按实际数 |
 | `XTreasureMap._dig` | 3 处（`run` 内部、专项） | 西游档候选不变（专项 `xy_dig_v*` 100 个预掷值逐个对照原候选）；天启篇候选少了，`v % size` 选到的物品会和原来不同（只在天启篇） |
 
 ## 验证
@@ -44,7 +44,7 @@
 - 专项 `xiyou_tianqi_t688`：本机前台 `--headless --audio-driver Dummy`，233/233 通过。
 - 反向验证（`07_开发环境/反向验证.py`）：「掉落不滤」「事件弹窗照指令数」「挖宝不滤」「返回值恒为请求数」4 处改坏，专项都报失败（4/4 咬住）。
 - 语法检查：`语法检查.py` 1326 个 .gd，0 个问题。
-- 云端选测：提交 `bcd793d19`（`ci/luiluu/t688`，基准 `43a0caff19`），830 个场景、16 片全部通过，最长一片 19.3 分钟，run `47182461432`。推产物时提示总装正在合并 T683、本树 generated 是快速补齐克隆的，可能用着合并前的产物；T683 没改转换器和切片，我判断不影响，没补跑。
+- 云端选测：提交 `bcd793d19`（`ci/luiluu/t688`，基准 `43a0caff19`），830 个场景、16 片全部通过，最长一片 19.3 分钟，运行页 https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47182461432 。推产物时提示总装正在合并 T683、本树 generated 是快速补齐克隆的，可能用着合并前的产物；T683 没改转换器和切片，我判断不影响，没补跑。
 - 截图：无（没有界面改动，改的是列表内容；交付单不列截图）。
 
 ## 交接板
