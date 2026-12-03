@@ -136,6 +136,8 @@ func _guardian_troop_for(floor_no: int, prefer_stand_in := false) -> int:
 
 func _run() -> void:
 	XMessageBox.auto = true
+	var prev_unlock := XTestMode.unlock_override
+	XTestMode.unlock_override = "user://test_tianqi_jinran_material_no_unlock"
 	var prev_enabled := J.ENABLED
 	var prev_override := J.material_override
 	var prev_tape := J.drop_roll_tape.duplicate()
@@ -332,6 +334,7 @@ func _run() -> void:
 
 	# ---- 5. 验收 5（挂机和手打一样，且不被屏蔽掉落／挂机自动卖影响）----
 	var s_man := _tianqi_state()
+	s_man.orb_seed = 602001  # 固定存档种子，消除 80 场 4.2% 随机零命中的偶发抖动
 	s_man.map_id = m25
 	var s_hu := _reload(_save_copy(s_man))  # 同一存档种子，真实比对挂机与手打
 	s_hu.hang_up_active = true
@@ -549,6 +552,7 @@ func _run() -> void:
 		[off_ok, xy.item_count(mid), xy_tr])
 
 	# 还原静态状态
+	XTestMode.unlock_override = prev_unlock
 	J.ENABLED = prev_enabled
 	J.material_override = prev_override
 	J.drop_roll_tape = prev_tape
