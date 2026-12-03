@@ -1291,7 +1291,9 @@ static func battle_drops(logic) -> Array:
 	if mid <= 0:
 		return []
 	if logic.has_meta("tianqi_jinran_drops"):
-		return (logic.get_meta("tianqi_jinran_drops") as Array).duplicate(true)
+		var cached = logic.get_meta("tianqi_jinran_drops")
+		if cached is Dictionary and int(cached.get("troop", -1)) == int(logic.troop_id) and cached.get("rng") == logic.random:
+			return (cached.drops as Array).duplicate(true)
 	var out := []
 	var s: XState = logic.state
 	var trial: bool = logic.enemies.any(func(e): return e.zq_trial_loot) or XTianqiGojoTrial.no_rewards(logic)
@@ -1315,7 +1317,7 @@ static func battle_drops(logic) -> Array:
 				return logic.random.reward_for("tianqi_jinran").next_index_mod(1000, "jinran_battle") if logic.random != null else randi() % 1000)
 			for i in cnt:
 				out.append({"kind": 1, "id": mid, "jinran": true})
-	logic.set_meta("tianqi_jinran_drops", out)
+	logic.set_meta("tianqi_jinran_drops", {"troop": int(logic.troop_id), "rng": logic.random, "drops": out})
 	return out.duplicate(true)
 
 

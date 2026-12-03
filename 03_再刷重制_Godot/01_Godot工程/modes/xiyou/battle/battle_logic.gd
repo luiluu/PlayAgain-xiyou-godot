@@ -4067,6 +4067,7 @@ func rewards() -> Dictionary:
 	drops.append_array(_liuying_core())  # 流萤 makeRewards 包装（第 34 个，奖励最后）：萨姆残核
 	drops.append_array(_elemental_king_drops())  # 西游档：未知存在图＋第二层深渊全部敌人固定 1/888 掉落「元素之王的赐福」＋888 只保底（T622；不吃掉率、不被屏蔽）
 	drops.append_array(_tag_src(XTianqiDrop.battle_drops(self), "generic"))  # 天启篇通用掉落：每场掷一次（带 generic 标记，倒下即发的锁不拦它，见 grant）
+	drops.append_array(XTianqiJinran.battle_drops(self))  # 天启篇法宝浸染（T602 J4）：启封普通战斗三档与 1～30 守层者（含替身）首胜异源（不吃难度／掉率、不被屏蔽）
 	var gold_total := floorf(gold * (2.0 if state.party_ability(4) else 1.0))
 	var out := {"exp": int(XEquipSuits.reward(reward_members, exp, 0)) * 8 * XTestMode.exp_rate(), "gold": int(XEquipSuits.reward(reward_members, gold_total, 1)) * 5, "drops": drops}
 	# 真气 makeRewards 包装（装在奖励插件之后）：幻化之战清掉物品（含地图额外掉落）；v0.45 神兵试炼经验、金钱也为 0
@@ -4237,8 +4238,9 @@ func grant(r: Dictionary) -> Array:
 	if not drop_lock:
 		gain_drops(r.drops)
 	else:
-		gain_drops((r.drops as Array).filter(func(d): return d.get("generic", false) or d.get("elem_king", false)))  # 天启篇通用掉落与西游档元素之王的赐福不是哪只怪倒下时发的，锁着也要发
+		gain_drops((r.drops as Array).filter(func(d): return d.get("generic", false) or d.get("elem_king", false) or d.get("jinran", false)))  # 天启篇通用掉落、西游档元素之王的赐福、启封法宝浸染异源不是哪只怪倒下时发的，锁着也要发
 	XElementalKing.commit(self, r)  # T622 西游档：元素之王的赐福 888 只保底计数写进存档（本场掉了就重算）
+	XTianqiJinran.commit_battle(self, r)  # T602 启封法宝浸染（J4）：仅胜利结算提交 1～30 层守层者（含替身）首胜去重
 	XAlienBattle.grant(self)  # 异化 gainDropItems 包装：异化敌人倒下就发奖励装备
 	XRiftAlien.grant(self)  # 漩涡阶段异化：倒下的异化怪点亮图鉴、按级掷一件原版异化装备（自己的随机流）
 	XTianqiAlienGear.grant(self)  # 天启篇异化装备：本线异化怪倒下按级掷（侵染 3%…终焉必掉），本体从它的掉落表里挑

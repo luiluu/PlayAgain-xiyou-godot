@@ -284,6 +284,11 @@ static func _say_core(host, core: Dictionary) -> void:
 		await _say(host, "得到了 \\c[2]%s\\c[0]。" % core_name(core))
 
 
+static func _say_jinran(host, n: int) -> void:
+	if n > 0:
+		await _say(host, "得到了 \\c[2]%s ×%d\\c[0]。" % [XTianqiJinran.MATERIAL_NAME, n])
+
+
 ## 开场「天外裂」打完（输赢都走）：第一件净印；撑过的再给额外奖励
 static func after_rift(host, s: XState, line: String, survived: bool) -> void:
 	if not on(s):
@@ -295,33 +300,39 @@ static func after_rift(host, s: XState, line: String, survived: bool) -> void:
 	await _say_item(host, grant_seal(s, line, "opening"))
 
 
-## 35 层影子：赢了给终焉核；第一次赢给半强度遗物
+## 35 层影子：赢了给终焉核；第一次赢给半强度遗物；法宝浸染（J4）首胜／再挑战给异源
 static func after_shadow(host, s: XState, line: String, result: int, from := "35") -> void:
-	if not on(s) or result != 0:
+	if s == null or result != 0:
 		return
-	await _say_item(host, grant_relic(s, line, true))
-	await _say_core(host, grant_core(s, line, from))
+	if on(s):
+		await _say_item(host, grant_relic(s, line, true))
+		await _say_core(host, grant_core(s, line, from))
+	await _say_jinran(host, XTianqiJinran.grant_summit(s, 35, from != "35"))
 
 
-## 36 层骑士：赢了给终焉核；第一次赢给完整遗物、点亮徽记。再挑战（终焉试炼）只给核
+## 36 层骑士：赢了给终焉核；第一次赢给完整遗物、点亮徽记。再挑战（终焉试炼）只给核；法宝浸染（J4）首胜／再挑战给异源
 static func after_final(host, s: XState, line: String, result: int, from := "36") -> void:
-	if not on(s) or result != 0:
+	if s == null or result != 0:
 		return
-	if from == "36":
-		await _say_item(host, grant_relic(s, line, false))
-		if mark_badge(line):
-			await _say(host, "点亮了「%s」。" % badge_name(line))
-	if XGojo.strongest_check(s):
-		await _say(host, XTextFix.tianqi_actor_text(XGojo.UNLOCK_TEXT))  # 「最强之名」解锁
-	await _say_core(host, grant_core(s, line, from))
+	if on(s):
+		if from == "36":
+			await _say_item(host, grant_relic(s, line, false))
+			if mark_badge(line):
+				await _say(host, "点亮了「%s」。" % badge_name(line))
+		if XGojo.strongest_check(s):
+			await _say(host, XTextFix.tianqi_actor_text(XGojo.UNLOCK_TEXT))  # 「最强之名」解锁
+		await _say_core(host, grant_core(s, line, from))
+	await _say_jinran(host, XTianqiJinran.grant_summit(s, 36, from != "36"))
 
 
-## 34 层鸿钧（含再挑战）：赢了给终焉核
+## 34 层鸿钧（含再挑战）：赢了给终焉核；法宝浸染（J4）首胜／再挑战给异源
 static func after_hongjun(host, s: XState, result: int, from := "34") -> void:
-	var line := XTianqi.line_of(s)
-	if not on(s) or result != 0 or not LINES.has(line):
+	if s == null or result != 0:
 		return
-	await _say_core(host, grant_core(s, line, from))
+	var line := XTianqi.line_of(s)
+	if on(s) and LINES.has(line):
+		await _say_core(host, grant_core(s, line, from))
+	await _say_jinran(host, XTianqiJinran.grant_summit(s, 34, from != "34"))
 
 
 ## 地图开战前（XTianqiLine.before_battle 认出使徒时）
@@ -330,19 +341,21 @@ static func note_apostle(line: String, preset: String) -> void:
 	_apostle_line = line
 
 
-## 地图战斗打完（XMapScene.start_battle 末尾）：使徒打赢掉净印；31～33 层终焉 Boss（boss_troops）打赢掉核
+## 地图战斗打完（XMapScene.start_battle 末尾）：使徒打赢掉净印；31～33 层终焉 Boss（boss_troops）打赢掉核；31～33 守层者首胜给异源
 static func after_map_battle(host, s: XState, troop_id: int, result: int) -> void:
 	var preset := _apostle
 	var line := _apostle_line
 	_apostle = ""
 	_apostle_line = ""
-	if s == null or not on(s) or result != 0:
+	if s == null or result != 0:
 		return
-	if preset != "":
-		await _say_item(host, grant_seal(s, line, preset))
-	var cur := XTianqi.line_of(s)
-	if LINES.has(cur) and (data().get("finale", {}).get("boss_troops", []) as Array).any(func(t): return int(t) == troop_id):
-		await _say_core(host, grant_core(s, cur, "troop%d" % troop_id))
+	if on(s):
+		if preset != "":
+			await _say_item(host, grant_seal(s, line, preset))
+		var cur := XTianqi.line_of(s)
+		if LINES.has(cur) and (data().get("finale", {}).get("boss_troops", []) as Array).any(func(t): return int(t) == troop_id):
+			await _say_core(host, grant_core(s, cur, "troop%d" % troop_id))
+	await _say_jinran(host, XTianqiJinran.grant_guardian_31_33(s, troop_id))
 
 
 # ---- 战斗效果 ----
