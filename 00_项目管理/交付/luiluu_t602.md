@@ -13,8 +13,8 @@
   - `03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/battle_logic.gd`：`rewards()` 挂载 `XTianqiJinran.battle_drops(self)`（按数量逐条产出掉落项以兼容 `XVictoryScreen.grouped_drops` 显示；`logic.random == null` 退路走 `XTianqiRandom.save_stream(s, "jinran|battle|" + XTianqiRandom.battle_key(s, int(logic.troop_id)))`，不再调用全局 `randi()`），`grant(r)` 放行 `jinran` 标记过 `drop_lock`（已合入最新 `main` 的 T683 西游档 `mira_abyss`/`liuying_core` 放行并保留两边逻辑）并调 `XTianqiJinran.commit_battle(self, r)` 落盘首胜去重（输、逃、仅预览不发、不写 `got`）；自动排除真气试炼、五条悟试炼、31～36 层守层者／巅峰战、副本内 Boss 战（防与 `boss_reward` 重复掷）。
   - `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/dungeon.gd`：`battle_finished` 初始化 `jinran = false`，`boss_reward(s)` 在 `battle.won` 且每场仅一次条件下按 `battle.floor` 与 `VAR_TIER`（1～4）调用 `XTianqiJinran.grant_dungeon_boss`。
   - `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_rewards.gd`：`after_map_battle` 挂 31～33 层守层者首胜（排除 `XTianqiSummit.last_was_hongjun()` 借 469 敌群）；`after_hongjun`、`after_shadow`、`after_final` 挂 34～36 层首胜（来源键 `jinran|summit|层`，只一次）与大厅再挑战（每场固定量）。
-  - `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/treasure_map.gd`：`_dig` 在启封且浸染开时向当前物品候选副本追加 3401 并按 `v` 确定 1～3 个发放，不修改缓存的 `spots()` 或原版 `Plugins.json`。
-- **专项测试**：新增 `03_再刷重制_Godot/01_Godot工程/tests/tianqi_jinran_material.{gd,tscn}`（21/21），逐条覆盖派单 8 项验收、7 类来源、真气试炼排除、开关关着与西游档零改动，以及 `logic.random == null` 直接调 `battle_drops` 走天启存档随机流可复现且不触全局随机。
+  - `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/treasure_map.gd`：`_dig` 已按 T688 顺序预先写好：先取 `var items: Array = spot.item`，启封档且存在 `item_gain_blocked` 时先过滤被挡物品、再判空 `if items.is_empty()`、非空时再对副本追加 3401 并按 `v` 确定 1～3 个发放，不修改缓存的 `spots()` 或原版 `Plugins.json`。
+- **专项测试**：新增 `03_再刷重制_Godot/01_Godot工程/tests/tianqi_jinran_material.{gd,tscn}`（21/21），逐条覆盖派单 8 项验收、7 类来源、真气试炼排除、开关关着与西游档零改动、`logic.random == null` 直接调 `battle_drops` 走天启存档随机流可复现且不触全局随机，以及藏宝图宝点用例兼容 T688 过滤后候选长度。
 
 ## 验收逐条核对（卡上 8 条）
 
@@ -30,6 +30,9 @@
 ## 交接板
 
 - 下一步：
+  - **与 T688 合并顺序注明（交付时 T688 尚未合入 `main`，总装先合 T688 再合 T602 时按此顺序解冲突）**：
+    1. `03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/battle_logic.gd` 约 4070 行 `rewards()` 末尾：保留 `drops.append_array(XTianqiJinran.battle_drops(self))` 在 T688 的 `drops = _tianqi_gainable(drops)` 过滤之前；
+    2. `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/treasure_map.gd` 约 168-177 行 `_dig` 物品段：已预先按「取 `var items = spot.item` → 过滤被挡物品（`item_gain_blocked`）→ 判空 `if items.is_empty()` → `else:` 追加浸染材料 `jid` 并按 `v` 算数量 `cnt` 发放」的顺序写好（`tests/tianqi_jinran_material.gd` 第 9 项亦已兼容过滤后的候选长度），合入 T688 后直接保持该顺序即可。
   - 待换家核查后由总装合入 `main`；后续 J5 界面（异源池窗口）、J6 美术（异源正式图标，当前暂借 2873 图标 160）、J7 文字（异源物品说明待小A 审定）、J8 标定可直接使用 `XTianqiJinran.material_id()`（3401）与 `jinran.json` 的 `sources` 旋钮。
 - 用户试玩说明：
   - 开关 `XTianqiJinran.ENABLED` 仍默认关闭（待 J5～J8 完成后统一开启），当前对玩家无可见变化；西游档零改动。
@@ -76,7 +79,8 @@
   - `python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check`：退出码 0（99 个脚本，1005 个函数齐全）
   - 截图：不涉及（本单无新界面或画面改动）
 - **云端选测**：
-  - **最新全量影响面选测（合入 `main`＋随机守卫返修后，提交 `12b1834a0b`，基准 `e4e2939190`，725 个场景／16 片，最长一片 16.7 分钟，一次全部通过）**：[云端选测 47187287353](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47187287353)
+  - **最新增量选测（预写 T688 顺序后，提交 `c8797b79d7`，基准 `77a35e7cf9`，8 个场景／1 片，最长一片 7.8 分钟，全部通过）**：[云端选测 47192734712](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47192734712)
+  - **全量影响面选测（合入 `main`＋随机守卫返修后，提交 `12b1834a0b`，基准 `e4e2939190`，725 个场景／16 片，最长一片 16.7 分钟，一次全部通过）**：[云端选测 47187287353](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47187287353)
   - 历史选测记录：`42997b4170`（729 场景／16 片，[云端选测 47116812840](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47116812840)）、`631902f0cb`（1 场景／1 片，[云端选测 47176766029](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47176766029)）
 
 ## 本分支提交
@@ -88,4 +92,6 @@
 - `fb86a5191` T602 补齐 `tests/tianqi_jinran_material.gd.uid` 与交付单提交记录
 - `52992fd95` T602 合并最新 `main`（含 T683 `grant` `drop_lock` 改动），保留两边放行逻辑
 - `12b1834a0` T602 修复随机守卫：`battle_drops` 无 `logic.random` 退路改走 `XTianqiRandom.save_stream`，并补复现与不触全局随机测试（21/21）
-- （本提交）更新交付单 `luiluu_t602.md`（合 `main`、随机守卫返修、工具快速回归 24/24 与最新云端选测 47187287353）
+- `77a35e7cf` T602 更新交付单：随机守卫返修、合入 `main`、工具快速回归与云端选测 47187287353
+- `c8797b79d` T602 预写 T688 兼容：`treasure_map._dig` 先过滤被挡物品再判空再追加异源，专项同步兼容过滤后长度
+- （本提交）更新交付单 `luiluu_t602.md`（注明 T688 两处合并顺序与最新增量云端选测 47192734712）
