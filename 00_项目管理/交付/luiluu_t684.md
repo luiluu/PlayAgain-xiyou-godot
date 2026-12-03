@@ -30,8 +30,8 @@
 
 | 函数 | 调用方 | 逐处结论 |
 | --- | --- | --- |
-| `XAppearance.look_key` | 生产调用方 6 处。用 `git grep -n -F 'XAppearance.look_key('` 查外部，再查 `appearance.gd` 中 `battler_key` 的内部调用。 | `battler_key` 在天启篇的两个占位角色返回角色专属图键，战斗碰到外观变化能重新取图。主菜单的环心与行动预览两处、战斗结算页、技能页、种族页的另五处调用都经现有侧视取图，西游档等原外观键不变。 |
-| `XAppearance.for_look` | 生产调用方 3 处。用 `git grep -n -F 'XAppearance.for_look('` 查外部，再查 `appearance.gd` 中 `for_battler` 的内部调用。 | `for_battler` 初次战斗装图与 `XBattlerSprite` 战斗换图共用相同守卫、播放索引和倍率路径。主菜单 `_sv_info` 原样按首格取侧视图裁剪。换装卡优先分支照旧，原始图键和其他角色继续走原路径。 |
+| `XAppearance.look_key` | 生产调用方 6 处，逐处结论见右列。用 `git grep -n -F 'XAppearance.look_key('` 查外部，再查 `appearance.gd` 中 `battler_key` 的内部调用。 | `battler_key` 在天启篇的两个占位角色返回角色专属图键，战斗碰到外观变化能重新取图。主菜单的环心与行动预览两处、战斗结算页、技能页、种族页的另五处调用都经现有侧视取图，西游档等原外观键不变。 |
+| `XAppearance.for_look` | 生产调用方 3 处，逐处结论见右列。用 `git grep -n -F 'XAppearance.for_look('` 查外部，再查 `appearance.gd` 中 `for_battler` 的内部调用。 | `for_battler` 初次战斗装图与 `XBattlerSprite` 战斗换图共用相同守卫、播放索引和倍率路径。主菜单 `_sv_info` 原样按首格取侧视图裁剪。换装卡优先分支照旧，原始图键和其他角色继续走原路径。 |
 
 ## 验证
 
@@ -48,8 +48,15 @@
 
 九张原始战斗画面均为 1280×720，SHA-256 无重复。
 
-- 动作：[待机](../归档/交付截图/luiluu_t684/01_idle.png)、[受击](../归档/交付截图/luiluu_t684/02_damage.png)、[技能](../归档/交付截图/luiluu_t684/03_skill.png)、[胜利](../归档/交付截图/luiluu_t684/04_victory.png)、[倒地](../归档/交付截图/luiluu_t684/05_dead.png)。
-- 叠层：[赤红彗星](../归档/交付截图/luiluu_t684/01_red_comet_fx.png)、[彗星终焉](../归档/交付截图/luiluu_t684/02_comet_finale_fx.png)、[破棘灭尽旋·天](../归档/交付截图/luiluu_t684/03_ruiner_dive_fx.png)、[破棘灭尽旋·极](../归档/交付截图/luiluu_t684/04_king_dive_fx.png)。
+- 待机 `00_项目管理/归档/交付截图/luiluu_t684/01_idle.png`
+- 受击 `00_项目管理/归档/交付截图/luiluu_t684/02_damage.png`
+- 技能 `00_项目管理/归档/交付截图/luiluu_t684/03_skill.png`
+- 胜利 `00_项目管理/归档/交付截图/luiluu_t684/04_victory.png`
+- 倒地 `00_项目管理/归档/交付截图/luiluu_t684/05_dead.png`
+- 赤红彗星叠层 `00_项目管理/归档/交付截图/luiluu_t684/01_red_comet_fx.png`
+- 彗星终焉叠层 `00_项目管理/归档/交付截图/luiluu_t684/02_comet_finale_fx.png`
+- 破棘灭尽旋·天叠层 `00_项目管理/归档/交付截图/luiluu_t684/03_ruiner_dive_fx.png`
+- 破棘灭尽旋·极叠层 `00_项目管理/归档/交付截图/luiluu_t684/04_king_dive_fx.png`
 
 ## 本分支提交
 
