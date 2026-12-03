@@ -1314,7 +1314,9 @@ static func battle_drops(logic) -> Array:
 			var floor_no := XTianqiDrop.floor_of(s)
 			var pm := battle_permille(floor_no)
 			var cnt := _roll_permille(pm, func():
-				return logic.random.reward_for("tianqi_jinran").next_index_mod(1000, "jinran_battle") if logic.random != null else randi() % 1000)
+				var st: XRandomStream = logic.random.reward_for("tianqi_jinran") if logic.random != null else \
+					XTianqiRandom.save_stream(s, "jinran|battle|" + XTianqiRandom.battle_key(s, int(logic.troop_id)))
+				return st.next_index_mod(1000, "jinran_battle"))
 			for i in cnt:
 				out.append({"kind": 1, "id": mid, "jinran": true})
 	logic.set_meta("tianqi_jinran_drops", {"troop": int(logic.troop_id), "rng": logic.random, "drops": out})

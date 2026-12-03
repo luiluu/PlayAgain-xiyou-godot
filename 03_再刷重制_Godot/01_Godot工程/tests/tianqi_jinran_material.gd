@@ -551,6 +551,68 @@ func _run() -> void:
 		and xy_tr == 0 and JSON.stringify(xy.flags) == xy_flags0,
 		[off_ok, xy.item_count(mid), xy_tr])
 
+	# ---- 12. logic.random 为空时调 battle_drops：走天启存档随机流，可复现、不调全局随机 ----
+	var s_nr := _tianqi_state()
+	s_nr.map_id = m25
+	J.drop_roll_tape = []
+	var proto_nr := _make_logic(s_nr, ord_troop)
+	var nr_enemies := proto_nr.enemies
+	var hit_seed := -1
+	var miss_seed := -1
+	for cand_seed in range(1, 500):
+		s_nr.orb_seed = cand_seed
+		var probe := XBattleLogic.new()
+		probe.state = s_nr
+		probe.troop_id = ord_troop
+		probe.enemies = nr_enemies
+		probe.random = null
+		var got_nr := J.battle_drops(probe)
+		if got_nr.size() == 1 and hit_seed < 0:
+			hit_seed = cand_seed
+		elif got_nr.is_empty() and miss_seed < 0:
+			miss_seed = cand_seed
+		if hit_seed > 0 and miss_seed > 0:
+			break
+	var nr_repro := hit_seed > 0 and miss_seed > 0
+	var nr_no_global := true
+	if nr_repro:
+		for pair in [[hit_seed, 1], [miss_seed, 0]]:
+			s_nr.orb_seed = int(pair[0])
+			var want_cnt := int(pair[1])
+			seed(602999)
+			var g_expect := randi()
+			seed(602999)
+			var l_a := XBattleLogic.new()
+			l_a.state = s_nr
+			l_a.troop_id = ord_troop
+			l_a.enemies = nr_enemies
+			l_a.random = null
+			var d_a := J.battle_drops(l_a)
+			var g_after := randi()
+			if g_after != g_expect:
+				nr_no_global = false
+			seed(111111)
+			var l_b := XBattleLogic.new()
+			l_b.state = s_nr
+			l_b.troop_id = ord_troop
+			l_b.enemies = nr_enemies
+			l_b.random = null
+			var d_b := J.battle_drops(l_b)
+			seed(999999)
+			var l_c := XBattleLogic.new()
+			l_c.state = s_nr
+			l_c.troop_id = ord_troop
+			l_c.enemies = nr_enemies
+			l_c.random = null
+			var d_c := J.battle_drops(l_c)
+			if d_a.size() != want_cnt or JSON.stringify(d_a) != JSON.stringify(d_b) \
+				or JSON.stringify(d_a) != JSON.stringify(d_c) or l_a.random != null:
+				nr_repro = false
+			if want_cnt == 1 and (d_a.is_empty() or int(d_a[0].id) != mid):
+				nr_repro = false
+	_check("12_null_random_reproducible_no_global_rng", nr_repro and nr_no_global,
+		[hit_seed, miss_seed, nr_repro, nr_no_global])
+
 	# 还原静态状态
 	XTestMode.unlock_override = prev_unlock
 	J.ENABLED = prev_enabled
