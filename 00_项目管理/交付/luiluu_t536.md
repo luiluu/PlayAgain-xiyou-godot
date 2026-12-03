@@ -62,6 +62,7 @@
 - 云端选测：通过，`xiyou_t538_hp_audit` 1 个场景 1 片，https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47176884233（提交 315eed6ed）
 - `启封数值对账.py` 改后跑通（退出 0，③／② 不再含套装，新栏「套装攻类单独乘%」26／20）。
 - 返修后 `启封数值对账.py`（含 `--json`）、`启封数值对账_来源.py` 再跑通（退出 0）：「套装攻类单独乘%」仍 26／20，说明里列出攻·伤害（全招）15／20；倒查表多一行 `core/tianqi_suits.gd:338` `attack_mult`。角色自带元素率重扫是只读 Python 扫 `generated/db`＋`skill_rework.json`，脚本没入仓。
+- 返修后：`工具回归.py` 全部通过（139 秒）；`发行空壳.py check` 退出 0；云端选测通过，`xiyou_t538_hp_audit` 1 个场景 1 片，https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47182556472（提交 d1eeeb42f）。
 
 ## 本分支提交
 
@@ -69,3 +70,4 @@
 - f6ffa3329 / 2218c3a91 / a29e877f7 / a8e24a372 量数脚手架、队列与基线
 - ffd3fde9b 拍板卡
 - 315eed6ed 报告、四态实打、交付单
+- d1eeeb42f 返修：两张拍板卡重写、对账脚本两处 P3
