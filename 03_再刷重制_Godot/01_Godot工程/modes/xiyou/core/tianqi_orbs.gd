@@ -121,8 +121,54 @@ static func _orbs_of(eq: Dictionary, cfg: Dictionary) -> Array:
 	return out
 
 
+## T676（3B 化刃）：反查这组装备归属的角色（只扫开了化刃的角色；无则零开销返回 null）
+static func _owner_of(list: Array):
+	var s := XState.current
+	if s == null or list.is_empty():
+		return null
+	var candidates := []
+	for a in s.actors.values():
+		if a is XActor and XTianqiBrandRealm.orb_rank_bonus(a) > 0:
+			candidates.append(a)
+	if candidates.is_empty():
+		return null
+	for a in candidates:
+		for e in list:
+			if not e is Dictionary:
+				continue
+			var held = e.get("augmentSlotItems")
+			for eq in (a as XActor).equips:
+				if not eq is Dictionary or (eq as Dictionary).is_empty():
+					continue
+				if is_same(e, eq) or (held is Array and not (held as Array).is_empty() and is_same(held, eq.get("augmentSlotItems"))):
+					return a
+	for a in candidates:
+		var matched_any := false
+		var all_ok := true
+		for e in list:
+			if not e is Dictionary:
+				continue
+			var held = e.get("augmentSlotItems")
+			if not held is Array or (held as Array).is_empty():
+				continue
+			var found_eq := false
+			for eq in (a as XActor).equips:
+				if eq is Dictionary and str(eq.get("kind", "")) == str(e.get("kind", "")) and int(eq.get("id", 0)) == int(e.get("id", 0)) and int(e.get("id", 0)) > 0 and eq.get("augmentSlotItems") == held:
+					found_eq = true
+					break
+			if found_eq:
+				matched_any = true
+			else:
+				all_ok = false
+				break
+		if matched_any and all_ok:
+			return a
+	return null
+
+
 ## stat_list 末尾：天启篇存档里带新宝珠的装备换成新表视图，其余原样（同一对象）
-static func views(list: Array) -> Array:
+## T676（3B 化刃）：apply_realm 为真时按持有者化刃境支给每颗宝珠升一阶（五阶不再升；增量记境支）
+static func views(list: Array, actor = null, apply_realm := true) -> Array:
 	if not on():
 		return list
 	var cfg := XOrbs.config()
@@ -136,8 +182,15 @@ static func views(list: Array) -> Array:
 		any = any or not o.is_empty()
 	if not any:
 		return list
+	var rank_plus := 0
+	var max_rank := 5
+	if apply_realm:
+		var owner = actor if actor is XActor else _owner_of(list)
+		if owner is XActor:
+			rank_plus = XTianqiBrandRealm.orb_rank_bonus(owner)
+			max_rank = XTianqiBrandRealm.orb_max_rank(owner)
 	var mults := list.map(func(e): return sword_mult(e))
-	var alloc := _alloc(found, mults, int(cfg.get("familyCap", 0)), cfg)
+	var alloc := _alloc(found, mults, int(cfg.get("familyCap", 0)), cfg, rank_plus, max_rank)
 	var out := []
 	for i in list.size():
 		out.append(list[i] if (found[i] as Array).is_empty() else view(list[i], found[i], alloc.get(i, {}), int(mults[i])))
@@ -148,7 +201,7 @@ static func views(list: Array) -> Array:
 static func card_view(obj):
 	if not obj is Dictionary or (obj as Dictionary).is_empty() or not on():
 		return obj
-	return views([obj])[0]
+	return views([obj], null, false)[0]
 
 
 ## 小猫（178）持剑翻倍视图（XCat.sword_view 打的 _xcat_sword 标记）的倍数；不是剑视图为 1
@@ -182,12 +235,13 @@ static func trait_key(t: Dictionary) -> String:
 ## ② 同一项属性（行键）跨族全身只算阶最高的 familyCap 颗（预算稿 v0.16 九.6，D290；ATTR_CAP 开关）；
 ## ③ 小猫持剑翻倍之后，一项属性的宝珠合计不超过 familyCap × 五阶值（本系 30%、属性 18%、小表 45%），超的从翻倍那份扣（Kyo 11-26 事项81：翻倍不能绕封顶）。
 ## 超上限的在视图里直接不给（不再靠下游 filter_traits 按身份剔，视图深拷贝过就认不出——核查 P1-2）。
-static func _alloc(found: Array, mults: Array, cap: int, cfg: Dictionary) -> Dictionary:
+static func _alloc(found: Array, mults: Array, cap: int, cfg: Dictionary, rank_plus: int = 0, max_rank: int = 5) -> Dictionary:
 	var by_fam := {}
 	for i in found.size():
 		var best := {}
 		for o in found[i]:
-			best[o.family] = maxi(int(best.get(o.family, 0)), int(o.rank))
+			var eff_r := mini(max_rank, int(o.rank) + rank_plus) if rank_plus > 0 else int(o.rank)
+			best[o.family] = maxi(int(best.get(o.family, 0)), eff_r)
 		for f in best:
 			if not by_fam.has(f):
 				by_fam[f] = []

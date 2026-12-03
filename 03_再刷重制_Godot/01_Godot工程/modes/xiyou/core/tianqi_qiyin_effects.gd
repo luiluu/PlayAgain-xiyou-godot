@@ -154,6 +154,18 @@ static func live_set_counts(a) -> Dictionary:
 	return XTianqiSuits.filter_seals(a, set_counts(a))
 
 
+## T676（3B 开印）：七印套装 2 件档效果 value 按整数百分放大（+50%，×1.5，向零截断；条件字段如 below_pct 不动）
+static func _scale_set_fx(a, pieces: int, fx: Dictionary) -> Dictionary:
+	if pieces != 2 or not fx.has("value"):
+		return fx
+	var amp := XTianqiBrandRealm.qiyin_set2_amp_pct(a)
+	if amp <= 0:
+		return fx
+	var d := fx.duplicate(true)
+	d["value"] = XTianqiBrandRealm.scale_int_pct(int(fx.value), amp)
+	return d
+
+
 ## 一人身上的七印效果（不含神器；神器看全队，见 effects）：[{code, …参数, src}]，按套装（2→3→5）、武器（印记、真印追加、独有）、刻印的顺序
 static func gear_effects(a) -> Array:
 	var out := []
@@ -163,7 +175,7 @@ static func gear_effects(a) -> Array:
 		for c in [2, 3, 5]:
 			if n >= c:
 				for fx in XTianqiQiyinGear.set_bonus(seal, c):
-					out.append(_tag(fx, "set:%s:%d" % [seal, c]))
+					out.append(_tag(_scale_set_fx(a, c, fx), "set:%s:%d" % [seal, c]))
 	for e in _equips(a):
 		var m := mark_of(e)
 		match str(m.get("kind", "")):
@@ -1113,7 +1125,8 @@ static func param_rate(a, i: int) -> float:
 			if int(counts[seal]) >= c:
 				for fx in XTianqiQiyinGear.set_bonus(seal, c):
 					if str(fx.get("code", "")) == "max_hp_pct":
-						return 1.0 + float(fx.value) / 100.0
+						var sfx := _scale_set_fx(a, c, fx)
+						return 1.0 + float(sfx.value) / 100.0
 	return 1.0
 
 
