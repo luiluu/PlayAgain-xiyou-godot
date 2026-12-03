@@ -10,11 +10,11 @@
 - 玩家可见：启封档新增法宝浸染材料「异源」（不可买卖，开关默认保持关，待 J5～J8 收口后统一开放），接入普通战斗（含挂机）、副本首领四档、1～30 层守层者（含替身）首胜与 10／20／30 节点、31～33 层守层者首胜、34～36 层首胜与再挑战、藏宝图宝点等游戏内来源；西游档零改动。
 - **表外物品与数值表**：`03_再刷重制_Godot/01_Godot工程/modes/xiyou/tianqi_data/jinran.json` 补填 `material_item = 3401` 与 `sources` 整数配置表（普通战斗三档千分表、副本四档倍数、1～30 守层者首胜三档与 10／20／30 节点、31～33 首胜、34～36 首胜与再挑战、宝点数量区间）；`03_再刷重制_Godot/03_转换工具/天启篇数据校验.py` 同步补齐 `sources` 校验规则。`03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_jinran.gd` 新增表外物品 3401「异源」（借 2873 底模，`price = 0` 不可卖、非消耗、`occasion = 3`），`03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/xdb.gd` 的 `rec` 表外号段新增分派，仅对 `XTianqi.active` 启封档可见。
 - **五处调用点接线（全部受 `XTianqiJinran.on(s)` 守卫）**：
-  - `03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/battle_logic.gd`：`rewards()` 挂载 `XTianqiJinran.battle_drops(self)`（按数量逐条产出掉落项以兼容 `XVictoryScreen.grouped_drops` 显示），`grant(r)` 放行 `jinran` 标记过 `drop_lock` 并调 `XTianqiJinran.commit_battle(self, r)` 落盘首胜去重（输、逃、仅预览不发、不写 `got`）；自动排除真气试炼、五条悟试炼、31～36 层守层者／巅峰战、副本内 Boss 战（防与 `boss_reward` 重复掷）。
+  - `03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/battle_logic.gd`：`rewards()` 挂载 `XTianqiJinran.battle_drops(self)`（按数量逐条产出掉落项以兼容 `XVictoryScreen.grouped_drops` 显示；`logic.random == null` 退路走 `XTianqiRandom.save_stream(s, "jinran|battle|" + XTianqiRandom.battle_key(s, int(logic.troop_id)))`，不再调用全局 `randi()`），`grant(r)` 放行 `jinran` 标记过 `drop_lock`（已合入最新 `main` 的 T683 西游档 `mira_abyss`/`liuying_core` 放行并保留两边逻辑）并调 `XTianqiJinran.commit_battle(self, r)` 落盘首胜去重（输、逃、仅预览不发、不写 `got`）；自动排除真气试炼、五条悟试炼、31～36 层守层者／巅峰战、副本内 Boss 战（防与 `boss_reward` 重复掷）。
   - `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/dungeon.gd`：`battle_finished` 初始化 `jinran = false`，`boss_reward(s)` 在 `battle.won` 且每场仅一次条件下按 `battle.floor` 与 `VAR_TIER`（1～4）调用 `XTianqiJinran.grant_dungeon_boss`。
   - `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_rewards.gd`：`after_map_battle` 挂 31～33 层守层者首胜（排除 `XTianqiSummit.last_was_hongjun()` 借 469 敌群）；`after_hongjun`、`after_shadow`、`after_final` 挂 34～36 层首胜（来源键 `jinran|summit|层`，只一次）与大厅再挑战（每场固定量）。
   - `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/treasure_map.gd`：`_dig` 在启封且浸染开时向当前物品候选副本追加 3401 并按 `v` 确定 1～3 个发放，不修改缓存的 `spots()` 或原版 `Plugins.json`。
-- **专项测试**：新增 `03_再刷重制_Godot/01_Godot工程/tests/tianqi_jinran_material.{gd,tscn}`（20/20），逐条覆盖派单 8 项验收、7 类来源、真气试炼排除、开关关着与西游档零改动。
+- **专项测试**：新增 `03_再刷重制_Godot/01_Godot工程/tests/tianqi_jinran_material.{gd,tscn}`（21/21），逐条覆盖派单 8 项验收、7 类来源、真气试炼排除、开关关着与西游档零改动，以及 `logic.random == null` 直接调 `battle_drops` 走天启存档随机流可复现且不触全局随机。
 
 ## 验收逐条核对（卡上 8 条）
 
@@ -37,7 +37,7 @@
 
 ## 进度账
 
-- 法宝浸染 J4 材料（T602）：0% → 100%，依据：物品 3401「异源」与 7 类来源发放／去重全部落码接线，新增专项 `tianqi_jinran_material.tscn` 20/20、本地回归 7 场景全过、数据校验与发行空壳退出 0、云端选测 729 场景＋去抖动增量 1 场景全绿。
+- 法宝浸染 J4 材料（T602）：0% → 100%，依据：物品 3401「异源」与 7 类来源发放／去重全部落码接线，已合入最新 `main`（含 T683）并消除 `battle_drops` 全局 `randi()` 退路；新增专项 `tianqi_jinran_material.tscn` 21/21、本地回归与 T683 专项全过、随机守卫与工具快速回归 24/24、数据校验与发行空壳退出 0、最新云端选测 725 场景／16 片（run 47187287353）全绿。
 
 ## 可优化（流程／工具／效率）
 
@@ -57,23 +57,27 @@
 
 ## 验证与云端选测
 
-- **本地专项与回归（`--headless --audio-driver Dummy`）**：
-  - `tests/tianqi_jinran_material.tscn`：20/20
+- **本地专项与回归（`--headless --audio-driver Dummy`，合入 `main` 与随机守卫返修后实跑）**：
+  - `tests/tianqi_jinran_material.tscn`：21/21（含新增 `12_null_random_reproducible_no_global_rng`）
+  - `tests/xiyou_t683_abyss_drop_lock.tscn`：23/23（确认与 T683 合并后 `grant()` 两边放行均通过）
   - `tests/tianqi_jinran.tscn`：51/51
   - `tests/tianqi_jinran_bind.tscn`：65/65
   - `tests/xiyou_tianqi_drop.tscn`：102/102
   - `tests/xiyou_tianqi_rewards.tscn`：81/81
   - `tests/xiyou_treasure_map.tscn`：35/35
-  - `tests/xiyou_dungeon.tscn`：6954/6954
-  - `tests/xiyou_tianqi_shell_hide.tscn`：15/15
-  - `tests/xiyou_t574_lag.tscn`：44/44
+  - `tests/xiyou_dungeon.tscn`：6954/6954（返修前同本单实跑；本次云端选测 47187287353 复验通过）
+  - `tests/xiyou_tianqi_shell_hide.tscn`：15/15（返修前同本单实跑；本次云端选测 47187287353 复验通过）
+  - `tests/xiyou_t574_lag.tscn`：44/44（返修前同本单实跑；本次云端选测 47187287353 复验通过）
 - **工具与静态自检**：
+  - `python3 03_再刷重制_Godot/07_开发环境/随机守卫.py`：退出码 0（102 个天启篇脚本零未注明全局随机）
+  - `python3 03_再刷重制_Godot/07_开发环境/测试随机守卫.py`：退出码 0（9/9 通过，含 `test_project_clean`）
+  - `python3 03_再刷重制_Godot/07_开发环境/工具回归.py`：退出码 0（24/24 全部通过）
   - `python3 03_再刷重制_Godot/03_转换工具/天启篇数据校验.py`：退出码 0（含 `jinran.json` 新增 `sources` 规则校验）
   - `python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check`：退出码 0（99 个脚本，1005 个函数齐全）
   - 截图：不涉及（本单无新界面或画面改动）
 - **云端选测**：
-  - 全量影响面选测（提交 `42997b4170`，基准 `41970a7567`，729 个场景／16 片全部通过，其中新专项 `tianqi_jinran_material.tscn` 因未固定随机种子偶发 1 次、单跑通过）：[云端选测 47116812840](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47116812840)
-  - 专项去抖动增量复测（提交 `631902f0cb`，基准 `42997b4170`，1 个场景／1 片一次通过、0 偶发）：[云端选测 47176766029](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47176766029)
+  - **最新全量影响面选测（合入 `main`＋随机守卫返修后，提交 `12b1834a0b`，基准 `e4e2939190`，725 个场景／16 片，最长一片 16.7 分钟，一次全部通过）**：[云端选测 47187287353](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47187287353)
+  - 历史选测记录：`42997b4170`（729 场景／16 片，[云端选测 47116812840](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47116812840)）、`631902f0cb`（1 场景／1 片，[云端选测 47176766029](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47176766029)）
 
 ## 本分支提交
 
@@ -81,4 +85,7 @@
 - `42997b417` T602 法宝浸染 J4 接线与专项：接入五处调用点并补专项 `tianqi_jinran_material` 20/20
 - `631902f0c` T602 专项去抖动：固定 `5_hangup_equals_manual` 存档种子与测试模式隔离
 - `aca704d61` T602 交付单 `luiluu_t602.md`（含云端选测 47116812840／47176766029）
-- （本提交）补齐新增专项 `tests/tianqi_jinran_material.gd.uid` 并更新提交列表
+- `fb86a5191` T602 补齐 `tests/tianqi_jinran_material.gd.uid` 与交付单提交记录
+- `52992fd95` T602 合并最新 `main`（含 T683 `grant` `drop_lock` 改动），保留两边放行逻辑
+- `12b1834a0` T602 修复随机守卫：`battle_drops` 无 `logic.random` 退路改走 `XTianqiRandom.save_stream`，并补复现与不触全局随机测试（21/21）
+- （本提交）更新交付单 `luiluu_t602.md`（合 `main`、随机守卫返修、工具快速回归 24/24 与最新云端选测 47187287353）
