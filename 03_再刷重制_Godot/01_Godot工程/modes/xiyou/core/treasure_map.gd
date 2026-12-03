@@ -165,11 +165,13 @@ static func _dig(s: XState, spot: Dictionary, out: Dictionary) -> void:
 	var ticket: int = spot.ticket
 	s.gain_item(ticket, -1)
 	if roll < 20:
-		if spot.item.is_empty():
+		var items: Array = spot.item
+		if XTianqi.active(s) and s.has_method("item_gain_blocked"):  # T688 兼容：先滤掉背包入口挡下的物品，再判空、再追加浸染材料
+			items = items.filter(func(i): return not bool(s.call("item_gain_blocked", int(i))))
+		if items.is_empty():
 			s.gain_item(ticket, 1)
 			out.toasts.append("获取物品失败：请重新使用")
 		else:
-			var items: Array = spot.item
 			var jid := XTianqiJinran.treasure_item_id(s)
 			if jid > 0:
 				items = items.duplicate()

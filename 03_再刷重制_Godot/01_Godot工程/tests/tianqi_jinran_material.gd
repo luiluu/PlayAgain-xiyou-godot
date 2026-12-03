@@ -483,17 +483,20 @@ func _run() -> void:
 		and s_ld_old.item_count(mid) == 0,
 		[ld_first30, late_ok, ld_repeat30_zero, s_ld_old.item_count(mid)])
 
-	# ---- 9. 藏宝图宝点（1～3 个，不改写原始宝点表）----
+	# ---- 9. 藏宝图宝点（1～3 个，不改写原始宝点表；兼容 T688 过滤被挡物品后的候选长度）----
 	var s_tr := _tianqi_state()
 	var spot: Dictionary = XTreasureMap.spots()[1]
-	var orig_len := (spot.item as Array).size()
-	var ext_len := orig_len + 1
+	var orig_items: Array = spot.item
+	var orig_len := orig_items.size()
+	var base_items: Array = orig_items.filter(func(i): return not bool(s_tr.call("item_gain_blocked", int(i)))) if s_tr.has_method("item_gain_blocked") else orig_items
+	var base_len := base_items.size()
+	var ext_len := base_len + 1
 	var got_cnts := []
 	for want_k in range(3):
-		# 找 v 满足 v % 80 < 20、v % ext_len == orig_len（命中追加的异源）、(v / 80) % 3 == want_k
+		# 找 v 满足 v % 80 < 20、v % ext_len == base_len（命中追加的异源）、(v / 80) % 3 == want_k
 		var found_v := -1
 		for cand in range(1, 50000):
-			if cand % 80 < 20 and cand % ext_len == orig_len and (cand / 80) % 3 == want_k:
+			if cand % 80 < 20 and cand % ext_len == base_len and (cand / 80) % 3 == want_k:
 				found_v = cand
 				break
 		s_tr.gain_item(int(spot.ticket), 1)
