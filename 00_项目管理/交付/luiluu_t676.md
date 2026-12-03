@@ -167,10 +167,13 @@
   - `python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check`：99 个脚本，999 个函数都有（退出码 0）
   - `python3 03_再刷重制_Godot/07_开发环境/语法检查.py --base main`：1328 个 `.gd`，0 问题（退出码 0）
   - `python3 03_再刷重制_Godot/07_开发环境/工具回归.py`：24/24 通过（退出码 0）
-- 云端选测（提交 `2e6efb2755`，分支 `ci/luiluu/t676`，基准 `25b01ab6d1`）：216/216 个场景、16/16 片全部通过（最长一片 11.7 分钟；偶发重跑通过 `xiyou_tianqi_horsemen_battle.tscn`）。[云端选测 run 47206260363](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47206260363)
+- 云端选测：
+  - 主体提交 `2e6efb2755`（分支 `ci/luiluu/t676`，基准 `25b01ab6d1`）：216/216 个场景、16/16 片全部通过（最长一片 11.7 分钟；偶发重跑通过 `xiyou_tianqi_horsemen_battle.tscn`）。[云端选测 run 47206260363](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47206260363)
+  - 髓火补充提交 `c84b754f57`（基准 `2e6efb2755`）：8/8 个场景、1/1 片全部通过（8.9 分钟）。[云端选测 run 47228670800](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47228670800)
 
 ## 本分支提交
 
 - `2e6efb275` T676 T013 3B 真气：18 条标池＋境底联动核心与已合线接线（含专项 84/84 与 T438 开关对照脚手架）
 - `8735a384a` T676 交付单与 D271 五档 90 场开关对照量数原始结果入仓
-- 后续提交：补齐髓火 `XRace.effective_rank(a)` 动态钩子 `race_rank_via_xrace(a)`（满 7 阶封顶 7 阶不扩第 8 阶）与交付单说明
+- `c84b754f5` T676 补充：髓火对接 T677 `XRace.effective_rank(a)` 动态钩子 `race_rank_via_xrace(a)` 与满 7 阶封顶 7 阶不扩第 8 阶
+- 后续提交：交付单补记增量云端选测 run `47228670800` 结果
