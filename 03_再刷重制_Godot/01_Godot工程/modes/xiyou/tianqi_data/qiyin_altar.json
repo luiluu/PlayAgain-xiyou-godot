@@ -91,7 +91,7 @@
     "exam": {"skills_per_turn": 5},
     "magic_tower": {"gems": [
       {"key": "atk", "name": "红宝石（攻击 +10%）", "value": 0.1},
-      {"key": "def", "name": "蓝宝石（防御 +10%）", "value": 0.1},
+      {"key": "def", "name": "蓝宝石（受到伤害 −10%）", "value": 0.1},
       {"key": "hp", "name": "绿宝石（生命 +10%）", "value": 0.1}
     ], "_note": "攻击按我方出伤 ×(1＋累计)，防御、生命都按我方受伤 ÷(1＋累计) 近似（生命 +10% 等于多扛 10% 的伤害；不改面板）"},
     "sacrifice": {"hp_loss": 0.1, "dmg_up": 0.1},
