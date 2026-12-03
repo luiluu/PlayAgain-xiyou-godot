@@ -19,7 +19,32 @@ class RecLogic extends "res://tests/virtual_player/vp_battle_logic.gd":
 	var taken := {}
 	var taken_raw := {}
 	var hits := 0
+	var hp_lost := 0.0  # 全部掉血（近似）：每次行动／回合开始／回合末前后我方逐人 HP 下降之和（同一步里先回后扣会少算）
 	var _last_row := {}
+
+	func _snap() -> Array:
+		return actors.map(func(a): return float(a.hp))
+
+	func _diff(before: Array) -> void:
+		for i in mini(before.size(), actors.size()):
+			hp_lost += maxf(0.0, float(before[i]) - float(actors[i].hp))
+
+	func start_turn() -> void:
+		var b := _snap()
+		super()
+		_diff(b)
+
+	func act(u: XBattler, skill, target) -> Array:
+		var b := _snap()
+		var out := super(u, skill, target)
+		_diff(b)
+		return out
+
+	func end_turn() -> Array:
+		var b := _snap()
+		var out := super()
+		_diff(b)
+		return out
 
 	func _calculate_damage(u: XBattler, skill: Dictionary, t: XBattler, critical: bool) -> Dictionary:
 		var calc := super(u, skill, t, critical)
@@ -67,6 +92,7 @@ func _fight_floor(s: XState, f: int, ln: String, sd: int) -> Dictionary:
 	rec["taken"] = logic.taken
 	rec["taken_raw"] = logic.taken_raw
 	rec["hits"] = logic.hits
+	rec["hp_lost"] = logic.hp_lost
 	rec["relem"] = relem
 	rec["rand"] = rand_on
 	rec["fixed"] = fixed_on

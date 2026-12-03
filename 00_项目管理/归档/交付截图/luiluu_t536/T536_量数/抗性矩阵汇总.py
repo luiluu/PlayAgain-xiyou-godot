@@ -118,7 +118,7 @@ def do_real(e, dirs):
     print('|---' * (5 + len(labels)) + '|')
     summ = {}
     for cell in sorted(cells, key=order):
-        per = {l: {'tot': [], 'pt': [], 'own': [], 'win': 0, 'n': 0, 'turns': [], 'ab': 0} for l in labels}
+        per = {l: {'tot': [], 'pt': [], 'own': [], 'lost': [], 'win': 0, 'n': 0, 'turns': [], 'ab': 0} for l in labels}
         for k in cells[cell]:
             cs = [ix[k][1] for ix in idx]
             row = []
@@ -137,11 +137,12 @@ def do_real(e, dirs):
                     p['tot'].append(tot)
                     p['pt'].append(tot / max(1, c['turns']))
                     p['own'].append(own)
+                    p['lost'].append(float(c.get('hp_lost', 0.0)))
                     row.append(f"{state(c)}/{c['turns']}/{tot:,.0f}")
             print(f'| {cell} | {k[0]} | {k[2]} | {k[3]} | {k[4]} | ' + ' | '.join(row) + ' |')
         summ[cell] = per
     print('\n## 每格判（实承比＝没它 ÷ 有它，按每回合实承的合计算；≥1.08 过线）\n')
-    print('| 格子 | 场数 | 胜率 r0f0/r1f0/r0f1/r1f1 | 回合中位 | 随机·另一路空 | 随机·另一路满 | 固定·另一路空 | 固定·另一路满 | 本系实承占比(r0f0) |')
+    print('| 格子 | 场数 | 胜率 r0f0/r1f0/r0f1/r1f1 | 回合中位 | 随机·另一路空 | 随机·另一路满 | 固定·另一路空 | 固定·另一路满 | 本系实承占比(r0f0)：÷公式实承／÷全部掉血 |')
     print('|---|---|---|---|---|---|---|---|---|')
     for cell in sorted(summ, key=order):
         per = summ[cell]
@@ -155,11 +156,12 @@ def do_real(e, dirs):
         def mark(v):
             return f'{v:.3f}' + (' ✓' if v >= 1.08 else ' ✗')
         own = sum(per['r0f0']['own']) / max(1e-9, sum(per['r0f0']['tot']))
+        own_l = sum(per['r0f0']['own']) / max(1e-9, sum(per['r0f0']['lost']))
         rand_ok = e in RAND_KEYS
         print(f"| {cell} | {n} | " + '/'.join(f"{per[l]['win']}" for l in labels) + f'（共 {n}） | '
               + '/'.join(f"{st.median(per[l]['turns']):g}" for l in labels) + ' | '
               + (f"{mark(r('r0f0', 'r1f0'))} | {mark(r('r0f1', 'r1f1'))}" if rand_ok else '无此词条 | 无此词条') + ' | '
-              + f"{mark(r('r0f0', 'r0f1'))} | {mark(r('r1f0', 'r1f1')) if rand_ok else '无此词条'} | {own * 100:.1f}% |")
+              + f"{mark(r('r0f0', 'r0f1'))} | {mark(r('r1f0', 'r1f1')) if rand_ok else '无此词条'} | {own * 100:.1f}%／{own_l * 100:.1f}% |")
 
 
 if __name__ == '__main__':
