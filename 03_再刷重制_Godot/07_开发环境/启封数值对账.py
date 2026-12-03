@@ -976,8 +976,9 @@ ATTR = {
     '再行动%': ('回合预算（每人每回合最多多 1 次）', '取概率'),
     '承伤%': ('承伤（全伤减伤，特性 23 物理／魔法承伤）', '各减伤线连乘；份额按对数倍率算'),
     '元素抗性%(单系)': ('元素抗性（单系）', '各抗性线连乘；份额按对数倍率算'),
+    '套装攻类单独乘%': ('套装攻类独立乘区（T529）', '同一乘区相加、不进池，整体单独乘；份额按对数倍率算'),
 }
-MUL_ATTRS = {'攻击%', '生命%', '承伤%', '元素抗性%(单系)'}
+MUL_ATTRS = {'攻击%', '生命%', '承伤%', '元素抗性%(单系)', '套装攻类单独乘%'}
 TAG_RE = re.compile(r'<\s*(passiveHarmRi|passiveCrHarmRi|passiveELUP(\d+)|SkETypeHarmRi(\d+)|SkillPass(\d+)|passiveAPLUS|DepassiveHarmRe(\d+)|SkillCriPush(?:All|Mf|Zj))\s*:\s*([+-]?\d+(?:\.\d+)?)\s*(%?)\s*>', re.I)
 EA_RE = re.compile(r'<\s*Element Amplify (\d+)\s*:\s*([+-]?[\d.]+)%\s*>', re.I)
 PB_RE = re.compile(r'<\s*passivePBST([0-7])\s*:\s*([+-]?\d+(?:\.\d+)?)(%?)\s*>', re.I)
@@ -1284,17 +1285,25 @@ def sec_cross(D, pool, sig_pool, tier_of):
                 f'同件不重名、特效每件≤{sp_max}、不朽/神话 {q_slots.get("buxiu", 3)} 格')
 
     # 4. 套装模板（口径 19：读 suit_template.json，并报两套同穿可达合计）
+    # T536（T529 核 P3-1）：攻类（kinds[*].standalone，XTianqiSuits.ATTACK_STANDALONE 默认开）不进③／②池，
+    # 改记「套装攻类单独乘%」一栏：同一乘区相加（两套 5＋2 ＝ 单套档＋2 件档），各类先读 values_by_kind[类] 再回落默认 values
     tv = D.st['values']
-    top_suit = max(v[-1] for v in tv.values())
-    two_piece = tv['2'][-1]
-    two_suit_52 = top_suit + two_piece  # 5件＋2件（7栏，常见毕业混穿）
+    tvk = D.st.get('values_by_kind', {})
     kmap = {'final_damage': '③伤害加成%', 'element_damage': '②元素伤%(单系)', 'mhp': '生命%', 'damage_reduction': '承伤%'}
     for k, kd in D.st['kinds'].items():
+        rows = tvk.get(k, tv)
+        top_k = max(v[-1] for v in rows.values())
+        two_k = rows['2'][-1]
+        if kd.get('standalone'):
+            note = '本系招才乘' if kd.get('needs_element') else '全招'
+            put('套装模板（单套 5 件·四阶）', '套装攻类单独乘%', top_k, two_k, kd['name'], f"suit_template.json values_by_kind／values（{note}；单独乘区，不进池）")
+            put('套装模板（两套同穿 5＋2·四阶）', '套装攻类单独乘%', top_k + two_k, top_k, kd['name'], 'XTianqiSuits.attack_mult：同一乘区相加、不逐套相乘')
+            continue
         attr = kmap.get(kd.get('affix'))
         if attr:
-            v1 = -top_suit if attr == '承伤%' else top_suit
-            v2 = -((1.0 - (1.0 - top_suit / 100.0) * (1.0 - two_piece / 100.0)) * 100.0) if attr == '承伤%' else two_suit_52
-            put('套装模板（单套 5 件·四阶）', attr, v1, two_piece, kd['name'], f"suit_template.json（已归类 {len(D.st.get('suits', {}))} 套）")
+            v1 = -top_k if attr == '承伤%' else top_k
+            v2 = -((1.0 - (1.0 - top_k / 100.0) * (1.0 - two_k / 100.0)) * 100.0) if attr == '承伤%' else top_k + two_k
+            put('套装模板（单套 5 件·四阶）', attr, v1, two_k, kd['name'], f"suit_template.json（已归类 {len(D.st.get('suits', {}))} 套）")
             put('套装模板（两套同穿 5＋2·四阶）', attr, round(v2, 2), v1, kd['name'], 'XTianqiSuits.CAP=2；两套5+2可达合计（5+5无重叠栏位更高）')
 
     # 5. 宝珠（口径 4：属性% 按九线 param_cap +30% 封顶后算，未封理论值注明）

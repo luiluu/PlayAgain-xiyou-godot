@@ -469,9 +469,15 @@ def build(D, M):
     tv = D.st['values']
     top_s = max(v[-1] for v in tv.values())
     two_s = tv['2'][-1]
-    put('套装', f'模板套装（已归类 {len(st_suits)} 套，5 件／两套 5＋2 四阶）', '③／②／生命%／承伤%', '词条池（九线内；CAP=2 套）',
+    # T536（T529 核 P3-1）：攻类模板单独乘（XTianqiSuits.attack_mult，同一乘区相加、不进③／②池），攻·本系读 values_by_kind 独立一排
+    ae = D.st.get('values_by_kind', {}).get('atk_element', tv)
+    top_e, two_e = max(v[-1] for v in ae.values()), ae['2'][-1]
+    put('套装', f'模板套装·守／功能（已归类 {len(st_suits)} 套，5 件／两套 5＋2 四阶）', '生命%／承伤%／回复', '词条池（九线内；CAP=2 套）',
         top_s + two_s, top_s, 'suit_template.json', '是（归类套按部件最低阶读表）', loc('core/tianqi_suits.gd', 'static func template_table'),
         f'单套 2/3/5 件四阶={two_s}/{tv["3"][-1]}/{top_s}%；两套同穿 5+2 可达 {top_s + two_s}%（守类减伤 -15%/-19.25%；回复单套封 5%、掉率封 10%）', status='有效')
+    put('套装', f'模板套装·攻类（攻·伤害／攻·本系，单独乘）', '套装攻类单独乘%', '独立乘区（不进池；同区相加）',
+        top_e + two_e, top_s + two_s, 'suit_template.json', '是（攻·本系只乘本系招）', loc('core/tianqi_suits.gd', 'static func attack_mult'),
+        f'攻·伤害 单套 ×{1 + top_s / 100:.2f}、两套 ×{1 + (top_s + two_s) / 100:.2f}；攻·本系 单套 ×{1 + top_e / 100:.2f}、两套 ×{1 + (top_e + two_e) / 100:.2f}', status='有效')
     es = [s for s in load(DB / 'EquipSuits.json') if s]
     srate = defaultdict(list)
     for s in es:
