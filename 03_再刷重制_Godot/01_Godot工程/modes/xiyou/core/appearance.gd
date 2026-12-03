@@ -19,6 +19,12 @@ const CONFIG := "res://modes/xiyou/appearances.json"
 const MOTIONS := ["walk", "wait", "chant", "guard", "damage", "evade", "thrust", "swing", "missile", "skill", "spell",
 	"item", "escape", "victory", "dying", "abnormal", "sleep", "dead"]
 const LOOP := ["walk", "wait", "chant", "guard", "dying", "abnormal", "sleep", "dead", "victory"]
+const TIANQI_ACTOR_SHEETS := {
+	XTianqiPlaceholders.FUKONG: "TianqiFukong_SV",
+	XTianqiPlaceholders.MIEMIEZI: "TianqiMiemiezi_SV",
+}
+const TIANQI_ACTOR_ART := "res://content/tianqi/fukong_miemiezi_sv/"
+const PLACEHOLDER_SHEET := "Actor11_1"
 ## 自定义格式缺某个动作时依次退到的动作（最后退到 walk，再退到表里第一个）
 const FALLBACK := {"wait": "walk", "chant": "wait", "guard": "wait", "damage": "wait", "evade": "damage",
 	"thrust": "swing", "swing": "skill", "missile": "swing", "skill": "spell", "spell": "wait", "item": "skill",
@@ -112,6 +118,19 @@ static func for_look(a: XActor, key: String) -> XAppearance:
 				var st: Dictionary = XDB.rec("States", int(id))
 				if not st.is_empty():
 					states.append(st.get("meta", {}))
+	var tianqi_sheet := str(TIANQI_ACTOR_SHEETS.get(a.actor_id, ""))
+	if tianqi_sheet != "" and name == tianqi_sheet:
+		if XTianqi.active(XState.current):
+			var path := TIANQI_ACTOR_ART + name + ".png"
+			if ResourceLoader.exists(path):
+				var tex := kept_load(path) as Texture2D
+				var look := XAppearance.new()
+				# 统一 128 格画布已在 y127 对齐，直接用格底锚和原生最近邻路径。
+				look._mv_sheet(tex)
+				look.portrait_tex = tex
+				look.portrait_rect = look.frame("walk", 0).get("rect", Rect2())
+				return look
+		name = PLACEHOLDER_SHEET
 	if name == "Guyu" and XGuyu.art_path("sv_actors", name) != "":
 		return for_image("sv_actors/" + name, XCostumes.strip_sv(meta), states)
 	if name == "Yunshang" and XYunshang.art_path("sv_actors", name) != "":
@@ -137,6 +156,8 @@ static func look_key(a: XActor) -> String:
 	var key := XCostumes.battler_name(s, a)
 	if XCostumes.active(s, a):
 		return key + "|card"
+	if key == PLACEHOLDER_SHEET and XTianqi.active(s):
+		key = str(TIANQI_ACTOR_SHEETS.get(a.actor_id, key))
 	var form := sv_form(a)
 	if form != "":
 		key += "|form:" + form
