@@ -51,6 +51,14 @@ class RecLogic extends "res://tests/virtual_player/vp_battle_logic.gd":
 		_last_row = calc.get("breakdown", {}).get("row", {}) if calc.get("breakdown") is Dictionary else {}
 		return calc
 
+	## 骑士／影子／援军／小怪（XTianqiHorsemen._strike）不过伤害公式、不带元素：照无属性记（taken／taken_raw 键 "h0"）
+	func horseman_strike(u: XBattler, t: XBattler, skill: Dictionary, value: float, critical: bool) -> Dictionary:
+		if t is XActor and value > 0.0:
+			taken["h0"] = float(taken.get("h0", 0.0)) + value
+			taken_raw["h0"] = float(taken_raw.get("h0", 0.0)) + value
+			hits += 1
+		return super(u, t, skill, value, critical)
+
 	func _damage_value(u: XBattler, skill: Dictionary, t: XBattler, critical: bool, push := false) -> float:
 		_last_row = {}
 		var v := super(u, skill, t, critical, push)

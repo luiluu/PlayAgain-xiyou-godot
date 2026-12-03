@@ -45,7 +45,9 @@ def shares(d):
     for tpl, f, key, c in cases(d):
         if c.get('aborted'):
             continue
-        raw = c.get('taken_raw', {})
+        raw = dict(c.get('taken_raw', {}))
+        if 'h0' in raw:  # 骑士式无属性（XTianqiHorsemen._strike）并进无属性
+            raw['0'] = raw.get('0', 0.0) + raw.pop('h0')
         tot = sum(raw.values())
         if tot <= 0:
             continue
