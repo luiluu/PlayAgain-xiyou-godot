@@ -1,0 +1,29 @@
+{
+ "sha": "c84b754f57af1ec8723b57020d28c405ca9481ff",
+ "branch": "ci/luiluu/t676",
+ "mode": "affected",
+ "base": "2e6efb275512bee2ca83c33abd1ce7694de1689a",
+ "passed": true,
+ "scenes": 8,
+ "failed": [],
+ "flaky": [],
+ "lostShards": [],
+ "jobStatus": "success",
+ "shards": 1,
+ "longestShardSeconds": 534.1,
+ "testSeconds": 1026,
+ "generatedRef": "refs/ci/generated/luiluu/t676",
+ "generatedCommit": "a63a0a767eaef26fbf042560cbe5481532be0244",
+ "runUrl": "https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47228670800",
+ "sceneNames": [
+  "xiyou_event_compare.tscn",
+  "xiyou_event_compare_b.tscn",
+  "xiyou_event_compare_c.tscn",
+  "xiyou_event_compare_d.tscn",
+  "xiyou_gojo_trials.tscn",
+  "xiyou_tianqi_brand.tscn",
+  "xiyou_tianqi_brand_realm.tscn",
+  "xiyou_tianqi_xinmo_traits.tscn"
+ ],
+ "time": "2026-12-03T23:47:43+00:00"
+}
