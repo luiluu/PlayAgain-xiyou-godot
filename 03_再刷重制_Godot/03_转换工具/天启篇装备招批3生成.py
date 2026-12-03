@@ -1177,7 +1177,7 @@ def plan_gear(sr: dict) -> dict[str, dict]:
     w1552 = json.loads(json.dumps(sr['gear']['weapon:1552']))
     subs = [p for p in w1552.get('note_sub', []) if '异彩' not in p[0] and 'passiveHarmRi' not in p[0]]
     subs.append([r'<passiveHarmRi:\s*50>', '<passiveHarmRi:10>'])
-    subs.append([r'异彩\(终伤\+50%\)', '异彩(终伤+10%)'])
+    subs.append([r'异彩\((?:终伤|伤害)\+50%\)', '异彩(伤害+10%)'])
     w1552['note_sub'] = subs
     w1552['_note'] = 'T549 R1 P2-3＋T564：保留噬魂卡面同步；烧火棍终伤 +50% 按 damage_ledger 固定词条额度（equip.bonus_pct=10）压到 +10%，卡面同步并移出 PENDING_CLASS_A'
     out['weapon:1552'] = w1552
