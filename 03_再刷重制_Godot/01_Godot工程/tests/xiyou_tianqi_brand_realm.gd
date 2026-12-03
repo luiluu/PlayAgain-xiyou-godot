@@ -479,11 +479,13 @@ func _links_pools() -> void:
 		and XTianqiBrandRealm.race_rank_bonus(a) == 1
 		and XTianqiBrandRealm.race_effective_rank(a, 3, 3) == 4
 		and XTianqiBrandRealm.race_effective_rank(a, 7, 7) == 7
+		and XTianqiBrandRealm.race_effective_rank(a, 7, 8) == 7
+		and XTianqiBrandRealm.race_rank_via_xrace(a) >= 0 and XTianqiBrandRealm.race_rank_via_xrace(a) <= 7
 		and XTianqiBrandRealm.skill_cost_pct(a) == -6
 		and XTianqiBrandRealm.daofa_all_amp_pct(a) == 30
 		and XTianqiBrandRealm.turn_end_cleanse_pct(a) == 0,
 		[XTianqiBrandRealm.daofa_choice_count(a, 3), XTianqiBrandRealm.race_effective_rank(a, 3, 3),
-		 XTianqiBrandRealm.skill_cost_pct(a), XTianqiBrandRealm.daofa_all_amp_pct(a)])
+		 XTianqiBrandRealm.race_rank_via_xrace(a), XTianqiBrandRealm.skill_cost_pct(a), XTianqiBrandRealm.daofa_all_amp_pct(a)])
 	_pick_all(a, {1: "yingyuan"})
 	_check("t676.hook_yingyuan", XTianqiBrandRealm.weak_hit_mp_pct(a) == 3 and XTianqiBrandRealm.daofa_choice_count(a, 3) == 3)
 
@@ -777,6 +779,7 @@ func _links_off_and_xiyou() -> void:
 		and XTianqiBrandRealm.daofa_all_amp_pct(b) == 0 \
 		and XTianqiBrandRealm.daofa_choice_count(b, 3) == 3 \
 		and XTianqiBrandRealm.race_rank_bonus(b) == 0 \
+		and XTianqiBrandRealm.race_rank_via_xrace(b) == 0 \
 		and XTianqiBrandRealm.alien_affix_amp_pct(b, false) == 0 \
 		and XTianqiBrandRealm.runeword_num_amp_pct(b) == 0 \
 		and XTianqiBrandRealm.turn_end_cleanse_pct(b) == 0 \

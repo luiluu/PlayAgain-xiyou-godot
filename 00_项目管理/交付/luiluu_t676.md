@@ -102,7 +102,7 @@
 | 不染 | 清心 | 3C（T681） | `daofa_choice_count(a, 3)`（返回 5/3） | `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/zhenqi.gd:567`（悟道法候选抽签处） | 掷道法候选个数由固定 3 改为 `daofa_choice_count(a, 3)`（不染当次即生效）。 |
 | 不染 | 映元 | 3C（T681） | `weak_hit_mp_pct(a)`（返回 3/0） | `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_elements.gd:778`（`after_apply()`） | `best_row` 命中本层弱点系且造成正伤害时，给施法者 `u` 回复 `floorf(u.mmp * pct / 100.0)` 魔法。 |
 | 铸骨 | 锋骨 | 3C（T681） | `daofa_benming_amp_pct(a)`（返回 50/0） | `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/zhenqi.gd:852`（`skill_view()` `daofa:benming:` 分支） | 本命兵加成系数乘 `(100 + daofa_benming_amp_pct(a)) / 100.0`（或整数 `scale_int_pct`）。 |
-| 铸骨 | 髓火 | 3D（T677） | `race_rank_bonus(a)` / `race_effective_rank(a, cur, seg_cap)` | `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/race.gd:66`（`rate()`）与 `race_battle.gd:33`（`rate_of()`） | 计算种族祝福生效阶时用 `race_effective_rank(a, rank, seg_cap)`（不超过本段阶上限 +1 且不超过七阶）。 |
+| 铸骨 | 髓火 | 3D（T677） | `race_rank_bonus(a)` / `race_effective_rank(a, cur, seg_cap)` / `race_rank_via_xrace(a)` | `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/race.gd`（T677 新增 `XRace.effective_rank(a)`）与 `race_battle.gd:33`（`rate_of()`） | **不自己读种族阶**：本模块已提供 `race_rank_via_xrace(a)`（以 `has_method("effective_rank")` 动态调 `XRace.effective_rank(a)`，T677 未合前安全返回 0，合后自动转发并守 ≤7 阶）；T677 在 `XRace.effective_rank(a)` 内调用 `XTianqiBrandRealm.race_effective_rank(a, raw_rank, seg_cap)`（或叠加 `race_rank_bonus(a)`），**满 7 阶叠髓火封顶 7 阶，不扩第 8 阶**。 |
 | 砥柱 | 回澜 | 3C（T681） | `heal_shield_out_pct(a)`（返回 6/0） | `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/damage.gd`（治疗乘区施法者侧）与 `battler.gd:320`（`shield_effect_bonus()` 或加盾入口施法者侧） | 自身作为施法者给出的治疗与护盾量乘 `(100 + heal_shield_out_pct(u)) / 100.0`。 |
 | 砥柱 | 积沙 | 3C（T681） | `skill_cost_pct(a)`（返回 -6/0） | `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_affix_battle.gd`（技能消耗汇总处）或 `battler.gd`（MP/TP 消耗入口） | 技能 MP/TP 消耗按 `skill_cost_pct(a)`（−6%）扣减，与其他减耗同口或后乘。 |
 | 真形 | 照形 | 3C（T681） | `alien_affix_amp_pct(a, is_finale)`（返回 20/0） | `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_alien_affix.gd:34`（`value()`）及 `alien_battle.gd` 非终焉词条入口 | 非终焉级异化词条的收益数值按 `scale_int_pct` 或 `(100 + amp) / 100.0` 放大 20%；`level == "zhongyan"` 传 `is_finale = true` 返回 0。 |
@@ -172,4 +172,5 @@
 ## 本分支提交
 
 - `2e6efb275` T676 T013 3B 真气：18 条标池＋境底联动核心与已合线接线（含专项 84/84 与 T438 开关对照脚手架）
-- 后续提交：交付单 `00_项目管理/交付/luiluu_t676.md` 与五档量数原始 JSON（`00_项目管理/交付截图/luiluu_t676/`）
+- `8735a384a` T676 交付单与 D271 五档 90 场开关对照量数原始结果入仓
+- 后续提交：补齐髓火 `XRace.effective_rank(a)` 动态钩子 `race_rank_via_xrace(a)`（满 7 阶封顶 7 阶不扩第 8 阶）与交付单说明
