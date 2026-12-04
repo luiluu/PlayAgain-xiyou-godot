@@ -79,6 +79,8 @@ var exact := false  # --exact：浮动关掉、乘上限（T258；T222 起缺省
 
 
 func _ready() -> void:
+	if not preload("res://tests/virtual_player/vp_test_mode_guard.gd").ensure_off(self, "k_calibrate"):  # T689：量数一律关测试模式，关不掉就拒跑
+		return
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--tier="):
 			tier_arg = a.substr(7)

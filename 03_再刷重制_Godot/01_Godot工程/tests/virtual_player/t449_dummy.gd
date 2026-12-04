@@ -8,6 +8,8 @@ var out_path := ""
 
 
 func _ready() -> void:
+	if not preload("res://tests/virtual_player/vp_test_mode_guard.gd").ensure_off(self, "t449_dummy"):  # T689：量数一律关测试模式，关不掉就拒跑
+		return
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out_path = a.substr(6)

@@ -5,6 +5,8 @@ var args := {}
 
 
 func _ready() -> void:
+	if not preload("res://tests/virtual_player/vp_test_mode_guard.gd").ensure_off(self, "vp_elem_c"):  # T689：量数一律关测试模式，关不掉就拒跑
+		return
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--") and a.contains("="):
 			args[a.substr(2, a.find("=") - 2)] = a.substr(a.find("=") + 1)

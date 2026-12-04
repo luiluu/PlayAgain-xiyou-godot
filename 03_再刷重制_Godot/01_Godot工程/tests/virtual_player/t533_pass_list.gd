@@ -10,6 +10,8 @@ const REF_DEF := 1640.0
 
 
 func _ready() -> void:
+	if not preload("res://tests/virtual_player/vp_test_mode_guard.gd").ensure_off(self, "t533_pass_list"):  # T689：量数一律关测试模式，关不掉就拒跑
+		return
 	_run.call_deferred()
 
 

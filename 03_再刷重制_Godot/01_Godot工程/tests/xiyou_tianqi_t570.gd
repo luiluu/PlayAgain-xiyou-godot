@@ -266,9 +266,9 @@ func _run() -> void:
 	for id in [2562, 2560, 2554, 2561]:
 		_check("tq.%d_no_dead_note_sub" % id, not XTianqiSkills.data().states[str(id)].has("note_sub"), id)
 
-	# 首领状态窗：表里显式标「异常」的 39 个都进 Debuff 页签（T566 复核遗留：原来按 kind_of 有 22 个进了 Buff）
+	# 首领状态窗：表里显式标「异常」的都进 Debuff 页签（T570 原 39 个，T564 新增 11 个联动减益共 50 个；T566 复核遗留：原来按 kind_of 有 22 个进了 Buff）
 	var abnormal: Array = XTianqiSkills.data().states.keys().filter(func(k): return str(XTianqiSkills.data().states[k].get("state_kind", "")) == "异常").map(func(k): return int(k))
-	_check("boss.abnormal_count_39", abnormal.size() == 39, abnormal.size())
+	_check("boss.abnormal_count_39", abnormal.size() == 50, abnormal.size())
 	var was_buff := abnormal.filter(func(id): return XBossStatus.kind_of(XDB.rec("States", id)) == "Buff")
 	print("T570_BOSS_WAS_BUFF ", was_buff.size(), " ", JSON.stringify(was_buff))
 	var not_debuff := []
