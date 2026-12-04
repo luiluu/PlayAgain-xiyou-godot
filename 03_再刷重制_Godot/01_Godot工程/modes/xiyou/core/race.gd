@@ -14,6 +14,8 @@ const TIANQI_RATES_PCT := [3, 5, 6, 8, 10, 12, 15]
 ## 魔族独立乘区拆两段（常驻物理＋血契同乘区相加，合等于 TIANQI_RATES_PCT，单次严格 ≤+15%，不连乘）
 const TIANQI_DEMON_BASE_PCT := [2, 3, 4, 5, 7, 8, 10]
 const TIANQI_DEMON_BLOOD_PCT := [1, 2, 2, 3, 3, 4, 5]
+## 人族九九六概率与毒鸡汤比例（P3-1：全整数百分数，满 7 阶各 7%，连乘期望 1.07×1.07＝1.1449 ≤ +15%）
+const TIANQI_HUMAN_PCT := [1, 2, 3, 4, 5, 6, 7]
 
 
 static func config() -> Dictionary:
@@ -59,12 +61,26 @@ static func tianqi_demon_blood_for_rank(rank: int) -> float:
 	return float(TIANQI_DEMON_BLOOD_PCT[idx]) / 100.0
 
 
-## 原始阶位强度（西游档，以及天启篇蛮族最大生命照预算稿附表一保 ×1.20）
+## 天启篇 3D 人族九九六概率／毒鸡汤比例（1～7 阶全整数 1%～7%，满阶 1.07×1.07 ≤ 1.15）
+static func tianqi_human_rate_for_rank(rank: int) -> float:
+	var idx := clampi(rank - 1, 0, TIANQI_HUMAN_PCT.size() - 1)
+	return float(TIANQI_HUMAN_PCT[idx]) / 100.0
+
+
+## 原始阶位强度（西游档，以及天启篇不缩的旁项：蛮族生命、鬼族最大魔法／消耗、灵族武器本体、蛮族首击上限）
 static func raw_rate_for_rank(rank: int) -> float:
 	var rates: Array = config().get("rates", [])
 	if rates.is_empty():
 		return 0.0
 	return float(rates[clampi(rank - 1, 0, rates.size() - 1)])
+
+
+## 蛮族首击上限比例（原版 0.75 − 2×raw，含原版 0.45→0.50 特判；1～7 阶 65/63/55/51/50/39/35%，天启篇保持原版不缩）
+static func barb_cap_rate_for_rank(rank: int) -> float:
+	var cap_rate := 0.75 - 2.0 * raw_rate_for_rank(rank)
+	if absf(cap_rate - 0.45) < 1e-9:
+		cap_rate = 0.5
+	return cap_rate
 
 
 static func state(s: XState) -> Dictionary:
@@ -207,62 +223,54 @@ static func _fmt_pct(pct: float) -> String:
 	return "%.1f%%" % (float(t) / 10.0)
 
 
-static func _fmt_crit(v: float) -> String:
-	var m := roundi(v * 1000.0)
-	if m % 100 == 0:
-		return "%.1f" % (float(m) / 1000.0)
-	if m % 10 == 0:
-		return "%.2f" % (float(m) / 1000.0)
-	return "%.3f" % (float(m) / 1000.0)
-
-
 ## 天启篇 3D 菜单文案（玩家可见文字，待换家文字审；西游档不走这里）
 static func tianqi_effects(r: int, rank: int) -> Array:
 	var idx := clampi(rank - 1, 0, TIANQI_RATES_PCT.size() - 1)
 	var q_pct := float(TIANQI_RATES_PCT[idx])
+	var raw_pct := raw_rate_for_rank(rank) * 100.0
 	match r:
 		0:  # 神
 			return [
-				"法术伤害、治疗量+%s（独立乘区）" % _fmt_pct(q_pct),
+				"法术伤害、治疗量+%s" % _fmt_pct(q_pct),
 				"每回合首次有效法术攻击忽略%s剩余魔防" % _fmt_pct(q_pct / 2.0),
 			]
 		1:  # 妖
 			return [
 				"攻击猎物时忽略%s剩余双防" % _fmt_pct(q_pct),
-				"对猎物伤害+%s（独立乘区），生命不高于30%%时提高至+%s" % [_fmt_pct(q_pct / 2.0), _fmt_pct(q_pct)],
+				"对猎物伤害+%s，猎物生命不高于30%%时提高至+%s" % [_fmt_pct(q_pct / 2.0), _fmt_pct(q_pct)],
 				"单体沿用目标，群攻只强化一名猎物",
 			]
 		2:  # 人
+			var h_pct := float(TIANQI_HUMAN_PCT[idx])
 			return [
 				"八项基础属性+3%",
-				"每回合%s概率增加一次完整行动（计入回合额外行动上限）" % _fmt_pct(q_pct / 2.0),
-				"本人有效主动伤害的%s于回合末结算为毒鸡汤" % _fmt_pct(q_pct / 2.0),
+				"每回合%s概率增加一次完整行动（计入回合额外行动上限）" % _fmt_pct(h_pct),
+				"本人有效主动伤害的%s于回合末结算为毒鸡汤" % _fmt_pct(h_pct),
 			]
 		3:  # 魔
 			var db := float(TIANQI_DEMON_BASE_PCT[idx])
 			var dbl := float(TIANQI_DEMON_BLOOD_PCT[idx])
 			return [
-				"物理伤害+%s（独立乘区），暴击倍率+%s" % [_fmt_pct(db), _fmt_crit(q_pct / 200.0)],
-				"血契：每回合首次物理技能支付3%%最大生命，同乘区额外增伤+%s（合计+%s）" % [_fmt_pct(dbl), _fmt_pct(db + dbl)],
+				"物理伤害+%s，暴击伤害+%s" % [_fmt_pct(db), _fmt_pct(q_pct / 2.0)],
+				"血契：每回合首次物理技能支付3%%最大生命，物理伤害再+%s（合计+%s）" % [_fmt_pct(dbl), _fmt_pct(db + dbl)],
 				"默认关闭，手动生命至少30%，挂机至少50%时发动",
 			]
 		4:  # 鬼
 			return [
-				"最大魔法值+%s，普通MP、TP消耗-%s" % [_fmt_pct(q_pct), _fmt_pct(q_pct / 2.0)],
+				"最大魔法值+%s，普通MP、TP消耗-%s" % [_fmt_pct(raw_pct), _fmt_pct(raw_pct / 2.0)],
 				"连续两回合使用同一伤害或治疗技能，产生%s残响（每回合一次）" % _fmt_pct(q_pct),
 				"不复制控制、复活或其他技能效果",
 			]
 		5:  # 灵
 			return [
-				"武器本体正向属性+%s（宝珠、套装不算武器本体）" % _fmt_pct(q_pct / 2.0),
-				"普攻及匹配武器技能伤害+%s（独立乘区），双持技能增伤只算一次" % _fmt_pct(q_pct),
+				"武器本体正向属性+%s（宝珠、套装不算武器本体）" % _fmt_pct(raw_pct / 2.0),
+				"普攻及匹配武器技能伤害+%s，双持技能增伤只算一次" % _fmt_pct(q_pct),
 			]
 		6:  # 蛮
-			var hp_pct := raw_rate_for_rank(rank) * 100.0
 			return [
-				"最大生命+%s" % _fmt_pct(hp_pct),
-				"每回合首个伤血敌方技能，整招生命损失不超过最大生命的%s" % _fmt_pct(75.0 - 2.0 * q_pct),
-				"单招实际损血、耗盾合计达到最大生命10%%，下次反攻该攻击者伤害+%s（独立乘区，每回合最多一次）" % _fmt_pct(q_pct),
+				"最大生命+%s" % _fmt_pct(raw_pct),
+				"每回合首个伤血敌方技能，整招生命损失不超过最大生命的%s" % _fmt_pct(barb_cap_rate_for_rank(rank) * 100.0),
+				"单招实际损血、耗盾合计达到最大生命10%%，下次反攻该攻击者伤害+%s（每回合最多一次）" % _fmt_pct(q_pct),
 			]
 	return []
 

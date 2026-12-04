@@ -9,6 +9,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a == "--t677=off":
 			on = false
+	XTestMode.unlock_override = "user://__t677_no_test_mode_unlock__"
+	XTestMode.state_override = "user://__t677_no_test_mode_state__"
 	XRaceBattle.TIANQI_3D = on
-	print("T677_BENCH|TIANQI_3D=%s" % ("on" if on else "off"))
+	print("T677_BENCH|TIANQI_3D=%s|test_mode=%s" % ["on" if on else "off", str(XTestMode.enabled())])
 	super._ready()

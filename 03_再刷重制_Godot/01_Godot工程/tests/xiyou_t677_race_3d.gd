@@ -84,12 +84,16 @@ func _test_1_rates_and_effective_rank() -> void:
 	var want_q := [3, 5, 6, 8, 10, 12, 15]
 	var want_db := [2, 3, 4, 5, 7, 8, 10]
 	var want_dbl := [1, 2, 2, 3, 3, 4, 5]
+	var want_h := [1, 2, 3, 4, 5, 6, 7]
 	var sum_ok := true
 	for i in 7:
 		if XRace.TIANQI_RATES_PCT[i] != want_q[i] or XRace.TIANQI_DEMON_BASE_PCT[i] != want_db[i] \
-			or XRace.TIANQI_DEMON_BLOOD_PCT[i] != want_dbl[i] or want_db[i] + want_dbl[i] != want_q[i]:
+			or XRace.TIANQI_DEMON_BLOOD_PCT[i] != want_dbl[i] or want_db[i] + want_dbl[i] != want_q[i] \
+			or XRace.TIANQI_HUMAN_PCT[i] != want_h[i]:
 			sum_ok = false
-	_check("t1_integer_rate_tables", sum_ok, [XRace.TIANQI_RATES_PCT, XRace.TIANQI_DEMON_BASE_PCT, XRace.TIANQI_DEMON_BLOOD_PCT])
+	var human_exp := (1.0 + float(want_h[6]) / 100.0) * (1.0 + float(want_h[6]) / 100.0)
+	_check("t1_integer_rate_tables", sum_ok and human_exp <= 1.15 + 1e-9,
+		[XRace.TIANQI_RATES_PCT, XRace.TIANQI_DEMON_BASE_PCT, XRace.TIANQI_DEMON_BLOOD_PCT, XRace.TIANQI_HUMAN_PCT, human_exp])
 
 	var lg := _make_logic(true)
 	var s := lg.state
@@ -227,14 +231,28 @@ func _test_3_seven_races_exact_values() -> void:
 		and _near(yao_hi_mul, 1.075) and _near(yao_lo_mul, 1.15),
 		{"defIgnore": yao_di, "hi": yao_hi_mul, "lo": yao_lo_mul})
 
-	# [2] 人族 7 阶：八项 ×1.03、毒鸡汤 7.5%、九九六概率 7.5%
+	# [2] 人族 7 阶：八项 ×1.03、毒鸡汤整数 7%、九九六概率整数 7%（连乘期望 1.07×1.07=1.1449 ≤ 1.15）
 	_set_race(s, a, -1, 1)
 	var base_atk := a.param(2)
 	_set_race(s, a, 2, 7)
 	var human_atk := a.param(2)
-	_check("t3_human_param_103_and_rate_15",
-		_near(human_atk, XRaceBattle.js_round(base_atk * 1.03)) and _near(XRaceBattle.rate_of(a) / 2.0, 0.075),
-		{"base_atk": base_atk, "human_atk": human_atk, "half_q": XRaceBattle.rate_of(a) / 2.0})
+	var hq := XRaceBattle.human_rate_of(a)
+	XRaceBattle.start(lg)
+	e.hp = e.mhp
+	XRaceBattle.begin(lg, a, sk_phys, [e], [])
+	var h_mark := XRaceBattle.before_hp(lg, a, sk_phys, e)
+	var h_dealt := e.hp - maxf(1.0, e.hp - 10000.0)
+	e.hp -= h_dealt
+	XRaceBattle.after_hp(lg, a, sk_phys, e, h_mark)
+	XRaceBattle.finish(lg, [])
+	var h_poisons: Array = XRaceBattle.state(lg, a).poison
+	var h_poison_amt := float(h_poisons[0].amount) if not h_poisons.is_empty() else -1.0
+	e.hp = e.mhp
+	_check("t3_human_param_103_and_rate_7",
+		_near(human_atk, XRaceBattle.js_round(base_atk * 1.03))
+		and _near(hq, 0.07) and (1.0 + hq) * (1.0 + hq) <= 1.15 + 1e-9
+		and h_dealt > 0.0 and _near(h_poison_amt, h_dealt * 0.07, 1e-3),
+		{"base_atk": base_atk, "human_atk": human_atk, "hq": hq, "dealt": h_dealt, "poison_amt": h_poison_amt})
 
 	# [3] 魔族 1～7 阶：常驻+血契每阶单次 ≤1.15，爆伤 +q/2（7 阶 +0.075）
 	var demon_all_ok := true
@@ -251,17 +269,17 @@ func _test_3_seven_races_exact_values() -> void:
 			demon_all_ok = false
 	_check("t3_demon_all_7_ranks_cap_115_crit_075", demon_all_ok)
 
-	# [4] 鬼族 7 阶：最大魔法 ×1.15（不是 ×1.20）、消耗 ×(1-7.5%) 向上取整、残响 15%
+	# [4] 鬼族 7 阶：最大魔法保 ×1.20（预算稿）、消耗保原版 −10%（100→90）、残响 15%
 	_set_race(s, a, -1, 1)
 	var base_mmp := a.param(1)
 	_set_race(s, a, 4, 7)
 	var ghost_mmp := a.param(1)
-	var ghost_cost := XRaceBattle.cost(a, 100)  # ceil(100 * 0.925) = 93
-	_check("t3_ghost_mmp_115_cost_93_echo_15",
-		_near(ghost_mmp, XRaceBattle.js_round(base_mmp * 1.15)) and ghost_cost == 93 and _near(XRaceBattle.rate_of(a), 0.15),
+	var ghost_cost := XRaceBattle.cost(a, 100)  # ceil(100 * 0.90) = 90
+	_check("t3_ghost_mmp_120_cost_90_echo_15",
+		_near(ghost_mmp, XRaceBattle.js_round(base_mmp * 1.20)) and ghost_cost == 90 and _near(XRaceBattle.rate_of(a), 0.15),
 		{"base_mmp": base_mmp, "ghost_mmp": ghost_mmp, "cost100": ghost_cost})
 
-	# [5] 灵族 7 阶：武器本体加值 ×7.5%（param_plus）、匹配兵器 ×1.15
+	# [5] 灵族 7 阶：武器本体加值保原版 +10%（param_plus）、匹配兵器 ×1.15
 	_set_race(s, a, -1, 1)
 	var w_atk := 0.0
 	for eq in a.equip_list():
@@ -269,10 +287,10 @@ func _test_3_seven_races_exact_values() -> void:
 			w_atk += XRaceBattle.weapon_body(eq, 2)
 	_set_race(s, a, 5, 7)
 	var ling_plus := XRaceBattle.param_plus(a, 2)
-	_check("t3_ling_weapon_body_7_5_pct", w_atk > 0.0 and _near(ling_plus, w_atk * 0.075),
+	_check("t3_ling_weapon_body_10_pct", w_atk > 0.0 and _near(ling_plus, w_atk * 0.10),
 		{"weapon_body_atk": w_atk, "param_plus": ling_plus})
 
-	# [6] 蛮族 7 阶：最大生命保 ×1.20（预算稿附表一）、首击上限 1～7 阶 69%→45% 无 0.5 回跳、反攻独立 ×1.15（非 1.30/1.225）
+	# [6] 蛮族 7 阶：最大生命保 ×1.20（预算稿附表一）、首击上限保原版 35%（5 阶 50%）、反攻独立 ×1.15（非 1.30/1.225）
 	_set_race(s, a, -1, 1)
 	var base_mhp := a.param(0)
 	_set_race(s, a, 6, 7)
@@ -286,7 +304,7 @@ func _test_3_seven_races_exact_values() -> void:
 	XRaceBattle.finish(lg, [])
 	var barb_ops: Array = barb_cnt.moduleTrace.filter(func(t): return str(t.module) == "race-blessings")[0].ops
 	var barb_mul := float(barb_ops.filter(func(o): return o.field == "finalMultiplier")[0].value)
-	# 蛮骨首击上限：7 阶应为 0.75 - 2*0.15 = 0.45（4500），不再跳回 0.50（5000）
+	# 蛮骨首击上限保原版：7 阶 0.75 - 2*0.20 = 0.35（3500），5 阶 0.50（5000）
 	XRaceBattle.start(lg)
 	XRaceBattle.state(lg, a).maxHp = 10000.0
 	a.hp = 10000.0
@@ -295,11 +313,20 @@ func _test_3_seven_races_exact_values() -> void:
 	var allowed_7 := XRaceBattle.limit_loss(lg, a, 9000.0)
 	XRaceBattle.after_hp(lg, e, sk_phys, a, mark)
 	XRaceBattle.finish(lg, [])
-	_check("t3_barb_mhp_120_counter_115_cap_45",
+	_set_race(s, a, 6, 5)
+	XRaceBattle.start(lg)
+	XRaceBattle.state(lg, a).maxHp = 10000.0
+	a.hp = 10000.0
+	XRaceBattle.begin(lg, e, sk_phys, [a], [])
+	var mark5 := XRaceBattle.before_hp(lg, e, sk_phys, a)
+	var allowed_5 := XRaceBattle.limit_loss(lg, a, 9000.0)
+	XRaceBattle.after_hp(lg, e, sk_phys, a, mark5)
+	XRaceBattle.finish(lg, [])
+	_check("t3_barb_mhp_120_counter_115_cap_35",
 		_near(barb_mhp, XRaceBattle.js_round(base_mhp * 1.20))
 		and _near(barb_mul, 1.15)
-		and _near(allowed_7, 4500.0),
-		{"base_mhp": base_mhp, "barb_mhp": barb_mhp, "counter_mul": barb_mul, "cap_7": allowed_7, "root_cnt": root_b.counter != null, "eroot": eroot != null})
+		and _near(allowed_7, 3500.0) and _near(allowed_5, 5000.0),
+		{"base_mhp": base_mhp, "barb_mhp": barb_mhp, "counter_mul": barb_mul, "cap_7": allowed_7, "cap_5": allowed_5, "root_cnt": root_b.counter != null, "eroot": eroot != null})
 	lg.end_battle(0)
 
 
@@ -390,15 +417,17 @@ func _test_5_menu_effects_text() -> void:
 	var gho7 := "\n".join(XRace.effects(4, 7))
 	var lin7 := "\n".join(XRace.effects(5, 7))
 	var bar7 := "\n".join(XRace.effects(6, 7))
+	var all_txt := "\n".join([god7, yao7, hum7, dem7, gho7, lin7, bar7])
 	_check("t5_tianqi_menu_text_7_races",
-		god7.contains("+15%") and god7.contains("7.5%")
-		and yao7.contains("15%") and yao7.contains("+7.5%")
-		and hum7.contains("+3%") and hum7.contains("7.5%")
-		and dem7.contains("+10%") and dem7.contains("+5%") and dem7.contains("+15%") and dem7.contains("0.075")
-		and gho7.contains("+15%") and gho7.contains("-7.5%")
-		and lin7.contains("+7.5%") and lin7.contains("+15%")
-		and bar7.contains("最大生命+20%") and bar7.contains("45%") and bar7.contains("+15%") and not bar7.contains("30%"),
-		{"god": god7, "yao": yao7, "dem": dem7, "bar": bar7})
+		not all_txt.contains("独立乘区") and not all_txt.contains("同乘区")
+		and god7.contains("+15%") and god7.contains("7.5%")
+		and yao7.contains("15%") and yao7.contains("+7.5%") and yao7.contains("猎物生命不高于30%")
+		and hum7.contains("+3%") and hum7.contains("每回合7%概率") and hum7.contains("有效主动伤害的7%")
+		and dem7.contains("+10%") and dem7.contains("物理伤害再+5%（合计+15%）") and dem7.contains("暴击伤害+7.5%")
+		and gho7.contains("最大魔法值+20%") and gho7.contains("-10%") and gho7.contains("15%残响")
+		and lin7.contains("武器本体正向属性+10%") and lin7.contains("+15%")
+		and bar7.contains("最大生命+20%") and bar7.contains("35%") and bar7.contains("+15%") and not bar7.contains("30%"),
+		{"god": god7, "yao": yao7, "hum": hum7, "dem": dem7, "gho": gho7, "lin": lin7, "bar": bar7})
 
 
 # ---- 6. 回退开关 TIANQI_3D=false 与西游档零改动 ----
@@ -443,13 +472,16 @@ func _test_6_rollback_and_xiyou_untouched() -> void:
 	XRaceBattle.after_hp(lg_xy, e_xy, sk_phys, a_xy, xy_mark)
 	XRaceBattle.finish(lg_xy, [])
 	var xy_txt := "\n".join(XRace.effects(6, 7))
+	_set_race(s_xy, a_xy, 2, 7)
+	var xy_hq := XRaceBattle.human_rate_of(a_xy)
 	_check("t6_xiyou_zero_change",
 		not XRaceBattle.tianqi_3d_on(s_xy)
-		and _near(XRaceBattle.rate_of(a_xy), 0.15)
+		and _near(XRaceBattle.rate_of(a_xy), 0.20)
+		and _near(xy_hq, 0.10)
 		and xy_pm_ops.size() == 2
 		and _near(float(xy_pm_ops[0].value), 1.20)
 		and _near(float(xy_pm_ops[1].value), 1.10)
 		and _near(xy_cap5, 5000.0)
 		and xy_txt.contains("30%"),
-		{"rate5": XRaceBattle.rate_of(a_xy), "pm_ops": xy_pm_ops, "cap5": xy_cap5, "txt": xy_txt})
+		{"rate7": XRaceBattle.rate_of(a_xy), "xy_hq": xy_hq, "pm_ops": xy_pm_ops, "cap5": xy_cap5, "txt": xy_txt})
 	lg_xy.end_battle(0)
