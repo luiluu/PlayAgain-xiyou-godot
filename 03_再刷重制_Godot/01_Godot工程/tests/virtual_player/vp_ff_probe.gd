@@ -29,6 +29,8 @@ var hp1_hold := false              # T313：每次有人行动前都把敌人的
 
 
 func _ready() -> void:
+	if not preload("res://tests/virtual_player/vp_test_mode_guard.gd").ensure_off(self, "vp_ff_probe"):  # T689：量数一律关测试模式，关不掉就拒跑
+		return
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--snap="):
 			snap = a.substr(7)

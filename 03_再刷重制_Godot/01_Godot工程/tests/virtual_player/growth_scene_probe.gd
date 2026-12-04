@@ -34,6 +34,8 @@ const DUNGEON_DEPTH := 1  # 副本入口传送目的地往里再走几跳（挡�
 
 
 func _ready() -> void:
+	if not preload("res://tests/virtual_player/vp_test_mode_guard.gd").ensure_off(self, "growth_scene_probe"):  # T689：量数一律关测试模式，关不掉就拒跑
+		return
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--focals="):
 			focals = Array(a.substr(9).split(",")).map(func(x): return int(x))

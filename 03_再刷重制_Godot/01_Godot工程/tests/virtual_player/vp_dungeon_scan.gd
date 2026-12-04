@@ -6,6 +6,8 @@ const FastForward := preload("res://tests/virtual_player/vp_fastforward.gd")
 
 
 func _ready() -> void:
+	if not preload("res://tests/virtual_player/vp_test_mode_guard.gd").ensure_off(self, "vp_dungeon_scan"):  # T689：量数一律关测试模式，关不掉就拒跑
+		return
 	_run.call_deferred()
 
 

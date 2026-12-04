@@ -19,6 +19,8 @@ var _clock := []
 
 func _ready() -> void:
 	if has_meta("runner"):
+		if not preload("res://tests/virtual_player/vp_test_mode_guard.gd").ensure_off(self, "xiyou_virtual_player"):  # T689：虚拟玩家长跑也是量数，一律关测试模式
+			return
 		_run.call_deferred()
 		return
 	var runner := Node.new()
