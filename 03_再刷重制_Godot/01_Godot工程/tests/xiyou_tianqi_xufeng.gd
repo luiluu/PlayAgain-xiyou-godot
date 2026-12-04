@@ -98,7 +98,7 @@ func _run() -> void:
 	XTianqiSkills.ACTOR_TRAITS_STRIP = false
 	a.param_mark_dirty()
 	check("tq.strip.off_atk_times", is_equal_approx(a.attack_times_add(), 2.0), a.attack_times_add())
-	check("tq.strip.off_phys_rate", is_equal_approx(a.element_rate(1), 0.8), a.element_rate(1))
+	check("tq.strip.off_phys_rate", is_equal_approx(a.element_rate(1), 0.9), a.element_rate(1))  # T693：自带每系最低 0.90（原 0.80 恢复后封顶到 0.90）
 	XTianqiSkills.ACTOR_TRAITS_STRIP = true
 	a.param_mark_dirty()
 

@@ -191,7 +191,7 @@ func _test_2_multiply_gear_and_timed_state() -> void:
 		_near(rem_base, 0.90) and _near(rem_jin, 0.0) and _near(rem_fire, 0.0) and _near(rem_ice, 0.90),
 		{"base": rem_base, "jin": rem_jin, "fire": rem_fire, "ice": rem_ice})
 
-	# 非 0 状态（火语 722：火 1.5）× 固定 −30%（0.70）× 自带 0.90 ＝ 0.945；状态吸收（圣光普照 1371：暗吸收）天启篇不转负
+	# 非 0 状态（火语 722：火 1.5，state_delta = +0.50）沿用加算叠在 固定 −30%（0.70）× 自带 0.90（＝0.63）之后 ＝ 1.13；状态吸收（圣光普照 1371：暗吸收）天启篇不转负
 	_put_equips(a, [{"kind": "armor", "id": 99696, "etypeId": 2, "params": [0, 0, 0, 0, 0, 0, 0, 0],
 		"traits": [{"code": 11, "dataId": 2, "value": 0.70}], "note": "", "meta": {}}])
 	a.add_state(722)
@@ -201,8 +201,8 @@ func _test_2_multiply_gear_and_timed_state() -> void:
 	var r_st_abs := a.element_rate(9)
 	var is_abs9 := a.is_absorb_element(9)
 	a.remove_state(1371)
-	_check("t2_state_mult_and_no_absorb",
-		_near(r_st_weak, 0.70 * 0.90 * 1.50) and r_st_abs > 0.0 and not is_abs9,
+	_check("t2_state_add_and_no_absorb",
+		_near(r_st_weak, 0.70 * 0.90 + 0.50) and r_st_abs > 0.0 and not is_abs9,
 		{"st_weak": r_st_weak, "st_abs9": r_st_abs, "is_abs9": is_abs9})
 	lg.end_battle(0)
 

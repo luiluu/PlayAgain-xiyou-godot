@@ -1810,7 +1810,7 @@ static func _orb_trait_dropped(eq: Dictionary, t: Dictionary, dm: Dictionary) ->
 ## - 固定词条装备来源的同系元素抗性合计封在 −30%（最低 0.70），易伤（>1）照加
 ## - T693（Kyo 12-04 事项 98 拍 T536 拍板卡甲）：本体＋职业＋被动 passiveELEM 合成自带有效度，每系最低 0.90
 ##   （最多 −10%，常驻免疫／近免疫压到 0.90、易伤照留），和装备一路相乘；天启篇我方不读元素吸收
-## - 角色主动放的限时无敌／免疫状态（如佛祖金身 1375、火焰减伤 2543）保留 0；非 0 状态按独立乘子相乘
+## - 角色主动放的限时无敌／免疫状态（如佛祖金身 1375、火焰减伤 2543）保留 0；非 0 状态沿用加算叠在装备×自带之后
 static func actor_element_rate(a: XActor, e: int) -> float:
 	var imm: Dictionary = split_caps().get("immunity_fold", {}) if split_caps().get("immunity_fold") is Dictionary else {}
 	var fold_res := float(imm.get("resist_pct", 30)) / 100.0
@@ -1865,8 +1865,7 @@ static func actor_element_rate(a: XActor, e: int) -> float:
 	var eff_gear_res := minf(fixed_cap, gear_res)
 	var gear_rate := maxf(0.0, 1.0 - eff_gear_res + gear_weak)
 	var self_rate := self_floor if self_imm else maxf(self_floor, 1.0 + self_delta)
-	var state_rate := maxf(0.0, 1.0 + state_delta)
-	return XYomiJingliu.element_rate(a, e, gear_rate * self_rate * state_rate)
+	return XYomiJingliu.element_rate(a, e, maxf(0.0, gear_rate * self_rate + state_delta))
 
 
 ## 天启篇我方每回合自动回复分线封顶（XTianqiAffixBattle.xparam(a, 7, value) 调；九.7甲）：
