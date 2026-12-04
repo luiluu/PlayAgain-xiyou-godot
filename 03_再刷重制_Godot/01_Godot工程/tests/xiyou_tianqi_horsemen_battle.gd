@@ -85,6 +85,7 @@ func _run() -> void:
 	_plague_minions()
 	_plain()
 	_review_fixes()
+	_elements()
 	var passed := results.filter(func(r): return r.passed).size()
 	for r in results:
 		if not r.passed:
@@ -412,14 +413,17 @@ func _plague_minions() -> void:
 	var la := XTianqiHorsemen.perform(lg, adds[0], XTianqiHorsemen._minion_pick("A")[0], null)
 	var ha := la.filter(func(l): return l.type == "hit")
 	_check("minion_a_most_defiance", ha.size() == 1 and is_same(ha[0].target, top), ha.map(func(l): return l.target.display_name()))
-	var want_a := XTianqiHorsemen.hit_value(adds[0].atk, top.def, adds[0].atk * float(mt.A.coef), float(XTianqiCombat.taken_parts(top, lg.state).mult))
+	var calib_p := float(XTianqiHorsemen.elem_calib_pct(f)) / 100.0
+	var raw_a := XTianqiHorsemen.hit_value(adds[0].atk, top.def, adds[0].atk * float(mt.A.coef) * calib_p, float(XTianqiCombat.taken_parts(top, lg.state).mult))
+	var want_a := floorf(raw_a * XTianqiHorsemen.strike_element_rate(top, int(mt.A.element), lg.state))
 	_check("minion_a_physical", not ha.is_empty() and absf(float(ha[0].hp) - want_a) <= 1.0, [ha[0].hp if not ha.is_empty() else -1, want_a])
 	_check("minion_a_no_defiance", int(XTianqiHorsemen.mark_of(lg, top).defiance) == 3)
 	# B：全体魔法，系数 0.5，打魔防
 	var lb := XTianqiHorsemen.perform(lg, adds[1], XTianqiHorsemen._minion_pick("B")[0], null)
 	var hb := lb.filter(func(l): return l.type == "hit")
 	var t0: XActor = hb[0].target if not hb.is_empty() else lg.actors[0]
-	var want_b := XTianqiHorsemen.hit_value(adds[1].mat, t0.mdf, adds[1].mat * float(mt.B.coef), float(XTianqiCombat.taken_parts(t0, lg.state).mult))
+	var raw_b := XTianqiHorsemen.hit_value(adds[1].mat, t0.mdf, adds[1].mat * float(mt.B.coef) * calib_p, float(XTianqiCombat.taken_parts(t0, lg.state).mult))
+	var want_b := floorf(raw_b * XTianqiHorsemen.strike_element_rate(t0, int(mt.B.element), lg.state))
 	_check("minion_b_all", hb.size() == lg.alive(lg.actors).size() and hb.size() >= 2, [hb.size(), lg.alive(lg.actors).size()])
 	_check("minion_b_magical", bool(hb[0].skill.magical) and absf(float(hb[0].hp) - want_b) <= 1.0, [hb[0].hp, want_b])
 	# C：两名不同的人各 +1 不服，不打伤害（抽 20 次，每次都要是两个不同的人）
@@ -581,3 +585,168 @@ func _review_fixes() -> void:
 			_check("review2_red_stale_atk_" + tag, follow and _near(atk1, atk0), [follow, atk0, atk1])
 		lg.end_battle(0)
 	XTianqiHorsemen.FRESH_PARAM = true
+
+
+## 八、T692 骑士／影子／援军／小怪招式带元素、抗性两路生效、雷火弹火雷分系、重标整数百分比、开关回退与西游档隔离
+func _elements() -> void:
+	# 1) 全招式元素映射核对（本体、35 层影子、战争援军、混子小弟 A/B）
+	var lg_d := _logic("death")
+	var fd := XTianqiHorsemen.fight(lg_d)
+	fd.finale = int(XTianqiHorsemen.knight("death").finale.full)
+	var sk_fin: Dictionary = XTianqiHorsemen._death_pick(lg_d, fd, 0)[0]
+	lg_d.turn = int(XTianqiHorsemen.knight("death").holy_sword.every)
+	var sk_hs: Dictionary = XTianqiHorsemen._death_pick(lg_d, fd, 1)[0]
+	var follow_logs := XTianqiHorsemen._follow_up(lg_d, fd, fd.knight)
+	var follow_el := int(follow_logs[0].skill.damage.elementId) if not follow_logs.is_empty() else -1
+	_check("elem_death_body", int(sk_hs.damage.elementId) == 8 and follow_el == 8 and int(sk_fin.damage.elementId) == 9,
+		[sk_hs.damage.elementId, follow_el, sk_fin.damage.elementId])
+	lg_d.end_battle(0)
+
+	var s_ds := _state("jianxian")
+	XTianqiHorsemen.prepare("death", s_ds, "shadow")
+	var lg_ds := XBattleLogic.new()
+	lg_ds.setup(0, s_ds)
+	lg_ds.turn = 1
+	var sk_dsh: Dictionary = XTianqiHorsemen._death_shadow_pick(lg_ds, XTianqiHorsemen.fight(lg_ds))[0]
+	_check("elem_death_shadow", int(sk_dsh.damage.elementId) == 8, sk_dsh.damage.elementId)
+
+	# 战争：本体四招（含雷火弹火段 2／雷段 5）、援军 2、影子 2
+	var lg_w := _logic("war")
+	var fw := XTianqiHorsemen.fight(lg_w)
+	var sk_add: Dictionary = XTianqiHorsemen.decide(lg_w, fw.adds[0])[0]
+	fw.sparks = 10
+	fw.cd.clear()
+	var sk_bomb: Dictionary = XTianqiHorsemen._war_pick(lg_w, fw)[0]
+	var bomb_logs := XTianqiHorsemen.perform(lg_w, fw.knight, sk_bomb, null)
+	var bomb_hits := bomb_logs.filter(func(l): return l.type == "hit")
+	var bomb_els := {}
+	for bh in bomb_hits:
+		bomb_els[int(bh.skill.damage.elementId)] = true
+	fw.sparks = 25
+	fw.cd.clear()
+	var sk_fw: Dictionary = XTianqiHorsemen._war_pick(lg_w, fw)[0]
+	fw.sparks = 0
+	fw.cd["kindle"] = 99
+	lg_w.turn = 1
+	var sk_wv: Dictionary = XTianqiHorsemen._war_pick(lg_w, fw)[0]
+	lg_w.turn = 2
+	var sk_cr: Dictionary = XTianqiHorsemen._war_pick(lg_w, fw)[0]
+	_check("elem_war_body", int(sk_add.damage.elementId) == 2 and int(sk_fw.damage.elementId) == 2
+		and int(sk_wv.damage.elementId) == 2 and int(sk_cr.damage.elementId) == 2
+		and bomb_els.has(2) and bomb_els.has(5) and bomb_els.size() == 2,
+		[sk_add.damage.elementId, sk_fw.damage.elementId, sk_wv.damage.elementId, sk_cr.damage.elementId, bomb_els.keys()])
+	lg_w.end_battle(0)
+
+	# 饥荒：题海 3、上岸 3、破产 7、百亿剑雨 7
+	var lg_f := _logic("famine")
+	var ff := XTianqiHorsemen.fight(lg_f)
+	lg_f.turn = 1
+	var sk_sea: Dictionary = XTianqiHorsemen._famine_pick(lg_f, ff, 0)[0]
+	var sk_land: Dictionary = XTianqiHorsemen._famine_pick(lg_f, ff, 1)[0]
+	ff.broke1 = true
+	lg_f.turn = 3
+	var sk_bank: Dictionary = XTianqiHorsemen._famine_pick(lg_f, ff, 0)[0]
+	ff.broke2 = true
+	var sk_rain: Dictionary = XTianqiHorsemen._famine_pick(lg_f, ff, 0)[0]
+	_check("elem_famine_body", int(sk_sea.damage.elementId) == 3 and int(sk_land.damage.elementId) == 3
+		and int(sk_bank.damage.elementId) == 7 and int(sk_rain.damage.elementId) == 7,
+		[sk_sea.damage.elementId, sk_land.damage.elementId, sk_bank.damage.elementId, sk_rain.damage.elementId])
+	lg_f.end_battle(0)
+
+	# 瘟疫：盾击 6、影子不服来打我 6、小弟 A 板砖 4、小弟 B 喷嚏 6
+	var lg_p := _logic("plague")
+	var fp := XTianqiHorsemen.fight(lg_p)
+	var sk_bash: Dictionary = XTianqiHorsemen.decide(lg_p, fp.knight)[0]
+	var sk_ma: Dictionary = XTianqiHorsemen._minion_pick("A")[0]
+	var sk_mb: Dictionary = XTianqiHorsemen._minion_pick("B")[0]
+	lg_p.end_battle(0)
+	var s_ps := _state("jianxian")
+	XTianqiHorsemen.prepare("plague", s_ps, "shadow")
+	var lg_ps := XBattleLogic.new()
+	lg_ps.setup(0, s_ps)
+	var sk_ps: Dictionary = XTianqiHorsemen.decide(lg_ps, lg_ps.enemies[0])[0]
+	_check("elem_plague_all", int(sk_bash.damage.elementId) == 6 and int(sk_ps.damage.elementId) == 6
+		and int(sk_ma.damage.elementId) == 4 and int(sk_mb.damage.elementId) == 6,
+		[sk_bash.damage.elementId, sk_ps.damage.elementId, sk_ma.damage.elementId, sk_mb.damage.elementId])
+	lg_ps.end_battle(0)
+
+	# 2) 两路元素抗性（固定 −30% 与随机 −40%）在 35 层影子与 36 层本体均独立生效且相乘
+	var t_ds: XActor = lg_ds.actors[0]
+	var kn_ds: XEnemy = lg_ds.enemies[0]
+	var base_eq: Array = t_ds.equips.duplicate(true)
+	var mk_armor := func(tr: Array, af: Array, note_s := "") -> Dictionary:
+		var eq: Dictionary = XDB.rec("Armors", 1).duplicate(true)
+		eq["kind"] = "armor"
+		eq["traits"] = tr
+		eq["tianqi_affixes"] = af
+		eq["note"] = note_s
+		return eq
+	t_ds.equips = [mk_armor.call([], [])]
+	t_ds.refresh_passive()
+	var r0 := XTianqiHorsemen.strike_element_rate(t_ds, 8, lg_ds.state)
+	var v0 := float(XTianqiHorsemen._strike(lg_ds, kn_ds, t_ds, sk_dsh, 100000.0, false).hp)
+	# 仅固定词条 −30%（0.70）
+	t_ds.equips = [mk_armor.call([{"code": XBattler.TRAIT_ELEMENT_RATE, "dataId": 8, "value": 0.7}], [])]
+	t_ds.refresh_passive()
+	var r_fixed := XTianqiHorsemen.strike_element_rate(t_ds, 8, lg_ds.state)
+	var v_fixed := float(XTianqiHorsemen._strike(lg_ds, kn_ds, t_ds, sk_dsh, 100000.0, false).hp)
+	# 仅随机词条 −40%
+	t_ds.equips = [mk_armor.call([], [{"key": "element_resist", "tier": 4, "grade": "perfect", "value": 40, "extra": {"element": "holy"}}])]
+	t_ds.refresh_passive()
+	var r_rand := XTianqiHorsemen.strike_element_rate(t_ds, 8, lg_ds.state)
+	var v_rand := float(XTianqiHorsemen._strike(lg_ds, kn_ds, t_ds, sk_dsh, 100000.0, false).hp)
+	# 两路叠满
+	t_ds.equips = [mk_armor.call(
+		[{"code": XBattler.TRAIT_ELEMENT_RATE, "dataId": 8, "value": 0.7}],
+		[{"key": "element_resist", "tier": 4, "grade": "perfect", "value": 40, "extra": {"element": "holy"}}])]
+	t_ds.refresh_passive()
+	var r_both := XTianqiHorsemen.strike_element_rate(t_ds, 8, lg_ds.state)
+	var v_both := float(XTianqiHorsemen._strike(lg_ds, kn_ds, t_ds, sk_dsh, 100000.0, false).hp)
+	_check("elem_resist_two_paths_shadow",
+		v0 > 0.0 and r_fixed < r0 and v_fixed < v0 and _near(r_rand, r0 * 0.6, 1e-4) and absf(v_rand - floorf(v0 * 0.6)) <= 2.0
+		and _near(r_both, r_fixed * 0.6, 1e-4) and absf(v_both - floorf(v_fixed * 0.6)) <= 2.0,
+		[[r0, r_fixed, r_rand, r_both], [v0, v_fixed, v_rand, v_both]])
+
+	# 3) 开关关闭回退：不带元素、不乘抗性、不乘 elem_calib_pct
+	XTianqiHorsemen.SKILL_ELEMENTS = false
+	var sk_off: Dictionary = XTianqiHorsemen._death_shadow_pick(lg_ds, XTianqiHorsemen.fight(lg_ds))[0]
+	var v_off := float(XTianqiHorsemen._strike(lg_ds, kn_ds, t_ds, sk_dsh, 100000.0, false).hp)
+	var want_off := XTianqiHorsemen.hit_value(kn_ds.atk, t_ds.def, 100000.0, float(XTianqiCombat.taken_parts(t_ds, lg_ds.state).mult))
+	_check("elem_switch_off_rollback", int(sk_off.damage.elementId) == 0
+		and XTianqiHorsemen.elem_calib_pct(XTianqiHorsemen.fight(lg_ds)) == 100
+		and XTianqiHorsemen.strike_element_rate(t_ds, 8, lg_ds.state) == 1.0
+		and absf(v_off - want_off) <= 1.0,
+		[sk_off.damage.elementId, v_off, want_off])
+	XTianqiHorsemen.SKILL_ELEMENTS = true
+	t_ds.equips = base_eq
+	t_ds.refresh_passive()
+	lg_ds.end_battle(0)
+
+	# 4) 免疫（状态 0）与元素吸收（天蓬元帅雷电吸收）
+	var lg_b := _logic("war")
+	var kn_b: XEnemy = lg_b.enemies[0]
+	var t_b: XActor = lg_b.actors[0]
+	var sk_fire := XTianqiHorsemen._skill("probe_f", "火测试", 1, 1, 1.0, true, 2)
+	var sk_th := XTianqiHorsemen._skill("probe_t", "雷测试", 1, 1, 1.0, true, 5)
+	# 佛祖金身 1375（限时元素免疫状态）：火段应为 0
+	t_b.add_state(1375)
+	var r_imm := XTianqiHorsemen._strike(lg_b, kn_b, t_b, sk_fire, 100000.0, false)
+	t_b.remove_state(1375)
+	_check("elem_immune_zero", float(r_imm.hp) == 0.0, r_imm.hp)
+	# 元素吸收（<Element Absorb: 5>）对雷段回血（负 hpDamage）
+	t_b.hp = floorf(t_b.mhp * 0.5)
+	var hp_pre := t_b.hp
+	var prev_eq := t_b.equips.duplicate(true)
+	t_b.equips = [mk_armor.call([], [], "<Element Absorb: 5>")]
+	t_b.refresh_passive()
+	var r_abs := XTianqiHorsemen._strike(lg_b, kn_b, t_b, sk_th, 100000.0, false)
+	t_b.equips = prev_eq
+	t_b.refresh_passive()
+	_check("elem_absorb_heals", float(r_abs.hp) < 0.0 and t_b.hp > hp_pre, [r_abs.hp, hp_pre, t_b.hp])
+	lg_b.end_battle(0)
+
+	# 5) 西游档零改动
+	var plain := XState.new_game_blank()
+	plain.add_actor(1)
+	XState.current = plain
+	_check("elem_xiyou_plain_unchanged", XTianqiHorsemen.strike_element_rate(plain.actor(1), 2, plain) == 1.0)

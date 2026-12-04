@@ -51,11 +51,18 @@ class RecLogic extends "res://tests/virtual_player/vp_battle_logic.gd":
 		_last_row = calc.get("breakdown", {}).get("row", {}) if calc.get("breakdown") is Dictionary else {}
 		return calc
 
-	## 骑士／影子／援军／小怪（XTianqiHorsemen._strike）不过伤害公式、不带元素：照无属性记（taken／taken_raw 键 "h0"）
+	## 骑士／影子／援军／小怪（XTianqiHorsemen._strike）：T692 补元素后按 skill.damage.elementId 记入对应系（未带元素或关开关仍记 "h0"）
 	func horseman_strike(u: XBattler, t: XBattler, skill: Dictionary, value: float, critical: bool) -> Dictionary:
-		if t is XActor and value > 0.0:
-			taken["h0"] = float(taken.get("h0", 0.0)) + value
-			taken_raw["h0"] = float(taken_raw.get("h0", 0.0)) + value
+		if u is XEnemy and t is XActor and value > 0.0:
+			var elem := int(skill.get("damage", {}).get("elementId", 0)) if XTianqiHorsemen.SKILL_ELEMENTS else 0
+			if elem > 0:
+				var ek := str(elem)
+				taken[ek] = float(taken.get(ek, 0.0)) + value
+				var r := absf(XTianqiHorsemen.strike_element_rate(t, elem, state))
+				taken_raw[ek] = float(taken_raw.get(ek, 0.0)) + (value / r if r > 0.0 else value)
+			else:
+				taken["h0"] = float(taken.get("h0", 0.0)) + value
+				taken_raw["h0"] = float(taken_raw.get("h0", 0.0)) + value
 			hits += 1
 		return super(u, t, skill, value, critical)
 

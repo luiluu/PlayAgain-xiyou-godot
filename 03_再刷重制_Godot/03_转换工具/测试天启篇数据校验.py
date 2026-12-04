@@ -1956,5 +1956,30 @@ class SkillOverridesPhase2GuardT646Tests(unittest.TestCase):
             self.assertTrue(any(f'by_enemy.{eid}.{sid}' in x and f'{fl} 层集火' in x for x in bad4), bad4)
 
 
+class HorsemenElementRules(unittest.TestCase):
+    def setUp(self):
+        self.hm = json.loads((REAL_DIR / 'horsemen.json').read_text(encoding='utf-8'))
+
+    def test_real_passes(self):
+        self.assertEqual(chk.horsemen_rules(self.hm), [])
+
+    def test_bad_elements_and_calib(self):
+        t1 = copy.deepcopy(self.hm)
+        t1['adds']['element'] = 1  # 物理(1)不是基础十系
+        self.assertTrue(any('adds/element' in x for x in chk.horsemen_rules(t1)))
+
+        t2 = copy.deepcopy(self.hm)
+        del t2['knights']['war']['bomb']['thunder_element']
+        self.assertTrue(any('thunder_element' in x for x in chk.horsemen_rules(t2)))
+
+        t3 = copy.deepcopy(self.hm)
+        t3['elem_calib_pct']['body']['war'] = 112.5  # 非整数
+        self.assertTrue(any('elem_calib_pct.body.war' in x for x in chk.horsemen_rules(t3)))
+
+        t4 = copy.deepcopy(self.hm)
+        t4['elem_calib_pct']['shadow']['death'] = True  # bool 不算整数
+        self.assertTrue(any('elem_calib_pct.shadow.death' in x for x in chk.horsemen_rules(t4)))
+
+
 if __name__ == '__main__':
     unittest.main()
