@@ -31,4 +31,4 @@
 ## 验证
 
 - 临时 HOME、`--headless --audio-driver Dummy`，`xiyou_tianqi_fukong_k3.tscn` 连跑 20 次（4 并行×5 批）：20/20 为 83/83，无 FAIL。
-- 云端选测：见下。
+- 云端选测通过：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47430313318（提交 998d0d06e7，1 个场景、1 片，成功）。
