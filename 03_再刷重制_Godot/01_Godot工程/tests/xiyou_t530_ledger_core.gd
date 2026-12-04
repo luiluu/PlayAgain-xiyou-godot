@@ -339,17 +339,17 @@ func _test_3_immunity_and_dual_element() -> void:
 	var w94_raw := {"kind": "weapon", "id": 99294, "base": 99294, "wtypeId": 1, "etypeId": 1,
 		"params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [{"code": 11, "dataId": 1, "value": 0.0}], "note": "", "meta": {}}
 	_put_equips(a, [w94_raw])
-	_check("t3_imm_weapon_94_folded_30", _near(bare1 - a.element_rate(1), 0.30), [bare1, a.element_rate(1)])
+	_check("t3_imm_weapon_94_folded_30", _near(a.element_rate(1), bare1 * 0.70), [bare1, a.element_rate(1)])
 	_put_equips(a, [XActor.make_equip("weapon", 94)])
 	_check("t3_imm_weapon_94_not_immune", a.element_rate(1) > 0.0, a.element_rate(1))
 	for pair in [[2021, 3, bare3], [2022, 1, bare1], [2023, 1, bare1], [2023, 3, bare3]]:
 		var w := XActor.make_equip("weapon", int(pair[0]))
 		_put_equips(a, [w])
 		var r := a.element_rate(int(pair[1]))
-		_check("t3_imm_weapon_%d_e%d" % [int(pair[0]), int(pair[1])], _near(float(pair[2]) - r, 0.30) and r > 0.0, [pair[2], r])
-	# 固定词条多件抗性叠加（4553 混元星河剑 0.05 + 489 护卫大盾 0.85）每系最多减 0.30
+		_check("t3_imm_weapon_%d_e%d" % [int(pair[0]), int(pair[1])], _near(r, float(pair[2]) * 0.70) and r > 0.0, [pair[2], r])
+	# 固定词条多件抗性叠加（4553 混元星河剑 0.05 + 489 护卫大盾 0.85）每系最多减 0.30（T693：装备一路与自带一路相乘）
 	_put_equips(a, [XActor.make_equip("armor", 4553), XActor.make_equip("armor", 489)])
-	_check("t3_fixed_resist_cap_30", _near(bare1 - a.element_rate(1), 0.30) and _near(bare2 - a.element_rate(2), 0.30),
+	_check("t3_fixed_resist_cap_30", _near(a.element_rate(1), bare1 * 0.70) and _near(a.element_rate(2), bare2 * 0.70),
 		{"bare": [bare1, bare2], "got": [a.element_rate(1), a.element_rate(2)]})
 	# 角色主动限时无敌状态（仅火系 code 11 dataId 2 value=0、不带全免 mdr/pdr=0）保留 0.0，且双系招 [火2, 冰3] 仍打出冰伤
 	var imm_st_id := 0
@@ -372,7 +372,7 @@ func _test_3_immunity_and_dual_element() -> void:
 		a.add_state(imm_st_id)
 		_check("t3_timed_state_immunity_kept", _near(a.element_rate(2), 0.0) and a.element_rate(3) > 0.0, [imm_st_id, a.element_rate(2), a.element_rate(3)])
 		a.remove_state(imm_st_id)
-	# 3b. 双系招 [火2, 冰3]：固定火抗(-30%)＋词条火抗(-40%, 0.60) → 火 (bare2-0.30)*0.60；词条冰抗(-40%, 0.60) → 冰 bare3*0.60；双系招取大＝冰（不连乘）
+	# 3b. 双系招 [火2, 冰3]：固定火抗(-30%)×自带(bare2)×词条火抗(-40%, 0.60)；词条冰抗(-40%, 0.60) → 冰 bare3*0.60；双系招取大＝冰（不连乘）
 	var eq_dual := []
 	var shield_fire := {"kind": "armor", "id": 99200, "etypeId": 2, "params": [0, 0, 0, 0, 0, 0, 0, 0],
 		"traits": [{"code": 11, "dataId": 2, "value": 0.70}], "note": "", "meta": {},
@@ -390,7 +390,7 @@ func _test_3_immunity_and_dual_element() -> void:
 	var r_f := XDamage.calculate(sk_fire, e, a, {"critical": false, "variance": false, "rawValue": 10000.0})
 	var r_i := XDamage.calculate(sk_ice, e, a, {"critical": false, "variance": false, "rawValue": 10000.0})
 	var r_d := XDamage.calculate(sk_dual, e, a, {"critical": false, "variance": false, "rawValue": 10000.0})
-	var want_f := (bare2 - 0.30) * 0.60
+	var want_f := bare2 * 0.70 * 0.60
 	var want_i := bare3 * 0.60
 	_check("t3_dual_element_pick_max_damage",
 		_near(float(r_f.breakdown.row.resistance), want_f)
@@ -615,9 +615,9 @@ func _test_6_combos_1_3_4_5() -> void:
 	var r_fire := XDamage.calculate(sk_fire, foe, a, {"critical": false, "variance": false, "rawValue": 10000.0})
 	var r_dual := XDamage.calculate(sk_dual, foe, a, {"critical": false, "variance": false, "rawValue": 10000.0})
 	var r_sure := XDamage.calculate(sk_sure, foe, a, {"critical": false, "variance": false, "rawValue": 10000.0})
-	# 不死队净承伤：词条 -25%(0.75) × 守套 -15%(0.85) × 庇护 -6%(0.94) = 0.59925；火对口再 × 固定火抗(bare_f-0.30) × 词条火抗 0.60
+	# 不死队净承伤：词条 -25%(0.75) × 守套 -15%(0.85) × 庇护 -6%(0.94) = 0.59925；火对口再 × 固定火抗 0.70 × 自带 bare_f × 词条火抗 0.60
 	var m_base := 0.75 * 0.85 * 0.94
-	var m_fire := m_base * (bare_f - 0.30) * 0.60
+	var m_fire := m_base * bare_f * 0.70 * 0.60
 	# 对照 2 回复 + 6 生命配
 	var items_2h6m := []
 	for i in 8:

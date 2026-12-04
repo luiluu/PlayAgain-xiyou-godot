@@ -983,6 +983,8 @@ static var _absorb_cache := {}
 func is_absorb_element(e: int) -> bool:
 	if self is XEnemy and XTianqiElements.deck_on():
 		return false
+	if self is XActor and XTianqiLedger.elem_resist_cap_on():
+		return false
 	for o in trait_objects():
 		var note := str(o.get("note", ""))
 		if note == "":

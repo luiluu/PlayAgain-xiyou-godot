@@ -1808,21 +1808,32 @@ static func _orb_trait_dropped(eq: Dictionary, t: Dictionary, dm: Dictionary) ->
 ## 天启篇我方角色元素有效度（XBattler.element_rate 调；西游档／ELEM_RESIST_CAP 关不走）：
 ## - 4 件整系免疫武器（94、2021、2022、2023，及其余装备级 value<=0 的常驻免疫）折成该系 −30%（0.70）
 ## - 固定词条装备来源的同系元素抗性合计封在 −30%（最低 0.70），易伤（>1）照加
-## - 角色主动放的限时无敌／免疫状态（如佛祖金身 1375）保留 0
+## - T693（Kyo 12-04 事项 98 拍 T536 拍板卡甲）：本体＋职业＋被动 passiveELEM 合成自带有效度，每系最低 0.90
+##   （最多 −10%，常驻免疫／近免疫压到 0.90、易伤照留），和装备一路相乘；天启篇我方不读元素吸收
+## - 角色主动放的限时无敌／免疫状态（如佛祖金身 1375、火焰减伤 2543）保留 0；非 0 状态按独立乘子相乘
 static func actor_element_rate(a: XActor, e: int) -> float:
 	var imm: Dictionary = split_caps().get("immunity_fold", {}) if split_caps().get("immunity_fold") is Dictionary else {}
 	var fold_res := float(imm.get("resist_pct", 30)) / 100.0
 	var fixed_cap := split_cap_line("equip", "element_resist_pct", 0.30)
 	if fixed_cap < 0.0:
 		fixed_cap = 0.30
+	var self_cap := split_cap_line("self", "element_resist_pct", 0.10)
+	if self_cap < 0.0:
+		self_cap = 0.10
+	var self_floor := maxf(0.0, 1.0 - self_cap)
 	var dm := _dropped_orbs_map(a)
+	var actor_obj := XTianqiSkills.actor_trait_obj(a, a.data())
+	var cls_obj := a.class_data()
 	var gear_res := 0.0
 	var gear_weak := 0.0
-	var other_delta := 0.0
+	var self_delta := 0.0
+	var self_imm := false
+	var state_delta := 0.0
 	for o in a.trait_objects():
 		if not (o is Dictionary):
 			continue
-		var is_gear: bool = o is Dictionary and o.has("kind") and str(o.kind) in ["weapon", "armor"]
+		var is_gear: bool = o.has("kind") and str(o.kind) in ["weapon", "armor"]
+		var is_self: bool = not is_gear and (is_same(o, actor_obj) or is_same(o, a.data()) or is_same(o, cls_obj))
 		for t in o.get("traits", []):
 			if not (t is Dictionary) or int(t.get("code", 0)) != XBattler.TRAIT_ELEMENT_RATE or int(t.get("dataId", 0)) != e:
 				continue
@@ -1836,20 +1847,26 @@ static func actor_element_rate(a: XActor, e: int) -> float:
 					gear_res += 1.0 - v
 				elif v > 1.0:
 					gear_weak += v - 1.0
+			elif is_self:
+				if v <= 0.0:
+					self_imm = true  # 本体／职业常驻免疫压进自带线 0.90，不直接免疫
+				else:
+					self_delta += v - 1.0
 			else:
 				if v == 0.0:
 					return 0.0  # 角色主动放的限时无敌／免疫状态保留
-				other_delta += v - 1.0
+				state_delta += v - 1.0
 	for p in a.passive_element_values(e):
 		var pv := float(p)
-		if pv == 0.0:
-			return 0.0
-		other_delta += pv - 1.0
+		if pv <= 0.0:
+			self_imm = true
+		else:
+			self_delta += pv - 1.0
 	var eff_gear_res := minf(fixed_cap, gear_res)
-	var sum := 1.0 - eff_gear_res + gear_weak + other_delta
-	if a.is_absorb_element(e) and sum > 0.0:
-		return XYomiJingliu.element_rate(a, e, minf(sum - 2.0, -0.01))
-	return XYomiJingliu.element_rate(a, e, maxf(0.0, sum))
+	var gear_rate := maxf(0.0, 1.0 - eff_gear_res + gear_weak)
+	var self_rate := self_floor if self_imm else maxf(self_floor, 1.0 + self_delta)
+	var state_rate := maxf(0.0, 1.0 + state_delta)
+	return XYomiJingliu.element_rate(a, e, gear_rate * self_rate * state_rate)
 
 
 ## 天启篇我方每回合自动回复分线封顶（XTianqiAffixBattle.xparam(a, 7, value) 调；九.7甲）：
