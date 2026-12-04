@@ -35,3 +35,4 @@
 
 - 复现：本机无 Godot，改走云端；今天（2026-12-04）已过收尾期，条件成立。
 - 云端选测：见下方 run 链接。
+- 云端选测通过：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47236887092（提交 78df1c6061，727 个场景、16 片，19 个任务全成功）。
