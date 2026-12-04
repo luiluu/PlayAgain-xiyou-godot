@@ -392,7 +392,7 @@ class TestLeakScanner(unittest.TestCase):
             },
         }
         armors = {
-            10: {"id": 10, "name": "未知标签装", "traits": [], "note": "<learningSkill00:7770>"},
+            10: {"id": 10, "name": "未知标签装", "traits": [], "note": "<LearnSkillX:7770>\n<learningSkill00:7770>"},
         }
         res = SCAN.scan_class_c({"tiers": {"不开放": [99]}, "skills": {}, "gear": {}, "states": {}}, {}, {}, {}, skills, {}, weapons, armors)
         channels = {(m["gear"], m["channel"]) for m in res["manual"]}
@@ -407,9 +407,9 @@ class TestLeakScanner(unittest.TestCase):
                 ("armor:10", "unknown_learn_tag"),
             },
         )
-        # req_actors 解析不了的武器不能静默判 dropped，招式 401 必须保留在 items
+        # req_actors 解析不了的武器不能静默判 dropped，招式 401 必须保留在 items；非运行期 learningSkill00 显式进 dropped
         self.assertEqual({it["id"] for it in res["items"]}, {401})
-        self.assertEqual(res["dropped"], [])
+        self.assertEqual([(d["gear"], d["reason"]) for d in res["dropped"]], [("armor:10", "non_runtime_learning_skill_tag")])
 
     def test_real_repo_ce1445_honghuang_listed(self) -> None:
         import contextlib
@@ -426,18 +426,18 @@ class TestLeakScanner(unittest.TestCase):
         c_ids = {it["id"] for it in res["class_c"]["items"]}
         for fixed_id in (3624, 1968, 3549, 995):
             self.assertNotIn(fixed_id, c_ids)
-        # T549 批 1／批 2：3650 雷行（weapon:1613 徘徊）、替换普攻 12、武器触发 127、套装伤害主动 485 都已改写，不再出现
-        for fixed_id in (3650, 12, 127, 485, 3647, 6243):
+        # T549 批 1／批 2 与 T564 批 3：装备招已全量改写，C 类 items 与 manual 均归零，登记表清空不再靠登记放行
+        for fixed_id in (3650, 12, 127, 485, 3647, 6243, 4717, 3868, 5941, 7328):
             self.assertNotIn(fixed_id, c_ids)
-        c_manual = {(m["gear"], m["channel"]) for m in res["class_c"]["manual"]}
-        self.assertIn(("armor:5180", "unknown_learn_tag"), c_manual)
-        # T549：第 6 通道（套装给技能）真库扫得到；剩下的条目逐条都有登记理由、没有未登记的
-        chans = {ch for it in res["class_c"]["items"] for ch in it["channels"]}
-        self.assertIn("suit_skill", chans)
+        self.assertEqual(res["class_c"]["skill_count"], 0)
+        self.assertEqual(res["class_c"]["manual_count"], 0)
         self.assertEqual(res["class_c"]["unexempted_count"], 0)
-        self.assertTrue(all(it["exempt"] for it in res["class_c"]["items"]))
-        # 天启篇有原版模板的套装（勇士 9 等）多件档 skills 记 dropped，不算漏项
-        self.assertTrue(any(d["reason"] == "suit_template_replaced" for d in res["class_c"]["dropped"]))
+        self.assertEqual(SCAN.CLASS_C_EXEMPT, {})
+        self.assertEqual(SCAN.CLASS_C_MANUAL_EXEMPT, {})
+        # 非运行期 learningSkill00、空壳、xx套装测试招、天启篇套装模板替换多件档均显式记入 dropped
+        dropped_reasons = {d["reason"] for d in res["class_c"]["dropped"]}
+        self.assertTrue({"suit_template_replaced", "empty_shell_skill", "test_suit_fixed_100", "non_runtime_learning_skill_tag"} <= dropped_reasons)
+        self.assertTrue(any(d["gear"] == "armor:5180" and d["reason"] == "non_runtime_learning_skill_tag" for d in res["class_c"]["dropped"]))
 
     def test_class_c_suit_channel_and_registry(self) -> None:
         skills = {
