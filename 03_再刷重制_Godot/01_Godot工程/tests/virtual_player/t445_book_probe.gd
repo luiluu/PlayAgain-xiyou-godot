@@ -134,10 +134,9 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().has("--team-contribution"):
 		add_child(preload("res://tests/virtual_player/t645_team_contribution.gd").new())
 		return
-	# T580（T591 a2ad33fc9）：本探针不经 TestEnv.isolate（k_calibrate 自己建档），本机开着测试模式时技能升满、经验 ×10；这里把测试模式指到测试目录（关）
-	var real_on := XTestMode.enabled()
-	preload("res://tests/xiyou_test_env.gd").isolate_test_mode("user://test_t445_book_probe")
-	print("T580_TEST_MODE real=%s isolated=%s" % [real_on, XTestMode.enabled()])
+	# T580（T591 a2ad33fc9）起本探针自己关测试模式；T689 统一改走 vp_test_mode_guard（关不掉就拒跑），基类 k_calibrate 也会再核一次
+	if not preload("res://tests/virtual_player/vp_test_mode_guard.gd").ensure_off(self, "t445_book_probe"):
+		return
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--book-build="):
 			book_build = arg.trim_prefix("--book-build=")

@@ -67,6 +67,8 @@ class ContributionLogic extends VPLogic:
 
 
 func _ready() -> void:
+	if not preload("res://tests/virtual_player/vp_test_mode_guard.gd").ensure_off(self, "t645_team_contribution"):  # T689：量数一律关测试模式，关不掉就拒跑
+		return
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			out_path = arg.trim_prefix("--out=")
