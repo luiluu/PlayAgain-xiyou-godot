@@ -16,6 +16,8 @@ var all_stages := false   # --all-stages：输了也回满接着量下一关（�
 
 
 func _ready() -> void:
+	if not preload("res://tests/virtual_player/vp_test_mode_guard.gd").ensure_off(self, "fest_road_probe"):  # T689：量数一律关测试模式，关不掉就拒跑
+		return
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--floor="):
 			floor_n = int(a.substr(8))

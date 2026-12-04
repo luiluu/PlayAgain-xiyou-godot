@@ -40,6 +40,8 @@ var brand_pct := 75.0  # 输出职责签约、生效烙印（T073 中位起点 7
 
 
 func _ready() -> void:
+	if not preload("res://tests/virtual_player/vp_test_mode_guard.gd").ensure_off(self, "c_tier"):  # T689：量数一律关测试模式，关不掉就拒跑
+		return
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--teams="):
 			teams_n = int(a.substr(8))

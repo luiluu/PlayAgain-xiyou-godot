@@ -57,6 +57,8 @@ static var _pool_probe_cache := {}
 
 
 func _ready() -> void:
+	if not preload("res://tests/virtual_player/vp_test_mode_guard.gd").ensure_off(self, "t438_d271_benchmark"):  # T689：量数一律关测试模式，关不掉就拒跑
+		return
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--templates="):
 			template_keys = Array(a.substr(12).split(","))
