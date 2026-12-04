@@ -308,6 +308,7 @@ func _test_sweep_detonate_30pct_and_extra() -> void:
 	for e in logic.enemies:
 		e.add_param(3, 500.0)
 		e.param_refresh()
+		e.set_meta(XTianqiCombat.META_CRIT_IMMUNE, true)  # T696：天启篇暴闪有封顶，抬参数压不住暴击（偶发 1.5× 致 82/83），改用免暴击标记
 	# 先测 1 层行动前掉血
 	A.set_erosion(logic, e0, 1, fk)
 	var t_logs := A.before_action(logic, e0)
@@ -318,7 +319,7 @@ func _test_sweep_detonate_30pct_and_extra() -> void:
 	var d_logs := A._detonate(logic, fk, e0, 2)
 	var det2_hits := _hits_in(d_logs, A.SK_EROSION_DETONATE)
 	var det2_dmg := float(det2_hits[0].get("hp", 0.0)) if not det2_hits.is_empty() else 0.0
-	check("detonate_damage_scales_30pct_per_layer", tick1_dmg > 0.0 and det2_dmg > tick1_dmg * 1.5 and A.erosion(e0) == 0, [tick1_dmg, det2_dmg, A.erosion(e0)])
+	check("detonate_damage_scales_30pct_per_layer", tick1_dmg > 0.0 and det2_dmg > tick1_dmg * 1.5 and A.erosion(e0) == 0, [tick1_dmg, det2_dmg, A.erosion(e0), tick1_hits[0].get("critical") if not tick1_hits.is_empty() else null, det2_hits[0].get("critical") if not det2_hits.is_empty() else null])
 	# 横扫顺序：先打 3 段全体（首段挂 1 层），再引爆每目标最多 2 层；合计引爆 ≥2 触发再动
 	A.clear_all_erosion(logic)
 	A.set_erosion(logic, e0, 5, fk)
