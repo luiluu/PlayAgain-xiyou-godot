@@ -78,7 +78,7 @@ func _run() -> void:
 	_check("table_36_structure", all.size() == 36 and t_cnt[1] == 12 and t_cnt[2] == 12 and t_cnt[3] == 12 and w_cnt == 21 and a_cnt == 15 and all_int, [all.size(), t_cnt, w_cnt, a_cnt])
 	_check("table_unlock_floors", XTianqiRunewords.unlock_floor(1) == 6 and XTianqiRunewords.unlock_floor(2) == 16 and XTianqiRunewords.unlock_floor(3) == 26)
 
-	# ---- 二、天启篇存档环境 ----
+	# ---- 二、天启篇存档环境与分档按层解锁（P2-2 选 A：6／16／26 层开放，老档已做成不收回） ----
 	var s := Kit.new_game("jianxian")
 	XState.current = s
 	var actor: XActor = s.members()[0]
@@ -86,6 +86,50 @@ func _run() -> void:
 	actor.recover_all()
 	var staff_id := _find_weapon_by_wtype(6)
 	var sword_id := _find_weapon_by_wtype(2)
+
+	var gw_gate := _make_gear("weapon", sword_id, s, "t675_gate_probe")
+	var ga_gate := _make_gear("armor", ARMOR, s, "t675_gate_armor")
+	var active_count := func(g: Dictionary) -> int:
+		return XTianqiRunewords.recipes_for(g, s).filter(func(r): return bool(r.get("_rw_active", false))).size()
+	s.set_variable(20, 1)
+	var c_f1: int = active_count.call(gw_gate) + active_count.call(ga_gate)
+	s.set_variable(20, 5)
+	var c_f5: int = active_count.call(gw_gate) + active_count.call(ga_gate)
+	var g_lock1 := _make_gear("weapon", sword_id, s, "t675_lock_f5")
+	_craft_recipe(g_lock1, XTianqiRunewords.recipe_by_id(3).materials, s)  # 3 致密（tier 1，6 层开放）
+	var f5_blocked := XTianqiRunewords.recipe_of_gear(g_lock1).is_empty()
+	s.set_variable(20, 6)
+	var c_f6: int = active_count.call(gw_gate) + active_count.call(ga_gate)
+	var g_ok1 := _make_gear("weapon", sword_id, s, "t675_ok_f6")
+	_craft_recipe(g_ok1, XTianqiRunewords.recipe_by_id(3).materials, s)
+	var g_lock2 := _make_gear("weapon", sword_id, s, "t675_lock_f6_t2")
+	_craft_recipe(g_lock2, XTianqiRunewords.recipe_by_id(83).materials, s)  # 83 十字军（tier 2，16 层开放）
+	var f6_ok := int(XTianqiRunewords.recipe_of_gear(g_ok1).get("id", 0)) == 3 and XTianqiRunewords.recipe_of_gear(g_lock2).is_empty()
+	s.set_variable(20, 16)
+	var c_f16: int = active_count.call(gw_gate) + active_count.call(ga_gate)
+	var g_ok2 := _make_gear("weapon", sword_id, s, "t675_ok_f16")
+	_craft_recipe(g_ok2, XTianqiRunewords.recipe_by_id(83).materials, s)
+	var g_lock3 := _make_gear("weapon", sword_id, s, "t675_lock_f16_t3")
+	_craft_recipe(g_lock3, XTianqiRunewords.recipe_by_id(119).materials, s)  # 119 冻血（tier 3，26 层开放）
+	var f16_ok := int(XTianqiRunewords.recipe_of_gear(g_ok2).get("id", 0)) == 83 and XTianqiRunewords.recipe_of_gear(g_lock3).is_empty()
+	s.set_variable(20, 25)
+	var c_f25: int = active_count.call(gw_gate) + active_count.call(ga_gate)
+	s.set_variable(20, 26)
+	var c_f26: int = active_count.call(gw_gate) + active_count.call(ga_gate)
+	_check("tier_unlock_floor_gate", c_f1 == 0 and c_f5 == 0 and f5_blocked and c_f6 == 12 and f6_ok and c_f16 == 24 and f16_ok and c_f25 == 24 and c_f26 == 36,
+		[c_f1, c_f5, f5_blocked, c_f6, f6_ok, c_f16, f16_ok, c_f25, c_f26])
+
+	# 老档已做成的三档装备在低层不收回、照常生效
+	var g_kept := _make_gear("weapon", sword_id, s, "t675_kept_t3")
+	_craft_recipe(g_kept, XTianqiRunewords.recipe_by_id(119).materials, s)
+	s.set_variable(20, 1)
+	var ws_tmp := actor.equip_slots().find(1)
+	actor.equips[ws_tmp] = g_kept
+	actor.refresh_passive()
+	var kept_ok := int(XTianqiRunewords.recipe_of_gear(g_kept).get("id", 0)) == 119 and int(XTianqiRunewords.active_of(actor).get("id", 0)) == 119 and absf(XTianqiRunewords.attack_mult(actor, XEnemy.new().setup(1, 1, 100.0), XDB.rec("Skills", 101)) - 1.15) < 1e-6
+	_check("tier_unlock_keeps_existing_crafted", kept_ok)
+	actor.equips[ws_tmp] = null
+	s.set_variable(20, 26)
 
 	# ---- 三、符石过渡（新镶嵌去固定属性与 xparam，非符石照旧） ----
 	var gw := _make_gear("weapon", sword_id, s, "t675_stone_w")
@@ -189,7 +233,7 @@ func _run() -> void:
 	var d_aoe_with_frost := _calc_dmg(160, actor, e0, logic)
 	var d_basic_with_frost := _calc_dmg(1, actor, e0, logic)
 	var r_single := float(d_single_rw.settled) / maxf(1.0, float(d_single_base.settled))
-	_check("mult_single_15pct", absf(r_single - 1.15) < 0.002 and absf(float(d_single_rw.breakdown.row.get("runeword", 0.0)) - 1.15) < 1e-6, [r_single, d_single_rw.breakdown.row.get("runeword")])
+	_check("mult_single_15pct", absf(r_single - 1.15) < 0.002 and absf(float(d_single_rw.breakdown.row.get("runeword", 0.0)) - 1.15) < 1e-6 and absf(float(d_single_rw.breakdown.row.get("residual", {}).get("runewordMultiplier", 0.0)) - 1.15) < 1e-6 and absf(float(d_single_rw.breakdown.row.get("residual", {}).get("runewordGuardMultiplier", 0.0)) - 1.0) < 1e-6, [r_single, d_single_rw.breakdown.row.get("runeword"), d_single_rw.breakdown.row.get("residual")])
 	_check("mult_single_off_target_1", absf(float(d_aoe_with_frost.settled) - float(d_aoe_base.settled)) < 0.01 and absf(float(d_basic_with_frost.settled) - float(d_basic_base.settled)) < 0.01, [d_aoe_with_frost.settled, d_aoe_base.settled])
 
 	# 1b) 不受词条池稀释：给装备塞满技能伤/终伤词条后，冻血比值仍严格 1.15
@@ -242,7 +286,7 @@ func _run() -> void:
 	var db_s := _calc_dmg(101, actor, e0, logic)
 	_check("mult_basic_20pct", absf(float(db1.settled) / maxf(1.0, float(d_basic_base.settled)) - 1.20) < 0.002 and absf(float(db_s.settled) - float(d_single_base.settled)) < 0.01)
 
-	# 5) 治疗之神（heal +15%）：同装备对照 STANDALONE 开／关，治疗招严格 ×1.15
+	# 5) 治疗之神（heal +15%）：同装备对照 STANDALONE 开／关，治疗招严格 ×1.15；回蓝招与道具（回血药／同号伤害道具）均不吃数段（P3-2）
 	var heal_sk_id := 0
 	for sk in XDB.table("Skills"):
 		if sk is Dictionary and int((sk.get("damage", {}) as Dictionary).get("type", 0)) == 3 and str((sk.get("damage", {}) as Dictionary).get("formula", "")) != "":
@@ -258,7 +302,26 @@ func _run() -> void:
 	var r_heal := absf(float(h1.settled)) / maxf(1.0, absf(float(h0.settled)))
 	_check("mult_heal_15pct", heal_sk_id > 0 and absf(r_heal - 1.15) < 0.002, [heal_sk_id, h0.settled, h1.settled, r_heal])
 
-	# 6) 庇护者（guard -15%）防御时受击 ×0.85，非防御时 ×1.00
+	var mp_heal_sk := {"id": 999901, "stypeId": 1, "scope": 7, "hitType": 0, "damage": {"type": 4, "formula": "1000", "elementId": 0, "variance": 0}}
+	XTianqiRunewords.STANDALONE = false
+	var mp0 := XDamage.calculate(mp_heal_sk, actor, actor, {"tianqi_logic": logic, "variance": false, "rawValue": -1000.0})
+	XTianqiRunewords.STANDALONE = true
+	var mp1 := XDamage.calculate(mp_heal_sk, actor, actor, {"tianqi_logic": logic, "variance": false, "rawValue": -1000.0})
+	var hp_potion := {"id": 1, "itypeId": 1, "scope": 7, "hitType": 0, "damage": {"type": 3, "formula": "1000", "elementId": 0, "variance": 0}}
+	XTianqiRunewords.STANDALONE = false
+	var pot0 := XDamage.calculate(hp_potion, actor, actor, {"tianqi_logic": logic, "variance": false, "rawValue": -1000.0})
+	XTianqiRunewords.STANDALONE = true
+	var pot1 := XDamage.calculate(hp_potion, actor, actor, {"tianqi_logic": logic, "variance": false, "rawValue": -1000.0})
+	_check("heal_excludes_mp_and_items", not XTianqiRunewords.matches_skill("heal", mp_heal_sk) and absf(XTianqiRunewords.heal_mult(actor, mp_heal_sk) - 1.0) < 1e-6 and absf(float(mp1.settled) - float(mp0.settled)) < 0.01 and not XTianqiRunewords.matches_skill("heal", hp_potion) and absf(XTianqiRunewords.heal_mult(actor, hp_potion) - 1.0) < 1e-6 and absf(float(pot1.settled) - float(pot0.settled)) < 0.01, [mp0.settled, mp1.settled, pot0.settled, pot1.settled])
+
+	# 与 101 技能同号的伤害道具（无 stypeId）不吃 119 冻血
+	actor.equips[w_slot] = g_frost
+	actor.equips[a_slot] = null
+	actor.refresh_passive()
+	var dmg_item := {"id": 101, "itypeId": 1, "scope": 1, "hitType": 1, "damage": {"type": 1, "formula": "1000", "elementId": 0, "variance": 0}}
+	_check("attack_excludes_items_same_id", not XTianqiRunewords.matches_skill("single", dmg_item) and not XTianqiRunewords.matches_skill("normal", dmg_item) and absf(XTianqiRunewords.attack_mult(actor, e0, dmg_item) - 1.0) < 1e-6)
+
+	# 6) 庇护者（guard -15%）防御状态与替队友挡（substitute_for）均 ×0.85，非防御／非替挡 ×1.00，并记入 XTianqiLedger.pools residual（P3-1、P3-3）
 	var g_guard := _make_gear("armor", ARMOR, s, "t675_guard")
 	_craft_recipe(g_guard, XTianqiRunewords.recipe_by_id(187).materials, s)
 	actor.equips[w_slot] = g_bare
@@ -273,7 +336,60 @@ func _run() -> void:
 	actor.remove_state(2)
 	var inc_noguard_rw := XDamage.calculate(XDB.rec("Skills", 1), e0, actor, {"tianqi_logic": logic, "variance": false, "critical": false})
 	var r_guard := float(inc_guard_rw.settled) / maxf(1.0, float(inc_guard_base.settled))
-	_check("mult_guard_reduce_15pct", absf(r_guard - 0.85) < 0.002 and absf(float(inc_noguard_rw.settled) - float(inc_base.settled)) < 0.01, [r_guard, inc_guard_base.settled, inc_guard_rw.settled])
+	_check("mult_guard_reduce_15pct", absf(r_guard - 0.85) < 0.002 and absf(float(inc_guard_rw.breakdown.row.get("runewordGuard", 0.0)) - 0.85) < 1e-6 and absf(float(inc_guard_rw.breakdown.row.get("residual", {}).get("runewordGuardMultiplier", 0.0)) - 0.85) < 1e-6 and absf(float(inc_noguard_rw.settled) - float(inc_base.settled)) < 0.01, [r_guard, inc_guard_base.settled, inc_guard_rw.settled, inc_guard_rw.breakdown.row.get("residual")])
+
+	# 6b) 替队友挡（substitute_for 真路径）：独立存档环境，替挡者非防御状态，替濒死队友挡下物理攻击时吃 -15% 并进 residual
+	var sub_s := Kit.new_game("jianxian")
+	sub_s.set_variable(20, 26)
+	XState.current = sub_s
+	var tank: XActor = sub_s.battle_members()[0]
+	var ally_low: XActor = sub_s.battle_members()[1]
+	tank.change_level(60)
+	ally_low.change_level(60)
+	var g_guard_sub: Dictionary = g_guard.duplicate(true)
+	g_guard_sub["instanceId"] = "t675_guard_sub"
+	(g_guard_sub["traits"] as Array).append({"code": 62, "dataId": 2, "value": 1.0})  # 特殊旗标 2＝掩护（is_substitute）
+	tank.equips[tank.equip_slots().find(1)] = g_bare.duplicate(true)
+	tank.equips[tank.equip_slots().find(4)] = g_guard_sub
+	tank.refresh_passive()
+	var sub_e := XEnemy.new().setup(1, 60, 10000000.0)
+	sub_e.add_param(2, 3000)  # 保证打出清晰且不致死的伤害
+	sub_e.recover_all()
+	var sub_sk: Dictionary = XDB.rec("Skills", 1).duplicate(true)
+	(sub_sk["damage"] as Dictionary)["variance"] = 0
+	(sub_sk["damage"] as Dictionary)["critical"] = false
+	var sub_logic := XBattleLogic.new()
+	sub_logic.setup(2, sub_s, XBattleRandom.create("0000000000000007"))
+	sub_logic.enemies = [sub_e]
+	tank = sub_logic.actors[0]
+	ally_low = sub_logic.actors[1]
+	tank.remove_state(2)
+	tank.hp = tank.mhp
+	ally_low.hp = 1.0  # 濒死（< mhp/4）触发 substitute_for
+	XTianqiRunewords.STANDALONE = false
+	var sub_logs_off := sub_logic._invoke_normal(sub_e, sub_sk, ally_low)
+	var sub_recv_off := sub_logic._last_receiver
+	var sub_r_off: Dictionary = sub_logs_off[0] if not sub_logs_off.is_empty() and sub_logs_off[0] is Dictionary else {}
+	var sub_row_off: Dictionary = sub_r_off.get("best_row", {})
+	var sub_dmg_off := tank.mhp - tank.hp
+	tank.hp = tank.mhp
+	ally_low.hp = 1.0
+	XTianqiRunewords.STANDALONE = true
+	var sub_logs_on := sub_logic._invoke_normal(sub_e, sub_sk, ally_low)
+	var sub_recv_on := sub_logic._last_receiver
+	var sub_r_on: Dictionary = sub_logs_on[0] if not sub_logs_on.is_empty() and sub_logs_on[0] is Dictionary else {}
+	var sub_row_on: Dictionary = sub_r_on.get("best_row", {})
+	var sub_dmg_on := tank.mhp - tank.hp
+	var sub_cleared := not sub_logic.is_substituting(tank)
+	# 自己直接挨打（不触发替挡、且非防御）不吃 -15%
+	tank.hp = tank.mhp
+	var self_logs := sub_logic._invoke_normal(sub_e, sub_sk, tank)
+	var self_r: Dictionary = self_logs[0] if not self_logs.is_empty() and self_logs[0] is Dictionary else {}
+	var self_row: Dictionary = self_r.get("best_row", {})
+	var r_sub := sub_dmg_on / maxf(1.0, sub_dmg_off)
+	_check("mult_guard_substitute_15pct", is_same(sub_recv_off, tank) and is_same(sub_recv_on, tank) and not tank.is_guard() and sub_dmg_off > 0.0 and sub_dmg_off < tank.mhp and absf(r_sub - 0.85) < 0.01 and absf(float(sub_row_on.get("runewordGuard", 0.0)) - 0.85) < 1e-6 and absf(float(sub_row_on.get("residual", {}).get("runewordGuardMultiplier", 0.0)) - 0.85) < 1e-6 and absf(float(sub_row_off.get("runewordGuard", 0.0)) - 1.0) < 1e-6 and absf(float(self_row.get("runewordGuard", 0.0)) - 1.0) < 1e-6 and sub_cleared,
+		[sub_dmg_off, sub_dmg_on, r_sub, sub_row_on.get("runewordGuard"), sub_row_on.get("residual"), self_row.get("runewordGuard"), sub_cleared])
+	XState.current = s
 
 	# 7) 护盾量 / 减益命中接口
 	var g_sh := _make_gear("armor", ARMOR, s, "t675_shield")
@@ -332,7 +448,7 @@ func _run() -> void:
 	# ---- 八、回退开关 ----
 	XTianqiRunewords.STANDALONE = false
 	var d_sa_off := _calc_dmg(101, actor, e0, logic)
-	_check("rollback_standalone_off", absf(float(d_sa_off.breakdown.row.get("runeword", 0.0)) - 1.0) < 1e-6 and absf(float(d_sa_off.settled) - float(d_single_base.settled)) < 0.01)
+	_check("rollback_standalone_off", absf(float(d_sa_off.breakdown.row.get("runeword", 0.0)) - 1.0) < 1e-6 and absf(float(d_sa_off.settled) - float(d_single_base.settled)) < 0.01, [d_sa_off.breakdown.row.get("runeword"), d_sa_off.settled, d_single_base.settled])
 	XTianqiRunewords.STANDALONE = true
 
 	XTianqiRunewords.STONE_TRANSITION = false
@@ -356,7 +472,7 @@ func _run() -> void:
 	var xlogic := XBattleLogic.new()
 	xlogic.setup(2, xs, XBattleRandom.create("0000000000000007"))
 	var xres := XDamage.calculate(XDB.rec("Skills", 101), xa, xlogic.enemies[0], {"variance": false, "critical": false})
-	_check("xiyou_damage_no_runeword_key", not (xres.breakdown.row as Dictionary).has("runeword") and absf(XTianqiRunewords.attack_mult(xa, xlogic.enemies[0], XDB.rec("Skills", 101)) - 1.0) < 1e-6)
+	_check("xiyou_damage_no_runeword_key", not (xres.breakdown.row as Dictionary).has("runeword") and not (xres.breakdown.row as Dictionary).has("runewordGuard") and absf(XTianqiRunewords.attack_mult(xa, xlogic.enemies[0], XDB.rec("Skills", 101)) - 1.0) < 1e-6)
 
 	# 恢复全局
 	XTianqiRunewords.ENABLED = saved_en

@@ -9,11 +9,11 @@ extends RefCounted
 ## - 符石过渡（STONE_TRANSITION）：符石 280～305 仅作配方材料，新镶嵌去固定属性与 xparam，老存档读时去固定属性与原版符文模板特效、不退符石、不改存档原件。
 ## - 全程 XTianqi.active 守卫；西游档、开关关时原样。
 
-## 回退开关（O-681，T675）：false＝天启篇符文之语核心整体关闭，回退原版符文之语与符石行为
+## 回退开关（O-待定，T675）：false＝天启篇符文之语核心整体关闭，回退原版符文之语与符石行为
 static var ENABLED := true
-## 回退开关（O-681，同号）：false＝九.6 甲单乘关闭，attack_mult／heal_mult／guard_mult 恒返回 1.0
+## 回退开关（O-待定，同号）：false＝九.6 甲单乘关闭，attack_mult／heal_mult／guard_mult 恒返回 1.0
 static var STANDALONE := true
-## 回退开关（O-681，同号）：false＝符石 280～305 恢复写入与读取固定属性
+## 回退开关（O-待定，同号）：false＝符石 280～305 恢复写入与读取固定属性
 static var STONE_TRANSITION := true
 
 const DATA_PATH := "res://modes/xiyou/tianqi_data/runewords.json"
@@ -141,6 +141,17 @@ static func unlock_floor(tier: int) -> int:
 	return 6
 
 
+## 当前存档最高到达层（变量 20，至少 1；与 XTianqiMoney.top_floor／XTianqiSecrets.ev54_top_floor 同口径）
+static func top_floor(s: XState = null) -> int:
+	if s == null:
+		s = XState.current
+	return maxi(1, int(s.variable(20))) if s != null else 1
+
+
+static func tier_unlocked(tier: int, s: XState = null) -> bool:
+	return top_floor(s) >= unlock_floor(tier)
+
+
 static func _valid_gear_for_slot(gear: Dictionary, slot: String) -> bool:
 	var kind := str(gear.get("kind", ""))
 	if slot == "weapon":
@@ -153,16 +164,18 @@ static func _valid_gear_for_slot(gear: Dictionary, slot: String) -> bool:
 	return false
 
 
-## XRunewords._recipes 钩子：天启篇返回 36 条有效配方（按武器／保留防具栏位，不限武器小类）＋ 其余 192 条原版外观配方
-static func recipes_for(gear: Dictionary) -> Array:
-	if not on():
+## XRunewords._recipes 钩子：天启篇返回当前最高到达层已开放档位的有效配方（6／16／26 层解锁，不限武器小类，老档已做成不收回）＋ 其余 192 条原版外观配方
+static func recipes_for(gear: Dictionary, s: XState = null) -> Array:
+	if not on(s):
 		return []
 	table()
 	var out := []
+	var cur_floor := top_floor(s)
 	var kind := str(gear.get("kind", ""))
 	if kind in ["weapon", "armor"] and _valid_gear_for_slot(gear, kind):
 		for r in _by_slot[kind]:
-			out.append(r)
+			if cur_floor >= unlock_floor(int(r.get("tier", 1))):
+				out.append(r)
 	var db = XDB.table("Runewords")
 	if db is Array:
 		for raw in db:
@@ -358,6 +371,9 @@ static func team_active_signatures(s: XState = null) -> Dictionary:
 static func matches_skill(stat_kind: String, item: Dictionary) -> bool:
 	if stat_kind == "" or stat_kind == "none" or item.is_empty():
 		return false
+	# T675（核查 P3-2）：只认技能（带 stypeId），道具（含回血／回蓝药及与技能同号道具）一律不吃数段
+	if not item.has("stypeId"):
+		return false
 	var sid := int(item.get("id", 0))
 	var sp := XTianqiSkills.spec(sid)
 	var kd := str(sp.get("kind", ""))
@@ -385,7 +401,8 @@ static func matches_skill(stat_kind: String, item: Dictionary) -> bool:
 		"debuff":
 			return tags.has("减益")
 		"heal":
-			return dmg_type in [3, 4] or kd.contains("治疗")
+			# T675（核查 P3-2）：只认 HP 治疗（dmg_type==3 或卡类含治疗且非回蓝），回蓝（dmg_type==4）不算治疗
+			return dmg_type == 3 or (dmg_type != 4 and kd.contains("治疗"))
 		"shield":
 			return kd == "护盾" or sp.has("shield")
 		_:
@@ -425,11 +442,16 @@ static func heal_mult(a, item: Dictionary) -> float:
 	return 1.0 + float(pct) / 100.0
 
 
-## 掩护／防御时承伤降低乘区（XDamage._calculate 用，防御／掩护状态生效）；西游档、开关关恒返回 1.0。
-static func guard_mult(b) -> float:
+## 掩护／防御时承伤降低乘区（XDamage._calculate 用，防御状态 is_guard 与替队友挡 substitute_for 两者都算）；西游档、开关关恒返回 1.0。
+static func guard_mult(b, options: Dictionary = {}) -> float:
 	if not STANDALONE or not on() or not (b is XActor):
 		return 1.0
-	if not (b as XBattler).is_guard():
+	var guarding := (b as XBattler).is_guard() or bool(options.get("substituted", false))
+	if not guarding:
+		var lg = options.get("tianqi_logic")
+		if lg is XBattleLogic and (lg as XBattleLogic).is_substituting(b):
+			guarding = true
+	if not guarding:
 		return 1.0
 	var rec := active_of(b)
 	if rec.is_empty() or str(rec.get("stat_kind", "")) != "guard":

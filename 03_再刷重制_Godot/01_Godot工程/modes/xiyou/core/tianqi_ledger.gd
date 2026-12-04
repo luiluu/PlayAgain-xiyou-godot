@@ -1951,13 +1951,13 @@ static func def_ignore_summary(a, b, element: int, frame: Dictionary, trace: Arr
 	}
 
 
-# ---- 五池明细（第四节第 1 条；T530 补 T529 P2-1 suit_mult 与 splitCap）----
+# ---- 五池明细（第四节第 1 条；T530 补 T529 P2-1 suit_mult 与 splitCap；T675 核查 P3-3 补 rw_mult／rw_guard）----
 ## element_pool＝(1＋自身元素增幅＋elementAdd)（不含 elementMultiplier），其余照 damage._calculate 那一行的值
-static func pools(frame: Dictionary, element: int, element_pool: float, normal: float, crit: float, tier: float, race: float, independent: float, suit_mult: float = 1.0) -> Dictionary:
+static func pools(frame: Dictionary, element: int, element_pool: float, normal: float, crit: float, tier: float, race: float, independent: float, suit_mult: float = 1.0, rw_mult: float = 1.0, rw_guard: float = 1.0) -> Dictionary:
 	var out := {"pools": {"skill": normal, "element": element_pool, "bonus": maxf(0.0, 1.0 + float(frame.finalAdd)), "crit": crit, "tier": tier},
 		"residual": {"skillMultiplier": float(frame.skillMultiplier), "elementMultiplier": float(frame.elementMultiplier.get(str(element), 1.0)),
 			"finalMultiplier": maxf(0.0, float(frame.finalMultiplier)), "race": race, "independent": independent,
-			"suitMultiplier": suit_mult,
+			"suitMultiplier": suit_mult, "runewordMultiplier": rw_mult, "runewordGuardMultiplier": rw_guard,
 			"physicalDamageMultiplier": float(frame.physicalDamageMultiplier), "magicalDamageMultiplier": float(frame.magicalDamageMultiplier)}}
 	if frame.has("nineCap"):
 		out["nineCap"] = frame.nineCap  # 「九线封顶」：这一下各池扣掉的量（期三）

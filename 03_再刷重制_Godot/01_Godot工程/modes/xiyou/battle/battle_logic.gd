@@ -2913,6 +2913,11 @@ static var COUNTER_AFTER_HIT := true
 static var COUNTER_GUARD := true
 var counter_guard_skipped := 0
 var _last_receiver: XBattler = null
+var _substituting: XBattler = null
+
+
+func is_substituting(b: XBattler) -> bool:
+	return b != null and is_same(_substituting, b)
 
 ## YEP_BattleEngineCore 的 invokeAction：先判魔法反射（魔法、几率 mrf；YEP_ElementCore 再加属性反弹，任何命中类型），再判反击（物理、目标能行动、几率 cnt），否则正常生效。
 ## 反射：行动作用到行动者自己。反击：目标对行动者普通攻击，原行动对该目标无效。
@@ -2976,7 +2981,10 @@ func _counter_attack(u: XBattler, t: XBattler, cast := {}, scale := 1.0) -> Arra
 	XTianqiSkills.counter_depth += 1  # 反击里的命中：XTianqiSkills.after_apply 认得出（护短不把敌人反击打中队友记成「被打」）
 	XTianqiWeakAffix.push_kind(self, XTianqiWeakAffix.COUNTER)  # 天启篇弱者专属词条：原生反击（含技能重构的反击招）
 	var framed := XTianqiElementEffects.frame_begin(self, t)  # 天启篇元素效果（T480）：反击是独立行动，单独掷
+	var prev_sub := _substituting
+	_substituting = null
 	var r := apply(t, XAlienBattle.project(t, t.attack_skill() if cast.is_empty() else cast), u)  # invokeCounterAttack：反击者 setAttack（异化逆祷：反击也读投影）
+	_substituting = prev_sub
 	var fx_logs := XTianqiElementEffects.frame_end(self, t) if framed else []
 	XTianqiWeakAffix.pop_kind(self)
 	XTianqiSkills.follow_scale = prev_scale
@@ -2991,6 +2999,8 @@ func _counter_attack(u: XBattler, t: XBattler, cast := {}, scale := 1.0) -> Arra
 func _invoke_normal(u: XBattler, skill: Dictionary, t: XBattler) -> Array:
 	var tt := substitute_for(skill, t)
 	_last_receiver = tt
+	var prev_sub := _substituting
+	_substituting = tt if not is_same(tt, t) else null
 	XXuanBattle.note_target(tt)  # 璇 Game_Action.apply 包装：记主行动打到的敌人（棱光跟打）。记在这里不进 apply：子行动是新 Game_Action，黄泉扩散、镜流补段 oldApply 绕过（审查 35b P3-1）
 	u = XTusu.apply_subject(u, skill)  # 屠苏 subject 包装：apply 里面各层（饿狼、云裳、渡鸦等）看到的出手者是屠苏
 	var used := _lotus_all(skill) or (int(skill.get("scope", 0)) in [9, 10]) == tt.is_dead()
@@ -3019,13 +3029,17 @@ func _invoke_normal(u: XBattler, skill: Dictionary, t: XBattler) -> Array:
 				last = x
 		if not last.is_empty():
 			XGarou.applied(u, skill, tt, last, used)
-		return wrapped + XYunshang.after_wrapped(self, u, skill, tt, wrapped, used)
+		var w_out := wrapped + XYunshang.after_wrapped(self, u, skill, tt, wrapped, used)
+		_substituting = prev_sub
+		return w_out
 	XYomiJingliu.j_before(self, u, skill, tt)  # 镜流 apply 包装（原 apply 之前）：主目标、绽放、放血、记印记
 	var r := apply(u, skill, tt)
 	XGarou.applied(u, skill, tt, r, used)  # 饿狼 Game_Action.apply 包装：本帧命中与伤害、琦玉模式
 	XYomiJingliu.j_applied(u, skill, tt, r, used)  # （j_before 在 apply 之前）  # 镜流 Game_Action.apply 包装：主目标、命中
 	XRaven.applied(self, u, skill, tt, r, used)  # 渡鸦 Game_Action.apply 包装：神话形态、鸦啄回 MP、黑暗侵蚀、按目标累计伤害
-	return [r] + XToji.reflect(self, tt) + XYunshang.applied(self, u, skill, tt, r, used)  # Game_Action.apply 包装：甚尔术师杀手反弹给出手者；云裳指令、种针、拆神驱散、觉醒引爆
+	var n_out := [r] + XToji.reflect(self, tt) + XYunshang.applied(self, u, skill, tt, r, used)  # Game_Action.apply 包装：甚尔术师杀手反弹给出手者；云裳指令、种针、拆神驱散、觉醒引爆
+	_substituting = prev_sub
+	return n_out
 
 
 ## BattleManager.applySubstitute：目标濒死（活着且 hp < mhp/4）、技能不是必中时，同队出战成员里第一个能掩护的替它挨打
