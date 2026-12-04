@@ -351,27 +351,14 @@ func _test_3_immunity_and_dual_element() -> void:
 	_put_equips(a, [XActor.make_equip("armor", 4553), XActor.make_equip("armor", 489)])
 	_check("t3_fixed_resist_cap_30", _near(a.element_rate(1), bare1 * 0.70) and _near(a.element_rate(2), bare2 * 0.70),
 		{"bare": [bare1, bare2], "got": [a.element_rate(1), a.element_rate(2)]})
-	# 角色主动限时无敌状态（仅火系 code 11 dataId 2 value=0、不带全免 mdr/pdr=0）保留 0.0，且双系招 [火2, 冰3] 仍打出冰伤
-	var imm_st_id := 0
-	for st in XDB.table("States"):
-		if st is Dictionary:
-			var has_fire_imm := false
-			var has_full_imm := false
-			for tr in st.get("traits", []):
-				var c := int(tr.get("code", 0))
-				var d := int(tr.get("dataId", 0))
-				var v := float(tr.get("value", 1.0))
-				if c == 11 and d == 2 and v == 0.0:
-					has_fire_imm = true
-				if (c == 11 and d == 3 and v == 0.0) or (c == 23 and d in [6, 7] and v == 0.0):
-					has_full_imm = true
-			if has_fire_imm and not has_full_imm:
-				imm_st_id = int(st.id)
-				break
-	if imm_st_id > 0:
-		a.add_state(imm_st_id)
-		_check("t3_timed_state_immunity_kept", _near(a.element_rate(2), 0.0) and a.element_rate(3) > 0.0, [imm_st_id, a.element_rate(2), a.element_rate(3)])
-		a.remove_state(imm_st_id)
+	# 角色主动限时无敌状态（仅火系 code 11 dataId 2 value=0、有回合自动解除 autoRemovalTiming=2、不带全免）保留 0.0，且双系招 [火2, 冰3] 仍打出冰伤
+	var states_tbl: Array = XDB.table("States")
+	var imm_st_id := states_tbl.size()
+	states_tbl.append({"id": imm_st_id, "name": "T530限时火免", "autoRemovalTiming": 2, "minTurns": 1, "maxTurns": 1,
+		"removeAtBattleEnd": true, "traits": [{"code": 11, "dataId": 2, "value": 0.0}], "note": "", "meta": {}})
+	a.add_state(imm_st_id)
+	_check("t3_timed_state_immunity_kept", _near(a.element_rate(2), 0.0) and a.element_rate(3) > 0.0, [imm_st_id, a.element_rate(2), a.element_rate(3)])
+	a.remove_state(imm_st_id)
 	# 3b. 双系招 [火2, 冰3]：固定火抗(-30%)×自带(bare2)×词条火抗(-40%, 0.60)；词条冰抗(-40%, 0.60) → 冰 bare3*0.60；双系招取大＝冰（不连乘）
 	var eq_dual := []
 	var shield_fire := {"kind": "armor", "id": 99200, "etypeId": 2, "params": [0, 0, 0, 0, 0, 0, 0, 0],
@@ -400,11 +387,11 @@ func _test_3_immunity_and_dual_element() -> void:
 		and float(r_d.value) == float(r_i.value),
 		{"fire": r_f.breakdown.row.resistance, "want_f": want_f, "ice": r_i.breakdown.row.resistance, "want_i": want_i, "dual": r_d.breakdown.row.resistance, "el": r_d.breakdown.row.element})
 	# 一系限时免疫 + 另一系正常 → 双系招只免那一系，仍打出冰伤
-	if imm_st_id > 0:
-		a.add_state(imm_st_id)
-		var r_d_imm := XDamage.calculate(sk_dual, e, a, {"critical": false, "variance": false, "rawValue": 10000.0})
-		_check("t3_dual_one_immune_other_hits", float(r_d_imm.value) > 0.0 and int(r_d_imm.breakdown.row.element) == 3, r_d_imm.breakdown.row)
-		a.remove_state(imm_st_id)
+	a.add_state(imm_st_id)
+	var r_d_imm := XDamage.calculate(sk_dual, e, a, {"critical": false, "variance": false, "rawValue": 10000.0})
+	_check("t3_dual_one_immune_other_hits", float(r_d_imm.value) > 0.0 and int(r_d_imm.breakdown.row.element) == 3, r_d_imm.breakdown.row)
+	a.remove_state(imm_st_id)
+	states_tbl.pop_back()
 	lg.end_battle(0)
 
 

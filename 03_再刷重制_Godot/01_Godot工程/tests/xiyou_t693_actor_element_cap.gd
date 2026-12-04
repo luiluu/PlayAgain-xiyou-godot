@@ -177,19 +177,54 @@ func _test_2_multiply_gear_and_timed_state() -> void:
 		_near(r_fixed, 0.63) and _near(res_both, 0.378) and _near(r_weak, 1.35),
 		{"r_fixed": r_fixed, "res_both": res_both, "r_weak": r_weak})
 
-	# 蕾姆本体冰 0 → 0.90；挂佛祖金身 1375（限时全免状态）→ 0.0；挂火焰减伤 2543（火 0）→ 火 0.0、冰仍 0.90
+	# 蕾姆本体冰 0 → 0.90；挂佛祖金身 1375（限时全免，autoRemovalTiming=2, maxTurns=1）有效期间为 0.0，回合结束自动解除后回到原有效度
 	var rem := _prep_actor(s, 115)
-	var rem_base := rem.element_rate(3)
+	var rem_base_ice := rem.element_rate(3)
+	var rem_base_fire := rem.element_rate(2)
 	rem.add_state(1375)
-	var rem_jin := rem.element_rate(3)
-	rem.remove_state(1375)
-	rem.add_state(2543)
-	var rem_fire := rem.element_rate(2)
-	var rem_ice := rem.element_rate(3)
-	rem.remove_state(2543)
+	var rem_jin_ice := rem.element_rate(3)
+	var rem_jin_fire := rem.element_rate(2)
+	lg.actors = [rem]
+	lg.end_turn()
+	var rem_after_removed := not rem.state_ids.has(1375)
+	var rem_after_ice := rem.element_rate(3)
+	var rem_after_fire := rem.element_rate(2)
 	_check("t2_body_zero_vs_timed_state_zero",
-		_near(rem_base, 0.90) and _near(rem_jin, 0.0) and _near(rem_fire, 0.0) and _near(rem_ice, 0.90),
-		{"base": rem_base, "jin": rem_jin, "fire": rem_fire, "ice": rem_ice})
+		_near(rem_base_ice, 0.90) and _near(rem_base_fire, 1.0)
+		and _near(rem_jin_ice, 0.0) and _near(rem_jin_fire, 0.0)
+		and rem_after_removed and _near(rem_after_ice, 0.90) and _near(rem_after_fire, 1.0),
+		{"base": [rem_base_ice, rem_base_fire], "jin": [rem_jin_ice, rem_jin_fire],
+		 "removed": rem_after_removed, "after": [rem_after_ice, rem_after_fire]})
+
+	# T693 R1（小o P1-1）：夏娜 154 已学 10010「天壤之劫火」、脱下装备并走正常开战路径自挂常驻火免 2543（autoRemovalTiming=0）：
+	# 裸装火 0.90（收进自带线吃封顶，不再 0）、固定抗性拉满火 0.63；挂佛祖金身 1375 期间火 0.0，金身回合解除后 2543 仍在且火回到 0.90
+	var s_sh := _state(true)
+	XTianqi._joining = true
+	s_sh.add_actor(154)
+	XTianqi._joining = false
+	s_sh.battle_slots[0] = 154
+	var shana := _prep_actor(s_sh, 154, [10010])
+	var lg_sh := XBattleLogic.new()
+	lg_sh.setup(2, s_sh)
+	var sh_has_2543 := shana.state_ids.has(2543)
+	var sh_bare_fire := shana.element_rate(2)
+	var sh_bare_ice := shana.element_rate(3)
+	_put_equips(shana, [{"kind": "armor", "id": 99697, "etypeId": 2, "params": [0, 0, 0, 0, 0, 0, 0, 0],
+		"traits": [{"code": 11, "dataId": 2, "value": 0.40}], "note": "", "meta": {}}])
+	var sh_fixed_fire := shana.element_rate(2)
+	_put_equips(shana, [])
+	shana.add_state(1375)
+	var sh_jin_fire := shana.element_rate(2)
+	lg_sh.end_turn()
+	var sh_after_jin_fire := shana.element_rate(2)
+	var sh_after_states_ok := not shana.state_ids.has(1375) and shana.state_ids.has(2543)
+	lg_sh.end_battle(0)
+	_check("t2_shana_permanent_fire_imm_capped_vs_timed_jin",
+		sh_has_2543 and _near(sh_bare_fire, 0.90) and _near(sh_bare_ice, 1.0)
+		and _near(sh_fixed_fire, 0.63) and _near(sh_jin_fire, 0.0)
+		and sh_after_states_ok and _near(sh_after_jin_fire, 0.90),
+		{"has2543": sh_has_2543, "bare": [sh_bare_fire, sh_bare_ice], "fixed": sh_fixed_fire,
+		 "jin": sh_jin_fire, "after_ok": sh_after_states_ok, "after_fire": sh_after_jin_fire})
 
 	# 非 0 状态（火语 722：火 1.5，state_delta = +0.50）沿用加算叠在 固定 −30%（0.70）× 自带 0.90（＝0.63）之后 ＝ 1.13；状态吸收（圣光普照 1371：暗吸收）天启篇不转负
 	_put_equips(a, [{"kind": "armor", "id": 99696, "etypeId": 2, "params": [0, 0, 0, 0, 0, 0, 0, 0],
@@ -234,6 +269,15 @@ func _test_4_xiyou_untouched() -> void:
 	var tp := _prep_actor(s, 37, [1100])
 	var illya := _prep_actor(s, 124, [6269])
 	var zcl := _prep_actor(s, 128, [5741])
+	# 西游档夏娜 154 学 10010 走正常开战路径挂 2543：仍保留原火免 0.0
+	s.add_actor(154)
+	s.battle_slots[0] = 154
+	var shana_xy := _prep_actor(s, 154, [10010])
+	var lg_xy := XBattleLogic.new()
+	lg_xy.setup(2, s)
+	var shana_xy_has := shana_xy.state_ids.has(2543)
+	var shana_xy_fire := shana_xy.element_rate(2)
+	lg_xy.end_battle(0)
 	var n1100 := str(XDB.rec("Skills", 1100).get("note", ""))
 	_check("t4_xiyou_untouched",
 		_near(rem.element_rate(3), 0.0)
@@ -241,7 +285,9 @@ func _test_4_xiyou_untouched() -> void:
 		and tp.is_absorb_element(5) and tp.element_rate(5) < 0.0
 		and _near(illya.element_rate(2), 0.30)
 		and _near(zcl.element_rate(5), 0.01)
+		and shana_xy_has and _near(shana_xy_fire, 0.0)
 		and n1100.contains("吸收所有雷电伤害"),
 		{"rem3": rem.element_rate(3), "dragon2": dragon.element_rate(2),
 		 "tp5": tp.element_rate(5), "tp_abs": tp.is_absorb_element(5),
-		 "illya2": illya.element_rate(2), "zcl5": zcl.element_rate(5)})
+		 "illya2": illya.element_rate(2), "zcl5": zcl.element_rate(5),
+		 "shana_xy": [shana_xy_has, shana_xy_fire]})

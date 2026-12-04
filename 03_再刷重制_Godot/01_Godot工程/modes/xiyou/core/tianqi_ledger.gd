@@ -1808,9 +1808,9 @@ static func _orb_trait_dropped(eq: Dictionary, t: Dictionary, dm: Dictionary) ->
 ## 天启篇我方角色元素有效度（XBattler.element_rate 调；西游档／ELEM_RESIST_CAP 关不走）：
 ## - 4 件整系免疫武器（94、2021、2022、2023，及其余装备级 value<=0 的常驻免疫）折成该系 −30%（0.70）
 ## - 固定词条装备来源的同系元素抗性合计封在 −30%（最低 0.70），易伤（>1）照加
-## - T693（Kyo 12-04 事项 98 拍 T536 拍板卡甲）：本体＋职业＋被动 passiveELEM 合成自带有效度，每系最低 0.90
-##   （最多 −10%，常驻免疫／近免疫压到 0.90、易伤照留），和装备一路相乘；天启篇我方不读元素吸收
-## - 角色主动放的限时无敌／免疫状态（如佛祖金身 1375、火焰减伤 2543）保留 0；非 0 状态沿用加算叠在装备×自带之后
+## - T693（Kyo 12-04 事项 98 拍 T536 拍板卡甲）：本体＋职业＋被动 passiveELEM（含无自动解除的常驻免疫状态，如夏娜 2543）
+##   合成自带有效度，每系最低 0.90（最多 −10%，常驻免疫／近免疫压到 0.90、易伤照留），和装备一路相乘；天启篇我方不读元素吸收
+## - 仅真正有回合／行动解除（autoRemovalTiming∈{1,2} 且 maxTurns>0）的限时无敌／免疫状态（如佛祖金身 1375）保留 0；非 0 状态沿用加算叠在装备×自带之后
 static func actor_element_rate(a: XActor, e: int) -> float:
 	var imm: Dictionary = split_caps().get("immunity_fold", {}) if split_caps().get("immunity_fold") is Dictionary else {}
 	var fold_res := float(imm.get("resist_pct", 30)) / 100.0
@@ -1853,9 +1853,13 @@ static func actor_element_rate(a: XActor, e: int) -> float:
 				else:
 					self_delta += v - 1.0
 			else:
-				if v == 0.0:
-					return 0.0  # 角色主动放的限时无敌／免疫状态保留
-				state_delta += v - 1.0
+				if v <= 0.0:
+					var timed: bool = int(o.get("autoRemovalTiming", 0)) in [1, 2] and int(o.get("maxTurns", 0)) > 0
+					if timed:
+						return 0.0  # 仅真正有回合／行动解除的限时无敌／免疫状态保留 0
+					self_imm = true  # 无自动解除的常驻／开战被动免疫（如夏娜 2543）收进自带线吃 0.90 封顶
+				else:
+					state_delta += v - 1.0
 	for p in a.passive_element_values(e):
 		var pv := float(p)
 		if pv <= 0.0:
