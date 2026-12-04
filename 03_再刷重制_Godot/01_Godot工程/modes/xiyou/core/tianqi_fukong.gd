@@ -501,7 +501,7 @@ static func class_rec(id: int, base_table: Array) -> Dictionary:
 		var r: Dictionary = (base_table[TEMPLATE_CLASS] as Dictionary).duplicate(true)
 		r.id = id
 		r._tq_fukong_k1 = true
-		r.name = "彗星翼" if id == CLASS_FUKONG else "灭尽之棘"
+		r.name = "彗星翼" if id == CLASS_FUKONG else "猎龙灭尽之王"
 		# 回退职业曲线（天启篇期四下由 XTianqiBase 读 base_line.json placeholders["181"/"182"]）
 		var p: Array = r.params
 		p[0] = (p[0] as Array).map(func(v): return roundi(float(v) * 0.9))
