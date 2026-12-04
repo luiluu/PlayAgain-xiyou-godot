@@ -1,8 +1,8 @@
 {
   "_note": "天启篇（启封）法宝浸染数值表（事项 96 设计稿 v0.5 第三、五、十节；T597 J1）。全表整数；百分数都写成整数百分比。XTianqiJinran 读。",
   "version": 1,
-  "material_item": 0,
-  "_material_item": "异源的物品号，J4 建物品后填；0＝还没有（再浸一次、洗一条一律报材料不足）",
+  "material_item": 3401,
+  "_material_item": "异源的物品号（T602 J4 表外物品 3401「异源」，仅启封档可见、不可买卖）",
   "tiers": ["yihen", "shiwen", "yitai", "yigou"],
   "tier_names": ["异痕", "蚀纹", "异态", "异构"],
   "slots_by_tier": [1, 2, 2, 3],
@@ -38,9 +38,15 @@
   "_affixes": "amp 是四档幅度起点（异痕／蚀纹／异态／异构），浓的 ×nong_amp_pct÷100 向下取整；残光另有 turns、挡灾另有 times（不吃浓）。词条怎么生效归 J3",
   "sources": {
     "battle_permille": [8, 21, 42],
-    "dungeon_mult": [4, 6, 8, 10]
+    "dungeon_mult": [4, 6, 8, 10],
+    "guardian_first": [2, 4, 6],
+    "guardian_milestones": {"10": 10, "20": 20, "30": 30},
+    "guardian_31_33": 8,
+    "summit_first": 10,
+    "summit_repeat": 6,
+    "treasure_range": [1, 3]
   },
-  "_sources": "材料发放（J4 用，J1 不读）：普通战斗三档千分数、副本四档倍数；首胜各档 J4 补",
+  "_sources": "材料发放（T602 J4，全表整数）：battle_permille 普通战斗三档千分数（1～10／11～20／21～30）；dungeon_mult 副本四档倍数（普通／冒险／勇士／王者）；guardian_first 1～30 层守层者首胜三档；guardian_milestones 10／20／30 节点另给；guardian_31_33 31～33 层守层者首胜；summit_first／summit_repeat 34～36 层首胜与再挑战；treasure_range 藏宝图宝点数量闭区间",
   "benming": {
     "1": {"base": 3672, "up": [4512]},
     "2": {"base": 3576},

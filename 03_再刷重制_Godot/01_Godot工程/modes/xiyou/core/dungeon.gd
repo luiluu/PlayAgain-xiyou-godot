@@ -192,7 +192,7 @@ static func leave(s: XState) -> void:
 
 ## 事件战斗（指令 301）：setup 时取 Boss 所在楼层，结束记胜负（result 0 为胜）
 static func battle_finished(troop: int, result: int, map_id: int) -> void:
-	battle = {"troop": troop, "floor": boss_floor(map_id), "won": result == 0 and battle_end_counts, "orb": false, "supply": false}
+	battle = {"troop": troop, "floor": boss_floor(map_id), "won": result == 0 and battle_end_counts, "orb": false, "supply": false, "jinran": false}
 
 
 # ---- 副本 Boss 奖励（CE1439 的 Codex 脚本） ----
@@ -288,6 +288,12 @@ static func boss_reward(s: XState) -> Array:
 	var supply := race_supply(s)
 	if supply != "":
 		toasts.append(supply)
+	# 法宝浸染（T602 J4）：启封副本首领四档异源（只胜、每场一次、不吃难度与掉率倍率）
+	if bool(battle.get("won", false)) and not bool(battle.get("jinran", false)):
+		battle.jinran = true
+		var jn := XTianqiJinran.grant_dungeon_boss(s, int(battle.floor), int(s.variable(VAR_TIER)), t, n)
+		if jn > 0:
+			toasts.append("副本首领掉落：%s ×%d" % [XTianqiJinran.MATERIAL_NAME, jn])
 	return toasts
 
 

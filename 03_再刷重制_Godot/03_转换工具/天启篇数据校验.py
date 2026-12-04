@@ -2389,6 +2389,35 @@ def jinran_rules(t: dict) -> list:
     # 稿 3.6：每格合法池最多 8 条，一轮 cands×per_round 个候选一定装得下（每轮每条至少出现一次）
     if len(aff) - 2 > cands * rounds:
         bad.append('第 2、3 格合法池 %d 条，一轮 %d 个候选装不下（每轮保证会破）' % (len(aff) - 2, cands * rounds))
+    src = t.get('sources')
+    if not isinstance(src, dict):
+        bad.append('sources 要是表')
+    else:
+        bp = src.get('battle_permille')
+        if not (isinstance(bp, list) and len(bp) == 3 and all(is_int(x) and 1 <= x <= 1000 for x in bp) and bp[0] <= bp[1] <= bp[2]):
+            bad.append('sources.battle_permille 要三个 1～1000 整数且不降：%r' % (bp,))
+        dm = src.get('dungeon_mult')
+        if not (isinstance(dm, list) and len(dm) == 4 and all(is_int(x) and x >= 1 for x in dm) and all(dm[i] <= dm[i + 1] for i in range(3))):
+            bad.append('sources.dungeon_mult 要四个正整数且不降：%r' % (dm,))
+        gf = src.get('guardian_first')
+        if not (isinstance(gf, list) and len(gf) == 3 and all(is_int(x) and x >= 1 for x in gf) and gf[0] <= gf[1] <= gf[2]):
+            bad.append('sources.guardian_first 要三个正整数且不降：%r' % (gf,))
+        ms = src.get('guardian_milestones')
+        if not isinstance(ms, dict):
+            bad.append('sources.guardian_milestones 要是表')
+        else:
+            for mk, mv in ms.items():
+                if not (isinstance(mk, str) and mk.isdigit() and 1 <= int(mk) <= 30):
+                    bad.append('sources.guardian_milestones 键要是 1～30 层号：%r' % (mk,))
+                ints('sources.guardian_milestones.%s' % mk, mv, 1)
+        ints('sources.guardian_31_33', src.get('guardian_31_33'), 1)
+        ints('sources.summit_first', src.get('summit_first'), 1)
+        ints('sources.summit_repeat', src.get('summit_repeat'), 1)
+        if is_int(src.get('summit_first')) and is_int(src.get('summit_repeat')) and src['summit_repeat'] > src['summit_first']:
+            bad.append('sources.summit_repeat 不能大于 summit_first')
+        tr = src.get('treasure_range')
+        if not (isinstance(tr, list) and len(tr) == 2 and all(is_int(x) and x >= 1 for x in tr) and tr[0] <= tr[1]):
+            bad.append('sources.treasure_range 要两个正整数 [lo, hi] 且 lo<=hi：%r' % (tr,))
     bad += jinran_benming_rules(t.get('benming'))
     return bad
 
