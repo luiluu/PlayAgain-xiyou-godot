@@ -47,7 +47,7 @@
   - 本机专项（均在干净临时 `HOME` 下运行，加 `--audio-driver Dummy`）：`xiyou_t677_race_3d` **19/19**、`xiyou_race_battle` **653/653**、`xiyou_tianqi_ledger` **85/85**、`xiyou_race_menu` **66/66**、`xiyou_tianqi_growth` **58/58**。
   - `python3 03_再刷重制_Godot/03_转换工具/天启篇数据校验.py`：全部通过（退出码 0）。
   - `python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check`：通过（99 个脚本，998 个函数都有，退出码 0）。
-  - 云端选测（R1 提交）：待本次提交触发并前台等待跑完后回填 run 号与结果。
+  - 云端选测（R1 提交 `f8332df033`，基准 `5d142b737d`，22 个场景分 2 片）：运行页 https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47415159966 —— **19/22 场景通过**（所有与 T677 相关的 `xiyou_t677_race_3d`、`xiyou_race_battle`、`xiyou_tianqi_ledger`、`xiyou_tianqi_ledger_p3`、`xiyou_t530_ledger_core`、`xiyou_tianqi_growth`、`xiyou_t538_hp_audit`、`xiyou_ui_skin_card_k`、`xiyou_event_compare*` 等全部通过）；仅 3 个读档对比场景（`xiyou_floor_run` 272/273、`xiyou_floor_run_b` 331/332、`xiyou_floor_run_c` 559/560）各唯一失败 1 条 `f{1,13,21}_load_state_same`，原因均为读档后 `flags` 多出 `"fest_champion":{}`。**根因已查明（全仓定时日历 bug，非本单引起）**：`modes/xiyou/core/fest.gd`（`START="2026-11-16"`, `DAYS=15`, `GRACE_DAYS=3`）于 2026-12-04 首次进入 `XFestReward.ended()==true`，读档时 `modes/xiyou/core/fest_reward.gd:241` `convert_leftover` 调 `XFest.coins(s)`→`XFest.data(s)`（`fest.gd:102`）无条件写入空 `s.flags["fest_champion"] = {}`；本机干净临时 `HOME` 复跑 `xiyou_floor_run` 100% 复现相同唯一报错（272/273）。两文件非本单独占文件，按规矩未改动，已报协调单修（在 `convert_leftover` 入口判 `not (s.flags.get(XFest.FLAG_KEY) is Dictionary)` 直接返回 `[0, 0]` 即可）。
 
 ## 交接板
 
@@ -129,4 +129,5 @@
 
 - `a1d4344c5` T677 3D 种族祝福：退终伤池、各族独立 ≤+15%、对 T256 unrace 与 T438 开关对照（dev.待定）
 - `5d142b737` T677 交付单：3D 种族七族表、T256 unrace 对照、T438 144 场逐种子与云端选测通过（run 47222821039）
-- R1 返修提交：人族整数 7%、旁项分流保原版、文案去内部术语、干净 HOME 144 场重跑与交付单更新（附 R1 云端选测与交付自检 0）
+- `f8332df03` T677 R1 返修：人族整数 7%、旁项保原版分流、去内部术语文案与干净 HOME 144 场重跑
+- 后续提交：交付单回填 R1 云端选测（run 47415159966，19/22 过，3 个 `floor_run` 撞 2026-12-04 `XFest` 过期日历 bug 已定位根因）与 `交付自检.py` 结果
