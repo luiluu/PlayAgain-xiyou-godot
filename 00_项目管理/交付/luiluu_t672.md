@@ -1,7 +1,7 @@
 # 交付：luiluu/t672
 
 - 车道／工作者：T672 T013 2E 套装拆归固词（额不变）（启封）；上一棒小A（Neon＋high，P8），因小A 新号 5 小时额度撞线由 cc 接棒（Opus＋medium）续做收尾
-- 状态：进行中
+- 状态：可合并
 - 依据：Kyo 12-03 事项 73；`协作交接/拆卡草稿/T522_后续卡草稿.md` 第二节「改 2C~2F」中 2E（拆归固词额不变）；预算稿 v0.16＋D290；养成方案 v0.3 第三节第 3 条（九条线共用规矩 4：掉率、金钱进同一池，单件不超过 +10%）；协调方回上一棒的口径：选项 A（拆归固词、额度不变，掉率与金钱原数不动，49 套逐套核拆前拆后总额精确相等；压线与双计不在本单做，单列一节）。
 - 查重：`git log github/main --oneline | grep -iE '2E|拆归固词|T672'` 无本卡相关提交；T694（套装 2C 续，dev.1026）已合。
 
@@ -126,12 +126,12 @@
 ## 验证结果
 
 - 数据校验：`python3 03_再刷重制_Godot/03_转换工具/天启篇数据校验.py` 全部通过，退出码 0；`测试天启篇数据校验.py` 209 个用例 OK。
-- 本机专项（合 main 后，`并行测试.py --full`，并行 1，临时 HOME，`--audio-driver Dummy`）：`xiyou_tianqi_suit_fixed` 23/23、`xiyou_tianqi_suit_cap` 42/42。
+- 本机专项（合 main 后，`并行测试.py --full`，并行 1，临时 HOME，`--audio-driver Dummy`）：`xiyou_tianqi_suit_fixed` 23/23、`xiyou_tianqi_suit_cap` 42/42、`xiyou_tianqi_nine_off` 19/19（改断言后）。
 - `发行空壳.py check`：101 个脚本、1026 个函数都有，退出码 0。`回退开关覆盖.py` 退出码 0。
 - 虚拟玩家（合 main 后重跑，种子 20261205，临时 HOME）：explore 16/16、`stuck` 空、`violations` 空、0 个 SCRIPT ERROR；短帧 climb（`--vp-ff --vp-frames=40000`）8/8、到第 8 层、`stuck` 空、`violations` 空（零负血负钱）、0 个 SCRIPT ERROR，全灭 4 次（快进局正常现象）。日志与报告在 `00_项目管理/归档/交付截图/luiluu_t672/T672_量数/`。
 - 量数：拆前／拆后各 12 场（4 档×3 种子），逐场相同，见下节。
 - 云端选测第一轮 [47541518265](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47541518265)：663 场里 1 场失败 `xiyou_tianqi_nine_off`（`suit_same_id_actor_kept`：赤狐穿的套装 55 狂风护手是单件套，拆出后不在 `XEquipSuits.ids` 里，旧断言只认那里；角色本体追加行动照旧保留、桶仍是 actor，行为正确）。改断言兼认 `XTianqiSuitFixed.ids`（提交 868b95782，改了独占名单外的 `tests/xiyou_tianqi_nine_off.gd` 一行），本机 19/19。
-- 云端选测：CLOUD_PLACEHOLDER
+- 云端选测：第二轮 [47549388540](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47549388540)（提交 73a63ebc2，`gh run watch` 前台等完）：663 个场景、16 片全部通过。
 
 ## 数值报告：逐种子分布
 
@@ -198,4 +198,8 @@
 
 ## 本分支提交
 
-COMMITS_PLACEHOLDER
+- 73a63ebc2 T672 交付单（49 套拆前拆后对照、压线与双计另案、拆前拆后 D271 量数逐场相同）＋量数与虚拟玩家报告入仓
+- 868b95782 T672 xiyou_tianqi_nine_off 赤狐同号断言认拆归固词的单件套 55（云端 47541518265 唯一失败）
+- 3b7157048 T672 合 main 后重跑虚拟玩家 explore 16/16、短帧 climb 8/8（零卡死零违规零脚本错）
+- 6a5c33aa6 WIP: T672 小A 上一棒现场留底（套装拆归固词）
+- （另有合并提交 9b1cc89bc：合入本机 main d104768f8）
