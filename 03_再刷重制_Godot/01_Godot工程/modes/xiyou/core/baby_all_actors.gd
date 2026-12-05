@@ -41,8 +41,8 @@ static func horn_actor(rec: Dictionary) -> int:
 	return 0
 
 
-static func excluded(id: int) -> bool:
-	if (XImportedBalance.DISABLED_ACTORS.has(id) or XImportedBalance.HIDDEN_ACTORS.has(id)) and not XImportedBalance.released_actor(id):
+static func excluded(id: int, s: XState = null) -> bool:
+	if (XImportedBalance.DISABLED_ACTORS.has(id) or XImportedBalance.HIDDEN_ACTORS.has(id)) and not XImportedBalance.released_actor(id, s):
 		return true
 	return str(XDB.rec("Actors", id).get("name", "")) == ""
 
@@ -72,7 +72,7 @@ static func owned(s: XState, id: int, rec: Dictionary) -> bool:
 
 
 ## B.catalog：每名角色取一支号角，优先商店里本来就卖的那支，其次编号最小的；按角色号排
-static func catalog(preferred: Array) -> Array:
+static func catalog(preferred: Array, s: XState = null) -> Array:
 	var by_actor := {}
 	var db: Array = XDB.table("Items")
 	for i in range(1, db.size()):
@@ -80,7 +80,7 @@ static func catalog(preferred: Array) -> Array:
 		if not (rec is Dictionary) or not is_horn(rec):
 			continue
 		var id := horn_actor(rec)
-		if id <= 0 or excluded(id):
+		if id <= 0 or excluded(id, s):
 			continue
 		var cur = by_actor.get(id)
 		if cur == null or (preferred.has(int(rec.id)) and not preferred.has(int(cur.id))):
@@ -96,7 +96,7 @@ static func prepare(s: XState, goods: Array) -> Array:
 		return [goods, false]
 	var sold := goods.filter(func(g): return int(g[0]) == 0).map(func(g): return int(g[1]))
 	var others := goods.filter(func(g): return not (int(g[0]) == 0 and is_horn(XDB.rec("Items", int(g[1])))))
-	var horns := catalog(sold).filter(func(r): return not owned(s, int(r.actor), r.item)).map(func(r): return [0, int(r.item.id), 1, 0])
+	var horns := catalog(sold, s).filter(func(r): return not owned(s, int(r.actor), r.item)).map(func(r): return [0, int(r.item.id), 1, 0])
 	return [others + horns, true]
 
 

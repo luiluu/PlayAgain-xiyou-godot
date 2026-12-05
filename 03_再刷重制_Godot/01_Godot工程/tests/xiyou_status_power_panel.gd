@@ -37,7 +37,15 @@ func _run() -> void:
 	XConfig.path_override = XSave.dir().path_join("options.json")
 	XConfig.set_flag("codexPowerEnabled", true)
 	XState.new_game(3, 1, [])
+	var old_rm := XRimuru.REWORK
+	var old_rel_rm := XImportedBalance.RELEASE_RIMURU
+	XRimuru.REWORK = false  # 参照为原版 v0.62.12（166 原版停用且未重做，技能「元素魔法」判条件不可用），T708 新行为由 xiyou_rimuru_rework 核
+	XImportedBalance.RELEASE_RIMURU = false
+	XRimuru.clear_cache()
 	_coverage()
+	XRimuru.REWORK = old_rm
+	XImportedBalance.RELEASE_RIMURU = old_rel_rm
+	XRimuru.clear_cache()
 	XPower.clear_cache()
 	var o: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PANEL_ORACLE))
 	XState.new_game(3, 1, [2, 23, 85])

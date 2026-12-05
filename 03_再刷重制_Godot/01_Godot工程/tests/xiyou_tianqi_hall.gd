@@ -30,6 +30,7 @@ func _run() -> void:
 	XConfig.whisper_mark("rift1")   # 大厅漩涡过场（EV76）、二阶段过场当作播过：不占住大厅，退出时也不挂在色调等待上
 	XConfig.whisper_mark("rift2")
 	XConfig.whisper_mark("rift3")   # 漩涡三阶段过场（XRift，Map4 EV205：rift2 看过后下一次进大厅就播）同样占住大厅，一并记成看过
+	XConfig.whisper_mark("rift4")   # 漩涡四阶段过场（XRift，Map4 EV208：rift3 看过后下一次进大厅就播，T708）同样占住大厅，一并记成看过
 	_lists()
 	_hidden()
 	_altar()
@@ -425,7 +426,8 @@ func _hall_text() -> void:
 	XTianqiHallText.ENABLED = true
 	var plain := _plain_state()
 	_check("plain_text_untouched", XTianqiHallText.rewrite_message(plain, 4, 70, sample_msg.duplicate(true)) == sample_msg and XTianqiHallText.rewrite_choices(plain, 4, 70, sample_ch.duplicate(true)) == sample_ch and XTianqiHallText.corruption_after(plain, 24).is_empty())
-	# T411：核对西游档改版向导 EV071 停用名单实机原文（删苍龙破晓与徐凤年，不走天启篇文案）
+	# T411／T708：核对西游档改版向导 EV071 停用名单实机原文（删苍龙破晓、徐凤年与利姆露，不走天启篇文案）
+	XState.current = plain
 	var plain_ev71_lines := []
 	for p in _ev(4, 71).get("pages", []):
 		for c in p.get("list", []):
@@ -433,6 +435,6 @@ func _hall_text() -> void:
 				var pm := XTianqiHallText.rewrite_message(plain, 4, 71, {"face": "", "index": 0, "lines": [str(c.parameters[0])]})
 				plain_ev71_lines.append("\n".join(pm.lines))
 	var plain_ev71 := "\n".join(plain_ev71_lines)
-	_check("plain_ev71_disabled_list", plain_ev71.contains("花橙、落芸、胡桃、利姆露、初代萌王、赛维里昂圣剑、人形自动人偶已停用，不能招募") and not plain_ev71.contains("苍龙破晓") and not plain_ev71.contains("徐凤年") and not plain_ev71.contains("天启篇候选池"), plain_ev71)
+	_check("plain_ev71_disabled_list", plain_ev71.contains("花橙、落芸、胡桃、初代萌王、赛维里昂圣剑、人形自动人偶已停用，不能招募") and not plain_ev71.contains("苍龙破晓") and not plain_ev71.contains("徐凤年") and not plain_ev71.contains("利姆露") and not plain_ev71.contains("天启篇候选池"), plain_ev71)
 	XState.current = s
 

@@ -257,6 +257,7 @@ func setup(troop: int, s: XState, random_context: XBattleRandom = null) -> void:
 	XToji.start_battle(self)  # 甚尔 startBattle 包装（原 startBattle 之前）：设第一形态（随后开战清 removeAtBattleEnd 状态）
 	XSukuna.start_battle(self)  # 宿傩 startBattle 包装（之前）：清战斗数据、同步技能
 	XGojo.start_battle(self)  # 天启篇五条悟：清苍印赫印、领域
+	XRimuru.start_battle(self)  # 西游档利姆露：清捕食出手快照（T708）
 	XTianqiFukong.start_battle(self)  # 天启篇芙空／咩咩子（T647）：清龙气、彗尾喷射与下回合最先出手标记
 	XBlackFlash.start_battle(self)  # 黑闪 startBattle 包装（宿傩之内）：round 归 0、清数据
 	if XStateEffects.FIX_QUEUE_CLEAR:
@@ -1500,6 +1501,7 @@ func _start_turn_body() -> void:
 		# krz onTurnStart 标 dirty，Game_Unit.onTurnStart 紧接 refresh：本回合起能力值重新读取
 		b.param_mark_dirty()
 		b.param_refresh()
+	XRimuru.turn_start(self)  # 西游档利姆露大贤者：每回合开始回复 15 TP 与 10% 最大魔法（T708）
 	XTianqiTrumpet.turn_begin(self)  # 天启篇号卷五号：阵亡的人下一回合开始时站起来（排顺序之前）
 	_make_action_orders()
 	XTianqiTrumpet.start_turn(self)  # 天启篇号卷六号：第 1 回合排到所有人前面
@@ -1689,6 +1691,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 		logs.append_array(XGarou.finish(self, u, skill))  # 饿狼 endAction 包装（原 endAction 之前）：进化、解析、追击、流水回 TP；敌人命中饿狼的进化、解析、反击
 		logs.append_array(XSukuna.finish(self, u, skill))  # 宿傩 endAction 包装（原 endAction 之前）：神灶：开、追斩、看破、适应
 		logs.append_array(XGojo.finish(self, u, skill))  # 天启篇五条悟：加印、茈清印、六眼再动
+		logs.append_array(XRimuru.finish_action(self, u, skill))  # 西游档利姆露：捕食增／扣／留层、回 TP、黑炎灼蚀、别西卜回血（T708）
 		logs.append_array(XTianqiFukong.finish(self, u, skill))  # 天启篇芙空／咩咩子（T647）：龙气、彗尾喷射、赫耀之翼反击、再动预约
 		XBlackFlash.finish(self, u, skill)  # 黑闪 endAction 包装（宿傩之内）：集中、连闪、觉醒
 		logs.append_array(XYomiJingliu.j_finish(self, u, skill))  # 镜流 endAction 包装（黑闪之内、渡鸦之外）：追加段、霜痕／裂隙、月魄、追加行动
@@ -2353,6 +2356,7 @@ func _forced_run_body(u: XBattler, skill: Dictionary, target: XBattler, first_su
 	XHubris.end_action(self, u, true)  # 狂妄／心钢 endAction 包装（同 act 的次序，在谷雨之内）：强制行动不计行动、不减蓄力
 	XHeartsteel.end_action(u, true)
 	logs.append_array(XGarou.finish(self, u, skill))
+	logs.append_array(XRimuru.finish_action(self, u, skill))
 	logs.append_array(XSukuna.finish(self, u, skill, true))
 	logs.append_array(XYomiJingliu.j_finish(self, u, skill))
 	logs.append_array(XRaven.finish(self, u, skill))
@@ -2845,6 +2849,7 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 		XBlackFlash.begin(u, skill, list, forcing)  # 黑闪 startAction 包装（宿傩之内）：建施放帧
 		logs.append_array(XSukuna.begin(self, u, skill, list))  # 宿傩 startAction 包装：领域展开、施放帧
 		logs.append_array(XGojo.begin(self, u, skill))  # 天启篇五条悟：茈记对数、领域展开
+		XRimuru.begin_action(u, skill)  # 西游档利姆露：首段前锁定捕食层数与面板魔攻（T708）
 		logs.append_array(XTianqiFukong.begin(self, u, skill))  # 天启篇芙空／咩咩子（T647）：咆哮解控
 		var lotus_seq := _lotus_hp(skill, list)
 		var seq := XActionSequence.create(self, u, skill, list)
@@ -2867,6 +2872,7 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 	XBlackFlash.begin(u, skill, targets, forcing)  # 黑闪 startAction 包装（宿傩之内）：建施放帧
 	logs.append_array(XSukuna.begin(self, u, skill, targets))  # 宿傩 startAction 包装：领域展开、施放帧
 	logs.append_array(XGojo.begin(self, u, skill))  # 天启篇五条悟：茈记对数、领域展开
+	XRimuru.begin_action(u, skill)  # 西游档利姆露：首段前锁定捕食层数与面板魔攻（T708）
 	logs.append_array(XTianqiFukong.begin(self, u, skill))  # 天启篇芙空／咩咩子（T647）：咆哮解控
 	var lotus_before := _lotus_hp(skill, targets)
 	for t0 in targets:
@@ -3214,6 +3220,7 @@ func _invoke_normal(u: XBattler, skill: Dictionary, t: XBattler) -> Array:
 	XYomiJingliu.j_before(self, u, skill, tt)  # 镜流 apply 包装（原 apply 之前）：主目标、绽放、放血、记印记
 	var r := apply(u, skill, tt)
 	XGarou.applied(u, skill, tt, r, used)  # 饿狼 Game_Action.apply 包装：本帧命中与伤害、琦玉模式
+	XRimuru.on_hit(u, skill, tt, r)  # 西游档利姆露：记录本招敌方实际命中与目标（T708）
 	XYomiJingliu.j_applied(u, skill, tt, r, used)  # （j_before 在 apply 之前）  # 镜流 Game_Action.apply 包装：主目标、命中
 	XRaven.applied(self, u, skill, tt, r, used)  # 渡鸦 Game_Action.apply 包装：神话形态、鸦啄回 MP、黑暗侵蚀、按目标累计伤害
 	var n_out := [r] + XToji.reflect(self, tt) + XYunshang.applied(self, u, skill, tt, r, used)  # Game_Action.apply 包装：甚尔术师杀手反弹给出手者；云裳指令、种针、拆神驱散、觉醒引爆
@@ -4518,6 +4525,7 @@ func end_battle(result := -1) -> void:
 	XLiuying.end_battle(self)  # 流萤 endBattle 包装：去掉形态、免疫、免死，清本场字段
 	XSukuna.end_battle(self)  # 宿傩 endBattle 包装：清战斗数据与领域、适应、觉醒状态
 	XGojo.end_battle(self)  # 天启篇五条悟：清苍印赫印、领域
+	XRimuru.end_battle()  # 西游档利姆露：清出手快照（T708）
 	XTianqiFukong.end_battle(self)  # 天启篇芙空／咩咩子（T647）：清战斗内临时数据与下回合最先出手标记
 	XHubris.end_battle(self, result)  # 狂妄 endBattle 包装（在心钢外层）：胜利存盛名，清扬名
 	XHeartsteel.end_battle(result)  # 心钢 endBattle 包装：胜利存层数

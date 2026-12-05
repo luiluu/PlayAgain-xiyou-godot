@@ -737,7 +737,8 @@ func _safe_damage(a: XBattler, t: XBattler, rec: Dictionary) -> float:
 		return 0.0
 	var dmg: Dictionary = rec.get("damage", {})
 	var type := int(dmg.get("type", 0))
-	if previewed(rec):
+	var rimuru_preview := XRimuru.xiyou_save_on() and a is XActor and int(a.actor_id) == XRimuru.ACTOR and XRimuru.EXCLUSIVE_SKILLS.has(int(rec.get("id", 0)))
+	if previewed(rec) or rimuru_preview:
 		# 统一预览：一段的结算值（正式乘区链，不暴击）× 段数。档案的倍率、穿透和 boosts 不再叠：正式链里这些来源各自生效
 		var ev := eval_core()
 		if type in [3, 4]:
@@ -764,8 +765,13 @@ func _safe_damage(a: XBattler, t: XBattler, rec: Dictionary) -> float:
 	if type == 1 and a is XActor:
 		extra *= maxf(0.0, 1.0 + float(a.passive_cache().get("globalHarmRi", 0.0)))
 	var balance := 1.0
-	if not tq_on() and a is XActor and int(a.data().get("id", 0)) >= 141 and int(a.data().get("id", 0)) <= 166 and type in [1, 2, 5, 6]:
-		balance = XImportedBalance.outgoing_rate(a) if (FIX_IMPORTED_AI_BALANCE and not XTianqi.active(XState.current)) else 0.01
+	var aid_raw := int(a.data().get("id", 0)) if a is XActor else 0
+	if not tq_on() and a is XActor and aid_raw >= 141 and aid_raw <= 166 and type in [1, 2, 5, 6]:
+		var rimuru_exempt := aid_raw == XRimuru.ACTOR and (XRimuru.xiyou_save_on() or XImportedBalance.released_actor(XRimuru.ACTOR))
+		if rimuru_exempt:
+			balance = 1.0
+		else:
+			balance = XImportedBalance.outgoing_rate(a) if (FIX_IMPORTED_AI_BALANCE and not XTianqi.active(XState.current)) else 0.01
 	var tq := XTianqiNoX6.dealt_scale(a, t) if type in [1, 5] else 1.0  # 天启篇去全队 ×6（O-470）：AI 估伤本来不含 ×6，目标血量缩了它也跟着缩，选目标、选招和原来一样
 	return maxf(0.0, value) * rate * defense * float(parts.repeats) * extra * mastery * balance * tq
 

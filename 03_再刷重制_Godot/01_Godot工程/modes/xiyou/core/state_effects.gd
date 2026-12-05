@@ -1176,6 +1176,8 @@ static func _active(effect: Dictionary, ctx: Dictionary) -> bool:
 		return false  # 只有天启篇难度被动的合成行带它（XTianqiNoX6，去全队 ×6）：打敌人的 HP 伤害不乘；打自己人（混乱）照旧 ×6。原版数据没有这个键
 	if effect.has("skipTypesAny") and dtype in effect.skipTypesAny:
 		return false  # 同上，不论目标（XTianqiBase.heal_skip_types，T214）：期四开着回复不乘 ×5，治疗目标是自己人
+	if effect.has("onlySkills") and not (effect.onlySkills as Array).has(int(ctx.get("item", {}).get("id", 0))):
+		return false  # 西游档利姆露专武确认段（T708 State 19635）：限缩专属 6 招，通用技能书不触发
 	var cond := str(effect.get("cond", ""))
 	var active: bool = ctx.value != 0.0 if cond == "nonzero" else ctx.value > 0.0 if cond == "positive" else ctx.value >= 0.0 if cond == "nonnegative" else false
 	return active and (not effect.get("hpOnly", false) or hp)

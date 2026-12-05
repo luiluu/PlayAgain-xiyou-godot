@@ -64,6 +64,9 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
+	# 参照为冻结 v0.28 原版（166 号处于停用状态）；T708 解放与重做由 xiyou_rimuru_rework 核
+	XImportedBalance.RELEASE_RIMURU = false
+	XRimuru.original_data()
 	var fixture: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/difficulty_inherit_oracle.json"))
 	for c in fixture.cases:
 		if c.setup.mode != only_mode:
