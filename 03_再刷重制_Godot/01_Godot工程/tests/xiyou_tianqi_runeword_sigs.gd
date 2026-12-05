@@ -1,0 +1,916 @@
+extends Node
+## 【小A·T680·未经审查】天启篇符文之语招牌四批专项（T013 2L～2O：36 条逐条机制、次段管控、2O 免死每场 1 次与死期、全队去重、四批开关消融、西游档零改动）。
+
+const Kit := preload("res://tests/lib/tq_save_kit.gd")
+const SWORD := 1200
+const ARMOR := 852
+
+var results := []
+
+
+func _check(name: String, ok: bool, detail = null) -> bool:
+	results.append({"name": name, "passed": ok, "detail": detail})
+	if not ok:
+		print("FAIL ", name, " ", JSON.stringify(detail).left(1500))
+	return ok
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _make_gear(kind: String, base_id: int, s: XState, iid: String) -> Dictionary:
+	XGear.force_roll = 0.5
+	var g := XGear.create(kind, base_id, s)
+	XGear.force_roll = -1.0
+	g["instanceId"] = iid
+	g["upgradeSlots"] = 12
+	g["originalUpgradeSlots"] = 12
+	return g
+
+
+func _find_weapon_for(a: XActor, s: XState) -> int:
+	for r in XDB.table("Weapons"):
+		if r is Dictionary and int(r.get("id", 0)) > 0 and str(r.get("name", "")) != "":
+			var g := _make_gear("weapon", int(r.id), s, "t680_probe_w")
+			if a.can_equip(g):
+				return int(r.id)
+	return SWORD
+
+
+func _equip_rw(a: XActor, rid: int, s: XState, tag: String) -> void:
+	var rec := XTianqiRunewords.recipe_by_id(rid)
+	var is_w := str(rec.slot) == "weapon"
+	var base_id := _find_weapon_for(a, s) if is_w else ARMOR
+	var g := _make_gear(str(rec.slot), base_id, s, "t680_%s_%d" % [tag, rid])
+	g["runewords"] = [rid]
+	g["runewordName"] = str(rec.name)
+	g["_rw_clean"] = true
+	var sl := a.equip_slots().find(1 if is_w else 4)
+	# 清空旧符文防多件冲突
+	for i in a.equips.size():
+		if a.equips[i] is Dictionary:
+			a.equips[i] = null
+	a.equips[sl] = g
+	a.zhenqi.erase(XTianqiRunewords.ZHENQI_SLOT_KEY)
+	a.refresh_passive()
+	a.param_mark_dirty()
+
+
+func _clear_rw(a: XActor) -> void:
+	for i in a.equips.size():
+		a.equips[i] = null
+	a.zhenqi.erase(XTianqiRunewords.ZHENQI_SLOT_KEY)
+	a.refresh_passive()
+	a.param_mark_dirty()
+
+
+func _new_state() -> XState:
+	var s := Kit.new_game("jianxian")
+	s.set_variable(20, 30)
+	XState.current = s
+	if s.battle_members().size() < 2:
+		s.add_party_member(2)
+	for m in s.battle_members():
+		m.change_level(60)
+		m.recover_all()
+		_clear_rw(m)
+	return s
+
+
+func _make_battle(s: XState, seed_hex := "000000000000002a", boss := false) -> XBattleLogic:
+	XState.current = s
+	var logic := XBattleLogic.new()
+	logic.setup(2, s, XBattleRandom.create(seed_hex))
+	if boss and not logic.enemies.is_empty():
+		var e0: XEnemy = logic.enemies[0]
+		e0.set_meta("is_boss_test", true)
+	return logic
+
+
+func _make_boss_enemy(eid := 1, lv := 60) -> XEnemy:
+	# 找一个真实的 Boss 敌人记录（is_boss_enemy 认 note/bossHp/guardian）
+	var boss_id := eid
+	for rec in XDB.table("Enemies"):
+		if rec is Dictionary and int(rec.get("id", 0)) > 0:
+			var e := XEnemy.new().setup(int(rec.id), lv, 1000000.0)
+			if XTianqiElements.is_boss_enemy(e):
+				boss_id = int(rec.id)
+				break
+	var be := XEnemy.new().setup(boss_id, lv, 1000000.0)
+	for pid in [2, 3, 4, 5, 6]:
+		be.add_param(pid, 1000)
+	be.recover_all()
+	return be
+
+
+func _make_regular_enemy(lv := 60) -> XEnemy:
+	for rec in XDB.table("Enemies"):
+		if rec is Dictionary and int(rec.get("id", 0)) > 0:
+			var e := XEnemy.new().setup(int(rec.id), lv, 1000000.0)
+			if not XTianqiElements.is_boss_enemy(e) and e.agi > 10.0 and e.def > 10.0:
+				e.add_param(0, 5000000)
+				for pid in [2, 3, 4, 5, 6]:
+					e.add_param(pid, 1000)
+				e.recover_all()
+				return e
+	var fe := XEnemy.new().setup(1, lv, 1000000.0)
+	fe.add_param(0, 5000000)
+	for pid in [2, 3, 4, 5, 6]:
+		fe.add_param(pid, 1000)
+	fe.recover_all()
+	return fe
+
+
+func _setup_custom_battle(s: XState, custom_enemies: Array, seed_hex := "000000000000002a") -> XBattleLogic:
+	XState.current = s
+	var logic := XBattleLogic.new()
+	logic.setup(2, s, XBattleRandom.create(seed_hex))
+	logic.enemies = custom_enemies
+	for e in custom_enemies:
+		e.param_cache_begin()
+	XTianqiElements.start(logic)
+	var logs := XTianqiRunewordSigs.start(logic)
+	logic.turn_start_logs.append_array(logs)
+	return logic
+
+
+func _run() -> void:
+	XMessageBox.auto = true
+	seed(20261205)
+	var s_en := XTianqiRunewordSigs.ENABLED
+	var s_2l := XTianqiRunewordSigs.BATCH_2L
+	var s_2m := XTianqiRunewordSigs.BATCH_2M
+	var s_2n := XTianqiRunewordSigs.BATCH_2N
+	var s_2o := XTianqiRunewordSigs.BATCH_2O
+	XTianqiRunewords.ENABLED = true
+	XTianqiRunewords.STANDALONE = true
+	XTianqiRunewordSigs.ENABLED = true
+	XTianqiRunewordSigs.BATCH_2L = true
+	XTianqiRunewordSigs.BATCH_2M = true
+	XTianqiRunewordSigs.BATCH_2N = true
+	XTianqiRunewordSigs.BATCH_2O = true
+	XTianqiLedger.violations.clear()
+
+	# ---- 0. 36 条签名全覆盖校验 ----
+	var all_recs := XTianqiRunewords.all_recipes()
+	var b_cnt := {"2L": 0, "2M": 0, "2N": 0, "2O": 0}
+	var missing := []
+	for rec in all_recs:
+		var sig := str(rec.get("signature", ""))
+		var b := XTianqiRunewordSigs.batch_of(sig)
+		if b_cnt.has(b):
+			b_cnt[b] = int(b_cnt[b]) + 1
+		else:
+			missing.append(sig)
+	_check("all_36_signatures_mapped", all_recs.size() == 36 and missing.is_empty() and b_cnt["2L"] == 10 and b_cnt["2M"] == 11 and b_cnt["2N"] == 7 and b_cnt["2O"] == 8, [b_cnt, missing])
+
+	# ---- 1. 2L 开战状态与光环类（10 条） ----
+	# 1.1 曜日 (44 sunrise)：第 1 回合普攻必中必暴，第 2 回合关闭
+	var s := _new_state()
+	var a0: XActor = s.battle_members()[0]
+	var a1: XActor = s.battle_members()[1]
+	_equip_rw(a0, 44, s, "sun")
+	var e_reg := _make_regular_enemy()
+	var lg := _setup_custom_battle(s, [e_reg])
+	lg.turn = 1
+	var atk_sk := a0.attack_skill()
+	var sk101 := XDB.rec("Skills", 101)
+	var hit_t1 := lg.item_hit(a0, atk_sk, e_reg)
+	var eva_t1 := lg.item_eva(a0, atk_sk, e_reg)
+	var cri_t1 := lg.item_cri(a0, atk_sk, e_reg)
+	lg.turn = 2
+	var cri_t2 := lg.item_cri(a0, atk_sk, e_reg)
+	lg.turn = 1
+	var cri_sk := lg.item_cri(a0, sk101, e_reg)
+	_check("2L_sunrise_turn1_basic_sure_crit", absf(hit_t1 - 1.0) < 1e-6 and absf(eva_t1) < 1e-6 and absf(cri_t1 - 1.0) < 1e-6 and cri_t2 < 0.99 and cri_sk < 0.99, [hit_t1, eva_t1, cri_t1, cri_t2, cri_sk, a0.attack_skill_id(), XTianqiRunewords.active_of(a0), XTianqiRunewordSigs.debug_state(lg).get("actor_sig", {}).size()])
+	lg.end_battle(0)
+
+	# 1.2 束缚 (16 bind_foot)：开战随机 1 敌敏捷 -15%（首领 -7.5%）
+	s = _new_state()
+	a0 = s.battle_members()[0]
+	_equip_rw(a0, 16, s, "bf")
+	var e_bf := _make_regular_enemy()
+	var agi_raw := e_bf.agi
+	lg = _setup_custom_battle(s, [e_bf])
+	var agi_bf := e_bf.agi
+	lg.end_battle(0)
+	var e_boss := _make_boss_enemy()
+	var boss_agi_raw := e_boss.agi
+	lg = _setup_custom_battle(s, [e_boss])
+	var boss_agi_bf := e_boss.agi
+	lg.end_battle(0)
+	_check("2L_bind_foot_agi_and_boss_half", absf(agi_bf / maxf(1.0, agi_raw) - 0.85) < 0.02 and absf(boss_agi_bf / maxf(1.0, boss_agi_raw) - 0.925) < 0.02, [agi_raw, agi_bf, boss_agi_raw, boss_agi_bf])
+
+	# 1.3 铜墙铁壁 (21 first_hit)：每场首次受击减半，第 2 次不减半
+	s = _new_state()
+	a0 = s.battle_members()[0]
+	_equip_rw(a0, 21, s, "fh")
+	lg = _setup_custom_battle(s, [_make_regular_enemy()])
+	var fh1 := XTianqiRunewordSigs.hp_damage(lg, lg.enemies[0], a0, 1000.0)
+	var fh2 := XTianqiRunewordSigs.hp_damage(lg, lg.enemies[0], a0, 1000.0)
+	lg.end_battle(0)
+	_check("2L_first_hit_once_per_battle", absf(fh1 - 500.0) < 1e-6 and absf(fh2 - 1000.0) < 1e-6, [fh1, fh2])
+
+	# 1.4 强能 (27 full_tp)：开战 TP +30
+	s = _new_state()
+	a0 = s.battle_members()[0]
+	_clear_rw(a0)
+	var lg_tp0 := XBattleLogic.new()
+	lg_tp0.setup(2, s, XBattleRandom.create("000000000000002a"))
+	var tp0 := a0.tp
+	lg_tp0.end_battle(0)
+	_equip_rw(a0, 27, s, "tp")
+	var lg_tp1 := XBattleLogic.new()
+	lg_tp1.setup(2, s, XBattleRandom.create("000000000000002a"))
+	var tp1 := a0.tp
+	lg_tp1.end_battle(0)
+	_check("2L_full_tp_plus_30", absf(tp1 - minf(a0.max_tp(), tp0 + 30.0)) < 1e-6, [tp0, tp1])
+
+	# 1.5 洞悉破绽 (134 expose)：优先标首领，全队暴击 +10%，3 回合到期，全队同名不叠
+	s = _new_state()
+	a0 = s.battle_members()[0]
+	a1 = s.battle_members()[1]
+	_equip_rw(a0, 134, s, "exp0")
+	_equip_rw(a1, 134, s, "exp1")
+	var e_r1 := _make_regular_enemy()
+	var e_b1 := _make_boss_enemy()
+	lg = _setup_custom_battle(s, [e_r1, e_b1])
+	var exp_tgt = XTianqiRunewordSigs.debug_state(lg).get("expose_target")
+	var c_exp_boss := XTianqiRunewordSigs.cri_bonus(lg, a1, e_b1)
+	var c_exp_reg := XTianqiRunewordSigs.cri_bonus(lg, a1, e_r1)
+	for _i in 3:
+		XTianqiRunewordSigs.end_turn(lg)
+	var c_exp_after := XTianqiRunewordSigs.cri_bonus(lg, a1, e_b1)
+	lg.end_battle(0)
+	_check("2L_expose_boss_priority_3t_dedup", is_same(exp_tgt, e_b1) and absf(c_exp_boss - 0.10) < 1e-6 and absf(c_exp_reg) < 1e-6 and absf(c_exp_after) < 1e-6, [c_exp_boss, c_exp_reg, c_exp_after])
+
+	# 1.6 守护之魂 (32 guard_soul)：开战全队承伤 -8%，2 回合到期，同名不叠
+	s = _new_state()
+	a0 = s.battle_members()[0]
+	a1 = s.battle_members()[1]
+	_equip_rw(a0, 32, s, "gs0")
+	_equip_rw(a1, 32, s, "gs1")
+	lg = _setup_custom_battle(s, [_make_regular_enemy()])
+	var gs1 := XTianqiRunewordSigs.taken_mult(a1, "normal", {"tianqi_logic": lg})
+	var gs_true := XTianqiRunewordSigs.taken_mult(a1, "true", {"tianqi_logic": lg})
+	XTianqiRunewordSigs.end_turn(lg)
+	var gs2 := XTianqiRunewordSigs.taken_mult(a1, "normal", {"tianqi_logic": lg})
+	XTianqiRunewordSigs.end_turn(lg)
+	var gs3 := XTianqiRunewordSigs.taken_mult(a1, "normal", {"tianqi_logic": lg})
+	lg.end_battle(0)
+	_check("2L_guard_soul_2t_dedup", absf(gs1 - 0.92) < 1e-6 and absf(gs_true - 1.0) < 1e-6 and absf(gs2 - 0.92) < 1e-6 and absf(gs3 - 1.0) < 1e-6, [gs1, gs_true, gs2, gs3])
+
+	# 1.7 石心 (26 stone_heart)：第 1 回合承伤 -60%、出伤 -50%，第 2 回合恢复
+	s = _new_state()
+	a0 = s.battle_members()[0]
+	_equip_rw(a0, 26, s, "sh")
+	lg = _setup_custom_battle(s, [_make_regular_enemy()])
+	lg.turn = 1
+	var sh_in1 := XTianqiRunewordSigs.taken_mult(a0, "normal", {"tianqi_logic": lg})
+	var sh_out1 := XTianqiRunewordSigs.out_mult(a0, sk101, {"tianqi_logic": lg})
+	lg.turn = 2
+	var sh_in2 := XTianqiRunewordSigs.taken_mult(a0, "normal", {"tianqi_logic": lg})
+	var sh_out2 := XTianqiRunewordSigs.out_mult(a0, sk101, {"tianqi_logic": lg})
+	lg.end_battle(0)
+	_check("2L_stone_heart_turn1_tradeoff", absf(sh_in1 - 0.40) < 1e-6 and absf(sh_out1 - 0.50) < 1e-6 and absf(sh_in2 - 1.0) < 1e-6 and absf(sh_out2 - 1.0) < 1e-6, [sh_in1, sh_out1, sh_in2, sh_out2])
+
+	# 1.8 施咒者 (62 opening_hex)：敌全体八项 -5%（首领 -2.5%），hp <= mhp，同名不叠
+	s = _new_state()
+	a0 = s.battle_members()[0]
+	a1 = s.battle_members()[1]
+	_equip_rw(a0, 62, s, "hx0")
+	_equip_rw(a1, 62, s, "hx1")
+	var e_hx := _make_regular_enemy()
+	var e_hxb := _make_boss_enemy()
+	var atk_hx0 := e_hx.atk
+	var atk_hxb0 := e_hxb.atk
+	lg = _setup_custom_battle(s, [e_hx, e_hxb])
+	var atk_hx1 := e_hx.atk
+	var atk_hxb1 := e_hxb.atk
+	var hp_clamped := e_hx.hp <= e_hx.mhp and e_hxb.hp <= e_hxb.mhp
+	lg.end_battle(0)
+	_check("2L_opening_hex_all_params_dedup", absf(atk_hx1 / maxf(1.0, atk_hx0) - 0.95) < 0.02 and absf(atk_hxb1 / maxf(1.0, atk_hxb0) - 0.975) < 0.02 and hp_clamped, [atk_hx0, atk_hx1, atk_hxb0, atk_hxb1, hp_clamped])
+
+	# 1.9 战争呐喊 (140 warcry)：开战全队暴击 +8%，同名不叠
+	s = _new_state()
+	a0 = s.battle_members()[0]
+	a1 = s.battle_members()[1]
+	_equip_rw(a0, 140, s, "wc0")
+	_equip_rw(a1, 140, s, "wc1")
+	lg = _setup_custom_battle(s, [_make_regular_enemy()])
+	var wc_b := XTianqiRunewordSigs.cri_bonus(lg, a1, lg.enemies[0])
+	lg.end_battle(0)
+	_check("2L_warcry_8pct_dedup", absf(wc_b - 0.08) < 1e-6, wc_b)
+
+	# 1.10 庇护者 (187 sanctuary)：存活时全队承伤 -5%（不叠），倒下失效，复活恢复
+	s = _new_state()
+	a0 = s.battle_members()[0]
+	a1 = s.battle_members()[1]
+	_equip_rw(a0, 187, s, "sc0")
+	_equip_rw(a1, 187, s, "sc1")
+	lg = _setup_custom_battle(s, [_make_regular_enemy()])
+	var sc_alive := XTianqiRunewordSigs.taken_mult(a1, "normal", {"tianqi_logic": lg})
+	a0.add_state(1)
+	a0.hp = 0.0
+	var sc_one_alive := XTianqiRunewordSigs.taken_mult(a1, "normal", {"tianqi_logic": lg})
+	a1.add_state(1)
+	a1.hp = 0.0
+	var sc_all_dead := XTianqiRunewordSigs.taken_mult(a1, "normal", {"tianqi_logic": lg})
+	a0.remove_state(1)
+	a0.hp = 100.0
+	var sc_revived := XTianqiRunewordSigs.taken_mult(a1, "normal", {"tianqi_logic": lg})
+	lg.end_battle(0)
+	_check("2L_sanctuary_aura_alive_only", absf(sc_alive - 0.95) < 1e-6 and absf(sc_one_alive - 0.95) < 1e-6 and absf(sc_all_dead - 1.0) < 1e-6 and absf(sc_revived - 0.95) < 1e-6, [sc_alive, sc_one_alive, sc_all_dead, sc_revived])
+
+	# ---- 2. 2M 命中／治疗／护盾／大招类（11 条） ----
+	# 2.1 泥泞 (33 mire)：全体技命中敌敏捷 -8%，2 回合到期
+	s = _new_state()
+	a0 = s.battle_members()[0]
+	_equip_rw(a0, 33, s, "mire")
+	var e_m := _make_regular_enemy()
+	var agi_m0 := e_m.agi
+	lg = _setup_custom_battle(s, [e_m])
+	var aoe_sk := XDB.rec("Skills", 160)
+	XTianqiRunewordSigs.begin_action(lg, a0, aoe_sk)
+	XTianqiRunewordSigs.after_apply(lg, a0, aoe_sk, e_m, {"missed": false, "evaded": false, "hp": 100.0, "record_hp": 100.0, "added": []})
+	var agi_m1 := e_m.agi
+	XTianqiRunewordSigs.end_turn(lg)
+	XTianqiRunewordSigs.end_turn(lg)
+	var agi_m2 := e_m.agi
+	lg.end_battle(0)
+	_check("2M_mire_aoe_slow_2t", absf(agi_m1 / maxf(1.0, agi_m0) - 0.92) < 0.02 and absf(agi_m2 - agi_m0) < 1.0, [agi_m0, agi_m1, agi_m2])
+
+	# 2.2 喜悦之舞 (151 dance_mp)：每回合首次给队友治疗回 3% MP，同回合第 2 次不回
+	s = _new_state()
+	a0 = s.battle_members()[0]
+	a1 = s.battle_members()[1]
+	_equip_rw(a0, 151, s, "dmp")
+	lg = _setup_custom_battle(s, [_make_regular_enemy()])
+	lg.turn = 1
+	a0.mp = 0.0
+	var heal_sk := {"id": 999911, "stypeId": 1, "scope": 7, "damage": {"type": 3}}
+	XTianqiRunewordSigs.after_apply(lg, a0, heal_sk, a1, {"missed": false, "evaded": false, "hp": -500.0, "added": []})
+	var mp_1 := a0.mp
+	XTianqiRunewordSigs.after_apply(lg, a0, heal_sk, a1, {"missed": false, "evaded": false, "hp": -500.0, "added": []})
+	var mp_2 := a0.mp
+	lg.turn = 2
+	XTianqiRunewordSigs.after_apply(lg, a0, heal_sk, a1, {"missed": false, "evaded": false, "hp": -500.0, "added": []})
+	var mp_3 := a0.mp
+	lg.end_battle(0)
+	var expect_mp := floorf(a0.mmp * 0.03)
+	_check("2M_dance_mp_once_per_turn", absf(mp_1 - expect_mp) < 1e-6 and absf(mp_2 - mp_1) < 1e-6 and absf(mp_3 - expect_mp * 2.0) < 1e-6, [expect_mp, mp_1, mp_2, mp_3])
+
+	# 2.3 十字军 (83 oath)：造成伤害 33% 较高攻 +10% 3 回合，每行动限判 1 次
+	s = _new_state()
+	a0 = s.battle_members()[0]
+	_equip_rw(a0, 83, s, "oath")
+	lg = _setup_custom_battle(s, [_make_regular_enemy()])
+	var base_hi := maxf(a0.atk, a0.mat)
+	var triggered_oath := false
+	for tries in 30:
+		XTianqiRunewordSigs.begin_action(lg, a0, sk101)
+		XTianqiRunewordSigs.after_apply(lg, a0, sk101, lg.enemies[0], {"missed": false, "evaded": false, "hp": 100.0, "record_hp": 100.0, "added": []})
+		# 同行动再打 5 段不重掷
+		for _seg in 5:
+			XTianqiRunewordSigs.after_apply(lg, a0, sk101, lg.enemies[0], {"missed": false, "evaded": false, "hp": 100.0, "record_hp": 100.0, "added": []})
+		if maxf(a0.atk, a0.mat) > base_hi * 1.05:
+			triggered_oath = true
+			break
+	var oath_ratio := maxf(a0.atk, a0.mat) / maxf(1.0, base_hi)
+	lg.end_battle(0)
+	_check("2M_oath_higher_atk_10pct", triggered_oath and absf(oath_ratio - 1.10) < 0.02, [base_hi, oath_ratio])
+
+	# 2.4 破碎 (65 sunder)：每行动限叠 1 层（上限 5 层，物防 -10%）
+	s = _new_state()
+	a0 = s.battle_members()[0]
+	_equip_rw(a0, 65, s, "sun")
+	var e_su := _make_regular_enemy()
+	var def_su0 := e_su.def
+	lg = _setup_custom_battle(s, [e_su])
+	XTianqiRunewordSigs.begin_action(lg, a0, sk101)
+	for _seg in 4:  # 同行动 4 段只能叠 1 层
+		XTianqiRunewordSigs.after_apply(lg, a0, sk101, e_su, {"missed": false, "evaded": false, "hp": 100.0, "record_hp": 100.0, "added": []})
+	var stacks_act1 := int((XTianqiRunewordSigs.debug_state(lg).sunder.get(e_su, {}) as Dictionary).get("stacks", 0))
+	for _act in 6:  # 再打 6 行动封顶 5 层
+		XTianqiRunewordSigs.begin_action(lg, a0, sk101)
+		XTianqiRunewordSigs.after_apply(lg, a0, sk101, e_su, {"missed": false, "evaded": false, "hp": 100.0, "record_hp": 100.0, "added": []})
+	var stacks_cap := int((XTianqiRunewordSigs.debug_state(lg).sunder.get(e_su, {}) as Dictionary).get("stacks", 0))
+	var def_su5 := e_su.def
+	lg.end_battle(0)
+	_check("2M_sunder_per_action_cap5", stacks_act1 == 1 and stacks_cap == 5 and absf(def_su5 / maxf(1.0, def_su0) - 0.90) < 0.02, [stacks_act1, stacks_cap, def_su0, def_su5])
+
+	# 2.5 致残之毒 (54 cripple)：自己挂的中毒(4)降目标暴击 -10%、敏捷 -5%，解除即恢复
+	s = _new_state()
+	a0 = s.battle_members()[0]
+	_equip_rw(a0, 54, s, "crip")
+	var e_cr := _make_regular_enemy()
+	var agi_cr0 := e_cr.agi
+	lg = _setup_custom_battle(s, [e_cr])
+	e_cr.add_state(4)
+	XTianqiRunewordSigs.after_apply(lg, a0, sk101, e_cr, {"missed": false, "evaded": false, "hp": 100.0, "added": [4]})
+	var cr_pen := XTianqiRunewordSigs.cri_bonus(lg, e_cr, a0)
+	var agi_cr1 := e_cr.agi
+	e_cr.remove_state(4)
+	XTianqiRunewordSigs.end_turn(lg)
+	var cr_pen_after := XTianqiRunewordSigs.cri_bonus(lg, e_cr, a0)
+	var agi_cr2 := e_cr.agi
+	lg.end_battle(0)
+	_check("2M_cripple_dot_debuff", absf(cr_pen - (-0.10)) < 1e-6 and absf(agi_cr1 / maxf(1.0, agi_cr0) - 0.95) < 0.02 and absf(cr_pen_after) < 1e-6 and absf(agi_cr2 - agi_cr0) < 1.0, [cr_pen, agi_cr0, agi_cr1, cr_pen_after, agi_cr2])
+
+	# 2.6 修罗斩 (125 siphon)：20% 吸取目标 5% 双攻 3 回合（不叠）
+	s = _new_state()
+	a0 = s.battle_members()[0]
+	_equip_rw(a0, 125, s, "siph")
+	var e_si := _make_regular_enemy()
+	lg = _setup_custom_battle(s, [e_si])
+	var e_atk0 := e_si.atk
+	var a_atk0 := a0.atk
+	var siph_ok := false
+	for _t in 40:
+		XTianqiRunewordSigs.begin_action(lg, a0, sk101)
+		XTianqiRunewordSigs.after_apply(lg, a0, sk101, e_si, {"missed": false, "evaded": false, "hp": 100.0, "added": []})
+		if e_si.atk < e_atk0 * 0.98 and a0.atk > a_atk0 * 1.02:
+			siph_ok = true
+			break
+	var er_s := e_si.atk / maxf(1.0, e_atk0)
+	var ar_s := a0.atk / maxf(1.0, a_atk0)
+	lg.end_battle(0)
+	_check("2M_siphon_5pct_both_sides", siph_ok and absf(er_s - 0.95) < 0.02 and absf(ar_s - 1.05) < 0.02, [er_s, ar_s])
+
+	# 2.7 天使庇护 (128 aegis)：治疗给 1 层庇护，下次受击 -30% 并消耗（第 2 段不减）
+	s = _new_state()
+	a0 = s.battle_members()[0]
+	a1 = s.battle_members()[1]
+	_equip_rw(a0, 128, s, "aeg")
+	lg = _setup_custom_battle(s, [_make_regular_enemy()])
+	XTianqiRunewordSigs.after_apply(lg, a0, heal_sk, a1, {"missed": false, "evaded": false, "hp": -300.0, "added": []})
+	var aeg1 := XTianqiRunewordSigs.hp_damage(lg, lg.enemies[0], a1, 1000.0)
+	var aeg2 := XTianqiRunewordSigs.hp_damage(lg, lg.enemies[0], a1, 1000.0)
+	lg.end_battle(0)
+	_check("2M_aegis_single_hit_30pct", absf(aeg1 - 700.0) < 1e-6 and absf(aeg2 - 1000.0) < 1e-6, [aeg1, aeg2])
+
+	# 2.8 坚不可摧 (73 shield_hold)：自己给的护盾被打破时目标本回合承伤 -20%，下回合恢复
+	s = _new_state()
+	a0 = s.battle_members()[0]
+	a1 = s.battle_members()[1]
+	_equip_rw(a0, 73, s, "shh")
+	lg = _setup_custom_battle(s, [_make_regular_enemy()])
+	lg.turn = 1
+	a1.add_shield(500.0)
+	XTianqiRunewordSigs.on_shield_granted(a0, a1)
+	var tm_before := XTianqiRunewordSigs.taken_mult(a1, "normal", {"tianqi_logic": lg})
+	# 真走 execute_hp_damage 击破护盾
+	lg._action_resources = lg._new_lifecycle_resources()
+	lg.execute_hp_damage(lg.enemies[0], a1, 1000.0, false)
+	var tm_broken := XTianqiRunewordSigs.taken_mult(a1, "normal", {"tianqi_logic": lg})
+	XTianqiRunewordSigs.end_turn(lg)
+	var tm_next := XTianqiRunewordSigs.taken_mult(a1, "normal", {"tianqi_logic": lg})
+	lg.end_battle(0)
+	_check("2M_shield_hold_break_20pct", absf(tm_before - 1.0) < 1e-6 and absf(tm_broken - 0.80) < 1e-6 and absf(tm_next - 1.0) < 1e-6, [tm_before, tm_broken, tm_next])
+
+	# 2.9 冻血 (119 frost_blood)：每行动限 1 层，满 5 层普通敌冰封 1 回合且每目标每场限 1 次；首领不冰封改敏捷 -20% 2 回合
+	s = _new_state()
+	a0 = s.battle_members()[0]
+	_equip_rw(a0, 119, s, "fb")
+	var e_fr := _make_regular_enemy()
+	var e_fboss := _make_boss_enemy()
+	var boss_agi_fb0 := e_fboss.agi
+	lg = _setup_custom_battle(s, [e_fr, e_fboss])
+	for _k in 5:
+		XTianqiRunewordSigs.begin_action(lg, a0, sk101)
+		XTianqiRunewordSigs.after_apply(lg, a0, sk101, e_fr, {"missed": false, "evaded": false, "hp": 100.0, "added": []})
+		XTianqiRunewordSigs.after_apply(lg, a0, sk101, e_fboss, {"missed": false, "evaded": false, "hp": 100.0, "added": []})
+	var fr_stunned_1 := not lg.can_move(e_fr)
+	var boss_still_moves := lg.can_move(e_fboss)
+	var boss_slow_ratio := e_fboss.agi / maxf(1.0, boss_agi_fb0)
+	XTianqiRunewordSigs.end_turn(lg)
+	var fr_unfrozen := lg.can_move(e_fr)
+	# 再打 6 次不能二次冰封同一个目标（每目标每场 1 次）
+	for _k in 6:
+		XTianqiRunewordSigs.begin_action(lg, a0, sk101)
+		XTianqiRunewordSigs.after_apply(lg, a0, sk101, e_fr, {"missed": false, "evaded": false, "hp": 100.0, "added": []})
+	var fr_no_second := lg.can_move(e_fr)
+	lg.end_battle(0)
+	_check("2M_frost_blood_freeze_once_and_boss_slow", fr_stunned_1 and fr_unfrozen and fr_no_second and boss_still_moves and absf(boss_slow_ratio - 0.80) < 0.02, [fr_stunned_1, fr_unfrozen, fr_no_second, boss_still_moves, boss_slow_ratio])
+
+	# 2.10 卓越 (100 afterglow)：大招后 3 回合全伤池 +10%
+	s = _new_state()
+	a0 = s.battle_members()[0]
+	_equip_rw(a0, 100, s, "ag")
+	lg = _setup_custom_battle(s, [_make_regular_enemy()])
+	lg.turn = 1
+	var ult_sk := XDB.rec("Skills", 3632)
+	var ag0 := XTianqiRunewordSigs.normal_add(a0, lg.enemies[0], sk101, {"tianqi_logic": lg})
+	XTianqiRunewordSigs.end_action(lg, a0, ult_sk)
+	XTianqiRunewordSigs.end_turn(lg)  # 第 1 回合末不扣刚挂的 3 回合
+	var ag_t2 := XTianqiRunewordSigs.normal_add(a0, lg.enemies[0], sk101, {"tianqi_logic": lg})
+	XTianqiRunewordSigs.end_turn(lg)
+	XTianqiRunewordSigs.end_turn(lg)
+	var ag_t4 := XTianqiRunewordSigs.normal_add(a0, lg.enemies[0], sk101, {"tianqi_logic": lg})
+	XTianqiRunewordSigs.end_turn(lg)
+	var ag_t5 := XTianqiRunewordSigs.normal_add(a0, lg.enemies[0], sk101, {"tianqi_logic": lg})
+	lg.end_battle(0)
+	_check("2M_afterglow_ult_3t", absf(ag0) < 1e-6 and absf(ag_t2 - 0.10) < 1e-6 and absf(ag_t4 - 0.10) < 1e-6 and absf(ag_t5) < 1e-6, [ag0, ag_t2, ag_t4, ag_t5])
+
+	# 2.11 治疗之神 (169 divine_heal)：治疗给目标伤害 +8%（全伤池），3 回合到期
+	s = _new_state()
+	a0 = s.battle_members()[0]
+	a1 = s.battle_members()[1]
+	_equip_rw(a0, 169, s, "dh")
+	lg = _setup_custom_battle(s, [_make_regular_enemy()])
+	XTianqiRunewordSigs.after_apply(lg, a0, heal_sk, a1, {"missed": false, "evaded": false, "hp": -500.0, "added": []})
+	var dh1 := XTianqiRunewordSigs.normal_add(a1, lg.enemies[0], sk101, {"tianqi_logic": lg})
+	for _i in 3:
+		XTianqiRunewordSigs.end_turn(lg)
+	var dh_end := XTianqiRunewordSigs.normal_add(a1, lg.enemies[0], sk101, {"tianqi_logic": lg})
+	lg.end_battle(0)
+	_check("2M_divine_heal_8pct_3t", absf(dh1 - 0.08) < 1e-6 and absf(dh_end) < 1e-6, [dh1, dh_end])
+
+	# ---- 3. 2N 规则类（7 条） ----
+	# 3.1 鹰眼 (17 true_sight)：无视目标闪避，目标带闪避增益时全伤池 +10%
+	s = _new_state()
+	a0 = s.battle_members()[0]
+	_equip_rw(a0, 17, s, "ts")
+	var e_ev := _make_regular_enemy()
+	lg = _setup_custom_battle(s, [e_ev])
+	var ts_ign := XTianqiRunewordSigs.ignore_evade(lg, a0) and absf(lg.item_eva(a0, sk101, e_ev)) < 1e-6
+	var ts_add0 := XTianqiRunewordSigs.normal_add(a0, e_ev, sk101, {"tianqi_logic": lg})
+	# 找一个带正闪避特性（code 22 dataId 1/4 value > 0）的状态
+	var eva_sid := 0
+	for st_r in XDB.table("States"):
+		if st_r is Dictionary and int(st_r.get("id", 0)) > 1:
+			for tr in st_r.get("traits", []):
+				if tr is Dictionary and int(tr.get("code", 0)) == 22 and int(tr.get("dataId", 0)) in [1, 4] and float(tr.get("value", 0.0)) > 0.0:
+					eva_sid = int(st_r.id)
+					break
+		if eva_sid > 0:
+			break
+	if eva_sid > 0:
+		e_ev.add_state(eva_sid)
+	var ts_add1 := XTianqiRunewordSigs.normal_add(a0, e_ev, sk101, {"tianqi_logic": lg})
+	lg.end_battle(0)
+	_check("2N_true_sight_no_evade_and_bonus", ts_ign and eva_sid > 0 and absf(ts_add0) < 1e-6 and absf(ts_add1 - 0.10) < 1e-6, [ts_ign, eva_sid, ts_add0, ts_add1])
+
+	# 3.2 警觉 (79 no_ambush)：偷袭率 0，首领战第 1 回合全队行动提前且不多动
+	s = _new_state()
+	a0 = s.battle_members()[0]
+	a1 = s.battle_members()[1]
+	_equip_rw(a0, 79, s, "na")
+	var e_fast_boss := _make_boss_enemy()
+	e_fast_boss.add_param(6, 99999)  # 让首领速度远超我方
+	var pre_rates := XPreempt.rates(s, [e_fast_boss], 10.0, 99999.0)
+	lg = _setup_custom_battle(s, [e_fast_boss])
+	lg.turn = 1
+	lg.current_order = [e_fast_boss, a0, a1]
+	var ord_sz0 := lg.current_order.size()
+	XTianqiRunewordSigs.start_turn(lg)
+	var party_first := lg.current_order.size() == ord_sz0 and lg.current_order[0] is XActor and lg.current_order[1] is XActor and is_same(lg.current_order[2], e_fast_boss)
+	lg.end_battle(0)
+	_check("2N_no_ambush_and_boss_t1_order", absf(float(pre_rates.sur)) < 1e-6 and party_first, [pre_rates, party_first])
+
+	# 3.3 镇定 (81 calm_mind)：免疫愤怒 7／混乱 8／魅惑 9；其他控制持续 -1（最低 1）
+	s = _new_state()
+	a0 = s.battle_members()[0]
+	_equip_rw(a0, 81, s, "cm")
+	lg = _setup_custom_battle(s, [_make_regular_enemy()])
+	a0.add_state(7)
+	a0.add_state(8)
+	a0.add_state(9)
+	var cm_immune := not a0.state_ids.has(7) and not a0.state_ids.has(8) and not a0.state_ids.has(9)
+	# 睡眠 10（3~5 回合）：对照无镇定 vs 有镇定（用固定随机种子验证减 1 回合且 >=1）
+	var rng_a := XRandomStream.create("0000000000000099", "t")
+	var rng_b := XRandomStream.create("0000000000000099", "t")
+	a1.add_state(10, rng_a)
+	a0.add_state(10, rng_b)
+	var slp_norm := int(a1.state_turns.get(10, 0))
+	var slp_cm := int(a0.state_turns.get(10, 0))
+	a0.add_state(29)  # 1 回合眩晕最低留 1
+	var stun_cm := int(a0.state_turns.get(29, 0))
+	lg.end_battle(0)
+	_check("2N_calm_mind_immune_and_shorten", cm_immune and slp_norm >= 3 and slp_cm == slp_norm - 1 and stun_cm == 1, [cm_immune, slp_norm, slp_cm, stun_cm])
+
+	# 3.4 无色无相 (160 formless)：仅敌方单体 scope==1 权重 ×0.1，随机 scope==3 不变
+	s = _new_state()
+	a0 = s.battle_members()[0]
+	_equip_rw(a0, 160, s, "fl")
+	lg = _setup_custom_battle(s, [_make_regular_enemy()])
+	var w_single := XTianqiRunewordSigs.target_weight_mult(lg, lg.enemies[0], a0, {"scope": 1})
+	var w_rand := XTianqiRunewordSigs.target_weight_mult(lg, lg.enemies[0], a0, {"scope": 3})
+	var w_aoe := XTianqiRunewordSigs.target_weight_mult(lg, lg.enemies[0], a0, {"scope": 2})
+	lg.end_battle(0)
+	_check("2N_formless_single_only_10pct", absf(w_single - 0.1) < 1e-6 and absf(w_rand - 1.0) < 1e-6 and absf(w_aoe - 1.0) < 1e-6, [w_single, w_rand, w_aoe])
+
+	# 3.5 捆仙绳 (162 grant_rope)：战斗技能列表有捆仙绳（纯机制无伤害）、普通敌束缚 1 回合、每场严格 1 次
+	s = _new_state()
+	a0 = s.battle_members()[0]
+	_equip_rw(a0, 162, s, "rope")
+	var e_rp := _make_regular_enemy()
+	lg = _setup_custom_battle(s, [e_rp])
+	var bsks := lg.battle_skills(a0).filter(func(sk): return XTianqiRunewordSigs.is_rope_skill(sk))
+	var rope_sk: Dictionary = bsks[0] if not bsks.is_empty() else {}
+	var can_before := not rope_sk.is_empty() and lg.can_use(a0, rope_sk)
+	var hp_rp0 := e_rp.hp
+	if can_before:
+		lg.execute(a0, rope_sk, e_rp)
+	var rp_stunned := not lg.can_move(e_rp)
+	var rp_no_dmg := absf(e_rp.hp - hp_rp0) < 1e-6
+	var can_after := lg.can_use(a0, rope_sk)
+	XTianqiRunewordSigs.end_turn(lg)
+	var rp_free := lg.can_move(e_rp)
+	lg.end_battle(0)
+	_check("2N_grant_rope_once_no_dmg_bind", can_before and rp_stunned and rp_no_dmg and not can_after and rp_free, [can_before, rp_stunned, rp_no_dmg, can_after, rp_free])
+
+	# 3.6 祭礼 (163 ritual)：无视 10% 元素抗性（0.67 → 0.77），不穿免疫（0.0 → 0.0），不超 1.0
+	s = _new_state()
+	a0 = s.battle_members()[0]
+	_equip_rw(a0, 163, s, "rit")
+	lg = _setup_custom_battle(s, [_make_regular_enemy()])
+	var r_res := XTianqiRunewordSigs.apply_ritual(a0, 0.67, "resist", {"tianqi_logic": lg})
+	var r_imm := XTianqiRunewordSigs.apply_ritual(a0, 0.0, "immune", {"tianqi_logic": lg})
+	var r_neu := XTianqiRunewordSigs.apply_ritual(a0, 1.0, "neutral", {"tianqi_logic": lg})
+	lg.end_battle(0)
+	_check("2N_ritual_pierce_10pct_not_immune", absf(r_res - 0.77) < 1e-6 and absf(r_imm) < 1e-6 and absf(r_neu - 1.0) < 1e-6, [r_res, r_imm, r_neu])
+
+	# 3.7 机械之心 (195 wear_plate)：找一个默认不能穿板甲(atypeId=3)的角色＋板甲，装上后放行、卸下恢复
+	s = _new_state()
+	var plate_id := 0
+	for rec in XDB.table("Armors"):
+		if rec is Dictionary and int(rec.get("atypeId", 0)) == 3 and int(rec.get("etypeId", 0)) == 4 and str(rec.get("name", "")) != "":
+			var req_a: Array = rec.get("equipment", {}).get("requirements", {}).get("actors", [])
+			if req_a.is_empty():
+				plate_id = int(rec.id)
+				break
+	var mage: XActor = null
+	for aid in range(1, 200):
+		var cand := s.actor(aid)
+		if cand == null:
+			continue
+		cand.change_level(80)
+		var test_plate := _make_gear("armor", plate_id, s, "t680_plate_probe")
+		test_plate["meta"] = {}
+		if not cand.can_equip(test_plate):
+			mage = cand
+			break
+	var plate_gear := _make_gear("armor", plate_id, s, "t680_plate_real")
+	plate_gear["meta"] = {}
+	var can_no_rw := mage != null and mage.can_equip(plate_gear)
+	if mage != null:
+		# 机械之心挂在饰品/头盔位(etypeId=3)
+		var helm_id := 0
+		for rec in XDB.table("Armors"):
+			if rec is Dictionary and int(rec.get("etypeId", 0)) == 3 and int(rec.get("atypeId", 0)) in [1, 5]:
+				helm_id = int(rec.id)
+				break
+		var g_mech := _make_gear("armor", helm_id, s, "t680_mech")
+		g_mech["runewords"] = [195]
+		g_mech["runewordName"] = "机械之心"
+		g_mech["_rw_clean"] = true
+		var hsl := mage.equip_slots().find(3)
+		mage.equips[hsl] = g_mech
+		mage.refresh_passive()
+	var can_with_rw := mage != null and mage.can_equip(plate_gear)
+	if mage != null:
+		_clear_rw(mage)
+	var can_removed := mage != null and mage.can_equip(plate_gear)
+	_check("2N_wear_plate_allows_off_class", mage != null and plate_id > 0 and not can_no_rw and can_with_rw and not can_removed, [plate_id, can_no_rw, can_with_rw, can_removed])
+
+	# ---- 4. 2O 新逻辑类（8 条＋次段管控＋免死每场 1 次） ----
+	# 4.1 致密 (3 bite)：连续同目标每行动 +3%（满 5 层 +15%），多段不爆叠，换目标清零
+	s = _new_state()
+	a0 = s.battle_members()[0]
+	_equip_rw(a0, 3, s, "bite")
+	var e_b_a := _make_regular_enemy()
+	var e_b_b := _make_regular_enemy()
+	lg = _setup_custom_battle(s, [e_b_a, e_b_b])
+	var bite0 := XTianqiRunewordSigs.normal_add(a0, e_b_a, sk101, {"tianqi_logic": lg})
+	XTianqiRunewordSigs.begin_action(lg, a0, sk101)
+	for _seg in 4:  # 同行动 4 段只能叠 1 层
+		XTianqiRunewordSigs.after_apply(lg, a0, sk101, e_b_a, {"missed": false, "evaded": false, "hp": 100.0, "added": []})
+	XTianqiRunewordSigs.end_action(lg, a0, sk101)
+	var bite1 := XTianqiRunewordSigs.normal_add(a0, e_b_a, sk101, {"tianqi_logic": lg})
+	for _act in 6:
+		XTianqiRunewordSigs.begin_action(lg, a0, sk101)
+		XTianqiRunewordSigs.after_apply(lg, a0, sk101, e_b_a, {"missed": false, "evaded": false, "hp": 100.0, "added": []})
+		XTianqiRunewordSigs.end_action(lg, a0, sk101)
+	var bite5 := XTianqiRunewordSigs.normal_add(a0, e_b_a, sk101, {"tianqi_logic": lg})
+	# 换打 e_b_b 后对 e_b_a 清零，对 e_b_b 变 1 层 (+3%)
+	XTianqiRunewordSigs.begin_action(lg, a0, sk101)
+	XTianqiRunewordSigs.after_apply(lg, a0, sk101, e_b_b, {"missed": false, "evaded": false, "hp": 100.0, "added": []})
+	XTianqiRunewordSigs.end_action(lg, a0, sk101)
+	var bite_a_reset := XTianqiRunewordSigs.normal_add(a0, e_b_a, sk101, {"tianqi_logic": lg})
+	var bite_b_1 := XTianqiRunewordSigs.normal_add(a0, e_b_b, sk101, {"tianqi_logic": lg})
+	lg.end_battle(0)
+	_check("2O_bite_stack_cap5_and_reset", absf(bite0) < 1e-6 and absf(bite1 - 0.03) < 1e-6 and absf(bite5 - 0.15) < 1e-6 and absf(bite_a_reset) < 1e-6 and absf(bite_b_1 - 0.03) < 1e-6, [bite0, bite1, bite5, bite_a_reset, bite_b_1])
+
+	# 4.2 入殓师 (13 burial)：打倒 1 敌时另一存活敌八项 -5%，兼测动作序列 immortal 延迟倒下
+	s = _new_state()
+	a0 = s.battle_members()[0]
+	_equip_rw(a0, 13, s, "bur")
+	var e_dead := _make_regular_enemy()
+	var e_other := _make_regular_enemy()
+	var o_atk0 := e_other.atk
+	lg = _setup_custom_battle(s, [e_dead, e_other])
+	e_dead.immortal = true
+	e_dead.hp = 0.0
+	XTianqiRunewordSigs.after_apply(lg, a0, sk101, e_dead, {"missed": false, "evaded": false, "hp": 1000.0, "added": []})
+	# 序列中未真死前不提前触发
+	var before_collapse := e_other.atk
+	e_dead.immortal = false
+	e_dead.add_state(1)
+	XTianqiRunewordSigs.end_action(lg, a0, sk101)
+	var after_collapse := e_other.atk
+	lg.end_battle(0)
+	_check("2O_burial_seq_kill_debuffs_other", absf(before_collapse - o_atk0) < 1.0 and absf(after_collapse / maxf(1.0, o_atk0) - 0.95) < 0.02, [o_atk0, before_collapse, after_collapse])
+
+	# 4.3 怒击 (78 counter)：挨单体攻后 15% 单段必暴普攻反击；同行动多段限判 1 次、每回合限反 2 次、群体不触发
+	s = _new_state()
+	a0 = s.battle_members()[0]
+	_equip_rw(a0, 78, s, "cnt")
+	var e_cnt := _make_regular_enemy()
+	a0.add_param(0, 5000000)
+	a0.recover_all()
+	lg = _setup_custom_battle(s, [e_cnt])
+	var single_foe_sk: Dictionary = XDB.rec("Skills", 1).duplicate(true)
+	single_foe_sk["scope"] = 1
+	single_foe_sk["hitType"] = 0
+	(single_foe_sk["damage"] as Dictionary)["variance"] = 0
+	(single_foe_sk["damage"] as Dictionary)["critical"] = false
+	var aoe_foe_sk: Dictionary = XDB.rec("Skills", 1).duplicate(true)
+	aoe_foe_sk["scope"] = 2
+	aoe_foe_sk["hitType"] = 0
+	(aoe_foe_sk["damage"] as Dictionary)["variance"] = 0
+	(aoe_foe_sk["damage"] as Dictionary)["critical"] = false
+	# 群体技永不触发反击
+	var aoe_cnts := 0
+	for _i in 30:
+		XTianqiRunewordSigs.begin_action(lg, e_cnt, aoe_foe_sk)
+		var out_a := lg._invoke(e_cnt, aoe_foe_sk, a0)
+		for row in out_a:
+			if row is Dictionary and row.get("type") == "counter":
+				aoe_cnts += 1
+	# 单体技：同一回合跑 80 次独立行动，验证必暴且每回合反击次数封顶 2 次；同行动多段仅判 1 次
+	XTianqiRunewordSigs.turn_begin(lg)
+	var turn_cnts := 0
+	var all_cnt_crit := true
+	var multi_seg_ok := true
+	for _i in 80:
+		a0.hp = a0.mhp
+		XTianqiRunewordSigs.begin_action(lg, e_cnt, single_foe_sk)
+		var c_this_act := 0
+		for _seg in 3:
+			var out_s := lg._invoke(e_cnt, single_foe_sk, a0)
+			for row in out_s:
+				if row is Dictionary and row.get("type") == "counter":
+					c_this_act += 1
+					turn_cnts += 1
+				if row is Dictionary and bool(row.get("counter", false)) and not bool(row.get("missed", false)) and not bool(row.get("evaded", false)):
+					if not bool(row.get("critical", false)):
+						all_cnt_crit = false
+		if c_this_act > 1:
+			multi_seg_ok = false
+	lg.end_battle(0)
+	_check("2O_counter_single_crit_cap2_per_turn", aoe_cnts == 0 and turn_cnts == XTianqiRunewordSigs.COUNTER_MAX_PER_TURN and all_cnt_crit and multi_seg_ok, [aoe_cnts, turn_cnts, all_cnt_crit, multi_seg_ok])
+
+	# 4.4 扉页 (11 open_card)：开战翻牌日志，3 回合内弱点系 +10% 进全伤池，第 4 回合失效
+	s = _new_state()
+	a0 = s.battle_members()[0]
+	a1 = s.battle_members()[1]
+	_equip_rw(a0, 11, s, "oc")
+	var e_oc := _make_boss_enemy()
+	lg = _setup_custom_battle(s, [e_oc])
+	var has_oc_log := lg.turn_start_logs.any(func(x): return x is Dictionary and str(x.get("text", "")).contains("扉页"))
+	var oc_wk := XTianqiRunewordSigs.open_card_add(a1, e_oc, "weak", 1.5, {"tianqi_logic": lg})
+	var oc_neu := XTianqiRunewordSigs.open_card_add(a1, e_oc, "neutral", 1.0, {"tianqi_logic": lg})
+	for _i in 3:
+		XTianqiRunewordSigs.end_turn(lg)
+	var oc_expired := XTianqiRunewordSigs.open_card_add(a1, e_oc, "weak", 1.5, {"tianqi_logic": lg})
+	lg.end_battle(0)
+	_check("2O_open_card_weak_10pct_3t", has_oc_log and absf(oc_wk - 0.10) < 1e-6 and absf(oc_neu) < 1e-6 and absf(oc_expired) < 1e-6, [has_oc_log, oc_wk, oc_neu, oc_expired])
+
+	# 4.5 破晓 (15 draw_sword)：主动普攻改为敌方全体神圣 60%（1 段），反击不改全体
+	s = _new_state()
+	a0 = s.battle_members()[0]
+	_equip_rw(a0, 15, s, "ds")
+	var e_ds1 := _make_regular_enemy()
+	var e_ds2 := _make_regular_enemy()
+	lg = _setup_custom_battle(s, [e_ds1, e_ds2])
+	var proj := XTianqiRunewordSigs.project_skill(lg, a0, a0.attack_skill())
+	var proj_ok := int(proj.get("scope", 0)) == 2 and int((proj.get("damage", {}) as Dictionary).get("elementId", 0)) == 8 and bool(proj.get("_rw_draw_sword", false))
+	var cap_ok := XTianqiRunewordSigs.cap_repeats(a0, proj, 4) == 1
+	var ds_scale := XTianqiRunewordSigs.out_mult(a0, proj, {"tianqi_logic": lg})
+	XTianqiSkills.counter_depth = 1
+	var proj_in_cnt := XTianqiRunewordSigs.project_skill(lg, a0, a0.attack_skill())
+	XTianqiSkills.counter_depth = 0
+	var cnt_no_aoe := not bool(proj_in_cnt.get("_rw_draw_sword", false)) and int(proj_in_cnt.get("scope", 0)) == int(a0.attack_skill().get("scope", 0))
+	lg.end_battle(0)
+	_check("2O_draw_sword_aoe_holy_60pct_1seg", proj_ok and cap_ok and absf(ds_scale - 0.60) < 1e-6 and cnt_no_aoe, [proj_ok, cap_ok, ds_scale, cnt_no_aoe])
+
+	# 4.6 疾风骤雨 (177 chain_hit)：队友本回合打过同目标才 +10%（全伤池），下回合清零，零多动
+	s = _new_state()
+	a0 = s.battle_members()[0]
+	a1 = s.battle_members()[1]
+	_equip_rw(a0, 177, s, "ch")
+	var e_ch := _make_regular_enemy()
+	lg = _setup_custom_battle(s, [e_ch])
+	var ch0 := XTianqiRunewordSigs.normal_add(a0, e_ch, sk101, {"tianqi_logic": lg})
+	XTianqiRunewordSigs.after_apply(lg, a0, sk101, e_ch, {"missed": false, "evaded": false, "hp": 100.0, "added": []})
+	var ch_self := XTianqiRunewordSigs.normal_add(a0, e_ch, sk101, {"tianqi_logic": lg})  # 自己打过不算队友
+	XTianqiRunewordSigs.after_apply(lg, a1, sk101, e_ch, {"missed": false, "evaded": false, "hp": 100.0, "added": []})
+	var ch_ally := XTianqiRunewordSigs.normal_add(a0, e_ch, sk101, {"tianqi_logic": lg})
+	XTianqiRunewordSigs.turn_begin(lg)
+	var ch_next := XTianqiRunewordSigs.normal_add(a0, e_ch, sk101, {"tianqi_logic": lg})
+	lg.end_battle(0)
+	_check("2O_chain_hit_ally_only_10pct", absf(ch0) < 1e-6 and absf(ch_self) < 1e-6 and absf(ch_ally - 0.10) < 1e-6 and absf(ch_next) < 1e-6, [ch0, ch_self, ch_ally, ch_next])
+
+	# 4.7 丹书铁券 (106 iron_oath)：【验收 3】全队每场严格 1 次（两人同戴也仅 1 次）、下回合开始 15% 血站起、对死期无效
+	s = _new_state()
+	a0 = s.battle_members()[0]
+	a1 = s.battle_members()[1]
+	_equip_rw(a0, 106, s, "io0")
+	_equip_rw(a1, 106, s, "io1")
+	lg = _setup_custom_battle(s, [_make_regular_enemy()])
+	XAlienBattle._logic_ref = weakref(lg)
+	lg.turn = 1
+	# 先测死期击杀：绝不登记、绝不复活
+	XTianqiQiyinEffects.doom_kill = true
+	a1.hp = 0.0
+	a1.add_state(1)
+	XTianqiQiyinEffects.doom_kill = false
+	lg.turn = 2
+	XTianqiRunewordSigs.turn_begin(lg)
+	var doom_stayed_dead := a1.is_dead() and not bool(XTianqiRunewordSigs.debug_state(lg).get("iron_oath_used", false))
+	# 手动救回 a1 后，第 2 回合正常阵亡 -> 第 3 回合开始以 15% 血站起
+	a1.remove_state(1)
+	a1.hp = a1.mhp
+	a1.hp = 0.0
+	a1.add_state(1)
+	# 同回合还没到下回合不提前拉起
+	var same_turn_dead := a1.is_dead()
+	lg.turn = 3
+	var io_logs := XTianqiRunewordSigs.turn_begin(lg)
+	var revived_1 := a1.is_alive() and absf(a1.hp - maxf(1.0, floorf(a1.mhp * 0.15))) < 1e-6 and bool(XTianqiRunewordSigs.debug_state(lg).get("iron_oath_used", false)) and not io_logs.is_empty()
+	# 第 2 次倒下（哪怕全队两件丹书铁券）绝不再站起
+	a0.hp = 0.0
+	a0.add_state(1)
+	lg.turn = 4
+	XTianqiRunewordSigs.turn_begin(lg)
+	var second_never_revives := a0.is_dead()
+	lg.end_battle(0)
+	_check("2O_iron_oath_once_per_battle_and_doom_immune", doom_stayed_dead and same_turn_dead and revived_1 and second_never_revives, [doom_stayed_dead, same_turn_dead, revived_1, second_never_revives])
+
+	# 4.8 一叶障目 (197 gamble)：命中率 -20%，命中全伤池 +25%
+	s = _new_state()
+	a0 = s.battle_members()[0]
+	_equip_rw(a0, 197, s, "gmb")
+	var e_gm := _make_regular_enemy()
+	lg = _setup_custom_battle(s, [e_gm])
+	XTianqiRunewordSigs.BATCH_2O = false
+	var h_no_g := lg.item_hit(a0, sk101, e_gm)
+	var add_no_g := XTianqiRunewordSigs.normal_add(a0, e_gm, sk101, {"tianqi_logic": lg})
+	XTianqiRunewordSigs.BATCH_2O = true
+	var h_g := lg.item_hit(a0, sk101, e_gm)
+	var add_g := XTianqiRunewordSigs.normal_add(a0, e_gm, sk101, {"tianqi_logic": lg})
+	lg.end_battle(0)
+	_check("2O_gamble_hit_minus20_dmg_plus25", absf(h_g - maxf(0.0, h_no_g - 0.20)) < 1e-6 and absf(add_no_g) < 1e-6 and absf(add_g - 0.25) < 1e-6, [h_no_g, h_g, add_no_g, add_g])
+
+	# ---- 5. 四批独立开关消融 + 总账零违规 ----
+	s = _new_state()
+	a0 = s.battle_members()[0]
+	_equip_rw(a0, 197, s, "ab2o")
+	lg = _setup_custom_battle(s, [_make_regular_enemy()])
+	XTianqiRunewordSigs.ENABLED = false
+	var off_all := XTianqiRunewordSigs.normal_add(a0, lg.enemies[0], sk101, {"tianqi_logic": lg})
+	XTianqiRunewordSigs.ENABLED = true
+	var on_all := XTianqiRunewordSigs.normal_add(a0, lg.enemies[0], sk101, {"tianqi_logic": lg})
+	# 真走一次 XDamage.calculate 验总账零违规
+	var d_gamble := XDamage.calculate(sk101, a0, lg.enemies[0], {"tianqi_logic": lg, "variance": false, "critical": false})
+	lg.end_battle(0)
+	_check("ablation_switches_and_ledger_clean", absf(off_all) < 1e-6 and absf(on_all - 0.25) < 1e-6 and float(d_gamble.value) > 0.0 and XTianqiLedger.violations.is_empty(), [off_all, on_all, d_gamble.value, XTianqiLedger.violations])
+
+	# ---- 6. 西游档零改动（验收 5） ----
+	var xs := XState.new_game(2, 1, [])
+	XState.current = xs
+	var xa: XActor = xs.members()[0]
+	var xg := _make_gear("weapon", SWORD, xs, "t680_xy_io")
+	xg["runewords"] = [106]
+	xg["runewordName"] = "丹书铁券"
+	xg["_rw_clean"] = true
+	xa.equips[xa.equip_slots().find(1)] = xg
+	xa.refresh_passive()
+	var xlg := XBattleLogic.new()
+	xlg.setup(2, xs, XBattleRandom.create("000000000000002a"))
+	var xy_clean := not XTianqiRunewordSigs.on(xs) and not xlg.has_meta(XTianqiRunewordSigs.META_KEY) and not XTianqiRunewordSigs.no_ambush(xs) and XTianqiRunewordSigs.battle_skills(xa).is_empty() and absf(XTianqiRunewordSigs.normal_add(xa, xlg.enemies[0], sk101, {"tianqi_logic": xlg})) < 1e-6 and absf(XTianqiRunewordSigs.taken_mult(xa, "normal", {"tianqi_logic": xlg}) - 1.0) < 1e-6
+	xlg.end_battle(0)
+	_check("xiyou_zero_changes", xy_clean)
+
+	# 恢复全局
+	XTianqiRunewordSigs.ENABLED = s_en
+	XTianqiRunewordSigs.BATCH_2L = s_2l
+	XTianqiRunewordSigs.BATCH_2M = s_2m
+	XTianqiRunewordSigs.BATCH_2N = s_2n
+	XTianqiRunewordSigs.BATCH_2O = s_2o
+	XState.current = null
+	var passed := results.filter(func(x): return x.passed).size()
+	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": results.size()}))
+	get_tree().quit.call_deferred(0 if passed == results.size() else 1)

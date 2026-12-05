@@ -30,7 +30,7 @@ static func rates(state: XState, enemies: Array, party_agi := -1.0, troop_agi :=
 		for v in a.passive_values("passiveASUP"):
 			asup_vals.append(XActor._num(v))
 	return compute(party_agi if party_agi >= 0.0 else unit_agility(state.members()), troop_agi if troop_agi >= 0.0 else unit_agility(enemies),
-		state.party_ability(3), state.party_ability(2), pre_vals, asup_vals)
+		state.party_ability(3), state.party_ability(2) or XTianqiRunewordSigs.no_ambush(state), pre_vals, asup_vals)  # T680（2N 警觉）：全队不被偷袭（西游档／关开关恒 false）
 
 
 ## 纯公式：raise＝队伍能力 3（先制率 ×4），cancel＝队伍能力 2（偷袭率 0）；pre_vals／asup_vals 是出战成员逐个被动的数值（按顺序）。

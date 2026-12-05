@@ -145,6 +145,8 @@ func can_move() -> bool:
 	for s in states():
 		if int(s.restriction) >= 4:
 			return false
+	if XTianqiRunewordSigs.is_stunned(self):
+		return false  # T680（2M 冻血冰封／2N 捆仙绳束缚）：无法行动（西游档／关开关恒 false）
 	return true
 ## Game_Battler._lastTargetIndex：最近一次行动作用到的目标在其队伍里的序号（强制行动「上次目标」用）
 var last_target_index := 0
@@ -582,6 +584,7 @@ func add_new_state(id: int) -> void:
 		on_restrict()
 	if id == 1 and not was_dead and state_ids.has(1):
 		XDemonCrown.on_death(XState.current, self)  # 魔冠 addNewState 包装：穿着的人新倒下，成长减半
+		XTianqiRunewordSigs.on_death(self)  # T680（2O 丹书铁券）：登记本场首位非死期倒下队友（西游档／关开关无动作）
 
 
 ## Game_BattlerBase.resetStateCounts：按状态的回合上下限掷持续回合
@@ -596,6 +599,8 @@ func _add_state(id: int, random: XRandomStream = null) -> void:
 		return
 	if bool(XDB.rec("States", id).get("removeByRestriction", false)) and is_restricted():
 		return  # isStateAddable 的 isStateRestrict：受限时防御、凌波舞、鸣贝这类加不上
+	if XTianqiRunewordSigs.blocks_state(self, id):
+		return  # T680（2N 镇定）：免疫魅惑／混乱／愤怒（西游档／关开关恒 false）
 	var fresh := not state_ids.has(id)
 	var alien_before = state_turns.get(id) if not fresh else null
 	if id == XZhenqi.POJIA_STATE:
@@ -618,6 +623,7 @@ func _add_state(id: int, random: XRandomStream = null) -> void:
 	elif fresh and XTianqi.active(XState.current):
 		state_origins.erase(id)  # T530 R3（小o P2-7）：天启篇无施加者新挂上的状态不沿用清除前的旧来源；R4（P2-8）西游档不动
 	XTianqiTrumpet.state_added(self, id, source)  # 天启篇号卷三号：自己上的减益回合数 ×1.33
+	XTianqiRunewordSigs.on_state_added(self, id, source)  # T680（2N 镇定）：其他控制持续时间 -1 回合（最低 1，西游档／关开关无动作）
 	XTianqiSkills.state_cast(id, source)  # T570 R1：普通闪躲每次成功施放给绯红之夜一次保护
 	# Game_Battler.addState：新附加的状态 refresh 后由 krz 标 dirty；已有状态（_Fix_StackOverflow 分支）只续回合
 	if fresh:
@@ -763,7 +769,8 @@ func param_max(_i: int) -> float:
 	return 1e30  # 正式版经 YEP_CoreEngine 放开上限
 
 func param_rate(i: int) -> float:
-	return traits_pi(TRAIT_PARAM, i)
+	var r := traits_pi(TRAIT_PARAM, i)
+	return r * XTianqiRunewordSigs.param_rate(self, i) if self is XEnemy else r  # T680（敌方符文之语战斗属性减益；角色侧在 XActor.param_rate 乘，避免 super 双乘，西游档／关开关恒 1）
 
 func param_buff_rate(i: int) -> float:
 	return buffs[i] * 0.25 + 1.0

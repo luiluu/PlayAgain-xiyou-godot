@@ -88,9 +88,11 @@ static func grant(target, source: String, value: float, turns: float, owner := 0
 			r.until = maxi(int(r.until), until)
 			if owner != 0:
 				r.owner = owner
+			XTianqiRunewordSigs.on_shield_granted(XImportedBalance.acting_battler(), target)  # T680（2M 坚不可摧）
 			return v
 	list.append({"source": source, "amount": v, "until": until, "owner": owner, "noDecay": bool(opts.get("noDecay", false)),
 		"noHalve": bool(opts.get("noHalve", false)), "skip": opts.get("skip", Callable()), "lastAbsorbed": 0.0, "absorbed": 0.0})
+	XTianqiRunewordSigs.on_shield_granted(XImportedBalance.acting_battler(), target)  # T680（2M 坚不可摧）
 	return v
 
 

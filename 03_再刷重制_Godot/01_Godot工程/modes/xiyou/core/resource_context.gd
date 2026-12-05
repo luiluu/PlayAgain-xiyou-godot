@@ -276,6 +276,8 @@ func add_shield(b: XBattler, amount: float) -> Dictionary:
 	var before := snapshot(b)
 	var old := b.shield
 	b.add_shield(amount)
+	if b.shield > old:
+		XTianqiRunewordSigs.on_shield_granted(XImportedBalance.acting_battler(), b)  # T680（2M 坚不可摧）
 	var entry := {"receiver": labels.get(b, "b"), "resource": "shield", "requestedDelta": amount,
 		"actualDelta": b.shield - old, "shieldBefore": old, "shieldAfter": b.shield, "before": before, "after": snapshot(b)}
 	journal.append(entry)

@@ -448,6 +448,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 	if (XTianqiLedger.CAP_NINE or XTianqiLedger.SPLIT_CAPS) and b is XEnemy:  # 伤害加成总账：九线分池（T530 SPLIT_CAPS）＋旧九线合用封顶（CAP_NINE，留给 N13 拆）
 		XTianqiLedger.apply_nine_cap(item, a, frame, cache, {"race": XTianqiLedger.hook_bonus(report.trace, "race-blessings"), "orb": XTianqiLedger.hook_bonus(report.trace, "orb-sets"), "suit": suit_add, "live": live.nine, "live_books": live.get("books", {})})
 	frame.finalAdd = float(frame.finalAdd) + XTianqiBrandRealm.final_add(a, b, dmg_type)  # T676（3B 劫火）：HP<30% 伤害 +10% 进终伤池，增量记境支（西游档／关开关恒 0）
+	frame.normalAdd = float(frame.normalAdd) + XTianqiRunewordSigs.normal_add(a, b, item, options)  # T680（2L～2O 符文之语招牌条件增伤）：全部进全伤池，不新开乘区（西游档／关开关恒 0）
 	var critical: bool = options.get("critical", false)
 	var critical_base := 1.5 + critical_multiplier_bonus(a)
 	var critical_mult := maxf(1.0, critical_base + float(frame.criticalAdd)) if critical else 1.0
@@ -474,6 +475,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 	if dmg_type in [1, 5]:
 		tianqi *= XTianqiElementEffects.out_mult(a)  # 天启篇元素效果（T480）浸湿：造成的伤害 −11%（没挂恒 1）
 		tianqi *= XTianqiBrand.taken_mult(b, a)  # 天启篇烙印破防＋境底承伤＋3B 迎锋／定形／不移（只生命伤害、吸取；开关关着恒 1）
+		tianqi *= XTianqiRunewordSigs.out_mult(a, item, options) * XTianqiRunewordSigs.taken_mult(b, kind, options)  # T680（2L～2O 石心／破晓缩减与守护之魂／庇护阵／石心／盾碎承伤减免；西游档／关开关恒 1）
 	var tq_elem := XTianqiElements.deck_on() and b is XEnemy
 	var conv_e := 0 if (explicit != null or frame.noElement) else conversion_id(item, a)
 	var orig_list := originals if not originals.is_empty() else ([] if explicit != null or frame.noElement else original_elements(item, a))
@@ -494,12 +496,14 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 				if tq_elem:
 					var is_conv := conv_e != 0 and conv_e == e and not orig_list.has(e)
 					var er := XTianqiElements.element_rate_for(b, e, is_conv, options.get("tianqi_logic"), options)
-					resistance = float(er.rate)
+					resistance = XTianqiRunewordSigs.apply_ritual(a, float(er.rate), str(er.kind), options)  # T680（2N 祭礼）：无视目标 10% 元素抗性，不穿免疫（西游档／关开关原样）
 					tq_kind = str(er.kind)
 				else:
 					resistance = 1.0 if XGuardianRework.neutral(b) else XGuardianRework.resistance(b, b.element_rate(e))  # 守层者一刀切抗性折进血量（O-402 ELEM）
 					absorb = resistance < 0.0
 					resistance = apply_resistance_pierce(resistance, frame, e)
+					if not absorb and b is XEnemy:
+						resistance = XTianqiRunewordSigs.apply_ritual(a, resistance, "", options)
 					if not absorb and b is XActor and XTianqiAffixBattle.RESIST_PER_ELEMENT and XTianqi.active(XState.current):
 						resistance *= XTianqiAffixBattle.element_resist_mult(b, e)  # T530（九.19 甲）：随机词条元素抗性并入各自一系，双系招取伤害大的候选
 			var def_info := {}
@@ -511,7 +515,8 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 			var match_rate: float = 1.0 if kind == "true" or tq_elem else matchup(e, affinity(b))
 			var bonus: float = 1.0 if frame.noElement or (not originals.is_empty() and oe <= 0) else _module_element_bonus(a, oe, frame)
 			var flat_element := 0.0 if frame.noElement or (not originals.is_empty() and oe <= 0) else _sum_yep(a, "elementAmplifyN", oe, _yep_objects(a))
-			var multiplied: float = (basis + flat_element * mastery_rate * float(frame.skillMultiplier)) * normal_mult * bonus * race.multiplier * final_mult * (1.0 if absorb else growth)
+			var cand_normal_mult: float = maxf(0.0, normal_mult + XTianqiRunewordSigs.open_card_add(a, b, tq_kind, resistance, options))  # T680（2O 扉页）：3 回合内打弱点系 +10% 进全伤池
+			var multiplied: float = (basis + flat_element * mastery_rate * float(frame.skillMultiplier)) * cand_normal_mult * bonus * race.multiplier * final_mult * (1.0 if absorb else growth)
 			var crit: float = 1.0 if absorb else critical_mult
 			var before_fixed: float = multiplied * cand_defense * match_rate * absf(resistance) * incoming * crit
 			var race_flat: float = 0.0 if no_enemy_flat else race.flat
@@ -527,7 +532,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 			var value: float = -maxf(0.0, before_fixed - flat) * guard * (XTianqiNoX6.heal_scale(b) if hp_type else 1.0) if absorb else gross  # 天启篇：敌人被元素吸收的 HP 回血跟血量同缩（MP 不缩）
 			cands.append({"gross": value, "flat": flat, "resistance": resistance})
 			var row := {"element": e, "bonus": bonus, "defense": cand_defense, "matchup": match_rate, "resistance": resistance, "tianqiKind": tq_kind,
-				"incoming": incoming, "terminal": final_mult, "normal": normal_mult, "race": race.multiplier, "growth": 1.0 if absorb else growth,
+				"incoming": incoming, "terminal": final_mult, "normal": cand_normal_mult, "race": race.multiplier, "growth": 1.0 if absorb else growth,
 				"critical": crit, "independent": independent, "guard": guard, "fixedMitigation": flat, "beforeFixed": gross, "value": value}
 			if XTianqi.active(XState.current):
 				row["suit"] = suit_mult  # T530 R2（核查 P2-4）：套装模板乘区只在天启篇明细里出（西游档明细键不变）
