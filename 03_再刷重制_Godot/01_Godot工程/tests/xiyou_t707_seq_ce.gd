@@ -156,6 +156,15 @@ func _run() -> void:
 	XBattleScene.PACE_GAPS = prev_pace
 	XConfig.set_smart_ai(prev_smart)
 
+	# 停掉整棵树里的播放器（含 XSound）并清 stream，按真实时间等 0.5 秒避免满负载退出报 resources still in use
+	var players: Array = get_tree().root.find_children("*", "AudioStreamPlayer", true, false)
+	players.append_array(XSound._players)
+	for sp in players:
+		if is_instance_valid(sp):
+			(sp as AudioStreamPlayer).stop()
+			(sp as AudioStreamPlayer).stream = null
+	await get_tree().create_timer(0.5, true, false, true).timeout
+
 	var passed := results.filter(func(r): return r.passed).size()
 	for r in results:
 		if not r.passed:
@@ -340,6 +349,7 @@ func _run_scene_once(mode: String, vfirst: bool, lv: int, sid: int, auto_order: 
 		"mismatches": sc.stream_mismatches,
 		"gates": sc.stream_gates,
 	}
+	sc.logic._clear_event_cursor()
 	sc.queue_free()
 	await get_tree().physics_frame
 	return out
@@ -721,6 +731,8 @@ func _run_roshan_scene_once(per_seg: bool, checkpoint_on: bool = true) -> Dictio
 		"seq_resumes": _count_log_type(sc.target_play_logs, "seq_resume", 10613),
 		"outer_actions": _count_log_type(sc.target_play_logs, "action", 10613),
 	}
+	sc.logic._clear_event_cursor()
+	sc.seen_players.clear()
 	sc.queue_free()
 	await get_tree().physics_frame
 	XActionSequence.SEQ_CE_CHECKPOINT = prev_cp
@@ -766,6 +778,8 @@ func _run_sukuna_shrine_resume_once(per_seg: bool) -> Dictionary:
 		"seq_resumes": _count_log_type(sc.target_play_logs, "seq_resume", 10231),
 		"outer_actions": _count_log_type(sc.target_play_logs, "action", 10231),
 	}
+	sc.logic._clear_event_cursor()
+	sc.seen_players.clear()
 	sc.queue_free()
 	await get_tree().physics_frame
 	return out
