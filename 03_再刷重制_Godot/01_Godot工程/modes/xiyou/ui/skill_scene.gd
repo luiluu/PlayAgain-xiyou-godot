@@ -106,9 +106,10 @@ func entries() -> Array:
 	if list.is_empty():
 		return []
 	var st: int = list[clampi(type_index, 0, list.size() - 1)]
-	var out: Array = actor().skills().filter(func(s): return int(s.get("stypeId", 0)) == st and not XTianqiSkills.is_shell(int(s.get("id", 0))))
+	var a := actor()
+	var out: Array = a.skills().filter(func(s): return int(s.get("stypeId", 0)) == st and not XTianqiSkills.is_shell(int(s.get("id", 0))) and not XQilinxing.hide_in_skill_list(a, s))
 	if XTianqiSecrets.is_secret_stype(st):
-		out.append_array(XTianqiSecrets.sealed_entries_for_stype(actor(), st))
+		out.append_array(XTianqiSecrets.sealed_entries_for_stype(a, st))
 	return out
 
 

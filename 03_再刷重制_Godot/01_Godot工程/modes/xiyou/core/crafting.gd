@@ -20,17 +20,21 @@ const TABLES := {"item": "Items", "weapon": "Weapons", "armor": "Armors"}
 static var _recipes: Array = []
 
 
-## 全部配方（按 ID 顺序，[0] 是 1 号）
+## 全部配方（按 ID 顺序，[0] 是 1 号；西游档另附 XQilinxing 方案 A 配方 460/462/463/464）
 static func recipes() -> Array:
 	if _recipes.is_empty():
 		var d = JSON.parse_string(FileAccess.get_file_as_string(RECIPES_PATH))
 		_recipes = d.recipes if d is Dictionary else []
-	return _recipes
+	return _recipes + XQilinxing.extra_recipes() if XQilinxing.xiyou_save_on() else _recipes
 
 
 static func recipe(id: int) -> Dictionary:
-	var all := recipes()
-	return all[id - 1] if id >= 1 and id <= all.size() else {}
+	if _recipes.is_empty():
+		var d = JSON.parse_string(FileAccess.get_file_as_string(RECIPES_PATH))
+		_recipes = d.recipes if d is Dictionary else []
+	if id >= 1 and id <= _recipes.size():
+		return _recipes[id - 1]
+	return XQilinxing.extra_recipe(id) if XQilinxing.xiyou_save_on() else {}
 
 
 static func _data(s: XState) -> Dictionary:

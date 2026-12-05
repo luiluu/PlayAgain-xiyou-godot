@@ -91,15 +91,19 @@ func _wear(a: XActor, suits: Dictionary, seals: Dictionary) -> void:
 	a.param_refresh()
 
 
-## 生效的原版套装号（按 XEquipSuits.active 的档反查）
+## 生效的原版套装号（按 XEquipSuits.active 的档反查；含模板引擎合成的 tqTemplate 档）
 func _live_suits(a: XActor) -> Array:
 	var defs: Array = XDB.table("EquipSuits")
 	var act := XEquipSuits.active(a)
 	var out := []
 	for sid in XEquipSuits.counts(a):
-		for b in defs[int(sid)].bonuses:
-			if act.any(func(x): return is_same(x, b)) and not out.has(int(sid)):
-				out.append(int(sid))
+		var s := int(sid)
+		if act.any(func(x): return x.has("tqTemplate") and int(x.tqTemplate.get("suit", 0)) == s):
+			if not out.has(s):
+				out.append(s)
+		for b in defs[s].bonuses:
+			if act.any(func(x): return is_same(x, b)) and not out.has(s):
+				out.append(s)
 	out.sort()
 	return out
 

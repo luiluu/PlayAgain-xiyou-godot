@@ -90,19 +90,22 @@ func member_card(row: Dictionary) -> Dictionary:
 	if int(d.race) < 0:
 		secs.append({"title": "当前加成", "rows": [{"text": "旧档多族请先选择一种；最高阶位已保留", "color": XUiSkin.TEXT_2}]})
 	else:
-		secs.append({"title": "当前加成", "rows": XRace.effects(int(d.race), int(d.rank)).map(func(t): return {"text": str(t), "color": XUiSkin.TEXT})})
+		var eff := XRace.effective_rank(a, s())
+		secs.append({"title": "当前加成", "rows": XRace.effects(int(d.race), eff, s()).map(func(t): return {"text": str(t), "color": XUiSkin.TEXT})})
 		if int(d.rank) < 7:
+			var next_rank := int(d.rank) + 1
+			var next_eff := XRace.effective_rank_for(a, next_rank, s())
 			var stone := str(XDB.rec("Items", int(XRace.config().stones[int(d.rank) - 1])).get("name", ""))
-			var nxt := XRace.effects(int(d.race), int(d.rank) + 1).map(func(t): return {"text": str(t), "color": XUiSkin.TEXT_2})
+			var nxt := XRace.effects(int(d.race), next_eff, s()).map(func(t): return {"text": str(t), "color": XUiSkin.TEXT_2})
 			nxt.append({"text": "消耗" + stone + "×1", "color": XUiSkin.GOLD_LIGHT if can_rank_up(a) else XUiSkin.DOWN})
-			secs.append({"title": "下一阶（第%d阶）" % (int(d.rank) + 1), "rows": nxt})
+			secs.append({"title": "下一阶（第%d阶）" % next_rank, "rows": nxt})
 	return {"title": a.display_name(), "subtitle": XRace.label(s(), a), "sections": secs, "buttons": []}
 
 
 ## 选种族那一页的右牌：这一族在这一阶的加成（开局默认看第 1 阶）
 func race_card(r: int, rank: int, sub := "") -> Dictionary:
 	return {"title": XRace.race_name(r) + "族", "subtitle": sub, "sections": [{"title": "第%d阶加成" % rank,
-		"rows": XRace.effects(r, rank).map(func(t): return {"text": str(t), "color": XUiSkin.TEXT})}], "buttons": []}
+		"rows": XRace.effects(r, rank, s()).map(func(t): return {"text": str(t), "color": XUiSkin.TEXT})}], "buttons": []}
 
 
 ## 左块：选中队员的像素小人（3 倍，摆法同技能页环心：人按不透明范围居中、脚下黑椭圆影＋淡金受光）＋名字
@@ -157,7 +160,7 @@ func defaults() -> void:
 
 func _default_confirm(row: Dictionary) -> void:
 	choose([{"label": "确定开局默认"}, {"label": "返回"}], _default_answer.bind(int(row.race)), close,
-		XRace.effects(int(row.race), 1) + ["新招募角色默认继承该族，可逐人调整"], crumb(["开局默认"]).merged({"confirm": {"title": "将开局默认设为%s族？" % XRace.race_name(int(row.race))}}))
+		XRace.effects(int(row.race), 1, s()) + ["新招募角色默认继承该族，可逐人调整"], crumb(["开局默认"]).merged({"confirm": {"title": "将开局默认设为%s族？" % XRace.race_name(int(row.race))}}))
 
 
 func _default_answer(answer: Dictionary, r: int) -> void:
@@ -174,13 +177,15 @@ func race_page(a: XActor) -> void:
 	for r in 7:
 		rows.append({"label": XRace.race_name(r) + "族" + ("（当前）" if int(d.race) == r else ""), "race": r})
 	_actor = a
+	var show_rank := XRace.effective_rank_for(a, maxi(1, int(d.rank)), s())
 	choose(rows, _race_confirm.bind(a), members, [a.display_name() + " 当前：" + XRace.label(s(), a)],
-		crumb([a.display_name(), "调整种族"]).merged({"card_for": func(row): return race_card(int(row.race), maxi(1, int(d.rank)), "保留当前阶位")}))
+		crumb([a.display_name(), "调整种族"]).merged({"card_for": func(row): return race_card(int(row.race), show_rank, "保留当前阶位")}))
 
 
 func _race_confirm(row: Dictionary, a: XActor) -> void:
 	var d := XRace.data(s(), a)
-	var lines := XRace.effects(int(row.race), int(d.rank)) + ["保留当前阶位；" + ("本次调整免费" if bool(d.free) else "消耗忘情水×1")]
+	var show_rank := XRace.effective_rank_for(a, maxi(1, int(d.rank)), s())
+	var lines := XRace.effects(int(row.race), show_rank, s()) + ["保留当前阶位；" + ("本次调整免费" if bool(d.free) else "消耗忘情水×1")]
 	choose([{"label": "确定选择"}, {"label": "返回"}], _race_answer.bind(a, int(row.race)), race_page.bind(a), lines,
 		crumb([a.display_name(), "调整种族"]).merged({"confirm": {"title": "改为%s族？" % XRace.race_name(int(row.race))}}))
 
@@ -202,7 +207,7 @@ func actor_page(a: XActor, requested := 0) -> void:
 	if int(d.race) == 3:
 		rows.append({"label": "血契：" + ("开启" if bool(d.blood) else "关闭"), "key": "blood"})
 	var info := [a.display_name() + "：" + XRace.label(s(), a)]
-	info += XRace.effects(int(d.race), int(d.rank)) if int(d.race) >= 0 else ["旧档多族请先选择一种；最高阶位已保留"]
+	info += XRace.effects(int(d.race), XRace.effective_rank(a, s()), s()) if int(d.race) >= 0 else ["旧档多族请先选择一种；最高阶位已保留"]
 	_actor = a
 	choose(rows, _actor_row.bind(a, requested), members, info, crumb([a.display_name()]))
 
@@ -218,8 +223,9 @@ func _actor_row(row: Dictionary, a: XActor, requested: int) -> void:
 		_:
 			var to := requested if requested > 0 else int(d.rank) + 1
 			var stone := int(XRace.config().stones[to - 2])
+			var to_eff := XRace.effective_rank_for(a, to, s())
 			choose([{"label": "确定进阶"}, {"label": "返回"}], _rank_answer.bind(a, to), actor_page.bind(a, 0),
-				["消耗" + str(XDB.rec("Items", stone).get("name", "")) + "×1"] + XRace.effects(int(d.race), to),
+				["消耗" + str(XDB.rec("Items", stone).get("name", "")) + "×1"] + XRace.effects(int(d.race), to_eff, s()),
 				crumb([a.display_name()]).merged({"confirm": {"title": "进阶至第%d阶？" % to}}))
 
 

@@ -9,11 +9,11 @@ extends RefCounted
 ## - 符石过渡（STONE_TRANSITION）：符石 280～305 仅作配方材料，新镶嵌去固定属性与 xparam，老存档读时去固定属性与原版符文模板特效、不退符石、不改存档原件。
 ## - 全程 XTianqi.active 守卫；西游档、开关关时原样。
 
-## 回退开关（O-待定，T675）：false＝天启篇符文之语核心整体关闭，回退原版符文之语与符石行为
+## 回退开关（O-707，T675）：false＝天启篇符文之语核心整体关闭，回退原版符文之语与符石行为
 static var ENABLED := true
-## 回退开关（O-待定，同号）：false＝九.6 甲单乘关闭，attack_mult／heal_mult／guard_mult 恒返回 1.0
+## 回退开关（O-707，同号）：false＝九.6 甲单乘关闭，attack_mult／heal_mult／guard_mult 恒返回 1.0
 static var STANDALONE := true
-## 回退开关（O-待定，同号）：false＝符石 280～305 恢复写入与读取固定属性
+## 回退开关（O-707，同号）：false＝符石 280～305 恢复写入与读取固定属性
 static var STONE_TRANSITION := true
 
 const DATA_PATH := "res://modes/xiyou/tianqi_data/runewords.json"
