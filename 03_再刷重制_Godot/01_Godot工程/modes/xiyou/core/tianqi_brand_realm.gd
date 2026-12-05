@@ -28,7 +28,7 @@ extends RefCounted
 
 ## O-671（T514）：false＝回退：境底、境支一律不算，闭关菜单不出「分支」
 static var ENABLED := true
-## O-690（T676 3B）：false＝回退到 T514 3A 状态：18 条境支联动全部不算，境底与境支属性、换伤支照旧
+## O-706（T676 3B）：false＝回退到 T514 3A 状态：18 条境支联动全部不算，境底与境支属性、换伤支照旧
 static var LINKS_ENABLED := true
 
 static var _boss_re_c: RegEx
