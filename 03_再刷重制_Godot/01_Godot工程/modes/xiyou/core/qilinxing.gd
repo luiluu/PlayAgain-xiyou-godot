@@ -520,13 +520,17 @@ static func backfill(s: XState) -> int:
 				a.learn_skill(int(sid))
 				n += 1
 	if int(s.flags.get(BACKFILL_FLAG, 0)) < BACKFILL_REVISION:
+		var touched_gear := false
 		for g in BACKFILL_GEAR:
 			if _is_recruited(s, int(g[0])):
+				touched_gear = true
 				n += _give_if_missing(s, str(g[1]), int(g[2]))
 		if s.self_switch(4, 11, "A"):
+			touched_gear = true
 			for aid in ELI_ARMORS:
 				n += _give_if_missing(s, "armor", int(aid))
-		s.flags[BACKFILL_FLAG] = BACKFILL_REVISION
+		if touched_gear:
+			s.flags[BACKFILL_FLAG] = BACKFILL_REVISION
 	return n
 
 

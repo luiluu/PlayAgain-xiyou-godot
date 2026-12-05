@@ -339,14 +339,19 @@ func _balance_actor(actor_id: int) -> void:
 		if base > 100.0:
 			tested += 1
 			_check("no_balance_%d_%d" % [actor_id, int(rec.id)], est >= base * 0.1, [est, base])
-	# 非 tianqi_skill 模块的技能（146 苍龙 10092～10096 走 canglong 模块）：开关开比关多出 100 倍（原来 ×0.01）
+	# 非 tianqi_skill 模块的技能（146 苍龙 10092～10096 走 canglong 模块）：
+	# T702（Kyo 12-05 事项 131）修掉西游档 141～166 估伤 ×0.01 残留后，FIX_IMPORTED_AI_BALANCE=true 下两边均为 1.0；
+	# 回退 FIX_IMPORTED_AI_BALANCE=false 到旧 v0.28 口径时，天启篇仍比旧西游档高 100 倍。
+	var was_fix := XSmartAI.FIX_IMPORTED_AI_BALANCE
 	for sk in a.skills():
 		var rec2: Dictionary = sk
 		if int(rec2.get("damage", {}).get("type", 0)) not in [1, 2, 5, 6] or str(rec2.damage.get("formulaProgram", {}).get("module", "")) == XTianqiSkills.MODULE:
 			continue
 		var on := _dmg(logic, a, int(rec2.id))
 		XSmartAI.o_tianqi_smart_ai = false
+		XSmartAI.FIX_IMPORTED_AI_BALANCE = false
 		var off := _dmg(logic, a, int(rec2.id))
+		XSmartAI.FIX_IMPORTED_AI_BALANCE = was_fix
 		XSmartAI.o_tianqi_smart_ai = true
 		if on > 0.0 and off > 0.0:
 			tested += 1
