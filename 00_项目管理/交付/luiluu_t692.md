@@ -111,27 +111,26 @@
 
 ## 验证与云端选测
 
-- **本地专项（`--headless --audio-driver Dummy`，提交 `aee6df25e` 实跑）**：
+- **本地专项（`--headless --audio-driver Dummy`，合入 `main` `3ea258895` 解冲突后提交 `a5e26b351` 实跑）**：
   - `tests/xiyou_tianqi_horsemen.tscn`：96/96
-  - `tests/xiyou_tianqi_horsemen_battle.tscn`：153/153（本分支与临时 worktree 试合 `luiluu/t693` `0f0ed77f8` 均 153/153）
-  - `tests/xiyou_tianqi_zhengdao_knights.tscn`：83/83
-  - `tests/xiyou_tianqi_death.tscn`：93/93
-  - `tests/xiyou_tianqi_war.tscn`：97/97
-  - `tests/xiyou_tianqi_famine.tscn`：96/96
-  - `tests/xiyou_tianqi_plague.tscn`：98/98
-  - `tests/xiyou_tianqi_plague_cap.tscn`：10/10
+  - `tests/xiyou_tianqi_horsemen_battle.tscn`：153/153（合入含 T693／T676／T710／T675 的 `main` 后直跑 153/153；合入前本分支与临时 worktree 试合 `luiluu/t693` `0f0ed77f8` 亦均 153/153）
+  - `tests/xiyou_t693_actor_element_cap.tscn`：14/14
+  - `tests/xiyou_tianqi_brand_realm.tscn`：84/84
   - `tests/xiyou_tianqi_elements.tscn`：60/60
-- **工具与静态自检**：
-  - `python3 03_再刷重制_Godot/07_开发环境/语法检查.py`：退出码 0（1332 个 `.gd`，0 问题）
-  - `python3 03_再刷重制_Godot/07_开发环境/随机守卫.py`：退出码 0（102 个天启篇脚本零未注明全局随机）
+  - 另合入前提交 `aee6df25e` 实跑：`xiyou_tianqi_zhengdao_knights` 83/83、`xiyou_tianqi_death` 93/93、`xiyou_tianqi_war` 97/97、`xiyou_tianqi_famine` 96/96、`xiyou_tianqi_plague` 98/98、`xiyou_tianqi_plague_cap` 10/10
+- **工具与静态自检（合入 `main` 后 `a5e26b351` 实跑）**：
+  - `python3 03_再刷重制_Godot/07_开发环境/语法检查.py`：退出码 0（1338 个 `.gd`，0 问题）
+  - `python3 03_再刷重制_Godot/07_开发环境/随机守卫.py`：退出码 0（103 个天启篇脚本零未注明全局随机）
   - `python3 03_再刷重制_Godot/03_转换工具/天启篇数据校验.py`：退出码 0（含 `horsemen.json` 元素与整数重标校验）
-  - `python3 03_再刷重制_Godot/03_转换工具/测试天启篇数据校验.py HorsemenElementRules`：2/2 通过
-  - `python3 03_再刷重制_Godot/07_开发环境/工具回归.py`：退出码 0（24/24 全部通过，含 `回退开关覆盖.py`）
-  - `python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check`：退出码 0（99 个脚本，1005 个函数都有）
+  - `python3 03_再刷重制_Godot/03_转换工具/测试天启篇数据校验.py HorsemenElementRules RunewordsCheckTest`：6/6 通过
+  - `python3 03_再刷重制_Godot/07_开发环境/工具回归.py`：退出码 0（24/24 全部通过，含 `回退开关覆盖.py`，于 `aee6df25e` 实跑）
+  - `python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check`：退出码 0（100 个脚本，1015 个函数都有）
+  - `python3 03_再刷重制_Godot/07_开发环境/交付自检.py`：退出码 0（对 `main` `3ea258895`，结论「可以交付」）
   - 截图：不涉及（本单无新界面或画面改动；R1 护栏量数报告与全套 232 份带护栏日志与 JSON 已归档入仓 `00_项目管理/归档/交付截图/luiluu_t692/`）
 - **云端选测**：
-  - R1 最新代码头 `aee6df25e7`（`ci/luiluu/t692`，基准 `7f939e2418`，43 个场景／8 片，最长一片 2.9 分钟，全部通过）：[云端选测 47478321383](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47478321383)
-  - 初版全量受影响覆盖 `353a01cbf5`（140 个场景／16 片，全部通过）：[云端选测 47451595359](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47451595359)
+  - **R1 最终合并头 `a5e26b351f`**（`ci/luiluu/t692`，基准 `58299eb071`，已含 T693／T676／T710／T675，**456 个场景／16 片**，最长一片 14.9 分钟，全部通过）：[云端选测 47497220907](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47497220907)
+  - R1 量数头 `aee6df25e7`（基准 `7f939e2418`，43 个场景／8 片，最长一片 2.9 分钟，全部通过）：[云端选测 47478321383](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47478321383)
+  - 初版受影响覆盖 `353a01cbf5`（140 个场景／16 片，全部通过）：[云端选测 47451595359](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47451595359)
 
 ## 本分支提交
 
@@ -142,4 +141,6 @@
 - `a235b25f9` Merge remote-tracking branch 'github/main' into luiluu/t692
 - `dded6eb82` T692 R1 修复 P1-1：元素吸收断言改为随封顶口径并补封顶关闭对照
 - `aee6df25e` T692 R1 量数脚手架补 --horsemen-elem 与 --horsemen-calib-100 同头对照参数
-- （本提交）T692 R1 归档 T689 护栏全量复量数据、更新报告与交付单 luiluu_t692.md
+- `ddfd18966` T692 R1 归档 T689 护栏全量复量数据、更新报告与交付单 luiluu_t692.md
+- `a5e26b351` Merge branch 'main' into luiluu/t692（解 `tianqi_horsemen.gd` 与 `测试天启篇数据校验.py` 冲突，合入 T693／T676／T710／T675）
+- （本提交）T692 R1 更新交付单：补齐合并 `main` 后验证与云端选测 47497220907（456 场景/16 片通过）
