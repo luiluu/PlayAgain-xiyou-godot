@@ -1,485 +1,192 @@
 {
-	"aborted": "",
-	"autosold": 0,
-	"battles": [],
-	"climb_stop": "",
-	"debug_floor": 0,
-	"debug_items": {},
-	"defeats": 0,
-	"difficulty_key": "xunchang",
-	"dungeon_defeats": 0,
-	"dungeon_kills": 0,
-	"dungeon_runs": 0,
-	"equip_changes": 0,
-	"equip_passes": 0,
-	"event_visits": {
-		"4:17": 1,
-		"4:201": 1,
-		"4:202": 1,
-		"4:21": 1,
-		"4:27": 1,
-		"4:75": 1,
-		"4:传送按钮": 1
-	},
-	"events_tried": 7,
-	"farm_block": {},
-	"ff": {
-		"on": false
-	},
-	"final": {
-		"gold": 0,
-		"map": 132,
-		"party": [
-			18,
-			117,
-			158,
-			26,
-			91
-		],
-		"screen": "map",
-		"steps": 29
-	},
-	"fixed_random": true,
-	"floor": -1,
-	"floor_log": [],
-	"frames": 1827,
-	"gifted_floors": [],
-	"grind_battles": 0,
-	"growth": {
-		"advance_ranks": [
-			0,
-			0,
-			0,
-			0
-		],
-		"advances": 0,
-		"bag_uses": 0,
-		"boss_mastery": {},
-		"brand_carved": [
-			false,
-			false,
-			false,
-			false,
-			false
-		],
-		"brand_carves": 0,
-		"brand_on": true,
-		"brand_pct": [
-			0.0,
-			0.0,
-			0.0,
-			0.0,
-			0.0
-		],
-		"brand_realms": [
-			0,
-			0,
-			0,
-			0,
-			0
-		],
-		"brand_stands": 0,
-		"fabao": {
-			"cap": 12,
-			"items": [
-				{
-					"actor": 158,
-					"level": 1,
-					"max": 12,
-					"name": "电磁炮"
-				}
-			]
-		},
-		"fabao_feeds": 0,
-		"formations": 0,
-		"fragment_buys": 0,
-		"fragments": 0,
-		"gold": 0,
-		"greet_failed": [],
-		"greet_paid": [],
-		"guard_shops": 0,
-		"lamps": 0,
-		"lottery_draws": 0,
-		"materials": {
-			"fragments": 0,
-			"gems": 0,
-			"pearls": 0,
-			"race_ranks": [
-				1,
-				1,
-				1,
-				1,
-				1
-			],
-			"stones": [
-				0,
-				0,
-				0,
-				0,
-				0,
-				0
-			]
-		},
-		"points": 0,
-		"realms": [
-			"炼气一层",
-			"炼气一层",
-			"炼气一层",
-			"炼气一层",
-			"炼气一层"
-		],
-		"slots": [
-			18,
-			117,
-			158,
-			26,
-			91
-		],
-		"spend_buys": 0,
-		"spend_uses": 0,
-		"tickets": 0,
-		"zhenqi": [
-			0,
-			0,
-			0,
-			0,
-			0
-		]
-	},
-	"growth_log": [],
-	"keys": 147,
-	"levels": [
-		1,
-		1,
-		1,
-		1,
-		1
-	],
-	"lineup": [
-		18,
-		117,
-		158,
-		26,
-		91
-	],
-	"lineup_weak": [
-		true,
-		false,
-		false,
-		true,
-		true
-	],
-	"maps": {
-		"4": 1,
-		"132": 1
-	},
-	"messages": 15,
-	"milestones": {
-		"choice_made": 240,
-		"event_tried": 77,
-		"form_pressed": 2,
-		"in_game": 7,
-		"map_132": 272,
-		"map_4": 7,
-		"new_game_pressed": 1,
-		"overlay_seen": 55,
-		"second_map": 272,
-		"title": 1,
-		"transfer_nothing": 166
-	},
-	"mode": "explore",
-	"msec": 5047,
-	"pass_after": 0,
-	"sample_defeats": 0,
-	"seed": 20261205,
-	"settled": true,
-	"stalemates": 0,
-	"stuck": [],
-	"ticks": 276,
-	"timeline": [
-		{
-			"frame": 0,
-			"screen": "none",
-			"tick": 0
-		},
-		{
-			"frame": 1,
-			"screen": "title",
-			"tick": 1
-		},
-		{
-			"frame": 8,
-			"screen": "form",
-			"tick": 2
-		},
-		{
-			"at": [
-				14,
-				23
-			],
-			"frame": 1136,
-			"map": 4,
-			"screen": "map_busy",
-			"tick": 7
-		},
-		{
-			"at": [
-				14,
-				23
-			],
-			"frame": 1223,
-			"map": 4,
-			"screen": "message",
-			"tick": 28
-		},
-		{
-			"at": [
-				14,
-				23
-			],
-			"frame": 1304,
-			"map": 4,
-			"screen": "overlay",
-			"tick": 55
-		},
-		{
-			"at": [
-				14,
-				23
-			],
-			"frame": 1316,
-			"map": 4,
-			"screen": "message",
-			"tick": 57
-		},
-		{
-			"at": [
-				14,
-				23
-			],
-			"frame": 1340,
-			"map": 4,
-			"screen": "map",
-			"tick": 65
-		},
-		{
-			"at": [
-				14,
-				22
-			],
-			"frame": 1361,
-			"map": 4,
-			"screen": "map_busy",
-			"tick": 78
-		},
-		{
-			"at": [
-				14,
-				22
-			],
-			"frame": 1377,
-			"map": 4,
-			"screen": "message",
-			"tick": 82
-		},
-		{
-			"at": [
-				14,
-				22
-			],
-			"frame": 1401,
-			"map": 4,
-			"screen": "map",
-			"tick": 90
-		},
-		{
-			"at": [
-				15,
-				21
-			],
-			"frame": 1411,
-			"map": 4,
-			"screen": "message",
-			"tick": 98
-		},
-		{
-			"at": [
-				15,
-				21
-			],
-			"frame": 1475,
-			"map": 4,
-			"screen": "map",
-			"tick": 118
-		},
-		{
-			"at": [
-				15,
-				22
-			],
-			"frame": 1486,
-			"map": 4,
-			"screen": "map_busy",
-			"tick": 123
-		},
-		{
-			"at": [
-				15,
-				22
-			],
-			"frame": 1506,
-			"map": 4,
-			"screen": "message",
-			"tick": 128
-		},
-		{
-			"at": [
-				15,
-				22
-			],
-			"frame": 1527,
-			"map": 4,
-			"screen": "map",
-			"tick": 135
-		},
-		{
-			"at": [
-				13,
-				22
-			],
-			"frame": 1555,
-			"map": 4,
-			"screen": "map_busy",
-			"tick": 152
-		},
-		{
-			"at": [
-				13,
-				22
-			],
-			"frame": 1571,
-			"map": 4,
-			"screen": "message",
-			"tick": 156
-		},
-		{
-			"at": [
-				13,
-				22
-			],
-			"frame": 1598,
-			"map": 4,
-			"screen": "map",
-			"tick": 165
-		},
-		{
-			"at": [
-				13,
-				22
-			],
-			"frame": 1606,
-			"map": 4,
-			"screen": "transfer",
-			"tick": 166
-		},
-		{
-			"at": [
-				13,
-				22
-			],
-			"frame": 1609,
-			"map": 4,
-			"screen": "map",
-			"tick": 167
-		},
-		{
-			"at": [
-				9,
-				25
-			],
-			"frame": 1659,
-			"map": 4,
-			"screen": "message",
-			"tick": 196
-		},
-		{
-			"at": [
-				9,
-				25
-			],
-			"frame": 1714,
-			"map": 4,
-			"screen": "map",
-			"tick": 214
-		},
-		{
-			"at": [
-				9,
-				27
-			],
-			"frame": 1743,
-			"map": 4,
-			"screen": "message",
-			"tick": 231
-		},
-		{
-			"at": [
-				9,
-				27
-			],
-			"frame": 1749,
-			"map": 4,
-			"screen": "choice",
-			"tick": 233
-		},
-		{
-			"at": [
-				9,
-				27
-			],
-			"frame": 1770,
-			"map": 4,
-			"screen": "map",
-			"tick": 242
-		},
-		{
-			"at": [
-				14,
-				30
-			],
-			"frame": 1807,
-			"map": 4,
-			"screen": "map_busy",
-			"tick": 271
-		},
-		{
-			"at": [
-				8,
-				3
-			],
-			"frame": 1827,
-			"map": 132,
-			"screen": "map",
-			"tick": 276
-		}
-	],
-	"transcript": [
-		"<小小鱼>先收好这两样：一个是去副本协会的传送阵控制器，一个是牛马关的指路灯。塔里的事，多问问身边的人。",
-		"<小小鱼>抽奖学来的被动，每个人能学几个是有上限的。往上走的路上，这条规矩我找机会替你松一松。",
-		"<小小鱼>你终于来了。这里是方桌大厅，往后每一次出发，都从这里开始。",
-		"<小小鱼>在出发之前……该怎么称呼你？",
-		"<小小鱼>记住了。去吧，塔就在前面。",
-		"转得比上次快了。贴近了，能听见很远的声音。",
-		"<WordWrap>高塔 1～6 层　守层者每层只能打一次，每通关 5 层高塔可抽取一位新伙伴。副本首领可反复刷，胜利给肝帝积分抽奖券（方桌大厅抽奖），并有 1",
-		"<WordWrap>可反复刷的副本首领：1层 方间林地→嘤嘤怪的巢穴、2层 溪流森林→土地庙内、3层 训练场→伐木者小屋、4层 远古海滩→洞窟深处 等 6 处。",
-		"<WordWrap>流派书：4层 远古海滩→洞窟深处的「双刀」帕奇掉星爆气流斩；被动书：8层守层者送封弊者，13层不朽存在概率掉阐释者，18层守层者送流光闪。",
-		"转得比上次快了。贴近了，能听见很远的声音。",
-		"镜面蒙着一层淡淡的灰雾，你凑近看了看……",
-		"<我>总觉得这面镜子照出的不只是大厅，连高塔里的影子都隐约映在里头。",
-		"……镜子里的你，好像慢了半拍。",
-		"<衣橱管理员>换身衣服，还是修一修形象？ 〔选项：衣橱 / 修复形象 / 离开〕",
-		"<衣橱管理员>人靠衣装，佛靠金装，你可以在我这更换形象。 〔选项：查看衣橱 / 离开〕"
-	],
-	"upgrade_uses": 0,
-	"violations": []
+ "aborted": "",
+ "autosold": 0,
+ "battles": [],
+ "climb_stop": "",
+ "debug_floor": 0,
+ "debug_items": {},
+ "defeats": 0,
+ "difficulty_key": "xunchang",
+ "dungeon_defeats": 0,
+ "dungeon_kills": 0,
+ "dungeon_runs": 0,
+ "equip_changes": 0,
+ "equip_passes": 0,
+ "events_tried": 7,
+ "farm_block": {},
+ "ff": {
+  "on": false
+ },
+ "final": {
+  "gold": 0,
+  "map": 132,
+  "party": [
+   18,
+   117,
+   158,
+   26,
+   91
+  ],
+  "screen": "map",
+  "steps": 29
+ },
+ "fixed_random": true,
+ "floor": -1,
+ "floor_log": [],
+ "frames": 1663,
+ "gifted_floors": [],
+ "grind_battles": 0,
+ "growth": {
+  "advance_ranks": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "advances": 0,
+  "bag_uses": 0,
+  "boss_mastery": {},
+  "brand_carved": [
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "brand_carves": 0,
+  "brand_on": true,
+  "brand_pct": [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "brand_realms": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "brand_stands": 0,
+  "fabao": {
+   "cap": 12,
+   "items": [
+    {
+     "actor": 158,
+     "level": 1,
+     "max": 12,
+     "name": "电磁炮"
+    }
+   ]
+  },
+  "fabao_feeds": 0,
+  "formations": 0,
+  "fragment_buys": 0,
+  "fragments": 0,
+  "gold": 0,
+  "greet_failed": [],
+  "greet_paid": [],
+  "guard_shops": 0,
+  "lamps": 0,
+  "lottery_draws": 0,
+  "materials": {
+   "fragments": 0,
+   "gems": 0,
+   "pearls": 0,
+   "race_ranks": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "stones": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "points": 0,
+  "realms": [
+   "炼气一层",
+   "炼气一层",
+   "炼气一层",
+   "炼气一层",
+   "炼气一层"
+  ],
+  "slots": [
+   18,
+   117,
+   158,
+   26,
+   91
+  ],
+  "spend_buys": 0,
+  "spend_uses": 0,
+  "tickets": 0,
+  "zhenqi": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ "growth_log": [],
+ "keys": 147,
+ "levels": [
+  1,
+  1,
+  1,
+  1,
+  1
+ ],
+ "lineup": [
+  18,
+  117,
+  158,
+  26,
+  91
+ ],
+ "lineup_weak": [
+  true,
+  false,
+  false,
+  true,
+  true
+ ],
+ "maps": {
+  "4": 1,
+  "132": 1
+ },
+ "messages": 15,
+ "milestones": {
+  "choice_made": 240,
+  "event_tried": 75,
+  "form_pressed": 2,
+  "in_game": 7,
+  "map_132": 273,
+  "map_4": 7,
+  "new_game_pressed": 1,
+  "overlay_seen": 54,
+  "second_map": 273,
+  "title": 1,
+  "transfer_nothing": 164
+ },
+ "mode": "explore",
+ "msec": 5144,
+ "pass_after": 0,
+ "sample_defeats": 0,
+ "seed": 20261205,
+ "settled": true,
+ "stalemates": 0,
+ "stuck": [],
+ "ticks": 274,
+ "upgrade_uses": 0,
+ "violations": []
 }

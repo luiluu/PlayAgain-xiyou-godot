@@ -1,2805 +1,5865 @@
 {
-	"aborted": "",
-	"autosold": 0,
-	"battles": [
-		{
-			"actions": 129,
-			"assist": false,
-			"auto_clicks": 1,
-			"boss": 0,
-			"boss_left": 0.0,
-			"end": 845,
-			"enemies": 1,
-			"floor": 1,
-			"frame0": 3189,
-			"frames": 775,
-			"gifted": false,
-			"hp": 0.0,
-			"hp0": 2472.0,
-			"map": 5,
-			"result": "胜利",
-			"start": 716,
-			"trace": [
-				[
-					0,
-					1.0,
-					1.0,
-					4,
-					1.0,
-					1
-				],
-				[
-					1,
-					1.0,
-					1.0,
-					4,
-					1.0,
-					1
-				]
-			],
-			"troop": 4,
-			"turn": 1
-		},
-		{
-			"actions": 102,
-			"assist": false,
-			"auto_clicks": 1,
-			"boss": 0,
-			"boss_left": 0.0,
-			"end": 1369,
-			"enemies": 3,
-			"floor": 2,
-			"frame0": 5203,
-			"frames": 613,
-			"gifted": false,
-			"hp": 0.0,
-			"hp0": 14.0,
-			"map": 3,
-			"result": "胜利",
-			"start": 1267,
-			"trace": [
-				[
-					0,
-					1.0,
-					0.99,
-					4,
-					1.0,
-					3
-				],
-				[
-					1,
-					1.0,
-					0.99,
-					4,
-					1.0,
-					3
-				]
-			],
-			"troop": 7,
-			"turn": 1
-		},
-		{
-			"actions": 102,
-			"assist": false,
-			"auto_clicks": 1,
-			"boss": 0,
-			"boss_left": 0.0,
-			"end": 1553,
-			"enemies": 3,
-			"floor": 2,
-			"frame0": 5919,
-			"frames": 613,
-			"gifted": false,
-			"hp": 0.0,
-			"hp0": 12.0,
-			"map": 3,
-			"result": "胜利",
-			"start": 1451,
-			"trace": [
-				[
-					0,
-					1.0,
-					0.99,
-					4,
-					1.0,
-					3
-				],
-				[
-					1,
-					1.0,
-					0.99,
-					4,
-					1.0,
-					3
-				]
-			],
-			"troop": 3,
-			"turn": 1
-		},
-		{
-			"actions": 200,
-			"assist": false,
-			"auto_clicks": 1,
-			"boss": 0,
-			"boss_left": 0.0,
-			"end": 1798,
-			"enemies": 1,
-			"floor": 2,
-			"frame0": 6614,
-			"frames": 1201,
-			"gifted": false,
-			"hp": 0.0,
-			"hp0": 5304.0,
-			"map": 3,
-			"result": "胜利",
-			"start": 1598,
-			"trace": [
-				[
-					0,
-					1.0,
-					0.99,
-					4,
-					1.0,
-					1
-				],
-				[
-					1,
-					1.0,
-					0.99,
-					4,
-					1.0,
-					1
-				],
-				[
-					2,
-					0.6,
-					0.94,
-					4,
-					0.6,
-					1
-				],
-				[
-					3,
-					0.088,
-					0.94,
-					4,
-					0.088,
-					1
-				]
-			],
-			"troop": 5,
-			"turn": 3
-		},
-		{
-			"actions": 326,
-			"assist": false,
-			"auto_clicks": 1,
-			"boss": 0,
-			"boss_left": 0.0,
-			"end": 2683,
-			"enemies": 1,
-			"floor": 3,
-			"frame0": 9393,
-			"frames": 1957,
-			"gifted": false,
-			"hp": 0.0,
-			"hp0": 18000.0,
-			"map": 6,
-			"result": "胜利",
-			"start": 2357,
-			"trace": [
-				[
-					0,
-					1.0,
-					1.0,
-					4,
-					1.0,
-					1
-				],
-				[
-					1,
-					1.0,
-					1.0,
-					4,
-					1.0,
-					1
-				],
-				[
-					2,
-					0.761,
-					0.99,
-					4,
-					0.761,
-					1
-				],
-				[
-					3,
-					0.529,
-					0.99,
-					4,
-					0.529,
-					1
-				],
-				[
-					4,
-					0.331,
-					0.99,
-					4,
-					0.331,
-					1
-				],
-				[
-					5,
-					0.097,
-					0.99,
-					4,
-					0.097,
-					1
-				]
-			],
-			"troop": 8,
-			"turn": 5
-		}
-	],
-	"climb_stop": "时间用完",
-	"debug_floor": 0,
-	"debug_items": {},
-	"defeats": 0,
-	"difficulty_key": "xunchang",
-	"dungeon_defeats": 0,
-	"dungeon_kills": 24,
-	"dungeon_runs": 24,
-	"equip_changes": 43,
-	"equip_passes": 17,
-	"event_visits": {
-		"3:2": 1,
-		"4:22": 2,
-		"4:36": 7,
-		"4:6": 8,
-		"5:2": 1,
-		"6:1": 1
-	},
-	"events_tried": 6,
-	"farm_block": {},
-	"ff": {
-		"dungeon": 24,
-		"early_outs": 0,
-		"forced_resets": 0,
-		"grind": 4,
-		"kings": 12,
-		"mobs": 29,
-		"msec": 11816,
-		"on": true,
-		"prof": [
-			"样本.打 7.1 秒 11 次 每次 642.2 毫秒",
-			"结算.setup 3.1 秒 57 次 每次 54.8 毫秒",
-			"结算.rewards 2.3 秒 57 次 每次 41.0 毫秒",
-			"结算.end_battle 1.3 秒 57 次 每次 23.2 毫秒",
-			"样本.复制存档 1.1 秒 11 次 每次 96.1 毫秒",
-			"结算.grant 0.2 秒 57 次 每次 3.7 毫秒",
-			"结算.挂机after_battle 0.0 秒 57 次 每次 0.0 毫秒",
-			"练级.after_battle_sell 0.0 秒 4 次 每次 0.0 毫秒"
-		],
-		"sample_losses": 0,
-		"samples": 11,
-		"settled": 57
-	},
-	"final": {
-		"gold": 45124,
-		"map": 4,
-		"party": [
-			18,
-			117,
-			158,
-			91,
-			26
-		],
-		"screen": "map",
-		"steps": 286
-	},
-	"fixed_random": true,
-	"floor": 4,
-	"floor_log": [
-		{
-			"brand": [
-				[
-					18,
-					"输出",
-					false,
-					0,
-					0.0
-				],
-				[
-					117,
-					"辅助",
-					false,
-					0,
-					0.0
-				],
-				[
-					158,
-					"输出",
-					false,
-					0,
-					0.0
-				],
-				[
-					26,
-					"输出",
-					false,
-					0,
-					0.0
-				],
-				[
-					91,
-					"输出",
-					false,
-					0,
-					0.0
-				]
-			],
-			"challenges": 1,
-			"defeats": 0,
-			"dungeon_kills": 6,
-			"dungeon_top_tier": 3,
-			"ff_base_dungeon": 6,
-			"ff_base_grind": 4,
-			"floor": 1,
-			"frames": 1429,
-			"grind_battles": 4,
-			"levels": [
-				1,
-				1,
-				1,
-				1,
-				1
-			],
-			"msec": 2139,
-			"tick": 65
-		},
-		{
-			"brand": [
-				[
-					18,
-					"输出",
-					true,
-					0,
-					2.0
-				],
-				[
-					117,
-					"辅助",
-					true,
-					0,
-					2.0
-				],
-				[
-					158,
-					"输出",
-					true,
-					0,
-					2.0
-				],
-				[
-					91,
-					"输出",
-					true,
-					0,
-					2.0
-				],
-				[
-					26,
-					"输出",
-					true,
-					0,
-					1.0
-				]
-			],
-			"challenges": 1,
-			"defeats": 0,
-			"dungeon_kills": 6,
-			"dungeon_top_tier": 3,
-			"ff_base_dungeon": 6,
-			"ff_base_grind": 0,
-			"floor": 2,
-			"frames": 3988,
-			"grind_battles": 0,
-			"levels": [
-				10,
-				10,
-				10,
-				10,
-				10
-			],
-			"msec": 27764,
-			"tick": 853
-		},
-		{
-			"brand": [
-				[
-					18,
-					"输出",
-					true,
-					0,
-					4.0
-				],
-				[
-					117,
-					"辅助",
-					true,
-					0,
-					4.0
-				],
-				[
-					158,
-					"输出",
-					true,
-					0,
-					4.0
-				],
-				[
-					91,
-					"输出",
-					true,
-					0,
-					4.0
-				],
-				[
-					26,
-					"输出",
-					true,
-					0,
-					2.78
-				]
-			],
-			"challenges": 1,
-			"defeats": 0,
-			"dungeon_kills": 6,
-			"dungeon_top_tier": 3,
-			"ff_base_dungeon": 6,
-			"ff_base_grind": 0,
-			"floor": 3,
-			"frames": 7839,
-			"grind_battles": 0,
-			"levels": [
-				10,
-				10,
-				10,
-				10,
-				10
-			],
-			"msec": 65187,
-			"tick": 1806
-		},
-		{
-			"brand": [
-				[
-					18,
-					"输出",
-					true,
-					0,
-					6.0
-				],
-				[
-					117,
-					"辅助",
-					true,
-					0,
-					6.0
-				],
-				[
-					158,
-					"输出",
-					true,
-					0,
-					6.0
-				],
-				[
-					91,
-					"输出",
-					true,
-					0,
-					6.0
-				],
-				[
-					26,
-					"输出",
-					true,
-					0,
-					5.0
-				]
-			],
-			"defeats": 0,
-			"dungeon_kills": 6,
-			"dungeon_top_tier": 3,
-			"ff_base_dungeon": 6,
-			"ff_base_grind": 0,
-			"floor": 4,
-			"frames": 11374,
-			"grind_battles": 0,
-			"levels": [
-				10,
-				10,
-				10,
-				10,
-				10
-			],
-			"msec": 112988,
-			"tick": 2691
-		}
-	],
-	"frames": 12289,
-	"gifted_floors": [],
-	"grind_battles": 4,
-	"growth": {
-		"advance_ranks": [
-			2,
-			0,
-			0,
-			0
-		],
-		"advances": 2,
-		"bag_uses": 1,
-		"boss_mastery": {
-			"21": 3,
-			"422": 3,
-			"424": 3,
-			"431": 3
-		},
-		"brand_carved": [
-			true,
-			true,
-			true,
-			true,
-			true
-		],
-		"brand_carves": 5,
-		"brand_on": true,
-		"brand_pct": [
-			6.0,
-			6.0,
-			6.0,
-			6.0,
-			5.78
-		],
-		"brand_realms": [
-			0,
-			0,
-			0,
-			0,
-			0
-		],
-		"brand_stands": 0,
-		"fabao": {
-			"cap": 21,
-			"items": [
-				{
-					"actor": 158,
-					"level": 18,
-					"max": 21,
-					"name": "电磁炮 (+4)"
-				},
-				{
-					"actor": 91,
-					"level": 3,
-					"max": 21,
-					"name": "戒指朱"
-				}
-			]
-		},
-		"fabao_feeds": 7,
-		"formations": 1,
-		"fragment_buys": 0,
-		"fragments": 21,
-		"gold": 45124,
-		"greet_failed": [],
-		"greet_paid": [],
-		"guard_shops": 0,
-		"lamps": 999,
-		"lottery_draws": 0,
-		"materials": {
-			"fragments": 8,
-			"gems": 0,
-			"pearls": 0,
-			"race_ranks": [
-				1,
-				1,
-				1,
-				1,
-				1
-			],
-			"stones": [
-				0,
-				0,
-				1,
-				0,
-				0,
-				0
-			]
-		},
-		"points": 167,
-		"realms": [
-			"炼气一层",
-			"炼气一层",
-			"炼气一层",
-			"炼气一层",
-			"炼气一层"
-		],
-		"slots": [
-			18,
-			117,
-			158,
-			91,
-			26
-		],
-		"spend_buys": 15,
-		"spend_uses": 8,
-		"tickets": 142,
-		"zhenqi": [
-			0,
-			0,
-			0,
-			0,
-			0
-		]
-	},
-	"growth_log": [
-		{
-			"detail": null,
-			"floor": 1,
-			"tick": 376,
-			"what": "宝珠残片换 神秘珠·尘封×2"
-		},
-		{
-			"detail": null,
-			"floor": 1,
-			"tick": 376,
-			"what": "鉴定 神秘珠·尘封×2：宝珠·春泽·凝砂×1、宝珠·玄甲·凝砂×1"
-		},
-		{
-			"detail": null,
-			"floor": 1,
-			"tick": 376,
-			"what": "给 雪清寒 的 练习剑 镶上 宝珠·春泽·凝砂"
-		},
-		{
-			"detail": null,
-			"floor": 1,
-			"tick": 442,
-			"what": "雪清寒 换上 磨损的铁杖（涨 160%）"
-		},
-		{
-			"detail": null,
-			"floor": 1,
-			"tick": 442,
-			"what": "雪清寒 换上 破旧的皮革盔（涨 116%）"
-		},
-		{
-			"detail": null,
-			"floor": 1,
-			"tick": 442,
-			"what": "雪清寒 换上 破旧的学徒短袖（涨 171%）"
-		},
-		{
-			"detail": null,
-			"floor": 1,
-			"tick": 442,
-			"what": "雪清寒 换上 布袋（涨 34%）"
-		},
-		{
-			"detail": null,
-			"floor": 1,
-			"tick": 442,
-			"what": "雪清寒 换上 破旧的学徒裤（涨 55%）"
-		},
-		{
-			"detail": null,
-			"floor": 1,
-			"tick": 442,
-			"what": "雪清寒 换上 麻革鞋（涨 22%）"
-		},
-		{
-			"detail": null,
-			"floor": 1,
-			"tick": 442,
-			"what": "绯红蔷薇 换上 新式火铳（涨 344%）"
-		},
-		{
-			"detail": null,
-			"floor": 1,
-			"tick": 442,
-			"what": "绯红蔷薇 换上 破旧的皮裤（涨 106%）"
-		},
-		{
-			"detail": null,
-			"floor": 1,
-			"tick": 442,
-			"what": "炮姐 换上 练习刀（涨 52%）"
-		},
-		{
-			"detail": null,
-			"floor": 1,
-			"tick": 442,
-			"what": "炮姐 换上 毛布裤（涨 25%）"
-		},
-		{
-			"detail": {
-				"gold": 0
-			},
-			"floor": 1,
-			"tick": 442,
-			"what": "买 初级副本挑战符文×5"
-		},
-		{
-			"detail": {
-				"gold": 0
-			},
-			"floor": 1,
-			"tick": 442,
-			"what": "买 初级副本挑战符文×5"
-		},
-		{
-			"detail": null,
-			"floor": 1,
-			"tick": 442,
-			"what": "快进基础量：练级 4 场（出战的人都到等级上限），副本首领 6 次（王者 3 次）"
-		},
-		{
-			"detail": null,
-			"floor": 1,
-			"tick": 468,
-			"what": "雪清寒 换上 哥布林短刀（涨 2%）"
-		},
-		{
-			"detail": null,
-			"floor": 1,
-			"tick": 468,
-			"what": "雪清寒 换上 学徒短靴（涨 10%）"
-		},
-		{
-			"detail": null,
-			"floor": 1,
-			"tick": 468,
-			"what": "绯红蔷薇 换上 嘤齿镖（涨 17%）"
-		},
-		{
-			"detail": null,
-			"floor": 1,
-			"tick": 468,
-			"what": "绯红蔷薇 换上 破旧的皮革盔（涨 77%）"
-		},
-		{
-			"detail": null,
-			"floor": 1,
-			"tick": 468,
-			"what": "绯红蔷薇 换上 破旧的学徒短袖（涨 115%）"
-		},
-		{
-			"detail": null,
-			"floor": 1,
-			"tick": 468,
-			"what": "绯红蔷薇 换上 麻革鞋（涨 21%）"
-		},
-		{
-			"detail": null,
-			"floor": 1,
-			"tick": 468,
-			"what": "炮姐 换上 草帽（涨 23%）"
-		},
-		{
-			"detail": null,
-			"floor": 1,
-			"tick": 468,
-			"what": "炮姐 换上 破旧的学徒裤（涨 66%）"
-		},
-		{
-			"detail": null,
-			"floor": 1,
-			"tick": 468,
-			"what": "炮姐 换上 麻革鞋（涨 21%）"
-		},
-		{
-			"detail": null,
-			"floor": 1,
-			"tick": 468,
-			"what": "曼德斯 换上 草帽（涨 28%）"
-		},
-		{
-			"detail": null,
-			"floor": 1,
-			"tick": 468,
-			"what": "曼德斯 换上 新手套装：鞋（涨 17%）"
-		},
-		{
-			"detail": null,
-			"floor": 1,
-			"tick": 468,
-			"what": "一打七 换上 练习剑（涨 60%）"
-		},
-		{
-			"detail": null,
-			"floor": 1,
-			"tick": 468,
-			"what": "强化 庚金→电磁炮 (+1) ×1"
-		},
-		{
-			"detail": null,
-			"floor": 1,
-			"tick": 468,
-			"what": "强化 庚金→电磁炮 (+2) ×1"
-		},
-		{
-			"detail": null,
-			"floor": 1,
-			"tick": 468,
-			"what": "给 雪清寒 的 破旧的学徒短袖 镶上 宝珠·玄甲·凝砂"
-		},
-		{
-			"detail": null,
-			"floor": 1,
-			"tick": 468,
-			"what": "给 炮姐 的法宝 电磁炮 (+2) 喂了 14 件装备：1 级 → 4 级"
-		},
-		{
-			"detail": null,
-			"floor": 1,
-			"tick": 468,
-			"what": "整队：出战栏 [18, 117, 158, 26, 91] → [18, 117, 158, 91, 26]"
-		},
-		{
-			"detail": null,
-			"floor": 1,
-			"tick": 468,
-			"what": "买装备 新手回旋镖（给 91 号，预计涨 102%）花 金币 240"
-		},
-		{
-			"detail": null,
-			"floor": 1,
-			"tick": 593,
-			"what": "一打七 换上 新手回旋镖（涨 102%）"
-		},
-		{
-			"detail": null,
-			"floor": 2,
-			"tick": 880,
-			"what": "雪清寒 换上 白麻护手（涨 32%）"
-		},
-		{
-			"detail": null,
-			"floor": 2,
-			"tick": 880,
-			"what": "炮姐 换上 破旧的学徒短袖（涨 124%）"
-		},
-		{
-			"detail": null,
-			"floor": 2,
-			"tick": 880,
-			"what": "一打七 换上 磨损的练习刀（涨 43%）"
-		},
-		{
-			"detail": null,
-			"floor": 2,
-			"tick": 880,
-			"what": "给 炮姐 的法宝 电磁炮 (+2) 喂了 2 件装备：4 级 → 5 级"
-		},
-		{
-			"detail": null,
-			"floor": 2,
-			"tick": 881,
-			"what": "买书 《暴爽秘籍-》×4 （别的货币）"
-		},
-		{
-			"detail": null,
-			"floor": 2,
-			"tick": 881,
-			"what": "买装备 戒指朱（给 91 号，预计涨 163%）花 金币 1"
-		},
-		{
-			"detail": null,
-			"floor": 2,
-			"tick": 1005,
-			"what": "雪清寒 用 《暴爽秘籍-》×1"
-		},
-		{
-			"detail": null,
-			"floor": 2,
-			"tick": 1006,
-			"what": "绯红蔷薇 用 《暴爽秘籍-》×1"
-		},
-		{
-			"detail": null,
-			"floor": 2,
-			"tick": 1007,
-			"what": "炮姐 用 《暴爽秘籍-》×1"
-		},
-		{
-			"detail": null,
-			"floor": 2,
-			"tick": 1008,
-			"what": "一打七 用 《暴爽秘籍-》×1"
-		},
-		{
-			"detail": {
-				"gold": 0
-			},
-			"floor": 2,
-			"tick": 1080,
-			"what": "买 初级副本挑战符文×5"
-		},
-		{
-			"detail": null,
-			"floor": 2,
-			"tick": 1080,
-			"what": "快进基础量：练级 0 场（出战的人都到等级上限），副本首领 6 次（王者 3 次）"
-		},
-		{
-			"detail": null,
-			"floor": 2,
-			"tick": 1106,
-			"what": "雪清寒 换上 山鬼（涨 139%）"
-		},
-		{
-			"detail": null,
-			"floor": 2,
-			"tick": 1106,
-			"what": "绯红蔷薇 换上 白麻护手（涨 31%）"
-		},
-		{
-			"detail": null,
-			"floor": 2,
-			"tick": 1106,
-			"what": "绯红蔷薇 换上 布袋（涨 25%）"
-		},
-		{
-			"detail": null,
-			"floor": 2,
-			"tick": 1106,
-			"what": "一打七 换上 磨损的剃头刀（涨 5%）"
-		},
-		{
-			"detail": null,
-			"floor": 2,
-			"tick": 1106,
-			"what": "一打七 换上 破旧的学徒短袖（涨 202%）"
-		},
-		{
-			"detail": null,
-			"floor": 2,
-			"tick": 1106,
-			"what": "一打七 换上 破旧的学徒裤（涨 64%）"
-		},
-		{
-			"detail": null,
-			"floor": 2,
-			"tick": 1106,
-			"what": "一打七 换上 麻革鞋（涨 18%）"
-		},
-		{
-			"detail": null,
-			"floor": 2,
-			"tick": 1106,
-			"what": "曼德斯 换上 新手套装：衣（涨 91%）"
-		},
-		{
-			"detail": null,
-			"floor": 2,
-			"tick": 1106,
-			"what": "强化 庚金→电磁炮 (+3) ×1"
-		},
-		{
-			"detail": null,
-			"floor": 2,
-			"tick": 1106,
-			"what": "强化 庚金→电磁炮 (+4) ×1"
-		},
-		{
-			"detail": null,
-			"floor": 2,
-			"tick": 1106,
-			"what": "给 炮姐 的法宝 电磁炮 (+4) 喂了 6 件装备：5 级 → 7 级"
-		},
-		{
-			"detail": null,
-			"floor": 3,
-			"tick": 1968,
-			"what": "雪清寒 换上 学徒帽（涨 25%）"
-		},
-		{
-			"detail": null,
-			"floor": 3,
-			"tick": 1968,
-			"what": "一打七 换上 练习刀（涨 36%）"
-		},
-		{
-			"detail": null,
-			"floor": 3,
-			"tick": 1968,
-			"what": "曼德斯 换上 破旧的学徒裤（涨 93%）"
-		},
-		{
-			"detail": null,
-			"floor": 3,
-			"tick": 1968,
-			"what": "曼德斯 换上 麻革鞋（涨 8%）"
-		},
-		{
-			"detail": null,
-			"floor": 3,
-			"tick": 1968,
-			"what": "给 炮姐 的法宝 电磁炮 (+4) 喂了 5 件装备：7 级 → 8 级"
-		},
-		{
-			"detail": null,
-			"floor": 3,
-			"tick": 1968,
-			"what": "雪清寒 进阶到第 1 阶"
-		},
-		{
-			"detail": {
-				"gold": 0
-			},
-			"floor": 3,
-			"tick": 2052,
-			"what": "买 初级副本挑战符文×5"
-		},
-		{
-			"detail": null,
-			"floor": 3,
-			"tick": 2052,
-			"what": "快进基础量：练级 0 场（出战的人都到等级上限），副本首领 6 次（王者 3 次）"
-		},
-		{
-			"detail": null,
-			"floor": 3,
-			"tick": 2078,
-			"what": "雪清寒 换上 皮甲（涨 19%）"
-		},
-		{
-			"detail": null,
-			"floor": 3,
-			"tick": 2078,
-			"what": "雪清寒 换上 锈色手套（涨 38%）"
-		},
-		{
-			"detail": null,
-			"floor": 3,
-			"tick": 2078,
-			"what": "雪清寒 换上 布腰带（涨 18%）"
-		},
-		{
-			"detail": null,
-			"floor": 3,
-			"tick": 2078,
-			"what": "雪清寒 换上 皮裤（涨 13%）"
-		},
-		{
-			"detail": null,
-			"floor": 3,
-			"tick": 2078,
-			"what": "绯红蔷薇 换上 皮革护手（涨 20%）"
-		},
-		{
-			"detail": null,
-			"floor": 3,
-			"tick": 2078,
-			"what": "炮姐 换上 剃须刀（涨 3%）"
-		},
-		{
-			"detail": null,
-			"floor": 3,
-			"tick": 2078,
-			"what": "炮姐 换上 破旧的学徒帽（涨 34%）"
-		},
-		{
-			"detail": null,
-			"floor": 3,
-			"tick": 2078,
-			"what": "炮姐 换上 白麻护手（涨 25%）"
-		},
-		{
-			"detail": null,
-			"floor": 3,
-			"tick": 2078,
-			"what": "炮姐 换上 布袋（涨 23%）"
-		},
-		{
-			"detail": null,
-			"floor": 3,
-			"tick": 2078,
-			"what": "一打七 换上 破旧的学徒帽（涨 51%）"
-		},
-		{
-			"detail": null,
-			"floor": 3,
-			"tick": 2078,
-			"what": "一打七 换上 白麻护手（涨 31%）"
-		},
-		{
-			"detail": null,
-			"floor": 3,
-			"tick": 2078,
-			"what": "曼德斯 换上 破旧的皮革盔（涨 47%）"
-		},
-		{
-			"detail": null,
-			"floor": 3,
-			"tick": 2078,
-			"what": "曼德斯 换上 破旧的学徒短袖（涨 72%）"
-		},
-		{
-			"detail": null,
-			"floor": 3,
-			"tick": 2078,
-			"what": "曼德斯 换上 白麻护手（涨 44%）"
-		},
-		{
-			"detail": null,
-			"floor": 3,
-			"tick": 2078,
-			"what": "给 炮姐 的法宝 电磁炮 (+4) 喂了 46 件装备：9 级 → 18 级（到当层上限）"
-		},
-		{
-			"detail": null,
-			"floor": 3,
-			"tick": 2078,
-			"what": "给 一打七 的法宝 戒指朱 喂了 5 件装备：1 级 → 3 级"
-		},
-		{
-			"detail": null,
-			"floor": 3,
-			"tick": 2078,
-			"what": "雪清寒 进阶到第 2 阶"
-		},
-		{
-			"detail": null,
-			"floor": 3,
-			"tick": 2078,
-			"what": "炮姐 用 被动书:秘境抽奖·全属性·Lv1×1"
-		},
-		{
-			"detail": null,
-			"floor": 3,
-			"tick": 2202,
-			"what": "买书 技能书:闪电杀×2 花 金币 40000"
-		},
-		{
-			"detail": null,
-			"floor": 3,
-			"tick": 2202,
-			"what": "买书 技能书:袭杀×1 花 金币 20000"
-		},
-		{
-			"detail": null,
-			"floor": 3,
-			"tick": 2202,
-			"what": "买书 技能书:斩杀×1 花 金币 20000"
-		},
-		{
-			"detail": null,
-			"floor": 3,
-			"tick": 2203,
-			"what": "雪清寒 用 技能书:闪电杀×1"
-		},
-		{
-			"detail": null,
-			"floor": 3,
-			"tick": 2204,
-			"what": "炮姐 用 技能书:闪电杀×1"
-		},
-		{
-			"detail": null,
-			"floor": 3,
-			"tick": 2205,
-			"what": "炮姐 用 技能书:袭杀×1"
-		},
-		{
-			"detail": null,
-			"floor": 3,
-			"tick": 2206,
-			"what": "一打七 用 技能书:斩杀×1"
-		},
-		{
-			"detail": null,
-			"floor": 4,
-			"tick": 2724,
-			"what": "曼德斯 换上 水果刀（涨 87%）"
-		},
-		{
-			"detail": null,
-			"floor": 4,
-			"tick": 2724,
-			"what": "给 炮姐 的法宝 电磁炮 (+4) 喂了 3 件装备：18 级 → 18 级"
-		},
-		{
-			"detail": null,
-			"floor": 4,
-			"tick": 2724,
-			"what": "买强化石 劣质磨刀石×5 花 金币 5000"
-		},
-		{
-			"detail": null,
-			"floor": 4,
-			"tick": 2725,
-			"what": "强化 劣质磨刀石→山鬼 (+1) ×1"
-		},
-		{
-			"detail": null,
-			"floor": 4,
-			"tick": 2725,
-			"what": "强化 劣质磨刀石→山鬼 (+2) ×1"
-		},
-		{
-			"detail": null,
-			"floor": 4,
-			"tick": 2725,
-			"what": "强化 劣质磨刀石→山鬼 (+3) ×1"
-		},
-		{
-			"detail": null,
-			"floor": 4,
-			"tick": 2725,
-			"what": "强化 劣质磨刀石→山鬼 (+4) ×1"
-		},
-		{
-			"detail": null,
-			"floor": 4,
-			"tick": 2725,
-			"what": "强化 劣质磨刀石→山鬼 (+5) ×1"
-		},
-		{
-			"detail": {
-				"gold": 0
-			},
-			"floor": 4,
-			"tick": 2820,
-			"what": "买 初级副本挑战符文×5"
-		},
-		{
-			"detail": null,
-			"floor": 4,
-			"tick": 2820,
-			"what": "快进基础量：练级 0 场（出战的人都到等级上限），副本首领 6 次（王者 3 次）"
-		}
-	],
-	"keys": 752,
-	"levels": [
-		10,
-		10,
-		10,
-		10,
-		10
-	],
-	"lineup": [
-		18,
-		117,
-		158,
-		26,
-		91
-	],
-	"lineup_weak": [
-		true,
-		false,
-		false,
-		true,
-		true
-	],
-	"maps": {
-		"3": 2,
-		"4": 8,
-		"5": 2,
-		"6": 2,
-		"7": 1
-	},
-	"messages": 69,
-	"milestones": {
-		"bag_used": 2078,
-		"battle_finished": 845,
-		"battle_started": 716,
-		"battle_won": 845,
-		"brand_carve": 279,
-		"choice_made": 238,
-		"equipped": 468,
-		"event_tried": 168,
-		"exchange_direct": 375,
-		"ff_done": 442,
-		"floor_1_cleared": 853,
-		"floor_2_cleared": 1806,
-		"floor_3_cleared": 2691,
-		"form_pressed": 2,
-		"formation_changed": 468,
-		"growth_done": 376,
-		"guardian_challenged": 701,
-		"in_game": 7,
-		"item_used": 1005,
-		"map_3": 1078,
-		"map_4": 7,
-		"map_5": 441,
-		"map_6": 2035,
-		"map_7": 2818,
-		"new_game_pressed": 1,
-		"overlay_seen": 55,
-		"saved": 376,
-		"second_map": 441,
-		"shop_bought": 468,
-		"title": 1
-	},
-	"mode": "climb",
-	"msec": 124887,
-	"pass_after": 0,
-	"sample_defeats": 0,
-	"seed": 20261205,
-	"settled": true,
-	"stalemates": 0,
-	"stuck": [],
-	"ticks": 2882,
-	"timeline": [
-		{
-			"frame": 0,
-			"screen": "none",
-			"tick": 0
-		},
-		{
-			"frame": 1,
-			"screen": "title",
-			"tick": 1
-		},
-		{
-			"frame": 8,
-			"screen": "form",
-			"tick": 2
-		},
-		{
-			"at": [
-				14,
-				23
-			],
-			"frame": 1219,
-			"map": 4,
-			"screen": "map_busy",
-			"tick": 7
-		},
-		{
-			"at": [
-				14,
-				23
-			],
-			"frame": 1306,
-			"map": 4,
-			"screen": "message",
-			"tick": 28
-		},
-		{
-			"at": [
-				14,
-				23
-			],
-			"frame": 1393,
-			"map": 4,
-			"screen": "overlay",
-			"tick": 55
-		},
-		{
-			"at": [
-				14,
-				23
-			],
-			"frame": 1405,
-			"map": 4,
-			"screen": "message",
-			"tick": 57
-		},
-		{
-			"at": [
-				14,
-				23
-			],
-			"frame": 1429,
-			"map": 4,
-			"screen": "map",
-			"tick": 65
-		},
-		{
-			"at": [
-				12,
-				19
-			],
-			"frame": 1457,
-			"map": 4,
-			"screen": "message",
-			"tick": 87
-		},
-		{
-			"at": [
-				12,
-				19
-			],
-			"frame": 1520,
-			"map": 4,
-			"screen": "map",
-			"tick": 108
-		},
-		{
-			"at": [
-				14,
-				6
-			],
-			"frame": 1601,
-			"map": 4,
-			"screen": "overlay",
-			"tick": 169
-		},
-		{
-			"at": [
-				14,
-				6
-			],
-			"frame": 1613,
-			"map": 4,
-			"screen": "map",
-			"tick": 171
-		},
-		{
-			"at": [
-				14,
-				6
-			],
-			"frame": 1622,
-			"map": 4,
-			"screen": "overlay",
-			"tick": 172
-		},
-		{
-			"at": [
-				14,
-				6
-			],
-			"frame": 1670,
-			"map": 4,
-			"screen": "map",
-			"tick": 180
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 1748,
-			"map": 4,
-			"screen": "message",
-			"tick": 229
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 1754,
-			"map": 4,
-			"screen": "choice",
-			"tick": 231
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 1775,
-			"map": 4,
-			"screen": "message",
-			"tick": 240
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 1793,
-			"map": 4,
-			"screen": "map_busy",
-			"tick": 246
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 1841,
-			"map": 4,
-			"screen": "message",
-			"tick": 258
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 1865,
-			"map": 4,
-			"screen": "map",
-			"tick": 266
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 1869,
-			"map": 4,
-			"screen": "message",
-			"tick": 267
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 1884,
-			"map": 4,
-			"screen": "choice",
-			"tick": 272
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 1898,
-			"map": 4,
-			"screen": "message",
-			"tick": 280
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 1916,
-			"map": 4,
-			"screen": "choice",
-			"tick": 286
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 1930,
-			"map": 4,
-			"screen": "map",
-			"tick": 293
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 1934,
-			"map": 4,
-			"screen": "message",
-			"tick": 294
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 1946,
-			"map": 4,
-			"screen": "choice",
-			"tick": 298
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 1966,
-			"map": 4,
-			"screen": "message",
-			"tick": 308
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 1984,
-			"map": 4,
-			"screen": "choice",
-			"tick": 314
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 1997,
-			"map": 4,
-			"screen": "map",
-			"tick": 321
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 2001,
-			"map": 4,
-			"screen": "message",
-			"tick": 322
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 2016,
-			"map": 4,
-			"screen": "choice",
-			"tick": 326
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 2040,
-			"map": 4,
-			"screen": "message",
-			"tick": 335
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 2058,
-			"map": 4,
-			"screen": "choice",
-			"tick": 341
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 2072,
-			"map": 4,
-			"screen": "map",
-			"tick": 348
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 2076,
-			"map": 4,
-			"screen": "message",
-			"tick": 349
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 2088,
-			"map": 4,
-			"screen": "choice",
-			"tick": 353
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 2116,
-			"map": 4,
-			"screen": "message",
-			"tick": 362
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 2131,
-			"map": 4,
-			"screen": "choice",
-			"tick": 367
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 2145,
-			"map": 4,
-			"screen": "map",
-			"tick": 374
-		},
-		{
-			"at": [
-				14,
-				5
-			],
-			"frame": 2230,
-			"map": 4,
-			"screen": "message",
-			"tick": 430
-		},
-		{
-			"at": [
-				14,
-				5
-			],
-			"frame": 2236,
-			"map": 4,
-			"screen": "choice",
-			"tick": 432
-		},
-		{
-			"at": [
-				14,
-				5
-			],
-			"frame": 2246,
-			"map": 4,
-			"screen": "map_busy",
-			"tick": 440
-		},
-		{
-			"at": [
-				11,
-				14
-			],
-			"frame": 2254,
-			"map": 5,
-			"screen": "map",
-			"tick": 442
-		},
-		{
-			"at": [
-				11,
-				14
-			],
-			"frame": 2624,
-			"map": 5,
-			"screen": "map_busy",
-			"tick": 443
-		},
-		{
-			"at": [
-				14,
-				21
-			],
-			"frame": 2723,
-			"map": 4,
-			"screen": "map",
-			"tick": 468
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 2831,
-			"map": 4,
-			"screen": "message",
-			"tick": 546
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 2837,
-			"map": 4,
-			"screen": "choice",
-			"tick": 548
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 2855,
-			"map": 4,
-			"screen": "map_busy",
-			"tick": 557
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 2903,
-			"map": 4,
-			"screen": "map",
-			"tick": 569
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 2907,
-			"map": 4,
-			"screen": "message",
-			"tick": 570
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 2913,
-			"map": 4,
-			"screen": "choice",
-			"tick": 572
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 2941,
-			"map": 4,
-			"screen": "message",
-			"tick": 581
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 2956,
-			"map": 4,
-			"screen": "choice",
-			"tick": 586
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 2970,
-			"map": 4,
-			"screen": "map",
-			"tick": 593
-		},
-		{
-			"at": [
-				14,
-				5
-			],
-			"frame": 3059,
-			"map": 4,
-			"screen": "message",
-			"tick": 647
-		},
-		{
-			"at": [
-				14,
-				5
-			],
-			"frame": 3068,
-			"map": 4,
-			"screen": "choice",
-			"tick": 650
-		},
-		{
-			"at": [
-				14,
-				5
-			],
-			"frame": 3078,
-			"map": 4,
-			"screen": "map_busy",
-			"tick": 658
-		},
-		{
-			"at": [
-				11,
-				14
-			],
-			"frame": 3090,
-			"map": 5,
-			"screen": "map",
-			"tick": 661
-		},
-		{
-			"at": [
-				7,
-				8
-			],
-			"frame": 3157,
-			"map": 5,
-			"screen": "message",
-			"tick": 702
-		},
-		{
-			"at": [
-				7,
-				8
-			],
-			"frame": 3166,
-			"map": 5,
-			"screen": "choice",
-			"tick": 705
-		},
-		{
-			"at": [
-				7,
-				8
-			],
-			"frame": 3174,
-			"map": 5,
-			"screen": "message",
-			"tick": 711
-		},
-		{
-			"at": [
-				7,
-				8
-			],
-			"frame": 3189,
-			"map": 5,
-			"screen": "battle",
-			"tick": 716
-		},
-		{
-			"at": [
-				7,
-				8
-			],
-			"frame": 3964,
-			"map": 5,
-			"screen": "message",
-			"tick": 845
-		},
-		{
-			"at": [
-				7,
-				8
-			],
-			"frame": 3988,
-			"map": 5,
-			"screen": "map",
-			"tick": 853
-		},
-		{
-			"at": [
-				7,
-				8
-			],
-			"frame": 3998,
-			"map": 5,
-			"screen": "map_busy",
-			"tick": 854
-		},
-		{
-			"at": [
-				14,
-				21
-			],
-			"frame": 4101,
-			"map": 4,
-			"screen": "map",
-			"tick": 880
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 4214,
-			"map": 4,
-			"screen": "message",
-			"tick": 959
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 4223,
-			"map": 4,
-			"screen": "choice",
-			"tick": 962
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 4239,
-			"map": 4,
-			"screen": "map",
-			"tick": 968
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 4245,
-			"map": 4,
-			"screen": "message",
-			"tick": 969
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 4257,
-			"map": 4,
-			"screen": "choice",
-			"tick": 973
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 4278,
-			"map": 4,
-			"screen": "message",
-			"tick": 980
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 4296,
-			"map": 4,
-			"screen": "map_busy",
-			"tick": 986
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 4340,
-			"map": 4,
-			"screen": "message",
-			"tick": 997
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 4364,
-			"map": 4,
-			"screen": "map",
-			"tick": 1005
-		},
-		{
-			"at": [
-				14,
-				5
-			],
-			"frame": 4469,
-			"map": 4,
-			"screen": "message",
-			"tick": 1067
-		},
-		{
-			"at": [
-				14,
-				5
-			],
-			"frame": 4478,
-			"map": 4,
-			"screen": "choice",
-			"tick": 1070
-		},
-		{
-			"at": [
-				14,
-				5
-			],
-			"frame": 4487,
-			"map": 4,
-			"screen": "map_busy",
-			"tick": 1077
-		},
-		{
-			"at": [
-				34,
-				30
-			],
-			"frame": 4499,
-			"map": 3,
-			"screen": "map",
-			"tick": 1080
-		},
-		{
-			"at": [
-				34,
-				30
-			],
-			"frame": 4874,
-			"map": 3,
-			"screen": "map_busy",
-			"tick": 1081
-		},
-		{
-			"at": [
-				14,
-				21
-			],
-			"frame": 4973,
-			"map": 4,
-			"screen": "map",
-			"tick": 1106
-		},
-		{
-			"at": [
-				14,
-				5
-			],
-			"frame": 5093,
-			"map": 4,
-			"screen": "message",
-			"tick": 1189
-		},
-		{
-			"at": [
-				14,
-				5
-			],
-			"frame": 5099,
-			"map": 4,
-			"screen": "choice",
-			"tick": 1191
-		},
-		{
-			"at": [
-				14,
-				5
-			],
-			"frame": 5109,
-			"map": 4,
-			"screen": "map_busy",
-			"tick": 1199
-		},
-		{
-			"at": [
-				34,
-				30
-			],
-			"frame": 5121,
-			"map": 3,
-			"screen": "map",
-			"tick": 1202
-		},
-		{
-			"at": [
-				24,
-				23
-			],
-			"frame": 5203,
-			"map": 3,
-			"screen": "battle",
-			"tick": 1267
-		},
-		{
-			"at": [
-				24,
-				23
-			],
-			"frame": 5816,
-			"map": 3,
-			"screen": "map",
-			"tick": 1369
-		},
-		{
-			"at": [
-				20,
-				10
-			],
-			"frame": 5919,
-			"map": 3,
-			"screen": "battle",
-			"tick": 1451
-		},
-		{
-			"at": [
-				20,
-				10
-			],
-			"frame": 6532,
-			"map": 3,
-			"screen": "map",
-			"tick": 1553
-		},
-		{
-			"at": [
-				20,
-				3
-			],
-			"frame": 6584,
-			"map": 3,
-			"screen": "message",
-			"tick": 1584
-		},
-		{
-			"at": [
-				20,
-				3
-			],
-			"frame": 6590,
-			"map": 3,
-			"screen": "choice",
-			"tick": 1586
-		},
-		{
-			"at": [
-				20,
-				3
-			],
-			"frame": 6599,
-			"map": 3,
-			"screen": "message",
-			"tick": 1593
-		},
-		{
-			"at": [
-				20,
-				3
-			],
-			"frame": 6614,
-			"map": 3,
-			"screen": "battle",
-			"tick": 1598
-		},
-		{
-			"at": [
-				20,
-				3
-			],
-			"frame": 7815,
-			"map": 3,
-			"screen": "message",
-			"tick": 1798
-		},
-		{
-			"at": [
-				20,
-				3
-			],
-			"frame": 7839,
-			"map": 3,
-			"screen": "map",
-			"tick": 1806
-		},
-		{
-			"at": [
-				20,
-				3
-			],
-			"frame": 7849,
-			"map": 3,
-			"screen": "map_busy",
-			"tick": 1807
-		},
-		{
-			"at": [
-				14,
-				21
-			],
-			"frame": 7976,
-			"map": 4,
-			"screen": "map",
-			"tick": 1839
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 8082,
-			"map": 4,
-			"screen": "message",
-			"tick": 1916
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 8088,
-			"map": 4,
-			"screen": "choice",
-			"tick": 1918
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 8112,
-			"map": 4,
-			"screen": "map",
-			"tick": 1926
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 8118,
-			"map": 4,
-			"screen": "message",
-			"tick": 1927
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 8130,
-			"map": 4,
-			"screen": "choice",
-			"tick": 1931
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 8152,
-			"map": 4,
-			"screen": "message",
-			"tick": 1940
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 8170,
-			"map": 4,
-			"screen": "map_busy",
-			"tick": 1946
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 8222,
-			"map": 4,
-			"screen": "message",
-			"tick": 1959
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 8249,
-			"map": 4,
-			"screen": "map",
-			"tick": 1968
-		},
-		{
-			"at": [
-				14,
-				5
-			],
-			"frame": 8336,
-			"map": 4,
-			"screen": "message",
-			"tick": 2024
-		},
-		{
-			"at": [
-				14,
-				5
-			],
-			"frame": 8342,
-			"map": 4,
-			"screen": "choice",
-			"tick": 2026
-		},
-		{
-			"at": [
-				14,
-				5
-			],
-			"frame": 8352,
-			"map": 4,
-			"screen": "map_busy",
-			"tick": 2034
-		},
-		{
-			"at": [
-				21,
-				20
-			],
-			"frame": 8364,
-			"map": 6,
-			"screen": "message",
-			"tick": 2037
-		},
-		{
-			"at": [
-				21,
-				20
-			],
-			"frame": 8409,
-			"map": 6,
-			"screen": "map",
-			"tick": 2052
-		},
-		{
-			"at": [
-				21,
-				20
-			],
-			"frame": 8786,
-			"map": 6,
-			"screen": "map_busy",
-			"tick": 2053
-		},
-		{
-			"at": [
-				14,
-				21
-			],
-			"frame": 8885,
-			"map": 4,
-			"screen": "map",
-			"tick": 2078
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 8998,
-			"map": 4,
-			"screen": "message",
-			"tick": 2156
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 9007,
-			"map": 4,
-			"screen": "choice",
-			"tick": 2159
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 9019,
-			"map": 4,
-			"screen": "message",
-			"tick": 2165
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 9037,
-			"map": 4,
-			"screen": "map",
-			"tick": 2171
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 9043,
-			"map": 4,
-			"screen": "message",
-			"tick": 2172
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 9055,
-			"map": 4,
-			"screen": "choice",
-			"tick": 2176
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 9076,
-			"map": 4,
-			"screen": "message",
-			"tick": 2184
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 9094,
-			"map": 4,
-			"screen": "map_busy",
-			"tick": 2190
-		},
-		{
-			"at": [
-				7,
-				9
-			],
-			"frame": 9142,
-			"map": 4,
-			"screen": "map",
-			"tick": 2202
-		},
-		{
-			"at": [
-				14,
-				5
-			],
-			"frame": 9235,
-			"map": 4,
-			"screen": "message",
-			"tick": 2261
-		},
-		{
-			"at": [
-				14,
-				5
-			],
-			"frame": 9241,
-			"map": 4,
-			"screen": "choice",
-			"tick": 2263
-		},
-		{
-			"at": [
-				14,
-				5
-			],
-			"frame": 9250,
-			"map": 4,
-			"screen": "map_busy",
-			"tick": 2270
-		},
-		{
-			"at": [
-				21,
-				20
-			],
-			"frame": 9258,
-			"map": 6,
-			"screen": "map",
-			"tick": 2272
-		},
-		{
-			"at": [
-				14,
-				10
-			],
-			"frame": 9359,
-			"map": 6,
-			"screen": "message",
-			"tick": 2341
-		},
-		{
-			"at": [
-				14,
-				10
-			],
-			"frame": 9365,
-			"map": 6,
-			"screen": "choice",
-			"tick": 2343
-		},
-		{
-			"at": [
-				14,
-				10
-			],
-			"frame": 9375,
-			"map": 6,
-			"screen": "message",
-			"tick": 2351
-		},
-		{
-			"at": [
-				14,
-				10
-			],
-			"frame": 9393,
-			"map": 6,
-			"screen": "battle",
-			"tick": 2357
-		},
-		{
-			"at": [
-				14,
-				10
-			],
-			"frame": 11350,
-			"map": 6,
-			"screen": "message",
-			"tick": 2683
-		},
-		{
-			"at": [
-				14,
-				10
-			],
-			"frame": 11374,
-			"map": 6,
-			"screen": "map",
-			"tick": 2691
-		},
-		{
-			"at": [
-				14,
-				10
-			],
-			"frame": 11386,
-			"map": 6,
-			"screen": "map_busy",
-			"tick": 2692
-		},
-		{
-			"at": [
-				14,
-				21
-			],
-			"frame": 11513,
-			"map": 4,
-			"screen": "map",
-			"tick": 2724
-		},
-		{
-			"at": [
-				14,
-				5
-			],
-			"frame": 11633,
-			"map": 4,
-			"screen": "message",
-			"tick": 2808
-		},
-		{
-			"at": [
-				14,
-				5
-			],
-			"frame": 11639,
-			"map": 4,
-			"screen": "choice",
-			"tick": 2810
-		},
-		{
-			"at": [
-				14,
-				5
-			],
-			"frame": 11648,
-			"map": 4,
-			"screen": "map_busy",
-			"tick": 2817
-		},
-		{
-			"at": [
-				17,
-				20
-			],
-			"frame": 11660,
-			"map": 7,
-			"screen": "map",
-			"tick": 2820
-		},
-		{
-			"at": [
-				17,
-				20
-			],
-			"frame": 12035,
-			"map": 7,
-			"screen": "map_busy",
-			"tick": 2821
-		},
-		{
-			"at": [
-				14,
-				21
-			],
-			"frame": 12289,
-			"map": 4,
-			"screen": "map",
-			"tick": 2882
-		}
-	],
-	"transcript": [
-		"<小小鱼>先收好这两样：一个是去副本协会的传送阵控制器，一个是牛马关的指路灯。塔里的事，多问问身边的人。",
-		"<小小鱼>抽奖学来的被动，每个人能学几个是有上限的。往上走的路上，这条规矩我找机会替你松一松。",
-		"<小小鱼>你终于来了。这里是方桌大厅，往后每一次出发，都从这里开始。",
-		"<小小鱼>在出发之前……该怎么称呼你？",
-		"<小小鱼>记住了。去吧，塔就在前面。",
-		"<WordWrap>高塔 1～6 层　守层者每层只能打一次，每通关 5 层高塔可抽取一位新伙伴。副本首领可反复刷，胜利给肝帝积分抽奖券（方桌大厅抽奖），并有 1",
-		"<WordWrap>可反复刷的副本首领：1层 方间林地→嘤嘤怪的巢穴、2层 溪流森林→土地庙内、3层 训练场→伐木者小屋、4层 远古海滩→洞窟深处 等 6 处。",
-		"<WordWrap>流派书：4层 远古海滩→洞窟深处的「双刀」帕奇掉星爆气流斩；被动书：8层守层者送封弊者，13层不朽存在概率掉阐释者，18层守层者送流光闪。",
-		"<阿卡拉>要买东西，还是要歇一歇？ 〔选项：买东西／治疗 / 限时免费治疗 / 离开〕",
-		"<阿卡拉>新增了快捷键'R'、快捷键'T'可以帮助你快速的回血、回蓝、隐身！ 〔选项：购买道具 / 购买技能书 / 治愈我 / 离开〕",
-		"<阿卡拉>我可以免费为你提供50次治愈，之后，我便不再提供这个服务。",
-		"<阿卡拉>已经为你完成治愈，你的所有状态已经恢复！",
-		"烙印 烙印随首领战加深；每次到达极限，打赢心魔才能继续加深。 未刻印的烙印最多加深至「铸骨」（40%），刻印后才能继续加深。 〔选项：雪清寒 烙印 0% / 绯红蔷薇 烙印 0% / 炮姐 烙印 0% / 曼德斯 烙印 0% / 下一页（2/2） / 神兵试炼（指定本命兵武器） / 离开〕",
-		"雪清寒：烙印「守一」（未刻印） □□|□□□□□□×××××××××××× 烙印 0% 天启注视　伤害压制 50% 〔选项：进行刻印 / 返回 / 离开〕",
-		"雪清寒 刻印 一旦刻印，烙印只涨不降，没有回头路。 刻印后，每首通一位守层者都会加深烙印；不刻印则只在首领战挨打时记下烙印，上限 40%。 〔选项：刻印 / 再想想〕",
-		"雪清寒 刻下了烙印。",
-		"雪清寒：烙印「守一」 □□|□□□□□□□□□□□□□□□□□□ 烙印 0% 天启注视　伤害压制 50% 〔选项：返回 / 离开〕",
-		"烙印 烙印随首领战加深；每次到达极限，打赢心魔才能继续加深。 未刻印的烙印最多加深至「铸骨」（40%），刻印后才能继续加深。 〔选项：雪清寒 烙印 0% / 绯红蔷薇 烙印 0% / 炮姐 烙印 0% / 曼德斯 烙印 0% / 下一页（2/2） / 神兵试炼（指定本命兵武器） / 离开〕",
-		"绯红蔷薇：烙印「守一」（未刻印） □□|□□□□□□×××××××××××× 烙印 0% 天启注视　伤害压制 50% 〔选项：进行刻印 / 返回 / 离开〕",
-		"绯红蔷薇 刻印 一旦刻印，烙印只涨不降，没有回头路。 刻印后，每首通一位守层者都会加深烙印；不刻印则只在首领战挨打时记下烙印，上限 40%。 〔选项：刻印 / 再想想〕",
-		"绯红蔷薇 刻下了烙印。",
-		"绯红蔷薇：烙印「守一」 □□|□□□□□□□□□□□□□□□□□□ 烙印 0% 天启注视　伤害压制 50% 〔选项：返回 / 离开〕",
-		"烙印 烙印随首领战加深；每次到达极限，打赢心魔才能继续加深。 未刻印的烙印最多加深至「铸骨」（40%），刻印后才能继续加深。 〔选项：雪清寒 烙印 0% / 绯红蔷薇 烙印 0% / 炮姐 烙印 0% / 曼德斯 烙印 0% / 下一页（2/2） / 神兵试炼（指定本命兵武器） / 离开〕",
-		"炮姐：烙印「守一」（未刻印） □□|□□□□□□×××××××××××× 烙印 0% 天启注视　伤害压制 50% 〔选项：进行刻印 / 返回 / 离开〕",
-		"炮姐 刻印 一旦刻印，烙印只涨不降，没有回头路。 刻印后，每首通一位守层者都会加深烙印；不刻印则只在首领战挨打时记下烙印，上限 40%。 〔选项：刻印 / 再想想〕",
-		"炮姐 刻下了烙印。",
-		"炮姐：烙印「守一」 □□|□□□□□□□□□□□□□□□□□□ 烙印 0% 天启注视　伤害压制 50% 〔选项：返回 / 离开〕",
-		"烙印 烙印随首领战加深；每次到达极限，打赢心魔才能继续加深。 未刻印的烙印最多加深至「铸骨」（40%），刻印后才能继续加深。 〔选项：雪清寒 烙印 0% / 绯红蔷薇 烙印 0% / 炮姐 烙印 0% / 曼德斯 烙印 0% / 下一页（2/2） / 神兵试炼（指定本命兵武器） / 离开〕",
-		"曼德斯：烙印「守一」（未刻印） □□|□□□□□□×××××××××××× 烙印 0% 天启注视　伤害压制 50% 〔选项：进行刻印 / 返回 / 离开〕",
-		"曼德斯 刻印 一旦刻印，烙印只涨不降，没有回头路。 刻印后，每首通一位守层者都会加深烙印；不刻印则只在首领战挨打时记下烙印，上限 40%。 〔选项：刻印 / 再想想〕",
-		"曼德斯 刻下了烙印。",
-		"曼德斯：烙印「守一」 □□|□□□□□□□□□□□□□□□□□□ 烙印 0% 天启注视　伤害压制 50% 〔选项：返回 / 离开〕",
-		"是否前往神魔之塔，当前层数:1 〔选项：进入该层 / 离开〕",
-		"<阿卡拉>要买东西，还是要歇一歇？ 〔选项：买东西／治疗 / 限时免费治疗 / 离开〕",
-		"<阿卡拉>我可以免费帮你治愈所有状态，每次施法后需要歇一阵子才能再用。 〔选项：治愈 / 离开〕",
-		"烙印 烙印随首领战加深；每次到达极限，打赢心魔才能继续加深。 未刻印的烙印最多加深至「铸骨」（40%），刻印后才能继续加深。 〔选项：雪清寒 烙印 0% / 绯红蔷薇 烙印 0% / 炮姐 烙印 0% / 一打七 烙印 0% / 下一页（2/2） / 神兵试炼（指定本命兵武器） / 离开〕",
-		"一打七：烙印「守一」（未刻印） □□|□□□□□□×××××××××××× 烙印 0% 天启注视　伤害压制 50% 〔选项：进行刻印 / 返回 / 离开〕",
-		"一打七 刻印 一旦刻印，烙印只涨不降，没有回头路。 刻印后，每首通一位守层者都会加深烙印；不刻印则只在首领战挨打时记下烙印，上限 40%。 〔选项：刻印 / 再想想〕",
-		"一打七 刻下了烙印。",
-		"一打七：烙印「守一」 □□|□□□□□□□□□□□□□□□□□□ 烙印 0% 天启注视　伤害压制 50% 〔选项：返回 / 离开〕",
-		"是否前往神魔之塔，当前层数:1 〔选项：进入该层 / 离开〕",
-		"<守层者 里德>我乃本层守层者，你将我击败后方能进入下一层。 〔选项：挑战 / 关于本层 / 离开〕",
-		"<守层者 里德>看来你是准备好了。",
-		"<守层者 里德>你成功了！方桌大厅的传送门已经可以前往下一层了！",
-		"<阿卡拉>要买东西，还是要歇一歇？ 〔选项：买东西／治疗 / 限时免费治疗 / 离开〕",
-		"<阿卡拉>新增了快捷键'R'、快捷键'T'可以帮助你快速的回血、回蓝、隐身！ 〔选项：购买道具 / 购买技能书 / 治愈我 / 离开〕",
-		"<阿卡拉>我可以免费为你提供50次治愈，之后，我便不再提供这个服务。",
-		"<阿卡拉>已经为你完成治愈，你的所有状态已经恢复！",
-		"是否前往神魔之塔，当前层数:2 〔选项：进入该层 / 离开〕",
-		"<守层者 克力>我乃本层守层者，你将我击败后方能进入下一层。 〔选项：挑战 / 关于本层 / 离开〕",
-		"<守层者 克力>接招！",
-		"<守层者 克力>你赢了！方桌大厅的传送门已经可以前往下一层了！",
-		"<阿卡拉>要买东西，还是要歇一歇？ 〔选项：买东西／治疗 / 限时免费治疗 / 付费治疗 / 离开〕",
-		"<阿卡拉>新增了快捷键'R'、快捷键'T'可以帮助你快速的回血、回蓝、隐身！ 〔选项：购买道具 / 购买技能书 / 治愈我 / 离开〕",
-		"<阿卡拉>我可以免费为你提供50次治愈，之后，我便不再提供这个服务。",
-		"<阿卡拉>已经为你完成治愈，你的所有状态已经恢复！",
-		"是否前往神魔之塔，当前层数:3 〔选项：进入该层 / 离开〕",
-		"训练场的角落里，戴帽子的孩子趴在一摞卷子上，笔没停过。",
-		"<吕茂>再刷一套就够了。",
-		"<阿卡拉>要买东西，还是要歇一歇？ 〔选项：买东西／治疗 / 限时免费治疗 / 付费治疗 / 离开〕",
-		"<阿卡拉>刚施完术还没缓过来，等过几分钟再来找我吧。",
-		"<阿卡拉>要买东西，还是要歇一歇？ 〔选项：买东西／治疗 / 限时免费治疗 / 付费治疗 / 离开〕",
-		"<阿卡拉>若不走免费次数，我也能帮你们治愈所有状态，基础费用1000精魂，每多通过5层翻5倍（最高25000）。 〔选项：治愈 / 离开〕",
-		"<阿卡拉>精魂收下了，已经为你们恢复全部状态。",
-		"是否前往神魔之塔，当前层数:3 〔选项：进入该层 / 离开〕",
-		"<守层者 训练官>我乃本层守层者，你将我击败后方能进入下一层。 〔选项：挑战 / 关于本层 / 离开〕",
-		"<守层者 训练官>看来，是训练好了？",
-		"<守层者 训练官>不错！方桌大厅的传送门已经可以前往下一层了！",
-		"是否前往神魔之塔，当前层数:4 〔选项：进入该层 / 离开〕"
-	],
-	"upgrade_uses": 9,
-	"violations": []
+ "aborted": "",
+ "autosold": 29,
+ "battles": [
+  {
+   "actions": 128,
+   "assist": false,
+   "auto_clicks": 1,
+   "boss": 0,
+   "boss_left": 0.0,
+   "end": 844,
+   "enemies": 1,
+   "floor": 1,
+   "frame0": 3019,
+   "frames": 769,
+   "gifted": false,
+   "hp": 0.0,
+   "hp0": 2472.0,
+   "map": 5,
+   "result": "胜利",
+   "start": 716,
+   "trace": [
+    [
+     0,
+     1.0,
+     1.0,
+     4,
+     1.0,
+     1
+    ],
+    [
+     1,
+     1.0,
+     1.0,
+     4,
+     1.0,
+     1
+    ]
+   ],
+   "troop": 4,
+   "turn": 1
+  },
+  {
+   "actions": 103,
+   "assist": false,
+   "auto_clicks": 1,
+   "boss": 0,
+   "boss_left": 0.0,
+   "end": 1373,
+   "enemies": 3,
+   "floor": 2,
+   "frame0": 5034,
+   "frames": 619,
+   "gifted": false,
+   "hp": 0.0,
+   "hp0": 14.0,
+   "map": 3,
+   "result": "胜利",
+   "start": 1270,
+   "trace": [
+    [
+     0,
+     1.0,
+     0.99,
+     4,
+     1.0,
+     3
+    ],
+    [
+     1,
+     1.0,
+     0.99,
+     4,
+     1.0,
+     3
+    ]
+   ],
+   "troop": 7,
+   "turn": 1
+  },
+  {
+   "actions": 139,
+   "assist": false,
+   "auto_clicks": 1,
+   "boss": 0,
+   "boss_left": 0.0,
+   "end": 1595,
+   "enemies": 3,
+   "floor": 2,
+   "frame0": 5757,
+   "frames": 835,
+   "gifted": false,
+   "hp": 0.0,
+   "hp0": 12.0,
+   "map": 3,
+   "result": "胜利",
+   "start": 1456,
+   "trace": [
+    [
+     0,
+     1.0,
+     0.99,
+     4,
+     1.0,
+     3
+    ],
+    [
+     1,
+     1.0,
+     0.99,
+     4,
+     1.0,
+     3
+    ]
+   ],
+   "troop": 3,
+   "turn": 1
+  },
+  {
+   "actions": 208,
+   "assist": false,
+   "auto_clicks": 1,
+   "boss": 0,
+   "boss_left": 0.0,
+   "end": 1849,
+   "enemies": 1,
+   "floor": 2,
+   "frame0": 6686,
+   "frames": 1249,
+   "gifted": false,
+   "hp": 0.0,
+   "hp0": 5304.0,
+   "map": 3,
+   "result": "胜利",
+   "start": 1641,
+   "trace": [
+    [
+     0,
+     1.0,
+     0.99,
+     4,
+     1.0,
+     1
+    ],
+    [
+     1,
+     1.0,
+     0.99,
+     4,
+     1.0,
+     1
+    ],
+    [
+     2,
+     0.584,
+     0.99,
+     4,
+     0.584,
+     1
+    ]
+   ],
+   "troop": 5,
+   "turn": 2
+  },
+  {
+   "actions": 328,
+   "assist": false,
+   "auto_clicks": 1,
+   "boss": 0,
+   "boss_left": 0.0,
+   "end": 2642,
+   "enemies": 1,
+   "floor": 3,
+   "frame0": 9294,
+   "frames": 1970,
+   "gifted": false,
+   "hp": 0.0,
+   "hp0": 18000.0,
+   "map": 6,
+   "result": "胜利",
+   "start": 2314,
+   "trace": [
+    [
+     0,
+     1.0,
+     1.0,
+     4,
+     1.0,
+     1
+    ],
+    [
+     1,
+     1.0,
+     1.0,
+     4,
+     1.0,
+     1
+    ],
+    [
+     2,
+     0.769,
+     0.99,
+     4,
+     0.769,
+     1
+    ],
+    [
+     3,
+     0.566,
+     0.99,
+     4,
+     0.566,
+     1
+    ],
+    [
+     4,
+     0.344,
+     0.98,
+     4,
+     0.344,
+     1
+    ],
+    [
+     5,
+     0.151,
+     0.97,
+     4,
+     0.151,
+     1
+    ]
+   ],
+   "troop": 8,
+   "turn": 5
+  },
+  {
+   "actions": 321,
+   "assist": false,
+   "auto_clicks": 1,
+   "boss": 0,
+   "boss_left": 0.0,
+   "end": 3293,
+   "enemies": 1,
+   "floor": 4,
+   "frame0": 12320,
+   "frames": 1927,
+   "gifted": false,
+   "hp": 0.0,
+   "hp0": 35760.0,
+   "map": 7,
+   "result": "胜利",
+   "start": 2972,
+   "trace": [
+    [
+     0,
+     1.0,
+     0.99,
+     4,
+     1.0,
+     1
+    ],
+    [
+     1,
+     1.0,
+     0.99,
+     4,
+     1.0,
+     1
+    ],
+    [
+     2,
+     0.705,
+     1.0,
+     4,
+     0.705,
+     1
+    ],
+    [
+     3,
+     0.444,
+     1.0,
+     4,
+     0.444,
+     1
+    ],
+    [
+     4,
+     0.174,
+     0.99,
+     4,
+     0.174,
+     1
+    ]
+   ],
+   "troop": 22,
+   "turn": 4
+  },
+  {
+   "actions": 476,
+   "assist": false,
+   "auto_clicks": 1,
+   "boss": 0,
+   "boss_left": 0.0,
+   "end": 4186,
+   "enemies": 2,
+   "floor": 5,
+   "frame0": 15514,
+   "frames": 2857,
+   "gifted": false,
+   "hp": 0.0,
+   "hp0": 25680.0,
+   "map": 10,
+   "result": "胜利",
+   "start": 3710,
+   "trace": [
+    [
+     0,
+     1.0,
+     1.0,
+     4,
+     1.0,
+     2
+    ],
+    [
+     1,
+     1.0,
+     1.0,
+     4,
+     1.0,
+     2
+    ],
+    [
+     2,
+     0.894,
+     0.99,
+     4,
+     0.949,
+     2
+    ],
+    [
+     3,
+     0.526,
+     0.88,
+     4,
+     0.712,
+     1
+    ],
+    [
+     4,
+     0.499,
+     0.88,
+     4,
+     0.675,
+     1
+    ],
+    [
+     5,
+     0.493,
+     0.89,
+     4,
+     0.667,
+     1
+    ],
+    [
+     6,
+     0.126,
+     0.8,
+     3,
+     0.171,
+     1
+    ]
+   ],
+   "troop": 28,
+   "turn": 6
+  },
+  {
+   "actions": 124,
+   "assist": false,
+   "auto_clicks": 1,
+   "boss": 0,
+   "boss_left": 0.0,
+   "end": 4438,
+   "enemies": 3,
+   "floor": 6,
+   "frame0": 18791,
+   "frames": 745,
+   "gifted": false,
+   "hp": 0.0,
+   "hp0": 123.0,
+   "map": 13,
+   "result": "胜利",
+   "start": 4314,
+   "trace": [
+    [
+     0,
+     1.0,
+     0.8,
+     3,
+     1.0,
+     3
+    ],
+    [
+     1,
+     1.0,
+     0.8,
+     3,
+     1.0,
+     3
+    ]
+   ],
+   "troop": 30,
+   "turn": 1
+  },
+  {
+   "actions": 46,
+   "assist": false,
+   "auto_clicks": 1,
+   "boss": 0,
+   "boss_left": 0.0,
+   "end": 4517,
+   "enemies": 1,
+   "floor": 6,
+   "frame0": 19637,
+   "frames": 277,
+   "gifted": false,
+   "hp": 0.0,
+   "hp0": 1143.0,
+   "map": 13,
+   "result": "胜利",
+   "start": 4471,
+   "trace": [
+    [
+     0,
+     1.0,
+     1.0,
+     4,
+     1.0,
+     1
+    ],
+    [
+     1,
+     1.0,
+     1.0,
+     4,
+     1.0,
+     1
+    ]
+   ],
+   "troop": 35,
+   "turn": 1
+  },
+  {
+   "actions": 579,
+   "assist": false,
+   "auto_clicks": 1,
+   "boss": 0,
+   "boss_left": 0.0,
+   "end": 5150,
+   "enemies": 6,
+   "floor": 6,
+   "frame0": 20079,
+   "frames": 3451,
+   "gifted": false,
+   "hp": 839389.0,
+   "hp0": 1125600.0,
+   "map": 158,
+   "result": "胜利",
+   "start": 4571,
+   "trace": [
+    [
+     0,
+     1.0,
+     1.0,
+     4,
+     1.0,
+     6
+    ],
+    [
+     1,
+     1.0,
+     1.0,
+     4,
+     1.0,
+     6
+    ],
+    [
+     2,
+     0.864,
+     0.49,
+     4,
+     0.866,
+     3
+    ],
+    [
+     3,
+     0.749,
+     0.24,
+     2,
+     0.748,
+     6
+    ],
+    [
+     4,
+     0.746,
+     0.06,
+     2,
+     0.747,
+     3
+    ]
+   ],
+   "troop": 30,
+   "turn": 4
+  },
+  {
+   "actions": 107,
+   "assist": false,
+   "auto_clicks": 1,
+   "boss": 0,
+   "boss_left": 0.0,
+   "end": 5481,
+   "enemies": 1,
+   "floor": 6,
+   "frame0": 24059,
+   "frames": 643,
+   "gifted": false,
+   "hp": 0.0,
+   "hp0": 18972.0,
+   "map": 4,
+   "result": "胜利",
+   "start": 5374,
+   "trace": [
+    [
+     0,
+     1.0,
+     1.0,
+     4,
+     1.0,
+     1
+    ],
+    [
+     1,
+     1.0,
+     1.0,
+     4,
+     1.0,
+     1
+    ],
+    [
+     2,
+     0.013,
+     1.0,
+     4,
+     0.013,
+     1
+    ]
+   ],
+   "troop": 901,
+   "turn": 2
+  },
+  {
+   "actions": 106,
+   "assist": false,
+   "auto_clicks": 1,
+   "boss": 0,
+   "boss_left": 0.0,
+   "end": 5650,
+   "enemies": 1,
+   "floor": 6,
+   "frame0": 24912,
+   "frames": 637,
+   "gifted": false,
+   "hp": 0.0,
+   "hp0": 18972.0,
+   "map": 4,
+   "result": "胜利",
+   "start": 5544,
+   "trace": [
+    [
+     0,
+     1.0,
+     1.0,
+     4,
+     1.0,
+     1
+    ],
+    [
+     1,
+     1.0,
+     1.0,
+     4,
+     1.0,
+     1
+    ],
+    [
+     2,
+     0.017,
+     1.0,
+     4,
+     0.017,
+     1
+    ]
+   ],
+   "troop": 901,
+   "turn": 2
+  },
+  {
+   "actions": 211,
+   "assist": false,
+   "auto_clicks": 1,
+   "boss": 0,
+   "boss_left": 0.0,
+   "end": 6317,
+   "enemies": 1,
+   "floor": 6,
+   "frame0": 26941,
+   "frames": 1267,
+   "gifted": false,
+   "hp": 0.0,
+   "hp0": 20568.0,
+   "map": 13,
+   "result": "胜利",
+   "start": 6106,
+   "trace": [
+    [
+     0,
+     1.0,
+     1.0,
+     4,
+     1.0,
+     1
+    ],
+    [
+     1,
+     1.0,
+     1.0,
+     4,
+     1.0,
+     1
+    ],
+    [
+     2,
+     0.589,
+     0.95,
+     4,
+     0.589,
+     1
+    ],
+    [
+     3,
+     0.151,
+     0.92,
+     4,
+     0.151,
+     1
+    ]
+   ],
+   "troop": 39,
+   "turn": 3
+  },
+  {
+   "actions": 38,
+   "assist": false,
+   "auto_clicks": 1,
+   "boss": 0,
+   "boss_left": 0.0,
+   "end": 6524,
+   "enemies": 1,
+   "floor": 7,
+   "frame0": 28641,
+   "frames": 229,
+   "gifted": false,
+   "hp": 0.0,
+   "hp0": 20568.0,
+   "map": 4,
+   "result": "胜利",
+   "start": 6486,
+   "trace": [
+    [
+     0,
+     1.0,
+     1.0,
+     4,
+     1.0,
+     1
+    ],
+    [
+     1,
+     1.0,
+     1.0,
+     4,
+     1.0,
+     1
+    ]
+   ],
+   "troop": 901,
+   "turn": 1
+  },
+  {
+   "actions": 105,
+   "assist": false,
+   "auto_clicks": 1,
+   "boss": 0,
+   "boss_left": 0.0,
+   "end": 6732,
+   "enemies": 1,
+   "floor": 7,
+   "frame0": 29211,
+   "frames": 631,
+   "gifted": false,
+   "hp": 0.0,
+   "hp0": 20568.0,
+   "map": 4,
+   "result": "胜利",
+   "start": 6627,
+   "trace": [
+    [
+     0,
+     1.0,
+     1.0,
+     4,
+     1.0,
+     1
+    ],
+    [
+     1,
+     1.0,
+     1.0,
+     4,
+     1.0,
+     1
+    ]
+   ],
+   "troop": 901,
+   "turn": 1
+  },
+  {
+   "actions": 90,
+   "assist": false,
+   "auto_clicks": 1,
+   "boss": 0,
+   "boss_left": 0.0,
+   "end": 7322,
+   "enemies": 1,
+   "floor": 7,
+   "frame0": 31406,
+   "frames": 541,
+   "gifted": false,
+   "hp": 0.0,
+   "hp0": 15720.0,
+   "map": 61,
+   "result": "胜利",
+   "start": 7232,
+   "trace": [
+    [
+     0,
+     1.0,
+     1.0,
+     4,
+     1.0,
+     1
+    ],
+    [
+     1,
+     1.0,
+     1.0,
+     4,
+     1.0,
+     1
+    ],
+    [
+     2,
+     0.488,
+     1.0,
+     4,
+     0.488,
+     1
+    ]
+   ],
+   "troop": 52,
+   "turn": 2
+  },
+  {
+   "actions": 1217,
+   "assist": false,
+   "auto_clicks": 1,
+   "boss": 0,
+   "boss_left": 0.23656462585034,
+   "end": 9167,
+   "enemies": 1,
+   "floor": 8,
+   "frame0": 34443,
+   "frames": 7279,
+   "gifted": false,
+   "hp": 38948.0,
+   "hp0": 164640.0,
+   "map": 12,
+   "result": "全灭",
+   "start": 7950,
+   "trace": [
+    [
+     0,
+     1.0,
+     1.0,
+     4,
+     1.0,
+     1
+    ],
+    [
+     1,
+     1.0,
+     1.0,
+     4,
+     1.0,
+     1
+    ],
+    [
+     2,
+     0.905,
+     0.96,
+     4,
+     0.905,
+     1
+    ],
+    [
+     3,
+     0.849,
+     0.86,
+     4,
+     0.849,
+     1
+    ],
+    [
+     4,
+     0.779,
+     0.73,
+     4,
+     0.779,
+     1
+    ],
+    [
+     5,
+     0.731,
+     0.69,
+     4,
+     0.731,
+     1
+    ],
+    [
+     6,
+     0.625,
+     0.58,
+     4,
+     0.625,
+     1
+    ],
+    [
+     7,
+     0.572,
+     0.56,
+     4,
+     0.572,
+     1
+    ],
+    [
+     8,
+     0.515,
+     0.54,
+     4,
+     0.515,
+     1
+    ],
+    [
+     9,
+     0.459,
+     0.42,
+     3,
+     0.459,
+     1
+    ],
+    [
+     10,
+     0.409,
+     0.29,
+     2,
+     0.409,
+     1
+    ],
+    [
+     11,
+     0.31,
+     0.2,
+     2,
+     0.31,
+     1
+    ],
+    [
+     12,
+     0.255,
+     0.17,
+     2,
+     0.255,
+     1
+    ],
+    [
+     13,
+     0.237,
+     0.05,
+     1,
+     0.237,
+     1
+    ]
+   ],
+   "troop": 53,
+   "turn": 13
+  }
+ ],
+ "climb_stop": "时间用完",
+ "debug_floor": 0,
+ "debug_items": {},
+ "defeats": 4,
+ "difficulty_key": "xunchang",
+ "dungeon_defeats": 0,
+ "dungeon_kills": 60,
+ "dungeon_runs": 60,
+ "equip_changes": 115,
+ "equip_passes": 42,
+ "events_tried": 11,
+ "farm_block": {},
+ "ff": {
+  "dungeon": 60,
+  "early_outs": 0,
+  "forced_resets": 0,
+  "grind": 54,
+  "kings": 36,
+  "mobs": 88,
+  "msec": 70284,
+  "on": true,
+  "prof": [
+   "样本.打 40.9 秒 34 次 每次 1203.4 毫秒",
+   "结算.rewards 24.0 秒 202 次 每次 118.7 毫秒",
+   "结算.setup 18.1 秒 202 次 每次 89.6 毫秒",
+   "结算.end_battle 7.7 秒 202 次 每次 38.4 毫秒",
+   "样本.复制存档 4.0 秒 34 次 每次 118.3 毫秒",
+   "结算.grant 0.9 秒 202 次 每次 4.5 毫秒",
+   "结算.挂机after_battle 0.0 秒 202 次 每次 0.0 毫秒",
+   "练级.autosell_setup 0.0 秒 3 次 每次 0.2 毫秒",
+   "练级.after_battle_sell 0.0 秒 54 次 每次 0.0 毫秒"
+  ],
+  "sample_losses": 1,
+  "samples": 34,
+  "settled": 202
+ },
+ "final": {
+  "gold": 124199,
+  "map": 12,
+  "party": [
+   18,
+   117,
+   158,
+   91,
+   26,
+   40
+  ],
+  "screen": "title",
+  "steps": 618
+ },
+ "fixed_random": true,
+ "floor": 8,
+ "floor_log": [
+  {
+   "brand": [
+    [
+     18,
+     "输出",
+     false,
+     0,
+     0.0
+    ],
+    [
+     117,
+     "辅助",
+     false,
+     0,
+     0.0
+    ],
+    [
+     158,
+     "输出",
+     false,
+     0,
+     0.0
+    ],
+    [
+     26,
+     "输出",
+     false,
+     0,
+     0.0
+    ],
+    [
+     91,
+     "输出",
+     false,
+     0,
+     0.0
+    ]
+   ],
+   "challenges": 1,
+   "defeats": 0,
+   "dungeon_kills": 6,
+   "dungeon_top_tier": 3,
+   "ff_base_dungeon": 6,
+   "ff_base_grind": 4,
+   "floor": 1,
+   "frames": 1267,
+   "grind_battles": 4,
+   "levels": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "msec": 2107,
+   "tick": 64
+  },
+  {
+   "brand": [
+    [
+     18,
+     "输出",
+     true,
+     0,
+     2.0
+    ],
+    [
+     117,
+     "辅助",
+     true,
+     0,
+     2.0
+    ],
+    [
+     158,
+     "输出",
+     true,
+     0,
+     2.0
+    ],
+    [
+     91,
+     "输出",
+     true,
+     0,
+     2.0
+    ],
+    [
+     26,
+     "输出",
+     true,
+     0,
+     1.0
+    ]
+   ],
+   "challenges": 1,
+   "defeats": 0,
+   "dungeon_kills": 6,
+   "dungeon_top_tier": 3,
+   "ff_base_dungeon": 6,
+   "ff_base_grind": 0,
+   "floor": 2,
+   "frames": 3815,
+   "grind_battles": 0,
+   "levels": [
+    10,
+    10,
+    10,
+    10,
+    10
+   ],
+   "msec": 27760,
+   "tick": 853
+  },
+  {
+   "brand": [
+    [
+     18,
+     "输出",
+     true,
+     0,
+     4.0
+    ],
+    [
+     117,
+     "辅助",
+     true,
+     0,
+     4.0
+    ],
+    [
+     158,
+     "输出",
+     true,
+     0,
+     4.0
+    ],
+    [
+     91,
+     "输出",
+     true,
+     0,
+     4.0
+    ],
+    [
+     26,
+     "输出",
+     true,
+     0,
+     2.78
+    ]
+   ],
+   "challenges": 1,
+   "defeats": 0,
+   "dungeon_kills": 6,
+   "dungeon_top_tier": 3,
+   "ff_base_dungeon": 6,
+   "ff_base_grind": 0,
+   "floor": 3,
+   "frames": 7956,
+   "grind_battles": 0,
+   "levels": [
+    10,
+    10,
+    10,
+    10,
+    10
+   ],
+   "msec": 66747,
+   "tick": 1856
+  },
+  {
+   "brand": [
+    [
+     18,
+     "输出",
+     true,
+     0,
+     6.0
+    ],
+    [
+     117,
+     "辅助",
+     true,
+     0,
+     6.0
+    ],
+    [
+     158,
+     "输出",
+     true,
+     0,
+     6.0
+    ],
+    [
+     91,
+     "输出",
+     true,
+     0,
+     6.0
+    ],
+    [
+     26,
+     "输出",
+     true,
+     0,
+     5.0
+    ]
+   ],
+   "challenges": 1,
+   "defeats": 0,
+   "dungeon_kills": 6,
+   "dungeon_top_tier": 3,
+   "ff_base_dungeon": 6,
+   "ff_base_grind": 0,
+   "floor": 4,
+   "frames": 11291,
+   "grind_battles": 0,
+   "levels": [
+    10,
+    10,
+    10,
+    10,
+    10
+   ],
+   "msec": 112542,
+   "tick": 2651
+  },
+  {
+   "brand": [
+    [
+     18,
+     "输出",
+     true,
+     0,
+     8.0
+    ],
+    [
+     117,
+     "辅助",
+     true,
+     0,
+     8.0
+    ],
+    [
+     158,
+     "输出",
+     true,
+     0,
+     8.0
+    ],
+    [
+     91,
+     "输出",
+     true,
+     0,
+     8.0
+    ],
+    [
+     26,
+     "输出",
+     true,
+     0,
+     6.78
+    ]
+   ],
+   "challenges": 1,
+   "defeats": 0,
+   "dungeon_kills": 6,
+   "dungeon_top_tier": 3,
+   "ff_base_dungeon": 6,
+   "ff_base_grind": 2,
+   "floor": 5,
+   "frames": 14274,
+   "grind_battles": 2,
+   "levels": [
+    10,
+    10,
+    10,
+    10,
+    10
+   ],
+   "msec": 142253,
+   "tick": 3302
+  },
+  {
+   "brand": [
+    [
+     18,
+     "输出",
+     true,
+     0,
+     10.0
+    ],
+    [
+     117,
+     "辅助",
+     true,
+     0,
+     10.0
+    ],
+    [
+     158,
+     "输出",
+     true,
+     0,
+     10.0
+    ],
+    [
+     91,
+     "输出",
+     true,
+     0,
+     10.0
+    ],
+    [
+     26,
+     "输出",
+     true,
+     0,
+     9.0
+    ]
+   ],
+   "challenges": 1,
+   "defeats": 0,
+   "dungeon_kills": 6,
+   "dungeon_top_tier": 3,
+   "ff_base_dungeon": 6,
+   "ff_base_grind": 0,
+   "floor": 6,
+   "frames": 18398,
+   "grind_battles": 0,
+   "levels": [
+    15,
+    15,
+    15,
+    15,
+    15
+   ],
+   "msec": 199024,
+   "tick": 4195
+  },
+  {
+   "brand": [
+    [
+     18,
+     "输出",
+     true,
+     1,
+     13.0
+    ],
+    [
+     117,
+     "辅助",
+     true,
+     1,
+     13.0
+    ],
+    [
+     158,
+     "输出",
+     true,
+     0,
+     10.0
+    ],
+    [
+     91,
+     "输出",
+     true,
+     0,
+     10.0
+    ],
+    [
+     26,
+     "输出",
+     true,
+     0,
+     10.0
+    ],
+    [
+     40,
+     "辅助",
+     false,
+     0,
+     0.0
+    ]
+   ],
+   "challenges": 1,
+   "defeats": 0,
+   "dungeon_kills": 6,
+   "dungeon_top_tier": 3,
+   "ff_base_dungeon": 6,
+   "ff_base_grind": 0,
+   "floor": 7,
+   "frames": 28238,
+   "grind_battles": 0,
+   "levels": [
+    20,
+    20,
+    20,
+    20,
+    20,
+    20
+   ],
+   "msec": 317473,
+   "tick": 6326
+  },
+  {
+   "brand": [
+    [
+     18,
+     "输出",
+     true,
+     1,
+     16.0
+    ],
+    [
+     117,
+     "辅助",
+     true,
+     1,
+     16.0
+    ],
+    [
+     158,
+     "输出",
+     true,
+     1,
+     14.57
+    ],
+    [
+     91,
+     "输出",
+     true,
+     1,
+     14.57
+    ],
+    [
+     26,
+     "输出",
+     true,
+     0,
+     10.0
+    ],
+    [
+     40,
+     "辅助",
+     false,
+     0,
+     0.0
+    ]
+   ],
+   "challenges": 1,
+   "defeats": 4,
+   "dungeon_kills": 18,
+   "dungeon_top_tier": 3,
+   "ff_base_dungeon": 6,
+   "ff_base_grind": 6,
+   "ff_retry_dungeon": 12,
+   "ff_retry_grind": 42,
+   "floor": 8,
+   "frames": 31974,
+   "grind_battles": 48,
+   "levels": [
+    20,
+    20,
+    20,
+    20,
+    20,
+    20
+   ],
+   "msec": 371598,
+   "sample_defeats": 3,
+   "sample_fights": [
+    {
+     "dead": 4,
+     "dealt_pct": 70,
+     "peak_pct": 70,
+     "regen": 0.0,
+     "troop": 53,
+     "turns": 9,
+     "won": false
+    },
+    {
+     "dead": 4,
+     "dealt_pct": 70,
+     "peak_pct": 70,
+     "regen": 0.0,
+     "troop": 53,
+     "turns": 9,
+     "won": false
+    },
+    {
+     "dead": 4,
+     "dealt_pct": 70,
+     "peak_pct": 70,
+     "regen": 0.0,
+     "troop": 53,
+     "turns": 9,
+     "won": false
+    }
+   ],
+   "tick": 7331
+  }
+ ],
+ "frames": 41815,
+ "gifted_floors": [],
+ "grind_battles": 54,
+ "growth": {
+  "advance_ranks": [
+   3,
+   0,
+   0,
+   2
+  ],
+  "advances": 7,
+  "bag_uses": 2,
+  "boss_mastery": {
+   "21": 3,
+   "38": 3,
+   "422": 3,
+   "424": 3,
+   "431": 3,
+   "437": 3,
+   "442": 3,
+   "61": 15
+  },
+  "brand_carved": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   false
+  ],
+  "brand_carves": 5,
+  "brand_on": true,
+  "brand_pct": [
+   16.0,
+   16.0,
+   16.0,
+   16.0,
+   10.0,
+   0.0
+  ],
+  "brand_realms": [
+   1,
+   1,
+   1,
+   1,
+   0,
+   0
+  ],
+  "brand_stands": 4,
+  "fabao": {
+   "cap": 33,
+   "items": [
+    {
+     "actor": 18,
+     "level": 33,
+     "max": 33,
+     "name": "极速 (+1)"
+    },
+    {
+     "actor": 117,
+     "level": 33,
+     "max": 33,
+     "name": "极速"
+    },
+    {
+     "actor": 158,
+     "level": 33,
+     "max": 33,
+     "name": "电磁炮 (+15)"
+    },
+    {
+     "actor": 91,
+     "level": 33,
+     "max": 33,
+     "name": "戒指朱"
+    }
+   ]
+  },
+  "fabao_feeds": 22,
+  "formations": 1,
+  "fragment_buys": 0,
+  "fragments": 6,
+  "gold": 124199,
+  "greet_failed": [],
+  "greet_paid": [],
+  "guard_shops": 0,
+  "lamps": 999,
+  "lottery_draws": 0,
+  "materials": {
+   "fragments": 16,
+   "gems": 1,
+   "pearls": 0,
+   "race_ranks": [
+    2,
+    2,
+    2,
+    2,
+    1,
+    1
+   ],
+   "stones": [
+    0,
+    0,
+    1,
+    1,
+    0,
+    0
+   ]
+  },
+  "points": 544,
+  "realms": [
+   "炼气一层",
+   "炼气一层",
+   "炼气一层",
+   "炼气一层",
+   "炼气一层",
+   "炼气一层"
+  ],
+  "slots": [
+   18,
+   117,
+   158,
+   91,
+   26
+  ],
+  "spend_buys": 443,
+  "spend_uses": 20,
+  "tickets": 449,
+  "zhenqi": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ "growth_log": [
+  {
+   "detail": null,
+   "floor": 1,
+   "tick": 373,
+   "what": "宝珠残片换 神秘珠·尘封×2"
+  },
+  {
+   "detail": null,
+   "floor": 1,
+   "tick": 373,
+   "what": "鉴定 神秘珠·尘封×2：宝珠·秘法·凝砂×1、宝珠·春泽·凝砂×1"
+  },
+  {
+   "detail": null,
+   "floor": 1,
+   "tick": 373,
+   "what": "给 雪清寒 的 练习剑 镶上 宝珠·秘法·凝砂"
+  },
+  {
+   "detail": null,
+   "floor": 1,
+   "tick": 373,
+   "what": "给 雪清寒 的 练习剑 镶上 宝珠·春泽·凝砂"
+  },
+  {
+   "detail": null,
+   "floor": 1,
+   "tick": 439,
+   "what": "雪清寒 换上 白麻护手（涨 75%）"
+  },
+  {
+   "detail": null,
+   "floor": 1,
+   "tick": 439,
+   "what": "雪清寒 换上 布袋（涨 62%）"
+  },
+  {
+   "detail": null,
+   "floor": 1,
+   "tick": 439,
+   "what": "雪清寒 换上 破旧的皮裤（涨 84%）"
+  },
+  {
+   "detail": null,
+   "floor": 1,
+   "tick": 439,
+   "what": "绯红蔷薇 换上 磨损的弯弓（涨 258%）"
+  },
+  {
+   "detail": null,
+   "floor": 1,
+   "tick": 439,
+   "what": "绯红蔷薇 换上 白麻护手（涨 62%）"
+  },
+  {
+   "detail": null,
+   "floor": 1,
+   "tick": 439,
+   "what": "绯红蔷薇 换上 布袋（涨 57%）"
+  },
+  {
+   "detail": null,
+   "floor": 1,
+   "tick": 439,
+   "what": "绯红蔷薇 换上 破旧的学徒裤（涨 76%）"
+  },
+  {
+   "detail": null,
+   "floor": 1,
+   "tick": 439,
+   "what": "炮姐 换上 白麻护手（涨 56%）"
+  },
+  {
+   "detail": null,
+   "floor": 1,
+   "tick": 439,
+   "what": "炮姐 换上 嘤嘤怪的毛布裤（涨 41%）"
+  },
+  {
+   "detail": null,
+   "floor": 1,
+   "tick": 439,
+   "what": "曼德斯 换上 毛布裤（涨 28%）"
+  },
+  {
+   "detail": null,
+   "floor": 1,
+   "tick": 439,
+   "what": "一打七 换上 毛布裤（涨 28%）"
+  },
+  {
+   "detail": {
+    "gold": 0
+   },
+   "floor": 1,
+   "tick": 439,
+   "what": "买 初级副本挑战符文×5"
+  },
+  {
+   "detail": {
+    "gold": 0
+   },
+   "floor": 1,
+   "tick": 439,
+   "what": "买 初级副本挑战符文×5"
+  },
+  {
+   "detail": null,
+   "floor": 1,
+   "tick": 439,
+   "what": "快进基础量：练级 4 场（出战的人都到等级上限），副本首领 6 次（王者 3 次）"
+  },
+  {
+   "detail": null,
+   "floor": 1,
+   "tick": 466,
+   "what": "雪清寒 换上 嘤嘤杖（涨 259%）"
+  },
+  {
+   "detail": null,
+   "floor": 1,
+   "tick": 466,
+   "what": "雪清寒 换上 破旧的学徒帽（涨 70%）"
+  },
+  {
+   "detail": null,
+   "floor": 1,
+   "tick": 466,
+   "what": "雪清寒 换上 白麻护手（涨 25%）"
+  },
+  {
+   "detail": null,
+   "floor": 1,
+   "tick": 466,
+   "what": "雪清寒 换上 破旧的学徒裤（涨 3%）"
+  },
+  {
+   "detail": null,
+   "floor": 1,
+   "tick": 466,
+   "what": "雪清寒 换上 麻革鞋（涨 18%）"
+  },
+  {
+   "detail": null,
+   "floor": 1,
+   "tick": 466,
+   "what": "绯红蔷薇 换上 嘤嘤杖（涨 74%）"
+  },
+  {
+   "detail": null,
+   "floor": 1,
+   "tick": 466,
+   "what": "绯红蔷薇 换上 破旧的皮革盔（涨 61%）"
+  },
+  {
+   "detail": null,
+   "floor": 1,
+   "tick": 466,
+   "what": "绯红蔷薇 换上 皮革护手（涨 23%）"
+  },
+  {
+   "detail": null,
+   "floor": 1,
+   "tick": 466,
+   "what": "绯红蔷薇 换上 新手套装：鞋（涨 9%）"
+  },
+  {
+   "detail": null,
+   "floor": 1,
+   "tick": 466,
+   "what": "炮姐 换上 磨损的弯弓（涨 40%）"
+  },
+  {
+   "detail": null,
+   "floor": 1,
+   "tick": 466,
+   "what": "炮姐 换上 草帽（涨 19%）"
+  },
+  {
+   "detail": null,
+   "floor": 1,
+   "tick": 466,
+   "what": "炮姐 换上 皮革护手（涨 25%）"
+  },
+  {
+   "detail": null,
+   "floor": 1,
+   "tick": 466,
+   "what": "炮姐 换上 布袋（涨 42%）"
+  },
+  {
+   "detail": null,
+   "floor": 1,
+   "tick": 466,
+   "what": "炮姐 换上 破旧的皮裤（涨 33%）"
+  },
+  {
+   "detail": null,
+   "floor": 1,
+   "tick": 466,
+   "what": "曼德斯 换上 破旧的学徒裤（涨 92%）"
+  },
+  {
+   "detail": null,
+   "floor": 1,
+   "tick": 466,
+   "what": "一打七 换上 磨损的铁剑（涨 253%）"
+  },
+  {
+   "detail": null,
+   "floor": 1,
+   "tick": 466,
+   "what": "强化 庚金→电磁炮 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 1,
+   "tick": 466,
+   "what": "强化 庚金→电磁炮 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 1,
+   "tick": 466,
+   "what": "给 炮姐 的法宝 电磁炮 (+2) 喂了 12 件装备：1 级 → 4 级"
+  },
+  {
+   "detail": null,
+   "floor": 1,
+   "tick": 466,
+   "what": "整队：出战栏 [18, 117, 158, 26, 91] → [18, 117, 158, 91, 26]"
+  },
+  {
+   "detail": null,
+   "floor": 2,
+   "tick": 881,
+   "what": "炮姐 换上 剃须刀（涨 11%）"
+  },
+  {
+   "detail": null,
+   "floor": 2,
+   "tick": 881,
+   "what": "炮姐 换上 破旧的皮革盔（涨 40%）"
+  },
+  {
+   "detail": null,
+   "floor": 2,
+   "tick": 881,
+   "what": "给 炮姐 的法宝 电磁炮 (+2) 喂了 4 件装备：4 级 → 5 级"
+  },
+  {
+   "detail": null,
+   "floor": 2,
+   "tick": 882,
+   "what": "买书 《暴爽秘籍-》×4 （别的货币）"
+  },
+  {
+   "detail": null,
+   "floor": 2,
+   "tick": 882,
+   "what": "买装备 戒指朱（给 91 号，预计涨 161%）花 金币 1"
+  },
+  {
+   "detail": null,
+   "floor": 2,
+   "tick": 1009,
+   "what": "雪清寒 用 《暴爽秘籍-》×1"
+  },
+  {
+   "detail": null,
+   "floor": 2,
+   "tick": 1010,
+   "what": "绯红蔷薇 用 《暴爽秘籍-》×1"
+  },
+  {
+   "detail": null,
+   "floor": 2,
+   "tick": 1011,
+   "what": "炮姐 用 《暴爽秘籍-》×1"
+  },
+  {
+   "detail": null,
+   "floor": 2,
+   "tick": 1012,
+   "what": "一打七 用 《暴爽秘籍-》×1"
+  },
+  {
+   "detail": {
+    "gold": 0
+   },
+   "floor": 2,
+   "tick": 1083,
+   "what": "买 初级副本挑战符文×5"
+  },
+  {
+   "detail": null,
+   "floor": 2,
+   "tick": 1083,
+   "what": "快进基础量：练级 0 场（出战的人都到等级上限），副本首领 6 次（王者 3 次）"
+  },
+  {
+   "detail": null,
+   "floor": 2,
+   "tick": 1109,
+   "what": "雪清寒 换上 山鬼（涨 62%）"
+  },
+  {
+   "detail": null,
+   "floor": 2,
+   "tick": 1109,
+   "what": "雪清寒 换上 新手套装：衣（涨 42%）"
+  },
+  {
+   "detail": null,
+   "floor": 2,
+   "tick": 1109,
+   "what": "绯红蔷薇 换上 传承：破杀（涨 104%）"
+  },
+  {
+   "detail": null,
+   "floor": 2,
+   "tick": 1109,
+   "what": "绯红蔷薇 换上 麻革鞋（涨 7%）"
+  },
+  {
+   "detail": null,
+   "floor": 2,
+   "tick": 1109,
+   "what": "一打七 换上 铁剑（涨 40%）"
+  },
+  {
+   "detail": null,
+   "floor": 2,
+   "tick": 1109,
+   "what": "一打七 换上 破旧的皮革盔（涨 99%）"
+  },
+  {
+   "detail": null,
+   "floor": 2,
+   "tick": 1109,
+   "what": "一打七 换上 学徒手套（涨 70%）"
+  },
+  {
+   "detail": null,
+   "floor": 2,
+   "tick": 1109,
+   "what": "一打七 换上 破旧的皮裤（涨 48%）"
+  },
+  {
+   "detail": null,
+   "floor": 2,
+   "tick": 1109,
+   "what": "强化 庚金→电磁炮 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 2,
+   "tick": 1109,
+   "what": "强化 庚金→电磁炮 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 2,
+   "tick": 1109,
+   "what": "鉴定 神秘珠·尘封×1：宝珠·玄甲·凝砂×1"
+  },
+  {
+   "detail": null,
+   "floor": 2,
+   "tick": 1109,
+   "what": "给 雪清寒 的 破旧的学徒帽 镶上 宝珠·玄甲·凝砂"
+  },
+  {
+   "detail": null,
+   "floor": 2,
+   "tick": 1109,
+   "what": "给 炮姐 的法宝 电磁炮 (+4) 喂了 8 件装备：5 级 → 7 级"
+  },
+  {
+   "detail": null,
+   "floor": 3,
+   "tick": 1890,
+   "what": "曼德斯 换上 破旧的皮革盔（涨 84%）"
+  },
+  {
+   "detail": null,
+   "floor": 3,
+   "tick": 1890,
+   "what": "给 炮姐 的法宝 电磁炮 (+4) 喂了 6 件装备：7 级 → 8 级"
+  },
+  {
+   "detail": null,
+   "floor": 3,
+   "tick": 1890,
+   "what": "雪清寒 进阶到第 1 阶"
+  },
+  {
+   "detail": {
+    "gold": 0
+   },
+   "floor": 3,
+   "tick": 2000,
+   "what": "买 初级副本挑战符文×5"
+  },
+  {
+   "detail": null,
+   "floor": 3,
+   "tick": 2000,
+   "what": "快进基础量：练级 0 场（出战的人都到等级上限），副本首领 6 次（王者 3 次）"
+  },
+  {
+   "detail": null,
+   "floor": 3,
+   "tick": 2031,
+   "what": "雪清寒 换上 学徒帽（涨 28%）"
+  },
+  {
+   "detail": null,
+   "floor": 3,
+   "tick": 2031,
+   "what": "雪清寒 换上 皮甲（涨 87%）"
+  },
+  {
+   "detail": null,
+   "floor": 3,
+   "tick": 2031,
+   "what": "雪清寒 换上 锈色手套（涨 18%）"
+  },
+  {
+   "detail": null,
+   "floor": 3,
+   "tick": 2031,
+   "what": "雪清寒 换上 塑料吊坠（涨 27%）"
+  },
+  {
+   "detail": null,
+   "floor": 3,
+   "tick": 2031,
+   "what": "绯红蔷薇 换上 破旧的学徒短袖（涨 87%）"
+  },
+  {
+   "detail": null,
+   "floor": 3,
+   "tick": 2031,
+   "what": "炮姐 换上 哥布林短刀（涨 3%）"
+  },
+  {
+   "detail": null,
+   "floor": 3,
+   "tick": 2031,
+   "what": "炮姐 换上 破旧的皮甲（涨 84%）"
+  },
+  {
+   "detail": null,
+   "floor": 3,
+   "tick": 2031,
+   "what": "炮姐 换上 麻革鞋（涨 13%）"
+  },
+  {
+   "detail": null,
+   "floor": 3,
+   "tick": 2031,
+   "what": "一打七 换上 剃须刀（涨 6%）"
+  },
+  {
+   "detail": null,
+   "floor": 3,
+   "tick": 2031,
+   "what": "一打七 换上 破旧的皮甲（涨 98%）"
+  },
+  {
+   "detail": null,
+   "floor": 3,
+   "tick": 2031,
+   "what": "曼德斯 换上 磨损的剃头刀（涨 242%）"
+  },
+  {
+   "detail": null,
+   "floor": 3,
+   "tick": 2031,
+   "what": "曼德斯 换上 学徒手套（涨 62%）"
+  },
+  {
+   "detail": null,
+   "floor": 3,
+   "tick": 2031,
+   "what": "给 炮姐 的法宝 电磁炮 (+4) 喂了 42 件装备：9 级 → 18 级（到当层上限）"
+  },
+  {
+   "detail": null,
+   "floor": 3,
+   "tick": 2031,
+   "what": "给 一打七 的法宝 戒指朱 喂了 7 件装备：1 级 → 4 级"
+  },
+  {
+   "detail": null,
+   "floor": 3,
+   "tick": 2031,
+   "what": "雪清寒 进阶到第 2 阶"
+  },
+  {
+   "detail": null,
+   "floor": 3,
+   "tick": 2031,
+   "what": "炮姐 用 被动书:秘境抽奖·全属性·Lv1×1"
+  },
+  {
+   "detail": null,
+   "floor": 3,
+   "tick": 2157,
+   "what": "买书 技能书:闪电杀×3 花 金币 60000"
+  },
+  {
+   "detail": null,
+   "floor": 3,
+   "tick": 2157,
+   "what": "买书 技能书:升龙拳×1 花 金币 20000"
+  },
+  {
+   "detail": null,
+   "floor": 3,
+   "tick": 2158,
+   "what": "雪清寒 用 技能书:闪电杀×1"
+  },
+  {
+   "detail": null,
+   "floor": 3,
+   "tick": 2159,
+   "what": "炮姐 用 技能书:闪电杀×1"
+  },
+  {
+   "detail": null,
+   "floor": 3,
+   "tick": 2160,
+   "what": "一打七 用 技能书:闪电杀×1"
+  },
+  {
+   "detail": null,
+   "floor": 3,
+   "tick": 2161,
+   "what": "绯红蔷薇 用 技能书:升龙拳×1"
+  },
+  {
+   "detail": null,
+   "floor": 4,
+   "tick": 2683,
+   "what": "一打七 换上 布袋（涨 24%）"
+  },
+  {
+   "detail": null,
+   "floor": 4,
+   "tick": 2683,
+   "what": "一打七 换上 麻革鞋（涨 14%）"
+  },
+  {
+   "detail": null,
+   "floor": 4,
+   "tick": 2683,
+   "what": "给 炮姐 的法宝 电磁炮 (+4) 喂了 2 件装备：18 级 → 18 级"
+  },
+  {
+   "detail": null,
+   "floor": 4,
+   "tick": 2683,
+   "what": "买强化石 劣质磨刀石×5 花 金币 5000"
+  },
+  {
+   "detail": null,
+   "floor": 4,
+   "tick": 2684,
+   "what": "强化 劣质磨刀石→山鬼 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 4,
+   "tick": 2684,
+   "what": "强化 劣质磨刀石→山鬼 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 4,
+   "tick": 2684,
+   "what": "强化 劣质磨刀石→山鬼 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 4,
+   "tick": 2684,
+   "what": "强化 劣质磨刀石→山鬼 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 4,
+   "tick": 2684,
+   "what": "强化 劣质磨刀石→山鬼 (+5) ×1"
+  },
+  {
+   "detail": {
+    "gold": 0
+   },
+   "floor": 4,
+   "tick": 2778,
+   "what": "买 初级副本挑战符文×5"
+  },
+  {
+   "detail": null,
+   "floor": 4,
+   "tick": 2778,
+   "what": "快进基础量：练级 0 场（出战的人都到等级上限），副本首领 6 次（王者 3 次）"
+  },
+  {
+   "detail": null,
+   "floor": 4,
+   "tick": 2807,
+   "what": "曼德斯 换上 破旧的学徒短袖（涨 103%）"
+  },
+  {
+   "detail": null,
+   "floor": 4,
+   "tick": 2807,
+   "what": "给 炮姐 的法宝 电磁炮 (+4) 喂了 10 件装备：18 级 → 20 级"
+  },
+  {
+   "detail": null,
+   "floor": 4,
+   "tick": 2807,
+   "what": "买强化石 劣质磨刀石×13 花 金币 13000"
+  },
+  {
+   "detail": null,
+   "floor": 4,
+   "tick": 2807,
+   "what": "买书 技能书:袭杀×1 花 金币 20000"
+  },
+  {
+   "detail": null,
+   "floor": 4,
+   "tick": 2808,
+   "what": "强化 劣质磨刀石→山鬼 (+6) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 4,
+   "tick": 2808,
+   "what": "强化 劣质磨刀石→传承：破杀 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 4,
+   "tick": 2808,
+   "what": "强化 劣质磨刀石→传承：破杀 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 4,
+   "tick": 2808,
+   "what": "强化 劣质磨刀石→传承：破杀 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 4,
+   "tick": 2808,
+   "what": "强化 劣质磨刀石→传承：破杀 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 4,
+   "tick": 2808,
+   "what": "强化 劣质磨刀石→传承：破杀 (+5) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 4,
+   "tick": 2808,
+   "what": "强化 劣质磨刀石→传承：破杀 (+6) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 4,
+   "tick": 2808,
+   "what": "强化 劣质磨刀石→传承：破杀 (+7) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 4,
+   "tick": 2808,
+   "what": "强化 劣质磨刀石→传承：破杀 (+8) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 4,
+   "tick": 2808,
+   "what": "强化 劣质磨刀石→天外天·电磁炮 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 4,
+   "tick": 2808,
+   "what": "强化 劣质磨刀石→天外天·电磁炮 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 4,
+   "tick": 2808,
+   "what": "强化 劣质磨刀石→哥布林短刀 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 4,
+   "tick": 2808,
+   "what": "强化 劣质磨刀石→哥布林短刀 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 4,
+   "tick": 2808,
+   "what": "炮姐 用 技能书:袭杀×1"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3337,
+   "what": "曼德斯 换上 磨损的剃头刀（涨 74%）"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3337,
+   "what": "曼德斯 换上 麻革鞋（涨 16%）"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3337,
+   "what": "给 炮姐 的法宝 电磁炮 (+4) 喂了 2 件装备：20 级 → 20 级"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3337,
+   "what": "买强化石 劣质磨刀石×6 花 金币 6000"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3338,
+   "what": "强化 劣质磨刀石→哥布林短刀 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3338,
+   "what": "强化 劣质磨刀石→哥布林短刀 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3338,
+   "what": "强化 劣质磨刀石→哥布林短刀 (+5) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3338,
+   "what": "强化 劣质磨刀石→哥布林短刀 (+6) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3338,
+   "what": "强化 劣质磨刀石→哥布林短刀 (+7) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3338,
+   "what": "强化 劣质磨刀石→哥布林短刀 (+8) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3434,
+   "what": "绯红蔷薇 换上 传承:鱼齿弩（涨 51%）"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3434,
+   "what": "炮姐 换上 巨灵拳套（涨 16%）"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3434,
+   "what": "曼德斯 换上 布袋（涨 21%）"
+  },
+  {
+   "detail": {
+    "gold": 0
+   },
+   "floor": 5,
+   "tick": 3434,
+   "what": "买 初级副本挑战符文×5"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3434,
+   "what": "快进基础量：练级 2 场（出战的人都到等级上限），副本首领 6 次（王者 3 次）"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3466,
+   "what": "雪清寒 换上 加固皮甲（涨 33%）"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3466,
+   "what": "雪清寒 换上 硬布腰带（涨 18%）"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3466,
+   "what": "雪清寒 换上 学徒裤（涨 22%）"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3466,
+   "what": "雪清寒 换上 优秀学徒短靴（涨 12%）"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3466,
+   "what": "绯红蔷薇 换上 皮革盔（涨 10%）"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3466,
+   "what": "绯红蔷薇 换上 加固皮裤（涨 29%）"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3466,
+   "what": "绯红蔷薇 换上 博学便靴（涨 11%）"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3466,
+   "what": "绯红蔷薇 换上 塑料吊坠（涨 19%）"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3466,
+   "what": "炮姐 换上 传承：破杀 (+8)（涨 4%）"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3466,
+   "what": "一打七 换上 哥布林短刀 (+8)（涨 33%）"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3466,
+   "what": "强化 庚金→电磁炮 (+5) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3466,
+   "what": "强化 庚金→电磁炮 (+6) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3466,
+   "what": "强化 庚金→电磁炮 (+7) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3466,
+   "what": "强化 庚金→电磁炮 (+8) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3466,
+   "what": "鉴定 神秘珠·尘封×1：宝珠·锋刃·凝砂×1"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3466,
+   "what": "给 雪清寒 的 山鬼 (+6) 镶上 宝珠·锋刃·凝砂"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3466,
+   "what": "给 炮姐 的法宝 电磁炮 (+8) 喂了 18 件装备：21 级 → 24 级（到当层上限）"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3466,
+   "what": "给 一打七 的法宝 戒指朱 喂了 44 件装备：4 级 → 15 级"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3466,
+   "what": "一打七 进阶到第 1 阶"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3466,
+   "what": "一打七 进阶到第 2 阶"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3466,
+   "what": "曼德斯 进阶到第 1 阶"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3466,
+   "what": "买强化石 劣质磨刀石×14 花 金币 14000"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3466,
+   "what": "买书 技能书:升龙拳×1 花 金币 20000"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3466,
+   "what": "买书 《易筋洗髓经》入门×1 （别的货币）"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3583,
+   "what": "强化 劣质磨刀石→传承:鱼齿弩 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3583,
+   "what": "强化 劣质磨刀石→传承:鱼齿弩 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3583,
+   "what": "强化 劣质磨刀石→传承:鱼齿弩 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3583,
+   "what": "强化 劣质磨刀石→传承:鱼齿弩 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3583,
+   "what": "强化 劣质磨刀石→传承:鱼齿弩 (+5) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3583,
+   "what": "强化 劣质磨刀石→传承:鱼齿弩 (+6) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3583,
+   "what": "强化 劣质磨刀石→传承:鱼齿弩 (+7) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3583,
+   "what": "强化 劣质磨刀石→传承:鱼齿弩 (+8) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3583,
+   "what": "强化 劣质磨刀石→磨损的剃头刀 (+1) ×2"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3583,
+   "what": "强化 劣质磨刀石→磨损的剃头刀 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3583,
+   "what": "强化 劣质磨刀石→磨损的剃头刀 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3583,
+   "what": "强化 劣质磨刀石→磨损的剃头刀 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3583,
+   "what": "强化 劣质磨刀石→磨损的剃头刀 (+5) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3583,
+   "what": "炮姐 用 技能书:升龙拳×1"
+  },
+  {
+   "detail": null,
+   "floor": 5,
+   "tick": 3584,
+   "what": "雪清寒 用 《易筋洗髓经》入门×1"
+  },
+  {
+   "detail": {
+    "after": [
+     1,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "before": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "floor": 6,
+   "tick": 5527,
+   "what": "烙印立境"
+  },
+  {
+   "detail": {
+    "after": [
+     1,
+     1,
+     0,
+     0,
+     0,
+     0
+    ],
+    "before": [
+     1,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "floor": 6,
+   "tick": 5697,
+   "what": "烙印立境"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5697,
+   "what": "绯红蔷薇 换上 加固皮甲（涨 40%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5697,
+   "what": "炮姐 换上 加固皮革鞋（涨 10%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5697,
+   "what": "给 炮姐 的法宝 电磁炮 (+8) 喂了 9 件装备：24 级 → 25 级"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5697,
+   "what": "曼德斯 进阶到第 2 阶"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5697,
+   "what": "买强化石 劣质磨刀石×9 花 金币 9000"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5697,
+   "what": "买强化石 劣质魔力晶片×9 花 金币 9000"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5697,
+   "what": "买强化石 轻型护甲片×3 花 金币 3000"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5697,
+   "what": "买书 技能书:满弦射击×1 花 金币 20000"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5697,
+   "what": "买书 技能书:袭杀×1 花 金币 20000"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5698,
+   "what": "强化 劣质磨刀石→磨损的剃头刀 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5698,
+   "what": "强化 劣质磨刀石→磨损的剃头刀 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5698,
+   "what": "强化 劣质磨刀石→磨损的剃头刀 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5698,
+   "what": "强化 劣质磨刀石→磨损的剃头刀 (+5) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5698,
+   "what": "强化 劣质磨刀石→磨损的剃头刀 (+6) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5698,
+   "what": "强化 劣质磨刀石→磨损的剃头刀 (+7) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5698,
+   "what": "强化 劣质磨刀石→磨损的剃头刀 (+8) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5698,
+   "what": "强化 劣质磨刀石→磨损的剃头刀 (+9) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5698,
+   "what": "强化 劣质磨刀石→磨损的剃头刀 (+10) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5698,
+   "what": "强化 轻型护甲片→学徒帽 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5698,
+   "what": "强化 轻型护甲片→学徒帽 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5698,
+   "what": "强化 轻型护甲片→学徒帽 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5698,
+   "what": "绯红蔷薇 用 技能书:满弦射击×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5699,
+   "what": "一打七 用 技能书:袭杀×1"
+  },
+  {
+   "detail": {
+    "gold": 0
+   },
+   "floor": 6,
+   "tick": 5807,
+   "what": "买 初级副本挑战符文×5"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5807,
+   "what": "快进基础量：练级 0 场（出战的人都到等级上限），副本首领 6 次（王者 3 次）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "雪清寒 换上 充能之书（涨 59%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "雪清寒 换上 魔法增幅密卷（涨 109%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "雪清寒 换上 充盈兜帽（涨 23%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "雪清寒 换上 罗伊·马斯坦的火焰手套（涨 38%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "雪清寒 换上 游侠长裤（涨 13%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "雪清寒 换上 溢满之靴（涨 13%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "雪清寒 换上 涓滴意念（涨 36%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "雪清寒 换上 暹罗之恋（涨 90%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "绯红蔷薇 换上 充盈兜帽（涨 45%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "绯红蔷薇 换上 游侠皮甲（涨 19%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "绯红蔷薇 换上 幸运7（涨 34%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "绯红蔷薇 换上 法师裤（涨 9%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "绯红蔷薇 换上 溢满之靴（涨 15%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "绯红蔷薇 换上 晶石项链（涨 11%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "绯红蔷薇 换上 悲伤之戒（涨 76%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "炮姐 换上 雷切（涨 15%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "炮姐 换上 充盈兜帽（涨 62%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "炮姐 换上 皮甲（涨 25%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "炮姐 换上 幸运7（涨 31%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "炮姐 换上 学徒裤（涨 18%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "炮姐 换上 溢满之靴（涨 12%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "炮姐 换上 山脉项圈（涨 18%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "炮姐 换上 悲伤之戒（涨 50%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "一打七 换上 雷切（涨 97%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "一打七 换上 游侠兜帽（涨 38%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "一打七 换上 幸运7（涨 40%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "一打七 换上 学徒裤（涨 6%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "一打七 换上 溢满之靴（涨 23%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "一打七 换上 涓滴意念（涨 18%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "一打七 换上 悲伤之戒（涨 68%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "曼德斯 换上 涂毒小刀（涨 122%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "曼德斯 换上 匕首（涨 31%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "曼德斯 换上 游侠兜帽（涨 41%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "曼德斯 换上 百战护手（涨 46%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "曼德斯 换上 溢满之靴（涨 24%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "曼德斯 换上 涓滴意念（涨 18%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "曼德斯 换上 悲伤之戒（涨 75%）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "强化 劣质魔力晶片→充能之书 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "强化 劣质魔力晶片→充能之书 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "强化 劣质魔力晶片→充能之书 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "强化 劣质魔力晶片→充能之书 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "强化 劣质魔力晶片→充能之书 (+5) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "强化 劣质魔力晶片→充能之书 (+6) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "强化 劣质魔力晶片→充能之书 (+7) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "强化 劣质魔力晶片→充能之书 (+8) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "强化 劣质魔力晶片→充能之书 (+9) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "强化 庚金→电磁炮 (+9) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "强化 庚金→电磁炮 (+10) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "强化 庚金→电磁炮 (+11) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "强化 庚金→电磁炮 (+12) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "强化 庚金→电磁炮 (+13) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "给 炮姐 的法宝 电磁炮 (+13) 喂了 4 件装备：26 级 → 27 级（到当层上限）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "给 一打七 的法宝 戒指朱 喂了 57 件装备：16 级 → 27 级（到当层上限）"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "买强化石 劣质磨刀石×24 花 金币 24000"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "买强化石 劣质魔力晶片×24 花 金币 24000"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "买强化石 轻型护甲片×13 花 金币 13000"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "买书 技能书:斩杀×2 花 金币 40000"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5841,
+   "what": "买书 技能书:百步穿杨×1 花 金币 20000"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5960,
+   "what": "强化 劣质磨刀石→充能之书 (+10) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5960,
+   "what": "强化 劣质磨刀石→充能之书 (+11) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5960,
+   "what": "强化 劣质磨刀石→充能之书 (+12) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5960,
+   "what": "强化 劣质磨刀石→雷切 (+1) ×2"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5960,
+   "what": "强化 劣质磨刀石→雷切 (+2) ×2"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5960,
+   "what": "强化 劣质磨刀石→雷切 (+3) ×2"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5960,
+   "what": "强化 劣质磨刀石→雷切 (+4) ×2"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5960,
+   "what": "强化 劣质磨刀石→雷切 (+5) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5960,
+   "what": "强化 劣质磨刀石→雷切 (+6) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5960,
+   "what": "强化 劣质磨刀石→涂毒小刀 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5960,
+   "what": "强化 劣质磨刀石→涂毒小刀 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5960,
+   "what": "强化 劣质磨刀石→涂毒小刀 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5960,
+   "what": "强化 劣质磨刀石→涂毒小刀 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5960,
+   "what": "强化 劣质磨刀石→匕首 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5960,
+   "what": "强化 劣质磨刀石→匕首 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5960,
+   "what": "强化 劣质磨刀石→匕首 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5960,
+   "what": "强化 劣质磨刀石→匕首 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5960,
+   "what": "强化 劣质磨刀石→匕首 (+5) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5960,
+   "what": "强化 劣质磨刀石→匕首 (+6) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5960,
+   "what": "强化 劣质磨刀石→匕首 (+7) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5960,
+   "what": "强化 轻型护甲片→魔法增幅密卷 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5960,
+   "what": "强化 轻型护甲片→魔法增幅密卷 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5960,
+   "what": "强化 轻型护甲片→魔法增幅密卷 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5960,
+   "what": "强化 轻型护甲片→魔法增幅密卷 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5960,
+   "what": "强化 轻型护甲片→魔法增幅密卷 (+5) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5960,
+   "what": "强化 轻型护甲片→魔法增幅密卷 (+6) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5960,
+   "what": "强化 轻型护甲片→充盈兜帽 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5960,
+   "what": "强化 轻型护甲片→充盈兜帽 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5960,
+   "what": "强化 轻型护甲片→充盈兜帽 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5960,
+   "what": "强化 轻型护甲片→加固皮甲 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5960,
+   "what": "强化 轻型护甲片→加固皮甲 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5960,
+   "what": "强化 轻型护甲片→加固皮甲 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5960,
+   "what": "强化 轻型护甲片→加固皮甲 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5960,
+   "what": "炮姐 用 技能书:斩杀×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5961,
+   "what": "一打七 用 技能书:斩杀×1"
+  },
+  {
+   "detail": null,
+   "floor": 6,
+   "tick": 5962,
+   "what": "绯红蔷薇 用 技能书:百步穿杨×1"
+  },
+  {
+   "detail": {
+    "after": [
+     1,
+     1,
+     1,
+     0,
+     0,
+     0
+    ],
+    "before": [
+     1,
+     1,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "floor": 7,
+   "tick": 6609,
+   "what": "烙印立境"
+  },
+  {
+   "detail": {
+    "after": [
+     1,
+     1,
+     1,
+     1,
+     0,
+     0
+    ],
+    "before": [
+     1,
+     1,
+     1,
+     0,
+     0,
+     0
+    ]
+   },
+   "floor": 7,
+   "tick": 6804,
+   "what": "烙印立境"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6804,
+   "what": "绯红蔷薇 换上 铁锁裤（涨 5%）"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6804,
+   "what": "给 炮姐 的法宝 电磁炮 (+13) 喂了 15 件装备：27 级 → 30 级（到当层上限）"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6804,
+   "what": "给 一打七 的法宝 戒指朱 喂了 11 件装备：27 级 → 30 级（到当层上限）"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6804,
+   "what": "买强化石 轻型护甲片×126 花 金币 126000"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→加固皮甲 (+5) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→加固皮甲 (+6) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→加固皮甲 (+7) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→加固皮甲 (+8) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→加固皮甲 (+9) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→加固皮甲 (+10) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→加固皮甲 (+11) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→游侠长裤 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→游侠长裤 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→游侠长裤 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→游侠长裤 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→游侠长裤 (+5) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→游侠长裤 (+6) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→罗伊·马斯坦的火焰手套 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→溢满之靴 (+1) ×3"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→溢满之靴 (+2) ×2"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→溢满之靴 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→溢满之靴 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→溢满之靴 (+5) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→溢满之靴 (+6) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→溢满之靴 (+7) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→溢满之靴 (+8) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→溢满之靴 (+9) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→溢满之靴 (+10) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→硬布腰带 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→硬布腰带 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→硬布腰带 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→硬布腰带 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→涓滴意念 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→涓滴意念 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→涓滴意念 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→涓滴意念 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→涓滴意念 (+5) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→涓滴意念 (+6) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→暹罗之恋 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→暹罗之恋 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→暹罗之恋 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→充盈兜帽 (+1) ×2"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→充盈兜帽 (+2) ×2"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→充盈兜帽 (+3) ×2"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→充盈兜帽 (+4) ×2"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→充盈兜帽 (+5) ×2"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→充盈兜帽 (+6) ×2"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→充盈兜帽 (+7) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→充盈兜帽 (+8) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→充盈兜帽 (+9) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→游侠皮甲 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→游侠皮甲 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→游侠皮甲 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→游侠皮甲 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→游侠皮甲 (+5) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→游侠皮甲 (+6) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→游侠皮甲 (+7) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→游侠皮甲 (+8) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→游侠皮甲 (+9) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→游侠皮甲 (+10) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→游侠皮甲 (+11) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→游侠皮甲 (+12) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→铁锁裤 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→幸运7 (+1) ×2"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→幸运7 (+2) ×2"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→幸运7 (+3) ×2"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→幸运7 (+4) ×2"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→布袋 (+1) ×2"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→晶石项链 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→晶石项链 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→晶石项链 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→悲伤之戒 (+1) ×2"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→悲伤之戒 (+2) ×2"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→悲伤之戒 (+3) ×2"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→悲伤之戒 (+4) ×2"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→悲伤之戒 (+5) ×2"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→皮甲 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→皮甲 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→皮甲 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→皮甲 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→皮甲 (+5) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→学徒裤 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→学徒裤 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→学徒裤 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→学徒裤 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→学徒裤 (+5) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→学徒裤 (+6) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→学徒裤 (+7) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→学徒裤 (+8) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→学徒裤 (+9) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→学徒裤 (+10) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→幸运7 (+5) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→幸运7 (+6) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→布袋 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→布袋 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→布袋 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→布袋 (+5) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→布袋 (+6) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→布袋 (+7) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→布袋 (+8) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→山脉项圈 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→山脉项圈 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→山脉项圈 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→游侠兜帽 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→游侠兜帽 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→游侠兜帽 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→游侠兜帽 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→游侠兜帽 (+5) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→游侠兜帽 (+6) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→游侠兜帽 (+7) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6805,
+   "what": "强化 轻型护甲片→游侠兜帽 (+8) ×1"
+  },
+  {
+   "detail": {
+    "gold": 0
+   },
+   "floor": 7,
+   "tick": 6904,
+   "what": "买 初级副本挑战符文×5"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6904,
+   "what": "快进基础量：练级 0 场（出战的人都到等级上限），副本首领 6 次（王者 3 次）"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6937,
+   "what": "绯红蔷薇 换上 弹跳之靴（涨 3%）"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6937,
+   "what": "一打七 换上 加固皮裤（涨 19%）"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6937,
+   "what": "强化 庚金→电磁炮 (+14) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6937,
+   "what": "强化 庚金→电磁炮 (+15) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6937,
+   "what": "雪清寒 的神族祝福进到第 2 阶"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6937,
+   "what": "炮姐 用 被动书:秘境抽奖·技能消耗降低·Lv2×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6938,
+   "what": "买强化石 轻型护甲片×103 花 金币 103000"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→弹跳之靴 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→弹跳之靴 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→弹跳之靴 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→弹跳之靴 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→弹跳之靴 (+5) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→弹跳之靴 (+6) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→弹跳之靴 (+7) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→弹跳之靴 (+8) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→弹跳之靴 (+9) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→弹跳之靴 (+10) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→弹跳之靴 (+11) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→游侠兜帽 (+9) ×2"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→游侠兜帽 (+10) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→游侠兜帽 (+11) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→游侠兜帽 (+12) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→破旧的皮甲 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→破旧的皮甲 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→破旧的皮甲 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→破旧的皮甲 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→破旧的皮甲 (+5) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→破旧的皮甲 (+6) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→破旧的皮甲 (+7) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→破旧的皮甲 (+8) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→加固皮裤 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→加固皮裤 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→加固皮裤 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→幸运7 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→幸运7 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→幸运7 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→幸运7 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→幸运7 (+5) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→幸运7 (+6) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→幸运7 (+7) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→溢满之靴 (+1) ×2"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→溢满之靴 (+2) ×2"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→溢满之靴 (+3) ×2"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→溢满之靴 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→溢满之靴 (+5) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→溢满之靴 (+6) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→溢满之靴 (+7) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→布袋 (+1) ×2"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→布袋 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→布袋 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→布袋 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→布袋 (+5) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→布袋 (+6) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→布袋 (+7) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→布袋 (+8) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→布袋 (+9) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→涓滴意念 (+1) ×2"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→涓滴意念 (+2) ×2"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→涓滴意念 (+3) ×2"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→涓滴意念 (+4) ×2"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→悲伤之戒 (+1) ×2"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→悲伤之戒 (+2) ×2"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→游侠兜帽 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→游侠兜帽 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→游侠兜帽 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→游侠兜帽 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→游侠兜帽 (+5) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→游侠兜帽 (+6) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→游侠兜帽 (+7) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→游侠兜帽 (+8) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→破旧的学徒短袖 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→破旧的学徒裤 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→破旧的学徒裤 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→破旧的学徒裤 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→破旧的学徒裤 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→破旧的学徒裤 (+5) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→破旧的学徒裤 (+6) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→破旧的学徒裤 (+7) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→破旧的学徒裤 (+8) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→破旧的学徒裤 (+9) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→破旧的学徒裤 (+10) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→破旧的学徒裤 (+11) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→破旧的学徒裤 (+12) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→百战护手 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→百战护手 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→百战护手 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→百战护手 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→百战护手 (+5) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→百战护手 (+6) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→百战护手 (+7) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→百战护手 (+8) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→悲伤之戒 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→悲伤之戒 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→悲伤之戒 (+5) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→悲伤之戒 (+6) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→悲伤之戒 (+7) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→悲伤之戒 (+8) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→悲伤之戒 (+9) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 7,
+   "tick": 6939,
+   "what": "强化 轻型护甲片→悲伤之戒 (+10) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7370,
+   "what": "给 炮姐 的法宝 电磁炮 (+15) 喂了 17 件装备：30 级 → 33 级（到当层上限）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7370,
+   "what": "给 一打七 的法宝 戒指朱 喂了 12 件装备：30 级 → 33 级（到当层上限）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7477,
+   "what": "雪清寒 换上 波动长袍（涨 39%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7477,
+   "what": "雪清寒 换上 地灵之裤（涨 11%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7477,
+   "what": "绯红蔷薇 换上 千钧枪（涨 5%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7477,
+   "what": "绯红蔷薇 换上 精致法师长袍（涨 9%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7477,
+   "what": "绯红蔷薇 换上 黑荆棘腿甲（涨 16%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7477,
+   "what": "炮姐 换上 战场医师的防身武器（涨 4%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7477,
+   "what": "炮姐 换上 闪避之靴（涨 2%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7477,
+   "what": "一打七 换上 金钱镖（涨 15%）"
+  },
+  {
+   "detail": {
+    "gold": 0
+   },
+   "floor": 8,
+   "tick": 7477,
+   "what": "买 中级副本挑战符文×5"
+  },
+  {
+   "detail": {
+    "gold": 0
+   },
+   "floor": 8,
+   "tick": 7477,
+   "what": "买 中级副本挑战符文×5"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7477,
+   "what": "快进基础量：练级 6 场（出战的人都到等级上限），副本首领 6 次（王者 3 次）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7506,
+   "what": "雪清寒 换上 极速（涨 10%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7506,
+   "what": "绯红蔷薇 换上 龙眼巨剑（涨 2%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7506,
+   "what": "炮姐 换上 传承:鱼齿弩 (+8)（涨 10%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7506,
+   "what": "炮姐 换上 游侠皮甲 (+12)（涨 26%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7506,
+   "what": "炮姐 换上 游侠长裤 (+6)（涨 8%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7506,
+   "what": "一打七 换上 加固皮甲 (+11)（涨 39%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7506,
+   "what": "一打七 换上 铁锁裤 (+1)（涨 3%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7506,
+   "what": "强化 劣质魔力晶片→龙眼巨剑 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7506,
+   "what": "强化 劣质魔力晶片→龙眼巨剑 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7506,
+   "what": "强化 劣质魔力晶片→龙眼巨剑 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7506,
+   "what": "强化 劣质魔力晶片→龙眼巨剑 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7506,
+   "what": "强化 劣质魔力晶片→龙眼巨剑 (+5) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7506,
+   "what": "强化 劣质魔力晶片→龙眼巨剑 (+6) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7506,
+   "what": "强化 劣质魔力晶片→金钱镖 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7506,
+   "what": "强化 劣质魔力晶片→金钱镖 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7506,
+   "what": "强化 劣质魔力晶片→金钱镖 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7506,
+   "what": "强化 劣质魔力晶片→金钱镖 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7506,
+   "what": "强化 劣质魔力晶片→金钱镖 (+5) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7506,
+   "what": "强化 劣质魔力晶片→金钱镖 (+6) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7506,
+   "what": "强化 劣质魔力晶片→金钱镖 (+7) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7506,
+   "what": "强化 劣质魔力晶片→金钱镖 (+8) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7506,
+   "what": "强化 劣质魔力晶片→金钱镖 (+9) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7506,
+   "what": "强化 劣质魔力晶片→金钱镖 (+10) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7506,
+   "what": "强化 劣质魔力晶片→金钱镖 (+11) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7506,
+   "what": "绯红蔷薇 的神族祝福进到第 2 阶"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7506,
+   "what": "给 雪清寒 的法宝 极速 喂了 50 件装备：1 级 → 19 级"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7506,
+   "what": "买强化石 轻型护甲片×20 花 金币 20000"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7506,
+   "what": "买书 技能书:闪电杀×1 花 金币 20000"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7506,
+   "what": "买书 技能书:满弦射击×1 花 金币 20000"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7506,
+   "what": "买书 技能书:百步穿杨×1 花 金币 20000"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7611,
+   "what": "强化 轻型护甲片→波动长袍 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7611,
+   "what": "强化 轻型护甲片→波动长袍 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7611,
+   "what": "强化 轻型护甲片→波动长袍 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7611,
+   "what": "强化 轻型护甲片→精致法师长袍 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7611,
+   "what": "强化 轻型护甲片→精致法师长袍 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7611,
+   "what": "强化 轻型护甲片→精致法师长袍 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7611,
+   "what": "强化 轻型护甲片→精致法师长袍 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7611,
+   "what": "强化 轻型护甲片→精致法师长袍 (+5) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7611,
+   "what": "强化 轻型护甲片→精致法师长袍 (+6) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7611,
+   "what": "强化 轻型护甲片→闪避之靴 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7611,
+   "what": "强化 轻型护甲片→闪避之靴 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7611,
+   "what": "强化 轻型护甲片→闪避之靴 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7611,
+   "what": "强化 轻型护甲片→闪避之靴 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7611,
+   "what": "强化 轻型护甲片→闪避之靴 (+5) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7611,
+   "what": "强化 轻型护甲片→闪避之靴 (+6) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7611,
+   "what": "强化 轻型护甲片→闪避之靴 (+7) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7611,
+   "what": "强化 轻型护甲片→闪避之靴 (+8) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7611,
+   "what": "强化 轻型护甲片→闪避之靴 (+9) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7611,
+   "what": "强化 轻型护甲片→闪避之靴 (+10) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7611,
+   "what": "强化 轻型护甲片→闪避之靴 (+11) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7611,
+   "what": "绯红蔷薇 用 技能书:闪电杀×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7612,
+   "what": "炮姐 用 技能书:满弦射击×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7613,
+   "what": "炮姐 用 技能书:百步穿杨×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "绯红蔷薇 换上 寒冬外套（涨 20%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "绯红蔷薇 换上 秘术绸缎手套（涨 3%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "绯红蔷薇 换上 地灵之裤（涨 10%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "绯红蔷薇 换上 治疗天使挂坠（涨 36%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "炮姐 换上 寒冬外套（涨 32%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "炮姐 换上 黑荆棘腿甲（涨 6%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "一打七 换上 波动长袍（涨 34%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "一打七 换上 黑荆棘腿甲（涨 12%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "曼德斯 换上 寒冬外套（涨 99%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "曼德斯 换上 秘术绸缎之靴（涨 3%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "快进加刷：练级 6 场（），副本首领 2 次（王者 2 次）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "一打七 换上 黑荆棘腿甲（涨 2%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "曼德斯 换上 精致匕首（涨 2%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "曼德斯 换上 游侠长裤 (+6)（涨 21%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "曼德斯 换上 晶石项链 (+3)（涨 4%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "强化 劣质魔力晶片→精致匕首 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "强化 劣质魔力晶片→精致匕首 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "强化 劣质魔力晶片→精致匕首 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "强化 劣质魔力晶片→精致匕首 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "强化 劣质魔力晶片→精致匕首 (+5) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "强化 劣质魔力晶片→精致匕首 (+6) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "给 雪清寒 的法宝 极速 喂了 35 件装备：19 级 → 28 级"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "雪清寒 换上 秘术绸缎手套（涨 6%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "雪清寒 换上 狂怒束带（涨 13%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "绯红蔷薇 换上 偃月（涨 4%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "绯红蔷薇 换上 狂怒束带（涨 26%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "绯红蔷薇 换上 玉质指环（涨 3%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "曼德斯 换上 布腰带（涨 4%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "曼德斯 换上 魔导之裤（涨 2%）"
+  },
+  {
+   "detail": {
+    "gold": 0
+   },
+   "floor": 8,
+   "tick": 7679,
+   "what": "买 中级副本挑战符文×5"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "快进加刷：练级 12 场（），副本首领 4 次（王者 4 次）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "炮姐 换上 龙眼巨剑 (+6)（涨 3%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "炮姐 换上 硬布腰带 (+4)（涨 6%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "一打七 换上 硬布腰带（涨 5%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "一打七 换上 悲伤之戒 (+5)（涨 2%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "强化 劣质魔力晶片→偃月 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "强化 符石:疾驰→秘术绸缎手套 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "炮姐 的神族祝福进到第 2 阶"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "给 雪清寒 的法宝 极速 喂了 24 件装备：28 级 → 33 级（到当层上限）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "雪清寒 换上 波动长袍（涨 7%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "绯红蔷薇 换上 秘术绸缎手套（涨 4%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "绯红蔷薇 换上 地灵之裤（涨 2%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "炮姐 换上 冰鳞镖（涨 21%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "炮姐 换上 传承:佛光丸（涨 9%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "炮姐 换上 波动长袍（涨 3%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "炮姐 换上 黑荆棘护手（涨 2%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "炮姐 换上 狂怒束带（涨 16%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "炮姐 换上 地灵之裤（涨 4%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "一打七 换上 金钱镖（涨 6%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "一打七 换上 寒冬外套（涨 3%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "一打七 换上 狂怒束带（涨 18%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "一打七 换上 地灵之裤（涨 3%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "一打七 换上 秘术绸缎之靴（涨 2%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "曼德斯 换上 充盈兜帽（涨 2%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "曼德斯 换上 波动长袍（涨 2%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "曼德斯 换上 狂怒束带（涨 32%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "曼德斯 换上 地灵之裤（涨 8%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "快进加刷：练级 24 场（），副本首领 6 次（王者 6 次）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "雪清寒 换上 影子兜帽（涨 4%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "雪清寒 换上 堕入邪恶护手（涨 9%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "绯红蔷薇 换上 极速（涨 11%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "炮姐 换上 龙眼巨剑 (+6)（涨 3%）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "强化 符石:祥瑞→影子兜帽 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "强化 符石:疾驰→影子兜帽 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "强化 庚金→极速 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "鉴定 神秘珠·灵蕴×1：宝珠·秘法·蕴灵×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "给 雪清寒 的 充能之书 (+12) 镶上 宝珠·秘法·蕴灵"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "一打七 的神族祝福进到第 2 阶"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7679,
+   "what": "给 绯红蔷薇 的法宝 极速 喂了 101 件装备：1 级 → 33 级（到当层上限）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7845,
+   "what": "雪清寒 进阶到第 3 阶"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7845,
+   "what": "买强化石 劣质磨刀石×23 花 金币 23000"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7845,
+   "what": "买强化石 劣质魔力晶片×23 花 金币 23000"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7845,
+   "what": "买强化石 轻型护甲片×7 花 金币 7000"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7845,
+   "what": "买书 《易筋洗髓经》入门×1 （别的货币）"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7846,
+   "what": "强化 劣质磨刀石→偃月 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7846,
+   "what": "强化 劣质磨刀石→偃月 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7846,
+   "what": "强化 劣质磨刀石→偃月 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7846,
+   "what": "强化 劣质磨刀石→偃月 (+5) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7846,
+   "what": "强化 劣质磨刀石→偃月 (+6) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7846,
+   "what": "强化 劣质磨刀石→偃月 (+7) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7846,
+   "what": "强化 劣质磨刀石→偃月 (+8) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7846,
+   "what": "强化 劣质磨刀石→偃月 (+9) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7846,
+   "what": "强化 劣质磨刀石→偃月 (+10) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7846,
+   "what": "强化 劣质磨刀石→偃月 (+11) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7846,
+   "what": "强化 劣质磨刀石→冰鳞镖 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7846,
+   "what": "强化 劣质磨刀石→冰鳞镖 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7846,
+   "what": "强化 劣质磨刀石→冰鳞镖 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7846,
+   "what": "强化 劣质磨刀石→冰鳞镖 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7846,
+   "what": "强化 劣质磨刀石→冰鳞镖 (+5) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7846,
+   "what": "强化 劣质磨刀石→冰鳞镖 (+6) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7846,
+   "what": "强化 劣质磨刀石→冰鳞镖 (+7) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7846,
+   "what": "强化 劣质磨刀石→冰鳞镖 (+8) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7846,
+   "what": "强化 劣质磨刀石→冰鳞镖 (+9) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7846,
+   "what": "强化 劣质磨刀石→冰鳞镖 (+10) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7846,
+   "what": "强化 劣质磨刀石→金钱镖 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7846,
+   "what": "强化 劣质磨刀石→金钱镖 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7846,
+   "what": "强化 劣质磨刀石→金钱镖 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7846,
+   "what": "强化 轻型护甲片→波动长袍 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7846,
+   "what": "强化 轻型护甲片→波动长袍 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7846,
+   "what": "强化 轻型护甲片→波动长袍 (+3) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7846,
+   "what": "强化 轻型护甲片→波动长袍 (+4) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7846,
+   "what": "强化 轻型护甲片→波动长袍 (+5) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7846,
+   "what": "强化 轻型护甲片→堕入邪恶护手 (+1) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7846,
+   "what": "强化 轻型护甲片→堕入邪恶护手 (+2) ×1"
+  },
+  {
+   "detail": null,
+   "floor": 8,
+   "tick": 7846,
+   "what": "绯红蔷薇 用 《易筋洗髓经》入门×1"
+  }
+ ],
+ "keys": 2085,
+ "levels": [
+  25,
+  25,
+  25,
+  25,
+  25,
+  25
+ ],
+ "lineup": [
+  18,
+  117,
+  158,
+  26,
+  91
+ ],
+ "lineup_weak": [
+  true,
+  false,
+  false,
+  true,
+  true
+ ],
+ "maps": {
+  "3": 2,
+  "4": 18,
+  "5": 2,
+  "6": 2,
+  "7": 2,
+  "10": 2,
+  "12": 3,
+  "13": 3,
+  "61": 2,
+  "158": 1
+ },
+ "messages": 201,
+ "milestones": {
+  "bag_used": 2031,
+  "battle_finished": 844,
+  "battle_started": 716,
+  "battle_won": 844,
+  "brand_carve": 278,
+  "brand_stand": 5527,
+  "brand_trial": 5368,
+  "choice_made": 237,
+  "equipped": 466,
+  "event_tried": 167,
+  "exchange_direct": 372,
+  "ff_done": 439,
+  "floor_1_cleared": 853,
+  "floor_2_cleared": 1856,
+  "floor_3_cleared": 2651,
+  "floor_4_cleared": 3302,
+  "floor_5_cleared": 4195,
+  "floor_6_cleared": 6326,
+  "floor_7_cleared": 7331,
+  "form_pressed": 2,
+  "formation_changed": 466,
+  "game_over": 9167,
+  "growth_done": 373,
+  "guardian_challenged": 699,
+  "guardian_sample_loss": 7679,
+  "in_game": 7,
+  "item_used": 1009,
+  "map_10": 3432,
+  "map_12": 7476,
+  "map_13": 4290,
+  "map_158": 4540,
+  "map_3": 1082,
+  "map_4": 7,
+  "map_5": 438,
+  "map_6": 1984,
+  "map_61": 6902,
+  "map_7": 2777,
+  "new_game_pressed": 1,
+  "overlay_seen": 54,
+  "saved": 373,
+  "saved_hurt_6": 5697,
+  "saved_hurt_7": 6806,
+  "second_map": 438,
+  "shop_bought": 2157,
+  "title": 1
+ },
+ "mode": "climb",
+ "msec": 648897,
+ "pass_after": 0,
+ "sample_defeats": 3,
+ "seed": 20261205,
+ "settled": true,
+ "stalemates": 0,
+ "stuck": [],
+ "ticks": 9176,
+ "upgrade_uses": 383,
+ "violations": []
 }
