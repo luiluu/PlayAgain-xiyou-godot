@@ -109,6 +109,42 @@ func _test_1_rates_and_effective_rank() -> void:
 	# 超 7 阶（含将来叠髓火）封顶 7 阶，不扩第 8 阶
 	s.race.actors[str(a.actor_id)]["rank"] = 9
 	_check("t1_effective_rank_cap7", rank_ok and XRace.effective_rank(a, s) == 7 and _near(XRaceBattle.rate_of(a), 0.15), XRace.effective_rank(a, s))
+
+	# T716：接境支髓火（XTianqiBrandRealm.race_rank_bonus）后 1～6 阶高一阶、7 阶封顶 7 阶、未选族仍 0、回退开关归原阶
+	XZhenqi.data(a)
+	a.zhenqi["brand_realm"] = 2
+	a.zhenqi["brand"] = XTianqiBrand.node_of(2)
+	a.zhenqi["brand_carved"] = 1
+	a.zhenqi[XTianqiBrandRealm.KEY] = {"2": "suihuo"}
+	_set_race(s, a, -1, 1)
+	var suihuo_unpicked := XRace.effective_rank(a, s) == 0
+	var suihuo_ranks_ok := true
+	for rk in range(1, 7):
+		_set_race(s, a, 0, rk)
+		var eff := XRace.effective_rank(a, s)
+		if eff != rk + 1 \
+			or not _near(XRaceBattle.rate_of(a), float(want_q[rk]) / 100.0) \
+			or not _near(XRace.rate(s, a), float(want_q[rk]) / 100.0) \
+			or not _near(XRaceBattle.raw_rate_of(a), XRace.raw_rate_for_rank(rk + 1)) \
+			or not _near(XRaceBattle.human_rate_of(a), float(want_h[rk]) / 100.0) \
+			or not _near(XRaceBattle.demon_base_rate_of(a), float(want_db[rk]) / 100.0) \
+			or not _near(XRaceBattle.demon_blood_rate_of(a), float(want_dbl[rk]) / 100.0):
+			suihuo_ranks_ok = false
+	_set_race(s, a, 0, 7)
+	var suihuo_cap7 := XRace.effective_rank(a, s) == 7 and _near(XRaceBattle.rate_of(a), 0.15)
+	_set_race(s, a, 0, 3)
+	XTianqiBrandRealm.LINKS_ENABLED = false
+	var suihuo_links_off := XRace.effective_rank(a, s) == 3 and _near(XRaceBattle.rate_of(a), 0.06)
+	XTianqiBrandRealm.LINKS_ENABLED = true
+	XRaceBattle.TIANQI_3D = false
+	var suihuo_3d_off := XRace.effective_rank(a, s) == 3
+	XRaceBattle.TIANQI_3D = true
+	a.zhenqi[XTianqiBrandRealm.KEY] = {"2": "jingu"}
+	var suihuo_other_branch := XRace.effective_rank(a, s) == 3
+	_check("t1_suihuo_effective_rank",
+		suihuo_unpicked and suihuo_ranks_ok and suihuo_cap7 and suihuo_links_off and suihuo_3d_off and suihuo_other_branch,
+		{"unpicked": suihuo_unpicked, "ranks": suihuo_ranks_ok, "cap7": suihuo_cap7,
+		 "links_off": suihuo_links_off, "3d_off": suihuo_3d_off, "other": suihuo_other_branch})
 	lg.end_battle(0)
 
 
@@ -474,14 +510,24 @@ func _test_6_rollback_and_xiyou_untouched() -> void:
 	var xy_txt := "\n".join(XRace.effects(6, 7))
 	_set_race(s_xy, a_xy, 2, 7)
 	var xy_hq := XRaceBattle.human_rate_of(a_xy)
+	# T716：西游档即使写有境 2＋髓火，XRace.effective_rank 仍恒返回原始阶位
+	XZhenqi.data(a_xy)
+	a_xy.zhenqi["brand_realm"] = 2
+	a_xy.zhenqi["brand"] = XTianqiBrand.node_of(2)
+	a_xy.zhenqi["brand_carved"] = 1
+	a_xy.zhenqi[XTianqiBrandRealm.KEY] = {"2": "suihuo"}
+	_set_race(s_xy, a_xy, 0, 3)
+	var xy_suihuo_rank := XRace.effective_rank(a_xy, s_xy)
+	_set_race(s_xy, a_xy, 2, 7)
 	_check("t6_xiyou_zero_change",
 		not XRaceBattle.tianqi_3d_on(s_xy)
 		and _near(XRaceBattle.rate_of(a_xy), 0.20)
 		and _near(xy_hq, 0.10)
+		and xy_suihuo_rank == 3
 		and xy_pm_ops.size() == 2
 		and _near(float(xy_pm_ops[0].value), 1.20)
 		and _near(float(xy_pm_ops[1].value), 1.10)
 		and _near(xy_cap5, 5000.0)
 		and xy_txt.contains("30%"),
-		{"rate7": XRaceBattle.rate_of(a_xy), "xy_hq": xy_hq, "pm_ops": xy_pm_ops, "cap5": xy_cap5, "txt": xy_txt})
+		{"rate7": XRaceBattle.rate_of(a_xy), "xy_hq": xy_hq, "xy_suihuo_rank": xy_suihuo_rank, "pm_ops": xy_pm_ops, "cap5": xy_cap5, "txt": xy_txt})
 	lg_xy.end_battle(0)

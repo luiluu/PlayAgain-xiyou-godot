@@ -23,9 +23,8 @@ static func config() -> Dictionary:
 	return c if c is Dictionary else {}
 
 
-## T677（3D）有效阶位统一入口（留给并行单 T676 3B 髓火「种族祝福按高一阶算」接线）：
+## T677（3D）有效阶位统一入口（T716 已接 T676 3B 髓火「种族祝福按高一阶算」）：
 ## 满 7 阶再叠髓火封顶 7 阶，不扩第 8 阶；西游档或回退关着恒返回原始阶位。
-## T676 合入后，由后合方在 bonus 处接入一行读髓火加阶即可。
 static func effective_rank(a, s: XState = null) -> int:
 	if not a is XActor:
 		return 0
@@ -40,8 +39,7 @@ static func effective_rank(a, s: XState = null) -> int:
 	var rank := clampi(int(d.get("rank", 1)), 1, max_r)
 	if not XRaceBattle.tianqi_3d_on(st):
 		return rank
-	var bonus := 0
-	# T676（3B 髓火）合后接一行：bonus = XTianqiBrandRealm.race_rank_bonus(a)
+	var bonus := XTianqiBrandRealm.race_rank_bonus(a)
 	return clampi(rank + bonus, 1, max_r)
 
 
