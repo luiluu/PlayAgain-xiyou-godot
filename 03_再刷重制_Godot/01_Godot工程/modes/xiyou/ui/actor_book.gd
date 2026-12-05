@@ -135,7 +135,7 @@ static func index_ids() -> Array:
 	var out := []
 	for i in (XDB.table("Actors") as Array).size():
 		var nm := i > 0 and named(i)
-		if nm and XImportedBalance.is_hidden_actor(i):
+		if nm and XImportedBalance.is_hidden_actor(i) and not XTianqiPlaceholders.in_book(i):   # T706：启封占位角色进目录（未开放只露名字＋剪影）
 			continue
 		out.append(i if nm else 0)
 	return out
@@ -307,6 +307,11 @@ static func _item_name(ops: Array, s: Dictionary, x: float, y: float, w: float, 
 static func status_ops(id: int, measure: Callable) -> Array:
 	var ops := []
 	if id <= 0 or not named(id):
+		return ops
+	if XTianqiPlaceholders.book_silhouette(id):   # T706：只露名字＋剪影，不露数值、技能
+		var cs := CONTENT_W / 2.0 + XMVWindow.PADDING / 2.0
+		ops.append(_t(actor_name(id), cs / 3.0, 0.0, cs, XUI.TEXT))
+		ops.append(_t(XTianqiPlaceholders.BOOK_SILHOUETTE_HINT, cs / 3.0, LH, cs, XUI.SYSTEM))
 		return ops
 	var d := XDB.rec("Actors", id)
 	var params: Array = XDB.rec("Classes", class_id(id)).get("params", [])
@@ -550,7 +555,10 @@ func _paint_status(c: XMVCanvas) -> void:
 		var pattern: int = [0, 1, 2, 1][floori(_frame / 12.0) % 4]
 		var r := sprite_rect(actor_id(), _sprite_spec, Vector2(_sprite_tex.get_size()), pattern)
 		c.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if _sprite_spec.get("key", "") in ["Yunshang_u2", "Guyu_v2"] else (CanvasItem.TEXTURE_FILTER_LINEAR if native_smooth(actor_id(), _sprite_spec) else CanvasItem.TEXTURE_FILTER_PARENT_NODE)
-		c.draw_texture_rect_region(_sprite_tex, r[0], r[1])
+		if XTianqiPlaceholders.book_silhouette(actor_id()):   # T706：剪影
+			draw_silhouette(c, _sprite_tex, r[0], r[1])
+		else:
+			c.draw_texture_rect_region(_sprite_tex, r[0], r[1], Color.WHITE)
 	paint_ops(c, _status_ops)
 
 
@@ -613,8 +621,45 @@ static func sprite_spec(id: int) -> Dictionary:
 	if multi != "":
 		var mp := XDB.img_path("sv_actors", "sv/%s/%s1_0" % [multi, multi])
 		return {"path": mp, "key": multi, "multi": true, "name": multi + "1_0"} if mp != "" else {}
+	# T706 R1：181 芙空／182 咩咩子接专属图集（同 XAppearance.for_actor；发行空壳里 active 恒假、不走这支）
+	if name == XAppearance.PLACEHOLDER_SHEET and XAppearance.TIANQI_ACTOR_SHEETS.has(id) and XTianqi.active(XState.current):
+		var sheet := str(XAppearance.TIANQI_ACTOR_SHEETS[id])
+		var tp: String = XAppearance.TIANQI_ACTOR_ART + sheet + ".png"
+		if ResourceLoader.exists(tp):
+			return {"path": tp, "key": sheet, "multi": false, "name": sheet}
 	var p := XDB.img_path("sv_actors", name)
 	return {"path": p, "key": name, "multi": false, "name": name} if p != "" else {}
+
+
+## T706 R2：剪影＝按原图透明通道生成的纯白遮罩（按贴图 rid 缓存），再用均匀暗炭色填充＋浅金描边；完全不露原图颜色与细节
+const SIL_FILL := Color(0.13, 0.12, 0.14)
+const SIL_EDGE := Color(0.86, 0.76, 0.5, 0.8)
+static var _sil_masks: Dictionary = {}
+
+
+static func silhouette_mask(tex: Texture2D) -> Texture2D:
+	var key := tex.get_rid()
+	if _sil_masks.has(key):
+		return _sil_masks[key]
+	var src := tex.get_image()
+	if src == null:
+		return tex
+	src.convert(Image.FORMAT_RGBA8)
+	var white := Image.create(src.get_width(), src.get_height(), false, Image.FORMAT_RGBA8)
+	white.fill(Color.WHITE)
+	var out := Image.create(src.get_width(), src.get_height(), false, Image.FORMAT_RGBA8)
+	var full := Rect2i(0, 0, src.get_width(), src.get_height())
+	out.blend_rect_mask(white, src, full, Vector2i.ZERO)   # 目标透明，白色按原图 alpha 混入＝纯白＋原透明通道
+	var m := ImageTexture.create_from_image(out)
+	_sil_masks[key] = m
+	return m
+
+
+static func draw_silhouette(ci: CanvasItem, tex: Texture2D, dst: Rect2, src: Rect2) -> void:
+	var mask := silhouette_mask(tex)
+	for off in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2), Vector2(-2, -2), Vector2(2, 2), Vector2(-2, 2), Vector2(2, -2)]:
+		ci.draw_texture_rect_region(mask, Rect2(dst.position + off, dst.size), src, SIL_EDGE)
+	ci.draw_texture_rect_region(mask, dst, src, SIL_FILL)
 
 
 static func sprite_path(id: int) -> String:
@@ -731,6 +776,9 @@ func ok() -> void:
 	if mode != "index":
 		return
 	if actor_id() <= 0:
+		XSound.system(3)
+		return
+	if XTianqiPlaceholders.book_silhouette(actor_id()):   # T706：剪影态不进技能详情
 		XSound.system(3)
 		return
 	XSound.system(1)

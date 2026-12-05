@@ -62,10 +62,11 @@ func _records() -> void:
 	check("not_placeholder", not XTianqiPlaceholders.is_placeholder(180) and not XTianqiPlaceholders.hidden(11) and XTianqiPlaceholders.tier_of(11) == "")
 
 
+## T706：天启篇图鉴目录列占位（剪影态），西游档不列；仓库、队伍照旧隐藏
 func _hidden_all(label: String, s: XState) -> void:
 	var shown := []
 	for id in IDS:
-		if not XImportedBalance.is_disabled_actor(id) or not XImportedBalance.is_hidden_actor(id) or XActorBook.index_ids().has(id) \
+		if not XImportedBalance.is_disabled_actor(id) or not XImportedBalance.is_hidden_actor(id) or (XActorBook.index_ids().has(id) != XTianqi.active(s)) \
 				or XTier.tier_of(id) != "" or XTianqiSkills.tier_of(id, true) != "":
 			shown.append(id)
 	check(label + "_hidden", shown.is_empty(), shown)
