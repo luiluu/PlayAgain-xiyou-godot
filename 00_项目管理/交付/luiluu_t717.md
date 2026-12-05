@@ -81,6 +81,25 @@
 | 221 | 回能50 | 执念 | W1572 执念枪 | `固有特效：执念` |
 | 172 | 黄金律法鞋子掉落 | （省略空标题） | A3985 黄金律法之鞋（同带多件套 183） | 仅显示多件套 183，省略空标题与「无额外加成」 |
 
+## 返修 R1（小o 退回 P2×1 P3×1，cc Opus＋high 接手）
+
+- **P2-1 正式详情入口**：新增 `XTianqiSuitFixed.note_view(obj)`（`modes/xiyou/core/tianqi_suit_fixed.gd`），接在 `XHelpCard._content`（`modes/xiyou/ui/help_card.gd`）的显示视图链里，装备页／物品页右侧详情 `XHelpCard.detail_rows` 与说明卡 `XHelpCard.content` 都走它；只改显示副本，`on()`（`ENABLED and XTianqi.active`）为假原样返回：
+  - 每个有效果的拆出单件套补一行「固有特效：<显示名>（实际效果）」，五个新标题（寻珍／先声／蓄势／至臻收割／执念）随之出现在正式详情；掉率、金钱写「物品掉落率+N%」「精魂掉落率+M%」（压线后表值），其余效果照 `XGearInfo.bonus_text`（如「状态 观世正宗」）。
+  - 33 套 drop_money 成员备注里原版的掉率／金钱片段去掉（原数已压线不准），去掉后整行没内容（如「特效:迈鸽()」）整行不显示；同行别的效果保留（如「谐角之冠(1-30级技能伤害+35%)」「收割(攻击次数+1)」）。
+  - 4 套双计套（#3/#215/#216/#219）成员备注的「被动:」行（写的是已去掉的装备技能，含海贼王的「幸运-1000」）不显示，海贼王只剩一行「固有特效：海贼王（物品掉落率+5%，精魂掉落率+5%）」，不出空标题。
+  - #172 黄金律法之鞋：无固有数值，不补标题；多件套 183 的「套装(3)／套装(5)」说明照旧（天启篇开关开／关两份详情逐行相等）。
+  - 发行空壳登记 `"XTianqiSuitFixed.note_view": "obj"`（西游档原样返回）。
+- **专项补断言**（`tests/xiyou_tianqi_suit_fixed.gd`，28→30 条）：`help_card_detail_rows_fixed_suits` 对表内 48 套有效果套逐件（全部成员）走 `XHelpCard.detail_rows`，标题恰好 1 行且等于显示名，33 套 drop_money 标题内数值等于表值、其余行不再出现掉率／金钱片段，#172 无标题；`help_card_detail_rows_values_dedup_172` 核对 1842／4374／4382／240 实际行、#172 开关开关逐行相等且保留套装说明、关开关回原版、说明卡 `content` 同样有新行；`xiyou_zero_change` 加西游档 `detail_rows` 开关开关逐行相等、不出固有特效行。
+- **P3-1**：`tests/virtual_player/t717_drop_money_bench.gd` 加 `_init` 把默认改成 seeds=[1,2,3]、floors=[31]、lines=war,famine,death；不传参实跑一次：4 模板 × 3 种子 = 12 组，`all_33_le_10=true`、`max_after_sum=10.0`、剔除 0、0 个 SCRIPT ERROR（约 59 秒；数值与上表一致，原始数据未另入仓）。
+- 实际详情样例（天启篇，`detail_rows`，去掉颜色码）：
+  - A1842「谐角之冠」军帽：`固有特效：寻珍（物品掉落率+10%）`／`特效：谐角之冠(1-30级技能伤害+35%)`
+  - A4374「至臻」海盗帽：`固有特效：海贼王（物品掉落率+5%，精魂掉落率+5%）`（原「海盗财宝」「被动:海贼王」两行不再显示）
+  - W1657 名刀-观世正宗：`固有特效：先声（状态 观世正宗）`
+  - W1562 收割者：`固有特效：收割（物品掉落率+10%）`／`特效：收割(攻击次数+1)`
+  - A3985 黄金律法之鞋：无固有特效行，`套装(3)`、`套装(5)` 两行照旧
+- 新玩家可见文字：「固有特效：<名>（…）」这一行格式与 48 套标题、效果写法，**待小A 审**。
+- 发现（不在本单范围，没改）：A3985 黄金律法之鞋备注原文「特效:全伤+40%，物品掉落+30%，爆伤+15%」里的「物品掉落+30%」在原版就没有对应效果（#172 是空套），天启篇照旧显示；要不要去掉留给后续文字卡。
+
 ## 验证结果
 
 - 数据校验：`python3 03_再刷重制_Godot/03_转换工具/天启篇数据校验.py` 全部通过（退出码 0）；`python3 03_再刷重制_Godot/03_转换工具/测试天启篇数据校验.py` 213 tests OK。
@@ -89,7 +108,8 @@
 - 回退开关覆盖：`python3 03_再刷重制_Godot/07_开发环境/回退开关覆盖.py` 退出码 0。
 - 工具快速回归：`python3 03_再刷重制_Godot/07_开发环境/工具回归.py` 24/24 全部通过（144 秒）。
 - 本机专项（单 Godot 进程，临时 HOME，`--audio-driver Dummy`，整机 Godot 数 ≤4）：
-  - `xiyou_tianqi_suit_fixed`：28/28
+  - `xiyou_tianqi_suit_fixed`：28/28（R1 后 30/30）
+  - R1 后另跑：`xiyou_help_card` 1075/1075、`xiyou_help_card_sections` 35/35、`xiyou_gear_ui` 50/50、`xiyou_tianqi_drop` 102/102、`xiyou_tianqi_money` 82/82；R1 后 `天启篇数据校验.py` 退出码 0、`发行空壳.py check` 退出码 0（1028 个函数）、`语法检查.py` 0 个问题
   - `xiyou_tianqi_drop`：102/102
   - `xiyou_tianqi_money`：82/82
   - `xiyou_tianqi_suit_cap`：42/42
@@ -97,6 +117,7 @@
   - `xiyou_tianqi_nine_off`：19/19
   - `xiyou_gear_ui`：50/50
 - 云端选测：
+  - 第三轮（R1，提交 `a890b44db`，基准 `5754896c85`，`gh run watch` 前台等完）[47570486159](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47570486159)：68 个场景、2 片，全部通过（最长一片 10.4 分钟）；偶发 1 个 `xiyou_tianqi_deck_phys_amp`（并行失败、单跑通过，工具算通过）。
   - 第二轮（合 `github/main` `987cf902f` 后，提交 `e82a1e9e1`，`gh run watch` 前台等完）[47565681072](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47565681072)：基准 `987cf902fb`，28 个场景、2 片，全部通过（最长一片 6.4 分钟）。
   - 第一轮（提交 `42c40e97d`，基准 `a35387681`，夹带未收尾 T708 共 882 场 16 片）[47562753822](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47562753822)：881/882 通过，唯一失败 `xiyou_tianqi_gongfa_shop`（`xingzi_7140_t1_advance_t2_restore` 开局随机偶发，本机单跑 42/42 通过，第二轮云端亦通过）。
 
@@ -130,6 +151,7 @@
 - 下一步：33 套单件掉率金钱压线与 4 套双计去重已按 D308 落完，可关闭 T672 另案挂账。
 - 用户试玩说明：天启篇单件掉率／金钱固有特效统一封顶单件合计 +10%（两样都有各 +5%），不再与装备被动技能重复叠加；5 套固有特效名称已改为实名，黄金律法之鞋省略空的固有特效标题。
 - 需要用户决定：无。
+- R1 偏离：第一次本机跑 `xiyou_tianqi_suit_fixed` 时 `并行测试.py` 走「快车道」不排共用槽，当时整机已有 4 个 Godot，约 55 秒内到 5 个；之后各次都先等到 ≤3 再起。
 
 ## 进度账
 
@@ -146,9 +168,12 @@
 | `XTianqiDrop.sources_of` | 18 处（`git grep -nF 'XTianqiDrop.sources_of' -- '*.gd'`） | 只改 `XTianqiSuitFixed.active` 表内项直出压线值（`in_table=true` 不再落档），与上一行 `tqTemplate` 逻辑一致；表外 42 空套照旧落档；所有 18 处调用方（`party_bonus`、掉落页与各专项）拿到压线后的准确掉率值，西游档不走此入口。 |
 | `XTianqiSuitFixed.fixed_bonuses`（新增） | 1 处（`git grep -nF 'XTianqiSuitFixed.fixed_bonuses' -- '*.gd'`：`ui/gear_info.gd`） | 只在天启篇且 `is_fixed_suit` 为真时返回压线去重后的固有特效列表，空套返回 `[]` 省略空标题；发行空壳已登记空值安全，西游档走不到。 |
 | `XGearInfo.details` | 8 处（`git grep -nF 'XGearInfo.details' -- '*.gd'`） | 仅改动 `XTianqiSuitFixed.is_fixed_suit` 分支改读 `fixed_bonuses` 并在空效果时 `continue`；西游档和关开关时 `is_fixed_suit` 恒为 `false`，8 处调用方在西游档零变化。 |
+| `XTianqiSuitFixed.note_view`（R1 新增） | 1 处（`git grep -nF 'XTianqiSuitFixed.note_view' -- '*.gd'`：`ui/help_card.gd` `_content`） | `_content` 被 `XHelpCard.content`（非测试 7 处）与 `XHelpCard.detail_rows`（非测试 5 处）调用；只在天启篇、装备带拆出单件套时改显示副本的备注，别的装备、物品、技能与西游档原样返回；发行空壳登记 `obj`。 |
 | 开关 `XTianqiSuitFixed.ENABLED`（O-709） | — | 沿用 T672 既有回退开关，`false` 一键退回 2E 前原版套装行为。 |
 
 ## 本分支提交
+
+- a890b44db T717 返修 R1：拆出单件套固有特效接到正式详情入口 XHelpCard；量数脚手架默认三种子
 
 - e82a1e9e1 Merge remote-tracking branch 'github/main' into luiluu/t717（同步 T708 收尾 987cf902f）
 - 42c40e97d T717 单件套掉率金钱压线 ≤10%（D308）、4 套双计去重、5 套改名与 #172 空标题省略
