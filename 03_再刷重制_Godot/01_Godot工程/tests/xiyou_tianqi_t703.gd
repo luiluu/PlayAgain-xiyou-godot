@@ -1,6 +1,6 @@
 extends Node
-## T703（Kyo 12-05「两样都改」，T699 诊断）：天启篇饿狼星空
-## 一、伽马射线暴 10261 主 29.1／副 14.55（T628 v1.1 主 29；副 16 在附则 E 整数规则下凑不出，协调定 A），单段含档 ≤11；
+## T703（Kyo 12-05，T699 诊断）：天启篇饿狼星空
+## 一、伽马射线暴 10261 Kyo 12-05 定保持 T643 的主 30／副 15（不改表；本测试守住这一点），单段含档 ≤11；
 ## 二、智能选招：「模式：琦玉」10262 只在本回合后面还轮得到饿狼、认真一拳 10263 会且没用过、TP 够两招时有铺垫分，
 ##     选了模式后下一动放认真一拳；条件不满足、开关关、天启篇智能 AI 分支关（西游档同路）时照旧恒 0 分不放。
 
@@ -68,7 +68,7 @@ func _run() -> void:
 	get_tree().quit.call_deferred(0 if passed == results.size() else 1)
 
 
-## 一、伽马射线暴：游戏表主 3.88、副 1.94（×2.5 含档 9.7／4.85，×3 段 ×2.5 纸面 29.1／14.55），单段含档 ≤ 上限，主副分算开着
+## 一、伽马射线暴保持 T643 落表：每段 主 (物攻＋魔攻)×2、副 ×1（×3 段 ×2.5 纸面 30／15），单段含档 ≤ 上限，主副分算开着
 func _test_gamma() -> void:
 	var d: Dictionary = XTianqiSkills.spec(10261).get("damage", {})
 	var st: Dictionary = d.get("stats", {})
@@ -76,7 +76,7 @@ func _test_gamma() -> void:
 	var main_paper := float(d.get("coef", 0)) * w * 3.0 * 2.5
 	var sub_paper := float(d.get("sub_coef", 0)) * w * 3.0 * 2.5
 	var stp := _setup()
-	_check("gamma_main_29_sub_14_55", is_equal_approx(main_paper, 29.1) and is_equal_approx(sub_paper, 14.55) and XTianqiSkills.splits(XDB.rec("Skills", 10261)),
+	_check("gamma_kept_30_15", is_equal_approx(main_paper, 30.0) and is_equal_approx(sub_paper, 15.0) and XTianqiSkills.splits(XDB.rec("Skills", 10261)),
 		{"stats": st, "coef": d.get("coef"), "sub_coef": d.get("sub_coef"), "main": main_paper, "sub": sub_paper})
 	var lg: XBattleLogic = stp[1]
 	var g: XActor = stp[2]
@@ -128,7 +128,7 @@ func _test_smart_ai() -> void:
 		{"pick": id2, "saitama": XGarou.saitama, "candidates": pick2.get("candidates", []).map(func(c): return [c.id, c.score])})
 	lg.end_turn()
 
-	# 伽马射线暴能放（主 29.1＋副目标）：不是合适时机，不铺垫
+	# 伽马射线暴能放（主 30＋副目标）：不是合适时机，不铺垫
 	g.cooldowns.clear()
 	lg.current_order.clear()
 	lg.current_order.append(g)
