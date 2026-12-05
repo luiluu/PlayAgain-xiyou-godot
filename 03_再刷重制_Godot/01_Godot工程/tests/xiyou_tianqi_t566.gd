@@ -155,10 +155,12 @@ func _run() -> void:
 			continue
 		seen += 1
 		var want := str((table[id] as Dictionary).get("note", ""))
-		# 唯一放行：马保国「混元大成」状态 908，T563（D293，Kyo 事项 86）经 XXiyouNerf 有意改了西游档反伤式。
-		# 开关开着时只认「原表换掉那一句脚本」的结果，别的改动照样红。
+		# 放行项：马保国「混元大成」状态 908（T563，XXiyouNerf）与天海麒麟星状态 2733 等（T702，XQilinxing）有意改了西游档备注。
+		# 开关开着时只认对应的受控改动结果，别的改动照样红。
 		if id == XXiyouNerf.HUNYUAN_STATE and XXiyouNerf.ENABLED:
 			want = want.replace(XXiyouNerf.HUNYUAN_OLD_JS, XXiyouNerf.HUNYUAN_NEW_JS)
+		elif XQilinxing.ENABLED and XQilinxing.touches("States", id):
+			want = str(XQilinxing.rec("States", id, table[id] as Dictionary).get("note", ""))
 		if str(XDB.rec("States", id).get("note", "")) != want:
 			changed.append(id)
 	_check("xiyou_untouched_%d" % seen, seen > 0 and changed.is_empty(), changed.slice(0, 20))

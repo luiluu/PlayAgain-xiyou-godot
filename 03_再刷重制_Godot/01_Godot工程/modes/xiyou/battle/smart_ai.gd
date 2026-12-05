@@ -763,9 +763,16 @@ func _safe_damage(a: XBattler, t: XBattler, rec: Dictionary) -> float:
 	var extra := float(p.get("multiplier", 1.0)) * (1.0 if tq_rec else XSmartAIProfiles.boosts(a, rec))
 	if type == 1 and a is XActor:
 		extra *= maxf(0.0, 1.0 + float(a.passive_cache().get("globalHarmRi", 0.0)))
-	var balance := 0.01 if not tq_on() and a is XActor and int(a.data().get("id", 0)) >= 141 and int(a.data().get("id", 0)) <= 166 and type in [1, 2, 5, 6] else 1.0
+	var balance := 1.0
+	if not tq_on() and a is XActor and int(a.data().get("id", 0)) >= 141 and int(a.data().get("id", 0)) <= 166 and type in [1, 2, 5, 6]:
+		balance = XImportedBalance.outgoing_rate(a) if (FIX_IMPORTED_AI_BALANCE and not XTianqi.active(XState.current)) else 0.01
 	var tq := XTianqiNoX6.dealt_scale(a, t) if type in [1, 5] else 1.0  # 天启篇去全队 ×6（O-470）：AI 估伤本来不含 ×6，目标血量缩了它也跟着缩，选目标、选招和原来一样
 	return maxf(0.0, value) * rate * defense * float(parts.repeats) * extra * mastery * balance * tq
+
+
+## T702（A1）：西游档 141～166 估伤去掉 v0.28 的 ×0.01 残留，按原版 Codex_SmartBattleAI.js:213 改读 XImportedBalance.outgoing_rate(a)（v0.36 起为 1.0）。
+## false 恢复旧 ×0.01 行为；天启篇存档（无论新 AI 开关开或关）不受影响。
+static var FIX_IMPORTED_AI_BALANCE := true
 
 
 ## O-544（优化登记）：行动序列段数按 IF 条件算。原版 sequenceHits 本想判 `if user._skills.includes(N)`／`isStateAffected`，

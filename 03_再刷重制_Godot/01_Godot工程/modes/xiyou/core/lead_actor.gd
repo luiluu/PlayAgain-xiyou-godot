@@ -26,7 +26,7 @@ static func skill_of(actor_id: int) -> int:
 	for r in rows():
 		if int(r.actor) == actor_id:
 			return int(r.skill)
-	return 0
+	return XQilinxing.lead_skill_of(actor_id)
 
 
 ## 整队出战栏的领袖旗标：该角色是领袖角色且在出战栏第 0 格
