@@ -114,7 +114,7 @@
 - 新专项 `xiyou_tianqi_t703`：17/17（本机，临时 HOME）
 - `xiyou_garou_battle`（西游档原版对照）255/255、`xiyou_garou_progress` 180/180、`xiyou_tianqi_t643` 13/13、`xiyou_tianqi_smart_ai` 95/95、`xiyou_smart_ai_profile` 882/882（本机，临时 HOME，串行单实例）
 - `天启篇数据校验.py`：全部通过
-- 云端选测：见下（回执前补）
+- 云端选测：通过，70 个场景、4 片，最长一片 8.1 分钟（提交 08e05116f，基准 1aedfafee）。运行页 https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47491182952 ；`gh run watch` 等到跑完，退出码 0
 
 ## 本分支提交
 
