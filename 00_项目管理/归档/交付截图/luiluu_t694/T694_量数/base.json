@@ -18,7 +18,7 @@
     "plague"
   ],
   "max_turns": 25,
-  "seconds": 909.173,
+  "seconds": 885.505,
   "seeds": [
     1,
     2,
@@ -39,6 +39,7 @@
                 "535:huaxing:pyro"
               ],
               "artifacts": [],
+              "brand_links": 1,
               "deaths": 0,
               "enemy_hp0": 5184000,
               "enemy_hp_left_pct": 1.322,
@@ -66,6 +67,7 @@
                   "dom": 1,
                   "dr": 1.0,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 },
@@ -75,6 +77,7 @@
                   "dom": 1,
                   "dr": 1.0,
                   "hrg": 5.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 },
@@ -84,6 +87,7 @@
                   "dom": 4,
                   "dr": 0.98,
                   "hrg": 5.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 },
@@ -93,6 +97,7 @@
                   "dom": 1,
                   "dr": 0.98,
                   "hrg": 11.0,
+                  "jingu": 1,
                   "sr": 0.94,
                   "tpls": []
                 }
@@ -115,6 +120,7 @@
                 "535:huaxing:overdraw"
               ],
               "artifacts": [],
+              "brand_links": 1,
               "deaths": 0,
               "enemy_hp0": 5184000,
               "enemy_hp_left_pct": 1.348,
@@ -142,6 +148,7 @@
                   "dom": 1,
                   "dr": 1.0,
                   "hrg": 9.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 },
@@ -151,6 +158,7 @@
                   "dom": 1,
                   "dr": 1.0,
                   "hrg": 12.0,
+                  "jingu": 1,
                   "sr": 0.88,
                   "tpls": []
                 },
@@ -160,6 +168,7 @@
                   "dom": 4,
                   "dr": 0.97,
                   "hrg": 9.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 },
@@ -169,6 +178,7 @@
                   "dom": 1,
                   "dr": 0.9604,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 }
@@ -191,6 +201,7 @@
                 "535:huaxing:knell"
               ],
               "artifacts": [],
+              "brand_links": 1,
               "deaths": 4,
               "enemy_hp0": 5184000,
               "enemy_hp_left_pct": 1.36,
@@ -218,6 +229,7 @@
                   "dom": 1,
                   "dr": 0.98,
                   "hrg": 3.0,
+                  "jingu": 1,
                   "sr": 0.91,
                   "tpls": []
                 },
@@ -227,6 +239,7 @@
                   "dom": 1,
                   "dr": 1.0,
                   "hrg": 3.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 },
@@ -236,6 +249,7 @@
                   "dom": 4,
                   "dr": 1.0,
                   "hrg": 3.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 },
@@ -245,6 +259,7 @@
                   "dom": 1,
                   "dr": 1.0,
                   "hrg": 3.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 }
@@ -372,6 +387,7 @@
                 "535:huaxing:pyro"
               ],
               "artifacts": [],
+              "brand_links": 1,
               "deaths": 0,
               "enemy_hp0": 6480000,
               "enemy_hp_left_pct": 1.322,
@@ -399,6 +415,7 @@
                   "dom": 7,
                   "dr": 1.0,
                   "hrg": 15.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 },
@@ -408,6 +425,7 @@
                   "dom": 1,
                   "dr": 1.0,
                   "hrg": 6.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 },
@@ -417,6 +435,7 @@
                   "dom": 1,
                   "dr": 1.0,
                   "hrg": 15.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 },
@@ -426,6 +445,7 @@
                   "dom": 7,
                   "dr": 1.0,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 0.8008,
                   "tpls": []
                 }
@@ -448,6 +468,7 @@
                 "535:huaxing:lean"
               ],
               "artifacts": [],
+              "brand_links": 1,
               "deaths": 0,
               "enemy_hp0": 6480000,
               "enemy_hp_left_pct": 1.356,
@@ -475,6 +496,7 @@
                   "dom": 7,
                   "dr": 1.0,
                   "hrg": 11.0,
+                  "jingu": 1,
                   "sr": 0.8008,
                   "tpls": []
                 },
@@ -484,6 +506,7 @@
                   "dom": 1,
                   "dr": 0.9215,
                   "hrg": 11.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 },
@@ -493,6 +516,7 @@
                   "dom": 1,
                   "dr": 0.97,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 },
@@ -502,6 +526,7 @@
                   "dom": 7,
                   "dr": 1.0,
                   "hrg": 15.0,
+                  "jingu": 1,
                   "sr": 0.91,
                   "tpls": []
                 }
@@ -524,6 +549,7 @@
                 "535:huaxing:verdict"
               ],
               "artifacts": [],
+              "brand_links": 1,
               "deaths": 4,
               "enemy_hp0": 6480000,
               "enemy_hp_left_pct": 1.345,
@@ -551,6 +577,7 @@
                   "dom": 7,
                   "dr": 1.0,
                   "hrg": 15.0,
+                  "jingu": 1,
                   "sr": 0.91,
                   "tpls": []
                 },
@@ -560,6 +587,7 @@
                   "dom": 1,
                   "dr": 1.0,
                   "hrg": 13.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 },
@@ -569,6 +597,7 @@
                   "dom": 1,
                   "dr": 1.0,
                   "hrg": 5.0,
+                  "jingu": 1,
                   "sr": 0.91,
                   "tpls": []
                 },
@@ -578,6 +607,7 @@
                   "dom": 7,
                   "dr": 0.9215,
                   "hrg": 5.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 }
@@ -705,6 +735,7 @@
                 "535:huaxing:fervor"
               ],
               "artifacts": [],
+              "brand_links": 1,
               "deaths": 0,
               "enemy_hp0": 7776000,
               "enemy_hp_left_pct": 0.0,
@@ -732,6 +763,7 @@
                   "dom": 1,
                   "dr": 0.75,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 },
@@ -741,6 +773,7 @@
                   "dom": 7,
                   "dr": 0.75,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 },
@@ -750,6 +783,7 @@
                   "dom": 1,
                   "dr": 0.75,
                   "hrg": 5.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 },
@@ -759,6 +793,7 @@
                   "dom": 2,
                   "dr": 1.0,
                   "hrg": 11.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 }
@@ -781,9 +816,10 @@
                 "535:huaxing:night"
               ],
               "artifacts": [],
+              "brand_links": 1,
               "deaths": 0,
               "enemy_hp0": 7776000,
-              "enemy_hp_left_pct": 0.187,
+              "enemy_hp_left_pct": 0.525,
               "falls_total": 0,
               "helper": 59,
               "hp_audit": {},
@@ -808,6 +844,7 @@
                   "dom": 1,
                   "dr": 0.75,
                   "hrg": 5.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 },
@@ -817,6 +854,7 @@
                   "dom": 7,
                   "dr": 0.75,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 0.91,
                   "tpls": []
                 },
@@ -826,6 +864,7 @@
                   "dom": 1,
                   "dr": 0.75,
                   "hrg": 5.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 },
@@ -835,6 +874,7 @@
                   "dom": 2,
                   "dr": 1.0,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 }
@@ -857,6 +897,7 @@
                 "535:huaxing:reaper"
               ],
               "artifacts": [],
+              "brand_links": 1,
               "deaths": 0,
               "enemy_hp0": 7776000,
               "enemy_hp_left_pct": 0.0,
@@ -884,6 +925,7 @@
                   "dom": 1,
                   "dr": 0.75,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 },
@@ -893,6 +935,7 @@
                   "dom": 7,
                   "dr": 0.75,
                   "hrg": 5.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 },
@@ -902,6 +945,7 @@
                   "dom": 1,
                   "dr": 0.75,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 },
@@ -911,6 +955,7 @@
                   "dom": 2,
                   "dr": 0.97,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 0.91,
                   "tpls": []
                 }
@@ -956,7 +1001,7 @@
             "deaths_mean": 0.0,
             "falls_mean": 0.0,
             "instant_losses": 0,
-            "loss_enemy_hp_left_pct": 0.187,
+            "loss_enemy_hp_left_pct": 0.525,
             "n": 3,
             "timeouts": 1,
             "turns_mean": 18.7,
@@ -1038,6 +1083,7 @@
                 "929:huaxing:commander"
               ],
               "artifacts": [],
+              "brand_links": 1,
               "deaths": 0,
               "enemy_hp0": 9720000,
               "enemy_hp_left_pct": 0.0,
@@ -1065,6 +1111,7 @@
                   "dom": 1,
                   "dr": 0.75,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 },
@@ -1074,6 +1121,7 @@
                   "dom": 7,
                   "dr": 0.75,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 },
@@ -1083,6 +1131,7 @@
                   "dom": 1,
                   "dr": 0.75,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 },
@@ -1092,6 +1141,7 @@
                   "dom": 6,
                   "dr": 0.75,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 }
@@ -1114,6 +1164,7 @@
                 "535:huaxing:overdraw"
               ],
               "artifacts": [],
+              "brand_links": 1,
               "deaths": 0,
               "enemy_hp0": 9720000,
               "enemy_hp_left_pct": 0.0,
@@ -1141,6 +1192,7 @@
                   "dom": 1,
                   "dr": 0.75,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 },
@@ -1150,6 +1202,7 @@
                   "dom": 7,
                   "dr": 0.75,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 },
@@ -1159,6 +1212,7 @@
                   "dom": 1,
                   "dr": 0.75,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 },
@@ -1168,6 +1222,7 @@
                   "dom": 6,
                   "dr": 0.75,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 }
@@ -1190,6 +1245,7 @@
                 "929:huaxing:knell"
               ],
               "artifacts": [],
+              "brand_links": 1,
               "deaths": 0,
               "enemy_hp0": 9720000,
               "enemy_hp_left_pct": 0.0,
@@ -1217,6 +1273,7 @@
                   "dom": 1,
                   "dr": 0.75,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 },
@@ -1226,6 +1283,7 @@
                   "dom": 7,
                   "dr": 0.75,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 },
@@ -1235,6 +1293,7 @@
                   "dom": 1,
                   "dr": 0.75,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 },
@@ -1244,6 +1303,7 @@
                   "dom": 6,
                   "dr": 0.75,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": []
                 }

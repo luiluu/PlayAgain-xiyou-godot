@@ -18,7 +18,7 @@
     "plague"
   ],
   "max_turns": 25,
-  "seconds": 860.106,
+  "seconds": 839.763,
   "seeds": [
     1,
     2,
@@ -39,6 +39,7 @@
                 "535:huaxing:pyro"
               ],
               "artifacts": [],
+              "brand_links": 1,
               "deaths": 0,
               "enemy_hp0": 5184000,
               "enemy_hp_left_pct": 1.322,
@@ -77,6 +78,7 @@
                 "535:huaxing:overdraw"
               ],
               "artifacts": [],
+              "brand_links": 1,
               "deaths": 0,
               "enemy_hp0": 5184000,
               "enemy_hp_left_pct": 1.348,
@@ -115,6 +117,7 @@
                 "535:huaxing:knell"
               ],
               "artifacts": [],
+              "brand_links": 1,
               "deaths": 4,
               "enemy_hp0": 5184000,
               "enemy_hp_left_pct": 1.36,
@@ -258,9 +261,10 @@
                 "535:huaxing:pyro"
               ],
               "artifacts": [],
+              "brand_links": 1,
               "deaths": 0,
               "enemy_hp0": 6480000,
-              "enemy_hp_left_pct": 1.295,
+              "enemy_hp_left_pct": 1.318,
               "falls_total": 0,
               "helper": 162,
               "hp_audit": {},
@@ -296,6 +300,7 @@
                 "535:huaxing:lean"
               ],
               "artifacts": [],
+              "brand_links": 1,
               "deaths": 0,
               "enemy_hp0": 6480000,
               "enemy_hp_left_pct": 1.342,
@@ -334,6 +339,7 @@
                 "535:huaxing:verdict"
               ],
               "artifacts": [],
+              "brand_links": 1,
               "deaths": 4,
               "enemy_hp0": 6480000,
               "enemy_hp_left_pct": 1.347,
@@ -395,7 +401,7 @@
             "deaths_mean": 1.33,
             "falls_mean": 2.0,
             "instant_losses": 0,
-            "loss_enemy_hp_left_pct": 1.328,
+            "loss_enemy_hp_left_pct": 1.336,
             "n": 3,
             "timeouts": 2,
             "turns_mean": 21.3,
@@ -477,6 +483,7 @@
                 "535:huaxing:fervor"
               ],
               "artifacts": [],
+              "brand_links": 1,
               "deaths": 0,
               "enemy_hp0": 7776000,
               "enemy_hp_left_pct": 0.0,
@@ -515,6 +522,7 @@
                 "929:huaxing:night"
               ],
               "artifacts": [],
+              "brand_links": 1,
               "deaths": 0,
               "enemy_hp0": 7776000,
               "enemy_hp_left_pct": 0.0,
@@ -544,15 +552,16 @@
               "team_idx": 0,
               "timeout": false,
               "tpl_on": 1,
-              "turns": 22,
+              "turns": 20,
               "won": true
             },
             {
               "aborted": false,
               "alien": [
-                "535:huaxing:reaper"
+                "929:huaxing:reaper"
               ],
               "artifacts": [],
+              "brand_links": 1,
               "deaths": 0,
               "enemy_hp0": 7776000,
               "enemy_hp_left_pct": 0.0,
@@ -582,7 +591,7 @@
               "team_idx": 0,
               "timeout": false,
               "tpl_on": 1,
-              "turns": 14,
+              "turns": 16,
               "won": true
             }
           ],
@@ -696,6 +705,7 @@
                 "535:huaxing:commander"
               ],
               "artifacts": [],
+              "brand_links": 1,
               "deaths": 0,
               "enemy_hp0": 9720000,
               "enemy_hp_left_pct": 0.0,
@@ -734,6 +744,7 @@
                 "929:huaxing:overdraw"
               ],
               "artifacts": [],
+              "brand_links": 1,
               "deaths": 0,
               "enemy_hp0": 9720000,
               "enemy_hp_left_pct": 0.0,
@@ -772,6 +783,7 @@
                 "535:huaxing:knell"
               ],
               "artifacts": [],
+              "brand_links": 1,
               "deaths": 0,
               "enemy_hp0": 9720000,
               "enemy_hp_left_pct": 0.0,

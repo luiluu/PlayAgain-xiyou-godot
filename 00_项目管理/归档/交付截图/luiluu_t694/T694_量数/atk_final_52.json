@@ -18,7 +18,7 @@
     "plague"
   ],
   "max_turns": 25,
-  "seconds": 886.273,
+  "seconds": 868.309,
   "seeds": [
     1,
     2,
@@ -39,9 +39,10 @@
                 "535:huaxing:pyro"
               ],
               "artifacts": [],
+              "brand_links": 1,
               "deaths": 0,
               "enemy_hp0": 5184000,
-              "enemy_hp_left_pct": 1.323,
+              "enemy_hp_left_pct": 1.322,
               "falls_total": 5,
               "helper": 10,
               "hp_audit": {},
@@ -62,50 +63,54 @@
               "suit_snapshot": [
                 {
                   "actor": 93,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 1,
                   "dr": 1.0,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 },
                 {
                   "actor": 20,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 1,
                   "dr": 1.0,
                   "hrg": 5.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 },
                 {
                   "actor": 39,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 4,
                   "dr": 0.98,
                   "hrg": 5.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 },
                 {
                   "actor": 117,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 1,
                   "dr": 0.98,
                   "hrg": 11.0,
+                  "jingu": 1,
                   "sr": 0.94,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 }
               ],
@@ -127,9 +132,10 @@
                 "535:huaxing:overdraw"
               ],
               "artifacts": [],
+              "brand_links": 1,
               "deaths": 0,
               "enemy_hp0": 5184000,
-              "enemy_hp_left_pct": 1.344,
+              "enemy_hp_left_pct": 1.343,
               "falls_total": 4,
               "helper": 10,
               "hp_audit": {},
@@ -150,50 +156,54 @@
               "suit_snapshot": [
                 {
                   "actor": 93,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 1,
                   "dr": 1.0,
                   "hrg": 9.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 },
                 {
                   "actor": 20,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 1,
                   "dr": 1.0,
                   "hrg": 12.0,
+                  "jingu": 1,
                   "sr": 0.88,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 },
                 {
                   "actor": 39,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 4,
                   "dr": 0.97,
                   "hrg": 9.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 },
                 {
                   "actor": 117,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 1,
                   "dr": 0.9604,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 }
               ],
@@ -215,9 +225,10 @@
                 "535:huaxing:knell"
               ],
               "artifacts": [],
+              "brand_links": 1,
               "deaths": 2,
               "enemy_hp0": 5184000,
-              "enemy_hp_left_pct": 1.34,
+              "enemy_hp_left_pct": 1.339,
               "falls_total": 10,
               "helper": 10,
               "hp_audit": {},
@@ -238,50 +249,54 @@
               "suit_snapshot": [
                 {
                   "actor": 93,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 1,
                   "dr": 0.98,
                   "hrg": 3.0,
+                  "jingu": 1,
                   "sr": 0.91,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 },
                 {
                   "actor": 20,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 1,
                   "dr": 1.0,
                   "hrg": 3.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 },
                 {
                   "actor": 39,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 4,
                   "dr": 1.0,
                   "hrg": 3.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 },
                 {
                   "actor": 117,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 1,
                   "dr": 1.0,
                   "hrg": 3.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 }
               ],
@@ -326,7 +341,7 @@
             "deaths_mean": 0.67,
             "falls_mean": 6.33,
             "instant_losses": 0,
-            "loss_enemy_hp_left_pct": 1.336,
+            "loss_enemy_hp_left_pct": 1.335,
             "n": 3,
             "timeouts": 3,
             "turns_mean": 25.0,
@@ -408,9 +423,10 @@
                 "535:huaxing:pyro"
               ],
               "artifacts": [],
+              "brand_links": 1,
               "deaths": 0,
               "enemy_hp0": 6480000,
-              "enemy_hp_left_pct": 1.316,
+              "enemy_hp_left_pct": 1.313,
               "falls_total": 0,
               "helper": 162,
               "hp_audit": {},
@@ -431,50 +447,54 @@
               "suit_snapshot": [
                 {
                   "actor": 118,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 7,
                   "dr": 1.0,
                   "hrg": 15.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 },
                 {
                   "actor": 99,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 1,
                   "dr": 1.0,
                   "hrg": 6.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 },
                 {
                   "actor": 102,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 1,
                   "dr": 1.0,
                   "hrg": 15.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 },
                 {
                   "actor": 130,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 7,
                   "dr": 1.0,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 0.8008,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 }
               ],
@@ -496,9 +516,10 @@
                 "535:huaxing:lean"
               ],
               "artifacts": [],
+              "brand_links": 1,
               "deaths": 0,
               "enemy_hp0": 6480000,
-              "enemy_hp_left_pct": 1.356,
+              "enemy_hp_left_pct": 1.355,
               "falls_total": 0,
               "helper": 162,
               "hp_audit": {},
@@ -519,50 +540,54 @@
               "suit_snapshot": [
                 {
                   "actor": 118,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 7,
                   "dr": 1.0,
                   "hrg": 11.0,
+                  "jingu": 1,
                   "sr": 0.8008,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 },
                 {
                   "actor": 99,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 1,
                   "dr": 0.9215,
                   "hrg": 11.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 },
                 {
                   "actor": 102,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 1,
                   "dr": 0.97,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 },
                 {
                   "actor": 130,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 7,
                   "dr": 1.0,
                   "hrg": 15.0,
+                  "jingu": 1,
                   "sr": 0.91,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 }
               ],
@@ -584,9 +609,10 @@
                 "535:huaxing:verdict"
               ],
               "artifacts": [],
+              "brand_links": 1,
               "deaths": 4,
               "enemy_hp0": 6480000,
-              "enemy_hp_left_pct": 1.342,
+              "enemy_hp_left_pct": 1.341,
               "falls_total": 9,
               "helper": 162,
               "hp_audit": {},
@@ -607,50 +633,54 @@
               "suit_snapshot": [
                 {
                   "actor": 118,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 7,
                   "dr": 1.0,
                   "hrg": 15.0,
+                  "jingu": 1,
                   "sr": 0.91,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 },
                 {
                   "actor": 99,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 1,
                   "dr": 1.0,
                   "hrg": 13.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 },
                 {
                   "actor": 102,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 1,
                   "dr": 1.0,
                   "hrg": 5.0,
+                  "jingu": 1,
                   "sr": 0.91,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 },
                 {
                   "actor": 130,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 7,
                   "dr": 0.9215,
                   "hrg": 5.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 }
               ],
@@ -695,7 +725,7 @@
             "deaths_mean": 1.33,
             "falls_mean": 3.0,
             "instant_losses": 0,
-            "loss_enemy_hp_left_pct": 1.338,
+            "loss_enemy_hp_left_pct": 1.336,
             "n": 3,
             "timeouts": 2,
             "turns_mean": 23.3,
@@ -777,6 +807,7 @@
                 "535:huaxing:fervor"
               ],
               "artifacts": [],
+              "brand_links": 1,
               "deaths": 0,
               "enemy_hp0": 7776000,
               "enemy_hp_left_pct": 0.0,
@@ -800,50 +831,54 @@
               "suit_snapshot": [
                 {
                   "actor": 95,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 1,
                   "dr": 0.75,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 },
                 {
                   "actor": 108,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 7,
                   "dr": 0.75,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 },
                 {
                   "actor": 131,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 1,
                   "dr": 0.75,
                   "hrg": 5.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 },
                 {
                   "actor": 127,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 2,
                   "dr": 1.0,
                   "hrg": 11.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 }
               ],
@@ -856,7 +891,7 @@
               "team_idx": 0,
               "timeout": false,
               "tpl_on": 1,
-              "turns": 17,
+              "turns": 16,
               "won": true
             },
             {
@@ -865,6 +900,7 @@
                 "535:huaxing:night"
               ],
               "artifacts": [],
+              "brand_links": 1,
               "deaths": 0,
               "enemy_hp0": 7776000,
               "enemy_hp_left_pct": 0.0,
@@ -888,50 +924,54 @@
               "suit_snapshot": [
                 {
                   "actor": 95,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 1,
                   "dr": 0.75,
                   "hrg": 5.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 },
                 {
                   "actor": 108,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 7,
                   "dr": 0.75,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 0.91,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 },
                 {
                   "actor": 131,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 1,
                   "dr": 0.75,
                   "hrg": 5.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 },
                 {
                   "actor": 127,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 2,
                   "dr": 1.0,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 }
               ],
@@ -944,15 +984,16 @@
               "team_idx": 0,
               "timeout": false,
               "tpl_on": 1,
-              "turns": 23,
+              "turns": 25,
               "won": true
             },
             {
               "aborted": false,
               "alien": [
-                "929:huaxing:reaper"
+                "535:huaxing:reaper"
               ],
               "artifacts": [],
+              "brand_links": 1,
               "deaths": 0,
               "enemy_hp0": 7776000,
               "enemy_hp_left_pct": 0.0,
@@ -976,50 +1017,54 @@
               "suit_snapshot": [
                 {
                   "actor": 95,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 1,
                   "dr": 0.75,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 },
                 {
                   "actor": 108,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 7,
                   "dr": 0.75,
                   "hrg": 5.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 },
                 {
                   "actor": 131,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 1,
                   "dr": 0.75,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 },
                 {
                   "actor": 127,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 2,
                   "dr": 0.97,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 0.91,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 }
               ],
@@ -1032,7 +1077,7 @@
               "team_idx": 0,
               "timeout": false,
               "tpl_on": 1,
-              "turns": 14,
+              "turns": 11,
               "won": true
             }
           ],
@@ -1067,8 +1112,8 @@
             "loss_enemy_hp_left_pct": 0.0,
             "n": 3,
             "timeouts": 0,
-            "turns_mean": 18.0,
-            "turns_won_mean": 18.0,
+            "turns_mean": 17.3,
+            "turns_won_mean": 17.3,
             "win_rate": 1.0,
             "wins": 3
           }
@@ -1146,6 +1191,7 @@
                 "929:huaxing:commander"
               ],
               "artifacts": [],
+              "brand_links": 1,
               "deaths": 0,
               "enemy_hp0": 9720000,
               "enemy_hp_left_pct": 0.0,
@@ -1169,50 +1215,54 @@
               "suit_snapshot": [
                 {
                   "actor": 122,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 1,
                   "dr": 0.75,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 },
                 {
                   "actor": 108,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 7,
                   "dr": 0.75,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 },
                 {
                   "actor": 119,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 1,
                   "dr": 0.75,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 },
                 {
                   "actor": 2,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 6,
                   "dr": 0.75,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 }
               ],
@@ -1234,6 +1284,7 @@
                 "535:huaxing:overdraw"
               ],
               "artifacts": [],
+              "brand_links": 1,
               "deaths": 0,
               "enemy_hp0": 9720000,
               "enemy_hp_left_pct": 0.0,
@@ -1257,50 +1308,54 @@
               "suit_snapshot": [
                 {
                   "actor": 122,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 1,
                   "dr": 0.75,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 },
                 {
                   "actor": 108,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 7,
                   "dr": 0.75,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 },
                 {
                   "actor": 119,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 1,
                   "dr": 0.75,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 },
                 {
                   "actor": 2,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 6,
                   "dr": 0.75,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 }
               ],
@@ -1313,7 +1368,7 @@
               "team_idx": 0,
               "timeout": false,
               "tpl_on": 1,
-              "turns": 22,
+              "turns": 20,
               "won": true
             },
             {
@@ -1322,6 +1377,7 @@
                 "535:huaxing:knell"
               ],
               "artifacts": [],
+              "brand_links": 1,
               "deaths": 0,
               "enemy_hp0": 9720000,
               "enemy_hp_left_pct": 0.0,
@@ -1345,50 +1401,54 @@
               "suit_snapshot": [
                 {
                   "actor": 122,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 1,
                   "dr": 0.75,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 },
                 {
                   "actor": 108,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 7,
                   "dr": 0.75,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 },
                 {
                   "actor": 119,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 1,
                   "dr": 0.75,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 },
                 {
                   "actor": 2,
-                  "am": 1.2,
+                  "am": 1.25,
                   "dom": 6,
                   "dr": 0.75,
                   "hrg": 0.0,
+                  "jingu": 1,
                   "sr": 1.0,
                   "tpls": [
                     "184:atk_final:5",
-                    "36:atk_final:2"
+                    "36:atk_final:3"
                   ]
                 }
               ],
@@ -1436,8 +1496,8 @@
             "loss_enemy_hp_left_pct": 0.0,
             "n": 3,
             "timeouts": 0,
-            "turns_mean": 18.3,
-            "turns_won_mean": 18.3,
+            "turns_mean": 17.7,
+            "turns_won_mean": 17.7,
             "win_rate": 1.0,
             "wins": 3
           }
