@@ -1,7 +1,7 @@
 # 交付：luiluu/t695
 
 - 车道／工作者：T695 T675 基准队对照干净重跑＋矩阵探针补守卫（cc，Neon＋high 派单，实际 claude-sonnet-5-5；原作者重跑）
-- 状态：进行中
+- 状态：可合并
 
 ## 变更记录草稿
 
@@ -59,8 +59,10 @@
 - 守卫生效：两轮日志都有 `VP_TEST_MODE|entry=t438_d271_benchmark|real=false|isolated=false`；A·32 关态均阵亡 1.33、与 T689 清查值一致，说明重跑与 T689 同环境。
 - 回合数与 T689 记录不同的格（D 档关态等）我猜是主线 f99c977ce→4f06781e0 之间别的改动；想在旧提交复现，新克隆没导入缓存起不来，没做，已在报告里写明。
 - 矩阵探针守卫：`t675_runeword_matrix_probe.gd:58` 已是 `ensure_off(self, "t675_runeword_matrix_probe")`，没动。
-- 云端选测：待填。
+- 云端选测：[run 47575009723](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47575009723)，提交 970d7c8457，`gh run watch` 等到跑完，通过；本单只改报告、归档 JSON、交付单，选中 0 个场景、0 片（没有 .gd 改动）。
+- 交付自检：见回执（退出码 0）。
 
 ## 本分支提交
 
-待填。
+- 970d7c845 T675 基准队对照干净重跑，改报告第五节、换归档数据、交付单
+- 本交付单补云端结果的收尾提交（以 `git log` 为准）
