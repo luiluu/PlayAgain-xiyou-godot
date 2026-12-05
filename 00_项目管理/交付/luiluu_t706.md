@@ -65,3 +65,7 @@
 - `_hints`（9 处，粗数）：只在 actor 页、剪影态下多一个分支（去掉「看技能详情」）；其余 kind 与已解锁态原样返回，调用方 `_sync_*` 仍是同一调用。
 - `_sync_actor`（1 处）：只在 `_set_list` 的缓存键多一项剪影态数组，行内容不变；图鉴专项与 `xiyou_ui_skin_card_p`（106/106）通过。
 - `sprite_spec`：新增分支只在天启篇存档＋181／182＋占位模板名时命中，其余原路径；`XActorBook.draw_silhouette` 只由剪影态两处调用。
+
+## R1 云端选测
+
+提交 3f5345b26f，31 个场景全绿：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47492052402
