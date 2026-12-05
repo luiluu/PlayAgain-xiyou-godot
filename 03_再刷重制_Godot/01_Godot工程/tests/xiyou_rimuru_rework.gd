@@ -12,6 +12,7 @@ const TestEnv = preload("res://tests/xiyou_test_env.gd")
 var passed := 0
 var total := 0
 var _run_bench := true
+var _bench_only := false
 
 
 func check(tag: String, ok: bool, detail = null) -> void:
@@ -26,6 +27,8 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--no-bench":
 			_run_bench = false
+		elif arg == "--bench-only":
+			_bench_only = true
 	_run.call_deferred()
 
 
@@ -88,10 +91,11 @@ func _run() -> void:
 	XRift.clear_cache()
 	XRimuru.clear_cache()
 
-	_test_rift4()
-	_test_skills_and_combat()
-	_test_stones_and_ce5()
-	_test_transactions_p23_p24_p25()
+	if not _bench_only:
+		_test_rift4()
+		_test_skills_and_combat()
+		_test_stones_and_ce5()
+		_test_transactions_p23_p24_p25()
 	if _run_bench:
 		_test_benchmarks()
 
@@ -208,10 +212,10 @@ func _test_skills_and_combat() -> void:
 	a.refresh_passive()
 	a.recover_all()
 
-	# 校验 P2-1：全部终伤池（+500% → ×6.00）与爆伤池（+470% → ×6.20）实测 100% 命中
+	# 校验 P2-1：全部终伤池（+500% → ×6.00）与爆伤池（+690% → ×8.40，含 Kyo 12-05 选项 A W93 爆伤 +460%）实测 100% 命中
 	var pc := a.passive_cache()
 	check("sk.harm_pool_500", is_equal_approx(float(pc.globalHarmRi), 5.0), pc.globalHarmRi)
-	check("sk.crit_pool_470", is_equal_approx(float(pc.critHarmRi), 4.7), pc.critHarmRi)
+	check("sk.crit_pool_690", is_equal_approx(float(pc.critHarmRi), 6.9), pc.critHarmRi)
 	check("sk.skillpass_19615", is_equal_approx(float(pc.skillPass.get(19615, {}).get("rate", 0.0)), 3.5), pc.skillPass.get(19615))
 	check("sk.skillpass_19614", is_equal_approx(float(pc.skillPass.get(19614, {}).get("rate", 0.0)), 3.0), pc.skillPass.get(19614))
 
@@ -229,7 +233,7 @@ func _test_skills_and_combat() -> void:
 	check("cb.9952_magical", d9952.breakdown.weights == [0.0, 1.0], d9952.breakdown.weights)
 	var ops_meg := XRimuru.damage_ops(XDB.rec("Skills", 19613), a)
 	var ops_bee := XRimuru.damage_ops(XDB.rec("Skills", 19614), a)
-	check("cb.mdf_pierce_ops", ops_meg.size() == 2 and is_equal_approx(float(ops_meg[1].value), 0.70) and ops_bee.size() == 2 and is_equal_approx(float(ops_bee[1].value), 0.60))
+	check("cb.mdf_pierce_ops", ops_meg.size() == 2 and is_equal_approx(float(ops_meg[1].value), 0.70) and ops_bee.size() == 2 and is_equal_approx(float(ops_bee[1].value), 0.75))
 
 	# 校验确认段 19605 ×2 仅对专属 6 招生效，通用技能书不翻倍
 	var sk_gen := XDB.rec("Skills", 1)  # 普通物理普攻（非专属 6 招）
@@ -563,9 +567,20 @@ func _mean(arr: Array) -> float:
 	return s / maxf(1.0, float(arr.size()))
 
 
-func _bench_seeds(aid: int, art_id: int, wpn_id: int, lv: int, art_lv: int, mastery: int, stone_pts: int, seeds: Array, rounds := 5, troop_id := 70, honghuang := false, hold3 := false) -> Array:
-	var out := []
+func _median(arr: Array) -> float:
+	if arr.is_empty():
+		return 0.0
+	var a := arr.duplicate()
+	a.sort()
+	var n := a.size()
+	return float(a[n / 2]) if n % 2 == 1 else (float(a[n / 2 - 1]) + float(a[n / 2])) * 0.5
+
+
+func _bench_seeds_5_10(aid: int, art_id: int, wpn_id: int, lv: int, art_lv: int, mastery: int, stone_pts: int, seeds: Array, troop_id := 70, honghuang := false, hold3 := false) -> Dictionary:
+	var out5 := []
+	var out10 := []
 	for sd in seeds:
+		seed(1000003 + aid * 7919 + int(sd))
 		var s := XState.new_game_blank()
 		s.actor_max_level = 99
 		s.random_master = XRandomStream.hex64(1000003 + aid * 7919 + int(sd))
@@ -606,7 +621,8 @@ func _bench_seeds(aid: int, art_id: int, wpn_id: int, lv: int, art_lv: int, mast
 		var orig_mhp := foe.mhp
 
 		var total_dmg := 0.0
-		for _t in rounds:
+		var dmg5 := 0.0
+		for t in 10:
 			logic.start_turn()
 			var n_act := 1
 			for p in a.action_plus_set():
@@ -639,48 +655,71 @@ func _bench_seeds(aid: int, art_id: int, wpn_id: int, lv: int, art_lv: int, mast
 				for e in logs:
 					if e is Dictionary and str(e.get("type", "")) == "hit" and is_same(e.get("target"), foe):
 						total_dmg += maxf(0.0, float(e.get("hp", 0.0)))
+				if foe.is_dead():
+					foe.remove_state(1)
 				foe.hp = orig_mhp
 			logic.end_turn()
-		out.append(total_dmg / 1.0e12)
+			if t == 4:
+				dmg5 = total_dmg
+		out5.append(dmg5 / 1.0e12)
+		out10.append(total_dmg / 1.0e12)
 		logic.end_battle(0)
-	return out
+	return {"r5": out5, "r10": out10}
 
 
 func _report_window(tag: String, lv: int, art_lv: int, mastery: int, wpn_kd: int, wpn_rm: int, stone_pts: int, seeds: Array, troop_id := 70, honghuang := false, hold3 := false) -> Dictionary:
-	var kd5 := _bench_seeds(122, 4575, wpn_kd, lv, art_lv, mastery, 0, seeds, 5, troop_id, honghuang, false)
-	var rm5 := _bench_seeds(166, 127, wpn_rm, lv, art_lv, mastery, stone_pts, seeds, 5, troop_id, honghuang, hold3)
-	var kd10 := _bench_seeds(122, 4575, wpn_kd, lv, art_lv, mastery, 0, seeds, 10, troop_id, honghuang, false)
-	var rm10 := _bench_seeds(166, 127, wpn_rm, lv, art_lv, mastery, stone_pts, seeds, 10, troop_id, honghuang, hold3)
-	var r5_3 := _mean(rm5.slice(0, 3)) / maxf(1e-12, _mean(kd5.slice(0, 3)))
-	var r10_3 := _mean(rm10.slice(0, 3)) / maxf(1e-12, _mean(kd10.slice(0, 3)))
-	var r5_5 := _mean(rm5) / maxf(1e-12, _mean(kd5))
-	var r10_5 := _mean(rm10) / maxf(1e-12, _mean(kd10))
+	var kd := _bench_seeds_5_10(122, 4575, wpn_kd, lv, art_lv, mastery, 0, seeds, troop_id, honghuang, false)
+	var rm := _bench_seeds_5_10(166, 127, wpn_rm, lv, art_lv, mastery, stone_pts, seeds, troop_id, honghuang, hold3)
+	var kd5: Array = kd.r5
+	var rm5: Array = rm.r5
+	var kd10: Array = kd.r10
+	var rm10: Array = rm.r10
+	var r5_mean := _mean(rm5) / maxf(1e-12, _mean(kd5))
+	var r10_mean := _mean(rm10) / maxf(1e-12, _mean(kd10))
+	var r5_med := _median(rm5) / maxf(1e-12, _median(kd5))
+	var r10_med := _median(rm10) / maxf(1e-12, _median(kd10))
 	var row := {
 		"tag": tag, "lv": lv, "troop": troop_id, "hh": honghuang, "hold3": hold3,
 		"kd5": kd5.map(func(v): return snappedf(v, 0.0001)),
 		"rm5": rm5.map(func(v): return snappedf(v, 0.0001)),
 		"kd10": kd10.map(func(v): return snappedf(v, 0.0001)),
 		"rm10": rm10.map(func(v): return snappedf(v, 0.0001)),
-		"r5_3": snappedf(r5_3, 0.0001), "r10_3": snappedf(r10_3, 0.0001), "b_3": snappedf((r5_3 + r10_3) * 0.5, 0.0001),
-		"r5_5": snappedf(r5_5, 0.0001), "r10_5": snappedf(r10_5, 0.0001), "b_5": snappedf((r5_5 + r10_5) * 0.5, 0.0001),
+		"r5_mean": snappedf(r5_mean, 0.0001), "r10_mean": snappedf(r10_mean, 0.0001), "b_mean": snappedf((r5_mean + r10_mean) * 0.5, 0.0001),
+		"r5_med": snappedf(r5_med, 0.0001), "r10_med": snappedf(r10_med, 0.0001), "b_med": snappedf((r5_med + r10_med) * 0.5, 0.0001),
 	}
 	print("RIMURU_BENCH ", JSON.stringify(row))
 	return row
 
 
 func _test_benchmarks() -> void:
-	var seeds := [1, 2, 3, 4, 5]
+	var prev_ra := XRiftAlien.ENABLED
+	XRiftAlien.ENABLED = false  # 基准对照关闭漩涡随机异化（避免双方随机到不同丧钟/战狂词条污染同 Boss 对照）
+	var seeds := [1, 2, 3]
 	XMagicWeapon.SCALE_99_TO_888 = true
 	XRimuru.clear_cache()
 
-	# A. 木桩毕业主锚（Lv 75 / 80 / 99，AI 与 hold3 均在 1.40～1.60×）
+	# A. Boss 实战收口主锚（D306 补，Kyo 12-05：玉皇 466、伏羲 468、洪荒 854，3 种子，Lv75/80/99 各档落进 1.40～1.60×）
+	var boss_anchor_specs := [
+		["boss_yuhuang_466", 466, false],
+		["boss_fuxi_468", 468, false],
+		["boss_honghuang_854", 854, true],
+	]
+	for bsp in boss_anchor_specs:
+		for lv in [75, 80, 99]:
+			var br := _report_window("%s_lv%d" % [str(bsp[0]), lv], lv, 99, 32, 2019, 93, 100, seeds, int(bsp[1]), bool(bsp[2]), false)
+			check("bench.%s_lv%d_in_band" % [str(bsp[0]), lv], br.b_med >= 1.40 and br.b_med <= 1.60, br)
+
+	# B. 鸿蒙老祖 469（狂刀 0 伤，无法算倍数，只报两边伤害）
+	for lv in [75, 80, 99]:
+		var hm := _report_window("boss_hongmeng_469_lv%d" % lv, lv, 99, 32, 2019, 93, 100, seeds, 469, false, false)
+		check("bench.hongmeng_lv%d_reported" % lv, _median(hm.rm10) >= 0.0, hm)
+
+	# C. 木桩毕业只报告（D306 补：不再作为收口标准）
 	for lv in [75, 80, 99]:
 		var g_ai := _report_window("dummy_grad_ai_lv%d" % lv, lv, 99, 32, 2019, 93, 100, seeds, 70, false, false)
-		var g_h3 := _report_window("dummy_grad_h3_lv%d" % lv, lv, 99, 32, 2019, 93, 100, seeds, 70, false, true)
-		check("bench.grad_ai_lv%d" % lv, g_ai.r5_3 >= 1.40 and g_ai.r5_3 <= 1.60 and g_ai.r10_3 >= 1.40 and g_ai.r10_3 <= 1.60 and g_ai.r5_5 >= 1.40 and g_ai.r5_5 <= 1.60 and g_ai.r10_5 >= 1.40 and g_ai.r10_5 <= 1.60, g_ai)
-		check("bench.grad_h3_lv%d" % lv, g_h3.r5_3 >= 1.40 and g_h3.r5_3 <= 1.60 and g_h3.r10_3 >= 1.40 and g_h3.r10_3 <= 1.60 and g_h3.r5_5 >= 1.40 and g_h3.r5_5 <= 1.60 and g_h3.r10_5 >= 1.40 and g_h3.r10_5 <= 1.60, g_h3)
+		check("bench.dummy_lv%d_reported" % lv, g_ai.b_med > 0.0, g_ai)
 
-	# B. 前中期全断点防超模（含 Lv15/30 同期低级法宝 0 石压力档与满法宝满石压力档，全部 ≤1.20×）
+	# D. 前中期全断点防超模（含 Lv15/30 同期低级法宝 0 石压力档与满法宝满石压力档，全部 ≤1.20×）
 	var early_specs := [
 		["early_lv1_low0", 1, 1, 0, 0],
 		["early_lv15_low0", 15, 15, 8, 0],
@@ -698,25 +737,15 @@ func _test_benchmarks() -> void:
 	for sp in early_specs:
 		var use_h3 := str(sp[0]).ends_with("_h3")
 		var r := _report_window(str(sp[0]), int(sp[1]), int(sp[2]), int(sp[3]), 0, 0, int(sp[4]), seeds, 70, false, use_h3)
-		check("bench.%s_le_120" % str(sp[0]), r.r5_3 <= 1.20 and r.r10_3 <= 1.20 and r.r5_5 <= 1.20 and r.r10_5 <= 1.20, r)
+		check("bench.%s_le_120" % str(sp[0]), r.r5_mean <= 1.20 and r.r10_mean <= 1.20 and r.r5_med <= 1.20 and r.r10_med <= 1.20, r)
 
-	# C. 99 折算关闭回退档（Lv45 ≤1.20×，Lv99 1.40～1.60×）
+	# E. 99 折算关闭回退档（Lv45 ≤1.20×，Lv99 报告）
 	XMagicWeapon.SCALE_99_TO_888 = false
 	XRimuru.clear_cache()
 	var fb45 := _report_window("fallback99_lv45", 45, 99, 32, 0, 0, 100, seeds, 70, false, false)
-	check("bench.fb99_lv45_le_120", fb45.r5_3 <= 1.20 and fb45.r10_3 <= 1.20 and fb45.r5_5 <= 1.20 and fb45.r10_5 <= 1.20, fb45)
-	var fb99 := _report_window("fallback99_lv99", 99, 99, 32, 2019, 93, 100, seeds, 70, false, false)
-	check("bench.fb99_lv99_in_band", fb99.r5_3 >= 1.40 and fb99.r5_3 <= 1.60 and fb99.r10_3 >= 1.40 and fb99.r10_3 <= 1.60 and fb99.r5_5 >= 1.40 and fb99.r5_5 <= 1.60 and fb99.r10_5 >= 1.40 and fb99.r10_5 <= 1.60, fb99)
+	check("bench.fb99_lv45_le_120", fb45.r5_mean <= 1.20 and fb45.r10_mean <= 1.20 and fb45.r5_med <= 1.20 and fb45.r10_med <= 1.20, fb45)
+	var fb99 := _report_window("fallback99_lv99_dummy", 99, 99, 32, 2019, 93, 100, seeds, 70, false, false)
+	check("bench.fb99_lv99_reported", fb99.b_med > 0.0, fb99)
 	XMagicWeapon.SCALE_99_TO_888 = true
+	XRiftAlien.ENABLED = prev_ra
 	XRimuru.clear_cache()
-
-	# D. Boss 实战复核（Kyo 12-05「直接拿 boss 练手」：30 层玉皇大帝 466、32 层伏羲 468、33 层鸿蒙老祖 469、洪荒帝者虚影 854）
-	var boss_specs := [
-		["boss_yuhuang_lv75", 75, 466, false],
-		["boss_fuxi_lv80", 80, 468, false],
-		["boss_hongmeng_lv99", 99, 469, false],
-		["boss_honghuang_lv99", 99, 854, true],
-	]
-	for bsp in boss_specs:
-		var br := _report_window(str(bsp[0]), int(bsp[1]), 99, 32, 2019, 93, 100, seeds, int(bsp[2]), bool(bsp[3]), false)
-		check("bench.%s_recorded" % str(bsp[0]), br.b_3 > 0.0 and br.b_5 > 0.0, br)

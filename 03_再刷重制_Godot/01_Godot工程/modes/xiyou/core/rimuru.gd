@@ -102,9 +102,9 @@ const SK_COEF := {
 	SK_WATER_BLADE: [75, 75],
 	SK_BLACK_LIGHTNING: [450, 450],
 	SK_HELL_FLARE: [3000, 3000],
-	SK_MEGIDDO: [14000, 14000],
-	SK_BEELZEBUB: [98000, 220000],
-	SK_BLACK_FLAME: [27000, 45000],
+	SK_MEGIDDO: [6000, 6000],
+	SK_BEELZEBUB: [66000, 145000],
+	SK_BLACK_FLAME: [14500, 25000],
 }
 ## 消费捕食每层增伤整数%
 const STACK_BONUS_PCT := {
@@ -137,8 +137,10 @@ const RAPHAEL_APLUS_PCT := 50
 const RAPHAEL_MIT_PCT := 15
 const URIEL_MHP_PCT := 50
 const URIEL_DEF_PCT := 50
-const URIEL_PIERCE_PCT := 15
+const URIEL_PIERCE_PCT := 8
 const URIEL_HARM_PCT := 60
+const MEGIDDO_MDF_PIERCE_PCT := 30
+const BEELZEBUB_MDF_PIERCE_PCT := 25
 
 ## 专武 93 与法宝 127 常量（全整数）
 const WPN_PARAMS_ORIG := [1500, 1000, 200, 0, 0, 0, 150, 0]
@@ -148,8 +150,9 @@ const WPN_MAT_GROW := 15
 const WPN_SKILLPASS := 150
 const WPN_BLACK_FLAME_PASS := 200
 const WPN_HARM := 240
+const WPN_CRIT_HARM := 460
 const WPN_ELEM_AMP := 350
-const WPN_CRIT_PCT := 150
+const WPN_CRIT_PCT := 300
 const WPN_HIT_PCT := 200
 const WPN_MAT_RATE_PCT := 160
 const WPN_CONFIRM_MULT := 2
@@ -375,7 +378,7 @@ static func formula(a, item: Dictionary) -> float:
 	return raw
 
 
-## 伤害钩子（XActorDamageHooks）：强制 6 招走 magical 模式，并为神之怒／别西卜附加 30%／40% 魔防穿透
+## 伤害钩子（XActorDamageHooks）：强制 6 招走 magical 模式，并为神之怒／别西卜附加魔防穿透
 static func damage_ops(item: Dictionary, a: XBattler) -> Array:
 	if not xiyou_save_on() or not (a is XActor):
 		return []
@@ -384,9 +387,9 @@ static func damage_ops(item: Dictionary, a: XBattler) -> Array:
 		return []
 	var ops := [{"op": "set", "field": "mode", "value": "magical"}]
 	if id == SK_MEGIDDO:
-		ops.append({"op": "mul", "field": "magicalDefenseRate", "value": 0.70})
+		ops.append({"op": "mul", "field": "magicalDefenseRate", "value": float(100 - MEGIDDO_MDF_PIERCE_PCT) / 100.0})
 	elif id == SK_BEELZEBUB:
-		ops.append({"op": "mul", "field": "magicalDefenseRate", "value": 0.60})
+		ops.append({"op": "mul", "field": "magicalDefenseRate", "value": float(100 - BEELZEBUB_MDF_PIERCE_PCT) / 100.0})
 	return ops
 
 
@@ -1429,7 +1432,7 @@ static func _build_out_skill(id: int) -> Dictionary:
 			lines = PackedStringArray([
 				"<quality:8>", "<ici:8>", "<Cooldown: 2>",
 				_aps("目标：敌方全体 ｜ 消耗：500MP、35TP ｜ 冷却：2回合"),
-				_aps("\\c[1]效果：折射日光凝成万千光束，造成5段神圣属性魔法伤害，无视目标30%魔防"),
+				_aps("\\c[1]效果：折射日光凝成万千光束，造成5段神圣属性魔法伤害，无视目标%d%%魔防" % MEGIDDO_MDF_PIERCE_PCT),
 				_aps("\\c[1]效果：施放前持有的全部「捕食」均计入本次增伤（每层+20%），施放后消耗全部层数（习得「誓约之王·乌列尔」且持有≥1层时保留1层）"),
 			])
 			lines.append_array(sq.lines)
@@ -1450,7 +1453,7 @@ static func _build_out_skill(id: int) -> Dictionary:
 			lines = PackedStringArray([
 				"<quality:9>", "<ici:9>", "<Warmup: 2>", "<Cooldown: 10>",
 				_aps("目标：敌方单体 ｜ 消耗：800MP、50TP ｜ 准备时间：1回合 ｜ 冷却：10回合"),
-				_aps("\\c[1]效果：张开漆黑漩涡吞噬目标，造成6段黑暗属性魔法伤害，无视目标40%魔防，施放后回复自身15%最大生命"),
+				_aps("\\c[1]效果：张开漆黑漩涡吞噬目标，造成6段黑暗属性魔法伤害，无视目标%d%%魔防，施放后回复自身15%%最大生命" % BEELZEBUB_MDF_PIERCE_PCT),
 				_aps("\\c[1]效果：施放前持有的全部「捕食」均计入本次增伤（每层+25%），施放后消耗全部层数（习得「誓约之王·乌列尔」且持有≥1层时保留1层）"),
 			])
 			lines.append_array(sq.lines)
@@ -1561,7 +1564,7 @@ static func _build_out_skill(id: int) -> Dictionary:
 				"<passiveHarmRi:%d>" % URIEL_HARM_PCT,
 				"<passiveCrHarmRi:%d>" % URIEL_HARM_PCT,
 				_aps("\\c[1]效果：最大生命与最大魔法+50%，物防与魔防+50%，最终伤害与暴击伤害+60%"),
-				_aps("\\c[1]效果：无视目标15%水、火焰、雷电、神圣、黑暗抗性；施放「神之怒」或「暴食之王·别西卜」后保留1层「捕食」"),
+				_aps("\\c[1]效果：无视目标%d%%水、火焰、雷电、神圣、黑暗抗性；施放「神之怒」或「暴食之王·别西卜」后保留1层「捕食」" % URIEL_PIERCE_PCT),
 			])
 	s.note = "\n".join(lines)
 	s.meta = XZhenqi.extract_meta(s.note)
@@ -1663,7 +1666,7 @@ static func _patch_weapon_93(w: Dictionary) -> void:
 		_aps("\\c[2]专属：利姆露 ｜ 等级需求：%d" % WPN_REQ_LEVEL),
 		_aps("\\c[1]特效：吞噬星空（普通攻击变为「吞噬吧，黑炎！」，该招伤害+%d%%，其余专属主动伤害+%d%%）" % [WPN_BLACK_FLAME_PASS, WPN_SKILLPASS]),
 		_aps("\\c[1]特效：永恒吞噬·极（专属主动技能造成的伤害结果×%d）" % WPN_CONFIRM_MULT),
-		_aps("\\c[1]特效：终伤与暴击伤害+%d%%，再动+1，魔攻能力值+%d%%" % [WPN_HARM, WPN_MAT_RATE_PCT - 100]),
+		_aps("\\c[1]特效：最终伤害+%d%%，暴击伤害+%d%%，再动+1，魔攻能力值+%d%%" % [WPN_HARM, WPN_CRIT_HARM, WPN_MAT_RATE_PCT - 100]),
 		_aps("\\c[1]特效：水、火焰、雷电、神圣、黑暗伤害+%d%%，暴击率+%d%%，命中率+%d%%" % [WPN_ELEM_AMP, WPN_CRIT_PCT, WPN_HIT_PCT]),
 		_aps("\\c[1]特效：成长（魔攻每级+%d，物攻每级+%d）" % [WPN_MAT_GROW, WPN_ATK_GROW]),
 		"<Element Amplify 2: +%d%%>" % WPN_ELEM_AMP,
@@ -1672,7 +1675,7 @@ static func _patch_weapon_93(w: Dictionary) -> void:
 		"<Element Amplify 9: +%d%%>" % WPN_ELEM_AMP,
 		"<Element Amplify 14: +%d%%>" % WPN_ELEM_AMP,
 		"<passiveHarmRi:%d>" % WPN_HARM,
-		"<passiveCrHarmRi:%d>" % WPN_HARM,
+		"<passiveCrHarmRi:%d>" % WPN_CRIT_HARM,
 		"<SkillPass%d:%d%%>" % [SK_WATER_BLADE, WPN_SKILLPASS],
 		"<SkillPass%d:%d%%>" % [SK_BLACK_LIGHTNING, WPN_SKILLPASS],
 		"<SkillPass%d:%d%%>" % [SK_HELL_FLARE, WPN_SKILLPASS],
