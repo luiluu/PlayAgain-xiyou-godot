@@ -1,7 +1,7 @@
 # 交付：luiluu/t672
 
 - 车道／工作者：T672 T013 2E 套装拆归固词（额不变）（启封）；上一棒小A（Neon＋high，P8），因小A 新号 5 小时额度撞线由 cc 接棒（Opus＋medium）续做收尾
-- 状态：可合并
+- 状态：可合并（返修 R1 已交，待小o 复核）
 - 依据：Kyo 12-03 事项 73；`协作交接/拆卡草稿/T522_后续卡草稿.md` 第二节「改 2C~2F」中 2E（拆归固词额不变）；预算稿 v0.16＋D290；养成方案 v0.3 第三节第 3 条（九条线共用规矩 4：掉率、金钱进同一池，单件不超过 +10%）；协调方回上一棒的口径：选项 A（拆归固词、额度不变，掉率与金钱原数不动，49 套逐套核拆前拆后总额精确相等；压线与双计不在本单做，单列一节）。
 - 查重：`git log github/main --oneline | grep -iE '2E|拆归固词|T672'` 无本卡相关提交；T694（套装 2C 续，dev.1026）已合。
 
@@ -15,8 +15,9 @@
 - 总账归属：拆出的状态、技能在 `XTianqiLedger.bucket_of` 归 `equip`（固定词条桶，原为 `suit`）；`nine_off_skill`／`nine_off_suit_skill` 照旧认这些技能；`param_cap` 把拆出的属性倍率算进 equip 额度（现有 49 套里没有属性倍率项，实际不触发）；`actor_element_rate` 把拆出状态的元素抗性按固定词条口径算。
 - 接线（只加包装，不改原逻辑）：`actor.gd`（技能、状态、防状态、param_plus／param_rate、xparam、sparam 七处）、`equip_suits.gd`（`_active_now` 剥离、`reward` 合并经验／金钱／掉落）、`tianqi_drop.gd`（`sources_of` 加拆出的掉落来源，照旧落档）、`tianqi_money.gd`（`income_bonus` 合并金钱）、`gear_info.gd`（装备说明对拆出套改标题「固有特效：<名>」）、`tianqi_suits.gd`（只改注释）。
 - 数据校验：`03_转换工具/天启篇数据校验.py` 加 `suit_single_fixed` 一项（表头、键、类别、成员与库内装备一致、可穿栏位、不碰 suit_template 与 2D 招牌套、全库纯单件套不漏不多、**每套 effects 与 EquipSuits 原记录 1 件档合计逐项相等**），`测试天启篇数据校验.py` 加对应用例。
-- 专项：新增 `tests/xiyou_tianqi_suit_fixed`（23 条）；`tests/xiyou_tianqi_suit_cap` 的「单件套不占名额」一条改口径并加回退一条（42 条）。
+- 专项：新增 `tests/xiyou_tianqi_suit_fixed`（返修后 25 条）；`tests/xiyou_tianqi_suit_cap` 的「单件套不占名额」一条改口径并加回退一条（42 条）。
 - 量数脚手架：新增 `tests/virtual_player/t672_suit_fixed_bench`（继承 T438 D271 脚手架，`--fixed-on=0|1` 拆前／拆后，`--inject-single=1` 全队追加 #8／#106／#194／#3 四套单件套）。
+- 返修 R1：拆出单件套的状态／防状态／技能按拆前套装位置插回（不再统一接在末尾），同优先级状态先后与拆前一致；黄金腰包、凯旋之歌的装备说明标题由占位名改成「固有特效：重伤与鱼咒」「固有特效：凯旋」。
 - 验证：见下「验证结果」。
 - 未完成／已知问题：单件掉率、金钱压到 ≤+10% 与 #3／#215／#216／#219 技能和套装双计，本单按口径不做，见「另案：压线与双计」，要 Kyo 定。
 
@@ -123,8 +124,18 @@
 
 双计来源：#3、#215、#216、#219 四套除了套装本身的 `bResultPlus`，还给一个装备技能（277／281／351／4818），技能备注里的 `passiveIRUP`（掉落）／`passiveGRUP`（金钱）在 `XTianqiDrop.sources_of`、`XTianqiMoney.income_bonus` 里又算一遍，同一件装备掉率记两次（#215 记三次）。拆归固词后这两份都还在（额不变），所以双计原样保留。
 
+## 返修 R1（小o 核：P2×1、P3×1；cc，Opus＋medium）
+
+- **P2-1 同优先级顺序**：`XTianqiSuitFixed.merge_ids` 原先把拆出 ID 统一追加在 `XEquipSuits.ids` 之后，混穿时（单件套＋多件套）同优先级状态在状态表里的先后变了，确认阶段结算顺序跟着变。改为按拆前 `XEquipSuits._active_now` 的套装次序（`counts`→`filter_suits`，不剥单件套）重排：单件套取拆出后的固有特效、其余套取同一套的生效档，整体去重；只读窗口里按键缓存。`XEquipSuits._active_now` 抽出 `suit_bonuses(a, id, n, defs)` 两边共用，行为不变。
+  - 回归 `mixed_wear_confirm_order_equal`：吕布穿缝合小刀＋红魔重盔／重甲／重靴、割魂刀＋黄金腰包＋红魔机械三件、黑色眼罩＋魔星＋黄金律法之鞋＋律法两件三组，开关关（拆前）／开（拆后）各刷一次，比状态表原序、`states`／`statesResist`／`skills` 合并次序、友方目标确认阶段输入 1～149 逐值。
+  - 反证：把 `tianqi_suit_fixed.gd` 临时换回 f321cb480 版跑同一专项，此条失败：吕布那组状态表 `[38,713]` 变 `[713,38]`，输入 2 得 40 对 30，149 个里 63 个不同（与小o 报的一致）；割魂刀那组顺序也变了（`[648,699,700,713]`→`[713,648,699,700]`，伤害碰巧相同）。换回修后版本通过。
+- **P3-1 标题占位**：`suit_single_fixed.json` 135、32 两套加 `display_name`（重伤与鱼咒、凯旋），`XTianqiSuitFixed.fixed_header(suit_name, suit_id)` 有 `display_name` 就用它，`XGearInfo.details` 传套号；`tqSuitFixed.name` 同取 `display_name`。49 套标题扫过：只有这两套是 xx／新／旧占位。数据校验加一条「玩家看到的标题没有占位字样」（xx、套名前后单独的新／旧；新手护符不算）和 `display_name` 非空，`测试天启篇数据校验.py` 加用例；专项 `gear_info_titles_no_placeholder` 逐套开装备说明比标题，并点名比黄金腰包、凯旋之歌。
+  - 顺带看到不算占位、但像内部名的标题（没改，请小A 文字审时定）：172「黄金律法鞋子掉落」（效果为空，只做掉落标记）、192／193／221「回能200／回能75／回能50」、213「收割者2」、80「斜角之冠」（成员叫「谐角之冠」）。
+- 压线与双计照旧不在本单（等 Kyo 定）。
+
 ## 验证结果
 
+- 返修 R1（提交 c527a7548）：数据校验全部通过、退出码 0；`测试天启篇数据校验.py` 210 个用例 OK；本机专项（`并行测试.py --full --jobs 1`，临时 HOME）`xiyou_tianqi_suit_fixed` 25/25、`xiyou_tianqi_suit_cap` 42/42、`xiyou_tianqi_nine_off` 19/19；`发行空壳.py check` 退出码 0（空壳已带 `fixed_header(suit_name, suit_id := 0)`）；云端选测 [47553947889](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47553947889)（基准 f321cb480，19 个场景）全部通过。
 - 数据校验：`python3 03_再刷重制_Godot/03_转换工具/天启篇数据校验.py` 全部通过，退出码 0；`测试天启篇数据校验.py` 209 个用例 OK。
 - 本机专项（合 main 后，`并行测试.py --full`，并行 1，临时 HOME，`--audio-driver Dummy`）：`xiyou_tianqi_suit_fixed` 23/23、`xiyou_tianqi_suit_cap` 42/42、`xiyou_tianqi_nine_off` 19/19（改断言后）。
 - `发行空壳.py check`：101 个脚本、1026 个函数都有，退出码 0。`回退开关覆盖.py` 退出码 0。
@@ -192,6 +203,8 @@
 | 函数／开关 | 调用方 N 处（附 grep 命令） | 逐处结论 |
 | --- | --- | --- |
 | `XEquipSuits._active_now`（经 `active`／`ids`／`value`） | `XEquipSuits.active` 22 处、`XEquipSuits.ids` 29 处（`git grep -nF 'XEquipSuits.active' -- '*.gd'`、`git grep -nF 'XEquipSuits.ids' -- '*.gd'`） | 只在天启篇＋开关开时去掉纯单件套；需要单件套效果的入口（actor 七处、reward、drop、money、ledger 四处）都已并入 `XTianqiSuitFixed`；`tianqi_suits.attack_mult`／`affix_entries` 只读 `tqAttack`／`tqAffix`（单件套没有）；`suit_confirm_effects` 只认确认阶段 `mul` 且 k>1 的状态，单件套 16 个状态逐个查过都没有；`cap_actor_hrg` 读套装 xparam[7] 回血，49 套都没有回血项。西游档原样。 |
+| `XEquipSuits._active_now` → 新 `XEquipSuits.suit_bonuses`（返修 R1） | `suit_bonuses` 2 处（`git grep -nF 'suit_bonuses' -- '*.gd'`：`_active_now`、`XTianqiSuitFixed._ordered_ids`） | 纯抽函数，原循环体搬过去，逐档条件不变。 |
+| `XTianqiSuitFixed.merge_ids`（返修 R1 改次序）／`fixed_header` 加 `suit_id` 参数 | `merge_ids` 4 处（actor.gd 654、1242、1257、1284）；`fixed_header` 1 处（gear_info.gd） | 集合不变、只改次序为拆前次序；`fixed_header` 新参数有默认值，空壳同步。 |
 | `XEquipSuits.reward` | 7 处（`git grep -nF 'XEquipSuits.reward' -- '*.gd'`） | 合并拆出套的经验／金钱／掉落，数值与拆前相等；西游档原样。 |
 | `XTianqiLedger.bucket_of` | 41 处（`git grep -nF 'bucket_of' -- '*.gd'`） | 拆出状态、技能从 `suit`／`actor` 改归 `equip`，是本卡要的归属变化；其余对象不变。 |
 | `XTianqiLedger.nine_off_skill`／`nine_off_suit_skill` | 9／6 处 | 拆出技能照旧算「套装技能」被九线停用，行为与拆前一致。 |
@@ -204,6 +217,7 @@
 
 ## 本分支提交
 
+- c527a7548 T672 返修 R1：拆出单件套 ID 按拆前套装位置插回（P2-1）＋黄金腰包／凯旋之歌固有特效标题去占位（P3-1）
 - 73a63ebc2 T672 交付单（49 套拆前拆后对照、压线与双计另案、拆前拆后 D271 量数逐场相同）＋量数与虚拟玩家报告入仓
 - 868b95782 T672 xiyou_tianqi_nine_off 赤狐同号断言认拆归固词的单件套 55（云端 47541518265 唯一失败）
 - 3b7157048 T672 合 main 后重跑虚拟玩家 explore 16/16、短帧 climb 8/8（零卡死零违规零脚本错）
