@@ -631,15 +631,35 @@ static func sprite_spec(id: int) -> Dictionary:
 	return {"path": p, "key": name, "multi": false, "name": name} if p != "" else {}
 
 
-## T706 R1：剪影＝暗灰填充＋四周浅金描边（深黑法阵底上看得清轮廓；不露立绘颜色）
-const SIL_FILL := Color(0.16, 0.15, 0.17)
+## T706 R2：剪影＝按原图透明通道生成的纯白遮罩（按贴图 rid 缓存），再用均匀暗炭色填充＋浅金描边；完全不露原图颜色与细节
+const SIL_FILL := Color(0.13, 0.12, 0.14)
 const SIL_EDGE := Color(0.86, 0.76, 0.5, 0.8)
+static var _sil_masks: Dictionary = {}
+
+
+static func silhouette_mask(tex: Texture2D) -> Texture2D:
+	var key := tex.get_rid()
+	if _sil_masks.has(key):
+		return _sil_masks[key]
+	var src := tex.get_image()
+	if src == null:
+		return tex
+	src.convert(Image.FORMAT_RGBA8)
+	var white := Image.create(src.get_width(), src.get_height(), false, Image.FORMAT_RGBA8)
+	white.fill(Color.WHITE)
+	var out := Image.create(src.get_width(), src.get_height(), false, Image.FORMAT_RGBA8)
+	var full := Rect2i(0, 0, src.get_width(), src.get_height())
+	out.blend_rect_mask(white, src, full, Vector2i.ZERO)   # 目标透明，白色按原图 alpha 混入＝纯白＋原透明通道
+	var m := ImageTexture.create_from_image(out)
+	_sil_masks[key] = m
+	return m
 
 
 static func draw_silhouette(ci: CanvasItem, tex: Texture2D, dst: Rect2, src: Rect2) -> void:
+	var mask := silhouette_mask(tex)
 	for off in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2), Vector2(-2, -2), Vector2(2, 2), Vector2(-2, 2), Vector2(2, -2)]:
-		ci.draw_texture_rect_region(tex, Rect2(dst.position + off, dst.size), src, SIL_EDGE)
-	ci.draw_texture_rect_region(tex, dst, src, SIL_FILL)
+		ci.draw_texture_rect_region(mask, Rect2(dst.position + off, dst.size), src, SIL_EDGE)
+	ci.draw_texture_rect_region(mask, dst, src, SIL_FILL)
 
 
 static func sprite_path(id: int) -> String:

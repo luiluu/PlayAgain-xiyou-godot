@@ -16,7 +16,7 @@
 ## 返修 R1（小A 核退回，P1×2 P2×1 P3×2）
 
 - P1-1：`actor_book.gd` `sprite_spec` 对 181／182 且天启篇存档时改用 `XAppearance.TIANQI_ACTOR_SHEETS` 专属图集（剪影与全貌都是她们本人）；183～187 仍占位模板。专项补 `sheet.*` 4 条。
-- P1-2：剪影改暗灰填充＋四周浅金描边（`XActorBook.draw_silhouette`，新旧界面共用），新界面法阵内圆再垫淡金底光。
+- P1-2：剪影改暗灰填充＋四周浅金描边（`XActorBook.draw_silhouette`，新旧界面共用），新界面法阵内圆再垫淡金底光。（R1 仍是对彩色原图乘暗色，R2 已改，见下）
 - P2-1：`_sync_actor` 缓存键加剪影态数组。P3-1：剪影态底栏不提示「看技能详情」。P3-2：`_draw_actor_silhouette` 清零 `_skill_max`／`_note_max`。
 - 截图（实机，新旧界面）：`00_项目管理/交付截图/luiluu_t706/`：`01_剪影态_181芙空.png`、`01_剪影态_181芙空_old.png`、`03_测试模式全貌_181芙空.png`、`04_测试模式全貌_182咩咩子.png`；工具场景 `tests/t706_shots.tscn`。
 - 没做：新界面左目录里 181／182 全貌态头像仍是占位头像（小A 报告没提，本单未改，要不要补头像另说）。
@@ -34,7 +34,7 @@
 
 ## 没测／没做
 
-- 没截图，没真机看剪影的实际观感（无头测试只验证数据与调用）；黑色剪影画法用 Godot 的 modulate=黑，跟立绘透明通道一致，视觉要小A／Kyo 在天启篇里看一眼。
+- 剪影观感已由实机截图（新旧界面各两张）确认只剩轮廓；真机手感没测，视觉请小A／Kyo 看一眼。
 - 解锁条件本身不在本单。
 - `xiyou_list_pager`、`xiyou_gojo`、`xiyou_xufeng_release` 里也用到 `index_ids/actor_count`，本机没单跑，交云端选测。
 
@@ -69,3 +69,10 @@
 ## R1 云端选测
 
 提交 3f5345b26f，31 个场景全绿：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47492052402
+
+## R2 返修（小A 复核 P1-2：剪影仍露红眼、白发、甲纹）
+
+- `XActorBook.silhouette_mask(tex)`：按 `tex.get_rid()` 缓存一张纯白＋原透明通道的遮罩图（`blend_rect_mask`）；`draw_silhouette` 改画遮罩：8 方向浅金描边＋均匀暗炭色（0.13,0.12,0.14）填充，不再取原图任何颜色。新旧界面都走同一函数，无其它改动。
+- 专项 `xiyou_book_placeholder_t706` 本机 76/76（headless）。
+- 重截剪影态（181 芙空、182 咩咩子，新旧各一张，另 03／04 全貌图同时重截）：`00_项目管理/交付截图/luiluu_t706/01_剪影态_181芙空.png`、`02_剪影态_182咩咩子.png` 及 `_old` 版；肉眼只剩轮廓。
+- 小头像占位不在本单。
