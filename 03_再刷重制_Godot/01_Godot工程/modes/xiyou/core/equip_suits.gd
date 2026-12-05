@@ -26,11 +26,17 @@ static func active(a: XActor) -> Array:
 static func _active_now(a: XActor) -> Array:
 	var out := []
 	var defs: Array = XDB.table("EquipSuits")
-	var pieces := XTianqiSuits.filter_suits(a, counts(a))  # 天启篇一人最多两套（T513，西游档原样）
+	var pieces := XTianqiSuitFixed.strip_single(a, XTianqiSuits.filter_suits(a, counts(a)))  # 天启篇一人最多两套（T513）＋单件套拆归固词（T672），西游档原样
 	for id in pieces:
-		if id <= 0 or id >= defs.size() or defs[id] == null:continue
-		for b in XTianqiSuits.bonuses_of(a, id, int(pieces[id]), defs[id].bonuses):  # 天启篇原版套装模板（T515，西游档原样）
-			if int(pieces[id]) >= int(b.requirePieces):out.append(b)
+		out.append_array(suit_bonuses(a, id, int(pieces[id]), defs))
+	return out
+
+## 一套在 n 件时生效的档位（_active_now 与 XTianqiSuitFixed 拆前顺序复原共用）
+static func suit_bonuses(a: XActor, id: int, n: int, defs: Array) -> Array:
+	var out := []
+	if id <= 0 or id >= defs.size() or defs[id] == null:return out
+	for b in XTianqiSuits.bonuses_of(a, id, n, defs[id].bonuses):  # 天启篇原版套装模板（T515，西游档原样）
+		if n >= int(b.requirePieces):out.append(b)
 	return out
 
 static func value(a: XActor, group: String, id: int, rate: bool) -> float:
@@ -51,7 +57,7 @@ static func reward(members: Array, base: float, id: int) -> float:
 	var plus := 0.0
 	var rate := 1.0
 	for a in members:
-		plus += value(a,"bResult",id,false) / 100
-		rate *= value(a,"bResult",id,true)
+		plus += XTianqiSuitFixed.merge_value(a, "bResult", id, false, value(a,"bResult",id,false)) / 100
+		rate *= XTianqiSuitFixed.merge_value(a, "bResult", id, true, value(a,"bResult",id,true))
 	var result := base * (1+plus) * rate
 	return result if id == 2 else floorf(result)

@@ -220,10 +220,13 @@ func _run() -> void:
 	_check("c3_no_seal_fx", _set_srcs(a).is_empty(), _set_srcs(a))
 	_check("c3_seal_rank_tie", XTianqiSuits.live(a).seals.is_empty())
 
-	# 四、单件套不占名额
+	# 四、单件套不占名额（2E T672：单件套已由 XTianqiSuitFixed 拆出 XEquipSuits 归装备固有特效，不占套装名额；关 XTianqiSuitFixed.ENABLED 回退进 XEquipSuits）
 	_wear(a, {s3: 3, s1: 1}, {h: 3})
-	_check("c4_single_kept", _live_suits(a).has(s1) and _live_suits(a).has(s3), _live_suits(a))
+	_check("c4_single_kept", not _live_suits(a).has(s1) and XTianqiSuitFixed.active_suits(a).has(s1) and _live_suits(a).has(s3), [_live_suits(a), XTianqiSuitFixed.active_suits(a)])
 	_check("c4_seal_kept", _set_srcs(a) == [h], _set_srcs(a))
+	XTianqiSuitFixed.ENABLED = false
+	_check("c4_single_fallback_off", _live_suits(a).has(s1) and _live_suits(a).has(s3), _live_suits(a))
+	XTianqiSuitFixed.ENABLED = true
 
 	# 返修 P2-1④：2 件套穿 3 件按 2 算，与 2 件七印同件数时七印优先
 	_wear(a, {s3: 3, s2: 3}, {h: 2})

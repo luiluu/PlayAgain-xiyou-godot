@@ -2011,5 +2011,48 @@ class RunewordsCheckTest(unittest.TestCase):
         self.assertTrue(any('materials' in x for x in bad), bad)
 
 
+class SuitSingleFixedCheckTest(unittest.TestCase):
+    """T672（2E）：suit_single_fixed.json 49 套有成员纯单件套＋42 套空单件套拆归固词校验。"""
+
+    def setUp(self):
+        self.t = chk._load_opt('suit_single_fixed.json')
+        self.tpl = chk._load_opt('suit_template.json')
+        self.db = json.loads(chk.EQUIP_SUITS_DB.read_text(encoding='utf-8')) if chk.EQUIP_SUITS_DB.is_file() else None
+
+    def test_current_table_passes(self):
+        self.assertEqual(chk.suit_single_fixed_rules(self.t, self.db, self.tpl), [])
+        self.assertEqual(len(self.t['suits']), 49)
+        self.assertEqual(len(self.t['empty_single_ids']), 42)
+
+    def test_rejects_effect_drift(self):
+        t = copy.deepcopy(self.t)
+        t['suits']['47']['effects']['drop_plus'] = 10
+        bad = chk.suit_single_fixed_rules(t, self.db, self.tpl)
+        self.assertTrue(any('suits.47' in x and '额不变' in x for x in bad), bad)
+
+    def test_rejects_non_equip_bucket(self):
+        t = copy.deepcopy(self.t)
+        t['suits']['8']['ledger_bucket'] = 'suit'
+        bad = chk.suit_single_fixed_rules(t, self.db, self.tpl)
+        self.assertTrue(any('ledger_bucket' in x for x in bad), bad)
+
+    def test_rejects_placeholder_title(self):
+        for sid, title in (('135', None), ('32', None), ('8', '缝合小刀 旧')):
+            t = copy.deepcopy(self.t)
+            if title is None:
+                t['suits'][sid].pop('display_name')
+            else:
+                t['suits'][sid]['name'] = title
+            bad = chk.suit_single_fixed_rules(t, self.db, self.tpl)
+            self.assertTrue(any('suits.%s' % sid in x and '占位' in x for x in bad), (sid, bad))
+        self.assertIsNone(chk.SUIT_TITLE_PLACEHOLDER.search('新手护符'))
+
+    def test_rejects_missing_single_suit(self):
+        t = copy.deepcopy(self.t)
+        t['suits'].pop('3')
+        bad = chk.suit_single_fixed_rules(t, self.db, self.tpl)
+        self.assertTrue(any('不漏不多' in x for x in bad), bad)
+
+
 if __name__ == '__main__':
     unittest.main()
