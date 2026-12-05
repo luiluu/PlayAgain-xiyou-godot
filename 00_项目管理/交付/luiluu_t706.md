@@ -11,7 +11,7 @@
 - `modes/xiyou/core/tianqi_placeholders.gd`：新增 `in_book(id)`（占位角色且天启篇存档）、`book_silhouette(id)`（在目录里、没开放、`XTestMode.book_all()` 为假）、常量 `BOOK_SILHOUETTE_HINT`；`hidden()`、`unlocked()` 不动，仓库、入队、学技能循环照旧隐藏。
 - `modes/xiyou/ui/actor_book.gd`：`index_ids()` 对 `in_book` 的号放行；`status_ops` 剪影态只出名字＋说明两项；旧版状态窗立绘以黑色调色画出；`ok()` 剪影态蜂鸣、不进技能详情。
 - `modes/xiyou/ui/skin/skin_book_page.gd`：`actor_row` 剪影态不露头像；`actor_info` 剪影态只返回名字（带 `silhouette` 标记）；右牌新增 `_draw_actor_silhouette`（法阵＋黑色剪影＋名字＋「尚未解锁」）。
-- 测试：新增 `tests/xiyou_book_placeholder_t706.{gd,tscn}`（72/72；西游档不列、未解锁／已解锁／测试模式三态、测试模式关回剪影、`ENABLED` 回退）；旧专项两处断言按新口径改：`xiyou_tianqi_placeholders.gd`（天启篇目录列占位、西游档不列、仓库仍隐藏）55/55，`xiyou_tianqi_actor_notes.gd`（163 名统计排除占位）14/14。
+- 测试：新增 `tests/xiyou_book_placeholder_t706.{gd,tscn}`（72/72，云端首跑漏打 TEST_RESULT 行判失败，已补；西游档不列、未解锁／已解锁／测试模式三态、测试模式关回剪影、`ENABLED` 回退）；旧专项两处断言按新口径改：`xiyou_tianqi_placeholders.gd`（天启篇目录列占位、西游档不列、仓库仍隐藏）55/55，`xiyou_tianqi_actor_notes.gd`（163 名统计排除占位）14/14。
 
 ## 玩家可见文字（待小A 审）
 

@@ -122,5 +122,5 @@ func _run() -> void:
 	XTianqiPlaceholders.ENABLED = true
 	book.queue_free()
 	_cleanup()
-	print("book_placeholder_t706: %d/%d" % [passed, total])
+	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": total}))
 	get_tree().quit(0 if passed == total else 1)
