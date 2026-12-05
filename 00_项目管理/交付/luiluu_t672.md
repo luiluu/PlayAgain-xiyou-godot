@@ -169,7 +169,7 @@
 
 ## 优化登记草稿
 
-| 编号 | 位置 | 原版行为 | 现在 | 依据 | 回退 | 执行 | 状态 |
+| 编号 | 位置 | 原版行为 | 优化 | 理由 | 恢复方法 | 执行者 | 状态 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | O-待定 | `modes/xiyou/core/tianqi_suit_fixed.gd` `XTianqiSuitFixed.ENABLED`（`strip_single`、`merge_ids`、`merge_value`、`param_rate`、`active`） | （天启篇新增）全库纯单件套（49 套有成员＋42 套空套）作为套装走 `XEquipSuits`，状态归总账 suit 桶 | 天启篇纯单件套拆出套装系统，改为装备固有特效（固定词条，总账 equip 桶），按 `suit_single_fixed.json` 给回同样效果，49 套逐套总额不变；混合套 101／143 照旧；西游档零改动 | 养成方案 v0.3 第三节第 3 条＋预算稿 v0.16 附表一 2E＋D290（Kyo 12-03 事项 73，T672） | `XTianqiSuitFixed.ENABLED = false` | 小A／cc（T672） | 保留 |
 
