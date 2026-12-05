@@ -132,7 +132,7 @@ func _traits() -> void:
 	XTianqi._joining = false
 	var fox := s.actor(97)
 	_put(fox, "armor", 1558)
-	var fox_suit := XEquipSuits.ids(fox, "states").has(97)
+	var fox_suit := XEquipSuits.ids(fox, "states").has(97) or XTianqiSuitFixed.ids(fox, "states").has(97)  # T672 2E：单件套 55 已拆归固定词条
 	var fox_bucket := XTianqiLedger.bucket_of(fox.data(), fox)
 	var fox_plus := _plus(fox)
 	_check("suit_same_id_actor_kept", fox_suit and fox_bucket == "actor" and fox_plus.has(1.0) and fox_plus.size() == _plus(fox, false).size(), [fox_suit, fox_bucket, fox_plus, _plus(fox, false)])
