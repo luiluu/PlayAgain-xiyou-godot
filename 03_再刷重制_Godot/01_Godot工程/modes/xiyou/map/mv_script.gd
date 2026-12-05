@@ -434,6 +434,9 @@ static func _cut_misc(js: String, interp) -> bool:
 			return true
 		XConfig.whisper_mark(wk)
 		return true
+	if _re("^XRimuru\\.recruit_via_ce2526\\(\\);?$").search(js):
+		XRimuru.recruit_via_ce2526(s)
+		return true
 	if _re("^if\\(window\\.CodexGuide&&CodexGuide\\.injectChangelog\\)CodexGuide\\.injectChangelog\\(this\\);?$").search(js):
 		_inject_changelog(interp)
 		return true

@@ -94,7 +94,8 @@ static func xparam(a, i: int, v: float) -> float:
 
 
 static func param_rate(a, i: int) -> float:
-	return XGarou.param_rate(a, i) if _module(a) else 1.0
+	var base := XGarou.param_rate(a, i) if _module(a) else 1.0
+	return base * XRimuru.param_rate(a, i)
 
 
 static func equip_changed(a) -> void:
@@ -124,6 +125,7 @@ static func passive_cache(a, c: Dictionary) -> void:
 		XSukuna.passive_cache(a, c)
 		XToji.passive_cache(a, c)
 		XYunshang.passive_cache(a, c)
+	XRimuru.passive_cache(a, c)
 
 
 ## Game_Actor.addedSkillTypes 包装（菜单技能分类；Window_SkillType 照 YEP_CoreEngine 再升序排）：渡鸦（不在战斗）［2,1,5,3,4］、

@@ -322,8 +322,10 @@ func _augment_row() -> Dictionary:
 ## $gameParty.canUse：菜单里能用（occasion 0／2）且持有；不看效果范围——没有目标的（范围 0 等）在 determineItem 里直接用。
 ## 导入角色平衡包了 canUse：禁用号角全否（「使用」灰）。
 func _usable(item: Dictionary) -> bool:
-	return not item.has("instanceId") and [0, 2].has(int(item.get("occasion", 0))) and not XImportedBalance.is_disabled_horn(item) and not XCat.horn_blocked(XState.current, item) \
-		and XState.current.item_count(int(item.get("id", 0))) > 0 and XItemMarks.can_acquire_item(XState.current, item) \
+	var s := XState.current
+	return not item.has("instanceId") and [0, 2].has(int(item.get("occasion", 0))) and not XImportedBalance.is_disabled_horn(item, s) and not XCat.horn_blocked(s, item) \
+		and (not XRimuru.is_rimuru_horn(item) or XImportedBalance.rimuru_horn_on_sale(s)) \
+		and s.item_count(int(item.get("id", 0))) > 0 and XItemMarks.can_acquire_item(s, item) \
 		and not XFabaoFeed.is_pill(int(item.get("id", 0)))  # 法宝经验丹不能用（O-401）
 
 
@@ -984,6 +986,11 @@ func _use() -> void:
 			XSound.system(3)
 			XToast.show_text(sec_reason, true)
 			return
+		if XRimuru.is_stone_item(_item) and XRimuru.xiyou_save_on(s):
+			var st_res := XRimuru.use_stone(s, targets[0], int(_item.get("id", 0)))
+			XSound.system(22 if bool(st_res.ok) else 3)
+			show_notice(str(st_res.msg))
+			return
 	if s.item_count(int(_item.get("id", 0))) <= 0 or not targets.any(func(t): return _effective(t)):
 		XSound.system(3)
 		return
@@ -1027,6 +1034,11 @@ func _use_direct() -> void:
 		XSound.system(3)
 		XToast.show_text(sec_reason, true)
 		return
+	var rimuru_reason := XRimuru.horn_use_block_reason(s, _item)
+	if not rimuru_reason.is_empty():
+		XSound.system(3)
+		XToast.show_text(rimuru_reason, true)
+		return
 	if int(_item.get("id",0)) == XPowerBooks.FORGET_ITEM:
 		_open_power_forget()
 		return
@@ -1036,8 +1048,12 @@ func _use_direct() -> void:
 		return
 	XSound.system(22)   # SoundManager.playUseItem
 	var ctx := XItemBagReturn.begin(s, XDB.rec("Items", int(_item.id)), _cat, _index)
+	var is_rm_horn := XRimuru.is_rimuru_horn(_item)
+	var rm_legacy := is_rm_horn and not XImportedBalance.rimuru_gate_met() and XImportedBalance.rimuru_horn_on_sale(s)
 	if bool(_item.get("consumable", true)):
 		s.gain_item(int(_item.id), -1)
+	if is_rm_horn:
+		XRimuru.arm_horn_use(s, rm_legacy)  # T708（R2 P2-3/P2-4）：扣件后记录一次性资格与退还事务
 	_after_use(ctx)
 
 

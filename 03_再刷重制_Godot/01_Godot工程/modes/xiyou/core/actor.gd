@@ -407,6 +407,8 @@ func equip_list() -> Array:
 	for i in range(1 if _cat_bare else 0, equips.size()):  # 一次行动里调几千次：不走 slice＋filter 回调，结果一样
 		var e = equips[i]
 		if e != null and not e.is_empty():
+			if XRimuru.is_suppressed_w93(self, e):
+				continue  # T708（R2 P2-4）：旧档 <75 级未合法卸下的 W93 在战斗有效装备视图排除全部贡献，保留实例与异化账本
 			out.append(XAffixAbsorb.view(e) if e.has(XAffixAbsorb.KEY) else e)
 	return out
 
@@ -745,7 +747,7 @@ func _skills_key() -> Array:
 static func _skills_switches() -> int:
 	var bits := 0
 	for v in [XTianqi.RELEASE_OPEN, XTianqiSkills.ENABLED, XTianqiSkills.CARDS, XTianqiBase.PHASE4, XTianqiBase.REALM_OFF,
-			XTianqiSect.YI, XTianqiTrumpet.ENABLED, XTianqiGeneralBooks.ENABLED, XGuardianRework.GROWTH_NERF, XXufeng.REWORK, XXufeng.LOCK_FIX, XXufeng.JIAN9,
+			XTianqiSect.YI, XTianqiTrumpet.ENABLED, XTianqiGeneralBooks.ENABLED, XGuardianRework.GROWTH_NERF, XXufeng.REWORK, XXufeng.LOCK_FIX, XXufeng.JIAN9, XRimuru.REWORK,
 			XXiyouNerf.ENABLED, XTianqiElements.ENABLED, XTianqiElements.SKILL_SHIFTS, XTianqiSecrets.ENABLED,
 			XTianqiSecrets.GONGFA_REWORK, XFestRoad.ENABLED, XFest.ENABLED, XTianqiGear.ENABLED, XTianqiWeakAffix.ENABLED,
 			XMagicWeapon.SCALE_99_TO_888, XTianqiElements.PHYSICAL_DUAL_KEEP_NEUTRAL, ReleaseEntry.is_release()]:  # 后三个 T546 R1：徐凤年 9998 系数、自然物攻单／双属性、发行（天启篇各层 on() 认 RELEASE_OPEN or not is_release）
@@ -1566,7 +1568,8 @@ static var _custom_param_cache := {}
 func custom_param(e: Dictionary, i: int) -> float:
 	var kind := str(e.get("kind", ""))
 	var base := int(e.get("base", e.get("id", 0)))
-	var key := ("%s:%d:xy" if XXufeng.xiyou_save_on() else "%s:%d") % [kind, base]
+	var is_rm := kind == "weapon" and base == XRimuru.WPN_ETERNAL
+	var key := ("%s:%d:rm" if (is_rm and XRimuru.xiyou_save_on()) else ("%s:%d:xy" if (not is_rm and XXufeng.xiyou_save_on()) else "%s:%d")) % [kind, base]
 	if not _custom_param_cache.has(key):
 		var rec := XDB.rec("Weapons" if kind == "weapon" else "Armors", base)
 		var cp: Dictionary = (rec if not rec.is_empty() else e).get("customParams", {})
@@ -1597,7 +1600,8 @@ static func magic_per_level(e: Dictionary) -> Array:
 	if kind == "":
 		kind = "weapon" if e.has("wtypeId") else "armor"
 	var base := int(e.get("base", e.get("id", 0)))
-	var key := ("%s:%d:xy" if XXufeng.xiyou_save_on() else "%s:%d") % [kind, base]
+	var is_rm := kind == "armor" and base == XRimuru.ARM_FABAO
+	var key := ("%s:%d:rm" if (is_rm and XRimuru.xiyou_save_on()) else ("%s:%d:xy" if (not is_rm and XXufeng.xiyou_save_on()) else "%s:%d")) % [kind, base]
 	if not _magic_growth_cache.has(key):
 		var rec := XDB.rec("Weapons" if kind == "weapon" else "Armors", base)
 		_magic_growth_cache[key] = XPower.magic_growth(rec if not rec.is_empty() else e)

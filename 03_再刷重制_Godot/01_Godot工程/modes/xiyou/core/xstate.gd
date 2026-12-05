@@ -23,13 +23,19 @@ func reserve_common_event(id: int) -> void:
 		if id > 0:
 			_reserve_capture.append(id)
 		return
+	var prev := _reserved_common_event_id
 	_reserved_common_event_id = id
+	if prev == XRimuru.CE_RECRUIT and id != XRimuru.CE_RECRUIT:
+		XRimuru.on_reservation_discarded(self, prev)  # T708（R2 P2-4）：单槽预约被别的事件覆盖时立即退还已扣号角
 
 func peek_common_event() -> int:
 	return _reserved_common_event_id
 
 func clear_common_event() -> void:
+	var prev := _reserved_common_event_id
 	_reserved_common_event_id = 0
+	if prev == XRimuru.CE_RECRUIT:
+		XRimuru.on_reservation_discarded(self, prev)  # T708（R2 P2-4）：未进入执行就被清空时退还号角（执行中由 begin_ce2526 护持）
 	if not _deferred_common_events.is_empty():
 		_reserved_common_event_id = int(_deferred_common_events.pop_front())
 
@@ -249,6 +255,8 @@ static func _fresh_seed() -> int:
 ## 换成另一份游戏状态（新游戏、读档）：清掉依赖上一档的进程内标记（框架维护约定「缓存」）。
 ## XDungeon.battle 记最近一场事件战斗的胜负与神秘珠／种族补给是否已领，不随存档。
 static func _become_current(s: XState) -> void:
+	if current != null and current != s:
+		XRimuru.flush_unrun_horn(current)  # T708（R2 P2-4）：切档前结算旧档未执行的号角预约退款
 	current = s
 	XTextFix.end_load()
 	XTextFix.sync_mode()  # D126：西游档／天启篇的去西游化文字口径不同，换档重读表
@@ -391,6 +399,8 @@ func add_actor(id: int, notice := Callable()) -> void:
 	XItemMarks.enforce_party(self)
 	XWeakChallenge.check(self)  # 弱者挑战 addActor 包装：最终战阵容重判
 	if joining and party.has(id):
+		if id == XRimuru.ACTOR and XRimuru.xiyou_save_on(self):
+			XRimuru.on_join(self, notice)  # T708：西游档利姆露首次入队自动穿戴法宝 127（与 CE 2526 幂等）
 		XTianqiJinran.after_join(self, id)  # 天启篇法宝浸染（T598 J2）：发货换装都完了才绑本命；模块内层入队只记稍后绑
 
 
@@ -413,7 +423,7 @@ func _add_actor(id: int, notice := Callable()) -> void:
 			XItemMarks.acquisition_notice()
 		return
 	# installImportedBalanceRuntime：停用的导入角色（143～145、157、160）不入队（超强者检查在外层，先提示）
-	if XImportedBalance.is_disabled_actor(id):
+	if XImportedBalance.is_disabled_actor(id, self):
 		return
 	if not party.has(id):
 		if XTianqi.on_join(self, id):  # 天启篇第一次入队：照原版号角入队给专属装备（穿上）、技能；模块角色在里面跑完入队（T398）
@@ -949,8 +959,13 @@ func to_dict() -> Dictionary:
 		if dropped_race:
 			race_out = race.duplicate()
 			race_out["actors"] = rclean
+	var items_out := items
+	var pend_horn := XRimuru.pending_horn_count(self)
+	if pend_horn > 0:
+		items_out = items.duplicate()
+		items_out[XRimuru.HORN] = int(items_out.get(XRimuru.HORN, 0)) + pend_horn  # T708（R2 P2-4）：预约未执行时存档不丢号角
 	return {"version": SAVE_VERSION, "mode": "xiyou", "difficulty": difficulty, "party": party, "battleSlots": battle_slots, "actors": a, "gold": gold,
-		"items": items, "lastItem": last_item, "gear": gear, "nextGearId":next_gear_id, "orbSeed": orb_seed, "saveCount": save_count, "orbState": orb_state, "switches": switches, "variables": variables, "selfSwitches": self_switches,
+		"items": items_out, "lastItem": last_item, "gear": gear, "nextGearId":next_gear_id, "orbSeed": orb_seed, "saveCount": save_count, "orbState": orb_state, "switches": switches, "variables": variables, "selfSwitches": self_switches,
 		"mapId": map_id, "x": x, "y": y, "direction": direction, "steps": steps, "playSeconds": play_seconds, "rom": rom,
 		"seen": seen.keys(), "flags": flags, "actorName": actor_name, "designation": designation, "actorOps": actor_ops,
 		"unlockedMaps": unlocked_maps.keys(), "hangUp": hang_up, "hangUpTotal": hang_up_total, "lotteryRandom": lottery_random, "pingbiQuality": pingbi_quality, "followersVisible": followers_visible, "playerMoveSpeed": player_move_speed, "battleBgm": battle_bgm, "vehicles": [vehicle(0), vehicle(1), vehicle(2)], "vehicleType": vehicle_type, "walkingBgm": walking_bgm, "battleback": battleback, "erasedEvents": erased_events, "mapEvents": map_event_snapshot.call() if map_event_snapshot.is_valid() else map_events, "encounterEnabled": encounter_enabled, "allowAutosave": allow_autosave, "screen": screen.to_dict(), "actorMaxLevel": actor_max_level,
@@ -1033,7 +1048,7 @@ static func from_dict(d: Dictionary) -> XState:
 	s.party_skills = XPartySkills.from_save(d.get("partySkills"))
 	s.raven = XRaven.from_save(d.get("codexRaven"))
 	s.garou = XGarou.from_save(d.get("codexGarou"))
-	XImportedBalance.migrate_party(s)  # installImportedBalanceRuntime extractSaveContents 包装：停用角色挪出队伍与出战栏
+	XImportedBalance.migrate_party(s, is_tq)  # installImportedBalanceRuntime extractSaveContents 包装：停用角色挪出队伍与出战栏（T708 R2 P2-3：显式传目标档模式 is_tq）
 	XGear.revert_exclusive_affixes(s)  # v0.57 extractSaveContents 包装：旧专武前缀武器转回普通装备（开关 XGear.EXCLUSIVE_V056）
 	XYomiJingliu.after_load(s)  # 镜流 extractSaveContents 包装：整理技能、清放血累计
 	XLiuying.after_load(s)  # 流萤 extractSaveContents 包装：按等级、进阶学忘
@@ -1163,6 +1178,7 @@ static func from_dict(d: Dictionary) -> XState:
 	XPets.loaded(s)
 	XTianqiSave.after_load(s)  # 天启篇存档门面：唯一的读档后入口（分区迁移、五条悟进阶表版本、装备随机身份补号），幂等
 	XXufeng.after_load(s)  # 西游档徐凤年重做（T440）：按当前开关双向同步既有 76/129/143 装备实例，保留随机属性、强化与词缀
+	XRimuru.after_load(s)  # 西游档利姆露重做（T708）：双向同步 93/127、老档 166 技能迁移、低级 W93 合法卸下与待穿 127 重试
 	XXiyouNerf.after_load(s)  # 西游档离群削弱（T465）：按当前开关双向同步既有 Weapon 87 实例，保留宝珠、强化与词缀
 	XMagicWeapon.after_load(s)  # T476：西游档老存档 >99 级法宝按 888→99 等比例折算写回（加迁移标记只折一次）
 	XWeakChallenge.after_load(s)  # 弱者挑战 extractSaveContents 包装：按本局标记学／忘 10357（不回满）

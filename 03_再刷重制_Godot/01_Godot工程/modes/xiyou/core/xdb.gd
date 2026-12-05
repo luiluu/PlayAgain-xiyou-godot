@@ -197,6 +197,8 @@ static func rec(name: String, id: int) -> Dictionary:
 		return XTianqiElementEffects.state_rec(id)  # 天启篇元素独特效果（T480）的新状态（表外号段 10940～10951）
 	if name == "States" and XXufeng.has_out_state(id) and XXufeng.xiyou_save_on():
 		return XXufeng.out_state_rec(id, t)  # 西游档徐凤年表外状态：9997 神秘成圣副本 19501（T440）、剑九收剑 19502／力竭 19503（T586），仅西游档可读
+	if XRimuru.has_out(name, id) and XRimuru.xiyou_save_on():
+		return XRimuru.out_rec(name, id, t)  # 西游档利姆露表外状态 19601～19605 与技能 19611～19615／19621～19625（T708），仅西游档可读
 	if id >= t.size() and XTianqiElements.has_new(name, id):
 		return XTianqiElements.new_rec(name, id, t)  # 天启篇元素重做：新转换书道具/技能/公共事件
 	if id >= t.size() and XTianqiSecrets.has_new(name, id):
@@ -257,6 +259,8 @@ static func rec(name: String, id: int) -> Dictionary:
 		out = XXufeng.rec(name, id, out)  # 西游档徐凤年重做副本（仅西游档分派，不动共享原表、不串天启篇，T440）
 	if XXiyouNerf.xiyou_save_on() and XXiyouNerf.touches(name, id):
 		out = XXiyouNerf.rec(name, id, out)  # 西游档离群削弱副本：琴里／非天（仅西游档分派，天启篇零改动，T465）
+	if XRimuru.xiyou_save_on() and XRimuru.touches(name, id):
+		out = XRimuru.rec(name, id, out)  # 西游档利姆露重做副本（仅西游档分派，不动共享原表、不串天启篇，T708）
 	if XTianqiElements.touches(name, id):
 		out = XTianqiElements.rec(name, id, out)  # 天启篇元素重做：技能转属、被动转属、自然书改名
 	if XTianqiSecrets.touches_rec(name, id):
@@ -280,6 +284,8 @@ static func _rec_xiyou(name: String, id: int, t: Array) -> Dictionary:
 		out = XXufeng.rec(name, id, out)
 	if XXiyouNerf.touches(name, id) and XXiyouNerf.xiyou_save_on():
 		out = XXiyouNerf.rec(name, id, out)
+	if XRimuru.touches(name, id) and XRimuru.xiyou_save_on():
+		out = XRimuru.rec(name, id, out)
 	return out
 
 

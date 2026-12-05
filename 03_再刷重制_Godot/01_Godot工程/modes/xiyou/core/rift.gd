@@ -97,12 +97,13 @@ static func _xiyou_mode(s: XState = null) -> bool:
 
 static func _map_stamp() -> String:
 	var is_tq := XState.current != null and XTianqi.active(XState.current)
-	return "%d|%d|%d|%d|%d|%d|%d|%d" % [
+	return "%d|%d|%d|%d|%d|%d|%d|%d|%d" % [
 		1 if STAGE2 else 0, 1 if STAGE3 else 0, 1 if STAGE4 else 0,
 		1 if RIFT3_ANIM else 0, 1 if RIFT4_ANIM else 0,
 		1 if is_tq else 0,
 		1 if XImportedBalance.RELEASE_CANGLONG else 0,
 		1 if XImportedBalance.RELEASE_XUFENG else 0,
+		1 if XImportedBalance.RELEASE_RIMURU else 0,
 	]
 
 

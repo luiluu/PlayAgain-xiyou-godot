@@ -58,16 +58,19 @@ const _APS_TAIL := " size=18 color=rgba(255,255,255,1) line=false align=0"
 ## 按原版比的参照测试（xiyou_rules、xiyou_help_card 等）用：漩涡二阶段、苍龙重做、徐凤年重做、解放开关全关并清缓存，数据回到原版
 static func original_data() -> void:
 	XRift.STAGE2 = false
+	XRift.STAGE4 = false
 	XRift.clear_cache()
 	REWORK = false
 	FIX_10091_DESC = false
 	clear_cache()
 	XXufeng.original_data()  # T440 西游档徐凤年重做同属「按原版比要关」
+	XRimuru.original_data()  # T708 西游档利姆露重做同属「按原版比要关」
 	XXiyouNerf.original_data()  # T465 西游档琴里／非天削弱同属「按原版比要关」
 	XZhenqi.APPLY_TO_DAMAGE = false  # T463 西游档真气×天道 1/100 伤害与修行页显示同属「按原版比要关」
 	XMagicWeapon.SCALE_99_TO_888 = false  # T468 西游档法宝 99→888 折算同属「按原版比要关」
 	XImportedBalance.RELEASE_CANGLONG = false
 	XImportedBalance.RELEASE_XUFENG = false  # T411 解放徐凤年同属「按原版比要关」
+	XImportedBalance.RELEASE_RIMURU = false  # T708 解放利姆露同属「按原版比要关」
 
 
 ## 真龙之力：1＋等级²×2%
