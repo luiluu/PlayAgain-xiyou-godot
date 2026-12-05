@@ -23,8 +23,21 @@ static func config() -> Dictionary:
 	return c if c is Dictionary else {}
 
 
+## 按指定存档阶位叠算天启篇 3B 髓火加成（满 7 阶封顶 7 阶；西游档或回退关着恒返回夹紧后的原阶位；髓火查询沿用显式存档 s）
+static func effective_rank_for(a, rank: int, s: XState = null) -> int:
+	var st := s if s != null else XState.current
+	var max_r := maxi(1, (config().get("rates", []) as Array).size())
+	var rk := clampi(rank, 1, max_r)
+	if not a is XActor or st == null or config().is_empty():
+		return rk
+	if not XRaceBattle.tianqi_3d_on(st):
+		return rk
+	var bonus := XTianqiBrandRealm.race_rank_bonus(a, st)
+	return clampi(rk + bonus, 1, max_r)
+
+
 ## T677（3D）有效阶位统一入口（T716 已接 T676 3B 髓火「种族祝福按高一阶算」）：
-## 满 7 阶再叠髓火封顶 7 阶，不扩第 8 阶；西游档或回退关着恒返回原始阶位。
+## 满 7 阶再叠髓火封顶 7 阶，不扩第 8 阶；西游档或回退关着恒返回原始阶位；髓火查询沿用显式传入的存档 s。
 static func effective_rank(a, s: XState = null) -> int:
 	if not a is XActor:
 		return 0
@@ -35,12 +48,7 @@ static func effective_rank(a, s: XState = null) -> int:
 	var d = all.get(str(a.actor_id), {}) if all is Dictionary else {}
 	if not (d is Dictionary) or d.is_empty() or int(d.get("race", -1)) < 0:
 		return 0
-	var max_r := maxi(1, (config().get("rates", []) as Array).size())
-	var rank := clampi(int(d.get("rank", 1)), 1, max_r)
-	if not XRaceBattle.tianqi_3d_on(st):
-		return rank
-	var bonus := XTianqiBrandRealm.race_rank_bonus(a)
-	return clampi(rank + bonus, 1, max_r)
+	return effective_rank_for(a, int(d.get("rank", 1)), st)
 
 
 ## 按阶位取天启篇 3D 强度（1～7 阶 → 0.03～0.15）
@@ -274,8 +282,8 @@ static func tianqi_effects(r: int, rank: int) -> Array:
 
 
 ## R.effects：该族该阶种族技能的说明按「；」拆开；天启篇 3D 开着时返回天启篇说明
-static func effects(r: int, rank: int) -> Array:
-	if XRaceBattle.tianqi_3d_on():
+static func effects(r: int, rank: int, s: XState = null) -> Array:
+	if XRaceBattle.tianqi_3d_on(s):
 		var tq := tianqi_effects(r, rank)
 		if not tq.is_empty():
 			return tq

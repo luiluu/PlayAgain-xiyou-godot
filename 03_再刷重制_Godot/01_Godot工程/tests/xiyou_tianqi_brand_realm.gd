@@ -499,10 +499,22 @@ func _links_pools() -> void:
 	var rk3_off := XRace.effective_rank(a, s)
 	var via3_off := XTianqiBrandRealm.race_rank_via_xrace(a)
 	XTianqiBrandRealm.LINKS_ENABLED = true
+	# T716 R1（P2-1 小o 探针）：显式传天启三阶、当前 XState.current 为西游档时髓火仍沿用显式档（4 阶／8%）
+	var x_cur := _state(false)
+	XState.current = x_cur
+	var exp_bonus := XTianqiBrandRealm.race_rank_bonus(a, s)
+	var exp_eff := XTianqiBrandRealm.race_effective_rank(a, 3, 7, s)
+	var exp_via := XTianqiBrandRealm.race_rank_via_xrace(a, s)
+	var exp_xr := XRace.effective_rank(a, s)
+	var exp_rate := XRace.rate(s, a)
+	XState.current = s
 	s.race.actors[str(a.actor_id)] = prev_race
 	_check("t716.suihuo_effective_rank",
 		rk3 == 4 and via3 == 4 and rk7 == 7 and via7 == 7 and rk3_off == 3 and via3_off == 3,
 		[rk3, via3, rk7, via7, rk3_off, via3_off])
+	_check("t716.suihuo_explicit_state",
+		exp_bonus == 1 and exp_eff == 4 and exp_via == 4 and exp_xr == 4 and _near(exp_rate, 0.08),
+		[exp_bonus, exp_eff, exp_via, exp_xr, exp_rate])
 	_pick_all(a, {1: "yingyuan"})
 	_check("t676.hook_yingyuan", XTianqiBrandRealm.weak_hit_mp_pct(a) == 3 and XTianqiBrandRealm.daofa_choice_count(a, 3) == 3)
 

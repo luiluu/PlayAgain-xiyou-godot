@@ -120,8 +120,8 @@ static func active_branches(a) -> Array:
 
 
 ## 角色当前生效的某条指定境支字典（LINKS_ENABLED 或 on 关闭时返回空）
-static func active_branch(a, key: String) -> Dictionary:
-	if not links_on() or not a is XActor:
+static func active_branch(a, key: String, s = null) -> Dictionary:
+	if not links_on(s) or not a is XActor:
 		return {}
 	for b in active_branches(a):
 		if str(b.get("key", "")) == key:
@@ -129,12 +129,12 @@ static func active_branch(a, key: String) -> Dictionary:
 	return {}
 
 
-static func has_branch(a, key: String) -> bool:
-	return not active_branch(a, key).is_empty()
+static func has_branch(a, key: String, s = null) -> bool:
+	return not active_branch(a, key, s).is_empty()
 
 
-static func branch_effect(a, key: String) -> Dictionary:
-	var b := active_branch(a, key)
+static func branch_effect(a, key: String, s = null) -> Dictionary:
+	var b := active_branch(a, key, s)
 	var ef = b.get("effect", {})
 	return ef if ef is Dictionary else {}
 
@@ -406,32 +406,32 @@ static func daofa_choice_count(a, base_choices: int = 3) -> int:
 ## 本模块不自己读种族阶：
 ## - 3D 在 XRace.effective_rank(a) 内调用 race_effective_rank(a, raw_rank, seg_cap)（或 race_rank_bonus(a)）即可一步叠髓火并封顶 7 阶；
 ## - race_rank_via_xrace(a) 用 Script.has_method("effective_rank") 动态调用 XRace.effective_rank(a)（T677 未合前安全返回 0，合后直接转发并守 ≤7 阶）。
-static func race_rank_bonus(a) -> int:
-	if not links_on() or not a is XActor:
+static func race_rank_bonus(a, s = null) -> int:
+	if not links_on(s) or not a is XActor:
 		return 0
-	return int(branch_effect(a, "suihuo").get("rank_plus", 0))
+	return int(branch_effect(a, "suihuo", s).get("rank_plus", 0))
 
 
-static func race_effective_rank(a, cur_rank: int, seg_cap: int = 7) -> int:
+static func race_effective_rank(a, cur_rank: int, seg_cap: int = 7, s = null) -> int:
 	if cur_rank <= 0:
 		return cur_rank
-	if not links_on() or not a is XActor:
+	if not links_on(s) or not a is XActor:
 		return mini(cur_rank, 7)
-	var ef := branch_effect(a, "suihuo")
+	var ef := branch_effect(a, "suihuo", s)
 	if ef.is_empty():
 		return mini(cur_rank, 7)
 	var max_r := mini(int(ef.get("max_rank", 7)), 7)
 	return mini(cur_rank + int(ef.get("rank_plus", 1)), mini(seg_cap + 1, max_r))
 
 
-## 动态调用 T677 提供的 XRace.effective_rank(a)（不自己读种族阶；T677 未合前安全返回 0，满 7 阶封顶 7 阶不扩第 8 阶）
-static func race_rank_via_xrace(a) -> int:
-	if not on() or not a is XActor:
+## 动态调用 T677 提供的 XRace.effective_rank(a, s)（不自己读种族阶；T677 未合前安全返回 0，满 7 阶封顶 7 阶不扩第 8 阶）
+static func race_rank_via_xrace(a, s = null) -> int:
+	if not on(s) or not a is XActor:
 		return 0
 	var race_cls: Object = XRace
 	if not race_cls.has_method("effective_rank"):
 		return 0
-	return clampi(int(race_cls.call("effective_rank", a)), 0, 7)
+	return clampi(int(race_cls.call("effective_rank", a, s)), 0, 7)
 
 
 ## 照形（留 3C tianqi_alien_affix.gd／alien_battle.gd）：异化词条效果 +20%（终焉词条不算）
