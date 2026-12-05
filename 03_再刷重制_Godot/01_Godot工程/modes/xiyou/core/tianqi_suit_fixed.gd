@@ -114,16 +114,16 @@ static func note_view(obj: Dictionary) -> Dictionary:
 			sids.append(int(v))
 	if sids.is_empty():
 		return obj
-	var strip := false
-	var no_passive := false
-	for sid in sids:
-		if str(entry_of(sid).get("category", "")) == "drop_money":
-			strip = true
-		if DEDUP_SUITS.has(sid):
-			no_passive = true
+	var dm_sids := sids.filter(func(sid): return str(entry_of(sid).get("category", "")) == "drop_money")
+	var dd_sids := sids.filter(func(sid): return DEDUP_SUITS.has(sid))
+	# 返修 R2（P2-2）：只清理对应单件套成员自己的旧文案；同件上合进来的独立词缀（如 Mod特效:物品掉落+20%）照旧保留
+	var strip_own := _own_lines(obj, dm_sids)
+	var passive_own := _own_lines(obj, dd_sids)
 	_init_res()
 	var lines := []
 	for line in str(obj.get("note", "")).split("\n"):
+		var strip := _take_line(strip_own, line)
+		var no_passive := _take_line(passive_own, line)
 		var m := _re_pos.search(line) if strip or no_passive else null
 		if m == null:
 			lines.append(line)
@@ -149,8 +149,81 @@ static func note_view(obj: Dictionary) -> Dictionary:
 	return o
 
 
-## 固有特效写给玩家看的效果：掉率、金钱照备注的叫法（物品掉落率／精魂掉落率），其余照 XGearInfo.bonus_text
+## 返修 R2（P2-2）：备注里哪些行是 suit_ids 这些单件套成员自己写的（行文→次数）。
+## 装备实例（XGear.template 出来的，带 base／kind）：底材原件和 affixIds 里带这些套装号的词缀原件的备注行；
+## 数据库原件（没有 base）：整份备注都是成员自己的。XGear.combine 合进来的其他词缀行不在里面，不清理。
+static func _own_lines(obj: Dictionary, suit_ids: Array) -> Dictionary:
+	var out := {}
+	if suit_ids.is_empty():
+		return out
+	var srcs := []
+	if obj.has("base") and obj.has("kind"):
+		srcs.append(XDB.rec("Weapons" if str(obj.kind) == "weapon" else "Armors", int(obj.base)))
+		for af in obj.get("affixIds", []):
+			if af is Dictionary:
+				srcs.append(XDB.rec(str(af.get("table", "Weapons")), int(af.get("id", 0))))
+	else:
+		srcs.append(obj)
+	for r in srcs:
+		var carries := false
+		var req = r.get("equipment", {})
+		for v in (req.get("suits", []) if req is Dictionary else []):
+			if suit_ids.has(int(v)):
+				carries = true
+		if not carries:
+			continue
+		for line in str(r.get("note", "")).split("\n"):
+			out[line] = int(out.get(line, 0)) + 1
+	return out
+
+
+## 这行是不是成员自己的（是就扣掉一次，同文的词缀行排在后面不会被顶掉）
+static func _take_line(own: Dictionary, line: String) -> bool:
+	var n := int(own.get(line, 0))
+	if n <= 0:
+		return false
+	own[line] = n - 1
+	return true
+
+
+## 返修 R2（P3-2，小o 文字审）：15 套战斗类固有特效写实际效果，不再复用状态名、技能标签（「状态 观世正宗」「获得 装备:饮魔」）。
+## 每条照 Godot 实际结算写（状态 effects 编译程序、特性、天启篇 abs_rescale 换算），数只写代码里有的：
+## 8 缝合 States 38 确认阶段 HP 伤害 +ceil(5%)（天启篇进九线池）；25／55 States 50／97 普攻物理命中另造成 1250／5250×目标雷电（5）／自然（6）有效度；
+## 32 States 79 胜利时回 20% 生命、魔法；60 States 102 行动消耗的魔法 ×3 回生命；67 States 5 命中 -50%、防石化（126）；
+## 106 States 250 受到 HP 伤害 floor(30%) 改扣魔法、最多扣到 0；113 States 648 <SkillCertainHitss> 全技能必中＋命中 +1000%；
+## 135 States 699＋700 <G_ShuXing> 天启篇按 abs_rescale state_shuxing 换成自身百分比（两状态相加）；
+## 192／193 States 607／609 开战回 200 能量（193 原版套名「回能75」、武器备注写 75，状态实际是 200）；194 States 630 开战 +100 能量、回满魔法，魔法再生 25%、能量再生 25 点（100×25%）；
+## 221 States 857 开战 +50 能量；224 States 917 开战 +5 能量、+floor(5% 最大魔法)；
+## 24 饮魔 States 49 只记上次技能（effects noop，全库没有读它的结算），技能 586 是只显示的被动（无效果、无 passive 标签），实际没有恢复效果，照实写。
+const COMBAT_DESC := {
+	8: "造成的生命伤害+5%",
+	24: "暂无实际战斗效果",
+	25: "普通攻击命中时额外造成1250点雷电伤害，只按目标雷电抗性增减、不吃其他增伤",
+	32: "战斗胜利时恢复20%生命和20%魔法",
+	55: "普通攻击命中时额外造成5250点自然伤害，只按目标自然抗性增减、不吃其他增伤",
+	60: "行动消耗的魔法值按3倍转为生命恢复",
+	67: "自身陷入黑暗：命中率-50%，免疫石化",
+	106: "受到的生命伤害有30%改由魔法值承受，魔法扣完后不再分担",
+	113: "所有技能必定命中、不会被反击或反射，命中率+1000%",
+	135: "自身攻击、魔攻-17%，防御-58%，魔防-59%，敏捷-38%，幸运-111%",
+	192: "开战时恢复200能量",
+	193: "开战时恢复200能量",
+	194: "开战时恢复100能量并回满魔法，每回合恢复25%魔法和25点能量",
+	221: "开战时恢复50能量",
+	224: "开战时恢复5能量和5%魔法",
+}
+
+
+## 战斗类固有特效写给玩家看的实际效果；不是这 15 套返回空串
+static func combat_desc(suit_id: int) -> String:
+	return str(COMBAT_DESC.get(suit_id, ""))
+
+
+## 固有特效写给玩家看的效果：战斗类 15 套写实际效果（COMBAT_DESC）；掉率、金钱照备注的叫法（物品掉落率／精魂掉落率），其余照 XGearInfo.bonus_text
 static func effect_text(b: Dictionary) -> String:
+	var desc := combat_desc(int(b.get("tqSuitFixed", {}).get("suit", 0)))
+	if desc != "":
+		return desc
 	var parts := []
 	var br: Array = b.get("bResultPlus", [0.0, 0.0, 0.0])
 	if br.size() > 2 and not is_zero_approx(float(br[2])):

@@ -241,6 +241,7 @@
     "XTianqiFukong.auto_roar_command": "T647：返回自动咆哮指令或 []，调用处判 is_empty，空＝不截获；西游档真脚本恒 []",
     "XTianqiFukong.finish": "T647：返回战斗日志数组，调用处 append_array，空＝无日志；西游档真脚本恒 []",
     "XTianqiMiemiezi.flush": "T650 R1：battle_logic.act 收尾 append_array 保底结算咩咩子派生出手日志，空＝无日志；西游档真脚本恒 []",
+    "XTianqiSuitFixed.combat_desc": "T717 R2：只在 XGearInfo.details 的 XTianqiSuitFixed.is_fixed_suit 为真分支调，发行里 is_fixed_suit 恒 false 走不到；返回空串也只会退回 bonus_text",
     "XTianqiSuitFixed.fixed_bonuses": "T717：只在 XGearInfo.details 的 XTianqiSuitFixed.is_fixed_suit 为真分支调，发行里 is_fixed_suit 恒 false 走不到；返回 [] 省略空标题同样安全"
   },
   "_已确认空值安全说明": "T149：被西游代码调用、空壳按类型返回 []／{}／\"\"／null 的成员，逐个核对调用处后登记在此（值是理由）。新加的天启篇函数被西游档调用时，check 会要求来这里登记或写特例。",

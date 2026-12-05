@@ -481,6 +481,59 @@ func _run() -> void:
 	_check("help_card_detail_rows_values_dedup_172", hc_val_ok and hc_shoe_ok and hc_off_ok and hc_card_1842.has("固有特效：寻珍（物品掉落率+10%）"),
 		[hc_1842, hc_4374, hc_4382, hc_240, hc_3985, hc_1842_off, hc_card_1842])
 
+	# 4g. T717 返修 R2（P2-2）：收割者（W1562，#161 drop_money）合入独立掉落 Mod 词缀（W148，Mod特效:物品掉落+20%、ShareLearnSkill 4822）。
+	# 单件套成员自己的旧掉落文案照清，词缀的那行整行保留；XSkillShare.refresh 后 sources_of 认这条词缀，详情也看得到它。
+	var reaper := XGear.template("weapon", 1562)
+	var mod148 := XDB.rec("Weapons", 148)
+	reaper["affixIds"] = [{"table": "Weapons", "id": 148, "kind": "suffix"}]
+	XGear.combine(reaper, mod148, "suffix")
+	_equip_records(a, [reaper])
+	var share_rec := {}
+	XSkillShare.refresh(s, share_rec)
+	var reaper_srcs := XTianqiDrop.sources_of(a)
+	var mod_src_ok := a.skill_ids.has(4822) and reaper_srcs.any(func(x): return str(x.name) == str(XDB.rec("Skills", 4822).get("name", "")))
+	var rp_rows: Array = XHelpCard.detail_rows(reaper, 392.0).map(func(r): return esc_re.sub(str(r[0]), "", true))
+	var rp_view := str(XTianqiSuitFixed.note_view(reaper).get("note", ""))
+	var mod_line_ok := rp_view.contains("text=\\c[10]Mod特效:物品掉落+20% size=") and rp_rows.has("Mod特效：物品掉落+20%") \
+		and not rp_rows.any(func(t): return str(t).strip_edges() == "Mod特效:" or str(t).strip_edges() == "Mod特效：")
+	var own_strip_ok := rp_rows.has("固有特效：收割（物品掉落率+10%）") and rp_rows.any(func(t): return str(t).ends_with("收割(攻击次数+1)")) \
+		and not rp_rows.any(func(t): return str(t).contains("物品掉落+50"))
+	_check("r2_independent_mod_affix_kept", mod_src_ok and mod_line_ok and own_strip_ok, [mod_src_ok, rp_rows, reaper_srcs])
+	_equip_records(a, [])
+	XSkillShare.refresh(s, share_rec)
+
+	# 4h. T717 返修 R2（P3-2）：15 套战斗类固有特效写实际效果（COMBAT_DESC），不复用状态名、技能标签；数对得上代码
+	var combat_ids := []
+	for k in suits_map:
+		if str(suits_map[k].category) == "combat":
+			combat_ids.append(int(k))
+	combat_ids.sort()
+	var desc_ids: Array = XTianqiSuitFixed.COMBAT_DESC.keys()
+	desc_ids.sort()
+	var cd_bad := []
+	for sid in combat_ids:
+		var ent: Dictionary = suits_map[str(sid)]
+		var want := XTianqiSuitFixed.LABEL_HEADER + str(ent.get("display_name", ent.name)) + "（" + XTianqiSuitFixed.combat_desc(sid) + "）"
+		for mem in ent.members:
+			var rs: Array = hc_of.call(str(mem.kind), int(mem.id))
+			var heads := rs.filter(func(t): return str(t).contains(XTianqiSuitFixed.LABEL_HEADER))
+			if heads != [want] or str(heads[0]).contains("状态 ") or str(heads[0]).contains("获得 "):
+				cd_bad.append([sid, mem.id, heads, want])
+	var eff_amt := func(st: int) -> float:
+		for e in XDB.rec("States", st).get("effects", []):
+			if str(e.get("op", "")) == "gain_resource":
+				return float(e.amount)
+		return -1.0
+	var sx := [0, 0, 0, 0, 0, 0, 0, 0]
+	for st in [699, 700]:
+		var pe := XTianqiBase.abs_entry("state_shuxing", st)
+		for i in range(8):
+			sx[i] += int(pe.new.pct[i])
+	var num_ok: bool = eff_amt.call(607) == 200.0 and eff_amt.call(609) == 200.0 and eff_amt.call(857) == 50.0 \
+		and str(XDB.rec("States", 50).note).contains("baseDamage = 1250") and str(XDB.rec("States", 97).note).contains("baseDamage = 5250") \
+		and sx == [0, 0, -17, -58, -17, -59, -38, -111] and XTianqiBase.shuxing_on()
+	_check("r2_combat_desc_real_effects", combat_ids.size() == 15 and desc_ids == combat_ids and cd_bad.is_empty() and num_ok, [combat_ids, desc_ids, cd_bad.slice(0, 5), sx])
+
 	# 4f. 返修 R1（P2-1）：混穿单件套＋多件套时，拆出的状态按拆前位置插回，同优先级先后不变。
 	# 吕布穿缝合小刀＋红魔重盔／重甲／重靴，刷新状态表后友方目标确认阶段输入 1～149 拆前拆后逐个相等（修前伤害 2：40 对 30），
 	# 另两组混穿同样对照；状态表（不排序）与 states／statesResist／skills 合并次序也逐项相等。
