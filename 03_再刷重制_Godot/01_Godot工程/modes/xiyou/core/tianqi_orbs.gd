@@ -27,6 +27,17 @@ const SMALL := [1, 3, 6, 10, 15]
 static var SMALL_ON := true
 static var ATTR_CAP := true
 static var CAT_SWORD_X2 := true
+## T691（Kyo 12-04 事项 129 方案 A）：天启篇 26 层丹房（Map181）EV2 清风／EV3 明月／EV4 天尊投影胜后 1/101 彩蛋
+## 原给下架仙丹 1726～1728 → 换宝珠残片 ×33（小童）／神秘珠·太初 ×1（天尊），紧跟的 355 吐司同步替换；
+## 独立回退开关 DANFANG_REWARD = false 回原版事件（专项 xiyou_tianqi_t691 设过回退值），西游档零改动。
+static var DANFANG_REWARD := true
+const DANFANG_MAP_ID := 181
+const DANFANG_EVENT_IDS := [2, 3, 4]
+const DANFANG_REWARDS := {
+	1726: {"item": 2531, "count": 33, "toast": "丹炉余烬里摸出了 33 枚宝珠残片！"},
+	1727: {"item": 2531, "count": 33, "toast": "丹炉余烬里摸出了 33 枚宝珠残片！"},
+	1728: {"item": 3031, "count": 1, "toast": "趁乱从丹炉里摸出一颗神秘珠·太初！"},
+}
 const NEW_FIRST := 3301
 const NEW_LAST := 3310
 ## 新两族：template＝复制物品记录用的同阶族（寒霜 2、雷霆 4）
@@ -383,10 +394,15 @@ static func drop_rows(s, rows: Array) -> Array:
 	return rows.filter(func(r): return not (int(r.get("kind", 0)) == 1 and legacy(int(r.get("id", 0)))))
 
 
-## 地图事件（XDB.map 读图时改缓存副本；换档时 XTextFix.sync_mode 清地图缓存）：「增减物品」给旧宝珠的换成同值宝珠残片，
-## 紧跟的提示「窃取了N个宝珠：名字！」换成「获得了M枚宝珠残片！」。只换加（操作 0、常量）的；扣的不动
-static func patch_map(_map_id: int, data) -> void:
-	if not on() or not data is Dictionary:
+## 地图事件（XDB.map 读图时改缓存副本；换档时 XTextFix.sync_mode 清地图缓存）：
+## 1) Map181 EV2～EV4（T691，开关 DANFANG_REWARD）：原下架仙丹 1726～1728 换成方案 A（小童 2531×33、天尊 3031×1），紧跟 355 吐司同步替换；
+## 2) 全图「增减物品」给旧宝珠的换成同值宝珠残片，紧跟的提示「窃取了N个宝珠：名字！」换成「获得了M枚宝珠残片！」。只换加（操作 0、常量）的；扣的不动
+static func patch_map(map_id: int, data) -> void:
+	if not data is Dictionary:
+		return
+	if map_id == DANFANG_MAP_ID:
+		_patch_danfang(data)
+	if not on():
 		return
 	var raw = XDB.table("CodexOrbs")
 	if not raw is Dictionary:
@@ -417,6 +433,44 @@ static func patch_map(_map_id: int, data) -> void:
 					if tp.size() > 0 and re.search(str(tp[0])) != null:
 						var nt := tp.duplicate()
 						nt[0] = re.sub(str(tp[0]), FRAGMENT_TOAST % n)
+						list[k + 1] = (list[k + 1] as Dictionary).duplicate()
+						list[k + 1]["parameters"] = nt
+
+
+## T691：天启篇丹房（Map181）EV2～EV4 胜后 1/101 彩蛋：126 换宝珠残片／神秘珠·太初，紧跟 355 吐司同步替换。
+## 独立受 DANFANG_REWARD 与 XTianqi.active 守卫，不改 generated/maps/Map181.json，西游档零改动。
+static func _patch_danfang(data: Dictionary) -> void:
+	if not DANFANG_REWARD:
+		return
+	var st = XState.current
+	if not (st is XState and XTianqi.active(st)):
+		return
+	var events: Array = data.get("events", [])
+	for ev_id in DANFANG_EVENT_IDS:
+		if ev_id >= events.size() or not (events[ev_id] is Dictionary):
+			continue
+		for page in events[ev_id].get("pages", []):
+			var list: Array = page.get("list", []) if page is Dictionary else []
+			for k in list.size():
+				var c = list[k]
+				if not c is Dictionary or int(c.get("code", 0)) != 126:
+					continue
+				var p: Array = c.get("parameters", [])
+				if p.size() < 4 or int(p[1]) != 0 or int(p[2]) != 0:
+					continue
+				var spec = DANFANG_REWARDS.get(int(p[0]))
+				if spec == null:
+					continue
+				var np := p.duplicate()
+				np[0] = int(spec.item)
+				np[3] = int(spec.count)
+				list[k] = c.duplicate()
+				list[k]["parameters"] = np
+				if k + 1 < list.size() and list[k + 1] is Dictionary and int(list[k + 1].get("code", 0)) == 355:
+					var tp: Array = list[k + 1].get("parameters", [])
+					if tp.size() > 0 and str(tp[0]).contains("$.toaster("):
+						var nt := tp.duplicate()
+						nt[0] = "$.toaster({ message : '%s'});" % str(spec.toast)
 						list[k + 1] = (list[k + 1] as Dictionary).duplicate()
 						list[k + 1]["parameters"] = nt
 

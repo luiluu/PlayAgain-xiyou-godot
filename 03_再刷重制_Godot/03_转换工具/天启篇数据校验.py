@@ -5074,6 +5074,24 @@ SUIT_DROP_CAP = 10  # 九线共规第 4 条：掉率、金钱加成单件不超�
 SUIT_ALLOW_DIGIT4_KINDS = ('atk_element',)
 
 
+# T670 返修：归类套必须有足够的真实成员装备（按部位 etypeId 去重数 ≥ 最高件数档）。旧账：143 是 0 成员空套（见交付单），列明豁免，不再新增
+SUIT_EMPTY_LEGACY = {143}
+SUIT_ITEM_DBS = ('Weapons.json', 'Armors.json')
+
+
+def suit_real_members(suit_id: int) -> list:
+    """真实装备库里挂这套的成员，返回 [(部位 etypeId, 装备号, 名字)]；库不在返回 None。"""
+    out = []
+    for fn in SUIT_ITEM_DBS:
+        f = EQUIP_SUITS_DB.parent / fn
+        if not f.is_file():
+            return None
+        for r in json.loads(f.read_text(encoding='utf-8')):
+            if isinstance(r, dict) and suit_id in (r.get('equipment') or {}).get('suits', []):
+                out.append((r.get('etypeId'), r.get('id'), r.get('name')))
+    return out
+
+
 def suit_template_rules(t: dict, affix: dict = None, suits_db: list = None) -> list:
     """steps 正整数升序且 ≥2；values 每档 4 个（一～四阶）正整数、随阶不降、随档不降、不出 4、都在 row 里且四阶取数是 row 往前挪一格；
     values_by_kind（可选）每类按 steps 排 4 个正整数、随阶随档严格递增（仅 atk_element 稿定排放行 4，其余不出 4）；
@@ -5160,6 +5178,10 @@ def suit_template_rules(t: dict, affix: dict = None, suits_db: list = None) -> l
             if isinstance(rec, dict):
                 tiers = [b.get('requirePieces', 0) for b in rec.get('bonuses', [])]
                 check('suits.%s 有多件档（单件套归 2E，不进模板）' % sid, any(x >= 2 for x in tiers), tiers)
+                mem = suit_real_members(i)
+                if mem is not None and i not in SUIT_EMPTY_LEGACY:
+                    slots = {m[0] for m in mem}
+                    check('suits.%s 有足够真实成员装备（部位数 ≥ 最高件数档，空套不算）' % sid, bool(tiers) and len(slots) >= max(tiers), (tiers, sorted(slots)))
     return bad
 
 

@@ -501,7 +501,7 @@ static func class_rec(id: int, base_table: Array) -> Dictionary:
 		var r: Dictionary = (base_table[TEMPLATE_CLASS] as Dictionary).duplicate(true)
 		r.id = id
 		r._tq_fukong_k1 = true
-		r.name = "彗星翼" if id == CLASS_FUKONG else "灭尽之棘"
+		r.name = "彗星翼" if id == CLASS_FUKONG else "猎龙灭尽之王"
 		# 回退职业曲线（天启篇期四下由 XTianqiBase 读 base_line.json placeholders["181"/"182"]）
 		var p: Array = r.params
 		p[0] = (p[0] as Array).map(func(v): return roundi(float(v) * 0.9))
@@ -720,19 +720,19 @@ static func state_rec(id: int, base_table: Array) -> Dictionary:
 			ST_QI_1:
 				r.name = "龙气·一"
 				r.iconIndex = 512
-				desc = "龙气 1 层（满 3 层进入龙气活性）。"
+				desc = "龙气1层（满3层进入龙气活性）。"
 			ST_QI_2:
 				r.name = "龙气·二"
 				r.iconIndex = 512
-				desc = "龙气 2 层（满 3 层进入龙气活性）。"
+				desc = "龙气2层（满3层进入龙气活性）。"
 			ST_QI_3:
 				r.name = "龙气·三"
 				r.iconIndex = 512
-				desc = "龙气 3 层（已满）。"
+				desc = "龙气3层（已满）。"
 			ST_QI_ACTIVE:
 				r.name = "龙气活性"
 				r.iconIndex = 615
-				desc = "速度+20%、属性抗性+30%、物防−20%；龙气不满 3 层即结束。"
+				desc = "速度+20%、属性抗性+30%、物防−20%；龙气不满3层即结束。"
 				r.traits = [
 					{"code": XBattler.TRAIT_PARAM, "dataId": 6, "value": ACTIVE_AGI_RATE},
 					{"code": XBattler.TRAIT_PARAM, "dataId": 3, "value": ACTIVE_DEF_RATE},
