@@ -32,6 +32,8 @@ const ADVANCE_AURAS := {10616: 7429, 10617: 7430, 10618: 7431, 10619: 7432}
 # 西游档表外号段（仅西游档经 XDB.rec 返回，不动共享原表、天启篇不可见）
 const SKILL_LEAD_DARK_JUSTICE := 19601  # B9 142 首位专属领袖效果技（克隆自 10101，挂开战状态 19601）
 const STATE_LEAD_DARK_JUSTICE := 19601  # B9 142 首位专属领袖状态（仅战斗生效，8 维 ×1.05、爆伤 +25%）
+const LEAD_FLAVOR := "黑暗之中的正义，罪业吾负，只为天下靖平。"
+const LEAD_EFFECT_TEXT := "天海麒麟星位于出战首位时，出战成员爆伤 +25%、全属性 +5%，仅在战斗中生效。"
 const ITEM_BP_W74 := 3501               # B3 方案 A：配方:麒麟对剑*极（E584 0.5% 掉，调 CE 1298 学配方 463）
 const ITEM_BP_W75 := 3502               # B3 方案 A：配方:麒麟对剑*星（E601 0.5% 掉，调 CE 1299 学配方 464）
 const ENEMY_BP_DROPS := {584: ITEM_BP_W74, 601: ITEM_BP_W75}
@@ -131,6 +133,7 @@ static func out_rec(table_name: String, id: int, base_table: Array) -> Dictionar
 	r.id = id
 	match table_name:
 		"Skills":
+			_patch_lead_display(r)
 			var note := str(r.get("note", ""))
 			var push_tag := "<StartPushState%d: 100%%>" % STATE_LEAD_DARK_JUSTICE
 			if not note.contains(push_tag):
@@ -223,7 +226,7 @@ static func _make_recipe(id: int, res_type: String, res_id: int, materials: Arra
 static func touches(table_name: String, id: int) -> bool:
 	match table_name:
 		"Skills":
-			return id in [SKILL_REN, SKILL_DI, SKILL_TIAN, SKILL_DARK_JUSTICE, SKILL_CHAOS_CIRCLE,
+			return id in [SKILL_REN, SKILL_DI, SKILL_TIAN, SKILL_LEAD_DISPLAY, SKILL_DARK_JUSTICE, SKILL_CHAOS_CIRCLE,
 				SKILL_TIANZHU, SKILL_SHENNONG_10, SKILL_YUTIAN_AURA] or ADVANCE_AURAS.has(id)
 		"States":
 			return id in [STATE_YUTIAN, STATE_BORUO, STATE_SANJIAO_REN, STATE_RENWEN, STATE_SANJIAO_DI, STATE_DIWEN, STATE_SANJIAO_TIAN]
@@ -273,6 +276,8 @@ static func _patch_skill(s: Dictionary, id: int) -> void:
 			_patch_sanshi_seq(s, 2487, STATE_SANJIAO_DI, 2500, STATE_DIWEN)
 		SKILL_TIAN:
 			_patch_sanshi_seq(s, 2488, STATE_SANJIAO_TIAN, 0, 0)
+		SKILL_LEAD_DISPLAY:
+			_patch_lead_display(s)
 		SKILL_DARK_JUSTICE:
 			_replace_share_skill(s, 7400, SKILL_DARK_JUSTICE)
 		SKILL_CHAOS_CIRCLE:
@@ -316,6 +321,18 @@ static func _patch_sanshi_seq(s: Dictionary, old_sanjiao: int, new_sanjiao: int,
 				entry[0] = "Add State %d" % new_wen
 			elif cmd == "if user._skills.includes(7394)":
 				entry[0] = cond_92
+
+
+static func _patch_lead_display(s: Dictionary) -> void:
+	s.description = LEAD_FLAVOR
+	var kept := PackedStringArray()
+	for line in str(s.get("note", "")).split("\n"):
+		if line.begins_with("<pos=APs "):
+			continue
+		kept.append(line)
+	kept.append("<pos=APs text=\\c[1]效果：%s size=18 color=rgba(255,255,255,1) line=false align=0>" % LEAD_EFFECT_TEXT)
+	s.note = "\n".join(kept)
+	s.meta = XZhenqi.extract_meta(str(s.note))
 
 
 static func _replace_share_skill(s: Dictionary, old_id: int, new_id: int) -> void:
@@ -658,6 +675,13 @@ static func damage_ops(item: Dictionary, a: XBattler, b: XBattler) -> Array:
 
 static func lead_skill_of(actor_id: int) -> int:
 	return SKILL_LEAD_DARK_JUSTICE if actor_id == ACTOR and xiyou_save_on() else 0
+
+
+## R2 P2-6：西游档 142 自身已有展示技 10101 且居首位领到效果技 19601 时，技能页只保留一条「领袖技能；黑暗正义」
+static func hide_in_skill_list(a: XActor, s: Dictionary) -> bool:
+	if not xiyou_save_on() or a == null:
+		return false
+	return int(s.get("id", 0)) == SKILL_LEAD_DARK_JUSTICE and a.skill_ids.has(SKILL_LEAD_DISPLAY)
 
 
 static func action_plus_set(a: XActor, out: Array) -> void:

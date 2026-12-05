@@ -576,6 +576,34 @@ func _check_b8_b9_b10() -> void:
 	logic_lead.end_battle(0)
 
 	# 142 移到第 2 位（slot 1）：领袖技 19601 与状态 19601 均撤销，但 B2 全队光环 10102 与状态 2584 保留
+	# R2 P2-6：首位时 142 技能页只列一条「领袖技能；黑暗正义」（10101），队友列一条（19601），说明卡均含原风味句与首位条件
+	var scene := XSkillScene.new()
+	add_child(scene)
+	var st_idx_142: int = scene.types().find(4)
+	scene.type_index = maxi(st_idx_142, 0)
+	var lead_142: Array = scene.entries().filter(func(sk): return str(sk.get("name", "")) == "领袖技能；黑暗正义")
+	check("b9_p26_142_slot0_single_entry", lead_142.size() == 1 and int(lead_142[0].get("id", 0)) == XQilinxing.SKILL_LEAD_DISPLAY, lead_142.map(func(sk): return int(sk.get("id", 0))))
+	var txt_142 := "\n".join(XHelpCard.content(lead_142[0], "skill").map(func(r): return str(r[0]))) if not lead_142.is_empty() else ""
+	check("b9_p26_142_card_text",
+		txt_142.contains(XQilinxing.LEAD_FLAVOR)
+		and txt_142.contains(XQilinxing.LEAD_EFFECT_TEXT)
+		and not txt_142.contains("为减少卡顿")
+		and not txt_142.contains("处于队伍第一位时生效"),
+		txt_142)
+
+	scene.actor_index = 1
+	var st_idx_ally: int = scene.types().find(4)
+	scene.type_index = maxi(st_idx_ally, 0)
+	var lead_ally: Array = scene.entries().filter(func(sk): return str(sk.get("name", "")) == "领袖技能；黑暗正义")
+	check("b9_p26_ally_slot0_single_entry", lead_ally.size() == 1 and int(lead_ally[0].get("id", 0)) == XQilinxing.SKILL_LEAD_DARK_JUSTICE, lead_ally.map(func(sk): return int(sk.get("id", 0))))
+	var txt_ally := "\n".join(XHelpCard.content(lead_ally[0], "skill").map(func(r): return str(r[0]))) if not lead_ally.is_empty() else ""
+	check("b9_p26_ally_card_text",
+		txt_ally.contains(XQilinxing.LEAD_FLAVOR)
+		and txt_ally.contains(XQilinxing.LEAD_EFFECT_TEXT)
+		and not txt_ally.contains("为减少卡顿")
+		and not txt_ally.contains("处于队伍第一位时生效"),
+		txt_ally)
+
 	s.set_battle_slot(0, 1)
 	s.set_battle_slot(1, 142)
 	XPartySkills.finish(s)
@@ -583,6 +611,26 @@ func _check_b8_b9_b10() -> void:
 		not s.actor(142).skill_ids.has(XQilinxing.SKILL_LEAD_DARK_JUSTICE)
 		and not s.actor(1).skill_ids.has(XQilinxing.SKILL_LEAD_DARK_JUSTICE)
 		and s.actor(1).skill_ids.has(10102))
+	scene.actor_index = 0
+	scene.type_index = maxi(scene.types().find(4), 0)
+	var lead_142_off: Array = scene.entries().filter(func(sk): return str(sk.get("name", "")) == "领袖技能；黑暗正义")
+	scene.actor_index = 1
+	scene.type_index = maxi(scene.types().find(4), 0)
+	var lead_ally_off: Array = scene.entries().filter(func(sk): return str(sk.get("name", "")) == "领袖技能；黑暗正义")
+	check("b9_p26_slot1_entries", lead_142_off.size() == 1 and int(lead_142_off[0].get("id", 0)) == XQilinxing.SKILL_LEAD_DISPLAY and lead_ally_off.is_empty(),
+		[lead_142_off.size(), lead_ally_off.size()])
+
+	# 1 级 142（尚未学 10101）居首位时仍通过 19601 显示唯一一条
+	var s_lv1 := _make_xiyou(1, [142, 1])
+	XPartySkills.finish(s_lv1)
+	scene.actor_index = 0
+	scene.type_index = maxi(scene.types().find(4), 0)
+	var lead_lv1: Array = scene.entries().filter(func(sk): return str(sk.get("name", "")) == "领袖技能；黑暗正义")
+	check("b9_p26_lv1_slot0_shows_19601", lead_lv1.size() == 1 and int(lead_lv1[0].get("id", 0)) == XQilinxing.SKILL_LEAD_DARK_JUSTICE,
+		lead_lv1.map(func(sk): return int(sk.get("id", 0))))
+	scene.queue_free()
+	XState.current = s
+
 	var logic_nolead := _make_battle(s, 1)
 	check("b9_slot1_battle_no_lead_state",
 		not logic_nolead.actors[0].is_state_affected(XQilinxing.STATE_LEAD_DARK_JUSTICE)
@@ -646,7 +694,7 @@ func _check_b13_ce1438() -> void:
 func _check_fast_path_and_rollback() -> void:
 	var s := _make_xiyou(60, [142])
 	var was_fast := XDB.XIYOU_REC_FAST
-	for pair in [["Skills", 10098], ["Skills", 10107], ["Skills", 10589], ["Skills", 4892], ["States", 2498], ["States", 2733], ["Weapons", 73], ["Armors", 7989], ["Enemies", 584], ["Enemies", 601]]:
+	for pair in [["Skills", 10098], ["Skills", 10101], ["Skills", 10107], ["Skills", 10589], ["Skills", 4892], ["States", 2498], ["States", 2733], ["Weapons", 73], ["Armors", 7989], ["Enemies", 584], ["Enemies", 601]]:
 		XDB.XIYOU_REC_FAST = true
 		var a := XDB.rec(str(pair[0]), int(pair[1]))
 		XDB.XIYOU_REC_FAST = false
@@ -657,11 +705,13 @@ func _check_fast_path_and_rollback() -> void:
 	# 共享原表未污染
 	check("raw_table_w73_untouched", (XDB.table("Weapons")[73].traits as Array).any(func(t): return int(t.code) == 21 and int(t.dataId) == 1 and is_equal_approx(float(t.value), 0.5)))
 	check("raw_table_10589_untouched", int(XDB.table("Skills")[10589].occasion) == 3)
+	check("raw_table_10101_untouched", str(XDB.table("Skills")[10101].description).contains("处于队伍第一位时生效"))
 
 	# 回退开关 ENABLED=false 精确还原原版
 	XQilinxing.ENABLED = false
 	XQilinxing.clear_cache()
 	check("rollback_10589_occ3", int(XDB.rec("Skills", 10589).occasion) == 3)
+	check("rollback_10101_orig_desc", str(XDB.rec("Skills", 10101).description).contains("处于队伍第一位时生效"))
 	check("rollback_2498_empty", (XDB.rec("States", 2498).traits as Array).is_empty())
 	check("rollback_lead_0", XLeadActor.skill_of(142) == 0)
 	check("rollback_tashui_no_0.35", not s.actor(142).action_plus_set().has(0.35))
@@ -711,7 +761,7 @@ func _check_tianqi_zero_impact() -> void:
 	tq_logic.end_battle(0)
 
 	var snap_on := {}
-	for pair in [["Skills", 10098], ["Skills", 10107], ["Skills", 10589], ["Skills", 4892], ["States", 2291], ["States", 2498], ["States", 2733], ["Weapons", 73], ["Armors", 134], ["Armors", 7989], ["Enemies", 584], ["Enemies", 601], ["CommonEvents", 1298], ["CommonEvents", 1299], ["CommonEvents", 2500], ["CommonEvents", 9039]]:
+	for pair in [["Skills", 10098], ["Skills", 10101], ["Skills", 10107], ["Skills", 10589], ["Skills", 4892], ["States", 2291], ["States", 2498], ["States", 2733], ["Weapons", 73], ["Armors", 134], ["Armors", 7989], ["Enemies", 584], ["Enemies", 601], ["CommonEvents", 1298], ["CommonEvents", 1299], ["CommonEvents", 2500], ["CommonEvents", 9039]]:
 		snap_on["%s:%d" % pair] = JSON.stringify(XDB.rec(str(pair[0]), int(pair[1])))
 
 	XQilinxing.ENABLED = false
@@ -728,11 +778,12 @@ func _check_tianqi_zero_impact() -> void:
 	XQilinxing.clear_cache()
 
 
-# ---- 15. 修前 vs 修后木桩量数（报协调，不自行压数） ----
+# ---- 15. 修前 vs 修后木桩量数（含非首位与完整首位样本；报协调，不自行压数） ----
 func _bench_before_after() -> void:
 	var results := {}
-	for label in ["before", "after"]:
-		var on: bool = (label == "after")
+	for label in ["before", "after", "after_lead"]:
+		var on: bool = (label != "before")
+		var with_lead: bool = (label == "after_lead")
 		XQilinxing.ENABLED = on
 		XSmartAI.FIX_IMPORTED_AI_BALANCE = on
 		XQilinxing.clear_cache()
@@ -746,7 +797,10 @@ func _bench_before_after() -> void:
 		_equip_base(s, a, "weapon", 73, 0)
 		_equip_base(s, a, "armor", 135, 3)
 		_equip_base(s, a, "armor", 49, 12)
-		XSkillShare.refresh(s, s.party_skills)
+		if with_lead:
+			XPartySkills.finish(s)
+		else:
+			XSkillShare.refresh(s, s.party_skills)
 		var logic := _make_battle(s, 470, "0000000000007020")
 		var b_actor: XActor = logic.actors[0]
 		var ally: XActor = logic.actors[1]
@@ -772,6 +826,7 @@ func _bench_before_after() -> void:
 			"mat": b_actor.param(4),
 			"ally_mhp": ally.param(0),
 			"ally_def": ally.param(3),
+			"ally_crit_dmg": float(ally.passive_cache().get("critHarmRi", 0.0)),
 			"ren_1": ren_1, "ren_hits": ren_hits, "ren_total": ren_1 * ren_hits,
 			"di_1": di_1, "di_hits": di_hits, "di_total": di_1 * di_hits,
 			"tian_1": tian_1, "tian_hits": tian_hits, "tian_total": tian_1 * tian_hits,
@@ -780,4 +835,7 @@ func _bench_before_after() -> void:
 		}
 		logic.end_battle(0)
 	print("BENCH_T702=" + JSON.stringify(results))
-	check("bench_recorded", results.has("before") and results.has("after"))
+	check("bench_recorded", results.has("before") and results.has("after") and results.has("after_lead"))
+	check("bench_lead_ally_crit_dmg_plus_25pp",
+		is_equal_approx(float(results.after_lead.ally_crit_dmg) - float(results.after.ally_crit_dmg), 0.25),
+		[results.after.ally_crit_dmg, results.after_lead.ally_crit_dmg])
