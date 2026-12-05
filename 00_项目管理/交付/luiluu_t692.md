@@ -1,6 +1,6 @@
 # 交付：luiluu/t692
 
-- 车道／工作者：T692 骑士影子招式补元素＋35/36 层重标（小A，Gemini 4 Neon＋high，职级 P8，含 R1 返修）
+- 车道／工作者：T692 骑士影子招式补元素＋35/36 层重标（小A，Gemini 4 Neon＋high，职级 P8，含 R1／R2 返修）
 - 状态：可合并
 - 依据：Kyo 12-04 事项 98 拍 T536 两张拍板卡（抗性线选**丙**，`00_项目管理/归档/交付截图/luiluu_t536/T536_抗性矩阵报告.md` 第四节）；公共规矩 v1.8＋附则 A、E；量数口径 D271 五档基准队（T438 脚手架）、种子 1～3、回合中位数＋胜率、剔除事件中止场（来源 D290）。
 
@@ -19,9 +19,9 @@
 2. **P1-1（`xiyou_tianqi_horsemen_battle.gd:725–759` 试合 T693 吸收断言冲突）**：
    - 将原 `elem_absorb_heals` 拆为两条不依赖默认天启篇是否关闭吸收的严谨断言：`elem_absorb_follows_rate`（默认 `ELEM_RESIST_CAP=true` 下 `_strike` 严格跟随 `strike_element_rate`：T693 合入后按封顶正常扣血、合入前走吸收回血）与 `elem_absorb_heals_when_cap_off`（单设 `ELEM_RESIST_CAP=false` 回退对照并重装测试防具，验证 `_strike` 的负倍率吸收回血分支仍可工作）。提交 `dded6eb82`。
    - 双验证结果：本分支 `xiyou_tianqi_horsemen_battle.tscn` **153/153** 通过；临时 worktree 试合 `luiluu/t693`（`0f0ed77f8`）零冲突，`xiyou_tianqi_horsemen_battle.tscn` 同样 **153/153** 通过。（注：试合树中 `xiyou_t693_actor_element_cap.tscn` 的 `t2_state_add_and_no_absorb` 报 `st_weak=0.73`，系因 `github/main` 已合入 T564 R1 `54028f4e2` 将状态 722 火语易伤由 1.5 改为 1.1、`t693` 尚未合入 T564 R1，与 T692 无关。）
-3. **P2-1（T689 护栏全量重跑＋36 层 B 队差异根因说明）**：
+3. **P2-1（T689 护栏全量重跑＋36 层 B 队差异根因说明，R2 照小o 复核更正）**：
    - 在最终代码提交 `aee6df25e` 上全量重跑 35／36 层三端点（`改前对照` 144 场＋`预量100` 144 场＋`基线` 144 场）、31～34 层基线（72 场）及 31～36 层 12 格四态实打（864 场），全部替换旧归档。全部 **232/232 份日志**含 `VP_TEST_MODE|entry=t438_d271_benchmark|real=false|isolated=false`，0 处 `SCRIPT ERROR`，0 场事件中止。
-   - **36 层 B 队差异根因**：实证与代码无关。同口径 `--lines=war,famine,death,plague` 下当前头复跑 B 队 36 层与旧归档逐场完全一致（`+0.00%`，`death` 中位 9、`war` 中位 4）；而传 `--lines=death,war` 抽测时可精确复现 `death` 中位 `9→6`（−0.92%）、`war` 中位 `4→7`（−0.49%）及 `party_hp0` 固定高 `+2,498～+2,729`。根因在 `tests/virtual_player/t438_d271_benchmark.gd:1123–1152` 的静态缓存 `_secret_cache` 仅以 `actor_id|ratio` 为键，角色 99「小明」物魔接近，随进程首个线路（`war` 物理 vs `death` 法系）锁定秘籍组合并被后续线路复用。详见报告第六节。
+   - **36 层 B 队差异根因（R2 更正）**：实证与 T692 代码无关。同口径 `--lines=war,famine,death,plague` 下当前头复跑 B 队 36 层与旧归档逐场完全一致（`+0.00%`，`death` 中位 9、`war` 中位 4）；而传 `--lines=death,war` 抽测时可精确复现 `death` 中位 `9→6`（−0.92%）、`war` 中位 `4→7`（−0.49%）及 `party_hp0` 固定高 `+2,498～+2,729`。照小o 复核更正根因：问题不在 `_secret_cache` 秘籍缓存，而在 `tests/virtual_player/t438_d271_benchmark.gd:52,612–644` 的静态选装缓存 `_pick_cache` 跨线路顺序复用、两个装备栏在冷热缓存间换件（证据：清 `_secret_cache` 后小明生命仍随首线变；只清 `_pick_cache` 后装备散列与开场血量跨顺序一致）。工具修复另开 **T715**，现有矩阵在统一 `--lines` 同口径下可用。详见报告第六节。
 
 ## 验收逐条核对（卡上 4 条）
 
@@ -69,7 +69,7 @@
 ## 可优化（流程／工具／效率）
 
 - 已做：采用 `horsemen.json` `elem_calib_pct` 整数百分比表按 `mode × line` 补偿元素折减并挂在 `SKILL_ELEMENTS` 开关下，一键可回退；在 `t536_resist_bench.gd` 增加 `--horsemen-elem` 与 `--horsemen-calib-100` 便于同代码头三端点复现对照。
-- 后续建议（不在本车道范围）：`03_再刷重制_Godot/01_Godot工程/tests/virtual_player/t438_d271_benchmark.gd:1123` 的 `_secret_cache` 键目前仅含 `actor_id|ratio`，未含装备后主攻倾向（`atk >= mat`），导致双修角色（如 99 小明）在进程级缓存下对 `--lines` 首线顺序敏感；建议后续统一在 T438 脚手架维护卡中把主攻倾向纳入缓存键。
+- 后续建议（不在本车道范围，工具修复另开 **T715**）：`03_再刷重制_Godot/01_Godot工程/tests/virtual_player/t438_d271_benchmark.gd:52,612–644` 的静态选装缓存 `_pick_cache` 跨线路顺序复用，导致两个装备栏在冷热缓存间换件（复核证据：清 `_secret_cache` 后角色 99「小明」生命仍随首线变；只清 `_pick_cache` 后装备散列与开场血量跨顺序一致）。该问题属 T438 脚手架工具层，已另开 **T715** 处理；现有矩阵同口径可用。
 
 ## 动了的共用函数和开关
 
@@ -143,4 +143,5 @@
 - `aee6df25e` T692 R1 量数脚手架补 --horsemen-elem 与 --horsemen-calib-100 同头对照参数
 - `ddfd18966` T692 R1 归档 T689 护栏全量复量数据、更新报告与交付单 luiluu_t692.md
 - `a5e26b351` Merge branch 'main' into luiluu/t692（解 `tianqi_horsemen.gd` 与 `测试天启篇数据校验.py` 冲突，合入 T693／T676／T710／T675）
-- （本提交）T692 R1 更新交付单：补齐合并 `main` 后验证与云端选测 47497220907（456 场景/16 片通过）
+- `5cda109fd` T692 R1 更新交付单：补齐合并 `main` 后验证与云端选测 47497220907（456 场景/16 片通过）
+- （本提交）T692 R2 返修（纯文字）：照小o 复核更正 36 层 B 队差异根因为 `_pick_cache` 选装缓存复用，注明另开 T715、现有矩阵同口径可用
