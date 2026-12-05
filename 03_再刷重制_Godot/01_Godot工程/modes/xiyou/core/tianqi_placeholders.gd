@@ -41,6 +41,9 @@ const ROSTER := {
 ## 测试用：{角色号: true／false} 强制开放与否；没写的按 unlocked() 的真条件（现在都没开放）
 static var unlock_override := {}
 
+## T706 玩家可见文字（待小A 审）：图鉴剪影态的占位说明
+const BOOK_SILHOUETTE_HINT := "尚未解锁"
+
 
 static func is_placeholder(id: int) -> bool:
 	return ENABLED and ROSTER.has(id)
@@ -61,6 +64,19 @@ static func hidden(id: int, st: XState = null) -> bool:
 		return false
 	var s := st if st != null else XState.current
 	return not unlocked(id) or s == null or not XTianqi.active(s)
+
+
+## T706：占位角色进图鉴目录（只天启篇存档；西游档不进）。没开放的只露名字＋剪影（book_silhouette），开放了或本机测试模式开着显示全貌
+static func in_book(id: int, st: XState = null) -> bool:
+	if not is_placeholder(id):
+		return false
+	var s := st if st != null else XState.current
+	return s != null and XTianqi.active(s)
+
+
+## T706：图鉴里只露名字＋剪影（不露立绘、技能、数值）：在目录里、没开放、本机测试模式没开
+static func book_silhouette(id: int, st: XState = null) -> bool:
+	return in_book(id, st) and not unlocked(id) and not XTestMode.book_all()
 
 
 ## 核查 P1-1：这个号是不是占位预留号（不看 ENABLED；关了占位再读旧档时用来放过存档里留下的占位行）

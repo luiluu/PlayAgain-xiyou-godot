@@ -135,7 +135,7 @@ static func index_ids() -> Array:
 	var out := []
 	for i in (XDB.table("Actors") as Array).size():
 		var nm := i > 0 and named(i)
-		if nm and XImportedBalance.is_hidden_actor(i):
+		if nm and XImportedBalance.is_hidden_actor(i) and not XTianqiPlaceholders.in_book(i):   # T706：启封占位角色进目录（未开放只露名字＋剪影）
 			continue
 		out.append(i if nm else 0)
 	return out
@@ -307,6 +307,11 @@ static func _item_name(ops: Array, s: Dictionary, x: float, y: float, w: float, 
 static func status_ops(id: int, measure: Callable) -> Array:
 	var ops := []
 	if id <= 0 or not named(id):
+		return ops
+	if XTianqiPlaceholders.book_silhouette(id):   # T706：只露名字＋剪影，不露数值、技能
+		var cs := CONTENT_W / 2.0 + XMVWindow.PADDING / 2.0
+		ops.append(_t(actor_name(id), cs / 3.0, 0.0, cs, XUI.TEXT))
+		ops.append(_t(XTianqiPlaceholders.BOOK_SILHOUETTE_HINT, cs / 3.0, LH, cs, XUI.SYSTEM))
 		return ops
 	var d := XDB.rec("Actors", id)
 	var params: Array = XDB.rec("Classes", class_id(id)).get("params", [])
@@ -550,7 +555,7 @@ func _paint_status(c: XMVCanvas) -> void:
 		var pattern: int = [0, 1, 2, 1][floori(_frame / 12.0) % 4]
 		var r := sprite_rect(actor_id(), _sprite_spec, Vector2(_sprite_tex.get_size()), pattern)
 		c.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if _sprite_spec.get("key", "") in ["Yunshang_u2", "Guyu_v2"] else (CanvasItem.TEXTURE_FILTER_LINEAR if native_smooth(actor_id(), _sprite_spec) else CanvasItem.TEXTURE_FILTER_PARENT_NODE)
-		c.draw_texture_rect_region(_sprite_tex, r[0], r[1])
+		c.draw_texture_rect_region(_sprite_tex, r[0], r[1], Color.BLACK if XTianqiPlaceholders.book_silhouette(actor_id()) else Color.WHITE)   # T706：剪影
 	paint_ops(c, _status_ops)
 
 
@@ -731,6 +736,9 @@ func ok() -> void:
 	if mode != "index":
 		return
 	if actor_id() <= 0:
+		XSound.system(3)
+		return
+	if XTianqiPlaceholders.book_silhouette(actor_id()):   # T706：剪影态不进技能详情
 		XSound.system(3)
 		return
 	XSound.system(1)
