@@ -20,7 +20,7 @@
   "element": 2
  },
  "elem_calib_pct": {
-  "_note": "T692（Kyo 12-04 事项 98 抗性线选丙）：骑士／影子／援军／小怪招式补元素后，按 D271 五档基准队重标 35 层（shadow）与 36 层（body）承伤的整数百分比怪物系数（不动玩家侧，100＝不放大；受 XTianqiHorsemen.SKILL_ELEMENTS 守卫，关开关一键回退）。生存战默认 100。",
+  "_note": "T692 R3（Kyo 12-05 D307 定元素表：死亡 黑暗9/虚空11、战争 火焰2/混沌12、饥荒 风15/空间13、瘟疫 自然6单系）：骑士／影子／援军／小怪招式补元素后，按 D271 五档基准队重标 35 层（shadow）与 36 层（body）承伤的整数百分比怪物系数（不动玩家侧，100＝不放大；受 XTianqiHorsemen.SKILL_ELEMENTS 守卫，关开关一键回退）。生存战默认 100。",
   "shadow": {"death": 106, "war": 105, "famine": 105, "plague": 106},
   "body": {"death": 106, "war": 106, "famine": 105, "plague": 105}
  },
@@ -39,11 +39,11 @@
    "crit_immune": true,
    "gems": {"red": 0.06, "blue": 0.06, "holy": 0.03},
    "follow_coef": 0.33,
-   "follow_element": 8,
-   "holy_sword": {"every": 5, "coef": 0.33, "element": 8},
+   "follow_element": 9,
+   "holy_sword": {"every": 5, "coef": 0.33, "element": 9},
    "captain": 0.33,
    "doom": {"interval": 5, "phase_interval": 3},
-   "finale": {"full": 5, "coef": 2.2, "element": 9}
+   "finale": {"full": 5, "coef": 2.2, "element": 11}
   },
   "war": {
    "name": "战争骑士·莉co",
@@ -64,9 +64,9 @@
    "layers": [0.83, 0.66, 0.5, 0.33, 0.16],
    "crackle": {"hits": 3, "bonus_hits": 5, "coef": 0.11, "rand_hits": 3, "element": 2},
    "wave": {"hits": 1, "bonus_hits": 2, "coef": 0.11, "burn": 0.01, "turns": 5, "spark_chance": 0.5, "spark_mult": 3, "kindle_hits": 3, "element": 2},
-   "bomb": {"fire_hits": 3, "rand_hits": 3, "coef": 0.11, "need": 5, "cost": 3, "cooldown": 2, "fire_up": 0.11, "fire_cap": 0.33, "shrapnel_hits": 2, "resist_down": 0.33, "turns": 3, "mhp_down": 0.02, "mhp_cap": 0.1, "special": 0.33, "special_crit": 0.11, "fire_element": 2, "thunder_element": 5},
+   "bomb": {"fire_hits": 3, "rand_hits": 3, "coef": 0.11, "need": 5, "cost": 3, "cooldown": 2, "fire_up": 0.11, "fire_cap": 0.33, "shrapnel_hits": 2, "resist_down": 0.33, "turns": 3, "mhp_down": 0.02, "mhp_cap": 0.1, "special": 0.33, "special_crit": 0.11, "fire_element": 2, "thunder_element": 12},
    "kindle": {"sparks": 3, "cooldown": 2},
-   "fireworks": {"hits": 3, "bonus_hits": 3, "coef": 0.33, "cooldown": 2, "over_per": 0.03, "fuse": 0.33, "element": 2},
+   "fireworks": {"hits": 3, "bonus_hits": 3, "coef": 0.33, "cooldown": 2, "over_per": 0.03, "fuse": 0.33, "element": 12},
    "add_fire_up": 0.33
   },
   "famine": {
@@ -84,10 +84,10 @@
    "devour": 0.5,
    "devour_up": 0.33,
    "seniority": {"per": 0.03, "lines": [5, 10], "kill": 1, "ko": 3},
-   "sea": {"coef": 0.55, "element": 3},
-   "landing": {"coef": 1.1, "element": 3},
-   "bankrupt": {"every": 3, "coef": 1.5, "def_down": 0.66, "element": 7},
-   "sword_rain": {"every": 3, "hits": 9, "coef": 0.22, "all_up": 0.33, "element": 7},
+   "sea": {"coef": 0.55, "element": 15},
+   "landing": {"coef": 1.1, "element": 15},
+   "bankrupt": {"every": 3, "coef": 1.5, "def_down": 0.66, "element": 13},
+   "sword_rain": {"every": 3, "hits": 9, "coef": 0.22, "all_up": 0.33, "element": 13},
    "seen": {"def_down": 0.22, "turns": 2}
   },
   "plague": {
@@ -112,7 +112,7 @@
     "_note": "混子小弟 A／B／C（天启篇_混子小弟ABC设计 v0.2，Kyo 11-15 D10～D13 全按推荐定；测试参数）。只上 36 层本体战，生存战和 35 层影子没有。站在混子身后（A 上 B 中 C 下），嘲讽在时打不到；第二阶段起每 adds.every 回合混出一只，第一次照 order 出场，倒下后空 respawn_gap 个整回合才能重混（没出过的先出，其次倒下最早的）。攻击、魔攻是共用 adds.atk（乘本档敌人攻击），生命乘本档敌人血量。shell 是借来的外观（敌人号），不写就用 shell_enemy.add，美术出来后每只换各自的号。",
     "order": ["A", "B", "C"],
     "respawn_gap": 2,
-    "A": {"name": "混子小弟A·板砖", "hp": 66000, "def": 11000, "mdf": 11000, "skill": "拍板砖", "coef": 1.0, "target": "most_defiance", "element": 4},
+    "A": {"name": "混子小弟A·板砖", "hp": 66000, "def": 11000, "mdf": 11000, "skill": "拍板砖", "coef": 1.0, "target": "most_defiance", "element": 6},
     "B": {"name": "混子小弟B·喷嚏", "hp": 55000, "def": 11000, "mdf": 11000, "skill": "打喷嚏", "coef": 0.5, "scope": "all", "magical": true, "element": 6},
     "C": {"name": "混子小弟C·喇叭", "hp": 100000, "def": 15000, "mdf": 15000, "skill": "起哄", "defiance_targets": 2, "taunt_reduce": 0.33}
    },

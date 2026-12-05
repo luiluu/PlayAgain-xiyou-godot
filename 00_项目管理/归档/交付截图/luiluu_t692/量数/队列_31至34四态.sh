@@ -8,7 +8,7 @@ for st in "r0f0:0:0" "r1f0:1:0" "r0f1:0:1" "r1f1:1:1"; do
   rn="${rest%%:*}"
   fx="${rest##*:}"
   echo "=== START ${tag}_e5 (F31) ==="
-  FLOORS="31" P="${P:-3}" "$D/run.sh" "${tag}_e5" --relem=5 --rand="$rn" --fixed="$fx"
+  FLOORS="31" P="${P:-1}" "$D/run.sh" "${tag}_e5" --relem=5 --rand="$rn" --fixed="$fx"
 done
 for st in "r0f0:0:0" "r1f0:1:0" "r0f1:0:1" "r1f1:1:1"; do
   tag="${st%%:*}"
@@ -16,6 +16,6 @@ for st in "r0f0:0:0" "r1f0:1:0" "r0f1:0:1" "r1f1:1:1"; do
   rn="${rest%%:*}"
   fx="${rest##*:}"
   echo "=== START ${tag}_e9 (F32-34) ==="
-  FLOORS="32 33 34" P="${P:-3}" "$D/run.sh" "${tag}_e9" --relem=9 --rand="$rn" --fixed="$fx"
+  FLOORS="32 33 34" P="${P:-1}" "$D/run.sh" "${tag}_e9" --relem=9 --rand="$rn" --fixed="$fx"
 done
 echo "ALL_31_34_DONE"

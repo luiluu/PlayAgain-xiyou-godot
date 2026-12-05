@@ -388,7 +388,7 @@ HORSEMEN_ELEM_PATHS = (
     'knights/plague/bash/element', 'knights/plague/shadow_cry/element',
     'knights/plague/minions/A/element', 'knights/plague/minions/B/element',
 )
-HORSEMEN_BASE_ELEMENTS = frozenset((2, 3, 4, 5, 6, 7, 8, 9, 14, 15))
+HORSEMEN_ACTIVE_ELEMENTS = frozenset((2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15))
 
 
 def horsemen_rules(table: dict) -> list:
@@ -399,8 +399,8 @@ def horsemen_rules(table: dict) -> list:
         bad.append('四骑士不齐：%s' % sorted(table.get('knights', {})))
     for p in HORSEMEN_ELEM_PATHS:
         v = _path(table, p)
-        if isinstance(v, bool) or not isinstance(v, int) or v not in HORSEMEN_BASE_ELEMENTS:
-            bad.append('horsemen 元素字段 %s 必须是基础十系整数（2..9/14/15）：%r' % (p, v))
+        if isinstance(v, bool) or not isinstance(v, int) or v not in HORSEMEN_ACTIVE_ELEMENTS:
+            bad.append('horsemen 元素字段 %s 必须是 13 种活跃元素整数（2..9/11..15）：%r' % (p, v))
     calib = table.get('elem_calib_pct')
     if not isinstance(calib, dict):
         bad.append('horsemen 缺少 elem_calib_pct 整数百分比重标表')

@@ -1,6 +1,6 @@
 #!/bin/zsh
 # T692：抗性矩阵与 35/36 层重标量数（与 T536／T527／T501 同口径：D271 五档基准队，C 三阵容、A/B/D 各一阵容，种子 1～3，max-turns 25［A 35］，不带神器）
-# 每进程独立临时 HOME、--audio-driver Dummy、T689 护栏、并发上限 4（默认 3）。
+# 每进程独立临时 HOME、--audio-driver Dummy、T689 护栏、默认并发 1（跑前用 ps 守卫整机 Godot 不超 4 个）。
 set -u
 TAG=$1; shift
 EXTRA="$*"
@@ -11,11 +11,16 @@ jobs=()
 FLOORS=(${=FLOORS:-31 32 33 34 35 36})
 TPLS=(${=TPLS:-C A B D})
 LNS=${LNS:-war,famine,death,plague}
-P_LIM=${P:-3}
-[ "$P_LIM" -gt 4 ] && P_LIM=4
+P_LIM=${P:-1}
+[ "$P_LIM" -gt 1 ] && P_LIM=1
 for t in $TPLS; do for f in $FLOORS; do n=1; [ "$t" = C ] && n=3; jobs+=("$t $n $f"); done; done
 printf '%s\n' "${jobs[@]}" | xargs -P "$P_LIM" -L 1 zsh -c '
 t=$0; n=$1; f=$2; mt=25; [ "$t" = A ] && mt=35
+while true; do
+  gcnt=$(ps -eo pid,comm,args | grep -E "MacOS/Godot|/godot( |$)" | grep -v grep | wc -l | tr -d " ")
+  [ "$gcnt" -le 3 ] && break
+  sleep 5
+done
 H=$(mktemp -d)
 env HOME=$H "'"$ROOT"'/03_再刷重制_Godot/07_开发环境/godot" --headless --audio-driver Dummy --path "'"$ROOT"'/03_再刷重制_Godot/01_Godot工程" \
  -s res://tests/test_main_loop.gd res://tests/virtual_player/t536_resist_bench.tscn -- \

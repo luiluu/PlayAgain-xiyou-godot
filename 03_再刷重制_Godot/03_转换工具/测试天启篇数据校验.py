@@ -1996,8 +1996,12 @@ class HorsemenElementRules(unittest.TestCase):
 
     def test_bad_elements_and_calib(self):
         t1 = copy.deepcopy(self.hm)
-        t1['adds']['element'] = 1  # 物理(1)不是基础十系
+        t1['adds']['element'] = 1  # 物理(1)不在 13 种活跃元素池内
         self.assertTrue(any('adds/element' in x for x in chk.horsemen_rules(t1)))
+
+        t1b = copy.deepcopy(self.hm)
+        t1b['adds']['element'] = 10  # 治疗(10)不在 13 种活跃元素池内
+        self.assertTrue(any('adds/element' in x for x in chk.horsemen_rules(t1b)))
 
         t2 = copy.deepcopy(self.hm)
         del t2['knights']['war']['bomb']['thunder_element']
