@@ -1587,7 +1587,7 @@ static func _build_out_skill(id: int) -> Dictionary:
 				"<passiveHarmRi:%d>" % URIEL_HARM_PCT,
 				"<passiveCrHarmRi:%d>" % URIEL_HARM_PCT,
 				_aps("\\c[1]效果：最大生命与最大魔法+50%，物防与魔防+50%，最终伤害与暴击伤害+60%"),
-				_aps("\\c[1]效果：无视目标%d%%水、火焰、雷电、神圣、黑暗抗性；施放「神之怒」或「暴食之王·别西卜」后保留1层「捕食」" % URIEL_PIERCE_PCT),
+				_aps("\\c[1]效果：无视目标%d%%水、火焰、雷电、神圣、黑暗抗性；若施放「神之怒」或「暴食之王·别西卜」前已有至少1层「捕食」，施放后保留1层" % URIEL_PIERCE_PCT),
 			])
 	s.note = "\n".join(lines)
 	s.meta = XZhenqi.extract_meta(s.note)

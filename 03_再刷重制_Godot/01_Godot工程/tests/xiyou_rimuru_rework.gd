@@ -696,7 +696,7 @@ func _bench_seeds_5_10(aid: int, art_id: int, wpn_id: int, lv: int, art_lv: int,
 			logic.end_turn()
 			if t == 4:
 				dmg5 = total_dmg
-		check("bench.fixture_nonzero_%d_%d_s%d" % [aid, troop_id, int(sd)], total_dmg > 0.0 or troop_id == 469, [total_dmg])  # 469 鸿蒙狂刀 0 伤是已知例外
+		check("bench.fixture_nonzero_%d_%d_s%d" % [aid, troop_id, int(sd)], total_dmg > 0.0 or (troop_id == 469 and aid == 122), [total_dmg])  # 469 鸿蒙狂刀 0 伤是已知例外
 		out5.append(dmg5 / 1.0e12)
 		out10.append(total_dmg / 1.0e12)
 		logic.end_battle(0)
