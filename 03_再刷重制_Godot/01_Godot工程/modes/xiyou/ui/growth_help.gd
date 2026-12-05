@@ -56,7 +56,7 @@ static func heart_rows(item: Dictionary) -> Array:
 		"战技：巨人吞噬；物理，单体，不可暴击",
 		"冷却：巨人吞噬第2回合可用；冷却2回合" if XHeartsteel.TURN_CD_V035 else "冷却：巨人吞噬开战后行动2次可用；施放后行动3次恢复",
 		"效果：巨人吞噬命中积累心钢，胜利后保留"]
-	if XHeartsteel.growth(item) > 0:
+	if XHeartsteel.growth(item) > 0 and not XTianqiGear.cap_on():
 		rows.insert(2, "成长：额外最大生命＋%d" % XHeartsteel.growth(item))
 	return rows
 
@@ -64,7 +64,9 @@ static func heart_rows(item: Dictionary) -> Array:
 ## H.damageText
 static func damage_text(item: Dictionary) -> String:
 	var lev := XHeartsteel.is_leviathan(item)
-	return "伤害：[%d＋常态最大生命×%s]×%s" % [1000 if lev else 700, "8%" if lev else "6%", number(1.0 + 0.1 * XHeartsteel.eff_stage(item))]
+	if XTianqiGear.cap_on():
+		return "伤害：%d＋常态最大生命×%s" % [1000 if lev else 700, "8%" if lev else "6%"]
+	return "伤害：[%d＋常态最大生命×%s]×%s" % [1000 if lev else 700, "8%" if lev else "6%", number(XHeartsteel.cast_scale_for(item))]
 
 
 ## H.skillHelpView（v0.35 起；Window_BattleSkill／Window_SkillList.updateHelp 包装）：巨人吞噬技能卡换成一份拷贝，
@@ -96,7 +98,7 @@ static func hubris_rows(item: Dictionary) -> Array:
 	var capped := XTianqiGear.cap_note("hubris_stage", n)  # 天启篇阶数到上限：不再显示升阶进度
 	return ["成长：盛名层数%d；扬名时物理攻击×%s%s" % [k, number(XHubris.rate_for(item, k)), capped],
 		"进度：盛名已达上限，层数照常累积" if capped != "" else "进度：盛名升阶还需%d层" % (XHeartsteel.stage_need(n + 1) - k),
-		"效果：物防穿透%d%%" % (27 if lev else 18),
+		"效果：物防穿透%d%%" % roundi(XHubris.pierce_rate(item) * 100.0),
 		"效果：参与击杀获得扬名；首领战中持续造成伤害也可触发",
 		"效果：扬名积累盛名，胜利后保留",
 		"效果：扬名持续%d个完整回合，触发回合不计" % (4 if lev else 3),

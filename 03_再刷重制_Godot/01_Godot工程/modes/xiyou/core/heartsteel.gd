@@ -90,11 +90,19 @@ static func eff_stage(item) -> int:
 	return XTianqiGear.heart_stage(stage(item))
 
 static func hp_rate(item) -> float:
-	return (1.1 if is_leviathan(item) else 1.0) + 0.1 * eff_stage(item)
+	return (1.1 if is_leviathan(item) else 1.0) + XTianqiGear.heart_step() * eff_stage(item)
+
+## 巨人吞噬招式外层阶数倍率：天启篇去双吃（effective_hp 已含 hp_rate 一次阶数放大），招式外层恒 1.0；西游档／回退照原版 1＋0.1×阶
+static func cast_scale_for(item) -> float:
+	if not (item is Dictionary) or item.is_empty():
+		return 1.0
+	if XTianqiGear.cap_on():
+		return 1.0
+	return 1.0 + 0.1 * eff_stage(item)
 
 static func cast_scale(a) -> float:
 	var g := gear(a)
-	return 1.0 + 0.1 * eff_stage(g) if not g.is_empty() else 1.0
+	return cast_scale_for(g) if not g.is_empty() else 1.0
 
 static func remaining(a) -> int:
 	if TURN_CD_V035:
@@ -136,9 +144,11 @@ static func enemy_weight(logic, e) -> int:
 
 
 # ---- 角色包装 ----
-## Game_Actor.paramPlus 包装：旧版累计生命
+## Game_Actor.paramPlus 包装：旧版累计生命（天启篇读时不算，存档照记，D290 21⑤）
 static func param_plus(a, i: int, v: float) -> float:
-	return v + growth(gear(a)) if i == 0 else v
+	if i != 0 or XTianqiGear.cap_on():
+		return v
+	return v + growth(gear(a))
 
 ## Game_Actor.param 包装：阶数倍率乘自己的最大生命（不叠乘），取整、夹上限
 static func param(a, i: int, v: float) -> float:

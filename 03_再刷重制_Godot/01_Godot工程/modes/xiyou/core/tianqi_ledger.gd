@@ -661,7 +661,7 @@ static func is_element_fabao(o: Dictionary) -> bool:
 static func _base_gear_bucket(o: Dictionary) -> String:
 	if o.has("qiyin") or o.has("tq_reward"):
 		return "tianqi"
-	if XHubris.is_gear(o):
+	if XTianqiGear.is_growth_artifact(o):
 		return "hubris"
 	if is_element_fabao(o):
 		return "fabao"
@@ -677,7 +677,7 @@ static func bucket_of(o: Dictionary, a = null) -> String:
 		# 只有纯天启篇底子装备（七印 qiyin、净印／遗物 tq_reward）才归 tianqi 桶。
 		if o.has("qiyin") or o.has("tq_reward"):
 			return "tianqi"
-		if XHubris.is_gear(o):
+		if XTianqiGear.is_growth_artifact(o):
 			return "hubris"
 		if not (o.get("runewords", []) as Array).is_empty() or str(o.get("runewordName", "")) != "":
 			return "runeword"

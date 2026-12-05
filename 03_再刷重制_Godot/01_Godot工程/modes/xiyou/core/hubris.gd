@@ -58,7 +58,7 @@ static func growth(item) -> int:
 	return maxi(0, floori(float(item.get(FAME, 0)))) if item is Dictionary else 0
 
 static func rate_for(item, k: float) -> float:
-	return (1.2 if is_ataraxia(item) else 1.1) + 0.1 * XTianqiGear.hubris_stage(XHeartsteel.stage_of(k))  # 天启篇阶数夹上限
+	return (1.2 if is_ataraxia(item) else 1.1) + XTianqiGear.hubris_step() * XTianqiGear.hubris_stage(XHeartsteel.stage_of(k))  # 天启篇每阶 0.01、阶数取 min(实阶,floor(最高层÷3),10)
 
 static func pending(item) -> int:
 	for r in _ledger:
@@ -103,11 +103,18 @@ static func param(a, i: int, v: float) -> float:
 static func _physical(item: Dictionary) -> bool:
 	return int(item.get("hitType", 0)) == 1 and int(item.get("damage", {}).get("type", 0)) in [1, 5]
 
+## 物防穿透率（天启篇读表 10%／15%，西游档／回退 18%／27%；记入无视防额度）
+static func pierce_rate(item) -> float:
+	if not (item is Dictionary) or item.is_empty():
+		return 0.0
+	var atx := is_ataraxia(item)
+	return XTianqiGear.hubris_pierce(atx, 0.27 if atx else 0.18)
+
 static func _pierce(item: Dictionary, a) -> float:
 	var g := gear(a)
 	if g.is_empty() or not _physical(item):
 		return 0.0
-	return 0.27 if is_ataraxia(g) else 0.18
+	return pierce_rate(g)
 
 ## evalDamageFormula 包装：公式求值期间目标物防 ×(1−穿透)
 ## 只读窗口（O-348）：帧进出前后都不打折（没穿狂妄或不是物理公式）时读法不变，不作废（XAlienBattle.FRAME_TOUCH_LAZY，T296）

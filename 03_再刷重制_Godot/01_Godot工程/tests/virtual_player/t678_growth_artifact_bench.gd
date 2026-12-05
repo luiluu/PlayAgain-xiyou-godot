@@ -1,0 +1,573 @@
+extends "res://tests/virtual_player/t438_d271_benchmark.gd"
+## 【小A·T678】T013 3E 成长神器（心之钢／利维坦、狂妄／无我、魔冠头顶）T438 同格对照与 D271 改前／改后量数脚手架。
+## 依据：预算稿 v0.16 附表一 3E／附表五＋D290 21①～⑤；量数口径：D271 五档基准队、种子数 3、回合中位数＋胜率、剔除事件中止场（三态判）。
+## 继承 T689 VP_TEST_MODE 护栏；只测不改游戏本体与数值表。
+##
+## 模式（--mode）：
+##   d271（默认）：跑 T438 D271 基准队（--cap-on=0|1 控制 XTianqiGear.ARTIFACT_CAP，可配合 --artifact=none|cap|crown_cap|hh_cap）
+##   slot：同阵容只换神器栏（栏位 17）这一格逐件对照：无神器／成长神器（0 层与满阶）／4 骑士遗物／5 七印神器；
+##         分别验伤害线（物理输出位）、有效生命（坦克位）、零层无阶加成断言、狂妄／无我实打扬名权重（3 种子逐种子输出）。
+
+var bench_mode := "d271"
+var cap_on_flag := 1
+var slot_floor := 31
+var slot_line := "war"
+var slot_tpl := "C"
+
+
+func _ready() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--mode="):
+			bench_mode = a.substr(7)
+		elif a.begins_with("--cap-on="):
+			cap_on_flag = int(a.substr(9))
+		elif a.begins_with("--slot-floor="):
+			slot_floor = int(a.substr(13))
+		elif a.begins_with("--slot-line="):
+			slot_line = a.substr(12)
+		elif a.begins_with("--slot-tpl="):
+			slot_tpl = a.substr(11)
+	XTianqiGear.ARTIFACT_CAP = (cap_on_flag != 0)
+	print("T678_BENCH|mode=%s|cap_on=%d" % [bench_mode, cap_on_flag])
+	if bench_mode == "slot":
+		if not preload("res://tests/virtual_player/vp_test_mode_guard.gd").ensure_off(self, "t678_growth_artifact_bench"):
+			return
+		_parse_cli_subset()
+		_run_slot_suite.call_deferred()
+		return
+	super._ready()
+
+
+func _parse_cli_subset() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--seeds="):
+			seeds = []
+			for s in a.substr(8).split(",", false):
+				seeds.append(int(s))
+		elif a.begins_with("--max-turns="):
+			max_turns = int(a.substr(12))
+		elif a.begins_with("--out="):
+			out_path = a.substr(6)
+		elif a.begins_with("--base-seed="):
+			base_seed = int(a.substr(12))
+
+
+static func _make_slot_item(key: String) -> Dictionary:
+	match key:
+		"none":
+			return {}
+		"heartsteel_0":
+			var it := XGear.template("armor", XHeartsteel.ARMOR).duplicate(true)
+			it["instanceId"] = "t678_hs0"
+			it[XHeartsteel.STACKS] = 0
+			return it
+		"heartsteel_10":
+			var it := XGear.template("armor", XHeartsteel.ARMOR).duplicate(true)
+			it["instanceId"] = "t678_hs10"
+			it[XHeartsteel.STACKS] = XHeartsteel.stage_need(10)
+			return it
+		"leviathan_0":
+			var it := XGear.template("armor", XHeartsteel.LEVIATHAN).duplicate(true)
+			it["instanceId"] = "t678_lv0"
+			it[XHeartsteel.STACKS] = 0
+			return it
+		"leviathan_10":
+			var it := XGear.template("armor", XHeartsteel.LEVIATHAN).duplicate(true)
+			it["instanceId"] = "t678_lv10"
+			it[XHeartsteel.STACKS] = XHeartsteel.stage_need(10)
+			return it
+		"hubris_0":
+			var it := XGear.template("armor", XHubris.ARMOR).duplicate(true)
+			it["instanceId"] = "t678_hb0"
+			it[XHubris.FAME] = 0
+			return it
+		"hubris_10":
+			var it := XGear.template("armor", XHubris.ARMOR).duplicate(true)
+			it["instanceId"] = "t678_hb10"
+			it[XHubris.FAME] = XHeartsteel.stage_need(10)
+			return it
+		"ataraxia_0":
+			var it := XGear.template("armor", XHubris.ATARAXIA).duplicate(true)
+			it["instanceId"] = "t678_ax0"
+			it[XHubris.FAME] = 0
+			return it
+		"ataraxia_10":
+			var it := XGear.template("armor", XHubris.ATARAXIA).duplicate(true)
+			it["instanceId"] = "t678_ax10"
+			it[XHubris.FAME] = XHeartsteel.stage_need(10)
+			return it
+		"crown_0":
+			var it := XGear.template("armor", XDemonCrown.ARMOR).duplicate(true)
+			it["instanceId"] = "t678_cr0"
+			it[XDemonCrown.BONUS] = 0.0
+			XDemonCrown.describe(it)
+			return it
+		"crown_30":
+			var it := XGear.template("armor", XDemonCrown.ARMOR).duplicate(true)
+			it["instanceId"] = "t678_cr30"
+			it[XDemonCrown.BONUS] = 30.0
+			XDemonCrown.describe(it)
+			return it
+	if key.begins_with("relic_"):
+		var ln := key.substr(6)
+		var it := XTianqiRewards.make_item("relic", ln, 0, false)
+		if not it.is_empty():
+			it["instanceId"] = "t678_" + key
+		return it
+	if key.begins_with("qiyin_"):
+		var qk := key.substr(6)
+		var it := XTianqiQiyinEquip.make_artifact(qk)
+		if not it.is_empty():
+			it["instanceId"] = "t678_" + key
+		return it
+	return {}
+
+
+static func _set_actor_slot17(a: XActor, item: Dictionary) -> void:
+	var slot := a.equip_slots().find(XTianqiGear.ARTIFACT)
+	if slot < 0:
+		return
+	a.equips[slot] = null if item.is_empty() else item
+	a.refresh_passive()
+	a.param_mark_dirty()
+	a.param_refresh()
+
+
+func _pick_phys_team(tpl: String) -> Dictionary:
+	# 从 D271 合法阵容池里挑一支有物理输出位和坦克位的队伍，固定做同格对照
+	teams_n = 8
+	var list := _pick_template_teams(tpl)
+	var diff := template_diff(tpl)
+	var lv := floor_level_cap(slot_floor)
+	for ti in list.size():
+		var tinfo: Dictionary = list[ti]
+		var b := _build_state(tpl, diff, tinfo, slot_floor, lv, slot_line, base_seed + 100 + ti)
+		var s: XState = b.state
+		var dps_idx := -1
+		var tank_idx := -1
+		for i in range(4):
+			var a := s.actor(int(tinfo.field[i]))
+			if str(tinfo.roles[i]) == "输出" and dps_idx < 0 and a.param(2) >= a.param(4):
+				dps_idx = i
+			if str(tinfo.roles[i]) == "坦克" and tank_idx < 0:
+				tank_idx = i
+		if dps_idx >= 0 and tank_idx >= 0:
+			return {"team": tinfo, "dps_idx": dps_idx, "tank_idx": tank_idx}
+	var fallback: Dictionary = list[0]
+	return {"team": fallback, "dps_idx": 0, "tank_idx": 2}
+
+
+func _prepare_troop(s: XState, f: int, ln: String) -> int:
+	if f <= 33:
+		return int(GUARDIAN[f]) if GUARDIAN.has(f) else int(XGuardianRework.TROOPS[f])
+	elif f == 34:
+		XTianqiSummit.prepare_hongjun(s)
+		return int(XTianqiSummit.data().hongjun.troop)
+	elif f == 35:
+		if not XTianqiHorsemen.prepare(ln, s, "shadow"):
+			return 0
+		return int(XTianqiLine.data(ln).shell_troop)
+	if not XTianqiHorsemen.prepare(ln, s, "body"):
+		return 0
+	return int(XTianqiLine.data(ln).shell_troop)
+
+
+func _fight_with_hubris_stats(s: XState, f: int, ln: String, sd: int, watch_actor_id: int) -> Dictionary:
+	XState._become_current(s)
+	seed(sd + 55555)
+	var troop_id := _prepare_troop(s, f, ln)
+	if troop_id <= 0:
+		return {"seed": sd, "won": false, "lost": true, "timeout": false, "aborted": true, "turns": 0}
+	var logic := VPLogic.new()
+	logic.setup(troop_id, s, XBattleRandom.create(str(s.random_master)))
+	logic.auto = true
+	var run_events := f <= 34
+	if run_events:
+		_drain(logic, logic.troop_events())
+	var enemy_hp0 := 0.0
+	for e in logic.enemies:
+		if e.is_alive():
+			enemy_hp0 += float(e.mhp)
+	var party_hp0 := 0.0
+	for a in logic.actors:
+		party_hp0 += float(a.mhp)
+
+	# 零层校验：开战前（未触发扬名、未攒出第一阶）记录目标角色有效阶与面板
+	var watch_a: XActor = s.actor(watch_actor_id)
+	var pre_mhp := float(watch_a.mhp) if watch_a != null else 0.0
+	var pre_atk := float(watch_a.atk) if watch_a != null else 0.0
+	var pre_art := XHeartsteel.gear(watch_a)
+	var pre_hub := XHubris.gear(watch_a)
+	var pre_eff_stage := XHeartsteel.eff_stage(pre_art) if not pre_art.is_empty() else (XTianqiGear.hubris_stage(XHeartsteel.stage_of(XHubris.growth(pre_hub))) if not pre_hub.is_empty() else 0)
+
+	var buffed_dmg := 0.0
+	var unbuffed_dmg := 0.0
+	var buffed_acts := 0
+	var unbuffed_acts := 0
+	var buffed_turns := 0
+	var total_turns := 0
+
+	var done := 0
+	for _r in max_turns:
+		if logic.is_over():
+			break
+		logic.start_turn()
+		logic.take_turn_start_logs()
+		total_turns += 1
+		var turn_had_buff := false
+		var count := 0
+		var turn_first := true
+		while count < 120:
+			var u := logic.next_subject()
+			if run_events:
+				_drain(logic, logic.troop_events(u if turn_first else null))
+				turn_first = false
+				if logic.is_over():
+					break
+			if u == null:
+				break
+			count += 1
+			var is_watch := u is XActor and int(u.actor_id) == watch_actor_id
+			var was_buffed := is_watch and XHubris.active_bonus(u) > 0.0
+			if was_buffed:
+				turn_had_buff = true
+			var ehp_before := 0.0
+			if is_watch:
+				for en in logic.enemies:
+					ehp_before += maxf(0.0, float(en.hp))
+			var cmd := [null, null] if run_events and logic.take_cleared(u) else logic.decide(u)
+			logic.act(u, cmd[0], cmd[1])
+			if is_watch:
+				var ehp_after := 0.0
+				for en in logic.enemies:
+					ehp_after += maxf(0.0, float(en.hp))
+				var dealt := maxf(0.0, ehp_before - ehp_after)
+				if was_buffed:
+					buffed_dmg += dealt
+					buffed_acts += 1
+				else:
+					unbuffed_dmg += dealt
+					unbuffed_acts += 1
+			if logic.is_over():
+				break
+		if turn_had_buff:
+			buffed_turns += 1
+		if not logic.is_over():
+			logic.end_turn()
+			if run_events:
+				_drain(logic, logic.troop_events(null, true))
+		done += 1
+		if logic.is_over():
+			break
+
+	var won := logic.is_won()
+	var lost := logic.is_lost()
+	var timeout := (not won) and (not lost)
+	var deaths := logic.actors.filter(func(a): return a.is_dead()).size()
+	var falls_total := 0
+	for v in logic.falls.values():
+		falls_total += int(v)
+	var enemy_hp_left := 0.0
+	for e in logic.enemies:
+		if e.is_alive():
+			enemy_hp_left += maxf(0.0, float(e.hp))
+	logic.end_battle(0 if won else 2)
+	return {
+		"seed": sd,
+		"won": won,
+		"lost": lost,
+		"timeout": timeout,
+		"aborted": logic.aborted,
+		"turns": done,
+		"deaths": deaths,
+		"falls_total": falls_total,
+		"enemy_hp0": roundi(enemy_hp0),
+		"enemy_hp_left_pct": snappedf(enemy_hp_left / maxf(1.0, enemy_hp0), 0.001),
+		"party_hp0": roundi(party_hp0),
+		"pre_mhp": roundi(pre_mhp),
+		"pre_atk": roundi(pre_atk),
+		"pre_eff_stage": pre_eff_stage,
+		"buffed_dmg": roundi(buffed_dmg),
+		"unbuffed_dmg": roundi(unbuffed_dmg),
+		"buffed_acts": buffed_acts,
+		"unbuffed_acts": unbuffed_acts,
+		"buffed_turns": buffed_turns,
+		"total_turns": total_turns,
+	}
+
+
+static func _median_turns(cases: Array) -> float:
+	var valid := cases.filter(func(c): return not bool(c.get("aborted", false)))
+	if valid.is_empty():
+		return -1.0
+	var arr := valid.map(func(c): return float(c.turns))
+	arr.sort()
+	var n := arr.size()
+	return arr[n / 2] if n % 2 == 1 else (arr[n / 2 - 1] + arr[n / 2]) / 2.0
+
+
+func _static_dps_probe(s: XState, dps: XActor, f: int, ln: String, item: Dictionary) -> Dictionary:
+	var troop_id := _prepare_troop(s, f, ln)
+	var lg := XBattleLogic.new()
+	lg.setup(troop_id, s)
+	var enemy: XEnemy = lg.enemies[0]
+	var sk := {"id": 99911, "name": "物理基准招", "hitType": 1,
+		"damage": {"type": 1, "elementId": 1, "formula": "a.atk * 4 - b.def * 2", "variance": 0, "critical": false}, "meta": {}}
+	var r_unbuf := XDamage.calculate(sk, dps, enemy, {"critical": false, "variance": false})
+	var dmg_unbuf := float(r_unbuf.value)
+	var di_unbuf: Dictionary = r_unbuf.breakdown.row.get("defIgnore", {})
+	var dmg_buf := dmg_unbuf
+	var atk_unbuf := float(dps.atk)
+	var atk_buf := atk_unbuf
+	if XHubris.is_gear(item):
+		lg.turn = 1
+		XHeartsteel.start_battle(lg)
+		XHubris.start_battle(lg)
+		XHubris._award(lg, dps, item, 0)  # 按当前已有层数触发扬名（0 层测 0 阶，10 阶测 10 阶）
+		atk_buf = float(dps.atk)
+		var r_buf := XDamage.calculate(sk, dps, enemy, {"critical": false, "variance": false})
+		dmg_buf = float(r_buf.value)
+		XHubris.end_battle(lg, 1)
+		XHeartsteel.end_battle(1)
+	lg.end_battle(1)
+	return {
+		"atk_unbuf": roundi(atk_unbuf),
+		"atk_buf": roundi(atk_buf),
+		"dmg_unbuf": roundi(dmg_unbuf),
+		"dmg_buf": roundi(dmg_buf),
+		"hubris_ign": snappedf(float(di_unbuf.get("hubris", 0.0)), 0.001),
+		"quota_p": snappedf(float(di_unbuf.get("quota_p", 0.0)), 0.001),
+		"cap": snappedf(float(di_unbuf.get("cap", 0.0)), 0.001),
+	}
+
+
+func _static_ehp_probe(s: XState, tank: XActor, f: int, ln: String) -> Dictionary:
+	var troop_id := _prepare_troop(s, f, ln)
+	var lg := XBattleLogic.new()
+	lg.setup(troop_id, s)
+	var enemy: XEnemy = lg.enemies[0]
+	var sk_p := {"id": 99912, "name": "敌方物攻招", "hitType": 1,
+		"damage": {"type": 1, "elementId": 1, "formula": "a.atk * 4 - b.def * 2", "variance": 0, "critical": false}, "meta": {}}
+	var sk_m := {"id": 99913, "name": "敌方魔攻招", "hitType": 2,
+		"damage": {"type": 1, "elementId": 2, "formula": "a.mat * 4 - b.mdf * 2", "variance": 0, "critical": false}, "meta": {}}
+	var rp := XDamage.calculate(sk_p, enemy, tank, {"critical": false, "variance": false})
+	var rm := XDamage.calculate(sk_m, enemy, tank, {"critical": false, "variance": false})
+	lg.end_battle(1)
+	var mhp := float(tank.mhp)
+	var dp := maxf(1.0, float(rp.value))
+	var dm := maxf(1.0, float(rm.value))
+	return {
+		"mhp": roundi(mhp),
+		"def": roundi(tank.def),
+		"mdf": roundi(tank.mdf),
+		"taken_p": roundi(dp),
+		"taken_m": roundi(dm),
+		"ehp_hits_p": snappedf(mhp / dp, 0.01),
+		"ehp_hits_m": snappedf(mhp / dm, 0.01),
+	}
+
+
+func _run_slot_suite() -> void:
+	XMessageBox.auto = true
+	XEnemy.force_roll = 100.0
+	artifact_mode = "none"
+	var tmp_crown := OS.get_cache_dir().path_join("t678_crown_%d_%d.json" % [OS.get_process_id(), Time.get_ticks_msec()])
+	var prev_crown_path := XDemonCrown.path_override
+	XDemonCrown.path_override = tmp_crown
+	var t0 := Time.get_ticks_msec()
+	clear_pick_cache()
+
+	var picked := _pick_phys_team(slot_tpl)
+	var tinfo: Dictionary = picked.team
+	var dps_idx := int(picked.dps_idx)
+	var tank_idx := int(picked.tank_idx)
+	var dps_id := int(tinfo.field[dps_idx])
+	var tank_id := int(tinfo.field[tank_idx])
+	var diff := template_diff(slot_tpl)
+	var lv := floor_level_cap(slot_floor)
+	print("T678_SLOT_TEAM tpl=%s floor=%d line=%s field=%s dps=%d(%s) tank=%d(%s)" % [
+		slot_tpl, slot_floor, slot_line, str(tinfo.names), dps_id, str(tinfo.names[dps_idx]), tank_id, str(tinfo.names[tank_idx])])
+
+	var dps_keys := [
+		"none",
+		"hubris_0", "hubris_10",
+		"ataraxia_0", "ataraxia_10",
+		"crown_0", "crown_30",
+		"relic_war", "relic_plague", "relic_famine", "relic_death",
+		"qiyin_bow_crown", "qiyin_great_sword", "qiyin_scales", "qiyin_grey_scythe", "qiyin_seven_seal_scroll",
+	]
+	var tank_keys := [
+		"none",
+		"heartsteel_0", "heartsteel_10",
+		"leviathan_0", "leviathan_10",
+		"crown_0", "crown_30",
+		"relic_war", "relic_plague", "relic_famine", "relic_death",
+		"qiyin_bow_crown", "qiyin_great_sword", "qiyin_scales", "qiyin_grey_scythe", "qiyin_seven_seal_scroll",
+	]
+
+	var dps_rows := {}
+	var base_dps_dmg := 1.0
+	var base_dps_atk := 1.0
+	for key in dps_keys:
+		var cases := []
+		var static_info := {}
+		for si in seeds.size():
+			var sd := int(seeds[si])
+			var bseed := base_seed + _tpl_offset(slot_tpl) + slot_floor * 1000 + sd
+			_reset_crown_file(tmp_crown)
+			var built := _build_state(slot_tpl, diff, tinfo, slot_floor, lv, slot_line, bseed)
+			var s: XState = built.state
+			var dps_a: XActor = s.actor(dps_id)
+			var item := _make_slot_item(str(key))
+			_set_actor_slot17(dps_a, item)
+			if si == 0:
+				static_info = _static_dps_probe(s, dps_a, slot_floor, slot_line, item)
+				if key == "none":
+					base_dps_dmg = maxf(1.0, float(static_info.dmg_unbuf))
+					base_dps_atk = maxf(1.0, float(static_info.atk_unbuf))
+				# 静态探测完重置同种子干净现场打整场
+				_reset_crown_file(tmp_crown)
+				built = _build_state(slot_tpl, diff, tinfo, slot_floor, lv, slot_line, bseed)
+				s = built.state
+				dps_a = s.actor(dps_id)
+				item = _make_slot_item(str(key))
+				_set_actor_slot17(dps_a, item)
+			var rec := _fight_with_hubris_stats(s, slot_floor, slot_line, bseed, dps_id)
+			rec["seed"] = sd
+			cases.append(rec)
+		var valid := cases.filter(func(c): return not bool(c.aborted))
+		var wins := valid.filter(func(c): return bool(c.won)).size()
+		var med_t := _median_turns(cases)
+		var b_dmg := 0.0
+		var u_dmg := 0.0
+		var b_turns := 0
+		var t_turns := 0
+		for c in valid:
+			b_dmg += float(c.buffed_dmg)
+			u_dmg += float(c.unbuffed_dmg)
+			b_turns += int(c.buffed_turns)
+			t_turns += int(c.total_turns)
+		var unbuf_gain := float(static_info.dmg_unbuf) / base_dps_dmg - 1.0
+		var buf_gain := float(static_info.dmg_buf) / base_dps_dmg - 1.0
+		var boost_ratio := float(static_info.dmg_buf) / maxf(1.0, float(static_info.dmg_unbuf))
+		var base_b_dmg := b_dmg / maxf(1.0, boost_ratio)
+		var weight_base := base_b_dmg / maxf(1.0, base_b_dmg + u_dmg) if (base_b_dmg + u_dmg) > 0.0 else 0.0
+		var weight_raw := b_dmg / maxf(1.0, b_dmg + u_dmg) if (b_dmg + u_dmg) > 0.0 else 0.0
+		var turn_ratio := float(b_turns) / maxf(1.0, float(t_turns))
+		var full_battle_gain := weight_base * buf_gain + (1.0 - weight_base) * unbuf_gain
+		dps_rows[key] = {
+			"static": static_info,
+			"unbuf_gain_pct": snappedf(unbuf_gain * 100.0, 0.1),
+			"buf_gain_pct": snappedf(buf_gain * 100.0, 0.1),
+			"weight_base_pct": snappedf(weight_base * 100.0, 0.1),
+			"weight_raw_pct": snappedf(weight_raw * 100.0, 0.1),
+			"turn_ratio_pct": snappedf(turn_ratio * 100.0, 0.1),
+			"weighted_gain_pct": snappedf(full_battle_gain * 100.0, 0.1),
+			"wins": wins,
+			"n": valid.size(),
+			"win_rate": snappedf(float(wins) / maxf(1.0, float(valid.size())), 0.001),
+			"median_turns": med_t,
+			"cases": cases,
+		}
+		print("T678_DPS key=%s atk=%d/%d dmg=%d/%d(unbuf=%+.1f%%,buf=%+.1f%%) w_base=%.1f%%(turn=%.1f%%) w_gain=%+.1f%% win=%d/%d med_t=%.1f" % [
+			key, int(static_info.atk_unbuf), int(static_info.atk_buf), int(static_info.dmg_unbuf), int(static_info.dmg_buf),
+			unbuf_gain * 100.0, buf_gain * 100.0, weight_base * 100.0, turn_ratio * 100.0, full_battle_gain * 100.0,
+			wins, valid.size(), med_t])
+
+	var tank_rows := {}
+	var base_mhp := 1.0
+	var base_ehp_p := 1.0
+	var base_ehp_m := 1.0
+	for key in tank_keys:
+		var cases := []
+		var static_info := {}
+		for si in seeds.size():
+			var sd := int(seeds[si])
+			var bseed := base_seed + _tpl_offset(slot_tpl) + slot_floor * 1000 + sd
+			_reset_crown_file(tmp_crown)
+			var built := _build_state(slot_tpl, diff, tinfo, slot_floor, lv, slot_line, bseed)
+			var s: XState = built.state
+			var tank_a: XActor = s.actor(tank_id)
+			var item := _make_slot_item(str(key))
+			_set_actor_slot17(tank_a, item)
+			if si == 0:
+				static_info = _static_ehp_probe(s, tank_a, slot_floor, slot_line)
+				if key == "none":
+					base_mhp = maxf(1.0, float(static_info.mhp))
+					base_ehp_p = maxf(0.01, float(static_info.ehp_hits_p))
+					base_ehp_m = maxf(0.01, float(static_info.ehp_hits_m))
+				_reset_crown_file(tmp_crown)
+				built = _build_state(slot_tpl, diff, tinfo, slot_floor, lv, slot_line, bseed)
+				s = built.state
+				tank_a = s.actor(tank_id)
+				item = _make_slot_item(str(key))
+				_set_actor_slot17(tank_a, item)
+			var rec := _fight_with_hubris_stats(s, slot_floor, slot_line, bseed, tank_id)
+			rec["seed"] = sd
+			cases.append(rec)
+		var valid := cases.filter(func(c): return not bool(c.aborted))
+		var wins := valid.filter(func(c): return bool(c.won)).size()
+		var med_t := _median_turns(cases)
+		var mhp_gain := (float(static_info.mhp) / base_mhp - 1.0) * 100.0
+		var ehp_p_gain := (float(static_info.ehp_hits_p) / base_ehp_p - 1.0) * 100.0
+		var ehp_m_gain := (float(static_info.ehp_hits_m) / base_ehp_m - 1.0) * 100.0
+		tank_rows[key] = {
+			"static": static_info,
+			"mhp_gain_pct": snappedf(mhp_gain, 0.1),
+			"ehp_p_gain_pct": snappedf(ehp_p_gain, 0.1),
+			"ehp_m_gain_pct": snappedf(ehp_m_gain, 0.1),
+			"wins": wins,
+			"n": valid.size(),
+			"win_rate": snappedf(float(wins) / maxf(1.0, float(valid.size())), 0.001),
+			"median_turns": med_t,
+			"cases": cases,
+		}
+		print("T678_EHP key=%s mhp=%d(%+.1f%%) ehp_p=%.2f(%+.1f%%) ehp_m=%.2f(%+.1f%%) win=%d/%d med_t=%.1f" % [
+			key, int(static_info.mhp), mhp_gain, float(static_info.ehp_hits_p), ehp_p_gain,
+			float(static_info.ehp_hits_m), ehp_m_gain, wins, valid.size(), med_t])
+
+	# 零层无阶加成断言汇总
+	var zero_checks := {
+		"hubris_0_unbuf_atk_eq_none": int(dps_rows["hubris_0"].static.atk_unbuf) == int(base_dps_atk),
+		"hubris_0_pre_stage_zero": int(dps_rows["hubris_0"].cases[0].pre_eff_stage) == 0,
+		"ataraxia_0_unbuf_atk_eq_none": int(dps_rows["ataraxia_0"].static.atk_unbuf) == int(base_dps_atk),
+		"ataraxia_0_pre_stage_zero": int(dps_rows["ataraxia_0"].cases[0].pre_eff_stage) == 0,
+		"crown_0_atk_eq_none": int(dps_rows["crown_0"].static.atk_unbuf) == int(base_dps_atk),
+		"heartsteel_0_mhp_eq_none": int(tank_rows["heartsteel_0"].static.mhp) == int(base_mhp),
+		"heartsteel_0_pre_stage_zero": int(tank_rows["heartsteel_0"].cases[0].pre_eff_stage) == 0,
+		"leviathan_0_mhp_110pct_only": absf(float(tank_rows["leviathan_0"].mhp_gain_pct) - 10.0) <= 0.2,
+		"leviathan_0_pre_stage_zero": int(tank_rows["leviathan_0"].cases[0].pre_eff_stage) == 0,
+		"heartsteel_10_mhp_150pct": absf(float(tank_rows["heartsteel_10"].mhp_gain_pct) - 50.0) <= 0.2,
+		"leviathan_10_mhp_160pct": absf(float(tank_rows["leviathan_10"].mhp_gain_pct) - 60.0) <= 0.2,
+		"crown_0_mhp_eq_none": int(tank_rows["crown_0"].static.mhp) == int(base_mhp),
+	}
+	print("T678_ZERO_CHECKS=" + JSON.stringify(zero_checks))
+
+	XEnemy.force_roll = -1.0
+	_cleanup_crown(tmp_crown, prev_crown_path)
+	var out := {
+		"task": "T678",
+		"mode": "slot",
+		"cap_on": cap_on_flag,
+		"tpl": slot_tpl,
+		"floor": slot_floor,
+		"line": slot_line,
+		"seeds": seeds,
+		"team": tinfo,
+		"dps_id": dps_id,
+		"tank_id": tank_id,
+		"zero_checks": zero_checks,
+		"dps_rows": dps_rows,
+		"tank_rows": tank_rows,
+		"seconds": (Time.get_ticks_msec() - t0) / 1000.0,
+	}
+	if out_path != "":
+		var dir := out_path.get_base_dir()
+		if dir != "":
+			DirAccess.make_dir_recursive_absolute(dir)
+		var fh := FileAccess.open(out_path, FileAccess.WRITE)
+		if fh != null:
+			fh.store_string(JSON.stringify(out, "  "))
+			fh.close()
+	print("T678_SLOT_DONE seconds=%.2f" % float(out.seconds))
+	get_tree().quit.call_deferred(0)
