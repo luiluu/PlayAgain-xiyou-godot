@@ -515,7 +515,9 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 				flat *= XTianqiNoX6.flat_unit(a, b)  # 去全队 ×6：HP 伤害、吸取的固定减伤在确认阶段之后扣，跟着缩 1/6 才和原来等价（O-470）；MP 照旧 ×6、不缩
 			var independent: float = 1.0 if absorb else _independent(a, item, oe, frame)
 			var suit_mult: float = 1.0 if absorb or not hp_type else XTianqiSuits.attack_mult(a, b, oe)  # T529：攻类套装模板单独乘、同区相加、混穿逐招（西游档／开关关恒 1）
-			var gross: float = 0.0 if resistance == 0.0 else maxf(0.0, before_fixed) * independent * suit_mult * guard * tianqi
+			var rw_mult: float = 1.0 if absorb or not hp_type else XTianqiRunewords.attack_mult(a, b, item)  # T675（2K，九.6 甲）：符文之语对口招单独乘（西游档／开关关恒 1）
+			var rw_guard: float = 1.0 if absorb or not hp_type else XTianqiRunewords.guard_mult(b, options)  # T675（2K，核查 P3-1）：符文之语掩护（防御／替队友挡）承伤降低（西游档／开关关恒 1）
+			var gross: float = 0.0 if resistance == 0.0 else maxf(0.0, before_fixed) * independent * suit_mult * rw_mult * rw_guard * guard * tianqi
 			# 固定减伤（harmRe、种族减免）在 Confirm 之后、React 之前扣（apply_fixed_mitigation），这里只算扣之前的；吸收时照原版先扣
 			var value: float = -maxf(0.0, before_fixed - flat) * guard * (XTianqiNoX6.heal_scale(b) if hp_type else 1.0) if absorb else gross  # 天启篇：敌人被元素吸收的 HP 回血跟血量同缩（MP 不缩）
 			cands.append({"gross": value, "flat": flat, "resistance": resistance})
@@ -524,9 +526,11 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 				"critical": crit, "independent": independent, "guard": guard, "fixedMitigation": flat, "beforeFixed": gross, "value": value}
 			if XTianqi.active(XState.current):
 				row["suit"] = suit_mult  # T530 R2（核查 P2-4）：套装模板乘区只在天启篇明细里出（西游档明细键不变）
+				row["runeword"] = rw_mult  # T675（2K）：符文之语独立乘区只在天启篇明细里出（西游档明细键不变）
+				row["runewordGuard"] = rw_guard  # T675（核查 P3-3）：符文之语掩护承伤乘区只在天启篇明细里出
 			if XTianqiLedger.detail_on():  # 伤害加成总账：五池明细（只加明细，天启篇档才有）
 				var em := float(frame.elementMultiplier.get(str(oe), 1.0))
-				row.merge(XTianqiLedger.pools(frame, oe, bonus / em if em != 0.0 else 0.0, normal_mult, crit, tianqi, race.multiplier, independent, suit_mult))
+				row.merge(XTianqiLedger.pools(frame, oe, bonus / em if em != 0.0 else 0.0, normal_mult, crit, tianqi, race.multiplier, independent, suit_mult, rw_mult, rw_guard))
 				if bool(def_info.get("active", false)):
 					row["defIgnore"] = def_info
 				if XTianqiBase.on():  # 期四「天启注视」单列一行：只记 K 本身（已含在 tier 那一格的 damage_mult 里，不再乘）
@@ -639,6 +643,8 @@ static func _healing(item: Dictionary, a: XBattler, b: XBattler, options: Dictio
 	if value < 0.0 and a is XActor and not XGuyu.skip_heal_rate(item, a):  # 谷雨 applyPassiveHealRate 包装：泽苍生已算过
 		for bonus in a.passive_values("passiveHEUP"):
 			value *= 1.0 + float(bonus) * 0.01
+	if value < 0.0 and a is XActor:
+		value *= XTianqiRunewords.heal_mult(a, item)  # T675（2K）：符文之语治疗量数段单独乘（西游档／开关关恒 1）
 	if options.get("variance", true) and not options.get("preview", false):
 		value = apply_variance(value, int(item.damage.variance), options.get("random"))
 	return {"value": XPower.js_round(minf(0.0, value)), "settled": value, "critical": false, "breakdown": {"base": base, "elementMultiplier": mult}}  # Math.round

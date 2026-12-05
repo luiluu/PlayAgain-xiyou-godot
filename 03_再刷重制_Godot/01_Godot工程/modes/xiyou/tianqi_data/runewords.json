@@ -1,0 +1,735 @@
+{
+  "_note": "天启篇符文之语核心表（T013 2K / T675；养成方案 v0.3 第三节第 2 条＋预算稿 v0.16 九.6 甲＋D290）。全表整数（附则 E）。36 条分三档（3/5/6 颗，6/16/26 层起），每条＝数段（九.6 甲对口招单独乘，起点 ×1.15）＋招牌代号（招牌战斗逻辑留 T680 2L～2O）。其余 192 条原版配方只留外观不带特效。符石 280～305 仅作配方材料，去固定属性。",
+  "version": 1,
+  "source": "养成方案 v0.3 第三节第 2 条；预算稿 v0.16 六.3／六.5／九.6 甲；D290",
+  "max_active_per_actor": 1,
+  "stone_item_range": [
+    280,
+    305
+  ],
+  "armor_etypes": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ],
+  "tiers": {
+    "1": {
+      "stones": 3,
+      "unlock_floor": 6
+    },
+    "2": {
+      "stones": 5,
+      "unlock_floor": 16
+    },
+    "3": {
+      "stones": 6,
+      "unlock_floor": 26
+    }
+  },
+  "stat_kinds": {
+    "single": {
+      "name": "单体技能",
+      "mode": "damage",
+      "standalone": true
+    },
+    "aoe": {
+      "name": "全体技能",
+      "mode": "damage",
+      "standalone": true
+    },
+    "normal": {
+      "name": "常规／爆发技能",
+      "mode": "damage",
+      "standalone": true
+    },
+    "ult": {
+      "name": "大招",
+      "mode": "damage",
+      "standalone": true
+    },
+    "basic": {
+      "name": "普攻",
+      "mode": "damage",
+      "standalone": true
+    },
+    "followup": {
+      "name": "追加段",
+      "mode": "damage",
+      "standalone": true
+    },
+    "dot": {
+      "name": "持续伤害",
+      "mode": "damage",
+      "standalone": true
+    },
+    "debuff": {
+      "name": "减益命中",
+      "mode": "debuff",
+      "standalone": false
+    },
+    "heal": {
+      "name": "治疗量",
+      "mode": "heal",
+      "standalone": true
+    },
+    "shield": {
+      "name": "护盾量",
+      "mode": "shield",
+      "standalone": true
+    },
+    "guard": {
+      "name": "掩护时承伤",
+      "mode": "guard",
+      "standalone": true
+    },
+    "none": {
+      "name": "无",
+      "mode": "none",
+      "standalone": false
+    }
+  },
+  "recipes": [
+    {
+      "id": 44,
+      "name": "曜日",
+      "tier": 1,
+      "slot": "weapon",
+      "materials": [
+        300,
+        300,
+        300
+      ],
+      "stat_kind": "basic",
+      "pct": 10,
+      "signature": "sunrise",
+      "signature_name": "日出",
+      "team_unique": false
+    },
+    {
+      "id": 3,
+      "name": "致密",
+      "tier": 1,
+      "slot": "weapon",
+      "materials": [
+        282,
+        280,
+        283
+      ],
+      "stat_kind": "single",
+      "pct": 6,
+      "signature": "bite",
+      "signature_name": "咬住",
+      "team_unique": false
+    },
+    {
+      "id": 17,
+      "name": "鹰眼",
+      "tier": 1,
+      "slot": "weapon",
+      "materials": [
+        296,
+        297,
+        283
+      ],
+      "stat_kind": "followup",
+      "pct": 10,
+      "signature": "true_sight",
+      "signature_name": "不脱靶",
+      "team_unique": false
+    },
+    {
+      "id": 16,
+      "name": "束缚",
+      "tier": 1,
+      "slot": "weapon",
+      "materials": [
+        287,
+        287,
+        281
+      ],
+      "stat_kind": "debuff",
+      "pct": 6,
+      "signature": "bind_foot",
+      "signature_name": "缚足",
+      "team_unique": false
+    },
+    {
+      "id": 33,
+      "name": "泥泞",
+      "tier": 1,
+      "slot": "weapon",
+      "materials": [
+        284,
+        287,
+        295
+      ],
+      "stat_kind": "aoe",
+      "pct": 5,
+      "signature": "mire",
+      "signature_name": "陷泥",
+      "team_unique": false
+    },
+    {
+      "id": 13,
+      "name": "入殓师",
+      "tier": 1,
+      "slot": "weapon",
+      "materials": [
+        283,
+        286,
+        288
+      ],
+      "stat_kind": "dot",
+      "pct": 10,
+      "signature": "burial",
+      "signature_name": "下葬",
+      "team_unique": false
+    },
+    {
+      "id": 21,
+      "name": "铜墙铁壁",
+      "tier": 1,
+      "slot": "armor",
+      "materials": [
+        288,
+        288,
+        280
+      ],
+      "stat_kind": "guard",
+      "pct": 6,
+      "signature": "first_hit",
+      "signature_name": "第一下",
+      "team_unique": false
+    },
+    {
+      "id": 27,
+      "name": "强能",
+      "tier": 1,
+      "slot": "armor",
+      "materials": [
+        280,
+        281,
+        280
+      ],
+      "stat_kind": "ult",
+      "pct": 6,
+      "signature": "full_tp",
+      "signature_name": "满仓",
+      "team_unique": false
+    },
+    {
+      "id": 151,
+      "name": "喜悦之舞",
+      "tier": 1,
+      "slot": "armor",
+      "materials": [
+        312,
+        312,
+        313
+      ],
+      "stat_kind": "heal",
+      "pct": 6,
+      "signature": "dance_mp",
+      "signature_name": "借舞回气",
+      "team_unique": false
+    },
+    {
+      "id": 79,
+      "name": "警觉",
+      "tier": 1,
+      "slot": "armor",
+      "materials": [
+        295,
+        287,
+        285
+      ],
+      "stat_kind": "none",
+      "pct": 0,
+      "signature": "no_ambush",
+      "signature_name": "不被偷袭",
+      "team_unique": true
+    },
+    {
+      "id": 81,
+      "name": "镇定",
+      "tier": 1,
+      "slot": "armor",
+      "materials": [
+        288,
+        287,
+        292
+      ],
+      "stat_kind": "none",
+      "pct": 0,
+      "signature": "calm_mind",
+      "signature_name": "心如止水",
+      "team_unique": false
+    },
+    {
+      "id": 78,
+      "name": "怒击",
+      "tier": 1,
+      "slot": "armor",
+      "materials": [
+        289,
+        283,
+        290
+      ],
+      "stat_kind": "basic",
+      "pct": 10,
+      "signature": "counter",
+      "signature_name": "还手",
+      "team_unique": false
+    },
+    {
+      "id": 83,
+      "name": "十字军",
+      "tier": 2,
+      "slot": "weapon",
+      "materials": [
+        289,
+        293,
+        299,
+        297,
+        304
+      ],
+      "stat_kind": "normal",
+      "pct": 10,
+      "signature": "oath",
+      "signature_name": "起誓",
+      "team_unique": false
+    },
+    {
+      "id": 65,
+      "name": "破碎",
+      "tier": 2,
+      "slot": "weapon",
+      "materials": [
+        304,
+        304,
+        297,
+        299,
+        289
+      ],
+      "stat_kind": "single",
+      "pct": 10,
+      "signature": "sunder",
+      "signature_name": "碎甲",
+      "team_unique": false
+    },
+    {
+      "id": 54,
+      "name": "致残之毒",
+      "tier": 2,
+      "slot": "weapon",
+      "materials": [
+        292,
+        293,
+        295,
+        285,
+        289
+      ],
+      "stat_kind": "dot",
+      "pct": 15,
+      "signature": "cripple",
+      "signature_name": "致残",
+      "team_unique": false
+    },
+    {
+      "id": 125,
+      "name": "修罗斩",
+      "tier": 2,
+      "slot": "weapon",
+      "materials": [
+        299,
+        304,
+        314,
+        299,
+        304
+      ],
+      "stat_kind": "single",
+      "pct": 10,
+      "signature": "siphon",
+      "signature_name": "夺力",
+      "team_unique": false
+    },
+    {
+      "id": 134,
+      "name": "洞悉破绽",
+      "tier": 2,
+      "slot": "weapon",
+      "materials": [
+        294,
+        308,
+        297,
+        308,
+        312
+      ],
+      "stat_kind": "debuff",
+      "pct": 10,
+      "signature": "expose",
+      "signature_name": "破绽",
+      "team_unique": true
+    },
+    {
+      "id": 11,
+      "name": "扉页",
+      "tier": 2,
+      "slot": "weapon",
+      "materials": [
+        281,
+        287,
+        291,
+        281,
+        281
+      ],
+      "stat_kind": "aoe",
+      "pct": 8,
+      "signature": "open_card",
+      "signature_name": "翻开",
+      "team_unique": true
+    },
+    {
+      "id": 128,
+      "name": "天使庇护",
+      "tier": 2,
+      "slot": "weapon",
+      "materials": [
+        294,
+        292,
+        311,
+        308,
+        294
+      ],
+      "stat_kind": "heal",
+      "pct": 10,
+      "signature": "aegis",
+      "signature_name": "庇护",
+      "team_unique": false
+    },
+    {
+      "id": 32,
+      "name": "守护之魂",
+      "tier": 2,
+      "slot": "weapon",
+      "materials": [
+        298,
+        288,
+        281,
+        293,
+        290
+      ],
+      "stat_kind": "guard",
+      "pct": 10,
+      "signature": "guard_soul",
+      "signature_name": "守魂",
+      "team_unique": true
+    },
+    {
+      "id": 73,
+      "name": "坚不可摧",
+      "tier": 2,
+      "slot": "armor",
+      "materials": [
+        298,
+        293,
+        288,
+        288,
+        293
+      ],
+      "stat_kind": "shield",
+      "pct": 10,
+      "signature": "shield_hold",
+      "signature_name": "盾碎不倒",
+      "team_unique": false
+    },
+    {
+      "id": 26,
+      "name": "石心",
+      "tier": 2,
+      "slot": "armor",
+      "materials": [
+        286,
+        288,
+        286,
+        288,
+        280
+      ],
+      "stat_kind": "none",
+      "pct": 0,
+      "signature": "stone_heart",
+      "signature_name": "石化之心",
+      "team_unique": false
+    },
+    {
+      "id": 160,
+      "name": "无色无相",
+      "tier": 2,
+      "slot": "armor",
+      "materials": [
+        302,
+        302,
+        302,
+        314,
+        302
+      ],
+      "stat_kind": "none",
+      "pct": 0,
+      "signature": "formless",
+      "signature_name": "无相",
+      "team_unique": false
+    },
+    {
+      "id": 162,
+      "name": "捆仙绳",
+      "tier": 2,
+      "slot": "armor",
+      "materials": [
+        304,
+        291,
+        294,
+        298,
+        304
+      ],
+      "stat_kind": "debuff",
+      "pct": 10,
+      "signature": "grant_rope",
+      "signature_name": "给技能",
+      "team_unique": false
+    },
+    {
+      "id": 15,
+      "name": "破晓",
+      "tier": 3,
+      "slot": "weapon",
+      "materials": [
+        300,
+        282,
+        283,
+        280,
+        287,
+        290
+      ],
+      "stat_kind": "basic",
+      "pct": 20,
+      "signature": "draw_sword",
+      "signature_name": "拔剑",
+      "team_unique": false
+    },
+    {
+      "id": 119,
+      "name": "冻血",
+      "tier": 3,
+      "slot": "weapon",
+      "materials": [
+        304,
+        301,
+        308,
+        299,
+        297,
+        304
+      ],
+      "stat_kind": "single",
+      "pct": 15,
+      "signature": "frost_blood",
+      "signature_name": "冻血",
+      "team_unique": false
+    },
+    {
+      "id": 100,
+      "name": "卓越",
+      "tier": 3,
+      "slot": "weapon",
+      "materials": [
+        280,
+        280,
+        283,
+        290,
+        291,
+        287
+      ],
+      "stat_kind": "ult",
+      "pct": 15,
+      "signature": "afterglow",
+      "signature_name": "余威",
+      "team_unique": false
+    },
+    {
+      "id": 62,
+      "name": "施咒者",
+      "tier": 3,
+      "slot": "weapon",
+      "materials": [
+        294,
+        295,
+        300,
+        302,
+        302,
+        304
+      ],
+      "stat_kind": "debuff",
+      "pct": 15,
+      "signature": "opening_hex",
+      "signature_name": "开局诅咒",
+      "team_unique": true
+    },
+    {
+      "id": 140,
+      "name": "战争呐喊",
+      "tier": 3,
+      "slot": "weapon",
+      "materials": [
+        306,
+        311,
+        305,
+        305,
+        314,
+        313
+      ],
+      "stat_kind": "aoe",
+      "pct": 12,
+      "signature": "warcry",
+      "signature_name": "呐喊",
+      "team_unique": true
+    },
+    {
+      "id": 163,
+      "name": "祭礼",
+      "tier": 3,
+      "slot": "weapon",
+      "materials": [
+        312,
+        302,
+        300,
+        294,
+        313,
+        312
+      ],
+      "stat_kind": "normal",
+      "pct": 15,
+      "signature": "ritual",
+      "signature_name": "祭礼",
+      "team_unique": false
+    },
+    {
+      "id": 177,
+      "name": "疾风骤雨",
+      "tier": 3,
+      "slot": "armor",
+      "materials": [
+        295,
+        299,
+        293,
+        308,
+        299,
+        308
+      ],
+      "stat_kind": "followup",
+      "pct": 20,
+      "signature": "chain_hit",
+      "signature_name": "连携",
+      "team_unique": false
+    },
+    {
+      "id": 106,
+      "name": "丹书铁券",
+      "tier": 3,
+      "slot": "weapon",
+      "materials": [
+        305,
+        305,
+        305,
+        303,
+        303,
+        303
+      ],
+      "stat_kind": "none",
+      "pct": 0,
+      "signature": "iron_oath",
+      "signature_name": "免死",
+      "team_unique": true
+    },
+    {
+      "id": 169,
+      "name": "治疗之神",
+      "tier": 3,
+      "slot": "armor",
+      "materials": [
+        311,
+        310,
+        303,
+        297,
+        294,
+        311
+      ],
+      "stat_kind": "heal",
+      "pct": 15,
+      "signature": "divine_heal",
+      "signature_name": "神明疗愈",
+      "team_unique": false
+    },
+    {
+      "id": 187,
+      "name": "庇护者",
+      "tier": 3,
+      "slot": "armor",
+      "materials": [
+        294,
+        308,
+        309,
+        310,
+        311,
+        312
+      ],
+      "stat_kind": "guard",
+      "pct": 15,
+      "signature": "sanctuary",
+      "signature_name": "庇护阵",
+      "team_unique": true
+    },
+    {
+      "id": 197,
+      "name": "一叶障目",
+      "tier": 3,
+      "slot": "armor",
+      "materials": [
+        286,
+        286,
+        311,
+        314,
+        295,
+        295
+      ],
+      "stat_kind": "none",
+      "pct": 0,
+      "signature": "gamble",
+      "signature_name": "赌一把",
+      "team_unique": false
+    },
+    {
+      "id": 195,
+      "name": "机械之心",
+      "tier": 3,
+      "slot": "armor",
+      "materials": [
+        306,
+        298,
+        298,
+        298,
+        303,
+        298
+      ],
+      "stat_kind": "none",
+      "pct": 0,
+      "signature": "wear_plate",
+      "signature_name": "穿板甲",
+      "team_unique": false
+    }
+  ]
+}

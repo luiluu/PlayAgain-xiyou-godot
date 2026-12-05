@@ -25,6 +25,8 @@ class FixedStream extends XRandomStream:
 func _damage(s: XState, g: Dictionary) -> Array:
 	XState.current = s
 	var a: XActor = s.members()[0]
+	a.mastery_levels.erase(1)
+	a.mastery_uses.erase(1)
 	var slot := a.equip_slots().find(1)
 	a.equips[slot] = g
 	a.refresh_passive()
@@ -197,7 +199,9 @@ func _run() -> void:
 	_check("augment_empty_type_short_circuit", XTianqiGemPower.preview_lines(ag, aug_rec, "augment", 1).is_empty())
 	_check("augment_slot_out_of_range_short_circuit", XTianqiGemPower.preview_lines(ag, aug_rec, "augment", 9).is_empty() and XTianqiGemPower.preview_lines(ag, aug_rec, "augment", -1).is_empty())
 	_check("augment_empty_rec_short_circuit", XTianqiGemPower.preview_lines(ag, {}, "augment", 0).is_empty())
-	# P2：符文之语——模板八项进 gem_base，逐项行出得来
+	# P2：符文之语——模板八项进 gem_base，逐项行出得来（核原版模板路径时临时关 2K 开关）
+	var saved_rw_on := XTianqiRunewords.ENABLED
+	XTianqiRunewords.ENABLED = false
 	var rtpl := {}
 	for r in XDB.table("Runewords"):
 		if r is Dictionary and XRunewords.template_id(r, none) != 0:
@@ -214,6 +218,7 @@ func _run() -> void:
 	var rw_gems := XTianqiGemPower.gems(rwg)
 	var rw_lines := XTianqiGemPower.gem_lines(rwg, rw_base, "符文之语")
 	_check("runeword_gem_row", rw_gems.any(func(x): return x.name == "符文之语") and not rw_lines.is_empty() and str(rw_lines[0]).begins_with("符文之语"), [rw_gems, rw_lines])
+	XTianqiRunewords.ENABLED = saved_rw_on
 	# 镶嵌图鉴：只多一行说明
 	var rec: Dictionary = XInlayBook.recipes()[0][0]
 	var book_on := XInlayBook.status_ops(rec, 0)

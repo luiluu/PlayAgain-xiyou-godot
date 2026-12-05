@@ -1956,5 +1956,36 @@ class SkillOverridesPhase2GuardT646Tests(unittest.TestCase):
             self.assertTrue(any(f'by_enemy.{eid}.{sid}' in x and f'{fl} 层集火' in x for x in bad4), bad4)
 
 
+class RunewordsCheckTest(unittest.TestCase):
+    """T675（2K）：runewords.json 36 条配方表校验与防碰撞守卫。"""
+
+    def setUp(self):
+        self.t = chk._load_opt('runewords.json')
+        self.db = json.loads(chk.RUNEWORDS_DB.read_text(encoding='utf-8')) if chk.RUNEWORDS_DB.is_file() else None
+
+    def test_current_table_passes(self):
+        self.assertEqual(chk.runewords_rules(self.t, self.db), [])
+
+    def test_rejects_decimal_pct(self):
+        t = copy.deepcopy(self.t)
+        t['recipes'][0]['pct'] = 10.5
+        bad = chk.runewords_rules(t, self.db)
+        self.assertTrue(any('pct' in x for x in bad), bad)
+
+    def test_rejects_suffix_collision(self):
+        t = copy.deepcopy(self.t)
+        # 让石心（armor, 5 颗）以铜墙铁壁（armor, 3 颗）结尾 → 必须拦
+        by_id = {r['id']: r for r in t['recipes']}
+        by_id[26]['materials'] = [286, 286] + list(by_id[21]['materials'])
+        bad = chk.runewords_rules(t, self.db)
+        self.assertTrue(any('前缀/尾缀' in x for x in bad), bad)
+
+    def test_rejects_wrong_stone_len(self):
+        t = copy.deepcopy(self.t)
+        t['recipes'][0]['materials'] = [300, 300]
+        bad = chk.runewords_rules(t, self.db)
+        self.assertTrue(any('materials' in x for x in bad), bad)
+
+
 if __name__ == '__main__':
     unittest.main()

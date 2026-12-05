@@ -1,0 +1,633 @@
+class_name XTianqiRunewords
+extends RefCounted
+## 【小A·T675·未经审查】天启篇符文之语核心（养成线二期 2K；私密设计仓《天启篇_原版养成线重做方案_v0.3》第三节第 2 条、
+## 《天启篇_全局数值预算_v0.16》六.3／六.5／九.6 甲＋D290）。
+## - 36 条配方表（tianqi_data/runewords.json）：三档 3/5/6 颗（6/16/26 层起），每条＝数段（整数百分数）＋招牌代号（招牌战斗逻辑留 T680 2L～2O）。
+## - 九.6 甲单乘：攻类数段在 XDamage._calculate 单独相乘（不进技能伤／终伤词条池），治疗／掩护亦独立乘算。
+## - 一人只生效一条：默认栏位最靠前的一条生效，留选条接口（set_active_slot／active_slot／active_of），不改装备页 UI。
+## - 原版其余 192 条配方照旧可镶成改名，仅留外观、不带原版模板属性／特性／备注。
+## - 符石过渡（STONE_TRANSITION）：符石 280～305 仅作配方材料，新镶嵌去固定属性与 xparam，老存档读时去固定属性与原版符文模板特效、不退符石、不改存档原件。
+## - 全程 XTianqi.active 守卫；西游档、开关关时原样。
+
+## 回退开关（O-待定，T675）：false＝天启篇符文之语核心整体关闭，回退原版符文之语与符石行为
+static var ENABLED := true
+## 回退开关（O-待定，同号）：false＝九.6 甲单乘关闭，attack_mult／heal_mult／guard_mult 恒返回 1.0
+static var STANDALONE := true
+## 回退开关（O-待定，同号）：false＝符石 280～305 恢复写入与读取固定属性
+static var STONE_TRANSITION := true
+
+const DATA_PATH := "res://modes/xiyou/tianqi_data/runewords.json"
+const ZHENQI_SLOT_KEY := "runeword_slot"
+
+static var _data := {}
+static var _load_failed := false
+static var _by_id := {}
+static var _by_name := {}
+static var _by_slot := {"weapon": [], "armor": []}
+static var _armor_etypes := [2, 3, 4, 5, 6, 7, 8, 9, 10]
+static var _stone_min := 280
+static var _stone_max := 305
+
+
+static func on(s: XState = null) -> bool:
+	if not ENABLED:
+		return false
+	if s == null:
+		s = XState.current
+	return XTianqi.active(s)
+
+
+static func stone_transition_on(s: XState = null) -> bool:
+	if not STONE_TRANSITION or not on(s):
+		return false
+	return true
+
+
+static func table() -> Dictionary:
+	if _data.is_empty() and not _load_failed:
+		if FileAccess.file_exists(DATA_PATH):
+			var d = JSON.parse_string(FileAccess.get_file_as_string(DATA_PATH))
+			if d is Dictionary:
+				_set_table(d)
+			else:
+				_load_failed = true
+		else:
+			_load_failed = true
+	return _data
+
+
+static func _set_table(d: Dictionary) -> void:
+	_data = d
+	_by_id.clear()
+	_by_name.clear()
+	_by_slot = {"weapon": [], "armor": []}
+	var rng = d.get("stone_item_range", [280, 305])
+	if rng is Array and rng.size() >= 2:
+		_stone_min = int(rng[0])
+		_stone_max = int(rng[1])
+	var ets = d.get("armor_etypes", [2, 3, 4, 5, 6, 7, 8, 9, 10])
+	if ets is Array and not ets.is_empty():
+		_armor_etypes = []
+		for v in ets:
+			_armor_etypes.append(int(v))
+	for raw in d.get("recipes", []):
+		if not raw is Dictionary:
+			continue
+		var rid := int(raw.get("id", 0))
+		var nm := str(raw.get("name", ""))
+		var sl := str(raw.get("slot", ""))
+		if rid <= 0 or nm == "" or not (sl in ["weapon", "armor"]):
+			continue
+		var rec: Dictionary = (raw as Dictionary).duplicate(true)
+		rec["id"] = rid
+		rec["tier"] = int(raw.get("tier", 1))
+		rec["pct"] = int(raw.get("pct", 0))
+		var mats := []
+		for m in raw.get("materials", []):
+			mats.append(int(m))
+		rec["materials"] = mats
+		rec["_rw_active"] = true
+		_by_id[rid] = rec
+		_by_name[nm] = rec
+		(_by_slot[sl] as Array).append(rec)
+
+
+## 测试用：换表（传空字典＝下次重读磁盘）
+static func reload_table(d := {}) -> void:
+	_data = {}
+	_load_failed = false
+	_by_id.clear()
+	_by_name.clear()
+	_by_slot = {"weapon": [], "armor": []}
+	if not d.is_empty():
+		_set_table(d)
+
+
+static func is_rune_stone(item_id: int) -> bool:
+	if item_id <= 0:
+		return false
+	table()
+	return item_id >= _stone_min and item_id <= _stone_max
+
+
+## XGearUpgrade.apply_effects 钩子：天启篇镶嵌符石只记入 upgrades 与耗孔，不写入固定属性／xparam（西游档恒 false）
+static func skip_stone_effects(item_id: int, owner: XState = null) -> bool:
+	if not STONE_TRANSITION or not on(owner):
+		return false
+	return is_rune_stone(item_id)
+
+
+static func recipe_by_id(id: int) -> Dictionary:
+	table()
+	var r = _by_id.get(id)
+	return r if r is Dictionary else {}
+
+
+static func recipe_by_name(name: String) -> Dictionary:
+	table()
+	var r = _by_name.get(name)
+	return r if r is Dictionary else {}
+
+
+static func all_recipes() -> Array:
+	table()
+	return (_by_slot["weapon"] as Array) + (_by_slot["armor"] as Array)
+
+
+static func unlock_floor(tier: int) -> int:
+	var tiers = table().get("tiers", {})
+	if tiers is Dictionary and tiers.has(str(tier)):
+		return int((tiers[str(tier)] as Dictionary).get("unlock_floor", 6))
+	return 6
+
+
+## 当前存档最高到达层（变量 20，至少 1；与 XTianqiMoney.top_floor／XTianqiSecrets.ev54_top_floor 同口径）
+static func top_floor(s: XState = null) -> int:
+	if s == null:
+		s = XState.current
+	return maxi(1, int(s.variable(20))) if s != null else 1
+
+
+static func tier_unlocked(tier: int, s: XState = null) -> bool:
+	return top_floor(s) >= unlock_floor(tier)
+
+
+static func _valid_gear_for_slot(gear: Dictionary, slot: String) -> bool:
+	var kind := str(gear.get("kind", ""))
+	if slot == "weapon":
+		return kind == "weapon"
+	if slot == "armor":
+		if kind != "armor" or int(gear.get("atypeId", 0)) <= 0:
+			return false
+		table()
+		return _armor_etypes.has(int(gear.get("etypeId", 0)))
+	return false
+
+
+## XRunewords._recipes 钩子：天启篇返回当前最高到达层已开放档位的有效配方（6／16／26 层解锁，不限武器小类，老档已做成不收回）＋ 其余 192 条原版外观配方
+static func recipes_for(gear: Dictionary, s: XState = null) -> Array:
+	if not on(s):
+		return []
+	table()
+	var out := []
+	var cur_floor := top_floor(s)
+	var kind := str(gear.get("kind", ""))
+	if kind in ["weapon", "armor"] and _valid_gear_for_slot(gear, kind):
+		for r in _by_slot[kind]:
+			if cur_floor >= unlock_floor(int(r.get("tier", 1))):
+				out.append(r)
+	var db = XDB.table("Runewords")
+	if db is Array:
+		for raw in db:
+			if not raw is Dictionary or (raw.get("materials", []) as Array).is_empty():
+				continue
+			var rid := int(raw.get("id", 0))
+			if _by_id.has(rid):
+				continue
+			if XRunewords.template_id(raw, gear) == 0:
+				continue
+			var c: Dictionary = (raw as Dictionary).duplicate(false)
+			c["_rw_cosmetic"] = true
+			out.append(c)
+	return out
+
+
+## XRunewords.match_recipe 钩子：天启篇优先匹配 36 条有效配方（最长优先），未命中再匹配 192 条外观配方
+static func match_recipe(gear: Dictionary, materials: Array) -> Dictionary:
+	if not on():
+		return {}
+	var best_active := {}
+	var best_cosmetic := {}
+	for recipe in recipes_for(gear):
+		var ids: Array = (recipe.materials as Array).map(func(v): return int(v))
+		if ids.size() > materials.size():
+			continue
+		if materials.slice(materials.size() - ids.size()) != ids:
+			continue
+		if bool(recipe.get("_rw_active", false)):
+			if best_active.is_empty() or ids.size() > (best_active.materials as Array).size():
+				best_active = recipe
+		else:
+			if best_cosmetic.is_empty() or ids.size() > (best_cosmetic.materials as Array).size():
+				best_cosmetic = recipe
+	return best_active if not best_active.is_empty() else best_cosmetic
+
+
+## XRunewords.can_grow 钩子：36 条有效配方已匹配时，只看能否继续长成更长的 36 条有效配方，不被 192 条外观配方截留
+static func can_grow(gear: Dictionary, materials: Array, start: int, length: int, only_active: bool) -> bool:
+	if not on():
+		return false
+	var left := maxi(0, int(gear.get("upgradeSlots", 0)))
+	if left == 0:
+		return false
+	var k := materials.size() - start
+	var head := materials.slice(start)
+	for r in recipes_for(gear):
+		if only_active and not bool(r.get("_rw_active", false)):
+			continue
+		var z: Array = (r.materials as Array).map(func(v): return int(v))
+		if z.size() > maxi(k, length) and z.size() - k <= left and z.slice(0, k) == head:
+			return true
+	return false
+
+
+## XRunewords.check 钩子：天启篇做成符文之语只写名字与 runewords 编号（36 条读新表，192 条纯外观），不合并原版模板属性／特性／备注
+static func apply_crafted(gear: Dictionary, recipe: Dictionary) -> bool:
+	if not on():
+		return false
+	if recipe.is_empty():
+		return false
+	var rname := str(recipe.get("name", ""))
+	if rname == "":
+		var tid := XRunewords.template_id(recipe, gear)
+		if tid > 0:
+			var tpl := XDB.rec("Weapons" if str(gear.get("kind", "")) == "weapon" else "Armors", tid)
+			rname = str(tpl.get("name", ""))
+	if rname == "":
+		return false
+	gear["runewordName"] = rname
+	gear["runewords"] = [int(recipe.get("id", 0))]
+	gear["_rw_clean"] = true
+	gear["name"] = rname + str(gear.get("baseName", gear.get("name", ""))) + (" (+%d)" % int(gear.get("boostCount", 0)) if int(gear.get("boostCount", 0)) > 0 else "")
+	return true
+
+
+## 这件装备对应的 36 条有效配方（不在 36 条内或无符文返回 {}）
+static func recipe_of_gear(eq) -> Dictionary:
+	if not eq is Dictionary:
+		return {}
+	table()
+	var rws = eq.get("runewords", [])
+	if rws is Array and not (rws as Array).is_empty():
+		var by_id := recipe_by_id(int(rws[0]))
+		if not by_id.is_empty():
+			return by_id
+	var rname := str(eq.get("runewordName", ""))
+	if rname != "":
+		var by_nm := recipe_by_name(rname)
+		if not by_nm.is_empty():
+			return by_nm
+	return {}
+
+
+## 角色身上所有带 36 条有效符文之语的装备（按 equips 栏位顺序）：[{slot, gear, recipe}]
+static func equipped_runewords(a) -> Array:
+	var out := []
+	if not (a is XActor):
+		return out
+	var actor := a as XActor
+	for i in actor.equips.size():
+		var eq = actor.equips[i]
+		if not eq is Dictionary:
+			continue
+		var rec := recipe_of_gear(eq)
+		if not rec.is_empty():
+			out.append({"slot": i, "gear": eq, "recipe": rec})
+	return out
+
+
+## 选条接口（装备页 UI 后续接）：指定角色生效哪个装备栏的符文之语；slot_idx < 0 表示恢复默认（最靠前一条）
+static func set_active_slot(a, slot_idx: int) -> bool:
+	if not (a is XActor):
+		return false
+	var actor := a as XActor
+	if slot_idx < 0:
+		actor.zhenqi.erase(ZHENQI_SLOT_KEY)
+		actor.refresh_passive()
+		return true
+	if slot_idx >= actor.equips.size() or not (actor.equips[slot_idx] is Dictionary):
+		return false
+	if recipe_of_gear(actor.equips[slot_idx]).is_empty():
+		return false
+	actor.zhenqi[ZHENQI_SLOT_KEY] = slot_idx
+	actor.refresh_passive()
+	return true
+
+
+## 当前生效的装备栏位号；没有有效符文之语返回 -1
+static func active_slot(a) -> int:
+	if not on() or not (a is XActor):
+		return -1
+	var list := equipped_runewords(a)
+	if list.is_empty():
+		return -1
+	var chosen := int((a as XActor).zhenqi.get(ZHENQI_SLOT_KEY, -1))
+	if chosen >= 0:
+		for e in list:
+			if int(e.slot) == chosen:
+				return chosen
+	return int(list[0].slot)
+
+
+## 当前对角色生效的那一条符文之语（一人只生效一条）；返回配方字典（含 slot 键）或 {}
+static func active_of(a) -> Dictionary:
+	if not on() or not (a is XActor):
+		return {}
+	var sl := active_slot(a)
+	if sl < 0:
+		return {}
+	var eq = (a as XActor).equips[sl]
+	var rec := recipe_of_gear(eq)
+	if rec.is_empty():
+		return {}
+	var out := rec.duplicate(false)
+	out["slot"] = sl
+	return out
+
+
+## 给 XTianqiRingStyle.runeword_hook 用：角色身上是否有一条生效的 36 条符文之语
+static func has_active(a) -> bool:
+	if not on():
+		return false
+	return not active_of(a).is_empty()
+
+
+## 全队同名不叠查询（供 T680 2L～2O 招牌使用）：返回 {signature: 生效角色 actor_id}，靠前出战位优先
+static func team_active_signatures(s: XState = null) -> Dictionary:
+	if not on(s):
+		return {}
+	if s == null:
+		s = XState.current
+	var out := {}
+	if s == null:
+		return out
+	for m in s.battle_members():
+		var rec := active_of(m)
+		if rec.is_empty():
+			continue
+		var sig := str(rec.get("signature", ""))
+		if sig == "":
+			continue
+		if bool(rec.get("team_unique", false)):
+			if not out.has(sig):
+				out[sig] = int(m.actor_id)
+		else:
+			out[sig + "#" + str(int(m.actor_id))] = int(m.actor_id)
+	return out
+
+
+# ---- 招式类别匹配与九.6 甲单乘 ----
+
+static func matches_skill(stat_kind: String, item: Dictionary) -> bool:
+	if stat_kind == "" or stat_kind == "none" or item.is_empty():
+		return false
+	# T675（核查 P3-2）：只认技能（带 stypeId），道具（含回血／回蓝药及与技能同号道具）一律不吃数段
+	if not item.has("stypeId"):
+		return false
+	var sid := int(item.get("id", 0))
+	var sp := XTianqiSkills.spec(sid)
+	var kd := str(sp.get("kind", ""))
+	var tags: Array = sp.get("tags", [])
+	var scope := int(item.get("scope", 0))
+	var dmg = item.get("damage", {})
+	var dmg_type := int((dmg as Dictionary).get("type", 0)) if dmg is Dictionary else 0
+	var is_dmg := dmg_type in [1, 2, 5, 6]
+	match stat_kind:
+		"basic":
+			return sid == 1 or kd == "普攻" or kd.begins_with("普攻")
+		"normal":
+			# T675（v0.16 六.5 第一步放宽对口）：补齐原表遗漏的「爆发／变招」类，使常规／爆发轮转招统一归口，保持九.6 甲 ×1.15 不抬数
+			return kd.begins_with("常规") or kd.begins_with("爆发") or kd.begins_with("变招")
+		"ult":
+			return kd.begins_with("大招") or kd.begins_with("终式")
+		"followup":
+			return kd.begins_with("追加") or kd.begins_with("追击")
+		"aoe":
+			return is_dmg and (scope in [2, 3, 4, 5, 6] or kd.contains("全体") or kd.contains("随机"))
+		"single":
+			return is_dmg and sid != 1 and scope == 1 and not kd.contains("全体") and not kd.contains("随机")
+		"dot":
+			return tags.has("持续伤害")
+		"debuff":
+			return tags.has("减益")
+		"heal":
+			# T675（核查 P3-2）：只认 HP 治疗（dmg_type==3 或卡类含治疗且非回蓝），回蓝（dmg_type==4）不算治疗
+			return dmg_type == 3 or (dmg_type != 4 and kd.contains("治疗"))
+		"shield":
+			return kd == "护盾" or sp.has("shield")
+		_:
+			return false
+
+
+## XDamage._calculate 候选循环用（九.6 甲）：对口攻类招式独立相乘，不进技能伤／终伤词条池。
+## 只对天启篇我方打敌人且 STANDALONE 与 ENABLED 开着时生效；西游档、开关关恒返回 1.0（发行空壳照首句生成 return 1.0）。
+static func attack_mult(a, b, item: Dictionary) -> float:
+	if not STANDALONE or not on() or not (a is XActor) or b is XActor:
+		return 1.0
+	var rec := active_of(a)
+	if rec.is_empty():
+		return 1.0
+	var pct := int(rec.get("pct", 0))
+	if pct <= 0:
+		return 1.0
+	var sk := str(rec.get("stat_kind", ""))
+	var kdef = table().get("stat_kinds", {}).get(sk, {})
+	if not (kdef is Dictionary) or str(kdef.get("mode", "")) != "damage":
+		return 1.0
+	if not matches_skill(sk, item):
+		return 1.0
+	return 1.0 + float(pct) / 100.0
+
+
+## XDamage._healing 用：治疗量数段独立相乘；西游档、开关关恒返回 1.0（发行空壳照首句生成 return 1.0）。
+static func heal_mult(a, item: Dictionary) -> float:
+	if not STANDALONE or not on() or not (a is XActor):
+		return 1.0
+	var rec := active_of(a)
+	if rec.is_empty() or str(rec.get("stat_kind", "")) != "heal":
+		return 1.0
+	var pct := int(rec.get("pct", 0))
+	if pct <= 0 or not matches_skill("heal", item):
+		return 1.0
+	return 1.0 + float(pct) / 100.0
+
+
+## 掩护／防御时承伤降低乘区（XDamage._calculate 用，防御状态 is_guard 与替队友挡 substitute_for 两者都算）；西游档、开关关恒返回 1.0。
+static func guard_mult(b, options: Dictionary = {}) -> float:
+	if not STANDALONE or not on() or not (b is XActor):
+		return 1.0
+	var guarding := (b as XBattler).is_guard() or bool(options.get("substituted", false))
+	if not guarding:
+		var lg = options.get("tianqi_logic")
+		if lg is XBattleLogic and (lg as XBattleLogic).is_substituting(b):
+			guarding = true
+	if not guarding:
+		return 1.0
+	var rec := active_of(b)
+	if rec.is_empty() or str(rec.get("stat_kind", "")) != "guard":
+		return 1.0
+	var pct := int(rec.get("pct", 0))
+	if pct <= 0:
+		return 1.0
+	return maxf(0.0, 1.0 - float(pct) / 100.0)
+
+
+## 护盾量倍率接口（供技能／T680 护盾调用）
+static func shield_mult(a) -> float:
+	if not STANDALONE or not on() or not (a is XActor):
+		return 1.0
+	var rec := active_of(a)
+	if rec.is_empty() or str(rec.get("stat_kind", "")) != "shield":
+		return 1.0
+	var pct := int(rec.get("pct", 0))
+	return 1.0 + float(maxi(0, pct)) / 100.0
+
+
+## 减益命中附加值接口（0～1 小数；供减益命中结算／T680 调用）
+static func debuff_rate_add(a, item: Dictionary) -> float:
+	if not on() or not (a is XActor):
+		return 0.0
+	var rec := active_of(a)
+	if rec.is_empty() or str(rec.get("stat_kind", "")) != "debuff":
+		return 0.0
+	var pct := int(rec.get("pct", 0))
+	if pct <= 0 or not matches_skill("debuff", item):
+		return 0.0
+	return float(pct) / 100.0
+
+
+# ---- 老存档读时过渡视图（XTianqiGear.stat_list 调，不改原装备实例） ----
+
+## 查找老装备原版符文之语模板记录（Weapons／Armors）；干净新件或无符文返回 {}
+static func legacy_template(eq: Dictionary) -> Dictionary:
+	if bool(eq.get("_rw_clean", false)):
+		return {}
+	var rws = eq.get("runewords", [])
+	var rname := str(eq.get("runewordName", ""))
+	if (not rws is Array or (rws as Array).is_empty()) and rname == "":
+		return {}
+	var kind := str(eq.get("kind", ""))
+	if kind == "":
+		kind = "weapon" if eq.has("wtypeId") else "armor"
+	var probe := eq
+	if str(eq.get("kind", "")) != kind:
+		probe = eq.duplicate(false)
+		probe["kind"] = kind
+	var tbl := "Weapons" if kind == "weapon" else "Armors"
+	var db = XDB.table("Runewords")
+	if not db is Array:
+		return {}
+	for r in db:
+		if not r is Dictionary:
+			continue
+		var rid := int(r.get("id", -1))
+		var tid := XRunewords.template_id(r, probe)
+		if tid <= 0:
+			continue
+		if rws is Array and not (rws as Array).is_empty() and int(rws[0]) == rid:
+			return XDB.rec(tbl, tid)
+		if (not rws is Array or (rws as Array).is_empty()) and rname != "":
+			var cand := XDB.rec(tbl, tid)
+			if str(cand.get("name", "")) == rname:
+				return cand
+	return {}
+
+
+## 老装备原版符文之语曾写入 params 的八项（XTianqiGear._compute_core 算残差时扣除，防通过 resid 漏出）
+static func legacy_params(eq: Dictionary) -> Array:
+	if eq.has("_rw_legacy_params") and eq._rw_legacy_params is Array:
+		return eq._rw_legacy_params
+	var tpl := legacy_template(eq)
+	return tpl.get("params", []) if not tpl.is_empty() else []
+
+
+static func _old_297_count(eq: Dictionary) -> int:
+	if not STONE_TRANSITION or str(eq.get("kind", "")) != "weapon":
+		return 0
+	var cnt := 0
+	for u in eq.get("upgrades", []):
+		if u is Dictionary and int(u.get("item", 0)) == 297 and not bool(u.get("no_stat", false)):
+			cnt += 1
+	return cnt
+
+
+static func _has_runeword_mark(eq: Dictionary) -> bool:
+	var rws = eq.get("runewords", [])
+	return (rws is Array and not (rws as Array).is_empty()) or str(eq.get("runewordName", "")) != ""
+
+
+## XTianqiGear.stat_list 钩子：
+## 1) 老存档已镶 297 符石:精准 的武器视图扣去其 +1% 命中特性；
+## 2) 带符文之语的装备视图剥离原版符文模板特性／备注／元素增幅，并去掉视图上的 runewords／runewordName 标记，
+##    让 tianqi_ledger 按底装备原桶记账（避免把未写入的新件误当老件倒扣），原实例与存档一字不动。
+static func views(list: Array) -> Array:
+	if not on():
+		return list
+	var out := []
+	for e in list:
+		if not e is Dictionary:
+			out.append(e)
+			continue
+		var has_rw := _has_runeword_mark(e)
+		var c297 := _old_297_count(e)
+		if not has_rw and c297 <= 0:
+			out.append(e)
+			continue
+		var v: Dictionary = e.duplicate(false)
+		var smult := XTianqiOrbs.sword_mult(e)
+		if c297 > 0:
+			var ts: Array = (e.get("traits", []) as Array).duplicate(true)
+			var rem := 0.01 * float(c297) * smult
+			for i in range(ts.size() - 1, -1, -1):
+				var t = ts[i]
+				if t is Dictionary and int(t.get("code", -1)) == 22 and int(t.get("dataId", -1)) == 0 and not t.has("_codexOrb"):
+					var nv := float(t.get("value", 0.0)) - rem
+					if absf(nv) < 1e-6:
+						ts.remove_at(i)
+					else:
+						t["value"] = nv
+					break
+			v["traits"] = ts
+		if has_rw:
+			var tpl := legacy_template(e)
+			if not tpl.is_empty():
+				v["_rw_legacy_params"] = (tpl.get("params", []) as Array).duplicate()
+				# 剥离原版模板 traits（按 code/dataId/value 一对一删，兼容小猫持剑翻倍，不动本体和宝珠）
+				var t_tpl: Array = tpl.get("traits", [])
+				if not t_tpl.is_empty():
+					var cur_t: Array = (v.get("traits", []) as Array).duplicate(true)
+					for rt in t_tpl:
+						if not rt is Dictionary:
+							continue
+						var rc := int(rt.get("code", -1))
+						var rd := int(rt.get("dataId", -1))
+						var rv := float(rt.get("value", 0.0))
+						var rv_scaled := (1.0 + (rv - 1.0) * smult) if rc == 21 else (rv * smult if rc == 22 else rv)
+						for i in range(cur_t.size() - 1, -1, -1):
+							var ct = cur_t[i]
+							if ct is Dictionary and not ct.has("_codexOrb") and int(ct.get("code", -1)) == rc and int(ct.get("dataId", -1)) == rd and (absf(float(ct.get("value", 0.0)) - rv_scaled) < 1e-6 or absf(float(ct.get("value", 0.0)) - rv) < 1e-6):
+								cur_t.remove_at(i)
+								break
+					v["traits"] = cur_t
+				# 剥离原版模板 note 后缀
+				var tnote := str(tpl.get("note", ""))
+				if tnote != "":
+					var cur_n := str(v.get("note", ""))
+					var suf := "\n" + tnote
+					var pos := cur_n.rfind(suf)
+					if pos >= 0:
+						v["note"] = cur_n.substr(0, pos) + cur_n.substr(pos + suf.length())
+					elif cur_n.contains(tnote):
+						v["note"] = cur_n.replace(tnote, "")
+				# 剥离原版模板 yep 元素增幅（小猫持剑视图按 smult 同倍扣）
+				var tyep = tpl.get("yep", {})
+				if tyep is Dictionary and not (tyep as Dictionary).is_empty():
+					var vyep: Dictionary = (v.get("yep", {}) as Dictionary).duplicate(true)
+					for pool_k in ["elementAmplify", "elementAmplifyN"]:
+						var tp = tyep.get(pool_k, {})
+						if tp is Dictionary and vyep.get(pool_k) is Dictionary:
+							var vp: Dictionary = vyep[pool_k]
+							for ek in tp:
+								var ks := str(ek)
+								if vp.has(ks):
+									var nv := float(vp[ks]) - float(tp[ek]) * smult
+									if absf(nv) < 1e-6:
+										vp.erase(ks)
+									else:
+										vp[ks] = nv
+							vyep[pool_k] = vp
+					v["yep"] = vyep
+			v.erase("runewords")
+			v.erase("runewordName")
+		out.append(v)
+	return out

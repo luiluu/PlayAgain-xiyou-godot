@@ -45,38 +45,43 @@ static func apply_effects(gear: Dictionary, item: Dictionary, randomize := true,
 	gear.upgradeSlots = int(gear.get("upgradeSlots",6)) - int(data.cost)
 	gear.originalUpgradeSlots = int(gear.get("originalUpgradeSlots",6))
 	gear.boostCount = int(gear.get("boostCount",0)) + int(data.boost)
+	var skip_stone := XTianqiRunewords.skip_stone_effects(int(item.id), owner)
 	var history: Array = gear.get("upgrades",[])
-	history.append({"item":int(item.id),"name":str(item.name),"cost":int(data.cost)})
+	var rec := {"item":int(item.id),"name":str(item.name),"cost":int(data.cost)}
+	if skip_stone:
+		rec["no_stat"] = true
+	history.append(rec)
 	gear.upgrades = history
-	for effect in data[str(gear.kind)]:
-		match str(effect.op):
-			"param":
-				var ids: Array = range(8) if effect.param is String else [int(effect.param)]
-				for i in ids:
-					if effect.param is String and effect.param == "current" and float(gear.params[i]) == 0:continue
-					var n := float(effect.value)
-					if bool(effect.get("random",false)):
-						n = (floorf(XGear.roll(owner) * ((n+1)*2)-n) if not bool(effect.get("signed",false)) else (floorf(XGear.roll(owner) * (n+signf(n))))) if randomize else 0.0
-					if bool(effect.get("percent",false)):
-						var base := XDB.rec("Weapons" if gear.kind == "weapon" else "Armors",int(gear.base))
-						n *= float(base.params[i]) / 100
-					gear.params[i] = float(gear.params[i]) + n
-			"element":
-				var yep: Dictionary = gear.get("yep",{})
-				var pool: Dictionary = yep.get("elementAmplify",{})
-				var key := str(int(effect.element))
-				pool[key] = float(pool.get(key,0)) + float(effect.value)
-				yep.elementAmplify = pool;gear.yep = yep
-			"xparam":
-				var found := false
-				for t in gear.traits:
-					if int(t.code) == 22 and int(t.dataId) == int(effect.param):
-						t.value = float(t.value) + float(effect.value); found = true; break
-				if not found:gear.traits.append({"code":22.0,"dataId":float(effect.param),"value":float(effect.value)})
-			"slots":
-				gear.upgradeSlots += int(effect.value)
-				gear.originalUpgradeSlots += int(effect.value)
-				gear.boostCount -= 1;gear.upgrades.pop_back()
+	if not skip_stone:
+		for effect in data[str(gear.kind)]:
+			match str(effect.op):
+				"param":
+					var ids: Array = range(8) if effect.param is String else [int(effect.param)]
+					for i in ids:
+						if effect.param is String and effect.param == "current" and float(gear.params[i]) == 0:continue
+						var n := float(effect.value)
+						if bool(effect.get("random",false)):
+							n = (floorf(XGear.roll(owner) * ((n+1)*2)-n) if not bool(effect.get("signed",false)) else (floorf(XGear.roll(owner) * (n+signf(n))))) if randomize else 0.0
+						if bool(effect.get("percent",false)):
+							var base := XDB.rec("Weapons" if gear.kind == "weapon" else "Armors",int(gear.base))
+							n *= float(base.params[i]) / 100
+						gear.params[i] = float(gear.params[i]) + n
+				"element":
+					var yep: Dictionary = gear.get("yep",{})
+					var pool: Dictionary = yep.get("elementAmplify",{})
+					var key := str(int(effect.element))
+					pool[key] = float(pool.get(key,0)) + float(effect.value)
+					yep.elementAmplify = pool;gear.yep = yep
+				"xparam":
+					var found := false
+					for t in gear.traits:
+						if int(t.code) == 22 and int(t.dataId) == int(effect.param):
+							t.value = float(t.value) + float(effect.value); found = true; break
+					if not found:gear.traits.append({"code":22.0,"dataId":float(effect.param),"value":float(effect.value)})
+				"slots":
+					gear.upgradeSlots += int(effect.value)
+					gear.originalUpgradeSlots += int(effect.value)
+					gear.boostCount -= 1;gear.upgrades.pop_back()
 	XRunewords.check(gear)
 	var name := str(gear.get("runewordName",""))+str(gear.get("baseName",gear.name))
 	gear.name = name + (" (+%d)" % int(gear.boostCount) if int(gear.boostCount) > 0 else "")

@@ -5236,6 +5236,103 @@ def check_suit_template(_args) -> bool:
     return _run_table('suit_template.json', lambda t: suit_template_rules(t, _load_opt('affix_table.json'), suits_db))
 
 
+# ---- 符文之语核心表 runewords.json（养成线二期 2K，T675；XTianqiRunewords 读）----
+RUNEWORDS_DB = PROJECT / 'modes' / 'xiyou' / 'generated' / 'db' / 'Runewords.json'
+RUNEWORD_SLOTS = ('weapon', 'armor')
+RUNEWORD_MODES = ('damage', 'heal', 'shield', 'guard', 'debuff', 'none')
+
+
+def runewords_rules(t: dict, rw_db: list = None) -> list:
+    """36 条分三档（每档 12 条，3/5/6 颗，6/16/26 层起）；全表整数（附则 E）；
+    符石号段合法；每条 id/name/signature 唯一、slot 为 weapon/armor、materials 长度等于该档颗数且皆在符石/神文号段；
+    同槽位配方无重复、无前缀/尾缀碰撞；stat_kind 认识、none 对应 pct==0 其余 pct>0 且 ≤35；
+    若给出 Runewords.json 则核 id 在原表且名字命中。"""
+    bad, check = _checker()
+    check('max_active_per_actor == 1', _is_int(t.get('max_active_per_actor')) and t.get('max_active_per_actor') == 1, t.get('max_active_per_actor'))
+    rng = t.get('stone_item_range')
+    check('stone_item_range 为合法整数对 [lo, hi]', isinstance(rng, list) and len(rng) == 2 and all(_is_int(x) for x in rng) and 0 < rng[0] <= rng[1], rng)
+    ets = t.get('armor_etypes')
+    check('armor_etypes 非空正整数表', isinstance(ets, list) and len(ets) > 0 and all(_is_int(x) and x > 0 for x in ets), ets)
+    tiers = t.get('tiers')
+    check('tiers 有 1/2/3 三档', isinstance(tiers, dict) and set(tiers.keys()) == {'1', '2', '3'}, list(tiers.keys()) if isinstance(tiers, dict) else tiers)
+    tier_stones = {}
+    if isinstance(tiers, dict):
+        prev_st, prev_fl = 0, 0
+        for tk in ('1', '2', '3'):
+            row = tiers.get(tk)
+            if not isinstance(row, dict):
+                continue
+            st, fl = row.get('stones'), row.get('unlock_floor')
+            check(f'tiers.{tk}.stones 正整数递增', _is_int(st) and st > prev_st and st <= 6, st)
+            check(f'tiers.{tk}.unlock_floor 正整数递增', _is_int(fl) and fl > prev_fl, fl)
+            if _is_int(st):
+                tier_stones[int(tk)] = st
+                prev_st = st
+            if _is_int(fl):
+                prev_fl = fl
+    skinds = t.get('stat_kinds')
+    check('stat_kinds 为非空字典且含 none', isinstance(skinds, dict) and 'none' in skinds, list(skinds.keys()) if isinstance(skinds, dict) else skinds)
+    if isinstance(skinds, dict):
+        for sk, kd in skinds.items():
+            check(f'stat_kinds.{sk} mode 合法', isinstance(kd, dict) and kd.get('mode') in RUNEWORD_MODES, kd)
+    recs = t.get('recipes')
+    check('recipes 恰好 36 条', isinstance(recs, list) and len(recs) == 36, len(recs) if isinstance(recs, list) else recs)
+    if not isinstance(recs, list):
+        return bad
+    db_by_id = {r['id']: r for r in rw_db if isinstance(r, dict) and 'id' in r} if isinstance(rw_db, list) else None
+    seen_id, seen_nm, seen_sig = set(), set(), set()
+    tier_cnt = {1: 0, 2: 0, 3: 0}
+    by_slot = {'weapon': [], 'armor': []}
+    for i, r in enumerate(recs):
+        p = f'recipes[{i}]'
+        if not isinstance(r, dict):
+            bad.append(f'{p}: 不是字典')
+            continue
+        rid, nm, tr, sl = r.get('id'), r.get('name'), r.get('tier'), r.get('slot')
+        sk, pct, sig, mats = r.get('stat_kind'), r.get('pct'), r.get('signature'), r.get('materials')
+        check(f'{p}.id 唯一正整数', _is_int(rid) and rid > 0 and rid not in seen_id, rid)
+        if _is_int(rid):
+            seen_id.add(rid)
+        check(f'{p}.name 唯一非空串', isinstance(nm, str) and nm != '' and nm not in seen_nm, nm)
+        if isinstance(nm, str):
+            seen_nm.add(nm)
+        check(f'{p}.signature 唯一非空串', isinstance(sig, str) and sig != '' and sig not in seen_sig, sig)
+        if isinstance(sig, str):
+            seen_sig.add(sig)
+        check(f'{p}.tier 为 1/2/3', _is_int(tr) and tr in (1, 2, 3), tr)
+        if _is_int(tr) and tr in tier_cnt:
+            tier_cnt[tr] += 1
+        check(f'{p}.slot 为 weapon/armor', sl in RUNEWORD_SLOTS, sl)
+        check(f'{p}.stat_kind 认识', isinstance(skinds, dict) and sk in skinds, sk)
+        check(f'{p}.pct 整数且在合法范围', _is_int(pct) and ((sk == 'none' and pct == 0) or (sk != 'none' and 1 <= pct <= 35)), (sk, pct))
+        check(f'{p}.team_unique 布尔', isinstance(r.get('team_unique'), bool), r.get('team_unique'))
+        want_len = tier_stones.get(tr, -1)
+        check(f'{p}.materials 长度对齐档位且全在符石/神文号段(280~314)', isinstance(mats, list) and len(mats) == want_len and all(_is_int(m) and 280 <= m <= 314 for m in mats), mats)
+        if sl in by_slot and isinstance(mats, list):
+            by_slot[sl].append((rid, nm, mats))
+        if db_by_id is not None and _is_int(rid):
+            orig = db_by_id.get(rid)
+            check(f'{p}.id={rid} 在 Runewords.json 且名字匹配', isinstance(orig, dict) and isinstance(nm, str) and nm in str(orig.get('name', '')), orig.get('name') if isinstance(orig, dict) else None)
+    for tk in (1, 2, 3):
+        check(f'第 {tk} 档恰好 12 条', tier_cnt[tk] == 12, tier_cnt[tk])
+    for sl, arr in by_slot.items():
+        for a_i in range(len(arr)):
+            for b_i in range(a_i + 1, len(arr)):
+                r1, n1, m1 = arr[a_i]
+                r2, n2, m2 = arr[b_i]
+                check(f'{sl} 配方 {r1}({n1}) 与 {r2}({n2}) 不重复', m1 != m2, (m1, m2))
+                if len(m1) < len(m2):
+                    check(f'{sl} 配方 {r1}({n1}) 不为 {r2}({n2}) 前缀/尾缀', m2[:len(m1)] != m1 and m2[-len(m1):] != m1, (m1, m2))
+                elif len(m2) < len(m1):
+                    check(f'{sl} 配方 {r2}({n2}) 不为 {r1}({n1}) 前缀/尾缀', m1[:len(m2)] != m2 and m1[-len(m2):] != m2, (m2, m1))
+    return bad
+
+
+def check_runewords(_args) -> bool:
+    rw_db = json.loads(RUNEWORDS_DB.read_text(encoding='utf-8')) if RUNEWORDS_DB.is_file() else None
+    return _run_table('runewords.json', lambda t: runewords_rules(t, rw_db))
+
+
 ACTOR_NOTES_FORBIDDEN = re.compile(
     r'[0-9%×*]|测试角色|定制角色|特殊角色|图像已接入|繁星版|纳西妲版本|高爆版|隐藏加成'
     r'|候选池|图鉴|玩法'
@@ -5671,6 +5768,7 @@ CHECKS = [
     ('general_books', check_general_books),
     ('gear_elem_amp', check_gear_elem_amp),
     ('suit_template', check_suit_template),
+    ('runewords', check_runewords),
     ('actor_notes', check_actor_notes),
     ('actor_refs', check_actor_refs),
     ('actor_names', lambda _args: _run_table('actor_names.json', lambda t: actor_names_rules(t)
