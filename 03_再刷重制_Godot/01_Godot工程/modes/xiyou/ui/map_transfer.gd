@@ -531,6 +531,7 @@ func _wrapped(c: XMVCanvas, text: String, x: float, y: float, width: float) -> f
 
 ## fixedTraitLines：装备备注 <pos=APs text=… size= 里的固定特性（专属/特效/套装/成长等），不显示随机词条
 static func fixed_traits(item: Dictionary) -> Array:
+	item = XStateEffects.mystery_armor_view(item)  # T714：显示层按开关取 4977 神秘的构史诡秘说明
 	var out: Array = []
 	var keep := RegEx.create_from_string("(专属|特效|固定|套装|每级|成长|被动|伤害|暴击|穿透|掉宝)")
 	var codes := RegEx.create_from_string("(?i)\\\\[ci]\\[\\d+\\]")

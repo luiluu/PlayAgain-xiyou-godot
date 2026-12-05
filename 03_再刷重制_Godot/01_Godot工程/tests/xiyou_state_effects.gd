@@ -1514,6 +1514,9 @@ func _fixes_off() -> void:
 	XStateEffects.LOTUS_DAMAGE_7303 = false
 	XStateEffects.FIX_CRIT_1749 = false
 	XStateEffects.FIX_HALFSTEP_1666 = false
+	XStateEffects.FIX_ERUDITION_1450 = false
+	XStateEffects.FIX_MYSTERY_1446_1448 = false
+	XDamage.FIX_CONFIRM_NEG_CLAMP = false
 
 
 func _fixes_on() -> void:
@@ -1535,6 +1538,9 @@ func _fixes_on() -> void:
 	XStateEffects.LOTUS_DAMAGE_7303 = true
 	XStateEffects.FIX_CRIT_1749 = true
 	XStateEffects.FIX_HALFSTEP_1666 = true
+	XStateEffects.FIX_ERUDITION_1450 = true
+	XStateEffects.FIX_MYSTERY_1446_1448 = true
+	XDamage.FIX_CONFIRM_NEG_CLAMP = true
 
 
 func _fix_blocks() -> void:

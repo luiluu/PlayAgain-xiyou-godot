@@ -77,6 +77,12 @@ func action_ended() -> void:
 	acting = false
 
 
+## 一次命中记录计入连击总伤的数值（有 combo_hp 如智识追加段时取主击＋追加合计，否则取主击 hp／mp）
+static func hit_value(l: Dictionary) -> float:
+	var hp := float(l.get("combo_hp", l.get("hp", 0.0)))
+	return hp if hp != 0.0 else float(l.get("mp", 0.0))
+
+
 ## Game_Action.apply 一次（含其中的 executeDamage）
 func applied(user: XBattler, target: XBattler, hit: bool, damage_type: int, value: float) -> void:
 	if hit and damage_type > 0:
