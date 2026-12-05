@@ -45,6 +45,8 @@ func _ready() -> void:
 			leads = [arg.substr(7) == "1"]
 		elif arg == "--no-real":
 			do_real = false
+		elif arg.begins_with("--anchor="):
+			XQilinxing.ANCHOR_T711 = arg.substr(9) == "1"
 		elif arg.begins_with("--pick="):
 			pick = arg.substr(7)
 		elif arg == "--no-anchor":
@@ -55,7 +57,7 @@ func _ready() -> void:
 func _run() -> void:
 	XRiftAlien.ENABLED = false
 	XQilinxing.clear_cache()
-	print("T711_CFG ", JSON.stringify({"demon": demon, "cases": case_keys, "leads": leads, "pick": pick}))
+	print("T711_CFG ", JSON.stringify({"anchor": XQilinxing.ANCHOR_T711, "demon": demon, "cases": case_keys, "leads": leads, "pick": pick}))
 	for key in case_keys:
 		var c: Array = CASES[key]
 		for lead in leads:
