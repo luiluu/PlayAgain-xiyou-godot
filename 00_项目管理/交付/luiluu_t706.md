@@ -42,4 +42,6 @@
 
 ## 云端选测
 
-（待补）
+提交 50d9f14009，300 个场景／13 片全绿：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47477747177
+（首跑 run 47475988503 只因专项漏打 TEST_RESULT 行判失败，已补。）
+发行空壳检查：`发行空壳.py check` 退出 0。
