@@ -780,11 +780,12 @@ static func strike(logic, u, t) -> Dictionary:
 
 ## 破防：这一回合和下一回合受到的生命伤害 ×(1 ＋ taken_up)（XDamage 的天启篇乘区、四骑士的出伤处乘；不碰瘟疫病灶、灼痕）
 ## T514：境底承伤（铸骨、真形各 −5%）、换伤支承伤（每条 +3%）和破防同在承伤池里相加（稿第四节第 7 条）
-static func taken_mult(b) -> float:
+## T676（3B）：透传攻击方 attacker 给 XTianqiBrandRealm.taken_add（不移 −8%、定形 −6%、迎锋 −6%；迎锋＋境底＝−16% 进不死队）
+static func taken_mult(b, attacker = null) -> float:
 	var logic = _fighting(b)
 	if logic == null:
 		return 1.0
-	var add := XTianqiBrandRealm.taken_add(b)
+	var add := XTianqiBrandRealm.taken_add(b, attacker, logic)
 	var until = fight(logic).get("guard_break", {}).get(b)
 	if until != null and int(logic.turn) <= int(until):
 		add += float(fit_row("break_guard").get("taken_up", 0.3))

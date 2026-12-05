@@ -442,6 +442,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 	frame.criticalAdd = float(frame.criticalAdd) + float(live.get("crit", 0.0))  # T205：live 暴击专属段进④（爆伤池）
 	if (XTianqiLedger.CAP_NINE or XTianqiLedger.SPLIT_CAPS) and b is XEnemy:  # 伤害加成总账：九线分池（T530 SPLIT_CAPS）＋旧九线合用封顶（CAP_NINE，留给 N13 拆）
 		XTianqiLedger.apply_nine_cap(item, a, frame, cache, {"race": XTianqiLedger.hook_bonus(report.trace, "race-blessings"), "orb": XTianqiLedger.hook_bonus(report.trace, "orb-sets"), "suit": suit_add, "live": live.nine, "live_books": live.get("books", {})})
+	frame.finalAdd = float(frame.finalAdd) + XTianqiBrandRealm.final_add(a, b, dmg_type)  # T676（3B 劫火）：HP<30% 伤害 +10% 进终伤池，增量记境支（西游档／关开关恒 0）
 	var critical: bool = options.get("critical", false)
 	var critical_base := 1.5 + critical_multiplier_bonus(a)
 	var critical_mult := maxf(1.0, critical_base + float(frame.criticalAdd)) if critical else 1.0
@@ -467,7 +468,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 	var tianqi := XTianqiCombat.damage_mult(a, b)  # 天启篇档位出伤／承伤、弱者协力、助力位光环（独立乘区，只乘一次；原版档恒 1）
 	if dmg_type in [1, 5]:
 		tianqi *= XTianqiElementEffects.out_mult(a)  # 天启篇元素效果（T480）浸湿：造成的伤害 −11%（没挂恒 1）
-		tianqi *= XTianqiBrand.taken_mult(b)  # 天启篇烙印发作「破防」：这一回合和下一回合受到的生命伤害 ×1.3（只生命伤害、吸取；开关关着恒 1）
+		tianqi *= XTianqiBrand.taken_mult(b, a)  # 天启篇烙印破防＋境底承伤＋3B 迎锋／定形／不移（只生命伤害、吸取；开关关着恒 1）
 	var tq_elem := XTianqiElements.deck_on() and b is XEnemy
 	var conv_e := 0 if (explicit != null or frame.noElement) else conversion_id(item, a)
 	var orig_list := originals if not originals.is_empty() else ([] if explicit != null or frame.noElement else original_elements(item, a))

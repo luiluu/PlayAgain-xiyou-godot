@@ -3567,11 +3567,19 @@ def brand_rules(table: dict, balance: dict = None) -> list:
 
 BRAND_PARAMS = ('mhp', 'mmp', 'atk', 'def', 'mat', 'mdf', 'agi', 'luk')
 BRAND_REALM_EFFECTS = {'low_heal': ('below', 'up'), 'big_hit': ('over', 'cut'), 'rally': ('below', 'heal')}
+BRAND_POOL_GROUPS = {'amplify', 'dealt', 'taken', 'utility'}
+BRAND_POOL_GROUP_COUNTS = {'amplify': 8, 'dealt': 1, 'taken': 3, 'utility': 6}
+BRAND_POOLS = {
+    'amplify_suit', 'amplify_daofa', 'amplify_race', 'amplify_alien_affix',
+    'amplify_orb', 'amplify_runeword', 'amplify_qiyin',
+    'dealt_final', 'taken_realm', 'utility',
+}
 
 
 def _brand_realm_rules(rm, realms: list, trade: list) -> list:
-    """brand.json realm（T514，境底＋境支）：七行境底照七境顺序、数是整数；不染～逆命各有支（3/3/3/3/3/4 共 19），
-    key 不重；带 trade 的支名要在 trade.branches 里、境对得上，且没有属性；别的支正好两项属性、不含物攻魔攻（D129）。没有这一段不报（回退前的表）"""
+    """brand.json realm（T514 3A 境底＋境支；T676 3B 18 条标池）：七行境底照七境顺序、数是整数；不染～逆命各有支（3/3/3/3/3/4 共 19），
+    key 不重；带 trade 的支名要在 trade.branches 里、境对得上，且没有属性；别的支正好两项属性、不含物攻魔攻（D129）；
+    18 条通用支（非 hidden）逐条标池（pool_group/pool/target/owner=brand_branch/effect 全整数，计数 amplify=8/dealt=1/taken=3/utility=6）。"""
     if rm is None:
         return []
     bad = []
@@ -3593,6 +3601,13 @@ def _brand_realm_rules(rm, realms: list, trade: list) -> list:
                 bad.append('realm.base/%s.%s 要正好有 %s、都是非负整数百分：%s' % (b.get('realm'), k, '、'.join(subs), o))
     if not _is_int(rm.get('branch_pct')):
         bad.append('realm.branch_pct 要整数：%s' % rm.get('branch_pct'))
+    if rm.get('link_owner') != 'brand_branch':
+        bad.append('realm.link_owner 要是 brand_branch：%r' % (rm.get('link_owner'),))
+    if not _is_int(rm.get('amplify_cap_pct')) or rm.get('amplify_cap_pct') != 35:
+        bad.append('realm.amplify_cap_pct 要是整数 35：%r' % (rm.get('amplify_cap_pct'),))
+    lpools = rm.get('link_pools')
+    if not isinstance(lpools, dict) or set(lpools) != BRAND_POOL_GROUPS:
+        bad.append('realm.link_pools 要含 %s：%r' % (sorted(BRAND_POOL_GROUPS), lpools))
     groups = rm.get('branches', [])
     if [g.get('realm') for g in groups] != realms[1:]:
         bad.append('realm.branches 要是不染到逆命六组：%s' % [g.get('realm') for g in groups])
@@ -3601,6 +3616,7 @@ def _brand_realm_rules(rm, realms: list, trade: list) -> list:
         bad.append('realm.branches 每境 3 支、逆命 4 支（共 19）：%s' % sizes)
     tmap = {t.get('key'): t.get('realm') for t in trade}
     keys = []
+    pg_counts = {k: 0 for k in BRAND_POOL_GROUPS}
     for g in groups:
         for b in g.get('list', []):
             keys.append(b.get('key'))
@@ -3609,9 +3625,39 @@ def _brand_realm_rules(rm, realms: list, trade: list) -> list:
                 if tmap.get(b.get('name')) != g.get('realm') or ps:
                     bad.append('realm 换伤支 %s 要在 trade.branches 里、境对得上、不带属性' % b.get('name'))
             elif b.get('hidden'):
-                pass
+                continue
             elif len(ps) != 2 or any(p not in BRAND_PARAMS for p in ps) or {'atk', 'mat'} & set(ps):
                 bad.append('realm 支 %s 要两项属性、不带物攻魔攻（D129）：%s' % (b.get('name'), ps))
+            # T676（3B）：18 条通用支逐条标池（增量记境支，数值全整数）
+            pg = b.get('pool_group')
+            pl = b.get('pool')
+            tg = b.get('target')
+            ow = b.get('owner')
+            ef = b.get('effect')
+            if pg not in BRAND_POOL_GROUPS:
+                bad.append('realm 支 %s pool_group 不合法：%r' % (b.get('name'), pg))
+            else:
+                pg_counts[pg] += 1
+            if pl not in BRAND_POOLS:
+                bad.append('realm 支 %s pool 不合法：%r' % (b.get('name'), pl))
+            if not isinstance(tg, str) or not tg:
+                bad.append('realm 支 %s 缺 target' % b.get('name'))
+            if ow != 'brand_branch':
+                bad.append('realm 支 %s owner 要是 brand_branch（增量记境支）：%r' % (b.get('name'), ow))
+            if not isinstance(ef, dict) or not ef:
+                bad.append('realm 支 %s 缺 effect 对象' % b.get('name'))
+            else:
+                for ek, ev in ef.items():
+                    if isinstance(ev, (int, float)) and not isinstance(ev, bool) and not _is_int(ev):
+                        bad.append('realm 支 %s effect.%s 要整数（附则 E）：%r' % (b.get('name'), ek, ev))
+                if pg == 'taken':
+                    if not _is_int(ef.get('taken')) or ef['taken'] >= 0 or not isinstance(ef.get('cond'), str) or not ef['cond']:
+                        bad.append('realm 承伤支 %s effect 要有负整数 taken 和 cond：%r' % (b.get('name'), ef))
+                elif pg == 'dealt':
+                    if not _is_int(ef.get('hp_below_pct')) or ef['hp_below_pct'] <= 0 or not _is_int(ef.get('final_add_pct')) or ef['final_add_pct'] <= 0:
+                        bad.append('realm 出伤支 %s effect 要有正整数 hp_below_pct 和 final_add_pct：%r' % (b.get('name'), ef))
+    if pg_counts != BRAND_POOL_GROUP_COUNTS:
+        bad.append('realm 18 条标池分组计数不对（期望 %s，实际 %s）' % (BRAND_POOL_GROUP_COUNTS, pg_counts))
     if len(keys) != len(set(keys)):
         bad.append('realm.branches 的 key 有重复')
     if not _is_int(rm.get('swap_price_units')) or rm['swap_price_units'] < 0:
