@@ -1153,7 +1153,8 @@ func tq_garou_profile(rec: Dictionary) -> Dictionary:
 
 
 ## R1（小A 核 P1-1／P1-2）：放了模式之后的下一动真的会选认真一拳吗——付完模式的 MP／TP／HP 与冷却、开着琦玉模式，
-## 同回合再动时七印限时记上模式这一招，下回合时各技能冷却先过一回合，然后把下一动整个选一遍（_choose 试算，不记目标）；
+## 同回合再动时七印限时记上模式这一招，下回合时各技能冷却先过一回合、七印换成下回合的样子（R2，小A 核 P2-1：寂静双数回合沉默，
+## 单数回合开模式、下一动落在沉默回合就放不了认真一拳，不空开），然后把下一动整个选一遍（_choose 试算，不记目标）；
 ## 估完全部还原。选出来不是认真一拳（会改吃药、治疗，或认真一拳被封印、逆祷、限时用满、费用不够）就不铺垫
 func _tq_garou_next_serious(rec: Dictionary, same_turn: bool) -> bool:
 	var c := logic.skill_cost(actor, rec)
@@ -1170,6 +1171,7 @@ func _tq_garou_next_serious(rec: Dictionary, same_turn: bool) -> bool:
 		XTianqiQiyinRule.on_act(logic, actor, rec)
 	else:
 		actor.update_cooldowns()
+		XTianqiQiyinRule.preview_next_turn(logic)  # R2（小A 核 P2-1）：下回合的七印计数清零、寂静按下回合单双数开关
 	XActor.read_touch()  # 付了代价、进了模式视图：只读窗口里记的值作废（CHOOSE_WINDOW）
 	var pick := XSmartAI.new(logic, actor)._choose(false, _allow_items, true)
 	XSmartAIProfiles.leave(token)

@@ -5,6 +5,7 @@ extends Node
 ##     选了模式后下一动放认真一拳；条件不满足、开关关、天启篇智能 AI 分支关（西游档同路）时照旧恒 0 分不放。
 ##     R1（小A 核 P1-1／P1-2）：认真一拳被封印、七印限时只剩一次、60～70% 血带药下一动会改吃药时不铺垫。
 ## 三、R1（Kyo 12-05）：天启篇琦玉模式持续到饿狼的下一次行动、跨回合不关，那次行动结束就关；开关关回到回合结束关。
+##     R2（小A 核 P1-3／P2-1）：防御也算一次行动、结束关模式；跨回合试算推进七印寂静，单数回合不空开模式。
 
 const T541 = preload("res://tests/xiyou_t541_equip_skills.gd")
 var results: Array = []
@@ -254,5 +255,57 @@ func _test_cross_turn() -> void:
 	_check("legacy_turn_end_clears", on2 and not XGarou.saitama, {"on": on2, "after": XGarou.saitama})
 	# 卡面：天启篇模式卡不再写「本回合」「回合结束时关闭」
 	var note := str(XDB.rec("Skills", XGarou.MODE).get("note", ""))
-	_check("mode_card_next_action", note.contains("下一次行动可使用认真一拳") and not note.contains("回合结束时关闭") and not note.contains("本回合"), note)
+	_check("mode_card_next_action", note.contains("下一次行动可使用认真一拳；该次行动结束后关闭（跨回合保留）") and not note.contains("回合结束时关闭") and not note.contains("本回合"), note)
+
+	# R2（小A 核 P1-3）：天启篇防御也算一次行动——开模式→下回合防御→关；中间隔着敌人的行动（施放帧是别人的）也一样
+	g.cooldowns.clear()
+	XGarou.saitama = false
+	lg.start_turn()
+	g.tp = 200.0
+	lg.act(g, mode, g)
+	var on3 := XGarou.saitama
+	lg.turn_end_battler(g, [])
+	lg.end_turn()
+	lg.start_turn()
+	lg.act(foe, foe.attack_skill(), g)
+	var kept3 := XGarou.saitama
+	lg.act(g, XDB.rec("Skills", XBattleLogic.GUARD_SKILL), g)
+	var off_guard := not XGarou.saitama
+	lg.turn_end_battler(g, [])
+	lg.end_turn()
+	_check("guard_closes_mode", on3 and kept3 and off_guard, {"on": on3, "kept_after_enemy": kept3, "off_after_guard": off_guard})
+	# 开关关（照原版）：防御不开饿狼施放帧，模式留到回合结束
+	XGarou.TQ_SAITAMA_NEXT_ACTION = false
+	g.cooldowns.clear()
+	lg.start_turn()
+	g.tp = 200.0
+	lg.act(g, mode, g)
+	lg.act(g, XDB.rec("Skills", XBattleLogic.GUARD_SKILL), g)
+	var legacy_guard_kept := XGarou.saitama
+	lg.turn_end_battler(g, [])
+	lg.end_turn()
+	XGarou.TQ_SAITAMA_NEXT_ACTION = true
+	_check("legacy_guard_keeps_mode_until_turn_end", legacy_guard_kept and not XGarou.saitama, {"kept": legacy_guard_kept, "after": XGarou.saitama})
+
+	# R2（小A 核 P2-1）：七印寂静——单数回合只有一动，下回合双数沉默放不了认真一拳，不空开模式；
+	# 双数回合的下一回合是单数（不沉默）照常；本回合再动（单数回合不沉默）照常；试算后七印状态原样还原
+	g.cooldowns.clear()
+	_cool_others(g)
+	XGarou.saitama = false
+	g.tp = 100.0
+	g.recover_all()
+	lg.set_meta(XTianqiQiyinRule.META, {"rule": "silence", "silent": false, "skills_used": 0, "queue": [], "side_bonus": ""})
+	lg.current_order.clear()
+	lg.turn = 3
+	var p_odd := _mode_profile(lg, g)
+	var silent_after := bool(XTianqiQiyinRule.fight(lg).silent)
+	lg.turn = 4  # 假装这一回合不沉默（只看下回合 5 单数）
+	var p_even_next_odd := _mode_profile(lg, g)
+	lg.turn = 3
+	lg.current_order.append(g)
+	var p_odd_same := _mode_profile(lg, g)
+	lg.current_order.clear()
+	lg.remove_meta(XTianqiQiyinRule.META)
+	_check("silence_next_even_no_mode", p_odd.is_empty() and not silent_after and not p_even_next_odd.is_empty() and not p_odd_same.is_empty(),
+		{"odd": p_odd, "restored_silent": silent_after, "even_next_odd": p_even_next_odd, "odd_same_turn": p_odd_same})
 	lg.end_battle(0)
