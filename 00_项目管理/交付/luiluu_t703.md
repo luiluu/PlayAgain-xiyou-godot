@@ -1,34 +1,36 @@
 # 交付：luiluu/t703
 
 - 车道／工作者：C 规则·战斗 AI／cc（Opus＋medium，P8）
-- 状态：可合并（R1 返修：小A 核 P1×2＋Kyo 12-05 跨回合＋文字审）
+- 状态：可合并（R2 返修：小A 复核 R1 P1-3／P2-1＋两处文字改稿；R1：小A 核 P1×2＋Kyo 12-05 跨回合＋文字审）
 
 ## 变更记录草稿
 
 ## 2026-12-05 【cc·T703·未经审查】天启篇饿狼：「模式：拳一」持续到下一次行动（跨回合）；智能选招会放「模式：拳一」→「认真一拳」；伽马射线暴照 Kyo 定保持 30/15（dev.待定）
 
-- 依据：T699 诊断（私密仓 协作交接/核查报告/T699_饿狼对照.md，cc 核 T699_cc核.md）。改前星空三种子实战里，智能选招一次都没放 10262 和 10263。10262 本身没有伤害，估分恒为 0，所以不会被选。R1 依据：小A 核（私密仓 协作交接/核查报告/T703_小A核.md，退回 P1×2、文字要改）；Kyo 12-05 定琦玉模式持续到下一次行动、跨回合不关。
-- **琦玉模式跨回合（R1，Kyo 12-05，只动天启篇）**：`modes/xiyou/core/garou.gd` 新开关 `XGarou.TQ_SAITAMA_NEXT_ACTION`（默认 true）。天启篇里回合结束不再关模式，饿狼开模式之后的下一次行动结束就关；那次行动放认真一拳或别的招都一样。西游档照原版，回合结束时关（`_tq()` 为假，`xiyou_garou_battle` 原版对照 255/255）。false 时天启篇也回到回合结束关。
-- **模式卡面（R1，天启篇）**：原卡写的是「开启本回合的拳一模式：下一次行动可使用认真一拳；使用后或回合结束时关闭」，跟新规则对不上。`skill_rework.json` 的 skills 加了 10262 一条（note_sub 去掉原效果行，desc 换新行）：「效果：开启拳一模式，下一次行动可使用认真一拳；这次行动结束后关闭」。**玩家可见，待小A 审。**
+- 依据：T699 诊断（私密仓 协作交接/核查报告/T699_饿狼对照.md，cc 核 T699_cc核.md）。改前星空三种子实战里，智能选招一次都没放 10262 和 10263。10262 本身没有伤害，估分恒为 0，所以不会被选。R1 依据：小A 核（私密仓 协作交接/核查报告/T703_小A核.md，退回 P1×2、文字要改）；Kyo 12-05 定琦玉模式持续到下一次行动、跨回合不关。R2 依据：小A 复核 R1（私密仓 协作交接/核查报告/T703_小A复核R1.md，退回 P1-3、P2-1，两处文字改稿）。
+- **琦玉模式跨回合（R1，Kyo 12-05，只动天启篇）**：`modes/xiyou/core/garou.gd` 新开关 `XGarou.TQ_SAITAMA_NEXT_ACTION`（默认 true）。天启篇里回合结束不再关模式，饿狼开模式之后的下一次行动结束就关；那次行动放认真一拳或别的招都一样。西游档照原版，回合结束时关（`_tq()` 为假，`xiyou_garou_battle` 原版对照 255/255）。
+  - **R2（小A P1-3）防御也算一次行动**：原来防御分支不开饿狼施放帧（不调 `XGarou.begin`），`XGarou.finish` 见帧不是这次的就提前返回，开着模式连续防御能一直留着。`battle_logic.gd` 防御分支在 `XGarou.next_action_mode()` 为真（天启篇＋开关开）时补调 `XGarou.begin(u, skill)`，防御结束就关模式；西游档、开关关时不调，照旧。物品本来就走 `execute`→`begin`，不用改。false 时天启篇也回到回合结束关。
+- **模式卡面（R1，天启篇）**：原卡写的是「开启本回合的拳一模式：下一次行动可使用认真一拳；使用后或回合结束时关闭」，跟新规则对不上。`skill_rework.json` 的 skills 加了 10262 一条（note_sub 去掉原效果行，desc 换新行）：R2 照小A 改稿：「效果：开启拳一模式，下一次行动可使用认真一拳；该次行动结束后关闭（跨回合保留）」。**玩家可见，小A 改稿原样照抄，待小A 审定。**
 - **智能选招**：`modes/xiyou/battle/smart_ai.gd` 新增 `tq_garou_profile`、`_tq_garou_next_serious`、`_tq_garou_dmg`。`score_candidate` 里档案为空时补问一次；`smart_ai_profiles.gd` 的 `enter`／`leave` 加了 `"garou"` 视图。只在天启篇（`tq_on`）走，以下条件全部满足时才给饿狼的 10262 挂铺垫档案（followupSkill＝10263，setupActions 0，按认真一拳的分×0.92 估）：
   1. 本回合后面还轮得到饿狼，或者模式能留到下回合（跨回合开关开着）；
   2. 会认真一拳且本场没用过；
   3. 付完模式后 TP 还够认真一拳；
   4. 认真一拳的期望伤害÷2 高过此刻任何一招一动的期望伤害；
-  5. **（R1，小A P1-1／P1-2）**按真实条件把下一动试选一遍，选出来的必须是认真一拳。试选时付掉模式的 MP／TP／HP 和冷却、开着琦玉模式；同回合再动时七印限时把模式记一次；下回合则把冷却先过一回合。试选用 `_choose(dry=true)`，不记目标，算完全部还原。
+  5. **（R1，小A P1-1／P1-2）**按真实条件把下一动试选一遍，选出来的必须是认真一拳。试选时付掉模式的 MP／TP／HP 和冷却、开着琦玉模式；同回合再动时七印限时把模式记一次；下回合则把冷却先过一回合，**并把七印换成下回合开始时的样子（R2，小A P2-1）：新函数 `XTianqiQiyinRule.preview_next_turn` 把限时计数清零、寂静按下回合单双数开关（单数回合开模式、下回合双数沉默放不了认真一拳，就不铺垫）**。试选用 `_choose(dry=true)`，不记目标，算完全部还原。
   - 下一动会改吃药或治疗、认真一拳被封印／逆祷／限时用满／费用不够、或下回合伽马射线暴就能放时，都不铺垫。
   - 小A 复现的「60～70% 血带秘制治疗药水」三档，专项里模式现在 0 分（第一动选核分裂，没有开了模式再吃药的情况）。
 - 回退开关 `XSmartAI.TQ_GAROU_SERIOUS`（默认 true；false＝照旧，模式恒 0 分）。西游档与别的角色不进：只认 10262，入口先查 `tq_on()`、`XGarou.own`。
 - 伽马射线暴 10261：Kyo 12-05 定保持 30/15、不加 sub_stats，与 main 字节相同（本单前几版试过方案 A 29.1，已撤，见「本分支提交」）。
 - 更正：T643 交付单（`1a185b866:00_项目管理/交付/luiluu_t643.md` 第 105 行）双动段落里认真一拳写的 **37,616**（连招÷认真一拳 1.21×）是 R1 前 `d253fe1fc` 的旧值。R1 `0357c68cc` 把 10263 改成 4 段×(物攻2＋魔攻8%＋生命2%)，dev.1003 起实打 **24,368**（连招 45,559÷24,368＝1.87×）。T699 和本单复跑 T643 专项都是 24,368。
-- 专项 `tests/xiyou_tianqi_t703.tscn`（17 项）覆盖：
+- 专项 `tests/xiyou_tianqi_t703.tscn`（20 项）覆盖：
   - 伽马射线暴仍为 30/15，单段含档不超上限；
   - 旧规则（跨回合关）下只有一动时不放模式；跨回合下一动也能铺垫；下回合伽马就转好时不铺垫；
   - 有再动时选模式、下一动选认真一拳；伽马能放时不放模式；
   - TP 98、认真一拳已用过、开关关、天启篇智能 AI 分支关都不挂档案；别的技能不进；
   - R1：认真一拳被封印时不铺垫；限时只剩一次时不铺垫（剩两次照常，试算后计数还原）；60%／65%／70% 血带药不会开了模式改吃药；
   - 跨回合：开模式→回合结束仍开→下回合能用认真一拳→放别的招后关；开关关回到回合结束关；卡面换成新说法。
-- 玩家可见（待小A 审）：天启篇里「模式：拳一」开启后会保留到英雄猎人的下一次行动，不再在回合结束时关闭。天启篇开启智能战斗 AI 自动战斗时，英雄猎人（星空形态）在 TP 足够、且伽马射线暴与核分裂重力拳都在冷却时，会先开启「模式：拳一」，再在下一次行动（同一回合的额外行动或下一回合）施放「认真一拳」。
+  - R2：开模式→下回合中间隔一次敌人行动→防御→模式关（`guard_closes_mode`）；开关关时防御不关、回合结束才关（`legacy_guard_keeps_mode_until_turn_end`）；七印寂静单数回合只有一动不开模式、下回合单数照常、本回合再动照常、试算后 `silent` 原样（`silence_next_even_no_mode`）。两处修复各自撤掉时，对应用例都会失败（本机实测 18/20）。
+- 玩家可见（R2 照小A 改稿原样，待小A 审定）：天启篇中，「模式：拳一」开启后会保留至英雄猎人的下一次行动（不再于回合结束时关闭），并在该次行动结束后关闭。开启智能战斗 AI 自动战斗时，英雄猎人（星空形态）在 TP 足够且伽马射线暴、核分裂重力拳都在冷却时，会先开启「模式：拳一」，再于下一次行动（同回合额外行动或下一回合）施放「认真一拳」。
 
 ## 交接板
 
@@ -54,6 +56,8 @@
 | `XSmartAI._choose`（加第三个参数 `dry := false`；记 `_allow_items`） | 9 处（`git grep -nE '\._choose[[:space:]]*\(' -- '*.gd'`） | 产品代码 3 处：`choose` 两处照旧不传 dry（默认 false，行为不变）；只有 `_tq_garou_next_serious` 传 true，试算时不调 prepareTarget。测试 6 处（`xiyou_tianqi_smart_ai` 2、`xiyou_toji_battle` 4）都不传 dry，行为不变（前者本机 95/95，后者在云端选测）。`_allow_items` 只给这个试算用 |
 | `XSmartAIProfiles.enter`／`leave`（`"garou"` 视图） | 12 处（`git grep -nE 'XSmartAIProfiles\.(enter\|leave)[[:space:]]*\(' -- '*.gd'`） | 调用方 12 处逐处结论：新 `match` 分支只在 kind＝"garou" 时进，只有 T703 两处给这个 kind；raven／sukuna／mira 三支没改；`leave` 还原 `XGarou.saitama`（专项断言估完 saitama 仍为 false） |
 | `XGarou.finish`／`XGarou.turn_end`（天启篇模式留到下一次行动） | finish 3 处、turn_end 1 处（`git grep -nE 'XGarou\.(finish\|turn_end)[[:space:]]*\(' -- '*.gd'`） | `battle_logic.gd` 正常行动、强制行动两处 finish 与 `t445_book_probe` 一处：只在 `own(u)` 且天启篇时多关一次模式（放的不是模式本身）；turn_end 只在天启篇不关模式。西游档两处都与改前相同（`xiyou_garou_battle` 255/255、`xiyou_garou_progress` 180/180） |
+| `XGarou.begin`（R2：防御分支补调） | 2 处（`git grep -nE 'XGarou\.begin[[:space:]]*\(' -- '*.gd'`） | `execute` 一处照旧；新加的防御分支一处只在 `next_action_mode()` 为真（天启篇＋开关开）时调。防御不是拳（`is_fist` 假）、不是敌人，`finish` 只走到关模式那行；西游档不调，`xiyou_garou_battle` 255/255、`xiyou_garou_progress` 180/180 |
+| `XTianqiQiyinRule.preview_next_turn`（R2 新函数） | 1 处（`git grep -nE 'preview_next_turn[[:space:]]*\(' -- '*.gd'`） | 只有 `_tq_garou_next_serious` 跨回合支调用；只改 `fight()` 的 skills_used／owner_skills／silent，调用方用 `f_saved` 深拷贝还原（专项断言 silent 原样），不扣血、不说话、不动画面。`xiyou_tianqi_battle_rules` 144/144 |
 | `XGarou.TQ_SAITAMA_NEXT_ACTION`（新开关） | 新增 | 默认 true；false 时天启篇也回合结束关。专项 `legacy_turn_end_clears`、`no_extra_action_no_mode_legacy` 碰过回退支 |
 | `XSmartAI.TQ_GAROU_SERIOUS`（开关） | 已有 | 默认 true；false 时 `tq_garou_profile` 直接返回 `{}`（专项 `guards`） |
 | `skill_rework.json` skills 加 10262 | 数据 | 只改天启篇卡面（note_sub＋desc），没有 damage／tp／cooldown 字段，不改结算；`天启篇数据校验.py` 全部通过 |
@@ -111,6 +115,16 @@
 
 ## 验证
 
+**R2（提交 9a13df71e）**
+
+- 新专项 `xiyou_tianqi_t703`：20/20（本机，临时 HOME，`--audio-driver Dummy`）
+- `xiyou_garou_battle` 255/255、`xiyou_garou_progress` 180/180、`xiyou_tianqi_t643` 13/13、`xiyou_tianqi_smart_ai` 95/95、`xiyou_tianqi_battle_rules` 144/144、`xiyou_smart_ai_profile` 882/882（本机，临时 HOME，串行单实例，每次启动前全机 Godot 1～2 个）
+- `天启篇数据校验.py`：R2_DATA
+- 云端选测：R2_CLOUD
+- 量数：R2 没重量。两处改动不碰 T643／T699 木桩量数的路径——量数场没有七印寂静规则，木桩上饿狼开模式后下一动就是认真一拳、中间不防御——所以沿用 R1 的数（下表）。我猜结果不变，没实跑核实。
+
+**R1**
+
 - 新专项 `xiyou_tianqi_t703`：17/17（本机，临时 HOME）
 - `xiyou_garou_battle`（西游档原版对照）255/255、`xiyou_garou_progress` 180/180、`xiyou_tianqi_t643` 13/13、`xiyou_tianqi_smart_ai` 95/95、`xiyou_smart_ai_profile` 882/882（本机，临时 HOME，串行单实例）
 - `天启篇数据校验.py`：全部通过
@@ -123,3 +137,5 @@
 - 99dc7351c WIP：伽马射线暴还原 30/15（Kyo 12-05 定），专项改守 30/15
 - 1aedfafee／5b72eef25：首版交付单、补 .uid
 - 1518a2055 WIP：R1 琦玉模式持续到下一次行动＋模式卡面；铺垫前试选下一动必须是认真一拳（小A P1-1／P1-2）；专项 17/17
+- 08e05116f／161b6cbc4：R1 交付单、补云端选测
+- 9a13df71e WIP：R2 防御也关琦玉模式（小A P1-3）；跨回合试算推进七印寂静与限时计数（P2-1）；10262 卡面照小A 改稿；专项 20/20
