@@ -1,0 +1,19 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+T536_BENCH|relem=6|rand=1|fixed=1
+=== T438 TEMPLATE B (B_九死4强同级毕业装(含常规神话)) diff=jiusi artifact=none teams=1 ===
+T536_RATE|B|36|plague|20537124|118|6|0.7000|0.6000
+T536_RATE|B|36|plague|20537124|99|6|0.7000|0.6000
+T536_RATE|B|36|plague|20537124|102|6|0.6000|0.6000
+T536_RATE|B|36|plague|20537124|130|6|0.7000|0.6000
+T536_RATE|B|36|plague|20537125|118|6|0.7000|0.6000
+T536_RATE|B|36|plague|20537125|99|6|0.7000|0.6000
+T536_RATE|B|36|plague|20537125|102|6|0.6000|0.6000
+T536_RATE|B|36|plague|20537125|130|6|0.7000|0.6000
+T536_RATE|B|36|plague|20537126|118|6|0.7000|0.6000
+T536_RATE|B|36|plague|20537126|99|6|0.7000|0.6000
+T536_RATE|B|36|plague|20537126|102|6|0.6000|0.6000
+T536_RATE|B|36|plague|20537126|130|6|0.7000|0.6000
+T438_ROW tpl=B diff=jiusi art=none floor=36 line=plague lv=81 win=2/3(66.7%) inst=0 turns=5.3 dead=1.33 falls=0.33
+T438_ROW tpl=B diff=jiusi art=none floor=36 line=TOTAL lv=81 win=2/3(66.7%) inst=0 turns=5.3 dead=1.33 falls=0.33 req=78.4(med=80,70..80) myth=80.0%
+T438_DONE seconds=40.48
