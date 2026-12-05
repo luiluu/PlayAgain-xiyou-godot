@@ -722,7 +722,7 @@ func _elements() -> void:
 	t_ds.refresh_passive()
 	lg_ds.end_battle(0)
 
-	# 4) 免疫（状态 0）与元素吸收（天蓬元帅雷电吸收）
+	# 4) 免疫（限时状态 0）与元素吸收（随封顶口径：T693 合入后默认天启篇关闭吸收正常承伤，封顶回退关时走吸收回血）
 	var lg_b := _logic("war")
 	var kn_b: XEnemy = lg_b.enemies[0]
 	var t_b: XActor = lg_b.actors[0]
@@ -733,16 +733,31 @@ func _elements() -> void:
 	var r_imm := XTianqiHorsemen._strike(lg_b, kn_b, t_b, sk_fire, 100000.0, false)
 	t_b.remove_state(1375)
 	_check("elem_immune_zero", float(r_imm.hp) == 0.0, r_imm.hp)
-	# 元素吸收（<Element Absorb: 5>）对雷段回血（负 hpDamage）
+	# 默认天启篇（ELEM_RESIST_CAP 开）：挂 <Element Absorb: 5> 时，_strike 严格跟随 strike_element_rate 口径
+	# （T693 合入后 rate>0 正常按封顶承伤；合入前 rate<0 走吸收回血）
 	t_b.hp = floorf(t_b.mhp * 0.5)
 	var hp_pre := t_b.hp
 	var prev_eq := t_b.equips.duplicate(true)
 	t_b.equips = [mk_armor.call([], [], "<Element Absorb: 5>")]
 	t_b.refresh_passive()
+	var er_abs_def := XTianqiHorsemen.strike_element_rate(t_b, 5, lg_b.state)
 	var r_abs := XTianqiHorsemen._strike(lg_b, kn_b, t_b, sk_th, 100000.0, false)
+	var abs_def_ok := (float(r_abs.hp) < 0.0 and t_b.hp > hp_pre) if er_abs_def < 0.0 else (er_abs_def > 0.0 and float(r_abs.hp) > 0.0 and t_b.hp < hp_pre)
+	_check("elem_absorb_follows_rate", abs_def_ok, [er_abs_def, r_abs.hp, hp_pre, t_b.hp])
+	# 封顶回退关（ELEM_RESIST_CAP=false）对照：验证 _strike 的负倍率元素吸收回血分支仍可工作
+	var prev_cap := XTianqiLedger.ELEM_RESIST_CAP
+	XTianqiLedger.ELEM_RESIST_CAP = false
+	t_b.equips = [mk_armor.call([], [], "<Element Absorb: 5>")]
+	t_b.refresh_passive()
+	t_b.hp = floorf(t_b.mhp * 0.5)
+	var hp_pre_off := t_b.hp
+	var er_abs_off := XTianqiHorsemen.strike_element_rate(t_b, 5, lg_b.state)
+	var r_abs_off := XTianqiHorsemen._strike(lg_b, kn_b, t_b, sk_th, 100000.0, false)
+	XTianqiLedger.ELEM_RESIST_CAP = prev_cap
 	t_b.equips = prev_eq
 	t_b.refresh_passive()
-	_check("elem_absorb_heals", float(r_abs.hp) < 0.0 and t_b.hp > hp_pre, [r_abs.hp, hp_pre, t_b.hp])
+	_check("elem_absorb_heals_when_cap_off", er_abs_off < 0.0 and float(r_abs_off.hp) < 0.0 and t_b.hp > hp_pre_off,
+		[er_abs_off, r_abs_off.hp, hp_pre_off, t_b.hp])
 	lg_b.end_battle(0)
 
 	# 5) 西游档零改动
