@@ -1018,6 +1018,8 @@ func score_candidate(rec: Dictionary, item: bool, ctx: Dictionary, dir := {}) ->
 		ctx.friends.filter(func(t): return (t.is_dead() and not revive_planned(logic, t)) if for_dead_friend(d) else t.is_alive())
 	targets = XAlienBattle.filter_targets(actor, rec, targets)  # 恶愿：除自己外
 	var p := profile(actor, rec)
+	if p.is_empty() and not item:
+		p = tq_garou_profile(rec)
 	if p.has("targetAllowed"):
 		targets = targets.filter(func(t): return p.targetAllowed.call(t, ctx, self))  # 档案的目标限制（云裳敕衣点神、赠行）
 	if targets.is_empty() or (XAlienBattle._mode(rec) == "wish" and not XAlienBattle.wish_affordable(actor, rec)):
@@ -1105,6 +1107,26 @@ func score_candidate(rec: Dictionary, item: bool, ctx: Dictionary, dir := {}) ->
 	if p.has("prepareTarget"):
 		out.prepare = p.prepareTarget.bind(best.target, ctx, self)  # 选中这个候选时再记（原版记在各候选自己的 action 上）
 	return out
+
+
+## T703（Kyo 12-05「两样都改」，T699 诊断）：天启篇饿狼星空的「模式：琦玉」10262 本身没伤害、恒 0 分，智能选招从来不放，
+## 每场一次的认真一拳 10263 也就放不出来。天启篇星空每回合只有 1 动＋再动 10%，琦玉模式回合结束就关，所以只在
+## 「这一回合后面还轮得到饿狼」（当前回合顺序里还有她，OTB 再动连排在后）、认真一拳已会且没用过（冷却 0）、付完模式后 TP 还够
+## 认真一拳时，给模式挂一条铺垫档案：followupSkill＝认真一拳、setupActions 1（两动摊薄：(0＋认真一拳分)÷2×0.92），在琦玉模式视图上估；
+## 不满足照旧恒 0 分。只看饿狼 10262、只在天启篇（tq_on）走，西游档与别的角色不进。
+## true＝上面这样；false＝照旧（模式恒 0 分、智能选招不放）
+static var TQ_GAROU_SERIOUS := true
+
+
+func tq_garou_profile(rec: Dictionary) -> Dictionary:
+	if not TQ_GAROU_SERIOUS or int(rec.get("id", 0)) != XGarou.MODE or not tq_on() or not XGarou.own(actor) or XGarou.saitama:
+		return {}
+	if not actor.skill_ids.has(XGarou.SERIOUS) or actor.cooldown_left(XGarou.SERIOUS) > 0 or not logic.current_order.has(actor):
+		return {}
+	var serious := XDB.rec("Skills", XGarou.SERIOUS)
+	if serious.is_empty() or actor.tp - float(logic.skill_cost(actor, rec).tp) < float(logic.skill_cost(actor, serious).tp):
+		return {}
+	return {"future": "garou", "setupActions": 1, "followupSkill": XGarou.SERIOUS}
 
 
 ## 铺垫后的后续技能分：付完本技能的 MP／TP／HP 代价（原版 Object.create 出的 future）后按 noSetup 打分。
