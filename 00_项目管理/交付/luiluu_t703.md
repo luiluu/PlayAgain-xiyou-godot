@@ -119,8 +119,8 @@
 
 - 新专项 `xiyou_tianqi_t703`：20/20（本机，临时 HOME，`--audio-driver Dummy`）
 - `xiyou_garou_battle` 255/255、`xiyou_garou_progress` 180/180、`xiyou_tianqi_t643` 13/13、`xiyou_tianqi_smart_ai` 95/95、`xiyou_tianqi_battle_rules` 144/144、`xiyou_smart_ai_profile` 882/882（本机，临时 HOME，串行单实例，每次启动前全机 Godot 1～2 个）
-- `天启篇数据校验.py`：R2_DATA
-- 云端选测：R2_CLOUD
+- `天启篇数据校验.py`：全部通过（退出码 0）
+- 云端选测：通过，167 个场景、12 片，最长一片 13.4 分钟（提交 4b1e9b2e40，基准 161b6cbc49）。运行页 https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47498635172 ；`gh run watch` 等到跑完，退出码 0，15 个 job 全部 success
 - 量数：R2 没重量。两处改动不碰 T643／T699 木桩量数的路径——量数场没有七印寂静规则，木桩上饿狼开模式后下一动就是认真一拳、中间不防御——所以沿用 R1 的数（下表）。我猜结果不变，没实跑核实。
 
 **R1**
