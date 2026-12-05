@@ -35,7 +35,7 @@ static var NEWER_FIRST := true
 static var TEMPLATE := true
 ## 回退开关（O-675，T529）：false＝攻类模板套退回 T515 做法（进终伤／元素词条池，共用默认 values 排，attack_mult 恒 1）
 static var ATTACK_STANDALONE := true
-## 回退开关（O-待定，T694）：false＝带 tiers 的混合套退回单档取最高已达档，不按每档各归一类
+## 回退开关（O-708，T694）：false＝带 tiers 的混合套退回单档取最高已达档，不按每档各归一类
 static var PER_TIER := true
 ## 一人最多生效几套（养成线 v0.3 第三节第 3 条：一人最多两套）
 const CAP := 2
