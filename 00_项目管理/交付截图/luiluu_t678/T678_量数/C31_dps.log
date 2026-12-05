@@ -1,0 +1,71 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+T678_BENCH|mode=slot|cap_on=1
+VP_TEST_MODE|entry=t678_growth_artifact_bench|real=false|isolated=false
+T678_SLOT_TEAM tpl=C floor=31 line=war field=["三爷", "白色恶魔", "压力怪", "我们的光"] dps=95(三爷) tank=131(压力怪)
+T678_DPS key=none atk=7259/7259 dmg=6778/6778(unbuf=+0.0%,buf=+0.0%) w_base=0.0%(turn=0.0%) w_gain=+0.0% win=3/3 med_t=13.0
+T678_CASE side=dps key=none seed=1 won=true lost=false aborted=false turns=13 b_dmg=0 u_dmg=406682 b_turns=0 fame_gain=0
+T678_CASE side=dps key=none seed=2 won=true lost=false aborted=false turns=14 b_dmg=0 u_dmg=350399 b_turns=0 fame_gain=0
+T678_CASE side=dps key=none seed=3 won=true lost=false aborted=false turns=12 b_dmg=0 u_dmg=301645 b_turns=0 fame_gain=0
+T678_DPS key=hubris_0 atk=7259/7985 dmg=7384/8765(unbuf=+8.9%,buf=+29.3%) w_base=0.0%(turn=0.0%) w_gain=+8.9% win=3/3 med_t=13.0
+T678_CASE side=dps key=hubris_0 seed=1 won=true lost=false aborted=false turns=13 b_dmg=0 u_dmg=406682 b_turns=0 fame_gain=1
+T678_CASE side=dps key=hubris_0 seed=2 won=true lost=false aborted=false turns=14 b_dmg=0 u_dmg=350399 b_turns=0 fame_gain=1
+T678_CASE side=dps key=hubris_0 seed=3 won=true lost=false aborted=false turns=12 b_dmg=0 u_dmg=301645 b_turns=0 fame_gain=1
+T678_DPS key=hubris_10 atk=7259/8711 dmg=7384/10236(unbuf=+8.9%,buf=+51.0%) w_base=0.0%(turn=0.0%) w_gain=+8.9% win=3/3 med_t=13.0
+T678_CASE side=dps key=hubris_10 seed=1 won=true lost=false aborted=false turns=13 b_dmg=0 u_dmg=406682 b_turns=0 fame_gain=1
+T678_CASE side=dps key=hubris_10 seed=2 won=true lost=false aborted=false turns=14 b_dmg=0 u_dmg=350399 b_turns=0 fame_gain=1
+T678_CASE side=dps key=hubris_10 seed=3 won=true lost=false aborted=false turns=12 b_dmg=0 u_dmg=301645 b_turns=0 fame_gain=1
+T678_DPS key=ataraxia_0 atk=7259/8711 dmg=7730/10696(unbuf=+14.0%,buf=+57.8%) w_base=0.0%(turn=0.0%) w_gain=+14.0% win=3/3 med_t=13.0
+T678_CASE side=dps key=ataraxia_0 seed=1 won=true lost=false aborted=false turns=13 b_dmg=0 u_dmg=406682 b_turns=0 fame_gain=1
+T678_CASE side=dps key=ataraxia_0 seed=2 won=true lost=false aborted=false turns=14 b_dmg=0 u_dmg=350399 b_turns=0 fame_gain=1
+T678_CASE side=dps key=ataraxia_0 seed=3 won=true lost=false aborted=false turns=12 b_dmg=0 u_dmg=301645 b_turns=0 fame_gain=1
+T678_DPS key=ataraxia_10 atk=7259/9437 dmg=7730/12312(unbuf=+14.0%,buf=+81.6%) w_base=0.0%(turn=0.0%) w_gain=+14.0% win=3/3 med_t=13.0
+T678_CASE side=dps key=ataraxia_10 seed=1 won=true lost=false aborted=false turns=13 b_dmg=0 u_dmg=406682 b_turns=0 fame_gain=1
+T678_CASE side=dps key=ataraxia_10 seed=2 won=true lost=false aborted=false turns=14 b_dmg=0 u_dmg=350399 b_turns=0 fame_gain=1
+T678_CASE side=dps key=ataraxia_10 seed=3 won=true lost=false aborted=false turns=12 b_dmg=0 u_dmg=301645 b_turns=0 fame_gain=1
+T678_DPS key=crown_0 atk=7259/7259 dmg=6778/6778(unbuf=+0.0%,buf=+0.0%) w_base=0.0%(turn=0.0%) w_gain=+0.0% win=3/3 med_t=13.0
+T678_CASE side=dps key=crown_0 seed=1 won=true lost=false aborted=false turns=13 b_dmg=0 u_dmg=406682 b_turns=0 fame_gain=0
+T678_CASE side=dps key=crown_0 seed=2 won=true lost=false aborted=false turns=14 b_dmg=0 u_dmg=350399 b_turns=0 fame_gain=0
+T678_CASE side=dps key=crown_0 seed=3 won=true lost=false aborted=false turns=12 b_dmg=0 u_dmg=301645 b_turns=0 fame_gain=0
+T678_DPS key=crown_30 atk=9333/9333 dmg=10660/10660(unbuf=+57.3%,buf=+57.3%) w_base=0.0%(turn=0.0%) w_gain=+57.3% win=3/3 med_t=14.0
+T678_CASE side=dps key=crown_30 seed=1 won=true lost=false aborted=false turns=14 b_dmg=0 u_dmg=677751 b_turns=0 fame_gain=0
+T678_CASE side=dps key=crown_30 seed=2 won=true lost=false aborted=false turns=16 b_dmg=0 u_dmg=537787 b_turns=0 fame_gain=0
+T678_CASE side=dps key=crown_30 seed=3 won=true lost=false aborted=false turns=10 b_dmg=0 u_dmg=407509 b_turns=0 fame_gain=0
+T678_DPS key=relic_war atk=7259/7259 dmg=6778/6778(unbuf=+0.0%,buf=+0.0%) w_base=0.0%(turn=0.0%) w_gain=+0.0% win=3/3 med_t=13.0
+T678_CASE side=dps key=relic_war seed=1 won=true lost=false aborted=false turns=13 b_dmg=0 u_dmg=484660 b_turns=0 fame_gain=0
+T678_CASE side=dps key=relic_war seed=2 won=true lost=false aborted=false turns=17 b_dmg=0 u_dmg=392669 b_turns=0 fame_gain=0
+T678_CASE side=dps key=relic_war seed=3 won=true lost=false aborted=false turns=12 b_dmg=0 u_dmg=305053 b_turns=0 fame_gain=0
+T678_DPS key=relic_plague atk=7259/7259 dmg=6778/6778(unbuf=+0.0%,buf=+0.0%) w_base=0.0%(turn=0.0%) w_gain=+0.0% win=3/3 med_t=13.0
+T678_CASE side=dps key=relic_plague seed=1 won=true lost=false aborted=false turns=13 b_dmg=0 u_dmg=353591 b_turns=0 fame_gain=0
+T678_CASE side=dps key=relic_plague seed=2 won=true lost=false aborted=false turns=14 b_dmg=0 u_dmg=213062 b_turns=0 fame_gain=0
+T678_CASE side=dps key=relic_plague seed=3 won=true lost=false aborted=false turns=12 b_dmg=0 u_dmg=195984 b_turns=0 fame_gain=0
+T678_DPS key=relic_famine atk=7259/7259 dmg=6778/6778(unbuf=+0.0%,buf=+0.0%) w_base=0.0%(turn=0.0%) w_gain=+0.0% win=3/3 med_t=13.0
+T678_CASE side=dps key=relic_famine seed=1 won=true lost=false aborted=false turns=13 b_dmg=0 u_dmg=406682 b_turns=0 fame_gain=0
+T678_CASE side=dps key=relic_famine seed=2 won=true lost=false aborted=false turns=14 b_dmg=0 u_dmg=350399 b_turns=0 fame_gain=0
+T678_CASE side=dps key=relic_famine seed=3 won=true lost=false aborted=false turns=12 b_dmg=0 u_dmg=301645 b_turns=0 fame_gain=0
+T678_DPS key=relic_death atk=7259/7259 dmg=6778/6778(unbuf=+0.0%,buf=+0.0%) w_base=0.0%(turn=0.0%) w_gain=+0.0% win=3/3 med_t=12.0
+T678_CASE side=dps key=relic_death seed=1 won=true lost=false aborted=false turns=12 b_dmg=0 u_dmg=177391 b_turns=0 fame_gain=0
+T678_CASE side=dps key=relic_death seed=2 won=true lost=false aborted=false turns=16 b_dmg=0 u_dmg=204468 b_turns=0 fame_gain=0
+T678_CASE side=dps key=relic_death seed=3 won=true lost=false aborted=false turns=12 b_dmg=0 u_dmg=200231 b_turns=0 fame_gain=0
+T678_DPS key=qiyin_bow_crown atk=7259/7259 dmg=6778/6778(unbuf=+0.0%,buf=+0.0%) w_base=0.0%(turn=0.0%) w_gain=+0.0% win=3/3 med_t=14.0
+T678_CASE side=dps key=qiyin_bow_crown seed=1 won=true lost=false aborted=false turns=15 b_dmg=0 u_dmg=411882 b_turns=0 fame_gain=0
+T678_CASE side=dps key=qiyin_bow_crown seed=2 won=true lost=false aborted=false turns=14 b_dmg=0 u_dmg=316837 b_turns=0 fame_gain=0
+T678_CASE side=dps key=qiyin_bow_crown seed=3 won=true lost=false aborted=false turns=12 b_dmg=0 u_dmg=301645 b_turns=0 fame_gain=0
+T678_DPS key=qiyin_great_sword atk=7259/7259 dmg=6778/6778(unbuf=+0.0%,buf=+0.0%) w_base=0.0%(turn=0.0%) w_gain=+0.0% win=3/3 med_t=13.0
+T678_CASE side=dps key=qiyin_great_sword seed=1 won=true lost=false aborted=false turns=13 b_dmg=0 u_dmg=457234 b_turns=0 fame_gain=0
+T678_CASE side=dps key=qiyin_great_sword seed=2 won=true lost=false aborted=false turns=14 b_dmg=0 u_dmg=350399 b_turns=0 fame_gain=0
+T678_CASE side=dps key=qiyin_great_sword seed=3 won=true lost=false aborted=false turns=12 b_dmg=0 u_dmg=301645 b_turns=0 fame_gain=0
+T678_DPS key=qiyin_scales atk=7259/7259 dmg=9015/9015(unbuf=+33.0%,buf=+33.0%) w_base=0.0%(turn=0.0%) w_gain=+33.0% win=3/3 med_t=14.0
+T678_CASE side=dps key=qiyin_scales seed=1 won=true lost=false aborted=false turns=14 b_dmg=0 u_dmg=573984 b_turns=0 fame_gain=0
+T678_CASE side=dps key=qiyin_scales seed=2 won=true lost=false aborted=false turns=14 b_dmg=0 u_dmg=465043 b_turns=0 fame_gain=0
+T678_CASE side=dps key=qiyin_scales seed=3 won=true lost=false aborted=false turns=10 b_dmg=0 u_dmg=359645 b_turns=0 fame_gain=0
+T678_DPS key=qiyin_grey_scythe atk=7259/7259 dmg=6778/6778(unbuf=+0.0%,buf=+0.0%) w_base=0.0%(turn=0.0%) w_gain=+0.0% win=3/3 med_t=13.0
+T678_CASE side=dps key=qiyin_grey_scythe seed=1 won=true lost=false aborted=false turns=13 b_dmg=0 u_dmg=406682 b_turns=0 fame_gain=0
+T678_CASE side=dps key=qiyin_grey_scythe seed=2 won=true lost=false aborted=false turns=14 b_dmg=0 u_dmg=358011 b_turns=0 fame_gain=0
+T678_CASE side=dps key=qiyin_grey_scythe seed=3 won=true lost=false aborted=false turns=12 b_dmg=0 u_dmg=305325 b_turns=0 fame_gain=0
+T678_DPS key=qiyin_seven_seal_scroll atk=7259/7259 dmg=6778/6778(unbuf=+0.0%,buf=+0.0%) w_base=0.0%(turn=0.0%) w_gain=+0.0% win=3/3 med_t=13.0
+T678_CASE side=dps key=qiyin_seven_seal_scroll seed=1 won=true lost=false aborted=false turns=13 b_dmg=0 u_dmg=373177 b_turns=0 fame_gain=0
+T678_CASE side=dps key=qiyin_seven_seal_scroll seed=2 won=true lost=false aborted=false turns=14 b_dmg=0 u_dmg=351230 b_turns=0 fame_gain=0
+T678_CASE side=dps key=qiyin_seven_seal_scroll seed=3 won=true lost=false aborted=false turns=10 b_dmg=0 u_dmg=220438 b_turns=0 fame_gain=0
+T678_ZERO_CHECKS={}
+T678_SLOT_DONE seconds=2818.51
