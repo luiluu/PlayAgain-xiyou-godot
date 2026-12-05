@@ -1,0 +1,27 @@
+{
+ "sha": "beafde2b5556bc3560ef1b8c69a6ad51e905b93c",
+ "branch": "ci/main",
+ "mode": "affected",
+ "base": "7f939e241837241d6406081c0a454ebe8b665055",
+ "passed": true,
+ "scenes": 6,
+ "failed": [],
+ "flaky": [],
+ "lostShards": [],
+ "jobStatus": "success",
+ "shards": 1,
+ "longestShardSeconds": 152.0,
+ "testSeconds": 191,
+ "generatedRef": "refs/ci/generated/main",
+ "generatedCommit": "7f7cc73cc504821d93480d517c372a4708690bec",
+ "runUrl": "https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47455554401",
+ "sceneNames": [
+  "xiyou_json_cache.tscn",
+  "xiyou_text_batch23.tscn",
+  "xiyou_tianqi_affix_text.tscn",
+  "xiyou_tianqi_balance.tscn",
+  "xiyou_tianqi_skills.tscn",
+  "xiyou_tianqi_suit_template.tscn"
+ ],
+ "time": "2026-12-05T00:42:13+00:00"
+}
