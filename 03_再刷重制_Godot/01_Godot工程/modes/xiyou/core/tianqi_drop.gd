@@ -147,6 +147,10 @@ static func sources_of(a: XActor) -> Array:
 		var plus: Array = b.get("bResultPlus", [])
 		if plus.size() > 2 and float(plus[2]) != 0.0:
 			out.append({"name": "套装", "value": float(plus[2]) if b.has("tqTemplate") else tier(float(plus[2]))})  # 原版套装模板（T515）已按表值封顶，不再落档
+	for b in XTianqiSuitFixed.active(a):  # 2E 单件套拆归装备固有特效（T672，按选项 A 总额不变、照旧落档）
+		var plus: Array = b.get("bResultPlus", [])
+		if plus.size() > 2 and float(plus[2]) != 0.0:
+			out.append({"name": XTianqiSuitFixed.LABEL_DROP_SRC, "value": tier(float(plus[2]))})
 	out.append_array(XTianqiTrumpet.drop_sources(a))  # 天启篇号卷七号·赏赐（定值，不落档）
 	return out
 

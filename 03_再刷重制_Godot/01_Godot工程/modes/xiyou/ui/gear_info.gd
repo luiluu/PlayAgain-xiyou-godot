@@ -30,6 +30,11 @@ static func details(parent: Control, item: Dictionary, a: XActor = null) -> void
 	for suit_id in item.get("equipment",{}).get("suits",[]):
 		var suit := XDB.rec("EquipSuits",int(suit_id))
 		if suit.is_empty():continue
+		if XTianqiSuitFixed.is_fixed_suit(int(suit_id)):
+			text(parent,XTianqiSuitFixed.fixed_header(str(suit.name)),XUI.SYSTEM)
+			for bonus in suit.bonuses:
+				text(parent,bonus_text(bonus),XUI.POWER_UP if a!=null else XUI.TEXT,20)
+			continue
 		var count := int(XEquipSuits.counts(a).get(int(suit_id),0)) if a!=null else 0
 		text(parent,"%s（已装备 %d 件）"%[suit.name,count] if a!=null else str(suit.name),XUI.SYSTEM)
 		for bonus in suit.bonuses:

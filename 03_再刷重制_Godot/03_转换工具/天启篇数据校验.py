@@ -5295,6 +5295,157 @@ def check_suit_template(_args) -> bool:
     return _run_table('suit_template.json', lambda t: suit_template_rules(t, _load_opt('affix_table.json'), suits_db))
 
 
+# ---- 单件套装拆归固定词条 suit_single_fixed.json（养成线二期 2E，T672；XTianqiSuitFixed 读）----
+SUIT_SINGLE_CATS = ('combat', 'drop_money', 'empty')
+SUIT_OPEN_ETYPES = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13, 16, 17}
+
+
+def _extract_single_suit_effects(rec: dict) -> dict:
+    """从 EquipSuits 原记录的 1 件档精确提取固有特效汇总，供与 suit_single_fixed.json 拆前拆后总额一致性核对。"""
+    st_list, sr_list, sk_list = [], [], []
+    b_plus, b_rate = [0.0, 0.0, 0.0], [1.0, 1.0, 1.0]
+    p_plus, p_rate = [0.0] * 8, [1.0] * 8
+    x_plus, x_rate = [0.0] * 10, [1.0] * 10
+    s_plus, s_rate = [0.0] * 10, [1.0] * 10
+    for b in rec.get('bonuses', []):
+        if int(b.get('requirePieces', 1)) > 1:
+            continue
+        for st in b.get('states', []):
+            if int(st) not in st_list:
+                st_list.append(int(st))
+        for sr in b.get('statesResist', []):
+            if int(sr) not in sr_list:
+                sr_list.append(int(sr))
+        for sk in b.get('skills', []):
+            if int(sk) not in sk_list:
+                sk_list.append(int(sk))
+        for j in range(3):
+            b_plus[j] += float(b.get('bResultPlus', [0, 0, 0])[j])
+            b_rate[j] *= float(b.get('bResultRate', [1, 1, 1])[j])
+        for j in range(8):
+            p_plus[j] += float(b.get('paramPlus', [0] * 8)[j])
+            p_rate[j] *= float(b.get('paramRate', [1] * 8)[j])
+        for j in range(10):
+            x_plus[j] += float(b.get('xparamPlus', [0] * 10)[j])
+            x_rate[j] *= float(b.get('xparamRate', [1] * 10)[j])
+            s_plus[j] += float(b.get('sparamPlus', [0] * 10)[j])
+            s_rate[j] *= float(b.get('sparamRate', [1] * 10)[j])
+    def _n(v):
+        fv = float(v)
+        return int(round(fv)) if abs(fv - round(fv)) < 1e-9 else fv
+    eff = {}
+    if st_list:
+        eff['states'] = st_list
+    if sr_list:
+        eff['states_resist'] = sr_list
+    if sk_list:
+        eff['skills'] = sk_list
+    if abs(b_plus[0]) > 1e-9:
+        eff['exp_plus'] = _n(b_plus[0])
+    if abs(b_plus[1]) > 1e-9:
+        eff['money_plus'] = _n(b_plus[1])
+    if abs(b_plus[2]) > 1e-9:
+        eff['drop_plus'] = _n(b_plus[2])
+    if any(abs(v - 1.0) > 1e-9 for v in b_rate):
+        eff['bresult_rate'] = [_n(v) for v in b_rate]
+    if any(abs(v) > 1e-9 for v in p_plus):
+        eff['param_plus'] = [_n(v) for v in p_plus]
+    if any(abs(v - 1.0) > 1e-9 for v in p_rate):
+        eff['param_rate'] = [_n(v) for v in p_rate]
+    if any(abs(v) > 1e-9 for v in x_plus):
+        eff['xparam_plus'] = [_n(v) for v in x_plus]
+    if any(abs(v - 1.0) > 1e-9 for v in x_rate):
+        eff['xparam_rate'] = [_n(v) for v in x_rate]
+    if any(abs(v) > 1e-9 for v in s_plus):
+        eff['sparam_plus'] = [_n(v) for v in s_plus]
+    if any(abs(v - 1.0) > 1e-9 for v in s_rate):
+        eff['sparam_rate'] = [_n(v) for v in s_rate]
+    return eff
+
+
+def suit_single_fixed_rules(t: dict, suits_db: list = None, suit_tpl: dict = None) -> list:
+    """2E 单件套拆归固定词条表校验：表头齐全；suits 标准正整数键、不与 suit_template 或 2D 招牌冲突；
+    每套 category 合法、ledger_bucket == 'equip'、members 非空且栏位标记与 13 栏一致；
+    给了 EquipSuits.json 时，核对全库纯单件套（有成员 49 套＋0 成员 42 套）一套不少、一套不多，且拆后 effects 与原版总额 100% 一致。"""
+    bad, check = _checker()
+    for h in ('version', 'source'):
+        check('表头 ' + h, str(t.get(h, '')) != '')
+    suits = t.get('suits', {})
+    check('suits 是非空字典', isinstance(suits, dict) and bool(suits), type(suits).__name__)
+    empty_ids = t.get('empty_single_ids', [])
+    check('empty_single_ids 是严格递增正整数列表',
+          isinstance(empty_ids, list) and all(_is_int(x) and x > 0 for x in empty_ids) and empty_ids == sorted(set(empty_ids)),
+          empty_ids)
+    tpl_suits = set((suit_tpl or {}).get('suits', {}).keys())
+    seen_sids = set()
+    for sid, e in (suits.items() if isinstance(suits, dict) else []):
+        ok_sid = isinstance(sid, str) and sid.isascii() and sid.isdigit() and int(sid) > 0 and str(int(sid)) == sid
+        check('suits.%s 号是标准正整数字符串（无前导零）' % sid, ok_sid, sid)
+        if not isinstance(e, dict):
+            check('suits.%s 是字典' % sid, False, e)
+            continue
+        if ok_sid:
+            iv = int(sid)
+            seen_sids.add(iv)
+            check('suits.%s 不与 suit_template 冲突' % sid, sid not in tpl_suits, sid)
+            check('suits.%s 不碰 2D 招牌套名单' % sid, iv not in SUIT_SIGNATURES_2D, sid)
+            if isinstance(empty_ids, list):
+                check('suits.%s 不在 empty_single_ids 里' % sid, iv not in empty_ids, sid)
+        check('suits.%s category 合法' % sid, e.get('category') in SUIT_SINGLE_CATS, e.get('category'))
+        check('suits.%s open 是布尔' % sid, isinstance(e.get('open'), bool), e.get('open'))
+        check('suits.%s ledger_bucket 为 equip' % sid, e.get('ledger_bucket') == 'equip', e.get('ledger_bucket'))
+        mems = e.get('members', [])
+        check('suits.%s members 非空列表' % sid, isinstance(mems, list) and bool(mems), mems)
+        any_open = False
+        for idx_m, m in enumerate(mems if isinstance(mems, list) else []):
+            ok_m = isinstance(m, dict) and m.get('kind') in ('weapon', 'armor') and _is_int(m.get('id')) and m['id'] > 0 and _is_int(m.get('etype')) and isinstance(m.get('open'), bool)
+            check('suits.%s.members[%d] 字段合法' % (sid, idx_m), ok_m, m)
+            if ok_m:
+                want_open = (m['kind'] == 'weapon') or (m['etype'] in SUIT_OPEN_ETYPES)
+                check('suits.%s.members[%d] open 与天启 13 栏一致' % (sid, idx_m), m['open'] == want_open, (m['open'], want_open))
+                any_open = any_open or m['open']
+        if isinstance(mems, list) and mems and isinstance(e.get('open'), bool):
+            check('suits.%s open 等于成员可穿并集' % sid, e['open'] == any_open, (e['open'], any_open))
+        eff = e.get('effects', None)
+        check('suits.%s effects 是字典' % sid, isinstance(eff, dict), eff)
+        if suits_db is not None and ok_sid:
+            iv = int(sid)
+            rec = suits_db[iv] if 0 < iv < len(suits_db) else None
+            check('suits.%s 在 EquipSuits' % sid, isinstance(rec, dict), sid)
+            if isinstance(rec, dict):
+                reqs = sorted({int(b.get('requirePieces', 0)) for b in rec.get('bonuses', [])})
+                check('suits.%s 是纯单件套（最高档 ≤1）' % sid, bool(reqs) and reqs[-1] <= 1, reqs)
+                want_eff = _extract_single_suit_effects(rec)
+                check('suits.%s effects 与 EquipSuits 原版总额一致（额不变）' % sid, eff == want_eff, (eff, want_eff))
+                rmem = suit_real_members(iv)
+                if rmem is not None:
+                    got_ids = sorted(int(m['id']) for m in mems if isinstance(m, dict) and _is_int(m.get('id')))
+                    want_ids = sorted(int(x[1]) for x in rmem)
+                    check('suits.%s members 与库内装备一致' % sid, got_ids == want_ids, (got_ids, want_ids))
+    if suits_db is not None and isinstance(suits, dict) and isinstance(empty_ids, list):
+        want_mem, want_empty = set(), set()
+        for i, rec in enumerate(suits_db):
+            if not isinstance(rec, dict):
+                continue
+            reqs = sorted({int(b.get('requirePieces', 0)) for b in rec.get('bonuses', [])})
+            if not reqs or reqs[-1] > 1:
+                continue
+            rmem = suit_real_members(i)
+            if rmem:
+                want_mem.add(i)
+            elif rmem is not None:
+                want_empty.add(i)
+        if want_mem or want_empty:
+            check('全库有成员纯单件套全部收录（不漏不多）', seen_sids == want_mem, (sorted(seen_sids - want_mem), sorted(want_mem - seen_sids)))
+            check('全库 0 成员空单件套全部收录（不漏不多）', set(empty_ids) == want_empty, (sorted(set(empty_ids) - want_empty), sorted(want_empty - set(empty_ids))))
+    return bad
+
+
+def check_suit_single_fixed(_args) -> bool:
+    suits_db = json.loads(EQUIP_SUITS_DB.read_text(encoding='utf-8')) if EQUIP_SUITS_DB.is_file() else None
+    return _run_table('suit_single_fixed.json', lambda t: suit_single_fixed_rules(t, suits_db, _load_opt('suit_template.json')))
+
+
 # ---- 符文之语核心表 runewords.json（养成线二期 2K，T675；XTianqiRunewords 读）----
 RUNEWORDS_DB = PROJECT / 'modes' / 'xiyou' / 'generated' / 'db' / 'Runewords.json'
 RUNEWORD_SLOTS = ('weapon', 'armor')
@@ -5827,6 +5978,7 @@ CHECKS = [
     ('general_books', check_general_books),
     ('gear_elem_amp', check_gear_elem_amp),
     ('suit_template', check_suit_template),
+    ('suit_single_fixed', check_suit_single_fixed),
     ('runewords', check_runewords),
     ('actor_notes', check_actor_notes),
     ('actor_refs', check_actor_refs),
