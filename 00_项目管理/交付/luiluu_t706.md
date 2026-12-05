@@ -76,3 +76,7 @@
 - 专项 `xiyou_book_placeholder_t706` 本机 76/76（headless）。
 - 重截剪影态（181 芙空、182 咩咩子，新旧各一张，另 03／04 全貌图同时重截）：`00_项目管理/交付截图/luiluu_t706/01_剪影态_181芙空.png`、`02_剪影态_182咩咩子.png` 及 `_old` 版；肉眼只剩轮廓。
 - 小头像占位不在本单。
+
+## R2 云端选测
+
+提交 01e548745b，云端选测全绿（plan／prepare／test／report 均 ✓）：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47495236746
