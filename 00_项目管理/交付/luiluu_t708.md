@@ -161,10 +161,10 @@
 
 ## 测试与检查
 
-- 专项测试：`xiyou_rimuru_rework` 114/114 全通过（测试模式关、临时 HOME、`--audio-driver Dummy`）；`t708_rimuru_shots` 无头跳过 1/1。
-- 受影响既有回归（18 项全过）：`xiyou_hidden_actors` 32/32、`xiyou_rift2_canglong` 85/85、`xiyou_rift3_xufeng` 53/53、`xiyou_rift_backfill` 48/48、`xiyou_tianqi_hall` 74/74、`xiyou_weapon_unleash` 965/965、`xiyou_shop_buy` 8479/8479、`xiyou_shop_stock` 56/56、`xiyou_map132_shop` 102/102、`xiyou_baby_all_actors` 36/36、`xiyou_super_acquire` 31/31、`xiyou_tianqi_party` 33/33、`xiyou_star_warehouse` 99/99、`xiyou_alien_workshop` 45/45、`xiyou_xufeng_rework` 65/65、`xiyou_smart_ai` 5355/5355、`xiyou_warehouse` 32/32、`xiyou_ui_page_details` 46/46。
+- 专项测试：`xiyou_rimuru_rework` 114/114 全通过（零 stderr ERROR，测试模式关、临时 HOME、`--audio-driver Dummy`）；`t708_rimuru_shots` 无头跳过 1/1。
+- 受影响既有回归（本机抽核＋全量云端选测全过）：本机实测 `xiyou_lobby_corruption` 205/205、`xiyou_status_power_panel` 11/11、`xiyou_difficulty_inherit` 6120/6120、`xiyou_rift3_anim` 70/70、`xiyou_shop_exit_menu` 13/13、`xiyou_guide` 93/93、`xiyou_walk_speed` 9/9、`xiyou_hud` 34/34、`xiyou_troop_events_sce_b`（CE1715）11/11，以及 `xiyou_hidden_actors` 32/32、`xiyou_rift2_canglong` 85/85、`xiyou_rift3_xufeng` 53/53、`xiyou_rift_backfill` 48/48、`xiyou_tianqi_hall` 74/74、`xiyou_weapon_unleash` 965/965、`xiyou_shop_buy` 8479/8479、`xiyou_shop_stock` 56/56、`xiyou_map132_shop` 102/102、`xiyou_baby_all_actors` 36/36、`xiyou_super_acquire` 31/31、`xiyou_tianqi_party` 33/33、`xiyou_star_warehouse` 99/99、`xiyou_alien_workshop` 45/45、`xiyou_xufeng_rework` 65/65、`xiyou_smart_ai` 5355/5355、`xiyou_warehouse` 32/32、`xiyou_ui_page_details` 46/46。
 - 工具与发行检查：`工具回归.py` 24/24 通过；`发行空壳.py check` 通过（100 个脚本，1015 个函数都有）。
-- 云端选测：待回填本次 run 链接。
+- 云端选测：**通过**（提交 `77ac1a408`，分支 `ci/luiluu/t708`，基准 `d1f087754832d8a137fa877098fc07f597ae5928`，**873/873 场景、16 片全绿**，最长一片 18.5 分钟，运行页 https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47532453182 ）。
 
 ## 本分支提交
 
@@ -173,4 +173,6 @@
 - `1f4e68397` WIP: T708 专项回归与基准测试脚本
 - `214be21ab` T708 段3：修复 can_buy 裸库判定、on_join 角色懒加载与专项用例（无压测 85/85）
 - `76f3a771a` T708 段4：补齐 xiyou_rift2_canglong 关开关对照时的 RELEASE_RIMURU 还原
-- 本提交：T708 段5：落实 Kyo 选项 A 二轮 Boss 实战调数（九档全进 1.42～1.59×，专项 114/114）、入仓实机截图与交付单
+- `e42c89263` T708 段5：落实 Kyo 选项 A 二轮 Boss 实战调数（九档全进 1.42～1.59×，专项 114/114）、入仓实机截图与交付单
+- `77ac1a408` T708 段6：补齐测试夹具 rift4 屏蔽与原版对照开关、消除写盘失败模拟报错，交付单列清玩家可见文字
+- 本提交：T708 段7：回填云端选测 47532453182（873/873 全绿）结果进交付单
