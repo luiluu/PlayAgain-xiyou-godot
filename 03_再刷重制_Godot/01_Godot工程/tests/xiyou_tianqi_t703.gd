@@ -1,8 +1,10 @@
 extends Node
 ## T703（Kyo 12-05，T699 诊断）：天启篇饿狼星空
 ## 一、伽马射线暴 10261 Kyo 12-05 定保持 T643 的主 30／副 15（不改表；本测试守住这一点），单段含档 ≤11；
-## 二、智能选招：「模式：琦玉」10262 只在本回合后面还轮得到饿狼、认真一拳 10263 会且没用过、TP 够两招时有铺垫分，
+## 二、智能选招：「模式：拳一」10262 只在认真一拳 10263 会且没用过、TP 够两招、而且试算下一动确实选认真一拳时有铺垫分，
 ##     选了模式后下一动放认真一拳；条件不满足、开关关、天启篇智能 AI 分支关（西游档同路）时照旧恒 0 分不放。
+##     R1（小A 核 P1-1／P1-2）：认真一拳被封印、七印限时只剩一次、60～70% 血带药下一动会改吃药时不铺垫。
+## 三、R1（Kyo 12-05）：天启篇琦玉模式持续到饿狼的下一次行动、跨回合不关，那次行动结束就关；开关关回到回合结束关。
 
 const T541 = preload("res://tests/xiyou_t541_equip_skills.gd")
 var results: Array = []
@@ -108,10 +110,20 @@ func _test_smart_ai() -> void:
 	lg.current_order.clear()
 	g.tp = 100.0
 	_cool_others(g)
+	XGarou.TQ_SAITAMA_NEXT_ACTION = false  # 旧规则（回合结束关）：只有一动时不放模式
 	var p_single := _mode_profile(lg, g)
 	var pick_single := XSmartAI.choose(lg, g, false, false)
-	_check("no_extra_action_no_mode", p_single.is_empty() and int(pick_single.get("skill", {}).get("id", 0)) != XGarou.MODE,
+	XGarou.TQ_SAITAMA_NEXT_ACTION = true
+	_check("no_extra_action_no_mode_legacy", p_single.is_empty() and int(pick_single.get("skill", {}).get("id", 0)) != XGarou.MODE,
 		{"profile": p_single, "pick": pick_single.get("skill", {}).get("id")})
+	# 跨回合（R1）：这回合只有一动也能开模式，下回合的一动放认真一拳（试算时其余冷却先过一回合：2→1，仍在冷却）
+	var p_cross := _mode_profile(lg, g)
+	_check("single_action_cross_turn_profile", p_cross.get("followupSkill", 0) == XGarou.SERIOUS and not XGarou.saitama, p_cross)
+	# 下回合伽马射线暴就转好（冷却 1→0）：下一动会选伽马，不铺垫
+	g.cooldowns[10261] = 1.0
+	var p_gamma_next := _mode_profile(lg, g)
+	_cool_others(g)
+	_check("cross_turn_gamma_ready_next_no_mode", p_gamma_next.is_empty(), p_gamma_next)
 
 	lg.current_order.append(g)  # 本回合再动（OTB 追加行动连排在后）
 	var p_two := _mode_profile(lg, g)
@@ -161,4 +173,86 @@ func _test_smart_ai() -> void:
 	# 别的角色不进：拿别人的技能问恒空
 	var other := XSmartAI.new(lg, g).tq_garou_profile(XDB.rec("Skills", 10259))
 	_check("only_mode_skill", other.is_empty(), other)
+
+	# R1 P1-2：认真一拳被单技能封印 → 开了模式也放不出，不铺垫（试算视图里 legal 全链会拦）
+	var cls: Dictionary = g.class_data()
+	var seal := {"code": XBattler.TRAIT_SKILL_SEAL, "dataId": XGarou.SERIOUS, "value": 1.0}
+	cls.traits.append(seal)
+	var p_seal := _mode_profile(lg, g)
+	cls.traits.erase(seal)
+	var p_unseal := _mode_profile(lg, g)
+	_check("sealed_serious_no_mode", p_seal.is_empty() and not p_unseal.is_empty(), {"seal": p_seal, "unseal": p_unseal})
+	# R1 P1-2：七印限时同回合再动——模式用掉最后一次技能次数，下一动只能普攻，不铺垫；还剩两次时照常
+	var cap := int(XTianqiQiyinRule.param("exam").get("skills_per_turn", 5))
+	lg.set_meta(XTianqiQiyinRule.META, {"rule": "exam", "silent": false, "skills_used": cap - 1, "queue": [], "side_bonus": ""})
+	var p_exam_last := _mode_profile(lg, g)
+	var used_after := int(XTianqiQiyinRule.fight(lg).skills_used)
+	lg.get_meta(XTianqiQiyinRule.META).skills_used = cap - 2
+	var p_exam_two := _mode_profile(lg, g)
+	lg.remove_meta(XTianqiQiyinRule.META)
+	_check("exam_last_slot_no_mode", p_exam_last.is_empty() and not p_exam_two.is_empty() and used_after == cap - 1,
+		{"last": p_exam_last, "two": p_exam_two, "restored": used_after, "cap": cap})
+
+	# R1 P1-1：60～70% 血、背包有秘制治疗药水（412），本回合再动：要么不开模式，要么开了下一动就放认真一拳（不能开了改吃药）
+	var inconsistent := []
+	for pct in [0.6, 0.65, 0.7]:
+		lg.current_order.clear()
+		lg.current_order.append(g)
+		g.cooldowns.clear()
+		_cool_others(g)
+		XGarou.saitama = false
+		g.tp = 100.0
+		g.hp = g.mhp * pct
+		(stp[0] as XState).gain_item(412, 3)
+		var a1 := XSmartAI.choose(lg, g)
+		var i1 := int(a1.get("skill", {}).get("id", 0))
+		var i2 := 0
+		if i1 == XGarou.MODE:
+			lg.act(g, XDB.rec("Skills", XGarou.MODE), g)
+			i2 = int(XSmartAI.choose(lg, g).get("skill", {}).get("id", 0))
+		print("T703_HP_POTION=", JSON.stringify({"hp": pct, "first": i1, "second": i2, "cands": a1.get("candidates", []).map(func(c): return [c.id, c.item, c.score])}))
+		if i1 == XGarou.MODE and i2 != XGarou.SERIOUS:
+			inconsistent.append([pct, i1, i2])
+	g.recover_all()
+	XGarou.saitama = false
+	_check("hp_potion_mode_consistent", inconsistent.is_empty(), inconsistent)
+	lg.end_battle(0)
+	_test_cross_turn()
+
+
+## 三、跨回合：开模式→回合结束仍开→下回合放别的招，结束就关；开模式→跨回合→认真一拳能用；开关关照原版回合结束关
+func _test_cross_turn() -> void:
+	var stp := _setup()
+	var lg: XBattleLogic = stp[1]
+	var g: XActor = stp[2]
+	var foe: XBattler = stp[3]
+	var mode := XDB.rec("Skills", XGarou.MODE)
+	lg.start_turn()
+	g.tp = 200.0
+	lg.act(g, mode, g)
+	var on1 := XGarou.saitama
+	lg.turn_end_battler(g, [])
+	lg.end_turn()
+	lg.start_turn()
+	var kept := XGarou.saitama
+	var can := lg.can_use(g, XDB.rec("Skills", XGarou.SERIOUS))
+	lg.act(g, XDB.rec("Skills", 10259), foe)
+	var off_after_other := not XGarou.saitama
+	lg.turn_end_battler(g, [])
+	lg.end_turn()
+	_check("cross_turn_kept_until_next_action", on1 and kept and can and off_after_other, {"on": on1, "kept": kept, "can": can, "off": off_after_other})
+	# 开关关：回合结束就关（原版）
+	XGarou.TQ_SAITAMA_NEXT_ACTION = false
+	lg.start_turn()
+	g.cooldowns.clear()
+	g.tp = 200.0
+	lg.act(g, mode, g)
+	var on2 := XGarou.saitama
+	lg.turn_end_battler(g, [])
+	lg.end_turn()
+	XGarou.TQ_SAITAMA_NEXT_ACTION = true
+	_check("legacy_turn_end_clears", on2 and not XGarou.saitama, {"on": on2, "after": XGarou.saitama})
+	# 卡面：天启篇模式卡不再写「本回合」「回合结束时关闭」
+	var note := str(XDB.rec("Skills", XGarou.MODE).get("note", ""))
+	_check("mode_card_next_action", note.contains("下一次行动可使用认真一拳") and not note.contains("回合结束时关闭") and not note.contains("本回合"), note)
 	lg.end_battle(0)
