@@ -7,6 +7,8 @@ static func template_id(recipe: Dictionary, gear: Dictionary) -> int:
 	return 0
 ## 有效配方（有材料、对这件装备有模板）
 static func _recipes(gear: Dictionary) -> Array:
+	if XTianqiRunewords.on():
+		return XTianqiRunewords.recipes_for(gear)
 	return XDB.table("Runewords").filter(func(r): return r is Dictionary and not r.get("materials", []).is_empty() and template_id(r, gear) != 0)
 
 static func _mats(r: Dictionary) -> Array:
@@ -14,6 +16,8 @@ static func _mats(r: Dictionary) -> Array:
 
 ## RW.match：结尾匹配，取最长的配方
 static func match_recipe(gear: Dictionary, materials: Array) -> Dictionary:
+	if XTianqiRunewords.on():
+		return XTianqiRunewords.match_recipe(gear, materials)
 	var best := {}
 	for recipe in _recipes(gear):
 		var ids := _mats(recipe)
@@ -24,6 +28,8 @@ static func match_recipe(gear: Dictionary, materials: Array) -> Dictionary:
 
 ## RW.canGrow（v0.62.12，用户 2026-10-27 原版改动）：从第 start 颗起已镶的这段，是否还能沿某个更长的配方在剩余孔位里镶完
 static func can_grow(gear: Dictionary, materials: Array, start: int, length: int) -> bool:
+	if XTianqiRunewords.on():
+		return XTianqiRunewords.can_grow(gear, materials, start, length, false)
 	var left := maxi(0, int(gear.get("upgradeSlots", 0)))
 	if left == 0:
 		return false
@@ -41,20 +47,24 @@ static func decide(gear: Dictionary, materials: Array) -> Dictionary:
 	var best := match_recipe(gear, materials)
 	if not PENDING_V062:
 		return best
+	var tq := XTianqiRunewords.on()
 	var c := {} if best.is_empty() else {"r": best, "start": materials.size() - best.materials.size()}
 	var p = gear.get("runewordPending")
 	if p is Dictionary:
-		for r in XDB.table("Runewords"):
+		var pool: Array = XTianqiRunewords.recipes_for(gear) if tq else XDB.table("Runewords")
+		for r in pool:
 			if r is Dictionary and int(r.get("id", -1)) == int(p.get("id", -1)):
 				var z := _mats(r)
 				var st := int(p.get("start", 0))
-				if not z.is_empty() and materials.slice(st, st + z.size()) == z and (c.is_empty() or z.size() >= c.r.materials.size()):
+				var better: bool = c.is_empty() or (tq and bool(r.get("_rw_active", false)) and not bool(c.r.get("_rw_active", false))) or (z.size() >= c.r.materials.size() and (not tq or bool(r.get("_rw_active", false)) == bool(c.r.get("_rw_active", false))))
+				if not z.is_empty() and materials.slice(st, st + z.size()) == z and better:
 					c = {"r": r, "start": st}
 				break
 	if c.is_empty():
 		gear.erase("runewordPending")
 		return {}
-	if can_grow(gear, materials, int(c.start), c.r.materials.size()):
+	var grow := XTianqiRunewords.can_grow(gear, materials, int(c.start), c.r.materials.size(), bool(c.r.get("_rw_active", false))) if tq else can_grow(gear, materials, int(c.start), c.r.materials.size())
+	if grow:
 		gear.runewordPending = {"id": int(c.r.id), "start": int(c.start)}
 		return {}
 	gear.erase("runewordPending")
@@ -65,6 +75,7 @@ static func check(gear: Dictionary) -> void:
 	var materials: Array=gear.get("upgrades",[]).map(func(u):return int(u.item))
 	var best := decide(gear, materials)
 	if best.is_empty():return
+	if XTianqiRunewords.apply_crafted(gear, best):return
 	var tpl:=XDB.rec("Weapons" if gear.kind=="weapon" else "Armors",template_id(best,gear))
 	if tpl.is_empty():return
 	for i in range(8):gear.params[i]=float(gear.params[i])+float(tpl.params[i])

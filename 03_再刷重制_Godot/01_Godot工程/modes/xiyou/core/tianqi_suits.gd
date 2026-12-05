@@ -235,12 +235,15 @@ static func template_of(suit_id: int) -> Dictionary:
 	return e if e is Dictionary else {}
 
 
-## 件数档：穿 n 件（原套最高档封顶）够到的最高一档；原套最低多件档没穿够、或一档都不够返回 0
-static func template_step(suit_id: int, n: int) -> int:
+## 件数档：穿 n 件（原套最高档封顶）够到的最高一档；原套最低多件档没穿够、或一档都不够返回 0。
+## T676（3B 金骨）：已穿够最低多件档（成套）时，bonus > 0 按多算 bonus 件取档、最高 max_step（5 件档；攻类两套 5+2：2 件档按 3 件档取，×1.20→×1.25、本系 ×1.26→×1.32）
+static func template_step(suit_id: int, n: int, bonus: int = 0, max_step: int = 5) -> int:
 	var low := _multi_low(suit_id)
 	if low <= 0 or n < low:
 		return 0
 	var eff := mini(n, int(_tiers(suit_id)[-1]))
+	if bonus > 0:
+		eff = mini(eff + bonus, max_step)
 	var out := 0
 	for s in template_table().get("steps", []):
 		if int(s) <= eff and int(s) > out:
@@ -282,11 +285,13 @@ static func template_value(kind: String, step: int, tier: int) -> float:
 
 
 ## 合成一档套装效果（字段和原版套装档一样，数都是空的）：掉率类填 bResultPlus[2]，独立乘攻类带 tqAttack，其余带 tqAffix（词条汇总用）
-static func _template_bonus(suit_id: int, step: int, tier: int) -> Dictionary:
+## req_pieces：传给 XEquipSuits._active_now 的门槛（默认＝step；T676 金骨件数 +1 时传 mini(n, step) 以通过件数过滤）
+static func _template_bonus(suit_id: int, step: int, tier: int, req_pieces: int = -1) -> Dictionary:
 	var t := template_of(suit_id)
 	var kind := str(t.get("kind", ""))
 	var standalone := _kind_standalone(kind)
-	var key := "%d|%d|%d|%d" % [suit_id, step, tier, 1 if standalone else 0]
+	var req := step if req_pieces < 0 else req_pieces
+	var key := "%d|%d|%d|%d|%d" % [suit_id, step, tier, 1 if standalone else 0, req]
 	if _tpl_bonus.has(key):
 		return _tpl_bonus[key]
 	var k: Dictionary = template_table().get("kinds", {}).get(kind, {})
@@ -294,7 +299,7 @@ static func _template_bonus(suit_id: int, step: int, tier: int) -> Dictionary:
 	var meta := {"suit": suit_id, "kind": kind, "step": step, "tier": tier, "value": v}
 	if bool(k.get("needs_element", false)):
 		meta["element"] = str(t.get("element", ""))
-	var b := {"requirePieces": step, "states": [], "statesResist": [], "skills": [],
+	var b := {"requirePieces": req, "states": [], "statesResist": [], "skills": [],
 		"paramPlus": [0, 0, 0, 0, 0, 0, 0, 0], "paramRate": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
 		"xparamPlus": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "xparamRate": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
 		"sparamPlus": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "sparamRate": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
@@ -327,9 +332,9 @@ static func bonuses_of(a, suit_id: int, n: int, bonuses: Array) -> Array:
 	for b in bonuses:
 		if int(b.requirePieces) <= 1:
 			out.append(b)
-	var step := template_step(suit_id, n)
+	var step := template_step(suit_id, n, XTianqiBrandRealm.suit_piece_bonus(a), XTianqiBrandRealm.suit_max_step(a))
 	if step > 0:
-		out.append(_template_bonus(suit_id, step, maxi(1, suit_tier(a, suit_id))))
+		out.append(_template_bonus(suit_id, step, maxi(1, suit_tier(a, suit_id)), mini(n, step)))
 	return out
 
 

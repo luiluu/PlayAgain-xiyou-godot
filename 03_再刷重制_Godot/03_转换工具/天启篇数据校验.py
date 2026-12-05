@@ -3243,8 +3243,8 @@ def ledger_phase4_rules(table: dict, balance: dict = None) -> list:
             if imm.get('weapon_ids') != [94, 2021, 2022, 2023] or imm.get('resist_pct') != 30:
                 bad.append('split_caps.immunity_fold 须为 4 件免疫武器 [94,2021,2022,2023] 折 30%%：%s' % imm)
         selfl = sc.get('lines', {}).get('self') if isinstance(sc.get('lines'), dict) else None
-        if not isinstance(selfl, dict) or [selfl.get(k) for k in ('skill_pct', 'element_pct', 'bonus_pct', 'crit_pct')] != [30, 30, 30, 50]:
-            bad.append('split_caps.lines.self 角色自带硬顶须为技能／元素／终伤 30、爆伤 50（v0.16 第三节，T530 R2）：%s' % selfl)
+        if not isinstance(selfl, dict) or [selfl.get(k) for k in ('skill_pct', 'element_pct', 'bonus_pct', 'crit_pct', 'element_resist_pct')] != [30, 30, 30, 50, 10]:
+            bad.append('split_caps.lines.self 角色自带硬顶须为技能／元素／终伤 30、爆伤 50、元素减伤 10（v0.16 第三节／T530 R2／T693）：%s' % selfl)
         bms = sc.get('boss_mech_flat_states')
         if not isinstance(bms, list) or not all(isinstance(x, int) and not isinstance(x, bool) for x in bms):
             bad.append('split_caps.boss_mech_flat_states 要是整数数组')
@@ -3597,11 +3597,19 @@ def brand_rules(table: dict, balance: dict = None) -> list:
 
 BRAND_PARAMS = ('mhp', 'mmp', 'atk', 'def', 'mat', 'mdf', 'agi', 'luk')
 BRAND_REALM_EFFECTS = {'low_heal': ('below', 'up'), 'big_hit': ('over', 'cut'), 'rally': ('below', 'heal')}
+BRAND_POOL_GROUPS = {'amplify', 'dealt', 'taken', 'utility'}
+BRAND_POOL_GROUP_COUNTS = {'amplify': 8, 'dealt': 1, 'taken': 3, 'utility': 6}
+BRAND_POOLS = {
+    'amplify_suit', 'amplify_daofa', 'amplify_race', 'amplify_alien_affix',
+    'amplify_orb', 'amplify_runeword', 'amplify_qiyin',
+    'dealt_final', 'taken_realm', 'utility',
+}
 
 
 def _brand_realm_rules(rm, realms: list, trade: list) -> list:
-    """brand.json realm（T514，境底＋境支）：七行境底照七境顺序、数是整数；不染～逆命各有支（3/3/3/3/3/4 共 19），
-    key 不重；带 trade 的支名要在 trade.branches 里、境对得上，且没有属性；别的支正好两项属性、不含物攻魔攻（D129）。没有这一段不报（回退前的表）"""
+    """brand.json realm（T514 3A 境底＋境支；T676 3B 18 条标池）：七行境底照七境顺序、数是整数；不染～逆命各有支（3/3/3/3/3/4 共 19），
+    key 不重；带 trade 的支名要在 trade.branches 里、境对得上，且没有属性；别的支正好两项属性、不含物攻魔攻（D129）；
+    18 条通用支（非 hidden）逐条标池（pool_group/pool/target/owner=brand_branch/effect 全整数，计数 amplify=8/dealt=1/taken=3/utility=6）。"""
     if rm is None:
         return []
     bad = []
@@ -3623,6 +3631,13 @@ def _brand_realm_rules(rm, realms: list, trade: list) -> list:
                 bad.append('realm.base/%s.%s 要正好有 %s、都是非负整数百分：%s' % (b.get('realm'), k, '、'.join(subs), o))
     if not _is_int(rm.get('branch_pct')):
         bad.append('realm.branch_pct 要整数：%s' % rm.get('branch_pct'))
+    if rm.get('link_owner') != 'brand_branch':
+        bad.append('realm.link_owner 要是 brand_branch：%r' % (rm.get('link_owner'),))
+    if not _is_int(rm.get('amplify_cap_pct')) or rm.get('amplify_cap_pct') != 35:
+        bad.append('realm.amplify_cap_pct 要是整数 35：%r' % (rm.get('amplify_cap_pct'),))
+    lpools = rm.get('link_pools')
+    if not isinstance(lpools, dict) or set(lpools) != BRAND_POOL_GROUPS:
+        bad.append('realm.link_pools 要含 %s：%r' % (sorted(BRAND_POOL_GROUPS), lpools))
     groups = rm.get('branches', [])
     if [g.get('realm') for g in groups] != realms[1:]:
         bad.append('realm.branches 要是不染到逆命六组：%s' % [g.get('realm') for g in groups])
@@ -3631,6 +3646,7 @@ def _brand_realm_rules(rm, realms: list, trade: list) -> list:
         bad.append('realm.branches 每境 3 支、逆命 4 支（共 19）：%s' % sizes)
     tmap = {t.get('key'): t.get('realm') for t in trade}
     keys = []
+    pg_counts = {k: 0 for k in BRAND_POOL_GROUPS}
     for g in groups:
         for b in g.get('list', []):
             keys.append(b.get('key'))
@@ -3639,9 +3655,39 @@ def _brand_realm_rules(rm, realms: list, trade: list) -> list:
                 if tmap.get(b.get('name')) != g.get('realm') or ps:
                     bad.append('realm 换伤支 %s 要在 trade.branches 里、境对得上、不带属性' % b.get('name'))
             elif b.get('hidden'):
-                pass
+                continue
             elif len(ps) != 2 or any(p not in BRAND_PARAMS for p in ps) or {'atk', 'mat'} & set(ps):
                 bad.append('realm 支 %s 要两项属性、不带物攻魔攻（D129）：%s' % (b.get('name'), ps))
+            # T676（3B）：18 条通用支逐条标池（增量记境支，数值全整数）
+            pg = b.get('pool_group')
+            pl = b.get('pool')
+            tg = b.get('target')
+            ow = b.get('owner')
+            ef = b.get('effect')
+            if pg not in BRAND_POOL_GROUPS:
+                bad.append('realm 支 %s pool_group 不合法：%r' % (b.get('name'), pg))
+            else:
+                pg_counts[pg] += 1
+            if pl not in BRAND_POOLS:
+                bad.append('realm 支 %s pool 不合法：%r' % (b.get('name'), pl))
+            if not isinstance(tg, str) or not tg:
+                bad.append('realm 支 %s 缺 target' % b.get('name'))
+            if ow != 'brand_branch':
+                bad.append('realm 支 %s owner 要是 brand_branch（增量记境支）：%r' % (b.get('name'), ow))
+            if not isinstance(ef, dict) or not ef:
+                bad.append('realm 支 %s 缺 effect 对象' % b.get('name'))
+            else:
+                for ek, ev in ef.items():
+                    if isinstance(ev, (int, float)) and not isinstance(ev, bool) and not _is_int(ev):
+                        bad.append('realm 支 %s effect.%s 要整数（附则 E）：%r' % (b.get('name'), ek, ev))
+                if pg == 'taken':
+                    if not _is_int(ef.get('taken')) or ef['taken'] >= 0 or not isinstance(ef.get('cond'), str) or not ef['cond']:
+                        bad.append('realm 承伤支 %s effect 要有负整数 taken 和 cond：%r' % (b.get('name'), ef))
+                elif pg == 'dealt':
+                    if not _is_int(ef.get('hp_below_pct')) or ef['hp_below_pct'] <= 0 or not _is_int(ef.get('final_add_pct')) or ef['final_add_pct'] <= 0:
+                        bad.append('realm 出伤支 %s effect 要有正整数 hp_below_pct 和 final_add_pct：%r' % (b.get('name'), ef))
+    if pg_counts != BRAND_POOL_GROUP_COUNTS:
+        bad.append('realm 18 条标池分组计数不对（期望 %s，实际 %s）' % (BRAND_POOL_GROUP_COUNTS, pg_counts))
     if len(keys) != len(set(keys)):
         bad.append('realm.branches 的 key 有重复')
     if not _is_int(rm.get('swap_price_units')) or rm['swap_price_units'] < 0:
@@ -5104,6 +5150,24 @@ SUIT_DROP_CAP = 10  # 九线共规第 4 条：掉率、金钱加成单件不超�
 SUIT_ALLOW_DIGIT4_KINDS = ('atk_element',)
 
 
+# T670 返修：归类套必须有足够的真实成员装备（按部位 etypeId 去重数 ≥ 最高件数档）。旧账：143 是 0 成员空套（见交付单），列明豁免，不再新增
+SUIT_EMPTY_LEGACY = {143}
+SUIT_ITEM_DBS = ('Weapons.json', 'Armors.json')
+
+
+def suit_real_members(suit_id: int) -> list:
+    """真实装备库里挂这套的成员，返回 [(部位 etypeId, 装备号, 名字)]；库不在返回 None。"""
+    out = []
+    for fn in SUIT_ITEM_DBS:
+        f = EQUIP_SUITS_DB.parent / fn
+        if not f.is_file():
+            return None
+        for r in json.loads(f.read_text(encoding='utf-8')):
+            if isinstance(r, dict) and suit_id in (r.get('equipment') or {}).get('suits', []):
+                out.append((r.get('etypeId'), r.get('id'), r.get('name')))
+    return out
+
+
 def suit_template_rules(t: dict, affix: dict = None, suits_db: list = None) -> list:
     """steps 正整数升序且 ≥2；values 每档 4 个（一～四阶）正整数、随阶不降、随档不降、不出 4、都在 row 里且四阶取数是 row 往前挪一格；
     values_by_kind（可选）每类按 steps 排 4 个正整数、随阶随档严格递增（仅 atk_element 稿定排放行 4，其余不出 4）；
@@ -5190,12 +5254,113 @@ def suit_template_rules(t: dict, affix: dict = None, suits_db: list = None) -> l
             if isinstance(rec, dict):
                 tiers = [b.get('requirePieces', 0) for b in rec.get('bonuses', [])]
                 check('suits.%s 有多件档（单件套归 2E，不进模板）' % sid, any(x >= 2 for x in tiers), tiers)
+                mem = suit_real_members(i)
+                if mem is not None and i not in SUIT_EMPTY_LEGACY:
+                    slots = {m[0] for m in mem}
+                    check('suits.%s 有足够真实成员装备（部位数 ≥ 最高件数档，空套不算）' % sid, bool(tiers) and len(slots) >= max(tiers), (tiers, sorted(slots)))
     return bad
 
 
 def check_suit_template(_args) -> bool:
     suits_db = json.loads(EQUIP_SUITS_DB.read_text(encoding='utf-8')) if EQUIP_SUITS_DB.is_file() else None
     return _run_table('suit_template.json', lambda t: suit_template_rules(t, _load_opt('affix_table.json'), suits_db))
+
+
+# ---- 符文之语核心表 runewords.json（养成线二期 2K，T675；XTianqiRunewords 读）----
+RUNEWORDS_DB = PROJECT / 'modes' / 'xiyou' / 'generated' / 'db' / 'Runewords.json'
+RUNEWORD_SLOTS = ('weapon', 'armor')
+RUNEWORD_MODES = ('damage', 'heal', 'shield', 'guard', 'debuff', 'none')
+
+
+def runewords_rules(t: dict, rw_db: list = None) -> list:
+    """36 条分三档（每档 12 条，3/5/6 颗，6/16/26 层起）；全表整数（附则 E）；
+    符石号段合法；每条 id/name/signature 唯一、slot 为 weapon/armor、materials 长度等于该档颗数且皆在符石/神文号段；
+    同槽位配方无重复、无前缀/尾缀碰撞；stat_kind 认识、none 对应 pct==0 其余 pct>0 且 ≤35；
+    若给出 Runewords.json 则核 id 在原表且名字命中。"""
+    bad, check = _checker()
+    check('max_active_per_actor == 1', _is_int(t.get('max_active_per_actor')) and t.get('max_active_per_actor') == 1, t.get('max_active_per_actor'))
+    rng = t.get('stone_item_range')
+    check('stone_item_range 为合法整数对 [lo, hi]', isinstance(rng, list) and len(rng) == 2 and all(_is_int(x) for x in rng) and 0 < rng[0] <= rng[1], rng)
+    ets = t.get('armor_etypes')
+    check('armor_etypes 非空正整数表', isinstance(ets, list) and len(ets) > 0 and all(_is_int(x) and x > 0 for x in ets), ets)
+    tiers = t.get('tiers')
+    check('tiers 有 1/2/3 三档', isinstance(tiers, dict) and set(tiers.keys()) == {'1', '2', '3'}, list(tiers.keys()) if isinstance(tiers, dict) else tiers)
+    tier_stones = {}
+    if isinstance(tiers, dict):
+        prev_st, prev_fl = 0, 0
+        for tk in ('1', '2', '3'):
+            row = tiers.get(tk)
+            if not isinstance(row, dict):
+                continue
+            st, fl = row.get('stones'), row.get('unlock_floor')
+            check(f'tiers.{tk}.stones 正整数递增', _is_int(st) and st > prev_st and st <= 6, st)
+            check(f'tiers.{tk}.unlock_floor 正整数递增', _is_int(fl) and fl > prev_fl, fl)
+            if _is_int(st):
+                tier_stones[int(tk)] = st
+                prev_st = st
+            if _is_int(fl):
+                prev_fl = fl
+    skinds = t.get('stat_kinds')
+    check('stat_kinds 为非空字典且含 none', isinstance(skinds, dict) and 'none' in skinds, list(skinds.keys()) if isinstance(skinds, dict) else skinds)
+    if isinstance(skinds, dict):
+        for sk, kd in skinds.items():
+            check(f'stat_kinds.{sk} mode 合法', isinstance(kd, dict) and kd.get('mode') in RUNEWORD_MODES, kd)
+    recs = t.get('recipes')
+    check('recipes 恰好 36 条', isinstance(recs, list) and len(recs) == 36, len(recs) if isinstance(recs, list) else recs)
+    if not isinstance(recs, list):
+        return bad
+    db_by_id = {r['id']: r for r in rw_db if isinstance(r, dict) and 'id' in r} if isinstance(rw_db, list) else None
+    seen_id, seen_nm, seen_sig = set(), set(), set()
+    tier_cnt = {1: 0, 2: 0, 3: 0}
+    by_slot = {'weapon': [], 'armor': []}
+    for i, r in enumerate(recs):
+        p = f'recipes[{i}]'
+        if not isinstance(r, dict):
+            bad.append(f'{p}: 不是字典')
+            continue
+        rid, nm, tr, sl = r.get('id'), r.get('name'), r.get('tier'), r.get('slot')
+        sk, pct, sig, mats = r.get('stat_kind'), r.get('pct'), r.get('signature'), r.get('materials')
+        check(f'{p}.id 唯一正整数', _is_int(rid) and rid > 0 and rid not in seen_id, rid)
+        if _is_int(rid):
+            seen_id.add(rid)
+        check(f'{p}.name 唯一非空串', isinstance(nm, str) and nm != '' and nm not in seen_nm, nm)
+        if isinstance(nm, str):
+            seen_nm.add(nm)
+        check(f'{p}.signature 唯一非空串', isinstance(sig, str) and sig != '' and sig not in seen_sig, sig)
+        if isinstance(sig, str):
+            seen_sig.add(sig)
+        check(f'{p}.tier 为 1/2/3', _is_int(tr) and tr in (1, 2, 3), tr)
+        if _is_int(tr) and tr in tier_cnt:
+            tier_cnt[tr] += 1
+        check(f'{p}.slot 为 weapon/armor', sl in RUNEWORD_SLOTS, sl)
+        check(f'{p}.stat_kind 认识', isinstance(skinds, dict) and sk in skinds, sk)
+        check(f'{p}.pct 整数且在合法范围', _is_int(pct) and ((sk == 'none' and pct == 0) or (sk != 'none' and 1 <= pct <= 35)), (sk, pct))
+        check(f'{p}.team_unique 布尔', isinstance(r.get('team_unique'), bool), r.get('team_unique'))
+        want_len = tier_stones.get(tr, -1)
+        check(f'{p}.materials 长度对齐档位且全在符石/神文号段(280~314)', isinstance(mats, list) and len(mats) == want_len and all(_is_int(m) and 280 <= m <= 314 for m in mats), mats)
+        if sl in by_slot and isinstance(mats, list):
+            by_slot[sl].append((rid, nm, mats))
+        if db_by_id is not None and _is_int(rid):
+            orig = db_by_id.get(rid)
+            check(f'{p}.id={rid} 在 Runewords.json 且名字匹配', isinstance(orig, dict) and isinstance(nm, str) and nm in str(orig.get('name', '')), orig.get('name') if isinstance(orig, dict) else None)
+    for tk in (1, 2, 3):
+        check(f'第 {tk} 档恰好 12 条', tier_cnt[tk] == 12, tier_cnt[tk])
+    for sl, arr in by_slot.items():
+        for a_i in range(len(arr)):
+            for b_i in range(a_i + 1, len(arr)):
+                r1, n1, m1 = arr[a_i]
+                r2, n2, m2 = arr[b_i]
+                check(f'{sl} 配方 {r1}({n1}) 与 {r2}({n2}) 不重复', m1 != m2, (m1, m2))
+                if len(m1) < len(m2):
+                    check(f'{sl} 配方 {r1}({n1}) 不为 {r2}({n2}) 前缀/尾缀', m2[:len(m1)] != m1 and m2[-len(m1):] != m1, (m1, m2))
+                elif len(m2) < len(m1):
+                    check(f'{sl} 配方 {r2}({n2}) 不为 {r1}({n1}) 前缀/尾缀', m1[:len(m2)] != m2 and m1[-len(m2):] != m2, (m2, m1))
+    return bad
+
+
+def check_runewords(_args) -> bool:
+    rw_db = json.loads(RUNEWORDS_DB.read_text(encoding='utf-8')) if RUNEWORDS_DB.is_file() else None
+    return _run_table('runewords.json', lambda t: runewords_rules(t, rw_db))
 
 
 ACTOR_NOTES_FORBIDDEN = re.compile(
@@ -5633,6 +5798,7 @@ CHECKS = [
     ('general_books', check_general_books),
     ('gear_elem_amp', check_gear_elem_amp),
     ('suit_template', check_suit_template),
+    ('runewords', check_runewords),
     ('actor_notes', check_actor_notes),
     ('actor_refs', check_actor_refs),
     ('actor_names', lambda _args: _run_table('actor_names.json', lambda t: actor_names_rules(t)

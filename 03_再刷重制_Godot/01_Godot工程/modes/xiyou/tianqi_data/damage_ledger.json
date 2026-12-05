@@ -70,7 +70,8 @@
     "skill_pct": 30,
     "element_pct": 30,
     "bonus_pct": 30,
-    "crit_pct": 50
+    "crit_pct": 50,
+    "element_resist_pct": 10
    }
   },
   "affix_def": {

@@ -114,7 +114,10 @@
   "escapes": [
     {"files": ["03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/state_effects.gd", "03_再刷重制_Godot/03_转换工具/mv_oracle/state_effects_probe.cjs"],
      "scenes": ["xiyou_status_power_panel.tscn"],
-     "说明": "rules4（dev.304）改 state_effects 的 effect_program，战力预演 XPower→clone_battler 崩，只有云端 xiyou_status_power_panel 抓到；该场景只引用 XPower，文件名／class_name 引用选不到（rules5 已把它点名进 battle 组，这里按文件再兜一层，探针类改动也带上）"}
+     "说明": "rules4（dev.304）改 state_effects 的 effect_program，战力预演 XPower→clone_battler 崩，只有云端 xiyou_status_power_panel 抓到；该场景只引用 XPower，文件名／class_name 引用选不到（rules5 已把它点名进 battle 组，这里按文件再兜一层，探针类改动也带上）"},
+    {"files": ["03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_ledger.gd"],
+     "scenes": ["xiyou_tianqi_brand_realm.tscn"],
+     "说明": "T710：T693 改 tianqi_ledger.gd 自带元素封顶，合并选测没选中 xiyou_tianqi_brand_realm，到 T675 合并才在 t676.immortal_team_16pct 红；该场景按文件名／class_name 引用选不到，按文件兜一层"}
   ],
   "contentEscapes": [
     {"pattern": "set_input_as_handled|XKeyMap\\.handled", "suffixes": [".gd"], "scenes": ["xiyou_input_handled.tscn"],

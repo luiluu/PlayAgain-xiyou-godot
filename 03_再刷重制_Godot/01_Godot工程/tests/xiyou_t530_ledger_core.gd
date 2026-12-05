@@ -339,40 +339,27 @@ func _test_3_immunity_and_dual_element() -> void:
 	var w94_raw := {"kind": "weapon", "id": 99294, "base": 99294, "wtypeId": 1, "etypeId": 1,
 		"params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [{"code": 11, "dataId": 1, "value": 0.0}], "note": "", "meta": {}}
 	_put_equips(a, [w94_raw])
-	_check("t3_imm_weapon_94_folded_30", _near(bare1 - a.element_rate(1), 0.30), [bare1, a.element_rate(1)])
+	_check("t3_imm_weapon_94_folded_30", _near(a.element_rate(1), bare1 * 0.70), [bare1, a.element_rate(1)])
 	_put_equips(a, [XActor.make_equip("weapon", 94)])
 	_check("t3_imm_weapon_94_not_immune", a.element_rate(1) > 0.0, a.element_rate(1))
 	for pair in [[2021, 3, bare3], [2022, 1, bare1], [2023, 1, bare1], [2023, 3, bare3]]:
 		var w := XActor.make_equip("weapon", int(pair[0]))
 		_put_equips(a, [w])
 		var r := a.element_rate(int(pair[1]))
-		_check("t3_imm_weapon_%d_e%d" % [int(pair[0]), int(pair[1])], _near(float(pair[2]) - r, 0.30) and r > 0.0, [pair[2], r])
-	# 固定词条多件抗性叠加（4553 混元星河剑 0.05 + 489 护卫大盾 0.85）每系最多减 0.30
+		_check("t3_imm_weapon_%d_e%d" % [int(pair[0]), int(pair[1])], _near(r, float(pair[2]) * 0.70) and r > 0.0, [pair[2], r])
+	# 固定词条多件抗性叠加（4553 混元星河剑 0.05 + 489 护卫大盾 0.85）每系最多减 0.30（T693：装备一路与自带一路相乘）
 	_put_equips(a, [XActor.make_equip("armor", 4553), XActor.make_equip("armor", 489)])
-	_check("t3_fixed_resist_cap_30", _near(bare1 - a.element_rate(1), 0.30) and _near(bare2 - a.element_rate(2), 0.30),
+	_check("t3_fixed_resist_cap_30", _near(a.element_rate(1), bare1 * 0.70) and _near(a.element_rate(2), bare2 * 0.70),
 		{"bare": [bare1, bare2], "got": [a.element_rate(1), a.element_rate(2)]})
-	# 角色主动限时无敌状态（仅火系 code 11 dataId 2 value=0、不带全免 mdr/pdr=0）保留 0.0，且双系招 [火2, 冰3] 仍打出冰伤
-	var imm_st_id := 0
-	for st in XDB.table("States"):
-		if st is Dictionary:
-			var has_fire_imm := false
-			var has_full_imm := false
-			for tr in st.get("traits", []):
-				var c := int(tr.get("code", 0))
-				var d := int(tr.get("dataId", 0))
-				var v := float(tr.get("value", 1.0))
-				if c == 11 and d == 2 and v == 0.0:
-					has_fire_imm = true
-				if (c == 11 and d == 3 and v == 0.0) or (c == 23 and d in [6, 7] and v == 0.0):
-					has_full_imm = true
-			if has_fire_imm and not has_full_imm:
-				imm_st_id = int(st.id)
-				break
-	if imm_st_id > 0:
-		a.add_state(imm_st_id)
-		_check("t3_timed_state_immunity_kept", _near(a.element_rate(2), 0.0) and a.element_rate(3) > 0.0, [imm_st_id, a.element_rate(2), a.element_rate(3)])
-		a.remove_state(imm_st_id)
-	# 3b. 双系招 [火2, 冰3]：固定火抗(-30%)＋词条火抗(-40%, 0.60) → 火 (bare2-0.30)*0.60；词条冰抗(-40%, 0.60) → 冰 bare3*0.60；双系招取大＝冰（不连乘）
+	# 角色主动限时无敌状态（仅火系 code 11 dataId 2 value=0、有回合自动解除 autoRemovalTiming=2、不带全免）保留 0.0，且双系招 [火2, 冰3] 仍打出冰伤
+	var states_tbl: Array = XDB.table("States")
+	var imm_st_id := states_tbl.size()
+	states_tbl.append({"id": imm_st_id, "name": "T530限时火免", "autoRemovalTiming": 2, "minTurns": 1, "maxTurns": 1,
+		"removeAtBattleEnd": true, "traits": [{"code": 11, "dataId": 2, "value": 0.0}], "note": "", "meta": {}})
+	a.add_state(imm_st_id)
+	_check("t3_timed_state_immunity_kept", _near(a.element_rate(2), 0.0) and a.element_rate(3) > 0.0, [imm_st_id, a.element_rate(2), a.element_rate(3)])
+	a.remove_state(imm_st_id)
+	# 3b. 双系招 [火2, 冰3]：固定火抗(-30%)×自带(bare2)×词条火抗(-40%, 0.60)；词条冰抗(-40%, 0.60) → 冰 bare3*0.60；双系招取大＝冰（不连乘）
 	var eq_dual := []
 	var shield_fire := {"kind": "armor", "id": 99200, "etypeId": 2, "params": [0, 0, 0, 0, 0, 0, 0, 0],
 		"traits": [{"code": 11, "dataId": 2, "value": 0.70}], "note": "", "meta": {},
@@ -390,7 +377,7 @@ func _test_3_immunity_and_dual_element() -> void:
 	var r_f := XDamage.calculate(sk_fire, e, a, {"critical": false, "variance": false, "rawValue": 10000.0})
 	var r_i := XDamage.calculate(sk_ice, e, a, {"critical": false, "variance": false, "rawValue": 10000.0})
 	var r_d := XDamage.calculate(sk_dual, e, a, {"critical": false, "variance": false, "rawValue": 10000.0})
-	var want_f := (bare2 - 0.30) * 0.60
+	var want_f := bare2 * 0.70 * 0.60
 	var want_i := bare3 * 0.60
 	_check("t3_dual_element_pick_max_damage",
 		_near(float(r_f.breakdown.row.resistance), want_f)
@@ -400,11 +387,11 @@ func _test_3_immunity_and_dual_element() -> void:
 		and float(r_d.value) == float(r_i.value),
 		{"fire": r_f.breakdown.row.resistance, "want_f": want_f, "ice": r_i.breakdown.row.resistance, "want_i": want_i, "dual": r_d.breakdown.row.resistance, "el": r_d.breakdown.row.element})
 	# 一系限时免疫 + 另一系正常 → 双系招只免那一系，仍打出冰伤
-	if imm_st_id > 0:
-		a.add_state(imm_st_id)
-		var r_d_imm := XDamage.calculate(sk_dual, e, a, {"critical": false, "variance": false, "rawValue": 10000.0})
-		_check("t3_dual_one_immune_other_hits", float(r_d_imm.value) > 0.0 and int(r_d_imm.breakdown.row.element) == 3, r_d_imm.breakdown.row)
-		a.remove_state(imm_st_id)
+	a.add_state(imm_st_id)
+	var r_d_imm := XDamage.calculate(sk_dual, e, a, {"critical": false, "variance": false, "rawValue": 10000.0})
+	_check("t3_dual_one_immune_other_hits", float(r_d_imm.value) > 0.0 and int(r_d_imm.breakdown.row.element) == 3, r_d_imm.breakdown.row)
+	a.remove_state(imm_st_id)
+	states_tbl.pop_back()
 	lg.end_battle(0)
 
 
@@ -615,9 +602,9 @@ func _test_6_combos_1_3_4_5() -> void:
 	var r_fire := XDamage.calculate(sk_fire, foe, a, {"critical": false, "variance": false, "rawValue": 10000.0})
 	var r_dual := XDamage.calculate(sk_dual, foe, a, {"critical": false, "variance": false, "rawValue": 10000.0})
 	var r_sure := XDamage.calculate(sk_sure, foe, a, {"critical": false, "variance": false, "rawValue": 10000.0})
-	# 不死队净承伤：词条 -25%(0.75) × 守套 -15%(0.85) × 庇护 -6%(0.94) = 0.59925；火对口再 × 固定火抗(bare_f-0.30) × 词条火抗 0.60
+	# 不死队净承伤：词条 -25%(0.75) × 守套 -15%(0.85) × 庇护 -6%(0.94) = 0.59925；火对口再 × 固定火抗 0.70 × 自带 bare_f × 词条火抗 0.60
 	var m_base := 0.75 * 0.85 * 0.94
-	var m_fire := m_base * (bare_f - 0.30) * 0.60
+	var m_fire := m_base * bare_f * 0.70 * 0.60
 	# 对照 2 回复 + 6 生命配
 	var items_2h6m := []
 	for i in 8:
@@ -654,6 +641,9 @@ func _test_6_combos_1_3_4_5() -> void:
 		if it is Dictionary and str(it.get("note", "")).to_upper().contains("ELEMENT AMPLIFY 2:"):
 			orb_gem = it
 			break
+	# === 搭配 3（T675 2K 后此步专测回退路径旧模板归桶，先临时关 2K 符文剥离） ===
+	var _prev_rw_c3 := XTianqiRunewords.ENABLED
+	XTianqiRunewords.ENABLED = false
 	var w3 := {"kind": "weapon", "id": 99640, "base": 1, "wtypeId": int(rw_recipe.weaponTypes[0]), "etypeId": 1,
 		"params": [0, 0, 200, 0, 200, 0, 0, 0], "traits": [], "note": "", "meta": {},
 		"yep": {"elementAmplify": {"2": 0.35}}, "augmentSlots": ["武器宝珠"], "augmentSlotItems": []}
@@ -703,6 +693,7 @@ func _test_6_combos_1_3_4_5() -> void:
 		and _near(float(by3_4.get("runeword", 0.0)), rw_e2)
 		and _near(float(by3_4.get("orb", 0.0)), orb_e2),
 		{"rw_e2": rw_e2, "orb_e2": orb_e2, "s1": by3_1, "s2": by3_2, "s3": by3_3, "s4": by3_4})
+	XTianqiRunewords.ENABLED = _prev_rw_c3
 
 	# === 搭配 4：双动多段加斩杀（再释放 20%＋回合预算 1 次＋再动＋连击＋免费行动） ===
 	var items_c4 := [{"kind": "weapon", "id": 99650, "wtypeId": 1, "etypeId": 1, "params": [0, 0, 200, 0, 0, 0, 0, 0],
@@ -960,6 +951,9 @@ func _test_11_all_off_fabao_old_cap() -> void:
 
 # ---- 12. T530 R2（核查 P2-2）：小猫持剑翻倍视图里符文之语模板份额按倍数扣，不把翻倍的那份算给装备本体 ----
 func _test_12_cat_sword_rebuild() -> void:
+	# T675 2K 开启时旧模板已在读时视图剥离，此项专测 2K 回退路径（旧模板归桶翻倍扣除）
+	var _prev_rw_12 := XTianqiRunewords.ENABLED
+	XTianqiRunewords.ENABLED = false
 	var s := _state(true)
 	s.add_actor(XCat.ACTOR)
 	var c := s.actor(XCat.ACTOR)
@@ -979,6 +973,7 @@ func _test_12_cat_sword_rebuild() -> void:
 			tpl_amp = v
 			break
 	if pick.is_empty():
+		XTianqiRunewords.ENABLED = _prev_rw_12
 		_check("t12_cat_sword_runeword_doubled", false, "没找到带火系元素增幅模板的符文之语")
 		return
 	var sword := {"kind": "weapon", "id": 99906, "base": 1, "wtypeId": XCat.SWORD_WTYPE, "etypeId": 1,
@@ -986,6 +981,7 @@ func _test_12_cat_sword_rebuild() -> void:
 		"yep": {"elementAmplify": {"2": tpl_amp}}, "runewords": [int(pick.id)]}
 	_put_equips(c, [sword])
 	var by: Dictionary = c.passive_cache().get("bySource", {}).get("elementAmplify", {}).get(2, {})
+	XTianqiRunewords.ENABLED = _prev_rw_12
 	_check("t12_cat_sword_runeword_doubled",
 		XCat.enabled_sword(c) and _near(float(by.get("runeword", 0.0)), tpl_amp * 2.0) and absf(float(by.get("equip", 0.0))) < 1e-6,
 		{"by": by, "tpl": tpl_amp, "sword": XCat.enabled_sword(c)})

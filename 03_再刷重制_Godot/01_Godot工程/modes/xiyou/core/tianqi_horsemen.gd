@@ -1328,7 +1328,7 @@ static func _strike(logic, u, t, skill: Dictionary, base: float, critical: bool)
 	var magical := bool(skill.get("magical", false))
 	var power := float(u.mat) if magical else float(u.atk)
 	var def := float(t.mdf) if magical else float(t.def)
-	var taken := float(XTianqiCombat.taken_parts(t, logic.state).mult) * XTianqiBrand.taken_mult(t)  # 天启篇烙印发作「破防」（开关关着恒 1）
+	var taken := float(XTianqiCombat.taken_parts(t, logic.state).mult) * XTianqiBrand.taken_mult(t, u)  # 天启篇烙印破防＋境底＋3B 迎锋／定形／不移（开关关着恒 1）
 	var f := fight(logic)
 	if is_same(u, f.get("knight")):
 		base *= enrage_mult(logic)  # 证道狂暴：只乘骑士本体（援军、小怪、混子小弟不乘）

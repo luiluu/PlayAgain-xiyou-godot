@@ -1,0 +1,632 @@
+{
+  "artifact_cap_table": {
+    "crown_bonus_pct": 30.0,
+    "heartsteel_stage": 5.0,
+    "hubris_stage": 1.0
+  },
+  "artifact_mode": "none",
+  "base_seed": 20261123,
+  "basis": "D271",
+  "floors": [
+    31,
+    34,
+    36
+  ],
+  "force_diff": "xunchang",
+  "lines": [
+    "war"
+  ],
+  "max_turns": 50,
+  "seconds": 1093.801,
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "task": "T438",
+  "teams_per_template": 1,
+  "templates": {
+    "A": {
+      "artifact_mode": "none",
+      "difficulty": "xunchang",
+      "floors": {
+        "31": {
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [
+                "535:shigu:pyro"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 3888000,
+              "enemy_hp_left_pct": 1.315,
+              "falls_total": 10,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  535,
+                  3888000.0
+                ]
+              ],
+              "party_hp0": 1635783,
+              "revive_casts": 7,
+              "revive_items": 3,
+              "seed": 1,
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "turns": 50,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "535:shigu:pyro"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 3888000,
+              "enemy_hp_left_pct": 1.289,
+              "falls_total": 10,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  535,
+                  3888000.0
+                ]
+              ],
+              "party_hp0": 1535039,
+              "revive_casts": 9,
+              "revive_items": 1,
+              "seed": 2,
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "turns": 50,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "535:shigu:fervor"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 3888000,
+              "enemy_hp_left_pct": 1.291,
+              "falls_total": 9,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  535,
+                  3888000.0
+                ]
+              ],
+              "party_hp0": 1588851,
+              "revive_casts": 6,
+              "revive_items": 3,
+              "seed": 3,
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "turns": 50,
+              "won": false
+            }
+          ],
+          "gear": {
+            "bands": {
+              "60-69": 12,
+              "70-75": 12,
+              "80-81": 0,
+              "<60": 14
+            },
+            "grades": {
+              "不朽": 24,
+              "传说": 12,
+              "史诗及以下": 2,
+              "神话": 0
+            },
+            "myth_ratio": 0.0,
+            "qiyin": 0,
+            "req_max": 75,
+            "req_mean": 63.1,
+            "req_median": 60.0,
+            "req_min": 45,
+            "teams": 1,
+            "total_items": 38,
+            "true_seal": 0
+          },
+          "level": 75,
+          "summary": {
+            "deaths_mean": 0.0,
+            "falls_mean": 9.67,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 1.298,
+            "n": 3,
+            "timeouts": 3,
+            "turns_mean": 50.0,
+            "turns_won_mean": -1.0,
+            "win_rate": 0.0,
+            "wins": 0
+          }
+        },
+        "34": {
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:fervor"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 18000000,
+              "enemy_hp_left_pct": 1.349,
+              "falls_total": 8,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  18000000.0
+                ]
+              ],
+              "party_hp0": 1662377,
+              "revive_casts": 4,
+              "revive_items": 3,
+              "seed": 1,
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "turns": 50,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:fervor"
+              ],
+              "artifacts": [],
+              "deaths": 1,
+              "enemy_hp0": 18000000,
+              "enemy_hp_left_pct": 1.346,
+              "falls_total": 9,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  18000000.0
+                ]
+              ],
+              "party_hp0": 1623784,
+              "revive_casts": 4,
+              "revive_items": 3,
+              "seed": 2,
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "turns": 50,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:berserk"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 18000000,
+              "enemy_hp_left_pct": 1.36,
+              "falls_total": 6,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  18000000.0
+                ]
+              ],
+              "party_hp0": 1500306,
+              "revive_casts": 3,
+              "revive_items": 3,
+              "seed": 3,
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "turns": 50,
+              "won": false
+            }
+          ],
+          "gear": {
+            "bands": {
+              "60-69": 12,
+              "70-75": 12,
+              "80-81": 0,
+              "<60": 14
+            },
+            "grades": {
+              "不朽": 24,
+              "传说": 12,
+              "史诗及以下": 2,
+              "神话": 0
+            },
+            "myth_ratio": 0.0,
+            "qiyin": 0,
+            "req_max": 75,
+            "req_mean": 63.1,
+            "req_median": 60.0,
+            "req_min": 45,
+            "teams": 1,
+            "total_items": 38,
+            "true_seal": 0
+          },
+          "level": 80,
+          "summary": {
+            "deaths_mean": 0.33,
+            "falls_mean": 7.67,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 1.352,
+            "n": 3,
+            "timeouts": 3,
+            "turns_mean": 50.0,
+            "turns_won_mean": -1.0,
+            "win_rate": 0.0,
+            "wins": 0
+          }
+        },
+        "36": {
+          "by_line": {
+            "war": {
+              "cases": [
+                {
+                  "aborted": false,
+                  "alien": [],
+                  "artifacts": [],
+                  "deaths": 0,
+                  "enemy_hp0": 623000,
+                  "enemy_hp_left_pct": 0.0,
+                  "falls_total": 4,
+                  "helper": 10,
+                  "hp_audit": {},
+                  "instant_loss": false,
+                  "line": "war",
+                  "lost": false,
+                  "opening_enemies": [
+                    [
+                      71,
+                      560000.0
+                    ],
+                    [
+                      2,
+                      21000.0
+                    ],
+                    [
+                      2,
+                      21000.0
+                    ],
+                    [
+                      2,
+                      21000.0
+                    ]
+                  ],
+                  "party_hp0": 1508640,
+                  "revive_casts": 3,
+                  "revive_items": 1,
+                  "seed": 1,
+                  "team": [
+                    93,
+                    20,
+                    39,
+                    117
+                  ],
+                  "team_idx": 0,
+                  "timeout": false,
+                  "turns": 18,
+                  "won": true
+                },
+                {
+                  "aborted": false,
+                  "alien": [],
+                  "artifacts": [],
+                  "deaths": 4,
+                  "enemy_hp0": 623000,
+                  "enemy_hp_left_pct": 0.453,
+                  "falls_total": 10,
+                  "helper": 10,
+                  "hp_audit": {},
+                  "instant_loss": false,
+                  "line": "war",
+                  "lost": true,
+                  "opening_enemies": [
+                    [
+                      71,
+                      560000.0
+                    ],
+                    [
+                      2,
+                      21000.0
+                    ],
+                    [
+                      2,
+                      21000.0
+                    ],
+                    [
+                      2,
+                      21000.0
+                    ]
+                  ],
+                  "party_hp0": 1650804,
+                  "revive_casts": 4,
+                  "revive_items": 3,
+                  "seed": 2,
+                  "team": [
+                    93,
+                    20,
+                    39,
+                    117
+                  ],
+                  "team_idx": 0,
+                  "timeout": false,
+                  "turns": 24,
+                  "won": false
+                },
+                {
+                  "aborted": false,
+                  "alien": [],
+                  "artifacts": [],
+                  "deaths": 0,
+                  "enemy_hp0": 623000,
+                  "enemy_hp_left_pct": 0.0,
+                  "falls_total": 4,
+                  "helper": 10,
+                  "hp_audit": {},
+                  "instant_loss": false,
+                  "line": "war",
+                  "lost": false,
+                  "opening_enemies": [
+                    [
+                      71,
+                      560000.0
+                    ],
+                    [
+                      2,
+                      21000.0
+                    ],
+                    [
+                      2,
+                      21000.0
+                    ],
+                    [
+                      2,
+                      21000.0
+                    ]
+                  ],
+                  "party_hp0": 1643039,
+                  "revive_casts": 3,
+                  "revive_items": 1,
+                  "seed": 3,
+                  "team": [
+                    93,
+                    20,
+                    39,
+                    117
+                  ],
+                  "team_idx": 0,
+                  "timeout": false,
+                  "turns": 27,
+                  "won": true
+                }
+              ],
+              "summary": {
+                "deaths_mean": 1.33,
+                "falls_mean": 6.0,
+                "instant_losses": 0,
+                "loss_enemy_hp_left_pct": 0.453,
+                "n": 3,
+                "timeouts": 0,
+                "turns_mean": 23.0,
+                "turns_won_mean": 22.5,
+                "win_rate": 0.667,
+                "wins": 2
+              }
+            }
+          },
+          "gear": {
+            "bands": {
+              "60-69": 12,
+              "70-75": 12,
+              "80-81": 0,
+              "<60": 14
+            },
+            "grades": {
+              "不朽": 24,
+              "传说": 12,
+              "史诗及以下": 2,
+              "神话": 0
+            },
+            "myth_ratio": 0.0,
+            "qiyin": 0,
+            "req_max": 75,
+            "req_mean": 63.1,
+            "req_median": 60.0,
+            "req_min": 45,
+            "teams": 1,
+            "total_items": 38,
+            "true_seal": 0
+          },
+          "level": 81,
+          "summary": {
+            "deaths_mean": 1.33,
+            "falls_mean": 6.0,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 0.453,
+            "n": 3,
+            "timeouts": 0,
+            "turns_mean": 23.0,
+            "turns_won_mean": 22.5,
+            "win_rate": 0.667,
+            "wins": 2
+          }
+        }
+      },
+      "gear_summary": {
+        "31": {
+          "bands": {
+            "60-69": 12,
+            "70-75": 12,
+            "80-81": 0,
+            "<60": 14
+          },
+          "grades": {
+            "不朽": 24,
+            "传说": 12,
+            "史诗及以下": 2,
+            "神话": 0
+          },
+          "myth_ratio": 0.0,
+          "qiyin": 0,
+          "req_max": 75,
+          "req_mean": 63.1,
+          "req_median": 60.0,
+          "req_min": 45,
+          "teams": 1,
+          "total_items": 38,
+          "true_seal": 0
+        },
+        "34": {
+          "bands": {
+            "60-69": 12,
+            "70-75": 12,
+            "80-81": 0,
+            "<60": 14
+          },
+          "grades": {
+            "不朽": 24,
+            "传说": 12,
+            "史诗及以下": 2,
+            "神话": 0
+          },
+          "myth_ratio": 0.0,
+          "qiyin": 0,
+          "req_max": 75,
+          "req_mean": 63.1,
+          "req_median": 60.0,
+          "req_min": 45,
+          "teams": 1,
+          "total_items": 38,
+          "true_seal": 0
+        },
+        "36": {
+          "bands": {
+            "60-69": 12,
+            "70-75": 12,
+            "80-81": 0,
+            "<60": 14
+          },
+          "grades": {
+            "不朽": 24,
+            "传说": 12,
+            "史诗及以下": 2,
+            "神话": 0
+          },
+          "myth_ratio": 0.0,
+          "qiyin": 0,
+          "req_max": 75,
+          "req_mean": 63.1,
+          "req_median": 60.0,
+          "req_min": 45,
+          "teams": 1,
+          "total_items": 38,
+          "true_seal": 0
+        }
+      },
+      "label": "A_艰险顺推混搭对照(均req≈58)",
+      "teams": [
+        {
+          "field": [
+            93,
+            20,
+            39,
+            117
+          ],
+          "helper": 10,
+          "helper_name": "美娜",
+          "helper_tier": "弱者",
+          "names": [
+            "头柱",
+            "伯伦希尔",
+            "沙和尚",
+            "绯红蔷薇"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "坦克",
+            "辅助"
+          ],
+          "shape": "A",
+          "tiers": [
+            "强者",
+            "弱者",
+            "弱者",
+            "强者"
+          ]
+        }
+      ],
+      "template": "A"
+    }
+  },
+  "version": 2
+}

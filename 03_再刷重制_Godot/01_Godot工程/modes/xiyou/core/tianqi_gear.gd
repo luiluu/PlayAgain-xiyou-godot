@@ -329,6 +329,7 @@ static func stat_list(list: Array) -> Array:
 		list = list.map(func(e): return elem_amp_view(e))  # T451：通用武器（5～50%）与保留栏位普通防具（5～20%）元素/物理增幅按档重调
 		list = armor_elem_capped(list)  # T532：普通防具本体元素伤全身合计 ≤ +20%（每系各算，武器全额不进）
 	list = list.filter(func(e): return not plain_mount(e)) if mount_on() else list  # 普通坐骑原来的特性不算（先滤，宝珠名额不让它占）
+	list = XTianqiRunewords.views(list)  # T675（2K）：老档符石 xparam 与原版符文模板读时剥离（存档不改写）
 	if not XTianqiOrbs.on():
 		return list
 	return XTianqiOrbs.views(list)  # T518：宝珠新表读时换表（普通坐骑先滤掉，不占同族／同属性名额；存档不改写）
@@ -683,6 +684,10 @@ static func new_base(item: Dictionary, ref: Array = []) -> Array:
 ## 符文之语加的八项（T082，T104 小A 核第 3 条：按 XRunewords.template_id 找回做成时加的那件模板，替代差值退路的 ±10% 夹值）。
 ## 认不出（名字对不上任何对这件装备有模板的配方）返回空，调用方退回差值退路
 static func runeword_params(item: Dictionary) -> Array:
+	if XTianqiRunewords.on():
+		if item.has("_rw_legacy_params") or str(item.get("runewordName", "")) != "" or not (item.get("runewords", []) as Array).is_empty():
+			return [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+		return []
 	var name := str(item.get("runewordName", ""))
 	if name == "":
 		return []
@@ -727,28 +732,39 @@ static func orb_fixed(eq: Dictionary) -> Array:
 
 
 ## 镶嵌历史里的固定值（随机项不算，has_random 记下来）。base：底装备数据库原件（百分比项按它算）；cur：判 current 项用的八项
+## T675（2K 符石过渡）：天启篇开启 STONE_TRANSITION 时，符石（280～305）的固定属性不计入 fixed；老档已写入 params 的符石份额另记 stripped 供 resid 扣除。
 static func upgrade_fixed(item: Dictionary, cur: Array) -> Dictionary:
 	var out := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	var stripped := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 	var rnd := false
 	var kind := _kind(item)
 	var base := XDB.rec("Weapons" if kind == "weapon" else "Armors", int(item.get("base", 0)))
+	var strip_stones := XTianqiRunewords.stone_transition_on()
 	for u in item.get("upgrades", []):
-		var data := XGearUpgrade.rule(XDB.rec("Items", int(u.get("item", 0)) if u is Dictionary else 0))
+		var uid := int(u.get("item", 0)) if u is Dictionary else 0
+		var is_stone := strip_stones and XTianqiRunewords.is_rune_stone(uid)
+		var no_stat := u is Dictionary and bool(u.get("no_stat", false))
+		var data := XGearUpgrade.rule(XDB.rec("Items", uid))
 		for effect in data.get(kind, []):
 			if str(effect.get("op", "")) != "param":
 				continue
 			if bool(effect.get("random", false)):
-				rnd = true
+				if not is_stone:
+					rnd = true
 				continue
 			var ids: Array = range(8) if effect.param is String else [int(effect.param)]
 			for i in ids:
-				if effect.param is String and effect.param == "current" and float(cur[i]) + out[i] == 0.0:  # 同 XGearUpgrade.apply_effects：看镶到这一步时的当前值（前面已镶的固定值算进去）
+				if effect.param is String and effect.param == "current" and float(cur[i]) + out[i] + stripped[i] == 0.0:  # 同 XGearUpgrade.apply_effects：看镶到这一步时的当前值（前面已镶的固定值算进去）
 					continue
 				var n := float(effect.value)
 				if bool(effect.get("percent", false)):
 					n *= float(base.get("params", [0, 0, 0, 0, 0, 0, 0, 0])[i]) / 100.0
-				out[i] += n
-	return {"fixed": out, "random": rnd}
+				if is_stone:
+					if not no_stat:
+						stripped[i] += n
+				else:
+					out[i] += n
+	return {"fixed": out, "random": rnd, "stripped": stripped}
 
 
 ## ---- T164 光耀度（D186）：只读取值，不改上面任何算式 ----
@@ -868,6 +884,8 @@ static func _compute_core(item: Dictionary) -> Array:
 	if rw.size() < 8:
 		rw = []
 	var keep := bool(up.random) or (rw.is_empty() and (src.has("runewordName") or not (src.get("runewords", []) as Array).is_empty()))
+	var leg_rw: Array = XTianqiRunewords.legacy_params(src) if (keep and XTianqiRunewords.on()) else []
+	var up_strip: Array = up.get("stripped", [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 	for i in 8:
 		var r := _ratio(lv, i)
 		var affix := float(tp[i]) - float(bp[i])
@@ -875,7 +893,8 @@ static func _compute_core(item: Dictionary) -> Array:
 		var fixed: float = affix + float(up.fixed[i]) + float(orb[i]) + rwi
 		var v: float = float(nb[i]) + r * (fixed + float(absorb[i]))
 		if keep:
-			var resid: float = float(params[i]) - float(tp[i]) - float(up.fixed[i]) - float(orb[i]) - rwi
+			var leg_rwi := float(leg_rw[i]) if leg_rw.size() >= 8 else 0.0
+			var resid: float = float(params[i]) - float(tp[i]) - float(up.fixed[i]) - float(up_strip[i]) - float(orb[i]) - rwi - leg_rwi
 			if float(nb[i]) == 0.0:  # 新底子为 0 的项（MP、副属性）：没有「±10%」可夹，符文之语／随机石加的数照比例放行（T148，T104 小A P3）
 				v += r * resid
 			else:

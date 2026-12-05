@@ -26,7 +26,7 @@ func _run() -> void:
 	seed(20261125)
 	XTianqiBase.clear_cache()
 	XTianqiBrand.clear_cache()
-	_check("default_on", XTianqiBrandRealm.ENABLED and XTianqiBrand.ENABLED, [XTianqiBrandRealm.ENABLED, XTianqiBrand.ENABLED])
+	_check("default_on", XTianqiBrandRealm.ENABLED and XTianqiBrandRealm.LINKS_ENABLED and XTianqiBrand.ENABLED, [XTianqiBrandRealm.ENABLED, XTianqiBrandRealm.LINKS_ENABLED, XTianqiBrand.ENABLED])
 	_table()
 	_params()
 	_trade()
@@ -34,6 +34,11 @@ func _run() -> void:
 	_swap()
 	_save()
 	_off()
+	_links_pools()
+	_links_taken_and_dealt()
+	_links_amplify_35()
+	_links_immortal_team()
+	_links_off_and_xiyou()
 	var passed := results.filter(func(r): return r.passed).size()
 	for r in results:
 		if not r.passed:
@@ -395,3 +400,393 @@ func _off() -> void:
 	var b: XActor = x.battle_members()[0]
 	_setr(b, 6)
 	_check("off.xiyou", XTianqiBrandRealm.param_rate(b, 0) == 1.0 and XTianqiBrandRealm.dealt_mult(b, x) == 1.0 and XTianqiBrandRealm.taken_add(b) == 0.0)
+
+
+# ---- T676（T013 3B）18 条标池、7 条已合接线、11 条留接口、被放大线 ≤35%、迎锋＋境底 −16% 进不死队 ----
+
+func _near(a: float, b: float, eps := 1e-4) -> bool:
+	return absf(a - b) <= eps
+
+
+func _affix_entry(key: String, tier: int, grade: String, extra := {}) -> Dictionary:
+	return {"key": key, "tier": tier, "grade": grade, "extra": extra}
+
+
+func _test_skill(id: int, elem_id: int, hit_type: int, formula: String, extra_elems := []) -> Dictionary:
+	var sk := {"id": id, "name": "T676_%d" % id, "hitType": hit_type, "stypeId": 1, "scope": 1, "repeats": 1,
+		"damage": {"type": 1, "elementId": elem_id, "formula": formula, "variance": 0, "critical": false},
+		"effects": [], "note": "", "meta": {}}
+	if not extra_elems.is_empty():
+		sk["yep"] = {"multipleElements": extra_elems}
+	return sk
+
+
+func _put_equips(a: XActor, list: Array) -> void:
+	a.keep_unequippable = true
+	for i in range(a.equips.size()):
+		a.equips[i] = {}
+	for i in range(list.size()):
+		if i < a.equips.size():
+			a.equips[i] = list[i]
+		else:
+			a.equips.append(list[i])
+	a.read_touch()
+	a._pm_base = {}
+	a.param_mark_dirty()
+	a.param_refresh()
+	a.refresh_passive()
+
+
+func _links_pools() -> void:
+	var specs := XTianqiBrandRealm.pool_specs()
+	var counts := {"amplify": 0, "dealt": 0, "taken": 0, "utility": 0}
+	var all_owned := true
+	var all_ints := true
+	var keys := []
+	for sp in specs:
+		var pg := str(sp.get("pool_group", ""))
+		if counts.has(pg):
+			counts[pg] = int(counts[pg]) + 1
+		all_owned = all_owned and str(sp.get("owner", "")) == "brand_branch" and str(sp.get("pool", "")) != "" and str(sp.get("target", "")) != ""
+		keys.append(str(sp.get("key", "")))
+		var ef: Dictionary = sp.get("effect", {})
+		for k in ef:
+			var v = ef[k]
+			if typeof(v) in [TYPE_INT, TYPE_FLOAT]:
+				all_ints = all_ints and float(v) == floorf(float(v))
+	_check("t676.pool_18", specs.size() == 18 and counts == {"amplify": 8, "dealt": 1, "taken": 3, "utility": 6}
+		and all_owned and all_ints and not keys.has("benxian"), [specs.size(), counts, all_owned, all_ints])
+	# 11 条留给 3C/3D/2K 接口在选支与不选支下返回准确整数值
+	var s := _state()
+	var a: XActor = s.battle_members()[0]
+	_setr(a, 6)
+	_pick_all(a, {1: "dichen", 2: "fenggu", 3: "huilan", 4: "zhaoxing", 5: "jieyin", 6: "nilin"})
+	_check("t676.hook_batch1",
+		XTianqiBrandRealm.turn_end_cleanse_pct(a) == 15
+		and XTianqiBrandRealm.daofa_benming_amp_pct(a) == 50
+		and XTianqiBrandRealm.heal_shield_out_pct(a) == 6
+		and XTianqiBrandRealm.alien_affix_amp_pct(a, false) == 20
+		and XTianqiBrandRealm.alien_affix_amp_pct(a, true) == 0
+		and XTianqiBrandRealm.runeword_num_amp_pct(a) == 50
+		and XTianqiBrandRealm.runeword_num_scaled_pct(a, 15) == 22
+		and XTianqiBrandRealm.relic_cost_reduce_pct(a) == 30,
+		[XTianqiBrandRealm.turn_end_cleanse_pct(a), XTianqiBrandRealm.daofa_benming_amp_pct(a),
+		 XTianqiBrandRealm.heal_shield_out_pct(a), XTianqiBrandRealm.alien_affix_amp_pct(a, false),
+		 XTianqiBrandRealm.runeword_num_scaled_pct(a, 15), XTianqiBrandRealm.relic_cost_reduce_pct(a)])
+	_pick_all(a, {1: "qingxin", 2: "suihuo", 3: "jisha", 4: "dingxing", 5: "yingfeng", 6: "wentian"})
+	_check("t676.hook_batch2",
+		XTianqiBrandRealm.daofa_choice_count(a, 3) == 5
+		and XTianqiBrandRealm.race_rank_bonus(a) == 1
+		and XTianqiBrandRealm.race_effective_rank(a, 3, 3) == 4
+		and XTianqiBrandRealm.race_effective_rank(a, 7, 7) == 7
+		and XTianqiBrandRealm.race_effective_rank(a, 7, 8) == 7
+		and XTianqiBrandRealm.race_rank_via_xrace(a) >= 0 and XTianqiBrandRealm.race_rank_via_xrace(a) <= 7
+		and XTianqiBrandRealm.skill_cost_pct(a) == -6
+		and XTianqiBrandRealm.daofa_all_amp_pct(a) == 30
+		and XTianqiBrandRealm.turn_end_cleanse_pct(a) == 0,
+		[XTianqiBrandRealm.daofa_choice_count(a, 3), XTianqiBrandRealm.race_effective_rank(a, 3, 3),
+		 XTianqiBrandRealm.race_rank_via_xrace(a), XTianqiBrandRealm.skill_cost_pct(a), XTianqiBrandRealm.daofa_all_amp_pct(a)])
+	_pick_all(a, {1: "yingyuan"})
+	_check("t676.hook_yingyuan", XTianqiBrandRealm.weak_hit_mp_pct(a) == 3 and XTianqiBrandRealm.daofa_choice_count(a, 3) == 3)
+
+
+func _links_taken_and_dealt() -> void:
+	var s := _state()
+	var lg := _fight(s)
+	var a: XActor = lg.actors[0]
+	var foe: XEnemy = lg.enemies[0]
+	_setr(a, 6)
+	# 1. 迎锋（−6% 对首领／使徒／骑士，叠境底 −10% ＝ −16% → 0.84）
+	_pick_all(a, {1: "dichen", 2: "jingu", 3: "huilan", 4: "zhaoxing", 5: "yingfeng", 6: "nilin"})
+	foe.horseman = {}
+	_check("t676.yingfeng_mob_off", not XTianqiBrandRealm.is_boss_attacker(foe, lg) and _near(XTianqiBrand.taken_mult(a, foe), 0.90), XTianqiBrand.taken_mult(a, foe))
+	# 骑士本体
+	foe.horseman = {"knight": true, "rec": {"name": "战争骑士", "params": [1000, 100, 100, 100, 100, 100, 100, 100]}}
+	_check("t676.yingfeng_knight", XTianqiBrandRealm.is_boss_attacker(foe, lg) and _near(XTianqiBrand.taken_mult(a, foe), 0.84), XTianqiBrand.taken_mult(a, foe))
+	# 骑士援军小怪（knight=false、无首领前缀）不触发
+	foe.horseman = {"knight": false, "rec": {"name": "战争小兵", "params": [1000, 100, 100, 100, 100, 100, 100, 100]}}
+	_check("t676.yingfeng_add_off", not XTianqiBrandRealm.is_boss_attacker(foe, lg) and _near(XTianqiBrand.taken_mult(a, foe), 0.90), XTianqiBrand.taken_mult(a, foe))
+	# 守层者（【守层者】前缀）
+	foe.horseman = {"knight": false, "rec": {"name": "【守层者】测试首领", "params": [1000, 100, 100, 100, 100, 100, 100, 100]}}
+	_check("t676.yingfeng_guardian", XTianqiBrandRealm.is_boss_attacker(foe, lg) and _near(XTianqiBrand.taken_mult(a, foe), 0.84), XTianqiBrand.taken_mult(a, foe))
+	# 实走 XDamage.calculate 伤害比 == 0.84 / 0.90
+	var sk := _test_skill(99701, 0, 2, "10000")
+	var d_on := float(XDamage.calculate(sk, foe, a, {"critical": false, "variance": false, "rawValue": 10000.0}).value)
+	XTianqiBrandRealm.LINKS_ENABLED = false
+	var d_off := float(XDamage.calculate(sk, foe, a, {"critical": false, "variance": false, "rawValue": 10000.0}).value)
+	XTianqiBrandRealm.LINKS_ENABLED = true
+	_check("t676.yingfeng_damage_ratio", d_off > 0.0 and _near(d_on / d_off, 0.84 / 0.90, 0.005), [d_on, d_off, d_on / maxf(1.0, d_off)])
+	# 2. 定形（−6% 被化形及以上异化怪打；纯守层者不触发定形，侵染/蚀骨不触发，化形/终焉触发）
+	_pick_all(a, {4: "dingxing", 5: "jieyin"})
+	_check("t676.dingxing_boss_not_alien", not XTianqiBrandRealm.is_huaxing_plus_alien(foe, lg) and _near(XTianqiBrand.taken_mult(a, foe), 0.90))
+	lg.set_meta("xwar_alien", {"preset": "normal", "units": {foe: {"tier": "shigu"}}})
+	_check("t676.dingxing_shigu_off", not XTianqiBrandRealm.is_huaxing_plus_alien(foe, lg) and _near(XTianqiBrand.taken_mult(a, foe), 0.90))
+	lg.set_meta("xwar_alien", {"preset": "normal", "units": {foe: {"tier": "huaxing"}}})
+	_check("t676.dingxing_huaxing_on", XTianqiBrandRealm.is_huaxing_plus_alien(foe, lg) and _near(XTianqiBrand.taken_mult(a, foe), 0.84), XTianqiBrand.taken_mult(a, foe))
+	lg.remove_meta("xwar_alien")
+	foe.horseman = {}
+	# 3. 不移（−8% 掩护、嘲讽期间；普通防御不算；is_substitute 算）
+	_pick_all(a, {3: "buyi", 4: "zhaoxing", 5: "jieyin"})
+	a.guarding = true
+	_check("t676.buyi_guard_off", _near(XTianqiBrand.taken_mult(a, foe), 0.90), XTianqiBrand.taken_mult(a, foe))
+	a.guarding = false
+	_put_equips(a, [{"kind": "armor", "id": 99710, "etypeId": 3, "params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [{"code": 62, "dataId": 2, "value": 1.0}], "note": "", "meta": {}}])
+	_check("t676.buyi_substitute_on", a.is_substitute() and _near(XTianqiBrand.taken_mult(a, foe), 0.82), XTianqiBrand.taken_mult(a, foe))
+	_put_equips(a, [])
+	# 4. 劫火（HP < 30% 时伤害 +10% 进终伤池 finalAdd，增量记境支；>=30% 为 0）
+	_pick_all(a, {5: "jiehuo"})
+	a.hp = floorf(a.mhp * 0.30) + 1.0
+	_check("t676.jiehuo_above30_off", XTianqiBrandRealm.final_add(a, foe, 1) == 0.0)
+	a.hp = floorf(a.mhp * 0.25)
+	_check("t676.jiehuo_below30_on", _near(XTianqiBrandRealm.final_add(a, foe, 1), 0.10))
+	var r_jh_on := XDamage.calculate(sk, a, foe, {"critical": false, "variance": false, "rawValue": 10000.0})
+	XTianqiBrandRealm.LINKS_ENABLED = false
+	var r_jh_off := XDamage.calculate(sk, a, foe, {"critical": false, "variance": false, "rawValue": 10000.0})
+	XTianqiBrandRealm.LINKS_ENABLED = true
+	_check("t676.jiehuo_damage_on", float(r_jh_on.value) > float(r_jh_off.value) and _near(float(r_jh_on.value) / float(r_jh_off.value), 1.10, 0.02),
+		[r_jh_on.value, r_jh_off.value])
+	lg.end_battle()
+
+
+func _links_amplify_35() -> void:
+	var s := _state()
+	var lg := _fight(s)
+	var a: XActor = lg.actors[0]
+	var ally: XActor = lg.actors[1]
+	var foe: XEnemy = lg.enemies[0]
+	_setr(a, 6)
+	_setr(ally, 6)
+	# --- A. 金骨（套装件数 +1，最高 5 件档）：借真实 [2,4,6] 套号 120/164，攻·伤害 5+2（×1.20 → ×1.25）、攻·本系 5+2（×1.26 → ×1.32）均 ≤35% ---
+	var orig_tpl := XTianqiSuits.template_table().duplicate(true)
+	var tpl_af := orig_tpl.duplicate(true)
+	tpl_af["suits"]["120"] = {"kind": "atk_final", "name": "测试攻伤A"}
+	tpl_af["suits"]["164"] = {"kind": "atk_final", "name": "测试攻伤B"}
+	XTianqiSuits.reload_template(tpl_af)
+	# 1 件套不成套，金骨不凭空触发
+	_pick_all(a, {2: "jingu"})
+	_put_equips(a, [{"kind": "armor", "id": 99720, "etypeId": 3, "params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [], "note": "", "meta": {"req_level": "75"}, "equipment": {"suits": [164]}}])
+	_check("t676.jingu_1pc_no_fake", _near(XTianqiSuits.attack_mult(a, foe, 0), 1.0), XTianqiSuits.attack_mult(a, foe, 0))
+	# 攻·伤害四阶 5+2（120 穿 5 件 + 164 穿 2 件）：关金骨 1.20，开金骨 1.25（≤1.35）
+	var eq_af := []
+	for i in 5:
+		eq_af.append({"kind": "armor", "id": 99721 + i, "etypeId": 3, "params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [], "note": "", "meta": {"req_level": "75"}, "equipment": {"suits": [120]}})
+	for i in 2:
+		eq_af.append({"kind": "armor", "id": 99726 + i, "etypeId": 4, "params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [], "note": "", "meta": {"req_level": "75"}, "equipment": {"suits": [164]}})
+	_put_equips(a, eq_af)
+	var af_jingu := XTianqiSuits.attack_mult(a, foe, 0)
+	XTianqiBrandRealm.LINKS_ENABLED = false
+	a.param_mark_dirty()
+	var af_base := XTianqiSuits.attack_mult(a, foe, 0)
+	XTianqiBrandRealm.LINKS_ENABLED = true
+	a.param_mark_dirty()
+	_check("t676.jingu_atk_final_5p2", _near(af_base, 1.20) and _near(af_jingu, 1.25) and af_jingu <= 1.35, [af_base, af_jingu])
+	# 攻·本系四阶 5+2（120 穿 5 件 + 164 穿 2 件，火系 eid=2）：关金骨 1.26，开金骨 1.32（≤1.35）
+	var tpl_ae := orig_tpl.duplicate(true)
+	tpl_ae["suits"]["120"] = {"kind": "atk_element", "element": "fire", "name": "测试火A"}
+	tpl_ae["suits"]["164"] = {"kind": "atk_element", "element": "fire", "name": "测试火B"}
+	XTianqiSuits.reload_template(tpl_ae)
+	_put_equips(a, eq_af)
+	var ae_jingu := XTianqiSuits.attack_mult(a, foe, 2)
+	XTianqiBrandRealm.LINKS_ENABLED = false
+	a.param_mark_dirty()
+	var ae_base := XTianqiSuits.attack_mult(a, foe, 2)
+	XTianqiBrandRealm.LINKS_ENABLED = true
+	a.param_mark_dirty()
+	_check("t676.jingu_atk_elem_5p2", _near(ae_base, 1.26) and _near(ae_jingu, 1.32) and ae_jingu <= 1.35, [ae_base, ae_jingu])
+	XTianqiSuits.reload_template({})
+	# --- B. 化刃（宝珠高一阶，五阶不再升）：3 颗 4 阶火珠 24% → 30%（≤35%）；5 阶仍 30%；队友不受影响 ---
+	var cfg := XOrbs.config()
+	var fire_fam := {}
+	for fam in cfg.get("families", []):
+		for ln in fam.get("lines", []):
+			if str(ln[0]).to_upper().strip_edges() == "ELEMENT AMPLIFY 2":
+				fire_fam = fam
+				break
+		if not fire_fam.is_empty():
+			break
+	var orb4_id := int(fire_fam.ids[3])
+	var orb5_id := int(fire_fam.ids[4])
+	var mk_orb_eq := func(base_id: int, orb_id: int) -> Dictionary:
+		return {"kind": "weapon", "id": base_id, "etypeId": 1, "params": [0, 0, 100, 0, 100, 0, 0, 0],
+			"traits": [], "note": "", "meta": {}, "yep": {}, "augmentSlots": ["武器宝珠"], "augmentSlotItems": ["item %d" % orb_id]}
+	_pick_all(a, {4: "huaren"})
+	_pick_all(ally, {4: "dingxing"})
+	_put_equips(a, [mk_orb_eq.call(99741, orb4_id), mk_orb_eq.call(99742, orb4_id), mk_orb_eq.call(99743, orb4_id)])
+	_put_equips(ally, [mk_orb_eq.call(99744, orb4_id), mk_orb_eq.call(99745, orb4_id), mk_orb_eq.call(99746, orb4_id)])
+	var sum_amp := func(vlist: Array) -> float:
+		var tot := 0.0
+		for v in vlist:
+			tot += float(v.get("_tq_orb_amp", {}).get("2", 0.0))
+		return tot
+	var orb4_on: float = sum_amp.call(XTianqiOrbs.views(a.equip_list()))
+	var ally_orb4: float = sum_amp.call(XTianqiOrbs.views(ally.equip_list()))
+	XTianqiBrandRealm.LINKS_ENABLED = false
+	var orb4_off: float = sum_amp.call(XTianqiOrbs.views(a.equip_list()))
+	XTianqiBrandRealm.LINKS_ENABLED = true
+	_put_equips(a, [mk_orb_eq.call(99747, orb5_id), mk_orb_eq.call(99748, orb5_id), mk_orb_eq.call(99749, orb5_id)])
+	var orb5_on: float = sum_amp.call(XTianqiOrbs.views(a.equip_list()))
+	_check("t676.huaren_orbs", _near(orb4_off, 0.24) and _near(orb4_on, 0.30) and _near(ally_orb4, 0.24) and _near(orb5_on, 0.30) and orb5_on <= 0.35,
+		[orb4_off, orb4_on, ally_orb4, orb5_on])
+	# --- C. 开印（七印套装 2 件档 ×1.5）：7 套全部整数放大且 ≤35%，3 件档不动，xun param_rate 生效 ---
+	_pick_all(a, {6: "kaiyin"})
+	var expect2 := {"bai": 30, "hong": 22, "hei": -22, "hui": 22, "xun": 22, "zhen": 22, "mo": 30}
+	var qiyin_ok := true
+	var qiyin_max := 0
+	for seal in expect2:
+		var eq_q := [
+			{"kind": "armor", "id": 99750, "etypeId": 3, "params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [], "note": "", "meta": {}, "qiyin": {"kind": "set", "seal": seal, "part": "head"}},
+			{"kind": "armor", "id": 99751, "etypeId": 4, "params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [], "note": "", "meta": {}, "qiyin": {"kind": "set", "seal": seal, "part": "body"}},
+		]
+		_put_equips(a, eq_q)
+		var fxs := XTianqiQiyinEffects.gear_effects(a)
+		var got_v := int(fxs[0].get("value", 0)) if not fxs.is_empty() else 999
+		qiyin_ok = qiyin_ok and got_v == int(expect2[seal])
+		qiyin_max = maxi(qiyin_max, absi(got_v))
+		if seal == "hui":
+			qiyin_ok = qiyin_ok and int(fxs[0].get("below_pct", 0)) == 50  # 条件阈值不被缩放
+		if seal == "xun":
+			qiyin_ok = qiyin_ok and _near(XTianqiQiyinEffects.param_rate(a, 0), 1.22)
+	# 金骨不放大七印件数（2 件七印不会出 3 件档）
+	_pick_all(a, {2: "jingu", 6: "nilin"})
+	_put_equips(a, [
+		{"kind": "armor", "id": 99752, "etypeId": 3, "params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [], "note": "", "meta": {}, "qiyin": {"kind": "set", "seal": "xun", "part": "head"}},
+		{"kind": "armor", "id": 99753, "etypeId": 4, "params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [], "note": "", "meta": {}, "qiyin": {"kind": "set", "seal": "xun", "part": "body"}},
+	])
+	var xun_fxs := XTianqiQiyinEffects.gear_effects(a)
+	var no_3pc := xun_fxs.all(func(fx): return not str(fx.get("src", "")).ends_with(":3"))
+	_check("t676.kaiyin_all7_and_le35", qiyin_ok and qiyin_max <= 35 and no_3pc, [qiyin_ok, qiyin_max, no_3pc])
+	print("T676_AMP_CAP|suit_af=%.2f%%|suit_ae=%.2f%%|orb_elem=%.2f%%|qiyin2_max=%d%%|rw_num_15to=%d%%" % [
+		(af_jingu - 1.0) * 100.0, (ae_jingu - 1.0) * 100.0, orb5_on * 100.0, qiyin_max, XTianqiBrandRealm.scale_int_pct(15, 50)])
+	_put_equips(a, [])
+	_put_equips(ally, [])
+	lg.end_battle()
+
+
+func _links_immortal_team() -> void:
+	# 搭配 1 不死队（预算稿 v0.16 五.1＋附表一 3B）：8 部位 4 阶极品减伤+火抗+生命、守套 5 件、心之钢、队友庇护光环 + 真气逆命境底 −10% + 迎锋 −6% = −16%（0.84）
+	var s := _state()
+	var lg := _fight(s)
+	var a: XActor = lg.actors[0]
+	var ally: XActor = lg.actors[1]
+	var foe: XEnemy = lg.enemies[0]
+	a.change_level(80)
+	_setr(a, 6)
+	_pick_all(a, {1: "dichen", 2: "jingu", 3: "huilan", 4: "zhaoxing", 5: "yingfeng", 6: "nilin"})
+	foe.horseman = {"knight": false, "rec": {"name": "【守层者】不死队靶首领", "params": [100000, 1000, 1000, 1000, 1000, 1000, 100, 100]}}
+	var orig_tpl := XTianqiSuits.template_table().duplicate(true)
+	var test_tpl := orig_tpl.duplicate(true)
+	test_tpl["suits"]["120"] = {"kind": "def_reduce", "name": "守套5"}
+	XTianqiSuits.reload_template(test_tpl)
+	_put_equips(a, [])
+	var bare_f := a.element_rate(2)
+	var bare_i := a.element_rate(3)
+	var items := []
+	for i in 8:
+		var it := {"kind": "armor", "id": 99760 + i, "etypeId": 3, "params": [0, 0, 0, 0, 0, 0, 0, 0],
+			"traits": [{"code": 11, "dataId": 2, "value": 0.70}] if i == 0 else [],
+			"note": "", "meta": {"req_level": "75"},
+			"tianqi_affixes": [
+				_affix_entry("damage_reduction", 4, "perfect"),
+				_affix_entry("element_resist", 4, "perfect", {"element": "fire"}),
+				_affix_entry("mhp", 4, "perfect"),
+			]}
+		if i < 5:
+			it["equipment"] = {"suits": [120]}
+		items.append(it)
+	items.append(XActor.make_equip("armor", XHeartsteel.ARMOR))
+	_put_equips(a, items)
+	_put_equips(ally, [{"kind": "armor", "id": 99770, "etypeId": 9, "params": [0, 0, 0, 0, 0, 0, 0, 0],
+		"traits": [], "note": "", "meta": {}, "tianqi_affixes": [_affix_entry("aura_shelter", 4, "perfect")]}])
+	XTianqiAffixBattle.start(lg)
+	a.hp = a.mhp
+	var sk_none := _test_skill(99781, 0, 2, "10000")
+	var sk_fire := _test_skill(99782, 2, 2, "10000")
+	var sk_dual := _test_skill(99783, 2, 2, "10000", [3])
+	var sk_sure := _test_skill(99784, 0, 0, "10000")
+	var tp := XTianqiBrandRealm.taken_parts(a, foe, lg)
+	var r_none := XDamage.calculate(sk_none, foe, a, {"critical": false, "variance": false, "rawValue": 10000.0})
+	var r_fire := XDamage.calculate(sk_fire, foe, a, {"critical": false, "variance": false, "rawValue": 10000.0})
+	var r_dual := XDamage.calculate(sk_dual, foe, a, {"critical": false, "variance": false, "rawValue": 10000.0})
+	var r_sure := XDamage.calculate(sk_sure, foe, a, {"critical": false, "variance": false, "rawValue": 10000.0})
+	# 无属性：词条 0.75 × 守套 0.85 × 庇护 0.94 × (境底 −10% ＋ 迎锋 −6% ＝ 0.84) ＝ 0.50337
+	# 火对口（T693 / Kyo 12-04 事项 98 拍 T536 拍板卡甲）：装备固定火抗 0.70 × 自带 bare_f 相乘再 × 随机词条 0.60（同 xiyou_t530_ledger_core.gd:607）
+	var m_base := 0.75 * 0.85 * 0.94
+	var m_realm := 0.84
+	var want_fire := m_base * m_realm * bare_f * 0.70 * 0.60
+	var net_none := float(r_none.breakdown.row.incoming) * XTianqiBrand.taken_mult(a, foe)
+	var net_fire := net_none * float(r_fire.breakdown.row.resistance)
+	var net_dual := net_none * float(r_dual.breakdown.row.resistance)
+	var net_sure := float(r_sure.breakdown.row.incoming) * XTianqiBrand.taken_mult(a, foe)
+	# 对比关闭 3B 迎锋（仅境底 −10% = 0.90）：实打伤害严格按 0.84 / 0.90
+	XTianqiBrandRealm.LINKS_ENABLED = false
+	var r_none_3a := XDamage.calculate(sk_none, foe, a, {"critical": false, "variance": false, "rawValue": 10000.0})
+	XTianqiBrandRealm.LINKS_ENABLED = true
+	# 迎劫大招（超最大生命一半部分再少受 30%）
+	var big_out := XTianqiBrandRealm.big_hit(lg, a, a.mhp * 0.8)
+	var big_want := a.mhp * 0.8 - floorf(a.mhp * 0.3 * 0.3)
+	print("T676_IMMORTAL|realm_taken=%.2f%%(base=%.2f%%+yf=%.2f%%)|none_net=%.4f|fire_net=%.4f|dual_net=%.4f|sure_net=%.4f|dmg_on=%.0f|dmg_3a=%.0f|ratio=%.4f" % [
+		tp.total * 100.0, tp.base * 100.0, tp.yingfeng * 100.0, net_none, net_fire, net_dual, net_sure,
+		float(r_none.value), float(r_none_3a.value), float(r_none.value) / maxf(1.0, float(r_none_3a.value))])
+	_check("t676.immortal_team_16pct",
+		_near(tp.base, -0.10) and _near(tp.yingfeng, -0.06) and _near(tp.total, -0.16)
+		and _near(net_none, m_base * m_realm)
+		and _near(net_fire, want_fire)
+		and _near(float(r_dual.breakdown.row.resistance), bare_i)
+		and _near(net_sure, m_base * m_realm)
+		and _near(float(r_none.value) / float(r_none_3a.value), 0.84 / 0.90, 0.005)
+		and _near(big_out, big_want, 1.0),
+		{"tp": tp, "net_none": net_none, "want": m_base * m_realm, "net_fire": net_fire, "want_fire": want_fire, "bare_f": bare_f, "ratio": float(r_none.value) / maxf(1.0, float(r_none_3a.value))})
+	XTianqiSuits.reload_template({})
+	_put_equips(a, [])
+	_put_equips(ally, [])
+	lg.end_battle()
+
+
+func _links_off_and_xiyou() -> void:
+	# 1. 天启篇 LINKS_ENABLED=false：退回 3A（境底 −10%＋2 条换伤支 +6% ＝ −4% 仍在，3B 全部 18 条联动归零）
+	var s := _state()
+	var lg := _fight(s)
+	var a: XActor = lg.actors[0]
+	var foe: XEnemy = lg.enemies[0]
+	_setr(a, 6)
+	_pick_all(a, {1: "dichen", 2: "jingu", 3: "buyi", 4: "huaren", 5: "yingfeng", 6: "kaiyin"})
+	foe.horseman = {"knight": true, "rec": {"name": "【骑士】测试", "params": [1000, 100, 100, 100, 100, 100, 100, 100]}}
+	a.hp = floorf(a.mhp * 0.2)
+	XTianqiBrandRealm.LINKS_ENABLED = false
+	var off_ok := _near(XTianqiBrandRealm.taken_add(a, foe, lg), -0.04) \
+		and XTianqiBrandRealm.final_add(a, foe, 1) == 0.0 \
+		and XTianqiBrandRealm.suit_piece_bonus(a) == 0 \
+		and XTianqiBrandRealm.orb_rank_bonus(a) == 0 \
+		and XTianqiBrandRealm.qiyin_set2_amp_pct(a) == 0 \
+		and XTianqiBrandRealm.daofa_benming_amp_pct(a) == 0 \
+		and XTianqiBrandRealm.runeword_num_amp_pct(a) == 0 \
+		and XTianqiBrandRealm.race_rank_bonus(a) == 0 \
+		and XTianqiBrandRealm.turn_end_cleanse_pct(a) == 0
+	XTianqiBrandRealm.LINKS_ENABLED = true
+	_check("t676.links_off_fallback_3a", off_ok)
+	lg.end_battle()
+	# 2. 西游档零改动：所有 3B 接口与联动全归零
+	var x := _state(false)
+	var b: XActor = x.battle_members()[0]
+	_setr(b, 6)
+	_pick_all(b, {1: "dichen", 2: "jingu", 3: "buyi", 4: "huaren", 5: "jiehuo", 6: "kaiyin"})
+	b.hp = floorf(b.mhp * 0.2)
+	var xiyou_ok := not XTianqiBrandRealm.links_on(x) \
+		and XTianqiBrandRealm.taken_add(b) == 0.0 \
+		and XTianqiBrandRealm.final_add(b, foe, 1) == 0.0 \
+		and XTianqiBrandRealm.suit_piece_bonus(b) == 0 \
+		and XTianqiBrandRealm.orb_rank_bonus(b) == 0 \
+		and XTianqiBrandRealm.qiyin_set2_amp_pct(b) == 0 \
+		and XTianqiBrandRealm.daofa_benming_amp_pct(b) == 0 \
+		and XTianqiBrandRealm.daofa_all_amp_pct(b) == 0 \
+		and XTianqiBrandRealm.daofa_choice_count(b, 3) == 3 \
+		and XTianqiBrandRealm.race_rank_bonus(b) == 0 \
+		and XTianqiBrandRealm.race_rank_via_xrace(b) == 0 \
+		and XTianqiBrandRealm.alien_affix_amp_pct(b, false) == 0 \
+		and XTianqiBrandRealm.runeword_num_amp_pct(b) == 0 \
+		and XTianqiBrandRealm.turn_end_cleanse_pct(b) == 0 \
+		and XTianqiBrandRealm.weak_hit_mp_pct(b) == 0 \
+		and XTianqiBrandRealm.heal_shield_out_pct(b) == 0 \
+		and XTianqiBrandRealm.skill_cost_pct(b) == 0 \
+		and XTianqiBrandRealm.relic_cost_reduce_pct(b) == 0
+	_check("t676.xiyou_zero_change", xiyou_ok)

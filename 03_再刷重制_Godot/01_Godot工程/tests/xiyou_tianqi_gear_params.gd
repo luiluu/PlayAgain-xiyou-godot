@@ -180,7 +180,10 @@ func _on() -> void:
 	XGearUpgrade.apply_effects(up, XDB.rec("Items", STONE), true, s)
 	var eu := XTianqiGear.effective_params(up)
 	_check("upgrade_fixed_scaled", _near(eu, _expect(up, [0, 0, 2, 0, 0, 0, 0, 0])), [eu, _expect(up, [0, 0, 2, 0, 0, 0, 0, 0])])
-	# 差值退路：有符文之语时，多出来的乘换算比夹在新底子 ±10%
+	# 差值退路：有符文之语时，多出来的乘换算比夹在新底子 ±10%（核 T082／T104 原版模板路径时临时关 2K 开关）
+	var saved_rw_on := XTianqiRunewords.ENABLED
+	XTianqiRunewords.ENABLED = false
+	XTianqiGear.clear_effective_cache()
 	var nb := _expect_base(d1, XGear.template("weapon", DAGGER).params)
 	var rw := d1.duplicate(true)
 	rw.instanceId = "t104_rw"
@@ -215,6 +218,8 @@ func _on() -> void:
 	var erk := XTianqiGear.effective_params(rk)
 	var want_rk := _expect(d1, rtpl.get("params", [0, 0, 0, 0, 0, 0, 0, 0]))
 	_check("runeword_template_scaled", not rtpl.is_empty() and XTianqiGear.runeword_params(rk) == rtpl.params and _near(erk, want_rk, 1.0), [erk, want_rk, rtpl.get("name")])
+	XTianqiRunewords.ENABLED = saved_rw_on
+	XTianqiGear.clear_effective_cache()
 	# T148：upgrade_fixed 的 current 判定看前面已镶的固定值（0 → 前一块加成非 0 后，current 块生效）
 	var cz := XTianqiGear.upgrade_fixed({"kind": "weapon", "base": DAGGER, "upgrades": []}, [0, 0, 0, 0, 0, 0, 0, 0])
 	_check("upgrade_fixed_empty", cz.fixed == [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] and not cz.random)
