@@ -110,8 +110,7 @@ const MYSTERY_ARMOR := 4977
 const MYSTERY_CRIT_DOWN_STATE := 1446
 const MYSTERY_FINAL_DOWN_STATE := 1448
 const MYSTERY_OLD_TEXT := "特效:诡秘(30%概率为我方全体附加 结算伤害*50% 爆伤结算*-300% 终伤结算*-300% 可能全都附加，也可能什么都没附加)"
-const MYSTERY_NEW_TEXT := "特效:诡秘(30%概率为我方全体附加 结算伤害*50% 暴击时伤害*1/3 终伤结算*1/3 可能全都附加，也可能什么都没附加)"
-static var _mystery_armor_cache: Array = []  # [orig_ref, patched_copy]
+const MYSTERY_NEW_TEXT := "特效:诡秘(以下效果各有30%概率为我方全体附加 结算伤害*50% 暴击时生命伤害*1/3 最终生命伤害*1/3 可能全都附加，也可能什么都没附加)"
 
 
 ## Private value-only adapter: current signed phase input, without the damage
@@ -963,46 +962,38 @@ static func _erudition_establish_1450(c: Dictionary) -> void:
 		rec.combo_hp = combo_total
 
 
-## T714：西游档 4977 神秘的构史模板副本（仅替换诡秘说明行，不动原表，天启篇与开关关时原样返回）。
-static func mystery_armor_rec(base: Dictionary) -> Dictionary:
-	if not mystery_1446_1448_active() or base.is_empty():
-		return base
-	if _mystery_armor_cache.size() == 2 and is_same(_mystery_armor_cache[0], base):
-		return _mystery_armor_cache[1]
-	var copy: Dictionary = base.duplicate(true)
-	_patch_mystery_note_meta(copy)
-	_mystery_armor_cache = [base, copy]
-	return copy
-
-
-## T714：说明卡显示视图，老西游档已保存的 4977 实例照新诡秘说明显示（不改原实例，开关关时还原）。
+## T714：显示层按开关取 4977 神秘的构史诡秘说明（不改原表与装备实例，避免改写后的备注写入存档）。
+## 西游档且开关开启时把旧诡秘说明替换为新说明；开关关闭或非西游档时保持／还原原说明。
 static func mystery_armor_view(obj: Dictionary) -> Dictionary:
-	if not mystery_1446_1448_active() or obj.is_empty():
+	if obj.is_empty():
 		return obj
 	var kind := str(obj.get("kind", ""))
 	var is_armor := kind == "armor" or (kind == "" and obj.has("atypeId"))
 	if not is_armor or int(obj.get("base", obj.get("id", 0))) != MYSTERY_ARMOR:
 		return obj
-	if not str(obj.get("note", "")).contains(MYSTERY_OLD_TEXT):
+	var active := mystery_1446_1448_active()
+	var from_text := MYSTERY_OLD_TEXT if active else MYSTERY_NEW_TEXT
+	var to_text := MYSTERY_NEW_TEXT if active else MYSTERY_OLD_TEXT
+	if not str(obj.get("note", "")).contains(from_text):
 		return obj
 	var out := obj.duplicate()
-	_patch_mystery_note_meta(out)
+	_patch_mystery_note_meta(out, from_text, to_text)
 	return out
 
 
-static func _patch_mystery_note_meta(rec_d: Dictionary) -> void:
+static func _patch_mystery_note_meta(rec_d: Dictionary, from_text: String, to_text: String) -> void:
 	var note := str(rec_d.get("note", ""))
-	if note.contains(MYSTERY_OLD_TEXT):
-		rec_d.note = note.replace(MYSTERY_OLD_TEXT, MYSTERY_NEW_TEXT)
+	if note.contains(from_text):
+		rec_d.note = note.replace(from_text, to_text)
 	var meta = rec_d.get("meta", {})
 	if meta is Dictionary:
 		var updated := {}
 		var changed := false
 		for k in meta.keys():
 			var ks := str(k)
-			var nk: Variant = ks.replace(MYSTERY_OLD_TEXT, MYSTERY_NEW_TEXT) if ks.contains(MYSTERY_OLD_TEXT) else k
+			var nk: Variant = ks.replace(from_text, to_text) if ks.contains(from_text) else k
 			var v = meta[k]
-			var nv: Variant = str(v).replace(MYSTERY_OLD_TEXT, MYSTERY_NEW_TEXT) if (v is String and str(v).contains(MYSTERY_OLD_TEXT)) else v
+			var nv: Variant = str(v).replace(from_text, to_text) if (v is String and str(v).contains(from_text)) else v
 			if nk != k or nv != v:
 				changed = true
 			updated[nk] = nv

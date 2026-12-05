@@ -12,7 +12,8 @@ extends Node
 ##    - 覆盖单项、三负项叠加、穿护符开战全六项叠加、正三项不受影响、暴击与非暴击，不再转负或给目标回血；
 ##    - 元素吸收（负属性有效度）、HP 回复（type=3）、MP 伤害（type=2）等非正 HP 伤害结算不受影响；
 ##    - 兼容防线 XDamage.FIX_CONFIRM_NEG_CLAMP：即使关掉 1446/1448 改写，确认阶段新出现的负值在进固定减伤前钳到 0，仍保留吸收与治疗；
-##    - 物品说明：西游档 XDB.rec("Armors", 4977)（含快路/慢路同对象）与老档实例 XHelpCard 视图同步新诡秘说明。
+##    - 物品说明：原表与装备实例备注不动，显示层（XHelpCard／XGearQuery／XMapTransferScene）按西游档与开关动态取新／旧诡秘说明；
+##      验证 gain_gear → to_dict → JSON → from_dict 后关开关，实例与模板说明一致。
 ## 3) 只动西游档：天启篇与无存档静态参照下全部开关守卫不生效、说明与计算零改动；回退开关与 XCanglong.original_data() 可完整还原。
 const TestEnv = preload("res://tests/xiyou_test_env.gd")
 
@@ -615,41 +616,112 @@ func _test_mystery_non_damage_and_clamp() -> void:
 	XDamage.FIX_CONFIRM_NEG_CLAMP = true
 
 
+func _mystery_line_from_rows(rows: Array) -> String:
+	var re := RegEx.create_from_string("(?i)\\\\(?:lock|col|rgb)\\[\\d+\\]")
+	for r in rows:
+		var t := re.sub(XHelpCard.plain(str(r[0])), "", true)
+		if t.contains("特效:诡秘") or t.contains("特效：诡秘"):
+			return t.replace("特效：", "特效:")
+	return ""
+
+
+func _mystery_line_from_query(rec: Dictionary) -> String:
+	for r in rec.get("rows", []):
+		var t := str(r.get("text", ""))
+		if t.contains("特效:诡秘"):
+			return t
+	return ""
+
+
 func _test_mystery_description_and_help_card() -> void:
 	var s := _new_xiyou_state()
+	XStateEffects.FIX_MYSTERY_1446_1448 = true
 	XDB.XIYOU_REC_FAST = true
 	var rec_fast := XDB.rec("Armors", ARMOR_MYSTERY)
 	XDB.XIYOU_REC_FAST = false
 	var rec_slow := XDB.rec("Armors", ARMOR_MYSTERY)
 	XDB.XIYOU_REC_FAST = true
-	var note_str := str(rec_fast.get("note", ""))
-	check("mystery.desc_rec_fast_slow_same", is_same(rec_fast, rec_slow)
-		and note_str.contains(XStateEffects.MYSTERY_NEW_TEXT)
-		and not note_str.contains(XStateEffects.MYSTERY_OLD_TEXT),
-		[is_same(rec_fast, rec_slow), note_str.contains(XStateEffects.MYSTERY_NEW_TEXT)])
+	var raw_note := str(rec_fast.get("note", ""))
+	var tpl_card_on := _mystery_line_from_rows(XHelpCard.content(rec_fast, "armor"))
+	var tpl_detail_on := _mystery_line_from_rows(XHelpCard.detail_rows(rec_fast, 460.0))
+	var tpl_query_on := _mystery_line_from_query(XGearQuery.record(rec_fast))
+	var tpl_traits_on := "\n".join(XMapTransferScene.fixed_traits(rec_fast))
+	check("mystery.desc_db_unmodified_and_view_on", is_same(rec_fast, rec_slow)
+		and raw_note.contains(XStateEffects.MYSTERY_OLD_TEXT)
+		and not raw_note.contains(XStateEffects.MYSTERY_NEW_TEXT)
+		and tpl_card_on == XStateEffects.MYSTERY_NEW_TEXT
+		and tpl_detail_on == XStateEffects.MYSTERY_NEW_TEXT
+		and tpl_query_on == XStateEffects.MYSTERY_NEW_TEXT
+		and tpl_traits_on.contains(XStateEffects.MYSTERY_NEW_TEXT),
+		[is_same(rec_fast, rec_slow), tpl_card_on, tpl_detail_on, tpl_query_on])
 
-	# 模拟老西游档已保存的旧文案 4977 实例，经 XHelpCard.content 与 detail_rows 显示新说明
+	# R1 P2-1 回退回归：开开关时 gain_gear 不把改写后的备注写进实例；
+	# 经 to_dict → JSON → from_dict 读档后关开关，实例与模板在各显示层说明完全一致。
+	s.gain_gear("armor", ARMOR_MYSTERY, 1)
+	var gained := {}
+	for g in s.gear:
+		if str(g.get("kind", "")) == "armor" and int(g.get("base", 0)) == ARMOR_MYSTERY:
+			gained = g
+			break
+	var gained_note_orig := str(gained.get("note", "")).contains(XStateEffects.MYSTERY_OLD_TEXT) \
+		and not str(gained.get("note", "")).contains(XStateEffects.MYSTERY_NEW_TEXT)
+	var saved_json := JSON.stringify(s.to_dict())
+	var loaded := XState.from_dict(JSON.parse_string(saved_json))
+	XState.current = loaded
+	var loaded_inst := {}
+	for g in loaded.gear:
+		if str(g.get("kind", "")) == "armor" and int(g.get("base", 0)) == ARMOR_MYSTERY:
+			loaded_inst = g
+			break
+	var loaded_note_orig := str(loaded_inst.get("note", "")).contains(XStateEffects.MYSTERY_OLD_TEXT) \
+		and not str(loaded_inst.get("note", "")).contains(XStateEffects.MYSTERY_NEW_TEXT)
+	var loaded_card_on := _mystery_line_from_rows(XHelpCard.content(loaded_inst, "armor"))
+	var loaded_detail_on := _mystery_line_from_rows(XHelpCard.detail_rows(loaded_inst, 460.0))
+	var loaded_query_on := _mystery_line_from_query(XGearQuery.record(loaded_inst))
+
 	XStateEffects.FIX_MYSTERY_1446_1448 = false
+	var tpl_off := XDB.rec("Armors", ARMOR_MYSTERY)
+	var tpl_card_off := _mystery_line_from_rows(XHelpCard.content(tpl_off, "armor"))
+	var tpl_detail_off := _mystery_line_from_rows(XHelpCard.detail_rows(tpl_off, 460.0))
+	var tpl_query_off := _mystery_line_from_query(XGearQuery.record(tpl_off))
+	var inst_card_off := _mystery_line_from_rows(XHelpCard.content(loaded_inst, "armor"))
+	var inst_detail_off := _mystery_line_from_rows(XHelpCard.detail_rows(loaded_inst, 460.0))
+	var inst_query_off := _mystery_line_from_query(XGearQuery.record(loaded_inst))
+	var inst_traits_off := "\n".join(XMapTransferScene.fixed_traits(loaded_inst))
+	check("mystery.desc_gain_gear_save_load_rollback",
+		gained_note_orig and loaded_note_orig
+		and loaded_card_on == XStateEffects.MYSTERY_NEW_TEXT
+		and loaded_detail_on == XStateEffects.MYSTERY_NEW_TEXT
+		and loaded_query_on == XStateEffects.MYSTERY_NEW_TEXT
+		and tpl_card_off == XStateEffects.MYSTERY_OLD_TEXT
+		and inst_card_off == tpl_card_off
+		and inst_detail_off == tpl_detail_off
+		and inst_query_off == tpl_query_off
+		and not inst_card_off.contains("*1/3")
+		and inst_traits_off.contains(XStateEffects.MYSTERY_OLD_TEXT),
+		[gained_note_orig, loaded_note_orig, loaded_card_on, inst_card_off, tpl_card_off, inst_detail_off, inst_query_off])
+	XStateEffects.FIX_MYSTERY_1446_1448 = true
+
+	# 模拟老西游档已保存的旧文案 4977 实例，经 XHelpCard 与 XGearQuery 显示新说明且不改写实例本身；
+	# 以及若已有实例带新文案，关开关时显示层亦还原旧说明。
 	var old_inst := XGear.template("armor", ARMOR_MYSTERY)
 	var old_has_old := str(old_inst.get("note", "")).contains(XStateEffects.MYSTERY_OLD_TEXT)
-	XStateEffects.FIX_MYSTERY_1446_1448 = true
-	var card_rows := XHelpCard.content(old_inst, "armor")
-	var detail_rows := XHelpCard.detail_rows(old_inst, 460.0)
-	var card_txt := "\n".join(card_rows.map(func(r): return str(r[0])))
-	var detail_txt := "\n".join(detail_rows.map(func(r): return str(r[0])))
-	check("mystery.desc_old_instance_help_card", old_has_old
-		and card_txt.contains("暴击时伤害*1/3") and card_txt.contains("终伤结算*1/3") and not card_txt.contains("*-300%")
-		and detail_txt.contains("暴击时伤害*1/3") and detail_txt.contains("终伤结算*1/3") and not detail_txt.contains("*-300%"),
-		[old_has_old, card_txt.contains("暴击时伤害*1/3"), detail_txt.contains("暴击时伤害*1/3")])
-
-	# 关开关立即还原旧说明
+	var card_line := _mystery_line_from_rows(XHelpCard.content(old_inst, "armor"))
+	var detail_line := _mystery_line_from_rows(XHelpCard.detail_rows(old_inst, 460.0))
+	var query_line := _mystery_line_from_query(XGearQuery.record(old_inst))
+	var old_still_unmutated := str(old_inst.get("note", "")).contains(XStateEffects.MYSTERY_OLD_TEXT) \
+		and not str(old_inst.get("note", "")).contains(XStateEffects.MYSTERY_NEW_TEXT)
+	var baked_legacy := old_inst.duplicate(true)
+	baked_legacy.note = str(baked_legacy.note).replace(XStateEffects.MYSTERY_OLD_TEXT, XStateEffects.MYSTERY_NEW_TEXT)
 	XStateEffects.FIX_MYSTERY_1446_1448 = false
-	var rec_off := XDB.rec("Armors", ARMOR_MYSTERY)
-	var card_off := "\n".join(XHelpCard.content(old_inst, "armor").map(func(r): return str(r[0])))
-	check("mystery.desc_revert_when_off", str(rec_off.get("note", "")).contains(XStateEffects.MYSTERY_OLD_TEXT)
-		and card_off.contains("*-300%"),
-		[str(rec_off.get("note", "")).contains(XStateEffects.MYSTERY_OLD_TEXT)])
+	var legacy_off := _mystery_line_from_rows(XHelpCard.content(baked_legacy, "armor"))
 	XStateEffects.FIX_MYSTERY_1446_1448 = true
+	check("mystery.desc_old_instance_help_card", old_has_old and old_still_unmutated
+		and card_line == XStateEffects.MYSTERY_NEW_TEXT
+		and detail_line == XStateEffects.MYSTERY_NEW_TEXT
+		and query_line == XStateEffects.MYSTERY_NEW_TEXT
+		and legacy_off == XStateEffects.MYSTERY_OLD_TEXT,
+		[old_has_old, old_still_unmutated, card_line, detail_line, query_line, legacy_off])
 
 
 # ==============================================================================
@@ -661,7 +733,9 @@ func _test_xiyou_only_and_revert() -> void:
 	var tq := XState.new_game_blank()
 	tq.flags["tianqi"] = {"rules": XTianqi.RULES_VERSION, "difficulty": "zhengdao", "lineup": [1]}
 	XState.current = tq
-	var tq_note := str(XDB.rec("Armors", ARMOR_MYSTERY).get("note", ""))
+	var tq_rec := XDB.rec("Armors", ARMOR_MYSTERY)
+	var tq_note := str(tq_rec.get("note", ""))
+	var tq_card := _mystery_line_from_rows(XHelpCard.content(tq_rec, "armor"))
 	var st1448 := XDB.rec("States", 1448)
 	var a_tq := tq.actor(1)
 	var e_tq := XEnemy.new()
@@ -671,16 +745,20 @@ func _test_xiyou_only_and_revert() -> void:
 	check("xiyou_only.tianqi_untouched", not XStateEffects.erudition_1450_active()
 		and not XStateEffects.mystery_1446_1448_active()
 		and tq_note.contains(XStateEffects.MYSTERY_OLD_TEXT)
+		and tq_card == XStateEffects.MYSTERY_OLD_TEXT
 		and is_equal_approx(tq_confirm, -200.0),
-		[XStateEffects.erudition_1450_active(), XStateEffects.mystery_1446_1448_active(), tq_confirm])
+		[XStateEffects.erudition_1450_active(), XStateEffects.mystery_1446_1448_active(), tq_card, tq_confirm])
 
 	# 无存档静态参照下守卫全关
 	XState.current = null
-	var null_note := str(XDB.rec("Armors", ARMOR_MYSTERY).get("note", ""))
+	var null_rec := XDB.rec("Armors", ARMOR_MYSTERY)
+	var null_note := str(null_rec.get("note", ""))
+	var null_card := _mystery_line_from_rows(XHelpCard.content(null_rec, "armor"))
 	check("xiyou_only.null_state_untouched", not XStateEffects.erudition_1450_active()
 		and not XStateEffects.mystery_1446_1448_active()
-		and null_note.contains(XStateEffects.MYSTERY_OLD_TEXT),
-		[null_note.contains(XStateEffects.MYSTERY_OLD_TEXT)])
+		and null_note.contains(XStateEffects.MYSTERY_OLD_TEXT)
+		and null_card == XStateEffects.MYSTERY_OLD_TEXT,
+		[null_note.contains(XStateEffects.MYSTERY_OLD_TEXT), null_card])
 
 	# XCanglong.original_data() 一并关闭 T714 三个开关
 	var was_er := XStateEffects.FIX_ERUDITION_1450
