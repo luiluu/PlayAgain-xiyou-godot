@@ -75,9 +75,9 @@ func _test_gamma() -> void:
 	var w := float(st.get("atk", 0)) + float(st.get("mat", 0)) + float(st.get("mhp", 0)) * 25.0
 	var main_paper := float(d.get("coef", 0)) * w * 3.0 * 2.5
 	var sub_paper := float(d.get("sub_coef", 0)) * w * 3.0 * 2.5
+	var stp := _setup()
 	_check("gamma_main_29_sub_14_55", is_equal_approx(main_paper, 29.1) and is_equal_approx(sub_paper, 14.55) and XTianqiSkills.splits(XDB.rec("Skills", 10261)),
 		{"stats": st, "coef": d.get("coef"), "sub_coef": d.get("sub_coef"), "main": main_paper, "sub": sub_paper})
-	var stp := _setup()
 	var lg: XBattleLogic = stp[1]
 	var g: XActor = stp[2]
 	var foe: XBattler = stp[3]
@@ -117,7 +117,7 @@ func _test_smart_ai() -> void:
 	var p_two := _mode_profile(lg, g)
 	var pick1 := XSmartAI.choose(lg, g, false, false)
 	var id1 := int(pick1.get("skill", {}).get("id", 0))
-	_check("extra_action_profile", p_two.get("followupSkill", 0) == XGarou.SERIOUS and int(p_two.get("setupActions", 0)) == 1 and not XGarou.saitama,
+	_check("extra_action_profile", p_two.get("followupSkill", 0) == XGarou.SERIOUS and int(p_two.get("setupActions", -1)) == 0 and not XGarou.saitama,
 		{"profile": p_two, "saitama_after_estimate": XGarou.saitama})
 	_check("extra_action_picks_mode", id1 == XGarou.MODE, {"pick": id1, "candidates": pick1.get("candidates", []).map(func(c): return [c.id, c.score])})
 	lg.act(g, XDB.rec("Skills", XGarou.MODE), g)
@@ -127,6 +127,15 @@ func _test_smart_ai() -> void:
 	_check("second_action_serious", XGarou.saitama and id2 == XGarou.SERIOUS and p_after.is_empty(),
 		{"pick": id2, "saitama": XGarou.saitama, "candidates": pick2.get("candidates", []).map(func(c): return [c.id, c.score])})
 	lg.end_turn()
+
+	# 伽马射线暴能放（主 29.1＋副目标）：不是合适时机，不铺垫
+	g.cooldowns.clear()
+	lg.current_order.clear()
+	lg.current_order.append(g)
+	XGarou.saitama = false
+	g.tp = 100.0
+	var p_gamma := _mode_profile(lg, g)
+	_check("gamma_ready_no_mode", p_gamma.is_empty(), p_gamma)
 
 	# 条件不满足：TP 不够两招、认真一拳已用过、开关关、天启篇智能 AI 分支关（西游档走的同一条路）
 	g.cooldowns.clear()

@@ -1112,9 +1112,11 @@ func score_candidate(rec: Dictionary, item: bool, ctx: Dictionary, dir := {}) ->
 ## T703（Kyo 12-05「两样都改」，T699 诊断）：天启篇饿狼星空的「模式：琦玉」10262 本身没伤害、恒 0 分，智能选招从来不放，
 ## 每场一次的认真一拳 10263 也就放不出来。天启篇星空每回合只有 1 动＋再动 10%，琦玉模式回合结束就关，所以只在
 ## 「这一回合后面还轮得到饿狼」（当前回合顺序里还有她，OTB 再动连排在后）、认真一拳已会且没用过（冷却 0）、付完模式后 TP 还够
-## 认真一拳时，给模式挂一条铺垫档案：followupSkill＝认真一拳、setupActions 1（两动摊薄：(0＋认真一拳分)÷2×0.92），在琦玉模式视图上估；
-## 不满足照旧恒 0 分。只看饿狼 10262、只在天启篇（tq_on）走，西游档与别的角色不进。
-## true＝上面这样；false＝照旧（模式恒 0 分、智能选招不放）
+## 认真一拳、而且「模式＋认真一拳」两动的伤害摊到每动（认真一拳期望伤害÷2）高过此刻别的伤害招一动的期望伤害（合适时机：
+## 伽马射线暴、核分裂重力拳冷却中只剩核分裂这类）时，给模式挂铺垫档案：followupSkill＝认真一拳、setupActions 0，
+## 模式就按认真一拳的分×0.92 估（在琦玉模式视图上算）；下一动认真一拳照常打分。比伤害不比分：伤害效用对本回合最大伤害归一，
+## 分数和伤害不成比例，按通用铺垫摊薄（÷2）连两次核分裂都比不过。不满足照旧恒 0 分。只看饿狼 10262、只在天启篇（tq_on）走，
+## 西游档与别的角色不进。true＝上面这样；false＝照旧（模式恒 0 分、智能选招不放）
 static var TQ_GAROU_SERIOUS := true
 
 
@@ -1126,7 +1128,40 @@ func tq_garou_profile(rec: Dictionary) -> Dictionary:
 	var serious := XDB.rec("Skills", XGarou.SERIOUS)
 	if serious.is_empty() or actor.tp - float(logic.skill_cost(actor, rec).tp) < float(logic.skill_cost(actor, serious).tp):
 		return {}
-	return {"future": "garou", "setupActions": 1, "followupSkill": XGarou.SERIOUS}
+	var foes: Array = logic.alive(logic.enemies)
+	if foes.is_empty():
+		return {}
+	var pair := 0.0
+	for t in foes:
+		pair = maxf(pair, expected_damage(actor, t, serious))
+	var best := 0.0
+	for s in skill_list():
+		var sid := int(s.get("id", 0))
+		if sid == XGarou.MODE or sid == XGarou.SERIOUS or not int(s.get("damage", {}).get("type", 0)) in [1, 5] or not legal(s, false):
+			continue
+		best = maxf(best, _tq_garou_dmg(valued(s, false), foes))
+	var attack := actor.attack_skill()
+	if legal(attack, false):
+		best = maxf(best, _tq_garou_dmg(valued(attack, false), foes))
+	if pair / 2.0 <= best:
+		return {}
+	return {"future": "garou", "setupActions": 0, "followupSkill": XGarou.SERIOUS}
+
+
+## 一动的期望伤害（T703 比模式时机用）：单体取最高的目标；全体合计，主副分算的挑一位吃主伤、其余按副系数
+func _tq_garou_dmg(rec: Dictionary, foes: Array) -> float:
+	if not for_opponent(rec):
+		return 0.0
+	var vals := foes.map(func(t): return expected_damage(actor, t, rec))
+	if not for_all(rec):
+		return vals.max()
+	var total := 0.0
+	var gain := 0.0
+	for i in foes.size():
+		var sub := float(vals[i]) * (XTianqiSkills.sub_ratio(actor, foes[i], rec) if XTianqiSkills.splits(rec) else 1.0)
+		total += sub
+		gain = maxf(gain, float(vals[i]) - sub)
+	return total + gain
 
 
 ## 铺垫后的后续技能分：付完本技能的 MP／TP／HP 代价（原版 Object.create 出的 future）后按 noSetup 打分。
