@@ -14,7 +14,7 @@ extends RefCounted
 ##       XActor（merge_ids／merge_value／param_rate）、XTianqiLedger（bucket_of／nine_off／param_cap／actor_element_rate）、
 ##       XTianqiDrop.sources_of（active）、XTianqiMoney.income_bonus（merge_value）、XGearInfo.details（is_fixed_suit／fixed_header）。
 
-## 回退开关（O-待定，T672）：false＝天启篇单件套退回 XEquipSuits 套装系统（回到 2E 之前）
+## 回退开关（O-709，T672）：false＝天启篇单件套退回 XEquipSuits 套装系统（回到 2E 之前）
 static var ENABLED := true
 
 const TABLE_DATA := "res://modes/xiyou/tianqi_data/suit_single_fixed.json"
