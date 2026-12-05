@@ -81,6 +81,7 @@ var context := {}
 var _damage_cache := {}
 var _view := 0  # 铺垫后的角色视图序号（原版每个视图是新对象，伤害缓存各记各的）；0＝本人
 var _views := 0
+var _allow_items := true  # 本次选招放不放背包消耗品（_choose 记下，T703 试算下一动照用）
 
 
 func _init(l: XBattleLogic, a: XActor) -> void:
@@ -1018,6 +1019,8 @@ func score_candidate(rec: Dictionary, item: bool, ctx: Dictionary, dir := {}) ->
 		ctx.friends.filter(func(t): return (t.is_dead() and not revive_planned(logic, t)) if for_dead_friend(d) else t.is_alive())
 	targets = XAlienBattle.filter_targets(actor, rec, targets)  # 恶愿：除自己外
 	var p := profile(actor, rec)
+	if p.is_empty() and not item:
+		p = tq_garou_profile(rec)
 	if p.has("targetAllowed"):
 		targets = targets.filter(func(t): return p.targetAllowed.call(t, ctx, self))  # 档案的目标限制（云裳敕衣点神、赠行）
 	if targets.is_empty() or (XAlienBattle._mode(rec) == "wish" and not XAlienBattle.wish_affordable(actor, rec)):
@@ -1107,6 +1110,99 @@ func score_candidate(rec: Dictionary, item: bool, ctx: Dictionary, dir := {}) ->
 	return out
 
 
+## T703（Kyo 12-05，T699 诊断）：天启篇饿狼星空的「模式：拳一」10262 本身没伤害、恒 0 分，智能选招从来不放，
+## 每场一次的认真一拳 10263 也就放不出来。天启篇琦玉模式持续到饿狼的下一次行动（XGarou.TQ_SAITAMA_NEXT_ACTION，跨回合不关；
+## 那个开关关时照原版回合结束关，就只认「这一回合后面还轮得到饿狼」，OTB 再动连排在当前回合顺序里）。
+## 认真一拳已会且没用过（冷却 0）、付完模式后 TP 还够认真一拳、「模式＋认真一拳」两动的伤害摊到每动（认真一拳期望伤害÷2）
+## 高过此刻别的伤害招一动的期望伤害（合适时机：伽马射线暴、核分裂重力拳冷却中只剩核分裂这类），而且在「付完模式、模式开着、
+## 七印限时记上这一招（同回合）／冷却过一回合（下回合）」的视图上把下一动整个选一遍、选出来的确实是认真一拳时
+## （R1，小A 核 P1-1／P1-2：下一动会改吃药、认真一拳被封印／逆祷／限时用满／费用不够时都不铺垫），
+## 给模式挂铺垫档案：followupSkill＝认真一拳、setupActions 0，模式就按认真一拳的分×0.92 估；下一动认真一拳照常打分。
+## 比伤害不比分：伤害效用对本回合最大伤害归一，分数和伤害不成比例，按通用铺垫摊薄（÷2）连两次核分裂都比不过。不满足照旧恒 0 分。
+## 只看饿狼 10262、只在天启篇（tq_on）走，西游档与别的角色不进。true＝上面这样；false＝照旧（模式恒 0 分、智能选招不放）
+static var TQ_GAROU_SERIOUS := true
+
+
+func tq_garou_profile(rec: Dictionary) -> Dictionary:
+	if not TQ_GAROU_SERIOUS or int(rec.get("id", 0)) != XGarou.MODE or not tq_on() or not XGarou.own(actor) or XGarou.saitama:
+		return {}
+	var same_turn := logic.current_order.has(actor)
+	if not actor.skill_ids.has(XGarou.SERIOUS) or actor.cooldown_left(XGarou.SERIOUS) > 0 or not (same_turn or XGarou.next_action_mode()):
+		return {}
+	var serious := XDB.rec("Skills", XGarou.SERIOUS)
+	if serious.is_empty() or actor.tp - float(logic.skill_cost(actor, rec).tp) < float(logic.skill_cost(actor, serious).tp):
+		return {}
+	var foes: Array = logic.alive(logic.enemies)
+	if foes.is_empty():
+		return {}
+	var pair := 0.0
+	for t in foes:
+		pair = maxf(pair, expected_damage(actor, t, serious))
+	var best := 0.0
+	for s in skill_list():
+		var sid := int(s.get("id", 0))
+		if sid == XGarou.MODE or sid == XGarou.SERIOUS or not int(s.get("damage", {}).get("type", 0)) in [1, 5] or not legal(s, false):
+			continue
+		best = maxf(best, _tq_garou_dmg(valued(s, false), foes))
+	var attack := actor.attack_skill()
+	if legal(attack, false):
+		best = maxf(best, _tq_garou_dmg(valued(attack, false), foes))
+	if pair / 2.0 <= best or not _tq_garou_next_serious(rec, same_turn):
+		return {}
+	return {"future": "garou", "setupActions": 0, "followupSkill": XGarou.SERIOUS}
+
+
+## R1（小A 核 P1-1／P1-2）：放了模式之后的下一动真的会选认真一拳吗——付完模式的 MP／TP／HP 与冷却、开着琦玉模式，
+## 同回合再动时七印限时记上模式这一招，下回合时各技能冷却先过一回合、七印换成下回合的样子（R2，小A 核 P2-1：寂静双数回合沉默，
+## 单数回合开模式、下一动落在沉默回合就放不了认真一拳，不空开），然后把下一动整个选一遍（_choose 试算，不记目标）；
+## 估完全部还原。选出来不是认真一拳（会改吃药、治疗，或认真一拳被封印、逆祷、限时用满、费用不够）就不铺垫
+func _tq_garou_next_serious(rec: Dictionary, same_turn: bool) -> bool:
+	var c := logic.skill_cost(actor, rec)
+	var hp_cost := float(XBattleLogic.skill_hp_cost(actor, rec))
+	var saved := [actor.hp, actor.mp, actor.tp, actor.cooldowns.duplicate(), actor.warmups.duplicate()]
+	var f := XTianqiQiyinRule.fight(logic)
+	var f_saved := f.duplicate(true)
+	var token := XSmartAIProfiles.enter(actor, "garou")
+	actor.mp = maxf(0.0, saved[1] - float(c.mp))
+	actor.tp = maxf(0.0, saved[2] - float(c.tp))
+	actor.hp = maxf(1.0, saved[0] - hp_cost)
+	actor.pay_cooldown(rec)
+	if same_turn:
+		XTianqiQiyinRule.on_act(logic, actor, rec)
+	else:
+		actor.update_cooldowns()
+		XTianqiQiyinRule.preview_next_turn(logic)  # R2（小A 核 P2-1）：下回合的七印计数清零、寂静按下回合单双数开关
+	XActor.read_touch()  # 付了代价、进了模式视图：只读窗口里记的值作废（CHOOSE_WINDOW）
+	var pick := XSmartAI.new(logic, actor)._choose(false, _allow_items, true)
+	XSmartAIProfiles.leave(token)
+	actor.hp = saved[0]
+	actor.mp = saved[1]
+	actor.tp = saved[2]
+	actor.cooldowns = saved[3]
+	actor.warmups = saved[4]
+	if XTianqiQiyinRule.active(logic):
+		f.clear()
+		f.merge(f_saved)
+	XActor.read_touch()  # 还原：同上
+	return int(pick.get("skill", {}).get("id", 0)) == XGarou.SERIOUS
+
+
+## 一动的期望伤害（T703 比模式时机用）：单体取最高的目标；全体合计，主副分算的挑一位吃主伤、其余按副系数
+func _tq_garou_dmg(rec: Dictionary, foes: Array) -> float:
+	if not for_opponent(rec):
+		return 0.0
+	var vals := foes.map(func(t): return expected_damage(actor, t, rec))
+	if not for_all(rec):
+		return vals.max()
+	var total := 0.0
+	var gain := 0.0
+	for i in foes.size():
+		var sub := float(vals[i]) * (XTianqiSkills.sub_ratio(actor, foes[i], rec) if XTianqiSkills.splits(rec) else 1.0)
+		total += sub
+		gain = maxf(gain, float(vals[i]) - sub)
+	return total + gain
+
+
 ## 铺垫后的后续技能分：付完本技能的 MP／TP／HP 代价（原版 Object.create 出的 future）后按 noSetup 打分。
 ## 档案给了 followupSkill 就只算它（不查能不能用）；没给（只有铺垫后的角色视图 future）就在视图上把会的、能用的伤害技能逐个算，取最高。
 ## 不是伤害技能不算
@@ -1142,7 +1238,9 @@ func _followup_score(rec: Dictionary, p: Dictionary, ctx: Dictionary) -> float:
 	return best
 
 
-func _choose(cannon_only := false, allow_items := true) -> Dictionary:
+## dry＝true（T703 试算下一动）：只挑不记——选中候选的 prepareTarget（记复活目标之类）不调
+func _choose(cannon_only := false, allow_items := true, dry := false) -> Dictionary:
+	_allow_items = allow_items
 	var friends: Array = logic.actors
 	var foes: Array = logic.alive(logic.enemies)
 	var attack := actor.attack_skill()  # $dataSkills[actor.attackSkillId()]
@@ -1221,7 +1319,7 @@ func _choose(cannon_only := false, allow_items := true) -> Dictionary:
 		var guard := XDB.rec("Skills", XBattleLogic.GUARD_SKILL)
 		if can_use(guard):
 			best = {"skill": guard, "target": actor}
-	if best.get("prepare", Callable()).is_valid():
+	if not dry and best.get("prepare", Callable()).is_valid():
 		XActor.read_touch()  # 记下选中的候选是写入：前后都作废（CHOOSE_WINDOW）
 		best.prepare.call()
 		XActor.read_touch()

@@ -742,13 +742,23 @@ static func finish(logic, u, skill) -> Array:
 					and XTianqiLedger.take_module_derived(logic, b, "module.garou.follow"):  # 天启篇：30%；期四（T130）追击、反击共一行，关着恒真
 				logs.append_array(trigger(logic, b, u, WATER, "counter"))
 				XTianqiLedger.derived_close(logic)
-	if own(u) and int(skill.id) == SERIOUS:
-		saitama = false
+	if own(u) and (int(skill.id) == SERIOUS or (next_action_mode() and int(skill.id) != MODE)):
+		saitama = false  # 天启篇（T703）：开模式之后的下一次行动不管放了什么，结束就关
 	return logs
 
 
-## Game_Actor.onTurnEnd 包装（之后）：清本回合受过伤与琦玉模式
+## T703（Kyo 12-05）：天启篇琦玉模式持续到饿狼的下一次行动，跨回合不关，那次行动结束就关（用了认真一拳也关）；
+## 西游档照原版回合结束关。true＝上面这样；false＝天启篇也照原版回合结束关
+static var TQ_SAITAMA_NEXT_ACTION := true
+
+
+static func next_action_mode() -> bool:
+	return TQ_SAITAMA_NEXT_ACTION and _tq()
+
+
+## Game_Actor.onTurnEnd 包装（之后）：清本回合受过伤与琦玉模式（天启篇琦玉模式留到下一次行动，见 TQ_SAITAMA_NEXT_ACTION）
 static func turn_end(b) -> void:
 	if own(b):
 		received = false
-		saitama = false
+		if not next_action_mode():
+			saitama = false

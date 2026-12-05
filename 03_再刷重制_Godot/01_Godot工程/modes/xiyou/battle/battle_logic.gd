@@ -1470,6 +1470,8 @@ func _act_body(u: XBattler, skill, target) -> Array:
 		XAlienBattle.start_action(self, u, skill)  # 异化蚀术 startAction 包装：防御也算原有合法行动窗口
 		XBlackFlash.begin(u, skill, [])  # 黑闪 startAction 包装：防御也建帧（不 eligible，结束时连闪归 0）
 		XSukuna.begin(self, u, skill, [])  # 宿傩 startAction 包装：清上一帧
+		if XGarou.next_action_mode():
+			XGarou.begin(u, skill)  # 天启篇（T703 R2，小A 核 P1-3）：防御也算饿狼的一次行动，开帧让 finish 收尾关琦玉模式；西游档照旧不开
 		XStateEffects.run("action_start", u)  # 防御也走 startAction
 		_take_state_reserves()
 		# 防御技能在原版也对自己 Game_Action.apply 一次：initiate／select／deselect／conclude 四段都跑（无伤害段）
