@@ -104,7 +104,9 @@ static var _re_empty: RegEx
 ## - 每个有效果的拆出单件套补一行「固有特效：<显示名>（压线去重后的实际效果）」；无效果的空套（#172 黄金律法鞋子掉落）不补，省略空标题，
 ##   同件别的备注行（如黄金律法之鞋的多件套说明）照旧。
 ## 西游档／开关关（on() 为假）、非装备、没有拆出单件套的装备原样返回。
-static func note_view(obj: Dictionary) -> Dictionary:
+## 返修 R3（P2-3）：views 传入口的说明改写视图链（XHelpCard.gear_note_views）。obj 的备注已被这条链改写过
+## （元素增幅分档重调、技能重构的专属法宝备注等），成员原件备注也先过同一条链再逐行比对，才认得出成员自己的行。
+static func note_view(obj: Dictionary, views := Callable()) -> Dictionary:
 	if not on() or obj.is_empty() or not (obj.has("wtypeId") or obj.has("atypeId")):
 		return obj
 	var eq = obj.get("equipment", {})
@@ -116,14 +118,23 @@ static func note_view(obj: Dictionary) -> Dictionary:
 		return obj
 	var dm_sids := sids.filter(func(sid): return str(entry_of(sid).get("category", "")) == "drop_money")
 	var dd_sids := sids.filter(func(sid): return DEDUP_SUITS.has(sid))
+	var fx_sids := sids.filter(func(sid): return COMBAT_NOTE_FIX.has(sid))
 	# 返修 R2（P2-2）：只清理对应单件套成员自己的旧文案；同件上合进来的独立词缀（如 Mod特效:物品掉落+20%）照旧保留
-	var strip_own := _own_lines(obj, dm_sids)
-	var passive_own := _own_lines(obj, dd_sids)
+	var strip_own := _own_lines(obj, dm_sids, views)
+	var passive_own := _own_lines(obj, dd_sids, views)
+	var fix_own := {}
+	for sid in fx_sids:
+		fix_own[sid] = _own_lines(obj, [sid], views)
 	_init_res()
 	var lines := []
 	for line in str(obj.get("note", "")).split("\n"):
-		var strip := _take_line(strip_own, line)
-		var no_passive := _take_line(passive_own, line)
+		var orig := line
+		for sid in fx_sids:
+			if _take_line(fix_own[sid], orig) and orig.begins_with("<pos="):
+				for pr in COMBAT_NOTE_FIX[sid]:
+					line = line.replace(str(pr[0]), str(pr[1]))
+		var strip := _take_line(strip_own, orig)
+		var no_passive := _take_line(passive_own, orig)
 		var m := _re_pos.search(line) if strip or no_passive else null
 		if m == null:
 			lines.append(line)
@@ -152,7 +163,9 @@ static func note_view(obj: Dictionary) -> Dictionary:
 ## 返修 R2（P2-2）：备注里哪些行是 suit_ids 这些单件套成员自己写的（行文→次数）。
 ## 装备实例（XGear.template 出来的，带 base／kind）：底材原件和 affixIds 里带这些套装号的词缀原件的备注行；
 ## 数据库原件（没有 base）：整份备注都是成员自己的。XGear.combine 合进来的其他词缀行不在里面，不清理。
-static func _own_lines(obj: Dictionary, suit_ids: Array) -> Dictionary:
+## 返修 R3（P2-3）：传了 views 时，每份原件备注换进 obj 的副本（底号、类别、特性都跟 obj 一样，去掉已套过的视图标记 _tq_ea_view／_tq_efabao_v）
+## 再过同一条视图链，按改写后的行文计数；改写前的原文行也照计（同一行只按两种写法里次数多的算，不重复多扣）。
+static func _own_lines(obj: Dictionary, suit_ids: Array, views := Callable()) -> Dictionary:
 	var out := {}
 	if suit_ids.is_empty():
 		return out
@@ -172,8 +185,22 @@ static func _own_lines(obj: Dictionary, suit_ids: Array) -> Dictionary:
 				carries = true
 		if not carries:
 			continue
+		var cnt := {}
 		for line in str(r.get("note", "")).split("\n"):
-			out[line] = int(out.get(line, 0)) + 1
+			cnt[line] = int(cnt.get(line, 0)) + 1
+		if views.is_valid():
+			var probe := obj.duplicate(false)
+			probe["note"] = str(r.get("note", ""))
+			probe.erase("_tq_ea_view")
+			probe.erase("_tq_efabao_v")  # 系别法宝老档已就地改写过的实例：原件备注照样按视图改写
+			var pv = views.call(probe)
+			var vcnt := {}
+			for line in str(pv.get("note", "") if pv is Dictionary else "").split("\n"):
+				vcnt[line] = int(vcnt.get(line, 0)) + 1
+			for line in vcnt:
+				cnt[line] = maxi(int(cnt.get(line, 0)), int(vcnt[line]))
+		for line in cnt:
+			out[line] = int(out.get(line, 0)) + int(cnt[line])
 	return out
 
 
@@ -195,22 +222,38 @@ static func _take_line(own: Dictionary, line: String) -> bool:
 ## 192／193 States 607／609 开战回 200 能量（193 原版套名「回能75」、武器备注写 75，状态实际是 200）；194 States 630 开战 +100 能量、回满魔法，魔法再生 25%、能量再生 25 点（100×25%）；
 ## 221 States 857 开战 +50 能量；224 States 917 开战 +5 能量、+floor(5% 最大魔法)；
 ## 24 饮魔 States 49 只记上次技能（effects noop，全库没有读它的结算），技能 586 是只显示的被动（无效果、无 passive 标签），实际没有恢复效果，照实写。
+## 返修 R3（P3-2，小o 复核实测）：25／55 的 1250／5250 是原版状态原值，天启篇经 XTianqiNoX6.program_hp 折算，对中性目标实扣 83／350，
+## 不写原值，改写「物理普通攻击命中时追加雷电／自然伤害，伤害随目标对应抗性变化」；
+## 135 的 <G_ShuXing> 百分比是 abs_rescale 名义值：XActor._actor_states_memo 把 699／700 并进装备状态表，
+## 但 XActor.param_state 只读 state_ids，八项加值实测全 0——按现况写「暂无实际战斗效果」，不修机制（另报 Kyo）。
 const COMBAT_DESC := {
 	8: "造成的生命伤害+5%",
 	24: "暂无实际战斗效果",
-	25: "普通攻击命中时额外造成1250点雷电伤害，只按目标雷电抗性增减、不吃其他增伤",
+	25: "物理普通攻击命中时追加雷电伤害，伤害随目标雷电抗性变化",
 	32: "战斗胜利时恢复20%生命和20%魔法",
-	55: "普通攻击命中时额外造成5250点自然伤害，只按目标自然抗性增减、不吃其他增伤",
+	55: "物理普通攻击命中时追加自然伤害，伤害随目标自然抗性变化",
 	60: "行动消耗的魔法值按3倍转为生命恢复",
 	67: "自身陷入黑暗：命中率-50%，免疫石化",
 	106: "受到的生命伤害有30%改由魔法值承受，魔法扣完后不再分担",
 	113: "所有技能必定命中、不会被反击或反射，命中率+1000%",
-	135: "自身攻击、魔攻-17%，防御-58%，魔防-59%，敏捷-38%，幸运-111%",
+	135: "暂无实际战斗效果",
 	192: "开战时恢复200能量",
 	193: "开战时恢复200能量",
 	194: "开战时恢复100能量并回满魔法，每回合恢复25%魔法和25点能量",
 	221: "开战时恢复50能量",
 	224: "开战时恢复5能量和5%魔法",
+}
+
+
+## 返修 R3（P3-2）：战斗类单件套成员自己的旧备注里跟实际效果对不上的说法，在正式详情里改成同一说法（只改这一段，同行其他词条保留）：
+## 8 缝合 旧「暴击伤害+5%」→ 实际生命伤害 +5%；193 五丁开山 旧「能量+75」→ 状态 609 实回 200；
+## 194 魔星 旧「恢复魔法、能量+25%」→ 25% 魔法、25 点能量；25／55 旧「1250／5250点真实伤害、不会被增幅」→ 随目标抗性变化（同上）。
+const COMBAT_NOTE_FIX := {
+	8: [["暴击伤害+5%", "造成的生命伤害+5%"]],
+	25: [["你的普通攻击会附带1250点真实雷电伤害，该伤害不会被增幅", "物理普通攻击命中时追加雷电伤害，伤害随目标雷电抗性变化"]],
+	55: [["你的普通攻击会附带5250点真实自然伤害，该伤害不会被增幅", "物理普通攻击命中时追加自然伤害，伤害随目标自然抗性变化"]],
+	193: [["战斗开始能量+75", "战斗开始能量+200"]],
+	194: [["恢复魔法、能量+25%", "恢复25%魔法和25点能量"]],
 }
 
 

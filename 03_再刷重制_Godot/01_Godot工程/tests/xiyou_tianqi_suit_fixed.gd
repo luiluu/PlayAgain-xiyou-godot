@@ -534,6 +534,77 @@ func _run() -> void:
 		and sx == [0, 0, -17, -58, -17, -59, -38, -111] and XTianqiBase.shuxing_on()
 	_check("r2_combat_desc_real_effects", combat_ids.size() == 15 and desc_ids == combat_ids and cd_bad.is_empty() and num_ok, [combat_ids, desc_ids, cd_bad.slice(0, 5), sx])
 
+	# 4i. T717 返修 R3（P2-3）：33 套 drop_money 全部 38 个成员逐件做成装备实例（XGear.template）走正式详情 detail_rows：
+	# 标题恰 1 行且数值等于表值，其余行不再有掉率／金钱旧文案。A2664／A2984／A4110 的备注先被元素视图改写、A4514 止戈另有技能重构
+	# 改写的掉率行——成员原件备注同样过 XHelpCard.gear_note_views 再定位，四件旧掉率行去掉、同行别的词条留着。
+	var inst_rows := func(kind: String, gid: int) -> Array:
+		return XHelpCard.detail_rows(XGear.template(kind, gid), 392.0).map(func(r): return esc_re.sub(str(r[0]), "", true))
+	var inst_bad := []
+	var inst_n := 0
+	for k in suits_map:
+		var ent: Dictionary = suits_map[k]
+		if str(ent.category) != "drop_money":
+			continue
+		var eff: Dictionary = ent.get("effects", {})
+		var exp := []
+		if int(eff.get("drop_plus", 0)) > 0:
+			exp.append("物品掉落率+%d%%" % int(eff.drop_plus))
+		if int(eff.get("money_plus", 0)) > 0:
+			exp.append("精魂掉落率+%d%%" % int(eff.money_plus))
+		var want := XTianqiSuitFixed.LABEL_HEADER + str(ent.get("display_name", ent.name)) + "（" + "，".join(exp) + "）"
+		for mem in ent.members:
+			inst_n += 1
+			var rs: Array = inst_rows.call(str(mem.kind), int(mem.id))
+			var heads := rs.filter(func(t): return str(t).contains(XTianqiSuitFixed.LABEL_HEADER))
+			var stale := rs.filter(func(t): return not str(t).contains(XTianqiSuitFixed.LABEL_HEADER) and drm_re.search(str(t)) != null)
+			if heads != [want] or not stale.is_empty():
+				inst_bad.append([k, mem.kind, mem.id, heads, stale])
+	var r2664: Array = inst_rows.call("armor", 2664)
+	var r2984: Array = inst_rows.call("armor", 2984)
+	var r4110: Array = inst_rows.call("armor", 4110)
+	var r4514: Array = inst_rows.call("armor", 4514)
+	var four_ok := r2664.has("特效：天界之石(所有伤害+11%)") and r2984.has("特效：战争之旅(所有伤害+11%)") \
+		and r4110.any(func(t): return str(t).strip_edges() == "特效：全属性伤害+16%，爆伤+35%") \
+		and r4514.any(func(t): return str(t).contains("小毒承受伤害")) and not r4514.any(func(t): return str(t).contains("物品掉落率 +"))
+	# 反证：不传视图链时这四件的旧掉率行认不出（R2 的漏点）
+	var raw_miss := 0
+	for gid in [2664, 2984, 4110, 4514]:
+		var g4 := XHelpCard.gear_note_views(XGear.template("armor", gid))
+		var nv := str(XTianqiSuitFixed.note_view(g4).get("note", ""))
+		if drm_re.search(esc_re.sub(nv.replace(XTianqiSuitFixed.LABEL_HEADER, "##"), "", true).split("##")[0]) != null:
+			raw_miss += 1
+	_check("r3_drop_money_38_instances", inst_n == 38 and inst_bad.is_empty() and four_ok and raw_miss == 4, [inst_n, inst_bad.slice(0, 5), r2664, r4110, r4514, raw_miss])
+
+	# 4j. T717 返修 R3（P3-2）：#25／#55 不写状态原值（天启篇折算后实扣随存档变）、#135 实测八项加值全 0 写「暂无实际战斗效果」；
+	# 战斗类成员旧备注跟实际对不上的说法改成同一说法（#8 暴击伤害→生命伤害、#193 能量+75→+200、#194 魔法能量 25%→25% 魔法 25 点能量、#25／#55 真实伤害），同行其他词条保留
+	var r3_desc_ok := XTianqiSuitFixed.combat_desc(25) == "物理普通攻击命中时追加雷电伤害，伤害随目标雷电抗性变化" \
+		and XTianqiSuitFixed.combat_desc(55) == "物理普通攻击命中时追加自然伤害，伤害随目标自然抗性变化" \
+		and XTianqiSuitFixed.combat_desc(135) == "暂无实际战斗效果" and XTianqiSuitFixed.combat_desc(24) == "暂无实际战斗效果" \
+		and XTianqiSuitFixed.combat_desc(192) == "开战时恢复200能量" and XTianqiSuitFixed.combat_desc(193) == "开战时恢复200能量"
+	_equip_records(a, [_db_gear("armor", 2543)])
+	var belt_states := a.states().map(func(x): return int(x.get("id", 0)))
+	var belt_suits := XTianqiSuitFixed.active_suits(a)
+	var belt_ps := []
+	for i in range(8):
+		belt_ps.append(a.param_state(i))
+	_equip_records(a, [])
+	var belt_ok := belt_suits.has(135) and belt_ps == [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	var fx_rows := {}
+	for fx in [["armor", 487], ["weapon", 1662], ["armor", 4094], ["armor", 637], ["armor", 1558], ["armor", 4127], ["weapon", 1657]]:
+		fx_rows[fx[1]] = inst_rows.call(str(fx[0]), int(fx[1]))
+	var fx_ok: bool = fx_rows[487].has("特效：缝合(造成的生命伤害+5%)") and not fx_rows[487].any(func(t): return str(t).contains("暴击伤害+5%")) \
+		and fx_rows[1662].has("特效：战斗开始能量+200") and not fx_rows[1662].any(func(t): return str(t).contains("+75")) \
+		and fx_rows[1662].any(func(t): return str(t).contains("暴击降低目标50W的物抗")) \
+		and fx_rows[4094].any(func(t): return str(t).strip_edges() == "特效：回合结束时恢复25%魔法和25点能量") \
+		and fx_rows[4094].any(func(t): return str(t).contains("技能消耗-50%")) \
+		and fx_rows[637].has("特效：雷鸣符文附魔(物理普通攻击命中时追加雷电伤害，伤害随目标雷电抗性变化)") \
+		and fx_rows[1558].any(func(t): return str(t).contains("狂风符文附魔(物理普通攻击命中时追加自然伤害，伤害随目标自然抗性变化)")) \
+		and fx_rows[1558].any(func(t): return str(t).contains("狂风符文能量(自然伤害+8%)")) \
+		and not (fx_rows[637] + fx_rows[1558]).any(func(t): return str(t).contains("1250") or str(t).contains("5250") or str(t).contains("真实")) \
+		and fx_rows[4127].any(func(t): return str(t).contains("开局恢复200能量")) \
+		and fx_rows[1657].any(func(t): return str(t).contains("战斗开始时恢复能量200"))
+	_check("r3_combat_desc_and_member_notes", r3_desc_ok and belt_ok and fx_ok, [r3_desc_ok, belt_suits, belt_states, belt_ps, fx_rows])
+
 	# 4f. 返修 R1（P2-1）：混穿单件套＋多件套时，拆出的状态按拆前位置插回，同优先级先后不变。
 	# 吕布穿缝合小刀＋红魔重盔／重甲／重靴，刷新状态表后友方目标确认阶段输入 1～149 拆前拆后逐个相等（修前伤害 2：40 对 30），
 	# 另两组混穿同样对照；状态表（不排序）与 states／statesResist／skills 合并次序也逐项相等。
@@ -611,11 +682,12 @@ func _run() -> void:
 	var xy_ui_ok := xy_80.any(func(t): return str(t).contains("斜角之冠")) and xy_172.any(func(t): return str(t).contains("黄金律法鞋子掉落"))
 	# T717 R1：西游档正式详情入口（XHelpCard.detail_rows）开关开关逐行相等、不出固有特效行
 	var xy_hc := {}
-	for gid in [1842, 3985, 4374, 240]:
+	for gk in [["armor", 1842], ["armor", 3985], ["armor", 4374], ["armor", 240], ["armor", 487], ["weapon", 1662], ["armor", 4094], ["armor", 2664], ["armor", 4514]]:
+		var gid: int = gk[1]
 		var runs := []
 		for en in [false, true]:
 			XTianqiSuitFixed.ENABLED = en
-			runs.append(XHelpCard.detail_rows(_db_gear("armor", gid), 392.0))
+			runs.append(XHelpCard.detail_rows(XGear.template(str(gk[0]), gid) if gid == 2664 or gid == 4514 else _db_gear(str(gk[0]), gid), 392.0))
 		XTianqiSuitFixed.ENABLED = true
 		if runs[0] != runs[1] or JSON.stringify(runs[1]).contains(XTianqiSuitFixed.LABEL_HEADER):
 			xy_hc[gid] = runs[1]
