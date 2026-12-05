@@ -293,6 +293,8 @@ static func plugin(name: String) -> Dictionary:
 
 static func map(map_id: int) -> Dictionary:
 	var key := "map:%d" % map_id
+	if map_id == XRift.MAP and XRift.cache_stale():
+		_tables.erase(key)  # 时空漩涡四阶与改版向导：模式或开关切换时大厅补丁要重做
 	if map_id == XFestLobby.MAP_ID and XFestLobby.cache_stale():
 		_tables.erase(key)  # 冠军庆典：活动状态变了（跨日期、开关）大厅补丁要重做
 	if map_id == XHonghuangMonument.MAP_ID and XHonghuangMonument.cache_stale():

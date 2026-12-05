@@ -39,6 +39,12 @@ static var RIFT3_ANIM := true
 ## 配置 codexWhisperSeen 却缺 rift1／rift2／rift3（重装／换机导回存档、配置坏了）时，进大厅先补记缺的、不播过场：
 ## 看过徐凤年的直接进三阶；没看过的同一次进大厅按原逻辑播 rift3、进三阶；配置已有 rift3 的整个不动（R4）。只管西游档（天启篇不动）；不改存档。false 回到不补记（旧档永久卡二阶）。
 static var BACKFILL_FROM_SAVE := true
+## T708：时空漩涡四阶段（仅西游档；rift4 过场、stage()==4，给利姆露 166 四阶解封门槛用）。
+## 天启篇模式守卫：XDB.map(4) cache_stale、patch_map、keep_event(id, ev_id, s)、CodexWhisper.xiyouOnly()、XConfig.whisper_mark("rift4") 四道齐拦。
+## false 回退到只有三阶段（clear_cache() 或自动 cache_stale() 生效）。
+static var STAGE4 := true
+## T708：四阶过场漫画动画预留开关（对齐 RIFT3_ANIM，缺资源时走 411 Else 自动回退像素过场）
+static var RIFT4_ANIM := true
 
 const MAP := 4
 const VORTEX := 75
@@ -52,7 +58,12 @@ const RIFT3 := 205
 const XUFENG_EV := 206
 const MOB_EV := 207
 const STAGE3_EVENTS := [RIFT3, XUFENG_EV, MOB_EV]
+const RIFT4 := 208
+const RIMURU_EV := 209
+const MOB4_EV := 210
+const STAGE4_EVENTS := [RIFT4, RIMURU_EV, MOB4_EV]
 const XUFENG_ACTOR := 152
+const RIMURU_ACTOR := 166
 ## 徐凤年起落：从漩涡正上方 FALL_FROM 落到 XUFENG_DROP（同苍龙落点，苍龙早已离场）
 const FALL_FROM := Vector2i(14, 12)
 const XUFENG_DROP := Vector2i(14, 21)
@@ -69,19 +80,50 @@ const RIFT2_CONDITION := "window.CodexWhisper&&CodexWhisper.seen('rift1')&&!Code
 ## 「刚播完 rift2 的同一次进大厅」的虚拟键（三阶段要等下一次进大厅）
 const RIFT2_VISIT_KEY := "rift2@thisvisit"
 const RIFT3_CONDITION := "window.CodexWhisper&&CodexWhisper.seen('rift2')&&!CodexWhisper.seen('rift3')&&!CodexWhisper.seen('rift2@thisvisit')"
+## 「刚播完 rift3 的同一次进大厅」的虚拟键（四阶段要等下一次进大厅，且仅西游档）
+const RIFT3_VISIT_KEY := "rift3@thisvisit"
+const RIFT4_CONDITION := "window.CodexWhisper&&CodexWhisper.xiyouOnly()&&CodexWhisper.seen('rift3')&&!CodexWhisper.seen('rift4')&&!CodexWhisper.seen('rift3@thisvisit')"
 
 ## 进图次数（map_scene.load_map 换图时加一）与各键记下时的那一次（键 → 第几次进图；不写盘）
 static var _visit := 0
 static var _mark_visit := {}
+static var _cache_stamp := ""
 
 
-## 当前阶段：STAGE2 关了是 1；开着是 2，rift3 播过（STAGE3 开着）是 3
+static func _xiyou_mode(s: XState = null) -> bool:
+	var st := s if s != null else XState.current
+	return st != null and not XTianqi.active(st)
+
+
+static func _map_stamp() -> String:
+	var is_tq := XState.current != null and XTianqi.active(XState.current)
+	return "%d|%d|%d|%d|%d|%d|%d|%d" % [
+		1 if STAGE2 else 0, 1 if STAGE3 else 0, 1 if STAGE4 else 0,
+		1 if RIFT3_ANIM else 0, 1 if RIFT4_ANIM else 0,
+		1 if is_tq else 0,
+		1 if XImportedBalance.RELEASE_CANGLONG else 0,
+		1 if XImportedBalance.RELEASE_XUFENG else 0,
+	]
+
+
+## 模式或开关变化时作废 XDB.map(4) 缓存（仿 XFestLobby / XHonghuangMonument），防止西游↔天启串缓存
+static func cache_stale() -> bool:
+	var stamp := _map_stamp()
+	if stamp == _cache_stamp:
+		return false
+	_cache_stamp = stamp
+	return true
+
+
+## 当前阶段：严格串联（STAGE2／STAGE3／STAGE4 任一关或缺 rift3 时绝不返回 4）
 static func stage() -> int:
 	if not STAGE2:
 		return 1
-	if STAGE3 and XConfig.whisper_seen("rift3"):
-		return 3
-	return 2
+	if not STAGE3 or not XConfig.whisper_seen("rift3"):
+		return 2
+	if STAGE4 and XConfig.whisper_seen("rift4"):
+		return 4
+	return 3
 
 
 ## 苍龙破晓被甩出的落点（漩涡正南两格）；大厅异化在这放青色鳞
@@ -90,6 +132,7 @@ static func canglong_drop_cell() -> Vector2i:
 
 
 static func clear_cache() -> void:
+	_cache_stamp = ""
 	XDB._tables.erase("map:%d" % MAP)
 
 
@@ -97,28 +140,39 @@ static func on_map_setup(_map_id: int) -> void:
 	_visit += 1
 
 
-## T486：进大厅时按存档自开关补记 rift1／rift2／rift3（只记配置、不播过场、不算「这一次进大厅才记的」）。
-## R4（小o 核查 P1-1／P2-1）：EV205 自开关 A 开着（这个档看完了徐凤年）也补 rift3，直接进三阶、不重播漫画；
-## 配置已有 rift3 时整个不动（三阶配置不改写）；只补缺、不覆盖已有键。
+## T486／T708：进大厅时按存档自开关补记 rift1／rift2／rift3／rift4（只记配置、不播过场、不算「这一次进大厅才记的」）。
+## T708（R2 P1-2）：四阶开启时必先校验完整串联前缀 rift1&&rift2&&rift3&&rift4 才早退，防止有 rift4 缺 rift3 时早退致 stage() 卡 2；
+## 只补缺、不覆盖已有键。只管西游档（天启篇不动）；不改存档。
 ## 在 map_scene 建本图事件之前调；返回补记了哪些键（测试用）。
 static func backfill_from_save(s: XState, map_id: int) -> Array:
 	var added := []
 	if not BACKFILL_FROM_SAVE or not STAGE2 or map_id != MAP or s == null or XTianqi.active(s):
 		return added
-	if XConfig.whisper_seen("rift3"):
-		return added
-	var r3_done := STAGE3 and s.self_switch(MAP, RIFT3, "A")
+	var prefix3_ok := XConfig.whisper_seen("rift1") and XConfig.whisper_seen("rift2") and XConfig.whisper_seen("rift3")
+	if STAGE3 and STAGE4:
+		if prefix3_ok and XConfig.whisper_seen("rift4"):
+			return added
+	elif STAGE3:
+		if XConfig.whisper_seen("rift3"):
+			return added
+	else:
+		if XConfig.whisper_seen("rift1") and XConfig.whisper_seen("rift2"):
+			return added
+	var r4_done := STAGE3 and STAGE4 and s.self_switch(MAP, RIFT4, "A")
+	var r3_done := r4_done or (STAGE3 and s.self_switch(MAP, RIFT3, "A"))
 	var r2_done := r3_done or s.self_switch(MAP, RIFT2, "A")
 	var r1_done := r2_done or s.self_switch(MAP, RIFT1, "A")
 	if r1_done and not XConfig.whisper_seen("rift1"):
 		added.append("rift1")
 	if r2_done and not XConfig.whisper_seen("rift2"):
 		added.append("rift2")
-	if r3_done:
+	if r3_done and not XConfig.whisper_seen("rift3"):
 		added.append("rift3")
+	if r4_done and not XConfig.whisper_seen("rift4"):
+		added.append("rift4")
 	for key in added:
 		XConfig.whisper_mark(key)
-		_mark_visit.erase(key)  # 补记不是这一次进大厅播的：rift3 同一次就能播
+		_mark_visit.erase(key)  # 补记不是这一次进大厅播的：后续阶段同一次就能播
 	return added
 
 
@@ -129,7 +183,7 @@ static func on_mark(key: String) -> void:
 
 ## 是不是「同一次进大厅」的虚拟键（XConfig.whisper_seen 转来问 this_visit_seen）
 static func is_visit_key(key: String) -> bool:
-	return key == THIS_VISIT_KEY or key == RIFT2_VISIT_KEY
+	return key == THIS_VISIT_KEY or key == RIFT2_VISIT_KEY or key == RIFT3_VISIT_KEY
 
 
 static func this_visit_seen(key: String) -> bool:
@@ -137,17 +191,27 @@ static func this_visit_seen(key: String) -> bool:
 		return int(_mark_visit.get("rift1", -1)) == _visit and not CHAIN_AFTER_RIFT1
 	if key == RIFT2_VISIT_KEY:
 		return int(_mark_visit.get("rift2", -1)) == _visit
+	if key == RIFT3_VISIT_KEY:
+		return int(_mark_visit.get("rift3", -1)) == _visit
 	return false
 
 
-## 切片 keepEvents 之外也要放进地图的事件（二、三阶段新加的）
-static func keep_event(map_id: int, ev_id: int) -> bool:
+## 切片 keepEvents 之外也要放进地图的事件（二、三、四阶段新加的；四阶段显式判目标档非天启篇）
+static func keep_event(map_id: int, ev_id: int, s: XState = null) -> bool:
 	if not STAGE2 or map_id != MAP:
 		return false
-	return NEW_EVENTS.has(ev_id) or (STAGE3 and STAGE3_EVENTS.has(ev_id))
+	if NEW_EVENTS.has(ev_id):
+		return true
+	if STAGE3 and STAGE3_EVENTS.has(ev_id):
+		return true
+	if STAGE3 and STAGE4 and STAGE4_EVENTS.has(ev_id):
+		return _xiyou_mode(s)
+	return false
 
 
 static func patch_map(map_id: int, data) -> void:
+	if map_id == MAP:
+		_cache_stamp = _map_stamp()
 	if not STAGE2 or map_id != MAP or not (data is Dictionary):
 		return
 	var events: Array = data.get("events", [])
@@ -169,6 +233,12 @@ static func patch_map(map_id: int, data) -> void:
 		events[RIFT3] = _rift3_event()
 		events[XUFENG_EV] = _xufeng_event()
 		events[MOB_EV] = _mob_event()
+		if STAGE4 and not (XState.current != null and XTianqi.active(XState.current)):
+			while events.size() <= MOB4_EV:
+				events.append(null)
+			events[RIFT4] = _rift4_event()
+			events[RIMURU_EV] = _rimuru_event()
+			events[MOB4_EV] = _mob4_event()
 
 
 static func _patch_vortex(ev: Dictionary) -> void:
@@ -413,3 +483,91 @@ static func _xufeng_event() -> Dictionary:
 
 static func _mob_event() -> Dictionary:
 	return _actor_event(MOB_EV, "时空漩涡_异化怪3", MOB_NOTE)
+
+
+## 四阶段过场（T708，西游档专属；台词草稿待 cc Sonnet 文字审）。
+## 紧承三阶徐凤年伏笔（化形怪）：变暗 → 漩涡震屏闪光 → 四阶化形怪落至 (14,22) → 黑炎落下，利姆露现身 (14,21) →
+## 暴食之王吞噬化形怪消散 → 轻快带魔王底气台词 → 淡出离场 → 底部提示。
+const RIFT4_LINES := {
+	"whisper": "\\n<??????>……裂隙的另一头，魔素正往这边涌过来。",
+	"sense": "\\n<利姆露>哎呀呀，顺着乱窜的魔素追过来，看来这边比魔国联邦还热闹呢。",
+	"devour": "\\n<利姆露>刚才那只化形怪我已经顺手收进了胃袋。这片裂隙的魔素还在翻涌，放着不管可不行。",
+	"stay": "\\n<利姆露>我就先在兑换大厅落脚吧。要是遇到棘手的家伙，随时叫我一起上。",
+	"after": "\\c[8]兑换大厅里，好像又多了一道熟悉的身影。\\c[0]",
+}
+const DEVOUR_ANIM := 473  # 原版 Animations 473「坍缩黑洞」
+
+
+static func rift4_line(key: String) -> String:
+	return str(RIFT4_LINES.get(key, "")).replace("<利姆露>", "<%s>" % XTextFix.actor_name(RIMURU_ACTOR, "利姆露"))
+
+
+static func _rift4_pixel_body(indent := 0) -> Array:
+	var a := XDB.rec("Actors", RIMURU_ACTOR)
+	var img := str(a.get("characterName", "利姆鲁"))
+	var idx := int(a.get("characterIndex", 0))
+	var face := [str(a.get("faceName", "利姆鲁")), int(a.get("faceIndex", 0)), 0, 2]
+	return [
+		_c(223, [[-51, -51, -17, 51], 45, true], indent),
+		_c(230, [20], indent),
+		_c(101, ["", 0, 1, 1], indent),
+		_c(401, [RIFT4_LINES.whisper], indent),
+		_c(225, [5, 9, 30, false], indent),
+		_c(224, [[180, 140, 255, 180], 30, false], indent),
+		_c(212, [VORTEX, 136, false], indent),
+		_c(230, [20], indent),
+		# 四阶化形怪先落到 (14,22)，抬头望向漩涡
+		_c(205, [MOB4_EV, _fall_route(MOB_IMG, MOB_INDEX, MOB_DROP.y)], indent),
+		_c(225, [5, 9, 12, false], indent),
+		_c(230, [10], indent),
+		_c(205, [MOB4_EV, _route([[36], [19], [35]])], indent),
+		_c(230, [20], indent),
+		# 黑炎紫光闪过：利姆露落至 (14,21)
+		_c(224, [[160, 80, 255, 200], 20, true], indent),
+		_c(205, [RIMURU_EV, _fall_route(img, idx, XUFENG_DROP.y)], indent),
+		# 暴食之王吞噬化形怪：坍缩黑洞动画＋重震＋紫闪，化形怪消散
+		_c(212, [MOB4_EV, DEVOUR_ANIM, false], indent),
+		_c(225, [8, 9, 24, false], indent),
+		_c(224, [[120, 60, 200, 220], 14, false], indent),
+		_c(205, [RIMURU_EV, _route([[14, 0, 0]])], indent),
+		_c(230, [30], indent),
+		_c(205, [MOB4_EV, _route([[42, 180], [15, 6], [42, 110], [15, 6], [42, 50], [15, 6], [42, 0]])], indent),
+		_c(230, [30], indent),
+		_c(205, [RIMURU_EV, _route([[36], [38], [16]])], indent),
+		_c(230, [20], indent),
+		_c(101, face, indent),
+		_c(401, [rift4_line("sense")], indent),
+		_c(101, face, indent),
+		_c(401, [rift4_line("devour")], indent),
+		_c(101, face, indent),
+		_c(401, [rift4_line("stay")], indent),
+		_c(230, [30], indent),
+		_c(205, [RIMURU_EV, _route([[31], [29, 4], [42, 200], [1], [42, 150], [1], [42, 100], [1], [42, 50], [1], [42, 0]])], indent),
+		_c(223, [[0, 0, 0, 0], 45, true], indent),
+		_c(101, ["", 0, 2, 1], indent),
+		_c(401, [RIFT4_LINES.after], indent),
+	]
+
+
+static func _rift4_event() -> Dictionary:
+	var body: Array = [_c(355, ["CodexWhisper.mark('rift4');"], 0)]
+	if not RIFT4_ANIM:
+		body.append_array(_rift4_pixel_body(0))
+	else:
+		body.append(_c(111, [12, "CodexRift4.available()"], 0))
+		body.append(_c(0, [], 1))
+		body.append(_c(411, [], 0))
+		body.append_array(_rift4_pixel_body(1))
+		body.append(_c(0, [], 1))
+		body.append(_c(412, [], 0))
+	body.append(_c(123, ["A", 0], 0))
+	body.append(_c(0, [], 0))
+	return _ev(RIFT4, "时空漩涡_字幕4", "<codex_rift_whisper:rift4>", 3, 31, _whisper_pages("rift4", RIFT4_CONDITION, body))
+
+
+static func _rimuru_event() -> Dictionary:
+	return _actor_event(RIMURU_EV, "时空漩涡_%s4" % XTextFix.actor_name(RIMURU_ACTOR, "利姆露"), "<codex_rift_actor:%d>" % RIMURU_ACTOR)
+
+
+static func _mob4_event() -> Dictionary:
+	return _actor_event(MOB4_EV, "时空漩涡_化形怪4", MOB_NOTE)
