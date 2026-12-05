@@ -1637,7 +1637,7 @@ class SuitTemplateT515(unittest.TestCase):
             self.assertTrue(any(word in b for b in bad), (word, bad))
 
     def test_t694_per_tier_and_2d_guard(self):
-        # T694：每档一类 tiers 格式、同套攻类最多一档、同套不重复 kind、不碰 2D 招牌套
+        # T694：每档一类 tiers 格式（含单档多效与严格档键格式）、同套攻类最多一档、同套不重复 kind、不碰 2D 招牌套
         cases = [
             (lambda t: t['suits'].__setitem__('220', {'kind': 'atk_final'}), '2D 招牌套'),
             (lambda t: t['suits'].__setitem__('183', {'kind': 'atk_final', 'tiers': {'3': {'kind': 'def_reduce'}}}), 'kind 或 tiers 之一'),
@@ -1645,6 +1645,12 @@ class SuitTemplateT515(unittest.TestCase):
             (lambda t: t['suits'].__setitem__('183', {'tiers': {'3': {'kind': 'def_reduce'}, '5': {'kind': 'def_reduce'}}}), '不重复 kind'),
             (lambda t: t['suits'].__setitem__('181', {'tiers': {'2': {'kind': 'func_state'}}}), '原档里'),
             (lambda t: t['suits'].__setitem__('181', {'tiers': {'3': {'kind': 'atk_element'}}}), '带元素'),
+            (lambda t: t['suits'].__setitem__('181', {'tiers': {'03': {'kind': 'func_state'}}}), '无前导零'),
+            (lambda t: t['suits'].__setitem__('181', {'tiers': {'３': {'kind': 'func_state'}}}), '无前导零'),
+            (lambda t: t['suits'].__setitem__('014', {'kind': 'atk_element', 'element': 'fire'}), '无前导零'),
+            (lambda t: t['suits'].__setitem__('169', {'tiers': {'2': []}}), '非空字典列表'),
+            (lambda t: t['suits'].__setitem__('169', {'tiers': {'2': [{'kind': 'func_cost'}, {'kind': 'func_cost'}]}}), '不重复 kind'),
+            (lambda t: t['suits'].__setitem__('169', {'tiers': {'2': [{'kind': 'atk_final'}, {'kind': 'atk_element', 'element': 'fire'}]}}), '至多一档攻类'),
         ]
         for mut, word in cases:
             t = copy.deepcopy(self.t)

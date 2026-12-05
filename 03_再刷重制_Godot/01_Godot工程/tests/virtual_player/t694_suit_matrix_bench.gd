@@ -11,22 +11,24 @@ extends "res://tests/virtual_player/t438_d271_benchmark.gd"
 ##     atk_elem_52  攻·本系 5+2 上沿：按各角色主输出属性配真实不冲突 5+2 对口套（物理 167+211、火 173+202、冰 174+203、地 175+205、雷 176+206、自然 177+222、奥术 178+207、神圣 179+209、暗 180+36），四阶上沿 ×1.26
 ##     def_pair     守·减承伤同穿封顶：104 庇护灵阵（3 件 5/7/8）＋183 律法（3 件 3/4/6），−19.0%（×0.81）
 ##     mixed_tier   每档一类混合套实测：输出位 183 律法（5 件：3 件 −10% 守＋5 件 +15% 攻）＋36 王权（2 件 +5% 攻），坦辅位 181 玄女（5 件：3 件异常抵抗 10%＋5 件生命回复 5%）
-##   --tpl-on=0|1   XTianqiSuits.TEMPLATE 开关（默认 1）
+##   --tpl-on=0|1       XTianqiSuits.TEMPLATE 开关（默认 1）
+##   --brand-links=0|1  XTianqiBrandRealm.LINKS_ENABLED 开关（默认 1，匹配 main 现网 dev.1020；1=含 3B 金骨 2→3 件取数，0=关 3B 联动纯 2C 2 件取数）
 
 var suit_mode := "none"
 var tpl_on := 1
+var brand_links := 1
 var _cur_tpl := ""
 
 const ELEM_PAIRS := {
-	1: [167, 211],  # 物理：北斗神拳 5 + 斩沉 2（四阶 ×1.26）
-	2: [173, 202],  # 火焰：炎炎 5 + 火语 2（四阶 ×1.26）
-	3: [174, 203],  # 寒冰：冰川 5 + 落冰 2（四阶 ×1.26 + 消耗 10%）
-	4: [175, 205],  # 大地：地心 5 + 地鸣 2（四阶 ×1.26）
-	5: [176, 206],  # 雷电：雷吟 5 + 雷扬 2（四阶 ×1.26）
-	6: [177, 222],  # 自然：树界 5 + 嘤嘤怪的传承 2（四阶 ×1.18 + 消耗 15%）
-	7: [178, 207],  # 奥术：绮丽 5 + 星辰 2（四阶 ×1.18 + 消耗 15%）
-	8: [179, 209],  # 神圣：信仰 5 + 流光 2（四阶 ×1.18 + 消耗 15%）
-	9: [180, 36],   # 黑暗：湮灭 5 + 王权 2（混穿四阶 ×1.25）
+	1: [167, 211],  # 物理：北斗神拳 5 + 斩沉 2（纯 2C ×1.26；含金骨 ×1.32）
+	2: [173, 202],  # 火焰：炎炎 5 + 火语 2（纯 2C ×1.26；含金骨 ×1.32）
+	3: [174, 203],  # 寒冰：冰川 5 + 落冰 2（纯 2C ×1.26；含金骨 ×1.32 + 消耗 10%）
+	4: [175, 205],  # 大地：地心 5 + 地鸣 2（纯 2C ×1.26；含金骨 ×1.32）
+	5: [176, 206],  # 雷电：雷吟 5 + 雷扬 2（纯 2C ×1.26；含金骨 ×1.32）
+	6: [177, 222],  # 自然：树界 5 + 嘤嘤怪的传承 2（纯 2C ×1.18；含金骨 ×1.24 + 消耗 15%）
+	7: [178, 207],  # 奥术：绮丽 5 + 星辰 2（纯 2C ×1.18；含金骨 ×1.24 + 消耗 15%）
+	8: [179, 209],  # 神圣：信仰 5 + 流光 2（纯 2C ×1.18；含金骨 ×1.24 + 消耗 15%）
+	9: [180, 36],   # 黑暗：湮灭 5 + 王权 2（混穿纯 2C ×1.25；含金骨 ×1.30）
 }
 
 
@@ -36,10 +38,13 @@ func _ready() -> void:
 			suit_mode = a.substr(12)
 		elif a.begins_with("--tpl-on="):
 			tpl_on = int(a.substr(9))
+		elif a.begins_with("--brand-links="):
+			brand_links = int(a.substr(14))
 	XTianqiSuits.TEMPLATE = (tpl_on != 0)
 	XTianqiSuits.PER_TIER = true
 	XTianqiSuits.ATTACK_STANDALONE = true
-	print("T694_BENCH|suit_mode=%s|tpl_on=%d" % [suit_mode, tpl_on])
+	XTianqiBrandRealm.LINKS_ENABLED = (brand_links != 0)
+	print("T694_BENCH|suit_mode=%s|tpl_on=%d|brand_links=%d|per_tier=1" % [suit_mode, tpl_on, brand_links])
 	super._ready()
 
 
@@ -61,13 +66,15 @@ func _fight_floor(s: XState, f: int, ln: String, sd: int) -> Dictionary:
 			var dr := float(p.get("damage_reduction", 1.0))
 			var hrg := float(p.get("hrg", 0.0))
 			var sr := float(p.get("state_resist", 1.0))
+			var jg := XTianqiBrandRealm.suit_piece_bonus(a)
 			var tpls := XEquipSuits.active(a).filter(func(b): return b.has("tqTemplate")).map(func(b): return "%d:%s:%d" % [int(b.tqTemplate.suit), str(b.tqTemplate.kind), int(b.tqTemplate.step)])
-			suit_log.append({"actor": int(a.actor_id), "dom": dom, "am": snappedf(am, 0.0001), "dr": snappedf(dr, 0.0001), "hrg": snappedf(hrg, 0.01), "sr": snappedf(sr, 0.0001), "tpls": tpls})
-			print("T694_SUIT|%s|%s|%d|%d|%d|e%d|am=%.4f|dr=%.4f|hrg=%.1f|sr=%.4f|%s" % [
-				suit_mode, _cur_tpl, f, sd, int(a.actor_id), dom, am, dr, hrg, sr, ",".join(tpls)])
+			suit_log.append({"actor": int(a.actor_id), "dom": dom, "jingu": jg, "am": snappedf(am, 0.0001), "dr": snappedf(dr, 0.0001), "hrg": snappedf(hrg, 0.01), "sr": snappedf(sr, 0.0001), "tpls": tpls})
+			print("T694_SUIT|%s|%s|%d|%d|%d|e%d|jg=%d|am=%.4f|dr=%.4f|hrg=%.1f|sr=%.4f|%s" % [
+				suit_mode, _cur_tpl, f, sd, int(a.actor_id), dom, jg, am, dr, hrg, sr, ",".join(tpls)])
 	var rec := super._fight_floor(s, f, ln, sd)
 	rec["suit_mode"] = suit_mode
 	rec["tpl_on"] = tpl_on
+	rec["brand_links"] = brand_links
 	if not suit_log.is_empty():
 		rec["suit_snapshot"] = suit_log
 	return rec

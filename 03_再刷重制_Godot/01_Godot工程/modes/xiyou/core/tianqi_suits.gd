@@ -337,32 +337,52 @@ static func _template_bonus_for(suit_id: int, spec: Dictionary, step: int, tier:
 	return b
 
 
+## 把 tiers[rk] 归一化为字典列表（支持单条字典或同档多效数组，如 169 魔能 2 件同给消耗＋暴击）
+static func _tier_specs(raw) -> Array:
+	if raw is Dictionary:
+		return [raw]
+	if raw is Array:
+		var out := []
+		for item in raw:
+			if item is Dictionary:
+				out.append(item)
+		return out
+	return []
+
+
 ## T694：每档各归一类的已达档列表 [{req, step, spec}]（升序）。
 ## 同套内攻类（type=="atk"）最多生效 1 档、同一非攻 kind 最多生效 1 档，均取已达最高档（不叠加、守住通×1.20／同系×1.26）。
-## 回退开关 PER_TIER=false 时只取最高已达档，退回单档口径。
-static func _reached_tiers(tiers_map: Dictionary, eff: int) -> Array:
+## 仅认标准正整数字符串档键（str(r) == ks，不认 "03" 这类前导零键）；单档可为单字典或非冲突多效数组。
+## 金骨件数 +1（bonus_p > 0）作用于原套最高档时按 eff 取档（如 2 件满档套 2→3），与单类套口径一致。
+## 回退开关 PER_TIER=false 时只取最高已达档首条效果，退回单档口径。
+static func _reached_tiers(tiers_map: Dictionary, eff: int, max_orig_tier: int = 0, bonus_p: int = 0) -> Array:
 	var reqs: Array[int] = []
 	for rk in tiers_map:
-		var r := int(str(rk))
-		if r >= 2 and r <= eff and tiers_map[rk] is Dictionary:
+		var ks := str(rk)
+		if not ks.is_valid_int():
+			continue
+		var r := int(ks)
+		if r >= 2 and str(r) == ks and r <= eff and not _tier_specs(tiers_map[rk]).is_empty():
 			reqs.append(r)
 	if reqs.is_empty():
 		return []
 	reqs.sort()
 	if not PER_TIER:
 		var hi := reqs[-1]
-		return [{"req": hi, "step": _step_for(eff), "spec": tiers_map[str(hi)]}]
+		var first_spec: Dictionary = _tier_specs(tiers_map[str(hi)])[0]
+		return [{"req": hi, "step": _step_for(eff), "spec": first_spec}]
 	var order := []
 	var by_slot := {}
 	for r in reqs:
-		var spec: Dictionary = tiers_map[str(r)]
-		var kind := str(spec.get("kind", ""))
-		if kind == "":
-			continue
-		var slot := "__atk__" if _kind_type(kind) == "atk" else kind
-		if not by_slot.has(slot):
-			order.append(slot)
-		by_slot[slot] = {"req": r, "step": _step_for(r), "spec": spec}
+		var st := _step_for(eff) if (bonus_p > 0 and max_orig_tier > 0 and r == reqs[-1] and r == max_orig_tier) else _step_for(r)
+		for spec in _tier_specs(tiers_map[str(r)]):
+			var kind := str(spec.get("kind", ""))
+			if kind == "":
+				continue
+			var slot := "__atk__" if _kind_type(kind) == "atk" else kind
+			if not by_slot.has(slot):
+				order.append(slot)
+			by_slot[slot] = {"req": r, "step": st, "spec": spec}
 	var out := []
 	for slot in order:
 		out.append(by_slot[slot])
@@ -399,19 +419,24 @@ static func bonuses_of(a, suit_id: int, n: int, bonuses: Array) -> Array:
 	var low := _multi_low(suit_id)
 	if low <= 0 or n < low:
 		return out
-	var eff := mini(n, int(_tiers(suit_id)[-1]))
+	var max_orig_tier := int(_tiers(suit_id)[-1])
+	var eff := mini(n, max_orig_tier)
 	if bonus_p > 0:
 		eff = mini(eff + bonus_p, max_st)
-	var reached := _reached_tiers(tiers_map, eff)
+	var reached := _reached_tiers(tiers_map, eff, max_orig_tier, bonus_p)
 	var tier_lv := maxi(1, suit_tier(a, suit_id))
 	var affix_on := XTianqiAffixBattle.on()
+	var fallback_reqs := {}
 	for entry in reached:
 		var spec: Dictionary = entry.spec
 		var kind := str(spec.get("kind", ""))
 		if _kind_uses_affix(kind) and not affix_on:
-			for b in bonuses:
-				if int(b.requirePieces) == int(entry.req):
-					out.append(b)
+			var req_i := int(entry.req)
+			if not fallback_reqs.has(req_i):
+				fallback_reqs[req_i] = true
+				for b in bonuses:
+					if int(b.requirePieces) == req_i:
+						out.append(b)
 		else:
 			var st := int(entry.step)
 			if st > 0:

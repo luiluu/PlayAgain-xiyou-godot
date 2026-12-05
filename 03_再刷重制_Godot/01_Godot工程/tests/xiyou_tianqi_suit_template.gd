@@ -145,17 +145,20 @@ func _run() -> void:
 			sample_ok = false
 		if t.get("tiers") is Dictionary:
 			for rk in t.tiers:
-				var sp: Dictionary = t.tiers[rk]
-				var kn := str(sp.get("kind", ""))
-				kinds_seen[kn] = true
-				if kn == "atk_element" and str(sp.get("element", "")) == "":
+				var specs := XTianqiSuits._tier_specs(t.tiers[rk])
+				if specs.is_empty():
 					sample_ok = false
+				for sp in specs:
+					var kn := str(sp.get("kind", ""))
+					kinds_seen[kn] = true
+					if kn == "atk_element" and str(sp.get("element", "")) == "":
+						sample_ok = false
 		else:
 			var kn := str(t.get("kind", ""))
 			kinds_seen[kn] = true
 			if kn == "atk_element" and str(t.get("element", "")) == "":
 				sample_ok = false
-	_check("sample15_four_types", sample_ok and ["atk_final", "atk_element", "def_reduce", "def_hp", "func_cost", "func_regen", "func_state", "drop"].all(func(k): return kinds_seen.has(k)), kinds_seen.keys())
+	_check("sample15_four_types", sample_ok and ["atk_final", "atk_element", "def_reduce", "def_hp", "func_cost", "func_regen", "func_state", "func_cri", "drop"].all(func(k): return kinds_seen.has(k)), kinds_seen.keys())
 	_check("t694_no_2d_signatures", hit_2d.is_empty() and tbl.get("suits", {}).size() == 101, [hit_2d, tbl.get("suits", {}).size()])
 	# T670／T694：归类套必须有足够真实成员装备（部位数 ≥ 最高生效档）；143 是旧账 0 成员空套，列明豁免
 	var slots_of := {}
@@ -582,6 +585,45 @@ func _run() -> void:
 	XTianqiAffixBattle.ENABLED = true
 	a.read_touch()
 	_check("t694_per_tier_affix_off_fallback", pt_affix_off, [XEquipSuits.ids(a, "skills"), XTianqiSuits.attack_mult(a, e, 0)])
+	# 7h. R1 P2-2：169 魔能 2 件单档双效（func_cost 5% ＋ func_cri 5% 进面板暴击率），PER_TIER 回退只留消耗，词条关闭仅回原技能 2286 一次，金骨 2→3 两效同升 10%
+	_wear(a, [])
+	var cri0 := a.xparam(2)
+	_wear(a, [[169, 2]])
+	var cri169 := a.xparam(2)
+	_check("t694_169_2p_dual_effects", _tpl(a).size() == 2 and _near(float(_p(a).get("skill_cost", 0.0)), 5.0)
+		and _near(float(_p(a).get("cri", 0.0)), 5.0) and _near(cri169 - cri0, 0.05) and not XEquipSuits.ids(a, "skills").has(2286),
+		[_tpl(a), _p(a), cri0, cri169])
+	XTianqiSuits.PER_TIER = false
+	a.read_touch()
+	var m169_rb := _tpl(a).size() == 1 and _near(float(_p(a).get("skill_cost", 0.0)), 5.0) and not _p(a).has("cri")
+	XTianqiSuits.PER_TIER = true
+	a.read_touch()
+	XTianqiAffixBattle.ENABLED = false
+	a.read_touch()
+	var act169_off := XEquipSuits.active(a).filter(func(x): return int(x.get("requirePieces", 0)) == 2)
+	var m169_affix_off := act169_off.size() == 1 and XEquipSuits.ids(a, "skills").has(2286) and _tpl(a).is_empty()
+	XTianqiAffixBattle.ENABLED = true
+	a.read_touch()
+	_check("t694_169_rollback_and_affix_off", m169_rb and m169_affix_off, [m169_rb, m169_affix_off, act169_off.size()])
+	var saved_zq := a.zhenqi.duplicate(true)
+	a.zhenqi["brand_realm"] = 2
+	a.zhenqi["brand_branch"] = {"2": "jingu"}
+	a.read_touch()
+	var m169_jingu := _tpl(a).size() == 2 and _near(float(_p(a).get("skill_cost", 0.0)), 10.0) and _near(float(_p(a).get("cri", 0.0)), 10.0)
+	a.zhenqi = saved_zq
+	a.read_touch()
+	_check("t694_169_jingu_2to3", m169_jingu, [_tpl(a), _p(a)])
+	# 7i. R1 P2-2：173 炎炎同类折算例外（3 件 ×1.12、5 件 ×1.20、173+202 精确 ×1.26，不另给 crit_damage 防破顶）
+	_wear(a, [[173, 5], [202, 2]])
+	_check("t694_173_fire_no_extra_crit_dmg", _near(XTianqiSuits.attack_mult(a, e, 2), 1.26)
+		and not _p(a).has("crit_damage"), [XTianqiSuits.attack_mult(a, e, 2), _p(a)])
+	# 7j. R1 P3-1：运行时严格档键（"03" 等非标准键忽略不崩溃）
+	var t_bad_rk: Dictionary = tbl.duplicate(true)
+	t_bad_rk.suits["181"] = {"tiers": {"03": {"kind": "func_state"}, "5": {"kind": "func_regen"}}}
+	XTianqiSuits.reload_template(t_bad_rk)
+	_wear(a, [[181, 5]])
+	_check("t694_noncanonical_tier_key_ignored", _tpl(a).size() == 1 and _near(float(_p(a).get("hrg", 0.0)), 5.0) and not _p(a).has("state_resist"), [_tpl(a), _p(a)])
+	XTianqiSuits.reload_template()
 
 	# 八、西游档：零改动（XTianqi.active 守卫，含单类套与每档一类混合套）
 	var xlg := _logic(false)
@@ -592,6 +634,7 @@ func _run() -> void:
 	_check("xiyou_orig", XEquipSuits.ids(b, "skills").has(576) and XEquipSuits.ids(b, "states").has(41) and _tpl(b).is_empty()
 		and not XTianqiSuits.template_on(b) and is_equal_approx(XTianqiSuits.attack_mult(b, xe, 2), 1.0), XEquipSuits.ids(b, "skills"))
 	_check("xiyou_bonuses_of_passthrough", XTianqiSuits.bonuses_of(b, FIRE, 3, defs[FIRE].bonuses) == defs[FIRE].bonuses
+		and XTianqiSuits.bonuses_of(b, 169, 2, defs[169].bonuses) == defs[169].bonuses
 		and XTianqiSuits.bonuses_of(b, 181, 5, defs[181].bonuses) == defs[181].bonuses
 		and XTianqiSuits.bonuses_of(b, 183, 5, defs[183].bonuses) == defs[183].bonuses)
 	var x_dmg_on := float(_calc(b, xe, sk_fire).settled)

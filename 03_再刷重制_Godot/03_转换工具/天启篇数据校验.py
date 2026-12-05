@@ -5227,8 +5227,9 @@ def suit_template_rules(t: dict, affix: dict = None, suits_db: list = None) -> l
     suits = t.get('suits', {})
     check('suits 是字典', isinstance(suits, dict), type(suits).__name__)
     for sid, e in (suits.items() if isinstance(suits, dict) else []):
-        check('suits.%s 号是正整数' % sid, str(sid).isdigit() and int(sid) > 0, sid)
-        if str(sid).isdigit():
+        ok_sid = isinstance(sid, str) and sid.isascii() and sid.isdigit() and int(sid) > 0 and str(int(sid)) == sid
+        check('suits.%s 号是标准正整数字符串（无前导零）' % sid, ok_sid, sid)
+        if ok_sid:
             check('suits.%s 不碰 2D 招牌套名单' % sid, int(sid) not in SUIT_SIGNATURES_2D, sid)
         has_kind = 'kind' in e
         has_tiers = 'tiers' in e
@@ -5244,26 +5245,35 @@ def suit_template_rules(t: dict, affix: dict = None, suits_db: list = None) -> l
             check('suits.%s tiers 是非空字典' % sid, isinstance(tmap, dict) and bool(tmap), tmap)
             seen_kinds = set()
             atk_count = 0
-            for rk, spec in (tmap.items() if isinstance(tmap, dict) else []):
-                ok_rk = str(rk).isdigit() and int(rk) >= 2
-                check('suits.%s.tiers.%s 档位是 ≥2 整数' % (sid, rk), ok_rk, rk)
+            for rk, raw in (tmap.items() if isinstance(tmap, dict) else []):
+                ok_rk = isinstance(rk, str) and rk.isascii() and rk.isdigit() and int(rk) >= 2 and str(int(rk)) == rk
+                check('suits.%s.tiers.%s 档位是标准 ≥2 整数字符串（无前导零）' % (sid, rk), ok_rk, rk)
                 if ok_rk:
                     cfg_reqs.append(int(rk))
-                check('suits.%s.tiers.%s 是字典' % (sid, rk), isinstance(spec, dict), spec)
-                if not isinstance(spec, dict):
+                if isinstance(raw, dict):
+                    specs = [raw]
+                elif isinstance(raw, list) and len(raw) >= 1:
+                    specs = raw
+                else:
+                    check('suits.%s.tiers.%s 是字典或非空字典列表' % (sid, rk), False, raw)
                     continue
-                kname = spec.get('kind')
-                kd = kinds.get(kname, None) if isinstance(kinds, dict) else None
-                check('suits.%s.tiers.%s kind 认识' % (sid, rk), kd is not None, kname)
-                if kd:
-                    check('suits.%s.tiers.%s 同套不重复 kind' % (sid, rk), kname not in seen_kinds, kname)
-                    seen_kinds.add(kname)
-                    if kd.get('type') == 'atk':
-                        atk_count += 1
-                    if kd.get('needs_element'):
-                        check('suits.%s.tiers.%s 带元素' % (sid, rk), str(spec.get('element', '')) != '' and (affix is None or spec.get('element') in elems), spec.get('element'))
+                for idx_s, spec in enumerate(specs):
+                    tag = 'suits.%s.tiers.%s' % (sid, rk) if isinstance(raw, dict) else 'suits.%s.tiers.%s[%d]' % (sid, rk, idx_s)
+                    check('%s 是字典' % tag, isinstance(spec, dict), spec)
+                    if not isinstance(spec, dict):
+                        continue
+                    kname = spec.get('kind')
+                    kd = kinds.get(kname, None) if isinstance(kinds, dict) else None
+                    check('%s kind 认识' % tag, kd is not None, kname)
+                    if kd:
+                        check('%s 同套不重复 kind' % tag, kname not in seen_kinds, kname)
+                        seen_kinds.add(kname)
+                        if kd.get('type') == 'atk':
+                            atk_count += 1
+                        if kd.get('needs_element'):
+                            check('%s 带元素' % tag, str(spec.get('element', '')) != '' and (affix is None or spec.get('element') in elems), spec.get('element'))
             check('suits.%s tiers 同套至多一档攻类（守住通×1.20／同系×1.26）' % sid, atk_count <= 1, atk_count)
-        if suits_db is not None and str(sid).isdigit():
+        if suits_db is not None and ok_sid:
             i = int(sid)
             rec = suits_db[i] if 0 < i < len(suits_db) else None
             check('suits.%s 在 EquipSuits' % sid, isinstance(rec, dict), sid)
