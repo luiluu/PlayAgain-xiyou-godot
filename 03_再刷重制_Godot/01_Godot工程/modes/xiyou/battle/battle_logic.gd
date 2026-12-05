@@ -331,6 +331,64 @@ func _take_state_reserves() -> void:
 		XBattleCommonEvent.reserve(self, id)
 
 
+## T707：行动序列内把状态脚本刚预约的公共事件即时写入单槽（同原版 $gameTemp.reserveCommonEvent），返回是否实际写入
+func flush_seq_state_reserves() -> bool:
+	if not XStateEffects.has_reserves():
+		return false
+	var wrote := false
+	for id in XStateEffects.take_reserves():
+		if id > 0:
+			XBattleCommonEvent.reserve(self, id)
+			wrote = true
+	return wrote
+
+
+## T707：西游档行动序列内的预约检查点（同 YEP_BattleEngineCore BattleManager.updateEvent 在 actionList／actionTargetList 放行 updateEventMain）。
+## 复用现有 XBattleEventRunner，保持外层行动上下文（_check、XImportedBalance acting）；不在序列中途挂起 _waiting。
+func run_seq_ce_checkpoint() -> Array:
+	if aborted or _runner != null or is_event_waiting():
+		return []
+	if XBattleCommonEvent.direct_reserved(self) <= 0:
+		return []
+	var prev_check := _check
+	var prev_acting := XImportedBalance.acting_battler()
+	_check = {"first": null, "turn_end": false, "moment": {}, "guard": 0}
+	var logs := []
+	while not aborted:
+		_take_state_reserves()
+		if XBattleCommonEvent.direct_reserved(self) <= 0:
+			break
+		_runner = XBattleCommonEvent.take(self)
+		if _runner == null:
+			break
+		while _runner != null:
+			var r := _runner.advance()
+			var rl := _runner.take_logs()
+			logs.append_array(rl)
+			match str(r.kind):
+				"message":
+					if aborted:
+						abort_yield = true
+						_runner = null
+						break
+					var frame: MVEventCore = _runner.waiting_frame()
+					var response = message_responder.call(r.msg) if message_responder.is_valid() else r.msg.get("default", null)
+					frame.resume(response)
+				"forced_action":
+					pass
+				_:
+					for sk in _runner.skipped:
+						if _runner.has_meta("common_event"):
+							common_event_skipped.append("%d %s 公共事件%d" % [int(sk.code), str(sk.text), int(_runner.get_meta("common_event"))])
+					_runner = null
+					logs.append_array(_take_pending_force())
+		if _runner != null:
+			_runner = null
+	_check = prev_check
+	XImportedBalance.set_acting(prev_acting)
+	return logs
+
+
 ## 优化 O-397（原版缺陷，Kyo 2026-11-07「原版的 bug 要修」；v0.01.07 玩家木桩反馈伤害一场低一场高）：
 ## 原版 onBattleEnd 先 clearResult 再 removeBattleStates，移除记录留在 _result 里，isStateAddable 又拒绝「本次移除过」的状态，
 ## 要等地图上走一步（onPlayerWalk 的 clearResult）才清。所以不走动连着开战，上一场结束时去掉的开战状态（dsPassiveSkill
@@ -2670,6 +2728,7 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 		logs.append_array(XTianqiFukong.begin(self, u, skill))  # 天启篇芙空／咩咩子（T647）：咆哮解控
 		var lotus_seq := _lotus_hp(skill, list)
 		var seq := XActionSequence.create(self, u, skill, list)
+		seq.forcing = forcing
 		if stream_root:
 			seq.stream = _stream  # T225：根序列每条 ACTION EFFECT 前停下，画面演到再算
 			_stream.parts.append(seq.logs)

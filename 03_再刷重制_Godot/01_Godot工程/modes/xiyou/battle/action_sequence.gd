@@ -23,6 +23,11 @@ static var CHANGE_VARIABLE := true
 ## 不改成「只打当前目标」：IF 栈在目标之间不清，条件为假时第二个目标起整段不跑（5838／5850 乾坤倒置），只打当前目标会让后面的人一段都挨不到。
 ## false＝照原版（n 倍）。随机范围（4～6）不动：每人挨的段数本来就与敌人数无关
 static var FIX_ALL_SCOPE_REPEAT := true
+## T707：西游档行动序列内补原版预约检查点（YEP BattleManager.updateEvent 在 actionList／actionTargetList 放行预约事件）：
+## ACTION EFFECT 等触发的状态预约（如贝吉特 2775／2776 → CE 1721／1722）在进入后续段或等待指令、尤其是 finish 的
+## ACTION COMMON EVENT（写 1219）前交给解释器执行并清空单槽；同一检查点内多次写入仍按单槽后写覆盖。
+## 仅西游档（not XTianqi.active）生效，天启篇零改动；false＝回退到修前（状态预约拖到行动后覆写单槽）。
+static var SEQ_CE_CHECKPOINT := true
 const ALL_SCOPES := [2, 8, 10]
 const PHASES :=["setup", "whole", "target", "follow", "finish"]
 const PARAMS := {"MAXHP": 0, "MHP": 0, "MAX HP": 0, "HP": 0, "MAXMP": 1, "MMP": 1, "MAX MP": 1, "MP": 1, "ATK": 2, "STR": 2,
@@ -53,6 +58,12 @@ var _list: Array = []
 var _resources: XResourceContext
 ## T225 逐段结算：主行动的根序列才有（XBattleStream），每条 ACTION EFFECT 前停下等画面演到
 var stream = null
+## T707：强制行动中不走序列内事件检查点（同 YEP updateEvent 的 _processingForcedAction 守卫）
+var forcing := false
+## T707：本序列内是否有状态效果刚写入单槽、等待下一个检查点执行的预约
+var _pending_ce := false
+## T707：序列内检查点产生的事件记录（接在 seq_end 之后，保持 XSequencePlayer／XBattleStream 前缀完整）
+var _event_logs: Array = []
 
 
 static func create(l: XBattleLogic, u: XBattler, rec: Dictionary, list: Array) -> XActionSequence:
@@ -73,8 +84,12 @@ func run() -> Array:
 	_resources = logic._new_lifecycle_resources()
 	if logic._action_resources != null:
 		_resources.boss_output = logic._action_resources.boss_output
+	_event_logs.clear()
+	_pending_ce = false
+	_sync_state_reserves()
 	var seq: Dictionary = skill.yepSeq
 	for phase in PHASES:
+		_checkpoint()
 		_phase = phase
 		_group_hit.clear()
 		targets = all_targets.duplicate()
@@ -97,6 +112,8 @@ func run() -> Array:
 		else:
 			_run_list(list)
 	logs.append({"type": "seq_end"})
+	if not _event_logs.is_empty():
+		logs.append_array(_event_logs)
 	return logs
 
 
@@ -115,12 +132,14 @@ func _run_list(list: Array) -> void:
 			_flags.append(v == true)
 			_true_flags.append(false)
 			continue
-		if stream != null and name.to_upper() == "ACTION EFFECT":
+		var upper := name.to_upper()
+		if stream != null and upper == "ACTION EFFECT":
 			stream.gate()
-		var mark := _visual_entry(name.to_upper(), args)
+		var mark := _visual_entry(upper, args)
 		logs.append(mark)
 		_gains = []
-		_command(name.to_upper(), args)
+		_command(upper, args)
+		_sync_state_reserves()
 		if not _gains.is_empty():
 			mark.gains = _gains
 		if STATE_CMD.search(mark.name):
@@ -129,6 +148,8 @@ func _run_list(list: Array) -> void:
 		mark.user_dead = user.is_dead()
 		if _break:
 			return
+		if _pending_ce and _yields_checkpoint(upper, args):
+			_checkpoint()
 
 
 ## BattleManager.actionConditionsMet
@@ -171,10 +192,16 @@ func _command(name: String, args: Array) -> void:
 			_action_effect(args)
 		return
 	if name == "ACTION COMMON EVENT":
+		var prev := XBattleCommonEvent.direct_reserved(logic)
 		XBattleCommonEvent.reserve_action(logic, user, skill, all_targets)  # actionActionCommonEvent：44 效果依次预约（单槽）
+		if XBattleCommonEvent.direct_reserved(logic) != prev or skill.get("effects", []).any(func(e): return int(e.get("code", 0)) == 44 and int(e.get("dataId", 0)) > 0):
+			_pending_ce = false
 		return
 	if name == "COMMON EVENT":
-		XBattleCommonEvent.run_or_reserve(logic, int(str(args[0]).to_int()) if not args.is_empty() else 0)  # ActSeqPack1 actionCommonEvent
+		var cid := int(str(args[0]).to_int()) if not args.is_empty() else 0
+		XBattleCommonEvent.run_or_reserve(logic, cid)  # ActSeqPack1 actionCommonEvent
+		if cid > 0 and logic._runner == null:
+			_pending_ce = false
 		return
 	if name == "CAT BEGIN" or name == "CAT STRIKE":
 		# 小猫剑圣包装 processActionSequence：178 的四个剑技在这里打完全部剑段（XCat.cast）；其余情况原版也什么都不做
@@ -323,6 +350,50 @@ func _group_once(t) -> bool:
 		return false
 	_group_hit[k] = true
 	return true
+
+
+func _seq_ce_enabled() -> bool:
+	return SEQ_CE_CHECKPOINT and logic != null and logic.state != null and not XTianqi.active(logic.state)
+
+
+func _sync_state_reserves() -> void:
+	if not _seq_ce_enabled():
+		return
+	if logic.flush_seq_state_reserves():
+		_pending_ce = true
+
+
+func _checkpoint() -> void:
+	if not _pending_ce or forcing or not _seq_ce_enabled():
+		return
+	_pending_ce = false
+	var ev := logic.run_seq_ce_checkpoint()
+	if not ev.is_empty():
+		_event_logs.append_array(ev)
+
+
+## YEP 在当前指令返回 false（交还下一帧）时，BattleManager.update 会先走 updateEvent()
+func _yields_checkpoint(name: String, args: Array) -> bool:
+	match name:
+		"WAIT", "ANI WAIT", "ANIWAIT", "ANIMATION WAIT", \
+		"WAIT FOR ANIMATION", "WAIT FOR EFFECT", "WAIT FOR MOVEMENT", \
+		"WAIT FOR NEW LINE", "WAIT FOR POPUPS", "WAIT FOR FLOAT", \
+		"WAIT FOR JUMP", "WAIT FOR OPACITY", "WAIT FOR CAMERA", "WAIT FOR ZOOM", \
+		"CLEAR BATTLE LOG", "DISPLAY ACTION", \
+		"FADE IN", "FADE OUT", "FLASH SCREEN", "TINT SCREEN", "SHAKE SCREEN", \
+		"HIDE BATTLE HUD", "SHOW BATTLE HUD", \
+		"COLLAPSE", "REFRESH STATUS", "REFRESH WINDOW":
+			return true
+		"PERFORM ACTION":
+			return user is XActor
+		"MOTION WAIT":
+			var list := make_targets(str(args[0])) if not args.is_empty() else []
+			return not list.is_empty() and list[0] is XActor
+		"EVAL", "SCRIPT":
+			return not args.is_empty()
+	if name.begins_with("MOTION ") or name.begins_with("FACE ") or name.begins_with("FLOAT ") or name.begins_with("OPACITY "):
+		return true
+	return false
 
 
 static func _ids(text: String) -> Array:
