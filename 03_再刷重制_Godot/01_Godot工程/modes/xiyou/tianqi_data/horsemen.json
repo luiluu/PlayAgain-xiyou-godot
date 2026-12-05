@@ -21,8 +21,8 @@
  },
  "elem_calib_pct": {
   "_note": "T692 R3（Kyo 12-05 D307 定元素表：死亡 黑暗9/虚空11、战争 火焰2/混沌12、饥荒 风15/空间13、瘟疫 自然6单系）：骑士／影子／援军／小怪招式补元素后，按 D271 五档基准队重标 35 层（shadow）与 36 层（body）承伤的整数百分比怪物系数（不动玩家侧，100＝不放大；受 XTianqiHorsemen.SKILL_ELEMENTS 守卫，关开关一键回退）。生存战默认 100。",
-  "shadow": {"death": 106, "war": 105, "famine": 105, "plague": 106},
-  "body": {"death": 106, "war": 106, "famine": 105, "plague": 105}
+  "shadow": {"death": 105, "war": 103, "famine": 100, "plague": 105},
+  "body": {"death": 108, "war": 101, "famine": 100, "plague": 103}
  },
  "knights": {
   "death": {
