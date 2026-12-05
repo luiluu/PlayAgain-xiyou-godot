@@ -179,6 +179,15 @@ static var _action_frame := {}
 
 ## 号角 494 内存级预约与退还事务状态（不进存档）：state_instance_id -> {state: WeakRef, count: int, legacy_grant: bool, executing: bool}
 static var _horn_pending := {}
+## 小o P3-1：CE 2526 招募事务已自行核过门控（含扣件前老档一次性资格），放行通用入队拦截
+static var _join_bypass := false
+const NOTICE_MODE := "这个存档里召唤不了利姆露"
+const NOTICE_GATE := "时空漩涡还没转到第四阶段，暂时召唤不了利姆露"
+
+
+## 卡面「×2」改说人话（文字审 P2-5）：倍数是 2 写「翻倍」，否则写「变为N倍」
+static func _confirm_text() -> String:
+	return "翻倍" if WPN_CONFIRM_MULT == 2 else "变为%d倍" % WPN_CONFIRM_MULT
 
 
 static func on() -> bool:
@@ -482,7 +491,7 @@ static func fabao_127_delisted(s: XState = null) -> bool:
 ## 仅限利姆露使用，满 100 点拒用不扣道具；返回 {"ok": bool, "msg": String}
 static func use_stone(s: XState, target, item_id: int) -> Dictionary:
 	if not xiyou_save_on(s) or s == null:
-		return {"ok": false, "msg": "当前模式不可使用利姆露强化石"}
+		return {"ok": false, "msg": "这个存档里用不了利姆露强化石"}
 	if item_id != ITEM_STONE_SMALL and item_id != ITEM_STONE_LARGE:
 		return {"ok": false, "msg": "无效的强化石"}
 	if s.item_count(item_id) <= 0:
@@ -508,6 +517,18 @@ static func is_rimuru_horn(item) -> bool:
 	return item is Dictionary and not item.has("instanceId") and int(item.get("id", 0)) == HORN
 
 
+## 小o P3-1：通用入队口（事件、调试、别的模块直接 XState.add_actor）在四阶前且无老档资格时不放 166 入队，
+## 免得绕过号角门控白拿法宝 127；返回空串代表放行。已在队伍／角色仓库、开关关（REWORK／RELEASE_RIMURU）照旧。
+static func join_block_reason(s: XState, id: int) -> String:
+	if id != ACTOR or _join_bypass or not xiyou_save_on(s):
+		return ""
+	if not XImportedBalance._rimuru_mode_open(s):
+		return ""
+	if s.party.has(ACTOR) or s.saved_actors.has(ACTOR) or XImportedBalance.rimuru_horn_on_sale(s):
+		return ""
+	return NOTICE_GATE
+
+
 ## 在 item_scene._use_direct 扣件前拦死（零消耗）；返回空串代表放行
 static func horn_use_block_reason(s: XState, item: Dictionary) -> String:
 	if not is_rimuru_horn(item):
@@ -515,15 +536,15 @@ static func horn_use_block_reason(s: XState, item: Dictionary) -> String:
 	if s == null:
 		return "当前无法使用伙伴号角"
 	if XTianqi.active(s) or XImportedBalance.horn_id_disabled(HORN, s):
-		return "当前模式无法召唤利姆露"
+		return NOTICE_MODE
 	if not XItemMarks.can_acquire_actor(s, ACTOR):
 		return XItemMarks.SUPER_NOTICE
 	if not XImportedBalance.rimuru_horn_on_sale(s):
-		return "需先开启时空漩涡四阶段后方可召唤利姆露"
+		return NOTICE_GATE
 	if s.party.has(ACTOR) or s.saved_actors.has(ACTOR):
 		return "利姆露已在队伍或角色仓库中，无需重复召唤"
 	if s.peek_common_event() == CE_RECRUIT:
-		return "利姆露召唤事件已在排队中，请先返回地图完成召唤"
+		return "利姆露正在赶来，请先回到地图上"
 	return ""
 
 
@@ -644,7 +665,7 @@ static func recruit_via_ce2526(s: XState, notice := Callable()) -> bool:
 	if not mode_ok:
 		if from_horn:
 			s.gain_item(HORN, 1)
-			emit.call("当前模式无法召唤利姆露")
+			emit.call(NOTICE_MODE)
 		return false
 	if not diff_ok:
 		if from_horn:
@@ -654,10 +675,12 @@ static func recruit_via_ce2526(s: XState, notice := Callable()) -> bool:
 	if not gate_ok:
 		if from_horn:
 			s.gain_item(HORN, 1)
-			emit.call("需先开启时空漩涡四阶段后方可召唤利姆露")
+			emit.call(NOTICE_GATE)
 		return false
 
+	_join_bypass = true
 	s.add_actor(ACTOR, notice)
+	_join_bypass = false
 	if was_in_party or not s.party.has(ACTOR):
 		if from_horn:
 			s.gain_item(HORN, 1)
@@ -828,7 +851,7 @@ static func _try_equip_127(s: XState, a: XActor, notice := Callable()) -> bool:
 
 	# 换装失败或无合格候选：不置完成标，保留 best 在背包零丢件，记录原槽快照供解锁后精准重试（P2-4）
 	s.flags[FLAG_PENDING_127] = _pending_slot_snapshot(cur_slot)
-	emit.call("永恒吞噬已放入背包（当前法宝槽受限，解除限制后可自动或手动装备）")
+	emit.call("永恒吞噬已放进背包（法宝栏暂时不能换装，恢复后会自动装上，也可以手动装）")
 	return false
 
 
@@ -900,10 +923,10 @@ static func _unequip_low_level_w93(s: XState, notice := Callable()) -> Dictionar
 			var ok := XEquipment.change(s, a, slot, null)
 			if ok:
 				changed += 1
-				emit.call("天外天·永恒吞噬需%d级穿戴，已自动卸回背包" % WPN_REQ_LEVEL)
+				emit.call("天外天·永恒吞噬需%d级才能穿戴，已自动卸回背包" % WPN_REQ_LEVEL)
 			else:
 				still_pending = true
-				emit.call("天外天·永恒吞噬需%d级穿戴，解除锁定或异化待选后将自动卸回背包" % WPN_REQ_LEVEL)
+				emit.call("天外天·永恒吞噬需%d级才能穿戴，等当前的锁定／异化选择结束后会自动卸回背包" % WPN_REQ_LEVEL)
 	if still_pending:
 		s.flags[FLAG_PENDING_93] = true
 	elif s.flags.has(FLAG_PENDING_93):
@@ -1376,7 +1399,7 @@ static func _build_out_skill(id: int) -> Dictionary:
 	match id:
 		SK_BLACK_LIGHTNING:
 			s.name = "黑雷"
-			s.description = "魔法\n召落漆黑雷霆涤荡敌阵"
+			s.description = "魔法\n召下黑色雷霆，劈向敌方全体"
 			s.iconIndex = 503
 			s.animationId = 236
 			s.stypeId = 2
@@ -1391,12 +1414,12 @@ static func _build_out_skill(id: int) -> Dictionary:
 			lines = PackedStringArray([
 				"<quality:6>", "<ici:6>", "<Cooldown: 1>",
 				_aps("目标：敌方全体 ｜ 消耗：100MP、10TP ｜ 冷却：1回合"),
-				_aps("\\c[1]效果：召落漆黑雷霆造成2段雷电属性魔法伤害，命中回复10点TP；习得「捕食者」后叠加1层「捕食」"),
+				_aps("\\c[1]效果：召下黑色雷霆，造成2段雷电属性魔法伤害，命中回复10点TP；习得「捕食者」后叠加1层「捕食」"),
 			])
 			lines.append_array(sq.lines)
 		SK_HELL_FLARE:
 			s.name = "黑炎狱"
-			s.description = "魔法\n漆黑烈焰困锁目标并灼蚀魔防"
+			s.description = "魔法\n黑色火焰困住目标，并烧蚀它的魔防"
 			s.iconIndex = 1095
 			s.animationId = 67
 			s.stypeId = 2
@@ -1411,13 +1434,13 @@ static func _build_out_skill(id: int) -> Dictionary:
 			lines = PackedStringArray([
 				"<quality:7>", "<ici:7>", "<Cooldown: 1>",
 				_aps("目标：敌方单体 ｜ 消耗：250MP、20TP ｜ 冷却：1回合"),
-				_aps("\\c[1]效果：以漆黑烈焰困锁目标造成3段火焰属性魔法伤害，命中回复10点TP；习得「捕食者」后叠加1层「捕食」"),
+				_aps("\\c[1]效果：以黑色火焰困住目标，造成3段火焰属性魔法伤害，命中回复10点TP；习得「捕食者」后叠加1层「捕食」"),
 				_aps("\\c[1]效果：附加「黑炎灼蚀」，使目标魔防降低20%，持续2回合"),
 			])
 			lines.append_array(sq.lines)
 		SK_MEGIDDO:
 			s.name = "神之怒"
-			s.description = "魔法\n折射日光凝成万千神罚光束"
+			s.description = "魔法\n把日光折成光束，一齐轰向敌方全体"
 			s.iconIndex = 488
 			s.animationId = 100
 			s.stypeId = 2
@@ -1432,13 +1455,13 @@ static func _build_out_skill(id: int) -> Dictionary:
 			lines = PackedStringArray([
 				"<quality:8>", "<ici:8>", "<Cooldown: 2>",
 				_aps("目标：敌方全体 ｜ 消耗：500MP、35TP ｜ 冷却：2回合"),
-				_aps("\\c[1]效果：折射日光凝成万千光束，造成5段神圣属性魔法伤害，无视目标%d%%魔防" % MEGIDDO_MDF_PIERCE_PCT),
-				_aps("\\c[1]效果：施放前持有的全部「捕食」均计入本次增伤（每层+20%），施放后消耗全部层数（习得「誓约之王·乌列尔」且持有≥1层时保留1层）"),
+				_aps("\\c[1]效果：把日光折成光束，造成5段神圣属性魔法伤害，无视目标%d%%魔防" % MEGIDDO_MDF_PIERCE_PCT),
+				_aps("\\c[1]效果：施放前持有的「捕食」每层使本次伤害+%d%%；施放后清空「捕食」，已习得「誓约之王·乌列尔」时保留1层" % STACK_BONUS_PCT[SK_MEGIDDO]),
 			])
 			lines.append_array(sq.lines)
 		SK_BEELZEBUB:
 			s.name = "暴食之王·别西卜"
-			s.description = "魔法\n究极技能，张开漆黑漩涡吞噬一切"
+			s.description = "魔法\n究极技能，张开黑色漩涡，把目标吞进去"
 			s.iconIndex = 536
 			s.animationId = 473
 			s.stypeId = 2
@@ -1453,13 +1476,13 @@ static func _build_out_skill(id: int) -> Dictionary:
 			lines = PackedStringArray([
 				"<quality:9>", "<ici:9>", "<Warmup: 2>", "<Cooldown: 10>",
 				_aps("目标：敌方单体 ｜ 消耗：800MP、50TP ｜ 准备时间：1回合 ｜ 冷却：10回合"),
-				_aps("\\c[1]效果：张开漆黑漩涡吞噬目标，造成6段黑暗属性魔法伤害，无视目标%d%%魔防，施放后回复自身15%%最大生命" % BEELZEBUB_MDF_PIERCE_PCT),
-				_aps("\\c[1]效果：施放前持有的全部「捕食」均计入本次增伤（每层+25%），施放后消耗全部层数（习得「誓约之王·乌列尔」且持有≥1层时保留1层）"),
+				_aps("\\c[1]效果：张开黑色漩涡吞噬目标，造成6段黑暗属性魔法伤害，无视目标%d%%魔防，施放后回复自身15%%最大生命" % BEELZEBUB_MDF_PIERCE_PCT),
+				_aps("\\c[1]效果：施放前持有的「捕食」每层使本次伤害+%d%%；施放后清空「捕食」，已习得「誓约之王·乌列尔」时保留1层" % STACK_BONUS_PCT[SK_BEELZEBUB]),
 			])
 			lines.append_array(sq.lines)
 		SK_BLACK_FLAME:
 			s.name = "吞噬吧，黑炎！"
-			s.description = "魔法\n专武替换普攻，黑炎奔流扑向敌方"
+			s.description = "魔法\n装备专武后代替普通攻击，黑炎扑向敌人"
 			s.iconIndex = 1088
 			s.animationId = 67
 			s.stypeId = 2
@@ -1530,7 +1553,7 @@ static func _build_out_skill(id: int) -> Dictionary:
 			])
 		SK_RAPHAEL:
 			s.name = "智慧之王·拉斐尔"
-			s.description = "被动\n究极技能，全自动高速演算与攻防优化"
+			s.description = "被动\n究极技能，全自动高速演算，输出与生存一并强化"
 			s.iconIndex = 1049
 			lines = PackedStringArray([
 				"<quality:9>", "<ici:9>",
@@ -1604,7 +1627,7 @@ static func _build_out_state(id: int) -> Dictionary:
 		ST_ETERNAL_APEX:
 			st.name = "永恒吞噬·极"
 			st.iconIndex = 512
-			st.note = "<BuffType:增益>\n<StateNote>\n利姆露专属主动技能伤害结果×%d\n</StateNote>\n<Permanent>" % WPN_CONFIRM_MULT
+			st.note = "<BuffType:增益>\n<StateNote>\n利姆露专属主动技能伤害%s\n</StateNote>\n<Permanent>" % _confirm_text()
 			st.effects = [{
 				"phase": "confirm",
 				"op": "mul",
@@ -1665,8 +1688,8 @@ static func _patch_weapon_93(w: Dictionary) -> void:
 		"<Random Variance: 150>",
 		_aps("\\c[2]专属：利姆露 ｜ 等级需求：%d" % WPN_REQ_LEVEL),
 		_aps("\\c[1]特效：吞噬星空（普通攻击变为「吞噬吧，黑炎！」，该招伤害+%d%%，其余专属主动伤害+%d%%）" % [WPN_BLACK_FLAME_PASS, WPN_SKILLPASS]),
-		_aps("\\c[1]特效：永恒吞噬·极（专属主动技能造成的伤害结果×%d）" % WPN_CONFIRM_MULT),
-		_aps("\\c[1]特效：最终伤害+%d%%，暴击伤害+%d%%，再动+1，魔攻能力值+%d%%" % [WPN_HARM, WPN_CRIT_HARM, WPN_MAT_RATE_PCT - 100]),
+		_aps("\\c[1]特效：永恒吞噬·极（专属主动技能的伤害在所有加成之后再%s）" % _confirm_text()),
+		_aps("\\c[1]特效：最终伤害+%d%%，暴击伤害+%d%%，再次行动几率+100%%，魔攻能力值+%d%%" % [WPN_HARM, WPN_CRIT_HARM, WPN_MAT_RATE_PCT - 100]),
 		_aps("\\c[1]特效：水、火焰、雷电、神圣、黑暗伤害+%d%%，暴击率+%d%%，命中率+%d%%" % [WPN_ELEM_AMP, WPN_CRIT_PCT, WPN_HIT_PCT]),
 		_aps("\\c[1]特效：成长（魔攻每级+%d，物攻每级+%d）" % [WPN_MAT_GROW, WPN_ATK_GROW]),
 		"<Element Amplify 2: +%d%%>" % WPN_ELEM_AMP,
@@ -1761,7 +1784,7 @@ static func _patch_stone(item: Dictionary, id: int) -> void:
 	var price := STONE_SMALL_PRICE if is_small else STONE_LARGE_PRICE
 	var q := 5 if is_small else 9
 	var ici := 5 if is_small else 11
-	var other_name := "大强化石" if is_small else "小强化石"
+	var other_name := "利姆露强化石·大" if is_small else "利姆露强化石"
 	var lines := PackedStringArray([
 		"<quality:%d>" % q,
 		"<ici:%d>" % ici,

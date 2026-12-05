@@ -375,6 +375,17 @@ func _test_transactions_p23_p24_p25() -> void:
 	# 四阶前脚本直调 CE 2526（无号角）：仍被门控拦死
 	var s_direct := _xiyou_state()
 	check("p23.direct_ce_blocked", not XRimuru.recruit_via_ce2526(s_direct) and not s_direct.party.has(166))
+	# 【小o P3-1】四阶前、无老档资格时通用入队口 add_actor(166) 也拦住：不入队、不建入队标记、不送法宝 127
+	var s_gen := _xiyou_state()
+	var gen_msgs: Array = []
+	s_gen.add_actor(166, func(m): gen_msgs.append(m))
+	check("p31.generic_add_blocked", not s_gen.party.has(166) and not bool(s_gen.flags.get(XRimuru.FLAG_JOINED_127, false))
+		and not XRimuru._save_has_gear(s_gen, "armor", 127) and gen_msgs == [XRimuru.NOTICE_GATE], [s_gen.party, gen_msgs])
+	# 同条件下有老档资格（持 494）时通用入队口放行（与号角门控口径一致）
+	var s_gen2 := _xiyou_state()
+	s_gen2.items[494] = 1
+	s_gen2.add_actor(166)
+	check("p31.generic_add_legacy_ok", s_gen2.party.has(166))
 	# 已在队/在仓重复用号角：扣件前拒用不消耗
 	s_leg.items[494] = 1
 	check("p23.dup_in_party_blocked", XRimuru.horn_use_block_reason(s_leg, h494) != "" and s_leg.item_count(494) == 1)
@@ -582,7 +593,7 @@ func _median(arr: Array) -> float:
 	return float(a[n / 2]) if n % 2 == 1 else (float(a[n / 2 - 1]) + float(a[n / 2])) * 0.5
 
 
-func _bench_seeds_5_10(aid: int, art_id: int, wpn_id: int, lv: int, art_lv: int, mastery: int, stone_pts: int, seeds: Array, troop_id := 70, honghuang := false, hold3 := false) -> Dictionary:
+func _bench_seeds_5_10(aid: int, art_id: int, wpn_id: int, lv: int, art_lv: int, mastery: int, stone_pts: int, seeds: Array, troop_id := 70, honghuang := false, hold3 := false, policy := "") -> Dictionary:
 	var out5 := []
 	var out10 := []
 	for sd in seeds:
@@ -646,6 +657,20 @@ func _bench_seeds_5_10(aid: int, art_id: int, wpn_id: int, lv: int, art_lv: int,
 						if a.skill_ids.has(cand) and logic.can_use(a, XDB.rec("Skills", cand)):
 							sk = XDB.rec("Skills", cand)
 							break
+				elif aid == 166 and policy.begins_with("hold"):
+					# 小o P2-2：固定走法「蓄 K 层」——捕食 ≥K 且大招可用就放（别西卜优先、其次神之怒），否则叠层
+					if XRimuru.predation_stacks(a) >= int(policy.substr(4)):
+						for cand in [19614, 19613]:
+							var rec := XDB.rec("Skills", cand)
+							if a.skill_ids.has(cand) and logic.can_use(a, rec):
+								sk = rec
+								break
+					if sk == null:
+						for cand in [19615, 19612, 19611, 9952]:
+							var rec := XDB.rec("Skills", cand)
+							if (a.skill_ids.has(cand) or a.attack_skill_id() == cand) and logic.can_use(a, rec):
+								sk = rec
+								break
 				elif hold3 and aid == 166 and XRimuru.predation_stacks(a) < 3:
 					for cand in [19615, 19612, 19611, 9952]:
 						var rec := XDB.rec("Skills", cand)
@@ -697,6 +722,36 @@ func _report_window(tag: String, lv: int, art_lv: int, mastery: int, wpn_kd: int
 	return row
 
 
+## 小o P2-2（v0.3 §5.3.3）：同期低级法宝＋满 100 石，狂刀算一次、利姆露逐走法（AI、蓄0～蓄3）各跑 3 种子，取可达上界
+const EARLY_POLICIES := ["ai", "hold0", "hold1", "hold2", "hold3"]
+
+
+func _report_policies(tag: String, lv: int, art_lv: int, mastery: int, stone_pts: int, seeds: Array) -> Dictionary:
+	var kd := _bench_seeds_5_10(122, 4575, 0, lv, art_lv, mastery, 0, seeds)
+	var top := {"r5_mean": 0.0, "r10_mean": 0.0, "r5_med": 0.0, "r10_med": 0.0}
+	var best := {}
+	for pol in EARLY_POLICIES:
+		var rm := _bench_seeds_5_10(166, 127, 0, lv, art_lv, mastery, stone_pts, seeds, 70, false, false, "" if pol == "ai" else pol)
+		var v := {
+			"r5_mean": _mean(rm.r5) / maxf(1e-12, _mean(kd.r5)),
+			"r10_mean": _mean(rm.r10) / maxf(1e-12, _mean(kd.r10)),
+			"r5_med": _median(rm.r5) / maxf(1e-12, _median(kd.r5)),
+			"r10_med": _median(rm.r10) / maxf(1e-12, _median(kd.r10)),
+		}
+		print("RIMURU_BENCH ", JSON.stringify({"tag": tag, "policy": pol, "lv": lv, "art_lv": art_lv, "mastery": mastery, "stones": stone_pts,
+			"kd10": (kd.r10 as Array).map(func(x): return snappedf(x, 0.0001)), "rm10": (rm.r10 as Array).map(func(x): return snappedf(x, 0.0001)),
+			"r5_mean": snappedf(v.r5_mean, 0.0001), "r10_mean": snappedf(v.r10_mean, 0.0001), "r5_med": snappedf(v.r5_med, 0.0001), "r10_med": snappedf(v.r10_med, 0.0001)}))
+		for k in top:
+			if float(v[k]) > float(top[k]):
+				top[k] = float(v[k])
+				best[k] = pol
+	var row := {"tag": tag, "lv": lv, "upper": top.duplicate(), "best": best}
+	for k in top:
+		row.upper[k] = snappedf(float(top[k]), 0.0001)
+	print("RIMURU_BENCH_UPPER ", JSON.stringify(row))
+	return top
+
+
 func _test_benchmarks() -> void:
 	var prev_ra := XRiftAlien.ENABLED
 	XRiftAlien.ENABLED = false  # 基准对照关闭漩涡随机异化（避免双方随机到不同丧钟/战狂词条污染同 Boss 对照）
@@ -744,6 +799,25 @@ func _test_benchmarks() -> void:
 		var use_h3 := str(sp[0]).ends_with("_h3")
 		var r := _report_window(str(sp[0]), int(sp[1]), int(sp[2]), int(sp[3]), 0, 0, int(sp[4]), seeds, 70, false, use_h3)
 		check("bench.%s_le_120" % str(sp[0]), r.r5_mean <= 1.20 and r.r10_mean <= 1.20 and r.r5_med <= 1.20 and r.r10_med <= 1.20, r)
+
+	# D2. 小o P2-2：同期低级法宝（级＝塔层上限 min(99, 9+3×层)）＋满 100 石，逐走法取可达上界，全部 ≤1.20×
+	var early_low_full := [
+		["early_low_full_lv1", 1, 1, 0],
+		["early_low_full_lv15", 15, 15, 8],
+		["early_low_full_lv19", 19, 15, 8],
+		["early_low_full_lv20", 20, 15, 8],
+		["early_low_full_lv30", 30, 39, 16],
+		["early_low_full_lv34", 34, 39, 16],
+		["early_low_full_lv35", 35, 39, 16],
+		["early_low_full_lv45", 45, 54, 20],
+		["early_low_full_lv60", 60, 69, 26],
+		["early_low_full_lv70", 70, 78, 29],
+		["early_full99_lv60", 60, 99, 32],
+		["early_full99_lv70", 70, 99, 32],
+	]
+	for sp in early_low_full:
+		var up := _report_policies(str(sp[0]), int(sp[1]), int(sp[2]), int(sp[3]), 100, seeds)
+		check("bench.%s_upper_le_120" % str(sp[0]), up.values().all(func(x): return float(x) <= 1.20), up)
 
 	# E. 99 折算关闭回退档（Lv45 ≤1.20×，Lv99 报告）
 	XMagicWeapon.SCALE_99_TO_888 = false

@@ -66,6 +66,7 @@ func _run() -> void:
 		sr.actor_max_level = 99
 		sr.set_switch(XItemMarks.SUPER_SWITCHES[0], true)
 		XState.current = sr
+		sr.items[XRimuru.HORN] = 1  # 小o P3-1：四阶门控下凭老档资格入队，免依赖本机漩涡进度
 		sr.add_actor(166)
 		var ar := sr.actor(166)
 		ar.change_level(75)

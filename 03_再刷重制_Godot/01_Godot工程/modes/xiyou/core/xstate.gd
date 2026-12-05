@@ -425,6 +425,14 @@ func _add_actor(id: int, notice := Callable()) -> void:
 		else:
 			XItemMarks.acquisition_notice()
 		return
+	# T708 小o P3-1：西游档利姆露四阶前、无老档资格时通用入队口也拦住（不走法宝赠送）
+	var rm_block := XRimuru.join_block_reason(self, id)
+	if rm_block != "":
+		if notice.is_valid():
+			notice.call(rm_block)
+		else:
+			XToast.show_text(rm_block)
+		return
 	# installImportedBalanceRuntime：停用的导入角色（143～145、157、160）不入队（超强者检查在外层，先提示）
 	if XImportedBalance.is_disabled_actor(id, self):
 		return
