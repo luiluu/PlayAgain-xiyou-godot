@@ -7,11 +7,19 @@
 ## 变更记录草稿
 
 ### 2026-12-05 【cc·T706·未经审查】天启篇人物图鉴列出占位角色：未解锁只露名字＋剪影，测试模式全貌（dev.待定）
-- 玩家可见：天启篇人物图鉴目录里多出芙空、咩咩子、轮回者·里德、四骑士（181～187）。没解锁时只显示名字、黑色剪影和「尚未解锁」，不露立绘、技能、数值，也进不了技能详情；解锁后（解锁条件仍按 K4 以后做，本单只留 `XTianqiPlaceholders.unlocked` 接口）或本机打开测试模式时显示全貌。西游档图鉴不变，角色仓库与队伍里仍不出现这七个号。
+- 玩家可见：天启篇人物图鉴现已收录芙空、咩咩子、轮回者·里德与四骑士。未解锁时仅显示名字、剪影与「尚未解锁」，暂不展示立绘、技能与数值，也无法进入技能详情；解锁后显示完整信息。西游模式图鉴不受影响。
 - `modes/xiyou/core/tianqi_placeholders.gd`：新增 `in_book(id)`（占位角色且天启篇存档）、`book_silhouette(id)`（在目录里、没开放、`XTestMode.book_all()` 为假）、常量 `BOOK_SILHOUETTE_HINT`；`hidden()`、`unlocked()` 不动，仓库、入队、学技能循环照旧隐藏。
 - `modes/xiyou/ui/actor_book.gd`：`index_ids()` 对 `in_book` 的号放行；`status_ops` 剪影态只出名字＋说明两项；旧版状态窗立绘以黑色调色画出；`ok()` 剪影态蜂鸣、不进技能详情。
 - `modes/xiyou/ui/skin/skin_book_page.gd`：`actor_row` 剪影态不露头像；`actor_info` 剪影态只返回名字（带 `silhouette` 标记）；右牌新增 `_draw_actor_silhouette`（法阵＋黑色剪影＋名字＋「尚未解锁」）。
 - 测试：新增 `tests/xiyou_book_placeholder_t706.{gd,tscn}`（72/72，云端首跑漏打 TEST_RESULT 行判失败，已补；西游档不列、未解锁／已解锁／测试模式三态、测试模式关回剪影、`ENABLED` 回退）；旧专项两处断言按新口径改：`xiyou_tianqi_placeholders.gd`（天启篇目录列占位、西游档不列、仓库仍隐藏）55/55，`xiyou_tianqi_actor_notes.gd`（163 名统计排除占位）14/14。
+
+## 返修 R1（小A 核退回，P1×2 P2×1 P3×2）
+
+- P1-1：`actor_book.gd` `sprite_spec` 对 181／182 且天启篇存档时改用 `XAppearance.TIANQI_ACTOR_SHEETS` 专属图集（剪影与全貌都是她们本人）；183～187 仍占位模板。专项补 `sheet.*` 4 条。
+- P1-2：剪影改暗灰填充＋四周浅金描边（`XActorBook.draw_silhouette`，新旧界面共用），新界面法阵内圆再垫淡金底光。
+- P2-1：`_sync_actor` 缓存键加剪影态数组。P3-1：剪影态底栏不提示「看技能详情」。P3-2：`_draw_actor_silhouette` 清零 `_skill_max`／`_note_max`。
+- 截图（实机，新旧界面）：`00_项目管理/交付截图/luiluu_t706/`：`01_剪影态_181芙空.png`、`01_剪影态_181芙空_old.png`、`03_测试模式全貌_181芙空.png`、`04_测试模式全貌_182咩咩子.png`；工具场景 `tests/t706_shots.tscn`。
+- 没做：新界面左目录里 181／182 全貌态头像仍是占位头像（小A 报告没提，本单未改，要不要补头像另说）。
 
 ## 玩家可见文字（待小A 审）
 

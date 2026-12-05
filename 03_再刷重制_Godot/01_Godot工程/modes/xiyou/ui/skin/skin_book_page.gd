@@ -342,7 +342,8 @@ func _sync_actor() -> void:
 	var rows := []
 	for i in ids.size():
 		rows.append(actor_row(int(ids[i]), i))
-	_set_list(rows, h.index, ["actor", ids])
+	var sil_key := ids.map(func(i): return XTianqiPlaceholders.book_silhouette(int(i)))   # T706 R1：剪影态进缓存键
+	_set_list(rows, h.index, ["actor", ids, sil_key])
 	list.active = h.mode == "index"
 	var id := h.actor_id()
 	var detail := h.mode == "skills"
@@ -969,6 +970,8 @@ func _hints() -> Array:
 		"actor":
 			if (host as XActorBook).mode == "skills":
 				return [["上下", "选技能"], ["取消", "回目录"]]
+			if XTianqiPlaceholders.book_silhouette((host as XActorBook).actor_id()):   # T706 R1：剪影态进不了详情
+				return [["Q / E", "翻页"], ["取消", "返回"]]
 			return [["确定", "看技能详情"], ["Q / E", "翻页"], ["取消", "返回"]]
 		"enemy":
 			var h: XEnemyBookPage = host
@@ -1265,14 +1268,17 @@ func _draw_actor(a: Rect2) -> void:
 func _draw_actor_silhouette(a: Rect2) -> void:
 	var ci := right_panel
 	var h: XActorBook = host
+	_skill_max = 0.0
+	_note_max = 0.0
 	var cc := Vector2(a.position.x + CIRCLE_R + 4.0, a.position.y + CIRCLE_R + 4.0)
 	_draw_circle_seal(ci, cc, CIRCLE_R)
+	ci.draw_circle(cc, CIRCLE_R - 8.0, Color(XUiSkin.GOLD, 0.10))   # T706 R1：淡金底光，剪影与底有明暗差
 	if h._sprite_tex != null:
 		var id := h.actor_id()
 		var pattern: int = [0, 1, 2, 1][floori(h._frame / 12.0) % 4]
 		var pl := sprite_place(id, h._sprite_spec, Vector2(h._sprite_tex.get_size()), pattern, cc, CIRCLE_R, opaque_rect(h._sprite_tex, h._sprite_spec), opaque_rows(h._sprite_tex, h._sprite_spec))
 		ci.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		ci.draw_texture_rect_region(h._sprite_tex, pl.draw, pl.src, Color.BLACK)
+		XActorBook.draw_silhouette(ci, h._sprite_tex, pl.draw, pl.src)
 	var tx := a.position.x + CIRCLE_R * 2 + 32.0
 	var tw := a.size.x - (tx - a.position.x)
 	var fsn := XUiSkin.fs(XUiSkin.FS_CARD)

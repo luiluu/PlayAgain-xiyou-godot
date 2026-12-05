@@ -89,6 +89,10 @@ func _run() -> void:
 	book.select(ids.find(181))
 	book.ok()
 	check("locked.no_skills_page", book.mode == "index", book.mode)
+	# R1：181／182 走专属图集，183 起仍用占位模板
+	check("sheet.181", str(XActorBook.sprite_spec(181).get("key", "")) == "TianqiFukong_SV", XActorBook.sprite_spec(181))
+	check("sheet.182", str(XActorBook.sprite_spec(182).get("key", "")) == "TianqiMiemiezi_SV", XActorBook.sprite_spec(182))
+	check("sheet.183_template", str(XActorBook.sprite_spec(183).get("key", "")) == "Actor11_1", XActorBook.sprite_spec(183))
 	# 仓库列表不受影响（还是隐藏）
 	check("locked.warehouse_hidden", XImportedBalance.is_hidden_actor(181) and XTianqiPlaceholders.hidden(181))
 	# ---- ② 已解锁：全貌
@@ -115,6 +119,7 @@ func _run() -> void:
 	_tm(true)
 	XState.current = sx
 	check("testmode.xiyou_not_listed", not XActorBook.index_ids().has(181))
+	check("sheet.xiyou_untouched", str(XActorBook.sprite_spec(181).get("key", "")) != "TianqiFukong_SV")
 	# 开关回退：ENABLED=false 回没有这七个号
 	XState.current = st
 	XTianqiPlaceholders.ENABLED = false
