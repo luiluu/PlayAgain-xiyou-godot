@@ -3,9 +3,9 @@ Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 T536_BENCH|relem=0|rand=-1|fixed=-1|helem=1|hcalib100=1
 VP_TEST_MODE|entry=t438_d271_benchmark|real=false|isolated=false
 === T438 TEMPLATE A (A_艰险顺推混搭对照(均req≈58)) diff=jianxian artifact=none teams=1 ===
-T438_ROW tpl=A diff=jianxian art=none floor=36 line=war lv=81 win=0/3(0.0%) inst=0 turns=27.7 dead=4.00 falls=9.33
+T438_ROW tpl=A diff=jianxian art=none floor=36 line=war lv=81 win=1/3(33.3%) inst=0 turns=30.3 dead=3.00 falls=8.67
 T438_ROW tpl=A diff=jianxian art=none floor=36 line=famine lv=81 win=3/3(100.0%) inst=0 turns=11.3 dead=0.00 falls=2.67
 T438_ROW tpl=A diff=jianxian art=none floor=36 line=death lv=81 win=0/3(0.0%) inst=0 turns=20.0 dead=4.00 falls=9.33
 T438_ROW tpl=A diff=jianxian art=none floor=36 line=plague lv=81 win=0/3(0.0%) inst=0 turns=13.7 dead=4.00 falls=7.33
-T438_ROW tpl=A diff=jianxian art=none floor=36 line=TOTAL lv=81 win=3/12(25.0%) inst=0 turns=18.2 dead=3.00 falls=7.17 req=63.1(med=60,45..75) myth=0.0%
-T438_DONE seconds=302.85
+T438_ROW tpl=A diff=jianxian art=none floor=36 line=TOTAL lv=81 win=4/12(33.3%) inst=0 turns=18.8 dead=2.75 falls=7.00 req=63.1(med=60,45..75) myth=0.0%
+T438_DONE seconds=300.39

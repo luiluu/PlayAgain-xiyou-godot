@@ -8,4 +8,4 @@ T438_ROW tpl=D diff=zhengdao art=none floor=35 line=famine lv=80 win=3/3(100.0%)
 T438_ROW tpl=D diff=zhengdao art=none floor=35 line=death lv=80 win=3/3(100.0%) inst=0 turns=2.7 dead=0.33 falls=0.67
 T438_ROW tpl=D diff=zhengdao art=none floor=35 line=plague lv=80 win=3/3(100.0%) inst=0 turns=1.7 dead=0.00 falls=0.00
 T438_ROW tpl=D diff=zhengdao art=none floor=35 line=TOTAL lv=80 win=12/12(100.0%) inst=0 turns=1.7 dead=0.08 falls=0.17 req=78.4(med=80,70..80) myth=80.0%
-T438_DONE seconds=72.87
+T438_DONE seconds=66.64
