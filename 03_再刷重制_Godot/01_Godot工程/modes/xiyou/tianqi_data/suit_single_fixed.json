@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "source": "天启篇_原版养成线重做方案_v0.3 第三节第 3 条（单件 49 套从套装拿出来写成装备固有特效）；天启篇_全局数值预算_v0.16（@093e51d1）附表一 2E＋D290（拆出来的效果归固定词条额度，拆前拆后额度归属不变）；协作交接/拆卡草稿/T522_后续卡草稿.md 第二节 2E（拆归固词额不变）；Kyo 12-03 事项 73；T672 协调确认选项 A（掉率/金钱原数不动，v0.3 压 ≤10% 与 4 套双计另案报 Kyo）",
-  "dev": "dev.1031",
-  "_note": "天启篇单件套装拆归固定词条／装备固有特效表（养成线二期 2E，T672）。只对天启篇生效（XTianqiSuitFixed.ENABLED，西游档零改动）。全库 91 套纯单件套（所有档 requirePieces≤1）中，全部 49 套有真实装备成员的套（40 套在保留栏位、9 套在已删除栏位 11/12/14）逐套登记在本表；其余 42 套 0 成员空单件套在运行期同按 single_piece 规则拆出 XEquipSuits。混合套（含 1 件档与 ≥2 件档：101 哥布林脚趾、143 xx套装）不入本表，继续由 XEquipSuits / XTianqiSuits 管理。本表所有拆出效果的伤害／属性／抗性／技能与状态来源一律归总账 equip 桶（固定词条额度），拆前拆后逐套总额精确相等。",
+  "source": "天启篇_原版养成线重做方案_v0.3 第三节第 3 条（单件 49 套从套装拿出来写成装备固有特效）与第三节共规第 4 条（掉率、金钱进同一池，单件不超过 +10%）；天启篇_全局数值预算_v0.16（@093e51d1）附表一 2E＋D290（拆出来的效果归固定词条额度）；Kyo 12-03 事项 73（T672 dev.1031）；Kyo 12-05 事项 73 定 D308（T717：33 套单件掉率＋金钱合计压到 ≤10%、两样都有各 5%，#3/#215/#216/#219 去掉双计技能 277/281/351/4818；小o 文字审 5 套标题改名＋#172 空标题省略）",
+  "dev": "dev.待定",
+  "_note": "天启篇单件套装拆归固定词条／装备固有特效表（养成线二期 2E，T672 dev.1031；T717 按 D308 压线与双计去重）。只对天启篇生效（XTianqiSuitFixed.ENABLED，西游档零改动）。全库 91 套纯单件套（所有档 requirePieces≤1）中，全部 49 套有真实装备成员的套（40 套在保留栏位、9 套在已删除栏位 11/12/14）逐套登记在本表；其余 42 套 0 成员空单件套在运行期同按 single_piece 规则拆出 XEquipSuits。混合套（含 1 件档与 ≥2 件档：101 哥布林脚趾、143 xx套装）不入本表，继续由 XEquipSuits / XTianqiSuits 管理。combat（15 套）与 empty（1 套）总额与原版精确相等；drop_money（33 套）按 D308 压线至单件 drop_plus+money_plus≤10（两样都有各 5，单掉率 #3 留 7 其余压 10，单金钱 #13 压 10），表内压线掉率直出不再落档；#3/#215/#216/#219 去掉双计装备技能 277/281/351/4818 只留固有特效一处。本表所有拆出效果一律归总账 equip 桶。",
   "digit_check_exempt": [
     "version",
     "suits",
@@ -68,9 +68,6 @@
         }
       ],
       "effects": {
-        "skills": [
-          277
-        ],
         "drop_plus": 7
       }
     },
@@ -89,8 +86,8 @@
         }
       ],
       "effects": {
-        "money_plus": 18,
-        "drop_plus": 8
+        "money_plus": 5,
+        "drop_plus": 5
       }
     },
     "8": {
@@ -128,7 +125,7 @@
         }
       ],
       "effects": {
-        "money_plus": 20
+        "money_plus": 10
       }
     },
     "24": {
@@ -175,7 +172,8 @@
       }
     },
     "32": {
-      "name": "凯旋 新", "display_name": "凯旋",
+      "name": "凯旋 新",
+      "display_name": "凯旋",
       "category": "combat",
       "open": true,
       "ledger_bucket": "equip",
@@ -209,7 +207,7 @@
         }
       ],
       "effects": {
-        "drop_plus": 30
+        "drop_plus": 10
       }
     },
     "49": {
@@ -227,7 +225,7 @@
         }
       ],
       "effects": {
-        "drop_plus": 25
+        "drop_plus": 10
       }
     },
     "53": {
@@ -245,7 +243,7 @@
         }
       ],
       "effects": {
-        "drop_plus": 29
+        "drop_plus": 10
       }
     },
     "55": {
@@ -323,11 +321,12 @@
         }
       ],
       "effects": {
-        "drop_plus": 45
+        "drop_plus": 10
       }
     },
     "80": {
       "name": "斜角之冠",
+      "display_name": "寻珍",
       "category": "drop_money",
       "open": true,
       "ledger_bucket": "equip",
@@ -362,7 +361,7 @@
         }
       ],
       "effects": {
-        "drop_plus": 20
+        "drop_plus": 10
       }
     },
     "85": {
@@ -380,8 +379,8 @@
         }
       ],
       "effects": {
-        "money_plus": 100,
-        "drop_plus": 45
+        "money_plus": 5,
+        "drop_plus": 5
       }
     },
     "96": {
@@ -406,7 +405,7 @@
         }
       ],
       "effects": {
-        "drop_plus": 55
+        "drop_plus": 10
       }
     },
     "102": {
@@ -424,8 +423,8 @@
         }
       ],
       "effects": {
-        "money_plus": 50,
-        "drop_plus": 50
+        "money_plus": 5,
+        "drop_plus": 5
       }
     },
     "103": {
@@ -443,8 +442,8 @@
         }
       ],
       "effects": {
-        "money_plus": 15,
-        "drop_plus": 15
+        "money_plus": 5,
+        "drop_plus": 5
       }
     },
     "105": {
@@ -462,7 +461,7 @@
         }
       ],
       "effects": {
-        "drop_plus": 20
+        "drop_plus": 10
       }
     },
     "106": {
@@ -507,7 +506,7 @@
         }
       ],
       "effects": {
-        "drop_plus": 30
+        "drop_plus": 10
       }
     },
     "113": {
@@ -531,7 +530,8 @@
       }
     },
     "135": {
-      "name": "xx套装", "display_name": "重伤与鱼咒",
+      "name": "xx套装",
+      "display_name": "重伤与鱼咒",
       "category": "combat",
       "open": true,
       "ledger_bucket": "equip",
@@ -566,8 +566,8 @@
         }
       ],
       "effects": {
-        "money_plus": 40,
-        "drop_plus": 20
+        "money_plus": 5,
+        "drop_plus": 5
       }
     },
     "157": {
@@ -585,8 +585,8 @@
         }
       ],
       "effects": {
-        "money_plus": 51,
-        "drop_plus": 51
+        "money_plus": 5,
+        "drop_plus": 5
       }
     },
     "158": {
@@ -604,8 +604,8 @@
         }
       ],
       "effects": {
-        "money_plus": 30,
-        "drop_plus": 20
+        "money_plus": 5,
+        "drop_plus": 5
       }
     },
     "161": {
@@ -623,7 +623,7 @@
         }
       ],
       "effects": {
-        "drop_plus": 51
+        "drop_plus": 10
       }
     },
     "162": {
@@ -641,8 +641,8 @@
         }
       ],
       "effects": {
-        "money_plus": 60,
-        "drop_plus": 40
+        "money_plus": 5,
+        "drop_plus": 5
       }
     },
     "163": {
@@ -660,8 +660,8 @@
         }
       ],
       "effects": {
-        "money_plus": 120,
-        "drop_plus": 80
+        "money_plus": 5,
+        "drop_plus": 5
       }
     },
     "165": {
@@ -679,7 +679,7 @@
         }
       ],
       "effects": {
-        "drop_plus": 30
+        "drop_plus": 10
       }
     },
     "166": {
@@ -697,7 +697,7 @@
         }
       ],
       "effects": {
-        "drop_plus": 30
+        "drop_plus": 10
       }
     },
     "168": {
@@ -715,8 +715,8 @@
         }
       ],
       "effects": {
-        "money_plus": 100,
-        "drop_plus": 100
+        "money_plus": 5,
+        "drop_plus": 5
       }
     },
     "170": {
@@ -734,7 +734,7 @@
         }
       ],
       "effects": {
-        "drop_plus": 70
+        "drop_plus": 10
       }
     },
     "172": {
@@ -768,7 +768,7 @@
         }
       ],
       "effects": {
-        "drop_plus": 30
+        "drop_plus": 10
       }
     },
     "191": {
@@ -786,11 +786,12 @@
         }
       ],
       "effects": {
-        "drop_plus": 50
+        "drop_plus": 10
       }
     },
     "192": {
       "name": "回能200",
+      "display_name": "先声",
       "category": "combat",
       "open": true,
       "ledger_bucket": "equip",
@@ -818,6 +819,7 @@
     },
     "193": {
       "name": "回能75",
+      "display_name": "蓄势",
       "category": "combat",
       "open": true,
       "ledger_bucket": "equip",
@@ -878,12 +880,13 @@
         }
       ],
       "effects": {
-        "money_plus": 240,
-        "drop_plus": 180
+        "money_plus": 5,
+        "drop_plus": 5
       }
     },
     "213": {
       "name": "收割者2",
+      "display_name": "至臻收割",
       "category": "drop_money",
       "open": true,
       "ledger_bucket": "equip",
@@ -897,7 +900,7 @@
         }
       ],
       "effects": {
-        "drop_plus": 100
+        "drop_plus": 10
       }
     },
     "215": {
@@ -915,11 +918,7 @@
         }
       ],
       "effects": {
-        "skills": [
-          277,
-          281
-        ],
-        "drop_plus": 14
+        "drop_plus": 10
       }
     },
     "216": {
@@ -937,11 +936,8 @@
         }
       ],
       "effects": {
-        "skills": [
-          351
-        ],
-        "money_plus": 15,
-        "drop_plus": 15
+        "money_plus": 5,
+        "drop_plus": 5
       }
     },
     "218": {
@@ -959,7 +955,7 @@
         }
       ],
       "effects": {
-        "drop_plus": 50
+        "drop_plus": 10
       }
     },
     "219": {
@@ -984,14 +980,12 @@
         }
       ],
       "effects": {
-        "skills": [
-          4818
-        ],
-        "drop_plus": 20
+        "drop_plus": 10
       }
     },
     "221": {
       "name": "回能50",
+      "display_name": "执念",
       "category": "combat",
       "open": true,
       "ledger_bucket": "equip",
@@ -1115,7 +1109,7 @@
         }
       ],
       "effects": {
-        "drop_plus": 100
+        "drop_plus": 10
       }
     }
   }

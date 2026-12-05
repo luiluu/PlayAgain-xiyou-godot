@@ -5295,11 +5295,50 @@ def check_suit_template(_args) -> bool:
     return _run_table('suit_template.json', lambda t: suit_template_rules(t, _load_opt('affix_table.json'), suits_db))
 
 
-# ---- 单件套装拆归固定词条 suit_single_fixed.json（养成线二期 2E，T672；XTianqiSuitFixed 读）----
+# ---- 单件套装拆归固定词条 suit_single_fixed.json（养成线二期 2E，T672；T717 D308 压线与双计去重；XTianqiSuitFixed 读）----
 SUIT_SINGLE_CATS = ('combat', 'drop_money', 'empty')
 SUIT_OPEN_ETYPES = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13, 16, 17}
 # 返修 R1（P3-1）：固有特效标题里的占位字样——xx、套名前后单独一个「新／旧」（如「凯旋 新」）；「新手护符」这类词内的字不算
 SUIT_TITLE_PLACEHOLDER = re.compile(r'[xX]{2}|(^|\s)[新旧](\s|$)')
+# T717（Kyo 12-05 D308）：单件掉率＋金钱合计上限、4 套双计去掉的技能、T672 R1＋T717 标题改名
+SUIT_SINGLE_DROP_MONEY_CAP = 10
+SUIT_SINGLE_DEDUP_SKILLS = {3: [277], 215: [277, 281], 216: [351], 219: [4818]}
+SUIT_SINGLE_TITLE_RENAMES = {
+    32: '凯旋',
+    80: '寻珍',
+    135: '重伤与鱼咒',
+    192: '先声',
+    193: '蓄势',
+    213: '至臻收割',
+    221: '执念',
+}
+
+
+def _expected_single_suit_effects(sid: int, category: str, rec: dict) -> dict:
+    """按 T672＋T717（D308）口径由 EquipSuits 原记录推算 suit_single_fixed.json 期望 effects：
+    combat／empty 保持与原版 1 件档精确相等；drop_money 去掉双计技能并压线至 drop_plus+money_plus≤10（两样都有各 5）。"""
+    eff = _extract_single_suit_effects(rec)
+    if category != 'drop_money':
+        return eff
+    dedup = set(SUIT_SINGLE_DEDUP_SKILLS.get(sid, []))
+    if dedup and 'skills' in eff:
+        kept = [x for x in eff['skills'] if x not in dedup]
+        if kept:
+            eff['skills'] = kept
+        else:
+            eff.pop('skills', None)
+    d0 = eff.get('drop_plus', 0)
+    m0 = eff.get('money_plus', 0)
+    if d0 > 0 and m0 > 0:
+        eff['drop_plus'] = SUIT_SINGLE_DROP_MONEY_CAP // 2
+        eff['money_plus'] = SUIT_SINGLE_DROP_MONEY_CAP // 2
+    elif d0 > 0:
+        eff['drop_plus'] = min(int(d0), SUIT_SINGLE_DROP_MONEY_CAP)
+        eff.pop('money_plus', None)
+    elif m0 > 0:
+        eff['money_plus'] = min(int(m0), SUIT_SINGLE_DROP_MONEY_CAP)
+        eff.pop('drop_plus', None)
+    return eff
 
 
 def _extract_single_suit_effects(rec: dict) -> dict:
@@ -5366,9 +5405,11 @@ def _extract_single_suit_effects(rec: dict) -> dict:
 
 
 def suit_single_fixed_rules(t: dict, suits_db: list = None, suit_tpl: dict = None) -> list:
-    """2E 单件套拆归固定词条表校验：表头齐全；suits 标准正整数键、不与 suit_template 或 2D 招牌冲突；
+    """2E 单件套拆归固定词条表校验（T672＋T717 D308）：表头齐全；suits 标准正整数键、不与 suit_template 或 2D 招牌冲突；
     每套 category 合法、ledger_bucket == 'equip'、members 非空且栏位标记与 13 栏一致；
-    给了 EquipSuits.json 时，核对全库纯单件套（有成员 49 套＋0 成员 42 套）一套不少、一套不多，且拆后 effects 与原版总额 100% 一致。"""
+    drop_money 33 套掉率＋金钱合计 ≤10（整数、两样都有各 5），#3/#215/#216/#219 去掉双计技能 277/281/351/4818；
+    给了 EquipSuits.json 时，核对全库纯单件套（有成员 49 套＋0 成员 42 套）一套不少、一套不多，
+    combat／empty 与原版 1 件档精确一致，drop_money 与 D308 压线去重目标一致。"""
     bad, check = _checker()
     for h in ('version', 'source'):
         check('表头 ' + h, str(t.get(h, '')) != '')
@@ -5410,8 +5451,22 @@ def suit_single_fixed_rules(t: dict, suits_db: list = None, suit_tpl: dict = Non
             check('suits.%s open 等于成员可穿并集' % sid, e['open'] == any_open, (e['open'], any_open))
         eff = e.get('effects', None)
         check('suits.%s effects 是字典' % sid, isinstance(eff, dict), eff)
+        if isinstance(eff, dict) and e.get('category') == 'drop_money':
+            dp = eff.get('drop_plus', 0)
+            mp = eff.get('money_plus', 0)
+            ok_int = (_is_int(dp) and dp >= 0) and (_is_int(mp) and mp >= 0)
+            check('suits.%s 掉率与金钱为非负整数' % sid, ok_int, (dp, mp))
+            if ok_int:
+                check('suits.%s 单件掉率＋金钱合计 ≤%d（D308 压线）' % (sid, SUIT_SINGLE_DROP_MONEY_CAP),
+                      0 < dp + mp <= SUIT_SINGLE_DROP_MONEY_CAP, (dp, mp))
+            if ok_sid and int(sid) in SUIT_SINGLE_DEDUP_SKILLS:
+                rem = set(eff.get('skills', [])) & set(SUIT_SINGLE_DEDUP_SKILLS[int(sid)])
+                check('suits.%s 双计技能已去掉（D308 去重）' % sid, not rem, sorted(rem))
         if 'display_name' in e:
             check('suits.%s display_name 是非空字符串' % sid, isinstance(e['display_name'], str) and e['display_name'].strip() != '', e['display_name'])
+        if ok_sid and int(sid) in SUIT_SINGLE_TITLE_RENAMES:
+            want_dn = SUIT_SINGLE_TITLE_RENAMES[int(sid)]
+            check('suits.%s 标题改名已落 display_name=%s' % (sid, want_dn), e.get('display_name') == want_dn, e.get('display_name'))
         title = e.get('display_name') or e.get('name', '')
         check('suits.%s 玩家看到的标题没有占位字样（xx／单独的新、旧）' % sid,
               isinstance(title, str) and not SUIT_TITLE_PLACEHOLDER.search(title), title)
@@ -5422,8 +5477,9 @@ def suit_single_fixed_rules(t: dict, suits_db: list = None, suit_tpl: dict = Non
             if isinstance(rec, dict):
                 reqs = sorted({int(b.get('requirePieces', 0)) for b in rec.get('bonuses', [])})
                 check('suits.%s 是纯单件套（最高档 ≤1）' % sid, bool(reqs) and reqs[-1] <= 1, reqs)
-                want_eff = _extract_single_suit_effects(rec)
-                check('suits.%s effects 与 EquipSuits 原版总额一致（额不变）' % sid, eff == want_eff, (eff, want_eff))
+                want_eff = _expected_single_suit_effects(iv, e.get('category', ''), rec)
+                msg = 'suits.%s effects 符合 D308 压线与双计去重' if e.get('category') == 'drop_money' else 'suits.%s effects 与 EquipSuits 原版总额一致（额不变）'
+                check(msg % sid, eff == want_eff, (eff, want_eff))
                 rmem = suit_real_members(iv)
                 if rmem is not None:
                     got_ids = sorted(int(m['id']) for m in mems if isinstance(m, dict) and _is_int(m.get('id')))
