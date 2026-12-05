@@ -15,7 +15,7 @@
     "death"
   ],
   "max_turns": 35,
-  "seconds": 134.263,
+  "seconds": 58.204,
   "seeds": [
     1,
     2,
@@ -38,13 +38,13 @@
                   "artifacts": [],
                   "deaths": 4,
                   "enemy_hp0": 668000,
-                  "enemy_hp_left_pct": 0.313,
-                  "falls_total": 13,
+                  "enemy_hp_left_pct": 0.495,
+                  "falls_total": 11,
                   "fixed": 1,
                   "helper": 10,
-                  "hits": 66,
+                  "hits": 54,
                   "hp_audit": {},
-                  "hp_lost": 4914349.0,
+                  "hp_lost": 4088778.0,
                   "instant_loss": false,
                   "line": "death",
                   "lost": true,
@@ -57,14 +57,14 @@
                   "party_hp0": 1595391,
                   "rand": 1,
                   "relem": 8,
-                  "revive_casts": 7,
+                  "revive_casts": 5,
                   "revive_items": 3,
                   "seed": 1,
                   "taken": {
-                    "8": 295746.0
+                    "8": 245634.0
                   },
                   "taken_raw": {
-                    "8": 755404.761904763
+                    "8": 648078.571428571
                   },
                   "team": [
                     93,
@@ -74,7 +74,7 @@
                   ],
                   "team_idx": 0,
                   "timeout": false,
-                  "turns": 22,
+                  "turns": 18,
                   "won": false
                 },
                 {
@@ -170,12 +170,12 @@
               ],
               "summary": {
                 "deaths_mean": 4.0,
-                "falls_mean": 12.0,
+                "falls_mean": 11.33,
                 "instant_losses": 0,
-                "loss_enemy_hp_left_pct": 0.195,
+                "loss_enemy_hp_left_pct": 0.255,
                 "n": 3,
                 "timeouts": 0,
-                "turns_mean": 20.0,
+                "turns_mean": 18.7,
                 "turns_won_mean": -1.0,
                 "win_rate": 0.0,
                 "wins": 0
@@ -208,12 +208,12 @@
           "level": 80,
           "summary": {
             "deaths_mean": 4.0,
-            "falls_mean": 12.0,
+            "falls_mean": 11.33,
             "instant_losses": 0,
-            "loss_enemy_hp_left_pct": 0.195,
+            "loss_enemy_hp_left_pct": 0.255,
             "n": 3,
             "timeouts": 0,
-            "turns_mean": 20.0,
+            "turns_mean": 18.7,
             "turns_won_mean": -1.0,
             "win_rate": 0.0,
             "wins": 0

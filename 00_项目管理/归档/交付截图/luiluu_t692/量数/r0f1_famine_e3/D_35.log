@@ -1,6 +1,7 @@
 Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 
-T536_BENCH|relem=3|rand=0|fixed=1
+T536_BENCH|relem=3|rand=0|fixed=1|helem=1|hcalib100=0
+VP_TEST_MODE|entry=t438_d271_benchmark|real=false|isolated=false
 === T438 TEMPLATE D (D_证道2超2强+助力超强拉满(95%+)) diff=zhengdao artifact=none teams=1 ===
 T536_RATE|D|35|famine|20716124|122|3|0.7000|1.0000
 T536_RATE|D|35|famine|20716124|108|3|0.7000|1.0000
@@ -16,4 +17,4 @@ T536_RATE|D|35|famine|20716126|119|3|0.7000|1.0000
 T536_RATE|D|35|famine|20716126|2|3|0.6000|1.0000
 T438_ROW tpl=D diff=zhengdao art=none floor=35 line=famine lv=80 win=3/3(100.0%) inst=0 turns=1.3 dead=0.00 falls=0.00
 T438_ROW tpl=D diff=zhengdao art=none floor=35 line=TOTAL lv=80 win=3/3(100.0%) inst=0 turns=1.3 dead=0.00 falls=0.00 req=78.4(med=80,70..80) myth=80.0%
-T438_DONE seconds=23.13
+T438_DONE seconds=23.83

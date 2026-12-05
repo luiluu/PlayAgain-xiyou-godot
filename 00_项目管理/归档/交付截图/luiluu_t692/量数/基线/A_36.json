@@ -18,7 +18,7 @@
     "plague"
   ],
   "max_turns": 35,
-  "seconds": 369.377,
+  "seconds": 324.221,
   "seeds": [
     1,
     2,
@@ -190,15 +190,15 @@
                   "aborted": false,
                   "alien": [],
                   "artifacts": [],
-                  "deaths": 1,
+                  "deaths": 0,
                   "enemy_hp0": 798000,
                   "enemy_hp_left_pct": 0.0,
-                  "falls_total": 3,
+                  "falls_total": 2,
                   "fixed": -1,
                   "helper": 10,
                   "hits": 49,
                   "hp_audit": {},
-                  "hp_lost": 3897703.0,
+                  "hp_lost": 3493540.0,
                   "instant_loss": false,
                   "line": "famine",
                   "lost": false,
@@ -227,10 +227,10 @@
                   "revive_items": 0,
                   "seed": 1,
                   "taken": {
-                    "3": 2555721.0
+                    "3": 2554752.0
                   },
                   "taken_raw": {
-                    "3": 2680614.55555556
+                    "3": 2688627.33333333
                   },
                   "team": [
                     93,
@@ -359,8 +359,8 @@
                 }
               ],
               "summary": {
-                "deaths_mean": 0.33,
-                "falls_mean": 3.0,
+                "deaths_mean": 0.0,
+                "falls_mean": 2.67,
                 "instant_losses": 0,
                 "loss_enemy_hp_left_pct": 0.0,
                 "n": 3,
@@ -536,13 +536,13 @@
                   "artifacts": [],
                   "deaths": 4,
                   "enemy_hp0": 890000,
-                  "enemy_hp_left_pct": 0.515,
-                  "falls_total": 10,
+                  "enemy_hp_left_pct": 0.615,
+                  "falls_total": 9,
                   "fixed": -1,
                   "helper": 10,
-                  "hits": 836,
+                  "hits": 666,
                   "hp_audit": {},
-                  "hp_lost": 8969218.0,
+                  "hp_lost": 6981338.0,
                   "instant_loss": false,
                   "line": "war",
                   "lost": true,
@@ -571,12 +571,12 @@
                   "revive_items": 3,
                   "seed": 1,
                   "taken": {
-                    "2": 7601198.0,
-                    "5": 215887.0
+                    "2": 5715911.0,
+                    "5": 113664.0
                   },
                   "taken_raw": {
-                    "2": 8018183.88888887,
-                    "5": 227595.222222222
+                    "2": 6036494.0,
+                    "5": 119975.555555556
                   },
                   "team": [
                     93,
@@ -586,7 +586,7 @@
                   ],
                   "team_idx": 0,
                   "timeout": false,
-                  "turns": 30,
+                  "turns": 24,
                   "won": false
                 },
                 {
@@ -710,12 +710,12 @@
               ],
               "summary": {
                 "deaths_mean": 2.67,
-                "falls_mean": 9.33,
+                "falls_mean": 9.0,
                 "instant_losses": 0,
-                "loss_enemy_hp_left_pct": 0.621,
+                "loss_enemy_hp_left_pct": 0.671,
                 "n": 3,
                 "timeouts": 0,
-                "turns_mean": 30.0,
+                "turns_mean": 28.0,
                 "turns_won_mean": 28.0,
                 "win_rate": 0.333,
                 "wins": 1
@@ -747,13 +747,13 @@
           },
           "level": 81,
           "summary": {
-            "deaths_mean": 2.75,
-            "falls_mean": 7.08,
+            "deaths_mean": 2.67,
+            "falls_mean": 6.92,
             "instant_losses": 0,
-            "loss_enemy_hp_left_pct": 0.839,
+            "loss_enemy_hp_left_pct": 0.851,
             "n": 12,
             "timeouts": 0,
-            "turns_mean": 18.4,
+            "turns_mean": 17.9,
             "turns_won_mean": 15.5,
             "win_rate": 0.333,
             "wins": 4

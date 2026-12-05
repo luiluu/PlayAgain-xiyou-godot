@@ -15,7 +15,7 @@
     "famine"
   ],
   "max_turns": 35,
-  "seconds": 52.86,
+  "seconds": 47.892,
   "seeds": [
     1,
     2,
@@ -36,15 +36,15 @@
                   "aborted": false,
                   "alien": [],
                   "artifacts": [],
-                  "deaths": 1,
+                  "deaths": 0,
                   "enemy_hp0": 798000,
                   "enemy_hp_left_pct": 0.0,
                   "falls_total": 3,
                   "fixed": 1,
                   "helper": 10,
-                  "hits": 54,
+                  "hits": 60,
                   "hp_audit": {},
-                  "hp_lost": 3358129.0,
+                  "hp_lost": 3538523.0,
                   "instant_loss": false,
                   "line": "famine",
                   "lost": false,
@@ -69,14 +69,14 @@
                   "party_hp0": 1559138,
                   "rand": 0,
                   "relem": 3,
-                  "revive_casts": 1,
+                  "revive_casts": 2,
                   "revive_items": 1,
                   "seed": 1,
                   "taken": {
-                    "3": 1926477.0
+                    "3": 2130341.0
                   },
                   "taken_raw": {
-                    "3": 2954030.0
+                    "3": 3271135.0
                   },
                   "team": [
                     93,
@@ -207,7 +207,7 @@
                 }
               ],
               "summary": {
-                "deaths_mean": 0.33,
+                "deaths_mean": 0.0,
                 "falls_mean": 2.67,
                 "instant_losses": 0,
                 "loss_enemy_hp_left_pct": 0.0,
@@ -245,7 +245,7 @@
           },
           "level": 81,
           "summary": {
-            "deaths_mean": 0.33,
+            "deaths_mean": 0.0,
             "falls_mean": 2.67,
             "instant_losses": 0,
             "loss_enemy_hp_left_pct": 0.0,

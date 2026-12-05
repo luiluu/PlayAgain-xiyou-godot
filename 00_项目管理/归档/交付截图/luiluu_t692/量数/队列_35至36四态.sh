@@ -11,7 +11,7 @@ for pair in "death:8" "war:2" "famine:3" "plague:6"; do
     rn="${rest%%:*}"
     fx="${rest##*:}"
     echo "=== START ${tag}_${ln}_e${el} ==="
-    FLOORS="35 36" LNS="$ln" P=4 "$D/run.sh" "${tag}_${ln}_e${el}" --relem="$el" --rand="$rn" --fixed="$fx"
+    FLOORS="35 36" LNS="$ln" P="${P:-3}" "$D/run.sh" "${tag}_${ln}_e${el}" --relem="$el" --rand="$rn" --fixed="$fx"
   done
 done
 echo "ALL_35_36_DONE"

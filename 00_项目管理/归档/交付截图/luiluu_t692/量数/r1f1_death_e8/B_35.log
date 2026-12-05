@@ -1,6 +1,7 @@
 Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 
-T536_BENCH|relem=8|rand=1|fixed=1
+T536_BENCH|relem=8|rand=1|fixed=1|helem=1|hcalib100=0
+VP_TEST_MODE|entry=t438_d271_benchmark|real=false|isolated=false
 === T438 TEMPLATE B (B_九死4强同级毕业装(含常规神话)) diff=jiusi artifact=none teams=1 ===
 T536_RATE|B|35|death|20526124|118|8|0.7000|0.6000
 T536_RATE|B|35|death|20526124|99|8|0.7000|0.6000
@@ -16,4 +17,4 @@ T536_RATE|B|35|death|20526126|102|8|0.6000|0.6000
 T536_RATE|B|35|death|20526126|130|8|0.7000|0.6000
 T438_ROW tpl=B diff=jiusi art=none floor=35 line=death lv=80 win=3/3(100.0%) inst=0 turns=6.0 dead=0.00 falls=2.33
 T438_ROW tpl=B diff=jiusi art=none floor=35 line=TOTAL lv=80 win=3/3(100.0%) inst=0 turns=6.0 dead=0.00 falls=2.33 req=77.9(med=80,70..80) myth=70.0%
-T438_DONE seconds=69.63
+T438_DONE seconds=38.30

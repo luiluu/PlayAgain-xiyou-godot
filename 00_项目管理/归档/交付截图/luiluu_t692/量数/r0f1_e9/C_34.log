@@ -1,6 +1,7 @@
 Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 
-T536_BENCH|relem=9|rand=0|fixed=1
+T536_BENCH|relem=9|rand=0|fixed=1|helem=1|hcalib100=0
+VP_TEST_MODE|entry=t438_d271_benchmark|real=false|isolated=false
 === T438 TEMPLATE C (C_炼狱2超2强同级毕业(养成80%)) diff=lianyu artifact=none teams=3 ===
 T536_RATE|C|34|war|20595124|95|9|0.7000|1.0000
 T536_RATE|C|34|war|20595124|108|9|0.7000|1.0000
@@ -39,4 +40,4 @@ T536_RATE|C|34|war|20595326|122|9|0.7000|1.0000
 T536_RATE|C|34|war|20595326|131|9|0.7000|1.0000
 T536_RATE|C|34|war|20595326|100|9|0.5000|1.0000
 T438_ROW tpl=C diff=lianyu art=none floor=34 line=ALL lv=80 win=1/9(11.1%) inst=0 turns=22.8 dead=0.44 falls=0.78 req=78.5(med=80,70..80) myth=81.7%
-T438_DONE seconds=771.92
+T438_DONE seconds=733.92

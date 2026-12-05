@@ -18,7 +18,7 @@
     "plague"
   ],
   "max_turns": 35,
-  "seconds": 289.438,
+  "seconds": 316.222,
   "seeds": [
     1,
     2,
@@ -145,15 +145,15 @@
                 "536:zhongyan:double"
               ],
               "artifacts": [],
-              "deaths": 3,
+              "deaths": 2,
               "enemy_hp0": 790400,
-              "enemy_hp_left_pct": 1.358,
+              "enemy_hp_left_pct": 1.28,
               "falls_total": 7,
               "fixed": -1,
               "helper": 10,
-              "hits": 330,
+              "hits": 386,
               "hp_audit": {},
-              "hp_lost": 2965326.0,
+              "hp_lost": 3202534.0,
               "instant_loss": false,
               "line": "death",
               "lost": false,
@@ -166,20 +166,20 @@
               "party_hp0": 1473248,
               "rand": -1,
               "relem": 0,
-              "revive_casts": 1,
+              "revive_casts": 2,
               "revive_items": 3,
               "seed": 3,
               "taken": {
-                "0": 138703.0,
-                "15": 4866.0,
-                "2": 2350.0,
-                "9": 6691.0
+                "0": 282036.0,
+                "15": 6441.0,
+                "2": 2138.0,
+                "9": 6326.0
               },
               "taken_raw": {
-                "0": 138703.0,
-                "15": 4866.0,
-                "2": 2425.55555555555,
-                "9": 7067.22222222222
+                "0": 282036.0,
+                "15": 6441.0,
+                "2": 2200.44444444444,
+                "9": 6701.33333333333
               },
               "team": [
                 93,
@@ -218,10 +218,10 @@
           },
           "level": 75,
           "summary": {
-            "deaths_mean": 1.0,
+            "deaths_mean": 0.67,
             "falls_mean": 5.0,
             "instant_losses": 0,
-            "loss_enemy_hp_left_pct": 0.99,
+            "loss_enemy_hp_left_pct": 0.964,
             "n": 3,
             "timeouts": 3,
             "turns_mean": 35.0,

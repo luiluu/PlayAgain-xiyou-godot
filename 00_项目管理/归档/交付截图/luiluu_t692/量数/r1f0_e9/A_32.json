@@ -18,7 +18,7 @@
     "plague"
   ],
   "max_turns": 35,
-  "seconds": 296.04,
+  "seconds": 289.063,
   "seeds": [
     1,
     2,
@@ -145,15 +145,15 @@
                 "536:zhongyan:double"
               ],
               "artifacts": [],
-              "deaths": 3,
+              "deaths": 2,
               "enemy_hp0": 790400,
-              "enemy_hp_left_pct": 1.357,
+              "enemy_hp_left_pct": 1.28,
               "falls_total": 7,
               "fixed": 0,
               "helper": 10,
-              "hits": 298,
+              "hits": 386,
               "hp_audit": {},
-              "hp_lost": 2986215.0,
+              "hp_lost": 3200457.0,
               "instant_loss": false,
               "line": "death",
               "lost": false,
@@ -166,20 +166,20 @@
               "party_hp0": 1473248,
               "rand": 1,
               "relem": 9,
-              "revive_casts": 1,
+              "revive_casts": 2,
               "revive_items": 3,
               "seed": 3,
               "taken": {
-                "0": 159170.0,
-                "15": 4547.0,
-                "2": 1952.0,
-                "9": 3241.0
+                "0": 282036.0,
+                "15": 6441.0,
+                "2": 2138.0,
+                "9": 3793.0
               },
               "taken_raw": {
-                "0": 159170.0,
-                "15": 4547.0,
-                "2": 2040.0,
-                "9": 5713.33333333333
+                "0": 282036.0,
+                "15": 6441.0,
+                "2": 2200.44444444444,
+                "9": 6696.48148148148
               },
               "team": [
                 93,
@@ -218,10 +218,10 @@
           },
           "level": 75,
           "summary": {
-            "deaths_mean": 1.33,
+            "deaths_mean": 1.0,
             "falls_mean": 5.33,
             "instant_losses": 0,
-            "loss_enemy_hp_left_pct": 0.99,
+            "loss_enemy_hp_left_pct": 0.964,
             "n": 3,
             "timeouts": 3,
             "turns_mean": 35.0,
