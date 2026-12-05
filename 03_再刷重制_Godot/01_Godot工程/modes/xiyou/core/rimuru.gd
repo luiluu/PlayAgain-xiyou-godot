@@ -835,7 +835,9 @@ static func on_join(s: XState, notice := Callable()) -> bool:
 		return false
 	if bool(s.flags.get(FLAG_JOINED_127, false)):
 		return true
-	var a: XActor = s.actors.get(ACTOR)
+	if not (s.actors.has(ACTOR) or s.party.has(ACTOR) or s.saved_actors.has(ACTOR)):
+		return false
+	var a: XActor = s.actor(ACTOR)
 	if a == null:
 		return false
 	return _try_equip_127(s, a, notice)
@@ -850,7 +852,7 @@ static func retry_pending_equips(s: XState, notice := Callable()) -> int:
 	var pend127 = s.flags.get(FLAG_PENDING_127)
 	var pend127_on: bool = (pend127 is bool and bool(pend127)) or (pend127 is Dictionary and bool(pend127.get("active", false)))
 	if pend127_on and not bool(s.flags.get(FLAG_JOINED_127, false)):
-		var a: XActor = s.actors.get(ACTOR)
+		var a: XActor = s.actor(ACTOR) if (s.actors.has(ACTOR) or s.party.has(ACTOR) or s.saved_actors.has(ACTOR)) else null
 		if a != null:
 			var slot := _fabao_slot(a)
 			if slot >= 0:

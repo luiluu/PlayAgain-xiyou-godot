@@ -250,14 +250,16 @@ func _test_skills_and_combat() -> void:
 	var tp_before := a.tp
 	logic.act(a, XDB.rec("Skills", 19615), foe)
 	check("cb.19615_tp_once_and_stack", is_equal_approx(a.tp, tp_before + 20.0) and XRimuru.predation_stacks(a) == 2, [a.tp, tp_before, XRimuru.predation_stacks(a)])
-	# 再放 19612 黑炎狱：回 +10 TP 一次、叠层 2→3、目标挂 19604 黑炎灼蚀
+	# 再放 19612 黑炎狱：耗 20 TP、回 +10 TP 一次（净 -10）、叠层 2→3、目标挂 19604 黑炎灼蚀
 	tp_before = a.tp
 	logic.act(a, XDB.rec("Skills", 19612), foe)
-	check("cb.19612_tp_stack_scorch", is_equal_approx(a.tp, tp_before + 10.0) and XRimuru.predation_stacks(a) == 3 and foe.is_state_affected(XRimuru.ST_SCORCH), [a.tp, XRimuru.predation_stacks(a), foe.state_ids])
+	check("cb.19612_tp_stack_scorch", is_equal_approx(a.tp, tp_before - 20.0 + 10.0) and XRimuru.predation_stacks(a) == 3 and foe.is_state_affected(XRimuru.ST_SCORCH), [a.tp, tp_before, XRimuru.predation_stacks(a), foe.state_ids])
 	logic.end_turn()
 
-	# T2：别西卜预热解封，施放前 3 层全计入伤害、整招后乌列尔留 1 层、自身回复 15% 最大生命一次、进 10 回合冷却
+	# T2：别西卜预热解封（大贤者回 15 TP 后共 40 TP，需 50 TP 方可施放），施放前 3 层全计入伤害、整招后乌列尔留 1 层、自身回复 15% 最大生命一次、进 10 回合冷却
 	logic.start_turn()
+	check("cb.t2_beelzebub_tp50_gate", is_equal_approx(a.tp, 40.0) and not logic.can_use(a, XDB.rec("Skills", 19614)), [a.tp])
+	a.tp = 50.0
 	check("cb.t2_beelzebub_ready", logic.can_use(a, XDB.rec("Skills", 19614)))
 	a.hp = floorf(a.mhp * 0.5)
 	var hp_before := a.hp
@@ -447,19 +449,24 @@ func _test_transactions_p23_p24_p25() -> void:
 	var bare_mat := a_w.mat
 	var bare_aplus := a_w.action_plus_set().size()
 	var bare_harm := float(a_w.passive_cache().globalHarmRi)
-	var w93_low: Dictionary = XGear.create("weapon", 93, s_w)
+	s_w.gain_gear("weapon", 93, 1)
+	var w93_low: Dictionary = s_w.gear.pop_back()
 	a_w.equips[0] = w93_low
-	# 挂异化待选，阻断 XEquipment.change 卸装
-	w93_low["codexAlienation"] = {"uid": "alien-t708", "affix": "mirror", "origin": "boss", "config": {}}
-	XAlienation.ledger(s_w).pending = {"uid": "alien-t708", "kind": "weapon", "id": str(w93_low.get("instanceId", "")), "old": "mirror", "next": "mirror"}
+	# 挂异化待选（alien 字段），阻断 XEquipment.change 卸装
+	w93_low["alien"] = {"uid": "alien-t708", "affix": "mirror", "origin": "boss", "config": {}, "plainName": str(w93_low.name), "lastName": str(w93_low.name)}
+	XAlienation.ledger(s_w).pending = {"uid": "alien-t708", "kind": "w", "id": str(w93_low.get("instanceId", "")), "old": "mirror", "next": "mirror"}
 	XRimuru.after_load(s_w)
 	a_w.param_mark_dirty()
 	a_w.refresh_passive()
 	check("p24.low_w93_kept_pending", bool(s_w.flags.get(XRimuru.FLAG_PENDING_93, false)) and is_same(a_w.equips[0], w93_low) and a_w.raw_equip_list().any(func(e): return is_same(e, w93_low)))
 	check("p24.low_w93_zero_gains", is_equal_approx(a_w.mat, bare_mat) and a_w.action_plus_set().size() == bare_aplus and is_equal_approx(float(a_w.passive_cache().globalHarmRi), bare_harm) and a_w.attack_skill_id() != 19615 and not a_w.battle_start_state_tags().any(func(t): return int(t[1]) == XRimuru.ST_ETERNAL_APEX), [a_w.mat, bare_mat, a_w.action_plus_set(), a_w.passive_cache().globalHarmRi, a_w.attack_skill_id()])
-	# 结算异化待选后自动重试卸下回包
-	XAlienation.resolve(s_w, false)
-	check("p24.low_w93_auto_unequip_after_resolve", a_w.equips[0] == null and not bool(s_w.flags.get(XRimuru.FLAG_PENDING_93, false)) and s_w.gear.any(func(e): return is_same(e, w93_low)))
+	# 结算异化待选（背包待选件 resolve → 自动触发 retry_pending_equips）后自动卸下回包
+	s_w.gain_gear("weapon", 1, 1)
+	var bag_alien: Dictionary = s_w.gear.back()
+	bag_alien["alien"] = {"uid": "alien-t708-bag", "affix": "mirror", "origin": "boss", "config": {}, "plainName": str(bag_alien.name), "lastName": str(bag_alien.name)}
+	XAlienation.ledger(s_w).pending = {"uid": "alien-t708-bag", "kind": "w", "id": str(bag_alien.get("instanceId", "")), "old": "mirror", "next": "mirror"}
+	var res_al := XAlienation.resolve(s_w, false)
+	check("p24.low_w93_auto_unequip_after_resolve", bool(res_al.get("ok", false)) and a_w.equips[0] == null and not bool(s_w.flags.get(XRimuru.FLAG_PENDING_93, false)) and s_w.gear.any(func(e): return is_same(e, w93_low)), [res_al, a_w.equips[0], s_w.flags.get(XRimuru.FLAG_PENDING_93)])
 
 	# 4.8 【R2 P2-5】老档多件 127 零删件＋择优序（品质降序＋并列下标升序）＋普通仓 withdraw 取出＋星级仓独有不阻塞＋pre_sync 写盘失败回滚
 	var s_m := _xiyou_state()
@@ -493,13 +500,13 @@ func _test_transactions_p23_p24_p25() -> void:
 	# 普通仓独有合格 127 经 XWarehouse.withdraw 取出穿戴（容量扣减）
 	var s_wh := _xiyou_state()
 	XWarehouse.create(s_wh, "<仓库:99>")
-	var fb_wh: Dictionary = XGear.create("armor", 127, s_wh)
-	s_wh.gear.append(fb_wh)
-	XWarehouse.deposit(s_wh, "armor", fb_wh)
+	s_wh.gain_gear("armor", 127, 1)
+	var fb_wh: Dictionary = s_wh.gear.back()
+	var dep_wh := XWarehouse.deposit(s_wh, "armor", fb_wh)
 	var cap_before := int(s_wh.warehouses["仓库"].currentCapacity)
 	s_wh.party.append(166)
 	XRimuru.on_join(s_wh)
-	check("p25.normal_wh_withdraw_equip", is_same(s_wh.actor(166).equips[rt_slot], fb_wh) and int(s_wh.warehouses["仓库"].currentCapacity) == cap_before - 1 and s_wh.gear.is_empty(), [cap_before, s_wh.warehouses["仓库"].currentCapacity])
+	check("p25.normal_wh_withdraw_equip", dep_wh and cap_before == 1 and is_same(s_wh.actor(166).equips[rt_slot], fb_wh) and int(s_wh.warehouses["仓库"].currentCapacity) == cap_before - 1 and s_wh.gear.is_empty(), [dep_wh, cap_before, s_wh.warehouses["仓库"].currentCapacity])
 
 	# 星级仓库独有 127 不阻塞本档首赠 ＋ 存仓 pre_sync 失败回滚
 	XStarWarehouse._loaded_path = "<unloaded>"

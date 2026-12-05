@@ -735,15 +735,17 @@ static func _tianqi_enforce(s: XState) -> bool:
 static func can_buy(s: XState, rec: Dictionary, price: int) -> bool:
 	if rec.is_empty():
 		return false
-	if not is_gear(rec) and XImportedBalance.horn_id_disabled(int(rec.get("id", 0)), s):
+	var is_armor_rec := (is_gear(rec) and str(rec.get("kind", "")) == "armor") or rec.has("atypeId")
+	var is_gear_rec := is_gear(rec) or is_armor_rec or rec.has("wtypeId")
+	if not is_gear_rec and XImportedBalance.horn_id_disabled(int(rec.get("id", 0)), s):
 		return false
-	if not is_gear(rec) and int(rec.get("id", 0)) == XImportedBalance.RIMURU_HORN and not XImportedBalance.rimuru_horn_on_sale(s):
+	if not is_gear_rec and int(rec.get("id", 0)) == XImportedBalance.RIMURU_HORN and not XImportedBalance.rimuru_horn_on_sale(s):
 		return false
-	if not is_gear(rec) and XRimuru.stone_buy_blocked(s, int(rec.get("id", 0))):
+	if not is_gear_rec and XRimuru.stone_buy_blocked(s, int(rec.get("id", 0))):
 		return false
-	if is_gear(rec) and str(rec.get("kind", "")) == "armor" and int(rec.get("base", rec.get("id", 0))) == XRimuru.ARM_FABAO and XRimuru.fabao_127_delisted(s):
+	if is_armor_rec and int(rec.get("base", rec.get("id", 0))) == XRimuru.ARM_FABAO and XRimuru.fabao_127_delisted(s):
 		return false
-	if not is_gear(rec) and not can_acquire_item(s, rec):
+	if not is_gear_rec and not can_acquire_item(s, rec):
 		return false
 	if stone_locked(s, rec):
 		return false
@@ -754,8 +756,8 @@ static func can_buy(s: XState, rec: Dictionary, price: int) -> bool:
 	for id in r.buy_items:
 		if s.item_count(int(id)) < int(r.buy_items[id]):
 			return false
-	if is_gear(rec):
-		var kind := str(rec.get("kind", "weapon"))
+	if is_gear_rec:
+		var kind := str(rec.get("kind", "armor" if is_armor_rec else "weapon"))
 		if s.gear.filter(func(e): return e.kind == kind).size() >= MAX_ITEMS:
 			return false
 		return price <= s.gold
