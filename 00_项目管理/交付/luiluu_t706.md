@@ -59,3 +59,9 @@
 - `hidden`（54 处，粗数）：函数体一字未改，只在同文件新增 `in_book`／`book_silhouette`；调用方行为不变。
 - `actor_row`、`actor_info`（34／22 处，粗数）：只在 `book_silhouette(id)` 为真时多走一条分支；西游档、已解锁、测试模式下恒假，原路径不变；调用方为图鉴页自身与图鉴专项，相关专项云端全绿。
 - `_draw_actor`／`_draw_right`：`_draw_actor` 未改，`_draw_right` 只在 `silhouette` 标记为真时转去新函数。
+
+## R1 调用方逐处结论
+
+- `_hints`（9 处，粗数）：只在 actor 页、剪影态下多一个分支（去掉「看技能详情」）；其余 kind 与已解锁态原样返回，调用方 `_sync_*` 仍是同一调用。
+- `_sync_actor`（1 处）：只在 `_set_list` 的缓存键多一项剪影态数组，行内容不变；图鉴专项与 `xiyou_ui_skin_card_p`（106/106）通过。
+- `sprite_spec`：新增分支只在天启篇存档＋181／182＋占位模板名时命中，其余原路径；`XActorBook.draw_silhouette` 只由剪影态两处调用。
