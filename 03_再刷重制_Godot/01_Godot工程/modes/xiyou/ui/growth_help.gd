@@ -50,7 +50,7 @@ static func heart_rows(item: Dictionary) -> Array:
 	var lev := XHeartsteel.is_leviathan(item)
 	var capped := XTianqiGear.cap_note("heartsteel_stage", n)  # 天启篇阶数到上限：不再显示升阶进度
 	var rows := ["成长：心钢层数%d；最大生命×%s%s" % [k, number(XHeartsteel.hp_rate(item)), capped],
-		"进度：心钢已达上限，层数照常累积" if capped != "" else "进度：心钢升阶还需%d层" % (XHeartsteel.stage_need(n + 1) - k),
+		"进度：心钢已达上限，层数照常累积" if capped != "" else ("进度：" + XTianqiGear.FLOOR_LOCK_TEXT if XTianqiGear.floor_locked("heartsteel_stage", n) else "进度：心钢升阶还需%d层" % (XHeartsteel.stage_need(n + 1) - k)),
 		damage_text(item),
 		"效果：每回合结束回复%d%%最大生命" % (5 if lev else 3),
 		"战技：巨人吞噬；物理，单体，不可暴击",
@@ -65,8 +65,18 @@ static func heart_rows(item: Dictionary) -> Array:
 static func damage_text(item: Dictionary) -> String:
 	var lev := XHeartsteel.is_leviathan(item)
 	if XTianqiGear.cap_on():
-		return "伤害：%d＋常态最大生命×%s" % [1000 if lev else 700, "8%" if lev else "6%"]
+		return DAMAGE_TEXT_TQ  # 天启篇不直写计算式（T678 R1 P3-1）
 	return "伤害：[%d＋常态最大生命×%s]×%s" % [1000 if lev else 700, "8%" if lev else "6%", number(XHeartsteel.cast_scale_for(item))]
+
+
+## 天启篇巨人吞噬伤害说明（帮助卡与锻造预览共用）
+const DAMAGE_TEXT_TQ := "伤害：随常态最大生命提高"
+
+
+## 狂妄／杰作无我穿透行：天启篇写「物理命中的伤害招式无视目标 N% 物防」（每件只写自身数值），西游档照原版「物防穿透 N%」
+static func pierce_text(item) -> String:
+	var pct := roundi(XHubris.pierce_rate(item) * 100.0)
+	return ("效果：物理命中的伤害招式无视目标%d%%物防" if XTianqiGear.cap_on() else "效果：物防穿透%d%%") % pct
 
 
 ## H.skillHelpView（v0.35 起；Window_BattleSkill／Window_SkillList.updateHelp 包装）：巨人吞噬技能卡换成一份拷贝，
@@ -97,8 +107,8 @@ static func hubris_rows(item: Dictionary) -> Array:
 	var lev := XHubris.is_ataraxia(item)
 	var capped := XTianqiGear.cap_note("hubris_stage", n)  # 天启篇阶数到上限：不再显示升阶进度
 	return ["成长：盛名层数%d；扬名时物理攻击×%s%s" % [k, number(XHubris.rate_for(item, k)), capped],
-		"进度：盛名已达上限，层数照常累积" if capped != "" else "进度：盛名升阶还需%d层" % (XHeartsteel.stage_need(n + 1) - k),
-		"效果：物防穿透%d%%" % roundi(XHubris.pierce_rate(item) * 100.0),
+		"进度：盛名已达上限，层数照常累积" if capped != "" else ("进度：" + XTianqiGear.FLOOR_LOCK_TEXT if XTianqiGear.floor_locked("hubris_stage", n) else "进度：盛名升阶还需%d层" % (XHeartsteel.stage_need(n + 1) - k)),
+		pierce_text(item),
 		"效果：参与击杀获得扬名；首领战中持续造成伤害也可触发",
 		"效果：扬名积累盛名，胜利后保留",
 		"效果：扬名持续%d个完整回合，触发回合不计" % (4 if lev else 3),

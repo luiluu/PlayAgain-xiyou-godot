@@ -448,8 +448,10 @@ static func crown_bonus(b: float) -> float:
 	return minf(b, _cap("crown_bonus_pct")) if cap_on() and _cap("crown_bonus_pct") > 0.0 else b
 
 
-## 说明行后缀：成长到了当前上限（表上限或楼层阶上限）时「（已达上限）」；key 是 artifact_cap 里的键
+## 说明行后缀：成长到了表上限（且楼层已放开到表上限）时「（已达上限）」；key 是 artifact_cap 里的键。
+## 楼层夹阶（实阶高过 floor(最高层÷3)）不算「已达上限」，说明改走 floor_locked 那一行（T678 R1 P3-1）
 const CAP_TEXT := "（已达上限）"
+const FLOOR_LOCK_TEXT := "达到更高楼层可解锁生效阶数，已攒层数会保留"
 static func cap_note(key: String, raw: float) -> String:
 	if not cap_on():
 		return ""
@@ -457,9 +459,19 @@ static func cap_note(key: String, raw: float) -> String:
 	if cap <= 0.0:
 		return ""
 	if key == "heartsteel_stage" or key == "hubris_stage":
-		var eff_cap := mini(int(cap), artifact_floor_stage())
-		return CAP_TEXT if raw >= cap or (raw > 0.0 and raw >= float(eff_cap)) else ""
+		return CAP_TEXT if raw >= cap and artifact_floor_stage() >= int(cap) else ""
 	return CAP_TEXT if raw >= cap else ""
+
+
+## 心钢／盛名的实阶被楼层阶上限 floor(最高层÷3) 压住（压住的那几阶等楼层更高才生效）
+static func floor_locked(key: String, raw: float) -> bool:
+	if not cap_on() or not (key == "heartsteel_stage" or key == "hubris_stage"):
+		return false
+	var cap := _cap(key)
+	if cap <= 0.0:
+		return false
+	var floor_cap := artifact_floor_stage()
+	return floor_cap < int(cap) and raw > float(floor_cap)
 
 
 # ---- D. 装备八项 effective_params（T104：基础数值重构 v0.4 第五节第 1、6 条，第七节第 2 条「装备八项」那一行）----

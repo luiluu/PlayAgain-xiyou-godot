@@ -7,6 +7,8 @@ extends "res://tests/virtual_player/t438_d271_benchmark.gd"
 ##   d271（默认）：跑 T438 D271 基准队（--cap-on=0|1 控制 XTianqiGear.ARTIFACT_CAP，可配合 --artifact=none|cap|crown_cap|hh_cap）
 ##   slot：同阵容只换神器栏（栏位 17）这一格逐件对照：无神器／成长神器（0 层与满阶）／4 骑士遗物／5 七印神器；
 ##         分别验伤害线（物理输出位）、有效生命（坦克位）、零层无阶加成断言、狂妄／无我实打扬名权重（3 种子逐种子输出）。
+##         扬名权重（R1 P2-2）：HitLogic 逐下记本人打到敌人的实扣（含同一行动触发的接续伤害），扬名那几下按同技能同目标的
+##         有／无扬名比值换回当次无扬名基准；穿透只按实打物理命中占比折算（估算）；逐种子对空栏比回合与实打总伤是否相同。
 
 var bench_mode := "d271"
 var cap_on_flag := 1
@@ -15,6 +17,23 @@ var slot_line := "war"
 var slot_tpl := "C"
 var key_filter: Array = []
 var side_filter := ""
+
+
+## R1 P2-2：逐下记账。被观察角色每打到敌人一下（execute_hp_damage，含同一行动触发的追击、反击、事件接续伤害）都记一笔：
+## 实扣、这一下的技能、当时扬名快照、是否物理命中（狂妄穿透只认这类）。扬名下的那一下事后（行动外）用同一技能打同一目标
+## 各算一次有扬名／无扬名（不浮动、不暴击），按比值把实扣换回「当次无扬名基准」。
+class HitLogic extends "res://tests/virtual_player/vp_battle_logic.gd":
+	var watch_id := -1
+	var hits: Array = []
+
+	func execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool, item := {}) -> float:
+		var was := XHubris.active_bonus(u) > 0.0 if (u is XActor and int(u.actor_id) == watch_id) else false
+		var snap = (XHubris._buff.get(u.actor_id) as Dictionary).duplicate() if was else null
+		var out := super.execute_hp_damage(u, t, value, drain, item)
+		if u is XActor and int(u.actor_id) == watch_id and t is XEnemy and out > 0.0:
+			hits.append({"u": u, "t": t, "item": item, "out": out, "buffed": was, "snap": snap,
+				"phys": not item.is_empty() and XHubris._physical(item), "ratio": -1.0})
+		return out
 
 
 func _ready() -> void:
@@ -184,7 +203,8 @@ func _fight_with_hubris_stats(s: XState, f: int, ln: String, sd: int, watch_acto
 	var troop_id := _prepare_troop(s, f, ln)
 	if troop_id <= 0:
 		return {"seed": sd, "won": false, "lost": true, "timeout": false, "aborted": true, "turns": 0}
-	var logic := VPLogic.new()
+	var logic := HitLogic.new()
+	logic.watch_id = watch_actor_id
 	logic.setup(troop_id, s, XBattleRandom.create(str(s.random_master)))
 	logic.auto = true
 	var run_events := f <= 34
@@ -206,8 +226,6 @@ func _fight_with_hubris_stats(s: XState, f: int, ln: String, sd: int, watch_acto
 	var pre_hub := XHubris.gear(watch_a)
 	var pre_eff_stage := XHeartsteel.eff_stage(pre_art) if not pre_art.is_empty() else (XTianqiGear.hubris_stage(XHeartsteel.stage_of(XHubris.growth(pre_hub))) if not pre_hub.is_empty() else 0)
 
-	var buffed_dmg := 0.0
-	var unbuffed_dmg := 0.0
 	var buffed_acts := 0
 	var unbuffed_acts := 0
 	var buffed_turns := 0
@@ -228,6 +246,7 @@ func _fight_with_hubris_stats(s: XState, f: int, ln: String, sd: int, watch_acto
 			if run_events:
 				_drain(logic, logic.troop_events(u if turn_first else null))
 				turn_first = false
+				_flush_hits(logic)
 				if logic.is_over():
 					break
 			if u == null:
@@ -237,22 +256,13 @@ func _fight_with_hubris_stats(s: XState, f: int, ln: String, sd: int, watch_acto
 			var was_buffed := is_watch and XHubris.active_bonus(u) > 0.0
 			if was_buffed:
 				turn_had_buff = true
-			var ehp_before := 0.0
-			if is_watch:
-				for en in logic.enemies:
-					ehp_before += maxf(0.0, float(en.hp))
 			var cmd := [null, null] if run_events and logic.take_cleared(u) else logic.decide(u)
 			logic.act(u, cmd[0], cmd[1])
+			_flush_hits(logic)
 			if is_watch:
-				var ehp_after := 0.0
-				for en in logic.enemies:
-					ehp_after += maxf(0.0, float(en.hp))
-				var dealt := maxf(0.0, ehp_before - ehp_after)
 				if was_buffed:
-					buffed_dmg += dealt
 					buffed_acts += 1
 				else:
-					unbuffed_dmg += dealt
 					unbuffed_acts += 1
 			if logic.is_over():
 				break
@@ -262,6 +272,7 @@ func _fight_with_hubris_stats(s: XState, f: int, ln: String, sd: int, watch_acto
 			logic.end_turn()
 			if run_events:
 				_drain(logic, logic.troop_events(null, true))
+			_flush_hits(logic)
 		done += 1
 		if logic.is_over():
 			break
@@ -278,6 +289,8 @@ func _fight_with_hubris_stats(s: XState, f: int, ln: String, sd: int, watch_acto
 		if e.is_alive():
 			enemy_hp_left += maxf(0.0, float(e.hp))
 	var fame_pending := XHubris.pending(XHubris.gear(watch_a)) if watch_a != null and not XHubris.gear(watch_a).is_empty() else 0
+	_flush_hits(logic)
+	var hs := _sum_hits(logic.hits)
 	logic.end_battle(0 if won else 2)
 	return {
 		"fame_pending": fame_pending,
@@ -295,13 +308,64 @@ func _fight_with_hubris_stats(s: XState, f: int, ln: String, sd: int, watch_acto
 		"pre_mhp": roundi(pre_mhp),
 		"pre_atk": roundi(pre_atk),
 		"pre_eff_stage": pre_eff_stage,
-		"buffed_dmg": roundi(buffed_dmg),
-		"unbuffed_dmg": roundi(unbuffed_dmg),
+		"watch_dmg": roundi(hs.actual),
+		"buffed_dmg": roundi(hs.buffed_actual),
+		"buffed_base": roundi(hs.buffed_base),
+		"unbuffed_dmg": roundi(hs.unbuffed),
+		"phys_dmg": roundi(hs.phys),
+		"hits": int(hs.n),
+		"buffed_hits": int(hs.buffed_n),
+		"phys_hits": int(hs.phys_n),
+		"enemy_dealt": roundi(enemy_hp0 - enemy_hp_left),
 		"buffed_acts": buffed_acts,
 		"unbuffed_acts": unbuffed_acts,
 		"buffed_turns": buffed_turns,
 		"total_turns": total_turns,
 	}
+
+
+## 行动外补算扬名那几下的「当次无扬名基准」比值：同一技能打同一目标，按记下的扬名快照各算一次（不浮动、不暴击）
+static func _flush_hits(logic) -> void:
+	for h in logic.hits:
+		if float(h.ratio) >= 0.0:
+			continue
+		h.ratio = 1.0
+		if not bool(h.buffed) or (h.item as Dictionary).is_empty() or h.u.is_dead():
+			continue
+		var u: XActor = h.u
+		var aid := int(u.actor_id)
+		var had := XHubris._buff.has(aid)
+		var cur = XHubris._buff.get(aid)
+		XHubris._buff[aid] = (h.snap as Dictionary).duplicate()
+		u.param_mark_dirty()
+		var opt := {"tianqi_logic": logic, "critical": false, "variance": false}
+		var v_buf := float(XDamage.calculate(h.item, u, h.t, opt).value)
+		XHubris._buff.erase(aid)
+		u.param_mark_dirty()
+		var v_no := float(XDamage.calculate(h.item, u, h.t, opt).value)
+		if had:
+			XHubris._buff[aid] = cur
+		u.param_mark_dirty()
+		if v_buf > 0.0 and v_no > 0.0:
+			h.ratio = v_buf / v_no
+
+
+static func _sum_hits(hits: Array) -> Dictionary:
+	var o := {"actual": 0.0, "buffed_actual": 0.0, "buffed_base": 0.0, "unbuffed": 0.0, "phys": 0.0, "n": 0, "buffed_n": 0, "phys_n": 0}
+	for h in hits:
+		var v := float(h.out)
+		o.actual += v
+		o.n += 1
+		if bool(h.phys):
+			o.phys += v
+			o.phys_n += 1
+		if bool(h.buffed):
+			o.buffed_actual += v
+			o.buffed_base += v / maxf(1.0, float(h.ratio)) if float(h.ratio) > 1.0 else v
+			o.buffed_n += 1
+		else:
+			o.unbuffed += v
+	return o
 
 
 static func _median_turns(cases: Array) -> float:
@@ -468,23 +532,43 @@ func _run_slot_suite() -> void:
 		var wins := valid.filter(func(c): return bool(c.won)).size()
 		var med_t := _median_turns(cases)
 		var b_dmg := 0.0
+		var b_base := 0.0
 		var u_dmg := 0.0
+		var p_dmg := 0.0
+		var all_dmg := 0.0
 		var b_turns := 0
 		var t_turns := 0
 		for c in valid:
 			b_dmg += float(c.buffed_dmg)
+			b_base += float(c.buffed_base)
 			u_dmg += float(c.unbuffed_dmg)
+			p_dmg += float(c.phys_dmg)
+			all_dmg += float(c.watch_dmg)
 			b_turns += int(c.buffed_turns)
 			t_turns += int(c.total_turns)
 		var unbuf_gain := float(static_info.dmg_unbuf) / base_dps_dmg - 1.0
 		var buf_gain := float(static_info.dmg_buf) / base_dps_dmg - 1.0
-		var boost_ratio := float(static_info.dmg_buf) / maxf(1.0, float(static_info.dmg_unbuf))
-		var base_b_dmg := b_dmg / maxf(1.0, boost_ratio)
-		var weight_base := base_b_dmg / maxf(1.0, base_b_dmg + u_dmg) if (base_b_dmg + u_dmg) > 0.0 else 0.0
+		# R1 P2-2：权重按实打逐下算（扬名那几下换回当次无扬名基准），不再拿探测招的倍率估
+		var base_total := b_base + u_dmg
+		var weight_base := b_base / base_total if base_total > 0.0 else 0.0
 		var weight_raw := b_dmg / maxf(1.0, b_dmg + u_dmg) if (b_dmg + u_dmg) > 0.0 else 0.0
+		var fame_gain := (b_dmg + u_dmg) / base_total - 1.0 if base_total > 0.0 else 0.0
+		var phys_share := p_dmg / all_dmg if all_dmg > 0.0 else 0.0
 		var turn_ratio := float(b_turns) / maxf(1.0, float(t_turns))
-		var full_battle_gain := weight_base * buf_gain + (1.0 - weight_base) * unbuf_gain
+		# 穿透那份只在物理命中那几下吃到：探测得的穿透增幅 × 实打物理命中占比（估算，标明）
+		var pierce_est := unbuf_gain * phys_share if XHubris.is_gear(_make_slot_item(str(key))) else 0.0
+		var full_battle_gain := (1.0 + fame_gain) * (1.0 + pierce_est) - 1.0
+		# 同种子对空栏：回合数、本人实打总伤是否一模一样
+		var same_as_none := []
+		if dps_rows.has("none") and key != "none":
+			var nc: Array = dps_rows["none"].cases
+			for i in mini(nc.size(), cases.size()):
+				same_as_none.append(int(cases[i].turns) == int(nc[i].turns) and int(cases[i].watch_dmg) == int(nc[i].watch_dmg) and int(cases[i].enemy_dealt) == int(nc[i].enemy_dealt))
 		dps_rows[key] = {
+			"fame_gain_pct": snappedf(fame_gain * 100.0, 0.1),
+			"phys_share_pct": snappedf(phys_share * 100.0, 0.1),
+			"pierce_est_pct": snappedf(pierce_est * 100.0, 0.1),
+			"same_as_none": same_as_none,
 			"static": static_info,
 			"unbuf_gain_pct": snappedf(unbuf_gain * 100.0, 0.1),
 			"buf_gain_pct": snappedf(buf_gain * 100.0, 0.1),
@@ -498,13 +582,14 @@ func _run_slot_suite() -> void:
 			"median_turns": med_t,
 			"cases": cases,
 		}
-		print("T678_DPS key=%s atk=%d/%d dmg=%d/%d(unbuf=%+.1f%%,buf=%+.1f%%) w_base=%.1f%%(turn=%.1f%%) w_gain=%+.1f%% win=%d/%d med_t=%.1f" % [
+		print("T678_DPS key=%s atk=%d/%d probe=%d/%d(unbuf=%+.1f%%,buf=%+.1f%%) w_base=%.1f%%(turn=%.1f%%) fame=%+.1f%% phys=%.1f%% pierce_est=%+.1f%% w_gain=%+.1f%% same_as_none=%s win=%d/%d med_t=%.1f" % [
 			key, int(static_info.atk_unbuf), int(static_info.atk_buf), int(static_info.dmg_unbuf), int(static_info.dmg_buf),
-			unbuf_gain * 100.0, buf_gain * 100.0, weight_base * 100.0, turn_ratio * 100.0, full_battle_gain * 100.0,
-			wins, valid.size(), med_t])
+			unbuf_gain * 100.0, buf_gain * 100.0, weight_base * 100.0, turn_ratio * 100.0, fame_gain * 100.0, phys_share * 100.0,
+			pierce_est * 100.0, full_battle_gain * 100.0, str(same_as_none), wins, valid.size(), med_t])
 		for c in cases:
-			print("T678_CASE side=%s key=%s seed=%d won=%s lost=%s aborted=%s turns=%d b_dmg=%d u_dmg=%d b_turns=%d fame_gain=%d" % [
-				"dps", key, int(c.seed), str(c.won), str(c.lost), str(c.aborted), int(c.turns), int(c.buffed_dmg), int(c.unbuffed_dmg), int(c.buffed_turns), int(c.get("fame_pending", 0))])
+			print("T678_CASE side=%s key=%s seed=%d won=%s lost=%s aborted=%s turns=%d dmg=%d enemy_dealt=%d hits=%d b_hits=%d phys_hits=%d b_dmg=%d b_base=%d u_dmg=%d b_turns=%d fame_gain=%d" % [
+				"dps", key, int(c.seed), str(c.won), str(c.lost), str(c.aborted), int(c.turns), int(c.watch_dmg), int(c.enemy_dealt), int(c.hits), int(c.buffed_hits), int(c.phys_hits),
+				int(c.buffed_dmg), int(c.buffed_base), int(c.unbuffed_dmg), int(c.buffed_turns), int(c.get("fame_pending", 0))])
 
 	var tank_rows := {}
 	var base_mhp := 1.0
@@ -558,8 +643,8 @@ func _run_slot_suite() -> void:
 			key, int(static_info.mhp), mhp_gain, float(static_info.ehp_hits_p), ehp_p_gain,
 			float(static_info.ehp_hits_m), ehp_m_gain, wins, valid.size(), med_t])
 		for c in cases:
-			print("T678_CASE side=%s key=%s seed=%d won=%s lost=%s aborted=%s turns=%d b_dmg=%d u_dmg=%d b_turns=%d fame_gain=%d" % [
-				"tank", key, int(c.seed), str(c.won), str(c.lost), str(c.aborted), int(c.turns), int(c.buffed_dmg), int(c.unbuffed_dmg), int(c.buffed_turns), int(c.get("fame_pending", 0))])
+			print("T678_CASE side=%s key=%s seed=%d won=%s lost=%s aborted=%s turns=%d dmg=%d enemy_dealt=%d" % [
+				"tank", key, int(c.seed), str(c.won), str(c.lost), str(c.aborted), int(c.turns), int(c.watch_dmg), int(c.enemy_dealt)])
 
 	# 零层无阶加成断言汇总（--keys／--side 只跑一部分时不出）
 	var zero_checks := {}

@@ -255,7 +255,7 @@ func _artifact() -> void:
 		and str(hrows[2]).contains("10%"), hrows.slice(0, 3))
 	var flev: Array = XGrowthForge.detail_lines(XGrowthForge.LEVIATHAN_RECIPE, heart)
 	var fatx: Array = XGrowthForge.detail_lines(XGrowthForge.ATARAXIA_RECIPE, hub)
-	_check("forge_preview_capped", flev.has("最大生命×1.6") and fatx.has("扬名时物理攻击×1.3") and fatx.has("物理防御穿透由10%提高至15%"), [flev, fatx])
+	_check("forge_preview_capped", flev.has("最大生命×1.6") and fatx.has("扬名时物理攻击×1.3") and fatx.has("物理命中的伤害招式无视目标15%物防"), [flev, fatx])
 	# 边界：30 层下心钢 9 阶未达上限、10 阶恰好达上限；狂妄 9 阶未达上限、10 阶恰好达上限；低层受 floor(最高层÷3) 限制
 	var below := XGear.template("armor", XHeartsteel.ARMOR).duplicate(true)
 	below[XHeartsteel.STACKS] = XHeartsteel.stage_need(9)

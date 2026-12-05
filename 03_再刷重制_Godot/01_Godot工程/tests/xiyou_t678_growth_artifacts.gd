@@ -465,28 +465,49 @@ func _test_5_help_and_forge() -> void:
 
 	_check("t5_help_and_forge_text_sync",
 		not hrows.any(func(x): return str(x).contains("额外最大生命"))
-		and hrows.any(func(x): return str(x) == "伤害：700＋常态最大生命×6%")
-		and hub_rows.any(func(x): return str(x) == "效果：物防穿透10%")
-		and atx_rows.any(func(x): return str(x) == "效果：物防穿透15%")
+		and hrows.any(func(x): return str(x) == "伤害：随常态最大生命提高")
+		and hub_rows.any(func(x): return str(x) == "效果：物理命中的伤害招式无视目标10%物防")
+		and atx_rows.any(func(x): return str(x) == "效果：物理命中的伤害招式无视目标15%物防")
 		and atx_rows.any(func(x): return str(x).contains("4个完整回合"))
 		and not f_lev.any(func(x): return str(x).contains("基础生命额外"))
 		and f_lev.has("最大生命×1.6")
 		and not f_atx.any(func(x): return str(x).contains("基础物理攻击额外"))
-		and f_atx.has("物理防御穿透由10%提高至15%")
+		and f_atx.has("物理命中的伤害招式无视目标15%物防") and not f_atx.any(func(x): return str(x).contains("10%"))
 		and f_atx.has("扬名时物理攻击×1.3"),
 		{"h": hrows, "hub": hub_rows, "f_lev": f_lev, "f_atx": f_atx})
 
-	# 低层 1F 零层心钢不显示「已达上限」，1 阶被楼层截断才显示
+	# 低层 1F：零层心钢照常显示升阶进度；1 阶被楼层截断不写「已达上限」，改写「达到更高楼层可解锁生效阶数，已攒层数会保留」（R1 P3-1）
 	s.set_variable(20, 1)
 	var h0 := XGear.template("armor", XHeartsteel.ARMOR).duplicate(true)
 	var h1 := XGear.template("armor", XHeartsteel.ARMOR).duplicate(true)
 	h1[XHeartsteel.STACKS] = XHeartsteel.stage_need(1)
+	var hb1 := XGear.template("armor", XHubris.ARMOR).duplicate(true)
+	hb1[XHubris.FAME] = XHeartsteel.stage_need(1)
+	var r0 := XGrowthHelp.heart_rows(h0)
+	var r1 := XGrowthHelp.heart_rows(h1)
+	var rb1 := XGrowthHelp.hubris_rows(hb1)
 	_check("t5_low_floor_cap_note_zero_vs_clipped",
 		XTianqiGear.cap_note("heartsteel_stage", 0) == ""
-		and XTianqiGear.cap_note("heartsteel_stage", 1) == XTianqiGear.CAP_TEXT
-		and not str(XGrowthHelp.heart_rows(h0)[0]).contains(XTianqiGear.CAP_TEXT)
-		and str(XGrowthHelp.heart_rows(h1)[0]).contains(XTianqiGear.CAP_TEXT),
-		[XGrowthHelp.heart_rows(h0)[0], XGrowthHelp.heart_rows(h1)[0]])
+		and XTianqiGear.cap_note("heartsteel_stage", 1) == ""
+		and not XTianqiGear.floor_locked("heartsteel_stage", 0)
+		and XTianqiGear.floor_locked("heartsteel_stage", 1)
+		and not str(r0[0]).contains(XTianqiGear.CAP_TEXT) and str(r0[1]).contains("升阶还需")
+		and not str(r1[0]).contains(XTianqiGear.CAP_TEXT) and str(r1[1]) == "进度：达到更高楼层可解锁生效阶数，已攒层数会保留"
+		and not str(rb1[0]).contains(XTianqiGear.CAP_TEXT) and str(rb1[1]) == "进度：达到更高楼层可解锁生效阶数，已攒层数会保留"
+		and not (r1 + rb1).any(func(x): return str(x).contains("已达上限")),
+		[r0.slice(0, 2), r1.slice(0, 2), rb1.slice(0, 2)])
+	# 表上限 10 阶且楼层放开（30 层）才写「已达上限」；15 层只放开 5 阶时 15 阶也是楼层夹阶
+	s.set_variable(20, 15)
+	var h15 := XGear.template("armor", XHeartsteel.ARMOR).duplicate(true)
+	h15[XHeartsteel.STACKS] = XHeartsteel.stage_need(15)
+	var r15_low := XGrowthHelp.heart_rows(h15)
+	s.set_variable(20, 30)
+	var r15_top := XGrowthHelp.heart_rows(h15)
+	_check("t5_floor_lock_vs_table_cap",
+		not str(r15_low[0]).contains(XTianqiGear.CAP_TEXT) and str(r15_low[1]).contains("达到更高楼层")
+		and str(r15_top[0]).contains(XTianqiGear.CAP_TEXT) and str(r15_top[1]).contains("已达上限")
+		and not XTianqiGear.floor_locked("heartsteel_stage", 15),
+		[r15_low.slice(0, 2), r15_top.slice(0, 2)])
 
 
 func _test_6_rollback_and_xiyou_untouched() -> void:
