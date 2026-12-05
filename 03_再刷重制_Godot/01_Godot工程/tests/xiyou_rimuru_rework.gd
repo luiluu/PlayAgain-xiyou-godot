@@ -608,9 +608,13 @@ func _bench_seeds_5_10(aid: int, art_id: int, wpn_id: int, lv: int, art_lv: int,
 		if stone_pts > 0:
 			s.flags[XRimuru.FLAG_STONE_PTS] = stone_pts
 		XState.current = s
+		# 小o R1 P2-3：量数夹具显式给四阶资格（--bench-only 跳过前置用例时也成立），否则四阶门控把利姆露挡在队外
+		_reset_seen(["rift1", "rift2", "rift3", "rift4"])
+		XRift.clear_cache()
 		s.add_actor(aid)
 		for i in 5:
 			s.set_battle_slot(i, aid if i == 0 else 0)
+		check("bench.fixture_in_party_%d_s%d" % [aid, int(sd)], s.party.has(aid) and s.actor(aid) != null and s.battle_slots.size() > 0 and int(s.battle_slots[0]) == aid, [s.party, s.battle_slots])
 		var a: XActor = s.actor(aid)
 		a.change_level(lv)
 		for slot_i in a.equips.size():
@@ -692,6 +696,7 @@ func _bench_seeds_5_10(aid: int, art_id: int, wpn_id: int, lv: int, art_lv: int,
 			logic.end_turn()
 			if t == 4:
 				dmg5 = total_dmg
+		check("bench.fixture_nonzero_%d_%d_s%d" % [aid, troop_id, int(sd)], total_dmg > 0.0 or troop_id == 469, [total_dmg])  # 469 鸿蒙狂刀 0 伤是已知例外
 		out5.append(dmg5 / 1.0e12)
 		out10.append(total_dmg / 1.0e12)
 		logic.end_battle(0)
@@ -739,6 +744,7 @@ func _report_policies(tag: String, lv: int, art_lv: int, mastery: int, stone_pts
 			"r10_med": _median(rm.r10) / maxf(1e-12, _median(kd.r10)),
 		}
 		print("RIMURU_BENCH ", JSON.stringify({"tag": tag, "policy": pol, "lv": lv, "art_lv": art_lv, "mastery": mastery, "stones": stone_pts,
+			"kd5_exact": (kd.r5 as Array), "rm5_exact": (rm.r5 as Array), "kd10_exact": (kd.r10 as Array), "rm10_exact": (rm.r10 as Array),
 			"kd10": (kd.r10 as Array).map(func(x): return snappedf(x, 0.0001)), "rm10": (rm.r10 as Array).map(func(x): return snappedf(x, 0.0001)),
 			"r5_mean": snappedf(v.r5_mean, 0.0001), "r10_mean": snappedf(v.r10_mean, 0.0001), "r5_med": snappedf(v.r5_med, 0.0001), "r10_med": snappedf(v.r10_med, 0.0001)}))
 		for k in top:

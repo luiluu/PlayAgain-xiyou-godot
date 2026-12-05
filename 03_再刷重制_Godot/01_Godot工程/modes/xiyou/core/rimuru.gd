@@ -1456,7 +1456,7 @@ static func _build_out_skill(id: int) -> Dictionary:
 				"<quality:8>", "<ici:8>", "<Cooldown: 2>",
 				_aps("目标：敌方全体 ｜ 消耗：500MP、35TP ｜ 冷却：2回合"),
 				_aps("\\c[1]效果：把日光折成光束，造成5段神圣属性魔法伤害，无视目标%d%%魔防" % MEGIDDO_MDF_PIERCE_PCT),
-				_aps("\\c[1]效果：施放前持有的「捕食」每层使本次伤害+%d%%；施放后清空「捕食」，已习得「誓约之王·乌列尔」时保留1层" % STACK_BONUS_PCT[SK_MEGIDDO]),
+				_aps("\\c[1]效果：施放前持有的「捕食」每层使本次伤害+%d%%；施放后清空「捕食」；已习得「誓约之王·乌列尔」且原有「捕食」时，保留1层" % STACK_BONUS_PCT[SK_MEGIDDO]),
 			])
 			lines.append_array(sq.lines)
 		SK_BEELZEBUB:
@@ -1477,7 +1477,7 @@ static func _build_out_skill(id: int) -> Dictionary:
 				"<quality:9>", "<ici:9>", "<Warmup: 2>", "<Cooldown: 10>",
 				_aps("目标：敌方单体 ｜ 消耗：800MP、50TP ｜ 准备时间：1回合 ｜ 冷却：10回合"),
 				_aps("\\c[1]效果：张开黑色漩涡吞噬目标，造成6段黑暗属性魔法伤害，无视目标%d%%魔防，施放后回复自身15%%最大生命" % BEELZEBUB_MDF_PIERCE_PCT),
-				_aps("\\c[1]效果：施放前持有的「捕食」每层使本次伤害+%d%%；施放后清空「捕食」，已习得「誓约之王·乌列尔」时保留1层" % STACK_BONUS_PCT[SK_BEELZEBUB]),
+				_aps("\\c[1]效果：施放前持有的「捕食」每层使本次伤害+%d%%；施放后清空「捕食」；已习得「誓约之王·乌列尔」且原有「捕食」时，保留1层" % STACK_BONUS_PCT[SK_BEELZEBUB]),
 			])
 			lines.append_array(sq.lines)
 		SK_BLACK_FLAME:
