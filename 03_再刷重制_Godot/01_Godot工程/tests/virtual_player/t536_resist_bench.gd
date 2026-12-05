@@ -12,6 +12,8 @@ extends "res://tests/virtual_player/t438_d271_benchmark.gd"
 var relem := 0
 var rand_on := -1
 var fixed_on := -1
+var horsemen_elem := 1
+var horsemen_calib_100 := 0
 var _cur_tpl := ""
 
 
@@ -86,7 +88,20 @@ func _ready() -> void:
 			rand_on = int(a.substr(7))
 		elif a.begins_with("--fixed="):
 			fixed_on = int(a.substr(8))
-	print("T536_BENCH|relem=%d|rand=%d|fixed=%d" % [relem, rand_on, fixed_on])
+		elif a.begins_with("--horsemen-elem="):
+			horsemen_elem = int(a.substr(16))
+		elif a.begins_with("--horsemen-calib-100="):
+			horsemen_calib_100 = int(a.substr(21))
+	if horsemen_elem == 0:
+		XTianqiHorsemen.SKILL_ELEMENTS = false
+	if horsemen_calib_100 == 1:
+		var ec = XTianqiHorsemen.data().get("elem_calib_pct", {})
+		if ec is Dictionary:
+			for mk in ec.keys():
+				if ec[mk] is Dictionary:
+					for lk in (ec[mk] as Dictionary).keys():
+						(ec[mk] as Dictionary)[lk] = 100
+	print("T536_BENCH|relem=%d|rand=%d|fixed=%d|helem=%d|hcalib100=%d" % [relem, rand_on, fixed_on, horsemen_elem, horsemen_calib_100])
 	super._ready()
 
 
