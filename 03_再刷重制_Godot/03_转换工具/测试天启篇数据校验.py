@@ -2012,7 +2012,7 @@ class RunewordsCheckTest(unittest.TestCase):
 
 
 class SuitSingleFixedCheckTest(unittest.TestCase):
-    """T672（2E）：suit_single_fixed.json 49 套有成员纯单件套＋42 套空单件套拆归固词校验。"""
+    """T672（2E）＋T717（D308）：suit_single_fixed.json 49 套有成员纯单件套＋42 套空单件套拆归固词、33 套压线与 4 套双计去重校验。"""
 
     def setUp(self):
         self.t = chk._load_opt('suit_single_fixed.json')
@@ -2023,12 +2023,34 @@ class SuitSingleFixedCheckTest(unittest.TestCase):
         self.assertEqual(chk.suit_single_fixed_rules(self.t, self.db, self.tpl), [])
         self.assertEqual(len(self.t['suits']), 49)
         self.assertEqual(len(self.t['empty_single_ids']), 42)
+        dm = [e for e in self.t['suits'].values() if e['category'] == 'drop_money']
+        self.assertEqual(len(dm), 33)
 
-    def test_rejects_effect_drift(self):
+    def test_rejects_drop_money_over_cap(self):
         t = copy.deepcopy(self.t)
-        t['suits']['47']['effects']['drop_plus'] = 10
+        t['suits']['47']['effects']['drop_plus'] = 30
         bad = chk.suit_single_fixed_rules(t, self.db, self.tpl)
-        self.assertTrue(any('suits.47' in x and '额不变' in x for x in bad), bad)
+        self.assertTrue(any('suits.47' in x and '压线' in x for x in bad), bad)
+
+    def test_rejects_both_not_5_5(self):
+        t = copy.deepcopy(self.t)
+        t['suits']['7']['effects']['drop_plus'] = 6
+        t['suits']['7']['effects']['money_plus'] = 4
+        bad = chk.suit_single_fixed_rules(t, self.db, self.tpl)
+        self.assertTrue(any('suits.7' in x and 'D308' in x for x in bad), bad)
+
+    def test_rejects_duplicate_skill_residual(self):
+        for sid, sk in (('3', [277]), ('215', [277, 281]), ('216', [351]), ('219', [4818])):
+            t = copy.deepcopy(self.t)
+            t['suits'][sid]['effects']['skills'] = sk
+            bad = chk.suit_single_fixed_rules(t, self.db, self.tpl)
+            self.assertTrue(any('suits.%s' % sid in x and '双计' in x for x in bad), (sid, bad))
+
+    def test_rejects_combat_effect_drift(self):
+        t = copy.deepcopy(self.t)
+        t['suits']['8']['effects']['states'] = [39]
+        bad = chk.suit_single_fixed_rules(t, self.db, self.tpl)
+        self.assertTrue(any('suits.8' in x and '额不变' in x for x in bad), bad)
 
     def test_rejects_non_equip_bucket(self):
         t = copy.deepcopy(self.t)
@@ -2036,15 +2058,15 @@ class SuitSingleFixedCheckTest(unittest.TestCase):
         bad = chk.suit_single_fixed_rules(t, self.db, self.tpl)
         self.assertTrue(any('ledger_bucket' in x for x in bad), bad)
 
-    def test_rejects_placeholder_title(self):
-        for sid, title in (('135', None), ('32', None), ('8', '缝合小刀 旧')):
+    def test_rejects_placeholder_or_missing_rename(self):
+        for sid, title in (('135', None), ('32', None), ('80', None), ('192', None), ('193', None), ('213', None), ('221', None), ('8', '缝合小刀 旧')):
             t = copy.deepcopy(self.t)
             if title is None:
                 t['suits'][sid].pop('display_name')
             else:
                 t['suits'][sid]['name'] = title
             bad = chk.suit_single_fixed_rules(t, self.db, self.tpl)
-            self.assertTrue(any('suits.%s' % sid in x and '占位' in x for x in bad), (sid, bad))
+            self.assertTrue(any('suits.%s' % sid in x for x in bad), (sid, bad))
         self.assertIsNone(chk.SUIT_TITLE_PLACEHOLDER.search('新手护符'))
 
     def test_rejects_missing_single_suit(self):

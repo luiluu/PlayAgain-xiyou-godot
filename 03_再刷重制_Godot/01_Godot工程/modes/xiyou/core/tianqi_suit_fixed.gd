@@ -1,18 +1,19 @@
 class_name XTianqiSuitFixed
 extends RefCounted
 ## 【小A·T672·未经审查】天启篇原版单件套装拆归固定词条／装备固有特效（养成线二期 2E）：
-## - 依据：养成方案 v0.3 第三节第 3 条（单件 49 套实为装备自带特效、从套装拆出）；
-##   预算稿 v0.16 附表一 2E＋D290（拆出来的效果归固定词条额度，拆前拆后额度归属不变）；
-##   T522 后续卡草稿第二节 2E（拆归固词额不变）；Kyo 12-03 事项 73；T672 协调确认选项 A（掉率／金钱原数不动）。
+## - 依据：养成方案 v0.3 第三节第 3 条（单件 49 套实为装备自带特效、从套装拆出）与第三节共规第 4 条（掉率、金钱进同一池，单件不超过 +10%）；
+##   预算稿 v0.16 附表一 2E＋D290（拆出来的效果归固定词条额度）；
+##   T522 后续卡草稿第二节 2E；Kyo 12-03 事项 73（T672 dev.1031）；
+##   Kyo 12-05 事项 73 定 D308（T717：33 套单件掉率＋金钱合计压到 ≤10%、两样都有各 5%，#3/#215/#216/#219 去掉双计技能 277/281/351/4818；小o 文字审 5 套改名＋#172 空标题省略）。
 ## - 机制：天启篇开启 ENABLED 时，所有纯单件套（XTianqiSuits.single_piece，全库 49 套有成员＋42 套 0 成员空套）
 ##   从 XEquipSuits.active 中剥离，不再作为「套装」生效；其固有特效改由本模块按 suit_single_fixed.json（表外空套兜底读 EquipSuits）
-##   提供给角色（states／statesResist／skills／param／xparam／sparam／bResult），在 XTianqiLedger 中统一归进 equip（固定词条）桶，
-##   且拆前拆后逐套总额精确相等。混合套（含 1 件档与 ≥2 件档：101 哥布林脚趾、143 xx套装）仍留 XEquipSuits。
+##   提供给角色（states／statesResist／skills／param／xparam／sparam／bResult），在 XTianqiLedger 中统一归进 equip（固定词条）桶；
+##   combat／empty 套总额不变，drop_money 33 套按 D308 压线且表内直出不落档。混合套（含 1 件档与 ≥2 件档：101 哥布林脚趾、143 xx套装）仍留 XEquipSuits。
 ## - 与 2A（XTianqiSuits.ENABLED）及 2B/2C（XTianqiSuits.TEMPLATE）完全解耦，不碰 suit_template.json。
 ## - 只对天启篇存档生效（XTianqi.active）；西游档、ENABLED=false 恒透传回原样。
 ## 入口：XEquipSuits._active_now（strip_single）、XEquipSuits.reward（merge_value）、
 ##       XActor（merge_ids／merge_value／param_rate）、XTianqiLedger（bucket_of／nine_off／param_cap／actor_element_rate）、
-##       XTianqiDrop.sources_of（active）、XTianqiMoney.income_bonus（merge_value）、XGearInfo.details（is_fixed_suit／fixed_header）。
+##       XTianqiDrop.sources_of（active）、XTianqiMoney.income_bonus（merge_value）、XGearInfo.details（is_fixed_suit／fixed_header／fixed_bonuses）。
 
 ## 回退开关（O-709，T672）：false＝天启篇单件套退回 XEquipSuits 套装系统（回到 2E 之前）
 static var ENABLED := true
@@ -77,6 +78,28 @@ static func display_name(suit_id: int, fallback: String) -> String:
 	return dn if dn != "" else fallback
 
 
+## 旧详情页（XGearInfo.details）展示用：返回该拆出单件套在天启篇生效的固有特效列表；
+## 无固有数值／状态／防状态／技能（如 #172 黄金律法鞋子掉落）返回 []，调用方据此省略空标题（T717）。
+static func fixed_bonuses(suit_id: int) -> Array:
+	if not on() or not is_single_suit(suit_id):
+		return []
+	var b := _build_bonus(suit_id)
+	return [b] if _bonus_has_effect(b) else []
+
+
+static func _bonus_has_effect(b: Dictionary) -> bool:
+	if not (b.get("states", []) as Array).is_empty() or not (b.get("statesResist", []) as Array).is_empty() or not (b.get("skills", []) as Array).is_empty():
+		return true
+	for group in ["param", "xparam", "sparam", "bResult"]:
+		for v in b.get(group + "Plus", []):
+			if not is_zero_approx(float(v)):
+				return true
+		for v in b.get(group + "Rate", []):
+			if not is_equal_approx(float(v), 1.0):
+				return true
+	return false
+
+
 ## XEquipSuits._active_now 入口：把所有纯单件套从 XEquipSuits 活跃字典剥离（西游档／开关关原样返回 pieces）
 static func strip_single(a, pieces: Dictionary) -> Dictionary:
 	if not on(a):
@@ -108,7 +131,7 @@ static func _build_bonus(sid: int) -> Dictionary:
 		"sparamRate": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
 		"bResultPlus": [0.0, 0.0, 0.0],
 		"bResultRate": [1.0, 1.0, 1.0],
-		"tqSuitFixed": {"suit": sid, "bucket": "equip", "name": str(entry.get("display_name", entry.get("name", "")))},
+		"tqSuitFixed": {"suit": sid, "bucket": "equip", "name": str(entry.get("display_name", entry.get("name", ""))), "in_table": not entry.is_empty()},
 	}
 	if not entry.is_empty():
 		var eff: Dictionary = entry.get("effects", {})

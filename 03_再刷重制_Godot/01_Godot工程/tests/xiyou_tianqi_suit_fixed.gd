@@ -1,13 +1,16 @@
 extends Node
-## 【小A·T672】天启篇原版单件套装拆归固定词条／装备固有特效专项（养成线二期 2E）：
+## 【小A·T672／T717】天启篇原版单件套装拆归固定词条／装备固有特效专项（养成线二期 2E＋D308 压线去重）：
 ## 一、数据表 suit_single_fixed.json 全量核对：49 套有成员纯单件套＋42 套空单件套，与 suit_template 零重叠，混合套 101／143 不入表。
-## 二、全库 49 套有成员纯单件套逐套对照（ENABLED=false 拆前 vs ENABLED=true 拆后）：
-##     技能列表、状态列表、八项能力、十项 xparam、十项 sparam、掉率总额、金钱总额、reward 全部精确相等，且拆后脱离 XEquipSuits 归 XTianqiSuitFixed。
+## 二、全库 49 套有成员纯单件套逐套核对：
+##     - 15 套 combat＋1 套 empty（16 套）：拆前（ENABLED=false）vs 拆后（ENABLED=true）全部精确相等；
+##     - 33 套 drop_money：按 D308 压线至单件 drop_plus+money_plus≤10（两样都有各 5，单掉率 #3=7 其余=10，单金钱 #13=10），表内直出不落档；
+##     - 4 套双计（#3/#215/#216/#219）：去掉技能 277/281/351/4818，XTianqiDrop.sources_of 与 XTianqiMoney.income_bonus 不再重复算。
 ## 三、总账归属（XTianqiLedger）：单件套状态（#8 缝合 38、#194 魔星 630、#113 人马必胜 648、#67 黑暗 5、#135 重伤 699/鱼咒 700 等）
-##     与单件套技能（#3 幸运7 277 等）从 suit/actor 拆归 equip（固定词条桶）；#8 缝合实打伤害与终伤 +5% 拆前拆后完全一致；
+##     与单件套技能（#24 饮魔 586 等）从 suit/actor 拆归 equip（固定词条桶）；#8 缝合实打伤害与终伤 +5% 拆前拆后完全一致；
 ##     nine_off_skill／nine_off_suit_skill 继续管束；自定义 paramRate 归 equip 10% 顶。
 ## 四、同套多件去重（#106 狄佳恩 2665＋4100）、混合单＋多件装备（A3985 黄金律法之鞋 suits=[183,172]）、
-##     与 2A 名额／2B 模板解耦、混合套 101／143 保留在 XEquipSuits、XGearInfo 展示、回退开关 ENABLED=false、西游档零改动。
+##     与 2A 名额／2B 模板解耦、混合套 101／143 保留在 XEquipSuits、XGearInfo 展示（含 T717 五套改名＋#172 空标题省略＋压线数值一致）、
+##     回退开关 ENABLED=false、西游档零改动。
 
 var results: Array = []
 
@@ -130,33 +133,57 @@ func _run() -> void:
 	var a: XActor = s.actor(_ids()[0])
 	var enemy: XEnemy = lg.enemies[0]
 
-	# 二、全库 49 套有成员纯单件套逐套核拆前（ENABLED=false）vs 拆后（ENABLED=true）总额精确相等
+	# 二、全库 49 套有成员纯单件套逐套核对：
+	#   - combat（15 套）＋empty（1 套）：拆前（ENABLED=false）vs 拆后（ENABLED=true）精确相等
+	#   - drop_money（33 套）：按 D308 压线 ≤10%（两样都有各 5），表内直出不落档
+	_equip_records(a, [])
+	var bare_drop := XTianqiDrop.party_bonus(s, [a])
+	var bare_money := XTianqiMoney.income_bonus([a], s)
 	var sids := []
 	for k in suits_map:
 		sids.append(int(k))
 	sids.sort()
-	var mismatch := []
+	var combat_mismatch := []
+	var cap_mismatch := []
 	var strip_fail := []
 	var open_cnt := 0
 	var closed_cnt := 0
+	var dm_cnt := 0
+	var ce_cnt := 0
 	for sid in sids:
 		var entry: Dictionary = suits_map[str(sid)]
+		var cat := str(entry.get("category", ""))
 		if bool(entry.get("open", false)):
 			open_cnt += 1
 		else:
 			closed_cnt += 1
 		var m0: Dictionary = entry.members[0]
 		var rec := _db_gear(str(m0.kind), int(m0.id))
-		# 拆前：ENABLED=false
-		XTianqiSuitFixed.ENABLED = false
-		_equip_records(a, [rec])
-		var before := _snapshot(a, s)
-		# 拆后：ENABLED=true
-		XTianqiSuitFixed.ENABLED = true
-		_equip_records(a, [rec])
-		var after := _snapshot(a, s)
-		if before != after:
-			mismatch.append({"suit": sid, "before": before, "after": after})
+		if cat == "drop_money":
+			dm_cnt += 1
+			XTianqiSuitFixed.ENABLED = true
+			_equip_records(a, [rec])
+			var eff: Dictionary = entry.get("effects", {})
+			var want_d := float(eff.get("drop_plus", 0))
+			var want_m := float(eff.get("money_plus", 0))
+			var got_d := snappedf(XTianqiDrop.party_bonus(s, [a]) - bare_drop, 0.0001)
+			var got_m := snappedf(XTianqiMoney.income_bonus([a], s) - bare_money, 0.0001)
+			var rw_d := snappedf(XEquipSuits.reward([a], 1.0, 2) - 1.0, 0.0001)
+			var rw_m := snappedf(XEquipSuits.reward([a], 100.0, 1) - 100.0, 0.0001)
+			if not is_equal_approx(got_d, want_d) or not is_equal_approx(got_m, want_m) or got_d + got_m > 10.0001 or not is_equal_approx(rw_d, want_d / 100.0) or not is_equal_approx(rw_m, want_m):
+				cap_mismatch.append({"suit": sid, "want": [want_d, want_m], "got": [got_d, got_m], "rw": [rw_d, rw_m]})
+		else:
+			ce_cnt += 1
+			# 拆前：ENABLED=false
+			XTianqiSuitFixed.ENABLED = false
+			_equip_records(a, [rec])
+			var before := _snapshot(a, s)
+			# 拆后：ENABLED=true
+			XTianqiSuitFixed.ENABLED = true
+			_equip_records(a, [rec])
+			var after := _snapshot(a, s)
+			if before != after:
+				combat_mismatch.append({"suit": sid, "before": before, "after": after})
 		# 剥离验证：不在 XEquipSuits.active，而在 XTianqiSuitFixed.active_suits
 		var defs: Array = XDB.table("EquipSuits")
 		var orig_bs: Array = defs[sid].bonuses
@@ -164,9 +191,46 @@ func _run() -> void:
 		var in_fixed := XTianqiSuitFixed.active_suits(a).has(sid)
 		if in_suit or not in_fixed:
 			strip_fail.append({"suit": sid, "in_suit": in_suit, "in_fixed": in_fixed})
-	_check("all_49_open_closed_split", open_cnt == 40 and closed_cnt == 9, [open_cnt, closed_cnt])
-	_check("all_49_before_eq_after", mismatch.is_empty(), mismatch.slice(0, 3))
+	_check("all_49_open_closed_split", open_cnt == 40 and closed_cnt == 9 and dm_cnt == 33 and ce_cnt == 16, [open_cnt, closed_cnt, dm_cnt, ce_cnt])
+	_check("combat_empty_16_before_eq_after", combat_mismatch.is_empty(), combat_mismatch.slice(0, 3))
+	_check("drop_money_33_capped_le10", cap_mismatch.is_empty(), cap_mismatch.slice(0, 5))
 	_check("all_49_stripped_to_fixed", strip_fail.is_empty(), strip_fail.slice(0, 3))
+
+	# 二b、T717（D308）验收 2：#3/#215/#216/#219 四套双计去重，XTianqiDrop.sources_of 与 XTianqiMoney.income_bonus 不再重复算
+	var dedup_specs := [
+		{"sid": 3, "aid": 240, "sks": [277], "want_d": 7.0, "want_m": 0.0},
+		{"sid": 215, "aid": 4369, "sks": [277, 281], "want_d": 10.0, "want_m": 0.0},
+		{"sid": 216, "aid": 4374, "sks": [351], "want_d": 5.0, "want_m": 5.0},
+		{"sid": 219, "aid": 2988, "sks": [4818], "want_d": 10.0, "want_m": 0.0},
+		{"sid": 219, "aid": 4382, "sks": [4818], "want_d": 10.0, "want_m": 0.0},
+	]
+	_equip_records(a, [])
+	var bare_src_n := XTianqiDrop.sources_of(a).size()
+	var dedup_bad := []
+	for sp in dedup_specs:
+		var rec_d := _db_gear("armor", int(sp.aid))
+		# 开关开（D308 现态）：去掉双计技能，drop 来源只增 1 条「固有特效」，money 不叠技能 passiveGRUP
+		XTianqiSuitFixed.ENABLED = true
+		_equip_records(a, [rec_d])
+		var nsk := a.native_skill_ids()
+		var has_dup_sk := (sp.sks as Array).any(func(skid): return nsk.has(int(skid)))
+		var srcs := XTianqiDrop.sources_of(a)
+		var fixed_srcs := srcs.filter(func(x): return str(x.name) == XTianqiSuitFixed.LABEL_DROP_SRC)
+		var suit_srcs := srcs.filter(func(x): return str(x.name) == "套装")
+		var d_inc := snappedf(XTianqiDrop.party_bonus(s, [a]) - bare_drop, 0.0001)
+		var m_inc := snappedf(XTianqiMoney.income_bonus([a], s) - bare_money, 0.0001)
+		# 开关关（回退态）：原版双计仍在（证明是 T717 去掉了双计）
+		XTianqiSuitFixed.ENABLED = false
+		_equip_records(a, [rec_d])
+		var off_has_sk := (sp.sks as Array).all(func(skid): return a.native_skill_ids().has(int(skid)))
+		var off_src_inc := XTianqiDrop.sources_of(a).size() - bare_src_n
+		XTianqiSuitFixed.ENABLED = true
+		if has_dup_sk or srcs.size() != bare_src_n + 1 or fixed_srcs.size() != 1 or not suit_srcs.is_empty() \
+				or not is_equal_approx(float(fixed_srcs[0].value), float(sp.want_d)) \
+				or not is_equal_approx(d_inc, float(sp.want_d)) or not is_equal_approx(m_inc, float(sp.want_m)) \
+				or not off_has_sk or off_src_inc < 2:
+			dedup_bad.append({"sp": sp, "has_dup_sk": has_dup_sk, "srcs": srcs, "d_inc": d_inc, "m_inc": m_inc, "off_has_sk": off_has_sk, "off_src_inc": off_src_inc})
+	_check("dedup_4_suits_no_double_count", dedup_bad.is_empty(), dedup_bad)
 
 	# 表外 0 成员单件套（42 套之一，如 43 赌徒 +20% 掉率）兜底拆出且总额相等
 	var empty_sid := int(empty_ids[0])
@@ -211,16 +275,18 @@ func _run() -> void:
 			st_bucket_bad.append([pair, bb, ba])
 	_check("combat_states_bucket_equip", st_bucket_bad.is_empty(), st_bucket_bad)
 
-	# 3c. 技能单件套（#3 幸运7 Skill 277）：归 equip 桶；掉率来源名改为「固有特效」且总值不变；
+	# 3c. 技能单件套（#24 饮魔 Skill 586）：归 equip 桶；#3 幸运7 掉率来源名改为「固有特效」且压线直出 +7%（不落档、无重复技能）；
 	# 未进 skill_rework 的单件套技能继续受 nine_off_skill／nine_off_suit_skill 管束
-	var luck7 := _db_gear("armor", 240)
-	var sk277 := XDB.rec("Skills", 277)
+	var yinmo := _db_gear("armor", 632)
+	var sk586 := XDB.rec("Skills", 586)
 	XTianqiSuitFixed.ENABLED = true
+	_equip_records(a, [yinmo])
+	_check("yinmo24_skill_bucket_equip", XTianqiLedger.bucket_of(sk586, a) == "equip", XTianqiLedger.bucket_of(sk586, a))
+	var luck7 := _db_gear("armor", 240)
 	_equip_records(a, [luck7])
 	var luck_srcs := XTianqiDrop.sources_of(a)
-	var has_fixed_drop := luck_srcs.any(func(x): return str(x.name) == XTianqiSuitFixed.LABEL_DROP_SRC and is_equal_approx(float(x.value), 5.0))
+	var has_fixed_drop := luck_srcs.any(func(x): return str(x.name) == XTianqiSuitFixed.LABEL_DROP_SRC and is_equal_approx(float(x.value), 7.0))
 	var has_suit_drop := luck_srcs.any(func(x): return str(x.name) == "套装")
-	_check("luck7_skill_bucket_equip", XTianqiLedger.bucket_of(sk277, a) == "equip", XTianqiLedger.bucket_of(sk277, a))
 	_check("luck7_drop_source_label_fixed", has_fixed_drop and not has_suit_drop, luck_srcs)
 	var raw_sk := {"id": 999988, "stypeId": 4, "name": "测试单件技能"}
 	var sk_tbl := tbl.duplicate(true)
@@ -293,38 +359,65 @@ func _run() -> void:
 		labels_on.any(func(t): return str(t) == "固有特效：缝合小刀") and not labels_on.any(func(t): return str(t).contains("已装备")),
 		labels_on)
 	_check("gear_info_off_original", labels_off.any(func(t): return str(t).contains("已装备")), labels_off)
-	# 返修 R1（P3-1）：黄金腰包、凯旋之歌标题改实名；49 套标题逐套扫，不再有 xx、单独的新／旧这类占位
+	# 返修 R1（P3-1）＋T717 验收 4：48 套有效果套标题逐套扫无占位，5 套改名生效，#172 无固有数值省略空标题，压线与去双计后详情与表值一致
+	var lines_of := func(kind: String, gid: int) -> Array:
+		var hb := VBoxContainer.new()
+		add_child(hb)
+		XGearInfo.details(hb, _db_gear(kind, gid), a)
+		var ls := []
+		for ch in hb.get_children():
+			if ch is Label:
+				ls.append((ch as Label).text)
+		hb.free()
+		return ls
+	var head_of := func(kind: String, gid: int) -> Array:
+		return (lines_of.call(kind, gid) as Array).filter(func(t): return str(t).begins_with(XTianqiSuitFixed.LABEL_HEADER))
 	var title_bad := []
 	var placeholder := RegEx.create_from_string("[xX]{2}|(^|\\s)[新旧](\\s|$)")
 	for k in suits_map:
 		var m0t: Dictionary = suits_map[k].members[0]
-		var gbox := VBoxContainer.new()
-		add_child(gbox)
-		XGearInfo.details(gbox, _db_gear(str(m0t.kind), int(m0t.id)), a)
-		var heads := []
-		for ch in gbox.get_children():
-			if ch is Label and (ch as Label).text.begins_with(XTianqiSuitFixed.LABEL_HEADER):
-				heads.append((ch as Label).text)
-		gbox.free()
+		var heads: Array = head_of.call(str(m0t.kind), int(m0t.id))
+		if int(k) == 172:
+			if not heads.is_empty():
+				title_bad.append([k, "expected_omitted", heads])
+			continue
 		var want := XTianqiSuitFixed.LABEL_HEADER + str(suits_map[k].get("display_name", suits_map[k].name))
 		if not heads.has(want) or heads.any(func(t): return placeholder.search(str(t).trim_prefix(XTianqiSuitFixed.LABEL_HEADER)) != null):
 			title_bad.append([k, heads])
-	var head_of := func(kind: String, gid: int) -> Array:
-		var hb := VBoxContainer.new()
-		add_child(hb)
-		XGearInfo.details(hb, _db_gear(kind, gid), a)
-		var hs := []
-		for ch in hb.get_children():
-			if ch is Label and (ch as Label).text.begins_with(XTianqiSuitFixed.LABEL_HEADER):
-				hs.append((ch as Label).text)
-		hb.free()
-		return hs
 	var belt_heads: Array = head_of.call("armor", 2543)
 	var song_m: Dictionary = suits_map["32"].members[0]
 	var song_heads: Array = head_of.call(str(song_m.kind), int(song_m.id))
 	_check("gear_info_titles_no_placeholder",
 		title_bad.is_empty() and belt_heads == ["固有特效：重伤与鱼咒"] and song_heads == ["固有特效：凯旋"],
 		[title_bad.slice(0, 5), belt_heads, song_heads])
+	# T717 验收 4：5 套改名（含 #80 四件共用「寻珍」）＋ #172 空标题省略＋压线去重数值展示一致
+	var rename_checks := [
+		["armor", 1842, "固有特效：寻珍"],
+		["armor", 1843, "固有特效：寻珍"],
+		["armor", 2661, "固有特效：寻珍"],
+		["armor", 2985, "固有特效：寻珍"],
+		["weapon", 1657, "固有特效：先声"],
+		["weapon", 1686, "固有特效：先声"],
+		["weapon", 1662, "固有特效：蓄势"],
+		["armor", 4127, "固有特效：蓄势"],
+		["weapon", 1909, "固有特效：至臻收割"],
+		["weapon", 1572, "固有特效：执念"],
+	]
+	var rename_bad := []
+	for rc in rename_checks:
+		var hs: Array = head_of.call(str(rc[0]), int(rc[1]))
+		if hs != [str(rc[2])]:
+			rename_bad.append([rc, hs])
+	var shoe_lines: Array = lines_of.call("armor", 3985)
+	var shoe_ok := not shoe_lines.any(func(t): return str(t).begins_with(XTianqiSuitFixed.LABEL_HEADER) or str(t).contains("黄金律法鞋子掉落") or str(t) == "无额外加成") \
+		and shoe_lines.any(func(t): return str(t).contains("黄金律法"))
+	var dm168_lines: Array = lines_of.call("weapon", 1610)
+	var luck3_lines: Array = lines_of.call("armor", 240)
+	var pir216_lines: Array = lines_of.call("armor", 4374)
+	var detail_val_ok := dm168_lines.any(func(t): return str(t).contains("队伍精魂 +5%") and str(t).contains("队伍掉率 +5%")) \
+		and luck3_lines.any(func(t): return str(t) == "队伍掉率 +7%") and not luck3_lines.any(func(t): return str(t).contains("获得 ")) \
+		and pir216_lines.any(func(t): return str(t).contains("队伍精魂 +5%") and str(t).contains("队伍掉率 +5%")) and not pir216_lines.any(func(t): return str(t).contains("获得 "))
+	_check("gear_info_renames_and_hide_empty172", rename_bad.is_empty() and shoe_ok and detail_val_ok, [rename_bad, shoe_lines, dm168_lines, luck3_lines, pir216_lines])
 
 	# 4f. 返修 R1（P2-1）：混穿单件套＋多件套时，拆出的状态按拆前位置插回，同优先级先后不变。
 	# 吕布穿缝合小刀＋红魔重盔／重甲／重靴，刷新状态表后友方目标确认阶段输入 1～149 拆前拆后逐个相等（修前伤害 2：40 对 30），
@@ -368,13 +461,13 @@ func _run() -> void:
 	XTianqiSuitFixed.ENABLED = true
 	_check("mixed_wear_confirm_order_equal", mix_bad.is_empty(), mix_bad)
 
-	# 五、西游档零改动（XTianqi.active == false）
+	# 五、西游档零改动（XTianqi.active == false）：全 49 套逐套核对快照相等＋原版详情标题不动
 	var lg_xy := _logic(false)
 	var s_xy := lg_xy.state
 	var b_xy: XActor = s_xy.actor(_ids()[0])
 	_check("xiyou_inactive", not XTianqi.active(s_xy) and not XTianqiSuitFixed.on(b_xy))
 	var xy_bad := []
-	for sid in [3, 7, 8, 47, 106, 168, 194, 215, 216, 219]:
+	for sid in sids:
 		var m0: Dictionary = suits_map[str(sid)].members[0]
 		var rec := _db_gear(str(m0.kind), int(m0.id))
 		XTianqiSuitFixed.ENABLED = false
@@ -387,7 +480,21 @@ func _run() -> void:
 		var x1_act := XEquipSuits.active(b_xy).size()
 		if x0 != x1 or x0_act != x1_act or x1_act == 0 or not XTianqiSuitFixed.active(b_xy).is_empty():
 			xy_bad.append([sid, x0_act, x1_act])
-	_check("xiyou_zero_change", xy_bad.is_empty(), xy_bad)
+	# 西游档详情页照旧显示原名「斜角之冠」与「黄金律法鞋子掉落」，不做改名或省略
+	var xy_lines_of := func(kind: String, gid: int) -> Array:
+		var hb := VBoxContainer.new()
+		add_child(hb)
+		XGearInfo.details(hb, _db_gear(kind, gid), b_xy)
+		var ls := []
+		for ch in hb.get_children():
+			if ch is Label:
+				ls.append((ch as Label).text)
+		hb.free()
+		return ls
+	var xy_80: Array = xy_lines_of.call("armor", 1842)
+	var xy_172: Array = xy_lines_of.call("armor", 3985)
+	var xy_ui_ok := xy_80.any(func(t): return str(t).contains("斜角之冠")) and xy_172.any(func(t): return str(t).contains("黄金律法鞋子掉落"))
+	_check("xiyou_zero_change", xy_bad.is_empty() and xy_ui_ok, [xy_bad.slice(0, 5), xy_80, xy_172])
 
 	var passed := results.filter(func(r): return r.passed).size()
 	for r in results:
