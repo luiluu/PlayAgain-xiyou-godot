@@ -257,6 +257,8 @@ static func rec(name: String, id: int) -> Dictionary:
 		out = XXufeng.rec(name, id, out)  # 西游档徐凤年重做副本（仅西游档分派，不动共享原表、不串天启篇，T440）
 	if XXiyouNerf.xiyou_save_on() and XXiyouNerf.touches(name, id):
 		out = XXiyouNerf.rec(name, id, out)  # 西游档离群削弱副本：琴里／非天（仅西游档分派，天启篇零改动，T465）
+	if XQilinxing.xiyou_save_on() and XQilinxing.touches(name, id):
+		out = XQilinxing.rec(name, id, out)  # 西游档 142 天海麒麟星移植漏项与坏点修复副本（仅西游档分派，天启篇零改动，T702）
 	if XTianqiElements.touches(name, id):
 		out = XTianqiElements.rec(name, id, out)  # 天启篇元素重做：技能转属、被动转属、自然书改名
 	if XTianqiSecrets.touches_rec(name, id):
@@ -280,6 +282,8 @@ static func _rec_xiyou(name: String, id: int, t: Array) -> Dictionary:
 		out = XXufeng.rec(name, id, out)
 	if XXiyouNerf.touches(name, id) and XXiyouNerf.xiyou_save_on():
 		out = XXiyouNerf.rec(name, id, out)
+	if XQilinxing.touches(name, id) and XQilinxing.xiyou_save_on():
+		out = XQilinxing.rec(name, id, out)
 	return out
 
 

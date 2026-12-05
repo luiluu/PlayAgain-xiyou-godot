@@ -1,0 +1,774 @@
+class_name XQilinxing
+extends RefCounted
+## 西游档 142 天海麒麟星移植漏项与原版坏点修复（T702，依据 T698 盘点、T698_cc核与 Kyo 12-05 事项 131 定案）。
+## 仅在已载入西游档（XState.current != null 且非天启篇）时经 XDB.rec／_rec_xiyou 返回副本，
+## 不修改 XDB.table 共享原表，天启篇（XTianqi.active）与无存档静态表校验零改动。
+## 同时完整移植原版 installTransplantGapBackfillRuntime.js（A2，仅西游档读档补发小爱莉与 12 角色补齐）。
+## 回退：ENABLED = false、GAP_BACKFILL = false、XSmartAI.FIX_IMPORTED_AI_BALANCE = false 并 clear_cache() 还原原版；
+## 原版参照测试由 XCanglong.original_data() 一并关闭。
+
+static var ENABLED := true
+static var GAP_BACKFILL := true
+
+const ACTOR := 142
+const SKILL_REN := 10098
+const SKILL_DI := 10099
+const SKILL_TIAN := 10100
+const SKILL_DARK_JUSTICE := 10102
+const SKILL_TASHUI := 10104
+const SKILL_CHAOS_CIRCLE := 10105
+const SKILL_TIANZHU := 10107
+const SKILL_SANSHI := 10108
+const SKILL_RUFENG := 10111
+const SKILL_SHENNONG_9 := 10588
+const SKILL_SHENNONG_10 := 10589
+const SKILL_WANXIANG := 10590
+const SKILL_SHENNONG_11 := 10591
+const SKILL_SHENGJIAN := 10592
+const SKILL_YUTIAN_AURA := 4892
+const ADVANCE_AURAS := {10616: 7429, 10617: 7430, 10618: 7431, 10619: 7432}
+
+const STATE_YUTIAN := 2291
+const STATE_BORUO := 2498
+const STATE_SANJIAO_REN := 2733
+const STATE_RENWEN := 2734
+const STATE_SANJIAO_DI := 2735
+const STATE_DIWEN := 2736
+const STATE_SANJIAO_TIAN := 2737
+
+const WPN_HOLY_AMP := {73: 150, 74: 200, 75: 250}
+const ARMOR_BORUO := 49
+const ARMOR_SHARE_MAP := {133: [7435, 10616], 7989: [7435, 10616], 134: [7434, 4892]}
+const ARMOR_BAD_SUIT := [133, 134, 135, 7989]
+const TRACKED_ARMORS := [49, 133, 134, 135, 7989]
+const BAD_SUIT_ID := 201
+const DEAD_SHARE_SKILLS := [7400, 7403, 7429, 7430, 7431, 7432, 7434, 7435]
+
+const CE_ABYSS_ARMOR := 1438
+const CE_SHENNONG := 2500
+const CE_DEMON_VALUE := 9039
+
+# ---- A2：原版 installTransplantGapBackfillRuntime.js（64 行）常量 ----
+const BACKFILL_FLAG := "_transplantGapBackfill"
+const BACKFILL_REVISION := 1
+const GIFT_ACTORS := [150, 151, 153, 154, 155, 156, 158, 159, 162, 163, 164, 165]
+const GIFT_SKILLS := [1240, 1241, 1242, 1244]
+const BACKFILL_GEAR := [[151, "weapon", 4000], [154, "weapon", 83], [159, "armor", 128]]
+const ELI_ARMORS := [135, 134]
+const QINLI_ACTOR := 159
+const CAT_FLURRY := 10439
+const QINLI_FLURRY := 10621
+
+static var _rec_cache := {}  # "Table:id" -> [base_ref, patched_copy]
+
+
+static func xiyou_save_on() -> bool:
+	return ENABLED and XState.current != null and not XTianqi.active(XState.current)
+
+
+static func original_data() -> void:
+	ENABLED = false
+	GAP_BACKFILL = false
+	XSmartAI.FIX_IMPORTED_AI_BALANCE = false
+	clear_cache()
+
+
+static func clear_cache() -> void:
+	_rec_cache.clear()
+	XActor.read_touch()
+
+
+static func touches(table_name: String, id: int) -> bool:
+	match table_name:
+		"Skills":
+			return id in [SKILL_REN, SKILL_DI, SKILL_TIAN, SKILL_DARK_JUSTICE, SKILL_CHAOS_CIRCLE,
+				SKILL_TIANZHU, SKILL_SHENNONG_10, SKILL_YUTIAN_AURA] or ADVANCE_AURAS.has(id)
+		"States":
+			return id in [STATE_YUTIAN, STATE_BORUO, STATE_SANJIAO_REN, STATE_RENWEN, STATE_SANJIAO_DI, STATE_DIWEN, STATE_SANJIAO_TIAN]
+		"Weapons":
+			return WPN_HOLY_AMP.has(id)
+		"Armors":
+			return id in TRACKED_ARMORS
+		"CommonEvents":
+			return id in [CE_ABYSS_ARMOR, CE_SHENNONG, CE_DEMON_VALUE]
+	return false
+
+
+static func rec(table_name: String, id: int, base: Dictionary) -> Dictionary:
+	if not ENABLED or base.is_empty():
+		return base
+	var key := "%s:%d" % [table_name, id]
+	var cached = _rec_cache.get(key)
+	if cached is Array and cached.size() == 2 and is_same(cached[0], base):
+		return cached[1]
+	var r: Dictionary = base.duplicate(true)
+	match table_name:
+		"Skills":
+			_patch_skill(r, id)
+		"States":
+			_patch_state(r, id)
+		"Weapons":
+			_patch_weapon(r, id)
+		"Armors":
+			_patch_armor(r, id)
+		"CommonEvents":
+			_patch_common_event(r, id)
+	_rec_cache[key] = [base, r]
+	return r
+
+
+# ---- B1/B2/B6/B7：技能覆写 ----
+
+static func _patch_skill(s: Dictionary, id: int) -> void:
+	match id:
+		SKILL_REN:
+			_patch_sanshi_seq(s, 2486, STATE_SANJIAO_REN, 2499, STATE_RENWEN)
+		SKILL_DI:
+			_patch_sanshi_seq(s, 2487, STATE_SANJIAO_DI, 2500, STATE_DIWEN)
+		SKILL_TIAN:
+			_patch_sanshi_seq(s, 2488, STATE_SANJIAO_TIAN, 0, 0)
+		SKILL_DARK_JUSTICE:
+			_replace_share_skill(s, 7400, SKILL_DARK_JUSTICE)
+		SKILL_CHAOS_CIRCLE:
+			_replace_share_skill(s, 7403, SKILL_CHAOS_CIRCLE)
+		SKILL_TIANZHU:
+			_patch_10107(s)
+		SKILL_SHENNONG_10:
+			s.occasion = 2
+		SKILL_YUTIAN_AURA:
+			_patch_4892(s)
+		_:
+			if ADVANCE_AURAS.has(id):
+				_replace_share_skill(s, int(ADVANCE_AURAS[id]), id)
+
+
+static func _patch_sanshi_seq(s: Dictionary, old_sanjiao: int, new_sanjiao: int, old_wen: int, new_wen: int) -> void:
+	var cond_92 := "if user.hasArmor($dataArmors[135]) || user._skills.includes(10592)"
+	var note := str(s.get("note", ""))
+	note = note.replace("if user.hasSkill(7409)", "if user.hasSkill(10111)")
+	note = note.replace("Add State %d: user" % old_sanjiao, "Add State %d: user" % new_sanjiao)
+	if old_wen > 0:
+		note = note.replace("if user._skills.includes(7406)", "if user._skills.includes(10108)")
+		note = note.replace("Add State %d: target" % old_wen, "Add State %d: target" % new_wen)
+	note = note.replace("if user._skills.includes(7394) ", cond_92)
+	note = note.replace("if user._skills.includes(7394)", cond_92)
+	s.note = note
+	if s.get("yepSeq") is Dictionary and s.yepSeq.get("target") is Array:
+		var target: Array = s.yepSeq.target
+		for i in target.size():
+			var entry = target[i]
+			if not (entry is Array) or entry.is_empty():
+				continue
+			var cmd := str(entry[0])
+			if cmd == "if user.hasSkill(7409)":
+				entry[0] = "if user.hasSkill(10111)"
+			elif cmd == "Add State %d" % old_sanjiao:
+				entry[0] = "Add State %d" % new_sanjiao
+			elif old_wen > 0 and cmd == "if user._skills.includes(7406)":
+				entry[0] = "if user._skills.includes(10108)"
+			elif old_wen > 0 and cmd == "Add State %d" % old_wen:
+				entry[0] = "Add State %d" % new_wen
+			elif cmd == "if user._skills.includes(7394)":
+				entry[0] = cond_92
+
+
+static func _replace_share_skill(s: Dictionary, old_id: int, new_id: int) -> void:
+	var note := str(s.get("note", ""))
+	s.note = note.replace("<ShareSkill:%d>" % old_id, "<ShareSkill:%d>" % new_id)
+	if s.get("meta") is Dictionary:
+		s.meta["ShareSkill"] = str(new_id)
+
+
+static func _patch_10107(s: Dictionary) -> void:
+	var note := str(s.get("note", ""))
+	if note.contains("align=0\n\n<StartPushState2587: 100%>"):
+		s.note = note.replace("align=0\n\n<StartPushState2587: 100%>", "align=0>\n\n<StartPushState2587: 100%>")
+	elif note.contains("align=0\n<StartPushState2587: 100%>"):
+		s.note = note.replace("align=0\n<StartPushState2587: 100%>", "align=0>\n<StartPushState2587: 100%>")
+	s.meta = XZhenqi.extract_meta(str(s.note))
+
+
+static func _patch_4892(s: Dictionary) -> void:
+	var note := str(s.get("note", ""))
+	note = note.replace("<passivePBST6:500>", "<passivePBST6:1700>")
+	var extra := "\n<ShareSkill:4892>\n<passivePBST0:500>\n<passivePBST1:500>\n<passiveAPLUS:10%>\n<AgainUseAll:10%>\n<SkillPass10098: 15%>\n<SkillPass10099: 15%>\n<SkillPass10100: 15%>"
+	if not note.contains("<ShareSkill:4892>"):
+		note += extra
+	s.note = note
+	s.meta = XZhenqi.extract_meta(note)
+
+
+# ---- B1/B2/B4：状态覆写 ----
+
+static func _patch_state(st: Dictionary, id: int) -> void:
+	match id:
+		STATE_YUTIAN:
+			st.name = "御天光环"
+			st.autoRemovalTiming = 0
+			st.removeAtBattleEnd = true
+			st.traits = [
+				{"code": 22, "dataId": 7, "value": 0.5},
+				{"code": 22, "dataId": 8, "value": 0.5},
+				{"code": 22, "dataId": 9, "value": 0.5},
+			]
+			var lines := PackedStringArray()
+			for e in range(1, 10):
+				lines.append("<passiveHarmRe%02d:18000>" % e)
+			st.note = "\n".join(lines)
+			st.meta = XZhenqi.extract_meta(str(st.note))
+		STATE_BORUO:
+			st.name = "般若"
+			var traits := []
+			for pid in range(8):
+				traits.append({"code": 21, "dataId": pid, "value": 1.2})
+			st.traits = traits
+		STATE_SANJIAO_REN, STATE_SANJIAO_DI, STATE_SANJIAO_TIAN:
+			# 原版 2733/2735/2737 把元素伤 +50%、魔攻 ×105%、双防 +20% 错写成状态里的 passiveELUP/passivePBST（XActor 不从状态读）
+			st.traits = [
+				{"code": 21, "dataId": 4, "value": 1.05},
+				{"code": 21, "dataId": 3, "value": 1.2},
+				{"code": 21, "dataId": 5, "value": 1.2},
+			]
+			var note := str(st.get("note", ""))
+			var amp := {}
+			var add_lines := PackedStringArray()
+			for e in range(1, 10):
+				amp[str(e)] = 0.5
+				add_lines.append("<Element Amplify %d: +50%%>" % e)
+			add_lines.append("<Cannot Remove>")
+			note = note + "\n" + "\n".join(add_lines)
+			st.note = note
+			st.meta = XZhenqi.extract_meta(note)
+			if not (st.get("yep") is Dictionary):
+				st["yep"] = {}
+			st.yep["elementAmplify"] = amp
+		STATE_RENWEN, STATE_DIWEN:
+			var note := str(st.get("note", ""))
+			if not note.contains("<Cannot Remove>"):
+				note = note + "\n<Cannot Remove>"
+				st.note = note
+				st.meta = XZhenqi.extract_meta(note)
+
+
+# ---- B3：专武覆写 ----
+
+static func _patch_weapon(w: Dictionary, id: int) -> void:
+	if id == 73 and w.get("traits") is Array:
+		w.traits = (w.traits as Array).filter(func(t):
+			return not (t is Dictionary and int(t.get("code", 0)) == 21 and int(t.get("dataId", -1)) == 1 and is_equal_approx(float(t.get("value", 1.0)), 0.5)))
+	var pct := int(WPN_HOLY_AMP.get(id, 0))
+	if pct > 0:
+		var tag := "<Element Amplify 8: +%d%%>" % pct
+		var note := str(w.get("note", ""))
+		var anchor := "<SkillPass10100:"
+		var pos := note.find(anchor)
+		if pos >= 0:
+			var nl := note.find("\n", pos)
+			var base_part := note.left(nl if nl >= 0 else note.length())
+			if not note.left(note.find("</Custom Parameters>") if note.contains("</Custom Parameters>") else note.length()).contains(tag):
+				w.note = (base_part + "\n" + tag + note.substr(nl)) if nl >= 0 else (note + "\n" + tag)
+		elif not note.contains(tag):
+			w.note = note + "\n" + tag
+		if w.get("meta") is Dictionary:
+			w.meta["Element Amplify 8"] = " +%d%%" % pct
+		if not (w.get("yep") is Dictionary):
+			w["yep"] = {}
+		if not (w.yep.get("elementAmplify") is Dictionary):
+			w.yep["elementAmplify"] = {}
+		w.yep.elementAmplify["8"] = float(pct) / 100.0
+
+
+# ---- B2/B4/B5：防具覆写 ----
+
+static func _patch_armor(a: Dictionary, id: int) -> void:
+	if id == ARMOR_BORUO:
+		# XActor 不解析装备的 <Passive State>，参照全库法宝（A77～A140 等）直接写入 8 维 code=21×1.2，
+		# 并移除 <Passive State: 2498> 避免 XPower 战力评分与 State 2498 双算
+		var traits: Array = a.get("traits", [])
+		for pid in range(8):
+			if not traits.any(func(t): return t is Dictionary and int(t.get("code", 0)) == 21 and int(t.get("dataId", -1)) == pid and is_equal_approx(float(t.get("value", 1.0)), 1.2)):
+				traits.append({"code": 21, "dataId": pid, "value": 1.2})
+		a.traits = traits
+		a.note = str(a.get("note", "")).replace("<Passive State: 2498>\n", "").replace("<Passive State: 2498>", "")
+		if a.get("meta") is Dictionary:
+			a.meta.erase("Passive State")
+		return
+	if ARMOR_SHARE_MAP.has(id):
+		var pair: Array = ARMOR_SHARE_MAP[id]
+		var old_s := int(pair[0])
+		var new_s := int(pair[1])
+		var note := str(a.get("note", ""))
+		note = note.replace("<ShareLearnSkill:%d>" % old_s, "<ShareLearnSkill:%d>" % new_s)
+		note = note.replace("<ShareSkill:%d>" % old_s, "<ShareSkill:%d>" % new_s)
+		a.note = note
+		if a.get("meta") is Dictionary:
+			if a.meta.has("ShareLearnSkill"):
+				a.meta["ShareLearnSkill"] = str(new_s)
+			if a.meta.has("ShareSkill"):
+				a.meta["ShareSkill"] = str(new_s)
+	if id in ARMOR_BAD_SUIT:
+		a.note = _strip_bad_suit_note(str(a.get("note", "")))
+		if a.get("meta") is Dictionary:
+			a.meta.erase("Equip Suit")
+		if a.get("equipment") is Dictionary and a.equipment.get("suits") is Array:
+			a.equipment.suits = (a.equipment.suits as Array).filter(func(v): return int(v) != BAD_SUIT_ID)
+
+
+static func _strip_bad_suit_note(note: String) -> String:
+	return note.replace("<Equip Suit: 201>\n", "").replace("<Equip Suit: 201>", "")
+
+
+# ---- B7/B11/B13：公共事件覆写 ----
+
+static func _patch_common_event(ce: Dictionary, id: int) -> void:
+	match id:
+		CE_ABYSS_ARMOR:
+			if ce.get("list") is Array:
+				for cmd in ce.list:
+					if cmd is Dictionary and int(cmd.get("code", 0)) == 355 and cmd.get("parameters") is Array and not cmd.parameters.is_empty():
+						var s := str(cmd.parameters[0])
+						if s.contains("$gameVariables.value(7989)"):
+							cmd.parameters[0] = "$.toaster({ message : '获得了 麒麟啸风甲！'});"
+		CE_SHENNONG:
+			_patch_ce_2500(ce)
+		CE_DEMON_VALUE:
+			_patch_ce_9039(ce)
+
+
+static func _cmd(code: int, indent: int, params := []) -> Dictionary:
+	return {"code": code, "indent": indent, "parameters": params}
+
+
+static func _patch_ce_2500(ce: Dictionary) -> void:
+	if not (ce.get("list") is Array):
+		return
+	var orig: Array = ce.list
+	# L0..L130（1～8 层判断与升级）保持原样；从 L131（if 学会 10588，indent=8）起替换为无锁死、无少扣、无双叠结构
+	var cut := -1
+	for i in orig.size():
+		var c = orig[i]
+		if c is Dictionary and int(c.get("code", 0)) == 111:
+			var p = c.get("parameters", [])
+			if p is Array and p.size() >= 4 and int(p[0]) == 4 and int(p[1]) == ACTOR and int(p[2]) == 3 and int(p[3]) == SKILL_SHENNONG_9:
+				cut = i
+				break
+	if cut < 0:
+		return
+	var out: Array = orig.slice(0, cut)
+	# indent 8: if 142 学会 10588（9层）
+	out.append(_cmd(111, 8, [4, 142, 3, SKILL_SHENNONG_9]))
+	# indent 9: if v[752] >= 100（≥3000 积分）
+	out.append(_cmd(111, 9, [1, 752, 0, 100, 1]))
+	out.append(_cmd(122, 10, [206, 206, 2, 0, 3000]))
+	out.append(_cmd(111, 10, [1, 206, 0, 0, 4]))
+	out.append(_cmd(122, 11, [206, 206, 0, 0, 0]))
+	out.append(_cmd(0, 11, []))
+	out.append(_cmd(412, 10, []))
+	out.append(_cmd(318, 10, [0, 142, 0, SKILL_SHENNONG_10]))
+	out.append(_cmd(318, 10, [0, 142, 0, SKILL_WANXIANG]))
+	out.append(_cmd(318, 10, [0, 142, 1, SKILL_SHENNONG_9]))
+	out.append(_cmd(355, 10, ["$.toaster({ message : '学习成功！'});"]))
+	# 扣完 3000 积分后重算心法碎片 v[752] = floor(v[206]/30)，避免 15000..17999 少收 3000
+	out.append(_cmd(122, 10, [752, 752, 0, 1, 206]))
+	out.append(_cmd(122, 10, [752, 752, 4, 0, 30]))
+	# 若剩余碎片仍 >= 500（总计 >= 18000 积分），顺接连升大圆满 10591 并遗忘 10589（不双叠）
+	out.append(_cmd(111, 10, [1, 752, 0, 500, 1]))
+	out.append(_cmd(122, 11, [206, 206, 2, 0, 15000]))
+	out.append(_cmd(111, 11, [1, 206, 0, 0, 4]))
+	out.append(_cmd(122, 12, [206, 206, 0, 0, 0]))
+	out.append(_cmd(0, 12, []))
+	out.append(_cmd(412, 11, []))
+	out.append(_cmd(318, 11, [0, 142, 0, SKILL_SHENNONG_11]))
+	out.append(_cmd(318, 11, [0, 142, 1, SKILL_SHENNONG_10]))
+	out.append(_cmd(355, 11, ["$.toaster({ message : '学习成功！'});"]))
+	out.append(_cmd(0, 11, []))
+	out.append(_cmd(412, 10, []))
+	out.append(_cmd(0, 10, []))
+	out.append(_cmd(411, 9, []))
+	out.append(_cmd(355, 10, ["$.toaster({ message : '学习失败！'});"]))
+	out.append(_cmd(0, 10, []))
+	out.append(_cmd(412, 9, []))
+	out.append(_cmd(0, 9, []))
+	# else（未学 10588）：支持停在 10 层 10589 的玩家与老档独立升 11 层 10591
+	out.append(_cmd(411, 8, []))
+	out.append(_cmd(111, 9, [4, 142, 3, SKILL_SHENNONG_10]))
+	out.append(_cmd(111, 10, [1, 752, 0, 500, 1]))
+	out.append(_cmd(122, 11, [206, 206, 2, 0, 15000]))
+	out.append(_cmd(111, 11, [1, 206, 0, 0, 4]))
+	out.append(_cmd(122, 12, [206, 206, 0, 0, 0]))
+	out.append(_cmd(0, 12, []))
+	out.append(_cmd(412, 11, []))
+	out.append(_cmd(318, 11, [0, 142, 0, SKILL_SHENNONG_11]))
+	out.append(_cmd(318, 11, [0, 142, 0, SKILL_WANXIANG]))
+	out.append(_cmd(318, 11, [0, 142, 1, SKILL_SHENNONG_10]))
+	out.append(_cmd(355, 11, ["$.toaster({ message : '学习成功！'});"]))
+	out.append(_cmd(0, 11, []))
+	out.append(_cmd(411, 10, []))
+	out.append(_cmd(355, 11, ["$.toaster({ message : '学习失败！'});"]))
+	out.append(_cmd(0, 11, []))
+	out.append(_cmd(412, 10, []))
+	out.append(_cmd(0, 10, []))
+	out.append(_cmd(411, 9, []))
+	out.append(_cmd(355, 10, ["$.toaster({ message : '学习失败！'});"]))
+	out.append(_cmd(0, 10, []))
+	out.append(_cmd(412, 9, []))
+	out.append(_cmd(0, 9, []))
+	out.append(_cmd(412, 8, []))
+	# 闭合外层 indent 7..0（与原版 L165..L179 对齐）
+	for ind in [7, 6, 5, 4, 3, 2, 1, 0]:
+		out.append(_cmd(0, ind + 1, []))
+		out.append(_cmd(412, ind, []))
+	out.append(_cmd(0, 0, []))
+	ce.list = out
+
+
+static func _patch_ce_9039(ce: Dictionary) -> void:
+	# B11：142 必须在队、上限严格 < 120 / 240 / 290（op=4）、三段互斥一次只涨 +1 与当前档一套属性
+	var out: Array = []
+	out.append(_cmd(111, 0, [4, 142, 0]))  # 142 在队
+	# 档 1：v[1540] < 120 且学会 10110
+	out.append(_cmd(111, 1, [1, 1540, 0, 120, 4]))
+	out.append(_cmd(111, 2, [4, 142, 3, 10110]))
+	_append_demon_gain(out, 3, [100, 100, 10, 100, 10, 100, 10, 10])
+	out.append(_cmd(0, 3, []))
+	out.append(_cmd(412, 2, []))
+	out.append(_cmd(0, 2, []))
+	# else: 档 2：v[1540] < 240 且学会 10590
+	out.append(_cmd(411, 1, []))
+	out.append(_cmd(111, 2, [1, 1540, 0, 240, 4]))
+	out.append(_cmd(111, 3, [4, 142, 3, SKILL_WANXIANG]))
+	_append_demon_gain(out, 4, [200, 100, 20, 200, 20, 200, 20, 20])
+	out.append(_cmd(0, 4, []))
+	out.append(_cmd(412, 3, []))
+	out.append(_cmd(0, 3, []))
+	# else: 档 3：v[1540] < 290 且拥有 10592（含 Armor 135 特性 43）
+	out.append(_cmd(411, 2, []))
+	out.append(_cmd(111, 3, [1, 1540, 0, 290, 4]))
+	out.append(_cmd(111, 4, [4, 142, 3, SKILL_SHENGJIAN]))
+	_append_demon_gain(out, 5, [100, 500, 20, 200, 200, 200, 20, 20])
+	out.append(_cmd(0, 5, []))
+	out.append(_cmd(412, 4, []))
+	out.append(_cmd(0, 4, []))
+	out.append(_cmd(412, 3, []))
+	out.append(_cmd(0, 3, []))
+	out.append(_cmd(412, 2, []))
+	out.append(_cmd(0, 2, []))
+	out.append(_cmd(412, 1, []))
+	out.append(_cmd(0, 1, []))
+	out.append(_cmd(412, 0, []))
+	out.append(_cmd(0, 0, []))
+	ce.list = out
+
+
+static func _append_demon_gain(out: Array, indent: int, deltas: Array) -> void:
+	out.append(_cmd(122, indent, [1540, 1540, 1, 0, 1]))
+	for pid in range(8):
+		out.append(_cmd(317, indent, [0, 142, pid, 0, 0, int(deltas[pid])]))
+	out.append(_cmd(355, indent, ["$.toaster({ message : '天海麒麟当前除魔值为 '+$gameVariables.value(1540)});"]))
+
+
+# ---- B1 天剑对携带人问目标 +50% 伤 / B9 领袖技能 / B10 踏水无痕 35% 再动 ----
+
+static func damage_ops(item: Dictionary, a: XBattler, b: XBattler) -> Array:
+	if not xiyou_save_on():
+		return []
+	if not (a is XActor) or int((a as XActor).actor_id) != ACTOR or int(item.get("id", 0)) != SKILL_TIAN:
+		return []
+	if not (a as XActor).skill_ids.has(SKILL_SANSHI) or b == null:
+		return []
+	# 地问 2736 本身已带 code=11 dataId=8 value=1.5（神圣易伤 ×1.5）；仅带人问 2734 不带地问时补 ×1.5，避免叠加成 ×2.25
+	if b.is_state_affected(STATE_RENWEN) and not b.is_state_affected(STATE_DIWEN):
+		return [{"op": "mul", "field": "finalMultiplier", "value": 1.5}]
+	return []
+
+
+static func lead_skill_of(actor_id: int) -> int:
+	return SKILL_DARK_JUSTICE if actor_id == ACTOR and xiyou_save_on() else 0
+
+
+static func action_plus_set(a: XActor, out: Array) -> void:
+	if not xiyou_save_on() or a == null or int(a.actor_id) != ACTOR:
+		return
+	if a.skill_ids.has(SKILL_TASHUI):
+		out.append(0.35)
+
+
+# ---- A2 新开档与读档补发 + B7 老档自愈 + 既有装备实例双向同步 ----
+
+static func on_new_game(s: XState) -> void:
+	if s == null or not GAP_BACKFILL or XTianqi.active(s):
+		return
+	s.flags[BACKFILL_FLAG] = BACKFILL_REVISION
+
+
+static func backfill(s: XState) -> int:
+	if s == null or not GAP_BACKFILL or XTianqi.active(s):
+		return 0
+	var n := 0
+	if s.actors.has(QINLI_ACTOR):
+		var q: XActor = s.actors[QINLI_ACTOR]
+		if q.skill_ids.has(CAT_FLURRY):
+			q.forget_skill(CAT_FLURRY)
+			q.learn_skill(QINLI_FLURRY)
+			n += 1
+	for aid in GIFT_ACTORS:
+		if not _is_recruited(s, int(aid)):
+			continue
+		var a := s.actor(int(aid))
+		for sid in GIFT_SKILLS:
+			if not a.skill_ids.has(int(sid)):
+				a.learn_skill(int(sid))
+				n += 1
+	if int(s.flags.get(BACKFILL_FLAG, 0)) < BACKFILL_REVISION:
+		for g in BACKFILL_GEAR:
+			if _is_recruited(s, int(g[0])):
+				n += _give_if_missing(s, str(g[1]), int(g[2]))
+		if s.self_switch(4, 11, "A"):
+			for aid in ELI_ARMORS:
+				n += _give_if_missing(s, "armor", int(aid))
+		s.flags[BACKFILL_FLAG] = BACKFILL_REVISION
+	return n
+
+
+static func _is_recruited(s: XState, actor_id: int) -> bool:
+	return s.party.has(actor_id) or s.saved_actors.has(actor_id)
+
+
+static func _owns_base_gear(s: XState, kind: String, base_id: int) -> bool:
+	for e in s.gear:
+		if e is Dictionary and str(e.get("kind", "")) == kind and int(e.get("base", e.get("id", 0))) == base_id:
+			return true
+	var ids: Array = s.party.duplicate()
+	for id in s.saved_actors:
+		if not ids.has(id):
+			ids.append(id)
+	for aid in ids:
+		if not s.actors.has(int(aid)):
+			continue
+		for e in (s.actors[int(aid)] as XActor).raw_equip_list():
+			if e is Dictionary and str(e.get("kind", "")) == kind and int(e.get("base", e.get("id", 0))) == base_id:
+				return true
+	return false
+
+
+static func _give_if_missing(s: XState, kind: String, base_id: int) -> int:
+	if _owns_base_gear(s, kind, base_id):
+		return 0
+	var table_name := "Weapons" if kind == "weapon" else "Armors"
+	if XDB.rec(table_name, base_id).is_empty():
+		return 0
+	s.gain_gear(kind, base_id, 1)
+	return 1
+
+
+static func is_tracked_gear(item: Dictionary) -> bool:
+	var kind := str(item.get("kind", ""))
+	var base := int(item.get("base", item.get("id", 0)))
+	if kind == "weapon":
+		return WPN_HOLY_AMP.has(base)
+	if kind == "armor":
+		return base in TRACKED_ARMORS
+	return false
+
+
+static func after_load(s: XState) -> int:
+	if s == null:
+		return 0
+	var changed := 0
+	var is_xiyou := not XTianqi.active(s)
+	if is_xiyou and GAP_BACKFILL:
+		changed += backfill(s)
+	if is_xiyou and ENABLED:
+		changed += _heal_old_save(s)
+	var want_fix := ENABLED and is_xiyou
+	var all := s.gear.duplicate()
+	for a in s.actors.values():
+		all.append_array((a as XActor).raw_equip_list())
+	for w in s.warehouses.values():
+		for list in w.get("items", {}).values():
+			for v in list:
+				if v is Dictionary:
+					all.append(v)
+	var seen := []
+	for item in all:
+		if not (item is Dictionary) or seen.any(func(x): return is_same(x, item)):
+			continue
+		seen.append(item)
+		if sync_gear_item(item, want_fix):
+			changed += 1
+	if changed > 0:
+		for a in s.actors.values():
+			(a as XActor).refresh_passive()
+	return changed
+
+
+static func _heal_old_save(s: XState) -> int:
+	var n := 0
+	if s.actors.has(ACTOR):
+		var a: XActor = s.actors[ACTOR]
+		# B7 老档自愈：双持 10589+10591 时遗忘 10589（解除 +650% 双叠）；缺 10590 时补齐
+		if a.skill_ids.has(SKILL_SHENNONG_10) and a.skill_ids.has(SKILL_SHENNONG_11):
+			a.forget_skill(SKILL_SHENNONG_10)
+			n += 1
+		if (a.skill_ids.has(SKILL_SHENNONG_10) or a.skill_ids.has(SKILL_SHENNONG_11)) and not a.skill_ids.has(SKILL_WANXIANG):
+			a.learn_skill(SKILL_WANXIANG)
+			n += 1
+	# 清理旧档因空号共享残留在角色身上的无效空技
+	for a in s.actors.values():
+		for dead in DEAD_SHARE_SKILLS:
+			if (a as XActor).skill_ids.has(int(dead)):
+				(a as XActor).forget_skill(int(dead))
+				n += 1
+	return n
+
+
+static func sync_gear_for_state(s: XState, item: Dictionary) -> bool:
+	var want_fix := ENABLED and s != null and not XTianqi.active(s)
+	return sync_gear_item(item, want_fix)
+
+
+static func sync_gear_item(item: Dictionary, want_fix: bool) -> bool:
+	if not is_tracked_gear(item):
+		return false
+	var kind := str(item.get("kind", ""))
+	var base := int(item.get("base", item.get("id", 0)))
+	if kind == "weapon":
+		return _sync_weapon_item(item, base, want_fix)
+	return _sync_armor_item(item, base, want_fix)
+
+
+static func _sync_weapon_item(item: Dictionary, base: int, want_fix: bool) -> bool:
+	var changed := false
+	if base == 73 and item.get("traits") is Array:
+		var traits: Array = item.traits
+		var has_half := traits.any(func(t):
+			return t is Dictionary and int(t.get("code", 0)) == 21 and int(t.get("dataId", -1)) == 1 and is_equal_approx(float(t.get("value", 1.0)), 0.5))
+		if want_fix and has_half:
+			item.traits = traits.filter(func(t):
+				return not (t is Dictionary and int(t.get("code", 0)) == 21 and int(t.get("dataId", -1)) == 1 and is_equal_approx(float(t.get("value", 1.0)), 0.5)))
+			changed = true
+		elif not want_fix and not has_half:
+			var cp := traits.duplicate(true)
+			cp.insert(0, {"code": 21, "dataId": 1, "value": 0.5})
+			item.traits = cp
+			changed = true
+	var pct := int(WPN_HOLY_AMP.get(base, 0))
+	if pct > 0:
+		var tag := "<Element Amplify 8: +%d%%>" % pct
+		var note := str(item.get("note", ""))
+		# 仅在专武基础备注段（</Custom Parameters> 之前）检查与增删，避免干扰后追加的宝珠／词缀／符文之语
+		var end_tag := "</Custom Parameters>"
+		var end_pos := note.rfind(end_tag)
+		var base_end := end_pos + end_tag.length() if end_pos >= 0 else note.length()
+		var old_base := note.left(base_end)
+		var extra_note := note.substr(base_end)
+		var has_tag := old_base.contains(tag)
+		var delta := float(pct) / 100.0
+		if want_fix and not has_tag:
+			var anchor := "<SkillPass10100:"
+			var pos := old_base.find(anchor)
+			var new_base := old_base
+			if pos >= 0:
+				var nl := old_base.find("\n", pos)
+				new_base = (old_base.left(nl) + "\n" + tag + old_base.substr(nl)) if nl >= 0 else (old_base + "\n" + tag)
+			else:
+				new_base = old_base + "\n" + tag
+			item.note = new_base + extra_note
+			if item.get("meta") is Dictionary and not XZhenqi.extract_meta(extra_note).has("Element Amplify 8"):
+				item.meta["Element Amplify 8"] = " +%d%%" % pct
+			if not (item.get("yep") is Dictionary):
+				item["yep"] = {}
+			if not (item.yep.get("elementAmplify") is Dictionary):
+				item.yep["elementAmplify"] = {}
+			item.yep.elementAmplify["8"] = snappedf(float(item.yep.elementAmplify.get("8", 0.0)) + delta, 0.0001)
+			changed = true
+		elif not want_fix and has_tag:
+			var new_base := old_base.replace("\n" + tag, "").replace(tag, "")
+			item.note = new_base + extra_note
+			if item.get("meta") is Dictionary and str(item.meta.get("Element Amplify 8", "")) == " +%d%%" % pct and not XZhenqi.extract_meta(extra_note).has("Element Amplify 8"):
+				item.meta.erase("Element Amplify 8")
+			if item.get("yep") is Dictionary and item.yep.get("elementAmplify") is Dictionary and item.yep.elementAmplify.has("8"):
+				var nv := snappedf(float(item.yep.elementAmplify["8"]) - delta, 0.0001)
+				if is_zero_approx(nv):
+					item.yep.elementAmplify.erase("8")
+				else:
+					item.yep.elementAmplify["8"] = nv
+			changed = true
+	return changed
+
+
+static func _sync_armor_item(item: Dictionary, base: int, want_fix: bool) -> bool:
+	var changed := false
+	if base == ARMOR_BORUO:
+		var traits: Array = item.get("traits", [])
+		var has_12 := traits.any(func(t): return t is Dictionary and int(t.get("code", 0)) == 21 and int(t.get("dataId", -1)) == 0 and is_equal_approx(float(t.get("value", 1.0)), 1.2))
+		if want_fix:
+			if not has_12:
+				var cp := traits.duplicate(true)
+				for pid in range(8):
+					cp.append({"code": 21, "dataId": pid, "value": 1.2})
+				item.traits = cp
+				changed = true
+			var note := str(item.get("note", ""))
+			if note.contains("<Passive State: 2498>"):
+				item.note = note.replace("<Passive State: 2498>\n", "").replace("<Passive State: 2498>", "")
+				changed = true
+			if item.get("meta") is Dictionary and item.meta.has("Passive State"):
+				item.meta.erase("Passive State")
+				changed = true
+		else:
+			if has_12:
+				item.traits = traits.filter(func(t): return not (t is Dictionary and int(t.get("code", 0)) == 21 and int(t.get("dataId", -1)) >= 0 and int(t.get("dataId", -1)) <= 7 and is_equal_approx(float(t.get("value", 1.0)), 1.2)))
+				changed = true
+			var note := str(item.get("note", ""))
+			if not note.contains("<Passive State: 2498>"):
+				item.note = note + "\n<Passive State: 2498>"
+				changed = true
+			if item.get("meta") is Dictionary and not item.meta.has("Passive State"):
+				item.meta["Passive State"] = " 2498"
+				changed = true
+		return changed
+	if ARMOR_SHARE_MAP.has(base):
+		var pair: Array = ARMOR_SHARE_MAP[base]
+		var from_s := int(pair[0]) if want_fix else int(pair[1])
+		var to_s := int(pair[1]) if want_fix else int(pair[0])
+		var note := str(item.get("note", ""))
+		var old_note := note
+		note = note.replace("<ShareLearnSkill:%d>" % from_s, "<ShareLearnSkill:%d>" % to_s)
+		note = note.replace("<ShareSkill:%d>" % from_s, "<ShareSkill:%d>" % to_s)
+		if note != old_note:
+			item.note = note
+			if item.get("meta") is Dictionary:
+				if str(item.meta.get("ShareLearnSkill", "")) == str(from_s):
+					item.meta["ShareLearnSkill"] = str(to_s)
+				if str(item.meta.get("ShareSkill", "")) == str(from_s):
+					item.meta["ShareSkill"] = str(to_s)
+			changed = true
+	if base in ARMOR_BAD_SUIT:
+		var note := str(item.get("note", ""))
+		var has_suit_tag := note.contains("<Equip Suit: 201>")
+		if want_fix:
+			if has_suit_tag:
+				item.note = _strip_bad_suit_note(note)
+				changed = true
+			if item.get("meta") is Dictionary and item.meta.has("Equip Suit") and str(item.meta["Equip Suit"]).strip_edges() == "201":
+				item.meta.erase("Equip Suit")
+				changed = true
+			if item.get("equipment") is Dictionary and item.equipment.get("suits") is Array:
+				var suits: Array = item.equipment.suits
+				if suits.any(func(v): return int(v) == BAD_SUIT_ID):
+					item.equipment.suits = suits.filter(func(v): return int(v) != BAD_SUIT_ID)
+					changed = true
+		else:
+			if not has_suit_tag:
+				item.note = note + "\n<Equip Suit: 201>"
+				changed = true
+			if item.get("meta") is Dictionary and not item.meta.has("Equip Suit"):
+				item.meta["Equip Suit"] = " 201"
+				changed = true
+			if item.get("equipment") is Dictionary and item.equipment.get("suits") is Array:
+				var suits: Array = item.equipment.suits
+				if not suits.any(func(v): return int(v) == BAD_SUIT_ID):
+					suits.append(BAD_SUIT_ID)
+					changed = true
+	return changed

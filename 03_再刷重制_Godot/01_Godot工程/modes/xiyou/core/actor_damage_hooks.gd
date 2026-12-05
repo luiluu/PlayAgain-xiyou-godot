@@ -60,7 +60,7 @@ static func module_parts(item: Dictionary, a: XBattler, b: XBattler) -> Array:
 		XXuanBattle.cast_ops(item, a), XXuanBattle.incoming_ops(item, a, b), XXuanBattle.damage_ops(item, a), XTusu.damage_ops(item, a, b), XLiuying.damage_ops(item, a, b),
 		XHubris.damage_ops(item, a), XWeakChallenge.damage_ops(a), XTianqiQiyinEffects.damage_ops(item, a, b), XTianqiAffixBattle.damage_ops(item, a, b),
 		XTianqiSkills.damage_ops(item, a, b), XTianqiModules.damage_ops(item, a, b), XTianqiTrumpet.damage_ops(item, a, b), XGojo.damage_ops(item, a),
-		XFestRoad.damage_ops(a) + XFestRing.damage_ops(a)]
+		XFestRoad.damage_ops(a) + XFestRing.damage_ops(a) + XQilinxing.damage_ops(item, a, b)]
 
 
 ## 伤害钩子 mira：米拉 10140～10151 按技能定物理／魔法／混合；黑龙形态学了 10154（进阶 3 次）时受到的伤害 ×0.8
