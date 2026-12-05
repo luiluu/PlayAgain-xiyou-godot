@@ -15,7 +15,7 @@
     "plague"
   ],
   "max_turns": 25,
-  "seconds": 27.241,
+  "seconds": 26.129,
   "seeds": [
     1,
     2,
@@ -44,7 +44,7 @@
                   "helper": 162,
                   "hits": 2,
                   "hp_audit": {},
-                  "hp_lost": 735713.3,
+                  "hp_lost": 735025.3,
                   "instant_loss": false,
                   "line": "plague",
                   "lost": false,
@@ -61,10 +61,10 @@
                   "revive_items": 0,
                   "seed": 1,
                   "taken": {
-                    "6": 15669.0
+                    "6": 14487.0
                   },
                   "taken_raw": {
-                    "6": 26115.0
+                    "6": 24145.0
                   },
                   "team": [
                     118,
@@ -89,7 +89,7 @@
                   "helper": 162,
                   "hits": 3,
                   "hp_audit": {},
-                  "hp_lost": 1979324.0,
+                  "hp_lost": 1978591.0,
                   "instant_loss": false,
                   "line": "plague",
                   "lost": false,
@@ -106,10 +106,10 @@
                   "revive_items": 1,
                   "seed": 2,
                   "taken": {
-                    "6": 40082.0
+                    "6": 38093.0
                   },
                   "taken_raw": {
-                    "6": 69708.7037037037
+                    "6": 66366.2962962963
                   },
                   "team": [
                     118,
@@ -134,7 +134,7 @@
                   "helper": 162,
                   "hits": 2,
                   "hp_audit": {},
-                  "hp_lost": 463038.0,
+                  "hp_lost": 461961.0,
                   "instant_loss": false,
                   "line": "plague",
                   "lost": false,
@@ -151,10 +151,10 @@
                   "revive_items": 0,
                   "seed": 3,
                   "taken": {
-                    "6": 28552.0
+                    "6": 26397.0
                   },
                   "taken_raw": {
-                    "6": 47586.6666666667
+                    "6": 43995.0
                   },
                   "team": [
                     118,

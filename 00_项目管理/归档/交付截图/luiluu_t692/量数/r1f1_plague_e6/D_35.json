@@ -15,7 +15,7 @@
     "plague"
   ],
   "max_turns": 25,
-  "seconds": 29.145,
+  "seconds": 23.691,
   "seeds": [
     1,
     2,
@@ -102,10 +102,10 @@
                   "revive_items": 0,
                   "seed": 2,
                   "taken": {
-                    "6": 18456.0
+                    "6": 18282.0
                   },
                   "taken_raw": {
-                    "6": 43942.8571428571
+                    "6": 43528.5714285714
                   },
                   "team": [
                     122,
@@ -130,7 +130,7 @@
                   "helper": 107,
                   "hits": 1,
                   "hp_audit": {},
-                  "hp_lost": 342997.0,
+                  "hp_lost": 343629.0,
                   "instant_loss": false,
                   "line": "plague",
                   "lost": false,
@@ -147,10 +147,10 @@
                   "revive_items": 0,
                   "seed": 3,
                   "taken": {
-                    "6": 15748.0
+                    "6": 16380.0
                   },
                   "taken_raw": {
-                    "6": 43744.4444444444
+                    "6": 43333.3333333333
                   },
                   "team": [
                     122,

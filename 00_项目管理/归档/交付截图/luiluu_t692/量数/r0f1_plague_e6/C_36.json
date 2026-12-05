@@ -15,7 +15,7 @@
     "plague"
   ],
   "max_turns": 25,
-  "seconds": 69.497,
+  "seconds": 60.843,
   "seeds": [
     1,
     2,
@@ -44,7 +44,7 @@
                   "helper": 59,
                   "hits": 2,
                   "hp_audit": {},
-                  "hp_lost": 269998.0,
+                  "hp_lost": 269268.0,
                   "instant_loss": false,
                   "line": "plague",
                   "lost": false,
@@ -61,10 +61,10 @@
                   "revive_items": 0,
                   "seed": 1,
                   "taken": {
-                    "6": 71845.0
+                    "6": 68464.0
                   },
                   "taken_raw": {
-                    "6": 102635.714285714
+                    "6": 97805.7142857143
                   },
                   "team": [
                     95,
@@ -89,7 +89,7 @@
                   "helper": 59,
                   "hits": 2,
                   "hp_audit": {},
-                  "hp_lost": 175089.0,
+                  "hp_lost": 173319.0,
                   "instant_loss": false,
                   "line": "plague",
                   "lost": false,
@@ -106,10 +106,10 @@
                   "revive_items": 0,
                   "seed": 2,
                   "taken": {
-                    "6": 89226.0
+                    "6": 81692.0
                   },
                   "taken_raw": {
-                    "6": 127465.714285714
+                    "6": 116702.857142857
                   },
                   "team": [
                     95,
@@ -134,7 +134,7 @@
                   "helper": 59,
                   "hits": 2,
                   "hp_audit": {},
-                  "hp_lost": 281743.0,
+                  "hp_lost": 280952.0,
                   "instant_loss": false,
                   "line": "plague",
                   "lost": false,
@@ -151,10 +151,10 @@
                   "revive_items": 0,
                   "seed": 3,
                   "taken": {
-                    "6": 86134.0
+                    "6": 81576.0
                   },
                   "taken_raw": {
-                    "6": 123048.571428571
+                    "6": 116537.142857143
                   },
                   "team": [
                     95,
@@ -179,7 +179,7 @@
                   "helper": 151,
                   "hits": 4,
                   "hp_audit": {},
-                  "hp_lost": 312713.0,
+                  "hp_lost": 312582.0,
                   "instant_loss": false,
                   "line": "plague",
                   "lost": false,
@@ -196,10 +196,10 @@
                   "revive_items": 0,
                   "seed": 1,
                   "taken": {
-                    "6": 157736.0
+                    "6": 157557.0
                   },
                   "taken_raw": {
-                    "6": 242308.571428571
+                    "6": 230616.825396825
                   },
                   "team": [
                     95,
@@ -224,7 +224,7 @@
                   "helper": 151,
                   "hits": 4,
                   "hp_audit": {},
-                  "hp_lost": 394947.0,
+                  "hp_lost": 383770.0,
                   "instant_loss": false,
                   "line": "plague",
                   "lost": false,
@@ -241,10 +241,10 @@
                   "revive_items": 0,
                   "seed": 2,
                   "taken": {
-                    "6": 153369.0
+                    "6": 148448.0
                   },
                   "taken_raw": {
-                    "6": 231774.571428571
+                    "6": 216130.476190476
                   },
                   "team": [
                     95,
@@ -269,7 +269,7 @@
                   "helper": 151,
                   "hits": 4,
                   "hp_audit": {},
-                  "hp_lost": 342636.0,
+                  "hp_lost": 342340.0,
                   "instant_loss": false,
                   "line": "plague",
                   "lost": false,
@@ -286,10 +286,10 @@
                   "revive_items": 0,
                   "seed": 3,
                   "taken": {
-                    "6": 153651.0
+                    "6": 148706.0
                   },
                   "taken_raw": {
-                    "6": 232202.571428571
+                    "6": 216507.142857143
                   },
                   "team": [
                     95,
@@ -355,7 +355,7 @@
                   "helper": 106,
                   "hits": 2,
                   "hp_audit": {},
-                  "hp_lost": 289061.0,
+                  "hp_lost": 288741.0,
                   "instant_loss": false,
                   "line": "plague",
                   "lost": false,
@@ -372,10 +372,10 @@
                   "revive_items": 0,
                   "seed": 2,
                   "taken": {
-                    "6": 50554.0
+                    "6": 51534.0
                   },
                   "taken_raw": {
-                    "6": 87951.8461538462
+                    "6": 80525.3724053724
                   },
                   "team": [
                     163,

@@ -15,7 +15,7 @@
     "plague"
   ],
   "max_turns": 35,
-  "seconds": 64.043,
+  "seconds": 71.842,
   "seeds": [
     1,
     2,
@@ -38,13 +38,13 @@
                   "artifacts": [],
                   "deaths": 4,
                   "enemy_hp0": 264000,
-                  "enemy_hp_left_pct": 0.775,
-                  "falls_total": 8,
+                  "enemy_hp_left_pct": 1.319,
+                  "falls_total": 10,
                   "fixed": 0,
                   "helper": 10,
-                  "hits": 33,
+                  "hits": 82,
                   "hp_audit": {},
-                  "hp_lost": 2030573.5,
+                  "hp_lost": 3146838.5,
                   "instant_loss": false,
                   "line": "plague",
                   "lost": true,
@@ -57,16 +57,14 @@
                   "party_hp0": 1212441,
                   "rand": 1,
                   "relem": 6,
-                  "revive_casts": 3,
+                  "revive_casts": 5,
                   "revive_items": 3,
                   "seed": 1,
                   "taken": {
-                    "4": 68276.0,
-                    "6": 876925.0
+                    "6": 1637949.0
                   },
                   "taken_raw": {
-                    "4": 75862.2222222222,
-                    "6": 1520354.07407407
+                    "6": 2815314.62962963
                   },
                   "team": [
                     93,
@@ -76,7 +74,7 @@
                   ],
                   "team_idx": 0,
                   "timeout": false,
-                  "turns": 14,
+                  "turns": 23,
                   "won": false
                 },
                 {
@@ -85,13 +83,13 @@
                   "artifacts": [],
                   "deaths": 4,
                   "enemy_hp0": 264000,
-                  "enemy_hp_left_pct": 0.843,
-                  "falls_total": 8,
+                  "enemy_hp_left_pct": 0.784,
+                  "falls_total": 9,
                   "fixed": 0,
                   "helper": 10,
-                  "hits": 101,
+                  "hits": 113,
                   "hp_audit": {},
-                  "hp_lost": 3951143.5,
+                  "hp_lost": 3906885.0,
                   "instant_loss": false,
                   "line": "plague",
                   "lost": true,
@@ -108,12 +106,10 @@
                   "revive_items": 3,
                   "seed": 2,
                   "taken": {
-                    "4": 271038.0,
-                    "6": 1510501.0
+                    "6": 1873297.0
                   },
                   "taken_raw": {
-                    "4": 293448.666666667,
-                    "6": 2621146.48148148
+                    "6": 3259034.07407408
                   },
                   "team": [
                     93,
@@ -123,7 +119,7 @@
                   ],
                   "team_idx": 0,
                   "timeout": false,
-                  "turns": 21,
+                  "turns": 24,
                   "won": false
                 },
                 {
@@ -132,13 +128,13 @@
                   "artifacts": [],
                   "deaths": 4,
                   "enemy_hp0": 264000,
-                  "enemy_hp_left_pct": 0.816,
-                  "falls_total": 8,
+                  "enemy_hp_left_pct": 0.802,
+                  "falls_total": 7,
                   "fixed": 0,
                   "helper": 10,
-                  "hits": 95,
+                  "hits": 90,
                   "hp_audit": {},
-                  "hp_lost": 4026537.5,
+                  "hp_lost": 3945333.5,
                   "instant_loss": false,
                   "line": "plague",
                   "lost": true,
@@ -155,12 +151,10 @@
                   "revive_items": 3,
                   "seed": 3,
                   "taken": {
-                    "4": 259405.0,
-                    "6": 1345548.0
+                    "6": 1397292.0
                   },
                   "taken_raw": {
-                    "4": 286459.222222222,
-                    "6": 2359907.96296296
+                    "6": 2456505.92592593
                   },
                   "team": [
                     93,
@@ -170,18 +164,18 @@
                   ],
                   "team_idx": 0,
                   "timeout": false,
-                  "turns": 19,
+                  "turns": 18,
                   "won": false
                 }
               ],
               "summary": {
                 "deaths_mean": 4.0,
-                "falls_mean": 8.0,
+                "falls_mean": 8.67,
                 "instant_losses": 0,
-                "loss_enemy_hp_left_pct": 0.811,
+                "loss_enemy_hp_left_pct": 0.968,
                 "n": 3,
                 "timeouts": 0,
-                "turns_mean": 18.0,
+                "turns_mean": 21.7,
                 "turns_won_mean": -1.0,
                 "win_rate": 0.0,
                 "wins": 0
@@ -214,12 +208,12 @@
           "level": 81,
           "summary": {
             "deaths_mean": 4.0,
-            "falls_mean": 8.0,
+            "falls_mean": 8.67,
             "instant_losses": 0,
-            "loss_enemy_hp_left_pct": 0.811,
+            "loss_enemy_hp_left_pct": 0.968,
             "n": 3,
             "timeouts": 0,
-            "turns_mean": 18.0,
+            "turns_mean": 21.7,
             "turns_won_mean": -1.0,
             "win_rate": 0.0,
             "wins": 0

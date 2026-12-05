@@ -15,7 +15,7 @@
     "plague"
   ],
   "max_turns": 35,
-  "seconds": 58.221,
+  "seconds": 58.292,
   "seeds": [
     1,
     2,
@@ -44,7 +44,7 @@
                   "helper": 10,
                   "hits": 31,
                   "hp_audit": {},
-                  "hp_lost": 2056116.5,
+                  "hp_lost": 2052634.5,
                   "instant_loss": false,
                   "line": "plague",
                   "lost": true,
@@ -61,12 +61,10 @@
                   "revive_items": 3,
                   "seed": 1,
                   "taken": {
-                    "4": 51207.0,
-                    "6": 970435.0
+                    "6": 1002700.0
                   },
                   "taken_raw": {
-                    "4": 56896.6666666667,
-                    "6": 1462020.71428571
+                    "6": 1489979.36507936
                   },
                   "team": [
                     93,
@@ -85,13 +83,13 @@
                   "artifacts": [],
                   "deaths": 4,
                   "enemy_hp0": 264000,
-                  "enemy_hp_left_pct": 0.47,
+                  "enemy_hp_left_pct": 0.626,
                   "falls_total": 10,
                   "fixed": 1,
                   "helper": 10,
-                  "hits": 98,
+                  "hits": 102,
                   "hp_audit": {},
-                  "hp_lost": 4032581.5,
+                  "hp_lost": 3999536.5,
                   "instant_loss": false,
                   "line": "plague",
                   "lost": true,
@@ -108,12 +106,10 @@
                   "revive_items": 3,
                   "seed": 2,
                   "taken": {
-                    "4": 270351.0,
-                    "6": 1656281.0
+                    "6": 1928973.0
                   },
                   "taken_raw": {
-                    "4": 288705.888888889,
-                    "6": 2496109.28571429
+                    "6": 2862942.6984127
                   },
                   "team": [
                     93,
@@ -123,7 +119,7 @@
                   ],
                   "team_idx": 0,
                   "timeout": false,
-                  "turns": 20,
+                  "turns": 21,
                   "won": false
                 },
                 {
@@ -132,13 +128,13 @@
                   "artifacts": [],
                   "deaths": 4,
                   "enemy_hp0": 264000,
-                  "enemy_hp_left_pct": 0.535,
+                  "enemy_hp_left_pct": 0.5,
                   "falls_total": 8,
                   "fixed": 1,
                   "helper": 10,
-                  "hits": 63,
+                  "hits": 72,
                   "hp_audit": {},
-                  "hp_lost": 2670635.0,
+                  "hp_lost": 2693829.0,
                   "instant_loss": false,
                   "line": "plague",
                   "lost": true,
@@ -155,12 +151,10 @@
                   "revive_items": 3,
                   "seed": 3,
                   "taken": {
-                    "4": 172296.0,
-                    "6": 1135068.0
+                    "6": 1373750.0
                   },
                   "taken_raw": {
-                    "4": 183910.444444444,
-                    "6": 1715128.33333333
+                    "6": 2056697.93650794
                   },
                   "team": [
                     93,
@@ -170,7 +164,7 @@
                   ],
                   "team_idx": 0,
                   "timeout": false,
-                  "turns": 14,
+                  "turns": 15,
                   "won": false
                 }
               ],
@@ -178,10 +172,10 @@
                 "deaths_mean": 4.0,
                 "falls_mean": 8.67,
                 "instant_losses": 0,
-                "loss_enemy_hp_left_pct": 0.593,
+                "loss_enemy_hp_left_pct": 0.634,
                 "n": 3,
                 "timeouts": 0,
-                "turns_mean": 16.0,
+                "turns_mean": 16.7,
                 "turns_won_mean": -1.0,
                 "win_rate": 0.0,
                 "wins": 0
@@ -216,10 +210,10 @@
             "deaths_mean": 4.0,
             "falls_mean": 8.67,
             "instant_losses": 0,
-            "loss_enemy_hp_left_pct": 0.593,
+            "loss_enemy_hp_left_pct": 0.634,
             "n": 3,
             "timeouts": 0,
-            "turns_mean": 16.0,
+            "turns_mean": 16.7,
             "turns_won_mean": -1.0,
             "win_rate": 0.0,
             "wins": 0

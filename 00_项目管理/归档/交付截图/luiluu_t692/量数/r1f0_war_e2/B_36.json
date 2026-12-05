@@ -15,7 +15,7 @@
     "war"
   ],
   "max_turns": 25,
-  "seconds": 52.432,
+  "seconds": 55.083,
   "seeds": [
     1,
     2,
@@ -44,7 +44,7 @@
                   "helper": 162,
                   "hits": 68,
                   "hp_audit": {},
-                  "hp_lost": 363824.0,
+                  "hp_lost": 335307.0,
                   "instant_loss": false,
                   "line": "war",
                   "lost": false,
@@ -73,12 +73,12 @@
                   "revive_items": 0,
                   "seed": 1,
                   "taken": {
-                    "2": 323293.0,
-                    "5": 11700.0
+                    "12": 11201.0,
+                    "2": 295275.0
                   },
                   "taken_raw": {
-                    "2": 549982.222222222,
-                    "5": 12108.2222222222
+                    "12": 11201.0,
+                    "2": 502758.888888889
                   },
                   "team": [
                     118,
@@ -101,9 +101,9 @@
                   "falls_total": 0,
                   "fixed": 0,
                   "helper": 162,
-                  "hits": 284,
+                  "hits": 232,
                   "hp_audit": {},
-                  "hp_lost": 8649899.0,
+                  "hp_lost": 7561138.0,
                   "instant_loss": false,
                   "line": "war",
                   "lost": false,
@@ -132,12 +132,12 @@
                   "revive_items": 0,
                   "seed": 2,
                   "taken": {
-                    "2": 1683259.0,
-                    "5": 67177.0
+                    "12": 808294.0,
+                    "2": 660220.0
                   },
                   "taken_raw": {
-                    "2": 2881382.03703703,
-                    "5": 69173.1111111111
+                    "12": 808294.0,
+                    "2": 1134014.07407407
                   },
                   "team": [
                     118,
@@ -147,7 +147,7 @@
                   ],
                   "team_idx": 0,
                   "timeout": false,
-                  "turns": 10,
+                  "turns": 9,
                   "won": true
                 },
                 {
@@ -160,9 +160,9 @@
                   "falls_total": 0,
                   "fixed": 0,
                   "helper": 162,
-                  "hits": 116,
+                  "hits": 176,
                   "hp_audit": {},
-                  "hp_lost": 2434883.0,
+                  "hp_lost": 2678079.0,
                   "instant_loss": false,
                   "line": "war",
                   "lost": false,
@@ -191,12 +191,12 @@
                   "revive_items": 0,
                   "seed": 3,
                   "taken": {
-                    "2": 660882.0,
-                    "5": 25800.0
+                    "12": 441571.0,
+                    "2": 529704.0
                   },
                   "taken_raw": {
-                    "2": 1127332.77777778,
-                    "5": 26473.6666666667
+                    "12": 441571.0,
+                    "2": 902369.444444444
                   },
                   "team": [
                     118,
@@ -206,7 +206,7 @@
                   ],
                   "team_idx": 0,
                   "timeout": false,
-                  "turns": 4,
+                  "turns": 5,
                   "won": true
                 }
               ],

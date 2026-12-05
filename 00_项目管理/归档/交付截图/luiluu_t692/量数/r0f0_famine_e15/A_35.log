@@ -1,0 +1,20 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+T536_BENCH|relem=15|rand=0|fixed=0|helem=1|hcalib100=0
+VP_TEST_MODE|entry=t438_d271_benchmark|real=false|isolated=false
+=== T438 TEMPLATE A (A_艰险顺推混搭对照(均req≈58)) diff=jianxian artifact=none teams=1 ===
+T536_RATE|A|35|famine|20416124|93|15|1.0000|1.0000
+T536_RATE|A|35|famine|20416124|20|15|1.0000|1.0000
+T536_RATE|A|35|famine|20416124|39|15|1.0000|1.0000
+T536_RATE|A|35|famine|20416124|117|15|1.0000|1.0000
+T536_RATE|A|35|famine|20416125|93|15|1.0000|1.0000
+T536_RATE|A|35|famine|20416125|20|15|1.0000|1.0000
+T536_RATE|A|35|famine|20416125|39|15|1.0000|1.0000
+T536_RATE|A|35|famine|20416125|117|15|1.0000|1.0000
+T536_RATE|A|35|famine|20416126|93|15|1.0000|1.0000
+T536_RATE|A|35|famine|20416126|20|15|1.0000|1.0000
+T536_RATE|A|35|famine|20416126|39|15|1.0000|1.0000
+T536_RATE|A|35|famine|20416126|117|15|1.0000|1.0000
+T438_ROW tpl=A diff=jianxian art=none floor=35 line=famine lv=80 win=3/3(100.0%) inst=0 turns=8.3 dead=0.00 falls=2.00
+T438_ROW tpl=A diff=jianxian art=none floor=35 line=TOTAL lv=80 win=3/3(100.0%) inst=0 turns=8.3 dead=0.00 falls=2.00 req=63.1(med=60,45..75) myth=0.0%
+T438_DONE seconds=38.08

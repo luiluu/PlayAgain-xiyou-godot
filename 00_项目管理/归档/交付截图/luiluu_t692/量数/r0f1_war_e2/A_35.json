@@ -15,7 +15,7 @@
     "war"
   ],
   "max_turns": 35,
-  "seconds": 89.721,
+  "seconds": 91.579,
   "seeds": [
     1,
     2,
@@ -44,7 +44,7 @@
                   "helper": 10,
                   "hits": 122,
                   "hp_audit": {},
-                  "hp_lost": 2542238.0,
+                  "hp_lost": 2548997.0,
                   "instant_loss": false,
                   "line": "war",
                   "lost": false,
@@ -73,10 +73,10 @@
                   "revive_items": 1,
                   "seed": 1,
                   "taken": {
-                    "2": 564248.0
+                    "2": 571547.0
                   },
                   "taken_raw": {
-                    "2": 893714.761904761
+                    "2": 876680.158730159
                   },
                   "team": [
                     93,
@@ -101,7 +101,7 @@
                   "helper": 10,
                   "hits": 105,
                   "hp_audit": {},
-                  "hp_lost": 2353801.0,
+                  "hp_lost": 2355177.0,
                   "instant_loss": false,
                   "line": "war",
                   "lost": false,
@@ -130,10 +130,10 @@
                   "revive_items": 1,
                   "seed": 2,
                   "taken": {
-                    "2": 528690.0
+                    "2": 530526.0
                   },
                   "taken_raw": {
-                    "2": 813098.095238095
+                    "2": 797601.26984127
                   },
                   "team": [
                     93,
@@ -158,7 +158,7 @@
                   "helper": 10,
                   "hits": 163,
                   "hp_audit": {},
-                  "hp_lost": 2942965.0,
+                  "hp_lost": 2948629.0,
                   "instant_loss": false,
                   "line": "war",
                   "lost": false,
@@ -187,10 +187,10 @@
                   "revive_items": 3,
                   "seed": 3,
                   "taken": {
-                    "2": 790048.0
+                    "2": 793757.0
                   },
                   "taken_raw": {
-                    "2": 1219813.57142857
+                    "2": 1196540.79365079
                   },
                   "team": [
                     93,
