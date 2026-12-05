@@ -5298,6 +5298,8 @@ def check_suit_template(_args) -> bool:
 # ---- 单件套装拆归固定词条 suit_single_fixed.json（养成线二期 2E，T672；XTianqiSuitFixed 读）----
 SUIT_SINGLE_CATS = ('combat', 'drop_money', 'empty')
 SUIT_OPEN_ETYPES = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13, 16, 17}
+# 返修 R1（P3-1）：固有特效标题里的占位字样——xx、套名前后单独一个「新／旧」（如「凯旋 新」）；「新手护符」这类词内的字不算
+SUIT_TITLE_PLACEHOLDER = re.compile(r'[xX]{2}|(^|\s)[新旧](\s|$)')
 
 
 def _extract_single_suit_effects(rec: dict) -> dict:
@@ -5408,6 +5410,11 @@ def suit_single_fixed_rules(t: dict, suits_db: list = None, suit_tpl: dict = Non
             check('suits.%s open 等于成员可穿并集' % sid, e['open'] == any_open, (e['open'], any_open))
         eff = e.get('effects', None)
         check('suits.%s effects 是字典' % sid, isinstance(eff, dict), eff)
+        if 'display_name' in e:
+            check('suits.%s display_name 是非空字符串' % sid, isinstance(e['display_name'], str) and e['display_name'].strip() != '', e['display_name'])
+        title = e.get('display_name') or e.get('name', '')
+        check('suits.%s 玩家看到的标题没有占位字样（xx／单独的新、旧）' % sid,
+              isinstance(title, str) and not SUIT_TITLE_PLACEHOLDER.search(title), title)
         if suits_db is not None and ok_sid:
             iv = int(sid)
             rec = suits_db[iv] if 0 < iv < len(suits_db) else None

@@ -2036,6 +2036,17 @@ class SuitSingleFixedCheckTest(unittest.TestCase):
         bad = chk.suit_single_fixed_rules(t, self.db, self.tpl)
         self.assertTrue(any('ledger_bucket' in x for x in bad), bad)
 
+    def test_rejects_placeholder_title(self):
+        for sid, title in (('135', None), ('32', None), ('8', '缝合小刀 旧')):
+            t = copy.deepcopy(self.t)
+            if title is None:
+                t['suits'][sid].pop('display_name')
+            else:
+                t['suits'][sid]['name'] = title
+            bad = chk.suit_single_fixed_rules(t, self.db, self.tpl)
+            self.assertTrue(any('suits.%s' % sid in x and '占位' in x for x in bad), (sid, bad))
+        self.assertIsNone(chk.SUIT_TITLE_PLACEHOLDER.search('新手护符'))
+
     def test_rejects_missing_single_suit(self):
         t = copy.deepcopy(self.t)
         t['suits'].pop('3')

@@ -293,6 +293,80 @@ func _run() -> void:
 		labels_on.any(func(t): return str(t) == "固有特效：缝合小刀") and not labels_on.any(func(t): return str(t).contains("已装备")),
 		labels_on)
 	_check("gear_info_off_original", labels_off.any(func(t): return str(t).contains("已装备")), labels_off)
+	# 返修 R1（P3-1）：黄金腰包、凯旋之歌标题改实名；49 套标题逐套扫，不再有 xx、单独的新／旧这类占位
+	var title_bad := []
+	var placeholder := RegEx.create_from_string("[xX]{2}|(^|\\s)[新旧](\\s|$)")
+	for k in suits_map:
+		var m0t: Dictionary = suits_map[k].members[0]
+		var gbox := VBoxContainer.new()
+		add_child(gbox)
+		XGearInfo.details(gbox, _db_gear(str(m0t.kind), int(m0t.id)), a)
+		var heads := []
+		for ch in gbox.get_children():
+			if ch is Label and (ch as Label).text.begins_with(XTianqiSuitFixed.LABEL_HEADER):
+				heads.append((ch as Label).text)
+		gbox.free()
+		var want := XTianqiSuitFixed.LABEL_HEADER + str(suits_map[k].get("display_name", suits_map[k].name))
+		if not heads.has(want) or heads.any(func(t): return placeholder.search(str(t).trim_prefix(XTianqiSuitFixed.LABEL_HEADER)) != null):
+			title_bad.append([k, heads])
+	var head_of := func(kind: String, gid: int) -> Array:
+		var hb := VBoxContainer.new()
+		add_child(hb)
+		XGearInfo.details(hb, _db_gear(kind, gid), a)
+		var hs := []
+		for ch in hb.get_children():
+			if ch is Label and (ch as Label).text.begins_with(XTianqiSuitFixed.LABEL_HEADER):
+				hs.append((ch as Label).text)
+		hb.free()
+		return hs
+	var belt_heads: Array = head_of.call("armor", 2543)
+	var song_m: Dictionary = suits_map["32"].members[0]
+	var song_heads: Array = head_of.call(str(song_m.kind), int(song_m.id))
+	_check("gear_info_titles_no_placeholder",
+		title_bad.is_empty() and belt_heads == ["固有特效：重伤与鱼咒"] and song_heads == ["固有特效：凯旋"],
+		[title_bad.slice(0, 5), belt_heads, song_heads])
+
+	# 4f. 返修 R1（P2-1）：混穿单件套＋多件套时，拆出的状态按拆前位置插回，同优先级先后不变。
+	# 吕布穿缝合小刀＋红魔重盔／重甲／重靴，刷新状态表后友方目标确认阶段输入 1～149 拆前拆后逐个相等（修前伤害 2：40 对 30），
+	# 另两组混穿同样对照；状态表（不排序）与 states／statesResist／skills 合并次序也逐项相等。
+	if s.actor(6) == null:
+		XTianqi._joining = true
+		s.add_actor(6)
+		XTianqi._joining = false
+	var lv: XActor = s.actor(6)
+	var ally: XActor = s.actor(_ids()[1])
+	var law_p2b := law_p2.duplicate(true)
+	var law_p3b := law_p3.duplicate(true)
+	var mix_cfgs := {
+		"lvbu_knife_hongmo": [knife, _db_gear("armor", 4184), _db_gear("armor", 4185), _db_gear("armor", 4186)],
+		"blade_belt_hongmo_mech": [_db_gear("weapon", 1071), _db_gear("armor", 2543), _db_gear("armor", 4438), _db_gear("armor", 4439), _db_gear("armor", 4440)],
+		"eyepatch_mostar_law": [_db_gear("armor", 1611), _db_gear("armor", 4094), law_shoe, law_p2b, law_p3b],
+	}
+	var mix_bad := {}
+	for cfg in mix_cfgs:
+		var recs: Array = mix_cfgs[cfg]
+		var runs := []
+		for en in [false, true]:
+			XTianqiSuitFixed.ENABLED = en
+			_equip_records(lv, recs)
+			var order := []
+			for x in lv.states():
+				order.append(int(x.get("id", 0)))
+			var merged := {}
+			for key in ["states", "statesResist", "skills"]:
+				merged[key] = XTianqiSuitFixed.merge_ids(lv, key, XEquipSuits.ids(lv, key))
+			var outs := []
+			for v in range(1, 150):
+				outs.append(XDamage.apply_state_effects(float(v), _skill(), lv, ally, [], "confirm"))
+			runs.append({"order": order, "merged": merged, "outs": outs})
+		var diffs := []
+		for i in range(149):
+			if runs[0].outs[i] != runs[1].outs[i]:
+				diffs.append([i + 1, runs[0].outs[i], runs[1].outs[i]])
+		if runs[0].order != runs[1].order or runs[0].merged != runs[1].merged or not diffs.is_empty():
+			mix_bad[cfg] = {"order": [runs[0].order, runs[1].order], "merged_eq": runs[0].merged == runs[1].merged, "diff_n": diffs.size(), "diff": diffs.slice(0, 3)}
+	XTianqiSuitFixed.ENABLED = true
+	_check("mixed_wear_confirm_order_equal", mix_bad.is_empty(), mix_bad)
 
 	# 五、西游档零改动（XTianqi.active == false）
 	var lg_xy := _logic(false)

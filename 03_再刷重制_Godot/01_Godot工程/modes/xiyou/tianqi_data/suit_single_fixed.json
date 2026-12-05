@@ -175,7 +175,7 @@
       }
     },
     "32": {
-      "name": "凯旋 新",
+      "name": "凯旋 新", "display_name": "凯旋",
       "category": "combat",
       "open": true,
       "ledger_bucket": "equip",
@@ -531,7 +531,7 @@
       }
     },
     "135": {
-      "name": "xx套装",
+      "name": "xx套装", "display_name": "重伤与鱼咒",
       "category": "combat",
       "open": true,
       "ledger_bucket": "equip",

@@ -31,7 +31,7 @@ static func details(parent: Control, item: Dictionary, a: XActor = null) -> void
 		var suit := XDB.rec("EquipSuits",int(suit_id))
 		if suit.is_empty():continue
 		if XTianqiSuitFixed.is_fixed_suit(int(suit_id)):
-			text(parent,XTianqiSuitFixed.fixed_header(str(suit.name)),XUI.SYSTEM)
+			text(parent,XTianqiSuitFixed.fixed_header(str(suit.name),int(suit_id)),XUI.SYSTEM)
 			for bonus in suit.bonuses:
 				text(parent,bonus_text(bonus),XUI.POWER_UP if a!=null else XUI.TEXT,20)
 			continue

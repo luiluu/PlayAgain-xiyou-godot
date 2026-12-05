@@ -28,9 +28,15 @@ static func _active_now(a: XActor) -> Array:
 	var defs: Array = XDB.table("EquipSuits")
 	var pieces := XTianqiSuitFixed.strip_single(a, XTianqiSuits.filter_suits(a, counts(a)))  # 天启篇一人最多两套（T513）＋单件套拆归固词（T672），西游档原样
 	for id in pieces:
-		if id <= 0 or id >= defs.size() or defs[id] == null:continue
-		for b in XTianqiSuits.bonuses_of(a, id, int(pieces[id]), defs[id].bonuses):  # 天启篇原版套装模板（T515，西游档原样）
-			if int(pieces[id]) >= int(b.requirePieces):out.append(b)
+		out.append_array(suit_bonuses(a, id, int(pieces[id]), defs))
+	return out
+
+## 一套在 n 件时生效的档位（_active_now 与 XTianqiSuitFixed 拆前顺序复原共用）
+static func suit_bonuses(a: XActor, id: int, n: int, defs: Array) -> Array:
+	var out := []
+	if id <= 0 or id >= defs.size() or defs[id] == null:return out
+	for b in XTianqiSuits.bonuses_of(a, id, n, defs[id].bonuses):  # 天启篇原版套装模板（T515，西游档原样）
+		if n >= int(b.requirePieces):out.append(b)
 	return out
 
 static func value(a: XActor, group: String, id: int, rate: bool) -> float:

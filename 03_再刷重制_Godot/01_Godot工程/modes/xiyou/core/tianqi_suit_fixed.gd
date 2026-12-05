@@ -64,10 +64,17 @@ static func is_fixed_suit(suit_id: int) -> bool:
 
 
 ## 旧详情页标题前缀（西游档／开关关原样返回 suit_name）
-static func fixed_header(suit_name: String) -> String:
+## 返修 R1（P3-1）：表里给了 display_name 的套（原版套名是 xx套装、凯旋 新 这类占位）改显示它
+static func fixed_header(suit_name: String, suit_id := 0) -> String:
 	if not on():
 		return suit_name
-	return LABEL_HEADER + suit_name
+	return LABEL_HEADER + display_name(suit_id, suit_name)
+
+
+## 拆出单件套给玩家看的名字：表里 display_name 优先，没有就用原版套名
+static func display_name(suit_id: int, fallback: String) -> String:
+	var dn := str(entry_of(suit_id).get("display_name", "")) if suit_id > 0 else ""
+	return dn if dn != "" else fallback
 
 
 ## XEquipSuits._active_now 入口：把所有纯单件套从 XEquipSuits 活跃字典剥离（西游档／开关关原样返回 pieces）
@@ -101,7 +108,7 @@ static func _build_bonus(sid: int) -> Dictionary:
 		"sparamRate": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
 		"bResultPlus": [0.0, 0.0, 0.0],
 		"bResultRate": [1.0, 1.0, 1.0],
-		"tqSuitFixed": {"suit": sid, "bucket": "equip", "name": str(entry.get("name", ""))},
+		"tqSuitFixed": {"suit": sid, "bucket": "equip", "name": str(entry.get("display_name", entry.get("name", "")))},
 	}
 	if not entry.is_empty():
 		var eff: Dictionary = entry.get("effects", {})
@@ -225,16 +232,42 @@ static func ids(a, key: String) -> Array:
 
 
 ## XActor 入口：把拆出单件套的 ID 去重并入 XEquipSuits.ids 结果（西游档／开关关原样返回 base_ids）
+## 返修 R1（P2-1）：拆出的 ID 按拆前的套装位置插回，不再统一追加在末尾——
+## 同优先级状态的先后（确认阶段等按状态表顺序结算）与拆前完全一致。
 static func merge_ids(a, key: String, base_ids: Array) -> Array:
 	if not on(a):
 		return base_ids
-	var extra := ids(a, key)
-	if extra.is_empty():
+	if ids(a, key).is_empty():
 		return base_ids
-	var out := base_ids.duplicate()
-	for iv in extra:
-		if not out.has(iv):
-			out.append(iv)
+	var act := a as XActor
+	if XActor.READ_MEMO and XActor._read_depth > 0:
+		var m := act._read_memo()
+		var mk := ("sfo1_" if act._cat_bare else "sfo0_") + key
+		if m.has(mk):
+			return (m[mk] as Array).duplicate()
+		var gen := XActor._read_gen
+		var fresh := _ordered_ids(act, key)
+		if gen == XActor._read_gen:
+			m[mk] = fresh
+			return fresh.duplicate()
+		return fresh
+	return _ordered_ids(act, key)
+
+
+## 按拆前 XEquipSuits._active_now 的套装次序（counts→filter_suits，不剥单件套）重排：
+## 单件套取拆出后的固有特效，其余套取 XEquipSuits 同一套的生效档，整体去重
+static func _ordered_ids(a: XActor, key: String) -> Array:
+	var out := []
+	var defs: Array = XDB.table("EquipSuits")
+	var pieces := XTianqiSuits.filter_suits(a, XEquipSuits.counts(a))
+	for id in pieces:
+		var sid := int(id)
+		var rows: Array = [_build_bonus(sid)] if is_single_suit(sid) else XEquipSuits.suit_bonuses(a, sid, int(pieces[id]), defs)
+		for b in rows:
+			for v in b.get(key, []):
+				var iv := int(v)
+				if not out.has(iv):
+					out.append(iv)
 	return out
 
 
