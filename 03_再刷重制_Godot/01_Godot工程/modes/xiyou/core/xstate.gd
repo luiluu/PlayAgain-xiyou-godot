@@ -279,7 +279,7 @@ static func new_game(difficulty_id: int, starter_id: int, companions: Array) -> 
 
 ## MV setupNewGame：System 的初始队伍（西游为空）与起点（Map001 (7,10)），难度取 Vitsuno_Difficulty 的 Init Difficulty ID。
 ## 之后由 Map001/Map002/Map221 的原版事件选存档位、难度、英雄与教派。
-static func new_game_blank() -> XState:
+static func new_game_blank(is_tianqi := false) -> XState:
 	var s := XState.new()
 	var sys := XDB.system()
 	s.followers_visible = bool(sys.get("optFollowers", false))
@@ -294,7 +294,8 @@ static func new_game_blank() -> XState:
 	XSave.current_slot = 0
 	XGlobalVars.apply(s)  # Game_Map.initialize：跨存档变量盖到新局
 	_become_current(s)
-	XQilinxing.on_new_game(s)  # A2：原版 installTransplantGapBackfillRuntime 新开档置 revision=1，不再补发
+	if not is_tianqi:
+		XQilinxing.on_new_game(s)  # A2：原版 installTransplantGapBackfillRuntime 新开档置 revision=1，不再补发（天启篇开局不写）
 	XWeakChallenge.sync_actors(s)
 	return s
 

@@ -197,6 +197,8 @@ static func rec(name: String, id: int) -> Dictionary:
 		return XTianqiElementEffects.state_rec(id)  # 天启篇元素独特效果（T480）的新状态（表外号段 10940～10951）
 	if name == "States" and XXufeng.has_out_state(id) and XXufeng.xiyou_save_on():
 		return XXufeng.out_state_rec(id, t)  # 西游档徐凤年表外状态：9997 神秘成圣副本 19501（T440）、剑九收剑 19502／力竭 19503（T586），仅西游档可读
+	if XQilinxing.has_out_rec(name, id) and XQilinxing.xiyou_save_on():
+		return XQilinxing.out_rec(name, id, t)  # 西游档 142 天海麒麟星表外记录：领袖技/状态 19601、专武升级图纸 3501/3502（T702，仅西游档可读）
 	if id >= t.size() and XTianqiElements.has_new(name, id):
 		return XTianqiElements.new_rec(name, id, t)  # 天启篇元素重做：新转换书道具/技能/公共事件
 	if id >= t.size() and XTianqiSecrets.has_new(name, id):

@@ -39,6 +39,7 @@ func _run() -> void:
 	_check_b1_sanshi_and_states()
 	_check_b2_auras_and_armors()
 	_check_b3_weapons_and_sync()
+	await _check_b3_b5_recipes_scheme_a()
 	_check_b4_fabao49_and_shop()
 	_check_b5_suit201_and_sync()
 	_check_b6_10107()
@@ -207,6 +208,43 @@ func _check_a2_backfill() -> void:
 	var s_new := XState.new_game_blank()
 	check("a2_new_game_marked", int(s_new.flags.get(XQilinxing.BACKFILL_FLAG, 0)) == XQilinxing.BACKFILL_REVISION)
 
+	# R1 P2-1：A134 存普通仓、A135 存星级仓、W83 存普通仓、A128 存星级仓，老档读档不得重复补发
+	var tmp_sw := OS.get_temp_dir().path_join("t702_star_wh_%d.json" % Time.get_ticks_usec())
+	var prev_sw_path := XStarWarehouse.path_override
+	XStarWarehouse.path_override = tmp_sw
+	XStarWarehouse._loaded_path = "<unloaded>"
+	var s_wh := XState.new_game_blank()
+	s_wh.set_switch(2494, true)
+	s_wh.flags.erase(XQilinxing.BACKFILL_FLAG)
+	s_wh.set_self_switch(4, 11, "A", true)
+	s_wh.add_actor(154)
+	s_wh.add_actor(159)
+	XWarehouse.create(s_wh, "<仓库:999>")
+	s_wh.gain_gear("armor", 134, 1)
+	s_wh.gain_gear("armor", 135, 1)
+	s_wh.gain_gear("weapon", 83, 1)
+	s_wh.gain_gear("armor", 128, 1)
+	var bag_134: Dictionary = s_wh.gear.filter(func(e): return e.kind == "armor" and int(e.base) == 134)[0]
+	var bag_135: Dictionary = s_wh.gear.filter(func(e): return e.kind == "armor" and int(e.base) == 135)[0]
+	var bag_83: Dictionary = s_wh.gear.filter(func(e): return e.kind == "weapon" and int(e.base) == 83)[0]
+	var bag_128: Dictionary = s_wh.gear.filter(func(e): return e.kind == "armor" and int(e.base) == 128)[0]
+	check("a2_wh_deposit_134", XWarehouse.deposit(s_wh, "armor", bag_134))
+	check("a2_wh_deposit_83", XWarehouse.deposit(s_wh, "weapon", bag_83))
+	check("a2_sw_deposit_135", XStarWarehouse.deposit_gear(s_wh, bag_135) == "")
+	check("a2_sw_deposit_128", XStarWarehouse.deposit_gear(s_wh, bag_128) == "")
+	var raw_wh := s_wh.to_dict()
+	var s_wh_re := XState.from_dict(raw_wh)
+	check("a2_no_dup_normal_and_star_wh",
+		s_wh_re.gear_count("armor", 134) == 0 and s_wh_re.gear_count("armor", 135) == 0
+		and s_wh_re.gear_count("weapon", 83) == 0 and s_wh_re.gear_count("armor", 128) == 0,
+		[s_wh_re.gear_count("armor", 134), s_wh_re.gear_count("armor", 135), s_wh_re.gear_count("weapon", 83), s_wh_re.gear_count("armor", 128)])
+	check("a2_wh_kept_originals",
+		XStarWarehouse.gear().size() == 2 and int(s_wh_re.warehouses["仓库"].items.armor.size()) == 1 and int(s_wh_re.warehouses["仓库"].items.weapon.size()) == 1)
+	DirAccess.remove_absolute(tmp_sw)
+	DirAccess.remove_absolute(tmp_sw.trim_suffix(".json") + ".ksv")
+	XStarWarehouse.path_override = prev_sw_path
+	XStarWarehouse._loaded_path = "<unloaded>"
+
 
 # ---- 3. B1：三誓动作序列、三教极元 2733/2735/2737、人问/地问 2734/2736、圣剑三绝 10592、天剑 +50% ----
 func _check_b1_sanshi_and_states() -> void:
@@ -280,8 +318,10 @@ func _check_b2_auras_and_armors() -> void:
 	check("b2_armor134_shares_4892", a142.skill_ids.has(4892) and ally.skill_ids.has(4892))
 	var logic := _make_battle(s, 1)
 	check("b2_4892_pushes_state_2291", logic.actors[1].is_state_affected(2291), logic.actors[1].state_ids)
-	check("b2_2291_regen_and_mit", logic.actors[1].xparam(7) >= 0.5 and float(logic.actors[1].passive_cache().harmRe.get(1, 0.0)) >= 18000.0,
-		[logic.actors[1].xparam(7), logic.actors[1].passive_cache().harmRe.get(1, 0.0)])
+	var hre: Dictionary = logic.actors[1].passive_cache().harmRe
+	var all_yutian_elems := XQilinxing.YUTIAN_ELEMENTS.all(func(e): return float(hre.get(int(e), 0.0)) >= 18000.0)
+	check("b2_2291_regen_and_mit_all_elems", logic.actors[1].xparam(7) >= 0.5 and all_yutian_elems,
+		[logic.actors[1].xparam(7), hre])
 	logic.end_battle(0)
 
 	# Armor 7989 麒麟啸风甲（在 142 未进阶时）→ 共享 1 阶 10616 麒麟光环
@@ -291,21 +331,20 @@ func _check_b2_auras_and_armors() -> void:
 	check("b2_armor7989_shares_10616", s2.actor(142).skill_ids.has(10616) and s2.actor(1).skill_ids.has(10616))
 
 
-# ---- 5. B3：W73 扣半蓝与 W73/74/75 神圣增伤 + 老档实例双向同步 ----
+# ---- 5. B3：W73 保留原版 MMP×0.5（R1 P1-1）+ W73/74/75 神圣增伤 + 老档实例双向同步 ----
 func _check_b3_weapons_and_sync() -> void:
 	var s := _make_xiyou(60, [142])
 	var a := s.actor(142)
-	var mmp_bare := a.param(1)
 	var holy_bare := XDamage.own_bonus(a, 8)
-	_equip_base(s, a, "weapon", 73, 0)
-	check("b3_w73_no_half_mmp", a.param(1) >= mmp_bare, [mmp_bare, a.param(1)])
+	var w73 := _equip_base(s, a, "weapon", 73, 0)
+	check("b3_w73_keeps_half_mmp_trait", (w73.traits as Array).any(func(t): return int(t.code) == 21 and int(t.dataId) == 1 and is_equal_approx(float(t.value), 0.5)))
 	check("b3_w73_holy_150", is_equal_approx(XDamage.own_bonus(a, 8) - holy_bare, 1.5), XDamage.own_bonus(a, 8) - holy_bare)
 	_equip_base(s, a, "weapon", 74, 0)
 	check("b3_w74_holy_200", is_equal_approx(XDamage.own_bonus(a, 8) - holy_bare, 2.0), XDamage.own_bonus(a, 8) - holy_bare)
 	_equip_base(s, a, "weapon", 75, 0)
 	check("b3_w75_holy_250", is_equal_approx(XDamage.own_bonus(a, 8) - holy_bare, 2.5), XDamage.own_bonus(a, 8) - holy_bare)
 
-	# 老档已有原版 W73（带扣半蓝 + 宝珠额外神圣 +0.30）：读档同步 + 关开关双向还原
+	# 老档已有原版 W73（带原版 MMP×0.5 + 宝珠额外神圣 +0.30）：读档同步 + 关开关双向还原
 	XQilinxing.ENABLED = false
 	XQilinxing.clear_cache()
 	var s_old := _make_xiyou(60, [142])
@@ -319,7 +358,7 @@ func _check_b3_weapons_and_sync() -> void:
 	var s_reloaded := XState.from_dict(raw_old.duplicate(true))
 	var w_after: Dictionary = s_reloaded.actor(142).equips[0]
 	check("b3_old_w73_sync_holy_keep_orb", is_equal_approx(float(w_after.yep.elementAmplify.get("8", 0.0)), 1.8), w_after.yep.elementAmplify)
-	check("b3_old_w73_sync_no_half_trait", not (w_after.traits as Array).any(func(t): return int(t.code) == 21 and int(t.dataId) == 1 and is_equal_approx(float(t.value), 0.5)))
+	check("b3_old_w73_sync_keeps_half_trait", (w_after.traits as Array).any(func(t): return int(t.code) == 21 and int(t.dataId) == 1 and is_equal_approx(float(t.value), 0.5)))
 
 	XQilinxing.ENABLED = false
 	XQilinxing.clear_cache()
@@ -329,6 +368,63 @@ func _check_b3_weapons_and_sync() -> void:
 	check("b3_old_w73_rollback_half_trait", (w_back.traits as Array).any(func(t): return int(t.code) == 21 and int(t.dataId) == 1 and is_equal_approx(float(t.value), 0.5)))
 	XQilinxing.ENABLED = true
 	XQilinxing.clear_cache()
+
+
+# ---- 5b. B3/B5 方案 A（Kyo 12-05 定案，仅西游档）：专武图纸掉落/配方 463/464、战甲配方 460/462 ----
+func _check_b3_b5_recipes_scheme_a() -> void:
+	var s := _make_xiyou(60, [142])
+	# E584 / E601 各 0.5% 掉 3501 / 3502
+	var e584_extra := XBattleLogic._extra_drops(XDB.rec("Enemies", 584))
+	var e601_extra := XBattleLogic._extra_drops(XDB.rec("Enemies", 601))
+	check("b3a_e584_drops_3501_0.5pct", e584_extra.any(func(d): return int(d.kind) == 1 and int(d.id) == XQilinxing.ITEM_BP_W74 and is_equal_approx(float(d.rate), 0.005)), e584_extra)
+	check("b3a_e601_drops_3502_0.5pct", e601_extra.any(func(d): return int(d.kind) == 1 and int(d.id) == XQilinxing.ITEM_BP_W75 and is_equal_approx(float(d.rate), 0.005)), e601_extra)
+	var bp74 := XDB.rec("Items", XQilinxing.ITEM_BP_W74)
+	var bp75 := XDB.rec("Items", XQilinxing.ITEM_BP_W75)
+	check("b3a_bp_items_valid",
+		str(bp74.get("name", "")) == "配方:麒麟对剑*极" and int(bp74.effects[0].dataId) == 1298
+		and str(bp75.get("name", "")) == "配方:麒麟对剑*星" and int(bp75.effects[0].dataId) == 1299,
+		[bp74.get("name"), bp75.get("name")])
+
+	# CE 1298/1299 学 463/464；W73 + 236×50 → W74；W74 + 640×50 → W75
+	await _run_ce(s, 1298)
+	await _run_ce(s, 1299)
+	var r463 := XCrafting.recipe(463)
+	var r464 := XCrafting.recipe(464)
+	check("b3a_ce_learns_463_464", not r463.is_empty() and not r464.is_empty() and XCrafting.known(s, r463) and XCrafting.known(s, r464))
+	s.gain_gear("weapon", 73, 1)
+	s.gain_item(236, 50)
+	check("b3a_r463_craftable", XCrafting.craftable(s, r463))
+	var out74 := XCrafting.craft(s, r463, 0.0)
+	check("b3a_r463_crafted_w74", int(out74.get("id", 0)) == 74 and s.gear_count("weapon", 73) == 0 and s.gear_count("weapon", 74) == 1 and s.item_count(236) == 0)
+	var w74_inst: Dictionary = s.gear.filter(func(e): return e.kind == "weapon" and int(e.base) == 74)[0]
+	check("b3a_crafted_w74_has_holy200", is_equal_approx(float(w74_inst.get("yep", {}).get("elementAmplify", {}).get("8", 0.0)), 2.0))
+	s.gain_item(640, 50)
+	check("b3a_r464_craftable", XCrafting.craftable(s, r464))
+	var out75 := XCrafting.craft(s, r464, 0.0)
+	check("b3a_r464_crafted_w75", int(out75.get("id", 0)) == 75 and s.gear_count("weapon", 74) == 0 and s.gear_count("weapon", 75) == 1 and s.item_count(640) == 0)
+	var w75_inst: Dictionary = s.gear.filter(func(e): return e.kind == "weapon" and int(e.base) == 75)[0]
+	check("b3a_crafted_w75_has_holy250", is_equal_approx(float(w75_inst.get("yep", {}).get("elementAmplify", {}).get("8", 0.0)), 2.5))
+
+	# CE 9035/9036 学 460/462（珠宝）；Armor 7989×1 + 2530×200 + 2867×5 → Armor 134 / 135
+	await _run_ce(s, 9035)
+	await _run_ce(s, 9036)
+	var r460 := XCrafting.recipe(460)
+	var r462 := XCrafting.recipe(462)
+	check("b5a_ce_learns_460_462_jewelry",
+		not r460.is_empty() and not r462.is_empty()
+		and str(r460.category) == "珠宝" and str(r462.category) == "珠宝"
+		and XCrafting.known(s, r460) and XCrafting.known(s, r462))
+	s.gain_gear("armor", 7989, 2)
+	s.gain_item(2530, 400)
+	s.gain_item(2867, 10)
+	check("b5a_r460_r462_craftable", XCrafting.craftable(s, r460) and XCrafting.craftable(s, r462))
+	var out134 := XCrafting.craft(s, r460, 0.0)
+	var out135 := XCrafting.craft(s, r462, 0.0)
+	check("b5a_crafted_134_135",
+		int(out134.get("id", 0)) == 134 and int(out135.get("id", 0)) == 135
+		and s.gear_count("armor", 7989) == 0 and s.gear_count("armor", 134) == 1 and s.gear_count("armor", 135) == 1
+		and s.item_count(2530) == 0 and s.item_count(2867) == 0)
+	await get_tree().process_frame
 
 
 # ---- 6. B4：法宝 49 空状态 2498 + 铁匠 Map132 EV12 0 价不动 ----
@@ -464,8 +560,37 @@ func _check_b8_b9_b10() -> void:
 	# B8 保持原样：10098 仍全体 scope=2；CE 9024/9025 无随机分支
 	check("b8_10098_scope2_kept", int(XDB.rec("Skills", 10098).scope) == 2)
 	check("b8_ce9024_no_rand_kept", not (XDB.rec("CommonEvents", 9024).list as Array).any(func(c): return int(c.code) == 122))
-	# B9：142 放首位触发 XLeadActor → 10102
-	check("b9_lead_skill_10102", XLeadActor.skill_of(142) == 10102 and XLeadActor.is_leader(s, 142))
+	# B9（R1 P2-4）：142 首位独有领袖技 19601（不复用 B2 全队共享 10102），换到第二位撤销 19601 但保留 10102
+	check("b9_lead_skill_distinct", XLeadActor.skill_of(142) == XQilinxing.SKILL_LEAD_DARK_JUSTICE and XLeadActor.skill_of(142) != 10102 and XLeadActor.is_leader(s, 142))
+	XPartySkills.finish(s)
+	var lead_learners: Array = s.party_skills.get("lead", {}).get("learners", [])
+	check("b9_lead_learners_nonempty", lead_learners.has(142) and lead_learners.has(1), lead_learners)
+	check("b9_slot0_has_19601_and_10102", s.actor(1).skill_ids.has(XQilinxing.SKILL_LEAD_DARK_JUSTICE) and s.actor(1).skill_ids.has(10102))
+	var logic_lead := _make_battle(s, 1)
+	check("b9_slot0_battle_pushes_lead_state",
+		logic_lead.actors[0].is_state_affected(XQilinxing.STATE_LEAD_DARK_JUSTICE)
+		and logic_lead.actors[1].is_state_affected(XQilinxing.STATE_LEAD_DARK_JUSTICE)
+		and logic_lead.actors[1].is_state_affected(2584),
+		[logic_lead.actors[0].state_ids, logic_lead.actors[1].state_ids])
+	var ally_mhp_lead: int = logic_lead.actors[1].param(0)
+	logic_lead.end_battle(0)
+
+	# 142 移到第 2 位（slot 1）：领袖技 19601 与状态 19601 均撤销，但 B2 全队光环 10102 与状态 2584 保留
+	s.set_battle_slot(0, 1)
+	s.set_battle_slot(1, 142)
+	XPartySkills.finish(s)
+	check("b9_slot1_removes_19601_keeps_10102",
+		not s.actor(142).skill_ids.has(XQilinxing.SKILL_LEAD_DARK_JUSTICE)
+		and not s.actor(1).skill_ids.has(XQilinxing.SKILL_LEAD_DARK_JUSTICE)
+		and s.actor(1).skill_ids.has(10102))
+	var logic_nolead := _make_battle(s, 1)
+	check("b9_slot1_battle_no_lead_state",
+		not logic_nolead.actors[0].is_state_affected(XQilinxing.STATE_LEAD_DARK_JUSTICE)
+		and not logic_nolead.actors[1].is_state_affected(XQilinxing.STATE_LEAD_DARK_JUSTICE)
+		and logic_nolead.actors[0].is_state_affected(2584)
+		and ally_mhp_lead > logic_nolead.actors[0].param(0),
+		[ally_mhp_lead, logic_nolead.actors[0].param(0)])
+	logic_nolead.end_battle(0)
 	# B10：10104 踏水无痕在 action_plus_set 包含 1.0 与 0.35 两项
 	var aps := s.actor(142).action_plus_set()
 	check("b10_tashui_1.0_and_0.35", aps.has(1.0) and aps.has(0.35), aps)
@@ -513,7 +638,7 @@ func _check_b13_ce1438() -> void:
 	for c in ce.list:
 		if int(c.code) == 355:
 			text = str(c.parameters[0])
-	check("b13_ce1438_fixed_toast", text.contains("获得了 麒麟啸风甲！") and not text.contains("7989"), text)
+	check("b13_ce1438_fixed_toast", text.contains("获得了麒麟啸风甲！") and not text.contains("7989"), text)
 	await get_tree().process_frame
 
 
@@ -521,7 +646,7 @@ func _check_b13_ce1438() -> void:
 func _check_fast_path_and_rollback() -> void:
 	var s := _make_xiyou(60, [142])
 	var was_fast := XDB.XIYOU_REC_FAST
-	for pair in [["Skills", 10098], ["Skills", 10107], ["Skills", 10589], ["Skills", 4892], ["States", 2498], ["States", 2733], ["Weapons", 73], ["Armors", 7989]]:
+	for pair in [["Skills", 10098], ["Skills", 10107], ["Skills", 10589], ["Skills", 4892], ["States", 2498], ["States", 2733], ["Weapons", 73], ["Armors", 7989], ["Enemies", 584], ["Enemies", 601]]:
 		XDB.XIYOU_REC_FAST = true
 		var a := XDB.rec(str(pair[0]), int(pair[1]))
 		XDB.XIYOU_REC_FAST = false
@@ -540,16 +665,20 @@ func _check_fast_path_and_rollback() -> void:
 	check("rollback_2498_empty", (XDB.rec("States", 2498).traits as Array).is_empty())
 	check("rollback_lead_0", XLeadActor.skill_of(142) == 0)
 	check("rollback_tashui_no_0.35", not s.actor(142).action_plus_set().has(0.35))
+	check("rollback_out_recs_empty", XDB.rec("Items", XQilinxing.ITEM_BP_W74).is_empty() and XDB.rec("Skills", XQilinxing.SKILL_LEAD_DARK_JUSTICE).is_empty())
+	check("rollback_recipes_458", XCrafting.recipes().size() == 458 and XCrafting.recipe(460).is_empty() and XCrafting.recipe(463).is_empty())
 	XQilinxing.ENABLED = true
 	XQilinxing.clear_cache()
 
 
-# ---- 14. 天启篇零影响 ----
+# ---- 14. 天启篇零影响（含 R1 P2-2 开局无补发标记 + R1 P2-3 关新 AI 估伤不放大 100 倍） ----
 func _check_tianqi_zero_impact() -> void:
 	var tq := Kit.new_game()
+	check("tq_new_game_no_backfill_flag", not tq.flags.has(XQilinxing.BACKFILL_FLAG), tq.flags.keys())
 	tq.add_actor(142)
 	tq.actor(142).change_level(60)
-	tq.flags.erase(XQilinxing.BACKFILL_FLAG)
+	tq.add_actor(146)
+	tq.actor(146).change_level(60)
 	tq.set_self_switch(4, 11, "A", true)
 	var tq_raw := tq.to_dict()
 
@@ -560,8 +689,29 @@ func _check_tianqi_zero_impact() -> void:
 	check("tq_no_backfill", tq_on.gear_count("armor", 135) == 0 and tq_on.gear_count("armor", 134) == 0)
 	check("tq_lead_0", XLeadActor.skill_of(142) == 0)
 	check("tq_tashui_no_0.35", not tq_on.actor(142).action_plus_set().has(0.35))
+	check("tq_no_extra_recipes_or_bps",
+		XCrafting.recipes().size() == 458 and XCrafting.recipe(460).is_empty() and XCrafting.recipe(463).is_empty()
+		and XDB.rec("Items", XQilinxing.ITEM_BP_W74).is_empty() and XDB.rec("Items", XQilinxing.ITEM_BP_W75).is_empty()
+		and XDB.rec("Skills", XQilinxing.SKILL_LEAD_DARK_JUSTICE).is_empty())
+	# R1 P2-3：天启篇档关新 AI 开关，146 普攻估伤保持原版回退值（不被放大 100 倍）
+	tq_on.set_battle_slot(0, 146)
+	var tq_logic := _make_battle(tq_on, 1)
+	var a146: XActor = tq_logic.actors[0]
+	var tq_foe: XBattler = tq_logic.enemies[0]
+	var atk := XDB.rec("Skills", 1)
+	var was_tq_ai := XSmartAI.o_tianqi_smart_ai
+	XSmartAI.o_tianqi_smart_ai = false
+	XSmartAI.FIX_IMPORTED_AI_BALANCE = true
+	var d146_fix_on := XSmartAI.new(tq_logic, a146)._safe_damage(a146, tq_foe, atk)
+	XSmartAI.FIX_IMPORTED_AI_BALANCE = false
+	var d146_fix_off := XSmartAI.new(tq_logic, a146)._safe_damage(a146, tq_foe, atk)
+	XSmartAI.FIX_IMPORTED_AI_BALANCE = true
+	XSmartAI.o_tianqi_smart_ai = was_tq_ai
+	check("tq_ai_off_146_unchanged", d146_fix_off > 0.0 and is_equal_approx(d146_fix_on, d146_fix_off), [d146_fix_on, d146_fix_off])
+	tq_logic.end_battle(0)
+
 	var snap_on := {}
-	for pair in [["Skills", 10098], ["Skills", 10107], ["Skills", 10589], ["Skills", 4892], ["States", 2291], ["States", 2498], ["States", 2733], ["Weapons", 73], ["Armors", 134], ["Armors", 7989], ["CommonEvents", 2500], ["CommonEvents", 9039]]:
+	for pair in [["Skills", 10098], ["Skills", 10107], ["Skills", 10589], ["Skills", 4892], ["States", 2291], ["States", 2498], ["States", 2733], ["Weapons", 73], ["Armors", 134], ["Armors", 7989], ["Enemies", 584], ["Enemies", 601], ["CommonEvents", 1298], ["CommonEvents", 1299], ["CommonEvents", 2500], ["CommonEvents", 9039]]:
 		snap_on["%s:%d" % pair] = JSON.stringify(XDB.rec(str(pair[0]), int(pair[1])))
 
 	XQilinxing.ENABLED = false

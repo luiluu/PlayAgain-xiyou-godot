@@ -14,6 +14,7 @@ const ACTOR := 142
 const SKILL_REN := 10098
 const SKILL_DI := 10099
 const SKILL_TIAN := 10100
+const SKILL_LEAD_DISPLAY := 10101
 const SKILL_DARK_JUSTICE := 10102
 const SKILL_TASHUI := 10104
 const SKILL_CHAOS_CIRCLE := 10105
@@ -28,6 +29,13 @@ const SKILL_SHENGJIAN := 10592
 const SKILL_YUTIAN_AURA := 4892
 const ADVANCE_AURAS := {10616: 7429, 10617: 7430, 10618: 7431, 10619: 7432}
 
+# 西游档表外号段（仅西游档经 XDB.rec 返回，不动共享原表、天启篇不可见）
+const SKILL_LEAD_DARK_JUSTICE := 19601  # B9 142 首位专属领袖效果技（克隆自 10101，挂开战状态 19601）
+const STATE_LEAD_DARK_JUSTICE := 19601  # B9 142 首位专属领袖状态（仅战斗生效，8 维 ×1.05、爆伤 +25%）
+const ITEM_BP_W74 := 3501               # B3 方案 A：配方:麒麟对剑*极（E584 0.5% 掉，调 CE 1298 学配方 463）
+const ITEM_BP_W75 := 3502               # B3 方案 A：配方:麒麟对剑*星（E601 0.5% 掉，调 CE 1299 学配方 464）
+const ENEMY_BP_DROPS := {584: ITEM_BP_W74, 601: ITEM_BP_W75}
+
 const STATE_YUTIAN := 2291
 const STATE_BORUO := 2498
 const STATE_SANJIAO_REN := 2733
@@ -35,6 +43,7 @@ const STATE_RENWEN := 2734
 const STATE_SANJIAO_DI := 2735
 const STATE_DIWEN := 2736
 const STATE_SANJIAO_TIAN := 2737
+const YUTIAN_ELEMENTS := [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15]
 
 const WPN_HOLY_AMP := {73: 150, 74: 200, 75: 250}
 const ARMOR_BORUO := 49
@@ -44,9 +53,16 @@ const TRACKED_ARMORS := [49, 133, 134, 135, 7989]
 const BAD_SUIT_ID := 201
 const DEAD_SHARE_SKILLS := [7400, 7403, 7429, 7430, 7431, 7432, 7434, 7435]
 
+const CE_BP_W74 := 1298
+const CE_BP_W75 := 1299
 const CE_ABYSS_ARMOR := 1438
 const CE_SHENNONG := 2500
 const CE_DEMON_VALUE := 9039
+
+const RECIPE_YUTIAN := 460
+const RECIPE_MINGDI := 462
+const RECIPE_W74 := 463
+const RECIPE_W75 := 464
 
 # ---- A2：原版 installTransplantGapBackfillRuntime.js（64 行）常量 ----
 const BACKFILL_FLAG := "_transplantGapBackfill"
@@ -60,6 +76,8 @@ const CAT_FLURRY := 10439
 const QINLI_FLURRY := 10621
 
 static var _rec_cache := {}  # "Table:id" -> [base_ref, patched_copy]
+static var _out_cache := {}  # "Table:id" -> [tpl_ref, out_copy]
+static var _extra_recipes_cache: Array = []
 
 
 static func xiyou_save_on() -> bool:
@@ -75,7 +93,131 @@ static func original_data() -> void:
 
 static func clear_cache() -> void:
 	_rec_cache.clear()
+	_out_cache.clear()
+	_extra_recipes_cache.clear()
 	XActor.read_touch()
+
+
+static func has_out_rec(table_name: String, id: int) -> bool:
+	match table_name:
+		"Skills":
+			return id == SKILL_LEAD_DARK_JUSTICE
+		"States":
+			return id == STATE_LEAD_DARK_JUSTICE
+		"Items":
+			return id == ITEM_BP_W74 or id == ITEM_BP_W75
+	return false
+
+
+static func out_rec(table_name: String, id: int, base_table: Array) -> Dictionary:
+	if not ENABLED or not has_out_rec(table_name, id):
+		return {}
+	var key := "%s:%d" % [table_name, id]
+	var tpl_id := 0
+	match table_name:
+		"Skills":
+			tpl_id = SKILL_LEAD_DISPLAY
+		"States":
+			tpl_id = 2584
+		"Items":
+			tpl_id = 1055 if id == ITEM_BP_W74 else 1056
+	if tpl_id <= 0 or tpl_id >= base_table.size() or not (base_table[tpl_id] is Dictionary):
+		return {}
+	var tpl: Dictionary = base_table[tpl_id]
+	var cached = _out_cache.get(key)
+	if cached is Array and cached.size() == 2 and is_same(cached[0], tpl):
+		return cached[1]
+	var r: Dictionary = tpl.duplicate(true)
+	r.id = id
+	match table_name:
+		"Skills":
+			var note := str(r.get("note", ""))
+			var push_tag := "<StartPushState%d: 100%%>" % STATE_LEAD_DARK_JUSTICE
+			if not note.contains(push_tag):
+				note = note + "\n" + push_tag
+			r.note = note
+			r.meta = XZhenqi.extract_meta(note)
+		"States":
+			r.name = "领袖技能；黑暗正义"
+			r.autoRemovalTiming = 0
+			r.removeAtBattleEnd = true
+			var traits := []
+			for pid in range(8):
+				traits.append({"code": 21, "dataId": pid, "value": 1.05})
+			r.traits = traits
+			var note := "<passiveCrHarmRi:25>\n<Cannot Remove>"
+			r.note = note
+			r.meta = XZhenqi.extract_meta(note)
+		"Items":
+			var is_74 := (id == ITEM_BP_W74)
+			r.name = "配方:麒麟对剑*极" if is_74 else "配方:麒麟对剑*星"
+			r.price = 0
+			r.consumable = true
+			r.occasion = 2
+			r.scope = 0
+			r.itypeId = 1
+			r.effects = [{"code": 44, "dataId": CE_BP_W74 if is_74 else CE_BP_W75, "value1": 1, "value2": 0}]
+			var q := "8" if is_74 else "10"
+			var ici := "9" if is_74 else "10"
+			var note := "<quality:%s>\n<ici:%s>\n<pos=APs text=学习需求:打造等级1 size=18 color=rgba(255,255,255,1) line=false align=0>" % [q, ici]
+			r.note = note
+			r.meta = XZhenqi.extract_meta(note)
+	_out_cache[key] = [tpl, r]
+	return r
+
+
+## B3/B5 方案 A（Kyo 12-05 定案，仅西游档经 XCrafting 暴露）：战甲 460/462（珠宝）与专武 463/464（打造）
+static func extra_recipes() -> Array:
+	if not ENABLED:
+		return []
+	if _extra_recipes_cache.is_empty():
+		_extra_recipes_cache = [
+			_make_recipe(RECIPE_YUTIAN, "armor", 134, [
+				{"type": "armor", "id": 7989, "amount": 1, "cons": false},
+				{"type": "item", "id": 2530, "amount": 200, "cons": false},
+				{"type": "item", "id": 2867, "amount": 5, "cons": false},
+			], "珠宝"),
+			_make_recipe(RECIPE_MINGDI, "armor", 135, [
+				{"type": "armor", "id": 7989, "amount": 1, "cons": false},
+				{"type": "item", "id": 2530, "amount": 200, "cons": false},
+				{"type": "item", "id": 2867, "amount": 5, "cons": false},
+			], "珠宝"),
+			_make_recipe(RECIPE_W74, "weapon", 74, [
+				{"type": "weapon", "id": 73, "amount": 1, "cons": false},
+				{"type": "item", "id": 236, "amount": 50, "cons": false},
+			], "打造"),
+			_make_recipe(RECIPE_W75, "weapon", 75, [
+				{"type": "weapon", "id": 74, "amount": 1, "cons": false},
+				{"type": "item", "id": 640, "amount": 50, "cons": false},
+			], "打造"),
+		]
+	return _extra_recipes_cache
+
+
+static func extra_recipe(id: int) -> Dictionary:
+	for r in extra_recipes():
+		if int(r.id) == id:
+			return r
+	return {}
+
+
+static func _make_recipe(id: int, res_type: String, res_id: int, materials: Array, category: String) -> Dictionary:
+	return {
+		"id": id,
+		"result": {"type": res_type, "id": res_id, "amount": 1},
+		"materials": materials,
+		"goldCost": 0,
+		"success": 100,
+		"successGain": 0,
+		"level": 1,
+		"category": category,
+		"xp": 10,
+		"xpDeprac": 0,
+		"craftLevel": 1,
+		"pxp": 0,
+		"craftMultiple": true,
+		"known": false,
+	}
 
 
 static func touches(table_name: String, id: int) -> bool:
@@ -89,8 +231,10 @@ static func touches(table_name: String, id: int) -> bool:
 			return WPN_HOLY_AMP.has(id)
 		"Armors":
 			return id in TRACKED_ARMORS
+		"Enemies":
+			return ENEMY_BP_DROPS.has(id)
 		"CommonEvents":
-			return id in [CE_ABYSS_ARMOR, CE_SHENNONG, CE_DEMON_VALUE]
+			return id in [CE_BP_W74, CE_BP_W75, CE_ABYSS_ARMOR, CE_SHENNONG, CE_DEMON_VALUE]
 	return false
 
 
@@ -111,6 +255,8 @@ static func rec(table_name: String, id: int, base: Dictionary) -> Dictionary:
 			_patch_weapon(r, id)
 		"Armors":
 			_patch_armor(r, id)
+		"Enemies":
+			_patch_enemy(r, id)
 		"CommonEvents":
 			_patch_common_event(r, id)
 	_rec_cache[key] = [base, r]
@@ -212,7 +358,7 @@ static func _patch_state(st: Dictionary, id: int) -> void:
 				{"code": 22, "dataId": 9, "value": 0.5},
 			]
 			var lines := PackedStringArray()
-			for e in range(1, 10):
+			for e in YUTIAN_ELEMENTS:
 				lines.append("<passiveHarmRe%02d:18000>" % e)
 			st.note = "\n".join(lines)
 			st.meta = XZhenqi.extract_meta(str(st.note))
@@ -250,12 +396,9 @@ static func _patch_state(st: Dictionary, id: int) -> void:
 				st.meta = XZhenqi.extract_meta(note)
 
 
-# ---- B3：专武覆写 ----
+# ---- B3：专武覆写（R1 P1-1：保留 W73 原版 MMP×0.5，只补漏写的神圣增伤） ----
 
 static func _patch_weapon(w: Dictionary, id: int) -> void:
-	if id == 73 and w.get("traits") is Array:
-		w.traits = (w.traits as Array).filter(func(t):
-			return not (t is Dictionary and int(t.get("code", 0)) == 21 and int(t.get("dataId", -1)) == 1 and is_equal_approx(float(t.get("value", 1.0)), 0.5)))
 	var pct := int(WPN_HOLY_AMP.get(id, 0))
 	if pct > 0:
 		var tag := "<Element Amplify 8: +%d%%>" % pct
@@ -318,21 +461,52 @@ static func _strip_bad_suit_note(note: String) -> String:
 	return note.replace("<Equip Suit: 201>\n", "").replace("<Equip Suit: 201>", "")
 
 
-# ---- B7/B11/B13：公共事件覆写 ----
+# ---- B3 方案 A：E584/E601 补 0.5% 专武升级图纸掉落 ----
+
+static func _patch_enemy(e: Dictionary, id: int) -> void:
+	var item_id := int(ENEMY_BP_DROPS.get(id, 0))
+	if item_id <= 0:
+		return
+	var line := "Item %d: 0.5%%" % item_id
+	var note := str(e.get("note", ""))
+	if note.contains("Item %d:" % item_id):
+		return
+	if note.contains("</Enemy Drops>"):
+		e.note = note.replace("</Enemy Drops>", line + "\n</Enemy Drops>")
+	else:
+		e.note = note + "\n<Enemy Drops>\n" + line + "\n</Enemy Drops>"
+
+
+# ---- B3/B7/B11/B13：公共事件覆写 ----
 
 static func _patch_common_event(ce: Dictionary, id: int) -> void:
 	match id:
+		CE_BP_W74:
+			_replace_crafting_learn(ce, 456, RECIPE_W74)
+		CE_BP_W75:
+			_replace_crafting_learn(ce, 457, RECIPE_W75)
 		CE_ABYSS_ARMOR:
 			if ce.get("list") is Array:
 				for cmd in ce.list:
 					if cmd is Dictionary and int(cmd.get("code", 0)) == 355 and cmd.get("parameters") is Array and not cmd.parameters.is_empty():
 						var s := str(cmd.parameters[0])
 						if s.contains("$gameVariables.value(7989)"):
-							cmd.parameters[0] = "$.toaster({ message : '获得了 麒麟啸风甲！'});"
+							cmd.parameters[0] = "$.toaster({ message : '获得了麒麟啸风甲！'});"
 		CE_SHENNONG:
 			_patch_ce_2500(ce)
 		CE_DEMON_VALUE:
 			_patch_ce_9039(ce)
+
+
+static func _replace_crafting_learn(ce: Dictionary, old_recipe: int, new_recipe: int) -> void:
+	if not (ce.get("list") is Array):
+		return
+	var from_cmd := "crafting learn %d" % old_recipe
+	var to_cmd := "crafting learn %d" % new_recipe
+	for cmd in ce.list:
+		if cmd is Dictionary and int(cmd.get("code", 0)) == 356 and cmd.get("parameters") is Array and not cmd.parameters.is_empty():
+			if str(cmd.parameters[0]).strip_edges() == from_cmd:
+				cmd.parameters[0] = to_cmd
 
 
 static func _cmd(code: int, indent: int, params := []) -> Dictionary:
@@ -483,7 +657,7 @@ static func damage_ops(item: Dictionary, a: XBattler, b: XBattler) -> Array:
 
 
 static func lead_skill_of(actor_id: int) -> int:
-	return SKILL_DARK_JUSTICE if actor_id == ACTOR and xiyou_save_on() else 0
+	return SKILL_LEAD_DARK_JUSTICE if actor_id == ACTOR and xiyou_save_on() else 0
 
 
 static func action_plus_set(a: XActor, out: Array) -> void:
@@ -546,12 +720,31 @@ static func _owns_base_gear(s: XState, kind: String, base_id: int) -> bool:
 	for id in s.saved_actors:
 		if not ids.has(id):
 			ids.append(id)
+	for aid in s.actors:
+		if not ids.has(int(aid)):
+			ids.append(int(aid))
 	for aid in ids:
 		if not s.actors.has(int(aid)):
 			continue
 		for e in (s.actors[int(aid)] as XActor).raw_equip_list():
 			if e is Dictionary and str(e.get("kind", "")) == kind and int(e.get("base", e.get("id", 0))) == base_id:
 				return true
+	# 普通仓库（PH_Warehouse）
+	for w in s.warehouses.values():
+		if not (w is Dictionary):
+			continue
+		var items = w.get("items", {})
+		if items is Dictionary:
+			for list in items.values():
+				if not (list is Array):
+					continue
+				for e in list:
+					if e is Dictionary and str(e.get("kind", "")) == kind and int(e.get("base", e.get("id", 0))) == base_id:
+						return true
+	# 星级仓库（Star_Warehouse）
+	for e in XStarWarehouse.gear():
+		if e is Dictionary and str(e.get("kind", "")) == kind and int(e.get("base", e.get("id", 0))) == base_id:
+			return true
 	return false
 
 
@@ -585,6 +778,11 @@ static func after_load(s: XState) -> int:
 	if is_xiyou and ENABLED:
 		changed += _heal_old_save(s)
 	var want_fix := ENABLED and is_xiyou
+	if not want_fix:
+		for a in s.actors.values():
+			if (a as XActor).skill_ids.has(SKILL_LEAD_DARK_JUSTICE):
+				(a as XActor).forget_skill(SKILL_LEAD_DARK_JUSTICE)
+				changed += 1
 	var all := s.gear.duplicate()
 	for a in s.actors.values():
 		all.append_array((a as XActor).raw_equip_list())
@@ -643,19 +841,6 @@ static func sync_gear_item(item: Dictionary, want_fix: bool) -> bool:
 
 static func _sync_weapon_item(item: Dictionary, base: int, want_fix: bool) -> bool:
 	var changed := false
-	if base == 73 and item.get("traits") is Array:
-		var traits: Array = item.traits
-		var has_half := traits.any(func(t):
-			return t is Dictionary and int(t.get("code", 0)) == 21 and int(t.get("dataId", -1)) == 1 and is_equal_approx(float(t.get("value", 1.0)), 0.5))
-		if want_fix and has_half:
-			item.traits = traits.filter(func(t):
-				return not (t is Dictionary and int(t.get("code", 0)) == 21 and int(t.get("dataId", -1)) == 1 and is_equal_approx(float(t.get("value", 1.0)), 0.5)))
-			changed = true
-		elif not want_fix and not has_half:
-			var cp := traits.duplicate(true)
-			cp.insert(0, {"code": 21, "dataId": 1, "value": 0.5})
-			item.traits = cp
-			changed = true
 	var pct := int(WPN_HOLY_AMP.get(base, 0))
 	if pct > 0:
 		var tag := "<Element Amplify 8: +%d%%>" % pct
