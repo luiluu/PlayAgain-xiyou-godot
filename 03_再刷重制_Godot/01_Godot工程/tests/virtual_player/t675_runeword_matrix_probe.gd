@@ -55,6 +55,8 @@ class CoupledStream extends XRandomStream:
 
 
 func _ready() -> void:
+	if not preload("res://tests/virtual_player/vp_test_mode_guard.gd").ensure_off(self, "t675_runeword_matrix_probe"):  # T689：量数一律关测试模式，关不掉就拒跑
+		return
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--actors="):
 			actors_arg = a.substr(9)
