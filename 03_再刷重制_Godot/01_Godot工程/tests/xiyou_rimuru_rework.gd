@@ -225,7 +225,7 @@ func _test_skills_and_combat() -> void:
 	var logic := XBattleLogic.new()
 	logic.setup(70, s, XBattleRandom.create(XRandomStream.hex64(42)))
 	var foe: XEnemy = logic.enemies[0]
-	# 开战自带 1 层捕食 + 永恒吞噬·极 19605
+	# 开战自带 1 层捕食 + 永恒吞噬·极 19635
 	check("cb.start_pred1_and_apex", a.is_state_affected(XRimuru.ST_PRED1) and a.is_state_affected(XRimuru.ST_ETERNAL_APEX), a.state_ids)
 
 	# 逐招核对 damage.before 钩子（mode=magical + mdf rate）
@@ -235,7 +235,7 @@ func _test_skills_and_combat() -> void:
 	var ops_bee := XRimuru.damage_ops(XDB.rec("Skills", 19614), a)
 	check("cb.mdf_pierce_ops", ops_meg.size() == 2 and is_equal_approx(float(ops_meg[1].value), 0.70) and ops_bee.size() == 2 and is_equal_approx(float(ops_bee[1].value), 0.75))
 
-	# 校验确认段 19605 ×2 仅对专属 6 招生效，通用技能书不翻倍
+	# 校验确认段 19635 ×2 仅对专属 6 招生效，通用技能书不翻倍
 	var sk_gen := XDB.rec("Skills", 1)  # 普通物理普攻（非专属 6 招）
 	var c_gen := XDamage.calculate(sk_gen, a, foe, {"critical": false, "preview": true, "variance": false})
 	var f_gen := XDamage.finish(c_gen, sk_gen, a, foe, false)
@@ -254,7 +254,7 @@ func _test_skills_and_combat() -> void:
 	var tp_before := a.tp
 	logic.act(a, XDB.rec("Skills", 19615), foe)
 	check("cb.19615_tp_once_and_stack", is_equal_approx(a.tp, tp_before + 20.0) and XRimuru.predation_stacks(a) == 2, [a.tp, tp_before, XRimuru.predation_stacks(a)])
-	# 再放 19612 黑炎狱：耗 20 TP、回 +10 TP 一次（净 -10）、叠层 2→3、目标挂 19604 黑炎灼蚀
+	# 再放 19612 黑炎狱：耗 20 TP、回 +10 TP 一次（净 -10）、叠层 2→3、目标挂 19634 黑炎灼蚀
 	tp_before = a.tp
 	logic.act(a, XDB.rec("Skills", 19612), foe)
 	check("cb.19612_tp_stack_scorch", is_equal_approx(a.tp, tp_before - 20.0 + 10.0) and XRimuru.predation_stacks(a) == 3 and foe.is_state_affected(XRimuru.ST_SCORCH), [a.tp, tp_before, XRimuru.predation_stacks(a), foe.state_ids])

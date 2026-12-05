@@ -250,6 +250,18 @@ static func _lose(b, rate: float) -> void:
 	b.hp = maxf(1.0, b.hp - d)
 
 
+## 试算用（T703 R2，智能选招估饿狼下回合的一动）：把本场七印改成下回合开始时的样子——限时计数清零、寂静按下回合单双数开关；
+## 不扣血、不说话、不动画面。调用方自己存好 fight() 并在试算后还原
+static func preview_next_turn(logic) -> void:
+	if not active(logic):
+		return
+	var f := fight(logic)
+	f.skills_used = 0
+	f.owner_skills = 0
+	if str(f.rule) == "silence":
+		f.silent = (int(logic.turn) + 1) % 2 == 0
+
+
 # ---- 行动限制：寂静、限时 ----
 
 static func _plain(logic, a, skill: Dictionary) -> bool:

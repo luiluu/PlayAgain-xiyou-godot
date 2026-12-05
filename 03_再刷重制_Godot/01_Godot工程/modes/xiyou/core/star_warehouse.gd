@@ -133,9 +133,10 @@ static func deposit_gear(s: XState, rec: Dictionary) -> String:
 	var token := str(rec.get("whToken", ""))
 	var undo := _take_pending(token)   # 取出还没存档又存回来：取消那笔取出
 	rec.erase("whToken")
-	var pre_sync = rec.duplicate(true) if (XXufeng.is_tracked_gear(rec) or XXiyouNerf.is_tracked_gear(rec) or XRimuru.is_tracked_gear(rec)) else null
+	var pre_sync = rec.duplicate(true) if (XXufeng.is_tracked_gear(rec) or XXiyouNerf.is_tracked_gear(rec) or XQilinxing.is_tracked_gear(rec) or XRimuru.is_tracked_gear(rec)) else null
 	XXufeng.sync_gear_for_state(s, rec)  # 西游档徐凤年重做（T440）：存入星级仓库前按当前开关与存档模式同步 76/129/143
 	XXiyouNerf.sync_gear_for_state(s, rec)  # 西游档离群削弱（T465）：存入星级仓库前同步 Weapon 87
+	XQilinxing.sync_gear_for_state(s, rec)  # 西游档 142 天海麒麟星（T702）：存入星级仓库前同步专武 73/74/75 与战甲 133/134/135/7989
 	XRimuru.sync_gear_for_state(s, rec)  # 西游档利姆露重做（T708）：存入星级仓库前同步 Weapon 93 / Armor 127（已纳入 pre_sync 失败回滚快照）
 	var jinran_wh := XTianqiJinran.before_star_deposit(s, rec, undo)  # 天启篇法宝浸染（T598／T640）：关开关存本档本命时签发一次性存仓凭条，取消未存档取出时从事务快照恢复原凭条（西游档／干净档空操作）
 	_gear.append(rec)
@@ -177,6 +178,7 @@ static func withdraw_gear(s: XState, rec: Dictionary) -> bool:
 		XAlienHide.restore(rec)  # 异化隐藏生效：取出的异化装备还原成普通装备（同读档迁移）
 	XXufeng.sync_gear_for_state(s, rec)  # 西游档徐凤年重做（T440）：从星级仓库取出时按本档模式与 REWORK 开关同步 76/129/143，取出即穿正确数值
 	XXiyouNerf.sync_gear_for_state(s, rec)  # 西游档离群削弱（T465）：从星级仓库取出时同步 Weapon 87
+	XQilinxing.sync_gear_for_state(s, rec)  # 西游档 142 天海麒麟星（T702）：从星级仓库取出时同步专武 73/74/75 与战甲 133/134/135/7989
 	XRimuru.sync_gear_for_state(s, rec)  # 西游档利姆露重做（T708）：从星级仓库取出时按本档模式同步 Weapon 93 / Armor 127
 	XMagicWeapon.migrate_item(rec, s)  # T476：西游档从跨存档仓库取出老 >99 级法宝时同样按 888→99 折算等级
 	if o_alien_reset and not XAlienation.mark(rec).is_empty():

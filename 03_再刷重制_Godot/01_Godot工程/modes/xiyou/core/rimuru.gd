@@ -6,7 +6,7 @@ extends RefCounted
 ## - 职业 164 习得表：5 主动（9952 水刃、19611 黑雷、19612 黑炎狱、19613 神之怒、19614 暴食之王·别西卜）＋
 ##   5 被动（19621 大贤者、19622 捕食者、19623 魔王种觉醒、19624 智慧之王·拉斐尔、19625 誓约之王·乌列尔）；
 ##   专武 93 替换普攻为 19615 吞噬吧，黑炎！（脱钩要乐奈 5636，0 MP/0 TP、回 20 TP、4 段火暗单体）。
-## - 唯一核心资源「捕食」（表外状态 19601～19603，0～3 层，每层魔攻比率 +10%）：出手前快照锁定层数与魔攻，整招结算完一次增／扣／留层。
+## - 唯一核心资源「捕食」（表外状态 19631～19633，0～3 层，每层魔攻比率 +10%）：出手前快照锁定层数与魔攻，整招结算完一次增／扣／留层。
 ## - 强化石 155（+2%）／151（+20%）脱钩 CE1218／1219（不动云霄 CE1219 原件），上限 +100% 并入 SkillPass，满点停售。
 ## - 专武 93 req_level 75（旧档低级经 XEquipment.change 合法卸回包，失败记重试并在战斗有效装备视图 equip_list 整件排除全部贡献，保留实例与异化账本）。
 ## - 法宝 127 从铁匠铺下架并禁买，入队经 XWarehouse.withdraw + XEquipment.change 自动穿戴；老档全保留零删件、防重发、全量双向同步（含星级仓库 pre_sync 快照）。
@@ -45,11 +45,11 @@ const FLAG_PENDING_127 := "rimuru_pending_equip_127"
 const FLAG_PENDING_93 := "rimuru_pending_unequip_93"
 
 ## 表外状态号段（仅西游档可读，不改 States 表长与原件）
-const ST_PRED1 := 19601
-const ST_PRED2 := 19602
-const ST_PRED3 := 19603
-const ST_SCORCH := 19604
-const ST_ETERNAL_APEX := 19605
+const ST_PRED1 := 19631
+const ST_PRED2 := 19632
+const ST_PRED3 := 19633
+const ST_SCORCH := 19634
+const ST_ETERNAL_APEX := 19635
 const PRED_STATES := [ST_PRED1, ST_PRED2, ST_PRED3]
 const OUT_STATES := [ST_PRED1, ST_PRED2, ST_PRED3, ST_SCORCH, ST_ETERNAL_APEX]
 
@@ -328,7 +328,7 @@ static func finish_action(logic, u: XBattler, _skill: Dictionary) -> Array:
 		if gain > 0.0:
 			u.tp = minf(u.max_tp(), u.tp + gain)
 
-	# 2) 黑炎狱：命中目标附加一次 19604 黑炎灼蚀（魔防 -20%，2 回合）
+	# 2) 黑炎狱：命中目标附加一次 19634 黑炎灼蚀（魔防 -20%，2 回合）
 	if sid == SK_HELL_FLARE and hits > 0:
 		for t in hit_targets:
 			if t is XBattler and t.is_alive():

@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/xiyou_t715_pick_cache_isolation.gd" id="1"]
+
+[node name="T715PickCacheIsolation" type="Node"]
+script = ExtResource("1")

@@ -132,6 +132,7 @@ func _run() -> void:
 	var prev_crown_path := XDemonCrown.path_override
 	XDemonCrown.path_override = tmp_crown
 	var t0 := Time.get_ticks_msec()
+	clear_pick_cache()
 	var results := {}
 	for tpl in template_keys:
 		var diff := force_diff if force_diff != "" else template_diff(str(tpl))
@@ -203,6 +204,7 @@ func _run() -> void:
 				var gear_samples := []
 				for ln_raw in lines:
 					var ln := str(ln_raw)
+					clear_pick_cache()
 					var lcases := []
 					for ti in team_list.size():
 						var tinfo: Dictionary = team_list[ti]
@@ -603,14 +605,63 @@ static func _db_items(et: int) -> Array:
 	return _db_cache[et]
 
 
-## 带缓存的数据库精选装备：按 (actor_id, lv, et, role, min_req, max_req, min_grade, max_grade) 缓存最佳 ID
+## 带缓存的数据库精选装备：按 (line, actor_id, lv, et, role, w, can_equip 特征, min_req, max_req, min_grade, max_grade, neutral_dummy) 缓存最佳 ID
+static func clear_pick_cache() -> void:
+	_pick_cache.clear()
+
+
+static func _weights_key(w: Dictionary) -> String:
+	var keys := w.keys().map(func(k): return str(k))
+	keys.sort()
+	var parts := []
+	for k in keys:
+		parts.append("%s=%.6f" % [k, float(w[k])])
+	return ",".join(parts)
+
+
+static func _equip_capability_key(a: XActor, et: int) -> String:
+	var sealed := a.traits_set(54).has(et) and not XTianqiGear.seal_ignored(et)
+	var allow: Array = a.traits_set(51 if et == 1 else 52).map(func(x): return int(x))
+	var prefix := "passiveEWPN" if et == 1 else "passiveEARM"
+	for sk in a.skills():
+		var meta: Dictionary = sk.get("meta", {})
+		for mk in meta:
+			var s := str(mk)
+			if s.begins_with(prefix) and s.substr(prefix.length()).is_valid_int():
+				var tid := int(s.substr(prefix.length()))
+				if not allow.has(tid):
+					allow.append(tid)
+	allow.sort()
+	var allow_s := ",".join(allow.map(func(x): return str(x)))
+	return "%d|%s|%d%d%d%d%d" % [
+		int(sealed), allow_s,
+		int(XAlienHide.active()), int(XTianqiBase.on()),
+		int(XTianqiBase.PHASE4), int(XTianqiGear.CAP_80), int(XTianqiGear.LEVEL_OVERRIDE),
+	]
+
+
+static func _current_line_key() -> String:
+	if XState.current == null:
+		return ""
+	var tq = XState.current.flags.get("tianqi", {})
+	return str(tq.get("line", "")) if tq is Dictionary else ""
+
+
+static func _pick_cache_key(a: XActor, et: int, role: String, w: Dictionary, min_req: int, max_req: int, min_grade: int, max_grade: int, neutral_dummy: bool) -> String:
+	return "%s|%d|%d|%d|%s|%s|%s|%d|%d|%d|%d|%s" % [
+		_current_line_key(), int(a.actor_id), int(a.level), et, role,
+		_weights_key(w), _equip_capability_key(a, et),
+		min_req, max_req, min_grade, max_grade, neutral_dummy,
+	]
+
+
 static func _changes_dummy_defense(item: Dictionary) -> bool:
 	var note := str(item.get("note", "")).to_lower()
 	return "pushstate0329:" in note or "pushsubstate0335:" in note
 
 
 static func _pick_db_item(a: XActor, et: int, role: String, w: Dictionary, min_req: int, max_req: int, min_grade: int, max_grade: int, inst_id: String, neutral_dummy := false) -> Dictionary:
-	var key := "%d|%d|%d|%s|%d|%d|%d|%d|%s" % [int(a.actor_id), int(a.level), et, role, min_req, max_req, min_grade, max_grade, neutral_dummy]
+	var key := _pick_cache_key(a, et, role, w, min_req, max_req, min_grade, max_grade, neutral_dummy)
 	if _pick_cache.has(key):
 		var cached_id := int(_pick_cache[key])
 		if cached_id <= 0:

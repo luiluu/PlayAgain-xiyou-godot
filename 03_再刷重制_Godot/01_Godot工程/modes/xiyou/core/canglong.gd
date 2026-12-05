@@ -66,11 +66,15 @@ static func original_data() -> void:
 	XXufeng.original_data()  # T440 西游档徐凤年重做同属「按原版比要关」
 	XRimuru.original_data()  # T708 西游档利姆露重做同属「按原版比要关」
 	XXiyouNerf.original_data()  # T465 西游档琴里／非天削弱同属「按原版比要关」
+	XQilinxing.original_data()  # T702 西游档天海麒麟星移植修复同属「按原版比要关」
 	XZhenqi.APPLY_TO_DAMAGE = false  # T463 西游档真气×天道 1/100 伤害与修行页显示同属「按原版比要关」
 	XMagicWeapon.SCALE_99_TO_888 = false  # T468 西游档法宝 99→888 折算同属「按原版比要关」
 	XImportedBalance.RELEASE_CANGLONG = false
 	XImportedBalance.RELEASE_XUFENG = false  # T411 解放徐凤年同属「按原版比要关」
 	XImportedBalance.RELEASE_RIMURU = false  # T708 解放利姆露同属「按原版比要关」
+	XStateEffects.FIX_ERUDITION_1450 = false  # T714 西游档智识护符显示与统计修正同属「按原版比要关」
+	XStateEffects.FIX_MYSTERY_1446_1448 = false  # T714 西游档神秘的构史诡秘降伤修正同属「按原版比要关」
+	XDamage.FIX_CONFIRM_NEG_CLAMP = false
 
 
 ## 真龙之力：1＋等级²×2%

@@ -342,7 +342,8 @@ func _sync_actor() -> void:
 	var rows := []
 	for i in ids.size():
 		rows.append(actor_row(int(ids[i]), i))
-	_set_list(rows, h.index, ["actor", ids])
+	var sil_key := ids.map(func(i): return XTianqiPlaceholders.book_silhouette(int(i)))   # T706 R1：剪影态进缓存键
+	_set_list(rows, h.index, ["actor", ids, sil_key])
 	list.active = h.mode == "index"
 	var id := h.actor_id()
 	var detail := h.mode == "skills"
@@ -432,6 +433,8 @@ static func actor_row(id: int, slot: int) -> Dictionary:
 	var face_name := str(a.data().get("faceName", "")) if a != null else str(d.get("faceName", ""))
 	var face_index := int(a.data().get("faceIndex", 0)) if a != null else int(d.get("faceIndex", 0))
 	var tex := round_avatar(face_name, face_index)
+	if XTianqiPlaceholders.book_silhouette(id):   # T706：剪影态不露头像
+		tex = null
 	return {"text": XActorBook.actor_name(id), "color": XUiSkin.TEXT, "icon": tex if tex != null else blank_icon(), "right": "%03d" % (slot + 1), "right_color": XUiSkin.TEXT_2, "unknown": tex == null}
 
 
@@ -564,6 +567,8 @@ static func round_avatar(face_name: String, index: int) -> Texture2D:
 static func actor_info(id: int) -> Dictionary:
 	if id <= 0 or not XActorBook.named(id):
 		return {"id": id, "known": false}
+	if XTianqiPlaceholders.book_silhouette(id):   # T706：只露名字＋剪影
+		return {"id": id, "known": true, "silhouette": true, "name": XActorBook.actor_name(id), "name_color": XUiSkin.TEXT}
 	var d := XDB.rec("Actors", id)
 	var cid := XActorBook.class_id(id)
 	var cls := XDB.rec("Classes", cid)
@@ -965,6 +970,8 @@ func _hints() -> Array:
 		"actor":
 			if (host as XActorBook).mode == "skills":
 				return [["上下", "选技能"], ["取消", "回目录"]]
+			if XTianqiPlaceholders.book_silhouette((host as XActorBook).actor_id()):   # T706 R1：剪影态进不了详情
+				return [["Q / E", "翻页"], ["取消", "返回"]]
 			return [["确定", "看技能详情"], ["Q / E", "翻页"], ["取消", "返回"]]
 		"enemy":
 			var h: XEnemyBookPage = host
@@ -1083,6 +1090,9 @@ func _draw_right() -> void:
 				return
 			if not bool(info.get("known", false)):
 				XSkinTag.draw_empty(ci, area, T_UNKNOWN_ACTOR)
+				return
+			if bool(info.get("silhouette", false)):
+				_draw_actor_silhouette(area)
 				return
 			_draw_actor(area)
 		"enemy":
@@ -1252,6 +1262,31 @@ func _draw_actor(a: Rect2) -> void:
 	mastery_end = span_end
 	head_bottom = y
 	_draw_actor_body(ci, a, x, y, w)
+
+
+## T706：占位角色未开放：法阵＋黑色剪影＋名字＋「尚未解锁」，不画数值、技能、备注
+func _draw_actor_silhouette(a: Rect2) -> void:
+	var ci := right_panel
+	var h: XActorBook = host
+	_skill_max = 0.0
+	_note_max = 0.0
+	var cc := Vector2(a.position.x + CIRCLE_R + 4.0, a.position.y + CIRCLE_R + 4.0)
+	_draw_circle_seal(ci, cc, CIRCLE_R)
+	ci.draw_circle(cc, CIRCLE_R - 8.0, Color(XUiSkin.GOLD, 0.10))   # T706 R1：淡金底光，剪影与底有明暗差
+	if h._sprite_tex != null:
+		var id := h.actor_id()
+		var pattern: int = [0, 1, 2, 1][floori(h._frame / 12.0) % 4]
+		var pl := sprite_place(id, h._sprite_spec, Vector2(h._sprite_tex.get_size()), pattern, cc, CIRCLE_R, opaque_rect(h._sprite_tex, h._sprite_spec), opaque_rows(h._sprite_tex, h._sprite_spec))
+		ci.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		XActorBook.draw_silhouette(ci, h._sprite_tex, pl.draw, pl.src)
+	var tx := a.position.x + CIRCLE_R * 2 + 32.0
+	var tw := a.size.x - (tx - a.position.x)
+	var fsn := XUiSkin.fs(XUiSkin.FS_CARD)
+	var ny := a.position.y + 28.0
+	XUiSkin.ds(ci, XUiSkin.font("title"), Vector2(tx, ny + fsn * 0.4), str(info.name), HORIZONTAL_ALIGNMENT_LEFT, tw, fsn, info.name_color)
+	var fa := XUiSkin.FS_AUX
+	ny += fsn * 0.5 + 18.0
+	XUiSkin.ds(ci, XUiSkin.font("body"), Vector2(tx, ny + fa * 0.36), XTianqiPlaceholders.BOOK_SILHOUETTE_HINT, HORIZONTAL_ALIGNMENT_LEFT, tw, fa, XUiSkin.TEXT_2)
 
 
 ## 牌头以下：1 级时的能力、技能、备注（T554 从 _draw_actor 拆出来，两种牌头共用）

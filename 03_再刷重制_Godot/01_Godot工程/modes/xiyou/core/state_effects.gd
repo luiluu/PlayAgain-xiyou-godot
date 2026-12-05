@@ -97,6 +97,20 @@ const CAOCAO_ARMOR := 3640
 const TIANHU_STATE := 1341
 const TIANHU_ARMOR := 3550
 const TIANHU_SKILL := 7485
+## T714（Kyo 12-05 事项 136）：西游档智识护符（4975→状态 1450 智识1）追加段保留主击结果槽，
+## 单独记录过盾数字进 r.extra／r.record_hp／r.combo_hp，主击暴击弹字、宿傩看破追斩与数值不变；
+## 仅西游档生效，天启篇与无存档静态参照零改动；false＝回退到原版通用 effect_program。
+static var FIX_ERUDITION_1450 := true
+const ERUDITION_STATE := 1450
+## T714（Kyo 12-05 事项 136）：西游档神秘的构史（4977→状态 1446／1448 诡秘）确认阶段降伤修正：
+## 1444 保留 ×0.5；1446 暴击时该次 HP 伤害 ×1/3、1448 正 HP 伤害 ×1/3（floor），不再转负回血，
+## 吸收与治疗不受影响，并同步西游档护符 4977 说明行；false＝回退原版。
+static var FIX_MYSTERY_1446_1448 := true
+const MYSTERY_ARMOR := 4977
+const MYSTERY_CRIT_DOWN_STATE := 1446
+const MYSTERY_FINAL_DOWN_STATE := 1448
+const MYSTERY_OLD_TEXT := "特效:诡秘(30%概率为我方全体附加 结算伤害*50% 爆伤结算*-300% 终伤结算*-300% 可能全都附加，也可能什么都没附加)"
+const MYSTERY_NEW_TEXT := "特效:诡秘(以下效果各有30%概率为我方全体附加 结算伤害*50% 暴击时生命伤害*1/3 最终生命伤害*1/3 可能全都附加，也可能什么都没附加)"
 
 
 ## Private value-only adapter: current signed phase input, without the damage
@@ -376,14 +390,18 @@ static func run_one(phase: String, holder: XBattler, st: Dictionary, ctx := {}) 
 			if _active(e, c):
 				c.value = _rounded(c.value * float(e.k), str(e.round))
 		elif op == "value_steps":
-			for group in e.groups:
-				if not _active(group, c):
-					continue
-				for step in group.steps:
-					if step.get("criticalOnly", false) and not c.get("critical", false):
+			if phase == "confirm" and mystery_1446_1448_active() and int(st.id) in [MYSTERY_CRIT_DOWN_STATE, MYSTERY_FINAL_DOWN_STATE]:
+				if _active({"cond": "positive", "hpOnly": true}, c) and (int(st.id) == MYSTERY_FINAL_DOWN_STATE or bool(c.get("critical", false))):
+					c.value = floorf(c.value / 3.0)
+			else:
+				for group in e.groups:
+					if not _active(group, c):
 						continue
-					var amount := _rounded(c.value * float(step.k), str(step.round))
-					c.value = c.value + amount if step.kind == "add" else amount
+					for step in group.steps:
+						if step.get("criticalOnly", false) and not c.get("critical", false):
+							continue
+						var amount := _rounded(c.value * float(step.k), str(step.round))
+						c.value = c.value + amount if step.kind == "add" else amount
 		elif op == "value_program":
 			var out := PhaseValueProgram.new().run_phase(e.program, c, c.value, execute)
 			if out.available:
@@ -397,7 +415,11 @@ static func run_one(phase: String, holder: XBattler, st: Dictionary, ctx := {}) 
 		elif op == "costume_form_remove" and execute:
 			_costume_form_remove(e, int(st.id), holder)
 		elif op == "effect_program":
-			c.value = _effect_program(e, phase, int(st.id), holder, c, execute)
+			if phase == "establish" and int(st.id) == ERUDITION_STATE and erudition_1450_active():
+				if execute:
+					_erudition_establish_1450(c)
+			else:
+				c.value = _effect_program(e, phase, int(st.id), holder, c, execute)
 		elif op == "value_query":
 			# 护盾一族：HP 伤害>0 就破盾（先判，清零后 value 已是 0）；元素只决定这一击挡不挡
 			var breaks: bool = e.get("remove_self", false) and _active({"cond": "positive", "hpOnly": true}, c)
@@ -878,6 +900,107 @@ static func _caocao_tianhu_active() -> bool:
 	return PORT_CAOCAO_TIANHU and XState.current != null and not XTianqi.active(XState.current)
 
 
+## T714 西游档守卫：仅西游档生效，天启篇与无存档静态参照零改动。
+static func erudition_1450_active() -> bool:
+	return FIX_ERUDITION_1450 and XState.current != null and not XTianqi.active(XState.current)
+
+
+static func mystery_1446_1448_active() -> bool:
+	return FIX_MYSTERY_1446_1448 and XState.current != null and not XTianqi.active(XState.current)
+
+
+## T714：智识护符（4975→状态 1450 智识1）Establish。
+## 保留主击的伤害、命中、暴击与状态结果槽；每段追加照原式 value * (0.8 + random * 0.4) 四舍五入，
+## 经原有直接扣血链 rc.gain 结算并读取过盾后的伤害值，分别写入 r.extra、r.record_hp 与 r.combo_hp，
+## 不再调 start_damage_popup（避免重复弹字）或清空主击结果槽。
+static func _erudition_establish_1450(c: Dictionary) -> void:
+	var rc: XResourceContext = c.get("resources")
+	var user: XBattler = c.get("user")
+	var target: XBattler = c.get("target")
+	if rc == null or user == null or target == null:
+		return
+	var value := float(c.value)
+	var item = c.get("item")
+	var hit_type := int(item.get("hitType", 0)) if item is Dictionary else 0
+	if not (value > 0.0 and hit_type in [1, 2] and (target is XActor) != (user is XActor)):
+		return
+	var cishu := mini(10, maxi(0, int(floorf(float(user.mmp) / 150000.0))))
+	if cishu <= 0 or not target.is_alive():
+		return
+	var saved_result: Dictionary = rc.result(target).duplicate(true)
+	var random: XRandomStream = c.get("random")
+	var rec = c.get("record")
+	var extras: Array = rec.get("extra", []).duplicate() if rec is Dictionary else []
+	var combo_total: float = float(rec.get("combo_hp", rec.get("hp", 0.0))) if rec is Dictionary else 0.0
+	var added_any := false
+	for _i in cishu:
+		if not target.is_alive():
+			break
+		var roll: float = random.next_float("state_effect", "establish:1450") if random != null else randf()
+		if random != null and not random.error.is_empty():
+			break
+		var raw: float = XPower.js_round(value * (0.8 + roll * 0.4))
+		rc.seed_result(target, XResourceContext.empty_result())
+		rc.gain(target, "hp", -raw)
+		var hit_res := rc.result(target)
+		var affected := bool(hit_res.get("hpAffected", false))
+		var dealt: float = float(hit_res.hpDamage) if affected else 0.0
+		for sid in hit_res.get("addedStates", []):
+			if not saved_result.addedStates.has(sid):
+				saved_result.addedStates.append(sid)
+		for sid in hit_res.get("removedStates", []):
+			if not saved_result.removedStates.has(sid):
+				saved_result.removedStates.append(sid)
+		if rec is Dictionary and affected:
+			extras.append(dealt)
+			rec.record_hp = float(rec.get("record_hp", 0.0)) + floorf(maxf(0.0, dealt))
+			combo_total += dealt
+			added_any = true
+	rc.seed_result(target, saved_result)
+	if rec is Dictionary and added_any:
+		rec.extra = extras
+		rec.combo_hp = combo_total
+
+
+## T714：显示层按开关取 4977 神秘的构史诡秘说明（不改原表与装备实例，避免改写后的备注写入存档）。
+## 西游档且开关开启时把旧诡秘说明替换为新说明；开关关闭或非西游档时保持／还原原说明。
+static func mystery_armor_view(obj: Dictionary) -> Dictionary:
+	if obj.is_empty():
+		return obj
+	var kind := str(obj.get("kind", ""))
+	var is_armor := kind == "armor" or (kind == "" and obj.has("atypeId"))
+	if not is_armor or int(obj.get("base", obj.get("id", 0))) != MYSTERY_ARMOR:
+		return obj
+	var active := mystery_1446_1448_active()
+	var from_text := MYSTERY_OLD_TEXT if active else MYSTERY_NEW_TEXT
+	var to_text := MYSTERY_NEW_TEXT if active else MYSTERY_OLD_TEXT
+	if not str(obj.get("note", "")).contains(from_text):
+		return obj
+	var out := obj.duplicate()
+	_patch_mystery_note_meta(out, from_text, to_text)
+	return out
+
+
+static func _patch_mystery_note_meta(rec_d: Dictionary, from_text: String, to_text: String) -> void:
+	var note := str(rec_d.get("note", ""))
+	if note.contains(from_text):
+		rec_d.note = note.replace(from_text, to_text)
+	var meta = rec_d.get("meta", {})
+	if meta is Dictionary:
+		var updated := {}
+		var changed := false
+		for k in meta.keys():
+			var ks := str(k)
+			var nk: Variant = ks.replace(from_text, to_text) if ks.contains(from_text) else k
+			var v = meta[k]
+			var nv: Variant = str(v).replace(from_text, to_text) if (v is String and str(v).contains(from_text)) else v
+			if nk != k or nv != v:
+				changed = true
+			updated[nk] = nv
+		if changed:
+			rec_d.meta = updated
+
+
 static func _handles_caocao_tianhu(phase: String, state_id: int, op: String) -> bool:
 	if op != "js" or not _caocao_tianhu_active():
 		return false
@@ -1054,7 +1177,7 @@ static func _active(effect: Dictionary, ctx: Dictionary) -> bool:
 	if effect.has("skipTypesAny") and dtype in effect.skipTypesAny:
 		return false  # 同上，不论目标（XTianqiBase.heal_skip_types，T214）：期四开着回复不乘 ×5，治疗目标是自己人
 	if effect.has("onlySkills") and not (effect.onlySkills as Array).has(int(ctx.get("item", {}).get("id", 0))):
-		return false  # 西游档利姆露专武确认段（T708 State 19605）：限缩专属 6 招，通用技能书不触发
+		return false  # 西游档利姆露专武确认段（T708 State 19635）：限缩专属 6 招，通用技能书不触发
 	var cond := str(effect.get("cond", ""))
 	var active: bool = ctx.value != 0.0 if cond == "nonzero" else ctx.value > 0.0 if cond == "positive" else ctx.value >= 0.0 if cond == "nonnegative" else false
 	return active and (not effect.get("hpOnly", false) or hp)

@@ -16,6 +16,9 @@ static var MAIN_STAT_PASS := true
 ## T534（预算稿 v0.16 九.20 甲，D290）：天启篇我方挨必中招（命中类型必中、结算没传 mode、不是真伤），老承伤率（原版装备、被动、状态的物理／魔法承伤 sparam 6／7）
 ## 取 min(1, max(物承, 魔承))：两个都减伤按减得少的算、有一个易伤就不减、易伤不带过来；这一支承伤穿透按 0；incomingMultiplier 照乘。敌人挨打、西游档不变。回退：false＝必中照旧 1。
 static var CERTAIN_INCOMING := true
+## T714（Kyo 12-05 事项 136）：西游档确认阶段若把原本非负的伤害候选算成负数，进入固定减伤前钳到 0（同原版 finishSettlement），
+## 保留原本的属性吸收与治疗；仅西游档生效，天启篇与无存档静态参照零改动；false＝回退。
+static var FIX_CONFIRM_NEG_CLAMP := true
 static var _formulas := {}
 
 
@@ -608,8 +611,13 @@ static func finish(res: Dictionary, item: Dictionary, a: XBattler, b: XBattler, 
 static func apply_fixed_mitigation(amount: float, res: Dictionary) -> float:
 	var row: Dictionary = res.get("breakdown", {}).get("row", {})
 	var cands: Array = res.get("breakdown", {}).get("candidates", [])
-	if row.is_empty() or cands.is_empty() or amount < 0.0 or float(row.get("resistance", 1.0)) < 0.0:
+	if row.is_empty() or cands.is_empty() or float(row.get("resistance", 1.0)) < 0.0:
 		return amount
+	if amount < 0.0:
+		if FIX_CONFIRM_NEG_CLAMP and XState.current != null and not XTianqi.active(XState.current) and float(res.get("value", 0.0)) >= 0.0:
+			amount = 0.0
+		else:
+			return amount
 	var picked := float(row.get("value", 0.0))
 	var scale := amount / picked if picked > 0.0 else 1.0
 	var best := -INF

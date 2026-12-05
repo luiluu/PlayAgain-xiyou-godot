@@ -243,6 +243,9 @@ static func enter(a, kind: String) -> Dictionary:
 			if not o_future_real:
 				XMira.ai_view = a  # 原版：黑龙判定成立，2592 的特性不算（状态缓存没刷新）
 			_refresh(a)
+		"garou":  # T703：天启篇饿狼模式：琦玉之后的视图——琦玉模式开着（认真一拳能用）
+			token.saitama = XGarou.saitama
+			XGarou.saitama = true
 	return token
 
 
@@ -260,6 +263,8 @@ static func leave(token: Dictionary) -> void:
 				a.state_ids.erase(XMira.DRAGON)
 			XMira.ai_view = null
 			_refresh(a)
+		"garou":
+			XGarou.saitama = token.saitama
 
 
 static func _refresh(a) -> void:
