@@ -149,6 +149,7 @@
   - `xiyou_tianqi_nine_off`：19/19
   - `xiyou_gear_ui`：50/50
 - 云端选测：
+  - 第四轮（R2，提交 `f6a89aaac`，基准 `5a74fc26f3`，`gh run watch` 前台等完）[47574934141](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47574934141)：8 个场景、1 片，全部通过（8.5 分钟）。
   - 第三轮（R1，提交 `a890b44db`，基准 `5754896c85`，`gh run watch` 前台等完）[47570486159](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47570486159)：68 个场景、2 片，全部通过（最长一片 10.4 分钟）；偶发 1 个 `xiyou_tianqi_deck_phys_amp`（并行失败、单跑通过，工具算通过）。
   - 第二轮（合 `github/main` `987cf902f` 后，提交 `e82a1e9e1`，`gh run watch` 前台等完）[47565681072](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47565681072)：基准 `987cf902fb`，28 个场景、2 片，全部通过（最长一片 6.4 分钟）。
   - 第一轮（提交 `42c40e97d`，基准 `a35387681`，夹带未收尾 T708 共 882 场 16 片）[47562753822](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47562753822)：881/882 通过，唯一失败 `xiyou_tianqi_gongfa_shop`（`xingzi_7140_t1_advance_t2_restore` 开局随机偶发，本机单跑 42/42 通过，第二轮云端亦通过）。
@@ -182,8 +183,9 @@
 
 - 下一步：33 套单件掉率金钱压线与 4 套双计去重已按 D308 落完，可关闭 T672 另案挂账。
 - 用户试玩说明：天启篇单件掉率／金钱固有特效统一封顶单件合计 +10%（两样都有各 +5%），不再与装备被动技能重复叠加；5 套固有特效名称已改为实名，黄金律法之鞋省略空的固有特效标题。
-- 需要用户决定：无。
+- 需要用户决定：#24 饮魔代码里没有「击杀回复魔力」结算，固有特效写「暂无实际战斗效果」；要不要真做、回多少，待 Kyo 定。
 - R1 偏离：第一次本机跑 `xiyou_tianqi_suit_fixed` 时 `并行测试.py` 走「快车道」不排共用槽，当时整机已有 4 个 Godot，约 55 秒内到 5 个；之后各次都先等到 ≤3 再起。
+- R2 偏离：第二次本机跑三个场景时 `并行测试.py` 并行 2，起跑时整机 3 个 Godot，期间可能到 5 个。
 
 ## 进度账
 
@@ -204,6 +206,8 @@
 | 开关 `XTianqiSuitFixed.ENABLED`（O-709） | — | 沿用 T672 既有回退开关，`false` 一键退回 2E 前原版套装行为。 |
 
 ## 本分支提交
+
+- f6a89aaac T717 返修 R2：备注清理只动单件套成员自己的旧文案（保留独立 Mod 词缀）；15 套战斗类固有特效写实际效果
 
 - a890b44db T717 返修 R1：拆出单件套固有特效接到正式详情入口 XHelpCard；量数脚手架默认三种子
 
