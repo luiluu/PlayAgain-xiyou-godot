@@ -486,6 +486,35 @@ func _links_pools() -> void:
 		and XTianqiBrandRealm.turn_end_cleanse_pct(a) == 0,
 		[XTianqiBrandRealm.daofa_choice_count(a, 3), XTianqiBrandRealm.race_effective_rank(a, 3, 3),
 		 XTianqiBrandRealm.race_rank_via_xrace(a), XTianqiBrandRealm.skill_cost_pct(a), XTianqiBrandRealm.daofa_all_amp_pct(a)])
+	# T716：XRace.effective_rank 接 race_rank_bonus 后，3 阶叠髓火按 4 阶算、7 阶封顶 7 阶、关 LINKS_ENABLED 退回原阶
+	var prev_race: Dictionary = (XRace.data(s, a) as Dictionary).duplicate(true)
+	s.race.actors[str(a.actor_id)] = {"race": 0, "rank": 3, "free": false, "blood": false, "legacy": []}
+	var rk3 := XRace.effective_rank(a, s)
+	var via3 := XTianqiBrandRealm.race_rank_via_xrace(a)
+	s.race.actors[str(a.actor_id)]["rank"] = 7
+	var rk7 := XRace.effective_rank(a, s)
+	var via7 := XTianqiBrandRealm.race_rank_via_xrace(a)
+	s.race.actors[str(a.actor_id)]["rank"] = 3
+	XTianqiBrandRealm.LINKS_ENABLED = false
+	var rk3_off := XRace.effective_rank(a, s)
+	var via3_off := XTianqiBrandRealm.race_rank_via_xrace(a)
+	XTianqiBrandRealm.LINKS_ENABLED = true
+	# T716 R1（P2-1 小o 探针）：显式传天启三阶、当前 XState.current 为西游档时髓火仍沿用显式档（4 阶／8%）
+	var x_cur := _state(false)
+	XState.current = x_cur
+	var exp_bonus := XTianqiBrandRealm.race_rank_bonus(a, s)
+	var exp_eff := XTianqiBrandRealm.race_effective_rank(a, 3, 7, s)
+	var exp_via := XTianqiBrandRealm.race_rank_via_xrace(a, s)
+	var exp_xr := XRace.effective_rank(a, s)
+	var exp_rate := XRace.rate(s, a)
+	XState.current = s
+	s.race.actors[str(a.actor_id)] = prev_race
+	_check("t716.suihuo_effective_rank",
+		rk3 == 4 and via3 == 4 and rk7 == 7 and via7 == 7 and rk3_off == 3 and via3_off == 3,
+		[rk3, via3, rk7, via7, rk3_off, via3_off])
+	_check("t716.suihuo_explicit_state",
+		exp_bonus == 1 and exp_eff == 4 and exp_via == 4 and exp_xr == 4 and _near(exp_rate, 0.08),
+		[exp_bonus, exp_eff, exp_via, exp_xr, exp_rate])
 	_pick_all(a, {1: "yingyuan"})
 	_check("t676.hook_yingyuan", XTianqiBrandRealm.weak_hit_mp_pct(a) == 3 and XTianqiBrandRealm.daofa_choice_count(a, 3) == 3)
 
