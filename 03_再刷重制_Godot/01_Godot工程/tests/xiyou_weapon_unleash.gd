@@ -40,6 +40,9 @@ func _run() -> void:
 	check("oracle_clean", ref.cases.all(func(c): return c.errors.is_empty()), ref.cases.filter(func(c): return not c.errors.is_empty()).map(func(c): return c.id))
 	XGear.force_roll = 0.5
 	XBattler.SHANA_ZHUANWU_ATTACK_FIX = false  # 比原版：贽殿遮那 77／83 原版是 5769（T074 修正另见 xiyou_shana_zhuanwu_attack）
+	var prev_rm := XRimuru.REWORK
+	XRimuru.REWORK = false
+	XRimuru.clear_cache()
 	var triggered := 0
 	for c in ref.cases:
 		if c.observed == null:
@@ -55,6 +58,25 @@ func _run() -> void:
 		for k in want:
 			check(str(c.id) + "." + str(k), norm(got.get(k)) == want[k], {"got": got.get(k), "want": want[k]})
 	check("some_triggered", triggered > 0, triggered)  # 参照里确有换出技能的例，免得全比「不换」也过
+	# T708：西游档利姆露重做支：专武 93 改绑 19615 且 tp=0 时可正常普攻不死锁
+	XRimuru.REWORK = prev_rm
+	XRimuru.clear_cache()
+	if XRimuru.REWORK:
+		var sr := XState.new_game_blank()
+		sr.actor_max_level = 99
+		sr.set_switch(XItemMarks.SUPER_SWITCHES[0], true)
+		XState.current = sr
+		sr.add_actor(166)
+		var ar := sr.actor(166)
+		ar.change_level(75)
+		ar.equips[0] = XGear.create("weapon", 93, sr)
+		ar.refresh_passive()
+		var lr := XBattleLogic.new()
+		lr.setup(1, sr)
+		ar.tp = 0.0
+		check("rimuru_rework.attack_19615", ar.attack_skill_id() == XRimuru.SK_BLACK_FLAME, ar.attack_skill_id())
+		check("rimuru_rework.tp0_can_attack", lr.can_move(ar) and lr.can_use(ar, ar.attack_skill()), [ar.tp, ar.attack_skill().get("tpCost", -1)])
+		lr.end_battle(0)
 	_finish()
 
 
