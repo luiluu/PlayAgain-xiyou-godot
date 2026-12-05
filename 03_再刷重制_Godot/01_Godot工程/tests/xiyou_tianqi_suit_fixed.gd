@@ -419,6 +419,68 @@ func _run() -> void:
 		and pir216_lines.any(func(t): return str(t).contains("队伍精魂 +5%") and str(t).contains("队伍掉率 +5%")) and not pir216_lines.any(func(t): return str(t).contains("获得 "))
 	_check("gear_info_renames_and_hide_empty172", rename_bad.is_empty() and shoe_ok and detail_val_ok, [rename_bad, shoe_lines, dm168_lines, luck3_lines, pir216_lines])
 
+	# 4e'. T717 返修 R1（P2-1）：正式详情入口 XHelpCard.detail_rows（装备页／物品页右侧详情）与说明卡 content
+	var esc_re := RegEx.create_from_string("\\\\(?:lock|c|C|rgb|col)\\[\\d+\\]")
+	var drm_re := RegEx.create_from_string(XTianqiSuitFixed.DROP_MONEY_FRAG)
+	var hc_of := func(kind: String, gid: int, card := false) -> Array:
+		var g := _db_gear(kind, gid)
+		var rs: Array = XHelpCard.content(g) if card else XHelpCard.detail_rows(g, 392.0)
+		return rs.map(func(r): return esc_re.sub(str(r[0]), "", true))
+	var hc_bad := []
+	for k in suits_map:
+		var ent: Dictionary = suits_map[k]
+		var want := XTianqiSuitFixed.LABEL_HEADER + str(ent.get("display_name", ent.name)) + "（"
+		var eff: Dictionary = ent.get("effects", {})
+		for mem in ent.members:
+			var rs: Array = hc_of.call(str(mem.kind), int(mem.id))
+			var heads := rs.filter(func(t): return str(t).contains(XTianqiSuitFixed.LABEL_HEADER))
+			if int(k) == 172:
+				if not heads.is_empty():
+					hc_bad.append([k, mem.id, "expected_omitted", heads])
+				continue
+			if heads.size() != 1 or not str(heads[0]).begins_with(want) or str(heads[0]).ends_with("（）"):
+				hc_bad.append([k, mem.id, heads])
+				continue
+			if str(ent.category) == "drop_money":
+				var exp := []
+				if int(eff.get("drop_plus", 0)) > 0:
+					exp.append("物品掉落率+%d%%" % int(eff.drop_plus))
+				if int(eff.get("money_plus", 0)) > 0:
+					exp.append("精魂掉落率+%d%%" % int(eff.money_plus))
+				var stale := rs.filter(func(t): return not str(t).contains(XTianqiSuitFixed.LABEL_HEADER) and drm_re.search(str(t)) != null)
+				if str(heads[0]) != want + "，".join(exp) + "）" or not stale.is_empty():
+					hc_bad.append([k, mem.id, heads[0], stale])
+	var hc_rename := []
+	for rc in [["armor", 1842, "寻珍"], ["armor", 2985, "寻珍"], ["weapon", 1657, "先声"], ["weapon", 1686, "先声"], ["weapon", 1662, "蓄势"],
+			["armor", 4127, "蓄势"], ["weapon", 1909, "至臻收割"], ["weapon", 1572, "执念"]]:
+		var rs: Array = hc_of.call(str(rc[0]), int(rc[1]))
+		if not rs.any(func(t): return str(t).begins_with(XTianqiSuitFixed.LABEL_HEADER + str(rc[2]) + "（")):
+			hc_rename.append([rc, rs])
+	var hc_1842: Array = hc_of.call("armor", 1842)
+	var hc_4374: Array = hc_of.call("armor", 4374)
+	var hc_4382: Array = hc_of.call("armor", 4382)
+	var hc_240: Array = hc_of.call("armor", 240)
+	var hc_3985: Array = hc_of.call("armor", 3985)
+	XTianqiSuitFixed.ENABLED = false
+	var hc_3985_off: Array = hc_of.call("armor", 3985)
+	var hc_1842_off: Array = hc_of.call("armor", 1842)
+	XTianqiSuitFixed.ENABLED = true
+	var hc_card_1842: Array = hc_of.call("armor", 1842, true)
+	var hc_val_ok := hc_1842.has("固有特效：寻珍（物品掉落率+10%）") \
+		and hc_1842.any(func(t): return str(t).contains("谐角之冠(1-30级技能伤害+35%)")) \
+		and hc_4374.has("固有特效：海贼王（物品掉落率+5%，精魂掉落率+5%）") \
+		and not hc_4374.any(func(t): return str(t).contains("被动") or str(t).contains("幸运-1000") or str(t).contains("海盗财宝")) \
+		and hc_4382.has("固有特效：欧鳇（物品掉落率+10%）") and not hc_4382.any(func(t): return str(t).contains("被动")) \
+		and hc_240.has("固有特效：幸运7（物品掉落率+7%）") and not hc_240.any(func(t): return str(t).contains("被动"))
+	# #172 黄金律法之鞋：无固有数值不补标题，备注里的多件套 183 说明照旧（天启篇开关开关两份详情逐行相等）
+	var hc_shoe_ok := hc_3985 == hc_3985_off and hc_3985.any(func(t): return str(t).contains("套装(5)")) \
+		and not hc_3985.any(func(t): return str(t).contains(XTianqiSuitFixed.LABEL_HEADER) or str(t).contains("黄金律法鞋子掉落"))
+	var hc_off_ok := not hc_1842_off.any(func(t): return str(t).contains(XTianqiSuitFixed.LABEL_HEADER)) \
+		and hc_1842_off.any(func(t): return str(t).contains("物品掉落率+20%"))
+	_check("help_card_detail_rows_fixed_suits", hc_bad.is_empty() and hc_rename.is_empty(), [hc_bad.slice(0, 5), hc_rename.slice(0, 3)])
+	_check("help_card_detail_rows_values_dedup_172", hc_val_ok and hc_shoe_ok and hc_off_ok and hc_card_1842.has("固有特效：寻珍（物品掉落率+10%）"),
+		[hc_1842, hc_4374, hc_4382, hc_240, hc_3985, hc_1842_off, hc_card_1842])
+
 	# 4f. 返修 R1（P2-1）：混穿单件套＋多件套时，拆出的状态按拆前位置插回，同优先级先后不变。
 	# 吕布穿缝合小刀＋红魔重盔／重甲／重靴，刷新状态表后友方目标确认阶段输入 1～149 拆前拆后逐个相等（修前伤害 2：40 对 30），
 	# 另两组混穿同样对照；状态表（不排序）与 states／statesResist／skills 合并次序也逐项相等。
@@ -494,6 +556,17 @@ func _run() -> void:
 	var xy_80: Array = xy_lines_of.call("armor", 1842)
 	var xy_172: Array = xy_lines_of.call("armor", 3985)
 	var xy_ui_ok := xy_80.any(func(t): return str(t).contains("斜角之冠")) and xy_172.any(func(t): return str(t).contains("黄金律法鞋子掉落"))
+	# T717 R1：西游档正式详情入口（XHelpCard.detail_rows）开关开关逐行相等、不出固有特效行
+	var xy_hc := {}
+	for gid in [1842, 3985, 4374, 240]:
+		var runs := []
+		for en in [false, true]:
+			XTianqiSuitFixed.ENABLED = en
+			runs.append(XHelpCard.detail_rows(_db_gear("armor", gid), 392.0))
+		XTianqiSuitFixed.ENABLED = true
+		if runs[0] != runs[1] or JSON.stringify(runs[1]).contains(XTianqiSuitFixed.LABEL_HEADER):
+			xy_hc[gid] = runs[1]
+	xy_ui_ok = xy_ui_ok and xy_hc.is_empty()
 	_check("xiyou_zero_change", xy_bad.is_empty() and xy_ui_ok, [xy_bad.slice(0, 5), xy_80, xy_172])
 
 	var passed := results.filter(func(r): return r.passed).size()

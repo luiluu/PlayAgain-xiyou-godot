@@ -87,6 +87,103 @@ static func fixed_bonuses(suit_id: int) -> Array:
 	return [b] if _bonus_has_effect(b) else []
 
 
+## T717 R1：4 套双计去重套（装备技能 277/281/351/4818 已去），成员备注里写技能效果的「被动:」行在天启篇不再显示
+const DEDUP_SUITS := [3, 215, 216, 219]
+## 备注里写掉率／金钱的片段（物品掉落率+20%、物品掉落率提高30%、物品掉落增加15%、物品掉落+50、精魂获取率+100%、灵魂掉落+30%、金币掉落+40%、物品、精魂掉落+51%）
+const DROP_MONEY_FRAG := "(?:物品、精魂掉落|物品掉落率?|(?:精魂|灵魂|金币)(?:掉落率?|获取率))(?:提高|增加|额外)?\\s*[+＋]?\\s*\\d+%?"
+static var _re_pos: RegEx
+static var _re_frag: RegEx
+static var _re_esc: RegEx
+static var _re_passive: RegEx
+static var _re_empty: RegEx
+
+
+## 正式详情入口（XHelpCard._content：说明卡与装备页／物品页详情 detail_rows）的显示视图，只改显示副本：
+## - 33 套 drop_money 成员备注里原版的掉率／金钱数去掉（原数已按 D308 压线，不再准）；去掉后整行没内容（如「特效:迈鸽()」）就整行不显示；
+## - DEDUP_SUITS 成员备注的「被动:」行（写的是已去掉的装备技能）不显示；
+## - 每个有效果的拆出单件套补一行「固有特效：<显示名>（压线去重后的实际效果）」；无效果的空套（#172 黄金律法鞋子掉落）不补，省略空标题，
+##   同件别的备注行（如黄金律法之鞋的多件套说明）照旧。
+## 西游档／开关关（on() 为假）、非装备、没有拆出单件套的装备原样返回。
+static func note_view(obj: Dictionary) -> Dictionary:
+	if not on() or obj.is_empty() or not (obj.has("wtypeId") or obj.has("atypeId")):
+		return obj
+	var eq = obj.get("equipment", {})
+	var sids := []
+	for v in (eq.get("suits", []) if eq is Dictionary else []):
+		if is_fixed_suit(int(v)) and not sids.has(int(v)):
+			sids.append(int(v))
+	if sids.is_empty():
+		return obj
+	var strip := false
+	var no_passive := false
+	for sid in sids:
+		if str(entry_of(sid).get("category", "")) == "drop_money":
+			strip = true
+		if DEDUP_SUITS.has(sid):
+			no_passive = true
+	_init_res()
+	var lines := []
+	for line in str(obj.get("note", "")).split("\n"):
+		var m := _re_pos.search(line) if strip or no_passive else null
+		if m == null:
+			lines.append(line)
+			continue
+		var t := m.get_string(1)
+		if no_passive and _re_passive.search(t) != null:
+			continue
+		if strip:
+			var t2 := _re_frag.sub(t, "", true)
+			if t2 != t:
+				if _effect_empty(t2):
+					continue
+				line = line.replace("text=" + t + " size=", "text=" + t2 + " size=")
+		lines.append(line)
+	for sid in sids:
+		var fbs := fixed_bonuses(sid)
+		if fbs.is_empty():
+			continue
+		var suit := XDB.rec("EquipSuits", sid)
+		lines.append("<pos=APs text=\\c[1]%s（%s） size=18 color=rgba(255,255,255,1) line=false align=0>" % [fixed_header(str(suit.get("name", "")), sid), effect_text(fbs[0])])
+	var o := obj.duplicate()
+	o["note"] = "\n".join(lines)
+	return o
+
+
+## 固有特效写给玩家看的效果：掉率、金钱照备注的叫法（物品掉落率／精魂掉落率），其余照 XGearInfo.bonus_text
+static func effect_text(b: Dictionary) -> String:
+	var parts := []
+	var br: Array = b.get("bResultPlus", [0.0, 0.0, 0.0])
+	if br.size() > 2 and not is_zero_approx(float(br[2])):
+		parts.append("物品掉落率+%d%%" % roundi(float(br[2])))
+	if br.size() > 1 and not is_zero_approx(float(br[1])):
+		parts.append("精魂掉落率+%d%%" % roundi(float(br[1])))
+	var rest := b.duplicate(true)
+	rest["bResultPlus"] = [0.0, 0.0, 0.0]
+	if _bonus_has_effect(rest):
+		parts.append(XGearInfo.bonus_text(rest))
+	return "，".join(parts)
+
+
+static func _init_res() -> void:
+	if _re_pos != null:
+		return
+	_re_pos = RegEx.create_from_string("(?i)<pos=.+ text=(.+) size=.+ color=.+ line=(?:true|false) align=[012]>")
+	_re_frag = RegEx.create_from_string("[，,、]\\s*" + DROP_MONEY_FRAG + "|" + DROP_MONEY_FRAG + "\\s*[，,、]?")
+	_re_esc = RegEx.create_from_string("(?i)\\\\c\\[\\d+\\]")
+	_re_passive = RegEx.create_from_string("^(?:\\\\c\\[\\d+\\])?\\s*被动[:：]")
+	_re_empty = RegEx.create_from_string("^[^()（）]*[（(]\\s*[）)]$")
+
+
+## 去掉掉率／金钱片段后这行还有没有内容（「特效:」「特效:迈鸽()」算没有）
+static func _effect_empty(t: String) -> bool:
+	var p := _re_esc.sub(t, "", true).strip_edges()
+	for head in ["特效:", "特效：", "效果:", "效果：", "被动:", "被动："]:
+		if p.begins_with(head):
+			p = p.substr(head.length()).strip_edges()
+			break
+	return p == "" or _re_empty.search(p) != null
+
+
 static func _bonus_has_effect(b: Dictionary) -> bool:
 	if not (b.get("states", []) as Array).is_empty() or not (b.get("statesResist", []) as Array).is_empty() or not (b.get("skills", []) as Array).is_empty():
 		return true

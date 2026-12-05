@@ -4,6 +4,14 @@ extends "res://tests/virtual_player/t438_d271_benchmark.gd"
 ## 口径：D271 五档基准队（现有 A～D 四模板）× 3 种子（默认 1,2,3），零剔除，量单件掉率金钱合计逐套（33 套）与全队总账（改前 ENABLED=false vs 改后 ENABLED=true）。
 
 
+## T717 R1（P3-1）：父类 T438 默认 seeds=[1, 2]、floors=31～36、lines 四条；本单口径默认三种子、31 层、war/famine/death，
+## 不传参也跑满 4 模板 × 3 种子 = 12 组（命令行 --seeds=／--floors=／--lines= 照旧可覆盖，父类 _ready 解析参数在 _init 之后）。
+func _init() -> void:
+	seeds = [1, 2, 3]
+	floors = [31]
+	lines = ["war", "famine", "death"]
+
+
 func _db_gear(kind: String, id: int) -> Dictionary:
 	var rec := XDB.rec("Weapons" if kind == "weapon" else "Armors", id).duplicate(true)
 	rec["kind"] = kind
@@ -75,7 +83,7 @@ func _run() -> void:
 
 	var fi := int(floors[0]) if not floors.is_empty() else 31
 	var lv := floor_level_cap(fi)
-	var use_seeds: Array = seeds if not seeds.is_empty() else [1, 2, 3]
+	var use_seeds: Array = seeds if not seeds.is_empty() else [1, 2, 3]  # 默认见 _init（三种子）
 	var results := {}
 	var all_pass := true
 	var max_after_sum := 0.0
