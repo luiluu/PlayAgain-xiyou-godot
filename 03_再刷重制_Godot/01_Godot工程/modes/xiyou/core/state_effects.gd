@@ -97,6 +97,21 @@ const CAOCAO_ARMOR := 3640
 const TIANHU_STATE := 1341
 const TIANHU_ARMOR := 3550
 const TIANHU_SKILL := 7485
+## T714（Kyo 12-05 事项 136）：西游档智识护符（4975→状态 1450 智识1）追加段保留主击结果槽，
+## 单独记录过盾数字进 r.extra／r.record_hp／r.combo_hp，主击暴击弹字、宿傩看破追斩与数值不变；
+## 仅西游档生效，天启篇与无存档静态参照零改动；false＝回退到原版通用 effect_program。
+static var FIX_ERUDITION_1450 := true
+const ERUDITION_STATE := 1450
+## T714（Kyo 12-05 事项 136）：西游档神秘的构史（4977→状态 1446／1448 诡秘）确认阶段降伤修正：
+## 1444 保留 ×0.5；1446 暴击时该次 HP 伤害 ×1/3、1448 正 HP 伤害 ×1/3（floor），不再转负回血，
+## 吸收与治疗不受影响，并同步西游档护符 4977 说明行；false＝回退原版。
+static var FIX_MYSTERY_1446_1448 := true
+const MYSTERY_ARMOR := 4977
+const MYSTERY_CRIT_DOWN_STATE := 1446
+const MYSTERY_FINAL_DOWN_STATE := 1448
+const MYSTERY_OLD_TEXT := "特效:诡秘(30%概率为我方全体附加 结算伤害*50% 爆伤结算*-300% 终伤结算*-300% 可能全都附加，也可能什么都没附加)"
+const MYSTERY_NEW_TEXT := "特效:诡秘(30%概率为我方全体附加 结算伤害*50% 暴击时伤害*1/3 终伤结算*1/3 可能全都附加，也可能什么都没附加)"
+static var _mystery_armor_cache: Array = []  # [orig_ref, patched_copy]
 
 
 ## Private value-only adapter: current signed phase input, without the damage
@@ -376,14 +391,18 @@ static func run_one(phase: String, holder: XBattler, st: Dictionary, ctx := {}) 
 			if _active(e, c):
 				c.value = _rounded(c.value * float(e.k), str(e.round))
 		elif op == "value_steps":
-			for group in e.groups:
-				if not _active(group, c):
-					continue
-				for step in group.steps:
-					if step.get("criticalOnly", false) and not c.get("critical", false):
+			if phase == "confirm" and mystery_1446_1448_active() and int(st.id) in [MYSTERY_CRIT_DOWN_STATE, MYSTERY_FINAL_DOWN_STATE]:
+				if _active({"cond": "positive", "hpOnly": true}, c) and (int(st.id) == MYSTERY_FINAL_DOWN_STATE or bool(c.get("critical", false))):
+					c.value = floorf(c.value / 3.0)
+			else:
+				for group in e.groups:
+					if not _active(group, c):
 						continue
-					var amount := _rounded(c.value * float(step.k), str(step.round))
-					c.value = c.value + amount if step.kind == "add" else amount
+					for step in group.steps:
+						if step.get("criticalOnly", false) and not c.get("critical", false):
+							continue
+						var amount := _rounded(c.value * float(step.k), str(step.round))
+						c.value = c.value + amount if step.kind == "add" else amount
 		elif op == "value_program":
 			var out := PhaseValueProgram.new().run_phase(e.program, c, c.value, execute)
 			if out.available:
@@ -397,7 +416,11 @@ static func run_one(phase: String, holder: XBattler, st: Dictionary, ctx := {}) 
 		elif op == "costume_form_remove" and execute:
 			_costume_form_remove(e, int(st.id), holder)
 		elif op == "effect_program":
-			c.value = _effect_program(e, phase, int(st.id), holder, c, execute)
+			if phase == "establish" and int(st.id) == ERUDITION_STATE and erudition_1450_active():
+				if execute:
+					_erudition_establish_1450(c)
+			else:
+				c.value = _effect_program(e, phase, int(st.id), holder, c, execute)
 		elif op == "value_query":
 			# 护盾一族：HP 伤害>0 就破盾（先判，清零后 value 已是 0）；元素只决定这一击挡不挡
 			var breaks: bool = e.get("remove_self", false) and _active({"cond": "positive", "hpOnly": true}, c)
@@ -876,6 +899,115 @@ static func _poison_tick(e: Dictionary, holder: XBattler, c: Dictionary, ctx: Di
 ## T491 西游档守卫：仅开关开启且已载入西游档（非天启篇）时生效，天启篇与无存档静态参照零改动。
 static func _caocao_tianhu_active() -> bool:
 	return PORT_CAOCAO_TIANHU and XState.current != null and not XTianqi.active(XState.current)
+
+
+## T714 西游档守卫：仅西游档生效，天启篇与无存档静态参照零改动。
+static func erudition_1450_active() -> bool:
+	return FIX_ERUDITION_1450 and XState.current != null and not XTianqi.active(XState.current)
+
+
+static func mystery_1446_1448_active() -> bool:
+	return FIX_MYSTERY_1446_1448 and XState.current != null and not XTianqi.active(XState.current)
+
+
+## T714：智识护符（4975→状态 1450 智识1）Establish。
+## 保留主击的伤害、命中、暴击与状态结果槽；每段追加照原式 value * (0.8 + random * 0.4) 四舍五入，
+## 经原有直接扣血链 rc.gain 结算并读取过盾后的伤害值，分别写入 r.extra、r.record_hp 与 r.combo_hp，
+## 不再调 start_damage_popup（避免重复弹字）或清空主击结果槽。
+static func _erudition_establish_1450(c: Dictionary) -> void:
+	var rc: XResourceContext = c.get("resources")
+	var user: XBattler = c.get("user")
+	var target: XBattler = c.get("target")
+	if rc == null or user == null or target == null:
+		return
+	var value := float(c.value)
+	var item = c.get("item")
+	var hit_type := int(item.get("hitType", 0)) if item is Dictionary else 0
+	if not (value > 0.0 and hit_type in [1, 2] and (target is XActor) != (user is XActor)):
+		return
+	var cishu := mini(10, maxi(0, int(floorf(float(user.mmp) / 150000.0))))
+	if cishu <= 0 or not target.is_alive():
+		return
+	var saved_result: Dictionary = rc.result(target).duplicate(true)
+	var random: XRandomStream = c.get("random")
+	var rec = c.get("record")
+	var extras: Array = rec.get("extra", []).duplicate() if rec is Dictionary else []
+	var combo_total: float = float(rec.get("combo_hp", rec.get("hp", 0.0))) if rec is Dictionary else 0.0
+	var added_any := false
+	for _i in cishu:
+		if not target.is_alive():
+			break
+		var roll: float = random.next_float("state_effect", "establish:1450") if random != null else randf()
+		if random != null and not random.error.is_empty():
+			break
+		var raw: float = XPower.js_round(value * (0.8 + roll * 0.4))
+		rc.seed_result(target, XResourceContext.empty_result())
+		rc.gain(target, "hp", -raw)
+		var hit_res := rc.result(target)
+		var affected := bool(hit_res.get("hpAffected", false))
+		var dealt: float = float(hit_res.hpDamage) if affected else 0.0
+		for sid in hit_res.get("addedStates", []):
+			if not saved_result.addedStates.has(sid):
+				saved_result.addedStates.append(sid)
+		for sid in hit_res.get("removedStates", []):
+			if not saved_result.removedStates.has(sid):
+				saved_result.removedStates.append(sid)
+		if rec is Dictionary and affected:
+			extras.append(dealt)
+			rec.record_hp = float(rec.get("record_hp", 0.0)) + floorf(maxf(0.0, dealt))
+			combo_total += dealt
+			added_any = true
+	rc.seed_result(target, saved_result)
+	if rec is Dictionary and added_any:
+		rec.extra = extras
+		rec.combo_hp = combo_total
+
+
+## T714：西游档 4977 神秘的构史模板副本（仅替换诡秘说明行，不动原表，天启篇与开关关时原样返回）。
+static func mystery_armor_rec(base: Dictionary) -> Dictionary:
+	if not mystery_1446_1448_active() or base.is_empty():
+		return base
+	if _mystery_armor_cache.size() == 2 and is_same(_mystery_armor_cache[0], base):
+		return _mystery_armor_cache[1]
+	var copy: Dictionary = base.duplicate(true)
+	_patch_mystery_note_meta(copy)
+	_mystery_armor_cache = [base, copy]
+	return copy
+
+
+## T714：说明卡显示视图，老西游档已保存的 4977 实例照新诡秘说明显示（不改原实例，开关关时还原）。
+static func mystery_armor_view(obj: Dictionary) -> Dictionary:
+	if not mystery_1446_1448_active() or obj.is_empty():
+		return obj
+	var kind := str(obj.get("kind", ""))
+	var is_armor := kind == "armor" or (kind == "" and obj.has("atypeId"))
+	if not is_armor or int(obj.get("base", obj.get("id", 0))) != MYSTERY_ARMOR:
+		return obj
+	if not str(obj.get("note", "")).contains(MYSTERY_OLD_TEXT):
+		return obj
+	var out := obj.duplicate()
+	_patch_mystery_note_meta(out)
+	return out
+
+
+static func _patch_mystery_note_meta(rec_d: Dictionary) -> void:
+	var note := str(rec_d.get("note", ""))
+	if note.contains(MYSTERY_OLD_TEXT):
+		rec_d.note = note.replace(MYSTERY_OLD_TEXT, MYSTERY_NEW_TEXT)
+	var meta = rec_d.get("meta", {})
+	if meta is Dictionary:
+		var updated := {}
+		var changed := false
+		for k in meta.keys():
+			var ks := str(k)
+			var nk: Variant = ks.replace(MYSTERY_OLD_TEXT, MYSTERY_NEW_TEXT) if ks.contains(MYSTERY_OLD_TEXT) else k
+			var v = meta[k]
+			var nv: Variant = str(v).replace(MYSTERY_OLD_TEXT, MYSTERY_NEW_TEXT) if (v is String and str(v).contains(MYSTERY_OLD_TEXT)) else v
+			if nk != k or nv != v:
+				changed = true
+			updated[nk] = nv
+		if changed:
+			rec_d.meta = updated
 
 
 static func _handles_caocao_tianhu(phase: String, state_id: int, op: String) -> bool:

@@ -68,6 +68,9 @@ static func original_data() -> void:
 	XMagicWeapon.SCALE_99_TO_888 = false  # T468 西游档法宝 99→888 折算同属「按原版比要关」
 	XImportedBalance.RELEASE_CANGLONG = false
 	XImportedBalance.RELEASE_XUFENG = false  # T411 解放徐凤年同属「按原版比要关」
+	XStateEffects.FIX_ERUDITION_1450 = false  # T714 西游档智识护符显示与统计修正同属「按原版比要关」
+	XStateEffects.FIX_MYSTERY_1446_1448 = false  # T714 西游档神秘的构史诡秘降伤修正同属「按原版比要关」
+	XDamage.FIX_CONFIRM_NEG_CLAMP = false
 
 
 ## 真龙之力：1＋等级²×2%

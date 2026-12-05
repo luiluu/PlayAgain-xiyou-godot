@@ -124,6 +124,7 @@ static func content(obj: Dictionary, kind := "", skill_copy := false, width := -
 ## （installDamageElementRuntime 包的也是 setItem；云端专项 rows_* 对原版读数核过）。特效排序、◆唯一 包在 getDescParams 上，照样有。
 static func detail_rows(obj: Dictionary, width: float) -> Array:
 	obj = XTextFix.gear_actor_view(obj)  # T562 P2-3：旧天启档装备实例的原文模板行按新名显示
+	obj = XStateEffects.mystery_armor_view(obj)  # T714：旧西游档 4977 神秘的构史实例按新诡秘说明显示
 	obj = XTianqiGear.element_fabao_view(obj)  # 天启篇系别法宝（T442）：老档实例名字与说明按新视图显示
 	obj = XTianqiGear.elem_amp_view(obj)  # T451：通用武器与普通防具元素/物理增幅分档重调视图
 	obj = XTianqiOrbs.card_view(obj)  # T518：宝珠新表（元素增伤行、战力按新表读）
@@ -144,6 +145,7 @@ static func _content(obj: Dictionary, kind := "", skill_copy := false, power := 
 		return []
 	obj = XTianqiCardVariance.view(obj)  # T590：天启篇改写过的招，伤害浮动幅度写成「浮动±N%」（只改显示）
 	obj = XTextFix.gear_actor_view(obj)  # T562 P2-3：旧天启档装备实例的原文模板行按新名显示
+	obj = XStateEffects.mystery_armor_view(obj)  # T714：旧西游档 4977 神秘的构史实例按新诡秘说明显示
 	obj = XTianqiSkills.gear_view(obj)  # 天启篇技能重构：专属法宝、武器的说明按改写后的备注
 	obj = XTianqiGear.element_fabao_view(obj)  # 天启篇系别法宝（T442）：老档实例说明卡按改写视图显示
 	obj = XTianqiGear.elem_amp_view(obj)  # T451：通用武器与普通防具元素/物理增幅分档重调视图
