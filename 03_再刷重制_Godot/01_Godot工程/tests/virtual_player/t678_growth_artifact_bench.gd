@@ -13,6 +13,8 @@ var cap_on_flag := 1
 var slot_floor := 31
 var slot_line := "war"
 var slot_tpl := "C"
+var key_filter: Array = []
+var side_filter := ""
 
 
 func _ready() -> void:
@@ -27,6 +29,10 @@ func _ready() -> void:
 			slot_line = a.substr(12)
 		elif a.begins_with("--slot-tpl="):
 			slot_tpl = a.substr(11)
+		elif a.begins_with("--keys="):
+			key_filter = Array(a.substr(7).split(",", false))
+		elif a.begins_with("--side="):
+			side_filter = a.substr(7)
 	XTianqiGear.ARTIFACT_CAP = (cap_on_flag != 0)
 	print("T678_BENCH|mode=%s|cap_on=%d" % [bench_mode, cap_on_flag])
 	if bench_mode == "slot":
@@ -271,8 +277,10 @@ func _fight_with_hubris_stats(s: XState, f: int, ln: String, sd: int, watch_acto
 	for e in logic.enemies:
 		if e.is_alive():
 			enemy_hp_left += maxf(0.0, float(e.hp))
+	var fame_pending := XHubris.pending(XHubris.gear(watch_a)) if watch_a != null and not XHubris.gear(watch_a).is_empty() else 0
 	logic.end_battle(0 if won else 2)
 	return {
+		"fame_pending": fame_pending,
 		"seed": sd,
 		"won": won,
 		"lost": lost,
@@ -306,14 +314,25 @@ static func _median_turns(cases: Array) -> float:
 	return arr[n / 2] if n % 2 == 1 else (arr[n / 2 - 1] + arr[n / 2]) / 2.0
 
 
+## 本人学会的第一招「物理命中＋HP 伤害」技（狂妄穿透只认 hitType 1、damage.type 1/5）；没有就用 3 号连续攻击
+static func _phys_skill(a: XActor) -> Dictionary:
+	for sid in a.skill_ids:
+		var r := XDB.rec("Skills", int(sid))
+		if not r.is_empty() and int(r.get("hitType", 0)) == 1 and int(r.get("damage", {}).get("type", 0)) in [1, 5]:
+			return r
+	return XDB.rec("Skills", 3)  # 连续攻击：hitType 1、a.atk*4（库里普攻 1 号是 hitType 2，不算物理）
+
+
 func _static_dps_probe(s: XState, dps: XActor, f: int, ln: String, item: Dictionary) -> Dictionary:
 	var troop_id := _prepare_troop(s, f, ln)
 	var lg := XBattleLogic.new()
 	lg.setup(troop_id, s)
 	var enemy: XEnemy = lg.enemies[0]
 	var sk := {"id": 99911, "name": "物理基准招", "hitType": 1,
-		"damage": {"type": 1, "elementId": 1, "formula": "a.atk * 4 - b.def * 2", "variance": 0, "critical": false}, "meta": {}}
-	var r_unbuf := XDamage.calculate(sk, dps, enemy, {"critical": false, "variance": false})
+		"damage": {"type": 1, "elementId": 1, "formula": "a.atk * 4", "variance": 0, "critical": false}, "meta": {}}
+	sk = _phys_skill(dps)  # 自造招在伤害表里没有登记、算出来是 0；普攻 1 号是 hitType 2 不吃狂妄穿透 → 取本人第一招物理伤害技
+	var r_unbuf := XDamage.calculate(sk, dps, enemy, {"tianqi_logic": lg, "critical": false, "variance": false})
+	var probe_skill := "%d %s" % [int(sk.get("id", 0)), str(sk.get("name", ""))]
 	var dmg_unbuf := float(r_unbuf.value)
 	var di_unbuf: Dictionary = r_unbuf.breakdown.row.get("defIgnore", {})
 	var dmg_buf := dmg_unbuf
@@ -325,7 +344,7 @@ func _static_dps_probe(s: XState, dps: XActor, f: int, ln: String, item: Diction
 		XHubris.start_battle(lg)
 		XHubris._award(lg, dps, item, 0)  # 按当前已有层数触发扬名（0 层测 0 阶，10 阶测 10 阶）
 		atk_buf = float(dps.atk)
-		var r_buf := XDamage.calculate(sk, dps, enemy, {"critical": false, "variance": false})
+		var r_buf := XDamage.calculate(sk, dps, enemy, {"tianqi_logic": lg, "critical": false, "variance": false})
 		dmg_buf = float(r_buf.value)
 		XHubris.end_battle(lg, 1)
 		XHeartsteel.end_battle(1)
@@ -335,6 +354,7 @@ func _static_dps_probe(s: XState, dps: XActor, f: int, ln: String, item: Diction
 		"atk_buf": roundi(atk_buf),
 		"dmg_unbuf": roundi(dmg_unbuf),
 		"dmg_buf": roundi(dmg_buf),
+		"probe_skill": probe_skill,
 		"hubris_ign": snappedf(float(di_unbuf.get("hubris", 0.0)), 0.001),
 		"quota_p": snappedf(float(di_unbuf.get("quota_p", 0.0)), 0.001),
 		"cap": snappedf(float(di_unbuf.get("cap", 0.0)), 0.001),
@@ -347,11 +367,13 @@ func _static_ehp_probe(s: XState, tank: XActor, f: int, ln: String) -> Dictionar
 	lg.setup(troop_id, s)
 	var enemy: XEnemy = lg.enemies[0]
 	var sk_p := {"id": 99912, "name": "敌方物攻招", "hitType": 1,
-		"damage": {"type": 1, "elementId": 1, "formula": "a.atk * 4 - b.def * 2", "variance": 0, "critical": false}, "meta": {}}
+		"damage": {"type": 1, "elementId": 1, "formula": "a.atk * 4", "variance": 0, "critical": false}, "meta": {}}
 	var sk_m := {"id": 99913, "name": "敌方魔攻招", "hitType": 2,
-		"damage": {"type": 1, "elementId": 2, "formula": "a.mat * 4 - b.mdf * 2", "variance": 0, "critical": false}, "meta": {}}
-	var rp := XDamage.calculate(sk_p, enemy, tank, {"critical": false, "variance": false})
-	var rm := XDamage.calculate(sk_m, enemy, tank, {"critical": false, "variance": false})
+		"damage": {"type": 1, "elementId": 2, "formula": "a.mat * 4", "variance": 0, "critical": false}, "meta": {}}
+	sk_p = XDB.rec("Skills", 3)  # 物理命中（hitType 1）
+	sk_m = XDB.rec("Skills", 1)  # 库里普攻 1 号是 hitType 2（魔法命中）
+	var rp := XDamage.calculate(sk_p, enemy, tank, {"tianqi_logic": lg, "critical": false, "variance": false})
+	var rm := XDamage.calculate(sk_m, enemy, tank, {"tianqi_logic": lg, "critical": false, "variance": false})
 	lg.end_battle(1)
 	var mhp := float(tank.mhp)
 	var dp := maxf(1.0, float(rp.value))
@@ -405,6 +427,13 @@ func _run_slot_suite() -> void:
 		"qiyin_bow_crown", "qiyin_great_sword", "qiyin_scales", "qiyin_grey_scythe", "qiyin_seven_seal_scroll",
 	]
 
+	if not key_filter.is_empty():
+		dps_keys = dps_keys.filter(func(k): return k == "none" or key_filter.has(k))
+		tank_keys = tank_keys.filter(func(k): return k == "none" or key_filter.has(k))
+	if side_filter == "dps":
+		tank_keys = []
+	elif side_filter == "tank":
+		dps_keys = []
 	var dps_rows := {}
 	var base_dps_dmg := 1.0
 	var base_dps_atk := 1.0
@@ -473,6 +502,9 @@ func _run_slot_suite() -> void:
 			key, int(static_info.atk_unbuf), int(static_info.atk_buf), int(static_info.dmg_unbuf), int(static_info.dmg_buf),
 			unbuf_gain * 100.0, buf_gain * 100.0, weight_base * 100.0, turn_ratio * 100.0, full_battle_gain * 100.0,
 			wins, valid.size(), med_t])
+		for c in cases:
+			print("T678_CASE side=%s key=%s seed=%d won=%s lost=%s aborted=%s turns=%d b_dmg=%d u_dmg=%d b_turns=%d fame_gain=%d" % [
+				"dps", key, int(c.seed), str(c.won), str(c.lost), str(c.aborted), int(c.turns), int(c.buffed_dmg), int(c.unbuffed_dmg), int(c.buffed_turns), int(c.get("fame_pending", 0))])
 
 	var tank_rows := {}
 	var base_mhp := 1.0
@@ -525,22 +557,29 @@ func _run_slot_suite() -> void:
 		print("T678_EHP key=%s mhp=%d(%+.1f%%) ehp_p=%.2f(%+.1f%%) ehp_m=%.2f(%+.1f%%) win=%d/%d med_t=%.1f" % [
 			key, int(static_info.mhp), mhp_gain, float(static_info.ehp_hits_p), ehp_p_gain,
 			float(static_info.ehp_hits_m), ehp_m_gain, wins, valid.size(), med_t])
+		for c in cases:
+			print("T678_CASE side=%s key=%s seed=%d won=%s lost=%s aborted=%s turns=%d b_dmg=%d u_dmg=%d b_turns=%d fame_gain=%d" % [
+				"tank", key, int(c.seed), str(c.won), str(c.lost), str(c.aborted), int(c.turns), int(c.buffed_dmg), int(c.unbuffed_dmg), int(c.buffed_turns), int(c.get("fame_pending", 0))])
 
-	# 零层无阶加成断言汇总
-	var zero_checks := {
-		"hubris_0_unbuf_atk_eq_none": int(dps_rows["hubris_0"].static.atk_unbuf) == int(base_dps_atk),
-		"hubris_0_pre_stage_zero": int(dps_rows["hubris_0"].cases[0].pre_eff_stage) == 0,
-		"ataraxia_0_unbuf_atk_eq_none": int(dps_rows["ataraxia_0"].static.atk_unbuf) == int(base_dps_atk),
-		"ataraxia_0_pre_stage_zero": int(dps_rows["ataraxia_0"].cases[0].pre_eff_stage) == 0,
-		"crown_0_atk_eq_none": int(dps_rows["crown_0"].static.atk_unbuf) == int(base_dps_atk),
-		"heartsteel_0_mhp_eq_none": int(tank_rows["heartsteel_0"].static.mhp) == int(base_mhp),
-		"heartsteel_0_pre_stage_zero": int(tank_rows["heartsteel_0"].cases[0].pre_eff_stage) == 0,
-		"leviathan_0_mhp_110pct_only": absf(float(tank_rows["leviathan_0"].mhp_gain_pct) - 10.0) <= 0.2,
-		"leviathan_0_pre_stage_zero": int(tank_rows["leviathan_0"].cases[0].pre_eff_stage) == 0,
-		"heartsteel_10_mhp_150pct": absf(float(tank_rows["heartsteel_10"].mhp_gain_pct) - 50.0) <= 0.2,
-		"leviathan_10_mhp_160pct": absf(float(tank_rows["leviathan_10"].mhp_gain_pct) - 60.0) <= 0.2,
-		"crown_0_mhp_eq_none": int(tank_rows["crown_0"].static.mhp) == int(base_mhp),
-	}
+	# 零层无阶加成断言汇总（--keys／--side 只跑一部分时不出）
+	var zero_checks := {}
+	var zero_need := ["hubris_0", "ataraxia_0", "crown_0"]
+	var zero_need_t := ["heartsteel_0", "leviathan_0", "heartsteel_10", "leviathan_10", "crown_0"]
+	if zero_need.all(func(k): return dps_rows.has(k)) and zero_need_t.all(func(k): return tank_rows.has(k)):
+		zero_checks = {
+			"hubris_0_unbuf_atk_eq_none": int(dps_rows["hubris_0"].static.atk_unbuf) == int(base_dps_atk),
+			"hubris_0_pre_stage_zero": int(dps_rows["hubris_0"].cases[0].pre_eff_stage) == 0,
+			"ataraxia_0_unbuf_atk_eq_none": int(dps_rows["ataraxia_0"].static.atk_unbuf) == int(base_dps_atk),
+			"ataraxia_0_pre_stage_zero": int(dps_rows["ataraxia_0"].cases[0].pre_eff_stage) == 0,
+			"crown_0_atk_eq_none": int(dps_rows["crown_0"].static.atk_unbuf) == int(base_dps_atk),
+			"heartsteel_0_mhp_eq_none": int(tank_rows["heartsteel_0"].static.mhp) == int(base_mhp),
+			"heartsteel_0_pre_stage_zero": int(tank_rows["heartsteel_0"].cases[0].pre_eff_stage) == 0,
+			"leviathan_0_mhp_110pct_only": absf(float(tank_rows["leviathan_0"].mhp_gain_pct) - 10.0) <= 0.2,
+			"leviathan_0_pre_stage_zero": int(tank_rows["leviathan_0"].cases[0].pre_eff_stage) == 0,
+			"heartsteel_10_mhp_150pct": absf(float(tank_rows["heartsteel_10"].mhp_gain_pct) - 50.0) <= 0.2,
+			"leviathan_10_mhp_160pct": absf(float(tank_rows["leviathan_10"].mhp_gain_pct) - 60.0) <= 0.2,
+			"crown_0_mhp_eq_none": int(tank_rows["crown_0"].static.mhp) == int(base_mhp),
+		}
 	print("T678_ZERO_CHECKS=" + JSON.stringify(zero_checks))
 
 	XEnemy.force_roll = -1.0

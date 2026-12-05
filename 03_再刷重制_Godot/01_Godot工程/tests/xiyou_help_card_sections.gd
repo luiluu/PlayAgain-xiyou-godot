@@ -205,7 +205,9 @@ func _shapes(s: XState) -> void:
 		var dg := XHelpCard.skin_card_data(XHelpCard.detail_rows(o, 300.0), o)
 		var now := _sec(dg, "now")
 		check("growth.now_section", not now.is_empty() and str(now.title) == "这一场" and str(now.rows[0].text).begins_with("本场成长") and now.rows[0].color == XUiSkin.GOLD_LIGHT, now)
-		check("growth.order", dg.sections.map(func(x): return str(x.tag)).slice(0, 3) == ["base", "growth", "now"], dg.sections.map(func(x): return x.tag))
+		var g_tags: Array = dg.sections.map(func(x): return str(x.tag))
+		var g_head: Array = ["growth", "now"] if XTianqiGear.cap_on() and XTianqiGear.is_growth_artifact(o) and XTianqiGear.effective_params(o).all(func(v): return float(v) == 0.0) else ["base", "growth", "now"]
+		check("growth.order", g_tags.slice(0, g_head.size()) == g_head, g_tags)  # T678：天启篇成长神器白板归零、没有词条时不出八项那一节
 		XHeartsteel._ledger.clear()
 		XHubris._ledger.clear()
 
