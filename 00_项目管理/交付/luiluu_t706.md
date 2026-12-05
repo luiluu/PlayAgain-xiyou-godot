@@ -45,3 +45,9 @@
 提交 50d9f14009，300 个场景／13 片全绿：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47477747177
 （首跑 run 47475988503 只因专项漏打 TEST_RESULT 行判失败，已补。）
 发行空壳检查：`发行空壳.py check` 退出 0。
+
+## 调用方逐处结论
+
+- `hidden`（54 处，粗数）：函数体一字未改，只在同文件新增 `in_book`／`book_silhouette`；调用方行为不变。
+- `actor_row`、`actor_info`（34／22 处，粗数）：只在 `book_silhouette(id)` 为真时多走一条分支；西游档、已解锁、测试模式下恒假，原路径不变；调用方为图鉴页自身与图鉴专项，相关专项云端全绿。
+- `_draw_actor`／`_draw_right`：`_draw_actor` 未改，`_draw_right` 只在 `silhouette` 标记为真时转去新函数。
