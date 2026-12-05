@@ -1240,6 +1240,11 @@ static func clear_diagnostics() -> void:
 	_seen.clear()
 
 
+## 是否存在尚未转交单槽的状态预约公共事件
+static func has_reserves() -> bool:
+	return not _reserves.is_empty()
+
+
 ## 取走分发期间预约的公共事件（原版 $gameTemp 单槽，按次序交给 XBattleCommonEvent.reserve，后一个盖前一个）
 static func take_reserves() -> Array[int]:
 	var out := _reserves.duplicate()

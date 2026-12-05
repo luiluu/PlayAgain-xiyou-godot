@@ -109,6 +109,68 @@ func _test_1_rates_and_effective_rank() -> void:
 	# 超 7 阶（含将来叠髓火）封顶 7 阶，不扩第 8 阶
 	s.race.actors[str(a.actor_id)]["rank"] = 9
 	_check("t1_effective_rank_cap7", rank_ok and XRace.effective_rank(a, s) == 7 and _near(XRaceBattle.rate_of(a), 0.15), XRace.effective_rank(a, s))
+
+	# T716：接境支髓火（XTianqiBrandRealm.race_rank_bonus）后 1～6 阶高一阶、7 阶封顶 7 阶、未选族仍 0、回退开关归原阶
+	XZhenqi.data(a)
+	a.zhenqi["brand_realm"] = 2
+	a.zhenqi["brand"] = XTianqiBrand.node_of(2)
+	a.zhenqi["brand_carved"] = 1
+	a.zhenqi[XTianqiBrandRealm.KEY] = {"2": "suihuo"}
+	_set_race(s, a, -1, 1)
+	var suihuo_unpicked := XRace.effective_rank(a, s) == 0
+	var suihuo_ranks_ok := true
+	for rk in range(1, 7):
+		_set_race(s, a, 0, rk)
+		var eff := XRace.effective_rank(a, s)
+		if eff != rk + 1 \
+			or not _near(XRaceBattle.rate_of(a), float(want_q[rk]) / 100.0) \
+			or not _near(XRace.rate(s, a), float(want_q[rk]) / 100.0) \
+			or not _near(XRaceBattle.raw_rate_of(a), XRace.raw_rate_for_rank(rk + 1)) \
+			or not _near(XRaceBattle.human_rate_of(a), float(want_h[rk]) / 100.0) \
+			or not _near(XRaceBattle.demon_base_rate_of(a), float(want_db[rk]) / 100.0) \
+			or not _near(XRaceBattle.demon_blood_rate_of(a), float(want_dbl[rk]) / 100.0):
+			suihuo_ranks_ok = false
+	_set_race(s, a, 0, 7)
+	var suihuo_cap7 := XRace.effective_rank(a, s) == 7 and _near(XRaceBattle.rate_of(a), 0.15)
+	_set_race(s, a, 0, 3)
+	XTianqiBrandRealm.LINKS_ENABLED = false
+	var suihuo_links_off := XRace.effective_rank(a, s) == 3 and _near(XRaceBattle.rate_of(a), 0.06)
+	XTianqiBrandRealm.LINKS_ENABLED = true
+	XRaceBattle.TIANQI_3D = false
+	var suihuo_3d_off := XRace.effective_rank(a, s) == 3
+	XRaceBattle.TIANQI_3D = true
+	a.zhenqi[XTianqiBrandRealm.KEY] = {"2": "jingu"}
+	var suihuo_other_branch := XRace.effective_rank(a, s) == 3
+	_check("t1_suihuo_effective_rank",
+		suihuo_unpicked and suihuo_ranks_ok and suihuo_cap7 and suihuo_links_off and suihuo_3d_off and suihuo_other_branch,
+		{"unpicked": suihuo_unpicked, "ranks": suihuo_ranks_ok, "cap7": suihuo_cap7,
+		 "links_off": suihuo_links_off, "3d_off": suihuo_3d_off, "other": suihuo_other_branch})
+
+	# T716 R1（P2-1 小o 探针）：显式传天启三阶＋髓火、当前 XState.current 为西游档时仍按显式档得 4 阶（8%），反向亦然
+	a.zhenqi[XTianqiBrandRealm.KEY] = {"2": "suihuo"}
+	_set_race(s, a, 0, 3)
+	var s_xy := _make_state(false)
+	var a_xy := s_xy.actor(1)
+	XZhenqi.data(a_xy)
+	a_xy.zhenqi["brand_realm"] = 2
+	a_xy.zhenqi["brand"] = XTianqiBrand.node_of(2)
+	a_xy.zhenqi["brand_carved"] = 1
+	a_xy.zhenqi[XTianqiBrandRealm.KEY] = {"2": "suihuo"}
+	_set_race(s_xy, a_xy, 0, 3)
+	XState.current = s_xy
+	var exp_bonus_tq := XTianqiBrandRealm.race_rank_bonus(a, s)
+	var exp_rank_tq := XRace.effective_rank(a, s)
+	var exp_rate_tq := XRace.rate(s, a)
+	var exp_via_tq := XTianqiBrandRealm.race_rank_via_xrace(a, s)
+	XState.current = s
+	var exp_bonus_xy := XTianqiBrandRealm.race_rank_bonus(a_xy, s_xy)
+	var exp_rank_xy := XRace.effective_rank(a_xy, s_xy)
+	var exp_rate_xy := XRace.rate(s_xy, a_xy)
+	_check("t1_suihuo_explicit_state",
+		exp_bonus_tq == 1 and exp_rank_tq == 4 and _near(exp_rate_tq, 0.08) and exp_via_tq == 4
+		and exp_bonus_xy == 0 and exp_rank_xy == 3 and _near(exp_rate_xy, XRace.raw_rate_for_rank(3)),
+		{"tq": [exp_bonus_tq, exp_rank_tq, exp_rate_tq, exp_via_tq],
+		 "xy": [exp_bonus_xy, exp_rank_xy, exp_rate_xy]})
 	lg.end_battle(0)
 
 
@@ -429,6 +491,72 @@ func _test_5_menu_effects_text() -> void:
 		and bar7.contains("最大生命+20%") and bar7.contains("35%") and bar7.contains("+15%") and not bar7.contains("30%"),
 		{"god": god7, "yao": yao7, "hum": hum7, "dem": dem7, "gho": gho7, "lin": lin7, "bar": bar7})
 
+	# T716 R1（P2-2 小o 探针）：race_menu.gd 当前加成／下一阶预览／角色页／进阶确认／换族确认按生效阶位显示，西游档零改动
+	var a := s.actor(1)
+	XZhenqi.data(a)
+	a.zhenqi["brand_realm"] = 2
+	a.zhenqi["brand"] = XTianqiBrand.node_of(2)
+	a.zhenqi["brand_carved"] = 1
+	a.zhenqi[XTianqiBrandRealm.KEY] = {"2": "suihuo"}
+	_set_race(s, a, 0, 3)
+	XRace.state(s)["default"] = 0
+	var menu := XRaceMenu.new()
+	add_child(menu)
+	var card3 := menu.member_card({"actor": a})
+	var cur3: Array = card3.sections[0].rows.map(func(r): return str(r.text))
+	var nxt3_all: Array = card3.sections[1].rows.map(func(r): return str(r.text))
+	var nxt3_fx: Array = nxt3_all.slice(0, nxt3_all.size() - 1)
+	menu.actor_page(a)
+	var actor_info := "\n".join(menu.log.back().info)
+	menu._actor_row({"key": "rank"}, a, 0)
+	var up_info := "\n".join(menu.log.back().info)
+	menu._race_confirm({"race": 0}, a)
+	var rc_info := "\n".join(menu.log.back().info)
+	# 6 阶叠髓火：当前 7 阶（+15%），下一阶预览也封顶 7 阶（+15%）
+	_set_race(s, a, 0, 6)
+	var card6 := menu.member_card({"actor": a})
+	var cur6: Array = card6.sections[0].rows.map(func(r): return str(r.text))
+	var nxt6_all: Array = card6.sections[1].rows.map(func(r): return str(r.text))
+	var nxt6_fx: Array = nxt6_all.slice(0, nxt6_all.size() - 1)
+	# 回退关着 LINKS_ENABLED=false：3 阶退回显示 3 阶（+6%）／下一阶 4 阶（+8%）
+	_set_race(s, a, 0, 3)
+	XTianqiBrandRealm.LINKS_ENABLED = false
+	var card3_off := menu.member_card({"actor": a})
+	var cur3_off: Array = card3_off.sections[0].rows.map(func(r): return str(r.text))
+	var nxt3_off_all: Array = card3_off.sections[1].rows.map(func(r): return str(r.text))
+	var nxt3_off_fx: Array = nxt3_off_all.slice(0, nxt3_off_all.size() - 1)
+	XTianqiBrandRealm.LINKS_ENABLED = true
+	# 西游档写有境 2＋髓火：仍按原 3 阶／4 阶原版文案显示，零改动
+	var s_xy := _make_state(false)
+	var a_xy := s_xy.actor(1)
+	XZhenqi.data(a_xy)
+	a_xy.zhenqi["brand_realm"] = 2
+	a_xy.zhenqi["brand"] = XTianqiBrand.node_of(2)
+	a_xy.zhenqi["brand_carved"] = 1
+	a_xy.zhenqi[XTianqiBrandRealm.KEY] = {"2": "suihuo"}
+	_set_race(s_xy, a_xy, 0, 3)
+	XState.current = s_xy
+	var card_xy := menu.member_card({"actor": a_xy})
+	var cur_xy: Array = card_xy.sections[0].rows.map(func(r): return str(r.text))
+	var nxt_xy_all: Array = card_xy.sections[1].rows.map(func(r): return str(r.text))
+	var nxt_xy_fx: Array = nxt_xy_all.slice(0, nxt_xy_all.size() - 1)
+	var want_xy_cur := XRace.effects(0, 3, s_xy)
+	var want_xy_nxt := XRace.effects(0, 4, s_xy)
+	XState.current = s
+	remove_child(menu)
+	menu.free()
+	_check("t5_race_menu_suihuo_effective_rank",
+		cur3 == XRace.effects(0, 4, s) and "\n".join(cur3).contains("+8%") and not "\n".join(cur3).contains("+6%")
+		and nxt3_fx == XRace.effects(0, 5, s) and "\n".join(nxt3_fx).contains("+10%")
+		and actor_info.contains("+8%") and not actor_info.contains("+6%")
+		and up_info.contains("+10%")
+		and rc_info.contains("+8%") and not rc_info.contains("+6%")
+		and cur6 == XRace.effects(0, 7, s) and nxt6_fx == XRace.effects(0, 7, s)
+		and cur3_off == XRace.effects(0, 3, s) and nxt3_off_fx == XRace.effects(0, 4, s)
+		and cur_xy == want_xy_cur and nxt_xy_fx == want_xy_nxt,
+		{"cur3": cur3, "nxt3": nxt3_fx, "actor": actor_info, "up": up_info, "rc": rc_info,
+		 "cur6": cur6, "nxt6": nxt6_fx, "cur3_off": cur3_off, "cur_xy": cur_xy})
+
 
 # ---- 6. 回退开关 TIANQI_3D=false 与西游档零改动 ----
 func _test_6_rollback_and_xiyou_untouched() -> void:
@@ -474,14 +602,24 @@ func _test_6_rollback_and_xiyou_untouched() -> void:
 	var xy_txt := "\n".join(XRace.effects(6, 7))
 	_set_race(s_xy, a_xy, 2, 7)
 	var xy_hq := XRaceBattle.human_rate_of(a_xy)
+	# T716：西游档即使写有境 2＋髓火，XRace.effective_rank 仍恒返回原始阶位
+	XZhenqi.data(a_xy)
+	a_xy.zhenqi["brand_realm"] = 2
+	a_xy.zhenqi["brand"] = XTianqiBrand.node_of(2)
+	a_xy.zhenqi["brand_carved"] = 1
+	a_xy.zhenqi[XTianqiBrandRealm.KEY] = {"2": "suihuo"}
+	_set_race(s_xy, a_xy, 0, 3)
+	var xy_suihuo_rank := XRace.effective_rank(a_xy, s_xy)
+	_set_race(s_xy, a_xy, 2, 7)
 	_check("t6_xiyou_zero_change",
 		not XRaceBattle.tianqi_3d_on(s_xy)
 		and _near(XRaceBattle.rate_of(a_xy), 0.20)
 		and _near(xy_hq, 0.10)
+		and xy_suihuo_rank == 3
 		and xy_pm_ops.size() == 2
 		and _near(float(xy_pm_ops[0].value), 1.20)
 		and _near(float(xy_pm_ops[1].value), 1.10)
 		and _near(xy_cap5, 5000.0)
 		and xy_txt.contains("30%"),
-		{"rate7": XRaceBattle.rate_of(a_xy), "xy_hq": xy_hq, "pm_ops": xy_pm_ops, "cap5": xy_cap5, "txt": xy_txt})
+		{"rate7": XRaceBattle.rate_of(a_xy), "xy_hq": xy_hq, "xy_suihuo_rank": xy_suihuo_rank, "pm_ops": xy_pm_ops, "cap5": xy_cap5, "txt": xy_txt})
 	lg_xy.end_battle(0)
