@@ -331,6 +331,182 @@ func _take_state_reserves() -> void:
 		XBattleCommonEvent.reserve(self, id)
 
 
+## T707：行动序列内把状态脚本刚预约的公共事件即时写入单槽（同原版 $gameTemp.reserveCommonEvent），返回是否实际写入
+func flush_seq_state_reserves() -> bool:
+	if not XStateEffects.has_reserves():
+		return false
+	var wrote := false
+	for id in XStateEffects.take_reserves():
+		if id > 0:
+			XBattleCommonEvent.reserve(self, id)
+			wrote = true
+	return wrote
+
+
+## T707 R1：保存行动序列内预约检查点运行前的外层行动上下文，避免嵌套 339 强制行动覆盖或清空外层 nanoha_frame 及各专属模块施放帧
+func _save_seq_action_context() -> Dictionary:
+	var ctx := {
+		"check": _check,
+		"acting": XImportedBalance.acting_battler(),
+		"nanoha_frame": nanoha_frame,
+		"burn_armed": _burn_armed,
+		"action_resources": _action_resources,
+		"last_receiver": _last_receiver,
+		"reflecting": _reflecting,
+		"pending_force": pending_force,
+		"garou_frame": XGarou.frame,
+		"raven_frame": XRaven.frame,
+		"yunshang_frame": XYunshang.frame,
+		"yunshang_team_buff": XYunshang.team_buff,
+		"bf_cast": XBlackFlash.cast,
+		"bf_hit": XBlackFlash.hit,
+		"sukuna_cast": XSukuna.cast,
+		"sukuna_part": XSukuna.part,
+		"sukuna_acting": XSukuna._acting,
+		"sukuna_victim": XSukuna._victim,
+		"toji_action": XToji.action,
+		"tusu_act": XTusu._act,
+		"xuan_grants60": XXuanBattle._grants60,
+		"xuan_last_target": XXuanBattle._last_target,
+		"xuan_main_tonggui": XXuanBattle._main_tonggui,
+		"xuan_direct": XXuanBattle._direct,
+		"guyu_events": XGuyu._events.duplicate(),
+		"guyu_special_done": XGuyu._special_done,
+		"guyu_finish_power": XGuyu._finish_power,
+		"guyu_shield_value": XGuyu._shield_value,
+		"guyu_transfer_mode": XGuyu.transfer_mode,
+		"guyu_transfer_ratio": XGuyu.transfer_ratio,
+		"zhenhuo_slots": XZhenhuo._slots.duplicate(),
+		"zhenhuo_old_queued": XZhenhuo._old_queued.duplicate(),
+		"yj_frame": XYomiJingliu._j_frame,
+		"yj_marked": XYomiJingliu._marked,
+		"yj_spread_rate": XYomiJingliu.spread_rate,
+		"mira_due": XMira._due,
+		"hs_started": XHeartsteel._started.duplicate(),
+		"hs_cast": XHeartsteel._cast.duplicate(),
+		"hubris_started": XHubris._started.duplicate(),
+		"liuying_frame": XLiuying._frame,
+		"liuying_spread_rate": XLiuying.spread_rate,
+		"binding_acting": XBinding._acting_ref,
+		"has_xrace": has_meta("xrace"),
+		"has_xalien": has_meta("xalien"),
+		"has_xcat": has_meta("xcat"),
+	}
+	if ctx.has_xrace:
+		var xr: Dictionary = get_meta("xrace")
+		ctx["xrace_current"] = xr.get("current")
+		ctx["xrace_hit"] = xr.get("hit")
+	if ctx.has_xalien:
+		var xa: Dictionary = get_meta("xalien")
+		ctx["xalien_root"] = xa.get("root")
+		ctx["xalien_started"] = xa.get("started")
+	if ctx.has_xcat:
+		var xc: Dictionary = get_meta("xcat")
+		ctx["xcat_cast"] = xc.get("cast")
+	return ctx
+
+
+func _restore_seq_action_context(ctx: Dictionary) -> void:
+	_check = ctx.check
+	XImportedBalance.set_acting(ctx.acting)
+	nanoha_frame = ctx.nanoha_frame
+	_burn_armed = ctx.burn_armed
+	_action_resources = ctx.action_resources
+	_last_receiver = ctx.last_receiver
+	_reflecting = ctx.reflecting
+	pending_force = ctx.pending_force
+	XGarou.frame = ctx.garou_frame
+	XRaven.frame = ctx.raven_frame
+	XYunshang.frame = ctx.yunshang_frame
+	XYunshang.team_buff = ctx.yunshang_team_buff
+	XBlackFlash.cast = ctx.bf_cast
+	XBlackFlash.hit = ctx.bf_hit
+	XSukuna.cast = ctx.sukuna_cast
+	XSukuna.part = ctx.sukuna_part
+	XSukuna._acting = ctx.sukuna_acting
+	XSukuna._victim = ctx.sukuna_victim
+	XToji.action = ctx.toji_action
+	XTusu._act = ctx.tusu_act
+	XXuanBattle._grants60 = ctx.xuan_grants60
+	XXuanBattle._last_target = ctx.xuan_last_target
+	XXuanBattle._main_tonggui = ctx.xuan_main_tonggui
+	XXuanBattle._direct = ctx.xuan_direct
+	XGuyu._events = ctx.guyu_events
+	XGuyu._special_done = ctx.guyu_special_done
+	XGuyu._finish_power = ctx.guyu_finish_power
+	XGuyu._shield_value = ctx.guyu_shield_value
+	XGuyu.transfer_mode = ctx.guyu_transfer_mode
+	XGuyu.transfer_ratio = ctx.guyu_transfer_ratio
+	XZhenhuo._slots = ctx.zhenhuo_slots
+	XZhenhuo._old_queued = ctx.zhenhuo_old_queued
+	XYomiJingliu._j_frame = ctx.yj_frame
+	XYomiJingliu._marked = ctx.yj_marked
+	XYomiJingliu.spread_rate = ctx.yj_spread_rate
+	XMira._due = ctx.mira_due
+	XHeartsteel._started = ctx.hs_started
+	XHeartsteel._cast = ctx.hs_cast
+	XHubris._started = ctx.hubris_started
+	XLiuying._frame = ctx.liuying_frame
+	XLiuying.spread_rate = ctx.liuying_spread_rate
+	XBinding._acting_ref = ctx.binding_acting
+	if ctx.has_xrace and has_meta("xrace"):
+		var xr: Dictionary = get_meta("xrace")
+		xr["current"] = ctx.xrace_current
+		xr["hit"] = ctx.xrace_hit
+	if ctx.has_xalien and has_meta("xalien"):
+		var xa: Dictionary = get_meta("xalien")
+		xa["root"] = ctx.xalien_root
+		xa["started"] = ctx.xalien_started
+	if ctx.has_xcat and has_meta("xcat"):
+		var xc: Dictionary = get_meta("xcat")
+		xc["cast"] = ctx.xcat_cast
+
+
+## T707：西游档行动序列内的预约检查点（同 YEP_BattleEngineCore BattleManager.updateEvent 在 actionList／actionTargetList 放行 updateEventMain）。
+## 复用现有 XBattleEventRunner，保存并恢复外层行动上下文（_check、nanoha_frame、XImportedBalance acting 及各专属模块施放帧）；不在序列中途挂起 _waiting。
+func run_seq_ce_checkpoint() -> Array:
+	if aborted or _runner != null or is_event_waiting():
+		return []
+	if XBattleCommonEvent.direct_reserved(self) <= 0:
+		return []
+	var prev_ctx := _save_seq_action_context()
+	_check = {"first": null, "turn_end": false, "moment": {}, "guard": 0}
+	pending_force = {}
+	var logs := []
+	while not aborted:
+		_take_state_reserves()
+		if XBattleCommonEvent.direct_reserved(self) <= 0:
+			break
+		_runner = XBattleCommonEvent.take(self)
+		if _runner == null:
+			break
+		while _runner != null:
+			var r := _runner.advance()
+			var rl := _runner.take_logs()
+			logs.append_array(rl)
+			match str(r.kind):
+				"message":
+					if aborted:
+						abort_yield = true
+						_runner = null
+						break
+					var frame: MVEventCore = _runner.waiting_frame()
+					var response = message_responder.call(r.msg) if message_responder.is_valid() else r.msg.get("default", null)
+					frame.resume(response)
+				"forced_action":
+					pass
+				_:
+					for sk in _runner.skipped:
+						if _runner.has_meta("common_event"):
+							common_event_skipped.append("%d %s 公共事件%d" % [int(sk.code), str(sk.text), int(_runner.get_meta("common_event"))])
+					_runner = null
+					logs.append_array(_take_pending_force())
+		if _runner != null:
+			_runner = null
+	_restore_seq_action_context(prev_ctx)
+	return logs
+
+
 ## 优化 O-397（原版缺陷，Kyo 2026-11-07「原版的 bug 要修」；v0.01.07 玩家木桩反馈伤害一场低一场高）：
 ## 原版 onBattleEnd 先 clearResult 再 removeBattleStates，移除记录留在 _result 里，isStateAddable 又拒绝「本次移除过」的状态，
 ## 要等地图上走一步（onPlayerWalk 的 clearResult）才清。所以不走动连着开战，上一场结束时去掉的开战状态（dsPassiveSkill
@@ -2672,6 +2848,7 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 		logs.append_array(XTianqiFukong.begin(self, u, skill))  # 天启篇芙空／咩咩子（T647）：咆哮解控
 		var lotus_seq := _lotus_hp(skill, list)
 		var seq := XActionSequence.create(self, u, skill, list)
+		seq.forcing = forcing
 		if stream_root:
 			seq.stream = _stream  # T225：根序列每条 ACTION EFFECT 前停下，画面演到再算
 			_stream.parts.append(seq.logs)
