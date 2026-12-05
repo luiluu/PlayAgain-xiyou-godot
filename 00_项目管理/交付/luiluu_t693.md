@@ -105,29 +105,41 @@
   - 固定·空：均值 1.056、中位数 1.057、范围 1.051～1.060、标准差 0.005
   - 固定·满：均值 1.045、中位数 1.035、范围 1.032～1.067、标准差 0.019
 
+## 合 main 后修复
+
+- **触发背景**：T693 合进 `main`（基准 `08daeb692`＝T670 收尾 `dev.1019`）后，云端选测 run `47460281600` 仅本卡专项 `xiyou_t693_actor_element_cap` 两次失败 12/13：`FAIL t2_state_add_and_no_absorb {"is_abs9":false,"st_abs9":0.7,"st_weak":0.73}`。
+- **合入与复现**：将 `github/main`（`08daeb692`）合入 `luiluu/t693`（合并提交 `d3276e7b4`，自动无冲突），本地即一比一复现相同 12/13 失败。
+- **根因定位（应改测试期望，不改实现、不动 T564/T670 代码）**：
+  - `main` 新合入的 **T564-r1（`dev.1018`）** 在 `modes/xiyou/tianqi_data/skill_rework.json` 中按标准减益口径改写了装备招批 3 的状态 `722`（火语）：原版 `States.json` 为火焰易伤 +50%（`value = 1.5`，5 回合），改写后为受到的火焰伤害 +10%（`value = 1.1`，3 回合）。
+  - 本卡 `XTianqiLedger.actor_element_rate` 机制计算完全正确：固定抗性 −30%（`0.70`）× 苍龙破晓自带封顶（`0.90`）＋ 火语 722 改写后 `state_delta`（`+0.10`）＝ `0.63 + 0.10 = 0.73`（仍严格区别于旧加算 `0.70` 与状态乘算 `0.693`）。
+  - 本卡测试 `tests/xiyou_t693_actor_element_cap.gd` 的 `t2_state_add_and_no_absorb` 写于 T564-r1 合入前，仍按原版 `1.5`（`+0.50`）硬编码期望 `0.70 * 0.90 + 0.50 = 1.13`，因此合 `main` 后断言失配；其余交互一并排查确认：`tianqi_skills.gd` 新增 `build()` 重算 `yep` 对 T693 改动的 6269／5741／1100 零影响（三者原版均无 `yep` 字段），T670／T691／T651／T696 与本卡无冲突。
+- **修复内容**：仅更新 `03_再刷重制_Godot/01_Godot工程/tests/xiyou_t693_actor_element_cap.gd` 第 229～241 行 `t2_state_add_and_no_absorb` 的注释与期望值（`0.70 * 0.90 + 0.50` → `0.70 * 0.90 + 0.10`，提交 `ea454803f`）；未改动任何本卡核心实现，也未改动 T564／T670 代码。
+- **31／34 层复量数值结论是否受影响**：**不受影响，无需重跑**。本次修复仅调整单测对状态 722 的期望值，未改动任何核心算法、技能数据或 18 位角色自带有效度；新合入 `main` 的 T564-r1（装备招批 3 套装／装备被动，`actor_only: true`）、T670（套装模板）、T691（26 层丹房）、T651（职业名）、T696（测试脚本）均不改变 T693 自带元素抗性封顶规则，原 T689 护栏下 31 层雷／34 层黑暗复量结论保持有效。
+
 ## 验证与云端选测
 
-- **本地专项与回归（`--headless --audio-driver Dummy`，临时 HOME，R1 提交 `2f4e142b8` 后实跑）**：
+- **本地专项与回归（`--headless --audio-driver Dummy`，临时 HOME，全机 ≤4 Godot 限流，合 main 后修复提交 `ea454803f` 实跑全绿）**：
   - `tests/xiyou_t693_actor_element_cap.tscn`：13/13
   - `tests/xiyou_t530_ledger_core.tscn`：59/59
+  - `tests/xiyou_t564_gear_passives.tscn`：91/91
+  - `tests/xiyou_tianqi_xufeng.tscn`：31/31
   - `tests/xiyou_tianqi_element_effects.tscn`：101/101
   - `tests/xiyou_tianqi_fukong_k1.tscn`：63/63
-  - `tests/xiyou_tianqi_xufeng.tscn`：31/31
-  - `tests/xiyou_element_ternary.tscn`：33/33（初轮实跑＋R1 云端 `47446538712` 复验通过）
-  - `tests/xiyou_tianqi_elements.tscn`：60/60（初轮实跑＋R1 云端 `47446538712` 复验通过）
-  - `tests/xiyou_tianqi_skills.tscn`：257/257（初轮实跑＋R1 云端 `47446538712` 复验通过）
-  - `tests/xiyou_tianqi_actor_notes.tscn`：14/14（初轮实跑＋R1 云端 `47446538712` 复验通过）
-  - `tests/xiyou_tianqi_ledger.tscn`：83/83（初轮实跑＋R1 云端 `47446538712` 复验通过）
-- **工具与静态自检（R1 后全量重跑）**：
-  - `python3 03_再刷重制_Godot/07_开发环境/语法检查.py`：退出码 0（1331 个 `.gd`，0 问题）
+  - `tests/xiyou_tianqi_elements.tscn`：60/60
+  - `tests/xiyou_tianqi_skills.tscn`：257/257
+  - `tests/xiyou_tianqi_actor_notes.tscn`：14/14
+  - `tests/xiyou_tianqi_ledger.tscn`：83/83
+  - `tests/xiyou_element_ternary.tscn`：33/33
+- **工具与静态自检（合 main 后修复全量重跑）**：
+  - `python3 03_再刷重制_Godot/07_开发环境/语法检查.py`：退出码 0（1333 个 `.gd`，0 问题）
   - `python3 03_再刷重制_Godot/03_转换工具/天启篇数据校验.py`：退出码 0（含 `damage_ledger.json` 新增 `element_resist_pct=10` 与 `actor_notes.json`）
   - `python3 03_再刷重制_Godot/07_开发环境/随机守卫.py`：退出码 0（102 个天启篇脚本零未注明全局随机）
   - `python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check`：退出码 0（99 个脚本，1005 个函数都有）
-  - `python3 03_再刷重制_Godot/07_开发环境/工具回归.py`：退出码 0（24/24 全部通过；R1 未改工具脚本）
+  - `python3 03_再刷重制_Godot/07_开发环境/工具回归.py`：退出码 0（24/24 全部通过）
   - 截图：不涉及（本单无新界面或画面布局改动）
 - **云端选测**：
-  - **最新 R1 定版选测（提交 `2f4e142b83`，基准 `b8f49c3a64`，271 个场景／13 片，最长一片 13.5 分钟，全部通过；偶发 `xiyou_gojo.tscn` 单跑通过）**：[云端选测 47446538712](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47446538712)
-  - 历史记录：初轮定版 `888840ecc0`（271 场景／13 片，全绿，[云端选测 47431471265](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47431471265)）；初版 `fa31e68709`（730 场景／16 片，[云端选测 47423866408](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47423866408)）。
+  - **最新合 main 后修复定版选测（提交 `ea454803f6`，基准 `08daeb6922`，272 个场景／13 片，最长一片 14.0 分钟，全部通过，0 偶发）**：[云端选测 47466771190](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47466771190)
+  - 历史记录：R1 定版 `2f4e142b83`（271 场景／13 片，全绿，[云端选测 47446538712](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47446538712)）；初轮定版 `888840ecc0`（271 场景／13 片，全绿，[云端选测 47431471265](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47431471265)）；初版 `fa31e68709`（730 场景／16 片，[云端选测 47423866408](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47423866408)）。
 
 ## 本分支提交
 
@@ -136,4 +148,7 @@
 - `f0c3aeb51` T693 交付单 `luiluu_t693.md`（含 31 层雷／34 层黑暗复量与云端选测 47431471265）
 - `ddec2a18f` Merge remote-tracking branch `github/main` into `luiluu/t693`（合入 T689 测试模式护栏与 T690 `fest.gd` 修复）
 - `2f4e142b8` T693 R1 修复 P1-1：无自动解除常驻免疫状态收进自带线封顶 0.90 并补夏娜开战与限时金身对照断言
-- （本提交）T693 R1 归档 T689 护栏复量原始数据与更新交付单 `luiluu_t693.md`（云端选测 47446538712）
+- `0f0ed77f8` T693 R1 归档 T689 护栏复量原始数据与更新交付单 `luiluu_t693.md`（云端选测 47446538712）
+- `d3276e7b4` Merge remote-tracking branch `github/main` into `luiluu/t693`（合入 T696／T651／T691／T564-r1／T670 至 `08daeb692`）
+- `ea454803f` T693 合 main 后修复：`t2_state_add_and_no_absorb` 状态 722 期望对齐 T564-r1（+10% → 0.73）
+- （本提交）T693 交付单补「合 main 后修复」节与云端选测 `47466771190` 记录
