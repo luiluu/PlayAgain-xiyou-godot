@@ -241,6 +241,36 @@ func _test_2_multiply_gear_and_timed_state() -> void:
 		{"st_weak": r_st_weak, "st_abs9": r_st_abs, "is_abs9": is_abs9})
 	lg.end_battle(0)
 
+	# T710 回归：T693 装备×自带×词条元素抗性（resistance 乘区 = 0.70 × 0.90 × 0.60 = 0.378）与 T676 境支承伤 −16%（tianqi 乘区 = 0.84）正交相乘、互不干扰
+	var s_br := _state(true)
+	XTianqi._joining = true
+	s_br.add_actor(146)
+	XTianqi._joining = false
+	s_br.battle_slots[0] = 146
+	var br_a := _prep_actor(s_br, 146)
+	XZhenqi.data(br_a)
+	br_a.zhenqi["brand_realm"] = 6
+	br_a.zhenqi["brand"] = XTianqiBrand.node_of(6)
+	br_a.zhenqi["brand_carved"] = 1
+	br_a.zhenqi[XTianqiBrandRealm.KEY] = {"1": "dichen", "2": "jingu", "3": "huilan", "4": "zhaoxing", "5": "yingfeng", "6": "nilin"}
+	_put_equips(br_a, [gear_both])
+	var lg_br := XBattleLogic.new()
+	lg_br.setup(2, s_br)
+	var br_foe: XEnemy = lg_br.enemies[0]
+	br_foe.horseman = {"knight": false, "rec": {"name": "【守层者】T710交叉靶", "params": [100000, 1000, 1000, 1000, 1000, 1000, 100, 100]}}
+	XTianqiAffixBattle.start(lg_br)
+	var br_tm := XTianqiBrand.taken_mult(br_a, br_foe)
+	var br_on := XDamage.calculate(sk_th, br_foe, br_a, {"critical": false, "variance": false, "rawValue": 10000.0})
+	XTianqiBrandRealm.LINKS_ENABLED = false
+	var br_3a := XDamage.calculate(sk_th, br_foe, br_a, {"critical": false, "variance": false, "rawValue": 10000.0})
+	XTianqiBrandRealm.LINKS_ENABLED = true
+	var br_res := float(br_on.breakdown.row.resistance)
+	var br_ratio := float(br_on.value) / maxf(1.0, float(br_3a.value))
+	lg_br.end_battle(0)
+	_check("t2_t710_brand_realm_taken_orthogonal",
+		_near(br_res, 0.378) and _near(br_tm, 0.84) and _near(br_ratio, 0.84 / 0.90, 0.005),
+		{"res": br_res, "tm": br_tm, "dmg_on": br_on.value, "dmg_3a": br_3a.value, "ratio": br_ratio})
+
 
 # ---- 3. 三处技能卡面与图鉴简介文字 ----
 func _test_3_three_cards_and_actor_notes() -> void:

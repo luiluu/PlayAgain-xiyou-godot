@@ -709,8 +709,10 @@ func _links_immortal_team() -> void:
 	var r_dual := XDamage.calculate(sk_dual, foe, a, {"critical": false, "variance": false, "rawValue": 10000.0})
 	var r_sure := XDamage.calculate(sk_sure, foe, a, {"critical": false, "variance": false, "rawValue": 10000.0})
 	# 无属性：词条 0.75 × 守套 0.85 × 庇护 0.94 × (境底 −10% ＋ 迎锋 −6% ＝ 0.84) ＝ 0.50337
+	# 火对口（T693 / Kyo 12-04 事项 98 拍 T536 拍板卡甲）：装备固定火抗 0.70 × 自带 bare_f 相乘再 × 随机词条 0.60（同 xiyou_t530_ledger_core.gd:607）
 	var m_base := 0.75 * 0.85 * 0.94
 	var m_realm := 0.84
+	var want_fire := m_base * m_realm * bare_f * 0.70 * 0.60
 	var net_none := float(r_none.breakdown.row.incoming) * XTianqiBrand.taken_mult(a, foe)
 	var net_fire := net_none * float(r_fire.breakdown.row.resistance)
 	var net_dual := net_none * float(r_dual.breakdown.row.resistance)
@@ -728,12 +730,12 @@ func _links_immortal_team() -> void:
 	_check("t676.immortal_team_16pct",
 		_near(tp.base, -0.10) and _near(tp.yingfeng, -0.06) and _near(tp.total, -0.16)
 		and _near(net_none, m_base * m_realm)
-		and _near(net_fire, m_base * m_realm * (bare_f - 0.30) * 0.60)
+		and _near(net_fire, want_fire)
 		and _near(float(r_dual.breakdown.row.resistance), bare_i)
 		and _near(net_sure, m_base * m_realm)
 		and _near(float(r_none.value) / float(r_none_3a.value), 0.84 / 0.90, 0.005)
 		and _near(big_out, big_want, 1.0),
-		{"tp": tp, "net_none": net_none, "want": m_base * m_realm, "ratio": float(r_none.value) / maxf(1.0, float(r_none_3a.value))})
+		{"tp": tp, "net_none": net_none, "want": m_base * m_realm, "net_fire": net_fire, "want_fire": want_fire, "bare_f": bare_f, "ratio": float(r_none.value) / maxf(1.0, float(r_none_3a.value))})
 	XTianqiSuits.reload_template({})
 	_put_equips(a, [])
 	_put_equips(ally, [])
