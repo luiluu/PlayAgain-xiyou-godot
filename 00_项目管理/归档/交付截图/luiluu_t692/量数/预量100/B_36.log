@@ -3,9 +3,9 @@ Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 T536_BENCH|relem=0|rand=-1|fixed=-1|helem=1|hcalib100=1
 VP_TEST_MODE|entry=t438_d271_benchmark|real=false|isolated=false
 === T438 TEMPLATE B (B_九死4强同级毕业装(含常规神话)) diff=jiusi artifact=none teams=1 ===
-T438_ROW tpl=B diff=jiusi art=none floor=36 line=war lv=81 win=3/3(100.0%) inst=0 turns=6.3 dead=0.00 falls=0.00
-T438_ROW tpl=B diff=jiusi art=none floor=36 line=famine lv=81 win=3/3(100.0%) inst=0 turns=7.0 dead=0.00 falls=0.00
-T438_ROW tpl=B diff=jiusi art=none floor=36 line=death lv=81 win=3/3(100.0%) inst=0 turns=10.3 dead=0.00 falls=2.00
+T438_ROW tpl=B diff=jiusi art=none floor=36 line=war lv=81 win=3/3(100.0%) inst=0 turns=7.7 dead=0.00 falls=0.00
+T438_ROW tpl=B diff=jiusi art=none floor=36 line=famine lv=81 win=3/3(100.0%) inst=0 turns=6.7 dead=0.00 falls=0.00
+T438_ROW tpl=B diff=jiusi art=none floor=36 line=death lv=81 win=3/3(100.0%) inst=0 turns=11.3 dead=0.33 falls=3.00
 T438_ROW tpl=B diff=jiusi art=none floor=36 line=plague lv=81 win=2/3(66.7%) inst=0 turns=5.7 dead=1.33 falls=0.33
-T438_ROW tpl=B diff=jiusi art=none floor=36 line=TOTAL lv=81 win=11/12(91.7%) inst=0 turns=7.3 dead=0.33 falls=0.58 req=78.4(med=80,70..80) myth=80.0%
-T438_DONE seconds=142.32
+T438_ROW tpl=B diff=jiusi art=none floor=36 line=TOTAL lv=81 win=11/12(91.7%) inst=0 turns=7.8 dead=0.42 falls=0.83 req=78.4(med=80,70..80) myth=80.0%
+T438_DONE seconds=174.18

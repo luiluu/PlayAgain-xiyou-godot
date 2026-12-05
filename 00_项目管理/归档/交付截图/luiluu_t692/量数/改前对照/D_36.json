@@ -18,7 +18,7 @@
     "plague"
   ],
   "max_turns": 25,
-  "seconds": 71.056,
+  "seconds": 102.071,
   "seeds": [
     1,
     2,
@@ -47,7 +47,7 @@
                   "helper": 107,
                   "hits": 4,
                   "hp_audit": {},
-                  "hp_lost": 342958.0,
+                  "hp_lost": 343039.0,
                   "instant_loss": false,
                   "line": "death",
                   "lost": false,
