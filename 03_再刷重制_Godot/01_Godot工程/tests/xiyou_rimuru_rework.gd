@@ -525,7 +525,7 @@ func _test_transactions_p23_p24_p25() -> void:
 	s_sw.party.append(166)
 	XRimuru.on_join(s_sw)
 	check("p25.star_does_not_block_first_gift", XRimuru._is_gear_base(s_sw.actor(166).equips[rt_slot], "armor", 127) and not is_same(s_sw.actor(166).equips[rt_slot], fb_star))
-	# 模拟写盘失败（把一条原版 W93 尝试存入星级仓，seal_failed/write fail → pre_sync 原貌还原）
+	# 模拟写盘失败（目录占住仓库文件位，同 xiyou_star_warehouse._write_fail：真实 rename 失败且零 Godot ERROR → pre_sync 原貌还原）
 	var orig_w93: Dictionary = (XDB.table("Weapons")[93] as Dictionary).duplicate(true)
 	orig_w93["kind"] = "weapon"
 	orig_w93["base"] = 93
@@ -533,9 +533,15 @@ func _test_transactions_p23_p24_p25() -> void:
 	var snap_before := JSON.stringify(orig_w93)
 	s_sw.gear.append(orig_w93)
 	var old_path := XStarWarehouse.path_override
-	XStarWarehouse.path_override = "/nonexistent_dir_t708_fail/star.json"
+	XStarWarehouse.path_override = XSave.dir().path_join("t708_write_fail_dir")
+	XStarWarehouse._loaded_path = "<unloaded>"
+	var blocker := ProjectSettings.globalize_path(XStarWarehouse.path())
+	DirAccess.remove_absolute(blocker)
+	DirAccess.make_dir_recursive_absolute(blocker)
 	var fail_err := XStarWarehouse.deposit_gear(s_sw, orig_w93)
+	DirAccess.remove_absolute(blocker)
 	XStarWarehouse.path_override = old_path
+	XStarWarehouse._loaded_path = "<unloaded>"
 	check("p25.star_pre_sync_rollback", fail_err != "" and JSON.stringify(orig_w93) == snap_before, fail_err)
 
 	# 老档 166 技能迁移（保留自学通用技能书，去除 9982/10018/9976，补齐新招，幂等）
