@@ -62,8 +62,13 @@ var stream = null
 var forcing := false
 ## T707：本序列内是否有状态效果刚写入单槽、等待下一个检查点执行的预约
 var _pending_ce := false
-## T707 R1：当前是否仍处于首段 XSequencePlayer 的 seq_phase…seq_end 块内；检查点产生事件记录时先收束当前块，再按实际结算顺序原位写入事件记录
+## T707 R1/R2：当前是否处于 XSequencePlayer 的 seq_phase…seq_end 块内；检查点产生事件记录时先收束当前块并写入事件记录，
+## 之后若外层序列仍有后续指令，再写入 seq_resume＋seq_phase 恢复外层序列演出
 var _seq_open := false
+## T707 R2：当前阶段是否已发过 seq_phase（用于区分段首续段与段中途续段）
+var _phase_entered := false
+## T707 R2：本序列是否已执行过 PERFORM FINISH（用于 seq_resume 保留 XActor 的 not_acting 状态）
+var _performed_finish := false
 
 
 static func create(l: XBattleLogic, u: XBattler, rec: Dictionary, list: Array) -> XActionSequence:
@@ -86,6 +91,8 @@ func run() -> Array:
 		_resources.boss_output = logic._action_resources.boss_output
 	_seq_open = false
 	_pending_ce = false
+	_phase_entered = false
+	_performed_finish = false
 	_sync_state_reserves()
 	var seq: Dictionary = skill.yepSeq
 	for phase in PHASES:
@@ -94,6 +101,7 @@ func run() -> Array:
 			if logic.aborted or logic.game_over:
 				break
 		_phase = phase
+		_phase_entered = false
 		_group_hit.clear()
 		targets = all_targets.duplicate()
 		_flags.clear()
@@ -102,12 +110,14 @@ func run() -> Array:
 		var list: Array = seq.get(phase, [])
 		if phase == "setup":
 			_seq_open = true
-		logs.append({"type": "seq_phase", "phase": phase, "empty": list.is_empty()})
+		if _seq_open:
+			_phase_entered = true
+			logs.append({"type": "seq_phase", "phase": phase, "empty": list.is_empty()})
 		if phase == "target":
 			# createTargetActions：没有目标时仍以空目标跑一遍（setTargets([undefined])）
 			var first := true
 			for t in (all_targets if not all_targets.is_empty() else [null]):
-				if not first:
+				if not first and _seq_open:
 					logs.append({"type": "seq_target"})
 				first = false
 				targets = [t] if t != null else []
@@ -138,10 +148,14 @@ func _run_list(list: Array) -> void:
 			_true_flags.append(false)
 			continue
 		var upper := name.to_upper()
+		if not _seq_open:
+			_open_seq_resume(_phase, _phase_entered)
 		if stream != null and upper == "ACTION EFFECT":
 			stream.gate()
 		var mark := _visual_entry(upper, args)
 		logs.append(mark)
+		if upper == "PERFORM FINISH":
+			_performed_finish = true
 		_gains = []
 		_command(upper, args)
 		_sync_state_reserves()
@@ -382,6 +396,18 @@ func _checkpoint() -> void:
 		logs.append({"type": "seq_end"})
 		_seq_open = false
 	logs.append_array(ev)
+
+
+## T707 R2：检查点事件插入后恢复外层 XSequencePlayer 续段；seq_resume 与 seq_phase 紧邻写入且早于 stream.gate()，
+## 保证逐段流与同步结算都能识别续段入口并接续 player.feed。
+func _open_seq_resume(phase: String, mid_phase: bool) -> void:
+	logs.append({"type": "seq_resume", "user": user, "skill": skill, "after_finish": _performed_finish})
+	var p := {"type": "seq_phase", "phase": phase, "empty": false}
+	if mid_phase:
+		p["resume"] = true
+	logs.append(p)
+	_seq_open = true
+	_phase_entered = true
 
 
 ## YEP 在当前指令返回 false（交还下一帧）时，BattleManager.update 会先走 updateEvent()

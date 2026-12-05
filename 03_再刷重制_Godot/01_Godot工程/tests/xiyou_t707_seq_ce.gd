@@ -477,22 +477,55 @@ func _tianqi_isolation() -> void:
 	_check("tianqi.checkpoint_disabled", not seq._seq_ce_enabled())
 
 
-# ---- 七、R1 返修回归：张三丰太极反击嵌套 339 上下文（P1-1）与肉山乱拍多段反击顺序（P2-1）----
+# ---- 七、R1/R2 返修回归：张三丰太极反击嵌套 339 上下文（P1-1）、肉山乱拍多段反击顺序（P2-1）与续段播放器核验（P2-2）----
 class TaijiScene extends XBattleScene:
-	var forced_enemy_skill := 10613
+	var watch_enemy := true
+	var watch_actor_id := 0
+	var forced_skill := 10613
 	var finished_probe := false
 	var stream_mismatches := 0
 	var stream_gates := 0
-	var enemy_play_logs: Array = []
-	var enemy_acted := false
+	var target_play_logs: Array = []
+	var target_acted := false
+	var _tracking_play := false
+	var seen_players: Array = []
+	var generic_show_hit_skills: Array = []
+	var shrine_fx_calls := 0
+
+	func _physics_process(delta: float) -> void:
+		super._physics_process(delta)
+		if _tracking_play and seq_player != null:
+			if seen_players.is_empty() or not is_same(seen_players[-1], seq_player):
+				seen_players.append(seq_player)
+
+	func _show_hit(l: Dictionary) -> void:
+		if _tracking_play:
+			generic_show_hit_skills.append(int((l.get("skill", {}) as Dictionary).get("id", 0)))
+		await super._show_hit(l)
+
+	func _sukuna_fx(kind: String) -> void:
+		if _tracking_play and kind == "shrine":
+			shrine_fx_calls += 1
+		await super._sukuna_fx(kind)
+
+	func _is_watched_action(l: Dictionary) -> bool:
+		if l.get("type") != "action":
+			return false
+		if int((l.get("skill", {}) as Dictionary).get("id", 0)) != forced_skill:
+			return false
+		if watch_enemy:
+			return l.get("user") is XEnemy
+		return l.get("user") is XActor and int((l.get("user") as XActor).actor_id) == watch_actor_id
 
 	func _command(u: XBattler):
 		if finished_probe:
 			await get_tree().create_timer(100.0).timeout
 			return [null, null]
-		if u is XEnemy and not enemy_acted:
-			return [XDB.rec("Skills", forced_enemy_skill), logic.actors[0]]
-		if enemy_acted:
+		if watch_enemy and u is XEnemy and not target_acted:
+			return [XDB.rec("Skills", forced_skill), logic.actors[0]]
+		if not watch_enemy and u is XActor and int(u.actor_id) == watch_actor_id and not target_acted:
+			return [XDB.rec("Skills", forced_skill), logic.enemies[0]]
+		if target_acted:
 			finished_probe = true
 			await get_tree().create_timer(100.0).timeout
 			return [null, null]
@@ -500,31 +533,40 @@ class TaijiScene extends XBattleScene:
 
 	func _play(logs: Array) -> void:
 		var st = _stream
-		var is_enemy_act := false
+		var is_target_act := false
 		if not _troop_event_play:
 			for l in logs:
-				if l is Dictionary and l.get("type") == "action" and l.get("user") is XEnemy and int(l.skill.get("id", 0)) == forced_enemy_skill:
-					is_enemy_act = true
+				if l is Dictionary and _is_watched_action(l):
+					is_target_act = true
 					break
+		if is_target_act:
+			_tracking_play = true
+			seen_players.clear()
+			generic_show_hit_skills.clear()
+			shrine_fx_calls = 0
 		await super._play(logs)
+		if is_target_act:
+			_tracking_play = false
 		if st != null:
 			st.finish()
-			if is_enemy_act:
+			if is_target_act:
 				stream_mismatches += st.mismatches
 				stream_gates += st.gates
-		if is_enemy_act:
-			enemy_acted = true
-			enemy_play_logs = logs.duplicate()
+		if is_target_act:
+			target_acted = true
+			target_play_logs = logs.duplicate()
 			finished_probe = true
 
 
-static func _build_zsf_state(with_nanoha: bool = false) -> XState:
+static func _build_zsf_state(with_nanoha: bool = false, with_sukuna: bool = false) -> XState:
 	var s := XState.new_game(2, 1, [])
 	s.set_switch(int(XItemMarks.SUPER_SWITCHES[0]), true)
 	s.add_actor(86)
 	s.remove_actor(1)
 	if with_nanoha:
 		s.add_actor(108)
+	if with_sukuna:
+		s.add_actor(172)
 	s.items = {}
 	s.set_variable(1204, 0)
 	XState.current = s
@@ -549,6 +591,17 @@ static func _build_zsf_state(with_nanoha: bool = false) -> XState:
 		nh.param_mark_dirty()
 		nh.param_refresh()
 		nh.recover_all()
+	if with_sukuna:
+		var skn := s.actor(172)
+		skn.change_level(50)
+		skn.learn_skill(10231)  # 伏魔御厨子（XSukunaFx.shrine_action）
+		skn.refresh_passive()
+		skn.add_param(0, 5e8)
+		skn.add_param(6, 99999.0)  # 宿傩先出手
+		skn.param_mark_dirty()
+		skn.param_refresh()
+		skn.recover_all()
+		skn.tp = 100.0
 	return s
 
 
@@ -576,14 +629,69 @@ static func _compact_hit_order(logs: Array, foe_skill: int) -> Array:
 	return seq
 
 
-func _run_roshan_scene_once(per_seg: bool) -> Dictionary:
+static func _summarize_players(players: Array, outer_skill: int, counter_skill: int) -> Dictionary:
+	var outer_players := 0
+	var counter_players := 0
+	var outer_cmds: Array = []
+	var timeline: Array = []
+	var outer_effects := 0
+	var outer_finish := 0
+	var outer_display := 0
+	for p in players:
+		var sid := int((p.skill as Dictionary).get("id", 0))
+		if sid == outer_skill:
+			outer_players += 1
+		elif sid == counter_skill:
+			counter_players += 1
+		for pair in p.cmds:
+			var cmd := str(pair[1])
+			if sid == outer_skill:
+				outer_cmds.append(cmd)
+				if cmd == "ACTION EFFECT":
+					outer_effects += 1
+					timeline.append("%d:ACTION EFFECT" % outer_skill)
+				elif cmd == "PERFORM FINISH":
+					outer_finish += 1
+					timeline.append("%d:PERFORM FINISH" % outer_skill)
+				elif cmd == "DISPLAY ACTION":
+					outer_display += 1
+			elif sid == counter_skill and cmd == "ACTION EFFECT":
+				var tag := "%d:ACTION EFFECT" % counter_skill
+				if timeline.is_empty() or timeline[-1] != tag:
+					timeline.append(tag)
+	return {
+		"outer_players": outer_players,
+		"counter_players": counter_players,
+		"outer_cmds": outer_cmds,
+		"outer_effects": outer_effects,
+		"outer_finish": outer_finish,
+		"outer_display": outer_display,
+		"timeline": timeline,
+	}
+
+
+static func _count_log_type(logs: Array, ty: String, skill_id: int = -1) -> int:
+	var n := 0
+	for l in logs:
+		if not l is Dictionary or str(l.get("type", "")) != ty:
+			continue
+		if skill_id >= 0 and int((l.get("skill", {}) as Dictionary).get("id", 0)) != skill_id:
+			continue
+		n += 1
+	return n
+
+
+func _run_roshan_scene_once(per_seg: bool, checkpoint_on: bool = true) -> Dictionary:
+	var prev_cp := XActionSequence.SEQ_CE_CHECKPOINT
+	XActionSequence.SEQ_CE_CHECKPOINT = checkpoint_on
 	XBattleStream.PER_SEGMENT = per_seg
 	XBattleScene.PACE_GAPS = false
 	XConfig.set_smart_ai(false)
 	var s := _build_zsf_state(false)
 	s.random_master = SEED_HEX
 	var sc := TaijiScene.new()
-	sc.forced_enemy_skill = 10613
+	sc.watch_enemy = true
+	sc.forced_skill = 10613
 	sc.setup(2029, true, false, {})
 	var foe: XEnemy = sc.logic.enemies[0]
 	var p: Array = (foe.data().params as Array).map(func(v): return float(v))
@@ -598,15 +706,65 @@ func _run_roshan_scene_once(per_seg: bool) -> Dictionary:
 	var t0 := Engine.get_physics_frames()
 	while not sc.finished_probe and Engine.get_physics_frames() - t0 < 2400:
 		await get_tree().physics_frame
+	var psum := _summarize_players(sc.seen_players, 10613, 5860)
 	var out := {
 		"done": sc.finished_probe,
-		"order": _compact_hit_order(sc.enemy_play_logs, 10613),
+		"order": _compact_hit_order(sc.target_play_logs, 10613),
 		"v1204": int(s.variable(1204)),
 		"enemy_hp": foe.hp,
 		"zsf_hp": sc.logic.actors[0].hp,
 		"mismatches": sc.stream_mismatches,
 		"gates": sc.stream_gates,
 		"has_2007": sc.logic.actors[0].is_state_affected(2007),
+		"player": psum,
+		"generic_hits": sc.generic_show_hit_skills.duplicate(),
+		"seq_resumes": _count_log_type(sc.target_play_logs, "seq_resume", 10613),
+		"outer_actions": _count_log_type(sc.target_play_logs, "action", 10613),
+	}
+	sc.queue_free()
+	await get_tree().physics_frame
+	XActionSequence.SEQ_CE_CHECKPOINT = prev_cp
+	return out
+
+
+func _run_sukuna_shrine_resume_once(per_seg: bool) -> Dictionary:
+	XActionSequence.SEQ_CE_CHECKPOINT = true
+	XBattleStream.PER_SEGMENT = per_seg
+	XBattleScene.PACE_GAPS = false
+	XConfig.set_smart_ai(false)
+	var s := _build_zsf_state(false, true)
+	var zsf := s.actor(86)
+	zsf.learn_skill(5870)  # 满足 CE 1607 进攻太极条件
+	zsf.refresh_passive()
+	s.set_variable(1204, 8)  # 触发 CE 1607 强制 339 释放 5860
+	s.random_master = SEED_HEX
+	var sc := TaijiScene.new()
+	sc.watch_enemy = false
+	sc.watch_actor_id = 172
+	sc.forced_skill = 10231
+	sc.setup(3, true, false, {})
+	var foe: XEnemy = sc.logic.enemies[0]
+	var p: Array = (foe.data().params as Array).map(func(v): return float(v))
+	p[0] += BIG_HP
+	foe.zq_ref = {"p": p, "k": 1.0}
+	foe.param_mark_dirty()
+	foe.param_refresh()
+	foe.recover_all()
+	add_child(sc)
+	var t0 := Engine.get_physics_frames()
+	while not sc.finished_probe and Engine.get_physics_frames() - t0 < 2400:
+		await get_tree().physics_frame
+	var psum := _summarize_players(sc.seen_players, 10231, 5860)
+	var out := {
+		"done": sc.finished_probe,
+		"has_2009": foe.is_state_affected(2009),
+		"shrine_fx_calls": sc.shrine_fx_calls,
+		"mismatches": sc.stream_mismatches,
+		"gates": sc.stream_gates,
+		"player": psum,
+		"generic_hits": sc.generic_show_hit_skills.duplicate(),
+		"seq_resumes": _count_log_type(sc.target_play_logs, "seq_resume", 10231),
+		"outer_actions": _count_log_type(sc.target_play_logs, "action", 10231),
 	}
 	sc.queue_free()
 	await get_tree().physics_frame
@@ -678,9 +836,33 @@ func _taiji_and_roshan_regression() -> void:
 	_check("roshan.hl.nanoha_ctx_intact", lg3.nanoha_after_exec.size() == 1 and bool(lg3.nanoha_after_exec[0].has_open) and bool(lg3.nanoha_after_exec[0].has_targets), lg3.nanoha_after_exec)
 	_check("roshan.hl.interleaved_order", lg3.seq_ce_trace == [1605, 1605, 1605] and int(s3.variable(1204)) >= 3 and ord3 == want_ord, [lg3.seq_ce_trace, s3.variable(1204), ord3])
 
-	# 4. 肉山乱拍正式战斗场景（XBattleScene）：同步结算 vs 逐段流同序、严格交替、零失配
-	var r_sync := await _run_roshan_scene_once(false)
-	var r_seg := await _run_roshan_scene_once(true)
+	# 4. 肉山乱拍正式战斗场景（XBattleScene，R2 P2-2 播放器实际指令核验）：
+	#    同步结算 vs 逐段流同序、严格交替、零失配；三段 ACTION EFFECT 与一次 PERFORM FINISH 全部由 XSequencePlayer 执行，不落回通用命中演出
+	var r_sync := await _run_roshan_scene_once(false, true)
+	var r_seg := await _run_roshan_scene_once(true, true)
+	var want_timeline := [
+		"10613:ACTION EFFECT", "5860:ACTION EFFECT",
+		"10613:ACTION EFFECT", "5860:ACTION EFFECT",
+		"10613:ACTION EFFECT", "5860:ACTION EFFECT",
+		"10613:PERFORM FINISH",
+	]
 	_check("roshan.scene.both_done", r_sync.done and r_seg.done and r_sync.has_2007 and r_seg.has_2007, [r_sync, r_seg])
 	_check("roshan.scene.interleaved_order", r_sync.order == want_ord and r_seg.order == want_ord and r_sync.v1204 >= 3 and r_seg.v1204 == r_sync.v1204, [r_sync.order, r_seg.order, r_sync.v1204, r_seg.v1204])
 	_check("roshan.scene.stream_eq_sync", r_seg.mismatches == 0 and r_seg.gates == 3 and r_sync.enemy_hp == r_seg.enemy_hp and r_sync.zsf_hp == r_seg.zsf_hp, [r_sync, r_seg])
+	_check("roshan.scene.player_sync_exec", r_sync.player.outer_players == 4 and r_sync.player.counter_players == 3 and r_sync.player.outer_effects == 3 and r_sync.player.outer_finish == 1 and r_sync.player.outer_display == 1 and r_sync.player.timeline == want_timeline and r_sync.generic_hits.is_empty() and r_sync.seq_resumes == 3 and r_sync.outer_actions == 1, r_sync)
+	_check("roshan.scene.player_seg_exec", r_seg.player.outer_players == 4 and r_seg.player.counter_players == 3 and r_seg.player.outer_effects == 3 and r_seg.player.outer_finish == 1 and r_seg.player.outer_display == 1 and r_seg.player.timeline == want_timeline and r_seg.generic_hits.is_empty() and r_seg.seq_resumes == 3 and r_seg.outer_actions == 1 and r_seg.player.outer_cmds == r_sync.player.outer_cmds, r_seg)
+
+	# 5. 关检查点回退态（SEQ_CE_CHECKPOINT = false）：三段都由原单次 XSequencePlayer 演出、PERFORM FINISH 执行一次、无 seq_resume、无通用命中回退
+	var r_off_sync := await _run_roshan_scene_once(false, false)
+	var r_off_seg := await _run_roshan_scene_once(true, false)
+	var want_off_timeline := ["10613:ACTION EFFECT", "10613:ACTION EFFECT", "10613:ACTION EFFECT", "10613:PERFORM FINISH"]
+	_check("roshan.scene.cp_off_sync_player", r_off_sync.done and r_off_sync.player.outer_players == 1 and r_off_sync.player.counter_players == 0 and r_off_sync.player.outer_effects == 3 and r_off_sync.player.outer_finish == 1 and r_off_sync.player.outer_display == 1 and r_off_sync.player.timeline == want_off_timeline and r_off_sync.generic_hits.is_empty() and r_off_sync.seq_resumes == 0 and r_off_sync.outer_actions == 1, r_off_sync)
+	_check("roshan.scene.cp_off_seg_player", r_off_seg.done and r_off_seg.mismatches == 0 and r_off_seg.gates == 3 and r_off_seg.player.outer_players == 1 and r_off_seg.player.counter_players == 0 and r_off_seg.player.outer_effects == 3 and r_off_seg.player.outer_finish == 1 and r_off_seg.player.outer_display == 1 and r_off_seg.player.timeline == want_off_timeline and r_off_seg.generic_hits.is_empty() and r_off_seg.seq_resumes == 0 and r_off_seg.outer_actions == 1 and r_off_seg.player.outer_cmds == r_off_sync.player.outer_cmds, r_off_seg)
+
+	# 6. 宿傩伏魔御厨子（10231）中途触发进攻太极（2009→CE1607→5860）后经 seq_resume 恢复 finish：
+	#    宿傩领域开招全屏特效只播一次不重放，ACTION EFFECT 与 PERFORM FINISH 均由 XSequencePlayer 执行一次
+	var sk_sync := await _run_sukuna_shrine_resume_once(false)
+	var sk_seg := await _run_sukuna_shrine_resume_once(true)
+	var want_sk_timeline := ["10231:ACTION EFFECT", "5860:ACTION EFFECT", "10231:PERFORM FINISH"]
+	_check("sukuna.shrine_resume.sync", sk_sync.done and sk_sync.has_2009 and sk_sync.shrine_fx_calls == 1 and sk_sync.seq_resumes == 1 and sk_sync.outer_actions == 1 and not sk_sync.generic_hits.has(10231) and not sk_sync.generic_hits.has(5860) and sk_sync.player.outer_players == 2 and sk_sync.player.counter_players == 1 and sk_sync.player.outer_effects == 1 and sk_sync.player.outer_finish == 1 and sk_sync.player.outer_display == 1 and sk_sync.player.timeline == want_sk_timeline, sk_sync)
+	_check("sukuna.shrine_resume.seg", sk_seg.done and sk_seg.has_2009 and sk_seg.mismatches == 0 and sk_seg.gates == 1 and sk_seg.shrine_fx_calls == 1 and sk_seg.seq_resumes == 1 and sk_seg.outer_actions == 1 and not sk_seg.generic_hits.has(10231) and not sk_seg.generic_hits.has(5860) and sk_seg.player.outer_players == 2 and sk_seg.player.counter_players == 1 and sk_seg.player.outer_effects == 1 and sk_seg.player.outer_finish == 1 and sk_seg.player.outer_display == 1 and sk_seg.player.timeline == want_sk_timeline and sk_seg.player.outer_cmds == sk_sync.player.outer_cmds, sk_seg)
