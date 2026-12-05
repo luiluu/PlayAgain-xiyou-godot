@@ -1,0 +1,13 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+T694_BENCH|suit_mode=none|tpl_on=0|brand_links=1|per_tier=1
+VP_TEST_MODE|entry=t438_d271_benchmark|real=false|isolated=false
+=== T438 TEMPLATE A (A_艰险顺推混搭对照(均req≈58)) diff=jianxian artifact=none teams=1 ===
+T438_ROW tpl=A diff=jianxian art=none floor=31 line=ALL lv=75 win=0/3(0.0%) inst=0 turns=24.7 dead=1.33 falls=6.67 req=63.1(med=60,45..75) myth=0.0%
+=== T438 TEMPLATE B (B_九死4强同级毕业装(含常规神话)) diff=jiusi artifact=none teams=1 ===
+T438_ROW tpl=B diff=jiusi art=none floor=31 line=ALL lv=75 win=0/3(0.0%) inst=0 turns=21.3 dead=1.33 falls=2.00 req=73.9(med=75,70..75) myth=42.1%
+=== T438 TEMPLATE C (C_炼狱2超2强同级毕业(养成80%)) diff=lianyu artifact=none teams=1 ===
+T438_ROW tpl=C diff=lianyu art=none floor=31 line=ALL lv=75 win=3/3(100.0%) inst=0 turns=16.3 dead=0.00 falls=0.00 req=74.4(med=75,70..75) myth=72.5%
+=== T438 TEMPLATE D (D_证道2超2强+助力超强拉满(95%+)) diff=zhengdao artifact=none teams=1 ===
+T438_ROW tpl=D diff=zhengdao art=none floor=31 line=ALL lv=75 win=3/3(100.0%) inst=0 turns=14.7 dead=0.00 falls=1.00 req=74.3(med=75,70..75) myth=70.0%
+T438_DONE seconds=845.43

@@ -1,0 +1,1568 @@
+{
+  "artifact_cap_table": {
+    "crown_bonus_pct": 30.0,
+    "heartsteel_stage": 5.0,
+    "hubris_stage": 1.0
+  },
+  "artifact_mode": "none",
+  "base_seed": 20261123,
+  "basis": "D271",
+  "floors": [
+    31
+  ],
+  "force_diff": "",
+  "lines": [
+    "war",
+    "famine",
+    "death",
+    "plague"
+  ],
+  "max_turns": 25,
+  "seconds": 868.309,
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "task": "T438",
+  "teams_per_template": 1,
+  "templates": {
+    "A": {
+      "artifact_mode": "none",
+      "difficulty": "jianxian",
+      "floors": {
+        "31": {
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [
+                "535:huaxing:pyro"
+              ],
+              "artifacts": [],
+              "brand_links": 1,
+              "deaths": 0,
+              "enemy_hp0": 5184000,
+              "enemy_hp_left_pct": 1.322,
+              "falls_total": 5,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  535,
+                  5184000.0
+                ]
+              ],
+              "party_hp0": 1630515,
+              "revive_casts": 3,
+              "revive_items": 2,
+              "seed": 1,
+              "suit_mode": "atk_final_52",
+              "suit_snapshot": [
+                {
+                  "actor": 93,
+                  "am": 1.25,
+                  "dom": 1,
+                  "dr": 1.0,
+                  "hrg": 0.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                },
+                {
+                  "actor": 20,
+                  "am": 1.25,
+                  "dom": 1,
+                  "dr": 1.0,
+                  "hrg": 5.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                },
+                {
+                  "actor": 39,
+                  "am": 1.25,
+                  "dom": 4,
+                  "dr": 0.98,
+                  "hrg": 5.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                },
+                {
+                  "actor": 117,
+                  "am": 1.25,
+                  "dom": 1,
+                  "dr": 0.98,
+                  "hrg": 11.0,
+                  "jingu": 1,
+                  "sr": 0.94,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                }
+              ],
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "tpl_on": 1,
+              "turns": 25,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "535:huaxing:overdraw"
+              ],
+              "artifacts": [],
+              "brand_links": 1,
+              "deaths": 0,
+              "enemy_hp0": 5184000,
+              "enemy_hp_left_pct": 1.343,
+              "falls_total": 4,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "famine",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  535,
+                  5184000.0
+                ]
+              ],
+              "party_hp0": 1509273,
+              "revive_casts": 1,
+              "revive_items": 3,
+              "seed": 2,
+              "suit_mode": "atk_final_52",
+              "suit_snapshot": [
+                {
+                  "actor": 93,
+                  "am": 1.25,
+                  "dom": 1,
+                  "dr": 1.0,
+                  "hrg": 9.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                },
+                {
+                  "actor": 20,
+                  "am": 1.25,
+                  "dom": 1,
+                  "dr": 1.0,
+                  "hrg": 12.0,
+                  "jingu": 1,
+                  "sr": 0.88,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                },
+                {
+                  "actor": 39,
+                  "am": 1.25,
+                  "dom": 4,
+                  "dr": 0.97,
+                  "hrg": 9.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                },
+                {
+                  "actor": 117,
+                  "am": 1.25,
+                  "dom": 1,
+                  "dr": 0.9604,
+                  "hrg": 0.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                }
+              ],
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "tpl_on": 1,
+              "turns": 25,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "535:huaxing:knell"
+              ],
+              "artifacts": [],
+              "brand_links": 1,
+              "deaths": 2,
+              "enemy_hp0": 5184000,
+              "enemy_hp_left_pct": 1.339,
+              "falls_total": 10,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "death",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  535,
+                  5184000.0
+                ]
+              ],
+              "party_hp0": 1611673,
+              "revive_casts": 5,
+              "revive_items": 3,
+              "seed": 3,
+              "suit_mode": "atk_final_52",
+              "suit_snapshot": [
+                {
+                  "actor": 93,
+                  "am": 1.25,
+                  "dom": 1,
+                  "dr": 0.98,
+                  "hrg": 3.0,
+                  "jingu": 1,
+                  "sr": 0.91,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                },
+                {
+                  "actor": 20,
+                  "am": 1.25,
+                  "dom": 1,
+                  "dr": 1.0,
+                  "hrg": 3.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                },
+                {
+                  "actor": 39,
+                  "am": 1.25,
+                  "dom": 4,
+                  "dr": 1.0,
+                  "hrg": 3.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                },
+                {
+                  "actor": 117,
+                  "am": 1.25,
+                  "dom": 1,
+                  "dr": 1.0,
+                  "hrg": 3.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                }
+              ],
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "tpl_on": 1,
+              "turns": 25,
+              "won": false
+            }
+          ],
+          "gear": {
+            "bands": {
+              "60-69": 12,
+              "70-75": 12,
+              "80-81": 0,
+              "<60": 14
+            },
+            "grades": {
+              "不朽": 24,
+              "传说": 12,
+              "史诗及以下": 2,
+              "神话": 0
+            },
+            "myth_ratio": 0.0,
+            "qiyin": 0,
+            "req_max": 75,
+            "req_mean": 63.1,
+            "req_median": 60.0,
+            "req_min": 45,
+            "teams": 1,
+            "total_items": 38,
+            "true_seal": 0
+          },
+          "level": 75,
+          "summary": {
+            "deaths_mean": 0.67,
+            "falls_mean": 6.33,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 1.335,
+            "n": 3,
+            "timeouts": 3,
+            "turns_mean": 25.0,
+            "turns_won_mean": -1.0,
+            "win_rate": 0.0,
+            "wins": 0
+          }
+        }
+      },
+      "gear_summary": {
+        "31": {
+          "bands": {
+            "60-69": 12,
+            "70-75": 12,
+            "80-81": 0,
+            "<60": 14
+          },
+          "grades": {
+            "不朽": 24,
+            "传说": 12,
+            "史诗及以下": 2,
+            "神话": 0
+          },
+          "myth_ratio": 0.0,
+          "qiyin": 0,
+          "req_max": 75,
+          "req_mean": 63.1,
+          "req_median": 60.0,
+          "req_min": 45,
+          "teams": 1,
+          "total_items": 38,
+          "true_seal": 0
+        }
+      },
+      "label": "A_艰险顺推混搭对照(均req≈58)",
+      "teams": [
+        {
+          "field": [
+            93,
+            20,
+            39,
+            117
+          ],
+          "helper": 10,
+          "helper_name": "美娜",
+          "helper_tier": "弱者",
+          "names": [
+            "头柱",
+            "伯伦希尔",
+            "沙和尚",
+            "绯红蔷薇"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "坦克",
+            "辅助"
+          ],
+          "shape": "A",
+          "tiers": [
+            "强者",
+            "弱者",
+            "弱者",
+            "强者"
+          ]
+        }
+      ],
+      "template": "A"
+    },
+    "B": {
+      "artifact_mode": "none",
+      "difficulty": "jiusi",
+      "floors": {
+        "31": {
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [
+                "535:huaxing:pyro"
+              ],
+              "artifacts": [],
+              "brand_links": 1,
+              "deaths": 0,
+              "enemy_hp0": 6480000,
+              "enemy_hp_left_pct": 1.313,
+              "falls_total": 0,
+              "helper": 162,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  535,
+                  6480000.0
+                ]
+              ],
+              "party_hp0": 1815820,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 1,
+              "suit_mode": "atk_final_52",
+              "suit_snapshot": [
+                {
+                  "actor": 118,
+                  "am": 1.25,
+                  "dom": 7,
+                  "dr": 1.0,
+                  "hrg": 15.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                },
+                {
+                  "actor": 99,
+                  "am": 1.25,
+                  "dom": 1,
+                  "dr": 1.0,
+                  "hrg": 6.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                },
+                {
+                  "actor": 102,
+                  "am": 1.25,
+                  "dom": 1,
+                  "dr": 1.0,
+                  "hrg": 15.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                },
+                {
+                  "actor": 130,
+                  "am": 1.25,
+                  "dom": 7,
+                  "dr": 1.0,
+                  "hrg": 0.0,
+                  "jingu": 1,
+                  "sr": 0.8008,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                }
+              ],
+              "team": [
+                118,
+                99,
+                102,
+                130
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "tpl_on": 1,
+              "turns": 25,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "535:huaxing:lean"
+              ],
+              "artifacts": [],
+              "brand_links": 1,
+              "deaths": 0,
+              "enemy_hp0": 6480000,
+              "enemy_hp_left_pct": 1.355,
+              "falls_total": 0,
+              "helper": 162,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "famine",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  535,
+                  6480000.0
+                ]
+              ],
+              "party_hp0": 1761260,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "suit_mode": "atk_final_52",
+              "suit_snapshot": [
+                {
+                  "actor": 118,
+                  "am": 1.25,
+                  "dom": 7,
+                  "dr": 1.0,
+                  "hrg": 11.0,
+                  "jingu": 1,
+                  "sr": 0.8008,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                },
+                {
+                  "actor": 99,
+                  "am": 1.25,
+                  "dom": 1,
+                  "dr": 0.9215,
+                  "hrg": 11.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                },
+                {
+                  "actor": 102,
+                  "am": 1.25,
+                  "dom": 1,
+                  "dr": 0.97,
+                  "hrg": 0.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                },
+                {
+                  "actor": 130,
+                  "am": 1.25,
+                  "dom": 7,
+                  "dr": 1.0,
+                  "hrg": 15.0,
+                  "jingu": 1,
+                  "sr": 0.91,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                }
+              ],
+              "team": [
+                118,
+                99,
+                102,
+                130
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "tpl_on": 1,
+              "turns": 25,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "535:huaxing:verdict"
+              ],
+              "artifacts": [],
+              "brand_links": 1,
+              "deaths": 4,
+              "enemy_hp0": 6480000,
+              "enemy_hp_left_pct": 1.341,
+              "falls_total": 9,
+              "helper": 162,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "death",
+              "lost": true,
+              "opening_enemies": [
+                [
+                  535,
+                  6480000.0
+                ]
+              ],
+              "party_hp0": 1728732,
+              "revive_casts": 3,
+              "revive_items": 3,
+              "seed": 3,
+              "suit_mode": "atk_final_52",
+              "suit_snapshot": [
+                {
+                  "actor": 118,
+                  "am": 1.25,
+                  "dom": 7,
+                  "dr": 1.0,
+                  "hrg": 15.0,
+                  "jingu": 1,
+                  "sr": 0.91,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                },
+                {
+                  "actor": 99,
+                  "am": 1.25,
+                  "dom": 1,
+                  "dr": 1.0,
+                  "hrg": 13.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                },
+                {
+                  "actor": 102,
+                  "am": 1.25,
+                  "dom": 1,
+                  "dr": 1.0,
+                  "hrg": 5.0,
+                  "jingu": 1,
+                  "sr": 0.91,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                },
+                {
+                  "actor": 130,
+                  "am": 1.25,
+                  "dom": 7,
+                  "dr": 0.9215,
+                  "hrg": 5.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                }
+              ],
+              "team": [
+                118,
+                99,
+                102,
+                130
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "tpl_on": 1,
+              "turns": 20,
+              "won": false
+            }
+          ],
+          "gear": {
+            "bands": {
+              "60-69": 0,
+              "70-75": 38,
+              "80-81": 0,
+              "<60": 0
+            },
+            "grades": {
+              "不朽": 22,
+              "传说": 0,
+              "史诗及以下": 0,
+              "神话": 16
+            },
+            "myth_ratio": 0.421,
+            "qiyin": 16,
+            "req_max": 75,
+            "req_mean": 73.9,
+            "req_median": 75.0,
+            "req_min": 70,
+            "teams": 1,
+            "total_items": 38,
+            "true_seal": 0
+          },
+          "level": 75,
+          "summary": {
+            "deaths_mean": 1.33,
+            "falls_mean": 3.0,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 1.336,
+            "n": 3,
+            "timeouts": 2,
+            "turns_mean": 23.3,
+            "turns_won_mean": -1.0,
+            "win_rate": 0.0,
+            "wins": 0
+          }
+        }
+      },
+      "gear_summary": {
+        "31": {
+          "bands": {
+            "60-69": 0,
+            "70-75": 38,
+            "80-81": 0,
+            "<60": 0
+          },
+          "grades": {
+            "不朽": 22,
+            "传说": 0,
+            "史诗及以下": 0,
+            "神话": 16
+          },
+          "myth_ratio": 0.421,
+          "qiyin": 16,
+          "req_max": 75,
+          "req_mean": 73.9,
+          "req_median": 75.0,
+          "req_min": 70,
+          "teams": 1,
+          "total_items": 38,
+          "true_seal": 0
+        }
+      },
+      "label": "B_九死4强同级毕业装(含常规神话)",
+      "teams": [
+        {
+          "field": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "helper": 162,
+          "helper_name": "诛仙",
+          "helper_tier": "强者",
+          "names": [
+            "咕咕嘎嘎",
+            "小明",
+            "碧霄",
+            "重力贝斯"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "坦克",
+            "辅助"
+          ],
+          "shape": "A",
+          "tiers": [
+            "强者",
+            "强者",
+            "强者",
+            "强者"
+          ]
+        }
+      ],
+      "template": "B"
+    },
+    "C": {
+      "artifact_mode": "none",
+      "difficulty": "lianyu",
+      "floors": {
+        "31": {
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [
+                "535:huaxing:fervor"
+              ],
+              "artifacts": [],
+              "brand_links": 1,
+              "deaths": 0,
+              "enemy_hp0": 7776000,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 0,
+              "helper": 59,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  535,
+                  7776000.0
+                ]
+              ],
+              "party_hp0": 1174522,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 1,
+              "suit_mode": "atk_final_52",
+              "suit_snapshot": [
+                {
+                  "actor": 95,
+                  "am": 1.25,
+                  "dom": 1,
+                  "dr": 0.75,
+                  "hrg": 0.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                },
+                {
+                  "actor": 108,
+                  "am": 1.25,
+                  "dom": 7,
+                  "dr": 0.75,
+                  "hrg": 0.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                },
+                {
+                  "actor": 131,
+                  "am": 1.25,
+                  "dom": 1,
+                  "dr": 0.75,
+                  "hrg": 5.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                },
+                {
+                  "actor": 127,
+                  "am": 1.25,
+                  "dom": 2,
+                  "dr": 1.0,
+                  "hrg": 11.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                }
+              ],
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "tpl_on": 1,
+              "turns": 16,
+              "won": true
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "535:huaxing:night"
+              ],
+              "artifacts": [],
+              "brand_links": 1,
+              "deaths": 0,
+              "enemy_hp0": 7776000,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 0,
+              "helper": 59,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "famine",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  535,
+                  7776000.0
+                ]
+              ],
+              "party_hp0": 1201797,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "suit_mode": "atk_final_52",
+              "suit_snapshot": [
+                {
+                  "actor": 95,
+                  "am": 1.25,
+                  "dom": 1,
+                  "dr": 0.75,
+                  "hrg": 5.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                },
+                {
+                  "actor": 108,
+                  "am": 1.25,
+                  "dom": 7,
+                  "dr": 0.75,
+                  "hrg": 0.0,
+                  "jingu": 1,
+                  "sr": 0.91,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                },
+                {
+                  "actor": 131,
+                  "am": 1.25,
+                  "dom": 1,
+                  "dr": 0.75,
+                  "hrg": 5.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                },
+                {
+                  "actor": 127,
+                  "am": 1.25,
+                  "dom": 2,
+                  "dr": 1.0,
+                  "hrg": 0.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                }
+              ],
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "tpl_on": 1,
+              "turns": 25,
+              "won": true
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "535:huaxing:reaper"
+              ],
+              "artifacts": [],
+              "brand_links": 1,
+              "deaths": 0,
+              "enemy_hp0": 7776000,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 0,
+              "helper": 59,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "death",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  535,
+                  7776000.0
+                ]
+              ],
+              "party_hp0": 1100580,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 3,
+              "suit_mode": "atk_final_52",
+              "suit_snapshot": [
+                {
+                  "actor": 95,
+                  "am": 1.25,
+                  "dom": 1,
+                  "dr": 0.75,
+                  "hrg": 0.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                },
+                {
+                  "actor": 108,
+                  "am": 1.25,
+                  "dom": 7,
+                  "dr": 0.75,
+                  "hrg": 5.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                },
+                {
+                  "actor": 131,
+                  "am": 1.25,
+                  "dom": 1,
+                  "dr": 0.75,
+                  "hrg": 0.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                },
+                {
+                  "actor": 127,
+                  "am": 1.25,
+                  "dom": 2,
+                  "dr": 0.97,
+                  "hrg": 0.0,
+                  "jingu": 1,
+                  "sr": 0.91,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                }
+              ],
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "tpl_on": 1,
+              "turns": 11,
+              "won": true
+            }
+          ],
+          "gear": {
+            "bands": {
+              "60-69": 0,
+              "70-75": 40,
+              "80-81": 0,
+              "<60": 0
+            },
+            "grades": {
+              "不朽": 11,
+              "传说": 0,
+              "史诗及以下": 0,
+              "神话": 29
+            },
+            "myth_ratio": 0.725,
+            "qiyin": 29,
+            "req_max": 75,
+            "req_mean": 74.4,
+            "req_median": 75.0,
+            "req_min": 70,
+            "teams": 1,
+            "total_items": 40,
+            "true_seal": 0
+          },
+          "level": 75,
+          "summary": {
+            "deaths_mean": 0.0,
+            "falls_mean": 0.0,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 0.0,
+            "n": 3,
+            "timeouts": 0,
+            "turns_mean": 17.3,
+            "turns_won_mean": 17.3,
+            "win_rate": 1.0,
+            "wins": 3
+          }
+        }
+      },
+      "gear_summary": {
+        "31": {
+          "bands": {
+            "60-69": 0,
+            "70-75": 40,
+            "80-81": 0,
+            "<60": 0
+          },
+          "grades": {
+            "不朽": 11,
+            "传说": 0,
+            "史诗及以下": 0,
+            "神话": 29
+          },
+          "myth_ratio": 0.725,
+          "qiyin": 29,
+          "req_max": 75,
+          "req_mean": 74.4,
+          "req_median": 75.0,
+          "req_min": 70,
+          "teams": 1,
+          "total_items": 40,
+          "true_seal": 0
+        }
+      },
+      "label": "C_炼狱2超2强同级毕业(养成80%)",
+      "teams": [
+        {
+          "field": [
+            95,
+            108,
+            131,
+            127
+          ],
+          "helper": 59,
+          "helper_name": "大羿",
+          "helper_tier": "强者",
+          "names": [
+            "三爷",
+            "白色恶魔",
+            "压力怪",
+            "我们的光"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "坦克",
+            "辅助"
+          ],
+          "shape": "A",
+          "tiers": [
+            "超强者",
+            "超强者",
+            "强者",
+            "强者"
+          ]
+        }
+      ],
+      "template": "C"
+    },
+    "D": {
+      "artifact_mode": "none",
+      "difficulty": "zhengdao",
+      "floors": {
+        "31": {
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [
+                "929:huaxing:commander"
+              ],
+              "artifacts": [],
+              "brand_links": 1,
+              "deaths": 0,
+              "enemy_hp0": 9720000,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 0,
+              "helper": 107,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  535,
+                  9720000.0
+                ]
+              ],
+              "party_hp0": 1569650,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 1,
+              "suit_mode": "atk_final_52",
+              "suit_snapshot": [
+                {
+                  "actor": 122,
+                  "am": 1.25,
+                  "dom": 1,
+                  "dr": 0.75,
+                  "hrg": 0.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                },
+                {
+                  "actor": 108,
+                  "am": 1.25,
+                  "dom": 7,
+                  "dr": 0.75,
+                  "hrg": 0.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                },
+                {
+                  "actor": 119,
+                  "am": 1.25,
+                  "dom": 1,
+                  "dr": 0.75,
+                  "hrg": 0.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                },
+                {
+                  "actor": 2,
+                  "am": 1.25,
+                  "dom": 6,
+                  "dr": 0.75,
+                  "hrg": 0.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                }
+              ],
+              "team": [
+                122,
+                108,
+                119,
+                2
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "tpl_on": 1,
+              "turns": 17,
+              "won": true
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "535:huaxing:overdraw"
+              ],
+              "artifacts": [],
+              "brand_links": 1,
+              "deaths": 0,
+              "enemy_hp0": 9720000,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 0,
+              "helper": 107,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "famine",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  535,
+                  9720000.0
+                ]
+              ],
+              "party_hp0": 1569650,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "suit_mode": "atk_final_52",
+              "suit_snapshot": [
+                {
+                  "actor": 122,
+                  "am": 1.25,
+                  "dom": 1,
+                  "dr": 0.75,
+                  "hrg": 0.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                },
+                {
+                  "actor": 108,
+                  "am": 1.25,
+                  "dom": 7,
+                  "dr": 0.75,
+                  "hrg": 0.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                },
+                {
+                  "actor": 119,
+                  "am": 1.25,
+                  "dom": 1,
+                  "dr": 0.75,
+                  "hrg": 0.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                },
+                {
+                  "actor": 2,
+                  "am": 1.25,
+                  "dom": 6,
+                  "dr": 0.75,
+                  "hrg": 0.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                }
+              ],
+              "team": [
+                122,
+                108,
+                119,
+                2
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "tpl_on": 1,
+              "turns": 20,
+              "won": true
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "535:huaxing:knell"
+              ],
+              "artifacts": [],
+              "brand_links": 1,
+              "deaths": 0,
+              "enemy_hp0": 9720000,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 5,
+              "helper": 107,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "death",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  535,
+                  9720000.0
+                ]
+              ],
+              "party_hp0": 1569650,
+              "revive_casts": 5,
+              "revive_items": 0,
+              "seed": 3,
+              "suit_mode": "atk_final_52",
+              "suit_snapshot": [
+                {
+                  "actor": 122,
+                  "am": 1.25,
+                  "dom": 1,
+                  "dr": 0.75,
+                  "hrg": 0.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                },
+                {
+                  "actor": 108,
+                  "am": 1.25,
+                  "dom": 7,
+                  "dr": 0.75,
+                  "hrg": 0.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                },
+                {
+                  "actor": 119,
+                  "am": 1.25,
+                  "dom": 1,
+                  "dr": 0.75,
+                  "hrg": 0.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                },
+                {
+                  "actor": 2,
+                  "am": 1.25,
+                  "dom": 6,
+                  "dr": 0.75,
+                  "hrg": 0.0,
+                  "jingu": 1,
+                  "sr": 1.0,
+                  "tpls": [
+                    "184:atk_final:5",
+                    "36:atk_final:3"
+                  ]
+                }
+              ],
+              "team": [
+                122,
+                108,
+                119,
+                2
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "tpl_on": 1,
+              "turns": 16,
+              "won": true
+            }
+          ],
+          "gear": {
+            "bands": {
+              "60-69": 0,
+              "70-75": 40,
+              "80-81": 0,
+              "<60": 0
+            },
+            "grades": {
+              "不朽": 12,
+              "传说": 0,
+              "史诗及以下": 0,
+              "神话": 28
+            },
+            "myth_ratio": 0.7,
+            "qiyin": 28,
+            "req_max": 75,
+            "req_mean": 74.3,
+            "req_median": 75.0,
+            "req_min": 70,
+            "teams": 1,
+            "total_items": 40,
+            "true_seal": 28
+          },
+          "level": 75,
+          "summary": {
+            "deaths_mean": 0.0,
+            "falls_mean": 1.67,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 0.0,
+            "n": 3,
+            "timeouts": 0,
+            "turns_mean": 17.7,
+            "turns_won_mean": 17.7,
+            "win_rate": 1.0,
+            "wins": 3
+          }
+        }
+      },
+      "gear_summary": {
+        "31": {
+          "bands": {
+            "60-69": 0,
+            "70-75": 40,
+            "80-81": 0,
+            "<60": 0
+          },
+          "grades": {
+            "不朽": 12,
+            "传说": 0,
+            "史诗及以下": 0,
+            "神话": 28
+          },
+          "myth_ratio": 0.7,
+          "qiyin": 28,
+          "req_max": 75,
+          "req_mean": 74.3,
+          "req_median": 75.0,
+          "req_min": 70,
+          "teams": 1,
+          "total_items": 40,
+          "true_seal": 28
+        }
+      },
+      "label": "D_证道2超2强+助力超强拉满(95%+)",
+      "teams": [
+        {
+          "field": [
+            122,
+            108,
+            119,
+            2
+          ],
+          "helper": 107,
+          "helper_name": "岩王爷",
+          "helper_tier": "超强者",
+          "names": [
+            "黑白狂人·狂刀",
+            "白色恶魔",
+            "糖粉毛",
+            "绿司机"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "坦克",
+            "辅助"
+          ],
+          "shape": "A",
+          "tiers": [
+            "超强者",
+            "超强者",
+            "强者",
+            "强者"
+          ]
+        }
+      ],
+      "template": "D"
+    }
+  },
+  "version": 2
+}
