@@ -343,16 +343,135 @@ func flush_seq_state_reserves() -> bool:
 	return wrote
 
 
+## T707 R1：保存行动序列内预约检查点运行前的外层行动上下文，避免嵌套 339 强制行动覆盖或清空外层 nanoha_frame 及各专属模块施放帧
+func _save_seq_action_context() -> Dictionary:
+	var ctx := {
+		"check": _check,
+		"acting": XImportedBalance.acting_battler(),
+		"nanoha_frame": nanoha_frame,
+		"burn_armed": _burn_armed,
+		"action_resources": _action_resources,
+		"last_receiver": _last_receiver,
+		"reflecting": _reflecting,
+		"pending_force": pending_force,
+		"garou_frame": XGarou.frame,
+		"raven_frame": XRaven.frame,
+		"yunshang_frame": XYunshang.frame,
+		"yunshang_team_buff": XYunshang.team_buff,
+		"bf_cast": XBlackFlash.cast,
+		"bf_hit": XBlackFlash.hit,
+		"sukuna_cast": XSukuna.cast,
+		"sukuna_part": XSukuna.part,
+		"sukuna_acting": XSukuna._acting,
+		"sukuna_victim": XSukuna._victim,
+		"toji_action": XToji.action,
+		"tusu_act": XTusu._act,
+		"xuan_grants60": XXuanBattle._grants60,
+		"xuan_last_target": XXuanBattle._last_target,
+		"xuan_main_tonggui": XXuanBattle._main_tonggui,
+		"xuan_direct": XXuanBattle._direct,
+		"guyu_events": XGuyu._events.duplicate(),
+		"guyu_special_done": XGuyu._special_done,
+		"guyu_finish_power": XGuyu._finish_power,
+		"guyu_shield_value": XGuyu._shield_value,
+		"guyu_transfer_mode": XGuyu.transfer_mode,
+		"guyu_transfer_ratio": XGuyu.transfer_ratio,
+		"zhenhuo_slots": XZhenhuo._slots.duplicate(),
+		"zhenhuo_old_queued": XZhenhuo._old_queued.duplicate(),
+		"yj_frame": XYomiJingliu._j_frame,
+		"yj_marked": XYomiJingliu._marked,
+		"yj_spread_rate": XYomiJingliu.spread_rate,
+		"mira_due": XMira._due,
+		"hs_started": XHeartsteel._started.duplicate(),
+		"hs_cast": XHeartsteel._cast.duplicate(),
+		"hubris_started": XHubris._started.duplicate(),
+		"liuying_frame": XLiuying._frame,
+		"liuying_spread_rate": XLiuying.spread_rate,
+		"binding_acting": XBinding._acting_ref,
+		"has_xrace": has_meta("xrace"),
+		"has_xalien": has_meta("xalien"),
+		"has_xcat": has_meta("xcat"),
+	}
+	if ctx.has_xrace:
+		var xr: Dictionary = get_meta("xrace")
+		ctx["xrace_current"] = xr.get("current")
+		ctx["xrace_hit"] = xr.get("hit")
+	if ctx.has_xalien:
+		var xa: Dictionary = get_meta("xalien")
+		ctx["xalien_root"] = xa.get("root")
+		ctx["xalien_started"] = xa.get("started")
+	if ctx.has_xcat:
+		var xc: Dictionary = get_meta("xcat")
+		ctx["xcat_cast"] = xc.get("cast")
+	return ctx
+
+
+func _restore_seq_action_context(ctx: Dictionary) -> void:
+	_check = ctx.check
+	XImportedBalance.set_acting(ctx.acting)
+	nanoha_frame = ctx.nanoha_frame
+	_burn_armed = ctx.burn_armed
+	_action_resources = ctx.action_resources
+	_last_receiver = ctx.last_receiver
+	_reflecting = ctx.reflecting
+	pending_force = ctx.pending_force
+	XGarou.frame = ctx.garou_frame
+	XRaven.frame = ctx.raven_frame
+	XYunshang.frame = ctx.yunshang_frame
+	XYunshang.team_buff = ctx.yunshang_team_buff
+	XBlackFlash.cast = ctx.bf_cast
+	XBlackFlash.hit = ctx.bf_hit
+	XSukuna.cast = ctx.sukuna_cast
+	XSukuna.part = ctx.sukuna_part
+	XSukuna._acting = ctx.sukuna_acting
+	XSukuna._victim = ctx.sukuna_victim
+	XToji.action = ctx.toji_action
+	XTusu._act = ctx.tusu_act
+	XXuanBattle._grants60 = ctx.xuan_grants60
+	XXuanBattle._last_target = ctx.xuan_last_target
+	XXuanBattle._main_tonggui = ctx.xuan_main_tonggui
+	XXuanBattle._direct = ctx.xuan_direct
+	XGuyu._events = ctx.guyu_events
+	XGuyu._special_done = ctx.guyu_special_done
+	XGuyu._finish_power = ctx.guyu_finish_power
+	XGuyu._shield_value = ctx.guyu_shield_value
+	XGuyu.transfer_mode = ctx.guyu_transfer_mode
+	XGuyu.transfer_ratio = ctx.guyu_transfer_ratio
+	XZhenhuo._slots = ctx.zhenhuo_slots
+	XZhenhuo._old_queued = ctx.zhenhuo_old_queued
+	XYomiJingliu._j_frame = ctx.yj_frame
+	XYomiJingliu._marked = ctx.yj_marked
+	XYomiJingliu.spread_rate = ctx.yj_spread_rate
+	XMira._due = ctx.mira_due
+	XHeartsteel._started = ctx.hs_started
+	XHeartsteel._cast = ctx.hs_cast
+	XHubris._started = ctx.hubris_started
+	XLiuying._frame = ctx.liuying_frame
+	XLiuying.spread_rate = ctx.liuying_spread_rate
+	XBinding._acting_ref = ctx.binding_acting
+	if ctx.has_xrace and has_meta("xrace"):
+		var xr: Dictionary = get_meta("xrace")
+		xr["current"] = ctx.xrace_current
+		xr["hit"] = ctx.xrace_hit
+	if ctx.has_xalien and has_meta("xalien"):
+		var xa: Dictionary = get_meta("xalien")
+		xa["root"] = ctx.xalien_root
+		xa["started"] = ctx.xalien_started
+	if ctx.has_xcat and has_meta("xcat"):
+		var xc: Dictionary = get_meta("xcat")
+		xc["cast"] = ctx.xcat_cast
+
+
 ## T707：西游档行动序列内的预约检查点（同 YEP_BattleEngineCore BattleManager.updateEvent 在 actionList／actionTargetList 放行 updateEventMain）。
-## 复用现有 XBattleEventRunner，保持外层行动上下文（_check、XImportedBalance acting）；不在序列中途挂起 _waiting。
+## 复用现有 XBattleEventRunner，保存并恢复外层行动上下文（_check、nanoha_frame、XImportedBalance acting 及各专属模块施放帧）；不在序列中途挂起 _waiting。
 func run_seq_ce_checkpoint() -> Array:
 	if aborted or _runner != null or is_event_waiting():
 		return []
 	if XBattleCommonEvent.direct_reserved(self) <= 0:
 		return []
-	var prev_check := _check
-	var prev_acting := XImportedBalance.acting_battler()
+	var prev_ctx := _save_seq_action_context()
 	_check = {"first": null, "turn_end": false, "moment": {}, "guard": 0}
+	pending_force = {}
 	var logs := []
 	while not aborted:
 		_take_state_reserves()
@@ -384,8 +503,7 @@ func run_seq_ce_checkpoint() -> Array:
 					logs.append_array(_take_pending_force())
 		if _runner != null:
 			_runner = null
-	_check = prev_check
-	XImportedBalance.set_acting(prev_acting)
+	_restore_seq_action_context(prev_ctx)
 	return logs
 
 

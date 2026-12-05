@@ -62,8 +62,8 @@ var stream = null
 var forcing := false
 ## T707：本序列内是否有状态效果刚写入单槽、等待下一个检查点执行的预约
 var _pending_ce := false
-## T707：序列内检查点产生的事件记录（接在 seq_end 之后，保持 XSequencePlayer／XBattleStream 前缀完整）
-var _event_logs: Array = []
+## T707 R1：当前是否仍处于首段 XSequencePlayer 的 seq_phase…seq_end 块内；检查点产生事件记录时先收束当前块，再按实际结算顺序原位写入事件记录
+var _seq_open := false
 
 
 static func create(l: XBattleLogic, u: XBattler, rec: Dictionary, list: Array) -> XActionSequence:
@@ -84,12 +84,15 @@ func run() -> Array:
 	_resources = logic._new_lifecycle_resources()
 	if logic._action_resources != null:
 		_resources.boss_output = logic._action_resources.boss_output
-	_event_logs.clear()
+	_seq_open = false
 	_pending_ce = false
 	_sync_state_reserves()
 	var seq: Dictionary = skill.yepSeq
 	for phase in PHASES:
-		_checkpoint()
+		if phase != "setup":
+			_checkpoint()
+			if logic.aborted or logic.game_over:
+				break
 		_phase = phase
 		_group_hit.clear()
 		targets = all_targets.duplicate()
@@ -97,6 +100,8 @@ func run() -> Array:
 		_true_flags.clear()
 		_break = false
 		var list: Array = seq.get(phase, [])
+		if phase == "setup":
+			_seq_open = true
 		logs.append({"type": "seq_phase", "phase": phase, "empty": list.is_empty()})
 		if phase == "target":
 			# createTargetActions：没有目标时仍以空目标跑一遍（setTargets([undefined])）
@@ -111,9 +116,9 @@ func run() -> Array:
 					break
 		else:
 			_run_list(list)
-	logs.append({"type": "seq_end"})
-	if not _event_logs.is_empty():
-		logs.append_array(_event_logs)
+	if _seq_open:
+		logs.append({"type": "seq_end"})
+		_seq_open = false
 	return logs
 
 
@@ -150,6 +155,9 @@ func _run_list(list: Array) -> void:
 			return
 		if _pending_ce and _yields_checkpoint(upper, args):
 			_checkpoint()
+			if logic.aborted or logic.game_over or (logic.is_over() and user.is_dead()):
+				_break = true
+				return
 
 
 ## BattleManager.actionConditionsMet
@@ -368,8 +376,12 @@ func _checkpoint() -> void:
 		return
 	_pending_ce = false
 	var ev := logic.run_seq_ce_checkpoint()
-	if not ev.is_empty():
-		_event_logs.append_array(ev)
+	if ev.is_empty():
+		return
+	if _seq_open:
+		logs.append({"type": "seq_end"})
+		_seq_open = false
+	logs.append_array(ev)
 
 
 ## YEP 在当前指令返回 false（交还下一帧）时，BattleManager.update 会先走 updateEvent()

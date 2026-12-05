@@ -11,7 +11,11 @@ extends Node
 ##     同一顺序、同一状态、同一日志摘要、零前缀失配（mismatches == 0）；
 ## 三、同一检查点内单槽覆盖（连续无等待 ACTION EFFECT 合并单槽、带 WAIT 分两次检查点）、
 ##     强制行动（forcing=true）不触发序列内检查点、开关回退（SEQ_CE_CHECKPOINT = false 复现修前 0 生门）、
-##     以及天启篇零改动（只动西游档）。
+##     天启篇零改动（只动西游档）；
+## 四、R1 返修回归（P1-1／P2-1）：张三丰真·太极拳自然挂 2007 太极反击遭遇萌萌怪普攻／肉山乱拍时，
+##     检查点内嵌套 339 保存并恢复外层行动上下文（nanoha_frame 等不清空、奈叶共享击杀不丢目标、无脚本报错），
+##     且多段攻击（肉山乱拍 3 段）的演出记录按实际结算顺序严格交替（命中 1 → 反击 1 → 命中 2 → 反击 2 → 命中 3 → 反击 3），
+##     正式战斗场景逐段流与同步结算一致且零失配。
 const BIG_HP := 1e12
 const SEED_HEX := "0000000000000707"
 var results: Array = []
@@ -23,6 +27,18 @@ class TraceLogic extends XBattleLogic:
 	var seq_ce_trace: Array = []
 	var post_ce_trace: Array = []
 	var pre_ace_vars: Dictionary = {}
+	var nanoha_after_exec: Array = []
+
+	func execute(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := false, stream_root := false) -> Array:
+		var out := super(u, skill, chosen, forcing, stream_root)
+		if not forcing:
+			nanoha_after_exec.append({
+				"has_open": nanoha_frame.has("open"),
+				"has_targets": nanoha_frame.has("targets"),
+				"open": bool(nanoha_frame.get("open", false)),
+				"targets_size": (nanoha_frame.get("targets", []) as Array).size() if nanoha_frame.get("targets") is Array else -1,
+			})
+		return out
 
 	func run_seq_ce_checkpoint() -> Array:
 		var cid := XBattleCommonEvent.direct_reserved(self)
@@ -133,6 +149,7 @@ func _run() -> void:
 	_forced_action_guard()
 	_rollback_switch()
 	_tianqi_isolation()
+	await _taiji_and_roshan_regression()
 
 	XActionSequence.SEQ_CE_CHECKPOINT = prev_chk
 	XBattleStream.PER_SEGMENT = prev_per_seg
@@ -458,3 +475,212 @@ func _tianqi_isolation() -> void:
 	var seq := XActionSequence.create(lg, s.actor(100), sk, [s.actor(164)])
 	_check("tianqi.active", XTianqi.active(s))
 	_check("tianqi.checkpoint_disabled", not seq._seq_ce_enabled())
+
+
+# ---- 七、R1 返修回归：张三丰太极反击嵌套 339 上下文（P1-1）与肉山乱拍多段反击顺序（P2-1）----
+class TaijiScene extends XBattleScene:
+	var forced_enemy_skill := 10613
+	var finished_probe := false
+	var stream_mismatches := 0
+	var stream_gates := 0
+	var enemy_play_logs: Array = []
+	var enemy_acted := false
+
+	func _command(u: XBattler):
+		if finished_probe:
+			await get_tree().create_timer(100.0).timeout
+			return [null, null]
+		if u is XEnemy and not enemy_acted:
+			return [XDB.rec("Skills", forced_enemy_skill), logic.actors[0]]
+		if enemy_acted:
+			finished_probe = true
+			await get_tree().create_timer(100.0).timeout
+			return [null, null]
+		return [XDB.rec("Skills", XBattleLogic.GUARD_SKILL), u]
+
+	func _play(logs: Array) -> void:
+		var st = _stream
+		var is_enemy_act := false
+		if not _troop_event_play:
+			for l in logs:
+				if l is Dictionary and l.get("type") == "action" and l.get("user") is XEnemy and int(l.skill.get("id", 0)) == forced_enemy_skill:
+					is_enemy_act = true
+					break
+		await super._play(logs)
+		if st != null:
+			st.finish()
+			if is_enemy_act:
+				stream_mismatches += st.mismatches
+				stream_gates += st.gates
+		if is_enemy_act:
+			enemy_acted = true
+			enemy_play_logs = logs.duplicate()
+			finished_probe = true
+
+
+static func _build_zsf_state(with_nanoha: bool = false) -> XState:
+	var s := XState.new_game(2, 1, [])
+	s.set_switch(int(XItemMarks.SUPER_SWITCHES[0]), true)
+	s.add_actor(86)
+	s.remove_actor(1)
+	if with_nanoha:
+		s.add_actor(108)
+	s.items = {}
+	s.set_variable(1204, 0)
+	XState.current = s
+	var zsf := s.actor(86)
+	zsf.change_level(50)
+	zsf.forget_skill(5861)
+	zsf.learn_skill(5859)  # 真*太极拳：StartWTPushState2007 开战自然挂 2007 太极反击
+	zsf.refresh_passive()
+	zsf.add_param(0, 5e8)
+	zsf.add_param(2, 5000.0)
+	zsf.param_mark_dirty()
+	zsf.param_refresh()
+	zsf.recover_all()
+	zsf.tp = 100.0
+	if with_nanoha:
+		var nh := s.actor(108)
+		nh.change_level(50)
+		nh.learn_skill(XNanoha.SHARED)
+		nh.learn_skill(XNanoha.ADAPT)
+		nh.refresh_passive()
+		nh.add_param(0, 50000.0)
+		nh.param_mark_dirty()
+		nh.param_refresh()
+		nh.recover_all()
+	return s
+
+
+static func _compact_hit_order(logs: Array, foe_skill: int) -> Array:
+	var seq: Array = []
+	for l in logs:
+		if not l is Dictionary:
+			continue
+		var ty := str(l.get("type", ""))
+		if ty == "action":
+			var u = l.get("user")
+			var sid := int((l.get("skill", {}) as Dictionary).get("id", 0))
+			if u is XEnemy and sid == foe_skill:
+				seq.append("enemy_act")
+			elif u is XActor and int(u.actor_id) == 86 and sid == 5860:
+				seq.append("zsf_counter_act")
+		elif ty == "hit":
+			var u = l.get("user")
+			var sid := int((l.get("skill", {}) as Dictionary).get("id", 0))
+			if u is XEnemy and sid == foe_skill:
+				seq.append("enemy_hit")
+			elif u is XActor and int(u.actor_id) == 86 and sid == 5860:
+				if seq.is_empty() or seq[-1] != "zsf_counter_hit":
+					seq.append("zsf_counter_hit")
+	return seq
+
+
+func _run_roshan_scene_once(per_seg: bool) -> Dictionary:
+	XBattleStream.PER_SEGMENT = per_seg
+	XBattleScene.PACE_GAPS = false
+	XConfig.set_smart_ai(false)
+	var s := _build_zsf_state(false)
+	s.random_master = SEED_HEX
+	var sc := TaijiScene.new()
+	sc.forced_enemy_skill = 10613
+	sc.setup(2029, true, false, {})
+	var foe: XEnemy = sc.logic.enemies[0]
+	var p: Array = (foe.data().params as Array).map(func(v): return float(v))
+	p[0] += BIG_HP
+	p[6] += 99999.0  # 肉山先出手
+	foe.zq_ref = {"p": p, "k": 1.0}
+	foe.param_mark_dirty()
+	foe.param_refresh()
+	foe.recover_all()
+	sc.logic.actors[0].hp = sc.logic.actors[0].mhp
+	add_child(sc)
+	var t0 := Engine.get_physics_frames()
+	while not sc.finished_probe and Engine.get_physics_frames() - t0 < 2400:
+		await get_tree().physics_frame
+	var out := {
+		"done": sc.finished_probe,
+		"order": _compact_hit_order(sc.enemy_play_logs, 10613),
+		"v1204": int(s.variable(1204)),
+		"enemy_hp": foe.hp,
+		"zsf_hp": sc.logic.actors[0].hp,
+		"mismatches": sc.stream_mismatches,
+		"gates": sc.stream_gates,
+		"has_2007": sc.logic.actors[0].is_state_affected(2007),
+	}
+	sc.queue_free()
+	await get_tree().physics_frame
+	return out
+
+
+func _taiji_and_roshan_regression() -> void:
+	# 1. 萌萌怪普攻命中自然挂 2007 的张三丰（奈叶不在场）：外层 nanoha_frame 保持完整、无脚本错误、反击生效且顺序正确
+	var s1 := _build_zsf_state(false)
+	var lg1 := TraceLogic.new()
+	lg1.setup(3, s1, XBattleRandom.create(SEED_HEX))
+	lg1.run_events()
+	lg1.start_turn()
+	var zsf1 := s1.actor(86)
+	zsf1.param_refresh()
+	var mob1: XEnemy = lg1.enemies[0]
+	var mp1: Array = (mob1.data().params as Array).map(func(v): return float(v))
+	mp1[0] += BIG_HP
+	mob1.zq_ref = {"p": mp1, "k": 1.0}
+	mob1.param_mark_dirty()
+	mob1.param_refresh()
+	mob1.recover_all()
+	_check("taiji.mengmeng.natural_2007", zsf1.is_state_affected(2007), zsf1.state_ids)
+	var logs1 := lg1.act(mob1, XDB.rec("Skills", 1), zsf1)
+	var ord1 := _compact_hit_order(logs1, 1)
+	_check("taiji.mengmeng.nanoha_ctx_intact", lg1.nanoha_after_exec.size() == 1 and bool(lg1.nanoha_after_exec[0].has_open) and bool(lg1.nanoha_after_exec[0].has_targets) and bool(lg1.nanoha_after_exec[0].open), lg1.nanoha_after_exec)
+	_check("taiji.mengmeng.counter_and_order", lg1.seq_ce_trace.has(1605) and int(s1.variable(1204)) >= 1 and ord1 == ["enemy_act", "enemy_hit", "zsf_counter_act", "zsf_counter_hit"] and lg1.nanoha_frame.is_empty(), [lg1.seq_ce_trace, s1.variable(1204), ord1, lg1.nanoha_frame])
+
+	# 2. 奈叶在场时，张三丰攻击触发进攻太极（敌方 2009→CE1607→嵌套 339）并击杀敌方：外层 nanoha_frame.targets 保留且奈叶获得共享击杀成长
+	var s2 := _build_zsf_state(true)
+	var lg2 := TraceLogic.new()
+	lg2.setup(3, s2, XBattleRandom.create(SEED_HEX))
+	lg2.run_events()
+	lg2.start_turn()
+	var zsf2 := s2.actor(86)
+	var nh2 := s2.actor(108)
+	var mhp0: float = nh2.mhp
+	var mmp0: float = nh2.mmp
+	_check("taiji.nanoha.natural_2009", lg2.enemies[0].is_state_affected(2009), lg2.enemies[0].state_ids)
+	lg2.enemies[0].hp = 1.0
+	lg2.act(zsf2, XDB.rec("Skills", 1), lg2.enemies[0])
+	_check("taiji.nanoha.outer_targets_preserved", lg2.nanoha_after_exec.size() == 1 and int(lg2.nanoha_after_exec[0].targets_size) >= 1 and bool(lg2.nanoha_after_exec[0].has_targets), lg2.nanoha_after_exec)
+	_check("taiji.nanoha.shared_kill_granted", lg2.enemies[0].is_dead() and nh2.mhp > mhp0 and nh2.mmp > mmp0, [lg2.enemies[0].is_dead(), nh2.mhp - mhp0, nh2.mmp - mmp0])
+
+	# 3. 肉山乱拍（10613，3 段）命中自然挂 2007 的张三丰（无界面）：外层上下文完整，3 次命中与 3 次反击严格交替
+	var s3 := _build_zsf_state(false)
+	var lg3 := TraceLogic.new()
+	lg3.setup(2029, s3, XBattleRandom.create(SEED_HEX))
+	lg3.run_events()
+	lg3.start_turn()
+	var zsf3 := s3.actor(86)
+	zsf3.param_refresh()
+	var roshan3: XEnemy = lg3.enemies[0]
+	var rp3: Array = (roshan3.data().params as Array).map(func(v): return float(v))
+	rp3[0] += BIG_HP
+	roshan3.zq_ref = {"p": rp3, "k": 1.0}
+	roshan3.param_mark_dirty()
+	roshan3.param_refresh()
+	roshan3.recover_all()
+	_check("roshan.hl.natural_2007", zsf3.is_state_affected(2007), zsf3.state_ids)
+	var logs3 := lg3.act(roshan3, XDB.rec("Skills", 10613), zsf3)
+	var ord3 := _compact_hit_order(logs3, 10613)
+	var want_ord := [
+		"enemy_act",
+		"enemy_hit", "zsf_counter_act", "zsf_counter_hit",
+		"enemy_hit", "zsf_counter_act", "zsf_counter_hit",
+		"enemy_hit", "zsf_counter_act", "zsf_counter_hit",
+	]
+	_check("roshan.hl.nanoha_ctx_intact", lg3.nanoha_after_exec.size() == 1 and bool(lg3.nanoha_after_exec[0].has_open) and bool(lg3.nanoha_after_exec[0].has_targets), lg3.nanoha_after_exec)
+	_check("roshan.hl.interleaved_order", lg3.seq_ce_trace == [1605, 1605, 1605] and int(s3.variable(1204)) >= 3 and ord3 == want_ord, [lg3.seq_ce_trace, s3.variable(1204), ord3])
+
+	# 4. 肉山乱拍正式战斗场景（XBattleScene）：同步结算 vs 逐段流同序、严格交替、零失配
+	var r_sync := await _run_roshan_scene_once(false)
+	var r_seg := await _run_roshan_scene_once(true)
+	_check("roshan.scene.both_done", r_sync.done and r_seg.done and r_sync.has_2007 and r_seg.has_2007, [r_sync, r_seg])
+	_check("roshan.scene.interleaved_order", r_sync.order == want_ord and r_seg.order == want_ord and r_sync.v1204 >= 3 and r_seg.v1204 == r_sync.v1204, [r_sync.order, r_seg.order, r_sync.v1204, r_seg.v1204])
+	_check("roshan.scene.stream_eq_sync", r_seg.mismatches == 0 and r_seg.gates == 3 and r_sync.enemy_hp == r_seg.enemy_hp and r_sync.zsf_hp == r_seg.zsf_hp, [r_sync, r_seg])
