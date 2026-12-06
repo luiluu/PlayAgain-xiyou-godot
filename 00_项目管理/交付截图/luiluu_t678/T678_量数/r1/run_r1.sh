@@ -26,7 +26,7 @@ for fl in 30 31; do
 done
 
 # 2. P2-1 D271 五档基准队（模板 A～D 各取第 1 支合法阵容）31～36 层，35／36 层四线全跑，种子 1～3；改后 cap、改前 cap（T526 夹阶）、空栏 none
-for mode in post_cap pre_cap post_none; do
+for mode in post_cap pre_cap; do  # R1 实跑这两组；空栏 post_none 组 A 档太慢砍掉（要补时加回 post_none）
   case $mode in
     post_cap) proj="$POST"; art=cap;;
     pre_cap) proj="$PRE"; art=cap;;
