@@ -426,6 +426,16 @@ func _test_4_hubris_pierce_quota_and_turns() -> void:
 	XHubris._award(lg, a, atx, 5)
 	var b_a = XHubris.buff(a)
 	var atx_rem := int(b_a.remaining) if b_a != null else -1
+	# R2：公式预估（run_item execute=false 会把出手者克隆成影子）不得清掉真身的扬名；SHADOW_KEEP 关时回到旧行为（被清）
+	var sk3 := XDB.rec("Skills", 3)
+	XFormulaExecution.run_item(sk3, a, enemy, lg.vars(), s.switches, false)
+	var survive_preview := XHubris.active_bonus(a) > 0.0
+	XHubris.SHADOW_KEEP = false
+	XFormulaExecution.run_item(sk3, a, enemy, lg.vars(), s.switches, false)
+	var old_erased := XHubris.active_bonus(a) == 0.0
+	XHubris.SHADOW_KEEP = true
+	XHubris._award(lg, a, atx, 0)  # 补回扬名（剩余回合同上，不影响下面的回合数）
+	_check("t4_fame_survives_formula_preview_shadow", survive_preview and old_erased, [survive_preview, old_erased])
 	lg.turn = 1
 	XHubris.end_turn(lg)
 	lg.turn = 2

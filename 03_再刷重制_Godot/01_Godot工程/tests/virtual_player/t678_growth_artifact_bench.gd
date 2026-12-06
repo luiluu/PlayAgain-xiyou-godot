@@ -17,22 +17,100 @@ var slot_line := "war"
 var slot_tpl := "C"
 var key_filter: Array = []
 var side_filter := ""
+var dps_actor := 0  # R2：指定同格对照的输出位角色号（要在挑中的阵容里；0＝照旧自动挑）
 
 
-## R1 P2-2：逐下记账。被观察角色每打到敌人一下（execute_hp_damage，含同一行动触发的追击、反击、事件接续伤害）都记一笔：
-## 实扣、这一下的技能、当时扬名快照、是否物理命中（狂妄穿透只认这类）。扬名下的那一下事后（行动外）用同一技能打同一目标
-## 各算一次有扬名／无扬名（不浮动、不暴击），按比值把实扣换回「当次无扬名基准」。
+## 逐下记账（R1 P2-2，R2 返修）：被观察角色打到敌人的每一下都记一笔「实际掉血」＝命中前后目标 HP 之差（不是 execute_hp_damage
+## 的返回值：过量伤害、护盾吸收、种族限额都按真掉的算）。挂在最内层扣血 _execute_hp_damage 上，同一行动触发的追击、反击、
+## 事件接续只要走扣血入口都记得到；_apply 外面再包一层：行动前后每个敌人的掉血减掉已记的，剩下的是绕过扣血入口的补段
+## （空蚀 tianqi_elements.apply_space_erosion 直接改 t.hp、奈叶 nanoha.post_damage 直接 gain hp），记为 bypass。
+## 扬名基准：_apply 里 _damage_value 出手那一刻（目标 HP、双方状态、公式变量都还是命中前的），用同一技能、同一目标、
+## 同一暴击判定，走实战的公式（run_item，带 vars／switches）＋XDamage.calculate＋finish（Confirm／固定减伤／React，不执行）
+## 各算一次有扬名／去掉扬名，得比值；这一下的当次无扬名基准＝min(命中前 HP, 进扣血入口的值÷比值－护盾等吸收量)。
+## 不在 _apply 里的扣血（四骑士、莲花等直调 execute_hp_damage）没有技能可算，扬名下这类记 nobase、基准按实扣算（保守）。
 class HitLogic extends "res://tests/virtual_player/vp_battle_logic.gd":
 	var watch_id := -1
 	var hits: Array = []
+	var _frames: Array = []  # _apply 栈：{u, skill, buffed, ratio, hp0:{敌人→命中前HP}, tracked:{敌人→已记掉血}}
+	var _items: Array = []  # execute_hp_damage 的技能栈（给最内层扣血用）
+
+	func _watch(u) -> bool:
+		return u is XActor and int(u.actor_id) == watch_id
+
+	func _apply(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
+		var fr := {"u": u, "skill": skill, "buffed": false, "ratio": -1.0, "hp0": {}, "tracked": {}}
+		for e in enemies:
+			fr.hp0[e] = float(e.hp)
+		_frames.append(fr)
+		var r := super._apply(u, skill, t)
+		_frames.pop_back()
+		for e in fr.hp0:
+			var resid := float(fr.hp0[e]) - float(e.hp) - float(fr.tracked.get(e, 0.0))
+			if resid < 1.0:
+				continue
+			for f2 in _frames:  # 外层行动别再把这段算成自己的绕过段
+				f2.tracked[e] = float(f2.tracked.get(e, 0.0)) + resid
+			if _watch(u):
+				var base := resid / float(fr.ratio) if bool(fr.buffed) and float(fr.ratio) > 1.0 else resid
+				hits.append({"kind": "bypass", "out": resid, "base": minf(resid, base), "buffed": bool(fr.buffed),
+					"ratio": float(fr.ratio), "phys": XHubris._physical(skill), "skill": int(skill.get("id", 0)),
+					"hp0": float(fr.hp0[e]), "value": resid, "overkill": float(e.hp) <= 0.0})
+		return r
+
+	func _damage_value(u: XBattler, skill: Dictionary, t: XBattler, critical: bool, push := false) -> float:
+		if push and not _frames.is_empty() and _watch(u) and XHubris.active_bonus(u) > 0.0:
+			var fr: Dictionary = _frames.back()
+			fr.buffed = true
+			fr.ratio = _fame_ratio(u, skill, t, critical)
+		return super._damage_value(u, skill, t, critical, push)
+
+	## 命中前：同技能同目标同暴击判定，有扬名／去掉扬名各算一次（实战公式＋calculate＋finish，不执行、不浮动、不掷随机数）
+	func _fame_ratio(u: XActor, skill: Dictionary, t: XBattler, critical: bool) -> float:
+		var aid := int(u.actor_id)
+		var v_buf := _preview(u, skill, t, critical)
+		var keep = XHubris._buff.get(aid)
+		XHubris._buff.erase(aid)
+		u.param_mark_dirty()
+		var v_no := _preview(u, skill, t, critical)
+		XHubris._buff[aid] = keep
+		u.param_mark_dirty()
+		return v_buf / v_no if v_buf > 0.0 and v_no > 0.0 else -1.0
+
+	func _preview(u: XBattler, skill: Dictionary, t: XBattler, critical: bool) -> float:
+		var raw := float(XFormulaExecution.run_item(skill, u, t, vars(), state.switches if state != null else {}, false).get("value", 0.0))
+		var calc := XDamage.calculate(skill, u, t, {"critical": critical, "vars": vars(), "rawValue": raw,
+			"battleRound": maxi(1, turn), "raceAction": true, "tianqi_logic": self, "variance": false})
+		return XDamage.finish(calc, skill, u, t, false, _state_context(u, skill, t, {}))
 
 	func execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool, item := {}) -> float:
-		var was := XHubris.active_bonus(u) > 0.0 if (u is XActor and int(u.actor_id) == watch_id) else false
-		var snap = (XHubris._buff.get(u.actor_id) as Dictionary).duplicate() if was else null
+		_items.append(item)
 		var out := super.execute_hp_damage(u, t, value, drain, item)
-		if u is XActor and int(u.actor_id) == watch_id and t is XEnemy and out > 0.0:
-			hits.append({"u": u, "t": t, "item": item, "out": out, "buffed": was, "snap": snap,
-				"phys": not item.is_empty() and XHubris._physical(item), "ratio": -1.0})
+		_items.pop_back()
+		return out
+
+	func _execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool) -> float:
+		var hp0 := float(t.hp)
+		var buffed_now := _watch(u) and XHubris.active_bonus(u) > 0.0
+		var out := super._execute_hp_damage(u, t, value, drain)
+		if not (t is XEnemy):
+			return out
+		var loss := maxf(0.0, hp0 - float(t.hp))
+		for fr in _frames:
+			fr.tracked[t] = float(fr.tracked.get(t, 0.0)) + loss
+		if not _watch(u) or loss <= 0.0:
+			return out
+		var item: Dictionary = _items.back() if not _items.is_empty() else {}
+		var fr = _frames.back() if not _frames.is_empty() else null
+		var framed: bool = fr != null and fr.u == u and fr.skill == item and bool(fr.buffed)
+		var ratio := float(fr.ratio) if framed else -1.0
+		var overkill := float(t.hp) <= 0.0
+		var base := loss
+		if (framed or buffed_now) and ratio > 1.0:
+			var absorbed := 0.0 if overkill else maxf(0.0, value - loss)  # 没打穿：进扣血入口的值与真掉血之差就是护盾／限额吃掉的
+			base = clampf(value / ratio - absorbed, 0.0, minf(hp0, loss))
+		hits.append({"kind": "hit" if (framed or not buffed_now) else "nobase", "out": loss, "base": base,
+			"buffed": framed or buffed_now, "ratio": ratio, "phys": not item.is_empty() and XHubris._physical(item),
+			"skill": int(item.get("id", 0)), "hp0": hp0, "value": value, "overkill": overkill})
 		return out
 
 
@@ -52,8 +130,16 @@ func _ready() -> void:
 			key_filter = Array(a.substr(7).split(",", false))
 		elif a.begins_with("--side="):
 			side_filter = a.substr(7)
+		elif a.begins_with("--dps-actor="):
+			dps_actor = int(a.substr(12))
 	XTianqiGear.ARTIFACT_CAP = (cap_on_flag != 0)
 	print("T678_BENCH|mode=%s|cap_on=%d" % [bench_mode, cap_on_flag])
+	if bench_mode == "selftest":
+		if not preload("res://tests/virtual_player/vp_test_mode_guard.gd").ensure_off(self, "t678_growth_artifact_bench"):
+			return
+		_parse_cli_subset()
+		_run_selftest.call_deferred()
+		return
 	if bench_mode == "slot":
 		if not preload("res://tests/virtual_player/vp_test_mode_guard.gd").ensure_off(self, "t678_growth_artifact_bench"):
 			return
@@ -172,12 +258,17 @@ func _pick_phys_team(tpl: String) -> Dictionary:
 		var tank_idx := -1
 		for i in range(4):
 			var a := s.actor(int(tinfo.field[i]))
-			if str(tinfo.roles[i]) == "输出" and dps_idx < 0 and a.param(2) >= a.param(4):
+			if dps_actor > 0:
+				if int(tinfo.field[i]) == dps_actor:
+					dps_idx = i
+			elif str(tinfo.roles[i]) == "输出" and dps_idx < 0 and a.param(2) >= a.param(4):
 				dps_idx = i
 			if str(tinfo.roles[i]) == "坦克" and tank_idx < 0:
 				tank_idx = i
 		if dps_idx >= 0 and tank_idx >= 0:
 			return {"team": tinfo, "dps_idx": dps_idx, "tank_idx": tank_idx}
+	if dps_actor > 0:
+		push_error("T678 --dps-actor=%d 不在 %s 档前 %d 支阵容里" % [dps_actor, tpl, list.size()])
 	var fallback: Dictionary = list[0]
 	return {"team": fallback, "dps_idx": 0, "tank_idx": 2}
 
@@ -246,7 +337,6 @@ func _fight_with_hubris_stats(s: XState, f: int, ln: String, sd: int, watch_acto
 			if run_events:
 				_drain(logic, logic.troop_events(u if turn_first else null))
 				turn_first = false
-				_flush_hits(logic)
 				if logic.is_over():
 					break
 			if u == null:
@@ -258,7 +348,6 @@ func _fight_with_hubris_stats(s: XState, f: int, ln: String, sd: int, watch_acto
 				turn_had_buff = true
 			var cmd := [null, null] if run_events and logic.take_cleared(u) else logic.decide(u)
 			logic.act(u, cmd[0], cmd[1])
-			_flush_hits(logic)
 			if is_watch:
 				if was_buffed:
 					buffed_acts += 1
@@ -272,7 +361,6 @@ func _fight_with_hubris_stats(s: XState, f: int, ln: String, sd: int, watch_acto
 			logic.end_turn()
 			if run_events:
 				_drain(logic, logic.troop_events(null, true))
-			_flush_hits(logic)
 		done += 1
 		if logic.is_over():
 			break
@@ -289,7 +377,6 @@ func _fight_with_hubris_stats(s: XState, f: int, ln: String, sd: int, watch_acto
 		if e.is_alive():
 			enemy_hp_left += maxf(0.0, float(e.hp))
 	var fame_pending := XHubris.pending(XHubris.gear(watch_a)) if watch_a != null and not XHubris.gear(watch_a).is_empty() else 0
-	_flush_hits(logic)
 	var hs := _sum_hits(logic.hits)
 	logic.end_battle(0 if won else 2)
 	return {
@@ -316,6 +403,11 @@ func _fight_with_hubris_stats(s: XState, f: int, ln: String, sd: int, watch_acto
 		"hits": int(hs.n),
 		"buffed_hits": int(hs.buffed_n),
 		"phys_hits": int(hs.phys_n),
+		"bypass_dmg": roundi(hs.bypass),
+		"bypass_hits": int(hs.bypass_n),
+		"nobase_hits": int(hs.nobase_n),
+		"overkill_hits": int(hs.overkill_n),
+		"hit_table": hit_table(logic.hits.filter(func(h): return bool(h.buffed) or str(h.kind) == "bypass")) if not logic.hits.is_empty() else [],
 		"enemy_dealt": roundi(enemy_hp0 - enemy_hp_left),
 		"buffed_acts": buffed_acts,
 		"unbuffed_acts": unbuffed_acts,
@@ -324,34 +416,9 @@ func _fight_with_hubris_stats(s: XState, f: int, ln: String, sd: int, watch_acto
 	}
 
 
-## 行动外补算扬名那几下的「当次无扬名基准」比值：同一技能打同一目标，按记下的扬名快照各算一次（不浮动、不暴击）
-static func _flush_hits(logic) -> void:
-	for h in logic.hits:
-		if float(h.ratio) >= 0.0:
-			continue
-		h.ratio = 1.0
-		if not bool(h.buffed) or (h.item as Dictionary).is_empty() or h.u.is_dead():
-			continue
-		var u: XActor = h.u
-		var aid := int(u.actor_id)
-		var had := XHubris._buff.has(aid)
-		var cur = XHubris._buff.get(aid)
-		XHubris._buff[aid] = (h.snap as Dictionary).duplicate()
-		u.param_mark_dirty()
-		var opt := {"tianqi_logic": logic, "critical": false, "variance": false}
-		var v_buf := float(XDamage.calculate(h.item, u, h.t, opt).value)
-		XHubris._buff.erase(aid)
-		u.param_mark_dirty()
-		var v_no := float(XDamage.calculate(h.item, u, h.t, opt).value)
-		if had:
-			XHubris._buff[aid] = cur
-		u.param_mark_dirty()
-		if v_buf > 0.0 and v_no > 0.0:
-			h.ratio = v_buf / v_no
-
-
 static func _sum_hits(hits: Array) -> Dictionary:
-	var o := {"actual": 0.0, "buffed_actual": 0.0, "buffed_base": 0.0, "unbuffed": 0.0, "phys": 0.0, "n": 0, "buffed_n": 0, "phys_n": 0}
+	var o := {"actual": 0.0, "buffed_actual": 0.0, "buffed_base": 0.0, "unbuffed": 0.0, "phys": 0.0, "n": 0, "buffed_n": 0, "phys_n": 0,
+		"bypass": 0.0, "bypass_n": 0, "nobase_n": 0, "overkill_n": 0}
 	for h in hits:
 		var v := float(h.out)
 		o.actual += v
@@ -359,13 +426,33 @@ static func _sum_hits(hits: Array) -> Dictionary:
 		if bool(h.phys):
 			o.phys += v
 			o.phys_n += 1
+		if str(h.kind) == "bypass":
+			o.bypass += v
+			o.bypass_n += 1
+		if str(h.kind) == "nobase":
+			o.nobase_n += 1
+		if bool(h.overkill):
+			o.overkill_n += 1
 		if bool(h.buffed):
 			o.buffed_actual += v
-			o.buffed_base += v / maxf(1.0, float(h.ratio)) if float(h.ratio) > 1.0 else v
+			o.buffed_base += float(h.base)
 			o.buffed_n += 1
 		else:
 			o.unbuffed += v
 	return o
+
+
+## 逐下表（交付单贴）：只留扬名下的、绕过段、过量的，外加前 N 下
+static func hit_table(hits: Array, limit := 40) -> Array:
+	var out := []
+	for i in hits.size():
+		var h: Dictionary = hits[i]
+		if out.size() >= limit:
+			break
+		out.append({"i": i, "kind": h.kind, "skill": h.skill, "buffed": h.buffed, "phys": h.phys, "hp0": roundi(float(h.hp0)),
+			"value": roundi(float(h.value)), "out": roundi(float(h.out)), "ratio": snappedf(float(h.ratio), 0.0001),
+			"base": roundi(float(h.base)), "overkill": h.overkill})
+	return out
 
 
 static func _median_turns(cases: Array) -> float:
@@ -587,8 +674,8 @@ func _run_slot_suite() -> void:
 			unbuf_gain * 100.0, buf_gain * 100.0, weight_base * 100.0, turn_ratio * 100.0, fame_gain * 100.0, phys_share * 100.0,
 			pierce_est * 100.0, full_battle_gain * 100.0, str(same_as_none), wins, valid.size(), med_t])
 		for c in cases:
-			print("T678_CASE side=%s key=%s seed=%d won=%s lost=%s aborted=%s turns=%d dmg=%d enemy_dealt=%d hits=%d b_hits=%d phys_hits=%d b_dmg=%d b_base=%d u_dmg=%d b_turns=%d fame_gain=%d" % [
-				"dps", key, int(c.seed), str(c.won), str(c.lost), str(c.aborted), int(c.turns), int(c.watch_dmg), int(c.enemy_dealt), int(c.hits), int(c.buffed_hits), int(c.phys_hits),
+			print("T678_CASE side=%s key=%s seed=%d won=%s lost=%s aborted=%s turns=%d dmg=%d enemy_dealt=%d hits=%d b_hits=%d phys_hits=%d bypass=%d/%d nobase=%d overkill=%d b_dmg=%d b_base=%d u_dmg=%d b_turns=%d fame_gain=%d" % [
+				"dps", key, int(c.seed), str(c.won), str(c.lost), str(c.aborted), int(c.turns), int(c.watch_dmg), int(c.enemy_dealt), int(c.hits), int(c.buffed_hits), int(c.phys_hits), int(c.bypass_hits), int(c.bypass_dmg), int(c.nobase_hits), int(c.overkill_hits),
 				int(c.buffed_dmg), int(c.buffed_base), int(c.unbuffed_dmg), int(c.buffed_turns), int(c.get("fame_pending", 0))])
 
 	var tank_rows := {}
@@ -695,3 +782,104 @@ func _run_slot_suite() -> void:
 			fh.close()
 	print("T678_SLOT_DONE seconds=%.2f" % float(out.seconds))
 	get_tree().quit.call_deferred(0)
+
+
+## R2 P2-2 逐下记账自检（--mode=selftest）：真战斗对象上直接打四种情形，逐下对「实扣＝命中前后 HP 差」与基准
+## ① 扬名下目标剩 1 HP 吃 100000：记 1，不记 100000（复核探针那一例）；② 扬名下物理技命中：比值＝命中前独立预估的有／无扬名之比，
+## 基准×比值≈实扣；③ 奈叶补段（postDamageCostRepeat，绕过扣血入口）：记成 bypass，总记账＝目标总掉血；④ 无扬名：基准＝实扣
+func _run_selftest() -> void:
+	XMessageBox.auto = true
+	XEnemy.force_roll = 100.0
+	artifact_mode = "none"
+	clear_pick_cache()
+	var picked := _pick_phys_team(slot_tpl)
+	var tinfo: Dictionary = picked.team
+	var dps_id := int(tinfo.field[int(picked.dps_idx)])
+	var built := _build_state(slot_tpl, template_diff(slot_tpl), tinfo, slot_floor, floor_level_cap(slot_floor), slot_line, base_seed + 4242)
+	var s: XState = built.state
+	XState._become_current(s)
+	var a: XActor = s.actor(dps_id)
+	var item := _make_slot_item("hubris_10")
+	_set_actor_slot17(a, item)
+	var lg := HitLogic.new()
+	lg.watch_id = dps_id
+	lg.setup(_prepare_troop(s, slot_floor, slot_line), s, XBattleRandom.create(str(s.random_master)))
+	lg.turn = 1
+	XHeartsteel.start_battle(lg)
+	XHubris.start_battle(lg)
+	var e: XEnemy = lg.enemies[0]
+	var sk := XDB.rec("Skills", 3)  # 连续攻击：hitType 1、物理
+	var checks := {}
+	var detail := {}
+	XHubris._award(lg, a, item, 0)
+	checks["buff_on"] = XHubris.active_bonus(a) > 0.0
+	# ② 扬名下物理技命中（目标满血、不暴击）
+	var pv_buf := lg._preview(a, sk, e, false)
+	var keep = XHubris._buff.get(int(a.actor_id))
+	XHubris._buff.erase(int(a.actor_id))
+	a.param_mark_dirty()
+	var pv_no := lg._preview(a, sk, e, false)
+	XHubris._buff[int(a.actor_id)] = keep
+	a.param_mark_dirty()
+	var hp_b := float(e.hp)
+	var n0 := lg.hits.size()
+	lg.apply(a, sk, e)
+	var h2: Array = lg.hits.slice(n0)
+	var drop2 := hp_b - float(e.hp)
+	var sum2 := 0.0
+	for h in h2:
+		sum2 += float(h.out)
+	detail["buffed"] = {"hits": hit_table(h2), "preview_buf": pv_buf, "preview_no": pv_no, "hp_drop": drop2}
+	var exp_ratio := pv_buf / pv_no if pv_no > 0.0 else -1.0
+	checks["buffed_hit_recorded"] = h2.size() >= 1 and h2.all(func(h): return bool(h.buffed) and str(h.kind) == "hit")
+	checks["buffed_sum_eq_hp_drop"] = absf(sum2 - drop2) < 0.5 and drop2 > 0.0
+	checks["buffed_ratio_gt1_matches_preview"] = h2.size() >= 1 and float(h2[0].ratio) > 1.0 and absf(float(h2[0].ratio) - exp_ratio) < 1e-3
+	checks["buffed_base_times_ratio_eq_out"] = h2.size() >= 1 and h2.all(func(h): return absf(float(h.base) * float(h.ratio) - float(h.out)) <= maxf(2.0, float(h.ratio)))
+	# ③ 奈叶补段：同一招带 postDamageCostRepeat、_costmp=3 → 补 2 段直接 gain hp，不走扣血入口
+	var sk3 := sk.duplicate(true)
+	sk3["postDamageCostRepeat"] = true
+	a.set_meta("costmp", 3)
+	hp_b = float(e.hp)
+	n0 = lg.hits.size()
+	lg.apply(a, sk3, e)
+	a.set_meta("costmp", 0)
+	var h3: Array = lg.hits.slice(n0)
+	var drop3 := hp_b - float(e.hp)
+	var sum3 := 0.0
+	for h in h3:
+		sum3 += float(h.out)
+	var byp: Array = h3.filter(func(h): return str(h.kind) == "bypass")
+	detail["nanoha_bypass"] = {"hits": hit_table(h3), "hp_drop": drop3}
+	checks["bypass_recorded"] = byp.size() == 1 and float(byp[0].out) > 0.0 and bool(byp[0].buffed) and float(byp[0].base) < float(byp[0].out)
+	checks["bypass_sum_eq_hp_drop"] = absf(sum3 - drop3) < 0.5
+	# ④ 无扬名
+	XHubris._buff.erase(int(a.actor_id))
+	a.param_mark_dirty()
+	n0 = lg.hits.size()
+	lg.apply(a, sk, e)
+	var h4: Array = lg.hits.slice(n0)
+	detail["unbuffed"] = hit_table(h4)
+	# 独立对照：同招同目标真打一下无扬名的实扣，应等于扬名那一下换算回的基准（只差取整）
+	checks["buffed_base_eq_real_unbuffed_hit"] = h2.size() == 1 and h4.size() == 1 and absf(float(h2[0].base) - float(h4[0].out)) <= maxf(3.0, float(h4[0].out) * 0.001)
+	checks["unbuffed_base_eq_out"] = h4.size() >= 1 and h4.all(func(h): return not bool(h.buffed) and float(h.base) == float(h.out))
+	# ① 过量
+	XHubris._award(lg, a, item, 0)
+	e.hp = 1.0
+	n0 = lg.hits.size()
+	lg.horseman_strike(a, e, sk, 100000.0, false)  # 有行动资源上下文的直调扣血入口（execute_hp_damage 不带技能）
+	var h1: Array = lg.hits.slice(n0)
+	detail["overkill"] = hit_table(h1)
+	checks["overkill_records_hp_loss_1"] = h1.size() == 1 and int(h1[0].out) == 1 and float(h1[0].base) <= 1.0 and bool(h1[0].overkill)
+	XHubris.end_battle(lg, 1)
+	XHeartsteel.end_battle(1)
+	lg.end_battle(1)
+	XEnemy.force_roll = -1.0
+	var ok := checks.values().all(func(v): return bool(v))
+	print("T678_SELFTEST actor=%d checks=%s" % [dps_id, JSON.stringify(checks)])
+	print("T678_SELFTEST_DETAIL=" + JSON.stringify(detail))
+	if out_path != "":
+		var fh := FileAccess.open(out_path, FileAccess.WRITE)
+		if fh != null:
+			fh.store_string(JSON.stringify({"task": "T678", "mode": "selftest", "tpl": slot_tpl, "floor": slot_floor, "actor": dps_id, "ok": ok, "checks": checks, "detail": detail}, "  "))
+			fh.close()
+	get_tree().quit.call_deferred(0 if ok else 1)
