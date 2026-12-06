@@ -248,6 +248,7 @@ func _run() -> void:
 	await _test_stage3_audio()
 	await _test_stage3_atmosphere()
 	await _test_stage4_hot_switch()
+	await _test_stage4_paused_visual()
 	await _test_stage4_geometry_and_tianqi()
 	await _test_stage4_pixel_paths()
 	_finish()
@@ -371,8 +372,7 @@ func _test_stage4_hot_switch() -> void:
 	await close(map)
 
 
-func _test_stage4_switches(map: XMapScene) -> void:
-	var fx := map.lobby_fx
+func _s4_ground_fixtures() -> Array[Resource]:
 	var paths := XLobbyCorruption.STAGE4_ART_PREFIX
 	var pieces: Array[Resource] = []
 	for part in ["backdrop", "backdrop_fest", "foreground", "foreground_fest", "roots", "runoff"]:
@@ -381,12 +381,19 @@ func _test_stage4_switches(map: XMapScene) -> void:
 		pieces.append(art)
 	var absent_void := Resource.new()
 	absent_void.take_over_path(paths + "void_bg.png")
+	pieces.append(absent_void)
+	return pieces
+
+
+func _test_stage4_switches(map: XMapScene) -> void:
+	var fx := map.lobby_fx
+	var pieces := _s4_ground_fixtures()
 	XLobbyCorruption.STAGE4_ART = false
 	await frames(2)
 	check("s4.switch.art", not fx._s4_art_ready and fx.has_node("Stage3Backdrop"))
 	XLobbyCorruption.STAGE4_ART = true
 	await frames(2)
-	check("s4.art.m1_procedural", fx._s4_art_ready and fx.has_node("Stage4VoidFallback") and not fx.has_node("Stage3Backdrop"))
+	check("s4.art.m1_procedural", pieces.size() == 7 and fx._s4_art_ready and fx.has_node("Stage4VoidFallback") and not fx.has_node("Stage3Backdrop"))
 	check("s4.art.alpha_gate", not fx.float_ok(XLobbyCorruption.FIXED_FLOAT) and not XLobbyCorruption.FIXED_FLOAT in fx.floats
 		and XLobbyCorruption.FIXED_FLOAT_S3 in fx.floats)
 	check("s4.light.corners_and_particles", fx.corner_count() == 4 and fx._corner_sprites[0].texture.get_width() == 624
@@ -490,6 +497,25 @@ func _test_stage4_audio(map: XMapScene) -> void:
 	map.bgm.pitch_scale = 0.96
 	await map.load_map(132, 8, 3, 2)
 	check("s4.P3-7.transfer_restores_pitch", map.bgm.pitch_scale == 1.0 and map._bgm_name == "TCLH-47" and not map.refresh_stage4_lobby(true))
+
+
+func _test_stage4_paused_visual() -> void:
+	var pieces := _s4_ground_fixtures()
+	XLobbyCorruption.STAGE4_ENABLED = false
+	var map := await open_lobby(0)
+	var fx := map.lobby_fx
+	fx.set_process(false)
+	var old := map.bgm.stream
+	map.bgm.stream_paused = true
+	XLobbyCorruption.STAGE4_ENABLED = true
+	var switched := map.refresh_stage4_lobby(false)
+	var npc := fx._event_by_id(7)
+	var shadow := instance_from_id(int(fx._npc_fx.get(npc.get_instance_id(), 0))) as Sprite2D
+	check("s4.P3-6.synchronous_first_reveal", pieces.size() == 7 and switched and fx._s4_art_ready
+		and not fx._crack_base.visible and not fx._wall_veins_node.visible and not fx._crack_scorch.visible
+		and is_instance_valid(shadow) and is_equal_approx(shadow.self_modulate.a, 0.32)
+		and map.bgm.stream_paused and map.bgm.stream == old)
+	await close(map)
 
 
 func _test_stage4_battle_bgm(map: XMapScene) -> void:

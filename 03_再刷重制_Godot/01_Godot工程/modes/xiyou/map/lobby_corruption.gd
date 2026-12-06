@@ -453,9 +453,6 @@ func refresh_stage4() -> bool:
 	XRift.clear_cache()
 	_rebuild_stage_art()
 	_prepare_stage4_atmosphere()
-	_update_lighting(0.0, XFestLobby.decor())
-	_update_motes(0.0)
-	_motes_node.queue_redraw()
 	clear_name_glitch()
 	if is_instance_valid(_ambient):
 		_ambient.hide()
@@ -578,7 +575,6 @@ func setup(map: XMapScene) -> void:
 	_decay_next_flicker = rng.randf_range(STAGE3_DECAY_FLICKER_MIN, STAGE3_DECAY_FLICKER_MAX)
 	if _s4_applied:
 		_prepare_stage4_atmosphere()
-		_update_lighting(0.0, XFestLobby.decor())
 	_maybe_ambient.call_deferred()
 
 
@@ -590,6 +586,13 @@ func _prepare_stage4_atmosphere() -> void:
 		_whisper_in = _atmosphere_rng.randf_range(55.0, 85.0)
 	if STAGE4_NPC_FX:
 		_next_bubble = rng.randf_range(42.0, 80.0)
+	# 漫画遮挡期可暂停本节点逐帧处理，露底前这里同步提交全部视觉状态。
+	var fest := XFestLobby.decor()
+	_update_ground_fx(fest)
+	_update_lighting(0.0, fest)
+	_update_motes(0.0)
+	_motes_node.queue_redraw()
+	_update_tint()
 
 
 func _exit_tree() -> void:
@@ -2691,6 +2694,30 @@ func show_ambient() -> Label:
 
 # ---- 每帧 ----
 
+func _update_ground_fx(fest: bool) -> void:
+	var s3g := _s3_ground()
+	var crack_period := STAGE3_CRACK_BREATH if s3g else 6.0
+	var crack_alpha := 0.35 + 0.65 * (0.5 + 0.5 * sin(_t * TAU / crack_period))
+	_crack_glow.modulate.a = crack_alpha
+	_crack_base.visible = not _s4_art_ready
+	_crack_glow.visible = not _s4_art_ready
+	if _crack3_base != null:
+		_crack3_base.visible = s3g and not _s4_art_ready
+	if _crack3_glow != null:
+		_crack3_glow.visible = s3g and not _s4_art_ready
+		if s3g:
+			_crack3_glow.modulate.a = crack_alpha
+	if _wall_veins_node != null:
+		var s3w := _s3_wall_veins()
+		_wall_veins_node.visible = s3w and not _s4_art_ready
+		if s3w:
+			_wall_veins_node.modulate.a = 0.38 + (STAGE3_WALL_ALPHA_MAX - 0.38) * (0.5 + 0.5 * sin(_t * TAU / STAGE3_WALL_BREATH))
+			if _gate_vein_node != null:
+				_gate_vein_node.visible = not fest
+	if is_instance_valid(_crack_scorch):
+		_crack_scorch.visible = stage3_on() and not _s4_art_ready
+
+
 func _process(dt: float) -> void:
 	if host == null or not is_instance_valid(host):
 		return
@@ -2706,26 +2733,9 @@ func _process(dt: float) -> void:
 			_rebuild_stage_art()
 		_refresh_vortex_art()
 	var s3g := _s3_ground()
-	var crack_period := STAGE3_CRACK_BREATH if s3g else 6.0
-	var crack_alpha := 0.35 + 0.65 * (0.5 + 0.5 * sin(_t * TAU / crack_period))
-	_crack_glow.modulate.a = crack_alpha
-	_crack_base.visible = not _s4_art_ready
-	_crack_glow.visible = not _s4_art_ready
-	if _crack3_base != null:
-		_crack3_base.visible = s3g and not _s4_art_ready
-	if _crack3_glow != null:
-		_crack3_glow.visible = s3g and not _s4_art_ready
-		if s3g:
-			_crack3_glow.modulate.a = crack_alpha
 	var fest := XFestLobby.decor() if (_wall_veins_node != null or _decay_light_node != null or _art_backdrop != null) else false
 	_update_stage3_art(fest)
-	if _wall_veins_node != null:
-		var s3w := _s3_wall_veins()
-		_wall_veins_node.visible = s3w and not _s4_art_ready
-		if s3w:
-			_wall_veins_node.modulate.a = 0.38 + (STAGE3_WALL_ALPHA_MAX - 0.38) * (0.5 + 0.5 * sin(_t * TAU / STAGE3_WALL_BREATH))
-			if _gate_vein_node != null:
-				_gate_vein_node.visible = not fest
+	_update_ground_fx(fest)
 	_update_lighting(dt, fest)
 	var moved := false
 	for f in floats:
@@ -2757,8 +2767,6 @@ func _process(dt: float) -> void:
 	if is_instance_valid(_stump_shadow):
 		var stump := _stump_shadow.get_parent() as MVEvent
 		_stump_shadow.visible = stage3_on() and not stump.erased and _has_walk_sprite(stump)
-	if is_instance_valid(_crack_scorch):
-		_crack_scorch.visible = stage3_on() and not _s4_art_ready
 	if is_instance_valid(_dialogue_ghost):
 		_update_dialogue_ghost()
 	_update_bubbles(dt)
