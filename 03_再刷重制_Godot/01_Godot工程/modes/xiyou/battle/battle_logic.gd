@@ -285,6 +285,7 @@ func setup(troop: int, s: XState, random_context: XBattleRandom = null) -> void:
 	XAlienBattle.start(self)  # 异化：Game_Troop.setup 的遭遇＋startBattle 的锁队、蜕壳护盾与提示
 	XTianqiQiyinEffects.start(self)  # 天启篇七印装备：本场数据、全队那一件神器、七印书卷（原版档不建）
 	XTianqiAffixBattle.start(self)  # 天启篇词条：本场数据、全队光环、开场护盾、初始 TP
+	XTianqiSuitFixed.start(self)  # T721：单件固有特效（#24 饮魔）本场击杀回魔帧与统计
 	XTianqiWeakAffix.start(self)  # 天启篇弱者专属词条（批 0A 地基）：本场数据
 	XTianqiTrumpet.start(self)  # 天启篇号卷：本场谁学了哪卷、七号齐鸣
 	XTianqiElements.start(self)  # 天启篇元素重做：确认牌组、清本场吞没/弱点暴露
@@ -1609,6 +1610,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 	logs.append_array(XTianqiEnemyAI.take_logs(u))  # 天启篇六维（T277）：低韧性慌乱战报
 	XTianqiBrand.act_begin(self)  # 天启篇烙印灼痕：开一次新的行动（一次行动对同一个人最多涨一次）
 	XTianqiXinmoTraits.act_begin(self, u, skill)  # 天启篇心魔特点（T318／T319）：一次行动对同一个人最多判一次；发作替换之前记是不是发作行动
+	XTianqiSuitFixed.begin_action(self, u)  # T721：#24 饮魔整次行动击杀回魔帧（含主段、派生、追加，同行动最多触发 1 次）
 	if XTianqiBrand.is_fit_command(skill):  # 天启篇烙印发作：哑火换成普攻敌人；发呆、断片、抽自己、六亲不认按放弃行动走（那一下在 perform 里结算）
 		var fx := XTianqiBrand.perform(self, u, skill, target)
 		logs.append_array(fx.logs)
@@ -1750,6 +1752,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 	logs.append_array(XTianqiBrand.take_logs(self))  # 天启篇烙印灼痕：满了的那一行、当场开始的发作
 	logs.append_array(XTianqiXinmoTraits.take_logs(self))  # 天启篇心魔特点（T318）：骨裂叠层／震散；排在烙印之后，「印纹发亮」先于「借势同堕」（T323）
 	logs.append_array(XTianqiElementEffects.act_end(self, u, not skipped))  # 天启篇元素效果（T480）：零散段补掷、记完成的行动
+	XTianqiSuitFixed.end_action(self, u)  # T721：#24 饮魔整次行动收尾（确认剩余待定击杀并弹出外层帧）
 	_sync_orders(before, true)
 	resolve_collapses()
 	logs.append_array(XTianqiBrand.after_act(self, u))  # T086-a 发作真换人／自动换回：行动收尾全部跑完、人还活着才和助力位对调
@@ -2347,6 +2350,7 @@ func _forced_run_body(u: XBattler, skill: Dictionary, target: XBattler, first_su
 	var before := _movable_snapshot()
 	XTianqiBrand.act_begin(self)  # 天启篇烙印灼痕：强制行动也算一次行动
 	XTianqiXinmoTraits.act_begin(self, u, skill)  # 天启篇心魔特点（T318／T319）：强制行动也算一次行动
+	XTianqiSuitFixed.begin_action(self, u)  # T721 R2（P1-2）：强制行动建 #24 饮魔行动帧，收尾确认序列延迟阵亡
 	XTianqiXinmoTraits.mirror_note(self, u, skill)  # 影劫（T323）：强制行动不看能不能动，照记
 	skill = XTianqiWeakAffix.skill_view(skill, u)  # 天启篇弱者专属词条批 1：本人投影（范围）
 	XTianqiWeakAffix.root_begin(self, u, skill)  # 天启篇弱者专属词条：强制行动也是一根（不重置每回合次数）
@@ -2380,6 +2384,7 @@ func _forced_run_body(u: XBattler, skill: Dictionary, target: XBattler, first_su
 	XNanoha.finish(self, u)
 	logs.append_array(mark_views(XGuyu.after_action(self, u, skill)))  # 谷雨 endAction 包装 afterAction：强制行动也触发花期绽放（同 act，在奈叶之后）
 	logs.append_array(XTianqiWeakAffix.root_end(self, u))  # 天启篇弱者专属词条：强制行动这一根收尾
+	XTianqiSuitFixed.end_action(self, u)  # T721 R2（P1-2）：强制行动收尾确认 #24 饮魔序列延迟阵亡并弹出帧
 	XTianqiSkills.clear_main(u)  # T643 修 T642 P2-1：强制行动收尾清主目标，防止残留污染后续 AI 预演
 	logs.append_array(XTianqiBrand.take_logs(self))  # 天启篇烙印灼痕：满了的那一行、当场开始的发作
 	logs.append_array(XTianqiXinmoTraits.take_logs(self))  # 天启篇心魔特点（T318）：骨裂叠层／震散；排在烙印之后，「印纹发亮」先于「借势同堕」（T323）
@@ -2773,9 +2778,11 @@ var _burn_armed: XBattler = null
 ## 天启篇元素效果（T480，§3.1）：一次 execute 是一次行动，开一帧，收尾时统一掷元素效果（西游档、开关关着不开帧）
 func execute(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := false, stream_root := false) -> Array:
 	var framed := XTianqiElementEffects.frame_begin(self, u)
+	XTianqiSuitFixed.begin_action(self, u)  # T721 R2（P1-1）：复用外层行动帧不重置上限；独立 execute／异人反击自带独立帧并在退出时确认延迟阵亡
 	var logs := _execute_body(u, skill, chosen, forcing, stream_root)
 	if framed:
 		logs.append_array(XTianqiElementEffects.frame_end(self, u))
+	XTianqiSuitFixed.end_action(self, u)
 	return logs
 
 
@@ -3464,6 +3471,7 @@ func apply(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 		_mark_stale(t, states_before)
 	XTianqiQiyinEffects.after_apply(self, u, skill, t, r)  # 天启篇七印装备：疫、判决、落星、处决、击倒记录
 	XTianqiAffixBattle.after_apply(self, u, skill, t, r)  # 天启篇词条：吸血、斩获、破绽、压制、回春
+	XTianqiSuitFixed.after_apply(self, u, t, hp_before, r)  # T721：#24 饮魔击杀敌人恢复最大魔法 10%
 	XTianqiElements.after_apply(self, u, skill, t, r, r.get("best_row", {}))  # 天启篇元素重做：免疫弹字、虚空吞没、弱点暴露
 	XTianqiElementEffects.note_hit(self, u, skill, t, r)  # 天启篇元素效果（T480）：段记录，只记账不掷
 	XTianqiSkills.after_apply(self, u, skill, t, r)  # 天启篇技能重构：追加释放的目标、反弹（reflect）
@@ -4537,6 +4545,7 @@ func end_battle(result := -1) -> void:
 	XTianqiQiyinRule.end(self, result)  # 七印祭坛：清本场规则；31～35 层野外打赢掉印钥
 	XTianqiQiyinEffects.finish(self)  # 天启篇七印装备：清本场数据
 	XTianqiAffixBattle.finish(self)  # 天启篇词条：清本场数据
+	XTianqiSuitFixed.finish(self)  # T721：清 #24 饮魔行动帧
 	XTianqiWeakAffix.finish(self)  # 天启篇弱者专属词条：库存、格数、标签全清
 	XTianqiTrumpet.finish(self)  # 天启篇号卷：清本场数据
 	XFestRing.finish(self)  # 冠军戒指「一穿四」：层数清零

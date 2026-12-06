@@ -150,17 +150,123 @@ static func post_damage(logic, u, t: XBattler, skill: Dictionary, value: float, 
 	var extra := hits - 1
 	var fast := hits > ACS_EXACT and t is XEnemy and value > 0.0 and value == floorf(value)
 	var shown := mini(extra, ACS_VISIBLE - 1) if fast else extra
-	var popups: Array = r.get("extra", [])
-	for i in shown:
+	var popups: Array = r.get("extra", []).duplicate()
+	var ctx: XResourceContext = logic._action_resources
+	var xiyou_only: bool = logic.state != null and not XTianqi.active(logic.state)
+	var was_light := ctx.light
+	if xiyou_only:
+		ctx.light = LIGHT_EXTRA  # T730 A1：补段不拍快照（只做西游档）
+	var extra_cap := popup_extra_cap(logic.state)
+	var cap := extra_cap if extra_cap >= 0 else popups.size() + shown  # T730 B1（D319）：西游档每目标连首段最多 96 个数字（首段 1＋extra 95，与后置附伤共用上限）
+	var left := shown
+	while left > 0:
+		var plan := _batch_plan(logic, ctx, t, value, left)
+		var k: int = plan[0]
+		if k >= 2:
+			# T730 A3：k 下同值补段合成一次扣血；中间没有任何一下会改变护盾、死活或包装的取值，逐段与合批按位结果相同
+			ctx.gain(t, "hp", -float(plan[1]))
+			ctx.result(t).hpDamage = value  # 结果槽照逐段时最后一下写的值（gain 写的是 -shown = +value）
+			for i in mini(k, maxi(0, cap - popups.size())):
+				popups.append(value)
+			var rec := float(r.get("record_hp", 0.0))
+			var per := floorf(value)
+			for _i in k:
+				rec += per  # 按逐段顺序累加，保证高值浮点舍入与逐段逐位一致
+			r.record_hp = rec
+			left -= k
+			continue
 		var amount := t.absorb_shield(value)  # ShieldSystem gainHp 包装：护盾先吸收、击穿后减半
-		logic._action_resources.gain(t, "hp", -amount)
-		popups.append(amount)
+		ctx.gain(t, "hp", -amount)
+		if popups.size() < cap:
+			popups.append(amount)
 		r.record_hp = float(r.get("record_hp", 0.0)) + floorf(maxf(0.0, amount))
+		left -= 1
 	if fast and extra > shown:
 		var tail := extra - shown
-		logic._action_resources.gain(t, "hp", -value * tail)
+		ctx.gain(t, "hp", -value * tail)
 		r.record_hp = float(r.get("record_hp", 0.0)) + floorf(value) * tail
+	ctx.light = was_light
 	r.extra = popups
+
+
+## ---- T730（Kyo 12-06「奈叶技能段数太多了会导致游戏卡顿」）：补段合批、补段不拍快照、补段弹字限量 ----
+## 西游档奈叶按付前 MP 每个目标补到 511 段时，全体 8 敌约 4000 下 gainHp 挤在一帧里算（本机 0.8 秒），之后数字一帧一个排约 8 秒。
+## BATCH_EXTRA（A3）：下面守卫全过时，连续 k 下补段合成一次 gain(−合计扣血)；任一条不满足就照旧一下一下走。
+##   守卫保证逐段时每一下进 gainHp 链都原样通过（没有护盾、护盾账本、谷雨临时事件、异化敌人／生命关系／阻断、Boss 输出放大、天启篇包装），
+##   且这 k 下里目标不会倒下：活着时只合到打不死的那一下之前（倒下那一下单独走，死亡、复活照原样结算）；
+##   已倒下（阵亡、生命 0）之后的补段每一下都只是把生命压到负数再夹回 0，合成一次结果相同。
+##   对超 2^53 大血量怪物（西游后期 Boss／木桩 1e16～1e20），验证同一二进制指数区间内单步浮点舍入步长不变，按实际单步步长×k 合并，
+##   保证与逐段减法按位一致。对照专项 tests/xiyou_nanoha_batch.gd 锁逐段与合批一致。
+## LIGHT_EXTRA（A1）：补段那几下结算日志不拍 before／after 快照（XResourceContext.light）。
+## POPUP_CAP（B1，Kyo D319）：每个目标连首段最多显示 96 个数字（首段 1＋补段 95，跟原版超 512 段的 ACS 一样），超出的照扣不弹。
+## 三个都是 false＝回到逐段、带快照、全弹。
+static var BATCH_EXTRA := true
+static var LIGHT_EXTRA := true
+static var POPUP_CAP := true
+
+
+## T730 B1（D319）：西游档单次命中每目标的 r.extra 显示上限（首段 1＋extra 95＝96 个 HP 数字）；
+## 非西游档或 POPUP_CAP 关闭时返回 -1（不限）。奈叶补段与后置附加伤害（轮回困难 user_param_damage、智识 1450 等）共用同一上限。
+static func popup_extra_cap(state: XState = null) -> int:
+	var s: XState = state if state != null else XState.current
+	if POPUP_CAP and s != null and not XTianqi.active(s):
+		return ACS_VISIBLE - 1
+	return -1
+
+
+static func append_extra_popup(r: Dictionary, amount: float, state: XState = null) -> void:
+	var popups: Array = r.get("extra", []).duplicate()
+	var cap := popup_extra_cap(state)
+	if cap >= 0 and popups.size() >= cap:
+		return
+	popups.append(amount)
+	r.extra = popups
+
+
+## 这一步可以合成一次的 [段数 k, 合计扣血值]（k==0 表示这一下照旧逐段）
+static func _batch_plan(logic, ctx: XResourceContext, t: XBattler, value: float, left: int) -> Array:
+	if not BATCH_EXTRA or left < 2 or not t is XEnemy or value <= 0.0 or value != floorf(value):
+		return [0, 0.0]
+	if logic.state == null or XTianqi.active(logic.state):
+		return [0, 0.0]  # 只做西游档（天启篇补段已关）
+	if ctx.preview or not ctx.error.is_empty() or not ctx.supported(t).is_empty():
+		return [0, 0.0]
+	if t.shield > 0.0 or not XShieldLedger._list(t).is_empty():
+		return [0, 0.0]  # 护盾、护盾账本每一下都会变
+	var enemy := t as XEnemy
+	if XGuyu.would_isolate() or not enemy.alien.is_empty() or t.has_meta("xalien_life") or t.has_meta("xalien_protector") or XAlienBattle.frame_blocks_hp(t):
+		return [0, 0.0]  # 谷雨代命临时事件、异化敌人（镜骸记账／蜕壳等）或异化生命关系／阻断都逐段走
+	if XAlienBattle.frame_outgoing(value) != value or ctx.boss_output.loss_value(t, "hp", value) != value:
+		return [0, 0.0]  # 异化／Boss 输出放大带取整，逐段与合批不等
+	if t.state_ids.has(1) and t.hp == 0.0 and not enemy.hidden:
+		var dead_total := value * left
+		if not is_finite(dead_total) or XAlienBattle.frame_outgoing(dead_total) != dead_total or ctx.boss_output.loss_value(t, "hp", dead_total) != dead_total:
+			return [0, 0.0]
+		return [left, dead_total]  # 已挂阵亡、生命 0：之后每一下都夹回 0
+	if not t.is_alive() or t.hp <= 0.0 or t.hp > t.mhp:
+		return [0, 0.0]  # 超上限时首下会夹回 mhp，逐段走
+	var hp0 := t.hp
+	if hp0 <= 9007199254740991.0 and hp0 != floorf(hp0):
+		return [0, 0.0]  # 小数生命逐段走，防浮点尾数舍入差异
+	var hp1 := hp0 - value
+	var step := hp0 - hp1
+	if step == 0.0:
+		return [left, value]  # 极大血量下每步都被浮点吞掉（不扣血、不 refresh），调一次 -value 即等价
+	var hp2 := hp1 - value
+	if hp1 - hp2 != step:
+		return [0, 0.0]  # 处于半 ULP 奇偶交替或跨 2^n 边界，逐段走一步即过边界
+	var k := mini(left, int(ceilf(hp0 / step)) - 1)  # 打不死的最多下数：step×k < 当前生命
+	while k > 0 and step * k >= hp0:
+		k -= 1  # 除法舍入兜底
+	while k >= 2:
+		var dmg := step * k
+		var hp_end := hp0 - dmg
+		var same_ulp := hp0 <= 9007199254740991.0 or (hp_end - (hp_end - value) == step and (hp_end - value) - ((hp_end - value) - value) == step)
+		if is_finite(dmg) and hp_end > 0.0 and hp0 - hp_end == dmg and same_ulp \
+				and XAlienBattle.frame_outgoing(dmg) == dmg and ctx.boss_output.loss_value(t, "hp", dmg) == dmg:
+			return [k, dmg]
+		k /= 2  # 若跨越 2^n 指数边界，折半先合批边界前的段，边界那下逐段过后再合批余段
+	return [0, 0.0]
 
 
 # ---- 魔法领域做活（O-183） ----

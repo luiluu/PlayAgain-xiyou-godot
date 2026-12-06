@@ -39,6 +39,7 @@ func _check(label: String, passed: bool) -> void:
 
 func _open(id: int, stage: int, tianqi := false) -> XMapScene:
 	XLobbyCorruption.STAGE_OVERRIDE = stage
+	XRift.STAGE4 = stage >= 4
 	var state := SaveKit.new_game() if tianqi else XState.new_game(3, 1, [8, 9, 10])
 	state.map_id = id
 	var door: Vector2i = DOORS[id]
@@ -146,6 +147,109 @@ func _screenshots() -> void:
 		await get_tree().process_frame
 
 
+func _stage4_fixture(id: int, piece: String, resource: Resource) -> Resource:
+	resource.take_over_path(XLobbyStage3Adjacent.ART_DIR_S4 + "Map%03d_%s.png" % [id, piece])
+	return resource
+
+
+func _stage4_art_fixture() -> Texture2D:
+	var texture := GradientTexture2D.new()
+	texture.gradient = Gradient.new()
+	texture.width = 816
+	texture.height = 816
+	return texture
+
+
+func _test_stage4_animated_atomicity() -> void:
+	# 四阶原点表本卡只登记 132。用同一个挂载函数模拟第二批的有动画邻图。
+	var map := _open(187, 1)
+	var lower := map.lower
+	var upper := map.upper
+	var originals := lower.sheets.duplicate()
+	var roots := _stage4_fixture(187, "roots", _stage4_art_fixture())
+	var bad_a1 := _stage4_fixture(187, "a1", Resource.new())
+	var ground := _stage4_fixture(187, "ground", _stage4_art_fixture())
+	var origins := {187: Vector2i.ZERO}
+	_check("s4.C missing A1 preserves original lower sheet and upper", not XLobbyStage3Adjacent._attach_art(187, lower, upper,
+		XLobbyStage3Adjacent.ART_DIR_S4, origins, {}) and lower.sheets == originals and upper.visible)
+	var a1 := _stage4_fixture(187, "a1", _stage4_art_fixture())
+	var bad_ground := _stage4_fixture(187, "ground", Resource.new())
+	_check("s4.C missing ground preserves original lower sheet and upper", not XLobbyStage3Adjacent._attach_art(187, lower, upper,
+		XLobbyStage3Adjacent.ART_DIR_S4, origins, {}) and lower.sheets == originals and upper.visible)
+	_stage4_fixture(187, "ground", ground)
+	_check("s4.C complete group replaces A1", XLobbyStage3Adjacent._attach_art(187, lower, upper,
+		XLobbyStage3Adjacent.ART_DIR_S4, origins, {}) and lower.sheets[0] == a1 and upper.visible
+		and lower.has_node("Stage4Adjacent"))
+	check_fixture_refs([roots, bad_a1, bad_ground])
+	map.queue_free()
+	await get_tree().process_frame
+
+
+func check_fixture_refs(resources: Array) -> void:
+	# ResourceLoader 的路径接管只在资源仍有引用时有效。
+	assert(resources.all(func(resource): return is_instance_valid(resource)))
+
+
+func _test_stage4_exchange() -> void:
+	var root := _stage4_fixture(132, "roots", _stage4_art_fixture())
+	var ground := _stage4_fixture(132, "ground", _stage4_art_fixture())
+	var absent := _stage4_fixture(132, "foreground", Resource.new())
+	var fallback := _open(132, 4)
+	var fallback_hum := fallback.lower.get_node("Stage4ExchangeAmbience") as XLobbyStage3Adjacent
+	fallback.player.locate(8, 2)
+	fallback_hum._process(0.0)
+	_check("s4.C missing front falls back as a group", _art(fallback) != null and not fallback.lower.has_node("Stage4Adjacent")
+		and fallback_hum._dust.is_empty() and fallback_hum._door_hum.playing)
+	var original := _snapshot(fallback)
+	fallback.queue_free()
+	await get_tree().process_frame
+
+	var front := _stage4_fixture(132, "foreground", _stage4_art_fixture())
+	var map := _open(132, 4)
+	var ambience := map.lower.get_node("Stage4ExchangeAmbience") as XLobbyStage3Adjacent
+	var layer := map.lower.get_node("Stage4Adjacent")
+	var main_track := map.bgm.stream
+	_check("s4.C all three layers at original map origin", layer.get_node("Ground").position == Vector2.ZERO
+		and layer.get_node("Roots").position == Vector2.ZERO and layer.get_node("Foreground").position == Vector2.ZERO)
+	_check("s4.C passage and events unchanged", _snapshot(map) == original)
+	map.player.locate(8, 2)
+	XLobbyCorruption.STAGE4_AUDIO_ENV = false
+	ambience._process(0.0)
+	_check("s4.P3-2-adjacent-only", ambience._dust.size() == 18 and ambience._door_hum_level() == 0.0)
+	XLobbyCorruption.STAGE4_AUDIO_ENV = true
+	var old_fx := XConfig.flag("codexScreenFx")
+	XConfig._values.codexScreenFx = false
+	ambience._process(0.0)
+	_check("s4.P3-2-fx-off", ambience._dust.is_empty() and ambience._door_hum.playing and map.bgm.stream == main_track
+		and map._bgm_name == "TCLH-47" and map.bgm.pitch_scale == 1.0)
+	map.player.locate(8, 5)
+	ambience._process(0.0)
+	_check("s4.P3-2-hum-limited-to-three-cells", not ambience._door_hum.playing)
+	XConfig._values.codexScreenFx = old_fx
+	map.queue_free()
+	await get_tree().process_frame
+
+	for adjacent_switch in [false, true]:
+		XLobbyCorruption.STAGE4_ADJACENT = adjacent_switch
+		XLobbyStage3Adjacent.STAGE4_ENABLED = not adjacent_switch
+		var old_art := _open(132, 4)
+		old_art.player.locate(8, 2)
+		var effect := old_art.lower.get_node("Stage4ExchangeAmbience") as XLobbyStage3Adjacent
+		effect._process(0.0)
+		_check("s4.P3-2-audio-only_%s" % adjacent_switch, _art(old_art) != null and effect._dust.is_empty() and effect._door_hum.playing)
+		old_art.queue_free()
+		await get_tree().process_frame
+	XLobbyCorruption.STAGE4_ADJACENT = true
+	XLobbyStage3Adjacent.STAGE4_ENABLED = true
+	var tianqi := _open(132, 4, true)
+	_check("s4.Map132-Tianqi-no-stage4", not XLobbyCorruption.stage4_active() and not tianqi.refresh_stage4_lobby(true)
+		and tianqi.upper.visible and _art(tianqi) == null and not tianqi.lower.has_node("Stage4Adjacent")
+		and not tianqi.lower.has_node("Stage4ExchangeAmbience") and tianqi._bgm_name == "TCLH-47")
+	check_fixture_refs([root, ground, absent, front])
+	tianqi.queue_free()
+	await get_tree().process_frame
+
+
 func _run() -> void:
 	TestEnv.isolate(SCENE)
 	if _out != "" and DisplayServer.get_name() != "headless":
@@ -153,6 +257,8 @@ func _run() -> void:
 	else:
 		for id in DOORS:
 			await _active_map(id)
+		await _test_stage4_exchange()
+		await _test_stage4_animated_atomicity()
 		var map := _open(187, 4)
 		_check("stage four stays active", _art(map) != null)
 		await map.load_map(204, 1, 1, 2)
