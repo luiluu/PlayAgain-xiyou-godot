@@ -1,6 +1,7 @@
 {
-  "belt_single_all_exact": true,
-  "elapsed_sec": 1273.3,
+  "belt_single_all_ok": true,
+  "ctrl_params_all_equal": true,
+  "elapsed_sec": 1109.1,
   "floor": 32,
   "kill_mp_pct": 10,
   "lines": [
@@ -9,27 +10,6 @@
     "death"
   ],
   "overall": {
-    "bare_slot": {
-      "excluded": [],
-      "kill_mp_actual_median": 0.0,
-      "kill_mp_actual_sum": 0.0,
-      "kill_mp_raw_median": 0.0,
-      "kill_mp_raw_sum": 0.0,
-      "kill_mp_triggers_sum": 0,
-      "n_excluded": 0,
-      "n_total": 6,
-      "n_valid": 6,
-      "turns_median": 12.0,
-      "turns_per_seed": [
-        48,
-        50,
-        16,
-        7,
-        8,
-        5
-      ],
-      "wins": 2
-    },
     "belt_135": {
       "excluded": [],
       "kill_mp_actual_median": 0.0,
@@ -40,13 +20,13 @@
       "n_excluded": 0,
       "n_total": 6,
       "n_valid": 6,
-      "turns_median": 14.5,
+      "turns_median": 10.0,
       "turns_per_seed": [
-        44,
         50,
-        16,
-        8,
-        13,
+        50,
+        14,
+        5,
+        6,
         5
       ],
       "wins": 2
@@ -58,6 +38,27 @@
       "kill_mp_raw_median": 0.0,
       "kill_mp_raw_sum": 10966.0,
       "kill_mp_triggers_sum": 2,
+      "n_excluded": 0,
+      "n_total": 6,
+      "n_valid": 6,
+      "turns_median": 10.5,
+      "turns_per_seed": [
+        35,
+        50,
+        14,
+        5,
+        7,
+        5
+      ],
+      "wins": 2
+    },
+    "yinmo_ctrl": {
+      "excluded": [],
+      "kill_mp_actual_median": 0.0,
+      "kill_mp_actual_sum": 0.0,
+      "kill_mp_raw_median": 0.0,
+      "kill_mp_raw_sum": 0.0,
+      "kill_mp_triggers_sum": 0,
       "n_excluded": 0,
       "n_total": 6,
       "n_valid": 6,
@@ -101,56 +102,51 @@
               1520,
               1520
             ],
+            "belt_no_debuff": true,
             "belt_param_state": [
               0.0,
               0.0,
-              -276.0,
-              -1078.0,
-              -281.0,
-              -1097.0,
-              -611.0,
-              -1687.0
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
             ],
             "belt_param_state_1000": [
               0.0,
               0.0,
-              -170.0,
-              -580.0,
-              -170.0,
-              -590.0,
-              -380.0,
-              -1110.0
-            ],
-            "belt_param_state_expected": [
               0.0,
               0.0,
-              -276.0,
-              -1078.0,
-              -281.0,
-              -1097.0,
-              -611.0,
-              -1687.0
+              0.0,
+              0.0,
+              0.0,
+              0.0
             ],
             "belt_params": [
               63738,
               40228,
-              1349,
-              783,
-              1376,
-              764,
-              998,
-              0
+              1625,
+              1861,
+              1657,
+              1861,
+              1609,
+              1520
             ],
-            "exact_match": true
+            "d316_ok": true,
+            "drop_gain": 5.0,
+            "drop_src_gain": 1,
+            "money_gain": 5.0
           },
           "fights": {
-            "bare_slot": {
+            "belt_135": {
               "aborted": false,
-              "arm": "bare_slot",
-              "deaths": 4,
+              "arm": "belt_135",
+              "deaths": 2,
               "kill_mp_actual": 0.0,
               "kill_mp_raw": 0.0,
               "kill_mp_triggers": 0,
+              "lead_no_debuff": true,
               "lead_param_state": [
                 0.0,
                 0.0,
@@ -161,59 +157,22 @@
                 0.0,
                 0.0
               ],
-              "lead_param_state_exact": true,
-              "lead_params": [
-                355937,
-                63617,
-                8857,
-                7624,
-                4623,
-                8463,
-                4039,
-                3229
-              ],
-              "line": "war",
-              "lost": true,
-              "seed": 1,
-              "timeout": false,
-              "tpl": "A",
-              "turns": 48,
-              "won": false
-            },
-            "belt_135": {
-              "aborted": false,
-              "arm": "belt_135",
-              "deaths": 4,
-              "kill_mp_actual": 0.0,
-              "kill_mp_raw": 0.0,
-              "kill_mp_triggers": 0,
-              "lead_param_state": [
-                0.0,
-                0.0,
-                -1520.0,
-                -4686.0,
-                -802.0,
-                -5292.0,
-                -1496.0,
-                -3583.0
-              ],
-              "lead_param_state_exact": true,
               "lead_params": [
                 380485,
                 66091,
-                7429,
-                3396,
-                3918,
-                3679,
-                2567,
-                0
+                8949,
+                8082,
+                4720,
+                8971,
+                4138,
+                3229
               ],
               "line": "war",
-              "lost": true,
+              "lost": false,
               "seed": 1,
-              "timeout": false,
+              "timeout": true,
               "tpl": "A",
-              "turns": 44,
+              "turns": 50,
               "won": false
             },
             "yinmo_24": {
@@ -223,6 +182,7 @@
               "kill_mp_actual": 0.0,
               "kill_mp_raw": 0.0,
               "kill_mp_triggers": 0,
+              "lead_no_debuff": true,
               "lead_param_state": [
                 0.0,
                 0.0,
@@ -233,7 +193,42 @@
                 0.0,
                 0.0
               ],
-              "lead_param_state_exact": true,
+              "lead_params": [
+                358687,
+                64033,
+                8857,
+                7752,
+                4759,
+                8605,
+                4056,
+                3229
+              ],
+              "line": "war",
+              "lost": true,
+              "seed": 1,
+              "timeout": false,
+              "tpl": "A",
+              "turns": 35,
+              "won": false
+            },
+            "yinmo_ctrl": {
+              "aborted": false,
+              "arm": "yinmo_ctrl",
+              "deaths": 4,
+              "kill_mp_actual": 0.0,
+              "kill_mp_raw": 0.0,
+              "kill_mp_triggers": 0,
+              "lead_no_debuff": true,
+              "lead_param_state": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
               "lead_params": [
                 358687,
                 64033,
@@ -280,56 +275,51 @@
               1520,
               1520
             ],
+            "belt_no_debuff": true,
             "belt_param_state": [
               0.0,
               0.0,
-              -273.0,
-              -1078.0,
-              -273.0,
-              -1097.0,
-              -611.0,
-              -1687.0
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
             ],
             "belt_param_state_1000": [
               0.0,
               0.0,
-              -170.0,
-              -580.0,
-              -170.0,
-              -590.0,
-              -380.0,
-              -1110.0
-            ],
-            "belt_param_state_expected": [
               0.0,
               0.0,
-              -273.0,
-              -1078.0,
-              -273.0,
-              -1097.0,
-              -611.0,
-              -1687.0
+              0.0,
+              0.0,
+              0.0,
+              0.0
             ],
             "belt_params": [
               63738,
               40228,
-              1336,
-              783,
-              1336,
-              764,
-              998,
-              0
+              1609,
+              1861,
+              1609,
+              1861,
+              1609,
+              1520
             ],
-            "exact_match": true
+            "d316_ok": true,
+            "drop_gain": 5.0,
+            "drop_src_gain": 1,
+            "money_gain": 5.0
           },
           "fights": {
-            "bare_slot": {
+            "belt_135": {
               "aborted": false,
-              "arm": "bare_slot",
+              "arm": "belt_135",
               "deaths": 0,
               "kill_mp_actual": 0.0,
               "kill_mp_raw": 0.0,
               "kill_mp_triggers": 0,
+              "lead_no_debuff": true,
               "lead_param_state": [
                 0.0,
                 0.0,
@@ -340,52 +330,15 @@
                 0.0,
                 0.0
               ],
-              "lead_param_state_exact": true,
-              "lead_params": [
-                381136,
-                60179,
-                8599,
-                8005,
-                4326,
-                8005,
-                4344,
-                3170
-              ],
-              "line": "famine",
-              "lost": false,
-              "seed": 2,
-              "timeout": true,
-              "tpl": "A",
-              "turns": 50,
-              "won": false
-            },
-            "belt_135": {
-              "aborted": false,
-              "arm": "belt_135",
-              "deaths": 0,
-              "kill_mp_actual": 0.0,
-              "kill_mp_raw": 0.0,
-              "kill_mp_triggers": 0,
-              "lead_param_state": [
-                0.0,
-                0.0,
-                -1476.0,
-                -4921.0,
-                -750.0,
-                -5006.0,
-                -1609.0,
-                -3517.0
-              ],
-              "lead_param_state_exact": true,
               "lead_params": [
                 407421,
                 62518,
-                7212,
-                3565,
-                3667,
-                3480,
-                2762,
-                0
+                8688,
+                8486,
+                4417,
+                8486,
+                4451,
+                3170
               ],
               "line": "famine",
               "lost": false,
@@ -402,6 +355,7 @@
               "kill_mp_actual": 0.0,
               "kill_mp_raw": 0.0,
               "kill_mp_triggers": 0,
+              "lead_no_debuff": true,
               "lead_param_state": [
                 0.0,
                 0.0,
@@ -412,7 +366,42 @@
                 0.0,
                 0.0
               ],
-              "lead_param_state_exact": true,
+              "lead_params": [
+                384081,
+                60571,
+                8599,
+                8140,
+                4453,
+                8140,
+                4362,
+                3170
+              ],
+              "line": "famine",
+              "lost": false,
+              "seed": 2,
+              "timeout": true,
+              "tpl": "A",
+              "turns": 50,
+              "won": false
+            },
+            "yinmo_ctrl": {
+              "aborted": false,
+              "arm": "yinmo_ctrl",
+              "deaths": 0,
+              "kill_mp_actual": 0.0,
+              "kill_mp_raw": 0.0,
+              "kill_mp_triggers": 0,
+              "lead_no_debuff": true,
+              "lead_param_state": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
               "lead_params": [
                 384081,
                 60571,
@@ -459,56 +448,51 @@
               1520,
               1520
             ],
+            "belt_no_debuff": true,
             "belt_param_state": [
               0.0,
               0.0,
-              -273.0,
-              -1078.0,
-              -273.0,
-              -1097.0,
-              -611.0,
-              -1687.0
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
             ],
             "belt_param_state_1000": [
               0.0,
               0.0,
-              -170.0,
-              -580.0,
-              -170.0,
-              -590.0,
-              -380.0,
-              -1110.0
-            ],
-            "belt_param_state_expected": [
               0.0,
               0.0,
-              -273.0,
-              -1078.0,
-              -273.0,
-              -1097.0,
-              -611.0,
-              -1687.0
+              0.0,
+              0.0,
+              0.0,
+              0.0
             ],
             "belt_params": [
               63738,
               40228,
-              1336,
-              783,
-              1336,
-              764,
-              998,
-              0
+              1609,
+              1861,
+              1609,
+              1861,
+              1609,
+              1520
             ],
-            "exact_match": true
+            "d316_ok": true,
+            "drop_gain": 5.0,
+            "drop_src_gain": 1,
+            "money_gain": 5.0
           },
           "fights": {
-            "bare_slot": {
+            "belt_135": {
               "aborted": false,
-              "arm": "bare_slot",
+              "arm": "belt_135",
               "deaths": 4,
               "kill_mp_actual": 0.0,
               "kill_mp_raw": 0.0,
               "kill_mp_triggers": 0,
+              "lead_no_debuff": true,
               "lead_param_state": [
                 0.0,
                 0.0,
@@ -519,15 +503,14 @@
                 0.0,
                 0.0
               ],
-              "lead_param_state_exact": true,
               "lead_params": [
-                330738,
-                69349,
-                9115,
-                7624,
-                4326,
-                8844,
-                3810,
+                353548,
+                72045,
+                9209,
+                8082,
+                4417,
+                9375,
+                3904,
                 3610
               ],
               "line": "death",
@@ -535,43 +518,7 @@
               "seed": 3,
               "timeout": false,
               "tpl": "A",
-              "turns": 16,
-              "won": false
-            },
-            "belt_135": {
-              "aborted": false,
-              "arm": "belt_135",
-              "deaths": 4,
-              "kill_mp_actual": 0.0,
-              "kill_mp_raw": 0.0,
-              "kill_mp_triggers": 0,
-              "lead_param_state": [
-                0.0,
-                0.0,
-                -1565.0,
-                -4686.0,
-                -750.0,
-                -5530.0,
-                -1412.0,
-                -4006.0
-              ],
-              "lead_param_state_exact": true,
-              "lead_params": [
-                353548,
-                72045,
-                7644,
-                3396,
-                3667,
-                3845,
-                2421,
-                0
-              ],
-              "line": "death",
-              "lost": true,
-              "seed": 3,
-              "timeout": false,
-              "tpl": "A",
-              "turns": 16,
+              "turns": 14,
               "won": false
             },
             "yinmo_24": {
@@ -581,6 +528,7 @@
               "kill_mp_actual": 0.0,
               "kill_mp_raw": 0.0,
               "kill_mp_triggers": 0,
+              "lead_no_debuff": true,
               "lead_param_state": [
                 0.0,
                 0.0,
@@ -591,7 +539,42 @@
                 0.0,
                 0.0
               ],
-              "lead_param_state_exact": true,
+              "lead_params": [
+                333293,
+                69801,
+                9115,
+                7752,
+                4453,
+                8993,
+                3826,
+                3610
+              ],
+              "line": "death",
+              "lost": true,
+              "seed": 3,
+              "timeout": false,
+              "tpl": "A",
+              "turns": 14,
+              "won": false
+            },
+            "yinmo_ctrl": {
+              "aborted": false,
+              "arm": "yinmo_ctrl",
+              "deaths": 4,
+              "kill_mp_actual": 0.0,
+              "kill_mp_raw": 0.0,
+              "kill_mp_triggers": 0,
+              "lead_no_debuff": true,
+              "lead_param_state": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
               "lead_params": [
                 333293,
                 69801,
@@ -618,24 +601,6 @@
         }
       ],
       "summary": {
-        "bare_slot": {
-          "excluded": [],
-          "kill_mp_actual_median": 0.0,
-          "kill_mp_actual_sum": 0.0,
-          "kill_mp_raw_median": 0.0,
-          "kill_mp_raw_sum": 0.0,
-          "kill_mp_triggers_sum": 0,
-          "n_excluded": 0,
-          "n_total": 3,
-          "n_valid": 3,
-          "turns_median": 48.0,
-          "turns_per_seed": [
-            48,
-            50,
-            16
-          ],
-          "wins": 0
-        },
         "belt_135": {
           "excluded": [],
           "kill_mp_actual_median": 0.0,
@@ -646,15 +611,33 @@
           "n_excluded": 0,
           "n_total": 3,
           "n_valid": 3,
-          "turns_median": 44.0,
+          "turns_median": 50.0,
           "turns_per_seed": [
-            44,
             50,
-            16
+            50,
+            14
           ],
           "wins": 0
         },
         "yinmo_24": {
+          "excluded": [],
+          "kill_mp_actual_median": 0.0,
+          "kill_mp_actual_sum": 0.0,
+          "kill_mp_raw_median": 0.0,
+          "kill_mp_raw_sum": 0.0,
+          "kill_mp_triggers_sum": 0,
+          "n_excluded": 0,
+          "n_total": 3,
+          "n_valid": 3,
+          "turns_median": 35.0,
+          "turns_per_seed": [
+            35,
+            50,
+            14
+          ],
+          "wins": 0
+        },
+        "yinmo_ctrl": {
           "excluded": [],
           "kill_mp_actual_median": 0.0,
           "kill_mp_actual_sum": 0.0,
@@ -701,56 +684,51 @@
               1756,
               1596
             ],
+            "belt_no_debuff": true,
             "belt_param_state": [
               0.0,
               0.0,
-              -286.0,
-              -1033.0,
-              -273.0,
-              -1024.0,
-              -701.0,
-              -1770.0
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
             ],
             "belt_param_state_1000": [
               0.0,
               0.0,
-              -170.0,
-              -580.0,
-              -170.0,
-              -590.0,
-              -380.0,
-              -1110.0
-            ],
-            "belt_param_state_expected": [
               0.0,
               0.0,
-              -286.0,
-              -1033.0,
-              -273.0,
-              -1024.0,
-              -701.0,
-              -1770.0
+              0.0,
+              0.0,
+              0.0,
+              0.0
             ],
             "belt_params": [
               85238,
               42239,
-              1403,
-              750,
-              1336,
-              713,
-              1148,
-              0
+              1689,
+              1783,
+              1609,
+              1737,
+              1849,
+              1596
             ],
-            "exact_match": true
+            "d316_ok": true,
+            "drop_gain": 5.0,
+            "drop_src_gain": 1,
+            "money_gain": 5.0
           },
           "fights": {
-            "bare_slot": {
+            "belt_135": {
               "aborted": false,
-              "arm": "bare_slot",
+              "arm": "belt_135",
               "deaths": 0,
               "kill_mp_actual": 0.0,
               "kill_mp_raw": 0.0,
               "kill_mp_triggers": 0,
+              "lead_no_debuff": true,
               "lead_param_state": [
                 0.0,
                 0.0,
@@ -761,15 +739,14 @@
                 0.0,
                 0.0
               ],
-              "lead_param_state_exact": true,
               "lead_params": [
-                270881,
-                43092,
-                6166,
-                4868,
-                1596,
-                5122,
-                2854,
+                297431,
+                45619,
+                6259,
+                5306,
+                1689,
+                5584,
+                2982,
                 2874
               ],
               "line": "war",
@@ -777,43 +754,7 @@
               "seed": 1,
               "timeout": false,
               "tpl": "C",
-              "turns": 7,
-              "won": true
-            },
-            "belt_135": {
-              "aborted": false,
-              "arm": "belt_135",
-              "deaths": 0,
-              "kill_mp_actual": 0.0,
-              "kill_mp_raw": 0.0,
-              "kill_mp_triggers": 0,
-              "lead_param_state": [
-                0.0,
-                0.0,
-                -1063.0,
-                -3077.0,
-                -286.0,
-                -3293.0,
-                -870.0,
-                -3188.0
-              ],
-              "lead_param_state_exact": true,
-              "lead_params": [
-                297431,
-                45619,
-                5196,
-                2229,
-                1403,
-                2291,
-                1851,
-                0
-              ],
-              "line": "war",
-              "lost": false,
-              "seed": 1,
-              "timeout": false,
-              "tpl": "C",
-              "turns": 8,
+              "turns": 5,
               "won": true
             },
             "yinmo_24": {
@@ -823,6 +764,7 @@
               "kill_mp_actual": 6846.0,
               "kill_mp_raw": 6846.0,
               "kill_mp_triggers": 1,
+              "lead_no_debuff": true,
               "lead_param_state": [
                 0.0,
                 0.0,
@@ -833,7 +775,42 @@
                 0.0,
                 0.0
               ],
-              "lead_param_state_exact": true,
+              "lead_params": [
+                273855,
+                43516,
+                6166,
+                4991,
+                1727,
+                5252,
+                2876,
+                2874
+              ],
+              "line": "war",
+              "lost": false,
+              "seed": 1,
+              "timeout": false,
+              "tpl": "C",
+              "turns": 5,
+              "won": true
+            },
+            "yinmo_ctrl": {
+              "aborted": false,
+              "arm": "yinmo_ctrl",
+              "deaths": 0,
+              "kill_mp_actual": 0.0,
+              "kill_mp_raw": 0.0,
+              "kill_mp_triggers": 0,
+              "lead_no_debuff": true,
+              "lead_param_state": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
               "lead_params": [
                 273855,
                 43516,
@@ -880,56 +857,51 @@
               1756,
               1596
             ],
+            "belt_no_debuff": true,
             "belt_param_state": [
               0.0,
               0.0,
-              -286.0,
-              -1033.0,
-              -273.0,
-              -1024.0,
-              -701.0,
-              -1770.0
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
             ],
             "belt_param_state_1000": [
               0.0,
               0.0,
-              -170.0,
-              -580.0,
-              -170.0,
-              -590.0,
-              -380.0,
-              -1110.0
-            ],
-            "belt_param_state_expected": [
               0.0,
               0.0,
-              -286.0,
-              -1033.0,
-              -273.0,
-              -1024.0,
-              -701.0,
-              -1770.0
+              0.0,
+              0.0,
+              0.0,
+              0.0
             ],
             "belt_params": [
               85238,
               42239,
-              1403,
-              750,
-              1336,
-              713,
-              1148,
-              0
+              1689,
+              1783,
+              1609,
+              1737,
+              1849,
+              1596
             ],
-            "exact_match": true
+            "d316_ok": true,
+            "drop_gain": 5.0,
+            "drop_src_gain": 1,
+            "money_gain": 5.0
           },
           "fights": {
-            "bare_slot": {
+            "belt_135": {
               "aborted": false,
-              "arm": "bare_slot",
+              "arm": "belt_135",
               "deaths": 0,
               "kill_mp_actual": 0.0,
               "kill_mp_raw": 0.0,
               "kill_mp_triggers": 0,
+              "lead_no_debuff": true,
               "lead_param_state": [
                 0.0,
                 0.0,
@@ -940,15 +912,14 @@
                 0.0,
                 0.0
               ],
-              "lead_param_state_exact": true,
               "lead_params": [
-                270881,
-                43092,
-                6166,
-                4868,
-                1520,
-                4743,
-                2692,
+                297431,
+                45619,
+                6259,
+                5306,
+                1609,
+                5170,
+                2813,
                 2661
               ],
               "line": "famine",
@@ -956,43 +927,7 @@
               "seed": 2,
               "timeout": false,
               "tpl": "C",
-              "turns": 8,
-              "won": true
-            },
-            "belt_135": {
-              "aborted": false,
-              "arm": "belt_135",
-              "deaths": 0,
-              "kill_mp_actual": 0.0,
-              "kill_mp_raw": 0.0,
-              "kill_mp_triggers": 0,
-              "lead_param_state": [
-                0.0,
-                0.0,
-                -1063.0,
-                -3077.0,
-                -273.0,
-                -3050.0,
-                -822.0,
-                -2953.0
-              ],
-              "lead_param_state_exact": true,
-              "lead_params": [
-                297431,
-                45619,
-                5196,
-                2229,
-                1336,
-                2120,
-                1745,
-                0
-              ],
-              "line": "famine",
-              "lost": false,
-              "seed": 2,
-              "timeout": false,
-              "tpl": "C",
-              "turns": 13,
+              "turns": 6,
               "won": true
             },
             "yinmo_24": {
@@ -1002,6 +937,7 @@
               "kill_mp_actual": 4120.0,
               "kill_mp_raw": 4120.0,
               "kill_mp_triggers": 1,
+              "lead_no_debuff": true,
               "lead_param_state": [
                 0.0,
                 0.0,
@@ -1012,7 +948,42 @@
                 0.0,
                 0.0
               ],
-              "lead_param_state_exact": true,
+              "lead_params": [
+                273855,
+                43516,
+                6166,
+                4991,
+                1645,
+                4863,
+                2712,
+                2661
+              ],
+              "line": "famine",
+              "lost": false,
+              "seed": 2,
+              "timeout": false,
+              "tpl": "C",
+              "turns": 7,
+              "won": true
+            },
+            "yinmo_ctrl": {
+              "aborted": false,
+              "arm": "yinmo_ctrl",
+              "deaths": 0,
+              "kill_mp_actual": 0.0,
+              "kill_mp_raw": 0.0,
+              "kill_mp_triggers": 0,
+              "lead_no_debuff": true,
+              "lead_param_state": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
               "lead_params": [
                 273855,
                 43516,
@@ -1059,56 +1030,51 @@
               1756,
               1596
             ],
+            "belt_no_debuff": true,
             "belt_param_state": [
               0.0,
               0.0,
-              -286.0,
-              -1033.0,
-              -273.0,
-              -1024.0,
-              -701.0,
-              -1770.0
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
             ],
             "belt_param_state_1000": [
               0.0,
               0.0,
-              -170.0,
-              -580.0,
-              -170.0,
-              -590.0,
-              -380.0,
-              -1110.0
-            ],
-            "belt_param_state_expected": [
               0.0,
               0.0,
-              -286.0,
-              -1033.0,
-              -273.0,
-              -1024.0,
-              -701.0,
-              -1770.0
+              0.0,
+              0.0,
+              0.0,
+              0.0
             ],
             "belt_params": [
               85238,
               42239,
-              1403,
-              750,
-              1336,
-              713,
-              1148,
-              0
+              1689,
+              1783,
+              1609,
+              1737,
+              1849,
+              1596
             ],
-            "exact_match": true
+            "d316_ok": true,
+            "drop_gain": 5.0,
+            "drop_src_gain": 1,
+            "money_gain": 5.0
           },
           "fights": {
-            "bare_slot": {
+            "belt_135": {
               "aborted": false,
-              "arm": "bare_slot",
+              "arm": "belt_135",
               "deaths": 4,
               "kill_mp_actual": 0.0,
               "kill_mp_raw": 0.0,
               "kill_mp_triggers": 0,
+              "lead_no_debuff": true,
               "lead_param_state": [
                 0.0,
                 0.0,
@@ -1119,52 +1085,15 @@
                 0.0,
                 0.0
               ],
-              "lead_param_state_exact": true,
-              "lead_params": [
-                270881,
-                39900,
-                6459,
-                4868,
-                1596,
-                5597,
-                2854,
-                2927
-              ],
-              "line": "death",
-              "lost": true,
-              "seed": 3,
-              "timeout": false,
-              "tpl": "C",
-              "turns": 5,
-              "won": false
-            },
-            "belt_135": {
-              "aborted": false,
-              "arm": "belt_135",
-              "deaths": 4,
-              "kill_mp_actual": 0.0,
-              "kill_mp_raw": 0.0,
-              "kill_mp_triggers": 0,
-              "lead_param_state": [
-                0.0,
-                0.0,
-                -1114.0,
-                -3077.0,
-                -286.0,
-                -3599.0,
-                -870.0,
-                -3248.0
-              ],
-              "lead_param_state_exact": true,
               "lead_params": [
                 297431,
                 42239,
-                5443,
-                2229,
-                1403,
-                2502,
-                1851,
-                0
+                6557,
+                5306,
+                1689,
+                6101,
+                2982,
+                2927
               ],
               "line": "death",
               "lost": true,
@@ -1181,6 +1110,7 @@
               "kill_mp_actual": 0.0,
               "kill_mp_raw": 0.0,
               "kill_mp_triggers": 0,
+              "lead_no_debuff": true,
               "lead_param_state": [
                 0.0,
                 0.0,
@@ -1191,7 +1121,42 @@
                 0.0,
                 0.0
               ],
-              "lead_param_state_exact": true,
+              "lead_params": [
+                273855,
+                40293,
+                6459,
+                4991,
+                1727,
+                5738,
+                2876,
+                2927
+              ],
+              "line": "death",
+              "lost": true,
+              "seed": 3,
+              "timeout": false,
+              "tpl": "C",
+              "turns": 5,
+              "won": false
+            },
+            "yinmo_ctrl": {
+              "aborted": false,
+              "arm": "yinmo_ctrl",
+              "deaths": 4,
+              "kill_mp_actual": 0.0,
+              "kill_mp_raw": 0.0,
+              "kill_mp_triggers": 0,
+              "lead_no_debuff": true,
+              "lead_param_state": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
               "lead_params": [
                 273855,
                 40293,
@@ -1218,24 +1183,6 @@
         }
       ],
       "summary": {
-        "bare_slot": {
-          "excluded": [],
-          "kill_mp_actual_median": 0.0,
-          "kill_mp_actual_sum": 0.0,
-          "kill_mp_raw_median": 0.0,
-          "kill_mp_raw_sum": 0.0,
-          "kill_mp_triggers_sum": 0,
-          "n_excluded": 0,
-          "n_total": 3,
-          "n_valid": 3,
-          "turns_median": 7.0,
-          "turns_per_seed": [
-            7,
-            8,
-            5
-          ],
-          "wins": 2
-        },
         "belt_135": {
           "excluded": [],
           "kill_mp_actual_median": 0.0,
@@ -1246,10 +1193,10 @@
           "n_excluded": 0,
           "n_total": 3,
           "n_valid": 3,
-          "turns_median": 8.0,
+          "turns_median": 5.0,
           "turns_per_seed": [
-            8,
-            13,
+            5,
+            6,
             5
           ],
           "wins": 2
@@ -1271,6 +1218,24 @@
             5
           ],
           "wins": 2
+        },
+        "yinmo_ctrl": {
+          "excluded": [],
+          "kill_mp_actual_median": 0.0,
+          "kill_mp_actual_sum": 0.0,
+          "kill_mp_raw_median": 0.0,
+          "kill_mp_raw_sum": 0.0,
+          "kill_mp_triggers_sum": 0,
+          "n_excluded": 0,
+          "n_total": 3,
+          "n_valid": 3,
+          "turns_median": 5.0,
+          "turns_per_seed": [
+            5,
+            7,
+            5
+          ],
+          "wins": 2
         }
       }
     }
@@ -1280,7 +1245,7 @@
     2,
     3
   ],
-  "source": "D310",
+  "source": "D310+D316+R2",
   "task": "T721",
   "templates": [
     "A",

@@ -836,21 +836,165 @@ func _run() -> void:
 		and ally_kill_mp == 0.0 and corpse_mp == 0.0 and off24_mp == 0.0 and int(stats24.triggers) == 5
 	_check("t721_yinmo24_kill_mp_recovery", yinmo_ok, [want_gain24, direct_mp, cap_mp, aoe_mp, imm_mid_mp, imm_end_mp, saved_mp, fu_before, fu_after, fu_twice, ally_kill_mp, corpse_mp, off24_mp, stats24])
 
-	# 4m. T721（D310／D315）：#24 饮魔固有特效说明在正式详情（detail_rows／content）与旧详情（XGearInfo.details）均为实际效果，无占位与内部字眼；
+	# 4l2. T721 R2（P1-1／P1-2）：正式动作入口边界回归：
+	# (1) 芙空红光路正式 act() 俯冲：主目标＋两只副目标被主段与派生溅射同杀，整次行动只回 1 次（防派生 execute 重置回魔上限）；
+	#     第二次独立行动主目标存活、两只副目标被派生溅射同杀，同样只再回 1 次（验证两次独立行动各自触发＋两段派生去重）；
+	# (2) 双段序列 IMMORTAL 延迟阵亡：正式 act() 与事件强制行动 _forced_run() 均在收尾确认阵亡后回 1 次；
+	# (3) 正式 act() 与 _forced_run() 打中带自动复活（状态 1164 疯癫韧性1）的敌人，敌人复活存活时回魔为 0。
+	var prev_unlock: Dictionary = XTianqiPlaceholders.unlock_override.duplicate()
+	XTianqiPlaceholders.unlock_override = {181: true}
+	var s_fk := XTianqi.start_new_game(3, "lianyu", [_ids()[0], _ids()[1], _ids()[2]])
+	XTianqi.take_pending()
+	XState.current = s_fk
+	s_fk.party.clear()
+	s_fk.battle_slots.clear()
+	XTianqi._joining = true
+	s_fk.add_actor(181)
+	XTianqi._joining = false
+	var fk_a: XActor = s_fk.actor(181)
+	fk_a.change_level(50)
+	XTianqiFukong.set_fukong_route(fk_a, "red")
+	_equip_records(fk_a, [_db_gear("armor", 632)])
+	var lg_fk := XBattleLogic.new()
+	lg_fk.elite_roll = 100.0
+	lg_fk.setup(2, s_fk)
+	var fk_e0: XEnemy = lg_fk.enemies[0]
+	var fk_e1 := XEnemy.new().setup(int(fk_e0.enemy_id), 1)
+	var fk_e2 := XEnemy.new().setup(int(fk_e0.enemy_id), 2)
+	lg_fk.enemies = [fk_e0, fk_e1, fk_e2]
+	fk_a.recover_all()
+	var want_fk := floorf(fk_a.mmp * float(XTianqiSuitFixed.KILL_MP_PCT) / 100.0)
+	var dive_sk := XDB.rec("Skills", XTianqiFukongRed.DIVE)
+	# 行动 1：3 敌全 1 血，俯冲主段＋两段派生全杀，只回 1 次
+	for fe in [fk_e0, fk_e1, fk_e2]:
+		fe.recover_all()
+		fe.hp = 1.0
+	XTianqiSuitFixed.start(lg_fk)
+	lg_fk.turn = 1
+	lg_fk._acted = {}
+	fk_a.cooldowns.clear()
+	XTianqiFukongRed.enter_airborne(lg_fk, fk_a)
+	fk_a.mp = fk_a.mmp * 0.5
+	var logs1 := lg_fk.act(fk_a, dive_sk, fk_e0)
+	var fk_all_dead := fk_e0.is_dead() and fk_e1.is_dead() and fk_e2.is_dead()
+	var fk_st1 := XTianqiSuitFixed.battle_stats(lg_fk)
+	# 行动 2：主目标高血存活，两只副目标 1 血均被派生溅射击杀，第二次独立行动只再回 1 次
+	for fe in [fk_e0, fk_e1, fk_e2]:
+		fe.recover_all()
+	fk_e0.add_param(0, 9999999.0)
+	fk_e0.param_refresh()
+	fk_e0.hp = fk_e0.mhp
+	fk_e1.hp = 1.0
+	fk_e2.hp = 1.0
+	lg_fk.turn = 2
+	lg_fk._acted = {}
+	fk_a.cooldowns.clear()
+	XTianqiFukongRed.enter_airborne(lg_fk, fk_a)
+	fk_a.mp = fk_a.mmp * 0.5
+	var logs2 := lg_fk.act(fk_a, dive_sk, fk_e0)
+	var fk_sub_only := fk_e0.is_alive() and fk_e1.is_dead() and fk_e2.is_dead()
+	var fk_st2 := XTianqiSuitFixed.battle_stats(lg_fk)
+	lg_fk.end_battle()
+	XTianqiPlaceholders.unlock_override = prev_unlock
+	var dive_ok := want_fk > 0.0 and fk_all_dead and int(fk_st1.triggers) == 1 and is_equal_approx(float(fk_st1.mp_raw), want_fk) \
+		and is_equal_approx(float(fk_st1.mp_actual), want_fk) \
+		and fk_sub_only and int(fk_st2.triggers) == 2 and is_equal_approx(float(fk_st2.mp_raw), want_fk * 2.0) \
+		and is_equal_approx(float(fk_st2.mp_actual), want_fk * 2.0)
+	_check("t721_yinmo24_formal_dive_and_independent_actions", dive_ok, [
+		want_fk, fk_all_dead, fk_st1, fk_sub_only, fk_st2,
+		lg_fk.actors.size(), dive_sk.get("id", 0), fk_e0.hp, fk_e1.hp, fk_e2.hp, logs1.size(), logs2.size(),
+	])
+
+	# 双段序列 IMMORTAL 延迟阵亡（act vs _forced_run）＋自动复活（状态 1164 疯癫韧性1）不回魔
+	XState.current = s24
+	var seq_lethal := {
+		"id": 99996, "scope": 1, "hitType": 0,
+		"damage": {"type": 1, "elementId": 1, "critical": false, "variance": 0, "formula": "99999999", "formulaProgram": mk_prog.call(99999999.0)},
+		"effects": [], "stypeId": 1, "mpCost": 0, "tpCost": 0, "note": "",
+		"yepSeq": {
+			"setup": [["IMMORTAL", ["TARGETS", "TRUE"]]],
+			"whole": [],
+			"target": [["ACTION EFFECT"], ["ACTION EFFECT"]],
+			"follow": [],
+			"finish": [["IMMORTAL", ["TARGETS", "FALSE"]]],
+		},
+	}
+	lg24.enemies = [e24_a]
+	XTianqiSuitFixed.start(lg24)
+	e24_a.recover_all()
+	e24_a.hp = 10.0
+	u24.recover_all()
+	u24.mp = 0.0
+	lg24.act(u24, seq_lethal, e24_a)
+	var act_seq_dead := e24_a.is_dead()
+	var act_seq_mp := u24.mp
+	var act_seq_tr := int(XTianqiSuitFixed.battle_stats(lg24).triggers)
+	e24_a.recover_all()
+	e24_a.hp = 10.0
+	u24.mp = 0.0
+	lg24._forced_run(u24, seq_lethal, e24_a, null)
+	var force_seq_dead := e24_a.is_dead()
+	var force_seq_mp := u24.mp
+	var force_seq_tr := int(XTianqiSuitFixed.battle_stats(lg24).triggers)
+	# 自动复活（状态 1164 疯癫韧性1，<Permanent> 必触发 deselect 复活）：正式 act() 与 _forced_run() 打至 0 血当场复活，饮魔均不回魔
+	e24_a.recover_all()
+	e24_a.add_state(1164)
+	e24_a.hp = 10.0
+	u24.mp = 0.0
+	lg24.act(u24, lethal_sk, e24_a)
+	var rev_act_alive := e24_a.is_alive() and not e24_a.state_ids.has(1164)
+	var rev_act_mp := u24.mp
+	var rev_act_tr := int(XTianqiSuitFixed.battle_stats(lg24).triggers)
+	e24_a.recover_all()
+	e24_a.add_state(1164)
+	e24_a.hp = 10.0
+	u24.mp = 0.0
+	lg24._forced_run(u24, lethal_sk, e24_a, null)
+	var rev_force_alive := e24_a.is_alive() and not e24_a.state_ids.has(1164)
+	var rev_force_mp := u24.mp
+	var rev_force_tr := int(XTianqiSuitFixed.battle_stats(lg24).triggers)
+	var formal_edge_ok := act_seq_dead and is_equal_approx(act_seq_mp, want_gain24) and act_seq_tr == 1 \
+		and force_seq_dead and is_equal_approx(force_seq_mp, want_gain24) and force_seq_tr == 2 \
+		and rev_act_alive and rev_act_mp == 0.0 and rev_act_tr == 2 \
+		and rev_force_alive and rev_force_mp == 0.0 and rev_force_tr == 2
+	_check("t721_yinmo24_forced_action_and_auto_revive", formal_edge_ok, [
+		want_gain24, act_seq_dead, act_seq_mp, act_seq_tr,
+		force_seq_dead, force_seq_mp, force_seq_tr,
+		rev_act_alive, rev_act_mp, rev_act_tr,
+		rev_force_alive, rev_force_mp, rev_force_tr,
+	])
+	XState.current = s
+
+	# 4m. T721（D310／D315／R2 P2-1）：#24 饮魔固有特效说明在正式详情（detail_rows／content）与旧详情（XGearInfo.details）均为实际效果，
+	# 去掉底材同名旧元素增伤备注（所有元素伤害+12%），保留攻击速度+3 与合入独立词缀，关开关回原样；
 	# #135 黄金腰包 D316 改为「黄金，黄金！」掉率／金钱各 +5%，同样无内部字眼。
 	var y_det: Array = inst_rows.call("armor", 632)
 	var y_card: Array = XHelpCard.content(XGear.template("armor", 632)).map(func(r): return esc_re.sub(str(r[0]), "", true))
 	var y_old: Array = lines_of.call("armor", 632)
 	var b_old: Array = lines_of.call("armor", 2543)
+	XTianqiSuitFixed.ENABLED = false
+	var y_det_off: Array = inst_rows.call("armor", 632)
+	var y_card_off: Array = XHelpCard.content(XGear.template("armor", 632)).map(func(r): return esc_re.sub(str(r[0]), "", true))
+	XTianqiSuitFixed.ENABLED = true
+	var y_mod := XGear.template("armor", 632)
+	y_mod["affixIds"] = [{"table": "Weapons", "id": 148, "kind": "suffix"}]
+	XGear.combine(y_mod, mod148, "suffix")
+	var y_mod_rows: Array = XHelpCard.detail_rows(y_mod, 392.0).map(func(r): return esc_re.sub(str(r[0]), "", true))
 	var no_yinmo_bad := func(arr: Array) -> bool:
-		return not arr.any(func(t): return str(t).contains("暂无实际战斗效果") or str(t).contains("天启篇"))
+		return not arr.any(func(t): return str(t).contains("暂无实际战斗效果") or str(t).contains("天启篇") or str(t).contains("所有元素伤害+12%") or str(t).contains("饮魔("))
 	var no_internal := func(arr: Array) -> bool:
 		return not arr.any(func(t): return str(t).contains("天启篇"))
 	var desc721_ok: bool = y_det.has("固有特效：饮魔（" + want_desc_24 + "）") \
 		and y_card.has("固有特效：饮魔（" + want_desc_24 + "）") \
+		and y_det.any(func(t): return str(t).contains("攻击速度+3")) \
+		and y_card.any(func(t): return str(t).contains("攻击速度+3")) \
 		and y_old.has(want_desc_24) \
-		and no_yinmo_bad.call(y_det) and no_yinmo_bad.call(y_card) and no_internal.call(belt_det) and no_internal.call(belt_card)
-	_check("t721_combat_desc_player_text", desc721_ok, [y_det, y_card, y_old, b_old])
+		and no_yinmo_bad.call(y_det) and no_yinmo_bad.call(y_card) \
+		and y_det_off.any(func(t): return str(t).contains("所有元素伤害+12%")) \
+		and y_card_off.any(func(t): return str(t).contains("所有元素伤害+12%")) \
+		and y_mod_rows.has("Mod特效：物品掉落+20%") and no_yinmo_bad.call(y_mod_rows) \
+		and no_internal.call(belt_det) and no_internal.call(belt_card)
+	_check("t721_combat_desc_player_text", desc721_ok, [y_det, y_card, y_det_off, y_mod_rows, y_old, b_old])
 
 	# 五、西游档零改动（XTianqi.active == false）：全 49 套逐套核对快照相等＋原版详情标题不动
 	var lg_xy := _logic(false)
@@ -924,12 +1068,18 @@ func _run() -> void:
 	xy_e.hp = 10.0
 	lg_xy.apply(b_xy, lethal_sk, xy_e)
 	var xy_yinmo_mp := b_xy.mp
+	xy_e.recover_all()
+	xy_e.hp = 10.0
+	b_xy.mp = 0.0
+	lg_xy._forced_run(b_xy, seq_lethal, xy_e, null)
+	var xy_yinmo_force_mp := b_xy.mp
 	_equip_records(b_xy, [])
+	var xy_632_s := JSON.stringify(XHelpCard.detail_rows(XGear.template("armor", 632), 392.0))
 	var xy_2543_s := JSON.stringify(XHelpCard.detail_rows(XGear.template("armor", 2543), 392.0))
 	var xy_3985_s := JSON.stringify(XHelpCard.detail_rows(XGear.template("armor", 3985), 392.0))
-	xy_ui_ok = xy_ui_ok and xy_hc.is_empty() and xy_2543_s.contains("物品掉落率+15%") and xy_2543_s.contains("精魂获取率+30%") and xy_3985_s.contains("物品掉落+30%") \
-		and xy_belt_ps == xy_bare_ps and xy_belt_ps == xy_belt_ps_off and xy_yinmo_mp == 0.0
-	_check("xiyou_zero_change", xy_bad.is_empty() and xy_ui_ok, [xy_bad.slice(0, 5), xy_80, xy_172, xy_bare_ps, xy_belt_ps, xy_yinmo_mp])
+	xy_ui_ok = xy_ui_ok and xy_hc.is_empty() and xy_632_s.contains("所有元素伤害+12%") and xy_2543_s.contains("物品掉落率+15%") and xy_2543_s.contains("精魂获取率+30%") and xy_3985_s.contains("物品掉落+30%") \
+		and xy_belt_ps == xy_bare_ps and xy_belt_ps == xy_belt_ps_off and xy_yinmo_mp == 0.0 and xy_yinmo_force_mp == 0.0
+	_check("xiyou_zero_change", xy_bad.is_empty() and xy_ui_ok, [xy_bad.slice(0, 5), xy_80, xy_172, xy_bare_ps, xy_belt_ps, xy_yinmo_mp, xy_yinmo_force_mp])
 
 	var passed := results.filter(func(r): return r.passed).size()
 	for r in results:

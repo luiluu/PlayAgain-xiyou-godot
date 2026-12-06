@@ -2069,6 +2069,21 @@ class SuitSingleFixedCheckTest(unittest.TestCase):
             self.assertTrue(any('suits.%s' % sid in x for x in bad), (sid, bad))
         self.assertIsNone(chk.SUIT_TITLE_PLACEHOLDER.search('新手护符'))
 
+    def test_rejects_redesign_belt135_revert(self):
+        # T721 R2（P3-1）：保留新标题、把 #135 类别与效果回退回原版 combat＋699/700，带或不带 EquipSuits 都必须拦下
+        t = copy.deepcopy(self.t)
+        t['suits']['135']['category'] = 'combat'
+        t['suits']['135']['effects'] = {'states': [699, 700]}
+        for db in (self.db, None):
+            bad = chk.suit_single_fixed_rules(t, db, self.tpl)
+            self.assertTrue(any('suits.135' in x and '重做类别' in x for x in bad), (db is not None, bad))
+            self.assertTrue(any('suits.135' in x and '重做 effects' in x for x in bad), (db is not None, bad))
+        # 类别仍为 drop_money 但效果漂移也必须拦下
+        t2 = copy.deepcopy(self.t)
+        t2['suits']['135']['effects'] = {'drop_plus': 6, 'money_plus': 4}
+        bad2 = chk.suit_single_fixed_rules(t2, self.db, self.tpl)
+        self.assertTrue(any('suits.135' in x and 'effects' in x for x in bad2), bad2)
+
     def test_rejects_missing_single_suit(self):
         t = copy.deepcopy(self.t)
         t['suits'].pop('3')

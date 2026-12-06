@@ -1,15 +1,15 @@
 extends "res://tests/virtual_player/t438_d271_benchmark.gd"
-## 【小A·T721】D310 #24 饮魔击杀回魔与 #135 黄金腰包八项属性生效 D271 量数脚手架。
+## 【小A·T721】D310／D316 #24 饮魔击杀回魔与 #135 黄金腰包（D316「黄金，黄金！」）D271 量数脚手架。
 ## 继承 T438 D271 脚手架与 T689 VP_TEST_MODE 护栏；只测不改游戏本体与数值表。
-## 口径（来源 D310）：
+## 口径（来源 D310＋R2 P2-2 修订）：
 ## - 基准队 D271 A／C 档，32 层（守层者伏羲，Troop 468）；
 ## - 种子数 3（默认 1,2,3），对应 war／famine／death 三线；
-## - 三组对照（同一构造种子）：
-##   1) bare_slot（空对应栏对照）：清空 4 主力护手（etype 6）与腰带（etype 8）栏位；
-##   2) yinmo_24（穿戴单件 #24 饮魔）：同上清栏后 4 主力护手栏穿 A632 麦克莱恩的饮魔手套；
-##   3) belt_135（穿戴单件 #135 黄金腰包）：同上清栏后 4 主力腰带栏穿 A2543 黄金腰包；
-## - 另在同队队长上测「纯空装 vs 单件穿 A2543」的八项属性与 param_state 实测值（逐项对照 abs_rescale 名义值）；
-## - 统计量：回合中位数、整场回魔量（理论回魔量 mp_raw 与计入蓝量上限的实回量 mp_actual、触发次数）、八项属性实测值；
+## - 三组对照（同一构造种子，共 2×3×3＝18 场）：
+##   1) yinmo_ctrl（同底材无固有特效对照）：清空 4 主力护手（etype 6）与腰带（etype 8）栏位后，护手栏穿去除了 suits[24] 的 A632 底材（八项属性、攻击速度+3 特性完全一致，仅差 #24 饮魔固有特效）；
+##   2) yinmo_24（同底材含 #24 饮魔固有特效）：同上清栏后 4 主力护手栏穿完整 A632 麦克莱恩的饮魔手套；
+##   3) belt_135（穿戴单件 #135 黄金腰包）：同上清栏后 4 主力腰带栏穿 A2543 黄金腰包（D316 掉率／金钱各 +5%，无 699／700 旧减益）；
+## - 另在同队队长上测「纯空装 vs 单件穿 A2543」的八项属性、param_state 全 0（无 699／700 减益）与掉率／金钱各 +5% 单来源实测值；
+## - 统计量：回合中位数、整场回魔量（理论回魔量 mp_raw 与计入蓝量上限的实回量 mp_actual、触发次数）、八项属性与掉率／金钱实测值；
 ## - 剔除：事件中止（aborted == true）场次从汇总统计剔除并逐场写明原因。
 
 
@@ -23,6 +23,14 @@ func _init() -> void:
 func _db_gear(kind: String, id: int) -> Dictionary:
 	var rec := XDB.rec("Weapons" if kind == "weapon" else "Armors", id).duplicate(true)
 	rec["kind"] = kind
+	return rec
+
+
+func _yinmo_plain() -> Dictionary:
+	var rec := _db_gear("armor", 632)
+	var eq: Dictionary = (rec.get("equipment", {}) as Dictionary).duplicate(true)
+	eq["suits"] = []
+	rec["equipment"] = eq
 	return rec
 
 
@@ -69,24 +77,21 @@ func _param_snapshot(a: XActor) -> Dictionary:
 	var pre := []
 	var ps := []
 	var ps_1000 := []
-	var ps_exp := []
 	for i in range(8):
 		var pre_i := (a.param_base(i) + a.param_plus(i)) * a.param_rate(i) * a.param_buff_rate(i)
-		var raw699 := float(XPower.state_params(XDB.rec("States", 699))[i])
-		var raw700 := float(XPower.state_params(XDB.rec("States", 700))[i])
-		var exp_i := XTianqiBase.shuxing_value(699, i, raw699, pre_i, 1.0) + XTianqiBase.shuxing_value(700, i, raw700, pre_i, 1.0)
 		params.append(int(a.param(i)))
 		pre.append(snappedf(pre_i, 0.01))
 		ps.append(a.param_state(i, pre_i))
 		ps_1000.append(a.param_state(i, 1000.0))
-		ps_exp.append(exp_i)
+	var st_ids := a.states().map(func(x): return int(x.get("id", 0)))
+	var zero_ps := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 	return {
 		"params": params,
 		"pre": pre,
 		"param_state": ps,
 		"param_state_1000": ps_1000,
-		"param_state_expected": ps_exp,
-		"exact_match": ps == ps_exp,
+		"states": st_ids,
+		"no_debuff": ps == zero_ps and ps_1000 == zero_ps and not st_ids.has(699) and not st_ids.has(700),
 	}
 
 
@@ -105,11 +110,14 @@ func _fight_arm(tpl: String, diff: String, tinfo: Dictionary, fi: int, lv: int, 
 	var s: XState = built.state
 	XState._become_current(s)
 	var bms := s.battle_members()
+	var yinmo_ctrl := _yinmo_plain()
 	var yinmo := _db_gear("armor", 632)
 	var belt := _db_gear("armor", 2543)
 	for a in bms:
 		_clear_slots(a, [6, 8])
-		if arm == "yinmo_24":
+		if arm == "yinmo_ctrl":
+			_put_in_etype(a, 6, yinmo_ctrl)
+		elif arm == "yinmo_24":
 			_put_in_etype(a, 6, yinmo)
 		elif arm == "belt_135":
 			_put_in_etype(a, 8, belt)
@@ -131,7 +139,7 @@ func _fight_arm(tpl: String, diff: String, tinfo: Dictionary, fi: int, lv: int, 
 		"kill_mp_actual": snappedf(float(kstats.get("mp_actual", 0.0)), 0.01),
 		"lead_params": lead_snap.params,
 		"lead_param_state": lead_snap.param_state,
-		"lead_param_state_exact": lead_snap.exact_match if arm == "belt_135" else true,
+		"lead_no_debuff": lead_snap.no_debuff if arm == "belt_135" else true,
 	}
 
 
@@ -189,21 +197,22 @@ func _run() -> void:
 	var lv := floor_level_cap(fi)
 	var use_seeds: Array = seeds if not seeds.is_empty() else [1, 2, 3]
 	var per_tpl := {}
-	var all_arms := {"bare_slot": [], "yinmo_24": [], "belt_135": []}
-	var belt_single_all_exact := true
+	var all_arms := {"yinmo_ctrl": [], "yinmo_24": [], "belt_135": []}
+	var belt_single_all_ok := true
+	var ctrl_params_all_equal := true
 
 	for tpl in template_keys:
 		var diff := force_diff if force_diff != "" else template_diff(str(tpl))
 		var team_list := _pick_template_teams(str(tpl))
 		var tinfo: Dictionary = team_list[0]
 		var seed_rows := []
-		var tpl_arms := {"bare_slot": [], "yinmo_24": [], "belt_135": []}
+		var tpl_arms := {"yinmo_ctrl": [], "yinmo_24": [], "belt_135": []}
 		for si in use_seeds.size():
 			var sd := int(use_seeds[si])
 			var ln := str(lines[si % lines.size()])
 			var build_seed := base_seed + _tpl_offset(str(tpl)) + fi * 1000 + sd
 
-			# 一、纯空装 vs 单件穿黄金腰包（A2543）八项属性实测对照
+			# 一、纯空装 vs 单件穿黄金腰包（A2543，D315 撤旧减益＋D316 掉率／金钱各 +5%）实测对照
 			_reset_crown_file(tmp_crown)
 			var built0 := _build_state(str(tpl), diff, tinfo, fi, lv, ln, build_seed)
 			var s0: XState = built0.state
@@ -211,23 +220,36 @@ func _run() -> void:
 			var lead0: XActor = s0.battle_members()[0]
 			_equip_only(lead0, [])
 			var bare_snap := _param_snapshot(lead0)
+			var bare_drop := XTianqiDrop.party_bonus(s0, [lead0])
+			var bare_money := XTianqiMoney.income_bonus([lead0], s0)
+			var bare_src_n := XTianqiDrop.sources_of(lead0).size()
 			_equip_only(lead0, [_db_gear("armor", 2543)])
 			var belt_only_snap := _param_snapshot(lead0)
-			if not bool(belt_only_snap.exact_match):
-				belt_single_all_exact = false
+			var belt_drop_gain := snappedf(XTianqiDrop.party_bonus(s0, [lead0]) - bare_drop, 0.01)
+			var belt_money_gain := snappedf(XTianqiMoney.income_bonus([lead0], s0) - bare_money, 0.01)
+			var belt_src_all := XTianqiDrop.sources_of(lead0)
+			var belt_fixed_src := belt_src_all.filter(func(x): return str(x.name) == XTianqiSuitFixed.LABEL_DROP_SRC)
+			var belt_src_gain := belt_src_all.size() - bare_src_n
+			var belt_d316_ok := bool(belt_only_snap.no_debuff) and is_equal_approx(belt_drop_gain, 5.0) \
+				and is_equal_approx(belt_money_gain, 5.0) and belt_src_gain == 1 \
+				and belt_fixed_src.size() == 1 and is_equal_approx(float(belt_fixed_src[0].value), 5.0)
+			if not belt_d316_ok:
+				belt_single_all_ok = false
 
-			# 二、32 层实打三臂对照
-			var r_bare := _fight_arm(str(tpl), diff, tinfo, fi, lv, ln, build_seed, sd, tmp_crown, "bare_slot")
+			# 二、32 层实打三臂对照（同底材无固有特效 vs 同底材含 #24 饮魔 vs 单穿 #135 黄金腰包）
+			var r_ctrl := _fight_arm(str(tpl), diff, tinfo, fi, lv, ln, build_seed, sd, tmp_crown, "yinmo_ctrl")
 			var r_yinmo := _fight_arm(str(tpl), diff, tinfo, fi, lv, ln, build_seed, sd, tmp_crown, "yinmo_24")
 			var r_belt := _fight_arm(str(tpl), diff, tinfo, fi, lv, ln, build_seed, sd, tmp_crown, "belt_135")
-			for r in [r_bare, r_yinmo, r_belt]:
+			if r_ctrl.lead_params != r_yinmo.lead_params:
+				ctrl_params_all_equal = false
+			for r in [r_ctrl, r_yinmo, r_belt]:
 				r["tpl"] = str(tpl)
 				r["seed"] = sd
 				r["line"] = ln
-			tpl_arms["bare_slot"].append(r_bare)
+			tpl_arms["yinmo_ctrl"].append(r_ctrl)
 			tpl_arms["yinmo_24"].append(r_yinmo)
 			tpl_arms["belt_135"].append(r_belt)
-			all_arms["bare_slot"].append(r_bare)
+			all_arms["yinmo_ctrl"].append(r_ctrl)
 			all_arms["yinmo_24"].append(r_yinmo)
 			all_arms["belt_135"].append(r_belt)
 
@@ -241,21 +263,24 @@ func _run() -> void:
 					"bare_param_state": bare_snap.param_state,
 					"belt_params": belt_only_snap.params,
 					"belt_param_state": belt_only_snap.param_state,
-					"belt_param_state_expected": belt_only_snap.param_state_expected,
 					"belt_param_state_1000": belt_only_snap.param_state_1000,
-					"exact_match": belt_only_snap.exact_match,
+					"belt_no_debuff": belt_only_snap.no_debuff,
+					"drop_gain": belt_drop_gain,
+					"money_gain": belt_money_gain,
+					"drop_src_gain": belt_src_gain,
+					"d316_ok": belt_d316_ok,
 				},
 				"fights": {
-					"bare_slot": r_bare,
+					"yinmo_ctrl": r_ctrl,
 					"yinmo_24": r_yinmo,
 					"belt_135": r_belt,
 				},
 			})
-			print("T721_SEED|tpl=%s|sd=%d|ln=%s|bare=%s/%dT|yinmo=%s/%dT(trig=%d,mp_raw=%.0f,mp_act=%.0f)|belt=%s/%dT(ps_ok=%s)" % [
+			print("T721_SEED|tpl=%s|sd=%d|ln=%s|ctrl=%s/%dT|yinmo=%s/%dT(trig=%d,mp_raw=%.0f,mp_act=%.0f)|belt=%s/%dT(d316_ok=%s,drop=+%.0f,money=+%.0f)" % [
 				str(tpl), sd, ln,
-				"W" if r_bare.won else ("A" if r_bare.aborted else "L"), int(r_bare.turns),
+				"W" if r_ctrl.won else ("A" if r_ctrl.aborted else "L"), int(r_ctrl.turns),
 				"W" if r_yinmo.won else ("A" if r_yinmo.aborted else "L"), int(r_yinmo.turns), int(r_yinmo.kill_mp_triggers), float(r_yinmo.kill_mp_raw), float(r_yinmo.kill_mp_actual),
-				"W" if r_belt.won else ("A" if r_belt.aborted else "L"), int(r_belt.turns), str(belt_only_snap.exact_match),
+				"W" if r_belt.won else ("A" if r_belt.aborted else "L"), int(r_belt.turns), str(belt_d316_ok), belt_drop_gain, belt_money_gain,
 			])
 		per_tpl[str(tpl)] = {
 			"diff": diff,
@@ -263,7 +288,7 @@ func _run() -> void:
 			"level": lv,
 			"seeds": seed_rows,
 			"summary": {
-				"bare_slot": _summarize_arm(tpl_arms["bare_slot"]),
+				"yinmo_ctrl": _summarize_arm(tpl_arms["yinmo_ctrl"]),
 				"yinmo_24": _summarize_arm(tpl_arms["yinmo_24"]),
 				"belt_135": _summarize_arm(tpl_arms["belt_135"]),
 			},
@@ -271,7 +296,7 @@ func _run() -> void:
 
 	var report := {
 		"task": "T721",
-		"source": "D310",
+		"source": "D310+D316+R2",
 		"kill_mp_pct": XTianqiSuitFixed.KILL_MP_PCT,
 		"floor": fi,
 		"troop": int(GUARDIAN[fi]),
@@ -279,10 +304,11 @@ func _run() -> void:
 		"seeds": use_seeds,
 		"lines": lines,
 		"elapsed_sec": snappedf(float(Time.get_ticks_msec() - t0) / 1000.0, 0.1),
-		"belt_single_all_exact": belt_single_all_exact,
+		"ctrl_params_all_equal": ctrl_params_all_equal,
+		"belt_single_all_ok": belt_single_all_ok,
 		"per_template": per_tpl,
 		"overall": {
-			"bare_slot": _summarize_arm(all_arms["bare_slot"]),
+			"yinmo_ctrl": _summarize_arm(all_arms["yinmo_ctrl"]),
 			"yinmo_24": _summarize_arm(all_arms["yinmo_24"]),
 			"belt_135": _summarize_arm(all_arms["belt_135"]),
 		},
@@ -300,5 +326,6 @@ func _run() -> void:
 	XDemonCrown.path_override = prev_crown_path
 	_reset_crown_file(tmp_crown)
 	print("T721_SUMMARY=" + JSON.stringify(report.overall))
-	print("T721_DONE|belt_exact=%s|elapsed=%.1fs" % [str(belt_single_all_exact), float(report.elapsed_sec)])
-	get_tree().quit(0 if belt_single_all_exact else 1)
+	var ok_all := belt_single_all_ok and ctrl_params_all_equal
+	print("T721_DONE|belt_d316_ok=%s|ctrl_eq=%s|elapsed=%.1fs" % [str(belt_single_all_ok), str(ctrl_params_all_equal), float(report.elapsed_sec)])
+	get_tree().quit(0 if ok_all else 1)

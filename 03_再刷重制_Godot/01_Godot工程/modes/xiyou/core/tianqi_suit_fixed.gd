@@ -142,10 +142,18 @@ static func note_view(obj: Dictionary, views := Callable()) -> Dictionary:
 	var lines := []
 	for line in str(obj.get("note", "")).split("\n"):
 		var orig := line
+		var fixed := false
 		for sid in fx_sids:
 			if _take_line(fix_own[sid], orig) and orig.begins_with("<pos="):
 				for pr in COMBAT_NOTE_FIX[sid]:
-					line = line.replace(str(pr[0]), str(pr[1]))
+					var nxt := line.replace(str(pr[0]), str(pr[1]))
+					if nxt != line:
+						line = nxt
+						fixed = true
+		if fixed:
+			var mf := _re_pos.search(line)
+			if mf != null and _effect_empty(mf.get_string(1)):
+				continue
 		var strip := _take_line(strip_own, orig)
 		var no_passive := _take_line(passive_own, orig)
 		var m := _re_pos.search(line) if strip or no_passive else null
@@ -257,11 +265,12 @@ const COMBAT_DESC := {
 }
 
 
-## 返修 R3（P3-2）：战斗类单件套成员自己的旧备注里跟实际效果对不上的说法，在正式详情里改成同一说法（只改这一段，同行其他词条保留）：
-## 8 缝合 旧「暴击伤害+5%」→ 实际生命伤害 +5%；193 五丁开山 旧「能量+75」→ 状态 609 实回 200；
-## 194 魔星 旧「恢复魔法、能量+25%」→ 25% 魔法、25 点能量；25／55 旧「1250／5250点真实伤害、不会被增幅」→ 随目标抗性变化（同上）。
+## 返修 R3（P3-2）：战斗类单件套成员自己的旧备注里跟实际效果对不上的说法，在正式详情里改成同一说法（只改这一段，同行其他词条保留；替换后若整行为空则省去该行）：
+## 8 缝合 旧「暴击伤害+5%」→ 实际生命伤害 +5%；24 饮魔 旧「特效:饮魔(所有元素伤害+12%)」无对应 traits／结算（T721 R2 P2-1 去掉，由下方固有特效行说明实际回魔效果）；
+## 193 五丁开山 旧「能量+75」→ 状态 609 实回 200；194 魔星 旧「恢复魔法、能量+25%」→ 25% 魔法、25 点能量；25／55 旧「1250／5250点真实伤害、不会被增幅」→ 随目标抗性变化（同上）。
 const COMBAT_NOTE_FIX := {
 	8: [["暴击伤害+5%", "造成的生命伤害+5%"]],
+	24: [["特效:饮魔(所有元素伤害+12%)", ""]],
 	25: [["你的普通攻击会附带1250点真实雷电伤害，该伤害不会被增幅", "物理普通攻击命中时追加雷电伤害，伤害随目标雷电抗性变化"]],
 	55: [["你的普通攻击会附带5250点真实自然伤害，该伤害不会被增幅", "物理普通攻击命中时追加自然伤害，伤害随目标自然抗性变化"]],
 	193: [["战斗开始能量+75", "战斗开始能量+200"]],
@@ -569,7 +578,7 @@ static func _battle_on(logic, u = null) -> bool:
 
 static func _kill_store(logic) -> Dictionary:
 	if not logic.has_meta(_KILL_META):
-		logic.set_meta(_KILL_META, {"act": {}, "last": {}, "stats": {"triggers": 0, "mp_raw": 0.0, "mp_actual": 0.0}})
+		logic.set_meta(_KILL_META, {"stack": [], "last": {}, "stats": {"triggers": 0, "mp_raw": 0.0, "mp_actual": 0.0}})
 	return logic.get_meta(_KILL_META)
 
 
@@ -590,13 +599,18 @@ static func start(logic) -> void:
 		_kill_store(logic)
 
 
-## 行动开始：建本次行动的击杀回魔帧（一次行动最多触发 1 次）
+## 行动开始：建本次行动的击杀回魔帧（一次完整行动最多触发 1 次；同行动者内的派生 execute 复用外层帧，不重置 recovered）
 static func begin_action(logic, u) -> void:
 	if logic == null or not _battle_on(logic):
 		return
 	var st := _kill_store(logic)
-	st.act = {"u": u, "recovered": false, "pending": []}
-	st.last = {}
+	var stack: Array = st.stack
+	if not stack.is_empty() and is_same(stack[-1].u, u):
+		stack[-1].depth = int(stack[-1].depth) + 1
+		return
+	stack.append({"u": u, "depth": 1, "recovered": false, "pending": []})
+	if stack.size() == 1:
+		st.last = {}
 
 
 ## 每次 apply 后：#24 饮魔击杀敌人恢复 KILL_MP_PCT% 最大魔法；序列 IMMORTAL 下打到 0 血暂存 pending 待 end_action 确认
@@ -619,9 +633,9 @@ static func after_apply(logic, u, t, hp_before: float, r: Dictionary) -> void:
 			_apply_kill_mp(null, actor, pct)
 		return
 	var st := _kill_store(logic)
-	var f: Dictionary = st.act
-	var mine := not f.is_empty() and is_same(f.u, actor)
-	if mine:
+	var stack: Array = st.stack
+	if not stack.is_empty() and is_same(stack[-1].u, actor):
+		var f: Dictionary = stack[-1]
 		if bool(f.recovered):
 			return
 		if killed and actor.is_alive():
@@ -632,35 +646,57 @@ static func after_apply(logic, u, t, hp_before: float, r: Dictionary) -> void:
 			if not pend.has(enemy):
 				pend.append(enemy)
 		return
-	var last: Dictionary = st.last
-	if not last.is_empty() and is_same(last.u, actor):
-		if bool(last.recovered):
+	if stack.is_empty():
+		var last: Dictionary = st.last
+		if not last.is_empty() and is_same(last.u, actor):
+			if bool(last.recovered):
+				return
+			if killed and actor.is_alive():
+				last.recovered = true
+				_apply_kill_mp(logic, actor, pct)
 			return
-		if killed and actor.is_alive():
-			last.recovered = true
-			_apply_kill_mp(logic, actor, pct)
-		return
-	# 独立调用 logic.apply（无 act 帧的单元测试路径）
+	# 独立调用 logic.apply（无 act 帧的单元测试路径，或非当前行动者的回合外单次补刀）
 	if killed and actor.is_alive():
 		_apply_kill_mp(logic, actor, pct)
 
 
-## 行动结束：确认序列 IMMORTAL 下待定的击杀，并记 last 供追加出手结算去重
-static func end_action(logic, u) -> void:
-	if logic == null or not _battle_on(logic):
-		return
-	var st := _kill_store(logic)
-	var f: Dictionary = st.act
-	st.act = {}
-	if f.is_empty() or not is_same(f.u, u):
-		return
+## 确认当前帧在序列 IMMORTAL 解除后已真阵亡的待定击杀；仍处 IMMORTAL 的保留给外层 end_action 继续观察
+static func _confirm_pending(logic, f: Dictionary) -> void:
 	var pend: Array = f.get("pending", [])
-	if not bool(f.recovered) and not pend.is_empty() and u is XActor and u.is_alive() and pend.any(func(t): return t.is_dead()):
-		var pct := kill_mp_pct(u)
+	if pend.is_empty():
+		return
+	var remain := []
+	var killed_any := false
+	for t in pend:
+		if t.is_dead():
+			killed_any = true
+		elif t.immortal and t.hp <= 0.0:
+			remain.append(t)
+	f.pending = remain
+	if not bool(f.recovered) and killed_any and f.u is XActor and f.u.is_alive():
+		var pct := kill_mp_pct(f.u)
 		if pct > 0:
 			f.recovered = true
-			_apply_kill_mp(logic, u, pct)
-	st.last = {"u": u, "recovered": bool(f.recovered)}
+			_apply_kill_mp(logic, f.u, pct)
+
+
+## 行动结束：确认序列 IMMORTAL 下待定的击杀；内层派生退出只减深度保留外层帧，最外层退出时记 last 供追加出手结算去重
+static func end_action(logic, u) -> void:
+	if logic == null or not logic.has_meta(_KILL_META):
+		return
+	var st := _kill_store(logic)
+	var stack: Array = st.stack
+	if stack.is_empty() or not is_same(stack[-1].u, u):
+		return
+	var f: Dictionary = stack[-1]
+	if _battle_on(logic):
+		_confirm_pending(logic, f)
+	f.depth = int(f.depth) - 1
+	if int(f.depth) > 0:
+		return
+	stack.pop_back()
+	if stack.is_empty():
+		st.last = {"u": u, "recovered": bool(f.recovered)}
 
 
 ## 追加出手（七印派生、词条再释放、技能追加释放）击倒敌人时由 XTianqiQiyinEffects.followup_settle 调用
@@ -668,13 +704,14 @@ static func followup_kill(logic, u) -> void:
 	if logic == null or not _battle_on(logic, u) or not u.is_alive():
 		return
 	var st := _kill_store(logic)
-	var last: Dictionary = st.get("last", {})
-	if last.is_empty() or not is_same(last.u, u) or bool(last.recovered):
+	var stack: Array = st.stack
+	var frame: Dictionary = stack[-1] if not stack.is_empty() and is_same(stack[-1].u, u) else st.get("last", {})
+	if frame.is_empty() or not is_same(frame.u, u) or bool(frame.recovered):
 		return
 	var pct := kill_mp_pct(u)
 	if pct <= 0:
 		return
-	last.recovered = true
+	frame.recovered = true
 	_apply_kill_mp(logic, u, pct)
 
 
@@ -683,7 +720,7 @@ static func finish(logic) -> void:
 	if logic == null or not logic.has_meta(_KILL_META):
 		return
 	var st := _kill_store(logic)
-	st.act = {}
+	st.stack = []
 	st.last = {}
 
 
