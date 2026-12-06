@@ -182,7 +182,15 @@ func _run() -> void:
 			XTianqiSuitFixed.ENABLED = true
 			_equip_records(a, [rec])
 			var after := _snapshot(a, s)
-			if before != after:
+			if sid == 135:
+				# T721（D310）：#135 黄金腰包天启篇起让 699／700 的 <G_ShuXing> 真生效，仅 params 按 abs_rescale 名义值变化，其余字段相等
+				var b_np := before.duplicate(true)
+				var a_np := after.duplicate(true)
+				b_np.erase("params")
+				a_np.erase("params")
+				if b_np != a_np or before.params == after.params:
+					combat_mismatch.append({"suit": sid, "before": before, "after": after})
+			elif before != after:
 				combat_mismatch.append({"suit": sid, "before": before, "after": after})
 		# 剥离验证：不在 XEquipSuits.active，而在 XTianqiSuitFixed.active_suits
 		var defs: Array = XDB.table("EquipSuits")
@@ -577,20 +585,22 @@ func _run() -> void:
 			raw_miss += 1
 	_check("r3_drop_money_38_instances", inst_n == 38 and inst_bad.is_empty() and four_ok and raw_miss == 4, [inst_n, inst_bad.slice(0, 5), r2664, r4110, r4514, raw_miss])
 
-	# 4j. T717 返修 R3（P3-2）：#25／#55 不写状态原值（天启篇折算后实扣随存档变）、#135 实测八项加值全 0 写「暂无实际战斗效果」；
-	# 战斗类成员旧备注跟实际对不上的说法改成同一说法（#8 暴击伤害→生命伤害、#193 能量+75→+200、#194 魔法能量 25%→25% 魔法 25 点能量、#25／#55 真实伤害），同行其他词条保留
+	# 4j. T717 返修 R3（P3-2）＋T721（D310）：#25／#55 不写状态原值；#24 饮魔与 #135 黄金腰包实装后改写实际效果，
+	# 且 #135 穿上实测 param_state 按 abs_rescale 名义值生效；战斗类成员旧备注改写照旧。
+	var want_desc_24 := "击杀敌人时恢复10%最大魔法，每次行动最多触发1次"
+	var want_desc_135 := "自身攻击、魔攻-17%，防御-58%，魔防-59%，敏捷-38%，幸运-111%"
 	var r3_desc_ok := XTianqiSuitFixed.combat_desc(25) == "物理普通攻击命中时追加雷电伤害，伤害随目标雷电抗性变化" \
 		and XTianqiSuitFixed.combat_desc(55) == "物理普通攻击命中时追加自然伤害，伤害随目标自然抗性变化" \
-		and XTianqiSuitFixed.combat_desc(135) == "暂无实际战斗效果" and XTianqiSuitFixed.combat_desc(24) == "暂无实际战斗效果" \
+		and XTianqiSuitFixed.combat_desc(135) == want_desc_135 and XTianqiSuitFixed.combat_desc(24) == want_desc_24 \
 		and XTianqiSuitFixed.combat_desc(192) == "开战时恢复200能量" and XTianqiSuitFixed.combat_desc(193) == "开战时恢复200能量"
 	_equip_records(a, [_db_gear("armor", 2543)])
 	var belt_states := a.states().map(func(x): return int(x.get("id", 0)))
 	var belt_suits := XTianqiSuitFixed.active_suits(a)
 	var belt_ps := []
 	for i in range(8):
-		belt_ps.append(a.param_state(i))
+		belt_ps.append(a.param_state(i, 1000.0))
 	_equip_records(a, [])
-	var belt_ok := belt_suits.has(135) and belt_ps == [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	var belt_ok := belt_suits.has(135) and belt_ps == [0.0, 0.0, -170.0, -580.0, -170.0, -590.0, -380.0, -1110.0]
 	var fx_rows := {}
 	for fx in [["armor", 487], ["weapon", 1662], ["armor", 4094], ["armor", 637], ["armor", 1558], ["armor", 4127], ["weapon", 1657]]:
 		fx_rows[fx[1]] = inst_rows.call(str(fx[0]), int(fx[1]))
@@ -646,8 +656,8 @@ func _run() -> void:
 		and belt_det.any(func(t): return str(t).contains("闪避率+10%")) \
 		and belt_det.any(func(t): return str(t).contains("暴击率+10%")) \
 		and belt_det.any(func(t): return str(t).contains("命中率+10%")) \
-		and belt_det.has("固有特效：重伤与鱼咒（暂无实际战斗效果）") \
-		and belt_card.has("固有特效：重伤与鱼咒（暂无实际战斗效果）") \
+		and belt_det.has("固有特效：重伤与鱼咒（" + want_desc_135 + "）") \
+		and belt_card.has("固有特效：重伤与鱼咒（" + want_desc_135 + "）") \
 		and belt_det_off.any(func(t): return str(t).contains("物品掉落率+15%") and str(t).contains("精魂获取率+30%")) \
 		and belt_mod_rows.has("Mod特效：物品掉落+20%") and not belt_mod_rows.any(func(t): return str(t).contains("物品掉落率+15%"))
 	var t719_shoe_ok: bool = not (shoe_det + shoe_card).any(func(t): return str(t).contains("物品掉落") or str(t).contains(XTianqiSuitFixed.LABEL_HEADER)) \
@@ -705,6 +715,172 @@ func _run() -> void:
 	XTianqiSuitFixed.ENABLED = true
 	_check("mixed_wear_confirm_order_equal", mix_bad.is_empty(), mix_bad)
 
+	# 4l. T721（D310）验收 1：#24 饮魔击杀敌人恢复 10% 最大魔法（每次行动最多触发 1 次），含直杀、AOE 多杀去重、
+	# 序列 IMMORTAL 延迟确认与自动复活不触发、追加出手击杀与防双触发、死亡／友方／尸体不触发、关开关回退。
+	var lg24 := _logic(true)
+	var s24 := lg24.state
+	var u24: XActor = s24.actor(_ids()[0])
+	var ally24: XActor = s24.actor(_ids()[1])
+	_equip_records(u24, [_db_gear("armor", 632)])
+	u24.recover_all()
+	var mmp24 := u24.mmp
+	var want_gain24 := floorf(mmp24 * float(XTianqiSuitFixed.KILL_MP_PCT) / 100.0)
+	var mk_prog := func(val: float) -> Dictionary:
+		return {"version": 1, "status": "pure", "capabilities": [], "locals": [],
+			"steps": [{"op": "expr", "pos": 0, "value": {"op": "literal", "pos": 0, "value": val}}], "result": "completion"}
+	var lethal_sk := {"id": 99993, "scope": 1, "hitType": 0, "damage": {"type": 1, "elementId": 1, "critical": false, "variance": 0, "formula": "99999999", "formulaProgram": mk_prog.call(99999999.0)},
+		"effects": [], "stypeId": 1, "mpCost": 0, "tpCost": 0, "note": ""}
+	var aoe_lethal := {"id": 99994, "scope": 2, "hitType": 0, "damage": {"type": 1, "elementId": 1, "critical": false, "variance": 0, "formula": "99999999", "formulaProgram": mk_prog.call(99999999.0)},
+		"effects": [], "stypeId": 1, "mpCost": 0, "tpCost": 0, "note": ""}
+	var chip_sk := {"id": 99995, "scope": 1, "hitType": 0, "damage": {"type": 1, "elementId": 1, "critical": false, "variance": 0, "formula": "1", "formulaProgram": mk_prog.call(1.0)},
+		"effects": [], "stypeId": 1, "mpCost": 0, "tpCost": 0, "note": ""}
+	# (1) 独立 apply 直接击杀回 10% 最大魔法；再杀一次到满蓝截顶不超过 mmp
+	XTianqiSuitFixed.start(lg24)
+	var e24_a: XEnemy = lg24.enemies[0]
+	e24_a.recover_all()
+	e24_a.hp = 10.0
+	u24.mp = 0.0
+	lg24.apply(u24, lethal_sk, e24_a)
+	var direct_mp := u24.mp
+	# 截顶测试
+	e24_a.recover_all()
+	e24_a.hp = 10.0
+	u24.mp = mmp24 - 1.0
+	lg24.apply(u24, lethal_sk, e24_a)
+	var cap_mp := u24.mp
+	# (2) 一次行动 AOE 同时击杀多名敌人：仅触发 1 次
+	var e24_b := XEnemy.new().setup(int(e24_a.enemy_id), 0)
+	e24_b.recover_all()
+	lg24.enemies = [e24_a, e24_b]
+	e24_a.recover_all()
+	e24_a.hp = 10.0
+	e24_b.hp = 10.0
+	u24.mp = 0.0
+	XTianqiSuitFixed.begin_action(lg24, u24)
+	lg24.apply(u24, aoe_lethal, e24_a)
+	lg24.apply(u24, aoe_lethal, e24_b)
+	XTianqiSuitFixed.end_action(lg24, u24)
+	var aoe_mp := u24.mp
+	# (3) 序列 IMMORTAL 下打到 0 血，end_action 解除不死真死后回 1 次；若目标被救活（未死）则不触发
+	e24_a.recover_all()
+	e24_a.hp = 10.0
+	e24_a.immortal = true
+	u24.mp = 0.0
+	XTianqiSuitFixed.begin_action(lg24, u24)
+	lg24.apply(u24, lethal_sk, e24_a)
+	var imm_mid_mp := u24.mp
+	e24_a.immortal = false
+	e24_a.add_state(1)
+	XTianqiSuitFixed.end_action(lg24, u24)
+	var imm_end_mp := u24.mp
+	# 救活不触发
+	e24_a.recover_all()
+	e24_a.hp = 10.0
+	e24_a.immortal = true
+	u24.mp = 0.0
+	XTianqiSuitFixed.begin_action(lg24, u24)
+	lg24.apply(u24, lethal_sk, e24_a)
+	e24_a.immortal = false
+	e24_a.hp = 50.0
+	XTianqiSuitFixed.end_action(lg24, u24)
+	var saved_mp := u24.mp
+	# (4) 追加出手击杀：主行动未杀、追加击杀回 1 次；主行动已杀、追加击杀不双触发
+	e24_a.recover_all()
+	e24_a.hp = 10000.0
+	u24.mp = 0.0
+	XTianqiSuitFixed.begin_action(lg24, u24)
+	lg24.apply(u24, chip_sk, e24_a)
+	XTianqiSuitFixed.end_action(lg24, u24)
+	var fu_before := u24.mp
+	XTianqiSuitFixed.followup_kill(lg24, u24)
+	var fu_after := u24.mp
+	XTianqiSuitFixed.followup_kill(lg24, u24)
+	var fu_twice := u24.mp
+	# (5) 非敌人（友方）、已死目标、攻击者已死均不触发
+	u24.mp = 0.0
+	ally24.hp = 10.0
+	lg24.apply(u24, lethal_sk, ally24)
+	var ally_kill_mp := u24.mp
+	ally24.recover_all()
+	e24_a.add_state(1)
+	e24_a.hp = 0.0
+	lg24.apply(u24, lethal_sk, e24_a)
+	var corpse_mp := u24.mp
+	# (6) 关开关 ENABLED=false 不触发
+	XTianqiSuitFixed.ENABLED = false
+	e24_a.recover_all()
+	e24_a.hp = 10.0
+	u24.mp = 0.0
+	lg24.apply(u24, lethal_sk, e24_a)
+	var off24_mp := u24.mp
+	XTianqiSuitFixed.ENABLED = true
+	var stats24 := XTianqiSuitFixed.battle_stats(lg24)
+	var yinmo_ok := want_gain24 > 0.0 and is_equal_approx(direct_mp, want_gain24) and is_equal_approx(cap_mp, mmp24) \
+		and is_equal_approx(aoe_mp, want_gain24) and imm_mid_mp == 0.0 and is_equal_approx(imm_end_mp, want_gain24) \
+		and saved_mp == 0.0 and fu_before == 0.0 and is_equal_approx(fu_after, want_gain24) and is_equal_approx(fu_twice, want_gain24) \
+		and ally_kill_mp == 0.0 and corpse_mp == 0.0 and off24_mp == 0.0 and int(stats24.triggers) == 5
+	_check("t721_yinmo24_kill_mp_recovery", yinmo_ok, [want_gain24, direct_mp, cap_mp, aoe_mp, imm_mid_mp, imm_end_mp, saved_mp, fu_before, fu_after, fu_twice, ally_kill_mp, corpse_mp, off24_mp, stats24])
+
+	# 4m. T721（D310）验收 2：#135 黄金腰包 699／700 经 param_state 真生效，八项精确等于 abs_rescale 名义值，
+	# 身上已有 699 时去重不双计，param(i) 实测同步变化，关开关退回全 0。
+	var belt_rec := _db_gear("armor", 2543)
+	XTianqiSuitFixed.ENABLED = true
+	_equip_records(a, [belt_rec])
+	var ps_1000 := []
+	var ps_real := []
+	var ps_want := []
+	var param_actual := []
+	var param_no_belt_state := []
+	for i in range(8):
+		ps_1000.append(a.param_state(i, 1000.0))
+		var pre_i := (a.param_base(i) + a.param_plus(i)) * a.param_rate(i) * a.param_buff_rate(i)
+		var got_i := a.param_state(i, pre_i)
+		var raw699 := float(XPower.state_params(XDB.rec("States", 699))[i])
+		var raw700 := float(XPower.state_params(XDB.rec("States", 700))[i])
+		var exp_i := XTianqiBase.shuxing_value(699, i, raw699, pre_i, 1.0) + XTianqiBase.shuxing_value(700, i, raw700, pre_i, 1.0)
+		ps_real.append(got_i)
+		ps_want.append(exp_i)
+		param_actual.append(a.param(i))
+	# state_ids 同时带 699 时去重，不双扣
+	a.add_state(699)
+	var ps_dedup := []
+	for i in range(8):
+		ps_dedup.append(a.param_state(i, 1000.0))
+	a.remove_state(699)
+	# 关开关退回全 0
+	XTianqiSuitFixed.ENABLED = false
+	a.param_mark_dirty()
+	var ps_off := []
+	for i in range(8):
+		ps_off.append(a.param_state(i, 1000.0))
+		param_no_belt_state.append(a.param(i))
+	XTianqiSuitFixed.ENABLED = true
+	a.param_mark_dirty()
+	var six_nonzero := true
+	for i in range(2, 8):
+		if ps_real[i] >= 0.0:
+			six_nonzero = false
+	var belt135_ok: bool = ps_1000 == [0.0, 0.0, -170.0, -580.0, -170.0, -590.0, -380.0, -1110.0] \
+		and ps_real == ps_want and ps_real[0] == 0.0 and ps_real[1] == 0.0 and six_nonzero \
+		and ps_dedup == ps_1000 and ps_off == [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] \
+		and param_actual[2] < param_no_belt_state[2] and param_actual[3] < param_no_belt_state[3] \
+		and param_actual[7] == 0.0 and param_no_belt_state[7] > 0.0
+	_check("t721_belt135_param_state_effective", belt135_ok, [ps_1000, ps_real, ps_want, ps_dedup, ps_off, param_actual, param_no_belt_state])
+	_equip_records(a, [])
+
+	# 4n. T721（D310）验收 3：两件固有特效说明在正式详情（detail_rows／content）与旧详情（XGearInfo.details）均为实际效果，无占位与内部字眼
+	var y_det: Array = inst_rows.call("armor", 632)
+	var y_card: Array = XHelpCard.content(XGear.template("armor", 632)).map(func(r): return esc_re.sub(str(r[0]), "", true))
+	var y_old: Array = lines_of.call("armor", 632)
+	var b_old: Array = lines_of.call("armor", 2543)
+	var no_bad_word := func(arr: Array) -> bool:
+		return not arr.any(func(t): return str(t).contains("暂无实际战斗效果") or str(t).contains("天启篇"))
+	var desc721_ok: bool = y_det.has("固有特效：饮魔（" + want_desc_24 + "）") \
+		and y_card.has("固有特效：饮魔（" + want_desc_24 + "）") \
+		and y_old.has(want_desc_24) and b_old.has(want_desc_135) \
+		and no_bad_word.call(y_det) and no_bad_word.call(y_card) and no_bad_word.call(belt_det) and no_bad_word.call(belt_card)
+	_check("t721_combat_desc_player_text", desc721_ok, [y_det, y_card, y_old, b_old])
+
 	# 五、西游档零改动（XTianqi.active == false）：全 49 套逐套核对快照相等＋原版详情标题不动
 	var lg_xy := _logic(false)
 	var s_xy := lg_xy.state
@@ -738,27 +914,51 @@ func _run() -> void:
 	var xy_80: Array = xy_lines_of.call("armor", 1842)
 	var xy_172: Array = xy_lines_of.call("armor", 3985)
 	var xy_ui_ok := xy_80.any(func(t): return str(t).contains("斜角之冠")) and xy_172.any(func(t): return str(t).contains("黄金律法鞋子掉落"))
-	# T717 R1／T719：西游档正式详情入口（XHelpCard.detail_rows 与 content）开关开关逐行相等、不出固有特效行，两件旧备注原样保留
+	# T717 R1／T719／T721：西游档正式详情入口（XHelpCard.detail_rows 与 content）开关开关逐行相等、不出固有特效行，两件旧备注原样保留；
+	# 且西游档穿 #24 饮魔击杀不触发回魔、穿 #135 黄金腰包 param_state 保持全 0
 	var xy_hc := {}
-	for gk in [["armor", 1842], ["armor", 2543], ["armor", 3985], ["armor", 4374], ["armor", 240], ["armor", 487], ["weapon", 1662], ["armor", 4094], ["armor", 2664], ["armor", 4514]]:
+	for gk in [["armor", 632], ["armor", 1842], ["armor", 2543], ["armor", 3985], ["armor", 4374], ["armor", 240], ["armor", 487], ["weapon", 1662], ["armor", 4094], ["armor", 2664], ["armor", 4514]]:
 		var gid: int = gk[1]
 		var runs := []
 		var card_runs := []
 		for en in [false, true]:
 			XTianqiSuitFixed.ENABLED = en
-			var g_xy := XGear.template(str(gk[0]), gid) if gid == 2664 or gid == 4514 or gid == 2543 or gid == 3985 else _db_gear(str(gk[0]), gid)
+			var g_xy := XGear.template(str(gk[0]), gid) if gid == 632 or gid == 2664 or gid == 4514 or gid == 2543 or gid == 3985 else _db_gear(str(gk[0]), gid)
 			runs.append(XHelpCard.detail_rows(g_xy, 392.0))
-			if gid == 2543 or gid == 3985:
+			if gid == 632 or gid == 2543 or gid == 3985:
 				card_runs.append(XHelpCard.content(g_xy))
 		XTianqiSuitFixed.ENABLED = true
 		if runs[0] != runs[1] or JSON.stringify(runs[1]).contains(XTianqiSuitFixed.LABEL_HEADER):
 			xy_hc[gid] = runs[1]
 		if not card_runs.is_empty() and (card_runs[0] != card_runs[1] or JSON.stringify(card_runs[1]).contains(XTianqiSuitFixed.LABEL_HEADER)):
 			xy_hc["card_%d" % gid] = card_runs[1]
+	_equip_records(b_xy, [])
+	var xy_bare_ps := []
+	for i in range(8):
+		xy_bare_ps.append(b_xy.param_state(i, 1000.0))
+	_equip_records(b_xy, [_db_gear("armor", 2543)])
+	var xy_belt_ps := []
+	for i in range(8):
+		xy_belt_ps.append(b_xy.param_state(i, 1000.0))
+	XTianqiSuitFixed.ENABLED = false
+	var xy_belt_ps_off := []
+	for i in range(8):
+		xy_belt_ps_off.append(b_xy.param_state(i, 1000.0))
+	XTianqiSuitFixed.ENABLED = true
+	_equip_records(b_xy, [_db_gear("armor", 632)])
+	b_xy.recover_all()
+	b_xy.mp = 0.0
+	var xy_e: XEnemy = lg_xy.enemies[0]
+	xy_e.recover_all()
+	xy_e.hp = 10.0
+	lg_xy.apply(b_xy, lethal_sk, xy_e)
+	var xy_yinmo_mp := b_xy.mp
+	_equip_records(b_xy, [])
 	var xy_2543_s := JSON.stringify(XHelpCard.detail_rows(XGear.template("armor", 2543), 392.0))
 	var xy_3985_s := JSON.stringify(XHelpCard.detail_rows(XGear.template("armor", 3985), 392.0))
-	xy_ui_ok = xy_ui_ok and xy_hc.is_empty() and xy_2543_s.contains("物品掉落率+15%") and xy_2543_s.contains("精魂获取率+30%") and xy_3985_s.contains("物品掉落+30%")
-	_check("xiyou_zero_change", xy_bad.is_empty() and xy_ui_ok, [xy_bad.slice(0, 5), xy_80, xy_172])
+	xy_ui_ok = xy_ui_ok and xy_hc.is_empty() and xy_2543_s.contains("物品掉落率+15%") and xy_2543_s.contains("精魂获取率+30%") and xy_3985_s.contains("物品掉落+30%") \
+		and xy_belt_ps == xy_bare_ps and xy_belt_ps == xy_belt_ps_off and xy_yinmo_mp == 0.0
+	_check("xiyou_zero_change", xy_bad.is_empty() and xy_ui_ok, [xy_bad.slice(0, 5), xy_80, xy_172, xy_bare_ps, xy_belt_ps, xy_yinmo_mp])
 
 	var passed := results.filter(func(r): return r.passed).size()
 	for r in results:

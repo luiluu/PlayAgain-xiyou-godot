@@ -12,15 +12,24 @@ extends RefCounted
 ## - 与 2A（XTianqiSuits.ENABLED）及 2B/2C（XTianqiSuits.TEMPLATE）完全解耦，不碰 suit_template.json。
 ## - 只对天启篇存档生效（XTianqi.active）；西游档、ENABLED=false 恒透传回原样。
 ## 入口：XEquipSuits._active_now（strip_single）、XEquipSuits.reward（merge_value）、
-##       XActor（merge_ids／merge_value／param_rate）、XTianqiLedger（bucket_of／nine_off／param_cap／actor_element_rate）、
+##       XActor（merge_ids／merge_value／param_rate）、XBattler（param_state_ids）、
+##       XBattleLogic（start／begin_action／after_apply／end_action／finish）、XTianqiQiyinEffects（followup_kill）、
+##       XTianqiLedger（bucket_of／nine_off／param_cap／actor_element_rate）、
 ##       XTianqiDrop.sources_of（active）、XTianqiMoney.income_bonus（merge_value）、XGearInfo.details（is_fixed_suit／fixed_header／fixed_bonuses）。
 
-## 回退开关（O-709，T672）：false＝天启篇单件套退回 XEquipSuits 套装系统（回到 2E 之前）
+## 回退开关（O-709，T672）：false＝天启篇单件套退回 XEquipSuits 套装系统（回到 2E 之前）；
+## T721（D310）：#24 饮魔击杀回魔与 #135 黄金腰包 param_state 生效同受本开关＋XTianqi.active 守卫
 static var ENABLED := true
 
 const TABLE_DATA := "res://modes/xiyou/tianqi_data/suit_single_fixed.json"
 const LABEL_HEADER := "固有特效："
 const LABEL_DROP_SRC := "固有特效"
+## T721（D310）：#24 饮魔击杀敌人恢复最大魔法整数百分比（每次行动最多触发 1 次）。
+## 对照同档单件套（#224 新手护符开战 5% 蓝、#32 凯旋 Lv35 不朽胜场 20% 血蓝、#194 魔星 Lv70 不朽每回合 25% 蓝）
+## 与传说词条「斩获」（3 阶起 6%～15% 血蓝双回、每次行动最多 1 次）及原占位 300÷2696≈11%，定为 10% 最大魔法（整数）。
+const KILL_MP_SUIT := 24
+const KILL_MP_PCT := 10
+const _KILL_META := "xtqsf_kill"
 
 static var _tbl := {}
 static var _tbl_failed := false
@@ -228,11 +237,11 @@ static func _take_line(own: Dictionary, line: String) -> bool:
 ## 24 饮魔 States 49 只记上次技能（effects noop，全库没有读它的结算），技能 586 是只显示的被动（无效果、无 passive 标签），实际没有恢复效果，照实写。
 ## 返修 R3（P3-2，小o 复核实测）：25／55 的 1250／5250 是原版状态原值，天启篇经 XTianqiNoX6.program_hp 折算，对中性目标实扣 83／350，
 ## 不写原值，改写「物理普通攻击命中时追加雷电／自然伤害，伤害随目标对应抗性变化」；
-## 135 的 <G_ShuXing> 百分比是 abs_rescale 名义值：XActor._actor_states_memo 把 699／700 并进装备状态表，
-## 但 XActor.param_state 只读 state_ids，八项加值实测全 0——按现况写「暂无实际战斗效果」，不修机制（另报 Kyo）。
+## T721（D310，Kyo 12-06 事项 137）：实装 #24 饮魔击杀敌人恢复 10% 最大魔法（每次行动最多触发 1 次），
+## 并将单件套固有状态接入 XBattler.param_state 使 #135 黄金腰包（699 重伤＋700 鱼咒）abs_rescale 后的六项减益真生效，两件固有特效说明同步改为实际效果。
 const COMBAT_DESC := {
 	8: "造成的生命伤害+5%",
-	24: "暂无实际战斗效果",
+	24: "击杀敌人时恢复10%最大魔法，每次行动最多触发1次",
 	25: "物理普通攻击命中时追加雷电伤害，伤害随目标雷电抗性变化",
 	32: "战斗胜利时恢复20%生命和20%魔法",
 	55: "物理普通攻击命中时追加自然伤害，伤害随目标自然抗性变化",
@@ -240,7 +249,7 @@ const COMBAT_DESC := {
 	67: "自身陷入黑暗：命中率-50%，免疫石化",
 	106: "受到的生命伤害有30%改由魔法值承受，魔法扣完后不再分担",
 	113: "所有技能必定命中、不会被反击或反射，命中率+1000%",
-	135: "暂无实际战斗效果",
+	135: "自身攻击、魔攻-17%，防御-58%，魔防-59%，敏捷-38%，幸运-111%",
 	192: "开战时恢复200能量",
 	193: "开战时恢复200能量",
 	194: "开战时恢复100能量并回满魔法，每回合恢复25%魔法和25点能量",
@@ -538,3 +547,170 @@ static func param_rate(a, id: int) -> float:
 	if not on(a):
 		return 1.0
 	return value(a, "param", id, true)
+
+
+## T721（D310）：XBattler.param_state 入口：天启篇开启时将拆归固有特效的状态（如 #135 黄金腰包的 699／700）
+## 纳入 <G_ShuXing> 结算，且与 state_ids 去重避免双计；西游档／开关关／非角色原样返回 base_ids。
+static func param_state_ids(a, base_ids: Array) -> Array:
+	if not on(a):
+		return base_ids
+	var suit_st := ids(a, "states")
+	if suit_st.is_empty():
+		return base_ids
+	var out := base_ids.duplicate()
+	for sid in suit_st:
+		if not out.has(sid):
+			out.append(sid)
+	return out
+
+
+## T721（D310）：#24 饮魔击杀回魔百分比（整数）；未穿戴、关开关或西游档返回 0
+static func kill_mp_pct(a) -> int:
+	if not on(a):
+		return 0
+	for b in active(a):
+		if int(b.get("tqSuitFixed", {}).get("suit", 0)) == KILL_MP_SUIT:
+			return KILL_MP_PCT
+	return 0
+
+
+static func _battle_on(logic, u = null) -> bool:
+	if not ENABLED:
+		return false
+	if u != null and not (u is XActor):
+		return false
+	var st_ref = logic.state if logic != null else XState.current
+	return XTianqi.active(st_ref)
+
+
+static func _kill_store(logic) -> Dictionary:
+	if not logic.has_meta(_KILL_META):
+		logic.set_meta(_KILL_META, {"act": {}, "last": {}, "stats": {"triggers": 0, "mp_raw": 0.0, "mp_actual": 0.0}})
+	return logic.get_meta(_KILL_META)
+
+
+## 本场战斗 #24 饮魔击杀回魔统计（量数与测试用；无记录返回零字典）
+static func battle_stats(logic) -> Dictionary:
+	if logic == null or not logic.has_meta(_KILL_META):
+		return {"triggers": 0, "mp_raw": 0.0, "mp_actual": 0.0}
+	return (_kill_store(logic).get("stats", {"triggers": 0, "mp_raw": 0.0, "mp_actual": 0.0}) as Dictionary).duplicate()
+
+
+## 开战清空本场 #24 饮魔行动帧与统计
+static func start(logic) -> void:
+	if logic == null:
+		return
+	if logic.has_meta(_KILL_META):
+		logic.remove_meta(_KILL_META)
+	if _battle_on(logic):
+		_kill_store(logic)
+
+
+## 行动开始：建本次行动的击杀回魔帧（一次行动最多触发 1 次）
+static func begin_action(logic, u) -> void:
+	if logic == null or not _battle_on(logic):
+		return
+	var st := _kill_store(logic)
+	st.act = {"u": u, "recovered": false, "pending": []}
+	st.last = {}
+
+
+## 每次 apply 后：#24 饮魔击杀敌人恢复 KILL_MP_PCT% 最大魔法；序列 IMMORTAL 下打到 0 血暂存 pending 待 end_action 确认
+static func after_apply(logic, u, t, hp_before: float, r: Dictionary) -> void:
+	if not _battle_on(logic, u) or not (t is XEnemy) or hp_before <= 0.0:
+		return
+	var enemy := t as XEnemy
+	var actor := u as XActor
+	var pct := kill_mp_pct(actor)
+	if pct <= 0:
+		return
+	var hit := not bool(r.get("missed", false)) and not bool(r.get("evaded", false))
+	var dmg := float(r.get("hp", 0.0))
+	var killed: bool = enemy.is_dead() and (dmg > 0.0 or bool(r.get("died", false)))
+	var imm_zero: bool = hit and dmg > 0.0 and enemy.immortal and enemy.hp <= 0.0
+	if not killed and not imm_zero:
+		return
+	if logic == null:
+		if killed and actor.is_alive():
+			_apply_kill_mp(null, actor, pct)
+		return
+	var st := _kill_store(logic)
+	var f: Dictionary = st.act
+	var mine := not f.is_empty() and is_same(f.u, actor)
+	if mine:
+		if bool(f.recovered):
+			return
+		if killed and actor.is_alive():
+			f.recovered = true
+			_apply_kill_mp(logic, actor, pct)
+		elif imm_zero:
+			var pend: Array = f.pending
+			if not pend.has(enemy):
+				pend.append(enemy)
+		return
+	var last: Dictionary = st.last
+	if not last.is_empty() and is_same(last.u, actor):
+		if bool(last.recovered):
+			return
+		if killed and actor.is_alive():
+			last.recovered = true
+			_apply_kill_mp(logic, actor, pct)
+		return
+	# 独立调用 logic.apply（无 act 帧的单元测试路径）
+	if killed and actor.is_alive():
+		_apply_kill_mp(logic, actor, pct)
+
+
+## 行动结束：确认序列 IMMORTAL 下待定的击杀，并记 last 供追加出手结算去重
+static func end_action(logic, u) -> void:
+	if logic == null or not _battle_on(logic):
+		return
+	var st := _kill_store(logic)
+	var f: Dictionary = st.act
+	st.act = {}
+	if f.is_empty() or not is_same(f.u, u):
+		return
+	var pend: Array = f.get("pending", [])
+	if not bool(f.recovered) and not pend.is_empty() and u is XActor and u.is_alive() and pend.any(func(t): return t.is_dead()):
+		var pct := kill_mp_pct(u)
+		if pct > 0:
+			f.recovered = true
+			_apply_kill_mp(logic, u, pct)
+	st.last = {"u": u, "recovered": bool(f.recovered)}
+
+
+## 追加出手（七印派生、词条再释放、技能追加释放）击倒敌人时由 XTianqiQiyinEffects.followup_settle 调用
+static func followup_kill(logic, u) -> void:
+	if logic == null or not _battle_on(logic, u) or not u.is_alive():
+		return
+	var st := _kill_store(logic)
+	var last: Dictionary = st.get("last", {})
+	if last.is_empty() or not is_same(last.u, u) or bool(last.recovered):
+		return
+	var pct := kill_mp_pct(u)
+	if pct <= 0:
+		return
+	last.recovered = true
+	_apply_kill_mp(logic, u, pct)
+
+
+## 战斗结束：清行动帧，保留本场 stats 供调用方读取至下一场 start
+static func finish(logic) -> void:
+	if logic == null or not logic.has_meta(_KILL_META):
+		return
+	var st := _kill_store(logic)
+	st.act = {}
+	st.last = {}
+
+
+static func _apply_kill_mp(logic, u: XActor, pct: int) -> void:
+	var add := floorf(u.mmp * float(pct) / 100.0)
+	if add <= 0.0:
+		return
+	var before := u.mp
+	u.mp = minf(u.mmp, u.mp + add)
+	if logic != null:
+		var stats: Dictionary = _kill_store(logic).stats
+		stats.triggers = int(stats.triggers) + 1
+		stats.mp_raw = float(stats.mp_raw) + add
+		stats.mp_actual = float(stats.mp_actual) + maxf(0.0, u.mp - before)

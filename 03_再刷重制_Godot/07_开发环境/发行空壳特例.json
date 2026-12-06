@@ -29,6 +29,7 @@
   "XTianqiAffixBattle.param_rate": "1.0",
   "XTianqiAlienGear.affix_view": "XAlienation.affix(key).duplicate()",
   "XTianqiSuitFixed.note_view": "obj",
+  "XTianqiSuitFixed.param_state_ids": "base_ids",
   "XTianqiAlienGear.dismantle_gain": "1",
   "XTianqiCombat.enemy_rates": "XEnemy.difficulty_rates(difficulty)",
   "XTianqiNoX6.flat_unit": "1.0",

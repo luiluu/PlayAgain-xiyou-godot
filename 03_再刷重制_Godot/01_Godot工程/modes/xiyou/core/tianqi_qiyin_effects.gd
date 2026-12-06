@@ -836,6 +836,7 @@ static func followup_settle(logic, u, _skill) -> Array:
 		var nxt := _fu_new(u)
 		logic.set_meta(FU_META, nxt)
 		XTianqiAffixBattle.followup_harvest(logic, u)
+		XTianqiSuitFixed.followup_kill(logic, u)  # T721：#24 饮魔追加出手击倒同样按每次行动最多 1 次结算
 		if qa:
 			var un := _unit(logic, u)
 			un.kills = int(un.kills) + kills.size()
