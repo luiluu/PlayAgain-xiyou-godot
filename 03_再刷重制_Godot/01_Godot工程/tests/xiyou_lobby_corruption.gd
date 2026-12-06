@@ -347,13 +347,27 @@ func _test_stage4_hot_switch() -> void:
 	await frames(2)
 	check("s4.P3-5.cache_recovery", fx._s4_vortex_ready and JSON.stringify(XDB.map(4).events[XRift.VORTEX]).contains(XRift.INVESTIGATE_TEXT_STAGE4))
 
+	var old_fx := XConfig.flag("codexScreenFx")
+	XConfig._values.codexScreenFx = false
+	await frames(2)
+	check("s4.fx_off.static_art_and_audio", fx._art_vortex.frame == 11 and fx.mote_count() == 0
+		and is_equal_approx(fx._corner_sprites[0].modulate.a, 0.12) and fx.hum_level() > 0.0)
+	XConfig._values.codexScreenFx = old_fx
+
 	var r := XLobbyCorruption.record(XState.current)
 	r["crack"] = 0
 	for i in 2:
 		var message := await act(map, XLobbyCorruption.CRACK_CELL, 2)
 		check("s4.crack_read_%d" % i, str(message).contains(XLobbyCorruption.STAGE4_CRACK_TEXT) and r.s4_crack and r.crack == 0)
 	await _test_stage4_switches(map)
+	# 正式图尚未进仓时，清掉程序夹具路径，按真实缺件的四阶入厅路径再检查缓存。
+	good.take_over_path("user://t729-vortex-fixture.res")
 	await _test_stage4_audio(map)
+	await map.load_map(4, 14, 25, 2)
+	if not ResourceLoader.exists(vortex_path):
+		var returned := map.lobby_fx
+		check("s4.P3-5.missing_on_reentry", returned._s4_applied and not returned._s4_vortex_ready and returned.has_node("Stage3Vortex")
+			and ids.all(func(id): return XRift.INVESTIGATE_TEXT in _s4_event_text(returned._event_by_id(id))))
 	await close(map)
 
 
