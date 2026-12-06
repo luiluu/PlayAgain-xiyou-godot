@@ -196,8 +196,7 @@ func _logic_case(tq: bool, troop: int, sid: int, hits: int) -> void:
 		else:
 			n.mp = n.mmp
 		var hp0: float = logic.enemies.reduce(func(a, e): return a + e.hp, 0.0)
-		if ClassDB.class_exists("T730P") or true:
-			_prof_reset()
+		_prof_reset()
 		var t0 := Time.get_ticks_usec()
 		var logs := logic.act(n, skill, logic.enemies[0])
 		var us := Time.get_ticks_usec() - t0
