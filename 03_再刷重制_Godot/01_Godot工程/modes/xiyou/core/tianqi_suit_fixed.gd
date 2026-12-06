@@ -8,7 +8,7 @@ extends RefCounted
 ## - 机制：天启篇开启 ENABLED 时，所有纯单件套（XTianqiSuits.single_piece，全库 49 套有成员＋42 套 0 成员空套）
 ##   从 XEquipSuits.active 中剥离，不再作为「套装」生效；其固有特效改由本模块按 suit_single_fixed.json（表外空套兜底读 EquipSuits）
 ##   提供给角色（states／statesResist／skills／param／xparam／sparam／bResult），在 XTianqiLedger 中统一归进 equip（固定词条）桶；
-##   combat／empty 套总额不变，drop_money 33 套按 D308 压线且表内直出不落档。混合套（含 1 件档与 ≥2 件档：101 哥布林脚趾、143 xx套装）仍留 XEquipSuits。
+##   combat／empty 套总额不变，drop_money 34 套按 D308 压线且表内直出不落档。混合套（含 1 件档与 ≥2 件档：101 哥布林脚趾、143 xx套装）仍留 XEquipSuits。
 ## - 与 2A（XTianqiSuits.ENABLED）及 2B/2C（XTianqiSuits.TEMPLATE）完全解耦，不碰 suit_template.json。
 ## - 只对天启篇存档生效（XTianqi.active）；西游档、ENABLED=false 恒透传回原样。
 ## 入口：XEquipSuits._active_now（strip_single）、XEquipSuits.reward（merge_value）、
@@ -18,7 +18,7 @@ extends RefCounted
 ##       XTianqiDrop.sources_of（active）、XTianqiMoney.income_bonus（merge_value）、XGearInfo.details（is_fixed_suit／fixed_header／fixed_bonuses）。
 
 ## 回退开关（O-709，T672）：false＝天启篇单件套退回 XEquipSuits 套装系统（回到 2E 之前）；
-## T721（D310／D315）：#24 饮魔击杀回魔同受本开关＋XTianqi.active 守卫（#135 黄金腰包按 D315 撤回，另开卡重新设计）
+## T721（D310／D315）：#24 饮魔击杀回魔同受本开关＋XTianqi.active 守卫；#135 黄金腰包按 D315 撤回减益、D316 改为掉率／金钱各 +5%（走 drop_money 表，不在 COMBAT_DESC）
 static var ENABLED := true
 
 const TABLE_DATA := "res://modes/xiyou/tianqi_data/suit_single_fixed.json"
@@ -99,9 +99,9 @@ static func fixed_bonuses(suit_id: int) -> Array:
 ## T717 R1：4 套双计去重套（装备技能 277/281/351/4818 已去），成员备注里写技能效果的「被动:」行在天启篇不再显示
 const DEDUP_SUITS := [3, 215, 216, 219]
 ## T719：非 drop_money 但成员旧备注仍写无实际来源的掉率／精魂说法的拆出单件套：
-## #135 黄金腰包（A2543，单穿实测无任何掉率／精魂来源）、#172 黄金律法之鞋（A3985，原版空套无掉落效果）；
+## #172 黄金律法之鞋（A3985，原版空套无掉落效果）；
 ## 走与 drop_money 同一条 note_view／gear_note_views 清理链，只去成员旧备注里的掉率／精魂片段（空行整行去掉），同件其他词条与独立词缀照留。
-const STALE_DROP_SUITS := [135, 172]
+const STALE_DROP_SUITS := [172]
 ## 备注里写掉率／金钱的片段（物品掉落率+20%、物品掉落率提高30%、物品掉落增加15%、物品掉落+50、精魂获取率+100%、灵魂掉落+30%、金币掉落+40%、物品、精魂掉落+51%）
 const DROP_MONEY_FRAG := "(?:物品、精魂掉落|物品掉落率?|(?:精魂|灵魂|金币)(?:掉落率?|获取率))(?:提高|增加|额外)?\\s*[+＋]?\\s*\\d+%?"
 static var _re_pos: RegEx
@@ -112,7 +112,7 @@ static var _re_empty: RegEx
 
 
 ## 正式详情入口（XHelpCard._content：说明卡与装备页／物品页详情 detail_rows）的显示视图，只改显示副本：
-## - 33 套 drop_money 以及 STALE_DROP_SUITS（#135 黄金腰包、#172 黄金律法之鞋，T719）成员备注里原版的掉率／金钱／精魂片段去掉（原数已按 D308 压线或无实际来源）；去掉后整行没内容（如「特效:迈鸽()」「特效:黄金腰包()」）就整行不显示；
+## - 34 套 drop_money（含 T721 方案丙的 #135 黄金腰包）以及 STALE_DROP_SUITS（#172 黄金律法之鞋，T719）成员备注里原版的掉率／金钱／精魂片段去掉（原数已按 D308 压线或无实际来源）；去掉后整行没内容（如「特效:迈鸽()」「特效:黄金腰包()」）就整行不显示；
 ## - DEDUP_SUITS 成员备注的「被动:」行（写的是已去掉的装备技能）不显示；
 ## - 每个有效果的拆出单件套补一行「固有特效：<显示名>（压线去重后的实际效果）」；无效果的空套（#172 黄金律法鞋子掉落）不补，省略空标题，
 ##   同件别的备注行（如黄金律法之鞋的多件套说明）照旧。
@@ -238,7 +238,7 @@ static func _take_line(own: Dictionary, line: String) -> bool:
 ## 返修 R3（P3-2，小o 复核实测）：25／55 的 1250／5250 是原版状态原值，天启篇经 XTianqiNoX6.program_hp 折算，对中性目标实扣 83／350，
 ## 不写原值，改写「物理普通攻击命中时追加雷电／自然伤害，伤害随目标对应抗性变化」；
 ## T721（D310／D315）：实装 #24 饮魔击杀敌人恢复 10% 最大魔法（每次行动最多触发 1 次），固有特效说明改为实际效果；
-## #135 黄金腰包（699 重伤＋700 鱼咒）为自身减益，按 Kyo 12-06 D315 不真生效、另开卡重新设计，保持「暂无实际战斗效果」。
+## #135 黄金腰包原版 699 重伤＋700 鱼咒为自身减益，Kyo 12-06 D315 不要真生效，D316 改走 drop_money 表（黄金，黄金！：掉率、金钱各 +5%），不再列 COMBAT_DESC。
 const COMBAT_DESC := {
 	8: "造成的生命伤害+5%",
 	24: "击杀敌人时恢复10%最大魔法，每次行动最多触发1次",
@@ -249,7 +249,6 @@ const COMBAT_DESC := {
 	67: "自身陷入黑暗：命中率-50%，免疫石化",
 	106: "受到的生命伤害有30%改由魔法值承受，魔法扣完后不再分担",
 	113: "所有技能必定命中、不会被反击或反射，命中率+1000%",
-	135: "暂无实际战斗效果",
 	192: "开战时恢复200能量",
 	193: "开战时恢复200能量",
 	194: "开战时恢复100能量并回满魔法，每回合恢复25%魔法和25点能量",

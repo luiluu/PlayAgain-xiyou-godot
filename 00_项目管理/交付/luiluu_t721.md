@@ -3,7 +3,8 @@
 - 车道／工作者：T721 饮魔击杀回魔（黄金腰包部分已按 D315 撤回）（小A，Neon＋high，P8）
 - 状态：可合并
 - 依据：D310（Kyo 12-06 事项 137）：T717 查出 `#24` 饮魔击杀回魔力代码未结算（状态 49 行动开始程序编译为 noop、技能 586 仅显示标记）；`#135` 黄金腰包 699／700 进了装备状态列表但 `battler.gd:896` 只读 `state_ids`，八项属性加值全 0。只管天启篇，西游档零改动。
-- 返修 R1（Kyo 12-06 D315）：黄金腰包「重伤与鱼咒」是自身减益，不要真生效，改为另开卡（T727）重新设计；本次只撤腰包部分，饮魔击杀回魔 10% 保持不动。
+- 返修 R1（Kyo 12-06 D315）：黄金腰包「重伤与鱼咒」是自身减益，不要真生效，改为另开卡（T727）重新设计；本次先撤腰包减益，饮魔击杀回魔 10% 保持不动。
+- 追加 D316（Kyo 12-06，方案丙，同卡做）：黄金腰包 #135 固有特效改为「黄金，黄金！」——掉率、金钱各 +5%（合 D308 单件两样都有各 5%）；走 T717 已合的单件套来源（`XTianqiDrop.sources_of`／`XTianqiMoney.income_bonus` 读 `suit_single_fixed.json`），不另起一套。
 - 查重：`git log github/main --grep="T721\|饮魔\|黄金腰包" --oneline -20` 仅见 `5cc99d8a9`（T719 清旧掉率／精魂备注）、`fcf513614`（T717 R2 交付单）、`c527a7548`（T672 R1 标题去占位），无 T721 重复提交。
 
 ## 变更记录草稿
@@ -12,14 +13,15 @@
 
 - 玩家可见：
   - 「麦克莱恩的饮魔手套」固有特效「饮魔」现已实装实际战斗效果：击杀敌人时恢复 10% 最大魔法，每次行动最多触发 1 次；装备详情固有特效说明已由「暂无实际战斗效果」更新为实际效果。
-  - 「黄金腰包」固有特效说明保持「暂无实际战斗效果」，不改动，后续重新设计。西游档保持不变。
+  - 「黄金腰包」固有特效改为「黄金，黄金！」：物品掉落率 +5%、精魂掉落率（金钱）+5%（原先写「重伤与鱼咒」且无实际效果）。西游档保持不变。
 - 更新 `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_suit_fixed.gd`：
   - 新增 `#24` 饮魔击杀回魔结算（`KILL_MP_SUIT := 24`、`KILL_MP_PCT := 10` 整数百分比，每次行动最多触发 1 次）：新增 `kill_mp_pct`、`start`、`begin_action`、`after_apply`、`end_action`、`followup_kill`、`finish`、`battle_stats`，覆盖直接击杀、AOE 多杀去重、序列 `IMMORTAL` 延迟确认与自动复活不触发、追加出手（七印派生／再释放／技能追加释放）补发与去重、非敌人／尸体／死亡攻击者不触发，全程由 `ENABLED` 与 `XTianqi.active` 守卫。
-  - 更新 `COMBAT_DESC`：`24` 改为「击杀敌人时恢复10%最大魔法，每次行动最多触发1次」；`135` 保持「暂无实际战斗效果」（D315）。
+  - 更新 `COMBAT_DESC`：`24` 改为「击杀敌人时恢复10%最大魔法，每次行动最多触发1次」；`135` 移出 `COMBAT_DESC`（不再是战斗类，说明由掉率／金钱表生成）。
 - `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/battler.gd`：`param_state` 循环回到原样 `for id in state_ids:`（R1 撤回，与 github/main 一致）。
 - 更新 `03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/battle_logic.gd` 与 `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_qiyin_effects.gd`：在开战、行动开始、每次 `apply` 后、行动结束、追加击倒结算与战斗结束处接入 `XTianqiSuitFixed` 击杀回魔钩子。
 - `03_再刷重制_Godot/07_开发环境/发行空壳特例.json`：R1 删除腰包专用的 `param_state_ids` 登记。
-- 更新 `03_再刷重制_Godot/01_Godot工程/tests/xiyou_tianqi_suit_fixed.gd`：新增 `t721_yinmo24_kill_mp_recovery`、`t721_combat_desc_player_text`（R1 改回：135 仍为「暂无实际战斗效果」）并扩展 `xiyou_zero_change` 与 `combat_empty_16_before_eq_after`（R1 后 37/37 全通过）。
+- D316：`modes/xiyou/tianqi_data/suit_single_fixed.json` 的 `#135` 由 combat（states 699／700）改为 drop_money（`drop_plus` 5、`money_plus` 5、`display_name`「黄金，黄金！」）；`tianqi_suit_fixed.gd` 的 `STALE_DROP_SUITS` 去掉 135（只剩 172）；`03_转换工具/天启篇数据校验.py` 加 `SUIT_SINGLE_REDESIGN`（135 期望效果）、改名表 135→「黄金，黄金！」、计数 33→34 套 drop_money（`测试天启篇数据校验.py` 同步，213 项全过）；专项新增 `t721_belt135_drop_money`，并按套数变化改 `all_49_open_closed_split`（34／15）、`r2_combat_desc_real_effects`（14 套）、`r3_drop_money_38_instances`（39 个成员）、`gear_info_titles_no_placeholder`、`t719_belt_and_law_shoe_stale_drop_cleaned`，混穿次序用例把腰带 A2543 换成眼罩 A1611。
+- 更新 `03_再刷重制_Godot/01_Godot工程/tests/xiyou_tianqi_suit_fixed.gd`：新增 `t721_yinmo24_kill_mp_recovery`、`t721_combat_desc_player_text`（R1 改回：135 仍为「暂无实际战斗效果」）并扩展 `xiyou_zero_change` 与 `combat_empty_16_before_eq_after`（D316 后 38/38 全通过）。
 - 新增 D271 量数脚手架 `03_再刷重制_Godot/01_Godot工程/tests/virtual_player/t721_suit_fixed_bench.gd`／`.gd.uid`／`.tscn` 与原始量数结果 `00_项目管理/归档/交付截图/luiluu_t721/T721_量数/t721_bench.json`。
 - 实机截图入仓：`00_项目管理/归档/交付截图/luiluu_t721/t721_equip_yinmo.png`（麦克莱恩的饮魔手套正式装备页详情）；黄金腰包截图 `t721_equip_belt.png` 已随 D315 撤回删除。
 - 回退：沿用 `XTianqiSuitFixed.ENABLED = false`（O-709），一键退回饮魔击杀回魔与新说明；西游档由 `XTianqi.active` 守卫全程零改动。
@@ -29,10 +31,11 @@
 1. **饮魔：实装击杀回魔力，回多少对照同档单件套给出数值并写依据，交付单列出对照**：✓。
    - 定值：**击杀敌人时恢复 10% 最大魔法（整数百分比，遵附则 E），每次行动最多触发 1 次**。详细同档单件套与天启篇回复体系对照表及依据见下节。
    - 专项 `t721_yinmo24_kill_mp_recovery` 覆盖直接击杀、满蓝截顶、AOE 多杀去重、序列 `IMMORTAL` 延迟确认与被救活不触发、追加出手击杀与防双触发、击杀友方／尸体不触发、`ENABLED=false` 回退；D271 C 档 32 层实打 2 场胜局均实测触发回魔（种子 1 回 6846、种子 2 回 4120，合计 10966）。
-2. **黄金腰包：八项属性加成真生效**：已撤（Kyo 12-06 D315：重伤与鱼咒是自身减益，不要真生效，另开卡 T727 重新设计）。代码、专项断言、发行空壳特例、实机截图均已回到原样；`COMBAT_DESC[135]` 保持「暂无实际战斗效果」。
-3. **固有特效说明改成实际效果，对玩家口吻**：饮魔 ✓；黄金腰包已撤（D315，保持原说明）。
-   - `#24` 饮魔：`击杀敌人时恢复10%最大魔法，每次行动最多触发1次`；玩家口吻，无内部字眼，正式详情与旧详情一致（新玩家可见文字待小A 审）。
-4. **专项覆盖，只管天启篇，西游档零改动（XTianqi.active 守卫）**：✓（饮魔；腰包部分已撤）。
+2. **黄金腰包：八项属性加成真生效**：已撤（Kyo 12-06 D315：重伤与鱼咒是自身减益，不要真生效）；改由 D316 方案丙：「黄金，黄金！」掉率、金钱各 +5%。专项 `t721_belt135_drop_money` 实测单穿 A2543：`sources_of` 恰多 1 条（固有特效、值 5）、`party_bonus` +5、`income_bonus` +5，699／700 不再上身、`param_state` 八项全 0，不与别的来源双计。
+3. **固有特效说明改成实际效果，对玩家口吻**：✓。
+   - `#24` 饮魔：`击杀敌人时恢复10%最大魔法，每次行动最多触发1次`；
+   - `#135` 黄金，黄金！：`物品掉落率+5%，精魂掉落率+5%`（照 T717 掉落／金钱固有特效的叫法）；两处正式详情、说明卡一致，旧备注的掉率／精魂句已清掉（新玩家可见文字待小A 审）。
+4. **专项覆盖，只管天启篇，西游档零改动（XTianqi.active 守卫）**：✓（饮魔＋腰包掉率／金钱；西游档 A2543 详情仍是原版 15%／30%，`param_state` 与空装一致）。
    - 全部入口由 `XTianqiSuitFixed.on()`／`_battle_on()`（`ENABLED and XTianqi.active`）守卫；专项 `xiyou_zero_change` 核对西游档下 A632 与 A2543 的 `detail_rows`／`content` 开关逐行相等、穿 A632 击杀敌人回魔为 0。
 
 ## #24 饮魔回魔数值对照与依据
@@ -60,7 +63,7 @@
 
 ## 数值报告：逐种子分布
 
-- **R1 注（D315）**：下表与第 2 节中「黄金腰包」列为首轮量数留档，该部分**已撤（D315）**，不重跑；饮魔列与空栏对照不受影响。
+- **R1 注（D315）**：下表与第 2 节中「黄金腰包」列为首轮量数留档，该部分**已撤（D315，腰包改为掉率／金钱各 +5%，不再有属性减益）**，不重跑；饮魔列与空栏对照不受影响。
 - 口径（来源 D310）：基准队 D271 A／C 档 32 层（守层者伏羲，Troop 468）；种子 1、2、3（对应 war／famine／death 三线）；每组对照三臂（清空护手＋腰带栏位对照 `bare_slot` vs 护手栏穿 A632 `yinmo_24` vs 腰带栏穿 A2543 `belt_135`），并另量队长纯空装 vs 单穿 A2543 的八项属性实测值；剔除规则：事件中止（`aborted == true`）场次剔除并写明。
 - 跑法：`tests/virtual_player/t721_suit_fixed_bench.tscn -- --out=...`，单 Godot 进程、`--headless --audio-driver Dummy`、临时 `HOME`、测试模式关（`VP_TEST_MODE|entry=t438_d271_benchmark|real=false|isolated=false`）、起前 `pgrep -x Godot` 为 3，0 个 SCRIPT ERROR。原始数据入仓：`00_项目管理/归档/交付截图/luiluu_t721/T721_量数/t721_bench.json`。
 - 剔除情况：全部 18 场（6 种子 × 3 臂）均无事件中止（`aborted=false`），**剔除 0 场，6/6 组全部计入**。
@@ -108,13 +111,13 @@
 
 ## 交接板
 
-- 下一步：`#24` 饮魔击杀回魔（10% 最大魔法，每次行动最多 1 次）已按 D310 实装并验证；`#135` 黄金腰包按 D315 撤回，另开卡 T727 重新设计。待小A 文字复核饮魔新 `COMBAT_DESC`。
-- 用户试玩说明：「麦克莱恩的饮魔手套」现可在击杀敌人时恢复 10% 最大魔法（每次行动最多触发 1 次），装备详情说明同步更新；「黄金腰包」本次无变化。
+- 下一步：`#24` 饮魔击杀回魔（10% 最大魔法，每次行动最多 1 次）已按 D310 实装并验证；`#135` 黄金腰包按 D315 撤回减益、D316 改为「黄金，黄金！」掉率／金钱各 +5%（T727 重新设计卡可据此关闭或另定）。待小A 文字复核饮魔新 `COMBAT_DESC`。
+- 用户试玩说明：「麦克莱恩的饮魔手套」现可在击杀敌人时恢复 10% 最大魔法（每次行动最多触发 1 次），装备详情说明同步更新；「黄金腰包」固有特效改为「黄金，黄金！」，掉率、金钱各 +5%。
 - 需要用户决定：无（若 Kyo 对 `#24` 饮魔 10% 回魔幅度或每动 1 次口径有调整需求，直接改 `XTianqiSuitFixed.KILL_MP_PCT` 即可）。
 
 ## 进度账
 
-- 天启篇套装线（2E）：D310 尾项中 `#24` 饮魔击杀回魔实装完成；`#135` 黄金腰包按 D315 撤回、转 T727 重新设计。
+- 天启篇套装线（2E）：D310 尾项中 `#24` 饮魔击杀回魔实装完成；`#135` 黄金腰包按 D315 撤回减益、D316 改为掉率／金钱各 +5%。
 
 ## 可优化（流程／工具／效率）
 
@@ -124,12 +127,13 @@
 
 | 函数／开关 | 调用方 N 处（附 grep 命令） | 逐处结论 |
 | --- | --- | --- |
-| `XBattler.param_state` | R1 后无改动 | 第 901 行循环已回到 `for id in state_ids:`，与 github/main 完全一致（`git diff github/main -- 03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/battler.gd` 为空）。 |
+| `XBattler.param_state`（无改动） | R1 后无改动 | 第 901 行循环已回到 `for id in state_ids:`，与 github/main 完全一致（`git diff github/main -- 03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/battler.gd` 为空）。 |
 | `XTianqiSuitFixed.start`／`begin_action`／`after_apply`／`end_action`／`followup_kill`／`finish`（新增） | 6 处正式入口（`battle/battle_logic.gd:288,1716,2831,3449,4520` 5 处，`core/tianqi_qiyin_effects.gd:839` 1 处） | 全程由 `_battle_on`（`ENABLED and XTianqi.active`）守卫；仅对穿戴 `#24` 饮魔且存活的 `XActor` 击杀敌人时生效，单次行动最多 1 次；发行空壳均为无返回空操作；西游档零开销零改动。 |
 | `XTianqiSuitFixed.combat_desc`（`COMBAT_DESC` 值更新） | 1 处正式入口＋2 处内部／测试（`git grep -nF 'XTianqiSuitFixed.combat_desc' -- '03_再刷重制_Godot/01_Godot工程/*.gd'`：`ui/gear_info.gd:39`，`core/tianqi_suit_fixed.gd:271`，`tests/xiyou_tianqi_suit_fixed.gd` 2 处） | 仅更新键 `24` 与 `135` 的展示文字；由 `on()` 守卫，西游档与关开关不走此路径。 |
-| 开关 `XTianqiSuitFixed.ENABLED`（O-709） | — | 沿用 T672 既有回退开关，`false` 一键关闭 `#24` 击杀回魔与新说明。 |
+| 开关 `XTianqiSuitFixed.ENABLED`（O-709） | — | 沿用 T672 既有回退开关，`false` 一键关闭 `#24` 击杀回魔、`#135` 掉率／金钱与新说明。 |
 
 ## 本分支提交
 
 - a8156b98a T721 实装 #24 饮魔击杀回魔 10% 与 #135 黄金腰包 param_state 八项属性生效（D310）
 - 76b8ff006 T721 返修 R1：按 D315 撤回 #135 黄金腰包自身减益生效，保留 #24 饮魔击杀回魔 10%
+- （本提交）T721 D316：黄金腰包 #135 改为「黄金，黄金！」掉率／金钱各 +5%，补专项与校验

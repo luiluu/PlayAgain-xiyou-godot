@@ -2024,7 +2024,7 @@ class SuitSingleFixedCheckTest(unittest.TestCase):
         self.assertEqual(len(self.t['suits']), 49)
         self.assertEqual(len(self.t['empty_single_ids']), 42)
         dm = [e for e in self.t['suits'].values() if e['category'] == 'drop_money']
-        self.assertEqual(len(dm), 33)
+        self.assertEqual(len(dm), 34)
 
     def test_rejects_drop_money_over_cap(self):
         t = copy.deepcopy(self.t)

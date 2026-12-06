@@ -5302,11 +5302,13 @@ SUIT_OPEN_ETYPES = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13, 16, 17}
 SUIT_TITLE_PLACEHOLDER = re.compile(r'[xX]{2}|(^|\s)[新旧](\s|$)')
 # T717（Kyo 12-05 D308）：单件掉率＋金钱合计上限、4 套双计去掉的技能、T672 R1＋T717 标题改名
 SUIT_SINGLE_DROP_MONEY_CAP = 10
+# T721（Kyo 12-06 D316 方案丙）：#135 黄金腰包固有特效重做为「黄金，黄金！」掉率、金钱各 +5%（原版 699／700 自身减益不要），不再按原记录推算
+SUIT_SINGLE_REDESIGN = {135: {'drop_plus': 5, 'money_plus': 5}}
 SUIT_SINGLE_DEDUP_SKILLS = {3: [277], 215: [277, 281], 216: [351], 219: [4818]}
 SUIT_SINGLE_TITLE_RENAMES = {
     32: '凯旋',
     80: '寻珍',
-    135: '重伤与鱼咒',
+    135: '黄金，黄金！',
     192: '先声',
     193: '蓄势',
     213: '至臻收割',
@@ -5317,6 +5319,8 @@ SUIT_SINGLE_TITLE_RENAMES = {
 def _expected_single_suit_effects(sid: int, category: str, rec: dict) -> dict:
     """按 T672＋T717（D308）口径由 EquipSuits 原记录推算 suit_single_fixed.json 期望 effects：
     combat／empty 保持与原版 1 件档精确相等；drop_money 去掉双计技能并压线至 drop_plus+money_plus≤10（两样都有各 5）。"""
+    if sid in SUIT_SINGLE_REDESIGN and category == 'drop_money':
+        return dict(SUIT_SINGLE_REDESIGN[sid])
     eff = _extract_single_suit_effects(rec)
     if category != 'drop_money':
         return eff
@@ -5407,7 +5411,7 @@ def _extract_single_suit_effects(rec: dict) -> dict:
 def suit_single_fixed_rules(t: dict, suits_db: list = None, suit_tpl: dict = None) -> list:
     """2E 单件套拆归固定词条表校验（T672＋T717 D308）：表头齐全；suits 标准正整数键、不与 suit_template 或 2D 招牌冲突；
     每套 category 合法、ledger_bucket == 'equip'、members 非空且栏位标记与 13 栏一致；
-    drop_money 33 套掉率＋金钱合计 ≤10（整数、两样都有各 5），#3/#215/#216/#219 去掉双计技能 277/281/351/4818；
+    drop_money 34 套掉率＋金钱合计 ≤10（整数、两样都有各 5），#3/#215/#216/#219 去掉双计技能 277/281/351/4818；
     给了 EquipSuits.json 时，核对全库纯单件套（有成员 49 套＋0 成员 42 套）一套不少、一套不多，
     combat／empty 与原版 1 件档精确一致，drop_money 与 D308 压线去重目标一致。"""
     bad, check = _checker()

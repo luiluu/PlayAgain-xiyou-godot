@@ -2,8 +2,8 @@ extends Node
 ## 【小A·T672／T717】天启篇原版单件套装拆归固定词条／装备固有特效专项（养成线二期 2E＋D308 压线去重）：
 ## 一、数据表 suit_single_fixed.json 全量核对：49 套有成员纯单件套＋42 套空单件套，与 suit_template 零重叠，混合套 101／143 不入表。
 ## 二、全库 49 套有成员纯单件套逐套核对：
-##     - 15 套 combat＋1 套 empty（16 套）：拆前（ENABLED=false）vs 拆后（ENABLED=true）全部精确相等；
-##     - 33 套 drop_money：按 D308 压线至单件 drop_plus+money_plus≤10（两样都有各 5，单掉率 #3=7 其余=10，单金钱 #13=10），表内直出不落档；
+##     - 14 套 combat＋1 套 empty（15 套；T721 D316 起 #135 转 drop_money）：拆前（ENABLED=false）vs 拆后（ENABLED=true）全部精确相等；
+##     - 34 套 drop_money（含 #135 黄金腰包，T721 D316）：按 D308 压线至单件 drop_plus+money_plus≤10（两样都有各 5，单掉率 #3=7 其余=10，单金钱 #13=10），表内直出不落档；
 ##     - 4 套双计（#3/#215/#216/#219）：去掉技能 277/281/351/4818，XTianqiDrop.sources_of 与 XTianqiMoney.income_bonus 不再重复算。
 ## 三、总账归属（XTianqiLedger）：单件套状态（#8 缝合 38、#194 魔星 630、#113 人马必胜 648、#67 黑暗 5、#135 重伤 699/鱼咒 700 等）
 ##     与单件套技能（#24 饮魔 586 等）从 suit/actor 拆归 equip（固定词条桶）；#8 缝合实打伤害与终伤 +5% 拆前拆后完全一致；
@@ -134,8 +134,8 @@ func _run() -> void:
 	var enemy: XEnemy = lg.enemies[0]
 
 	# 二、全库 49 套有成员纯单件套逐套核对：
-	#   - combat（15 套）＋empty（1 套）：拆前（ENABLED=false）vs 拆后（ENABLED=true）精确相等
-	#   - drop_money（33 套）：按 D308 压线 ≤10%（两样都有各 5），表内直出不落档
+	#   - combat（14 套）＋empty（1 套）：拆前（ENABLED=false）vs 拆后（ENABLED=true）精确相等
+	#   - drop_money（34 套）：按 D308 压线 ≤10%（两样都有各 5），表内直出不落档
 	_equip_records(a, [])
 	var bare_drop := XTianqiDrop.party_bonus(s, [a])
 	var bare_money := XTianqiMoney.income_bonus([a], s)
@@ -191,7 +191,7 @@ func _run() -> void:
 		var in_fixed := XTianqiSuitFixed.active_suits(a).has(sid)
 		if in_suit or not in_fixed:
 			strip_fail.append({"suit": sid, "in_suit": in_suit, "in_fixed": in_fixed})
-	_check("all_49_open_closed_split", open_cnt == 40 and closed_cnt == 9 and dm_cnt == 33 and ce_cnt == 16, [open_cnt, closed_cnt, dm_cnt, ce_cnt])
+	_check("all_49_open_closed_split", open_cnt == 40 and closed_cnt == 9 and dm_cnt == 34 and ce_cnt == 15, [open_cnt, closed_cnt, dm_cnt, ce_cnt])
 	_check("combat_empty_16_before_eq_after", combat_mismatch.is_empty(), combat_mismatch.slice(0, 3))
 	_check("drop_money_33_capped_le10", cap_mismatch.is_empty(), cap_mismatch.slice(0, 5))
 	_check("all_49_stripped_to_fixed", strip_fail.is_empty(), strip_fail.slice(0, 3))
@@ -260,9 +260,9 @@ func _run() -> void:
 	_check("knife8_damage_exact_equal", int(dmg_knife_before.value) == int(dmg_knife_after.value) and int(dmg_knife_after.value) > 0, [dmg_knife_before.value, dmg_knife_after.value])
 	_check("knife8_ledger_zero_violations", XTianqiLedger.violations.is_empty(), XTianqiLedger.violations)
 
-	# 3b. 其余代表状态套（#194 魔星 St630、#113 割魂刀 St648、#67 眼罩 St5、#135 黄金腰包 St699/700）全归 equip 桶
+	# 3b. 其余代表状态套（#194 魔星 St630、#113 割魂刀 St648、#67 眼罩 St5）全归 equip 桶
 	var st_bucket_bad := []
-	for pair in [[4094, "armor", 630], [1071, "weapon", 648], [1611, "armor", 5], [2543, "armor", 699], [2543, "armor", 700]]:
+	for pair in [[4094, "armor", 630], [1071, "weapon", 648], [1611, "armor", 5]]:
 		var g := _db_gear(str(pair[1]), int(pair[0]))
 		var st_obj := XDB.rec("States", int(pair[2]))
 		XTianqiSuitFixed.ENABLED = false
@@ -388,7 +388,7 @@ func _run() -> void:
 	var song_m: Dictionary = suits_map["32"].members[0]
 	var song_heads: Array = head_of.call(str(song_m.kind), int(song_m.id))
 	_check("gear_info_titles_no_placeholder",
-		title_bad.is_empty() and belt_heads == ["固有特效：重伤与鱼咒"] and song_heads == ["固有特效：凯旋"],
+		title_bad.is_empty() and belt_heads == ["固有特效：黄金，黄金！"] and song_heads == ["固有特效：凯旋"],
 		[title_bad.slice(0, 5), belt_heads, song_heads])
 	# T717 验收 4：5 套改名（含 #80 四件共用「寻珍」）＋ #172 空标题省略＋压线去重数值展示一致
 	var rename_checks := [
@@ -504,7 +504,7 @@ func _run() -> void:
 	_equip_records(a, [])
 	XSkillShare.refresh(s, share_rec)
 
-	# 4h. T717 返修 R2（P3-2）：15 套战斗类固有特效写实际效果（COMBAT_DESC），不复用状态名、技能标签；数对得上代码
+	# 4h. T717 返修 R2（P3-2）：14 套战斗类固有特效写实际效果（COMBAT_DESC），不复用状态名、技能标签；数对得上代码
 	var combat_ids := []
 	for k in suits_map:
 		if str(suits_map[k].category) == "combat":
@@ -534,9 +534,9 @@ func _run() -> void:
 	var num_ok: bool = eff_amt.call(607) == 200.0 and eff_amt.call(609) == 200.0 and eff_amt.call(857) == 50.0 \
 		and str(XDB.rec("States", 50).note).contains("baseDamage = 1250") and str(XDB.rec("States", 97).note).contains("baseDamage = 5250") \
 		and sx == [0, 0, -17, -58, -17, -59, -38, -111] and XTianqiBase.shuxing_on()
-	_check("r2_combat_desc_real_effects", combat_ids.size() == 15 and desc_ids == combat_ids and cd_bad.is_empty() and num_ok, [combat_ids, desc_ids, cd_bad.slice(0, 5), sx])
+	_check("r2_combat_desc_real_effects", combat_ids.size() == 14 and desc_ids == combat_ids and cd_bad.is_empty() and num_ok, [combat_ids, desc_ids, cd_bad.slice(0, 5), sx])
 
-	# 4i. T717 返修 R3（P2-3）：33 套 drop_money 全部 38 个成员逐件做成装备实例（XGear.template）走正式详情 detail_rows：
+	# 4i. T717 返修 R3（P2-3）：34 套 drop_money 全部 39 个成员逐件做成装备实例（XGear.template）走正式详情 detail_rows：
 	# 标题恰 1 行且数值等于表值，其余行不再有掉率／金钱旧文案。A2664／A2984／A4110 的备注先被元素视图改写、A4514 止戈另有技能重构
 	# 改写的掉率行——成员原件备注同样过 XHelpCard.gear_note_views 再定位，四件旧掉率行去掉、同行别的词条留着。
 	var inst_rows := func(kind: String, gid: int) -> Array:
@@ -575,15 +575,15 @@ func _run() -> void:
 		var nv := str(XTianqiSuitFixed.note_view(g4).get("note", ""))
 		if drm_re.search(esc_re.sub(nv.replace(XTianqiSuitFixed.LABEL_HEADER, "##"), "", true).split("##")[0]) != null:
 			raw_miss += 1
-	_check("r3_drop_money_38_instances", inst_n == 38 and inst_bad.is_empty() and four_ok and raw_miss == 4, [inst_n, inst_bad.slice(0, 5), r2664, r4110, r4514, raw_miss])
+	_check("r3_drop_money_38_instances", inst_n == 39 and inst_bad.is_empty() and four_ok and raw_miss == 4, [inst_n, inst_bad.slice(0, 5), r2664, r4110, r4514, raw_miss])
 
 	# 4j. T717 返修 R3（P3-2）＋T721（D310／D315）：#25／#55 不写状态原值；#24 饮魔实装后改写实际效果；
-	# #135 黄金腰包按 D315 撤回不真生效，param_state 实测八项全 0、说明保持「暂无实际战斗效果」；战斗类成员旧备注改写照旧。
+	# #135 黄金腰包按 D315 撤回自身减益（param_state 实测八项全 0、699／700 不上身），D316 改为掉率／金钱各 +5%；战斗类成员旧备注改写照旧。
 	var want_desc_24 := "击杀敌人时恢复10%最大魔法，每次行动最多触发1次"
-	var want_desc_135 := "暂无实际战斗效果"
+	var want_desc_135 := "物品掉落率+5%，精魂掉落率+5%"
 	var r3_desc_ok := XTianqiSuitFixed.combat_desc(25) == "物理普通攻击命中时追加雷电伤害，伤害随目标雷电抗性变化" \
 		and XTianqiSuitFixed.combat_desc(55) == "物理普通攻击命中时追加自然伤害，伤害随目标自然抗性变化" \
-		and XTianqiSuitFixed.combat_desc(135) == want_desc_135 and XTianqiSuitFixed.combat_desc(24) == want_desc_24 \
+		and XTianqiSuitFixed.combat_desc(135) == "" and XTianqiSuitFixed.combat_desc(24) == want_desc_24 \
 		and XTianqiSuitFixed.combat_desc(192) == "开战时恢复200能量" and XTianqiSuitFixed.combat_desc(193) == "开战时恢复200能量"
 	_equip_records(a, [_db_gear("armor", 2543)])
 	var belt_states := a.states().map(func(x): return int(x.get("id", 0)))
@@ -592,7 +592,7 @@ func _run() -> void:
 	for i in range(8):
 		belt_ps.append(a.param_state(i, 1000.0))
 	_equip_records(a, [])
-	var belt_ok := belt_suits.has(135) and belt_ps == [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	var belt_ok := belt_suits.has(135) and belt_ps == [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] and not belt_states.has(699) and not belt_states.has(700)
 	var fx_rows := {}
 	for fx in [["armor", 487], ["weapon", 1662], ["armor", 4094], ["armor", 637], ["armor", 1558], ["armor", 4127], ["weapon", 1657]]:
 		fx_rows[fx[1]] = inst_rows.call(str(fx[0]), int(fx[1]))
@@ -609,15 +609,15 @@ func _run() -> void:
 		and fx_rows[1657].any(func(t): return str(t).contains("战斗开始时恢复能量200"))
 	_check("r3_combat_desc_and_member_notes", r3_desc_ok and belt_ok and fx_ok, [r3_desc_ok, belt_suits, belt_states, belt_ps, fx_rows])
 
-	# 4k. T719：黄金腰包（A2543，#135 战斗类）与黄金律法之鞋（A3985，#172 空套）旧掉率／精魂备注清理：
-	# 两件单穿均无任何掉率／精魂来源；正式详情 detail_rows 与说明卡 content 均删净旧掉率／精魂说法，
+	# 4k. T719＋T721（D316）：黄金腰包（A2543，#135 现为 drop_money「黄金，黄金！」）与黄金律法之鞋（A3985，#172 空套）旧掉率／精魂备注清理：
+	# 黄金律法之鞋单穿无任何掉率／精魂来源（黄金腰包的实测来源见 t721_belt135_drop_money）；正式详情 detail_rows 与说明卡 content 均删净旧掉率／精魂说法，
 	# 同件其他词条与合入的独立 Mod 词缀照旧保留；关开关回原样；A3985 在 ARMOR_FINAL 下经 gear_note_views 同样清净。
 	_equip_records(a, [])
 	var t719_bare_d := XTianqiDrop.party_bonus(s, [a])
 	var t719_bare_m := XTianqiMoney.income_bonus([a], s)
 	var t719_bare_n := XTianqiDrop.sources_of(a).size()
 	var t719_zero_src := true
-	for gid in [2543, 3985]:
+	for gid in [3985]:
 		_equip_records(a, [XGear.template("armor", gid)])
 		if not is_equal_approx(XTianqiDrop.party_bonus(s, [a]) - t719_bare_d, 0.0) \
 				or not is_equal_approx(XTianqiMoney.income_bonus([a], s) - t719_bare_m, 0.0) \
@@ -644,12 +644,12 @@ func _run() -> void:
 	shoe_mod["affixIds"] = [{"table": "Weapons", "id": 148, "kind": "suffix"}]
 	XGear.combine(shoe_mod, mod148, "suffix")
 	var shoe_mod_rows: Array = XHelpCard.detail_rows(shoe_mod, 392.0).map(func(r): return esc_re.sub(str(r[0]), "", true))
-	var t719_belt_ok: bool = not (belt_det + belt_card).any(func(t): return str(t).contains("物品掉落") or str(t).contains("精魂获取") or str(t).contains("黄金腰包(")) \
+	var t719_belt_ok: bool = not (belt_det + belt_card).any(func(t): return str(t).contains("物品掉落率+15%") or str(t).contains("精魂获取") or str(t).contains("黄金腰包(") or str(t).contains("重伤") or str(t).contains("鱼咒")) \
 		and belt_det.any(func(t): return str(t).contains("闪避率+10%")) \
 		and belt_det.any(func(t): return str(t).contains("暴击率+10%")) \
 		and belt_det.any(func(t): return str(t).contains("命中率+10%")) \
-		and belt_det.has("固有特效：重伤与鱼咒（" + want_desc_135 + "）") \
-		and belt_card.has("固有特效：重伤与鱼咒（" + want_desc_135 + "）") \
+		and belt_det.has("固有特效：黄金，黄金！（" + want_desc_135 + "）") \
+		and belt_card.has("固有特效：黄金，黄金！（" + want_desc_135 + "）") \
 		and belt_det_off.any(func(t): return str(t).contains("物品掉落率+15%") and str(t).contains("精魂获取率+30%")) \
 		and belt_mod_rows.has("Mod特效：物品掉落+20%") and not belt_mod_rows.any(func(t): return str(t).contains("物品掉落率+15%"))
 	var t719_shoe_ok: bool = not (shoe_det + shoe_card).any(func(t): return str(t).contains("物品掉落") or str(t).contains(XTianqiSuitFixed.LABEL_HEADER)) \
@@ -665,6 +665,29 @@ func _run() -> void:
 	_check("t719_belt_and_law_shoe_stale_drop_cleaned", t719_zero_src and t719_belt_ok and t719_shoe_ok,
 		[t719_zero_src, t719_belt_ok, t719_shoe_ok, belt_det, shoe_det, shoe_det_fin, belt_mod_rows, shoe_mod_rows])
 
+	# 4k2. T721（D316 方案丙）：#135 黄金腰包固有特效「黄金，黄金！」＝掉率、金钱各 +5%，走 XTianqiDrop.sources_of／XTianqiMoney.income_bonus 的单件套来源，不另起一套、不双计。
+	_equip_records(a, [])
+	var d135_bare := XTianqiDrop.party_bonus(s, [a])
+	var m135_bare := XTianqiMoney.income_bonus([a], s)
+	var src135_bare := XTianqiDrop.sources_of(a).size()
+	_equip_records(a, [XGear.template("armor", 2543)])
+	var d135_src: Array = XTianqiDrop.sources_of(a).filter(func(x): return str(x.name) == XTianqiSuitFixed.LABEL_DROP_SRC)
+	var d135_gain := XTianqiDrop.party_bonus(s, [a]) - d135_bare
+	var m135_gain := XTianqiMoney.income_bonus([a], s) - m135_bare
+	var src135_n := XTianqiDrop.sources_of(a).size() - src135_bare
+	var st135 := a.states().map(func(x): return int(x.get("id", 0)))
+	var ps135 := []
+	for i in range(8):
+		ps135.append(a.param_state(i, 1000.0))
+	XTianqiSuitFixed.ENABLED = false
+	var d135_off := XTianqiDrop.party_bonus(s, [a]) - d135_bare
+	XTianqiSuitFixed.ENABLED = true
+	_equip_records(a, [])
+	_check("t721_belt135_drop_money", d135_src.size() == 1 and is_equal_approx(float(d135_src[0].value), 5.0) and src135_n == 1 \
+		and is_equal_approx(d135_gain, 5.0) and is_equal_approx(m135_gain, 5.0) \
+		and not st135.has(699) and not st135.has(700) and ps135 == [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+		[d135_src, src135_n, d135_gain, m135_gain, st135, ps135, d135_off])
+
 	# 4f. 返修 R1（P2-1）：混穿单件套＋多件套时，拆出的状态按拆前位置插回，同优先级先后不变。
 	# 吕布穿缝合小刀＋红魔重盔／重甲／重靴，刷新状态表后友方目标确认阶段输入 1～149 拆前拆后逐个相等（修前伤害 2：40 对 30），
 	# 另两组混穿同样对照；状态表（不排序）与 states／statesResist／skills 合并次序也逐项相等。
@@ -678,7 +701,7 @@ func _run() -> void:
 	var law_p3b := law_p3.duplicate(true)
 	var mix_cfgs := {
 		"lvbu_knife_hongmo": [knife, _db_gear("armor", 4184), _db_gear("armor", 4185), _db_gear("armor", 4186)],
-		"blade_belt_hongmo_mech": [_db_gear("weapon", 1071), _db_gear("armor", 2543), _db_gear("armor", 4438), _db_gear("armor", 4439), _db_gear("armor", 4440)],
+		"blade_belt_hongmo_mech": [_db_gear("weapon", 1071), _db_gear("armor", 1611), _db_gear("armor", 4438), _db_gear("armor", 4439), _db_gear("armor", 4440)],
 		"eyepatch_mostar_law": [_db_gear("armor", 1611), _db_gear("armor", 4094), law_shoe, law_p2b, law_p3b],
 	}
 	var mix_bad := {}
@@ -814,7 +837,7 @@ func _run() -> void:
 	_check("t721_yinmo24_kill_mp_recovery", yinmo_ok, [want_gain24, direct_mp, cap_mp, aoe_mp, imm_mid_mp, imm_end_mp, saved_mp, fu_before, fu_after, fu_twice, ally_kill_mp, corpse_mp, off24_mp, stats24])
 
 	# 4m. T721（D310／D315）：#24 饮魔固有特效说明在正式详情（detail_rows／content）与旧详情（XGearInfo.details）均为实际效果，无占位与内部字眼；
-	# #135 黄金腰包按 D315 撤回后回到「暂无实际战斗效果」，同样无内部字眼。
+	# #135 黄金腰包 D316 改为「黄金，黄金！」掉率／金钱各 +5%，同样无内部字眼。
 	var y_det: Array = inst_rows.call("armor", 632)
 	var y_card: Array = XHelpCard.content(XGear.template("armor", 632)).map(func(r): return esc_re.sub(str(r[0]), "", true))
 	var y_old: Array = lines_of.call("armor", 632)
@@ -825,7 +848,7 @@ func _run() -> void:
 		return not arr.any(func(t): return str(t).contains("天启篇"))
 	var desc721_ok: bool = y_det.has("固有特效：饮魔（" + want_desc_24 + "）") \
 		and y_card.has("固有特效：饮魔（" + want_desc_24 + "）") \
-		and y_old.has(want_desc_24) and b_old.has(want_desc_135) \
+		and y_old.has(want_desc_24) \
 		and no_yinmo_bad.call(y_det) and no_yinmo_bad.call(y_card) and no_internal.call(belt_det) and no_internal.call(belt_card)
 	_check("t721_combat_desc_player_text", desc721_ok, [y_det, y_card, y_old, b_old])
 
