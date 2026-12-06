@@ -135,8 +135,8 @@ static func income_bonus(members: Array, s: XState) -> float:
 			var m: Dictionary = sk.get("meta", {})
 			if m.has("passiveGRUP") and not ignore.has(int(sk.get("id", 0))):
 				total += XActor._num(m["passiveGRUP"])
-		total += XEquipSuits.value(a, "bResult", 1, false)
-		total += (XEquipSuits.value(a, "bResult", 1, true) - 1.0) * 100.0
+		total += XTianqiSuitFixed.merge_value(a, "bResult", 1, false, XEquipSuits.value(a, "bResult", 1, false))
+		total += (XTianqiSuitFixed.merge_value(a, "bResult", 1, true, XEquipSuits.value(a, "bResult", 1, true)) - 1.0) * 100.0
 	total += XTianqiAffixBattle.party_sum(members, "exp_gold")  # 词条「阅历」
 	if s != null and s.party_ability(4):
 		total += float(inc.get("party_gold_double", 100))

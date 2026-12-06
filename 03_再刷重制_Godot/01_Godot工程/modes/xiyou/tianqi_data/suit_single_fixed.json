@@ -1,0 +1,1116 @@
+{
+  "version": 1,
+  "source": "天启篇_原版养成线重做方案_v0.3 第三节第 3 条（单件 49 套从套装拿出来写成装备固有特效）与第三节共规第 4 条（掉率、金钱进同一池，单件不超过 +10%）；天启篇_全局数值预算_v0.16（@093e51d1）附表一 2E＋D290（拆出来的效果归固定词条额度）；Kyo 12-03 事项 73（T672 dev.1031）；Kyo 12-05 事项 73 定 D308（T717：33 套单件掉率＋金钱合计压到 ≤10%、两样都有各 5%，#3/#215/#216/#219 去掉双计技能 277/281/351/4818；小o 文字审 5 套标题改名＋#172 空标题省略）",
+  "dev": "dev.1034",
+  "_note": "天启篇单件套装拆归固定词条／装备固有特效表（养成线二期 2E，T672 dev.1031；T717 按 D308 压线与双计去重）。只对天启篇生效（XTianqiSuitFixed.ENABLED，西游档零改动）。全库 91 套纯单件套（所有档 requirePieces≤1）中，全部 49 套有真实装备成员的套（40 套在保留栏位、9 套在已删除栏位 11/12/14）逐套登记在本表；其余 42 套 0 成员空单件套在运行期同按 single_piece 规则拆出 XEquipSuits。混合套（含 1 件档与 ≥2 件档：101 哥布林脚趾、143 xx套装）不入本表，继续由 XEquipSuits / XTianqiSuits 管理。combat（15 套）与 empty（1 套）总额与原版精确相等；drop_money（33 套）按 D308 压线至单件 drop_plus+money_plus≤10（两样都有各 5，单掉率 #3 留 7 其余压 10，单金钱 #13 压 10），表内压线掉率直出不再落档；#3/#215/#216/#219 去掉双计装备技能 277/281/351/4818 只留固有特效一处。本表所有拆出效果一律归总账 equip 桶。",
+  "digit_check_exempt": [
+    "version",
+    "suits",
+    "empty_single_ids"
+  ],
+  "empty_single_ids": [
+    43,
+    44,
+    45,
+    46,
+    48,
+    50,
+    51,
+    52,
+    54,
+    66,
+    74,
+    97,
+    98,
+    111,
+    112,
+    114,
+    116,
+    117,
+    119,
+    121,
+    122,
+    123,
+    124,
+    134,
+    136,
+    137,
+    138,
+    139,
+    140,
+    144,
+    145,
+    146,
+    147,
+    150,
+    151,
+    152,
+    153,
+    154,
+    155,
+    159,
+    171,
+    208
+  ],
+  "suits": {
+    "3": {
+      "name": "幸运7",
+      "category": "drop_money",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 240,
+          "name": "幸运7",
+          "etype": 6,
+          "open": true
+        }
+      ],
+      "effects": {
+        "drop_plus": 7
+      }
+    },
+    "7": {
+      "name": "掠夺",
+      "category": "drop_money",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 478,
+          "name": "先祖的黄金扳指",
+          "etype": 10,
+          "open": true
+        }
+      ],
+      "effects": {
+        "money_plus": 5,
+        "drop_plus": 5
+      }
+    },
+    "8": {
+      "name": "缝合小刀",
+      "category": "combat",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 487,
+          "name": "缝合小刀",
+          "etype": 2,
+          "open": true
+        }
+      ],
+      "effects": {
+        "states": [
+          38
+        ]
+      }
+    },
+    "13": {
+      "name": "掠夺",
+      "category": "drop_money",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 522,
+          "name": "黄金之皮",
+          "etype": 4,
+          "open": true
+        }
+      ],
+      "effects": {
+        "money_plus": 10
+      }
+    },
+    "24": {
+      "name": "饮魔",
+      "category": "combat",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 632,
+          "name": "麦克莱恩的饮魔手套",
+          "etype": 6,
+          "open": true
+        }
+      ],
+      "effects": {
+        "states": [
+          49
+        ],
+        "skills": [
+          586
+        ]
+      }
+    },
+    "25": {
+      "name": "雷鸣附魔",
+      "category": "combat",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 637,
+          "name": "雷鸣符文皮甲护手",
+          "etype": 6,
+          "open": true
+        }
+      ],
+      "effects": {
+        "states": [
+          50
+        ]
+      }
+    },
+    "32": {
+      "name": "凯旋 新",
+      "display_name": "凯旋",
+      "category": "combat",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 1017,
+          "name": "凯旋之歌",
+          "etype": 8,
+          "open": true
+        }
+      ],
+      "effects": {
+        "states": [
+          79
+        ]
+      }
+    },
+    "47": {
+      "name": "权势",
+      "category": "drop_money",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 1014,
+          "name": "权势之冠",
+          "etype": 3,
+          "open": true
+        }
+      ],
+      "effects": {
+        "drop_plus": 10
+      }
+    },
+    "49": {
+      "name": "赌徒",
+      "category": "drop_money",
+      "open": false,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 1544,
+          "name": "赌徒的骰子",
+          "etype": 11,
+          "open": false
+        }
+      ],
+      "effects": {
+        "drop_plus": 10
+      }
+    },
+    "53": {
+      "name": "赌徒",
+      "category": "drop_money",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 242,
+          "name": "溢满之靴",
+          "etype": 7,
+          "open": true
+        }
+      ],
+      "effects": {
+        "drop_plus": 10
+      }
+    },
+    "55": {
+      "name": "狂风护手",
+      "category": "combat",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 1558,
+          "name": "狂风符文皮甲护手",
+          "etype": 6,
+          "open": true
+        }
+      ],
+      "effects": {
+        "states": [
+          97
+        ]
+      }
+    },
+    "60": {
+      "name": "吞没者",
+      "category": "combat",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 1584,
+          "name": "饮魔者,霍恩的遗物",
+          "etype": 9,
+          "open": true
+        }
+      ],
+      "effects": {
+        "states": [
+          102
+        ]
+      }
+    },
+    "67": {
+      "name": "眼罩",
+      "category": "combat",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 1611,
+          "name": "黑色眼罩",
+          "etype": 3,
+          "open": true
+        }
+      ],
+      "effects": {
+        "states": [
+          5
+        ]
+      }
+    },
+    "70": {
+      "name": "权势",
+      "category": "drop_money",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 1625,
+          "name": "至高权势头冠",
+          "etype": 3,
+          "open": true
+        }
+      ],
+      "effects": {
+        "drop_plus": 10
+      }
+    },
+    "80": {
+      "name": "斜角之冠",
+      "display_name": "寻珍",
+      "category": "drop_money",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 1842,
+          "name": "\"谐角之冠\"军帽",
+          "etype": 3,
+          "open": true
+        },
+        {
+          "kind": "armor",
+          "id": 1843,
+          "name": "\"年岁之冠\"军帽",
+          "etype": 3,
+          "open": true
+        },
+        {
+          "kind": "armor",
+          "id": 2661,
+          "name": "奇异软帽",
+          "etype": 3,
+          "open": true
+        },
+        {
+          "kind": "armor",
+          "id": 2985,
+          "name": "金顶佛光",
+          "etype": 3,
+          "open": true
+        }
+      ],
+      "effects": {
+        "drop_plus": 10
+      }
+    },
+    "85": {
+      "name": "黄金之心",
+      "category": "drop_money",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 1877,
+          "name": "黄金之心",
+          "etype": 4,
+          "open": true
+        }
+      ],
+      "effects": {
+        "money_plus": 5,
+        "drop_plus": 5
+      }
+    },
+    "96": {
+      "name": "权势",
+      "category": "drop_money",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 2530,
+          "name": "权势圣冠",
+          "etype": 3,
+          "open": true
+        },
+        {
+          "kind": "armor",
+          "id": 2554,
+          "name": "权势三重冠",
+          "etype": 3,
+          "open": true
+        }
+      ],
+      "effects": {
+        "drop_plus": 10
+      }
+    },
+    "102": {
+      "name": "迈鸽",
+      "category": "drop_money",
+      "open": false,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 2608,
+          "name": "迈鸽",
+          "etype": 11,
+          "open": false
+        }
+      ],
+      "effects": {
+        "money_plus": 5,
+        "drop_plus": 5
+      }
+    },
+    "103": {
+      "name": "海盗帽",
+      "category": "drop_money",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 625,
+          "name": "传承:海盗帽",
+          "etype": 3,
+          "open": true
+        }
+      ],
+      "effects": {
+        "money_plus": 5,
+        "drop_plus": 5
+      }
+    },
+    "105": {
+      "name": "天界石",
+      "category": "drop_money",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 2664,
+          "name": "天界之石束带",
+          "etype": 8,
+          "open": true
+        }
+      ],
+      "effects": {
+        "drop_plus": 10
+      }
+    },
+    "106": {
+      "name": "狄佳恩",
+      "category": "combat",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 2665,
+          "name": "伽迪恩,魔法守护者之盾",
+          "etype": 2,
+          "open": true
+        },
+        {
+          "kind": "armor",
+          "id": 4100,
+          "name": "魔法骑士",
+          "etype": 6,
+          "open": true
+        }
+      ],
+      "effects": {
+        "states": [
+          250
+        ]
+      }
+    },
+    "108": {
+      "name": "战争之旅",
+      "category": "drop_money",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 2984,
+          "name": "战争之旅",
+          "etype": 7,
+          "open": true
+        }
+      ],
+      "effects": {
+        "drop_plus": 10
+      }
+    },
+    "113": {
+      "name": "无影剑",
+      "category": "combat",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "weapon",
+          "id": 1071,
+          "name": "割魂刀",
+          "etype": 1,
+          "open": true
+        }
+      ],
+      "effects": {
+        "states": [
+          648
+        ]
+      }
+    },
+    "135": {
+      "name": "xx套装",
+      "display_name": "重伤与鱼咒",
+      "category": "combat",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 2543,
+          "name": "黄金腰包",
+          "etype": 8,
+          "open": true
+        }
+      ],
+      "effects": {
+        "states": [
+          699,
+          700
+        ]
+      }
+    },
+    "156": {
+      "name": "好人",
+      "category": "drop_money",
+      "open": false,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 3605,
+          "name": "好人卡",
+          "etype": 11,
+          "open": false
+        }
+      ],
+      "effects": {
+        "money_plus": 5,
+        "drop_plus": 5
+      }
+    },
+    "157": {
+      "name": "天才灵魂的钱包",
+      "category": "drop_money",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 3612,
+          "name": "钱包",
+          "etype": 13,
+          "open": true
+        }
+      ],
+      "effects": {
+        "money_plus": 5,
+        "drop_plus": 5
+      }
+    },
+    "158": {
+      "name": "绿宝",
+      "category": "drop_money",
+      "open": false,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 3653,
+          "name": "绿宝",
+          "etype": 14,
+          "open": false
+        }
+      ],
+      "effects": {
+        "money_plus": 5,
+        "drop_plus": 5
+      }
+    },
+    "161": {
+      "name": "收割",
+      "category": "drop_money",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "weapon",
+          "id": 1562,
+          "name": "收割者",
+          "etype": 1,
+          "open": true
+        }
+      ],
+      "effects": {
+        "drop_plus": 10
+      }
+    },
+    "162": {
+      "name": "绿宝II",
+      "category": "drop_money",
+      "open": false,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 3712,
+          "name": "进化:绿宝",
+          "etype": 14,
+          "open": false
+        }
+      ],
+      "effects": {
+        "money_plus": 5,
+        "drop_plus": 5
+      }
+    },
+    "163": {
+      "name": "绿宝III",
+      "category": "drop_money",
+      "open": false,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 3731,
+          "name": "超进化:绿宝",
+          "etype": 14,
+          "open": false
+        }
+      ],
+      "effects": {
+        "money_plus": 5,
+        "drop_plus": 5
+      }
+    },
+    "165": {
+      "name": "银鳞锤",
+      "category": "drop_money",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "weapon",
+          "id": 1578,
+          "name": "银鳞锤",
+          "etype": 1,
+          "open": true
+        }
+      ],
+      "effects": {
+        "drop_plus": 10
+      }
+    },
+    "166": {
+      "name": "玉枢",
+      "category": "drop_money",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 3764,
+          "name": "玉枢腰带",
+          "etype": 8,
+          "open": true
+        }
+      ],
+      "effects": {
+        "drop_plus": 10
+      }
+    },
+    "168": {
+      "name": "盗梦",
+      "category": "drop_money",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "weapon",
+          "id": 1610,
+          "name": "暗贼",
+          "etype": 1,
+          "open": true
+        }
+      ],
+      "effects": {
+        "money_plus": 5,
+        "drop_plus": 5
+      }
+    },
+    "170": {
+      "name": "定炉II",
+      "category": "drop_money",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 3676,
+          "name": "定炉",
+          "etype": 13,
+          "open": true
+        }
+      ],
+      "effects": {
+        "drop_plus": 10
+      }
+    },
+    "172": {
+      "name": "黄金律法鞋子掉落",
+      "category": "empty",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 3985,
+          "name": "黄金律法之鞋",
+          "etype": 7,
+          "open": true
+        }
+      ],
+      "effects": {}
+    },
+    "190": {
+      "name": "奔走",
+      "category": "drop_money",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 4110,
+          "name": "奔走之友",
+          "etype": 7,
+          "open": true
+        }
+      ],
+      "effects": {
+        "drop_plus": 10
+      }
+    },
+    "191": {
+      "name": "传世和氏璧",
+      "category": "drop_money",
+      "open": false,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 4126,
+          "name": "传世和氏璧",
+          "etype": 11,
+          "open": false
+        }
+      ],
+      "effects": {
+        "drop_plus": 10
+      }
+    },
+    "192": {
+      "name": "回能200",
+      "display_name": "先声",
+      "category": "combat",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "weapon",
+          "id": 1657,
+          "name": "名刀-观世正宗",
+          "etype": 1,
+          "open": true
+        },
+        {
+          "kind": "weapon",
+          "id": 1686,
+          "name": "降龙掌",
+          "etype": 1,
+          "open": true
+        }
+      ],
+      "effects": {
+        "states": [
+          607
+        ]
+      }
+    },
+    "193": {
+      "name": "回能75",
+      "display_name": "蓄势",
+      "category": "combat",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "weapon",
+          "id": 1662,
+          "name": "五丁开山",
+          "etype": 1,
+          "open": true
+        },
+        {
+          "kind": "armor",
+          "id": 4127,
+          "name": "二锅头",
+          "etype": 11,
+          "open": false
+        }
+      ],
+      "effects": {
+        "states": [
+          609
+        ]
+      }
+    },
+    "194": {
+      "name": "魔星",
+      "category": "combat",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 4094,
+          "name": "魔星",
+          "etype": 4,
+          "open": true
+        }
+      ],
+      "effects": {
+        "states": [
+          630
+        ]
+      }
+    },
+    "212": {
+      "name": "绿宝IV",
+      "category": "drop_money",
+      "open": false,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 4243,
+          "name": "究极进化:绿宝",
+          "etype": 14,
+          "open": false
+        }
+      ],
+      "effects": {
+        "money_plus": 5,
+        "drop_plus": 5
+      }
+    },
+    "213": {
+      "name": "收割者2",
+      "display_name": "至臻收割",
+      "category": "drop_money",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "weapon",
+          "id": 1909,
+          "name": "“至臻”收割者",
+          "etype": 1,
+          "open": true
+        }
+      ],
+      "effects": {
+        "drop_plus": 10
+      }
+    },
+    "215": {
+      "name": "额外幸运7",
+      "category": "drop_money",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 4369,
+          "name": "“至臻”幸运7",
+          "etype": 6,
+          "open": true
+        }
+      ],
+      "effects": {
+        "drop_plus": 10
+      }
+    },
+    "216": {
+      "name": "海贼王",
+      "category": "drop_money",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 4374,
+          "name": "“至臻”海盗帽",
+          "etype": 3,
+          "open": true
+        }
+      ],
+      "effects": {
+        "money_plus": 5,
+        "drop_plus": 5
+      }
+    },
+    "218": {
+      "name": "哥布林大盗",
+      "category": "drop_money",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 4377,
+          "name": "“至臻”哥布林大盗",
+          "etype": 7,
+          "open": true
+        }
+      ],
+      "effects": {
+        "drop_plus": 10
+      }
+    },
+    "219": {
+      "name": "欧鳇",
+      "category": "drop_money",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 2988,
+          "name": "欧鳇",
+          "etype": 2,
+          "open": true
+        },
+        {
+          "kind": "armor",
+          "id": 4382,
+          "name": "“至臻”欧鳇",
+          "etype": 2,
+          "open": true
+        }
+      ],
+      "effects": {
+        "drop_plus": 10
+      }
+    },
+    "221": {
+      "name": "回能50",
+      "display_name": "执念",
+      "category": "combat",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "weapon",
+          "id": 1572,
+          "name": "执念枪",
+          "etype": 1,
+          "open": true
+        }
+      ],
+      "effects": {
+        "states": [
+          857
+        ]
+      }
+    },
+    "224": {
+      "name": "新手护符",
+      "category": "combat",
+      "open": false,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 3795,
+          "name": "新手护符",
+          "etype": 12,
+          "open": false
+        },
+        {
+          "kind": "armor",
+          "id": 4500,
+          "name": "无极破势*护符",
+          "etype": 12,
+          "open": false
+        },
+        {
+          "kind": "armor",
+          "id": 4501,
+          "name": "怒意冲霄*护符",
+          "etype": 12,
+          "open": false
+        },
+        {
+          "kind": "armor",
+          "id": 4502,
+          "name": "倒反天罡*护符",
+          "etype": 12,
+          "open": false
+        },
+        {
+          "kind": "armor",
+          "id": 4503,
+          "name": "不增不减*护符",
+          "etype": 12,
+          "open": false
+        },
+        {
+          "kind": "armor",
+          "id": 4504,
+          "name": "破天战意*护符",
+          "etype": 12,
+          "open": false
+        },
+        {
+          "kind": "armor",
+          "id": 4505,
+          "name": "盖世天骄*护符",
+          "etype": 12,
+          "open": false
+        },
+        {
+          "kind": "armor",
+          "id": 4506,
+          "name": "倾国倾城*护符",
+          "etype": 12,
+          "open": false
+        },
+        {
+          "kind": "armor",
+          "id": 4507,
+          "name": "斧鸣八方*护符",
+          "etype": 12,
+          "open": false
+        },
+        {
+          "kind": "armor",
+          "id": 4508,
+          "name": "捉星拿月*护符",
+          "etype": 12,
+          "open": false
+        },
+        {
+          "kind": "armor",
+          "id": 4509,
+          "name": "悬壶济世*护符",
+          "etype": 12,
+          "open": false
+        }
+      ],
+      "effects": {
+        "states": [
+          917
+        ]
+      }
+    },
+    "225": {
+      "name": "小毒法宝",
+      "category": "drop_money",
+      "open": true,
+      "ledger_bucket": "equip",
+      "members": [
+        {
+          "kind": "armor",
+          "id": 4514,
+          "name": "止戈",
+          "etype": 13,
+          "open": true
+        }
+      ],
+      "effects": {
+        "drop_plus": 10
+      }
+    }
+  }
+}

@@ -407,6 +407,8 @@ func equip_list() -> Array:
 	for i in range(1 if _cat_bare else 0, equips.size()):  # 一次行动里调几千次：不走 slice＋filter 回调，结果一样
 		var e = equips[i]
 		if e != null and not e.is_empty():
+			if XRimuru.is_suppressed_w93(self, e):
+				continue  # T708（R2 P2-4）：旧档 <75 级未合法卸下的 W93 在战斗有效装备视图排除全部贡献，保留实例与异化账本
 			out.append(XAffixAbsorb.view(e) if e.has(XAffixAbsorb.KEY) else e)
 	return out
 
@@ -651,7 +653,7 @@ func native_skill_ids() -> Array[int]:
 	for t in all_traits():
 		if int(t.code) == TRAIT_SKILL_ADD and not ids.has(int(t.dataId)):
 			ids.append(int(t.dataId))
-	for id in XEquipSuits.ids(self,"skills"):
+	for id in XTianqiSuitFixed.merge_ids(self, "skills", XEquipSuits.ids(self,"skills")):
 		if not ids.has(id):ids.append(id)
 	for id in XMagicWeapon.skills(equips):  # CP_X_MagicWeaponLearnSkill：法宝按等级学的技能；O-099 去重（原版 concat 不去重）
 		if not ids.has(id):ids.append(id)
@@ -745,7 +747,7 @@ func _skills_key() -> Array:
 static func _skills_switches() -> int:
 	var bits := 0
 	for v in [XTianqi.RELEASE_OPEN, XTianqiSkills.ENABLED, XTianqiSkills.CARDS, XTianqiBase.PHASE4, XTianqiBase.REALM_OFF,
-			XTianqiSect.YI, XTianqiTrumpet.ENABLED, XTianqiGeneralBooks.ENABLED, XGuardianRework.GROWTH_NERF, XXufeng.REWORK, XXufeng.LOCK_FIX, XXufeng.JIAN9,
+			XTianqiSect.YI, XTianqiTrumpet.ENABLED, XTianqiGeneralBooks.ENABLED, XGuardianRework.GROWTH_NERF, XXufeng.REWORK, XXufeng.LOCK_FIX, XXufeng.JIAN9, XRimuru.REWORK,
 			XXiyouNerf.ENABLED, XQilinxing.ENABLED, XTianqiElements.ENABLED, XTianqiElements.SKILL_SHIFTS, XTianqiSecrets.ENABLED,
 			XTianqiSecrets.GONGFA_REWORK, XFestRoad.ENABLED, XFest.ENABLED, XTianqiGear.ENABLED, XTianqiWeakAffix.ENABLED,
 			XMagicWeapon.SCALE_99_TO_888, XTianqiElements.PHYSICAL_DUAL_KEEP_NEUTRAL, ReleaseEntry.is_release()]:  # 后三个 T546 R1：徐凤年 9998 系数、自然物攻单／双属性、发行（天启篇各层 on() 认 RELEASE_OPEN or not is_release）
@@ -1239,7 +1241,7 @@ func trait_objects() -> Array:
 	out.append_array(XMagicWeapon.trait_objects(equips))  # CP_MagicWeapon：升级特性对象按法宝等级重复
 	out.append_array(XThreeGrowth.recruit_dup_objects(self))  # O-137：开关关时重现原版招募后百谷生倍率重复
 	var resistance := []
-	for id in XEquipSuits.ids(self,"statesResist"):
+	for id in XTianqiSuitFixed.merge_ids(self, "statesResist", XEquipSuits.ids(self,"statesResist")):
 		resistance.append({"code":TRAIT_STATE_RESIST,"dataId":id,"value":1})
 	if not resistance.is_empty():out.append({"traits":resistance})
 	out.append_array(XAlienBattle.gear_effects(self))  # 异化吞器、献器 traitObjects 包装（Adv:81-85）：借用／收到的登记效果
@@ -1254,7 +1256,7 @@ func states() -> Array:
 ## O-390：本体状态表没重算（_states_ver 没变）、套装给的状态也一样时直接用上次排好的表（不给副本，调用方自己复制）
 func _actor_states_memo() -> Array:
 	var base := _states_memo_list()
-	var suit_ids := XEquipSuits.ids(self, "states")
+	var suit_ids := XTianqiSuitFixed.merge_ids(self, "states", XEquipSuits.ids(self, "states"))
 	if _actor_states_ver == _states_ver and _actor_states_suits == suit_ids:
 		if READ_VERIFY:
 			verify_memo("actor_states", self, _actor_states_list, _actor_states_now())
@@ -1281,7 +1283,7 @@ var _actor_states_list: Array = []
 
 func _actor_states_now() -> Array:
 	var result := _states_now()
-	for id in XEquipSuits.ids(self,"states"):
+	for id in XTianqiSuitFixed.merge_ids(self, "states", XEquipSuits.ids(self,"states")):
 		var state := XDB.rec("States",id)
 		if not state.is_empty() and not result.has(state):result.append(state)
 	return _sort_by_priority(result)
@@ -1305,7 +1307,7 @@ static func _sort_by_priority(rows: Array) -> Array:
 
 func param_rate(i: int) -> float:
 	var suit := XEquipSuits.value(self,"param",i,true)
-	var base := XTianqiBase.class_rate_strip(self, i, super.param_rate(i))  # 天启篇期四：职业属性倍率不算（CLASS_RATE_OFF）
+	var base := XTianqiBase.class_rate_strip(self, i, super.param_rate(i)) + (XTianqiSuitFixed.param_rate(self, i) - 1.0)  # 天启篇期四：职业属性倍率不算（CLASS_RATE_OFF）；2E 单件套属性倍率归固定词条（T672）
 	return base * suit * XTianqiLedger.param_cap(self, i, base, suit) * (1.0 + XPowerBooks.param_rate_bonus(self, i) / 100.0) * XActorModules.param_rate(self, i) * XTianqiQiyinEffects.param_rate(self, i) * XTianqiQiyinDragonRun.param_rate(self, i) * XTianqiAffixBattle.param_rate(self, i) * XTianqiSkills.param_rate(self, i) * XTianqiBrand.def_rate(self, i) * XTianqiBrandRealm.param_rate(self, i) * XTianqiFukong.param_rate(self, i)  # 天启篇境底＋境支属性（T514）；天启篇芙空彗尾喷射（T647）；天启篇烙印皮薄（物防、魔防）；伤害加成总账期三：九线属性封顶（param_cap，天启篇才不为 1）；天启篇技能重构：击杀成长；天启篇殉印 2 件最大生命、七首之龙龙血全属性、天启篇词条属性%；专属角色模块的 paramRate 包装（饿狼形态倍率）
 
 # ---- dsPassiveSkill：被动标签只从已有技能读取 ----
@@ -1541,7 +1543,7 @@ func param_plus(i: int) -> float:
 	return full + (full - bare) + XRaceBattle.param_plus(self, i)  # 种族灵族：武器本体 ×q/2（包在小猫剑圣外层）
 
 func _param_plus(i: int) -> float:
-	var v := XParamPlus.bonus(self, i) + XEquipSuits.value(self,"param",i,false)
+	var v := XParamPlus.bonus(self, i) + XTianqiSuitFixed.merge_value(self,"param",i,false, XEquipSuits.value(self,"param",i,false))
 	var half := XTianqiSkills.offhand_half()  # 天启篇卡：双持时副手武器只算一半属性
 	var weapons := 0
 	for e in XTianqiGear.stat_list(equip_list()):  # 天启篇：普通坐骑原来的属性不算
@@ -1567,7 +1569,8 @@ static var _custom_param_cache := {}
 func custom_param(e: Dictionary, i: int) -> float:
 	var kind := str(e.get("kind", ""))
 	var base := int(e.get("base", e.get("id", 0)))
-	var key := ("%s:%d:xy" if XXufeng.xiyou_save_on() else "%s:%d") % [kind, base]
+	var is_rm := kind == "weapon" and base == XRimuru.WPN_ETERNAL
+	var key := ("%s:%d:rm" if (is_rm and XRimuru.xiyou_save_on()) else ("%s:%d:xy" if (not is_rm and XXufeng.xiyou_save_on()) else "%s:%d")) % [kind, base]
 	if not _custom_param_cache.has(key):
 		var rec := XDB.rec("Weapons" if kind == "weapon" else "Armors", base)
 		var cp: Dictionary = (rec if not rec.is_empty() else e).get("customParams", {})
@@ -1598,7 +1601,8 @@ static func magic_per_level(e: Dictionary) -> Array:
 	if kind == "":
 		kind = "weapon" if e.has("wtypeId") else "armor"
 	var base := int(e.get("base", e.get("id", 0)))
-	var key := ("%s:%d:xy" if XXufeng.xiyou_save_on() else "%s:%d") % [kind, base]
+	var is_rm := kind == "armor" and base == XRimuru.ARM_FABAO
+	var key := ("%s:%d:rm" if (is_rm and XRimuru.xiyou_save_on()) else ("%s:%d:xy" if (not is_rm and XXufeng.xiyou_save_on()) else "%s:%d")) % [kind, base]
 	if not _magic_growth_cache.has(key):
 		var rec := XDB.rec("Weapons" if kind == "weapon" else "Armors", base)
 		_magic_growth_cache[key] = XPower.magic_growth(rec if not rec.is_empty() else e)
@@ -1728,7 +1732,7 @@ func _xparam_now(i: int) -> float:
 		var parts := str(m).split(",")
 		if parts.size() >= 3 and _condition(parts[1].strip_edges(), float(parts[2])):
 			v += _num(parts[0]) * 0.01
-	v = (v + XEquipSuits.value(self,"xparam",i,false)/100) * XEquipSuits.value(self,"xparam",i,true)
+	v = (v + XTianqiSuitFixed.merge_value(self,"xparam",i,false, XEquipSuits.value(self,"xparam",i,false))/100) * XTianqiSuitFixed.merge_value(self,"xparam",i,true, XEquipSuits.value(self,"xparam",i,true))
 	v = XActorModules.xparam(self, i, v)  # 专属角色模块的 Game_Actor.xparam 包装（米拉／渡鸦面板暴击）
 	v = XTianqiAffixBattle.xparam(self, i, v)  # 天启篇词条：命中、闪避、暴击率、每回合回复（含光环）
 	return maxf(0.9, v) if i == 0 else v
@@ -1755,7 +1759,7 @@ func _sparam_now(i: int) -> float:
 	var v := traits_pi(TRAIT_SPARAM, i)
 	for m in passive_values(_tag("passiveSPBST", i)):
 		v += _num(m) * 0.01
-	v = (v + XEquipSuits.value(self,"sparam",i,false)/100) * XEquipSuits.value(self,"sparam",i,true)
+	v = (v + XTianqiSuitFixed.merge_value(self,"sparam",i,false, XEquipSuits.value(self,"sparam",i,false))/100) * XTianqiSuitFixed.merge_value(self,"sparam",i,true, XEquipSuits.value(self,"sparam",i,true))
 	if i == 6 or i == 7:
 		return XWeakChallenge.sparam(self, i, XCat.sparam(self, i, additive_rate(TRAIT_SPARAM, i, v, [])))  # 弱者挑战 sparam 包装：10357 承伤 ×0.5
 	if i == 0:

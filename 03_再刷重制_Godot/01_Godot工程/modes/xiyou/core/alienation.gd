@@ -284,6 +284,7 @@ static func resolve(s: XState, use_new: bool) -> Dictionary:
 		m.config = {}
 		relabel(i)
 	ledger(s).pending = null
+	XRimuru.retry_pending_equips(s)  # T708（R2 P2-4）：异化待选结算后重试待穿 127 与待卸低级 W93
 	return {"ok": true}
 
 

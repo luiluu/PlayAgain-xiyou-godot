@@ -140,16 +140,25 @@ static func detail_rows(obj: Dictionary, width: float) -> Array:
 	return panel_view(obj, rows, width) + XTianqiGemPower.detail_rows(obj)  # T164 光耀度（期四开着才有行）
 
 
-static func _content(obj: Dictionary, kind := "", skill_copy := false, power := true, elements := true) -> Array:
-	if obj.is_empty():
-		return []
-	obj = XTianqiCardVariance.view(obj)  # T590：天启篇改写过的招，伤害浮动幅度写成「浮动±N%」（只改显示）
+## 装备说明的改写视图链（_content 在拆出单件套 note_view 之前依次套的这几层；note_view 也拿它改写成员原件备注再比对）
+static func gear_note_views(obj: Dictionary) -> Dictionary:
 	obj = XTextFix.gear_actor_view(obj)  # T562 P2-3：旧天启档装备实例的原文模板行按新名显示
 	obj = XStateEffects.mystery_armor_view(obj)  # T714：西游档 4977 神秘的构史模板与实例按开关在显示层取诡秘说明
 	obj = XTianqiSkills.gear_view(obj)  # 天启篇技能重构：专属法宝、武器的说明按改写后的备注
 	obj = XTianqiGear.element_fabao_view(obj)  # 天启篇系别法宝（T442）：老档实例说明卡按改写视图显示
 	obj = XTianqiGear.elem_amp_view(obj)  # T451：通用武器与普通防具元素/物理增幅分档重调视图
 	obj = XTianqiOrbs.card_view(obj)  # T518：宝珠新表（元素增伤行、战力按新表读）
+	return obj
+
+
+static func _content(obj: Dictionary, kind := "", skill_copy := false, power := true, elements := true) -> Array:
+	if obj.is_empty():
+		return []
+	obj = XTianqiCardVariance.view(obj)  # T590：天启篇改写过的招，伤害浮动幅度写成「浮动±N%」（只改显示）
+	obj = gear_note_views(obj)
+	# T717 R1：拆出单件套的固有特效（改名、D308 压线、双计去重）接到说明卡与装备页／物品页详情；
+	# R3：成员原件备注也走同一条视图链（gear_note_views）再定位成员行，元素／技能重构改写过的旧掉率行照样认得出
+	obj = XTianqiSuitFixed.note_view(obj, gear_note_views)
 	obj = XThreeGrowth.view(obj)  # 三法宝成长 R.syncItem：法宝说明条目（relicLines）、名字、说明
 	obj = XLiuyingHelp.view(obj)  # 流萤 Sprite_ItemHelp.setItem 包装：10622／10623 说明按流萤当前进阶重写（L.refreshText）
 	if kind == "":

@@ -684,15 +684,20 @@ static func bucket_of(o: Dictionary, a = null) -> String:
 		if is_element_fabao(o):
 			return "fabao"
 		return "equip"
-	if a is XActor and o.has("id") and not o.has("stypeId") and not is_same(o, a.data()) and not is_same(o, a.class_data()) \
-			and XEquipSuits.ids(a, "states").has(int(o.id)):
-		return "suit"  # 原版套装给的状态（期三九线封顶要分得出来）；角色、职业本体号可能和套装状态同号（赤狐 97 穿套装 55 给状态 97），先排掉（小A 核 P1）
+	if a is XActor and o.has("id") and not o.has("stypeId") and not is_same(o, a.data()) and not is_same(o, a.class_data()):
+		var oid := int(o.id)
+		if XTianqiSuitFixed.ids(a, "states").has(oid):
+			return "equip"  # 2E 单件套拆归固定词条／装备固有特效（T672，不再归 suit 桶）
+		if XEquipSuits.ids(a, "states").has(oid):
+			return "suit"  # 原版套装给的状态（期三九线封顶要分得出来）；角色、职业本体号可能和套装状态同号（赤狐 97 穿套装 55 给状态 97），先排掉（小A 核 P1）
 	if a is XBattler and a.states().has(o):
 		return "state"
 	if o.has("stypeId"):
 		var id := int(o.get("id", 0))
 		if not XRace.skill_info(id).is_empty():
 			return "race"
+		if a is XActor and XTianqiSuitFixed.ids(a, "skills").has(id) and not (a as XActor).skill_ids.has(id):
+			return "equip"  # 2E 单件套拆出技能归固定词条桶（T672），不漏进 actor 自带 30% 桶
 		if XTianqiSecrets.on():
 			return "secret" if XTianqiSecrets.occupies_slot(id) else "actor"
 		if is_secret_skill(id, int(o.get("stypeId", 0))):
@@ -1202,7 +1207,7 @@ static func nine_off_skill(a, sk: Dictionary) -> bool:
 	var id := int(sk.get("id", 0))
 	if XTianqiSkills.cards_on() and XTianqiSkills.has(id):
 		return false
-	return is_secret_skill(id, int(sk.get("stypeId", 0))) or XEquipSuits.ids(a, "skills").has(id)
+	return is_secret_skill(id, int(sk.get("stypeId", 0))) or XEquipSuits.ids(a, "skills").has(id) or XTianqiSuitFixed.ids(a, "skills").has(id)
 
 
 ## 原版套装给的技能（不是卡改写的）：九线停用开着时它在开战挂的状态（StartPushState 等）也不挂（T082，T137 核 P2：
@@ -1213,7 +1218,7 @@ static func nine_off_suit_skill(a, o) -> bool:
 	var id := int(o.get("id", 0))
 	if XTianqiSkills.cards_on() and XTianqiSkills.has(id):
 		return false
-	return XEquipSuits.ids(a, "skills").has(id)
+	return XEquipSuits.ids(a, "skills").has(id) or XTianqiSuitFixed.ids(a, "skills").has(id)
 
 
 ## 天启篇留下的特性（code 34／61 用）：和 XActor.all_traits 同一批对象、同样次序，去掉九线来源的整份和宝珠特性
@@ -1753,6 +1758,7 @@ static func param_cap(a, i: int, base: float, suit_rate: float) -> float:
 				rw_traits += non_orb
 		elif bkt == "equip":
 			eq_traits += non_orb
+	eq_traits += XTianqiSuitFixed.param_rate(a, i) - 1.0  # 2E 单件套属性倍率归固定词条 equip 额度（T672）
 	var split_cut_t := 0.0
 	if use_split:
 		var eq_cap := split_cap_line("equip", "param_pct", 0.10)
@@ -1833,14 +1839,15 @@ static func actor_element_rate(a: XActor, e: int) -> float:
 		if not (o is Dictionary):
 			continue
 		var is_gear: bool = o.has("kind") and str(o.kind) in ["weapon", "armor"]
-		var is_self: bool = not is_gear and (is_same(o, actor_obj) or is_same(o, a.data()) or is_same(o, cls_obj))
+		var is_fixed_st: bool = not is_gear and o.has("id") and not o.has("stypeId") and not is_same(o, actor_obj) and not is_same(o, a.data()) and not is_same(o, cls_obj) and XTianqiSuitFixed.ids(a, "states").has(int(o.id))
+		var is_self: bool = not is_gear and not is_fixed_st and (is_same(o, actor_obj) or is_same(o, a.data()) or is_same(o, cls_obj))
 		for t in o.get("traits", []):
 			if not (t is Dictionary) or int(t.get("code", 0)) != XBattler.TRAIT_ELEMENT_RATE or int(t.get("dataId", 0)) != e:
 				continue
 			if is_gear and _orb_trait_dropped(o, t, dm):
 				continue
 			var v := float(t.get("value", 1.0))
-			if is_gear:
+			if is_gear or is_fixed_st:
 				if v <= 0.0:
 					v = 1.0 - fold_res
 				if v < 1.0:

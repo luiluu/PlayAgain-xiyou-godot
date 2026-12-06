@@ -429,7 +429,13 @@ static func _cut_misc(js: String, interp) -> bool:
 		return true
 	var whisper := _re("^CodexWhisper\\.mark\\('([^'\\\\]*)'\\);?$").search(js)
 	if whisper:
-		XConfig.whisper_mark(whisper.get_string(1))
+		var wk := whisper.get_string(1)
+		if wk == "rift4" and XState.current != null and XTianqi.active(XState.current):
+			return true
+		XConfig.whisper_mark(wk)
+		return true
+	if _re("^XRimuru\\.recruit_via_ce2526\\(\\);?$").search(js):
+		XRimuru.recruit_via_ce2526(s)
 		return true
 	if _re("^if\\(window\\.CodexGuide&&CodexGuide\\.injectChangelog\\)CodexGuide\\.injectChangelog\\(this\\);?$").search(js):
 		_inject_changelog(interp)
@@ -974,10 +980,13 @@ static func eval_expr(js: String) -> Variant:
 	var e := js.strip_edges()
 	# 大厅漩涡过场（CodexWhisper，见 XConfig.whisper_seen）：模块总在，window.CodexWhisper 为真；seen('键') 当场取值
 	e = e.replace("window.CodexWhisper", "true")
+	e = e.replace("CodexWhisper.xiyouOnly()", "true" if (XState.current != null and not XTianqi.active(XState.current)) else "false")
 	for m in _re("CodexWhisper\\.seen\\('([^'\\\\]*)'\\)").search_all(e):
 		e = e.replace(m.get_string(), "true" if XConfig.whisper_seen(m.get_string(1)) else "false")
 	# 三阶漫画动画（T430，分镜 v0.5）：条件分支 111 校验开关与必需资源是否就绪
 	e = e.replace("CodexRift3.available()", "true" if XRift3Anim.available() else "false")
+	# 四阶漫画动画预留（T708）：当前无四阶漫画资源，恒回 false 走 411 Else 像素过场
+	e = e.replace("CodexRift4.available()", "false")
 	while e.ends_with(";"):
 		e = e.left(-1).strip_edges()
 	if e == "" or e.contains("%") or e.contains("=>") or e.contains("\"") or e.contains("'"):

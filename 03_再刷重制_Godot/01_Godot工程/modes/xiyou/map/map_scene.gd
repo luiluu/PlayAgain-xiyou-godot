@@ -505,7 +505,7 @@ func load_map(id: int, x: int, y: int, d: int) -> void:
 	var keep_cfg = slice().get("keepEvents", {}).get(str(id), [])
 	var keep: Array = keep_cfg.map(func(v): return int(v)) if keep_cfg is Array else []
 	for ev in map_data.events:
-		if ev == null or (keep_cfg is Array and not keep.has(int(ev.id)) and not XRift.keep_event(id, int(ev.id)) and not XLobbyDebugNpc.keep_event(id, int(ev.id)) and not XFestLobby.keep_event(id, int(ev.id)) and not XHonghuangMonument.keep_event(id, int(ev.id))):
+		if ev == null or (keep_cfg is Array and not keep.has(int(ev.id)) and not XRift.keep_event(id, int(ev.id), s) and not XLobbyDebugNpc.keep_event(id, int(ev.id)) and not XFestLobby.keep_event(id, int(ev.id)) and not XHonghuangMonument.keep_event(id, int(ev.id))):
 			continue
 		var e := MVEvent.new()
 		e.tilemap = lower
@@ -1965,10 +1965,15 @@ func run_common_event(id: int, reservation: XState = null) -> void:
 		return
 	_set_busy(true)
 	var interp := MVInterpreter.new(self, map_id, 0, ce.list)
+	var rm_ce := id == XRimuru.CE_RECRUIT and reservation != null
+	if rm_ce:
+		XRimuru.begin_ce2526(reservation)
 	if reservation != null:
 		reservation.clear_common_event()
 		XItemBagReturn.event_started(reservation, id)
 	await interp.run()
+	if rm_ce:
+		XRimuru.end_ce2526(reservation)
 	if not interp.skipped.is_empty():
 		skipped_log.append_array(interp.skipped)
 	_set_busy(false)
