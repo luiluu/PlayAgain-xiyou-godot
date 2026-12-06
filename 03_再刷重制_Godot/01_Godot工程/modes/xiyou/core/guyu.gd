@@ -654,6 +654,11 @@ static func isolated_begin() -> Dictionary:
 	return e
 
 
+## 只读：现在扣血会不会被 isolated_begin 包一个临时事件（T730 奈叶补段合批的守卫，谷雨在场且会包时逐段走）
+static func would_isolate() -> bool:
+	return active_battle and _events.is_empty() and internal == 0 and unprotected == 0 and active() != null
+
+
 static func isolated_end(e: Dictionary) -> void:
 	if not e.is_empty():
 		_end(e)
