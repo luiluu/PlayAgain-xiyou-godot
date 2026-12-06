@@ -94,7 +94,7 @@
 ## 测试与检查
 
 - 云端选测（提交 dca3a43df，小A 推）：<https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47565504291>，882 个场景，失败 1 个 `xiyou_star_warehouse.tscn`（星级仓库列表「学徒斗篷」名字色应为普通白 ebf0f7，云端画成金色 ffd65a，云端重跑一次仍失败）。本机临时 HOME 单跑同一提交 99/99 通过；同基准的 t717 云端跑这个场景通过。本单没动界面和品质色，判为云端环境差异，交付提交再跑一次云端见下。
-- 本单交付提交云端选测：待写
+- 本单交付提交云端选测（6a0e0e7b2，这次带本分支产物快照上传）：<https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47592205239> **通过**，882 个场景、16 片；`xiyou_star_warehouse` 这次通过；偶发 1 个 `xiyou_tianqi_gear_params.tscn`（并行时失败、单跑通过，算通过）。
 - 专项 `xiyou_tianqi_runeword_sigs`（40 项：36 条逐条机制、次段管控、2O 每场 1 次与死期、消融开关与总账零违规、西游档零改动）、`xiyou_tianqi_runewords`、`xiyou_runewords`、`xiyou_virtual_player`（explore）均在上面云端选测里通过。
 - 短帧 climb（本机，临时 HOME，`--vp-mode=climb --vp-ff --vp-frames=40000 --vp-seed=1`，`--audio-driver Dummy`）：11/11 通过，爬到第 10 层，全灭 0 次，卡死 0（`stuck` 空）、违规 0（无负血负钱，`violations` 空）、SCRIPT ERROR 0。日志与小结 `00_项目管理/归档/交付截图/luiluu_t680/vp_climb_40000f_seed1.log`／`_summary.md`。
 - `xiyou_star_warehouse` 本机临时 HOME 单跑 99/99。
