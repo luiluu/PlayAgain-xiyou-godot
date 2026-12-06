@@ -107,7 +107,8 @@
 - 工具快速回归：`python3 03_再刷重制_Godot/07_开发环境/工具回归.py` → 24/24 全部通过（159 秒，退出码 0）。
 - 本机专项（R1 后，单 Godot、`--headless --audio-driver Dummy`、临时 `HOME`、测试模式关、起前 `pgrep -x Godot` 为 0）：`xiyou_tianqi_suit_fixed.tscn` → `37/37` 全通过，0 个 SCRIPT ERROR。
 - 本机量数（单 Godot、`--headless --audio-driver Dummy`、临时 `HOME`、测试模式关、起前 `pgrep -x Godot` 为 3）：`t721_suit_fixed_bench.tscn` → 退出码 0，`belt_exact=true`，结果入仓 `00_项目管理/归档/交付截图/luiluu_t721/T721_量数/t721_bench.json`。
-- 云端选测（提交 `a8156b98a2`，基准 `97a6657ad6`，442 个场景、16 片，最长一片 16.4 分钟，`gh run watch 47614374900` 前台等完）：全部通过，运行页 https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47614374900
+- 云端选测（D316 提交 `ea7398bd09`，基准 `ddb9346bc9`，12 个场景、3 片，`gh run watch 47620166793` 前台等完）：全部通过，运行页 https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47620166793
+- 云端选测（R1 提交 `ddb9346bc9`，基准 `d19012b857`，248 个场景、16 片，`gh run watch 47618253979`）：全部通过。首轮 `a8156b98a2` 442 场景 47614374900 也全部通过。
 
 ## 交接板
 
