@@ -15,7 +15,7 @@
     "war"
   ],
   "max_turns": 25,
-  "seconds": 86.126,
+  "seconds": 145.388,
   "seeds": [
     1,
     2,
@@ -276,7 +276,7 @@
                   "helper": 151,
                   "hits": 96,
                   "hp_audit": {},
-                  "hp_lost": 1644119.0,
+                  "hp_lost": 1623971.0,
                   "instant_loss": false,
                   "line": "war",
                   "lost": false,

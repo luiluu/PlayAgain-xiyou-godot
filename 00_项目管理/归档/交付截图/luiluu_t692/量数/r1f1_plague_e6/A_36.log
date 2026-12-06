@@ -17,4 +17,4 @@ T536_RATE|A|36|plague|20437126|39|6|0.6300|0.6000
 T536_RATE|A|36|plague|20437126|117|6|0.7000|0.6000
 T438_ROW tpl=A diff=jianxian art=none floor=36 line=plague lv=81 win=2/3(66.7%) inst=0 turns=19.7 dead=3.00 falls=8.00
 T438_ROW tpl=A diff=jianxian art=none floor=36 line=TOTAL lv=81 win=2/3(66.7%) inst=0 turns=19.7 dead=3.00 falls=8.00 req=63.1(med=60,45..75) myth=0.0%
-T438_DONE seconds=70.11
+T438_DONE seconds=118.11

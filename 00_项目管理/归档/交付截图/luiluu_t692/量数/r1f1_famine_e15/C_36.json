@@ -15,7 +15,7 @@
     "famine"
   ],
   "max_turns": 25,
-  "seconds": 65.66,
+  "seconds": 108.754,
   "seeds": [
     1,
     2,
@@ -42,9 +42,9 @@
                   "falls_total": 0,
                   "fixed": 1,
                   "helper": 59,
-                  "hits": 10,
+                  "hits": 5,
                   "hp_audit": {},
-                  "hp_lost": 380608.0,
+                  "hp_lost": 225752.0,
                   "instant_loss": false,
                   "line": "famine",
                   "lost": false,
@@ -73,10 +73,10 @@
                   "revive_items": 0,
                   "seed": 1,
                   "taken": {
-                    "15": 380955.0
+                    "15": 225539.0
                   },
                   "taken_raw": {
-                    "15": 544221.428571429
+                    "15": 322198.571428571
                   },
                   "team": [
                     95,

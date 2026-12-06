@@ -15,6 +15,6 @@ T536_RATE|B|36|famine|20517126|118|15|0.7000|1.0000
 T536_RATE|B|36|famine|20517126|99|15|0.7000|1.0000
 T536_RATE|B|36|famine|20517126|102|15|0.7000|1.0000
 T536_RATE|B|36|famine|20517126|130|15|0.7000|1.0000
-T438_ROW tpl=B diff=jiusi art=none floor=36 line=famine lv=81 win=3/3(100.0%) inst=0 turns=8.0 dead=0.00 falls=0.00
-T438_ROW tpl=B diff=jiusi art=none floor=36 line=TOTAL lv=81 win=3/3(100.0%) inst=0 turns=8.0 dead=0.00 falls=0.00 req=78.4(med=80,70..80) myth=80.0%
-T438_DONE seconds=43.18
+T438_ROW tpl=B diff=jiusi art=none floor=36 line=famine lv=81 win=3/3(100.0%) inst=0 turns=8.3 dead=0.00 falls=0.00
+T438_ROW tpl=B diff=jiusi art=none floor=36 line=TOTAL lv=81 win=3/3(100.0%) inst=0 turns=8.3 dead=0.00 falls=0.00 req=78.4(med=80,70..80) myth=80.0%
+T438_DONE seconds=46.90

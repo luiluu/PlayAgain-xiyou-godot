@@ -17,4 +17,4 @@ T536_RATE|B|35|plague|20536126|102|6|0.6300|1.0000
 T536_RATE|B|35|plague|20536126|130|6|0.7000|1.0000
 T438_ROW tpl=B diff=jiusi art=none floor=35 line=plague lv=80 win=3/3(100.0%) inst=0 turns=3.3 dead=0.00 falls=0.33
 T438_ROW tpl=B diff=jiusi art=none floor=35 line=TOTAL lv=80 win=3/3(100.0%) inst=0 turns=3.3 dead=0.00 falls=0.33 req=77.9(med=80,70..80) myth=70.0%
-T438_DONE seconds=25.96
+T438_DONE seconds=43.47

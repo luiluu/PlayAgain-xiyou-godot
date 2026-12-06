@@ -15,5 +15,5 @@ T536_RATE|D|31|death|20692126|122|5|1.0000|0.6000
 T536_RATE|D|31|death|20692126|108|5|1.0000|0.6000
 T536_RATE|D|31|death|20692126|119|5|1.0000|0.6000
 T536_RATE|D|31|death|20692126|2|5|0.9000|0.6000
-T438_ROW tpl=D diff=zhengdao art=none floor=31 line=ALL lv=75 win=3/3(100.0%) inst=0 turns=13.7 dead=0.00 falls=1.00 req=74.3(med=75,70..75) myth=70.0%
-T438_DONE seconds=163.43
+T438_ROW tpl=D diff=zhengdao art=none floor=31 line=ALL lv=75 win=3/3(100.0%) inst=0 turns=14.7 dead=0.00 falls=1.33 req=74.3(med=75,70..75) myth=70.0%
+T438_DONE seconds=174.31

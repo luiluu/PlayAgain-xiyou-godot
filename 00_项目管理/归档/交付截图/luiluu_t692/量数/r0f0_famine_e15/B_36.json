@@ -15,7 +15,7 @@
     "famine"
   ],
   "max_turns": 25,
-  "seconds": 38.018,
+  "seconds": 63.809,
   "seeds": [
     1,
     2,
@@ -101,7 +101,7 @@
                   "helper": 162,
                   "hits": 70,
                   "hp_audit": {},
-                  "hp_lost": 13098857.0,
+                  "hp_lost": 12807752.0,
                   "instant_loss": false,
                   "line": "famine",
                   "lost": false,
@@ -130,10 +130,10 @@
                   "revive_items": 0,
                   "seed": 2,
                   "taken": {
-                    "15": 2798308.0
+                    "15": 2813058.0
                   },
                   "taken_raw": {
-                    "15": 2798308.0
+                    "15": 2813058.0
                   },
                   "team": [
                     118,
@@ -143,7 +143,7 @@
                   ],
                   "team_idx": 0,
                   "timeout": false,
-                  "turns": 15,
+                  "turns": 14,
                   "won": true
                 },
                 {
@@ -211,8 +211,8 @@
                 "loss_enemy_hp_left_pct": 0.0,
                 "n": 3,
                 "timeouts": 0,
-                "turns_mean": 7.0,
-                "turns_won_mean": 7.0,
+                "turns_mean": 6.7,
+                "turns_won_mean": 6.7,
                 "win_rate": 1.0,
                 "wins": 3
               }
@@ -249,8 +249,8 @@
             "loss_enemy_hp_left_pct": 0.0,
             "n": 3,
             "timeouts": 0,
-            "turns_mean": 7.0,
-            "turns_won_mean": 7.0,
+            "turns_mean": 6.7,
+            "turns_won_mean": 6.7,
             "win_rate": 1.0,
             "wins": 3
           }

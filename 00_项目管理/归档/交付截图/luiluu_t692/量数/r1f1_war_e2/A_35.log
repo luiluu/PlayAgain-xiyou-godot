@@ -17,4 +17,4 @@ T536_RATE|A|35|war|20406126|39|2|0.6300|0.6000
 T536_RATE|A|35|war|20406126|117|2|0.7000|0.6000
 T438_ROW tpl=A diff=jianxian art=none floor=35 line=war lv=80 win=3/3(100.0%) inst=0 turns=26.0 dead=0.00 falls=5.00
 T438_ROW tpl=A diff=jianxian art=none floor=35 line=TOTAL lv=80 win=3/3(100.0%) inst=0 turns=26.0 dead=0.00 falls=5.00 req=63.1(med=60,45..75) myth=0.0%
-T438_DONE seconds=96.53
+T438_DONE seconds=159.88

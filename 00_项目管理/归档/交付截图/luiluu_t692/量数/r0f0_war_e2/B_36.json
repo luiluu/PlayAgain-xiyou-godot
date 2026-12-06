@@ -15,7 +15,7 @@
     "war"
   ],
   "max_turns": 25,
-  "seconds": 51.192,
+  "seconds": 74.407,
   "seeds": [
     1,
     2,
@@ -103,7 +103,7 @@
                   "helper": 162,
                   "hits": 232,
                   "hp_audit": {},
-                  "hp_lost": 7668355.0,
+                  "hp_lost": 7641427.0,
                   "instant_loss": false,
                   "line": "war",
                   "lost": false,
@@ -160,9 +160,9 @@
                   "falls_total": 0,
                   "fixed": 0,
                   "helper": 162,
-                  "hits": 116,
+                  "hits": 252,
                   "hp_audit": {},
-                  "hp_lost": 2652020.0,
+                  "hp_lost": 7106326.0,
                   "instant_loss": false,
                   "line": "war",
                   "lost": false,
@@ -191,12 +191,12 @@
                   "revive_items": 0,
                   "seed": 3,
                   "taken": {
-                    "12": 409370.0,
-                    "2": 634855.0
+                    "12": 1228172.0,
+                    "2": 1299672.0
                   },
                   "taken_raw": {
-                    "12": 409370.0,
-                    "2": 649456.555555556
+                    "12": 1228172.0,
+                    "2": 1333607.11111111
                   },
                   "team": [
                     118,
@@ -206,7 +206,7 @@
                   ],
                   "team_idx": 0,
                   "timeout": false,
-                  "turns": 4,
+                  "turns": 9,
                   "won": true
                 }
               ],
@@ -217,8 +217,8 @@
                 "loss_enemy_hp_left_pct": 0.0,
                 "n": 3,
                 "timeouts": 0,
-                "turns_mean": 5.3,
-                "turns_won_mean": 5.3,
+                "turns_mean": 7.0,
+                "turns_won_mean": 7.0,
                 "win_rate": 1.0,
                 "wins": 3
               }
@@ -255,8 +255,8 @@
             "loss_enemy_hp_left_pct": 0.0,
             "n": 3,
             "timeouts": 0,
-            "turns_mean": 5.3,
-            "turns_won_mean": 5.3,
+            "turns_mean": 7.0,
+            "turns_won_mean": 7.0,
             "win_rate": 1.0,
             "wins": 3
           }

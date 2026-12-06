@@ -16,4 +16,4 @@ T536_RATE|B|31|death|20492126|99|5|1.0000|0.6000
 T536_RATE|B|31|death|20492126|102|5|0.9000|0.6000
 T536_RATE|B|31|death|20492126|130|5|1.0000|0.6000
 T438_ROW tpl=B diff=jiusi art=none floor=31 line=ALL lv=75 win=0/3(0.0%) inst=0 turns=21.3 dead=1.33 falls=2.00 req=73.9(med=75,70..75) myth=42.1%
-T438_DONE seconds=321.62
+T438_DONE seconds=508.12

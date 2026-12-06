@@ -15,7 +15,7 @@
     "famine"
   ],
   "max_turns": 25,
-  "seconds": 43.182,
+  "seconds": 46.898,
   "seeds": [
     1,
     2,
@@ -99,9 +99,9 @@
                   "falls_total": 0,
                   "fixed": 1,
                   "helper": 162,
-                  "hits": 70,
+                  "hits": 75,
                   "hp_audit": {},
-                  "hp_lost": 13352442.0,
+                  "hp_lost": 16292258.0,
                   "instant_loss": false,
                   "line": "famine",
                   "lost": false,
@@ -130,10 +130,10 @@
                   "revive_items": 0,
                   "seed": 2,
                   "taken": {
-                    "15": 1959272.0
+                    "15": 2088696.0
                   },
                   "taken_raw": {
-                    "15": 2798960.0
+                    "15": 2983851.42857143
                   },
                   "team": [
                     118,
@@ -143,7 +143,7 @@
                   ],
                   "team_idx": 0,
                   "timeout": false,
-                  "turns": 15,
+                  "turns": 16,
                   "won": true
                 },
                 {
@@ -158,7 +158,7 @@
                   "helper": 162,
                   "hits": 25,
                   "hp_audit": {},
-                  "hp_lost": 3960272.0,
+                  "hp_lost": 3951459.0,
                   "instant_loss": false,
                   "line": "famine",
                   "lost": false,
@@ -211,8 +211,8 @@
                 "loss_enemy_hp_left_pct": 0.0,
                 "n": 3,
                 "timeouts": 0,
-                "turns_mean": 8.0,
-                "turns_won_mean": 8.0,
+                "turns_mean": 8.3,
+                "turns_won_mean": 8.3,
                 "win_rate": 1.0,
                 "wins": 3
               }
@@ -249,8 +249,8 @@
             "loss_enemy_hp_left_pct": 0.0,
             "n": 3,
             "timeouts": 0,
-            "turns_mean": 8.0,
-            "turns_won_mean": 8.0,
+            "turns_mean": 8.3,
+            "turns_won_mean": 8.3,
             "win_rate": 1.0,
             "wins": 3
           }

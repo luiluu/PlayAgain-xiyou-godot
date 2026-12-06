@@ -17,4 +17,4 @@ T536_RATE|D|36|war|20707126|119|12|1.0000|1.0000
 T536_RATE|D|36|war|20707126|2|12|1.0000|1.0000
 T438_ROW tpl=D diff=zhengdao art=none floor=36 line=war lv=81 win=3/3(100.0%) inst=0 turns=1.3 dead=0.00 falls=0.00
 T438_ROW tpl=D diff=zhengdao art=none floor=36 line=TOTAL lv=81 win=3/3(100.0%) inst=0 turns=1.3 dead=0.00 falls=0.00 req=78.4(med=80,70..80) myth=80.0%
-T438_DONE seconds=28.80
+T438_DONE seconds=49.04

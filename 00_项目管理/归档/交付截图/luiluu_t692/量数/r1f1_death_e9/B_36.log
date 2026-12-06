@@ -15,6 +15,6 @@ T536_RATE|B|36|death|20527126|118|9|0.7000|0.6000
 T536_RATE|B|36|death|20527126|99|9|0.7000|0.6000
 T536_RATE|B|36|death|20527126|102|9|0.6300|0.6000
 T536_RATE|B|36|death|20527126|130|9|0.7000|0.6000
-T438_ROW tpl=B diff=jiusi art=none floor=36 line=death lv=81 win=2/3(66.7%) inst=0 turns=12.3 dead=0.33 falls=2.00
-T438_ROW tpl=B diff=jiusi art=none floor=36 line=TOTAL lv=81 win=2/3(66.7%) inst=0 turns=12.3 dead=0.33 falls=2.00 req=78.5(med=80,70..80) myth=80.0%
-T438_DONE seconds=58.15
+T438_ROW tpl=B diff=jiusi art=none floor=36 line=death lv=81 win=2/3(66.7%) inst=0 turns=13.3 dead=0.00 falls=3.00
+T438_ROW tpl=B diff=jiusi art=none floor=36 line=TOTAL lv=81 win=2/3(66.7%) inst=0 turns=13.3 dead=0.00 falls=3.00 req=78.5(med=80,70..80) myth=80.0%
+T438_DONE seconds=62.34

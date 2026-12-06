@@ -15,7 +15,7 @@
     "death"
   ],
   "max_turns": 25,
-  "seconds": 68.643,
+  "seconds": 71.612,
   "seeds": [
     1,
     2,
@@ -134,7 +134,7 @@
                   "helper": 59,
                   "hits": 12,
                   "hp_audit": {},
-                  "hp_lost": 1484947.0,
+                  "hp_lost": 1464890.0,
                   "instant_loss": false,
                   "line": "death",
                   "lost": false,

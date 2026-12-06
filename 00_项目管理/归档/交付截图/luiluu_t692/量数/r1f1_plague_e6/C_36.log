@@ -41,4 +41,4 @@ T536_RATE|C|36|plague|20637326|131|6|0.7000|0.6000
 T536_RATE|C|36|plague|20637326|100|6|0.6300|0.6000
 T438_ROW tpl=C diff=lianyu art=none floor=36 line=plague lv=81 win=9/9(100.0%) inst=0 turns=2.1 dead=0.00 falls=0.00
 T438_ROW tpl=C diff=lianyu art=none floor=36 line=TOTAL lv=81 win=9/9(100.0%) inst=0 turns=2.1 dead=0.00 falls=0.00 req=78.5(med=80,70..80) myth=81.7%
-T438_DONE seconds=60.13
+T438_DONE seconds=105.29

@@ -17,4 +17,4 @@ T536_RATE|A|35|famine|20416126|39|15|1.0000|1.0000
 T536_RATE|A|35|famine|20416126|117|15|1.0000|1.0000
 T438_ROW tpl=A diff=jianxian art=none floor=35 line=famine lv=80 win=3/3(100.0%) inst=0 turns=8.3 dead=0.00 falls=2.00
 T438_ROW tpl=A diff=jianxian art=none floor=35 line=TOTAL lv=80 win=3/3(100.0%) inst=0 turns=8.3 dead=0.00 falls=2.00 req=63.1(med=60,45..75) myth=0.0%
-T438_DONE seconds=37.42
+T438_DONE seconds=63.98

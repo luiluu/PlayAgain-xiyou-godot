@@ -17,4 +17,4 @@ T536_RATE|D|36|plague|20737126|119|6|0.7000|0.6000
 T536_RATE|D|36|plague|20737126|2|6|0.6300|0.6000
 T438_ROW tpl=D diff=zhengdao art=none floor=36 line=plague lv=81 win=3/3(100.0%) inst=0 turns=1.0 dead=0.00 falls=0.00
 T438_ROW tpl=D diff=zhengdao art=none floor=36 line=TOTAL lv=81 win=3/3(100.0%) inst=0 turns=1.0 dead=0.00 falls=0.00 req=78.4(med=80,70..80) myth=80.0%
-T438_DONE seconds=23.03
+T438_DONE seconds=29.27
