@@ -31,7 +31,7 @@
   - 31 层守层者是单体首领，扬名要到击杀才触发，30／31 层实测扬名下命中 0 下、狂妄／无我与空栏同种子回合和实打总伤完全相同（见 R1 段）；扬名与穿透的整场价值要换会物理命中的角色、扬名会中途触发的楼层再量（建议并入 T450 重标）。R2 补了 32 层白色恶魔的扬名正样本（扬名下 4～7 下，整场 +1.7%／+2.7%，多出来的多成了过量），穿透仍没有物理命中样本。
   - R1 D271 改前改后对照里改后合计 106/144 比改前 102/144 略好，我猜是「头顶」改归成长装备桶抵掉了白板归零；没拆开量，要拆加一组「只改分桶」。
   - （R2）扬名影子 bug 西游档也有：西游档的狂妄扬名同样会被任何一次公式预估清掉（原版 MV 没有影子克隆，是移植带进来的）。本单照「西游档零改动」只在天启篇修，西游档要不要一起修请总装／Kyo 定（改法同一行：去掉 `_shadow` 里的天启篇判断）。
-  - （R2）`XHubris.SHADOW_KEEP` 是新回退开关，按惯例要登记优化登记（O 号），本车道不碰共用文件，请总装登记：编号 O-待定，「天启篇公式预估的影子不清扬名」，恢复方法 `XHubris.SHADOW_KEEP = false`，专项 `xiyou_t678_growth_artifacts` 的 `t4_fame_survives_formula_preview_shadow` 已设过回退值。
+  - （R2）`XHubris.SHADOW_KEEP` 是新回退开关，按惯例要登记优化登记（O 号），本车道不碰共用文件，请总装登记：见下「优化登记草稿」一行，专项 `xiyou_t678_growth_artifacts` 的 `t4_fame_survives_formula_preview_shadow` 已设过回退值。
 - 用户试玩说明：天启篇心之钢、狂妄、无我的成长跟最高到达层走（每 3 层解锁 1 阶，30 层满 10 阶）；成长神器不再带原版那一大截白板属性。
 - 需要用户决定：无
 
@@ -58,6 +58,12 @@
 | `XHubris.active_bonus`（R2 加影子分支）／新开关 `SHADOW_KEEP` | active_bonus 3 处，全在 hubris.gd 内（`buff`、`wearer_buff` 说明卡、`param` 物攻包装；`git grep -n 'active_bonus(' -- 'modes/*.gd'`） | 逐处结论：真身（本场 `logic.actors` 里的）走原路，原样比对、失效就清；只有天启篇里不在出战名单的影子（公式预估克隆）改为只读：同样判在战斗、没死、装备内容相同才给倍率，不删真身的扬名。西游档 `_shadow` 恒假，原路 |
 | `growth_help.gd` `HEART_PATTERNS`／`HUBRIS_PATTERNS`（R2） | 2 处（`rewrite` 由 `describe`、`skill_view` 调，`git grep -nE 'HEART_PATTERNS|HUBRIS_PATTERNS' -- 'modes/*.gd'`） | 逐处结论：只多认三条天启篇新文案前缀，西游档旧行照旧匹配 |
 | `gear_table.json` `artifact_cap` 新 5 键 | 读表方 1 处（`XTianqiGear._cap_or`） | 缺键时回退到代码里的同值（5／1／10／15／3），表与代码一致；天启篇数据校验加 5 键整数与大小关系检查 |
+
+## 优化登记草稿
+
+| 编号 | 位置 | 原版行为 | 优化 | 理由 | 恢复方法 | 执行者 | 状态 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| O-待定 | `modes/xiyou/core/hubris.gd` `XHubris.SHADOW_KEEP`／`_shadow`／`active_bonus` | 重制版公式预估（`run_item` execute=false）把出手者克隆成影子，影子装备是深拷贝，`active_bonus` 比对不上就删掉真身的扬名（原版 MV 没有影子，扬名不会被预估清掉；移植带进来的问题） | 天启篇里影子只读：照样判在战斗、没死、装备内容相同才给倍率，不删真身的扬名；西游档照旧 | T678 R2 量数查出，扬名一被任何一次 AI 估伤碰到就没了 | `XHubris.SHADOW_KEEP = false` | cc（T678） | 保留 |
 
 ## 测试
 
