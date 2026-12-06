@@ -1078,7 +1078,37 @@ func _run() -> void:
 	XTianqiRunewordSigs.set_shield_caster(null)
 	sh_lg.execute_hp_damage(sh_lg.enemies[0], sh_a2, 200.0, false)
 	var nat_dec_tm := XTianqiRunewordSigs.taken_mult(sh_a2, "normal", {"tianqi_logic": sh_lg})
+	XTianqiRunewordSigs.end_turn(sh_lg)
+	sh_a2.shield = 0.0
+	XTianqiRunewordSigs.on_native_shield_decayed(sh_a2, 0.0)
+	XShieldLedger.clear(sh_a2)
+	# T728（T680 复核 P3-2）：种族伤害（absorb_race）打穿持有者原生盾 100、另源原生盾 200 尚在 -> 同常规吸收取 0.8；
+	# 对照：种族伤害 60 只扣掉持有者盾一部分（未破）-> 1.0
+	sh_lg.turn = 8
+	XTianqiRunewordSigs.set_shield_caster(sh_a0)
+	sh_a2.add_shield(100.0)
+	XTianqiRunewordSigs.set_shield_caster(sh_a1)
+	sh_a2.add_shield(200.0)
+	XTianqiRunewordSigs.set_shield_caster(null)
+	var race_ab := XShieldLedger.absorb_race(sh_a2, 120.0)
+	var race_left := sh_a2.shield
+	var race_tm := XTianqiRunewordSigs.taken_mult(sh_a2, "normal", {"tianqi_logic": sh_lg})
+	XTianqiRunewordSigs.end_turn(sh_lg)
+	sh_a2.shield = 0.0
+	XTianqiRunewordSigs.on_native_shield_decayed(sh_a2, 0.0)
+	sh_lg.turn = 9
+	XTianqiRunewordSigs.set_shield_caster(sh_a0)
+	sh_a2.add_shield(100.0)
+	XTianqiRunewordSigs.set_shield_caster(sh_a1)
+	sh_a2.add_shield(200.0)
+	XTianqiRunewordSigs.set_shield_caster(null)
+	XShieldLedger.absorb_race(sh_a2, 60.0)
+	var race_part_tm := XTianqiRunewordSigs.taken_mult(sh_a2, "normal", {"tianqi_logic": sh_lg})
 	sh_lg.end_battle(0)
+	_check("t728_race_damage_native_shield_hold_by_source",
+		absf(float(race_ab.absorbed) - 120.0) < 1e-6 and absf(float(race_ab.remaining)) < 1e-6
+		and absf(race_left - 180.0) < 1e-6 and absf(race_tm - 0.80) < 1e-6 and absf(race_part_tm - 1.0) < 1e-6,
+		[race_ab, race_left, race_tm, race_part_tm])
 	_check("r1_p2_shield_hold_by_source_and_expiry",
 		led_left > 0.0 and absf(led_tm - 0.80) < 1e-6
 		and nat_left > 0.0 and absf(nat_tm - 0.80) < 1e-6
