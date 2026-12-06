@@ -1,5 +1,6 @@
 extends "res://tests/virtual_player/t438_d271_benchmark.gd"
 ## 【小A·T680 R1】符文之语招牌四批（2L～2O）T438 D271 五档基准队同种子消融对照（寻常／艰险／九死／炼狱／证道五档齐，3 种子，回合中位数＋胜率＋三态判剔除事件中止场＋逐场招牌判定证据）。
+## T728：自动汇总（summary、T438_ROW、ablation_<mode>_summary.md）只算剔除中止后的有效场，按回合中位数出表；逐场 cases 保留全部并带 state。
 ## 队伍四名出战成员分别配备 2L／2M／2N／2O 四个批次的各 1 条招牌（全开 vs 全关招牌[仅 2K] vs 逐批关 2L／2M／2N／2O）：
 ##   位 0（2L）：坦克→187 庇护者（sanctuary），否则 140 战争呐喊（warcry）
 ##   位 1（2M）：有治疗招→169 治疗之神（divine_heal），否则 119 冻血（frost_blood）
@@ -228,6 +229,48 @@ func _fight_floor(s: XState, f: int, ln: String, sd: int) -> Dictionary:
 	return res
 
 
+## 三态判（同 T527 胜率三态.py）：胜／负／超时（打满 max_turns 没分胜负）／中止（被事件结束、准备失败，或没分胜负且没打满）
+static func _case_state(c: Dictionary, mt: int) -> String:
+	if bool(c.get("won", false)):
+		return "won"
+	if bool(c.get("lost", false)):
+		return "lost"
+	if bool(c.get("aborted", false)) or c.has("error") or int(c.get("turns", 0)) < mt:
+		return "aborted"
+	return "timeout"
+
+
+static func _median(xs: Array) -> float:
+	if xs.is_empty():
+		return -1.0
+	var v := xs.duplicate()
+	v.sort()
+	var m := v.size() >> 1
+	return float(v[m]) if v.size() % 2 == 1 else (float(v[m - 1]) + float(v[m])) / 2.0
+
+
+## 有效场（剔中止）回合中位数、胜场回合中位数、中止数、总场数；_aggregate 的 timeouts 改按三态判重算
+static func _kept_medians(all_cases: Array, kept: Array) -> Dictionary:
+	var turns := []
+	var won_turns := []
+	var to := 0
+	for c in kept:
+		turns.append(int(c.turns))
+		if str(c.state) == "won":
+			won_turns.append(int(c.turns))
+		elif str(c.state) == "timeout":
+			to += 1
+	return {"n_total": all_cases.size(), "aborted": all_cases.size() - kept.size(), "timeouts": to,
+		"turns_median": _median(turns), "turns_won_median": _median(won_turns)}
+
+
+static func _fmt_med(v) -> String:
+	var f := float(v)
+	if f < 0.0:
+		return "—"
+	return str(int(f)) if is_equal_approx(f, floorf(f)) else "%.1f" % f
+
+
 func _run() -> void:
 	XMessageBox.auto = true
 	XEnemy.force_roll = 100.0
@@ -257,6 +300,7 @@ func _run() -> void:
 		var mode_lines := ["T680_ABLATION|mode=%s|en=%s|2L=%s|2M=%s|2N=%s|2O=%s" % [
 			mode, str(XTianqiRunewordSigs.ENABLED), str(XTianqiRunewordSigs.BATCH_2L),
 			str(XTianqiRunewordSigs.BATCH_2M), str(XTianqiRunewordSigs.BATCH_2N), str(XTianqiRunewordSigs.BATCH_2O)]]
+		var table_rows := ["| 档 | 层 | 胜/有效场 | 胜率 | 中止剔除 | 超时 | 回合中位数 | 胜场回合中位数 |", "|---|---|---|---|---|---|---|---|"]
 		for tpl_raw in template_keys:
 			var tpl := str(tpl_raw)
 			var diff := force_diff if force_diff != "" else _ab_diff(tpl)
@@ -310,19 +354,31 @@ func _run() -> void:
 							print("  [%s %s f=%d %s t%d s%d] won=%s turns=%d build=%dms fight=%dms batches=%s stats=%s" % [
 								mode, tpl, fi, ln, ti, sd, str(rec.won), int(rec.turns), tb1 - tb0, tf1 - tb1,
 								JSON.stringify(bt), JSON.stringify(rec.get("sig_stats", {}))])
-				var agg := _aggregate(cases)
+				# T728（T680 复核 P3-3）：三态判显式剔除事件中止场，汇总只算有效场、按回合中位数出表
+				var kept := []
+				for c in cases:
+					c["state"] = _case_state(c, max_turns)
+					if str(c.state) != "aborted":
+						kept.append(c)
+				var agg := _aggregate(kept)
+				agg.merge(_kept_medians(cases, kept), true)
 				var gagg := _aggregate_gear(gear_samples)
 				tpl_out.floors[str(fi)] = {"level": lv, "summary": agg, "gear": gagg, "batch_triggers_sum": batch_sum, "cases": cases}
 				tpl_out.gear_summary[str(fi)] = gagg
-				var row_line := "T438_ROW tpl=%s diff=%s art=%s floor=%d line=ALL lv=%d win=%d/%d(%.1f%%) inst=%d turns=%.1f dead=%.2f falls=%.2f req=%.1f(med=%.0f,%d..%d) myth=%.1f%% batches=2L:%d,2M:%d,2N:%d,2O:%d" % [
-					tpl, diff, artifact_mode, fi, lv, int(agg.wins), int(agg.n), float(agg.win_rate) * 100.0, int(agg.instant_losses),
-					float(agg.turns_mean), float(agg.deaths_mean), float(agg.falls_mean),
+				var row_line := "T438_ROW tpl=%s diff=%s art=%s floor=%d line=ALL lv=%d win=%d/%d(%.1f%%) aborted=%d timeouts=%d inst=%d turns_med=%s won_turns_med=%s dead=%.2f falls=%.2f req=%.1f(med=%.0f,%d..%d) myth=%.1f%% batches=2L:%d,2M:%d,2N:%d,2O:%d" % [
+					tpl, diff, artifact_mode, fi, lv, int(agg.wins), int(agg.n), float(agg.win_rate) * 100.0, int(agg.aborted), int(agg.timeouts),
+					int(agg.instant_losses), _fmt_med(agg.turns_median), _fmt_med(agg.turns_won_median), float(agg.deaths_mean), float(agg.falls_mean),
 					float(gagg.req_mean), float(gagg.req_median), int(gagg.req_min), int(gagg.req_max), float(gagg.myth_ratio) * 100.0,
 					int(batch_sum["2L"]), int(batch_sum["2M"]), int(batch_sum["2N"]), int(batch_sum["2O"])]
 				print(row_line)
 				mode_lines.append(row_line)
+				table_rows.append("| %s | %d | %d/%d | %.1f%% | %d | %d | %s | %s |" % [
+					_ab_label(tpl), fi, int(agg.wins), int(agg.n), float(agg.win_rate) * 100.0, int(agg.aborted), int(agg.timeouts),
+					_fmt_med(agg.turns_median), _fmt_med(agg.turns_won_median)])
 			results[tpl] = tpl_out
 
+		var table_md := "### T680 消融汇总 mode=%s（三态判剔除事件中止场，回合中位数）\n\n%s\n" % [mode, "\n".join(table_rows)]
+		print(table_md)
 		var elapsed := (Time.get_ticks_msec() - t0) / 1000.0
 		var done_line := "T438_DONE mode=%s seconds=%.2f" % [mode, elapsed]
 		print(done_line)
@@ -370,6 +426,10 @@ func _run() -> void:
 				if lfh != null:
 					lfh.store_string("\n".join(mode_lines) + "\n")
 					lfh.close()
+				var tfh := FileAccess.open(_out_dir.path_join("ablation_%s_summary.md" % mode), FileAccess.WRITE)
+				if tfh != null:
+					tfh.store_string(table_md)
+					tfh.close()
 
 	XEnemy.force_roll = -1.0
 	_cleanup_crown(tmp_crown, prev_crown_path)
