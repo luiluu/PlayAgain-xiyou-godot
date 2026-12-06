@@ -336,10 +336,17 @@ func add_shield(value: float) -> void:
 		value = 0.0
 	if XAlienBattle.blocks_life_shield(self) or XAlienBattle.route_shield(self, value):
 		return  # 异化嫁祸、绝缘拒收外来护盾，舍身转给队友（addShield 包装）
+	var old_sh := shield
 	if value > 0.0:
 		value *= 1.0 + shield_effect_bonus()
 	shield = maxf(0.0, shield + value)
 	XAlienBattle.clamp_hollow_shield(self)  # 异化空壳：护盾不超过开场生命上限
+	if self is XActor and XTianqiRunewordSigs.on():  # T680 R1（P2-1，2M 坚不可摧）：按来源追踪原生护盾增减（西游档短路跳过）
+		var delta := shield - old_sh
+		if delta > 0.0:
+			XTianqiRunewordSigs.on_native_shield_added(self, delta)
+		elif delta < 0.0:
+			XTianqiRunewordSigs.on_native_shield_revoked(self, -delta, shield)
 
 ## executeHpDamage／gainHp／setHp 三处钩子的共同部分：正伤害先扣护盾，扣完还有剩余就按 damageReduction 减免后取整。
 func absorb_shield(damage: float) -> float:
@@ -347,6 +354,8 @@ func absorb_shield(damage: float) -> float:
 		return damage
 	var absorb := minf(shield, damage)
 	shield = maxf(0.0, shield - absorb)
+	if absorb > 0.0 and self is XActor and XTianqiRunewordSigs.on():  # T680 R1（P2-1，2M 坚不可摧）：按来源结算原生护盾击破
+		XTianqiRunewordSigs.on_native_shield_absorbed(self, absorb, shield)
 	damage -= absorb
 	return floorf(damage * (1.0 - _shield_param("damageReduction", "0.5"))) if damage > 0.0 else 0.0
 
@@ -356,6 +365,8 @@ func decay_shield() -> void:
 		var decrease := floorf(shield * _shield_param("decayRate", "0.25"))
 		if decrease > 0.0:
 			shield = maxf(0.0, shield - decrease)
+			if self is XActor and XTianqiRunewordSigs.on():  # T680 R1（P2-1）：自然衰减不触发击破，归零清除来源记录
+				XTianqiRunewordSigs.on_native_shield_decayed(self, shield)
 
 
 # ---- 状态 ----

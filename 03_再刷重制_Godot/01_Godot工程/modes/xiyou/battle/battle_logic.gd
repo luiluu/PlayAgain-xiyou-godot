@@ -1400,6 +1400,7 @@ func tianqi_swap(out: XActor, forced := false) -> XActor:
 		state.set_battle_slot(si, h.actor_id)
 	h.param_mark_dirty()
 	h.param_refresh()
+	XTianqiRunewordSigs.on_swap(self, out, h)  # T680 R1（P1-1）：换入角色补建符文之语招牌快照，不重置一场一次计次
 	if XTianqi.SWAP_INIT:
 		_tianqi_enter(h)
 	return h
@@ -1671,7 +1672,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 		XStateEffects.run("conclude", u, gctx)
 		logs.append({"type": "guard", "user": u})
 	else:
-		started = u.is_actor() or can_use(u, skill)  # 同 execute 开头的行动无效判断（非强制）
+		started = (u.is_actor() and not XTianqiRunewordSigs.blocks_use(self, u, skill)) or can_use(u, skill)  # 同 execute 开头的行动无效判断（非强制；T680 R1 P2-4：捆仙绳超次拒绝）
 		if started:
 			XBinding.start_action(u)  # 绑定 startAction 包装：validate、记行动者、回归扣充能
 		_burn_armed = u  # 天启篇烙印烧命：主行动在 execute 里确实出手时才扣（被禁用、被封、准备时暴毙不扣）
@@ -2786,6 +2787,8 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 	# 角色在 OTB 下输入完（或不能输入时 makeActions 后）直接 startAction，不看 isValid，照原样执行。参照 attack_query_probe skip 组。
 	if not forcing and not u.is_actor() and not can_use(u, skill):
 		return logs
+	if XTianqiRunewordSigs.blocks_use(self, u, skill):  # T680 R1（P2-4）：捆仙绳每场限 1 次，结算入口拒绝超次（西游档恒 false）
+		return logs
 	XHeartsteel.start_action(u, skill)  # 心钢 startAction 包装：记本次行动、巨人吞噬的施放与冷却
 	XHubris.start_action(u)  # 狂妄 startAction 包装：记本次行动（行动结束计数）
 	logs.append_array(XTusu.start_action(self, u, skill, chosen))  # 屠苏 startAction 包装（原 startAction 之前）：持武者贯日锁定、敕令和鸣，盾相敌人出手前金汤（内部施放）
@@ -3709,12 +3712,9 @@ func execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool, item
 	value = XTianqiFukong.hp_damage(self, u, t, value)  # 天启篇芙空（T647）：赫耀之翼有龙气受致命伤留 1 点并预约反击
 	var tusu_cuoshi := XTusu.hp_before(u, t, value, item)  # 止戈环 60 级 executeHpDamage 包装（护盾账本之外）：护阵首伤护盾、打前有没有挫势
 	var hubris_before := t.hp
-	var rw_sh_before := (t.shield + XShieldLedger.amount(t)) if t is XActor else 0.0
 	var fk_shield := XTianqiFukong.strip_shield(u, t, item)  # T648（5.3 挂点 5）：红光路龙闪无视护盾，原生护盾与账本护盾都摘下、结算完放回
 	var out := _execute_hp_damage_ledger(u, t, value, drain, item)
 	XTianqiFukong.restore_shield(t, fk_shield)
-	if rw_sh_before > 0.0 and t is XActor and (t.shield + XShieldLedger.amount(t)) <= 0.0:
-		XTianqiRunewordSigs.on_shield_broken(self, t)  # T680（2M 坚不可摧）：护盾被打破时本回合承伤 -20%
 	XHubris.after_hp(self, u, t, value, hubris_before)  # 狂妄 executeHpDamage 包装：贡献、本方击杀、首领分段
 	XTusu.hp_after(u, t, value, item, tusu_cuoshi)  # 锻痕、挫势减伤标记的消费与新挂
 	XXuanBattle.hp_after(u, t, value, item)  # 璇 60 级列星：归宿、星幕的消费
@@ -3926,8 +3926,6 @@ func _apply_effect(u: XBattler, t: XBattler, eff: Dictionary, r: Dictionary) -> 
 					chance *= state_rate(t, id) * u.attack_states_rate(id) * _luk_rate(u, t)
 				elif int(r.skill.get("hitType", 0)) != 0:
 					chance *= state_rate(t, id) * _luk_rate(u, t)
-				if u is XActor and t is XEnemy and XSmartAI.harmful_state(id):
-					chance += XTianqiRunewords.debuff_rate_add(u, r.get("skill", {}))  # T680：接 2K 减益命中数段（西游档／关开关恒 0）
 				var resisted_chance := -1.0
 				if (t.traits_set(XBattler.TRAIT_STATE_RESIST).has(id) or XTianqiRunewordSigs.blocks_state(t, id)) and not XAlienBattle.forced_state(t, id) and not XTianqiPlagueAlien.forced_state(t, id):  # T680（2N 镇定免疫魅惑混乱愤怒）；天启篇终焉疫源
 					resisted_chance = chance

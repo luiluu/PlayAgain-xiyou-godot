@@ -888,6 +888,227 @@ func _run() -> void:
 	lg.end_battle(0)
 	_check("ablation_switches_and_ledger_clean", absf(off_all) < 1e-6 and absf(on_all - 0.25) < 1e-6 and float(d_gamble.value) > 0.0 and XTianqiLedger.violations.is_empty(), [off_all, on_all, d_gamble.value, XTianqiLedger.violations])
 
+	# ---- 5.5 返修 R1 专项（P1-1 换人快照与计次不重置／P2-1 坚不可摧按来源判击破＋到期撤销清除／P2-4 捆仙绳结算拦截） ----
+	# R1-1（P1-1）：助力换入补建招牌快照（捆仙绳可用、庇护者光环换上生效／换下失效），换上／换回／换将不重置一场一次计次（捆仙绳／铜墙铁壁／丹书铁券）
+	var swap_ids := []
+	var jx_pool: Dictionary = XTianqi.pool("jianxian")
+	for tier_k in [XTier.WEAK, XTier.STRONG]:
+		for raw_id in jx_pool.get(tier_k, []):
+			var aid := int(raw_id)
+			if not XActorModules.IDS.has(aid) and not swap_ids.has(aid):
+				swap_ids.append(aid)
+			if swap_ids.size() >= 5:
+				break
+		if swap_ids.size() >= 5:
+			break
+	var _make_swap_state := func() -> XState:
+		var st_sw := Kit.new_game("jianxian")
+		st_sw.set_variable(20, 30)
+		XState.current = st_sw
+		for aid in swap_ids:
+			if not st_sw.party.has(aid):
+				XTianqi._joining = true
+				st_sw.add_actor(aid)
+				XTianqi._joining = false
+		for idx in 5:
+			st_sw.set_battle_slot(idx, int(swap_ids[idx]))
+		for aid in swap_ids:
+			var ac := st_sw.actor(int(aid))
+			ac.change_level(60)
+			ac.recover_all()
+			_clear_rw(ac)
+		return st_sw
+
+	# 子项 A：捆仙绳助力换入可用 + 换回与换将不重置
+	var sw_s: XState = _make_swap_state.call()
+	var sw_a0: XActor = sw_s.actor(int(swap_ids[0]))
+	var sw_a1: XActor = sw_s.actor(int(swap_ids[1]))
+	var sw_h: XActor = sw_s.actor(int(swap_ids[4]))
+	_equip_rw(sw_a0, 162, sw_s, "sw_rp0")
+	_equip_rw(sw_h, 162, sw_s, "sw_rph")
+	var sw_e := _make_regular_enemy()
+	var sw_lg := _setup_custom_battle(sw_s, [sw_e])
+	var rope_item := XTianqiRunewordSigs.rope_skill()
+	var sw_a0_can0 := sw_lg.can_use(sw_a0, rope_item)
+	sw_lg.act(sw_a0, rope_item, sw_e)
+	var sw_a0_can1 := sw_lg.can_use(sw_a0, rope_item)
+	XTianqiRunewordSigs.end_turn(sw_lg)
+	var swapped_h := sw_lg.tianqi_swap(sw_a0)
+	var sw_h_listed := not sw_lg.battle_skills(sw_h).filter(func(sk): return XTianqiRunewordSigs.is_rope_skill(sk)).is_empty()
+	var sw_h_can0 := sw_lg.can_use(sw_h, rope_item)
+	sw_lg.act(sw_h, rope_item, sw_e)
+	var sw_h_bound := not sw_lg.can_move(sw_e)
+	var sw_h_can1 := sw_lg.can_use(sw_h, rope_item)
+	# 换回 a0：a0 一场一次不重置
+	var swapped_back := sw_lg.tianqi_swap(sw_h)
+	var sw_a0_still_used := not sw_lg.can_use(sw_a0, rope_item)
+	# 换将（把 a1 换下、助力位的 h 换上）：h 一场一次也不重置
+	var swapped_other := sw_lg.tianqi_swap(sw_a1)
+	var sw_h_still_used := not sw_lg.can_use(sw_h, rope_item)
+	sw_lg.end_battle(0)
+	var sw_rope_ok := (swapped_h == sw_h and swapped_back == sw_a0 and swapped_other == sw_h
+		and sw_a0_can0 and not sw_a0_can1 and sw_h_listed and sw_h_can0 and sw_h_bound and not sw_h_can1
+		and sw_a0_still_used and sw_h_still_used)
+
+	# 子项 B：铜墙铁壁换上首击减半、换回不重置 + 庇护者光环换上生效／换下失效
+	sw_s = _make_swap_state.call()
+	sw_a0 = sw_s.actor(int(swap_ids[0]))
+	sw_a1 = sw_s.actor(int(swap_ids[1]))
+	sw_h = sw_s.actor(int(swap_ids[4]))
+	_equip_rw(sw_a0, 21, sw_s, "sw_fh0")
+	_equip_rw(sw_h, 21, sw_s, "sw_fhh")
+	sw_lg = _setup_custom_battle(sw_s, [_make_regular_enemy()])
+	var fh_a0_1 := XTianqiRunewordSigs.hp_damage(sw_lg, sw_lg.enemies[0], sw_a0, 1000.0)
+	sw_lg.tianqi_swap(sw_a0)
+	var fh_h_1 := XTianqiRunewordSigs.hp_damage(sw_lg, sw_lg.enemies[0], sw_h, 1000.0)
+	var fh_h_2 := XTianqiRunewordSigs.hp_damage(sw_lg, sw_lg.enemies[0], sw_h, 1000.0)
+	sw_lg.tianqi_swap(sw_h)
+	var fh_a0_back := XTianqiRunewordSigs.hp_damage(sw_lg, sw_lg.enemies[0], sw_a0, 1000.0)
+	sw_lg.end_battle(0)
+	var sw_fh_ok := (absf(fh_a0_1 - 500.0) < 1e-6 and absf(fh_h_1 - 500.0) < 1e-6
+		and absf(fh_h_2 - 1000.0) < 1e-6 and absf(fh_a0_back - 1000.0) < 1e-6)
+
+	sw_s = _make_swap_state.call()
+	sw_a0 = sw_s.actor(int(swap_ids[0]))
+	sw_a1 = sw_s.actor(int(swap_ids[1]))
+	sw_h = sw_s.actor(int(swap_ids[4]))
+	_equip_rw(sw_h, 187, sw_s, "sw_sanc")
+	sw_lg = _setup_custom_battle(sw_s, [_make_regular_enemy()])
+	var sanc_before := XTianqiRunewordSigs.taken_mult(sw_a1, "normal", {"tianqi_logic": sw_lg})
+	sw_lg.tianqi_swap(sw_a0)
+	var sanc_in := XTianqiRunewordSigs.taken_mult(sw_a1, "normal", {"tianqi_logic": sw_lg})
+	sw_lg.tianqi_swap(sw_h)
+	var sanc_out := XTianqiRunewordSigs.taken_mult(sw_a1, "normal", {"tianqi_logic": sw_lg})
+	sw_lg.end_battle(0)
+	var sw_sanc_ok := (absf(sanc_before - 1.0) < 1e-6 and absf(sanc_in - 0.95) < 1e-6 and absf(sanc_out - 1.0) < 1e-6)
+
+	# 子项 C：丹书铁券换将不重置全队每场 1 次
+	sw_s = _make_swap_state.call()
+	sw_a0 = sw_s.actor(int(swap_ids[0]))
+	sw_a1 = sw_s.actor(int(swap_ids[1]))
+	sw_h = sw_s.actor(int(swap_ids[4]))
+	_equip_rw(sw_a0, 106, sw_s, "sw_io0")
+	_equip_rw(sw_h, 106, sw_s, "sw_ioh")
+	sw_lg = _setup_custom_battle(sw_s, [_make_regular_enemy()])
+	XAlienBattle._logic_ref = weakref(sw_lg)
+	sw_lg.turn = 1
+	sw_a1.hp = 0.0
+	sw_a1.add_state(1)
+	sw_lg.turn = 2
+	XTianqiRunewordSigs.turn_begin(sw_lg)
+	var sw_io_rev1 := sw_a1.is_alive()
+	sw_lg.tianqi_swap(sw_a0)
+	sw_a1.hp = 0.0
+	sw_a1.add_state(1)
+	sw_lg.turn = 3
+	XTianqiRunewordSigs.turn_begin(sw_lg)
+	var sw_io_no_rev2 := sw_a1.is_dead()
+	sw_lg.end_battle(0)
+	_check("r1_p1_swap_helper_sigs_and_once_caps", sw_rope_ok and sw_fh_ok and sw_sanc_ok and sw_io_rev1 and sw_io_no_rev2,
+		[sw_rope_ok, sw_fh_ok, sw_sanc_ok, sw_io_rev1, sw_io_no_rev2])
+
+	# R1-2（P2-1）：坚不可摧按来源判击破（账本盾／原生盾在别的盾尚存时仍触发 0.8）＋到期／撤销／衰减清除不误触发
+	var sh_s: XState = _make_swap_state.call()
+	var sh_a0: XActor = sh_s.actor(int(swap_ids[0]))  # 坚不可摧持有者
+	var sh_a1: XActor = sh_s.actor(int(swap_ids[1]))  # 无招牌施放者
+	var sh_a2: XActor = sh_s.actor(int(swap_ids[2]))  # 受盾者
+	_equip_rw(sh_a0, 73, sh_s, "r1_shh")
+	var sh_lg := _setup_custom_battle(sh_s, [_make_regular_enemy()])
+	XAlienBattle._logic_ref = weakref(sh_lg)
+	sh_lg.turn = 1
+	sh_lg._action_resources = sh_lg._new_lifecycle_resources()
+	# 1) 账本盾多施放者：持有者 100（1 回合先到期）+ 无招牌者 200（3 回合），受击 150 -> 持有者盾破、另一盾尚剩 150，仍应触发 0.8
+	XShieldLedger.grant(sh_a2, "r1.hold", 100.0, 1, int(sh_a0.actor_id), {"noBonus": true})
+	XShieldLedger.grant(sh_a2, "r1.other", 200.0, 3, int(sh_a1.actor_id), {"noBonus": true})
+	sh_lg.execute_hp_damage(sh_lg.enemies[0], sh_a2, 150.0, false)
+	var led_left := XShieldLedger.total(sh_a2)
+	var led_tm := XTianqiRunewordSigs.taken_mult(sh_a2, "normal", {"tianqi_logic": sh_lg})
+	XTianqiRunewordSigs.end_turn(sh_lg)
+	XShieldLedger.clear(sh_a2)
+	# 2) 原生盾多施放者：持有者 100 + 无招牌者 200，受击 120 -> 剩 180（>0），仍应触发 0.8
+	sh_lg.turn = 2
+	sh_a2.shield = 0.0
+	XTianqiRunewordSigs.set_shield_caster(sh_a0)
+	sh_a2.add_shield(100.0)
+	XTianqiRunewordSigs.set_shield_caster(sh_a1)
+	sh_a2.add_shield(200.0)
+	XTianqiRunewordSigs.set_shield_caster(null)
+	sh_lg.execute_hp_damage(sh_lg.enemies[0], sh_a2, 120.0, false)
+	var nat_left := sh_a2.shield
+	var nat_tm := XTianqiRunewordSigs.taken_mult(sh_a2, "normal", {"tianqi_logic": sh_lg})
+	XTianqiRunewordSigs.end_turn(sh_lg)
+	sh_a2.shield = 0.0
+	# 3) 反向风险：账本盾自然到期（round_end）后无关盾破不误触发
+	sh_lg.turn = 3
+	XShieldLedger.grant(sh_a2, "r1.hold_exp", 100.0, 1, int(sh_a0.actor_id), {"noBonus": true})
+	XShieldLedger.round_end()
+	sh_lg.turn = 4
+	XShieldLedger.grant(sh_a2, "r1.other_after_exp", 100.0, 2, int(sh_a1.actor_id), {"noBonus": true})
+	sh_lg.execute_hp_damage(sh_lg.enemies[0], sh_a2, 200.0, false)
+	var exp_tm := XTianqiRunewordSigs.taken_mult(sh_a2, "normal", {"tianqi_logic": sh_lg})
+	# 4) 反向风险：账本盾撤销（revoke）后无关盾破不误触发
+	sh_lg.turn = 5
+	XShieldLedger.grant(sh_a2, "r1.hold_rev", 100.0, 2, int(sh_a0.actor_id), {"noBonus": true})
+	XShieldLedger.revoke(sh_a2, "r1.hold_rev")
+	XShieldLedger.grant(sh_a2, "r1.other_after_rev", 100.0, 2, int(sh_a1.actor_id), {"noBonus": true})
+	sh_lg.execute_hp_damage(sh_lg.enemies[0], sh_a2, 200.0, false)
+	var rev_tm := XTianqiRunewordSigs.taken_mult(sh_a2, "normal", {"tianqi_logic": sh_lg})
+	# 5) 反向风险：原生盾负值撤销归零后无关盾破不误触发；原生盾自然衰减归零后无关盾破不误触发
+	sh_lg.turn = 6
+	XTianqiRunewordSigs.set_shield_caster(sh_a0)
+	sh_a2.add_shield(100.0)
+	XTianqiRunewordSigs.set_shield_caster(null)
+	sh_a2.add_shield(-100.0)
+	XTianqiRunewordSigs.set_shield_caster(sh_a1)
+	sh_a2.add_shield(100.0)
+	XTianqiRunewordSigs.set_shield_caster(null)
+	sh_lg.execute_hp_damage(sh_lg.enemies[0], sh_a2, 200.0, false)
+	var nat_rev_tm := XTianqiRunewordSigs.taken_mult(sh_a2, "normal", {"tianqi_logic": sh_lg})
+	sh_lg.turn = 7
+	XTianqiRunewordSigs.set_shield_caster(sh_a0)
+	sh_a2.add_shield(4.0)
+	XTianqiRunewordSigs.set_shield_caster(null)
+	for _di in 10:
+		sh_a2.decay_shield()
+	var dec_left := sh_a2.shield
+	sh_a2.shield = 0.0
+	XTianqiRunewordSigs.on_native_shield_decayed(sh_a2, 0.0)
+	XTianqiRunewordSigs.set_shield_caster(sh_a1)
+	sh_a2.add_shield(100.0)
+	XTianqiRunewordSigs.set_shield_caster(null)
+	sh_lg.execute_hp_damage(sh_lg.enemies[0], sh_a2, 200.0, false)
+	var nat_dec_tm := XTianqiRunewordSigs.taken_mult(sh_a2, "normal", {"tianqi_logic": sh_lg})
+	sh_lg.end_battle(0)
+	_check("r1_p2_shield_hold_by_source_and_expiry",
+		led_left > 0.0 and absf(led_tm - 0.80) < 1e-6
+		and nat_left > 0.0 and absf(nat_tm - 0.80) < 1e-6
+		and absf(exp_tm - 1.0) < 1e-6 and absf(rev_tm - 1.0) < 1e-6
+		and absf(nat_rev_tm - 1.0) < 1e-6 and absf(nat_dec_tm - 1.0) < 1e-6,
+		[led_left, led_tm, nat_left, nat_tm, exp_tm, rev_tm, nat_rev_tm, dec_left, nat_dec_tm])
+
+	# R1-3（P2-4）：捆仙绳行动结算入口拦截超次（连续走两次 act 与一次强制 execute，计次严格停在 1 且二次不束缚）
+	s = _new_state()
+	a0 = s.battle_members()[0]
+	_equip_rw(a0, 162, s, "r1_rope_cap")
+	var e_rc := _make_regular_enemy()
+	lg = _setup_custom_battle(s, [e_rc])
+	var rk := XTianqiRunewordSigs.rope_skill()
+	lg.act(a0, rk, e_rc)
+	var rc_cnt1 := int((XTianqiRunewordSigs.debug_state(lg).get("rope_used", {}) as Dictionary).get(a0, 0))
+	var rc_stat1 := int(XTianqiRunewordSigs.stats(lg).get("grant_rope_cast", 0))
+	var rc_stun1 := not lg.can_move(e_rc)
+	XTianqiRunewordSigs.end_turn(lg)
+	var rc_free1 := lg.can_move(e_rc)
+	lg.act(a0, rk, e_rc)
+	lg.execute(a0, rk, e_rc, true)
+	var rc_cnt2 := int((XTianqiRunewordSigs.debug_state(lg).get("rope_used", {}) as Dictionary).get(a0, 0))
+	var rc_stat2 := int(XTianqiRunewordSigs.stats(lg).get("grant_rope_cast", 0))
+	var rc_still_free := lg.can_move(e_rc)
+	lg.end_battle(0)
+	_check("r1_p2_rope_execute_and_act_cap",
+		rc_cnt1 == 1 and rc_stat1 == 1 and rc_stun1 and rc_free1 and rc_cnt2 == 1 and rc_stat2 == 1 and rc_still_free,
+		[rc_cnt1, rc_stat1, rc_stun1, rc_free1, rc_cnt2, rc_stat2, rc_still_free])
+
 	# ---- 6. 西游档零改动（验收 5） ----
 	var xs := XState.new_game(2, 1, [])
 	XState.current = xs

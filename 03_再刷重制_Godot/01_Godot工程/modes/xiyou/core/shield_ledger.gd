@@ -88,11 +88,11 @@ static func grant(target, source: String, value: float, turns: float, owner := 0
 			r.until = maxi(int(r.until), until)
 			if owner != 0:
 				r.owner = owner
-			XTianqiRunewordSigs.on_shield_granted(XImportedBalance.acting_battler(), target)  # T680（2M 坚不可摧）
+			XTianqiRunewordSigs.on_ledger_shield_granted(owner, target, source)  # T680 R1（P2-1，2M 坚不可摧）：按来源记账
 			return v
 	list.append({"source": source, "amount": v, "until": until, "owner": owner, "noDecay": bool(opts.get("noDecay", false)),
 		"noHalve": bool(opts.get("noHalve", false)), "skip": opts.get("skip", Callable()), "lastAbsorbed": 0.0, "absorbed": 0.0})
-	XTianqiRunewordSigs.on_shield_granted(XImportedBalance.acting_battler(), target)  # T680（2M 坚不可摧）
+	XTianqiRunewordSigs.on_ledger_shield_granted(owner, target, source)  # T680 R1（P2-1，2M 坚不可摧）：按来源记账
 	return v
 
 
@@ -107,19 +107,29 @@ static func revoke(target, source: String) -> float:
 			keep.append(r)
 	if target != null and _rows.has(target.get_instance_id()):
 		_rows[target.get_instance_id()].list = keep
+	if removed > 0.0:
+		XTianqiRunewordSigs.on_ledger_shield_removed(target, source)  # T680 R1（P2-1）：撤销清除来源记录，不触发击破
 	return removed
 
 
 ## L.revokeOwner：撤掉某施加者给所有人的护盾
 static func revoke_owner(owner: int) -> void:
 	for id in _rows:
-		_rows[id].list = _rows[id].list.filter(func(r): return int(r.owner) != owner)
+		var ref_t = _rows[id].ref.get_ref()
+		var keep := []
+		for r in _rows[id].list:
+			if int(r.owner) == owner:
+				XTianqiRunewordSigs.on_ledger_shield_removed(ref_t, str(r.source))  # T680 R1（P2-1）：撤销清除来源记录
+			else:
+				keep.append(r)
+		_rows[id].list = keep
 
 
 ## L.clear
 static func clear(b) -> void:
 	if b != null and _rows.has(b.get_instance_id()):
 		_rows[b.get_instance_id()].list = []
+	XTianqiRunewordSigs.on_ledger_shield_cleared(b)  # T680 R1（P2-1）：清空来源记录
 
 
 ## absorb：先扣期限护盾（到期早的先扣），返回 {absorbed, remaining, halve}
@@ -146,6 +156,8 @@ static func absorb(b, damage: float, quiet := false) -> Dictionary:
 		damage -= take
 		got += take
 		r.absorbed = float(r.absorbed) + take
+		if take > 0.0 and float(r.amount) <= 0.0 and b is XActor:
+			XTianqiRunewordSigs.on_ledger_shield_broken(b, str(r.source))  # T680 R1（P2-1，2M 坚不可摧）：按来源判击破
 	_rows[b.get_instance_id()].list = list.filter(func(r): return float(r.amount) > 0.0)
 	if got > 0.0:
 		var id: int = b.get_instance_id()
@@ -234,14 +246,18 @@ static func round_end() -> void:
 	_last_round = r
 	var rate := decay_rate()
 	for id in _rows:
+		var ref_t = _rows[id].ref.get_ref()
 		var keep := []
 		for x in _rows[id].list:
 			if int(x.until) <= r:
+				XTianqiRunewordSigs.on_ledger_shield_removed(ref_t, str(x.source))  # T680 R1（P2-1）：自然到期清除来源记录
 				continue
 			if not bool(x.noDecay):
 				x.amount = maxf(0.0, float(x.amount) - floorf(float(x.amount) * rate))
 			if float(x.amount) > 0.0:
 				keep.append(x)
+			else:
+				XTianqiRunewordSigs.on_ledger_shield_removed(ref_t, str(x.source))  # T680 R1（P2-1）：衰减归零清除来源记录
 		_rows[id].list = keep
 
 

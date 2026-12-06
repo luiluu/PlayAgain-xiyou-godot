@@ -71,6 +71,45 @@ const SIG_BATCH := {
 }
 
 static var _rope_cache: Dictionary = {}
+static var _explicit_shield_caster = null
+
+const STAT_BATCH := {
+	# 2L
+	"bind_foot": "2L", "full_tp": "2L", "expose": "2L", "expose_eval": "2L",
+	"guard_soul": "2L", "guard_soul_eval": "2L", "opening_hex": "2L",
+	"warcry": "2L", "warcry_eval": "2L", "sanctuary_start": "2L", "sanctuary_eval": "2L",
+	"first_hit": "2L", "sunrise_eval": "2L", "stone_heart_eval": "2L",
+	# 2M
+	"mire": "2M", "dance_mp": "2M", "oath": "2M", "sunder": "2M", "cripple": "2M",
+	"siphon": "2M", "aegis": "2M", "aegis_consume": "2M", "shield_hold": "2M",
+	"frost_stack": "2M", "frost_freeze": "2M", "frost_boss_slow": "2M",
+	"afterglow": "2M", "afterglow_eval": "2M", "divine_heal": "2M", "divine_heal_eval": "2M",
+	# 2N
+	"no_ambush_boss_first": "2N", "grant_rope_cast": "2N", "grant_rope_bind": "2N", "grant_rope_boss": "2N",
+	"calm_mind_immune": "2N", "calm_mind_shorten": "2N", "ritual_check": "2N", "ritual_pierce": "2N",
+	"true_sight_eval": "2N", "formless_eval": "2N",
+	# 2O
+	"open_card": "2O", "open_card_eval": "2O", "draw_sword": "2O", "bite_stack": "2O", "bite_eval": "2O",
+	"burial": "2O", "counter": "2O", "chain_hit_eval": "2O",
+	"iron_oath_revive": "2O", "iron_oath_doom_blocked": "2O", "gamble_eval": "2O",
+}
+
+
+static func _is_live_eval(options: Dictionary) -> bool:
+	return not bool(options.get("preview", false))
+
+
+static func set_shield_caster(caster) -> void:
+	_explicit_shield_caster = caster
+
+
+static func batch_stats(st_stats: Dictionary) -> Dictionary:
+	var out := {"2L": 0, "2M": 0, "2N": 0, "2O": 0}
+	for k in st_stats:
+		var b := str(STAT_BATCH.get(str(k), ""))
+		if b != "" and out.has(b):
+			out[b] = int(out[b]) + int(st_stats[k])
+	return out
 
 
 static func on(s: XState = null) -> bool:
@@ -252,16 +291,20 @@ static func is_rope_skill(skill: Dictionary) -> bool:
 static func battle_skills(a) -> Array:
 	if not batch_on("2N") or not (a is XActor):
 		return []
+	var logic = XAlienBattle.active_logic()
+	if _active(logic) and logic.actors.has(a):
+		return [rope_skill()] if _has_sig(logic, a, "grant_rope") else []
 	if _sig_of_live(a) != "grant_rope":
 		return []
 	return [rope_skill()]
 
 
-## XBattleLogic.can_use 钩子（2N 捆仙绳）：返回 true 表示拦截使用（每场严格限 1 次）
+## XBattleLogic.can_use／_execute_body 钩子（2N 捆仙绳）：返回 true 表示拦截使用（每场严格限 1 次）
 static func blocks_use(logic, a, skill: Dictionary) -> bool:
-	if not on() or not is_rope_skill(skill):
+	var st_state: XState = logic.state if logic != null else null
+	if not on(st_state) or not is_rope_skill(skill):
 		return false
-	if not batch_on("2N", logic.state if logic != null else null) or not (a is XActor):
+	if not batch_on("2N", st_state) or not (a is XActor):
 		return true
 	if _active(logic):
 		if not _has_sig(logic, a, "grant_rope"):
@@ -280,12 +323,14 @@ static func start(logic) -> Array:
 	if not on(logic.state if logic != null else null) or logic == null:
 		return []
 	var actor_sig := {}
+	var entered_actors := {}
 	var team_sigs := {}
 	var sanctuary_holders := []
 	var first_hit_ready := {}
 	for a in logic.actors:
 		if not (a is XActor):
 			continue
+		entered_actors[a] = true
 		var rec := XTianqiRunewords.active_of(a, logic.state)
 		if rec.is_empty():
 			continue
@@ -303,6 +348,7 @@ static func start(logic) -> Array:
 
 	var st := {
 		"actor_sig": actor_sig,
+		"entered_actors": entered_actors,
 		"team_sigs": team_sigs,
 		"sanctuary_holders": sanctuary_holders,
 		"first_hit_ready": first_hit_ready,
@@ -322,7 +368,8 @@ static func start(logic) -> Array:
 		"siphon_enemy": {},       # enemy -> {turns: int, boss: bool}
 		"siphon_actor": {},       # actor -> {turns: int, rate: float}
 		"aegis": {},              # actor -> true
-		"shield_givers": {},      # actor -> true（曾受坚不可摧持有者给盾）
+		"ledger_hold_sources": {},# actor -> {source: true}（坚不可摧持有者授予的账本盾来源）
+		"native_shields": {},     # actor -> [{amount: float, from_hold: bool}]（原生护盾来源队列）
 		"shield_broken_turn": {}, # actor -> turn
 		"frost_stacks": {},       # enemy -> int (0..4)
 		"frost_triggered": {},    # enemy -> true（每目标每场 1 次）
@@ -332,6 +379,7 @@ static func start(logic) -> Array:
 		"divine_heal": {},        # actor -> turns
 		# 2N 状态
 		"rope_used": {},          # actor -> count
+		"rope_cast_seq": -1,      # 本次合法施放捆仙绳的行动序号
 		"rope_bind": {},          # enemy -> turns（普通敌冰封式束缚）
 		"rope_boss_slow": {},     # enemy -> turns（首领 -20% 敏捷）
 		# 2O 状态
@@ -427,7 +475,35 @@ static func start(logic) -> Array:
 	return logs
 
 
+## XBattleLogic.tianqi_swap 钩子（T680 R1 P1-1）：助力换入时补建招牌快照，换上／换回／换将绝不重置一场一次计次
+static func on_swap(logic, _out: XActor, h: XActor) -> void:
+	if not _active(logic) or not (h is XActor):
+		return
+	var st := _store(logic)
+	var entered: Dictionary = st.get("entered_actors", {})
+	if bool(entered.get(h, false)):
+		return  # 本场已进过场（换回）：快照与已消耗计次（first_hit_ready／rope_used／iron_oath_used）均保持不变
+	entered[h] = true
+	st.entered_actors = entered
+	var rec := XTianqiRunewords.active_of(h, logic.state)
+	if rec.is_empty():
+		return
+	var sig := str(rec.get("signature", ""))
+	if sig == "":
+		return
+	st.actor_sig[h] = sig
+	if bool(rec.get("team_unique", false)) and not st.team_sigs.has(sig):
+		st.team_sigs[sig] = h
+	if sig == "sanctuary" and not st.sanctuary_holders.has(h):
+		st.sanctuary_holders.append(h)
+	if sig == "first_hit" and not st.first_hit_ready.has(h):
+		st.first_hit_ready[h] = true
+	if sig == "iron_oath":
+		st.has_iron_oath = true  # 若本场已用过（iron_oath_used==true），绝不重置
+
+
 static func finish(logic) -> void:
+	_explicit_shield_caster = null
 	if logic != null and logic.has_meta(META_KEY):
 		logic.remove_meta(META_KEY)
 
@@ -567,11 +643,15 @@ static func begin_action(logic, u: XBattler, skill: Dictionary) -> void:
 	st.action_seq = int(st.get("action_seq", 0)) + 1
 	st.act_bite_targets = []
 	st.act_bite_user = u if (u is XActor and _has_sig(logic, u, "bite")) else null
+	st.rope_cast_seq = -1
 	if batch_on("2N", logic.state) and u is XActor and is_rope_skill(skill):
-		var used: Dictionary = st.get("rope_used", {})
-		used[u] = int(used.get(u, 0)) + 1
-		st.rope_used = used
-		_bump_stat(st, "grant_rope_cast")
+		if _has_sig(logic, u, "grant_rope"):
+			var used: Dictionary = st.get("rope_used", {})
+			if int(used.get(u, 0)) < 1:
+				used[u] = int(used.get(u, 0)) + 1
+				st.rope_used = used
+				st.rope_cast_seq = int(st.action_seq)
+				_bump_stat(st, "grant_rope_cast")
 
 
 ## XBattleLogic.apply 末尾钩子：命中／治疗触发类（2M）＋捆仙绳束缚（2N）＋致密／入殓师／连携记账（2O）
@@ -613,8 +693,8 @@ static func after_apply(logic, u: XBattler, skill: Dictionary, t: XBattler, r: D
 			pend.append({"user": u, "target": t})
 			st.burial_pending = pend
 
-	# 2N 捆仙绳：命中单体束缚 1 回合（普通敌无法行动 1 回合；首领敏捷 -20%，1 回合）
-	if batch_on("2N", logic.state) and is_foe and is_rope_skill(skill) and t.is_alive():
+	# 2N 捆仙绳：命中单体束缚 1 回合（普通敌无法行动 1 回合；首领敏捷 -20%，1 回合；仅合法首放生效）
+	if batch_on("2N", logic.state) and is_foe and is_rope_skill(skill) and t.is_alive() and int(st.get("rope_cast_seq", -1)) == seq:
 		if XTianqiElements.is_boss_enemy(t):
 			st.rope_boss_slow[t] = 1
 			_refresh_enemy_param(t, false)
@@ -938,9 +1018,224 @@ static func end_turn(logic) -> void:
 			(b as XBattler).param_refresh()
 
 
-# ---- 护盾追踪钩子（2M 坚不可摧：盾碎不倒） ----
+# ---- 护盾追踪钩子（2M 坚不可摧：盾碎不倒，T680 R1 P2-1 按来源判击破＋清理到期／撤销） ----
 
-## 技能／账本／资源上下文给目标加盾时调用：若施放者持有坚不可摧，则登记目标
+static func _trigger_shield_hold(logic, st: Dictionary, target: XActor) -> void:
+	st.shield_broken_turn[target] = int(logic.turn)
+	_bump_stat(st, "shield_hold")
+
+
+static func _resolve_ledger_caster(logic, owner: int):
+	if owner > 0 and logic != null:
+		for a in logic.actors:
+			if a is XActor and int((a as XActor).actor_id) == owner:
+				return a
+		if logic.state != null:
+			var sa = logic.state.actor(owner)
+			if sa is XActor:
+				return sa
+	return XImportedBalance.acting_battler()
+
+
+## XShieldLedger.grant 钩子：按 (target, source) 记录该期限盾是否来自坚不可摧持有者
+static func on_ledger_shield_granted(owner: int, target, source: String) -> void:
+	if not on() or not BATCH_2M or source == "" or not (target is XActor):
+		return
+	var logic = XAlienBattle.active_logic()
+	if not _active(logic) or not batch_on("2M", logic.state):
+		return
+	var st := _store(logic)
+	var caster = _resolve_ledger_caster(logic, owner)
+	var is_hold: bool = (caster is XActor) and _has_sig(logic, caster, "shield_hold")
+	var srcs: Dictionary = st.ledger_hold_sources.get(target, {})
+	if is_hold:
+		srcs[source] = true
+		st.ledger_hold_sources[target] = srcs
+	elif srcs.has(source):
+		srcs.erase(source)
+		if srcs.is_empty():
+			st.ledger_hold_sources.erase(target)
+
+
+## XShieldLedger.absorb 钩子：某来源期限盾被伤害击破（归 0）时，仅当该来源来自坚不可摧持有者才触发本回合承伤 -20%
+static func on_ledger_shield_broken(target, source: String) -> void:
+	if not on() or not BATCH_2M or source == "" or not (target is XActor):
+		return
+	var logic = XAlienBattle.active_logic()
+	if not _active(logic) or not batch_on("2M", logic.state):
+		return
+	var st := _store(logic)
+	var srcs: Dictionary = st.ledger_hold_sources.get(target, {})
+	if not bool(srcs.get(source, false)):
+		return
+	srcs.erase(source)
+	if srcs.is_empty():
+		st.ledger_hold_sources.erase(target)
+	_trigger_shield_hold(logic, st, target)
+
+
+## XShieldLedger.revoke／revoke_owner／round_end 钩子：期限盾撤销、自然到期或衰减归零时清除记录，绝不触发击破
+static func on_ledger_shield_removed(target, source: String) -> void:
+	if not on() or source == "" or not (target is XActor):
+		return
+	var logic = XAlienBattle.active_logic()
+	if not _active(logic):
+		return
+	var st := _store(logic)
+	var srcs: Dictionary = st.ledger_hold_sources.get(target, {})
+	if srcs.has(source):
+		srcs.erase(source)
+		if srcs.is_empty():
+			st.ledger_hold_sources.erase(target)
+
+
+## XShieldLedger.clear 钩子：清空目标全部期限盾来源记录
+static func on_ledger_shield_cleared(target) -> void:
+	if not on() or not (target is XActor):
+		return
+	var logic = XAlienBattle.active_logic()
+	if not _active(logic):
+		return
+	_store(logic).ledger_hold_sources.erase(target)
+
+
+static func _native_queue_sum(q: Array) -> float:
+	var total := 0.0
+	for seg in q:
+		total += float((seg as Dictionary).get("amount", 0.0))
+	return total
+
+
+static func _trim_native_queue(q: Array, amount: float) -> void:
+	var left := amount
+	while left > 1e-4 and not q.is_empty():
+		var seg: Dictionary = q[0]
+		var amt := float(seg.get("amount", 0.0))
+		if amt <= left + 1e-4:
+			left = maxf(0.0, left - amt)
+			q.pop_front()
+		else:
+			seg["amount"] = amt - left
+			left = 0.0
+
+
+## XBattler.add_shield 正增量钩子：按施放者记录原生护盾分段队列
+static func on_native_shield_added(target, delta: float) -> void:
+	if not on() or not BATCH_2M or delta <= 0.0 or not (target is XActor):
+		return
+	var logic = XAlienBattle.active_logic()
+	if not _active(logic) or not batch_on("2M", logic.state):
+		return
+	var st := _store(logic)
+	var caster = _explicit_shield_caster if _explicit_shield_caster != null else XImportedBalance.acting_battler()
+	var from_hold: bool = (caster is XActor) and _has_sig(logic, caster, "shield_hold")
+	var q: Array = st.native_shields.get(target, [])
+	var prev_total := maxf(0.0, float((target as XActor).shield) - delta)
+	var q_sum := _native_queue_sum(q)
+	if q_sum < prev_total - 1e-4:
+		q.append({"amount": prev_total - q_sum, "from_hold": false})
+	elif q_sum > prev_total + 1e-4:
+		_trim_native_queue(q, q_sum - prev_total)
+	q.append({"amount": delta, "from_hold": from_hold})
+	st.native_shields[target] = q
+
+
+## XBattler.absorb_shield 钩子：按分段队列 FIFO 扣除原生护盾，任意来自坚不可摧持有者的段被打穿即触发本回合承伤 -20%（即使尚有别来源护盾）
+static func on_native_shield_absorbed(target, absorb: float, shield_after: float) -> void:
+	if not on() or not BATCH_2M or absorb <= 0.0 or not (target is XActor):
+		return
+	var logic = XAlienBattle.active_logic()
+	if not _active(logic) or not batch_on("2M", logic.state):
+		return
+	var st := _store(logic)
+	var q: Array = st.native_shields.get(target, [])
+	if q.is_empty():
+		return
+	var before_total := shield_after + absorb
+	var q_sum := _native_queue_sum(q)
+	if q_sum > before_total + 1e-4:
+		_trim_native_queue(q, q_sum - before_total)
+	elif q_sum < before_total - 1e-4:
+		q.push_front({"amount": before_total - q_sum, "from_hold": false})
+	var left := absorb
+	var broke_hold := false
+	while left > 1e-4 and not q.is_empty():
+		var seg: Dictionary = q[0]
+		var amt := float(seg.get("amount", 0.0))
+		if amt <= left + 1e-4:
+			left = maxf(0.0, left - amt)
+			q.pop_front()
+			if bool(seg.get("from_hold", false)):
+				broke_hold = true
+		else:
+			seg["amount"] = amt - left
+			left = 0.0
+	if shield_after <= 1e-4:
+		for seg in q:
+			if bool((seg as Dictionary).get("from_hold", false)):
+				broke_hold = true
+		q.clear()
+	if q.is_empty():
+		st.native_shields.erase(target)
+	else:
+		st.native_shields[target] = q
+	if broke_hold:
+		_trigger_shield_hold(logic, st, target)
+
+
+## XBattler.add_shield 负增量（撤销／自消耗）钩子：静默扣减队列，绝不触发击破
+static func on_native_shield_revoked(target, delta: float, shield_after: float) -> void:
+	if not on() or delta <= 0.0 or not (target is XActor):
+		return
+	var logic = XAlienBattle.active_logic()
+	if not _active(logic):
+		return
+	var st := _store(logic)
+	var q: Array = st.native_shields.get(target, [])
+	if q.is_empty():
+		return
+	if shield_after <= 1e-4:
+		st.native_shields.erase(target)
+		return
+	_trim_native_queue(q, delta)
+	if q.is_empty():
+		st.native_shields.erase(target)
+	else:
+		st.native_shields[target] = q
+
+
+## XBattler.decay_shield 自然衰减钩子：按剩余比例同步衰减，归零清除，绝不触发击破
+static func on_native_shield_decayed(target, shield_after: float) -> void:
+	if not on() or not (target is XActor):
+		return
+	var logic = XAlienBattle.active_logic()
+	if not _active(logic):
+		return
+	var st := _store(logic)
+	var q: Array = st.native_shields.get(target, [])
+	if q.is_empty():
+		return
+	if shield_after <= 1e-4:
+		st.native_shields.erase(target)
+		return
+	var q_sum := _native_queue_sum(q)
+	if q_sum <= 1e-4:
+		st.native_shields.erase(target)
+		return
+	var ratio := shield_after / q_sum
+	var keep := []
+	for seg in q:
+		var nv := float((seg as Dictionary).get("amount", 0.0)) * ratio
+		if nv > 1e-4:
+			seg["amount"] = nv
+			keep.append(seg)
+	if keep.is_empty():
+		st.native_shields.erase(target)
+	else:
+		st.native_shields[target] = keep
+
+
+## 兼容入口：若外部先裸调 target.add_shield 后再手动补记施放者，将末段标记为来自该施放者
 static func on_shield_granted(caster, target) -> void:
 	if not on() or not BATCH_2M or caster == null or not (target is XActor):
 		return
@@ -949,19 +1244,13 @@ static func on_shield_granted(caster, target) -> void:
 		return
 	if not _has_sig(logic, caster, "shield_hold"):
 		return
-	_store(logic).shield_givers[target] = true
-
-
-## XBattleLogic.execute_hp_damage 钩子：目标护盾从 >0 归 0 时触发盾碎不倒（本回合承伤 -20%）
-static func on_shield_broken(logic, target) -> void:
-	if not _active(logic) or not batch_on("2M", logic.state) or not (target is XActor):
-		return
 	var st := _store(logic)
-	if not bool(st.shield_givers.get(target, false)):
-		return
-	st.shield_givers.erase(target)
-	st.shield_broken_turn[target] = int(logic.turn)
-	_bump_stat(st, "shield_hold")
+	var q: Array = st.native_shields.get(target, [])
+	if not q.is_empty():
+		(q[-1] as Dictionary)["from_hold"] = true
+		st.native_shields[target] = q
+	elif float((target as XActor).shield) > 0.0:
+		st.native_shields[target] = [{"amount": float((target as XActor).shield), "from_hold": true}]
 
 
 # ---- 伤害计算钩子（damage.gd：全伤池条件增伤、抗性穿透、出伤/承伤缩减） ----
@@ -978,30 +1267,45 @@ static func normal_add(a, b, item: Dictionary, options: Dictionary = {}) -> floa
 	var st := _store(logic)
 	var add := 0.0
 	var sig := _holder_sig(logic, a)
+	var live := _is_live_eval(options)
 	# 2O 致密（咬住）：连续打同目标每层 +3%（上限 5 层 +15%）
 	if batch_on("2O", logic.state) and sig == "bite":
 		var rec: Dictionary = st.bite.get(a, {})
 		if rec.get("target") != null and is_same(rec.get("target"), b):
-			add += 0.03 * float(clampi(int(rec.get("stacks", 0)), 0, 5))
+			var stacks := clampi(int(rec.get("stacks", 0)), 0, 5)
+			if stacks > 0:
+				add += 0.03 * float(stacks)
+				if live:
+					_bump_stat(st, "bite_eval")
 	# 2N 鹰眼（不脱靶）：目标有闪避类增益时 +10%
 	if batch_on("2N", logic.state) and sig == "true_sight" and _has_evade_buff(b):
 		add += 0.10
+		if live:
+			_bump_stat(st, "true_sight_eval")
 	# 2M 卓越（余威）：大招后 3 回合 +10%
 	if batch_on("2M", logic.state) and st.afterglow.has(a) and int((st.afterglow[a] as Dictionary).get("turns", 0)) > 0:
 		add += 0.10
+		if live:
+			_bump_stat(st, "afterglow_eval")
 	# 2M 治疗之神（神明疗愈）：受治疗后 3 回合 +8%
 	if batch_on("2M", logic.state) and int(st.divine_heal.get(a, 0)) > 0:
 		add += 0.08
+		if live:
+			_bump_stat(st, "divine_heal_eval")
 	# 2O 疾风骤雨（连携）：本回合已有队友打过同目标时 +10%
 	if batch_on("2O", logic.state) and sig == "chain_hit":
 		var hitters: Array = st.turn_hit_by.get(b, [])
 		for h in hitters:
 			if not is_same(h, a):
 				add += 0.10
+				if live:
+					_bump_stat(st, "chain_hit_eval")
 				break
 	# 2O 一叶障目（赌一把）：命中时伤害 +25%（代价：item_hit -20%）
 	if batch_on("2O", logic.state) and sig == "gamble":
 		add += 0.25
+		if live:
+			_bump_stat(st, "gamble_eval")
 	return add
 
 
@@ -1016,6 +1320,8 @@ static func open_card_add(a, b, tq_kind: String, resistance: float, options: Dic
 	if int(st.get("open_card_turns", 0)) <= 0:
 		return 0.0
 	var is_weak := (tq_kind in ["weak", "converted_weak"]) or (tq_kind == "" and resistance > 1.0)
+	if is_weak and _is_live_eval(options):
+		_bump_stat(st, "open_card_eval")
 	return 0.10 if is_weak else 0.0
 
 
@@ -1038,12 +1344,18 @@ static func _has_evade_buff(b: XBattler) -> bool:
 static func apply_ritual(a, resistance: float, _tq_kind := "", options: Dictionary = {}) -> float:
 	if not on() or not BATCH_2N or not (a is XActor):
 		return resistance
-	if resistance <= 0.0 or resistance >= 1.0:
-		return resistance
 	var logic = _logic(options)
-	var has_r := _has_sig(logic, a, "ritual") if _active(logic) else (_sig_of_live(a) == "ritual")
+	var active_lg := _active(logic)
+	var has_r := _has_sig(logic, a, "ritual") if active_lg else (_sig_of_live(a) == "ritual")
 	if not has_r:
 		return resistance
+	var live := active_lg and _is_live_eval(options)
+	if live:
+		_bump_stat(_store(logic), "ritual_check")
+	if resistance <= 0.0 or resistance >= 1.0:
+		return resistance
+	if live:
+		_bump_stat(_store(logic), "ritual_pierce")
 	return minf(1.0, resistance + 0.10)
 
 
@@ -1057,6 +1369,8 @@ static func out_mult(a, item: Dictionary, options: Dictionary = {}) -> float:
 	var m := 1.0
 	if batch_on("2L", logic.state) and int(logic.turn) == 1 and _has_sig(logic, a, "stone_heart"):
 		m *= 0.50
+		if _is_live_eval(options):
+			_bump_stat(_store(logic), "stone_heart_eval")
 	if batch_on("2O", logic.state) and bool(item.get("_rw_draw_sword", false)):
 		m *= 0.60
 	return m
@@ -1071,9 +1385,12 @@ static func taken_mult(b, kind: String, options: Dictionary = {}) -> float:
 		return 1.0
 	var st := _store(logic)
 	var m := 1.0
+	var live := _is_live_eval(options)
 	if batch_on("2L", logic.state):
 		if int(st.get("guard_soul_turns", 0)) > 0:
 			m *= 0.92
+			if live:
+				_bump_stat(st, "guard_soul_eval")
 		var sanc_alive := false
 		for h in st.get("sanctuary_holders", []):
 			if h is XActor and logic.actors.has(h) and (h as XActor).is_alive():
@@ -1081,8 +1398,12 @@ static func taken_mult(b, kind: String, options: Dictionary = {}) -> float:
 				break
 		if sanc_alive:
 			m *= 0.95
+			if live:
+				_bump_stat(st, "sanctuary_eval")
 		if int(logic.turn) == 1 and _has_sig(logic, b, "stone_heart"):
 			m *= 0.40
+			if live:
+				_bump_stat(st, "stone_heart_eval")
 	if batch_on("2M", logic.state) and int(st.shield_broken_turn.get(b, -1)) == int(logic.turn):
 		m *= 0.80
 	return m
@@ -1147,11 +1468,16 @@ static func cri_bonus(logic, u: XBattler, dt: XBattler) -> float:
 		return 0.0
 	var st := _store(logic)
 	var add := 0.0
+	var live := XImportedBalance.acting_battler() != null
 	if batch_on("2L", logic.state) and u is XActor:
 		if bool(st.get("warcry", false)):
 			add += 0.08
+			if live:
+				_bump_stat(st, "warcry_eval")
 		if int(st.get("expose_turns", 0)) > 0 and st.get("expose_target") != null and is_same(st.get("expose_target"), dt):
 			add += 0.10
+			if live:
+				_bump_stat(st, "expose_eval")
 	if batch_on("2M", logic.state) and u is XEnemy and _has_active_cripple(logic, st, u):
 		add -= 0.10 * _boss_scale(u)
 	return add
@@ -1163,6 +1489,8 @@ static func cri_force(logic, u: XBattler, skill: Dictionary, cri: float) -> floa
 		return cri
 	var st := _store(logic)
 	if batch_on("2L", logic.state) and int(logic.turn) == 1 and XTianqiSkills.counter_depth == 0 and _has_sig(logic, u, "sunrise") and u.is_attack(skill):
+		if XImportedBalance.acting_battler() != null:
+			_bump_stat(st, "sunrise_eval")
 		return 1.0
 	if batch_on("2O", logic.state) and st.get("counter_crit_actor") != null and is_same(st.get("counter_crit_actor"), u):
 		return 1.0
@@ -1177,7 +1505,11 @@ static func target_weight_mult(logic, user, target, skill: Dictionary) -> float:
 		return 1.0
 	if int(skill.get("scope", 0)) != 1:
 		return 1.0
-	return 0.1 if _has_sig(logic, target, "formless") else 1.0
+	if _has_sig(logic, target, "formless"):
+		if XImportedBalance.acting_battler() != null:
+			_bump_stat(_store(logic), "formless_eval")
+		return 0.1
+	return 1.0
 
 
 ## XBattler.can_move／XBattleLogic._restricted 钩子：2M 冻血冰封、2N 捆仙绳束缚
