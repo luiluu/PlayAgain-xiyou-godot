@@ -72,11 +72,12 @@
 
 | 函数／开关 | 调用方 N 处（附 grep 命令） | 逐处结论 |
 | --- | --- | --- |
-| `XTianqiHorsemen._strike` | 28 处（`git grep -nE '[^[:alnum:]_]_strike[[:space:]]*\(' -- '*.gd'`） | 仅 `tianqi_horsemen.gd` 内部与测试调用；仅当 `SKILL_ELEMENTS` 为真且 `skill.damage.elementId > 0` 时乘 `elem_calib_pct` 与 `strike_element_rate`，无元素探针零影响，关开关回退原样。 |
-| `XTianqiHorsemen._skill` | 88 处（`git grep -nE '[^[:alnum:]_]_skill[[:space:]]*\(' -- '*.gd'`） | 新增末尾可选参数 `elem := 0`，旧 6 参调用全兼容；仅在 `SKILL_ELEMENTS` 开启时写入 `damage.elementId`。 |
-| `XTianqiHorsemen.decide` | 106 处（`git grep -nE '[^[:alnum:]_]decide[[:space:]]*\(' -- '*.gd'`） | 仅在返回合成技能中带入 `horsemen.json` 元素号，返回值结构与选招顺序零变化。 |
-| `XTianqiHorsemen._war_perform` | 2 处（`git grep -nE '[^[:alnum:]_]_war_perform[[:space:]]*\(' -- '*.gd'`） | `bomb` 雷火弹提前复制火段(2)／混沌乱爆段(12)两份 skill 传给 `_war_hit`，段数、暴击、碎甲、火花消耗均不变。 |
-| `XTianqiHorsemen._follow_up` | 7 处（`git grep -nE '[^[:alnum:]_]_follow_up[[:space:]]*\(' -- '*.gd'`） | 仅读取 `death.follow_element`（黑暗 9）传入 `_skill`，伤害公式与触发时机不变。 |
+| `XTianqiHorsemen._strike` | 28 处（`git grep -nE '[^[:alnum:]_]_strike[[:space:]]*\(' -- '*.gd'`） | 调用方 28 处逐处结论：仅 `tianqi_horsemen.gd` 内部与测试调用；仅当 `SKILL_ELEMENTS` 为真且 `skill.damage.elementId > 0` 时乘 `elem_calib_pct` 与 `strike_element_rate`，无元素探针零影响，关开关回退原样。 |
+| `XTianqiHorsemen._skill` | 88 处（`git grep -nE '[^[:alnum:]_]_skill[[:space:]]*\(' -- '*.gd'`） | 调用方 88 处逐处结论（含其他类同名私函，本类及测试 29 处）：新增末尾可选参数 `elem := 0`，旧 6 参调用全兼容；仅在 `SKILL_ELEMENTS` 开启时写入 `damage.elementId`。 |
+| `XTianqiHorsemen.decide` | 106 处（`git grep -nE '[^[:alnum:]_]decide[[:space:]]*\(' -- '*.gd'`） | 调用方 106 处逐处结论（含 `BattleLogic` 与他类同名 `decide`）：仅在返回合成技能中带入 `horsemen.json` 元素号，返回值结构与选招顺序零变化。 |
+| `XTianqiHorsemen._war_perform` | 2 处（`git grep -nE '[^[:alnum:]_]_war_perform[[:space:]]*\(' -- '*.gd'`） | 调用方 2 处逐处结论：仅定义与 `perform` 内调用，`bomb` 雷火弹提前复制火段(2)／混沌乱爆段(12)两份 skill 传给 `_war_hit`，段数、暴击、碎甲、火花消耗均不变。 |
+| `XTianqiHorsemen._follow_up` | 7 处（`git grep -nE '[^[:alnum:]_]_follow_up[[:space:]]*\(' -- '*.gd'`） | 调用方 7 处逐处结论：仅读取 `death.follow_element`（黑暗 9）传入 `_skill`，伤害公式与触发时机不变。 |
+| `XTianqiHorsemen._pick_target`／`_death_pick`／`_death_shadow_pick`／`_war_pick`／`_war_shadow_pick`／`_famine_pick`／`_minion_pick` | 44 处（本类私有选招／选目标辅助，仅 `tianqi_horsemen.gd` 内部调用） | 调用方 44 处逐处结论：仅向 `_skill` 末尾追加可选元素号参数，目标选取、阶段切换、冷却计数与返回值结构均零变化。 |
 | `XTianqiHorsemen.SKILL_ELEMENTS` | 10 处（`git grep -nE 'SKILL_ELEMENTS' -- '*.gd'`） | 新增可回退总开关（默认 `true`），`false` 时全部回退改前，`t536_resist_bench.gd` 同步回落 `"h0"`；已过 `回退开关覆盖.py`。 |
 
 ## 数值报告：逐种子分布（R3 新头 `993ab7996` 全量复量，合入 T715／T716）
@@ -110,7 +111,7 @@
 ## 验证与云端选测
 
 - **本地专项（`--headless --audio-driver Dummy`，合并头 `993ab7996` 实跑，单进程逐个通过）**：
-  - `tests/xiyou_tianqi_horsemen_battle.tscn`：通过（`rc=0`，含 D307 13 元素池与高阶三系／风固定抗断言及 T693 封顶吸收口径）
+  - `tests/xiyou_tianqi_horsemen_battle.tscn`：154/154 通过（合并 `main` `97a6657ad` 后提交 `3519d739f` 复验，含 D307 13 元素池与高阶三系／风固定抗断言及 T693 封顶吸收口径）
   - `tests/xiyou_tianqi_horsemen.tscn`：通过（`rc=0`）
   - `tests/xiyou_tianqi_elements.tscn`：通过（`rc=0`）
   - `tests/xiyou_t693_actor_element_cap.tscn`：通过（`rc=0`）
@@ -122,15 +123,20 @@
   - `tests/xiyou_tianqi_zhengdao_knights.tscn`：通过（`rc=0`）
   - `tests/xiyou_t715_pick_cache_isolation.tscn`：通过（`rc=0`）
   - `tests/xiyou_t538_hp_audit.tscn`：通过（`rc=0`）
-- **工具与静态自检（合并头 `993ab7996` 实跑）**：
+- **工具与静态自检（合并头 `993ab7996`／`3519d739f` 实跑）**：
   - `python3 03_再刷重制_Godot/07_开发环境/语法检查.py`：退出码 0（1348 个 `.gd`，0 问题）
   - `python3 03_再刷重制_Godot/07_开发环境/随机守卫.py`：退出码 0（103 个天启篇脚本零未注明全局随机）
   - `python3 03_再刷重制_Godot/03_转换工具/天启篇数据校验.py`：退出码 0（含 `horsemen.json` 13 元素池与整数重标校验）
-  - `python3 03_再刷重制_Godot/03_转换工具/测试天启篇数据校验.py HorsemenElementRules RunewordsCheckTest`：6/6 通过
+  - `python3 03_再刷重制_Godot/03_转换工具/测试天启篇数据校验.py HorsemenElementRules SuitSingleFixedCheckTest RunewordsCheckTest`：14/14 通过
   - `python3 03_再刷重制_Godot/07_开发环境/工具回归.py`：退出码 0（24/24 全部通过，172 秒）
   - `python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check`：退出码 0（100 个脚本，1020 个函数都有）
-  - `python3 03_再刷重制_Godot/07_开发环境/交付自检.py`：退出码 0（结论「可以交付」）
+  - `python3 03_再刷重制_Godot/07_开发环境/交付自检.py`：退出码 0（对 `main` `97a6657ad`，快车道，结论「可以交付」）
   - 截图：不涉及（本单无新界面或画面改动；R3 新头全套 248 份带护栏日志与 JSON 已归档入仓 `00_项目管理/归档/交付截图/luiluu_t692/`）
+- **云端选测**：
+  - **R3 最终合并头 `3519d739fc`**（`ci/luiluu/t692`，基准 `97a6657ad6`［dev.1035］，**43 个场景／8 片**，最长一片 3.6 分钟，全部通过）：[云端选测 47602596651](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47602596651)
+  - 历史 R1 合并头 `a5e26b351f`（456 场景／16 片，全部通过）：[云端选测 47497220907](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47497220907)
+  - 历史 R1 量数头 `aee6df25e7`（43 场景／8 片，全部通过）：[云端选测 47478321383](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47478321383)
+  - 历史初版 `353a01cbf5`（140 场景／16 片，全部通过）：[云端选测 47451595359](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47451595359)
 
 ## 本分支提交
 
@@ -152,4 +158,6 @@
 - `da7c2e3c0` WIP: T692 R3 更新 35/36 文档初稿与 run.sh 并发锁
 - `993ab7996` Merge remote-tracking branch 'github/main' into luiluu/t692（合入 T715／T716，dev.1029）
 - `00c3201b7` T692 R3 新头（合入 T715/T716）重跑归档 35/36 层三端点重标（偏差 −1.00%~+2.09%，hp_lost −0.72%~+0.42%）
-- （本提交）T692 R3 新头全量归档 31～36 层抗性矩阵复量、定稿报告与交付单
+- `39ffa4cad` T692 R3 新头（合入 T715/T716）全量归档 31～36 层抗性矩阵复量、定稿报告与交付单
+- `3519d739f` Merge branch 'main' into luiluu/t692（解 `测试天启篇数据校验.py` 末尾追加冲突，合入至 `97a6657ad` dev.1035）
+- （本提交）T692 R3 更新交付单：补齐 R3 云端选测 `47602596651`（43 场景／8 片通过）与私有选招逐处结论，通过 `交付自检.py`
