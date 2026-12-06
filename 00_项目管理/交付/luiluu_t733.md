@@ -44,11 +44,12 @@ python3 '03_再刷重制_Godot/04_验证/大厅四阶/校验大厅四阶格罩.p
 
 第一条验证入仓 PNG 和格罩，无需 Godot 或转换产物。第二条使用车道补齐后的帧图叠加当前页 NPC，并输出六张预览。六裁幅先按 1280×720 精确裁切，再缩半拼版供浏览。横幅预览使用现有底图，实机文字由庆典系统绘制。
 
-- [主大厅常态](../归档/交付截图/luiluu_t733/Map004_normal.png)
-- [主大厅庆典](../归档/交付截图/luiluu_t733/Map004_festival.png)
-- [默认视口六裁幅](../归档/交付截图/luiluu_t733/Map004_six_viewports.png)
-- [兑换大厅](../归档/交付截图/luiluu_t733/Map132_exchange.png)
-- [常态格罩](../归档/交付截图/luiluu_t733/Map004_normal_support_grid.png) · [庆典格罩](../归档/交付截图/luiluu_t733/Map004_festival_support_grid.png)
+- 主大厅常态 `00_项目管理/归档/交付截图/luiluu_t733/Map004_normal.png`
+- 主大厅庆典 `00_项目管理/归档/交付截图/luiluu_t733/Map004_festival.png`
+- 默认视口六裁幅 `00_项目管理/归档/交付截图/luiluu_t733/Map004_six_viewports.png`
+- 兑换大厅 `00_项目管理/归档/交付截图/luiluu_t733/Map132_exchange.png`
+- 常态格罩 `00_项目管理/归档/交付截图/luiluu_t733/Map004_normal_support_grid.png`
+- 庆典格罩 `00_项目管理/归档/交付截图/luiluu_t733/Map004_festival_support_grid.png`
 
 预览同步到私密设计仓的 `重制设定/美术定妆图/大厅四阶/`。
 
