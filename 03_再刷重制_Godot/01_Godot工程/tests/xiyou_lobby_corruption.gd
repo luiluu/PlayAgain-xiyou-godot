@@ -347,6 +347,10 @@ func _test_stage4_hot_switch() -> void:
 		check("s4.P3-5.invalid_atlas_" + fixture.get_class(), not fx._s4_vortex_ready and fx.has_node("Stage3Vortex")
 			and events.all(func(e): return XRift.INVESTIGATE_TEXT in _s4_event_text(e))
 			and not JSON.stringify(fresh.events[XRift.VORTEX]).contains(XRift.INVESTIGATE_TEXT_STAGE4))
+		await frames(12)
+		check("s4.P3-5.cached_rejection_" + fixture.get_class(), XLobbyCorruption._stage4_vortex_checked
+			and XLobbyCorruption._stage4_vortex_cached_ref == fixture and XLobbyCorruption._stage4_vortex_atlas == null
+			and not fx._s4_vortex_ready and fx.has_node("Stage3Vortex"))
 	good.take_over_path(vortex_path)
 	await frames(2)
 	check("s4.P3-5.cache_recovery", fx._s4_vortex_ready and JSON.stringify(XDB.map(4).events[XRift.VORTEX]).contains(XRift.INVESTIGATE_TEXT_STAGE4))
@@ -363,6 +367,7 @@ func _test_stage4_hot_switch() -> void:
 	for i in 2:
 		var message := await act(map, XLobbyCorruption.CRACK_CELL, 2)
 		check("s4.crack_read_%d" % i, str(message).contains(XLobbyCorruption.STAGE4_CRACK_TEXT) and r.s4_crack and r.crack == 0)
+	await _test_stage4_portraits(map)
 	await _test_stage4_switches(map)
 	# 正式图尚未进仓时，清掉程序夹具路径，按真实缺件的四阶入厅路径再检查缓存。
 	good.take_over_path("user://t729-vortex-fixture.res")
@@ -373,6 +378,25 @@ func _test_stage4_hot_switch() -> void:
 		check("s4.P3-5.missing_on_reentry", returned._s4_applied and not returned._s4_vortex_ready and returned.has_node("Stage3Vortex")
 			and ids.all(func(id): return XRift.INVESTIGATE_TEXT in _s4_event_text(returned._event_by_id(id))))
 	await close(map)
+
+
+func _test_stage4_portraits(map: XMapScene) -> void:
+	var message := map.message
+	XMessageBox.auto = false
+	for id in [7, 1]:
+		map.lobby_fx.after_event(id)
+		for i in 60:
+			if message._busy and not message._pending_start:
+				break
+			await frames(1)
+		var expected: Array = XLobbyCorruption.STAGE3_AFTER_LINES[id]
+		check("s4.R1.npc_portrait_%d" % id, message._busy and not message._pending_start
+			and message._face == expected[0] and message._face_index == expected[1]
+			and str(message._msg.lines).contains(XLobbyCorruption.STAGE4_AFTER_LINES[id][3]))
+		if message._busy:
+			message._terminate(0)
+		await frames(2)
+	XMessageBox.auto = true
 
 
 func _s4_ground_fixtures() -> Array[Resource]:
@@ -462,7 +486,8 @@ func _test_stage4_audio(map: XMapScene) -> void:
 		map.play_bgm(audio)
 		check("s4.bgm.library_plays", map._bgm_name == "MZre_Dungeon7" and map.bgm.playing)
 		XLobbyCorruption.STAGE4_BGM = false
-		map.play_bgm(audio)
+		await frames(2)
+		check("s4.R1.library_live_off", map._bgm_name == track and map.bgm.playing)
 		XLobbyCorruption.STAGE4_BGM = true
 
 	var old := map.bgm.stream
@@ -478,8 +503,16 @@ func _test_stage4_audio(map: XMapScene) -> void:
 	check("s4.bgm.direct_resolver", XLobbyCorruption.stage4_bgm_override(4, track) == path and map._resolve_bgm_path(path) == path)
 	map.play_bgm(audio)
 	check("s4.bgm.direct_play", map._bgm_name == path and map.bgm.stream == direct and map.bgm.playing)
-	XLobbyCorruption.STAGE4_BGM = false
+	XLobbyCorruption.STAGE4_ENABLED = false
+	await frames(2)
+	check("s4.R1.master_live_off", map._bgm_name == track and map._bgm_audio.name == track
+		and map.bgm.stream == old and map.bgm.playing)
+	XLobbyCorruption.STAGE4_ENABLED = true
 	map.play_bgm(audio)
+	XLobbyCorruption.STAGE4_BGM = false
+	await frames(2)
+	check("s4.R1.bgm_live_off", map._bgm_name == track and map._bgm_audio.name == track
+		and map.bgm.stream == old and map.bgm.playing)
 	XLobbyCorruption.STAGE4_BGM = true
 	map.bgm.pitch_scale = 0.96
 	map.bgm.stream_paused = true
@@ -501,6 +534,11 @@ func _test_stage4_audio(map: XMapScene) -> void:
 	map.bgm.pitch_scale = 0.96
 	await map.load_map(132, 8, 3, 2)
 	check("s4.P3-7.transfer_restores_pitch", map.bgm.pitch_scale == 1.0 and map._bgm_name == "TCLH-47" and not map.refresh_stage4_lobby(true))
+	var neighbor_stream := map.bgm.stream
+	bad.take_over_path(path)
+	await map.load_map(4, 14, 25, 2)
+	check("s4.R1.bad_file_on_entry_plays_original", neighbor_stream != null and map.bgm.stream != neighbor_stream
+		and map.bgm.stream == old and map._bgm_name == track and map._bgm_audio.name == track and map.bgm.playing)
 
 
 func _test_stage4_paused_visual() -> void:

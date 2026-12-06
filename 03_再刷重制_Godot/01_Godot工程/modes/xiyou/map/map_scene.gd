@@ -57,6 +57,7 @@ var popups: Array = []              # 出现过的获得提示文字（测试核
 var animations_shown: Array = []    # 播过的动画 {target: 事件号（玩家 0）, anim, frame: 物理帧号}（测试核对用）
 var _pending_popups: Array = []     # 本帧获得的物品（MOG_TreasurePopup 按帧成批，序号决定错开）
 var _bgm_name := ""
+var _stage4_bgm_replaced := false
 var _menu_open := false
 var _hotkeys := XMapHotkeys.new()
 var _milestone_tick := 0
@@ -655,6 +656,11 @@ func _place_party(x: int, y: int, d: int) -> void:
 
 
 func _process(delta: float) -> void:
+	if _stage4_bgm_replaced and map_id == XLobbyCorruption.MAP_ID and not bgm.stream_paused \
+			and (not XLobbyCorruption.STAGE4_ENABLED or not XLobbyCorruption.STAGE4_BGM) \
+			and not XTianqi.active(XState.current):
+		_stage4_bgm_replaced = false
+		_replace_bgm(XLobbyCorruption.STAGE3_BGM_TRACK, _bgm_audio)
 	if XState.current:
 		XState.current.play_seconds += XSpeedGear.real_seconds(delta)  # 游戏时间按真实时间，不随变速齿轮变快（同原版 frameCount）
 		# Star_PetSystem：新游戏／读档后每 5 分钟查一次神秘生物刷新（改事件独立开关，见 XPetCapture）
@@ -1582,6 +1588,8 @@ func _replace_bgm(target: String, audio: Dictionary) -> bool:
 	XAudio.stop_fade(bgm)
 	bgm.stop()
 	_bgm_name = target
+	var source := str(audio.get("name", ""))
+	_stage4_bgm_replaced = source == XLobbyCorruption.STAGE3_BGM_TRACK and target != source
 	_bgm_audio = audio.duplicate()
 	_bgm_audio["name"] = target
 	bgm.stream = stream
@@ -1602,12 +1610,13 @@ func play_bgm(audio) -> void:
 		bgm.stop()
 		bgm.stream = null
 		_bgm_name = ""
+		_stage4_bgm_replaced = false
 		_bgm_audio = null
 		return
 	var target := XLobbyCorruption.stage4_bgm_override(map_id, source)
 	if target == _bgm_name:
 		return
-	if not _replace_bgm(target, audio) and target != source and bgm.stream == null:
+	if not _replace_bgm(target, audio) and target != source and (source != _bgm_name or bgm.stream == null):
 		_replace_bgm(source, audio)
 
 
@@ -2217,6 +2226,7 @@ func game_over() -> void:
 	bgm.stop()
 	bgs.stop()
 	_bgm_name = ""
+	_stage4_bgm_replaced = false
 	play_me(XDB.system().get("gameoverMe", {}))
 	var screen := XGameOverScreen.new()
 	screen.battle_shot = last_battle_shot

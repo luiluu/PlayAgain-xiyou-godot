@@ -87,6 +87,13 @@ const STAGE4_BGM_FALLBACK := "MZre_Dungeon7"
 const STAGE4_FLAME_PATH := STAGE3_ART_DIR + "rift_flame_stage4.ogg"
 const STAGE4_MAP_SIZE := Vector2(1392, 1584)
 const STAGE4_VORTEX_SIZE := Vector2(2688, 1344)
+const STAGE4_VORTEX_STAT_MS := 1000
+static var _stage4_vortex_checked := false
+static var _stage4_vortex_cached_ref: Resource
+static var _stage4_vortex_atlas: Texture2D
+static var _stage4_vortex_next_stat := 0
+static var _stage4_vortex_mtime := 0
+static var _stage4_vortex_import_mtime := 0
 const STAGE3_RIFT_EVENT := 75
 
 ## 原事件跑完后追加的一句：事件号 → [脸图, 脸号, 名字, 文字]（名字空＝旁白）
@@ -111,13 +118,13 @@ const STAGE3_AFTER_LINES := {
 }
 const STAGE4_AFTER_LINES := {
 	50: ["", 0, "讨债人", "地都塌成这样了，居然还敢往这儿跑？……行，账簿没掉进底下，你的买卖照算。"],
-	7: ["", 0, "大工匠", "我说里头是空的吧！这下全塌透了。我刚把几块浮砖用暗根搭住了，凑合能走，别往下看。"],
-	1: ["", 0, "奥尔夫尼", "连这间屋子自己都保不住原来的模样了……好在南边刚来了一位不简单的新客，门后倒是清静。"],
+	7: ["People12", 6, "大工匠", "我说里头是空的吧！这下全塌透了。我刚拿那些黑根把几块浮砖搭住了，凑合能走，别往下看。"],
+	1: ["Evil1", 6, "奥尔夫尼", "连这间屋子自己都保不住原来的模样了……好在南边刚来了一位不简单的新客，门后倒是清静。"],
 	40: ["", 0, "魂灯商人", "灯芯早灭了，现在烧着的是别处的冷火……南边那道蓝光，把好些乱窜的东西挡在了门外。"],
 	21: ["", 0, "", "……镜子里还是站着你。只是它的影子贴在镜框边上，慢了一拍，才收回去。"],
 	25: ["", 0, "", "……木桩底下的枯根已经缠上来了。摸上去不再像木头，倒有点像干硬的骨头。"],
 }
-const STAGE4_CRACK_TEXT := "旧刀痕被一圈冷黑的焦印盖住了。缝口边浮着几粒淡淡的蓝星，刚才那只怪连渣都没剩。"
+const STAGE4_CRACK_TEXT := "旧刀痕被一圈冷黑的焦印盖住了。缝口边浮着几粒淡淡的蓝星，先前掉下来的那东西，一点痕迹也没留下。"
 const MIRROR_EVENT := 21
 const MIRROR_CELL := Vector2i(9, 26)
 const STUMP_EVENT := 25
@@ -158,7 +165,7 @@ const NAME_GLITCH_DELAY := 1.1
 const NAME_GLITCH_SECONDS := 0.28
 const STAGE4_NAME_GLITCH_LINES := ["方桌残厅", "无底大厅", "？桌？厅", "方桌……？", "旧厅遗骸"]
 const STAGE4_AMBIENT_LINES := [
-	"脚下的石板，好像悬在半空。", "漩涡边上，多了层冷冰冰的黑火。", "刚才有道影子，轮廓不太像人。",
+	"脚下的石板，好像悬在半空。", "漩涡边上，燃着一圈发冷的黑火。", "刚才有道影子，轮廓不太像人。",
 	"墙上那几幅画，里头已经空了。", "四个角落的风，冷热都不一样。", "南边那扇门后头，倒比这里安稳些。",
 ]
 const MAX_MOTES := 28
@@ -418,8 +425,29 @@ static func stage4_active(s: Variant = false) -> bool:
 ## Group B 的贴图和事件正文共用同一个加载及尺寸判定。
 static func stage4_vortex_texture(s: XState) -> Texture2D:
 	if not STAGE4_VORTEX or not stage4_active(s):
+		_stage4_vortex_checked = false
 		return null
-	return _load_stage4_texture(STAGE4_VORTEX_PATH, STAGE4_VORTEX_SIZE)
+	var cached := ResourceLoader.get_cached_ref(STAGE4_VORTEX_PATH)
+	var now := Time.get_ticks_msec()
+	var disk_changed := false
+	if not _stage4_vortex_checked or now >= _stage4_vortex_next_stat:
+		var mtime := FileAccess.get_modified_time(STAGE4_VORTEX_PATH)
+		var import_mtime := FileAccess.get_modified_time(STAGE4_VORTEX_PATH + ".import")
+		disk_changed = _stage4_vortex_next_stat != 0 and (
+			mtime != _stage4_vortex_mtime or import_mtime != _stage4_vortex_import_mtime)
+		_stage4_vortex_mtime = mtime
+		_stage4_vortex_import_mtime = import_mtime
+		_stage4_vortex_next_stat = now + STAGE4_VORTEX_STAT_MS
+	if _stage4_vortex_checked and cached == _stage4_vortex_cached_ref and not disk_changed:
+		return _stage4_vortex_atlas
+	# 内存替换立即认；磁盘只查时间戳，缺件、加载失败和错尺寸也缓存。
+	_stage4_vortex_cached_ref = cached
+	var atlas := cached as Texture2D
+	if (cached == null or disk_changed) and ResourceLoader.exists(STAGE4_VORTEX_PATH, "Texture2D"):
+		atlas = ResourceLoader.load(STAGE4_VORTEX_PATH, "Texture2D", ResourceLoader.CACHE_MODE_IGNORE) as Texture2D
+	_stage4_vortex_atlas = atlas if atlas != null and atlas.get_size() == STAGE4_VORTEX_SIZE else null
+	_stage4_vortex_checked = true
+	return _stage4_vortex_atlas
 
 
 static func _load_stage4_texture(path: String, size: Vector2) -> Texture2D:
