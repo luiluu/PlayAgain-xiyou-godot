@@ -4,7 +4,8 @@ extends Node
 ##    表上限回到 10，生效阶数 = min(实阶, floor(最高到达层÷3), 10)，存档原层数不截，零层无阶加成；
 ## 2. 狂妄／无我物防穿透读表 10%／15%，公式帧与物理防御率同步，记入无视防御额度合顶 40%／杰作 45%；
 ## 3. 杰作无我扬名留 4 回合（狂妄 3 回合）、五件白板读时归零、心之钢旧版累计生命读时不算（存档照记）、巨人吞噬去双吃；
-## 4. 说明卡与锻造预览同步，回退开关 ARTIFACT_CAP=false 与西游档零改动。
+## 4. 说明卡与锻造预览同步，回退开关 ARTIFACT_CAP=false 与西游档零改动；
+## 5. （R2 P1-1）帮助卡重写幂等：同件重复 describe、天启篇重载 Armors 后看卡、切回西游档看同一模板／实例，伤害／穿透／进度各一行、不串档。
 
 var results := []
 
@@ -67,6 +68,7 @@ func _run() -> void:
 	_test_4_hubris_pierce_quota_and_turns()
 	_test_5_help_and_forge()
 	_test_6_rollback_and_xiyou_untouched()
+	_test_7_help_rewrite_idempotent()
 	XState.current = null
 	var passed := results.filter(func(r): return r.passed).size()
 	print("TEST_RESULT=" + JSON.stringify({"name": "xiyou_t678_growth_artifacts", "passed": passed, "total": results.size()}))
@@ -576,3 +578,74 @@ func _test_6_rollback_and_xiyou_untouched() -> void:
 		and cr_t21.size() == 8 and cr_t21.all(func(t): return _near(float(t.value), 10.0)),
 		[ob_mhp, xy_mhp, xy_cast, ob_atk, xy_atk, xy_f_atx])
 	_wear_art(oa, null)
+
+
+## 帮助卡里（去掉转义码后）以 head 开头的行：取 XHelpCard._content 对成长装备走的那份（XGrowthHelp.rows＝view→describe→descParams），
+## content() 的 v0.43 分节排版会去掉「效果：」等标签，不好按前缀数
+func _card_lines(obj: Dictionary, head: String) -> Array:
+	var code := RegEx.create_from_string("(?i)\\\\c\\[\\d+\\]")
+	var out := []
+	for r in XGrowthHelp.rows(obj, 2):
+		var t := code.sub(str(r[0]), "", true).replace(":", "：")
+		if t.begins_with(head):
+			out.append(t)
+	return out
+
+
+## note 里以 head 开头的 APs 行数（describe 直接写进 note 的那份）
+func _note_count(obj: Dictionary, head: String) -> int:
+	return str(obj.get("note", "")).count("text=" + head) + str(obj.get("note", "")).count("text=\\c[1]" + head)
+
+
+func _test_7_help_rewrite_idempotent() -> void:
+	# 天启篇 1 层：清 Armors 表缓存，按正常入口重载（载入时 describe 四件原件）
+	var s := _make_state(true, 1)
+	XDB._tables.erase("Armors")
+	var heart_tpl: Dictionary = XDB.rec("Armors", XHeartsteel.ARMOR)
+	var hub_tpl: Dictionary = XDB.rec("Armors", XHubris.ARMOR)
+	var t_dmg := _card_lines(heart_tpl, "伤害：")
+	var t_prog := _card_lines(heart_tpl, "进度：")
+	var t_pierce := _card_lines(hub_tpl, "效果：物")
+	var t_hprog := _card_lines(hub_tpl, "进度：")
+	_check("t7_tianqi_reload_armors_view_single_rows",
+		t_dmg == ["伤害：随常态最大生命提高"] and t_prog.size() == 1
+		and t_pierce == ["效果：物理命中的伤害招式无视目标10%物防"] and t_hprog.size() == 1,
+		[t_dmg, t_prog, t_pierce, t_hprog])
+
+	# 楼层夹阶实例（1 层、1 实阶）连续 describe 两次再看卡
+	var h1 := XGear.template("armor", XHeartsteel.ARMOR).duplicate(true)
+	h1[XHeartsteel.STACKS] = XHeartsteel.stage_need(1)
+	var u1 := XGear.template("armor", XHubris.ARMOR).duplicate(true)
+	u1[XHubris.FAME] = XHeartsteel.stage_need(1)
+	for i in 2:
+		XGrowthHelp.describe(h1)
+		XGrowthHelp.describe(u1)
+	var lock := "进度：" + XTianqiGear.FLOOR_LOCK_TEXT
+	var i_dmg := _card_lines(h1, "伤害：")
+	var i_prog := _card_lines(h1, "进度：")
+	var i_pierce := _card_lines(u1, "效果：物")
+	var i_hprog := _card_lines(u1, "进度：")
+	_check("t7_repeat_describe_idempotent",
+		_note_count(h1, "伤害：") == 1 and _note_count(h1, "进度：") == 1
+		and _note_count(u1, "效果：物") == 1 and _note_count(u1, "进度：") == 1
+		and i_dmg == ["伤害：随常态最大生命提高"] and i_prog == [lock]
+		and i_pierce == ["效果：物理命中的伤害招式无视目标10%物防"] and i_hprog == [lock],
+		[i_dmg, i_prog, i_pierce, i_hprog, _note_count(h1, "伤害："), _note_count(u1, "进度：")])
+
+	# 切回西游档：同一批模板（天启篇载入时 describe 过）与实例，只剩西游档那一套
+	var old := _make_state(false, 1)
+	var x_tdmg := _card_lines(heart_tpl, "伤害：")
+	var x_tpierce := _card_lines(hub_tpl, "效果：物")
+	var x_idmg := _card_lines(h1, "伤害：")
+	var x_iprog := _card_lines(h1, "进度：") + _card_lines(u1, "进度：")
+	var x_ipierce := _card_lines(u1, "效果：物")
+	var all_x: Array = x_tdmg + x_tpierce + x_idmg + x_iprog + x_ipierce
+	_check("t7_switch_back_xiyou_no_cross_rows",
+		not XTianqi.active(old)
+		and x_tdmg.size() == 1 and str(x_tdmg[0]).begins_with("伤害：[700＋")
+		and x_idmg.size() == 1 and str(x_idmg[0]).begins_with("伤害：[700＋")
+		and x_tpierce == ["效果：物防穿透18%"] and x_ipierce == ["效果：物防穿透18%"]
+		and x_iprog.size() == 2 and x_iprog.all(func(x): return str(x).contains("升阶还需"))
+		and not all_x.any(func(x): return str(x).contains("随常态") or str(x).contains("无视目标") or str(x).contains("达到更高楼层")),
+		[x_tdmg, x_tpierce, x_idmg, x_iprog, x_ipierce])
+	XDB._tables.erase("Armors")  # 别把天启篇 describe 过的表留给后面的用例
