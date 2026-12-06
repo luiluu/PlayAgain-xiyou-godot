@@ -1,7 +1,7 @@
 # 交付：luiluu/t731
 
 - 车道／工作者：T731 西游档狂妄扬名被影子清掉修复／cc 车道（Sonnet＋medium，照天启篇已核修法移植）
-- 状态：进行中
+- 状态：可合并
 
 ## 变更记录草稿
 
@@ -34,8 +34,10 @@
 
 ## 云端选测
 
-（待跑）
+云端选测（19 场景）通过：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47690481925
+（首轮 47689260563 因 `_shadow` 对说明卡测试的假战斗对象取 `actors` 报错、xiyou_growth_help 失败，已在 3eeb7e4a52 修，本地 growth_help 101/101、heartsteel 676/676。）
 
 ## 本分支提交
 
-- 待填
+- edfa4e59ad 西游档开关＋专项＋交付单
+- 3eeb7e4a52 `_shadow` 对没有出战名单的假战斗对象不判影子
