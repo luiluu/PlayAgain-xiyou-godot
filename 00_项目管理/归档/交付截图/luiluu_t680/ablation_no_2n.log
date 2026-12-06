@@ -1,0 +1,17 @@
+T680_ABLATION|mode=no_2n|en=true|2L=true|2M=true|2N=false|2O=true
+=== T438 TEMPLATE X (X_寻常顺推混搭对照(均req≈58)) diff=xunchang artifact=none teams=1 ===
+T438_ROW tpl=X diff=xunchang art=none floor=32 line=ALL lv=75 win=0/3(0.0%) inst=0 turns=25.0 dead=0.00 falls=1.00 req=64.8(med=65,55..75) myth=0.0% batches=2L:723,2M:27,2N:0,2O:0
+T438_ROW tpl=X diff=xunchang art=none floor=33 line=ALL lv=75 win=2/3(66.7%) inst=0 turns=14.7 dead=1.33 falls=1.00 req=64.8(med=65,55..75) myth=0.0% batches=2L:417,2M:26,2N:0,2O:1
+=== T438 TEMPLATE A (A_艰险顺推混搭对照(均req≈58)) diff=jianxian artifact=none teams=1 ===
+T438_ROW tpl=A diff=jianxian art=none floor=32 line=ALL lv=75 win=0/3(0.0%) inst=0 turns=17.3 dead=2.67 falls=4.33 req=63.1(med=60,45..75) myth=0.0% batches=2L:425,2M:27,2N:0,2O:2
+T438_ROW tpl=A diff=jianxian art=none floor=33 line=ALL lv=75 win=2/3(66.7%) inst=0 turns=14.7 dead=1.33 falls=3.00 req=63.1(med=60,45..75) myth=0.0% batches=2L:342,2M:23,2N:0,2O:1
+=== T438 TEMPLATE B (B_九死4强同级毕业装(含常规神话)) diff=jiusi artifact=none teams=1 ===
+T438_ROW tpl=B diff=jiusi art=none floor=32 line=ALL lv=75 win=0/3(0.0%) inst=0 turns=20.3 dead=2.67 falls=3.33 req=73.9(med=75,70..75) myth=42.1% batches=2L:301,2M:27,2N:0,2O:2
+T438_ROW tpl=B diff=jiusi art=none floor=33 line=ALL lv=75 win=1/3(33.3%) inst=0 turns=16.0 dead=1.33 falls=1.33 req=73.9(med=75,70..75) myth=42.1% batches=2L:242,2M:27,2N:0,2O:1
+=== T438 TEMPLATE C (C_炼狱2超2强同级毕业(养成80%)) diff=lianyu artifact=none teams=1 ===
+T438_ROW tpl=C diff=lianyu art=none floor=32 line=ALL lv=75 win=2/3(66.7%) inst=0 turns=9.3 dead=1.33 falls=1.00 req=74.4(med=75,70..75) myth=72.5% batches=2L:200,2M:23,2N:0,2O:2
+T438_ROW tpl=C diff=lianyu art=none floor=33 line=ALL lv=75 win=3/3(100.0%) inst=0 turns=5.3 dead=0.00 falls=0.33 req=74.4(med=75,70..75) myth=72.5% batches=2L:113,2M:12,2N:0,2O:0
+=== T438 TEMPLATE D (D_证道2超2强+助力超强拉满(95%+)) diff=zhengdao artifact=none teams=1 ===
+T438_ROW tpl=D diff=zhengdao art=none floor=32 line=ALL lv=75 win=3/3(100.0%) inst=0 turns=5.0 dead=0.00 falls=0.00 req=74.3(med=75,70..75) myth=70.0% batches=2L:134,2M:10,2N:0,2O:0
+T438_ROW tpl=D diff=zhengdao art=none floor=33 line=ALL lv=75 win=3/3(100.0%) inst=0 turns=2.0 dead=0.00 falls=0.00 req=74.3(med=75,70..75) myth=70.0% batches=2L:54,2M:5,2N:0,2O:0
+T438_DONE mode=no_2n seconds=1840.12

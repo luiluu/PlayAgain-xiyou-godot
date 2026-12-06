@@ -275,6 +275,8 @@ func can_equip(item: Dictionary) -> bool:
 		return traits_set(51).has(wt) or not passive_values("passiveEWPN%02d" % wt).is_empty()
 	if XTianqiQiyinEquip.any_class(item):
 		return true  # 天启篇七印套装件不分甲种（七印祭坛方案 v0.4 第 4.1 节）
+	if XTianqiRunewordSigs.allows_armor(self, item):
+		return true  # T680（2N 机械之心）：能穿非本职业防具类型（西游档／关开关恒 false）
 	var at := int(item.atypeId)
 	return traits_set(52).has(at) or not passive_values("passiveEARM%02d" % at).is_empty()
 
@@ -1308,7 +1310,7 @@ static func _sort_by_priority(rows: Array) -> Array:
 func param_rate(i: int) -> float:
 	var suit := XEquipSuits.value(self,"param",i,true)
 	var base := XTianqiBase.class_rate_strip(self, i, super.param_rate(i)) + (XTianqiSuitFixed.param_rate(self, i) - 1.0)  # 天启篇期四：职业属性倍率不算（CLASS_RATE_OFF）；2E 单件套属性倍率归固定词条（T672）
-	return base * suit * XTianqiLedger.param_cap(self, i, base, suit) * (1.0 + XPowerBooks.param_rate_bonus(self, i) / 100.0) * XActorModules.param_rate(self, i) * XTianqiQiyinEffects.param_rate(self, i) * XTianqiQiyinDragonRun.param_rate(self, i) * XTianqiAffixBattle.param_rate(self, i) * XTianqiSkills.param_rate(self, i) * XTianqiBrand.def_rate(self, i) * XTianqiBrandRealm.param_rate(self, i) * XTianqiFukong.param_rate(self, i)  # 天启篇境底＋境支属性（T514）；天启篇芙空彗尾喷射（T647）；天启篇烙印皮薄（物防、魔防）；伤害加成总账期三：九线属性封顶（param_cap，天启篇才不为 1）；天启篇技能重构：击杀成长；天启篇殉印 2 件最大生命、七首之龙龙血全属性、天启篇词条属性%；专属角色模块的 paramRate 包装（饿狼形态倍率）
+	return base * suit * XTianqiLedger.param_cap(self, i, base, suit) * (1.0 + XPowerBooks.param_rate_bonus(self, i) / 100.0) * XActorModules.param_rate(self, i) * XTianqiQiyinEffects.param_rate(self, i) * XTianqiQiyinDragonRun.param_rate(self, i) * XTianqiAffixBattle.param_rate(self, i) * XTianqiSkills.param_rate(self, i) * XTianqiBrand.def_rate(self, i) * XTianqiBrandRealm.param_rate(self, i) * XTianqiFukong.param_rate(self, i) * XTianqiRunewordSigs.param_rate(self, i)  # T680（2M 十字军／修罗斩）；天启篇境底＋境支属性（T514）；天启篇芙空彗尾喷射（T647）；天启篇烙印皮薄（物防、魔防）；伤害加成总账期三：九线属性封顶（param_cap，天启篇才不为 1）；天启篇技能重构：击杀成长；天启篇殉印 2 件最大生命、七首之龙龙血全属性、天启篇词条属性%；专属角色模块的 paramRate 包装（饿狼形态倍率）
 
 # ---- dsPassiveSkill：被动标签只从已有技能读取 ----
 func passive_values(tag: String) -> Array:

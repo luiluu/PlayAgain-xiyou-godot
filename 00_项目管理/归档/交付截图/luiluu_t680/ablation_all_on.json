@@ -1,0 +1,3423 @@
+{
+  "ablation_mode": "all_on",
+  "artifact_cap_table": {
+    "crown_bonus_pct": 30.0,
+    "heartsteel_stage": 5.0,
+    "hubris_stage": 1.0
+  },
+  "artifact_mode": "none",
+  "base_seed": 20261123,
+  "basis": "D271",
+  "floors": [
+    32,
+    33
+  ],
+  "force_diff": "",
+  "lines": [
+    "war"
+  ],
+  "max_turns": 25,
+  "seconds": 1945.331,
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "switches": {
+    "BATCH_2L": true,
+    "BATCH_2M": true,
+    "BATCH_2N": true,
+    "BATCH_2O": true,
+    "ENABLED": true
+  },
+  "task": "T680_R1",
+  "teams_per_template": 1,
+  "templates": {
+    "A": {
+      "artifact_mode": "none",
+      "build_template": "A",
+      "difficulty": "jianxian",
+      "floors": {
+        "32": {
+          "batch_triggers_sum": {
+            "2L": 425,
+            "2M": 27,
+            "2N": 61,
+            "2O": 2
+          },
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [
+                "536:zhongyan:fervor"
+              ],
+              "artifacts": [],
+              "batch_triggers": {
+                "2L": 237,
+                "2M": 9,
+                "2N": 33,
+                "2O": 0
+              },
+              "deaths": 0,
+              "enemy_hp0": 790400,
+              "enemy_hp_left_pct": 0.734,
+              "equipped_sigs": [
+                {
+                  "actor_id": 93,
+                  "batch": "2L",
+                  "name": "头柱",
+                  "rw_id": 140,
+                  "rw_name": "战争呐喊",
+                  "sig": "warcry"
+                },
+                {
+                  "actor_id": 20,
+                  "batch": "2M",
+                  "name": "伯伦希尔",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 39,
+                  "batch": "2N",
+                  "name": "沙和尚",
+                  "rw_id": 163,
+                  "rw_name": "祭礼",
+                  "sig": "ritual"
+                },
+                {
+                  "actor_id": 117,
+                  "batch": "2O",
+                  "name": "绯红蔷薇",
+                  "rw_id": 106,
+                  "rw_name": "丹书铁券",
+                  "sig": "iron_oath"
+                }
+              ],
+              "falls_total": 5,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  536,
+                  790400.0
+                ]
+              ],
+              "party_hp0": 1493379,
+              "revive_casts": 3,
+              "revive_items": 2,
+              "seed": 1,
+              "sig_stats": {
+                "frost_boss_slow": 1,
+                "frost_stack": 8,
+                "ritual_check": 33,
+                "warcry": 1,
+                "warcry_eval": 236
+              },
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "turns": 25,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "536:zhongyan:pyro"
+              ],
+              "artifacts": [],
+              "batch_triggers": {
+                "2L": 97,
+                "2M": 9,
+                "2N": 18,
+                "2O": 1
+              },
+              "deaths": 4,
+              "enemy_hp0": 790400,
+              "enemy_hp_left_pct": 0.627,
+              "equipped_sigs": [
+                {
+                  "actor_id": 93,
+                  "batch": "2L",
+                  "name": "头柱",
+                  "rw_id": 140,
+                  "rw_name": "战争呐喊",
+                  "sig": "warcry"
+                },
+                {
+                  "actor_id": 20,
+                  "batch": "2M",
+                  "name": "伯伦希尔",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 39,
+                  "batch": "2N",
+                  "name": "沙和尚",
+                  "rw_id": 163,
+                  "rw_name": "祭礼",
+                  "sig": "ritual"
+                },
+                {
+                  "actor_id": 117,
+                  "batch": "2O",
+                  "name": "绯红蔷薇",
+                  "rw_id": 106,
+                  "rw_name": "丹书铁券",
+                  "sig": "iron_oath"
+                }
+              ],
+              "falls_total": 5,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": true,
+              "opening_enemies": [
+                [
+                  536,
+                  790400.0
+                ]
+              ],
+              "party_hp0": 1613591,
+              "revive_casts": 0,
+              "revive_items": 3,
+              "seed": 2,
+              "sig_stats": {
+                "frost_boss_slow": 1,
+                "frost_stack": 8,
+                "iron_oath_revive": 1,
+                "ritual_check": 18,
+                "warcry": 1,
+                "warcry_eval": 96
+              },
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 14,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "536:zhongyan:pyro"
+              ],
+              "artifacts": [],
+              "batch_triggers": {
+                "2L": 91,
+                "2M": 9,
+                "2N": 10,
+                "2O": 1
+              },
+              "deaths": 4,
+              "enemy_hp0": 790400,
+              "enemy_hp_left_pct": 1.029,
+              "equipped_sigs": [
+                {
+                  "actor_id": 93,
+                  "batch": "2L",
+                  "name": "头柱",
+                  "rw_id": 140,
+                  "rw_name": "战争呐喊",
+                  "sig": "warcry"
+                },
+                {
+                  "actor_id": 20,
+                  "batch": "2M",
+                  "name": "伯伦希尔",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 39,
+                  "batch": "2N",
+                  "name": "沙和尚",
+                  "rw_id": 163,
+                  "rw_name": "祭礼",
+                  "sig": "ritual"
+                },
+                {
+                  "actor_id": 117,
+                  "batch": "2O",
+                  "name": "绯红蔷薇",
+                  "rw_id": 106,
+                  "rw_name": "丹书铁券",
+                  "sig": "iron_oath"
+                }
+              ],
+              "falls_total": 3,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": true,
+              "opening_enemies": [
+                [
+                  536,
+                  790400.0
+                ]
+              ],
+              "party_hp0": 1473248,
+              "revive_casts": 0,
+              "revive_items": 3,
+              "seed": 3,
+              "sig_stats": {
+                "frost_boss_slow": 1,
+                "frost_stack": 8,
+                "iron_oath_revive": 1,
+                "ritual_check": 10,
+                "warcry": 1,
+                "warcry_eval": 90
+              },
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 13,
+              "won": false
+            }
+          ],
+          "gear": {
+            "bands": {
+              "60-69": 12,
+              "70-75": 12,
+              "80-81": 0,
+              "<60": 14
+            },
+            "grades": {
+              "不朽": 24,
+              "传说": 12,
+              "史诗及以下": 2,
+              "神话": 0
+            },
+            "myth_ratio": 0.0,
+            "qiyin": 0,
+            "req_max": 75,
+            "req_mean": 63.1,
+            "req_median": 60.0,
+            "req_min": 45,
+            "teams": 1,
+            "total_items": 38,
+            "true_seal": 0
+          },
+          "level": 75,
+          "summary": {
+            "deaths_mean": 2.67,
+            "falls_mean": 4.33,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 0.797,
+            "n": 3,
+            "timeouts": 1,
+            "turns_mean": 17.3,
+            "turns_won_mean": -1.0,
+            "win_rate": 0.0,
+            "wins": 0
+          }
+        },
+        "33": {
+          "batch_triggers_sum": {
+            "2L": 342,
+            "2M": 23,
+            "2N": 48,
+            "2O": 1
+          },
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:pyro"
+              ],
+              "artifacts": [],
+              "batch_triggers": {
+                "2L": 67,
+                "2M": 5,
+                "2N": 8,
+                "2O": 1
+              },
+              "deaths": 4,
+              "enemy_hp0": 257600,
+              "enemy_hp_left_pct": 1.167,
+              "equipped_sigs": [
+                {
+                  "actor_id": 93,
+                  "batch": "2L",
+                  "name": "头柱",
+                  "rw_id": 140,
+                  "rw_name": "战争呐喊",
+                  "sig": "warcry"
+                },
+                {
+                  "actor_id": 20,
+                  "batch": "2M",
+                  "name": "伯伦希尔",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 39,
+                  "batch": "2N",
+                  "name": "沙和尚",
+                  "rw_id": 163,
+                  "rw_name": "祭礼",
+                  "sig": "ritual"
+                },
+                {
+                  "actor_id": 117,
+                  "batch": "2O",
+                  "name": "绯红蔷薇",
+                  "rw_id": 106,
+                  "rw_name": "丹书铁券",
+                  "sig": "iron_oath"
+                }
+              ],
+              "falls_total": 4,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": true,
+              "opening_enemies": [
+                [
+                  537,
+                  257600.0
+                ]
+              ],
+              "party_hp0": 1492361,
+              "revive_casts": 0,
+              "revive_items": 3,
+              "seed": 1,
+              "sig_stats": {
+                "frost_boss_slow": 1,
+                "frost_stack": 4,
+                "iron_oath_revive": 1,
+                "ritual_check": 8,
+                "warcry": 1,
+                "warcry_eval": 66
+              },
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 12,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "930:zhongyan:pyro"
+              ],
+              "artifacts": [],
+              "batch_triggers": {
+                "2L": 103,
+                "2M": 9,
+                "2N": 16,
+                "2O": 0
+              },
+              "deaths": 0,
+              "enemy_hp0": 257600,
+              "enemy_hp_left_pct": 0.0,
+              "equipped_sigs": [
+                {
+                  "actor_id": 93,
+                  "batch": "2L",
+                  "name": "头柱",
+                  "rw_id": 140,
+                  "rw_name": "战争呐喊",
+                  "sig": "warcry"
+                },
+                {
+                  "actor_id": 20,
+                  "batch": "2M",
+                  "name": "伯伦希尔",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 39,
+                  "batch": "2N",
+                  "name": "沙和尚",
+                  "rw_id": 163,
+                  "rw_name": "祭礼",
+                  "sig": "ritual"
+                },
+                {
+                  "actor_id": 117,
+                  "batch": "2O",
+                  "name": "绯红蔷薇",
+                  "rw_id": 106,
+                  "rw_name": "丹书铁券",
+                  "sig": "iron_oath"
+                }
+              ],
+              "falls_total": 2,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  257600.0
+                ]
+              ],
+              "party_hp0": 1576917,
+              "revive_casts": 1,
+              "revive_items": 1,
+              "seed": 2,
+              "sig_stats": {
+                "frost_boss_slow": 1,
+                "frost_stack": 8,
+                "ritual_check": 16,
+                "warcry": 1,
+                "warcry_eval": 102
+              },
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 13,
+              "won": true
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "930:zhongyan:commander"
+              ],
+              "artifacts": [],
+              "batch_triggers": {
+                "2L": 172,
+                "2M": 9,
+                "2N": 24,
+                "2O": 0
+              },
+              "deaths": 0,
+              "enemy_hp0": 257600,
+              "enemy_hp_left_pct": 0.0,
+              "equipped_sigs": [
+                {
+                  "actor_id": 93,
+                  "batch": "2L",
+                  "name": "头柱",
+                  "rw_id": 140,
+                  "rw_name": "战争呐喊",
+                  "sig": "warcry"
+                },
+                {
+                  "actor_id": 20,
+                  "batch": "2M",
+                  "name": "伯伦希尔",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 39,
+                  "batch": "2N",
+                  "name": "沙和尚",
+                  "rw_id": 163,
+                  "rw_name": "祭礼",
+                  "sig": "ritual"
+                },
+                {
+                  "actor_id": 117,
+                  "batch": "2O",
+                  "name": "绯红蔷薇",
+                  "rw_id": 106,
+                  "rw_name": "丹书铁券",
+                  "sig": "iron_oath"
+                }
+              ],
+              "falls_total": 3,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  257600.0
+                ]
+              ],
+              "party_hp0": 1512318,
+              "revive_casts": 0,
+              "revive_items": 3,
+              "seed": 3,
+              "sig_stats": {
+                "frost_boss_slow": 1,
+                "frost_stack": 8,
+                "ritual_check": 24,
+                "warcry": 1,
+                "warcry_eval": 171
+              },
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 19,
+              "won": true
+            }
+          ],
+          "gear": {
+            "bands": {
+              "60-69": 12,
+              "70-75": 12,
+              "80-81": 0,
+              "<60": 14
+            },
+            "grades": {
+              "不朽": 24,
+              "传说": 12,
+              "史诗及以下": 2,
+              "神话": 0
+            },
+            "myth_ratio": 0.0,
+            "qiyin": 0,
+            "req_max": 75,
+            "req_mean": 63.1,
+            "req_median": 60.0,
+            "req_min": 45,
+            "teams": 1,
+            "total_items": 38,
+            "true_seal": 0
+          },
+          "level": 75,
+          "summary": {
+            "deaths_mean": 1.33,
+            "falls_mean": 3.0,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 1.167,
+            "n": 3,
+            "timeouts": 0,
+            "turns_mean": 14.7,
+            "turns_won_mean": 16.0,
+            "win_rate": 0.667,
+            "wins": 2
+          }
+        }
+      },
+      "gear_summary": {
+        "32": {
+          "bands": {
+            "60-69": 12,
+            "70-75": 12,
+            "80-81": 0,
+            "<60": 14
+          },
+          "grades": {
+            "不朽": 24,
+            "传说": 12,
+            "史诗及以下": 2,
+            "神话": 0
+          },
+          "myth_ratio": 0.0,
+          "qiyin": 0,
+          "req_max": 75,
+          "req_mean": 63.1,
+          "req_median": 60.0,
+          "req_min": 45,
+          "teams": 1,
+          "total_items": 38,
+          "true_seal": 0
+        },
+        "33": {
+          "bands": {
+            "60-69": 12,
+            "70-75": 12,
+            "80-81": 0,
+            "<60": 14
+          },
+          "grades": {
+            "不朽": 24,
+            "传说": 12,
+            "史诗及以下": 2,
+            "神话": 0
+          },
+          "myth_ratio": 0.0,
+          "qiyin": 0,
+          "req_max": 75,
+          "req_mean": 63.1,
+          "req_median": 60.0,
+          "req_min": 45,
+          "teams": 1,
+          "total_items": 38,
+          "true_seal": 0
+        }
+      },
+      "label": "A_艰险顺推混搭对照(均req≈58)",
+      "teams": [
+        {
+          "field": [
+            93,
+            20,
+            39,
+            117
+          ],
+          "helper": 10,
+          "helper_name": "美娜",
+          "helper_tier": "弱者",
+          "names": [
+            "头柱",
+            "伯伦希尔",
+            "沙和尚",
+            "绯红蔷薇"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "坦克",
+            "辅助"
+          ],
+          "shape": "A",
+          "tiers": [
+            "强者",
+            "弱者",
+            "弱者",
+            "强者"
+          ]
+        }
+      ],
+      "template": "A"
+    },
+    "B": {
+      "artifact_mode": "none",
+      "build_template": "B",
+      "difficulty": "jiusi",
+      "floors": {
+        "32": {
+          "batch_triggers_sum": {
+            "2L": 301,
+            "2M": 27,
+            "2N": 7,
+            "2O": 2
+          },
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [
+                "536:zhongyan:pyro"
+              ],
+              "artifacts": [],
+              "batch_triggers": {
+                "2L": 74,
+                "2M": 9,
+                "2N": 2,
+                "2O": 1
+              },
+              "deaths": 4,
+              "enemy_hp0": 988000,
+              "enemy_hp_left_pct": 1.36,
+              "equipped_sigs": [
+                {
+                  "actor_id": 118,
+                  "batch": "2L",
+                  "name": "咕咕嘎嘎",
+                  "rw_id": 140,
+                  "rw_name": "战争呐喊",
+                  "sig": "warcry"
+                },
+                {
+                  "actor_id": 99,
+                  "batch": "2M",
+                  "name": "小明",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 102,
+                  "batch": "2N",
+                  "name": "碧霄",
+                  "rw_id": 163,
+                  "rw_name": "祭礼",
+                  "sig": "ritual"
+                },
+                {
+                  "actor_id": 130,
+                  "batch": "2O",
+                  "name": "重力贝斯",
+                  "rw_id": 106,
+                  "rw_name": "丹书铁券",
+                  "sig": "iron_oath"
+                }
+              ],
+              "falls_total": 6,
+              "helper": 162,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": true,
+              "opening_enemies": [
+                [
+                  536,
+                  988000.0
+                ]
+              ],
+              "party_hp0": 1726002,
+              "revive_casts": 0,
+              "revive_items": 3,
+              "seed": 1,
+              "sig_stats": {
+                "frost_boss_slow": 1,
+                "frost_stack": 8,
+                "iron_oath_revive": 1,
+                "ritual_check": 2,
+                "warcry": 1,
+                "warcry_eval": 73
+              },
+              "team": [
+                118,
+                99,
+                102,
+                130
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 18,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "536:zhongyan:commander"
+              ],
+              "artifacts": [],
+              "batch_triggers": {
+                "2L": 147,
+                "2M": 9,
+                "2N": 4,
+                "2O": 0
+              },
+              "deaths": 0,
+              "enemy_hp0": 988000,
+              "enemy_hp_left_pct": 0.845,
+              "equipped_sigs": [
+                {
+                  "actor_id": 118,
+                  "batch": "2L",
+                  "name": "咕咕嘎嘎",
+                  "rw_id": 140,
+                  "rw_name": "战争呐喊",
+                  "sig": "warcry"
+                },
+                {
+                  "actor_id": 99,
+                  "batch": "2M",
+                  "name": "小明",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 102,
+                  "batch": "2N",
+                  "name": "碧霄",
+                  "rw_id": 163,
+                  "rw_name": "祭礼",
+                  "sig": "ritual"
+                },
+                {
+                  "actor_id": 130,
+                  "batch": "2O",
+                  "name": "重力贝斯",
+                  "rw_id": 106,
+                  "rw_name": "丹书铁券",
+                  "sig": "iron_oath"
+                }
+              ],
+              "falls_total": 0,
+              "helper": 162,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  536,
+                  988000.0
+                ]
+              ],
+              "party_hp0": 1897831,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "sig_stats": {
+                "frost_boss_slow": 1,
+                "frost_stack": 8,
+                "ritual_check": 4,
+                "warcry": 1,
+                "warcry_eval": 146
+              },
+              "team": [
+                118,
+                99,
+                102,
+                130
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "turns": 25,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "536:zhongyan:pyro"
+              ],
+              "artifacts": [],
+              "batch_triggers": {
+                "2L": 80,
+                "2M": 9,
+                "2N": 1,
+                "2O": 1
+              },
+              "deaths": 4,
+              "enemy_hp0": 988000,
+              "enemy_hp_left_pct": 1.36,
+              "equipped_sigs": [
+                {
+                  "actor_id": 118,
+                  "batch": "2L",
+                  "name": "咕咕嘎嘎",
+                  "rw_id": 140,
+                  "rw_name": "战争呐喊",
+                  "sig": "warcry"
+                },
+                {
+                  "actor_id": 99,
+                  "batch": "2M",
+                  "name": "小明",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 102,
+                  "batch": "2N",
+                  "name": "碧霄",
+                  "rw_id": 163,
+                  "rw_name": "祭礼",
+                  "sig": "ritual"
+                },
+                {
+                  "actor_id": 130,
+                  "batch": "2O",
+                  "name": "重力贝斯",
+                  "rw_id": 106,
+                  "rw_name": "丹书铁券",
+                  "sig": "iron_oath"
+                }
+              ],
+              "falls_total": 4,
+              "helper": 162,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": true,
+              "opening_enemies": [
+                [
+                  536,
+                  988000.0
+                ]
+              ],
+              "party_hp0": 1748876,
+              "revive_casts": 0,
+              "revive_items": 3,
+              "seed": 3,
+              "sig_stats": {
+                "frost_boss_slow": 1,
+                "frost_stack": 8,
+                "iron_oath_revive": 1,
+                "ritual_check": 1,
+                "warcry": 1,
+                "warcry_eval": 79
+              },
+              "team": [
+                118,
+                99,
+                102,
+                130
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 18,
+              "won": false
+            }
+          ],
+          "gear": {
+            "bands": {
+              "60-69": 0,
+              "70-75": 38,
+              "80-81": 0,
+              "<60": 0
+            },
+            "grades": {
+              "不朽": 22,
+              "传说": 0,
+              "史诗及以下": 0,
+              "神话": 16
+            },
+            "myth_ratio": 0.421,
+            "qiyin": 16,
+            "req_max": 75,
+            "req_mean": 73.9,
+            "req_median": 75.0,
+            "req_min": 70,
+            "teams": 1,
+            "total_items": 38,
+            "true_seal": 0
+          },
+          "level": 75,
+          "summary": {
+            "deaths_mean": 2.67,
+            "falls_mean": 3.33,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 1.188,
+            "n": 3,
+            "timeouts": 1,
+            "turns_mean": 20.3,
+            "turns_won_mean": -1.0,
+            "win_rate": 0.0,
+            "wins": 0
+          }
+        },
+        "33": {
+          "batch_triggers_sum": {
+            "2L": 242,
+            "2M": 27,
+            "2N": 5,
+            "2O": 1
+          },
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [
+                "930:zhongyan:commander"
+              ],
+              "artifacts": [],
+              "batch_triggers": {
+                "2L": 49,
+                "2M": 9,
+                "2N": 1,
+                "2O": 0
+              },
+              "deaths": 0,
+              "enemy_hp0": 322000,
+              "enemy_hp_left_pct": 0.0,
+              "equipped_sigs": [
+                {
+                  "actor_id": 118,
+                  "batch": "2L",
+                  "name": "咕咕嘎嘎",
+                  "rw_id": 140,
+                  "rw_name": "战争呐喊",
+                  "sig": "warcry"
+                },
+                {
+                  "actor_id": 99,
+                  "batch": "2M",
+                  "name": "小明",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 102,
+                  "batch": "2N",
+                  "name": "碧霄",
+                  "rw_id": 163,
+                  "rw_name": "祭礼",
+                  "sig": "ritual"
+                },
+                {
+                  "actor_id": 130,
+                  "batch": "2O",
+                  "name": "重力贝斯",
+                  "rw_id": 106,
+                  "rw_name": "丹书铁券",
+                  "sig": "iron_oath"
+                }
+              ],
+              "falls_total": 0,
+              "helper": 162,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  322000.0
+                ]
+              ],
+              "party_hp0": 1619905,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 1,
+              "sig_stats": {
+                "frost_boss_slow": 1,
+                "frost_stack": 8,
+                "ritual_check": 1,
+                "warcry": 1,
+                "warcry_eval": 48
+              },
+              "team": [
+                118,
+                99,
+                102,
+                130
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 11,
+              "won": true
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:pyro"
+              ],
+              "artifacts": [],
+              "batch_triggers": {
+                "2L": 50,
+                "2M": 9,
+                "2N": 1,
+                "2O": 1
+              },
+              "deaths": 4,
+              "enemy_hp0": 322000,
+              "enemy_hp_left_pct": 1.081,
+              "equipped_sigs": [
+                {
+                  "actor_id": 118,
+                  "batch": "2L",
+                  "name": "咕咕嘎嘎",
+                  "rw_id": 140,
+                  "rw_name": "战争呐喊",
+                  "sig": "warcry"
+                },
+                {
+                  "actor_id": 99,
+                  "batch": "2M",
+                  "name": "小明",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 102,
+                  "batch": "2N",
+                  "name": "碧霄",
+                  "rw_id": 163,
+                  "rw_name": "祭礼",
+                  "sig": "ritual"
+                },
+                {
+                  "actor_id": 130,
+                  "batch": "2O",
+                  "name": "重力贝斯",
+                  "rw_id": 106,
+                  "rw_name": "丹书铁券",
+                  "sig": "iron_oath"
+                }
+              ],
+              "falls_total": 4,
+              "helper": 162,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": true,
+              "opening_enemies": [
+                [
+                  537,
+                  322000.0
+                ]
+              ],
+              "party_hp0": 1729032,
+              "revive_casts": 0,
+              "revive_items": 2,
+              "seed": 2,
+              "sig_stats": {
+                "frost_boss_slow": 1,
+                "frost_stack": 8,
+                "iron_oath_revive": 1,
+                "ritual_check": 1,
+                "warcry": 1,
+                "warcry_eval": 49
+              },
+              "team": [
+                118,
+                99,
+                102,
+                130
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 12,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:berserk"
+              ],
+              "artifacts": [],
+              "batch_triggers": {
+                "2L": 143,
+                "2M": 9,
+                "2N": 3,
+                "2O": 0
+              },
+              "deaths": 0,
+              "enemy_hp0": 322000,
+              "enemy_hp_left_pct": 1.324,
+              "equipped_sigs": [
+                {
+                  "actor_id": 118,
+                  "batch": "2L",
+                  "name": "咕咕嘎嘎",
+                  "rw_id": 140,
+                  "rw_name": "战争呐喊",
+                  "sig": "warcry"
+                },
+                {
+                  "actor_id": 99,
+                  "batch": "2M",
+                  "name": "小明",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 102,
+                  "batch": "2N",
+                  "name": "碧霄",
+                  "rw_id": 163,
+                  "rw_name": "祭礼",
+                  "sig": "ritual"
+                },
+                {
+                  "actor_id": 130,
+                  "batch": "2O",
+                  "name": "重力贝斯",
+                  "rw_id": 106,
+                  "rw_name": "丹书铁券",
+                  "sig": "iron_oath"
+                }
+              ],
+              "falls_total": 0,
+              "helper": 162,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  322000.0
+                ]
+              ],
+              "party_hp0": 2094046,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 3,
+              "sig_stats": {
+                "frost_boss_slow": 1,
+                "frost_stack": 8,
+                "ritual_check": 3,
+                "warcry": 1,
+                "warcry_eval": 142
+              },
+              "team": [
+                118,
+                99,
+                102,
+                130
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "turns": 25,
+              "won": false
+            }
+          ],
+          "gear": {
+            "bands": {
+              "60-69": 0,
+              "70-75": 38,
+              "80-81": 0,
+              "<60": 0
+            },
+            "grades": {
+              "不朽": 22,
+              "传说": 0,
+              "史诗及以下": 0,
+              "神话": 16
+            },
+            "myth_ratio": 0.421,
+            "qiyin": 16,
+            "req_max": 75,
+            "req_mean": 73.9,
+            "req_median": 75.0,
+            "req_min": 70,
+            "teams": 1,
+            "total_items": 38,
+            "true_seal": 0
+          },
+          "level": 75,
+          "summary": {
+            "deaths_mean": 1.33,
+            "falls_mean": 1.33,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 1.203,
+            "n": 3,
+            "timeouts": 1,
+            "turns_mean": 16.0,
+            "turns_won_mean": 11.0,
+            "win_rate": 0.333,
+            "wins": 1
+          }
+        }
+      },
+      "gear_summary": {
+        "32": {
+          "bands": {
+            "60-69": 0,
+            "70-75": 38,
+            "80-81": 0,
+            "<60": 0
+          },
+          "grades": {
+            "不朽": 22,
+            "传说": 0,
+            "史诗及以下": 0,
+            "神话": 16
+          },
+          "myth_ratio": 0.421,
+          "qiyin": 16,
+          "req_max": 75,
+          "req_mean": 73.9,
+          "req_median": 75.0,
+          "req_min": 70,
+          "teams": 1,
+          "total_items": 38,
+          "true_seal": 0
+        },
+        "33": {
+          "bands": {
+            "60-69": 0,
+            "70-75": 38,
+            "80-81": 0,
+            "<60": 0
+          },
+          "grades": {
+            "不朽": 22,
+            "传说": 0,
+            "史诗及以下": 0,
+            "神话": 16
+          },
+          "myth_ratio": 0.421,
+          "qiyin": 16,
+          "req_max": 75,
+          "req_mean": 73.9,
+          "req_median": 75.0,
+          "req_min": 70,
+          "teams": 1,
+          "total_items": 38,
+          "true_seal": 0
+        }
+      },
+      "label": "B_九死4强同级毕业装(含常规神话)",
+      "teams": [
+        {
+          "field": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "helper": 162,
+          "helper_name": "诛仙",
+          "helper_tier": "强者",
+          "names": [
+            "咕咕嘎嘎",
+            "小明",
+            "碧霄",
+            "重力贝斯"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "坦克",
+            "辅助"
+          ],
+          "shape": "A",
+          "tiers": [
+            "强者",
+            "强者",
+            "强者",
+            "强者"
+          ]
+        }
+      ],
+      "template": "B"
+    },
+    "C": {
+      "artifact_mode": "none",
+      "build_template": "C",
+      "difficulty": "lianyu",
+      "floors": {
+        "32": {
+          "batch_triggers_sum": {
+            "2L": 200,
+            "2M": 23,
+            "2N": 0,
+            "2O": 2
+          },
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [
+                "536:zhongyan:pyro"
+              ],
+              "artifacts": [],
+              "batch_triggers": {
+                "2L": 49,
+                "2M": 7,
+                "2N": 0,
+                "2O": 2
+              },
+              "deaths": 4,
+              "enemy_hp0": 1185600,
+              "enemy_hp_left_pct": 0.393,
+              "equipped_sigs": [
+                {
+                  "actor_id": 95,
+                  "batch": "2L",
+                  "name": "三爷",
+                  "rw_id": 140,
+                  "rw_name": "战争呐喊",
+                  "sig": "warcry"
+                },
+                {
+                  "actor_id": 108,
+                  "batch": "2M",
+                  "name": "白色恶魔",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 131,
+                  "batch": "2N",
+                  "name": "压力怪",
+                  "rw_id": 163,
+                  "rw_name": "祭礼",
+                  "sig": "ritual"
+                },
+                {
+                  "actor_id": 127,
+                  "batch": "2O",
+                  "name": "我们的光",
+                  "rw_id": 106,
+                  "rw_name": "丹书铁券",
+                  "sig": "iron_oath"
+                }
+              ],
+              "falls_total": 3,
+              "helper": 59,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": true,
+              "opening_enemies": [
+                [
+                  536,
+                  1185600.0
+                ]
+              ],
+              "party_hp0": 1171794,
+              "revive_casts": 1,
+              "revive_items": 2,
+              "seed": 1,
+              "sig_stats": {
+                "frost_boss_slow": 1,
+                "frost_stack": 6,
+                "iron_oath_doom_blocked": 2,
+                "warcry": 1,
+                "warcry_eval": 48
+              },
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 10,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "536:zhongyan:berserk"
+              ],
+              "artifacts": [],
+              "batch_triggers": {
+                "2L": 87,
+                "2M": 9,
+                "2N": 0,
+                "2O": 0
+              },
+              "deaths": 0,
+              "enemy_hp0": 1185600,
+              "enemy_hp_left_pct": 0.0,
+              "equipped_sigs": [
+                {
+                  "actor_id": 95,
+                  "batch": "2L",
+                  "name": "三爷",
+                  "rw_id": 140,
+                  "rw_name": "战争呐喊",
+                  "sig": "warcry"
+                },
+                {
+                  "actor_id": 108,
+                  "batch": "2M",
+                  "name": "白色恶魔",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 131,
+                  "batch": "2N",
+                  "name": "压力怪",
+                  "rw_id": 163,
+                  "rw_name": "祭礼",
+                  "sig": "ritual"
+                },
+                {
+                  "actor_id": 127,
+                  "batch": "2O",
+                  "name": "我们的光",
+                  "rw_id": 106,
+                  "rw_name": "丹书铁券",
+                  "sig": "iron_oath"
+                }
+              ],
+              "falls_total": 0,
+              "helper": 59,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  536,
+                  1185600.0
+                ]
+              ],
+              "party_hp0": 1210486,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "sig_stats": {
+                "frost_boss_slow": 1,
+                "frost_stack": 8,
+                "warcry": 1,
+                "warcry_eval": 86
+              },
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 11,
+              "won": true
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "536:zhongyan:commander"
+              ],
+              "artifacts": [],
+              "batch_triggers": {
+                "2L": 64,
+                "2M": 7,
+                "2N": 0,
+                "2O": 0
+              },
+              "deaths": 0,
+              "enemy_hp0": 1185600,
+              "enemy_hp_left_pct": 0.0,
+              "equipped_sigs": [
+                {
+                  "actor_id": 95,
+                  "batch": "2L",
+                  "name": "三爷",
+                  "rw_id": 140,
+                  "rw_name": "战争呐喊",
+                  "sig": "warcry"
+                },
+                {
+                  "actor_id": 108,
+                  "batch": "2M",
+                  "name": "白色恶魔",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 131,
+                  "batch": "2N",
+                  "name": "压力怪",
+                  "rw_id": 163,
+                  "rw_name": "祭礼",
+                  "sig": "ritual"
+                },
+                {
+                  "actor_id": 127,
+                  "batch": "2O",
+                  "name": "我们的光",
+                  "rw_id": 106,
+                  "rw_name": "丹书铁券",
+                  "sig": "iron_oath"
+                }
+              ],
+              "falls_total": 0,
+              "helper": 59,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  536,
+                  1185600.0
+                ]
+              ],
+              "party_hp0": 1165916,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 3,
+              "sig_stats": {
+                "frost_boss_slow": 1,
+                "frost_stack": 6,
+                "warcry": 1,
+                "warcry_eval": 63
+              },
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 7,
+              "won": true
+            }
+          ],
+          "gear": {
+            "bands": {
+              "60-69": 0,
+              "70-75": 40,
+              "80-81": 0,
+              "<60": 0
+            },
+            "grades": {
+              "不朽": 11,
+              "传说": 0,
+              "史诗及以下": 0,
+              "神话": 29
+            },
+            "myth_ratio": 0.725,
+            "qiyin": 29,
+            "req_max": 75,
+            "req_mean": 74.4,
+            "req_median": 75.0,
+            "req_min": 70,
+            "teams": 1,
+            "total_items": 40,
+            "true_seal": 0
+          },
+          "level": 75,
+          "summary": {
+            "deaths_mean": 1.33,
+            "falls_mean": 1.0,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 0.393,
+            "n": 3,
+            "timeouts": 0,
+            "turns_mean": 9.3,
+            "turns_won_mean": 9.0,
+            "win_rate": 0.667,
+            "wins": 2
+          }
+        },
+        "33": {
+          "batch_triggers_sum": {
+            "2L": 113,
+            "2M": 12,
+            "2N": 0,
+            "2O": 0
+          },
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:berserk"
+              ],
+              "artifacts": [],
+              "batch_triggers": {
+                "2L": 47,
+                "2M": 6,
+                "2N": 0,
+                "2O": 0
+              },
+              "deaths": 0,
+              "enemy_hp0": 386400,
+              "enemy_hp_left_pct": 0.0,
+              "equipped_sigs": [
+                {
+                  "actor_id": 95,
+                  "batch": "2L",
+                  "name": "三爷",
+                  "rw_id": 140,
+                  "rw_name": "战争呐喊",
+                  "sig": "warcry"
+                },
+                {
+                  "actor_id": 108,
+                  "batch": "2M",
+                  "name": "白色恶魔",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 131,
+                  "batch": "2N",
+                  "name": "压力怪",
+                  "rw_id": 163,
+                  "rw_name": "祭礼",
+                  "sig": "ritual"
+                },
+                {
+                  "actor_id": 127,
+                  "batch": "2O",
+                  "name": "我们的光",
+                  "rw_id": 106,
+                  "rw_name": "丹书铁券",
+                  "sig": "iron_oath"
+                }
+              ],
+              "falls_total": 1,
+              "helper": 59,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  386400.0
+                ]
+              ],
+              "party_hp0": 1168423,
+              "revive_casts": 1,
+              "revive_items": 0,
+              "seed": 1,
+              "sig_stats": {
+                "frost_boss_slow": 1,
+                "frost_stack": 5,
+                "warcry": 1,
+                "warcry_eval": 46
+              },
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 7,
+              "won": true
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:fervor"
+              ],
+              "artifacts": [],
+              "batch_triggers": {
+                "2L": 15,
+                "2M": 2,
+                "2N": 0,
+                "2O": 0
+              },
+              "deaths": 0,
+              "enemy_hp0": 386400,
+              "enemy_hp_left_pct": 0.0,
+              "equipped_sigs": [
+                {
+                  "actor_id": 95,
+                  "batch": "2L",
+                  "name": "三爷",
+                  "rw_id": 140,
+                  "rw_name": "战争呐喊",
+                  "sig": "warcry"
+                },
+                {
+                  "actor_id": 108,
+                  "batch": "2M",
+                  "name": "白色恶魔",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 131,
+                  "batch": "2N",
+                  "name": "压力怪",
+                  "rw_id": 163,
+                  "rw_name": "祭礼",
+                  "sig": "ritual"
+                },
+                {
+                  "actor_id": 127,
+                  "batch": "2O",
+                  "name": "我们的光",
+                  "rw_id": 106,
+                  "rw_name": "丹书铁券",
+                  "sig": "iron_oath"
+                }
+              ],
+              "falls_total": 0,
+              "helper": 59,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  386400.0
+                ]
+              ],
+              "party_hp0": 1212122,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "sig_stats": {
+                "frost_stack": 2,
+                "warcry": 1,
+                "warcry_eval": 14
+              },
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 2,
+              "won": true
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "930:zhongyan:commander"
+              ],
+              "artifacts": [],
+              "batch_triggers": {
+                "2L": 51,
+                "2M": 4,
+                "2N": 0,
+                "2O": 0
+              },
+              "deaths": 0,
+              "enemy_hp0": 386400,
+              "enemy_hp_left_pct": 0.0,
+              "equipped_sigs": [
+                {
+                  "actor_id": 95,
+                  "batch": "2L",
+                  "name": "三爷",
+                  "rw_id": 140,
+                  "rw_name": "战争呐喊",
+                  "sig": "warcry"
+                },
+                {
+                  "actor_id": 108,
+                  "batch": "2M",
+                  "name": "白色恶魔",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 131,
+                  "batch": "2N",
+                  "name": "压力怪",
+                  "rw_id": 163,
+                  "rw_name": "祭礼",
+                  "sig": "ritual"
+                },
+                {
+                  "actor_id": 127,
+                  "batch": "2O",
+                  "name": "我们的光",
+                  "rw_id": 106,
+                  "rw_name": "丹书铁券",
+                  "sig": "iron_oath"
+                }
+              ],
+              "falls_total": 0,
+              "helper": 59,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  386400.0
+                ]
+              ],
+              "party_hp0": 1165916,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 3,
+              "sig_stats": {
+                "frost_stack": 4,
+                "warcry": 1,
+                "warcry_eval": 50
+              },
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 7,
+              "won": true
+            }
+          ],
+          "gear": {
+            "bands": {
+              "60-69": 0,
+              "70-75": 40,
+              "80-81": 0,
+              "<60": 0
+            },
+            "grades": {
+              "不朽": 11,
+              "传说": 0,
+              "史诗及以下": 0,
+              "神话": 29
+            },
+            "myth_ratio": 0.725,
+            "qiyin": 29,
+            "req_max": 75,
+            "req_mean": 74.4,
+            "req_median": 75.0,
+            "req_min": 70,
+            "teams": 1,
+            "total_items": 40,
+            "true_seal": 0
+          },
+          "level": 75,
+          "summary": {
+            "deaths_mean": 0.0,
+            "falls_mean": 0.33,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 0.0,
+            "n": 3,
+            "timeouts": 0,
+            "turns_mean": 5.3,
+            "turns_won_mean": 5.3,
+            "win_rate": 1.0,
+            "wins": 3
+          }
+        }
+      },
+      "gear_summary": {
+        "32": {
+          "bands": {
+            "60-69": 0,
+            "70-75": 40,
+            "80-81": 0,
+            "<60": 0
+          },
+          "grades": {
+            "不朽": 11,
+            "传说": 0,
+            "史诗及以下": 0,
+            "神话": 29
+          },
+          "myth_ratio": 0.725,
+          "qiyin": 29,
+          "req_max": 75,
+          "req_mean": 74.4,
+          "req_median": 75.0,
+          "req_min": 70,
+          "teams": 1,
+          "total_items": 40,
+          "true_seal": 0
+        },
+        "33": {
+          "bands": {
+            "60-69": 0,
+            "70-75": 40,
+            "80-81": 0,
+            "<60": 0
+          },
+          "grades": {
+            "不朽": 11,
+            "传说": 0,
+            "史诗及以下": 0,
+            "神话": 29
+          },
+          "myth_ratio": 0.725,
+          "qiyin": 29,
+          "req_max": 75,
+          "req_mean": 74.4,
+          "req_median": 75.0,
+          "req_min": 70,
+          "teams": 1,
+          "total_items": 40,
+          "true_seal": 0
+        }
+      },
+      "label": "C_炼狱2超2强同级毕业(养成80%)",
+      "teams": [
+        {
+          "field": [
+            95,
+            108,
+            131,
+            127
+          ],
+          "helper": 59,
+          "helper_name": "大羿",
+          "helper_tier": "强者",
+          "names": [
+            "三爷",
+            "白色恶魔",
+            "压力怪",
+            "我们的光"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "坦克",
+            "辅助"
+          ],
+          "shape": "A",
+          "tiers": [
+            "超强者",
+            "超强者",
+            "强者",
+            "强者"
+          ]
+        }
+      ],
+      "template": "C"
+    },
+    "D": {
+      "artifact_mode": "none",
+      "build_template": "D",
+      "difficulty": "zhengdao",
+      "floors": {
+        "32": {
+          "batch_triggers_sum": {
+            "2L": 134,
+            "2M": 10,
+            "2N": 4,
+            "2O": 0
+          },
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [
+                "536:zhongyan:fervor"
+              ],
+              "artifacts": [],
+              "batch_triggers": {
+                "2L": 29,
+                "2M": 1,
+                "2N": 0,
+                "2O": 0
+              },
+              "deaths": 0,
+              "enemy_hp0": 1482000,
+              "enemy_hp_left_pct": 0.0,
+              "equipped_sigs": [
+                {
+                  "actor_id": 122,
+                  "batch": "2L",
+                  "name": "黑白狂人·狂刀",
+                  "rw_id": 140,
+                  "rw_name": "战争呐喊",
+                  "sig": "warcry"
+                },
+                {
+                  "actor_id": 108,
+                  "batch": "2M",
+                  "name": "白色恶魔",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 119,
+                  "batch": "2N",
+                  "name": "糖粉毛",
+                  "rw_id": 163,
+                  "rw_name": "祭礼",
+                  "sig": "ritual"
+                },
+                {
+                  "actor_id": 2,
+                  "batch": "2O",
+                  "name": "绿司机",
+                  "rw_id": 106,
+                  "rw_name": "丹书铁券",
+                  "sig": "iron_oath"
+                }
+              ],
+              "falls_total": 0,
+              "helper": 107,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  536,
+                  1482000.0
+                ]
+              ],
+              "party_hp0": 1672440,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 1,
+              "sig_stats": {
+                "frost_stack": 1,
+                "warcry": 1,
+                "warcry_eval": 28
+              },
+              "team": [
+                122,
+                108,
+                119,
+                2
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 3,
+              "won": true
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "536:zhongyan:berserk"
+              ],
+              "artifacts": [],
+              "batch_triggers": {
+                "2L": 67,
+                "2M": 7,
+                "2N": 4,
+                "2O": 0
+              },
+              "deaths": 0,
+              "enemy_hp0": 1482000,
+              "enemy_hp_left_pct": 0.0,
+              "equipped_sigs": [
+                {
+                  "actor_id": 122,
+                  "batch": "2L",
+                  "name": "黑白狂人·狂刀",
+                  "rw_id": 140,
+                  "rw_name": "战争呐喊",
+                  "sig": "warcry"
+                },
+                {
+                  "actor_id": 108,
+                  "batch": "2M",
+                  "name": "白色恶魔",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 119,
+                  "batch": "2N",
+                  "name": "糖粉毛",
+                  "rw_id": 163,
+                  "rw_name": "祭礼",
+                  "sig": "ritual"
+                },
+                {
+                  "actor_id": 2,
+                  "batch": "2O",
+                  "name": "绿司机",
+                  "rw_id": 106,
+                  "rw_name": "丹书铁券",
+                  "sig": "iron_oath"
+                }
+              ],
+              "falls_total": 0,
+              "helper": 107,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  536,
+                  1482000.0
+                ]
+              ],
+              "party_hp0": 1672440,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "sig_stats": {
+                "frost_boss_slow": 1,
+                "frost_stack": 6,
+                "ritual_check": 4,
+                "warcry": 1,
+                "warcry_eval": 66
+              },
+              "team": [
+                122,
+                108,
+                119,
+                2
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 9,
+              "won": true
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "536:zhongyan:pyro"
+              ],
+              "artifacts": [],
+              "batch_triggers": {
+                "2L": 38,
+                "2M": 2,
+                "2N": 0,
+                "2O": 0
+              },
+              "deaths": 0,
+              "enemy_hp0": 1482000,
+              "enemy_hp_left_pct": 0.0,
+              "equipped_sigs": [
+                {
+                  "actor_id": 122,
+                  "batch": "2L",
+                  "name": "黑白狂人·狂刀",
+                  "rw_id": 140,
+                  "rw_name": "战争呐喊",
+                  "sig": "warcry"
+                },
+                {
+                  "actor_id": 108,
+                  "batch": "2M",
+                  "name": "白色恶魔",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 119,
+                  "batch": "2N",
+                  "name": "糖粉毛",
+                  "rw_id": 163,
+                  "rw_name": "祭礼",
+                  "sig": "ritual"
+                },
+                {
+                  "actor_id": 2,
+                  "batch": "2O",
+                  "name": "绿司机",
+                  "rw_id": 106,
+                  "rw_name": "丹书铁券",
+                  "sig": "iron_oath"
+                }
+              ],
+              "falls_total": 0,
+              "helper": 107,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  536,
+                  1482000.0
+                ]
+              ],
+              "party_hp0": 1672440,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 3,
+              "sig_stats": {
+                "frost_stack": 2,
+                "warcry": 1,
+                "warcry_eval": 37
+              },
+              "team": [
+                122,
+                108,
+                119,
+                2
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 3,
+              "won": true
+            }
+          ],
+          "gear": {
+            "bands": {
+              "60-69": 0,
+              "70-75": 40,
+              "80-81": 0,
+              "<60": 0
+            },
+            "grades": {
+              "不朽": 12,
+              "传说": 0,
+              "史诗及以下": 0,
+              "神话": 28
+            },
+            "myth_ratio": 0.7,
+            "qiyin": 28,
+            "req_max": 75,
+            "req_mean": 74.3,
+            "req_median": 75.0,
+            "req_min": 70,
+            "teams": 1,
+            "total_items": 40,
+            "true_seal": 28
+          },
+          "level": 75,
+          "summary": {
+            "deaths_mean": 0.0,
+            "falls_mean": 0.0,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 0.0,
+            "n": 3,
+            "timeouts": 0,
+            "turns_mean": 5.0,
+            "turns_won_mean": 5.0,
+            "win_rate": 1.0,
+            "wins": 3
+          }
+        },
+        "33": {
+          "batch_triggers_sum": {
+            "2L": 54,
+            "2M": 5,
+            "2N": 0,
+            "2O": 0
+          },
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:fervor"
+              ],
+              "artifacts": [],
+              "batch_triggers": {
+                "2L": 16,
+                "2M": 2,
+                "2N": 0,
+                "2O": 0
+              },
+              "deaths": 0,
+              "enemy_hp0": 483000,
+              "enemy_hp_left_pct": 0.0,
+              "equipped_sigs": [
+                {
+                  "actor_id": 122,
+                  "batch": "2L",
+                  "name": "黑白狂人·狂刀",
+                  "rw_id": 140,
+                  "rw_name": "战争呐喊",
+                  "sig": "warcry"
+                },
+                {
+                  "actor_id": 108,
+                  "batch": "2M",
+                  "name": "白色恶魔",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 119,
+                  "batch": "2N",
+                  "name": "糖粉毛",
+                  "rw_id": 163,
+                  "rw_name": "祭礼",
+                  "sig": "ritual"
+                },
+                {
+                  "actor_id": 2,
+                  "batch": "2O",
+                  "name": "绿司机",
+                  "rw_id": 106,
+                  "rw_name": "丹书铁券",
+                  "sig": "iron_oath"
+                }
+              ],
+              "falls_total": 0,
+              "helper": 107,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  483000.0
+                ]
+              ],
+              "party_hp0": 1672440,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 1,
+              "sig_stats": {
+                "frost_stack": 2,
+                "warcry": 1,
+                "warcry_eval": 15
+              },
+              "team": [
+                122,
+                108,
+                119,
+                2
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 2,
+              "won": true
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "930:zhongyan:fervor"
+              ],
+              "artifacts": [],
+              "batch_triggers": {
+                "2L": 21,
+                "2M": 2,
+                "2N": 0,
+                "2O": 0
+              },
+              "deaths": 0,
+              "enemy_hp0": 483000,
+              "enemy_hp_left_pct": 0.0,
+              "equipped_sigs": [
+                {
+                  "actor_id": 122,
+                  "batch": "2L",
+                  "name": "黑白狂人·狂刀",
+                  "rw_id": 140,
+                  "rw_name": "战争呐喊",
+                  "sig": "warcry"
+                },
+                {
+                  "actor_id": 108,
+                  "batch": "2M",
+                  "name": "白色恶魔",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 119,
+                  "batch": "2N",
+                  "name": "糖粉毛",
+                  "rw_id": 163,
+                  "rw_name": "祭礼",
+                  "sig": "ritual"
+                },
+                {
+                  "actor_id": 2,
+                  "batch": "2O",
+                  "name": "绿司机",
+                  "rw_id": 106,
+                  "rw_name": "丹书铁券",
+                  "sig": "iron_oath"
+                }
+              ],
+              "falls_total": 0,
+              "helper": 107,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  483000.0
+                ]
+              ],
+              "party_hp0": 1672440,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "sig_stats": {
+                "frost_stack": 2,
+                "warcry": 1,
+                "warcry_eval": 20
+              },
+              "team": [
+                122,
+                108,
+                119,
+                2
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 3,
+              "won": true
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:pyro"
+              ],
+              "artifacts": [],
+              "batch_triggers": {
+                "2L": 17,
+                "2M": 1,
+                "2N": 0,
+                "2O": 0
+              },
+              "deaths": 0,
+              "enemy_hp0": 483000,
+              "enemy_hp_left_pct": 0.0,
+              "equipped_sigs": [
+                {
+                  "actor_id": 122,
+                  "batch": "2L",
+                  "name": "黑白狂人·狂刀",
+                  "rw_id": 140,
+                  "rw_name": "战争呐喊",
+                  "sig": "warcry"
+                },
+                {
+                  "actor_id": 108,
+                  "batch": "2M",
+                  "name": "白色恶魔",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 119,
+                  "batch": "2N",
+                  "name": "糖粉毛",
+                  "rw_id": 163,
+                  "rw_name": "祭礼",
+                  "sig": "ritual"
+                },
+                {
+                  "actor_id": 2,
+                  "batch": "2O",
+                  "name": "绿司机",
+                  "rw_id": 106,
+                  "rw_name": "丹书铁券",
+                  "sig": "iron_oath"
+                }
+              ],
+              "falls_total": 0,
+              "helper": 107,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  483000.0
+                ]
+              ],
+              "party_hp0": 1672440,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 3,
+              "sig_stats": {
+                "frost_stack": 1,
+                "warcry": 1,
+                "warcry_eval": 16
+              },
+              "team": [
+                122,
+                108,
+                119,
+                2
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 1,
+              "won": true
+            }
+          ],
+          "gear": {
+            "bands": {
+              "60-69": 0,
+              "70-75": 40,
+              "80-81": 0,
+              "<60": 0
+            },
+            "grades": {
+              "不朽": 12,
+              "传说": 0,
+              "史诗及以下": 0,
+              "神话": 28
+            },
+            "myth_ratio": 0.7,
+            "qiyin": 28,
+            "req_max": 75,
+            "req_mean": 74.3,
+            "req_median": 75.0,
+            "req_min": 70,
+            "teams": 1,
+            "total_items": 40,
+            "true_seal": 28
+          },
+          "level": 75,
+          "summary": {
+            "deaths_mean": 0.0,
+            "falls_mean": 0.0,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 0.0,
+            "n": 3,
+            "timeouts": 0,
+            "turns_mean": 2.0,
+            "turns_won_mean": 2.0,
+            "win_rate": 1.0,
+            "wins": 3
+          }
+        }
+      },
+      "gear_summary": {
+        "32": {
+          "bands": {
+            "60-69": 0,
+            "70-75": 40,
+            "80-81": 0,
+            "<60": 0
+          },
+          "grades": {
+            "不朽": 12,
+            "传说": 0,
+            "史诗及以下": 0,
+            "神话": 28
+          },
+          "myth_ratio": 0.7,
+          "qiyin": 28,
+          "req_max": 75,
+          "req_mean": 74.3,
+          "req_median": 75.0,
+          "req_min": 70,
+          "teams": 1,
+          "total_items": 40,
+          "true_seal": 28
+        },
+        "33": {
+          "bands": {
+            "60-69": 0,
+            "70-75": 40,
+            "80-81": 0,
+            "<60": 0
+          },
+          "grades": {
+            "不朽": 12,
+            "传说": 0,
+            "史诗及以下": 0,
+            "神话": 28
+          },
+          "myth_ratio": 0.7,
+          "qiyin": 28,
+          "req_max": 75,
+          "req_mean": 74.3,
+          "req_median": 75.0,
+          "req_min": 70,
+          "teams": 1,
+          "total_items": 40,
+          "true_seal": 28
+        }
+      },
+      "label": "D_证道2超2强+助力超强拉满(95%+)",
+      "teams": [
+        {
+          "field": [
+            122,
+            108,
+            119,
+            2
+          ],
+          "helper": 107,
+          "helper_name": "岩王爷",
+          "helper_tier": "超强者",
+          "names": [
+            "黑白狂人·狂刀",
+            "白色恶魔",
+            "糖粉毛",
+            "绿司机"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "坦克",
+            "辅助"
+          ],
+          "shape": "A",
+          "tiers": [
+            "超强者",
+            "超强者",
+            "强者",
+            "强者"
+          ]
+        }
+      ],
+      "template": "D"
+    },
+    "X": {
+      "artifact_mode": "none",
+      "build_template": "A",
+      "difficulty": "xunchang",
+      "floors": {
+        "32": {
+          "batch_triggers_sum": {
+            "2L": 723,
+            "2M": 27,
+            "2N": 94,
+            "2O": 0
+          },
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [
+                "536:zhongyan:commander"
+              ],
+              "artifacts": [],
+              "batch_triggers": {
+                "2L": 271,
+                "2M": 9,
+                "2N": 30,
+                "2O": 0
+              },
+              "deaths": 0,
+              "enemy_hp0": 592800,
+              "enemy_hp_left_pct": 0.788,
+              "equipped_sigs": [
+                {
+                  "actor_id": 92,
+                  "batch": "2L",
+                  "name": "嘤嘤怪",
+                  "rw_id": 140,
+                  "rw_name": "战争呐喊",
+                  "sig": "warcry"
+                },
+                {
+                  "actor_id": 83,
+                  "batch": "2M",
+                  "name": "荒天弟",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 60,
+                  "batch": "2N",
+                  "name": "马宝国",
+                  "rw_id": 163,
+                  "rw_name": "祭礼",
+                  "sig": "ritual"
+                },
+                {
+                  "actor_id": 117,
+                  "batch": "2O",
+                  "name": "绯红蔷薇",
+                  "rw_id": 106,
+                  "rw_name": "丹书铁券",
+                  "sig": "iron_oath"
+                }
+              ],
+              "falls_total": 0,
+              "helper": 57,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  536,
+                  592800.0
+                ]
+              ],
+              "party_hp0": 1573599,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 1,
+              "sig_stats": {
+                "frost_boss_slow": 1,
+                "frost_stack": 8,
+                "ritual_check": 30,
+                "warcry": 1,
+                "warcry_eval": 270
+              },
+              "team": [
+                92,
+                83,
+                60,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "turns": 25,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "536:zhongyan:pyro"
+              ],
+              "artifacts": [],
+              "batch_triggers": {
+                "2L": 252,
+                "2M": 9,
+                "2N": 31,
+                "2O": 0
+              },
+              "deaths": 0,
+              "enemy_hp0": 592800,
+              "enemy_hp_left_pct": 1.059,
+              "equipped_sigs": [
+                {
+                  "actor_id": 92,
+                  "batch": "2L",
+                  "name": "嘤嘤怪",
+                  "rw_id": 140,
+                  "rw_name": "战争呐喊",
+                  "sig": "warcry"
+                },
+                {
+                  "actor_id": 83,
+                  "batch": "2M",
+                  "name": "荒天弟",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 60,
+                  "batch": "2N",
+                  "name": "马宝国",
+                  "rw_id": 163,
+                  "rw_name": "祭礼",
+                  "sig": "ritual"
+                },
+                {
+                  "actor_id": 117,
+                  "batch": "2O",
+                  "name": "绯红蔷薇",
+                  "rw_id": 106,
+                  "rw_name": "丹书铁券",
+                  "sig": "iron_oath"
+                }
+              ],
+              "falls_total": 3,
+              "helper": 57,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  536,
+                  592800.0
+                ]
+              ],
+              "party_hp0": 1664090,
+              "revive_casts": 0,
+              "revive_items": 3,
+              "seed": 2,
+              "sig_stats": {
+                "frost_boss_slow": 1,
+                "frost_stack": 8,
+                "ritual_check": 31,
+                "warcry": 1,
+                "warcry_eval": 251
+              },
+              "team": [
+                92,
+                83,
+                60,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "turns": 25,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "536:zhongyan:pyro"
+              ],
+              "artifacts": [],
+              "batch_triggers": {
+                "2L": 200,
+                "2M": 9,
+                "2N": 33,
+                "2O": 0
+              },
+              "deaths": 0,
+              "enemy_hp0": 592800,
+              "enemy_hp_left_pct": 0.74,
+              "equipped_sigs": [
+                {
+                  "actor_id": 92,
+                  "batch": "2L",
+                  "name": "嘤嘤怪",
+                  "rw_id": 140,
+                  "rw_name": "战争呐喊",
+                  "sig": "warcry"
+                },
+                {
+                  "actor_id": 83,
+                  "batch": "2M",
+                  "name": "荒天弟",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 60,
+                  "batch": "2N",
+                  "name": "马宝国",
+                  "rw_id": 163,
+                  "rw_name": "祭礼",
+                  "sig": "ritual"
+                },
+                {
+                  "actor_id": 117,
+                  "batch": "2O",
+                  "name": "绯红蔷薇",
+                  "rw_id": 106,
+                  "rw_name": "丹书铁券",
+                  "sig": "iron_oath"
+                }
+              ],
+              "falls_total": 0,
+              "helper": 57,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  536,
+                  592800.0
+                ]
+              ],
+              "party_hp0": 1612852,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 3,
+              "sig_stats": {
+                "frost_boss_slow": 1,
+                "frost_stack": 8,
+                "ritual_check": 33,
+                "warcry": 1,
+                "warcry_eval": 199
+              },
+              "team": [
+                92,
+                83,
+                60,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "turns": 25,
+              "won": false
+            }
+          ],
+          "gear": {
+            "bands": {
+              "60-69": 12,
+              "70-75": 13,
+              "80-81": 0,
+              "<60": 13
+            },
+            "grades": {
+              "不朽": 25,
+              "传说": 13,
+              "史诗及以下": 0,
+              "神话": 0
+            },
+            "myth_ratio": 0.0,
+            "qiyin": 0,
+            "req_max": 75,
+            "req_mean": 64.8,
+            "req_median": 65.0,
+            "req_min": 55,
+            "teams": 1,
+            "total_items": 38,
+            "true_seal": 0
+          },
+          "level": 75,
+          "summary": {
+            "deaths_mean": 0.0,
+            "falls_mean": 1.0,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 0.862,
+            "n": 3,
+            "timeouts": 3,
+            "turns_mean": 25.0,
+            "turns_won_mean": -1.0,
+            "win_rate": 0.0,
+            "wins": 0
+          }
+        },
+        "33": {
+          "batch_triggers_sum": {
+            "2L": 417,
+            "2M": 26,
+            "2N": 56,
+            "2O": 1
+          },
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:pyro"
+              ],
+              "artifacts": [],
+              "batch_triggers": {
+                "2L": 106,
+                "2M": 8,
+                "2N": 15,
+                "2O": 1
+              },
+              "deaths": 4,
+              "enemy_hp0": 193200,
+              "enemy_hp_left_pct": 0.488,
+              "equipped_sigs": [
+                {
+                  "actor_id": 92,
+                  "batch": "2L",
+                  "name": "嘤嘤怪",
+                  "rw_id": 140,
+                  "rw_name": "战争呐喊",
+                  "sig": "warcry"
+                },
+                {
+                  "actor_id": 83,
+                  "batch": "2M",
+                  "name": "荒天弟",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 60,
+                  "batch": "2N",
+                  "name": "马宝国",
+                  "rw_id": 163,
+                  "rw_name": "祭礼",
+                  "sig": "ritual"
+                },
+                {
+                  "actor_id": 117,
+                  "batch": "2O",
+                  "name": "绯红蔷薇",
+                  "rw_id": 106,
+                  "rw_name": "丹书铁券",
+                  "sig": "iron_oath"
+                }
+              ],
+              "falls_total": 3,
+              "helper": 57,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": true,
+              "opening_enemies": [
+                [
+                  537,
+                  193200.0
+                ]
+              ],
+              "party_hp0": 1574464,
+              "revive_casts": 0,
+              "revive_items": 1,
+              "seed": 1,
+              "sig_stats": {
+                "frost_boss_slow": 1,
+                "frost_stack": 7,
+                "iron_oath_revive": 1,
+                "ritual_check": 15,
+                "warcry": 1,
+                "warcry_eval": 105
+              },
+              "team": [
+                92,
+                83,
+                60,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 12,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:pyro"
+              ],
+              "artifacts": [],
+              "batch_triggers": {
+                "2L": 110,
+                "2M": 9,
+                "2N": 14,
+                "2O": 0
+              },
+              "deaths": 0,
+              "enemy_hp0": 193200,
+              "enemy_hp_left_pct": 0.0,
+              "equipped_sigs": [
+                {
+                  "actor_id": 92,
+                  "batch": "2L",
+                  "name": "嘤嘤怪",
+                  "rw_id": 140,
+                  "rw_name": "战争呐喊",
+                  "sig": "warcry"
+                },
+                {
+                  "actor_id": 83,
+                  "batch": "2M",
+                  "name": "荒天弟",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 60,
+                  "batch": "2N",
+                  "name": "马宝国",
+                  "rw_id": 163,
+                  "rw_name": "祭礼",
+                  "sig": "ritual"
+                },
+                {
+                  "actor_id": 117,
+                  "batch": "2O",
+                  "name": "绯红蔷薇",
+                  "rw_id": 106,
+                  "rw_name": "丹书铁券",
+                  "sig": "iron_oath"
+                }
+              ],
+              "falls_total": 0,
+              "helper": 57,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  193200.0
+                ]
+              ],
+              "party_hp0": 1496229,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "sig_stats": {
+                "frost_boss_slow": 1,
+                "frost_stack": 8,
+                "ritual_check": 14,
+                "warcry": 1,
+                "warcry_eval": 109
+              },
+              "team": [
+                92,
+                83,
+                60,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 10,
+              "won": true
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "930:zhongyan:commander"
+              ],
+              "artifacts": [],
+              "batch_triggers": {
+                "2L": 201,
+                "2M": 9,
+                "2N": 27,
+                "2O": 0
+              },
+              "deaths": 0,
+              "enemy_hp0": 193200,
+              "enemy_hp_left_pct": 0.0,
+              "equipped_sigs": [
+                {
+                  "actor_id": 92,
+                  "batch": "2L",
+                  "name": "嘤嘤怪",
+                  "rw_id": 140,
+                  "rw_name": "战争呐喊",
+                  "sig": "warcry"
+                },
+                {
+                  "actor_id": 83,
+                  "batch": "2M",
+                  "name": "荒天弟",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 60,
+                  "batch": "2N",
+                  "name": "马宝国",
+                  "rw_id": 163,
+                  "rw_name": "祭礼",
+                  "sig": "ritual"
+                },
+                {
+                  "actor_id": 117,
+                  "batch": "2O",
+                  "name": "绯红蔷薇",
+                  "rw_id": 106,
+                  "rw_name": "丹书铁券",
+                  "sig": "iron_oath"
+                }
+              ],
+              "falls_total": 0,
+              "helper": 57,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  193200.0
+                ]
+              ],
+              "party_hp0": 1572798,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 3,
+              "sig_stats": {
+                "frost_boss_slow": 1,
+                "frost_stack": 8,
+                "ritual_check": 27,
+                "warcry": 1,
+                "warcry_eval": 200
+              },
+              "team": [
+                92,
+                83,
+                60,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 22,
+              "won": true
+            }
+          ],
+          "gear": {
+            "bands": {
+              "60-69": 12,
+              "70-75": 13,
+              "80-81": 0,
+              "<60": 13
+            },
+            "grades": {
+              "不朽": 25,
+              "传说": 13,
+              "史诗及以下": 0,
+              "神话": 0
+            },
+            "myth_ratio": 0.0,
+            "qiyin": 0,
+            "req_max": 75,
+            "req_mean": 64.8,
+            "req_median": 65.0,
+            "req_min": 55,
+            "teams": 1,
+            "total_items": 38,
+            "true_seal": 0
+          },
+          "level": 75,
+          "summary": {
+            "deaths_mean": 1.33,
+            "falls_mean": 1.0,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 0.488,
+            "n": 3,
+            "timeouts": 0,
+            "turns_mean": 14.7,
+            "turns_won_mean": 16.0,
+            "win_rate": 0.667,
+            "wins": 2
+          }
+        }
+      },
+      "gear_summary": {
+        "32": {
+          "bands": {
+            "60-69": 12,
+            "70-75": 13,
+            "80-81": 0,
+            "<60": 13
+          },
+          "grades": {
+            "不朽": 25,
+            "传说": 13,
+            "史诗及以下": 0,
+            "神话": 0
+          },
+          "myth_ratio": 0.0,
+          "qiyin": 0,
+          "req_max": 75,
+          "req_mean": 64.8,
+          "req_median": 65.0,
+          "req_min": 55,
+          "teams": 1,
+          "total_items": 38,
+          "true_seal": 0
+        },
+        "33": {
+          "bands": {
+            "60-69": 12,
+            "70-75": 13,
+            "80-81": 0,
+            "<60": 13
+          },
+          "grades": {
+            "不朽": 25,
+            "传说": 13,
+            "史诗及以下": 0,
+            "神话": 0
+          },
+          "myth_ratio": 0.0,
+          "qiyin": 0,
+          "req_max": 75,
+          "req_mean": 64.8,
+          "req_median": 65.0,
+          "req_min": 55,
+          "teams": 1,
+          "total_items": 38,
+          "true_seal": 0
+        }
+      },
+      "label": "X_寻常顺推混搭对照(均req≈58)",
+      "teams": [
+        {
+          "field": [
+            92,
+            83,
+            60,
+            117
+          ],
+          "helper": 57,
+          "helper_name": "刀神武士",
+          "helper_tier": "弱者",
+          "names": [
+            "嘤嘤怪",
+            "荒天弟",
+            "马宝国",
+            "绯红蔷薇"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "坦克",
+            "辅助"
+          ],
+          "shape": "A",
+          "tiers": [
+            "强者",
+            "弱者",
+            "弱者",
+            "强者"
+          ]
+        }
+      ],
+      "template": "X"
+    }
+  },
+  "version": 3
+}

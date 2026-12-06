@@ -1877,7 +1877,9 @@ static func after_formula(a, b, item: Dictionary) -> void:
 	if sh.is_empty() or a == null:
 		return
 	var t = a if bool(sh.get("self", false)) or b == null else b
+	XTianqiRunewordSigs.set_shield_caster(a)  # T680 R1（P2-1／P2-2）：撤掉 2K 护盾量接线，仅保留 2M 坚不可摧给盾来源追踪
 	t.add_shield(floorf(float(a.mhp) * float(sh.get("pct", 0.0))))
+	XTianqiRunewordSigs.set_shield_caster(null)
 
 
 # ---- 序列招上的击倒（T232 R1，小A 核 P1-1）----

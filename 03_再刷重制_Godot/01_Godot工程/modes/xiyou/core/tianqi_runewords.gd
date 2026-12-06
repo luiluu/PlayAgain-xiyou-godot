@@ -305,8 +305,8 @@ static func set_active_slot(a, slot_idx: int) -> bool:
 
 
 ## 当前生效的装备栏位号；没有有效符文之语返回 -1
-static func active_slot(a) -> int:
-	if not on() or not (a is XActor):
+static func active_slot(a, s: XState = null) -> int:
+	if not on(s) or not (a is XActor):
 		return -1
 	var list := equipped_runewords(a)
 	if list.is_empty():
@@ -320,10 +320,10 @@ static func active_slot(a) -> int:
 
 
 ## 当前对角色生效的那一条符文之语（一人只生效一条）；返回配方字典（含 slot 键）或 {}
-static func active_of(a) -> Dictionary:
-	if not on() or not (a is XActor):
+static func active_of(a, s: XState = null) -> Dictionary:
+	if not on(s) or not (a is XActor):
 		return {}
-	var sl := active_slot(a)
+	var sl := active_slot(a, s)
 	if sl < 0:
 		return {}
 	var eq = (a as XActor).equips[sl]
