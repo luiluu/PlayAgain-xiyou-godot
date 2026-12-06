@@ -30,7 +30,7 @@
 
 | 函数／开关 | 调用方 N 处 | 逐处结论 |
 | --- | --- | --- |
-| `XHubris._shadow`／`active_bonus` | 见 `git grep -nE 'active_bonus\(' -- '*.gd'`，调用方照旧只读返回倍率 | 只在公式预估影子（不在出战名单的角色）上改为只读；出战真身路径不变；新开关 `SHADOW_KEEP_XIYOU` 关即回旧行为 |
+| `XHubris._shadow`／`active_bonus` | `active_bonus` 20 处、`_shadow` 10 处（自检粗数；`git grep -nE 'active_bonus\(' -- '*.gd'`）；调用方照旧读倍率 | 调用方 N 处逐处结论：只在公式预估影子（不在出战名单的角色）上改为只读；出战真身路径不变；新开关 `SHADOW_KEEP_XIYOU` 关即回旧行为 |
 
 ## 云端选测
 
