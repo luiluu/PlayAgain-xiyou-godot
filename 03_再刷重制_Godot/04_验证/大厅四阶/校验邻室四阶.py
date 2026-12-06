@@ -59,6 +59,7 @@ class VerifyResult:
     warnings: list[str] = field(default_factory=list)
     info: list[str] = field(default_factory=list)
     failed_cells: dict[str, list[tuple[int, int]]] = field(default_factory=dict)
+    stats: dict[str, int] = field(default_factory=dict)
 
 
 def _paeth(a: int, b: int, c: int) -> int:
@@ -346,6 +347,8 @@ def verify_map(
     return_cells = {(int(c[0]), int(c[1])) for c in m["doors"]["return_cells"]}
     door_cells = entry_cells | return_cells
     water_cells = {(int(c[0]), int(c[1])) for c in m["water_cells"]}
+    water_support_raw = m.get("water_support_cells", m.get("water_walk_cells", []))
+    water_support_cells = {(int(c[0]), int(c[1])) for c in water_support_raw}
     upper_cells = {(int(c[0]), int(c[1])) for c in m["upper_cells"]}
 
     # P3-8：涉水可走／事件交集格单独归属
@@ -401,33 +404,35 @@ def verify_map(
         failed_cells["bridge"] = [c for c, _ in bad_bridges]
         errors.append(f"桥格（ground+roots）中心 28×28 覆盖低于 75%：{bad_bridges[:12]}")
 
-    # 6. 深渊（ground 中心 24x24 α=0）只能落在非走格（或水面格）
-    void_on_support = [
-        c for c in sorted(solid_targets | effective_bridges)
-        if alpha_is_all_zero(ground_a, c, SOLID_BOX)
-    ]
+    # 6. 深渊只能落在非走格（或水面格）：
+    #    实心支撑格看 ground 中心 24x24；桥格按 v0.5 规则看 ground+roots 合成（与第 5 步口径统一）。
+    void_on_support = sorted(
+        [c for c in solid_targets if alpha_is_all_zero(ground_a, c, SOLID_BOX)]
+        + [c for c in effective_bridges if alpha_is_all_zero(joined_a, c, SOLID_BOX)]
+    )
     if void_on_support:
         failed_cells["void_on_support"] = void_on_support
         errors.append(
-            f"深渊（ground α=0）落在了可走/事件/门格上（共 {len(void_on_support)} 格）：{void_on_support[:12]}"
+            f"深渊（有效支撑层 α=0）落在了可走/事件/门格上（共 {len(void_on_support)} 格）：{void_on_support[:12]}"
         )
 
-    # 7. 纯水面格：ground 必须透明（露原 A1 水面）
-    bad_water_pure = [c for c in sorted(water_pure) if not alpha_is_all_zero(ground_a, c, SOLID_BOX)]
+    # 7. 纯水面格：ground+roots 合成必须整格 48x48 透明（防外圈遮水或 roots 盖水，完整露原 A1 水面）
+    bad_water_pure = [c for c in sorted(water_pure) if not alpha_is_all_zero(joined_a, c, TILE)]
     if bad_water_pure:
         failed_cells["water_pure"] = bad_water_pure
         errors.append(
-            f"纯水面格（water_cells 非交集）上 ground 未保持透明（共 {len(bad_water_pure)} 格）：{bad_water_pure[:12]}"
+            f"纯水面格（water_cells 非交集）上 ground+roots 未整格 48×48 透明（共 {len(bad_water_pure)} 格）："
+            f"{bad_water_pure[:12]}"
         )
 
     # 8. P3-8 涉水交集格单一归属：
-    #    满足 (a) ground 中心 24x24 透明（保留原 A1 水面与原可踩饰物），
+    #    满足 (a) 原图有可踩支撑（water_support_cells）且 ground+roots 合成整格 48x48 透明（留原 A1 水面与原可踩饰物），
     #    或   (b) ground+roots 中心 28x28 覆盖 >=75%（桥面支撑）且外圈 6px 留有透明像素（边侧露 A1）。
     bad_water_overlap: list[tuple[int, int]] = []
     overlap_transparent_cnt = 0
     overlap_bridge_cnt = 0
     for c in sorted(water_overlap):
-        if alpha_is_all_zero(ground_a, c, SOLID_BOX):
+        if c in water_support_cells and alpha_is_all_zero(joined_a, c, TILE):
             overlap_transparent_cnt += 1
             continue
         ratio = alpha_solid_ratio(joined_a, c, BRIDGE_BOX)
@@ -435,6 +440,10 @@ def verify_map(
             overlap_bridge_cnt += 1
             continue
         bad_water_overlap.append(c)
+    stats = {
+        "water_overlap_transparent": overlap_transparent_cnt,
+        "water_overlap_bridge": overlap_bridge_cnt,
+    }
     if water_overlap:
         info.append(
             f"  涉水交集判定：原饰物透底 {overlap_transparent_cnt} 格，"
@@ -443,7 +452,7 @@ def verify_map(
     if bad_water_overlap:
         failed_cells["water_overlap"] = bad_water_overlap
         errors.append(
-            f"涉水可走/事件交集格既未透底留原饰物，也未满足桥面≥75%且边侧露 A1（共 {len(bad_water_overlap)} 格）："
+            f"涉水可走/事件交集格既未满足「有原支撑且整格透底」，也未满足「桥面≥75%且边侧露 A1」（共 {len(bad_water_overlap)} 格）："
             f"{bad_water_overlap[:12]}"
         )
 
@@ -480,7 +489,7 @@ def verify_map(
         )
         info.extend(spine_lines)
 
-    return VerifyResult(map_key, len(errors) == 0, errors, warnings, info, failed_cells)
+    return VerifyResult(map_key, len(errors) == 0, errors, warnings, info, failed_cells, stats)
 
 
 def _fill_rect_rgba(buf: bytearray, width: int, x0: int, y0: int, x1: int, y1: int, color: bytes) -> None:
@@ -498,9 +507,12 @@ def _make_synthetic_map(
     *,
     hole_cells: set[tuple[int, int]] | None = None,
     fill_water_cells: set[tuple[int, int]] | None = None,
+    fill_water_outer_ring_cells: set[tuple[int, int]] | None = None,
     bridge_cells: dict[tuple[int, int], float] | None = None,
     water_overlap_mode: str = "mixed",
     bad_water_overlap_cells: set[tuple[int, int]] | None = None,
+    water_overlap_transparent_cells: set[tuple[int, int]] | None = None,
+    water_overlap_roots_cover_cells: set[tuple[int, int]] | None = None,
     upper_void_cell: tuple[int, int] | None = None,
     wrong_ground_size: tuple[int, int] | None = None,
 ) -> None:
@@ -511,6 +523,10 @@ def _make_synthetic_map(
     events = {(int(x), int(y)) for _, x, y in m["events"]}
     doors = {(int(c[0]), int(c[1])) for c in m["doors"]["entry_cells"] + m["doors"]["return_cells"]}
     water = {(int(c[0]), int(c[1])) for c in m["water_cells"]}
+    water_support = {
+        (int(c[0]), int(c[1]))
+        for c in m.get("water_support_cells", m.get("water_walk_cells", []))
+    }
     water_overlap = (water & (walk | events)) - doors
     solids = (walk | events | doors) - water_overlap
 
@@ -522,6 +538,7 @@ def _make_synthetic_map(
         solid_px = bytes((110, 110, 130, 255))
         root_px = bytes((90, 60, 120, 255))
         bridge_px = bytes((70, 130, 90, 255))
+        ground_edge_px = bytes((100, 120, 110, 255))
         bad_px = bytes((80, 140, 80, 255))
         fill_px = bytes((120, 50, 50, 255))
         zero_px = bytes((0, 0, 0, 0))
@@ -544,17 +561,39 @@ def _make_synthetic_map(
                 x0, y0, x1, y1 = cell_box(c, 10)
                 _fill_rect_rgba(ground, pw, x0, y0, x1, y1, bad_px)
                 continue
+            if water_overlap_transparent_cells and c in water_overlap_transparent_cells:
+                continue
+            if water_overlap_roots_cover_cells and c in water_overlap_roots_cover_cells:
+                x0, y0 = c[0] * TILE, c[1] * TILE
+                _fill_rect_rgba(roots, pw, x0, y0, x0 + TILE, y0 + TILE, root_px)
+                continue
+            if c not in water_support:
+                # 原图无支撑的涉水事件格必须画桥并边侧留透露 A1
+                x0, y0, x1, y1 = cell_box(c, 30)
+                _fill_rect_rgba(roots, pw, x0, y0, x1, y1, bridge_px)
+                continue
             use_bridge = water_overlap_mode == "bridge" or (
                 water_overlap_mode == "mixed" and idx % 2 == 1
             )
             if use_bridge:
+                # roots 画 30x30 桥面；部分格同步在 ground 画 32x32 底座、外圈留 8px 透水边，命中双写法
                 x0, y0, x1, y1 = cell_box(c, 30)
                 _fill_rect_rgba(roots, pw, x0, y0, x1, y1, bridge_px)
+                if idx % 4 == 3:
+                    gx0, gy0, gx1, gy1 = cell_box(c, 32)
+                    _fill_rect_rgba(ground, pw, gx0, gy0, gx1, gy1, ground_edge_px)
 
         if fill_water_cells:
             for c in fill_water_cells:
                 x0, y0 = c[0] * TILE, c[1] * TILE
                 _fill_rect_rgba(ground, pw, x0, y0, x0 + TILE, y0 + TILE, fill_px)
+
+        if fill_water_outer_ring_cells:
+            for c in fill_water_outer_ring_cells:
+                x0, y0 = c[0] * TILE, c[1] * TILE
+                _fill_rect_rgba(ground, pw, x0, y0, x0 + TILE, y0 + TILE, fill_px)
+                cx0, cy0, cx1, cy1 = cell_box(c, SOLID_BOX)
+                _fill_rect_rgba(ground, pw, cx0, cy0, cx1, cy1, zero_px)
 
         if upper_void_cell is not None:
             x0, y0 = upper_void_cell[0] * TILE, upper_void_cell[1] * TILE
@@ -587,14 +626,40 @@ def run_self_test(geometry: dict) -> int:
         ok1 = r1.passed and (bool(r1.warnings) if nonwalk_upper is not None else True)
         cases.append(("PASS_Map132_合规含upper提示", ok1))
 
-        # 用例 2（通过）：Map187 含 96 格涉水交集（P3-8 单一归属：一半透底留原饰物，一半桥面留边）
+        # 用例 2（通过，覆盖 P2-2）：Map132 (5,5) 声明桥格，ground 全透、roots 28x28 全实心合成 100%
+        d_bridge_ok = root / "pass_map132_bridge_roots_only"
+        d_bridge_ok.mkdir()
+        b_ok_cell = (5, 5)
+        _make_synthetic_map("Map132", d_bridge_ok, geometry, bridge_cells={b_ok_cell: 1.0})
+        r_bridge_ok = verify_map("Map132", d_bridge_ok, geometry, bridge_cells={b_ok_cell})
+        ok_bridge = r_bridge_ok.passed and (not r_bridge_ok.failed_cells.get("void_on_support"))
+        cases.append(("PASS_Map132_桥格roots实心ground全透", ok_bridge))
+
+        # 用例 3（通过，覆盖 P2-1）：Map187 96 格涉水交集，明确命中「原饰物透底」与「roots画桥/ground留边」双分支
         d2 = root / "pass_map187"
         d2.mkdir()
         _make_synthetic_map("Map187", d2, geometry, water_overlap_mode="mixed")
         r2 = verify_map("Map187", d2, geometry)
-        cases.append(("PASS_Map187_涉水交集单一归属", r2.passed))
+        ok2 = (
+            r2.passed
+            and r2.stats.get("water_overlap_transparent", 0) == 48
+            and r2.stats.get("water_overlap_bridge", 0) == 48
+        )
+        cases.append(("PASS_Map187_涉水交集双分支实命中", ok2))
 
-        # 用例 3（失败，P3-9 合成断桥阴性样本）：Map132 中轴 (8, 5) 挖空
+        # 用例 4（通过，覆盖 P2-1）：Map225 3 格原支撑透底 + 18 格无原支撑画桥留边
+        d225_ok = root / "pass_map225"
+        d225_ok.mkdir()
+        _make_synthetic_map("Map225", d225_ok, geometry, water_overlap_mode="transparent")
+        r225_ok = verify_map("Map225", d225_ok, geometry)
+        ok225 = (
+            r225_ok.passed
+            and r225_ok.stats.get("water_overlap_transparent", 0) == 3
+            and r225_ok.stats.get("water_overlap_bridge", 0) == 18
+        )
+        cases.append(("PASS_Map225_涉水原支撑透底与无支撑画桥", ok225))
+
+        # 用例 5（失败，P3-9 合成断桥阴性样本）：Map132 中轴 (8, 5) 挖空
         d3 = root / "fail_map132_broken_spine"
         d3.mkdir()
         _make_synthetic_map("Map132", d3, geometry, hole_cells={(8, 5)})
@@ -604,14 +669,14 @@ def run_self_test(geometry: dict) -> int:
         )
         cases.append(("FAIL_Map132_P3-9合成断桥(8,5)", ok3))
 
-        # 用例 4（失败）：尺寸错误
+        # 用例 6（失败）：尺寸错误
         d4 = root / "fail_wrong_size"
         d4.mkdir()
         _make_synthetic_map("Map132", d4, geometry, wrong_ground_size=(800, 800))
         r4 = verify_map("Map132", d4, geometry)
         cases.append(("FAIL_Map132_尺寸错误", not r4.passed))
 
-        # 用例 5（失败）：回门 (8, 1) 镂空
+        # 用例 7（失败）：回门 (8, 1) 镂空
         d5 = root / "fail_door_hole"
         d5.mkdir()
         _make_synthetic_map("Map132", d5, geometry, hole_cells={(8, 1)})
@@ -619,7 +684,7 @@ def run_self_test(geometry: dict) -> int:
         ok5 = (not r5.passed) and ((8, 1) in r5.failed_cells.get("doors", []))
         cases.append(("FAIL_Map132_回门镂空(8,1)", ok5))
 
-        # 用例 6（失败）：Map195 纯水格被 ground 填实
+        # 用例 8（失败）：Map195 纯水格被 ground 填实
         d6 = root / "fail_water_filled"
         d6.mkdir()
         w_sample = tuple(geometry["maps"]["Map195"]["water_cells"][0])
@@ -628,7 +693,44 @@ def run_self_test(geometry: dict) -> int:
         ok6 = (not r6.passed) and (w_sample in r6.failed_cells.get("water_pure", []))
         cases.append(("FAIL_Map195_纯水格被填实", ok6))
 
-        # 用例 7（失败）：Map187 涉水交集格残缺（既不透底又不够 75% 桥面）
+        # 用例 9（失败，覆盖 P2-1）：Map195 纯水 (0,0) ground 外圈挡住整格 75%（仅格心 24x24 透明）
+        d6_ring = root / "fail_water_outer_ring"
+        d6_ring.mkdir()
+        w_ring = (0, 0)
+        _make_synthetic_map("Map195", d6_ring, geometry, fill_water_outer_ring_cells={w_ring})
+        r6_ring = verify_map("Map195", d6_ring, geometry)
+        ok6_ring = (not r6_ring.passed) and (w_ring in r6_ring.failed_cells.get("water_pure", []))
+        cases.append(("FAIL_Map195_纯水(0,0)外圈挡75%", ok6_ring))
+
+        # 用例 10（失败，覆盖 P2-1）：Map225 (5,7) 原图只有不可踩 A1 且无桥、两层全透
+        d225_nosup = root / "fail_map225_no_support_transparent"
+        d225_nosup.mkdir()
+        _make_synthetic_map(
+            "Map225",
+            d225_nosup,
+            geometry,
+            water_overlap_mode="transparent",
+            water_overlap_transparent_cells={(5, 7)},
+        )
+        r225_nosup = verify_map("Map225", d225_nosup, geometry)
+        ok225_nosup = (not r225_nosup.passed) and ((5, 7) in r225_nosup.failed_cells.get("water_overlap", []))
+        cases.append(("FAIL_Map225_无原支撑(5,7)两层全透", ok225_nosup))
+
+        # 用例 11（失败，覆盖 P2-1）：Map225 (6,22) ground 全透但 roots 全遮水
+        d225_rcov = root / "fail_map225_roots_cover_water"
+        d225_rcov.mkdir()
+        _make_synthetic_map(
+            "Map225",
+            d225_rcov,
+            geometry,
+            water_overlap_mode="transparent",
+            water_overlap_roots_cover_cells={(6, 22)},
+        )
+        r225_rcov = verify_map("Map225", d225_rcov, geometry)
+        ok225_rcov = (not r225_rcov.passed) and ((6, 22) in r225_rcov.failed_cells.get("water_overlap", []))
+        cases.append(("FAIL_Map225_(6,22)roots全遮水", ok225_rcov))
+
+        # 用例 12（失败）：Map187 涉水交集格残缺（既不透底又不够 75% 桥面）
         d7 = root / "fail_water_overlap_bad"
         d7.mkdir()
         ov_sample = tuple(geometry["maps"]["Map187"]["water_walk_cells"][0])
@@ -637,14 +739,30 @@ def run_self_test(geometry: dict) -> int:
         ok7 = (not r7.passed) and (ov_sample in r7.failed_cells.get("water_overlap", []))
         cases.append(("FAIL_Map187_涉水交集残缺", ok7))
 
-        # 用例 8（失败）：桥格覆盖低于 75%
+        # 用例 13（失败，覆盖 P2-2）：桥格覆盖低于 75%（且不误报深渊）
         d8 = root / "fail_bridge_low"
         d8.mkdir()
         b_cell = (5, 5)
         _make_synthetic_map("Map132", d8, geometry, bridge_cells={b_cell: 0.5})
         r8 = verify_map("Map132", d8, geometry, bridge_cells={b_cell})
-        ok8 = (not r8.passed) and (b_cell in r8.failed_cells.get("bridge", []))
+        ok8 = (
+            (not r8.passed)
+            and (b_cell in r8.failed_cells.get("bridge", []))
+            and (b_cell not in r8.failed_cells.get("void_on_support", []))
+        )
         cases.append(("FAIL_Map132_桥格覆盖不足75%", ok8))
+
+        # 用例 14（失败，覆盖 P2-2）：桥格两层全透报深渊
+        d9 = root / "fail_bridge_void"
+        d9.mkdir()
+        _make_synthetic_map("Map132", d9, geometry, bridge_cells={b_cell: 0.0})
+        r9 = verify_map("Map132", d9, geometry, bridge_cells={b_cell})
+        ok9 = (
+            (not r9.passed)
+            and (b_cell in r9.failed_cells.get("bridge", []))
+            and (b_cell in r9.failed_cells.get("void_on_support", []))
+        )
+        cases.append(("FAIL_Map132_桥格两层全透报深渊", ok9))
 
     all_ok = True
     for name, ok in cases:

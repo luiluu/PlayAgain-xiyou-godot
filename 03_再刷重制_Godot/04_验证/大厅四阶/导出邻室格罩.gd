@@ -11,6 +11,10 @@ const MAP_IDS := [18, 40, 132, 187, 195, 224, 225]
 const FOREGROUND_MAPS := {18: true, 40: true, 132: true, 195: true, 224: true}
 const A1_MAPS := {187: true, 195: true, 225: true}
 const LOBBY_MAP_ID := 4
+## 与 fest_lobby.gd:_patch_furniture() 同口径的庆典期出口迁位（Map004 事件 ID -> 迁位后的大厅格）。
+const FEST_LOBBY_MOVED_EXITS := {
+	70: [11, 5],
+}
 const TILE_SIZE := MVTiles.TILE_SIZE
 const A1_SIZE := [768, 576]
 const DATA_BASE := "res://modes/xiyou/generated/"
@@ -130,13 +134,30 @@ func _extract_lobby_exits(map004: Dictionary) -> Dictionary:
 					"lobby_cell": [ex, ey],
 					"entry_cell": [tx, ty],
 				})
+				if FEST_LOBBY_MOVED_EXITS.has(ev_id):
+					var moved_cell: Array = FEST_LOBBY_MOVED_EXITS[ev_id]
+					var fx := int(moved_cell[0])
+					var fy := int(moved_cell[1])
+					var fkey := "%d:%d:%d:%d:%d:%d" % [target_id, ev_id, fx, fy, tx, ty]
+					if not seen.has(fkey):
+						seen[fkey] = true
+						by_target[target_id].append({
+							"event_id": ev_id,
+							"lobby_cell": [fx, fy],
+							"entry_cell": [tx, ty],
+							"variant": "festival",
+						})
 	for mid in MAP_IDS:
 		by_target[mid].sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			if int(a.event_id) != int(b.event_id):
 				return int(a.event_id) < int(b.event_id)
 			if int(a.entry_cell[1]) != int(b.entry_cell[1]):
 				return int(a.entry_cell[1]) < int(b.entry_cell[1])
-			return int(a.entry_cell[0]) < int(b.entry_cell[0])
+			if int(a.entry_cell[0]) != int(b.entry_cell[0]):
+				return int(a.entry_cell[0]) < int(b.entry_cell[0])
+			if int(a.lobby_cell[1]) != int(b.lobby_cell[1]):
+				return int(a.lobby_cell[1]) < int(b.lobby_cell[1])
+			return int(a.lobby_cell[0]) < int(b.lobby_cell[0])
 		)
 	return by_target
 
@@ -189,6 +210,12 @@ static func _is_passable_raw(tm, x: int, y: int, d: int) -> bool:
 	if not tm.open_cells.is_empty() and tm.open_cells.has(Vector2i(x, y)):
 		return true
 	return tm.check_passage(x, y, (1 << (d / 2 - 1)) & 0x0f)
+
+
+## 原图涉水格是否有可踩原支撑（任一方向在原图块上可通行，即非纯不可踩 A1）。
+static func _has_original_water_support(tm, x: int, y: int) -> bool:
+	return (_is_passable_raw(tm, x, y, 2) or _is_passable_raw(tm, x, y, 4)
+			or _is_passable_raw(tm, x, y, 6) or _is_passable_raw(tm, x, y, 8))
 
 
 func _bfs_walkable(tm, starts: Array) -> Dictionary:
@@ -303,6 +330,7 @@ func _build_payload() -> Dictionary:
 		var water_cells: Array = []
 		var water_walk_cells: Array = []
 		var water_event_cells: Array = []
+		var water_support_cells: Array = []
 		var upper_cells: Array = []
 		for y in range(h):
 			for x in range(w):
@@ -313,6 +341,8 @@ func _build_payload() -> Dictionary:
 						water_walk_cells.append([x, y])
 					if event_cell_set.has(v):
 						water_event_cells.append([x, y])
+					if _has_original_water_support(lower, x, y):
+						water_support_cells.append([x, y])
 				if has_upper_tile(upper, x, y):
 					upper_cells.append([x, y])
 
@@ -340,6 +370,7 @@ func _build_payload() -> Dictionary:
 			"water_cells": water_cells,
 			"water_walk_cells": water_walk_cells,
 			"water_event_cells": water_event_cells,
+			"water_support_cells": water_support_cells,
 			"upper_cells": upper_cells,
 		}
 
