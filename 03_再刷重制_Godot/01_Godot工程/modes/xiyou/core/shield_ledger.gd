@@ -7,7 +7,7 @@ extends RefCounted
 ##   noBonus 不吃加成、skip（Callable，返回真时这一行暂不吸收，例：谷雨支付生命费用时）。
 ## - 吸收（executeHpDamage／gainHp／setHp 三处最外层，hp）：到期早的先扣；扣到 0 的行删掉；有非 noHalve 的行挡下过、
 ##   还有剩余且原生护盾为 0 时，剩余按 damageReduction 减半一次（原生护盾还有时交给它减半）。挡下过就通知各角色（onAbsorb）。
-## - 种族自己的伤害（absorb_race，absorbRaceDamage）：账本静默先扣，再扣原生护盾；击穿减半同上。
+## - 种族自己的伤害（absorb_race，absorbRaceDamage）：账本静默先扣，再扣原生护盾；击穿减半同上；扣原生盾同走 absorb_shield 的来源钩子（T728）。
 ## - 自然回合结束（endTurn 之后，按回合数去重）：撤销到期的行，其余不带 noDecay 的减 floor(量×decayRate)，减到 0 删掉。
 ## - 战斗开始、结束、读档清空。
 ## - 重制差异：原版用子类 getter 把账本并进 b.shield（护盾栏显示合计）；重制 b.shield 只是原生那份，护盾栏读 total(b)。
@@ -227,6 +227,8 @@ static func absorb_race(b, value: float) -> Dictionary:
 	if base > 0.0 and remaining > 0.0:
 		var take := minf(base, remaining)
 		b.shield -= take
+		if b is XActor and XTianqiRunewordSigs.on():  # T728（T680 复核 P3-2）：种族伤害扣原生盾同走来源钩子，坚不可摧按来源判击破
+			XTianqiRunewordSigs.on_native_shield_absorbed(b, take, float(b.shield))
 		remaining -= take
 		got += take
 		if remaining > 0.0:

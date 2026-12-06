@@ -1,0 +1,4 @@
+T680_ABLATION|mode=all_on|en=true|2L=true|2M=true|2N=true|2O=true
+T438_ROW tpl=A diff=jianxian art=none floor=32 line=ALL lv=75 win=0/2(0.0%) aborted=0 timeouts=2 inst=0 turns_med=5 won_turns_med=— dead=0.00 falls=0.50 req=63.1(med=60,45..75) myth=0.0% batches=2L:90,2M:10,2N:4,2O:1
+T438_ROW tpl=D diff=zhengdao art=none floor=32 line=ALL lv=75 win=2/2(100.0%) aborted=0 timeouts=0 inst=0 turns_med=3 won_turns_med=3 dead=0.00 falls=0.00 req=74.3(med=75,70..75) myth=70.0% batches=2L:63,2M:2,2N:0,2O:0
+T438_DONE mode=all_on seconds=74.14
