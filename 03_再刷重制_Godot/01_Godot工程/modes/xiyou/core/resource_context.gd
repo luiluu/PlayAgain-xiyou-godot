@@ -15,6 +15,9 @@ var boss_output := XBossOutputContext.new()
 var lifecycle_inputs := {}
 ## startDamagePopup 当场深拷贝的弹字行（战斗者 -> popup_queue 行），之后 clearResult 也不影响
 var started_popups := {}
+## T730 A1（Kyo 12-06 卡顿）：奈叶补段期间置真（XNanoha.post_damage），_gain 那几下不拍 before／after 快照（记录里是空字典）。
+## 游戏里读结算日志的只有璇「余辉」（只看回血行的 requestedDelta／actualDelta）和智能 AI 估护盾（看 shield 行），都不读快照。
+var light := false
 
 func state_context(b: XBattler) -> Dictionary:
 	var ctx := lifecycle_inputs.duplicate()
@@ -175,7 +178,7 @@ func _gain(b: XBattler, resource: String, amount: float) -> Dictionary:
 		amount = -XAlienBattle.frame_outgoing(-amount)  # 同一包装：不在 executeHpDamage 里的行动帧扣血也吃烈变／小怪异化加成
 	# 同一包装末尾：不在任何 executeHpDamage 里（原版 executeDepth 是全局的）时，按实际掉的生命给镜骸记账（frame_record）
 	var mirror_hp := b.hp if resource == "hp" and amount < 0.0 and not preview and boss_output.settled.is_empty() else -1.0
-	var before := snapshot(b)
+	var before := {} if light else snapshot(b)
 	var requested := amount
 	if amount < 0.0:
 		amount = -boss_output.loss_value(b, resource, -amount)
@@ -199,7 +202,7 @@ func _gain(b: XBattler, resource: String, amount: float) -> Dictionary:
 	# 角色 gainHp 自有包装收到护盾前值。取整／敌人护盾归零均不额外置 dirty。
 	if shown != 0.0:
 		b.param_mark_dirty_resource()  # T576：只有资源写入，技能表不换代（SKILLS_HOLD 关时同 param_mark_dirty）
-	var after := snapshot(b)
+	var after := {} if light else snapshot(b)
 	var entry := {"receiver": labels.get(b, "b"), "resource": resource, "requestedDelta": requested,
 		"actualDelta": float(b.get(resource)) - old, "before": before, "after": after}
 	journal.append(entry)
