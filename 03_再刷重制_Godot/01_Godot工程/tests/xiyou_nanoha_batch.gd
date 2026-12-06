@@ -63,6 +63,15 @@ func _play(setup: Dictionary, per_hit: Dictionary) -> Array:
 		e.recover_all()
 	logic.troop_events()
 	var n := s.actor(XNanoha.ACTOR)
+	if setup.has("user_params"):
+		var up: Dictionary = setup.user_params
+		for k in up:
+			n.add_param(int(k), float(up[k]))
+		n.param_mark_dirty()
+		n.param_refresh()
+		n.recover_all()
+	for sid in setup.get("user_states", []):
+		n.add_state(int(sid))
 	var hp_spec: Array = setup.get("hp", [])
 	for i in logic.enemies.size():
 		var e: XEnemy = logic.enemies[i]
@@ -123,7 +132,7 @@ func _snap(logic: XBattleLogic, s: XState, n: XActor, logs: Array, sid: int) -> 
 		var i := logic.enemies.find(l.target)
 		if int(l.get("skill", {}).get("id", 0)) == sid:
 			hits.append({"t": i, "hp": float(l.get("hp", 0.0)), "extra": (l.get("extra", []) as Array).duplicate(),
-				"record_hp": float(l.get("record_hp", 0.0)), "missed": bool(l.get("missed", false))})
+				"record_hp": float(l.get("record_hp", 0.0)), "combo_hp": float(l.get("combo_hp", 0.0)), "missed": bool(l.get("missed", false))})
 		for entry in l.get("effectJournal", []):
 			if entry.get("resource") == "hp":
 				var key := str(entry.get("receiver"))
@@ -222,7 +231,16 @@ func _run() -> void:
 	_case("multi.steps", {"troop": 2, "hits": 90, "steps": 4, "hp": [[130, 3], [250, 9], "big"], "expect": "kill"})
 	_case("big8.511", {"troop": 357, "hits": 511, "expect": "alive"})
 	_case("team.share", {"troop": 2, "party": [1, XNanoha.ACTOR], "who": [XNanoha.ACTOR, 1], "hits": 80, "steps": 4, "hp": [[40, 1], [79, 2], [81, 0]], "expect": "kill"})
+	_case("high_stat.511", {"troop": 2, "hits": 511, "user_params": {1: 99999999.0, 4: 99999999.0, 7: 99999999.0}, "hp": [1e20, 1e20, 1e20], "expect": "alive"})
+	_case("reinc.511", {"troop": 2, "hits": 511, "user_states": [1460], "hp": ["big", "big", "big"], "expect": "alive"})
+	_case("reinc.95", {"troop": 2, "hits": 95, "user_states": [1460], "hp": ["big", "big", "big"], "expect": "alive"})
+	_case("reinc.600", {"troop": 2, "hits": 600, "user_states": [1461], "hp": ["big", "big", "big"], "expect": "alive"})
+	_case("reinc.50", {"troop": 2, "hits": 50, "user_states": [1460], "hp": ["big", "big", "big"], "expect": "alive"})
+	_case("erudition.511", {"troop": 2, "hits": 511, "user_states": [1450], "hp": ["big", "big", "big"], "expect": "alive"})
 	_merged_once()
+	_high_stat_record_hp_rounding()
+	_reinc_popup_total_96()
+	_acs_tail_light()
 	_switches_independent()
 	_tianqi_untouched()
 	print("T730_BATCH_MS ", Time.get_ticks_msec() - t0)
@@ -266,6 +284,103 @@ func _merged_once() -> void:
 		else:
 			# 每敌 1 次首段 ＋ 510 次逐段补段，全部有快照
 			check("merged_once.off", light_hp == 0 and full_hp == ne * 511, [light_hp, full_hp, ne * 511])
+	_flags(true, true, true)
+
+
+## P2-1（R1）：高属性 511 段 record_hp 按逐段顺序累加，浮点舍入与逐段逐位一致（验证单次乘段数确有舍入差，但合批逐位相等）
+func _high_stat_record_hp_rounding() -> void:
+	var setup := {"troop": 2, "hits": 511, "user_params": {1: 99999999.0, 4: 99999999.0, 7: 99999999.0}, "hp": [1e20, 1e20, 1e20]}
+	_flags(false, false, false)
+	var off := _play(setup, {})
+	_flags(true, true, false)
+	var batch := _play(setup, {})
+	_flags(true, true, true)
+	var all := _play(setup, {})
+	var any_mul_diff := false
+	var all_exact := true
+	var detail := []
+	for i in off[0].hits.size():
+		var h_off: Dictionary = off[0].hits[i]
+		var h_batch: Dictionary = batch[0].hits[i]
+		var h_all: Dictionary = all[0].hits[i]
+		var per := floorf(float(h_off.hp))
+		var mul_total := per * 510.0 + per
+		if mul_total != float(h_off.record_hp):
+			any_mul_diff = true
+		if float(h_batch.record_hp) != float(h_off.record_hp) or float(h_all.record_hp) != float(h_off.record_hp):
+			all_exact = false
+		detail.append({"t": h_off.t, "per": per, "off": h_off.record_hp, "batch": h_batch.record_hp, "all": h_all.record_hp, "mul": mul_total})
+	check("high_stat.511.rounding_triggered", any_mul_diff, detail)
+	check("high_stat.511.record_hp_bitwise", all_exact, detail)
+	_flags(true, true, true)
+
+
+## P2-2（R1）：带轮回难度附伤（1460/1461）时，后置 HP 数字计入每目标 96 个总显示额度（首段 1＋extra 95），附伤扣血与统计不受影响
+func _reinc_popup_total_96() -> void:
+	var setup511 := {"troop": 2, "hits": 511, "user_states": [1460], "hp": ["big", "big", "big"]}
+	var setup_plain := {"troop": 2, "hits": 511, "hp": ["big", "big", "big"]}
+	_flags(false, false, false)
+	var off511 := _play(setup511, {})
+	_flags(true, true, true)
+	var all511 := _play(setup511, {})
+	var plain511 := _play(setup_plain, {})
+	var h_off: Dictionary = off511[0].hits[0]
+	var h_all: Dictionary = all511[0].hits[0]
+	var h_plain: Dictionary = plain511[0].hits[0]
+	check("reinc.511.off_has_2_true_dmg", (h_off.extra as Array).size() == 512, (h_off.extra as Array).size())
+	check("reinc.511.all_total_96", 1 + (h_all.extra as Array).size() == XNanoha.ACS_VISIBLE, 1 + (h_all.extra as Array).size())
+	check("reinc.511.true_dmg_still_applied", float(all511[0].enemies[0].hp) < float(plain511[0].enemies[0].hp) and float(h_all.record_hp) == float(h_off.record_hp) and float(h_all.record_hp) > float(h_plain.record_hp),
+		[all511[0].enemies[0].hp, plain511[0].enemies[0].hp, h_all.record_hp, h_off.record_hp, h_plain.record_hp])
+	# 95 段（首段 1＋补段 94）＋ 轮回 2 笔真伤：只留第 1 笔真伤显示，第 2 笔真伤照扣不显，总计正好 96 个
+	var setup95 := {"troop": 2, "hits": 95, "user_states": [1460], "hp": ["big", "big", "big"]}
+	_flags(false, false, false)
+	var off95 := _play(setup95, {})
+	_flags(true, true, true)
+	var all95 := _play(setup95, {})
+	var ex_off95: Array = off95[0].hits[0].extra
+	var ex_all95: Array = all95[0].hits[0].extra
+	check("reinc.95.boundary_96", ex_off95.size() == 96 and ex_all95.size() == 95 and ex_all95[94] == ex_off95[94] and float(all95[0].hits[0].record_hp) == float(off95[0].hits[0].record_hp),
+		[ex_off95.size(), ex_all95.size(), ex_all95[94], ex_off95[94]])
+	_flags(true, true, true)
+
+
+## P3-1（R1）：超 512 段原版 ACS 快速结算尾段 gain 也在 ctx.light 保护下不拍快照，且尾段之后正确恢复（后续 establish 真伤照常拍快照）
+func _acs_tail_light() -> void:
+	for with_reinc in [false, true]:
+		_flags(true, true, true)
+		var s := _state([XNanoha.ACTOR])
+		var logic := XBattleLogic.new()
+		logic.setup(2, s, XBattleRandom.create("0000000000000730"))
+		for e in logic.enemies:
+			var p: Array = (e.data().params as Array).map(func(v): return float(v))
+			p[0] += BIG_HP
+			e.zq_ref = {"p": p, "k": 1.0}
+			e.param_mark_dirty()
+			e.param_refresh()
+			e.recover_all()
+		logic.troop_events()
+		var n := s.actor(XNanoha.ACTOR)
+		if with_reinc:
+			n.add_state(1460)
+		var skill := XDB.rec("Skills", 5705)
+		_set_mp(n, skill, 600)
+		var logs := logic.act(n, skill, logic.enemies[0])
+		var light_hp := 0
+		var full_hp := 0
+		for l in logs:
+			if not (l is Dictionary and l.has("target") and int(l.get("skill", {}).get("id", 0)) == 5705):
+				continue
+			for entry in l.get("effectJournal", []):
+				if entry.get("resource") == "hp":
+					if (entry.get("before") as Dictionary).is_empty() and (entry.get("after") as Dictionary).is_empty():
+						light_hp += 1
+					else:
+						full_hp += 1
+		var ne := logic.enemies.size()
+		# 每敌：首段 1（有快照）＋合批补段 1（无快照）＋ACS 尾段 1（无快照）＋（若有 1460 则 establish 2 笔真伤有快照）
+		var want_full := ne * (3 if with_reinc else 1)
+		var tag := "acs_tail_light.reinc" if with_reinc else "acs_tail_light.plain"
+		check(tag, light_hp == ne * 2 and full_hp == want_full, [light_hp, full_hp, ne * 2, want_full])
 	_flags(true, true, true)
 
 

@@ -150,13 +150,14 @@ static func post_damage(logic, u, t: XBattler, skill: Dictionary, value: float, 
 	var extra := hits - 1
 	var fast := hits > ACS_EXACT and t is XEnemy and value > 0.0 and value == floorf(value)
 	var shown := mini(extra, ACS_VISIBLE - 1) if fast else extra
-	var popups: Array = r.get("extra", [])
+	var popups: Array = r.get("extra", []).duplicate()
 	var ctx: XResourceContext = logic._action_resources
 	var xiyou_only: bool = logic.state != null and not XTianqi.active(logic.state)
 	var was_light := ctx.light
 	if xiyou_only:
 		ctx.light = LIGHT_EXTRA  # T730 A1：补段不拍快照（只做西游档）
-	var cap := popups.size() + (ACS_VISIBLE - 1 if xiyou_only and POPUP_CAP else shown)  # T730 B1（D319）：每个目标连首段最多 96 个数字（首段 1＋补段 95，对齐原版超 512 段 ACS_VISIBLE；只做西游档）
+	var extra_cap := popup_extra_cap(logic.state)
+	var cap := extra_cap if extra_cap >= 0 else popups.size() + shown  # T730 B1（D319）：西游档每目标连首段最多 96 个数字（首段 1＋extra 95，与后置附伤共用上限）
 	var left := shown
 	while left > 0:
 		var plan := _batch_plan(logic, ctx, t, value, left)
@@ -167,7 +168,11 @@ static func post_damage(logic, u, t: XBattler, skill: Dictionary, value: float, 
 			ctx.result(t).hpDamage = value  # 结果槽照逐段时最后一下写的值（gain 写的是 -shown = +value）
 			for i in mini(k, maxi(0, cap - popups.size())):
 				popups.append(value)
-			r.record_hp = float(r.get("record_hp", 0.0)) + floorf(value) * k
+			var rec := float(r.get("record_hp", 0.0))
+			var per := floorf(value)
+			for _i in k:
+				rec += per  # 按逐段顺序累加，保证高值浮点舍入与逐段逐位一致
+			r.record_hp = rec
 			left -= k
 			continue
 		var amount := t.absorb_shield(value)  # ShieldSystem gainHp 包装：护盾先吸收、击穿后减半
@@ -176,11 +181,11 @@ static func post_damage(logic, u, t: XBattler, skill: Dictionary, value: float, 
 			popups.append(amount)
 		r.record_hp = float(r.get("record_hp", 0.0)) + floorf(maxf(0.0, amount))
 		left -= 1
-	ctx.light = was_light
 	if fast and extra > shown:
 		var tail := extra - shown
 		ctx.gain(t, "hp", -value * tail)
 		r.record_hp = float(r.get("record_hp", 0.0)) + floorf(value) * tail
+	ctx.light = was_light
 	r.extra = popups
 
 
@@ -198,6 +203,24 @@ static func post_damage(logic, u, t: XBattler, skill: Dictionary, value: float, 
 static var BATCH_EXTRA := true
 static var LIGHT_EXTRA := true
 static var POPUP_CAP := true
+
+
+## T730 B1（D319）：西游档单次命中每目标的 r.extra 显示上限（首段 1＋extra 95＝96 个 HP 数字）；
+## 非西游档或 POPUP_CAP 关闭时返回 -1（不限）。奈叶补段与后置附加伤害（轮回困难 user_param_damage、智识 1450 等）共用同一上限。
+static func popup_extra_cap(state: XState = null) -> int:
+	var s: XState = state if state != null else XState.current
+	if POPUP_CAP and s != null and not XTianqi.active(s):
+		return ACS_VISIBLE - 1
+	return -1
+
+
+static func append_extra_popup(r: Dictionary, amount: float, state: XState = null) -> void:
+	var popups: Array = r.get("extra", []).duplicate()
+	var cap := popup_extra_cap(state)
+	if cap >= 0 and popups.size() >= cap:
+		return
+	popups.append(amount)
+	r.extra = popups
 
 
 ## 这一步可以合成一次的 [段数 k, 合计扣血值]（k==0 表示这一下照旧逐段）
