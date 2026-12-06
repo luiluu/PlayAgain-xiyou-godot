@@ -531,8 +531,8 @@
     },
     "135": {
       "name": "xx套装",
-      "display_name": "重伤与鱼咒",
-      "category": "combat",
+      "display_name": "黄金，黄金！",
+      "category": "drop_money",
       "open": true,
       "ledger_bucket": "equip",
       "members": [
@@ -545,10 +545,8 @@
         }
       ],
       "effects": {
-        "states": [
-          699,
-          700
-        ]
+        "money_plus": 5,
+        "drop_plus": 5
       }
     },
     "156": {

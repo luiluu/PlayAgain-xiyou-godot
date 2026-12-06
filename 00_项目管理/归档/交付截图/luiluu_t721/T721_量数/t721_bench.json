@@ -1,0 +1,1255 @@
+{
+  "belt_single_all_ok": true,
+  "ctrl_params_all_equal": true,
+  "elapsed_sec": 1109.1,
+  "floor": 32,
+  "kill_mp_pct": 10,
+  "lines": [
+    "war",
+    "famine",
+    "death"
+  ],
+  "overall": {
+    "belt_135": {
+      "excluded": [],
+      "kill_mp_actual_median": 0.0,
+      "kill_mp_actual_sum": 0.0,
+      "kill_mp_raw_median": 0.0,
+      "kill_mp_raw_sum": 0.0,
+      "kill_mp_triggers_sum": 0,
+      "n_excluded": 0,
+      "n_total": 6,
+      "n_valid": 6,
+      "turns_median": 10.0,
+      "turns_per_seed": [
+        50,
+        50,
+        14,
+        5,
+        6,
+        5
+      ],
+      "wins": 2
+    },
+    "yinmo_24": {
+      "excluded": [],
+      "kill_mp_actual_median": 0.0,
+      "kill_mp_actual_sum": 10966.0,
+      "kill_mp_raw_median": 0.0,
+      "kill_mp_raw_sum": 10966.0,
+      "kill_mp_triggers_sum": 2,
+      "n_excluded": 0,
+      "n_total": 6,
+      "n_valid": 6,
+      "turns_median": 10.5,
+      "turns_per_seed": [
+        35,
+        50,
+        14,
+        5,
+        7,
+        5
+      ],
+      "wins": 2
+    },
+    "yinmo_ctrl": {
+      "excluded": [],
+      "kill_mp_actual_median": 0.0,
+      "kill_mp_actual_sum": 0.0,
+      "kill_mp_raw_median": 0.0,
+      "kill_mp_raw_sum": 0.0,
+      "kill_mp_triggers_sum": 0,
+      "n_excluded": 0,
+      "n_total": 6,
+      "n_valid": 6,
+      "turns_median": 10.5,
+      "turns_per_seed": [
+        35,
+        50,
+        14,
+        5,
+        7,
+        5
+      ],
+      "wins": 2
+    }
+  },
+  "per_template": {
+    "A": {
+      "diff": "jianxian",
+      "floor": 32,
+      "level": 75,
+      "seeds": [
+        {
+          "bare_vs_belt_single": {
+            "bare_param_state": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "bare_params": [
+              42015,
+              38000,
+              1535,
+              1404,
+              1566,
+              1404,
+              1520,
+              1520
+            ],
+            "belt_no_debuff": true,
+            "belt_param_state": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "belt_param_state_1000": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "belt_params": [
+              63738,
+              40228,
+              1625,
+              1861,
+              1657,
+              1861,
+              1609,
+              1520
+            ],
+            "d316_ok": true,
+            "drop_gain": 5.0,
+            "drop_src_gain": 1,
+            "money_gain": 5.0
+          },
+          "fights": {
+            "belt_135": {
+              "aborted": false,
+              "arm": "belt_135",
+              "deaths": 2,
+              "kill_mp_actual": 0.0,
+              "kill_mp_raw": 0.0,
+              "kill_mp_triggers": 0,
+              "lead_no_debuff": true,
+              "lead_param_state": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "lead_params": [
+                380485,
+                66091,
+                8949,
+                8082,
+                4720,
+                8971,
+                4138,
+                3229
+              ],
+              "line": "war",
+              "lost": false,
+              "seed": 1,
+              "timeout": true,
+              "tpl": "A",
+              "turns": 50,
+              "won": false
+            },
+            "yinmo_24": {
+              "aborted": false,
+              "arm": "yinmo_24",
+              "deaths": 4,
+              "kill_mp_actual": 0.0,
+              "kill_mp_raw": 0.0,
+              "kill_mp_triggers": 0,
+              "lead_no_debuff": true,
+              "lead_param_state": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "lead_params": [
+                358687,
+                64033,
+                8857,
+                7752,
+                4759,
+                8605,
+                4056,
+                3229
+              ],
+              "line": "war",
+              "lost": true,
+              "seed": 1,
+              "timeout": false,
+              "tpl": "A",
+              "turns": 35,
+              "won": false
+            },
+            "yinmo_ctrl": {
+              "aborted": false,
+              "arm": "yinmo_ctrl",
+              "deaths": 4,
+              "kill_mp_actual": 0.0,
+              "kill_mp_raw": 0.0,
+              "kill_mp_triggers": 0,
+              "lead_no_debuff": true,
+              "lead_param_state": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "lead_params": [
+                358687,
+                64033,
+                8857,
+                7752,
+                4759,
+                8605,
+                4056,
+                3229
+              ],
+              "line": "war",
+              "lost": true,
+              "seed": 1,
+              "timeout": false,
+              "tpl": "A",
+              "turns": 35,
+              "won": false
+            }
+          },
+          "lead_actor": 93,
+          "lead_name": "头柱",
+          "line": "war",
+          "seed": 1
+        },
+        {
+          "bare_vs_belt_single": {
+            "bare_param_state": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "bare_params": [
+              42015,
+              38000,
+              1520,
+              1404,
+              1520,
+              1404,
+              1520,
+              1520
+            ],
+            "belt_no_debuff": true,
+            "belt_param_state": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "belt_param_state_1000": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "belt_params": [
+              63738,
+              40228,
+              1609,
+              1861,
+              1609,
+              1861,
+              1609,
+              1520
+            ],
+            "d316_ok": true,
+            "drop_gain": 5.0,
+            "drop_src_gain": 1,
+            "money_gain": 5.0
+          },
+          "fights": {
+            "belt_135": {
+              "aborted": false,
+              "arm": "belt_135",
+              "deaths": 0,
+              "kill_mp_actual": 0.0,
+              "kill_mp_raw": 0.0,
+              "kill_mp_triggers": 0,
+              "lead_no_debuff": true,
+              "lead_param_state": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "lead_params": [
+                407421,
+                62518,
+                8688,
+                8486,
+                4417,
+                8486,
+                4451,
+                3170
+              ],
+              "line": "famine",
+              "lost": false,
+              "seed": 2,
+              "timeout": true,
+              "tpl": "A",
+              "turns": 50,
+              "won": false
+            },
+            "yinmo_24": {
+              "aborted": false,
+              "arm": "yinmo_24",
+              "deaths": 0,
+              "kill_mp_actual": 0.0,
+              "kill_mp_raw": 0.0,
+              "kill_mp_triggers": 0,
+              "lead_no_debuff": true,
+              "lead_param_state": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "lead_params": [
+                384081,
+                60571,
+                8599,
+                8140,
+                4453,
+                8140,
+                4362,
+                3170
+              ],
+              "line": "famine",
+              "lost": false,
+              "seed": 2,
+              "timeout": true,
+              "tpl": "A",
+              "turns": 50,
+              "won": false
+            },
+            "yinmo_ctrl": {
+              "aborted": false,
+              "arm": "yinmo_ctrl",
+              "deaths": 0,
+              "kill_mp_actual": 0.0,
+              "kill_mp_raw": 0.0,
+              "kill_mp_triggers": 0,
+              "lead_no_debuff": true,
+              "lead_param_state": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "lead_params": [
+                384081,
+                60571,
+                8599,
+                8140,
+                4453,
+                8140,
+                4362,
+                3170
+              ],
+              "line": "famine",
+              "lost": false,
+              "seed": 2,
+              "timeout": true,
+              "tpl": "A",
+              "turns": 50,
+              "won": false
+            }
+          },
+          "lead_actor": 93,
+          "lead_name": "头柱",
+          "line": "famine",
+          "seed": 2
+        },
+        {
+          "bare_vs_belt_single": {
+            "bare_param_state": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "bare_params": [
+              42015,
+              38000,
+              1520,
+              1404,
+              1520,
+              1404,
+              1520,
+              1520
+            ],
+            "belt_no_debuff": true,
+            "belt_param_state": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "belt_param_state_1000": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "belt_params": [
+              63738,
+              40228,
+              1609,
+              1861,
+              1609,
+              1861,
+              1609,
+              1520
+            ],
+            "d316_ok": true,
+            "drop_gain": 5.0,
+            "drop_src_gain": 1,
+            "money_gain": 5.0
+          },
+          "fights": {
+            "belt_135": {
+              "aborted": false,
+              "arm": "belt_135",
+              "deaths": 4,
+              "kill_mp_actual": 0.0,
+              "kill_mp_raw": 0.0,
+              "kill_mp_triggers": 0,
+              "lead_no_debuff": true,
+              "lead_param_state": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "lead_params": [
+                353548,
+                72045,
+                9209,
+                8082,
+                4417,
+                9375,
+                3904,
+                3610
+              ],
+              "line": "death",
+              "lost": true,
+              "seed": 3,
+              "timeout": false,
+              "tpl": "A",
+              "turns": 14,
+              "won": false
+            },
+            "yinmo_24": {
+              "aborted": false,
+              "arm": "yinmo_24",
+              "deaths": 4,
+              "kill_mp_actual": 0.0,
+              "kill_mp_raw": 0.0,
+              "kill_mp_triggers": 0,
+              "lead_no_debuff": true,
+              "lead_param_state": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "lead_params": [
+                333293,
+                69801,
+                9115,
+                7752,
+                4453,
+                8993,
+                3826,
+                3610
+              ],
+              "line": "death",
+              "lost": true,
+              "seed": 3,
+              "timeout": false,
+              "tpl": "A",
+              "turns": 14,
+              "won": false
+            },
+            "yinmo_ctrl": {
+              "aborted": false,
+              "arm": "yinmo_ctrl",
+              "deaths": 4,
+              "kill_mp_actual": 0.0,
+              "kill_mp_raw": 0.0,
+              "kill_mp_triggers": 0,
+              "lead_no_debuff": true,
+              "lead_param_state": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "lead_params": [
+                333293,
+                69801,
+                9115,
+                7752,
+                4453,
+                8993,
+                3826,
+                3610
+              ],
+              "line": "death",
+              "lost": true,
+              "seed": 3,
+              "timeout": false,
+              "tpl": "A",
+              "turns": 14,
+              "won": false
+            }
+          },
+          "lead_actor": 93,
+          "lead_name": "头柱",
+          "line": "death",
+          "seed": 3
+        }
+      ],
+      "summary": {
+        "belt_135": {
+          "excluded": [],
+          "kill_mp_actual_median": 0.0,
+          "kill_mp_actual_sum": 0.0,
+          "kill_mp_raw_median": 0.0,
+          "kill_mp_raw_sum": 0.0,
+          "kill_mp_triggers_sum": 0,
+          "n_excluded": 0,
+          "n_total": 3,
+          "n_valid": 3,
+          "turns_median": 50.0,
+          "turns_per_seed": [
+            50,
+            50,
+            14
+          ],
+          "wins": 0
+        },
+        "yinmo_24": {
+          "excluded": [],
+          "kill_mp_actual_median": 0.0,
+          "kill_mp_actual_sum": 0.0,
+          "kill_mp_raw_median": 0.0,
+          "kill_mp_raw_sum": 0.0,
+          "kill_mp_triggers_sum": 0,
+          "n_excluded": 0,
+          "n_total": 3,
+          "n_valid": 3,
+          "turns_median": 35.0,
+          "turns_per_seed": [
+            35,
+            50,
+            14
+          ],
+          "wins": 0
+        },
+        "yinmo_ctrl": {
+          "excluded": [],
+          "kill_mp_actual_median": 0.0,
+          "kill_mp_actual_sum": 0.0,
+          "kill_mp_raw_median": 0.0,
+          "kill_mp_raw_sum": 0.0,
+          "kill_mp_triggers_sum": 0,
+          "n_excluded": 0,
+          "n_total": 3,
+          "n_valid": 3,
+          "turns_median": 35.0,
+          "turns_per_seed": [
+            35,
+            50,
+            14
+          ],
+          "wins": 0
+        }
+      }
+    },
+    "C": {
+      "diff": "lianyu",
+      "floor": 32,
+      "level": 75,
+      "seeds": [
+        {
+          "bare_vs_belt_single": {
+            "bare_param_state": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "bare_params": [
+              58687,
+              39900,
+              1596,
+              1344,
+              1520,
+              1310,
+              1756,
+              1596
+            ],
+            "belt_no_debuff": true,
+            "belt_param_state": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "belt_param_state_1000": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "belt_params": [
+              85238,
+              42239,
+              1689,
+              1783,
+              1609,
+              1737,
+              1849,
+              1596
+            ],
+            "d316_ok": true,
+            "drop_gain": 5.0,
+            "drop_src_gain": 1,
+            "money_gain": 5.0
+          },
+          "fights": {
+            "belt_135": {
+              "aborted": false,
+              "arm": "belt_135",
+              "deaths": 0,
+              "kill_mp_actual": 0.0,
+              "kill_mp_raw": 0.0,
+              "kill_mp_triggers": 0,
+              "lead_no_debuff": true,
+              "lead_param_state": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "lead_params": [
+                297431,
+                45619,
+                6259,
+                5306,
+                1689,
+                5584,
+                2982,
+                2874
+              ],
+              "line": "war",
+              "lost": false,
+              "seed": 1,
+              "timeout": false,
+              "tpl": "C",
+              "turns": 5,
+              "won": true
+            },
+            "yinmo_24": {
+              "aborted": false,
+              "arm": "yinmo_24",
+              "deaths": 0,
+              "kill_mp_actual": 6846.0,
+              "kill_mp_raw": 6846.0,
+              "kill_mp_triggers": 1,
+              "lead_no_debuff": true,
+              "lead_param_state": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "lead_params": [
+                273855,
+                43516,
+                6166,
+                4991,
+                1727,
+                5252,
+                2876,
+                2874
+              ],
+              "line": "war",
+              "lost": false,
+              "seed": 1,
+              "timeout": false,
+              "tpl": "C",
+              "turns": 5,
+              "won": true
+            },
+            "yinmo_ctrl": {
+              "aborted": false,
+              "arm": "yinmo_ctrl",
+              "deaths": 0,
+              "kill_mp_actual": 0.0,
+              "kill_mp_raw": 0.0,
+              "kill_mp_triggers": 0,
+              "lead_no_debuff": true,
+              "lead_param_state": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "lead_params": [
+                273855,
+                43516,
+                6166,
+                4991,
+                1727,
+                5252,
+                2876,
+                2874
+              ],
+              "line": "war",
+              "lost": false,
+              "seed": 1,
+              "timeout": false,
+              "tpl": "C",
+              "turns": 5,
+              "won": true
+            }
+          },
+          "lead_actor": 95,
+          "lead_name": "三爷",
+          "line": "war",
+          "seed": 1
+        },
+        {
+          "bare_vs_belt_single": {
+            "bare_param_state": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "bare_params": [
+              58687,
+              39900,
+              1596,
+              1344,
+              1520,
+              1310,
+              1756,
+              1596
+            ],
+            "belt_no_debuff": true,
+            "belt_param_state": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "belt_param_state_1000": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "belt_params": [
+              85238,
+              42239,
+              1689,
+              1783,
+              1609,
+              1737,
+              1849,
+              1596
+            ],
+            "d316_ok": true,
+            "drop_gain": 5.0,
+            "drop_src_gain": 1,
+            "money_gain": 5.0
+          },
+          "fights": {
+            "belt_135": {
+              "aborted": false,
+              "arm": "belt_135",
+              "deaths": 0,
+              "kill_mp_actual": 0.0,
+              "kill_mp_raw": 0.0,
+              "kill_mp_triggers": 0,
+              "lead_no_debuff": true,
+              "lead_param_state": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "lead_params": [
+                297431,
+                45619,
+                6259,
+                5306,
+                1609,
+                5170,
+                2813,
+                2661
+              ],
+              "line": "famine",
+              "lost": false,
+              "seed": 2,
+              "timeout": false,
+              "tpl": "C",
+              "turns": 6,
+              "won": true
+            },
+            "yinmo_24": {
+              "aborted": false,
+              "arm": "yinmo_24",
+              "deaths": 0,
+              "kill_mp_actual": 4120.0,
+              "kill_mp_raw": 4120.0,
+              "kill_mp_triggers": 1,
+              "lead_no_debuff": true,
+              "lead_param_state": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "lead_params": [
+                273855,
+                43516,
+                6166,
+                4991,
+                1645,
+                4863,
+                2712,
+                2661
+              ],
+              "line": "famine",
+              "lost": false,
+              "seed": 2,
+              "timeout": false,
+              "tpl": "C",
+              "turns": 7,
+              "won": true
+            },
+            "yinmo_ctrl": {
+              "aborted": false,
+              "arm": "yinmo_ctrl",
+              "deaths": 0,
+              "kill_mp_actual": 0.0,
+              "kill_mp_raw": 0.0,
+              "kill_mp_triggers": 0,
+              "lead_no_debuff": true,
+              "lead_param_state": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "lead_params": [
+                273855,
+                43516,
+                6166,
+                4991,
+                1645,
+                4863,
+                2712,
+                2661
+              ],
+              "line": "famine",
+              "lost": false,
+              "seed": 2,
+              "timeout": false,
+              "tpl": "C",
+              "turns": 7,
+              "won": true
+            }
+          },
+          "lead_actor": 95,
+          "lead_name": "三爷",
+          "line": "famine",
+          "seed": 2
+        },
+        {
+          "bare_vs_belt_single": {
+            "bare_param_state": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "bare_params": [
+              58687,
+              39900,
+              1596,
+              1344,
+              1520,
+              1310,
+              1756,
+              1596
+            ],
+            "belt_no_debuff": true,
+            "belt_param_state": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "belt_param_state_1000": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "belt_params": [
+              85238,
+              42239,
+              1689,
+              1783,
+              1609,
+              1737,
+              1849,
+              1596
+            ],
+            "d316_ok": true,
+            "drop_gain": 5.0,
+            "drop_src_gain": 1,
+            "money_gain": 5.0
+          },
+          "fights": {
+            "belt_135": {
+              "aborted": false,
+              "arm": "belt_135",
+              "deaths": 4,
+              "kill_mp_actual": 0.0,
+              "kill_mp_raw": 0.0,
+              "kill_mp_triggers": 0,
+              "lead_no_debuff": true,
+              "lead_param_state": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "lead_params": [
+                297431,
+                42239,
+                6557,
+                5306,
+                1689,
+                6101,
+                2982,
+                2927
+              ],
+              "line": "death",
+              "lost": true,
+              "seed": 3,
+              "timeout": false,
+              "tpl": "C",
+              "turns": 5,
+              "won": false
+            },
+            "yinmo_24": {
+              "aborted": false,
+              "arm": "yinmo_24",
+              "deaths": 4,
+              "kill_mp_actual": 0.0,
+              "kill_mp_raw": 0.0,
+              "kill_mp_triggers": 0,
+              "lead_no_debuff": true,
+              "lead_param_state": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "lead_params": [
+                273855,
+                40293,
+                6459,
+                4991,
+                1727,
+                5738,
+                2876,
+                2927
+              ],
+              "line": "death",
+              "lost": true,
+              "seed": 3,
+              "timeout": false,
+              "tpl": "C",
+              "turns": 5,
+              "won": false
+            },
+            "yinmo_ctrl": {
+              "aborted": false,
+              "arm": "yinmo_ctrl",
+              "deaths": 4,
+              "kill_mp_actual": 0.0,
+              "kill_mp_raw": 0.0,
+              "kill_mp_triggers": 0,
+              "lead_no_debuff": true,
+              "lead_param_state": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "lead_params": [
+                273855,
+                40293,
+                6459,
+                4991,
+                1727,
+                5738,
+                2876,
+                2927
+              ],
+              "line": "death",
+              "lost": true,
+              "seed": 3,
+              "timeout": false,
+              "tpl": "C",
+              "turns": 5,
+              "won": false
+            }
+          },
+          "lead_actor": 95,
+          "lead_name": "三爷",
+          "line": "death",
+          "seed": 3
+        }
+      ],
+      "summary": {
+        "belt_135": {
+          "excluded": [],
+          "kill_mp_actual_median": 0.0,
+          "kill_mp_actual_sum": 0.0,
+          "kill_mp_raw_median": 0.0,
+          "kill_mp_raw_sum": 0.0,
+          "kill_mp_triggers_sum": 0,
+          "n_excluded": 0,
+          "n_total": 3,
+          "n_valid": 3,
+          "turns_median": 5.0,
+          "turns_per_seed": [
+            5,
+            6,
+            5
+          ],
+          "wins": 2
+        },
+        "yinmo_24": {
+          "excluded": [],
+          "kill_mp_actual_median": 4120.0,
+          "kill_mp_actual_sum": 10966.0,
+          "kill_mp_raw_median": 4120.0,
+          "kill_mp_raw_sum": 10966.0,
+          "kill_mp_triggers_sum": 2,
+          "n_excluded": 0,
+          "n_total": 3,
+          "n_valid": 3,
+          "turns_median": 5.0,
+          "turns_per_seed": [
+            5,
+            7,
+            5
+          ],
+          "wins": 2
+        },
+        "yinmo_ctrl": {
+          "excluded": [],
+          "kill_mp_actual_median": 0.0,
+          "kill_mp_actual_sum": 0.0,
+          "kill_mp_raw_median": 0.0,
+          "kill_mp_raw_sum": 0.0,
+          "kill_mp_triggers_sum": 0,
+          "n_excluded": 0,
+          "n_total": 3,
+          "n_valid": 3,
+          "turns_median": 5.0,
+          "turns_per_seed": [
+            5,
+            7,
+            5
+          ],
+          "wins": 2
+        }
+      }
+    }
+  },
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "source": "D310+D316+R2",
+  "task": "T721",
+  "templates": [
+    "A",
+    "C"
+  ],
+  "troop": 468
+}
