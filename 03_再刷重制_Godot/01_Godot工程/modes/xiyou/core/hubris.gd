@@ -18,6 +18,17 @@ const FAME := "_codexHubrisFame"
 const REWARD_RATE := 0.10
 
 static var KILL_FIX := true
+## T678 R2：预估伤害（AI 估伤、技能卡预估等 run_item execute=false）会把出手者克隆成影子再求公式，影子的装备是深拷贝，
+## active_bonus 拿 is_same 比对不上就把真身的扬名整条删掉——扬名一被任何一次预估碰到就没了（同格对照里扬名下 0 下命中的根因）。
+## 天启篇默认影子只读不删；false 回到旧行为。西游档不动（同一问题在西游档也有，另报待定）。
+static var SHADOW_KEEP := true
+
+## 不是本场出战的真身（公式影子）；只在天启篇判（西游档照旧）
+static func _shadow(a) -> bool:
+	if not (a is XActor) or not XTianqi.active(XState.current):
+		return false
+	var logic = _logic.get_ref() if _logic != null else null
+	return logic != null and not logic.actors.has(a)
 
 static var _running := false
 static var _ledger: Array = []  # [{item, gain}]
@@ -58,7 +69,7 @@ static func growth(item) -> int:
 	return maxi(0, floori(float(item.get(FAME, 0)))) if item is Dictionary else 0
 
 static func rate_for(item, k: float) -> float:
-	return (1.2 if is_ataraxia(item) else 1.1) + 0.1 * XTianqiGear.hubris_stage(XHeartsteel.stage_of(k))  # 天启篇阶数夹上限
+	return (1.2 if is_ataraxia(item) else 1.1) + XTianqiGear.hubris_step() * XTianqiGear.hubris_stage(XHeartsteel.stage_of(k))  # 天启篇每阶 0.01、阶数取 min(实阶,floor(最高层÷3),10)
 
 static func pending(item) -> int:
 	for r in _ledger:
@@ -74,6 +85,9 @@ static func active_bonus(a) -> float:
 	var b = _buff.get(a.actor_id)
 	if b == null:
 		return 0.0
+	if SHADOW_KEEP and _shadow(a):
+		# 公式预估的影子角色（XFormulaContext.clone_battler 深拷了装备）：只读，不清真身的扬名
+		return float(b.rate) if XHeartsteel.in_battle and not a.is_dead() and float(b.rate) != 0.0 and gear(a) == b.item else 0.0
 	if not XHeartsteel.in_battle or a.is_dead() or not is_same(gear(a), b.item) or float(b.rate) == 0.0:
 		_buff.erase(a.actor_id)
 		return 0.0
@@ -103,11 +117,18 @@ static func param(a, i: int, v: float) -> float:
 static func _physical(item: Dictionary) -> bool:
 	return int(item.get("hitType", 0)) == 1 and int(item.get("damage", {}).get("type", 0)) in [1, 5]
 
+## 物防穿透率（天启篇读表 10%／15%，西游档／回退 18%／27%；记入无视防额度）
+static func pierce_rate(item) -> float:
+	if not (item is Dictionary) or item.is_empty():
+		return 0.0
+	var atx := is_ataraxia(item)
+	return XTianqiGear.hubris_pierce(atx, 0.27 if atx else 0.18)
+
 static func _pierce(item: Dictionary, a) -> float:
 	var g := gear(a)
 	if g.is_empty() or not _physical(item):
 		return 0.0
-	return 0.27 if is_ataraxia(g) else 0.18
+	return pierce_rate(g)
 
 ## evalDamageFormula 包装：公式求值期间目标物防 ×(1−穿透)
 ## 只读窗口（O-348）：帧进出前后都不打折（没穿狂妄或不是物理公式）时读法不变，不作废（XAlienBattle.FRAME_TOUCH_LAZY，T296）

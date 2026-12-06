@@ -1,0 +1,19 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+T678_BENCH|mode=slot|cap_on=1
+VP_TEST_MODE|entry=t678_growth_artifact_bench|real=false|isolated=false
+T678_SLOT_TEAM tpl=C floor=32 line=war field=["三爷", "白色恶魔", "压力怪", "我们的光"] dps=108(白色恶魔) tank=131(压力怪)
+T678_DPS key=none atk=5203/5203 probe=6311/6311(unbuf=+0.0%,buf=+0.0%) w_base=0.0%(turn=0.0%) fame=+0.0% phys=0.0% pierce_est=+0.0% w_gain=+0.0% same_as_none=[] win=2/3 med_t=10.0
+T678_CASE side=dps key=none seed=1 won=false lost=true aborted=false turns=10 dmg=2606374 enemy_dealt=712727 hits=14 b_hits=0 phys_hits=0 bypass=0/0 nobase=0 overkill=1 b_dmg=0 b_base=0 u_dmg=2606374 b_turns=0 fame_gain=0
+T678_CASE side=dps key=none seed=2 won=true lost=false aborted=false turns=11 dmg=3259528 enemy_dealt=1185600 hits=28 b_hits=0 phys_hits=0 bypass=0/0 nobase=0 overkill=2 b_dmg=0 b_base=0 u_dmg=3259528 b_turns=0 fame_gain=0
+T678_CASE side=dps key=none seed=3 won=true lost=false aborted=false turns=7 dmg=2485488 enemy_dealt=1185600 hits=18 b_hits=0 phys_hits=0 bypass=0/0 nobase=0 overkill=2 b_dmg=0 b_base=0 u_dmg=2485488 b_turns=0 fame_gain=0
+T678_DPS key=hubris_10 atk=5203/6244 probe=6950/9834(unbuf=+10.1%,buf=+55.8%) w_base=44.8%(turn=32.1%) fame=+1.7% phys=0.0% pierce_est=+0.0% w_gain=+1.7% same_as_none=[false, true, true] win=2/3 med_t=10.0
+T678_CASE side=dps key=hubris_10 seed=1 won=false lost=true aborted=false turns=10 dmg=2689117 enemy_dealt=795470 hits=14 b_hits=4 phys_hits=0 bypass=0/0 nobase=0 overkill=1 b_dmg=1381652 b_base=1300974 u_dmg=1307465 b_turns=3 fame_gain=1
+T678_CASE side=dps key=hubris_10 seed=2 won=true lost=false aborted=false turns=11 dmg=3259528 enemy_dealt=1185600 hits=28 b_hits=5 phys_hits=0 bypass=0/0 nobase=0 overkill=2 b_dmg=1169756 b_base=1132518 u_dmg=2089772 b_turns=3 fame_gain=2
+T678_CASE side=dps key=hubris_10 seed=3 won=true lost=false aborted=false turns=7 dmg=2485488 enemy_dealt=1185600 hits=18 b_hits=5 phys_hits=0 bypass=0/0 nobase=0 overkill=2 b_dmg=1305022 b_base=1277970 u_dmg=1180466 b_turns=3 fame_gain=2
+T678_DPS key=ataraxia_10 atk=5203/6764 probe=7320/12034(unbuf=+16.0%,buf=+90.7%) w_base=52.8%(turn=35.7%) fame=+2.7% phys=0.0% pierce_est=+0.0% w_gain=+2.7% same_as_none=[false, true, true] win=2/3 med_t=10.0
+T678_CASE side=dps key=ataraxia_10 seed=1 won=false lost=true aborted=false turns=10 dmg=2730026 enemy_dealt=836379 hits=14 b_hits=4 phys_hits=0 bypass=0/0 nobase=0 overkill=1 b_dmg=1422561 b_base=1300975 u_dmg=1307465 b_turns=3 fame_gain=1
+T678_CASE side=dps key=ataraxia_10 seed=2 won=true lost=false aborted=false turns=11 dmg=3259528 enemy_dealt=1185600 hits=28 b_hits=7 phys_hits=0 bypass=0/0 nobase=0 overkill=2 b_dmg=1849258 b_base=1792479 u_dmg=1410270 b_turns=4 fame_gain=2
+T678_CASE side=dps key=ataraxia_10 seed=3 won=true lost=false aborted=false turns=7 dmg=2485488 enemy_dealt=1185600 hits=18 b_hits=5 phys_hits=0 bypass=0/0 nobase=0 overkill=2 b_dmg=1305022 b_base=1264225 u_dmg=1180466 b_turns=3 fame_gain=2
+T678_ZERO_CHECKS={}
+T678_SLOT_DONE seconds=504.06

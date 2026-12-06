@@ -1,0 +1,103 @@
+{
+  "actor": 95,
+  "checks": {
+    "buff_on": true,
+    "buffed_base_eq_real_unbuffed_hit": true,
+    "buffed_base_times_ratio_eq_out": true,
+    "buffed_hit_recorded": true,
+    "buffed_ratio_gt1_matches_preview": true,
+    "buffed_sum_eq_hp_drop": true,
+    "bypass_recorded": true,
+    "bypass_sum_eq_hp_drop": true,
+    "overkill_records_hp_loss_1": true,
+    "unbuffed_base_eq_out": true
+  },
+  "detail": {
+    "buffed": {
+      "hits": [
+        {
+          "base": 26718,
+          "buffed": true,
+          "hp0": 936000,
+          "i": 0,
+          "kind": "hit",
+          "out": 35551,
+          "overkill": false,
+          "phys": true,
+          "ratio": 1.3306,
+          "skill": 3,
+          "value": 35551
+        }
+      ],
+      "hp_drop": 35551.0,
+      "preview_buf": 17822.0,
+      "preview_no": 13394.0
+    },
+    "nanoha_bypass": {
+      "hits": [
+        {
+          "base": 26718,
+          "buffed": true,
+          "hp0": 900449,
+          "i": 0,
+          "kind": "hit",
+          "out": 35551,
+          "overkill": false,
+          "phys": true,
+          "ratio": 1.3306,
+          "skill": 3,
+          "value": 35551
+        },
+        {
+          "base": 53437,
+          "buffed": true,
+          "hp0": 900449,
+          "i": 1,
+          "kind": "bypass",
+          "out": 71102,
+          "overkill": false,
+          "phys": true,
+          "ratio": 1.3306,
+          "skill": 3,
+          "value": 71102
+        }
+      ],
+      "hp_drop": 106653.0
+    },
+    "overkill": [
+      {
+        "base": 1,
+        "buffed": true,
+        "hp0": 1,
+        "i": 0,
+        "kind": "nobase",
+        "out": 1,
+        "overkill": true,
+        "phys": false,
+        "ratio": -1.0,
+        "skill": 0,
+        "value": 100000
+      }
+    ],
+    "unbuffed": [
+      {
+        "base": 26720,
+        "buffed": false,
+        "hp0": 793796,
+        "i": 0,
+        "kind": "hit",
+        "out": 26720,
+        "overkill": false,
+        "phys": true,
+        "ratio": -1.0,
+        "skill": 3,
+        "value": 26720
+      }
+    ]
+  },
+  "floor": 30,
+  "mode": "selftest",
+  "ok": true,
+  "task": "T678",
+  "tpl": "C"
+}

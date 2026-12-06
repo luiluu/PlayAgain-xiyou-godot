@@ -661,7 +661,9 @@ static func is_element_fabao(o: Dictionary) -> bool:
 static func _base_gear_bucket(o: Dictionary) -> String:
 	if o.has("qiyin") or o.has("tq_reward"):
 		return "tianqi"
-	if XHubris.is_gear(o):
+	# T678：五件成长神器（心之钢、利维坦、狂妄、无我、「头顶」）都归成长装备桶。按天启篇（九线账本身只在天启篇记）生效，
+	# 不看 XTianqiGear.ARTIFACT_CAP：关掉成长上限开关回退时，「头顶」照旧留在成长装备桶，不回到装备桶（回退边界）
+	if XTianqiGear.is_growth_artifact(o):
 		return "hubris"
 	if is_element_fabao(o):
 		return "fabao"
@@ -677,7 +679,7 @@ static func bucket_of(o: Dictionary, a = null) -> String:
 		# 只有纯天启篇底子装备（七印 qiyin、净印／遗物 tq_reward）才归 tianqi 桶。
 		if o.has("qiyin") or o.has("tq_reward"):
 			return "tianqi"
-		if XHubris.is_gear(o):
+		if XTianqiGear.is_growth_artifact(o):  # 五件成长神器归成长装备桶，不受 ARTIFACT_CAP 控制（同 _base_gear_bucket）
 			return "hubris"
 		if not (o.get("runewords", []) as Array).is_empty() or str(o.get("runewordName", "")) != "":
 			return "runeword"

@@ -28,6 +28,8 @@ const ORDER := [1, 2, 3, 4, 6, 8, 5, 7, 9, 10, 13, 16, 17]
 ## 神器栏白名单（Armors 编号）：五件成长物（心之钢、杰作利维坦、狂妄、杰作无我、"头顶"）＋三件玩家纪念物（仙道模式两版、神魔战纹、游戏王的嘴炮）。
 ## 纪念物效果到设计神器时重做；成长物的成长上限在档位数值那一步加。
 const ARTIFACTS := [7900, 7901, 7902, 7903, 7940, 4279, 5198, 4536, 4538]
+## T678（3E，D290 21①）：五件成长神器原版白板在天启篇读时归零（存档实例不改写）
+const GROWTH_ARTIFACTS := [7900, 7901, 7902, 7903, 7940]
 
 const MOLEI := 7
 const MOLEI_AWAKEN := 1752
@@ -378,14 +380,67 @@ static func _cap(key: String) -> float:
 	return float(table().get("artifact_cap", {}).get(key, 0))
 
 
-## 心之钢／杰作利维坦的有效阶数
+static func _cap_or(key: String, fallback: float) -> float:
+	var c: Dictionary = table().get("artifact_cap", {})
+	return float(c.get(key, fallback)) if c.has(key) else fallback
+
+
+## 是否五件成长神器（心之钢、杰作利维坦、狂妄、杰作无我、"头顶"）
+static func is_growth_artifact(item) -> bool:
+	if not (item is Dictionary) or item.is_empty() or _kind(item) == "weapon":
+		return false
+	return XHeartsteel.is_gear(item) or XHubris.is_gear(item) or XDemonCrown.is_gear(item)
+
+
+## 当前存档最高到达层（变量 20）对应的楼层阶上限：floor(最高到达层 ÷ 3)（附表五、D290 21⑤）
+static func artifact_floor_stage(s: XState = null) -> int:
+	var st := s if s != null else XState.current
+	if st == null:
+		return 0
+	var div := maxi(1, int(_cap_or("stage_floor_div", 3.0)))
+	var top_f := maxi(0, int(st.variable(20)))
+	return floori(float(top_f) / float(div))
+
+
+## 心之钢／杰作利维坦的有效阶数：min(实际阶, floor(最高到达层 ÷ 3), 表上限 10)
 static func heart_stage(n: int) -> int:
-	return mini(n, int(_cap("heartsteel_stage"))) if cap_on() and _cap("heartsteel_stage") > 0.0 else n
+	if not cap_on():
+		return n
+	var cap := int(_cap("heartsteel_stage"))
+	if cap <= 0:
+		return n
+	return mini(maxi(0, n), mini(cap, artifact_floor_stage()))
 
 
-## 狂妄／杰作无我的有效阶数
+## 狂妄／杰作无我的有效阶数：min(实际阶, floor(最高到达层 ÷ 3), 表上限 10)
 static func hubris_stage(n: int) -> int:
-	return mini(n, int(_cap("hubris_stage"))) if cap_on() and _cap("hubris_stage") > 0.0 else n
+	if not cap_on():
+		return n
+	var cap := int(_cap("hubris_stage"))
+	if cap <= 0:
+		return n
+	return mini(maxi(0, n), mini(cap, artifact_floor_stage()))
+
+
+## 心之钢／杰作利维坦每阶生命倍率增量（天启篇 0.05，西游档／回退 0.1）
+static func heart_step() -> float:
+	if not cap_on():
+		return 0.1
+	return _cap_or("heartsteel_step_pct", 5.0) / 100.0
+
+
+## 狂妄／杰作无我每阶扬名物攻倍率增量（天启篇 0.01，西游档／回退 0.1）
+static func hubris_step() -> float:
+	if not cap_on():
+		return 0.1
+	return _cap_or("hubris_step_pct", 1.0) / 100.0
+
+
+## 狂妄／杰作无我物防穿透率（天启篇读表 10%／15%，西游档／回退由调用方传原值 0.18／0.27）
+static func hubris_pierce(ataraxia: bool, fallback := 0.18) -> float:
+	if not cap_on():
+		return fallback
+	return _cap_or("ataraxia_pierce_pct" if ataraxia else "hubris_pierce_pct", 15.0 if ataraxia else 10.0) / 100.0
 
 
 ## "头顶"的有效八项加成（百分数）
@@ -393,10 +448,30 @@ static func crown_bonus(b: float) -> float:
 	return minf(b, _cap("crown_bonus_pct")) if cap_on() and _cap("crown_bonus_pct") > 0.0 else b
 
 
-## 说明行后缀：成长到了上限（原值 ≥ 上限）时「（已达上限）」；key 是 artifact_cap 里的键
+## 说明行后缀：成长到了表上限（且楼层已放开到表上限）时「（已达上限）」；key 是 artifact_cap 里的键。
+## 楼层夹阶（实阶高过 floor(最高层÷3)）不算「已达上限」，说明改走 floor_locked 那一行（T678 R1 P3-1）
 const CAP_TEXT := "（已达上限）"
+const FLOOR_LOCK_TEXT := "达到更高楼层可解锁生效阶数，已攒层数会保留"
 static func cap_note(key: String, raw: float) -> String:
-	return CAP_TEXT if cap_on() and _cap(key) > 0.0 and raw >= _cap(key) else ""
+	if not cap_on():
+		return ""
+	var cap := _cap(key)
+	if cap <= 0.0:
+		return ""
+	if key == "heartsteel_stage" or key == "hubris_stage":
+		return CAP_TEXT if raw >= cap and artifact_floor_stage() >= int(cap) else ""
+	return CAP_TEXT if raw >= cap else ""
+
+
+## 心钢／盛名的实阶被楼层阶上限 floor(最高层÷3) 压住（压住的那几阶等楼层更高才生效）
+static func floor_locked(key: String, raw: float) -> bool:
+	if not cap_on() or not (key == "heartsteel_stage" or key == "hubris_stage"):
+		return false
+	var cap := _cap(key)
+	if cap <= 0.0:
+		return false
+	var floor_cap := artifact_floor_stage()
+	return floor_cap < int(cap) and raw > float(floor_cap)
 
 
 # ---- D. 装备八项 effective_params（T104：基础数值重构 v0.4 第五节第 1、6 条，第七节第 2 条「装备八项」那一行）----
@@ -512,6 +587,8 @@ static func gem_applies(item) -> bool:
 
 ## 统一入口：所有读装备八项的地方都走它。不读表时返回实例原来的 params（同一个数组，别改它）
 static func effective_params(item: Dictionary) -> Array:
+	if cap_on() and is_growth_artifact(item):  # T678（3E，D290 21①）：成长神器原版白板读时归零，不改写存档实例
+		return _growth_without_whiteboard(item)
 	if not XTianqiBase.PHASE4:
 		return item.get("params", [])
 	if not applies(item):
@@ -528,6 +605,18 @@ static func effective_params(item: Dictionary) -> Array:
 		_eff_cache[id] = {"pref": p, "p": p.duplicate(), "un": (item.get("upgrades", []) as Array).size(),
 			"aff": item.get("affixIds"), "meta": _req_text(item) + "|" + str(item.get("meta", {}).get("quality", "")),
 			"orb": JSON.stringify(item.get("augmentSlotItems", [])), "out": out}
+	return out
+
+
+## T678：成长神器八项＝原来那一路的读数 − 本件底子（模板 params，即原版白板）；词条、镶嵌、宝珠等加在白板之上的照留
+static func _growth_without_whiteboard(item: Dictionary) -> Array:
+	var cur: Array = _gem_only_params(item) if gem_only_level(item) >= 0 else item.get("params", [])
+	var b := XGear.template(_kind(item), int(item.get("base", item.get("id", 0))))
+	var bp: Array = b.get("params", []) if not b.is_empty() else []
+	var out := []
+	for i in 8:
+		var v := float(cur[i]) if i < cur.size() else 0.0
+		out.append(v - (float(bp[i]) if i < bp.size() else 0.0))
 	return out
 
 

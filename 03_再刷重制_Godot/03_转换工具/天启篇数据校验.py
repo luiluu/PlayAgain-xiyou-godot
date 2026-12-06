@@ -591,6 +591,7 @@ def check_seg_alien(_args) -> bool:
 
 MOUNT_GRADES = ['普通', '优秀', '精良', '史诗', '传说', '不朽', '神话']  # 同 core/quality.gd 的七档顺序
 GEAR_CAP_KEYS = ('heartsteel_stage', 'hubris_stage', 'crown_bonus_pct')
+GEAR_CAP_3E_KEYS = ('stage_floor_div', 'heartsteel_step_pct', 'hubris_step_pct', 'hubris_pierce_pct', 'ataraxia_pierce_pct')
 
 
 def gear_rules(table: dict) -> list:
@@ -619,7 +620,15 @@ def gear_rules(table: dict) -> list:
         check('单件先制不超过总上限', max(pre) <= cap, [max(pre), cap])
     c = table.get('artifact_cap', {})
     for k in GEAR_CAP_KEYS:
-        check('神器上限 %s 是正整数' % k, isinstance(c.get(k), int) and c.get(k) > 0, c.get(k))
+        check('神器上限 %s 是正整数' % k, isinstance(c.get(k), int) and not isinstance(c.get(k), bool) and c.get(k) > 0, c.get(k))
+    for k in GEAR_CAP_3E_KEYS:
+        check('神器 3E 参数 %s 是正整数' % k, isinstance(c.get(k), int) and not isinstance(c.get(k), bool) and c.get(k) > 0, c.get(k))
+    if all(isinstance(c.get(k), int) and not isinstance(c.get(k), bool) for k in ('hubris_pierce_pct', 'ataraxia_pierce_pct')):
+        check('狂妄穿透低于杰作无我且不超过 100', 0 < c['hubris_pierce_pct'] < c['ataraxia_pierce_pct'] <= 100,
+              [c['hubris_pierce_pct'], c['ataraxia_pierce_pct']])
+    for k in ('heartsteel_step_pct', 'hubris_step_pct'):
+        if isinstance(c.get(k), int) and not isinstance(c.get(k), bool):
+            check('神器每阶增量 %s 在 1～100' % k, 1 <= c[k] <= 100, c[k])
     band = table.get('drop_reroll', {}).get('level_band')
     check('重抽等级段是正整数', isinstance(band, int) and band > 0, band)
     ef = table.get('element_fabaos')
