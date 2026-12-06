@@ -1,0 +1,19 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+VP_TEST_MODE|entry=t438_d271_benchmark|real=false|isolated=false
+=== T438 TEMPLATE C (C_炼狱2超2强同级毕业(养成80%)) diff=lianyu artifact=cap teams=1 ===
+T438_ROW tpl=C diff=lianyu art=cap floor=31 line=ALL lv=75 win=2/3(66.7%) inst=0 turns=17.7 dead=0.00 falls=0.00 req=74.4(med=75,70..75) myth=72.5%
+T438_ROW tpl=C diff=lianyu art=cap floor=32 line=ALL lv=75 win=3/3(100.0%) inst=0 turns=5.7 dead=0.33 falls=0.67 req=74.4(med=75,70..75) myth=72.5%
+T438_ROW tpl=C diff=lianyu art=cap floor=33 line=ALL lv=75 win=3/3(100.0%) inst=0 turns=4.0 dead=0.33 falls=0.33 req=74.4(med=75,70..75) myth=72.5%
+T438_ROW tpl=C diff=lianyu art=cap floor=34 line=ALL lv=80 win=1/3(33.3%) inst=0 turns=23.3 dead=0.00 falls=0.00 req=78.6(med=80,70..80) myth=82.5%
+T438_ROW tpl=C diff=lianyu art=cap floor=35 line=war lv=80 win=3/3(100.0%) inst=0 turns=1.7 dead=0.00 falls=0.00
+T438_ROW tpl=C diff=lianyu art=cap floor=35 line=famine lv=80 win=3/3(100.0%) inst=0 turns=2.3 dead=0.00 falls=0.00
+T438_ROW tpl=C diff=lianyu art=cap floor=35 line=death lv=80 win=3/3(100.0%) inst=0 turns=2.3 dead=0.00 falls=0.33
+T438_ROW tpl=C diff=lianyu art=cap floor=35 line=plague lv=80 win=2/3(66.7%) inst=0 turns=2.7 dead=1.33 falls=0.00
+T438_ROW tpl=C diff=lianyu art=cap floor=35 line=TOTAL lv=80 win=11/12(91.7%) inst=0 turns=2.3 dead=0.33 falls=0.08 req=78.6(med=80,70..80) myth=82.5%
+T438_ROW tpl=C diff=lianyu art=cap floor=36 line=war lv=81 win=3/3(100.0%) inst=0 turns=1.0 dead=0.00 falls=0.00
+T438_ROW tpl=C diff=lianyu art=cap floor=36 line=famine lv=81 win=3/3(100.0%) inst=0 turns=1.0 dead=0.00 falls=0.00
+T438_ROW tpl=C diff=lianyu art=cap floor=36 line=death lv=81 win=3/3(100.0%) inst=0 turns=5.3 dead=0.00 falls=0.67
+T438_ROW tpl=C diff=lianyu art=cap floor=36 line=plague lv=81 win=3/3(100.0%) inst=0 turns=2.0 dead=0.00 falls=0.00
+T438_ROW tpl=C diff=lianyu art=cap floor=36 line=TOTAL lv=81 win=12/12(100.0%) inst=0 turns=2.3 dead=0.00 falls=0.17 req=78.6(med=80,70..80) myth=82.5%
+T438_DONE seconds=868.38
