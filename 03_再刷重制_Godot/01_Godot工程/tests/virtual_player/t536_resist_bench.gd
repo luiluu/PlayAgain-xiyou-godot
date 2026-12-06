@@ -12,6 +12,8 @@ extends "res://tests/virtual_player/t438_d271_benchmark.gd"
 var relem := 0
 var rand_on := -1
 var fixed_on := -1
+var horsemen_elem := 1
+var horsemen_calib_100 := 0
 var _cur_tpl := ""
 
 
@@ -51,11 +53,18 @@ class RecLogic extends "res://tests/virtual_player/vp_battle_logic.gd":
 		_last_row = calc.get("breakdown", {}).get("row", {}) if calc.get("breakdown") is Dictionary else {}
 		return calc
 
-	## 骑士／影子／援军／小怪（XTianqiHorsemen._strike）不过伤害公式、不带元素：照无属性记（taken／taken_raw 键 "h0"）
+	## 骑士／影子／援军／小怪（XTianqiHorsemen._strike）：T692 补元素后按 skill.damage.elementId 记入对应系（未带元素或关开关仍记 "h0"）
 	func horseman_strike(u: XBattler, t: XBattler, skill: Dictionary, value: float, critical: bool) -> Dictionary:
-		if t is XActor and value > 0.0:
-			taken["h0"] = float(taken.get("h0", 0.0)) + value
-			taken_raw["h0"] = float(taken_raw.get("h0", 0.0)) + value
+		if u is XEnemy and t is XActor and value > 0.0:
+			var elem := int(skill.get("damage", {}).get("elementId", 0)) if XTianqiHorsemen.SKILL_ELEMENTS else 0
+			if elem > 0:
+				var ek := str(elem)
+				taken[ek] = float(taken.get(ek, 0.0)) + value
+				var r := absf(XTianqiHorsemen.strike_element_rate(t, elem, state))
+				taken_raw[ek] = float(taken_raw.get(ek, 0.0)) + (value / r if r > 0.0 else value)
+			else:
+				taken["h0"] = float(taken.get("h0", 0.0)) + value
+				taken_raw["h0"] = float(taken_raw.get("h0", 0.0)) + value
 			hits += 1
 		return super(u, t, skill, value, critical)
 
@@ -79,7 +88,20 @@ func _ready() -> void:
 			rand_on = int(a.substr(7))
 		elif a.begins_with("--fixed="):
 			fixed_on = int(a.substr(8))
-	print("T536_BENCH|relem=%d|rand=%d|fixed=%d" % [relem, rand_on, fixed_on])
+		elif a.begins_with("--horsemen-elem="):
+			horsemen_elem = int(a.substr(16))
+		elif a.begins_with("--horsemen-calib-100="):
+			horsemen_calib_100 = int(a.substr(21))
+	if horsemen_elem == 0:
+		XTianqiHorsemen.SKILL_ELEMENTS = false
+	if horsemen_calib_100 == 1:
+		var ec = XTianqiHorsemen.data().get("elem_calib_pct", {})
+		if ec is Dictionary:
+			for mk in ec.keys():
+				if ec[mk] is Dictionary:
+					for lk in (ec[mk] as Dictionary).keys():
+						(ec[mk] as Dictionary)[lk] = 100
+	print("T536_BENCH|relem=%d|rand=%d|fixed=%d|helem=%d|hcalib100=%d" % [relem, rand_on, fixed_on, horsemen_elem, horsemen_calib_100])
 	super._ready()
 
 

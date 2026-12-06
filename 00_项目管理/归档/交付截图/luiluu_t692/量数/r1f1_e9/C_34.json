@@ -1,0 +1,674 @@
+{
+  "artifact_cap_table": {
+    "crown_bonus_pct": 30.0,
+    "heartsteel_stage": 5.0,
+    "hubris_stage": 1.0
+  },
+  "artifact_mode": "none",
+  "base_seed": 20261123,
+  "basis": "D271",
+  "floors": [
+    34
+  ],
+  "force_diff": "",
+  "lines": [
+    "war",
+    "famine",
+    "death",
+    "plague"
+  ],
+  "max_turns": 25,
+  "seconds": 1214.787,
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "task": "T438",
+  "teams_per_template": 3,
+  "templates": {
+    "C": {
+      "artifact_mode": "none",
+      "difficulty": "lianyu",
+      "floors": {
+        "34": {
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:fervor"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 36000000,
+              "enemy_hp_left_pct": 0.771,
+              "falls_total": 0,
+              "fixed": 1,
+              "helper": 59,
+              "hits": 485,
+              "hp_audit": {},
+              "hp_lost": 8673561.0,
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  36000000.0
+                ]
+              ],
+              "party_hp0": 1278889,
+              "rand": 1,
+              "relem": 9,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 1,
+              "taken": {
+                "0": 173991.0,
+                "15": 59792.0,
+                "2": 12572.0,
+                "9": 16336.0
+              },
+              "taken_raw": {
+                "0": 173991.0,
+                "15": 59792.0,
+                "2": 12572.0,
+                "9": 38895.2380952381
+              },
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "turns": 25,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:night"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 36000000,
+              "enemy_hp_left_pct": 1.112,
+              "falls_total": 0,
+              "fixed": 1,
+              "helper": 59,
+              "hits": 299,
+              "hp_audit": {},
+              "hp_lost": 13176716.0,
+              "instant_loss": false,
+              "line": "famine",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  36000000.0
+                ]
+              ],
+              "party_hp0": 1300985,
+              "rand": 1,
+              "relem": 9,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "taken": {
+                "0": 70690.0,
+                "15": 28389.0,
+                "2": 11052.0,
+                "9": 8938.0
+              },
+              "taken_raw": {
+                "0": 70690.0,
+                "15": 28389.0,
+                "2": 11233.4117647059,
+                "9": 21280.9523809524
+              },
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "turns": 25,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:captain"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 36000000,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 0,
+              "fixed": 1,
+              "helper": 59,
+              "hits": 291,
+              "hp_audit": {},
+              "hp_lost": 9424796.0,
+              "instant_loss": false,
+              "line": "death",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  36000000.0
+                ]
+              ],
+              "party_hp0": 1276061,
+              "rand": 1,
+              "relem": 9,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 3,
+              "taken": {
+                "0": 86030.0,
+                "15": 21340.0,
+                "2": 7832.0,
+                "9": 13459.0
+              },
+              "taken_raw": {
+                "0": 86030.0,
+                "15": 21340.0,
+                "2": 7832.0,
+                "9": 32045.2380952381
+              },
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 25,
+              "won": true
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:taunt"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 36000000,
+              "enemy_hp_left_pct": 1.328,
+              "falls_total": 0,
+              "fixed": 1,
+              "helper": 151,
+              "hits": 286,
+              "hp_audit": {},
+              "hp_lost": 13900507.0,
+              "instant_loss": false,
+              "line": "plague",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  36000000.0
+                ]
+              ],
+              "party_hp0": 1193620,
+              "rand": 1,
+              "relem": 9,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 1,
+              "taken": {
+                "0": 46176.0,
+                "15": 14021.0,
+                "2": 7100.0,
+                "9": 20504.0
+              },
+              "taken_raw": {
+                "0": 46176.0,
+                "15": 14021.0,
+                "2": 7208.0,
+                "9": 49555.291005291
+              },
+              "team": [
+                95,
+                163,
+                117,
+                130
+              ],
+              "team_idx": 1,
+              "timeout": true,
+              "turns": 25,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:commander"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 36000000,
+              "enemy_hp_left_pct": 1.292,
+              "falls_total": 0,
+              "fixed": 1,
+              "helper": 151,
+              "hits": 554,
+              "hp_audit": {},
+              "hp_lost": 11901359.0,
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  36000000.0
+                ]
+              ],
+              "party_hp0": 1215491,
+              "rand": 1,
+              "relem": 9,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "taken": {
+                "0": 272046.0,
+                "15": 97694.0,
+                "2": 26736.0,
+                "9": 39615.0
+              },
+              "taken_raw": {
+                "0": 272046.0,
+                "15": 97694.0,
+                "2": 26996.8888888889,
+                "9": 95789.947089947
+              },
+              "team": [
+                95,
+                163,
+                117,
+                130
+              ],
+              "team_idx": 1,
+              "timeout": true,
+              "turns": 25,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:overdraw"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 36000000,
+              "enemy_hp_left_pct": 1.336,
+              "falls_total": 0,
+              "fixed": 1,
+              "helper": 151,
+              "hits": 284,
+              "hp_audit": {},
+              "hp_lost": 11985025.0,
+              "instant_loss": false,
+              "line": "famine",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  36000000.0
+                ]
+              ],
+              "party_hp0": 1273727,
+              "rand": 1,
+              "relem": 9,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 3,
+              "taken": {
+                "0": 117554.0,
+                "15": 28807.0,
+                "2": 8672.0,
+                "9": 9906.0
+              },
+              "taken_raw": {
+                "0": 117554.0,
+                "15": 28807.0,
+                "2": 8772.0,
+                "9": 23955.291005291
+              },
+              "team": [
+                95,
+                163,
+                117,
+                130
+              ],
+              "team_idx": 1,
+              "timeout": true,
+              "turns": 25,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:verdict"
+              ],
+              "artifacts": [],
+              "deaths": 4,
+              "enemy_hp0": 36000000,
+              "enemy_hp_left_pct": 1.141,
+              "falls_total": 7,
+              "fixed": 1,
+              "helper": 106,
+              "hits": 30,
+              "hp_audit": {},
+              "hp_lost": 3631428.0,
+              "instant_loss": false,
+              "line": "death",
+              "lost": true,
+              "opening_enemies": [
+                [
+                  537,
+                  36000000.0
+                ]
+              ],
+              "party_hp0": 1396480,
+              "rand": 1,
+              "relem": 9,
+              "revive_casts": 1,
+              "revive_items": 3,
+              "seed": 1,
+              "taken": {
+                "0": 8513.0,
+                "15": 1816.0,
+                "2": 568.0,
+                "9": 810.0
+              },
+              "taken_raw": {
+                "0": 8513.0,
+                "15": 1816.0,
+                "2": 580.0,
+                "9": 2142.85714285714
+              },
+              "team": [
+                163,
+                122,
+                131,
+                100
+              ],
+              "team_idx": 2,
+              "timeout": false,
+              "turns": 5,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:source"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 36000000,
+              "enemy_hp_left_pct": 1.299,
+              "falls_total": 0,
+              "fixed": 1,
+              "helper": 106,
+              "hits": 257,
+              "hp_audit": {},
+              "hp_lost": 14411459.0,
+              "instant_loss": false,
+              "line": "plague",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  36000000.0
+                ]
+              ],
+              "party_hp0": 1304351,
+              "rand": 1,
+              "relem": 9,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "taken": {
+                "0": 101498.0,
+                "15": 17292.0,
+                "2": 3068.0,
+                "9": 5957.0
+              },
+              "taken_raw": {
+                "0": 101498.0,
+                "15": 17292.0,
+                "2": 3109.33333333333,
+                "9": 15269.1493691494
+              },
+              "team": [
+                163,
+                122,
+                131,
+                100
+              ],
+              "team_idx": 2,
+              "timeout": true,
+              "turns": 25,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:commander"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 36000000,
+              "enemy_hp_left_pct": 1.274,
+              "falls_total": 0,
+              "fixed": 1,
+              "helper": 106,
+              "hits": 445,
+              "hp_audit": {},
+              "hp_lost": 17008614.0,
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  36000000.0
+                ]
+              ],
+              "party_hp0": 1430015,
+              "rand": 1,
+              "relem": 9,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 3,
+              "taken": {
+                "0": 174263.0,
+                "15": 56653.0,
+                "2": 11756.0,
+                "9": 23592.0
+              },
+              "taken_raw": {
+                "0": 174263.0,
+                "15": 56653.0,
+                "2": 12080.514619883,
+                "9": 60519.2307692308
+              },
+              "team": [
+                163,
+                122,
+                131,
+                100
+              ],
+              "team_idx": 2,
+              "timeout": true,
+              "turns": 25,
+              "won": false
+            }
+          ],
+          "gear": {
+            "bands": {
+              "60-69": 0,
+              "70-75": 22,
+              "80-81": 98,
+              "<60": 0
+            },
+            "grades": {
+              "不朽": 22,
+              "传说": 0,
+              "史诗及以下": 0,
+              "神话": 98
+            },
+            "myth_ratio": 0.817,
+            "qiyin": 86,
+            "req_max": 80,
+            "req_mean": 78.5,
+            "req_median": 80.0,
+            "req_min": 70,
+            "teams": 3,
+            "total_items": 120,
+            "true_seal": 36
+          },
+          "level": 80,
+          "summary": {
+            "deaths_mean": 0.44,
+            "falls_mean": 0.78,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 1.194,
+            "n": 9,
+            "timeouts": 7,
+            "turns_mean": 22.8,
+            "turns_won_mean": 25.0,
+            "win_rate": 0.111,
+            "wins": 1
+          }
+        }
+      },
+      "gear_summary": {
+        "34": {
+          "bands": {
+            "60-69": 0,
+            "70-75": 22,
+            "80-81": 98,
+            "<60": 0
+          },
+          "grades": {
+            "不朽": 22,
+            "传说": 0,
+            "史诗及以下": 0,
+            "神话": 98
+          },
+          "myth_ratio": 0.817,
+          "qiyin": 86,
+          "req_max": 80,
+          "req_mean": 78.5,
+          "req_median": 80.0,
+          "req_min": 70,
+          "teams": 3,
+          "total_items": 120,
+          "true_seal": 36
+        }
+      },
+      "label": "C_炼狱2超2强同级毕业(养成80%)",
+      "teams": [
+        {
+          "field": [
+            95,
+            108,
+            131,
+            127
+          ],
+          "helper": 59,
+          "helper_name": "大羿",
+          "helper_tier": "强者",
+          "names": [
+            "三爷",
+            "白色恶魔",
+            "压力怪",
+            "我们的光"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "坦克",
+            "辅助"
+          ],
+          "shape": "A",
+          "tiers": [
+            "超强者",
+            "超强者",
+            "强者",
+            "强者"
+          ]
+        },
+        {
+          "field": [
+            95,
+            163,
+            117,
+            130
+          ],
+          "helper": 151,
+          "helper_name": "闪光剑姬",
+          "helper_tier": "强者",
+          "names": [
+            "三爷",
+            "拳一",
+            "绯红蔷薇",
+            "重力贝斯"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "辅助",
+            "辅助"
+          ],
+          "shape": "D",
+          "tiers": [
+            "超强者",
+            "超强者",
+            "强者",
+            "强者"
+          ]
+        },
+        {
+          "field": [
+            163,
+            122,
+            131,
+            100
+          ],
+          "helper": 106,
+          "helper_name": "椰羊",
+          "helper_tier": "强者",
+          "names": [
+            "拳一",
+            "黑白狂人·狂刀",
+            "压力怪",
+            "云霄"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "坦克",
+            "辅助"
+          ],
+          "shape": "A",
+          "tiers": [
+            "超强者",
+            "超强者",
+            "强者",
+            "强者"
+          ]
+        }
+      ],
+      "template": "C"
+    }
+  },
+  "version": 2
+}

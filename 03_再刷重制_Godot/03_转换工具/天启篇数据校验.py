@@ -378,12 +378,42 @@ def horsemen_vs_params(table: dict, params: dict) -> list:
     return diff
 
 
+HORSEMEN_ELEM_PATHS = (
+    'adds/element',
+    'knights/death/follow_element', 'knights/death/holy_sword/element', 'knights/death/finale/element',
+    'knights/war/crackle/element', 'knights/war/wave/element', 'knights/war/bomb/fire_element',
+    'knights/war/bomb/thunder_element', 'knights/war/fireworks/element',
+    'knights/famine/sea/element', 'knights/famine/landing/element',
+    'knights/famine/bankrupt/element', 'knights/famine/sword_rain/element',
+    'knights/plague/bash/element', 'knights/plague/shadow_cry/element',
+    'knights/plague/minions/A/element', 'knights/plague/minions/B/element',
+)
+HORSEMEN_ACTIVE_ELEMENTS = frozenset((2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15))
+
+
 def horsemen_rules(table: dict) -> list:
     bad = []
     if set(table.get('hp_rate', {})) != set(DIFF_NAMES):
         bad.append('骑士血量倍率不是五档齐全：%s' % sorted(table.get('hp_rate', {})))
     if set(table.get('knights', {})) != set(LINE_NAMES):
         bad.append('四骑士不齐：%s' % sorted(table.get('knights', {})))
+    for p in HORSEMEN_ELEM_PATHS:
+        v = _path(table, p)
+        if isinstance(v, bool) or not isinstance(v, int) or v not in HORSEMEN_ACTIVE_ELEMENTS:
+            bad.append('horsemen 元素字段 %s 必须是 13 种活跃元素整数（2..9/11..15）：%r' % (p, v))
+    calib = table.get('elem_calib_pct')
+    if not isinstance(calib, dict):
+        bad.append('horsemen 缺少 elem_calib_pct 整数百分比重标表')
+    else:
+        for mode in ('shadow', 'body'):
+            row = calib.get(mode)
+            if not isinstance(row, dict) or set(row) != set(LINE_NAMES):
+                bad.append('elem_calib_pct.%s 必须四线齐全：%r' % (mode, row))
+                continue
+            for ln in LINE_NAMES:
+                v = row.get(ln)
+                if isinstance(v, bool) or not isinstance(v, int) or not (1 <= v <= 500):
+                    bad.append('elem_calib_pct.%s.%s 必须是 1..500 整数（附则 E）：%r' % (mode, ln, v))
     return bad
 
 

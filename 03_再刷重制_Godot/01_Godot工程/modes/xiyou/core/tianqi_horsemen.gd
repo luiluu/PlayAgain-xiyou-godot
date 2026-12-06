@@ -57,6 +57,10 @@ static var ZD_DOOM := true
 ## （上场 4 格＋助力位，doom_people）：四骑士回合末死期扫被挂的所有人（换到助力位照样到点死、日志照报）、35 层影子「不能复活」、
 ## 死亡线异化收尸人扫新倒下的人与「不能复活」、允许失败战打输复活（lose_revive）。false＝回到只认场上 4 格／出战成员
 static var DOOM_FOLLOW := true
+## T692（Kyo 12-04 事项 98 抗性线选丙）：骑士／影子／援军／小怪的招式按 horsemen.json 带元素，
+## _strike 接 element_rate 与随机词条元素抗性，并按 elem_calib_pct 整数百分比重标 35／36 层承伤。
+## false＝回到改前（无属性、不乘元素抗性与重标系数）
+static var SKILL_ELEMENTS := true
 
 static var _data: Dictionary = {}
 ## 下一场开战要换成哪位骑士（prepare 设、setup 取走）
@@ -901,7 +905,7 @@ static func decide(logic, b) -> Array:
 		if mkey != "":
 			return _minion_pick(mkey)
 		# 援军普攻；饥荒的小怪不主动攻击
-		return [_skill("add_attack", "攻击", 1, 1, float(data().adds.coef), false), null] if str(f.line) == "war" else [{}, null]
+		return [_skill("add_attack", "攻击", 1, 1, float(data().adds.coef), false, int(data().adds.get("element", 0))), null] if str(f.line) == "war" else [{}, null]
 	if not is_knight(logic, b):
 		return []
 	var i := int(f.acted.get(b, 0))
@@ -914,21 +918,29 @@ static func decide(logic, b) -> Array:
 			return _war_shadow_pick(logic, f) if str(f.mode) == "shadow" else _war_pick(logic, f)
 		"famine":
 			if str(f.mode) == "shadow":  # 35 层影子：每回合一招弱化的题海战术
-				return [_skill("sea", "题海战术", 2, 1, float(knight("famine").sea.coef), false), null]
+				return [_skill("sea", "题海战术", 2, 1, float(knight("famine").sea.coef), false, int(knight("famine").sea.get("element", 0))), null]
 			return _famine_pick(logic, f, i)
 		"plague":
 			if str(f.mode) == "shadow":  # 35 层影子：每回合一次弱化的不服来打我（全体 +1 不服，盾击一人）（cc 瘟疫线车道）
-				return [_skill("defy_cry", "不服来打我", 1, 1, float(knight("plague").shadow_cry.coef), false), null]
-			return [_skill("bash", "盾击", 1, 1, float(knight("plague").bash.coef), false), null]
+				return [_skill("defy_cry", "不服来打我", 1, 1, float(knight("plague").shadow_cry.coef), false, int(knight("plague").shadow_cry.get("element", 0))), null]
+			return [_skill("bash", "盾击", 1, 1, float(knight("plague").bash.coef), false, int(knight("plague").bash.get("element", 0))), null]
 	return [{}, null]
 
 
 ## 合成技能：带 tianqi_horseman 标记，BattleLogic.act 见到它就交给 perform；画面只用名字
-static func _skill(kind: String, name: String, scope: int, hits: int, coef: float, magical: bool) -> Dictionary:
+static func _skill(kind: String, name: String, scope: int, hits: int, coef: float, magical: bool, elem := 0) -> Dictionary:
 	return {"id": 0, "tianqi_horseman": kind, "name": name, "scope": scope, "hits": hits, "coef": coef, "magical": magical,
 		"animationId": 0, "iconIndex": 0, "message1": "", "message2": "", "note": "", "meta": {}, "effects": [],
-		"damage": {"type": 1, "elementId": 0, "formula": "0", "variance": 0, "critical": false}, "repeats": 1, "stypeId": 0,
+		"damage": {"type": 1, "elementId": elem if SKILL_ELEMENTS else 0, "formula": "0", "variance": 0, "critical": false}, "repeats": 1, "stypeId": 0,
 		"mpCost": 0, "tpCost": 0, "speed": 0, "successRate": 100, "hitType": 0}
+
+
+static func _with_element(skill: Dictionary, elem: int) -> Dictionary:
+	var out := skill.duplicate(true)
+	if not out.has("damage") or not (out.damage is Dictionary):
+		out["damage"] = {"type": 1, "elementId": 0, "formula": "0", "variance": 0, "critical": false}
+	out.damage["elementId"] = elem if SKILL_ELEMENTS else 0
+	return out
 
 
 ## 混子小弟每回合出手一次：A 拍板砖（单体物理，打不服最多的人，目标出手时再挑）、B 打喷嚏（全体魔法）、C 起哄（两人各 +1 不服，不打伤害）
@@ -936,9 +948,9 @@ static func _minion_pick(mkey: String) -> Array:
 	var m := minion(mkey)
 	match mkey:
 		"A":
-			return [_skill("minion_brick", str(m.get("skill", "拍板砖")), 1, 1, float(m.get("coef", 1.0)), false), null]
+			return [_skill("minion_brick", str(m.get("skill", "拍板砖")), 1, 1, float(m.get("coef", 1.0)), false, int(m.get("element", 0))), null]
 		"B":
-			return [_skill("minion_sneeze", str(m.get("skill", "打喷嚏")), 2, 1, float(m.get("coef", 0.5)), bool(m.get("magical", true))), null]
+			return [_skill("minion_sneeze", str(m.get("skill", "打喷嚏")), 2, 1, float(m.get("coef", 0.5)), bool(m.get("magical", true)), int(m.get("element", 0))), null]
 		"C":
 			return [_skill("minion_cheer", str(m.get("skill", "起哄")), 2, 0, 0.0, false), null]
 	return [{}, null]
@@ -965,10 +977,10 @@ static func _death_pick(logic, f: Dictionary, i: int) -> Array:
 	var k := knight("death")
 	var turn := int(logic.turn)
 	if i == 0 and int(f.finale) >= int(k.finale.full):
-		return [_skill("finale", "现在一切结束了", 2, 1, float(k.finale.coef), false), null]
+		return [_skill("finale", "现在一切结束了", 2, 1, float(k.finale.coef), false, int(k.finale.get("element", 0))), null]
 	if i == 1 and turn % int(k.holy_sword.every) == 0:
 		var t = f.sword_target if f.sword_target != null and f.sword_target.is_alive() else null
-		return [_skill("holy_sword", "神圣剑", 1, maxi(1, int(f.unique)), float(k.holy_sword.coef), false), t]
+		return [_skill("holy_sword", "神圣剑", 1, maxi(1, int(f.unique)), float(k.holy_sword.coef), false, int(k.holy_sword.get("element", 0))), t]
 	var kind: String = ["red", "blue", "holy"][int(f.gems) % 3]
 	return [_skill(kind, {"red": "红宝石", "blue": "蓝宝石", "holy": "圣水"}[kind], 11, 0, 0.0, false), null]
 
@@ -976,7 +988,7 @@ static func _death_pick(logic, f: Dictionary, i: int) -> Array:
 ## 35 层影子：每回合一招，奇数回合弱化的神圣剑（固定 shadow.holy_sword_hits 段，不看独有技能次数）、偶数回合给一人挂死期
 static func _death_shadow_pick(logic, f: Dictionary) -> Array:
 	if int(logic.turn) % 2 == 1:
-		return [_skill("holy_sword", "神圣剑", 1, int(data().shadow.holy_sword_hits), float(knight("death").holy_sword.coef), false), null]
+		return [_skill("holy_sword", "神圣剑", 1, int(data().shadow.holy_sword_hits), float(knight("death").holy_sword.coef), false, int(knight("death").holy_sword.get("element", 0))), null]
 	return [_skill("doom_cast", "现在一切结束了", 1, 0, 0.0, false), null]
 
 
@@ -987,25 +999,25 @@ static func _war_pick(logic, f: Dictionary) -> Array:
 	var layer := int(f.layer)
 	if int(f.sparks) >= int(k.sparks.full) and int(cd.get("fireworks", 0)) <= turn:
 		var hits := int(k.fireworks.hits) + (int(k.fireworks.bonus_hits) if layer >= 5 else 0)
-		return [_skill("fireworks", "漫天烟火", 2, hits, float(k.fireworks.coef), true), null]
+		return [_skill("fireworks", "漫天烟火", 2, hits, float(k.fireworks.coef), true, int(k.fireworks.get("element", 0))), null]
 	if int(f.sparks) >= int(k.bomb.need) and int(cd.get("bomb", 0)) <= turn:
 		var shrapnel := layer >= 2
 		return [_skill("bomb", "雷火弹·碎甲" if shrapnel else "雷火弹", 2, int(k.bomb.fire_hits) + (int(k.bomb.shrapnel_hits) if shrapnel else 0),
-			float(k.bomb.coef), true), null]
+			float(k.bomb.coef), true, int(k.bomb.get("fire_element", 0))), null]
 	if int(cd.get("kindle", 0)) <= turn:
 		return [_skill("kindle", "添柴加火", 11, 0, 0.0, true), null]
 	if turn % 2 == 1:
 		var hits := int(k.wave.hits) + (int(k.wave.bonus_hits) if layer >= 1 else 0) + (int(k.wave.kindle_hits) if bool(f.kindled) else 0)
-		return [_skill("wave", "焰浪轰击", 2, hits, float(k.wave.coef), true), null]
-	return [_skill("crackle", "噼啪三响", 1, int(k.crackle.hits) + (int(k.crackle.bonus_hits) if layer >= 1 else 0), float(k.crackle.coef), true), null]
+		return [_skill("wave", "焰浪轰击", 2, hits, float(k.wave.coef), true, int(k.wave.get("element", 0))), null]
+	return [_skill("crackle", "噼啪三响", 1, int(k.crackle.hits) + (int(k.crackle.bonus_hits) if layer >= 1 else 0), float(k.crackle.coef), true, int(k.crackle.get("element", 0))), null]
 
 
 ## 35 层影子：每回合一招，奇数回合焰浪轰击、偶数回合噼啪三响（弱化：只用基础段数，不吃火花和配方）
 static func _war_shadow_pick(logic, f: Dictionary) -> Array:
 	var k := knight("war")
 	if int(logic.turn) % 2 == 1:
-		return [_skill("wave", "焰浪轰击", 2, int(k.wave.hits), float(k.wave.coef), true), null]
-	return [_skill("crackle", "噼啪三响", 1, int(k.crackle.hits), float(k.crackle.coef), true), null]
+		return [_skill("wave", "焰浪轰击", 2, int(k.wave.hits), float(k.wave.coef), true, int(k.wave.get("element", 0))), null]
+	return [_skill("crackle", "噼啪三响", 1, int(k.crackle.hits), float(k.crackle.coef), true, int(k.crackle.get("element", 0))), null]
 
 
 static func _famine_pick(logic, f: Dictionary, i: int) -> Array:
@@ -1013,11 +1025,11 @@ static func _famine_pick(logic, f: Dictionary, i: int) -> Array:
 	var turn := int(logic.turn)
 	if i == 0:
 		if bool(f.broke2) and turn % int(k.sword_rain.every) == 0:
-			return [_skill("sword_rain", "绝招·百亿剑雨", 2, int(k.sword_rain.hits), float(k.sword_rain.coef), true), null]
+			return [_skill("sword_rain", "绝招·百亿剑雨", 2, int(k.sword_rain.hits), float(k.sword_rain.coef), true, int(k.sword_rain.get("element", 0))), null]
 		if bool(f.broke1) and turn % int(k.bankrupt.every) == 0:
-			return [_skill("bankrupt", "混招·破产一剑", 1, 1, float(k.bankrupt.coef), true), null]
-		return [_skill("sea", "题海战术", 2, 1, float(k.sea.coef), false), null]
-	return [_skill("landing", "上岸剑法", 1, 1, float(k.landing.coef), false), null]
+			return [_skill("bankrupt", "混招·破产一剑", 1, 1, float(k.bankrupt.coef), true, int(k.bankrupt.get("element", 0))), null]
+		return [_skill("sea", "题海战术", 2, 1, float(k.sea.coef), false, int(k.sea.get("element", 0))), null]
+	return [_skill("landing", "上岸剑法", 1, 1, float(k.landing.coef), false, int(k.landing.get("element", 0))), null]
 
 
 ## 执行一次骑士／小怪的行动，返回日志（action、hit、battle_text、regen、collapse）
@@ -1113,8 +1125,9 @@ static func _follow_up(logic, f: Dictionary, u) -> Array:
 	var t = _pick_target(logic, null, u)
 	if t == null:
 		return []
-	return [_strike(logic, u, t, _skill("follow", "追加普攻", 1, 1, float(knight("death").follow_coef), false),
-		float(u.atk) * float(knight("death").follow_coef), false)]
+	var d := knight("death")
+	return [_strike(logic, u, t, _skill("follow", "追加普攻", 1, 1, float(d.follow_coef), false, int(d.get("follow_element", 0))),
+		float(u.atk) * float(d.follow_coef), false)]
 
 
 static func _war_perform(logic, f: Dictionary, u, skill: Dictionary, chosen) -> Array:
@@ -1139,11 +1152,14 @@ static func _war_perform(logic, f: Dictionary, u, skill: Dictionary, chosen) -> 
 			var mult := 1.0 + (float(k.bomb.special) if layer >= 3 else 0.0)
 			var crit_up := float(k.bomb.special_crit) if layer >= 3 else 0.0
 			var thunder: int = logic._int(1, int(k.bomb.rand_hits), "horseman_bomb")
+			var fire_sk := _with_element(skill, int(k.bomb.get("fire_element", 0)))
+			var thunder_sk := _with_element(skill, int(k.bomb.get("thunder_element", 0)))
 			var hit_any := false
 			for n in range(int(skill.hits) + thunder):
 				var fire := n < int(skill.hits)
+				var hit_sk := fire_sk if fire else thunder_sk
 				for t in _alive_actors(logic):
-					var r := _war_hit(logic, f, u, t, skill, mat * float(skill.coef) * mult, fire, crit_up)
+					var r := _war_hit(logic, f, u, t, hit_sk, mat * float(skill.coef) * mult, fire, crit_up)
 					logs.append(r)
 					hit_any = true
 			if hit_any:
@@ -1276,6 +1292,32 @@ static func _pick_target(logic, chosen, u = null):
 	return live[-1]
 
 
+## 骑士／影子／援军／小怪带元素后的承伤重标整数百分比（horsemen.json elem_calib_pct；默认 100，关开关恒 100）
+static func elem_calib_pct(f: Dictionary) -> int:
+	if not SKILL_ELEMENTS or f.is_empty():
+		return 100
+	var tbl = data().get("elem_calib_pct", {})
+	if not (tbl is Dictionary):
+		return 100
+	var mode_tbl = tbl.get(str(f.get("mode", "")), {})
+	if not (mode_tbl is Dictionary):
+		return 100
+	return maxi(1, int(mode_tbl.get(str(f.get("line", "")), 100)))
+
+
+## 骑士式伤害对目标的元素有效度（与 damage.gd 我方受击同口径：t.element_rate(elem) × 随机词条元素抗性；吸收为负、免疫为 0）
+static func strike_element_rate(t, elem: int, s = null) -> float:
+	if not SKILL_ELEMENTS or elem <= 0 or not (t is XActor):
+		return 1.0
+	var st = s if s != null else XState.current
+	if not XTianqi.active(st):
+		return 1.0
+	var rate := float(t.element_rate(elem))
+	if rate > 0.0 and XTianqiAffixBattle.RESIST_PER_ELEMENT:
+		rate *= XTianqiAffixBattle.element_resist_mult(t, elem)
+	return rate
+
+
 ## 骑士打我方一段：攻×系数×攻÷(攻＋防)×我方档位承伤，过护盾
 static func hit_value(power: float, def: float, base: float, taken: float) -> float:
 	var pass_rate := power / maxf(1.0, power + maxf(0.0, def))
@@ -1287,9 +1329,25 @@ static func _strike(logic, u, t, skill: Dictionary, base: float, critical: bool)
 	var power := float(u.mat) if magical else float(u.atk)
 	var def := float(t.mdf) if magical else float(t.def)
 	var taken := float(XTianqiCombat.taken_parts(t, logic.state).mult) * XTianqiBrand.taken_mult(t, u)  # 天启篇烙印破防＋境底＋3B 迎锋／定形／不移（开关关着恒 1）
-	if is_same(u, fight(logic).get("knight")):
+	var f := fight(logic)
+	if is_same(u, f.get("knight")):
 		base *= enrage_mult(logic)  # 证道狂暴：只乘骑士本体（援军、小怪、混子小弟不乘）
-	return logic.horseman_strike(u, t, skill, hit_value(power, def, base, taken), critical)
+	var elem := int(skill.get("damage", {}).get("elementId", 0)) if SKILL_ELEMENTS else 0
+	if elem > 0:
+		var calib := elem_calib_pct(f)
+		if calib != 100:
+			base *= float(calib) / 100.0
+	var raw := hit_value(power, def, base, taken)
+	var val := raw
+	if elem > 0 and t is XActor and XTianqi.active(logic.state):
+		var er := strike_element_rate(t, elem, logic.state)
+		if er < 0.0:
+			val = -floorf(raw * absf(er) * XTianqiNoX6.heal_scale(t))
+		elif er == 0.0:
+			val = 0.0
+		else:
+			val = floorf(raw * er)
+	return logic.horseman_strike(u, t, skill, val, critical)
 
 
 static func _lose_hp(logic, t, n: float, logs: Array, through_shield := false) -> void:
