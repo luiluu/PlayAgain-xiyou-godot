@@ -1,0 +1,7 @@
+[2026-12-06 06:53:55] start selftest_C30
+[2026-12-06 06:54:23] end selftest_C30 exit=0
+[2026-12-06 06:54:23] start slot_C30_dps
+[2026-12-06 06:56:23] end slot_C30_dps exit=0
+[2026-12-06 06:56:23] start slot_C31_dps
+[2026-12-06 07:05:44] end slot_C31_dps exit=0
+[2026-12-06 07:05:44] ALL DONE

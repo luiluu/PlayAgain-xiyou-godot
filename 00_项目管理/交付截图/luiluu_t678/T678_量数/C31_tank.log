@@ -1,0 +1,71 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+T678_BENCH|mode=slot|cap_on=1
+VP_TEST_MODE|entry=t678_growth_artifact_bench|real=false|isolated=false
+T678_SLOT_TEAM tpl=C floor=31 line=war field=["三爷", "白色恶魔", "压力怪", "我们的光"] dps=95(三爷) tank=131(压力怪)
+T678_EHP key=none mhp=335322(+0.0%) ehp_p=0.24(+0.0%) ehp_m=0.24(+0.0%) win=3/3 med_t=13.0
+T678_CASE side=tank key=none seed=1 won=true lost=false aborted=false turns=13 b_dmg=0 u_dmg=340299 b_turns=0 fame_gain=0
+T678_CASE side=tank key=none seed=2 won=true lost=false aborted=false turns=14 b_dmg=0 u_dmg=381810 b_turns=0 fame_gain=0
+T678_CASE side=tank key=none seed=3 won=true lost=false aborted=false turns=12 b_dmg=0 u_dmg=258648 b_turns=0 fame_gain=0
+T678_EHP key=heartsteel_0 mhp=335322(+0.0%) ehp_p=0.24(+0.0%) ehp_m=0.24(+0.0%) win=3/3 med_t=13.0
+T678_CASE side=tank key=heartsteel_0 seed=1 won=true lost=false aborted=false turns=13 b_dmg=0 u_dmg=340299 b_turns=0 fame_gain=0
+T678_CASE side=tank key=heartsteel_0 seed=2 won=true lost=false aborted=false turns=14 b_dmg=0 u_dmg=381810 b_turns=0 fame_gain=0
+T678_CASE side=tank key=heartsteel_0 seed=3 won=true lost=false aborted=false turns=12 b_dmg=0 u_dmg=258648 b_turns=0 fame_gain=0
+T678_EHP key=heartsteel_10 mhp=502983(+50.0%) ehp_p=0.31(+29.2%) ehp_m=0.31(+29.2%) win=3/3 med_t=13.0
+T678_CASE side=tank key=heartsteel_10 seed=1 won=true lost=false aborted=false turns=13 b_dmg=0 u_dmg=347841 b_turns=0 fame_gain=0
+T678_CASE side=tank key=heartsteel_10 seed=2 won=true lost=false aborted=false turns=14 b_dmg=0 u_dmg=389496 b_turns=0 fame_gain=0
+T678_CASE side=tank key=heartsteel_10 seed=3 won=true lost=false aborted=false turns=10 b_dmg=0 u_dmg=219440 b_turns=0 fame_gain=0
+T678_EHP key=leviathan_0 mhp=368854(+10.0%) ehp_p=0.27(+12.5%) ehp_m=0.27(+12.5%) win=3/3 med_t=13.0
+T678_CASE side=tank key=leviathan_0 seed=1 won=true lost=false aborted=false turns=13 b_dmg=0 u_dmg=341802 b_turns=0 fame_gain=0
+T678_CASE side=tank key=leviathan_0 seed=2 won=true lost=false aborted=false turns=14 b_dmg=0 u_dmg=383349 b_turns=0 fame_gain=0
+T678_CASE side=tank key=leviathan_0 seed=3 won=true lost=false aborted=false turns=12 b_dmg=0 u_dmg=259578 b_turns=0 fame_gain=0
+T678_EHP key=leviathan_10 mhp=536515(+60.0%) ehp_p=0.33(+37.5%) ehp_m=0.33(+37.5%) win=3/3 med_t=13.0
+T678_CASE side=tank key=leviathan_10 seed=1 won=true lost=false aborted=false turns=13 b_dmg=0 u_dmg=349353 b_turns=0 fame_gain=0
+T678_CASE side=tank key=leviathan_10 seed=2 won=true lost=false aborted=false turns=14 b_dmg=0 u_dmg=391026 b_turns=0 fame_gain=0
+T678_CASE side=tank key=leviathan_10 seed=3 won=true lost=false aborted=false turns=10 b_dmg=0 u_dmg=220370 b_turns=0 fame_gain=0
+T678_EHP key=crown_0 mhp=335322(+0.0%) ehp_p=0.24(+0.0%) ehp_m=0.24(+0.0%) win=3/3 med_t=13.0
+T678_CASE side=tank key=crown_0 seed=1 won=true lost=false aborted=false turns=13 b_dmg=0 u_dmg=340299 b_turns=0 fame_gain=0
+T678_CASE side=tank key=crown_0 seed=2 won=true lost=false aborted=false turns=14 b_dmg=0 u_dmg=381810 b_turns=0 fame_gain=0
+T678_CASE side=tank key=crown_0 seed=3 won=true lost=false aborted=false turns=12 b_dmg=0 u_dmg=258648 b_turns=0 fame_gain=0
+T678_EHP key=crown_30 mhp=435919(+30.0%) ehp_p=0.32(+33.3%) ehp_m=0.32(+33.3%) win=3/3 med_t=13.0
+T678_CASE side=tank key=crown_30 seed=1 won=true lost=false aborted=false turns=13 b_dmg=0 u_dmg=364593 b_turns=0 fame_gain=0
+T678_CASE side=tank key=crown_30 seed=2 won=true lost=false aborted=false turns=14 b_dmg=0 u_dmg=696124 b_turns=0 fame_gain=0
+T678_CASE side=tank key=crown_30 seed=3 won=true lost=false aborted=false turns=10 b_dmg=0 u_dmg=258891 b_turns=0 fame_gain=0
+T678_EHP key=relic_war mhp=335322(+0.0%) ehp_p=0.24(+0.0%) ehp_m=0.24(+0.0%) win=3/3 med_t=14.0
+T678_CASE side=tank key=relic_war seed=1 won=true lost=false aborted=false turns=14 b_dmg=0 u_dmg=396769 b_turns=0 fame_gain=0
+T678_CASE side=tank key=relic_war seed=2 won=true lost=false aborted=false turns=14 b_dmg=0 u_dmg=481663 b_turns=0 fame_gain=0
+T678_CASE side=tank key=relic_war seed=3 won=true lost=false aborted=false turns=12 b_dmg=0 u_dmg=258648 b_turns=0 fame_gain=0
+T678_EHP key=relic_plague mhp=335322(+0.0%) ehp_p=0.24(+0.0%) ehp_m=0.24(+0.0%) win=3/3 med_t=14.0
+T678_CASE side=tank key=relic_plague seed=1 won=true lost=false aborted=false turns=14 b_dmg=0 u_dmg=275228 b_turns=0 fame_gain=0
+T678_CASE side=tank key=relic_plague seed=2 won=true lost=false aborted=false turns=14 b_dmg=0 u_dmg=334843 b_turns=0 fame_gain=0
+T678_CASE side=tank key=relic_plague seed=3 won=true lost=false aborted=false turns=12 b_dmg=0 u_dmg=226530 b_turns=0 fame_gain=0
+T678_EHP key=relic_famine mhp=335322(+0.0%) ehp_p=0.24(+0.0%) ehp_m=0.24(+0.0%) win=3/3 med_t=13.0
+T678_CASE side=tank key=relic_famine seed=1 won=true lost=false aborted=false turns=13 b_dmg=0 u_dmg=340299 b_turns=0 fame_gain=0
+T678_CASE side=tank key=relic_famine seed=2 won=true lost=false aborted=false turns=14 b_dmg=0 u_dmg=381810 b_turns=0 fame_gain=0
+T678_CASE side=tank key=relic_famine seed=3 won=true lost=false aborted=false turns=12 b_dmg=0 u_dmg=258648 b_turns=0 fame_gain=0
+T678_EHP key=relic_death mhp=335322(+0.0%) ehp_p=0.24(+0.0%) ehp_m=0.24(+0.0%) win=3/3 med_t=14.0
+T678_CASE side=tank key=relic_death seed=1 won=true lost=false aborted=false turns=14 b_dmg=0 u_dmg=263931 b_turns=0 fame_gain=0
+T678_CASE side=tank key=relic_death seed=2 won=true lost=false aborted=false turns=14 b_dmg=0 u_dmg=300503 b_turns=0 fame_gain=0
+T678_CASE side=tank key=relic_death seed=3 won=true lost=false aborted=false turns=12 b_dmg=0 u_dmg=190913 b_turns=0 fame_gain=0
+T678_EHP key=qiyin_bow_crown mhp=335322(+0.0%) ehp_p=0.24(+0.0%) ehp_m=0.24(+0.0%) win=3/3 med_t=13.0
+T678_CASE side=tank key=qiyin_bow_crown seed=1 won=true lost=false aborted=false turns=13 b_dmg=0 u_dmg=263970 b_turns=0 fame_gain=0
+T678_CASE side=tank key=qiyin_bow_crown seed=2 won=true lost=false aborted=false turns=14 b_dmg=0 u_dmg=406561 b_turns=0 fame_gain=0
+T678_CASE side=tank key=qiyin_bow_crown seed=3 won=true lost=false aborted=false turns=12 b_dmg=0 u_dmg=455769 b_turns=0 fame_gain=0
+T678_EHP key=qiyin_great_sword mhp=335322(+0.0%) ehp_p=0.21(-12.5%) ehp_m=0.21(-12.5%) win=3/3 med_t=13.0
+T678_CASE side=tank key=qiyin_great_sword seed=1 won=true lost=false aborted=false turns=13 b_dmg=0 u_dmg=340299 b_turns=0 fame_gain=0
+T678_CASE side=tank key=qiyin_great_sword seed=2 won=true lost=false aborted=false turns=14 b_dmg=0 u_dmg=381810 b_turns=0 fame_gain=0
+T678_CASE side=tank key=qiyin_great_sword seed=3 won=true lost=false aborted=false turns=12 b_dmg=0 u_dmg=258648 b_turns=0 fame_gain=0
+T678_EHP key=qiyin_scales mhp=335322(+0.0%) ehp_p=0.24(+0.0%) ehp_m=0.24(+0.0%) win=3/3 med_t=13.0
+T678_CASE side=tank key=qiyin_scales seed=1 won=true lost=false aborted=false turns=13 b_dmg=0 u_dmg=435111 b_turns=0 fame_gain=0
+T678_CASE side=tank key=qiyin_scales seed=2 won=true lost=false aborted=false turns=14 b_dmg=0 u_dmg=488309 b_turns=0 fame_gain=0
+T678_CASE side=tank key=qiyin_scales seed=3 won=true lost=false aborted=false turns=10 b_dmg=0 u_dmg=330729 b_turns=0 fame_gain=0
+T678_EHP key=qiyin_grey_scythe mhp=335322(+0.0%) ehp_p=0.24(+0.0%) ehp_m=0.24(+0.0%) win=3/3 med_t=13.0
+T678_CASE side=tank key=qiyin_grey_scythe seed=1 won=true lost=false aborted=false turns=13 b_dmg=0 u_dmg=340299 b_turns=0 fame_gain=0
+T678_CASE side=tank key=qiyin_grey_scythe seed=2 won=true lost=false aborted=false turns=14 b_dmg=0 u_dmg=382838 b_turns=0 fame_gain=0
+T678_CASE side=tank key=qiyin_grey_scythe seed=3 won=true lost=false aborted=false turns=12 b_dmg=0 u_dmg=276010 b_turns=0 fame_gain=0
+T678_EHP key=qiyin_seven_seal_scroll mhp=335322(+0.0%) ehp_p=0.24(+0.0%) ehp_m=0.24(+0.0%) win=3/3 med_t=13.0
+T678_CASE side=tank key=qiyin_seven_seal_scroll seed=1 won=true lost=false aborted=false turns=13 b_dmg=0 u_dmg=403833 b_turns=0 fame_gain=0
+T678_CASE side=tank key=qiyin_seven_seal_scroll seed=2 won=true lost=false aborted=false turns=14 b_dmg=0 u_dmg=419694 b_turns=0 fame_gain=0
+T678_CASE side=tank key=qiyin_seven_seal_scroll seed=3 won=true lost=false aborted=false turns=10 b_dmg=0 u_dmg=176768 b_turns=0 fame_gain=0
+T678_ZERO_CHECKS={}
+T678_SLOT_DONE seconds=2803.73

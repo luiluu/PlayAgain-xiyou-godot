@@ -1,0 +1,19 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+VP_TEST_MODE|entry=t438_d271_benchmark|real=false|isolated=false
+=== T438 TEMPLATE B (B_九死4强同级毕业装(含常规神话)) diff=jiusi artifact=cap teams=1 ===
+T438_ROW tpl=B diff=jiusi art=cap floor=31 line=ALL lv=75 win=0/3(0.0%) inst=0 turns=22.0 dead=1.33 falls=2.33 req=73.9(med=75,70..75) myth=42.1%
+T438_ROW tpl=B diff=jiusi art=cap floor=32 line=ALL lv=75 win=0/3(0.0%) inst=0 turns=25.0 dead=0.67 falls=1.67 req=73.9(med=75,70..75) myth=42.1%
+T438_ROW tpl=B diff=jiusi art=cap floor=33 line=ALL lv=75 win=2/3(66.7%) inst=0 turns=9.0 dead=1.33 falls=2.33 req=73.9(med=75,70..75) myth=42.1%
+T438_ROW tpl=B diff=jiusi art=cap floor=34 line=ALL lv=80 win=0/3(0.0%) inst=0 turns=22.7 dead=1.33 falls=2.67 req=77.9(med=80,70..80) myth=70.0%
+T438_ROW tpl=B diff=jiusi art=cap floor=35 line=war lv=80 win=3/3(100.0%) inst=0 turns=3.7 dead=0.00 falls=0.00
+T438_ROW tpl=B diff=jiusi art=cap floor=35 line=famine lv=80 win=3/3(100.0%) inst=0 turns=1.7 dead=0.00 falls=0.00
+T438_ROW tpl=B diff=jiusi art=cap floor=35 line=death lv=80 win=3/3(100.0%) inst=0 turns=5.0 dead=0.00 falls=2.00
+T438_ROW tpl=B diff=jiusi art=cap floor=35 line=plague lv=80 win=3/3(100.0%) inst=0 turns=6.3 dead=0.00 falls=2.00
+T438_ROW tpl=B diff=jiusi art=cap floor=35 line=TOTAL lv=80 win=12/12(100.0%) inst=0 turns=4.2 dead=0.00 falls=1.00 req=77.9(med=80,70..80) myth=70.0%
+T438_ROW tpl=B diff=jiusi art=cap floor=36 line=war lv=81 win=3/3(100.0%) inst=0 turns=5.3 dead=0.00 falls=0.00
+T438_ROW tpl=B diff=jiusi art=cap floor=36 line=famine lv=81 win=3/3(100.0%) inst=0 turns=4.7 dead=0.00 falls=0.00
+T438_ROW tpl=B diff=jiusi art=cap floor=36 line=death lv=81 win=3/3(100.0%) inst=0 turns=6.3 dead=0.00 falls=0.67
+T438_ROW tpl=B diff=jiusi art=cap floor=36 line=plague lv=81 win=3/3(100.0%) inst=0 turns=4.3 dead=0.00 falls=0.33
+T438_ROW tpl=B diff=jiusi art=cap floor=36 line=TOTAL lv=81 win=12/12(100.0%) inst=0 turns=5.2 dead=0.00 falls=0.25 req=78.4(med=80,70..80) myth=80.0%
+T438_DONE seconds=1869.04

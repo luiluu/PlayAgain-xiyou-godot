@@ -1,0 +1,2085 @@
+{
+  "artifact_cap_table": {
+    "crown_bonus_pct": 30.0,
+    "heartsteel_stage": 5.0,
+    "hubris_stage": 1.0
+  },
+  "artifact_mode": "cap",
+  "base_seed": 20261123,
+  "basis": "D271",
+  "floors": [
+    31,
+    32,
+    33,
+    34,
+    35,
+    36
+  ],
+  "force_diff": "",
+  "lines": [
+    "war",
+    "famine",
+    "death",
+    "plague"
+  ],
+  "max_turns": 35,
+  "seconds": 2128.93,
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "task": "T438",
+  "teams_per_template": 1,
+  "templates": {
+    "A": {
+      "artifact_mode": "cap",
+      "difficulty": "jianxian",
+      "floors": {
+        "31": {
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [
+                "535:huaxing:pyro"
+              ],
+              "artifacts": [
+                "头顶+30%",
+                "利维坦5阶",
+                "利维坦5阶"
+              ],
+              "deaths": 0,
+              "enemy_hp0": 5184000,
+              "enemy_hp_left_pct": 1.323,
+              "falls_total": 7,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  535,
+                  5184000.0
+                ]
+              ],
+              "party_hp0": 2223253,
+              "revive_casts": 6,
+              "revive_items": 1,
+              "seed": 1,
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "turns": 35,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "535:huaxing:overdraw"
+              ],
+              "artifacts": [
+                "头顶+30%",
+                "利维坦5阶",
+                "利维坦5阶"
+              ],
+              "deaths": 2,
+              "enemy_hp0": 5184000,
+              "enemy_hp_left_pct": 1.34,
+              "falls_total": 7,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "famine",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  535,
+                  5184000.0
+                ]
+              ],
+              "party_hp0": 2065854,
+              "revive_casts": 2,
+              "revive_items": 3,
+              "seed": 2,
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "turns": 35,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "535:huaxing:knell"
+              ],
+              "artifacts": [
+                "头顶+30%",
+                "利维坦5阶",
+                "利维坦5阶"
+              ],
+              "deaths": 4,
+              "enemy_hp0": 5184000,
+              "enemy_hp_left_pct": 1.358,
+              "falls_total": 11,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "death",
+              "lost": true,
+              "opening_enemies": [
+                [
+                  535,
+                  5184000.0
+                ]
+              ],
+              "party_hp0": 2175935,
+              "revive_casts": 5,
+              "revive_items": 3,
+              "seed": 3,
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 24,
+              "won": false
+            }
+          ],
+          "gear": {
+            "bands": {
+              "60-69": 12,
+              "70-75": 12,
+              "80-81": 0,
+              "<60": 14
+            },
+            "grades": {
+              "不朽": 24,
+              "传说": 12,
+              "史诗及以下": 2,
+              "神话": 0
+            },
+            "myth_ratio": 0.0,
+            "qiyin": 0,
+            "req_max": 75,
+            "req_mean": 63.1,
+            "req_median": 60.0,
+            "req_min": 45,
+            "teams": 1,
+            "total_items": 38,
+            "true_seal": 0
+          },
+          "level": 75,
+          "summary": {
+            "deaths_mean": 2.0,
+            "falls_mean": 8.33,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 1.34,
+            "n": 3,
+            "timeouts": 2,
+            "turns_mean": 31.3,
+            "turns_won_mean": -1.0,
+            "win_rate": 0.0,
+            "wins": 0
+          }
+        },
+        "32": {
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [
+                "536:zhongyan:fervor"
+              ],
+              "artifacts": [
+                "头顶+30%",
+                "利维坦5阶",
+                "利维坦5阶"
+              ],
+              "deaths": 0,
+              "enemy_hp0": 790400,
+              "enemy_hp_left_pct": 0.377,
+              "falls_total": 6,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  536,
+                  790400.0
+                ]
+              ],
+              "party_hp0": 2062004,
+              "revive_casts": 4,
+              "revive_items": 2,
+              "seed": 1,
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "turns": 35,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "536:zhongyan:overdraw"
+              ],
+              "artifacts": [
+                "头顶+30%",
+                "利维坦5阶",
+                "利维坦5阶"
+              ],
+              "deaths": 0,
+              "enemy_hp0": 790400,
+              "enemy_hp_left_pct": 0.786,
+              "falls_total": 1,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "famine",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  536,
+                  790400.0
+                ]
+              ],
+              "party_hp0": 2200475,
+              "revive_casts": 0,
+              "revive_items": 1,
+              "seed": 2,
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "turns": 35,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "536:zhongyan:double"
+              ],
+              "artifacts": [
+                "头顶+30%",
+                "利维坦5阶",
+                "利维坦5阶"
+              ],
+              "deaths": 3,
+              "enemy_hp0": 790400,
+              "enemy_hp_left_pct": 1.344,
+              "falls_total": 6,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "death",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  536,
+                  790400.0
+                ]
+              ],
+              "party_hp0": 2047716,
+              "revive_casts": 0,
+              "revive_items": 3,
+              "seed": 3,
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "turns": 35,
+              "won": false
+            }
+          ],
+          "gear": {
+            "bands": {
+              "60-69": 12,
+              "70-75": 12,
+              "80-81": 0,
+              "<60": 14
+            },
+            "grades": {
+              "不朽": 24,
+              "传说": 12,
+              "史诗及以下": 2,
+              "神话": 0
+            },
+            "myth_ratio": 0.0,
+            "qiyin": 0,
+            "req_max": 75,
+            "req_mean": 63.1,
+            "req_median": 60.0,
+            "req_min": 45,
+            "teams": 1,
+            "total_items": 38,
+            "true_seal": 0
+          },
+          "level": 75,
+          "summary": {
+            "deaths_mean": 1.0,
+            "falls_mean": 4.33,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 0.836,
+            "n": 3,
+            "timeouts": 3,
+            "turns_mean": 35.0,
+            "turns_won_mean": -1.0,
+            "win_rate": 0.0,
+            "wins": 0
+          }
+        },
+        "33": {
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:pyro"
+              ],
+              "artifacts": [
+                "头顶+30%",
+                "利维坦5阶",
+                "利维坦5阶"
+              ],
+              "deaths": 4,
+              "enemy_hp0": 257600,
+              "enemy_hp_left_pct": 0.697,
+              "falls_total": 4,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": true,
+              "opening_enemies": [
+                [
+                  537,
+                  257600.0
+                ]
+              ],
+              "party_hp0": 2066920,
+              "revive_casts": 1,
+              "revive_items": 3,
+              "seed": 1,
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 12,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "930:zhongyan:overdraw"
+              ],
+              "artifacts": [
+                "头顶+30%",
+                "利维坦5阶",
+                "利维坦5阶"
+              ],
+              "deaths": 0,
+              "enemy_hp0": 257600,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 2,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "famine",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  257600.0
+                ]
+              ],
+              "party_hp0": 2208282,
+              "revive_casts": 1,
+              "revive_items": 1,
+              "seed": 2,
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 19,
+              "won": true
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "930:zhongyan:knell"
+              ],
+              "artifacts": [
+                "头顶+30%",
+                "利维坦5阶",
+                "利维坦5阶"
+              ],
+              "deaths": 4,
+              "enemy_hp0": 257600,
+              "enemy_hp_left_pct": 1.028,
+              "falls_total": 8,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "death",
+              "lost": true,
+              "opening_enemies": [
+                [
+                  537,
+                  257600.0
+                ]
+              ],
+              "party_hp0": 2090996,
+              "revive_casts": 1,
+              "revive_items": 3,
+              "seed": 3,
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 14,
+              "won": false
+            }
+          ],
+          "gear": {
+            "bands": {
+              "60-69": 12,
+              "70-75": 12,
+              "80-81": 0,
+              "<60": 14
+            },
+            "grades": {
+              "不朽": 24,
+              "传说": 12,
+              "史诗及以下": 2,
+              "神话": 0
+            },
+            "myth_ratio": 0.0,
+            "qiyin": 0,
+            "req_max": 75,
+            "req_mean": 63.1,
+            "req_median": 60.0,
+            "req_min": 45,
+            "teams": 1,
+            "total_items": 38,
+            "true_seal": 0
+          },
+          "level": 75,
+          "summary": {
+            "deaths_mean": 2.67,
+            "falls_mean": 4.67,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 0.863,
+            "n": 3,
+            "timeouts": 0,
+            "turns_mean": 15.0,
+            "turns_won_mean": 19.0,
+            "win_rate": 0.333,
+            "wins": 1
+          }
+        },
+        "34": {
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:fervor"
+              ],
+              "artifacts": [
+                "头顶+30%",
+                "利维坦5阶",
+                "利维坦5阶"
+              ],
+              "deaths": 0,
+              "enemy_hp0": 24000000,
+              "enemy_hp_left_pct": 1.352,
+              "falls_total": 5,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  24000000.0
+                ]
+              ],
+              "party_hp0": 2193007,
+              "revive_casts": 2,
+              "revive_items": 3,
+              "seed": 1,
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "turns": 35,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:lean"
+              ],
+              "artifacts": [
+                "头顶+30%",
+                "利维坦5阶",
+                "利维坦5阶"
+              ],
+              "deaths": 2,
+              "enemy_hp0": 24000000,
+              "enemy_hp_left_pct": 1.358,
+              "falls_total": 7,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "famine",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  24000000.0
+                ]
+              ],
+              "party_hp0": 2211743,
+              "revive_casts": 2,
+              "revive_items": 3,
+              "seed": 2,
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "turns": 35,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:verdict"
+              ],
+              "artifacts": [
+                "头顶+30%",
+                "利维坦5阶",
+                "利维坦5阶"
+              ],
+              "deaths": 4,
+              "enemy_hp0": 24000000,
+              "enemy_hp_left_pct": 1.118,
+              "falls_total": 5,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "death",
+              "lost": true,
+              "opening_enemies": [
+                [
+                  537,
+                  24000000.0
+                ]
+              ],
+              "party_hp0": 2104299,
+              "revive_casts": 0,
+              "revive_items": 3,
+              "seed": 3,
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 4,
+              "won": false
+            }
+          ],
+          "gear": {
+            "bands": {
+              "60-69": 12,
+              "70-75": 12,
+              "80-81": 0,
+              "<60": 14
+            },
+            "grades": {
+              "不朽": 24,
+              "传说": 12,
+              "史诗及以下": 2,
+              "神话": 0
+            },
+            "myth_ratio": 0.0,
+            "qiyin": 0,
+            "req_max": 75,
+            "req_mean": 63.1,
+            "req_median": 60.0,
+            "req_min": 45,
+            "teams": 1,
+            "total_items": 38,
+            "true_seal": 0
+          },
+          "level": 80,
+          "summary": {
+            "deaths_mean": 2.0,
+            "falls_mean": 5.67,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 1.276,
+            "n": 3,
+            "timeouts": 2,
+            "turns_mean": 24.7,
+            "turns_won_mean": -1.0,
+            "win_rate": 0.0,
+            "wins": 0
+          }
+        },
+        "35": {
+          "by_line": {
+            "death": {
+              "cases": [
+                {
+                  "aborted": false,
+                  "alien": [],
+                  "artifacts": [
+                    "头顶+30%",
+                    "利维坦5阶",
+                    "利维坦5阶"
+                  ],
+                  "deaths": 4,
+                  "enemy_hp0": 668000,
+                  "enemy_hp_left_pct": 0.204,
+                  "falls_total": 10,
+                  "helper": 10,
+                  "hp_audit": {},
+                  "instant_loss": false,
+                  "line": "death",
+                  "lost": true,
+                  "opening_enemies": [
+                    [
+                      71,
+                      668000.0
+                    ]
+                  ],
+                  "party_hp0": 2231218,
+                  "revive_casts": 5,
+                  "revive_items": 3,
+                  "seed": 1,
+                  "team": [
+                    93,
+                    20,
+                    39,
+                    117
+                  ],
+                  "team_idx": 0,
+                  "timeout": false,
+                  "turns": 16,
+                  "won": false
+                },
+                {
+                  "aborted": false,
+                  "alien": [],
+                  "artifacts": [
+                    "头顶+30%",
+                    "利维坦5阶",
+                    "利维坦5阶"
+                  ],
+                  "deaths": 4,
+                  "enemy_hp0": 668000,
+                  "enemy_hp_left_pct": 0.099,
+                  "falls_total": 11,
+                  "helper": 10,
+                  "hp_audit": {},
+                  "instant_loss": false,
+                  "line": "death",
+                  "lost": true,
+                  "opening_enemies": [
+                    [
+                      71,
+                      668000.0
+                    ]
+                  ],
+                  "party_hp0": 2120943,
+                  "revive_casts": 5,
+                  "revive_items": 3,
+                  "seed": 2,
+                  "team": [
+                    93,
+                    20,
+                    39,
+                    117
+                  ],
+                  "team_idx": 0,
+                  "timeout": false,
+                  "turns": 18,
+                  "won": false
+                },
+                {
+                  "aborted": false,
+                  "alien": [],
+                  "artifacts": [
+                    "头顶+30%",
+                    "利维坦5阶",
+                    "利维坦5阶"
+                  ],
+                  "deaths": 4,
+                  "enemy_hp0": 668000,
+                  "enemy_hp_left_pct": 0.042,
+                  "falls_total": 10,
+                  "helper": 10,
+                  "hp_audit": {},
+                  "instant_loss": false,
+                  "line": "death",
+                  "lost": true,
+                  "opening_enemies": [
+                    [
+                      71,
+                      668000.0
+                    ]
+                  ],
+                  "party_hp0": 2033930,
+                  "revive_casts": 5,
+                  "revive_items": 3,
+                  "seed": 3,
+                  "team": [
+                    93,
+                    20,
+                    39,
+                    117
+                  ],
+                  "team_idx": 0,
+                  "timeout": false,
+                  "turns": 16,
+                  "won": false
+                }
+              ],
+              "summary": {
+                "deaths_mean": 4.0,
+                "falls_mean": 10.33,
+                "instant_losses": 0,
+                "loss_enemy_hp_left_pct": 0.115,
+                "n": 3,
+                "timeouts": 0,
+                "turns_mean": 16.7,
+                "turns_won_mean": -1.0,
+                "win_rate": 0.0,
+                "wins": 0
+              }
+            },
+            "famine": {
+              "cases": [
+                {
+                  "aborted": false,
+                  "alien": [],
+                  "artifacts": [
+                    "头顶+30%",
+                    "利维坦5阶",
+                    "利维坦5阶"
+                  ],
+                  "deaths": 0,
+                  "enemy_hp0": 668000,
+                  "enemy_hp_left_pct": 0.0,
+                  "falls_total": 2,
+                  "helper": 10,
+                  "hp_audit": {},
+                  "instant_loss": false,
+                  "line": "famine",
+                  "lost": false,
+                  "opening_enemies": [
+                    [
+                      71,
+                      668000.0
+                    ]
+                  ],
+                  "party_hp0": 2199779,
+                  "revive_casts": 2,
+                  "revive_items": 0,
+                  "seed": 1,
+                  "team": [
+                    93,
+                    20,
+                    39,
+                    117
+                  ],
+                  "team_idx": 0,
+                  "timeout": false,
+                  "turns": 7,
+                  "won": true
+                },
+                {
+                  "aborted": false,
+                  "alien": [],
+                  "artifacts": [
+                    "头顶+30%",
+                    "利维坦5阶",
+                    "利维坦5阶"
+                  ],
+                  "deaths": 0,
+                  "enemy_hp0": 668000,
+                  "enemy_hp_left_pct": 0.0,
+                  "falls_total": 2,
+                  "helper": 10,
+                  "hp_audit": {},
+                  "instant_loss": false,
+                  "line": "famine",
+                  "lost": false,
+                  "opening_enemies": [
+                    [
+                      71,
+                      668000.0
+                    ]
+                  ],
+                  "party_hp0": 2208788,
+                  "revive_casts": 2,
+                  "revive_items": 0,
+                  "seed": 2,
+                  "team": [
+                    93,
+                    20,
+                    39,
+                    117
+                  ],
+                  "team_idx": 0,
+                  "timeout": false,
+                  "turns": 6,
+                  "won": true
+                },
+                {
+                  "aborted": false,
+                  "alien": [],
+                  "artifacts": [
+                    "头顶+30%",
+                    "利维坦5阶",
+                    "利维坦5阶"
+                  ],
+                  "deaths": 0,
+                  "enemy_hp0": 668000,
+                  "enemy_hp_left_pct": 0.0,
+                  "falls_total": 2,
+                  "helper": 10,
+                  "hp_audit": {},
+                  "instant_loss": false,
+                  "line": "famine",
+                  "lost": false,
+                  "opening_enemies": [
+                    [
+                      71,
+                      668000.0
+                    ]
+                  ],
+                  "party_hp0": 2124701,
+                  "revive_casts": 2,
+                  "revive_items": 0,
+                  "seed": 3,
+                  "team": [
+                    93,
+                    20,
+                    39,
+                    117
+                  ],
+                  "team_idx": 0,
+                  "timeout": false,
+                  "turns": 8,
+                  "won": true
+                }
+              ],
+              "summary": {
+                "deaths_mean": 0.0,
+                "falls_mean": 2.0,
+                "instant_losses": 0,
+                "loss_enemy_hp_left_pct": 0.0,
+                "n": 3,
+                "timeouts": 0,
+                "turns_mean": 7.0,
+                "turns_won_mean": 7.0,
+                "win_rate": 1.0,
+                "wins": 3
+              }
+            },
+            "plague": {
+              "cases": [
+                {
+                  "aborted": false,
+                  "alien": [],
+                  "artifacts": [
+                    "头顶+30%",
+                    "利维坦5阶",
+                    "利维坦5阶"
+                  ],
+                  "deaths": 4,
+                  "enemy_hp0": 668000,
+                  "enemy_hp_left_pct": 0.953,
+                  "falls_total": 10,
+                  "helper": 10,
+                  "hp_audit": {},
+                  "instant_loss": false,
+                  "line": "plague",
+                  "lost": true,
+                  "opening_enemies": [
+                    [
+                      71,
+                      668000.0
+                    ]
+                  ],
+                  "party_hp0": 1969775,
+                  "revive_casts": 3,
+                  "revive_items": 3,
+                  "seed": 1,
+                  "team": [
+                    93,
+                    20,
+                    39,
+                    117
+                  ],
+                  "team_idx": 0,
+                  "timeout": false,
+                  "turns": 16,
+                  "won": false
+                },
+                {
+                  "aborted": false,
+                  "alien": [],
+                  "artifacts": [
+                    "头顶+30%",
+                    "利维坦5阶",
+                    "利维坦5阶"
+                  ],
+                  "deaths": 4,
+                  "enemy_hp0": 668000,
+                  "enemy_hp_left_pct": 0.957,
+                  "falls_total": 9,
+                  "helper": 10,
+                  "hp_audit": {},
+                  "instant_loss": false,
+                  "line": "plague",
+                  "lost": true,
+                  "opening_enemies": [
+                    [
+                      71,
+                      668000.0
+                    ]
+                  ],
+                  "party_hp0": 1825617,
+                  "revive_casts": 3,
+                  "revive_items": 3,
+                  "seed": 2,
+                  "team": [
+                    93,
+                    20,
+                    39,
+                    117
+                  ],
+                  "team_idx": 0,
+                  "timeout": false,
+                  "turns": 19,
+                  "won": false
+                },
+                {
+                  "aborted": false,
+                  "alien": [],
+                  "artifacts": [
+                    "头顶+30%",
+                    "利维坦5阶",
+                    "利维坦5阶"
+                  ],
+                  "deaths": 3,
+                  "enemy_hp0": 668000,
+                  "enemy_hp_left_pct": 0.469,
+                  "falls_total": 12,
+                  "helper": 10,
+                  "hp_audit": {},
+                  "instant_loss": false,
+                  "line": "plague",
+                  "lost": false,
+                  "opening_enemies": [
+                    [
+                      71,
+                      668000.0
+                    ]
+                  ],
+                  "party_hp0": 1847336,
+                  "revive_casts": 4,
+                  "revive_items": 3,
+                  "seed": 3,
+                  "team": [
+                    93,
+                    20,
+                    39,
+                    117
+                  ],
+                  "team_idx": 0,
+                  "timeout": true,
+                  "turns": 35,
+                  "won": false
+                }
+              ],
+              "summary": {
+                "deaths_mean": 3.67,
+                "falls_mean": 10.33,
+                "instant_losses": 0,
+                "loss_enemy_hp_left_pct": 0.793,
+                "n": 3,
+                "timeouts": 1,
+                "turns_mean": 23.3,
+                "turns_won_mean": -1.0,
+                "win_rate": 0.0,
+                "wins": 0
+              }
+            },
+            "war": {
+              "cases": [
+                {
+                  "aborted": false,
+                  "alien": [],
+                  "artifacts": [
+                    "头顶+30%",
+                    "利维坦5阶",
+                    "利维坦5阶"
+                  ],
+                  "deaths": 0,
+                  "enemy_hp0": 758000,
+                  "enemy_hp_left_pct": 0.0,
+                  "falls_total": 5,
+                  "helper": 10,
+                  "hp_audit": {},
+                  "instant_loss": false,
+                  "line": "war",
+                  "lost": false,
+                  "opening_enemies": [
+                    [
+                      71,
+                      668000.0
+                    ],
+                    [
+                      2,
+                      30000.0
+                    ],
+                    [
+                      2,
+                      30000.0
+                    ],
+                    [
+                      2,
+                      30000.0
+                    ]
+                  ],
+                  "party_hp0": 2021068,
+                  "revive_casts": 4,
+                  "revive_items": 1,
+                  "seed": 1,
+                  "team": [
+                    93,
+                    20,
+                    39,
+                    117
+                  ],
+                  "team_idx": 0,
+                  "timeout": false,
+                  "turns": 29,
+                  "won": true
+                },
+                {
+                  "aborted": false,
+                  "alien": [],
+                  "artifacts": [
+                    "头顶+30%",
+                    "利维坦5阶",
+                    "利维坦5阶"
+                  ],
+                  "deaths": 0,
+                  "enemy_hp0": 758000,
+                  "enemy_hp_left_pct": 0.0,
+                  "falls_total": 4,
+                  "helper": 10,
+                  "hp_audit": {},
+                  "instant_loss": false,
+                  "line": "war",
+                  "lost": false,
+                  "opening_enemies": [
+                    [
+                      71,
+                      668000.0
+                    ],
+                    [
+                      2,
+                      30000.0
+                    ],
+                    [
+                      2,
+                      30000.0
+                    ],
+                    [
+                      2,
+                      30000.0
+                    ]
+                  ],
+                  "party_hp0": 2138817,
+                  "revive_casts": 4,
+                  "revive_items": 0,
+                  "seed": 2,
+                  "team": [
+                    93,
+                    20,
+                    39,
+                    117
+                  ],
+                  "team_idx": 0,
+                  "timeout": false,
+                  "turns": 21,
+                  "won": true
+                },
+                {
+                  "aborted": false,
+                  "alien": [],
+                  "artifacts": [
+                    "头顶+30%",
+                    "利维坦5阶",
+                    "利维坦5阶"
+                  ],
+                  "deaths": 0,
+                  "enemy_hp0": 758000,
+                  "enemy_hp_left_pct": 0.0,
+                  "falls_total": 4,
+                  "helper": 10,
+                  "hp_audit": {},
+                  "instant_loss": false,
+                  "line": "war",
+                  "lost": false,
+                  "opening_enemies": [
+                    [
+                      71,
+                      668000.0
+                    ],
+                    [
+                      2,
+                      30000.0
+                    ],
+                    [
+                      2,
+                      30000.0
+                    ],
+                    [
+                      2,
+                      30000.0
+                    ]
+                  ],
+                  "party_hp0": 2131821,
+                  "revive_casts": 2,
+                  "revive_items": 2,
+                  "seed": 3,
+                  "team": [
+                    93,
+                    20,
+                    39,
+                    117
+                  ],
+                  "team_idx": 0,
+                  "timeout": false,
+                  "turns": 20,
+                  "won": true
+                }
+              ],
+              "summary": {
+                "deaths_mean": 0.0,
+                "falls_mean": 4.33,
+                "instant_losses": 0,
+                "loss_enemy_hp_left_pct": 0.0,
+                "n": 3,
+                "timeouts": 0,
+                "turns_mean": 23.3,
+                "turns_won_mean": 23.3,
+                "win_rate": 1.0,
+                "wins": 3
+              }
+            }
+          },
+          "gear": {
+            "bands": {
+              "60-69": 12,
+              "70-75": 12,
+              "80-81": 0,
+              "<60": 14
+            },
+            "grades": {
+              "不朽": 24,
+              "传说": 12,
+              "史诗及以下": 2,
+              "神话": 0
+            },
+            "myth_ratio": 0.0,
+            "qiyin": 0,
+            "req_max": 75,
+            "req_mean": 63.1,
+            "req_median": 60.0,
+            "req_min": 45,
+            "teams": 1,
+            "total_items": 38,
+            "true_seal": 0
+          },
+          "level": 80,
+          "summary": {
+            "deaths_mean": 1.92,
+            "falls_mean": 6.75,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 0.454,
+            "n": 12,
+            "timeouts": 1,
+            "turns_mean": 17.6,
+            "turns_won_mean": 15.2,
+            "win_rate": 0.5,
+            "wins": 6
+          }
+        },
+        "36": {
+          "by_line": {
+            "death": {
+              "cases": [
+                {
+                  "aborted": false,
+                  "alien": [],
+                  "artifacts": [
+                    "头顶+30%",
+                    "利维坦5阶",
+                    "利维坦5阶"
+                  ],
+                  "deaths": 4,
+                  "enemy_hp0": 888000,
+                  "enemy_hp_left_pct": 1.033,
+                  "falls_total": 10,
+                  "helper": 10,
+                  "hp_audit": {},
+                  "instant_loss": false,
+                  "line": "death",
+                  "lost": true,
+                  "opening_enemies": [
+                    [
+                      71,
+                      888000.0
+                    ]
+                  ],
+                  "party_hp0": 2258821,
+                  "revive_casts": 5,
+                  "revive_items": 3,
+                  "seed": 1,
+                  "team": [
+                    93,
+                    20,
+                    39,
+                    117
+                  ],
+                  "team_idx": 0,
+                  "timeout": false,
+                  "turns": 20,
+                  "won": false
+                },
+                {
+                  "aborted": false,
+                  "alien": [],
+                  "artifacts": [
+                    "头顶+30%",
+                    "利维坦5阶",
+                    "利维坦5阶"
+                  ],
+                  "deaths": 4,
+                  "enemy_hp0": 888000,
+                  "enemy_hp_left_pct": 0.886,
+                  "falls_total": 9,
+                  "helper": 10,
+                  "hp_audit": {},
+                  "instant_loss": false,
+                  "line": "death",
+                  "lost": true,
+                  "opening_enemies": [
+                    [
+                      71,
+                      888000.0
+                    ]
+                  ],
+                  "party_hp0": 2105461,
+                  "revive_casts": 5,
+                  "revive_items": 3,
+                  "seed": 2,
+                  "team": [
+                    93,
+                    20,
+                    39,
+                    117
+                  ],
+                  "team_idx": 0,
+                  "timeout": false,
+                  "turns": 20,
+                  "won": false
+                },
+                {
+                  "aborted": false,
+                  "alien": [],
+                  "artifacts": [
+                    "头顶+30%",
+                    "利维坦5阶",
+                    "利维坦5阶"
+                  ],
+                  "deaths": 4,
+                  "enemy_hp0": 888000,
+                  "enemy_hp_left_pct": 1.203,
+                  "falls_total": 11,
+                  "helper": 10,
+                  "hp_audit": {},
+                  "instant_loss": false,
+                  "line": "death",
+                  "lost": true,
+                  "opening_enemies": [
+                    [
+                      71,
+                      888000.0
+                    ]
+                  ],
+                  "party_hp0": 2108948,
+                  "revive_casts": 4,
+                  "revive_items": 3,
+                  "seed": 3,
+                  "team": [
+                    93,
+                    20,
+                    39,
+                    117
+                  ],
+                  "team_idx": 0,
+                  "timeout": false,
+                  "turns": 25,
+                  "won": false
+                }
+              ],
+              "summary": {
+                "deaths_mean": 4.0,
+                "falls_mean": 10.0,
+                "instant_losses": 0,
+                "loss_enemy_hp_left_pct": 1.041,
+                "n": 3,
+                "timeouts": 0,
+                "turns_mean": 21.7,
+                "turns_won_mean": -1.0,
+                "win_rate": 0.0,
+                "wins": 0
+              }
+            },
+            "famine": {
+              "cases": [
+                {
+                  "aborted": false,
+                  "alien": [],
+                  "artifacts": [
+                    "头顶+30%",
+                    "利维坦5阶",
+                    "利维坦5阶"
+                  ],
+                  "deaths": 0,
+                  "enemy_hp0": 798000,
+                  "enemy_hp_left_pct": 0.0,
+                  "falls_total": 2,
+                  "helper": 10,
+                  "hp_audit": {},
+                  "instant_loss": false,
+                  "line": "famine",
+                  "lost": false,
+                  "opening_enemies": [
+                    [
+                      71,
+                      708000.0
+                    ],
+                    [
+                      2,
+                      30000.0
+                    ],
+                    [
+                      2,
+                      30000.0
+                    ],
+                    [
+                      2,
+                      30000.0
+                    ]
+                  ],
+                  "party_hp0": 2115093,
+                  "revive_casts": 2,
+                  "revive_items": 0,
+                  "seed": 1,
+                  "team": [
+                    93,
+                    20,
+                    39,
+                    117
+                  ],
+                  "team_idx": 0,
+                  "timeout": false,
+                  "turns": 10,
+                  "won": true
+                },
+                {
+                  "aborted": false,
+                  "alien": [],
+                  "artifacts": [
+                    "头顶+30%",
+                    "利维坦5阶",
+                    "利维坦5阶"
+                  ],
+                  "deaths": 0,
+                  "enemy_hp0": 798000,
+                  "enemy_hp_left_pct": 0.0,
+                  "falls_total": 3,
+                  "helper": 10,
+                  "hp_audit": {},
+                  "instant_loss": false,
+                  "line": "famine",
+                  "lost": false,
+                  "opening_enemies": [
+                    [
+                      71,
+                      708000.0
+                    ],
+                    [
+                      2,
+                      30000.0
+                    ],
+                    [
+                      2,
+                      30000.0
+                    ],
+                    [
+                      2,
+                      30000.0
+                    ]
+                  ],
+                  "party_hp0": 2239045,
+                  "revive_casts": 3,
+                  "revive_items": 1,
+                  "seed": 2,
+                  "team": [
+                    93,
+                    20,
+                    39,
+                    117
+                  ],
+                  "team_idx": 0,
+                  "timeout": false,
+                  "turns": 10,
+                  "won": true
+                },
+                {
+                  "aborted": false,
+                  "alien": [],
+                  "artifacts": [
+                    "头顶+30%",
+                    "利维坦5阶",
+                    "利维坦5阶"
+                  ],
+                  "deaths": 0,
+                  "enemy_hp0": 798000,
+                  "enemy_hp_left_pct": 0.0,
+                  "falls_total": 2,
+                  "helper": 10,
+                  "hp_audit": {},
+                  "instant_loss": false,
+                  "line": "famine",
+                  "lost": false,
+                  "opening_enemies": [
+                    [
+                      71,
+                      708000.0
+                    ],
+                    [
+                      2,
+                      30000.0
+                    ],
+                    [
+                      2,
+                      30000.0
+                    ],
+                    [
+                      2,
+                      30000.0
+                    ]
+                  ],
+                  "party_hp0": 2145615,
+                  "revive_casts": 2,
+                  "revive_items": 0,
+                  "seed": 3,
+                  "team": [
+                    93,
+                    20,
+                    39,
+                    117
+                  ],
+                  "team_idx": 0,
+                  "timeout": false,
+                  "turns": 8,
+                  "won": true
+                }
+              ],
+              "summary": {
+                "deaths_mean": 0.0,
+                "falls_mean": 2.33,
+                "instant_losses": 0,
+                "loss_enemy_hp_left_pct": 0.0,
+                "n": 3,
+                "timeouts": 0,
+                "turns_mean": 9.3,
+                "turns_won_mean": 9.3,
+                "win_rate": 1.0,
+                "wins": 3
+              }
+            },
+            "plague": {
+              "cases": [
+                {
+                  "aborted": false,
+                  "alien": [],
+                  "artifacts": [
+                    "头顶+30%",
+                    "利维坦5阶",
+                    "利维坦5阶"
+                  ],
+                  "deaths": 4,
+                  "enemy_hp0": 264000,
+                  "enemy_hp_left_pct": 0.339,
+                  "falls_total": 5,
+                  "helper": 10,
+                  "hp_audit": {},
+                  "instant_loss": false,
+                  "line": "plague",
+                  "lost": true,
+                  "opening_enemies": [
+                    [
+                      71,
+                      264000.0
+                    ]
+                  ],
+                  "party_hp0": 1672226,
+                  "revive_casts": 0,
+                  "revive_items": 3,
+                  "seed": 1,
+                  "team": [
+                    93,
+                    20,
+                    39,
+                    117
+                  ],
+                  "team_idx": 0,
+                  "timeout": false,
+                  "turns": 21,
+                  "won": false
+                },
+                {
+                  "aborted": false,
+                  "alien": [],
+                  "artifacts": [
+                    "头顶+30%",
+                    "利维坦5阶",
+                    "利维坦5阶"
+                  ],
+                  "deaths": 4,
+                  "enemy_hp0": 264000,
+                  "enemy_hp_left_pct": 1.04,
+                  "falls_total": 6,
+                  "helper": 10,
+                  "hp_audit": {},
+                  "instant_loss": false,
+                  "line": "plague",
+                  "lost": true,
+                  "opening_enemies": [
+                    [
+                      71,
+                      264000.0
+                    ]
+                  ],
+                  "party_hp0": 1879121,
+                  "revive_casts": 3,
+                  "revive_items": 3,
+                  "seed": 2,
+                  "team": [
+                    93,
+                    20,
+                    39,
+                    117
+                  ],
+                  "team_idx": 0,
+                  "timeout": false,
+                  "turns": 21,
+                  "won": false
+                },
+                {
+                  "aborted": false,
+                  "alien": [],
+                  "artifacts": [
+                    "头顶+30%",
+                    "利维坦5阶",
+                    "利维坦5阶"
+                  ],
+                  "deaths": 0,
+                  "enemy_hp0": 264000,
+                  "enemy_hp_left_pct": 0.0,
+                  "falls_total": 4,
+                  "helper": 10,
+                  "hp_audit": {},
+                  "instant_loss": false,
+                  "line": "plague",
+                  "lost": false,
+                  "opening_enemies": [
+                    [
+                      71,
+                      264000.0
+                    ]
+                  ],
+                  "party_hp0": 1930007,
+                  "revive_casts": 2,
+                  "revive_items": 2,
+                  "seed": 3,
+                  "team": [
+                    93,
+                    20,
+                    39,
+                    117
+                  ],
+                  "team_idx": 0,
+                  "timeout": false,
+                  "turns": 11,
+                  "won": true
+                }
+              ],
+              "summary": {
+                "deaths_mean": 2.67,
+                "falls_mean": 5.0,
+                "instant_losses": 0,
+                "loss_enemy_hp_left_pct": 0.69,
+                "n": 3,
+                "timeouts": 0,
+                "turns_mean": 17.7,
+                "turns_won_mean": 11.0,
+                "win_rate": 0.333,
+                "wins": 1
+              }
+            },
+            "war": {
+              "cases": [
+                {
+                  "aborted": false,
+                  "alien": [],
+                  "artifacts": [
+                    "头顶+30%",
+                    "利维坦5阶",
+                    "利维坦5阶"
+                  ],
+                  "deaths": 3,
+                  "enemy_hp0": 890000,
+                  "enemy_hp_left_pct": 0.372,
+                  "falls_total": 12,
+                  "helper": 10,
+                  "hp_audit": {},
+                  "instant_loss": false,
+                  "line": "war",
+                  "lost": false,
+                  "opening_enemies": [
+                    [
+                      71,
+                      800000.0
+                    ],
+                    [
+                      2,
+                      30000.0
+                    ],
+                    [
+                      2,
+                      30000.0
+                    ],
+                    [
+                      2,
+                      30000.0
+                    ]
+                  ],
+                  "party_hp0": 2086984,
+                  "revive_casts": 7,
+                  "revive_items": 3,
+                  "seed": 1,
+                  "team": [
+                    93,
+                    20,
+                    39,
+                    117
+                  ],
+                  "team_idx": 0,
+                  "timeout": true,
+                  "turns": 35,
+                  "won": false
+                },
+                {
+                  "aborted": false,
+                  "alien": [],
+                  "artifacts": [
+                    "头顶+30%",
+                    "利维坦5阶",
+                    "利维坦5阶"
+                  ],
+                  "deaths": 2,
+                  "enemy_hp0": 890000,
+                  "enemy_hp_left_pct": 0.5,
+                  "falls_total": 7,
+                  "helper": 10,
+                  "hp_audit": {},
+                  "instant_loss": false,
+                  "line": "war",
+                  "lost": false,
+                  "opening_enemies": [
+                    [
+                      71,
+                      800000.0
+                    ],
+                    [
+                      2,
+                      30000.0
+                    ],
+                    [
+                      2,
+                      30000.0
+                    ],
+                    [
+                      2,
+                      30000.0
+                    ]
+                  ],
+                  "party_hp0": 2259814,
+                  "revive_casts": 3,
+                  "revive_items": 3,
+                  "seed": 2,
+                  "team": [
+                    93,
+                    20,
+                    39,
+                    117
+                  ],
+                  "team_idx": 0,
+                  "timeout": true,
+                  "turns": 35,
+                  "won": false
+                },
+                {
+                  "aborted": false,
+                  "alien": [],
+                  "artifacts": [
+                    "头顶+30%",
+                    "利维坦5阶",
+                    "利维坦5阶"
+                  ],
+                  "deaths": 4,
+                  "enemy_hp0": 890000,
+                  "enemy_hp_left_pct": 0.102,
+                  "falls_total": 10,
+                  "helper": 10,
+                  "hp_audit": {},
+                  "instant_loss": false,
+                  "line": "war",
+                  "lost": true,
+                  "opening_enemies": [
+                    [
+                      71,
+                      800000.0
+                    ],
+                    [
+                      2,
+                      30000.0
+                    ],
+                    [
+                      2,
+                      30000.0
+                    ],
+                    [
+                      2,
+                      30000.0
+                    ]
+                  ],
+                  "party_hp0": 2223346,
+                  "revive_casts": 7,
+                  "revive_items": 3,
+                  "seed": 3,
+                  "team": [
+                    93,
+                    20,
+                    39,
+                    117
+                  ],
+                  "team_idx": 0,
+                  "timeout": false,
+                  "turns": 30,
+                  "won": false
+                }
+              ],
+              "summary": {
+                "deaths_mean": 3.0,
+                "falls_mean": 9.67,
+                "instant_losses": 0,
+                "loss_enemy_hp_left_pct": 0.325,
+                "n": 3,
+                "timeouts": 2,
+                "turns_mean": 33.3,
+                "turns_won_mean": -1.0,
+                "win_rate": 0.0,
+                "wins": 0
+              }
+            }
+          },
+          "gear": {
+            "bands": {
+              "60-69": 12,
+              "70-75": 12,
+              "80-81": 0,
+              "<60": 14
+            },
+            "grades": {
+              "不朽": 24,
+              "传说": 12,
+              "史诗及以下": 2,
+              "神话": 0
+            },
+            "myth_ratio": 0.0,
+            "qiyin": 0,
+            "req_max": 75,
+            "req_mean": 63.1,
+            "req_median": 60.0,
+            "req_min": 45,
+            "teams": 1,
+            "total_items": 38,
+            "true_seal": 0
+          },
+          "level": 81,
+          "summary": {
+            "deaths_mean": 2.42,
+            "falls_mean": 6.75,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 0.684,
+            "n": 12,
+            "timeouts": 2,
+            "turns_mean": 20.5,
+            "turns_won_mean": 9.8,
+            "win_rate": 0.333,
+            "wins": 4
+          }
+        }
+      },
+      "gear_summary": {
+        "31": {
+          "bands": {
+            "60-69": 12,
+            "70-75": 12,
+            "80-81": 0,
+            "<60": 14
+          },
+          "grades": {
+            "不朽": 24,
+            "传说": 12,
+            "史诗及以下": 2,
+            "神话": 0
+          },
+          "myth_ratio": 0.0,
+          "qiyin": 0,
+          "req_max": 75,
+          "req_mean": 63.1,
+          "req_median": 60.0,
+          "req_min": 45,
+          "teams": 1,
+          "total_items": 38,
+          "true_seal": 0
+        },
+        "32": {
+          "bands": {
+            "60-69": 12,
+            "70-75": 12,
+            "80-81": 0,
+            "<60": 14
+          },
+          "grades": {
+            "不朽": 24,
+            "传说": 12,
+            "史诗及以下": 2,
+            "神话": 0
+          },
+          "myth_ratio": 0.0,
+          "qiyin": 0,
+          "req_max": 75,
+          "req_mean": 63.1,
+          "req_median": 60.0,
+          "req_min": 45,
+          "teams": 1,
+          "total_items": 38,
+          "true_seal": 0
+        },
+        "33": {
+          "bands": {
+            "60-69": 12,
+            "70-75": 12,
+            "80-81": 0,
+            "<60": 14
+          },
+          "grades": {
+            "不朽": 24,
+            "传说": 12,
+            "史诗及以下": 2,
+            "神话": 0
+          },
+          "myth_ratio": 0.0,
+          "qiyin": 0,
+          "req_max": 75,
+          "req_mean": 63.1,
+          "req_median": 60.0,
+          "req_min": 45,
+          "teams": 1,
+          "total_items": 38,
+          "true_seal": 0
+        },
+        "34": {
+          "bands": {
+            "60-69": 12,
+            "70-75": 12,
+            "80-81": 0,
+            "<60": 14
+          },
+          "grades": {
+            "不朽": 24,
+            "传说": 12,
+            "史诗及以下": 2,
+            "神话": 0
+          },
+          "myth_ratio": 0.0,
+          "qiyin": 0,
+          "req_max": 75,
+          "req_mean": 63.1,
+          "req_median": 60.0,
+          "req_min": 45,
+          "teams": 1,
+          "total_items": 38,
+          "true_seal": 0
+        },
+        "35": {
+          "bands": {
+            "60-69": 12,
+            "70-75": 12,
+            "80-81": 0,
+            "<60": 14
+          },
+          "grades": {
+            "不朽": 24,
+            "传说": 12,
+            "史诗及以下": 2,
+            "神话": 0
+          },
+          "myth_ratio": 0.0,
+          "qiyin": 0,
+          "req_max": 75,
+          "req_mean": 63.1,
+          "req_median": 60.0,
+          "req_min": 45,
+          "teams": 1,
+          "total_items": 38,
+          "true_seal": 0
+        },
+        "36": {
+          "bands": {
+            "60-69": 12,
+            "70-75": 12,
+            "80-81": 0,
+            "<60": 14
+          },
+          "grades": {
+            "不朽": 24,
+            "传说": 12,
+            "史诗及以下": 2,
+            "神话": 0
+          },
+          "myth_ratio": 0.0,
+          "qiyin": 0,
+          "req_max": 75,
+          "req_mean": 63.1,
+          "req_median": 60.0,
+          "req_min": 45,
+          "teams": 1,
+          "total_items": 38,
+          "true_seal": 0
+        }
+      },
+      "label": "A_艰险顺推混搭对照(均req≈58)",
+      "teams": [
+        {
+          "field": [
+            93,
+            20,
+            39,
+            117
+          ],
+          "helper": 10,
+          "helper_name": "美娜",
+          "helper_tier": "弱者",
+          "names": [
+            "头柱",
+            "伯伦希尔",
+            "沙和尚",
+            "绯红蔷薇"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "坦克",
+            "辅助"
+          ],
+          "shape": "A",
+          "tiers": [
+            "强者",
+            "弱者",
+            "弱者",
+            "强者"
+          ]
+        }
+      ],
+      "template": "A"
+    }
+  },
+  "version": 2
+}

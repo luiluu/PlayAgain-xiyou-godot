@@ -11,13 +11,15 @@ extends RefCounted
 ##   设 false 回到原版（参照逐行比）。
 static var HELP_FIX := true
 
+## T678 R2 P1-1：天启篇三条新文案（伤害随常态最大生命／无视目标 N% 物防／楼层解锁提示）也要能被清掉，
+##   否则重复 describe、Armors 载入后开卡、切回西游档都会叠行
 const HEART_PATTERNS := ["^(?:心之钢品质|已叠生命|物防结算|心钢层数|心钢|结算)：",
 	"^等级需求：无$", "^基础属性：生命\\+", "^特效：全局回合结束回复", "^战技：巨人吞噬",
-	"^伤害：(\\(?[17]000?＋|\\[(?:700|1000)＋)", "^成长：(巨人吞噬|有效造成生命伤害|心钢层数)",
-	"^效果：(全局回合结束|每回合结束|巨人吞噬|敌方物防)", "^冷却：巨人吞噬", "^进度：心钢", "^旧版生命：", "^成长：额外最大生命", "^本场成长：心钢"]
+	"^伤害：(随常态最大生命提高|\\(?[17]000?＋|\\[(?:700|1000)＋)", "^成长：(巨人吞噬|有效造成生命伤害|心钢层数)",
+	"^效果：(全局回合结束|每回合结束|巨人吞噬|敌方物防)", "^冷却：巨人吞噬", "^进度：(心钢|达到更高楼层)", "^旧版生命：", "^成长：额外最大生命", "^本场成长：心钢"]
 const HUBRIS_PATTERNS := ["^(?:盛名层数|盛名|扬名|(?:Boss|首领)战|阶|参与|结算|增益|持续|穿透|扬名增益|本场待结算盛名)：",
 	"^等级需求：无$", "^基础属性：物攻\\+", "^成长：(普通|盛名层数)",
-	"^效果：(物理伤害忽略|物防穿透|参与击杀|首领|增益刷新|扬名)", "^条件：参与需", "^进度：盛名", "^本场成长：盛名", "^当前增益：扬名"]
+	"^效果：(物理伤害忽略|物防穿透|物理命中的伤害招式无视目标|参与击杀|首领|增益刷新|扬名)", "^条件：参与需", "^进度：(盛名|达到更高楼层)", "^本场成长：盛名", "^当前增益：扬名"]
 const GOLD := "rgba(255,220,100,1)"
 ## T288 分节标记：成长装备说明行属于哪一节（XHelpCard.section_tags 读）。待结算／当前增益 →「这一场」；
 ## heart_rows／hubris_rows 与 rewrite 写的成长、进度、伤害、效果、战技、冷却、条件行 →「成长」
@@ -50,13 +52,13 @@ static func heart_rows(item: Dictionary) -> Array:
 	var lev := XHeartsteel.is_leviathan(item)
 	var capped := XTianqiGear.cap_note("heartsteel_stage", n)  # 天启篇阶数到上限：不再显示升阶进度
 	var rows := ["成长：心钢层数%d；最大生命×%s%s" % [k, number(XHeartsteel.hp_rate(item)), capped],
-		"进度：心钢已达上限，层数照常累积" if capped != "" else "进度：心钢升阶还需%d层" % (XHeartsteel.stage_need(n + 1) - k),
+		"进度：心钢已达上限，层数照常累积" if capped != "" else ("进度：" + XTianqiGear.FLOOR_LOCK_TEXT if XTianqiGear.floor_locked("heartsteel_stage", n) else "进度：心钢升阶还需%d层" % (XHeartsteel.stage_need(n + 1) - k)),
 		damage_text(item),
 		"效果：每回合结束回复%d%%最大生命" % (5 if lev else 3),
 		"战技：巨人吞噬；物理，单体，不可暴击",
 		"冷却：巨人吞噬第2回合可用；冷却2回合" if XHeartsteel.TURN_CD_V035 else "冷却：巨人吞噬开战后行动2次可用；施放后行动3次恢复",
 		"效果：巨人吞噬命中积累心钢，胜利后保留"]
-	if XHeartsteel.growth(item) > 0:
+	if XHeartsteel.growth(item) > 0 and not XTianqiGear.cap_on():
 		rows.insert(2, "成长：额外最大生命＋%d" % XHeartsteel.growth(item))
 	return rows
 
@@ -64,7 +66,19 @@ static func heart_rows(item: Dictionary) -> Array:
 ## H.damageText
 static func damage_text(item: Dictionary) -> String:
 	var lev := XHeartsteel.is_leviathan(item)
-	return "伤害：[%d＋常态最大生命×%s]×%s" % [1000 if lev else 700, "8%" if lev else "6%", number(1.0 + 0.1 * XHeartsteel.eff_stage(item))]
+	if XTianqiGear.cap_on():
+		return DAMAGE_TEXT_TQ  # 天启篇不直写计算式（T678 R1 P3-1）
+	return "伤害：[%d＋常态最大生命×%s]×%s" % [1000 if lev else 700, "8%" if lev else "6%", number(XHeartsteel.cast_scale_for(item))]
+
+
+## 天启篇巨人吞噬伤害说明（帮助卡与锻造预览共用）
+const DAMAGE_TEXT_TQ := "伤害：随常态最大生命提高"
+
+
+## 狂妄／杰作无我穿透行：天启篇写「物理命中的伤害招式无视目标 N% 物防」（每件只写自身数值），西游档照原版「物防穿透 N%」
+static func pierce_text(item) -> String:
+	var pct := roundi(XHubris.pierce_rate(item) * 100.0)
+	return ("效果：物理命中的伤害招式无视目标%d%%物防" if XTianqiGear.cap_on() else "效果：物防穿透%d%%") % pct
 
 
 ## H.skillHelpView（v0.35 起；Window_BattleSkill／Window_SkillList.updateHelp 包装）：巨人吞噬技能卡换成一份拷贝，
@@ -95,8 +109,8 @@ static func hubris_rows(item: Dictionary) -> Array:
 	var lev := XHubris.is_ataraxia(item)
 	var capped := XTianqiGear.cap_note("hubris_stage", n)  # 天启篇阶数到上限：不再显示升阶进度
 	return ["成长：盛名层数%d；扬名时物理攻击×%s%s" % [k, number(XHubris.rate_for(item, k)), capped],
-		"进度：盛名已达上限，层数照常累积" if capped != "" else "进度：盛名升阶还需%d层" % (XHeartsteel.stage_need(n + 1) - k),
-		"效果：物防穿透%d%%" % (27 if lev else 18),
+		"进度：盛名已达上限，层数照常累积" if capped != "" else ("进度：" + XTianqiGear.FLOOR_LOCK_TEXT if XTianqiGear.floor_locked("hubris_stage", n) else "进度：盛名升阶还需%d层" % (XHeartsteel.stage_need(n + 1) - k)),
+		pierce_text(item),
 		"效果：参与击杀获得扬名；首领战中持续造成伤害也可触发",
 		"效果：扬名积累盛名，胜利后保留",
 		"效果：扬名持续%d个完整回合，触发回合不计" % (4 if lev else 3),

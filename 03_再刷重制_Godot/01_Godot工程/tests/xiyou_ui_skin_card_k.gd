@@ -647,7 +647,7 @@ func _forge(s: XState) -> void:
 		page._refresh()
 		await frames()
 		var fsec: Array = sk.card.sections.filter(func(x): return x.title == "锻造后")
-		fit.append([pct, sk.card.natural_height(sk.card.size.x) <= sk.card.size.y + 0.5, fsec.size() == 1 and (fsec[0].rows as Array).size() == 5,
+		fit.append([pct, sk.card.natural_height(sk.card.size.x) <= sk.card.size.y + 0.5, fsec.size() == 1 and (fsec[0].rows as Array).size() == (4 if XTianqiGear.cap_on() else 5),  # T678：天启篇白板归零，不写「基础生命额外＋10000」那行
 			not ("要求" in sk.card.sections.map(func(x): return x.title)) and sk.card.desc == ""])
 		if pct == 130:
 			await shots("craft_forge_pick_font130")
