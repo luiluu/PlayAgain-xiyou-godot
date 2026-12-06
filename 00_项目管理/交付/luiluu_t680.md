@@ -133,7 +133,7 @@
 ## 测试与检查
 
 - 本机专项 `xiyou_tianqi_runeword_sigs.tscn`（返修 R1，临时 HOME，`--audio-driver Dummy`）：**42/42 通过**，退出码 0（初版 39 项［原误写 40 项已纠偏］＋返修 R1 新增 3 项：`r1_p1_swap_helper_sigs_and_once_caps`、`r1_p2_shield_hold_by_source_and_expiry`、`r1_p2_rope_execute_and_act_cap`）。
-- 返修 R1 云端选测：待本提交推送后回填。
+- 返修 R1 云端选测：<https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47614383338> 通过（提交 2233f5a85，473 个场景、16 片；偶发 `xiyou_tianqi_again_use.tscn` 并行失败、单跑通过，算通过）。收尾本机复跑：`xiyou_tianqi_runeword_sigs` 42/42、`xiyou_tianqi_runewords` 35/35、`xiyou_runewords` 23/23，发行空壳 check 通过（102 脚本、1068 函数）。
 - 历史记录（初版交付提交 `6a0e0e7b2`）：云端选测 <https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47592205239> 通过（882 场景、16 片）；短帧 climb（`--vp-mode=climb --vp-ff --vp-frames=40000 --vp-seed=1`）11/11 通过，日志见 `00_项目管理/归档/交付截图/luiluu_t680/vp_climb_40000f_seed1.log`／`_summary.md`。
 
 ## 本分支提交
