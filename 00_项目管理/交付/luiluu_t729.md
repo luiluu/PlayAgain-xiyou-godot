@@ -72,7 +72,7 @@ Godot 4.7.2，`--audio-driver Dummy`，临时 HOME 与独立测试存档，测�
   - `xiyou_lobby_corruption` 295/295，`xiyou_lobby_stage3_adjacent` 118/118，`xiyou_tianqi_lobby_maxstage` 21/21。
   - `xiyou_honghuang_monument` 67/67，`xiyou_fest_lobby` 155/155，`xiyou_airship_fly` 245/245。
 - 语法检查以 Dummy、临时 HOME 串行导入和解析，1364 个脚本零问题。工具快速回归 24 项全过，发行空壳检查 102 个脚本、1076 个函数齐全。
-- R1 云端选测以 `c16c91b89` 为基准，受测提交 `6741da69c`，复用车道产物快照。前台 `gh run watch --exit-status` 确认 8 个分片和汇总任务均通过。[R1 云端选测](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47642895778)
+- R1 云端选测以 `c16c91b89` 为基准，受测提交 `6741da69c`，复用车道产物快照。前台 `gh run watch --exit-status` 确认 8 个分片和汇总任务均通过，结果汇总为 221/221 场景。[R1 云端选测](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47642895778)
 - Map004 可达格 445／448、事件实例 82／86 与天启篇五道隔离在大厅专项复验。R1 未采集截图。85 处最终素材的去涡层支撑与漫画真实露底、18.5 秒单触发仍随卡 2／卡 5 集成验收。
 
 ## 动了的共用函数和开关
