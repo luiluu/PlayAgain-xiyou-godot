@@ -32,7 +32,8 @@ static func _shadow(a) -> bool:
 	if not (SHADOW_KEEP if XTianqi.active(XState.current) else SHADOW_KEEP_XIYOU):
 		return false
 	var logic = _logic.get_ref() if _logic != null else null
-	return logic != null and not logic.actors.has(a)
+	# 没有出战名单的战斗对象（说明卡测试的假战斗等）不判影子
+	return logic != null and logic.get("actors") != null and not logic.actors.has(a)
 
 static var _running := false
 static var _ledger: Array = []  # [{item, gain}]
