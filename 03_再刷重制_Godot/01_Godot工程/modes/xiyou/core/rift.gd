@@ -74,6 +74,7 @@ const STAGE2_IMG := "!Codex_Rift_Stage2"
 const CELL := Vector2i(14, 19)
 const DROP := Vector2i(14, 21)
 const INVESTIGATE_TEXT := "转得比上次快了。贴近了，能听见很远的声音。"
+const INVESTIGATE_TEXT_STAGE4 := "涡口边烧着一层冷冰冰的黑火。往里看久了，里头好像也有东西在看你。"
 ## 「刚播完 rift1 的同一次进大厅」的虚拟键（XConfig.whisper_seen 转来问 this_visit_seen）
 const THIS_VISIT_KEY := "rift1@thisvisit"
 const RIFT2_CONDITION := "window.CodexWhisper&&CodexWhisper.seen('rift1')&&!CodexWhisper.seen('rift2')&&!CodexWhisper.seen('rift1@thisvisit')"
@@ -97,13 +98,14 @@ static func _xiyou_mode(s: XState = null) -> bool:
 
 static func _map_stamp() -> String:
 	var is_tq := XState.current != null and XTianqi.active(XState.current)
-	return "%d|%d|%d|%d|%d|%d|%d|%d|%d" % [
+	return "%d|%d|%d|%d|%d|%d|%d|%d|%d|%d" % [
 		1 if STAGE2 else 0, 1 if STAGE3 else 0, 1 if STAGE4 else 0,
 		1 if RIFT3_ANIM else 0, 1 if RIFT4_ANIM else 0,
 		1 if is_tq else 0,
 		1 if XImportedBalance.RELEASE_CANGLONG else 0,
 		1 if XImportedBalance.RELEASE_XUFENG else 0,
 		1 if XImportedBalance.RELEASE_RIMURU else 0,
+		1 if stage4_vortex_text_active() else 0,
 	]
 
 
@@ -244,6 +246,7 @@ static func patch_map(map_id: int, data) -> void:
 
 static func _patch_vortex(ev: Dictionary) -> void:
 	ev.note = "<codex_rift_stage:2>"
+	var text := _vortex_investigation_text()
 	for p in ev.pages:
 		if str(p.image.characterName) == STAGE1_IMG:
 			p.image.characterName = STAGE2_IMG
@@ -252,9 +255,39 @@ static func _patch_vortex(ev: Dictionary) -> void:
 				c.parameters[0] = STAGE2_IMG
 			elif int(c.code) == 15 and int(c.parameters[0]) == 6:
 				c.parameters[0] = 3
-		for c in p.list:
-			if int(c.code) == 401 and str(c.parameters[0]) == "一股强大的力量将你推了回来。":
-				c.parameters[0] = INVESTIGATE_TEXT
+		_sync_vortex_list(p.list, text, true)
+
+
+static func stage4_vortex_text_active(s: XState = null) -> bool:
+	var st := s if s != null else XState.current
+	return _xiyou_mode(st) and XLobbyCorruption.stage4_vortex_texture(st) != null
+
+
+static func _vortex_investigation_text() -> String:
+	return INVESTIGATE_TEXT_STAGE4 if stage4_vortex_text_active() else INVESTIGATE_TEXT
+
+
+static func _sync_vortex_list(list: Array, text: String, patch_original := false) -> void:
+	for c in list:
+		if int(c.code) != 401 or c.parameters.is_empty():
+			continue
+		var line: String = c.parameters[0]
+		if line in [INVESTIGATE_TEXT, INVESTIGATE_TEXT_STAGE4] \
+				or (patch_original and line == "一股强大的力量将你推了回来。"):
+			c.parameters[0] = text
+
+
+static func sync_live_vortex_text(events: Array) -> void:
+	if not _xiyou_mode():
+		return
+	var text := _vortex_investigation_text()
+	for ev in events:
+		if not is_instance_valid(ev) or ev.event_id not in [VORTEX, BLOCK_L, BLOCK_R]:
+			continue
+		for p in ev.data.pages:
+			_sync_vortex_list(p.list, text)
+		if not ev.page.is_empty():
+			_sync_vortex_list(ev.page.list, text)
 
 
 static func _cond() -> Dictionary:
@@ -544,6 +577,7 @@ static func _rift4_pixel_body(indent := 0) -> Array:
 		_c(401, [rift4_line("stay")], indent),
 		_c(230, [30], indent),
 		_c(205, [RIMURU_EV, _route([[31], [29, 4], [42, 200], [1], [42, 150], [1], [42, 100], [1], [42, 50], [1], [42, 0]])], indent),
+		_c(355, ["CodexRift4.refreshLobby();"], indent),
 		_c(223, [[0, 0, 0, 0], 45, true], indent),
 		_c(101, ["", 0, 2, 1], indent),
 		_c(401, [RIFT4_LINES.after], indent),

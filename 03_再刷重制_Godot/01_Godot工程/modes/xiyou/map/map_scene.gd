@@ -57,6 +57,7 @@ var popups: Array = []              # 出现过的获得提示文字（测试核
 var animations_shown: Array = []    # 播过的动画 {target: 事件号（玩家 0）, anim, frame: 物理帧号}（测试核对用）
 var _pending_popups: Array = []     # 本帧获得的物品（MOG_TreasurePopup 按帧成批，序号决定错开）
 var _bgm_name := ""
+var _stage4_bgm_replaced := false
 var _menu_open := false
 var _hotkeys := XMapHotkeys.new()
 var _milestone_tick := 0
@@ -426,9 +427,10 @@ func _show_map_name(text: String, entering := false) -> void:
 		var start := fade_in + XLobbyCorruption.NAME_GLITCH_DELAY - 1.0 # 滑入占了首秒
 		t.tween_interval(start)
 		t.tween_callback(lobby_fx.start_name_glitch.bind(plate))
-		t.tween_interval(XLobbyCorruption.NAME_GLITCH_SECONDS)
+		var glitch_seconds := lobby_fx.name_glitch_seconds()
+		t.tween_interval(glitch_seconds)
 		t.tween_callback(lobby_fx.clear_name_glitch)
-		var remaining := 1.0 - start - XLobbyCorruption.NAME_GLITCH_SECONDS
+		var remaining := 1.0 - start - glitch_seconds
 		if remaining > 0.0:
 			t.tween_interval(remaining)
 	else:
@@ -467,6 +469,8 @@ func load_map(id: int, x: int, y: int, d: int) -> void:
 	# 换图：旧图事件的并行解释器随 $gameMap.setup 丢弃，这里先叫停，免得等待中的协程在节点释放前后接着执行
 	if is_instance_valid(lobby_fx):
 		lobby_fx.suspend_stage3_audio()
+	if map_id == XLobbyCorruption.MAP_ID and not XTianqi.active(s):
+		bgm.pitch_scale = 1.0
 	_stop_parallels()
 	for n in [lower, upper, chars]:
 		if n:
@@ -561,7 +565,7 @@ func _setup_lobby_fx() -> void:
 		add_child(lobby_fx)
 		lobby_fx.setup(self)
 	else:
-		XLobbyStage3Adjacent.attach(map_id, lower, upper)
+		XLobbyStage3Adjacent.attach(map_id, lower, upper, self)
 
 
 ## 冠军庆典：换图时先拆旧的，到了大厅且活动进行中（开关开着）再建
@@ -652,6 +656,11 @@ func _place_party(x: int, y: int, d: int) -> void:
 
 
 func _process(delta: float) -> void:
+	if _stage4_bgm_replaced and map_id == XLobbyCorruption.MAP_ID and not bgm.stream_paused \
+			and (not XLobbyCorruption.STAGE4_ENABLED or not XLobbyCorruption.STAGE4_BGM) \
+			and not XTianqi.active(XState.current):
+		_stage4_bgm_replaced = false
+		_replace_bgm(XLobbyCorruption.STAGE3_BGM_TRACK, _bgm_audio)
 	if XState.current:
 		XState.current.play_seconds += XSpeedGear.real_seconds(delta)  # 游戏时间按真实时间，不随变速齿轮变快（同原版 frameCount）
 		# Star_PetSystem：新游戏／读档后每 5 分钟查一次神秘生物刷新（改事件独立开关，见 XPetCapture）
@@ -1119,6 +1128,8 @@ func run_event(e: MVEvent) -> void:
 		e.set_direction(MVCharacter.reverse_dir(player.direction))
 	var ev_id := e.event_id
 	var rerun_key := "%d:%d:%d" % [map_id, ev_id, e.page_index]
+	if map_id == XLobbyCorruption.MAP_ID and ev_id in [XRift.VORTEX, XRift.BLOCK_L, XRift.BLOCK_R]:
+		XRift.sync_live_vortex_text([e])
 	var interp := MVInterpreter.new(self, map_id, ev_id, e.command_list())
 	running_event_id = ev_id
 	if is_instance_valid(lobby_fx) and lobby_fx.rift_event_running():
@@ -1559,21 +1570,78 @@ func transfer(id: int, x: int, y: int, d: int, fade_type := 0) -> void:
 	await load_map(id, x, y, d if d > 0 else player.direction)
 	await transfer_fade(false, fade_type)
 
-func play_bgm(audio) -> void:
-	var name := str(audio.get("name", "")) if audio is Dictionary else ""
-	if name == _bgm_name:
-		return
+func _resolve_bgm_path(target: String) -> String:
+	if target.is_empty():
+		return ""
+	if target.begins_with("res://"):
+		return target if ResourceLoader.exists(target) else ""
+	return XDB.audio_path("bgm", target)
+
+
+func _replace_bgm(target: String, audio: Dictionary) -> bool:
+	var path := _resolve_bgm_path(target)
+	var stream := load(path) as AudioStream if not path.is_empty() else null
+	if stream == null:
+		return false
 	if is_instance_valid(lobby_fx):
 		lobby_fx.reset_stage3_bgm()
-	_bgm_name = name
-	_bgm_audio = (audio as Dictionary).duplicate() if audio is Dictionary and name != "" else null
-	var p := XDB.audio_path("bgm", name) if name != "" else ""
 	XAudio.stop_fade(bgm)
 	bgm.stop()
-	if p != "":
-		bgm.stream = load(p)
-		bgm.volume_db = linear_to_db(float(audio.get("volume", 90)) / 100.0)
-		bgm.play()
+	_bgm_name = target
+	var source := str(audio.get("name", ""))
+	_stage4_bgm_replaced = source == XLobbyCorruption.STAGE3_BGM_TRACK and target != source
+	_bgm_audio = audio.duplicate()
+	_bgm_audio["name"] = target
+	bgm.stream = stream
+	if map_id == XLobbyCorruption.MAP_ID and not XTianqi.active(XState.current):
+		bgm.pitch_scale = 1.0
+	bgm.volume_db = linear_to_db(float(audio.get("volume", 90)) / 100.0)
+	bgm.stream_paused = false
+	bgm.play(0.0)
+	return true
+
+
+func play_bgm(audio) -> void:
+	var source := str(audio.get("name", "")) if audio is Dictionary else ""
+	if source.is_empty():
+		if is_instance_valid(lobby_fx):
+			lobby_fx.reset_stage3_bgm()
+		XAudio.stop_fade(bgm)
+		bgm.stop()
+		bgm.stream = null
+		_bgm_name = ""
+		_stage4_bgm_replaced = false
+		_bgm_audio = null
+		return
+	var target := XLobbyCorruption.stage4_bgm_override(map_id, source)
+	if target == _bgm_name:
+		return
+	if not _replace_bgm(target, audio) and target != source and (source != _bgm_name or bgm.stream == null):
+		_replace_bgm(source, audio)
+
+
+func refresh_stage4_lobby(apply_bgm := false) -> bool:
+	if not is_inside_tree() or map_id != XLobbyCorruption.MAP_ID:
+		return false
+	var switched := is_instance_valid(lobby_fx) and lobby_fx.refresh_stage4()
+	if apply_bgm:
+		apply_stage4_bgm(false, 0.0)
+	return switched
+
+
+func apply_stage4_bgm(was_suspended := false, resume_pos := 0.0) -> void:
+	if not is_inside_tree() or map_id != XLobbyCorruption.MAP_ID or not is_instance_valid(bgm):
+		return
+	var target := XLobbyCorruption.stage4_bgm_override(map_id, _bgm_name)
+	var audio: Dictionary = _bgm_audio if _bgm_audio is Dictionary else {}
+	if target != _bgm_name and _replace_bgm(target, audio):
+		XAudio.fade_in(bgm, 1.2)
+	elif was_suspended and bgm.stream != null:
+		bgm.stream_paused = false
+		if not bgm.playing:
+			bgm.play(resume_pos)
+		XAudio.fade_in(bgm)
+
 
 ## 事件指令 261 播放电影（MVInterpreter._host_command）：XMoviePlayer 盖在画面上，放完再接着执行
 func play_movie(name: String) -> void:
@@ -1710,6 +1778,8 @@ func start_battle(troop_id: int, can_escape: bool, can_lose: bool, random_encoun
 	if is_instance_valid(lobby_fx):
 		lobby_fx.suspend_stage3_audio()
 	me.stop()
+	if map_id == XLobbyCorruption.MAP_ID and not XTianqi.active(XState.current):
+		bgm.pitch_scale = 1.0
 	bgm.stream_paused = true
 	bgs.stream_paused = true
 	var transition := XBattleTransition.enabled()
@@ -2156,6 +2226,7 @@ func game_over() -> void:
 	bgm.stop()
 	bgs.stop()
 	_bgm_name = ""
+	_stage4_bgm_replaced = false
 	play_me(XDB.system().get("gameoverMe", {}))
 	var screen := XGameOverScreen.new()
 	screen.battle_shot = last_battle_shot
