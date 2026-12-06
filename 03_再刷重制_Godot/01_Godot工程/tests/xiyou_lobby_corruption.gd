@@ -519,6 +519,8 @@ func _test_stage4_paused_visual() -> void:
 		and not fx._crack_base.visible and not fx._wall_veins_node.visible and not fx._crack_scorch.visible
 		and is_instance_valid(shadow) and is_equal_approx(shadow.self_modulate.a, 0.32)
 		and map.bgm.stream_paused and map.bgm.stream == old)
+	check("s4.P3-6.ground_drawn_before_effects", fx._art_runoff.get_index() < fx._floats_node.get_index()
+		and fx._art_runoff.get_index() < fx._motes_node.get_index() and fx._art_runoff.get_index() < fx._corners_node.get_index())
 	await close(map)
 
 

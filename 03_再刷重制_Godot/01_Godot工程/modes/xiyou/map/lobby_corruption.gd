@@ -675,6 +675,13 @@ func _rebuild_stage_art() -> void:
 	_art_foregrounds.clear()
 	_s4_floor_images.clear()
 	_build_stage_art()
+	# 新底图与根脉和旧浮砖、裂纹、光尘用同一 Z 层，热切后仍按建图顺序绘制。
+	var ground_order := _desat.get_index() + 1
+	var art_layers := [_art_void, _art_backdrop, _art_foreground, _art_roots, _art_runoff]
+	for node in get_children():
+		if node in art_layers:
+			move_child(node, ground_order)
+			ground_order += 1
 	_pick_floats()
 	_floats_node.queue_redraw()
 
