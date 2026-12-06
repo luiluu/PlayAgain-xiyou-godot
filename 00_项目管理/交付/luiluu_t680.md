@@ -15,6 +15,12 @@
 - 全部钩子走 `XTianqiRunewords.on()`（即 `XTianqi.active`）守卫，西游档零改动。
 - 玩家可见：天启篇符文之语招牌效果生效（本单不改界面文字，招牌说明文字另卡）。
 
+## 优化登记草稿
+
+| 编号 | 位置 | 原版行为 | 优化 | 理由 | 恢复方法 | 执行者 | 状态 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| O-待定 | `modes/xiyou/core/tianqi_runeword_sigs.gd` `XTianqiRunewordSigs.ENABLED`／`BATCH_2L`／`BATCH_2M`／`BATCH_2N`／`BATCH_2O` | （天启篇新增）符文之语只有 2K 数段，招牌效果不生效 | 天启篇 36 条符文之语招牌按四批生效，只做机制、条件增伤进全伤池、次段管控、2O 丹书铁券每场全队 1 次；西游档零改动 | 养成方案 v0.3 第三节第 2 条＋预算稿 v0.16 附表一＋D290（Kyo 12-03 事项 73，T680） | `XTianqiRunewordSigs.ENABLED = false`（全关，只留 2K）或单关某批 `BATCH_2x = false` | 小A／cc（T680） | 保留 |
+
 ## 交接板
 
 - 下一步：分批消融在 D271 基准 32／33 层看不出 2L／2M／2N 的差别（见下「数值报告」），要量各批贡献得另选会被这些招牌吃到的层或配置，建议并进 T450 统一重标或另开量数卡。
@@ -38,6 +44,8 @@
 | `damage.gd`：`normalAdd`、`tianqi` 终伤乘、元素抗性、扉页弱点 | 同上 | 西游档／关开关时加 0、乘 1、抗性原样 |
 | `actor.gd`（能否装备、`param_rate`、无法行动、`on_death`、加状态）、`battler.gd`（敌方 `param_rate`）、`preempt.gd`（不被偷袭）、`resource_context.gd`／`shield_ledger.gd`（护盾来源登记） | 同上 | 同上，守卫为假时无动作 |
 | `battle_logic` 附加状态几率加 `debuff_rate_add`；`tianqi_skills.after_formula` 护盾乘 `shield_mult` | 各 1 处 | 2K 接口，西游档返回 0／1.0；天启篇只对生效配方为减益／护盾类的人有效 |
+
+调用方逐处结论（交付自检粗数：`setup` 1415、`end_battle` 950、`apply` 303、`end_turn` 215、`can_use` 181、`can_equip` 104、`grant` 101、`can_move` 92、`param_rate` 67＋67、`battle_skills` 25、`item_eva` 23 处，按函数名粗数，同名别的类也算）：本单没改这些函数的签名和返回类型，只在函数体内加一行钩子调用，所以调用方 N 处都不受签名影响；钩子在 `XTianqiRunewords.on()` 为假（西游档、`ENABLED=false`）时返回原值／空／1.0，调用方拿到的结果与改前相同。行为改变只发生在天启篇且角色戴了带招牌的符文之语时，由专项 `xiyou_tianqi_runeword_sigs` 40 项逐条覆盖，`xiyou_zero_changes` 在西游档开局实测守卫；云端选测 882 个场景（含西游档战斗、存档、虚拟玩家）通过。
 
 ## 数值报告：同种子消融（来源 D290；基准 D271 五档基准队 T438 脚手架 A～D 四档，32／33 层，战争线，上限 25 回合，种子 1／2／3，全部计入，没有事件中止场需要剔除）
 
