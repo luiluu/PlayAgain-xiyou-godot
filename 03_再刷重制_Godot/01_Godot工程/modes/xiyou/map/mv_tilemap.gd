@@ -147,6 +147,11 @@ static func _water_split(ids: Array) -> int:
 	return 0
 
 
+## 本层绘制序列中是否包含 A1，供邻室深空遮罩与格罩导出复用。
+func water_at(x: int, y: int) -> bool:
+	return _has_a1 and _water_split(_tiles_at(x, y)) > 0
+
+
 func _draw_part(part: Part, r: Rect2i, water: bool) -> void:
 	_canvas = part
 	if water:

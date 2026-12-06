@@ -45,6 +45,8 @@ static var STAGE4_NPC_LINES := true
 static var STAGE4_NAME_GLITCH := true
 static var STAGE4_AMBIENT := true
 static var STAGE4_ADJACENT := true
+## V2 的实机演出入口读取；关闭时走瞬间热切。
+static var STAGE4_TRANSFORM := true
 
 static var STAGE_OVERRIDE := 0
 ## 没有 XRift（漩涡二阶段还没合进来）时的阶段：本次整包定 2
@@ -81,19 +83,58 @@ static var DECAY_LAMP_TEX := "res://content/lobby/decay_lamp_stage3.png"
 static var WHISPER_AUDIO := "res://content/lobby/rift_whisper_stage3.ogg"
 const STAGE3_ART_DIR := "res://content/lobby/"
 const STAGE4_ART_PREFIX := STAGE3_ART_DIR + "hall_stage4_"
-const STAGE4_VORTEX_PATH := STAGE4_ART_PREFIX + "vortex.png"
+const STAGE4_GROUND_PARTS := ["backdrop", "backdrop_fest", "foreground", "foreground_fest", "roots", "runoff"]
+const STAGE4_VORTEX_PARTS := ["vortex_abyss", "vortex_core"]
+const STAGE4_VORTEX_SIZES := [Vector2(2112, 2112), Vector2(768, 384)]
+const STAGE4_VORTEX_RADIUS := 5.5
+const STAGE4_INTAKE_RADIUS := 15.0
+const STAGE4_FLOAT_SUPPORT_ALPHA := 0.90
 const STAGE4_BGM_PATH := STAGE4_ART_PREFIX + "bgm.ogg"
 const STAGE4_BGM_FALLBACK := "MZre_Dungeon7"
 const STAGE4_FLAME_PATH := STAGE3_ART_DIR + "rift_flame_stage4.ogg"
 const STAGE4_MAP_SIZE := Vector2(1392, 1584)
-const STAGE4_VORTEX_SIZE := Vector2(2688, 1344)
-const STAGE4_VORTEX_STAT_MS := 1000
-static var _stage4_vortex_checked := false
-static var _stage4_vortex_cached_ref: Resource
-static var _stage4_vortex_atlas: Texture2D
-static var _stage4_vortex_next_stat := 0
-static var _stage4_vortex_mtime := 0
-static var _stage4_vortex_import_mtime := 0
+const STAGE4_ART_STAT_MS := 1000
+
+# 缓存失败项，避免每帧碰磁盘。路径接管不经过磁盘，也要立即识别。
+class Stage4TextureGroup:
+	var _next_stat := 0
+	var _entries := {}
+
+	func textures(parts: Array, sizes: Array) -> Array[Texture2D]:
+		var now := Time.get_ticks_msec()
+		var check_disk := now >= _next_stat
+		if check_disk:
+			_next_stat = now + STAGE4_ART_STAT_MS
+		var result: Array[Texture2D] = []
+		for i in parts.size():
+			var path := STAGE4_ART_PREFIX + str(parts[i]) + ".png"
+			var row: Dictionary = _entries.get(path, {})
+			var cached := ResourceLoader.get_cached_ref(path)
+			var cached_id := cached.get_instance_id() if cached != null else 0
+			var stamp: Array = row.get("stamp", [0, 0])
+			var disk_changed := false
+			if check_disk:
+				var found := [FileAccess.get_modified_time(path), FileAccess.get_modified_time(path + ".import")]
+				disk_changed = found != stamp and not row.is_empty()
+				stamp = found
+			if row.is_empty() or cached_id != row.id or disk_changed:
+				var texture := cached as Texture2D
+				var use_disk: bool = cached == null or (disk_changed and cached_id == row.id)
+				var removed: bool = disk_changed and stamp[0] == 0 and row.stamp[0] != 0
+				if use_disk:
+					texture = null
+					if not removed and ResourceLoader.exists(path, "Texture2D"):
+						texture = ResourceLoader.load(path, "Texture2D", ResourceLoader.CACHE_MODE_IGNORE) as Texture2D
+				row = {"id": cached_id, "stamp": stamp, "texture": texture if texture != null and texture.get_size() == sizes[i] else null}
+				_entries[path] = row
+			result.append(row.texture)
+		if result.has(null):
+			result.clear()
+		return result
+
+static var _stage4_ground_cache := Stage4TextureGroup.new()
+static var _stage4_vortex_cache := Stage4TextureGroup.new()
+static var _stage4_live: XLobbyCorruption
 const STAGE3_RIFT_EVENT := 75
 
 ## 原事件跑完后追加的一句：事件号 → [脸图, 脸号, 名字, 文字]（名字空＝旁白）
@@ -119,8 +160,8 @@ const STAGE3_AFTER_LINES := {
 const STAGE4_AFTER_LINES := {
 	50: ["", 0, "讨债人", "地都塌成这样了，居然还敢往这儿跑？……行，账簿没掉进底下，你的买卖照算。"],
 	7: ["People12", 6, "大工匠", "我说里头是空的吧！这下全塌透了。我刚拿那些黑根把几块浮砖搭住了，凑合能走，别往下看。"],
-	1: ["Evil1", 6, "奥尔夫尼", "连这间屋子自己都保不住原来的模样了……好在南边刚来了一位不简单的新客，门后倒是清静。"],
-	40: ["", 0, "魂灯商人", "灯芯早灭了，现在烧着的是别处的冷火……南边那道蓝光，把好些乱窜的东西挡在了门外。"],
+	1: ["Evil1", 6, "奥尔夫尼", "连这间屋子自己都保不住原来的模样了……南边刚来了一位不简单的新客，门后塌成那样，倒还肯在那儿落脚。"],
+	40: ["", 0, "魂灯商人", "灯芯早灭了，现在烧着的是别处的冷火……南边那扇门里头，还有一圈淡淡的蓝光。"],
 	21: ["", 0, "", "……镜子里还是站着你。只是它的影子贴在镜框边上，慢了一拍，才收回去。"],
 	25: ["", 0, "", "……木桩底下的枯根已经缠上来了。摸上去不再像木头，倒有点像干硬的骨头。"],
 }
@@ -166,7 +207,7 @@ const NAME_GLITCH_SECONDS := 0.28
 const STAGE4_NAME_GLITCH_LINES := ["方桌残厅", "无底大厅", "？桌？厅", "方桌……？", "旧厅遗骸"]
 const STAGE4_AMBIENT_LINES := [
 	"脚下的石板，好像悬在半空。", "漩涡边上，燃着一圈发冷的黑火。", "刚才有道影子，轮廓不太像人。",
-	"墙上那几幅画，里头已经空了。", "四个角落的风，冷热都不一样。", "南边那扇门后头，倒比这里安稳些。",
+	"墙上那几幅画，里头已经空了。", "四个角落的风，冷热都不一样。", "南边那扇门后头，也塌下去了。",
 ]
 const MAX_MOTES := 28
 const HUM_FAR := 9.0
@@ -292,7 +333,13 @@ var _s3 := false             # 建层时是否处于三阶激活态（非天启�
 var _s4_applied := false
 var _s4_art_ready := false
 var _s4_vortex_ready := false
-var _s4_art_requested := false
+var _s4_ground: Array[Texture2D] = []
+var _s4_reveal := 1.0
+var _art_under: Node2D
+var _art_abyss: Sprite2D
+var _art_core: Sprite2D
+var _art_veil: ColorRect
+var _s4_old_vortex: Sprite2D
 var _s4_floor_images: Array[Image] = []
 var _art_void: Node2D
 var _art_vortex_s3: Texture2D
@@ -422,32 +469,32 @@ static func stage4_active(s: Variant = false) -> bool:
 		and not XTianqi.active(st) and XRift.stage() >= 4 and (STAGE_OVERRIDE <= 0 or STAGE_OVERRIDE >= 4)
 
 
-## Group B 的贴图和事件正文共用同一个加载及尺寸判定。
+## Group A：热切与演出预检共用这一处六件套判定。
+static func stage4_ground_textures() -> Array[Texture2D]:
+	if not STAGE4_ART:
+		return []
+	var sizes := []
+	sizes.resize(STAGE4_GROUND_PARTS.size())
+	sizes.fill(STAGE4_MAP_SIZE)
+	return _stage4_ground_cache.textures(STAGE4_GROUND_PARTS, sizes)
+
+
+## 现有调查接口只看是否有贴图。主厅已建图时读取同一帧提交的涡组；
+## 预载地图则复用 A、B 校验。输入事件先于 _process 时也不会读到下一帧的调查句。
 static func stage4_vortex_texture(s: XState) -> Texture2D:
-	if not STAGE4_VORTEX or not stage4_active(s):
-		_stage4_vortex_checked = false
+	if not stage4_active(s):
 		return null
-	var cached := ResourceLoader.get_cached_ref(STAGE4_VORTEX_PATH)
-	var now := Time.get_ticks_msec()
-	var disk_changed := false
-	if not _stage4_vortex_checked or now >= _stage4_vortex_next_stat:
-		var mtime := FileAccess.get_modified_time(STAGE4_VORTEX_PATH)
-		var import_mtime := FileAccess.get_modified_time(STAGE4_VORTEX_PATH + ".import")
-		disk_changed = _stage4_vortex_next_stat != 0 and (
-			mtime != _stage4_vortex_mtime or import_mtime != _stage4_vortex_import_mtime)
-		_stage4_vortex_mtime = mtime
-		_stage4_vortex_import_mtime = import_mtime
-		_stage4_vortex_next_stat = now + STAGE4_VORTEX_STAT_MS
-	if _stage4_vortex_checked and cached == _stage4_vortex_cached_ref and not disk_changed:
-		return _stage4_vortex_atlas
-	# 内存替换立即认；磁盘只查时间戳，缺件、加载失败和错尺寸也缓存。
-	_stage4_vortex_cached_ref = cached
-	var atlas := cached as Texture2D
-	if (cached == null or disk_changed) and ResourceLoader.exists(STAGE4_VORTEX_PATH, "Texture2D"):
-		atlas = ResourceLoader.load(STAGE4_VORTEX_PATH, "Texture2D", ResourceLoader.CACHE_MODE_IGNORE) as Texture2D
-	_stage4_vortex_atlas = atlas if atlas != null and atlas.get_size() == STAGE4_VORTEX_SIZE else null
-	_stage4_vortex_checked = true
-	return _stage4_vortex_atlas
+	if s == XState.current and is_instance_valid(_stage4_live) and not _stage4_live.is_queued_for_deletion() \
+			and _stage4_live.host.map_id == MAP_ID and _stage4_live.host.lobby_fx == _stage4_live:
+		return _stage4_live._art_abyss.texture if _stage4_live._s4_vortex_ready else null
+	var pair := _stage4_vortex_textures(stage4_ground_textures())
+	return pair[0] if not pair.is_empty() else null
+
+
+static func _stage4_vortex_textures(ground: Array[Texture2D]) -> Array[Texture2D]:
+	if not STAGE4_VORTEX or ground.is_empty():
+		return []
+	return _stage4_vortex_cache.textures(STAGE4_VORTEX_PARTS, STAGE4_VORTEX_SIZES)
 
 
 static func _load_stage4_texture(path: String, size: Vector2) -> Texture2D:
@@ -468,18 +515,18 @@ func _stage4_on() -> bool:
 	return _s4_applied and host.map_id == MAP_ID and stage4_active()
 
 
-func refresh_stage4() -> bool:
+func refresh_stage4(handover_vortex := false) -> bool:
 	var s := XState.current
 	if not is_instance_valid(host) or not host.is_inside_tree() or host.map_id != MAP_ID or not stage4_active(s):
 		return false
 	if _s4_applied:
-		_refresh_vortex_art()
+		_refresh_stage4_art(handover_vortex)
 		return true
 	var r := record(s)
 	r["maxStage"] = maxi(int(r.get("maxStage", 1)), 4)
 	_s4_applied = true
 	XRift.clear_cache()
-	_rebuild_stage_art()
+	_refresh_stage4_art(handover_vortex)
 	_prepare_stage4_atmosphere()
 	clear_name_glitch()
 	if is_instance_valid(_ambient):
@@ -489,6 +536,39 @@ func refresh_stage4() -> bool:
 	XRift.sync_live_vortex_text(host.events)
 	_maybe_ambient.call_deferred()
 	return true
+
+
+func take_old_vortex() -> Sprite2D:
+	var sprite := _s4_old_vortex
+	_s4_old_vortex = null
+	return sprite
+
+
+func stage4_layer(layer_name: String) -> CanvasItem:
+	match layer_name:
+		"under": return _art_under
+		"void": return _art_void
+		"abyss": return _art_abyss
+		"core": return _art_core
+		"veil": return _art_veil
+		"backdrop": return _art_backdrop if _s4_art_ready else null
+		"runoff": return _art_runoff if _s4_art_ready else null
+		"roots": return _art_roots if _s4_art_ready else null
+		"foreground": return _art_foreground if _s4_art_ready else null
+		"corner_lights": return _corners_node
+		"motes": return _motes_node
+		"floats": return _floats_node
+		"vortex_s3": return _art_vortex
+	return null
+
+
+func set_stage4_reveal(t: float) -> void:
+	_s4_reveal = clampf(t, 0.0, 1.0)
+	_update_corner_lights()
+	if _motes_node != null:
+		_motes_node.modulate.a = _s4_reveal if _s4_lighting else 1.0
+	if _floats_node != null:
+		_floats_node.queue_redraw()
 
 
 func _s3_ground() -> bool:
@@ -574,7 +654,15 @@ func setup(map: XMapScene) -> void:
 	_s3_stump = _s3 and STAGE3_STUMP
 	_s3_investigations = _s3 and STAGE3_INVESTIGATIONS
 	_build_desat()
+	if _s3:
+		_stage4_live = self
+		_art_vortex_event = _event_by_id(STAGE3_RIFT_EVENT)
+		_art_vortex_s3 = _stage3_texture("hall_stage3_vortex.png")
+	if _s4_applied:
+		_s4_ground = stage4_ground_textures()
 	_build_stage_art()
+	_refresh_vortex_art()
+	_update_stage3_art(XFestLobby.decor())
 	_s4_lighting = _stage4_on() and STAGE4_LIGHT_FX
 	_build_corners()
 	if _s4_applied:
@@ -588,6 +676,7 @@ func setup(map: XMapScene) -> void:
 	if SCALE_TEX != "" and ResourceLoader.exists(SCALE_TEX):
 		_scale_tex = load(SCALE_TEX)
 	_motes_node = _layer(_draw_motes)
+	_update_mote_depth()
 	_build_wall_veins()
 	_build_decay_props()
 	if _s3_stump:
@@ -624,6 +713,10 @@ func _prepare_stage4_atmosphere() -> void:
 
 
 func _exit_tree() -> void:
+	if is_instance_valid(_s4_old_vortex):
+		_s4_old_vortex.queue_free()
+	if _stage4_live == self:
+		_stage4_live = null
 	suspend_stage3_audio()
 	if _art_upper_hidden and is_instance_valid(_art_upper):
 		_art_upper.show()
@@ -673,22 +766,29 @@ func _art_sprite(label: String, tex: Texture2D, z: int) -> Sprite2D:
 
 ## 图层只管画面。通行和事件继续由原 Map004 驱动。
 func _build_stage_art() -> void:
-	_s4_art_requested = _stage4_on() and STAGE4_ART
-	_s4_art_ready = _s4_art_requested and _build_stage4_ground()
-	if not _s4_art_ready:
+	_s4_art_ready = not _s4_ground.is_empty()
+	if _s4_art_ready:
+		_build_stage4_ground()
+	else:
 		_build_stage3_ground()
-	if stage3_on():
-		_art_vortex_event = _event_by_id(STAGE3_RIFT_EVENT)
-		_art_vortex_s3 = _stage3_texture("hall_stage3_vortex.png")
-		_refresh_vortex_art()
+
+
+func _refresh_stage4_art(handover_vortex := false) -> void:
+	var ground: Array[Texture2D] = []
+	if _stage4_on():
+		ground = stage4_ground_textures()
+	var ground_changed := _s4_ground != ground
+	if ground_changed:
+		_s4_ground = ground
+		_rebuild_stage_art()
+		_update_ground_fx(XFestLobby.decor())
+	_refresh_vortex_art(handover_vortex)
 	_update_stage3_art(XFestLobby.decor())
 
 
 func _rebuild_stage_art() -> void:
-	for node in [_art_backdrop, _art_foreground, _art_runoff, _art_roots, _art_void]:
-		if is_instance_valid(node):
-			remove_child(node)
-			node.queue_free()
+	for node in [_art_backdrop, _art_foreground, _art_runoff, _art_roots, _art_under]:
+		_remove_art(node)
 	if _art_upper_hidden and is_instance_valid(_art_upper):
 		_art_upper.show()
 	_art_upper_hidden = false
@@ -697,30 +797,25 @@ func _rebuild_stage_art() -> void:
 	_art_foreground = null
 	_art_runoff = null
 	_art_roots = null
+	_art_under = null
 	_art_void = null
+	_art_abyss = null
 	_art_variant = -1
 	_art_backdrops.clear()
 	_art_foregrounds.clear()
 	_s4_floor_images.clear()
 	_build_stage_art()
-	# 新底图与根脉和旧浮砖、裂纹、光尘用同一 Z 层，热切后仍按建图顺序绘制。
 	var ground_order := _desat.get_index() + 1
-	var art_layers := [_art_void, _art_backdrop, _art_foreground, _art_roots, _art_runoff]
-	for node in get_children():
-		if node in art_layers:
+	for node in [_art_under, _art_backdrop, _art_foreground, _art_roots, _art_runoff]:
+		if node != null:
 			move_child(node, ground_order)
 			ground_order += 1
 	_pick_floats()
 	_floats_node.queue_redraw()
 
 
-func _build_stage4_ground() -> bool:
-	var textures: Array[Texture2D] = []
-	for part in ["backdrop", "backdrop_fest", "foreground", "foreground_fest", "roots", "runoff"]:
-		var texture := _load_stage4_texture(STAGE4_ART_PREFIX + part + ".png", STAGE4_MAP_SIZE)
-		if texture == null:
-			return false
-		textures.append(texture)
+func _build_stage4_ground() -> void:
+	var textures := _s4_ground
 	_art_backdrops.assign([textures[0], textures[1]])
 	_art_foregrounds.assign([textures[2], textures[3]])
 	for i in 2:
@@ -729,17 +824,20 @@ func _build_stage4_ground() -> bool:
 			image = null
 		_s4_floor_images.append(image)
 	_art_upper = host.upper
+	_art_under = Node2D.new()
+	_art_under.name = "Stage4Under"
+	add_child(_art_under)
 	_art_void = _art_sprite("Stage4Void", _load_stage4_texture(STAGE4_ART_PREFIX + "void_bg.png", STAGE4_MAP_SIZE), -10)
 	if _art_void == null:
 		_art_void = _layer(_draw_stage4_void)
 		_art_void.name = "Stage4VoidFallback"
 		_art_void.z_as_relative = false
 		_art_void.z_index = -10
+	_art_void.reparent(_art_under, false)
 	_art_backdrop = _art_sprite("Stage4Backdrop", textures[0], -9)
 	_art_foreground = _art_sprite("Stage4Foreground", textures[2], 10)
 	_art_roots = _art_sprite("Stage4Roots", textures[4], -9)
 	_art_runoff = _art_sprite("Stage4Runoff", textures[5], -9)
-	return true
 
 
 func _draw_stage4_void() -> void:
@@ -773,36 +871,93 @@ func _build_stage3_ground() -> void:
 		_art_roots = _art_sprite("Stage3Roots", _stage3_texture("hall_stage3_roots.png"), -9)
 
 
-func _refresh_vortex_art() -> void:
+func _remove_art(node: Node) -> void:
+	if is_instance_valid(node):
+		node.get_parent().remove_child(node)
+		node.queue_free()
+
+
+func _refresh_vortex_art(handover_vortex := false) -> void:
 	if not is_instance_valid(_art_vortex_event):
 		return
-	var stage4_texture := stage4_vortex_texture(XState.current) if _s4_applied else null
-	var texture := stage4_texture if stage4_texture != null else _art_vortex_s3
-	var ready := stage4_texture != null
-	var readiness_changed := _s4_vortex_ready != ready
-	if not readiness_changed and _art_vortex != null and _art_vortex.texture == texture:
-		return
-	_s4_vortex_ready = ready
-	if texture != null:
-		var label := "Stage4Vortex" if ready else "Stage3Vortex"
-		if _art_vortex == null:
-			_art_vortex = _art_sprite(label, texture, -7)
+	var pair := _stage4_vortex_textures(_s4_ground)
+	var was_ready := _s4_vortex_ready
+	_s4_vortex_ready = not pair.is_empty()
+	if _s4_vortex_ready:
+		if _art_abyss == null:
+			_art_abyss = _new_stage4_vortex("Stage4VortexAbyss", pair[0], -10)
+			_art_abyss.reparent(_art_under, false)
+		if _art_core == null:
+			_art_core = _new_stage4_vortex("Stage4VortexCore", pair[1], -7)
+			_build_stage4_veil()
+		if _art_abyss.texture != pair[0]:
+			_art_abyss.texture = pair[0]
+		if _art_core.texture != pair[1]:
+			_art_core.texture = pair[1]
+		if _art_vortex != null:
+			if handover_vortex:
+				if is_instance_valid(_s4_old_vortex):
+					_s4_old_vortex.queue_free()
+				_s4_old_vortex = _art_vortex
+				remove_child(_art_vortex)
+			else:
+				_remove_art(_art_vortex)
+			_art_vortex = null
+	else:
+		for node in [_art_abyss, _art_core, _art_veil]:
+			_remove_art(node)
+		_art_abyss = null
+		_art_core = null
+		_art_veil = null
+		if _art_vortex == null and _art_vortex_s3 != null:
+			_art_vortex = _art_sprite("Stage3Vortex", _art_vortex_s3, -7)
 			_art_vortex.centered = true
 			_art_vortex.hframes = 8
 			_art_vortex.vframes = 4
-		if _art_vortex.texture != texture:
-			_art_vortex.texture = texture
-			_art_vortex.name = label
-		_art_vortex.position = cell_px(CENTER) if ready else Vector2(CENTER * TS) + Vector2(TS * 0.5, 8.0)
-	elif _art_vortex != null:
-		if _art_vortex_hidden:
-			_art_vortex_event.material = _art_vortex_material
-			_art_vortex_hidden = false
-		remove_child(_art_vortex)
-		_art_vortex.queue_free()
-		_art_vortex = null
-	if readiness_changed:
+			_art_vortex.position = Vector2(CENTER * TS) + Vector2(TS * 0.5, 8.0)
+	if was_ready != _s4_vortex_ready:
 		XRift.sync_live_vortex_text(host.events)
+
+
+func _new_stage4_vortex(label: String, texture: Texture2D, depth: int) -> Sprite2D:
+	var sprite := _art_sprite(label, texture, depth)
+	sprite.centered = true
+	sprite.position = cell_px(CENTER)
+	sprite.hframes = 4
+	sprite.vframes = 4
+	return sprite
+
+
+func _build_stage4_veil() -> void:
+	var veil := ColorRect.new()
+	veil.name = "Stage4VortexVeil"
+	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	veil.z_as_relative = false
+	veil.z_index = -6
+	var radius := STAGE4_VORTEX_RADIUS * TS
+	veil.position = cell_px(CENTER) - Vector2.ONE * radius
+	veil.size = Vector2.ONE * radius * 2.0
+	var shader := Shader.new()
+	shader.code = """shader_type canvas_item;
+render_mode unshaded, blend_add;
+uniform float angle_offset;
+void fragment() {
+	vec2 p = (UV - vec2(0.5)) * 528.0;
+	float r = length(p) / 264.0;
+	float theta = atan(p.y, p.x + 0.0001);
+	float arms = pow(max(0.0, cos(3.0 * (theta - r * 4.5 - angle_offset))), 6.0);
+	float alpha = 0.30 * arms * smoothstep(0.10, 0.28, r) * (1.0 - smoothstep(0.78, 1.0, r));
+	vec2 pit = abs(p - vec2(0.0, 144.0));
+	if (max(pit.x, pit.y) <= 12.0) {
+		alpha *= 0.5;
+	}
+	COLOR = vec4(vec3(0.36, 0.67, 1.0), alpha * COLOR.a);
+}"""
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	veil.material = material
+	_art_veil = veil
+	add_child(veil)
 
 
 func _update_stage3_art(fest: bool) -> void:
@@ -827,31 +982,42 @@ func _update_stage3_art(fest: bool) -> void:
 		_art_runoff.visible = colors
 	if _art_roots != null:
 		_art_roots.visible = colors
+	_update_vortex_visual()
+
+
+func _update_vortex_visual() -> void:
+	var has_event := is_instance_valid(_art_vortex_event)
+	var show_rift := stage3_on() and has_event and not _art_vortex_event.erased \
+		and _art_vortex_event.visible and _art_vortex_event.opacity > 0 and _has_walk_sprite(_art_vortex_event)
+	var opacity := _art_vortex_event.opacity / 255.0 if show_rift else 0.0
+	var animated := fx_on()
 	if _art_vortex != null:
-		var has_event := is_instance_valid(_art_vortex_event)
-		var show_rift := (stage3_on() and has_event and not _art_vortex_event.erased
-			and _art_vortex_event.visible and _art_vortex_event.opacity > 0
-			and _has_walk_sprite(_art_vortex_event))
 		_art_vortex.visible = show_rift
-		if has_event and show_rift != _art_vortex_hidden:
-			if show_rift:
-				_art_vortex_material = _art_vortex_event.material
-				if _art_vortex_mask == null:
-					var shader := Shader.new()
-					shader.code = "shader_type canvas_item; void fragment() { COLOR.a = 0.0; }"
-					_art_vortex_mask = ShaderMaterial.new()
-					_art_vortex_mask.shader = shader
-				_art_vortex_event.material = _art_vortex_mask
-			else:
-				_art_vortex_event.material = _art_vortex_material
-			_art_vortex_hidden = show_rift
-		if show_rift:
-			var fps := 14.0 if _s4_vortex_ready else 12.0
-			_art_vortex.frame = int(_t * fps) % 32 if fx_on() else (11 if _s4_vortex_ready else 8)
-			_art_vortex.modulate.a = _art_vortex_event.opacity / 255.0
+		_art_vortex.frame = int(_t * 12.0) % 32 if animated else 8
+		_art_vortex.modulate.a = opacity
+	if _s4_vortex_ready:
+		var frame := int(_t * 8.0) % 16 if animated else 8
+		for sprite in [_art_abyss, _art_core]:
+			sprite.visible = show_rift
+			sprite.modulate.a = opacity
+			sprite.frame = frame
+		_art_veil.visible = show_rift
+		_art_veil.self_modulate.a = opacity
+		(_art_veil.material as ShaderMaterial).set_shader_parameter("angle_offset", fposmod(_t, 2.0) * TAU / 6.0 if animated else PI / 3.0)
+	var mask := show_rift and (_art_vortex != null or _s4_vortex_ready)
+	if has_event and mask != _art_vortex_hidden:
+		if mask:
+			_art_vortex_material = _art_vortex_event.material
+			if _art_vortex_mask == null:
+				var shader := Shader.new()
+				shader.code = "shader_type canvas_item; void fragment() { COLOR.a = 0.0; }"
+				_art_vortex_mask = ShaderMaterial.new()
+				_art_vortex_mask.shader = shader
+			_art_vortex_event.material = _art_vortex_mask
+		else:
+			_art_vortex_event.material = _art_vortex_material
+		_art_vortex_hidden = mask
 
-
-# ---- 地面：褪色、四角渗色、裂纹、浮砖 ----
 
 func _build_desat() -> void:
 	var s3 := _s3_ground()
@@ -924,21 +1090,10 @@ func _update_lighting(dt: float, fest: bool) -> void:
 	if _s4_lighting != stage4_light:
 		_s4_lighting = stage4_light
 		if _corners_node != null:
-			remove_child(_corners_node)
-			_corners_node.queue_free()
+			_remove_art(_corners_node)
 			_corners_node = null
 		_build_corners()
-	if _corners_node != null:
-		_corners_node.visible = stage4_light or _s3_four_colors()
-		var base := 0.12 if stage4_light else STAGE3_CORNER_ALPHA_STATIC
-		var peak := 0.24 if stage4_light else STAGE3_CORNER_ALPHA
-		var period := 6.5 if stage4_light else STAGE3_CORNER_BREATH
-		var fx := fx_on()
-		for i in _corner_sprites.size():
-			_corner_sprites[i].visible = stage4_light or _art_runoff == null or _s4_art_ready
-			var breath := 0.5 + 0.5 * sin(_t * TAU / period + i * TAU / 4.0)
-			var floor_alpha := base if stage4_light else 0.10
-			_corner_sprites[i].modulate.a = lerpf(floor_alpha, peak, breath) if fx else base
+	_update_corner_lights()
 
 	_update_decay(dt, fest)
 	if stage4_light and _s4_lamp_layer == null:
@@ -955,6 +1110,20 @@ func _update_lighting(dt: float, fest: bool) -> void:
 		lamp.visible = not (fest and cfg.fest_hide) and not (monument and cfg.get("monument_hide", false))
 		var wave := absf(sin(_decay_flicker_left * TAU / STAGE3_DECAY_FLICKER_DUR))
 		lamp.modulate.a = 0.58 + 0.24 * wave if fx_on() else 0.58
+
+
+func _update_corner_lights() -> void:
+	if _corners_node != null:
+		_corners_node.visible = _s4_lighting or _s3_four_colors()
+		var base := 0.12 if _s4_lighting else STAGE3_CORNER_ALPHA_STATIC
+		var peak := 0.24 if _s4_lighting else STAGE3_CORNER_ALPHA
+		var period := 6.5 if _s4_lighting else STAGE3_CORNER_BREATH
+		var fx := fx_on()
+		for i in _corner_sprites.size():
+			_corner_sprites[i].visible = _s4_lighting or _art_runoff == null or _s4_art_ready
+			var breath := 0.5 + 0.5 * sin(_t * TAU / period + i * TAU / 4.0)
+			var floor_alpha := base if _s4_lighting else 0.10
+			_corner_sprites[i].modulate.a = (lerpf(floor_alpha, peak, breath) if fx else base) * (_s4_reveal if _s4_lighting else 1.0)
 
 
 func _build_stage4_lamps() -> void:
@@ -1695,7 +1864,7 @@ func float_ok(c: Vector2i) -> bool:
 				return false
 			# 中心、四角都承重，浮砖才能从带透明裂谷的底图裁出来。
 			for offset in [Vector2i(24, 24), Vector2i(0, 0), Vector2i(47, 0), Vector2i(0, 47), Vector2i(47, 47)]:
-				if image.get_pixelv(c * TS + offset).a < 0.9:
+				if image.get_pixelv(c * TS + offset).a < STAGE4_FLOAT_SUPPORT_ALPHA:
 					return false
 	return not host.events.any(func(e): return is_instance_valid(e) and e.grid == c)
 
@@ -1713,8 +1882,11 @@ func _draw_floats() -> void:
 	var s3 := _s3_ground()
 	var prev := tm._canvas
 	tm._canvas = _floats_node
+	var reveal_lift := smoothstep(1.6 / 2.2, 1.0, _s4_reveal) if _s4_art_ready else 1.0
 	for f in floats:
-		var lift: float = _float_lift.get(f, 0.0)
+		var lift := float(_float_lift.get(f, 0.0)) * reveal_lift
+		if _s4_art_ready and lift < 0.5:
+			continue
 		var p := Vector2(f * TS)
 		if s3 and lift > 0.5:
 			# 三阶近圈离地更明显：原格位露出一圈极窄暗紫地缝，底影加浓
@@ -1856,13 +2028,13 @@ func scale_cell() -> Vector2i:
 
 # ---- 光尘 ----
 
-func _spawn_mote(bright := false, max_rad := RADIUS) -> Dictionary:
+func _spawn_mote(bright := false, max_rad := RADIUS, min_rad := 1.6) -> Dictionary:
 	var c := cell_px(CENTER)
 	if bright:
 		var a := rng.randf() * TAU
 		return {"p": c, "v": Vector2.from_angle(a) * 22.0, "a": 0.9, "r": 2.6, "bright": true, "life": 2.0 * TS / 22.0, "corner": -1, "col": Color(0.85, 0.75, 1.0)}
 	var ang := rng.randf() * TAU
-	var dist := rng.randf_range(1.6, max_rad) * TS
+	var dist := rng.randf_range(min_rad, max_rad) * TS
 	return {"p": c + Vector2.from_angle(ang) * dist, "v": Vector2.ZERO, "a": rng.randf_range(0.3, 0.55),
 		"r": rng.randf_range(1.5, 2.6), "bright": false, "life": 0.0, "corner": -1, "col": PURPLE.darkened(0.15)}
 
@@ -1885,11 +2057,13 @@ func _spawn_stage4_mote(kind: int) -> Dictionary:
 		return {"p": point, "v": STAGE4_MOTE_DRIFT[kind], "corner": kind, "kind": kind,
 			"col": STAGE4_CORNER_COLORS[kind], "r": rng.randf_range(1.0, 2.4), "life": rng.randf_range(3.0, 7.0)}
 	if kind == 4:
-		var inward := _spawn_mote(false, 11.0)
+		var inward := _spawn_mote(false, STAGE4_INTAKE_RADIUS, STAGE4_VORTEX_RADIUS)
 		inward["kind"] = kind
 		return inward
 	if kind == 5:
-		var p := cell_px(CRACK_CELL) if rng.randf() < 0.3 else cell_px(CENTER) + Vector2.from_angle(rng.randf() * TAU) * (3.4 * TS)
+		var p := cell_px(CENTER) + Vector2.from_angle(rng.randf() * TAU) * (STAGE4_VORTEX_RADIUS * TS)
+		if rng.randf() < 0.3:
+			p = cell_px(VORTEX_CELLS[rng.randi_range(0, VORTEX_CELLS.size() - 1)])
 		return {"p": p, "v": Vector2(rng.randf_range(-6.0, 6.0), rng.randf_range(-16.0, -7.0)),
 			"corner": -1, "kind": kind, "col": STAGE4_EMBER_COLORS[rng.randi_range(0, 1)],
 			"r": rng.randf_range(1.3, 2.5), "life": rng.randf_range(2.0, 4.5)}
@@ -1908,7 +2082,7 @@ func _update_stage4_motes(dt: float) -> void:
 		var kind: int = m.kind
 		if kind == 4:
 			var to := center - Vector2(m.p)
-			if to.length() < 0.8 * TS:
+			if to.length() <= STAGE4_VORTEX_RADIUS * TS:
 				_motes[i] = _spawn_stage4_mote(kind)
 				continue
 			m.v = to.normalized() * 22.0
@@ -1947,8 +2121,15 @@ func _draw_stage4_motes() -> void:
 				_motes_node.draw_circle(p, r, col)
 
 
+func _update_mote_depth() -> void:
+	_motes_node.z_as_relative = not _s4_lighting
+	_motes_node.z_index = -5 if _s4_lighting else 0
+	_motes_node.modulate.a = _s4_reveal if _s4_lighting else 1.0
+
+
 func _update_motes(dt: float) -> void:
 	if _s4_motes != _s4_lighting:
+		_update_mote_depth()
 		_s4_motes = _s4_lighting
 		_motes.clear()
 		_next_bright = rng.randf_range(12.0, 20.0) if _s4_motes else rng.randf_range(STAGE3_BRIGHT_MIN, STAGE3_BRIGHT_MAX)
@@ -2766,12 +2947,11 @@ func _process(dt: float) -> void:
 		_ambient = null
 	_t += dt
 	if _s4_applied:
-		if _s4_art_requested != (_stage4_on() and STAGE4_ART):
-			_rebuild_stage_art()
-		_refresh_vortex_art()
+		_refresh_stage4_art()
 	var s3g := _s3_ground()
 	var fest := XFestLobby.decor() if (_wall_veins_node != null or _decay_light_node != null or _art_backdrop != null) else false
-	_update_stage3_art(fest)
+	if not _s4_applied:
+		_update_stage3_art(fest)
 	_update_ground_fx(fest)
 	_update_lighting(dt, fest)
 	var moved := false

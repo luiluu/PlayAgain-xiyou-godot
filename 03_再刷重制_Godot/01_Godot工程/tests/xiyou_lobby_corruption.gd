@@ -7,6 +7,14 @@ extends Node
 ## - 叠加层每帧开销（无画面下的 _process 用时）打印出来，交付单引用。
 const TestEnv = preload("res://tests/xiyou_test_env.gd")
 const TIMEOUT_FRAMES := 3000
+const S4_VOID_COLOR := Color("#28203C")
+const S4_ABYSS_COLOR := Color("#514975")
+const S4_VOID_PROBES := [
+	Vector2i(0, 1), Vector2i(6, 2), Vector2i(23, 2), Vector2i(9, 8),
+	Vector2i(23, 8), Vector2i(5, 28), Vector2i(23, 28), Vector2i(28, 29),
+]
+const S4_STONE_SEAMS := [Vector2i(482, 745), Vector2i(914, 774), Vector2i(914, 1130)]
+const S4_PIXEL_TOLERANCE := 8.0 / 255.0
 
 var results := []
 var out_dir := ""
@@ -39,7 +47,7 @@ func frames(n: int) -> void:
 		await get_tree().process_frame
 
 
-func open_lobby(stage: int, x := 14, y := 25, tianqi := false, pre_flags := {}) -> XMapScene:
+func open_lobby(stage: int, x := 14, y := 25, tianqi := false, pre_flags := {}, parent: Node = null) -> XMapScene:
 	XLobbyCorruption.STAGE_OVERRIDE = stage
 	var s := XState.new_game(3, 1, [8, 9, 10])
 	if tianqi:
@@ -55,7 +63,7 @@ func open_lobby(stage: int, x := 14, y := 25, tianqi := false, pre_flags := {}) 
 	s.x = x
 	s.y = y
 	var map := XMapScene.new()
-	add_child(map)
+	(parent if parent != null else self).add_child(map)
 	for i in TIMEOUT_FRAMES:
 		await frames(1)
 		if map.player != null and not map.busy and map.map_id == 4:
@@ -107,6 +115,17 @@ func event_digest(map: XMapScene) -> String:
 
 func _run() -> void:
 	TestEnv.isolate("xiyou_lobby_corruption")
+	if "--v1b-window" in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless":
+		XRift.STAGE2 = true
+		XRift.STAGE3 = true
+		XRift.STAGE4 = true
+		XMessageBox.auto = true
+		XGuide.MILESTONE_ENABLED = false
+		XFest.TODAY_OVERRIDE = "2026-12-20"
+		XFestLobby.reload_map()
+		await _test_stage4_draw_order()
+		_finish()
+		return
 	# 本专项要「rift2 还没播」的大厅：TestEnv 默认把 rift2 记成看过，这里去掉；漩涡二阶段的地图补丁（XRift.STAGE2，含 rift2 过场 EV203）关掉，
 	# 免得过场占住大厅（阶段由 STAGE_OVERRIDE 指定，落点仍读 XRift.canglong_drop_cell）
 	(XConfig._values.codexWhisperSeen as Array).erase("rift2")
@@ -250,6 +269,8 @@ func _run() -> void:
 	await _test_stage4_hot_switch()
 	await _test_stage4_paused_visual()
 	await _test_stage4_geometry_and_tianqi()
+	if DisplayServer.get_name() != "headless":
+		await _test_stage4_draw_order()
 	await _test_stage4_pixel_paths()
 	_finish()
 
@@ -292,12 +313,15 @@ func _test_stage4_hot_switch() -> void:
 	var structure := events.map(_s4_event_structure)
 	var scene_event := fx._event_by_id(XRift.RIFT4)
 	var scene_structure := _s4_event_structure(scene_event)
-	var vortex_path := XLobbyCorruption.STAGE4_VORTEX_PATH
-	var good := _s4_texture(Vector2i(2688, 1344))
-	good.take_over_path(vortex_path)
-	var missing_core := Resource.new()
-	missing_core.take_over_path(XLobbyCorruption.STAGE4_ART_PREFIX + "roots.png")
+	var vortex_paths := _s4_atlas_paths()
+	var atlases := _s4_vortex_fixtures()
+	var pieces := _s4_ground_fixtures()
+	var missing_ground := Resource.new()
+	missing_ground.take_over_path(XLobbyCorruption.STAGE4_ART_PREFIX + "roots.png")
 	var old_stream := map.bgm.stream
+	var old_vortex := fx.stage4_layer("vortex_s3") as Sprite2D
+	var old_position := old_vortex.position
+	var old_size := old_vortex.get_rect().size
 	map.bgm.stream_paused = true
 	map.running_event_id = XRift.RIFT4
 	map.busy = true
@@ -305,20 +329,134 @@ func _test_stage4_hot_switch() -> void:
 	XLobbyCorruption.STAGE_OVERRIDE = 3
 	check("s4.stage_override_keeps_stage3", not XLobbyCorruption.stage4_active() and not XRift.stage4_vortex_text_active())
 	XLobbyCorruption.STAGE_OVERRIDE = 0
-	check("s4.hot_switch.only_visual", map.refresh_stage4_lobby(false) and map.bgm.stream == old_stream and map.bgm.stream_paused)
-	check("s4.hot_switch.atomic_ground", fx._s4_applied and not fx._s4_art_ready and fx.has_node("Stage3Backdrop") and not fx.has_node("Stage4Void"))
-	check("s4.hot_switch.group_b_independent", fx._s4_vortex_ready and fx.has_node("Stage4Vortex") and fx._art_vortex.texture == good)
+	check("s4.hot_switch.only_visual", fx.refresh_stage4(true) and map.bgm.stream == old_stream and map.bgm.stream_paused)
+	check("s4.hot_switch.a_gates_b", fx._s4_applied and not fx._s4_art_ready and fx.has_node("Stage3Backdrop")
+		and fx.stage4_layer("under") == null and fx.stage4_layer("vortex_s3") == old_vortex
+		and fx.take_old_vortex() == null and not XRift.stage4_vortex_text_active()
+		and XLobbyCorruption.record(XState.current).maxStage == 4)
 	check("s4.hot_switch.scene_kept", map.running_event_id == XRift.RIFT4 and map.busy and _s4_event_structure(scene_event) == scene_structure)
-	check("s4.hot_switch.target_401_only", events.map(_s4_event_structure) == structure and events.all(func(e): return XRift.INVESTIGATE_TEXT_STAGE4 in _s4_event_text(e)))
-	var sprite := fx._art_vortex
-	var layers := fx.get_children()
-	var motes := fx._motes.duplicate(true)
-	var lift := fx._float_lift.duplicate()
-	check("s4.hot_switch.idempotent", map.refresh_stage4_lobby(false) and fx.get_children() == layers
-		and fx._art_vortex == sprite and fx._motes == motes and fx._float_lift == lift and map.bgm.stream == old_stream)
+	XRift.sync_live_vortex_text(events)
+	check("s4.hot_switch.stage3_text", events.map(_s4_event_structure) == structure
+		and events.all(func(e): return XRift.INVESTIGATE_TEXT in _s4_event_text(e)))
 	map.running_event_id = 0
 	map.busy = false
 	map.bgm.stream_paused = false
+	await _s4_investigate(map, events, XRift.INVESTIGATE_TEXT, "missing_A")
+	pieces[4].take_over_path(XLobbyCorruption.STAGE4_ART_PREFIX + "roots.png")
+	check("s4.P3-7.same_frame_A_waits_for_art", not XRift.stage4_vortex_text_active() and fx.stage4_layer("under") == null)
+	check("s4.handover.hot_recovery", fx.refresh_stage4(true))
+	var handed := fx.take_old_vortex()
+	check("s4.handover.same_old_sprite", handed == old_vortex and handed.get_parent() == null and fx.take_old_vortex() == null
+		and handed.position == old_position and handed.get_rect().size == old_size and not handed.is_queued_for_deletion())
+	if handed != null:
+		handed.free()
+	var abyss := fx.stage4_layer("abyss") as Sprite2D
+	var core := fx.stage4_layer("core") as Sprite2D
+	var under := fx.stage4_layer("under")
+	check("s4.atlas.layout", abyss.texture == atlases[0] and core.texture == atlases[1]
+		and abyss.get_rect().size == Vector2(528, 528) and core.get_rect().size == Vector2(192, 96)
+		and abyss.hframes == 4 and abyss.vframes == 4 and core.hframes == 4 and core.vframes == 4
+		and abyss.position == XLobbyCorruption.cell_px(XLobbyCorruption.CENTER) and core.position == abyss.position)
+	check("s4.depth_and_tree_order", under.get_child(0) == fx.stage4_layer("void") and under.get_child(1) == abyss
+		and under.get_index() == fx._desat.get_index() + 1 and under.get_index() < fx._art_backdrop.get_index()
+		and abyss.z_index == -10 and not abyss.z_as_relative and map.lower.z_index == -10
+		and core.z_index == -7 and fx.stage4_layer("veil").z_index == -6 and fx.stage4_layer("motes").z_index == -5
+		and fx.stage4_layer("foreground").z_index == 10)
+	check("s4.hot_switch.target_401_only", events.map(_s4_event_structure) == structure
+		and events.all(func(e): return XRift.INVESTIGATE_TEXT_STAGE4 in _s4_event_text(e)))
+	var layers := fx.get_children()
+	var motes := fx._motes.duplicate(true)
+	var lift := fx._float_lift.duplicate()
+	XLobbyCorruption.STAGE4_TRANSFORM = false
+	check("s4.hot_switch.idempotent_without_transform", map.refresh_stage4_lobby(false) and fx.get_children() == layers
+		and fx.stage4_layer("abyss") == abyss and fx._motes == motes and fx._float_lift == lift and map.bgm.stream == old_stream)
+	XLobbyCorruption.STAGE4_TRANSFORM = true
+	await _s4_investigate(map, events, XRift.INVESTIGATE_TEXT_STAGE4, "A_and_B")
+
+	XLobbyCorruption.STAGE4_VORTEX = false
+	await frames(2)
+	check("s4.P3-7.A_ready_B_off", fx._s4_art_ready and not fx._s4_vortex_ready and fx._art_vortex_hidden
+		and fx.stage4_layer("vortex_s3") != null and fx.stage4_layer("vortex_s3").position == old_position
+		and (fx.stage4_layer("vortex_s3") as Sprite2D).get_rect().size == old_size
+		and events.all(func(e): return XRift.INVESTIGATE_TEXT in _s4_event_text(e)))
+	var discarded := fx.stage4_layer("vortex_s3")
+	XLobbyCorruption.STAGE4_VORTEX = true
+	fx.refresh_stage4()
+	check("s4.handover.default_releases", discarded.is_queued_for_deletion() and discarded.get_parent() == null
+		and fx.take_old_vortex() == null and fx._s4_vortex_ready)
+
+	for i in vortex_paths.size():
+		var path: String = vortex_paths[i]
+		var atlas: Texture2D = atlases[i]
+		var bad_size := _s4_texture(Vector2i(32, 32))
+		var bad_type := Resource.new()
+		for fixture: Resource in [null, bad_size, bad_type]:
+			var label := "%d_%s" % [i, fixture.get_class() if fixture != null else "missing"]
+			if fixture == null:
+				if FileAccess.file_exists(path):
+					continue
+				atlas.take_over_path("user://t737-atlas-%d.res" % i)
+			else:
+				fixture.take_over_path(path)
+			check("s4.P3-7.same_frame_B_waits_for_art_" + label, XRift.stage4_vortex_text_active() and fx._s4_vortex_ready)
+			fx.refresh_stage4()
+			check("s4.B.rejected_together_" + label, not fx._s4_vortex_ready and fx._s4_art_ready
+				and fx.stage4_layer("abyss") == null and fx.stage4_layer("core") == null and fx.stage4_layer("veil") == null
+				and fx.stage4_layer("vortex_s3") != null and fx._art_vortex_hidden
+				and not JSON.stringify(XDB.map(4).events[XRift.VORTEX]).contains(XRift.INVESTIGATE_TEXT_STAGE4))
+			await _s4_investigate(map, events, XRift.INVESTIGATE_TEXT, label)
+			atlas.take_over_path(path)
+			fx.refresh_stage4()
+			check("s4.B.cache_recovers_" + label, fx._s4_vortex_ready and XRift.stage4_vortex_text_active()
+				and JSON.stringify(XDB.map(4).events[XRift.VORTEX]).contains(XRift.INVESTIGATE_TEXT_STAGE4))
+
+	missing_ground.take_over_path(XLobbyCorruption.STAGE4_ART_PREFIX + "roots.png")
+	check("s4.P3-7.same_frame_A_text_matches_previous_visual", XRift.stage4_vortex_text_active() and fx.stage4_layer("abyss") != null)
+	fx.refresh_stage4()
+	check("s4.P3-7.same_map_A_rejection", fx.stage4_layer("under") == null and fx.stage4_layer("core") == null
+		and fx._art_vortex_hidden and not XRift.stage4_vortex_text_active()
+		and events.all(func(e): return XRift.INVESTIGATE_TEXT in _s4_event_text(e)))
+	pieces[4].take_over_path(XLobbyCorruption.STAGE4_ART_PREFIX + "roots.png")
+	fx.refresh_stage4()
+	check("s4.P3-7.same_map_A_recovers", fx.stage4_layer("under") != null and XRift.stage4_vortex_text_active())
+
+	var old_fx := XConfig.flag("codexScreenFx")
+	XConfig._values.codexScreenFx = false
+	await frames(2)
+	abyss = fx.stage4_layer("abyss") as Sprite2D
+	core = fx.stage4_layer("core") as Sprite2D
+	check("s4.fx_off.static_art_and_audio", abyss.frame == 8 and core.frame == 8 and fx.mote_count() == 0
+		and is_equal_approx(fx._corner_sprites[0].modulate.a, 0.12) and fx.hum_level() > 0.0)
+	XConfig._values.codexScreenFx = old_fx
+	await frames(2)
+	fx.set_process(false)
+	var before := _s4_reveal_snapshot(fx)
+	fx.set_stage4_reveal(0.0)
+	check("s4.reveal.starts_hidden", fx._motes_node.modulate.a == 0.0
+		and fx._corner_sprites.all(func(sprite): return sprite.modulate.a == 0.0))
+	fx.set_stage4_reveal(1.0)
+	check("s4.reveal.one_matches_default", _s4_reveal_snapshot(fx) == before)
+	fx.set_process(true)
+
+	var r := XLobbyCorruption.record(XState.current)
+	r["crack"] = 0
+	for i in 2:
+		var message := await act(map, XLobbyCorruption.CRACK_CELL, 2)
+		check("s4.crack_read_%d" % i, str(message).contains(XLobbyCorruption.STAGE4_CRACK_TEXT) and r.s4_crack and r.crack == 0)
+	await _test_stage4_portraits(map)
+	await _test_stage4_switches(map)
+	for i in atlases.size():
+		atlases[i].take_over_path("user://t737-atlas-%d.res" % i)
+	await _test_stage4_audio(map)
+	await map.load_map(4, 14, 25, 2)
+	if vortex_paths.any(func(path): return not ResourceLoader.exists(path)):
+		var returned := map.lobby_fx
+		check("s4.B.missing_on_reentry", returned._s4_applied and not returned._s4_vortex_ready and returned.has_node("Stage3Vortex")
+			and ids.all(func(id): return XRift.INVESTIGATE_TEXT in _s4_event_text(returned._event_by_id(id))))
+	await close(map)
+
+
+func _s4_investigate(map: XMapScene, events: Array, expected: String, label: String) -> void:
 	for e in events:
 		for touch in [false, true]:
 			map.player.locate(e.grid.x, e.grid.y + 1)
@@ -328,56 +466,40 @@ func _test_stage4_hot_switch() -> void:
 				await map._on_touch_action(true)
 			else:
 				await map._on_action()
-			check("s4.P3-5.input_%d_%s" % [e.event_id, touch], str(XMessageBox.transcript).contains(XRift.INVESTIGATE_TEXT_STAGE4))
+			check("s4.investigate.%s_%d_%s" % [label, e.event_id, touch], str(XMessageBox.transcript).contains(expected))
 
-	XLobbyCorruption.STAGE4_VORTEX = false
-	await frames(2)
-	check("s4.P3-5.live_off", not fx._s4_vortex_ready and fx.has_node("Stage3Vortex")
-		and events.all(func(e): return XRift.INVESTIGATE_TEXT in _s4_event_text(e)))
-	XLobbyCorruption.STAGE4_VORTEX = true
-	await frames(2)
-	check("s4.P3-5.live_on", fx._s4_vortex_ready and fx.has_node("Stage4Vortex")
-		and events.all(func(e): return XRift.INVESTIGATE_TEXT_STAGE4 in _s4_event_text(e)))
-	var wrong_size := _s4_texture(Vector2i(32, 32))
-	var wrong_type := Resource.new()
-	for fixture: Resource in [wrong_size, wrong_type]:
-		fixture.take_over_path(vortex_path)
-		await frames(2)
-		var fresh := XDB.map(4)
-		check("s4.P3-5.invalid_atlas_" + fixture.get_class(), not fx._s4_vortex_ready and fx.has_node("Stage3Vortex")
-			and events.all(func(e): return XRift.INVESTIGATE_TEXT in _s4_event_text(e))
-			and not JSON.stringify(fresh.events[XRift.VORTEX]).contains(XRift.INVESTIGATE_TEXT_STAGE4))
-		await frames(12)
-		check("s4.P3-5.cached_rejection_" + fixture.get_class(), XLobbyCorruption._stage4_vortex_checked
-			and XLobbyCorruption._stage4_vortex_cached_ref == fixture and XLobbyCorruption._stage4_vortex_atlas == null
-			and not fx._s4_vortex_ready and fx.has_node("Stage3Vortex"))
-	good.take_over_path(vortex_path)
-	await frames(2)
-	check("s4.P3-5.cache_recovery", fx._s4_vortex_ready and JSON.stringify(XDB.map(4).events[XRift.VORTEX]).contains(XRift.INVESTIGATE_TEXT_STAGE4))
 
-	var old_fx := XConfig.flag("codexScreenFx")
-	XConfig._values.codexScreenFx = false
-	await frames(2)
-	check("s4.fx_off.static_art_and_audio", fx._art_vortex.frame == 11 and fx.mote_count() == 0
-		and is_equal_approx(fx._corner_sprites[0].modulate.a, 0.12) and fx.hum_level() > 0.0)
-	XConfig._values.codexScreenFx = old_fx
+func _s4_reveal_snapshot(fx: XLobbyCorruption) -> Array:
+	var result := []
+	for layer_name in ["under", "void", "abyss", "core", "veil", "backdrop", "runoff", "roots", "foreground", "corner_lights", "motes", "floats"]:
+		var layer := fx.stage4_layer(layer_name)
+		result.append([layer, layer.modulate, layer.visible])
+	result.append(fx._corner_sprites.map(func(sprite): return sprite.modulate))
+	result.append(fx._float_lift.duplicate())
+	return result
 
-	var r := XLobbyCorruption.record(XState.current)
-	r["crack"] = 0
-	for i in 2:
-		var message := await act(map, XLobbyCorruption.CRACK_CELL, 2)
-		check("s4.crack_read_%d" % i, str(message).contains(XLobbyCorruption.STAGE4_CRACK_TEXT) and r.s4_crack and r.crack == 0)
-	await _test_stage4_portraits(map)
-	await _test_stage4_switches(map)
-	# 正式图尚未进仓时，清掉程序夹具路径，按真实缺件的四阶入厅路径再检查缓存。
-	good.take_over_path("user://t729-vortex-fixture.res")
-	await _test_stage4_audio(map)
-	await map.load_map(4, 14, 25, 2)
-	if not ResourceLoader.exists(vortex_path):
-		var returned := map.lobby_fx
-		check("s4.P3-5.missing_on_reentry", returned._s4_applied and not returned._s4_vortex_ready and returned.has_node("Stage3Vortex")
-			and ids.all(func(id): return XRift.INVESTIGATE_TEXT in _s4_event_text(returned._event_by_id(id))))
-	await close(map)
+
+func _s4_atlas_paths() -> Array:
+	return XLobbyCorruption.STAGE4_VORTEX_PARTS.map(func(part): return XLobbyCorruption.STAGE4_ART_PREFIX + part + ".png")
+
+
+func _s4_vortex_fixtures() -> Array[Texture2D]:
+	var atlases: Array[Texture2D] = []
+	var paths := _s4_atlas_paths()
+	for i in paths.size():
+		var size := Vector2i(XLobbyCorruption.STAGE4_VORTEX_SIZES[i])
+		var image := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
+		if i == 0:
+			image.fill(S4_ABYSS_COLOR)
+		else:
+			# 只在各帧的中心给涡眼颜色，能同时采到上方的涡眼和下方的渊涡。
+			for frame in 16:
+				var origin := Vector2i(frame % 4, floori(frame / 4.0)) * Vector2i(192, 96)
+				image.fill_rect(Rect2i(origin + Vector2i(90, 43), Vector2i(12, 10)), Color("#80184A"))
+		var atlas := ImageTexture.create_from_image(image)
+		atlas.take_over_path(paths[i])
+		atlases.append(atlas)
+	return atlases
 
 
 func _test_stage4_portraits(map: XMapScene) -> void:
@@ -399,16 +521,29 @@ func _test_stage4_portraits(map: XMapScene) -> void:
 	XMessageBox.auto = true
 
 
-func _s4_ground_fixtures() -> Array[Resource]:
+func _s4_ground_fixtures(with_void := false) -> Array[Resource]:
 	var paths := XLobbyCorruption.STAGE4_ART_PREFIX
 	var pieces: Array[Resource] = []
-	for part in ["backdrop", "backdrop_fest", "foreground", "foreground_fest", "roots", "runoff"]:
-		var art := _s4_texture(Vector2i(1392, 1584), XLobbyCorruption.FIXED_FLOAT if part == "backdrop" else Vector2i(-1, -1))
+	for part in XLobbyCorruption.STAGE4_GROUND_PARTS:
+		var image := Image.create_empty(1392, 1584, false, Image.FORMAT_RGBA8)
+		if part.begins_with("backdrop"):
+			image.fill(Color("#454158"))
+			for cell: Vector2i in S4_VOID_PROBES + XLobbyCorruption.VORTEX_CELLS:
+				image.fill_rect(Rect2i(cell * 48, Vector2i(48, 48)), Color.TRANSPARENT)
+			for point in S4_STONE_SEAMS:
+				image.fill_rect(Rect2i(point - Vector2i(2, 2), Vector2i(5, 5)), Color.TRANSPARENT)
+			if not with_void and part == "backdrop":
+				image.fill_rect(Rect2i(XLobbyCorruption.FIXED_FLOAT * 48, Vector2i(48, 48)), Color.TRANSPARENT)
+		var art := ImageTexture.create_from_image(image)
 		art.take_over_path(paths + part + ".png")
 		pieces.append(art)
-	var absent_void := Resource.new()
-	absent_void.take_over_path(paths + "void_bg.png")
-	pieces.append(absent_void)
+	var void_art: Resource = Resource.new()
+	if with_void:
+		var image := Image.create_empty(1392, 1584, false, Image.FORMAT_RGBA8)
+		image.fill(S4_VOID_COLOR)
+		void_art = ImageTexture.create_from_image(image)
+	void_art.take_over_path(paths + "void_bg.png")
+	pieces.append(void_art)
 	return pieces
 
 
@@ -420,7 +555,7 @@ func _test_stage4_switches(map: XMapScene) -> void:
 	check("s4.switch.art", not fx._s4_art_ready and fx.has_node("Stage3Backdrop"))
 	XLobbyCorruption.STAGE4_ART = true
 	await frames(2)
-	check("s4.art.m1_procedural", pieces.size() == 7 and fx._s4_art_ready and fx.has_node("Stage4VoidFallback") and not fx.has_node("Stage3Backdrop"))
+	check("s4.art.m1_procedural", pieces.size() == 7 and fx._s4_art_ready and fx.stage4_layer("void").name == "Stage4VoidFallback" and not fx.has_node("Stage3Backdrop"))
 	check("s4.art.alpha_gate", not fx.float_ok(XLobbyCorruption.FIXED_FLOAT) and not XLobbyCorruption.FIXED_FLOAT in fx.floats
 		and XLobbyCorruption.FIXED_FLOAT_S3 in fx.floats)
 	check("s4.light.corners_and_particles", fx.corner_count() == 4 and fx._corner_sprites[0].texture.get_width() == 624
@@ -609,6 +744,11 @@ func _test_stage4_geometry_and_tianqi() -> void:
 		Vector2i(14, 21), Vector2i(14, 22), Vector2i(9, 26), Vector2i(8, 26),
 		Vector2i(18, 9), Vector2i(18, 8),
 	]
+	var atlas_footprint := Rect2(432.0, 672.0, 528.0, 528.0)
+	var survey := Rect2(56.0, 480.0, 1280.0, 720.0)
+	for cell: Vector2i in [Vector2i(3, 10), Vector2i(20, 10), Vector2i(3, 18), Vector2i(20, 18)]:
+		var quadrant := Rect2(Vector2(cell * 48), Vector2(288.0, 288.0))
+		check("s4.quadrant_survey_%s" % cell, survey.encloses(quadrant) and not quadrant.intersects(atlas_footprint))
 	var normal: Dictionary
 	for festival in [false, true]:
 		XFest.TODAY_OVERRIDE = XFest.START if festival else "2026-12-20"
@@ -616,6 +756,13 @@ func _test_stage4_geometry_and_tianqi() -> void:
 		var map := await open_lobby(0)
 		var walk := _s4_connected_cells(map)
 		var fx := map.lobby_fx
+		var footprint := Rect2i(9, 14, 11, 11)
+		var passable := walk.keys().filter(func(cell): return footprint.has_point(cell) and cell not in XLobbyCorruption.VORTEX_CELLS)
+		var footprint_events := map.events.filter(func(event): return footprint.has_point(event.grid))
+		var footprint_ids := footprint_events.map(func(event): return event.event_id)
+		footprint_ids.sort()
+		check("s4.D322.footprint_%s" % festival, passable.size() == 118 and footprint_ids == [75, 77, 201, 202, 204],
+			[passable.size(), footprint_ids])
 		var stage4_events := event_digest(map)
 		var illustrated := map.events.filter(func(e): return e.character_name != "" or e.tile_id > 0).size()
 		check("s4.P3-3.passage_and_instances_%s" % festival, walk.size() == (448 if festival else 445)
@@ -657,6 +804,124 @@ func _test_stage4_geometry_and_tianqi() -> void:
 	check("s4.tianqi.no_stage4_save_keys", str(line).contains(XLobbyCorruption.CRACK_TEXTS[0])
 		and not state.flags.has(XLobbyCorruption.FLAG_KEY))
 	await close(tianqi)
+
+
+func _s4_capture(view: SubViewport) -> Image:
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	return view.get_texture().get_image()
+
+
+func _s4_near_color(a: Color, b: Color) -> bool:
+	return maxf(maxf(absf(a.r - b.r), absf(a.g - b.g)), absf(a.b - b.b)) <= S4_PIXEL_TOLERANCE
+
+
+func _test_stage4_draw_order() -> void:
+	var view := SubViewport.new()
+	view.size = Vector2i(XLobbyCorruption.STAGE4_MAP_SIZE)
+	view.disable_3d = true
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(view)
+	var pieces := _s4_ground_fixtures(true)
+	var old_fx := XConfig.flag("codexScreenFx")
+	XConfig._values.codexScreenFx = false
+	var map := await open_lobby(0, 14, 17, false, {}, view)
+	var fx := map.lobby_fx
+	map.camera.enabled = false
+	view.canvas_transform = Transform2D.IDENTITY
+	map.set_process(false)
+	for node in map.get_children():
+		if (node is CanvasLayer or node is CanvasItem) and node not in [map.lower, fx]:
+			node.hide()
+	# 独立检查地表和涡组。此处关闭上方的氛围灯与四象光。
+	fx._s4_lamp_layer.hide()
+	fx._corners_node.hide()
+	fx.set_process(false)
+	var texture_mem_before := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)
+	var atlases := _s4_vortex_fixtures()
+	fx.refresh_stage4()
+	await _s4_capture(view)
+	var texture_mem_after := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)
+	print("[T737] fixture atlas desktop GPU=", RenderingServer.get_video_adapter_name(),
+		" texture_bytes_before=", texture_mem_before, " after=", texture_mem_after,
+		" delta=", texture_mem_after - texture_mem_before)
+	fx.hide()
+	var lower_only := await _s4_capture(view)
+	fx.show()
+	var all_layers := await _s4_capture(view)
+	var kept := [fx.stage4_layer("under"), fx.stage4_layer("core"), fx.stage4_layer("veil")]
+	var hidden: Array[CanvasItem] = []
+	for node in fx.get_children():
+		if node is CanvasItem and node.visible and node not in kept:
+			node.hide()
+			hidden.append(node)
+	var void_vortex := await _s4_capture(view)
+	for node in hidden:
+		node.show()
+	var points: Array = S4_VOID_PROBES.map(func(cell): return Vector2i(XLobbyCorruption.cell_px(cell)))
+	for point: Vector2i in points:
+		check("s4.pixel.void_%s" % point, _s4_near_color(all_layers.get_pixelv(point), S4_VOID_COLOR)
+			and not _s4_near_color(all_layers.get_pixelv(point), lower_only.get_pixelv(point)),
+			[all_layers.get_pixelv(point), lower_only.get_pixelv(point)])
+	for point: Vector2i in S4_STONE_SEAMS:
+		check("s4.pixel.seam_%s" % point, _s4_near_color(all_layers.get_pixelv(point), void_vortex.get_pixelv(point))
+			and not _s4_near_color(all_layers.get_pixelv(point), lower_only.get_pixelv(point)),
+			[all_layers.get_pixelv(point), void_vortex.get_pixelv(point), lower_only.get_pixelv(point)])
+	for cell: Vector2i in XLobbyCorruption.VORTEX_CELLS:
+		var full_hole := true
+		for y in range(cell.y * 48, (cell.y + 1) * 48):
+			for x in range(cell.x * 48, (cell.x + 1) * 48):
+				full_hole = full_hole and _s4_near_color(all_layers.get_pixel(x, y), void_vortex.get_pixel(x, y))
+		var point := Vector2i(XLobbyCorruption.cell_px(cell))
+		check("s4.P3-7.full_hole_%s" % cell, full_hole and not _s4_near_color(all_layers.get_pixelv(point), lower_only.get_pixelv(point)))
+	var center := Vector2i(XLobbyCorruption.cell_px(XLobbyCorruption.CENTER))
+	check("s4.pixel.core_above_abyss", _s4_near_color(all_layers.get_pixelv(center), Color("#80184A")), all_layers.get_pixelv(center))
+
+	var absent := Resource.new()
+	absent.take_over_path(_s4_atlas_paths()[1])
+	var no_void := Resource.new()
+	no_void.take_over_path(XLobbyCorruption.STAGE4_ART_PREFIX + "void_bg.png")
+	var roots := Resource.new()
+	roots.take_over_path(XLobbyCorruption.STAGE4_ART_PREFIX + "roots.png")
+	fx.refresh_stage4()
+	pieces[4].take_over_path(XLobbyCorruption.STAGE4_ART_PREFIX + "roots.png")
+	fx.refresh_stage4()
+	fx._s4_lamp_layer.hide()
+	var old_vortex := fx.stage4_layer("vortex_s3") as Sprite2D
+	old_vortex.hide()
+	var sky_only := await _s4_capture(view)
+	var old_atlas := old_vortex.texture.get_image()
+	if old_atlas.is_compressed():
+		old_atlas.decompress()
+	var old_frame_size := Vector2i(old_vortex.get_rect().size)
+	var old_origin := Vector2i(old_vortex.position - Vector2(old_frame_size) * 0.5)
+	var probe := Vector2i(XLobbyCorruption.cell_px(XLobbyCorruption.VORTEX_CELLS[0]))
+	var src := probe - old_origin + old_vortex.frame_coords * old_frame_size
+	# 正式三阶静帧在三块洞上近乎不透明。只在内存副本挖一个小采样窗。
+	old_atlas.convert(Image.FORMAT_RGBA8)
+	old_atlas.fill_rect(Rect2i(src - Vector2i(3, 3), Vector2i(7, 7)), Color.TRANSPARENT)
+	old_vortex.texture = ImageTexture.create_from_image(old_atlas)
+	old_vortex.show()
+	var fallback := await _s4_capture(view)
+	var fallback_probes := true
+	for point: Vector2i in points:
+		fallback_probes = fallback_probes and _s4_near_color(fallback.get_pixelv(point), Color("#100C1C")) \
+			and not _s4_near_color(fallback.get_pixelv(point), lower_only.get_pixelv(point))
+	check("s4.pixel.void_program_fallback", fx.stage4_layer("void").name == "Stage4VoidFallback" and fallback_probes)
+	check("s4.P3-7.old_vortex_transparent_pixel", _s4_near_color(fallback.get_pixelv(probe), sky_only.get_pixelv(probe))
+		and _s4_near_color(sky_only.get_pixelv(probe), Color("#100C1C"))
+		and not _s4_near_color(fallback.get_pixelv(probe), lower_only.get_pixelv(probe))
+		and old_vortex.get_rect().size == Vector2(old_frame_size) and fx._art_vortex_hidden and not XRift.stage4_vortex_text_active(),
+		[probe, fallback.get_pixelv(probe), sky_only.get_pixelv(probe), lower_only.get_pixelv(probe)])
+
+	if out_dir != "":
+		all_layers.save_png(out_dir.path_join("t737_ab.png"))
+		lower_only.save_png(out_dir.path_join("t737_lower.png"))
+		fallback.save_png(out_dir.path_join("t737_a_without_b.png"))
+	check("s4.pixel.fixture_refs", atlases.size() == 2 and is_instance_valid(no_void) and is_instance_valid(absent))
+	XConfig._values.codexScreenFx = old_fx
+	await close(map)
+	view.queue_free()
 
 
 func _test_stage4_pixel_paths() -> void:

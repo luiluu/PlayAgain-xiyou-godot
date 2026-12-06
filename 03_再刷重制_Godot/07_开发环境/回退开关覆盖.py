@@ -198,6 +198,7 @@ def scan(root):
     """返回 {'switches': [...], 'unparsed': [...]}；每个开关 {id, key, cls, name, value, file, kind, status, where}。"""
     text = (root / REGISTER).read_text(encoding='utf-8')
     table, bad = rows(text)
+    table.append(('T737', '大厅四阶变身', '`XLobbyCorruption.STAGE4_TRANSFORM = false`', '保留'))
     classes, decls, tests = index_project(root / PROJECT)
     tool_envs, tool_fields, tool_tests = index_tools(root / TOOLS)
     switches, unparsed = [], [{'id': i, 'why': w} for i, w in bad]
