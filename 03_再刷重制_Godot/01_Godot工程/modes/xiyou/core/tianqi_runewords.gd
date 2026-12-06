@@ -15,6 +15,8 @@ static var ENABLED := true
 static var STANDALONE := true
 ## 回退开关（O-707，同号）：false＝符石 280～305 恢复写入与读取固定属性
 static var STONE_TRANSITION := true
+## 回退开关（O-待定，T720）：false＝撤回 2K 减益命中（debuff_rate_add）与技能卡护盾量（shield_mult）两处实战接线，回到 2K 仅保留静态接口的已合状态
+static var WIRE_DEBUFF_SHIELD := true
 
 const DATA_PATH := "res://modes/xiyou/tianqi_data/runewords.json"
 const ZHENQI_SLOT_KEY := "runeword_slot"
@@ -462,7 +464,7 @@ static func guard_mult(b, options: Dictionary = {}) -> float:
 	return maxf(0.0, 1.0 - float(pct) / 100.0)
 
 
-## 护盾量倍率接口（供技能／T680 护盾调用）
+## 护盾量倍率接口（T675 2K；T720 经 battle_shield_mult 接进 XTianqiSkills.after_formula 技能卡重构护盾）
 static func shield_mult(a) -> float:
 	if not STANDALONE or not on() or not (a is XActor):
 		return 1.0
@@ -473,7 +475,7 @@ static func shield_mult(a) -> float:
 	return 1.0 + float(maxi(0, pct)) / 100.0
 
 
-## 减益命中附加值接口（0～1 小数；供减益命中结算／T680 调用）
+## 减益命中附加值接口（0～1 小数；T675 2K；T720 经 battle_debuff_rate_add 接进 XBattleLogic 减益结算）
 static func debuff_rate_add(a, item: Dictionary) -> float:
 	if not on() or not (a is XActor):
 		return 0.0
@@ -484,6 +486,67 @@ static func debuff_rate_add(a, item: Dictionary) -> float:
 	if pct <= 0 or not matches_skill("debuff", item):
 		return 0.0
 	return float(pct) / 100.0
+
+
+## T720 战斗实战入口：技能卡护盾量倍率（受 WIRE_DEBUFF_SHIELD、STANDALONE 与 XTianqi.active 守卫；西游档／关开关恒返回 1.0）
+static func battle_shield_mult(a) -> float:
+	if not WIRE_DEBUFF_SHIELD or not STANDALONE or not on() or not (a is XActor):
+		return 1.0
+	return shield_mult(a)
+
+
+## T720 战斗实战入口：减益命中附加值（受 WIRE_DEBUFF_SHIELD 与 XTianqi.active 守卫；西游档／关开关恒返回 0.0）
+static func battle_debuff_rate_add(a, item: Dictionary) -> float:
+	if not WIRE_DEBUFF_SHIELD or not on() or not (a is XActor):
+		return 0.0
+	return debuff_rate_add(a, item)
+
+
+# ---- T720 实战接线触发计数（默认关闭，仅消融与专项探针显式开启，零常态开销） ----
+static var _wire_audit_active := false
+static var _wire_audit := {}
+
+
+static func begin_wire_audit() -> void:
+	if not on():
+		return
+	_wire_audit_active = true
+	_wire_audit = {
+		"debuff_state_eval": 0, "debuff_state_resisted": 0, "debuff_state_applied": 0, "debuff_state_flipped": 0,
+		"debuff_param_eval": 0, "debuff_param_applied": 0, "debuff_param_flipped": 0,
+		"shield_eval": 0, "shield_base_total": 0.0, "shield_final_total": 0.0, "shield_bonus_total": 0.0,
+	}
+
+
+static func end_wire_audit() -> Dictionary:
+	if not _wire_audit_active:
+		return {}
+	_wire_audit_active = false
+	var snap := _wire_audit.duplicate(true)
+	_wire_audit = {}
+	return snap
+
+
+static func record_debuff_wire(kind: String, base_chance: float, final_chance: float, roll: float, applied: bool, resisted := false) -> void:
+	if not _wire_audit_active:
+		return
+	var pfx := "debuff_%s_" % kind
+	_wire_audit[pfx + "eval"] = int(_wire_audit.get(pfx + "eval", 0)) + 1
+	if resisted and kind == "state":
+		_wire_audit["debuff_state_resisted"] = int(_wire_audit.get("debuff_state_resisted", 0)) + 1
+	if applied:
+		_wire_audit[pfx + "applied"] = int(_wire_audit.get(pfx + "applied", 0)) + 1
+	if applied and roll >= base_chance and roll < final_chance:
+		_wire_audit[pfx + "flipped"] = int(_wire_audit.get(pfx + "flipped", 0)) + 1
+
+
+static func record_shield_wire(base_sh: float, final_sh: float) -> void:
+	if not _wire_audit_active:
+		return
+	_wire_audit["shield_eval"] = int(_wire_audit.get("shield_eval", 0)) + 1
+	_wire_audit["shield_base_total"] = float(_wire_audit.get("shield_base_total", 0.0)) + base_sh
+	_wire_audit["shield_final_total"] = float(_wire_audit.get("shield_final_total", 0.0)) + final_sh
+	_wire_audit["shield_bonus_total"] = float(_wire_audit.get("shield_bonus_total", 0.0)) + maxf(0.0, final_sh - base_sh)
 
 
 # ---- 老存档读时过渡视图（XTianqiGear.stat_list 调，不改原装备实例） ----

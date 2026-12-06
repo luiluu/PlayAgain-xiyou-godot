@@ -1,0 +1,67 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+VP_TEST_MODE|entry=t438_d271_benchmark|real=false|isolated=false
+T720_ABLATION|mode=wire_off|wire=false|rw_en=true|rw_sa=true|sig_en=true
+=== T720 TEMPLATE X (X_寻常顺推混搭对照(均req≈58)) diff=xunchang artifact=none teams=1 ===
+T720_ROW tpl=X diff=xunchang floor=32 lv=75 win=0/3(0.0%) aborted=0 timeouts=3 turns_med=25 won_turns_med=— deb21=0/0/0/0 deb32=0/0/0 sh=0/+0
+T720_ROW tpl=X diff=xunchang floor=33 lv=75 win=2/3(66.7%) aborted=0 timeouts=0 turns_med=10 won_turns_med=11.5 deb21=0/0/0/0 deb32=0/0/0 sh=0/+0
+=== T720 TEMPLATE A (A_艰险顺推混搭对照(均req≈58)) diff=jianxian artifact=none teams=1 ===
+T720_ROW tpl=A diff=jianxian floor=32 lv=75 win=0/3(0.0%) aborted=0 timeouts=2 turns_med=25 won_turns_med=— deb21=0/0/0/0 deb32=0/0/0 sh=0/+0
+T720_ROW tpl=A diff=jianxian floor=33 lv=75 win=2/3(66.7%) aborted=0 timeouts=0 turns_med=13 won_turns_med=15 deb21=0/0/0/0 deb32=0/0/0 sh=0/+0
+=== T720 TEMPLATE B (B_九死4强同级毕业装(含常规神话)) diff=jiusi artifact=none teams=1 ===
+T720_ROW tpl=B diff=jiusi floor=32 lv=75 win=0/3(0.0%) aborted=0 timeouts=1 turns_med=18 won_turns_med=— deb21=0/0/0/0 deb32=0/0/0 sh=0/+0
+T720_ROW tpl=B diff=jiusi floor=33 lv=75 win=1/3(33.3%) aborted=0 timeouts=1 turns_med=13 won_turns_med=5 deb21=0/0/0/0 deb32=0/0/0 sh=0/+0
+=== T720 TEMPLATE C (C_炼狱2超2强同级毕业(养成80%)) diff=lianyu artifact=none teams=1 ===
+T720_ROW tpl=C diff=lianyu floor=32 lv=75 win=2/3(66.7%) aborted=0 timeouts=0 turns_med=10 won_turns_med=9 deb21=0/0/0/0 deb32=0/0/0 sh=0/+0
+T720_ROW tpl=C diff=lianyu floor=33 lv=75 win=3/3(100.0%) aborted=0 timeouts=0 turns_med=6 won_turns_med=6 deb21=0/0/0/0 deb32=0/0/0 sh=0/+0
+=== T720 TEMPLATE D (D_证道2超2强+助力超强拉满(95%+)) diff=zhengdao artifact=none teams=1 ===
+T720_ROW tpl=D diff=zhengdao floor=32 lv=75 win=3/3(100.0%) aborted=0 timeouts=0 turns_med=3 won_turns_med=3 deb21=0/0/0/0 deb32=0/0/0 sh=0/+0
+T720_ROW tpl=D diff=zhengdao floor=33 lv=75 win=3/3(100.0%) aborted=0 timeouts=0 turns_med=2 won_turns_med=2 deb21=0/0/0/0 deb32=0/0/0 sh=0/+0
+### T720 2K 减益命中＋护盾量接线消融汇总 mode=wire_off（三态判剔除事件中止场，回合中位数）
+
+| 档 | 层 | 胜/有效场 | 胜率 | 中止剔除 | 超时 | 回合中位数 | 胜场回合中位数 | 减益状态评/中/翻/免 | 减益弱化评/中/翻 | 护盾评/额外盾量 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| X_寻常顺推混搭对照(均req≈58) | 32 | 0/3 | 0.0% | 0 | 3 | 25 | — | 0/0/0/0 | 0/0/0 | 0/+0 |
+| X_寻常顺推混搭对照(均req≈58) | 33 | 2/3 | 66.7% | 0 | 0 | 10 | 11.5 | 0/0/0/0 | 0/0/0 | 0/+0 |
+| A_艰险顺推混搭对照(均req≈58) | 32 | 0/3 | 0.0% | 0 | 2 | 25 | — | 0/0/0/0 | 0/0/0 | 0/+0 |
+| A_艰险顺推混搭对照(均req≈58) | 33 | 2/3 | 66.7% | 0 | 0 | 13 | 15 | 0/0/0/0 | 0/0/0 | 0/+0 |
+| B_九死4强同级毕业装(含常规神话) | 32 | 0/3 | 0.0% | 0 | 1 | 18 | — | 0/0/0/0 | 0/0/0 | 0/+0 |
+| B_九死4强同级毕业装(含常规神话) | 33 | 1/3 | 33.3% | 0 | 1 | 13 | 5 | 0/0/0/0 | 0/0/0 | 0/+0 |
+| C_炼狱2超2强同级毕业(养成80%) | 32 | 2/3 | 66.7% | 0 | 0 | 10 | 9 | 0/0/0/0 | 0/0/0 | 0/+0 |
+| C_炼狱2超2强同级毕业(养成80%) | 33 | 3/3 | 100.0% | 0 | 0 | 6 | 6 | 0/0/0/0 | 0/0/0 | 0/+0 |
+| D_证道2超2强+助力超强拉满(95%+) | 32 | 3/3 | 100.0% | 0 | 0 | 3 | 3 | 0/0/0/0 | 0/0/0 | 0/+0 |
+| D_证道2超2强+助力超强拉满(95%+) | 33 | 3/3 | 100.0% | 0 | 0 | 2 | 2 | 0/0/0/0 | 0/0/0 | 0/+0 |
+
+T720_DONE mode=wire_off seconds=1928.32 total_wire={"debuff_param_applied":0,"debuff_param_eval":0,"debuff_param_flipped":0,"debuff_state_applied":0,"debuff_state_eval":0,"debuff_state_flipped":0,"debuff_state_resisted":0,"shield_base_total":0.0,"shield_bonus_total":0.0,"shield_eval":0,"shield_final_total":0.0}
+T720_ABLATION|mode=wire_on|wire=true|rw_en=true|rw_sa=true|sig_en=true
+=== T720 TEMPLATE X (X_寻常顺推混搭对照(均req≈58)) diff=xunchang artifact=none teams=1 ===
+T720_ROW tpl=X diff=xunchang floor=32 lv=75 win=0/3(0.0%) aborted=0 timeouts=3 turns_med=25 won_turns_med=— deb21=0/0/0/0 deb32=0/0/0 sh=0/+0
+T720_ROW tpl=X diff=xunchang floor=33 lv=75 win=2/3(66.7%) aborted=0 timeouts=0 turns_med=10 won_turns_med=11.5 deb21=0/0/0/0 deb32=0/0/0 sh=0/+0
+=== T720 TEMPLATE A (A_艰险顺推混搭对照(均req≈58)) diff=jianxian artifact=none teams=1 ===
+T720_ROW tpl=A diff=jianxian floor=32 lv=75 win=0/3(0.0%) aborted=0 timeouts=2 turns_med=25 won_turns_med=— deb21=0/0/0/0 deb32=0/0/0 sh=0/+0
+T720_ROW tpl=A diff=jianxian floor=33 lv=75 win=2/3(66.7%) aborted=0 timeouts=0 turns_med=13 won_turns_med=15 deb21=0/0/0/0 deb32=0/0/0 sh=0/+0
+=== T720 TEMPLATE B (B_九死4强同级毕业装(含常规神话)) diff=jiusi artifact=none teams=1 ===
+T720_ROW tpl=B diff=jiusi floor=32 lv=75 win=0/3(0.0%) aborted=0 timeouts=1 turns_med=18 won_turns_med=— deb21=48/42/5/0 deb32=0/0/0 sh=0/+0
+T720_ROW tpl=B diff=jiusi floor=33 lv=75 win=1/3(33.3%) aborted=0 timeouts=1 turns_med=13 won_turns_med=5 deb21=33/29/3/0 deb32=0/0/0 sh=0/+0
+=== T720 TEMPLATE C (C_炼狱2超2强同级毕业(养成80%)) diff=lianyu artifact=none teams=1 ===
+T720_ROW tpl=C diff=lianyu floor=32 lv=75 win=2/3(66.7%) aborted=0 timeouts=0 turns_med=10 won_turns_med=9 deb21=40/40/0/0 deb32=0/0/0 sh=8/+56582
+T720_ROW tpl=C diff=lianyu floor=33 lv=75 win=3/3(100.0%) aborted=0 timeouts=0 turns_med=6 won_turns_med=6 deb21=8/8/0/0 deb32=0/0/0 sh=4/+28416
+=== T720 TEMPLATE D (D_证道2超2强+助力超强拉满(95%+)) diff=zhengdao artifact=none teams=1 ===
+T720_ROW tpl=D diff=zhengdao floor=32 lv=75 win=3/3(100.0%) aborted=0 timeouts=0 turns_med=3 won_turns_med=3 deb21=23/16/1/0 deb32=0/0/0 sh=0/+0
+T720_ROW tpl=D diff=zhengdao floor=33 lv=75 win=3/3(100.0%) aborted=0 timeouts=0 turns_med=2 won_turns_med=2 deb21=7/1/0/0 deb32=0/0/0 sh=0/+0
+### T720 2K 减益命中＋护盾量接线消融汇总 mode=wire_on（三态判剔除事件中止场，回合中位数）
+
+| 档 | 层 | 胜/有效场 | 胜率 | 中止剔除 | 超时 | 回合中位数 | 胜场回合中位数 | 减益状态评/中/翻/免 | 减益弱化评/中/翻 | 护盾评/额外盾量 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| X_寻常顺推混搭对照(均req≈58) | 32 | 0/3 | 0.0% | 0 | 3 | 25 | — | 0/0/0/0 | 0/0/0 | 0/+0 |
+| X_寻常顺推混搭对照(均req≈58) | 33 | 2/3 | 66.7% | 0 | 0 | 10 | 11.5 | 0/0/0/0 | 0/0/0 | 0/+0 |
+| A_艰险顺推混搭对照(均req≈58) | 32 | 0/3 | 0.0% | 0 | 2 | 25 | — | 0/0/0/0 | 0/0/0 | 0/+0 |
+| A_艰险顺推混搭对照(均req≈58) | 33 | 2/3 | 66.7% | 0 | 0 | 13 | 15 | 0/0/0/0 | 0/0/0 | 0/+0 |
+| B_九死4强同级毕业装(含常规神话) | 32 | 0/3 | 0.0% | 0 | 1 | 18 | — | 48/42/5/0 | 0/0/0 | 0/+0 |
+| B_九死4强同级毕业装(含常规神话) | 33 | 1/3 | 33.3% | 0 | 1 | 13 | 5 | 33/29/3/0 | 0/0/0 | 0/+0 |
+| C_炼狱2超2强同级毕业(养成80%) | 32 | 2/3 | 66.7% | 0 | 0 | 10 | 9 | 40/40/0/0 | 0/0/0 | 8/+56582 |
+| C_炼狱2超2强同级毕业(养成80%) | 33 | 3/3 | 100.0% | 0 | 0 | 6 | 6 | 8/8/0/0 | 0/0/0 | 4/+28416 |
+| D_证道2超2强+助力超强拉满(95%+) | 32 | 3/3 | 100.0% | 0 | 0 | 3 | 3 | 23/16/1/0 | 0/0/0 | 0/+0 |
+| D_证道2超2强+助力超强拉满(95%+) | 33 | 3/3 | 100.0% | 0 | 0 | 2 | 2 | 7/1/0/0 | 0/0/0 | 0/+0 |
+
+T720_DONE mode=wire_on seconds=1912.51 total_wire={"debuff_param_applied":0,"debuff_param_eval":0,"debuff_param_flipped":0,"debuff_state_applied":136,"debuff_state_eval":159,"debuff_state_flipped":9,"debuff_state_resisted":0,"shield_base_total":849972.0,"shield_bonus_total":84998.0,"shield_eval":12,"shield_final_total":934970.0}
