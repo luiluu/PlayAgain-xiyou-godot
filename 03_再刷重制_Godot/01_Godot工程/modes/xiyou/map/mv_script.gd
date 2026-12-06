@@ -152,6 +152,10 @@ static func run(code: String, interp) -> Array:
 	if _re("^CodexRift3\\.replayMissed\\(\\);?$").search(js) != null:
 		await _replay_rift3_missed(interp)
 		return []
+	if js == "CodexRift4.refreshLobby();":
+		if interp.host_alive() and interp.host.has_method("refresh_stage4_lobby"):
+			interp.host.refresh_stage4_lobby(true)
+		return []
 	if js.contains("CodexTier.nonWeakIds()"):
 		js = js.replace("CodexTier.nonWeakIds()", "[%s]" % ",".join(XState.tier_non_weak_ids().map(func(v): return str(v))))
 	var s := XState.current
