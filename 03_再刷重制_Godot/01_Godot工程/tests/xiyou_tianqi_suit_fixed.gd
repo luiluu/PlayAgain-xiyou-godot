@@ -472,9 +472,11 @@ func _run() -> void:
 		and not hc_4374.any(func(t): return str(t).contains("被动") or str(t).contains("幸运-1000") or str(t).contains("海盗财宝")) \
 		and hc_4382.has("固有特效：欧鳇（物品掉落率+10%）") and not hc_4382.any(func(t): return str(t).contains("被动")) \
 		and hc_240.has("固有特效：幸运7（物品掉落率+7%）") and not hc_240.any(func(t): return str(t).contains("被动"))
-	# #172 黄金律法之鞋：无固有数值不补标题，备注里的多件套 183 说明照旧（天启篇开关开关两份详情逐行相等）
-	var hc_shoe_ok := hc_3985 == hc_3985_off and hc_3985.any(func(t): return str(t).contains("套装(5)")) \
-		and not hc_3985.any(func(t): return str(t).contains(XTianqiSuitFixed.LABEL_HEADER) or str(t).contains("黄金律法鞋子掉落"))
+	# #172 黄金律法之鞋：无固有数值不补标题，T719 去掉无实效的「物品掉落+30%」，同行全属性伤害／爆伤与多件套 183 说明照旧；关开关回原样
+	var hc_shoe_ok := hc_3985.any(func(t): return str(t).contains("套装(5)")) \
+		and hc_3985.any(func(t): return str(t).strip_edges() == "特效：全属性伤害+15%，爆伤+15%") \
+		and not hc_3985.any(func(t): return str(t).contains(XTianqiSuitFixed.LABEL_HEADER) or str(t).contains("黄金律法鞋子掉落") or str(t).contains("物品掉落")) \
+		and hc_3985_off.any(func(t): return str(t).contains("物品掉落+30%"))
 	var hc_off_ok := not hc_1842_off.any(func(t): return str(t).contains(XTianqiSuitFixed.LABEL_HEADER)) \
 		and hc_1842_off.any(func(t): return str(t).contains("物品掉落率+20%"))
 	_check("help_card_detail_rows_fixed_suits", hc_bad.is_empty() and hc_rename.is_empty(), [hc_bad.slice(0, 5), hc_rename.slice(0, 3)])
@@ -605,6 +607,62 @@ func _run() -> void:
 		and fx_rows[1657].any(func(t): return str(t).contains("战斗开始时恢复能量200"))
 	_check("r3_combat_desc_and_member_notes", r3_desc_ok and belt_ok and fx_ok, [r3_desc_ok, belt_suits, belt_states, belt_ps, fx_rows])
 
+	# 4k. T719：黄金腰包（A2543，#135 战斗类）与黄金律法之鞋（A3985，#172 空套）旧掉率／精魂备注清理：
+	# 两件单穿均无任何掉率／精魂来源；正式详情 detail_rows 与说明卡 content 均删净旧掉率／精魂说法，
+	# 同件其他词条与合入的独立 Mod 词缀照旧保留；关开关回原样；A3985 在 ARMOR_FINAL 下经 gear_note_views 同样清净。
+	_equip_records(a, [])
+	var t719_bare_d := XTianqiDrop.party_bonus(s, [a])
+	var t719_bare_m := XTianqiMoney.income_bonus([a], s)
+	var t719_bare_n := XTianqiDrop.sources_of(a).size()
+	var t719_zero_src := true
+	for gid in [2543, 3985]:
+		_equip_records(a, [XGear.template("armor", gid)])
+		if not is_equal_approx(XTianqiDrop.party_bonus(s, [a]) - t719_bare_d, 0.0) \
+				or not is_equal_approx(XTianqiMoney.income_bonus([a], s) - t719_bare_m, 0.0) \
+				or XTianqiDrop.sources_of(a).size() != t719_bare_n:
+			t719_zero_src = false
+	_equip_records(a, [])
+	var belt_det: Array = inst_rows.call("armor", 2543)
+	var belt_card: Array = XHelpCard.content(XGear.template("armor", 2543)).map(func(r): return esc_re.sub(str(r[0]), "", true))
+	var shoe_det: Array = inst_rows.call("armor", 3985)
+	var shoe_card: Array = XHelpCard.content(XGear.template("armor", 3985)).map(func(r): return esc_re.sub(str(r[0]), "", true))
+	var prev_af := XTianqiGear.ARMOR_FINAL
+	XTianqiGear.ARMOR_FINAL = true
+	var shoe_det_fin: Array = inst_rows.call("armor", 3985)
+	XTianqiGear.ARMOR_FINAL = prev_af
+	XTianqiSuitFixed.ENABLED = false
+	var belt_det_off: Array = inst_rows.call("armor", 2543)
+	var shoe_det_off: Array = inst_rows.call("armor", 3985)
+	XTianqiSuitFixed.ENABLED = true
+	var belt_mod := XGear.template("armor", 2543)
+	belt_mod["affixIds"] = [{"table": "Weapons", "id": 148, "kind": "suffix"}]
+	XGear.combine(belt_mod, mod148, "suffix")
+	var belt_mod_rows: Array = XHelpCard.detail_rows(belt_mod, 392.0).map(func(r): return esc_re.sub(str(r[0]), "", true))
+	var shoe_mod := XGear.template("armor", 3985)
+	shoe_mod["affixIds"] = [{"table": "Weapons", "id": 148, "kind": "suffix"}]
+	XGear.combine(shoe_mod, mod148, "suffix")
+	var shoe_mod_rows: Array = XHelpCard.detail_rows(shoe_mod, 392.0).map(func(r): return esc_re.sub(str(r[0]), "", true))
+	var t719_belt_ok: bool = not (belt_det + belt_card).any(func(t): return str(t).contains("物品掉落") or str(t).contains("精魂获取") or str(t).contains("黄金腰包(")) \
+		and belt_det.any(func(t): return str(t).contains("闪避率+10%")) \
+		and belt_det.any(func(t): return str(t).contains("暴击率+10%")) \
+		and belt_det.any(func(t): return str(t).contains("命中率+10%")) \
+		and belt_det.has("固有特效：重伤与鱼咒（暂无实际战斗效果）") \
+		and belt_card.has("固有特效：重伤与鱼咒（暂无实际战斗效果）") \
+		and belt_det_off.any(func(t): return str(t).contains("物品掉落率+15%") and str(t).contains("精魂获取率+30%")) \
+		and belt_mod_rows.has("Mod特效：物品掉落+20%") and not belt_mod_rows.any(func(t): return str(t).contains("物品掉落率+15%"))
+	var t719_shoe_ok: bool = not (shoe_det + shoe_card).any(func(t): return str(t).contains("物品掉落") or str(t).contains(XTianqiSuitFixed.LABEL_HEADER)) \
+		and shoe_det.any(func(t): return str(t).strip_edges() == "特效：全属性伤害+15%，爆伤+15%") \
+		and shoe_card.any(func(t): return str(t).strip_edges() == "特效：全属性伤害+15%，爆伤+15%") \
+		and shoe_det.any(func(t): return str(t).contains("闪避、魔闪+15%")) \
+		and shoe_det.any(func(t): return str(t).contains("套装(5)")) \
+		and shoe_det.any(func(t): return str(t).contains("套装(3)")) \
+		and shoe_det_fin.any(func(t): return str(t).strip_edges() == "特效：全属性伤害+2%，爆伤+15%") \
+		and not shoe_det_fin.any(func(t): return str(t).contains("物品掉落")) \
+		and shoe_det_off.any(func(t): return str(t).contains("物品掉落+30%")) \
+		and shoe_mod_rows.has("Mod特效：物品掉落+20%") and not shoe_mod_rows.any(func(t): return str(t).contains("物品掉落+30%"))
+	_check("t719_belt_and_law_shoe_stale_drop_cleaned", t719_zero_src and t719_belt_ok and t719_shoe_ok,
+		[t719_zero_src, t719_belt_ok, t719_shoe_ok, belt_det, shoe_det, shoe_det_fin, belt_mod_rows, shoe_mod_rows])
+
 	# 4f. 返修 R1（P2-1）：混穿单件套＋多件套时，拆出的状态按拆前位置插回，同优先级先后不变。
 	# 吕布穿缝合小刀＋红魔重盔／重甲／重靴，刷新状态表后友方目标确认阶段输入 1～149 拆前拆后逐个相等（修前伤害 2：40 对 30），
 	# 另两组混穿同样对照；状态表（不排序）与 states／statesResist／skills 合并次序也逐项相等。
@@ -680,18 +738,26 @@ func _run() -> void:
 	var xy_80: Array = xy_lines_of.call("armor", 1842)
 	var xy_172: Array = xy_lines_of.call("armor", 3985)
 	var xy_ui_ok := xy_80.any(func(t): return str(t).contains("斜角之冠")) and xy_172.any(func(t): return str(t).contains("黄金律法鞋子掉落"))
-	# T717 R1：西游档正式详情入口（XHelpCard.detail_rows）开关开关逐行相等、不出固有特效行
+	# T717 R1／T719：西游档正式详情入口（XHelpCard.detail_rows 与 content）开关开关逐行相等、不出固有特效行，两件旧备注原样保留
 	var xy_hc := {}
-	for gk in [["armor", 1842], ["armor", 3985], ["armor", 4374], ["armor", 240], ["armor", 487], ["weapon", 1662], ["armor", 4094], ["armor", 2664], ["armor", 4514]]:
+	for gk in [["armor", 1842], ["armor", 2543], ["armor", 3985], ["armor", 4374], ["armor", 240], ["armor", 487], ["weapon", 1662], ["armor", 4094], ["armor", 2664], ["armor", 4514]]:
 		var gid: int = gk[1]
 		var runs := []
+		var card_runs := []
 		for en in [false, true]:
 			XTianqiSuitFixed.ENABLED = en
-			runs.append(XHelpCard.detail_rows(XGear.template(str(gk[0]), gid) if gid == 2664 or gid == 4514 else _db_gear(str(gk[0]), gid), 392.0))
+			var g_xy := XGear.template(str(gk[0]), gid) if gid == 2664 or gid == 4514 or gid == 2543 or gid == 3985 else _db_gear(str(gk[0]), gid)
+			runs.append(XHelpCard.detail_rows(g_xy, 392.0))
+			if gid == 2543 or gid == 3985:
+				card_runs.append(XHelpCard.content(g_xy))
 		XTianqiSuitFixed.ENABLED = true
 		if runs[0] != runs[1] or JSON.stringify(runs[1]).contains(XTianqiSuitFixed.LABEL_HEADER):
 			xy_hc[gid] = runs[1]
-	xy_ui_ok = xy_ui_ok and xy_hc.is_empty()
+		if not card_runs.is_empty() and (card_runs[0] != card_runs[1] or JSON.stringify(card_runs[1]).contains(XTianqiSuitFixed.LABEL_HEADER)):
+			xy_hc["card_%d" % gid] = card_runs[1]
+	var xy_2543_s := JSON.stringify(XHelpCard.detail_rows(XGear.template("armor", 2543), 392.0))
+	var xy_3985_s := JSON.stringify(XHelpCard.detail_rows(XGear.template("armor", 3985), 392.0))
+	xy_ui_ok = xy_ui_ok and xy_hc.is_empty() and xy_2543_s.contains("物品掉落率+15%") and xy_2543_s.contains("精魂获取率+30%") and xy_3985_s.contains("物品掉落+30%")
 	_check("xiyou_zero_change", xy_bad.is_empty() and xy_ui_ok, [xy_bad.slice(0, 5), xy_80, xy_172])
 
 	var passed := results.filter(func(r): return r.passed).size()

@@ -89,6 +89,10 @@ static func fixed_bonuses(suit_id: int) -> Array:
 
 ## T717 R1：4 套双计去重套（装备技能 277/281/351/4818 已去），成员备注里写技能效果的「被动:」行在天启篇不再显示
 const DEDUP_SUITS := [3, 215, 216, 219]
+## T719：非 drop_money 但成员旧备注仍写无实际来源的掉率／精魂说法的拆出单件套：
+## #135 黄金腰包（A2543，单穿实测无任何掉率／精魂来源）、#172 黄金律法之鞋（A3985，原版空套无掉落效果）；
+## 走与 drop_money 同一条 note_view／gear_note_views 清理链，只去成员旧备注里的掉率／精魂片段（空行整行去掉），同件其他词条与独立词缀照留。
+const STALE_DROP_SUITS := [135, 172]
 ## 备注里写掉率／金钱的片段（物品掉落率+20%、物品掉落率提高30%、物品掉落增加15%、物品掉落+50、精魂获取率+100%、灵魂掉落+30%、金币掉落+40%、物品、精魂掉落+51%）
 const DROP_MONEY_FRAG := "(?:物品、精魂掉落|物品掉落率?|(?:精魂|灵魂|金币)(?:掉落率?|获取率))(?:提高|增加|额外)?\\s*[+＋]?\\s*\\d+%?"
 static var _re_pos: RegEx
@@ -99,7 +103,7 @@ static var _re_empty: RegEx
 
 
 ## 正式详情入口（XHelpCard._content：说明卡与装备页／物品页详情 detail_rows）的显示视图，只改显示副本：
-## - 33 套 drop_money 成员备注里原版的掉率／金钱数去掉（原数已按 D308 压线，不再准）；去掉后整行没内容（如「特效:迈鸽()」）就整行不显示；
+## - 33 套 drop_money 以及 STALE_DROP_SUITS（#135 黄金腰包、#172 黄金律法之鞋，T719）成员备注里原版的掉率／金钱／精魂片段去掉（原数已按 D308 压线或无实际来源）；去掉后整行没内容（如「特效:迈鸽()」「特效:黄金腰包()」）就整行不显示；
 ## - DEDUP_SUITS 成员备注的「被动:」行（写的是已去掉的装备技能）不显示；
 ## - 每个有效果的拆出单件套补一行「固有特效：<显示名>（压线去重后的实际效果）」；无效果的空套（#172 黄金律法鞋子掉落）不补，省略空标题，
 ##   同件别的备注行（如黄金律法之鞋的多件套说明）照旧。
@@ -116,7 +120,7 @@ static func note_view(obj: Dictionary, views := Callable()) -> Dictionary:
 			sids.append(int(v))
 	if sids.is_empty():
 		return obj
-	var dm_sids := sids.filter(func(sid): return str(entry_of(sid).get("category", "")) == "drop_money")
+	var dm_sids := sids.filter(func(sid): return str(entry_of(sid).get("category", "")) == "drop_money" or STALE_DROP_SUITS.has(sid))
 	var dd_sids := sids.filter(func(sid): return DEDUP_SUITS.has(sid))
 	var fx_sids := sids.filter(func(sid): return COMBAT_NOTE_FIX.has(sid))
 	# 返修 R2（P2-2）：只清理对应单件套成员自己的旧文案；同件上合进来的独立词缀（如 Mod特效:物品掉落+20%）照旧保留
