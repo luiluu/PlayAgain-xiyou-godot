@@ -114,7 +114,7 @@
 - 本机专项（R2 最终头，单 Godot、`--headless --audio-driver Dummy`、临时 `HOME`、测试模式关、起前 `pgrep -x Godot` 为 1）：`xiyou_tianqi_suit_fixed.tscn` → `40/40` 全通过，0 个 SCRIPT ERROR。
 - 本机量数（R2 最终头，单 Godot、`--headless --audio-driver Dummy`、临时 `HOME`、测试模式关、起前 `pgrep -x Godot` 为 1）：`t721_suit_fixed_bench.tscn` → 退出码 0，`belt_d316_ok=true`、`ctrl_eq=true`、18/18 场 0 剔除，结果入仓 `00_项目管理/归档/交付截图/luiluu_t721/T721_量数/t721_bench.json`。
 - 实机截图（R2 重拍，单 Godot、`--audio-driver Dummy`、临时 `HOME`、起前 `pgrep -x Godot` 为 1）：`00_项目管理/归档/交付截图/luiluu_t721/t721_equip_yinmo.png` 已核对无「特效：饮魔(所有元素伤害+12%)」假词条行。
-- 云端选测（R2 待补 run 号）：待推送触发并前台 `gh run watch` 等完后写实测结果。
+- 云端选测（R2 提交 `e95b832f06`，基准 `43d5c0ad92`，415 个场景、16 片，`gh run watch 47646607119 --exit-status` 前台等完）：全部通过，运行页 https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47646607119
 - 历史云端选测：D316 提交 `ea7398bd09` run 47620166793（12 场景）全通过；R1 提交 `ddb9346bc9` run 47618253979（248 场景）全通过；首轮 `a8156b98a2` run 47614374900（442 场景）全通过。
 
 ## 交接板
@@ -148,4 +148,5 @@
 - ddb9346bc T721 返修 R1：交付单更新（腰包部分已撤 D315）
 - ea7398bd0 T721 D316：黄金腰包 #135 固有特效改为「黄金，黄金！」掉率／金钱各 +5%
 - 43d5c0ad9 T721：交付单补云端选测结果（D316 run 47620166793 通过）
-- （本提交）T721 返修 R2：修饮魔派生多杀与强制行动漏回、清假元素备注、重跑同底材 18 场量数并补腰包回退校验
+- e95b832f0 T721 返修 R2：修饮魔派生多杀与强制行动漏回、清假元素备注、重跑同底材 18 场量数并补腰包回退校验
+- （本提交）T721 返修 R2：交付单补云端选测结果（run 47646607119，415 场景全通过）
