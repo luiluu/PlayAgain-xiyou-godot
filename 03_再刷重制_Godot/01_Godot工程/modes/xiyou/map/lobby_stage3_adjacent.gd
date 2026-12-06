@@ -45,6 +45,7 @@ const A1 := 0
 
 
 var _host: XMapScene
+var _map_id := 0
 var _stage4_art := false
 var _dust := PackedVector2Array()
 var _dust_time := 0.0
@@ -64,6 +65,7 @@ static func attach(map_id: int, lower: MVTilemap, upper: MVTilemap, host: XMapSc
 		var ambience := XLobbyStage3Adjacent.new()
 		ambience.name = "Stage4ExchangeAmbience" if map_id == EXCHANGE_MAP else "Stage4AdjacentAmbience"
 		ambience._host = host
+		ambience._map_id = map_id
 		ambience._stage4_art = stage4_art
 		ambience.z_index = -5
 		ambience.z_as_relative = false
@@ -161,7 +163,9 @@ func _ready() -> void:
 
 
 func _process(dt: float) -> void:
-	if not is_instance_valid(_host):
+	if not is_instance_valid(_host) or _host.map_id != _map_id or get_parent() != _host.lower:
+		if _door_hum != null and _door_hum.playing:
+			_door_hum.stop()
 		return
 	var dust_on := _stage4_art and ENABLED and XLobbyCorruption.stage4_active() \
 		and XLobbyCorruption.STAGE4_ADJACENT and STAGE4_ENABLED and XLobbyCorruption.fx_on()
@@ -205,27 +209,26 @@ func _door_hum_level() -> float:
 
 
 func _seed_dust() -> void:
-	var map_id := _host.map_id
 	var rng := RandomNumberGenerator.new()
-	rng.seed = map_id
-	var size: Vector2 = STAGE4_MAP_SIZES[map_id]
-	var themes: Array = STAGE4_THEMES[map_id]
+	rng.seed = _map_id
+	var size: Vector2 = STAGE4_MAP_SIZES[_map_id]
+	var themes: Array = STAGE4_THEMES[_map_id]
 	var occupied := {}
 	for event in _host.events:
 		if is_instance_valid(event):
 			occupied[event.grid] = true
 	for theme_index in themes.size():
 		var area := Rect2(Vector2.ZERO, size)
-		if map_id == EXCHANGE_MAP:
+		if _map_id == EXCHANGE_MAP:
 			area = Rect2(0.0 if theme_index == 0 else 9.0 * TS, 0.0, 8.0 * TS, size.y)
-		elif map_id == 195:
+		elif _map_id == 195:
 			area = Rect2(0.0, size.y * 0.5 * theme_index, size.x, size.y * 0.5)
 		# 只在格心附近起粒，摆动也留在同一格；NPC、交互格和结界留空。
 		for i in range(floori(float(STAGE4_DUST_LIMIT) / themes.size())):
 			for attempt in 8:
 				var pos := area.position + area.size * Vector2(rng.randf(), rng.randf())
 				var cell := Vector2i(pos / TS)
-				if occupied.has(cell) or (map_id == EXCHANGE_MAP and Rect2i(7, 7, 3, 3).has_point(cell)):
+				if occupied.has(cell) or (_map_id == EXCHANGE_MAP and Rect2i(7, 7, 3, 3).has_point(cell)):
 					continue
 				_dust.append(XLobbyCorruption.cell_px(cell))
 				_dust_themes.append(themes[theme_index])

@@ -226,6 +226,12 @@ func _test_stage4_group(map_id: int, chunked := true) -> void:
 			and ambience._dust.size() == ambience._dust_themes.size())
 		if viewport != null:
 			await _stage4_group_pixels(map, layer, viewport, tag)
+		if map_id == 187:
+			ambience._dust.clear()
+			map.map_id = 204
+			ambience._process(0.0)
+			_check(tag + ".old_particles_ignore_new_map", ambience._dust.is_empty())
+			map.map_id = map_id
 	map.queue_free()
 	await get_tree().process_frame
 	if viewport != null:
@@ -239,6 +245,8 @@ func _test_stage4_group(map_id: int, chunked := true) -> void:
 		and (not ORIGINAL_A1.has(map_id) or current[0][0].resource_path.ends_with(ORIGINAL_A1[map_id] + ".png")))
 	tianqi.queue_free()
 	await get_tree().process_frame
+	for part in pieces:
+		pieces[part].take_over_path("user://t737-Map%03d-%s.res" % [map_id, part])
 	MVTilemap.CHUNKED = old_chunked
 
 
@@ -284,7 +292,7 @@ func _stage4_group_pixels(map: XMapScene, layer: CanvasItem, view: SubViewport, 
 				continue
 			reachable_water += int(walk)
 			event_water += int(events.has(cell))
-			if map.map_id != 187:
+			if map.map_id not in [187, 225]:
 				continue
 			var key := "walk_or_event_A1" if walk or events.has(cell) else "pure_A1"
 			if map_water.has(key):
@@ -300,7 +308,9 @@ func _stage4_group_pixels(map: XMapScene, layer: CanvasItem, view: SubViewport, 
 		print("[T737 P3-8] Map", map.map_id, " two_way_A1=", reachable_water, " event_A1=", event_water,
 			" water_probes=", map_water, " abyss_cell=", non_water)
 	if map.map_id == 187:
-		_check(tag + ".P3-8_map187_A1_preserved", map_water.has("pure_A1") and map_water.has("walk_or_event_A1"))
+		_check(tag + ".P3-8_map187_A1_preserved", reachable_water == 96 and event_water == 96 and map_water.has("walk_or_event_A1"))
+	if map.map_id == 225:
+		_check(tag + ".P3-8_map225_A1_preserved", reachable_water == 3 and event_water == 18 and map_water.has("pure_A1"))
 
 
 func _two_way_passable(lower: MVTilemap, cell: Vector2i) -> bool:
