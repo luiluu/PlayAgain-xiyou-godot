@@ -437,7 +437,7 @@ static func stage4_bgm_override(map_id: int, bgm_name: String) -> String:
 
 
 func _stage4_on() -> bool:
-	return _s4_applied and stage4_active()
+	return _s4_applied and host.map_id == MAP_ID and stage4_active()
 
 
 func refresh_stage4() -> bool:
@@ -450,8 +450,8 @@ func refresh_stage4() -> bool:
 	var r := record(s)
 	r["maxStage"] = maxi(int(r.get("maxStage", 1)), 4)
 	_s4_applied = true
+	XRift.clear_cache()
 	_rebuild_stage_art()
-	_update_stage3_art(XFestLobby.decor())
 	_prepare_stage4_atmosphere()
 	_update_lighting(0.0, XFestLobby.decor())
 	_update_motes(0.0)
@@ -461,7 +461,6 @@ func refresh_stage4() -> bool:
 		_ambient.hide()
 		_ambient.queue_free()
 		_ambient = null
-	XRift.clear_cache()
 	XRift.sync_live_vortex_text(host.events)
 	_maybe_ambient.call_deferred()
 	return true
@@ -669,12 +668,10 @@ func _rebuild_stage_art() -> void:
 	_art_roots = null
 	_art_void = null
 	_art_variant = -1
+	_art_backdrops.clear()
+	_art_foregrounds.clear()
 	_s4_floor_images.clear()
-	_s4_art_requested = _stage4_on() and STAGE4_ART
-	_s4_art_ready = _s4_art_requested and _build_stage4_ground()
-	if not _s4_art_ready:
-		_build_stage3_ground()
-	_refresh_vortex_art()
+	_build_stage_art()
 	_pick_floats()
 	_floats_node.queue_redraw()
 
@@ -688,7 +685,11 @@ func _build_stage4_ground() -> bool:
 		textures.append(texture)
 	_art_backdrops.assign([textures[0], textures[1]])
 	_art_foregrounds.assign([textures[2], textures[3]])
-	_s4_floor_images.assign([textures[0].get_image(), textures[1].get_image()])
+	for i in 2:
+		var image := textures[i].get_image()
+		if image != null and image.is_compressed() and image.decompress() != OK:
+			image = null
+		_s4_floor_images.append(image)
 	_art_upper = host.upper
 	_art_void = _art_sprite("Stage4Void", _load_stage4_texture(STAGE4_ART_PREFIX + "void_bg.png", STAGE4_MAP_SIZE), -10)
 	if _art_void == null:
@@ -705,6 +706,11 @@ func _build_stage4_ground() -> bool:
 
 func _draw_stage4_void() -> void:
 	_art_void.draw_rect(Rect2(Vector2.ZERO, STAGE4_MAP_SIZE), Color("#100C1C"))
+	for i in STAGE4_CORNER_CENTERS.size():
+		var ink: Color = STAGE4_CORNER_COLORS[i]
+		var point: Vector2 = STAGE4_CORNER_CENTERS[i] * TS
+		for ring in range(5, 0, -1):
+			_art_void.draw_circle(point, ring * 46.0, Color(ink, 0.008))
 	var stars := RandomNumberGenerator.new()
 	stars.seed = 0x729
 	for i in 160:
@@ -891,6 +897,7 @@ func _update_lighting(dt: float, fest: bool) -> void:
 		var period := 6.5 if stage4_light else STAGE3_CORNER_BREATH
 		var fx := fx_on()
 		for i in _corner_sprites.size():
+			_corner_sprites[i].visible = stage4_light or _art_runoff == null or _s4_art_ready
 			var breath := 0.5 + 0.5 * sin(_t * TAU / period + i * TAU / 4.0)
 			var floor_alpha := base if stage4_light else 0.10
 			_corner_sprites[i].modulate.a = lerpf(floor_alpha, peak, breath) if fx else base

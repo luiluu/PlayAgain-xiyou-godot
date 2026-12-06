@@ -468,7 +468,8 @@ func load_map(id: int, x: int, y: int, d: int) -> void:
 	# 换图：旧图事件的并行解释器随 $gameMap.setup 丢弃，这里先叫停，免得等待中的协程在节点释放前后接着执行
 	if is_instance_valid(lobby_fx):
 		lobby_fx.suspend_stage3_audio()
-	bgm.pitch_scale = 1.0
+	if map_id == XLobbyCorruption.MAP_ID and not XTianqi.active(s):
+		bgm.pitch_scale = 1.0
 	_stop_parallels()
 	for n in [lower, upper, chars]:
 		if n:
@@ -556,7 +557,6 @@ func pick_line(lines: Array, playable: Array) -> int:
 ## 大厅异化随地图重建；相连地图的三阶画层跟随各自的下层图块释放。
 func _setup_lobby_fx() -> void:
 	if lobby_fx != null and is_instance_valid(lobby_fx):
-		lobby_fx.suspend_stage3_audio()
 		lobby_fx.queue_free()
 	lobby_fx = null
 	if map_id == XLobbyCorruption.MAP_ID and XLobbyCorruption.active():
@@ -1585,7 +1585,8 @@ func _replace_bgm(target: String, audio: Dictionary) -> bool:
 	_bgm_audio = audio.duplicate()
 	_bgm_audio["name"] = target
 	bgm.stream = stream
-	bgm.pitch_scale = 1.0
+	if map_id == XLobbyCorruption.MAP_ID and not XTianqi.active(XState.current):
+		bgm.pitch_scale = 1.0
 	bgm.volume_db = linear_to_db(float(audio.get("volume", 90)) / 100.0)
 	bgm.stream_paused = false
 	bgm.play(0.0)
@@ -1600,7 +1601,6 @@ func play_bgm(audio) -> void:
 		XAudio.stop_fade(bgm)
 		bgm.stop()
 		bgm.stream = null
-		bgm.pitch_scale = 1.0
 		_bgm_name = ""
 		_bgm_audio = null
 		return
@@ -1769,7 +1769,8 @@ func start_battle(troop_id: int, can_escape: bool, can_lose: bool, random_encoun
 	if is_instance_valid(lobby_fx):
 		lobby_fx.suspend_stage3_audio()
 	me.stop()
-	bgm.pitch_scale = 1.0
+	if map_id == XLobbyCorruption.MAP_ID and not XTianqi.active(XState.current):
+		bgm.pitch_scale = 1.0
 	bgm.stream_paused = true
 	bgs.stream_paused = true
 	var transition := XBattleTransition.enabled()

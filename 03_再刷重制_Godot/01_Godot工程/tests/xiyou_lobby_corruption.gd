@@ -248,6 +248,8 @@ func _run() -> void:
 	await _test_stage3_audio()
 	await _test_stage3_atmosphere()
 	await _test_stage4_hot_switch()
+	await _test_stage4_geometry_and_tianqi()
+	await _test_stage4_pixel_paths()
 	_finish()
 
 
@@ -468,9 +470,158 @@ func _test_stage4_audio(map: XMapScene) -> void:
 	map.play_bgm({"name": ""})
 	check("s4.P3-7.empty_stops", not map.bgm.playing and map.bgm.stream == null and map._bgm_audio == null and map._bgm_name.is_empty())
 	map.play_bgm(audio)
+	var map_stream := map.bgm.stream
+	await _test_stage4_battle_bgm(map)
+	check("s4.P3-7.battle_restores_track", map.bgm.stream == map_stream and not map.bgm.stream_paused and map.bgm.pitch_scale == 1.0)
 	map.bgm.pitch_scale = 0.96
 	await map.load_map(132, 8, 3, 2)
 	check("s4.P3-7.transfer_restores_pitch", map.bgm.pitch_scale == 1.0 and map._bgm_name == "TCLH-47" and not map.refresh_stage4_lobby(true))
+
+
+func _test_stage4_battle_bgm(map: XMapScene) -> void:
+	map.bgm.pitch_scale = 0.96
+	map.start_battle(2, true, true, true)
+	check("s4.P3-7.battle_entry_resets_pitch", map.bgm.pitch_scale == 1.0 and map.bgm.stream_paused)
+	var battle: XBattleScene
+	for i in 300:
+		for node in map.ui.get_children():
+			if node is XBattleScene:
+				battle = node
+				break
+		if is_instance_valid(battle) and map._in_battle:
+			break
+		await get_tree().physics_frame
+	if check("s4.P3-7.battle_entered", is_instance_valid(battle) and map._in_battle):
+		battle.logic.escaped = true
+		battle.finished.emit(1)
+		for i in 300:
+			if not map._in_battle and not map.bgm.stream_paused:
+				break
+			await get_tree().physics_frame
+
+
+func _s4_connected_cells(map: XMapScene) -> Dictionary:
+	var south := Vector2i(14, 29)
+	var visited := {south: true}
+	var queue: Array[Vector2i] = [south]
+	var steps := {2: Vector2i.DOWN, 4: Vector2i.LEFT, 6: Vector2i.RIGHT, 8: Vector2i.UP}
+	var i := 0
+	while i < queue.size():
+		var here := queue[i]
+		i += 1
+		for dir in steps:
+			var there: Vector2i = here + steps[dir]
+			if not visited.has(there) and map.lower.is_valid(there) and map.lower.is_passable(here.x, here.y, dir) \
+					and map.lower.is_passable(there.x, there.y, 10 - dir):
+				visited[there] = true
+				queue.append(there)
+	return visited
+
+
+func _test_stage4_geometry_and_tianqi() -> void:
+	var points := [
+		Vector2i(14, 29), Vector2i(24, 16), Vector2i(4, 16), Vector2i(4, 6),
+		Vector2i(20, 6), Vector2i(7, 6), Vector2i(17, 6),
+		Vector2i(14, 21), Vector2i(14, 22), Vector2i(9, 26), Vector2i(8, 26),
+		Vector2i(18, 9), Vector2i(18, 8),
+	]
+	var normal: Dictionary
+	for festival in [false, true]:
+		XFest.TODAY_OVERRIDE = XFest.START if festival else "2026-12-20"
+		XFestLobby.reload_map()
+		var map := await open_lobby(0)
+		var walk := _s4_connected_cells(map)
+		var fx := map.lobby_fx
+		var stage4_events := event_digest(map)
+		var illustrated := map.events.filter(func(e): return e.character_name != "" or e.tile_id > 0).size()
+		check("s4.P3-3.passage_and_instances_%s" % festival, walk.size() == (448 if festival else 445)
+			and map.events.size() == (86 if festival else 82), [walk.size(), map.events.size()])
+		var locations: Array = points.map(func(cell): return [cell, walk.has(cell)])
+		print("[T729 P3-3] festival=", festival, " reachable=", walk.size(), " instances=", map.events.size(),
+			" current_page_art=", illustrated, " support_probes=", locations)
+		check("s4.P3-3.event_anchors_%s" % festival, fx._event_by_id(21).grid == Vector2i(9, 26)
+			and fx._event_by_id(46).grid == Vector2i(8, 26) and fx._event_by_id(82).grid == Vector2i(18, 9))
+		check("s4.P3-3.entry_and_scene_landing_%s" % festival, points.slice(0, 9).all(func(cell): return walk.has(cell)))
+		check("s4.P3-3.festival_event_positions_%s" % festival,
+			fx._event_by_id(1).grid == (Vector2i(17, 5) if festival else Vector2i(14, 10))
+			and fx._event_by_id(70).grid == (Vector2i(11, 5) if festival else Vector2i(17, 5)))
+		if festival:
+			var added := walk.keys().filter(func(cell): return not normal.has(cell))
+			check("s4.P3-3.only_red_table_added", added.size() == 3 and [Vector2i(13, 11), Vector2i(14, 11), Vector2i(15, 11)].all(func(cell): return added.has(cell)))
+			var original := map.bgm.stream
+			map.bgm.stream_paused = true
+			map.apply_stage4_bgm(true, 4.0)
+			check("s4.P3-7.festival_curve_first", map._bgm_name == XFestLobby.BGM and map.bgm.stream == original and not map.bgm.stream_paused)
+		else:
+			normal = walk
+		check("s4.P3-3.idempotence_keeps_geometry_%s" % festival, map.refresh_stage4_lobby(false)
+			and _s4_connected_cells(map) == walk and event_digest(map) == stage4_events)
+		await close(map)
+	XFest.TODAY_OVERRIDE = "2026-12-20"
+	XFestLobby.reload_map()
+
+	var tianqi := await open_lobby(0, 14, 25, true)
+	var state := XState.current
+	var before := state.flags.duplicate(true)
+	var stream := tianqi.bgm.stream
+	var fx := tianqi.lobby_fx
+	check("s4.tianqi.five_guards", not XLobbyCorruption.stage4_active() and not XRift.stage4_vortex_text_active()
+		and not tianqi.refresh_stage4_lobby(true) and not fx._s4_applied and fx.get_node_or_null("Stage4Backdrop") == null
+		and fx._event_by_id(XRift.RIFT4) == null and fx._event_by_id(XRift.RIMURU_EV) == null and fx._event_by_id(XRift.MOB4_EV) == null
+		and tianqi.bgm.stream == stream and state.flags == before)
+	var line := await act(tianqi, XLobbyCorruption.CRACK_CELL, 2)
+	check("s4.tianqi.no_stage4_save_keys", str(line).contains(XLobbyCorruption.CRACK_TEXTS[0])
+		and not state.flags.has(XLobbyCorruption.FLAG_KEY))
+	await close(tianqi)
+
+
+func _test_stage4_pixel_paths() -> void:
+	for comic_enabled in [false, true]:
+		XRift.RIFT4_ANIM = comic_enabled
+		XLobbyCorruption.STAGE4_ENABLED = false
+		XConfig.whisper_mark("rift4")
+		var entry := Vector2i(4, 16) if comic_enabled else Vector2i(14, 29)
+		var map := await open_lobby(0, entry.x, entry.y)
+		var expected := map._bgm_name
+		var fx := map.lobby_fx
+		var ev := fx._event_by_id(XRift.RIFT4)
+		var commands: Array = XRift._rift4_event().pages[1].list
+		var hook := commands.find_custom(func(c): return c.code == 355 and c.parameters[0] == "CodexRift4.refreshLobby();")
+		check("s4.pixel.hook_inside_correct_branch_%s" % comic_enabled, hook > 0
+			and commands[hook - 1].code == 205 and commands[hook + 1].code == 223 and commands[hook].indent == int(comic_enabled))
+		# 走和自然触发相同的 B 页。同步页索引，避免验收夹具留下假自动页后反复重播。
+		XState.current.set_self_switch(4, XRift.RIFT4, "A", false)
+		XState.current.set_self_switch(4, XRift.RIFT4, "B", true)
+		map.refresh_events()
+		(XConfig._values.codexWhisperSeen as Array).erase("rift4")
+		XLobbyCorruption.STAGE4_ENABLED = true
+		var old_stream := map.bgm.stream
+		var old_player := map.player.grid
+		var entry_camera := map.camera.get_screen_center_position()
+		map.run_event(ev)
+		check("s4.pixel.playing_old_curve_%s" % comic_enabled, map.running_event_id == XRift.RIFT4 and ev.page_index == 1 and not fx._s4_applied
+			and map.bgm.stream == old_stream and not map.bgm.stream_paused)
+		var paused := false
+		for i in TIMEOUT_FRAMES:
+			if fx._s4_applied:
+				break
+			paused = paused or map.bgm.stream_paused
+			await get_tree().physics_frame
+		check("s4.pixel.hot_cut_and_bgm_%s" % comic_enabled, fx._s4_applied and not paused and not map.bgm.stream_paused
+			and map._bgm_name != expected and map.bgm.stream != old_stream and XLobbyCorruption.record(XState.current).maxStage == 4)
+		print("[T729 P3-4] pixel_else=", comic_enabled, " entry=", entry, " player_at_reveal=", map.player.grid,
+			" camera_before=", entry_camera, " camera_at_reveal=", map.camera.get_screen_center_position())
+		check("s4.P3-4.pixel_camera_keeps_player_%s" % comic_enabled, map.player.grid == old_player
+			and map.camera.get_screen_center_position() == entry_camera)
+		await shot("t729_pixel_reveal_%s.png" % comic_enabled)
+		for i in TIMEOUT_FRAMES:
+			if not map.busy:
+				break
+			await get_tree().physics_frame
+		check("s4.pixel.completes_%s" % comic_enabled, not map.busy and XState.current.self_switch(4, XRift.RIFT4, "A"),
+			[map.running_event_id, map.busy, XState.current.self_switch(4, XRift.RIFT4, "A")])
+		await close(map)
+	XRift.RIFT4_ANIM = true
 
 
 func _test_stage3_audio() -> void:

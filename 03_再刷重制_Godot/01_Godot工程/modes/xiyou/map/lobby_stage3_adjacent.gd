@@ -70,6 +70,10 @@ static func _attach_art(map_id: int, lower: MVTilemap, upper: MVTilemap, directo
 		foreground = _texture(prefix + "foreground.png")
 		if foreground == null:
 			return false
+	if directory == ART_DIR_S4 and map_id == EXCHANGE_MAP:
+		if ground.get_size() != Vector2(816, 816) or roots.get_size() != Vector2(816, 816) \
+				or foreground == null or foreground.get_size() != Vector2(816, 816):
+			return false
 	var animated := map_id in ANIMATED_MAPS
 	var a1: Texture2D
 	if animated:
