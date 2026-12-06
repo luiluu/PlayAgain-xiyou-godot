@@ -12,13 +12,13 @@ extends RefCounted
 ## - 与 2A（XTianqiSuits.ENABLED）及 2B/2C（XTianqiSuits.TEMPLATE）完全解耦，不碰 suit_template.json。
 ## - 只对天启篇存档生效（XTianqi.active）；西游档、ENABLED=false 恒透传回原样。
 ## 入口：XEquipSuits._active_now（strip_single）、XEquipSuits.reward（merge_value）、
-##       XActor（merge_ids／merge_value／param_rate）、XBattler（param_state_ids）、
+##       XActor（merge_ids／merge_value／param_rate）、
 ##       XBattleLogic（start／begin_action／after_apply／end_action／finish）、XTianqiQiyinEffects（followup_kill）、
 ##       XTianqiLedger（bucket_of／nine_off／param_cap／actor_element_rate）、
 ##       XTianqiDrop.sources_of（active）、XTianqiMoney.income_bonus（merge_value）、XGearInfo.details（is_fixed_suit／fixed_header／fixed_bonuses）。
 
 ## 回退开关（O-709，T672）：false＝天启篇单件套退回 XEquipSuits 套装系统（回到 2E 之前）；
-## T721（D310）：#24 饮魔击杀回魔与 #135 黄金腰包 param_state 生效同受本开关＋XTianqi.active 守卫
+## T721（D310／D315）：#24 饮魔击杀回魔同受本开关＋XTianqi.active 守卫（#135 黄金腰包按 D315 撤回，另开卡重新设计）
 static var ENABLED := true
 
 const TABLE_DATA := "res://modes/xiyou/tianqi_data/suit_single_fixed.json"
@@ -237,8 +237,8 @@ static func _take_line(own: Dictionary, line: String) -> bool:
 ## 24 饮魔 States 49 只记上次技能（effects noop，全库没有读它的结算），技能 586 是只显示的被动（无效果、无 passive 标签），实际没有恢复效果，照实写。
 ## 返修 R3（P3-2，小o 复核实测）：25／55 的 1250／5250 是原版状态原值，天启篇经 XTianqiNoX6.program_hp 折算，对中性目标实扣 83／350，
 ## 不写原值，改写「物理普通攻击命中时追加雷电／自然伤害，伤害随目标对应抗性变化」；
-## T721（D310，Kyo 12-06 事项 137）：实装 #24 饮魔击杀敌人恢复 10% 最大魔法（每次行动最多触发 1 次），
-## 并将单件套固有状态接入 XBattler.param_state 使 #135 黄金腰包（699 重伤＋700 鱼咒）abs_rescale 后的六项减益真生效，两件固有特效说明同步改为实际效果。
+## T721（D310／D315）：实装 #24 饮魔击杀敌人恢复 10% 最大魔法（每次行动最多触发 1 次），固有特效说明改为实际效果；
+## #135 黄金腰包（699 重伤＋700 鱼咒）为自身减益，按 Kyo 12-06 D315 不真生效、另开卡重新设计，保持「暂无实际战斗效果」。
 const COMBAT_DESC := {
 	8: "造成的生命伤害+5%",
 	24: "击杀敌人时恢复10%最大魔法，每次行动最多触发1次",
@@ -249,7 +249,7 @@ const COMBAT_DESC := {
 	67: "自身陷入黑暗：命中率-50%，免疫石化",
 	106: "受到的生命伤害有30%改由魔法值承受，魔法扣完后不再分担",
 	113: "所有技能必定命中、不会被反击或反射，命中率+1000%",
-	135: "自身攻击、魔攻-17%，防御-58%，魔防-59%，敏捷-38%，幸运-111%",
+	135: "暂无实际战斗效果",
 	192: "开战时恢复200能量",
 	193: "开战时恢复200能量",
 	194: "开战时恢复100能量并回满魔法，每回合恢复25%魔法和25点能量",
@@ -547,21 +547,6 @@ static func param_rate(a, id: int) -> float:
 	if not on(a):
 		return 1.0
 	return value(a, "param", id, true)
-
-
-## T721（D310）：XBattler.param_state 入口：天启篇开启时将拆归固有特效的状态（如 #135 黄金腰包的 699／700）
-## 纳入 <G_ShuXing> 结算，且与 state_ids 去重避免双计；西游档／开关关／非角色原样返回 base_ids。
-static func param_state_ids(a, base_ids: Array) -> Array:
-	if not on(a):
-		return base_ids
-	var suit_st := ids(a, "states")
-	if suit_st.is_empty():
-		return base_ids
-	var out := base_ids.duplicate()
-	for sid in suit_st:
-		if not out.has(sid):
-			out.append(sid)
-	return out
 
 
 ## T721（D310）：#24 饮魔击杀回魔百分比（整数）；未穿戴、关开关或西游档返回 0

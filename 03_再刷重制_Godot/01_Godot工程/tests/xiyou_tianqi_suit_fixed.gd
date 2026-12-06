@@ -182,15 +182,7 @@ func _run() -> void:
 			XTianqiSuitFixed.ENABLED = true
 			_equip_records(a, [rec])
 			var after := _snapshot(a, s)
-			if sid == 135:
-				# T721（D310）：#135 黄金腰包天启篇起让 699／700 的 <G_ShuXing> 真生效，仅 params 按 abs_rescale 名义值变化，其余字段相等
-				var b_np := before.duplicate(true)
-				var a_np := after.duplicate(true)
-				b_np.erase("params")
-				a_np.erase("params")
-				if b_np != a_np or before.params == after.params:
-					combat_mismatch.append({"suit": sid, "before": before, "after": after})
-			elif before != after:
+			if before != after:
 				combat_mismatch.append({"suit": sid, "before": before, "after": after})
 		# 剥离验证：不在 XEquipSuits.active，而在 XTianqiSuitFixed.active_suits
 		var defs: Array = XDB.table("EquipSuits")
@@ -585,10 +577,10 @@ func _run() -> void:
 			raw_miss += 1
 	_check("r3_drop_money_38_instances", inst_n == 38 and inst_bad.is_empty() and four_ok and raw_miss == 4, [inst_n, inst_bad.slice(0, 5), r2664, r4110, r4514, raw_miss])
 
-	# 4j. T717 返修 R3（P3-2）＋T721（D310）：#25／#55 不写状态原值；#24 饮魔与 #135 黄金腰包实装后改写实际效果，
-	# 且 #135 穿上实测 param_state 按 abs_rescale 名义值生效；战斗类成员旧备注改写照旧。
+	# 4j. T717 返修 R3（P3-2）＋T721（D310／D315）：#25／#55 不写状态原值；#24 饮魔实装后改写实际效果；
+	# #135 黄金腰包按 D315 撤回不真生效，param_state 实测八项全 0、说明保持「暂无实际战斗效果」；战斗类成员旧备注改写照旧。
 	var want_desc_24 := "击杀敌人时恢复10%最大魔法，每次行动最多触发1次"
-	var want_desc_135 := "自身攻击、魔攻-17%，防御-58%，魔防-59%，敏捷-38%，幸运-111%"
+	var want_desc_135 := "暂无实际战斗效果"
 	var r3_desc_ok := XTianqiSuitFixed.combat_desc(25) == "物理普通攻击命中时追加雷电伤害，伤害随目标雷电抗性变化" \
 		and XTianqiSuitFixed.combat_desc(55) == "物理普通攻击命中时追加自然伤害，伤害随目标自然抗性变化" \
 		and XTianqiSuitFixed.combat_desc(135) == want_desc_135 and XTianqiSuitFixed.combat_desc(24) == want_desc_24 \
@@ -600,7 +592,7 @@ func _run() -> void:
 	for i in range(8):
 		belt_ps.append(a.param_state(i, 1000.0))
 	_equip_records(a, [])
-	var belt_ok := belt_suits.has(135) and belt_ps == [0.0, 0.0, -170.0, -580.0, -170.0, -590.0, -380.0, -1110.0]
+	var belt_ok := belt_suits.has(135) and belt_ps == [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 	var fx_rows := {}
 	for fx in [["armor", 487], ["weapon", 1662], ["armor", 4094], ["armor", 637], ["armor", 1558], ["armor", 4127], ["weapon", 1657]]:
 		fx_rows[fx[1]] = inst_rows.call(str(fx[0]), int(fx[1]))
@@ -821,64 +813,20 @@ func _run() -> void:
 		and ally_kill_mp == 0.0 and corpse_mp == 0.0 and off24_mp == 0.0 and int(stats24.triggers) == 5
 	_check("t721_yinmo24_kill_mp_recovery", yinmo_ok, [want_gain24, direct_mp, cap_mp, aoe_mp, imm_mid_mp, imm_end_mp, saved_mp, fu_before, fu_after, fu_twice, ally_kill_mp, corpse_mp, off24_mp, stats24])
 
-	# 4m. T721（D310）验收 2：#135 黄金腰包 699／700 经 param_state 真生效，八项精确等于 abs_rescale 名义值，
-	# 身上已有 699 时去重不双计，param(i) 实测同步变化，关开关退回全 0。
-	var belt_rec := _db_gear("armor", 2543)
-	XTianqiSuitFixed.ENABLED = true
-	_equip_records(a, [belt_rec])
-	var ps_1000 := []
-	var ps_real := []
-	var ps_want := []
-	var param_actual := []
-	var param_no_belt_state := []
-	for i in range(8):
-		ps_1000.append(a.param_state(i, 1000.0))
-		var pre_i := (a.param_base(i) + a.param_plus(i)) * a.param_rate(i) * a.param_buff_rate(i)
-		var got_i := a.param_state(i, pre_i)
-		var raw699 := float(XPower.state_params(XDB.rec("States", 699))[i])
-		var raw700 := float(XPower.state_params(XDB.rec("States", 700))[i])
-		var exp_i := XTianqiBase.shuxing_value(699, i, raw699, pre_i, 1.0) + XTianqiBase.shuxing_value(700, i, raw700, pre_i, 1.0)
-		ps_real.append(got_i)
-		ps_want.append(exp_i)
-		param_actual.append(a.param(i))
-	# state_ids 同时带 699 时去重，不双扣
-	a.add_state(699)
-	var ps_dedup := []
-	for i in range(8):
-		ps_dedup.append(a.param_state(i, 1000.0))
-	a.remove_state(699)
-	# 关开关退回全 0
-	XTianqiSuitFixed.ENABLED = false
-	a.param_mark_dirty()
-	var ps_off := []
-	for i in range(8):
-		ps_off.append(a.param_state(i, 1000.0))
-		param_no_belt_state.append(a.param(i))
-	XTianqiSuitFixed.ENABLED = true
-	a.param_mark_dirty()
-	var six_nonzero := true
-	for i in range(2, 8):
-		if ps_real[i] >= 0.0:
-			six_nonzero = false
-	var belt135_ok: bool = ps_1000 == [0.0, 0.0, -170.0, -580.0, -170.0, -590.0, -380.0, -1110.0] \
-		and ps_real == ps_want and ps_real[0] == 0.0 and ps_real[1] == 0.0 and six_nonzero \
-		and ps_dedup == ps_1000 and ps_off == [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] \
-		and param_actual[2] < param_no_belt_state[2] and param_actual[3] < param_no_belt_state[3] \
-		and param_actual[7] == 0.0 and param_no_belt_state[7] > 0.0
-	_check("t721_belt135_param_state_effective", belt135_ok, [ps_1000, ps_real, ps_want, ps_dedup, ps_off, param_actual, param_no_belt_state])
-	_equip_records(a, [])
-
-	# 4n. T721（D310）验收 3：两件固有特效说明在正式详情（detail_rows／content）与旧详情（XGearInfo.details）均为实际效果，无占位与内部字眼
+	# 4m. T721（D310／D315）：#24 饮魔固有特效说明在正式详情（detail_rows／content）与旧详情（XGearInfo.details）均为实际效果，无占位与内部字眼；
+	# #135 黄金腰包按 D315 撤回后回到「暂无实际战斗效果」，同样无内部字眼。
 	var y_det: Array = inst_rows.call("armor", 632)
 	var y_card: Array = XHelpCard.content(XGear.template("armor", 632)).map(func(r): return esc_re.sub(str(r[0]), "", true))
 	var y_old: Array = lines_of.call("armor", 632)
 	var b_old: Array = lines_of.call("armor", 2543)
-	var no_bad_word := func(arr: Array) -> bool:
+	var no_yinmo_bad := func(arr: Array) -> bool:
 		return not arr.any(func(t): return str(t).contains("暂无实际战斗效果") or str(t).contains("天启篇"))
+	var no_internal := func(arr: Array) -> bool:
+		return not arr.any(func(t): return str(t).contains("天启篇"))
 	var desc721_ok: bool = y_det.has("固有特效：饮魔（" + want_desc_24 + "）") \
 		and y_card.has("固有特效：饮魔（" + want_desc_24 + "）") \
 		and y_old.has(want_desc_24) and b_old.has(want_desc_135) \
-		and no_bad_word.call(y_det) and no_bad_word.call(y_card) and no_bad_word.call(belt_det) and no_bad_word.call(belt_card)
+		and no_yinmo_bad.call(y_det) and no_yinmo_bad.call(y_card) and no_internal.call(belt_det) and no_internal.call(belt_card)
 	_check("t721_combat_desc_player_text", desc721_ok, [y_det, y_card, y_old, b_old])
 
 	# 五、西游档零改动（XTianqi.active == false）：全 49 套逐套核对快照相等＋原版详情标题不动

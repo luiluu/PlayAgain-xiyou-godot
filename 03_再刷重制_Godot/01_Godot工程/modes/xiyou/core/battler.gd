@@ -898,7 +898,7 @@ func param_state(i: int, pre := 0.0) -> float:
 	var v := 0.0
 	var counters: Dictionary = state_data.get("_stateCounter", {})
 	var shux := XTianqiBase.shuxing_on()
-	for id in XTianqiSuitFixed.param_state_ids(self, state_ids):  # T721（D310）：天启篇单件套固有状态（如 #135 699／700）纳入 <G_ShuXing> 结算，西游档原样
+	for id in state_ids:
 		var key := XTianqiSkills.state_key(id)  # 天启篇改写过的状态另存一份
 		if not _state_param_cache.has(key):
 			_state_param_cache[key] = XPower.state_params(XDB.rec("States", id))
