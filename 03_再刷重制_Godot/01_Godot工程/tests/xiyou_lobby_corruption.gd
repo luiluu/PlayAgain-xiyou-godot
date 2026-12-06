@@ -302,6 +302,9 @@ func _test_stage4_hot_switch() -> void:
 	map.running_event_id = XRift.RIFT4
 	map.busy = true
 	XLobbyCorruption.STAGE4_ENABLED = true
+	XLobbyCorruption.STAGE_OVERRIDE = 3
+	check("s4.stage_override_keeps_stage3", not XLobbyCorruption.stage4_active() and not XRift.stage4_vortex_text_active())
+	XLobbyCorruption.STAGE_OVERRIDE = 0
 	check("s4.hot_switch.only_visual", map.refresh_stage4_lobby(false) and map.bgm.stream == old_stream and map.bgm.stream_paused)
 	check("s4.hot_switch.atomic_ground", fx._s4_applied and not fx._s4_art_ready and fx.has_node("Stage3Backdrop") and not fx.has_node("Stage4Void"))
 	check("s4.hot_switch.group_b_independent", fx._s4_vortex_ready and fx.has_node("Stage4Vortex") and fx._art_vortex.texture == good)
@@ -398,6 +401,7 @@ func _test_stage4_switches(map: XMapScene) -> void:
 		and XLobbyCorruption.FIXED_FLOAT_S3 in fx.floats)
 	check("s4.light.corners_and_particles", fx.corner_count() == 4 and fx._corner_sprites[0].texture.get_width() == 624
 		and fx.corner_mote_count() == 32 and fx.mote_count() >= 72 and fx.mote_count() <= 80)
+	check("s4.light.monument_uses_four_lamps", fx.decay_lamp_count() == 4)
 	fx._next_bright = 0.0
 	fx._update_motes(0.0)
 	check("s4.light.burst_caps_at_80", fx.mote_count() == 80)

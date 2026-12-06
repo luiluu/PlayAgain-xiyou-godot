@@ -412,7 +412,7 @@ static func stage3_active(s: Variant = false) -> bool:
 static func stage4_active(s: Variant = false) -> bool:
 	var st: Variant = XState.current if s is bool else s
 	return ENABLED and STAGE3_ENABLED and STAGE4_ENABLED and st is XState \
-		and not XTianqi.active(st) and XRift.stage() >= 4
+		and not XTianqi.active(st) and XRift.stage() >= 4 and (STAGE_OVERRIDE <= 0 or STAGE_OVERRIDE >= 4)
 
 
 ## Group B 的贴图和事件正文共用同一个加载及尺寸判定。
@@ -1790,6 +1790,8 @@ func decay_mold_count() -> int:
 
 
 func decay_lamp_count() -> int:
+	if is_instance_valid(_s4_lamp_layer) and _s4_lamp_layer.visible:
+		return _s4_lamp_layer.get_children().filter(func(node): return node is Sprite2D and node.visible).size()
 	if _decay_light_node == null or not _decay_light_node.visible:
 		return 0
 	var n := 0
