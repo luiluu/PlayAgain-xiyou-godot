@@ -1,0 +1,42 @@
+{
+ "sha": "edfa4e59ad1473e29e803e691eb7b8eb76783926",
+ "branch": "ci/luiluu/t731",
+ "mode": "affected",
+ "base": "a6715d0254ed39205b891979cdecba8101a04fe6",
+ "passed": false,
+ "scenes": 19,
+ "failed": [
+  "xiyou_growth_help.tscn"
+ ],
+ "flaky": [],
+ "lostShards": [],
+ "jobStatus": "failure",
+ "shards": 4,
+ "longestShardSeconds": 341.1,
+ "testSeconds": 1271,
+ "generatedRef": "refs/ci/generated/luiluu/t731",
+ "generatedCommit": "fafbb17b45a67b29d2df04d9272e6b382e68f28f",
+ "runUrl": "https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47689260563",
+ "sceneNames": [
+  "t288_card_shots.tscn",
+  "xiyou_alien_formula_window.tscn",
+  "xiyou_event_compare.tscn",
+  "xiyou_event_compare_b.tscn",
+  "xiyou_event_compare_c.tscn",
+  "xiyou_event_compare_d.tscn",
+  "xiyou_growth_forge.tscn",
+  "xiyou_growth_help.tscn",
+  "xiyou_heartsteel.tscn",
+  "xiyou_help_card_sections.tscn",
+  "xiyou_random_big_range.tscn",
+  "xiyou_rift2_canglong.tscn",
+  "xiyou_stunned_turn.tscn",
+  "xiyou_t530_ledger_core.tscn",
+  "xiyou_t678_growth_artifacts.tscn",
+  "xiyou_t731_hubris_shadow.tscn",
+  "xiyou_tianqi_battle_seed.tscn",
+  "xiyou_tianqi_gear2.tscn",
+  "xiyou_tianqi_ledger_p3.tscn"
+ ],
+ "time": "2026-12-06T19:14:50+00:00"
+}
