@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bpd28vrmjqo7g"
-path="res://.godot/imported/hall_stage4_vortex.png-a99d3153cc902aa46b7b6462fcc49c78.ctex"
+uid="uid://i624fhqpqull"
+path="res://.godot/imported/hall_stage4_roots_growth.png-9892476512c8298e8694465115b7960d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://content/lobby/hall_stage4_vortex.png"
-dest_files=["res://.godot/imported/hall_stage4_vortex.png-a99d3153cc902aa46b7b6462fcc49c78.ctex"]
+source_file="res://content/lobby/hall_stage4_roots_growth.png"
+dest_files=["res://.godot/imported/hall_stage4_roots_growth.png-9892476512c8298e8694465115b7960d.ctex"]
 
 [params]
 
