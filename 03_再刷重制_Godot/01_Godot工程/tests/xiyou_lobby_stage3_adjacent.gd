@@ -292,7 +292,7 @@ func _stage4_group_pixels(map: XMapScene, layer: CanvasItem, view: SubViewport, 
 				continue
 			reachable_water += int(walk)
 			event_water += int(events.has(cell))
-			if map.map_id not in [187, 225]:
+			if not ORIGINAL_A1.has(map.map_id):
 				continue
 			var key := "walk_or_event_A1" if walk or events.has(cell) else "pure_A1"
 			if map_water.has(key):
@@ -304,13 +304,16 @@ func _stage4_group_pixels(map: XMapScene, layer: CanvasItem, view: SubViewport, 
 					map_water[key] = point
 					break
 	_check(tag + ".P3-8_nonwater_abyss", non_water.x >= 0)
-	if map.map_id in [187, 225]:
+	if ORIGINAL_A1.has(map.map_id):
 		print("[T737 P3-8] Map", map.map_id, " two_way_A1=", reachable_water, " event_A1=", event_water,
 			" water_probes=", map_water, " abyss_cell=", non_water)
 	if map.map_id == 187:
 		_check(tag + ".P3-8_map187_A1_preserved", reachable_water == 96 and event_water == 96 and map_water.has("walk_or_event_A1"))
+	if map.map_id == 195:
+		_check(tag + ".P3-8_map195_A1_preserved", reachable_water == 0 and event_water == 0 and map_water.has("pure_A1"))
 	if map.map_id == 225:
-		_check(tag + ".P3-8_map225_A1_preserved", reachable_water == 3 and event_water == 18 and map_water.has("pure_A1"))
+		_check(tag + ".P3-8_map225_A1_preserved", reachable_water == 3 and event_water == 18
+			and map_water.has("pure_A1") and map_water.has("walk_or_event_A1"))
 
 
 func _two_way_passable(lower: MVTilemap, cell: Vector2i) -> bool:

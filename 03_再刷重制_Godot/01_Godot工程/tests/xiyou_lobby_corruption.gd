@@ -15,6 +15,7 @@ const S4_VOID_PROBES := [
 ]
 const S4_STONE_SEAMS := [Vector2i(482, 745), Vector2i(914, 774), Vector2i(914, 1130)]
 const S4_PIXEL_TOLERANCE := 8.0 / 255.0
+const S4_GROUND_FIXTURE_PARTS := ["backdrop", "backdrop_fest", "foreground", "foreground_fest", "roots", "runoff"]
 
 var results := []
 var out_dir := ""
@@ -362,6 +363,8 @@ func _test_stage4_hot_switch() -> void:
 		and abyss.z_index == -10 and not abyss.z_as_relative and map.lower.z_index == -10
 		and core.z_index == -7 and fx.stage4_layer("veil").z_index == -6 and fx.stage4_layer("motes").z_index == -5
 		and fx.stage4_layer("foreground").z_index == 10)
+	check("s4.R1.runoff_below_roots", fx._art_backdrop.get_index() < fx._art_runoff.get_index()
+		and fx._art_runoff.get_index() < fx._art_roots.get_index())
 	check("s4.hot_switch.target_401_only", events.map(_s4_event_structure) == structure
 		and events.all(func(e): return XRift.INVESTIGATE_TEXT_STAGE4 in _s4_event_text(e)))
 	var layers := fx.get_children()
@@ -416,6 +419,7 @@ func _test_stage4_hot_switch() -> void:
 	check("s4.P3-7.same_map_A_rejection", fx.stage4_layer("under") == null and fx.stage4_layer("core") == null
 		and fx._art_vortex_hidden and not XRift.stage4_vortex_text_active()
 		and events.all(func(e): return XRift.INVESTIGATE_TEXT in _s4_event_text(e)))
+	check("s4.R1.stage3_runoff_below_roots", fx._art_runoff.get_index() < fx._art_roots.get_index())
 	pieces[4].take_over_path(XLobbyCorruption.STAGE4_ART_PREFIX + "roots.png")
 	fx.refresh_stage4()
 	check("s4.P3-7.same_map_A_recovers", fx.stage4_layer("under") != null and XRift.stage4_vortex_text_active())
@@ -444,6 +448,7 @@ func _test_stage4_hot_switch() -> void:
 		var message := await act(map, XLobbyCorruption.CRACK_CELL, 2)
 		check("s4.crack_read_%d" % i, str(message).contains(XLobbyCorruption.STAGE4_CRACK_TEXT) and r.s4_crack and r.crack == 0)
 	await _test_stage4_portraits(map)
+	_test_stage4_festival_textures(fx, pieces)
 	await _test_stage4_switches(map)
 	for i in atlases.size():
 		atlases[i].take_over_path("user://t737-atlas-%d.res" % i)
@@ -454,6 +459,42 @@ func _test_stage4_hot_switch() -> void:
 		check("s4.B.missing_on_reentry", returned._s4_applied and not returned._s4_vortex_ready and returned.has_node("Stage3Vortex")
 			and ids.all(func(id): return XRift.INVESTIGATE_TEXT in _s4_event_text(returned._event_by_id(id))))
 	await close(map)
+
+
+func _test_stage4_festival_textures(fx: XLobbyCorruption, pieces: Array[Resource]) -> void:
+	var backdrop_path := pieces[1].resource_path
+	var foreground_path := pieces[3].resource_path
+	check("s4.D324.valid_festival_variants", fx._art_backdrops[1] == pieces[1] and fx._art_foregrounds[1] == pieces[3])
+	pieces[1].take_over_path("user://t737-backdrop-fest.res")
+	pieces[3].take_over_path("user://t737-foreground-fest.res")
+	# 已装正式庆典图的开发树用坏类型遮住磁盘资源，空壳树直接走缺件分支。
+	var masked: Array[Resource] = []
+	for path in [backdrop_path, foreground_path]:
+		if ResourceLoader.exists(path):
+			var placeholder := Resource.new()
+			placeholder.take_over_path(path)
+			masked.append(placeholder)
+	var ground := XLobbyCorruption.stage4_ground_textures()
+	check("s4.D324.four_required_parts", ground == [pieces[0], pieces[0], pieces[2], pieces[2], pieces[4], pieces[5]])
+	var wrong_size := _s4_texture(Vector2i(32, 32))
+	wrong_size.take_over_path(foreground_path)
+	fx.refresh_stage4()
+	fx._update_stage3_art(true)
+	check("s4.D324.fallback_keeps_both_groups_and_text", fx._s4_art_ready and fx._s4_vortex_ready and XRift.stage4_vortex_text_active()
+		and fx._art_backdrop.texture == pieces[0] and fx._art_foreground.texture == pieces[2]
+		and fx._s4_floor_images.size() == 1)
+	pieces[1].take_over_path(backdrop_path)
+	pieces[3].take_over_path(foreground_path)
+	fx.refresh_stage4()
+	fx._update_stage3_art(true)
+	check("s4.D324.festival_variants_recover", fx._art_backdrop.texture == pieces[1] and fx._art_foreground.texture == pieces[3]
+		and fx._s4_floor_images.size() == 2)
+	fx._update_stage3_art(XFestLobby.decor())
+	var host := fx.host
+	fx.host = null
+	var preview := XLobbyCorruption.stage4_vortex_texture(XState.current)
+	fx.host = host
+	check("s4.R1.preflight_with_missing_host", preview == fx._art_abyss.texture)
 
 
 func _s4_investigate(map: XMapScene, events: Array, expected: String, label: String) -> void:
@@ -524,7 +565,7 @@ func _test_stage4_portraits(map: XMapScene) -> void:
 func _s4_ground_fixtures(with_void := false) -> Array[Resource]:
 	var paths := XLobbyCorruption.STAGE4_ART_PREFIX
 	var pieces: Array[Resource] = []
-	for part in XLobbyCorruption.STAGE4_GROUND_PARTS:
+	for part in S4_GROUND_FIXTURE_PARTS:
 		var image := Image.create_empty(1392, 1584, false, Image.FORMAT_RGBA8)
 		if part.begins_with("backdrop"):
 			image.fill(Color("#454158"))
@@ -558,6 +599,10 @@ func _test_stage4_switches(map: XMapScene) -> void:
 	check("s4.art.m1_procedural", pieces.size() == 7 and fx._s4_art_ready and fx.stage4_layer("void").name == "Stage4VoidFallback" and not fx.has_node("Stage3Backdrop"))
 	check("s4.art.alpha_gate", not fx.float_ok(XLobbyCorruption.FIXED_FLOAT) and not XLobbyCorruption.FIXED_FLOAT in fx.floats
 		and XLobbyCorruption.FIXED_FLOAT_S3 in fx.floats)
+	var support_alpha := XLobbyCorruption.STAGE4_FLOAT_SUPPORT_ALPHA
+	XLobbyCorruption.STAGE4_FLOAT_SUPPORT_ALPHA = 0.0
+	check("s4.R1.alpha_threshold_used", fx.float_ok(XLobbyCorruption.FIXED_FLOAT))
+	XLobbyCorruption.STAGE4_FLOAT_SUPPORT_ALPHA = support_alpha
 	check("s4.light.corners_and_particles", fx.corner_count() == 4 and fx._corner_sprites[0].texture.get_width() == 624
 		and fx.corner_mote_count() == 32 and fx.mote_count() >= 72 and fx.mote_count() <= 80)
 	check("s4.light.monument_uses_four_lamps", fx.decay_lamp_count() == 4)
@@ -666,8 +711,12 @@ func _test_stage4_audio(map: XMapScene) -> void:
 	var map_stream := map.bgm.stream
 	await _test_stage4_battle_bgm(map)
 	check("s4.P3-7.battle_restores_track", map.bgm.stream == map_stream and not map.bgm.stream_paused and map.bgm.pitch_scale == 1.0)
+	var ground_cache: WeakRef = weakref(map.lobby_fx._stage4_ground_cache)
+	var vortex_cache: WeakRef = weakref(map.lobby_fx._stage4_vortex_cache)
 	map.bgm.pitch_scale = 0.96
 	await map.load_map(132, 8, 3, 2)
+	await frames(2)
+	check("s4.R1.caches_released_on_exit", ground_cache.get_ref() == null and vortex_cache.get_ref() == null)
 	check("s4.P3-7.transfer_restores_pitch", map.bgm.pitch_scale == 1.0 and map._bgm_name == "TCLH-47" and not map.refresh_stage4_lobby(true))
 	var neighbor_stream := map.bgm.stream
 	bad.take_over_path(path)

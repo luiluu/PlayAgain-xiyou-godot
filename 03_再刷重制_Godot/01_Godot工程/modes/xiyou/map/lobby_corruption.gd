@@ -83,12 +83,13 @@ static var DECAY_LAMP_TEX := "res://content/lobby/decay_lamp_stage3.png"
 static var WHISPER_AUDIO := "res://content/lobby/rift_whisper_stage3.ogg"
 const STAGE3_ART_DIR := "res://content/lobby/"
 const STAGE4_ART_PREFIX := STAGE3_ART_DIR + "hall_stage4_"
-const STAGE4_GROUND_PARTS := ["backdrop", "backdrop_fest", "foreground", "foreground_fest", "roots", "runoff"]
+const STAGE4_GROUND_PARTS := ["backdrop", "foreground", "roots", "runoff"]
+const STAGE4_FEST_GROUND_PARTS := ["backdrop_fest", "foreground_fest"]
 const STAGE4_VORTEX_PARTS := ["vortex_abyss", "vortex_core"]
 const STAGE4_VORTEX_SIZES := [Vector2(2112, 2112), Vector2(768, 384)]
 const STAGE4_VORTEX_RADIUS := 5.5
 const STAGE4_INTAKE_RADIUS := 15.0
-const STAGE4_FLOAT_SUPPORT_ALPHA := 0.90
+static var STAGE4_FLOAT_SUPPORT_ALPHA := 0.90
 const STAGE4_BGM_PATH := STAGE4_ART_PREFIX + "bgm.ogg"
 const STAGE4_BGM_FALLBACK := "MZre_Dungeon7"
 const STAGE4_FLAME_PATH := STAGE3_ART_DIR + "rift_flame_stage4.ogg"
@@ -128,12 +129,8 @@ class Stage4TextureGroup:
 				row = {"id": cached_id, "stamp": stamp, "texture": texture if texture != null and texture.get_size() == sizes[i] else null}
 				_entries[path] = row
 			result.append(row.texture)
-		if result.has(null):
-			result.clear()
 		return result
 
-static var _stage4_ground_cache := Stage4TextureGroup.new()
-static var _stage4_vortex_cache := Stage4TextureGroup.new()
 static var _stage4_live: XLobbyCorruption
 const STAGE3_RIFT_EVENT := 75
 
@@ -341,6 +338,8 @@ var _art_core: Sprite2D
 var _art_veil: ColorRect
 var _s4_old_vortex: Sprite2D
 var _s4_floor_images: Array[Image] = []
+var _stage4_ground_cache := Stage4TextureGroup.new()
+var _stage4_vortex_cache := Stage4TextureGroup.new()
 var _art_void: Node2D
 var _art_vortex_s3: Texture2D
 var _s4_lighting := false
@@ -469,14 +468,34 @@ static func stage4_active(s: Variant = false) -> bool:
 		and not XTianqi.active(st) and XRift.stage() >= 4 and (STAGE_OVERRIDE <= 0 or STAGE_OVERRIDE >= 4)
 
 
-## Group A：热切与演出预检共用这一处六件套判定。
+## Group A：常态四件必填，庆典两件各自回退到常态。保留演出接口的六槽顺序。
 static func stage4_ground_textures() -> Array[Texture2D]:
 	if not STAGE4_ART:
 		return []
+	var live := _stage4_lobby()
+	var cache := live._stage4_ground_cache if live != null else Stage4TextureGroup.new()
+	var parts := STAGE4_GROUND_PARTS + STAGE4_FEST_GROUND_PARTS
 	var sizes := []
-	sizes.resize(STAGE4_GROUND_PARTS.size())
+	sizes.resize(parts.size())
 	sizes.fill(STAGE4_MAP_SIZE)
-	return _stage4_ground_cache.textures(STAGE4_GROUND_PARTS, sizes)
+	var textures := cache.textures(parts, sizes)
+	var backdrop := textures[0]
+	var foreground := textures[1]
+	var roots := textures[2]
+	var runoff := textures[3]
+	if backdrop == null or foreground == null or roots == null or runoff == null:
+		return []
+	return [backdrop, textures[4] if textures[4] != null else backdrop,
+		foreground, textures[5] if textures[5] != null else foreground, roots, runoff]
+
+
+## 只在主厅实例内持有纹理缓存。离厅释放，地图数据预检也不留下常驻副本。
+static func _stage4_lobby() -> XLobbyCorruption:
+	if is_instance_valid(_stage4_live) and not _stage4_live.is_queued_for_deletion() \
+			and is_instance_valid(_stage4_live.host) and _stage4_live.host.map_id == MAP_ID \
+			and _stage4_live.host.lobby_fx == _stage4_live:
+		return _stage4_live
+	return null
 
 
 ## 现有调查接口只看是否有贴图。主厅已建图时读取同一帧提交的涡组；
@@ -484,9 +503,9 @@ static func stage4_ground_textures() -> Array[Texture2D]:
 static func stage4_vortex_texture(s: XState) -> Texture2D:
 	if not stage4_active(s):
 		return null
-	if s == XState.current and is_instance_valid(_stage4_live) and not _stage4_live.is_queued_for_deletion() \
-			and _stage4_live.host.map_id == MAP_ID and _stage4_live.host.lobby_fx == _stage4_live:
-		return _stage4_live._art_abyss.texture if _stage4_live._s4_vortex_ready else null
+	var live := _stage4_lobby()
+	if s == XState.current and live != null:
+		return live._art_abyss.texture if live._s4_vortex_ready else null
 	var pair := _stage4_vortex_textures(stage4_ground_textures())
 	return pair[0] if not pair.is_empty() else null
 
@@ -494,7 +513,12 @@ static func stage4_vortex_texture(s: XState) -> Texture2D:
 static func _stage4_vortex_textures(ground: Array[Texture2D]) -> Array[Texture2D]:
 	if not STAGE4_VORTEX or ground.is_empty():
 		return []
-	return _stage4_vortex_cache.textures(STAGE4_VORTEX_PARTS, STAGE4_VORTEX_SIZES)
+	var live := _stage4_lobby()
+	var cache := live._stage4_vortex_cache if live != null else Stage4TextureGroup.new()
+	var textures := cache.textures(STAGE4_VORTEX_PARTS, STAGE4_VORTEX_SIZES)
+	if textures.has(null):
+		textures.clear()
+	return textures
 
 
 static func _load_stage4_texture(path: String, size: Vector2) -> Texture2D:
@@ -806,7 +830,7 @@ func _rebuild_stage_art() -> void:
 	_s4_floor_images.clear()
 	_build_stage_art()
 	var ground_order := _desat.get_index() + 1
-	for node in [_art_under, _art_backdrop, _art_foreground, _art_roots, _art_runoff]:
+	for node in [_art_under, _art_backdrop, _art_foreground, _art_runoff, _art_roots]:
 		if node != null:
 			move_child(node, ground_order)
 			ground_order += 1
@@ -818,8 +842,10 @@ func _build_stage4_ground() -> void:
 	var textures := _s4_ground
 	_art_backdrops.assign([textures[0], textures[1]])
 	_art_foregrounds.assign([textures[2], textures[3]])
-	for i in 2:
-		var image := textures[i].get_image()
+	for backdrop in _art_backdrops:
+		if not _s4_floor_images.is_empty() and backdrop == _art_backdrops[0]:
+			continue
+		var image := backdrop.get_image()
 		if image != null and image.is_compressed() and image.decompress() != OK:
 			image = null
 		_s4_floor_images.append(image)
@@ -836,8 +862,8 @@ func _build_stage4_ground() -> void:
 	_art_void.reparent(_art_under, false)
 	_art_backdrop = _art_sprite("Stage4Backdrop", textures[0], -9)
 	_art_foreground = _art_sprite("Stage4Foreground", textures[2], 10)
-	_art_roots = _art_sprite("Stage4Roots", textures[4], -9)
 	_art_runoff = _art_sprite("Stage4Runoff", textures[5], -9)
+	_art_roots = _art_sprite("Stage4Roots", textures[4], -9)
 
 
 func _draw_stage4_void() -> void:

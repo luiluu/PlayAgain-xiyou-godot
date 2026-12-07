@@ -199,7 +199,11 @@ def scan(root):
     text = (root / REGISTER).read_text(encoding='utf-8')
     table, bad = rows(text)
     classes, decls, tests = index_project(root / PROJECT)
-    if 'XLobbyCorruption' in classes:
+    transform = ('XLobbyCorruption', 'STAGE4_TRANSFORM', 'false')
+    if 'XLobbyCorruption' in classes and not any(
+        status.startswith(ACTIVE) and transform in parse_switches(restore)
+        for _, _, restore, status in table
+    ):
         table.append(('T737', '大厅四阶变身', '`XLobbyCorruption.STAGE4_TRANSFORM = false`', '保留'))
     tool_envs, tool_fields, tool_tests = index_tools(root / TOOLS)
     switches, unparsed = [], [{'id': i, 'why': w} for i, w in bad]
