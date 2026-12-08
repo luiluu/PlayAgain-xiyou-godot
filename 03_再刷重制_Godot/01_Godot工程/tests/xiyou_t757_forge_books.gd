@@ -416,26 +416,143 @@ func _check_old_save_migration() -> void:
 
 
 # ---- 6. 回退开关、XCanglong.original_data()、天启篇零改动 ----
+func _ce_has_plugin_cmd(ce: Dictionary, exact_cmd: String) -> bool:
+	for c in ce.get("list", []):
+		if c is Dictionary and int(c.get("code", 0)) == 356 \
+				and c.get("parameters") is Array and not c.parameters.is_empty() \
+				and str(c.parameters[0]).strip_edges() == exact_cmd:
+			return true
+	return false
+
+
 func _check_rollback_and_tianqi() -> void:
 	var s := _make_xiyou()
 	check("xiyou_total_recipes_464", XCrafting.recipes().size() == 464)
 
-	# 独立回退开关 XXiyouForgeBooks.ENABLED = false
+	# 独立回退开关 XXiyouForgeBooks.ENABLED = false：麒麟对剑配方查找、列表、CE 1298/1299 同步回到 T702 的 463/464
 	XXiyouForgeBooks.ENABLED = false
 	XXiyouForgeBooks.clear_cache()
+	var list_off_ids: Array = XCrafting.recipes().map(func(r): return int(r.id))
+	var r463_off := XCrafting.recipe(463)
+	var r464_off := XCrafting.recipe(464)
 	check("rollback_fb_off_recipes",
-		XCrafting.recipes().size() == 462 and XCrafting.recipe(461).is_empty() and XCrafting.recipe(463).is_empty()
-		and not XCrafting.recipe(460).is_empty() and not XCrafting.recipe(466).is_empty())
+		list_off_ids.size() == 462
+		and list_off_ids.has(460) and list_off_ids.has(462) and list_off_ids.has(463) and list_off_ids.has(464)
+		and not list_off_ids.has(461) and not list_off_ids.has(466) and not list_off_ids.has(467)
+		and XCrafting.recipe(461).is_empty() and XCrafting.recipe(466).is_empty() and XCrafting.recipe(467).is_empty()
+		and not XCrafting.recipe(460).is_empty() and not XCrafting.recipe(462).is_empty()
+		and str(r463_off.get("category", "")) == "打造" and str(r463_off.get("result", {}).get("type", "")) == "weapon" and int(r463_off.get("result", {}).get("id", 0)) == 74
+		and str(r464_off.get("category", "")) == "打造" and str(r464_off.get("result", {}).get("type", "")) == "weapon" and int(r464_off.get("result", {}).get("id", 0)) == 75,
+		[list_off_ids.size(), r463_off, r464_off])
+	var ce1298_off := XDB.rec("CommonEvents", XQilinxing.CE_BP_W74)
+	var ce1299_off := XDB.rec("CommonEvents", XQilinxing.CE_BP_W75)
+	check("rollback_fb_off_ce_1298_1299_back_to_463_464",
+		_ce_has_plugin_cmd(ce1298_off, "crafting learn 463") and not _ce_has_plugin_cmd(ce1298_off, "crafting learn 466")
+		and _ce_has_plugin_cmd(ce1299_off, "crafting learn 464") and not _ce_has_plugin_cmd(ce1299_off, "crafting learn 467"))
+	var s_bp_off := _make_xiyou()
+	await _run_ce(s_bp_off, XQilinxing.CE_BP_W74)
+	await _run_ce(s_bp_off, XQilinxing.CE_BP_W75)
+	var k_bp_off: Dictionary = s_bp_off.crafting.get("known", {})
+	check("rollback_fb_off_ce_runs_learn_463_464",
+		bool(k_bp_off.get("463", false)) and bool(k_bp_off.get("464", false))
+		and not bool(k_bp_off.get("466", false)) and not bool(k_bp_off.get("467", false))
+		and not s_bp_off.flags.has(XXiyouForgeBooks.MIGRATE_FLAG), [k_bp_off, s_bp_off.flags])
 	var rec3058_off := XDB.rec("Items", 3058)
 	var ce9037_off := XDB.rec("CommonEvents", 9037)
 	check("rollback_fb_off_3058_restored",
 		str(rec3058_off.get("description", "")).contains("上面记载着一些制作的技巧")
 		and bool(rec3058_off.get("consumable", false))
-		and (ce9037_off.get("list", []) as Array).any(func(c): return int(c.get("code", 0)) == 356 and str(c.parameters[0]).contains("crafting learn 458")))
+		and _ce_has_plugin_cmd(ce9037_off, "crafting learn 458"))
 
-	# XCanglong.original_data() 一并关闭
+	# 关闭开关读入 T702 老档（known 含 463/464、击败 584、无版本标记）：制作页可见麒麟对剑*极／星，查 463/464 得到它们
+	var t702_old := _make_xiyou()
+	t702_old.flags.erase(XXiyouForgeBooks.MIGRATE_FLAG)
+	t702_old.crafting["known"] = {"463": true, "464": true}
+	XEnemyBook.add_defeat(t702_old, 584)
+	var loaded_off := XState.from_dict(JSON.parse_string(JSON.stringify(t702_old.to_dict())))
+	var k_off: Dictionary = loaded_off.crafting.get("known", {})
+	var forge_off := await _crafting_cat_ids(loaded_off, 1)
+	var jewelry_off := await _crafting_cat_ids(loaded_off, 3)
+	check("rollback_off_t702_old_save_visible_463_464",
+		bool(k_off.get("463", false)) and bool(k_off.get("464", false))
+		and not bool(k_off.get("466", false)) and not bool(k_off.get("467", false))
+		and not loaded_off.flags.has(XXiyouForgeBooks.MIGRATE_FLAG)
+		and forge_off.has(463) and forge_off.has(464) and not forge_off.has(466) and not forge_off.has(467)
+		and not jewelry_off.has(463), [k_off, forge_off, jewelry_off])
+	loaded_off.gain_gear("weapon", 73, 1)
+	loaded_off.gain_item(236, 50)
+	loaded_off.gain_item(640, 50)
+	var off_w74 := XCrafting.craft(loaded_off, XCrafting.recipe(463), 0.0)
+	var off_w75 := XCrafting.craft(loaded_off, XCrafting.recipe(464), 0.0)
+	check("rollback_off_t702_old_save_craft_w74_w75",
+		int(off_w74.get("id", 0)) == 74 and int(off_w75.get("id", 0)) == 75 and loaded_off.gear_count("weapon", 75) == 1)
+
+	# 关闭 → 重开：读档触发迁移补 466/467 且保留 463/464，两代记录齐全，开启态 463 光明独角兽 + 466/467 麒麟对剑均可用
 	XXiyouForgeBooks.ENABLED = true
 	XXiyouForgeBooks.clear_cache()
+	var loaded_on := XState.from_dict(JSON.parse_string(JSON.stringify(loaded_off.to_dict())))
+	var k_on: Dictionary = loaded_on.crafting.get("known", {})
+	var forge_on := await _crafting_cat_ids(loaded_on, 1)
+	var jewelry_on := await _crafting_cat_ids(loaded_on, 3)
+	var ce1298_on := XDB.rec("CommonEvents", XQilinxing.CE_BP_W74)
+	var ce1299_on := XDB.rec("CommonEvents", XQilinxing.CE_BP_W75)
+	check("rollback_cycle_reopen_keeps_both_gens_and_usable",
+		bool(k_on.get("463", false)) and bool(k_on.get("464", false))
+		and bool(k_on.get("466", false)) and bool(k_on.get("467", false))
+		and int(loaded_on.flags.get(XXiyouForgeBooks.MIGRATE_FLAG, 0)) == XXiyouForgeBooks.MIGRATE_REV
+		and forge_on.has(466) and forge_on.has(467) and not forge_on.has(463) and not forge_on.has(464)
+		and jewelry_on.has(463)
+		and int(XCrafting.recipe(463).get("result", {}).get("id", 0)) == 7997
+		and XCrafting.recipe(464).is_empty()
+		and int(XCrafting.recipe(466).get("result", {}).get("id", 0)) == 74
+		and int(XCrafting.recipe(467).get("result", {}).get("id", 0)) == 75
+		and _ce_has_plugin_cmd(ce1298_on, "crafting learn 466") and _ce_has_plugin_cmd(ce1299_on, "crafting learn 467"),
+		[k_on, forge_on, jewelry_on])
+	loaded_on.gain_gear("armor", 4472, 1)
+	loaded_on.gain_item(2530, 200)
+	loaded_on.gain_item(2867, 5)
+	loaded_on.gain_gear("weapon", 73, 1)
+	loaded_on.gain_item(236, 50)
+	var on_uni := XCrafting.craft(loaded_on, XCrafting.recipe(463), 0.0)
+	var on_w74 := XCrafting.craft(loaded_on, XCrafting.recipe(466), 0.0)
+	check("rollback_cycle_reopen_craft_ok", int(on_uni.get("id", 0)) == 7997 and int(on_w74.get("id", 0)) == 74)
+
+	# 重开 → 再关闭：存档 463/464/466/467 一律保留不删，关闭态 463/464 麒麟对剑恢复可见且可造，CE 1298/1299 回到 463/464
+	XXiyouForgeBooks.ENABLED = false
+	XXiyouForgeBooks.clear_cache()
+	var loaded_off2 := XState.from_dict(JSON.parse_string(JSON.stringify(loaded_on.to_dict())))
+	var k_off2: Dictionary = loaded_off2.crafting.get("known", {})
+	var forge_off2 := await _crafting_cat_ids(loaded_off2, 1)
+	var jewelry_off2 := await _crafting_cat_ids(loaded_off2, 3)
+	var ce1298_off2 := XDB.rec("CommonEvents", XQilinxing.CE_BP_W74)
+	var ce1299_off2 := XDB.rec("CommonEvents", XQilinxing.CE_BP_W75)
+	check("rollback_cycle_reclose_keeps_keys_and_463_464_usable",
+		bool(k_off2.get("463", false)) and bool(k_off2.get("464", false))
+		and bool(k_off2.get("466", false)) and bool(k_off2.get("467", false))
+		and forge_off2.has(463) and forge_off2.has(464) and not forge_off2.has(466) and not forge_off2.has(467)
+		and not jewelry_off2.has(463)
+		and int(XCrafting.recipe(463).get("result", {}).get("id", 0)) == 74
+		and int(XCrafting.recipe(464).get("result", {}).get("id", 0)) == 75
+		and XCrafting.recipe(466).is_empty() and XCrafting.recipe(467).is_empty()
+		and _ce_has_plugin_cmd(ce1298_off2, "crafting learn 463") and _ce_has_plugin_cmd(ce1299_off2, "crafting learn 464"),
+		[k_off2, forge_off2, jewelry_off2])
+	loaded_off2.gain_gear("weapon", 73, 1)
+	loaded_off2.gain_item(236, 50)
+	loaded_off2.gain_item(640, 50)
+	var off2_w74 := XCrafting.craft(loaded_off2, XCrafting.recipe(463), 0.0)
+	var off2_w75 := XCrafting.craft(loaded_off2, XCrafting.recipe(464), 0.0)
+	check("rollback_cycle_reclose_craft_ok", int(off2_w74.get("id", 0)) == 74 and int(off2_w75.get("id", 0)) == 75)
+
+	# 再次开启确认两代记录仍完整可用
+	XXiyouForgeBooks.ENABLED = true
+	XXiyouForgeBooks.clear_cache()
+	var forge_on2 := await _crafting_cat_ids(loaded_off2, 1)
+	var jewelry_on2 := await _crafting_cat_ids(loaded_off2, 3)
+	check("rollback_cycle_on_again_both_usable",
+		forge_on2.has(466) and forge_on2.has(467) and jewelry_on2.has(463), [forge_on2, jewelry_on2])
+
+	# XCanglong.original_data() 一并关闭
+	XState.current = s
 	var snap := [XRift.STAGE2, XRift.STAGE4, XCanglong.REWORK, XCanglong.FIX_10091_DESC,
 		XXufeng.REWORK, XRimuru.REWORK, XRimuru.CE5_CLEANUP, XRimuru.STONE_CAP_DELIST, XRimuru.FABAO_127_DELIST,
 		XXiyouNerf.ENABLED, XQilinxing.ENABLED, XQilinxing.GAP_BACKFILL,

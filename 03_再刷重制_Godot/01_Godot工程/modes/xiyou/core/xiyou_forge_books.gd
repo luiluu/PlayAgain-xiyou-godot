@@ -45,6 +45,7 @@ static func original_data() -> void:
 static func clear_cache() -> void:
 	_rec_cache.clear()
 	_extra_recipes_cache.clear()
+	XQilinxing.clear_cache()
 
 
 static func extra_recipes() -> Array:

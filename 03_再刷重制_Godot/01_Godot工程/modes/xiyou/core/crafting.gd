@@ -20,7 +20,7 @@ const TABLES := {"item": "Items", "weapon": "Weapons", "armor": "Armors"}
 static var _recipes: Array = []
 
 
-## 全部配方（按 ID 顺序，[0] 是 1 号；西游档另附 XQilinxing 460/462/466/467 与 XXiyouForgeBooks 461/463）
+## 全部配方（按 ID 顺序，[0] 是 1 号；西游档另附 XQilinxing 460/462 与专武 466/467（T757 关时回 463/464）以及 XXiyouForgeBooks 461/463）
 static func recipes() -> Array:
 	if _recipes.is_empty():
 		var d = JSON.parse_string(FileAccess.get_file_as_string(RECIPES_PATH))

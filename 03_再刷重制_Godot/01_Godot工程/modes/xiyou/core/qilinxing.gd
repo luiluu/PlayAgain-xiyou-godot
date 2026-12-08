@@ -41,8 +41,8 @@ const SKILL_LEAD_DARK_JUSTICE := 19601  # B9 142 首位专属领袖效果技（�
 const STATE_LEAD_DARK_JUSTICE := 19601  # B9 142 首位专属领袖状态（仅战斗生效，8 维 ×1.05、爆伤 +25%）
 const LEAD_FLAVOR := "黑暗之中的正义，罪业吾负，只为天下靖平。"
 const LEAD_EFFECT_TEXT := "天海麒麟星位于出战首位时，出战成员爆伤 +25%、全属性 +5%，仅在战斗中生效。"
-const ITEM_BP_W74 := 3501               # B3 方案 A：配方:麒麟对剑*极（E584 0.5% 掉，调 CE 1298 学配方 466）
-const ITEM_BP_W75 := 3502               # B3 方案 A：配方:麒麟对剑*星（E601 0.5% 掉，调 CE 1299 学配方 467）
+const ITEM_BP_W74 := 3501               # B3 方案 A：配方:麒麟对剑*极（E584 0.5% 掉，调 CE 1298 学配方 466／T757 关时回 463）
+const ITEM_BP_W75 := 3502               # B3 方案 A：配方:麒麟对剑*星（E601 0.5% 掉，调 CE 1299 学配方 467／T757 关时回 464）
 const ENEMY_BP_DROPS := {584: ITEM_BP_W74, 601: ITEM_BP_W75}
 
 const STATE_YUTIAN := 2291
@@ -70,8 +70,10 @@ const CE_DEMON_VALUE := 9039
 
 const RECIPE_YUTIAN := 460
 const RECIPE_MINGDI := 462
-const RECIPE_W74 := 466  # T757：从 463 迁至无冲突表外号段（463 归还 Item 3045 光明独角兽）
-const RECIPE_W75 := 467  # T757：从 464 迁至无冲突表外号段
+const RECIPE_W74 := 466  # T757 开启时迁至无冲突表外号段（463 归还 Item 3045 光明独角兽）
+const RECIPE_W75 := 467  # T757 开启时迁至无冲突表外号段
+const RECIPE_W74_LEGACY := 463  # T702 原表外号（XXiyouForgeBooks.ENABLED = false 回退时恢复）
+const RECIPE_W75_LEGACY := 464  # T702 原表外号（XXiyouForgeBooks.ENABLED = false 回退时恢复）
 
 # ---- A2：原版 installTransplantGapBackfillRuntime.js（64 行）常量 ----
 const BACKFILL_FLAG := "_transplantGapBackfill"
@@ -87,6 +89,7 @@ const QINLI_FLURRY := 10621
 static var _rec_cache := {}  # "Table:id" -> [base_ref, patched_copy]
 static var _out_cache := {}  # "Table:id" -> [tpl_ref, out_copy]
 static var _extra_recipes_cache: Array = []
+static var _extra_recipes_fb_on := false
 
 
 static func xiyou_save_on() -> bool:
@@ -177,11 +180,22 @@ static func out_rec(table_name: String, id: int, base_table: Array) -> Dictionar
 	return r
 
 
-## B3/B5 方案 A（Kyo 12-05 定案，仅西游档经 XCrafting 暴露）：战甲 460/462（珠宝）与专武 466/467（打造，T757 迁出 463/464）
+## 麒麟对剑专武当前生效配方号：受 XXiyouForgeBooks.ENABLED 同开关控制（开：466/467；关：回退 T702 原 463/464）
+static func recipe_w74_id() -> int:
+	return RECIPE_W74 if XXiyouForgeBooks.ENABLED else RECIPE_W74_LEGACY
+
+
+static func recipe_w75_id() -> int:
+	return RECIPE_W75 if XXiyouForgeBooks.ENABLED else RECIPE_W75_LEGACY
+
+
+## B3/B5 方案 A（Kyo 12-05 定案，仅西游档经 XCrafting 暴露）：战甲 460/462（珠宝）与专武（打造，T757 开时 466/467、关时回 463/464）
 static func extra_recipes() -> Array:
 	if not ENABLED:
 		return []
-	if _extra_recipes_cache.is_empty():
+	var fb_on := XXiyouForgeBooks.ENABLED
+	if _extra_recipes_cache.is_empty() or _extra_recipes_fb_on != fb_on:
+		_extra_recipes_fb_on = fb_on
 		_extra_recipes_cache = [
 			_make_recipe(RECIPE_YUTIAN, "armor", 134, [
 				{"type": "armor", "id": 7989, "amount": 1, "cons": false},
@@ -193,11 +207,11 @@ static func extra_recipes() -> Array:
 				{"type": "item", "id": 2530, "amount": 200, "cons": false},
 				{"type": "item", "id": 2867, "amount": 5, "cons": false},
 			], "珠宝"),
-			_make_recipe(RECIPE_W74, "weapon", 74, [
+			_make_recipe(recipe_w74_id(), "weapon", 74, [
 				{"type": "weapon", "id": 73, "amount": 1, "cons": false},
 				{"type": "item", "id": 236, "amount": 50, "cons": false},
 			], "打造"),
-			_make_recipe(RECIPE_W75, "weapon", 75, [
+			_make_recipe(recipe_w75_id(), "weapon", 75, [
 				{"type": "weapon", "id": 74, "amount": 1, "cons": false},
 				{"type": "item", "id": 640, "amount": 50, "cons": false},
 			], "打造"),
@@ -253,6 +267,8 @@ static func rec(table_name: String, id: int, base: Dictionary) -> Dictionary:
 	if not ENABLED or base.is_empty():
 		return base
 	var key := "%s:%d" % [table_name, id]
+	if table_name == "CommonEvents" and (id == CE_BP_W74 or id == CE_BP_W75):
+		key += ":fb1" if XXiyouForgeBooks.ENABLED else ":fb0"
 	var cached = _rec_cache.get(key)
 	if cached is Array and cached.size() == 2 and is_same(cached[0], base):
 		return cached[1]
@@ -561,9 +577,9 @@ static func _patch_enemy(e: Dictionary, id: int) -> void:
 static func _patch_common_event(ce: Dictionary, id: int) -> void:
 	match id:
 		CE_BP_W74:
-			_replace_crafting_learn(ce, 456, RECIPE_W74)
+			_replace_crafting_learn(ce, 456, recipe_w74_id())
 		CE_BP_W75:
-			_replace_crafting_learn(ce, 457, RECIPE_W75)
+			_replace_crafting_learn(ce, 457, recipe_w75_id())
 		CE_ABYSS_ARMOR:
 			if ce.get("list") is Array:
 				for cmd in ce.list:
