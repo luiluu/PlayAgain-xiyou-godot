@@ -35,6 +35,12 @@
 - 舍身用例的扣盾直接调 `absorb_shield`。它是 `executeHpDamage`、`gainHp`、`setHp` 共用的扣盾钩子。不在行动内调 `execute_hp_damage` 时，`_action_resources` 是空的，会在 `battle_logic.gd:3757` 报错，所以没走这条路。蚀术用例的夹具把武器直接放进武器栏，和 T749 西游档夹具一样，因为 `XEquipment.change` 会拒绝本人武器类型不合的本体；选定技能从本人原有主动技里取第一个在 attack 名单上的（`ready()` 有这个要求）。
 - virtual_player：没有单独跑基准对比。改动只在两种情况下起作用：一是舍身转盾，二是蚀术打到我方角色，而且都要在天启篇里。钩子只改 2M 的来源队列，承伤只有在坚不可摧持有者的盾被打穿时才会变。虚拟玩家要是没同时用到 73 号坚不可摧和舍身，结果就不会变。本机 `xiyou_virtual_player` 16/16，云端 `xiyou_determinism` 372/372。
 
+## 调用方逐处结论
+
+- `route_shield` 1 处：`battler.gd:337` `add_shield`。签名和返回值都没变，只是在转盾成功后多调一次来源钩子。原来那条路（盾留在自己身上）的钩子照旧在 `add_shield` 末尾调用，转走时那里已经提前返回，所以不会重复记账。
+- `erosion_shield` 3 处：其中 `battle_logic.gd:3747` 是正式调用，签名、返回值和扣盾数值都没变；另外两处是本卡新加的测试断言。
+- `sync_relations` 7 处、`_shield_loss` 1 处：是 T749（7fb9762ef）的改动，本卡从 T749 头切出所以被一起统计到，T758 没有改这两个函数。
+
 ## 可优化（流程／工具／效率）
 
 - 无
