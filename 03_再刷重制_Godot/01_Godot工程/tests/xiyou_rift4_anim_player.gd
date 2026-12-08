@@ -104,9 +104,21 @@ func _test_available_guard_and_tianqi(bank: Dictionary) -> void:
 	var xy := XState.new_game_blank()
 	XState.current = xy
 
-	# 1) 卡 4 尚未入仓 content/rift4/，真实无 override 时安全返回 false 不报错
-	check("avail.no_prod_assets_false", not XRift4Anim.available())
+	# 1) 缺全件隔离夹具（不依赖仓内尚未入资产，卡 5 加齐 19 图后依然成立）＋真实文件一致性检查
+	XRift4Anim._asset_exists_override = func(_p: String) -> bool: return false
+	XRift4Anim._asset_load_override = func(_p: String): return null
+	check("avail.missing_all_assets_false", not XRift4Anim.available())
 	check("avail.play_null_without_assets", XRift4Anim.play(self) == null)
+	XRift4Anim._asset_exists_override = Callable()
+	XRift4Anim._asset_load_override = Callable()
+	var real_all_present := true
+	for p in XRift4Anim.REQUIRED_ASSETS:
+		if not ResourceLoader.exists(p):
+			real_all_present = false
+			break
+	check("avail.matches_real_assets", XRift4Anim.available() == real_all_present, {"avail": XRift4Anim.available(), "real_all": real_all_present})
+	if not real_all_present:
+		check("avail.play_null_when_real_missing", XRift4Anim.play(self) == null)
 
 	# 2) 精确 19 项 REQUIRED_ASSETS（含 #16 尾帧、#18 微笑像、#19 幕冠，不含可选 OGG）
 	check("avail.required_count_19", XRift4Anim.REQUIRED_ASSETS.size() == 19, XRift4Anim.REQUIRED_ASSETS.size())
@@ -226,7 +238,7 @@ func _test_source_d325_and_rift3_untouched() -> void:
 
 
 func _test_ogg_missing_silent_play() -> void:
-	# AUDIO_SFX 缺失：available() 仍为真，play() 静音续播不回退、不报错
+	# 1) AUDIO_SFX 缺失：available() 仍为真，play() 静音续播不回退、不报错
 	var anim := XRift4Anim.play(self, null, false)
 	check("ogg.missing_still_plays_silently", anim != null and not bool(anim.state().placeholder_mode) and bool(anim.state().mid_assets_ready) and not bool(anim.state().audio_loaded), anim.state() if anim != null else null)
 	if anim != null:
@@ -235,6 +247,46 @@ func _test_ogg_missing_silent_play() -> void:
 		check("ogg.missing_steps_cleanly", not bool(anim.state().done) and str(anim.state().active_panel) == "P3")
 		anim.queue_free()
 		await get_tree().process_frame
+
+	# 2) P3-2：坏 OGG 与坏 .import/.oggvorbisstr 缓存均静默返 null、零 Godot 报错；正常 OGG 照常加载
+	check("ogg.safe_missing_null", XRift4Anim._load_optional_audio_safe("user://nonexistent_rift4_sfx.ogg") == null)
+	var bad_raw_path := "user://t746_bad_raw.ogg"
+	var fw := FileAccess.open(bad_raw_path, FileAccess.WRITE)
+	fw.store_buffer("NOT_AN_OGG_FILE_CORRUPTED_BYTES_0123456789".to_utf8_buffer())
+	fw.close()
+	check("ogg.safe_corrupt_raw_null", XRift4Anim._load_optional_audio_safe(bad_raw_path) == null)
+
+	var bad_cache_path := "user://t746_bad_cache.oggvorbisstr"
+	var fc := FileAccess.open(bad_cache_path, FileAccess.WRITE)
+	fc.store_buffer("BAD_RSRC_CORRUPTED_IMPORT_CACHE_DATA".to_utf8_buffer())
+	fc.close()
+	var bad_imp_ogg := "user://t746_bad_imported.ogg"
+	var fi := FileAccess.open(bad_imp_ogg + ".import", FileAccess.WRITE)
+	fi.store_string("[remap]\n\nimporter=\"oggvorbisstr\"\ntype=\"AudioStreamOggVorbis\"\npath=\"%s\"\n" % bad_cache_path)
+	fi.close()
+	check("ogg.safe_corrupt_import_cache_null", XRift4Anim._load_optional_audio_safe(bad_imp_ogg) == null)
+
+	var trunc_cache_path := "user://t746_trunc_cache.oggvorbisstr"
+	var ft := FileAccess.open(trunc_cache_path, FileAccess.WRITE)
+	var fake_head := "RSRC".to_ascii_buffer()
+	fake_head.resize(96)
+	ft.store_buffer(fake_head)
+	ft.close()
+	var trunc_imp_ogg := "user://t746_trunc_imported.ogg"
+	var fti := FileAccess.open(trunc_imp_ogg + ".import", FileAccess.WRITE)
+	fti.store_string("[remap]\n\nimporter=\"oggvorbisstr\"\ntype=\"AudioStreamOggVorbis\"\npath=\"%s\"\n" % trunc_cache_path)
+	fti.close()
+	check("ogg.safe_truncated_rsrc_null", XRift4Anim._load_optional_audio_safe(trunc_imp_ogg) == null)
+
+	if ResourceLoader.exists("res://content/rift3/rift3_comic_sfx.ogg"):
+		var ok_audio := XRift4Anim._load_optional_audio_safe("res://content/rift3/rift3_comic_sfx.ogg")
+		check("ogg.safe_valid_rift3_loaded", ok_audio != null and ok_audio is AudioStream, ok_audio)
+
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(bad_raw_path))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(bad_cache_path))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(bad_imp_ogg + ".import"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(trunc_cache_path))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(trunc_imp_ogg + ".import"))
 
 
 func _test_time_scale_real_seconds() -> void:

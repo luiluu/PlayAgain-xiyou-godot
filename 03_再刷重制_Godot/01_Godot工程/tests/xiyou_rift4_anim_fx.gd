@@ -53,8 +53,10 @@ func _load_fixture_tex(filename: String, w: int, h: int, fill_col: Color) -> Tex
 				return ImageTexture.create_from_image(img)
 	var synth := Image.create(w, h, false, Image.FORMAT_RGBA8)
 	synth.fill(fill_col)
-	# 在 R2a/R2b 合成纹理上点出醒目紫瞳与轮廓，便于无夹具 CI 也验证眼带裁切与加法亮眼
+	# 在 R2a/R2b 合成纹理上还原定妆透明外缘并点出醒目紫瞳，便于无夹具 CI 也验证眼带裁切与 P5 逐拍遮挡
 	if filename == "rift4_r2_mob.webp":
+		synth.fill(Color(0, 0, 0, 0))
+		synth.fill_rect(Rect2i(80, 170, 740, 560), fill_col)
 		synth.fill_rect(Rect2i(256, 224, 512, 114), Color("7a3ee0"))
 	elif filename == "rift4_r2b_lurk.webp":
 		for er in XRift4Anim.MUGUAN_EYE_RECTS_768:
@@ -87,14 +89,14 @@ func _build_fixture_bank() -> Dictionary:
 
 
 func _open_map004() -> XMapScene:
-	# 标为已看 rift1/rift2/rift3/rift4 避免自动事件抢占镜头，呈现真实 Map004 供 P1 截图与 P10 露底验证
+	# P3-3：严格保持三阶大厅底图（只记 rift1/rift2/rift3，不记 rift4；建图期暂关 XRift.STAGE4 避开 EV208 自动抢镜，
+	# 建图完成后立刻恢复 XRift.STAGE4=true），对齐大厅四阶 v0.5「漫画播放期始终以三阶大厅留底、结束后再进 T743 九秒变身」契约
 	XConfig.whisper_mark("rift1")
 	XConfig.whisper_mark("rift2")
 	XConfig.whisper_mark("rift3")
-	XConfig.whisper_mark("rift4")
 	XRift.STAGE2 = true
 	XRift.STAGE3 = true
-	XRift.STAGE4 = true
+	XRift.STAGE4 = false
 	XRift.RIFT4_ANIM = true
 	XFestLobby.ENABLED = false
 	XGuide.MILESTONE_ENABLED = false
@@ -211,11 +213,44 @@ func _test_shader_and_budget() -> void:
 	check("assets.fixture_available", XRift4Anim.available())
 
 
+func _count_visible_muguan_eyes_gui(anim: XRift4Anim) -> int:
+	# 逐只隐藏 P5 幕冠眼层并比对窗口像素（同小o 核查口径：单通道最大差 > 0.06 计可见眼）
+	RenderingServer.force_draw()
+	var base_img := get_viewport().get_texture().get_image()
+	var w := base_img.get_width()
+	var h := base_img.get_height()
+	var vis_cnt := 0
+	for eye in anim._pg2_p5_muguan_eyes:
+		var gr := eye.get_global_rect()
+		eye.visible = false
+		RenderingServer.force_draw()
+		var alt_img := get_viewport().get_texture().get_image()
+		eye.visible = true
+		var x0 := clampi(int(floor(gr.position.x)) - 2, 0, w - 1)
+		var y0 := clampi(int(floor(gr.position.y)) - 2, 0, h - 1)
+		var x1 := clampi(int(ceil(gr.end.x)) + 2, x0 + 1, w)
+		var y1 := clampi(int(ceil(gr.end.y)) + 2, y0 + 1, h)
+		var hit_px := 0
+		for y in range(y0, y1, 2):
+			for x in range(x0, x1, 2):
+				var ca := base_img.get_pixel(x, y)
+				var cb := alt_img.get_pixel(x, y)
+				var md := maxf(absf(ca.r - cb.r), maxf(absf(ca.g - cb.g), absf(ca.b - cb.b)))
+				if md > 0.06:
+					hit_px += 1
+		if hit_px >= 2:
+			vis_cnt += 1
+	RenderingServer.force_draw()
+	return vis_cnt
+
+
 func _test_fx_over_real_map004() -> void:
 	var map := _open_map004()
 	await frames(6)
+	XRift.STAGE4 = true
 	_hide_stray_popups()
 	await frames(1)
+	check("lobby.stage3_backdrop", XRift.stage() == 3 and not XLobbyCorruption.stage4_active() and map.lobby_fx != null and map.lobby_fx.stage3_on(), {"stage": XRift.stage(), "s4": XLobbyCorruption.stage4_active()})
 	var is_gui := DisplayServer.get_name() != "headless"
 	var lobby_baseline: Image = null
 	var lobby_tex: Texture2D = null
@@ -295,25 +330,57 @@ func _test_fx_over_real_map004() -> void:
 	check("p4.muguan_all_11_lit_and_downsampled", int(anim.state().p4_muguan_lit_eyes) == 11 and p4_peak_scale < 1.0, {"lit": anim.state().p4_muguan_lit_eyes, "peak": p4_peak_scale})
 	await shot("03_p4_abyss_muguan_eyes.png")
 
-	# 5) P5 裂颅破框出格＋幕冠背景层（裁进格内、峰值 <1.00×、不随震屏放大）
+	# 5) P5 裂颅破框出格＋幕冠背景层（入场先露出清晰 11 眼与独立举起的镰臂，随后被扑近的裂颅逐拍遮挡大半）
+	anim.step(7.35 - float(anim.state().t))
+	await frames(2)
+	var scythe_entry_deg := float(anim.state().p5_muguan_scythe_deg)
+	var p5_entry_eyes := -1
+	if is_gui:
+		p5_entry_eyes = _count_visible_muguan_eyes_gui(anim)
+		check("p5.entry_muguan_eyes_clear", p5_entry_eyes >= 8, {"entry_eyes": p5_entry_eyes})
+	await shot("04a_p5_entry_muguan_clear.png")
+
 	anim.step(8.60 - float(anim.state().t))
 	await frames(2)
 	var p5_peak_scale := (400.0 / 768.0) * float(anim.state().p5_muguan_zoom)
+	var scythe_mid_deg := float(anim.state().p5_muguan_scythe_deg)
 	check("p5.breakout_and_muguan_bg",
 		anim._page2.visible and anim._pg2_p5_root.visible and anim._pg2_p5_inner.clip_contents
 		and anim._pg2_p5_muguan_wrap.get_parent() == anim._pg2_p5_inner
+		and anim._pg2_p5_muguan_scythe_pivot != null and anim._pg2_p5_muguan_scythe_pivot.get_parent() == anim._pg2_p5_muguan_wrap
 		and anim._pg2_p5_mob.get_parent() == anim._pg2_p5_root
-		and p5_peak_scale < 1.0 and float(anim.state().p5_muguan_zoom) <= 1.051,
-		{"peak": p5_peak_scale, "zoom": anim.state().p5_muguan_zoom})
+		and p5_peak_scale < 1.0 and float(anim.state().p5_muguan_zoom) <= 1.051
+		and scythe_mid_deg < scythe_entry_deg - 10.0,
+		{"peak": p5_peak_scale, "zoom": anim.state().p5_muguan_zoom, "scythe_entry": scythe_entry_deg, "scythe_mid": scythe_mid_deg})
 	await shot("04_p5_breakout_muguan_bg.png")
 
-	# 6) P7 裂颅七横眼反打：首 2 帧反色闪、留白无字、急推上限严格锁定 ≤1.10×、裁区 ≥480×108
-	anim.step(10.12 - float(anim.state().t))
-	await frames(1)
-	check("p7.invert_flash_and_blank_sfx",
+	anim.step(9.18 - float(anim.state().t))
+	await frames(2)
+	var scythe_end_deg := float(anim.state().p5_muguan_scythe_deg)
+	check("p5.scythe_arm_raised", scythe_end_deg <= -25.0 and scythe_end_deg < scythe_entry_deg - 20.0, {"entry": scythe_entry_deg, "end": scythe_end_deg})
+	if is_gui:
+		var p5_late_eyes := _count_visible_muguan_eyes_gui(anim)
+		check("p5.progressive_occlusion_by_lielu", p5_late_eyes < p5_entry_eyes and p5_late_eyes >= 1 and p5_late_eyes <= 6, {"entry_eyes": p5_entry_eyes, "late_eyes": p5_late_eyes})
+
+	# 6) P7 裂颅七横眼反打：60 Hz 精确首 2 帧纯黑白反色闪、留白无字、急推上限严格锁定 ≤1.10×、裁区 ≥480×108
+	check("p7.bw_invert_mode_enabled", absf(float(anim._pg3_p7_mat.get_shader_parameter("bw_mode")) - 1.0) < 0.001)
+	var p7_flash_seq: Array[float] = []
+	for f_i in range(6):
+		var target_t := 10.1001 + float(f_i) / 60.0
+		anim.step(target_t - float(anim.state().t))
+		p7_flash_seq.append(float(anim._pg3_p7_mat.get_shader_parameter("invert_amount")))
+		if f_i == 0 and is_gui:
+			await frames(1)
+			RenderingServer.force_draw()
+			var flash_img := get_viewport().get_texture().get_image()
+			var flash_stats := _sample_patch_stats(flash_img, Rect2i(390, 290, 480, 90))
+			check("p7.gpu_flash_is_pure_bw", flash_stats.avg_sat < 0.03, flash_stats)
+	check("p7.exact_2frame_flash_and_blank_sfx",
 		anim._page3.visible and anim._pg3_p7_frame.visible
-		and float(anim._pg3_p7_mat.get_shader_parameter("invert_amount")) > 0.95
-		and (anim.state().active_sfx_ids as Array).is_empty())
+		and p7_flash_seq[0] > 0.95 and p7_flash_seq[1] > 0.95
+		and p7_flash_seq[2] < 0.05 and p7_flash_seq[3] < 0.05 and p7_flash_seq[4] < 0.05 and p7_flash_seq[5] < 0.05
+		and (anim.state().active_sfx_ids as Array).is_empty(),
+		p7_flash_seq)
 	anim.step(10.65 - float(anim.state().t))
 	await frames(2)
 	await shot("05_p7_eyes_zoom_cap.png")
@@ -333,14 +400,31 @@ func _test_fx_over_real_map004() -> void:
 		anim.state())
 	await shot("06_p9_beelzebub_gold_eye.png")
 
-	# 8) P9b 奇点收束＋18.5s 预载信号已发
+	# 8) P9b 奇点收束＋格框向心吸弯＋18.5s 预载信号已发＋与 P10 同奇点零跳位衔接
 	anim.step(18.85 - float(anim.state().t))
 	await frames(2)
+	var p9b_c: Vector2 = anim.state().p9b_singularity
+	var p10_c: Vector2 = anim.state().p10_singularity
 	check("p9b.singularity_and_prepare_sent",
 		anim._page6.visible and anim._pg6_p9b_frame.visible and prep_count[0] == 1
-		and (anim.state().active_sfx_ids as Array).has("p9b_zip"),
+		and (anim.state().active_sfx_ids as Array).has("p9b_zip")
+		and anim._pg6_p9b_warp.visible and float(anim.state().p9b_frame_bend) > 0.4,
 		anim.state())
 	await shot("07_p9b_singularity_prepare.png")
+
+	anim.step(19.45 - float(anim.state().t))
+	await frames(2)
+	var p9b_top_mid_y := 326.0
+	if anim._pg6_p9b_warp_border.points.size() > 6:
+		p9b_top_mid_y = anim._pg6_p9b_warp_border.points[6].y
+	check("p9b_to_p10.same_singularity_and_bent_frame",
+		p9b_c.distance_to(p10_c) < 0.01
+		and anim._pg6_p9b_pull.position.distance_to(anim._p10_vortex_root.position) < 0.01
+		and anim._pg6_p9b_pull.position.distance_to(anim._p10_shards.position) < 0.01
+		and absf(float(anim.state().p9b_frame_bend) - 1.0) < 0.001
+		and p9b_top_mid_y >= 342.0,
+		{"p9b_c": p9b_c, "p10_c": p10_c, "top_mid_y": p9b_top_mid_y, "bend": anim.state().p9b_frame_bend})
+	await shot("07b_p9b_settle_bent_frame.png")
 
 	# 9) P10 径向暴食吞页（无不透明遮挡底板，8 块径向残页向心坍缩，≤96 粒子，R6 收势，实时露真实 Map004）
 	var p10_opaque_bg := false

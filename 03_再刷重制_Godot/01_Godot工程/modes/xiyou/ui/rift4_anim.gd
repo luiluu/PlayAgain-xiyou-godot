@@ -52,17 +52,61 @@ const P4_MUGUAN_ZOOM_MAX := 1.08
 const P4_EYE_LIGHT_START := 6.2
 const P4_EYE_LIGHT_END := 6.8
 const P5_FRAME_RECT := Rect2(260, 72, 760, 576)
-const P5_MUGUAN_STAGE_RECT := Rect2(600, 88, 400, 400)   # P5 幕冠背景基准框（峰值 400/768×1.05 = 0.547×）
+const P5_MUGUAN_STAGE_RECT := Rect2(614, 26, 400, 400)   # P5 幕冠背景基准框（峰值 400/768×1.05 = 0.547×；上沿空边裁出格顶使 11 眼与镰臂落于右上清晰区）
 const P5_MUGUAN_ZOOM_MAX := 1.05
+const P5_MUGUAN_SCYTHE_PIVOT_768 := Vector2(398.0, 244.0) # 幕冠右肩关节在 768² 贴图空间坐标
+const P5_MUGUAN_SCYTHE_START_DEG := 4.0
+const P5_MUGUAN_SCYTHE_END_DEG := -26.0
 const P7_EYE_REGION_1024 := Rect2(256, 224, 512, 114)    # 裂颅七横眼裁切带（硬保 ≥480×108）
 const P7_ZOOM_MAX := 1.10                                # P7 急推硬上限（锁定 1.10×，不套三阶 1.12×）
+const P7_FLASH_SEC := 2.0 / 60.0                         # P7 首 2 帧黑白反色闪（按 60 Hz 精确 2 帧）
 const P9_START := 14.5
 const P9_DURATION := 2.5
-const P10_SINGULARITY := Vector2(640.0, 360.0)
+const SINGULARITY_CENTER := Vector2(702.0, 512.0)        # P9b 指尖奇点与 P10 径向吞页同点中心（零跳位衔接）
+const P10_SINGULARITY := SINGULARITY_CENTER
 const P10_SHARD_WEDGE_COUNT := 8
 const P10_SHARD_AMOUNT := 96
 const P11_SHARD_AMOUNT := 20
 const MAX_TOTAL_SHARDS := 120                            # 全片粒子总预算 96 + 20 = 116 <= 120
+
+## P5 幕冠（R2-02）右镰式骨臂与主体分片轮廓（768² 贴图空间，供镰臂独立举起动画，零新资源）
+const MUGUAN_SCYTHE_POLY_768: Array[Vector2] = [
+	Vector2(396.0, 225.0),
+	Vector2(570.0, 217.0),
+	Vector2(714.0, 195.0),
+	Vector2(722.0, 278.0),
+	Vector2(676.0, 345.0),
+	Vector2(624.0, 420.0),
+	Vector2(562.0, 466.0),
+	Vector2(444.0, 534.0),
+	Vector2(342.0, 582.0),
+	Vector2(338.0, 550.0),
+	Vector2(450.0, 458.0),
+	Vector2(544.0, 360.0),
+	Vector2(566.0, 270.0),
+	Vector2(396.0, 266.0),
+]
+const MUGUAN_BODY_POLY_768: Array[Vector2] = [
+	Vector2(0.0, 0.0),
+	Vector2(768.0, 0.0),
+	Vector2(768.0, 192.0),
+	Vector2(570.0, 218.0),
+	Vector2(398.0, 228.0),
+	Vector2(398.0, 264.0),
+	Vector2(564.0, 270.0),
+	Vector2(542.0, 360.0),
+	Vector2(448.0, 458.0),
+	Vector2(336.0, 550.0),
+	Vector2(342.0, 584.0),
+	Vector2(446.0, 536.0),
+	Vector2(564.0, 468.0),
+	Vector2(626.0, 422.0),
+	Vector2(678.0, 346.0),
+	Vector2(724.0, 278.0),
+	Vector2(768.0, 278.0),
+	Vector2(768.0, 768.0),
+	Vector2(0.0, 768.0),
+]
 
 ## 幕冠（R2-02）十一只群眼在 768×768 贴图坐标中的精确眼框（按 T726_R2_眼带标注.json 经 x_map/y_map 映射 ×0.75，按左→右排序）
 const MUGUAN_EYE_RECTS_768: Array[Rect2] = [
@@ -254,8 +298,11 @@ var _p4_muguan_lit_eyes := 0
 var _p4_rift_zoom := 1.0
 var _p4_muguan_zoom := 1.0
 var _p5_muguan_zoom := 1.0
+var _p5_muguan_scythe_deg := P5_MUGUAN_SCYTHE_START_DEG
+var _p5_muguan_scythe_base_pos := Vector2.ZERO
 var _p7_zoom := 1.0
 var _p9_step_index := 0
+var _p9b_frame_bend := 0.0
 var _p10_collapse_u := 0.0
 var _p10_shards_fired := false
 var _p11_shards_fired := false
@@ -321,7 +368,9 @@ var _pg2_p5_root: Control
 var _pg2_p5_frame: Panel
 var _pg2_p5_inner: Control
 var _pg2_p5_muguan_wrap: Control
-var _pg2_p5_muguan_body: TextureRect
+var _pg2_p5_muguan_body: Polygon2D
+var _pg2_p5_muguan_scythe_pivot: Node2D
+var _pg2_p5_muguan_scythe_poly: Polygon2D
 var _pg2_p5_muguan_eyes: Array[TextureRect] = []
 var _pg2_p5_rays: Control
 var _pg2_p5_mob: TextureRect
@@ -362,9 +411,17 @@ var _pg6_p9a_frame: Panel
 var _pg6_p9a_img: TextureRect
 var _pg6_p9a_mat: ShaderMaterial
 var _pg6_p9a_flow: Control
+var _pg6_p9a_warp: Node2D
+var _pg6_p9a_warp_masks: Array[Polygon2D] = []
+var _pg6_p9a_warp_glow: Line2D
+var _pg6_p9a_warp_border: Line2D
 var _pg6_p9b_gutter: ColorRect
 var _pg6_p9b_frame: Panel
 var _pg6_p9b_img: TextureRect
+var _pg6_p9b_warp: Node2D
+var _pg6_p9b_warp_masks: Array[Polygon2D] = []
+var _pg6_p9b_warp_glow: Line2D
+var _pg6_p9b_warp_border: Line2D
 var _pg6_p9b_pull: Control
 
 # P10 实时径向暴食吞页层（严禁全屏不透明底板，确保实时露底）
@@ -720,10 +777,14 @@ func state() -> Dictionary:
 		"p4_muguan_zoom": _p4_muguan_zoom,
 		"p4_muguan_lit_eyes": _p4_muguan_lit_eyes,
 		"p5_muguan_zoom": _p5_muguan_zoom,
+		"p5_muguan_scythe_deg": _p5_muguan_scythe_deg,
 		"p7_zoom": _p7_zoom,
 		"p7_zoom_max": P7_ZOOM_MAX,
 		"p7_eye_region": _p7_eye_atlas.region if _p7_eye_atlas != null else Rect2(),
 		"p9_step_index": _p9_step_index,
+		"p9b_singularity": SINGULARITY_CENTER,
+		"p9b_frame_bend": _p9b_frame_bend,
+		"p10_singularity": P10_SINGULARITY,
 		"p10_collapse_u": _p10_collapse_u,
 		"p10_wedges_visible": p10_wedges_vis,
 		"p10_shards_amount": _p10_shards.amount if _p10_shards != null else 0,
@@ -749,10 +810,149 @@ func _load_audio(path: String) -> AudioStream:
 	if _asset_load_override.is_valid():
 		var ov = _asset_load_override.call(path)
 		return ov as AudioStream if ov is AudioStream else null
-	if not ResourceLoader.exists(path):
+	return _load_optional_audio_safe(path)
+
+
+## 可选音轨安全加载（分镜 §4.4.1：缺失、.import/.remap 缓存损坏或裸 OGG 损坏均静默返 null，零 Godot 资源报错）
+static func _load_optional_audio_safe(path: String) -> AudioStream:
+	if path == "":
 		return null
-	var res = load(path)
-	return res as AudioStream if res is AudioStream else null
+	# 1) 优先校验 Godot 导入映射（.import / .remap）：先核实目标二进制缓存头尾与类型完整，损坏时绝不调 ResourceLoader.load 刷错
+	for suffix in [".import", ".remap"]:
+		var meta_path: String = path + suffix
+		if FileAccess.file_exists(meta_path):
+			var remap_path := _extract_import_remap_path(meta_path)
+			if remap_path == "" or not _is_valid_imported_audio_cache(remap_path):
+				return null
+			if not ResourceLoader.exists(path):
+				return null
+			var res = ResourceLoader.load(path, "AudioStream", ResourceLoader.CACHE_MODE_REUSE)
+			return res as AudioStream if res is AudioStream else null
+	# 2) 无导入映射时检查裸 OGG 文件（先走 OggS 页链与 \x01vorbis 头校验，坏文件静默返 null）
+	if FileAccess.file_exists(path):
+		var raw := FileAccess.get_file_as_bytes(path)
+		if not _is_valid_raw_ogg_bytes(raw):
+			return null
+		var st := AudioStreamOggVorbis.load_from_buffer(raw)
+		return st if (st != null and st.get_length() > 0.0) else null
+	return null
+
+
+static func _extract_import_remap_path(meta_path: String) -> String:
+	var f := FileAccess.open(meta_path, FileAccess.READ)
+	if f == null:
+		return ""
+	var txt := f.get_as_text()
+	f.close()
+	var in_remap := false
+	for raw_line in txt.split("\n"):
+		var line := raw_line.strip_edges()
+		if line.begins_with("["):
+			in_remap = (line == "[remap]")
+			continue
+		if not in_remap or not line.begins_with("path="):
+			continue
+		var val := line.substr(5).strip_edges()
+		if val.length() >= 2 and val.begins_with("\"") and val.ends_with("\""):
+			return val.substr(1, val.length() - 2)
+		return val
+	return ""
+
+
+static func _is_valid_imported_audio_cache(file_path: String) -> bool:
+	if not FileAccess.file_exists(file_path):
+		return false
+	var f := FileAccess.open(file_path, FileAccess.READ)
+	if f == null:
+		return false
+	var flen := f.get_length()
+	if flen < 64:
+		f.close()
+		return false
+	var head := f.get_buffer(mini(512, flen))
+	f.seek(flen - 4)
+	var tail := f.get_buffer(4)
+	f.close()
+	if head.size() < 32:
+		return false
+	var magic := head.slice(0, 4).get_string_from_ascii()
+	if magic == "RSCC":
+		var comp_mode := head.decode_u32(4)
+		var uncomp_size := head.decode_u32(12)
+		return comp_mode <= 3 and uncomp_size >= 64
+	if magic != "RSRC":
+		return false
+	if tail.get_string_from_ascii() != "RSRC":
+		return false
+	var be := head.decode_u32(4)
+	var u64 := head.decode_u32(8)
+	var ver_maj := head.decode_u32(12)
+	var ver_fmt := head.decode_u32(20)
+	var type_len := head.decode_u32(24)
+	if be > 1 or u64 > 1 or ver_maj < 3 or ver_maj > 9 or ver_fmt < 1 or ver_fmt > 20:
+		return false
+	if type_len < 12 or type_len > 64 or 28 + type_len > head.size():
+		return false
+	var type_str := head.slice(28, 28 + type_len - 1).get_string_from_ascii()
+	if not type_str.begins_with("AudioStream"):
+		return false
+	if type_str == "AudioStreamOggVorbis":
+		if not _bytes_contain_ascii(head, "packet_sequence"):
+			return false
+	return true
+
+
+static func _bytes_contain_ascii(haystack: PackedByteArray, needle_str: String) -> bool:
+	var needle := needle_str.to_ascii_buffer()
+	var nlen := needle.size()
+	var hlen := haystack.size()
+	if nlen == 0 or hlen < nlen:
+		return false
+	for i in range(hlen - nlen + 1):
+		var matched := true
+		for j in range(nlen):
+			if haystack[i + j] != needle[j]:
+				matched = false
+				break
+		if matched:
+			return true
+	return false
+
+
+static func _is_valid_raw_ogg_bytes(raw: PackedByteArray) -> bool:
+	var n := raw.size()
+	if n < 64:
+		return false
+	var off := 0
+	var pages := 0
+	var has_vorbis_id := false
+	while off < n:
+		if off + 27 > n:
+			return false
+		if raw[off] != 0x4F or raw[off + 1] != 0x67 or raw[off + 2] != 0x67 or raw[off + 3] != 0x53:
+			return false
+		if raw[off + 4] != 0:
+			return false
+		var seg_count := int(raw[off + 26])
+		var header_end := off + 27 + seg_count
+		if header_end > n:
+			return false
+		var body_len := 0
+		for i in seg_count:
+			body_len += int(raw[off + 27 + i])
+		if header_end + body_len > n:
+			return false
+		if pages == 0:
+			if body_len < 30:
+				return false
+			# Vorbis identification header: 0x01 + "vorbis"
+			if raw[header_end] == 0x01 and raw.slice(header_end + 1, header_end + 7).get_string_from_ascii() == "vorbis":
+				has_vorbis_id = true
+			else:
+				return false
+		off = header_end + body_len
+		pages += 1
+	return has_vorbis_id and pages >= 2 and off == n
 
 
 func _load_assets() -> void:
@@ -852,7 +1052,18 @@ func _bind_muguan_textures(tex: Texture2D) -> void:
 	var sx := sz.x / 768.0
 	var sy := sz.y / 768.0
 	_pg2_p4_muguan_body.texture = tex
-	_pg2_p5_muguan_body.texture = tex
+	if _pg2_p5_muguan_body != null:
+		_pg2_p5_muguan_body.texture = tex
+		var body_uvs := PackedVector2Array()
+		for pt in MUGUAN_BODY_POLY_768:
+			body_uvs.append(Vector2(pt.x * sx, pt.y * sy))
+		_pg2_p5_muguan_body.uv = body_uvs
+	if _pg2_p5_muguan_scythe_poly != null:
+		_pg2_p5_muguan_scythe_poly.texture = tex
+		var scythe_uvs := PackedVector2Array()
+		for pt in MUGUAN_SCYTHE_POLY_768:
+			scythe_uvs.append(Vector2(pt.x * sx, pt.y * sy))
+		_pg2_p5_muguan_scythe_poly.uv = scythe_uvs
 	for i in MUGUAN_EYE_RECTS_768.size():
 		var er: Rect2 = MUGUAN_EYE_RECTS_768[i]
 		var reg := Rect2(er.position.x * sx, er.position.y * sy, er.size.x * sx, er.size.y * sy)
@@ -1078,19 +1289,25 @@ func _update_mid_page2() -> void:
 		return
 
 	var p5_lt := _t - 7.3  # 0.0 .. 1.9s
-	# 前 1.65s 急放 0.86×→1.14×（基准 736² → 实显 633²→840²），末 0.25s 压迫顿帧
+	# 前 1.65s 急放 0.86×→1.14×（基准 736² → 实显 633²→840²），自左下扑向右上逐拍遮蔽幕冠，末 0.25s 压迫顿帧
 	var rush_u := clampf(p5_lt / 1.65, 0.0, 1.0)
-	var ease_rush := 1.0 - pow(1.0 - rush_u, 2.4)
+	var ease_rush := 1.0 - pow(1.0 - rush_u, 1.95)
 	var r2_scale := lerpf(0.86, 1.14, ease_rush)
 	var base_sz := Vector2(736.0, 736.0)
 	var cur_sz := base_sz * r2_scale
 	_pg2_p5_mob.size = cur_sz
-	_pg2_p5_mob.position = (STAGE_SIZE - cur_sz) * 0.5 + Vector2(-14.0, lerpf(18.0, -14.0, ease_rush))
+	_pg2_p5_mob.position = (STAGE_SIZE - cur_sz) * 0.5 + Vector2(lerpf(-150.0, -58.0, ease_rush), lerpf(130.0, 28.0, ease_rush))
 
-	# P5 幕冠背景层：基准框 (600,88,400×400) 裁进格内区，缓推 1.00×→1.05×，不随震屏放大
+	# P5 幕冠背景层：基准框 (614,26,400×400) 裁进格内区，缓推 1.00×→1.05×，不随震屏放大；右镰式骨臂独立缓缓举起
 	var p5_u := clampf(p5_lt / 1.9, 0.0, 1.0)
 	_p5_muguan_zoom = lerpf(1.0, P5_MUGUAN_ZOOM_MAX, p5_u)
 	_pg2_p5_muguan_wrap.scale = Vector2.ONE * _p5_muguan_zoom
+	var scythe_u := clampf(p5_lt / 1.65, 0.0, 1.0)
+	var scythe_ease := scythe_u * scythe_u * (3.0 - 2.0 * scythe_u)
+	_p5_muguan_scythe_deg = lerpf(P5_MUGUAN_SCYTHE_START_DEG, P5_MUGUAN_SCYTHE_END_DEG, scythe_ease)
+	if _pg2_p5_muguan_scythe_pivot != null:
+		_pg2_p5_muguan_scythe_pivot.rotation_degrees = _p5_muguan_scythe_deg
+		_pg2_p5_muguan_scythe_pivot.position = _p5_muguan_scythe_base_pos + Vector2(0.0, lerpf(4.0, -10.0, scythe_ease))
 	for i in _pg2_p5_muguan_eyes.size():
 		var flicker := 0.88 + 0.12 * sin(p5_lt * 14.0 + float(i) * 0.7)
 		_pg2_p5_muguan_eyes[i].modulate = Color(1.0, 1.0, 1.0, flicker)
@@ -1119,7 +1336,7 @@ func _update_mid_page3() -> void:
 	_pg3_p6_speed.visible = true
 	_set_zoom_rect(_pg3_p6_img, Vector2(870, 210), lerpf(1.0, 1.07, p6_lt / 0.9), Vector2(lerpf(16.0, -16.0, p6_lt / 0.9), 0.0))
 
-	# P7 (10.1–10.9s)：眼部横条格＋严格锁定 1.00×→1.10× 急推上限＋首 2 帧黑白反色闪
+	# P7 (10.1–10.9s)：眼部横条格＋严格锁定 1.00×→1.10× 急推上限＋首 2 帧（60 Hz）黑白反色闪
 	_pg3_p7_frame.visible = in_p7
 	if in_p7:
 		var p7_lt := clampf(_t - 10.1, 0.0, 0.8)
@@ -1128,7 +1345,7 @@ func _update_mid_page3() -> void:
 		_p7_zoom = lerpf(1.0, P7_ZOOM_MAX, clampf(p7_lt / 0.8, 0.0, 1.0))
 		_set_zoom_rect(_pg3_p7_img, Vector2(530, 110), _p7_zoom)
 		if _pg3_p7_mat != null:
-			_pg3_p7_mat.set_shader_parameter("invert_amount", 1.0 if p7_lt < 0.07 else 0.0)
+			_pg3_p7_mat.set_shader_parameter("invert_amount", 1.0 if p7_lt < P7_FLASH_SEC else 0.0)
 
 	# P8 (10.9–12.1s)：黑炎狱落地对峙 (96, 412, 860×276)，推镜上限 1.00×→1.07×＋冰蓝黑炎边缘跃动
 	_pg3_p8_frame.visible = in_p8
@@ -1237,6 +1454,8 @@ func _update_mid_page6() -> void:
 		var shake_a := 8.0 * pow(clampf(1.0 - p9a_lt / 0.48, 0.0, 1.0), 1.5)
 		_page6.position = Vector2(sin(p9a_lt * 210.0) * shake_a, cos(p9a_lt * 235.0) * shake_a * 0.85)
 		_pg6_p9b_pull.visible = false
+		_p9b_frame_bend = 0.0
+		_sync_page6_bent_frames(0.0, Vector2.ZERO)
 		return
 
 	var p9b_lt := clampf(_t - 18.2, 0.0, 1.3)
@@ -1247,6 +1466,10 @@ func _update_mid_page6() -> void:
 	_pg6_p9b_frame.position = Vector2(340.0, 326.0) + slide
 	var z9b := 1.0 if settle else lerpf(1.06, 1.0, clampf(p9b_lt / 0.40, 0.0, 1.0))
 	_set_zoom_rect(_pg6_p9b_img, Vector2(882, 348), z9b)
+
+	# 奇点余势拉弯第 6 页 P9a/P9b 白色漫画格框向 SINGULARITY_CENTER (702,512) 收拢，并在末 0.15s 锁帧移交 P10
+	_p9b_frame_bend = 1.0 if settle else clampf((p9b_lt - 0.10) / 0.95, 0.0, 1.0)
+	_sync_page6_bent_frames(_p9b_frame_bend, slide)
 
 	if settle:
 		_page6.position = Vector2.ZERO
@@ -1994,7 +2217,7 @@ func _build_mid_page2() -> void:
 	_pg2_p5_inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pg2_p5_frame.add_child(_pg2_p5_inner)
 
-	# D317 P5 幕冠背景层：位于集中线之下、裂颅之下，基准框 (600, 88, 400×400) 裁进格内区，45% 亮度＋11 眼原亮度
+	# D317 P5 幕冠背景层：位于集中线之下、裂颅之下，基准框 (614, 26, 400×400) 裁进格内区，45% 亮度＋11 眼原亮度＋独立镰臂举起
 	_pg2_p5_muguan_wrap = Control.new()
 	_pg2_p5_muguan_wrap.name = "P5MuGuanBgLayer"
 	_pg2_p5_muguan_wrap.position = P5_MUGUAN_STAGE_RECT.position - (P5_FRAME_RECT.position + Vector2(6, 6))
@@ -2003,17 +2226,33 @@ func _build_mid_page2() -> void:
 	_pg2_p5_muguan_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pg2_p5_inner.add_child(_pg2_p5_muguan_wrap)
 
-	_pg2_p5_muguan_body = TextureRect.new()
+	var p5_ratio := P5_MUGUAN_STAGE_RECT.size / Vector2(768.0, 768.0)
+	_pg2_p5_muguan_body = Polygon2D.new()
 	_pg2_p5_muguan_body.name = "P5MuGuanBody"
-	_pg2_p5_muguan_body.position = Vector2.ZERO
-	_pg2_p5_muguan_body.size = P5_MUGUAN_STAGE_RECT.size
-	_pg2_p5_muguan_body.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_pg2_p5_muguan_body.stretch_mode = TextureRect.STRETCH_SCALE
-	_pg2_p5_muguan_body.modulate = Color(0.45, 0.34, 0.56, 0.92)
-	_pg2_p5_muguan_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var body_pts := PackedVector2Array()
+	for pt in MUGUAN_BODY_POLY_768:
+		body_pts.append(Vector2(pt.x * p5_ratio.x, pt.y * p5_ratio.y))
+	_pg2_p5_muguan_body.polygon = body_pts
+	_pg2_p5_muguan_body.color = Color(0.46, 0.36, 0.58, 0.94)
 	_pg2_p5_muguan_wrap.add_child(_pg2_p5_muguan_body)
 
-	var p5_ratio := P5_MUGUAN_STAGE_RECT.size / Vector2(768.0, 768.0)
+	# 幕冠右镰式骨臂独立支点（绕右肩关节缓缓向上举起，在裂颅扑近后镰尖仍自右上缘探出）
+	_p5_muguan_scythe_base_pos = Vector2(P5_MUGUAN_SCYTHE_PIVOT_768.x * p5_ratio.x, P5_MUGUAN_SCYTHE_PIVOT_768.y * p5_ratio.y)
+	_pg2_p5_muguan_scythe_pivot = Node2D.new()
+	_pg2_p5_muguan_scythe_pivot.name = "P5MuGuanScythePivot"
+	_pg2_p5_muguan_scythe_pivot.position = _p5_muguan_scythe_base_pos
+	_pg2_p5_muguan_scythe_pivot.rotation_degrees = P5_MUGUAN_SCYTHE_START_DEG
+	_pg2_p5_muguan_wrap.add_child(_pg2_p5_muguan_scythe_pivot)
+
+	_pg2_p5_muguan_scythe_poly = Polygon2D.new()
+	_pg2_p5_muguan_scythe_poly.name = "P5MuGuanScytheArm"
+	var scythe_pts := PackedVector2Array()
+	for pt in MUGUAN_SCYTHE_POLY_768:
+		scythe_pts.append(Vector2(pt.x * p5_ratio.x, pt.y * p5_ratio.y) - _p5_muguan_scythe_base_pos)
+	_pg2_p5_muguan_scythe_poly.polygon = scythe_pts
+	_pg2_p5_muguan_scythe_poly.color = Color(0.66, 0.56, 0.80, 0.96)
+	_pg2_p5_muguan_scythe_pivot.add_child(_pg2_p5_muguan_scythe_poly)
+
 	for i in MUGUAN_EYE_RECTS_768.size():
 		var er: Rect2 = MUGUAN_EYE_RECTS_768[i]
 		var eye_tr := TextureRect.new()
@@ -2028,7 +2267,7 @@ func _build_mid_page2() -> void:
 		_pg2_p5_muguan_wrap.add_child(eye_tr)
 		_pg2_p5_muguan_eyes.append(eye_tr)
 
-	# 放射黑白＋暗紫集中线（置于幕冠之上、裂颅之下；内圈留空 r0 ≥ 180 保证右上幕冠群眼与镰臂清晰可读）
+	# 放射黑白＋暗紫集中线（置于幕冠之上、裂颅之下；右上幕冠视窗方向退远并柔化，保幕冠 11 眼与举镰剪影清晰可读）
 	_pg2_p5_rays = Control.new()
 	_pg2_p5_rays.name = "FocusLines"
 	_pg2_p5_rays.position = Vector2(374, 282)
@@ -2036,7 +2275,8 @@ func _build_mid_page2() -> void:
 	_pg2_p5_inner.add_child(_pg2_p5_rays)
 	for k in range(44):
 		var ang := float(k) * TAU / 44.0
-		var r0 := 196.0 + float(k % 4) * 26.0
+		var in_muguan_quad := (ang > 4.55 or ang < 0.15)
+		var r0 := (288.0 if in_muguan_quad else 196.0) + float(k % 4) * 26.0
 		var r1 := 520.0
 		var perp := Vector2(-sin(ang), cos(ang))
 		var half_w := 4.8 if k % 3 == 0 else 2.4
@@ -2047,7 +2287,7 @@ func _build_mid_page2() -> void:
 			Vector2(cos(ang), sin(ang)) * r1 - perp * half_w,
 		])
 		var rc := COLOR_ABYSS_PURPLE if (k % 3 == 0) else (COLOR_PAPER if k % 2 == 0 else COLOR_GRAY_DARK)
-		ray.color = Color(rc.r, rc.g, rc.b, 0.78)
+		ray.color = Color(rc.r, rc.g, rc.b, 0.32 if in_muguan_quad else 0.78)
 		_pg2_p5_rays.add_child(ray)
 
 	# 裂颅透明前景（置于 _pg2_p5_frame 之外的同级上层，真正破框出格）
@@ -2102,13 +2342,14 @@ func _build_mid_page3() -> void:
 	_pg3_p6_flame_core.color = COLOR_INK
 	_page3.add_child(_pg3_p6_flame_core)
 
-	# P7：中部收窄眼部横条格 (370, 276, 540×120) ＋ 反色闪材质
+	# P7：中部收窄眼部横条格 (370, 276, 540×120) ＋ 首 2 帧黑白反色闪材质（bw_mode=1.0，零补色偏色）
 	var p7 := _make_comic_panel(_page3, "Pg3P7Eyes", Rect2(370, 276, 540, 120), COLOR_PURPLE_BRIGHT)
 	_pg3_p7_frame = p7.frame
 	_pg3_p7_img = p7.img
 	_pg3_p7_mat = ShaderMaterial.new()
 	_pg3_p7_mat.shader = _get_invert_shader()
 	_pg3_p7_mat.set_shader_parameter("invert_amount", 0.0)
+	_pg3_p7_mat.set_shader_parameter("bw_mode", 1.0)
 	_pg3_p7_img.material = _pg3_p7_mat
 	_pg3_p7_frame.visible = false
 
@@ -2278,6 +2519,30 @@ func _build_mid_page6() -> void:
 		ln.default_color = Color(COLOR_ICE_BLUE.r, COLOR_ICE_BLUE.g, COLOR_ICE_BLUE.b, 0.34)
 		_pg6_p9a_flow.add_child(ln)
 
+	# P9a 奇点引力吸弯格框覆层（位于 P9a 之上、P9b 黑槽之下）
+	_pg6_p9a_warp = Node2D.new()
+	_pg6_p9a_warp.name = "Pg6P9aBentFrame"
+	_pg6_p9a_warp.visible = false
+	_page6.add_child(_pg6_p9a_warp)
+	for s_i in range(4):
+		var mk := Polygon2D.new()
+		mk.name = "P9aMask_%d" % s_i
+		mk.color = COLOR_INK
+		_pg6_p9a_warp.add_child(mk)
+		_pg6_p9a_warp_masks.append(mk)
+	_pg6_p9a_warp_glow = Line2D.new()
+	_pg6_p9a_warp_glow.name = "P9aBendGlow"
+	_pg6_p9a_warp_glow.width = 7.5
+	_pg6_p9a_warp_glow.default_color = Color(COLOR_ICE_BLUE.r, COLOR_ICE_BLUE.g, COLOR_ICE_BLUE.b, 0.45)
+	_pg6_p9a_warp_glow.closed = true
+	_pg6_p9a_warp.add_child(_pg6_p9a_warp_glow)
+	_pg6_p9a_warp_border = Line2D.new()
+	_pg6_p9a_warp_border.name = "P9aBendBorder"
+	_pg6_p9a_warp_border.width = 5.0
+	_pg6_p9a_warp_border.default_color = COLOR_PAPER
+	_pg6_p9a_warp_border.closed = true
+	_pg6_p9a_warp.add_child(_pg6_p9a_warp_border)
+
 	# P9b：右下压盖黑槽 (330, 316, 912×378) + 奇点收束吸框格 (340, 326, 892×358)
 	_pg6_p9b_gutter = ColorRect.new()
 	_pg6_p9b_gutter.name = "Pg6P9bGutter"
@@ -2293,10 +2558,34 @@ func _build_mid_page6() -> void:
 	_pg6_p9b_img = p9b.img
 	_pg6_p9b_frame.visible = false
 
-	# 奇点向心吸力流线（精准汇聚到 R10 指尖奇点 ~(702, 512)，末 0.15s 收净对齐 rift4_mid_end.webp）
+	# P9b 奇点引力吸弯格框覆层（四边真实向 SINGULARITY_CENTER (702,512) 凹弯收拢，末 0.15s 锁帧移交 P10）
+	_pg6_p9b_warp = Node2D.new()
+	_pg6_p9b_warp.name = "Pg6P9bBentFrame"
+	_pg6_p9b_warp.visible = false
+	_page6.add_child(_pg6_p9b_warp)
+	for s_i in range(4):
+		var mk := Polygon2D.new()
+		mk.name = "P9bMask_%d" % s_i
+		mk.color = COLOR_INK
+		_pg6_p9b_warp.add_child(mk)
+		_pg6_p9b_warp_masks.append(mk)
+	_pg6_p9b_warp_glow = Line2D.new()
+	_pg6_p9b_warp_glow.name = "P9bBendGlow"
+	_pg6_p9b_warp_glow.width = 8.5
+	_pg6_p9b_warp_glow.default_color = Color(COLOR_ICE_BLUE.r, COLOR_ICE_BLUE.g, COLOR_ICE_BLUE.b, 0.55)
+	_pg6_p9b_warp_glow.closed = true
+	_pg6_p9b_warp.add_child(_pg6_p9b_warp_glow)
+	_pg6_p9b_warp_border = Line2D.new()
+	_pg6_p9b_warp_border.name = "P9bBendBorder"
+	_pg6_p9b_warp_border.width = 5.0
+	_pg6_p9b_warp_border.default_color = COLOR_PAPER
+	_pg6_p9b_warp_border.closed = true
+	_pg6_p9b_warp.add_child(_pg6_p9b_warp_border)
+
+	# 奇点向心吸力流线（精准汇聚到 R10 指尖奇点 SINGULARITY_CENTER (702, 512)，末 0.15s 收净对齐 rift4_mid_end.webp）
 	_pg6_p9b_pull = Control.new()
 	_pg6_p9b_pull.name = "P9bSingularityPull"
-	_pg6_p9b_pull.position = Vector2(702.0, 512.0)
+	_pg6_p9b_pull.position = SINGULARITY_CENTER
 	_pg6_p9b_pull.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pg6_p9b_pull.visible = false
 	_page6.add_child(_pg6_p9b_pull)
@@ -2307,6 +2596,78 @@ func _build_mid_page6() -> void:
 		ln.width = 3.0 if k % 2 == 0 else 2.0
 		ln.default_color = COLOR_ICE_BLUE if k % 2 == 0 else COLOR_ABYSS_PURPLE
 		_pg6_p9b_pull.add_child(ln)
+
+
+## 按奇点引力实时拉弯第 6 页 P9a／P9b 白色漫画格框（四边真实向 SINGULARITY_CENTER 凹弯并遮罩原直边）
+func _sync_page6_bent_frames(bend_u: float, p9b_slide: Vector2) -> void:
+	var active := bend_u > 0.01
+	var p9a_sb := _pg6_p9a_frame.get_theme_stylebox("panel") as StyleBoxFlat
+	var p9b_sb := _pg6_p9b_frame.get_theme_stylebox("panel") as StyleBoxFlat
+	if p9a_sb != null:
+		p9a_sb.set_border_width_all(0 if active else 5)
+	if p9b_sb != null:
+		p9b_sb.set_border_width_all(0 if active else 5)
+	if _pg6_p9a_warp != null:
+		_pg6_p9a_warp.visible = active
+	if _pg6_p9b_warp != null:
+		_pg6_p9b_warp.visible = active
+	if not active:
+		return
+	var p9a_rect := Rect2(48.0, 40.0, 760.0, 348.0)
+	var p9b_rect := Rect2(Vector2(340.0, 326.0) + p9b_slide, Vector2(892.0, 358.0))
+	_update_bent_panel_overlay(p9a_rect, SINGULARITY_CENTER, bend_u, false, _pg6_p9a_warp_masks, _pg6_p9a_warp_glow, _pg6_p9a_warp_border)
+	_update_bent_panel_overlay(p9b_rect, SINGULARITY_CENTER + p9b_slide, bend_u, true, _pg6_p9b_warp_masks, _pg6_p9b_warp_glow, _pg6_p9b_warp_border)
+
+
+func _update_bent_panel_overlay(rect: Rect2, center: Vector2, bend_u: float, center_inside: bool, masks: Array[Polygon2D], glow: Line2D, border: Line2D) -> void:
+	var segs := 12
+	var pad := 6.0
+	var x0 := rect.position.x
+	var y0 := rect.position.y
+	var x1 := rect.end.x
+	var y1 := rect.end.y
+	var edge_defs := [
+		[Vector2(x0, y0), Vector2(x1, y0), Vector2(0.0, 1.0), Vector2(x0 - pad, y0 - pad), Vector2(x1 + pad, y0 - pad)],
+		[Vector2(x1, y0), Vector2(x1, y1), Vector2(-1.0, 0.0), Vector2(x1 + pad, y0 - pad), Vector2(x1 + pad, y1 + pad)],
+		[Vector2(x1, y1), Vector2(x0, y1), Vector2(0.0, -1.0), Vector2(x1 + pad, y1 + pad), Vector2(x0 - pad, y1 + pad)],
+		[Vector2(x0, y1), Vector2(x0, y0), Vector2(1.0, 0.0), Vector2(x0 - pad, y1 + pad), Vector2(x0 - pad, y0 - pad)],
+	]
+	var contour := PackedVector2Array()
+	for side_idx in range(4):
+		var ed: Array = edge_defs[side_idx]
+		var pa: Vector2 = ed[0]
+		var pb: Vector2 = ed[1]
+		var inward: Vector2 = ed[2]
+		var out_a: Vector2 = ed[3]
+		var out_b: Vector2 = ed[4]
+		var curve_pts := PackedVector2Array()
+		for k in range(segs + 1):
+			var u := float(k) / float(segs)
+			var p := pa.lerp(pb, u)
+			var to_c := center - p
+			var dist := maxf(to_c.length(), 1.0)
+			var bent := p
+			if center_inside:
+				var pull := clampf(5200.0 / dist, 8.0, 34.0) * bend_u
+				bent = p + (to_c / dist) * pull
+			else:
+				# 奇点位于 P9a 右下方：四边沿各自内法线按距奇点反比向内凹弯，绝不露出直边空隙
+				var align := maxf((to_c / dist).dot(inward), 0.18)
+				var pull := clampf(4200.0 / dist, 5.0, 24.0) * align * bend_u
+				bent = p + inward * pull
+			curve_pts.append(bent)
+			if k < segs:
+				contour.append(bent)
+		var mask_pts := PackedVector2Array([out_a, out_b])
+		for k in range(segs, -1, -1):
+			mask_pts.append(curve_pts[k])
+		if side_idx < masks.size():
+			masks[side_idx].polygon = mask_pts
+	if glow != null:
+		glow.points = contour
+		glow.default_color = Color(COLOR_ICE_BLUE.r, COLOR_ICE_BLUE.g, COLOR_ICE_BLUE.b, 0.55 * bend_u)
+	if border != null:
+		border.points = contour
 
 
 func _bind_p4_shard_textures(tex: Texture2D) -> void:
@@ -2363,25 +2724,28 @@ func _build_phase_p10() -> void:
 	_p10_wedge_mat.shader = _get_invert_shader()
 	_p10_wedge_mat.set_shader_parameter("invert_amount", 0.0)
 
-	# 按顺时针将 1280×720 边界切分为 8 块不规则径向扇区（含边界角点保证无漏缝覆盖全屏）
+	# 按顺时针将 1280×720 边界切分为 8 块不规则径向扇区（以 SINGULARITY_CENTER (702,512) 为奇点，零跳位无缝覆盖全屏）
 	var c := P10_SINGULARITY
 	var rim_pts: Array[Vector2] = [
 		Vector2(0.0, 0.0),
-		Vector2(660.0, 0.0),
+		Vector2(702.0, 0.0),
 		Vector2(1280.0, 0.0),
-		Vector2(1280.0, 340.0),
+		Vector2(1280.0, 480.0),
 		Vector2(1280.0, 720.0),
-		Vector2(610.0, 720.0),
+		Vector2(702.0, 720.0),
 		Vector2(0.0, 720.0),
-		Vector2(0.0, 380.0),
+		Vector2(0.0, 480.0),
 	]
 	var spoke_mids: Array[Vector2] = []
 	for i in P10_SHARD_WEDGE_COUNT:
 		var a := rim_pts[i]
 		var dir := (a - c).normalized()
 		var perp := Vector2(-dir.y, dir.x)
-		var jag := 18.0 if i % 2 == 0 else -16.0
-		spoke_mids.append(c.lerp(a, 0.50) + perp * jag)
+		var jag := 14.0 if i % 2 == 0 else -14.0
+		var mid := c.lerp(a, 0.50) + perp * jag
+		mid.x = clampf(mid.x, 4.0, STAGE_SIZE.x - 4.0)
+		mid.y = clampf(mid.y, 4.0, STAGE_SIZE.y - 4.0)
+		spoke_mids.append(mid)
 	for i in P10_SHARD_WEDGE_COUNT:
 		var a := rim_pts[i]
 		var b := rim_pts[(i + 1) % P10_SHARD_WEDGE_COUNT]
@@ -2923,19 +3287,23 @@ static func _shard_color_ramp() -> Gradient:
 	return g
 
 
-## 反色冲击帧轻量着色器（兼容 gl_compatibility）
+## 反色冲击帧轻量着色器（兼容 gl_compatibility；bw_mode=1.0 时走纯黑白灰度反色，避免紫瞳泛绿补色）
 static func _get_invert_shader() -> Shader:
 	if _invert_shader == null:
 		_invert_shader = Shader.new()
 		_invert_shader.code = """shader_type canvas_item;
 uniform float invert_amount : hint_range(0.0, 1.0) = 0.0;
+uniform float bw_mode : hint_range(0.0, 1.0) = 0.0;
 varying vec4 v_mod;
 void vertex() {
 	v_mod = COLOR;
 }
 void fragment() {
 	vec4 c = texture(TEXTURE, UV);
-	vec3 inv = vec3(1.0) - c.rgb;
+	float lum = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+	vec3 inv_rgb = vec3(1.0) - c.rgb;
+	vec3 inv_bw = vec3(1.0 - lum);
+	vec3 inv = mix(inv_rgb, inv_bw, bw_mode);
 	COLOR = vec4(mix(c.rgb, inv, invert_amount) * v_mod.rgb, c.a * v_mod.a);
 }
 """
@@ -3037,7 +3405,7 @@ static func _get_mid_end_fallback_tex() -> Texture2D:
 	img.fill_rect(Rect2i(14, 12, 186, 83), COLOR_ABYSS_DARK)
 	img.fill_rect(Rect2i(85, 81, 223, 90), COLOR_PAPER)
 	img.fill_rect(Rect2i(87, 83, 219, 86), Color(0.08, 0.08, 0.12, 1.0))
-	var c := Vector2(160.0, 90.0)
+	var c := Vector2(SINGULARITY_CENTER.x / STAGE_SIZE.x * float(w), SINGULARITY_CENTER.y / STAGE_SIZE.y * float(h))
 	for y in range(60, 120):
 		for x in range(130, 190):
 			var d := Vector2(x, y).distance_to(c)

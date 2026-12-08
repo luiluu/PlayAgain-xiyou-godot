@@ -25,9 +25,9 @@
 
 ## 交接板
 
-- 下一步：卡 4 交由小o 换家核查；合并后由卡 5 完成 `content/rift4/` 19 份 WebP 裁切压缩、32.5s OGG 混音，以及在 `rift.gd`／`mv_script.gd`／`map_scene.gd` 接通 `CodexRift4.play()`／`replayMissed()`／`transformLobby()` 与 T743 `begin_stage4_hold()`／`stage4_transform_prepare()`。
-- 待交叉核查：请小o（甲档换家核）重点复核 `rift4_anim.gd` 的 `lobby_transform_prepare` 三路径防漏闸与幂等性、P4 限定裂隙窗 `(160,250,960×220)` 与幕冠 11 眼坐标映射、P7 `1.10×` 上限、P10 8 块径向无缝吞页与 116≤120 粒子预算、D325 26px 显式断行与 32.5s 时间轴、`XTianqi.active` 隔离及 19 项资源守卫。
-- 用户试玩说明：本卡为卡 4 播放器骨架（尚未入仓 `content/rift4/` 正式素材，实机仍安全回退像素过场）；使用私密仓 18 张定稿原图临时缩图夹具渲染的 10 张关键帧截图已存至私密仓 `/Users/kyo/Documents/xiyou-design-docs/重制设定/美术定妆图/四阶漫画/卡4_播放器/` 供目检。
+- 下一步：卡 4 R1 返修已完成（逐条闭环小o `T746_核查报告.md` P2×2＋P3×4），交由小o 复核；合并后由卡 5 完成 `content/rift4/` 19 份 WebP 裁切压缩（含 P9b 末帧 `rift4_mid_end.webp` 1:1 正式合成验收）、32.5s OGG 混音，以及在 `rift.gd`／`mv_script.gd`／`map_scene.gd` 接通 `CodexRift4.play()`／`replayMissed()`／`transformLobby()` 与 T743 `begin_stage4_hold()`／`stage4_transform_prepare()`（并做三阶大厅起跑→漫画结束＋补播→T743 九秒变身端到端联测）。
+- 待交叉核查：请小o（甲档换家复核）重点复核 R1 闭环的 6 项改动：① P2-1 P5 幕冠 `P5_MUGUAN_STAGE_RECT (614,26,400×400)`、独立镰臂举起（`+4°→-26°`）与裂颅左下→右上扑近逐拍遮挡（入场 11/11 眼可见→末拍 4/11 眼＋镰尖）；② P2-2 `SINGULARITY_CENTER == P10_SINGULARITY == (702,512)` 零跳位衔接与 P9a/P9b 格框真实向心凹弯（末 0.15s 锁帧移交 P10）；③ P3-1 P7 `P7_FLASH_SEC = 2.0/60.0` 60 Hz 首 2 帧纯黑白反色闪（`bw_mode=1.0`）；④ P3-2 `_load_optional_audio_safe()` 缺失／坏 `.import` 缓存／坏裸 OGG 静音零报错；⑤ P3-3 截图夹具三阶大厅留底；⑥ P3-4 缺件断言隔离与真实文件一致性。
+- 用户试玩说明：本卡为卡 4 播放器骨架（尚未入仓 `content/rift4/` 正式素材，实机仍安全回退像素过场）；首轮 10 张与 R1 重出 12 张关键帧截图已存至私密仓 `/Users/kyo/Documents/xiyou-design-docs/重制设定/美术定妆图/四阶漫画/卡4_播放器/` 及 `R1/` 供目检。
 - 需要用户决定：无（D325 文字、断行与 32.5s 时长均已拍板）。
 
 ## 验证
@@ -62,6 +62,30 @@
 | `XRift.RIFT4_LINES["devour"]`（通过 `XRift.rift4_line` 读取） | 6 处（`git grep -nE '[^[:alnum:]_]RIFT4_LINES\b\|[^[:alnum:]_]rift4_line[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/*.gd' '03_再刷重制_Godot/01_Godot工程/**/*.gd'`） | 调用方 6 处逐处结论：`rift.gd:535` 定义本身签名与返回格式不变；`rift.gd:573/575/577` 像素过场事件体直接受益于 D325 删去「那只」的单复数兼容定稿；`rift4_anim.gd:478` 与 `xiyou_rift4_anim_player.gd:176` 均为本卡新增，按 D325 新句验收；`xiyou_rimuru_rework` 全量 908/908 通过零影响。 |
 | `XRift4Anim.ENABLED`（本卡新增回退开关） | 本卡新增，卡 5 接线后登记优化表；本卡单测已覆盖设为 `false` 的回退支。 | `ENABLED = false` 时 `available()` 恒返回 `false`，安全回退像素过场。 |
 
+## R1 返修（闭环小o `T746_核查报告.md` P2×2、P3×4）
+
+| 编号 | 改动要点 | 验证结果 |
+| --- | --- | --- |
+| **P2-1** | `rift4_anim.gd` 调整 P5 幕冠基准框至 `Rect2(614, 26, 400, 400)`（峰值采样仍 `0.547× < 1.00×`、裁进 `P5InnerClip`），右上集中线退远柔化；将幕冠拆为 `P5MuGuanBody`＋右肩支点 `P5MuGuanScythePivot`/`P5MuGuanScytheArm`（零新资源），P5 全程镰臂独立举起 `+4°→-26°`；裂颅 `R2a` 改为左下→右上扑近（`offset (-150,130)→(-58,28)`，`0.86×→1.14×`）逐拍遮挡幕冠。 | 窗口实机逐眼开关像素探针（`xiyou_rift4_anim_fx`）：P5 入场 `7.35s` 幕冠 11/11 眼与镰臂清晰可读（断言 `>= 8` 过），`8.60s`/`9.18s` 裂颅破框渐遮至余 4～5 眼＋举起的镰尖在裂颅右上缘外闪（`p5.progressive_occlusion_by_lielu`、`p5.scythe_arm_raised` 全过；见 `R1/04a_p5_entry_muguan_clear.png`、`R1/04_p5_breakout_muguan_bg.png`）。 |
+| **P2-2** | 统一 `SINGULARITY_CENTER := Vector2(702.0, 512.0)` 与 `P10_SINGULARITY := SINGULARITY_CENTER`（P9b 指尖流线、P10 8 块锯齿残页、坍缩环与 96 粒碎屑全部同点 `0.00 px` 零跳位衔接）；新增第 6 页 P9a／P9b 奇点吸弯格框覆层（`Pg6P9aBentFrame`／`Pg6P9bBentFrame`，四边真实向 `(702,512)` 凹弯并遮罩原直边，末 `0.15s` 锁帧移交 P10）。正式 `rift4_mid_end.webp` 1:1 合成仍归卡 5 验收。 | `xiyou_rift4_anim_fx` 实测 `p9b_singularity.distance_to(p10_singularity) < 0.01`，且 `19.45s` P9b 上边中点实弯下凹 `>= 16 px`（`p9b_to_p10.same_singularity_and_bent_frame` 过）；两遍窗口实测直接以 `19.45s` 实绘弯框合成帧作 `rift4_mid_end.webp` 交接 P10 吞页，目检同点连续无跳位（见 `R1/07_p9b_singularity_prepare.png`、`R1/07b_p9b_settle_bent_frame.png`、`R1/08_p10_radial_devour.png`）。 |
+| **P3-1** | `rift4_anim.gd` 新增 `P7_FLASH_SEC := 2.0 / 60.0`（60 Hz 精确首 2 帧），`_get_invert_shader()` 新增 `bw_mode` uniform，P7 材质启用 `bw_mode = 1.0` 走纯黑白灰度反色（`1.0 - lum`），紫瞳不再泛绿补色。 | `xiyou_rift4_anim_fx` 按 60 Hz 从 `10.1001s` 连续采样 6 帧，实测 `[1, 1, 0, 0, 0, 0]` 精确 2 帧；窗口实机测闪帧区平均饱和度 `avg_sat < 0.03`（`p7.exact_2frame_flash_and_blank_sfx`、`p7.gpu_flash_is_pure_bw` 全过）。 |
+| **P3-2** | `rift4_anim.gd` 将 `_load_audio()` 改为 `_load_optional_audio_safe()`：先纯 GDScript 解析 `.import`/`.remap` 并核验二进制 `RSRC`/`RSCC` 头尾、版本、`AudioStream` 类型与 `packet_sequence` 字节序列，无映射时校验裸 OGG `OggS` 页链与 `\x01vorbis` 识别头；任一损坏直接静音返 `null`，绝不调 `ResourceLoader.load` 刷错。 | `xiyou_rift4_anim_player` 覆盖缺失、坏裸 OGG、坏 `.import` 缓存、截断 `RSRC` 与正常 `rift3_comic_sfx.ogg` 全部通过；独立临时工程映射 `res://content/rift4/rift4_comic_sfx.ogg` 至损坏 `.oggvorbisstr` 实测 `ResourceLoader.exists() == true`、`_load_optional_audio_safe() == null`、Godot 错误数 **`0`**。 |
+| **P3-3** | `tests/xiyou_rift4_anim_fx.gd` `_open_map004()` 改为仅记 `rift1/rift2/rift3`（不记 `rift4`，建图期暂关 `XRift.STAGE4` 避开 EV208 自动抢镜后立刻恢复），并断言 `XRift.stage() == 3`、`not XLobbyCorruption.stage4_active()`、`map.lobby_fx.stage3_on()`，确保 P1、P10、P11 实机底图均为真实三阶大厅。**留给卡 5**：端到端三阶大厅起跑→漫画结束与补播→T743 九秒变身联测待卡 5 接线后补齐。 | `xiyou_rift4_anim_fx` `lobby.stage3_backdrop` 通过，R1 截图 `01`、`08`、`09`、`10` 底图均实证为三阶「蚀骨」大厅。 |
+| **P3-4** | `tests/xiyou_rift4_anim_player.gd` 将缺全件断言改为 `_asset_exists_override` 隔离夹具（`avail.missing_all_assets_false`、`avail.play_null_without_assets`），另加真实文件一致性校验 `avail.matches_real_assets`（卡 5 加齐 19 图前后均成立）。 | `xiyou_rift4_anim_player` 无头 **109/109** 全过。 |
+
+### R1 复跑实测与关键帧
+
+- **本地专项实测**（Godot 4.7.2，启动前均 `pgrep -x Godot <= 3`，`--audio-driver Dummy`、独立临时 `HOME`、测试模式关）：
+  - `xiyou_rift4_anim_player` 无头：**109/109**（0 报错）
+  - `xiyou_rift4_anim_fx` 无头：**40/40**；带窗口合成夹具：**45/45**；带窗口定妆实图夹具（含 `19.45s` 弯框尾帧交接两遍）：**57/57**
+  - `xiyou_rift3_anim_player` 无头：**83/83**；`xiyou_rift3_anim_fx` 无头：**37/37**；`xiyou_rift3_anim` 无头：**70/70**
+  - `xiyou_rimuru_rework` 无头完整 benchmark：**908/908**；`xiyou_input_handled` 无头：**10/10**
+  - 独立临时工程损坏 OGG 缓存探针：`ResourceLoader.exists() == true`、`_load_optional_audio_safe() == null`、`ERROR_COUNT == 0`
+  - `发行空壳.py check`：102 脚本、1087 函数全过；`语法检查.py`：1372 文件 0 问题；`工具回归.py`：24/24 全过
+- **R1 关键帧目录**：`/Users/kyo/Documents/xiyou-design-docs/重制设定/美术定妆图/四阶漫画/卡4_播放器/R1/`（共 12 张，含必交 P4 `03_p4_abyss_muguan_eyes.png`、P5 入场 `04a_p5_entry_muguan_clear.png` 与扑框 `04_p5_breakout_muguan_bg.png`、P9b `07_p9b_singularity_prepare.png` 与末帧弯框 `07b_p9b_settle_bent_frame.png`、P10 `08_p10_radial_devour.png` 及全片其余关键帧，均已目检通过）。
+
 ## 本分支提交
 
 - `4fd33e388` T746 四阶利姆露现身漫画卡4：独立 XRift4Anim 播放器、实时特效与专项测试
+- `f1bb8fcdf` T746 交付单：逐条实测、云端选测与 10 张关键帧截图登记
+- 本次 R1 返修提交（见 `git log`）
