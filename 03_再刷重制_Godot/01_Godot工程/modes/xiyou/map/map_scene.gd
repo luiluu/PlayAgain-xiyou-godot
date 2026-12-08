@@ -49,7 +49,15 @@ var hang_overlay: XHangUpOverlay
 var difficulty_notice: XDifficultyNoticeCanvas
 ## O-015：事件、对话、战斗之外才挂机走动与自动存档（原版事件进行中角色也会继续随机走动，存档可能存进半段剧情）。
 const SAFE_HANG_UP := true
-var busy := false
+var _map_busy := false
+## 战斗从开场演出到收尾独占地图，事件自己的 busy 仍由事件负责。
+var _battle_active := false
+var _in_battle := false  # 战斗画面已接管地图。
+var busy: bool:
+	get:
+		return _map_busy or _battle_active
+	set(value):
+		_map_busy = value
 var encounter_count := 0.0
 var skipped_log: Array = []
 var toasts: Array = []              # 出现过的提示文字（测试核对用）
@@ -693,9 +701,7 @@ func _process(delta: float) -> void:
 				XToast.show_text(str(t))
 	if player:
 		var hanging := XHangUp.is_active(XState.current)
-		player.input_enabled = not busy and not _menu_open and not hanging and vehicle_can_move()
-		if not player.input_enabled and MVPlayer.MV_CLEAR_DEST:
-			player.clear_destination()  # Scene_Map.updateDestination：不能动时清目的地（MVPlayer.MV_CLEAR_DEST）
+		_sync_player_input()
 		player.auto_step = _hang_up_step if hanging else Callable()
 		hang_overlay.visible = not _menu_open and transfer_page == null
 		hang_overlay.refresh()
@@ -829,6 +835,8 @@ static func on_player_walk(s: XState) -> void:
 			a.runtime_result = XResourceContext.empty_result()
 
 func _on_player_step() -> void:
+	if busy or _menu_open or _in_battle:
+		return
 	# Game_Player.increaseSteps：乘载具时不计队伍步数（isNormal）
 	if not in_vehicle():
 		XState.current.steps += 1
@@ -955,6 +963,7 @@ func _physics_process(_delta: float) -> void:
 		XState.current.screen.update()
 		if not _in_battle:
 			_update_vehicle()
+	_sync_player_input()  # 父节点先于 MVPlayer 更新，掉帧时同一渲染帧也可能走多个物理步。
 	_sync_followers_look()
 	# installTestGateRuntime 每帧兜底：测试模式开关切了就刷新事件（重制每 30 帧查一次，读解锁文件不每帧做）
 	if Engine.get_physics_frames() % 30 == 0 and XLobbyDebugNpc.sync(XState.current):
@@ -1174,7 +1183,29 @@ func _set_busy(b: bool) -> void:
 	if not b and _game_over_locked:
 		return   # 游戏结束画面期间到回标题为止一直 busy（事件收尾的 _set_busy(false) 也解不开）
 	busy = b
-	busy_changed.emit(b)
+	# 同帧跑完的公共事件（如战后清理）立即锁输入，但只有跨到地图更新时才清点地目标。
+	_sync_player_input(false)
+	busy_changed.emit(busy)
+
+
+func _sync_player_input(clear_blocked_destination := true) -> void:
+	if not is_instance_valid(player):
+		return
+	player.input_enabled = not busy and not _menu_open and not _in_battle and not XHangUp.is_active(XState.current) and vehicle_can_move()
+	if clear_blocked_destination and not player.input_enabled and MVPlayer.MV_CLEAR_DEST:
+		player.clear_destination()  # Scene_Map.updateDestination：不能动时立即清目的地。
+
+
+func _set_battle_active(active: bool) -> void:
+	var was_busy := busy
+	_battle_active = active
+	_sync_player_input()
+	if busy != was_busy:
+		busy_changed.emit(busy)
+
+
+func _release_touch_controls() -> bool:
+	return is_instance_valid(XTouchControls.instance) and XTouchControls.instance.release_all()
 
 
 # ---- 遇敌（MV Game_Player.makeEncounterCount / makeEncounterTroopId）----
@@ -1184,6 +1215,8 @@ func _make_encounter_count() -> void:
 	encounter_count = stream.next_int_inclusive(0, n - 1, "encounter_steps") + stream.next_int_inclusive(0, n - 1, "encounter_steps") + 1
 
 func _encounter() -> void:
+	if busy or _menu_open or _in_battle:
+		return
 	_make_encounter_count()
 	var region := lower.region(player.grid.x, player.grid.y)
 	var list: Array = map_data.encounterList.filter(func(en): return en.regionSet.is_empty() or en.regionSet.has(float(region)) or en.regionSet.has(region))
@@ -1197,9 +1230,7 @@ func _encounter() -> void:
 	if troop <= 0 or XConfig.flag("ydgb"):
 		return
 	XAutoSave.battle_checkpoint(self)  # 开战前检查点（O-221），要在置 busy 之前
-	_set_busy(true)
 	var result: int = await start_battle(troop, true, false, true)  # 随机遇敌：BattleManager.onEncounter 掷先制／偷袭
-	_set_busy(false)
 	# 随机遇敌不可败，全灭走 Scene_Gameover（O-244 补：原来不看返回值，人 0 血留在地图；挂机快速战斗同走这里）
 	if result == 2 and not last_battle_escaped:
 		await game_over()
@@ -2017,6 +2048,10 @@ var last_battle_troop := 0
 var last_battle_shot: Texture2D = null
 
 func start_battle(troop_id: int, can_escape: bool, can_lose: bool, random_encounter := false) -> int:
+	if _battle_active or _in_battle:
+		return -1  # 已有战斗占用地图，未开战。
+	_set_battle_active(true)  # 先锁住新步，让已开始的这一步滑完再停角色节点。
+	_release_touch_controls()
 	if not random_encounter:
 		await XTianqiLine.before_battle(self, XState.current, troop_id)  # 天启篇四线：10／20／30 层守层者变使徒，先放骑士的声音
 	# BattleManager.saveBgmAndBgs/playBattleBgm：地图音乐不能和战斗音乐叠播，返回保留播放位置。
@@ -2033,8 +2068,6 @@ func start_battle(troop_id: int, can_escape: bool, can_lose: bool, random_encoun
 	var hud_was := hud.visible
 	hud.visible = false
 	var shot := await _snapshot()
-	if MVPlayer.MV_CLEAR_DEST and player:
-		player.clear_destination()  # Scene_Map.stop 后 isActive 假，遇敌演出第一帧就清目的地
 	XPartySkills.battle_start(XState.current)  # BattleManager.startBattle 包装：装备学技能变了刷共享、成员变了刷羁绊
 	last_battle_troop = troop_id
 	last_battle_shot = null
@@ -2072,9 +2105,10 @@ func start_battle(troop_id: int, can_escape: bool, can_lose: bool, random_encoun
 	battle.stop_bgm()
 	take_battle_me(battle)
 	_replay_map_audio()
+	var out: XSceneFade = null
 	if transition:
 		# Scene_Battle.stop：淡出 24 帧（全灭去结束画面 48 帧）；回地图后 Scene_Map.start 的淡入第 2 帧就被 Codex_MapSceneRecovery 清掉，只暗一帧
-		var out := XSceneFade.new()
+		out = XSceneFade.new()
 		out.mouse_filter = Control.MOUSE_FILTER_STOP
 		ui.add_child(out)
 		out.start_out(XBattleTransition.SLOW_FADE_FRAMES if result == 2 and not last_battle_escaped and (not can_lose or last_battle_game_over) else XBattleTransition.FADE_FRAMES)
@@ -2083,17 +2117,19 @@ func start_battle(troop_id: int, can_escape: bool, can_lose: bool, random_encoun
 			XBattleTransition.note({"phase": "out", "fade": out.opacity})
 			await get_tree().physics_frame
 		_end_battle_bgm(battle)
-		battle.queue_free()
+	battle.queue_free()
+	if out != null:
 		out.start_in(XBattleTransition.FADE_FRAMES)
 		out.step()
 		XBattleTransition.note({"phase": "back", "fade": out.opacity})
 		await get_tree().physics_frame
 		out.queue_free()
+	# 等正常释放，避免入场协程还在运行时把节点移出树，也让连续事件战各自独占地图。
+	if is_instance_valid(battle) and battle.is_inside_tree():
+		await battle.tree_exited
 	if is_instance_valid(chars):
 		chars.process_mode = Node.PROCESS_MODE_INHERIT
 	_in_battle = false
-	if not transition:
-		battle.queue_free()
 	difficulty_notice.clock.paint()
 	# Scene_Battle.terminate → refrishHangUp：死亡停止；仍在挂机就自动吃药、按场数自动卖出
 	XHangUp.after_battle(XState.current)
@@ -2112,6 +2148,9 @@ func start_battle(troop_id: int, can_escape: bool, can_lose: bool, random_encoun
 	if not random_encounter:
 		await XTianqiRewards.after_map_battle(self, XState.current, troop_id, result)  # 天启篇奖励：使徒掉净印、31～33 层终焉 Boss 掉核
 		await XTianqiSect.after_map_battle(self, XState.current, troop_id, result)  # 天启篇教派连带内容包乙：20 层使徒打赢，小小鱼松第二重枷锁
+	if _release_touch_controls():
+		await get_tree().process_frame  # 合成的松键要等输入缓冲派发，同一渲染帧里仍可能有地图物理步。
+	_set_battle_active(false)
 	return result
 
 ## 遇敌演出要用的战斗 BGM（归地图；战斗拿去当自己的 bgm，打完由 _end_battle_bgm 收掉）
@@ -2208,9 +2247,8 @@ func _snapshot() -> Texture2D:
 	# 触屏虚拟按键（CanvasLayer 120，在根视口里）也不进截图：否则战斗背景（这张快照）里留着一份 A／B，
 	# 跟上面活的按键叠成两份（玩家反馈 v0.01.01）。原版 Mehmet_GhostButtons 的按键是场景子节点，同样会被截进去，按原版缺陷修掉。
 	var pad := XTouchControls.instance if SNAP_HIDE_TOUCH else null
-	var pad_was := pad.visible if pad != null else false
-	if pad != null:
-		pad.visible = false
+	if is_instance_valid(pad):
+		pad.hide_for_snapshot()
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
 	message.visible = was
@@ -2218,8 +2256,6 @@ func _snapshot() -> Texture2D:
 		plate.visible = plate_was
 	if diff_was and is_instance_valid(difficulty_notice):
 		difficulty_notice.visible = diff_was
-	if pad != null and is_instance_valid(pad):
-		pad.visible = pad_was
 	if img == null or img.is_empty():
 		return null
 	var ft := get_viewport().get_final_transform()
@@ -2731,6 +2767,7 @@ func open_menu(resume_items: Dictionary = {}) -> void:
 		return
 	XAutoSave.checkpoint(self, "menu")  # 进主菜单的安全检查点（O-221·自动存档检查点）
 	_menu_open = true
+	_sync_player_input()
 	_update_wide()  # 新界面 4A：菜单（及其旧子页）按 1280 排，地图先收回铺满（主菜单自己再按需铺满）
 	var owner := XState.current
 	XSound.system(1)  # Scene_Map.callMenu：SoundManager.playOk
@@ -2747,7 +2784,10 @@ func open_menu(resume_items: Dictionary = {}) -> void:
 	await menu.closed
 	var zhenqi := menu.zhenqi_requested
 	menu.queue_free()
+	if _release_touch_controls():
+		await get_tree().process_frame
 	_menu_open = false
+	_sync_player_input()
 	_update_wide.call_deferred()
 	_menu_closed_frame = Engine.get_process_frames()  # 同一次 Esc 关菜单后本帧不再开（XKeyMap.menu_call_blocked）
 	XItemMarks.deploy_start(XState.current)  # 回地图＝Scene_Map.start
@@ -2788,9 +2828,6 @@ func backup_game() -> void:
 
 
 # ---- 挂机（XdRs_HangUp，数据与规则见 XHangUp）----
-var _in_battle := false
-
-
 ## G 键与快捷界面按钮（XdRsData.hangUp.set）；菜单与传送页不是挂机场景，不响应
 func toggle_hang_up() -> void:
 	var s := XState.current
