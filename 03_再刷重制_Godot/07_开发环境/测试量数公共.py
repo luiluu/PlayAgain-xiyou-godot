@@ -697,6 +697,471 @@ exit 0
         self.assertEqual(p2.returncode, 0, p2.stdout + p2.stderr)
         self.assertGreaterEqual(elapsed, 0.7, f'孤儿子进程尚未退出时不应提前放行（仅等了 {elapsed:.2f}s）')
 
+    def test_directory_output_target_rejected_and_blocks_all_done(self):
+        # P1-1 回归：输出目标是目录（预先存在、运行期间变成目录、指向目录的符号链接、尾部斜杠、或暂存被写成目录）
+        # 一律非零退出（4），绝不把文件放进目录内，且在 T692 run.sh 下停派后续任务、不打 ALL_DONE。
+        proj = self.tmp / 'proj'
+        proj.mkdir()
+        (proj / 'project.godot').write_text('')
+        fakebin = self.tmp / 'bin_zero_dir'
+        fakebin.mkdir()
+        make_exec(fakebin / 'pgrep', '#!/bin/sh\nexit 1\n')
+        env = self._base_env({'PATH': f'{fakebin}:{os.environ["PATH"]}'})
+
+        fg_ok = make_exec(
+            self.tmp / 'godot_ok_dir',
+            '#!/bin/sh\nfor a in "$@"; do case "$a" in --out=*) echo \'{"ok": true}\' > "${a#--out=}";; esac; done\nexit 0\n',
+        )
+
+        # 1A) 目标路径预先已是目录（Bash 与 Zsh 双覆盖）
+        pre_dir = self.tmp / 'target_is_dir.json'
+        pre_dir.mkdir()
+        p1 = subprocess.run(
+            ['/bin/bash', str(LIB), 'run',
+             '--godot', str(fg_ok), '--proj', str(proj), '--name', 'pre_dir',
+             '--scene', 'res://tests/fake.tscn', '--log', str(self.tmp / 'pre_dir.log'), '--out', str(pre_dir)],
+            capture_output=True, text=True, env=env, timeout=15,
+        )
+        self.assertEqual(p1.returncode, 4, p1.stdout + p1.stderr)
+        self.assertTrue(pre_dir.is_dir())
+        self.assertEqual(list(pre_dir.iterdir()), [], '不得把输出文件放进目标目录内部')
+
+        if Path('/bin/zsh').exists():
+            pz = subprocess.run(
+                ['/bin/zsh', '-c',
+                 f'set -euo pipefail; source "{LIB}"; bench_run_godot --godot "{fg_ok}" --proj "{proj}" '
+                 f'--name pre_dir_zsh --scene res://tests/fake.tscn --log "{self.tmp / "pre_dir_zsh.log"}" --out "{pre_dir}"'],
+                capture_output=True, text=True, env=env, timeout=15,
+            )
+            self.assertEqual(pz.returncode, 4, pz.stdout + pz.stderr)
+            self.assertEqual(list(pre_dir.iterdir()), [])
+
+        # 1B) 指向目录的符号链接 & 带尾部斜杠路径
+        real_dir = self.tmp / 'real_target_dir'
+        real_dir.mkdir()
+        sym_dir = self.tmp / 'sym_target_dir.json'
+        sym_dir.symlink_to(real_dir)
+        p_sym = subprocess.run(
+            ['/bin/bash', str(LIB), 'run',
+             '--godot', str(fg_ok), '--proj', str(proj), '--name', 'sym_dir',
+             '--scene', 'res://tests/fake.tscn', '--log', str(self.tmp / 'sym_dir.log'), '--out', str(sym_dir)],
+            capture_output=True, text=True, env=env, timeout=15,
+        )
+        self.assertEqual(p_sym.returncode, 4, p_sym.stdout + p_sym.stderr)
+        self.assertEqual(list(real_dir.iterdir()), [])
+
+        p_slash = subprocess.run(
+            ['/bin/bash', str(LIB), 'run',
+             '--godot', str(fg_ok), '--proj', str(proj), '--name', 'slash_dir',
+             '--scene', 'res://tests/fake.tscn', '--log', str(self.tmp / 'slash_dir.log'), '--out', f'{self.tmp / "nonexist_dir"}/'],
+            capture_output=True, text=True, env=env, timeout=15,
+        )
+        self.assertEqual(p_slash.returncode, 4, p_slash.stdout + p_slash.stderr)
+
+        # 1C) 运行期间目标才被建成目录：发布阶段必须由 os.replace 精确拦截并退 4
+        race_dir = self.tmp / 'race_becomes_dir.json'
+        fg_race = make_exec(
+            self.tmp / 'godot_race_dir',
+            f'#!/bin/sh\nmkdir -p "{race_dir}"\nfor a in "$@"; do case "$a" in --out=*) echo \'{{"ok": true}}\' > "${{a#--out=}}";; esac; done\nexit 0\n',
+        )
+        p_race = subprocess.run(
+            ['/bin/bash', str(LIB), 'run',
+             '--godot', str(fg_race), '--proj', str(proj), '--name', 'race_dir',
+             '--scene', 'res://tests/fake.tscn', '--log', str(self.tmp / 'race_dir.log'), '--out', str(race_dir)],
+            capture_output=True, text=True, env=env, timeout=15,
+        )
+        self.assertEqual(p_race.returncode, 4, p_race.stdout + p_race.stderr)
+        self.assertTrue(race_dir.is_dir())
+        self.assertEqual(list(race_dir.iterdir()), [], '运行中目标变为目录时，os.replace 必须拒绝且目录保持为空')
+        self.assertEqual(list(self.tmp.glob('.bench_stage_*')), [])
+
+        # 1D) 替身把 --out 暂存路径建为目录而非普通文件：必须退 4
+        stage_dir_out = self.tmp / 'stage_made_dir.json'
+        fg_stage_dir = make_exec(
+            self.tmp / 'godot_stage_dir',
+            '#!/bin/sh\nfor a in "$@"; do case "$a" in --out=*) mkdir -p "${a#--out=}";; esac; done\nexit 0\n',
+        )
+        p_sd = subprocess.run(
+            ['/bin/bash', str(LIB), 'run',
+             '--godot', str(fg_stage_dir), '--proj', str(proj), '--name', 'stage_dir',
+             '--scene', 'res://tests/fake.tscn', '--log', str(self.tmp / 'stage_dir.log'), '--out', str(stage_dir_out)],
+            capture_output=True, text=True, env=env, timeout=15,
+        )
+        self.assertEqual(p_sd.returncode, 4, p_sd.stdout + p_sd.stderr)
+        self.assertFalse(stage_dir_out.exists())
+
+        # 1E) T692 run.sh 端到端：首场目标 C_31.json 为目录时必须非零退出、停派 C_32、无 ALL_DONE、目录内无文件
+        t692_run = ROOT / '00_项目管理/归档/交付截图/luiluu_t692/量数/run.sh'
+        out_t692 = self.tmp / 't692_dir_target'
+        out_t692.mkdir()
+        c31_dir = out_t692 / 'C_31.json'
+        c31_dir.mkdir()
+        calls = self.tmp / 't692_dir_calls.txt'
+        fg_t692 = make_exec(
+            self.tmp / 't692_fg_dir',
+            f'#!/bin/sh\necho "$*" >> "{calls}"\nfor a in "$@"; do case "$a" in --out=*) echo \'{{"ok": true}}\' > "${{a#--out=}}";; esac; done\nexit 0\n',
+        )
+        env_t692 = self._base_env({
+            'PATH': f'{fakebin}:{os.environ["PATH"]}',
+            'BENCH_GODOT': str(fg_t692),
+            'T692_OUT': str(out_t692),
+            'TPLS': 'C',
+            'FLOORS': '31 32',
+            'P': '1',
+        })
+        pt = subprocess.run(['/bin/bash', str(t692_run), 'test_dir'], capture_output=True, text=True, env=env_t692, timeout=20)
+        self.assertEqual(pt.returncode, 4, pt.stdout + pt.stderr)
+        self.assertNotIn('ALL_DONE', pt.stdout)
+        self.assertTrue(c31_dir.is_dir())
+        self.assertEqual(list(c31_dir.iterdir()), [], 'C_31.json 目录内不得写入 C_31.json/C_31.json')
+        self.assertFalse((out_t692 / 'C_32.json').exists(), '首场目标为目录失败后不得派发 C_32')
+        ran_lines = calls.read_text(encoding='utf-8').splitlines() if calls.exists() else []
+        self.assertFalse(any('--floors=32' in ln for ln in ran_lines), f'不应派发 C_32：{ran_lines}')
+
+    def test_unreadable_slotdir_blocks_spawn_as_full(self):
+        # P1-2a 回归：预留目录不可枚举/不可读（如 chmod 0300 / 0400 / 0000）时按满/未知处理拒绝启动（退 9），
+        # 绝不吞错放行第 5 个 Godot；权限恢复后瞬时重试可正常恢复。
+        proj = self.tmp / 'proj'
+        proj.mkdir()
+        (proj / 'project.godot').write_text('')
+
+        fakebin = self.tmp / 'bin_slotperm'
+        fakebin.mkdir()
+        make_exec(fakebin / 'pgrep', '#!/bin/sh\nif [ "$1" != "-x" ] || [ "$2" != "Godot" ]; then exit 99; fi\nprintf "101\\n102\\n103\\n"\nexit 0\n')
+
+        live_dir = self.tmp / 'slotperm_live'
+        live_dir.mkdir()
+        peak_log = self.tmp / 'slotperm_peaks.txt'
+        p2_ran = self.tmp / 'slotperm_p2_ran.txt'
+
+        fg1 = make_exec(self.tmp / 'godot_slotperm_1', f'''#!/bin/sh
+me="$$"
+touch "{live_dir}/$me"
+live_n=$(ls -1 "{live_dir}" | wc -l | tr -d ' ')
+echo "LIVE=$((3 + live_n))" >> "{peak_log}"
+sleep 1.2
+rm -f "{live_dir}/$me"
+for a in "$@"; do case "$a" in --out=*) echo '{{"ok":1}}' > "${{a#--out=}}";; esac; done
+exit 0
+''')
+        fg2 = make_exec(self.tmp / 'godot_slotperm_2', f'''#!/bin/sh
+echo RAN > "{p2_ran}"
+me="$$"
+touch "{live_dir}/$me"
+live_n=$(ls -1 "{live_dir}" | wc -l | tr -d ' ')
+echo "LIVE=$((3 + live_n))" >> "{peak_log}"
+rm -f "{live_dir}/$me"
+for a in "$@"; do case "$a" in --out=*) echo '{{"ok":2}}' > "${{a#--out=}}";; esac; done
+exit 0
+''')
+
+        lockdir = self.tmp / 'slotperm.lock'
+        slotdir = Path(f'{lockdir}.slots')
+        env = self._base_env({
+            'PATH': f'{fakebin}:{os.environ["PATH"]}',
+            'BENCH_LOCKDIR': str(lockdir),
+            'BENCH_POLL_SEC': '0.05',
+            'BENCH_PGREP_MAX_RETRIES': '2',
+            'BENCH_PGREP_RETRY_SEC': '0.05',
+            'BENCH_MAX_GODOT': '4',
+        })
+
+        p1 = subprocess.Popen(
+            ['/bin/bash', str(LIB), 'run',
+             '--godot', str(fg1), '--proj', str(proj), '--name', 'sp1',
+             '--scene', 'res://tests/fake.tscn', '--log', str(self.tmp / 'sp1.log'), '--out', str(self.tmp / 'sp1.json')],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env,
+        )
+        try:
+            # 等待第一场已创建槽并释放启动锁（仍在运行且不可见于 pgrep）
+            deadline = time.monotonic() + 5.0
+            while (not slotdir.is_dir() or not list(slotdir.glob('slot_*')) or lockdir.exists()) and time.monotonic() < deadline:
+                time.sleep(0.03)
+            self.assertTrue(slotdir.is_dir() and list(slotdir.glob('slot_*')), '第一场应已写入预留槽')
+
+            # 把预留目录权限改为 0300（不可读/不可枚举，但仍可写和按路径访问）
+            os.chmod(slotdir, 0o300)
+
+            # 直接调 effective-count：必须返回非零（10）且 stdout 为空
+            pe = subprocess.run(
+                ['/bin/bash', str(LIB), 'effective-count', str(lockdir)],
+                capture_output=True, text=True, env=env, timeout=10,
+            )
+            self.assertEqual(pe.returncode, 10, pe.stdout + pe.stderr)
+            self.assertEqual(pe.stdout.strip(), '', '预留目录不可枚举时不得输出计数')
+
+            # 发起第二场：必须按未知/满拒启退出 9，不得启动第 5 个
+            p2 = subprocess.run(
+                ['/bin/bash', str(LIB), 'run',
+                 '--godot', str(fg2), '--proj', str(proj), '--name', 'sp2',
+                 '--scene', 'res://tests/fake.tscn', '--log', str(self.tmp / 'sp2.log'), '--out', str(self.tmp / 'sp2.json')],
+                capture_output=True, text=True, env=env, timeout=15,
+            )
+            self.assertEqual(p2.returncode, 9, p2.stdout + p2.stderr)
+            self.assertFalse(p2_ran.exists(), '预留目录不可枚举时绝不能放行启动第二场')
+        finally:
+            if slotdir.exists():
+                os.chmod(slotdir, 0o755)
+            out1, err1 = p1.communicate(timeout=15)
+        self.assertEqual(p1.returncode, 0, out1 + err1)
+        peaks = [int(ln.split('=')[1]) for ln in peak_log.read_text().splitlines() if ln.startswith('LIVE=')]
+        self.assertTrue(peaks)
+        self.assertLessEqual(max(peaks), 4, f'预留目录无权限时并发超过 4：{peaks}')
+
+        # 另测空预留目录 0400（无执行位）和 0000 同样拒启退 9
+        for mode in (0o400, 0o000):
+            lock_m = self.tmp / f'slotperm_{mode:o}.lock'
+            slot_m = Path(f'{lock_m}.slots')
+            slot_m.mkdir()
+            os.chmod(slot_m, mode)
+            env_m = dict(env)
+            env_m['BENCH_LOCKDIR'] = str(lock_m)
+            try:
+                pm = subprocess.run(
+                    ['/bin/bash', str(LIB), 'run',
+                     '--godot', str(fg2), '--proj', str(proj), '--name', f'sp_{mode:o}',
+                     '--scene', 'res://tests/fake.tscn', '--log', str(self.tmp / f'sp_{mode:o}.log'), '--out', str(self.tmp / f'sp_{mode:o}.json')],
+                    capture_output=True, text=True, env=env_m, timeout=15,
+                )
+                self.assertEqual(pm.returncode, 9, f'mode={mode:o}: {pm.stdout}\n{pm.stderr}')
+                self.assertFalse(p2_ran.exists(), f'mode={mode:o} 不得启动 Godot')
+            finally:
+                os.chmod(slot_m, 0o755)
+
+    def test_kill_launcher_before_pid_commit_never_exceeds_4(self):
+        # P1-2b 回归：覆盖两条关键 kill -9 窗口，确保任何时刻 Godot 并发恒 ≤ 4：
+        # 场景 A：在预留槽 mv 提交前暂停 trampoline 并 SIGKILL 启动器 1；启动器 2 回收锁并启动第 4 个后放行 trampoline 1，
+        #         trampoline 1 复检锁 token 失效必须自删槽退出 137、绝不 exec 第 5 个 Godot。
+        # 场景 B：在槽提交落盘后立即 SIGKILL 启动器 1，慢 Godot 1 延迟 2.0s（> BENCH_LOCK_INIT_GRACE=1）才进 pgrep；
+        #         启动器 2 回收失效锁后仍须被活跃 godot_pid 槽挡住直至 Godot 1 退出，峰值恒 ≤ 4 且死槽最终回收干净。
+        proj = self.tmp / 'proj'
+        proj.mkdir()
+        (proj / 'project.godot').write_text('')
+
+        # --- 场景 A：PID 提交（mv 槽文件）前 kill -9 启动器 ---
+        fakebin_a = self.tmp / 'bin_precommit_a'
+        fakebin_a.mkdir()
+        make_exec(fakebin_a / 'pgrep', '#!/bin/sh\nif [ "$1" != "-x" ] || [ "$2" != "Godot" ]; then exit 99; fi\nprintf "101\\n102\\n103\\n"\nexit 0\n')
+
+        pause_trigger = self.tmp / 'pause_mv.trigger'
+        pause_trigger.write_text('1')
+        mv_paused = self.tmp / 'mv_paused.flag'
+        mv_release = self.tmp / 'mv_release.flag'
+        make_exec(fakebin_a / 'mv', f'''#!/bin/sh
+last=""
+for a in "$@"; do last="$a"; done
+case "$last" in
+  *.slots/slot_*)
+    if [ -f "{pause_trigger}" ]; then
+      echo "$$" > "{mv_paused}"
+      i=0
+      while [ ! -f "{mv_release}" ] && [ "$i" -lt 200 ]; do
+        sleep 0.05
+        i=$((i + 1))
+      done
+    fi
+    ;;
+esac
+exec /bin/mv "$@"
+''')
+
+        live_a = self.tmp / 'precommit_a_live'
+        live_a.mkdir()
+        peak_a = self.tmp / 'precommit_a_peaks.txt'
+        g1_ran = self.tmp / 'precommit_g1_ran.txt'
+        g2_started = self.tmp / 'precommit_g2_started.txt'
+
+        fg_a1 = make_exec(self.tmp / 'godot_a1', f'''#!/bin/sh
+echo "G1_RAN" > "{g1_ran}"
+me="$$"
+touch "{live_a}/$me"
+live_n=$(ls -1 "{live_a}" | wc -l | tr -d ' ')
+echo "LIVE=$((3 + live_n))" >> "{peak_a}"
+sleep 0.8
+rm -f "{live_a}/$me"
+exit 0
+''')
+        fg_a2 = make_exec(self.tmp / 'godot_a2', f'''#!/bin/sh
+me="$$"
+touch "{live_a}/$me"
+live_n=$(ls -1 "{live_a}" | wc -l | tr -d ' ')
+echo "LIVE=$((3 + live_n))" >> "{peak_a}"
+echo "$me" > "{g2_started}"
+sleep 0.6
+rm -f "{live_a}/$me"
+for a in "$@"; do case "$a" in --out=*) echo '{{"ok":true}}' > "${{a#--out=}}";; esac; done
+exit 0
+''')
+
+        lock_a = self.tmp / 'precommit_a.lock'
+        slot_a = Path(f'{lock_a}.slots')
+        env_a = self._base_env({
+            'PATH': f'{fakebin_a}:{os.environ["PATH"]}',
+            'BENCH_LOCKDIR': str(lock_a),
+            'BENCH_POLL_SEC': '0.05',
+            'BENCH_LOCK_WAIT_SEC': '0.05',
+            'BENCH_LOCK_INIT_GRACE': '1',
+            'BENCH_MAX_GODOT': '4',
+        })
+
+        pa1 = subprocess.Popen(
+            ['/bin/bash', str(LIB), 'run',
+             '--godot', str(fg_a1), '--proj', str(proj), '--name', 'pre_a1',
+             '--scene', 'res://tests/fake.tscn', '--log', str(self.tmp / 'pre_a1.log')],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env_a,
+        )
+        # 等到 trampoline 1 停在 mv 提交槽文件处
+        deadline = time.monotonic() + 5.0
+        while not mv_paused.exists() and time.monotonic() < deadline:
+            time.sleep(0.03)
+        self.assertTrue(mv_paused.exists(), 'trampoline 1 应暂停在槽文件 mv 处')
+        self.assertFalse(g1_ran.exists(), '槽文件尚未提交前，Godot 1 绝不可已启动')
+        self.assertTrue((lock_a / 'pid').is_file(), '启动器 1 此时应仍持锁')
+        holder_pid_a = int((lock_a / 'pid').read_text(encoding='utf-8').strip())
+
+        # 真正强杀持锁内层启动器（及外层 shell），保留暂停中的 trampoline 1；关闭暂停开关让启动器 2 顺利运行
+        for kp in {holder_pid_a, pa1.pid}:
+            try:
+                os.kill(kp, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        pa1.wait(timeout=5)
+        pa1.stdout.close()
+        pa1.stderr.close()
+        pause_trigger.unlink(missing_ok=True)
+
+        pa2 = subprocess.Popen(
+            ['/bin/bash', str(LIB), 'run',
+             '--godot', str(fg_a2), '--proj', str(proj), '--name', 'pre_a2',
+             '--scene', 'res://tests/fake.tscn', '--log', str(self.tmp / 'pre_a2.log'), '--out', str(self.tmp / 'pre_a2.json')],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env_a,
+        )
+        try:
+            # 等启动器 2 回收失效锁并拉起 Godot 2（此时总并发已到 4）
+            deadline = time.monotonic() + 5.0
+            while not g2_started.exists() and time.monotonic() < deadline:
+                time.sleep(0.03)
+            self.assertTrue(g2_started.exists(), '启动器 2 应回收失效锁并启动 Godot 2')
+
+            # 在 Godot 2 运行中放行被暂停的 trampoline 1：它复检锁 token 失效必须自退，不得 exec Godot 1
+            mv_release.write_text('go')
+            out_a2, err_a2 = pa2.communicate(timeout=15)
+        finally:
+            mv_release.write_text('go')
+            if pa2.poll() is None:
+                pa2.kill()
+                pa2.wait(timeout=5)
+            if pa2.stdout and not pa2.stdout.closed:
+                pa2.stdout.close()
+            if pa2.stderr and not pa2.stderr.closed:
+                pa2.stderr.close()
+        self.assertEqual(pa2.returncode, 0, out_a2 + err_a2)
+        # 稍等确保 trampoline 1 完成收尾
+        time.sleep(0.25)
+        self.assertFalse(g1_ran.exists(), '启动锁已易主后，延迟恢复的 trampoline 1 绝不可再 exec 第 5 个 Godot')
+        peaks_a = [int(ln.split('=')[1]) for ln in peak_a.read_text().splitlines() if ln.startswith('LIVE=')]
+        self.assertEqual(peaks_a, [4], f'场景 A 并发应恒为 4：{peaks_a}')
+        self.assertIn('中止启动', (self.tmp / 'pre_a1.log').read_text(encoding='utf-8'))
+        self.assertEqual(list(slot_a.glob('slot_*')), [], '场景 A 结束后预留目录不应残留槽文件')
+
+        # --- 场景 B：提交后立刻强杀内层启动器 1，慢 Godot 1 延迟 > BENCH_LOCK_INIT_GRACE 才可见 ---
+        fakebin_b = self.tmp / 'bin_precommit_b'
+        fakebin_b.mkdir()
+        vis_b = self.tmp / 'precommit_b_vis'
+        vis_b.mkdir()
+        live_b = self.tmp / 'precommit_b_live'
+        live_b.mkdir()
+        peak_b = self.tmp / 'precommit_b_peaks.txt'
+        g1_started_b = self.tmp / 'precommit_b_g1_started.txt'
+
+        make_exec(fakebin_b / 'pgrep', f'''#!/bin/sh
+if [ "$1" != "-x" ] || [ "$2" != "Godot" ]; then exit 99; fi
+printf '101\\n102\\n103\\n'
+for f in "{vis_b}"/*; do
+  [ -f "$f" ] && basename "$f"
+done
+exit 0
+''')
+
+        fg_b1 = make_exec(self.tmp / 'godot_b1', f'''#!/bin/sh
+me="$$"
+touch "{live_b}/$me"
+live_n=$(ls -1 "{live_b}" | wc -l | tr -d ' ')
+echo "LIVE=$((3 + live_n))" >> "{peak_b}"
+echo "$me" > "{g1_started_b}"
+sleep 1.8
+touch "{vis_b}/$me"
+vis_n=$(ls -1 "{vis_b}" | wc -l | tr -d ' ')
+echo "VIS=$((3 + vis_n))" >> "{peak_b}"
+sleep 0.4
+rm -f "{vis_b}/$me" "{live_b}/$me"
+exit 0
+''')
+        fg_b2 = make_exec(self.tmp / 'godot_b2', f'''#!/bin/sh
+me="$$"
+touch "{live_b}/$me"
+live_n=$(ls -1 "{live_b}" | wc -l | tr -d ' ')
+echo "LIVE=$((3 + live_n))" >> "{peak_b}"
+rm -f "{live_b}/$me"
+for a in "$@"; do case "$a" in --out=*) echo '{{"ok":2}}' > "${{a#--out=}}";; esac; done
+exit 0
+''')
+
+        lock_b = self.tmp / 'precommit_b.lock'
+        slot_b = Path(f'{lock_b}.slots')
+        env_b = self._base_env({
+            'PATH': f'{fakebin_b}:{os.environ["PATH"]}',
+            'BENCH_LOCKDIR': str(lock_b),
+            'BENCH_POLL_SEC': '0.05',
+            'BENCH_LOCK_WAIT_SEC': '0.05',
+            'BENCH_LOCK_INIT_GRACE': '1',
+            'BENCH_MAX_GODOT': '4',
+        })
+
+        pb1 = subprocess.Popen(
+            ['/bin/bash', str(LIB), 'run',
+             '--godot', str(fg_b1), '--proj', str(proj), '--name', 'pre_b1',
+             '--scene', 'res://tests/fake.tscn', '--log', str(self.tmp / 'pre_b1.log')],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env_b,
+        )
+        deadline = time.monotonic() + 5.0
+        while not g1_started_b.exists() and time.monotonic() < deadline:
+            time.sleep(0.02)
+        self.assertTrue(g1_started_b.exists(), '慢 Godot 1 应已启动')
+        slot_files_b = list(slot_b.glob('slot_*'))
+        self.assertTrue(slot_files_b, '慢 Godot 1 启动前应已落盘预留槽')
+        owner_b = None
+        for ln in slot_files_b[0].read_text(encoding='utf-8').splitlines():
+            if ln.startswith('owner_pid='):
+                owner_b = int(ln.split('=', 1)[1].strip())
+        self.assertIsNotNone(owner_b)
+        # 真正强杀内层启动器 1 与外层 shell（不杀孤儿慢 Godot 1）
+        for kp in {owner_b, pb1.pid}:
+            try:
+                os.kill(kp, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        pb1.wait(timeout=5)
+        pb1.stdout.close()
+        pb1.stderr.close()
+
+        t0 = time.monotonic()
+        pb2 = subprocess.run(
+            ['/bin/bash', str(LIB), 'run',
+             '--godot', str(fg_b2), '--proj', str(proj), '--name', 'pre_b2',
+             '--scene', 'res://tests/fake.tscn', '--log', str(self.tmp / 'pre_b2.log'), '--out', str(self.tmp / 'pre_b2.json')],
+            capture_output=True, text=True, env=env_b, timeout=20,
+        )
+        elapsed_b = time.monotonic() - t0
+        self.assertEqual(pb2.returncode, 0, pb2.stdout + pb2.stderr)
+        self.assertGreaterEqual(elapsed_b, 1.8, f'即使超过 1s 宽限期，孤儿慢 Godot 未退出前绝不可放行（仅等 {elapsed_b:.2f}s）')
+        lines_b = peak_b.read_text().splitlines()
+        max_live_b = max(int(ln.split('=')[1]) for ln in lines_b if ln.startswith('LIVE='))
+        max_vis_b = max(int(ln.split('=')[1]) for ln in lines_b if ln.startswith('VIS='))
+        self.assertLessEqual(max_live_b, 4, f'场景 B LIVE 超过 4：{lines_b}')
+        self.assertLessEqual(max_vis_b, 4, f'场景 B VIS 超过 4：{lines_b}')
+        self.assertEqual(list(slot_b.glob('slot_*')), [], '场景 B 结束后孤儿槽应已全部自动回收')
+
 
 if __name__ == '__main__':
     unittest.main()
