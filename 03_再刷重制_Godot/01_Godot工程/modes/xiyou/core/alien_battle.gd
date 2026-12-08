@@ -1394,13 +1394,11 @@ static func sync_relations(logic = null) -> void:
 			_death_sync -= 1
 
 
-## shieldLoss（Adv:94）：扣血先吃护盾，剩余减半
+## shieldLoss（Adv:94）：扣血先吃护盾，剩余减半；改走统一 absorb_shield，使天启篇坚不可摧等护盾来源钩子一致生效（西游档由 XTianqiRunewordSigs.on() 隔离）
 static func _shield_loss(b, value: float) -> float:
 	if value < 0.0 and b.shield > 0.0:
-		var take := minf(b.shield, -value)
-		b.shield -= take
-		var rest := -value - take
-		return -floorf(rest * 0.5) if rest > 0.0 else 0.0
+		var rest: float = b.absorb_shield(-value)
+		return -rest if rest > 0.0 else 0.0
 	return value
 
 
