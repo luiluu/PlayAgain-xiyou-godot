@@ -1,0 +1,22 @@
+{
+ "sha": "64f5793cd5f9dea2b37b337e1dea6db5ab3fdd82",
+ "branch": "ci/main",
+ "mode": "affected",
+ "base": "06874366770d8251e99142197f6a8f093935d553",
+ "passed": true,
+ "scenes": 1,
+ "failed": [],
+ "flaky": [],
+ "lostShards": [],
+ "jobStatus": "success",
+ "shards": 1,
+ "longestShardSeconds": 24.7,
+ "testSeconds": 23,
+ "generatedRef": "refs/ci/generated/main",
+ "generatedCommit": "7f7cc73cc504821d93480d517c372a4708690bec",
+ "runUrl": "https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/48051649151",
+ "sceneNames": [
+  "xiyou_honghuang_monument.tscn"
+ ],
+ "time": "2026-12-08T11:42:02+00:00"
+}
