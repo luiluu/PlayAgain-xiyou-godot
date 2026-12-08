@@ -468,6 +468,33 @@ func _can_equip_cached(a: XActor, part: Dictionary, cache: Dictionary, lv: int) 
 	return bool(cache[ck])
 
 
+func _combinations(arr: Array, k: int) -> Array:
+	var res := []
+	var n := arr.size()
+	if k <= 0 or k > n:
+		return res
+	if k == n:
+		res.append(arr.duplicate())
+		return res
+	var idx := []
+	for i in range(k):
+		idx.append(i)
+	while true:
+		var comb := []
+		for i in idx:
+			comb.append(arr[int(i)])
+		res.append(comb)
+		var pos := k - 1
+		while pos >= 0 and int(idx[pos]) == pos + n - k:
+			pos -= 1
+		if pos < 0:
+			break
+		idx[pos] = int(idx[pos]) + 1
+		for j in range(pos + 1, k):
+			idx[j] = int(idx[j - 1]) + 1
+	return res
+
+
 func _reachable_suits_for(a: XActor, seg: Dictionary, et_to_slot: Dictionary) -> Array:
 	var fl := int(seg.floor)
 	var lv := int(seg.lv)
@@ -514,77 +541,94 @@ func _reachable_suits_for(a: XActor, seg: Dictionary, et_to_slot: Dictionary) ->
 				return tx > ty
 			return int(x) < int(y))
 		var max_n := mini(ets.size(), max_orig)
-		var try_ns := [5] if max_n >= 5 else [max_n]
-		for alt_n in [3, 2]:
-			if alt_n >= low and alt_n < try_ns[0] and not try_ns.has(alt_n):
-				try_ns.append(alt_n)
+		var sp_cfg: Dictionary = tpl_suits[sid_s]
+		var try_ns := []
+		if sp_cfg.has("tiers") and sp_cfg.tiers is Dictionary:
+			for rk in sp_cfg.tiers:
+				var ks := str(rk)
+				if ks.is_valid_int():
+					var r := int(ks)
+					if str(r) == ks and r >= low and r <= max_n and not try_ns.has(r):
+						try_ns.append(r)
+		else:
+			for s in [2, 3, 5]:
+				if s >= low and s <= max_n and not try_ns.has(s):
+					try_ns.append(s)
+			if low <= max_n and not try_ns.has(low):
+				try_ns.append(low)
+			if max_n >= low and not try_ns.has(max_n) and XTianqiSuits._step_for(mini(max_n, max_orig)) > XTianqiSuits._step_for(mini(low, max_orig)):
+				try_ns.append(max_n)
+		if brand_links != 0:
+			for r_alt in range(low, max_n + 1):
+				if not try_ns.has(r_alt):
+					try_ns.append(r_alt)
+		try_ns.sort()
 		for n_pick in try_ns:
-			var chosen_ets := ets.slice(0, n_pick)
-			var slots_req := {}
-			var min_t := 4
-			var mask := 0
-			for et in chosen_ets:
-				slots_req[int(et)] = int(usable_by_et[et].req_lv)
-				min_t = mini(min_t, int(usable_by_et[et].tier))
-				mask |= (1 << int(et))
-			var eff_n := mini(n_pick, max_orig)
+			var eff_n := mini(int(n_pick), max_orig)
 			var bonus_p := 1 if brand_links != 0 else 0
 			if bonus_p > 0:
 				eff_n = mini(eff_n + bonus_p, 5)
-			var sp_cfg: Dictionary = tpl_suits[sid_s]
-			var atk_final_pct := 0.0
-			var atk_elem_id := 0
-			var atk_elem_pct := 0.0
-			var def_pct := 0.0
-			var step_used := 0
-			if sp_cfg.has("tiers") and sp_cfg.tiers is Dictionary:
-				var reached := XTianqiSuits._reached_tiers(sp_cfg.tiers, eff_n, max_orig, bonus_p)
-				for ent in reached:
-					var st := int(ent.step)
-					var skd := str(ent.spec.get("kind", ""))
-					var v := XTianqiSuits.template_value(skd, st, min_t)
-					if skd == "atk_final":
-						atk_final_pct = v
-						step_used = maxi(step_used, st)
-					elif skd == "atk_element":
-						atk_elem_id = XTianqiAffixBattle.element_id(str(ent.spec.get("element", "")))
-						atk_elem_pct = v
-						step_used = maxi(step_used, st)
-					elif skd == "def_reduce":
-						def_pct = v
-						step_used = maxi(step_used, st)
-			else:
-				var st := XTianqiSuits._step_for(eff_n)
-				if st > 0:
-					var skd := str(sp_cfg.get("kind", ""))
-					var v := XTianqiSuits.template_value(skd, st, min_t)
-					if skd == "atk_final":
-						atk_final_pct = v
-						step_used = st
-					elif skd == "atk_element":
-						atk_elem_id = XTianqiAffixBattle.element_id(str(sp_cfg.get("element", "")))
-						atk_elem_pct = v
-						step_used = st
-					elif skd == "def_reduce":
-						def_pct = v
-						step_used = st
-			if atk_final_pct > 0.0 or atk_elem_pct > 0.0 or def_pct > 0.0:
-				out.append({
-					"sid": sid,
-					"name": str(rinfo.get("name", "")),
-					"n": n_pick,
-					"step": step_used,
-					"tier": min_t,
-					"atk_final_pct": atk_final_pct,
-					"atk_elem_id": atk_elem_id,
-					"atk_elem_pct": atk_elem_pct,
-					"def_pct": def_pct,
-					"is_atk": (atk_final_pct > 0.0 or atk_elem_pct > 0.0),
-					"is_elem": (atk_elem_pct > 0.0),
-					"is_def": (def_pct > 0.0),
-					"slots_req": slots_req,
-					"mask": mask,
-				})
+			for chosen_ets in _combinations(ets, int(n_pick)):
+				var slots_req := {}
+				var min_t := 4
+				var mask := 0
+				for et in chosen_ets:
+					slots_req[int(et)] = int(usable_by_et[et].req_lv)
+					min_t = mini(min_t, int(usable_by_et[et].tier))
+					mask |= (1 << int(et))
+				var atk_final_pct := 0.0
+				var atk_elem_id := 0
+				var atk_elem_pct := 0.0
+				var def_pct := 0.0
+				var step_used := 0
+				if sp_cfg.has("tiers") and sp_cfg.tiers is Dictionary:
+					var reached := XTianqiSuits._reached_tiers(sp_cfg.tiers, eff_n, max_orig, bonus_p)
+					for ent in reached:
+						var st := int(ent.step)
+						var skd := str(ent.spec.get("kind", ""))
+						var v := XTianqiSuits.template_value(skd, st, min_t)
+						if skd == "atk_final":
+							atk_final_pct = v
+							step_used = maxi(step_used, st)
+						elif skd == "atk_element":
+							atk_elem_id = XTianqiAffixBattle.element_id(str(ent.spec.get("element", "")))
+							atk_elem_pct = v
+							step_used = maxi(step_used, st)
+						elif skd == "def_reduce":
+							def_pct = v
+							step_used = maxi(step_used, st)
+				else:
+					var st := XTianqiSuits._step_for(eff_n)
+					if st > 0:
+						var skd := str(sp_cfg.get("kind", ""))
+						var v := XTianqiSuits.template_value(skd, st, min_t)
+						if skd == "atk_final":
+							atk_final_pct = v
+							step_used = st
+						elif skd == "atk_element":
+							atk_elem_id = XTianqiAffixBattle.element_id(str(sp_cfg.get("element", "")))
+							atk_elem_pct = v
+							step_used = st
+						elif skd == "def_reduce":
+							def_pct = v
+							step_used = st
+				if atk_final_pct > 0.0 or atk_elem_pct > 0.0 or def_pct > 0.0:
+					out.append({
+						"sid": sid,
+						"name": str(rinfo.get("name", "")),
+						"n": int(n_pick),
+						"step": step_used,
+						"tier": min_t,
+						"atk_final_pct": atk_final_pct,
+						"atk_elem_id": atk_elem_id,
+						"atk_elem_pct": atk_elem_pct,
+						"def_pct": def_pct,
+						"is_atk": (atk_final_pct > 0.0 or atk_elem_pct > 0.0),
+						"is_elem": (atk_elem_pct > 0.0),
+						"is_def": (def_pct > 0.0),
+						"slots_req": slots_req,
+						"mask": mask,
+					})
 	return out
 
 
@@ -606,41 +650,64 @@ func _est_atk_gain(combo: Array, by_sk: Dictionary, elem_of_sk: Dictionary, tot_
 	return weighted / tot_base
 
 
+## 精确穷举最优 1 套或 2 套合法组合（栏位互斥、不同套号）。
+## 因攻类模板套为同一乘区线性相加，est([c1, c2]) == est([c1]) + est([c2])；
+## 按单项增益降序排序，同 mask 仅保留不同 sid 的前 2 名（严格无损最优），再上界剪枝配对。
 func _pick_best_combo(cands: Array, by_sk: Dictionary, elem_of_sk: Dictionary, tot_base: float, elem_only: bool) -> Array:
-	var pool := []
+	var scored := []
 	for c in cands:
 		if elem_only:
-			if bool(c.is_elem):
-				pool.append(c)
-		else:
-			if bool(c.is_atk):
-				pool.append(c)
-	if pool.is_empty():
-		return []
-	var dedup := {}
-	var uniq := []
-	for c in pool:
-		var key := "%d|%.1f|%d|%.1f" % [int(c.mask), float(c.atk_final_pct), int(c.atk_elem_id), float(c.atk_elem_pct)]
-		if not dedup.has(key):
-			dedup[key] = true
-			uniq.append(c)
-	var best_combo := []
-	var best_est := -1.0
-	for c in uniq:
-		var est := _est_atk_gain([c], by_sk, elem_of_sk, tot_base)
-		if est > best_est:
-			best_est = est
-			best_combo = [c]
-	for i in uniq.size():
-		var c1: Dictionary = uniq[i]
-		for j in range(i + 1, uniq.size()):
-			var c2: Dictionary = uniq[j]
-			if int(c1.sid) == int(c2.sid) or (int(c1.mask) & int(c2.mask)) != 0:
+			if not bool(c.is_elem):
 				continue
-			var est := _est_atk_gain([c1, c2], by_sk, elem_of_sk, tot_base)
-			if est > best_est:
-				best_est = est
-				best_combo = [c1, c2]
+		else:
+			if not bool(c.is_atk):
+				continue
+		var est := _est_atk_gain([c], by_sk, elem_of_sk, tot_base)
+		scored.append({"c": c, "est": est})
+	if scored.is_empty():
+		return []
+	scored.sort_custom(func(x, y):
+		var dx: float = float(x.est) - float(y.est)
+		if absf(dx) > 1e-9:
+			return dx > 0.0
+		var cx: Dictionary = x.c
+		var cy: Dictionary = y.c
+		if int(cx.n) != int(cy.n):
+			return int(cx.n) < int(cy.n)
+		if int(cx.sid) != int(cy.sid):
+			return int(cx.sid) < int(cy.sid)
+		return int(cx.mask) < int(cy.mask))
+	var by_mask_sids := {}
+	var uniq := []
+	for item in scored:
+		var c: Dictionary = item.c
+		var m := int(c.mask)
+		var sid := int(c.sid)
+		var sids: Array = by_mask_sids.get(m, [])
+		if sids.has(sid) or sids.size() >= 2:
+			continue
+		sids.append(sid)
+		by_mask_sids[m] = sids
+		uniq.append(item)
+	var best_est: float = float(uniq[0].est)
+	var best_combo: Array = [uniq[0].c]
+	for i in uniq.size():
+		var e1: float = float(uniq[i].est)
+		if e1 * 2.0 <= best_est + 1e-9:
+			break
+		var c1: Dictionary = uniq[i].c
+		var m1 := int(c1.mask)
+		var s1 := int(c1.sid)
+		for j in range(i + 1, uniq.size()):
+			var e2: float = float(uniq[j].est)
+			if e1 + e2 <= best_est + 1e-9:
+				break
+			var c2: Dictionary = uniq[j].c
+			if s1 == int(c2.sid) or (m1 & int(c2.mask)) != 0:
+				continue
+			best_est = e1 + e2
+			best_combo = [c1, c2]
+			break
 	return best_combo
 
 
@@ -651,24 +718,57 @@ func _pick_best_def_combo(cands: Array) -> Array:
 			pool.append(c)
 	if pool.is_empty():
 		return []
-	var best := []
-	var best_dr := 0.0
+	pool.sort_custom(func(cx, cy):
+		var dx: float = float(cx.def_pct) - float(cy.def_pct)
+		if absf(dx) > 1e-9:
+			return dx > 0.0
+		if int(cx.n) != int(cy.n):
+			return int(cx.n) < int(cy.n)
+		if int(cx.sid) != int(cy.sid):
+			return int(cx.sid) < int(cy.sid)
+		return int(cx.mask) < int(cy.mask))
+	var by_mask_sids := {}
+	var uniq := []
 	for c in pool:
-		var dr := float(c.def_pct)
-		if dr > best_dr:
-			best_dr = dr
-			best = [c]
-	for i in pool.size():
-		var c1: Dictionary = pool[i]
-		for j in range(i + 1, pool.size()):
-			var c2: Dictionary = pool[j]
-			if int(c1.sid) == int(c2.sid) or (int(c1.mask) & int(c2.mask)) != 0:
+		var m := int(c.mask)
+		var sid := int(c.sid)
+		var sids: Array = by_mask_sids.get(m, [])
+		if sids.has(sid) or sids.size() >= 2:
+			continue
+		sids.append(sid)
+		by_mask_sids[m] = sids
+		uniq.append(c)
+	var best_dr: float = float(uniq[0].def_pct)
+	var best: Array = [uniq[0]]
+	for i in uniq.size():
+		var c1: Dictionary = uniq[i]
+		var d1: float = float(c1.def_pct)
+		var max_pair := (1.0 - (1.0 - d1 / 100.0) * (1.0 - d1 / 100.0)) * 100.0
+		if max_pair <= best_dr + 1e-9:
+			break
+		var m1 := int(c1.mask)
+		var s1 := int(c1.sid)
+		for j in range(i + 1, uniq.size()):
+			var c2: Dictionary = uniq[j]
+			var d2: float = float(c2.def_pct)
+			var dr := (1.0 - (1.0 - d1 / 100.0) * (1.0 - d2 / 100.0)) * 100.0
+			if dr <= best_dr + 1e-9:
+				break
+			if s1 == int(c2.sid) or (m1 & int(c2.mask)) != 0:
 				continue
-			var dr := (1.0 - (1.0 - float(c1.def_pct) / 100.0) * (1.0 - float(c2.def_pct) / 100.0)) * 100.0
-			if dr > best_dr:
-				best_dr = dr
-				best = [c1, c2]
+			best_dr = dr
+			best = [c1, c2]
+			break
 	return best
+
+
+func _combo_slots_info(combo: Array) -> Array:
+	var out := []
+	for c in combo:
+		var ks := (c.slots_req as Dictionary).keys()
+		ks.sort()
+		out.append({"sid": int(c.sid), "n": int(c.n), "tier": int(c.tier), "slots": ks})
+	return out
 
 
 func _combo_label(combo: Array) -> String:
@@ -684,7 +784,9 @@ func _combo_label(combo: Array) -> String:
 func _measure_pair_atk(a: XActor, e0: XEnemy, logic: XBattleLogic, et_to_slot: Dictionary, base_equips: Dictionary, dmg_dedup: Array, best_any: Array, best_elem: Array, aid: int, skey: String, with_controls: bool) -> Dictionary:
 	var lbl_any := _combo_label(best_any)
 	var lbl_elem := _combo_label(best_elem)
-	var same_combo := (lbl_any == lbl_elem)
+	var slots_any := _combo_slots_info(best_any)
+	var slots_elem := _combo_slots_info(best_elem)
+	var same_combo := (lbl_any == lbl_elem and JSON.stringify(slots_any) == JSON.stringify(slots_elem))
 	var any_seeds := []
 	var elem_seeds := []
 	var any_leg_pool := []
@@ -790,6 +892,7 @@ func _measure_pair_atk(a: XActor, e0: XEnemy, logic: XBattleLogic, et_to_slot: D
 			"median_gain_pct": snappedf(float(gs_any[gs_any.size() / 2]), 0.01),
 			"combo_label": lbl_any,
 			"combo_ids": best_any.map(func(c): return int(c.sid)),
+			"combo_slots": slots_any,
 			"seeds": any_seeds,
 			"legacy_pool_pct": any_leg_pool,
 			"legacy_orig_pct": any_leg_orig,
@@ -798,6 +901,7 @@ func _measure_pair_atk(a: XActor, e0: XEnemy, logic: XBattleLogic, et_to_slot: D
 			"median_gain_pct": snappedf(float(gs_elem[gs_elem.size() / 2]), 0.01),
 			"combo_label": lbl_elem,
 			"combo_ids": best_elem.map(func(c): return int(c.sid)),
+			"combo_slots": slots_elem,
 			"seeds": elem_seeds,
 			"legacy_pool_pct": elem_leg_pool,
 			"legacy_orig_pct": elem_leg_orig,
@@ -823,6 +927,7 @@ func _measure_def(a: XActor, e0: XEnemy, logic: XBattleLogic, et_to_slot: Dictio
 		"dmg_reduce_pct": snappedf((1.0 - d1 / maxf(1.0, d0)) * 100.0, 0.01) if d0 > 0.0 else 0.0,
 		"combo_label": _combo_label(def_combo),
 		"combo_ids": def_combo.map(func(c): return int(c.sid)),
+		"combo_slots": _combo_slots_info(def_combo),
 	}
 
 
@@ -895,8 +1000,8 @@ func _measure_one(aid: int, form_key := "") -> Dictionary:
 		var grad_open := bool(seg.grad_open)
 		var any_med := float(res_any.median_gain_pct)
 		var elem_med := float(res_elem.median_gain_pct)
-		var status_any := "过线" if any_med >= 8.0 else ("这一层还没开放" if not grad_open else "已开放但没有合格配法")
-		var status_elem := "过线" if elem_med >= 8.0 else ("这一层还没开放" if not grad_open else "已开放但没有合格配法")
+		var status_any := "过线" if any_med >= 8.0 else (("这一层还没开放" if best_any.is_empty() else "过渡段（只验逐档变大）") if not grad_open else "已开放但没有合格配法")
+		var status_elem := "过线" if elem_med >= 8.0 else (("这一层还没开放" if best_elem.is_empty() else "过渡段（只验逐档变大）") if not grad_open else "已开放但没有合格配法")
 
 		seg_rows[skey] = {
 			"status": status_any,
