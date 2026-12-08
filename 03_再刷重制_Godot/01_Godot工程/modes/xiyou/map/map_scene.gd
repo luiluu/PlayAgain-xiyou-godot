@@ -111,6 +111,7 @@ var cine_hold := false
 var cine_offset := Vector2.ZERO
 var map_serial := 0
 var stage4_hold_releases := 0       # 凭据交还次数（测试核对「只交还一次」）
+var stage4_last_run := {}           # 上一次演出的结果（测试与调试读：真实时长、是否跳过／降级）
 var _stage4_hold := {}
 var _s4_bgm_plan := {}
 var _s4_transform: XLobbyStage4Transform
@@ -1698,6 +1699,8 @@ func play_stage4_transform() -> void:
 	node.setup(self, lobby_fx)
 	var serial := map_serial
 	var was_cancelled: bool = await node.finished
+	stage4_last_run = {"elapsed": node.elapsed_real(), "skipped": node.skipped, "degraded": node.degraded,
+		"cancelled": was_cancelled, "simple": node.simple, "debris": node.debris_spawned, "hot_cut_frame": node.hot_cut_frame}
 	if not is_instance_valid(self) or not is_inside_tree():
 		return
 	if was_cancelled or serial != map_serial:
@@ -1783,6 +1786,8 @@ func _stage4_bgm_plan() -> Dictionary:
 		var path := _resolve_bgm_path(target)
 		var stream := load(path) as AudioStream if not path.is_empty() and not XLobbyStage4Transform.TEST_FAIL_BGM_PRELOAD else null
 		plan.fade = stream != null
+		if stream == null:
+			plan.target = _bgm_name   # 新曲读不到：旧曲从头到尾不动，收尾也不换
 	return plan
 
 

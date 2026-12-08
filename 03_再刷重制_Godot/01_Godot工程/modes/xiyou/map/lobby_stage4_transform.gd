@@ -554,6 +554,12 @@ func _build_times() -> void:
 	_times_tex = ImageTexture.create_from_image(image)
 
 
+## 测试用：不挂地图，按给定可走格算撤格时刻表
+func _build_times_for(walk: Dictionary) -> void:
+	_walk = walk
+	_build_times()
+
+
 func cell_time(c: Vector2i) -> float:
 	return float(_times.get(c, 0.0))
 
