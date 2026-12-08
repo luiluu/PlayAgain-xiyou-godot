@@ -72,7 +72,7 @@ const BACKUP_SUFFIX := ".t616bak"
 ## 本进程撤销过 removed 的 uid（给专项和日志看）
 static var healed: Array = []
 
-## O-待定（T745，D326 Kyo 12-08 拍板，仅西游档）：
+## O-715（T745，D326 Kyo 12-08 拍板，仅西游档）：
 ## 1. 星级仓库跨档搬运「头顶」（方案 B）：存入记来源档（_codexCrownStarSrc），本档取回保留原 UID 与层数；
 ##    跨档（新档或别档）取出清掉旧 UID、层数归 0，后续存档／开战自动重签本档 UID；
 ##    仓库里已存的旧头顶（无来源记录）取出时，若 UID 在本档账本里算本档，否则按跨档归 0。
@@ -86,7 +86,7 @@ static var healed: Array = []
 ##    无来源旧件按显式编号／云裳别名／旧档原文身份认本档（P1-3），账本读不了时先不让取。
 ## false：回退到 T745 之前（星级仓库原样搬运、来源标记不动、_adopt 只收无 UID 旧件、导出导入不带账本）。天启篇恒不介入。
 static var CROSS_SAVE_FIX := true
-## O-待定（T745，D326 方案 C1，仅西游档）：读档／开战时若本档 _codexCrownEncounterSeq 落后于账本已结算水位
+## O-715（T745，D326 方案 C1，仅西游档）：读档／开战时若本档 _codexCrownEncounterSeq 落后于账本已结算水位
 ## （且当前序号不是战斗中未结算残留行），自动对齐到已结算水位，解决备份档覆盖主档／读旧备份档后长期空转不涨层。
 ## 死亡减半、卖出移除、战斗中强退未结算行的防 SL 照旧。false：回到原版逐场追平。天启篇恒不介入。
 static var SEQ_CATCHUP := true

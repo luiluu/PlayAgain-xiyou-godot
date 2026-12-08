@@ -8,7 +8,7 @@ extends RefCounted
 ## 所以 format／game 另取名字；原版 MV 的 JSON 存档认得出来，但照规矩不读（不迁移 MV 旧存档）。
 ## 文件选择走 DisplayServer.file_dialog_show（安卓是系统 SAF，返回的 content:// 可以直接给 FileAccess）。
 ## 导入到已有存档的格时，先把那格原样复制成 save_N.json.before_import_<时间>.json 再写（可找回）。
-## 原版导入还会带 aux（魔冠、云裳在存档外的成长记录），云裳暂未做；西游档头顶账本自 T745（D326）起随导出附带并在导入时还原（O-208／O-待定）。
+## 原版导入还会带 aux（魔冠、云裳在存档外的成长记录），云裳暂未做；西游档头顶账本自 T745（D326）起随导出附带并在导入时还原（O-208／O-715）。
 
 const FORMAT := "kyo-remake-save-json-v1"
 ## 封存（XSaveSeal，D28）开着时的导出格式：外层 JSON 照旧，存档本身是封存字节的 base64（sealed），改了就导不进来
