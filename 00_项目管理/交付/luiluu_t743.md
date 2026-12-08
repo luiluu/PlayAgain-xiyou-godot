@@ -1,7 +1,7 @@
 # 交付：luiluu/t743
 
 - 车道／工作者：大厅四阶 V2 实机变身演出（程序）／cc（Opus＋high）
-- 状态：进行中
+- 状态：可合并
 
 ## 变更记录草稿
 
@@ -37,7 +37,7 @@
 
 - 专项 `xiyou_lobby_stage4_transform` 无头 72/72，带窗口（`-- --v2-window`）5/5；`xiyou_lobby_corruption` 无头 377/377。本机 Godot 每次只跑一个，Dummy 音频，隔离 HOME。
 - 语法检查 1370 个脚本 0 问题；工具回归全部通过；`发行空壳.py check` 退出 0；回退开关覆盖：本卡没有新增缺口（`STAGE4_TRANSFORM` 已由 V1b 登记）。
-- 云端选测：待写
+- 云端选测：229 个场景、8 片全过，测试提交 `9c22dd8b3`，基准 `fd27ef9e2`。[云端选测](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/47991516828)。前两次（`794bae4ef`、`2621e17d7`）专项本身 71/71、72/72，但没打印 `TEST_RESULT=` 行，被判失败；第一次还有一行降级探针的 Lambda capture ERROR。两处都已修。
 
 ## 实现说明（给核查方）
 
@@ -67,3 +67,5 @@
 - 57868b6ca 改写 T729 双像素断言。
 - 794bae4ef 带窗口验收：热切帧逐像素、着色器对纯函数、镜头、显存。
 - 805f26a0c 第 11 条录像；演出中 `quiet()` 为假。
+- 2621e17d7 降级探针改弱引用、去调试打印、交付单初稿。
+- 9c22dd8b3 专项补 `TEST_RESULT` 行；交付单补调用方结论。
