@@ -394,6 +394,32 @@ def verify_map(
         suffix = f" ... 共 {len(bad_solids)} 格" if len(bad_solids) > 12 else ""
         errors.append(f"可走/事件格中心 24×24 未达到实心（α≥0.9）：{sample}{suffix}")
 
+    # 4b. 非水可走格（不含桥格）整格不透（48x48 ground+roots 全部像素 α>=0.9、零 α=0 侵边）
+    full_opaque_walk_targets = (walk_cells - water_cells) - effective_bridges
+    bad_walk_full_opaque: list[tuple[int, int]] = []
+    bad_walk_zero_alpha: list[tuple[int, int]] = []
+    for c in sorted(full_opaque_walk_targets):
+        cx, cy = c
+        total_px, solid_px, zero_px = joined_a.rect_stats(cx * TILE, cy * TILE, (cx + 1) * TILE, (cy + 1) * TILE)
+        if solid_px < total_px:
+            bad_walk_full_opaque.append(c)
+        if zero_px > 0:
+            bad_walk_zero_alpha.append(c)
+    walk_full_ok = len(full_opaque_walk_targets) - len(bad_walk_full_opaque)
+    info.append(
+        f"  非水可走格整格不透（48×48 ground+roots α≥0.9）："
+        f"{walk_full_ok}/{len(full_opaque_walk_targets)}（含 α=0 像素 {len(bad_walk_zero_alpha)} 格）"
+    )
+    if bad_walk_full_opaque:
+        failed_cells["walk_full_opaque"] = bad_walk_full_opaque
+        sample = bad_walk_full_opaque[:12]
+        suffix = f" ... 共 {len(bad_walk_full_opaque)} 格" if len(bad_walk_full_opaque) > 12 else ""
+        errors.append(
+            f"非水可走格（不含桥格）48×48 整格未完全不透"
+            f"（ground+roots 含 α<0.9 或 α=0，共 {len(bad_walk_full_opaque)} 格，"
+            f"其中含 α=0 {len(bad_walk_zero_alpha)} 格）：{sample}{suffix}"
+        )
+
     # 5. 桥格（ground+roots 28x28 覆盖 >=75%）
     bad_bridges: list[tuple[tuple[int, int], float]] = []
     for c in sorted(effective_bridges):
@@ -441,6 +467,9 @@ def verify_map(
             continue
         bad_water_overlap.append(c)
     stats = {
+        "walk_full_opaque_ok": walk_full_ok,
+        "walk_full_opaque_total": len(full_opaque_walk_targets),
+        "walk_full_opaque_zero_cells": len(bad_walk_zero_alpha),
         "water_overlap_transparent": overlap_transparent_cnt,
         "water_overlap_bridge": overlap_bridge_cnt,
     }
@@ -514,6 +543,7 @@ def _make_synthetic_map(
     water_overlap_transparent_cells: set[tuple[int, int]] | None = None,
     water_overlap_roots_cover_cells: set[tuple[int, int]] | None = None,
     upper_void_cell: tuple[int, int] | None = None,
+    walk_edge_cut_cells: dict[tuple[int, int], tuple[int, int]] | None = None,
     wrong_ground_size: tuple[int, int] | None = None,
 ) -> None:
     m = geometry["maps"][map_key]
@@ -598,6 +628,12 @@ def _make_synthetic_map(
         if upper_void_cell is not None:
             x0, y0 = upper_void_cell[0] * TILE, upper_void_cell[1] * TILE
             _fill_rect_rgba(ground, pw, x0, y0, x0 + TILE, y0 + TILE, zero_px)
+
+        if walk_edge_cut_cells:
+            for c, (cut_px, alpha_val) in walk_edge_cut_cells.items():
+                x0, y0 = c[0] * TILE, c[1] * TILE
+                cut_color = bytes((110, 110, 130, alpha_val)) if alpha_val > 0 else zero_px
+                _fill_rect_rgba(ground, pw, x0, y0, x0 + TILE, y0 + cut_px, cut_color)
 
     write_rgba_png(out_dir / f"{map_key}_ground.png", gw, gh, ground)
     write_rgba_png(out_dir / f"{map_key}_roots.png", pw, ph, roots)
@@ -763,6 +799,32 @@ def run_self_test(geometry: dict) -> int:
             and (b_cell in r9.failed_cells.get("void_on_support", []))
         )
         cases.append(("FAIL_Map132_桥格两层全透报深渊", ok9))
+
+        # 用例 15（失败，覆盖 T741 R1 P2-1）：Map187 非水可走格 (12,3) 顶缘侵入 12px α=0（格心 24×24 仍实心）
+        d10 = root / "fail_walk_edge_zero"
+        d10.mkdir()
+        _make_synthetic_map("Map187", d10, geometry, walk_edge_cut_cells={(12, 3): (12, 0)})
+        r10 = verify_map("Map187", d10, geometry)
+        ok10 = (
+            (not r10.passed)
+            and ((12, 3) not in r10.failed_cells.get("solid", []))
+            and ((12, 3) in r10.failed_cells.get("walk_full_opaque", []))
+            and r10.stats.get("walk_full_opaque_zero_cells", 0) == 1
+        )
+        cases.append(("FAIL_Map187_可走格(12,3)边缘侵入12px透明", ok10))
+
+        # 用例 16（失败，覆盖 T741 R1 P2-1）：Map187 非水可走格 (21,7) 顶缘侵入 6px 半透明 α=128
+        d11 = root / "fail_walk_edge_semi"
+        d11.mkdir()
+        _make_synthetic_map("Map187", d11, geometry, walk_edge_cut_cells={(21, 7): (6, 128)})
+        r11 = verify_map("Map187", d11, geometry)
+        ok11 = (
+            (not r11.passed)
+            and ((21, 7) not in r11.failed_cells.get("solid", []))
+            and ((21, 7) in r11.failed_cells.get("walk_full_opaque", []))
+            and r11.stats.get("walk_full_opaque_zero_cells", 0) == 0
+        )
+        cases.append(("FAIL_Map187_可走格(21,7)边缘侵入6px半透明", ok11))
 
     all_ok = True
     for name, ok in cases:
