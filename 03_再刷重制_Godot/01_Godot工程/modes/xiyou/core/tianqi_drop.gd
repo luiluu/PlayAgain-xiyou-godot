@@ -745,12 +745,13 @@ static func grant_sold(logic) -> int:
 	if orb_floor > 0:
 		logic.set_meta("tianqi_guardian_orb_floor", 0)
 		_mark_guardian_orb_claimed(logic.state, orb_floor)
-	var inbox_pair = logic.get_meta("tianqi_guardian_orb_inbox", null)
-	if inbox_pair is Array and inbox_pair.size() >= 2 and int(inbox_pair[0]) > 0 and int(inbox_pair[1]) > 0:
-		logic.set_meta("tianqi_guardian_orb_inbox", null)
-		var inbox: Dictionary = logic.state.orb_state.inbox
-		var k := str(int(inbox_pair[0]))
-		inbox[k] = int(inbox.get(k, 0)) + int(inbox_pair[1])
+	if logic.has_meta("tianqi_guardian_orb_inbox"):
+		var inbox_pair = logic.get_meta("tianqi_guardian_orb_inbox", [])
+		logic.remove_meta("tianqi_guardian_orb_inbox")
+		if inbox_pair is Array and inbox_pair.size() >= 2 and int(inbox_pair[0]) > 0 and int(inbox_pair[1]) > 0:
+			var inbox: Dictionary = logic.state.orb_state.inbox
+			var k := str(int(inbox_pair[0]))
+			inbox[k] = int(inbox.get(k, 0)) + int(inbox_pair[1])
 	var gold := int(logic.get_meta("tianqi_generic_gold", 0))
 	if gold > 0:
 		logic.state.gain_gold(gold)
