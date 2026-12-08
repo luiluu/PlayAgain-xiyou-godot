@@ -72,6 +72,24 @@ const BACKUP_SUFFIX := ".t616bak"
 ## 本进程撤销过 removed 的 uid（给专项和日志看）
 static var healed: Array = []
 
+## O-待定（T745，D326 Kyo 12-08 拍板，仅西游档）：
+## 1. 星级仓库跨档搬运「头顶」（方案 B）：存入记来源档（_codexCrownStarSrc），本档取回保留原 UID 与层数；
+##    跨档（新档或别档）取出清掉旧 UID、层数归 0，后续存档／开战自动重签本档 UID；
+##    仓库里已存的旧头顶（无来源记录）取出时，若 UID 在本档账本里算本档，否则按跨档归 0。
+## 2. 已受影响老档里外档 UID 的孤儿头顶（UID 非空但不在本档账本 items 里）：读档／开战／存档时按实例当前层数
+##    收编进本档账本（重签本档 UID，并记 adopted[old_uid]=new_uid 保证未存档反复读档不复制、不洗死亡减半）。
+## 3. 跨设备导出／导入存档（XSaveTransfer）：导出西游档时附带本档账本（封存导出用 crownSealed 签名防篡改）；
+##    导入时本机无该 profile 则还原，本机已有该 profile 时只接受更高 revision（防重导旧导出洗掉死亡减半）；
+##    旧格式导出包（无附带账本）导入到缺该 profile 的设备时，由导入入口建空 profile 并交由孤儿收编恢复，不报错卡死。
+## false：回退到 T745 之前（星级仓库原样搬运、_adopt 只收无 UID 旧件、导出导入不带账本）。天启篇恒不介入。
+static var CROSS_SAVE_FIX := true
+## O-待定（T745，D326 方案 C1，仅西游档）：读档／开战时若本档 _codexCrownEncounterSeq 落后于账本已结算水位
+## （且当前序号不是战斗中未结算残留行），自动对齐到已结算水位，解决备份档覆盖主档／读旧备份档后长期空转不涨层。
+## 死亡减半、卖出移除、战斗中强退未结算行的防 SL 照旧。false：回到原版逐场追平。天启篇恒不介入。
+static var SEQ_CATCHUP := true
+const STAR_SRC_KEY := "_codexCrownStarSrc"
+const ADOPTED_KEY := "adopted"
+
 ## 测试改路径；空则跟 XSave.dir()
 static var path_override := ""
 static var _loaded_path := "<unloaded>"
@@ -476,23 +494,95 @@ static func _spec(s: XState) -> Dictionary:
 	describe(it)
 	return it
 
-## adopt：没有 uid 的魔冠（旧档）收进账本，成长照实例上的
+static func _xiyou_fix(s: XState) -> bool:
+	return CROSS_SAVE_FIX and s != null and not XTianqi.active(s)
+
+static func _all_crowns(s: XState) -> Array:
+	var out := owned(s)
+	if _xiyou_fix(s) and WAREHOUSE_KEEP:
+		for e in stored(s):
+			if not out.any(func(x): return is_same(x, e)):
+				out.append(e)
+	return out
+
+## adopt：没有 uid 的魔冠（旧档、跨档星级仓库取出）收进账本，成长照实例上的；
+## T745（D326，仅西游档）：外档 UID 的孤儿件（uid 非空但不在本档账本 items 里）同样按当前层数收编并重签本档 uid，
+## 并在账本 profiles[id].adopted 记 old_uid → new_uid，保证未存档重读旧档不重复发件、不洗掉死亡减半。
 static func _adopt(s: XState) -> bool:
-	var list := owned(s).filter(func(e): return str(e.get(UID, "")) == "")
-	if list.is_empty():
+	if not _xiyou_fix(s):
+		var list := owned(s).filter(func(e): return str(e.get(UID, "")) == "")
+		if list.is_empty():
+			return true
+		return transaction(s, func(p):
+			for e in list:
+				var uid := uuid()
+				e[UID] = uid
+				_known(s).append(uid)
+				var spec: Dictionary = e.duplicate(true)
+				spec.erase("instanceId")
+				p.items[uid] = {"spec": spec, "bonus": bonus(e), "removed": false})
+	var all := _all_crowns(s)
+	if all.is_empty():
 		return true
-	return transaction(s, func(p):
-		for e in list:
+	var p = profile(s)
+	if p == null:
+		return false
+	var items: Dictionary = p.items
+	var adopted_map: Dictionary = p.get(ADOPTED_KEY, {}) if p.get(ADOPTED_KEY) is Dictionary else {}
+	var to_create := []
+	var seen_old := {}
+	var rebound := false
+	for e in all:
+		e.erase(STAR_SRC_KEY)
+		var u := str(e.get(UID, ""))
+		if u != "" and items.has(u):
+			continue
+		if u == "":
+			to_create.append({"item": e, "old_key": "", "old_uid": ""})
+			continue
+		var cnt := int(seen_old.get(u, 0))
+		seen_old[u] = cnt + 1
+		var key := u if cnt == 0 else "%s#%d" % [u, cnt + 1]
+		var mapped := str(adopted_map.get(key, ""))
+		if mapped != "" and items.has(mapped):
+			e[UID] = mapped
+			var k := _known(s)
+			k.erase(u)
+			if not k.has(mapped):
+				k.append(mapped)
+			rebound = true
+		else:
+			to_create.append({"item": e, "old_key": key, "old_uid": u})
+	if to_create.is_empty():
+		return true if not rebound else replay(s)
+	return transaction(s, func(n):
+		if not n.get(ADOPTED_KEY) is Dictionary:
+			n[ADOPTED_KEY] = {}
+		var k := _known(s)
+		for entry in to_create:
+			var e: Dictionary = entry.item
+			var old_uid := str(entry.old_uid)
+			var old_key := str(entry.old_key)
 			var uid := uuid()
 			e[UID] = uid
-			_known(s).append(uid)
+			if old_uid != "":
+				k.erase(old_uid)
+			if not k.has(uid):
+				k.append(uid)
+			var b := bonus(e)
 			var spec: Dictionary = e.duplicate(true)
 			spec.erase("instanceId")
-			p.items[uid] = {"spec": spec, "bonus": bonus(e), "removed": false})
+			spec[BONUS] = b
+			describe(spec)
+			n.items[uid] = {"spec": spec, "bonus": b, "removed": false}
+			if old_key != "":
+				n[ADOPTED_KEY][old_key] = uid)
 
 ## 本档还没碰过账本、身上也没有魔冠：不用建（新局不平白写盘；原版 setupNewGame 就建）
 static func _idle(s: XState) -> bool:
-	return str(s.flags.get(PROFILE_FLAG, "")) == "" and owned(s).is_empty()
+	if str(s.flags.get(PROFILE_FLAG, "")) != "" or not owned(s).is_empty():
+		return false
+	return not (_xiyou_fix(s) and WAREHOUSE_KEEP and not stored(s).is_empty())
 
 
 # ---- 接线 ----
@@ -538,6 +628,7 @@ static func begin(s: XState, troop: int, roll: Callable, logic = null) -> void:
 		var eligible := _drop_battle(s, troop)
 		if wears.is_empty() and not eligible:
 			return true
+		_catchup_seq(s)
 		var ordinal := int(s.flags.get(SEQ_FLAG, 0))
 		var key := "b:%d" % ordinal
 		var p = profile(s)
@@ -686,7 +777,245 @@ static func after_load(s: XState, identity: String) -> void:
 		return
 	if WAREHOUSE_KEEP:
 		backup_once()  # O-696 T616：修复版第一次碰账本之前留一份原样（只备一次）
-	_safely(s, func(): return profile(s) != null and _heal(s) and _adopt(s) and replay(s))
+	_safely(s, func():
+		if profile(s) == null or not _heal(s) or not _adopt(s) or not replay(s):
+			return false
+		_catchup_seq(s)
+		return true)
 
 static func identity(text: String) -> String:
 	return "legacy:" + text.sha256_text()
+
+
+# ---- 备份覆盖／旧备份档序号水位对齐（T745，D326 方案 C1，仅西游档）----
+## 账本里已结算场次的最高水位（＝所有已结算序号的最大值＋1；没有已结算场次为 0）。
+## 折进 battlesDone 且不在 battles 里的序号一律视为已结算；battles 里显式留着的行只认 settled == true。
+static func _settled_watermark(p: Dictionary) -> int:
+	var battles: Dictionary = p.get("battles", {}) if p.get("battles") is Dictionary else {}
+	var done := int(p.get(DONE, 0))
+	var high := 0
+	var d := done - 1
+	while d >= 0:
+		var k := "b:%d" % d
+		if not battles.has(k) or (battles[k] is Dictionary and bool(battles[k].get("settled", false))):
+			high = d + 1
+			break
+		d -= 1
+	for key in battles:
+		var r = battles[key]
+		if r is Dictionary and bool(r.get("settled", false)):
+			var s_key := str(key)
+			if s_key.begins_with("b:") and s_key.trim_prefix("b:").is_valid_int():
+				high = maxi(high, int(s_key.trim_prefix("b:")) + 1)
+	return high
+
+
+## 读档／开战对齐落后序号（当前序号是未结算残留行时不跳过）
+static func _catchup_seq(s: XState) -> void:
+	if not SEQ_CATCHUP or s == null or XTianqi.active(s):
+		return
+	var p = profile(s)
+	if not p is Dictionary:
+		return
+	var cur := int(s.flags.get(SEQ_FLAG, 0))
+	var battles: Dictionary = p.get("battles", {}) if p.get("battles") is Dictionary else {}
+	var row = battles.get("b:%d" % cur)
+	if row is Dictionary and not bool(row.get("settled", false)):
+		return
+	var wm := _settled_watermark(p)
+	if cur < wm:
+		s.flags[SEQ_FLAG] = wm
+
+
+# ---- 星级仓库跨档（T745，D326 方案 B，仅西游档）----
+## 存入星级仓库前：记下本档 profile 编号（写盘失败由 rollback_star_deposit 还原）
+static func before_star_deposit(s: XState, rec: Dictionary) -> Dictionary:
+	if not _xiyou_fix(s) or not is_gear(rec):
+		return {}
+	var snap := {"touched": true, "had_src": rec.has(STAR_SRC_KEY), "prev_src": rec.get(STAR_SRC_KEY)}
+	var pid := str(s.flags.get(PROFILE_FLAG, ""))
+	if pid == "" and storage_error == "":
+		var p = profile(s)
+		if p != null:
+			pid = str(s.flags.get(PROFILE_FLAG, ""))
+	if pid != "":
+		rec[STAR_SRC_KEY] = pid
+	else:
+		rec.erase(STAR_SRC_KEY)
+	return snap
+
+
+static func rollback_star_deposit(rec: Dictionary, snap: Dictionary) -> void:
+	if not bool(snap.get("touched", false)):
+		return
+	if bool(snap.get("had_src", false)):
+		rec[STAR_SRC_KEY] = snap.get("prev_src")
+	else:
+		rec.erase(STAR_SRC_KEY)
+
+
+## 从星级仓库取出后：天启篇只清来源标记不动层数；西游档按方案 B——本档取回保留原 UID 与层数，跨档取出层数归 0 并清旧 UID（下次存档／开战由 _adopt 重签本档 UID）。
+## 仓库里已存的无来源旧件：若 UID 在本档账本里算本档，否则按跨档归 0。
+static func after_star_withdraw(s: XState, rec: Dictionary) -> void:
+	if s == null or not is_gear(rec):
+		return
+	var src := str(rec.get(STAR_SRC_KEY, ""))
+	rec.erase(STAR_SRC_KEY)
+	if not _xiyou_fix(s):
+		return
+	var uid := str(rec.get(UID, ""))
+	var cur_prof := str(s.flags.get(PROFILE_FLAG, ""))
+	var l = load_ledger() if uid != "" else null
+	if cur_prof == "" and l != null:
+		var yun := str(s.flags.get(XYunshangOrders.PROFILE_FLAG, ""))
+		if yun != "":
+			cur_prof = str((l.get("legacy", {}) as Dictionary).get("yun:" + yun, ""))
+	var same_save := false
+	var ledger_row = null
+	if cur_prof != "" and uid != "" and l != null and (src == "" or src == cur_prof) and (l.profiles as Dictionary).has(cur_prof):
+		var p: Dictionary = l.profiles[cur_prof]
+		if (p.items as Dictionary).has(uid):
+			same_save = true
+			ledger_row = p.items[uid]
+			if str(s.flags.get(PROFILE_FLAG, "")) == "":
+				s.flags[PROFILE_FLAG] = cur_prof
+	if same_save:
+		if ledger_row is Dictionary and not bool(ledger_row.get("removed", false)):
+			rec[BONUS] = float(ledger_row.get("bonus", bonus(rec)))
+		describe(rec)
+		return
+	rec.erase(UID)
+	rec[BONUS] = 0.0
+	describe(rec)
+
+
+# ---- 跨设备存档导出／导入（T745，D326 ②，仅西游档）----
+static func _lookup_profile_bind(l: Dictionary, d: Dictionary, raw_text := "") -> Dictionary:
+	var flags = d.get("flags", {})
+	if flags is Dictionary:
+		var id := str(flags.get(PROFILE_FLAG, ""))
+		if id != "":
+			return {"pid": id, "legacyKey": ""}
+		var yun := str(flags.get(XYunshangOrders.PROFILE_FLAG, ""))
+		if yun != "":
+			var key := "yun:" + yun
+			var by_yun := str((l.get("legacy", {}) as Dictionary).get(key, ""))
+			if by_yun != "":
+				return {"pid": by_yun, "legacyKey": key}
+	if raw_text != "":
+		var key := identity(raw_text)
+		var by_hash := str((l.get("legacy", {}) as Dictionary).get(key, ""))
+		if by_hash != "":
+			return {"pid": by_hash, "legacyKey": key}
+	return {}
+
+
+## 导出西游档时打包本档头顶账本（只读，不含别档数据；无记录返回空字典）
+static func export_profile_bundle(d: Dictionary, raw_text := "") -> Dictionary:
+	if not CROSS_SAVE_FIX:
+		return {}
+	var l = load_ledger()
+	if l == null:
+		return {}
+	var bind := _lookup_profile_bind(l, d, raw_text)
+	var pid := str(bind.get("pid", ""))
+	if pid == "" or not (l.profiles as Dictionary).has(pid):
+		return {}
+	var prof: Dictionary = (l.profiles[pid] as Dictionary).duplicate(true)
+	if COMPACT:
+		fold(prof)
+	var out := {"version": 1, "profileId": pid, "profile": prof}
+	if str(bind.get("legacyKey", "")) != "":
+		out["legacyKey"] = str(bind.legacyKey)
+	return out
+
+
+## 校验导入包附带的头顶账本结构及与存档的绑定关系；合法返回 ""，否则返回出错原因
+static func validate_import_bundle(bundle, save_data: Dictionary, raw_save_text := "") -> String:
+	if not bundle is Dictionary:
+		return "\"头顶\"成长记录格式不对，不能导入"
+	if int(bundle.get("version", 0)) != 1:
+		return "\"头顶\"成长记录版本不兼容，不能导入"
+	var pid := str(bundle.get("profileId", ""))
+	var prof = bundle.get("profile")
+	if pid == "" or not prof is Dictionary:
+		return "\"头顶\"成长记录不完整，不能导入"
+	for k in ["items", "battles", "worldDeaths"]:
+		if not prof.get(k) is Dictionary:
+			return "\"头顶\"成长记录不完整，不能导入"
+	var rev = prof.get("revision", 0)
+	if not (rev is int or rev is float) or float(rev) < 0.0:
+		return "\"头顶\"成长记录不完整，不能导入"
+	for uid in prof.items:
+		var r = prof.items[uid]
+		if not r is Dictionary or not r.get("spec") is Dictionary:
+			return "\"头顶\"成长记录条目损坏，不能导入"
+		var b = r.get("bonus", null)
+		if not (b is int or b is float) or float(b) < 0.0 or float(b) > LIMIT:
+			return "\"头顶\"成长记录数值异常，不能导入"
+	var flags = save_data.get("flags", {})
+	var save_pid := str(flags.get(PROFILE_FLAG, "")) if flags is Dictionary else ""
+	if save_pid != "":
+		if save_pid != pid:
+			return "\"头顶\"成长记录与存档不匹配，不能导入"
+	else:
+		var lk := str(bundle.get("legacyKey", ""))
+		var yun := str(flags.get(XYunshangOrders.PROFILE_FLAG, "")) if flags is Dictionary else ""
+		var match_yun := lk != "" and yun != "" and lk == "yun:" + yun
+		var match_hash := lk != "" and raw_save_text != "" and lk == identity(raw_save_text)
+		if not match_yun and not match_hash:
+			return "\"头顶\"成长记录与存档不匹配，不能导入"
+	return ""
+
+
+## 导入西游档时还原／准备头顶账本（返回待写入存档的 data，不改调用方原字典）：
+## - 带 crown bundle：本机无该 profile 直接还原；本机已有时仅 revision 严格更高才更新（防重导旧包洗死亡减半）。
+## - 无 crown bundle（旧导出包）：本机已有该 profile 原样保留；本机缺失时为该 pid 建空 profile 并清写入副本 seq/world/known，
+##   读档由 _adopt 按孤儿规则以实例当前层数收编（不报错卡死、不白给、同旧包二次重导亦无法洗死亡减半）。
+static func prepare_import(data: Dictionary, crown: Dictionary) -> Dictionary:
+	if not CROSS_SAVE_FIX:
+		return data
+	var l = load_ledger()
+	if l == null:
+		return data
+	var profiles: Dictionary = l.profiles
+	if not crown.is_empty():
+		var pid := str(crown.get("profileId", ""))
+		var incoming: Dictionary = (crown.get("profile", {}) as Dictionary).duplicate(true)
+		if pid == "":
+			return data
+		var should_write := not profiles.has(pid)
+		if not should_write:
+			var cur_rev := int((profiles[pid] as Dictionary).get("revision", 0))
+			var inc_rev := int(incoming.get("revision", 0))
+			should_write = inc_rev > cur_rev
+		if should_write:
+			var n: Dictionary = l.duplicate(true)
+			n.profiles[pid] = incoming
+			save_ledger(n)
+		var flags = data.get("flags", {})
+		var save_pid := str(flags.get(PROFILE_FLAG, "")) if flags is Dictionary else ""
+		if save_pid == "":
+			var out := data.duplicate(false)
+			var nf: Dictionary = (flags as Dictionary).duplicate(false) if flags is Dictionary else {}
+			nf[PROFILE_FLAG] = pid
+			out["flags"] = nf
+			return out
+		return data
+	var flags = data.get("flags", {})
+	if not flags is Dictionary:
+		return data
+	var pid := str(flags.get(PROFILE_FLAG, ""))
+	if pid == "" or profiles.has(pid):
+		return data
+	var n: Dictionary = l.duplicate(true)
+	n.profiles[pid] = {"revision": 0, "items": {}, "battles": {}, "worldDeaths": {}}
+	if not save_ledger(n):
+		return data
+	var out := data.duplicate(false)
+	var nf: Dictionary = (flags as Dictionary).duplicate(false)
+	nf.erase(SEQ_FLAG)
+	nf.erase(WORLD_FLAG)
+	nf.erase(KNOWN_FLAG)
+	out["flags"] = nf
+	return out

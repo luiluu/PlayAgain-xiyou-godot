@@ -554,12 +554,12 @@ func _import_save() -> void:
 		if got.has("error"):
 			_notice("导入存档", "存档未导入：" + str(got.error))
 			return
-		_choose_import_slot(got.data))
+		_choose_import_slot(got.data, got.get("crown", {}) if got.get("crown") is Dictionary else {}))
 	if not opened:
 		_notice("导入存档", "这台设备打不开系统文件选择，导入不了。")
 
 
-func _choose_import_slot(data: Dictionary) -> void:
+func _choose_import_slot(data: Dictionary, crown: Dictionary = {}) -> void:
 	_window("导入存档：选择存档位（已有存档会先备份一份再覆盖）")
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -567,15 +567,15 @@ func _choose_import_slot(data: Dictionary) -> void:
 	for slot in range(1, XSave.SLOTS + 1):
 		var b := XUI.button(XSave.summary(slot))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.pressed.connect(_import_slot.bind(slot, data))
+		b.pressed.connect(_import_slot.bind(slot, data, crown))
 		grid.add_child(b)
 	_fit_slot_grid(grid)
 	_add_back("取消", _title)
 	_focus_first()
 
 
-func _import_slot(slot: int, data: Dictionary) -> void:
-	var err := XSaveTransfer.import_to(slot, data)
+func _import_slot(slot: int, data: Dictionary, crown: Dictionary = {}) -> void:
+	var err := XSaveTransfer.import_to(slot, data, crown)
 	_notice("导入存档", "存档未导入：" + err if err != "" else "已导入到存档 %d，可在「旧的回忆」读取。" % slot)
 
 
