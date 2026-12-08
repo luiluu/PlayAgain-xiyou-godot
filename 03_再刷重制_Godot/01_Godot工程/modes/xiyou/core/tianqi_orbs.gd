@@ -55,6 +55,7 @@ const CAP_TEXT := "同一件装备同类最多1颗，全身同类、同项属性
 static var _cfg := {}
 static var _item_views := {}
 static var _new_items := {}
+static var _cache_sig := -1
 
 
 static func on(s = null) -> bool:
@@ -68,6 +69,15 @@ static func clear_cache() -> void:
 	_cfg = {}
 	_item_views = {}
 	_new_items = {}
+	_cache_sig = -1
+
+
+## T550（T518 复核 P3-5）：SMALL_ON／ATTR_CAP 运行期切换后自动失效配置与物品视图缓存
+static func _sync_cache() -> void:
+	var sig := (1 if SMALL_ON else 0) | (2 if ATTR_CAP else 0)
+	if _cache_sig != sig:
+		clear_cache()
+		_cache_sig = sig
 
 
 # ---- 配置（XOrbs.config 的天启篇版）----
@@ -75,6 +85,7 @@ static func clear_cache() -> void:
 static func config(raw: Dictionary) -> Dictionary:
 	if raw.is_empty():
 		return raw
+	_sync_cache()
 	if not _cfg.is_empty() and is_same(_cfg.get("_src"), raw):
 		return _cfg.cfg
 	var c: Dictionary = raw.duplicate(true)
@@ -368,6 +379,7 @@ static func has_new(name: String, id: int) -> bool:
 static func new_rec(id: int, t: Array) -> Dictionary:
 	if not has_new("Items", id):
 		return {}
+	_sync_cache()
 	if _new_items.has(id):
 		return _new_items[id]
 	var k := id - NEW_FIRST
@@ -412,6 +424,7 @@ static func touches_item(id: int) -> bool:
 static func item_view(id: int, rec: Dictionary) -> Dictionary:
 	if not on():
 		return rec
+	_sync_cache()
 	var c = _item_views.get(id)
 	if c is Array and is_same(c[0], rec):
 		return c[1]

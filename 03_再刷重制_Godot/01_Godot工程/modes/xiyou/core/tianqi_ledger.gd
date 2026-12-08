@@ -1722,13 +1722,8 @@ static func param_cap(a, i: int, base: float, suit_rate: float) -> float:
 	var hub_traits := 0.0
 	var eq_traits := 0.0
 	# 同族宝珠超过上限丢掉的那几颗（XActor.all_traits 经 XOrbs.filter_traits 不算），这里也不算（复核 P1）。
-	# stat_equips 可能是视图拷贝，按「装备实例号|宝珠标记」认，不靠同一对象
-	var drops := XOrbs.cap_drops((a as XActor).equips)
-	var dropped := {}
-	for d in drops:
-		for eq0 in (a as XActor).equips:
-			if eq0 is Dictionary and str(eq0.get("instanceId", "")) != "" and (eq0.get("traits", []) as Array).any(func(t): return is_same(t, d)):
-				dropped["%s|%s|%d" % [str(eq0.instanceId), str(d.get("_codexOrb", "")), int(d.get("dataId", -1))]] = true
+	# T550（T518 复核 P3-5）：先滤普通坐骑再调 cap_drops（同 XTianqiGear.stat_list），避免老档坐骑镶高阶同族珠少计 1 件
+	var dm := _dropped_orbs_map(a as XActor)
 	for eq in (a as XActor).stat_equips():
 		var bkt := bucket_of(eq)
 		var rw_param := 0.0
@@ -1739,8 +1734,7 @@ static func param_cap(a, i: int, base: float, suit_rate: float) -> float:
 		var non_orb := 0.0
 		for t in eq.get("traits", []):
 			if t.has("_codexOrb"):
-				if drops.any(func(d): return is_same(d, t)) or (str(eq.get("instanceId", "")) != "" \
-						and dropped.has("%s|%s|%d" % [str(eq.instanceId), str(t._codexOrb), int(t.get("dataId", -1))])):
+				if _orb_trait_dropped(eq, t, dm):
 					continue
 				if int(t.get("code", 0)) == 21 and int(t.get("dataId", -1)) == i:
 					orb_traits += float(t.get("value", 1.0)) - 1.0
@@ -1793,13 +1787,14 @@ static func param_cap(a, i: int, base: float, suit_rate: float) -> float:
 
 # ---- T530：免疫折抗、自动回复分线封顶、旧百分比穿透 4:1 转无视防御（v0.16 六.4 / 九.7甲·9甲·19·21② / 附表二）----
 
-## 构建装备同族超上限丢弃宝珠的查找表（和 param_cap 同口径）
+## 构建装备同族超上限丢弃宝珠的查找表（和 param_cap／XTianqiGear.stat_list 同口径：天启篇坐骑表生效时先滤普通坐骑，避免老档坐骑高阶珠占名额）
 static func _dropped_orbs_map(a: XActor) -> Dictionary:
-	var drops := XOrbs.cap_drops(a.equips)
+	var eqs: Array = a.equips.filter(func(e): return e is Dictionary and not (e as Dictionary).is_empty() and not (XTianqiGear.mount_on() and XTianqiGear.plain_mount(e)))
+	var drops := XOrbs.cap_drops(eqs)
 	var dropped := {}
 	for d in drops:
-		for eq0 in a.equips:
-			if eq0 is Dictionary and str(eq0.get("instanceId", "")) != "" and (eq0.get("traits", []) as Array).any(func(t): return is_same(t, d)):
+		for eq0 in eqs:
+			if str(eq0.get("instanceId", "")) != "" and (eq0.get("traits", []) as Array).any(func(t): return is_same(t, d)):
 				dropped["%s|%s|%d" % [str(eq0.instanceId), str(d.get("_codexOrb", "")), int(d.get("dataId", -1))]] = true
 	return {"drops": drops, "dropped": dropped}
 
