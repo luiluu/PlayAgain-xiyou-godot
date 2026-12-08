@@ -590,7 +590,11 @@ static func _rift4_event() -> Dictionary:
 	if not RIFT4_ANIM:
 		body.append_array(_rift4_pixel_body(0))
 	else:
+		# 成立支（完整替换，T754 卡 5；大厅 v0.5 §4.2）：先 32.5s 漫画、后补播、再 9 秒实机变身
 		body.append(_c(111, [12, "CodexRift4.available()"], 0))
+		body.append(_c(355, ["CodexRift4.play();"], 1))
+		body.append(_c(355, ["CodexRift4.replayMissed();"], 1))
+		body.append(_c(355, ["CodexRift4.transformLobby();"], 1))
 		body.append(_c(0, [], 1))
 		body.append(_c(411, [], 0))
 		body.append_array(_rift4_pixel_body(1))
