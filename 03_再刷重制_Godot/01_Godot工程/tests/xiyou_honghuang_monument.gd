@@ -304,8 +304,8 @@ func _run() -> void:
 	XHonghuangMonument.NAME_OVERRIDE = null
 	await _close(map)
 
-	# 2b. 一阶／二阶／三阶 × 平时／庆典全部存在、去花盆且可调查
-	for cfg in [[1, false], [1, true], [2, false], [3, false], [3, true]]:
+	# 2b. 一阶／二阶／三阶／四阶 × 平时／庆典全部存在、去花盆且可调查
+	for cfg in [[1, false], [1, true], [2, false], [3, false], [3, true], [4, false], [4, true]]:
 		var stg: int = int(cfg[0])
 		var fest_on: bool = bool(cfg[1])
 		var tag := "stage%d_%s" % [stg, "fest" if fest_on else "reg"]
@@ -324,11 +324,21 @@ func _run() -> void:
 			var want_l := 2 if fest_on else 4
 			check("monument.%s.decay_pot_hidden" % tag, m_stg.lobby_fx.decay_furniture_count() == want_f and m_stg.lobby_fx.decay_lamp_count() == want_l,
 				[m_stg.lobby_fx.decay_furniture_count(), m_stg.lobby_fx.decay_lamp_count()])
+		elif stg == 4:
+			# 大厅四阶（T729／T733）：正式四阶底图就绪（_s4_art_ready）后隐藏三阶程序家具（0），灯具改由四阶灯层按洪荒碑／庆典隐藏
+			var want_l4 := 2 if fest_on else 4
+			check("monument.%s.decay_pot_hidden" % tag,
+				m_stg.lobby_fx != null and m_stg.lobby_fx._s4_art_ready
+				and m_stg.lobby_fx.decay_furniture_count() == 0 and m_stg.lobby_fx.decay_lamp_count() == want_l4,
+				[m_stg.lobby_fx._s4_art_ready if m_stg.lobby_fx else false,
+				 m_stg.lobby_fx.decay_furniture_count() if m_stg.lobby_fx else -1,
+				 m_stg.lobby_fx.decay_lamp_count() if m_stg.lobby_fx else -1])
 		check("monument.%s.inspect" % tag, _join(await _inspect(m_stg)).contains("首位洪荒证道者：大手子"))
 		await _close(m_stg)
 	XLobbyCorruption.STAGE_OVERRIDE = 0
 	XFest.ENABLED = false
 	XFestLobby.ENABLED = false
+	XFest.TODAY_OVERRIDE = "2000-01-01"
 
 	# ==== 3. 进西游档一次性播报（老存档真写盘读档＋同局不重复＋再读不重复＋他档独立弹）====
 	var old_s := _make_save(false, 4, 14, 22)
@@ -424,7 +434,10 @@ func _run() -> void:
 	check("tianqi.inspect_nothing", not t_tq_inspect.contains("洪荒碑") and not t_tq_inspect.contains("大手子"), t_tq_inspect)
 	await _close(m_tq)
 
-	# ==== 5. 回退开关 ENABLED = false：无碑、原花盆与三阶程序件完整恢复、不弹播报 ====
+	# ==== 5. 回退开关 ENABLED = false：无碑、原花盆与三阶／四阶程序件完整恢复、不弹播报 ====
+	# 5a. 三阶回退：TestEnv.isolate 已标记 rift4（T708），T733 合入四阶正式底图后默认 STAGE_OVERRIDE = 0 会进入四阶（_s4_art_ready 隐藏三阶家具）；
+	#     这里显式锁 STAGE_OVERRIDE = 3 验三阶 9 家具＋5 灯恢复（T747）
+	XLobbyCorruption.STAGE_OVERRIDE = 3
 	XHonghuangMonument.ENABLED = false
 	var s_off := _make_save(false, 4, 18, 10)
 	XMessageBox.transcript.clear()
@@ -442,7 +455,21 @@ func _run() -> void:
 	check("rollback.no_broadcast", not _join(XMessageBox.transcript).contains("洪荒首通播报") and not XHonghuangMonument.broadcast_seen(s_off))
 	await _close(m_off)
 
+	# 5b. 四阶回退（STAGE_OVERRIDE = 0，rift4 已看过且四阶正式底图就绪）：三阶程序家具按设计保持 0，四阶灯具由 4 恢复为 5
+	XLobbyCorruption.STAGE_OVERRIDE = 0
+	var s_off4 := _make_save(false, 4, 18, 10)
+	var m_off4 := await _open_map(s_off4, false)
+	await frames(6)
+	check("rollback.stage4_decay_restored",
+		m_off4.lobby_fx != null and m_off4.lobby_fx._s4_art_ready
+		and m_off4.lobby_fx.decay_furniture_count() == 0 and m_off4.lobby_fx.decay_lamp_count() == 5,
+		[m_off4.lobby_fx._s4_art_ready if m_off4.lobby_fx else false,
+		 m_off4.lobby_fx.decay_furniture_count() if m_off4.lobby_fx else -1,
+		 m_off4.lobby_fx.decay_lamp_count() if m_off4.lobby_fx else -1])
+	await _close(m_off4)
+
 	# 恢复开关
+	XLobbyCorruption.STAGE_OVERRIDE = 0
 	XHonghuangMonument.ENABLED = true
 	XHonghuangMonument.NAME_OVERRIDE = null
 	XHonghuangMonument.disarm_entry()
