@@ -1116,6 +1116,113 @@ func _run() -> void:
 		and absf(nat_rev_tm - 1.0) < 1e-6 and absf(nat_dec_tm - 1.0) < 1e-6,
 		[led_left, led_tm, nat_left, nat_tm, exp_tm, rev_tm, nat_rev_tm, dec_left, nat_dec_tm])
 
+	# T749（T725 核 P2-1）：连命（共生 lifelink）直接 gain(hp) 扣盾改走统一 absorb_shield 钩子，坚不可摧一致生效且 FIFO 同步；
+	# 同时覆盖未破对照、穿盾减半、无坚不可摧数值不变与西游档隔离。
+	var _fifo_sum := func(logic_obj: XBattleLogic, actor: XActor) -> float:
+		var q: Array = (XTianqiRunewordSigs.debug_state(logic_obj).get("native_shields", {}) as Dictionary).get(actor, [])
+		var total := 0.0
+		for seg in q:
+			total += float((seg as Dictionary).get("amount", 0.0))
+		return total
+	var ll_s: XState = _make_swap_state.call()
+	var ll_a0: XActor = ll_s.actor(int(swap_ids[0]))  # 坚不可摧持有者
+	var ll_a1: XActor = ll_s.actor(int(swap_ids[1]))  # 普通无招牌施放者
+	var ll_a2: XActor = ll_s.actor(int(swap_ids[2]))  # 连命（共生）受盾者
+	var ll_a3: XActor = ll_s.actor(int(swap_ids[3]))  # 连命搭档
+	_equip_rw(ll_a0, 73, ll_s, "t749_ll_shh")
+	var ll_item: Dictionary = XTianqiAlienGear.create(ll_s, "armor", 52, "plague", "huaxing", "lifelink").ok
+	ll_item.alien.config = {"actorId": ll_a2.actor_id, "partnerId": ll_a3.actor_id}
+	ll_s.gear.append(ll_item)
+	var ll_slot := ll_a2.equip_slots().find(int(ll_item.etypeId))
+	XEquipment.change(ll_s, ll_a2, ll_slot, ll_item)
+	var ll_lg := _setup_custom_battle(ll_s, [_make_regular_enemy()])
+	var ll_has_pool: bool = ll_a2.has_meta("xalien_life") and XAlienBattle.status_battle()
+	var ll_pool: Dictionary = ll_a2.get_meta("xalien_life") if ll_a2.has_meta("xalien_life") else {}
+	# 1) T725 P2-1 实证对照：持有者原生盾 100 + 普通原生盾 200，gain_hp_outside(-120) -> 剩盾 180、FIFO 合计 180、承伤 0.8、池血不变
+	ll_lg.turn = 1
+	ll_a2.shield = 0.0
+	XTianqiRunewordSigs.on_native_shield_decayed(ll_a2, 0.0)
+	var ll_pool0: float = float(ll_pool.get("current", 0.0))
+	XTianqiRunewordSigs.set_shield_caster(ll_a0)
+	ll_a2.add_shield(100.0)
+	XTianqiRunewordSigs.set_shield_caster(ll_a1)
+	ll_a2.add_shield(200.0)
+	XTianqiRunewordSigs.set_shield_caster(null)
+	var ll_routed1: bool = XAlienBattle.gain_hp_outside(ll_a2, -120.0)
+	var ll_left1: float = ll_a2.shield
+	var ll_fifo1: float = _fifo_sum.call(ll_lg, ll_a2)
+	var ll_tm1: float = XTianqiRunewordSigs.taken_mult(ll_a2, "normal", {"tianqi_logic": ll_lg})
+	var ll_pool1: float = float(ll_pool.get("current", 0.0))
+	XTianqiRunewordSigs.end_turn(ll_lg)
+	ll_a2.shield = 0.0
+	XTianqiRunewordSigs.on_native_shield_decayed(ll_a2, 0.0)
+	# 2) 未破对照：持有者原生盾 100 + 普通原生盾 200，gain_hp_outside(-60) -> 剩盾 240、FIFO 合计 240、承伤 1.0
+	ll_lg.turn = 2
+	XTianqiRunewordSigs.set_shield_caster(ll_a0)
+	ll_a2.add_shield(100.0)
+	XTianqiRunewordSigs.set_shield_caster(ll_a1)
+	ll_a2.add_shield(200.0)
+	XTianqiRunewordSigs.set_shield_caster(null)
+	var ll_routed2: bool = XAlienBattle.gain_hp_outside(ll_a2, -60.0)
+	var ll_left2: float = ll_a2.shield
+	var ll_fifo2: float = _fifo_sum.call(ll_lg, ll_a2)
+	var ll_tm2: float = XTianqiRunewordSigs.taken_mult(ll_a2, "normal", {"tianqi_logic": ll_lg})
+	XTianqiRunewordSigs.end_turn(ll_lg)
+	ll_a2.shield = 0.0
+	XTianqiRunewordSigs.on_native_shield_decayed(ll_a2, 0.0)
+	# 3) 穿盾减半＋破盾触发：持有者原生盾 100，gain_hp_outside(-200) -> 剩盾 0、FIFO 清空、承伤 0.8、池扣血 floor(100*0.5)=50
+	ll_lg.turn = 3
+	var ll_pool2: float = float(ll_pool.get("current", 0.0))
+	XTianqiRunewordSigs.set_shield_caster(ll_a0)
+	ll_a2.add_shield(100.0)
+	XTianqiRunewordSigs.set_shield_caster(null)
+	var ll_routed3: bool = XAlienBattle.gain_hp_outside(ll_a2, -200.0)
+	var ll_left3: float = ll_a2.shield
+	var ll_fifo3: float = _fifo_sum.call(ll_lg, ll_a2)
+	var ll_tm3: float = XTianqiRunewordSigs.taken_mult(ll_a2, "normal", {"tianqi_logic": ll_lg})
+	var ll_pool3: float = float(ll_pool.get("current", 0.0))
+	ll_lg.end_battle(0)
+	_check("t749_lifelink_shield_hold_by_source",
+		ll_has_pool and ll_routed1 and absf(ll_left1 - 180.0) < 1e-6 and absf(ll_fifo1 - 180.0) < 1e-6
+		and absf(ll_tm1 - 0.80) < 1e-6 and absf(ll_pool1 - ll_pool0) < 1e-6
+		and ll_routed2 and absf(ll_left2 - 240.0) < 1e-6 and absf(ll_fifo2 - 240.0) < 1e-6 and absf(ll_tm2 - 1.0) < 1e-6
+		and ll_routed3 and absf(ll_left3) < 1e-6 and absf(ll_fifo3) < 1e-6 and absf(ll_tm3 - 0.80) < 1e-6
+		and absf((ll_pool2 - ll_pool3) - 50.0) < 1e-6,
+		[ll_has_pool, ll_routed1, ll_left1, ll_fifo1, ll_tm1, ll_pool0, ll_pool1,
+		ll_routed2, ll_left2, ll_fifo2, ll_tm2, ll_routed3, ll_left3, ll_fifo3, ll_tm3, ll_pool2 - ll_pool3])
+
+	# T749 对照：无坚不可摧时连命扣盾数值完全不变（未破剩 40 池不变；100 盾吃 120 穿盾剩 0 池扣 10；承伤恒 1.0）
+	var ll2_s: XState = _make_swap_state.call()
+	var ll2_a1: XActor = ll2_s.actor(int(swap_ids[1]))
+	var ll2_a2: XActor = ll2_s.actor(int(swap_ids[2]))
+	var ll2_a3: XActor = ll2_s.actor(int(swap_ids[3]))
+	var ll2_item: Dictionary = XTianqiAlienGear.create(ll2_s, "armor", 52, "plague", "huaxing", "lifelink").ok
+	ll2_item.alien.config = {"actorId": ll2_a2.actor_id, "partnerId": ll2_a3.actor_id}
+	ll2_s.gear.append(ll2_item)
+	XEquipment.change(ll2_s, ll2_a2, ll2_a2.equip_slots().find(int(ll2_item.etypeId)), ll2_item)
+	var ll2_lg := _setup_custom_battle(ll2_s, [_make_regular_enemy()])
+	var ll2_pool: Dictionary = ll2_a2.get_meta("xalien_life") if ll2_a2.has_meta("xalien_life") else {}
+	var ll2_p0: float = float(ll2_pool.get("current", 0.0))
+	XTianqiRunewordSigs.set_shield_caster(ll2_a1)
+	ll2_a2.add_shield(100.0)
+	XTianqiRunewordSigs.set_shield_caster(null)
+	var ll2_r1: bool = XAlienBattle.gain_hp_outside(ll2_a2, -60.0)
+	var ll2_sh1: float = ll2_a2.shield
+	var ll2_p1: float = float(ll2_pool.get("current", 0.0))
+	var ll2_tm1: float = XTianqiRunewordSigs.taken_mult(ll2_a2, "normal", {"tianqi_logic": ll2_lg})
+	XTianqiRunewordSigs.set_shield_caster(ll2_a1)
+	ll2_a2.add_shield(60.0)
+	XTianqiRunewordSigs.set_shield_caster(null)
+	var ll2_r2: bool = XAlienBattle.gain_hp_outside(ll2_a2, -120.0)
+	var ll2_sh2: float = ll2_a2.shield
+	var ll2_p2: float = float(ll2_pool.get("current", 0.0))
+	var ll2_tm2: float = XTianqiRunewordSigs.taken_mult(ll2_a2, "normal", {"tianqi_logic": ll2_lg})
+	ll2_lg.end_battle(0)
+	_check("t749_lifelink_without_shield_hold_unchanged",
+		ll2_r1 and absf(ll2_sh1 - 40.0) < 1e-6 and absf(ll2_p1 - ll2_p0) < 1e-6 and absf(ll2_tm1 - 1.0) < 1e-6
+		and ll2_r2 and absf(ll2_sh2) < 1e-6 and absf((ll2_p1 - ll2_p2) - 10.0) < 1e-6 and absf(ll2_tm2 - 1.0) < 1e-6,
+		[ll2_r1, ll2_sh1, ll2_p0, ll2_p1, ll2_tm1, ll2_r2, ll2_sh2, ll2_p1 - ll2_p2, ll2_tm2])
+
 	# R1-3（P2-4）：捆仙绳行动结算入口拦截超次（连续走两次 act 与一次强制 execute，计次严格停在 1 且二次不束缚）
 	s = _new_state()
 	a0 = s.battle_members()[0]
@@ -1154,6 +1261,35 @@ func _run() -> void:
 	var xy_clean := not XTianqiRunewordSigs.on(xs) and not xlg.has_meta(XTianqiRunewordSigs.META_KEY) and not XTianqiRunewordSigs.no_ambush(xs) and XTianqiRunewordSigs.battle_skills(xa).is_empty() and absf(XTianqiRunewordSigs.normal_add(xa, xlg.enemies[0], sk101, {"tianqi_logic": xlg})) < 1e-6 and absf(XTianqiRunewordSigs.taken_mult(xa, "normal", {"tianqi_logic": xlg}) - 1.0) < 1e-6
 	xlg.end_battle(0)
 	_check("xiyou_zero_changes", xy_clean)
+
+	# T749 西游档隔离：XTianqi.active == false 时连命扣盾不触发任何天启篇来源钩子，数值与原逻辑完全一致
+	var xs2 := XState.new_game(2, 1, [8])
+	XState.current = xs2
+	var xll_a: XActor = xs2.battle_members()[0]
+	var xll_b: XActor = xs2.battle_members()[1]
+	xll_a.change_level(60)
+	xll_b.change_level(60)
+	xll_a.recover_all()
+	xll_b.recover_all()
+	var xll_item: Dictionary = XAlienation.create(xs2, "w", 1044, "boss", "lifelink").ok
+	xll_item.alien.config = {"actorId": xll_a.actor_id, "partnerId": xll_b.actor_id}
+	xll_a.equips[0] = xll_item
+	var xlg2 := XBattleLogic.new()
+	xlg2.setup(2, xs2, XBattleRandom.create("000000000000002a"))
+	var xll_has_pool: bool = xll_a.has_meta("xalien_life") and XAlienBattle.status_battle()
+	var xll_pool: Dictionary = xll_a.get_meta("xalien_life") if xll_a.has_meta("xalien_life") else {}
+	var xll_p0: float = float(xll_pool.get("current", 0.0))
+	xll_a.shield = 100.0
+	var xll_routed: bool = XAlienBattle.gain_hp_outside(xll_a, -120.0)
+	var xll_sh: float = xll_a.shield
+	var xll_p1: float = float(xll_pool.get("current", 0.0))
+	var xll_tm: float = XTianqiRunewordSigs.taken_mult(xll_a, "normal", {"tianqi_logic": xlg2})
+	var xll_isolated: bool = (not XTianqi.active(xs2) and not XTianqiRunewordSigs.on(xs2)
+		and not xlg2.has_meta(XTianqiRunewordSigs.META_KEY) and xll_has_pool and xll_routed
+		and absf(xll_sh) < 1e-6 and absf((xll_p0 - xll_p1) - 10.0) < 1e-6 and absf(xll_tm - 1.0) < 1e-6)
+	xlg2.end_battle(0)
+	_check("t749_lifelink_xiyou_isolated", xll_isolated,
+		[XTianqi.active(xs2), XTianqiRunewordSigs.on(xs2), xll_has_pool, xll_routed, xll_sh, xll_p0 - xll_p1, xll_tm])
 
 	# 恢复全局
 	XTianqiRunewordSigs.ENABLED = s_en
