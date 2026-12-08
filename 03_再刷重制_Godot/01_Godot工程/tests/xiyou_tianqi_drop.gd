@@ -35,6 +35,7 @@ func _run() -> void:
 	_battle()
 	_signature()
 	_guardian_and_dungeon()
+	_guardian_orb()
 	_filter_and_book()
 	_rare_gear()
 	_switches()
@@ -408,6 +409,240 @@ func _guardian_and_dungeon() -> void:
 	old.gain_gear("weapon", 1, 1)
 	XTianqiDrop.mark_bought(old, ob)
 	_check("legacy_not_marked", not old.gear[ob].has("tq_bought"))
+
+
+## T673（T013 2I，D331）：1～30 层守层者首胜必给 1 颗神秘珠（与 T236 并发）、各层阶表接 N03、同层含替身防重、旧档已过层读档不补、鉴定存档钉住、西游档零改动与回退开关
+func _guardian_orb() -> void:
+	var s := _tianqi_state("xunchang")
+	XState.current = s
+	var raw_orbs: Dictionary = XDB.table("CodexOrbs")
+	# 1. 无数值改动：boss_rate、1～30 逐层神秘珠号与权重与 CodexOrbs 完全一致，供 N03 进度标尺直读
+	var od: Dictionary = XTianqiDrop.table().get("orb_drop", {})
+	_check("orb_table_matches_codex", int(od.get("guardian_first", 0)) == 1
+		and is_equal_approx(float(od.get("boss_rate", -1.0)), float(raw_orbs.dropRate))
+		and is_equal_approx(float(XOrbs.config().get("dropRate", -1.0)), 0.1), [od.get("guardian_first"), od.get("boss_rate"), raw_orbs.dropRate])
+	var tbl := XTianqiDrop.orb_tier_table()
+	_check("orb_tier_table_30", tbl.size() == 30 and int(tbl[0].floor) == 1 and int(tbl[29].floor) == 30, tbl.size())
+	var band_bad := []
+	for f in range(1, 31):
+		var b := XTianqiDrop.orb_band(f)
+		var cb := XOrbs.band(f)
+		var w_a := Array(b.get("weights", [])).map(func(x): return int(x))
+		var w_b := Array(cb.get("weights", [])).map(func(x): return int(x))
+		if int(b.get("item_id", 0)) != int(cb.get("itemId", -1)) or w_a != w_b:
+			band_bad.append([f, b, cb])
+	_check("orb_bands_match_codex", band_bad.is_empty(), band_bad.slice(0, 3))
+	_check("orb_max_rank_curve", [1, 6, 7, 12, 13, 18, 19, 25, 26, 30, 0, 31].map(XTianqiDrop.orb_max_rank) == [2, 2, 3, 3, 4, 4, 5, 5, 5, 5, 0, 0],
+		[1, 6, 7, 12, 13, 18, 19, 25, 26, 30, 0, 31].map(XTianqiDrop.orb_max_rank))
+	# 2. 守层者识别（1～30 含替身，排除 31+ 与非守层者）
+	_check("orb_guardian_floor_ids", XTianqiDrop.orb_guardian_floor(4) == 1 and XTianqiDrop.orb_guardian_floor(110) == 12
+		and XTianqiDrop.orb_guardian_floor(111) == 13 and XTianqiDrop.orb_guardian_floor(466) == 30
+		and XTianqiDrop.orb_guardian_floor(748) == 13 and XTianqiDrop.orb_guardian_floor(765) == 30
+		and XTianqiDrop.orb_guardian_floor(467) == 0 and XTianqiDrop.orb_guardian_floor(1) == 0)
+	# 3. 1～30 层五段各抽代表层首胜必得 1 颗且物品号／阶位范围对（13～30 层与 T236 并发、不受 861～878／挂机屏蔽／drop_lock／难度影响）
+	var samples := [
+		[1, 4, 3027, 1, 2],
+		[12, 110, 3028, 1, 3],
+		[13, 111, 3029, 2, 4],
+		[20, 456, 3030, 3, 5],
+		[30, 466, 3031, 4, 5],
+	]
+	var sample_bad := []
+	for row in samples:
+		var fl: int = row[0]
+		var tr: int = row[1]
+		var oid: int = row[2]
+		var rmin: int = row[3]
+		var rmax: int = row[4]
+		var st := _tianqi_state("zhengdao" if fl >= 20 else "xunchang")
+		XState.current = st
+		st.set_variable(20, fl)
+		if fl >= 13:
+			st.set_variable(861 + (fl - 13), 1)  # 即使 861～878 已非 0 也不跳过（D331：与 T236 并发）
+		st.hang_up_active = true
+		st.hang_up_origin = Vector2i(1, 1)
+		st.flags.erase("HangUpProhibited")
+		XHangUp.settings(st)["DropShield"] = true
+		var lg := XBattleLogic.new()
+		lg.setup(tr, st)
+		for e in lg.enemies:
+			e.hp = 0
+		var d1: Array = (lg.rewards().drops as Array).filter(func(d): return d.get("guardian_orb", false))
+		var d2: Array = (lg.rewards().drops as Array).filter(func(d): return d.get("guardian_orb", false))
+		var pre_claimed := XTianqiDrop.guardian_orb_claimed(st, fl)
+		var before_cnt := st.item_count(oid)
+		lg.drop_lock = true
+		lg.grant(lg.rewards())
+		lg.end_battle(0)
+		var b := XTianqiDrop.orb_band(fl)
+		var rks: Array = b.get("ranks", [0, 0])
+		if d1.size() != 1 or int(d1[0].id) != oid or d1 != d2 or pre_claimed \
+				or st.item_count(oid) != before_cnt + 1 or not XTianqiDrop.guardian_orb_claimed(st, fl) \
+				or int(rks[0]) != rmin or int(rks[1]) != rmax:
+			sample_bad.append([fl, tr, d1, pre_claimed, st.item_count(oid), rks])
+	_check("orb_first_win_guaranteed_five_bands", sample_bad.is_empty(), sample_bad)
+	# 3b. 败／逃不提前记已领；再次真打赢首胜照常必得 1 颗；且得到的神秘珠走 XOrbs.identify 鉴定阶位对、存档钉住（读档不能刷）
+	var s_id := _tianqi_state("xunchang")
+	XState.current = s_id
+	s_id.set_variable(20, 13)
+	var lg_lose := XBattleLogic.new()
+	lg_lose.setup(111, s_id)
+	for e in lg_lose.enemies:
+		e.hp = 0
+	var _preview_drops: Array = lg_lose.rewards().drops
+	lg_lose.end_battle(1)  # 未胜利，不调 grant
+	var after_lose_claimed := XTianqiDrop.guardian_orb_claimed(s_id, 13)
+	var lg_win := XBattleLogic.new()
+	lg_win.setup(111, s_id)
+	for e in lg_win.enemies:
+		e.hp = 0
+	lg_win.grant(lg_win.rewards())
+	lg_win.end_battle(0)
+	var snap_id: String = JSON.stringify(s_id.to_dict())
+	var id_r1 := XOrbs.identify(s_id, 3029, 1)
+	var s_id_reload := XState.from_dict(JSON.parse_string(snap_id))
+	XState.current = s_id_reload
+	var id_r2 := XOrbs.identify(s_id_reload, 3029, 1)
+	var out1_id := int(id_r1.outputs[0].id) if bool(id_r1.get("ok", false)) and (id_r1.outputs as Array).size() == 1 else 0
+	var out1_rank := int(XOrbs.config().get("items", {}).get(str(out1_id), {}).get("rank", 0))
+	_check("orb_lose_no_claim_and_identify_pinned", not after_lose_claimed and XTianqiDrop.guardian_orb_claimed(s_id, 13)
+		and bool(id_r1.get("ok", false)) and bool(id_r2.get("ok", false))
+		and out1_rank >= 2 and out1_rank <= 4 and id_r1.outputs == id_r2.outputs, [after_lose_claimed, id_r1, id_r2, out1_rank])
+	# 3c. 背包满（9999）进宝珠坊暂存箱 orb_state.inbox 并记已领
+	XState.current = s
+	s.set_variable(20, 1)
+	s.items[3027] = XOrbs.MAX_ITEMS
+	var inbox_before := int(s.orb_state.inbox.get("3027", 0))
+	var lg_ov := XBattleLogic.new()
+	lg_ov.setup(4, s)
+	for e in lg_ov.enemies:
+		e.hp = 0
+	var ov_drops: Array = (lg_ov.rewards().drops as Array).filter(func(d): return d.get("guardian_orb", false))
+	lg_ov.grant(lg_ov.rewards())
+	lg_ov.end_battle(0)
+	_check("orb_overflow_to_inbox", ov_drops.is_empty() and int(s.orb_state.inbox.get("3027", 0)) == inbox_before + 1
+		and XTianqiDrop.guardian_orb_claimed(s, 1), [ov_drops, s.orb_state.inbox])
+	s.items.erase(3027)
+	# 4. 同一层防重（含替身页，且存读档后 float/int 兼容仍防重）
+	# 4a. 先打 13 层正身 111 赢后（即使 var20 仍是 13），再打正身 111 或替身 748／798（含存读档往返）绝不给第二颗
+	var s_dup := _tianqi_state("xunchang")
+	XState.current = s_dup
+	s_dup.set_variable(20, 13)
+	var lg13_a := XBattleLogic.new()
+	lg13_a.setup(111, s_dup)
+	for e in lg13_a.enemies:
+		e.hp = 0
+	lg13_a.grant(lg13_a.rewards())
+	lg13_a.end_battle(0)
+	var pv13_same := XTianqiDrop.preview_guardian_orb(s_dup, 111)
+	var pv13_si := XTianqiDrop.preview_guardian_orb(s_dup, 748)
+	var pv13_si2 := XTianqiDrop.preview_guardian_orb(s_dup, 798)
+	var s_dup_reload := XState.from_dict(JSON.parse_string(JSON.stringify(s_dup.to_dict())))
+	XState.current = s_dup_reload
+	var cnt_before_si := s_dup_reload.item_count(3029)
+	var lg13_si := XBattleLogic.new()
+	lg13_si.setup(748, s_dup_reload)
+	for e in lg13_si.enemies:
+		e.hp = 0
+	var d13_si: Array = (lg13_si.rewards().drops as Array).filter(func(d): return d.get("guardian_orb", false))
+	lg13_si.grant(lg13_si.rewards())
+	lg13_si.end_battle(0)
+	_check("orb_same_floor_and_standin_no_repeat", s_dup.item_count(3029) == 1
+		and not bool(pv13_same.grant) and bool(pv13_same.already_cleared)
+		and not bool(pv13_si.grant) and bool(pv13_si.already_cleared)
+		and not bool(pv13_si2.grant) and bool(pv13_si2.already_cleared)
+		and d13_si.is_empty() and s_dup_reload.item_count(3029) == cnt_before_si,
+		[pv13_same, pv13_si, pv13_si2, d13_si])
+	# 4b. 反向：先打 14 层替身 749 赢了必给 1 颗 3029，再打正身 118 不给第二颗
+	var s_si_first := _tianqi_state("xunchang")
+	XState.current = s_si_first
+	s_si_first.set_variable(20, 14)
+	var lg14_si := XBattleLogic.new()
+	lg14_si.setup(749, s_si_first)
+	for e in lg14_si.enemies:
+		e.hp = 0
+	lg14_si.grant(lg14_si.rewards())
+	lg14_si.end_battle(0)
+	var pv14_main := XTianqiDrop.preview_guardian_orb(s_si_first, 118)
+	_check("orb_standin_first_blocks_main", s_si_first.item_count(3029) == 1
+		and XTianqiDrop.guardian_orb_claimed(s_si_first, 14)
+		and not bool(pv14_main.grant) and bool(pv14_main.already_cleared), [s_si_first.item_count(3029), pv14_main])
+	# 5. 旧档已过的层读档不补发（新口径只对以后的首胜生效）
+	var s_legacy := _tianqi_state("xunchang")
+	s_legacy.set_variable(20, 21)  # 1～20 层均已过，且没有 orb_got 记录
+	s_legacy.set_variable(861, 1)
+	s_legacy.set_variable(868, 1)
+	var s_legacy_loaded := XState.from_dict(JSON.parse_string(JSON.stringify(s_legacy.to_dict())))
+	XState.current = s_legacy_loaded
+	var backfill_sum := 0
+	for oid in [3027, 3028, 3029, 3030, 3031]:
+		backfill_sum += s_legacy_loaded.item_count(oid)
+	var pv_leg1 := XTianqiDrop.preview_guardian_orb(s_legacy_loaded, 4)
+	var pv_leg13 := XTianqiDrop.preview_guardian_orb(s_legacy_loaded, 111)
+	var pv_leg13_si := XTianqiDrop.preview_guardian_orb(s_legacy_loaded, 748)
+	var pv_leg20 := XTianqiDrop.preview_guardian_orb(s_legacy_loaded, 456)
+	var lg_leg13 := XBattleLogic.new()
+	lg_leg13.setup(111, s_legacy_loaded)
+	for e in lg_leg13.enemies:
+		e.hp = 0
+	var d_leg13: Array = (lg_leg13.rewards().drops as Array).filter(func(d): return d.get("guardian_orb", false))
+	lg_leg13.grant(lg_leg13.rewards())
+	lg_leg13.end_battle(0)
+	# 未过的 21 层（var20=21）首胜仍必给 1 颗 3030
+	var lg_leg21 := XBattleLogic.new()
+	lg_leg21.setup(457, s_legacy_loaded)
+	for e in lg_leg21.enemies:
+		e.hp = 0
+	var d_leg21: Array = (lg_leg21.rewards().drops as Array).filter(func(d): return d.get("guardian_orb", false))
+	lg_leg21.grant(lg_leg21.rewards())
+	lg_leg21.end_battle(0)
+	_check("orb_legacy_cleared_no_backfill_future_ok", backfill_sum == 0 and s_legacy_loaded.orb_state.inbox.is_empty()
+		and not bool(pv_leg1.grant) and bool(pv_leg1.already_cleared)
+		and not bool(pv_leg13.grant) and bool(pv_leg13.already_cleared)
+		and not bool(pv_leg13_si.grant) and bool(pv_leg13_si.already_cleared)
+		and not bool(pv_leg20.grant) and bool(pv_leg20.already_cleared)
+		and d_leg13.is_empty() and not XTianqiDrop.guardian_orb_claimed(s_legacy_loaded, 13)
+		and d_leg21.size() == 1 and int(d_leg21[0].id) == 3030 and s_legacy_loaded.item_count(3030) == 1
+		and XTianqiDrop.guardian_orb_claimed(s_legacy_loaded, 21),
+		[backfill_sum, pv_leg13, d_leg13, d_leg21])
+	# 6. 西游档零改动 + 回退开关 GUARDIAN_ORB = false + 与 GENERIC = false 解耦
+	var old := XState.new_game_blank()
+	old.set_variable(20, 1)
+	XState.current = old
+	var pv_old := XTianqiDrop.preview_guardian_orb(old, 4)
+	var pv_old_13 := XTianqiDrop.preview_guardian_orb(old, 111)
+	var lg_old := XBattleLogic.new()
+	lg_old.setup(111, old)
+	for e in lg_old.enemies:
+		e.hp = 0
+	_check("orb_xiyou_untouched", not XTianqiDrop.guardian_orb_on(old) and not bool(pv_old.grant) and not bool(pv_old_13.grant)
+		and (lg_old.rewards().drops as Array).filter(func(d): return d.get("guardian_orb", false)).is_empty(), [pv_old, pv_old_13])
+	lg_old.end_battle(1)
+	var s_off := _tianqi_state("xunchang")
+	XState.current = s_off
+	s_off.set_variable(20, 1)
+	XTianqiDrop.GUARDIAN_ORB = false
+	var pv_off := XTianqiDrop.preview_guardian_orb(s_off, 4)
+	var pv_off_13 := XTianqiDrop.preview_guardian_orb(s_off, 111)
+	var lg_off := XBattleLogic.new()
+	lg_off.setup(4, s_off)
+	for e in lg_off.enemies:
+		e.hp = 0
+	var off_drops: Array = (lg_off.rewards().drops as Array).filter(func(d): return d.get("guardian_orb", false))
+	lg_off.grant(lg_off.rewards())
+	lg_off.end_battle(0)
+	XTianqiDrop.GUARDIAN_ORB = true
+	_check("orb_switch_off", not bool(pv_off.grant) and not bool(pv_off_13.grant)
+		and off_drops.is_empty() and not XTianqiDrop.guardian_orb_claimed(s_off, 1), [pv_off, pv_off_13, off_drops])
+	XTianqiDrop.GENERIC = false
+	var lg_only_orb := XBattleLogic.new()
+	lg_only_orb.setup(4, s_off)
+	for e in lg_only_orb.enemies:
+		e.hp = 0
+	var only_orb: Array = (lg_only_orb.rewards().drops as Array).filter(func(d): return d.get("guardian_orb", false))
+	XTianqiDrop.GENERIC = true
+	lg_only_orb.end_battle(1)
+	_check("orb_independent_of_generic", only_orb.size() == 1 and int(only_orb[0].id) == 3027, only_orb)
 
 
 ## 第四期：挂机屏蔽掉落时低于门槛的折成钱；图鉴掉率用招牌面板概率、不列交给通用掉落的行
