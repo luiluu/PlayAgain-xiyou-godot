@@ -832,7 +832,12 @@ func _test_tianqi() -> void:
 
 func _test_window() -> void:
 	XLobbyCorruption.STAGE4_LIGHT_FX = false   # 热切那一刻灯光层按设计直接跳四阶值，像素连续只比地表与前景
+	T.TEST_STILL_CAMERA = true
 	await _window_hot_cut_pixels()
+	await _window_shader_matches_pure()
+	T.TEST_STILL_CAMERA = false
+	await _window_camera(Vector2i(1280, 720))
+	await _window_camera(Vector2i(1600, 720))
 	XLobbyCorruption.STAGE4_LIGHT_FX = true
 
 
@@ -841,6 +846,8 @@ func _window_hot_cut_pixels() -> void:
 	var map := await open_s3_lobby(14, 25)
 	await frames(30)
 	var fx := map.lobby_fx
+	await RenderingServer.frame_post_draw
+	var mem_before := Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED)
 	var done := start(map)
 	var node := node_of(map)
 	var before: Image = null
@@ -855,12 +862,104 @@ func _window_hot_cut_pixels() -> void:
 	after = get_viewport().get_texture().get_image()
 	check("window.snapshot_ok", node._snap_state == 1 and not node.degraded)
 	var diff := _image_diff(before, after, map)
+	if out_dir != "":
+		before.save_png(out_dir.path_join("t743_cut_before.png"))
+		after.save_png(out_dir.path_join("t743_cut_after.png"))
+		var d := Image.create_empty(before.get_width(), before.get_height(), false, Image.FORMAT_RGB8)
+		for y in before.get_height():
+			for x in before.get_width():
+				var ca := before.get_pixel(x, y)
+				var cb := after.get_pixel(x, y)
+				var v := maxf(absf(ca.r - cb.r), maxf(absf(ca.g - cb.g), absf(ca.b - cb.b)))
+				d.set_pixel(x, y, Color(v * 4.0, v * 4.0, v * 4.0) if v > 24.0 / 255.0 else Color.BLACK)
+		d.save_png(out_dir.path_join("t743_cut_diff.png"))
+		if node._ground_snap != null:
+			node._ground_snap.get_image().save_png(out_dir.path_join("t743_snap_ground.png"))
+		if node._front_snap != null:
+			node._front_snap.get_image().save_png(out_dir.path_join("t743_snap_front.png"))
 	check("window.hot_cut_continuity", diff[0] <= 0.02, diff)
-	print("[T743] hot_cut diff ratio=", diff[0], " max=", diff[1], " lifted=", node._lifted.size(), " mem_peak=", mem_peak, " snap_peak=", node.peak_texture_mem)
+	print("[T743] hot_cut diff ratio=", diff[0], " max=", diff[1], " lifted=", node._lifted.size(), " mem_before=", mem_before, " mem_peak=", mem_peak, " snap_peak=", node.peak_texture_mem)
 	await wait_until(func(): return done[0])
 	await frames(10)
 	print("[T743] mem_after=", Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED))
 	await close(map)
+
+
+## 冻结在 3 个时刻，各取 5 格格内一点，屏幕像素＝快照按纯函数（位移、变暗、透明度）预乘合成到「撤掉快照后的画面」上
+func _window_shader_matches_pure() -> void:
+	var map := await open_s3_lobby(14, 25)
+	await frames(10)
+	var done := start(map)
+	var node := node_of(map)
+	await wait_until(func(): return node.hot_cut_done and node.t >= 2.0)
+	node.frozen = true
+	# 只比快照层：旧涡、碎屑、四阶灯层（z=15 整厅压暗）先藏起来
+	for n in [node._old_vortex, node._debris_node, map.lobby_fx._s4_lamp_layer]:
+		if is_instance_valid(n):
+			n.visible = false
+	var ct := get_viewport().get_canvas_transform()
+	var cells := [Vector2i(12, 20), Vector2i(17, 22), Vector2i(10, 23), Vector2i(16, 24), Vector2i(19, 21)]
+	var worst := 0.0
+	var partial := 0
+	for at in [2.98, 3.4, 3.62]:
+		node.seek(at)
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		var shown := get_viewport().get_texture().get_image()
+		node._ground_sprite.visible = false
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		var under := get_viewport().get_texture().get_image()
+		node._ground_sprite.visible = true
+		for c: Vector2i in cells:
+			var tc := node.cell_time(c)
+			var a := T.collapse_alpha(tc, at)
+			var off := T.collapse_offset(tc, T._phase01(c), at)
+			var u := 1.0 - a
+			if u > 0.05 and u < 0.95:
+				partial += 1
+			var world := Vector2(c * 48) + Vector2(24.5, 36.5)
+			var sp: Vector2 = ct * world
+			var dst := under.get_pixel(int(sp.x), int(sp.y))
+			var got := shown.get_pixel(int(sp.x), int(sp.y))
+			var k := (1.0 - 0.45 * u) * (1.0 - u)
+			# 下沉量是小数，着色器与 CPU 取整可能差一行：取 ±1 行里最接近的（验到 1 像素量化）
+			var best := 9.0
+			for dy in [-1, 0, 1]:
+				var src := (world - off).floor() + Vector2(0, dy)
+				var inside := Vector2i((src / 48.0).floor()) == c and u < 1.0
+				var snap := node._ground_image.get_pixel(int(src.x), int(src.y)) if inside else Color(0, 0, 0, 0)
+				var cover := snap.a * (1.0 - u)
+				var expect := Color(snap.r * k + dst.r * (1.0 - cover), snap.g * k + dst.g * (1.0 - cover), snap.b * k + dst.b * (1.0 - cover))
+				best = minf(best, maxf(absf(expect.r - got.r), maxf(absf(expect.g - got.g), absf(expect.b - got.b))))
+			worst = maxf(worst, best)
+	print("[T743] shader_vs_pure worst=", worst * 255.0, " partial=", partial)
+	check("window.shader_matches_pure", worst <= 10.0 / 255.0 and partial >= 3, [worst * 255.0, partial])
+	node.frozen = false
+	await wait_until(func(): return done[0])
+	await close(map)
+
+
+## 镜头：到位误差 ≤1px，结束回到原值 ±0.5px（西游档 1280×720 视口；更宽的窗口按 canvas_items 留黑边，视口不变）
+func _window_camera(size: Vector2i) -> void:
+	get_window().size = size
+	await frames(5)
+	var map := await open_s3_lobby(4, 16)
+	var start_center := map.camera.get_screen_center_position()
+	var done := start(map)
+	var node := node_of(map)
+	var worst := 0.0
+	while not done[0]:
+		await get_tree().process_frame
+		if is_instance_valid(node) and not node.done and node.t > 1.0 and node.t < 8.1:
+			worst = maxf(worst, (map.camera.get_screen_center_position() - node._cam_shake).distance_to(T.VORTEX_PX))
+	await frames(2)
+	var back := map.camera.get_screen_center_position().distance_to(start_center)
+	print("[T743] camera ", size, " vp=", get_viewport().get_visible_rect().size, " worst=", worst, " back=", back)
+	check("window.camera_%dx%d" % [size.x, size.y], worst <= 1.0 and back <= 0.5, [worst, back])
+	await close(map)
+	get_window().size = Vector2i(1280, 720)
+	await frames(5)
 
 
 func _image_diff(a: Image, b: Image, map: XMapScene) -> Array:

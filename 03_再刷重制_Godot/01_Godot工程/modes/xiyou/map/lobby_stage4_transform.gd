@@ -46,6 +46,8 @@ const INPUT_LAYER := 87   # 地图黑幕（80）之上、三阶漫画（88）之
 static var TEST_FAKE_SNAPSHOT := false
 ## 测试用：快照永远不出帧（验超时降级）
 static var TEST_SNAPSHOT_NEVER := false
+## 测试用：镜头不动、不震（热切帧前后逐像素比对要同一机位）
+static var TEST_STILL_CAMERA := false
 ## 测试用：像素路径新曲预载失败／末帧换曲失败（验 BGM 矩阵的坏流两行）
 static var TEST_FAIL_BGM_PRELOAD := false
 static var TEST_FAIL_BGM_REPLACE := false
@@ -97,6 +99,8 @@ var _rng := RandomNumberGenerator.new()
 var _shake_rng := RandomNumberGenerator.new()
 var _cam_target := Vector2.ZERO
 var _cam_shake := Vector2.ZERO
+var _fx_frozen := false      # 截快照那一帧起到热切停住 lobby_fx 逐帧动画（光尘、角光呼吸、三阶涡帧），热切帧才能和快照逐像素一致
+var _vortex_frame0 := 0
 var _input_layer: CanvasLayer
 var _black: ColorRect
 var _black_phase := 0        # 0 无，1 变黑，2 亮回
@@ -297,6 +301,7 @@ func _capture() -> void:
 		_mark(item, GROUND_BIT)
 	for item in front:
 		_mark(item, FRONT_BIT)
+	_freeze_fx(true)
 	var vg := _snap_viewport(GROUND_BIT, false)
 	var vf := _snap_viewport(FRONT_BIT, true)
 	await RenderingServer.frame_post_draw
@@ -480,8 +485,10 @@ func _hot_cut() -> void:
 		_restore_lifts()
 		return
 	fx.set_stage4_reveal(0.0)
+	_freeze_fx(false)
 	_old_vortex = fx.take_old_vortex() if fx._s4_vortex_ready else null
 	if _old_vortex != null:
+		_vortex_frame0 = _old_vortex.frame
 		add_child(_old_vortex)
 		_old_vortex.z_as_relative = false
 		_old_vortex.z_index = LIVE_LIFT_Z
@@ -528,6 +535,15 @@ func _hot_cut() -> void:
 	if _veil != null:
 		_veil.modulate.a = 0.0
 	host._stage4_fade_old_bgm()
+
+
+func _freeze_fx(on: bool) -> void:
+	if on == _fx_frozen or not is_instance_valid(fx):
+		return
+	if on and not fx.is_processing():
+		return
+	_fx_frozen = on
+	fx.set_process(not on)
 
 
 func _snap_sprite(label: String, tex: Texture2D, z: int, mat: Material) -> Sprite2D:
@@ -652,7 +668,7 @@ func _apply_time() -> void:
 		_old_vortex.scale = Vector2.ONE * lerpf(1.0, OLD_VORTEX_SCALE, g)
 		_old_vortex.position = OLD_VORTEX_FROM.lerp(VORTEX_PX, g)
 		_old_vortex.modulate.a = 1.0 - clampf((t - 2.6) / 0.6, 0.0, 1.0)
-		_old_vortex.frame = int(t * 12.0) % 32
+		_old_vortex.frame = (_vortex_frame0 + int((t - hot_cut_time()) * 12.0)) % 32 if XLobbyCorruption.fx_on() else 8
 	if _veil != null:
 		_veil.modulate.a = clampf((t - 3.0) / 1.0, 0.0, 1.0)
 	# ② 前景快照碎落、新前景淡入
@@ -697,6 +713,9 @@ func _update_camera() -> void:
 	_cam_shake = Vector2.ZERO
 	if amp > 0.0 and not frozen:
 		_cam_shake = Vector2(roundf(_shake_rng.randf_range(-amp, amp)), roundf(_shake_rng.randf_range(-amp, amp) * 0.6))
+	if TEST_STILL_CAMERA:
+		k = 0.0
+		_cam_shake = Vector2.ZERO
 	host.cine_offset = _cam_target * k + _cam_shake
 	if t >= total():
 		host.cine_offset = Vector2.ZERO
@@ -952,6 +971,7 @@ func elapsed_real() -> float:
 
 
 func _cleanup_visuals() -> void:
+	_freeze_fx(false)
 	_stop_sfx()
 	_unmark()
 	_free_viewports()
