@@ -20,6 +20,7 @@
 - 变异核对：上面七处改法逐一临时改回，对应用例都会变红（P1-1 3 条、P1-2 5 条、P1-3 2 条、P2-1 5 条、P2-2 2 条、P2-3 1 条＋后续崩、P3-1 2 条），改回后 183/183。
 - 动到的共用函数：`XDemonCrown.transaction`（西游档开关开时多写一个 `tip` 键，revision 照旧；`xiyou_demon_crown`／`_compact`／`_floor`／`xiyou_t622_pity` 全过）、`XDemonCrown._grant`（只多一个 `star` 条目判断，开关关照旧补发）、`XDemonCrown.before_star_deposit`（多一个可选参数 `undo`，唯一调用方 `XStarWarehouse.deposit_gear`）、`XStarWarehouse.withdraw_gear`（多一道 `star_withdraw_blocked`，非头顶、天启档、开关关恒放行）、`XSaveTransfer.import_to`／`export_text`（签名不变）。`prepare_import` 删除，全库无其它调用方（`git grep -n prepare_import` 为空）。
 - R1 验证（本机，`pgrep -x Godot` 每次 ≤2，临时 HOME、`--audio-driver Dummy`、测试模式关）：`xiyou_t745_crown` 183/183、`xiyou_demon_crown` 106/106、`xiyou_demon_crown_compact` 48/48、`xiyou_t622_pity` 192/192、`xiyou_star_warehouse` 99/99、`xiyou_save_transfer` 47/47、`xiyou_save_seal` 127/127、`xiyou_warehouse_crown` 153/153、`xiyou_demon_crown_floor` 116/116、`xiyou_platform` 162/162；`语法检查.py` 0 问题、`发行空壳.py check` 通过、`工具回归.py` 全过。
+- R1 云端选测：通过，基准 `1576659f6`、提交 `200e3d919`，33 个场景、2 片（最长 9.3 分钟），https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/48050468854（前台 `云端选测.py wait` 等完）；`交付自检.py` 可以交付（快车道）。
 - 玩家导出档复验（只读副本进临时 HOME，导出档是发行密钥封存的，探针按 `XSaveSeal.key_file_override` 原地读私密仓密钥、不复制；临时探针跑完即删，不提交；原件 sha256 前后一致）31/31：新设备导入两件保留 → 3 胜涨层 → 死亡减半 → 同机重导旧包不洗不复制；本机导出→别的设备多打 4 场→本机又死一次→导回本机按分叉保留本机层数；一件跨档存入新档取出、穿着打赢不存档读回只留仓库原件，原档取回保层；本机账本水位领先（`battlesDone=800`）读档对齐、3 胜恢复涨层。层数与 R0 报告一致（`5.2481/45.5491 → 8.2294/48.4096`，死亡 `→24.2048`）。
 
 ## 依据与口径
