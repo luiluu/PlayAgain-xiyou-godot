@@ -236,6 +236,11 @@ func _update_stop() -> void:
 func _update_self_movement() -> void:
 	if page.is_empty():
 		return
+	# 四阶变身演出（T743）接管：已经迈出的一步照常走完（这里只在停着时调），之后不再起步
+	var scene = _map_scene()
+	if scene is XMapScene and scene.cine_hold:
+		_idle_count = 0
+		return
 	_update_flee_distance()
 	if int(_ecp.stagger) > 0:
 		_ecp.stagger -= 1

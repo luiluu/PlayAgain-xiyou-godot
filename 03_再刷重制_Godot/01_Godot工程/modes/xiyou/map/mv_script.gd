@@ -152,6 +152,14 @@ static func run(code: String, interp) -> Array:
 	if _re("^CodexRift3\\.replayMissed\\(\\);?$").search(js) != null:
 		await _replay_rift3_missed(interp)
 		return []
+	# 四阶实机变身演出（T743）：所有路径最后都经这一条；演出期间换了图，原解释器不再往下跑旧图的指令
+	if js == "CodexRift4.transformLobby();":
+		if interp.host_alive() and interp.host.has_method("play_stage4_transform"):
+			var serial: int = interp.host.map_serial
+			await interp.host.play_stage4_transform()
+			if interp.host_alive() and interp.host.map_serial != serial:
+				interp.cancel()
+		return []
 	if js == "CodexRift4.refreshLobby();":
 		if interp.host_alive() and interp.host.has_method("refresh_stage4_lobby"):
 			interp.host.refresh_stage4_lobby(true)
