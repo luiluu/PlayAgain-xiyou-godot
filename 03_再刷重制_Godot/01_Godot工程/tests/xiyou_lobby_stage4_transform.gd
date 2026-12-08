@@ -337,7 +337,6 @@ func _test_natural() -> void:
 		if not is_instance_valid(node):
 			break
 		if fx._s4_applied and not prev_applied:
-			print("[T743] hot cut t=", node.t, " old=", node._old_vortex, " vready=", fx._s4_vortex_ready, " s3=", fx.stage4_layer("vortex_s3"))
 			cut_t = node.t
 			cut_max = int(XLobbyCorruption.record(XState.current).maxStage)
 			old_sprite = node._old_vortex
@@ -801,12 +800,16 @@ func _test_degrade() -> void:
 	var node := node_of(map)
 	var s3 := map.lobby_fx.stage4_layer("vortex_s3")
 	var lifted := [false]
+	# 演出节点放完当帧自释放：拿弱引用，免得 lambda 捕获到已释放对象报错（云端把 ERROR 行判失败）
+	var node_ref: WeakRef = weakref(node)
+	var s3_ref: WeakRef = weakref(s3)
 	var probe := func():
-		if is_instance_valid(node) and node.hot_cut_done and is_instance_valid(s3) and s3.z_index == T.LIVE_LIFT_Z:
+		var n = node_ref.get_ref()
+		var v = s3_ref.get_ref()
+		if n != null and n.hot_cut_done and v != null and v.z_index == T.LIVE_LIFT_Z:
 			lifted[0] = true
 		return done2[0]
 	await wait_until(probe)
-	print("[T743] b_missing run=", map.stage4_last_run, " s3=", s3, " lifted=", lifted, " done=", done2[0])
 	check("degrade.b_missing_keeps_s3_vortex", s3 != null and is_instance_valid(s3) and lifted[0]
 		and s3.z_index == -7 and s3.scale == Vector2.ONE and not map.lobby_fx._s4_vortex_ready)
 	_restore_vortex_fixture()
