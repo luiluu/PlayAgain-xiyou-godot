@@ -25,6 +25,8 @@ SOLID_BOX = 24
 BRIDGE_BOX = 28
 BRIDGE_MIN_RATIO = 0.75
 WATER_EDGE_MARGIN = 6  # 涉水桥面格在 48x48 外圈 6px 内需留出透明像素以露 A1 水面
+# 已按整格口径交付的地图（T741 Map187、T742 Map195）；其余旧画卡仍按格心 24×24 验收。
+FULL_OPAQUE_WALK_MAPS = frozenset({"Map187", "Map195"})
 PNG_SIG = b"\x89PNG\r\n\x1a\n"
 
 
@@ -396,9 +398,9 @@ def verify_map(
         suffix = f" ... 共 {len(bad_solids)} 格" if len(bad_solids) > 12 else ""
         errors.append(f"可走/事件格中心 24×24 未达到实心（α≥0.9）：{sample}{suffix}")
 
-    # 4b. Map187 的深渊缺口必须退入不可走区，所有干地可走格整格不透。
+    # 4b. 整格口径地图（FULL_OPAQUE_WALK_MAPS）的深渊缺口必须退入不可走区，所有干地可走格整格不透。
     stats: dict[str, int] = {}
-    if map_key == "Map187":
+    if map_key in FULL_OPAQUE_WALK_MAPS:
         walk_dry = walk_cells - water_cells
         bad_walk_full_opaque: list[tuple[int, int]] = []
         zero_alpha_cells = 0
@@ -823,6 +825,18 @@ def run_self_test(geometry: dict) -> int:
             and r11.stats.get("walk_full_opaque_zero_cells", 0) == 0
         )
         cases.append(("FAIL_Map187_可走格(21,7)边缘侵入6px_α254", ok11))
+
+        # 用例 17（失败，覆盖 T742 R1 P2-1）：Map195 可走格 (21,12) 顶缘缺口切进 11px（格心 24×24 仍实心，复现退回时只靠格心过关的情形）
+        d12 = root / "fail_map195_walk_edge"
+        d12.mkdir()
+        _make_synthetic_map("Map195", d12, geometry, walk_edge_cut_cells={(21, 12): (11, 0)})
+        r12 = verify_map("Map195", d12, geometry)
+        ok12 = (
+            (not r12.passed)
+            and ((21, 12) not in r12.failed_cells.get("solid", []))
+            and r12.failed_cells.get("walk_full_opaque") == [(21, 12)]
+        )
+        cases.append(("FAIL_Map195_可走格(21,12)缺口切进11px", ok12))
 
     all_ok = True
     for name, ok in cases:
