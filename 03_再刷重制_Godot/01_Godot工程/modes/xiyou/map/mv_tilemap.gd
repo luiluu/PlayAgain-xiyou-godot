@@ -16,6 +16,8 @@ const HALF := TS / 2
 var map: Dictionary
 var flags: Array = []
 var sheets: Array = []          # 9 张：A1 A2 A3 A4 A5 B C D E
+## 换画的水面可以自带岸影。此开关只控制 A1 底格上的原四分块阴影。
+var hide_a1_base_shadows := false
 var upper := false
 var anim_frame := 0
 var _has_a1 := false
@@ -294,6 +296,8 @@ func _tiles_at(x: int, y: int) -> Array:
 	var t2 := tile(x, y, 2)
 	var t3 := tile(x, y, 3)
 	var shadow := tile(x, y, 4)
+	if shadow != 0 and hide_a1_base_shadows and MVTiles.is_a1(t0):
+		shadow = 0
 	var upper_t1 := tile(x, y - 1, 1)
 	var lower := []
 	var up := []
