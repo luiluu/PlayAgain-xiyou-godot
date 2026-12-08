@@ -34,9 +34,31 @@ class _MockHost:
 		return 0
 
 
+class _NoSerialHost:
+	extends RefCounted
+	var msgs: Array[Dictionary] = []
+	var played := 0
+	var transformed := 0
+
+	func show_message(msg: Dictionary) -> int:
+		msgs.append(msg.duplicate(true))
+		return 0
+
+	func play_rift4_anim() -> void:
+		played += 1
+
+	func play_stage4_transform() -> void:
+		transformed += 1
+
+
+class _BareHost:
+	extends RefCounted
+
+
 class _MockInterp:
 	extends RefCounted
 	var host
+	var cancelled := false
 
 	func _init(h) -> void:
 		host = h
@@ -44,8 +66,11 @@ class _MockInterp:
 	func host_alive() -> bool:
 		return host != null
 
+	func cancel() -> void:
+		cancelled = true
+
 	func is_cancelled() -> bool:
-		return false
+		return cancelled
 
 
 func check(tag: String, ok: bool, detail = null) -> void:
@@ -357,6 +382,25 @@ func _test_replay_missed_unit() -> void:
 	XRift4Anim.missed_lines = ["sense", "devour"]
 	await MVScript.run("CodexRift4.replayMissed();", _MockInterp.new(host_tq))
 	check("replay.tianqi_blocked", host_tq.msgs.is_empty() and XRift4Anim.missed_lines.is_empty(), host_tq.msgs)
+
+	# R1 回归：无 map_serial 的替身宿主（如 xiyou_script_census 的 CensusHost）跑三条 CodexRift4 路由不报 int(null) 且不误 cancel
+	XState.new_game(3, 1, [8, 9, 10])
+	var no_serial := _NoSerialHost.new()
+	var it_ns := _MockInterp.new(no_serial)
+	XRift4Anim.missed_lines = ["stay"]
+	var u1: Array = await MVScript.run("CodexRift4.play();", it_ns)
+	var u2: Array = await MVScript.run("CodexRift4.replayMissed();", it_ns)
+	var u3: Array = await MVScript.run("CodexRift4.transformLobby();", it_ns)
+	check("replay.no_serial_host_safe", u1.is_empty() and u2.is_empty() and u3.is_empty()
+		and no_serial.played == 1 and no_serial.msgs.size() == 1 and no_serial.transformed == 1
+		and XRift4Anim.missed_lines.is_empty() and not it_ns.cancelled,
+		[u1, u2, u3, no_serial.played, no_serial.msgs.size(), no_serial.transformed, it_ns.cancelled])
+	var bare := _BareHost.new()
+	var it_bare := _MockInterp.new(bare)
+	XRift4Anim.missed_lines = ["after"]
+	var ub: Array = await MVScript.run("CodexRift4.replayMissed();", it_bare)
+	check("replay.bare_host_clears_without_crash", ub.is_empty() and XRift4Anim.missed_lines.is_empty() and not it_bare.cancelled,
+		[ub, XRift4Anim.missed_lines, it_bare.cancelled])
 
 
 func _test_p3_1_drop_hold_restores_fx() -> void:
