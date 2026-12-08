@@ -8,7 +8,7 @@ extends RefCounted
 ## 所以 format／game 另取名字；原版 MV 的 JSON 存档认得出来，但照规矩不读（不迁移 MV 旧存档）。
 ## 文件选择走 DisplayServer.file_dialog_show（安卓是系统 SAF，返回的 content:// 可以直接给 FileAccess）。
 ## 导入到已有存档的格时，先把那格原样复制成 save_N.json.before_import_<时间>.json 再写（可找回）。
-## 原版导入还会带 aux（魔冠、云裳在存档外的成长记录），这里没做：只搬存档本身（O-208）。
+## 原版导入还会带 aux（魔冠、云裳在存档外的成长记录），云裳暂未做；西游档头顶账本自 T745（D326）起随导出附带并在导入时还原（O-208／O-715）。
 
 const FORMAT := "kyo-remake-save-json-v1"
 ## 封存（XSaveSeal，D28）开着时的导出格式：外层 JSON 照旧，存档本身是封存字节的 base64（sealed），改了就导不进来
@@ -69,12 +69,25 @@ static func export_text(slot: int) -> Dictionary:
 	var d = XSave._parse(r.text)
 	if not XSave.valid_data(d):
 		return {"error": "存档为空或损坏"}
+	var is_tq := is_tianqi_data(d)
+	var crown := {} if is_tq else XDemonCrown.export_profile_bundle(d, str(r.text))
 	if XSaveSeal.active_now():
 		# valid_data 会就地还原同档去重，导出原文（读出来的那份字）再封一次，内容与存档一字不差
-		return {"text": JSON.stringify({"format": FORMAT_SEALED, "game": GAME, "slot": slot,
-			"exportedAt": Time.get_datetime_string_from_system(), "sealed": Marshalls.raw_to_base64(XSaveSeal.seal(str(r.text)))}), "tianqi": is_tianqi_data(d)}
-	return {"text": JSON.stringify({"format": FORMAT, "game": GAME, "slot": slot,
-		"exportedAt": Time.get_datetime_string_from_system(), "data": d}), "tianqi": is_tianqi_data(d)}
+		var wrap := {"format": FORMAT_SEALED, "game": GAME, "slot": slot,
+			"exportedAt": Time.get_datetime_string_from_system(), "sealed": Marshalls.raw_to_base64(XSaveSeal.seal(str(r.text)))}
+		if not crown.is_empty():
+			wrap["crownSealed"] = Marshalls.raw_to_base64(XSaveSeal.seal(JSON.stringify(crown)))
+		return {"text": JSON.stringify(wrap), "tianqi": is_tq}
+	if not crown.is_empty() and d.get("flags") is Dictionary and str(d.flags.get(XDemonCrown.PROFILE_FLAG, "")) == "":
+		# T745 R1（P2-3）：明文导出的 data 是解析后的字典，导入端算不出原文身份；把档案编号写进导出那份（游戏下次存档本来也会写上），两端按编号对得上
+		d = d.duplicate(false)
+		d["flags"] = (d.flags as Dictionary).duplicate(false)
+		d.flags[XDemonCrown.PROFILE_FLAG] = str(crown.profileId)
+	var plain_wrap := {"format": FORMAT, "game": GAME, "slot": slot,
+		"exportedAt": Time.get_datetime_string_from_system(), "data": d}
+	if not crown.is_empty():
+		plain_wrap["crown"] = crown
+	return {"text": JSON.stringify(plain_wrap), "tianqi": is_tq}
 
 
 ## 把导出 JSON 写到选好的位置（安卓是 content:// URI）。返回出错原因，成功为 ""。
@@ -107,14 +120,31 @@ static func read_import(path: String) -> Dictionary:
 	return got
 
 
-static func _parse_sealed(bytes: PackedByteArray) -> Dictionary:
+static func _parse_sealed(bytes: PackedByteArray, raw_out: Array = []) -> Dictionary:
 	var r := XSaveSeal.unseal(bytes)
 	if not r.ok:
 		return {"error": XSaveSeal.FAIL_TEXT + "：这个存档文件被改动过或已损坏，不能导入"}
 	var data = XSave._parse(r.text)
 	if not XSave.valid_data(data):
 		return {"error": "JSON 缺少完整的游戏存档数据，或是更新版本的存档"}
+	raw_out.append(str(r.text))
 	return {"data": data}
+
+
+static func _parse_crown_sealed(value: Dictionary, data: Dictionary, raw_save_text: String) -> Dictionary:
+	if not value.has("crownSealed") or not XDemonCrown.CROSS_SAVE_FIX or is_tianqi_data(data):
+		return {}
+	if not value.get("crownSealed") is String:
+		return {"error": XSaveSeal.FAIL_TEXT + "：\"头顶\"成长记录格式不对，不能导入"}
+	var raw := Marshalls.base64_to_raw(str(value.get("crownSealed", "")))
+	var ur := XSaveSeal.unseal(raw)
+	if not ur.ok:
+		return {"error": XSaveSeal.FAIL_TEXT + "：\"头顶\"成长记录被改动过或已损坏，不能导入"}
+	var parsed = XSave._parse(str(ur.text))
+	var why := XDemonCrown.validate_import_bundle(parsed, data, raw_save_text)
+	if why != "":
+		return {"error": why}
+	return {"crown": parsed}
 
 
 static func parse_import(text: String) -> Dictionary:
@@ -123,6 +153,7 @@ static func parse_import(text: String) -> Dictionary:
 	if not (value is Dictionary):
 		return {"error": "这不是 JSON 存档"}
 	var data = value
+	var crown := {}
 	if value.has("format"):
 		if str(value.format) == MV_FORMAT:
 			return {"error": "这是原版（西游 MOD）的存档，重制版读不了原版存档"}
@@ -130,7 +161,16 @@ static func parse_import(text: String) -> Dictionary:
 			return {"error": "这不是本游戏的 JSON 存档"}
 		if str(value.format) == FORMAT_SEALED:
 			var raw := Marshalls.base64_to_raw(str(value.get("sealed", ""))) if value.get("sealed") is String else PackedByteArray()
-			return _parse_sealed(raw)
+			var raw_save := []
+			var got := _parse_sealed(raw, raw_save)
+			if got.has("error"):
+				return got
+			var cr := _parse_crown_sealed(value, got.data, str(raw_save[0]) if not raw_save.is_empty() else "")
+			if cr.has("error"):
+				return cr
+			if cr.has("crown"):
+				got["crown"] = cr.crown
+			return got
 		data = value.get("data")
 	if XSaveSeal.active_now() and not ACCEPT_PLAIN_IMPORT:
 		return {"error": "这是旧版本导出的存档（没有签名），不能导入；请用当前版本重新导出"}
@@ -138,15 +178,27 @@ static func parse_import(text: String) -> Dictionary:
 		return {"error": "JSON 缺少完整的游戏存档数据，或是更新版本的存档"}
 	if XSaveSeal.active_now():
 		XHonghuangTitles.strip_unsealed(data)  # T493 返修 P1-1：没签名的明文导入不带洪荒首证／洪荒·阿夜（只能兑换码给）
-	return {"data": data}
+	elif XDemonCrown.CROSS_SAVE_FIX and not is_tianqi_data(data) and value.has("format") and value.has("crown"):
+		var why := XDemonCrown.validate_import_bundle(value.get("crown"), data, "")
+		if why != "":
+			return {"error": why}
+		crown = value.get("crown")
+	var out := {"data": data}
+	if not crown.is_empty():
+		out["crown"] = crown
+	return out
 
 
 ## 写进第 slot 格。那格有档时先原样复制一份 .before_import_<时间>.json。返回出错原因，成功为 ""。
-static func import_to(slot: int, data: Dictionary) -> String:
+static func import_to(slot: int, data: Dictionary, crown: Dictionary = {}) -> String:
 	if slot < 1 or slot > XSave.SLOTS:
 		return "存档位不对"
 	if XTianqiZhengdaoWipe.import_blocked(data):  # T627：写入入口再拦一道（不经 read_import 直接调的也不写）
 		return XTianqiZhengdaoWipe.IMPORT_BLOCKED_TEXT
+	# T745 R1（P2-2）：存档与头顶账本按一笔走——先算好两份（不写盘），写盘时先账本后存档，存档写失败把账本退回原样
+	var plan := XDemonCrown.plan_import(data, crown) if XDemonCrown.CROSS_SAVE_FIX and not is_tianqi_data(data) else {"data": data, "ledger": null}
+	if plan.has("error"):
+		return str(plan.error)
 	if DirAccess.make_dir_recursive_absolute(XSave.dir()) != OK:
 		return "建不了存档目录"
 	var target := XSave.path(slot)
@@ -158,7 +210,15 @@ static func import_to(slot: int, data: Dictionary) -> String:
 		var keep := XSaveSeal.unique_name("%s.before_import_%s" % [target, Time.get_datetime_string_from_system().replace(":", "")], ".json")
 		if DirAccess.copy_absolute(target, keep) != OK:
 			return "原来那格存档备份不了，没有导入"
-	if not XSaveSeal.write_file(target, JSON.stringify(data)):  # .ksv 封存、.json 明文；读回核对后才替换
+	var undo := {}
+	if plan.get("ledger") is Dictionary:
+		undo = XDemonCrown.ledger_undo_point()
+		if not XDemonCrown.save_ledger(plan.ledger):
+			XDemonCrown.forget_ledger()
+			return XDemonCrown.IMPORT_LEDGER_FAIL_TEXT
+	if not XSaveSeal.write_file(target, JSON.stringify(plan.data)):  # .ksv 封存、.json 明文；读回核对后才替换
+		if not undo.is_empty() and not XDemonCrown.restore_ledger(undo):
+			return "替换存档失败，\"头顶\"成长记录也没能退回原样"
 		return "替换存档失败"
 	XSaveSlim.forget(target)  # 这格换成了导入的内容：瘦没瘦过下次存档重新看
 	XSaveSlim.prune_import_backups(target)  # 导入前的备份每格只留最近几份（XSaveSlim.IMPORT_BACKUPS）

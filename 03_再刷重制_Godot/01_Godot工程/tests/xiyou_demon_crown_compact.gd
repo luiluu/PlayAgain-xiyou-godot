@@ -147,6 +147,7 @@ func _script(compact: bool) -> Array:
 
 func _run() -> void:
 	XMessageBox.auto = true
+	XDemonCrown.SEQ_CATCHUP = false  # T745 D326 C1 另在 xiyou_t745_crown 专项测；这里验证 O-458 账本压缩与原版逐场回放完全等价
 	seed(20261114)
 	var dir := OS.get_user_data_dir().path_join("test_xiyou_demon_crown_compact_%d" % OS.get_process_id())
 	DirAccess.make_dir_recursive_absolute(dir)
@@ -260,6 +261,7 @@ func _run() -> void:
 	check("crash_death_refight", float(_now()[4]) > float(b3) * 0.5 and float(_now()[4]) < float(b3) and bool(_rows()["b:3"].settled), [_now(), b3])
 
 	XDemonCrown.COMPACT = true
+	XDemonCrown.SEQ_CATCHUP = true
 	for f in DirAccess.get_files_at(dir):
 		DirAccess.remove_absolute(dir.path_join(f))
 	DirAccess.remove_absolute(dir)

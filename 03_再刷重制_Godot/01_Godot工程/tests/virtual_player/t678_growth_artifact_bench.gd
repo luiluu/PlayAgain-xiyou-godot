@@ -90,6 +90,7 @@ class HitLogic extends "res://tests/virtual_player/vp_battle_logic.gd":
 
 	func _execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool) -> float:
 		var hp0 := float(t.hp)
+		var shield0 := maxf(0.0, float(t.shield))
 		var buffed_now := _watch(u) and XHubris.active_bonus(u) > 0.0
 		var out := super._execute_hp_damage(u, t, value, drain)
 		if not (t is XEnemy):
@@ -106,11 +107,19 @@ class HitLogic extends "res://tests/virtual_player/vp_battle_logic.gd":
 		var overkill := float(t.hp) <= 0.0
 		var base := loss
 		if (framed or buffed_now) and ratio > 1.0:
-			var absorbed := 0.0 if overkill else maxf(0.0, value - loss)  # 没打穿：进扣血入口的值与真掉血之差就是护盾／限额吃掉的
-			base = clampf(value / ratio - absorbed, 0.0, minf(hp0, loss))
+			# T725：带盾目标不能把「护盾吸收＋破盾减半」当成常数差（value - loss 含破盾后减半比例）；
+			# 改按同套管线对无扬名入参 v_no = value / ratio 复算导入倍率与原生护盾吸收／破盾减半。
+			var v_no := value / ratio
+			if v_no > 0.0 and XImportedBalance.scales(u, t, _reflecting):
+				v_no = XImportedBalance.reduced(v_no, u)
+			if shield0 > 0.0 and v_no > 0.0:
+				var rem := maxf(0.0, v_no - shield0)
+				var red := XBattler._shield_param("damageReduction", "0.5")
+				v_no = floorf(rem * (1.0 - red)) if rem > 0.0 else 0.0
+			base = clampf(v_no, 0.0, minf(hp0, loss))
 		hits.append({"kind": "hit" if (framed or not buffed_now) else "nobase", "out": loss, "base": base,
 			"buffed": framed or buffed_now, "ratio": ratio, "phys": not item.is_empty() and XHubris._physical(item),
-			"skill": int(item.get("id", 0)), "hp0": hp0, "value": value, "overkill": overkill})
+			"skill": int(item.get("id", 0)), "hp0": hp0, "shield0": shield0, "value": value, "overkill": overkill})
 		return out
 
 
@@ -269,6 +278,7 @@ func _pick_phys_team(tpl: String) -> Dictionary:
 			return {"team": tinfo, "dps_idx": dps_idx, "tank_idx": tank_idx}
 	if dps_actor > 0:
 		push_error("T678 --dps-actor=%d 不在 %s 档前 %d 支阵容里" % [dps_actor, tpl, list.size()])
+		return {}
 	var fallback: Dictionary = list[0]
 	return {"team": fallback, "dps_idx": 0, "tank_idx": 2}
 
@@ -551,6 +561,11 @@ func _run_slot_suite() -> void:
 	clear_pick_cache()
 
 	var picked := _pick_phys_team(slot_tpl)
+	if picked.is_empty():
+		XEnemy.force_roll = -1.0
+		_cleanup_crown(tmp_crown, prev_crown_path)
+		get_tree().quit(2)
+		return
 	var tinfo: Dictionary = picked.team
 	var dps_idx := int(picked.dps_idx)
 	var tank_idx := int(picked.tank_idx)
@@ -793,6 +808,10 @@ func _run_selftest() -> void:
 	artifact_mode = "none"
 	clear_pick_cache()
 	var picked := _pick_phys_team(slot_tpl)
+	if picked.is_empty():
+		XEnemy.force_roll = -1.0
+		get_tree().quit(2)
+		return
 	var tinfo: Dictionary = picked.team
 	var dps_id := int(tinfo.field[int(picked.dps_idx)])
 	var built := _build_state(slot_tpl, template_diff(slot_tpl), tinfo, slot_floor, floor_level_cap(slot_floor), slot_line, base_seed + 4242)
@@ -862,8 +881,26 @@ func _run_selftest() -> void:
 	# 独立对照：同招同目标真打一下无扬名的实扣，应等于扬名那一下换算回的基准（只差取整）
 	checks["buffed_base_eq_real_unbuffed_hit"] = h2.size() == 1 and h4.size() == 1 and absf(float(h2[0].base) - float(h4[0].out)) <= maxf(3.0, float(h4[0].out) * 0.001)
 	checks["unbuffed_base_eq_out"] = h4.size() >= 1 and h4.all(func(h): return not bool(h.buffed) and float(h.base) == float(h.out))
+	# ⑤ T725 带盾目标：给目标加半管可被击穿的原生护盾，验证扬名下换算的无扬名基准等于同盾下真实无扬名实扣（不把破盾减半当常数吸收）
+	var sh_amt := floorf(pv_no * 0.4)
+	e.hp = e.mhp
+	e.shield = sh_amt
+	XHubris._award(lg, a, item, 0)
+	n0 = lg.hits.size()
+	lg.apply(a, sk, e)
+	var h5_buf: Array = lg.hits.slice(n0)
+	XHubris._buff.erase(int(a.actor_id))
+	a.param_mark_dirty()
+	e.hp = e.mhp
+	e.shield = sh_amt
+	n0 = lg.hits.size()
+	lg.apply(a, sk, e)
+	var h5_no: Array = lg.hits.slice(n0)
+	detail["shielded"] = {"shield": sh_amt, "buf": hit_table(h5_buf), "no": hit_table(h5_no)}
+	checks["shielded_base_eq_real_unbuffed_hit"] = h5_buf.size() == 1 and h5_no.size() == 1 and float(h5_no[0].out) > 0.0 and absf(float(h5_buf[0].base) - float(h5_no[0].out)) <= maxf(3.0, float(h5_no[0].out) * 0.002)
 	# ① 过量
 	XHubris._award(lg, a, item, 0)
+	e.shield = 0.0
 	e.hp = 1.0
 	n0 = lg.hits.size()
 	lg.horseman_strike(a, e, sk, 100000.0, false)  # 有行动资源上下文的直调扣血入口（execute_hp_damage 不带技能）
