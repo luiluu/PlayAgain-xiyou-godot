@@ -2117,13 +2117,15 @@ func start_battle(troop_id: int, can_escape: bool, can_lose: bool, random_encoun
 			await get_tree().physics_frame
 		_end_battle_bgm(battle)
 	battle.queue_free()
-	ui.remove_child(battle)  # 同一事件可以紧接着开下一战，上一场须先从地图移除。
 	if out != null:
 		out.start_in(XBattleTransition.FADE_FRAMES)
 		out.step()
 		XBattleTransition.note({"phase": "back", "fade": out.opacity})
 		await get_tree().physics_frame
 		out.queue_free()
+	# 等正常释放，避免入场协程还在运行时把节点移出树，也让连续事件战各自独占地图。
+	if is_instance_valid(battle) and battle.is_inside_tree():
+		await battle.tree_exited
 	if is_instance_valid(chars):
 		chars.process_mode = Node.PROCESS_MODE_INHERIT
 	_in_battle = false

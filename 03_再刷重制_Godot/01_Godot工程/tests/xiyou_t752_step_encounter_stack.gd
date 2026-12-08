@@ -264,7 +264,7 @@ func _check_event_battles() -> void:
 	map._set_busy(true)
 	_finish_next_battle()
 	var first := await map.start_battle(TROOP, true, true)
-	# 两场事件战可相邻执行；第一场在它的 finished 信号返回之前就该离树。
+	# 两场事件战可相邻执行，第一场离树后开战调用才返回。
 	var first_detached := not map.ui.get_children().any(func(child): return child is XBattleScene)
 	_finish_next_battle()
 	var second := await map.start_battle(TROOP, true, true)
