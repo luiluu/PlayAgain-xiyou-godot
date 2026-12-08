@@ -385,23 +385,23 @@ func _check_b3_b5_recipes_scheme_a() -> void:
 		and str(bp75.get("name", "")) == "配方:麒麟对剑*星" and int(bp75.effects[0].dataId) == 1299,
 		[bp74.get("name"), bp75.get("name")])
 
-	# CE 1298/1299 学 463/464；W73 + 236×50 → W74；W74 + 640×50 → W75
+	# CE 1298/1299 学 466/467（T757 从 463/464 迁至无冲突表外号段）；W73 + 236×50 → W74；W74 + 640×50 → W75
 	await _run_ce(s, 1298)
 	await _run_ce(s, 1299)
-	var r463 := XCrafting.recipe(463)
-	var r464 := XCrafting.recipe(464)
-	check("b3a_ce_learns_463_464", not r463.is_empty() and not r464.is_empty() and XCrafting.known(s, r463) and XCrafting.known(s, r464))
+	var r_w74 := XCrafting.recipe(XQilinxing.RECIPE_W74)
+	var r_w75 := XCrafting.recipe(XQilinxing.RECIPE_W75)
+	check("b3a_ce_learns_w74_w75", not r_w74.is_empty() and not r_w75.is_empty() and XCrafting.known(s, r_w74) and XCrafting.known(s, r_w75))
 	s.gain_gear("weapon", 73, 1)
 	s.gain_item(236, 50)
-	check("b3a_r463_craftable", XCrafting.craftable(s, r463))
-	var out74 := XCrafting.craft(s, r463, 0.0)
-	check("b3a_r463_crafted_w74", int(out74.get("id", 0)) == 74 and s.gear_count("weapon", 73) == 0 and s.gear_count("weapon", 74) == 1 and s.item_count(236) == 0)
+	check("b3a_rw74_craftable", XCrafting.craftable(s, r_w74))
+	var out74 := XCrafting.craft(s, r_w74, 0.0)
+	check("b3a_rw74_crafted_w74", int(out74.get("id", 0)) == 74 and s.gear_count("weapon", 73) == 0 and s.gear_count("weapon", 74) == 1 and s.item_count(236) == 0)
 	var w74_inst: Dictionary = s.gear.filter(func(e): return e.kind == "weapon" and int(e.base) == 74)[0]
 	check("b3a_crafted_w74_has_holy200", is_equal_approx(float(w74_inst.get("yep", {}).get("elementAmplify", {}).get("8", 0.0)), 2.0))
 	s.gain_item(640, 50)
-	check("b3a_r464_craftable", XCrafting.craftable(s, r464))
-	var out75 := XCrafting.craft(s, r464, 0.0)
-	check("b3a_r464_crafted_w75", int(out75.get("id", 0)) == 75 and s.gear_count("weapon", 74) == 0 and s.gear_count("weapon", 75) == 1 and s.item_count(640) == 0)
+	check("b3a_rw75_craftable", XCrafting.craftable(s, r_w75))
+	var out75 := XCrafting.craft(s, r_w75, 0.0)
+	check("b3a_rw75_crafted_w75", int(out75.get("id", 0)) == 75 and s.gear_count("weapon", 74) == 0 and s.gear_count("weapon", 75) == 1 and s.item_count(640) == 0)
 	var w75_inst: Dictionary = s.gear.filter(func(e): return e.kind == "weapon" and int(e.base) == 75)[0]
 	check("b3a_crafted_w75_has_holy250", is_equal_approx(float(w75_inst.get("yep", {}).get("elementAmplify", {}).get("8", 0.0)), 2.5))
 
@@ -716,7 +716,15 @@ func _check_fast_path_and_rollback() -> void:
 	check("rollback_lead_0", XLeadActor.skill_of(142) == 0)
 	check("rollback_tashui_no_0.35", not s.actor(142).action_plus_set().has(0.35))
 	check("rollback_out_recs_empty", XDB.rec("Items", XQilinxing.ITEM_BP_W74).is_empty() and XDB.rec("Skills", XQilinxing.SKILL_LEAD_DARK_JUSTICE).is_empty())
-	check("rollback_recipes_458", XCrafting.recipes().size() == 458 and XCrafting.recipe(460).is_empty() and XCrafting.recipe(463).is_empty())
+	check("rollback_recipes_qilinxing",
+		XCrafting.recipe(XQilinxing.RECIPE_YUTIAN).is_empty() and XCrafting.recipe(XQilinxing.RECIPE_MINGDI).is_empty()
+		and XCrafting.recipe(XQilinxing.RECIPE_W74).is_empty() and XCrafting.recipe(XQilinxing.RECIPE_W75).is_empty())
+	var was_fb := XXiyouForgeBooks.ENABLED
+	XXiyouForgeBooks.ENABLED = false
+	XXiyouForgeBooks.clear_cache()
+	check("rollback_recipes_458", XCrafting.recipes().size() == 458 and XCrafting.recipe(460).is_empty() and XCrafting.recipe(461).is_empty() and XCrafting.recipe(463).is_empty() and XCrafting.recipe(466).is_empty())
+	XXiyouForgeBooks.ENABLED = was_fb
+	XXiyouForgeBooks.clear_cache()
 	XQilinxing.ENABLED = true
 	XQilinxing.clear_cache()
 
@@ -740,7 +748,8 @@ func _check_tianqi_zero_impact() -> void:
 	check("tq_lead_0", XLeadActor.skill_of(142) == 0)
 	check("tq_tashui_no_0.35", not tq_on.actor(142).action_plus_set().has(0.35))
 	check("tq_no_extra_recipes_or_bps",
-		XCrafting.recipes().size() == 458 and XCrafting.recipe(460).is_empty() and XCrafting.recipe(463).is_empty()
+		XCrafting.recipes().size() == 458 and XCrafting.recipe(460).is_empty() and XCrafting.recipe(461).is_empty()
+		and XCrafting.recipe(463).is_empty() and XCrafting.recipe(XQilinxing.RECIPE_W74).is_empty()
 		and XDB.rec("Items", XQilinxing.ITEM_BP_W74).is_empty() and XDB.rec("Items", XQilinxing.ITEM_BP_W75).is_empty()
 		and XDB.rec("Skills", XQilinxing.SKILL_LEAD_DARK_JUSTICE).is_empty())
 	# R1 P2-3：天启篇档关新 AI 开关，146 普攻估伤保持原版回退值（不被放大 100 倍）

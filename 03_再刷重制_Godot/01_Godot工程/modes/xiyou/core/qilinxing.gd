@@ -41,8 +41,8 @@ const SKILL_LEAD_DARK_JUSTICE := 19601  # B9 142 首位专属领袖效果技（�
 const STATE_LEAD_DARK_JUSTICE := 19601  # B9 142 首位专属领袖状态（仅战斗生效，8 维 ×1.05、爆伤 +25%）
 const LEAD_FLAVOR := "黑暗之中的正义，罪业吾负，只为天下靖平。"
 const LEAD_EFFECT_TEXT := "天海麒麟星位于出战首位时，出战成员爆伤 +25%、全属性 +5%，仅在战斗中生效。"
-const ITEM_BP_W74 := 3501               # B3 方案 A：配方:麒麟对剑*极（E584 0.5% 掉，调 CE 1298 学配方 463）
-const ITEM_BP_W75 := 3502               # B3 方案 A：配方:麒麟对剑*星（E601 0.5% 掉，调 CE 1299 学配方 464）
+const ITEM_BP_W74 := 3501               # B3 方案 A：配方:麒麟对剑*极（E584 0.5% 掉，调 CE 1298 学配方 466）
+const ITEM_BP_W75 := 3502               # B3 方案 A：配方:麒麟对剑*星（E601 0.5% 掉，调 CE 1299 学配方 467）
 const ENEMY_BP_DROPS := {584: ITEM_BP_W74, 601: ITEM_BP_W75}
 
 const STATE_YUTIAN := 2291
@@ -70,8 +70,8 @@ const CE_DEMON_VALUE := 9039
 
 const RECIPE_YUTIAN := 460
 const RECIPE_MINGDI := 462
-const RECIPE_W74 := 463
-const RECIPE_W75 := 464
+const RECIPE_W74 := 466  # T757：从 463 迁至无冲突表外号段（463 归还 Item 3045 光明独角兽）
+const RECIPE_W75 := 467  # T757：从 464 迁至无冲突表外号段
 
 # ---- A2：原版 installTransplantGapBackfillRuntime.js（64 行）常量 ----
 const BACKFILL_FLAG := "_transplantGapBackfill"
@@ -177,7 +177,7 @@ static func out_rec(table_name: String, id: int, base_table: Array) -> Dictionar
 	return r
 
 
-## B3/B5 方案 A（Kyo 12-05 定案，仅西游档经 XCrafting 暴露）：战甲 460/462（珠宝）与专武 463/464（打造）
+## B3/B5 方案 A（Kyo 12-05 定案，仅西游档经 XCrafting 暴露）：战甲 460/462（珠宝）与专武 466/467（打造，T757 迁出 463/464）
 static func extra_recipes() -> Array:
 	if not ENABLED:
 		return []
@@ -796,6 +796,10 @@ static func backfill(s: XState) -> int:
 
 static func _is_recruited(s: XState, actor_id: int) -> bool:
 	return s.party.has(actor_id) or s.saved_actors.has(actor_id)
+
+
+static func owns_base_gear(s: XState, kind: String, base_id: int) -> bool:
+	return _owns_base_gear(s, kind, base_id)
 
 
 static func _owns_base_gear(s: XState, kind: String, base_id: int) -> bool:
