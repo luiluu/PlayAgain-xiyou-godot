@@ -104,6 +104,7 @@ var _black_t := 0.0
 var _skip_pending := false
 var _skip_hold := {}         # 跳过那一下按着的键：{kind, id, device}
 var _held_released := true
+var _echo_guard := false
 var _sfx: Array[AudioStreamPlayer] = []
 var _cues := []              # [[时刻, 名字, 音量 0..1, 音调 0..2]]
 var _cue_index := 0
@@ -826,6 +827,18 @@ func _build_input_layer() -> void:
 
 
 func _input(e: InputEvent) -> void:
+	if _echo_guard:
+		# 演出已交还：只吃跳过那一下的按住重复（echo），松开就走；别的输入照常给后面的旁白与地图
+		var id := _press_id(e)
+		if not id.is_empty() and id == _skip_hold:
+			if _is_press(e):
+				return
+			if e is InputEventKey and e.echo or e.is_pressed():
+				XKeyMap.handled(self)
+			elif not e.is_pressed():
+				_held_released = true
+				queue_free()
+		return
 	if not (e is InputEventKey or e is InputEventJoypadButton or e is InputEventScreenTouch \
 			or e is InputEventMouseButton or e is InputEventJoypadMotion or e is InputEventMouseMotion \
 			or e is InputEventScreenDrag or e is InputEventAction):
@@ -859,6 +872,17 @@ static func _is_press(e: InputEvent) -> bool:
 	if e is InputEventKey:
 		return e.pressed and not e.echo
 	return e.pressed
+
+
+## 等满 1 秒还按着：节点留下来只吃这一键的 echo，直到松开（长按不翻掉后面的 after 旁白，P3-13）
+func still_held() -> bool:
+	return not _held_released and not _skip_hold.is_empty()
+
+
+func enter_echo_guard() -> void:
+	_echo_guard = true
+	if is_instance_valid(_input_layer):
+		_input_layer.queue_free()
 
 
 ## 演出画完后，跳过那一下若还按着，继续吃输入直到松开（最多 1 秒真实时间）

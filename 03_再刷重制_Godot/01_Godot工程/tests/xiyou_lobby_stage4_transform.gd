@@ -83,6 +83,8 @@ func _run() -> void:
 		await _test_simple()
 	if want("pixel_event"):
 		await _test_pixel_event()
+	if want("held_after"):
+		await _test_pixel_held_after()
 	T.TEST_FAKE_SNAPSHOT = false
 	if want("degrade"):
 		await _test_degrade()
@@ -719,6 +721,42 @@ func _test_pixel_event() -> void:
 			and XState.current.self_switch(4, XRift.RIFT4, "A"), lines.slice(-2))
 		await close(map)
 	XRift.RIFT4_ANIM = true
+
+
+## 真事件续跑：跳过那一下按住 2 秒（超过 1 秒等待），后面的 after 旁白不被 echo 翻掉、也不触发大厅调查；松开后再按一次才翻
+func _test_pixel_held_after() -> void:
+	XRift.RIFT4_ANIM = false
+	var map := await open_s3_lobby(14, 29)
+	var fx := map.lobby_fx
+	var ev := fx._event_by_id(XRift.RIFT4)
+	XState.current.set_self_switch(4, XRift.RIFT4, "A", false)
+	XState.current.set_self_switch(4, XRift.RIFT4, "B", true)
+	map.refresh_events()
+	(XConfig._values.codexWhisperSeen as Array).erase("rift4")
+	map.run_event(ev)
+	await wait_until(func(): return map._s4_transform != null)
+	var node := map._s4_transform
+	XMessageBox.auto = false
+	await wait_until(func(): return node.t >= 0.7)
+	Input.parse_input_event(_key(KEY_ENTER, true))
+	var showing := false
+	for i in 120:
+		await frames(1)
+		Input.parse_input_event(_key(KEY_ENTER, true, true))
+	var msg := map.message
+	showing = msg._busy and str(msg._msg.lines).contains("新伙伴") if msg._msg != null else false
+	check("held.after_not_consumed_past_timeout", bool(map.stage4_last_run.get("skipped")) and showing and map.busy, [msg._busy])
+	Input.parse_input_event(_key(KEY_ENTER, false))
+	await frames(10)
+	check("held.after_still_showing_after_release", msg._busy and map.busy)
+	Input.parse_input_event(_key(KEY_ENTER, true))
+	await frames(2)
+	Input.parse_input_event(_key(KEY_ENTER, false))
+	await wait_until(func(): return not map.busy, 600)
+	check("held.new_press_advances", not map.busy and XState.current.self_switch(4, XRift.RIFT4, "A"))
+	XMessageBox.auto = true
+	XRift.RIFT4_ANIM = true
+	await close(map)
 
 
 # —— 降级与天启篇 ——

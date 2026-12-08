@@ -1713,7 +1713,10 @@ func play_stage4_transform() -> void:
 	if is_instance_valid(node):
 		await node.hold_input_until_release()
 	if is_instance_valid(node):
-		node.queue_free()
+		if node.still_held():
+			node.enter_echo_guard()
+		else:
+			node.queue_free()
 	if _s4_transform == node:
 		_s4_transform = null
 	_s4_transform_running = false
