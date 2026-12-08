@@ -15,7 +15,7 @@ static var ENABLED := true
 static var STANDALONE := true
 ## 回退开关（O-707，同号）：false＝符石 280～305 恢复写入与读取固定属性
 static var STONE_TRANSITION := true
-## 回退开关（O-待定，T720）：false＝撤回 2K 减益命中（debuff_rate_add）与技能卡护盾量（shield_mult）两处实战接线，回到 2K 仅保留静态接口的已合状态
+## 回退开关（O-714，T720）：false＝撤回 2K 减益命中（debuff_rate_add）与技能卡护盾量（shield_mult）两处实战接线，回到 2K 仅保留静态接口的已合状态
 static var WIRE_DEBUFF_SHIELD := true
 
 const DATA_PATH := "res://modes/xiyou/tianqi_data/runewords.json"
