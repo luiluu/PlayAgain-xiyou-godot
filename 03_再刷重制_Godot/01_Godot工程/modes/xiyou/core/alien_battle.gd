@@ -1154,7 +1154,14 @@ static func route_shield(b, value: float) -> bool:
 		_support_routing += 1
 		push_action(source_of(b), {})
 		if not _insulated(t):
+			var old_sh: float = t.shield
 			t.shield = maxf(0.0, t.shield + v)
+			if t is XActor and XTianqiRunewordSigs.on():  # T758（T749 主核）：转出的盾照 add_shield 按原施放者记来源，坚不可摧经舍身转盾仍能结算（西游档短路跳过）
+				var delta: float = t.shield - old_sh
+				if delta > 0.0:
+					XTianqiRunewordSigs.on_native_shield_added(t, delta)
+				elif delta < 0.0:
+					XTianqiRunewordSigs.on_native_shield_revoked(t, -delta, t.shield)
 		pop_action()
 		_support_routing -= 1
 	return true
@@ -1851,7 +1858,10 @@ static func erosion_shield(logic, u, t, value: float, item: Dictionary) -> bool:
 	var own := not item.is_empty() and not XBattleLogic.is_item(item) and int(item.get("id", 0)) == sid
 	if not own and not (root != null and not XBattleLogic.is_item(root.item) and int(root.item.get("id", 0)) == sid):
 		return false
+	var absorb := minf(maxf(0.0, t.shield), value)
 	t.shield = maxf(0.0, t.shield - value)
+	if absorb > 0.0 and t is XActor and XTianqiRunewordSigs.on():  # T758（T749 主核 P3）：蚀术误伤队友扣盾同 absorb_shield 按来源结算击破（敌人、西游档跳过）
+		XTianqiRunewordSigs.on_native_shield_absorbed(t, absorb, t.shield)
 	return true
 
 
