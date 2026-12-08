@@ -56,6 +56,7 @@
 - `MVEvent._update_self_movement()`：`cine_hold` 时直接返回。
 - `XLobbyCorruption.quiet()`：多加一个条件 `not host.cine_hold`。
 - `mv_script.gd`：`CodexRift4.transformLobby();` 路由；`refreshLobby` 保留。
+- `XRift._rift4_pixel_body()`：355 从 223 之前挪到之后并改名 `transformLobby`。调用方 2 处逐处结论：`_rift4_event()` 的 `RIFT4_ANIM` 关支（缩进 0）和开支的 else 分支（缩进 1）都整段 append 这份指令，没有按下标取某一条，所以顺序变化只影响执行顺序本身，两支都由 `_test_stage4_pixel_paths()` 的漫画假／真两路覆盖（钩子顺序断言 205 → 223 → transformLobby → 101）。
 - 开关：沿用 V1b 登记的 `XLobbyCorruption.STAGE4_TRANSFORM`（关掉即回到 T729 瞬间热切）。测试钩子 `XLobbyStage4Transform.TEST_*` 只在测试里设。
 
 ## 本分支提交

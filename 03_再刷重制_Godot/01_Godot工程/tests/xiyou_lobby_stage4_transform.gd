@@ -226,6 +226,7 @@ func _finish() -> void:
 	T.TEST_FAKE_SNAPSHOT = false
 	var passed := results.filter(func(r): return r.passed).size()
 	print("[xiyou_lobby_stage4_transform] %d/%d passed" % [passed, results.size()])
+	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": results.size()}))  # 并行测试／云端选测只认这一行
 	get_tree().quit(0 if passed == results.size() else 1)
 
 
