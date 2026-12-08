@@ -110,8 +110,9 @@ func _run_edition(tianqi: bool) -> void:
 
 	map.player.touch_target = map.player.grid + Vector2i.RIGHT
 	map._set_busy(true)
-	_check("busy_disables_input_and_clears_destination_synchronously",
-		not map.player.input_enabled and map.player.touch_target.x < 0)
+	_check("busy_disables_input_synchronously", not map.player.input_enabled)
+	await _physics(2)
+	_check("busy_during_map_update_clears_destination", map.player.touch_target.x < 0)
 	map._set_busy(false)
 	_check("busy_releases_input_synchronously", map.player.input_enabled)
 
@@ -122,7 +123,9 @@ func _run_edition(tianqi: bool) -> void:
 	var cleared_on_entry := touch._dir.is_empty() and touch._touches.is_empty()
 	_stick(false)
 	await _physics(85)
-	_check("one_step_one_battle_at_20fps", steps == 1 and _battles().size() == 1, [steps, _battles().size()])
+	var battles_stacked := _battles().size()
+	print("EXP1 ", edition, " steps=", steps, " battles_stacked=", battles_stacked)
+	_check("one_step_one_battle_at_20fps", steps == 1 and battles_stacked == 1, [steps, battles_stacked])
 	_check("battle_entry_releases_stick", cleared_on_entry)
 	Engine.max_fps = 60
 	await _finish_battles()
@@ -178,6 +181,7 @@ func _run_edition(tianqi: bool) -> void:
 	await _check_snapshot_touch(false)
 	await _check_battle_reentry()
 	await _check_event_battles()
+	await _check_random_battle()
 	map.queue_free()
 	await _frames(2)
 
@@ -231,8 +235,9 @@ func _check_snapshot_touch(was_visible: bool) -> void:
 
 
 func _check_battle_reentry() -> void:
+	map.player.touch_target = map.player.grid + Vector2i.RIGHT
 	map.start_battle(TROOP, true, true)
-	var locked := map.busy and not map.player.input_enabled
+	var locked := map.busy and not map.player.input_enabled and map.player.touch_target.x < 0
 	var encounters := map.encounter_count
 	var party_steps := XState.current.steps
 	map._on_player_step()
@@ -256,7 +261,19 @@ func _finish_next_battle() -> void:
 	await _frames(3)
 	var battles := _battles()
 	if not battles.is_empty():
+		XBattleScene.reserve_battle_end_event(XState.current, 1)
 		battles[0].finished.emit(1)
+
+
+func _walk_after_battle(name: String) -> void:
+	var state := XState.current
+	var reserved := state.peek_common_event()
+	var goal := map.player.grid + Vector2i.RIGHT
+	map.player.touch_target = goal
+	await map.run_reserved_common_event(state)
+	await _physics(8)
+	_check(name, reserved > 0 and state.peek_common_event() == 0 and map.player.grid == goal and not map.busy,
+		[reserved, map.player.grid, goal, map.busy])
 
 
 func _check_event_battles() -> void:
@@ -271,4 +288,18 @@ func _check_event_battles() -> void:
 	_check("consecutive_event_battles_preserve_event_lock", first == 1 and second == 1 and first_detached and
 		map.busy and not map.player.input_enabled and map.chars.process_mode == Node.PROCESS_MODE_INHERIT)
 	map._set_busy(false)
+	XConfig.set_session("yd100", false)
+	map.encounter_count = 100
+	await _walk_after_battle("event_battle_keeps_first_walk_through_cleanup")
 	XBattleTransition.ENABLED = true
+
+
+func _check_random_battle() -> void:
+	await _reset_position()
+	XBattleTransition.ENABLED = false
+	_finish_next_battle()
+	await map._encounter()
+	map.encounter_count = 100
+	await _walk_after_battle("random_battle_keeps_first_walk_through_cleanup")
+	XBattleTransition.ENABLED = true
+	XConfig.set_session("yd100", true)

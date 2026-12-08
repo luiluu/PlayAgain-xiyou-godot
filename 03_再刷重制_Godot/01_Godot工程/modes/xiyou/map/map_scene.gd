@@ -1183,15 +1183,16 @@ func _set_busy(b: bool) -> void:
 	if not b and _game_over_locked:
 		return   # 游戏结束画面期间到回标题为止一直 busy（事件收尾的 _set_busy(false) 也解不开）
 	busy = b
-	_sync_player_input()
+	# 同帧跑完的公共事件（如战后清理）立即锁输入，但只有跨到地图更新时才清点地目标。
+	_sync_player_input(false)
 	busy_changed.emit(busy)
 
 
-func _sync_player_input() -> void:
+func _sync_player_input(clear_blocked_destination := true) -> void:
 	if not is_instance_valid(player):
 		return
 	player.input_enabled = not busy and not _menu_open and not _in_battle and not XHangUp.is_active(XState.current) and vehicle_can_move()
-	if not player.input_enabled and MVPlayer.MV_CLEAR_DEST:
+	if clear_blocked_destination and not player.input_enabled and MVPlayer.MV_CLEAR_DEST:
 		player.clear_destination()  # Scene_Map.updateDestination：不能动时立即清目的地。
 
 
