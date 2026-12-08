@@ -272,14 +272,17 @@ func _crown() -> void:
 	# 账本重读：计数还在
 	XDemonCrown.forget_ledger()
 	_check("ledger_reload_keeps", XDemonCrown.pity_of(s) == 32, XDemonCrown.pity_of(s))
-	# SL：存 32 → 第 33 场保底 → 读旧档：头顶不多拿、计数不回退
+	# SL：存 32 → 第 33 场保底 → 读旧档：头顶不多拿、计数不回退；
+	# T745（D326 C1）：SEQ_CATCHUP 开着时读档把落后序号对齐水位，下一场真打赢立刻计 1；关着时回原版同序号重打不计
 	_check("sl_save", kit.save(1))
 	_fight(0, 0.9)
 	_check("pity_33", _crowns() == 1 and XDemonCrown.pity_of(s) == 0, [_crowns(), XDemonCrown.pity_of(s)])
+	XDemonCrown.SEQ_CATCHUP = false
 	s = kit.reload(1)
 	_check("sl_reload", s != null and _crowns() == 1 and XDemonCrown.pity_of(s) == 0, [_crowns(), XDemonCrown.pity_of(s)] if s != null else null)
-	_fight(0, 0.9)  # 同一遭遇序号重打：已结算，不重计
+	_fight(0, 0.9)  # 同一遭遇序号重打（关 C1）：已结算，不重计
 	_check("sl_replay_no_count", _crowns() == 1 and XDemonCrown.pity_of(s) == 0, [_crowns(), XDemonCrown.pity_of(s)])
+	XDemonCrown.SEQ_CATCHUP = true
 	_fight(0, 0.9)
 	_check("sl_next_counts", _crowns() == 1 and XDemonCrown.pity_of(s) == 1, [_crowns(), XDemonCrown.pity_of(s)])
 	# 自然 3% 也重算

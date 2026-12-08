@@ -178,6 +178,60 @@ func _summarize_arm(rows: Array) -> Dictionary:
 	}
 
 
+func _validate_fights(all_arms: Dictionary, max_t: int) -> Array:
+	var fails: Array = []
+	for arm in ["yinmo_ctrl", "yinmo_24", "belt_135"]:
+		var rows: Array = all_arms.get(arm, [])
+		if rows.is_empty():
+			fails.append("%s: 无战斗样本" % arm)
+			continue
+		for r in rows:
+			var tag := "%s/%s/sd=%d" % [arm, str(r.get("tpl", "")), int(r.get("seed", 0))]
+			var won := bool(r.get("won", false))
+			var lost := bool(r.get("lost", false))
+			var to := bool(r.get("timeout", false))
+			var ab := bool(r.get("aborted", false))
+			var turns := int(r.get("turns", 0))
+			var trigs := int(r.get("kill_mp_triggers", 0))
+			var mp_raw := float(r.get("kill_mp_raw", 0.0))
+			var mp_act := float(r.get("kill_mp_actual", 0.0))
+			if ab:
+				fails.append("%s: 事件中止(aborted=true)" % tag)
+			var flags_sum := (1 if won else 0) + (1 if lost else 0) + (1 if to else 0)
+			if flags_sum != 1:
+				fails.append("%s: 胜负状态异常(won=%s,lost=%s,timeout=%s)" % [tag, str(won), str(lost), str(to)])
+			if turns < 1 or turns > max_t:
+				fails.append("%s: 回合越界(turns=%d,max=%d)" % [tag, turns, max_t])
+			elif to and turns != max_t:
+				fails.append("%s: 超时回合未满上限(turns=%d,max=%d)" % [tag, turns, max_t])
+			if arm == "belt_135" and not bool(r.get("lead_no_debuff", false)):
+				fails.append("%s: 黄金腰包实打队长出现旧减益" % tag)
+			if arm == "yinmo_ctrl" or arm == "belt_135":
+				if trigs != 0 or not is_zero_approx(mp_raw) or not is_zero_approx(mp_act):
+					fails.append("%s: 非饮魔臂误触发回魔(trig=%d,raw=%.2f,act=%.2f)" % [tag, trigs, mp_raw, mp_act])
+			else:
+				if trigs < 0 or mp_raw < 0.0 or mp_act < 0.0 or mp_act > mp_raw + 0.01:
+					fails.append("%s: 饮魔回魔量非法(trig=%d,raw=%.2f,act=%.2f)" % [tag, trigs, mp_raw, mp_act])
+				if (trigs > 0) != (mp_raw > 0.0):
+					fails.append("%s: 饮魔触发次数与理论回魔不一致(trig=%d,raw=%.2f)" % [tag, trigs, mp_raw])
+				if won and (trigs < 1 or mp_raw <= 0.0):
+					fails.append("%s: 饮魔胜场未触发击杀回魔(trig=%d,raw=%.2f)" % [tag, trigs, mp_raw])
+	var y_rows: Array = all_arms.get("yinmo_24", [])
+	var y_wins := y_rows.filter(func(r): return bool(r.get("won", false))).size()
+	var y_trig_sum := 0
+	var y_raw_sum := 0.0
+	var y_act_sum := 0.0
+	for r in y_rows:
+		y_trig_sum += int(r.get("kill_mp_triggers", 0))
+		y_raw_sum += float(r.get("kill_mp_raw", 0.0))
+		y_act_sum += float(r.get("kill_mp_actual", 0.0))
+	if template_keys.has("C") and y_wins < 1:
+		fails.append("yinmo_24: 含 C 档样本却 0 胜，无法验证实战击杀回魔")
+	if y_wins > 0 and (y_trig_sum < y_wins or y_raw_sum <= 0.0 or y_act_sum <= 0.0):
+		fails.append("yinmo_24: 胜场汇总回魔异常(wins=%d,trig=%d,raw=%.2f,act=%.2f)" % [y_wins, y_trig_sum, y_raw_sum, y_act_sum])
+	return fails
+
+
 func _run() -> void:
 	XMessageBox.auto = true
 	var tmp_crown := OS.get_cache_dir().path_join("t721_crown_%d_%d.json" % [OS.get_process_id(), Time.get_ticks_msec()])
@@ -294,6 +348,8 @@ func _run() -> void:
 			},
 		}
 
+	var fight_failures := _validate_fights(all_arms, max_turns)
+	var fight_checks_ok := fight_failures.is_empty()
 	var report := {
 		"task": "T721",
 		"source": "D310+D316+R2",
@@ -306,6 +362,8 @@ func _run() -> void:
 		"elapsed_sec": snappedf(float(Time.get_ticks_msec() - t0) / 1000.0, 0.1),
 		"ctrl_params_all_equal": ctrl_params_all_equal,
 		"belt_single_all_ok": belt_single_all_ok,
+		"fight_checks_ok": fight_checks_ok,
+		"fight_failures": fight_failures,
 		"per_template": per_tpl,
 		"overall": {
 			"yinmo_ctrl": _summarize_arm(all_arms["yinmo_ctrl"]),
@@ -326,6 +384,9 @@ func _run() -> void:
 	XDemonCrown.path_override = prev_crown_path
 	_reset_crown_file(tmp_crown)
 	print("T721_SUMMARY=" + JSON.stringify(report.overall))
-	var ok_all := belt_single_all_ok and ctrl_params_all_equal
-	print("T721_DONE|belt_d316_ok=%s|ctrl_eq=%s|elapsed=%.1fs" % [str(belt_single_all_ok), str(ctrl_params_all_equal), float(report.elapsed_sec)])
+	var ok_all := belt_single_all_ok and ctrl_params_all_equal and fight_checks_ok
+	if not fight_checks_ok:
+		push_error("T721 逐场断言失败：%s" % JSON.stringify(fight_failures))
+	print("T721_DONE|belt_d316_ok=%s|ctrl_eq=%s|fight_ok=%s|fails=%d|elapsed=%.1fs" % [
+		str(belt_single_all_ok), str(ctrl_params_all_equal), str(fight_checks_ok), fight_failures.size(), float(report.elapsed_sec)])
 	get_tree().quit(0 if ok_all else 1)
