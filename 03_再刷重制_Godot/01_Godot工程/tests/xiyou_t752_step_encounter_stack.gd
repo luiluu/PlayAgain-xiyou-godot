@@ -123,12 +123,22 @@ func _run_edition(tianqi: bool) -> void:
 	var cleared_on_entry := touch._dir.is_empty() and touch._touches.is_empty()
 	_stick(false)
 	await _physics(85)
-	var battles_stacked := _battles().size()
+	var encounter_battles := _battles()
+	var battles_stacked := encounter_battles.size()
 	print("EXP1 ", edition, " steps=", steps, " battles_stacked=", battles_stacked)
 	_check("one_step_one_battle_at_20fps", steps == 1 and battles_stacked == 1, [steps, battles_stacked])
 	_check("battle_entry_releases_stick", cleared_on_entry)
 	Engine.max_fps = 60
-	await _finish_battles()
+	if battles_stacked == 1:
+		XBattleScene.reserve_battle_end_event(state, 1)
+		encounter_battles[0].finished.emit(1)
+		await map.busy_changed
+		XConfig.set_session("yd100", false)
+		map.encounter_count = 100
+		await _walk_after_battle("step_encounter_keeps_first_walk_through_cleanup")
+		XConfig.set_session("yd100", true)
+	else:
+		await _finish_battles()
 
 	await _reset_position()
 	map.open_menu()
