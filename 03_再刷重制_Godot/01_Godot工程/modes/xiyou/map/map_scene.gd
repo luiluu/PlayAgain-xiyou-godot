@@ -304,6 +304,7 @@ func _difficulty_notice_active() -> bool:
 
 func _exit_tree() -> void:
 	_cancel_stage4_transform()
+	_cancel_rift4_anim()
 	_drop_stage4_hold()
 	# 叫停并行解释器后再发一帧：等着 parallel_frame 的协程当场醒来、看到已叫停就收尾，不留挂起的协程到退出（资源未释放）
 	_stop_parallels()
@@ -474,6 +475,7 @@ func load_map(id: int, x: int, y: int, d: int) -> void:
 	map_serial += 1
 	var s4_unlanded := _s4_transform_running or not _stage4_hold.is_empty()   # 演出或漫画凭据还挂着（热切前后都算，下面再看大厅落没落）
 	_cancel_stage4_transform()
+	_cancel_rift4_anim()
 	_drop_stage4_hold()
 	_tianqi_draw_due = id == XTianqi.HALL_MAP  # 天启篇：每次到大厅查一次通关抽角色
 	_tianqi_line_due = true  # 天启篇四线：每次换图查一次楼层节点
@@ -1907,6 +1909,9 @@ func _drop_stage4_hold() -> void:
 		return
 	var hold := _stage4_hold
 	_stage4_hold = {}
+	# T743 R1 P3-4（T753 P3-1）：非事件态挂凭据后在开演前换图／同图重定位，必须同步恢复 lobby_fx.set_process(true)
+	if bool(hold.fx_paused) and not bool(hold.fx_resumed) and is_instance_valid(lobby_fx):
+		lobby_fx.set_process(true)
 	if bgm == null or not is_instance_valid(bgm):
 		return
 	if bgm.stream != hold.stream:
@@ -1969,6 +1974,45 @@ func play_rift3_anim(allow_placeholder := false) -> void:
 		if not bgm.playing and bgm.stream != null:
 			bgm.play(bgm_pos)
 		XAudio.fade_in(bgm)
+
+
+func _cancel_rift4_anim() -> void:
+	var anim := get_node_or_null(XRift4Anim.NODE_NAME)
+	if anim != null and is_instance_valid(anim):
+		XRift4Anim.missed_lines.clear()
+		if anim.has_method("_finish"):
+			anim._finish()
+		if anim.get_parent() != null:
+			anim.get_parent().remove_child(anim)
+		anim.queue_free()
+
+
+## 四阶利姆露现身漫画动画（T754 卡 5；分镜 v0.3＋大厅 v0.5 §4.2/§4.7/§6.2）：
+## 西游档专属（XTianqi.active 守卫）；开播挂 begin_stage4_hold() 托管 BGM 与 lobby_fx；截当前三阶视口传给 XRift4Anim；
+## 将 18.5s 预载信号 lobby_transform_prepare 绑到 stage4_transform_prepare()（仅预载不热切）；
+## 漫画结束时不热切大厅、不释放 BGM 凭据，交由后续补播与 play_stage4_transform() 统一收尾。
+func play_rift4_anim(allow_placeholder := false) -> void:
+	var s := XState.current
+	if s == null or XTianqi.active(s):
+		return
+	if not XRift4Anim.available() and not allow_placeholder:
+		return
+	if not is_inside_tree() or map_id != XLobbyCorruption.MAP_ID:
+		return
+	begin_stage4_hold()
+	var vp_tex: Texture2D = null
+	if DisplayServer.get_name() != "headless":
+		var vp := get_viewport()
+		var raw_tex := vp.get_texture() if vp != null else null
+		var img := raw_tex.get_image() if raw_tex != null else null
+		if img != null and not img.is_empty():
+			vp_tex = ImageTexture.create_from_image(img)
+	var anim := XRift4Anim.play(self, vp_tex, allow_placeholder)
+	if anim == null:
+		_release_stage4_hold()
+		return
+	anim.lobby_transform_prepare.connect(stage4_transform_prepare, CONNECT_ONE_SHOT)
+	await anim.finished
 
 
 func play_se(audio) -> void:

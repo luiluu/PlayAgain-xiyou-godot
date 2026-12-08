@@ -808,13 +808,20 @@ func _test_simple() -> void:
 # —— 像素路径真跑（T729 改写：205 → 223 → 355 transformLobby → 101）——
 
 func _test_pixel_event() -> void:
+	var old_r4_enabled := XRift4Anim.ENABLED
 	for comic in [false, true]:
 		XRift.RIFT4_ANIM = comic
+		XRift4Anim.ENABLED = false   # 本段测双像素路径（RIFT4_ANIM=false 顶层 / RIFT4_ANIM=true 运行时 411 Else 回退）
 		var map := await open_s3_lobby(4 if comic else 14, 16 if comic else 29)
 		var fx := map.lobby_fx
 		var ev := fx._event_by_id(XRift.RIFT4)
 		var commands: Array = XRift._rift4_event().pages[1].list
-		var hook := commands.find_custom(func(c): return c.code == 355 and c.parameters[0] == "CodexRift4.transformLobby();")
+		var search_from := commands.find_custom(func(c): return c.code == 411) if comic else 0
+		var hook := -1
+		for idx in range(maxi(search_from, 0), commands.size()):
+			if commands[idx].code == 355 and commands[idx].parameters[0] == "CodexRift4.transformLobby();":
+				hook = idx
+				break
 		check("pixel.order_%s" % comic, hook > 1 and commands[hook - 1].code == 223 and commands[hook - 2].code == 205
 			and commands[hook + 1].code == 101 and commands[hook].indent == int(comic)
 			and commands.filter(func(c): return c.code == 355 and str(c.parameters[0]).begins_with("CodexRift4.refreshLobby")).is_empty())
@@ -836,6 +843,7 @@ func _test_pixel_event() -> void:
 			and XLobbyCorruption.record(XState.current).maxStage == 4 and str(lines).contains("新伙伴")
 			and XState.current.self_switch(4, XRift.RIFT4, "A"), lines.slice(-2))
 		await close(map)
+	XRift4Anim.ENABLED = old_r4_enabled
 	XRift.RIFT4_ANIM = true
 
 

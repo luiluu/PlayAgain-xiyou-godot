@@ -123,23 +123,34 @@ func _test_rift4() -> void:
 	var added2 := XRift.backfill_from_save(s_done, 4)
 	check("r4.backfill_r4", added2 == ["rift4"] and XRift.stage() == 4, [added2, XRift.stage()])
 
-	# 3) EV208 结构校验：首条 mark('rift4')、RIFT4_ANIM=true 走 411 Else 像素过场、末尾落自开关 A
+	# 3) EV208 结构校验：首条 mark('rift4')、RIFT4_ANIM=true 含 111 成立支 3 条 355（play→replayMissed→transformLobby）＋411 Else 像素过场、末尾落自开关 A
 	_reset_seen(["rift1", "rift2", "rift3"])
 	var m4 := XDB.map(4)
 	var ev208 = m4.events[XRift.RIFT4] if m4.events.size() > XRift.RIFT4 else null
 	check("r4.ev208_exists", ev208 is Dictionary and int(ev208.id) == 208 and m4.events[XRift.RIMURU_EV] is Dictionary and m4.events[XRift.MOB4_EV] is Dictionary)
 	var body: Array = ev208.pages[1].list
 	check("r4.ev208_mark_and_a", str(body[0].parameters[0]) == "CodexWhisper.mark('rift4');" and int(body[body.size() - 2].code) == 123 and str(body[body.size() - 2].parameters[0]) == "A")
-	check("r4.anim_fallback_branch", body.any(func(c): return int(c.code) == 111 and str(c.parameters[1]) == "CodexRift4.available()") and not bool(MVScript.eval_expr("CodexRift4.available()")))
+	var cond_idx := body.find_custom(func(c): return int(c.code) == 111 and str(c.parameters[1]) == "CodexRift4.available()")
+	var comic_355_ok := cond_idx >= 0 and cond_idx + 3 < body.size() \
+		and int(body[cond_idx + 1].code) == 355 and str(body[cond_idx + 1].parameters[0]) == "CodexRift4.play();" \
+		and int(body[cond_idx + 2].code) == 355 and str(body[cond_idx + 2].parameters[0]) == "CodexRift4.replayMissed();" \
+		and int(body[cond_idx + 3].code) == 355 and str(body[cond_idx + 3].parameters[0]) == "CodexRift4.transformLobby();"
+	var old_anim_en := XRift4Anim.ENABLED
+	XRift4Anim.ENABLED = true
+	var avail_on := bool(MVScript.eval_expr("CodexRift4.available()"))
+	XRift4Anim.ENABLED = false
+	var avail_off := bool(MVScript.eval_expr("CodexRift4.available()"))
+	XRift4Anim.ENABLED = old_anim_en
+	check("r4.anim_fallback_branch", comic_355_ok and avail_on and not avail_off, [comic_355_ok, avail_on, avail_off])
 	check("r4.ev208_keep_xiyou", XRift.keep_event(4, 208, xy) and XRift.keep_event(4, 209, xy) and XRift.keep_event(4, 210, xy))
 
-	# 4) 【R2 反例 A】天启篇在全局已有 rift3、无 rift4 时进大厅：不建 EV208～210、条件为假、禁写 rift4
+	# 4) 【R2 反例 A】天启篇在全局已有 rift3、无 rift4 时进大厅：不建 EV208～210、条件为假、禁写 rift4、漫画不可用
 	_reset_seen(["rift1", "rift2", "rift3"])
 	var tq := _tianqi_state()
 	var tq_m4 := XDB.map(4)
 	var has_208: bool = tq_m4.events.size() > XRift.RIFT4 and tq_m4.events[XRift.RIFT4] != null
 	check("r4.tq_no_ev208", not has_208 and not XRift.keep_event(4, 208, tq) and not XRift.keep_event(4, 209, tq) and not XRift.keep_event(4, 210, tq))
-	check("r4.tq_cond_false", not bool(MVScript.eval_expr("CodexWhisper.xiyouOnly()")) and not bool(MVScript.eval_expr(XRift.RIFT4_CONDITION)))
+	check("r4.tq_cond_false", not bool(MVScript.eval_expr("CodexWhisper.xiyouOnly()")) and not bool(MVScript.eval_expr(XRift.RIFT4_CONDITION)) and not bool(MVScript.eval_expr("CodexRift4.available()")))
 	var wrote_tq := XConfig.whisper_mark("rift4")
 	check("r4.tq_no_write_rift4", not wrote_tq and not _seen().has("rift4"), _seen())
 	tq.set_self_switch(4, XRift.RIFT4, "A", true)

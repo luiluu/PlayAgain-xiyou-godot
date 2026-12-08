@@ -115,6 +115,11 @@ func _hide_stray_popups() -> void:
 	for ch in root.get_children():
 		if ch is CanvasLayer and ch.layer >= 89:
 			ch.visible = false
+	for p in XAchievementPopup._stack.duplicate():
+		if is_instance_valid(p):
+			p.visible = false
+			p.queue_free()
+	XAchievementPopup._stack.clear()
 
 
 func _sum_particle_amounts(node: Node) -> Dictionary:

@@ -152,16 +152,34 @@ static func run(code: String, interp) -> Array:
 	if _re("^CodexRift3\\.replayMissed\\(\\);?$").search(js) != null:
 		await _replay_rift3_missed(interp)
 		return []
+	# 四阶利姆露现身漫画（T754 卡 5；大厅 v0.5 §4.2）：先 32.5s 漫画 → 跳过精准补播 → 9 秒实机变身演出
+	if _re("^CodexRift4\\.play\\(\\);?$").search(js) != null:
+		if interp != null and interp.host_alive() and interp.host.has_method("play_rift4_anim"):
+			var serial := _host_map_serial(interp.host)
+			await interp.host.play_rift4_anim()
+			if interp.host_alive() and _host_map_serial(interp.host) != serial:
+				XRift4Anim.missed_lines.clear()
+				interp.cancel()
+		return []
+	if _re("^CodexRift4\\.replayMissed\\(\\);?$").search(js) != null:
+		if interp != null and interp.host_alive() and interp.host.has_method("show_message"):
+			var serial := _host_map_serial(interp.host)
+			await _replay_rift4_missed(interp)
+			if interp.host_alive() and _host_map_serial(interp.host) != serial:
+				interp.cancel()
+		else:
+			XRift4Anim.missed_lines.clear()
+		return []
 	# 四阶实机变身演出（T743）：所有路径最后都经这一条；演出期间换了图，原解释器不再往下跑旧图的指令
 	if js == "CodexRift4.transformLobby();":
-		if interp.host_alive() and interp.host.has_method("play_stage4_transform"):
-			var serial: int = interp.host.map_serial
+		if interp != null and interp.host_alive() and interp.host.has_method("play_stage4_transform"):
+			var serial := _host_map_serial(interp.host)
 			await interp.host.play_stage4_transform()
-			if interp.host_alive() and interp.host.map_serial != serial:
+			if interp.host_alive() and _host_map_serial(interp.host) != serial:
 				interp.cancel()
 		return []
 	if js == "CodexRift4.refreshLobby();":
-		if interp.host_alive() and interp.host.has_method("refresh_stage4_lobby"):
+		if interp != null and interp.host_alive() and interp.host.has_method("refresh_stage4_lobby"):
 			interp.host.refresh_stage4_lobby(true)
 		return []
 	if js.contains("CodexTier.nonWeakIds()"):
@@ -997,8 +1015,8 @@ static func eval_expr(js: String) -> Variant:
 		e = e.replace(m.get_string(), "true" if XConfig.whisper_seen(m.get_string(1)) else "false")
 	# 三阶漫画动画（T430，分镜 v0.5）：条件分支 111 校验开关与必需资源是否就绪
 	e = e.replace("CodexRift3.available()", "true" if XRift3Anim.available() else "false")
-	# 四阶漫画动画预留（T708）：当前无四阶漫画资源，恒回 false 走 411 Else 像素过场
-	e = e.replace("CodexRift4.available()", "false")
+	# 四阶漫画动画（T754 卡 5）：条件分支 111 校验开关、西游档隔离与 19 项视觉资源是否就绪
+	e = e.replace("CodexRift4.available()", "true" if XRift4Anim.available() else "false")
 	while e.ends_with(";"):
 		e = e.left(-1).strip_edges()
 	if e == "" or e.contains("%") or e.contains("=>") or e.contains("\"") or e.contains("'"):
@@ -1447,3 +1465,44 @@ static func _replay_rift3_missed(interp) -> void:
 			msg = {"face": fn, "index": fi, "background": 0, "position": 2, "lines": [line]}
 		await interp.host.show_message(msg)
 	XRift3Anim.missed_lines.clear()
+
+
+## 安全取宿主换图序号：CensusHost 等替身宿主无 map_serial，Object.get 返回 null，严禁直接 int(null)
+static func _host_map_serial(host) -> int:
+	if host == null or not is_instance_valid(host):
+		return -1
+	var raw = host.get("map_serial")
+	return int(raw) if raw is int or raw is float else -1
+
+
+## 四阶利姆露现身漫画中途跳过后的精准补播（T754 卡 5；分镜 v0.3 §4.1、大厅 v0.5 §4.2）：
+## 按 XRift4Anim.missed_lines 顺序逐句调用 host.show_message，头像／背景／位置与 rift.gd:540-585 逐项对齐；
+## 严守天启篇隔离；补播仍在三阶大厅上进行（紧接其后才是 transformLobby 9 秒实机变身）；播完清空 missed_lines。
+static func _replay_rift4_missed(interp) -> void:
+	if XState.current == null or XTianqi.active(XState.current):
+		XRift4Anim.missed_lines.clear()
+		return
+	if XRift4Anim.missed_lines.is_empty():
+		return
+	var keys: Array[String] = XRift4Anim.missed_lines.duplicate()
+	if interp == null or interp.host == null or not is_instance_valid(interp.host) or not interp.host.has_method("show_message"):
+		XRift4Anim.missed_lines.clear()
+		return
+	var actor := XDB.rec("Actors", XRift.RIMURU_ACTOR)
+	var fn := str(actor.get("faceName", "利姆鲁"))
+	var fi := int(actor.get("faceIndex", 0))
+	for k in keys:
+		if (interp.has_method("is_cancelled") and interp.is_cancelled()) or not is_instance_valid(interp.host):
+			break
+		if not XRift.RIFT4_LINES.has(k):
+			continue
+		var line := XRift.rift4_line(k)
+		var msg: Dictionary
+		if k == "whisper":
+			msg = {"face": "", "index": 0, "background": 1, "position": 1, "lines": [line]}
+		elif k == "after":
+			msg = {"face": "", "index": 0, "background": 2, "position": 1, "lines": [line]}
+		else:
+			msg = {"face": fn, "index": fi, "background": 0, "position": 2, "lines": [line]}
+		await interp.host.show_message(msg)
+	XRift4Anim.missed_lines.clear()

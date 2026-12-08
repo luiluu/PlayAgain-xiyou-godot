@@ -282,6 +282,25 @@ func _test_ogg_missing_silent_play() -> void:
 		var ok_audio := XRift4Anim._load_optional_audio_safe("res://content/rift3/rift3_comic_sfx.ogg")
 		check("ogg.safe_valid_rift3_loaded", ok_audio != null and ok_audio is AudioStream, ok_audio)
 
+	# T754 卡 5（回应 T746 R1 观察 #2）：正式 rift4_comic_sfx.ogg 安全加载与播放器 audio_loaded 正向断言
+	if ResourceLoader.exists(XRift4Anim.AUDIO_SFX):
+		var r4_audio := XRift4Anim._load_optional_audio_safe(XRift4Anim.AUDIO_SFX)
+		check("ogg.safe_valid_rift4_loaded", r4_audio != null and r4_audio is AudioStreamOggVorbis, r4_audio)
+		var saved_ex := XRift4Anim._asset_exists_override
+		var saved_ld := XRift4Anim._asset_load_override
+		XRift4Anim._asset_exists_override = Callable()
+		XRift4Anim._asset_load_override = Callable()
+		var real_anim := XRift4Anim.play(self, null, false)
+		check("ogg.real_rift4_audio_loaded_true", real_anim != null and not bool(real_anim.state().placeholder_mode)
+			and bool(real_anim.state().mid_assets_ready) and bool(real_anim.state().audio_loaded),
+			real_anim.state() if real_anim != null else null)
+		if real_anim != null:
+			real_anim.set_process(false)
+			real_anim.queue_free()
+			await get_tree().process_frame
+		XRift4Anim._asset_exists_override = saved_ex
+		XRift4Anim._asset_load_override = saved_ld
+
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(bad_raw_path))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(bad_cache_path))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(bad_imp_ogg + ".import"))
