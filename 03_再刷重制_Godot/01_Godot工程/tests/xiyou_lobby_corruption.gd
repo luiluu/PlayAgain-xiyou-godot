@@ -13,7 +13,9 @@ const S4_VOID_PROBES := [
 	Vector2i(0, 1), Vector2i(6, 2), Vector2i(23, 2), Vector2i(9, 8),
 	Vector2i(23, 8), Vector2i(5, 28), Vector2i(23, 28), Vector2i(28, 29),
 ]
-const S4_STONE_SEAMS := [Vector2i(482, 745), Vector2i(914, 774), Vector2i(914, 1130)]
+## 石缝探针取正式背板（T736 dev.1048）上的透涡缝，与 04_验证/大厅四阶/校验大厅四阶格罩.py 的 STONE_SEAMS 同三点：
+## 背板与前景在点周 5×5 内 α 全为 0（旧 (914,774)、(914,1130) 在正式图上是实心石，(482,745) 只有中心一像素透）（T743 R1）
+const S4_STONE_SEAMS := [Vector2i(462, 759), Vector2i(922, 766), Vector2i(914, 1138)]
 const S4_PIXEL_TOLERANCE := 8.0 / 255.0
 const S4_GROUND_FIXTURE_PARTS := ["backdrop", "backdrop_fest", "foreground", "foreground_fest", "roots", "runoff"]
 

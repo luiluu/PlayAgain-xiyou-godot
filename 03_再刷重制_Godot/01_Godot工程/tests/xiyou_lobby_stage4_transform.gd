@@ -2,7 +2,7 @@ extends Node
 ## 【cc·大厅四阶·未经审查】T743 卡 V2：西游大厅三阶→四阶实机变身演出（XLobbyStage4Transform，设计稿 v0.5 第 4 节）。
 ## 无头：TEST_FAKE_SNAPSHOT 用占位快照让完整流程照跑，验时间轴、热切帧、冻结、输入、跳过终态、镜头、BGM 矩阵、降级、简版、换图取消；
 ## 「脚下有石」按 D323 桥网判据逐帧验（纯函数）。带窗口（-- --v2-window）另验真快照：热切帧前后逐像素、着色器与纯函数对像素、
-## 显存峰值、宽屏镜头；加 -- --out=<目录> 存关键帧，-- --record 只录 9 秒演出（配 --write-movie）。
+## 显存峰值、宽屏镜头；加 -- --out=<目录> 存关键帧，-- --record 只录 9 秒演出（配 --write-movie）；带窗口加 -- --real-art 用库里正式图。
 const TestEnv = preload("res://tests/xiyou_test_env.gd")
 const T = preload("res://modes/xiyou/map/lobby_stage4_transform.gd")
 const TIMEOUT_FRAMES := 3000
@@ -54,7 +54,11 @@ func _run() -> void:
 	XFest.TODAY_OVERRIDE = "2026-12-20"
 	XFestLobby.reload_map()
 	XConfig.set_flag("codexScreenFx", true)
-	_install_fixtures()
+	# --real-art：带窗口／录像用库里的正式主厅图（T736 dev.1048 起已进 content/lobby），不装内存夹具；无头一律用夹具（D323 桥网判据按夹具铺）
+	if "--real-art" in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless":
+		print("[T743] real art from content/lobby: ", XLobbyCorruption.stage4_ground_textures().size(), " ground parts")
+	else:
+		_install_fixtures()
 	if "--record" in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless":
 		await _record()
 		_finish()
@@ -130,22 +134,31 @@ func _install_fixtures(walk := {}) -> void:
 		_fixtures.append(atlas)
 
 
+## 缺件占位要一直拿着：没人引用就立即释放、缓存空出来，库里已有正式图（T736 dev.1048 起）时会从盘上读回真图，「缺件」就不成立（T743 R1）
+var _breakers: Array[Resource] = []
+
+
 func _break_ground_fixture() -> Resource:
 	var missing := Resource.new()
 	missing.take_over_path(XLobbyCorruption.STAGE4_ART_PREFIX + "roots.png")
+	_breakers.append(missing)
 	return missing
 
 
 func _restore_ground_fixture() -> void:
 	(_fixtures[4] as Resource).take_over_path(XLobbyCorruption.STAGE4_ART_PREFIX + "roots.png")
+	_breakers.clear()
 
 
 func _break_vortex_fixture() -> void:
-	Resource.new().take_over_path(XLobbyCorruption.STAGE4_ART_PREFIX + "vortex_core.png")
+	var missing := Resource.new()
+	missing.take_over_path(XLobbyCorruption.STAGE4_ART_PREFIX + "vortex_core.png")
+	_breakers.append(missing)
 
 
 func _restore_vortex_fixture() -> void:
 	(_fixtures[7] as Resource).take_over_path(XLobbyCorruption.STAGE4_ART_PREFIX + "vortex_core.png")
+	_breakers.clear()
 
 
 ## 开一张「阶段号已是 4、当前厅仍三阶」的大厅（同 T729 像素路径测试：先关四阶开厅，再打开）
@@ -941,6 +954,7 @@ func _test_window() -> void:
 	XLobbyCorruption.STAGE4_LIGHT_FX = false   # 热切那一刻灯光层按设计直接跳四阶值，像素连续只比地表与前景
 	T.TEST_STILL_CAMERA = true
 	await _window_hot_cut_pixels()
+	await _window_hot_cut_full_pixel()
 	await _window_shader_matches_pure()
 	T.TEST_STILL_CAMERA = false
 	await _window_camera(Vector2i(1280, 720))
@@ -986,14 +1000,53 @@ func _window_hot_cut_pixels() -> void:
 			node._front_snap.get_image().save_png(out_dir.path_join("t743_snap_front.png"))
 	check("window.hot_cut_continuity", diff[0] <= 0.02, diff)
 	print("[T743] hot_cut diff ratio=", diff[0], " max=", diff[1], " lifted=", node._lifted.size(), " mem_before=", mem_before, " mem_peak=", mem_peak, " snap_peak=", node.peak_texture_mem)
-	# R1 P3-3：全像素（不抽样、不设比例容差）。排除区写明：人物框、UI 框；灯光层本测关掉（STAGE4_LIGHT_FX=false），不另排除
-	var full := _image_diff_full(before, after, map)
-	print("[T743] hot_cut full-pixel compared=", full.compared, " excluded=", full.excluded, " differ=", full.differ, " over2=", full.over2,
-		" max=", full.max, " zones=", full.zones)
-	check("window.hot_cut_full_pixel", full.compared > 0 and full.differ == 0, full)
+
 	await wait_until(func(): return done[0])
 	await frames(10)
 	print("[T743] mem_after=", Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED))
+	await close(map)
+
+
+## R1 P3-3：热切那一刻的全像素比对。上面那条是跟着真实帧走的抽样（每帧读回会卡 0.1 秒上下，「后一帧」其实已在热切后 0.1 秒多，
+## 旧涡已按节拍①多走一帧、放大约 1%），这里把演出定格：快照到手后停在热切前，读回「前」；再一步走到 t=0.8 正好热切，读回「后」，
+## 两张逐像素比（不抽样、不设比例容差）。排除：界面层整层藏掉再读回（不靠框）；人物框见 _image_diff_full；灯光层本测关掉（STAGE4_LIGHT_FX=false），不另排除。
+## 判据：排除区外通道差 >2/255 的像素为 0（≤2/255 是快照 RGBA8 再合成的取整，照实计数打印）
+func _window_hot_cut_full_pixel() -> void:
+	var map := await open_s3_lobby(14, 25)
+	await frames(30)
+	var done := start(map)
+	var node := node_of(map)
+	await wait_until(func(): return node._snap_state != 0)
+	node.frozen = true
+	# UI 排除：两张都把界面层（地图世界之上 layer>0 的 CanvasLayer：HUD、地名牌、成就／提示条、演出输入层、版本号等）整层藏起来再读回，界面不进比较
+	var ui_layers: Array[CanvasLayer] = []
+	for layer in get_tree().root.find_children("*", "CanvasLayer", true, false):
+		var cl := layer as CanvasLayer
+		if cl.visible and cl.layer > 0 and not cl.is_ancestor_of(map.lower):
+			cl.visible = false
+			ui_layers.append(cl)
+	await frames(2)
+	await RenderingServer.frame_post_draw
+	var before := get_viewport().get_texture().get_image()
+	var t_before := node.t
+	node.step(node.hot_cut_time() - node.t + 0.000001)
+	await RenderingServer.frame_post_draw
+	var after := get_viewport().get_texture().get_image()
+	for cl in ui_layers:
+		cl.visible = true
+	var full := _image_diff_full(before, after, map, false)
+	var shown := float(full.compared) / maxf(full.compared + full.excluded, 1.0)
+	print("[T743] hot_cut full-pixel hidden UI layers: ", ui_layers.map(func(cl): return "%s(%d)" % [cl.name, cl.layer]))
+	print("[T743] hot_cut full-pixel t_before=", t_before, " t_after=", node.t, " hot_cut=", node.hot_cut_done, " compared=", full.compared,
+		" (", snappedf(shown * 100.0, 0.1), "%) differ=", full.differ, " over2=", full.over2, " max=", full.max, "/255 zones=", full.zones)
+	if out_dir != "":
+		before.save_png(out_dir.path_join("t743_cut_exact_before.png"))
+		after.save_png(out_dir.path_join("t743_cut_exact_after.png"))
+		(full.mask_image as Image).save_png(out_dir.path_join("t743_cut_exact_diff.png"))
+	check("window.hot_cut_full_pixel", node.hot_cut_done and not node.degraded and absf(node.t - node.hot_cut_time()) < 0.0001 and full.compared > 0
+		and full.over2 == 0, [full.compared, full.excluded, full.differ, full.over2, full.max])
+	node.frozen = false
+	await wait_until(func(): return done[0])
 	await close(map)
 
 
@@ -1109,8 +1162,9 @@ func _image_diff(a: Image, b: Image, map: XMapScene) -> Array:
 
 ## 全像素比对（R1 P3-3）：逐个像素比 RGB，排除区只有两类并逐个列出——
 ## 人物框：玩家、跟随者、可见未消除事件，脚底点往左右各 40px、往上 80px、往下 24px（行走图 48×48 及大号立绘头顶都包住）；
-## UI 框：各 CanvasLayer 下可见、不透明度 >0 且不是全屏的 Control 的屏幕矩形（HUD、成就／提示条等）。返回差异像素数、>2/255 的数、最大通道差
-func _image_diff_full(a: Image, b: Image, map: XMapScene) -> Dictionary:
+## UI 框：各 CanvasLayer 下可见、不透明度 >0、自己会画东西且不是全屏的 Control 的屏幕矩形（HUD、地名牌、成就／提示条等）。
+## 返回比较／排除像素数、差异像素数、>2/255 的数、最大通道差、排除框，和一张标图（灰＝排除，黄＝≤2，红＝>2，其余为原图压暗）
+func _image_diff_full(a: Image, b: Image, map: XMapScene, ui_zones := true) -> Dictionary:
 	var out := {"compared": 0, "excluded": 0, "differ": 0, "over2": 0, "max": -1, "zones": []}
 	if a == null or b == null or a.get_size() != b.get_size():
 		return out
@@ -1128,13 +1182,15 @@ func _image_diff_full(a: Image, b: Image, map: XMapScene) -> Dictionary:
 	for c in people:
 		var p: Vector2 = ct * (c as Node2D).global_position
 		zones.append(Rect2i(Vector2i(p) + Vector2i(-40, -80), Vector2i(80, 104)).intersection(screen))
-	for layer in map.find_children("*", "CanvasLayer", true, false):
+	for layer in map.find_children("*", "CanvasLayer", true, false) if ui_zones else []:
 		if not (layer as CanvasLayer).visible:
 			continue
 		for ctl in layer.find_children("*", "Control", true, false):
 			var c := ctl as Control
 			if not c.is_visible_in_tree() or c.get_global_rect().size.x <= 0.0 or c.get_global_rect().size.y <= 0.0:
 				continue
+			if not _draws_ui(c):
+				continue   # 纯布局件（Control、各种 Container）自己不画东西，框不算
 			var alpha := c.modulate.a * c.self_modulate.a
 			var up := c.get_parent()
 			while up is CanvasItem:
@@ -1156,20 +1212,42 @@ func _image_diff_full(a: Image, b: Image, map: XMapScene) -> Dictionary:
 				mask[y * w + x] = 1
 	var da := a.get_data()
 	var db := b.get_data()
+	var vis := PackedByteArray()
+	vis.resize(w * h * 3)
 	for i in w * h:
+		var o := i * 4
+		var q := i * 3
 		if mask[i] == 1:
 			out.excluded += 1
+			vis[q] = 90
+			vis[q + 1] = 90
+			vis[q + 2] = 110
 			continue
 		out.compared += 1
-		var o := i * 4
 		var d := maxi(absi(da[o] - db[o]), maxi(absi(da[o + 1] - db[o + 1]), absi(da[o + 2] - db[o + 2])))
+		var g := (da[o] + da[o + 1] + da[o + 2]) / 9
+		vis[q] = g
+		vis[q + 1] = g
+		vis[q + 2] = g
 		if d > 0:
 			out.differ += 1
+			vis[q] = 255
+			vis[q + 1] = 0 if d > 2 else 255
+			vis[q + 2] = 0
 			if d > 2:
 				out.over2 += 1
 		out.max = maxi(out.max, d)
-	out.zones = zones.map(func(z): return [z.position.x, z.position.y, z.size.x, z.size.y])
+	out.zones = zones.filter(func(z): return z.size.x > 0 and z.size.y > 0).map(func(z): return [z.position.x, z.position.y, z.size.x, z.size.y])
+	out.mask_image = Image.create_from_data(w, h, false, Image.FORMAT_RGB8, vis)
 	return out
+
+
+static func _draws_ui(c: Control) -> bool:
+	if c is Label or c is RichTextLabel or c is TextureRect or c is ColorRect or c is Panel or c is PanelContainer \
+			or c is NinePatchRect or c is BaseButton or c is Range or c is LineEdit or c is TextEdit:
+		return true
+	var sc = c.get_script()
+	return sc != null and (sc as Script).get_script_method_list().any(func(m): return m.name == "_draw")
 
 
 ## 第 11 条：录 9 秒演出给 Kyo 看。配 --write-movie 出视频；--out= 存六张关键帧；--art=<目录> 用真图（目录里的 hall_stage4_*.png 顶替同名资源，不进库）
