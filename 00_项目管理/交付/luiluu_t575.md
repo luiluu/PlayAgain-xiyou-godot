@@ -1,7 +1,7 @@
 # 交付：luiluu/t575
 
 - 车道／工作者：T575 魔雷老人 533 落地成没翻译的原版招 5157／5158（查实战能否出现并补改写）／cc（Sonnet 5.5＋medium）
-- 状态：进行中
+- 状态：可合并
 
 ## 变更记录草稿
 
@@ -38,8 +38,8 @@
 | 1 实战能否走到 5157／5158 | 能：533 备注 ChangeTo 五条随机；`battle_logic.gd:2811` 天启篇不删；原版数据 `Skills.json` 533 备注末尾可见 |
 | 2 补改写并加断言 | 新专项 `tests/xiyou_t575_molei_variants` 17/17；回退数据后同专项 10 条 FAIL |
 | 3 西游档零改动 | 专项断言通过；`xiyou_tianqi_weak_b2` 60/60、`xiyou_tianqi_skills` 257/257、`天启篇数据校验.py` 通过 |
-| 云端选测 | 见下 |
+| 云端选测 | 整轮 914 个场景 16 片通过，提交 53ede57038；偶发 xiyou_gojo（并行失败、单跑通过，算通过）；运行页 https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/48153244587 |
 
 ## 本分支提交
 
-- 待补
+- 53ede5703 T575 魔雷老人 533 换招落到 5157～5160 补天启篇改写＋蓄雷名单，加专项
