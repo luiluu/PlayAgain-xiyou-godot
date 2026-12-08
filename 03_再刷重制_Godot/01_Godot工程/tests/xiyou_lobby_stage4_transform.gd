@@ -347,10 +347,18 @@ func _test_natural() -> void:
 	var seen_lift := false
 	var ground_alpha_mid := -1.0
 	var elapsed := -1.0
+	var sfx_total := node._cues.size()
+	var sfx_pool := node._sfx.size()
+	var sfx_played := 0
+	var sfx_dropped := 0
+	var sfx_names: Array[String] = []
 	while not done[0]:
 		await get_tree().process_frame
 		if not is_instance_valid(node):
 			break
+		sfx_played = node.sfx_played
+		sfx_dropped = node.sfx_dropped
+		sfx_names = node.sfx_played_names.duplicate()
 		if fx._s4_applied and not prev_applied:
 			cut_t = node.t
 			cut_max = int(XLobbyCorruption.record(XState.current).maxStage)
@@ -365,6 +373,19 @@ func _test_natural() -> void:
 			ground_alpha_mid = float(node._ground_mat.get_shader_parameter("at"))
 	check("natural.hot_cut_at_0_8", cut_t >= 0.8 and cut_t < 0.85 and cut_max == 4, [cut_t, cut_max])
 	check("natural.camera_at_vortex", at_target)
+	# T761：9 秒演出 21 条 cue 独立播放器全部发声（含曾被 4 槽挤掉的 Crash / Earth4 / Darkness1 / Collapse / Break）＋子总线硬限幅 ≤ -1 dBFS
+	var bus_idx := AudioServer.get_bus_index(T.SFX_BUS)
+	var limiter_ok := false
+	if bus_idx >= 0 and AudioServer.get_bus_send(bus_idx) == XAudio.bus("SE"):
+		for e in AudioServer.get_bus_effect_count(bus_idx):
+			var eff := AudioServer.get_bus_effect(bus_idx, e)
+			if eff is AudioEffectHardLimiter and eff.ceiling_db <= -1.0:
+				limiter_ok = true
+				break
+	check("natural.sfx_all_21_played", sfx_total == 21 and sfx_pool == 21 and sfx_played == 21 and sfx_dropped == 0
+		and sfx_names.has("Crash") and sfx_names.has("Earth4") and sfx_names.has("Darkness1")
+		and sfx_names.count("Break") == 3, [sfx_total, sfx_pool, sfx_played, sfx_dropped, sfx_names.size()])
+	check("natural.sfx_limiter_bus", limiter_ok, [bus_idx, AudioServer.get_bus_send(bus_idx) if bus_idx >= 0 else ""])
 	await frames(2)
 	check("natural.old_vortex_handed_and_freed", had_old and not is_instance_valid(old_sprite))
 	check("natural.camera_back", map.camera.get_screen_center_position().distance_to(start_center) <= 0.5 and map.cine_offset == Vector2.ZERO,
