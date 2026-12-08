@@ -13,6 +13,7 @@ const STAGE4_MAP_SIZES := {
 }
 const EXCHANGE_MAP := 132
 const EXCHANGE_DOOR := Vector2(8, 1)
+const ICE_CITY_MAP := 225
 const STAGE4_DUST_LIMIT := 24
 const DEATH := 0
 const WAR := 1
@@ -62,6 +63,8 @@ static func attach(map_id: int, lower: MVTilemap, upper: MVTilemap, host: XMapSc
 		if not stage4_art:
 			_attach_art(map_id, lower, upper, false)
 	if stage4 and (map_id == EXCHANGE_MAP or stage4_art) and is_instance_valid(host):
+		if stage4_art and map_id == ICE_CITY_MAP:
+			_tint_river_decals(host.events)
 		var ambience := XLobbyStage3Adjacent.new()
 		ambience.name = "Stage4ExchangeAmbience" if map_id == EXCHANGE_MAP else "Stage4AdjacentAmbience"
 		ambience._host = host
@@ -94,6 +97,8 @@ static func _attach_art(map_id: int, lower: MVTilemap, upper: MVTilemap, stage4:
 	# 校验全部完成之后，才能改瓦片和画层。
 	if a1 != null:
 		lower.sheets[A1] = a1
+	if stage4 and map_id == ICE_CITY_MAP:
+		lower.hide_a1_base_shadows = true
 	var art := XLobbyStage3Adjacent.new()
 	art.name = "Stage4Adjacent" if stage4 else "Stage3Adjacent"
 	lower.add_child(art)
@@ -105,6 +110,28 @@ static func _attach_art(map_id: int, lower: MVTilemap, upper: MVTilemap, stage4:
 		upper.hide()
 		art._add_sprite("Foreground", foreground, Vector2i.ZERO if stage4 else FOREGROUND_ORIGINS[map_id], upper.z_index)
 	return true
+
+
+## 原瀑布事件保留帧序与绘制次序。只给四阶的水花调色，让有苔的底色透出下方焦岩与水面。
+static func _tint_river_decals(events: Array[MVEvent]) -> void:
+	var shader := Shader.new()
+	shader.code = """shader_type canvas_item;
+uniform vec4 blend = vec4(0.0);
+varying vec4 tint;
+void vertex() { tint = COLOR; }
+void fragment() {
+	vec4 decal = texture(TEXTURE, UV);
+	float light = dot(decal.rgb, vec3(0.299, 0.587, 0.114));
+	float saturation = max(max(decal.r, decal.g), decal.b) - min(min(decal.r, decal.g), decal.b);
+	float foam = smoothstep(0.32, 0.78, light) * (1.0 - smoothstep(0.12, 0.28, saturation));
+	vec3 ember = mix(vec3(0.29, 0.083, 0.089), vec3(0.94, 0.53, 0.28), foam);
+	COLOR = vec4(mix(ember, blend.rgb, blend.a), decal.a * mix(0.05, 0.78, foam)) * tint;
+}"""
+	for event in events:
+		if event.character_name == "!fsm_Waterobject01":
+			var palette := ShaderMaterial.new()
+			palette.shader = shader
+			event.material = palette
 
 
 func _add_void(lower: MVTilemap, map_id: int, size: Vector2) -> void:
