@@ -263,6 +263,8 @@ static func rec(name: String, id: int) -> Dictionary:
 		out = XXiyouNerf.rec(name, id, out)  # 西游档离群削弱副本：琴里／非天（仅西游档分派，天启篇零改动，T465）
 	if XQilinxing.xiyou_save_on() and XQilinxing.touches(name, id):
 		out = XQilinxing.rec(name, id, out)  # 西游档 142 天海麒麟星移植漏项与坏点修复副本（仅西游档分派，天启篇零改动，T702）
+	if XXiyouForgeBooks.xiyou_save_on() and XXiyouForgeBooks.touches(name, id):
+		out = XXiyouForgeBooks.rec(name, id, out)  # 西游档锻造书修复副本（仅西游档分派，天启篇零改动，T757）
 	if XRimuru.xiyou_save_on() and XRimuru.touches(name, id):
 		out = XRimuru.rec(name, id, out)  # 西游档利姆露重做副本（仅西游档分派，不动共享原表、不串天启篇，T708）
 	if XTianqiElements.touches(name, id):
