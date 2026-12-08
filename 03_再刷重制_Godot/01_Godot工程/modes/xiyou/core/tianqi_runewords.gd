@@ -15,6 +15,8 @@ static var ENABLED := true
 static var STANDALONE := true
 ## 回退开关（O-707，同号）：false＝符石 280～305 恢复写入与读取固定属性
 static var STONE_TRANSITION := true
+## 回退开关（O-待定，T720）：false＝撤回 2K 减益命中（debuff_rate_add）与技能卡护盾量（shield_mult）两处实战接线，回到 2K 仅保留静态接口的已合状态
+static var WIRE_DEBUFF_SHIELD := true
 
 const DATA_PATH := "res://modes/xiyou/tianqi_data/runewords.json"
 const ZHENQI_SLOT_KEY := "runeword_slot"
@@ -462,7 +464,7 @@ static func guard_mult(b, options: Dictionary = {}) -> float:
 	return maxf(0.0, 1.0 - float(pct) / 100.0)
 
 
-## 护盾量倍率接口（供技能／T680 护盾调用）
+## 护盾量倍率接口（T675 2K；T720 经 battle_shield_mult 接进 XTianqiSkills.after_formula 技能卡重构护盾）
 static func shield_mult(a) -> float:
 	if not STANDALONE or not on() or not (a is XActor):
 		return 1.0
@@ -473,7 +475,7 @@ static func shield_mult(a) -> float:
 	return 1.0 + float(maxi(0, pct)) / 100.0
 
 
-## 减益命中附加值接口（0～1 小数；供减益命中结算／T680 调用）
+## 减益命中附加值接口（0～1 小数；T675 2K；T720 经 battle_debuff_rate_add 接进 XBattleLogic 减益结算）
 static func debuff_rate_add(a, item: Dictionary) -> float:
 	if not on() or not (a is XActor):
 		return 0.0
@@ -484,6 +486,138 @@ static func debuff_rate_add(a, item: Dictionary) -> float:
 	if pct <= 0 or not matches_skill("debuff", item):
 		return 0.0
 	return float(pct) / 100.0
+
+
+## T720 战斗实战入口：技能卡护盾量倍率（受 WIRE_DEBUFF_SHIELD、STANDALONE 与 XTianqi.active 守卫；西游档／关开关恒返回 1.0）
+static func battle_shield_mult(a) -> float:
+	if not WIRE_DEBUFF_SHIELD or not STANDALONE or not on() or not (a is XActor):
+		return 1.0
+	return shield_mult(a)
+
+
+## T720 战斗实战入口：减益命中附加值（受 WIRE_DEBUFF_SHIELD 与 XTianqi.active 守卫；西游档／关开关恒返回 0.0）
+static func battle_debuff_rate_add(a, item: Dictionary) -> float:
+	if not WIRE_DEBUFF_SHIELD or not on() or not (a is XActor):
+		return 0.0
+	return debuff_rate_add(a, item)
+
+
+static var _re_deb_buff_tag := RegEx.create_from_string("(?i)<BuffType\\s*:\\s*([^>]+)>")
+static var _re_deb_good_tag := RegEx.create_from_string("(?i)(增益|强化|祝福|buff)")
+static var _re_deb_g_shuxing := RegEx.create_from_string("(?is)<G_ShuXing>(.*?)</G_ShuXing>")
+static var _re_deb_neg_attr := RegEx.create_from_string("=\\s*-\\s*[1-9]\\d*")
+
+
+## T720 R1（P2-1）：天启篇 2K 减益命中专用的减益状态判定（不改 XBattleEval.harmful_state，西游档零改动）。
+## 在 XBattleEval.harmful_state 基础上补齐天启篇显式「异常」标、元素易伤（code 11 > 1.0）、特殊能力值减益（code 23：
+## 受治疗 rec / 防御 grd / 药理 pha / 充能 tcr < 1.0，耗蓝 mcr / 承伤 pdr/mdr/fdr > 1.0，如坏死 10806／鹿 911）、
+## 封印技能特性（code 42/44，如封脉 1829）与 <G_ShuXing> 负属性（如冰冷III 24）；排除死亡与增益状态。
+static func is_debuff_state(id: int) -> bool:
+	if id <= 1:
+		return false
+	var st := XDB.rec("States", id)
+	if st.is_empty():
+		return false
+	var tk := str(st.get("tianqiKind", ""))
+	if tk == "异常":
+		return true
+	if tk == "增益":
+		return false
+	if XBattleEval.harmful_state(id):
+		return true
+	var note := str(st.get("note", ""))
+	var tag := _re_deb_buff_tag.search(note)
+	if tag != null and _re_deb_good_tag.search(tag.get_string(1)) != null:
+		return false
+	for t in st.get("traits", []):
+		var code := int(t.get("code", 0))
+		var did := int(t.get("dataId", -1))
+		var val := float(t.get("value", 0.0))
+		if code == XBattler.TRAIT_ELEMENT_RATE and val > 1.0:
+			return true
+		if code == XBattler.TRAIT_SPARAM and ((did in [1, 2, 3, 5] and val < 1.0) or (did in [4, 6, 7, 8] and val > 1.0)):
+			return true
+		if code in [42, 44]:
+			return true
+	var gs := _re_deb_g_shuxing.search(note)
+	if gs != null and _re_deb_neg_attr.search(gs.get_string(1)) != null:
+		return true
+	return false
+
+
+# ---- T720 实战接线触发计数（默认关闭，仅消融与专项探针显式开启，零常态开销） ----
+static var _wire_audit_active := false
+static var _wire_audit := {}
+static var _wire_expect_target = null
+static var _wire_landed := false
+
+
+static func begin_wire_audit() -> void:
+	if not on():
+		return
+	_wire_audit_active = true
+	_wire_expect_target = null
+	_wire_landed = false
+	_wire_audit = {
+		"debuff_state_eval": 0, "debuff_state_resisted": 0, "debuff_state_applied": 0, "debuff_state_flipped": 0,
+		"debuff_param_eval": 0, "debuff_param_applied": 0, "debuff_param_flipped": 0,
+		"shield_eval": 0, "shield_base_total": 0.0, "shield_final_total": 0.0, "shield_bonus_total": 0.0,
+	}
+
+
+static func end_wire_audit() -> Dictionary:
+	_wire_expect_target = null
+	_wire_landed = false
+	if not _wire_audit_active:
+		return {}
+	_wire_audit_active = false
+	var snap := _wire_audit.duplicate(true)
+	_wire_audit = {}
+	return snap
+
+
+## T720 R1（P2-2）：在 _state_add / sequence_buff 前武装目标，仅当状态／能力弱化真正通过全部拦截上身后才置 landed。
+static func arm_wire_land(target) -> void:
+	if not _wire_audit_active:
+		return
+	_wire_expect_target = target
+	_wire_landed = false
+
+
+static func note_wire_landed(target) -> void:
+	if not _wire_audit_active or _wire_expect_target == null:
+		return
+	if is_same(target, _wire_expect_target):
+		_wire_landed = true
+
+
+static func take_wire_land() -> bool:
+	var ok := _wire_landed
+	_wire_expect_target = null
+	_wire_landed = false
+	return ok
+
+
+static func record_debuff_wire(kind: String, base_chance: float, final_chance: float, roll: float, applied: bool, resisted := false) -> void:
+	if not _wire_audit_active:
+		return
+	var pfx := "debuff_%s_" % kind
+	_wire_audit[pfx + "eval"] = int(_wire_audit.get(pfx + "eval", 0)) + 1
+	if resisted and kind == "state":
+		_wire_audit["debuff_state_resisted"] = int(_wire_audit.get("debuff_state_resisted", 0)) + 1
+	if applied:
+		_wire_audit[pfx + "applied"] = int(_wire_audit.get(pfx + "applied", 0)) + 1
+	if applied and roll >= base_chance and roll < final_chance:
+		_wire_audit[pfx + "flipped"] = int(_wire_audit.get(pfx + "flipped", 0)) + 1
+
+
+static func record_shield_wire(base_sh: float, final_sh: float) -> void:
+	if not _wire_audit_active:
+		return
+	_wire_audit["shield_eval"] = int(_wire_audit.get("shield_eval", 0)) + 1
+	_wire_audit["shield_base_total"] = float(_wire_audit.get("shield_base_total", 0.0)) + base_sh
+	_wire_audit["shield_final_total"] = float(_wire_audit.get("shield_final_total", 0.0)) + final_sh
+	_wire_audit["shield_bonus_total"] = float(_wire_audit.get("shield_bonus_total", 0.0)) + maxf(0.0, final_sh - base_sh)
 
 
 # ---- 老存档读时过渡视图（XTianqiGear.stat_list 调，不改原装备实例） ----

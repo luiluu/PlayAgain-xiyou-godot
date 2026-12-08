@@ -3934,6 +3934,13 @@ func _apply_effect(u: XBattler, t: XBattler, eff: Dictionary, r: Dictionary) -> 
 					chance *= state_rate(t, id) * u.attack_states_rate(id) * _luk_rate(u, t)
 				elif int(r.skill.get("hitType", 0)) != 0:
 					chance *= state_rate(t, id) * _luk_rate(u, t)
+				var base_chance := chance
+				var rw_debuff_add := 0.0
+				if u is XActor and t is XEnemy and id != DEATH_STATE and chance > 0.0:
+					var rw_cand := XTianqiRunewords.battle_debuff_rate_add(u, r.get("skill", {}))  # T720：2K 减益命中实战接线（防即死／0 有效度，不穿状态免疫；西游档恒 0）
+					if rw_cand > 0.0 and XTianqiRunewords.is_debuff_state(id):  # T720 R1（P2-1）：含受治疗减益（坏死等）、元素易伤、封印等全减益状态
+						rw_debuff_add = rw_cand
+						chance += rw_debuff_add
 				var resisted_chance := -1.0
 				if (t.traits_set(XBattler.TRAIT_STATE_RESIST).has(id) or XTianqiRunewordSigs.blocks_state(t, id)) and not XAlienBattle.forced_state(t, id) and not XTianqiPlagueAlien.forced_state(t, id):  # T680（2N 镇定免疫魅惑混乱愤怒）；天启篇终焉疫源
 					resisted_chance = chance
@@ -3942,15 +3949,24 @@ func _apply_effect(u: XBattler, t: XBattler, eff: Dictionary, r: Dictionary) -> 
 				var roll := _float("add_state")
 				if roll < resisted_chance:
 					XXuanBattle.blocks_state(t, id)  # 原版照样 addState，抗性在最里层：璇定星在最外层先消耗（审查 33 P3-3，参照 dingxing.resist_effect）
+				var rw_applied := false
 				if roll < chance and t.is_alive():
 					if id == DEATH_STATE:
 						t.immortal = false  # itemEffectAddNormalState：附加阵亡前先解除 IMMORTAL
 						_state_add(t, DEATH_STATE)
 					else:
+						if rw_debuff_add > 0.0:
+							XTianqiRunewords.arm_wire_land(t)
 						_state_add(t, id)
+						if rw_debuff_add > 0.0:
+							rw_applied = XTianqiRunewords.take_wire_land()
 						r.added.append(id)
 						XTianqiWeakB2.note_state(self, u, t, id)  # 天启篇弱者专属词条批 2 露茜：记下持续回复是谁上的
 						XTianqiPlagueAlien.on_state_added(self, u, t, id)  # 天启篇瘟疫线异化：疫源让我方减益多几回合
+				if rw_debuff_add > 0.0:
+					# T720 R1（P2-2）：命中计数放在 _state_add 之后，状态真正通过霸体首领／四骑士／圣护盾等硬拦截上身才记命中
+					var rw_resisted := resisted_chance >= 0.0 or (roll < chance and t.is_alive() and not rw_applied)
+					XTianqiRunewords.record_debuff_wire("state", base_chance, chance, roll, rw_applied, rw_resisted)
 		22:
 			if _float("remove_state") < v1 and not XTianqiPlagueAlien.purge_blocked(self, u, t, int(eff.dataId)):  # 天启篇瘟疫线异化：疫源让净化可能失败
 				_state_remove(t, int(eff.dataId))
@@ -3958,7 +3974,7 @@ func _apply_effect(u: XBattler, t: XBattler, eff: Dictionary, r: Dictionary) -> 
 		31:
 			sequence_buff(t, int(eff.dataId), true, true, int(v1))
 		32:
-			add_debuff_effect(u, t, int(eff.dataId), int(v1))
+			add_debuff_effect(u, t, int(eff.dataId), int(v1), r.get("skill", {}))
 		42:
 			# itemEffectGrow：addParam(dataId, floor(value1))（丹药加最大生命等；敌人没有永久加成账本，不做）
 			if t is XActor:
@@ -4036,6 +4052,8 @@ func sequence_buff(t: XBattler, pid: int, add: bool, buff: bool, turns: int, ali
 			return  # 米拉终焉 addDebuff 包装
 		if not buff and XTianqiWarAlien.blocks_debuff(self, t):
 			return  # 天启篇战争线异化：终焉战狂免疫能力值减益
+		if not buff:
+			XTianqiRunewords.note_wire_landed(t)  # T720 R1（P2-2）：仅审计探针开启时确认能力弱化通过全部拦截上身
 		if t.buffs[pid] != t.buff_limit(pid, buff):
 			t.buffs[pid] += 1 if buff else -1
 		if t.buffs[pid] != 0 and t.buff_turns[pid] < turns:
@@ -4051,12 +4069,28 @@ func sequence_buff(t: XBattler, pid: int, add: bool, buff: bool, turns: int, ali
 
 
 ## Game_Action.itemEffectAddDebuff：减益有效度 × 幸运差掷一次，中了才加减益
-func add_debuff_effect(u: XBattler, t: XBattler, pid: int, turns: int) -> bool:
-	if _float("add_debuff") >= t.debuff_rate(pid) * _luk_rate(u, t) * XTianqiBrandRealm.debuff_rate(t):  # 天启篇不染境底（T514）：减益 10% 不中
+func add_debuff_effect(u: XBattler, t: XBattler, pid: int, turns: int, item: Dictionary = {}) -> bool:
+	var base_rate := t.debuff_rate(pid) * _luk_rate(u, t) * XTianqiBrandRealm.debuff_rate(t)  # 天启篇不染境底（T514）：减益 10% 不中
+	var rate := base_rate
+	var rw_add := 0.0
+	if u is XActor and t is XEnemy and base_rate > 0.0 and not item.is_empty():
+		rw_add = XTianqiRunewords.battle_debuff_rate_add(u, item)  # T720：2K 减益命中实战接线（覆盖能力值弱化减益技，西游档恒 0）
+		rate += rw_add
+	var roll := _float("add_debuff")
+	if roll >= rate:
+		if rw_add > 0.0:
+			XTianqiRunewords.record_debuff_wire("param", base_rate, rate, roll, false)
 		return false
 	if XTianqiFukong.blocks_debuff(self, u, t, pid):  # 天启篇芙空异化路（T649）：异常转化每回合免第一次负面／减速减益
+		if rw_add > 0.0:
+			XTianqiRunewords.record_debuff_wire("param", base_rate, rate, roll, false)
 		return false
+	if rw_add > 0.0:
+		XTianqiRunewords.arm_wire_land(t)
 	sequence_buff(t, pid, true, false, turns)
+	if rw_add > 0.0:
+		# T720 R1（P2-2）：命中计数放在 sequence_buff 之后，真正通过死亡／终焉战狂／异化免疫等拦截上身才记命中
+		XTianqiRunewords.record_debuff_wire("param", base_rate, rate, roll, XTianqiRunewords.take_wire_land())
 	return true
 
 

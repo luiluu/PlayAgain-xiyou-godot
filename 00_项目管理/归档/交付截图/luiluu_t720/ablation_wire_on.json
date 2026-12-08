@@ -1,0 +1,5011 @@
+{
+  "ablation_mode": "wire_on",
+  "artifact_mode": "none",
+  "base_seed": 20261123,
+  "basis": "D271",
+  "floors": [
+    32,
+    33
+  ],
+  "force_diff": "",
+  "lines": [
+    "war"
+  ],
+  "max_turns": 25,
+  "seconds": 1888.192,
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "switches": {
+    "RW_ENABLED": true,
+    "RW_STANDALONE": true,
+    "RW_STONE_TRANSITION": true,
+    "RW_WIRE_DEBUFF_SHIELD": true,
+    "SIG_ENABLED": true
+  },
+  "task": "T720",
+  "teams_per_template": 1,
+  "templates": {
+    "A": {
+      "artifact_mode": "none",
+      "build_template": "A",
+      "difficulty": "jianxian",
+      "floors": {
+        "32": {
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [
+                "536:zhongyan:fervor"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 770640,
+              "enemy_hp_left_pct": 0.641,
+              "equipped_rws": [
+                {
+                  "actor_id": 93,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "头柱",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 20,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "伯伦希尔",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 39,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "沙和尚",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 117,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "绯红蔷薇",
+                  "pct": 15,
+                  "rw_id": 169,
+                  "rw_name": "治疗之神",
+                  "stat_kind": "heal"
+                }
+              ],
+              "equipped_sigs": [
+                {
+                  "actor_id": 93,
+                  "batch": "2M",
+                  "name": "头柱",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 20,
+                  "batch": "2M",
+                  "name": "伯伦希尔",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 39,
+                  "batch": "2L",
+                  "name": "沙和尚",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 117,
+                  "batch": "2M",
+                  "name": "绯红蔷薇",
+                  "rw_id": 169,
+                  "rw_name": "治疗之神",
+                  "sig": "divine_heal"
+                }
+              ],
+              "falls_total": 5,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  536,
+                  770640.0
+                ]
+              ],
+              "party_hp0": 1493379,
+              "revive_casts": 4,
+              "revive_items": 1,
+              "seed": 1,
+              "sig_stats": {
+                "divine_heal": 44,
+                "divine_heal_eval": 131,
+                "frost_boss_slow": 1,
+                "frost_stack": 8,
+                "opening_hex": 1
+              },
+              "state": "timeout",
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "turns": 25,
+              "wire_stats": {
+                "debuff_param_applied": 0,
+                "debuff_param_eval": 0,
+                "debuff_param_flipped": 0,
+                "debuff_state_applied": 0,
+                "debuff_state_eval": 0,
+                "debuff_state_flipped": 0,
+                "debuff_state_resisted": 0,
+                "shield_base_total": 0.0,
+                "shield_bonus_total": 0.0,
+                "shield_eval": 0,
+                "shield_final_total": 0.0
+              },
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "536:zhongyan:pyro"
+              ],
+              "artifacts": [],
+              "deaths": 2,
+              "enemy_hp0": 770640,
+              "enemy_hp_left_pct": 0.811,
+              "equipped_rws": [
+                {
+                  "actor_id": 93,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "头柱",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 20,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "伯伦希尔",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 39,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "沙和尚",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 117,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "绯红蔷薇",
+                  "pct": 15,
+                  "rw_id": 169,
+                  "rw_name": "治疗之神",
+                  "stat_kind": "heal"
+                }
+              ],
+              "equipped_sigs": [
+                {
+                  "actor_id": 93,
+                  "batch": "2M",
+                  "name": "头柱",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 20,
+                  "batch": "2M",
+                  "name": "伯伦希尔",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 39,
+                  "batch": "2L",
+                  "name": "沙和尚",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 117,
+                  "batch": "2M",
+                  "name": "绯红蔷薇",
+                  "rw_id": 169,
+                  "rw_name": "治疗之神",
+                  "sig": "divine_heal"
+                }
+              ],
+              "falls_total": 5,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  536,
+                  770640.0
+                ]
+              ],
+              "party_hp0": 1613591,
+              "revive_casts": 0,
+              "revive_items": 3,
+              "seed": 2,
+              "sig_stats": {
+                "divine_heal": 48,
+                "divine_heal_eval": 120,
+                "frost_boss_slow": 1,
+                "frost_stack": 8,
+                "opening_hex": 1
+              },
+              "state": "timeout",
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "turns": 25,
+              "wire_stats": {
+                "debuff_param_applied": 0,
+                "debuff_param_eval": 0,
+                "debuff_param_flipped": 0,
+                "debuff_state_applied": 0,
+                "debuff_state_eval": 0,
+                "debuff_state_flipped": 0,
+                "debuff_state_resisted": 0,
+                "shield_base_total": 0.0,
+                "shield_bonus_total": 0.0,
+                "shield_eval": 0,
+                "shield_final_total": 0.0
+              },
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "536:zhongyan:pyro"
+              ],
+              "artifacts": [],
+              "deaths": 4,
+              "enemy_hp0": 770640,
+              "enemy_hp_left_pct": 0.909,
+              "equipped_rws": [
+                {
+                  "actor_id": 93,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "头柱",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 20,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "伯伦希尔",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 39,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "沙和尚",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 117,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "绯红蔷薇",
+                  "pct": 15,
+                  "rw_id": 169,
+                  "rw_name": "治疗之神",
+                  "stat_kind": "heal"
+                }
+              ],
+              "equipped_sigs": [
+                {
+                  "actor_id": 93,
+                  "batch": "2M",
+                  "name": "头柱",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 20,
+                  "batch": "2M",
+                  "name": "伯伦希尔",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 39,
+                  "batch": "2L",
+                  "name": "沙和尚",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 117,
+                  "batch": "2M",
+                  "name": "绯红蔷薇",
+                  "rw_id": 169,
+                  "rw_name": "治疗之神",
+                  "sig": "divine_heal"
+                }
+              ],
+              "falls_total": 5,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": true,
+              "opening_enemies": [
+                [
+                  536,
+                  770640.0
+                ]
+              ],
+              "party_hp0": 1473248,
+              "revive_casts": 0,
+              "revive_items": 3,
+              "seed": 3,
+              "sig_stats": {
+                "divine_heal": 13,
+                "divine_heal_eval": 36,
+                "frost_boss_slow": 1,
+                "frost_stack": 8,
+                "opening_hex": 1
+              },
+              "state": "lost",
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 13,
+              "wire_stats": {
+                "debuff_param_applied": 0,
+                "debuff_param_eval": 0,
+                "debuff_param_flipped": 0,
+                "debuff_state_applied": 0,
+                "debuff_state_eval": 0,
+                "debuff_state_flipped": 0,
+                "debuff_state_resisted": 0,
+                "shield_base_total": 0.0,
+                "shield_bonus_total": 0.0,
+                "shield_eval": 0,
+                "shield_final_total": 0.0
+              },
+              "won": false
+            }
+          ],
+          "gear": {
+            "bands": {
+              "60-69": 12,
+              "70-75": 12,
+              "80-81": 0,
+              "<60": 14
+            },
+            "grades": {
+              "不朽": 24,
+              "传说": 12,
+              "史诗及以下": 2,
+              "神话": 0
+            },
+            "myth_ratio": 0.0,
+            "qiyin": 0,
+            "req_max": 75,
+            "req_mean": 63.1,
+            "req_median": 60.0,
+            "req_min": 45,
+            "teams": 1,
+            "total_items": 38,
+            "true_seal": 0
+          },
+          "level": 75,
+          "summary": {
+            "aborted": 0,
+            "deaths_mean": 2.0,
+            "falls_mean": 5.0,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 0.787,
+            "n": 3,
+            "n_total": 3,
+            "timeouts": 2,
+            "turns_mean": 21.0,
+            "turns_median": 25.0,
+            "turns_won_mean": -1.0,
+            "turns_won_median": -1.0,
+            "win_rate": 0.0,
+            "wins": 0
+          },
+          "wire_stats_sum": {
+            "debuff_param_applied": 0,
+            "debuff_param_eval": 0,
+            "debuff_param_flipped": 0,
+            "debuff_state_applied": 0,
+            "debuff_state_eval": 0,
+            "debuff_state_flipped": 0,
+            "debuff_state_resisted": 0,
+            "shield_base_total": 0.0,
+            "shield_bonus_total": 0.0,
+            "shield_eval": 0,
+            "shield_final_total": 0.0
+          }
+        },
+        "33": {
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:pyro"
+              ],
+              "artifacts": [],
+              "deaths": 4,
+              "enemy_hp0": 251160,
+              "enemy_hp_left_pct": 0.941,
+              "equipped_rws": [
+                {
+                  "actor_id": 93,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "头柱",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 20,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "伯伦希尔",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 39,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "沙和尚",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 117,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "绯红蔷薇",
+                  "pct": 15,
+                  "rw_id": 169,
+                  "rw_name": "治疗之神",
+                  "stat_kind": "heal"
+                }
+              ],
+              "equipped_sigs": [
+                {
+                  "actor_id": 93,
+                  "batch": "2M",
+                  "name": "头柱",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 20,
+                  "batch": "2M",
+                  "name": "伯伦希尔",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 39,
+                  "batch": "2L",
+                  "name": "沙和尚",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 117,
+                  "batch": "2M",
+                  "name": "绯红蔷薇",
+                  "rw_id": 169,
+                  "rw_name": "治疗之神",
+                  "sig": "divine_heal"
+                }
+              ],
+              "falls_total": 4,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": true,
+              "opening_enemies": [
+                [
+                  537,
+                  251160.0
+                ]
+              ],
+              "party_hp0": 1492361,
+              "revive_casts": 1,
+              "revive_items": 3,
+              "seed": 1,
+              "sig_stats": {
+                "divine_heal": 10,
+                "divine_heal_eval": 20,
+                "frost_boss_slow": 1,
+                "frost_stack": 7,
+                "opening_hex": 1
+              },
+              "state": "lost",
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 10,
+              "wire_stats": {
+                "debuff_param_applied": 0,
+                "debuff_param_eval": 0,
+                "debuff_param_flipped": 0,
+                "debuff_state_applied": 0,
+                "debuff_state_eval": 0,
+                "debuff_state_flipped": 0,
+                "debuff_state_resisted": 0,
+                "shield_base_total": 0.0,
+                "shield_bonus_total": 0.0,
+                "shield_eval": 0,
+                "shield_final_total": 0.0
+              },
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "930:zhongyan:pyro"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 251160,
+              "enemy_hp_left_pct": 0.0,
+              "equipped_rws": [
+                {
+                  "actor_id": 93,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "头柱",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 20,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "伯伦希尔",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 39,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "沙和尚",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 117,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "绯红蔷薇",
+                  "pct": 15,
+                  "rw_id": 169,
+                  "rw_name": "治疗之神",
+                  "stat_kind": "heal"
+                }
+              ],
+              "equipped_sigs": [
+                {
+                  "actor_id": 93,
+                  "batch": "2M",
+                  "name": "头柱",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 20,
+                  "batch": "2M",
+                  "name": "伯伦希尔",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 39,
+                  "batch": "2L",
+                  "name": "沙和尚",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 117,
+                  "batch": "2M",
+                  "name": "绯红蔷薇",
+                  "rw_id": 169,
+                  "rw_name": "治疗之神",
+                  "sig": "divine_heal"
+                }
+              ],
+              "falls_total": 2,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  251160.0
+                ]
+              ],
+              "party_hp0": 1576917,
+              "revive_casts": 1,
+              "revive_items": 1,
+              "seed": 2,
+              "sig_stats": {
+                "divine_heal": 17,
+                "divine_heal_eval": 57,
+                "frost_boss_slow": 1,
+                "frost_stack": 8,
+                "opening_hex": 1
+              },
+              "state": "won",
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 13,
+              "wire_stats": {
+                "debuff_param_applied": 0,
+                "debuff_param_eval": 0,
+                "debuff_param_flipped": 0,
+                "debuff_state_applied": 0,
+                "debuff_state_eval": 0,
+                "debuff_state_flipped": 0,
+                "debuff_state_resisted": 0,
+                "shield_base_total": 0.0,
+                "shield_bonus_total": 0.0,
+                "shield_eval": 0,
+                "shield_final_total": 0.0
+              },
+              "won": true
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "930:zhongyan:commander"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 251160,
+              "enemy_hp_left_pct": 0.0,
+              "equipped_rws": [
+                {
+                  "actor_id": 93,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "头柱",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 20,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "伯伦希尔",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 39,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "沙和尚",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 117,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "绯红蔷薇",
+                  "pct": 15,
+                  "rw_id": 169,
+                  "rw_name": "治疗之神",
+                  "stat_kind": "heal"
+                }
+              ],
+              "equipped_sigs": [
+                {
+                  "actor_id": 93,
+                  "batch": "2M",
+                  "name": "头柱",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 20,
+                  "batch": "2M",
+                  "name": "伯伦希尔",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 39,
+                  "batch": "2L",
+                  "name": "沙和尚",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 117,
+                  "batch": "2M",
+                  "name": "绯红蔷薇",
+                  "rw_id": 169,
+                  "rw_name": "治疗之神",
+                  "sig": "divine_heal"
+                }
+              ],
+              "falls_total": 2,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  251160.0
+                ]
+              ],
+              "party_hp0": 1512318,
+              "revive_casts": 1,
+              "revive_items": 1,
+              "seed": 3,
+              "sig_stats": {
+                "divine_heal": 25,
+                "divine_heal_eval": 95,
+                "frost_boss_slow": 1,
+                "frost_stack": 8,
+                "opening_hex": 1
+              },
+              "state": "won",
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 17,
+              "wire_stats": {
+                "debuff_param_applied": 0,
+                "debuff_param_eval": 0,
+                "debuff_param_flipped": 0,
+                "debuff_state_applied": 0,
+                "debuff_state_eval": 0,
+                "debuff_state_flipped": 0,
+                "debuff_state_resisted": 0,
+                "shield_base_total": 0.0,
+                "shield_bonus_total": 0.0,
+                "shield_eval": 0,
+                "shield_final_total": 0.0
+              },
+              "won": true
+            }
+          ],
+          "gear": {
+            "bands": {
+              "60-69": 12,
+              "70-75": 12,
+              "80-81": 0,
+              "<60": 14
+            },
+            "grades": {
+              "不朽": 24,
+              "传说": 12,
+              "史诗及以下": 2,
+              "神话": 0
+            },
+            "myth_ratio": 0.0,
+            "qiyin": 0,
+            "req_max": 75,
+            "req_mean": 63.1,
+            "req_median": 60.0,
+            "req_min": 45,
+            "teams": 1,
+            "total_items": 38,
+            "true_seal": 0
+          },
+          "level": 75,
+          "summary": {
+            "aborted": 0,
+            "deaths_mean": 1.33,
+            "falls_mean": 2.67,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 0.941,
+            "n": 3,
+            "n_total": 3,
+            "timeouts": 0,
+            "turns_mean": 13.3,
+            "turns_median": 13.0,
+            "turns_won_mean": 15.0,
+            "turns_won_median": 15.0,
+            "win_rate": 0.667,
+            "wins": 2
+          },
+          "wire_stats_sum": {
+            "debuff_param_applied": 0,
+            "debuff_param_eval": 0,
+            "debuff_param_flipped": 0,
+            "debuff_state_applied": 0,
+            "debuff_state_eval": 0,
+            "debuff_state_flipped": 0,
+            "debuff_state_resisted": 0,
+            "shield_base_total": 0.0,
+            "shield_bonus_total": 0.0,
+            "shield_eval": 0,
+            "shield_final_total": 0.0
+          }
+        }
+      },
+      "gear_summary": {
+        "32": {
+          "bands": {
+            "60-69": 12,
+            "70-75": 12,
+            "80-81": 0,
+            "<60": 14
+          },
+          "grades": {
+            "不朽": 24,
+            "传说": 12,
+            "史诗及以下": 2,
+            "神话": 0
+          },
+          "myth_ratio": 0.0,
+          "qiyin": 0,
+          "req_max": 75,
+          "req_mean": 63.1,
+          "req_median": 60.0,
+          "req_min": 45,
+          "teams": 1,
+          "total_items": 38,
+          "true_seal": 0
+        },
+        "33": {
+          "bands": {
+            "60-69": 12,
+            "70-75": 12,
+            "80-81": 0,
+            "<60": 14
+          },
+          "grades": {
+            "不朽": 24,
+            "传说": 12,
+            "史诗及以下": 2,
+            "神话": 0
+          },
+          "myth_ratio": 0.0,
+          "qiyin": 0,
+          "req_max": 75,
+          "req_mean": 63.1,
+          "req_median": 60.0,
+          "req_min": 45,
+          "teams": 1,
+          "total_items": 38,
+          "true_seal": 0
+        }
+      },
+      "label": "A_艰险顺推混搭对照(均req≈58)",
+      "teams": [
+        {
+          "field": [
+            93,
+            20,
+            39,
+            117
+          ],
+          "helper": 10,
+          "helper_name": "美娜",
+          "helper_tier": "弱者",
+          "names": [
+            "头柱",
+            "伯伦希尔",
+            "沙和尚",
+            "绯红蔷薇"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "坦克",
+            "辅助"
+          ],
+          "shape": "A",
+          "tiers": [
+            "强者",
+            "弱者",
+            "弱者",
+            "强者"
+          ]
+        }
+      ],
+      "template": "A"
+    },
+    "B": {
+      "artifact_mode": "none",
+      "build_template": "B",
+      "difficulty": "jiusi",
+      "floors": {
+        "32": {
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [
+                "536:zhongyan:pyro"
+              ],
+              "artifacts": [],
+              "deaths": 4,
+              "enemy_hp0": 963300,
+              "enemy_hp_left_pct": 1.36,
+              "equipped_rws": [
+                {
+                  "actor_id": 118,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "咕咕嘎嘎",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 99,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "小明",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 102,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "碧霄",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 130,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "重力贝斯",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                }
+              ],
+              "equipped_sigs": [
+                {
+                  "actor_id": 118,
+                  "batch": "2L",
+                  "name": "咕咕嘎嘎",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 99,
+                  "batch": "2M",
+                  "name": "小明",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 102,
+                  "batch": "2L",
+                  "name": "碧霄",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 130,
+                  "batch": "2L",
+                  "name": "重力贝斯",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                }
+              ],
+              "falls_total": 6,
+              "helper": 162,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": true,
+              "opening_enemies": [
+                [
+                  536,
+                  963300.0
+                ]
+              ],
+              "party_hp0": 1726002,
+              "revive_casts": 0,
+              "revive_items": 3,
+              "seed": 1,
+              "sig_stats": {
+                "frost_boss_slow": 1,
+                "frost_stack": 8,
+                "opening_hex": 1
+              },
+              "state": "lost",
+              "team": [
+                118,
+                99,
+                102,
+                130
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 18,
+              "wire_stats": {
+                "debuff_param_applied": 0,
+                "debuff_param_eval": 0,
+                "debuff_param_flipped": 0,
+                "debuff_state_applied": 1,
+                "debuff_state_eval": 3,
+                "debuff_state_flipped": 0,
+                "debuff_state_resisted": 1,
+                "shield_base_total": 0.0,
+                "shield_bonus_total": 0.0,
+                "shield_eval": 0,
+                "shield_final_total": 0.0
+              },
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "536:zhongyan:commander"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 963300,
+              "enemy_hp_left_pct": 0.62,
+              "equipped_rws": [
+                {
+                  "actor_id": 118,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "咕咕嘎嘎",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 99,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "小明",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 102,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "碧霄",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 130,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "重力贝斯",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                }
+              ],
+              "equipped_sigs": [
+                {
+                  "actor_id": 118,
+                  "batch": "2L",
+                  "name": "咕咕嘎嘎",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 99,
+                  "batch": "2M",
+                  "name": "小明",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 102,
+                  "batch": "2L",
+                  "name": "碧霄",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 130,
+                  "batch": "2L",
+                  "name": "重力贝斯",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                }
+              ],
+              "falls_total": 0,
+              "helper": 162,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  536,
+                  963300.0
+                ]
+              ],
+              "party_hp0": 1897831,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "sig_stats": {
+                "frost_boss_slow": 1,
+                "frost_stack": 8,
+                "opening_hex": 1
+              },
+              "state": "timeout",
+              "team": [
+                118,
+                99,
+                102,
+                130
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "turns": 25,
+              "wire_stats": {
+                "debuff_param_applied": 0,
+                "debuff_param_eval": 0,
+                "debuff_param_flipped": 0,
+                "debuff_state_applied": 26,
+                "debuff_state_eval": 36,
+                "debuff_state_flipped": 0,
+                "debuff_state_resisted": 6,
+                "shield_base_total": 0.0,
+                "shield_bonus_total": 0.0,
+                "shield_eval": 0,
+                "shield_final_total": 0.0
+              },
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "536:zhongyan:pyro"
+              ],
+              "artifacts": [],
+              "deaths": 4,
+              "enemy_hp0": 963300,
+              "enemy_hp_left_pct": 0.765,
+              "equipped_rws": [
+                {
+                  "actor_id": 118,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "咕咕嘎嘎",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 99,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "小明",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 102,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "碧霄",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 130,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "重力贝斯",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                }
+              ],
+              "equipped_sigs": [
+                {
+                  "actor_id": 118,
+                  "batch": "2L",
+                  "name": "咕咕嘎嘎",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 99,
+                  "batch": "2M",
+                  "name": "小明",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 102,
+                  "batch": "2L",
+                  "name": "碧霄",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 130,
+                  "batch": "2L",
+                  "name": "重力贝斯",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                }
+              ],
+              "falls_total": 0,
+              "helper": 162,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": true,
+              "opening_enemies": [
+                [
+                  536,
+                  963300.0
+                ]
+              ],
+              "party_hp0": 1748876,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 3,
+              "sig_stats": {
+                "frost_boss_slow": 1,
+                "frost_stack": 8,
+                "opening_hex": 1
+              },
+              "state": "lost",
+              "team": [
+                118,
+                99,
+                102,
+                130
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 17,
+              "wire_stats": {
+                "debuff_param_applied": 0,
+                "debuff_param_eval": 0,
+                "debuff_param_flipped": 0,
+                "debuff_state_applied": 6,
+                "debuff_state_eval": 9,
+                "debuff_state_flipped": 0,
+                "debuff_state_resisted": 2,
+                "shield_base_total": 0.0,
+                "shield_bonus_total": 0.0,
+                "shield_eval": 0,
+                "shield_final_total": 0.0
+              },
+              "won": false
+            }
+          ],
+          "gear": {
+            "bands": {
+              "60-69": 0,
+              "70-75": 38,
+              "80-81": 0,
+              "<60": 0
+            },
+            "grades": {
+              "不朽": 22,
+              "传说": 0,
+              "史诗及以下": 0,
+              "神话": 16
+            },
+            "myth_ratio": 0.421,
+            "qiyin": 16,
+            "req_max": 75,
+            "req_mean": 73.9,
+            "req_median": 75.0,
+            "req_min": 70,
+            "teams": 1,
+            "total_items": 38,
+            "true_seal": 0
+          },
+          "level": 75,
+          "summary": {
+            "aborted": 0,
+            "deaths_mean": 2.67,
+            "falls_mean": 2.0,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 0.915,
+            "n": 3,
+            "n_total": 3,
+            "timeouts": 1,
+            "turns_mean": 20.0,
+            "turns_median": 18.0,
+            "turns_won_mean": -1.0,
+            "turns_won_median": -1.0,
+            "win_rate": 0.0,
+            "wins": 0
+          },
+          "wire_stats_sum": {
+            "debuff_param_applied": 0,
+            "debuff_param_eval": 0,
+            "debuff_param_flipped": 0,
+            "debuff_state_applied": 33,
+            "debuff_state_eval": 48,
+            "debuff_state_flipped": 0,
+            "debuff_state_resisted": 9,
+            "shield_base_total": 0.0,
+            "shield_bonus_total": 0.0,
+            "shield_eval": 0,
+            "shield_final_total": 0.0
+          }
+        },
+        "33": {
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:commander"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 313950,
+              "enemy_hp_left_pct": 0.0,
+              "equipped_rws": [
+                {
+                  "actor_id": 118,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "咕咕嘎嘎",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 99,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "小明",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 102,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "碧霄",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 130,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "重力贝斯",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                }
+              ],
+              "equipped_sigs": [
+                {
+                  "actor_id": 118,
+                  "batch": "2L",
+                  "name": "咕咕嘎嘎",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 99,
+                  "batch": "2M",
+                  "name": "小明",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 102,
+                  "batch": "2L",
+                  "name": "碧霄",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 130,
+                  "batch": "2L",
+                  "name": "重力贝斯",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                }
+              ],
+              "falls_total": 0,
+              "helper": 162,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  313950.0
+                ]
+              ],
+              "party_hp0": 1619905,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 1,
+              "sig_stats": {
+                "frost_boss_slow": 1,
+                "frost_stack": 5,
+                "opening_hex": 1
+              },
+              "state": "won",
+              "team": [
+                118,
+                99,
+                102,
+                130
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 5,
+              "wire_stats": {
+                "debuff_param_applied": 0,
+                "debuff_param_eval": 0,
+                "debuff_param_flipped": 0,
+                "debuff_state_applied": 7,
+                "debuff_state_eval": 9,
+                "debuff_state_flipped": 0,
+                "debuff_state_resisted": 1,
+                "shield_base_total": 0.0,
+                "shield_bonus_total": 0.0,
+                "shield_eval": 0,
+                "shield_final_total": 0.0
+              },
+              "won": true
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:pyro"
+              ],
+              "artifacts": [],
+              "deaths": 4,
+              "enemy_hp0": 313950,
+              "enemy_hp_left_pct": 0.735,
+              "equipped_rws": [
+                {
+                  "actor_id": 118,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "咕咕嘎嘎",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 99,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "小明",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 102,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "碧霄",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 130,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "重力贝斯",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                }
+              ],
+              "equipped_sigs": [
+                {
+                  "actor_id": 118,
+                  "batch": "2L",
+                  "name": "咕咕嘎嘎",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 99,
+                  "batch": "2M",
+                  "name": "小明",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 102,
+                  "batch": "2L",
+                  "name": "碧霄",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 130,
+                  "batch": "2L",
+                  "name": "重力贝斯",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                }
+              ],
+              "falls_total": 2,
+              "helper": 162,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": true,
+              "opening_enemies": [
+                [
+                  537,
+                  313950.0
+                ]
+              ],
+              "party_hp0": 1729032,
+              "revive_casts": 0,
+              "revive_items": 2,
+              "seed": 2,
+              "sig_stats": {
+                "frost_boss_slow": 1,
+                "frost_stack": 8,
+                "opening_hex": 1
+              },
+              "state": "lost",
+              "team": [
+                118,
+                99,
+                102,
+                130
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 13,
+              "wire_stats": {
+                "debuff_param_applied": 0,
+                "debuff_param_eval": 0,
+                "debuff_param_flipped": 0,
+                "debuff_state_applied": 4,
+                "debuff_state_eval": 5,
+                "debuff_state_flipped": 0,
+                "debuff_state_resisted": 1,
+                "shield_base_total": 0.0,
+                "shield_bonus_total": 0.0,
+                "shield_eval": 0,
+                "shield_final_total": 0.0
+              },
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:berserk"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 313950,
+              "enemy_hp_left_pct": 1.322,
+              "equipped_rws": [
+                {
+                  "actor_id": 118,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "咕咕嘎嘎",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 99,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "小明",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 102,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "碧霄",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 130,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "重力贝斯",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                }
+              ],
+              "equipped_sigs": [
+                {
+                  "actor_id": 118,
+                  "batch": "2L",
+                  "name": "咕咕嘎嘎",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 99,
+                  "batch": "2M",
+                  "name": "小明",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 102,
+                  "batch": "2L",
+                  "name": "碧霄",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 130,
+                  "batch": "2L",
+                  "name": "重力贝斯",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                }
+              ],
+              "falls_total": 0,
+              "helper": 162,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  313950.0
+                ]
+              ],
+              "party_hp0": 2094046,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 3,
+              "sig_stats": {
+                "frost_boss_slow": 1,
+                "frost_stack": 8,
+                "opening_hex": 1
+              },
+              "state": "timeout",
+              "team": [
+                118,
+                99,
+                102,
+                130
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "turns": 25,
+              "wire_stats": {
+                "debuff_param_applied": 0,
+                "debuff_param_eval": 0,
+                "debuff_param_flipped": 0,
+                "debuff_state_applied": 11,
+                "debuff_state_eval": 19,
+                "debuff_state_flipped": 0,
+                "debuff_state_resisted": 5,
+                "shield_base_total": 0.0,
+                "shield_bonus_total": 0.0,
+                "shield_eval": 0,
+                "shield_final_total": 0.0
+              },
+              "won": false
+            }
+          ],
+          "gear": {
+            "bands": {
+              "60-69": 0,
+              "70-75": 38,
+              "80-81": 0,
+              "<60": 0
+            },
+            "grades": {
+              "不朽": 22,
+              "传说": 0,
+              "史诗及以下": 0,
+              "神话": 16
+            },
+            "myth_ratio": 0.421,
+            "qiyin": 16,
+            "req_max": 75,
+            "req_mean": 73.9,
+            "req_median": 75.0,
+            "req_min": 70,
+            "teams": 1,
+            "total_items": 38,
+            "true_seal": 0
+          },
+          "level": 75,
+          "summary": {
+            "aborted": 0,
+            "deaths_mean": 1.33,
+            "falls_mean": 0.67,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 1.029,
+            "n": 3,
+            "n_total": 3,
+            "timeouts": 1,
+            "turns_mean": 14.3,
+            "turns_median": 13.0,
+            "turns_won_mean": 5.0,
+            "turns_won_median": 5.0,
+            "win_rate": 0.333,
+            "wins": 1
+          },
+          "wire_stats_sum": {
+            "debuff_param_applied": 0,
+            "debuff_param_eval": 0,
+            "debuff_param_flipped": 0,
+            "debuff_state_applied": 22,
+            "debuff_state_eval": 33,
+            "debuff_state_flipped": 0,
+            "debuff_state_resisted": 7,
+            "shield_base_total": 0.0,
+            "shield_bonus_total": 0.0,
+            "shield_eval": 0,
+            "shield_final_total": 0.0
+          }
+        }
+      },
+      "gear_summary": {
+        "32": {
+          "bands": {
+            "60-69": 0,
+            "70-75": 38,
+            "80-81": 0,
+            "<60": 0
+          },
+          "grades": {
+            "不朽": 22,
+            "传说": 0,
+            "史诗及以下": 0,
+            "神话": 16
+          },
+          "myth_ratio": 0.421,
+          "qiyin": 16,
+          "req_max": 75,
+          "req_mean": 73.9,
+          "req_median": 75.0,
+          "req_min": 70,
+          "teams": 1,
+          "total_items": 38,
+          "true_seal": 0
+        },
+        "33": {
+          "bands": {
+            "60-69": 0,
+            "70-75": 38,
+            "80-81": 0,
+            "<60": 0
+          },
+          "grades": {
+            "不朽": 22,
+            "传说": 0,
+            "史诗及以下": 0,
+            "神话": 16
+          },
+          "myth_ratio": 0.421,
+          "qiyin": 16,
+          "req_max": 75,
+          "req_mean": 73.9,
+          "req_median": 75.0,
+          "req_min": 70,
+          "teams": 1,
+          "total_items": 38,
+          "true_seal": 0
+        }
+      },
+      "label": "B_九死4强同级毕业装(含常规神话)",
+      "teams": [
+        {
+          "field": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "helper": 162,
+          "helper_name": "诛仙",
+          "helper_tier": "强者",
+          "names": [
+            "咕咕嘎嘎",
+            "小明",
+            "碧霄",
+            "重力贝斯"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "坦克",
+            "辅助"
+          ],
+          "shape": "A",
+          "tiers": [
+            "强者",
+            "强者",
+            "强者",
+            "强者"
+          ]
+        }
+      ],
+      "template": "B"
+    },
+    "C": {
+      "artifact_mode": "none",
+      "build_template": "C",
+      "difficulty": "lianyu",
+      "floors": {
+        "32": {
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [
+                "536:zhongyan:pyro"
+              ],
+              "artifacts": [],
+              "deaths": 4,
+              "enemy_hp0": 1155960,
+              "enemy_hp_left_pct": 0.374,
+              "equipped_rws": [
+                {
+                  "actor_id": 95,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "三爷",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 108,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "白色恶魔",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 131,
+                  "has_debuff_skill": true,
+                  "has_shield_card": true,
+                  "name": "压力怪",
+                  "pct": 10,
+                  "rw_id": 73,
+                  "rw_name": "坚不可摧",
+                  "stat_kind": "shield"
+                },
+                {
+                  "actor_id": 127,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "我们的光",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                }
+              ],
+              "equipped_sigs": [
+                {
+                  "actor_id": 95,
+                  "batch": "2L",
+                  "name": "三爷",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 108,
+                  "batch": "2M",
+                  "name": "白色恶魔",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 131,
+                  "batch": "2M",
+                  "name": "压力怪",
+                  "rw_id": 73,
+                  "rw_name": "坚不可摧",
+                  "sig": "shield_hold"
+                },
+                {
+                  "actor_id": 127,
+                  "batch": "2L",
+                  "name": "我们的光",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                }
+              ],
+              "falls_total": 3,
+              "helper": 59,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": true,
+              "opening_enemies": [
+                [
+                  536,
+                  1155960.0
+                ]
+              ],
+              "party_hp0": 1171794,
+              "revive_casts": 1,
+              "revive_items": 2,
+              "seed": 1,
+              "sig_stats": {
+                "frost_boss_slow": 1,
+                "frost_stack": 6,
+                "opening_hex": 1,
+                "shield_hold": 2
+              },
+              "state": "lost",
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 10,
+              "wire_stats": {
+                "debuff_param_applied": 0,
+                "debuff_param_eval": 0,
+                "debuff_param_flipped": 0,
+                "debuff_state_applied": 6,
+                "debuff_state_eval": 7,
+                "debuff_state_flipped": 0,
+                "debuff_state_resisted": 1,
+                "shield_base_total": 136612.0,
+                "shield_bonus_total": 13662.0,
+                "shield_eval": 2,
+                "shield_final_total": 150274.0
+              },
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "536:zhongyan:berserk"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 1155960,
+              "enemy_hp_left_pct": 0.0,
+              "equipped_rws": [
+                {
+                  "actor_id": 95,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "三爷",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 108,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "白色恶魔",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 131,
+                  "has_debuff_skill": true,
+                  "has_shield_card": true,
+                  "name": "压力怪",
+                  "pct": 10,
+                  "rw_id": 73,
+                  "rw_name": "坚不可摧",
+                  "stat_kind": "shield"
+                },
+                {
+                  "actor_id": 127,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "我们的光",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                }
+              ],
+              "equipped_sigs": [
+                {
+                  "actor_id": 95,
+                  "batch": "2L",
+                  "name": "三爷",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 108,
+                  "batch": "2M",
+                  "name": "白色恶魔",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 131,
+                  "batch": "2M",
+                  "name": "压力怪",
+                  "rw_id": 73,
+                  "rw_name": "坚不可摧",
+                  "sig": "shield_hold"
+                },
+                {
+                  "actor_id": 127,
+                  "batch": "2L",
+                  "name": "我们的光",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                }
+              ],
+              "falls_total": 0,
+              "helper": 59,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  536,
+                  1155960.0
+                ]
+              ],
+              "party_hp0": 1210486,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "sig_stats": {
+                "frost_boss_slow": 1,
+                "frost_stack": 8,
+                "opening_hex": 1,
+                "shield_hold": 1
+              },
+              "state": "won",
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 11,
+              "wire_stats": {
+                "debuff_param_applied": 0,
+                "debuff_param_eval": 0,
+                "debuff_param_flipped": 0,
+                "debuff_state_applied": 12,
+                "debuff_state_eval": 12,
+                "debuff_state_flipped": 0,
+                "debuff_state_resisted": 0,
+                "shield_base_total": 281668.0,
+                "shield_bonus_total": 28166.0,
+                "shield_eval": 4,
+                "shield_final_total": 309834.0
+              },
+              "won": true
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "536:zhongyan:commander"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 1155960,
+              "enemy_hp_left_pct": 0.0,
+              "equipped_rws": [
+                {
+                  "actor_id": 95,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "三爷",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 108,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "白色恶魔",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 131,
+                  "has_debuff_skill": true,
+                  "has_shield_card": true,
+                  "name": "压力怪",
+                  "pct": 10,
+                  "rw_id": 73,
+                  "rw_name": "坚不可摧",
+                  "stat_kind": "shield"
+                },
+                {
+                  "actor_id": 127,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "我们的光",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                }
+              ],
+              "equipped_sigs": [
+                {
+                  "actor_id": 95,
+                  "batch": "2L",
+                  "name": "三爷",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 108,
+                  "batch": "2M",
+                  "name": "白色恶魔",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 131,
+                  "batch": "2M",
+                  "name": "压力怪",
+                  "rw_id": 73,
+                  "rw_name": "坚不可摧",
+                  "sig": "shield_hold"
+                },
+                {
+                  "actor_id": 127,
+                  "batch": "2L",
+                  "name": "我们的光",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                }
+              ],
+              "falls_total": 0,
+              "helper": 59,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  536,
+                  1155960.0
+                ]
+              ],
+              "party_hp0": 1165916,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 3,
+              "sig_stats": {
+                "frost_boss_slow": 1,
+                "frost_stack": 6,
+                "opening_hex": 1
+              },
+              "state": "won",
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 7,
+              "wire_stats": {
+                "debuff_param_applied": 0,
+                "debuff_param_eval": 0,
+                "debuff_param_flipped": 0,
+                "debuff_state_applied": 21,
+                "debuff_state_eval": 21,
+                "debuff_state_flipped": 0,
+                "debuff_state_resisted": 0,
+                "shield_base_total": 147540.0,
+                "shield_bonus_total": 14754.0,
+                "shield_eval": 2,
+                "shield_final_total": 162294.0
+              },
+              "won": true
+            }
+          ],
+          "gear": {
+            "bands": {
+              "60-69": 0,
+              "70-75": 40,
+              "80-81": 0,
+              "<60": 0
+            },
+            "grades": {
+              "不朽": 11,
+              "传说": 0,
+              "史诗及以下": 0,
+              "神话": 29
+            },
+            "myth_ratio": 0.725,
+            "qiyin": 29,
+            "req_max": 75,
+            "req_mean": 74.4,
+            "req_median": 75.0,
+            "req_min": 70,
+            "teams": 1,
+            "total_items": 40,
+            "true_seal": 0
+          },
+          "level": 75,
+          "summary": {
+            "aborted": 0,
+            "deaths_mean": 1.33,
+            "falls_mean": 1.0,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 0.374,
+            "n": 3,
+            "n_total": 3,
+            "timeouts": 0,
+            "turns_mean": 9.3,
+            "turns_median": 10.0,
+            "turns_won_mean": 9.0,
+            "turns_won_median": 9.0,
+            "win_rate": 0.667,
+            "wins": 2
+          },
+          "wire_stats_sum": {
+            "debuff_param_applied": 0,
+            "debuff_param_eval": 0,
+            "debuff_param_flipped": 0,
+            "debuff_state_applied": 39,
+            "debuff_state_eval": 40,
+            "debuff_state_flipped": 0,
+            "debuff_state_resisted": 1,
+            "shield_base_total": 565820.0,
+            "shield_bonus_total": 56582.0,
+            "shield_eval": 8,
+            "shield_final_total": 622402.0
+          }
+        },
+        "33": {
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:berserk"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 376740,
+              "enemy_hp_left_pct": 0.0,
+              "equipped_rws": [
+                {
+                  "actor_id": 95,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "三爷",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 108,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "白色恶魔",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 131,
+                  "has_debuff_skill": true,
+                  "has_shield_card": true,
+                  "name": "压力怪",
+                  "pct": 10,
+                  "rw_id": 73,
+                  "rw_name": "坚不可摧",
+                  "stat_kind": "shield"
+                },
+                {
+                  "actor_id": 127,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "我们的光",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                }
+              ],
+              "equipped_sigs": [
+                {
+                  "actor_id": 95,
+                  "batch": "2L",
+                  "name": "三爷",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 108,
+                  "batch": "2M",
+                  "name": "白色恶魔",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 131,
+                  "batch": "2M",
+                  "name": "压力怪",
+                  "rw_id": 73,
+                  "rw_name": "坚不可摧",
+                  "sig": "shield_hold"
+                },
+                {
+                  "actor_id": 127,
+                  "batch": "2L",
+                  "name": "我们的光",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                }
+              ],
+              "falls_total": 1,
+              "helper": 59,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  376740.0
+                ]
+              ],
+              "party_hp0": 1168423,
+              "revive_casts": 1,
+              "revive_items": 0,
+              "seed": 1,
+              "sig_stats": {
+                "frost_boss_slow": 1,
+                "frost_stack": 5,
+                "opening_hex": 1,
+                "shield_hold": 1
+              },
+              "state": "won",
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 7,
+              "wire_stats": {
+                "debuff_param_applied": 0,
+                "debuff_param_eval": 0,
+                "debuff_param_flipped": 0,
+                "debuff_state_applied": 4,
+                "debuff_state_eval": 4,
+                "debuff_state_flipped": 0,
+                "debuff_state_resisted": 0,
+                "shield_base_total": 136612.0,
+                "shield_bonus_total": 13662.0,
+                "shield_eval": 2,
+                "shield_final_total": 150274.0
+              },
+              "won": true
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:fervor"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 376740,
+              "enemy_hp_left_pct": 0.0,
+              "equipped_rws": [
+                {
+                  "actor_id": 95,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "三爷",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 108,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "白色恶魔",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 131,
+                  "has_debuff_skill": true,
+                  "has_shield_card": true,
+                  "name": "压力怪",
+                  "pct": 10,
+                  "rw_id": 73,
+                  "rw_name": "坚不可摧",
+                  "stat_kind": "shield"
+                },
+                {
+                  "actor_id": 127,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "我们的光",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                }
+              ],
+              "equipped_sigs": [
+                {
+                  "actor_id": 95,
+                  "batch": "2L",
+                  "name": "三爷",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 108,
+                  "batch": "2M",
+                  "name": "白色恶魔",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 131,
+                  "batch": "2M",
+                  "name": "压力怪",
+                  "rw_id": 73,
+                  "rw_name": "坚不可摧",
+                  "sig": "shield_hold"
+                },
+                {
+                  "actor_id": 127,
+                  "batch": "2L",
+                  "name": "我们的光",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                }
+              ],
+              "falls_total": 0,
+              "helper": 59,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  376740.0
+                ]
+              ],
+              "party_hp0": 1212122,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "sig_stats": {
+                "frost_stack": 2,
+                "opening_hex": 1
+              },
+              "state": "won",
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 2,
+              "wire_stats": {
+                "debuff_param_applied": 0,
+                "debuff_param_eval": 0,
+                "debuff_param_flipped": 0,
+                "debuff_state_applied": 2,
+                "debuff_state_eval": 2,
+                "debuff_state_flipped": 0,
+                "debuff_state_resisted": 0,
+                "shield_base_total": 0.0,
+                "shield_bonus_total": 0.0,
+                "shield_eval": 0,
+                "shield_final_total": 0.0
+              },
+              "won": true
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "930:zhongyan:commander"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 376740,
+              "enemy_hp_left_pct": 0.0,
+              "equipped_rws": [
+                {
+                  "actor_id": 95,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "三爷",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 108,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "白色恶魔",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 131,
+                  "has_debuff_skill": true,
+                  "has_shield_card": true,
+                  "name": "压力怪",
+                  "pct": 10,
+                  "rw_id": 73,
+                  "rw_name": "坚不可摧",
+                  "stat_kind": "shield"
+                },
+                {
+                  "actor_id": 127,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "我们的光",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                }
+              ],
+              "equipped_sigs": [
+                {
+                  "actor_id": 95,
+                  "batch": "2L",
+                  "name": "三爷",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 108,
+                  "batch": "2M",
+                  "name": "白色恶魔",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 131,
+                  "batch": "2M",
+                  "name": "压力怪",
+                  "rw_id": 73,
+                  "rw_name": "坚不可摧",
+                  "sig": "shield_hold"
+                },
+                {
+                  "actor_id": 127,
+                  "batch": "2L",
+                  "name": "我们的光",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                }
+              ],
+              "falls_total": 0,
+              "helper": 59,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  376740.0
+                ]
+              ],
+              "party_hp0": 1165916,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 3,
+              "sig_stats": {
+                "frost_stack": 4,
+                "opening_hex": 1
+              },
+              "state": "won",
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 6,
+              "wire_stats": {
+                "debuff_param_applied": 0,
+                "debuff_param_eval": 0,
+                "debuff_param_flipped": 0,
+                "debuff_state_applied": 2,
+                "debuff_state_eval": 2,
+                "debuff_state_flipped": 0,
+                "debuff_state_resisted": 0,
+                "shield_base_total": 147540.0,
+                "shield_bonus_total": 14754.0,
+                "shield_eval": 2,
+                "shield_final_total": 162294.0
+              },
+              "won": true
+            }
+          ],
+          "gear": {
+            "bands": {
+              "60-69": 0,
+              "70-75": 40,
+              "80-81": 0,
+              "<60": 0
+            },
+            "grades": {
+              "不朽": 11,
+              "传说": 0,
+              "史诗及以下": 0,
+              "神话": 29
+            },
+            "myth_ratio": 0.725,
+            "qiyin": 29,
+            "req_max": 75,
+            "req_mean": 74.4,
+            "req_median": 75.0,
+            "req_min": 70,
+            "teams": 1,
+            "total_items": 40,
+            "true_seal": 0
+          },
+          "level": 75,
+          "summary": {
+            "aborted": 0,
+            "deaths_mean": 0.0,
+            "falls_mean": 0.33,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 0.0,
+            "n": 3,
+            "n_total": 3,
+            "timeouts": 0,
+            "turns_mean": 5.0,
+            "turns_median": 6.0,
+            "turns_won_mean": 5.0,
+            "turns_won_median": 6.0,
+            "win_rate": 1.0,
+            "wins": 3
+          },
+          "wire_stats_sum": {
+            "debuff_param_applied": 0,
+            "debuff_param_eval": 0,
+            "debuff_param_flipped": 0,
+            "debuff_state_applied": 8,
+            "debuff_state_eval": 8,
+            "debuff_state_flipped": 0,
+            "debuff_state_resisted": 0,
+            "shield_base_total": 284152.0,
+            "shield_bonus_total": 28416.0,
+            "shield_eval": 4,
+            "shield_final_total": 312568.0
+          }
+        }
+      },
+      "gear_summary": {
+        "32": {
+          "bands": {
+            "60-69": 0,
+            "70-75": 40,
+            "80-81": 0,
+            "<60": 0
+          },
+          "grades": {
+            "不朽": 11,
+            "传说": 0,
+            "史诗及以下": 0,
+            "神话": 29
+          },
+          "myth_ratio": 0.725,
+          "qiyin": 29,
+          "req_max": 75,
+          "req_mean": 74.4,
+          "req_median": 75.0,
+          "req_min": 70,
+          "teams": 1,
+          "total_items": 40,
+          "true_seal": 0
+        },
+        "33": {
+          "bands": {
+            "60-69": 0,
+            "70-75": 40,
+            "80-81": 0,
+            "<60": 0
+          },
+          "grades": {
+            "不朽": 11,
+            "传说": 0,
+            "史诗及以下": 0,
+            "神话": 29
+          },
+          "myth_ratio": 0.725,
+          "qiyin": 29,
+          "req_max": 75,
+          "req_mean": 74.4,
+          "req_median": 75.0,
+          "req_min": 70,
+          "teams": 1,
+          "total_items": 40,
+          "true_seal": 0
+        }
+      },
+      "label": "C_炼狱2超2强同级毕业(养成80%)",
+      "teams": [
+        {
+          "field": [
+            95,
+            108,
+            131,
+            127
+          ],
+          "helper": 59,
+          "helper_name": "大羿",
+          "helper_tier": "强者",
+          "names": [
+            "三爷",
+            "白色恶魔",
+            "压力怪",
+            "我们的光"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "坦克",
+            "辅助"
+          ],
+          "shape": "A",
+          "tiers": [
+            "超强者",
+            "超强者",
+            "强者",
+            "强者"
+          ]
+        }
+      ],
+      "template": "C"
+    },
+    "D": {
+      "artifact_mode": "none",
+      "build_template": "D",
+      "difficulty": "zhengdao",
+      "floors": {
+        "32": {
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [
+                "536:zhongyan:fervor"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 1444950,
+              "enemy_hp_left_pct": 0.0,
+              "equipped_rws": [
+                {
+                  "actor_id": 122,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "黑白狂人·狂刀",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 108,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "白色恶魔",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 119,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "糖粉毛",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 2,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "绿司机",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                }
+              ],
+              "equipped_sigs": [
+                {
+                  "actor_id": 122,
+                  "batch": "2L",
+                  "name": "黑白狂人·狂刀",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 108,
+                  "batch": "2M",
+                  "name": "白色恶魔",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 119,
+                  "batch": "2L",
+                  "name": "糖粉毛",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 2,
+                  "batch": "2L",
+                  "name": "绿司机",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                }
+              ],
+              "falls_total": 0,
+              "helper": 107,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  536,
+                  1444950.0
+                ]
+              ],
+              "party_hp0": 1672440,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 1,
+              "sig_stats": {
+                "frost_stack": 1,
+                "opening_hex": 1
+              },
+              "state": "won",
+              "team": [
+                122,
+                108,
+                119,
+                2
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 3,
+              "wire_stats": {
+                "debuff_param_applied": 0,
+                "debuff_param_eval": 0,
+                "debuff_param_flipped": 0,
+                "debuff_state_applied": 6,
+                "debuff_state_eval": 9,
+                "debuff_state_flipped": 0,
+                "debuff_state_resisted": 0,
+                "shield_base_total": 0.0,
+                "shield_bonus_total": 0.0,
+                "shield_eval": 0,
+                "shield_final_total": 0.0
+              },
+              "won": true
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "536:zhongyan:berserk"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 1444950,
+              "enemy_hp_left_pct": 0.0,
+              "equipped_rws": [
+                {
+                  "actor_id": 122,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "黑白狂人·狂刀",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 108,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "白色恶魔",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 119,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "糖粉毛",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 2,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "绿司机",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                }
+              ],
+              "equipped_sigs": [
+                {
+                  "actor_id": 122,
+                  "batch": "2L",
+                  "name": "黑白狂人·狂刀",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 108,
+                  "batch": "2M",
+                  "name": "白色恶魔",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 119,
+                  "batch": "2L",
+                  "name": "糖粉毛",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 2,
+                  "batch": "2L",
+                  "name": "绿司机",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                }
+              ],
+              "falls_total": 0,
+              "helper": 107,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  536,
+                  1444950.0
+                ]
+              ],
+              "party_hp0": 1672440,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "sig_stats": {
+                "frost_boss_slow": 1,
+                "frost_stack": 6,
+                "opening_hex": 1
+              },
+              "state": "won",
+              "team": [
+                122,
+                108,
+                119,
+                2
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 9,
+              "wire_stats": {
+                "debuff_param_applied": 0,
+                "debuff_param_eval": 0,
+                "debuff_param_flipped": 0,
+                "debuff_state_applied": 15,
+                "debuff_state_eval": 18,
+                "debuff_state_flipped": 0,
+                "debuff_state_resisted": 1,
+                "shield_base_total": 0.0,
+                "shield_bonus_total": 0.0,
+                "shield_eval": 0,
+                "shield_final_total": 0.0
+              },
+              "won": true
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "536:zhongyan:pyro"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 1444950,
+              "enemy_hp_left_pct": 0.0,
+              "equipped_rws": [
+                {
+                  "actor_id": 122,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "黑白狂人·狂刀",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 108,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "白色恶魔",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 119,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "糖粉毛",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 2,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "绿司机",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                }
+              ],
+              "equipped_sigs": [
+                {
+                  "actor_id": 122,
+                  "batch": "2L",
+                  "name": "黑白狂人·狂刀",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 108,
+                  "batch": "2M",
+                  "name": "白色恶魔",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 119,
+                  "batch": "2L",
+                  "name": "糖粉毛",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 2,
+                  "batch": "2L",
+                  "name": "绿司机",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                }
+              ],
+              "falls_total": 0,
+              "helper": 107,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  536,
+                  1444950.0
+                ]
+              ],
+              "party_hp0": 1672440,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 3,
+              "sig_stats": {
+                "frost_stack": 2,
+                "opening_hex": 1
+              },
+              "state": "won",
+              "team": [
+                122,
+                108,
+                119,
+                2
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 3,
+              "wire_stats": {
+                "debuff_param_applied": 0,
+                "debuff_param_eval": 0,
+                "debuff_param_flipped": 0,
+                "debuff_state_applied": 6,
+                "debuff_state_eval": 8,
+                "debuff_state_flipped": 0,
+                "debuff_state_resisted": 0,
+                "shield_base_total": 0.0,
+                "shield_bonus_total": 0.0,
+                "shield_eval": 0,
+                "shield_final_total": 0.0
+              },
+              "won": true
+            }
+          ],
+          "gear": {
+            "bands": {
+              "60-69": 0,
+              "70-75": 40,
+              "80-81": 0,
+              "<60": 0
+            },
+            "grades": {
+              "不朽": 12,
+              "传说": 0,
+              "史诗及以下": 0,
+              "神话": 28
+            },
+            "myth_ratio": 0.7,
+            "qiyin": 28,
+            "req_max": 75,
+            "req_mean": 74.3,
+            "req_median": 75.0,
+            "req_min": 70,
+            "teams": 1,
+            "total_items": 40,
+            "true_seal": 28
+          },
+          "level": 75,
+          "summary": {
+            "aborted": 0,
+            "deaths_mean": 0.0,
+            "falls_mean": 0.0,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 0.0,
+            "n": 3,
+            "n_total": 3,
+            "timeouts": 0,
+            "turns_mean": 5.0,
+            "turns_median": 3.0,
+            "turns_won_mean": 5.0,
+            "turns_won_median": 3.0,
+            "win_rate": 1.0,
+            "wins": 3
+          },
+          "wire_stats_sum": {
+            "debuff_param_applied": 0,
+            "debuff_param_eval": 0,
+            "debuff_param_flipped": 0,
+            "debuff_state_applied": 27,
+            "debuff_state_eval": 35,
+            "debuff_state_flipped": 0,
+            "debuff_state_resisted": 1,
+            "shield_base_total": 0.0,
+            "shield_bonus_total": 0.0,
+            "shield_eval": 0,
+            "shield_final_total": 0.0
+          }
+        },
+        "33": {
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:fervor"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 470924,
+              "enemy_hp_left_pct": 0.0,
+              "equipped_rws": [
+                {
+                  "actor_id": 122,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "黑白狂人·狂刀",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 108,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "白色恶魔",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 119,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "糖粉毛",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 2,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "绿司机",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                }
+              ],
+              "equipped_sigs": [
+                {
+                  "actor_id": 122,
+                  "batch": "2L",
+                  "name": "黑白狂人·狂刀",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 108,
+                  "batch": "2M",
+                  "name": "白色恶魔",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 119,
+                  "batch": "2L",
+                  "name": "糖粉毛",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 2,
+                  "batch": "2L",
+                  "name": "绿司机",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                }
+              ],
+              "falls_total": 0,
+              "helper": 107,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  470924.0
+                ]
+              ],
+              "party_hp0": 1672440,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 1,
+              "sig_stats": {
+                "frost_stack": 2,
+                "opening_hex": 1
+              },
+              "state": "won",
+              "team": [
+                122,
+                108,
+                119,
+                2
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 2,
+              "wire_stats": {
+                "debuff_param_applied": 0,
+                "debuff_param_eval": 0,
+                "debuff_param_flipped": 0,
+                "debuff_state_applied": 0,
+                "debuff_state_eval": 1,
+                "debuff_state_flipped": 0,
+                "debuff_state_resisted": 0,
+                "shield_base_total": 0.0,
+                "shield_bonus_total": 0.0,
+                "shield_eval": 0,
+                "shield_final_total": 0.0
+              },
+              "won": true
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "930:zhongyan:fervor"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 470924,
+              "enemy_hp_left_pct": 0.0,
+              "equipped_rws": [
+                {
+                  "actor_id": 122,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "黑白狂人·狂刀",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 108,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "白色恶魔",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 119,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "糖粉毛",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 2,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "绿司机",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                }
+              ],
+              "equipped_sigs": [
+                {
+                  "actor_id": 122,
+                  "batch": "2L",
+                  "name": "黑白狂人·狂刀",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 108,
+                  "batch": "2M",
+                  "name": "白色恶魔",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 119,
+                  "batch": "2L",
+                  "name": "糖粉毛",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 2,
+                  "batch": "2L",
+                  "name": "绿司机",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                }
+              ],
+              "falls_total": 0,
+              "helper": 107,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  470924.0
+                ]
+              ],
+              "party_hp0": 1672440,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "sig_stats": {
+                "frost_stack": 2,
+                "opening_hex": 1
+              },
+              "state": "won",
+              "team": [
+                122,
+                108,
+                119,
+                2
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 3,
+              "wire_stats": {
+                "debuff_param_applied": 0,
+                "debuff_param_eval": 0,
+                "debuff_param_flipped": 0,
+                "debuff_state_applied": 5,
+                "debuff_state_eval": 8,
+                "debuff_state_flipped": 0,
+                "debuff_state_resisted": 0,
+                "shield_base_total": 0.0,
+                "shield_bonus_total": 0.0,
+                "shield_eval": 0,
+                "shield_final_total": 0.0
+              },
+              "won": true
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:pyro"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 470924,
+              "enemy_hp_left_pct": 0.0,
+              "equipped_rws": [
+                {
+                  "actor_id": 122,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "黑白狂人·狂刀",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 108,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "白色恶魔",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 119,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "糖粉毛",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 2,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "绿司机",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                }
+              ],
+              "equipped_sigs": [
+                {
+                  "actor_id": 122,
+                  "batch": "2L",
+                  "name": "黑白狂人·狂刀",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 108,
+                  "batch": "2M",
+                  "name": "白色恶魔",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 119,
+                  "batch": "2L",
+                  "name": "糖粉毛",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 2,
+                  "batch": "2L",
+                  "name": "绿司机",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                }
+              ],
+              "falls_total": 0,
+              "helper": 107,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  470924.0
+                ]
+              ],
+              "party_hp0": 1672440,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 3,
+              "sig_stats": {
+                "frost_stack": 1,
+                "opening_hex": 1
+              },
+              "state": "won",
+              "team": [
+                122,
+                108,
+                119,
+                2
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 1,
+              "wire_stats": {
+                "debuff_param_applied": 0,
+                "debuff_param_eval": 0,
+                "debuff_param_flipped": 0,
+                "debuff_state_applied": 0,
+                "debuff_state_eval": 2,
+                "debuff_state_flipped": 0,
+                "debuff_state_resisted": 0,
+                "shield_base_total": 0.0,
+                "shield_bonus_total": 0.0,
+                "shield_eval": 0,
+                "shield_final_total": 0.0
+              },
+              "won": true
+            }
+          ],
+          "gear": {
+            "bands": {
+              "60-69": 0,
+              "70-75": 40,
+              "80-81": 0,
+              "<60": 0
+            },
+            "grades": {
+              "不朽": 12,
+              "传说": 0,
+              "史诗及以下": 0,
+              "神话": 28
+            },
+            "myth_ratio": 0.7,
+            "qiyin": 28,
+            "req_max": 75,
+            "req_mean": 74.3,
+            "req_median": 75.0,
+            "req_min": 70,
+            "teams": 1,
+            "total_items": 40,
+            "true_seal": 28
+          },
+          "level": 75,
+          "summary": {
+            "aborted": 0,
+            "deaths_mean": 0.0,
+            "falls_mean": 0.0,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 0.0,
+            "n": 3,
+            "n_total": 3,
+            "timeouts": 0,
+            "turns_mean": 2.0,
+            "turns_median": 2.0,
+            "turns_won_mean": 2.0,
+            "turns_won_median": 2.0,
+            "win_rate": 1.0,
+            "wins": 3
+          },
+          "wire_stats_sum": {
+            "debuff_param_applied": 0,
+            "debuff_param_eval": 0,
+            "debuff_param_flipped": 0,
+            "debuff_state_applied": 5,
+            "debuff_state_eval": 11,
+            "debuff_state_flipped": 0,
+            "debuff_state_resisted": 0,
+            "shield_base_total": 0.0,
+            "shield_bonus_total": 0.0,
+            "shield_eval": 0,
+            "shield_final_total": 0.0
+          }
+        }
+      },
+      "gear_summary": {
+        "32": {
+          "bands": {
+            "60-69": 0,
+            "70-75": 40,
+            "80-81": 0,
+            "<60": 0
+          },
+          "grades": {
+            "不朽": 12,
+            "传说": 0,
+            "史诗及以下": 0,
+            "神话": 28
+          },
+          "myth_ratio": 0.7,
+          "qiyin": 28,
+          "req_max": 75,
+          "req_mean": 74.3,
+          "req_median": 75.0,
+          "req_min": 70,
+          "teams": 1,
+          "total_items": 40,
+          "true_seal": 28
+        },
+        "33": {
+          "bands": {
+            "60-69": 0,
+            "70-75": 40,
+            "80-81": 0,
+            "<60": 0
+          },
+          "grades": {
+            "不朽": 12,
+            "传说": 0,
+            "史诗及以下": 0,
+            "神话": 28
+          },
+          "myth_ratio": 0.7,
+          "qiyin": 28,
+          "req_max": 75,
+          "req_mean": 74.3,
+          "req_median": 75.0,
+          "req_min": 70,
+          "teams": 1,
+          "total_items": 40,
+          "true_seal": 28
+        }
+      },
+      "label": "D_证道2超2强+助力超强拉满(95%+)",
+      "teams": [
+        {
+          "field": [
+            122,
+            108,
+            119,
+            2
+          ],
+          "helper": 107,
+          "helper_name": "岩王爷",
+          "helper_tier": "超强者",
+          "names": [
+            "黑白狂人·狂刀",
+            "白色恶魔",
+            "糖粉毛",
+            "绿司机"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "坦克",
+            "辅助"
+          ],
+          "shape": "A",
+          "tiers": [
+            "超强者",
+            "超强者",
+            "强者",
+            "强者"
+          ]
+        }
+      ],
+      "template": "D"
+    },
+    "X": {
+      "artifact_mode": "none",
+      "build_template": "A",
+      "difficulty": "xunchang",
+      "floors": {
+        "32": {
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [
+                "536:zhongyan:commander"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 577980,
+              "enemy_hp_left_pct": 0.48,
+              "equipped_rws": [
+                {
+                  "actor_id": 92,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "嘤嘤怪",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 83,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "荒天弟",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 60,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "马宝国",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 117,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "绯红蔷薇",
+                  "pct": 15,
+                  "rw_id": 169,
+                  "rw_name": "治疗之神",
+                  "stat_kind": "heal"
+                }
+              ],
+              "equipped_sigs": [
+                {
+                  "actor_id": 92,
+                  "batch": "2M",
+                  "name": "嘤嘤怪",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 83,
+                  "batch": "2M",
+                  "name": "荒天弟",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 60,
+                  "batch": "2L",
+                  "name": "马宝国",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 117,
+                  "batch": "2M",
+                  "name": "绯红蔷薇",
+                  "rw_id": 169,
+                  "rw_name": "治疗之神",
+                  "sig": "divine_heal"
+                }
+              ],
+              "falls_total": 0,
+              "helper": 57,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  536,
+                  577980.0
+                ]
+              ],
+              "party_hp0": 1573599,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 1,
+              "sig_stats": {
+                "divine_heal": 40,
+                "divine_heal_eval": 176,
+                "frost_boss_slow": 1,
+                "frost_stack": 8,
+                "opening_hex": 1
+              },
+              "state": "timeout",
+              "team": [
+                92,
+                83,
+                60,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "turns": 25,
+              "wire_stats": {
+                "debuff_param_applied": 0,
+                "debuff_param_eval": 0,
+                "debuff_param_flipped": 0,
+                "debuff_state_applied": 0,
+                "debuff_state_eval": 0,
+                "debuff_state_flipped": 0,
+                "debuff_state_resisted": 0,
+                "shield_base_total": 0.0,
+                "shield_bonus_total": 0.0,
+                "shield_eval": 0,
+                "shield_final_total": 0.0
+              },
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "536:zhongyan:pyro"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 577980,
+              "enemy_hp_left_pct": 0.28,
+              "equipped_rws": [
+                {
+                  "actor_id": 92,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "嘤嘤怪",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 83,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "荒天弟",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 60,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "马宝国",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 117,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "绯红蔷薇",
+                  "pct": 15,
+                  "rw_id": 169,
+                  "rw_name": "治疗之神",
+                  "stat_kind": "heal"
+                }
+              ],
+              "equipped_sigs": [
+                {
+                  "actor_id": 92,
+                  "batch": "2M",
+                  "name": "嘤嘤怪",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 83,
+                  "batch": "2M",
+                  "name": "荒天弟",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 60,
+                  "batch": "2L",
+                  "name": "马宝国",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 117,
+                  "batch": "2M",
+                  "name": "绯红蔷薇",
+                  "rw_id": 169,
+                  "rw_name": "治疗之神",
+                  "sig": "divine_heal"
+                }
+              ],
+              "falls_total": 0,
+              "helper": 57,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  536,
+                  577980.0
+                ]
+              ],
+              "party_hp0": 1664090,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "sig_stats": {
+                "divine_heal": 44,
+                "divine_heal_eval": 152,
+                "frost_boss_slow": 1,
+                "frost_stack": 8,
+                "opening_hex": 1
+              },
+              "state": "timeout",
+              "team": [
+                92,
+                83,
+                60,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "turns": 25,
+              "wire_stats": {
+                "debuff_param_applied": 0,
+                "debuff_param_eval": 0,
+                "debuff_param_flipped": 0,
+                "debuff_state_applied": 0,
+                "debuff_state_eval": 0,
+                "debuff_state_flipped": 0,
+                "debuff_state_resisted": 0,
+                "shield_base_total": 0.0,
+                "shield_bonus_total": 0.0,
+                "shield_eval": 0,
+                "shield_final_total": 0.0
+              },
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "536:zhongyan:pyro"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 577980,
+              "enemy_hp_left_pct": 0.684,
+              "equipped_rws": [
+                {
+                  "actor_id": 92,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "嘤嘤怪",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 83,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "荒天弟",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 60,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "马宝国",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 117,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "绯红蔷薇",
+                  "pct": 15,
+                  "rw_id": 169,
+                  "rw_name": "治疗之神",
+                  "stat_kind": "heal"
+                }
+              ],
+              "equipped_sigs": [
+                {
+                  "actor_id": 92,
+                  "batch": "2M",
+                  "name": "嘤嘤怪",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 83,
+                  "batch": "2M",
+                  "name": "荒天弟",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 60,
+                  "batch": "2L",
+                  "name": "马宝国",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 117,
+                  "batch": "2M",
+                  "name": "绯红蔷薇",
+                  "rw_id": 169,
+                  "rw_name": "治疗之神",
+                  "sig": "divine_heal"
+                }
+              ],
+              "falls_total": 0,
+              "helper": 57,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  536,
+                  577980.0
+                ]
+              ],
+              "party_hp0": 1612852,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 3,
+              "sig_stats": {
+                "divine_heal": 48,
+                "divine_heal_eval": 111,
+                "frost_boss_slow": 1,
+                "frost_stack": 8,
+                "opening_hex": 1
+              },
+              "state": "timeout",
+              "team": [
+                92,
+                83,
+                60,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": true,
+              "turns": 25,
+              "wire_stats": {
+                "debuff_param_applied": 0,
+                "debuff_param_eval": 0,
+                "debuff_param_flipped": 0,
+                "debuff_state_applied": 0,
+                "debuff_state_eval": 0,
+                "debuff_state_flipped": 0,
+                "debuff_state_resisted": 0,
+                "shield_base_total": 0.0,
+                "shield_bonus_total": 0.0,
+                "shield_eval": 0,
+                "shield_final_total": 0.0
+              },
+              "won": false
+            }
+          ],
+          "gear": {
+            "bands": {
+              "60-69": 12,
+              "70-75": 13,
+              "80-81": 0,
+              "<60": 13
+            },
+            "grades": {
+              "不朽": 25,
+              "传说": 13,
+              "史诗及以下": 0,
+              "神话": 0
+            },
+            "myth_ratio": 0.0,
+            "qiyin": 0,
+            "req_max": 75,
+            "req_mean": 64.8,
+            "req_median": 65.0,
+            "req_min": 55,
+            "teams": 1,
+            "total_items": 38,
+            "true_seal": 0
+          },
+          "level": 75,
+          "summary": {
+            "aborted": 0,
+            "deaths_mean": 0.0,
+            "falls_mean": 0.0,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 0.481,
+            "n": 3,
+            "n_total": 3,
+            "timeouts": 3,
+            "turns_mean": 25.0,
+            "turns_median": 25.0,
+            "turns_won_mean": -1.0,
+            "turns_won_median": -1.0,
+            "win_rate": 0.0,
+            "wins": 0
+          },
+          "wire_stats_sum": {
+            "debuff_param_applied": 0,
+            "debuff_param_eval": 0,
+            "debuff_param_flipped": 0,
+            "debuff_state_applied": 0,
+            "debuff_state_eval": 0,
+            "debuff_state_flipped": 0,
+            "debuff_state_resisted": 0,
+            "shield_base_total": 0.0,
+            "shield_bonus_total": 0.0,
+            "shield_eval": 0,
+            "shield_final_total": 0.0
+          }
+        },
+        "33": {
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:pyro"
+              ],
+              "artifacts": [],
+              "deaths": 4,
+              "enemy_hp0": 188370,
+              "enemy_hp_left_pct": 0.79,
+              "equipped_rws": [
+                {
+                  "actor_id": 92,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "嘤嘤怪",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 83,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "荒天弟",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 60,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "马宝国",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 117,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "绯红蔷薇",
+                  "pct": 15,
+                  "rw_id": 169,
+                  "rw_name": "治疗之神",
+                  "stat_kind": "heal"
+                }
+              ],
+              "equipped_sigs": [
+                {
+                  "actor_id": 92,
+                  "batch": "2M",
+                  "name": "嘤嘤怪",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 83,
+                  "batch": "2M",
+                  "name": "荒天弟",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 60,
+                  "batch": "2L",
+                  "name": "马宝国",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 117,
+                  "batch": "2M",
+                  "name": "绯红蔷薇",
+                  "rw_id": 169,
+                  "rw_name": "治疗之神",
+                  "sig": "divine_heal"
+                }
+              ],
+              "falls_total": 4,
+              "helper": 57,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": true,
+              "opening_enemies": [
+                [
+                  537,
+                  188370.0
+                ]
+              ],
+              "party_hp0": 1574464,
+              "revive_casts": 0,
+              "revive_items": 2,
+              "seed": 1,
+              "sig_stats": {
+                "divine_heal": 8,
+                "divine_heal_eval": 26,
+                "frost_boss_slow": 1,
+                "frost_stack": 8,
+                "opening_hex": 1
+              },
+              "state": "lost",
+              "team": [
+                92,
+                83,
+                60,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 10,
+              "wire_stats": {
+                "debuff_param_applied": 0,
+                "debuff_param_eval": 0,
+                "debuff_param_flipped": 0,
+                "debuff_state_applied": 0,
+                "debuff_state_eval": 0,
+                "debuff_state_flipped": 0,
+                "debuff_state_resisted": 0,
+                "shield_base_total": 0.0,
+                "shield_bonus_total": 0.0,
+                "shield_eval": 0,
+                "shield_final_total": 0.0
+              },
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:pyro"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 188370,
+              "enemy_hp_left_pct": 0.0,
+              "equipped_rws": [
+                {
+                  "actor_id": 92,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "嘤嘤怪",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 83,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "荒天弟",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 60,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "马宝国",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 117,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "绯红蔷薇",
+                  "pct": 15,
+                  "rw_id": 169,
+                  "rw_name": "治疗之神",
+                  "stat_kind": "heal"
+                }
+              ],
+              "equipped_sigs": [
+                {
+                  "actor_id": 92,
+                  "batch": "2M",
+                  "name": "嘤嘤怪",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 83,
+                  "batch": "2M",
+                  "name": "荒天弟",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 60,
+                  "batch": "2L",
+                  "name": "马宝国",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 117,
+                  "batch": "2M",
+                  "name": "绯红蔷薇",
+                  "rw_id": 169,
+                  "rw_name": "治疗之神",
+                  "sig": "divine_heal"
+                }
+              ],
+              "falls_total": 0,
+              "helper": 57,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  188370.0
+                ]
+              ],
+              "party_hp0": 1496229,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "sig_stats": {
+                "divine_heal": 20,
+                "divine_heal_eval": 64,
+                "frost_boss_slow": 1,
+                "frost_stack": 8,
+                "opening_hex": 1
+              },
+              "state": "won",
+              "team": [
+                92,
+                83,
+                60,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 10,
+              "wire_stats": {
+                "debuff_param_applied": 0,
+                "debuff_param_eval": 0,
+                "debuff_param_flipped": 0,
+                "debuff_state_applied": 0,
+                "debuff_state_eval": 0,
+                "debuff_state_flipped": 0,
+                "debuff_state_resisted": 0,
+                "shield_base_total": 0.0,
+                "shield_bonus_total": 0.0,
+                "shield_eval": 0,
+                "shield_final_total": 0.0
+              },
+              "won": true
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:commander"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 188370,
+              "enemy_hp_left_pct": 0.0,
+              "equipped_rws": [
+                {
+                  "actor_id": 92,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "嘤嘤怪",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 83,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "荒天弟",
+                  "pct": 15,
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "stat_kind": "single"
+                },
+                {
+                  "actor_id": 60,
+                  "has_debuff_skill": true,
+                  "has_shield_card": false,
+                  "name": "马宝国",
+                  "pct": 15,
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "stat_kind": "debuff"
+                },
+                {
+                  "actor_id": 117,
+                  "has_debuff_skill": false,
+                  "has_shield_card": false,
+                  "name": "绯红蔷薇",
+                  "pct": 15,
+                  "rw_id": 169,
+                  "rw_name": "治疗之神",
+                  "stat_kind": "heal"
+                }
+              ],
+              "equipped_sigs": [
+                {
+                  "actor_id": 92,
+                  "batch": "2M",
+                  "name": "嘤嘤怪",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 83,
+                  "batch": "2M",
+                  "name": "荒天弟",
+                  "rw_id": 119,
+                  "rw_name": "冻血",
+                  "sig": "frost_blood"
+                },
+                {
+                  "actor_id": 60,
+                  "batch": "2L",
+                  "name": "马宝国",
+                  "rw_id": 62,
+                  "rw_name": "施咒者",
+                  "sig": "opening_hex"
+                },
+                {
+                  "actor_id": 117,
+                  "batch": "2M",
+                  "name": "绯红蔷薇",
+                  "rw_id": 169,
+                  "rw_name": "治疗之神",
+                  "sig": "divine_heal"
+                }
+              ],
+              "falls_total": 0,
+              "helper": 57,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  188370.0
+                ]
+              ],
+              "party_hp0": 1572798,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 3,
+              "sig_stats": {
+                "divine_heal": 16,
+                "divine_heal_eval": 69,
+                "frost_boss_slow": 1,
+                "frost_stack": 8,
+                "opening_hex": 1
+              },
+              "state": "won",
+              "team": [
+                92,
+                83,
+                60,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 13,
+              "wire_stats": {
+                "debuff_param_applied": 0,
+                "debuff_param_eval": 0,
+                "debuff_param_flipped": 0,
+                "debuff_state_applied": 0,
+                "debuff_state_eval": 0,
+                "debuff_state_flipped": 0,
+                "debuff_state_resisted": 0,
+                "shield_base_total": 0.0,
+                "shield_bonus_total": 0.0,
+                "shield_eval": 0,
+                "shield_final_total": 0.0
+              },
+              "won": true
+            }
+          ],
+          "gear": {
+            "bands": {
+              "60-69": 12,
+              "70-75": 13,
+              "80-81": 0,
+              "<60": 13
+            },
+            "grades": {
+              "不朽": 25,
+              "传说": 13,
+              "史诗及以下": 0,
+              "神话": 0
+            },
+            "myth_ratio": 0.0,
+            "qiyin": 0,
+            "req_max": 75,
+            "req_mean": 64.8,
+            "req_median": 65.0,
+            "req_min": 55,
+            "teams": 1,
+            "total_items": 38,
+            "true_seal": 0
+          },
+          "level": 75,
+          "summary": {
+            "aborted": 0,
+            "deaths_mean": 1.33,
+            "falls_mean": 1.33,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 0.79,
+            "n": 3,
+            "n_total": 3,
+            "timeouts": 0,
+            "turns_mean": 11.0,
+            "turns_median": 10.0,
+            "turns_won_mean": 11.5,
+            "turns_won_median": 11.5,
+            "win_rate": 0.667,
+            "wins": 2
+          },
+          "wire_stats_sum": {
+            "debuff_param_applied": 0,
+            "debuff_param_eval": 0,
+            "debuff_param_flipped": 0,
+            "debuff_state_applied": 0,
+            "debuff_state_eval": 0,
+            "debuff_state_flipped": 0,
+            "debuff_state_resisted": 0,
+            "shield_base_total": 0.0,
+            "shield_bonus_total": 0.0,
+            "shield_eval": 0,
+            "shield_final_total": 0.0
+          }
+        }
+      },
+      "gear_summary": {
+        "32": {
+          "bands": {
+            "60-69": 12,
+            "70-75": 13,
+            "80-81": 0,
+            "<60": 13
+          },
+          "grades": {
+            "不朽": 25,
+            "传说": 13,
+            "史诗及以下": 0,
+            "神话": 0
+          },
+          "myth_ratio": 0.0,
+          "qiyin": 0,
+          "req_max": 75,
+          "req_mean": 64.8,
+          "req_median": 65.0,
+          "req_min": 55,
+          "teams": 1,
+          "total_items": 38,
+          "true_seal": 0
+        },
+        "33": {
+          "bands": {
+            "60-69": 12,
+            "70-75": 13,
+            "80-81": 0,
+            "<60": 13
+          },
+          "grades": {
+            "不朽": 25,
+            "传说": 13,
+            "史诗及以下": 0,
+            "神话": 0
+          },
+          "myth_ratio": 0.0,
+          "qiyin": 0,
+          "req_max": 75,
+          "req_mean": 64.8,
+          "req_median": 65.0,
+          "req_min": 55,
+          "teams": 1,
+          "total_items": 38,
+          "true_seal": 0
+        }
+      },
+      "label": "X_寻常顺推混搭对照(均req≈58)",
+      "teams": [
+        {
+          "field": [
+            92,
+            83,
+            60,
+            117
+          ],
+          "helper": 57,
+          "helper_name": "刀神武士",
+          "helper_tier": "弱者",
+          "names": [
+            "嘤嘤怪",
+            "荒天弟",
+            "马宝国",
+            "绯红蔷薇"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "坦克",
+            "辅助"
+          ],
+          "shape": "A",
+          "tiers": [
+            "强者",
+            "弱者",
+            "弱者",
+            "强者"
+          ]
+        }
+      ],
+      "template": "X"
+    }
+  },
+  "version": 1,
+  "wire_stats_total": {
+    "debuff_param_applied": 0,
+    "debuff_param_eval": 0,
+    "debuff_param_flipped": 0,
+    "debuff_state_applied": 134,
+    "debuff_state_eval": 175,
+    "debuff_state_flipped": 0,
+    "debuff_state_resisted": 18,
+    "shield_base_total": 849972.0,
+    "shield_bonus_total": 84998.0,
+    "shield_eval": 12,
+    "shield_final_total": 934970.0
+  }
+}

@@ -9,6 +9,20 @@ const STONE_ATK := 280   # 符石:力场（原版武器物攻 +2）
 const STONE_HIT := 297   # 符石:精准（原版武器命中 +1%）
 const NON_STONE := 258   # 劣质磨刀石（非符石，固定物攻 +2）
 
+class TraitEnemy extends XEnemy:
+	var test_traits: Array = []
+	var luk_override := -1.0
+	func trait_objects() -> Array:
+		var out := super.trait_objects()
+		if not test_traits.is_empty():
+			out.append({"traits": test_traits})
+		return out
+	func param(id: int) -> float:
+		if id == 7 and luk_override >= 0.0:
+			return luk_override
+		return super.param(id)
+
+
 var results := []
 
 
@@ -56,9 +70,11 @@ func _run() -> void:
 	var saved_en := XTianqiRunewords.ENABLED
 	var saved_sa := XTianqiRunewords.STANDALONE
 	var saved_st := XTianqiRunewords.STONE_TRANSITION
+	var saved_wire := XTianqiRunewords.WIRE_DEBUFF_SHIELD
 	XTianqiRunewords.ENABLED = true
 	XTianqiRunewords.STANDALONE = true
 	XTianqiRunewords.STONE_TRANSITION = true
+	XTianqiRunewords.WIRE_DEBUFF_SHIELD = true
 	XTianqiGear.clear_effective_cache()
 
 	# ---- 一、36 条表结构 ----
@@ -474,10 +490,400 @@ func _run() -> void:
 	var xres := XDamage.calculate(XDB.rec("Skills", 101), xa, xlogic.enemies[0], {"variance": false, "critical": false})
 	_check("xiyou_damage_no_runeword_key", not (xres.breakdown.row as Dictionary).has("runeword") and not (xres.breakdown.row as Dictionary).has("runewordGuard") and absf(XTianqiRunewords.attack_mult(xa, xlogic.enemies[0], XDB.rec("Skills", 101)) - 1.0) < 1e-6)
 
+	# ---- 十、T720 减益命中与护盾量实战接线（含防即死／0 有效度／免疫／code32／回退／西游零改动） ----
+	XState.current = s
+	XTianqiRunewords.ENABLED = true
+	XTianqiRunewords.STANDALONE = true
+	XTianqiRunewords.WIRE_DEBUFF_SHIELD = true
+	# 1) 配方数与 5 条接口倍率不改
+	var expected_five := {16: ["debuff", 6], 134: ["debuff", 10], 73: ["shield", 10], 162: ["debuff", 10], 62: ["debuff", 15]}
+	var five_ok := XTianqiRunewords.all_recipes().size() == 36
+	for rid in expected_five:
+		var rr := XTianqiRunewords.recipe_by_id(int(rid))
+		var exp: Array = expected_five[rid]
+		if str(rr.get("stat_kind", "")) != str(exp[0]) or int(rr.get("pct", -1)) != int(exp[1]):
+			five_ok = false
+	_check("t720_five_recipes_unchanged", five_ok)
+
+	# 2) 减益命中 code==21 实战路径（62 施咒者 +15%）：同随机流对照 WIRE_DEBUFF_SHIELD 开 vs 关
+	var t720_sk21 := XDB.rec("Skills", 102).duplicate(true)  # 102 绿帽术（skill_rework 标了 ["减益"]）
+	t720_sk21["hitType"] = 1
+	var t720_eff21 := {"code": 21, "dataId": 4, "value1": 0.5, "value2": 0.0}  # 4 中毒（有害状态），基础 50%
+	var e_deb := TraitEnemy.new()
+	e_deb.setup(int(e0.enemy_id), 1, 100.0)
+	e_deb.luk_override = actor.luk
+	var hits_21_off := 0
+	var hits_21_on := 0
+	var lg21_off := XBattleLogic.new()
+	lg21_off.setup(2, s, XBattleRandom.create("0000000000000720"))
+	var lg21_on := XBattleLogic.new()
+	lg21_on.setup(2, s, XBattleRandom.create("0000000000000720"))
+	actor.equips[w_slot] = g_deb
+	actor.equips[a_slot] = null
+	actor.zhenqi.erase(XTianqiRunewords.ZHENQI_SLOT_KEY)
+	actor.refresh_passive()
+	XTianqiRunewords.WIRE_DEBUFF_SHIELD = false
+	for i in 200:
+		lg21_off.random = XBattleRandom.create("%016x" % (0x720 + i))
+		e_deb.state_ids.clear()
+		e_deb.state_turns.clear()
+		e_deb.hp = e_deb.mhp
+		var r21 := {"skill": t720_sk21, "added": [], "removed": []}
+		lg21_off._apply_effect(actor, e_deb, t720_eff21, r21)
+		if (r21.added as Array).has(4):
+			hits_21_off += 1
+	XTianqiRunewords.WIRE_DEBUFF_SHIELD = true
+	XTianqiRunewords.begin_wire_audit()
+	for i in 200:
+		lg21_on.random = XBattleRandom.create("%016x" % (0x720 + i))
+		e_deb.state_ids.clear()
+		e_deb.state_turns.clear()
+		e_deb.hp = e_deb.mhp
+		var r21 := {"skill": t720_sk21, "added": [], "removed": []}
+		lg21_on._apply_effect(actor, e_deb, t720_eff21, r21)
+		if (r21.added as Array).has(4):
+			hits_21_on += 1
+	var audit21 := XTianqiRunewords.end_wire_audit()
+	_check("t720_debuff_code21_battle_wiring", hits_21_on > hits_21_off and int(audit21.get("debuff_state_eval", 0)) == 200 and int(audit21.get("debuff_state_flipped", 0)) == hits_21_on - hits_21_off and int(audit21.get("debuff_state_flipped", 0)) > 0,
+		[hits_21_off, hits_21_on, audit21])
+
+	# 3) 守卫：防即死（DEATH_STATE=1）、防 0 有效度（state_rate==0）、不穿状态免疫（TRAIT_STATE_RESIST）、非减益标技不吃
+	var eff_death := {"code": 21, "dataId": 1, "value1": 0.5, "value2": 0.0}
+	var d_hits_off := 0
+	var d_hits_on := 0
+	var lg_d1 := XBattleLogic.new()
+	lg_d1.setup(2, s, XBattleRandom.create("0000000000000721"))
+	var lg_d2 := XBattleLogic.new()
+	lg_d2.setup(2, s, XBattleRandom.create("0000000000000721"))
+	actor.equips[w_slot] = g_deb
+	actor.equips[a_slot] = null
+	actor.refresh_passive()
+	XTianqiRunewords.WIRE_DEBUFF_SHIELD = false
+	for _i in 60:
+		e_deb.state_ids.clear()
+		e_deb.hp = e_deb.mhp
+		var rd := {"skill": t720_sk21, "added": [], "removed": []}
+		lg_d1._apply_effect(actor, e_deb, eff_death, rd)
+		if e_deb.is_dead():
+			d_hits_off += 1
+	XTianqiRunewords.WIRE_DEBUFF_SHIELD = true
+	XTianqiRunewords.begin_wire_audit()
+	for _i in 60:
+		e_deb.state_ids.clear()
+		e_deb.hp = e_deb.mhp
+		var rd := {"skill": t720_sk21, "added": [], "removed": []}
+		lg_d2._apply_effect(actor, e_deb, eff_death, rd)
+		if e_deb.is_dead():
+			d_hits_on += 1
+	var audit_death := XTianqiRunewords.end_wire_audit()
+	_check("t720_debuff_guard_no_death_state", d_hits_on == d_hits_off and int(audit_death.get("debuff_state_eval", 0)) == 0, [d_hits_off, d_hits_on, audit_death])
+
+	var e_zero := TraitEnemy.new()
+	e_zero.setup(int(e0.enemy_id), 1, 100.0)
+	e_zero.test_traits = [{"code": XBattler.TRAIT_STATE_RATE, "dataId": 4, "value": 0.0}]
+	e_zero.param_mark_dirty()
+	e_zero.param_refresh()
+	e_zero.luk_override = actor.luk
+	var zero_hits := 0
+	XTianqiRunewords.begin_wire_audit()
+	for _i in 60:
+		e_zero.state_ids.clear()
+		e_zero.hp = e_zero.mhp
+		var rz := {"skill": t720_sk21, "added": [], "removed": []}
+		lg21_on._apply_effect(actor, e_zero, t720_eff21, rz)
+		if (rz.added as Array).has(4):
+			zero_hits += 1
+	var audit_zero := XTianqiRunewords.end_wire_audit()
+	_check("t720_debuff_guard_zero_state_rate", zero_hits == 0 and int(audit_zero.get("debuff_state_eval", 0)) == 0, [zero_hits, audit_zero])
+
+	var e_res := TraitEnemy.new()
+	e_res.setup(int(e0.enemy_id), 1, 100.0)
+	e_res.test_traits = [{"code": XBattler.TRAIT_STATE_RESIST, "dataId": 4, "value": 1.0}]
+	e_res.param_mark_dirty()
+	e_res.param_refresh()
+	e_res.luk_override = actor.luk
+	var res_hits := 0
+	XTianqiRunewords.begin_wire_audit()
+	for _i in 60:
+		e_res.state_ids.clear()
+		e_res.hp = e_res.mhp
+		var rr := {"skill": t720_sk21, "added": [], "removed": []}
+		lg21_on._apply_effect(actor, e_res, t720_eff21, rr)
+		if (rr.added as Array).has(4):
+			res_hits += 1
+	var audit_res := XTianqiRunewords.end_wire_audit()
+	_check("t720_debuff_guard_state_resist", res_hits == 0 and int(audit_res.get("debuff_state_resisted", 0)) == 60, [res_hits, audit_res])
+
+	var non_deb_sk := XDB.rec("Skills", 101).duplicate(true)  # 101 非减益标
+	non_deb_sk["hitType"] = 1
+	XTianqiRunewords.begin_wire_audit()
+	e_deb.state_ids.clear()
+	e_deb.hp = e_deb.mhp
+	lg21_on._apply_effect(actor, e_deb, t720_eff21, {"skill": non_deb_sk, "added": [], "removed": []})
+	var audit_non_deb := XTianqiRunewords.end_wire_audit()
+	_check("t720_debuff_guard_non_debuff_skill", int(audit_non_deb.get("debuff_state_eval", 0)) == 0, audit_non_deb)
+
+	# 4) 减益命中 code==32 实战路径（10150 天坠翼击）：同随机流对照开 vs 关＋0 有效度守卫
+	var t720_sk32 := XDB.rec("Skills", 10150)
+	var t720_eff32 := {"code": 32, "dataId": 6, "value1": 2.0, "value2": 0.0}
+	var e_pdeb := TraitEnemy.new()
+	e_pdeb.setup(int(e0.enemy_id), 1, 100.0)
+	e_pdeb.test_traits = [{"code": XBattler.TRAIT_DEBUFF_RATE, "dataId": 6, "value": 0.5}]
+	e_pdeb.param_mark_dirty()
+	e_pdeb.param_refresh()
+	e_pdeb.luk_override = actor.luk
+	var hits_32_off := 0
+	var hits_32_on := 0
+	var lg32_off := XBattleLogic.new()
+	lg32_off.setup(2, s, XBattleRandom.create("0000000000000722"))
+	var lg32_on := XBattleLogic.new()
+	lg32_on.setup(2, s, XBattleRandom.create("0000000000000722"))
+	actor.equips[w_slot] = g_deb
+	actor.equips[a_slot] = null
+	actor.refresh_passive()
+	XTianqiRunewords.WIRE_DEBUFF_SHIELD = false
+	for _i in 200:
+		e_pdeb.buffs = [0, 0, 0, 0, 0, 0, 0, 0]
+		e_pdeb.buff_turns = [0, 0, 0, 0, 0, 0, 0, 0]
+		e_pdeb.hp = e_pdeb.mhp
+		lg32_off._apply_effect(actor, e_pdeb, t720_eff32, {"skill": t720_sk32, "added": [], "removed": []})
+		if int(e_pdeb.buffs[6]) < 0:
+			hits_32_off += 1
+	XTianqiRunewords.WIRE_DEBUFF_SHIELD = true
+	XTianqiRunewords.begin_wire_audit()
+	for _i in 200:
+		e_pdeb.buffs = [0, 0, 0, 0, 0, 0, 0, 0]
+		e_pdeb.buff_turns = [0, 0, 0, 0, 0, 0, 0, 0]
+		e_pdeb.hp = e_pdeb.mhp
+		lg32_on._apply_effect(actor, e_pdeb, t720_eff32, {"skill": t720_sk32, "added": [], "removed": []})
+		if int(e_pdeb.buffs[6]) < 0:
+			hits_32_on += 1
+	var audit32 := XTianqiRunewords.end_wire_audit()
+	var e_pzero := TraitEnemy.new()
+	e_pzero.setup(int(e0.enemy_id), 1, 100.0)
+	e_pzero.test_traits = [{"code": XBattler.TRAIT_DEBUFF_RATE, "dataId": 6, "value": 0.0}]
+	e_pzero.param_mark_dirty()
+	e_pzero.param_refresh()
+	e_pzero.luk_override = actor.luk
+	var pzero_hits := 0
+	for _i in 60:
+		e_pzero.buffs = [0, 0, 0, 0, 0, 0, 0, 0]
+		e_pzero.buff_turns = [0, 0, 0, 0, 0, 0, 0, 0]
+		lg32_on._apply_effect(actor, e_pzero, t720_eff32, {"skill": t720_sk32, "added": [], "removed": []})
+		if int(e_pzero.buffs[6]) < 0:
+			pzero_hits += 1
+	_check("t720_debuff_code32_battle_wiring", hits_32_on > hits_32_off and int(audit32.get("debuff_param_eval", 0)) == 200 and int(audit32.get("debuff_param_flipped", 0)) == hits_32_on - hits_32_off and int(audit32.get("debuff_param_flipped", 0)) > 0 and pzero_hits == 0,
+		[hits_32_off, hits_32_on, audit32, pzero_hits])
+
+	# 4b) T720 R1（P2-1）：坏死光线（2078 → 状态 10806 坏死，受治疗 -30% TRAIT_SPARAM rec=0.7）开关两态命中率对照，
+	#     以及元素易伤（1093）／封脉（1829）识别与增益状态（10801 长恨）排除
+	var necrotic_sk := XDB.rec("Skills", 2078).duplicate(true)  # 坏死光线（skill_rework 标了 ["减益"]，hitType=1）
+	var necrotic_eff := {}
+	for ef in necrotic_sk.get("effects", []):
+		if int(ef.get("code", 0)) == 21 and int(ef.get("dataId", 0)) == 10806:
+			necrotic_eff = (ef as Dictionary).duplicate(true)
+			break
+	var e_nec := TraitEnemy.new()
+	e_nec.setup(int(e0.enemy_id), 1, 100.0)
+	e_nec.test_traits = [{"code": XBattler.TRAIT_STATE_RATE, "dataId": 10806, "value": 0.5}]
+	e_nec.param_mark_dirty()
+	e_nec.param_refresh()
+	e_nec.luk_override = actor.luk
+	var nec_off := 0
+	var nec_on := 0
+	var lg_nec_off := XBattleLogic.new()
+	lg_nec_off.setup(2, s, XBattleRandom.create("0000000000000724"))
+	var lg_nec_on := XBattleLogic.new()
+	lg_nec_on.setup(2, s, XBattleRandom.create("0000000000000724"))
+	actor.equips[w_slot] = g_deb
+	actor.equips[a_slot] = null
+	actor.zhenqi.erase(XTianqiRunewords.ZHENQI_SLOT_KEY)
+	actor.refresh_passive()
+	XTianqiRunewords.WIRE_DEBUFF_SHIELD = false
+	for i in 200:
+		lg_nec_off.random = XBattleRandom.create("%016x" % (0x7240 + i))
+		e_nec.state_ids.clear()
+		e_nec.state_turns.clear()
+		e_nec.hp = e_nec.mhp
+		lg_nec_off._apply_effect(actor, e_nec, necrotic_eff, {"skill": necrotic_sk, "added": [], "removed": []})
+		if e_nec.is_state_affected(10806):
+			nec_off += 1
+	XTianqiRunewords.WIRE_DEBUFF_SHIELD = true
+	XTianqiRunewords.begin_wire_audit()
+	for i in 200:
+		lg_nec_on.random = XBattleRandom.create("%016x" % (0x7240 + i))
+		e_nec.state_ids.clear()
+		e_nec.state_turns.clear()
+		e_nec.hp = e_nec.mhp
+		lg_nec_on._apply_effect(actor, e_nec, necrotic_eff, {"skill": necrotic_sk, "added": [], "removed": []})
+		if e_nec.is_state_affected(10806):
+			nec_on += 1
+	var audit_nec := XTianqiRunewords.end_wire_audit()
+	var is_deb_checks := (
+		XTianqiRunewords.is_debuff_state(10806)
+		and XTianqiRunewords.is_debuff_state(911)
+		and XTianqiRunewords.is_debuff_state(1093)
+		and XTianqiRunewords.is_debuff_state(1829)
+		and not XTianqiRunewords.is_debuff_state(10801)
+		and not XTianqiRunewords.is_debuff_state(1)
+	)
+	_check("t720_debuff_necrotic_ray_wire",
+		not necrotic_eff.is_empty() and is_deb_checks and nec_on > nec_off
+		and int(audit_nec.get("debuff_state_eval", 0)) == 200
+		and int(audit_nec.get("debuff_state_applied", 0)) == nec_on
+		and int(audit_nec.get("debuff_state_flipped", 0)) == nec_on - nec_off
+		and int(audit_nec.get("debuff_state_flipped", 0)) > 0
+		and int(audit_nec.get("debuff_state_resisted", 0)) == 0,
+		[nec_off, nec_on, audit_nec, is_deb_checks])
+
+	# 4c) T720 R1（P2-2）：霸体首领（enemy.gd:103）定点探针——硬免控拒绝后状态未上身、探针不记命中不记翻盘；
+	#     同测 code==32 在 sequence_buff 被拦截（目标死亡／终焉战狂）时不记命中不记翻盘
+	var eff_sleep := {"code": 21, "dataId": 10, "value1": 0.5, "value2": 0.0}  # 10 睡眠（restriction=4，5 回合，XEnemy.boss_control_state(10)==true）
+	var e_boss := TraitEnemy.new()
+	e_boss.setup(int(e0.enemy_id), 1, 100.0)
+	e_boss.boss_difficulty_boss = true
+	e_boss.sync_boss_armor(true)
+	e_boss.luk_override = actor.luk
+	var boss_landed := 0
+	var lg_boss := XBattleLogic.new()
+	lg_boss.setup(2, s, XBattleRandom.create("0000000000000725"))
+	actor.equips[w_slot] = g_deb
+	actor.equips[a_slot] = null
+	actor.zhenqi.erase(XTianqiRunewords.ZHENQI_SLOT_KEY)
+	actor.refresh_passive()
+	XTianqiRunewords.WIRE_DEBUFF_SHIELD = true
+	XTianqiRunewords.begin_wire_audit()
+	for i in 60:
+		lg_boss.random = XBattleRandom.create("%016x" % (0x7250 + i))
+		e_boss.hp = e_boss.mhp
+		e_boss.state_ids.erase(10)
+		e_boss.state_turns.erase(10)
+		lg_boss._apply_effect(actor, e_boss, eff_sleep, {"skill": t720_sk21, "added": [], "removed": []})
+		if e_boss.is_state_affected(10):
+			boss_landed += 1
+	var audit_boss := XTianqiRunewords.end_wire_audit()
+	# 对照：同一敌人取消霸体与首领标后，睡眠能正常上身并计入 applied
+	e_boss.sync_boss_armor(false)
+	e_boss.boss_difficulty_boss = false
+	var noboss_landed := 0
+	XTianqiRunewords.begin_wire_audit()
+	for i in 60:
+		lg_boss.random = XBattleRandom.create("%016x" % (0x7250 + i))
+		e_boss.hp = e_boss.mhp
+		e_boss.state_ids.erase(10)
+		e_boss.state_turns.erase(10)
+		lg_boss._apply_effect(actor, e_boss, eff_sleep, {"skill": t720_sk21, "added": [], "removed": []})
+		if e_boss.is_state_affected(10):
+			noboss_landed += 1
+	var audit_noboss := XTianqiRunewords.end_wire_audit()
+	# code==32 在 sequence_buff 被拒（目标已死亡，t.is_dead() 直接 return）时 applied/flipped 均为 0
+	var e_pdead := TraitEnemy.new()
+	e_pdead.setup(int(e0.enemy_id), 1, 100.0)
+	e_pdead.test_traits = [{"code": XBattler.TRAIT_DEBUFF_RATE, "dataId": 6, "value": 0.5}]
+	e_pdead.param_mark_dirty()
+	e_pdead.param_refresh()
+	e_pdead.luk_override = actor.luk
+	e_pdead.hp = 0.0
+	e_pdead.state_ids = [1]
+	XTianqiRunewords.begin_wire_audit()
+	for _i in 60:
+		e_pdead.buffs = [0, 0, 0, 0, 0, 0, 0, 0]
+		e_pdead.buff_turns = [0, 0, 0, 0, 0, 0, 0, 0]
+		lg32_on._apply_effect(actor, e_pdead, t720_eff32, {"skill": t720_sk32, "added": [], "removed": []})
+	var audit_pdead := XTianqiRunewords.end_wire_audit()
+	_check("t720_debuff_boss_hyper_armor_and_seq_buff_probe",
+		XEnemy.boss_control_state(10)
+		and boss_landed == 0
+		and int(audit_boss.get("debuff_state_eval", 0)) == 60
+		and int(audit_boss.get("debuff_state_applied", 0)) == 0
+		and int(audit_boss.get("debuff_state_flipped", 0)) == 0
+		and int(audit_boss.get("debuff_state_resisted", 0)) == noboss_landed
+		and noboss_landed > 0
+		and int(audit_noboss.get("debuff_state_applied", 0)) == noboss_landed
+		and int(audit_pdead.get("debuff_param_eval", 0)) == 60
+		and int(audit_pdead.get("debuff_param_applied", 0)) == 0
+		and int(audit_pdead.get("debuff_param_flipped", 0)) == 0,
+		[boss_landed, audit_boss, noboss_landed, audit_noboss, audit_pdead])
+
+	# 5) 护盾量实战路径（73 坚不可摧 +10% × 5671 技能卡重构护盾）＋回退开关＋预览不加盾
+	actor.equips[w_slot] = null
+	actor.equips[a_slot] = g_sh
+	actor.zhenqi.erase(XTianqiRunewords.ZHENQI_SLOT_KEY)
+	actor.refresh_passive()
+	var sh_sk := XDB.rec("Skills", 5671)  # 战技:地心·玉璋护盾（shield pct=0.2）
+	var sh_base_expected := floorf(float(actor.mhp) * 0.2) * (1.0 + actor.shield_effect_bonus())
+	var sh_on_expected := floorf(float(actor.mhp) * 0.2 * 1.10) * (1.0 + actor.shield_effect_bonus())
+	actor.shield = 0.0
+	XTianqiRunewords.WIRE_DEBUFF_SHIELD = false
+	XTianqiSkills.after_formula(actor, actor, sh_sk)
+	var sh_got_off := actor.shield
+	actor.shield = 0.0
+	XTianqiRunewords.WIRE_DEBUFF_SHIELD = true
+	XTianqiRunewords.begin_wire_audit()
+	XTianqiSkills.after_formula(actor, actor, sh_sk)
+	var sh_got_on := actor.shield
+	var audit_sh := XTianqiRunewords.end_wire_audit()
+	actor.shield = 0.0
+	XTianqiRunewords.STANDALONE = false
+	XTianqiSkills.after_formula(actor, actor, sh_sk)
+	var sh_got_sa_off := actor.shield
+	XTianqiRunewords.STANDALONE = true
+	# 预览模式（XFormulaExecution.run_item execute=false）不加盾；正式执行（execute=true）经 after_formula 加 +10% 盾
+	actor.shield = 0.0
+	XFormulaExecution.run_item(sh_sk, actor, actor, s.variables, s.switches, false)
+	var sh_preview := actor.shield
+	actor.shield = 0.0
+	XFormulaExecution.run_item(sh_sk, actor, actor, s.variables, s.switches, true)
+	var sh_exec := actor.shield
+	_check("t720_shield_battle_wiring_and_rollback", absf(sh_got_off - sh_base_expected) < 1e-4 and absf(sh_got_on - sh_on_expected) < 1e-4 and absf(sh_exec - sh_on_expected) < 1e-4 and sh_got_on > sh_got_off and absf(sh_got_sa_off - sh_base_expected) < 1e-4 and sh_preview == 0.0 and int(audit_sh.get("shield_eval", 0)) == 1 and float(audit_sh.get("shield_bonus_total", 0.0)) > 0.0,
+		[sh_got_off, sh_base_expected, sh_got_on, sh_exec, sh_on_expected, sh_got_sa_off, sh_preview, audit_sh])
+
+	# 6) 西游档零改动（两实战入口恒返回单位值／0，code21/code32 结算结果开开关全等）
+	XState.current = xs
+	XTianqiRunewords.WIRE_DEBUFF_SHIELD = true
+	var xa_w := xa.equip_slots().find(1)
+	var xa_a := xa.equip_slots().find(3)
+	if xa_a < 0:
+		xa_a = xa.equip_slots().find(4)
+	xa.equips[xa_w] = g_deb
+	if xa_a >= 0:
+		xa.equips[xa_a] = g_sh
+	xa.refresh_passive()
+	var xe: XEnemy = xlogic.enemies[0]
+	xe.luk = xa.luk
+	var x_hits_on := 0
+	var x_hits_off := 0
+	var xlg1 := XBattleLogic.new()
+	xlg1.setup(2, xs, XBattleRandom.create("0000000000000723"))
+	XTianqiRunewords.WIRE_DEBUFF_SHIELD = true
+	for _i in 60:
+		xe.state_ids.clear()
+		xe.hp = xe.mhp
+		var xr := {"skill": t720_sk21, "added": [], "removed": []}
+		xlg1._apply_effect(xa, xe, t720_eff21, xr)
+		if (xr.added as Array).has(4):
+			x_hits_on += 1
+	var xlg2 := XBattleLogic.new()
+	xlg2.setup(2, xs, XBattleRandom.create("0000000000000723"))
+	XTianqiRunewords.WIRE_DEBUFF_SHIELD = false
+	for _i in 60:
+		xe.state_ids.clear()
+		xe.hp = xe.mhp
+		var xr := {"skill": t720_sk21, "added": [], "removed": []}
+		xlg2._apply_effect(xa, xe, t720_eff21, xr)
+		if (xr.added as Array).has(4):
+			x_hits_off += 1
+	xa.shield = 0.0
+	XTianqiRunewords.WIRE_DEBUFF_SHIELD = true
+	XTianqiSkills.after_formula(xa, xa, sh_sk)
+	_check("t720_xiyou_zero_change", absf(XTianqiRunewords.battle_shield_mult(xa) - 1.0) < 1e-6 and absf(XTianqiRunewords.battle_debuff_rate_add(xa, t720_sk21)) < 1e-6 and x_hits_on == x_hits_off and xa.shield == 0.0,
+		[x_hits_on, x_hits_off, xa.shield])
+
 	# 恢复全局
 	XTianqiRunewords.ENABLED = saved_en
 	XTianqiRunewords.STANDALONE = saved_sa
 	XTianqiRunewords.STONE_TRANSITION = saved_st
+	XTianqiRunewords.WIRE_DEBUFF_SHIELD = saved_wire
 	XTianqiGear.clear_effective_cache()
 	XState.current = null
 	var passed := results.filter(func(x): return x.passed).size()
