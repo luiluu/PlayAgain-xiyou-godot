@@ -25,7 +25,12 @@ func _has_debuff_skill(a: XActor) -> bool:
 	return false
 
 
-func _pick_slot_rw(a: XActor, _slot_idx: int) -> int:
+var _cur_mode := ""
+
+
+func _pick_slot_rw(a: XActor, slot_idx: int) -> int:
+	if _cur_mode == "t680_wire_off":
+		return super._pick_slot_rw(a, slot_idx)
 	if _has_shield_card(a):
 		return 73   # 坚不可摧（armor，shield +10%）
 	if _has_debuff_skill(a):
@@ -52,6 +57,11 @@ static func _apply_t720_switches(mode: String) -> void:
 
 
 func _fight_floor(s: XState, f: int, ln: String, sd: int) -> Dictionary:
+	if _cur_mode == "t680_wire_off":
+		XTianqiRunewords.begin_wire_audit()
+		var t680_res := super._fight_floor(s, f, ln, sd)
+		t680_res["wire_stats"] = XTianqiRunewords.end_wire_audit()
+		return t680_res
 	XState._become_current(s)
 	var members := s.battle_members()
 	var equipped := []
@@ -140,6 +150,7 @@ func _run() -> void:
 
 	for mode_raw in run_modes:
 		var mode := str(mode_raw)
+		_cur_mode = mode
 		_apply_t720_switches(mode)
 		var t0 := Time.get_ticks_msec()
 		var results := {}

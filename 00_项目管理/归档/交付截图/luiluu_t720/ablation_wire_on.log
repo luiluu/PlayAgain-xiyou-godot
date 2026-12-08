@@ -6,12 +6,12 @@ T720_ROW tpl=X diff=xunchang floor=33 lv=75 win=2/3(66.7%) aborted=0 timeouts=0 
 T720_ROW tpl=A diff=jianxian floor=32 lv=75 win=0/3(0.0%) aborted=0 timeouts=2 turns_med=25 won_turns_med=— deb21=0/0/0/0 deb32=0/0/0 sh=0/+0
 T720_ROW tpl=A diff=jianxian floor=33 lv=75 win=2/3(66.7%) aborted=0 timeouts=0 turns_med=13 won_turns_med=15 deb21=0/0/0/0 deb32=0/0/0 sh=0/+0
 === T720 TEMPLATE B (B_九死4强同级毕业装(含常规神话)) diff=jiusi artifact=none teams=1 ===
-T720_ROW tpl=B diff=jiusi floor=32 lv=75 win=0/3(0.0%) aborted=0 timeouts=1 turns_med=18 won_turns_med=— deb21=48/42/5/0 deb32=0/0/0 sh=0/+0
-T720_ROW tpl=B diff=jiusi floor=33 lv=75 win=1/3(33.3%) aborted=0 timeouts=1 turns_med=13 won_turns_med=5 deb21=33/29/3/0 deb32=0/0/0 sh=0/+0
+T720_ROW tpl=B diff=jiusi floor=32 lv=75 win=0/3(0.0%) aborted=0 timeouts=1 turns_med=18 won_turns_med=— deb21=48/33/0/9 deb32=0/0/0 sh=0/+0
+T720_ROW tpl=B diff=jiusi floor=33 lv=75 win=1/3(33.3%) aborted=0 timeouts=1 turns_med=13 won_turns_med=5 deb21=33/22/0/7 deb32=0/0/0 sh=0/+0
 === T720 TEMPLATE C (C_炼狱2超2强同级毕业(养成80%)) diff=lianyu artifact=none teams=1 ===
-T720_ROW tpl=C diff=lianyu floor=32 lv=75 win=2/3(66.7%) aborted=0 timeouts=0 turns_med=10 won_turns_med=9 deb21=40/40/0/0 deb32=0/0/0 sh=8/+56582
+T720_ROW tpl=C diff=lianyu floor=32 lv=75 win=2/3(66.7%) aborted=0 timeouts=0 turns_med=10 won_turns_med=9 deb21=40/39/0/1 deb32=0/0/0 sh=8/+56582
 T720_ROW tpl=C diff=lianyu floor=33 lv=75 win=3/3(100.0%) aborted=0 timeouts=0 turns_med=6 won_turns_med=6 deb21=8/8/0/0 deb32=0/0/0 sh=4/+28416
 === T720 TEMPLATE D (D_证道2超2强+助力超强拉满(95%+)) diff=zhengdao artifact=none teams=1 ===
-T720_ROW tpl=D diff=zhengdao floor=32 lv=75 win=3/3(100.0%) aborted=0 timeouts=0 turns_med=3 won_turns_med=3 deb21=23/16/1/0 deb32=0/0/0 sh=0/+0
-T720_ROW tpl=D diff=zhengdao floor=33 lv=75 win=3/3(100.0%) aborted=0 timeouts=0 turns_med=2 won_turns_med=2 deb21=7/1/0/0 deb32=0/0/0 sh=0/+0
-T720_DONE mode=wire_on seconds=1912.51 total_wire={"debuff_param_applied":0,"debuff_param_eval":0,"debuff_param_flipped":0,"debuff_state_applied":136,"debuff_state_eval":159,"debuff_state_flipped":9,"debuff_state_resisted":0,"shield_base_total":849972.0,"shield_bonus_total":84998.0,"shield_eval":12,"shield_final_total":934970.0}
+T720_ROW tpl=D diff=zhengdao floor=32 lv=75 win=3/3(100.0%) aborted=0 timeouts=0 turns_med=3 won_turns_med=3 deb21=35/27/0/1 deb32=0/0/0 sh=0/+0
+T720_ROW tpl=D diff=zhengdao floor=33 lv=75 win=3/3(100.0%) aborted=0 timeouts=0 turns_med=2 won_turns_med=2 deb21=11/5/0/0 deb32=0/0/0 sh=0/+0
+T720_DONE mode=wire_on seconds=1888.19 total_wire={"debuff_param_applied":0,"debuff_param_eval":0,"debuff_param_flipped":0,"debuff_state_applied":134,"debuff_state_eval":175,"debuff_state_flipped":0,"debuff_state_resisted":18,"shield_base_total":849972.0,"shield_bonus_total":84998.0,"shield_eval":12,"shield_final_total":934970.0}

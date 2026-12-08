@@ -502,15 +502,62 @@ static func battle_debuff_rate_add(a, item: Dictionary) -> float:
 	return debuff_rate_add(a, item)
 
 
+static var _re_deb_buff_tag := RegEx.create_from_string("(?i)<BuffType\\s*:\\s*([^>]+)>")
+static var _re_deb_good_tag := RegEx.create_from_string("(?i)(增益|强化|祝福|buff)")
+static var _re_deb_g_shuxing := RegEx.create_from_string("(?is)<G_ShuXing>(.*?)</G_ShuXing>")
+static var _re_deb_neg_attr := RegEx.create_from_string("=\\s*-\\s*[1-9]\\d*")
+
+
+## T720 R1（P2-1）：天启篇 2K 减益命中专用的减益状态判定（不改 XBattleEval.harmful_state，西游档零改动）。
+## 在 XBattleEval.harmful_state 基础上补齐天启篇显式「异常」标、元素易伤（code 11 > 1.0）、特殊能力值减益（code 23：
+## 受治疗 rec / 防御 grd / 药理 pha / 充能 tcr < 1.0，耗蓝 mcr / 承伤 pdr/mdr/fdr > 1.0，如坏死 10806／鹿 911）、
+## 封印技能特性（code 42/44，如封脉 1829）与 <G_ShuXing> 负属性（如冰冷III 24）；排除死亡与增益状态。
+static func is_debuff_state(id: int) -> bool:
+	if id <= 1:
+		return false
+	var st := XDB.rec("States", id)
+	if st.is_empty():
+		return false
+	var tk := str(st.get("tianqiKind", ""))
+	if tk == "异常":
+		return true
+	if tk == "增益":
+		return false
+	if XBattleEval.harmful_state(id):
+		return true
+	var note := str(st.get("note", ""))
+	var tag := _re_deb_buff_tag.search(note)
+	if tag != null and _re_deb_good_tag.search(tag.get_string(1)) != null:
+		return false
+	for t in st.get("traits", []):
+		var code := int(t.get("code", 0))
+		var did := int(t.get("dataId", -1))
+		var val := float(t.get("value", 0.0))
+		if code == XBattler.TRAIT_ELEMENT_RATE and val > 1.0:
+			return true
+		if code == XBattler.TRAIT_SPARAM and ((did in [1, 2, 3, 5] and val < 1.0) or (did in [4, 6, 7, 8] and val > 1.0)):
+			return true
+		if code in [42, 44]:
+			return true
+	var gs := _re_deb_g_shuxing.search(note)
+	if gs != null and _re_deb_neg_attr.search(gs.get_string(1)) != null:
+		return true
+	return false
+
+
 # ---- T720 实战接线触发计数（默认关闭，仅消融与专项探针显式开启，零常态开销） ----
 static var _wire_audit_active := false
 static var _wire_audit := {}
+static var _wire_expect_target = null
+static var _wire_landed := false
 
 
 static func begin_wire_audit() -> void:
 	if not on():
 		return
 	_wire_audit_active = true
+	_wire_expect_target = null
+	_wire_landed = false
 	_wire_audit = {
 		"debuff_state_eval": 0, "debuff_state_resisted": 0, "debuff_state_applied": 0, "debuff_state_flipped": 0,
 		"debuff_param_eval": 0, "debuff_param_applied": 0, "debuff_param_flipped": 0,
@@ -519,12 +566,36 @@ static func begin_wire_audit() -> void:
 
 
 static func end_wire_audit() -> Dictionary:
+	_wire_expect_target = null
+	_wire_landed = false
 	if not _wire_audit_active:
 		return {}
 	_wire_audit_active = false
 	var snap := _wire_audit.duplicate(true)
 	_wire_audit = {}
 	return snap
+
+
+## T720 R1（P2-2）：在 _state_add / sequence_buff 前武装目标，仅当状态／能力弱化真正通过全部拦截上身后才置 landed。
+static func arm_wire_land(target) -> void:
+	if not _wire_audit_active:
+		return
+	_wire_expect_target = target
+	_wire_landed = false
+
+
+static func note_wire_landed(target) -> void:
+	if not _wire_audit_active or _wire_expect_target == null:
+		return
+	if is_same(target, _wire_expect_target):
+		_wire_landed = true
+
+
+static func take_wire_land() -> bool:
+	var ok := _wire_landed
+	_wire_expect_target = null
+	_wire_landed = false
+	return ok
 
 
 static func record_debuff_wire(kind: String, base_chance: float, final_chance: float, roll: float, applied: bool, resisted := false) -> void:

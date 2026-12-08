@@ -675,6 +675,136 @@ func _run() -> void:
 	_check("t720_debuff_code32_battle_wiring", hits_32_on > hits_32_off and int(audit32.get("debuff_param_eval", 0)) == 200 and int(audit32.get("debuff_param_flipped", 0)) == hits_32_on - hits_32_off and int(audit32.get("debuff_param_flipped", 0)) > 0 and pzero_hits == 0,
 		[hits_32_off, hits_32_on, audit32, pzero_hits])
 
+	# 4b) T720 R1（P2-1）：坏死光线（2078 → 状态 10806 坏死，受治疗 -30% TRAIT_SPARAM rec=0.7）开关两态命中率对照，
+	#     以及元素易伤（1093）／封脉（1829）识别与增益状态（10801 长恨）排除
+	var necrotic_sk := XDB.rec("Skills", 2078).duplicate(true)  # 坏死光线（skill_rework 标了 ["减益"]，hitType=1）
+	var necrotic_eff := {}
+	for ef in necrotic_sk.get("effects", []):
+		if int(ef.get("code", 0)) == 21 and int(ef.get("dataId", 0)) == 10806:
+			necrotic_eff = (ef as Dictionary).duplicate(true)
+			break
+	var e_nec := TraitEnemy.new()
+	e_nec.setup(int(e0.enemy_id), 1, 100.0)
+	e_nec.test_traits = [{"code": XBattler.TRAIT_STATE_RATE, "dataId": 10806, "value": 0.5}]
+	e_nec.param_mark_dirty()
+	e_nec.param_refresh()
+	e_nec.luk_override = actor.luk
+	var nec_off := 0
+	var nec_on := 0
+	var lg_nec_off := XBattleLogic.new()
+	lg_nec_off.setup(2, s, XBattleRandom.create("0000000000000724"))
+	var lg_nec_on := XBattleLogic.new()
+	lg_nec_on.setup(2, s, XBattleRandom.create("0000000000000724"))
+	actor.equips[w_slot] = g_deb
+	actor.equips[a_slot] = null
+	actor.zhenqi.erase(XTianqiRunewords.ZHENQI_SLOT_KEY)
+	actor.refresh_passive()
+	XTianqiRunewords.WIRE_DEBUFF_SHIELD = false
+	for i in 200:
+		lg_nec_off.random = XBattleRandom.create("%016x" % (0x7240 + i))
+		e_nec.state_ids.clear()
+		e_nec.state_turns.clear()
+		e_nec.hp = e_nec.mhp
+		lg_nec_off._apply_effect(actor, e_nec, necrotic_eff, {"skill": necrotic_sk, "added": [], "removed": []})
+		if e_nec.is_state_affected(10806):
+			nec_off += 1
+	XTianqiRunewords.WIRE_DEBUFF_SHIELD = true
+	XTianqiRunewords.begin_wire_audit()
+	for i in 200:
+		lg_nec_on.random = XBattleRandom.create("%016x" % (0x7240 + i))
+		e_nec.state_ids.clear()
+		e_nec.state_turns.clear()
+		e_nec.hp = e_nec.mhp
+		lg_nec_on._apply_effect(actor, e_nec, necrotic_eff, {"skill": necrotic_sk, "added": [], "removed": []})
+		if e_nec.is_state_affected(10806):
+			nec_on += 1
+	var audit_nec := XTianqiRunewords.end_wire_audit()
+	var is_deb_checks := (
+		XTianqiRunewords.is_debuff_state(10806)
+		and XTianqiRunewords.is_debuff_state(911)
+		and XTianqiRunewords.is_debuff_state(1093)
+		and XTianqiRunewords.is_debuff_state(1829)
+		and not XTianqiRunewords.is_debuff_state(10801)
+		and not XTianqiRunewords.is_debuff_state(1)
+	)
+	_check("t720_debuff_necrotic_ray_wire",
+		not necrotic_eff.is_empty() and is_deb_checks and nec_on > nec_off
+		and int(audit_nec.get("debuff_state_eval", 0)) == 200
+		and int(audit_nec.get("debuff_state_applied", 0)) == nec_on
+		and int(audit_nec.get("debuff_state_flipped", 0)) == nec_on - nec_off
+		and int(audit_nec.get("debuff_state_flipped", 0)) > 0
+		and int(audit_nec.get("debuff_state_resisted", 0)) == 0,
+		[nec_off, nec_on, audit_nec, is_deb_checks])
+
+	# 4c) T720 R1（P2-2）：霸体首领（enemy.gd:103）定点探针——硬免控拒绝后状态未上身、探针不记命中不记翻盘；
+	#     同测 code==32 在 sequence_buff 被拦截（目标死亡／终焉战狂）时不记命中不记翻盘
+	var eff_sleep := {"code": 21, "dataId": 10, "value1": 0.5, "value2": 0.0}  # 10 睡眠（restriction=4，5 回合，XEnemy.boss_control_state(10)==true）
+	var e_boss := TraitEnemy.new()
+	e_boss.setup(int(e0.enemy_id), 1, 100.0)
+	e_boss.boss_difficulty_boss = true
+	e_boss.sync_boss_armor(true)
+	e_boss.luk_override = actor.luk
+	var boss_landed := 0
+	var lg_boss := XBattleLogic.new()
+	lg_boss.setup(2, s, XBattleRandom.create("0000000000000725"))
+	actor.equips[w_slot] = g_deb
+	actor.equips[a_slot] = null
+	actor.zhenqi.erase(XTianqiRunewords.ZHENQI_SLOT_KEY)
+	actor.refresh_passive()
+	XTianqiRunewords.WIRE_DEBUFF_SHIELD = true
+	XTianqiRunewords.begin_wire_audit()
+	for i in 60:
+		lg_boss.random = XBattleRandom.create("%016x" % (0x7250 + i))
+		e_boss.hp = e_boss.mhp
+		e_boss.state_ids.erase(10)
+		e_boss.state_turns.erase(10)
+		lg_boss._apply_effect(actor, e_boss, eff_sleep, {"skill": t720_sk21, "added": [], "removed": []})
+		if e_boss.is_state_affected(10):
+			boss_landed += 1
+	var audit_boss := XTianqiRunewords.end_wire_audit()
+	# 对照：同一敌人取消霸体与首领标后，睡眠能正常上身并计入 applied
+	e_boss.sync_boss_armor(false)
+	e_boss.boss_difficulty_boss = false
+	var noboss_landed := 0
+	XTianqiRunewords.begin_wire_audit()
+	for i in 60:
+		lg_boss.random = XBattleRandom.create("%016x" % (0x7250 + i))
+		e_boss.hp = e_boss.mhp
+		e_boss.state_ids.erase(10)
+		e_boss.state_turns.erase(10)
+		lg_boss._apply_effect(actor, e_boss, eff_sleep, {"skill": t720_sk21, "added": [], "removed": []})
+		if e_boss.is_state_affected(10):
+			noboss_landed += 1
+	var audit_noboss := XTianqiRunewords.end_wire_audit()
+	# code==32 在 sequence_buff 被拒（目标已死亡，t.is_dead() 直接 return）时 applied/flipped 均为 0
+	var e_pdead := TraitEnemy.new()
+	e_pdead.setup(int(e0.enemy_id), 1, 100.0)
+	e_pdead.test_traits = [{"code": XBattler.TRAIT_DEBUFF_RATE, "dataId": 6, "value": 0.5}]
+	e_pdead.param_mark_dirty()
+	e_pdead.param_refresh()
+	e_pdead.luk_override = actor.luk
+	e_pdead.hp = 0.0
+	e_pdead.state_ids = [1]
+	XTianqiRunewords.begin_wire_audit()
+	for _i in 60:
+		e_pdead.buffs = [0, 0, 0, 0, 0, 0, 0, 0]
+		e_pdead.buff_turns = [0, 0, 0, 0, 0, 0, 0, 0]
+		lg32_on._apply_effect(actor, e_pdead, t720_eff32, {"skill": t720_sk32, "added": [], "removed": []})
+	var audit_pdead := XTianqiRunewords.end_wire_audit()
+	_check("t720_debuff_boss_hyper_armor_and_seq_buff_probe",
+		XEnemy.boss_control_state(10)
+		and boss_landed == 0
+		and int(audit_boss.get("debuff_state_eval", 0)) == 60
+		and int(audit_boss.get("debuff_state_applied", 0)) == 0
+		and int(audit_boss.get("debuff_state_flipped", 0)) == 0
+		and int(audit_boss.get("debuff_state_resisted", 0)) == noboss_landed
+		and noboss_landed > 0
+		and int(audit_noboss.get("debuff_state_applied", 0)) == noboss_landed
+		and int(audit_pdead.get("debuff_param_eval", 0)) == 60
+		and int(audit_pdead.get("debuff_param_applied", 0)) == 0
+		and int(audit_pdead.get("debuff_param_flipped", 0)) == 0,
+		[boss_landed, audit_boss, noboss_landed, audit_noboss, audit_pdead])
+
 	# 5) 护盾量实战路径（73 坚不可摧 +10% × 5671 技能卡重构护盾）＋回退开关＋预览不加盾
 	actor.equips[w_slot] = null
 	actor.equips[a_slot] = g_sh

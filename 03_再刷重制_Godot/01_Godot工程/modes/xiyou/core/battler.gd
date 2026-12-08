@@ -643,6 +643,7 @@ func _add_state(id: int, random: XRandomStream = null) -> void:
 		else:
 			param_refresh()
 	push_state_result("addedStates", id)
+	XTianqiRunewords.note_wire_landed(self)  # T720 R1（P2-2）：仅审计探针开启时确认状态真正上身（常驻零开销）
 	if fresh:
 		_run_state_effect("apply", s)
 		_state_mark_dirty(id)
