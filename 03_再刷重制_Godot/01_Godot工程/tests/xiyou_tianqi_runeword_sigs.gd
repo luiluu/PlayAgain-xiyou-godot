@@ -1223,6 +1223,107 @@ func _run() -> void:
 		and ll2_r2 and absf(ll2_sh2) < 1e-6 and absf((ll2_p1 - ll2_p2) - 10.0) < 1e-6 and absf(ll2_tm2 - 1.0) < 1e-6,
 		[ll2_r1, ll2_sh1, ll2_p0, ll2_p1, ll2_tm1, ll2_r2, ll2_sh2, ll2_p1 - ll2_p2, ll2_tm2])
 
+	# T758（T749 主核）：舍身（奉献）把护盾转给队友时照 add_shield 按原施放者记来源；坚不可摧持有者给的盾经转移被打穿 -> 队友承伤 0.8；
+	# 对照：普通施放者转来的盾被打穿 -> 1.0。
+	var t758sc_s: XState = _make_swap_state.call()
+	var t758sc_a0: XActor = t758sc_s.actor(int(swap_ids[0]))  # 坚不可摧持有者
+	var t758sc_a1: XActor = t758sc_s.actor(int(swap_ids[1]))  # 普通无招牌施放者
+	var t758sc_a2: XActor = t758sc_s.actor(int(swap_ids[2]))  # 舍身者
+	var t758sc_a3: XActor = t758sc_s.actor(int(swap_ids[3]))  # 舍身绑定队友（受转盾）
+	_equip_rw(t758sc_a0, 73, t758sc_s, "t758_sc_shh")
+	var t758sc_item: Dictionary = XTianqiAlienGear.create(t758sc_s, "armor", 52, "famine", "huaxing", "sacrifice").ok
+	t758sc_item.alien.config = {"actorId": t758sc_a2.actor_id, "partnerId": t758sc_a3.actor_id}
+	t758sc_s.gear.append(t758sc_item)
+	XEquipment.change(t758sc_s, t758sc_a2, t758sc_a2.equip_slots().find(int(t758sc_item.etypeId)), t758sc_item)
+	var t758sc_lg := _setup_custom_battle(t758sc_s, [_make_regular_enemy()])
+	var t758sc_routes: bool = is_same(XAlienBattle.support_target(t758sc_a2), t758sc_a3)
+	# 1) 持有者给舍身者 100 -> 转到队友；普通施放者再直接给队友 200；伤害打穿转来的那段 -> 0.8
+	t758sc_lg.turn = 1
+	XTianqiRunewordSigs.set_shield_caster(t758sc_a0)
+	t758sc_a2.add_shield(100.0)
+	XTianqiRunewordSigs.set_shield_caster(null)
+	var t758sc_moved: float = t758sc_a3.shield
+	var t758sc_own_left: float = t758sc_a2.shield
+	XTianqiRunewordSigs.set_shield_caster(t758sc_a1)
+	t758sc_a3.add_shield(200.0)
+	XTianqiRunewordSigs.set_shield_caster(null)
+	var t758sc_fifo0: float = _fifo_sum.call(t758sc_lg, t758sc_a3)
+	var t758sc_total0: float = t758sc_a3.shield
+	t758sc_a3.absorb_shield(t758sc_moved + 20.0)  # executeHpDamage／gainHp／setHp 共用扣盾钩子
+	var t758sc_left1: float = t758sc_a3.shield
+	var t758sc_tm1: float = XTianqiRunewordSigs.taken_mult(t758sc_a3, "normal", {"tianqi_logic": t758sc_lg})
+	XTianqiRunewordSigs.end_turn(t758sc_lg)
+	t758sc_a3.shield = 0.0
+	XTianqiRunewordSigs.on_native_shield_decayed(t758sc_a3, 0.0)
+	# 2) 对照：普通施放者给舍身者 100 -> 转到队友，打穿 -> 1.0
+	t758sc_lg.turn = 2
+	XTianqiRunewordSigs.set_shield_caster(t758sc_a1)
+	t758sc_a2.add_shield(100.0)
+	XTianqiRunewordSigs.set_shield_caster(null)
+	var t758sc_moved2: float = t758sc_a3.shield
+	t758sc_a3.absorb_shield(t758sc_moved2 + 20.0)
+	var t758sc_tm2: float = XTianqiRunewordSigs.taken_mult(t758sc_a3, "normal", {"tianqi_logic": t758sc_lg})
+	t758sc_lg.end_battle(0)
+	_check("t758_sacrifice_shield_hold_by_source",
+		t758sc_routes and t758sc_moved > 0.0 and absf(t758sc_own_left) < 1e-6 and absf(t758sc_fifo0 - t758sc_total0) < 1e-6
+		and absf(t758sc_total0 - (t758sc_moved + 200.0)) < 1e-6 and absf(t758sc_left1 - 180.0) < 1e-6
+		and absf(t758sc_tm1 - 0.80) < 1e-6 and t758sc_moved2 > 0.0 and absf(t758sc_tm2 - 1.0) < 1e-6,
+		[t758sc_routes, t758sc_moved, t758sc_own_left, t758sc_fifo0, t758sc_total0, t758sc_left1, t758sc_tm1, t758sc_moved2, t758sc_tm2])
+
+	# T758（T749 主核 P3）：蚀术伤害只扣盾时同 absorb_shield 按来源结算；误伤队友打穿持有者盾 -> 0.8，未破 -> 1.0，数值不变
+	var t758er_s: XState = _make_swap_state.call()
+	var t758er_a0: XActor = t758er_s.actor(int(swap_ids[0]))  # 坚不可摧持有者
+	var t758er_a1: XActor = null  # 蚀术者：出战里找一个有合格选定技能的（ready()：本人原有主动技、且在 attack 名单）
+	var t758er_a2: XActor = null  # 受盾队友
+	var t758er_pick := 0
+	for t758er_i in range(1, 5):
+		var t758er_c: XActor = t758er_s.actor(int(swap_ids[t758er_i]))
+		if t758er_a1 == null:
+			for t758er_sk in XAlienation.original_active(t758er_c):
+				if XAlienation._in("attack", int(t758er_sk.id)):
+					t758er_pick = int(t758er_sk.id)
+					t758er_a1 = t758er_c
+					break
+			if t758er_a1 != null:
+				continue
+		if t758er_a2 == null:
+			t758er_a2 = t758er_c
+	_equip_rw(t758er_a0, 73, t758er_s, "t758_er_shh")
+	var t758er_item: Dictionary = XAlienation.create(t758er_s, "w", 1044, "boss", "erosion").ok
+	t758er_s.gear.append(t758er_item)
+	t758er_a1.equips[0] = t758er_item  # 同 t749 西游档夹具：直接放进武器栏（本体武器类型不一定合本人）
+	t758er_item.alien.config = {"actorId": t758er_a1.actor_id, "skillId": t758er_pick}
+	var t758er_lg := _setup_custom_battle(t758er_s, [_make_regular_enemy()])
+	var t758er_sid: int = XAlienBattle.erosion_skill(t758er_a1)
+	t758er_lg.turn = 1
+	XTianqiRunewordSigs.set_shield_caster(t758er_a0)
+	t758er_a2.add_shield(100.0)
+	XTianqiRunewordSigs.set_shield_caster(t758er_a1)
+	t758er_a2.add_shield(200.0)
+	XTianqiRunewordSigs.set_shield_caster(null)
+	var t758er_hp0: float = t758er_a2.hp
+	var t758er_done1: bool = XAlienBattle.erosion_shield(t758er_lg, t758er_a1, t758er_a2, 120.0, XDB.rec("Skills", t758er_sid))
+	var t758er_left1: float = t758er_a2.shield
+	var t758er_fifo1: float = _fifo_sum.call(t758er_lg, t758er_a2)
+	var t758er_hp1: float = t758er_a2.hp
+	var t758er_tm1: float = XTianqiRunewordSigs.taken_mult(t758er_a2, "normal", {"tianqi_logic": t758er_lg})
+	XTianqiRunewordSigs.end_turn(t758er_lg)
+	t758er_a2.shield = 0.0
+	XTianqiRunewordSigs.on_native_shield_decayed(t758er_a2, 0.0)
+	t758er_lg.turn = 2
+	XTianqiRunewordSigs.set_shield_caster(t758er_a0)
+	t758er_a2.add_shield(100.0)
+	XTianqiRunewordSigs.set_shield_caster(null)
+	var t758er_done2: bool = XAlienBattle.erosion_shield(t758er_lg, t758er_a1, t758er_a2, 60.0, XDB.rec("Skills", t758er_sid))
+	var t758er_left2: float = t758er_a2.shield
+	var t758er_tm2: float = XTianqiRunewordSigs.taken_mult(t758er_a2, "normal", {"tianqi_logic": t758er_lg})
+	t758er_lg.end_battle(0)
+	_check("t758_erosion_friendly_shield_hold_by_source",
+		t758er_pick > 0 and t758er_sid == t758er_pick and t758er_done1 and absf(t758er_left1 - 180.0) < 1e-6 and absf(t758er_fifo1 - 180.0) < 1e-6
+		and absf(t758er_tm1 - 0.80) < 1e-6 and absf(t758er_hp1 - t758er_hp0) < 1e-6
+		and t758er_done2 and absf(t758er_left2 - 40.0) < 1e-6 and absf(t758er_tm2 - 1.0) < 1e-6,
+		[t758er_pick, t758er_sid, t758er_done1, t758er_left1, t758er_fifo1, t758er_tm1, t758er_done2, t758er_left2, t758er_tm2])
+
 	# R1-3（P2-4）：捆仙绳行动结算入口拦截超次（连续走两次 act 与一次强制 execute，计次严格停在 1 且二次不束缚）
 	s = _new_state()
 	a0 = s.battle_members()[0]
