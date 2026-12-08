@@ -14,11 +14,12 @@ PROJECT = HERE.parents[1] / "01_Godot工程"
 LOBBY = PROJECT / "content/lobby"
 TILE = 48
 SIZE = (1392, 1584)
-EXCHANGE_SIZE = (816, 816)
 SOLID_ALPHA = 230
 STAND_SIZE = 12
 GATE_WIDTH = 6
 SOUTH_THRESHOLD = ((14, 29), (14, 30))
+ROOT_ALPHA = 200
+ROOT_THRESHOLD_COVERAGE = .85
 FRAME_COUNT = 16
 STATIC_FRAME = 8
 ABYSS_FRAME = (528, 528)
@@ -39,6 +40,8 @@ SCENE_CELLS = {(14, 21), (14, 22)}
 STILL_CELLS = {(8, 26), (9, 26), (18, 8), (18, 9)}
 ROAM_CELLS = {(x, y) for x in range(17, 23) for y in range(10, 14)}
 VOID_PROBES = {(0, 1), (6, 2), (23, 2), (9, 8), (23, 8), (5, 28), (23, 28), (28, 29)}
+# Absolute pixel positions on the shipped art, independent of V1b's synthetic fixture.
+STONE_SEAMS = ((462, 759), (922, 766), (914, 1138))
 VIEWS = [
     ("01  Central spine  (14,17)", 56, 480),
     ("02  Scene landing  (14,21)", 56, 672),
@@ -69,9 +72,9 @@ def cell_box(cell, size):
     return (x, y, x + size, y + size)
 
 
-def coverage(alpha, cell, size):
+def coverage(alpha, cell, size, minimum_alpha=SOLID_ALPHA):
     counts = alpha.crop(cell_box(cell, size)).histogram()
-    return sum(counts[SOLID_ALPHA:]) / (size * size)
+    return sum(counts[minimum_alpha:]) / (size * size)
 
 
 def require(condition, message):
@@ -147,13 +150,18 @@ def check_geometry(data, bridges, floor, roots, runoff, front, mark):
     fixed_failures = [cell for cell in sorted(STATIC_STONES) if coverage(solid_alpha, cell, TILE) != 1]
     require(not fixed_failures, f"normal: floating stones must be solid over all 48×48 pixels: {fixed_failures}")
     roots_alpha = roots.getchannel("A")
-    require(all(roots_alpha.crop(cell_box(cell, STAND_SIZE)).getbbox() for cell in SOUTH_THRESHOLD),
-            "normal: south root does not reach the threshold centers")
+    weak_thresholds = [cell for cell in SOUTH_THRESHOLD
+                       if coverage(roots_alpha, cell, STAND_SIZE, ROOT_ALPHA) < ROOT_THRESHOLD_COVERAGE]
+    require(not weak_thresholds, f"normal: south root covers less than {ROOT_THRESHOLD_COVERAGE:.0%} of "
+            f"the {STAND_SIZE}×{STAND_SIZE} threshold center at alpha ≥ {ROOT_ALPHA}: {weak_thresholds}")
     joined_alpha = Image.alpha_composite(floor, roots).getchannel("A")
     surface = Image.alpha_composite(Image.alpha_composite(floor, runoff), roots).getchannel("A")
+    front_alpha = front.getchannel("A")
+    covered_seams = [point for point in STONE_SEAMS if surface.getpixel(point) or front_alpha.getpixel(point)]
+    require(not covered_seams, f"normal: stone seams no longer expose the vortex: {covered_seams}")
     for name, alpha in (("backdrop", solid_alpha), ("roots", roots_alpha),
                         ("runoff", runoff.getchannel("A")), ("ground composite", surface),
-                        ("foreground", front.getchannel("A"))):
+                        ("foreground", front_alpha)):
         filled = [cell for cell in sorted(BLOCKER_CELLS) if alpha.crop(cell_box(cell, TILE)).getbbox()]
         require(not filled, f"{name}: blocked cells must be fully open, filled {filled}")
     check_network(walk, solid_alpha)
@@ -167,7 +175,7 @@ def check_geometry(data, bridges, floor, roots, runoff, front, mark):
     require(all(not surface.crop(cell_box(p, 24)).getbbox() for p in VOID_PROBES), "normal: void filled in")
     require(all(not surface.crop(cell_box(events[event_id], 24)).getbbox() for event_id in LOGIC_IDS),
             "normal: off-map logic cells given visual footing")
-    require(not front.getchannel("A").crop(cell_box((18, 9), TILE)).getbbox(),
+    require(not front_alpha.crop(cell_box((18, 9), TILE)).getbbox(),
             "normal: foreground covers monument footing")
     if mark:
         draw = ImageDraw.Draw(mark, "RGBA")
@@ -245,17 +253,17 @@ def check_ground_value(floor):
     print("ground median HSV-V: " + ", ".join(results))
 
 
-def actor_layers(image, front, data, mode):
+def actor_layers(image, front, data):
     """Draw the existing frozen poses when the converted character images are present."""
     above = []
     for event_id, depth, resource, (sx, sy, width, height), position in sorted(
             data["sprites"], key=lambda item: (item[1], item[4][1])):
-        if mode != "exchange" and event_id in LOGIC_IDS:
+        if event_id in LOGIC_IDS:
             continue
         x, y = position
         path = PROJECT / resource
         if not path.is_file():
-            raise ValueError(f"pose source missing for {mode} event {event_id}: {path.name}")
+            raise ValueError(f"pose source missing for event {event_id}: {path.name}")
         with Image.open(path) as sheet:
             sprite = sheet.crop((sx, sy, sx + width, sy + height)).convert("RGBA")
         if depth > 10:
@@ -264,9 +272,9 @@ def actor_layers(image, front, data, mode):
         over = front.getchannel("A").crop((x, y, x + width, y + height))
         silhouette = sprite.getchannel("A").point(lambda p: 255 if p >= 128 else 0)
         occluded = ImageChops.multiply(over, silhouette).histogram()[128:]
-        # The regular variant's authored bone arch replaces the original tower door.
-        if (mode, event_id) != ("normal", 36):
-            require(sum(occluded) == 0, f"{mode}: foreground overlaps event {event_id}")
+        # The authored bone arch replaces the original tower door.
+        if event_id != 36:
+            require(sum(occluded) == 0, f"foreground overlaps event {event_id}")
         image.alpha_composite(sprite, (x, y))
     return above
 
@@ -280,7 +288,7 @@ def compose_hall(layers, abyss, core, data, actors):
     front = layers["foreground"]
     above = []
     if actors:
-        above = actor_layers(image, front, data, "normal")
+        above = actor_layers(image, front, data)
         with Image.open(LOBBY / "honghuang_monument.png") as monument:
             image.alpha_composite(monument.convert("RGBA"), (840, 325))
     image.alpha_composite(front)
@@ -339,14 +347,6 @@ def main():
     with Image.open(LOBBY / "hall_stage4_roots_growth.png") as growth:
         require(growth.size == SIZE and growth.mode == "L", "root growth must be a full-size grayscale mask")
         require(growth.getextrema() == (0, 255), "root growth does not span 0..255")
-    exchange = {key: load_texture(LOBBY / "adjacent_stage4" / f"Map132_{key}.png", EXCHANGE_SIZE)
-                for key in ("ground", "roots", "foreground")}
-    exchange_alpha = exchange["ground"].getchannel("A")
-    exchange_events = {(x, y) for _, x, y in data["exchange"]["events"]}
-    require(all(coverage(exchange_alpha, p, 24) == 1 for p in cells(data["exchange"]["walk_rows"]) | exchange_events),
-            "exchange hall has unsupported walking or event cells")
-    print("exchange: three aligned 816×816 layers, solid walking and event cells")
-
     image = compose_hall(layers, abyss[STATIC_FRAME], core[STATIC_FRAME], data["normal"], args.actors) if args.out else None
     grid = image.copy() if image is not None else None
     check_geometry(data["normal"], bridges, layers["backdrop"], layers["roots"], layers["runoff"],
@@ -357,14 +357,6 @@ def main():
         image.save(args.out / "Map004_normal.png", optimize=True)
         grid.save(args.out / "Map004_normal_support_grid.png", optimize=True)
         save_viewports(image, args.out)
-        image = Image.alpha_composite(exchange["ground"], exchange["roots"])
-        above = []
-        if args.actors:
-            above = actor_layers(image, exchange["foreground"], data["exchange"], "exchange")
-        image.alpha_composite(exchange["foreground"])
-        for sprite, position in above:
-            image.alpha_composite(sprite, position)
-        image.save(args.out / "Map132_exchange.png", optimize=True)
 
 
 if __name__ == "__main__":
