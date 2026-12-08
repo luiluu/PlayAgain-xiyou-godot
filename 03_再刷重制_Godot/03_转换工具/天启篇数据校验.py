@@ -4203,17 +4203,13 @@ def drop_table_rules(t: dict, db_dir: Path = None) -> list:
     od = t.get('orb_drop', {})
     check('orb_drop', isinstance(od, dict), '要是对象')
     if isinstance(od, dict):
-        check('orb_drop.rate', _in(od.get('rate'), 0, 1) and od.get('rate') > 0, '要在 (0,1]：%r' % od.get('rate'))
+        check('orb_drop.guardian_first', _is_int(od.get('guardian_first')) and od.get('guardian_first') > 0,
+              '要是正整数：%r' % od.get('guardian_first'))
+        check('orb_drop.boss_rate', _in(od.get('boss_rate'), 0, 1) and od.get('boss_rate') > 0,
+              '要在 (0,1]：%r' % od.get('boss_rate'))
         ofl = od.get('floors')
         ofl_ok = isinstance(ofl, list) and len(ofl) == 2 and all(_is_int(x) for x in ofl) and 1 <= ofl[0] <= ofl[1] <= K5_FLOOR_MAX
         check('orb_drop.floors', ofl_ok, '要是 [起,止]，1～%d 且起≤止：%r' % (K5_FLOOR_MAX, ofl))
-        tfl = od.get('t236_floors')
-        tfl_ok = isinstance(tfl, list) and len(tfl) == 2 and all(_is_int(x) for x in tfl) and 1 <= tfl[0] <= tfl[1] <= K5_FLOOR_MAX
-        if tfl_ok and ofl_ok:
-            tfl_ok = ofl[0] <= tfl[0] and tfl[1] <= ofl[1]
-        check('orb_drop.t236_floors', tfl_ok, '要落在 orb_drop.floors 内的 [起,止]：%r' % (tfl,))
-        check('orb_drop.t236_flag_first', _is_int(od.get('t236_flag_first')) and od.get('t236_flag_first') > 0,
-              '要是正整数：%r' % od.get('t236_flag_first'))
         bands = od.get('bands')
         bands_ok = isinstance(bands, list) and bool(bands) and all(isinstance(b, dict) for b in bands)
         check('orb_drop.bands', bands_ok, '要是非空对象列表')
@@ -4258,10 +4254,10 @@ def drop_table_rules(t: dict, db_dir: Path = None) -> list:
                 check('orb_drop.bands 覆盖 floors', bands[0]['from'] == ofl[0] and bands[-1]['to'] == ofl[1],
                       '[%d,%d] ≠ %r' % (bands[0]['from'], bands[-1]['to'], ofl))
             codex_path = (db_dir or DB_DIR) / 'CodexOrbs.json'
-            if codex_path.is_file() and row_ok and ofl_ok and _num(od.get('rate')):
+            if codex_path.is_file() and row_ok and ofl_ok and _num(od.get('boss_rate')):
                 codex = json.loads(codex_path.read_text(encoding='utf-8'))
-                check('orb_drop.rate 同 CodexOrbs', same(od['rate'], codex.get('dropRate', -1)),
-                      '表 %r，CodexOrbs %r' % (od['rate'], codex.get('dropRate')))
+                check('orb_drop.boss_rate 同 CodexOrbs', same(od['boss_rate'], codex.get('dropRate', -1)),
+                      '表 %r，CodexOrbs %r' % (od['boss_rate'], codex.get('dropRate')))
                 cbands = codex.get('bands', [])
                 for f in range(ofl[0], ofl[1] + 1):
                     mine = next((b for b in bands if b['from'] <= f <= b['to']), None)

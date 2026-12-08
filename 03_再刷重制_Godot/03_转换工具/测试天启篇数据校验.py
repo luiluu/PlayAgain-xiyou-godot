@@ -1365,17 +1365,17 @@ class K5SixTables(unittest.TestCase):
         del t['guardian']
         self.has(chk.drop_table_rules(t), 'guardian.first')
         t = self.load('drop_table.json')
-        t['orb_drop']['rate'] = 0
-        self.has(chk.drop_table_rules(t), 'orb_drop.rate')
+        t['orb_drop']['guardian_first'] = 0
+        self.has(chk.drop_table_rules(t), 'orb_drop.guardian_first')
+        t = self.load('drop_table.json')
+        t['orb_drop']['boss_rate'] = 0
+        self.has(chk.drop_table_rules(t), 'orb_drop.boss_rate')
         t = self.load('drop_table.json')
         t['orb_drop']['bands'][1]['from'] = 8   # 第 7 层断档
         self.has(chk.drop_table_rules(t), 'orb_drop.bands 连续')
         t = self.load('drop_table.json')
         t['orb_drop']['bands'][0]['ranks'] = [1, 3]   # 与 weights 非零区间不符
         self.has(chk.drop_table_rules(t), 'ranks对weights')
-        t = self.load('drop_table.json')
-        t['orb_drop']['t236_floors'] = [13, 33]   # 超出 orb_drop.floors
-        self.has(chk.drop_table_rules(t), 'orb_drop.t236_floors')
 
     def test_drop_refs(self):
         t = self.load('drop_table.json')
@@ -1387,7 +1387,7 @@ class K5SixTables(unittest.TestCase):
                 'dropRate': 0.2,
                 'bands': [{'from': 1, 'to': 30, 'itemId': 3027, 'weights': [85, 15, 0, 0, 0]}],
             }), encoding='utf-8')
-            self.has(chk.drop_table_rules(t, Path(d)), 'orb_drop.rate 同 CodexOrbs')
+            self.has(chk.drop_table_rules(t, Path(d)), 'orb_drop.boss_rate 同 CodexOrbs')
         t['bonus']['ignore_skills'] = [5547, 5547]
         self.has(chk.drop_table_rules(t), '不重复')
 

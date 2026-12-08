@@ -34,10 +34,11 @@ extends RefCounted
 ##   28 层乌尔奇奥拉（敌人 2025，Map145 EV012 能反复打）那一行排除（SURE_EXCLUDE_ENEMIES），照原表 × 0.2。
 ##   `MEDAL_SURE = false` 回到原表 × 0.2。
 ##
-## T673（T013 2I，养成方案 v0.3 第三节第 1 条）：1～30 层守层者（含替身）同副本首领口径每场独立 10% 掉神秘珠
-##   （不吃全队掉率与难度倍率，存档钉住随机流）；13～30 层首胜已由 T236 发奖的，对首胜标记 861～878（及首胜结算当下）防重跳过。
+## T673（T013 2I，D331 2026-12-08）：1～30 层守层者（含替身）每层首胜必给 1 颗本层段未鉴定神秘珠
+##   （不吃全队掉率与难度倍率、不走挂机屏蔽与折钱；13～30 层与 T236 原有残片奖励并发，两样都给）；
+##   同一层（正身与替身共用层号）只给一次，旧档已过层（var 20 > floor）不补发，副本首领仍走 XOrbs.drop_boss_pearl 每场 10%。
 ##   drop_table.json 新增 orb_drop.bands（沿用 CodexOrbs.bands 1～30 边界，无数值改动），提供 orb_band／orb_max_rank／orb_tier_table 供 N03 进度标尺读取。
-##   `GUARDIAN_ORB = false` 回到旧写法（守层者不掉神秘珠）。
+##   `GUARDIAN_ORB = false` 回到旧写法（守层者不给神秘珠）。
 ##
 ## 回退（O-403）：`SEED_FROM_SAVE`／`PITY_RESET_ON_SURE`（O-429，返修）关掉回旧写法；`AUTO_SELL = false` 屏蔽掉落照原版丢；`NO_FEED_BOUGHT = false` 商店货也能喂；`GUARDIAN_ORB = false` 关守层者神秘珠；`XTianqiDrop.ENABLED = false` 整个关；`GENERIC`／`BONUS`／`DIFFICULTY`／`SIGNATURE` 各关一项。
 
@@ -55,7 +56,7 @@ static var PITY_RESET_ON_SURE := true
 static var RARE_KEEP := true
 ## T395：奖碑必掉（O-637）
 static var MEDAL_SURE := true
-## T673（2I）：1～30 层守层者掉落神秘珠（同副本首领 10%、存档钉住、13～30 首胜对 T236 防重）
+## T673（2I，D331）：1～30 层守层者（含替身）首胜必给 1 颗本层段神秘珠（13～30 层与 T236 并发，同层只给一次，旧档已过层不补）
 static var GUARDIAN_ORB := true
 
 const PATH := "res://modes/xiyou/tianqi_data/drop_table.json"
@@ -642,67 +643,53 @@ static func orb_guardian_floor(troop_id: int) -> int:
 	return f if fl.size() >= 2 and f >= int(fl[0]) and f <= int(fl[1]) else 0
 
 
-## T236 守层者首胜标记变量号（13～30 层对应 861～878；其余层返回 0）
-static func t236_flag_var(floor_no: int) -> int:
-	var cfg: Dictionary = table().get("orb_drop", {})
-	var tf: Array = cfg.get("t236_floors", [13, 30])
-	if tf.size() < 2 or floor_no < int(tf[0]) or floor_no > int(tf[1]):
-		return 0
-	return int(cfg.get("t236_flag_first", 861)) + (floor_no - int(tf[0]))
-
-
-## 防重对 T236：13～30 层若 T236 首胜标记（861～878）已置非 0，或正处于首胜战斗结算当下（var 20 <= floor_no，
-## 紧接着的地图事件必由 T236／替身首胜页发奖并置标记），跳过守层者神秘珠掉落，避免重发。
-static func guardian_orb_skip_t236(s: XState, floor_no: int) -> bool:
-	if s == null:
+## 这一层的守层者首胜神秘珠是否已在本存档领取（纯读不新建 flags.tianqi.drop 分区；兼容 JSON 读回的 float）
+static func guardian_orb_claimed(s: XState, floor_no: int) -> bool:
+	if s == null or floor_no <= 0:
 		return false
-	var fv := t236_flag_var(floor_no)
-	if fv <= 0:
-		return false
-	if int(s.variable(fv)) > 0:
-		return true
-	if int(s.variable(20)) <= floor_no and (XTianqiGuardianGift.ENABLED or int(s.variable(XTianqiGuardianGift.GIFT_VAR)) == 0):
-		return true
-	return false
-
-
-## 守层者神秘珠掉落的独立概率（同 CodexOrbs.dropRate = 0.1；不吃全队掉率与难度倍率）
-static func guardian_orb_rate() -> float:
-	return float(table().get("orb_drop", {}).get("rate", 0.1))
-
-
-## 读取当前存档对应的守层者神秘珠随机种子与已掷次数（纯读不落盘，存读档钉住）
-static func _orb_rng_state(s: XState) -> Array:
 	var acct = XTianqiSave.peek(s, "drop")
-	if acct is Dictionary:
-		return [int(acct.get("seed", 0)), int(acct.get("orb_n", 0))]
-	var dseed := XOrbs.hash32("tianqi-drop|%d" % int(s.orb_seed if s != null else 0))
-	return [dseed, 0]
+	if not acct is Dictionary:
+		return false
+	var got = acct.get("orb_got")
+	if not got is Array:
+		return false
+	return (got as Array).any(func(v): return int(v) == floor_no)
 
 
-## 试掷一场 1～30 层守层者的神秘珠（纯计算不写存档，供 battle_drops 缓存；胜利结算由 grant_sold 提交计数）。
-## 返回 {rolled: bool, hit: bool, floor: int, item_id: int, skipped_t236: bool}
+## 记录这一层的守层者首胜神秘珠已领取（胜利结算 grant_sold 提交；正身与替身共用 floor_no）
+static func _mark_guardian_orb_claimed(s: XState, floor_no: int) -> void:
+	if s == null or floor_no <= 0 or not guardian_orb_on(s):
+		return
+	var d := store(s)
+	if not d.get("orb_got") is Array:
+		d["orb_got"] = []
+	if not (d.orb_got as Array).any(func(v): return int(v) == floor_no):
+		(d.orb_got as Array).append(floor_no)
+
+
+## 试算一场 1～30 层守层者的首胜神秘珠（纯计算不写存档，供 battle_drops 缓存；胜利结算由 grant_sold 提交已领记录）。
+## 规则（D331）：1～30 层每个守层者（含替身）首胜必给 1 颗本层段未鉴定神秘珠；13～30 层与 T236 残片奖励并发；
+## 同一层（含替身）只给一次，旧档已过层（var 20 > floor_no）不补发。
+## 返回 {grant: bool, floor: int, item_id: int, count: int, already_cleared: bool}
 static func preview_guardian_orb(s: XState, troop_id: int) -> Dictionary:
-	var empty := {"rolled": false, "hit": false, "floor": 0, "item_id": 0, "skipped_t236": false}
+	var empty := {"grant": false, "floor": 0, "item_id": 0, "count": 0, "already_cleared": false}
 	if not guardian_orb_on(s):
 		return empty
 	var floor_no := orb_guardian_floor(troop_id)
 	if floor_no <= 0:
 		return empty
-	if guardian_orb_skip_t236(s, floor_no):
-		return {"rolled": false, "hit": false, "floor": floor_no, "item_id": 0, "skipped_t236": true}
+	if guardian_orb_claimed(s, floor_no) or int(s.variable(20)) > floor_no:
+		return {"grant": false, "floor": floor_no, "item_id": 0, "count": 0, "already_cleared": true}
 	var b := orb_band(floor_no)
 	var item_id := int(b.get("item_id", 0))
-	if item_id <= 0:
+	var cnt := int(table().get("orb_drop", {}).get("guardian_first", 1))
+	if item_id <= 0 or cnt <= 0:
 		return empty
-	var rs := _orb_rng_state(s)
-	var r := XTianqiRandom.drop_hash(int(rs[0]), "guardian_orb", int(rs[1]))
-	var hit := r < guardian_orb_rate()
-	return {"rolled": true, "hit": hit, "floor": floor_no, "item_id": item_id if hit else 0, "skipped_t236": false}
+	return {"grant": true, "floor": floor_no, "item_id": item_id, "count": cnt, "already_cleared": false}
 
 
 ## XBattleLogic.rewards 调：一场只掷一次（rewards 会被多处调用），屏蔽掉落照样管；
-## T673（2I）：1～30 层守层者同副本首领口径每场独立 10% 掉神秘珠（跳过 T236 防重层、不走挂机屏蔽与折钱，背包满走宝珠坊暂存箱）。
+## T673（2I，D331）：1～30 层守层者（含替身）首胜必给 1 颗本层段神秘珠（与 T236 并发、同层不重复、旧档已过层不补、不走挂机屏蔽与折钱，背包满走宝珠坊暂存箱）。
 static func battle_drops(logic) -> Array:
 	var gen_on := generic_on(logic.state)
 	var orb_on := guardian_orb_on(logic.state)
@@ -716,14 +703,15 @@ static func battle_drops(logic) -> Array:
 				drops = XPingbi.filter_drops(logic.state, _auto_sell(logic, drops))
 			if orb_on:
 				var orb := preview_guardian_orb(logic.state, int(logic.troop_id))
-				if bool(orb.get("rolled", false)):
-					logic.set_meta("tianqi_guardian_orb_rolled", true)
-					if bool(orb.get("hit", false)):
-						var oid := int(orb.item_id)
-						if XOrbs.free_space(logic.state, oid) > 0:
-							drops.append({"kind": 1, "id": oid, "generic": true, "guardian_orb": true})
-						else:
-							logic.set_meta("tianqi_guardian_orb_inbox", oid)
+				if bool(orb.get("grant", false)):
+					var oid := int(orb.item_id)
+					var cnt := int(orb.count)
+					logic.set_meta("tianqi_guardian_orb_floor", int(orb.floor))
+					var direct := mini(cnt, XOrbs.free_space(logic.state, oid))
+					for _i in direct:
+						drops.append({"kind": 1, "id": oid, "generic": true, "guardian_orb": true})
+					if cnt > direct:
+						logic.set_meta("tianqi_guardian_orb_inbox", [oid, cnt - direct])
 		logic.set_meta("tianqi_generic", drops)
 	return (logic.get_meta("tianqi_generic") as Array).duplicate(true)
 
@@ -751,17 +739,18 @@ static func _auto_sell(logic, drops: Array) -> Array:
 	return kept
 
 
-## XBattleLogic.grant 调：发自动卖掉的钱；并提交本场守层者神秘珠掷骰计数与背包满暂存箱（仅胜利提交一次）
+## XBattleLogic.grant 调：发自动卖掉的钱；并提交本场守层者首胜神秘珠已领记录与背包满暂存箱（仅胜利提交一次）
 static func grant_sold(logic) -> int:
-	if bool(logic.get_meta("tianqi_guardian_orb_rolled", false)):
-		logic.set_meta("tianqi_guardian_orb_rolled", false)
-		var d := store(logic.state)
-		d["orb_n"] = int(d.get("orb_n", 0)) + 1
-	var inbox_id := int(logic.get_meta("tianqi_guardian_orb_inbox", 0))
-	if inbox_id > 0:
-		logic.set_meta("tianqi_guardian_orb_inbox", 0)
+	var orb_floor := int(logic.get_meta("tianqi_guardian_orb_floor", 0))
+	if orb_floor > 0:
+		logic.set_meta("tianqi_guardian_orb_floor", 0)
+		_mark_guardian_orb_claimed(logic.state, orb_floor)
+	var inbox_pair = logic.get_meta("tianqi_guardian_orb_inbox", null)
+	if inbox_pair is Array and inbox_pair.size() >= 2 and int(inbox_pair[0]) > 0 and int(inbox_pair[1]) > 0:
+		logic.set_meta("tianqi_guardian_orb_inbox", null)
 		var inbox: Dictionary = logic.state.orb_state.inbox
-		inbox[str(inbox_id)] = int(inbox.get(str(inbox_id), 0)) + 1
+		var k := str(int(inbox_pair[0]))
+		inbox[k] = int(inbox.get(k, 0)) + int(inbox_pair[1])
 	var gold := int(logic.get_meta("tianqi_generic_gold", 0))
 	if gold > 0:
 		logic.state.gain_gold(gold)
