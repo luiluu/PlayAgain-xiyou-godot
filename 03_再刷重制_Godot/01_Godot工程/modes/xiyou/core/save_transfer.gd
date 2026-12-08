@@ -78,6 +78,11 @@ static func export_text(slot: int) -> Dictionary:
 		if not crown.is_empty():
 			wrap["crownSealed"] = Marshalls.raw_to_base64(XSaveSeal.seal(JSON.stringify(crown)))
 		return {"text": JSON.stringify(wrap), "tianqi": is_tq}
+	if not crown.is_empty() and d.get("flags") is Dictionary and str(d.flags.get(XDemonCrown.PROFILE_FLAG, "")) == "":
+		# T745 R1（P2-3）：明文导出的 data 是解析后的字典，导入端算不出原文身份；把档案编号写进导出那份（游戏下次存档本来也会写上），两端按编号对得上
+		d = d.duplicate(false)
+		d["flags"] = (d.flags as Dictionary).duplicate(false)
+		d.flags[XDemonCrown.PROFILE_FLAG] = str(crown.profileId)
 	var plain_wrap := {"format": FORMAT, "game": GAME, "slot": slot,
 		"exportedAt": Time.get_datetime_string_from_system(), "data": d}
 	if not crown.is_empty():
@@ -190,6 +195,10 @@ static func import_to(slot: int, data: Dictionary, crown: Dictionary = {}) -> St
 		return "存档位不对"
 	if XTianqiZhengdaoWipe.import_blocked(data):  # T627：写入入口再拦一道（不经 read_import 直接调的也不写）
 		return XTianqiZhengdaoWipe.IMPORT_BLOCKED_TEXT
+	# T745 R1（P2-2）：存档与头顶账本按一笔走——先算好两份（不写盘），写盘时先账本后存档，存档写失败把账本退回原样
+	var plan := XDemonCrown.plan_import(data, crown) if XDemonCrown.CROSS_SAVE_FIX and not is_tianqi_data(data) else {"data": data, "ledger": null}
+	if plan.has("error"):
+		return str(plan.error)
 	if DirAccess.make_dir_recursive_absolute(XSave.dir()) != OK:
 		return "建不了存档目录"
 	var target := XSave.path(slot)
@@ -201,10 +210,15 @@ static func import_to(slot: int, data: Dictionary, crown: Dictionary = {}) -> St
 		var keep := XSaveSeal.unique_name("%s.before_import_%s" % [target, Time.get_datetime_string_from_system().replace(":", "")], ".json")
 		if DirAccess.copy_absolute(target, keep) != OK:
 			return "原来那格存档备份不了，没有导入"
-	var write_data := data
-	if XDemonCrown.CROSS_SAVE_FIX and not is_tianqi_data(data):
-		write_data = XDemonCrown.prepare_import(data, crown)
-	if not XSaveSeal.write_file(target, JSON.stringify(write_data)):  # .ksv 封存、.json 明文；读回核对后才替换
+	var undo := {}
+	if plan.get("ledger") is Dictionary:
+		undo = XDemonCrown.ledger_undo_point()
+		if not XDemonCrown.save_ledger(plan.ledger):
+			XDemonCrown.forget_ledger()
+			return XDemonCrown.IMPORT_LEDGER_FAIL_TEXT
+	if not XSaveSeal.write_file(target, JSON.stringify(plan.data)):  # .ksv 封存、.json 明文；读回核对后才替换
+		if not undo.is_empty() and not XDemonCrown.restore_ledger(undo):
+			return "替换存档失败，\"头顶\"成长记录也没能退回原样"
 		return "替换存档失败"
 	XSaveSlim.forget(target)  # 这格换成了导入的内容：瘦没瘦过下次存档重新看
 	XSaveSlim.prune_import_backups(target)  # 导入前的备份每格只留最近几份（XSaveSlim.IMPORT_BACKUPS）

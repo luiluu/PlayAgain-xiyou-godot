@@ -79,9 +79,12 @@ static var healed: Array = []
 ## 2. 已受影响老档里外档 UID 的孤儿头顶（UID 非空但不在本档账本 items 里）：读档／开战／存档时按实例当前层数
 ##    收编进本档账本（重签本档 UID，并记 adopted[old_uid]=new_uid 保证未存档反复读档不复制、不洗死亡减半）。
 ## 3. 跨设备导出／导入存档（XSaveTransfer）：导出西游档时附带本档账本（封存导出用 crownSealed 签名防篡改）；
-##    导入时本机无该 profile 则还原，本机已有该 profile 时只接受更高 revision（防重导旧导出洗掉死亡减半）；
+##    导入时本机无该 profile 则还原；本机已有时只有来档是从本机当前这份接着打的（tip／anc，R1 P1-2）才整份换掉，
+##    分叉或证明不了就保留本机账本（防重导旧导出、别的设备分叉包洗掉死亡减半、卖出、保底）；存档与账本同一笔写，失败整体退回（R1 P2-2）；
 ##    旧格式导出包（无附带账本）导入到缺该 profile 的设备时，由导入入口建空 profile 并交由孤儿收编恢复，不报错卡死。
-## false：回退到 T745 之前（星级仓库原样搬运、_adopt 只收无 UID 旧件、导出导入不带账本）。天启篇恒不介入。
+##    R1：跨档取出收编的那件账本记 star，只认存档里的实物、不补发（P1-1）；取出后没存档又存回仓库按快照放回原件（P2-1）；
+##    无来源旧件按显式编号／云裳别名／旧档原文身份认本档（P1-3），账本读不了时先不让取。
+## false：回退到 T745 之前（星级仓库原样搬运、来源标记不动、_adopt 只收无 UID 旧件、导出导入不带账本）。天启篇恒不介入。
 static var CROSS_SAVE_FIX := true
 ## O-待定（T745，D326 方案 C1，仅西游档）：读档／开战时若本档 _codexCrownEncounterSeq 落后于账本已结算水位
 ## （且当前序号不是战斗中未结算残留行），自动对齐到已结算水位，解决备份档覆盖主档／读旧备份档后长期空转不涨层。
@@ -89,6 +92,17 @@ static var CROSS_SAVE_FIX := true
 static var SEQ_CATCHUP := true
 const STAR_SRC_KEY := "_codexCrownStarSrc"
 const ADOPTED_KEY := "adopted"
+## T745 R1（小o 核查 P1-1）：跨档取出、还没收编的那件带这个标记；收编时账本那条记 STAR_ROW＝true。
+## 这种条目只跟着存档里那件走：哪份存档里没有它（取出后没存档就读回旧档、存档失败后读档），重放不补发，原件由 O-222 退回仓库。
+const STAR_IN_KEY := "_codexCrownStarIn"
+const STAR_ROW := "star"
+## T745 R1（P1-2）：账本分叉判定。每次改本档账本（transaction）换一个随机 tip；导出时把当时的 tip 记进 anc（祖先表，留最近 ANC_MAX 个）。
+## 导入时本机已有同一档案：只有来档的 anc 里有本机当前的 tip（＝来档是从本机现在这份接着打的）才整份换成来档；
+## 否则是分叉（本机导出后又打过、死过、卖过），保留本机账本不动，只导存档本身（层数照本机账本，不会借导入回到减半前）。
+const TIP_KEY := "tip"
+const ANC_KEY := "anc"
+const ANC_MAX := 64
+const STAR_BLOCK_TEXT := "\"头顶\"成长记录暂不可用，这件\"头顶\"先留在仓库里"
 
 ## 测试改路径；空则跟 XSave.dir()
 static var path_override := ""
@@ -382,6 +396,8 @@ static func _grant(s: XState, r: Dictionary, uid: String) -> void:
 	if item.is_empty():
 		if _known(s).has(uid):
 			return
+		if CROSS_SAVE_FIX and bool(r.get(STAR_ROW, false)):
+			return  # T745 R1（P1-1）：星级仓库跨档取出收编的那件只认存档里的实物，不补发（没存档就读档时原件由 O-222 退回仓库）
 		item = (r.spec as Dictionary).duplicate(true)
 		item.erase("instanceId")
 		XTianqiSave.strip_on_copy(item)  # 天启篇随机身份、随机计数等不随复制品走（GEAR_KEYS copy=false）
@@ -426,6 +442,8 @@ static func transaction(s: XState, fn: Callable) -> bool:
 				fold(q)
 	fn.call(p)
 	p.revision = int(p.get("revision", 0)) + 1
+	if _xiyou_fix(s):
+		p[TIP_KEY] = uuid()  # T745 R1（P1-2）：本档账本变了，之前导出时记下的 tip 不再等于现在
 	return save_ledger(n) and replay(s)
 
 ## 把一条档案里已结算的场次折进水位。水位＝从 0 起连续有过行的序号个数（碰到没有行的序号停，不把没打过的序号算进去）；
@@ -536,9 +554,11 @@ static func _adopt(s: XState) -> bool:
 		e.erase(STAR_SRC_KEY)
 		var u := str(e.get(UID, ""))
 		if u != "" and items.has(u):
+			e.erase(STAR_IN_KEY)
 			continue
 		if u == "":
-			to_create.append({"item": e, "old_key": "", "old_uid": ""})
+			to_create.append({"item": e, "old_key": "", "old_uid": "", "star": e.has(STAR_IN_KEY)})
+			e.erase(STAR_IN_KEY)
 			continue
 		var cnt := int(seen_old.get(u, 0))
 		seen_old[u] = cnt + 1
@@ -552,7 +572,8 @@ static func _adopt(s: XState) -> bool:
 				k.append(mapped)
 			rebound = true
 		else:
-			to_create.append({"item": e, "old_key": key, "old_uid": u})
+			to_create.append({"item": e, "old_key": key, "old_uid": u, "star": e.has(STAR_IN_KEY)})
+			e.erase(STAR_IN_KEY)
 	if to_create.is_empty():
 		return true if not rebound else replay(s)
 	return transaction(s, func(n):
@@ -572,9 +593,12 @@ static func _adopt(s: XState) -> bool:
 			var b := bonus(e)
 			var spec: Dictionary = e.duplicate(true)
 			spec.erase("instanceId")
+			spec.erase("whToken")
 			spec[BONUS] = b
 			describe(spec)
 			n.items[uid] = {"spec": spec, "bonus": b, "removed": false}
+			if bool(entry.get("star", false)):
+				n.items[uid][STAR_ROW] = true
 			if old_key != "":
 				n[ADOPTED_KEY][old_key] = uid)
 
@@ -828,11 +852,63 @@ static func _catchup_seq(s: XState) -> void:
 
 
 # ---- 星级仓库跨档（T745，D326 方案 B，仅西游档）----
-## 存入星级仓库前：记下本档 profile 编号（写盘失败由 rollback_star_deposit 还原）
-static func before_star_deposit(s: XState, rec: Dictionary) -> Dictionary:
+## 只读查本档的档案编号（不新建、不写盘）：显式编号 → 云裳别名 → 旧档原文身份（after_load 记下的那份，同 profile() 的顺序）。
+## T745 R1（P1-3）：原来只查前两种，没编号的旧档读回后从仓库取回自己的头顶会被当成跨档归 0。
+static func _peek_profile_id(s: XState, l) -> String:
+	var id := str(s.flags.get(PROFILE_FLAG, ""))
+	if id != "" or not l is Dictionary:
+		return id
+	var yun := str(s.flags.get(XYunshangOrders.PROFILE_FLAG, ""))
+	var key := ("yun:" + yun) if yun != "" else (_legacy if _state_ref != null and _state_ref.get_ref() == s else "")
+	return str((l.get("legacy", {}) as Dictionary).get(key, "")) if key != "" else ""
+
+
+## 星级仓库取出前：带 UID 的头顶、来源是本档或不明，但账本读不了／本档记录缺失时分不清本档跨档，先不让取（原件留在仓库，恢复记录后再取）。
+## 返回提示文字，可以取为 ""（T745 R1 P1-3）
+static func star_withdraw_blocked(s: XState, rec: Dictionary) -> String:
+	if not _xiyou_fix(s) or not is_gear(rec) or str(rec.get(UID, "")) == "":
+		return ""
+	var l = load_ledger()
+	if l == null:
+		return STAR_BLOCK_TEXT
+	var pid := _peek_profile_id(s, l)
+	var src := str(rec.get(STAR_SRC_KEY, ""))
+	if pid != "" and (src == "" or src == pid) and not (l.profiles as Dictionary).has(pid):
+		return STAR_BLOCK_TEXT
+	return ""
+
+
+## 头顶上与仓库来源有关的几个键（回滚、取消取出时整组还原）
+const _STAR_KEYS := [UID, BONUS, STAR_SRC_KEY, STAR_IN_KEY]
+
+static func _star_snap(rec: Dictionary) -> Dictionary:
+	var out := {}
+	for k in _STAR_KEYS:
+		if rec.has(k):
+			out[k] = rec[k]
+	return out
+
+static func _star_apply(rec: Dictionary, snap: Dictionary) -> void:
+	for k in _STAR_KEYS:
+		if snap.has(k):
+			rec[k] = snap[k]
+		else:
+			rec.erase(k)
+	describe(rec)
+
+
+## 存入星级仓库前：记下本档 profile 编号（写盘失败由 rollback_star_deposit 还原）。
+## undo＝星级仓库取消的那笔「取出中」（取出后没存档又存回来，O-222）：跨档取出时已经清了 UID、层数归 0，
+## 这里按取出前的快照把来源档、原 UID 和层数原样放回（T745 R1 P2-1），不再按本档重写来源。
+static func before_star_deposit(s: XState, rec: Dictionary, undo: Dictionary = {}) -> Dictionary:
 	if not _xiyou_fix(s) or not is_gear(rec):
 		return {}
-	var snap := {"touched": true, "had_src": rec.has(STAR_SRC_KEY), "prev_src": rec.get(STAR_SRC_KEY)}
+	var snap := {"touched": true, "star_keys": _star_snap(rec), "traits": (rec.get("traits", []) as Array).duplicate(true), "note": rec.get("note")}
+	var before = undo.get("rec") if undo.get("rec") is Dictionary else null
+	if before != null and is_gear(before) and str(before.get(UID, "")) != str(rec.get(UID, "")):
+		_star_apply(rec, _star_snap(before))
+		return snap
+	rec.erase(STAR_IN_KEY)
 	var pid := str(s.flags.get(PROFILE_FLAG, ""))
 	if pid == "" and storage_error == "":
 		var p = profile(s)
@@ -848,28 +924,27 @@ static func before_star_deposit(s: XState, rec: Dictionary) -> Dictionary:
 static func rollback_star_deposit(rec: Dictionary, snap: Dictionary) -> void:
 	if not bool(snap.get("touched", false)):
 		return
-	if bool(snap.get("had_src", false)):
-		rec[STAR_SRC_KEY] = snap.get("prev_src")
-	else:
-		rec.erase(STAR_SRC_KEY)
+	for k in _STAR_KEYS:
+		if (snap["star_keys"] as Dictionary).has(k):
+			rec[k] = snap["star_keys"][k]
+		else:
+			rec.erase(k)
+	rec["traits"] = snap.traits
+	if snap.get("note") != null:
+		rec["note"] = snap.note
 
 
-## 从星级仓库取出后：天启篇只清来源标记不动层数；西游档按方案 B——本档取回保留原 UID 与层数，跨档取出层数归 0 并清旧 UID（下次存档／开战由 _adopt 重签本档 UID）。
-## 仓库里已存的无来源旧件：若 UID 在本档账本里算本档，否则按跨档归 0。
+## 从星级仓库取出后：西游档按方案 B——本档取回保留原 UID 与层数，跨档取出层数归 0 并清旧 UID（下次存档／开战由 _adopt 重签本档 UID）。
+## 仓库里已存的无来源旧件：UID 在本档账本里算本档（本档编号按 _peek_profile_id 只读查，含旧档原文身份），否则按跨档归 0。
+## 回退开关关掉、天启档：什么都不动，来源标记也留着（T745 R1 P3-1，照修复前原样搬运）。
 static func after_star_withdraw(s: XState, rec: Dictionary) -> void:
-	if s == null or not is_gear(rec):
+	if s == null or not is_gear(rec) or not _xiyou_fix(s):
 		return
 	var src := str(rec.get(STAR_SRC_KEY, ""))
 	rec.erase(STAR_SRC_KEY)
-	if not _xiyou_fix(s):
-		return
 	var uid := str(rec.get(UID, ""))
-	var cur_prof := str(s.flags.get(PROFILE_FLAG, ""))
 	var l = load_ledger() if uid != "" else null
-	if cur_prof == "" and l != null:
-		var yun := str(s.flags.get(XYunshangOrders.PROFILE_FLAG, ""))
-		if yun != "":
-			cur_prof = str((l.get("legacy", {}) as Dictionary).get("yun:" + yun, ""))
+	var cur_prof := _peek_profile_id(s, l) if l != null else ""
 	var same_save := false
 	var ledger_row = null
 	if cur_prof != "" and uid != "" and l != null and (src == "" or src == cur_prof) and (l.profiles as Dictionary).has(cur_prof):
@@ -880,12 +955,14 @@ static func after_star_withdraw(s: XState, rec: Dictionary) -> void:
 			if str(s.flags.get(PROFILE_FLAG, "")) == "":
 				s.flags[PROFILE_FLAG] = cur_prof
 	if same_save:
+		rec.erase(STAR_IN_KEY)
 		if ledger_row is Dictionary and not bool(ledger_row.get("removed", false)):
 			rec[BONUS] = float(ledger_row.get("bonus", bonus(rec)))
 		describe(rec)
 		return
 	rec.erase(UID)
 	rec[BONUS] = 0.0
+	rec[STAR_IN_KEY] = true  # P1-1：收编时账本那条记 star，不补发到没有它的存档
 	describe(rec)
 
 
@@ -910,7 +987,8 @@ static func _lookup_profile_bind(l: Dictionary, d: Dictionary, raw_text := "") -
 	return {}
 
 
-## 导出西游档时打包本档头顶账本（只读，不含别档数据；无记录返回空字典）
+## 导出西游档时打包本档头顶账本（不含别档数据；无记录返回空字典）。
+## T745 R1（P1-2）：把本档当前 tip 记进本机账本的 anc 再导出（来档带着它回来时才认得是从这份接着打的）；记不进去照样导出，只是回来时按分叉处理。
 static func export_profile_bundle(d: Dictionary, raw_text := "") -> Dictionary:
 	if not CROSS_SAVE_FIX:
 		return {}
@@ -921,7 +999,22 @@ static func export_profile_bundle(d: Dictionary, raw_text := "") -> Dictionary:
 	var pid := str(bind.get("pid", ""))
 	if pid == "" or not (l.profiles as Dictionary).has(pid):
 		return {}
-	var prof: Dictionary = (l.profiles[pid] as Dictionary).duplicate(true)
+	var n: Dictionary = l.duplicate(true)
+	var lp: Dictionary = n.profiles[pid]
+	var changed := false
+	if str(lp.get(TIP_KEY, "")) == "":
+		lp[TIP_KEY] = uuid()
+		changed = true
+	var anc: Array = (lp.get(ANC_KEY) as Array).duplicate() if lp.get(ANC_KEY) is Array else []
+	if not anc.has(str(lp[TIP_KEY])):
+		anc.append(str(lp[TIP_KEY]))
+		changed = true
+	while anc.size() > ANC_MAX:
+		anc.pop_front()
+	lp[ANC_KEY] = anc
+	if changed and not save_ledger(n):
+		push_warning("\"头顶\"成长记录：导出时记不下 tip，这份导出带回来会按分叉处理")
+	var prof: Dictionary = lp.duplicate(true)
 	if COMPACT:
 		fold(prof)
 	var out := {"version": 1, "profileId": pid, "profile": prof}
@@ -946,6 +1039,8 @@ static func validate_import_bundle(bundle, save_data: Dictionary, raw_save_text 
 	var rev = prof.get("revision", 0)
 	if not (rev is int or rev is float) or float(rev) < 0.0:
 		return "\"头顶\"成长记录不完整，不能导入"
+	if prof.has(ANC_KEY) and not prof.get(ANC_KEY) is Array:
+		return "\"头顶\"成长记录不完整，不能导入"
 	for uid in prof.items:
 		var r = prof.items[uid]
 		if not r is Dictionary or not r.get("spec") is Dictionary:
@@ -968,31 +1063,42 @@ static func validate_import_bundle(bundle, save_data: Dictionary, raw_save_text 
 	return ""
 
 
-## 导入西游档时还原／准备头顶账本（返回待写入存档的 data，不改调用方原字典）：
-## - 带 crown bundle：本机无该 profile 直接还原；本机已有时仅 revision 严格更高才更新（防重导旧包洗死亡减半）。
+## 来档是不是从本机这份接着打的：来档的祖先表里有本机当前的 tip（本机没有 tip＝从没导出过，证明不了）
+static func descends_from(incoming: Dictionary, local: Dictionary) -> bool:
+	var tip := str(local.get(TIP_KEY, ""))
+	return tip != "" and incoming.get(ANC_KEY) is Array and (incoming[ANC_KEY] as Array).has(tip)
+
+
+## 导入西游档时算好要写的存档与账本（不写盘，T745 R1 P2-2：由 XSaveTransfer.import_to 先写账本、再写存档，存档写失败退回账本）。
+## 返回 {"data": 要写的存档, "ledger": 要写的整份账本或 null（不用改）}，出错 {"error": 原因}。
+## - 带 crown bundle：本机没有这个档案直接还原；本机有时只有来档是从本机当前这份接着打的（descends_from）才整份换掉，
+##   分叉或证明不了时保留本机账本（P1-2：不会借导入回到减半前、也不会丢本机的卖出、保底、遇敌记录），只导存档。
 ## - 无 crown bundle（旧导出包）：本机已有该 profile 原样保留；本机缺失时为该 pid 建空 profile 并清写入副本 seq/world/known，
 ##   读档由 _adopt 按孤儿规则以实例当前层数收编（不报错卡死、不白给、同旧包二次重导亦无法洗死亡减半）。
-static func prepare_import(data: Dictionary, crown: Dictionary) -> Dictionary:
+const IMPORT_STORAGE_TEXT := "本机的\"头顶\"成长记录暂不可用，存档没有导入；请恢复成长记录后再导入"
+const IMPORT_LEDGER_FAIL_TEXT := "\"头顶\"成长记录写不进去，存档没有导入"
+
+static func plan_import(data: Dictionary, crown: Dictionary) -> Dictionary:
 	if not CROSS_SAVE_FIX:
-		return data
+		return {"data": data, "ledger": null}
 	var l = load_ledger()
 	if l == null:
-		return data
+		if not crown.is_empty():
+			return {"error": IMPORT_STORAGE_TEXT}
+		return {"data": data, "ledger": null}  # 旧包、本机账本坏：同修复前只导存档（读档照旧提示记录不可用）
 	var profiles: Dictionary = l.profiles
 	if not crown.is_empty():
 		var pid := str(crown.get("profileId", ""))
-		var incoming: Dictionary = (crown.get("profile", {}) as Dictionary).duplicate(true)
 		if pid == "":
-			return data
-		var should_write := not profiles.has(pid)
-		if not should_write:
-			var cur_rev := int((profiles[pid] as Dictionary).get("revision", 0))
-			var inc_rev := int(incoming.get("revision", 0))
-			should_write = inc_rev > cur_rev
-		if should_write:
+			return {"data": data, "ledger": null}
+		var incoming: Dictionary = (crown.get("profile", {}) as Dictionary).duplicate(true)
+		var ledger = null
+		if not profiles.has(pid) or descends_from(incoming, profiles[pid]):
 			var n: Dictionary = l.duplicate(true)
 			n.profiles[pid] = incoming
-			save_ledger(n)
+			ledger = n
+		else:
+			print("\"头顶\"成长记录：导入的记录与本机分叉（本机导出后又有变化），保留本机记录，只导入存档")
 		var flags = data.get("flags", {})
 		var save_pid := str(flags.get(PROFILE_FLAG, "")) if flags is Dictionary else ""
 		if save_pid == "":
@@ -1000,22 +1106,34 @@ static func prepare_import(data: Dictionary, crown: Dictionary) -> Dictionary:
 			var nf: Dictionary = (flags as Dictionary).duplicate(false) if flags is Dictionary else {}
 			nf[PROFILE_FLAG] = pid
 			out["flags"] = nf
-			return out
-		return data
+			return {"data": out, "ledger": ledger}
+		return {"data": data, "ledger": ledger}
 	var flags = data.get("flags", {})
 	if not flags is Dictionary:
-		return data
+		return {"data": data, "ledger": null}
 	var pid := str(flags.get(PROFILE_FLAG, ""))
 	if pid == "" or profiles.has(pid):
-		return data
+		return {"data": data, "ledger": null}
 	var n: Dictionary = l.duplicate(true)
 	n.profiles[pid] = {"revision": 0, "items": {}, "battles": {}, "worldDeaths": {}}
-	if not save_ledger(n):
-		return data
 	var out := data.duplicate(false)
 	var nf: Dictionary = (flags as Dictionary).duplicate(false)
 	nf.erase(SEQ_FLAG)
 	nf.erase(WORLD_FLAG)
 	nf.erase(KNOWN_FLAG)
 	out["flags"] = nf
-	return out
+	return {"data": out, "ledger": n}
+
+
+## 导入写账本前记下原样（文件在不在、原来那份），存档写失败时 restore_ledger 退回
+static func ledger_undo_point() -> Dictionary:
+	var l = load_ledger()
+	return {"exists": FileAccess.file_exists(path()), "ledger": (l as Dictionary).duplicate(true) if l is Dictionary else null}
+
+
+static func restore_ledger(undo: Dictionary) -> bool:
+	if bool(undo.get("exists", false)) and undo.get("ledger") is Dictionary:
+		return save_ledger(undo.ledger)
+	forget_ledger()
+	var p := path()
+	return not FileAccess.file_exists(p) or DirAccess.remove_absolute(p) == OK

@@ -11,6 +11,8 @@ extends Node
 ##    两件头顶下一场立刻恢复涨层与 Map162 掉落／33 场保底；死亡减半、卖出移除、战斗中强退未结算行的防 SL 照旧；天启篇不介入。
 ## 5. 天启篇隔离：天启档导出不附带头顶账本、星级仓库存取不归零、seq 不自动对齐。
 ## 6. 回退开关：XDemonCrown.CROSS_SAVE_FIX = false、XDemonCrown.SEQ_CATCHUP = false 各自完整退回修复前行为。
+## 7. 【cc·T745 R1】小o 核查返修：P1-1 跨档取出未存档／存档失败读档不复制；P1-2 同档分叉包不覆盖本机（正向同步照常）；
+##    P1-3 旧档原文身份认本档、账本读不了先不让取；P2-1 取消取出放回原件；P2-2 导入双文件一笔写；P2-3 明文旧档往返；P3-1 关开关／天启档留来源标记。
 
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
 var results: Array = []
@@ -351,10 +353,12 @@ func _test_save_transfer() -> void:
 		and absf(XDemonCrown.bonus(XDemonCrown.gear(XState.current.actor(1))) - bA_dead) < 0.01,
 		[XDemonCrown.bonus(XDemonCrown.gear(XState.current.actor(1))), bA_dead])
 
-	# 设备 B 更高 revision（多打 2 场）导回设备 A：合法正向同步
+	# 设备 B 更高 revision（多打 2 场）导回设备 A：A 导出后又死过＝分叉（R1 P1-2，小o 核查指出原期望正是这个漏洞），
+	# 保留 A 本机账本，层数是 A 的减半值、不是 B 的未减半值；正向同步（A 导出后没动过）见 _test_r1_fork
 	var parsedB_newer := XSaveTransfer.parse_import(str(expB_newer.text))
-	_check("xfer.A_sync_newer_rev", XSaveTransfer.import_to(5, parsedB_newer.data, parsedB_newer.crown) == ""
-		and XSave.load_slot(5) and absf(XDemonCrown.bonus(XDemonCrown.gear(XState.current.actor(1))) - bB2) < 0.01)
+	_check("xfer.A_fork_keeps_local", XSaveTransfer.import_to(5, parsedB_newer.data, parsedB_newer.crown) == ""
+		and XSave.load_slot(5) and absf(XDemonCrown.bonus(XDemonCrown.gear(XState.current.actor(1))) - bA_dead) < 0.01,
+		[XDemonCrown.bonus(XDemonCrown.gear(XState.current.actor(1))), bA_dead, bB2])
 
 	# 旧格式导出包（去掉 crownSealed，模拟 T745 前的旧导出包）
 	var leg_wrap: Dictionary = JSON.parse_string(str(expA.text))
@@ -601,6 +605,319 @@ func _test_seq_catchup_c1() -> void:
 	_check("c1.tq_no_catchup", XSave.load_slot(1) and int(XState.current.flags.get(XDemonCrown.SEQ_FLAG, 0)) == 0)
 
 
+# ==== R1 返修（小o 核查 T745_核查报告 P1×3、P2×3、P3×1）====
+
+func _wh_crowns() -> Array:
+	return XStarWarehouse.gear().filter(XDemonCrown.is_gear)
+
+
+func _crown_ready_a(sub: String, wins := 5) -> Dictionary:
+	_use_dir(sub)
+	var sA := _make_xiyou()
+	var cA := _grant_crown(sA)
+	_equip(sA, sA.actor(1), cA)
+	_win(sA, wins)
+	var out := {"s": sA, "c": cA, "b": XDemonCrown.bonus(cA), "uid": str(cA.get(XDemonCrown.UID, "")), "prof": str(sA.flags.get(XDemonCrown.PROFILE_FLAG, ""))}
+	_equip(sA, sA.actor(1), null)
+	return out
+
+
+## P1-1：跨档取出后穿着打赢、不存档读回旧档——只留仓库原件，不多出新 UID 副本；存档失败后读档同样；正常存档后只留目标档新签件
+func _test_r1_star_commit() -> void:
+	XSaveSeal.ENABLED = true
+	XDemonCrown.CROSS_SAVE_FIX = true
+	var a := _crown_ready_a("r1_commit")
+	_check("r1.commit.dep_A", XStarWarehouse.deposit_gear(a.s, a.c) == "" and XSave.save(1))
+	var sB := _make_xiyou()
+	var own := _grant_crown(sB)
+	var own_uid := str(own.get(XDemonCrown.UID, ""))
+	_check("r1.commit.saveB", XSave.save(2))
+	# 未存档：取出 → 穿上 → 打赢（开战时已收编进 B 账本）→ 直接读回 B
+	_check("r1.commit.wd1", XStarWarehouse.withdraw_gear(sB, _wh_crowns()[0]))
+	var got: Dictionary = sB.gear.filter(func(e): return XDemonCrown.is_gear(e) and not is_same(e, own)).back()
+	_check("r1.commit.star_in_marked", got.has(XDemonCrown.STAR_IN_KEY) and str(got.get(XDemonCrown.UID, "")) == "")
+	_equip(sB, sB.actor(1), got)
+	_win(sB, 1)
+	var new_uid := str(XDemonCrown.gear(sB.actor(1)).get(XDemonCrown.UID, ""))
+	var rowB = XDemonCrown.record(sB).items.get(new_uid)
+	_check("r1.commit.adopted_star_row", new_uid != "" and rowB is Dictionary and bool(rowB.get(XDemonCrown.STAR_ROW, false))
+		and not XDemonCrown.gear(sB.actor(1)).has(XDemonCrown.STAR_IN_KEY), rowB)
+	_check("r1.commit.reload_unsaved", XSave.load_slot(2))
+	var sB2 := XState.current
+	_check("r1.commit.unsaved_no_copy", XDemonCrown.owned(sB2).size() == 1 and str(XDemonCrown.owned(sB2)[0].get(XDemonCrown.UID, "")) == own_uid,
+		XDemonCrown.owned(sB2).map(func(e): return e.get(XDemonCrown.UID)))
+	_check("r1.commit.unsaved_original_back", _wh_crowns().size() == 1 and str(_wh_crowns()[0].get(XDemonCrown.UID, "")) == a.uid
+		and absf(XDemonCrown.bonus(_wh_crowns()[0]) - float(a.b)) < 1e-4, _wh_crowns().size())
+	# 存档失败：取出 → 打赢 → 存档写不进去（格子被目录占住）→ 读回 B，同样只留仓库原件
+	_check("r1.commit.wd2", XStarWarehouse.withdraw_gear(sB2, _wh_crowns()[0]))
+	var got2: Dictionary = sB2.gear.filter(func(e): return XDemonCrown.is_gear(e) and str(e.get(XDemonCrown.UID, "")) != own_uid).back()
+	_equip(sB2, sB2.actor(1), got2)
+	_win(sB2, 1)
+	DirAccess.make_dir_recursive_absolute(XSave.path(3))
+	_check("r1.commit.save_fails", not XSave.save(3))
+	DirAccess.remove_absolute(XSave.path(3))
+	_check("r1.commit.reload_after_fail", XSave.load_slot(2))
+	var sB3 := XState.current
+	_check("r1.commit.fail_no_copy", XDemonCrown.owned(sB3).size() == 1 and _wh_crowns().size() == 1
+		and str(_wh_crowns()[0].get(XDemonCrown.UID, "")) == a.uid, [XDemonCrown.owned(sB3).size(), _wh_crowns().size()])
+	# 正常存档：取出 → 打赢 → 存档 → 读回，只留目标档新签件，仓库原件取走
+	_check("r1.commit.wd3", XStarWarehouse.withdraw_gear(sB3, _wh_crowns()[0]))
+	var got3: Dictionary = sB3.gear.filter(func(e): return XDemonCrown.is_gear(e) and str(e.get(XDemonCrown.UID, "")) != own_uid).back()
+	_equip(sB3, sB3.actor(1), got3)
+	_win(sB3, 1)
+	var uid3 := str(XDemonCrown.gear(sB3.actor(1)).get(XDemonCrown.UID, ""))
+	_check("r1.commit.save_ok", XSave.save(2) and XSave.load_slot(2))
+	var sB4 := XState.current
+	_check("r1.commit.saved_only_new", XDemonCrown.owned(sB4).size() == 2 and _wh_crowns().is_empty()
+		and str(XDemonCrown.gear(sB4.actor(1)).get(XDemonCrown.UID, "")) == uid3 and uid3 != a.uid
+		and absf(XDemonCrown.bonus(XDemonCrown.gear(sB4.actor(1))) - 1.0) < 1e-4,
+		[XDemonCrown.owned(sB4).size(), _wh_crowns().size(), uid3])
+	# A 读回自己的档：原件已被 B 取走，A 档里也不会凭账本补出来
+	_check("r1.commit.A_reload", XSave.load_slot(1) and XDemonCrown.owned(XState.current).is_empty())
+
+
+## P1-2：同档分叉包导入不覆盖本机；本机导出后没动过时正向同步照常
+func _test_r1_fork() -> void:
+	XSaveSeal.ENABLED = true
+	XDemonCrown.CROSS_SAVE_FIX = true
+	var dirA := _use_dir("r1_fork_A")
+	var sA := _make_xiyou()
+	var c1 := _grant_crown(sA)
+	var c2 := _grant_crown(sA)
+	_equip(sA, sA.actor(1), c1)
+	_win(sA, 3)
+	var u1 := str(c1.get(XDemonCrown.UID, ""))
+	var u2 := str(c2.get(XDemonCrown.UID, ""))
+	_check("r1.fork.A_save", XSave.save(1))
+	var e1 := XSaveTransfer.export_text(1)
+	var p1 := XSaveTransfer.parse_import(str(e1.text))
+	# 设备 B 导入 → 再赢 2 场 → 导出 E2
+	var dirB := _use_dir("r1_fork_B")
+	_check("r1.fork.B_import", XSaveTransfer.import_to(1, p1.data, p1.crown) == "" and XSave.load_slot(1))
+	_win(XState.current, 2)
+	var bB := XDemonCrown.bonus(XDemonCrown.gear(XState.current.actor(1)))
+	_check("r1.fork.B_save", XSave.save(1))
+	var p2 := XSaveTransfer.parse_import(str(XSaveTransfer.export_text(1).text))
+	# 回 A（导出后没动过）：E2 是从 A 这份接着打的 → 整份同步，A 的各格都是 B 的层数
+	XSave.dir_override = dirA
+	XDemonCrown.forget_ledger()
+	_check("r1.fork.A_accepts_descendant", XSaveTransfer.import_to(2, p2.data, p2.crown) == "" and XSave.load_slot(1)
+		and absf(XDemonCrown.bonus(XDemonCrown.gear(XState.current.actor(1))) - bB) < 1e-4,
+		[XDemonCrown.bonus(XDemonCrown.gear(XState.current.actor(1))), bB])
+	# B 继续打 4 场再导出 E3（revision 比 A 高）；A 这边同时穿戴者死亡、卖掉第二件
+	XSave.dir_override = dirB
+	XDemonCrown.forget_ledger()
+	_check("r1.fork.B_reload", XSave.load_slot(1))
+	_win(XState.current, 4)
+	var bB3 := XDemonCrown.bonus(XDemonCrown.gear(XState.current.actor(1)))
+	_check("r1.fork.B_save3", XSave.save(1))
+	var p3 := XSaveTransfer.parse_import(str(XSaveTransfer.export_text(1).text))
+	XSave.dir_override = dirA
+	XDemonCrown.forget_ledger()
+	_check("r1.fork.A_reload", XSave.load_slot(1))
+	var sA2 := XState.current
+	sA2.actor(1).add_state(1)
+	var bA_dead := XDemonCrown.bonus(XDemonCrown.gear(sA2.actor(1)))
+	var bag2: Dictionary = sA2.gear.filter(func(e): return str(e.get(XDemonCrown.UID, "")) == u2).back()
+	_check("r1.fork.A_sell", sA2.lose_gear(bag2, true))
+	var pityA := XDemonCrown.pity_of(sA2)
+	var revA := int(XDemonCrown.record(sA2).revision)
+	_check("r1.fork.incoming_rev_higher", int(p3.crown.profile.revision) > revA, [int(p3.crown.profile.revision), revA])
+	_check("r1.fork.A_import_fork", XSaveTransfer.import_to(3, p3.data, p3.crown) == "" and XSave.load_slot(3))
+	var sA3 := XState.current
+	_check("r1.fork.keeps_death_half", absf(XDemonCrown.bonus(XDemonCrown.gear(sA3.actor(1))) - bA_dead) < 1e-4 and bA_dead < bB3 * 0.6,
+		[XDemonCrown.bonus(XDemonCrown.gear(sA3.actor(1))), bA_dead, bB3])
+	_check("r1.fork.keeps_sold", not XDemonCrown.owned(sA3).any(func(e): return str(e.get(XDemonCrown.UID, "")) == u2)
+		and bool(XDemonCrown.record(sA3).items[u2].removed) and XDemonCrown.pity_of(sA3) == pityA)
+	_check("r1.fork.other_slots_too", XSave.load_slot(1)
+		and absf(XDemonCrown.bonus(XDemonCrown.gear(XState.current.actor(1))) - bA_dead) < 1e-4
+		and str(XDemonCrown.gear(XState.current.actor(1)).get(XDemonCrown.UID, "")) == u1)
+	# 旧包（E1）再导一次也一样不洗
+	_check("r1.fork.old_reimport", XSaveTransfer.import_to(4, p1.data, p1.crown) == "" and XSave.load_slot(4)
+		and absf(XDemonCrown.bonus(XDemonCrown.gear(XState.current.actor(1))) - bA_dead) < 1e-4)
+
+
+## P1-3：没档案编号的旧档（只靠旧档原文身份对上账本）从仓库取回自己的旧件，保留 UID 与层数；账本读不了时先不让取
+func _test_r1_legacy_identity() -> void:
+	XSaveSeal.ENABLED = true
+	_use_dir("r1_legacy")
+	XDemonCrown.CROSS_SAVE_FIX = false  # 模拟修复前存进仓库的无来源旧件
+	_make_xiyou()
+	_check("r1.legacy.save_plain", XSave.save(1) and XSave.load_slot(1))
+	var s := XState.current
+	var c := _grant_crown(s)
+	_equip(s, s.actor(1), c)
+	_win(s, 2)
+	var uid := str(c.get(XDemonCrown.UID, ""))
+	var b := XDemonCrown.bonus(c)
+	_equip(s, s.actor(1), null)
+	_check("r1.legacy.dep_old", XStarWarehouse.deposit_gear(s, c) == "" and not _wh_crowns()[0].has(XDemonCrown.STAR_SRC_KEY) and b > 1.9)
+	var disk = XSave._parse(str(XSave.read_file(XSave.path(1)).text))
+	_check("r1.legacy.disk_has_no_profile", not (disk.flags as Dictionary).has(XDemonCrown.PROFILE_FLAG))
+	XDemonCrown.CROSS_SAVE_FIX = true
+	_check("r1.legacy.reload", XSave.load_slot(1))
+	s = XState.current
+	# 账本读不了：先不让取，原件留在仓库
+	var lp := XDemonCrown.path()
+	var keep := FileAccess.get_file_as_bytes(lp)
+	var f := FileAccess.open(lp, FileAccess.WRITE)
+	f.store_string("broken")
+	f.close()
+	XDemonCrown.forget_ledger()
+	_check("r1.legacy.blocked_when_unreadable", not XStarWarehouse.withdraw_gear(s, _wh_crowns()[0])
+		and XStarWarehouse.last_error == XDemonCrown.STAR_BLOCK_TEXT and _wh_crowns().size() == 1
+		and str(_wh_crowns()[0].get(XDemonCrown.UID, "")) == uid)
+	f = FileAccess.open(lp, FileAccess.WRITE)
+	f.store_buffer(keep)
+	f.close()
+	XDemonCrown.forget_ledger()
+	_check("r1.legacy.withdraw", XStarWarehouse.withdraw_gear(s, _wh_crowns()[0]))
+	var back: Dictionary = s.gear.filter(XDemonCrown.is_gear).back()
+	_check("r1.legacy.keeps_uid_bonus", str(back.get(XDemonCrown.UID, "")) == uid and absf(XDemonCrown.bonus(back) - b) < 1e-4
+		and not back.has(XDemonCrown.STAR_IN_KEY) and str(s.flags.get(XDemonCrown.PROFILE_FLAG, "")) != "",
+		[back.get(XDemonCrown.UID), XDemonCrown.bonus(back), b])
+	_equip(s, s.actor(1), back)
+	_win(s, 1)
+	_check("r1.legacy.grows", XDemonCrown.bonus(XDemonCrown.gear(s.actor(1))) > b + 0.9)
+
+
+## P2-1：跨档取出后没存档又存回仓库，原件的来源、UID、层数原样放回；写盘失败时 B 手上那件和取出事务都退回
+func _test_r1_cancel_withdraw() -> void:
+	XSaveSeal.ENABLED = true
+	XDemonCrown.CROSS_SAVE_FIX = true
+	var a := _crown_ready_a("r1_cancel", 3)
+	_check("r1.cancel.dep_A", XStarWarehouse.deposit_gear(a.s, a.c) == "" and XSave.save(1))
+	var sB := _make_xiyou()
+	_check("r1.cancel.wd", XStarWarehouse.withdraw_gear(sB, _wh_crowns()[0]))
+	var got: Dictionary = sB.gear.filter(XDemonCrown.is_gear).back()
+	_check("r1.cancel.redep", XStarWarehouse.deposit_gear(sB, got) == "")
+	var w: Dictionary = _wh_crowns()[0]
+	_check("r1.cancel.restored", str(w.get(XDemonCrown.UID, "")) == a.uid and absf(XDemonCrown.bonus(w) - float(a.b)) < 1e-4
+		and str(w.get(XDemonCrown.STAR_SRC_KEY, "")) == a.prof and not w.has(XDemonCrown.STAR_IN_KEY)
+		and absf(_crown_trait(w) - (1.0 + float(a.b) / 100.0)) < 1e-4, w.get(XDemonCrown.UID))
+	# 中途穿着打赢过（已收编成 B 的新 UID）再存回：照样放回 A 的原件
+	_check("r1.cancel.wd2", XStarWarehouse.withdraw_gear(sB, _wh_crowns()[0]))
+	var got2: Dictionary = sB.gear.filter(XDemonCrown.is_gear).back()
+	_equip(sB, sB.actor(1), got2)
+	_win(sB, 1)
+	_equip(sB, sB.actor(1), null)
+	_check("r1.cancel.redep2", XStarWarehouse.deposit_gear(sB, got2) == "")
+	w = _wh_crowns()[0]
+	_check("r1.cancel.restored_after_battle", str(w.get(XDemonCrown.UID, "")) == a.uid and absf(XDemonCrown.bonus(w) - float(a.b)) < 1e-4
+		and str(w.get(XDemonCrown.STAR_SRC_KEY, "")) == a.prof)
+	# 存回写盘失败：B 手上那件维持跨档取出后的样子，取出事务也还在
+	_check("r1.cancel.wd3", XStarWarehouse.withdraw_gear(sB, _wh_crowns()[0]))
+	var got3: Dictionary = sB.gear.filter(XDemonCrown.is_gear).back()
+	var token := str(got3.get("whToken", ""))
+	XStarWarehouse.seal_failed = true
+	_check("r1.cancel.redep_fail", XStarWarehouse.deposit_gear(sB, got3) != "")
+	XStarWarehouse.seal_failed = false
+	_check("r1.cancel.fail_rolled_back", str(got3.get(XDemonCrown.UID, "")) == "" and XDemonCrown.bonus(got3) == 0.0
+		and got3.has(XDemonCrown.STAR_IN_KEY) and not got3.has(XDemonCrown.STAR_SRC_KEY) and str(got3.get("whToken", "")) == token
+		and token != "" and XStarWarehouse._pending.any(func(e): return str(e.token) == token)
+		and absf(_crown_trait(got3) - 1.0) < 1e-6, got3.keys())
+	_check("r1.cancel.redep_retry", XStarWarehouse.deposit_gear(sB, got3) == "" and str(_wh_crowns()[0].get(XDemonCrown.UID, "")) == a.uid)
+	# A 从原档取回：本档、原 UID、原层数
+	_check("r1.cancel.A_reload", XSave.load_slot(1) and XStarWarehouse.withdraw_gear(XState.current, _wh_crowns()[0]))
+	var backA: Dictionary = XState.current.gear.filter(XDemonCrown.is_gear).back()
+	_check("r1.cancel.A_keeps", str(backA.get(XDemonCrown.UID, "")) == a.uid and absf(XDemonCrown.bonus(backA) - float(a.b)) < 1e-4)
+
+
+## P2-2：导入的存档与账本一边写不进去就整体不导入、原状态不变，可以重试
+func _test_r1_import_txn() -> void:
+	XSaveSeal.ENABLED = true
+	XDemonCrown.CROSS_SAVE_FIX = true
+	var a := _crown_ready_a("r1_txn_src", 3)
+	_equip(a.s, a.s.actor(1), a.c)
+	_check("r1.txn.src_save", XSave.save(1))
+	var parsed := XSaveTransfer.parse_import(str(XSaveTransfer.export_text(1).text))
+	_check("r1.txn.parsed", parsed.has("crown"))
+	# 账本路径被占住：导入失败、存档格不写
+	_use_dir("r1_txn_ledger")
+	var lp := XDemonCrown.path()
+	DirAccess.make_dir_recursive_absolute(lp)
+	var err1 := XSaveTransfer.import_to(1, parsed.data, parsed.crown)
+	_check("r1.txn.ledger_fail_reports", err1 != "" and not FileAccess.file_exists(XSave.path(1)), err1)
+	DirAccess.remove_absolute(lp)
+	XDemonCrown.forget_ledger()
+	_check("r1.txn.ledger_retry", XSaveTransfer.import_to(1, parsed.data, parsed.crown) == "" and XSave.load_slot(1)
+		and XDemonCrown.storage_error == "" and absf(XDemonCrown.bonus(XDemonCrown.gear(XState.current.actor(1))) - float(a.b)) < 1e-4)
+	# 存档路径被占住：导入失败，账本退回原样（本来没有＝删掉；本来有＝原来那份）
+	_use_dir("r1_txn_save")
+	DirAccess.make_dir_recursive_absolute(XSave.path(1))
+	var err2 := XSaveTransfer.import_to(1, parsed.data, parsed.crown)
+	XDemonCrown.forget_ledger()
+	_check("r1.txn.save_fail_no_ledger", err2 != "" and not FileAccess.file_exists(XDemonCrown.path()), err2)
+	var sO := _make_xiyou()
+	_grant_crown(sO)
+	var other_pid := str(sO.flags.get(XDemonCrown.PROFILE_FLAG, ""))
+	XDemonCrown.forget_ledger()
+	var before_ledger: Dictionary = XDemonCrown.load_ledger().duplicate(true)
+	var err3 := XSaveTransfer.import_to(1, parsed.data, parsed.crown)
+	XDemonCrown.forget_ledger()
+	var after_ledger = XDemonCrown.load_ledger()
+	_check("r1.txn.save_fail_restores", err3 != "" and after_ledger is Dictionary
+		and JSON.stringify(after_ledger) == JSON.stringify(before_ledger)
+		and (after_ledger.profiles as Dictionary).has(other_pid) and not (after_ledger.profiles as Dictionary).has(str(parsed.crown.profileId)), err3)
+	DirAccess.remove_absolute(XSave.path(1))
+	_check("r1.txn.save_retry", XSaveTransfer.import_to(1, parsed.data, parsed.crown) == "" and XSave.load_slot(1)
+		and absf(XDemonCrown.bonus(XDemonCrown.gear(XState.current.actor(1))) - float(a.b)) < 1e-4)
+
+
+## P2-3：封存关着时，只靠旧档原文身份绑定的档导出明文包，同一进程能导回来
+func _test_r1_plain_identity() -> void:
+	XSaveSeal.ENABLED = false
+	XDemonCrown.CROSS_SAVE_FIX = true
+	_use_dir("r1_plain")
+	_make_xiyou()
+	_check("r1.plain.save_noid", XSave.save(1) and XSave.load_slot(1))
+	var s := XState.current
+	var c := _grant_crown(s)
+	_equip(s, s.actor(1), c)
+	_win(s, 2)
+	var b := XDemonCrown.bonus(c)
+	var pid := str(s.flags.get(XDemonCrown.PROFILE_FLAG, ""))
+	var disk = XSave._parse(str(XSave.read_file(XSave.path(1)).text))
+	_check("r1.plain.bound_by_identity", pid != "" and not (disk.flags as Dictionary).has(XDemonCrown.PROFILE_FLAG))
+	var ex := XSaveTransfer.export_text(1)
+	_check("r1.plain.export_has_crown", not ex.has("error") and str(ex.text).contains("\"crown\""))
+	var parsed := XSaveTransfer.parse_import(str(ex.text))
+	_check("r1.plain.reimport_parses", parsed.has("data") and parsed.has("crown") and not parsed.has("error"), parsed.get("error"))
+	_check("r1.plain.reimport_loads", XSaveTransfer.import_to(2, parsed.data, parsed.crown) == "" and XSave.load_slot(2)
+		and XDemonCrown.storage_error == "" and XDemonCrown.owned(XState.current).size() == 1
+		and absf(XDemonCrown.bonus(XDemonCrown.owned(XState.current)[0]) - b) < 1e-4
+		and str(XState.current.flags.get(XDemonCrown.PROFILE_FLAG, "")) == pid)
+	# 换到另一台设备（干净目录）也导得进
+	_use_dir("r1_plain_B")
+	var parsedB := XSaveTransfer.parse_import(str(ex.text))
+	_check("r1.plain.other_device", parsedB.has("crown") and XSaveTransfer.import_to(1, parsedB.data, parsedB.crown) == ""
+		and XSave.load_slot(1) and absf(XDemonCrown.bonus(XDemonCrown.owned(XState.current)[0]) - b) < 1e-4)
+	XSaveSeal.ENABLED = true
+
+
+## P3-1：回退开关关掉、天启档取出带来源标记的头顶：标记原样留着，UID 与层数不动
+func _test_r1_marker_guard() -> void:
+	XSaveSeal.ENABLED = true
+	XDemonCrown.CROSS_SAVE_FIX = true
+	var a := _crown_ready_a("r1_marker", 2)
+	_check("r1.marker.dep", XStarWarehouse.deposit_gear(a.s, a.c) == "" and str(_wh_crowns()[0].get(XDemonCrown.STAR_SRC_KEY, "")) == a.prof)
+	XDemonCrown.CROSS_SAVE_FIX = false
+	var sB := _make_xiyou()
+	_check("r1.marker.off_wd", XStarWarehouse.withdraw_gear(sB, _wh_crowns()[0]))
+	var got: Dictionary = sB.gear.filter(XDemonCrown.is_gear).back()
+	_check("r1.marker.off_keeps_src", str(got.get(XDemonCrown.STAR_SRC_KEY, "")) == a.prof and str(got.get(XDemonCrown.UID, "")) == a.uid
+		and absf(XDemonCrown.bonus(got) - float(a.b)) < 1e-4)
+	XDemonCrown.CROSS_SAVE_FIX = true
+	var c2 := _grant_crown(a.s)
+	_check("r1.marker.dep2", XStarWarehouse.deposit_gear(a.s, c2) == "")
+	XTianqi.JOIN_GIFTS = false
+	var tq := Kit.new_game()
+	_check("r1.marker.tq_wd", XStarWarehouse.withdraw_gear(tq, _wh_crowns()[0]))
+	var got2: Dictionary = tq.gear.filter(XDemonCrown.is_gear).back()
+	_check("r1.marker.tq_keeps_src", str(got2.get(XDemonCrown.STAR_SRC_KEY, "")) == a.prof
+		and str(got2.get(XDemonCrown.UID, "")) == str(c2.get(XDemonCrown.UID, "")) and not got2.has(XDemonCrown.STAR_IN_KEY))
+
+
 func _run() -> void:
 	_root = OS.get_user_data_dir().path_join("test_t745_crown_%d" % OS.get_process_id())
 	_check("test_mode_off", not XTestMode.unlocked() and not XTestMode.enabled())
@@ -609,6 +926,14 @@ func _run() -> void:
 	_test_save_transfer()
 	_test_tianqi_and_rollback()
 	_test_seq_catchup_c1()
+	XDemonCrown.COMPACT = true
+	_test_r1_star_commit()
+	_test_r1_fork()
+	_test_r1_legacy_identity()
+	_test_r1_cancel_withdraw()
+	_test_r1_import_txn()
+	_test_r1_plain_identity()
+	_test_r1_marker_guard()
 	XDemonCrown.CROSS_SAVE_FIX = true
 	XDemonCrown.SEQ_CATCHUP = true
 	XDemonCrown.COMPACT = true

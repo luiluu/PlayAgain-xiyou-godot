@@ -1,7 +1,26 @@
 # 交付：luiluu/t745
 
-- 车道／工作者：T745 西游档「头顶」装备层数异常（小A，Neon＋high，P9）
+- 车道／工作者：T745 西游档「头顶」装备层数异常（小A，Neon＋high，P9）；R1 返修 cc（Opus＋high，小A 车道已满由 cc 接手）
 - 状态：可合并
+
+## R1 返修（小o 核查报告 `协作交接/核查报告/T745_核查报告.md`，P1×3、P2×3、P3×1 逐条闭环）
+
+依据仍是 D326；下列取舍都在 D326 范围内（防复制、防洗减半、跨设备导入），没有新的待拍板项。
+
+| 条 | 问题 | 改法 | 回归用例（`xiyou_t745_crown`） |
+| --- | --- | --- | --- |
+| P1-1 | 跨档取出后穿着打赢、不存档读档：B 多一件新 UID 头顶，同时原件退回仓库 | 跨档取出那件带 `_codexCrownStarIn`，收编时账本那条记 `star`；重放（`_grant`）遇到 `star` 条目而存档里没有那件就**不补发**——这种头顶只认存档里的实物，提交边界跟着存档走（没存档／存档失败＝O-222 退回原件，存档成功＝只留目标档新签件） | `r1.commit.*`：未存档读档、存档失败（格子被目录占住）后读档、正常存档后读档三条路径；A 读回自己档不凭账本补出 |
+| P1-2 | 同档在两台设备分叉后，revision 高的包整份覆盖本机，洗掉本机死亡减半、卖出、保底 | 不再比 revision。每次改本档账本换一个随机 `tip`；导出时把当前 `tip` 记进 `anc`（祖先表，留最近 64 个，同时写回本机账本）。本机已有同档时**只有来档 `anc` 里有本机当前 `tip`**（来档是从本机这份接着打的）才整份换；否则按分叉保留本机账本、只导存档，层数照本机账本，不高于本机已结算值 | `r1.fork.*`：本机导出后没动过→正向同步；本机死亡＋卖出后导入 revision 更高的分叉包→减半、卖出、保底都留着，其它格同样；旧包重导不洗。原 `xfer.A_sync_newer_rev` 正是分叉场景，期望改为保留本机（`xfer.A_fork_keeps_local`） |
+| P1-3 | 没档案编号的旧档（只靠旧档原文身份对账本）读回后，从仓库取回自己的无来源旧件被归 0 | 新增只读的 `_peek_profile_id`（显式编号→云裳别名→旧档原文身份，与 `profile()` 同序）；账本读不了或本档记录缺失时 `star_withdraw_blocked` 先不让取，原件留仓库，提示「"头顶"成长记录暂不可用，这件"头顶"先留在仓库里」 | `r1.legacy.*`：回退开关关着造旧件→打开读回→账本损坏时拒取且原件在仓库→恢复后取回保 UID 与层数、继续涨层 |
+| P2-1 | 跨档取出后没存档又存回，仓库里变成缺旧 UID 的零层件 | `before_star_deposit` 收到取消的那笔取出（O-222 `undo`），UID 与快照不同时按快照放回来源档、原 UID、层数（说明与八项特性一起刷新）；写盘失败按 `rollback_star_deposit` 整组退回（含特性、说明） | `r1.cancel.*`：直接存回、打赢收编后再存回、写盘失败回滚（手上那件、`whToken`、取出事务都还在）后重试，A 取回保层 |
+| P2-2 | 导入存档与账本单边成功 | `prepare_import` 改为只算不写的 `plan_import`；`import_to` 先写账本再写存档，账本写不进去不导入，存档写不进去用 `ledger_undo_point`／`restore_ledger` 把账本退回（原来没有就删掉）；带签名账本而本机账本读不了时直接不导入 | `r1.txn.*`：账本路径被占、存档路径被占（本机原无账本／原有别档账本）两向失败都回到原状，清掉占位后重试成功 |
+| P2-3 | 封存关着时，只靠原文身份绑定的档导出明文包，同进程导回被拒 | 明文导出时把档案编号写进导出那份存档的 flags（游戏下次存档本来也会写上），两端按编号对得上；封存导出照旧原文一字不差 | `r1.plain.*`：同进程往返、换设备导入 |
+| P3-1 | `after_star_withdraw` 在开关与档型判断前清来源标记 | 判断提前：开关关、天启档取出时什么都不动（来源标记留着） | `r1.marker.*`：开关关、天启档各取一次 |
+
+- 变异核对：上面七处改法逐一临时改回，对应用例都会变红（P1-1 3 条、P1-2 5 条、P1-3 2 条、P2-1 5 条、P2-2 2 条、P2-3 1 条＋后续崩、P3-1 2 条），改回后 183/183。
+- 动到的共用函数：`XDemonCrown.transaction`（西游档开关开时多写一个 `tip` 键，revision 照旧；`xiyou_demon_crown`／`_compact`／`_floor`／`xiyou_t622_pity` 全过）、`XDemonCrown._grant`（只多一个 `star` 条目判断，开关关照旧补发）、`XDemonCrown.before_star_deposit`（多一个可选参数 `undo`，唯一调用方 `XStarWarehouse.deposit_gear`）、`XStarWarehouse.withdraw_gear`（多一道 `star_withdraw_blocked`，非头顶、天启档、开关关恒放行）、`XSaveTransfer.import_to`／`export_text`（签名不变）。`prepare_import` 删除，全库无其它调用方（`git grep -n prepare_import` 为空）。
+- R1 验证（本机，`pgrep -x Godot` 每次 ≤2，临时 HOME、`--audio-driver Dummy`、测试模式关）：`xiyou_t745_crown` 183/183、`xiyou_demon_crown` 106/106、`xiyou_demon_crown_compact` 48/48、`xiyou_t622_pity` 192/192、`xiyou_star_warehouse` 99/99、`xiyou_save_transfer` 47/47、`xiyou_save_seal` 127/127、`xiyou_warehouse_crown` 153/153、`xiyou_demon_crown_floor` 116/116、`xiyou_platform` 162/162；`语法检查.py` 0 问题、`发行空壳.py check` 通过、`工具回归.py` 全过。
+- 玩家导出档复验（只读副本进临时 HOME，导出档是发行密钥封存的，探针按 `XSaveSeal.key_file_override` 原地读私密仓密钥、不复制；临时探针跑完即删，不提交；原件 sha256 前后一致）31/31：新设备导入两件保留 → 3 胜涨层 → 死亡减半 → 同机重导旧包不洗不复制；本机导出→别的设备多打 4 场→本机又死一次→导回本机按分叉保留本机层数；一件跨档存入新档取出、穿着打赢不存档读回只留仓库原件，原档取回保层；本机账本水位领先（`battlesDone=800`）读档对齐、3 胜恢复涨层。层数与 R0 报告一致（`5.2481/45.5491 → 8.2294/48.4096`，死亡 `→24.2048`）。
 
 ## 依据与口径
 
@@ -48,13 +67,13 @@
   - 新增两个仅作用于西游档（`not XTianqi.active(s)`）的可回退开关：`CROSS_SAVE_FIX`（D326 ①②）、`SEQ_CATCHUP`（D326 C1）。
   - 星级仓库挂钩 `before_star_deposit`／`rollback_star_deposit`／`after_star_withdraw`：存入记 `_codexCrownStarSrc`（写盘失败回滚）；本档取回（含修复前无来源旧件但 UID 在本档账本里）保留原 UID 与层数并按账本同步；跨档取出清旧 UID、层数归 0 并刷新特性与说明（不提前写目标档账本，避免未存档退出经 O-222 退回产生幽灵件），后续开战／存档由 `_adopt` 重签本档 UID。
   - `_adopt`／`_idle` 扩展（仅西游档）：收编背包、身上及方桌仓库里「无 UID 或 UID 不在本档账本 `items` 中」的孤儿头顶，保留实例当前层数，并在账本 `profiles[id].adopted[old_uid] = new_uid` 记映射，确保未存档反复读旧档幂等（不复制件、不洗死亡减半、卖出后重读照删）。
-  - 跨设备导出／导入辅助 `export_profile_bundle`／`validate_import_bundle`／`prepare_import`：只读打包本档 profile（折叠后导出）；严格校验结构、范围与 `profileId`/`legacyKey` 绑定关系（防篡改、防嫁接别档）；导入时本机无该 profile 则还原，本机已有该 profile 时仅严格更高 `revision` 才更新（防重导旧导出洗死亡减半）；旧导出包（无附带账本）导到缺该 profile 的设备时由导入入口建空 profile 并清写入副本 `seq/world/known`，交由读档 `_adopt` 收编恢复，而直接删本机账本文件仍触发 `storage_error`。
+  - 跨设备导出／导入辅助 `export_profile_bundle`／`validate_import_bundle`／`prepare_import`（R1 改为只算不写的 `plan_import`）：只读打包本档 profile（折叠后导出）；严格校验结构、范围与 `profileId`/`legacyKey` 绑定关系（防篡改、防嫁接别档）；导入时本机无该 profile 则还原，本机已有该 profile 时只在来档继承本机当前账本（R1：`tip`／`anc`）才整份更新、分叉保留本机；旧导出包（无附带账本）导到缺该 profile 的设备时由导入入口建空 profile 并清写入副本 `seq/world/known`，交由读档 `_adopt` 收编恢复，而直接删本机账本文件仍触发 `storage_error`。
   - 水位对齐 `_settled_watermark`／`_catchup_seq`（`after_load` 与 `begin` 调用，仅西游档）：若 `_codexCrownEncounterSeq` 落后于账本已结算最高水位且当前序号不是未结算残留行（`settled == false`），自动对齐到已结算水位。
 - `modes/xiyou/core/star_warehouse.gd`
   - `deposit_gear` 写盘前调用 `XDemonCrown.before_star_deposit`、写盘失败调用 `rollback_star_deposit`；`withdraw_gear` 取出重编号后调用 `XDemonCrown.after_star_withdraw`。
 - `modes/xiyou/core/save_transfer.gd`、`modes/xiyou/entry.gd`
   - 西游档 `export_text` 附带 `crownSealed`（封存模式，经 `XSaveSeal.seal` 签名加密）或 `crown`（明文模式）；天启档及无头顶记录的档不附加任何键。
-  - `parse_import` 解封并校验 `crownSealed`（封存开启时不信任明文 `crown`）；`import_to(slot, data, crown = {})` 在写盘前调用 `XDemonCrown.prepare_import`；`entry.gd` 标题导入入口把 `got.crown` 透传给 `import_to`。
+  - `parse_import` 解封并校验 `crownSealed`（封存开启时不信任明文 `crown`）；`import_to(slot, data, crown = {})` 在写盘前调用 `XDemonCrown.prepare_import`（R1：`plan_import`＋先账本后存档、失败退回账本）；`entry.gd` 标题导入入口把 `got.crown` 透传给 `import_to`。
 - 测试：新增专项 `tests/xiyou_t745_crown.gd`／`.tscn`（113 项，覆盖方案 B、孤儿迁移与未存档重读幂等、跨设备封存／明文／旧包导入、篡改与嫁接拦截、防洗死亡减半、方案 C1 备份覆盖与未结算强退行保护、天启篇隔离与两开关回退）；调整 `xiyou_demon_crown.gd`（原版参照）、`xiyou_demon_crown_compact.gd`（O-458 等价性）、`xiyou_t622_pity.gd`（C1 关／开双口径验证）显式设置 `SEQ_CATCHUP`。
 
 ## 动了的共用函数和开关
@@ -67,7 +86,7 @@
 | `XStarWarehouse.withdraw_gear` | 28 处（`git grep -nE '[^[:alnum:]_]withdraw_gear[[:space:]]*\(' -- '*.gd'`） | 仅对头顶触发来源判别（西游档本档保留、跨档归 0 清旧 UID；天启篇只清私有标记不动层数）；其余装备零改动。 |
 | `XSaveTransfer.export_text` | 25 处（`git grep -nE '[^[:alnum:]_]export_text[[:space:]]*\(' -- '*.gd'`） | 仅西游档且本档存在头顶账本时附带 `crownSealed`/`crown`；无头顶档及天启档包装字段完全不变（`xiyou_save_transfer` 47/47、`xiyou_save_seal` 127/127、`xiyou_platform` 162/162 通过）。 |
 | `XSaveTransfer.parse_import` | 29 处（`git grep -nE '[^[:alnum:]_]parse_import[[:space:]]*\(' -- '*.gd'`） | 无 `crownSealed`/`crown` 的旧包原样返回 `{"data": ...}`；含 `crownSealed` 时验签与绑定匹配后额外返回 `crown` 键，向后兼容所有既有调用方。 |
-| `XSaveTransfer.import_to` | 23 处（`git grep -nE '[^[:alnum:]_]import_to[[:space:]]*\(' -- '*.gd'`） | 新增默认参数 `crown: Dictionary = {}`，既有 2 参调用方全部兼容；仅西游档调用 `XDemonCrown.prepare_import`，无头顶档不新建账本文件。 |
+| `XSaveTransfer.import_to` | 23 处（`git grep -nE '[^[:alnum:]_]import_to[[:space:]]*\(' -- '*.gd'`） | 新增默认参数 `crown: Dictionary = {}`，既有 2 参调用方全部兼容；仅西游档调用 `XDemonCrown.plan_import`（R1），无头顶档不新建账本文件；存档写失败时账本退回原样。 |
 
 ## 优化登记草稿
 
@@ -88,14 +107,15 @@
 
 ## 变更记录草稿
 
-## 2026-12-08 【小A·T745·未经审查】西游档「头顶」跨档继承与不涨层修复（D326 方案 B＋跨设备账本导入导出＋方案 C1 水位对齐）（dev.待定）
+## 2026-12-08 【小A＋cc·T745·未经审查】西游档「头顶」跨档继承与不涨层修复（D326 方案 B＋跨设备账本导入导出＋方案 C1 水位对齐）（dev.待定）
 
 - D326（Kyo 12-08 事项 140），仅西游档，天启篇零改动：
   1. 星级仓库存取「头顶」（方案 B）：存入记来源档，本档取回保留原 UID 与层数，跨档（新档／别档）取出层数归 0 并清旧 UID（后续开战／存档重签本档 UID）；仓库已有无来源旧件按 UID 是否在本档账本判本档／跨档。
   2. 受影响老档外档 UID 孤儿头顶迁移：读档／开战／存档按实例当前层数收编进本档账本（不丢不白给），记 `adopted` 映射保证未存档反复重读不复制、不洗死亡减半。
-  3. 跨设备存档导出／导入：西游档导出附带本档签名头顶账本（`crownSealed`／`crown`），导入还原且同设备重导旧包不覆盖更高 `revision`（不洗死亡减半）；旧导出包导到缺账本设备按孤儿收编恢复，不报错卡死。
+  3. 跨设备存档导出／导入：西游档导出附带本档签名头顶账本（`crownSealed`／`crown`），导入还原；本机已有同档时只接受从本机当前账本接着打的包，重导旧包、别的设备分叉包都保留本机账本（不洗死亡减半、卖出、保底）；存档与账本一笔写、失败整体退回；旧导出包导到缺账本设备按孤儿收编恢复，不报错卡死。
   4. 备份覆盖主档／读旧备份档（方案 C1）：读档／开战若遭遇序号落后于账本已结算水位（且非战斗中未结算残留行），自动对齐到已结算水位，下一场真打赢立刻恢复涨层与 Map162 掉落／33 场保底，死亡减半与卖出移除防 SL 照旧。
-- 回退开关 `XDemonCrown.CROSS_SAVE_FIX`、`XDemonCrown.SEQ_CATCHUP`（O-待定）；专项 `xiyou_t745_crown`（113/113）及 9 项回归全过。
+- 回退开关 `XDemonCrown.CROSS_SAVE_FIX`、`XDemonCrown.SEQ_CATCHUP`（O-待定）；专项 `xiyou_t745_crown`（R1 后 183/183）及 9 项回归全过。
+- R1（cc，小o 核查 P1×3／P2×3／P3×1）：跨档取出的头顶只认存档里的实物（未存档或存档失败读档不再多出副本）；同档跨设备分叉包不覆盖本机账本；无编号旧档按原文身份认本档、账本读不了时仓库原件先不让取；取出后未存档又存回按快照放回原件；导入的存档与账本一笔写；明文导出旧档可导回；开关关与天启档不清来源标记。
 - 玩家可见：西游档「头顶」经星级仓库转到新档时层数会归零并正常重新叠层，本档存取不受影响；此前跨档、跨设备导入或备份档覆盖主档后卡住不涨层的「头顶」读档后保留已有层数并恢复正常成长，导出存档现在会一并带走本档「头顶」成长记录。
 
 ## 交接板
@@ -114,8 +134,11 @@
 
 ## 待交叉核查
 
-- 请小o（co）换家重点核查：`modes/xiyou/core/demon_crown.gd`、`modes/xiyou/core/star_warehouse.gd`、`modes/xiyou/core/save_transfer.gd`、`modes/xiyou/entry.gd`（跨档星级仓库 O-222 回滚边界、孤儿件 `adopted` 幂等防复制、导出导入防篡改／防嫁接／防洗死亡减半、C1 水位对齐对未结算强退行的保护、天启篇零侵入）。
+- R1 请小o 复核（cc 执行、Opus＋high）：逐条对照核查报告 P1-1～P3-1，重点 `XDemonCrown._grant` 的 `star` 不补发、`descends_from`／`export_profile_bundle` 的 `tip`／`anc`、`before_star_deposit` 的 `undo` 快照还原、`XSaveTransfer.import_to` 的先账本后存档与 `restore_ledger`。
+- R0 请小o（co）换家重点核查：`modes/xiyou/core/demon_crown.gd`、`modes/xiyou/core/star_warehouse.gd`、`modes/xiyou/core/save_transfer.gd`、`modes/xiyou/entry.gd`（跨档星级仓库 O-222 回滚边界、孤儿件 `adopted` 幂等防复制、导出导入防篡改／防嫁接／防洗死亡减半、C1 水位对齐对未结算强退行的保护、天启篇零侵入）。
 
 ## 本分支提交
 
 - 5b197e06a T745 西游档头顶跨档与不涨层修复（D326 方案 B＋跨设备账本导入导出＋方案 C1 水位对齐）；专项 xiyou_t745_crown 113/113
+- 1576659f6 T745 交付单（小A）
+- R1：cc「T745 R1 返修：小o 核查 P1×3／P2×3／P3×1 闭环」（代码、专项与本交付单同一提交）

@@ -139,7 +139,7 @@ static func deposit_gear(s: XState, rec: Dictionary) -> String:
 	XQilinxing.sync_gear_for_state(s, rec)  # 西游档 142 天海麒麟星（T702）：存入星级仓库前同步专武 73/74/75 与战甲 133/134/135/7989
 	XRimuru.sync_gear_for_state(s, rec)  # 西游档利姆露重做（T708）：存入星级仓库前同步 Weapon 93 / Armor 127（已纳入 pre_sync 失败回滚快照）
 	var jinran_wh := XTianqiJinran.before_star_deposit(s, rec, undo)  # 天启篇法宝浸染（T598／T640）：关开关存本档本命时签发一次性存仓凭条，取消未存档取出时从事务快照恢复原凭条（西游档／干净档空操作）
-	var crown_wh := XDemonCrown.before_star_deposit(s, rec)  # T745（D326 方案 B，仅西游档）：存入星级仓库前记来源档 profile
+	var crown_wh := XDemonCrown.before_star_deposit(s, rec, undo)  # T745（D326 方案 B，仅西游档）：存入星级仓库前记来源档 profile；取消未存档的跨档取出时按快照放回原 UID、层数与来源（R1 P2-1）
 	_gear.append(rec)
 	if not _changed():
 		_gear.pop_back()
@@ -164,6 +164,10 @@ static func withdraw_gear(s: XState, rec: Dictionary) -> bool:
 	ensure_loaded()
 	var i := _gear.find_custom(func(e): return is_same(e, rec))
 	if i < 0 or XAlienHide.blocks_gear(rec):
+		return false
+	var crown_block := XDemonCrown.star_withdraw_blocked(s, rec)  # T745 R1（P1-3）：头顶账本读不了时分不清本档跨档，原件先留在仓库
+	if crown_block != "":
+		last_error = crown_block
 		return false
 	var token := _begin_withdraw("gear", i, rec)
 	_gear.remove_at(i)
