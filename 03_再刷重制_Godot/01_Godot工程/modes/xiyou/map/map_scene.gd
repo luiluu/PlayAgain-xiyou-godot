@@ -464,6 +464,7 @@ func load_map(id: int, x: int, y: int, d: int) -> void:
 	var s := XState.current
 	# 离图或同图重定位：先撤演出（快照、镜头、特效、输入、本次音量写入），再丢挂起凭据
 	map_serial += 1
+	var s4_unlanded := _s4_transform_running or not _stage4_hold.is_empty()   # 演出或漫画凭据还挂着（热切前后都算，下面再看大厅落没落）
 	_cancel_stage4_transform()
 	_drop_stage4_hold()
 	_tianqi_draw_due = id == XTianqi.HALL_MAP  # 天启篇：每次到大厅查一次通关抽角色
@@ -479,6 +480,11 @@ func load_map(id: int, x: int, y: int, d: int) -> void:
 			if c != null and is_instance_valid(c):
 				chars.remove_child(c)
 				c.queue_free()
+		# T743 R1 P2-1：同图重定位不重建大厅。演出在热切前被撤（或漫画凭据挂着、演出还没开）时阶段号已是 4、大厅仍三阶，
+		# 旧解释器又按 map_serial 收掉、不会再调入口；而 _place_party 的自动放曲按阶段号放四阶曲。这里先把大厅瞬间落到四阶
+		# （同跳过终态、同换图回来与读档），画面、maxStage 与曲配套。热切后被撤的已是四阶，refresh 不会走到
+		if s4_unlanded and id == XLobbyCorruption.MAP_ID and is_instance_valid(lobby_fx) and not lobby_fx._s4_applied:
+			lobby_fx.refresh_stage4()
 		_place_party(x, y, d)
 		_show_current_map_name()
 		return
@@ -1794,7 +1800,8 @@ func _stage4_bgm_plan() -> Dictionary:
 	return plan
 
 
-## 热切后 0.8 秒把旧曲淡到静音：tween 照 XAudio 登记 fade_tween／fade_target，收尾 stop_fade 能撤（P3-12 另外显式复原音量）
+## 热切后 0.8 秒把旧曲淡到静音：tween 照 XAudio 登记 fade_tween／fade_target，收尾 stop_fade 能撤（P3-12 另外显式复原音量）。
+## 演出按真实秒走，淡出也按真实秒（R1 P3-1：随 time_scale 时 2 倍速约 1.2 秒就静音）
 func _stage4_fade_old_bgm() -> void:
 	if _s4_bgm_plan.is_empty() or not bool(_s4_bgm_plan.fade) or bool(_s4_bgm_plan.faded) or bgm == null or not bgm.is_inside_tree():
 		return
@@ -1804,12 +1811,14 @@ func _stage4_fade_old_bgm() -> void:
 	bgm.volume_db = target
 	var gain := db_to_linear(target)
 	var tween := bgm.create_tween()
+	tween.set_ignore_time_scale(true)
 	bgm.set_meta("fade_tween", tween)
 	bgm.set_meta("fade_target", target)
 	tween.tween_method(func(k: float): bgm.volume_db = linear_to_db(maxf((1.0 - k) * gain, 0.0001)), 0.0, 1.0, 0.8)
 
 
-## 只由 play_stage4_transform() 收尾（和路径④）调：有凭据按凭据交还，没有按像素路径的计划换曲；交还后清掉
+## 只由 play_stage4_transform() 收尾（和路径④）调：有凭据按凭据交还，没有按像素路径的计划换曲；交还后清掉。
+## 收尾的淡入按真实秒（R1 P3-1：演出按真实秒，末帧后 1.2 秒淡入不随变速齿轮缩短）
 func _release_stage4_hold() -> void:
 	if not _stage4_hold.is_empty():
 		var hold := _stage4_hold
@@ -1823,13 +1832,13 @@ func _release_stage4_hold() -> void:
 			var target := XLobbyCorruption.stage4_bgm_override(map_id, str(hold.prev_name))
 			var audio: Dictionary = _bgm_audio if _bgm_audio is Dictionary else {}
 			if target != str(hold.prev_name) and not XLobbyStage4Transform.TEST_FAIL_BGM_REPLACE and _replace_bgm(target, audio):
-				XAudio.fade_in(bgm, 1.2)
+				XAudio.fade_in(bgm, 1.2, true)
 			else:
 				bgm.volume_db = float(hold.volume_db)
 				bgm.stream_paused = false
 				if not bgm.playing and bgm.stream != null:
 					bgm.play(float(hold.bgm_pos))
-				XAudio.fade_in(bgm)
+				XAudio.fade_in(bgm, XAudio.REPLAY_FADE, true)
 		elif bool(hold.paused_by_hold):
 			bgm.stream_paused = false
 		if bool(hold.fx_paused) and not bool(hold.fx_resumed) and is_instance_valid(lobby_fx):
@@ -1841,16 +1850,18 @@ func _release_stage4_hold() -> void:
 	_s4_bgm_plan = {}
 	if int(plan.serial) != map_serial or bgm == null:
 		return
-	XAudio.stop_fade(bgm)
-	bgm.volume_db = float(plan.volume_db)
+	if bool(plan.faded):
+		# R1 P3-2：只有本次演出发起过淡出才收它、复原音量；没淡出（新曲读不到、庆典不换曲）时别人的淡入照走
+		XAudio.stop_fade(bgm)
+		bgm.volume_db = float(plan.volume_db)
 	var target := str(plan.target)
 	if target != _bgm_name:
 		var audio: Dictionary = _bgm_audio if _bgm_audio is Dictionary else {}
 		if not XLobbyStage4Transform.TEST_FAIL_BGM_REPLACE and _replace_bgm(target, audio):
-			XAudio.fade_in(bgm, 1.2)
+			XAudio.fade_in(bgm, 1.2, true)
 		elif bool(plan.faded):
 			bgm.volume_db = float(plan.volume_db)
-			XAudio.fade_in(bgm)
+			XAudio.fade_in(bgm, XAudio.REPLAY_FADE, true)
 
 
 ## 换图／场景释放时调：撤淡入淡出、复原本次写过的音量、清凭据；不续播旧流也不换曲，交给新地图自动放曲
@@ -1858,10 +1869,9 @@ func _drop_stage4_hold() -> void:
 	if not _s4_bgm_plan.is_empty():
 		var plan := _s4_bgm_plan
 		_s4_bgm_plan = {}
-		if bgm != null and int(plan.serial) <= map_serial:
-			XAudio.stop_fade(bgm)
-			if bool(plan.faded):
-				bgm.volume_db = float(plan.volume_db)
+		if bgm != null and int(plan.serial) <= map_serial and bool(plan.faded):
+			XAudio.stop_fade(bgm)   # R1 P3-2：同收尾，只撤本次发起的淡出
+			bgm.volume_db = float(plan.volume_db)
 	if _stage4_hold.is_empty():
 		return
 	var hold := _stage4_hold

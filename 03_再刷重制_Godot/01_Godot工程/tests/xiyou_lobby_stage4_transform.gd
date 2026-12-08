@@ -83,6 +83,7 @@ func _run() -> void:
 		await _test_simple()
 	if want("pixel_event"):
 		await _test_pixel_event()
+		await _test_pixel_event_same_map_cancel()
 	if want("held_after"):
 		await _test_pixel_held_after()
 	T.TEST_FAKE_SNAPSHOT = false
@@ -382,13 +383,34 @@ var natural_digest := []
 
 func _test_time_scale() -> void:
 	var map := await open_s3_lobby()
+	await frames(10)
+	var vol := map.bgm.volume_db
 	Engine.time_scale = 2.0
 	var done := start(map)
 	var node := node_of(map)
-	await wait_until(func(): return done[0], 4000)
+	# R1 P3-1：旧曲淡出按真实秒 0.8→1.6（线性增益，1.3 秒处约 −9.9 dB；随 time_scale 时 2 倍速 1.2 秒已静音）
+	var vol_mid := 0.0
+	var vol_late := 0.0
+	while not done[0]:
+		await get_tree().process_frame
+		if not is_instance_valid(node) or node.done:
+			continue
+		if node.t >= 1.3 and vol_mid == 0.0:
+			vol_mid = map.bgm.volume_db
+		if node.t >= 1.7 and vol_late == 0.0:
+			vol_late = map.bgm.volume_db
 	var elapsed := float(map.stage4_last_run.get("elapsed", -1.0))
+	# 末帧后 1.2 秒淡入也按真实秒：0.6 秒时约半程（低于目标 ≥3 dB），1.4 秒时到目标
+	var t0 := Time.get_ticks_msec()
+	await wait_until(func(): return Time.get_ticks_msec() - t0 >= 600, 4000)
+	var vol_in_half := map.bgm.volume_db
+	await wait_until(func(): return Time.get_ticks_msec() - t0 >= 1400, 4000)
+	var vol_in_end := map.bgm.volume_db
 	Engine.time_scale = 1.0
 	check("time_scale2.real_length_9s", absf(elapsed - 9.0) <= 0.1, elapsed)
+	check("time_scale2.old_fade_real_seconds", vol_mid > vol - 13.0 and vol_mid < vol - 7.0 and vol_late <= -60.0, [vol_mid, vol_late, vol])
+	check("time_scale2.end_fade_in_real_seconds", map._bgm_name != XLobbyCorruption.STAGE3_BGM_TRACK and vol_in_half < _fade_target(map) - 3.0
+		and absf(vol_in_end - _fade_target(map)) < 0.01, [vol_in_half, vol_in_end, _fade_target(map)])
 	await close(map)
 
 
@@ -614,8 +636,37 @@ func _test_bgm_matrix() -> void:
 	await _bgm_case("pixel_fest", false, true)
 	await _bgm_case("pixel_bad", false, false, true)
 	await _bgm_case("pixel_replace_fail", false, false, false, true)
+	await _bgm_keeps_foreign_fade("fest", true, false)
+	await _bgm_keeps_foreign_fade("bad", false, true)
+	await _bgm_keeps_foreign_fade("fest_same_map_cancel", true, false, true)
 	XFest.TODAY_OVERRIDE = "2026-12-20"
 	XFestLobby.reload_map()
+
+
+## R1 P3-2：像素路径没发起淡出（庆典不换曲／新曲读不到）时，开演前别人登记的淡入不被收尾或取消掐掉、音量不被直接写到目标
+func _bgm_keeps_foreign_fade(label: String, fest: bool, fail_preload: bool, cancel_same_map := false) -> void:
+	XFest.TODAY_OVERRIDE = "2026-11-20" if fest else "2026-12-20"
+	XFestLobby.reload_map()
+	var map := await open_s3_lobby()
+	await frames(10)
+	XAudio.fade_in(map.bgm, 30.0)
+	var foreign: Tween = map.bgm.get_meta("fade_tween")
+	T.TEST_FAIL_BGM_PRELOAD = fail_preload
+	var done := start(map)
+	var node := node_of(map)
+	if cancel_same_map:
+		await wait_until(func(): return node.t >= 0.25)
+		map.load_map(4, 14, 27, 2)
+	else:
+		await wait_until(func(): return node._snap_state != 0)
+		node.step(T.DURATION + 1.0)
+	await wait_until(func(): return done[0])
+	await frames(3)
+	var live = map.bgm.get_meta("fade_tween") if map.bgm.has_meta("fade_tween") else null
+	check("bgm.foreign_fade_kept_%s" % label, live == foreign and foreign.is_valid() and map.bgm.volume_db < _fade_target(map) - 1.0
+		and map._s4_bgm_plan.is_empty(), [live == foreign, foreign.is_valid(), map.bgm.volume_db, _fade_target(map)])
+	T.TEST_FAIL_BGM_PRELOAD = false
+	await close(map)
 
 
 # —— 连调两次、演出中途换图 ——
@@ -634,35 +685,86 @@ func _test_double_entry_and_map_change() -> void:
 	await frames(1)
 	check("double.after_applied_no_replay", again[0] and map._s4_transform == null and map.stage4_hold_releases == 1)
 	await close(map)
-	# 中途换图：凭据丢弃、旧流不续播、新地图曲照常；镜头与自走复原
-	for same_map in [false, true]:
-		map = await open_s3_lobby()
-		await frames(10)
-		map.begin_stage4_hold()
-		var old_stream := map.bgm.stream
-		done = start(map)
-		var node := node_of(map)
-		await wait_until(func(): return node.t >= 3.0)
-		if same_map:
-			map.load_map(4, 14, 27, 2)
-		else:
-			await map.load_map(132, 8, 12, 8)
-		await frames(3)
-		check("mapchange.%s_cancelled" % same_map, done[0] and bool(map.stage4_last_run.get("cancelled")) and not map.has_stage4_hold() and map.stage4_hold_releases == 0
-			and map.cine_offset == Vector2.ZERO and not map.cine_hold)
-		check("mapchange.%s_old_stream_not_resumed" % same_map, same_map or map.bgm.stream != old_stream or not map.bgm.playing
-			or map.bgm.get_playback_position() < 1.0, [map._bgm_name])
-		await close(map)
-	# 像素无凭据中途换图：本次淡出写过的音量复原
-	map = await open_s3_lobby()
-	await frames(10)
-	var vol := map.bgm.volume_db
-	done = start(map)
-	var px := node_of(map)
-	await wait_until(func(): return px.t >= 2.0)
+	# 中途换图／同图重定位：凭据丢弃、旧流不续播、新地图曲照常；镜头与自走复原。合成凭据与像素两路 × 热切前（0.25）后（3.0）各测一遍。
+	# R1 P2-1：同图不重建大厅，热切前被撤也要落到四阶，画面、maxStage 与四阶曲配套（不再用 same_map 放行曲目断言）
+	for hold in [true, false]:
+		for at in [0.25, 3.0]:
+			for same_map in [false, true]:
+				var tag := "%s_%s_%s" % ["hold" if hold else "pixel", at, "same" if same_map else "other"]
+				map = await open_s3_lobby()
+				await frames(10)
+				var vol := map.bgm.volume_db
+				if hold:
+					map.begin_stage4_hold()
+				var old_stream := map.bgm.stream
+				done = start(map)
+				var node := node_of(map)
+				await wait_until(func(): return node.t >= at)
+				var cut_before := not node.hot_cut_done
+				if same_map:
+					map.load_map(4, 14, 27, 2)
+				else:
+					await map.load_map(132, 8, 12, 8)
+				await frames(3)
+				check("mapchange.%s_cancelled" % tag, done[0] and bool(map.stage4_last_run.get("cancelled")) and not map.has_stage4_hold()
+					and map.stage4_hold_releases == 0 and map._s4_bgm_plan.is_empty() and map.cine_offset == Vector2.ZERO and not map.cine_hold
+					and cut_before == (at < T.HOT_CUT), [cut_before])
+				if same_map:
+					var fx := map.lobby_fx
+					var song := XLobbyCorruption.stage4_bgm_override(4, XLobbyCorruption.STAGE3_BGM_TRACK)
+					check("mapchange.%s_lobby_and_song_match" % tag, fx._s4_applied and int(XLobbyCorruption.record(XState.current).maxStage) == 4
+						and fx._s4_reveal == 1.0 and fx.stage4_layer("backdrop") != null and fx.stage4_layer("backdrop").visible
+						and fx.find_children("Stage4*Snapshot", "", true, false).is_empty() and song != XLobbyCorruption.STAGE3_BGM_TRACK
+						and map._bgm_name == song and map.bgm.stream != old_stream and map.bgm.playing and not map.bgm.stream_paused
+						and map.bgm.get_playback_position() < 1.0 and absf(_fade_target(map) - vol) < 0.01,
+						[fx._s4_applied, XLobbyCorruption.record(XState.current).maxStage, fx._s4_reveal, map._bgm_name, song, map.bgm.get_playback_position(), _fade_target(map), vol])
+				else:
+					check("mapchange.%s_old_stream_not_resumed" % tag, map.bgm.stream != old_stream or not map.bgm.playing
+						or map.bgm.get_playback_position() < 1.0, [map._bgm_name])
+				await close(map)
+
+
+## R1 P2-1：真事件（像素支）热切前同图重定位：旧解释器收掉（不往下跑 after）、凭据不续播，大厅立即落到四阶、放四阶曲。
+## 该页是自动执行、A 开关在页尾才写，旧解释器被收掉后这页会再跑一遍（换图后回厅同样如此）：重放走到 transformLobby 时大厅已是四阶，
+## 只交还（无）凭据、不再开演；after 旁白只出一次，A 开关写上，曲目始终是四阶曲
+func _test_pixel_event_same_map_cancel() -> void:
+	XRift.RIFT4_ANIM = false
+	var map := await open_s3_lobby(14, 29)
+	var fx := map.lobby_fx
+	var ev := fx._event_by_id(XRift.RIFT4)
+	XState.current.set_self_switch(4, XRift.RIFT4, "A", false)
+	XState.current.set_self_switch(4, XRift.RIFT4, "B", true)
+	map.refresh_events()
+	(XConfig._values.codexWhisperSeen as Array).erase("rift4")
+	XMessageBox.transcript.clear()
+	map.run_event(ev)
+	await wait_until(func(): return map._s4_transform != null)
+	var node := map._s4_transform
+	await wait_until(func(): return node.t >= 0.25)
+	var cut_before := not node.hot_cut_done
 	map.load_map(4, 14, 27, 2)
 	await frames(3)
-	check("mapchange.pixel_volume_restored", bool(map.stage4_last_run.get("cancelled")) and map._s4_bgm_plan.is_empty() and _fade_target(map) == vol, [map.bgm.volume_db, vol])
+	var song := XLobbyCorruption.stage4_bgm_override(4, XLobbyCorruption.STAGE3_BGM_TRACK)
+	var landed_now := fx._s4_applied and int(XLobbyCorruption.record(XState.current).maxStage) == 4 and map._bgm_name == song and map.bgm.playing \
+		and not map.has_stage4_hold() and map._s4_bgm_plan.is_empty() and bool(map.stage4_last_run.get("cancelled"))
+	var replay_show := [false]
+	var song_kept := [true]
+	var t0 := Time.get_ticks_msec()
+	await wait_until(func():
+		replay_show[0] = replay_show[0] or map._s4_transform != null
+		song_kept[0] = song_kept[0] and map._bgm_name == song
+		return XState.current.self_switch(4, XRift.RIFT4, "A") and not map.busy or Time.get_ticks_msec() - t0 > 90000, 100000)
+	var lines := XMessageBox.transcript.map(func(m): return str(m))
+	var count := func(key: String) -> int:
+		var probe := XRift.rift4_line(key).right(10)  # 文字记录里名牌已拆掉，取句尾
+		return lines.filter(func(l): return l.contains(probe)).size()
+	var after_n := lines.filter(func(l): return l.contains("新伙伴")).size()
+	check("pixel_event.same_map_before_cut_lands_now", cut_before and landed_now,
+		[cut_before, fx._s4_applied, map._bgm_name, song, map.bgm.playing, map.stage4_last_run])
+	check("pixel_event.same_map_old_interp_ends_replay_once", count.call("sense") == 2 and after_n == 1 and not replay_show[0] and song_kept[0]
+		and XState.current.self_switch(4, XRift.RIFT4, "A") and not map.busy and map.stage4_hold_releases == 0 and fx._s4_applied,
+		[count.call("sense"), after_n, replay_show[0], song_kept[0], map.busy, map.stage4_hold_releases])
+	XRift.RIFT4_ANIM = true
 	await close(map)
 
 
@@ -884,6 +986,11 @@ func _window_hot_cut_pixels() -> void:
 			node._front_snap.get_image().save_png(out_dir.path_join("t743_snap_front.png"))
 	check("window.hot_cut_continuity", diff[0] <= 0.02, diff)
 	print("[T743] hot_cut diff ratio=", diff[0], " max=", diff[1], " lifted=", node._lifted.size(), " mem_before=", mem_before, " mem_peak=", mem_peak, " snap_peak=", node.peak_texture_mem)
+	# R1 P3-3：全像素（不抽样、不设比例容差）。排除区写明：人物框、UI 框；灯光层本测关掉（STAGE4_LIGHT_FX=false），不另排除
+	var full := _image_diff_full(before, after, map)
+	print("[T743] hot_cut full-pixel compared=", full.compared, " excluded=", full.excluded, " differ=", full.differ, " over2=", full.over2,
+		" max=", full.max, " zones=", full.zones)
+	check("window.hot_cut_full_pixel", full.compared > 0 and full.differ == 0, full)
 	await wait_until(func(): return done[0])
 	await frames(10)
 	print("[T743] mem_after=", Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED))
@@ -998,6 +1105,71 @@ func _image_diff(a: Image, b: Image, map: XMapScene) -> Array:
 			if d > 24.0 / 255.0:
 				bad += 1
 	return [float(bad) / maxf(total, 1), worst]
+
+
+## 全像素比对（R1 P3-3）：逐个像素比 RGB，排除区只有两类并逐个列出——
+## 人物框：玩家、跟随者、可见未消除事件，脚底点往左右各 40px、往上 80px、往下 24px（行走图 48×48 及大号立绘头顶都包住）；
+## UI 框：各 CanvasLayer 下可见、不透明度 >0 且不是全屏的 Control 的屏幕矩形（HUD、成就／提示条等）。返回差异像素数、>2/255 的数、最大通道差
+func _image_diff_full(a: Image, b: Image, map: XMapScene) -> Dictionary:
+	var out := {"compared": 0, "excluded": 0, "differ": 0, "over2": 0, "max": -1, "zones": []}
+	if a == null or b == null or a.get_size() != b.get_size():
+		return out
+	a = a.duplicate() as Image
+	b = b.duplicate() as Image
+	a.convert(Image.FORMAT_RGBA8)
+	b.convert(Image.FORMAT_RGBA8)
+	var w := a.get_width()
+	var h := a.get_height()
+	var screen := Rect2i(0, 0, w, h)
+	var zones: Array[Rect2i] = []
+	var ct := map.get_viewport().get_canvas_transform()
+	var people: Array = [map.player] + map.followers.filter(func(f): return is_instance_valid(f) and f.visible) \
+		+ map.events.filter(func(e): return e.visible and not e.erased)
+	for c in people:
+		var p: Vector2 = ct * (c as Node2D).global_position
+		zones.append(Rect2i(Vector2i(p) + Vector2i(-40, -80), Vector2i(80, 104)).intersection(screen))
+	for layer in map.find_children("*", "CanvasLayer", true, false):
+		if not (layer as CanvasLayer).visible:
+			continue
+		for ctl in layer.find_children("*", "Control", true, false):
+			var c := ctl as Control
+			if not c.is_visible_in_tree() or c.get_global_rect().size.x <= 0.0 or c.get_global_rect().size.y <= 0.0:
+				continue
+			var alpha := c.modulate.a * c.self_modulate.a
+			var up := c.get_parent()
+			while up is CanvasItem:
+				alpha *= (up as CanvasItem).modulate.a
+				up = up.get_parent()
+			if c is ColorRect:
+				alpha *= (c as ColorRect).color.a
+			if alpha <= 0.0:
+				continue
+			var r := Rect2i((layer as CanvasLayer).get_final_transform() * c.get_global_rect()).intersection(screen)
+			if r.size.x <= 0 or r.size.y <= 0 or r.size == screen.size:
+				continue
+			zones.append(r)
+	var mask := PackedByteArray()
+	mask.resize(w * h)
+	for z in zones:
+		for y in range(z.position.y, z.end.y):
+			for x in range(z.position.x, z.end.x):
+				mask[y * w + x] = 1
+	var da := a.get_data()
+	var db := b.get_data()
+	for i in w * h:
+		if mask[i] == 1:
+			out.excluded += 1
+			continue
+		out.compared += 1
+		var o := i * 4
+		var d := maxi(absi(da[o] - db[o]), maxi(absi(da[o + 1] - db[o + 1]), absi(da[o + 2] - db[o + 2])))
+		if d > 0:
+			out.differ += 1
+			if d > 2:
+				out.over2 += 1
+		out.max = maxi(out.max, d)
+	out.zones = zones.map(func(z): return [z.position.x, z.position.y, z.size.x, z.size.y])
+	return out
 
 
 ## 第 11 条：录 9 秒演出给 Kyo 看。配 --write-movie 出视频；--out= 存六张关键帧；--art=<目录> 用真图（目录里的 hall_stage4_*.png 顶替同名资源，不进库）
