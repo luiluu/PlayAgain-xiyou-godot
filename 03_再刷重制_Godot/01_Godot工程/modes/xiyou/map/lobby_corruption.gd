@@ -2830,7 +2830,7 @@ func _update_bubbles(dt: float) -> void:
 
 ## 地图上没有事件、窗口、菜单、战斗、别的页面
 func quiet() -> bool:
-	return not host.busy and not host._menu_open and not host._in_battle and host.transfer_page == null and not host.scene_page_open()
+	return not host.busy and not host.cine_hold and not host._menu_open and not host._in_battle and host.transfer_page == null and not host.scene_page_open()
 
 
 # ---- 氛围小字 ----

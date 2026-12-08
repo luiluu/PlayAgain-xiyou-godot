@@ -317,6 +317,7 @@ func _test_natural() -> void:
 	var done := start(map)
 	var node := node_of(map)
 	check("natural.node_started", node != null and map.cine_hold and not fx._s4_applied)
+	check("natural.no_ambient_during", not fx.quiet())  # 演出中氛围小字、名字闪字都不出（录像里曾在 4.5 秒冒出低语）
 	if node == null:
 		await close(map)
 		return
@@ -995,5 +996,53 @@ func _image_diff(a: Image, b: Image, map: XMapScene) -> Array:
 	return [float(bad) / maxf(total, 1), worst]
 
 
+## 第 11 条：录 9 秒演出给 Kyo 看。配 --write-movie 出视频；--out= 存六张关键帧；--art=<目录> 用真图（目录里的 hall_stage4_*.png 顶替同名资源，不进库）
 func _record() -> void:
-	pass
+	var art_dir := ""
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--art="):
+			art_dir = arg.substr(6)
+	if art_dir != "":
+		_install_real_art(art_dir)
+	var map := await open_s3_lobby()
+	await frames(240)  # 等新档的成就提示收掉再开演
+	var marks := [0.0, 0.8, 3.0, 4.5, 7.0]
+	print("[T743] record start frame ", Engine.get_frames_drawn())
+	var flag := start(map)
+	var node := node_of(map)
+	var next := 0
+	while not flag[0] and node != null and is_instance_valid(node):
+		if next < marks.size() and node.t >= marks[next]:
+			await RenderingServer.frame_post_draw
+			_save_key(marks[next])
+			next += 1
+			continue
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_save_key(9.0)
+	print("[T743] record end frame ", Engine.get_frames_drawn())
+	await frames(30)
+	check("record_finished", flag[0] and map.stage4_last_run.get("cancelled", true) == false, map.stage4_last_run)
+	await close(map)
+
+
+func _save_key(at: float) -> void:
+	if out_dir == "":
+		return
+	var image := get_viewport().get_texture().get_image()
+	image.save_png(out_dir.path_join("t743_key_%04.1fs.png" % at))
+	print("[T743] key ", at)
+
+
+func _install_real_art(dir: String) -> void:
+	var files := DirAccess.get_files_at(dir)
+	for file in files:
+		if not (file.begins_with("hall_stage4_") and file.ends_with(".png")):
+			continue
+		var image := Image.load_from_file(dir.path_join(file))
+		if image == null:
+			continue
+		var texture := ImageTexture.create_from_image(image)
+		texture.take_over_path("res://content/lobby/" + file)
+		_fixtures.append(texture)
+		print("[T743] real art ", file, " ", image.get_size())
