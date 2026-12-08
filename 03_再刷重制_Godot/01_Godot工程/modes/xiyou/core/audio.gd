@@ -31,7 +31,8 @@ static func bind(player: AudioStreamPlayer, channel: String) -> void:
 const REPLAY_FADE := 0.5
 
 ## WebAudio.fadeIn：增益从 0 线性升到原音量（按线性增益走，不是按分贝）。播放器不在树里时不淡（直接原音量）
-static func fade_in(player: AudioStreamPlayer, seconds := REPLAY_FADE) -> void:
+## real_time：按真实秒淡（不随 Engine.time_scale／变速齿轮；T743 四阶演出收尾用），默认照旧按游戏时间
+static func fade_in(player: AudioStreamPlayer, seconds := REPLAY_FADE, real_time := false) -> void:
 	if player == null or not player.is_inside_tree():
 		return
 	# 上一次还没淡完：先收掉，目标音量用上一次记下的（不然会把半路的小音量当目标）
@@ -44,6 +45,7 @@ static func fade_in(player: AudioStreamPlayer, seconds := REPLAY_FADE) -> void:
 	var gain := db_to_linear(target)
 	player.volume_db = -80.0
 	var t := player.create_tween()
+	t.set_ignore_time_scale(real_time)
 	player.set_meta("fade_tween", t)
 	t.tween_method(func(k: float): player.volume_db = linear_to_db(maxf(k * gain, 0.0001)), 0.0, 1.0, seconds)
 	t.tween_callback(func(): player.volume_db = target)
