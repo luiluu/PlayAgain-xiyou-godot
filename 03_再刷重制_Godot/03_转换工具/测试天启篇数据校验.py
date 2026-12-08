@@ -1364,12 +1364,30 @@ class K5SixTables(unittest.TestCase):
         t = self.load('drop_table.json')
         del t['guardian']
         self.has(chk.drop_table_rules(t), 'guardian.first')
+        t = self.load('drop_table.json')
+        t['orb_drop']['rate'] = 0
+        self.has(chk.drop_table_rules(t), 'orb_drop.rate')
+        t = self.load('drop_table.json')
+        t['orb_drop']['bands'][1]['from'] = 8   # 第 7 层断档
+        self.has(chk.drop_table_rules(t), 'orb_drop.bands 连续')
+        t = self.load('drop_table.json')
+        t['orb_drop']['bands'][0]['ranks'] = [1, 3]   # 与 weights 非零区间不符
+        self.has(chk.drop_table_rules(t), 'ranks对weights')
+        t = self.load('drop_table.json')
+        t['orb_drop']['t236_floors'] = [13, 33]   # 超出 orb_drop.floors
+        self.has(chk.drop_table_rules(t), 'orb_drop.t236_floors')
 
     def test_drop_refs(self):
         t = self.load('drop_table.json')
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / 'Skills.json').write_text(json.dumps([None, {'id': 5547}, {'id': 5549}, {'id': 9000}]), encoding='utf-8')
             self.has(chk.drop_table_rules(t, Path(d)), 'bonus.ignore_skills')   # 5548 落在库里范围内的空洞
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / 'CodexOrbs.json').write_text(json.dumps({
+                'dropRate': 0.2,
+                'bands': [{'from': 1, 'to': 30, 'itemId': 3027, 'weights': [85, 15, 0, 0, 0]}],
+            }), encoding='utf-8')
+            self.has(chk.drop_table_rules(t, Path(d)), 'orb_drop.rate 同 CodexOrbs')
         t['bonus']['ignore_skills'] = [5547, 5547]
         self.has(chk.drop_table_rules(t), '不重复')
 

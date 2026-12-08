@@ -4200,6 +4200,76 @@ def drop_table_rules(t: dict, db_dir: Path = None) -> list:
           '键要是 0～%d 的品质档，值 [下限, 上限] 在 0～1 且下限≤上限：%r' % (K5_GRADE_MAX, gr))
     for k in ('item_base', 'item_floor', 'prd_exact_from'):
         check('signature.' + k, _in(s.get(k), 0, 1), '要在 0～1：%r' % s.get(k))
+    od = t.get('orb_drop', {})
+    check('orb_drop', isinstance(od, dict), '要是对象')
+    if isinstance(od, dict):
+        check('orb_drop.rate', _in(od.get('rate'), 0, 1) and od.get('rate') > 0, '要在 (0,1]：%r' % od.get('rate'))
+        ofl = od.get('floors')
+        ofl_ok = isinstance(ofl, list) and len(ofl) == 2 and all(_is_int(x) for x in ofl) and 1 <= ofl[0] <= ofl[1] <= K5_FLOOR_MAX
+        check('orb_drop.floors', ofl_ok, '要是 [起,止]，1～%d 且起≤止：%r' % (K5_FLOOR_MAX, ofl))
+        tfl = od.get('t236_floors')
+        tfl_ok = isinstance(tfl, list) and len(tfl) == 2 and all(_is_int(x) for x in tfl) and 1 <= tfl[0] <= tfl[1] <= K5_FLOOR_MAX
+        if tfl_ok and ofl_ok:
+            tfl_ok = ofl[0] <= tfl[0] and tfl[1] <= ofl[1]
+        check('orb_drop.t236_floors', tfl_ok, '要落在 orb_drop.floors 内的 [起,止]：%r' % (tfl,))
+        check('orb_drop.t236_flag_first', _is_int(od.get('t236_flag_first')) and od.get('t236_flag_first') > 0,
+              '要是正整数：%r' % od.get('t236_flag_first'))
+        bands = od.get('bands')
+        bands_ok = isinstance(bands, list) and bool(bands) and all(isinstance(b, dict) for b in bands)
+        check('orb_drop.bands', bands_ok, '要是非空对象列表')
+        if bands_ok:
+            item_ids = _db_ids('Items.json', db_dir)
+            prev_to = None
+            prev_ranks = None
+            row_ok = True
+            for i, b in enumerate(bands):
+                bf, bt = b.get('from'), b.get('to')
+                iid = b.get('item_id')
+                rk = b.get('ranks')
+                wt = b.get('weights')
+                f_ok = _is_int(bf) and _is_int(bt) and 1 <= bf <= bt <= K5_FLOOR_MAX
+                r_ok = isinstance(rk, list) and len(rk) == 2 and all(_is_int(x) and 1 <= x <= 5 for x in rk) and rk[0] <= rk[1]
+                w_ok = isinstance(wt, list) and len(wt) == 5 and all(_is_int(x) and x >= 0 for x in wt) and sum(wt) == 100
+                check('orb_drop.bands[%d].范围' % i, f_ok, '%r～%r' % (bf, bt))
+                check('orb_drop.bands[%d].item_id' % i, _is_int(iid) and iid > 0, '%r' % (iid,))
+                check('orb_drop.bands[%d].name' % i, _text(b.get('name')), '%r' % (b.get('name'),))
+                check('orb_drop.bands[%d].ranks' % i, r_ok, '%r' % (rk,))
+                check('orb_drop.bands[%d].weights' % i, w_ok, '%r' % (wt,))
+                if _is_int(iid) and iid > 0:
+                    _need_ref(bad, 'orb_drop.bands[%d].item_id' % i, item_ids, iid)
+                if r_ok and w_ok:
+                    nz = [idx + 1 for idx, v in enumerate(wt) if v > 0]
+                    check('orb_drop.bands[%d].ranks对weights' % i, bool(nz) and [nz[0], nz[-1]] == rk,
+                          'ranks=%r weights=%r' % (rk, wt))
+                if f_ok:
+                    if prev_to is not None:
+                        check('orb_drop.bands 连续', bf == prev_to + 1, '第 %d 段起 %d ≠ 上段止 %d + 1' % (i, bf, prev_to))
+                    prev_to = bt
+                else:
+                    row_ok = False
+                if r_ok:
+                    if prev_ranks is not None:
+                        check('orb_drop.bands[%d].ranks不降' % i, rk[0] >= prev_ranks[0] and rk[1] >= prev_ranks[1],
+                              '%r → %r' % (prev_ranks, rk))
+                    prev_ranks = rk
+                else:
+                    row_ok = False
+            if row_ok and ofl_ok:
+                check('orb_drop.bands 覆盖 floors', bands[0]['from'] == ofl[0] and bands[-1]['to'] == ofl[1],
+                      '[%d,%d] ≠ %r' % (bands[0]['from'], bands[-1]['to'], ofl))
+            codex_path = (db_dir or DB_DIR) / 'CodexOrbs.json'
+            if codex_path.is_file() and row_ok and ofl_ok and _num(od.get('rate')):
+                codex = json.loads(codex_path.read_text(encoding='utf-8'))
+                check('orb_drop.rate 同 CodexOrbs', same(od['rate'], codex.get('dropRate', -1)),
+                      '表 %r，CodexOrbs %r' % (od['rate'], codex.get('dropRate')))
+                cbands = codex.get('bands', [])
+                for f in range(ofl[0], ofl[1] + 1):
+                    mine = next((b for b in bands if b['from'] <= f <= b['to']), None)
+                    theirs = next((b for b in cbands if int(b['from']) <= f <= int(b['to'])), None)
+                    if mine and theirs:
+                        check('orb_drop 第%d层同CodexOrbs' % f,
+                              mine['item_id'] == int(theirs['itemId']) and mine['weights'] == [int(x) for x in theirs['weights']],
+                              '表 (%r,%r) ≠ CodexOrbs (%r,%r)' % (mine['item_id'], mine['weights'], theirs['itemId'], theirs['weights']))
     return bad
 
 

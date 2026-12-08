@@ -35,6 +35,7 @@ func _run() -> void:
 	_battle()
 	_signature()
 	_guardian_and_dungeon()
+	_guardian_orb()
 	_filter_and_book()
 	_rare_gear()
 	_switches()
@@ -408,6 +409,152 @@ func _guardian_and_dungeon() -> void:
 	old.gain_gear("weapon", 1, 1)
 	XTianqiDrop.mark_bought(old, ob)
 	_check("legacy_not_marked", not old.gear[ob].has("tq_bought"))
+
+
+## T673（T013 2I）：守层者神秘珠掉落（同副本首领 10%、不吃掉率与难度、存档钉住）、各层阶表接 N03、防重对 T236、西游档零改动与回退开关
+func _guardian_orb() -> void:
+	var s := _tianqi_state("xunchang")
+	var raw_orbs: Dictionary = XDB.table("CodexOrbs")
+	# 1. 无数值改动：掉率、1～30 逐层神秘珠号与权重与 CodexOrbs 完全一致，供 N03 进度标尺直读
+	_check("orb_rate_matches_codex", is_equal_approx(XTianqiDrop.guardian_orb_rate(), float(raw_orbs.dropRate)), [XTianqiDrop.guardian_orb_rate(), raw_orbs.dropRate])
+	var tbl := XTianqiDrop.orb_tier_table()
+	_check("orb_tier_table_30", tbl.size() == 30 and int(tbl[0].floor) == 1 and int(tbl[29].floor) == 30, tbl.size())
+	var band_bad := []
+	for f in range(1, 31):
+		var b := XTianqiDrop.orb_band(f)
+		var cb := XOrbs.band(f)
+		var w_a := Array(b.get("weights", [])).map(func(x): return int(x))
+		var w_b := Array(cb.get("weights", [])).map(func(x): return int(x))
+		if int(b.get("item_id", 0)) != int(cb.get("itemId", -1)) or w_a != w_b:
+			band_bad.append([f, b, cb])
+	_check("orb_bands_match_codex", band_bad.is_empty(), band_bad.slice(0, 3))
+	_check("orb_max_rank_curve", [1, 6, 7, 12, 13, 18, 19, 25, 26, 30, 0, 31].map(XTianqiDrop.orb_max_rank) == [2, 2, 3, 3, 4, 4, 5, 5, 5, 5, 0, 0],
+		[1, 6, 7, 12, 13, 18, 19, 25, 26, 30, 0, 31].map(XTianqiDrop.orb_max_rank))
+	# 2. 守层者识别（1～30 含替身，排除 31+ 与非守层者）
+	_check("orb_guardian_floor_ids", XTianqiDrop.orb_guardian_floor(4) == 1 and XTianqiDrop.orb_guardian_floor(110) == 12
+		and XTianqiDrop.orb_guardian_floor(111) == 13 and XTianqiDrop.orb_guardian_floor(466) == 30
+		and XTianqiDrop.orb_guardian_floor(748) == 13 and XTianqiDrop.orb_guardian_floor(765) == 30
+		and XTianqiDrop.orb_guardian_floor(467) == 0 and XTianqiDrop.orb_guardian_floor(1) == 0)
+	# 3. 1～12 层守层者每场独立 10%，不吃掉率加成与难度倍率，存档钉住
+	XTianqiDrop.store(s)["seed"] = 20261208
+	var hits := 0
+	var first_hit_n := -1
+	var first_miss_n := -1
+	for i in 2000:
+		XTianqiDrop.store(s)["orb_n"] = i
+		var pv := XTianqiDrop.preview_guardian_orb(s, 4)  # 1 层守层者
+		if bool(pv.hit):
+			hits += 1
+			if first_hit_n < 0:
+				first_hit_n = i
+		elif first_miss_n < 0:
+			first_miss_n = i
+	_check("orb_guardian_rate_10pct", absf(float(hits) / 2000.0 - 0.1) < 0.025 and first_hit_n >= 0 and first_miss_n >= 0, [hits, first_hit_n, first_miss_n])
+	# 同一 seed/orb_n：证道难度＋高掉率加成不改变命中与否（不吃掉率与难度）
+	var zd := _tianqi_state("zhengdao")
+	zd.actor(1).learn_skill(509)
+	zd.actor(1).learn_skill(7198)
+	XTianqiDrop.store(zd)["seed"] = 20261208
+	XTianqiDrop.store(zd)["orb_n"] = first_miss_n
+	var pv_miss_zd := XTianqiDrop.preview_guardian_orb(zd, 4)
+	XTianqiDrop.store(zd)["orb_n"] = first_hit_n
+	var pv_hit_zd := XTianqiDrop.preview_guardian_orb(zd, 110)  # 12 层守层者 → 灵蕴 3028
+	_check("orb_ignores_bonus_and_difficulty", bool(pv_miss_zd.rolled) and not bool(pv_miss_zd.hit)
+		and bool(pv_hit_zd.hit) and int(pv_hit_zd.item_id) == 3028, [pv_miss_zd, pv_hit_zd])
+	# 战斗接线：rewards 多次调用不提前推进 orb_n，胜利 grant 发物品并推进 orb_n（drop_lock 与挂机屏蔽掉落也不拦）
+	XState.current = s
+	s.map_id = 5
+	s.set_variable(20, 1)
+	XTianqiDrop.store(s)["orb_n"] = first_hit_n
+	s.hang_up_active = true
+	s.hang_up_origin = Vector2i(1, 1)
+	s.flags.erase("HangUpProhibited")
+	XHangUp.settings(s)["DropShield"] = true
+	var lg := XBattleLogic.new()
+	lg.setup(4, s)
+	for e in lg.enemies:
+		e.hp = 0
+	var d1: Array = (lg.rewards().drops as Array).filter(func(d): return d.get("guardian_orb", false))
+	var d2: Array = (lg.rewards().drops as Array).filter(func(d): return d.get("guardian_orb", false))
+	_check("orb_battle_cached_no_early_commit", d1.size() == 1 and int(d1[0].id) == 3027 and d1 == d2
+		and int(XTianqiDrop.store(s).get("orb_n", -1)) == first_hit_n, [d1, XTianqiDrop.store(s).get("orb_n", -1)])
+	var before_3027 := s.item_count(3027)
+	lg.drop_lock = true
+	lg.grant(lg.rewards())
+	_check("orb_battle_granted_and_committed", s.item_count(3027) == before_3027 + 1
+		and int(XTianqiDrop.store(s).get("orb_n", -1)) == first_hit_n + 1, [before_3027, s.item_count(3027), XTianqiDrop.store(s).get("orb_n", -1)])
+	s.hang_up_active = false
+	lg.end_battle(0)
+	# 背包满（9999）进宝珠坊暂存箱 orb_state.inbox
+	s.items[3027] = XOrbs.MAX_ITEMS
+	XTianqiDrop.store(s)["orb_n"] = first_hit_n
+	var inbox_before := int(s.orb_state.inbox.get("3027", 0))
+	var lg_ov := XBattleLogic.new()
+	lg_ov.setup(4, s)
+	for e in lg_ov.enemies:
+		e.hp = 0
+	var ov_drops: Array = (lg_ov.rewards().drops as Array).filter(func(d): return d.get("guardian_orb", false))
+	lg_ov.grant(lg_ov.rewards())
+	_check("orb_overflow_to_inbox", ov_drops.is_empty() and int(s.orb_state.inbox.get("3027", 0)) == inbox_before + 1
+		and int(XTianqiDrop.store(s).get("orb_n", -1)) == first_hit_n + 1, [ov_drops, s.orb_state.inbox])
+	lg_ov.end_battle(0)
+	s.items.erase(3027)
+	# 4. 防重对 T236（13～30 层，标记 861～878）
+	_check("orb_t236_flag_vars", XTianqiDrop.t236_flag_var(12) == 0 and XTianqiDrop.t236_flag_var(13) == 861
+		and XTianqiDrop.t236_flag_var(30) == 878 and XTianqiDrop.t236_flag_var(31) == 0)
+	# 4a. 13 层与 30 层首胜（含替身）：var20 <= floor 时跳过不重发，orb_n 不动
+	s.set_variable(20, 13)
+	s.set_variable(861, 0)
+	XTianqiDrop.store(s)["orb_n"] = first_hit_n
+	var pv13_first := XTianqiDrop.preview_guardian_orb(s, 111)
+	var pv13_standin := XTianqiDrop.preview_guardian_orb(s, 748)
+	_check("orb_t236_skip_first_win", bool(pv13_first.skipped_t236) and not bool(pv13_first.rolled) and not bool(pv13_first.hit)
+		and bool(pv13_standin.skipped_t236) and not bool(pv13_standin.rolled), [pv13_first, pv13_standin])
+	# 4b. T236 标记 861～878 已置 1（即使 var20 > floor）：防重跳过，战斗不发且 orb_n 不动
+	s.set_variable(20, 31)
+	s.set_variable(861, 1)
+	s.set_variable(878, 1)
+	var pv13_flagged := XTianqiDrop.preview_guardian_orb(s, 111)
+	var pv30_flagged := XTianqiDrop.preview_guardian_orb(s, 466)
+	var lg13 := XBattleLogic.new()
+	lg13.setup(111, s)
+	for e in lg13.enemies:
+		e.hp = 0
+	var d13: Array = (lg13.rewards().drops as Array).filter(func(d): return d.get("guardian_orb", false))
+	lg13.grant(lg13.rewards())
+	_check("orb_t236_skip_flagged", bool(pv13_flagged.skipped_t236) and bool(pv30_flagged.skipped_t236)
+		and d13.is_empty() and int(XTianqiDrop.store(s).get("orb_n", -1)) == first_hit_n, [pv13_flagged, pv30_flagged, d13])
+	lg13.end_battle(0)
+	# 4c. 已过层且 T236 标记为 0（未领过 T236 首胜奖）：按层段正常走 10% 掉落（13 层玄藏 3029、30 层太初 3031）
+	s.set_variable(861, 0)
+	s.set_variable(878, 0)
+	var pv13_ok := XTianqiDrop.preview_guardian_orb(s, 111)
+	var pv30_ok := XTianqiDrop.preview_guardian_orb(s, 466)
+	_check("orb_t236_unflagged_rolls", bool(pv13_ok.rolled) and bool(pv13_ok.hit) and int(pv13_ok.item_id) == 3029
+		and bool(pv30_ok.rolled) and bool(pv30_ok.hit) and int(pv30_ok.item_id) == 3031, [pv13_ok, pv30_ok])
+	# 5. 西游档零改动 + 回退开关 GUARDIAN_ORB = false + 与 GENERIC = false 解耦
+	var old := XState.new_game_blank()
+	XState.current = old
+	var pv_old := XTianqiDrop.preview_guardian_orb(old, 4)
+	var lg_old := XBattleLogic.new()
+	lg_old.setup(4, old)
+	_check("orb_xiyou_untouched", not XTianqiDrop.guardian_orb_on(old) and not bool(pv_old.rolled)
+		and (lg_old.rewards().drops as Array).filter(func(d): return d.get("guardian_orb", false)).is_empty(), pv_old)
+	lg_old.end_battle(1)
+	XState.current = s
+	XTianqiDrop.GUARDIAN_ORB = false
+	var pv_off := XTianqiDrop.preview_guardian_orb(s, 4)
+	XTianqiDrop.GUARDIAN_ORB = true
+	_check("orb_switch_off", not bool(pv_off.rolled) and not bool(pv_off.hit), pv_off)
+	XTianqiDrop.GENERIC = false
+	var lg_only_orb := XBattleLogic.new()
+	lg_only_orb.setup(4, s)
+	for e in lg_only_orb.enemies:
+		e.hp = 0
+	var only_orb: Array = (lg_only_orb.rewards().drops as Array).filter(func(d): return d.get("guardian_orb", false))
+	XTianqiDrop.GENERIC = true
+	lg_only_orb.end_battle(1)
+	_check("orb_independent_of_generic", only_orb.size() == 1 and int(only_orb[0].id) == 3027, only_orb)
 
 
 ## 第四期：挂机屏蔽掉落时低于门槛的折成钱；图鉴掉率用招牌面板概率、不列交给通用掉落的行
