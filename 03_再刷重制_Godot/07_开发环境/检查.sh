@@ -273,6 +273,7 @@ want tools && { if python3 "$ENV_DIR/测试安卓实机冒烟.py" >/dev/null 2>&
 want tools && { if python3 "$ENV_DIR/测试内容覆盖.py" >/dev/null 2>&1; then ok "内容覆盖检查工具"; else bad "内容覆盖检查工具回归失败"; fi; }
 want tools && { if python3 "$ENV_DIR/测试插件备注覆盖.py" >/dev/null 2>&1; then ok "插件备注覆盖工具"; else bad "插件备注覆盖工具回归失败，单跑 07_开发环境/测试插件备注覆盖.py 看详情"; fi; }
 want tools && { if python3 "$ENV_DIR/测试回退开关覆盖.py" >/dev/null 2>&1; then ok "优化开关回退支覆盖检查"; else bad "回退开关覆盖检查回归失败，单跑 07_开发环境/测试回退开关覆盖.py 看详情"; fi; }
+want tools && { if python3 "$ENV_DIR/测试量数公共.py" >/dev/null 2>&1; then ok "量数公共脚本（失效锁回收、pgrep -x Godot ≤4、失败即退、基线指纹）"; else bad "量数公共脚本回归失败，单跑 07_开发环境/测试量数公共.py 看详情"; fi; }
 want tools && { if python3 "$ENV_DIR/测试探针登记检查.py" >/dev/null 2>&1; then ok "探针五乘区检查"; else bad "探针五乘区检查回归失败，单跑 07_开发环境/测试探针登记检查.py 看详情"; fi; }
 want tools && { if python3 "$ENV_DIR/测试工具回归.py" >/dev/null 2>&1; then ok "工具快速回归门禁（门禁清单与早停）"; else bad "工具快速回归门禁回归失败，单跑 07_开发环境/测试工具回归.py 看详情"; fi; }
 want tools && { if python3 "$ENV_DIR/测试提交守卫.py" >/dev/null 2>&1; then ok "主工作区 main 提交守卫"; else bad "提交守卫回归失败，单跑 07_开发环境/测试提交守卫.py 看详情"; fi; }

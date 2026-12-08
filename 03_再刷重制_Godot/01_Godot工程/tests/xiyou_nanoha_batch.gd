@@ -93,6 +93,11 @@ func _play(setup: Dictionary, per_hit: Dictionary) -> Array:
 			e.alien = {"variant": str(setup.alien[i]), "boss": false, "shieldGranted": true, "mirrorRound": 0, "mirrorCharged": true, "plagueRound": 0, "drainRound": 0}
 	var trace := []
 	var skill := XDB.rec("Skills", int(setup.get("skill", 5705)))
+	if setup.has("skill_patch"):
+		skill = skill.duplicate(true)
+		var sp: Dictionary = setup.skill_patch
+		for k in sp:
+			skill[k] = sp[k]
 	var who: Array = setup.get("who", [XNanoha.ACTOR])
 	for step in int(setup.get("steps", 1)):
 		var actor := s.actor(int(who[step % who.size()]))
@@ -236,10 +241,12 @@ func _run() -> void:
 	_case("reinc.95", {"troop": 2, "hits": 95, "user_states": [1460], "hp": ["big", "big", "big"], "expect": "alive"})
 	_case("reinc.600", {"troop": 2, "hits": 600, "user_states": [1461], "hp": ["big", "big", "big"], "expect": "alive"})
 	_case("reinc.50", {"troop": 2, "hits": 50, "user_states": [1460], "hp": ["big", "big", "big"], "expect": "alive"})
-	_case("erudition.511", {"troop": 2, "hits": 511, "user_states": [1450], "hp": ["big", "big", "big"], "expect": "alive"})
+	# T725：原版 5705 为 hitType=0（必中），不满足智识 1450 的 hitType in [1,2] 条件；改用 hitType=2 技能副本确保真触发智识附伤
+	_case("erudition.511", {"troop": 2, "hits": 511, "user_states": [1450], "skill_patch": {"hitType": 2}, "hp": ["big", "big", "big"], "expect": "alive"})
 	_merged_once()
 	_high_stat_record_hp_rounding()
 	_reinc_popup_total_96()
+	_erudition_1450_executes()
 	_acs_tail_light()
 	_switches_independent()
 	_tianqi_untouched()
@@ -341,6 +348,28 @@ func _reinc_popup_total_96() -> void:
 	var ex_all95: Array = all95[0].hits[0].extra
 	check("reinc.95.boundary_96", ex_off95.size() == 96 and ex_all95.size() == 95 and ex_all95[94] == ex_off95[94] and float(all95[0].hits[0].record_hp) == float(off95[0].hits[0].record_hp),
 		[ex_off95.size(), ex_all95.size(), ex_all95[94], ex_off95[94]])
+	_flags(true, true, true)
+
+
+## T725：智识 1450（hitType=2 技能副本）真触发附伤，补段＋智识共用每目标 96 个显示额度且附伤扣血与统计完整生效
+func _erudition_1450_executes() -> void:
+	var setup511 := {"troop": 2, "hits": 511, "user_states": [1450], "skill_patch": {"hitType": 2}, "hp": ["big", "big", "big"]}
+	var setup_plain := {"troop": 2, "hits": 511, "skill_patch": {"hitType": 2}, "hp": ["big", "big", "big"]}
+	_flags(false, false, false)
+	var off511 := _play(setup511, {})
+	_flags(true, true, true)
+	var all511 := _play(setup511, {})
+	var plain511 := _play(setup_plain, {})
+	var h_off: Dictionary = off511[0].hits[0]
+	var h_all: Dictionary = all511[0].hits[0]
+	var h_plain: Dictionary = plain511[0].hits[0]
+	var off_extra_n := (h_off.extra as Array).size()
+	var plain_extra_n := (h_plain.extra as Array).size()
+	# 511 段（首段 1＋补段 510）＋智识 1450 追加段（floor(mmp/150000) >= 7）
+	check("erudition.511.extra_executed", off_extra_n > 510 and off_extra_n > plain_extra_n, [off_extra_n, plain_extra_n])
+	check("erudition.511.all_total_96", 1 + (h_all.extra as Array).size() == XNanoha.ACS_VISIBLE, 1 + (h_all.extra as Array).size())
+	check("erudition.511.dmg_still_applied", float(all511[0].enemies[0].hp) < float(plain511[0].enemies[0].hp) and float(h_all.record_hp) == float(h_off.record_hp) and float(h_all.record_hp) > float(h_plain.record_hp),
+		[all511[0].enemies[0].hp, plain511[0].enemies[0].hp, h_all.record_hp, h_off.record_hp, h_plain.record_hp])
 	_flags(true, true, true)
 
 

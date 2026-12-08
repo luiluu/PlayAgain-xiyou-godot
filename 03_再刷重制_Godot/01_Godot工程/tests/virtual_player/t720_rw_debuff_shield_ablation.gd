@@ -7,7 +7,34 @@ extends "res://tests/virtual_player/t680_runeword_ablation.gd"
 ##   - 其余坦克位 → 73 坚不可摧；其余位按治疗/输出配 169 治疗之神 / 119 冻血
 ## 消融对照：同队同装同种子仅切换 XTianqiRunewords.WIRE_DEBUFF_SHIELD（wire_on=true vs wire_off=false），
 ## 同时逐场记录 debuff_state / debuff_param / shield 触发与翻盘次数证据。
+## T725 计数口径修正（不改游戏战斗代码，通过子类 T720Logic 覆写 sequence_buff 实现）：
+##   效果 32（能力弱化）仅当层数加深或剩余回合续时才计入 debuff_param_applied 与 debuff_param_flipped；
+##   目标已满层（buffs[pid] == buff_limit）且未续时（buff_turns[pid] >= turns）的空操作不虚报命中/翻盘，单记 debuff_param_capped_noop。
 ## 不是专项（不在 tests/ 顶层，检查.sh 不跑）；单独跑必带 --audio-driver Dummy。
+
+var _selftest := false
+
+
+class T720Logic extends AblationLogic:
+	var param_capped_noop := 0
+
+	func sequence_buff(t: XBattler, pid: int, add: bool, buff: bool, turns: int, alien_routed := false) -> void:
+		var track := add and not buff and not alien_routed and pid >= 0 and pid < t.buffs.size()
+		var before_lv := int(t.buffs[pid]) if track else 0
+		var before_turns := int(t.buff_turns[pid]) if track else 0
+		super.sequence_buff(t, pid, add, buff, turns, alien_routed)
+		if track:
+			var changed := int(t.buffs[pid]) != before_lv or int(t.buff_turns[pid]) != before_turns
+			if not changed and XTianqiRunewords._wire_audit_active and is_same(t, XTianqiRunewords._wire_expect_target) and XTianqiRunewords._wire_landed:
+				XTianqiRunewords._wire_landed = false
+				param_capped_noop += 1
+
+
+func _ready() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a == "--selftest":
+			_selftest = true
+	super._ready()
 
 
 func _has_shield_card(a: XActor) -> bool:
@@ -102,10 +129,12 @@ func _fight_floor(s: XState, f: int, ln: String, sd: int) -> Dictionary:
 			"has_debuff_skill": _has_debuff_skill(a),
 			"has_shield_card": _has_shield_card(a),
 		})
-	var lg := AblationLogic.new()
+	var lg := T720Logic.new()
 	XTianqiRunewords.begin_wire_audit()
 	var res := _fight_d271_floor(s, f, ln, sd, lg)
-	res["wire_stats"] = XTianqiRunewords.end_wire_audit()
+	var ws := XTianqiRunewords.end_wire_audit()
+	ws["debuff_param_capped_noop"] = lg.param_capped_noop
+	res["wire_stats"] = ws
 	res["equipped_rws"] = equipped
 	res["equipped_sigs"] = lg.captured_sigs
 	res["sig_stats"] = lg.captured_stats
@@ -115,20 +144,101 @@ func _fight_floor(s: XState, f: int, ln: String, sd: int) -> Dictionary:
 static func _empty_wire_sum() -> Dictionary:
 	return {
 		"debuff_state_eval": 0, "debuff_state_resisted": 0, "debuff_state_applied": 0, "debuff_state_flipped": 0,
-		"debuff_param_eval": 0, "debuff_param_applied": 0, "debuff_param_flipped": 0,
+		"debuff_param_eval": 0, "debuff_param_applied": 0, "debuff_param_flipped": 0, "debuff_param_capped_noop": 0,
 		"shield_eval": 0, "shield_base_total": 0.0, "shield_final_total": 0.0, "shield_bonus_total": 0.0,
 	}
 
 
 static func _accum_wire(acc: Dictionary, ws: Dictionary) -> void:
 	for k in ["debuff_state_eval", "debuff_state_resisted", "debuff_state_applied", "debuff_state_flipped",
-			"debuff_param_eval", "debuff_param_applied", "debuff_param_flipped", "shield_eval"]:
+			"debuff_param_eval", "debuff_param_applied", "debuff_param_flipped", "debuff_param_capped_noop", "shield_eval"]:
 		acc[k] = int(acc.get(k, 0)) + int(ws.get(k, 0))
 	for fk in ["shield_base_total", "shield_final_total", "shield_bonus_total"]:
 		acc[fk] = float(acc.get(fk, 0.0)) + float(ws.get(fk, 0.0))
 
 
+class _SelftestEnemy extends XEnemy:
+	var fixed_debuff_rate := 0.6
+	var fixed_luk := -1.0
+
+	func debuff_rate(_pid: int) -> float:
+		return fixed_debuff_rate
+
+	func param(id: int) -> float:
+		if id == 7 and fixed_luk >= 0.0:
+			return fixed_luk
+		return super.param(id)
+
+
+## T725 自检（--selftest）：验证效果 32 满层且未续时不计入 applied/flipped（记入 capped_noop），满层续时仍正常计入
+func _run_selftest() -> void:
+	_apply_t720_switches("wire_on")
+	clear_pick_cache()
+	var teams := _pick_ablation_teams("C")
+	if teams.is_empty():
+		push_error("T720_SELFTEST: 抽不出 C 档阵容")
+		get_tree().quit(2)
+		return
+	var built := _build_state("C", "lianyu", teams[0], 32, floor_level_cap(32), "war", base_seed + 725)
+	var s: XState = built.state
+	XState._become_current(s)
+	var a: XActor = s.battle_members()[0]
+	var rec62 := XTianqiRunewords.recipe_by_id(62)
+	for eq in a.equips:
+		if eq is Dictionary:
+			eq.erase("runewords")
+			eq.erase("runewordName")
+			if str(eq.get("kind", "")) == str(rec62.slot):
+				eq["runewords"] = [62]
+				eq["runewordName"] = str(rec62.name)
+				eq["_rw_clean"] = true
+	a.zhenqi.erase(XTianqiRunewords.ZHENQI_SLOT_KEY)
+	a.refresh_passive()
+	var lg := T720Logic.new()
+	lg.setup(2, s, XBattleRandom.create("0000000000000725"))
+	var e := _SelftestEnemy.new()
+	e.setup(int(lg.enemies[0].enemy_id), 1, 100.0)
+	e.fixed_debuff_rate = 0.6
+	e.fixed_luk = float(a.luk)
+	e.param_mark_dirty()
+	e.param_refresh()
+	var item := XDB.rec("Skills", 2078)  # 坏死光线（skill_rework 标了 ["减益"]，可触发 62 施咒者 debuff_rate_add=+15%）
+	# 预置目标为满层（-2）、剩 4 回合：打 40 次 turns=3（满层且未续时）→ applied 与 flipped 必全为 0，capped_noop 必 > 0
+	e.buffs[3] = e.buff_limit(3, false)
+	e.buff_turns[3] = 4
+	XTianqiRunewords.begin_wire_audit()
+	for _i in 40:
+		lg.add_debuff_effect(a, e, 3, 3, item)
+	var ws_noop := XTianqiRunewords.end_wire_audit()
+	var noop_cnt := lg.param_capped_noop
+	# 再打 turns=6（满层但续时 4→6）→ 命中那次应正常计入 applied >= 1，且 buff_turns 更新为 6
+	lg.param_capped_noop = 0
+	e.buffs[3] = e.buff_limit(3, false)
+	e.buff_turns[3] = 4
+	XTianqiRunewords.begin_wire_audit()
+	var renewed_ok := false
+	for _i in 20:
+		if lg.add_debuff_effect(a, e, 3, 6, item) and int(e.buff_turns[3]) == 6:
+			renewed_ok = true
+			break
+	var ws_renew := XTianqiRunewords.end_wire_audit()
+	lg.end_battle(1)
+	var checks := {
+		"rw_add_positive": XTianqiRunewords.battle_debuff_rate_add(a, item) > 0.0,
+		"capped_noop_not_applied": int(ws_noop.get("debuff_param_applied", -1)) == 0,
+		"capped_noop_not_flipped": int(ws_noop.get("debuff_param_flipped", -1)) == 0,
+		"capped_noop_recorded": noop_cnt > 0 and int(ws_noop.get("debuff_param_eval", 0)) == 40,
+		"capped_renew_still_applied": renewed_ok and int(ws_renew.get("debuff_param_applied", 0)) >= 1,
+	}
+	var ok := checks.values().all(func(v): return bool(v))
+	print("T720_SELFTEST ok=%s checks=%s noop_cnt=%d noop=%s renew=%s" % [str(ok), JSON.stringify(checks), noop_cnt, JSON.stringify(ws_noop), JSON.stringify(ws_renew)])
+	get_tree().quit.call_deferred(0 if ok else 1)
+
+
 func _run() -> void:
+	if _selftest:
+		_run_selftest()
+		return
 	XMessageBox.auto = true
 	XEnemy.force_roll = 100.0
 	var tmp_crown := OS.get_cache_dir().path_join("t720_crown_%d_%d.json" % [OS.get_process_id(), Time.get_ticks_msec()])
@@ -157,7 +267,7 @@ func _run() -> void:
 		var total_wire := _empty_wire_sum()
 		var mode_lines := ["T720_ABLATION|mode=%s|wire=%s" % [mode, str(XTianqiRunewords.WIRE_DEBUFF_SHIELD)]]
 		var table_rows := [
-			"| 档 | 层 | 胜/有效场 | 胜率 | 中止剔除 | 超时 | 回合中位数 | 胜场回合中位数 | 减益状态评/中/翻/免 | 减益弱化评/中/翻 | 护盾评/额外盾量 |",
+			"| 档 | 层 | 胜/有效场 | 胜率 | 中止剔除 | 超时 | 回合中位数 | 胜场回合中位数 | 减益状态评/中/翻/免 | 减益弱化评/中/翻/满层空 | 护盾评/额外盾量 |",
 			"|---|---|---|---|---|---|---|---|---|---|---|",
 		]
 		for tpl_raw in template_keys:
@@ -202,36 +312,36 @@ func _run() -> void:
 						rec["seed"] = sd
 						rec["line"] = ln
 						rec["artifacts"] = built.artifacts
-						_accum_wire(wire_sum, rec.get("wire_stats", {}))
-						_accum_wire(total_wire, rec.get("wire_stats", {}))
 						cases.append(rec)
 				var kept := []
 				for c in cases:
 					c["state"] = _case_state(c, max_turns)
 					if str(c.state) != "aborted":
 						kept.append(c)
+						_accum_wire(wire_sum, c.get("wire_stats", {}))
+						_accum_wire(total_wire, c.get("wire_stats", {}))
 				var agg := _aggregate(kept)
 				agg.merge(_kept_medians(cases, kept), true)
 				var gagg := _aggregate_gear(gear_samples)
 				tpl_out.floors[str(fi)] = {"level": lv, "summary": agg, "gear": gagg, "wire_stats_sum": wire_sum, "cases": cases}
 				tpl_out.gear_summary[str(fi)] = gagg
-				var row_line := "T720_ROW tpl=%s diff=%s floor=%d lv=%d win=%d/%d(%.1f%%) aborted=%d timeouts=%d turns_med=%s won_turns_med=%s deb21=%d/%d/%d/%d deb32=%d/%d/%d sh=%d/+%.0f" % [
+				var row_line := "T720_ROW tpl=%s diff=%s floor=%d lv=%d win=%d/%d(%.1f%%) aborted=%d timeouts=%d turns_med=%s won_turns_med=%s deb21=%d/%d/%d/%d deb32=%d/%d/%d/%d sh=%d/+%.0f" % [
 					tpl, diff, fi, lv, int(agg.wins), int(agg.n), float(agg.win_rate) * 100.0, int(agg.aborted), int(agg.timeouts),
 					_fmt_med(agg.turns_median), _fmt_med(agg.turns_won_median),
 					int(wire_sum.debuff_state_eval), int(wire_sum.debuff_state_applied), int(wire_sum.debuff_state_flipped), int(wire_sum.debuff_state_resisted),
-					int(wire_sum.debuff_param_eval), int(wire_sum.debuff_param_applied), int(wire_sum.debuff_param_flipped),
+					int(wire_sum.debuff_param_eval), int(wire_sum.debuff_param_applied), int(wire_sum.debuff_param_flipped), int(wire_sum.debuff_param_capped_noop),
 					int(wire_sum.shield_eval), float(wire_sum.shield_bonus_total)]
 				print(row_line)
 				mode_lines.append(row_line)
-				table_rows.append("| %s | %d | %d/%d | %.1f%% | %d | %d | %s | %s | %d/%d/%d/%d | %d/%d/%d | %d/+%.0f |" % [
+				table_rows.append("| %s | %d | %d/%d | %.1f%% | %d | %d | %s | %s | %d/%d/%d/%d | %d/%d/%d/%d | %d/+%.0f |" % [
 					_ab_label(tpl), fi, int(agg.wins), int(agg.n), float(agg.win_rate) * 100.0, int(agg.aborted), int(agg.timeouts),
 					_fmt_med(agg.turns_median), _fmt_med(agg.turns_won_median),
 					int(wire_sum.debuff_state_eval), int(wire_sum.debuff_state_applied), int(wire_sum.debuff_state_flipped), int(wire_sum.debuff_state_resisted),
-					int(wire_sum.debuff_param_eval), int(wire_sum.debuff_param_applied), int(wire_sum.debuff_param_flipped),
+					int(wire_sum.debuff_param_eval), int(wire_sum.debuff_param_applied), int(wire_sum.debuff_param_flipped), int(wire_sum.debuff_param_capped_noop),
 					int(wire_sum.shield_eval), float(wire_sum.shield_bonus_total)])
 			results[tpl] = tpl_out
 
-		var table_md := "### T720 2K 减益命中＋护盾量接线消融汇总 mode=%s（三态判剔除事件中止场，回合中位数）\n\n%s\n" % [mode, "\n".join(table_rows)]
+		var table_md := "### T720 2K 减益命中＋护盾量接线消融汇总 mode=%s（三态判剔除事件中止场，回合中位数；效果 32 满层且未续时记入「满层空」不计命中/翻盘）\n\n%s\n" % [mode, "\n".join(table_rows)]
 		print(table_md)
 		var elapsed := (Time.get_ticks_msec() - t0) / 1000.0
 		var done_line := "T720_DONE mode=%s seconds=%.2f total_wire=%s" % [mode, elapsed, JSON.stringify(total_wire)]

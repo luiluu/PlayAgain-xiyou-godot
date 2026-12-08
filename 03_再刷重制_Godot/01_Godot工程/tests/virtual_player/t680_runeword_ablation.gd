@@ -325,7 +325,6 @@ func _run() -> void:
 				var lv := floor_level_cap(fi)
 				var cases := []
 				var gear_samples := []
-				var batch_sum := {"2L": 0, "2M": 0, "2N": 0, "2O": 0}
 				for ti in team_list.size():
 					var tinfo: Dictionary = team_list[ti]
 					for si in seeds.size():
@@ -347,19 +346,21 @@ func _run() -> void:
 						rec["line"] = ln
 						rec["artifacts"] = built.artifacts
 						var bt: Dictionary = rec.get("batch_triggers", {})
-						for bk in batch_sum:
-							batch_sum[bk] = int(batch_sum[bk]) + int(bt.get(bk, 0))
 						cases.append(rec)
 						if verbose:
 							print("  [%s %s f=%d %s t%d s%d] won=%s turns=%d build=%dms fight=%dms batches=%s stats=%s" % [
 								mode, tpl, fi, ln, ti, sd, str(rec.won), int(rec.turns), tb1 - tb0, tf1 - tb1,
 								JSON.stringify(bt), JSON.stringify(rec.get("sig_stats", {}))])
-				# T728（T680 复核 P3-3）：三态判显式剔除事件中止场，汇总只算有效场、按回合中位数出表
+				# T728（T680 复核 P3-3）＋T725：三态判显式剔除事件中止场，汇总与 batch_sum 均只算有效场（kept）
 				var kept := []
+				var batch_sum := {"2L": 0, "2M": 0, "2N": 0, "2O": 0}
 				for c in cases:
 					c["state"] = _case_state(c, max_turns)
 					if str(c.state) != "aborted":
 						kept.append(c)
+						var cbt: Dictionary = c.get("batch_triggers", {})
+						for bk in batch_sum:
+							batch_sum[bk] = int(batch_sum[bk]) + int(cbt.get(bk, 0))
 				var agg := _aggregate(kept)
 				agg.merge(_kept_medians(cases, kept), true)
 				var gagg := _aggregate_gear(gear_samples)
