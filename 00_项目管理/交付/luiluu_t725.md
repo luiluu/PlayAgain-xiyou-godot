@@ -8,10 +8,10 @@
 ## 2026-12-08 【小A·未经审查】T725 量数脚本公共化（失败即退、失效锁回收、整机 Godot≤4、基线指纹）与五处测试脚手架修正（dev.待定）
 
 - 查重：`git log github/main --oneline | grep -iE 'run\.sh|量数|ablation|t725|公共'` 确认无重复实现；分支 `luiluu/t725` 从含 dev.1049 与 `t720` 的 `main`（`1dcaf51a6`）起；全程只改 `tests/` 与工具脚本，未改动任何游戏运行代码（`modes/`、`scenes/`、`data/` 零改动）。
-- 1 & 2. 量数公共脚本 `03_再刷重制_Godot/07_开发环境/量数公共.sh`（Bash 3.2 与 Zsh 双兼容，可 `source` 也可直接子命令执行），并新增 17 项单元测试 `03_再刷重制_Godot/07_开发环境/测试量数公共.py`，已接入 `检查.sh`（tools 组）与 `工具回归.py`（GATE）：
-  - **失效锁回收**：启动锁目录写入实际子进程 PID（`exec sh -c 'echo $PPID'`，避免 Bash 3.2 子 shell 共享 `$$`），通过二级原子锁 `${LOCKDIR}.reclaim` 序列化回收 `kill -9` 残留的死 PID 锁及超宽限期空锁；活锁绝不被抢占。
-  - **整机 Godot 计数与硬上限 4**：严格用 `pgrep -x Godot` 计数（不计 `zsh`/`bash` 外壳；`pgrep` 退出码非 0/1 或输出非数字时视为「未知」故障，`godot-count` 非零退出不伪报 0，`bench_run_godot` 等待重试并超限后以退出码 9 拒绝启动）；搭配跨车道启动预留目录 `${BENCH_LOCKDIR}.slots`，在持锁窗口内先登记槽位、拉起进程并回填真实 `godot_pid`，按「`pgrep -x Godot` 可见集合 ∪ 活跃预留槽位」去重计数，硬保证整机并发（含慢启动与并发突发竞态）恒 ≤ 4；启动器遭 `SIGKILL` 后，子进程存活期间预留槽继续生效，子进程退出后自动回收。
-  - **任一子进程失败即非零退出**：所有调用强制 `--headless --audio-driver Dummy` 与每进程独立临时 `HOME`（退出自动清理）；`--out` 经本次专用暂存目录 `.bench_stage_<pid>_XXXXXX/<basename>` 写入，校验退出码、`SCRIPT ERROR`（退出码 5）、`VP_TEST_MODE|.*isolated=true|VP_TEST_MODE_REFUSE`（退出码 6，顺手修正原 T692 `run.sh` 把正常 `isolated=false` 当异常的口径反转）、本次非空产出（退出码 4）及严格 RFC JSON 解析（退出码 8，拒绝坏 JSON／截断／`NaN`）全部通过后再原子 `mv` 发布到目标路径，绝不误认残留旧文件或覆盖合法旧结果；并行队列 `bench_run_parallel` 任一子进程失败即停止派发后续任务，等在途任务收尾后返回非零退出码，不再打印 `ALL_DONE`。
+- 1 & 2. 量数公共脚本 `03_再刷重制_Godot/07_开发环境/量数公共.sh`（Bash 3.2 与 Zsh 双兼容，可 `source` 也可直接子命令执行），并新增 20 项单元测试 `03_再刷重制_Godot/07_开发环境/测试量数公共.py`，已接入 `检查.sh`（tools 组）与 `工具回归.py`（GATE）：
+  - **失效锁回收**：启动锁目录写入实际子进程 PID（`exec sh -c 'echo $PPID'`，避免 Bash 3.2 子 shell 共享 `$$`）与唯一 `token`，通过二级原子锁 `${LOCKDIR}.reclaim` 序列化回收 `kill -9` 残留的死 PID 锁、超宽限期空锁及失效残留预留槽（绝不误删 `godot_pid` 仍存活的孤儿槽）；活锁绝不被抢占。
+  - **整机 Godot 计数与硬上限 4**：严格用 `pgrep -x Godot` 计数（不计 `zsh`/`bash` 外壳；`pgrep` 退出码非 0/1 或输出非数字、或预留槽目录不可枚举／无读写遍历权限时均视为「未知／满」故障，`godot-count`/`effective-count` 非零退出不伪报 0，`bench_run_godot` 重试超限后以退出码 9 拒绝启动）；搭配跨车道启动预留目录 `${BENCH_LOCKDIR}.slots`，由即将 `exec` 为 Godot 的同 PID 子进程先原子落盘 `godot_pid=$$` 并复检锁 `token` 确认启动锁仍归本轮持有后才 `exec` Godot，按「`pgrep -x Godot` 可见集合 ∪ 活跃预留槽位」去重计数，硬保证整机并发（含慢启动、并发突发与 PID 提交前 `kill -9` 启动器）任何时刻恒 ≤ 4；启动器异常退出后，子进程存活期间预留槽持续生效，退出后由下一次扫描／失效锁回收自动清理。
+  - **任一子进程失败即非零退出**：所有调用强制 `--headless --audio-driver Dummy` 与每进程独立临时 `HOME`（退出自动清理）；`--out` 必须是本次新写出的普通文件（开跑前即拒绝目录、指向目录的符号链接与尾部斜杠路径），经本次专用暂存目录 `.bench_stage_<pid>_XXXXXX/<basename>` 写入，校验退出码、`SCRIPT ERROR`（退出码 5）、`VP_TEST_MODE|.*isolated=true|VP_TEST_MODE_REFUSE`（退出码 6，顺手修正原 T692 `run.sh` 把正常 `isolated=false` 当异常的口径反转）、本次非空普通文件产出（退出码 4）及严格 RFC JSON 解析（退出码 8，拒绝坏 JSON／截断／`NaN`）全部通过后再经 `bench_publish_file`（`os.replace`＋发布后 `lstat` inode 核验）精确原子发布到目标路径，绝不把文件放进已有目录、绝不误认残留旧文件或覆盖合法旧结果；并行队列 `bench_run_parallel` 任一子进程失败即停止派发后续任务，等在途任务收尾后返回非零退出码，不再打印 `ALL_DONE`。
   - **开跑前基线指纹校验**：`bench_fp_check` 核对 git 提交、工程有效性及逐文件 SHA-256，变量全部使用 `${var}` 花括号展开，避免 macOS Bash 3.2 在 `LC_ALL=C` 等环境下把紧邻中文全角括号的 `$rev（` 误读为未定义变量。
 - 3 & 5a. T692 与 T678 脚本改用公共版本并实机回归：
   - `00_项目管理/归档/交付截图/luiluu_t692/量数/run.sh`：改为 `#!/usr/bin/env bash` + `set -euo pipefail` + `量数公共.sh`，开跑前校验基线指纹（3 份），改用 `bench_run_parallel` + `量数公共.sh run` 调度，子进程失败即非零退出且不打 `ALL_DONE`。
@@ -56,12 +56,25 @@
 | P3-1 | 订正本交付单第 4 节 `alien_battle.gd:1401` 路由说明：明确嫁祸转发给保护者前会递增 `_hp_resolving` 而在 `alien_battle.gd:1409` 早退、不在连命 `_shield_loss` 路径内；明确公开 `XResourceContext.gain` 在 `resource_context.gd:130-143` 已先调用 `XShieldLedger.hp_gain`，移除待补前置账本评估表述。 | 已对照 `alien_battle.gd:1398-1431` 与 `resource_context.gd:130-173` 核实无误。 |
 | P2-1 | 连命扣盾绕过坚不可摧来源钩子（`alien_battle.gd:1401`）为既有战斗代码缺陷，不在 T725 修改范围，已由协调另开战斗卡跟进。 | 本分支游戏运行代码保持零改动。 |
 
+## R2 返修（闭环小o `T725_R1_复核报告.md`）
+
+| 编号 | 返修措施 | 验证结果 |
+| --- | --- | --- |
+| P1-1 | 1）`bench_run_godot` 开跑前校验 `--out`：拒绝已有目录、指向目录的符号链接、尾部斜杠路径及 `.`/`..`（直接退出码 4，不白跑 Godot）。2）取消两处 `mv -f`，改用新增 `bench_publish_file`（`python3` `os.replace`）：精确替换目标路径，若目标在运行期间变为目录则拒绝（退出码 4），并在发布后用 `os.lstat` 核验目标为普通文件且 `(st_dev, st_ino)` 与本次暂存文件一致；同时要求暂存产出本身为普通文件（非目录、非符号链接）。 | `测试量数公共.py` 新增 `test_directory_output_target_rejected_and_blocks_all_done` 全过：覆盖预先存在目录（Bash 3.2 与 Zsh）、指向目录符号链接、尾斜杠路径、运行中途目标变为目录（`os.replace` 拦截）、暂存产出为目录，以及 T692 `run.sh` 端到端（`C_31.json` 为目录时退 4、停派 `C_32`、无 `ALL_DONE`、目录保持为空、无暂存目录残留）。 |
+| P1-2 | 1）预留目录扫描改为 `_bench_slot_helper`（`python3` `os.lstat`＋`os.access(R_OK\|X_OK)`＋`os.listdir`）：不再吞掉查槽错误，仅跳过正常退出并发释放的 `FileNotFoundError`；若预留目录无权限（`0300`/`0400`/`0000`）或槽文件不可读、或路径非目录，则返回退出码 10 且不输出计数，`bench_run_godot` 按「满／未知」拒绝放行并重试超限后退 9；启动前亦校验预留目录可读写遍历。2）`bench_acquire_lock` 增写唯一 `${lockdir}/token`，`bench_run_godot` 改由即将 `exec` 为 Godot 的同 PID 子进程（trampoline）在 `exec` 前先原子落盘带真实 `godot_pid=$$` 的预留槽，随后屏障复检 `${lockdir}/token`：若启动锁已被回收易主则自删槽退出 137、绝不 `exec` Godot；通过复检才写 `committed` 并 `exec` Godot，启动器看到 `committed` 后放锁，彻底消除「Godot 已启而槽无 PID」窗口。`bench_reclaim_stale_lock` 回收失效锁时同步清理已确认死亡的残留槽（保留存活孤儿 Godot 槽直至其退出）。 | `测试量数公共.py` 新增 `test_unreadable_slotdir_blocks_spawn_as_full` 与 `test_kill_launcher_before_pid_commit_never_exceeds_4` 全过：1）`chmod 0300` 下 `effective-count` 退 10 无输出，第二场退 9 拒启且峰值 `LIVE ≤ 4`（另覆 `0400`/`0000`）；2）在槽 `mv` 提交前暂停 trampoline 并 `SIGKILL` 持锁内层启动器，第二场回收锁启第 4 个后放行 trampoline，其复检 token 失效自退不启第 5 个（峰值 `LIVE=4`）；提交后立杀启动器且慢 Godot 延迟 1.8s（> `BENCH_LOCK_INIT_GRACE=1`）可见，孤儿槽全程挡住第二场至退出并自动回收（峰值 `LIVE=4 / VIS=4`）。 |
+
+## 已知局限
+
+- 跨车道启动预留依赖各车道共享同一 `BENCH_LOCKDIR`（及 `${BENCH_LOCKDIR}.slots`）；若某任务显式指定不同的 `BENCH_LOCKDIR` 或绕过 `量数公共.sh` 直接启动 Godot，仅能在该进程进入 `pgrep -x Godot` 可见后被计入上限。
+- 预留槽目录扫描、严格 JSON 校验与 `os.replace` 原子发布依赖本机 `python3`（缺失时一律保守失败拒启／拒发，不会退化放行）。
+- 暂存原子发布面向 macOS／POSIX 本地文件系统（暂存目录建在输出父目录下以保证同文件系统原子 `rename`），不覆盖网络文件系统或非 POSIX 文件系统语义。
+
 ## 验证
 
-- 语法检查：`python3 03_再刷重制_Godot/07_开发环境/语法检查.py` → `1369 个 .gd，0 个问题`；`/bin/bash -n` 与 `/bin/zsh -n` 检查 `量数公共.sh` 均通过
+- 语法检查：`python3 03_再刷重制_Godot/07_开发环境/语法检查.py` → `1369 个 .gd，0 个问题`；`/bin/bash -n` 与 `/bin/zsh -n` 检查 `量数公共.sh` 均通过；`git diff --check` 通过
 - 发行空壳：`python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check` → `102 个脚本，1087 个函数都有`（退出码 0）
-- 公共脚本单测：`python3 -m unittest 03_再刷重制_Godot/07_开发环境/测试量数公共.py -v` → **17/17 全部通过**（16.34s）
-- 工具回归：`python3 03_再刷重制_Godot/07_开发环境/工具回归.py` → **25/25 项全部通过**（170s，含 `量数公共脚手架`、`选测替身与 检查.sh 解析`、`交付自检与待合看板`）
+- 公共脚本单测：`python3 -m unittest 03_再刷重制_Godot/07_开发环境/测试量数公共.py -v` → **20/20 全部通过**（27.61s）
+- 工具回归：`python3 03_再刷重制_Godot/07_开发环境/工具回归.py` → **25/25 项全部通过**（163s，含 `量数公共脚手架`、`选测替身与 检查.sh 解析`、`交付自检与待合看板`）
 - 本机受影响专项（`选测.py main --list`）：`并行测试.py ... xiyou_nanoha_batch xiyou_t538_hp_audit` → `xiyou_nanoha_batch` 99/99、`xiyou_t538_hp_audit` 115/115 全部通过
 - 云端选测：没跑云端（本单仅改 `tests/` 与开发工具脚本，未改任何游戏运行代码，已在本机跑齐语法检查、发行空壳、工具回归 25/25、全部受影响专项及 9 项量数实机回归）
 
@@ -89,3 +102,5 @@
 - `b24cb02f0` T725 量数脚本公共化（失效锁回收、pgrep -x Godot ≤4、失败即退、基线指纹）与五处测试脚手架修正
 - `e764323ee` T725 交付单入仓（8 项验收实测、alien_battle:1401 核查结论、工具回归 25/25）
 - `211f40d53` T725 R1 返修：本次暂存路径＋严格 JSON 校验、跨车道启动预留硬上限 4 与 pgrep 故障处理
+- `85ecd8741` T725 交付单补 R1 返修节与 P3-1 路由订正、P2-1 另开卡注明
+- `58ad65d1e` T725 R2 返修：目录目标拒绝＋os.replace 原子发布、预留目录无权限拒启与 PID 先落盘防强杀竞态
