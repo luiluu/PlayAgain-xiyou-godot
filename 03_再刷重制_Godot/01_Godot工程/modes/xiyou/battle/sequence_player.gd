@@ -38,8 +38,8 @@ var cmds: Array = []
 var done := false
 ## ACTION COMMON EVENT / COMMON EVENT 预约了公共事件：下一帧 BattleManager.updateEvent 占掉（事件本身不在这里执行）
 var _event_pending := false
-## T766 R2：同一条 ACTION EFFECT 内含多次反击／反射时，第二次及之后的结果段暂存到此队列，
-## 等前一次反击／反射的播报横幅与动画等待完成后再继续播放，避免同帧互相覆盖
+## T766 R2/R3：仅西游档李逍遥紧凑分片的 ACTION EFFECT（带 split_reactions 且 XXiaoyao.COMPACT_SEQ 为真）内含多次反击／反射时，
+## 第二次及之后的结果段暂存到此队列，等前一次反击／反射的播报横幅与动画等待完成后再继续播放，避免同帧互相覆盖；其余技能与天启篇不拆段
 var _pending_results: Array = []
 ## 正在执行的序列指令（读它的 moves 快照）
 var _cur: Dictionary = {}
@@ -359,7 +359,10 @@ func _exec(e: Dictionary) -> bool:
 			_event_pending = skill.get("effects", []).any(func(ef): return int(ef.get("code", 0)) == 44 and int(ef.get("dataId", 0)) > 0)
 			return false
 		"ACTION EFFECT":
-			return not _play_results_chunk(_results())
+			if XXiaoyao.COMPACT_SEQ and bool(e.get("split_reactions", false)):
+				return not _play_results_chunk(_results())
+			_play_results(_results())
+			return true
 		"ANI WAIT", "ANIWAIT", "ANIMATION WAIT":
 			wait_count = int(_num(args, 0, 0)) * XConfig.battle_speed()
 			return false

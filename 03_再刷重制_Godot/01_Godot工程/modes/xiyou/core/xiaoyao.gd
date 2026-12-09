@@ -19,7 +19,8 @@ extends RefCounted
 ## - POPUP_CAP（照 T730 B1，D319）：西游档李逍遥 9926 单次行动每个目标最多显示 96 个 HP 伤害数字（与轮回困难 1460/1461、started_popups、
 ##   user_popups 共用额度），超出的段数伤害、击杀、伤害统计、连击数照常结算、不再追加弹字。
 ## - COMPACT_SEQ：李逍遥全体剑招（西游档 9926、天启篇 9926／10753）合并 target 阶段按 all_targets 重复播出的动画／156 帧等待／空日志等待，
-##   改为 1 轮全体剑雨演出；保留逐段实时快照、反击／状态变化完整日志操作与每条作用指令后的公共事件检查点，结算与随机流零改动。
+##   改为 1 轮全体剑雨演出；西游档紧凑分片的 ACTION EFFECT 标 split_reactions，由 XSequencePlayer 在同分片多次反击／反射时分段播放（受本开关控制，天启篇与其他技能不拆段）；
+##   保留逐段实时快照、反击／状态变化完整日志操作与每条作用指令后的公共事件检查点，结算与随机流零改动。
 
 const ACTOR := 165
 const SKILL_WANJIAN := 9926
@@ -445,6 +446,7 @@ static func _emit_chunked_effects(seq: XActionSequence, runs: Array, mult: int, 
 		if seq.stream != null:
 			seq.stream.gate()
 		var eff_mark := seq._visual_entry("ACTION EFFECT", [])
+		eff_mark["split_reactions"] = true
 		seq.logs.append(eff_mark)
 		var mark_ref := [eff_mark]
 		_run_grouped_effects(seq, slice_runs, mult, is_target_phase, yields_after, 0, has_more_slices, mark_ref, false)
@@ -531,6 +533,8 @@ static func _run_mid_checkpoint(seq: XActionSequence, mark_ref: Array) -> bool:
 		if seq.stream != null:
 			seq.stream.gate()
 		var next_mark := seq._visual_entry("ACTION EFFECT", [])
+		if _is_xiyou(logic):
+			next_mark["split_reactions"] = true
 		seq.logs.append(next_mark)
 		if not mark_ref.is_empty():
 			mark_ref[0] = next_mark

@@ -25,10 +25,31 @@ extends Node
 ##     - P2-1 公共事件改动目标（336 原地变身成物抗不同敌人）及无可见记录静默公共事件：检查点后作废外层行动伤害查表，
 ##       比对变身后首个重用档位伤害、B 最终 HP 与伤害账与逐段路径完全一致
 ##     - P2-2 同一紧凑分片内多次反击：通过 XSequencePlayer 逐帧验证两位反击者各有可见横幅播报且第二次反击在前一次反击动画等待结束后才开始
+## 12. R3 核查反例回归：
+##     - P2 非李逍遥全体技能（1 号角色 160 万剑诀、Troop 2 两敌满反击、4 倍速）两次反击动画同一帧开始，天启篇与关 COMPACT_SEQ 不拆段
+##     - P3-1 after_hit 反击拆段前后 pushBaseLine 与 popBaseLine 数量相等且无基线栈下溢
 
 class _QuietBattle extends XBattleScene:
 	func _main() -> void:
 		pass
+
+class _BaseLineCountingPlayer extends XSequencePlayer:
+	var push_count := 0
+	var pop_count := 0
+	var underflow := 0
+
+	func _log_update() -> void:
+		var before_len := methods.size()
+		var head := str(methods[0][0]) if before_len > 0 else ""
+		var before_base := base_lines.size()
+		super._log_update()
+		if methods.size() < before_len:
+			if head == "pushBaseLine":
+				push_count += 1
+			elif head == "popBaseLine":
+				pop_count += 1
+				if before_base <= 0:
+					underflow += 1
 
 class _CEProbeLogic extends XBattleLogic:
 	var invoke_calls := 0
@@ -482,6 +503,9 @@ func _run() -> void:
 	# 11. R2 核查反例与回归断言（P2-1 公共事件变身/静默事件作废查表；P2-2 同分片多次反击逐帧不覆盖）
 	_test_r2_ce_transform_invalidates_cache()
 	await _test_r2_multi_counter_visual()
+
+	# 12. R3 核查反例与回归断言（P2 非李逍遥全体技能两次反击同帧开始、天启篇与关开关不拆段）
+	await _test_r3_non_xiaoyao_counter_same_frame()
 
 	_reset_switches()
 	var passed := results.filter(func(r): return r.passed).size()
@@ -1120,7 +1144,8 @@ func _test_r2_multi_counter_visual() -> void:
 	var both_in_same_chunk := target_eff_indices.size() == 1 and target_counters.has(foe_a) and target_counters.has(foe_b)
 	check("r2_p2_2_counters_in_same_compact_chunk", both_in_same_chunk, {"eff_count": target_eff_indices.size(), "counters": target_counters.size()})
 
-	# 逐帧播放 target 段，检查两位反击者各有可见播报且所有反击动画与播报先后严格不重叠
+	# 逐帧播放 target 段，检查两位反击者各有可见播报且所有反击动画与播报先后严格不重叠，
+	# 并同步统计 after_hit 反击拆段前后 pushBaseLine / popBaseLine 数量完全相等且无基线栈下溢（R3 P3-1）
 	var target_end := seq_end
 	for idx in range(target_phase_idx + 1, seq_end):
 		if logs[idx] is Dictionary and logs[idx].get("type") == "seq_phase":
@@ -1128,18 +1153,34 @@ func _test_r2_multi_counter_visual() -> void:
 			break
 	var play_entries := logs.slice(target_phase_idx, target_end)
 	play_entries.append({"type": "seq_end"})
+	# 提取同一批真实 after_hit 反击结果，计算拆段前（直接 _play_results）的 pushBaseLine / popBaseLine 数量
+	var raw_target_results := []
+	if target_eff_indices.size() == 1:
+		var ridx := int(target_eff_indices[0]) + 1
+		while ridx < target_end and not str(logs[ridx].get("type", "")).begins_with("seq"):
+			raw_target_results.append(logs[ridx])
+			ridx += 1
+	var after_hit_cnt := raw_target_results.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "counter" and bool(x.get("after_hit", false))).size()
+	var pre_player := XSequencePlayer.create(scene, logs[seq_start - 1], [])
+	pre_player._play_results(raw_target_results)
+	var pre_push := pre_player.methods.filter(func(m): return str(m[0]) == "pushBaseLine").size()
+	var pre_pop := pre_player.methods.filter(func(m): return str(m[0]) == "popBaseLine").size()
 	var banner_a: String = str(XDB.system().terms.messages.counterAttack).replace("%1", foe_a.display_name())
 	var banner_b: String = str(XDB.system().terms.messages.counterAttack).replace("%1", foe_b.display_name())
 	var a_banner_frames := []
 	var b_banner_frames := []
 	var anim_windows := {}  # anim instance_id -> {"start": int, "end": int, "banner": String}
 	var anim_order := []
-	var saw_target_eff := false
-	var player := XSequencePlayer.create(scene, logs[seq_start - 1], play_entries)
+	var saw_st := {"eff": false}
+	var player := _BaseLineCountingPlayer.new()
+	player.scene = scene
+	player.user = logs[seq_start - 1].user
+	player.skill = logs[seq_start - 1].skill
+	player.entries = play_entries
 	player.on_frame = func(p: XSequencePlayer):
-		if not saw_target_eff and p.cmds.any(func(c): return str(c[1]) == "ACTION EFFECT"):
-			saw_target_eff = true
-		if not saw_target_eff:
+		if not saw_st.eff and p.cmds.any(func(c): return str(c[1]) == "ACTION EFFECT"):
+			saw_st.eff = true
+		if not saw_st.eff:
 			return
 		var cur_banner := str(scene._log_lines[0].text) if not scene._log_lines.is_empty() else ""
 		if cur_banner == banner_a:
@@ -1155,6 +1196,33 @@ func _test_r2_multi_counter_visual() -> void:
 				else:
 					anim_windows[aid].end = p.frame
 	await player.play()
+	check("r3_p3_1_after_hit_split_baseline_balanced",
+		after_hit_cnt >= 2 and pre_push > 0 and pre_push == pre_pop
+		and player.push_count == player.pop_count and player.push_count == pre_push and player.pop_count == pre_pop
+		and player.underflow == 0 and player.base_lines.is_empty(),
+		{"after_hit": after_hit_cnt, "pre": [pre_push, pre_pop], "post": [player.push_count, player.pop_count], "underflow": player.underflow, "left": player.base_lines.size()})
+
+	# R3 P2：关 COMPACT_SEQ 时，即使带 split_reactions 标记也不拆段（直接回原版行为）
+	XXiaoyao.COMPACT_SEQ = false
+	var off_player := XSequencePlayer.create(scene, logs[seq_start - 1], play_entries)
+	var off_anim_starts := {}
+	var off_st := {"eff": false}
+	off_player.on_frame = func(p: XSequencePlayer):
+		if not off_st.eff and p.cmds.any(func(c): return str(c[1]) == "ACTION EFFECT"):
+			off_st.eff = true
+		if not off_st.eff:
+			return
+		for anim_node in p.anims:
+			if is_instance_valid(anim_node) and anim_node.is_inside_tree() and anim_node.target == scene.sprites[a]:
+				var aid: int = anim_node.get_instance_id()
+				if not off_anim_starts.has(aid):
+					off_anim_starts[aid] = p.frame
+	await off_player.play()
+	var off_start_vals: Array = off_anim_starts.values()
+	var off_all_same := off_start_vals.size() == target_counters.size() and off_start_vals.size() >= 2 \
+		and off_start_vals.all(func(fr): return int(fr) == int(off_start_vals[0]))
+	check("r3_p2_compact_seq_off_no_split", off_all_same, {"starts": off_start_vals, "expect_cnt": target_counters.size()})
+	XXiaoyao.COMPACT_SEQ = true
 
 	var non_overlapping := anim_order.size() == target_counters.size() and anim_order.size() >= 2
 	for k in range(1, anim_order.size()):
@@ -1187,6 +1255,142 @@ func _test_r2_multi_counter_visual() -> void:
 		{"type": "hit", "user": foe_b, "target": a, "counter": true},
 	]
 	check("r2_p2_2_split_non_after_hit", XSequencePlayer._split_before_next_reaction(synth) == 2, XSequencePlayer._split_before_next_reaction(synth))
+
+	state_tbl.resize(orig_st_size)
+	scene.queue_free()
+	for sp in XSound._players:
+		if is_instance_valid(sp):
+			sp.stop()
+	XConfig.set_flag("CombatSkillAnimation", prev_anim)
+	XConfig.set_flag("battleCamera", prev_cam)
+	XConfig.set_battle_speed(prev_speed)
+	_reset_switches()
+
+
+## R3 P2：非李逍遥全体技能（1 号角色 160 万剑诀、Troop 2 两敌满反击、4 倍速）两次反击动画同一帧开始，且天启篇不标 split_reactions
+func _test_r3_non_xiaoyao_counter_same_frame() -> void:
+	_reset_switches()
+	_reset_tianqi()
+	var prev_anim := XConfig.flag("CombatSkillAnimation")
+	var prev_speed := XConfig.battle_speed()
+	var prev_cam := XConfig.flag("battleCamera")
+	XConfig.set_flag("CombatSkillAnimation", true)
+	XConfig.set_flag("battleCamera", false)
+	XConfig.set_battle_speed(1)  # 4 倍速
+	for anim in XDB.table("Animations"):
+		if anim is Dictionary:
+			for tm in anim.get("timings", []):
+				tm.erase("se")
+
+	var s := XState.new_game(int(XDB.plugin("Vitsuno_Difficulty").get("Init Difficulty ID", 2)), 1, [8])
+	s.switches[2494] = true
+	s.party.clear()
+	s.battle_slots.clear()
+	s.add_actor(1)
+	XState.current = s
+	s.actor_max_level = 99
+	var a1 := s.actor(1)
+	a1.change_level_mv(99)
+	a1.add_param(0, 1e12)
+	a1.param_mark_dirty()
+	a1.param_refresh()
+	a1.recover_all()
+
+	var scene := _QuietBattle.new()
+	scene.setup(TROOP_3, true, false, {})
+	add_child(scene)
+	await get_tree().physics_frame
+
+	var lg := scene.logic
+	lg.enemies[2].hidden = true
+	var state_tbl: Array = XDB.table("States")
+	var orig_st_size := state_tbl.size()
+	var cnt_state_id := orig_st_size
+	state_tbl.append({
+		"id": cnt_state_id,
+		"name": "测试满反击R3",
+		"traits": [{"code": 22, "dataId": 6, "value": 1.0}],
+		"note": "",
+		"meta": {},
+		"iconIndex": 0,
+		"restriction": 0,
+		"autoRemovalTiming": 0,
+		"removeAtBattleEnd": true,
+	})
+	for i in 2:
+		var e: XEnemy = lg.enemies[i]
+		var p: Array = (e.data().params as Array).map(func(v): return float(v))
+		p[0] = 1e15
+		e.zq_ref = {"p": p, "k": 1.0}
+		e.param_mark_dirty()
+		e.param_refresh()
+		e.recover_all()
+		e.add_state(cnt_state_id)
+
+	var sk160 := XDB.rec("Skills", 160)
+	var logs := lg.execute(a1, sk160, lg.enemies[0], true)
+	var seq_start := -1
+	var whole_phase_idx := -1
+	var target_phase_idx := -1
+	var seq_end := -1
+	for idx in logs.size():
+		var x = logs[idx]
+		if not (x is Dictionary):
+			continue
+		if seq_start < 0 and x.get("type") == "seq_phase":
+			seq_start = idx
+		if x.get("type") == "seq_phase" and x.get("phase") == "whole":
+			whole_phase_idx = idx
+		if x.get("type") == "seq_phase" and x.get("phase") == "target":
+			target_phase_idx = idx
+		if x.get("type") == "seq_end":
+			seq_end = idx
+			break
+	var whole_eff_flagged := false
+	var whole_counter_cnt := 0
+	for idx in range(whole_phase_idx + 1, target_phase_idx):
+		var x = logs[idx]
+		if x is Dictionary and x.get("type") == "seq" and x.get("name") == "ACTION EFFECT":
+			if bool(x.get("split_reactions", false)):
+				whole_eff_flagged = true
+		elif x is Dictionary and x.get("type") == "counter":
+			whole_counter_cnt += 1
+	check("r3_p2_non_xiaoyao_160_whole_two_counters", not whole_eff_flagged and whole_counter_cnt == 2,
+		{"flagged": whole_eff_flagged, "counters": whole_counter_cnt})
+
+	# 逐帧播放整段，捕捉 whole 阶段 ACTION EFFECT 触发的两次反击动画开始帧（同时验真 4 倍速 speed=1 与默认速 speed=4 对齐报告第 134 帧）
+	var play_entries := logs.slice(seq_start, seq_end + 1)
+	for spd in [1, 4]:
+		XConfig.set_battle_speed(spd)
+		var player := XSequencePlayer.create(scene, logs[seq_start - 1], play_entries)
+		var whole_counter_starts := []
+		var seen_anims := {}
+		var st := {"in_whole_eff": false, "left_whole": false}
+		player.on_frame = func(p: XSequencePlayer):
+			if not st.left_whole and p.phase == "actionTargetList":
+				st.left_whole = true
+			if not st.in_whole_eff and not st.left_whole and p.cmds.any(func(c): return str(c[1]) == "ACTION EFFECT"):
+				st.in_whole_eff = true
+			if not st.in_whole_eff or st.left_whole:
+				return
+			for anim_node in p.anims:
+				if is_instance_valid(anim_node) and anim_node.is_inside_tree() and anim_node.target == scene.sprites[a1]:
+					var aid: int = anim_node.get_instance_id()
+					if not seen_anims.has(aid):
+						seen_anims[aid] = true
+						whole_counter_starts.append(p.frame)
+		await player.play()
+		check("r3_p2_non_xiaoyao_160_counters_same_frame_spd%d" % spd,
+			whole_counter_starts.size() == 2 and int(whole_counter_starts[0]) == int(whole_counter_starts[1]),
+			{"spd": spd, "starts": whole_counter_starts, "total_frames": player.frame})
+
+	# 另验天启篇李逍遥紧凑分片不标 split_reactions（天启篇回到拆段前行为）
+	var btq := _make_battle(true, TROOP_3, WEAPON_LUXIAN, 2, 1e12)
+	var ltq: XBattleLogic = btq[0]
+	var tq_logs := ltq.act(btq[1], XDB.rec("Skills", 10753), ltq.enemies[0])
+	var tq_flagged := tq_logs.filter(func(x): return x is Dictionary and bool(x.get("split_reactions", false))).size()
+	check("r3_p2_tianqi_no_split_reactions", tq_flagged == 0, tq_flagged)
+	_reset_tianqi()
 
 	state_tbl.resize(orig_st_size)
 	scene.queue_free()
