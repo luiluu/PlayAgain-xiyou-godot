@@ -10,8 +10,9 @@
 - 玩家可见：西游档大厅四阶段利姆露漫画尾段（P11）补齐轻快魔素收束、紫蓝余颤、轻风与碎纸尾音托底，消除长静音；四阶段 9 秒实机变身演出全部 21 条音效完整发声并经限幅防削波。
 - **漫画 P11 段重混**（`03_再刷重制_Godot/01_Godot工程/content/rift4/rift4_comic_sfx.ogg`）：保留原轨 P1–P10（`0.0–21.8s`，含 P9 `16.70–17.00s` 蓄力静默窗），重混 P11（`21.8–32.5s`）；全部复用工程既有 SE（`Magic2`、`Starlight`、`Heal2`、`Flash1`、`Darkness1`、`Wind1`、`Wind2`、`Wind3`，未新增外部素材），补齐分镜 v0.1 §5／v0.3 P2-3 所列 `21.8s` 轻快魔素收束、`25.7s` 紫蓝余颤、`27.2s` 轻风拂动、`30.2s` 纸屑散尾音（衔接 D325 `30.9–32.5s` 碎纸收尾与柔淡出）及全段轻快魔素微风微响托底。实测 P11 在 `-50 dB` 阈值下 `>= 0.5s` 与 `>= 2.0s` 静音段均为 **0 处**；P11 响度对齐三阶漫画 P11（`rift3_comic_sfx.ogg` `21.8–30.5s`：`mean=-30.8 dB`、`max=-8.3 dB`、`I=-19.1 LUFS`、`TP=-8.3 dBFS`），四阶新版 P11 为 `mean=-28.0 dB`（差 `+2.8 dB`）、`max=-9.7 dB`（差 `-1.4 dB`）、`I=-23.3 LUFS`（差 `-4.2 dB`）、`TP=-9.7 dBFS`（差 `-1.4 dB`），全指标差值均 `<= 6 dB`。
 - **9 秒演出发声池与限幅**（`03_再刷重制_Godot/01_Godot工程/modes/xiyou/map/lobby_stage4_transform.gd:44-46,118-120,786-851,1074`）：由原 4 槽 `AudioStreamPlayer` 池改为按 cue 独立 `AudioStreamPlayer`（完整版 21 槽、简版 2 槽，跳过／取消／结束照旧全部立即停音），补回原先被挤掉的 `4.50s Crash`、`6.00s Earth4`、`6.00s Darkness1` 及多条 `Collapse`/`Break`；同步重平衡 21 条 cue 增益（降低 9 轨并发 `Collapse1～4` 叠底至 `0.24` 以凸显 `4.5s Crash` 与 `6.0s Earth4`），并通过专属子总线 `XiyouStage4Transform`（送入 `XiyouSE`，继续受玩家 SE 音量与静音控制）挂载 `AudioEffectHardLimiter`（`ceiling_db=-1.5`、`release=0.1`），离线实测未限幅 21 轨叠加 `True Peak=-1.3 dBFS`、经 `-1.5 dBFS` 限幅后 `True Peak=-1.5 dBFS <= -1.0 dBFS`。
-- **隔离与体积**：仅改动西游档独占文件，天启篇零改动；`rift4_comic_sfx.ogg` 源体积增量 `+69,992 B`（`202,164 → 272,156 B`，`+68.4 KB`），Godot 导入产物 `.oggvorbisstr` 增量 `+69,884 B`（`215,843 → 285,727 B`，`+68.2 KB`），连同脚本增量 `+1,418 B`（`+1.4 KB`），热更补丁 `.pck` 预估总增量约 **`+70 KB`（`+0.07 MB`）**。
-- **专项测试**（`03_再刷重制_Godot/01_Godot工程/tests/xiyou_lobby_stage4_transform.gd:350-388`）：新增 `natural.sfx_all_21_played`（校验 21/21 全部发声、0 丢弃，且 `Crash`/`Earth4`/`Darkness1`/3 条 `Break` 均已触发）与 `natural.sfx_limiter_bus`（校验 `XiyouStage4Transform → XiyouSE` 路由及 `AudioEffectHardLimiter.ceiling_db <= -1.0`）。
+- **9 秒演出提层/复原已释放对象修复（R1，对 cc 核查报告 P2）**（`03_再刷重制_Godot/01_Godot工程/modes/xiyou/map/lobby_stage4_transform.gd:393-416`）：`_apply_lifts()`（原 `:402`）、`_restore_lifts()`（原 `:410`）及 `_lift()`（原 `:395`）改为先用 `is_instance_valid(row[0])` 判活再赋给 `CanvasItem` 有类型变量，消除演出中途被提层活节点提前释放时触发 `SCRIPT ERROR: Trying to assign invalid previously freed instance` 并中断后续存活节点提层/复原的问题；正常节点提层与复原行为不变。
+- **隔离与体积**：仅改动西游档独占文件，天启篇零改动；`rift4_comic_sfx.ogg` 源体积增量 `+69,992 B`（`202,164 → 272,156 B`，`+68.4 KB`），Godot 导入产物 `.oggvorbisstr` 增量 `+69,884 B`（`215,843 → 285,727 B`，`+68.2 KB`），连同脚本增量 `+1,480 B`（`+1.4 KB`），热更补丁 `.pck` 预估总增量约 **`+70 KB`（`+0.07 MB`）**。
+- **专项测试**（`03_再刷重制_Godot/01_Godot工程/tests/xiyou_lobby_stage4_transform.gd:350-388,763-838`）：新增 `natural.sfx_all_21_played`、`natural.sfx_limiter_bus`（21/21 发声与限幅总线），以及 R1 回归用例 `freed_lifted`（`freed_lifted.skip_after_freed`、`freed_lifted.same_map_cancel`、`freed_lifted.other_map_leave`：制造热切前释放＋热切后释放再跳过、同图重定位取消、跨图离图取消三种时序，确认 0 脚本错误且其余存活节点照常提层与复原；反向验证修复前稳定复现 `:402`/`:410` `SCRIPT ERROR` 且断言失败，修复后 `7/7 passed`、0 行 stderr）。
 
 ---
 
@@ -52,7 +53,7 @@
 | --- | ---: | ---: | ---: | --- |
 | `03_再刷重制_Godot/01_Godot工程/content/rift4/rift4_comic_sfx.ogg` | `202,164 B` | `272,156 B` | `+69,992 B` (`+68.4 KB`) | 源文件（P11 由 7.3s 死寂补齐为连续微响＋4 处事件） |
 | 对应导入产物 `.godot/imported/rift4_comic_sfx.ogg-*.oggvorbisstr` | `215,843 B` | `285,727 B` | `+69,884 B` (`+68.2 KB`) | 实际入 `.pck` 资产 |
-| `03_再刷重制_Godot/01_Godot工程/modes/xiyou/map/lobby_stage4_transform.gd` | `33,135 B` | `34,553 B` | `+1,418 B` (`+1.4 KB`) | 脚本增量 |
+| `03_再刷重制_Godot/01_Godot工程/modes/xiyou/map/lobby_stage4_transform.gd` | `33,135 B` | `34,615 B` | `+1,480 B` (`+1.4 KB`) | 脚本增量（含 R1 提层/复原判活修复） |
 | **热更补丁 `.pck` 预估净增量** | — | — | **约 `+70 KB`（`+0.07 MB`）** | 未新增外部素材；`.import` 无变更；天启篇零改动 |
 
 ---
@@ -77,14 +78,19 @@
 
 ## 验证
 
-- **云端整轮（`--mode full`）**：**通过**（915/915 场景、16 分片全绿，最长一片 23.6 分钟；偶发 `xiyou_lobby_stage4_transform.tscn` 并行重跑通过；运行页：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/48184859931 ）。
-- **本机专项（Godot 4.7.2，`--headless --audio-driver Dummy`，隔离临时 `HOME`，单场景 `timeout 300`）**：
-  - `res://tests/xiyou_lobby_stage4_transform.tscn`：`92/92 passed`（含新增 `natural.sfx_all_21_played`、`natural.sfx_limiter_bus`）
+- **R1 云端整轮（`--mode full`，提交 `aacd61450`）**：**通过**（915/915 场景、16 分片全绿、**0 偶发** `flaky: []`，最长一片 20.7 分钟；运行页：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/48194371648 ）。
+- **R1 本机 10 连跑（Godot 4.7.2，`--headless --audio-driver Dummy`，`-s res://tests/test_main_loop.gd`，同时 2 进程，独立临时 `HOME`，单次 `timeout 300`）**：
+  - `res://tests/xiyou_lobby_stage4_transform.tscn`：**10/10 全干净**（均 `rc=0`、`95/95 passed`、`stderr_lines=0`、0 条 `SCRIPT ERROR`／`ERROR:`／`ObjectDB` 泄漏，单次耗时 `228.6–230.5s`）。
+  - 反向验证 `--only=freed_lifted`：修复前稳定复现 `:402`/`:410` `SCRIPT ERROR` 且 `5/7`（2 项断言失败）；修复后 `7/7 passed`、0 行 stderr。
+- **首轮本机专项（Godot 4.7.2，Dummy 音频，独立临时 `HOME`）**：
   - `res://tests/xiyou_rift4_anim.tscn`：`42/42 passed`
   - `res://tests/xiyou_rift4_anim_player.tscn`：`110/110 passed`
   - `res://tests/xiyou_rift4_anim_fx.tscn`：`40/40 passed`
-- **静态与门禁**：`发行空壳.py check` 退出码 `0`（102 脚本、1087 函数全齐）；`语法检查.py` 退出码 `0`（1380 个 `.gd`、0 问题）；`交付自检.py` 退出码 `0`。
+  - 首轮云端整轮（提交 `3fa06b2b9`）：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/48184859931
+- **静态与门禁**：`语法检查.py --base main` 退出码 `0`（1380 个 `.gd`、0 问题）；`发行空壳.py check` 退出码 `0`（102 脚本、1087 函数全齐）；`工具回归.py` 退出码 `0`（25/25 全部通过）；`交付自检.py` 退出码 `0`。
 
 ## 本分支提交
 
 - `3fa06b2b9` T761 修复四阶段漫画 P11 死寂与 9 秒演出音效丢音削波
+- `1c658e9f6` T761 交付单：漫画 P11 混音与 9 秒演出音效修复、云端整轮通过
+- `aacd61450` T761 R1 修复四阶段变身演出提层/复原已释放对象脚本错误
