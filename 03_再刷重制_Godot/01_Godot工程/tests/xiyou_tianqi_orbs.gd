@@ -210,6 +210,86 @@ func _run() -> void:
 	_check("tq_card_view", _amp(cv, "2") == snappedf(base_d + 0.1, 0.0001) and _amp(XTianqiOrbs.card_view(cv), "2") == _amp(cv, "2"), _amp(cv, "2"))
 	_check("tq_cap_text", str(XDB.rec("Items", 2947).note).contains("text=" + XTianqiOrbs.CAP_TEXT + " size=")
 		and str(XDB.rec("Items", 3301).note).contains("text=" + XTianqiOrbs.CAP_TEXT + " size="))
+	# T550（T518 复核 P3-5）：运行期切换 SMALL_ON／ATTR_CAP 不必手动 clear_cache，config 与物品视图立刻刷新
+	var life5_id := int(cfg.families[11].ids[4])
+	var _warm_l5 := XDB.rec("Items", life5_id)
+	var _warm_w1 := XDB.rec("Items", 3301)
+	XTianqiOrbs.SMALL_ON = false
+	var cfg_s_off := XOrbs.config()
+	var l5_off := XDB.rec("Items", life5_id)
+	XTianqiOrbs.SMALL_ON = true
+	var cfg_s_on := XOrbs.config()
+	var l5_on := XDB.rec("Items", life5_id)
+	_check("t550_p35_small_on_runtime_cache",
+		cfg_s_off.items[str(life5_id)].effects == ["最大生命+6%", "每回合生命回复（最大生命）+6%"]
+		and str(l5_off.description).contains("每回合生命回复（最大生命）+6%")
+		and not str(l5_off.description).contains("+15%")
+		and cfg_s_on.items[str(life5_id)].effects == ["最大生命+6%", "每回合生命回复（最大生命）+15%"]
+		and str(l5_on.description).contains("每回合生命回复（最大生命）+15%"),
+		[cfg_s_off.items[str(life5_id)].effects, l5_off.description, cfg_s_on.items[str(life5_id)].effects])
+	XTianqiOrbs.ATTR_CAP = false
+	var n2947_off := str(XDB.rec("Items", 2947).note)
+	var n3301_off := str(XDB.rec("Items", 3301).note)
+	XTianqiOrbs.ATTR_CAP = true
+	var n2947_on := str(XDB.rec("Items", 2947).note)
+	var n3301_on := str(XDB.rec("Items", 3301).note)
+	_check("t550_p35_attr_cap_runtime_cache",
+		n2947_off.contains("text=" + XTianqiOrbs.CAP_TEXT_OLD + " size=")
+		and not n2947_off.contains("text=" + XTianqiOrbs.CAP_TEXT + " size=")
+		and n3301_off.contains("text=" + XTianqiOrbs.CAP_TEXT_OLD + " size=")
+		and not n3301_off.contains("text=" + XTianqiOrbs.CAP_TEXT + " size=")
+		and n2947_on.contains("text=" + XTianqiOrbs.CAP_TEXT + " size=")
+		and n3301_on.contains("text=" + XTianqiOrbs.CAP_TEXT + " size="),
+		[n2947_off.contains(XTianqiOrbs.CAP_TEXT_OLD), n3301_off.contains(XTianqiOrbs.CAP_TEXT_OLD),
+		 n2947_on.contains(XTianqiOrbs.CAP_TEXT), n3301_on.contains(XTianqiOrbs.CAP_TEXT)])
+
+	# T550（T518 复核 P3-5）：param_cap／cap_actor_hrg 调 cap_drops 前先滤普通坐骑，老档坐骑镶高阶同族珠不再把身上第 3 件踢出计额
+	var ma: XActor = s.members()[0]
+	var saved_eq := ma.equips.duplicate()
+	for idx in ma.equips.size():
+		ma.equips[idx] = null
+	var mslots := ma.equip_slots()
+	var mount_slot := mslots.find(XTianqiGear.MOUNT)
+	var mt := XGear.create("armor", 4472, s)  # 白马（普通坐骑 etype 16）
+	mt["instanceId"] = "t550_p35_mount"
+	mt["augmentSlots"] = [XOrbs.ARMOR_TYPE]
+	XOrbs.ensure(mt)
+	_inlay(s, mt, int(cfg.families[11].ids[4]))  # 坐骑镶 5 阶长生
+	if mount_slot >= 0:
+		ma.equips[mount_slot] = mt
+	var armor_ets := [3, 4, 5]
+	for ai in armor_ets.size():
+		var sl := mslots.find(armor_ets[ai])
+		var ga := XGear.create("armor", 1, s)
+		ga["instanceId"] = "t550_p35_a%d" % ai
+		ga["traits"] = []
+		ga["augmentSlots"] = [XOrbs.ARMOR_TYPE]
+		XOrbs.ensure(ga)
+		_inlay(s, ga, int(cfg.families[11].ids[3]))  # 身上 3 件各镶 4 阶长生（MHP +5%×3 = +15%，HRG +10%×3 = +30%）
+		if sl >= 0:
+			ma.equips[sl] = ga
+	var art_slot := mslots.find(XTianqiGear.ARTIFACT)
+	var hub := XGear.create("armor", 7940, s)  # 成长神器 "头顶"（hubris 桶）
+	hub["instanceId"] = "t550_p35_hub"
+	hub["traits"] = [{"code": 21.0, "dataId": 0.0, "value": 1.20}]  # hub_traits = +20%；加 3 颗 4 阶长生 +15% = +35% > 30%（超 5%）
+	if art_slot >= 0:
+		ma.equips[art_slot] = hub
+	ma.refresh_passive()
+	ma.param_mark_dirty()
+	var pcap_base := 1.35
+	var pcap_f := XTianqiLedger.param_cap(ma, 0, pcap_base, 1.0)
+	var pcap_expect := (pcap_base - 0.05) / pcap_base
+	var hrg_capped := XTianqiLedger.cap_actor_hrg(ma, 0.35, 0.0, 0.0, 0.0)
+	_check("t550_p35_param_cap_filters_mount",
+		mount_slot >= 0 and ma.equips[mount_slot] == mt and XTianqiGear.plain_mount(mt) and absf(pcap_f - pcap_expect) < 1e-6,
+		[mount_slot, mount_slot >= 0 and ma.equips[mount_slot] == mt, XTianqiGear.plain_mount(mt), pcap_f, pcap_expect])
+	_check("t550_p35_hrg_filters_mount",
+		absf(hrg_capped - 0.35) < 1e-6,
+		[hrg_capped, 0.35])
+	ma.equips = saved_eq
+	ma.refresh_passive()
+	ma.param_mark_dirty()
+
 	_check("tq_cap_filter", XOrbs.filter_traits(vs.reduce(func(acc, e): return acc + e.traits, []), four).filter(func(t): return t.has("_codexOrb") and int(t.dataId) == 4).size() == 3)
 
 	# 鉴定不出旧宝珠
