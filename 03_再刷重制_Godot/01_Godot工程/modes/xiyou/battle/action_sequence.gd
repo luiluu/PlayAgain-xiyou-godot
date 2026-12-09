@@ -94,6 +94,7 @@ func run() -> Array:
 	_phase_entered = false
 	_performed_finish = false
 	_sync_state_reserves()
+	XXiaoyao.begin_action(logic, user, skill)
 	var seq: Dictionary = skill.yepSeq
 	for phase in PHASES:
 		if phase != "setup":
@@ -113,6 +114,9 @@ func run() -> Array:
 		if _seq_open:
 			_phase_entered = true
 			logs.append({"type": "seq_phase", "phase": phase, "empty": list.is_empty()})
+		if XXiaoyao.compact_active(logic, user, skill) and (phase == "whole" or phase == "target"):
+			if XXiaoyao.run_compact_phase(self, phase, list):
+				continue
 		if phase == "target":
 			# createTargetActions：没有目标时仍以空目标跑一遍（setTargets([undefined])）
 			var first := true
@@ -126,6 +130,7 @@ func run() -> Array:
 					break
 		else:
 			_run_list(list)
+	XXiaoyao.end_action(logic)
 	if _seq_open:
 		logs.append({"type": "seq_end"})
 		_seq_open = false
@@ -343,6 +348,7 @@ func _action_effect(args: Array) -> void:
 			if t.is_dead():
 				continue
 		var got: Array = logic.mark_views(logic._invoke(user, sk, t))
+		XXiaoyao.cap_hits(logic, got)
 		for x in got:
 			if x is Dictionary and x.get("type") == "hit" and is_same(x.get("user"), user) and not bool(x.get("missed", false)) and not bool(x.get("evaded", false)):
 				_last_hit = true

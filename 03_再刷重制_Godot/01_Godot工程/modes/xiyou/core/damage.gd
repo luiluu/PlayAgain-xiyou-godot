@@ -392,25 +392,33 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 		"resistancePierce": 0.0, "incomingMultiplier": 1.0, "elements": null, "noElement": false, "categoryMax": false,
 		"resistancePierceByElement": XLiuying.pierce_by_element(item, a, _resistance_pierce_by_element(a))}  # 流萤赤染之茧：火穿透取 max(原值, 33)
 	var registry: XModuleRegistry = options.get("moduleRegistry", XModuleRegistry.standard())
-	var facts := {"orbMultiplier": orb_set_multiplier(item, a) if not dmg_type in [3, 4] else 1.0}
-	if XTianqiLedger.pool_on("POOL_ORB"):
-		facts.orbPooled = true  # 伤害加成总账期二：宝珠共鸣 ＋g 进③（finalAdd），不再乘 finalMultiplier；原版档不带这个键
-	# Extra module facts are explicitly supplied value snapshots. The registered
-	# orb fact belongs to this boundary and cannot be replaced by an option.
-	var extras = XModuleRegistry.value_copy(options.get("moduleFacts", {}))
-	if not extras is Dictionary:
-		return _module_failure({"trace": [], "diagnostics": ["invalid_module_facts"]})
-	facts.merge(extras)
-	facts.merge(registry.capture_facts(item, a, b, options, facts))
-	if facts.get("race") is Dictionary and int(facts.race.get("race", -1)) >= 0 and XTianqiLedger.pool_on("POOL_RACE"):
-		facts.race = facts.race.duplicate()
-		facts.race.pooled = true  # 伤害加成总账期二：种族祝福 ＋q 进③（XRaceBattle.build 读它）；原版档不带
-	var context := {"item": item, "subject": _module_snapshot(a), "target": _module_snapshot(b),
-		"options": {"critical": options.get("critical", false), "preview": options.get("preview", not options.has("random"))},
-		"facts": facts, "operationId": str(options.get("operationId", ""))}
-	var report := registry.dispatch("damage.before", context, initial)
+	var facts: Dictionary
+	var report: Dictionary
+	if options.has("_batch_report"):
+		var br: Dictionary = options._batch_report
+		facts = br.facts
+		report = {"available": true, "frame": (br.frame as Dictionary).duplicate(true), "trace": br.trace}
+	else:
+		facts = {"orbMultiplier": orb_set_multiplier(item, a) if not dmg_type in [3, 4] else 1.0}
+		if XTianqiLedger.pool_on("POOL_ORB"):
+			facts.orbPooled = true  # 伤害加成总账期二：宝珠共鸣 ＋g 进③（finalAdd），不再乘 finalMultiplier；原版档不带这个键
+		# Extra module facts are explicitly supplied value snapshots. The registered
+		# orb fact belongs to this boundary and cannot be replaced by an option.
+		var extras = XModuleRegistry.value_copy(options.get("moduleFacts", {}))
+		if not extras is Dictionary:
+			return _module_failure({"trace": [], "diagnostics": ["invalid_module_facts"]})
+		facts.merge(extras)
+		facts.merge(registry.capture_facts(item, a, b, options, facts))
+		if facts.get("race") is Dictionary and int(facts.race.get("race", -1)) >= 0 and XTianqiLedger.pool_on("POOL_RACE"):
+			facts.race = facts.race.duplicate()
+			facts.race.pooled = true  # 伤害加成总账期二：种族祝福 ＋q 进③（XRaceBattle.build 读它）；原版档不带
+		var context := {"item": item, "subject": _module_snapshot(a), "target": _module_snapshot(b),
+			"options": {"critical": options.get("critical", false), "preview": options.get("preview", not options.has("random"))},
+			"facts": facts, "operationId": str(options.get("operationId", ""))}
+		report = registry.dispatch("damage.before", context, initial)
 	if not report.available:
 		return _module_failure(report)
+	var batch_snap: Dictionary = {"frame": (report.frame as Dictionary).duplicate(true), "trace": report.trace, "facts": facts} if bool(options.get("_capture_report", false)) else {}
 	var frame: Dictionary = report.frame
 	mode = str(options.get("mode", frame.mode))  # Native explicit mode wins after hooks.
 	frame.mode = mode
@@ -556,8 +564,11 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 	var out_value := XPower.js_round(settled)  # JS Math.round：负数的 .5 往大取整（roundf 会远离零）
 	if settled > 0.0 and out_value == 0.0:
 		out_value = 1.0
-	return {"value": out_value, "settled": settled, "critical": critical, "moduleTrace": report.trace, "breakdown": {"base": raw, "basis": basis, "weights": weights, "row": best, "candidates": cands,
+	var out_dict := {"value": out_value, "settled": settled, "critical": critical, "moduleTrace": report.trace, "breakdown": {"base": raw, "basis": basis, "weights": weights, "row": best, "candidates": cands,
 		"criticalIf": maxf(1.0, critical_base + float(frame.criticalAdd))}}  # T282：暴击时的倍率（这次没暴击也给），智能 AI 求暴击期望用，不参与结算
+	if not batch_snap.is_empty():
+		out_dict["_batch_report"] = batch_snap
+	return out_dict
 
 
 ## 只读预览一段（T282，智能 AI 的统一估伤入口 XBattleEval.hit_value）：calculate(preview) → finish(不执行)，跟正式 _damage_value 同一条乘区链，

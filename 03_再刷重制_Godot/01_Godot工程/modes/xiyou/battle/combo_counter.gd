@@ -83,12 +83,12 @@ static func hit_value(l: Dictionary) -> float:
 	return hp if hp != 0.0 else float(l.get("mp", 0.0))
 
 
-## Game_Action.apply 一次（含其中的 executeDamage）
-func applied(user: XBattler, target: XBattler, hit: bool, damage_type: int, value: float) -> void:
+## Game_Action.apply 一次（含其中的 executeDamage）；合批多段时传 count＝实际合并段数（默认 1）
+func applied(user: XBattler, target: XBattler, hit: bool, damage_type: int, value: float, count := 1) -> void:
 	if hit and damage_type > 0:
 		if user is XActor and target is XEnemy:
 			_fresh = true
-			hits += 1
+			hits += maxi(1, count)
 			total += value
 		elif user is XEnemy and target is XActor:
 			_broken = true
