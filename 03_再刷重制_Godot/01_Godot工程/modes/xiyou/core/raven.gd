@@ -115,7 +115,7 @@ static func rec(table_name: String, id: int, base: Dictionary) -> Dictionary:
 		var ap_tail := " size=18 color=rgba(255,255,255,1) line=false align=0>"
 		var growth_line := "<pos=APs text=成长：每回合末回复最大MP＋0%" + ap_tail
 		var eff_regen := "<pos=APs text=效果：每回合结束时随灵魂回复最大MP，15万灵魂时回复6%" + ap_tail
-		var eff_cap := "<pos=APs text=效果：专属主动技能受高难消耗倍率叠加时，综合加耗封顶×2.0" + ap_tail
+		var eff_cap := "<pos=APs text=效果：专属主动技能的MP消耗倍率最高不超过2倍" + ap_tail
 		var anchor_g := "<pos=APs text=成长：专属魔法暴击率＋0%" + ap_tail
 		if note.contains(anchor_g):
 			note = note.replace(anchor_g, anchor_g + "\n" + growth_line)
@@ -125,6 +125,15 @@ static func rec(table_name: String, id: int, base: Dictionary) -> Dictionary:
 	r["note"] = note
 	_rec_cache[id] = [base, r]
 	return r
+
+
+## T775 R1（小o P3-1 施法者边界）：10122 西游档副本去除了 5% 最大 MP 耗蓝；非渡鸦施法者在扣费端查该技能时回退读取原表，保持施法者边界。
+static func cost_skill(a, skill: Dictionary) -> Dictionary:
+	if xiyou_mp_tune() and not own(a) and not XBattleLogic.is_item(skill) and int(skill.get("id", 0)) == PECK:
+		var t: Array = XDB.table("Skills")
+		if PECK < t.size() and t[PECK] is Dictionary:
+			return t[PECK]
+	return skill
 
 
 ## T775（D342，R2）：渡鸦 6 个专属主动技（10122～10127）综合加耗倍率（mcr × (1 - reduce/100)）封顶 ×2.0；

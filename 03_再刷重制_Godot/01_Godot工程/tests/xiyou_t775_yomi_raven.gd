@@ -2,6 +2,8 @@ extends Node
 ## T775（D342）专项回归：西游档黄泉（Y1）4 专属主动技免反击 ＋ 渡鸦（R2）高难蓝耗封顶 ×2.0 与回蓝调整。
 ## 覆盖：
 ## 1. 黄泉 Y1：高反击 Boss 下 10171～10174 一回合多动挨 0 次反击；普攻与他角（1 号、170 镜流）仍正常挨反击；
+##    100% 雷属性反弹目标下开关关反弹、开不反弹（他角／非专属雷技／天启篇仍反弹，普通魔反按实际命中类型照旧）；
+##    状态 1072「挨打反击」敌人下开关关排入一次 5577、开不排入且不占回合额度（他角同回合照旧反击，天启篇照旧排入）；
 ##    NO_COUNTER_T775=false 恢复反击；天启篇零变化。
 ## 2. 渡鸦 R2：轮回困难 26F+（8106～8110，×4.0，熟 8）下 10122 去 5% 耗蓝且命中回 6% MMP、
 ##    10122～10127 综合加耗封顶 ×2.0（10127 基础 15% 不动）、10137 回合末按灵魂进度回最高 6% MMP、
@@ -13,10 +15,13 @@ const HIGH_DIFF_SKILLS := [8106, 8107, 8108, 8109, 8110]
 var results := []
 
 
-class MidStream extends XRandomStream:
+class ConstStream extends XRandomStream:
+	var val := 0.5
+	func _init(v := 0.5) -> void:
+		val = v
 	func _take(kind: String, _reason: String, _event_key: String):
 		draws += 1
-		return 0.5 if kind == "float" else 2147483648
+		return val if kind == "float" else int(val * 4294967296.0)
 
 	func next_index_mod(n: int, reason: String, event_key := "") -> int:
 		_take("uint32", reason, event_key)
@@ -38,13 +43,16 @@ func check(name: String, ok: bool, detail = null) -> bool:
 	return ok
 
 
-func _fake_state(tag: String, traits: Array, note := "", meta := {}) -> int:
+func _fake_state(tag: String, traits: Array, note := "", meta := {}, yep := {}) -> int:
 	var t: Array = XDB.table("States")
 	var id := t.size()
-	t.append({
+	var rec := {
 		"id": id, "name": "T775_" + tag, "traits": traits, "note": note, "meta": meta,
 		"iconIndex": 0, "restriction": 0, "autoRemovalTiming": 0, "removeAtBattleEnd": true,
-	})
+	}
+	if not yep.is_empty():
+		rec["yep"] = yep
+	t.append(rec)
 	return id
 
 
@@ -89,7 +97,7 @@ func _new_xiyou_battle(party_ids: Array, troop_id := 3, level := 80, high_diff :
 		a.add_param(0, 1e12)
 		a.refresh_passive()
 	var rand := XBattleRandom.create("0000000000000775")
-	rand.rule = MidStream.new()
+	rand.rule = ConstStream.new(0.5)
 	rand.rule.domain = "rule"
 	var logic := XBattleLogic.new()
 	logic.setup(troop_id, s, rand)
@@ -104,6 +112,14 @@ func _new_xiyou_battle(party_ids: Array, troop_id := 3, level := 80, high_diff :
 
 func _count_counters(logs: Array) -> int:
 	return logs.filter(func(l): return l.get("type") == "counter").size()
+
+
+func _count_reflects(logs: Array) -> int:
+	return logs.filter(func(l): return l.get("type") == "reflect").size()
+
+
+func _count_forced_5577(forces: Array) -> int:
+	return forces.filter(func(p): return p is Array and p.size() >= 3 and int(p[2]) == 5577).size()
 
 
 # ---- 1. 黄泉 Y1 回归 ----
@@ -176,7 +192,7 @@ func _test_yomi_y1() -> void:
 	tq_yomi.param_refresh()
 	tq_yomi.recover_all()
 	var tq_rand := XBattleRandom.create("0000000000000776")
-	tq_rand.rule = MidStream.new()
+	tq_rand.rule = ConstStream.new(0.5)
 	tq_rand.rule.domain = "rule"
 	var tq_logic := XBattleLogic.new()
 	tq_logic.setup(3, tq, tq_rand)
@@ -193,6 +209,156 @@ func _test_yomi_y1() -> void:
 		"cnt": _count_counters(tq_logs), "foe_cnt": tq_logic.enemies[0].cnt,
 		"can_use": tq_logic.can_use(tq_yomi, tq_sk), "hitType": tq_sk.get("hitType"),
 	})
+	XYomiJingliu.end_battle()
+
+	# ---- R1 P2-1：100% 雷属性反弹目标（开关关反弹、开不反弹；非专属／他角／天启篇仍反弹；普通魔反按实际命中类型照旧） ----
+	XYomiJingliu.NO_COUNTER_T775 = true
+	var ref_logic := _new_xiyou_battle([XYomiJingliu.YOMI, 1], 3, 80, false)
+	var elem_ref_state := _fake_state("elem_ref_thunder_100", [], "", {}, {"elementReflect": {"5": 1.0}})
+	var mrf_state := _fake_state("mrf_100", [{"code": 22, "dataId": 5, "value": 1.0}])
+	var ry: XActor = ref_logic.state.actor(XYomiJingliu.YOMI)
+	var ro: XActor = ref_logic.state.actor(1)
+	ry.equips[0] = XGear.template("weapon", 11)
+	for sid in [10171, 10172, 10173, 10174, 10]:
+		ry.learn_skill(sid)
+	ro.learn_skill(10)
+	for a in [ry, ro]:
+		a.param_mark_dirty()
+		a.param_refresh()
+		a.recover_all()
+	var rb: XEnemy = ref_logic.enemies[0]
+	rb.add_state(elem_ref_state)
+	rb.param_mark_dirty()
+	rb.param_refresh()
+	check("yomi.elem_reflect_rate_100", is_equal_approx(XDamage.element_reflect_rate(XDB.rec("Skills", 10171), ry, rb), 1.0),
+		XDamage.element_reflect_rate(XDB.rec("Skills", 10171), ry, rb))
+
+	# 开关关：10171 打 100% 雷属性反弹目标会被反弹
+	XYomiJingliu.NO_COUNTER_T775 = false
+	var ref_off_logs := ref_logic.act(ry, XDB.rec("Skills", 10171), rb)
+	check("yomi.elem_reflect_off_reflects", _count_reflects(ref_off_logs) > 0, _count_reflects(ref_off_logs))
+	ry.recover_all()
+	rb.recover_all()
+	rb.add_state(elem_ref_state)
+	rb.param_mark_dirty()
+	rb.param_refresh()
+
+	# 开关开：黄泉 4 招 10171～10174 均正常命中敌人且不触发属性反弹
+	XYomiJingliu.NO_COUNTER_T775 = true
+	for sid in [10171, 10172, 10173, 10174]:
+		ry.recover_all()
+		rb.hp = rb.mhp
+		if rb.is_dead():
+			rb.remove_state(1)
+			rb.hp = rb.mhp
+		if sid == 10174:
+			XYomiJingliu.set_dream(ry, 9)
+		var rl := ref_logic.act(ry, XDB.rec("Skills", sid), rb)
+		var hits := rl.filter(func(l): return l.get("type") == "hit" and is_same(l.get("target"), rb)).size()
+		check("yomi.elem_reflect_on_skip_%d" % sid, _count_reflects(rl) == 0 and hits > 0, [_count_reflects(rl), hits])
+
+	# 对照：黄泉非专属雷技（10 闪电）与他角（1 号 10 闪电）照旧被属性反弹
+	ry.recover_all()
+	ro.recover_all()
+	rb.hp = rb.mhp
+	if rb.is_dead():
+		rb.remove_state(1)
+		rb.hp = rb.mhp
+	var ry_s10 := ref_logic.act(ry, XDB.rec("Skills", 10), rb)
+	check("yomi.elem_reflect_non_exclusive_still_reflects", _count_reflects(ry_s10) > 0, [_count_reflects(ry_s10), ry.is_alive(), rb.is_alive(), ref_logic.can_use(ry, XDB.rec("Skills", 10))])
+	ry.recover_all()
+	rb.hp = rb.mhp
+	var ro_s10 := ref_logic.act(ro, XDB.rec("Skills", 10), rb)
+	check("yomi.elem_reflect_other_actor_still_reflects", _count_reflects(ro_s10) > 0, _count_reflects(ro_s10))
+
+	# 普通魔反按实际命中类型照旧：4 招为物理不吃 mrf；复制成魔法 hitType=2 打 100% mrf 目标照旧魔反
+	ry.recover_all()
+	rb.remove_state(elem_ref_state)
+	rb.add_state(mrf_state)
+	rb.param_mark_dirty()
+	rb.param_refresh()
+	rb.hp = rb.mhp
+	var sk_magic: Dictionary = XDB.rec("Skills", 10171).duplicate(true)
+	sk_magic["hitType"] = 2
+	var mrf_logs := ref_logic.act(ry, sk_magic, rb)
+	check("yomi.magic_reflect_follows_hittype", _count_reflects(mrf_logs) > 0, [_count_reflects(mrf_logs), rb.mrf, ry.is_alive(), rb.is_alive()])
+	XYomiJingliu.end_battle()
+
+	# 天启篇对照：天启篇下 100% 雷属性反弹仍照旧反弹黄泉 10171
+	XState.current = tq
+	var tq_elem_ref_state := _fake_state("tq_elem_ref_thunder_100", [], "", {}, {"elementReflect": {"5": 1.0}})
+	var tq_rb: XEnemy = tq_logic.enemies[0]
+	tq_rb.state_ids.clear()
+	tq_rb.add_state(tq_elem_ref_state)
+	tq_rb.param_mark_dirty()
+	tq_rb.param_refresh()
+	check("yomi.tianqi_elem_reflect_still_reflects", _count_reflects(tq_logic.act(tq_yomi, XDB.rec("Skills", 10171), tq_rb)) > 0)
+	XYomiJingliu.end_battle()
+
+	# ---- R1 P2-2：状态 1072「挨打反击」强制行动（固定 0.25 流，开关关排入 5577、开不排入且不占回合额度；他角与天启篇照旧） ----
+	XYomiJingliu.NO_COUNTER_T775 = true
+	var fc_logic := _new_xiyou_battle([XYomiJingliu.YOMI, 1], 3, 80, false)
+	fc_logic.random.rule = ConstStream.new(0.25)
+	fc_logic.random.rule.domain = "rule"
+	var fy: XActor = fc_logic.state.actor(XYomiJingliu.YOMI)
+	var fo: XActor = fc_logic.state.actor(1)
+	fy.equips[0] = XGear.template("weapon", 11)
+	for sid in [10171, 10172, 10173, 10174]:
+		fy.learn_skill(sid)
+	fo.add_param(2, 100000)
+	fo.add_param(4, 100000)
+	for a in [fy, fo]:
+		a.param_mark_dirty()
+		a.param_refresh()
+		a.recover_all()
+	var fb: XEnemy = fc_logic.enemies[0]
+	fb.add_state(1072)
+	fb.param_mark_dirty()
+	fb.param_refresh()
+
+	# 开关开：黄泉 4 招均正常命中敌人且不排入 5577
+	XStateEffects.clear_queues()
+	for sid in [10171, 10172, 10173, 10174]:
+		if fb.is_dead():
+			fb.remove_state(1)
+		fb.hp = fb.mhp
+		if sid == 10174:
+			XYomiJingliu.set_dream(fy, 9)
+		var f_logs := fc_logic.act(fy, XDB.rec("Skills", sid), fb)
+		var f_hits := f_logs.filter(func(l): return l.get("type") == "hit" and is_same(l.get("target"), fb)).size()
+		var f_on := XStateEffects.take_forces()
+		check("yomi.state1072_on_no_queue_%d" % sid, _count_forced_5577(f_on) == 0 and f_hits > 0, [f_on, f_hits])
+
+	# 同一回合别的角色打同一敌人：1072 额度未被黄泉消耗，照旧排入 1 次 5577
+	fc_logic.act(fo, XDB.rec("Skills", 1), fb)
+	var f_other := XStateEffects.take_forces()
+	check("yomi.state1072_other_actor_still_queues", _count_forced_5577(f_other) == 1, f_other)
+
+	# 下一回合开关关：黄泉 10171 恢复排入 1 次 5577
+	fc_logic.end_turn()
+	fc_logic.start_turn()
+	XYomiJingliu.NO_COUNTER_T775 = false
+	XStateEffects.clear_queues()
+	fc_logic.act(fy, XDB.rec("Skills", 10171), fb)
+	var f_off := XStateEffects.take_forces()
+	check("yomi.state1072_off_queues_5577", _count_forced_5577(f_off) == 1, f_off)
+	XYomiJingliu.NO_COUNTER_T775 = true
+	XYomiJingliu.end_battle()
+
+	# 天启篇对照：挂 1072 的敌人被黄泉 10171 命中照旧排入 5577
+	XState.current = tq
+	tq_logic.random.rule = ConstStream.new(0.25)
+	tq_logic.random.rule.domain = "rule"
+	tq_logic.end_turn()
+	tq_logic.start_turn()
+	tq_rb.state_ids.clear()
+	tq_rb.add_state(1072)
+	tq_rb.param_mark_dirty()
+	tq_rb.param_refresh()
+	XStateEffects.clear_queues()
+	tq_logic.act(tq_yomi, XDB.rec("Skills", 10171), tq_rb)
+	var f_tq := XStateEffects.take_forces()
+	check("yomi.tianqi_state1072_still_queues", _count_forced_5577(f_tq) == 1, f_tq)
 	XYomiJingliu.end_battle()
 
 
@@ -264,15 +430,19 @@ func _test_raven_r2() -> void:
 	var c10126_off := int(logic.skill_cost(rv, XDB.rec("Skills", 10126)).mp)
 	var c10127_off := int(logic.skill_cost(rv, XDB.rec("Skills", 10127)).mp)
 	var other_7225_off := int(logic.skill_cost(other, XDB.rec("Skills", 7225)).mp)
+	var other_10122_off := int(logic.skill_cost(other, XDB.rec("Skills", 10122)).mp)
 	XRaven.MP_TUNE_T775 = true
 	XRaven.clear_cache()
 	var other_7225_on := int(logic.skill_cost(other, XDB.rec("Skills", 7225)).mp)
+	var other_10122_on := int(logic.skill_cost(other, XDB.rec("Skills", 10122)).mp)
 	check("raven.10122_off_has_5pct", c10122_off > c10122 * 5, [c10122, c10122_off])
 	# 原版高难下百分比部分 ×4.0、固定部分 ×5.0，综合封顶 ×2.0 后精确等于 2.0 × 熟8（实省 >50%）
 	var exp10126_on := XSkillMastery.cost(rv, XDB.rec("Skills", 10126), "mp", floori((150.0 + rv.mmp * 0.15) * 2.0))
 	check("raven.10126_cap_exact_2x", c10126_on == exp10126_on and c10126_on < int(c10126_off * 0.52), [c10126_on, exp10126_on, c10126_off])
 	check("raven.10127_cap_exact_2x", c10127_on == exp10127_on and c10127_on < int(c10127_off * 0.52), [c10127_on, exp10127_on, c10127_off])
 	check("raven.other_actor_cost_unchanged", other_7225_on == other_7225_off, [other_7225_on, other_7225_off])
+	# R1 小o P3-1 施法者边界：非渡鸦角色查询 10122 费用不受西游档副本零比例费影响（开关关、开一致）
+	check("raven.other_actor_10122_boundary", other_10122_on == other_10122_off and other_10122_on > 50, [other_10122_on, other_10122_off])
 
 	# 装备正减耗叠加验证：高难 -150% + 正减耗 200% = +50% → 2.0 × 0.5 = 1.0（正常减耗，不被封顶误锁）
 	var cr_plus := _fake_state("cr200", [], "", {"ConsumeReduceAll": "200"})
@@ -373,14 +543,14 @@ func _test_raven_r2() -> void:
 	var raw22: Dictionary = XDB.table("Skills")[10122]
 	var raw37: Dictionary = XDB.table("Skills")[10137]
 	check("raven.base_table_untouched", str(raw22.note).contains("<MP Cost: 5%>") and str(raw22.note).contains("回复2%最大MP")
-		and not str(raw37.note).contains("综合加耗封顶"))
+		and not str(raw37.note).contains("MP消耗倍率最高不超过2倍"))
 	XHelpCard.list_costs = false
 	var rows22 := XHelpCard.content(rec22_fast)
 	var txt22 := "\n".join(rows22.map(func(r): return XHelpCard.plain(str(r[0]))))
 	check("raven.card_10122_text", txt22.contains("消耗：25MP") and not txt22.contains("最大MP×5%") and txt22.contains("回复6%最大MP"), txt22)
 	var rows37 := XHelpCard.content(rec37_fast)
 	var txt37 := "\n".join(rows37.map(func(r): return XHelpCard.plain(str(r[0]))))
-	check("raven.card_10137_text", txt37.contains("每回合末回复最大MP＋6%") and txt37.contains("15万灵魂时回复6%") and txt37.contains("综合加耗封顶×2.0"), txt37)
+	check("raven.card_10137_text", txt37.contains("每回合末回复最大MP＋6%") and txt37.contains("15万灵魂时回复6%") and txt37.contains("专属主动技能的MP消耗倍率最高不超过2倍"), txt37)
 	var tags22 := XHelpCard.section_tags(rows22, rec22_fast)
 	var tags37 := XHelpCard.section_tags(rows37, rec37_fast)
 	check("raven.card_sections_valid", tags22.size() == rows22.size() and tags37.size() == rows37.size()
@@ -409,7 +579,7 @@ func _test_raven_r2() -> void:
 	check("raven.tianqi_guard_false", not XRaven.xiyou_mp_tune())
 	check("raven.tianqi_cap_noop", is_equal_approx(XRaven.capped_mp_reduce(tq_rv, XDB.rec("Skills", 10126), 2.0, -150.0), -150.0))
 	var tq_rand := XBattleRandom.create("0000000000000777")
-	tq_rand.rule = MidStream.new()
+	tq_rand.rule = ConstStream.new(0.5)
 	tq_rand.rule.domain = "rule"
 	var tq_logic := XBattleLogic.new()
 	tq_logic.setup(3, tq, tq_rand)

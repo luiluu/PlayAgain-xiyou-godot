@@ -808,12 +808,13 @@ static func can_pay_hp(a: XBattler, skill: Dictionary) -> bool:
 
 ## 最大 MP 比例部分占整笔 MP 的份额（installSkillCostRuntime C.percentShare）
 static func percent_share(a: XBattler, skill: Dictionary) -> float:
-	var nc := note_costs(skill)
+	var cskill := XRaven.cost_skill(a, skill)
+	var nc := note_costs(cskill)
 	var per := float(nc.get("mpCostPer", 0.0))
 	if per <= 0.0:
 		return 0.0
 	var pct := a.mmp * per
-	var flat := maxf(0.0, float(nc.get("mpCost", skill.get("mpCost", 0))))
+	var flat := maxf(0.0, float(nc.get("mpCost", cskill.get("mpCost", 0))))
 	return pct / (pct + flat) if pct > 0.0 else 0.0
 
 ## installSkillCostRuntime 第 5 节：最大 MP 比例部分的合计减耗下限 −100%（挑战加耗最多 ×2）
@@ -857,9 +858,10 @@ static func consume_reduce(a: XBattler, skill: Dictionary, shift := 0.0) -> floa
 func _skill_cost(a: XBattler, skill: Dictionary, panel: bool, shift: float) -> Dictionary:
 	if is_item(skill):
 		return {"mp": 0, "tp": 0}
-	var nc := note_costs(skill)
+	var cskill := XRaven.cost_skill(a, skill)
+	var nc := note_costs(cskill)
 	# YEP skillMpCost：(基础＋最大MP×比例)×mcr 向下取整、不低于 0；skillTpCost：基础＋最大TP×比例 向下取整
-	var mp := float(nc.get("mpCost", skill.get("mpCost", 0))) + a.mmp * float(nc.get("mpCostPer", 0.0))
+	var mp := float(nc.get("mpCost", cskill.get("mpCost", 0))) + a.mmp * float(nc.get("mpCostPer", 0.0))
 	if skill.has("mpCostCurrentRate"):
 		mp = floorf(a.mp * float(skill.mpCostCurrentRate))  # YEP <Custom MP Cost>（奈叶大招 5703～5709）：eval 把 cost 改写成 ⌊当前MP×比例⌋，再 ×mcr
 	var tp := float(nc.get("tpCost", skill.get("tpCost", 0))) + a.max_tp() * float(nc.get("tpCostPer", 0.0))
@@ -3138,7 +3140,9 @@ func _invoke(u: XBattler, skill: Dictionary, t: XBattler) -> Array:
 	# Game_Battler.setLastTarget（YEP invokeAction）：强制行动「上次目标」用
 	u.last_target_index = maxi(0, (actors if t.is_actor() else enemies).find(t))
 	var sure := certain_hit(u, skill)
-	var mrf := 0.0 if sure else (t.mrf if XDamage.is_magical(skill) else 0.0) + XDamage.element_reflect_rate(skill, u, t)  # 属性反弹不看命中类型
+	var yomi_no_cnt := XYomiJingliu.no_counter(u, skill)
+	var elem_ref := 0.0 if yomi_no_cnt else XDamage.element_reflect_rate(skill, u, t)
+	var mrf := 0.0 if sure else (t.mrf if XDamage.is_magical(skill) else 0.0) + elem_ref  # 属性反弹不看命中类型；T775 西游档黄泉 4 专属技免属性反弹（普通魔反按实际命中类型照旧）
 	if _float("reflection") < mrf:
 		_reflecting = true  # 导入角色平衡：反射回行动者自己的结算照样缩放
 		var race_prev = XRaceBattle.derived_begin(self)  # 种族：反射是独立数值来源，不是原行动
@@ -3154,7 +3158,7 @@ func _invoke(u: XBattler, skill: Dictionary, t: XBattler) -> Array:
 			XGarou.applied(u, skill, u, r, true)  # 饿狼 apply 包装：反射回饿狼自己照样记帧，行动结束对自己加解析、进化 +1（DV，审查 42 P3-2，参照 raven_reflect_probe refg.*）
 			XRaven.applied(self, u, skill, u, r, true)  # 渡鸦 Game_Action.apply 包装：反射回渡鸦自己时同一个 Game_Action 照样记帧（鸦啄回 MP、黑暗侵蚀、狩猎／回响追加伤害落在渡鸦身上），原版实测 raven_reflect_probe
 		return [{"type": "reflect", "user": u, "target": t}] + rs
-	var cnt := t.cnt if XDamage.is_physical(skill) and t.is_alive() and not _restricted(t) and not sure and not XGarou.no_counter(t) and not XTianqiFukong.uncounterable(u) and not XYomiJingliu.no_counter(u, skill) else 0.0  # 饿狼 itemCnt 包装：不被原生反击；T648 芙空红光路滞空不被反击（5.3 挂点 6）；T775 西游档黄泉 4 专属技免反击
+	var cnt := t.cnt if XDamage.is_physical(skill) and t.is_alive() and not _restricted(t) and not sure and not XGarou.no_counter(t) and not XTianqiFukong.uncounterable(u) and not yomi_no_cnt else 0.0  # 饿狼 itemCnt 包装：不被原生反击；T648 芙空红光路滞空不被反击（5.3 挂点 6）；T775 西游档黄泉 4 专属技免反击
 	if cnt > 0.0:
 		var cut := XTianqiWeakB2.counter_cut(self, t)  # 天启篇弱者专属词条批 2B 布兰德瓦登「掷矛邀战」：戴着时扣掉反击 1162 那 30%（别的来源不动）
 		if cut > 0.0:
