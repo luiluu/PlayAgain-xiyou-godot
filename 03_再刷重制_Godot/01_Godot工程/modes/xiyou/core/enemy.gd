@@ -96,6 +96,8 @@ func add_state(id: int, random: XRandomStream = null) -> void:
 	# 原生 isStateAddable 要求 isAlive；HP0本身不等于原版阵亡状态。
 	if hidden or state_ids.has(1):
 		return
+	if id == 1 and XFleeSpirit.intercept_death(self):
+		return  # T787：逃跑之灵免疫一切即死／阵亡状态，留 1 血触发当场逃跑
 	if XTianqiHorsemen.blocks_state(self, id):  # 天启四骑士：免疫停手的控制和即死
 		return
 	if XCat.trial_blocks_state(self, id):  # 小猫试炼 addState 包装：巨龙不吃难度状态
@@ -142,6 +144,7 @@ func setup(id: int, difficulty: int, roll := -1.0, random: XRandomStream = null,
 		elite_hue = visual.randf_range(100.0, 170.0) / 360.0
 	refresh_passive()
 	recover_all()
+	XFleeSpirit.arm_enemy(self)
 	return self
 
 
@@ -282,6 +285,9 @@ func mhp_raw() -> float:
 
 
 func _param_raw(i: int) -> float:
+	var spirit_p := XFleeSpirit.enemy_param(self, i)
+	if not is_nan(spirit_p):
+		return spirit_p
 	var dragon := XCat.dragon_param(self, i)  # 小猫试炼巨龙 param 最外层包装：数据库原值
 	if not is_nan(dragon):
 		return XHubris.formula_param(self, i, dragon)
