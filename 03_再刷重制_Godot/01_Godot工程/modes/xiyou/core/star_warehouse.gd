@@ -89,9 +89,13 @@ static func gear() -> Array:
 	return _gear
 
 
-## 取出画面列的装备：异化隐藏生效时不列残响（O-283；仓库跨存档，读档迁移管不到，原版没管，重制补）
+## 取出画面列的装备：异化隐藏生效时不列残响（O-283；仓库跨存档，读档迁移管不到，原版没管，重制补）。
+## T784 R1 P2-1：当前是西游档时，列表里的装备按底子与全部词条最高档就地升品质（只升不降，同读档迁移；天启篇档不动），下次写盘随仓库落盘
 static func withdrawable_gear() -> Array:
-	return XAlienHide.filter_gear(gear().duplicate())
+	var list := XAlienHide.filter_gear(gear().duplicate())
+	for e in list:
+		XGear.upgrade_for_state(XState.current, e)
+	return list
 
 
 static func pets() -> Array:
@@ -188,6 +192,7 @@ static func withdraw_gear(s: XState, rec: Dictionary) -> bool:
 	XQilinxing.sync_gear_for_state(s, rec)  # 西游档 142 天海麒麟星（T702）：从星级仓库取出时同步专武 73/74/75 与战甲 133/134/135/7989
 	XRimuru.sync_gear_for_state(s, rec)  # 西游档利姆露重做（T708）：从星级仓库取出时按本档模式同步 Weapon 93 / Armor 127
 	XMagicWeapon.migrate_item(rec, s)  # T476：西游档从跨存档仓库取出老 >99 级法宝时同样按 888→99 折算等级
+	XGear.upgrade_for_state(s, rec)  # T784 R1 P2-1：西游档从跨存档仓库取出时品质按底子与全部词条最高档（只升不降；天启篇档不动）
 	if o_alien_reset and not XAlienation.mark(rec).is_empty():
 		var led := XAlienation.ledger(s)
 		led.sequence = int(led.sequence) + 1
