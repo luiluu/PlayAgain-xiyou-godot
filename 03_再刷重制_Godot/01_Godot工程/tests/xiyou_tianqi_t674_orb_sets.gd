@@ -190,15 +190,19 @@ func _run() -> void:
 	# 宝珠坊套装图谱说明（天启篇新文案）
 	var ui_tq := await _collect_set_pages()
 	_check("tq_ui_nav_ok", bool(ui_tq.ok), ui_tq)
+	var list_flat := str(ui_tq.list).replace("\n", "")
+	var detail_flat := str(ui_tq.detail).replace("\n", "")
 	_check("tq_ui_list_new_text",
-		str(ui_tq.list).contains("天启篇已停用共鸣伤害加成") and not str(ui_tq.list).contains("全部伤害加成"),
+		list_flat.contains("共鸣效果正在重做，暂时没有效果；每颗宝珠自己的加成照常生效") and not list_flat.contains("全部伤害加成"),
 		ui_tq.list)
 	_check("tq_ui_detail_new_text",
-		str(ui_tq.detail).contains("天启篇不再提供共鸣伤害加成") and str(ui_tq.detail).contains("共鸣小功能正在重做")
-		and not str(ui_tq.detail).contains("全部伤害") and not str(ui_tq.detail).contains("×(1＋"),
+		detail_flat.contains("全身装备（武器＋防具）集齐其中2种或3种宝珠，就算凑成这一套")
+		and detail_flat.contains("共鸣效果正在重做，暂时没有效果")
+		and detail_flat.contains("每颗宝珠自己的元素伤害和属性加成照常生效")
+		and not detail_flat.contains("全部伤害") and not detail_flat.contains("×(1＋"),
 		ui_tq.detail)
 	_check("tq_ui_party_new_text",
-		str(ui_tq.party).contains("3件 归真（共鸣功能待定，不加伤害）") and not str(ui_tq.party).contains("全部伤害×"),
+		str(ui_tq.party).contains("3件 归真（共鸣效果重做中）") and not str(ui_tq.party).contains("全部伤害×"),
 		ui_tq.party)
 
 	# ---- 二、独立回退开关（TIANQI_NO_SET_DMG = false）----

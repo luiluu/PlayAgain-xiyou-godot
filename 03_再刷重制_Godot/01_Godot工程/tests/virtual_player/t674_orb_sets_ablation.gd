@@ -7,11 +7,18 @@ extends "res://tests/virtual_player/t680_runeword_ablation.gd"
 ##   - 含治疗招辅助 → 春生 3 件五阶（青木 2976、春泽 2996 武器孔 ＋ 长生 3006 防具孔）
 ##   - 主物理输出（atk>=mat）→ 剑魄 3 件五阶（锋刃 2951、鹰眼 3021 武器孔 ＋ 玄甲 3001 防具孔）
 ##   - 主魔法输出（mat>atk）→ 焚雷 3 件五阶（烈焰 2956、雷霆 2971、灵慧 3026 武器孔）
-## 四组同队同装同珠同种子对照模式：
+## 四组同队同装同珠同种子对照模式（同时固定 XTianqiOrbs.TABLE=true, SMALL_ON=true, ATTR_CAP=true, XTianqiLedger.POOL_ORB=true）：
 ##   - legacy_uncap：CAP_NINE=false, SPLIT_CAPS=true, TIANQI_NO_SET_DMG=false（拆旧顶且保留旧共鸣 +50% 终伤）
 ##   - no_set_uncap：CAP_NINE=false, SPLIT_CAPS=true, TIANQI_NO_SET_DMG=true （拆旧顶＋本卡停用旧共鸣终伤）
 ##   - legacy_cap  ：CAP_NINE=true,  SPLIT_CAPS=true, TIANQI_NO_SET_DMG=false（现网保留旧共鸣）
 ##   - no_set_cap  ：CAP_NINE=true,  SPLIT_CAPS=true, TIANQI_NO_SET_DMG=true （现网＋本卡停用旧共鸣终伤）
+## 归档数据复现参数（00_项目管理/归档/交付截图/luiluu_t674/ablation_*.json）：
+##   - 档位：--templates=X,A,B,C,D（默认五档齐：X=寻常、A=艰险、B=九死、C=炼狱、D=证道）
+##   - 层数／队数／种子／回合上限：--floors=33 --teams=1 --seeds=1,2,3 --max-turns=25（基础种子 base_seed=20261123；不传 --floors/--teams 时默认 31~36 层×4 队，单次易超 300s）
+##   - 开关模式：--modes=legacy_uncap,no_set_uncap --out-dir=<dir>（或单模式 --ablation=legacy_uncap|no_set_uncap --out=<json>）
+##   - 慢档分片：可加 --seed-only=1|2|3（须保留 --seeds=1,2,3 以维持 war/famine/death 路线循环与 build_seed 一致）
+##   - 示例命令（临时 HOME、Dummy 音频）：
+##     HOME=/tmp/t674_ablation <godot> --headless --audio-driver Dummy --path 03_再刷重制_Godot/01_Godot工程 res://tests/virtual_player/t674_orb_sets_ablation.tscn -- --templates=X,A,B,C,D --floors=33 --teams=1 --seeds=1,2,3 --max-turns=25 --modes=legacy_uncap,no_set_uncap --out-dir=/tmp/t674_ablation_out
 ## 不是专项（不在 tests/ 顶层，检查.sh 不跑）；单独跑必带 --audio-driver Dummy。
 
 const ORB_SETS_LOADOUT := {
