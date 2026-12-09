@@ -1966,6 +1966,10 @@ static func def_ignore_summary(a, b, element: int, frame: Dictionary, trace: Arr
 	var quota_m := minf(cap, pen_ignore + race_m_ign + orb_ign)
 	var orb_eff_p := maxf(0.0, quota_p - base_p)
 	var orb_eff_m := maxf(0.0, quota_m - base_m)
+	var cap_p := orb_ign > 0.0 and (pen_ignore + race_p_ign + hubris_p_ign + orb_ign) > cap + 1e-9
+	var cap_m := orb_ign > 0.0 and (pen_ignore + race_m_ign + orb_ign) > cap + 1e-9
+	var mode_s := str(frame.get("mode", ""))
+	var orb_capped := cap_p if mode_s == "physical" else (cap_m if mode_s == "magical" else (cap_p or cap_m))
 	return {
 		"active": true,
 		"pen": pen_ignore,
@@ -1976,7 +1980,9 @@ static func def_ignore_summary(a, b, element: int, frame: Dictionary, trace: Arr
 		"orb_m": orb_ign,
 		"orb_eff_p": orb_eff_p,
 		"orb_eff_m": orb_eff_m,
-		"orb_capped": orb_ign > 0.0 and ((pen_ignore + race_p_ign + hubris_p_ign + orb_ign) > cap + 1e-9 or (pen_ignore + race_m_ign + orb_ign) > cap + 1e-9),
+		"orb_capped_p": cap_p,
+		"orb_capped_m": cap_m,
+		"orb_capped": orb_capped,
 		"cap": cap,
 		"quota_p": quota_p,
 		"quota_m": quota_m,

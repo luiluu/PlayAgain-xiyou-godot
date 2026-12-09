@@ -359,6 +359,74 @@ static func _is_dmg_skill(skill: Dictionary) -> bool:
 	return int((skill.get("damage", {}) as Dictionary).get("type", 0)) in [1, 2, 5, 6]
 
 
+## 剑魄／曜岳／秘锋统一「物理攻击」口径：按元素算，不按命中类型
+## 1) 牌局开时 deck_physical（含 original）为真；
+## 2) 技能元素或原始元素含物理(1)；
+## 3) 技能无任何非零元素（纯无属性）且 hitType==1 时按物理兜底（与曜岳/秘锋一致）。
+static func _is_phys_attack(u: XBattler, skill: Dictionary) -> bool:
+	if u == null or skill.is_empty() or not _is_dmg_skill(skill):
+		return false
+	if XDamage.deck_physical(skill, u) or XDamage.deck_physical(skill, u, true):
+		return true
+	var ae := XDamage.action_elements(skill, u)
+	if ae.has(1):
+		return true
+	var oe := XDamage.original_elements(skill, u)
+	if oe.has(1):
+		return true
+	var has_nonzero := false
+	for e in ae:
+		if int(e) > 0:
+			has_nonzero = true
+			break
+	if not has_nonzero:
+		for e in oe:
+			if int(e) > 0:
+				has_nonzero = true
+				break
+	return (not has_nonzero) and XDamage.is_physical(skill)
+
+
+static func _jianpo_can_use(st: Dictionary, u: XActor) -> bool:
+	var frames: Array = st.jianpo_frames.get(u, [])
+	if not frames.is_empty():
+		var top: Dictionary = frames[frames.size() - 1]
+		if bool(top.get("locked", false)):
+			return true
+		if not bool(st.jianpo_ready.get(u, false)):
+			return false
+		# 外层帧已占用本次蓄势时，嵌套进来的新帧不能再白吃一次
+		for i in range(frames.size() - 1):
+			if bool((frames[i] as Dictionary).get("used", false)):
+				return false
+		return true
+	return bool(st.jianpo_ready.get(u, false))
+
+
+static func _mark_jianpo_used(st: Dictionary, u: XActor) -> void:
+	var frames: Array = st.jianpo_frames.get(u, [])
+	if not frames.is_empty():
+		var top: Dictionary = frames[frames.size() - 1]
+		top["used"] = true
+		top["locked"] = true
+	else:
+		st.jianpo_loose_used[u] = true
+
+
+static func _consume_jianpo_loose(st: Dictionary, u: XBattler) -> void:
+	if not (u is XActor):
+		return
+	if not bool(st.jianpo_loose_used.get(u, false)):
+		return
+	var frames: Array = st.jianpo_frames.get(u, [])
+	if not frames.is_empty():
+		return
+	st.jianpo_loose_used.erase(u)
+	if bool(st.jianpo_ready.get(u, false)):
+		st.jianpo_ready.erase(u)
+		_bump_stat(st, "jianpo_consumed")
+
+
 static func _refresh_unit(b: XBattler) -> void:
 	if b == null:
 		return
@@ -409,7 +477,8 @@ static func start(logic) -> Array:
 		"leiming": {},           # battler -> {turns: int, pct: int}
 		"yaoyue": {},            # actor -> {turns: int, pct: int}
 		"jianpo_ready": {},      # actor -> bool
-		"jianpo_active_seq": {}, # actor -> int
+		"jianpo_frames": {},     # actor -> Array[{used: bool, locked: bool}]
+		"jianpo_loose_used": {}, # actor -> bool（绕过 execute/_cast/_counter_attack 裸调 apply 的兜底消耗）
 		"yexing_active": {},     # actor -> bool
 		"chunsheng_turn": {},    # actor -> int
 		"action_seq": 0,
@@ -505,7 +574,35 @@ static func begin_turn_act(logic, u: XBattler) -> void:
 		_refresh_unit(u)
 
 
-## XBattleLogic._execute_body 钩子：递增行动序号，剑魄准备态遇到物理攻击时锁定本次行动全程生效
+## 剑魄出手帧（XBattleLogic.execute / _counter_attack / XTianqiSkills._cast 成对调用）：
+## 按行动者独立压栈，多段／全体共享本帧蓄势，嵌套 execute 不互相踩序号；本帧实际用到剑魄时退出即消耗。
+static func begin_exec(logic, u: XBattler) -> void:
+	if not _active(logic) or not (u is XActor):
+		return
+	var st := _store(logic)
+	var frames: Array = st.jianpo_frames.get(u, [])
+	frames.append({"used": false, "locked": false})
+	st.jianpo_frames[u] = frames
+
+
+static func end_exec(logic, u: XBattler) -> void:
+	if not _active(logic) or not (u is XActor):
+		return
+	var st := _store(logic)
+	var frames: Array = st.jianpo_frames.get(u, [])
+	if frames.is_empty():
+		return
+	var top: Dictionary = frames.pop_back()
+	if frames.is_empty():
+		st.jianpo_frames.erase(u)
+	else:
+		st.jianpo_frames[u] = frames
+	if bool(top.get("used", false)) and bool(st.jianpo_ready.get(u, false)):
+		st.jianpo_ready.erase(u)
+		_bump_stat(st, "jianpo_consumed")
+
+
+## XBattleLogic._execute_body 钩子：递增行动序号，按物理元素口径登记本帧是否物理招（实际消耗按是否用到判定）
 static func begin_action(logic, u: XBattler, skill: Dictionary) -> void:
 	if not _active(logic):
 		return
@@ -513,9 +610,10 @@ static func begin_action(logic, u: XBattler, skill: Dictionary) -> void:
 	st.action_seq = int(st.get("action_seq", 0)) + 1
 	if u is XActor and not skill.is_empty():
 		var act := _holder_set(logic, u)
-		if str(act.get("key", "")) == "jianpo" and bool(st.jianpo_ready.get(u, false)):
-			if XDamage.is_physical(skill) and _is_dmg_skill(skill):
-				st.jianpo_active_seq[u] = int(st.action_seq)
+		if str(act.get("key", "")) == "jianpo" and _is_phys_attack(u, skill):
+			var frames: Array = st.jianpo_frames.get(u, [])
+			if not frames.is_empty():
+				(frames[frames.size() - 1] as Dictionary)["phys"] = true
 
 
 ## XBattleLogic.apply 末尾钩子：
@@ -531,6 +629,8 @@ static func after_apply(logic, u: XBattler, skill: Dictionary, t: XBattler, r: D
 	var st := _store(logic)
 	if int(st.get("extra_depth", 0)) > 0:
 		return
+	# 绕过 execute／_cast／_counter_attack 裸调 apply 用到剑魄时，在本次 apply 收尾立刻消耗，防止白吃
+	_consume_jianpo_loose(st, u)
 	if bool(r.get("missed", false)) or bool(r.get("evaded", false)):
 		return
 	var dmg_type := int((skill.get("damage", {}) as Dictionary).get("type", 0))
@@ -617,6 +717,7 @@ static func _apply_bonus_elem_damage(logic, st: Dictionary, _u: XActor, t: XEnem
 	var extra_list: Array = r.get("extra", []).duplicate()
 	extra_list.append(dealt)
 	r["extra"] = extra_list
+	r["record_hp"] = float(r.get("record_hp", 0.0)) + floorf(maxf(0.0, dealt))
 	r["orb_extra_dmg"] = float(r.get("orb_extra_dmg", 0.0)) + dealt
 	r["orb_extra_elem"] = elem_id
 	_bump_stat(st, tag + "_hits")
@@ -662,11 +763,8 @@ static func end_action(logic, u: XBattler, skill, started: bool, skipped: bool) 
 		return []
 	var st := _store(logic)
 	var logs := []
-	# 剑魄消耗：本次行动激活过剑魄则在行动结束消耗
-	if int(st.jianpo_active_seq.get(u, -1)) == int(st.get("action_seq", -2)):
-		st.jianpo_active_seq.erase(u)
-		st.jianpo_ready.erase(u)
-		_bump_stat(st, "jianpo_consumed")
+	# 剑魄兜底消耗：正常由 end_exec / after_apply 消耗，此处清任何残留的裸 apply 消耗标记
+	_consume_jianpo_loose(st, u)
 
 	if not started or skipped or not u.is_alive():
 		return logs
@@ -788,15 +886,14 @@ static func note_mifeng_ignore(a, raw_ign: float, eff_ign: float, capped: bool, 
 		_bump_stat(st, "mifeng_capped")
 
 
-## 6. 剑魄：暴击率提高 pct%（XBattleLogic.item_cri_raw 钩子）
+## 6. 剑魄：暴击率提高 pct%（XBattleLogic.item_cri_raw 钩子；与曜岳／秘锋统一按物理元素口径判定）
 static func cri_bonus(logic, u: XBattler, skill: Dictionary) -> float:
 	if not _active(logic) or not (u is XActor) or skill.is_empty():
 		return 0.0
-	if not XDamage.is_physical(skill) or not _is_dmg_skill(skill):
+	if not _is_phys_attack(u, skill):
 		return 0.0
 	var st := _store(logic)
-	var ready := bool(st.jianpo_ready.get(u, false)) or (int(st.jianpo_active_seq.get(u, -1)) == int(st.get("action_seq", -2)))
-	if not ready:
+	if not _jianpo_can_use(st, u as XActor):
 		return 0.0
 	var act := _holder_set(logic, u)
 	if str(act.get("key", "")) != "jianpo":
@@ -808,19 +905,19 @@ static func cri_bonus(logic, u: XBattler, skill: Dictionary) -> float:
 static func crit_dmg_add(a, item: Dictionary, options: Dictionary = {}) -> float:
 	if not on() or not (a is XActor) or item.is_empty():
 		return 0.0
-	if not XDamage.is_physical(item) or not _is_dmg_skill(item):
+	if not _is_phys_attack(a as XActor, item):
 		return 0.0
 	var logic = _logic(options)
 	if not _active(logic):
 		return 0.0
 	var st := _store(logic)
-	var ready := bool(st.jianpo_ready.get(a, false)) or (int(st.jianpo_active_seq.get(a, -1)) == int(st.get("action_seq", -2)))
-	if not ready:
+	if not _jianpo_can_use(st, a as XActor):
 		return 0.0
 	var act := _holder_set(logic, a)
 	if str(act.get("key", "")) != "jianpo":
 		return 0.0
 	if not bool(options.get("preview", false)):
+		_mark_jianpo_used(st, a as XActor)
 		_bump_stat(st, "jianpo_eval")
 	return float(int(act.get("pct", 0))) / 100.0
 

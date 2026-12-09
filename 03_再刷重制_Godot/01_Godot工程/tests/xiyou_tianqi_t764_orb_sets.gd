@@ -256,15 +256,35 @@ func _run() -> void:
 	var r_fire := lg1.apply(a, fire_sk, e1)
 	var extra_f := float(r_fire.get("orb_extra_dmg", 0.0))
 	var exp_f := floorf(float(r_fire.hp) * 0.15 * maxf(0.0, e1.element_rate(5)))
+	var rec_fire_ok := is_equal_approx(float(r_fire.get("record_hp", 0.0)), floorf(maxf(0.0, float(r_fire.hp))) + floorf(extra_f))
 	var r_th := lg1.apply(a, thunder_sk, e1)
 	var extra_t := float(r_th.get("orb_extra_dmg", 0.0))
 	var r_wa := lg1.apply(a, water_sk, e1)
 	_check("set0_fenlei_fire_and_thunder",
 		extra_f > 0.0 and is_equal_approx(extra_f, exp_f) and int(r_fire.get("orb_extra_elem", 0)) == 5
+		and rec_fire_ok
 		and extra_t > 0.0 and int(r_th.get("orb_extra_elem", 0)) == 2
 		and float(r_wa.get("orb_extra_dmg", 0.0)) == 0.0
 		and int(XTianqiOrbSets.stats(lg1).get("fenlei_hits", 0)) == 2,
-		[extra_f, exp_f, extra_t, r_wa.get("orb_extra_dmg", 0.0), XTianqiOrbSets.stats(lg1)])
+		[extra_f, exp_f, rec_fire_ok, r_fire.get("record_hp", 0.0), r_fire.hp, extra_t, r_wa.get("orb_extra_dmg", 0.0), XTianqiOrbSets.stats(lg1)])
+
+	# P3-2 专项：焚雷附伤打死目标时，计入 record_hp 且同一次 apply 里的击杀类钩子（七印 killed）看得到
+	var e1_kill: XEnemy = XEnemy.new()
+	e1_kill.setup(1, 1, 100.0)
+	e1_kill.param_mark_dirty()
+	e1_kill.param_refresh()
+	e1_kill.hp = float(r_fire.hp) + 1.0  # 主伤打完剩 1 血，焚雷附伤补刀击杀
+	lg1.enemies.append(e1_kill)
+	XTianqiQiyinEffects.start(lg1)
+	XTianqiQiyinEffects.begin_action(lg1, a, fire_sk)
+	var r_fkill := lg1.apply(a, fire_sk, e1_kill)
+	var qy_killed: Array = (lg1.get_meta("xqiyin", {}) as Dictionary).get("act", {}).get("killed", [])
+	_check("p3_2_bonus_dmg_record_hp_and_kill_hook_sees_death",
+		e1_kill.is_dead() and bool(r_fkill.get("died", false))
+		and float(r_fkill.get("orb_extra_dmg", 0.0)) > 0.0
+		and is_equal_approx(float(r_fkill.get("record_hp", 0.0)), floorf(maxf(0.0, float(r_fkill.hp))) + floorf(float(r_fkill.get("orb_extra_dmg", 0.0))))
+		and qy_killed.has(e1_kill),
+		[e1_kill.is_dead(), r_fkill.get("died", false), r_fkill.hp, r_fkill.get("orb_extra_dmg", 0.0), r_fkill.get("record_hp", 0.0), qy_killed.size()])
 	_end_battle(lg1)
 
 	# 2.2 秘锋：物理/奥术无视双防 15% 且计入 40% 总上限（火不触发）
@@ -281,9 +301,16 @@ func _run() -> void:
 	var di_a: Dictionary = d_arc.get("breakdown", {}).get("row", {}).get("defIgnore", {})
 	var di_f: Dictionary = d_fire2.get("breakdown", {}).get("row", {}).get("defIgnore", {})
 	# 测试 40% 总上限：通过 moduleFacts 模拟已有 30% 种族无视防，加上秘锋 15% 应封在 40%（实际贡献 10%）
-	var di_cap := XTianqiLedger.def_ignore_summary(a, e2, 1, {"physicalDefenseRate": 0.7, "magicalDefenseRate": 0.7},
+	var di_cap := XTianqiLedger.def_ignore_summary(a, e2, 1, {"mode": "physical", "physicalDefenseRate": 0.7, "magicalDefenseRate": 0.7},
 		[{"module": "race-blessings", "ops": [{"op": "mul", "field": "physicalDefenseRate", "value": 0.7}, {"op": "mul", "field": "magicalDefenseRate", "value": 0.7}]}],
 		{}, phys_sk, {"tianqi_logic": lg2})
+	# P3-3 专项：orb_capped 只按本次攻击那一侧的防算（物理攻击时魔防侧超上限不算触顶；魔法攻击时物防侧超上限不算触顶）
+	var di_cap_p_only_m := XTianqiLedger.def_ignore_summary(a, e2, 1, {"mode": "physical", "physicalDefenseRate": 1.0, "magicalDefenseRate": 0.7},
+		[{"module": "race-blessings", "ops": [{"op": "mul", "field": "magicalDefenseRate", "value": 0.7}]}],
+		{}, phys_sk, {"tianqi_logic": lg2})
+	var di_cap_m_only_p := XTianqiLedger.def_ignore_summary(a, e2, 7, {"mode": "magical", "physicalDefenseRate": 0.7, "magicalDefenseRate": 1.0},
+		[{"module": "race-blessings", "ops": [{"op": "mul", "field": "physicalDefenseRate", "value": 0.7}]}],
+		{}, arc_sk, {"tianqi_logic": lg2})
 	_check("set1_mifeng_pierce_and_cap",
 		is_equal_approx(float(di_p.get("orb_p", 0.0)), 0.15)
 		and is_equal_approx(float(di_a.get("orb_m", 0.0)), 0.15)
@@ -292,6 +319,14 @@ func _run() -> void:
 		and is_equal_approx(float(di_cap.get("orb_eff_p", 0.0)), 0.10)
 		and bool(di_cap.get("orb_capped", false)),
 		[di_p, di_a, di_f, di_cap])
+	_check("p3_3_mifeng_orb_capped_active_side_only",
+		not bool(di_cap_p_only_m.get("orb_capped", true))
+		and not bool(di_cap_p_only_m.get("orb_capped_p", true))
+		and bool(di_cap_p_only_m.get("orb_capped_m", false))
+		and not bool(di_cap_m_only_p.get("orb_capped", true))
+		and bool(di_cap_m_only_p.get("orb_capped_p", false))
+		and not bool(di_cap_m_only_p.get("orb_capped_m", true)),
+		[di_cap_p_only_m, di_cap_m_only_p])
 	_end_battle(lg2)
 
 	# 2.3 寒渊：寒冰攻击与受击降物攻/魔攻/敏捷 12%（首领 6%），持续 2 回合，刷新不叠
@@ -383,27 +418,115 @@ func _run() -> void:
 	_end_battle(lg5)
 
 	# 2.6 剑魄：受敌攻击后下次物理攻击暴击率 & 暴击伤害各 +15%（进④池 criticalAdd），打出后消耗，连续挨打不叠
+	# 含 P2（必中 hitType=0 物理元素技吃剑魄；火元素 hitType=1 不吃）与 P3-1（追加释放、反击、嵌套 execute、裸 apply 均不白吃；preview 不消耗）
+	XTianqiElements.DECK = true
 	_set_orbs(s, a, "jianpo3", [EDGE5, AIM5], [GUARD5])
 	var lg6 := _new_battle(s, [{"id": 1}])
 	var e6: XEnemy = lg6.enemies[0]
+	var phys_certain_sk := _make_skill(990009, "测必中物理", 1, 0, 1, 1000.0, true)
+	var fire_phys_hit_sk := _make_skill(990010, "测火物命中", 2, 1, 1, 1000.0, true)
 	var cri_before := XTianqiOrbSets.cri_bonus(lg6, a, phys_sk)
 	lg6.apply(e6, phys_sk, a)
 	lg6.apply(e6, phys_sk, a)  # 连续挨打不叠加
 	var cri_ready := XTianqiOrbSets.cri_bonus(lg6, a, phys_sk)
 	var cdmg_ready := XTianqiOrbSets.crit_dmg_add(a, phys_sk, {"tianqi_logic": lg6, "preview": true})
+	var cri_certain_phys := XTianqiOrbSets.cri_bonus(lg6, a, phys_certain_sk)
+	var cdmg_certain_phys := XTianqiOrbSets.crit_dmg_add(a, phys_certain_sk, {"tianqi_logic": lg6, "preview": true})
+	var cri_fire_hit1 := XTianqiOrbSets.cri_bonus(lg6, a, fire_phys_hit_sk)
+	var cdmg_fire_hit1 := XTianqiOrbSets.crit_dmg_add(a, fire_phys_hit_sk, {"tianqi_logic": lg6, "preview": true})
 	var cri_mag := XTianqiOrbSets.cri_bonus(lg6, a, fire_sk)  # 非物理不触发
-	XTianqiOrbSets.begin_action(lg6, a, phys_sk)
-	var d_jp := XDamage.calculate(phys_sk, a, e6, {"critical": true, "variance": 0.0, "tianqi_logic": lg6})
-	XTianqiOrbSets.end_action(lg6, a, phys_sk, true, false)
-	var cri_after := XTianqiOrbSets.cri_bonus(lg6, a, phys_sk)
+	# preview 预览不消耗
+	XDamage.preview_detail(phys_certain_sk, a, e6, {"tianqi_logic": lg6, "critical": true})
+	var cri_after_preview := XTianqiOrbSets.cri_bonus(lg6, a, phys_certain_sk)
+	# 标准 execute 帧：必中物理元素技吃剑魄并在 end_exec 消耗
+	XTianqiOrbSets.begin_exec(lg6, a)
+	XTianqiOrbSets.begin_action(lg6, a, phys_certain_sk)
+	var d_jp := XDamage.calculate(phys_certain_sk, a, e6, {"critical": true, "variance": 0.0, "tianqi_logic": lg6})
+	var cri_in_frame := XTianqiOrbSets.cri_bonus(lg6, a, phys_certain_sk)  # 同一帧多段共享
+	XTianqiOrbSets.end_exec(lg6, a)
+	XTianqiOrbSets.end_action(lg6, a, phys_certain_sk, true, false)
+	var cri_after := XTianqiOrbSets.cri_bonus(lg6, a, phys_certain_sk)
 	_check("set5_jianpo_crit_pool_and_consume",
 		is_equal_approx(cri_before, 0.0)
 		and is_equal_approx(cri_ready, 0.15)
 		and is_equal_approx(cdmg_ready, 0.15)
 		and is_equal_approx(cri_mag, 0.0)
+		and is_equal_approx(cri_after_preview, 0.15)
+		and is_equal_approx(cri_in_frame, 0.15)
 		and is_equal_approx(cri_after, 0.0)
 		and float(d_jp.value) > 0.0,
-		[cri_before, cri_ready, cdmg_ready, cri_mag, cri_after])
+		[cri_before, cri_ready, cdmg_ready, cri_mag, cri_after_preview, cri_in_frame, cri_after])
+	_check("p2_jianpo_certain_phys_element_and_fire_hit1_excluded",
+		is_equal_approx(cri_certain_phys, 0.15)
+		and is_equal_approx(cdmg_certain_phys, 0.15)
+		and is_equal_approx(cri_fire_hit1, 0.0)
+		and is_equal_approx(cdmg_fire_hit1, 0.0),
+		[cri_certain_phys, cdmg_certain_phys, cri_fire_hit1, cdmg_fire_hit1])
+
+	# P3-1 反例 1：主行动非物理、追加释放（XTianqiSkills._cast）是物理 → 追加吃到剑魄并在追加结束消耗，后续不白吃
+	e6.state_ids.clear(); e6.hp = e6.mhp; a.hp = a.mhp
+	lg6.apply(e6, phys_sk, a)  # 蓄势
+	var c0 := int(XTianqiOrbSets.stats(lg6).get("jianpo_consumed", 0))
+	var ev0 := int(XTianqiOrbSets.stats(lg6).get("jianpo_eval", 0))
+	lg6.execute(a, fire_sk, e6)  # 主行动非物理，不消耗
+	e6.state_ids.clear(); e6.hp = e6.mhp
+	var cri_after_fire_main := XTianqiOrbSets.cri_bonus(lg6, a, phys_certain_sk)
+	XTianqiSkills._cast(lg6, a, phys_certain_sk, [e6])  # 追加物理释放
+	var cri_after_cast := XTianqiOrbSets.cri_bonus(lg6, a, phys_certain_sk)
+	var c1 := int(XTianqiOrbSets.stats(lg6).get("jianpo_consumed", 0))
+	var ev1 := int(XTianqiOrbSets.stats(lg6).get("jianpo_eval", 0))
+	_check("p3_1_jianpo_followup_cast_consumes",
+		is_equal_approx(cri_after_fire_main, 0.15)
+		and ev1 > ev0 and c1 == c0 + 1
+		and is_equal_approx(cri_after_cast, 0.0),
+		[cri_after_fire_main, ev0, ev1, c0, c1, cri_after_cast])
+
+	# P3-1 反例 2：反击（_counter_attack）用到剑魄后当场消耗，第二次反击不再白吃
+	e6.state_ids.clear(); e6.hp = e6.mhp; a.hp = a.mhp
+	lg6.apply(e6, phys_sk, a)  # 蓄势
+	var c2_before := int(XTianqiOrbSets.stats(lg6).get("jianpo_consumed", 0))
+	var ev2_before := int(XTianqiOrbSets.stats(lg6).get("jianpo_eval", 0))
+	lg6._counter_attack(e6, a, phys_certain_sk)
+	var cri_after_cnt1 := XTianqiOrbSets.cri_bonus(lg6, a, phys_certain_sk)
+	var c2_mid := int(XTianqiOrbSets.stats(lg6).get("jianpo_consumed", 0))
+	var ev2_mid := int(XTianqiOrbSets.stats(lg6).get("jianpo_eval", 0))
+	e6.state_ids.clear(); e6.hp = e6.mhp
+	lg6._counter_attack(e6, a, phys_certain_sk)  # 第二次反击不能白吃
+	var ev2_after := int(XTianqiOrbSets.stats(lg6).get("jianpo_eval", 0))
+	_check("p3_1_jianpo_counter_consumes_no_double_dip",
+		ev2_mid == ev2_before + 1 and c2_mid == c2_before + 1
+		and is_equal_approx(cri_after_cnt1, 0.0)
+		and ev2_after == ev2_mid,
+		[ev2_before, ev2_mid, ev2_after, c2_before, c2_mid, cri_after_cnt1])
+
+	# P3-1 反例 3：物理主行动期间发生嵌套 execute（其他行动者递增 action_seq + 同行动者嵌套帧），外层结束仍正常消耗且内层不白吃
+	e6.state_ids.clear(); e6.hp = e6.mhp; a.hp = a.mhp
+	lg6.apply(e6, phys_sk, a)  # 蓄势
+	var c3_before := int(XTianqiOrbSets.stats(lg6).get("jianpo_consumed", 0))
+	XTianqiOrbSets.begin_exec(lg6, a)
+	XTianqiOrbSets.begin_action(lg6, a, phys_certain_sk)
+	XDamage.calculate(phys_certain_sk, a, e6, {"critical": true, "variance": 0.0, "tianqi_logic": lg6})
+	# 模拟中途其他行动者嵌套 execute 递增全局 action_seq
+	lg6.execute(e6, fire_sk, a)
+	# 模拟中途同行动者嵌套 execute：外层已占用本次蓄势，嵌套新帧不能再吃
+	XTianqiOrbSets.begin_exec(lg6, a)
+	var cri_nested_same := XTianqiOrbSets.cri_bonus(lg6, a, phys_certain_sk)
+	XTianqiOrbSets.end_exec(lg6, a)
+	XTianqiOrbSets.end_exec(lg6, a)
+	var cri_after_nested := XTianqiOrbSets.cri_bonus(lg6, a, phys_certain_sk)
+	var c3_after := int(XTianqiOrbSets.stats(lg6).get("jianpo_consumed", 0))
+	# 额外校验：绕过 execute 裸调 apply 用到剑魄也会立即消耗
+	e6.state_ids.clear(); e6.hp = e6.mhp; a.hp = a.mhp
+	lg6.apply(e6, phys_sk, a)
+	lg6.apply(a, phys_certain_sk, e6)
+	var cri_after_loose := XTianqiOrbSets.cri_bonus(lg6, a, phys_certain_sk)
+	_check("p3_1_jianpo_nested_execute_and_loose_apply_consume",
+		is_equal_approx(cri_nested_same, 0.0)
+		and c3_after == c3_before + 1
+		and is_equal_approx(cri_after_nested, 0.0)
+		and is_equal_approx(cri_after_loose, 0.0),
+		[cri_nested_same, c3_before, c3_after, cri_after_nested, cri_after_loose])
+	XTianqiElements.DECK = false
 	_end_battle(lg6)
 
 	# 2.7 影猎：攻击本回合未出手敌人附带 15% 黑暗伤害；已出手敌人不触发
@@ -413,12 +536,13 @@ func _run() -> void:
 	lg7._acted.clear()
 	var r_unacted := lg7.apply(a, phys_sk, e7)
 	var ex_unacted := float(r_unacted.get("orb_extra_dmg", 0.0))
+	var rec_yl_ok := is_equal_approx(float(r_unacted.get("record_hp", 0.0)), floorf(maxf(0.0, float(r_unacted.hp))) + floorf(ex_unacted))
 	lg7._acted[e7] = 1
 	var r_acted := lg7.apply(a, phys_sk, e7)
 	var ex_acted := float(r_acted.get("orb_extra_dmg", 0.0))
 	_check("set6_yinglie_unacted_only",
-		ex_unacted > 0.0 and int(r_unacted.get("orb_extra_elem", 0)) == 9 and is_equal_approx(ex_acted, 0.0),
-		[ex_unacted, r_unacted.get("orb_extra_elem", 0), ex_acted])
+		ex_unacted > 0.0 and int(r_unacted.get("orb_extra_elem", 0)) == 9 and rec_yl_ok and is_equal_approx(ex_acted, 0.0),
+		[ex_unacted, r_unacted.get("orb_extra_elem", 0), rec_yl_ok, r_unacted.get("record_hp", 0.0), r_unacted.hp, ex_acted])
 	_end_battle(lg7)
 
 	# 2.8 雷鸣：造成雷电伤害或打出暴击时，敌方全体命中率降 12%（首领 6%），持续 2 回合

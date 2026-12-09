@@ -553,7 +553,8 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 		var bdi: Dictionary = best.defIgnore
 		if float(bdi.get("orb_p", 0.0)) > 0.0:
 			var eff_v := float(bdi.get("orb_eff_p", 0.0)) if mode == "physical" else (float(bdi.get("orb_eff_m", 0.0)) if mode == "magical" else float(weights[0]) * float(bdi.get("orb_eff_p", 0.0)) + float(weights[1]) * float(bdi.get("orb_eff_m", 0.0)))
-			XTianqiOrbSets.note_mifeng_ignore(a, float(bdi.get("orb_p", 0.0)), eff_v, bool(bdi.get("orb_capped", false)), options)
+			var cap_v := bool(bdi.get("orb_capped_p", false)) if mode == "physical" else (bool(bdi.get("orb_capped_m", false)) if mode == "magical" else (bool(bdi.get("orb_capped_p", false)) and float(weights[0]) > 0.0) or (bool(bdi.get("orb_capped_m", false)) and float(weights[1]) > 0.0))
+			XTianqiOrbSets.note_mifeng_ignore(a, float(bdi.get("orb_p", 0.0)), eff_v, cap_v, options)
 	if XTianqiLedger.auditing(a):  # 伤害加成总账守卫：单独相乘的口子都要能认出来源（只记、不改数）
 		var self_rates := _self_rates(a)
 		XTianqiLedger.audit(item, a, report.trace, facts, {"skill_pass": maxf(0.0, 1.0 + pass_rate), "race": race.multiplier, "independent": float(self_rates[0]) * float(self_rates[1]), "suit": float(best.get("suit", 1.0))})

@@ -2785,7 +2785,9 @@ var _burn_armed: XBattler = null
 func execute(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := false, stream_root := false) -> Array:
 	var framed := XTianqiElementEffects.frame_begin(self, u)
 	XTianqiSuitFixed.begin_action(self, u)  # T721 R2（P1-1）：复用外层行动帧不重置上限；独立 execute／异人反击自带独立帧并在退出时确认延迟阵亡
+	XTianqiOrbSets.begin_exec(self, u)  # T764 R1（P3-1）：剑魄按行动者独立出手帧，嵌套 execute 不互相踩序号
 	var logs := _execute_body(u, skill, chosen, forcing, stream_root)
+	XTianqiOrbSets.end_exec(self, u)
 	if framed:
 		logs.append_array(XTianqiElementEffects.frame_end(self, u))
 	XTianqiSuitFixed.end_action(self, u)
@@ -3201,7 +3203,9 @@ func _counter_attack(u: XBattler, t: XBattler, cast := {}, scale := 1.0) -> Arra
 	var framed := XTianqiElementEffects.frame_begin(self, t)  # 天启篇元素效果（T480）：反击是独立行动，单独掷
 	var prev_sub := _substituting
 	_substituting = null
+	XTianqiOrbSets.begin_exec(self, t)  # T764 R1（P3-1）：反击物理命中用到剑魄后当场消耗，不白吃
 	var r := apply(t, XAlienBattle.project(t, t.attack_skill() if cast.is_empty() else cast), u)  # invokeCounterAttack：反击者 setAttack（异化逆祷：反击也读投影）
+	XTianqiOrbSets.end_exec(self, t)
 	_substituting = prev_sub
 	var fx_logs := XTianqiElementEffects.frame_end(self, t) if framed else []
 	XTianqiWeakAffix.pop_kind(self)
@@ -3477,6 +3481,7 @@ func apply(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 	XZhenhuo.apply_end(self, u, skill, t, zhenhuo, r)  # 至尊宝真火印记 apply 包装后半：火伤打中带印记的目标，来源追加横扫千军 1090
 	if t is XActor and t.rv_tp_refreshed:
 		_mark_stale(t, states_before)
+	XTianqiOrbSets.after_apply(self, u, skill, t, r)  # T764 R1（P3-2）：宝珠十套共鸣先于击杀类钩子结算（焚雷／影猎附伤计入 record_hp 且击杀可见，寒渊／雷鸣／曜岳／剑魄触发）
 	XTianqiQiyinEffects.after_apply(self, u, skill, t, r)  # 天启篇七印装备：疫、判决、落星、处决、击倒记录
 	XTianqiAffixBattle.after_apply(self, u, skill, t, r)  # 天启篇词条：吸血、斩获、破绽、压制、回春
 	XTianqiSuitFixed.after_apply(self, u, t, hp_before, r)  # T721：#24 饮魔击杀敌人恢复最大魔法 10%
@@ -3485,7 +3490,6 @@ func apply(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 	XTianqiSkills.after_apply(self, u, skill, t, r)  # 天启篇技能重构：追加释放的目标、反弹（reflect）
 	XTianqiWeakAffix.note_hit(self, u, skill, t, r)  # 天启篇弱者专属词条：主动根的直接有效命中
 	XTianqiRunewordSigs.after_apply(self, u, skill, t, r)  # T680（2M～2O 符文之语招牌命中／治疗／束缚／击倒／连携触发）
-	XTianqiOrbSets.after_apply(self, u, skill, t, r)  # T764（宝珠十套共鸣：焚雷／影猎附伤、寒渊／雷鸣／曜岳／剑魄触发）
 	return r
 
 
