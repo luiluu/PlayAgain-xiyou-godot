@@ -941,6 +941,9 @@ static func _apply_fabao_scale_rows(obj: Dictionary, rows: Array) -> void:
 static func _prices(obj: Dictionary, rows: Array) -> void:
 	var price := float(obj.get("price", 0))
 	if price > 0:
+		if XFleeSpirit.hide_buy_price(obj):
+			rows.append(["出售价格：" + str(XItemMarks.selling_price(obj)), OTHER_SIZE, PRICE_COLOR, false, null])  # T787：买不到，不显示购买价
+			return
 		rows.append(["购买价格：" + str(int(roundf(price))), OTHER_SIZE, PRICE_COLOR, false, null])
 		var sell := XItemMarks.selling_price(obj) if REAL_SELL_PRICE else int(roundf(price / 2.0))
 		rows.append(["出售价格：" + str(sell), OTHER_SIZE, PRICE_COLOR, false, null])

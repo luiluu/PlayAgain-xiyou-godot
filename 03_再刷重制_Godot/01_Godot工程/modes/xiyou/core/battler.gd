@@ -26,6 +26,7 @@ static var FIX_RESTRICT_REMOVE := true
 ## hp／mp／tp 一写就作废只读窗口缓存（O-348）：被动的 HPUP／HPLW 等条件让能力值跟着资源变
 var hp := 0.0:
 	set(v):
+		v = XFleeSpirit.guard_hp(self, v)
 		if immortal and v > 0.0 and hp <= 0.0:
 			immortal_rescues += 1  # T232 R1：序列 IMMORTAL 下 0 血被救回（回血／复活）的次数，七印待定击倒认溢出用
 		hp = v
@@ -527,6 +528,8 @@ func add_state(id: int, random: XRandomStream = null) -> void:
 ## Game_BattlerBase.addNewState（不查抵抗）：死亡先 die，再进状态表、排序；魔冠的 addNewState 包装在这里。
 ## 谷雨强制归根被死亡抵抗挡下时也走这里（审查 31 P3-1）
 func add_new_state(id: int) -> void:
+	if id == 1 and XFleeSpirit.intercept_death(self):
+		return
 	var was_dead := state_ids.has(1)
 	if id == 1:
 		hp = 0.0
@@ -580,6 +583,8 @@ func _add_state(id: int, random: XRandomStream = null) -> void:
 	if id == XZhenqi.POJIA_STATE:
 		zq_pojia_rate = XZhenqi.pojia_rate()  # 本次行动者有破甲道法时 1−0.5×scale，否则 0.5
 	if id == 1:
+		if XFleeSpirit.intercept_death(self):
+			return
 		if state_ids.has(1) or immortal or traits_set(TRAIT_STATE_RESIST).has(1):
 			return
 		zq_pojia_rate = 0.5

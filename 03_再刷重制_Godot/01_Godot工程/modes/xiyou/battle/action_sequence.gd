@@ -95,7 +95,7 @@ func run() -> Array:
 	for phase in PHASES:
 		if phase != "setup":
 			_checkpoint()
-			if logic.aborted or logic.game_over:
+			if logic.aborted or logic.game_over or XFleeSpirit.has_fled(logic):
 				break
 		_phase = phase
 		_phase_entered = false
@@ -157,6 +157,9 @@ func _run_list(list: Array) -> void:
 			_performed_finish = true
 		_gains = []
 		_command(upper, args)
+		XFleeSpirit.check_after_step(logic)
+		if XFleeSpirit.has_fled(logic):
+			_break = true
 		_sync_state_reserves()
 		if not _gains.is_empty():
 			mark.gains = _gains

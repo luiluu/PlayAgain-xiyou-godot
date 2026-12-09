@@ -295,6 +295,7 @@ func setup(troop: int, s: XState, random_context: XBattleRandom = null) -> void:
 	turn_start_logs.append_array(XRiftAlien.take_logs(self))  # 漩涡阶段异化：开场报哪只异化、丧钟倒数
 	turn_start_logs.append_array(XTianqiQiyinRule.take_logs(self))  # 七印祭坛：开场报本印规则
 	turn_start_logs.append_array(XTianqiXinmoTraits.take_logs(self))  # 天启篇心魔特点（T318）：开场报本段特点
+	turn_start_logs.append_array(XFleeSpirit.start_battle(self))  # T787：逃跑之灵登记已遇并播开战台词
 	random.phase = ""  # 布阵结束：之后（先手偷袭、回合内）取 rule
 
 func _new_lifecycle_resources() -> XResourceContext:
@@ -695,6 +696,8 @@ func mark_views(entries: Array) -> Array:
 	return entries
 
 func is_won() -> bool:
+	if XFleeSpirit.has_fled(self):
+		return false
 	return alive(enemies).is_empty()
 
 ## 敌群事件 353 游戏结束（XBattleEventRunner）：之后按全军覆没收场（rules-gaps6，圣劫使 825 第 30 回合）
@@ -715,7 +718,7 @@ func abort_checks_end() -> bool:
 
 ## 战斗该收场了：中止、全歼或全灭（循环与事件检查用；输赢各自另判）
 func is_over() -> bool:
-	return aborted or is_won() or is_lost()
+	return aborted or XFleeSpirit.has_fled(self) or is_won() or is_lost()
 
 func vars() -> Array:
 	return state.variable_array()
@@ -1479,6 +1482,7 @@ func start_turn() -> void:
 	turn_start_logs.append_array(XTianqiQiyinRule.start_turn(self))  # 七印祭坛：献祭、星坠、寂静
 	turn_start_logs.append_array(XTianqiQiyinDragonRun.start_turn(self))  # 七首之龙：星坠等扣过后断首揭印、缓期到点倒下
 	turn_start_logs.append_array(XTianqiXinmoTraits.start_turn(self))  # 天启篇心魔特点（T319）：盗形双数回合剥增益、影劫蓄势、同堕重算队伍烙印
+	turn_start_logs.append_array(XFleeSpirit.on_turn_start(self))  # T787：逃跑之灵第 3 回合开始逃跑（及回合初 DoT 致死检查）
 
 
 ## 取出下一位行动者；本回合结束时返回 null。
@@ -1672,6 +1676,8 @@ func act(u: XBattler, skill, target) -> Array:
 	logs.append_array(XTianqiWeakAffix.root_end(self, u))  # 天启篇弱者专属词条：这一根全部结算完，各条专属出派生（反击、追击），收根
 	logs.append_array(XTianqiBrand.take_logs(self))  # 天启篇烙印灼痕：满了的那一行、当场开始的发作
 	logs.append_array(XTianqiXinmoTraits.take_logs(self))  # 天启篇心魔特点（T318）：骨裂叠层／震散；排在烙印之后，「印纹发亮」先于「借势同堕」（T323）
+	XFleeSpirit.check_after_step(self)
+	logs.append_array(XFleeSpirit.take_logs(self))  # T787：逃跑之灵半血「手滑炼化」或致死逃跑记录
 	_sync_orders(before, true)
 	resolve_collapses()
 	logs.append_array(XTianqiBrand.after_act(self, u))  # T086-a 发作真换人／自动换回：行动收尾全部跑完、人还活着才和助力位对调
@@ -1727,6 +1733,8 @@ func end_turn() -> Array:
 	logs.append_array(XTianqiDeathAlien.end_turn(self))  # 天启篇死亡线异化：死期带走、丧钟倒数
 	logs.append_array(XRiftAlien.end_turn(self))  # 漩涡阶段异化：毒腺中毒扣血、丧钟倒数
 	logs.append_array(XTianqiXinmoTraits.end_turn(self))  # 天启篇心魔特点（T318）：骨裂倒计时、逆流冲刷
+	XFleeSpirit.check_after_step(self)
+	logs.append_array(XFleeSpirit.take_logs(self))  # T787：回合末持续伤害触发半血炼化或致死逃跑
 	_sync_orders(before, false)
 	resolve_collapses()
 	return logs
@@ -2689,6 +2697,11 @@ func execute(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := false,
 			if u.is_dead():
 				break
 			logs.append_array(mark_views(_invoke(u, skill, seg)))
+			XFleeSpirit.check_after_step(self)
+			if XFleeSpirit.has_fled(self):
+				break
+		if XFleeSpirit.has_fled(self):
+			break
 	# YEP 默认收尾序列 immortal: targets, false → removeImmortal 逐个 refresh
 	for t in targets + XTianqiWeakAffix.finish_targets(self).filter(func(x): return not targets.has(x)):  # 天启篇弱者专属词条：引导失效后回去打的原目标也收尾
 		t.param_refresh()
@@ -3802,6 +3815,8 @@ func state_rate(b: XBattler, id: int) -> float:
 
 
 func _die(b: XBattler) -> void:
+	if XFleeSpirit.intercept_death(b):
+		return  # T787：逃跑之灵永不倒下，血量留 1 并当场逃跑
 	# Resource refresh has already performed death. Never clear permanent states or
 	# redraw the death duration when another gain/action observes the same corpse.
 	if not b.state_ids.has(DEATH_STATE):

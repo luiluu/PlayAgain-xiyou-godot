@@ -174,6 +174,8 @@ static func rec(name: String, id: int) -> Dictionary:
 		return XQilinxing.out_rec(name, id, t)  # 西游档 142 天海麒麟星表外记录：领袖技/状态 19601、专武升级图纸 3501/3502（T702，仅西游档可读）
 	if XRimuru.has_out(name, id) and XRimuru.xiyou_save_on():
 		return XRimuru.out_rec(name, id, t)  # 西游档利姆露表外状态 19631～19635 与技能 19611～19615／19621～19625（T708，避让 T702 19601），仅西游档可读
+	if XFleeSpirit.has_out_rec(name, id):
+		return XFleeSpirit.out_rec(name, id, t)  # 西游档逃跑之灵表外记录：敌人 9601、敌群 9601、道具 3511、技能 19651（T787，仅西游档可读）
 	if id >= t.size() and XTianqiElements.has_new(name, id):
 		return XTianqiElements.new_rec(name, id, t)  # 天启篇元素重做：新转换书道具/技能/公共事件
 	if id >= t.size() and (name == "Enemies" or name == "Troops" or name == "Skills") and XFestRoad.has(name, id):
@@ -350,6 +352,9 @@ static func img_path(folder: String, name: String) -> String:
 			return gojo
 	# 天启篇七印祭坛的首领新画（XTianqiQiyinArt）：content/tianqi/qiyin/battlers/Tianqi_Qiyin_*
 	if folder == "sv_enemies":
+		var fs := XFleeSpirit.battler_path(name)
+		if fs != "":
+			return fs
 		return XTianqiQiyinArt.battler_path(name)
 	return ""
 
