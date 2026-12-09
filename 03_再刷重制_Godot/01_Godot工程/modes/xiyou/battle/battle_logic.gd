@@ -140,6 +140,15 @@ var message_responder: Callable
 ## makeUniqueNames：敌人 → 字母（出现时才分配）、原名 → 已分配个数
 var _letters := {}
 var _names_count := {}
+## 西游档挂机叠钢模式本场快照（T776，D341）：仅随机遇敌且当时叠钢挂机有效时置 true，整场不变
+var heartsteel_hangup := false
+## 叠钢模式本场绑定的挂机会话令牌（防战中停挂后重开把旧场重新绑到新会话）
+var heartsteel_session_id := 0
+## 战中检测到主动停挂或会话失效时置 true（不可逆，优先于胜利收口）
+var heartsteel_stop_requested := false
+## 叠钢模式请求一次性非胜利安全退场（无进展熔断／无可用佩戴者／战中主动停挂）与原因提示
+var heartsteel_exit := false
+var heartsteel_exit_reason := ""
 
 func setup(troop: int, s: XState, random_context: XBattleRandom = null) -> void:
 	XActor.batch_reset()
@@ -161,6 +170,13 @@ func setup(troop: int, s: XState, random_context: XBattleRandom = null) -> void:
 	surprise = false
 	encounter = false
 	drop_lock = false
+	heartsteel_hangup = false
+	heartsteel_session_id = 0
+	heartsteel_stop_requested = false
+	heartsteel_exit = false
+	heartsteel_exit_reason = ""
+	if has_meta("hs_progress"):
+		remove_meta("hs_progress")
 	_event_flags.clear()
 	_cleared.clear()
 	_cleared_used.clear()
@@ -716,9 +732,9 @@ var abort_yield := false
 func abort_checks_end() -> bool:
 	return aborted and not abort_yield
 
-## 战斗该收场了：中止、全歼或全灭（循环与事件检查用；输赢各自另判）
+## 战斗该收场了：中止、逃跑之灵退场、叠钢退场、全歼或全灭（循环与事件检查用；输赢各自另判）
 func is_over() -> bool:
-	return aborted or XFleeSpirit.has_fled(self) or is_won() or is_lost()
+	return aborted or XFleeSpirit.has_fled(self) or heartsteel_exit or is_won() or is_lost()
 
 func vars() -> Array:
 	return state.variable_array()
@@ -1270,6 +1286,10 @@ func _meets(e: XEnemy, act: Dictionary) -> bool:
 ## 智能AI开着（默认）——技能顺序表排了且能用就照表（XdRs_HangUp makeAction），否则 XSmartAI 选；没有可选的退回普通攻击。
 ## 智能AI关着——照表，否则普通攻击（XdRs_HangUp 的 makeAction 不再走 MV 原生评估）。
 func auto_battle_action(a: XActor) -> Array:
+	if heartsteel_hangup:
+		var hs := XHangUpHeartsteel.decide_actor_action(self, a)
+		if not hs.is_empty():
+			return hs
 	var guyu := XGuyu.auto_action(self, a)  # 谷雨 makeAutoBattleActions 包装（云裳之外：modules.json 谷雨第 37、云裳第 30）：固定判断压过挂机与智能 AI
 	if not guyu.is_empty():
 		return guyu
@@ -2922,6 +2942,8 @@ func _invoke(u: XBattler, skill: Dictionary, t: XBattler) -> Array:
 	var yomi_no_cnt := XYomiJingliu.no_counter(u, skill)
 	var elem_ref := 0.0 if yomi_no_cnt else XDamage.element_reflect_rate(skill, u, t)
 	var mrf := 0.0 if sure else (t.mrf if XDamage.is_magical(skill) else 0.0) + elem_ref  # 属性反弹不看命中类型；T775 西游档黄泉 4 专属技免属性反弹（普通魔反按实际命中类型照旧）
+	if XHangUpHeartsteel.suppress_party_offense(self) and t.is_actor() and not u.is_actor():
+		mrf = 0.0
 	if _float("reflection") < mrf:
 		_reflecting = true  # 导入角色平衡：反射回行动者自己的结算照样缩放
 		var race_prev = XRaceBattle.derived_begin(self)  # 种族：反射是独立数值来源，不是原行动
@@ -2938,6 +2960,8 @@ func _invoke(u: XBattler, skill: Dictionary, t: XBattler) -> Array:
 			XRaven.applied(self, u, skill, u, r, true)  # 渡鸦 Game_Action.apply 包装：反射回渡鸦自己时同一个 Game_Action 照样记帧（鸦啄回 MP、黑暗侵蚀、狩猎／回响追加伤害落在渡鸦身上），原版实测 raven_reflect_probe
 		return [{"type": "reflect", "user": u, "target": t}] + rs
 	var cnt := t.cnt if XDamage.is_physical(skill) and t.is_alive() and not _restricted(t) and not sure and not XGarou.no_counter(t) and not yomi_no_cnt else 0.0  # 饿狼 itemCnt 包装：不被原生反击；T775 西游档黄泉 4 专属技免反击
+	if XHangUpHeartsteel.suppress_party_offense(self) and t.is_actor() and not u.is_actor():
+		cnt = 0.0
 	if cnt > 0.0:
 		var cut := XTianqiWeakB2.counter_cut(self, t)  # 天启篇弱者专属词条批 2B 布兰德瓦登「掷矛邀战」：戴着时扣掉反击 1162 那 30%（别的来源不动）
 		if cut > 0.0:
@@ -4011,6 +4035,8 @@ func _elemental_king_drops() -> Array:
 
 func rewards() -> Dictionary:
 	tianqi_restore()  # T086-a：胜利结算前还原出战栏＋在场名单（读 actors 的套装金钱率等按发作前的位置）
+	if heartsteel_hangup:
+		return {"exp": 0, "gold": 0, "drops": []}  # T776 西游档挂机叠钢模式：不产出常规掉落、经验、金币及附加掉落
 	if XTianqiGojoTrial.no_rewards(self):
 		return {"exp": 0, "gold": 0, "drops": []}  # 天启篇五条悟专属试炼：没有任何战斗奖励
 	var exp := 0
@@ -4059,7 +4085,7 @@ func _difficulty_rates() -> Array:
 ## 敌人的掉落（MOG_TrPopUpBattle 把 makeDropItems 的结果存进 _treasure：倒下动画结束时抽一次，结算沿用同一份）。
 ## 挂机屏蔽掉落（XdRs，在 MOG 之内）与屏蔽掉落（SiShiTan PingBi，在 MOG 之外）都作用在这份结果上。
 func drops_of(e: XEnemy) -> Array:
-	if e.zq_trial_loot:
+	if heartsteel_hangup or e.zq_trial_loot:
 		return []
 	var id := stable_id(e)
 	if not _treasure.has(id):
@@ -4192,6 +4218,8 @@ func grant(r: Dictionary) -> Array:
 	if _rewards_granted:
 		return []
 	_rewards_granted = true
+	if heartsteel_hangup:
+		return []  # T776 西游档挂机叠钢模式：不发常规奖励与独立发物／成长，仅在 end_battle 保留心钢入账
 	if XTianqiGojoTrial.no_rewards(self):
 		return []  # 天启篇五条悟专属试炼：不发经验、金钱、掉落、法宝经验、真气等
 	_phase("grant")  # 天启篇钉住的本场：发奖里的规则取数（不朽之书、升级）走结算子流
@@ -4284,9 +4312,12 @@ func end_battle(result := -1) -> void:
 	XSukuna.end_battle(self)  # 宿傩 endBattle 包装：清战斗数据与领域、适应、觉醒状态
 	XGojo.end_battle(self)  # 天启篇五条悟：清苍印赫印、领域
 	XRimuru.end_battle()  # 西游档利姆露：清出手快照（T708）
-	XHubris.end_battle(self, result)  # 狂妄 endBattle 包装（在心钢外层）：胜利存盛名，清扬名
+	var hs := heartsteel_hangup
+	XHubris.end_battle(self, 1 if hs else result)  # 狂妄 endBattle 包装（在心钢外层）：胜利存盛名，清扬名（叠钢战不写盛名）
 	XHeartsteel.end_battle(result)  # 心钢 endBattle 包装：胜利存层数
-	XYunshang.end_battle(self, result)  # 云裳 endBattle 包装：不朽天丝，结清赊账、结束衣魂，清战斗数据、御风、余辉、符针
+	if hs and result == 0 and XHeartsteel.last_committed_gain > 0:
+		XHangUp.add_heartsteel_session_stacks(state, XHeartsteel.last_committed_gain, heartsteel_session_id)
+	XYunshang.end_battle(self, 1 if hs else result)  # 云裳 endBattle 包装：不朽天丝，结清赊账、结束衣魂，清战斗数据、御风、余辉、符针（叠钢战不发不朽天丝）
 	XBlackFlash.end_battle(self)  # 黑闪 endBattle 包装
 	XToji.end_battle(self)  # 甚尔 endBattle 包装：清形态
 	XMira.end_battle(state)  # 米拉 endBattle 包装：删黑龙形态等状态，清代价与劫火
@@ -4322,14 +4353,15 @@ func end_battle(result := -1) -> void:
 		b.hp = minf(b.hp, b.mhp)
 		b.mp = minf(b.mp, b.mmp)
 	# 原 endBattle 之后：利维坦锻造包装掷心之钢、再掷锻造锤（Map176 来源 108／165、570～575、20%），狂妄包装再掷狂妄（各 10%，不朽未知存在 454／455 胜利、每场一次）
-	_phase("end|heartsteel")  # 天启篇钉住的本场：心之钢、锻造锤、狂妄各掷各的结算子流
-	XHeartsteel.clear_reward(self, result)
-	_phase("end|forge")
-	XGrowthForge.award_core(self, result)
-	_phase("end|hubris")
-	XHubris.clear_reward(self, result)
+	if not hs:
+		_phase("end|heartsteel")  # 天启篇钉住的本场：心之钢、锻造锤、狂妄各掷各的结算子流
+		XHeartsteel.clear_reward(self, result)
+		_phase("end|forge")
+		XGrowthForge.award_core(self, result)
+		_phase("end|hubris")
+		XHubris.clear_reward(self, result)
 	_phase("")
-	XHonghuang.battle_ended(result)  # 洪荒 endBattle 包装：记胜负
-	XAbyssMerchant.battle_ended(result)  # 深渊商人 endBattle 包装：记胜负
-	XDemonCrown.finish(state, result)  # 魔冠 endBattle 包装（最外层，原 endBattle 之后）：胜利成长、掉落，遭遇序号＋1
+	XHonghuang.battle_ended(1 if hs else result)  # 洪荒 endBattle 包装：记胜负（叠钢战不触发权能掉落）
+	XAbyssMerchant.battle_ended(1 if hs else result)  # 深渊商人 endBattle 包装：记胜负（叠钢战不记战利品点）
+	XDemonCrown.finish(state, 1 if hs else result)  # 魔冠 endBattle 包装（最外层，原 endBattle 之后）：胜利成长、掉落，遭遇序号＋1（叠钢战不涨成长不掉落）
 	XWeakChallenge.after_end(state, weak_award)  # 弱者挑战：五名弱者通关混沌鸿蒙老祖 → 本局／全局标记、全员 10357、成就 142

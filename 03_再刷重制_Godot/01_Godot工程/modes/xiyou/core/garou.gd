@@ -738,7 +738,7 @@ static func finish(logic, u, skill) -> Array:
 					evolution = mini(evolution_cap(), evolution + 1)
 					received = true
 				add_analysis(b, u)
-			if b.is_alive() and p.counter and logic._float("garou_counter") < (0.3 if _tq() else COUNTER_RATE) \
+			if b.is_alive() and p.counter and not XHangUpHeartsteel.suppress_party_offense(logic) and logic._float("garou_counter") < (0.3 if _tq() else COUNTER_RATE) \
 					and XTianqiLedger.take_module_derived(logic, b, "module.garou.follow"):  # 天启篇：30%；期四（T130）追击、反击共一行，关着恒真
 				logs.append_array(trigger(logic, b, u, WATER, "counter"))
 				XTianqiLedger.derived_close(logic)

@@ -466,7 +466,7 @@ static func finish(logic, logs: Array = []) -> void:
 	st.current = r
 	if not d.is_empty() and eligible(logic, r, item, true):
 		var s := state(logic, a)
-		if int(d.race) == 2:
+		if int(d.race) == 2 and not XHangUpHeartsteel.suppress_party_offense(logic):
 			var id := int(config().poisons[int(d.rank) - 1])
 			for v in r.records:
 				if float(v.damage) <= 0.0 or not _live(v.target):
@@ -487,7 +487,7 @@ static func finish(logic, logs: Array = []) -> void:
 			if bool(r.echo):
 				s.echoTurn = turn(logic)
 				for v in r.records:
-					if float(v.damage) > 0.0:
+					if float(v.damage) > 0.0 and not XHangUpHeartsteel.suppress_party_offense(logic):
 						settled_damage(logic, v.target, float(v.damage) * q, item, 0, logs, a)
 					if float(v.hpHeal) > 0.0:
 						_heal_echo(logic, v.target, float(v.hpHeal) * q, false, logs)

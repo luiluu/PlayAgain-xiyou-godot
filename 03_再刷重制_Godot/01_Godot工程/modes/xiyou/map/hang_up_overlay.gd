@@ -43,6 +43,8 @@ var _button_sprite: TextureRect
 var _text: XMVCanvas
 var _press := 0
 var _time := ""
+var _hs_mode := false
+var _hs_stacks := 0
 var _summary: XMVCanvas
 var _lines := {}
 var _summary_history: Array = []
@@ -157,6 +159,12 @@ func _paint(c: XMVCanvas) -> void:
 
 
 ## HangUp_Tip.drawWord
+func _tip_word_text() -> String:
+	if _hs_mode:
+		return "叠钢模式挂机中 · 本轮已叠 +%d 层" % _hs_stacks
+	return str(XHangUp.params().get("huWord", ""))
+
+
 func paint_tip(c: XMVCanvas) -> void:
 	if _skinned:   # 新界面 4A：黑金条（底和字都在这里画；原图藏起来）
 		var r := Rect2(0, 18, 560, 52)
@@ -164,7 +172,7 @@ func paint_tip(c: XMVCanvas) -> void:
 		c.draw_line(Vector2(r.position.x + 40, r.position.y + 0.5), Vector2(r.end.x - 40, r.position.y + 0.5), Color(XUiSkin.GOLD, 0.5), 1.0)
 		if TIP_WORD:
 			var f := XUiSkin.font("title")
-			var w := str(XHangUp.params().get("huWord", ""))
+			var w := _tip_word_text()
 			var tw := f.get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
 			XUiSkin.ds(c, f, Vector2(roundf((560 - tw) / 2.0), r.position.y + 35), w, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, XUiSkin.GOLD)
 		return
@@ -173,7 +181,7 @@ func paint_tip(c: XMVCanvas) -> void:
 	var p := XHangUp.params()
 	var rgb := str(p.get("huColor", "255,255,255")).split(",")
 	var color := Color8(int(rgb[0]), int(rgb[1]), int(rgb[2])) if rgb.size() >= 3 else Color.WHITE
-	c.text(str(p.get("huWord", "")), 0, 30, 560, "center", color, 28, 30)
+	c.text(_tip_word_text(), 0, 30, 560, "center", color, 24 if _hs_mode else 28, 30)
 
 
 func press() -> void:
@@ -192,6 +200,8 @@ static func v2_on() -> bool:
 func v2_word() -> String:
 	if not XHangUp.current_active():
 		return "挂机 关"
+	if _hs_mode:
+		return "叠钢中 %s +%d层" % [short_time(_time), _hs_stacks]
 	return "挂机中 " + short_time(_time)
 
 
@@ -333,6 +343,9 @@ func _paint_summary(c: XMVCanvas) -> void:
 
 func _paint_lines(c: XMVCanvas, lines: Dictionary) -> void:
 	var y := 80.0
+	if bool(lines.get("heartsteel", false)):
+		c.text("叠钢模式：本轮已叠 +%d 层" % int(lines.get("hs_stacks", 0)), 5, y, 220, "left", Color8(255, 220, 100), 14, 18)
+		y += 20
 	for line in lines.get("potions", []):
 		c.text(line, 5, y, 120, "left", XUI.TEXT, 14, 18)
 		y += 20
@@ -370,6 +383,14 @@ func refresh() -> void:
 	inter.visible = XHangUp.inter_show(s)
 	var was_tip := tip.visible
 	tip.visible = XHangUp.is_active(s)
+	var hs := XHangUp.heartsteel_mode_on(s)
+	var hs_n := XHangUp.heartsteel_session_stacks(s) if hs else 0
+	var hs_changed := hs != _hs_mode or hs_n != _hs_stacks
+	if hs_changed:
+		_hs_mode = hs
+		_hs_stacks = hs_n
+		_text.queue_redraw()
+		tip_text.queue_redraw()
 	var t := XHangUp.time_text(s) if s else "---"
 	if t != _time:
 		_time = t
@@ -379,6 +400,10 @@ func refresh() -> void:
 		if was_tip != tip.visible:
 			_text.queue_redraw()
 	var lines := XHangUpAuto.panel_lines(s) if s and XHangUp.is_active(s) else {}
+	if hs:
+		lines = lines.duplicate()
+		lines["heartsteel"] = true
+		lines["hs_stacks"] = hs_n
 	if lines != _lines:
 		if not CLEAR_SUMMARY and not _lines.is_empty():
 			_summary_history.append(_lines)

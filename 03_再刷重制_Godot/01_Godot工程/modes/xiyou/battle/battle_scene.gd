@@ -139,7 +139,7 @@ var book_appeared: Array = []
 var book_page: XEnemyBookPage
 
 
-func setup(troop: int, escape: bool, lose: bool, map: Dictionary, background: Texture2D = null, random_encounter := false) -> void:
+func setup(troop: int, escape: bool, lose: bool, map: Dictionary, background: Texture2D = null, random_encounter := false, heartsteel_hangup := false) -> void:
 	troop_id = troop
 	snapshot = background
 	can_lose = lose
@@ -150,6 +150,9 @@ func setup(troop: int, escape: bool, lose: bool, map: Dictionary, background: Te
 	XBattlePerf.mark("setup")
 	logic.setup(troop, XState.current)
 	XBattlePerf.mark("logic_setup")
+	logic.heartsteel_hangup = heartsteel_hangup
+	if heartsteel_hangup:
+		XHangUpHeartsteel.init_battle(logic)
 	if random_encounter:
 		logic.roll_encounter()  # Game_Player.executeEncounter：BattleManager.setup 之后 onEncounter 掷先制／偷袭
 	XPetCapture.roll_battle(logic)  # Star_PetSystem 的 Scene_Battle.start 包装：掷可捕捉（名字加「宝宝」）
@@ -985,6 +988,8 @@ func update_gauges() -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	if logic != null and logic.heartsteel_hangup and not logic.heartsteel_stop_requested:
+		XHangUpHeartsteel.poll_session_stop(logic)
 	if _fade != null and _fade.busy():
 		_fade.step()
 		XBattleTransition.note({"phase": "in", "fade": _fade.opacity})
@@ -1123,6 +1128,9 @@ func _main() -> void:
 	# 敌群事件：开战（第 0 回合）检查一次
 	await _play_troop_events(logic.troop_events())
 	XBattlePerf.mark("troop_ev0_done")
+	if _check_heartsteel_stop() and not logic.aborted and not logic.is_lost():
+		await _heartsteel_exit()
+		return
 	while true:
 		logic.start_turn()
 		if PACE_GAPS:
@@ -1137,17 +1145,22 @@ func _main() -> void:
 			otb.advance_turn()
 		otb.show_orders(logic.current_order, logic.next_order, first)
 		first = false
-		# XdRs_HangUp 的 updateTurn：挂机逃跑条件成立就 processEscape（逃跑率 1）
-		if XHangUp.should_escape(XState.current, logic.enemies):
+		if _check_heartsteel_stop() and not logic.aborted and not logic.is_lost():
+			await _heartsteel_exit()
+			return
+		# XdRs_HangUp 的 updateTurn：挂机逃跑条件成立就 processEscape（逃跑率 1）；叠钢模式仅在本场快照禁用逃跑
+		if not logic.heartsteel_hangup and XHangUp.should_escape(XState.current, logic.enemies):
 			await _escape_success()
 			return
 		var turn_first := true
 		while not logic.is_over():
+			if _check_heartsteel_stop():
+				break
 			var u := logic.next_subject()
 			# 每位行动之前（及最后一人之后）检查敌群事件；回合首位已在 OTB startTurn 取出
 			await _play_troop_events(logic.troop_events(u if turn_first else null))
 			turn_first = false
-			if u == null or logic.is_over():
+			if _check_heartsteel_stop() or u == null or logic.is_over():
 				break
 			otb.on_subject(u)
 			otb.show_orders(logic.current_order, logic.next_order)
@@ -1155,6 +1168,8 @@ func _main() -> void:
 			var cmd = [null, null] if logic.take_cleared(u) else await _command(u)
 			if cmd is String and cmd == "escaped":
 				return
+			if cmd is String and cmd == "heartsteel_exit":
+				break
 			_close_windows()
 			_set_active(null)
 			XBattlePerf.mark_act("act", str(int(cmd[0].get("id", 0))) if cmd[0] is Dictionary else "0")
@@ -1178,10 +1193,14 @@ func _main() -> void:
 					await _tianqi_swap_view(l.out, l["in"], l)  # T086-a 发作换人／自动换回：逻辑层已对调，画面照记录换图＋演出（T182，XTianqiSwapView）
 			if PACE_GAPS:
 				await _pace_frames(1)  # endAction 之后那一帧阶段是 turn，下一帧 updateTurn 才取下一位（逐次行动起点间隔与原版一样，见 battle_pace）
+			if not logic.is_lost() and _check_heartsteel_stop():
+				break
 			if (logic.is_won() or logic.is_lost()) and XBattleCommonEvent.reserved(logic) > 0: await _play_troop_events(logic.troop_events())  # 打完最后一击，预约的公共事件照样跑（YEP checkBattleEnd）
 			otb.clear_subject()
 			otb.show_orders(logic.current_order, logic.next_order)
 			_refresh_status()
+			if _check_heartsteel_stop():
+				break
 		# T787：逃跑之灵自行逃跑收场（不进胜利结算、不给经验与击杀、弹普通消息窗后按结果 1 退出战斗）
 		if XFleeSpirit.has_fled(logic):
 			await _flee_spirit_end()
@@ -1193,6 +1212,8 @@ func _main() -> void:
 		# BattleManager.checkBattleEnd（rpg_managers.js 2614）先判 $gameParty.isAllDead 再判 $gameTroop.isAllDead：
 		# 反伤、自爆同时打死最后一个敌人和最后一个我方时算输（审查第 75 期 P2-1，原来先判赢）
 		if logic.is_lost():
+			if logic.heartsteel_hangup and XHangUp.is_active(XState.current) and (logic.heartsteel_session_id == 0 or XHangUp.active_session_id(XState.current) == logic.heartsteel_session_id):
+				XHangUp.clear(XState.current)  # 原生全灭清本轮挂机态（不依赖 deathStop）
 			await _defeat()
 			XEnemyBook.on_battle_end(XState.current, book_appeared, logic.enemies)
 			logic.end_battle(2)
@@ -1202,11 +1223,18 @@ func _main() -> void:
 				XTianqiHorsemen.lose_revive(XState.current)  # 出战成员；天启篇死期认人（DOOM_FOLLOW）再加助力位
 			finished.emit(2)
 			return
+		# T776 确定性收口：在正式进入胜利结算前消费战中主动停挂（哪怕停挂与最后一击全歼撞在同一行动，也走停挂退场并清本场心钢账）
+		if _check_heartsteel_stop():
+			await _heartsteel_exit()
+			return
 		if logic.is_won():
 			otb.hide_bar()
 			await _victory()
 			reserve_battle_end_event(XState.current, 0)
 			finished.emit(0)
+			return
+		if logic.heartsteel_exit:
+			await _heartsteel_exit()
 			return
 		if PACE_GAPS:
 			# YEP endTurn：场上还有伤害数字（isPopupPlaying）就先不结束回合，每帧再试
@@ -1222,6 +1250,16 @@ func _main() -> void:
 		await _play_troop_events(logic.troop_events(null, true))
 		otb.show_orders(logic.current_order, logic.next_order)
 		_refresh_status()
+		# T776：正式回合末敌群事件（复活／变身／出场页）全部完成后，再消费停挂与采样周期熔断
+		if logic.heartsteel_hangup and not logic.aborted and not logic.is_lost():
+			if _check_heartsteel_stop():
+				await _heartsteel_exit()
+				return
+			if not logic.is_won():
+				XHangUpHeartsteel.on_turn_end(logic)
+				if logic.heartsteel_exit:
+					await _heartsteel_exit()
+					return
 		# 全员不能行动时也交还一帧，保留自动/速度按钮与窗口响应。
 		await get_tree().process_frame
 
@@ -1430,6 +1468,31 @@ func _abort_battle() -> void:
 	finished.emit(1)
 
 
+## 检查本场叠钢挂机会话是否已主动停挂或被新会话取代（同步锁死 heartsteel_stop_requested）
+func _check_heartsteel_stop() -> bool:
+	return logic.heartsteel_hangup and XHangUpHeartsteel.poll_session_stop(logic)
+
+
+## T776 叠钢模式安全退场（熔断或战中主动停挂）：不复用敌群事件 340 中止，不触发 abort_checks_end 反落胜败；
+## 置 escaped 返回地图不进 GameOver、停挂不重新拉战、end_battle(1) 清本场心钢账与全部状态。
+func _heartsteel_exit() -> void:
+	_set_active(null)
+	boss_hp.ended()
+	_close_windows()
+	_end_record()
+	otb.hide_bar()
+	logic.escaped = true
+	XSound.system(2)
+	if XHangUp.is_active(XState.current) and (logic.heartsteel_session_id == 0 or XHangUp.active_session_id(XState.current) == logic.heartsteel_session_id):
+		XHangUp.stop(XState.current)
+	XEnemyBook.on_battle_end(XState.current, book_appeared, logic.enemies)
+	logic.end_battle(1)
+	reserve_battle_end_event(XState.current, 1)
+	if logic.heartsteel_exit_reason != "":
+		XToast.show_text(logic.heartsteel_exit_reason)
+	finished.emit(1)
+
+
 ## MV BattleManager.updateBattleEnd（rpg_managers.js 2696）：没逃跑且全灭时，可输就复活到 1 血、不可输去游戏结束，两种都不预约；
 ## 其余（胜利、逃跑）预约公共事件 1308「战斗结束变量清除」（清太极之力、查克拉、命运连锁、一护技能号等战斗变量，町甄纯真值回初值，
 ## 欠债减一）。单槽，覆盖战斗里留下的预约（同 $gameTemp.reserveCommonEvent）；回地图后 XMapScene 照常跑（地图事件跑完才轮到它）。
@@ -1454,6 +1517,12 @@ func escape_text() -> String:
 
 ## 轮到 u：敌人/自动/不能行动时直接决定；角色由玩家选。逃跑在这里处理，成功时结束战斗并返回 "escaped"。
 func _command(u: XBattler):
+	# 叠钢战守卫：一旦原挂机会话已停挂，绝不进入手动指令窗，立刻退场；仍在挂机中则直接走叠钢自动指令
+	if logic.heartsteel_hangup:
+		if _check_heartsteel_stop():
+			return "heartsteel_exit"
+		if u is XActor:
+			return logic.auto_battle_action(u) if logic.can_move(u) else [null, null]
 	# 天启篇烙印发作（不听指挥一回合）：排在挂机、场内自动、手动指令窗三条路之前，三条路同一个结果（稿第四节第 3 条；开关关着恒空）
 	var fit := logic.brand_forced(u)
 	if not fit.is_empty():

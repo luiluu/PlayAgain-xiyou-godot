@@ -38,6 +38,8 @@ static var _started := {}  # 角色号 → 本次行动开始时带着它（_cod
 static var _cast := {}  # 角色号 → 本次巨人吞噬 {gear, valid, base, grown, applied}
 static var _healed_turn = null
 static var _reward_rolled := false
+## 最近一次 end_battle 实际提交写入装备实例的总层数（挂机叠钢本轮 UI 计数用）
+static var last_committed_gain := 0
 
 
 static func base_id(item) -> int:
@@ -121,13 +123,15 @@ static func _add_pending(item: Dictionary, gain: int) -> void:
 
 
 ## H.enemyWeight（狂妄同一张表，另看开场名单）
-static func name_weight(e) -> int:
-	var name := str(e.data().get("name", ""))
+static func name_weight_text(name: String) -> int:
 	if RegEx.create_from_string("分身|复制|召唤物|练习|训练|木桩").search(name) != null:
 		return 0
 	if name.contains("【未知存在】"):
 		return 10
 	return 5 if RegEx.create_from_string("【首领】|【被封印者】").search(name) != null else 1
+
+static func name_weight(e) -> int:
+	return name_weight_text(str(e.data().get("name", "")))
 
 static func enemy_weight(logic, e) -> int:
 	if not (e is XEnemy) or not in_battle or logic == null or int(logic.troop_id) == 1:
@@ -193,6 +197,7 @@ static func start_battle(logic) -> void:
 	_started.clear()
 	_healed_turn = null
 	_reward_rolled = false
+	last_committed_gain = 0
 	_logic_ref = weakref(logic)
 	for a in logic.state.members():
 		_wait[a.actor_id] = 2
@@ -284,9 +289,12 @@ static func end_turn(logic) -> void:
 static func end_battle(result: int) -> void:
 	var rows := _ledger.duplicate()
 	_ledger.clear()
+	last_committed_gain = 0
 	if result == 0:
 		for r in rows:
-			r.item[STACKS] = stacks(r.item) + int(r.gain)
+			var g := int(r.gain)
+			r.item[STACKS] = stacks(r.item) + g
+			last_committed_gain += g
 	in_battle = false
 	_cast.clear()
 	_started.clear()
