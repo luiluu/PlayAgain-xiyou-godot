@@ -515,7 +515,9 @@ func _play_results(list: Array) -> void:
 				var counter_next: bool = i + 1 < list.size() and list[i + 1].type == "counter" and list[i + 1].get("after_hit", false)
 				var after_hit_counter: bool = i >= 1 and list[i - 1].type == "counter" and list[i - 1].get("after_hit", false)
 				# 倒下也算状态变化（MV 结算时附加了无法战斗状态，addedStateObjects 里有它）
-				_push_results(not (l.added.is_empty() and l.removed.is_empty()) or l.died, not after_hit_counter, not counter_next)
+				# T780（可与 T766 共用）：安全中间段标 compact_hit 时跳过冗余 7 帧空日志等待（反击／反射／状态变化／阵亡／收尾段不标）
+				if not bool(l.get("compact_hit", false)):
+					_push_results(not (l.added.is_empty() and l.removed.is_empty()) or l.died, not after_hit_counter, not counter_next)
 				if l.has("wait_after"):
 					methods.append(["wait", l.wait_after])  # 小猫剑圣段间 WAIT 6（XCat.cast）
 			"counter":

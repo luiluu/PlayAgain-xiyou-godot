@@ -690,6 +690,8 @@ func _parts(a: XBattler, t: XBattler, rec: Dictionary) -> Dictionary:
 		value = float(XLiuying.ai_raw(a, t, rec))  # CodexAIEstimators：流萤两招的公式值
 	elif XYunshang.ai_raw(logic, a, t, rec) != null:
 		value = float(XYunshang.ai_raw(logic, a, t, rec))  # CodexAIEstimators：云裳公式（防取 0）
+	elif XRimuru.FAST_AI_PREVIEW and XRimuru.xiyou_save_on() and a is XActor and int(a.actor_id) == XRimuru.ACTOR and XRimuru.EXCLUSIVE_SKILLS.has(id):
+		value = XRimuru.formula(a, rec)  # T780：利姆露 6 招直接走纯只读模块公式，免每敌深拷技能记录
 	else:
 		if not formula_safe(str(dmg.get("formula", "0"))):
 			return {}
@@ -737,6 +739,8 @@ func _safe_damage(a: XBattler, t: XBattler, rec: Dictionary) -> float:
 		var ev := eval_core()
 		if type in [3, 4]:
 			return ev.heal_value(a, t, rec, float(parts.raw)) * float(parts.repeats)
+		if rimuru_preview and XRimuru.FAST_AI_PREVIEW:
+			return XRimuru.ai_preview_hit(ev, a, t, rec, maxf(0.0, float(parts.raw))) * float(parts.repeats)
 		return ev.hit_value(a, t, rec, maxf(0.0, float(parts.raw))) * float(parts.repeats)
 	var value := float(parts.raw)
 	var p: Dictionary = parts.profile
