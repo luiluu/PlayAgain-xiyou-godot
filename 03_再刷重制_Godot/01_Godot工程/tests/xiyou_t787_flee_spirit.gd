@@ -120,11 +120,13 @@ func _test_definitions_and_art() -> void:
 	check("def_item_can_sell", XItemMarks.can_sell(ir), ir.get("price"))
 	check("def_skill_exists", not sr.is_empty(), sr.size())
 
-	# 美术占位可正常解析
+	# T788 正式战斗图与反馈图标可正常解析且尺寸正确
 	var bp := XDB.img_path("sv_enemies", str(er.get("battlerName", "")))
-	check("art_battler_placeholder_resolved", bp != "" and ResourceLoader.exists(bp), bp)
+	check("art_battler_official_resolved", bp == XFleeSpirit.BATTLER_PATH and ResourceLoader.exists(bp), bp)
+	var btex := ResourceLoader.load(bp) as Texture2D
+	check("art_battler_size_81x103", btex != null and btex.get_size() == Vector2(81, 103), btex.get_size() if btex != null else null)
 	var icon_tex := XUI.icon_texture(int(ir.get("iconIndex", 0)))
-	check("art_icon_placeholder_resolved", icon_tex != null, ir.get("iconIndex"))
+	check("art_icon_official_resolved", icon_tex != null and icon_tex.get_size() == Vector2(32, 32), icon_tex.get_size() if icon_tex != null else null)
 
 	# 实体属性：不吃难度／仓库倍率、不变神话、不进图鉴、挂机不误逃、演出普攻伤害接近 0
 	var b := _setup_spirit_battle(s, 0)

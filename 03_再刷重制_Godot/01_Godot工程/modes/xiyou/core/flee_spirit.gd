@@ -38,14 +38,14 @@ const FLEE_TURN := 3
 const FEEDBACK_GOLD := 250
 const FEEDBACK_PRICE := 500
 
-## ---- 美术占位（集中于此；T788 正式图完成后仅改下方路径常量） ----
+## ---- 美术资源路径（T788 正式图已接入；正式图缺失时自动回落至占位图） ----
 ## 敌人战斗图：BATTLER_PATH 非空且文件存在时优先加载正式图，否则回落到 BATTLER_PLACEHOLDER（sv_enemies 现成图）
 const BATTLER_NAME := "Codex_FleeSpirit"
-const BATTLER_PATH := ""
+const BATTLER_PATH := "res://content/xiyou/battlers/Codex_FleeSpirit.png"
 const BATTLER_PLACEHOLDER := "OT03_01_Ghost_c"
 ## 物品「一份反馈」图标：ICON_PATH 非空且文件存在时优先加载独立 32×32 PNG，否则回落到 ICON_PLACEHOLDER（IconSet 现成杂物格）
 const ICON_ID := 340001
-const ICON_PATH := ""
+const ICON_PATH := "res://content/xiyou/icons/one_feedback.png"
 const ICON_PLACEHOLDER := 2248
 
 ## ---- 玩家可见文案（Kyo 定稿，一字不改） ----
