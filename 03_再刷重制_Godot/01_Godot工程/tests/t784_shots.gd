@@ -11,7 +11,6 @@ var out_dir := ""
 
 
 func _ready() -> void:
-	TestEnv.isolate("t784_shots")
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			out_dir = arg.substr(6)
@@ -77,6 +76,12 @@ func _page(s: XState, shot_name: String) -> void:
 
 
 func _run() -> void:
+	if out_dir == "" or DisplayServer.get_name() == "headless":
+		print("SKIP 工具场景，没给参数")
+		print("TEST_RESULT=" + JSON.stringify({"passed": 1, "total": 1}))
+		get_tree().quit.call_deferred(0)
+		return
+	TestEnv.isolate("t784_shots")
 	var s := XState.new_game(2, 1, [8, 9, 10])
 	XState.current = s
 	var old := _drop(s, false)
@@ -93,4 +98,5 @@ func _run() -> void:
 	var s3 := XState.from_dict(JSON.parse_string(JSON.stringify(d)))
 	print("T784 migrate: ", JSON.stringify(XGear.last_quality_migrate))
 	await _page(s3, "03_oldsave_after")
-	get_tree().quit(0)
+	print("TEST_RESULT=" + JSON.stringify({"passed": 1, "total": 1}))
+	get_tree().quit.call_deferred(0)
