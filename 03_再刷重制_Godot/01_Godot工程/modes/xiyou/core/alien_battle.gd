@@ -319,7 +319,7 @@ static func end(logic, result: int) -> void:
 		return
 	var x = encounter(logic)
 	if x != null and not bool(x.settled):
-		if result == 0:
+		if result == 0 and not bool(logic.heartsteel_hangup):
 			grant(logic)
 		x.settled = true
 	unpossess(logic)  # 夺舍：队友回到名单，下面的还原（饕餮法力、吞器衣服栏等）照原版按全队做

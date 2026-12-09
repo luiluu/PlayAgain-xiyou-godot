@@ -1227,14 +1227,17 @@ func _encounter() -> void:
 		total += int(en.weight)
 	if total <= 0:
 		return
-	var troop := encounter_troop(list, XState.current.world_random().next_int_inclusive(0, total - 1, "encounter_troop"))
+	var hs_battle := XHangUp.heartsteel_mode_on(XState.current)
+	var troop := XHangUpHeartsteel.pick_encounter_troop(list, XState.current.world_random()) if hs_battle else -1
+	if troop <= 0:
+		troop = encounter_troop(list, XState.current.world_random().next_int_inclusive(0, total - 1, "encounter_troop"))
 	# 设置「禁用遇敌」：仍重置步数并抽敌群，只是不进战斗（executeEncounter 返回 false）
 	if troop <= 0 or XConfig.flag("ydgb"):
 		return
 	if XFleeSpirit.roll_encounter(XState.current, map_id):
 		troop = XFleeSpirit.TROOP_ID  # 西游档 20层 喜乐天低概率遇逃跑之灵（每存档仅一次，天启篇与关开关不触发）
 	XAutoSave.battle_checkpoint(self)  # 开战前检查点（O-221），要在置 busy 之前
-	var result: int = await start_battle(troop, true, false, true)  # 随机遇敌：BattleManager.onEncounter 掷先制／偷袭
+	var result: int = await start_battle(troop, true, false, true, hs_battle)  # 随机遇敌：BattleManager.onEncounter 掷先制／偷袭
 	# 随机遇敌不可败，全灭走 Scene_Gameover（O-244 补：原来不看返回值，人 0 血留在地图；挂机快速战斗同走这里）
 	if result == 2 and not last_battle_escaped:
 		await game_over()
@@ -2093,7 +2096,7 @@ var last_battle_escaped := false
 var last_battle_troop := 0
 var last_battle_shot: Texture2D = null
 
-func start_battle(troop_id: int, can_escape: bool, can_lose: bool, random_encounter := false) -> int:
+func start_battle(troop_id: int, can_escape: bool, can_lose: bool, random_encounter := false, heartsteel_hangup := false) -> int:
 	if _battle_active or _in_battle:
 		return -1  # 已有战斗占用地图，未开战。
 	_set_battle_active(true)  # 先锁住新步，让已开始的这一步滑完再停角色节点。
@@ -2120,7 +2123,7 @@ func start_battle(troop_id: int, can_escape: bool, can_lose: bool, random_encoun
 	last_battle_troop = troop_id
 	last_battle_shot = null
 	var battle := XBattleScene.new()
-	battle.setup(troop_id, can_escape, can_lose, battle_map(), shot, random_encounter)
+	battle.setup(troop_id, can_escape, can_lose, battle_map(), shot, random_encounter, heartsteel_hangup)
 	# 遇敌演出（XBattleTransition）：地图层拉近、第 30 帧放战斗 BGM 并淡出；窗口层（HUD）不缩放，照样在黑幕下
 	var fade: XSceneFade = null
 	if transition:
@@ -2893,11 +2896,22 @@ func toggle_hang_up() -> void:
 	if _vehicle_menu_locked():
 		XSound.system(3)
 		return
-	var tip := XHangUp.ready_start(s, not map_data.get("encounterList", []).is_empty(), player.grid)
+	var has_enemy: bool = not (map_data.get("encounterList", []) as Array).is_empty()
+	var pre := XHangUpHeartsteel.preflight_start(s, map_data, lower.region(player.grid.x, player.grid.y)) if has_enemy else {"ok": true, "error": "", "warn": ""}
+	if not bool(pre.ok):
+		XSound.system(3)
+		if str(pre.error) != "" and not busy:
+			_set_busy(true)
+			await message.show_text("", 0, [str(pre.error)], 0, 1)
+			_set_busy(false)
+		return
+	var tip := XHangUp.ready_start(s, has_enemy, player.grid)
 	if tip != "" and not busy:
 		_set_busy(true)
 		await message.show_text("", 0, [tip], 0, 1)
 		_set_busy(false)
+	elif str(pre.warn) != "" and XHangUp.is_active(s):
+		XToast.show_text(str(pre.warn))
 
 
 ## YEP_ButtonCommonEvents（见 XMapHotkeys）：地图页面、没有事件和文字时按键预约公共事件；走动、挂机、载具都不挡
