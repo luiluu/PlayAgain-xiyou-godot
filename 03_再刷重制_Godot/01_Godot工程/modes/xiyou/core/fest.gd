@@ -105,7 +105,9 @@ static func data(s) -> Dictionary:
 
 ## 庆典币（存档里的一个数，不占物品编号；方案 2.5）
 static func coins(s) -> int:
-	return int(data(s).get("coins", 0)) if s != null else 0
+	if s == null or not s.flags.get(FLAG_KEY) is Dictionary:
+		return 0  # 只读：不为查询在存档里建空键（读档收尾期满时 convert_leftover 会调到这里）
+	return int(s.flags[FLAG_KEY].get("coins", 0))
 
 
 static func add_coins(s, n: int) -> void:
