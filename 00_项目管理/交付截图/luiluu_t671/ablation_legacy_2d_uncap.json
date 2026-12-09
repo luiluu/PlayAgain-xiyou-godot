@@ -1,0 +1,1685 @@
+{
+  "ablation_mode": "legacy_2d_uncap",
+  "artifact_mode": "none",
+  "base_seed": 20261123,
+  "basis": "D271",
+  "floors": [
+    33
+  ],
+  "lines": [
+    "war",
+    "famine",
+    "death",
+    "plague"
+  ],
+  "max_turns": 25,
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "switches": {
+    "CAP_NINE": false,
+    "LINKS_ENABLED": true,
+    "POOL_SUIT": true,
+    "SIGNATURE_INTERIM": false,
+    "SPLIT_CAPS": true,
+    "TEMPLATE": true
+  },
+  "task": "T671",
+  "teams_per_template": 1,
+  "version": 1,
+  "seed_only": 0,
+  "templates": {
+    "X": {
+      "artifact_mode": "none",
+      "build_template": "A",
+      "difficulty": "xunchang",
+      "label": "X_寻常顺推混搭对照(均req≈58)",
+      "teams": [
+        {
+          "field": [
+            92,
+            83,
+            60,
+            117
+          ],
+          "helper": 57,
+          "helper_name": "刀神武士",
+          "helper_tier": "弱者",
+          "names": [
+            "嘤嘤怪",
+            "荒天弟",
+            "马宝国",
+            "绯红蔷薇"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "坦克",
+            "辅助"
+          ],
+          "shape": "A",
+          "tiers": [
+            "强者",
+            "弱者",
+            "弱者",
+            "强者"
+          ]
+        }
+      ],
+      "template": "X",
+      "floors": {
+        "33": {
+          "level": 75,
+          "summary": {
+            "n": 3,
+            "n_total": 3,
+            "wins": 3,
+            "win_rate": 1.0,
+            "aborted": 0,
+            "timeouts": 0,
+            "turns_median": 8.0,
+            "turns_won_median": 8.0,
+            "turns_mean": 9.67
+          },
+          "cases": [
+            {
+              "ablation_mode": "legacy_2d_uncap",
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:pyro"
+              ],
+              "deaths": 0,
+              "enemy_hp0": 193200,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 0,
+              "helper": 57,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  193200.0
+                ]
+              ],
+              "party_hp0": 1612762,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 1,
+              "sig_snapshot": [
+                {
+                  "actor": 92,
+                  "affix_dr": 0.99,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 1.0,
+                  "drop_pct": 0.0,
+                  "hrg": 15.0,
+                  "mdr": 1.0,
+                  "pack": "201(3)+210(2)",
+                  "pdr": 1.0,
+                  "role": "输出"
+                },
+                {
+                  "actor": 83,
+                  "affix_dr": 0.97,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 1.0,
+                  "drop_pct": 10.0,
+                  "hrg": 11.0,
+                  "mdr": 0.95,
+                  "pack": "201(3)+210(2)",
+                  "pdr": 0.95,
+                  "role": "输出"
+                },
+                {
+                  "actor": 60,
+                  "affix_dr": 1.0,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 0.0,
+                  "drop_pct": 25.0,
+                  "hrg": 9.0,
+                  "mdr": 0.75,
+                  "pack": "187(6)+217(2)",
+                  "pdr": 0.55,
+                  "role": "坦克"
+                },
+                {
+                  "actor": 117,
+                  "affix_dr": 1.0,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 0.0,
+                  "drop_pct": 25.0,
+                  "hrg": 2.0,
+                  "mdr": 0.65,
+                  "pack": "187(6)+217(2)",
+                  "pdr": 0.65,
+                  "role": "辅助"
+                }
+              ],
+              "state": "won",
+              "team": [
+                92,
+                83,
+                60,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 7,
+              "won": true
+            },
+            {
+              "ablation_mode": "legacy_2d_uncap",
+              "aborted": false,
+              "alien": [
+                "930:zhongyan:overdraw"
+              ],
+              "deaths": 0,
+              "enemy_hp0": 193200,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 0,
+              "helper": 57,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "famine",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  193200.0
+                ]
+              ],
+              "party_hp0": 1533008,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "sig_snapshot": [
+                {
+                  "actor": 92,
+                  "affix_dr": 0.98,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 1.0,
+                  "drop_pct": 0.0,
+                  "hrg": 3.0,
+                  "mdr": 1.0,
+                  "pack": "201(3)+210(2)",
+                  "pdr": 1.0,
+                  "role": "输出"
+                },
+                {
+                  "actor": 83,
+                  "affix_dr": 1.0,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 1.0,
+                  "drop_pct": 10.0,
+                  "hrg": 9.0,
+                  "mdr": 0.95,
+                  "pack": "201(3)+210(2)",
+                  "pdr": 0.95,
+                  "role": "输出"
+                },
+                {
+                  "actor": 60,
+                  "affix_dr": 1.0,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 0.0,
+                  "drop_pct": 25.0,
+                  "hrg": 8.0,
+                  "mdr": 0.75,
+                  "pack": "187(6)+217(2)",
+                  "pdr": 0.55,
+                  "role": "坦克"
+                },
+                {
+                  "actor": 117,
+                  "affix_dr": 1.0,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 0.0,
+                  "drop_pct": 25.0,
+                  "hrg": 14.0,
+                  "mdr": 0.65,
+                  "pack": "187(6)+217(2)",
+                  "pdr": 0.65,
+                  "role": "辅助"
+                }
+              ],
+              "state": "won",
+              "team": [
+                92,
+                83,
+                60,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 8,
+              "won": true
+            },
+            {
+              "ablation_mode": "legacy_2d_uncap",
+              "aborted": false,
+              "alien": [
+                "930:zhongyan:double"
+              ],
+              "deaths": 0,
+              "enemy_hp0": 193200,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 2,
+              "helper": 57,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "death",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  193200.0
+                ]
+              ],
+              "party_hp0": 1611512,
+              "revive_casts": 1,
+              "revive_items": 1,
+              "seed": 3,
+              "sig_snapshot": [
+                {
+                  "actor": 92,
+                  "affix_dr": 0.98,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 1.0,
+                  "drop_pct": 0.0,
+                  "hrg": 9.0,
+                  "mdr": 1.0,
+                  "pack": "201(3)+210(2)",
+                  "pdr": 1.0,
+                  "role": "输出"
+                },
+                {
+                  "actor": 83,
+                  "affix_dr": 1.0,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 1.0,
+                  "drop_pct": 10.0,
+                  "hrg": 0.0,
+                  "mdr": 0.95,
+                  "pack": "201(3)+210(2)",
+                  "pdr": 0.95,
+                  "role": "输出"
+                },
+                {
+                  "actor": 60,
+                  "affix_dr": 1.0,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 0.0,
+                  "drop_pct": 25.0,
+                  "hrg": 10.0,
+                  "mdr": 0.75,
+                  "pack": "187(6)+217(2)",
+                  "pdr": 0.55,
+                  "role": "坦克"
+                },
+                {
+                  "actor": 117,
+                  "affix_dr": 1.0,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 0.0,
+                  "drop_pct": 25.0,
+                  "hrg": 3.0,
+                  "mdr": 0.65,
+                  "pack": "187(6)+217(2)",
+                  "pdr": 0.65,
+                  "role": "辅助"
+                }
+              ],
+              "state": "won",
+              "team": [
+                92,
+                83,
+                60,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 14,
+              "won": true
+            }
+          ]
+        }
+      }
+    },
+    "A": {
+      "artifact_mode": "none",
+      "build_template": "A",
+      "difficulty": "jianxian",
+      "label": "A_艰险顺推混搭对照(均req≈58)",
+      "teams": [
+        {
+          "field": [
+            93,
+            20,
+            39,
+            117
+          ],
+          "helper": 10,
+          "helper_name": "美娜",
+          "helper_tier": "弱者",
+          "names": [
+            "头柱",
+            "伯伦希尔",
+            "沙和尚",
+            "绯红蔷薇"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "坦克",
+            "辅助"
+          ],
+          "shape": "A",
+          "tiers": [
+            "强者",
+            "弱者",
+            "弱者",
+            "强者"
+          ]
+        }
+      ],
+      "template": "A",
+      "floors": {
+        "33": {
+          "level": 75,
+          "summary": {
+            "n": 3,
+            "n_total": 3,
+            "wins": 2,
+            "win_rate": 0.6666666666666666,
+            "aborted": 0,
+            "timeouts": 0,
+            "turns_median": 10.0,
+            "turns_won_median": 9.0,
+            "turns_mean": 9.33
+          },
+          "cases": [
+            {
+              "ablation_mode": "legacy_2d_uncap",
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:pyro"
+              ],
+              "deaths": 4,
+              "enemy_hp0": 257600,
+              "enemy_hp_left_pct": 1.36,
+              "falls_total": 6,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": true,
+              "opening_enemies": [
+                [
+                  537,
+                  257600.0
+                ]
+              ],
+              "party_hp0": 1537949,
+              "revive_casts": 1,
+              "revive_items": 3,
+              "seed": 1,
+              "sig_snapshot": [
+                {
+                  "actor": 93,
+                  "affix_dr": 1.0,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 1.0,
+                  "drop_pct": 0.0,
+                  "hrg": 10.0,
+                  "mdr": 0.95,
+                  "pack": "201(3)+210(2)",
+                  "pdr": 0.95,
+                  "role": "输出"
+                },
+                {
+                  "actor": 20,
+                  "affix_dr": 0.95,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 1.0,
+                  "drop_pct": 0.0,
+                  "hrg": 15.0,
+                  "mdr": 1.0,
+                  "pack": "201(3)+210(2)",
+                  "pdr": 1.0,
+                  "role": "输出"
+                },
+                {
+                  "actor": 39,
+                  "affix_dr": 1.0,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 0.0,
+                  "drop_pct": 25.0,
+                  "hrg": 10.0,
+                  "mdr": 0.75,
+                  "pack": "187(6)+217(2)",
+                  "pdr": 0.75,
+                  "role": "坦克"
+                },
+                {
+                  "actor": 117,
+                  "affix_dr": 1.0,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 0.0,
+                  "drop_pct": 25.0,
+                  "hrg": 11.0,
+                  "mdr": 0.65,
+                  "pack": "187(6)+217(2)",
+                  "pdr": 0.65,
+                  "role": "辅助"
+                }
+              ],
+              "state": "lost",
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 10,
+              "won": false
+            },
+            {
+              "ablation_mode": "legacy_2d_uncap",
+              "aborted": false,
+              "alien": [
+                "930:zhongyan:overdraw"
+              ],
+              "deaths": 0,
+              "enemy_hp0": 257600,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 3,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "famine",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  257600.0
+                ]
+              ],
+              "party_hp0": 1626367,
+              "revive_casts": 1,
+              "revive_items": 2,
+              "seed": 2,
+              "sig_snapshot": [
+                {
+                  "actor": 93,
+                  "affix_dr": 1.0,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 1.0,
+                  "drop_pct": 0.0,
+                  "hrg": 6.0,
+                  "mdr": 0.95,
+                  "pack": "201(3)+210(2)",
+                  "pdr": 0.95,
+                  "role": "输出"
+                },
+                {
+                  "actor": 20,
+                  "affix_dr": 0.98,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 1.0,
+                  "drop_pct": 0.0,
+                  "hrg": 0.0,
+                  "mdr": 1.0,
+                  "pack": "201(3)+210(2)",
+                  "pdr": 1.0,
+                  "role": "输出"
+                },
+                {
+                  "actor": 39,
+                  "affix_dr": 1.0,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 0.0,
+                  "drop_pct": 25.0,
+                  "hrg": 11.0,
+                  "mdr": 0.75,
+                  "pack": "187(6)+217(2)",
+                  "pdr": 0.75,
+                  "role": "坦克"
+                },
+                {
+                  "actor": 117,
+                  "affix_dr": 0.95,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 0.0,
+                  "drop_pct": 25.0,
+                  "hrg": 15.0,
+                  "mdr": 0.65,
+                  "pack": "187(6)+217(2)",
+                  "pdr": 0.65,
+                  "role": "辅助"
+                }
+              ],
+              "state": "won",
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 13,
+              "won": true
+            },
+            {
+              "ablation_mode": "legacy_2d_uncap",
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:knell"
+              ],
+              "deaths": 0,
+              "enemy_hp0": 257600,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 3,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "death",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  257600.0
+                ]
+              ],
+              "party_hp0": 1558361,
+              "revive_casts": 1,
+              "revive_items": 1,
+              "seed": 3,
+              "sig_snapshot": [
+                {
+                  "actor": 93,
+                  "affix_dr": 1.0,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 1.0,
+                  "drop_pct": 0.0,
+                  "hrg": 15.0,
+                  "mdr": 0.95,
+                  "pack": "201(3)+210(2)",
+                  "pdr": 0.95,
+                  "role": "输出"
+                },
+                {
+                  "actor": 20,
+                  "affix_dr": 1.0,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 1.0,
+                  "drop_pct": 0.0,
+                  "hrg": 5.0,
+                  "mdr": 1.0,
+                  "pack": "201(3)+210(2)",
+                  "pdr": 1.0,
+                  "role": "输出"
+                },
+                {
+                  "actor": 39,
+                  "affix_dr": 1.0,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 0.0,
+                  "drop_pct": 25.0,
+                  "hrg": 0.0,
+                  "mdr": 0.75,
+                  "pack": "187(6)+217(2)",
+                  "pdr": 0.75,
+                  "role": "坦克"
+                },
+                {
+                  "actor": 117,
+                  "affix_dr": 1.0,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 0.0,
+                  "drop_pct": 25.0,
+                  "hrg": 8.0,
+                  "mdr": 0.65,
+                  "pack": "187(6)+217(2)",
+                  "pdr": 0.65,
+                  "role": "辅助"
+                }
+              ],
+              "state": "won",
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 5,
+              "won": true
+            }
+          ]
+        }
+      }
+    },
+    "B": {
+      "artifact_mode": "none",
+      "build_template": "B",
+      "difficulty": "jiusi",
+      "label": "B_九死4强同级毕业装(含常规神话)",
+      "teams": [
+        {
+          "field": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "helper": 162,
+          "helper_name": "诛仙",
+          "helper_tier": "强者",
+          "names": [
+            "咕咕嘎嘎",
+            "小明",
+            "碧霄",
+            "重力贝斯"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "坦克",
+            "辅助"
+          ],
+          "shape": "A",
+          "tiers": [
+            "强者",
+            "强者",
+            "强者",
+            "强者"
+          ]
+        }
+      ],
+      "template": "B",
+      "floors": {
+        "33": {
+          "level": 75,
+          "summary": {
+            "n": 3,
+            "n_total": 3,
+            "wins": 2,
+            "win_rate": 0.6666666666666666,
+            "aborted": 0,
+            "timeouts": 0,
+            "turns_median": 8.0,
+            "turns_won_median": 9.0,
+            "turns_mean": 8.0
+          },
+          "cases": [
+            {
+              "ablation_mode": "legacy_2d_uncap",
+              "aborted": false,
+              "alien": [
+                "930:zhongyan:commander"
+              ],
+              "deaths": 0,
+              "enemy_hp0": 322000,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 0,
+              "helper": 162,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  322000.0
+                ]
+              ],
+              "party_hp0": 1592231,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 1,
+              "sig_snapshot": [
+                {
+                  "actor": 118,
+                  "affix_dr": 1.0,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 1.0,
+                  "drop_pct": 0.0,
+                  "hrg": 15.0,
+                  "mdr": 1.0,
+                  "pack": "201(3)+210(2)",
+                  "pdr": 1.0,
+                  "role": "输出"
+                },
+                {
+                  "actor": 99,
+                  "affix_dr": 1.0,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 1.0,
+                  "drop_pct": 0.0,
+                  "hrg": 0.0,
+                  "mdr": 1.0,
+                  "pack": "201(3)+210(2)",
+                  "pdr": 1.0,
+                  "role": "输出"
+                },
+                {
+                  "actor": 102,
+                  "affix_dr": 0.97,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 0.0,
+                  "drop_pct": 35.0,
+                  "hrg": 6.0,
+                  "mdr": 0.65,
+                  "pack": "187(6)+217(2)",
+                  "pdr": 0.65,
+                  "role": "坦克"
+                },
+                {
+                  "actor": 130,
+                  "affix_dr": 1.0,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 0.0,
+                  "drop_pct": 25.0,
+                  "hrg": 0.0,
+                  "mdr": 0.75,
+                  "pack": "187(6)+217(2)",
+                  "pdr": 0.75,
+                  "role": "辅助"
+                }
+              ],
+              "state": "won",
+              "team": [
+                118,
+                99,
+                102,
+                130
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 10,
+              "won": true
+            },
+            {
+              "ablation_mode": "legacy_2d_uncap",
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:overdraw"
+              ],
+              "deaths": 0,
+              "enemy_hp0": 322000,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 0,
+              "helper": 162,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "famine",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  322000.0
+                ]
+              ],
+              "party_hp0": 1702580,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "sig_snapshot": [
+                {
+                  "actor": 118,
+                  "affix_dr": 0.97,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 1.0,
+                  "drop_pct": 0.0,
+                  "hrg": 11.0,
+                  "mdr": 1.0,
+                  "pack": "201(3)+210(2)",
+                  "pdr": 1.0,
+                  "role": "输出"
+                },
+                {
+                  "actor": 99,
+                  "affix_dr": 1.0,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 1.0,
+                  "drop_pct": 0.0,
+                  "hrg": 0.0,
+                  "mdr": 1.0,
+                  "pack": "201(3)+210(2)",
+                  "pdr": 1.0,
+                  "role": "输出"
+                },
+                {
+                  "actor": 102,
+                  "affix_dr": 1.0,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 0.0,
+                  "drop_pct": 35.0,
+                  "hrg": 15.0,
+                  "mdr": 0.65,
+                  "pack": "187(6)+217(2)",
+                  "pdr": 0.65,
+                  "role": "坦克"
+                },
+                {
+                  "actor": 130,
+                  "affix_dr": 0.9215,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 0.0,
+                  "drop_pct": 25.0,
+                  "hrg": 0.0,
+                  "mdr": 0.75,
+                  "pack": "187(6)+217(2)",
+                  "pdr": 0.75,
+                  "role": "辅助"
+                }
+              ],
+              "state": "won",
+              "team": [
+                118,
+                99,
+                102,
+                130
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 8,
+              "won": true
+            },
+            {
+              "ablation_mode": "legacy_2d_uncap",
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:verdict"
+              ],
+              "deaths": 4,
+              "enemy_hp0": 322000,
+              "enemy_hp_left_pct": 0.834,
+              "falls_total": 9,
+              "helper": 162,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "death",
+              "lost": true,
+              "opening_enemies": [
+                [
+                  537,
+                  322000.0
+                ]
+              ],
+              "party_hp0": 2055579,
+              "revive_casts": 2,
+              "revive_items": 3,
+              "seed": 3,
+              "sig_snapshot": [
+                {
+                  "actor": 118,
+                  "affix_dr": 1.0,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 1.0,
+                  "drop_pct": 0.0,
+                  "hrg": 0.0,
+                  "mdr": 1.0,
+                  "pack": "201(3)+210(2)",
+                  "pdr": 1.0,
+                  "role": "输出"
+                },
+                {
+                  "actor": 99,
+                  "affix_dr": 0.97,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 1.0,
+                  "drop_pct": 0.0,
+                  "hrg": 0.0,
+                  "mdr": 1.0,
+                  "pack": "201(3)+210(2)",
+                  "pdr": 1.0,
+                  "role": "输出"
+                },
+                {
+                  "actor": 102,
+                  "affix_dr": 1.0,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 0.0,
+                  "drop_pct": 35.0,
+                  "hrg": 10.0,
+                  "mdr": 0.65,
+                  "pack": "187(6)+217(2)",
+                  "pdr": 0.65,
+                  "role": "坦克"
+                },
+                {
+                  "actor": 130,
+                  "affix_dr": 0.97,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 0.0,
+                  "drop_pct": 25.0,
+                  "hrg": 10.0,
+                  "mdr": 0.75,
+                  "pack": "187(6)+217(2)",
+                  "pdr": 0.75,
+                  "role": "辅助"
+                }
+              ],
+              "state": "lost",
+              "team": [
+                118,
+                99,
+                102,
+                130
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 6,
+              "won": false
+            }
+          ]
+        }
+      }
+    },
+    "C": {
+      "artifact_mode": "none",
+      "build_template": "C",
+      "difficulty": "lianyu",
+      "label": "C_炼狱2超2强同级毕业(养成80%)",
+      "teams": [
+        {
+          "field": [
+            95,
+            108,
+            131,
+            127
+          ],
+          "helper": 59,
+          "helper_name": "大羿",
+          "helper_tier": "强者",
+          "names": [
+            "三爷",
+            "白色恶魔",
+            "压力怪",
+            "我们的光"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "坦克",
+            "辅助"
+          ],
+          "shape": "A",
+          "tiers": [
+            "超强者",
+            "超强者",
+            "强者",
+            "强者"
+          ]
+        }
+      ],
+      "template": "C",
+      "floors": {
+        "33": {
+          "level": 75,
+          "summary": {
+            "n": 3,
+            "n_total": 3,
+            "wins": 3,
+            "win_rate": 1.0,
+            "aborted": 0,
+            "timeouts": 0,
+            "turns_median": 6.0,
+            "turns_won_median": 6.0,
+            "turns_mean": 6.33
+          },
+          "cases": [
+            {
+              "ablation_mode": "legacy_2d_uncap",
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:berserk"
+              ],
+              "deaths": 0,
+              "enemy_hp0": 386400,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 0,
+              "helper": 59,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  386400.0
+                ]
+              ],
+              "party_hp0": 1152378,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 1,
+              "sig_snapshot": [
+                {
+                  "actor": 95,
+                  "affix_dr": 0.75,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 1.0,
+                  "drop_pct": 0.0,
+                  "hrg": 0.0,
+                  "mdr": 1.0,
+                  "pack": "201(3)+210(2)",
+                  "pdr": 1.0,
+                  "role": "输出"
+                },
+                {
+                  "actor": 108,
+                  "affix_dr": 0.75,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 1.0,
+                  "drop_pct": 0.0,
+                  "hrg": 6.0,
+                  "mdr": 1.0,
+                  "pack": "201(3)+210(2)",
+                  "pdr": 1.0,
+                  "role": "输出"
+                },
+                {
+                  "actor": 131,
+                  "affix_dr": 0.75,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 0.0,
+                  "drop_pct": 25.0,
+                  "hrg": 5.0,
+                  "mdr": 0.65,
+                  "pack": "187(6)+217(2)",
+                  "pdr": 0.65,
+                  "role": "坦克"
+                },
+                {
+                  "actor": 127,
+                  "affix_dr": 1.0,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 0.0,
+                  "drop_pct": 35.0,
+                  "hrg": 0.0,
+                  "mdr": 0.75,
+                  "pack": "187(6)+217(2)",
+                  "pdr": 0.75,
+                  "role": "辅助"
+                }
+              ],
+              "state": "won",
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 6,
+              "won": true
+            },
+            {
+              "ablation_mode": "legacy_2d_uncap",
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:night"
+              ],
+              "deaths": 0,
+              "enemy_hp0": 386400,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 0,
+              "helper": 59,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "famine",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  386400.0
+                ]
+              ],
+              "party_hp0": 1195140,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "sig_snapshot": [
+                {
+                  "actor": 95,
+                  "affix_dr": 0.75,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 1.0,
+                  "drop_pct": 0.0,
+                  "hrg": 0.0,
+                  "mdr": 1.0,
+                  "pack": "201(3)+210(2)",
+                  "pdr": 1.0,
+                  "role": "输出"
+                },
+                {
+                  "actor": 108,
+                  "affix_dr": 0.75,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 1.0,
+                  "drop_pct": 0.0,
+                  "hrg": 0.0,
+                  "mdr": 1.0,
+                  "pack": "201(3)+210(2)",
+                  "pdr": 1.0,
+                  "role": "输出"
+                },
+                {
+                  "actor": 131,
+                  "affix_dr": 0.75,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 0.0,
+                  "drop_pct": 25.0,
+                  "hrg": 10.0,
+                  "mdr": 0.65,
+                  "pack": "187(6)+217(2)",
+                  "pdr": 0.65,
+                  "role": "坦克"
+                },
+                {
+                  "actor": 127,
+                  "affix_dr": 0.95,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 0.0,
+                  "drop_pct": 35.0,
+                  "hrg": 0.0,
+                  "mdr": 0.75,
+                  "pack": "187(6)+217(2)",
+                  "pdr": 0.75,
+                  "role": "辅助"
+                }
+              ],
+              "state": "won",
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 4,
+              "won": true
+            },
+            {
+              "ablation_mode": "legacy_2d_uncap",
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:double"
+              ],
+              "deaths": 0,
+              "enemy_hp0": 386400,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 2,
+              "helper": 59,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "death",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  386400.0
+                ]
+              ],
+              "party_hp0": 1147699,
+              "revive_casts": 1,
+              "revive_items": 1,
+              "seed": 3,
+              "sig_snapshot": [
+                {
+                  "actor": 95,
+                  "affix_dr": 0.75,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 1.0,
+                  "drop_pct": 0.0,
+                  "hrg": 0.0,
+                  "mdr": 1.0,
+                  "pack": "201(3)+210(2)",
+                  "pdr": 1.0,
+                  "role": "输出"
+                },
+                {
+                  "actor": 108,
+                  "affix_dr": 0.75,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 1.0,
+                  "drop_pct": 0.0,
+                  "hrg": 5.0,
+                  "mdr": 1.0,
+                  "pack": "201(3)+210(2)",
+                  "pdr": 1.0,
+                  "role": "输出"
+                },
+                {
+                  "actor": 131,
+                  "affix_dr": 0.75,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 0.0,
+                  "drop_pct": 25.0,
+                  "hrg": 10.0,
+                  "mdr": 0.65,
+                  "pack": "187(6)+217(2)",
+                  "pdr": 0.65,
+                  "role": "坦克"
+                },
+                {
+                  "actor": 127,
+                  "affix_dr": 0.97,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 0.0,
+                  "drop_pct": 35.0,
+                  "hrg": 6.0,
+                  "mdr": 0.75,
+                  "pack": "187(6)+217(2)",
+                  "pdr": 0.75,
+                  "role": "辅助"
+                }
+              ],
+              "state": "won",
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 9,
+              "won": true
+            }
+          ]
+        }
+      }
+    },
+    "D": {
+      "artifact_mode": "none",
+      "build_template": "D",
+      "difficulty": "zhengdao",
+      "label": "D_证道2超2强+助力超强拉满(95%+)",
+      "teams": [
+        {
+          "field": [
+            122,
+            108,
+            119,
+            2
+          ],
+          "helper": 107,
+          "helper_name": "岩王爷",
+          "helper_tier": "超强者",
+          "names": [
+            "黑白狂人·狂刀",
+            "白色恶魔",
+            "糖粉毛",
+            "绿司机"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "坦克",
+            "辅助"
+          ],
+          "shape": "A",
+          "tiers": [
+            "超强者",
+            "超强者",
+            "强者",
+            "强者"
+          ]
+        }
+      ],
+      "template": "D",
+      "floors": {
+        "33": {
+          "level": 75,
+          "summary": {
+            "n": 3,
+            "n_total": 3,
+            "wins": 3,
+            "win_rate": 1.0,
+            "aborted": 0,
+            "timeouts": 0,
+            "turns_median": 3.0,
+            "turns_won_median": 3.0,
+            "turns_mean": 2.33
+          },
+          "cases": [
+            {
+              "ablation_mode": "legacy_2d_uncap",
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:fervor"
+              ],
+              "deaths": 0,
+              "enemy_hp0": 483000,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 0,
+              "helper": 107,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  483000.0
+                ]
+              ],
+              "party_hp0": 1594103,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 1,
+              "sig_snapshot": [
+                {
+                  "actor": 122,
+                  "affix_dr": 0.75,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 1.0,
+                  "drop_pct": 0.0,
+                  "hrg": 0.0,
+                  "mdr": 1.0,
+                  "pack": "201(3)+210(2)",
+                  "pdr": 1.0,
+                  "role": "输出"
+                },
+                {
+                  "actor": 108,
+                  "affix_dr": 0.75,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 1.0,
+                  "drop_pct": 0.0,
+                  "hrg": 0.0,
+                  "mdr": 1.0,
+                  "pack": "201(3)+210(2)",
+                  "pdr": 1.0,
+                  "role": "输出"
+                },
+                {
+                  "actor": 119,
+                  "affix_dr": 0.75,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 0.0,
+                  "drop_pct": 35.0,
+                  "hrg": 0.0,
+                  "mdr": 0.65,
+                  "pack": "187(6)+217(2)",
+                  "pdr": 0.65,
+                  "role": "坦克"
+                },
+                {
+                  "actor": 2,
+                  "affix_dr": 0.75,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 0.0,
+                  "drop_pct": 25.0,
+                  "hrg": 0.0,
+                  "mdr": 0.75,
+                  "pack": "187(6)+217(2)",
+                  "pdr": 0.75,
+                  "role": "辅助"
+                }
+              ],
+              "state": "won",
+              "team": [
+                122,
+                108,
+                119,
+                2
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 3,
+              "won": true
+            },
+            {
+              "ablation_mode": "legacy_2d_uncap",
+              "aborted": false,
+              "alien": [
+                "930:zhongyan:lean"
+              ],
+              "deaths": 0,
+              "enemy_hp0": 483000,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 0,
+              "helper": 107,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "famine",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  483000.0
+                ]
+              ],
+              "party_hp0": 1594103,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "sig_snapshot": [
+                {
+                  "actor": 122,
+                  "affix_dr": 0.75,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 1.0,
+                  "drop_pct": 0.0,
+                  "hrg": 0.0,
+                  "mdr": 1.0,
+                  "pack": "201(3)+210(2)",
+                  "pdr": 1.0,
+                  "role": "输出"
+                },
+                {
+                  "actor": 108,
+                  "affix_dr": 0.75,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 1.0,
+                  "drop_pct": 0.0,
+                  "hrg": 0.0,
+                  "mdr": 1.0,
+                  "pack": "201(3)+210(2)",
+                  "pdr": 1.0,
+                  "role": "输出"
+                },
+                {
+                  "actor": 119,
+                  "affix_dr": 0.75,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 0.0,
+                  "drop_pct": 35.0,
+                  "hrg": 0.0,
+                  "mdr": 0.65,
+                  "pack": "187(6)+217(2)",
+                  "pdr": 0.65,
+                  "role": "坦克"
+                },
+                {
+                  "actor": 2,
+                  "affix_dr": 0.75,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 0.0,
+                  "drop_pct": 25.0,
+                  "hrg": 0.0,
+                  "mdr": 0.75,
+                  "pack": "187(6)+217(2)",
+                  "pdr": 0.75,
+                  "role": "辅助"
+                }
+              ],
+              "state": "won",
+              "team": [
+                122,
+                108,
+                119,
+                2
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 3,
+              "won": true
+            },
+            {
+              "ablation_mode": "legacy_2d_uncap",
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:captain"
+              ],
+              "deaths": 0,
+              "enemy_hp0": 483000,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 0,
+              "helper": 107,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "death",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  483000.0
+                ]
+              ],
+              "party_hp0": 1594103,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 3,
+              "sig_snapshot": [
+                {
+                  "actor": 122,
+                  "affix_dr": 0.75,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 1.0,
+                  "drop_pct": 0.0,
+                  "hrg": 0.0,
+                  "mdr": 1.0,
+                  "pack": "201(3)+210(2)",
+                  "pdr": 1.0,
+                  "role": "输出"
+                },
+                {
+                  "actor": 108,
+                  "affix_dr": 0.75,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 1.0,
+                  "drop_pct": 0.0,
+                  "hrg": 0.0,
+                  "mdr": 1.0,
+                  "pack": "201(3)+210(2)",
+                  "pdr": 1.0,
+                  "role": "输出"
+                },
+                {
+                  "actor": 119,
+                  "affix_dr": 0.75,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 0.0,
+                  "drop_pct": 35.0,
+                  "hrg": 0.0,
+                  "mdr": 0.65,
+                  "pack": "187(6)+217(2)",
+                  "pdr": 0.65,
+                  "role": "坦克"
+                },
+                {
+                  "actor": 2,
+                  "affix_dr": 0.75,
+                  "am0": 1.0,
+                  "am9": 1.0,
+                  "confirm_add": 0.0,
+                  "drop_pct": 25.0,
+                  "hrg": 0.0,
+                  "mdr": 0.75,
+                  "pack": "187(6)+217(2)",
+                  "pdr": 0.75,
+                  "role": "辅助"
+                }
+              ],
+              "state": "won",
+              "team": [
+                122,
+                108,
+                119,
+                2
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 1,
+              "won": true
+            }
+          ]
+        }
+      }
+    }
+  }
+}
