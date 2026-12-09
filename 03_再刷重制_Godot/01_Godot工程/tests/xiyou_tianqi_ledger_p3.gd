@@ -200,30 +200,62 @@ func _nine_cap() -> void:
 	_check("cap_value_lower", float(res.value) < float(res_off.value), [res.value, res_off.value])
 	XTianqiSecrets.ENABLED = secrets_enabled
 	XTianqiGeneralBooks.ENABLED = books_enabled
-	# 其余九线：③ 合计 ＋35%（套装确认阶段 ＋1 → 封到 0.35）
+	# 其余九线：③ 合计 ＋35% 封顶（CAP_NINE 规则验证）。
+	# T671／D340：原样本 201 红魔 3 件（状态 713 ＋1.0）已由 SIGNATURE_INTERIM 接管清零，
+	# 改用仍进九线合用桶且不受分池 bonus_pct 预裁切的 hubris 桶样本（成长神器 7900 挂 <passiveHarmRi:50> → ＋0.50 封到 0.35）继续守原规则；
+	# 同时核验 201 红魔在 SIGNATURE_INTERIM 默认开时 suit_confirm_add 归 0，关掉 SIGNATURE_INTERIM 时回到原值（suit ≥ 1.0、封到 0.35）。
 	var b := s.actor(int(s.battle_slots[1]))
 	b.change_level(40)
 	var eslots := b.equip_slots()
+	var refresh_b := func() -> void:
+		b.read_touch()
+		b.refresh_passive()
+		b.effect_snapshot_valid = false
+		b.effect_lists = {}
+	var keep_eqs := b.equips.duplicate()
+	var hub := XActor.make_equip("armor", 7900)
+	hub["note"] = str(hub.get("note", "")) + "\n<passiveHarmRi:50>"
+	var hub_at := eslots.find(int(hub.etypeId))
+	if hub_at < 0:
+		hub_at = eslots.size() - 1
+	b.equips[hub_at] = hub
+	refresh_b.call()
+	var rs := _calc(b, e)
+	XTianqiLedger.CAP_NINE = false
+	var rs_off := _calc(b, e)
+	XTianqiLedger.CAP_NINE = true
+	var nine_bonus := XTianqiLedger.suit_confirm_add(b, e, 1)
+	var bys: Dictionary = b.passive_cache().get("bySource", {})
+	for k in XTianqiLedger.NINE_BUCKETS:
+		nine_bonus += float(bys.get("globalHarmRi", {}).get(k, 0.0))
+	var want := maxf(0.0, nine_bonus - 0.35)
+	_check("cap_nine_bonus_35", nine_bonus >= 0.5 and want > 0.0 and is_equal_approx(float(rs_off.breakdown.row.terminal) - float(rs.breakdown.row.terminal), want), [nine_bonus, want, rs.breakdown.row.terminal, rs_off.breakdown.row.terminal])
+	# 换回 201 红魔 3 件（后续 param_cap 等复用 b.stat_equips()）：默认 SIGNATURE_INTERIM 开时 713 归 0；关开关回到原值（suit ≥ 1.0 → 封到 0.35）
+	b.equips = keep_eqs
 	for id in [4184, 4185, 4186]:
 		var eq := XActor.make_equip("armor", id)
 		var at := eslots.find(int(eq.etypeId))
 		if at >= 0:
 			b.equips[at] = eq
-	b.read_touch()
-	b.refresh_passive()
-	b.effect_snapshot_valid = false
-	b.effect_lists = {}
-	var suit := XTianqiLedger.suit_confirm_add(b, e, 1)
-	var rs := _calc(b, e)
+	refresh_b.call()
+	var suit_on := XTianqiLedger.suit_confirm_add(b, e, 1)
+	var sig_was := XTianqiSuits.SIGNATURE_INTERIM
+	XTianqiSuits.SIGNATURE_INTERIM = false
+	refresh_b.call()
+	var suit_rb := XTianqiLedger.suit_confirm_add(b, e, 1)
+	var rs_rb := _calc(b, e)
 	XTianqiLedger.CAP_NINE = false
-	var rs_off := _calc(b, e)
+	var rs_rb_off := _calc(b, e)
 	XTianqiLedger.CAP_NINE = true
-	var nine_bonus := suit
-	var bys: Dictionary = b.passive_cache().get("bySource", {})
+	var nine_bonus_rb := suit_rb
+	var bys_rb: Dictionary = b.passive_cache().get("bySource", {})
 	for k in XTianqiLedger.NINE_BUCKETS:
-		nine_bonus += float(bys.get("globalHarmRi", {}).get(k, 0.0))
-	var want := maxf(0.0, nine_bonus - 0.35)
-	_check("cap_nine_bonus_35", suit >= 1.0 and is_equal_approx(float(rs_off.breakdown.row.terminal) - float(rs.breakdown.row.terminal), want), [suit, nine_bonus, rs.breakdown.row.terminal, rs_off.breakdown.row.terminal])
+		nine_bonus_rb += float(bys_rb.get("globalHarmRi", {}).get(k, 0.0))
+	var want_rb := maxf(0.0, nine_bonus_rb - 0.35)
+	XTianqiSuits.SIGNATURE_INTERIM = sig_was
+	refresh_b.call()
+	_check("cap_nine_bonus_35_sig_off", is_equal_approx(suit_on, 0.0) and suit_rb >= 1.0 and is_equal_approx(float(rs_rb_off.breakdown.row.terminal) - float(rs_rb.breakdown.row.terminal), want_rb),
+		[suit_on, suit_rb, nine_bonus_rb, rs_rb.breakdown.row.terminal, rs_rb_off.breakdown.row.terminal])
 	# 属性：套装属性倍率 ×1.5 → 封到 1.3
 	_check("param_cap", is_equal_approx(XTianqiLedger.param_cap(b, 2, 1.0, 1.5), 1.3 / 1.5) and XTianqiLedger.param_cap(b, 2, 1.0, 1.2) == 1.0)
 	# 核查 P2②：特性 21 是加算（traits_pi＝1＋Σ(v−1)），宝珠镶进去的认 _codexOrb；超出从特性那份扣

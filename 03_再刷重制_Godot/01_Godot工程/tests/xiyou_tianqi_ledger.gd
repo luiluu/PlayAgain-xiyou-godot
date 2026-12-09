@@ -713,7 +713,10 @@ func _p2_items() -> void:
 	_check("p2_race_3d_standalone", is_equal_approx(sum_add.call(d3_ops, "finalAdd"), 0.0) and d3_phys.size() == 1 and is_equal_approx(float(d3_phys[0].value), 1.15) \
 		and is_equal_approx(sum_add.call(d3_ops, "criticalAdd"), 0.075) and is_equal_approx(sum_add.call(b3_ops, "finalAdd"), 0.0) \
 		and b3_fin.size() == 1 and is_equal_approx(float(b3_fin[0].value), 1.15) and XTianqiLedger.check("race", "finalMultiplier") == "", [d3_ops, b3_ops])
-	# 6. 原版套装状态「结果 ×k」（红魔套装 3 件 → 铁头娃II 713 ×2）：打敌人 ＋1 进③、确认阶段那一步对敌人不乘；治疗、打自己人照旧 ×2
+	# 6. 原版套装状态「结果 ×k」（红魔套装 201 3 件 → 原铁头娃II 713 ×2）：
+	#    T671／D340：SIGNATURE_INTERIM 默认开，201 红魔被招牌套过渡接管为攻·伤害独立乘区（1 阶 3 件 ×1.05），
+	#    不再给状态 713 与 +100% 终伤漏口（suit_confirm_add＝0，确认阶段对敌／治疗／打自己人均不再 ×2）；
+	#    关掉 SIGNATURE_INTERIM 回退时，回到原版期二 POOL_SUIT 口径（713 打敌人 ＋1 进③、确认阶段对敌人不乘、治疗与打自己人照旧 ×2）。
 	var b := s.actor(int(s.battle_slots[1]))
 	b.change_level(40)
 	var slots := b.equip_slots()
@@ -722,10 +725,12 @@ func _p2_items() -> void:
 		var at := slots.find(int(eq.etypeId))
 		if at >= 0:
 			b.equips[at] = eq
-	b.read_touch()
-	b.refresh_passive()
-	b.effect_snapshot_valid = false  # 换装在战斗外；测试里当场换，清掉状态效果快照
-	b.effect_lists = {}
+	var refresh_b := func() -> void:
+		b.read_touch()
+		b.refresh_passive()
+		b.effect_snapshot_valid = false  # 换装在战斗外；测试里当场换，清掉状态效果快照
+		b.effect_lists = {}
+	refresh_b.call()
 	var has713 := b.states().any(func(st): return int(st.id) == 713)
 	var hit := XDB.rec("Skills", 1)
 	var res := XDamage.calculate(hit, b, e, {"critical": false, "variance": false})
@@ -736,8 +741,33 @@ func _p2_items() -> void:
 	XTianqiLedger.POOL_SUIT = true
 	var heal := XStateEffects.run("confirm", b, {"attacker": b, "defender": e, "item": XDB.rec("Skills", 1).merged({"damage": {"type": 3}}, true), "value": -100.0, "execute": false})
 	var self_hit := XStateEffects.run("confirm", b, {"attacker": b, "defender": a, "item": hit, "value": 100.0, "execute": false})
-	_check("p2_suit_confirm", has713 and is_equal_approx(XTianqiLedger.suit_confirm_add(b, e, 1), 1.0) and is_equal_approx(float(res.breakdown.row.terminal), float(res_off.breakdown.row.terminal) + 1.0) \
-		and fin_off > float(res_off.value) * 1.9 and absf(fin_on - float(res.value)) <= 1.0 and heal <= -200.0 and self_hit >= 200.0, [has713, res.breakdown.row.terminal, res_off.breakdown.row.terminal, res.value, fin_on, res_off.value, fin_off, heal, self_hit])
+	var mult201 := XTianqiSuits.attack_mult(b, e, 0)
+	# 回退支（T671／D340）：关掉 SIGNATURE_INTERIM 后，201 红魔恢复状态 713，期二 POOL_SUIT 规则回到原值
+	var sig_was := XTianqiSuits.SIGNATURE_INTERIM
+	XTianqiSuits.SIGNATURE_INTERIM = false
+	refresh_b.call()
+	var has713_rb := b.states().any(func(st): return int(st.id) == 713)
+	var res_rb := XDamage.calculate(hit, b, e, {"critical": false, "variance": false})
+	var fin_rb_on := XDamage.finish(res_rb, hit, b, e, false)
+	XTianqiLedger.POOL_SUIT = false
+	var res_rb_off := XDamage.calculate(hit, b, e, {"critical": false, "variance": false})
+	var fin_rb_off := XDamage.finish(res_rb_off, hit, b, e, false)
+	XTianqiLedger.POOL_SUIT = true
+	var heal_rb := XStateEffects.run("confirm", b, {"attacker": b, "defender": e, "item": XDB.rec("Skills", 1).merged({"damage": {"type": 3}}, true), "value": -100.0, "execute": false})
+	var self_hit_rb := XStateEffects.run("confirm", b, {"attacker": b, "defender": a, "item": hit, "value": 100.0, "execute": false})
+	var add_rb := XTianqiLedger.suit_confirm_add(b, e, 1)
+	XTianqiSuits.SIGNATURE_INTERIM = sig_was
+	refresh_b.call()
+	_check("p2_suit_confirm", not has713 and is_equal_approx(XTianqiLedger.suit_confirm_add(b, e, 1), 0.0) \
+		and is_equal_approx(float(res.breakdown.row.terminal), float(res_off.breakdown.row.terminal)) \
+		and absf(fin_on - float(res.value)) <= 1.0 and absf(fin_off - float(res_off.value)) <= 1.0 \
+		and is_equal_approx(mult201, 1.05) and is_equal_approx(heal_rb, heal * 2.0) and is_equal_approx(self_hit_rb, self_hit * 2.0),
+		[has713, XTianqiLedger.suit_confirm_add(b, e, 1), res.breakdown.row.terminal, res_off.breakdown.row.terminal, res.value, fin_on, res_off.value, fin_off, mult201, heal, heal_rb, self_hit, self_hit_rb])
+	_check("p2_suit_confirm_sig_off", has713_rb and is_equal_approx(add_rb, 1.0) \
+		and is_equal_approx(float(res_rb.breakdown.row.terminal), float(res_rb_off.breakdown.row.terminal) + 1.0) \
+		and fin_rb_off > float(res_rb_off.value) * 1.9 and absf(fin_rb_on - float(res_rb.value)) <= 1.0 \
+		and heal_rb <= -200.0 and self_hit_rb >= 200.0,
+		[has713_rb, add_rb, res_rb.breakdown.row.terminal, res_rb_off.breakdown.row.terminal, res_rb.value, fin_rb_on, res_rb_off.value, fin_rb_off, heal_rb, self_hit_rb])
 	# 7. 万灵增元丹类被动（5974～5977）：天启篇不挂开战状态；西游档照挂
 	_check("p2_pill_passives_keep_ledger_owner", XTianqiLedger.PILL_PASSIVES.all(
 		func(id): return XTianqiGeneralBooks.spec(int(id)).is_empty()))
