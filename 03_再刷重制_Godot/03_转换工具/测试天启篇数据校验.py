@@ -1678,6 +1678,26 @@ class SuitTemplateT515(unittest.TestCase):
                 continue
             self.assertTrue(any(word in b for b in bad), (word, bad))
 
+    def test_t671_signature_interim(self):
+        # T671：2D 招牌套过渡接管表（signature_interim）覆盖全部 9 个 2D ID、不混非 2D、与 suits 零重叠、格式校验与 suits 一致
+        self.assertEqual({int(k) for k in self.t['signature_interim']}, chk.SUIT_SIGNATURES_2D)
+        cases = [
+            (lambda t: t.pop('signature_interim'), 'signature_interim 是字典'),
+            (lambda t: t['signature_interim'].pop('201'), '覆盖全部 9 个'),
+            (lambda t: t['signature_interim'].__setitem__('14', {'kind': 'atk_element', 'element': 'fire'}), '属于 2D 招牌套'),
+            (lambda t: t['signature_interim'].__setitem__('06', {'kind': 'atk_final'}), '无前导零'),
+            (lambda t: t['signature_interim'].__setitem__('187', {'tiers': {'2': {'kind': 'atk_final'}, '6': {'kind': 'atk_element', 'element': 'fire'}}}), '至多一档攻类'),
+            (lambda t: t['signature_interim'].__setitem__('164', {'kind': 'atk_element'}), '带元素'),
+            (lambda t: t['signature_interim'].__setitem__('187', {'tiers': {'3': {'kind': 'def_reduce'}}}), '原档里'),
+        ]
+        for mut, word in cases:
+            t = copy.deepcopy(self.t)
+            mut(t)
+            bad = chk.suit_template_rules(t, self.affix, self.db)
+            if word == '原档里' and self.db is None:
+                continue
+            self.assertTrue(any(word in b for b in bad), (word, bad))
+
 
 class ActorNotesT556(unittest.TestCase):
     """人物图鉴全员备注表（T556）：现表通过；缺人、夹数字或禁词要报。"""

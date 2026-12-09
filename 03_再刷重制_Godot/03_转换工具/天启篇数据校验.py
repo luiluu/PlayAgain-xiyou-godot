@@ -5329,30 +5329,34 @@ def suit_template_rules(t: dict, affix: dict = None, suits_db: list = None) -> l
             if ok and prev_k is not None:
                 check('values_by_kind.%s[%s] 每阶严格大于上一档' % (k, st), all(a > b for a, b in zip(v, prev_k)), (v, prev_k))
             prev_k = v if ok else prev_k
-    suits = t.get('suits', {})
-    check('suits 是字典', isinstance(suits, dict), type(suits).__name__)
-    for sid, e in (suits.items() if isinstance(suits, dict) else []):
+    def _check_suit_entry(section: str, sid, e, allow_sig: bool) -> int:
         ok_sid = isinstance(sid, str) and sid.isascii() and sid.isdigit() and int(sid) > 0 and str(int(sid)) == sid
-        check('suits.%s 号是标准正整数字符串（无前导零）' % sid, ok_sid, sid)
+        check('%s.%s 号是标准正整数字符串（无前导零）' % (section, sid), ok_sid, sid)
         if ok_sid:
-            check('suits.%s 不碰 2D 招牌套名单' % sid, int(sid) not in SUIT_SIGNATURES_2D, sid)
+            if allow_sig:
+                check('%s.%s 属于 2D 招牌套名单' % (section, sid), int(sid) in SUIT_SIGNATURES_2D, sid)
+            else:
+                check('%s.%s 不碰 2D 招牌套名单' % (section, sid), int(sid) not in SUIT_SIGNATURES_2D, sid)
+        if not isinstance(e, dict):
+            check('%s.%s 是字典' % (section, sid), False, e)
+            return int(sid) if ok_sid else 0
         has_kind = 'kind' in e
         has_tiers = 'tiers' in e
-        check('suits.%s 须且仅须写 kind 或 tiers 之一' % sid, has_kind != has_tiers, sorted(e.keys()) if isinstance(e, dict) else e)
+        check('%s.%s 须且仅须写 kind 或 tiers 之一' % (section, sid), has_kind != has_tiers, sorted(e.keys()))
         cfg_reqs = []
         if has_kind:
             kd = kinds.get(e.get('kind'), None) if isinstance(kinds, dict) else None
-            check('suits.%s kind 认识' % sid, kd is not None, e.get('kind'))
+            check('%s.%s kind 认识' % (section, sid), kd is not None, e.get('kind'))
             if kd and kd.get('needs_element'):
-                check('suits.%s 带元素' % sid, str(e.get('element', '')) != '' and (affix is None or e.get('element') in elems), e.get('element'))
+                check('%s.%s 带元素' % (section, sid), str(e.get('element', '')) != '' and (affix is None or e.get('element') in elems), e.get('element'))
         elif has_tiers:
             tmap = e.get('tiers')
-            check('suits.%s tiers 是非空字典' % sid, isinstance(tmap, dict) and bool(tmap), tmap)
+            check('%s.%s tiers 是非空字典' % (section, sid), isinstance(tmap, dict) and bool(tmap), tmap)
             seen_kinds = set()
             atk_count = 0
             for rk, raw in (tmap.items() if isinstance(tmap, dict) else []):
                 ok_rk = isinstance(rk, str) and rk.isascii() and rk.isdigit() and int(rk) >= 2 and str(int(rk)) == rk
-                check('suits.%s.tiers.%s 档位是标准 ≥2 整数字符串（无前导零）' % (sid, rk), ok_rk, rk)
+                check('%s.%s.tiers.%s 档位是标准 ≥2 整数字符串（无前导零）' % (section, sid, rk), ok_rk, rk)
                 if ok_rk:
                     cfg_reqs.append(int(rk))
                 if isinstance(raw, dict):
@@ -5360,10 +5364,10 @@ def suit_template_rules(t: dict, affix: dict = None, suits_db: list = None) -> l
                 elif isinstance(raw, list) and len(raw) >= 1:
                     specs = raw
                 else:
-                    check('suits.%s.tiers.%s 是字典或非空字典列表' % (sid, rk), False, raw)
+                    check('%s.%s.tiers.%s 是字典或非空字典列表' % (section, sid, rk), False, raw)
                     continue
                 for idx_s, spec in enumerate(specs):
-                    tag = 'suits.%s.tiers.%s' % (sid, rk) if isinstance(raw, dict) else 'suits.%s.tiers.%s[%d]' % (sid, rk, idx_s)
+                    tag = '%s.%s.tiers.%s' % (section, sid, rk) if isinstance(raw, dict) else '%s.%s.tiers.%s[%d]' % (section, sid, rk, idx_s)
                     check('%s 是字典' % tag, isinstance(spec, dict), spec)
                     if not isinstance(spec, dict):
                         continue
@@ -5377,21 +5381,41 @@ def suit_template_rules(t: dict, affix: dict = None, suits_db: list = None) -> l
                             atk_count += 1
                         if kd.get('needs_element'):
                             check('%s 带元素' % tag, str(spec.get('element', '')) != '' and (affix is None or spec.get('element') in elems), spec.get('element'))
-            check('suits.%s tiers 同套至多一档攻类（守住通×1.20／同系×1.26）' % sid, atk_count <= 1, atk_count)
+            check('%s.%s tiers 同套至多一档攻类（守住通×1.20／同系×1.26）' % (section, sid), atk_count <= 1, atk_count)
         if suits_db is not None and ok_sid:
             i = int(sid)
             rec = suits_db[i] if 0 < i < len(suits_db) else None
-            check('suits.%s 在 EquipSuits' % sid, isinstance(rec, dict), sid)
+            check('%s.%s 在 EquipSuits' % (section, sid), isinstance(rec, dict), sid)
             if isinstance(rec, dict):
                 tiers = [b.get('requirePieces', 0) for b in rec.get('bonuses', [])]
-                check('suits.%s 有多件档（单件套归 2E，不进模板）' % sid, any(x >= 2 for x in tiers), tiers)
+                check('%s.%s 有多件档（单件套归 2E，不进模板）' % (section, sid), any(x >= 2 for x in tiers), tiers)
                 if cfg_reqs:
-                    check('suits.%s tiers 档位都在 EquipSuits 原档里' % sid, all(r in tiers for r in cfg_reqs), (cfg_reqs, tiers))
+                    check('%s.%s tiers 档位都在 EquipSuits 原档里' % (section, sid), all(r in tiers for r in cfg_reqs), (cfg_reqs, tiers))
                 mem = suit_real_members(i)
                 if mem is not None and i not in SUIT_EMPTY_LEGACY:
                     slots = {m[0] for m in mem}
                     need_slots = max(cfg_reqs) if cfg_reqs else (max(tiers) if tiers else 0)
-                    check('suits.%s 有足够真实成员装备（部位数 ≥ 最高生效档，空套不算）' % sid, need_slots > 0 and len(slots) >= need_slots, (need_slots, tiers, sorted(slots)))
+                    check('%s.%s 有足够真实成员装备（部位数 ≥ 最高生效档，空套不算）' % (section, sid), need_slots > 0 and len(slots) >= need_slots, (need_slots, tiers, sorted(slots)))
+        return int(sid) if ok_sid else 0
+
+    suits = t.get('suits', {})
+    check('suits 是字典', isinstance(suits, dict), type(suits).__name__)
+    suits_int_ids = set()
+    for sid, e in (suits.items() if isinstance(suits, dict) else []):
+        i = _check_suit_entry('suits', sid, e, allow_sig=False)
+        if i > 0:
+            suits_int_ids.add(i)
+    # T671 2D 招牌套过渡接管表（signature_interim）：覆盖全部 9 个 2D ID、与 suits 零重叠、字段规则同 suits
+    sig_map = t.get('signature_interim')
+    check('signature_interim 是字典', isinstance(sig_map, dict), type(sig_map).__name__)
+    sig_int_ids = set()
+    for sid, e in (sig_map.items() if isinstance(sig_map, dict) else []):
+        i = _check_suit_entry('signature_interim', sid, e, allow_sig=True)
+        if i > 0:
+            sig_int_ids.add(i)
+    if isinstance(sig_map, dict):
+        check('signature_interim 覆盖全部 9 个 2D 招牌套 ID', sig_int_ids == SUIT_SIGNATURES_2D, (sorted(sig_int_ids), sorted(SUIT_SIGNATURES_2D)))
+        check('signature_interim 与 suits 零重叠', suits_int_ids.isdisjoint(sig_int_ids), sorted(suits_int_ids & sig_int_ids))
     return bad
 
 

@@ -37,6 +37,8 @@ static var TEMPLATE := true
 static var ATTACK_STANDALONE := true
 ## 回退开关（O-708，T694）：false＝带 tiers 的混合套退回单档取最高已达档，不按每档各归一类
 static var PER_TIER := true
+## 回退开关（O-716，T671 2D）：false＝9 个 2D 招牌套 ID 退回原版多件档（不走 signature_interim 过渡接管）；与 TEMPLATE／ENABLED 解耦，金骨 +1 不作用于招牌套，西游档零改动
+static var SIGNATURE_INTERIM := true
 ## 一人最多生效几套（养成线 v0.3 第三节第 3 条：一人最多两套）
 const CAP := 2
 const QIYIN_MIN := 2
@@ -217,6 +219,11 @@ static func template_on(a) -> bool:
 	return TEMPLATE and a is XActor and XTianqi.active(XState.current)
 
 
+## 2D 招牌套过渡接管开关（T671，独立于 TEMPLATE 与 ENABLED；西游档零改动）
+static func signature_interim_on(a) -> bool:
+	return SIGNATURE_INTERIM and a is XActor and XTianqi.active(XState.current)
+
+
 static func _kind_standalone(kind: String) -> bool:
 	if not ATTACK_STANDALONE:
 		return false
@@ -248,6 +255,17 @@ static func _step_for(pieces: int) -> int:
 static func template_of(suit_id: int) -> Dictionary:
 	var e = template_table().get("suits", {}).get(str(suit_id), null)
 	return e if e is Dictionary else {}
+
+
+## 这套是不是 2D 招牌套过渡接管项（T671）：{kind, element?…} 或 {tiers: …}；不是返回空
+static func signature_interim_of(suit_id: int) -> Dictionary:
+	var e = template_table().get("signature_interim", {}).get(str(suit_id), null)
+	return e if e is Dictionary else {}
+
+
+## 这套在表里是否登记为 2D 招牌套过渡项（T671；不改变 2C suits 口径）
+static func is_signature_2d(suit_id: int) -> bool:
+	return not signature_interim_of(suit_id).is_empty()
 
 
 ## 件数档：穿 n 件（原套最高档封顶）够到的最高一档；原套最低多件档没穿够、或一档都不够返回 0。
@@ -301,18 +319,20 @@ static func _template_bonus(suit_id: int, step: int, tier: int, req_pieces: int 
 	return _template_bonus_for(suit_id, template_of(suit_id), step, tier, req_pieces)
 
 
-## 按指定档位配置 spec（{kind, element?}）合成一档模板效果；req_pieces 传给 XEquipSuits._active_now 的件数门槛
-static func _template_bonus_for(suit_id: int, spec: Dictionary, step: int, tier: int, req_pieces: int = -1) -> Dictionary:
+## 按指定档位配置 spec（{kind, element?}）合成一档模板效果；req_pieces 传给 XEquipSuits._active_now 的件数门槛；is_sig 标出 2D 招牌过渡接管
+static func _template_bonus_for(suit_id: int, spec: Dictionary, step: int, tier: int, req_pieces: int = -1, is_sig: bool = false) -> Dictionary:
 	var kind := str(spec.get("kind", ""))
 	var elem := str(spec.get("element", ""))
 	var standalone := _kind_standalone(kind)
 	var req := step if req_pieces < 0 else req_pieces
-	var key := "%d|%s|%s|%d|%d|%d|%d" % [suit_id, kind, elem, step, tier, 1 if standalone else 0, req]
+	var key := "%d|%s|%s|%d|%d|%d|%d|%d" % [suit_id, kind, elem, step, tier, 1 if standalone else 0, req, 1 if is_sig else 0]
 	if _tpl_bonus.has(key):
 		return _tpl_bonus[key]
 	var k: Dictionary = template_table().get("kinds", {}).get(kind, {})
 	var v := template_value(kind, step, tier)
 	var meta := {"suit": suit_id, "kind": kind, "step": step, "tier": tier, "value": v}
+	if is_sig:
+		meta["signature_interim"] = true
 	if bool(k.get("needs_element", false)):
 		meta["element"] = elem
 	var b := {"requirePieces": req, "states": [], "statesResist": [], "skills": [],
@@ -391,16 +411,22 @@ static func _reached_tiers(tiers_map: Dictionary, eff: int, max_orig_tier: int =
 
 ## XEquipSuits._active_now 用：这套（穿 n 件，已过名额筛）该读的档。
 ## 单类套：1 件档照原样＋够到的那一个模板档；每档一类混合套（tiers）：1 件档照原样＋各已达非冲突档位各自按本档取表（T694）。
+## 2D 招牌套（T671）：不在 suits 里时走 signature_interim（独立开关 SIGNATURE_INTERIM），不吃 3B 金骨件数 +1。
 ## 没归类、不在天启篇、开关关、或走词条通道的档在词条战斗层关闭时（T515 P2 防白板）：原样保留对应原版档。
 static func bonuses_of(a, suit_id: int, n: int, bonuses: Array) -> Array:
-	if not template_on(a):
-		return bonuses
-	var t := template_of(suit_id)
+	var is_sig := false
+	var t := {}
+	if template_on(a):
+		t = template_of(suit_id)
+	if t.is_empty() and signature_interim_on(a):
+		t = signature_interim_of(suit_id)
+		is_sig = not t.is_empty()
 	if t.is_empty():
 		return bonuses
 	var tiers_map = t.get("tiers", null)
-	var bonus_p := XTianqiBrandRealm.suit_piece_bonus(a)
-	var max_st := XTianqiBrandRealm.suit_max_step(a)
+	# T676（3B 金骨）：原版模板套装件数 +1；七印与 2D 招牌套不吃金骨（tianqi_brand_realm.gd:21）
+	var bonus_p := 0 if is_sig else XTianqiBrandRealm.suit_piece_bonus(a)
+	var max_st := 5 if is_sig else XTianqiBrandRealm.suit_max_step(a)
 	if not (tiers_map is Dictionary) or (tiers_map as Dictionary).is_empty():
 		if _kind_uses_affix(str(t.get("kind", ""))) and not XTianqiAffixBattle.on():
 			return bonuses
@@ -410,7 +436,7 @@ static func bonuses_of(a, suit_id: int, n: int, bonuses: Array) -> Array:
 				out.append(b)
 		var step := template_step(suit_id, n, bonus_p, max_st)
 		if step > 0:
-			out.append(_template_bonus_for(suit_id, t, step, maxi(1, suit_tier(a, suit_id)), mini(n, step)))
+			out.append(_template_bonus_for(suit_id, t, step, maxi(1, suit_tier(a, suit_id)), mini(n, step), is_sig))
 		return out
 	var out := []
 	for b in bonuses:
@@ -440,14 +466,14 @@ static func bonuses_of(a, suit_id: int, n: int, bonuses: Array) -> Array:
 		else:
 			var st := int(entry.step)
 			if st > 0:
-				out.append(_template_bonus_for(suit_id, spec, st, tier_lv, mini(n, st)))
+				out.append(_template_bonus_for(suit_id, spec, st, tier_lv, mini(n, st), is_sig))
 	return out
 
 
-## XDamage._calculate 候选循环用（T529）：攻类模板套独立乘区（攻·伤害与对口攻·本系在同一个乘区里相加，混穿按本候选攻击方系 oe 逐招算）。
-## 只对天启篇我方打敌人且 ATTACK_STANDALONE 与 TEMPLATE 开着时生效；西游档、开关关恒返回 1.0（发行空壳照首句生成 return 1.0）。
+## XDamage._calculate 候选循环用（T529／T671）：攻类模板套与 2D 招牌过渡套独立乘区（攻·伤害与对口攻·本系在同一个乘区里相加，混穿按本候选攻击方系 oe 逐招算）。
+## 只对天启篇我方打敌人且 ATTACK_STANDALONE 与对应开关（TEMPLATE 或 SIGNATURE_INTERIM）开着时生效；西游档、开关关恒返回 1.0（发行空壳照首句生成 return 1.0）。
 static func attack_mult(a, b, element_id: int) -> float:
-	if not ATTACK_STANDALONE or not template_on(a) or b is XActor:
+	if not ATTACK_STANDALONE or (not template_on(a) and not signature_interim_on(a)) or b is XActor:
 		return 1.0
 	var add := 0.0
 	for bonus in XEquipSuits.active(a):
@@ -462,10 +488,10 @@ static func attack_mult(a, b, element_id: int) -> float:
 	return maxf(0.0, 1.0 + add / 100.0)
 
 
-## XTianqiAffixBattle.personal 用：生效的模板档记成的词条 [{key, value, extra?}]
+## XTianqiAffixBattle.personal 用：生效的模板档／2D 过渡档记成的词条 [{key, value, extra?}]
 static func affix_entries(a) -> Array:
 	var out := []
-	if not template_on(a):
+	if not template_on(a) and not signature_interim_on(a):
 		return out
 	for b in XEquipSuits.active(a):
 		if b.has("tqAffix"):
