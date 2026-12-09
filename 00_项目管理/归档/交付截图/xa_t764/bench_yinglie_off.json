@@ -1,0 +1,1725 @@
+{
+  "base_seed": 20261123,
+  "basis": "D271/D334/D336",
+  "floors": [
+    33
+  ],
+  "lines": [
+    "war",
+    "famine",
+    "death",
+    "plague"
+  ],
+  "loadout": "yinglie",
+  "max_turns": 25,
+  "mode": "yinglie_off",
+  "seconds": 818.488,
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "switches": {
+    "CAP_NINE": true,
+    "ORB_SETS": false,
+    "ORB_TABLE": true,
+    "POOL_ORB": true,
+    "SPLIT_CAPS": true,
+    "TIANQI_NO_SET_DMG": true
+  },
+  "task": "T764",
+  "teams_per_template": 1,
+  "templates": {
+    "A": {
+      "build_template": "A",
+      "difficulty": "jianxian",
+      "floors": {
+        "33": {
+          "cases": [
+            {
+              "aborted": false,
+              "actor_hits": 39,
+              "alien": [
+                "537:zhongyan:pyro"
+              ],
+              "deaths": 4,
+              "dpt": 39803.1111111111,
+              "enemy_hp0": 257600,
+              "enemy_hp_left_pct": 0.994,
+              "extra_dmg": 0.0,
+              "falls_total": 4,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": true,
+              "main_dmg": 358228.0,
+              "opening_enemies": [
+                [
+                  537,
+                  257600.0
+                ]
+              ],
+              "orb_active_members": 0,
+              "orb_evidence": [
+                {
+                  "active_set": "",
+                  "actor_id": 93,
+                  "name": "头柱",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 20,
+                  "name": "伯伦希尔",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 39,
+                  "name": "沙和尚",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 117,
+                  "name": "绯红蔷薇",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                }
+              ],
+              "orb_members": 4,
+              "orb_stats": {},
+              "party_hp0": 1492361,
+              "revive_casts": 0,
+              "revive_items": 3,
+              "seed": 1,
+              "state": "lost",
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "total_dmg": 358228.0,
+              "turns": 9,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "actor_hits": 112,
+              "alien": [
+                "930:zhongyan:overdraw"
+              ],
+              "deaths": 0,
+              "dpt": 56349.1176470588,
+              "enemy_hp0": 257600,
+              "enemy_hp_left_pct": 0.0,
+              "extra_dmg": 0.0,
+              "falls_total": 3,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "famine",
+              "lost": false,
+              "main_dmg": 957935.0,
+              "opening_enemies": [
+                [
+                  537,
+                  257600.0
+                ]
+              ],
+              "orb_active_members": 0,
+              "orb_evidence": [
+                {
+                  "active_set": "",
+                  "actor_id": 93,
+                  "name": "头柱",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 20,
+                  "name": "伯伦希尔",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 39,
+                  "name": "沙和尚",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 117,
+                  "name": "绯红蔷薇",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                }
+              ],
+              "orb_members": 4,
+              "orb_stats": {},
+              "party_hp0": 1576917,
+              "revive_casts": 0,
+              "revive_items": 3,
+              "seed": 2,
+              "state": "won",
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "total_dmg": 957935.0,
+              "turns": 17,
+              "won": true
+            },
+            {
+              "aborted": false,
+              "actor_hits": 89,
+              "alien": [
+                "537:zhongyan:knell"
+              ],
+              "deaths": 4,
+              "dpt": 46112.3571428571,
+              "enemy_hp0": 257600,
+              "enemy_hp_left_pct": 0.466,
+              "extra_dmg": 0.0,
+              "falls_total": 8,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "death",
+              "lost": true,
+              "main_dmg": 645573.0,
+              "opening_enemies": [
+                [
+                  537,
+                  257600.0
+                ]
+              ],
+              "orb_active_members": 0,
+              "orb_evidence": [
+                {
+                  "active_set": "",
+                  "actor_id": 93,
+                  "name": "头柱",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 20,
+                  "name": "伯伦希尔",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 39,
+                  "name": "沙和尚",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 117,
+                  "name": "绯红蔷薇",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                }
+              ],
+              "orb_members": 4,
+              "orb_stats": {},
+              "party_hp0": 1512318,
+              "revive_casts": 1,
+              "revive_items": 3,
+              "seed": 3,
+              "state": "lost",
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "total_dmg": 645573.0,
+              "turns": 14,
+              "won": false
+            }
+          ],
+          "level": 75,
+          "summary": {
+            "aborted": 0,
+            "deaths_mean": 2.67,
+            "dpt_mean": 47421.5286336757,
+            "extra_dmg_mean": 0.0,
+            "falls_mean": 5.0,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 0.73,
+            "mifeng_capped": 0,
+            "mifeng_eff_mean": 0.0,
+            "mifeng_hits": 0,
+            "mifeng_raw_mean": 0.0,
+            "n": 3,
+            "n_total": 3,
+            "timeouts": 0,
+            "total_dmg_mean": 653912.0,
+            "turns_mean": 13.3,
+            "turns_median": 14.0,
+            "turns_won_mean": 17.0,
+            "turns_won_median": 17.0,
+            "win_rate": 0.333,
+            "wins": 1
+          }
+        }
+      },
+      "label": "A_艰险顺推混搭对照(均req≈58)",
+      "teams": [
+        {
+          "field": [
+            93,
+            20,
+            39,
+            117
+          ],
+          "helper": 10,
+          "helper_name": "美娜",
+          "helper_tier": "弱者",
+          "names": [
+            "头柱",
+            "伯伦希尔",
+            "沙和尚",
+            "绯红蔷薇"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "坦克",
+            "辅助"
+          ],
+          "shape": "A",
+          "tiers": [
+            "强者",
+            "弱者",
+            "弱者",
+            "强者"
+          ]
+        }
+      ],
+      "template": "A"
+    },
+    "B": {
+      "build_template": "B",
+      "difficulty": "jiusi",
+      "floors": {
+        "33": {
+          "cases": [
+            {
+              "aborted": false,
+              "actor_hits": 44,
+              "alien": [
+                "930:zhongyan:commander"
+              ],
+              "deaths": 0,
+              "dpt": 92060.9230769231,
+              "enemy_hp0": 322000,
+              "enemy_hp_left_pct": 0.0,
+              "extra_dmg": 0.0,
+              "falls_total": 0,
+              "helper": 162,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "main_dmg": 1196792.0,
+              "opening_enemies": [
+                [
+                  537,
+                  322000.0
+                ]
+              ],
+              "orb_active_members": 0,
+              "orb_evidence": [
+                {
+                  "active_set": "",
+                  "actor_id": 118,
+                  "name": "咕咕嘎嘎",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 99,
+                  "name": "小明",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 102,
+                  "name": "碧霄",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 130,
+                  "name": "重力贝斯",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                }
+              ],
+              "orb_members": 4,
+              "orb_stats": {},
+              "party_hp0": 1619905,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 1,
+              "state": "won",
+              "team": [
+                118,
+                99,
+                102,
+                130
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "total_dmg": 1196792.0,
+              "turns": 13,
+              "won": true
+            },
+            {
+              "aborted": false,
+              "actor_hits": 58,
+              "alien": [
+                "930:zhongyan:overdraw"
+              ],
+              "deaths": 0,
+              "dpt": 79118.6842105263,
+              "enemy_hp0": 322000,
+              "enemy_hp_left_pct": 0.0,
+              "extra_dmg": 0.0,
+              "falls_total": 0,
+              "helper": 162,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "famine",
+              "lost": false,
+              "main_dmg": 1503255.0,
+              "opening_enemies": [
+                [
+                  537,
+                  322000.0
+                ]
+              ],
+              "orb_active_members": 0,
+              "orb_evidence": [
+                {
+                  "active_set": "",
+                  "actor_id": 118,
+                  "name": "咕咕嘎嘎",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 99,
+                  "name": "小明",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 102,
+                  "name": "碧霄",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 130,
+                  "name": "重力贝斯",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                }
+              ],
+              "orb_members": 4,
+              "orb_stats": {},
+              "party_hp0": 1729032,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "state": "won",
+              "team": [
+                118,
+                99,
+                102,
+                130
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "total_dmg": 1503255.0,
+              "turns": 19,
+              "won": true
+            },
+            {
+              "aborted": false,
+              "actor_hits": 10,
+              "alien": [
+                "537:zhongyan:verdict"
+              ],
+              "deaths": 4,
+              "dpt": 47602.0,
+              "enemy_hp0": 322000,
+              "enemy_hp_left_pct": 0.396,
+              "extra_dmg": 0.0,
+              "falls_total": 7,
+              "helper": 162,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "death",
+              "lost": true,
+              "main_dmg": 238010.0,
+              "opening_enemies": [
+                [
+                  537,
+                  322000.0
+                ]
+              ],
+              "orb_active_members": 0,
+              "orb_evidence": [
+                {
+                  "active_set": "",
+                  "actor_id": 118,
+                  "name": "咕咕嘎嘎",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 99,
+                  "name": "小明",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 102,
+                  "name": "碧霄",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 130,
+                  "name": "重力贝斯",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                }
+              ],
+              "orb_members": 4,
+              "orb_stats": {},
+              "party_hp0": 2094046,
+              "revive_casts": 1,
+              "revive_items": 3,
+              "seed": 3,
+              "state": "lost",
+              "team": [
+                118,
+                99,
+                102,
+                130
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "total_dmg": 238010.0,
+              "turns": 5,
+              "won": false
+            }
+          ],
+          "level": 75,
+          "summary": {
+            "aborted": 0,
+            "deaths_mean": 1.33,
+            "dpt_mean": 72927.2024291498,
+            "extra_dmg_mean": 0.0,
+            "falls_mean": 2.33,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 0.396,
+            "mifeng_capped": 0,
+            "mifeng_eff_mean": 0.0,
+            "mifeng_hits": 0,
+            "mifeng_raw_mean": 0.0,
+            "n": 3,
+            "n_total": 3,
+            "timeouts": 0,
+            "total_dmg_mean": 979352.333333333,
+            "turns_mean": 12.3,
+            "turns_median": 13.0,
+            "turns_won_mean": 16.0,
+            "turns_won_median": 16.0,
+            "win_rate": 0.667,
+            "wins": 2
+          }
+        }
+      },
+      "label": "B_九死4强同级毕业装(含常规神话)",
+      "teams": [
+        {
+          "field": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "helper": 162,
+          "helper_name": "诛仙",
+          "helper_tier": "强者",
+          "names": [
+            "咕咕嘎嘎",
+            "小明",
+            "碧霄",
+            "重力贝斯"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "坦克",
+            "辅助"
+          ],
+          "shape": "A",
+          "tiers": [
+            "强者",
+            "强者",
+            "强者",
+            "强者"
+          ]
+        }
+      ],
+      "template": "B"
+    },
+    "C": {
+      "build_template": "C",
+      "difficulty": "lianyu",
+      "floors": {
+        "33": {
+          "cases": [
+            {
+              "aborted": false,
+              "actor_hits": 43,
+              "alien": [
+                "537:zhongyan:berserk"
+              ],
+              "deaths": 0,
+              "dpt": 173112.571428571,
+              "enemy_hp0": 386400,
+              "enemy_hp_left_pct": 0.0,
+              "extra_dmg": 0.0,
+              "falls_total": 0,
+              "helper": 59,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "main_dmg": 1211788.0,
+              "opening_enemies": [
+                [
+                  537,
+                  386400.0
+                ]
+              ],
+              "orb_active_members": 0,
+              "orb_evidence": [
+                {
+                  "active_set": "",
+                  "actor_id": 95,
+                  "name": "三爷",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 108,
+                  "name": "白色恶魔",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 131,
+                  "name": "压力怪",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 127,
+                  "name": "我们的光",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                }
+              ],
+              "orb_members": 4,
+              "orb_stats": {},
+              "party_hp0": 1168423,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 1,
+              "state": "won",
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "total_dmg": 1211788.0,
+              "turns": 7,
+              "won": true
+            },
+            {
+              "aborted": false,
+              "actor_hits": 25,
+              "alien": [
+                "537:zhongyan:night"
+              ],
+              "deaths": 0,
+              "dpt": 372069.5,
+              "enemy_hp0": 386400,
+              "enemy_hp_left_pct": 0.0,
+              "extra_dmg": 0.0,
+              "falls_total": 0,
+              "helper": 59,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "famine",
+              "lost": false,
+              "main_dmg": 1488278.0,
+              "opening_enemies": [
+                [
+                  537,
+                  386400.0
+                ]
+              ],
+              "orb_active_members": 0,
+              "orb_evidence": [
+                {
+                  "active_set": "",
+                  "actor_id": 95,
+                  "name": "三爷",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 108,
+                  "name": "白色恶魔",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 131,
+                  "name": "压力怪",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 127,
+                  "name": "我们的光",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                }
+              ],
+              "orb_members": 4,
+              "orb_stats": {},
+              "party_hp0": 1212122,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "state": "won",
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "total_dmg": 1488278.0,
+              "turns": 4,
+              "won": true
+            },
+            {
+              "aborted": false,
+              "actor_hits": 34,
+              "alien": [
+                "537:zhongyan:double"
+              ],
+              "deaths": 0,
+              "dpt": 275414.0,
+              "enemy_hp0": 386400,
+              "enemy_hp_left_pct": 0.0,
+              "extra_dmg": 0.0,
+              "falls_total": 2,
+              "helper": 59,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "death",
+              "lost": false,
+              "main_dmg": 1927898.0,
+              "opening_enemies": [
+                [
+                  537,
+                  386400.0
+                ]
+              ],
+              "orb_active_members": 0,
+              "orb_evidence": [
+                {
+                  "active_set": "",
+                  "actor_id": 95,
+                  "name": "三爷",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 108,
+                  "name": "白色恶魔",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 131,
+                  "name": "压力怪",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 127,
+                  "name": "我们的光",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                }
+              ],
+              "orb_members": 4,
+              "orb_stats": {},
+              "party_hp0": 1165916,
+              "revive_casts": 1,
+              "revive_items": 1,
+              "seed": 3,
+              "state": "won",
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "total_dmg": 1927898.0,
+              "turns": 7,
+              "won": true
+            }
+          ],
+          "level": 75,
+          "summary": {
+            "aborted": 0,
+            "deaths_mean": 0.0,
+            "dpt_mean": 273532.023809524,
+            "extra_dmg_mean": 0.0,
+            "falls_mean": 0.67,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 0.0,
+            "mifeng_capped": 0,
+            "mifeng_eff_mean": 0.0,
+            "mifeng_hits": 0,
+            "mifeng_raw_mean": 0.0,
+            "n": 3,
+            "n_total": 3,
+            "timeouts": 0,
+            "total_dmg_mean": 1542654.66666667,
+            "turns_mean": 6.0,
+            "turns_median": 7.0,
+            "turns_won_mean": 6.0,
+            "turns_won_median": 7.0,
+            "win_rate": 1.0,
+            "wins": 3
+          }
+        }
+      },
+      "label": "C_炼狱2超2强同级毕业(养成80%)",
+      "teams": [
+        {
+          "field": [
+            95,
+            108,
+            131,
+            127
+          ],
+          "helper": 59,
+          "helper_name": "大羿",
+          "helper_tier": "强者",
+          "names": [
+            "三爷",
+            "白色恶魔",
+            "压力怪",
+            "我们的光"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "坦克",
+            "辅助"
+          ],
+          "shape": "A",
+          "tiers": [
+            "超强者",
+            "超强者",
+            "强者",
+            "强者"
+          ]
+        }
+      ],
+      "template": "C"
+    },
+    "D": {
+      "build_template": "D",
+      "difficulty": "zhengdao",
+      "floors": {
+        "33": {
+          "cases": [
+            {
+              "aborted": false,
+              "actor_hits": 11,
+              "alien": [
+                "537:zhongyan:fervor"
+              ],
+              "deaths": 0,
+              "dpt": 862079.0,
+              "enemy_hp0": 483000,
+              "enemy_hp_left_pct": 0.0,
+              "extra_dmg": 0.0,
+              "falls_total": 0,
+              "helper": 107,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "main_dmg": 1724158.0,
+              "opening_enemies": [
+                [
+                  537,
+                  483000.0
+                ]
+              ],
+              "orb_active_members": 0,
+              "orb_evidence": [
+                {
+                  "active_set": "",
+                  "actor_id": 122,
+                  "name": "黑白狂人·狂刀",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 108,
+                  "name": "白色恶魔",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 119,
+                  "name": "糖粉毛",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 2,
+                  "name": "绿司机",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                }
+              ],
+              "orb_members": 4,
+              "orb_stats": {},
+              "party_hp0": 1672440,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 1,
+              "state": "won",
+              "team": [
+                122,
+                108,
+                119,
+                2
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "total_dmg": 1724158.0,
+              "turns": 2,
+              "won": true
+            },
+            {
+              "aborted": false,
+              "actor_hits": 6,
+              "alien": [
+                "537:zhongyan:lean"
+              ],
+              "deaths": 0,
+              "dpt": 692203.5,
+              "enemy_hp0": 483000,
+              "enemy_hp_left_pct": 0.0,
+              "extra_dmg": 0.0,
+              "falls_total": 0,
+              "helper": 107,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "famine",
+              "lost": false,
+              "main_dmg": 1384407.0,
+              "opening_enemies": [
+                [
+                  537,
+                  483000.0
+                ]
+              ],
+              "orb_active_members": 0,
+              "orb_evidence": [
+                {
+                  "active_set": "",
+                  "actor_id": 122,
+                  "name": "黑白狂人·狂刀",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 108,
+                  "name": "白色恶魔",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 119,
+                  "name": "糖粉毛",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 2,
+                  "name": "绿司机",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                }
+              ],
+              "orb_members": 4,
+              "orb_stats": {},
+              "party_hp0": 1672440,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "state": "won",
+              "team": [
+                122,
+                108,
+                119,
+                2
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "total_dmg": 1384407.0,
+              "turns": 2,
+              "won": true
+            },
+            {
+              "aborted": false,
+              "actor_hits": 7,
+              "alien": [
+                "537:zhongyan:captain"
+              ],
+              "deaths": 0,
+              "dpt": 1480691.0,
+              "enemy_hp0": 483000,
+              "enemy_hp_left_pct": 0.0,
+              "extra_dmg": 0.0,
+              "falls_total": 0,
+              "helper": 107,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "death",
+              "lost": false,
+              "main_dmg": 1480691.0,
+              "opening_enemies": [
+                [
+                  537,
+                  483000.0
+                ]
+              ],
+              "orb_active_members": 0,
+              "orb_evidence": [
+                {
+                  "active_set": "",
+                  "actor_id": 122,
+                  "name": "黑白狂人·狂刀",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 108,
+                  "name": "白色恶魔",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 119,
+                  "name": "糖粉毛",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 2,
+                  "name": "绿司机",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                }
+              ],
+              "orb_members": 4,
+              "orb_stats": {},
+              "party_hp0": 1672440,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 3,
+              "state": "won",
+              "team": [
+                122,
+                108,
+                119,
+                2
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "total_dmg": 1480691.0,
+              "turns": 1,
+              "won": true
+            }
+          ],
+          "level": 75,
+          "summary": {
+            "aborted": 0,
+            "deaths_mean": 0.0,
+            "dpt_mean": 1011657.83333333,
+            "extra_dmg_mean": 0.0,
+            "falls_mean": 0.0,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 0.0,
+            "mifeng_capped": 0,
+            "mifeng_eff_mean": 0.0,
+            "mifeng_hits": 0,
+            "mifeng_raw_mean": 0.0,
+            "n": 3,
+            "n_total": 3,
+            "timeouts": 0,
+            "total_dmg_mean": 1529752.0,
+            "turns_mean": 1.7,
+            "turns_median": 2.0,
+            "turns_won_mean": 1.7,
+            "turns_won_median": 2.0,
+            "win_rate": 1.0,
+            "wins": 3
+          }
+        }
+      },
+      "label": "D_证道2超2强+助力超强拉满(95%+)",
+      "teams": [
+        {
+          "field": [
+            122,
+            108,
+            119,
+            2
+          ],
+          "helper": 107,
+          "helper_name": "岩王爷",
+          "helper_tier": "超强者",
+          "names": [
+            "黑白狂人·狂刀",
+            "白色恶魔",
+            "糖粉毛",
+            "绿司机"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "坦克",
+            "辅助"
+          ],
+          "shape": "A",
+          "tiers": [
+            "超强者",
+            "超强者",
+            "强者",
+            "强者"
+          ]
+        }
+      ],
+      "template": "D"
+    },
+    "X": {
+      "build_template": "A",
+      "difficulty": "xunchang",
+      "floors": {
+        "33": {
+          "cases": [
+            {
+              "aborted": false,
+              "actor_hits": 88,
+              "alien": [
+                "930:zhongyan:pyro"
+              ],
+              "deaths": 4,
+              "dpt": 38534.5,
+              "enemy_hp0": 193200,
+              "enemy_hp_left_pct": 0.351,
+              "extra_dmg": 0.0,
+              "falls_total": 3,
+              "helper": 57,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": true,
+              "main_dmg": 539483.0,
+              "opening_enemies": [
+                [
+                  537,
+                  193200.0
+                ]
+              ],
+              "orb_active_members": 0,
+              "orb_evidence": [
+                {
+                  "active_set": "",
+                  "actor_id": 92,
+                  "name": "嘤嘤怪",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 83,
+                  "name": "荒天弟",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 60,
+                  "name": "马宝国",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 117,
+                  "name": "绯红蔷薇",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                }
+              ],
+              "orb_members": 4,
+              "orb_stats": {},
+              "party_hp0": 1574464,
+              "revive_casts": 0,
+              "revive_items": 2,
+              "seed": 1,
+              "state": "lost",
+              "team": [
+                92,
+                83,
+                60,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "total_dmg": 539483.0,
+              "turns": 14,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "actor_hits": 115,
+              "alien": [
+                "930:zhongyan:overdraw"
+              ],
+              "deaths": 0,
+              "dpt": 39630.2307692308,
+              "enemy_hp0": 193200,
+              "enemy_hp_left_pct": 0.0,
+              "extra_dmg": 0.0,
+              "falls_total": 0,
+              "helper": 57,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "famine",
+              "lost": false,
+              "main_dmg": 515193.0,
+              "opening_enemies": [
+                [
+                  537,
+                  193200.0
+                ]
+              ],
+              "orb_active_members": 0,
+              "orb_evidence": [
+                {
+                  "active_set": "",
+                  "actor_id": 92,
+                  "name": "嘤嘤怪",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 83,
+                  "name": "荒天弟",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 60,
+                  "name": "马宝国",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 117,
+                  "name": "绯红蔷薇",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                }
+              ],
+              "orb_members": 4,
+              "orb_stats": {},
+              "party_hp0": 1496229,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "state": "won",
+              "team": [
+                92,
+                83,
+                60,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "total_dmg": 515193.0,
+              "turns": 13,
+              "won": true
+            },
+            {
+              "aborted": false,
+              "actor_hits": 204,
+              "alien": [
+                "930:zhongyan:double"
+              ],
+              "deaths": 0,
+              "dpt": 37327.5909090909,
+              "enemy_hp0": 193200,
+              "enemy_hp_left_pct": 0.0,
+              "extra_dmg": 0.0,
+              "falls_total": 2,
+              "helper": 57,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "death",
+              "lost": false,
+              "main_dmg": 821207.0,
+              "opening_enemies": [
+                [
+                  537,
+                  193200.0
+                ]
+              ],
+              "orb_active_members": 0,
+              "orb_evidence": [
+                {
+                  "active_set": "",
+                  "actor_id": 92,
+                  "name": "嘤嘤怪",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 83,
+                  "name": "荒天弟",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 60,
+                  "name": "马宝国",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                },
+                {
+                  "active_set": "",
+                  "actor_id": 117,
+                  "name": "绯红蔷薇",
+                  "pct": 0,
+                  "pieces": 0,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 0,
+                  "target_set": "影猎"
+                }
+              ],
+              "orb_members": 4,
+              "orb_stats": {},
+              "party_hp0": 1572798,
+              "revive_casts": 2,
+              "revive_items": 0,
+              "seed": 3,
+              "state": "won",
+              "team": [
+                92,
+                83,
+                60,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "total_dmg": 821207.0,
+              "turns": 22,
+              "won": true
+            }
+          ],
+          "level": 75,
+          "summary": {
+            "aborted": 0,
+            "deaths_mean": 1.33,
+            "dpt_mean": 38497.4405594406,
+            "extra_dmg_mean": 0.0,
+            "falls_mean": 1.67,
+            "instant_losses": 0,
+            "loss_enemy_hp_left_pct": 0.351,
+            "mifeng_capped": 0,
+            "mifeng_eff_mean": 0.0,
+            "mifeng_hits": 0,
+            "mifeng_raw_mean": 0.0,
+            "n": 3,
+            "n_total": 3,
+            "timeouts": 0,
+            "total_dmg_mean": 625294.333333333,
+            "turns_mean": 16.3,
+            "turns_median": 14.0,
+            "turns_won_mean": 17.5,
+            "turns_won_median": 17.5,
+            "win_rate": 0.667,
+            "wins": 2
+          }
+        }
+      },
+      "label": "X_寻常顺推混搭对照(均req≈58)",
+      "teams": [
+        {
+          "field": [
+            92,
+            83,
+            60,
+            117
+          ],
+          "helper": 57,
+          "helper_name": "刀神武士",
+          "helper_tier": "弱者",
+          "names": [
+            "嘤嘤怪",
+            "荒天弟",
+            "马宝国",
+            "绯红蔷薇"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "坦克",
+            "辅助"
+          ],
+          "shape": "A",
+          "tiers": [
+            "强者",
+            "弱者",
+            "弱者",
+            "强者"
+          ]
+        }
+      ],
+      "template": "X"
+    }
+  },
+  "version": 1
+}
