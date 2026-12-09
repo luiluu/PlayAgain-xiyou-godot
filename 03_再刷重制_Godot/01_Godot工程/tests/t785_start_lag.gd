@@ -45,6 +45,11 @@ func _run() -> void:
 		for t in troops:
 			for r in reps:
 				_logic_case(int(t), r)
+	if only.contains("batch"):
+		for r in reps:
+			_batch_case(r)
+	if only.contains("floor"):
+		_floor_cases(reps)
 	if only.contains("micro"):
 		for r in reps:
 			_micro()
@@ -405,4 +410,107 @@ func _micro() -> void:
 	row.param_read_160k = _ms(t)
 	logic.end_battle(0)
 	emit(row)
+	XState.current = null
+
+
+## 真实楼层遇敌：每层取地图遇敌表前几个敌群，量「开战到第一个我方指令」（setup／开场事件／首回合／我方前的敌人出手）
+func _floor_cases(reps: int) -> void:
+	var floors := [5, 10, 12, 13, 14, 15, 18, 20, 25, 30] if OS.get_environment("T785_FLOORS") == "" else Array(OS.get_environment("T785_FLOORS").split(",")).map(func(x): return int(x))
+	var per := int(OS.get_environment("T785_PER")) if OS.get_environment("T785_PER") != "" else 2
+	var found := {}
+	for m in range(1, 400):
+		var f := XDungeon.map_floor(m)
+		if f <= 0 or not floors.has(f) or found.has(f):
+			continue
+		var p := "res://modes/xiyou/generated/maps/Map%03d.json" % m
+		if not FileAccess.file_exists(p):
+			continue
+		var j := JSON.new()
+		if j.parse(FileAccess.get_file_as_string(p)) != OK or not j.data is Dictionary:
+			continue
+		var enc: Array = (j.data.get("encounterList", []) as Array).map(func(e): return int(e.troopId))
+		if enc.is_empty():
+			continue
+		found[f] = [m, enc.slice(0, per)]
+	for f in floors:
+		if not found.has(f):
+			emit({"kind": "floor_missing", "floor": f})
+			continue
+		for troop in found[f][1]:
+			for r in reps:
+				_floor_one(int(f), int(found[f][0]), int(troop), r)
+
+
+func _floor_one(f: int, map_id: int, troop: int, rep: int) -> void:
+	var s := _state()
+	s.map_id = map_id
+	var row := {"kind": "floor", "floor": f, "map": map_id, "troop": troop, "rep": rep}
+	var t0 := Time.get_ticks_usec()
+	var t := t0
+	var logic := XBattleLogic.new()
+	logic.setup(troop, s)
+	row.setup = _ms(t)
+	row.n_en = logic.enemies.size()
+	row.aliens = logic.enemies.filter(func(e): return XRiftAlien.is_alien(logic, e)).size()
+	row.en_states = logic.enemies.reduce(func(acc, e): return acc + e.state_ids.size(), 0)
+	row.act_states = logic.actors.reduce(func(acc, a): return acc + a.state_ids.size(), 0)
+	t = Time.get_ticks_usec()
+	logic.troop_events()
+	row.ev0 = _ms(t)
+	t = Time.get_ticks_usec()
+	logic.start_turn()
+	logic.take_turn_start_logs()
+	row.start_turn = _ms(t)
+	var pre := []
+	var guard := 0
+	while guard < 30:
+		guard += 1
+		var u := logic.next_subject()
+		logic.troop_events(u if guard == 1 else null)
+		if u == null or logic.is_over() or u is XActor:
+			break
+		t = Time.get_ticks_usec()
+		var c := logic.decide(u)
+		logic.act(u, c[0], c[1])
+		pre.append(_ms(t))
+	row.enemy_pre = pre
+	row.to_cmd = _ms(t0)
+	logic.end_battle(0)
+	emit(row)
+	XState.current = null
+
+
+## 开战状态整批（同 _battle_start_states：XActor.batch_begin/end 包住），每人 T785_NSTATES 个带特性的开战状态
+func _batch_case(rep: int) -> void:
+	var n := int(OS.get_environment("T785_NSTATES")) if OS.get_environment("T785_NSTATES") != "" else 25
+	var s := _state()
+	var logic := XBattleLogic.new()
+	logic.setup(22, s)
+	var ids := []
+	for id in range(10, 6000):
+		var r := XDB.rec("States", id)
+		if r.is_empty() or int(r.get("restriction", 0)) != 0 or not bool(r.get("removeAtBattleEnd", false)) or (r.get("traits", []) as Array).is_empty():
+			continue
+		ids.append(id)
+		if ids.size() >= n:
+			break
+	var t := Time.get_ticks_usec()
+	XActor.batch_begin()
+	for a in logic.actors:
+		for id in ids:
+			logic._state_add(a, id)
+	XActor.batch_end()
+	var add_ms := _ms(t)
+	t = Time.get_ticks_usec()
+	for a in logic.actors:
+		a.param_mark_dirty()
+		for k in 8:
+			a.param(k)
+	var read_ms := _ms(t)
+	t = Time.get_ticks_usec()
+	logic.start_turn()
+	logic.take_turn_start_logs()
+	var st_ms := _ms(t)
+	emit({"kind": "batch", "rep": rep, "n": ids.size(), "add": add_ms, "read": read_ms, "start_turn": st_ms, "states": logic.actors.map(func(a): return a.state_ids.size())})
+	logic.end_battle(0)
 	XState.current = null

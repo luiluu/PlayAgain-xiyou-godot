@@ -3,6 +3,7 @@ extends Node
 ## - equip_list：W93 排除一次调用判一次（利姆露 <75 级带 W93、≥75 级、别的角色、天启篇四种）；
 ## - XBattler._states_memo_xiyou_tag：档位只判一次（西游档、天启篇、无当前档）；
 ## - XRimuru.param_rate／passive_cache：先比角色号（利姆露学了乌列尔、强化石点数）；
+## - XDB._rec_xiyou：麒麟星、利姆露两层按号记下的位逐表逐号等于现算 touches()，开关两态取到的记录逐号相同；
 ## - 整场：流萤、三霄、嫦娥（玩家反馈的队伍）两种敌群三回合自动战斗＋收场，开关两态整份日志相同；
 ## - 耗时：同一角色热路径开关两态各量一次（只打印，不按时间断言）；
 ## - XBattlePerf：FORCE 下记点、长帧、收场写文件、只留 KEEP 场；天启篇不记；ENABLED＝false 不写。
@@ -26,6 +27,7 @@ func _run() -> void:
 	_equip_list_cases()
 	_memo_tag_cases()
 	_rimuru_hooks()
+	_rec_cases()
 	_battle_same()
 	_timings()
 	_perf_log()
@@ -139,6 +141,39 @@ func _rimuru_hooks() -> void:
 	XActor.GATE_HOIST = true
 	check("rimuru_hooks_same", rows[0] == rows[1], rows)
 	check("rimuru_uriel_applies", float(rows[0][3]) > 1.0 and float(rows[0][8 + 1 + 3]) == 1.0, rows[0])
+	XState.current = null
+
+
+const REC_TABLES := ["Actors", "Classes", "Skills", "Weapons", "Armors", "Enemies", "States", "Troops"]
+
+
+func _rec_cases() -> void:
+	_state()
+	XDB._new_touch.clear()
+	var bad := []
+	var touched := 0
+	var applied := 0
+	for name in REC_TABLES:
+		var t: Array = XDB.table(name)
+		for id in range(1, t.size()):
+			XActor.GATE_HOIST = false
+			var off: Dictionary = XDB.rec(name, id)
+			XActor.GATE_HOIST = true
+			var on: Dictionary = XDB.rec(name, id)
+			var want := (1 if XQilinxing.touches(name, id) else 0) | (2 if XRimuru.touches(name, id) else 0)
+			var pb: PackedByteArray = XDB._new_touch.get(name, PackedByteArray())
+			var got := (pb[id] & 3) if id < pb.size() and pb[id] & 4 else -1
+			if t[id] != null and got != want:
+				bad.append(["bits", name, id, got, want])
+			if on != off:
+				bad.append(["rec", name, id])
+			if want != 0:
+				touched += 1
+				if t[id] != null and not is_same(on, t[id]):
+					applied += 1
+	check("rec_bits_and_same", bad.is_empty(), bad.slice(0, 10))
+	# 两家都有快路会改的记录（麒麟星技能／状态／武器／护甲／敌人，利姆露职业／技能／武器／护甲），改写确实生效
+	check("rec_touched_applied", touched >= 20 and applied >= 10, [touched, applied])
 	XState.current = null
 
 
