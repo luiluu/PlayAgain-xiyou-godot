@@ -181,9 +181,11 @@ var _ghost_knob: Control
 var _ghost_alpha := {}
 ## 测试用：摇杆头画的行走图 [名字, 序号]；空＝取当前地图主角或队长
 static var knob_character_override: Array = []
-## T409：西游档从小窗/后台切回时重挂画布，并以显示状态判定命中。
+## T409：西游档从小窗/后台切回时重挂画布。
 static var XIYOU_REATTACH_ON_RESUME := true
 var _reattach_pending := false
+var _snapshot_hides := 0
+var _snapshot_was_visible := false
 
 
 func _xiyou_resync() -> bool:
@@ -213,7 +215,10 @@ func _reattach_controls() -> void:
 	release_all()
 	remove_child(root)
 	add_child(root)
-	show()
+	if _snapshot_hides == 0:
+		show()
+	else:
+		_snapshot_was_visible = true
 	root.show()
 	apply_layout()
 	for control in root.get_children():
@@ -296,11 +301,11 @@ func _panel(rect: Rect2, radius: float, color: Color) -> Panel:
 
 ## 某点落在哪个按键上（"stick"、按键名或 ""）。隐藏时只剩「隐藏按键」能点（照原版 compact）。
 func hit(pos: Vector2) -> String:
-	if _xiyou_resync() and (not is_visible() or not root.is_visible_in_tree() or root.modulate.a <= 0.0 or _menu_hidden):
+	if not is_visible() or not root.is_visible_in_tree() or root.modulate.a <= 0.0 or (_menu_hidden and not layout_editing):
 		return ""
 	if (rects.hide as Rect2).has_point(pos):
 		return "hide"
-	if hidden and not (_xiyou_resync() and layout_editing):
+	if hidden and not layout_editing:
 		return ""
 	if _uses_stick and pos.distance_to(stick_center) <= stick_radius * 1.2:
 		return "stick"
@@ -310,6 +315,22 @@ func hit(pos: Vector2) -> String:
 		if rects.has(name) and (rects[name] as Rect2).has_point(pos):
 			return name
 	return ""
+
+
+## 截图共享同一按键层；等该帧的所有截图取完，才恢复首个请求前的显隐状态。
+func hide_for_snapshot() -> void:
+	if _snapshot_hides == 0:
+		_snapshot_was_visible = visible
+		hide()
+	_snapshot_hides += 1
+	await RenderingServer.frame_post_draw
+	_finish_snapshot_hide.call_deferred()
+
+
+func _finish_snapshot_hide() -> void:
+	_snapshot_hides -= 1
+	if _snapshot_hides == 0:
+		visible = _snapshot_was_visible
 
 
 ## 存档键现在该不该出现（不看隐藏状态）。
@@ -521,8 +542,9 @@ func _send_key(key: Key, pressed: bool) -> void:
 	Input.parse_input_event(e)
 
 
-## 松开所有按着的虚拟键（切后台、返回键、隐藏时）。
-func release_all() -> void:
+## 松开所有按着的虚拟键。返回是否清了触点或按住的动作。
+func release_all() -> bool:
+	var had_input := not _touches.is_empty() or not _held.is_empty()
 	for index in _touches.keys():
 		_release(_touches[index])
 	_touches.clear()
@@ -532,6 +554,7 @@ func release_all() -> void:
 	_held.clear()
 	_end_ok_echo()
 	_held_scene.clear()
+	return had_input
 
 
 func _physics_process(_delta: float) -> void:
