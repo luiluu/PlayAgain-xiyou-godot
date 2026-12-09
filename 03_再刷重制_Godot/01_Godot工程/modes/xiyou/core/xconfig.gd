@@ -385,6 +385,8 @@ static func whisper_seen(key: String) -> bool:
 
 
 static func whisper_mark(key: String) -> bool:
+	if key == "rift4" and XState.current != null and XTianqi.active(XState.current):
+		return false  # T708（R2 P1-2）：天启篇绝不写全局 rift4 键
 	XRift.on_mark(key)
 	ensure_loaded()
 	if not (_values.codexWhisperSeen as Array).has(key):

@@ -69,6 +69,7 @@ func _run() -> void:
 	XFestLobby.ENABLED = false
 	XRift.STAGE2 = true
 	XRift.STAGE3 = true
+	XRift.STAGE4 = false  # T708：本专项验 T486 三阶补记；四阶前缀补记与天启篇守卫由 xiyou_rimuru_rework 核
 	XRift.RIFT3_ANIM = false  # 漫画替换支另有专项；这里验推进，走像素过场
 	XRift.CHAIN_AFTER_RIFT1 = true
 	XRift.BACKFILL_FROM_SAVE = true

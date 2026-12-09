@@ -32,6 +32,7 @@ func _state(party: Array, slots: Array, saved: Array) -> XState:
 func _run() -> void:
 	XImportedBalance.RELEASE_CANGLONG = false
 	XImportedBalance.RELEASE_XUFENG = false  # T411 解放徐凤年同理，按原版比先关
+	XImportedBalance.RELEASE_RIMURU = false  # T708 解放利姆露同理，按原版比先关
 	check("hidden_list", XImportedBalance.HIDDEN_ACTORS == [141, 146, 152, 157, 160, 161, 166])
 	check("hidden_all_disabled", XImportedBalance.HIDDEN_ACTORS.all(func(id): return XImportedBalance.DISABLED_ACTORS.has(id)))
 	# 出战栏：add_actor 拦停用角色（同原版 migrateParty 挪走）
@@ -80,6 +81,14 @@ func _run() -> void:
 	check("release_xufeng.book_rows", XActorBook.index_ids().size() == _slots() - 5 and XActorBook.index_ids().has(152))
 	s = _state([1, 8], [1, 8, 0, 0, 0], [146, 152, 141])
 	check("release_xufeng.list", XActorWarehouse.list(s, false) == [146, 152], XActorWarehouse.list(s, false))
+	XImportedBalance.RELEASE_RIMURU = true
+	s = _state([1, 8], [1, 8, 0, 0, 0], [146, 152, 166, 141])
+	check("release_rimuru.xiyou_book_rows", XActorBook.index_ids().size() == _slots() - 4 and XActorBook.index_ids().has(166))
+	check("release_rimuru.xiyou_list", XActorWarehouse.list(s, false) == [146, 152, 166], XActorWarehouse.list(s, false))
+	var tq := _state([1, 8], [1, 8, 0, 0, 0], [146, 152, 166, 141])
+	tq.flags["tianqi"] = {"rules": 1}
+	check("release_rimuru.tianqi_hidden", not XActorBook.index_ids().has(166) and XImportedBalance.is_hidden_actor(166, tq))
+	check("release_rimuru.tianqi_list", XActorWarehouse.list(tq, false) == [146, 152], XActorWarehouse.list(tq, false))
 	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": total}))
 	get_tree().quit(0 if passed == total else 1)
 

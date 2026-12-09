@@ -42,6 +42,7 @@ func _run() -> void:
 	XConfig.whisper_mark("rift1")   # _clean 连 options.json 一起删了，重写一次：新源大厅漩涡过场当作看过
 	XConfig.whisper_mark("rift2")   # 漩涡二阶段过场（XRift，Map4 EV203：rift1 看过就播）同样占住大厅，一并记成看过
 	XConfig.whisper_mark("rift3")   # 漩涡三阶段过场（XRift，Map4 EV205：rift2 看过后下一次进大厅就播）同样占住大厅，一并记成看过
+	XConfig.whisper_mark("rift4")   # 漩涡四阶段过场（XRift，Map4 EV208：rift3 看过后下一次进大厅就播，T708）同样占住大厅，一并记成看过
 	XMessageBox.auto = true
 	XPlatform.force_mobile = true
 	var s := XState.new_game(3, 1, [8, 10, 9])

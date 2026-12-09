@@ -215,7 +215,9 @@ static func element_bonus(a: XBattler, e: int) -> float:
 static func orb_set_multiplier(item: Dictionary, a: XBattler) -> float:
 	if not (a is XActor) or not item.has("stypeId"):
 		return 1.0
-	var g := XOrbs.general_set((a as XActor).equips)
+	var ax := a as XActor
+	var eqs: Array = ax.equips.filter(func(e): return e == null or not XRimuru.is_suppressed_w93(ax, e)) if XRimuru.has_suppressed_w93(ax) else ax.equips
+	var g := XOrbs.general_set(eqs)
 	return 1.0 + float(g.get("general", 0.0)) / 100.0 if not g.is_empty() else 1.0
 
 static func defense_rate(attack: float, defense: float) -> float:

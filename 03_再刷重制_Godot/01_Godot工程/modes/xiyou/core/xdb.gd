@@ -172,6 +172,8 @@ static func rec(name: String, id: int) -> Dictionary:
 		return XXufeng.out_state_rec(id, t)  # 西游档徐凤年表外状态：9997 神秘成圣副本 19501（T440）、剑九收剑 19502／力竭 19503（T586），仅西游档可读
 	if XQilinxing.has_out_rec(name, id) and XQilinxing.xiyou_save_on():
 		return XQilinxing.out_rec(name, id, t)  # 西游档 142 天海麒麟星表外记录：领袖技/状态 19601、专武升级图纸 3501/3502（T702，仅西游档可读）
+	if XRimuru.has_out(name, id) and XRimuru.xiyou_save_on():
+		return XRimuru.out_rec(name, id, t)  # 西游档利姆露表外状态 19631～19635 与技能 19611～19615／19621～19625（T708，避让 T702 19601），仅西游档可读
 	if id >= t.size() and XTianqiElements.has_new(name, id):
 		return XTianqiElements.new_rec(name, id, t)  # 天启篇元素重做：新转换书道具/技能/公共事件
 	if id >= t.size() and (name == "Enemies" or name == "Troops" or name == "Skills") and XFestRoad.has(name, id):
@@ -220,6 +222,8 @@ static func rec(name: String, id: int) -> Dictionary:
 		out = XXiyouNerf.rec(name, id, out)  # 西游档离群削弱副本：琴里／非天（仅西游档分派，天启篇零改动，T465）
 	if XQilinxing.xiyou_save_on() and XQilinxing.touches(name, id):
 		out = XQilinxing.rec(name, id, out)  # 西游档 142 天海麒麟星移植漏项与坏点修复副本（仅西游档分派，天启篇零改动，T702）
+	if XRimuru.xiyou_save_on() and XRimuru.touches(name, id):
+		out = XRimuru.rec(name, id, out)  # 西游档利姆露重做副本（仅西游档分派，不动共享原表、不串天启篇，T708）
 	if XTianqiElements.touches(name, id):
 		out = XTianqiElements.rec(name, id, out)  # 天启篇元素重做：技能转属、被动转属、自然书改名
 	return out
@@ -243,6 +247,8 @@ static func _rec_xiyou(name: String, id: int, t: Array) -> Dictionary:
 		out = XXiyouNerf.rec(name, id, out)
 	if XQilinxing.touches(name, id) and XQilinxing.xiyou_save_on():
 		out = XQilinxing.rec(name, id, out)
+	if XRimuru.touches(name, id) and XRimuru.xiyou_save_on():
+		out = XRimuru.rec(name, id, out)
 	return out
 
 
@@ -256,6 +262,8 @@ static func plugin(name: String) -> Dictionary:
 
 static func map(map_id: int) -> Dictionary:
 	var key := "map:%d" % map_id
+	if map_id == XRift.MAP and XRift.cache_stale():
+		_tables.erase(key)  # 时空漩涡四阶与改版向导：模式或开关切换时大厅补丁要重做
 	if map_id == XFestLobby.MAP_ID and XFestLobby.cache_stale():
 		_tables.erase(key)  # 冠军庆典：活动状态变了（跨日期、开关）大厅补丁要重做
 	if map_id == XHonghuangMonument.MAP_ID and XHonghuangMonument.cache_stale():

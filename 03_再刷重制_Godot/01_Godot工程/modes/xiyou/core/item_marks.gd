@@ -248,6 +248,10 @@ static func shop_goods(goods: Array, map_id := 0) -> Array:
 		out = out.filter(func(g): return not (g[0] == 0 and g[1] == XImportedBalance.CANGLONG_HORN))  # 苍龙破晓号角要等 rift2 过场之后才上架（Kyo 11-15）
 	if not XImportedBalance.xufeng_horn_on_sale():
 		out = out.filter(func(g): return not (g[0] == 0 and g[1] == XImportedBalance.XUFENG_HORN))  # 徐凤年号角要等 rift3 过场之后才上架（D262）
+	if not XImportedBalance.rimuru_horn_on_sale():
+		out = out.filter(func(g): return not (g[0] == 0 and g[1] == XImportedBalance.RIMURU_HORN))  # 利姆露号角要等四阶过场后才上架（T708）
+	if XRimuru.fabao_127_delisted():
+		out = out.filter(func(g): return not (g[0] == 2 and g[1] == XRimuru.ARM_FABAO))  # 利姆露法宝 127 从铁匠铺下架（Kyo 12-05 第三问，T708）
 	out = XAlienHide.filter_goods(out)  # installAlienationHide 包 Window_ShopBuy.makeItemList：隐藏生效时不卖六件异化物品（O-283）
 	out = XTianqiPetHide.filter_goods(out)  # 天启篇隐藏宠物：不卖宠物物品
 	out = XFabaoFeed.filter_goods(out)  # 法宝经验丹下架（O-401）
@@ -344,6 +348,9 @@ static func _lobby_additions(out: Array, horn_before: bool) -> void:
 			out.remove_at(i)
 	if out.any(_is_horn_row):
 		_push(out, 0, LOBBY_RAVEN_HORN)
+	if horn_before and XRimuru.stones_on_sale():
+		_push(out, 0, XRimuru.ITEM_STONE_SMALL)
+		_push(out, 0, XRimuru.ITEM_STONE_LARGE)
 	if out.any(func(g): return g[0] == 2 and str(XDB.rec("Armors", g[1]).get("note", "")).to_lower().contains("<magic weapon>")):
 		_push(out, 2, LOBBY_RAVEN_ARTIFACT)
 
@@ -443,7 +450,7 @@ const SUPER_STRONG_IDS := [106, 101, 100, 102, 104, 127, 124, 96, 120, 107, 108,
 ## 持久挑战开关（不看副本事件临时改的敌方难度）；混沌难度（原生 ID 9）也在地狱之上
 const SUPER_SWITCHES := [2494, 2489, 2487, 2483, 2461, 2462, 2463]
 ## 新原生接入的伙伴号角（D.recruitments：号角物品 → 角色）
-const RECRUIT_HORNS := {2902: 167, 2904: 168, 2931: 169, 2932: 170, 2936: 171, 2938: 172, 2940: 173, 2941: 174, 2943: 175, 2945: 176, 2946: 177, 3063: 179}
+const RECRUIT_HORNS := {494: 166, 2902: 167, 2904: 168, 2931: 169, 2932: 170, 2936: 171, 2938: 172, 2940: 173, 2941: 174, 2943: 175, 2945: 176, 2946: 177, 3063: 179}
 const SUPER_NOTICE := "超强者仅限地狱及以上难度获取。"
 static var _recruit_cache := {}
 static var _super_ids: Array = []
@@ -724,9 +731,17 @@ static func _tianqi_enforce(s: XState) -> bool:
 static func can_buy(s: XState, rec: Dictionary, price: int) -> bool:
 	if rec.is_empty():
 		return false
-	if not is_gear(rec) and XImportedBalance.horn_id_disabled(int(rec.get("id", 0))):
+	var is_armor_rec := (is_gear(rec) and str(rec.get("kind", "")) == "armor") or rec.has("atypeId")
+	var is_gear_rec := is_gear(rec) or is_armor_rec or rec.has("wtypeId")
+	if not is_gear_rec and XImportedBalance.horn_id_disabled(int(rec.get("id", 0)), s):
 		return false
-	if not is_gear(rec) and not can_acquire_item(s, rec):
+	if not is_gear_rec and int(rec.get("id", 0)) == XImportedBalance.RIMURU_HORN and not XImportedBalance.rimuru_horn_on_sale(s):
+		return false
+	if not is_gear_rec and XRimuru.stone_buy_blocked(s, int(rec.get("id", 0))):
+		return false
+	if is_armor_rec and int(rec.get("base", rec.get("id", 0))) == XRimuru.ARM_FABAO and XRimuru.fabao_127_delisted(s):
+		return false
+	if not is_gear_rec and not can_acquire_item(s, rec):
 		return false
 	if stone_locked(s, rec):
 		return false
@@ -737,8 +752,8 @@ static func can_buy(s: XState, rec: Dictionary, price: int) -> bool:
 	for id in r.buy_items:
 		if s.item_count(int(id)) < int(r.buy_items[id]):
 			return false
-	if is_gear(rec):
-		var kind := str(rec.get("kind", "weapon"))
+	if is_gear_rec:
+		var kind := str(rec.get("kind", "armor" if is_armor_rec else "weapon"))
 		if s.gear.filter(func(e): return e.kind == kind).size() >= MAX_ITEMS:
 			return false
 		return price <= s.gold

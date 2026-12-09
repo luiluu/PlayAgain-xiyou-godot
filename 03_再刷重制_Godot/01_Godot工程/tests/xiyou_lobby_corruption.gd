@@ -457,7 +457,7 @@ func _test_stage3_atmosphere() -> void:
 	await close(tq)
 
 
-func _test_stage3(pass1: Array, ev1: String, data_before: String, per2: float) -> void:
+func _test_stage3(pass1: Array, ev1: String, _data_before: String, per2: float) -> void:
 	# 1) 总闸＋全部 15 个子开关（含 STAGE3_DECAY）默认开启；null 存档不激活三阶
 	var switches_on := XLobbyCorruption.STAGE3_ENABLED \
 		and XLobbyCorruption.STAGE3_GROUND and XLobbyCorruption.STAGE3_FOUR_COLORS and XLobbyCorruption.STAGE3_WALL_VEINS and XLobbyCorruption.STAGE3_DECAY \
@@ -488,8 +488,11 @@ func _test_stage3(pass1: Array, ev1: String, data_before: String, per2: float) -
 	await close(mtq_old)
 
 	# 3) 西游档阶段三默认（非庆典常态）：视觉全层、通行逐格不变、浮砖校验、粒子、性能与实机截图
+	# 上一步 mtq_old 是天启篇，T708 模式隔离会在西游↔天启切档时重载 Map004 缓存，因此先切回西游态取建层前快照再比
+	XState.new_game(3, 1, [8, 9, 10])
+	var data_before3 := JSON.stringify(XDB.map(4)).sha256_text()
 	var m3 := await open_lobby(3)
-	check("stage3.map_data_same", JSON.stringify(m3.map_data).sha256_text() == data_before)
+	check("stage3.map_data_same", JSON.stringify(m3.map_data).sha256_text() == data_before3)
 	var fx3 := m3.lobby_fx
 	if not check("stage3.layer", fx3 != null and fx3.is_inside_tree() and fx3.stage3_on() and XLobbyCorruption.stage3_active(XState.current)):
 		await close(m3)

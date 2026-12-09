@@ -405,7 +405,7 @@ static var STATES_MEMO_XIYOU_KEY := true
 static func _states_memo_xiyou_tag() -> int:
 	if not STATES_MEMO_XIYOU_KEY:
 		return 0
-	return (1 if XXufeng.xiyou_save_on() else 0) | (2 if XXiyouNerf.xiyou_save_on() else 0) | (4 if XQilinxing.xiyou_save_on() else 0)
+	return (1 if XXufeng.xiyou_save_on() else 0) | (2 if XXiyouNerf.xiyou_save_on() else 0) | (4 if XQilinxing.xiyou_save_on() else 0) | (8 if XRimuru.xiyou_save_on() else 0)
 
 func _states_memo_list() -> Array:
 	var key := [state_ids, zq_pojia_rate, XTianqiSkills.cards_on(), FIX_YINYUE_2521, XDB._tables.get("States"), _states_memo_xiyou_tag()]

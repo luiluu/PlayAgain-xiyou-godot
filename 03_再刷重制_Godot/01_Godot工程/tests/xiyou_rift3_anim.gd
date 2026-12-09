@@ -118,6 +118,7 @@ func _run() -> void:
 	var old_auto := XMessageBox.auto
 	var old_stage2 := XRift.STAGE2
 	var old_stage3 := XRift.STAGE3
+	var old_stage4 := XRift.STAGE4
 	var old_anim := XRift.RIFT3_ANIM
 	var old_enabled := XRift3Anim.ENABLED
 	var old_ts := Engine.time_scale
@@ -127,6 +128,7 @@ func _run() -> void:
 	XMessageBox.auto = true
 	XRift.STAGE2 = true
 	XRift.STAGE3 = true
+	XRift.STAGE4 = false  # T708：本专项验 T430 三阶漫画；四阶由 xiyou_rimuru_rework 核
 	XRift.RIFT3_ANIM = true
 	XRift3Anim.ENABLED = true
 	XRift3Anim._asset_exists_override = Callable()
@@ -146,6 +148,7 @@ func _run() -> void:
 	XRift3Anim.ENABLED = old_enabled
 	XRift.STAGE2 = old_stage2
 	XRift.STAGE3 = old_stage3
+	XRift.STAGE4 = old_stage4
 	XRift.RIFT3_ANIM = old_anim
 	XFestLobby.ENABLED = old_fest
 	XGuide.MILESTONE_ENABLED = old_guide

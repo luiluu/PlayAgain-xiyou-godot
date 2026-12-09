@@ -193,9 +193,10 @@ func formula_preview(a: XBattler, t: XBattler, rec: Dictionary) -> float:
 	return value
 
 
-## 缺省的公式值：重构技和「安全的」算式只读求值，其余 0（不认识的写法不猜）
+## 缺省的公式值：重构技、利姆露模块技和「安全的」算式只读求值，其余 0（不认识的写法不猜）
 func raw_value(a: XBattler, t: XBattler, rec: Dictionary) -> float:
-	if tq_module(rec) or formula_safe(str(rec.get("damage", {}).get("formula", "0"))):
+	var prog: Dictionary = rec.get("damage", {}).get("formulaProgram", {})
+	if tq_module(rec) or (str(prog.get("status", "")) == "module" and str(prog.get("module", "")) == "rimuru") or formula_safe(str(rec.get("damage", {}).get("formula", "0"))):
 		return formula_preview(a, t, rec)
 	return 0.0
 
