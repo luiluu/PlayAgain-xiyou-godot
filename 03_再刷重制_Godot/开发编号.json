@@ -1,13 +1,13 @@
 {
   "projectId": "kyo.godot_remake",
   "scope": "独立 Godot 工程开发修订；不替代现有西游 MOD 更新编号",
-  "current": "dev.900",
-  "sequence": 900,
-  "next": "dev.901",
-  "nextSequence": 901,
+  "current": "dev.901",
+  "sequence": 901,
+  "next": "dev.902",
+  "nextSequence": 902,
   "releaseVersion": null,
   "publicReleaseCreated": false,
-  "currentChange": "v0.05.01 时空漩涡四阶段与西游修复包（T683 T702 T707 T708 T711 T714 T729 T730 T731 T733 T737-T743 T745 T746 T752 T754 T757 T761 T763）",
+  "currentChange": "v0.05.02 补丁（T767 T770 T774 T775 T776 T777 T779 T780 T781 T785 T786 T787 T788）",
   "runtimeVersionFile": "01_Godot工程/content/build_info.json",
   "legacyModVersionUnchanged": "v0.04"
 }
