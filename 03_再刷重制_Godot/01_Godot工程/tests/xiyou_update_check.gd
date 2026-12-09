@@ -88,8 +88,10 @@ func _run() -> void:
 	_check("整包显示 0.01", C.version_of(470) == "0.01")
 	_check("补丁显示 0.01.<多几号>", C.version_of(475) == "0.01.05")
 	_check("比整包旧的号照旧 0.<号>", C.version_of(462) == "0.462")
-	var rv := C.evaluate(_manifest(475, 470, 475), 470, 470)
-	_check("0.01 整包遇到同底包 475 补丁：有新版、显示 0.01.05", rv["state"] == C.PATCH and rv["version"] == "0.01.05" and rv["current"] == "0.01")
+	var m_patch_empty := _manifest(475, 470, 475)
+	m_patch_empty["latest"]["version"] = ""
+	var rv := C.evaluate(m_patch_empty, 470, 470)
+	_check("0.01 整包遇到清单未填 latest.version 的 475 补丁：回落 version_of 显示 0.01.05", rv["state"] == C.PATCH and rv["version"] == "0.01.05" and rv["current"] == "0.01")
 	var m_full := _manifest(892, 889, 892, {"min_base": 889})
 	m_full["latest"]["version"] = "0.04.03"
 	C.release_base = 477
@@ -104,8 +106,62 @@ func _run() -> void:
 	C.release_base = 894
 	_check("T517 方案 A：三段发行名整包显示 0.04.05", C.version_of(894) == "0.04.05")
 	_check("T517 方案 A：三段发行名后续补丁末段累加 0.04.06/0.04.07", C.version_of(895) == "0.04.06" and C.version_of(896) == "0.04.07")
-	rv = C.evaluate(_manifest(895, 894, 895), 894, 894)
-	_check("T517 方案 A：0.04.05 整包遇到 895 补丁显示 0.04.06", rv["state"] == C.PATCH and rv["version"] == "0.04.06" and rv["current"] == "0.04.05")
+	var m_895 := _manifest(895, 894, 895)
+	m_895["latest"]["version"] = ""
+	rv = C.evaluate(m_895, 894, 894)
+	_check("T517 方案 A：清单未填 version 时 0.04.05 整包遇到 895 补丁回落 0.04.06", rv["state"] == C.PATCH and rv["version"] == "0.04.06" and rv["current"] == "0.04.05")
+	# T763：①无 releaseBase 的旧 build_info：894→0.04、899→0.04.10（按 0.04.05 底包 894）与改前逐字节一致
+	DirAccess.make_dir_recursive_absolute(DIR)
+	var bi_tmp := DIR.path_join("build_info_test.json")
+	var _write_bi := func(obj: Dictionary) -> void:
+		var f := FileAccess.open(bi_tmp, FileAccess.WRITE)
+		f.store_string(JSON.stringify(obj))
+		f.close()
+	_write_bi.call({"developmentVersion": "dev.894", "releaseVersion": "0.04"})
+	_check("T763 ①无 releaseBase 旧 build_info 返回 0（回落 base_code）", XUpdateClient.release_base_from_build_info(894, bi_tmp) == 0)
+	C.release_name = "0.04"
+	C.release_base = 894
+	_check("T763 ①旧 894 整包显示 0.04", C.version_of(894) == "0.04")
+	C.release_name = "0.04.05"
+	C.release_base = 894
+	_check("T763 ①旧 899 补丁显示 0.04.10", C.version_of(899) == "0.04.10")
+	# T763：②releaseVersion 0.05.01＋releaseBase 900：900→0.05.01、901→0.05.02；比 releaseBase 小的 899→0.899（绝非 0.05.xx）
+	_write_bi.call({"developmentVersion": "dev.900", "releaseVersion": "0.05.01", "releaseBase": 900})
+	var rb_900 := XUpdateClient.release_base_from_build_info(900, bi_tmp)
+	_check("T763 ②读取合法 releaseBase=900", rb_900 == 900)
+	C.release_name = "0.05.01"
+	C.release_base = rb_900
+	_check("T763 ②900→0.05.01、901→0.05.02", C.version_of(900) == "0.05.01" and C.version_of(901) == "0.05.02")
+	_check("T763 ②releaseBase=900 生效时旧号 899→0.899（不按新起算点算成 0.05.xx）", C.version_of(899) == "0.899")
+	_check("T763 撤回退回目标文案：跨大版本旧补丁显示上一版本、同线显示版本号、底包显示安装包自带版本",
+		XUpdatePage._rollback_target_text(899) == "上一版本"
+		and XUpdatePage._rollback_target_text(900) == "0.05.01"
+		and XUpdatePage._rollback_target_text(0) == "安装包自带版本")
+	# T763：③清单带 latest.version 时 PATCH 分支用它显示（如老端 0.04.10 收 900 显示 0.05.01）
+	C.release_name = "0.04.05"
+	C.release_base = 894
+	var m_900 := _manifest(900, 894, 900)
+	m_900["latest"]["version"] = "0.05.01"
+	rv = C.evaluate(m_900, 894, 899)
+	_check("T763 ③清单带 latest.version 时 PATCH 弹窗用清单版本 0.05.01（不按旧底包算成 0.04.11）",
+		rv["state"] == C.PATCH and rv["version"] == "0.05.01" and rv["current"] == "0.04.10")
+	# T763：④字段缺失、类型不对（字符串、布尔、小数、负数、0、大于 code、null、对象）都安全回落 0，不崩
+	_check("T763 ④parse_release_base 拒绝各类非法值",
+		XUpdateClient.parse_release_base(null, 900) == 0
+		and XUpdateClient.parse_release_base("900", 900) == 0
+		and XUpdateClient.parse_release_base(true, 900) == 0
+		and XUpdateClient.parse_release_base(-1, 900) == 0
+		and XUpdateClient.parse_release_base(0, 900) == 0
+		and XUpdateClient.parse_release_base(900.5, 900) == 0
+		and XUpdateClient.parse_release_base(901, 900) == 0
+		and XUpdateClient.parse_release_base({"a": 1}, 900) == 0
+		and XUpdateClient.parse_release_base([900], 900) == 0
+		and XUpdateClient.parse_release_base(900.0, 900) == 900
+		and XUpdateClient.parse_release_base(900, 901) == 900)
+	for bad_val in ["900", -5, 0, 901, 900.25, true, null]:
+		_write_bi.call({"developmentVersion": "dev.900", "releaseVersion": "0.05.01", "releaseBase": bad_val})
+		_check("T763 ④build_info 非法 releaseBase=%s 安全回落 0" % str(bad_val),
+			XUpdateClient.release_base_from_build_info(900, bi_tmp) == 0)
 	C.release_name = rn
 	C.release_base = rb
 
@@ -169,6 +225,20 @@ func _run() -> void:
 	var best := C.pick_best([{"json": a, "sig": _sign(key, a)}, {"json": c, "sig": _sign(key, a)}, {"json": b, "sig": _sign(key, b)}], pub)
 	_check("多个源取验签通过里版本最高的（签名不对的更高版本不算）", not best.is_empty() and best["latest"]["code"] == 470)
 	_check("都验不过＝空", C.pick_best([{"json": c, "sig": _sign(key, a)}, "乱的", {}], pub).is_empty())
+	# T763：pick_best 先比 int(code)，再比显示串（防 0.899/899 盖过 0.05.01/900）
+	var m_a := _manifest(899, 894, 899)
+	m_a["latest"]["version"] = "0.04.10"
+	var m_b := _manifest(900, 894, 900)
+	m_b["latest"]["version"] = "0.05.01"
+	var ba := JSON.stringify(m_a).to_utf8_buffer()
+	var bb := JSON.stringify(m_b).to_utf8_buffer()
+	var best_ab := C.pick_best([{"json": ba, "sig": _sign(key, ba)}, {"json": bb, "sig": _sign(key, bb)}], pub)
+	_check("T763 pick_best：A 源 0.04.10/899 与 B 源 0.05.01/900 选 B", not best_ab.is_empty() and best_ab["latest"]["code"] == 900 and best_ab["latest"]["version"] == "0.05.01")
+	var m_old_fmt := _manifest(899, 894, 899)
+	m_old_fmt["latest"]["version"] = "0.899"
+	var b_old := JSON.stringify(m_old_fmt).to_utf8_buffer()
+	var best_code_first := C.pick_best([{"json": b_old, "sig": _sign(key, b_old)}, {"json": bb, "sig": _sign(key, bb)}], pub)
+	_check("T763 pick_best：A 源 0.899/899 与 B 源 0.05.01/900 按 code 仍选 B", not best_code_first.is_empty() and best_code_first["latest"]["code"] == 900)
 
 	# 客户端：假 fetcher
 	DirAccess.make_dir_recursive_absolute(DIR)

@@ -55,7 +55,7 @@ static func compare_versions(a: String, b: String) -> int:
 	return 0
 
 
-## 发行版本名（Kyo 11-11 定整包 v0.01）：build_info 的 releaseVersion 与这个整包的开发编号；XUpdateClient.instance 时填。
+## 发行版本名（Kyo 11-11 定整包 v0.01；T763 支持补丁换大版本名）：build_info 的 releaseVersion 与起算开发编号（build_info 的可选 releaseBase，缺失或非法时回落底包 base_code）；XUpdateClient.init_versions 时填。
 ## 空＝没有发行版本名（开发版、测试），版本号照旧是 0.<号>。
 static var release_name := ""
 static var release_base := 0
@@ -124,8 +124,11 @@ static func pick_best(sources: Array, public_key_pem: String = PUBLIC_KEY) -> Di
 
 
 static func _newer(a: Dictionary, b: Dictionary) -> bool:
-	var c := compare_versions(str(a["version"]), str(b["version"]))
-	return c > 0 or (c == 0 and int(a["code"]) > int(b["code"]))
+	var ca := int(a["code"])
+	var cb := int(b["code"])
+	if ca != cb:
+		return ca > cb
+	return compare_versions(str(a["version"]), str(b["version"])) > 0
 
 
 ## 该提示什么。manifest 是 parse／pick_best 的结果（空＝读不到）；base_code 是安装包自带的开发编号，
@@ -176,7 +179,7 @@ static func evaluate(manifest: Dictionary, base_code: int, current_code: int) ->
 	if out["forced"] and int(p["code"]) < out["min_playable"]:
 		return out  # 强制时补丁不够新（装完重启还是被拦）：当整包，只给手动下载（gpt 核查 P2-1）
 	out["state"] = PATCH
-	out["version"] = version_of(out["code"]) if release_name != "" else manifest_ver
+	out["version"] = manifest_ver if manifest_ver != "" else version_of(out["code"])
 	out["patch"] = {"code": int(p["code"]), "size": int(p["size"]), "sha256": str(p["sha256"]).to_lower(), "urls": order_urls(p["urls"])}
 	return out
 
