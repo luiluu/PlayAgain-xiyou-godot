@@ -66,6 +66,8 @@ var message: XMessageBox
 var help_card: XHelpCard
 var boss_panel: XBossStatusPanel
 var boss_hp: XBossHpBar
+var alien_detail: XRiftAlienStatusUI.DetailCard  # T781：悬停／点按展开的异化完整说明浮卡
+var _alien_hover_enemy = null
 var log_canvas: XMVCanvas
 var _log_lines: Array = []        # [{text, simple}]
 var otb: XOTBBar
@@ -606,12 +608,59 @@ static func name_alpha_step(a: float, gone: bool, showing: bool, frames: float) 
 	return maxf(0.0, a - 16.0 * frames)
 
 
+## T781：这只敌人是否应在自己脚下血条下方显示异化状态（西游档活着的异化怪，且顶部首领血条当前未显示它）
+func _enemy_has_own_alien_bar(e: XEnemy) -> bool:
+	if e == null or e.hidden or bool(view_lite(e).dead):
+		return false
+	if XRiftAlien.enemy_status(e, logic).is_empty():
+		return false
+	if boss_hp != null and is_instance_valid(boss_hp) and boss_hp.visible and boss_hp.battler == e and boss_hp.layout_alpha > 0:
+		return false
+	return true
+
+
+## T781：在普通敌人血条下方绘制异化状态栏，并记录画面热区供悬停／点按展开
+func _paint_enemy_alien_bar(c: XMVCanvas, e: XEnemy, g: Dictionary, bar_bottom_y: float) -> void:
+	var st := XRiftAlien.enemy_status(e, logic)
+	if st.is_empty():
+		g["alien_rect"] = Rect2()
+		g["alien_layout"] = {}
+		return
+	var sp: XBattlerSprite = sprites[e]
+	var left_lim := 12.0
+	var right_lim := BOX.x - STATUS_W - STATUS_MOVE - 16.0
+	var max_w := minf(XRiftAlienStatusUI.ENEMY_BAR_MAX_W, right_lim - left_lim)
+	var layout := XRiftAlienStatusUI.layout_bar(st, max_w, 12, 2, 0.0)
+	if layout.is_empty():
+		g["alien_rect"] = Rect2()
+		g["alien_layout"] = {}
+		return
+	var bw := float(layout.width)
+	var bh := float(layout.height)
+	var sx := clampf(sp.position.x - bw / 2.0, left_lim, maxf(left_lim, right_lim - bw))
+	var local_x := sx - (sp.position.x - 320.0)
+	var local_y := bar_bottom_y + 4.0
+	var screen_bottom := sp.position.y - 27.0 + local_y + bh
+	if screen_bottom > OTB_POS.y - 4.0:
+		local_y -= (screen_bottom - (OTB_POS.y - 4.0))
+	var local_r := Rect2(roundf(local_x), roundf(local_y), bw, bh)
+	var expanded: bool = alien_detail != null and is_instance_valid(alien_detail) and alien_detail.visible and alien_detail.target_enemy == e
+	XRiftAlienStatusUI.paint_bar(c, local_r, layout, 1.0, expanded)
+	g["alien_layout"] = layout
+	if field != null and is_instance_valid(field):
+		g["alien_rect"] = Rect2(field.get_transform() * (g.box.position + local_r.position), local_r.size * field.scale)
+	else:
+		g["alien_rect"] = Rect2(_origin + g.box.position + local_r.position, local_r.size)
+
+
 ## Olivia WeaknessDisplay 名字与 YEP VisualHpGauge 是两个独立窗口。
 ## 名字居中在 (敌人 x, y−27) 的 640×72 内容位图；HP 内容 (x−90,y−16)，字号 26、居中、12px 粗条。
 func _paint_enemy(c: XMVCanvas, e: XEnemy) -> void:
 	var g: Dictionary = gauges[e]
+	g["alien_rect"] = Rect2()
 	var v := view_lite(e)
 	var rate: float = v.hp / maxf(v.mhp, 1.0)
+	var show_alien := _enemy_has_own_alien_bar(e)
 	var name_alpha: float = g.name_alpha / 255.0 if NAME_FADE else (1.0 if not v.dead and (g.name_timer > 0.0 or e == _hover) else 0.0)
 	if name_alpha > 0.0:
 		var color := _enemy_name_color(e) if rate > 0.5 else XUI.text_color(2 if rate > 0.25 else 10)
@@ -624,14 +673,19 @@ func _paint_enemy(c: XMVCanvas, e: XEnemy) -> void:
 			c.text(e.display_name(), 0, 0, 640, "center", color, 18, 36, name_alpha)
 		XEnemyStateIcon.paint(c, g.icons, XSkin2C.enemy_name_width(c.text_width(e.display_name(), XEnemyStateIcon.NAME_SIZE)), name_alpha)  # 名字右边的状态图标（ui12）；T273：新画法按菱形＋名字的整组宽摆
 	if not XBossHpBar.small_gauge_visible(e):  # YEP_X_VisualHpGauge：<HIDE HP GAUGE> 的敌人血条一直不出现（选中也不出）
+		if show_alien:
+			_paint_enemy_alien_bar(c, e, g, 38.0)
 		return
 	if XSkinEnemyHp.on() and not (boss_hp != null and boss_hp.is_meter(e)):  # T126 新界面小怪血条（糖果粉细条，一直显示；首领有顶上血弧不画）
 		if not v.dead:
 			var sp: XBattlerSprite = sprites[e]
-			XSkinEnemyHp.paint(c, 320.0, XSkinEnemyHp.bar_top(sp.height()), XSkinEnemyHp.bar_width(sp.width()),
+			var top_y := XSkinEnemyHp.bar_top(sp.height())
+			XSkinEnemyHp.paint(c, 320.0, top_y, XSkinEnemyHp.bar_width(sp.width()),
 				v.hp / maxf(v.mhp, 1.0), g.disp / maxf(v.mhp, 1.0))
+			if show_alien:
+				_paint_enemy_alien_bar(c, e, g, top_y + XSkinEnemyHp.H)
 		return
-	if g.timer <= 0.0 and g.disp == g.cur and not (_target_mode == "enemy" and e == _hover):
+	if not show_alien and g.timer <= 0.0 and g.disp == g.cur and not (_target_mode == "enemy" and e == _hover):
 		return
 	var w := maxf(ENEMY_GAUGE_W, sprites[e].width())
 	var x := 320.0 - w / 2.0
@@ -647,6 +701,8 @@ func _paint_enemy(c: XMVCanvas, e: XEnemy) -> void:
 		var tw := c.text_width(num, 26)
 		XSkin4A.draw_text_backing(c, x + (w - tw) / 2.0, y + 26.0, tw, 26)
 	c.text(num, x, y, w, "center", XUI.TEXT, 26, 36)
+	if show_alien:
+		_paint_enemy_alien_bar(c, e, g, gy + 12.0)
 
 
 ## EnemyNameColorByDifficulty 只为与数据库原名完全相同的文字上色。
@@ -715,6 +771,10 @@ func _build_ui(vs: Vector2) -> void:
 	boss_hp = XSkinBattle.boss_hp()  # 新界面 2B：开着新皮肤是顶上的血弧，关着同 XBossHpBar.new()
 	boss_hp.hp_source = func(e): return view_lite(e)
 	boss_hp.busy_source = func(): return message._busy
+	boss_hp.logic_source = func(): return logic
+	boss_hp.alien_hover_cb = _on_alien_bar_hover
+	boss_hp.alien_click_cb = _on_alien_bar_click
+	boss_hp.alien_expanded_source = func(e): return alien_detail != null and is_instance_valid(alien_detail) and alien_detail.visible and alien_detail.target_enemy == e
 	var hp_holder := Node2D.new()
 	hp_holder.position = _origin
 	ui.add_child(hp_holder)
@@ -788,7 +848,11 @@ func _build_ui(vs: Vector2) -> void:
 	boss_panel.target_source = func(): return _hover if _target_mode == "enemy" else null
 	boss_panel.help_source = _boss_panel_help_rect
 	boss_panel.logic_source = func(): return logic
+	boss_panel.top_offset_source = func(): return boss_hp.alien_bar_height() if boss_hp != null and is_instance_valid(boss_hp) else 0.0
 	ui.add_child(boss_panel)
+	# T781：西游档异化怪血条下方点击／悬停展开的完整说明浮卡（纯只读，天启篇不会触发）
+	alien_detail = XRiftAlienStatusUI.DetailCard.new()
+	ui.add_child(alien_detail)
 	# 天启篇本线计量（XTianqiMeter：火花、饥饿、死期、病灶）：自动／变速按钮下面；场上没有本线异化怪时不画
 	tianqi_meter = XTianqiMeter.make(logic, func(): return status_rows)
 	tianqi_meter.position = _origin + TIANQI_METER_POS
@@ -1004,6 +1068,64 @@ func _process(delta: float) -> void:
 		XEnemyStateIcon.tick(g.icons, e, delta * 60.0)  # Sprite_StateIcon 每帧计数（按 60 帧／秒折算）
 		g.name_alpha = name_alpha_step(g.name_alpha, bool(view_lite(e).dead) or e.hidden, g.name_timer > 0.0 or e == _hover, delta * 60.0)
 		g.box.queue_redraw()
+	_sync_alien_detail()
+
+
+## T781：悬停异化状态条预览完整说明（非点按锁定时自动收起）
+func _on_alien_bar_hover(e, anchor: Rect2, entered: bool) -> void:
+	if alien_detail == null or not is_instance_valid(alien_detail):
+		return
+	if entered:
+		if alien_detail.pinned:
+			return
+		var st := XRiftAlien.enemy_status(e, logic)
+		if st.is_empty():
+			return
+		ui.move_child(alien_detail, -1)
+		alien_detail.show_for(e, st, anchor, false, _origin)
+	else:
+		if not alien_detail.pinned and alien_detail.target_enemy == e:
+			alien_detail.hide_card()
+
+
+## T781：点按异化状态条切换锁定展开完整说明（PC 与手机触屏通用）
+func _on_alien_bar_click(e, anchor: Rect2) -> void:
+	if alien_detail == null or not is_instance_valid(alien_detail):
+		return
+	if alien_detail.visible and alien_detail.pinned and alien_detail.target_enemy == e:
+		alien_detail.hide_card()
+		return
+	var st := XRiftAlien.enemy_status(e, logic)
+	if st.is_empty():
+		alien_detail.hide_card()
+		return
+	ui.move_child(alien_detail, -1)
+	alien_detail.show_for(e, st, anchor, true, _origin)
+
+
+## T781：命中哪只普通异化怪脚下的异化状态条
+func _enemy_alien_bar_at(pos: Vector2) -> Dictionary:
+	for e in gauges:
+		var g: Dictionary = gauges[e]
+		var r: Rect2 = g.get("alien_rect", Rect2())
+		if r.has_area() and r.has_point(pos):
+			return {"enemy": e, "rect": r}
+	return {}
+
+
+## T781：每帧同步展开中的异化说明浮卡（敌人退场则收起，丧钟倒数变化则刷新）
+func _sync_alien_detail() -> void:
+	if alien_detail == null or not is_instance_valid(alien_detail) or not alien_detail.visible:
+		return
+	var e = alien_detail.target_enemy
+	if e == null or not (e is XEnemy) or e.hidden or bool(view_lite(e).dead):
+		alien_detail.hide_card()
+		return
+	var st := XRiftAlien.enemy_status(e, logic)
+	if st.is_empty():
+		alien_detail.hide_card()
+		return
+	alien_detail.sync_status(st)
 
 
 # ---- 主循环（OTB）----
@@ -2366,13 +2488,23 @@ func _pick_target(skill: Dictionary, a: XActor, forced := true):
 
 func _gui_input(event: InputEvent) -> void:
 	var pos := Vector2.INF
-	if event is InputEventMouseMotion and _target_mode != "":
-		if not XTouchControls.battle_tap_allowed() and event.device == InputEvent.DEVICE_ID_EMULATION:
-			return
-		# 鼠标指向的候选目标视为「被选中」：顺序条上放大闪烁，并预览位移
-		var h = _nearest_target(event.position)
-		if h != null and h != _hover:
-			_select_target(h)
+	if event is InputEventMouseMotion:
+		if not (event.device == InputEvent.DEVICE_ID_EMULATION and not XTouchControls.battle_tap_allowed()):
+			var hit_bar := _enemy_alien_bar_at(event.position)
+			if not hit_bar.is_empty():
+				_alien_hover_enemy = hit_bar.enemy
+				_on_alien_bar_hover(hit_bar.enemy, hit_bar.rect, true)
+			elif _alien_hover_enemy != null:
+				var prev = _alien_hover_enemy
+				_alien_hover_enemy = null
+				_on_alien_bar_hover(prev, Rect2(), false)
+		if _target_mode != "":
+			if not XTouchControls.battle_tap_allowed() and event.device == InputEvent.DEVICE_ID_EMULATION:
+				return
+			# 鼠标指向的候选目标视为「被选中」：顺序条上放大闪烁，并预览位移
+			var h = _nearest_target(event.position)
+			if h != null and h != _hover:
+				_select_target(h)
 		return
 	if event is InputEventMouseButton and message != null and message.is_visible_in_tree() and message.is_busy():
 		# 战斗里的 101 消息：左键翻页／关闭、右键、滚轮交给消息窗（它在 _unhandled_input 里收；本场景 STOP 会先收下，
@@ -2380,6 +2512,36 @@ func _gui_input(event: InputEvent) -> void:
 		message._unhandled_input(event)
 		accept_event()
 		return
+	# T781：点按普通异化怪血条下方的异化状态条（或已打开的说明浮卡外空白）开关完整说明，PC 与手机触屏均可用
+	# 手机端 emulate_mouse_from_touch 会同帧发出 ScreenTouch＋模拟鼠标左键（device==DEVICE_ID_EMULATION），
+	# 此处只认 ScreenTouch 与桌面真鼠标左键，并对模拟鼠标左键直接吞掉防二次切换／防穿透
+	if XRiftAlienStatusUI.is_emulated_mouse_press(event):
+		var emu_hit := _enemy_alien_bar_at(event.position)
+		if (not emu_hit.is_empty() and _target_mode != "enemy") \
+			or (alien_detail != null and is_instance_valid(alien_detail) and ((alien_detail.visible and alien_detail.pinned) or alien_detail.touch_handled_recently())):
+			accept_event()
+			return
+	elif XRiftAlienStatusUI.is_tap_press(event):
+		var tap_pos: Vector2 = event.position
+		var hit_bar := _enemy_alien_bar_at(tap_pos)
+		if not hit_bar.is_empty() and _target_mode != "enemy":
+			if event is InputEventScreenTouch and alien_detail != null and is_instance_valid(alien_detail):
+				if not XKeyMap.first_press(alien_detail):
+					accept_event()
+					return
+				alien_detail.mark_touch_handled()
+			_on_alien_bar_click(hit_bar.enemy, hit_bar.rect)
+			accept_event()
+			return
+		if alien_detail != null and is_instance_valid(alien_detail) and alien_detail.visible and alien_detail.pinned:
+			if event is InputEventScreenTouch:
+				if not XKeyMap.first_press(alien_detail):
+					accept_event()
+					return
+				alien_detail.mark_touch_handled()
+			alien_detail.hide_card()
+			accept_event()
+			return
 	# 手机按键设置「战斗点击操作：仅屏幕按键」（改版 battleTouch 默认关，Window_BattleXxx.processTouch 不处理）：
 	# 触屏点按（含 Godot 由第一指转出的鼠标）不选战斗选项与目标；消息窗翻页照旧（上面先处理）
 	if not XTouchControls.battle_tap_allowed() and (event is InputEventScreenTouch or (event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION)):
@@ -2532,6 +2694,10 @@ static var HOLD_OK_TARGET := true
 
 func _unhandled_input(event: InputEvent) -> void:
 	if book_page != null:
+		return
+	if alien_detail != null and is_instance_valid(alien_detail) and alien_detail.visible and alien_detail.pinned and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		alien_detail.hide_card()
+		XKeyMap.handled(self)
 		return
 	if rule_strip != null and is_instance_valid(rule_strip) and rule_strip.try_toggle_input(event):  # T386：R／LB 开关「本场规则」
 		XKeyMap.handled(self)
@@ -3403,6 +3569,8 @@ func _hide_field_ui_for_result() -> void:
 	if boss_panel != null and is_instance_valid(boss_panel):
 		boss_panel.hide()
 		boss_panel.process_mode = Node.PROCESS_MODE_DISABLED   # 不让它的 _process 又把自己显示回来
+	if alien_detail != null and is_instance_valid(alien_detail):
+		alien_detail.hide_card()
 
 
 ## 胜利后要提示的文字（饿狼「获得神之触媒」等，logic.victory_texts）。优化 O-190（ui11）：原版在结算画面期间塞进
