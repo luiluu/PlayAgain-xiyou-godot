@@ -404,6 +404,8 @@ static func damage_ops(item: Dictionary, a: XBattler) -> Array:
 
 ## 誓约之王·乌列尔（19625）物防／魔防比率 +50%（XActorModules.param_rate）
 static func param_rate(a, i: int) -> float:
+	if XActor.GATE_HOIST and (not (a is XActor) or int(a.actor_id) != ACTOR):
+		return 1.0  # T785：每次读能力值都调，先比角色号（都是只读判断，次序不影响结果）
 	if not xiyou_save_on() or not (a is XActor) or int(a.actor_id) != ACTOR:
 		return 1.0
 	if (i == 3 or i == 5) and a.skill_ids.has(SK_URIEL):
@@ -413,6 +415,8 @@ static func param_rate(a, i: int) -> float:
 
 ## 强化石点数并入 SkillPass（XActorModules.passive_cache）
 static func passive_cache(a, c: Dictionary) -> void:
+	if XActor.GATE_HOIST and (not (a is XActor) or int(a.actor_id) != ACTOR):
+		return  # T785：同 param_rate，先比角色号
 	if not xiyou_save_on() or not (a is XActor) or int(a.actor_id) != ACTOR:
 		return
 	var pts := stone_pts(XState.current)

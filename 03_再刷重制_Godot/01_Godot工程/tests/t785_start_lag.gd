@@ -45,6 +45,9 @@ func _run() -> void:
 		for t in troops:
 			for r in reps:
 				_logic_case(int(t), r)
+	if only.contains("micro"):
+		for r in reps:
+			_micro()
 	if only.contains("round"):
 		for t in troops:
 			for r in reps:
@@ -347,3 +350,59 @@ func _apply_off(spec: String) -> void:
 		var v = kv[1] == "1" if kv.size() > 1 else false
 		sc.set(cv[1], v)
 		emit({"kind": "off", "item": item, "now": sc.get(cv[1])})
+
+
+## 微基准：同一出战角色反复跑热路径，两版对照找普遍变慢出在哪
+func _micro() -> void:
+	var s := _state()
+	var logic := XBattleLogic.new()
+	logic.setup(2, s)
+	var a: XActor = null
+	for b in logic.actors:
+		if b.actor_id == 102:
+			a = b
+	var sid := 0
+	for id in range(10, 4000):
+		var r := XDB.rec("States", id)
+		if not r.is_empty() and int(r.get("restriction", 0)) == 0 and bool(r.get("removeAtBattleEnd", false)):
+			sid = id
+			break
+	var row := {"kind": "micro"}
+	var t := Time.get_ticks_usec()
+	for i in 200:
+		logic._state_add(a, sid)
+		logic._state_remove(a, sid)
+	row.state_add_remove_200 = _ms(t)
+	t = Time.get_ticks_usec()
+	for i in 20000:
+		a.equip_list()
+	row.equip_list_20k = _ms(t)
+	t = Time.get_ticks_usec()
+	for i in 500:
+		a.param_mark_dirty()
+		a.param_refresh()
+	row.param_refresh_500 = _ms(t)
+	t = Time.get_ticks_usec()
+	for i in 20000:
+		a.skills()
+	row.skills_20k = _ms(t)
+	t = Time.get_ticks_usec()
+	for i in 20000:
+		a.states()
+	row.states_20k = _ms(t)
+	t = Time.get_ticks_usec()
+	for i in 200:
+		a.refresh_passive()
+	row.refresh_passive_200 = _ms(t)
+	t = Time.get_ticks_usec()
+	for i in 20000:
+		a.all_traits()
+	row.all_traits_20k = _ms(t)
+	t = Time.get_ticks_usec()
+	for i in 20000:
+		for k in 8:
+			a.param(k)
+	row.param_read_160k = _ms(t)
+	logic.end_battle(0)
+	emit(row)
+	XState.current = null
