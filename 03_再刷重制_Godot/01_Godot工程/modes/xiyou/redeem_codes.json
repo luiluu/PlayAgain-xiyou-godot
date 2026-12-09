@@ -1,0 +1,27 @@
+{
+	"codes": [
+		{
+			"hash": "1502ed7e97bf2b78ab454c98bbc1808e9d65bb747499d98dd184386e68c703af",
+			"salt": "honghuang-redeem-v2",
+			"rule": "once_device",
+			"titles": [
+				52,
+				53
+			],
+			"note": "T508 洪荒首通玩家（洪荒首证＋洪荒·阿夜），本机兑一次本机永久拥有（缺发行密钥时退回只记当前存档）"
+		},
+		{
+			"hash": "c833b83591d5cbf3808ec3d268064a7ada463cca1f61420c480cef258f3925d9",
+			"salt": "redeem-v1",
+			"rule": "weekly",
+			"weekday": 4,
+			"items": [
+				{
+					"id": 2867,
+					"count": 5
+				}
+			],
+			"note": "T786 每周四锻造锤通用兑换码（锻造锤×5，按设备每周四限兑一次）"
+		}
+	]
+}
