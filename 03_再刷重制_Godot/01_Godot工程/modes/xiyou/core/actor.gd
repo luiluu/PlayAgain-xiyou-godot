@@ -50,15 +50,29 @@ func setup(id: int) -> XActor:
 ## 专武·特效吸取（CodexV029.absorb）：技能页用它打开吸取页（XSkillScene.open_absorb → XMerchant29Page absorb 模式，XAffixAbsorb）。
 const AFFIX_ABSORB_SKILL := 10455
 static var _absorb_src = null
+static var _absorb_sig := -1
+static var _absorb_probe: Array = []
 static var _absorb_owners := {}  # 武器号 → 所属角色号
 static var _absorb_ids := {}
+
+static func _absorb_cache_sig(tq: bool) -> int:
+	return (1 if tq else 0) \
+		| (2 if XImportedBalance.RELEASE_CANGLONG else 0) \
+		| (4 if XImportedBalance.RELEASE_XUFENG else 0) \
+		| (8 if XImportedBalance.RELEASE_RIMURU else 0) \
+		| (16 if XImportedBalance.RIMURU_TIANQI else 0)
 
 ## CodexAbyssMerchant.absorbOwners：武器（有名字、非 <CodexHiddenEquipment>；CodexV029.hiddenGear 恒假）备注 <req_actors: …> 里
 ## 有名字、不在隐藏／禁用名单的角色（CodexV029.hiddenActors 都在 XImportedBalance 禁用名单里）
 static func absorb_owners(weapon_id: int) -> Array:
 	var weapons = XDB.table("Weapons")
-	if not is_same(weapons, _absorb_src):
+	var tq := XTextFix.tq_on()
+	var sig := _absorb_cache_sig(tq)
+	var probe_diff := (not _absorb_probe.is_empty() or not XImportedBalance.probe_enabled.is_empty()) and _absorb_probe != XImportedBalance.probe_enabled
+	if not is_same(weapons, _absorb_src) or sig != _absorb_sig or probe_diff:
 		_absorb_src = weapons
+		_absorb_sig = sig
+		_absorb_probe = XImportedBalance.probe_enabled.duplicate()
 		_absorb_owners = {}
 		_absorb_ids = {}
 		var re := RegEx.create_from_string("(?i)<req_actors\\s*:\\s*([^>]+)>")
@@ -75,7 +89,7 @@ static func absorb_owners(weapon_id: int) -> Array:
 			var ids := []
 			for n in num.search_all(m.get_string(1)):
 				var aid := int(n.get_string())
-				if not str(XDB.rec("Actors", aid).get("name", "")).is_empty() and not XImportedBalance.is_disabled_actor(aid):
+				if not str(XDB.rec("Actors", aid).get("name", "")).is_empty() and not XImportedBalance.is_disabled_actor(aid, null, tq):
 					ids.append(aid)
 					_absorb_ids[aid] = true
 			if not ids.is_empty():

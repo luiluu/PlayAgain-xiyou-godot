@@ -14,6 +14,11 @@ extends RefCounted
 const KEY := "_codexAbsorbed29"
 const VIEW_FLAG := "_codexAbsorbView29"
 const EXTRA_KEY := "_codexExtraAffix29"
+## 西游档读档／入队补学 10455「专武·特效吸取」（补齐 installIntegratedV029Runtime.js U.sync 的 extractSaveContents 钩子，T779）。
+## 老西游档里在角色解放前（如 T411 前的 152 徐凤年、T708 前的 166 利姆露）或 fdde72b1b 前已建档的角色，
+## XState.from_dict 用 row.skills 覆盖 skill_ids 后会缺 10455；仅西游档补学，天启篇零变化。
+## 回退：SYNC_ON_LOAD = false（回到仅 setup 时学 10455，读档／入队不补）。
+static var SYNC_ON_LOAD := true
 
 ## 吸取后加一（让视图缓存全部重建）
 static var revision := 0
@@ -257,3 +262,29 @@ static func absorb(s: XState, target: Dictionary, material: Dictionary, d: Dicti
 	for a in s.members():
 		a.refresh_passive()  # CodexV029.refresh
 	return ""
+
+
+## 西游档单角色补学 10455（开放专武所属角色若未学 10455 则补学并刷新被动）；天启篇恒返回 false
+static func sync_actor(a: XActor, s: XState = null) -> bool:
+	if not SYNC_ON_LOAD or a == null:
+		return false
+	var st := s if s != null else XState.current
+	if st != null and XTianqi.active(st):
+		return false
+	if XActor.is_absorb_actor(a.actor_id) and not a.skill_ids.has(XActor.AFFIX_ABSORB_SKILL):
+		a.learn_skill(XActor.AFFIX_ABSORB_SKILL)
+		a.refresh_passive()
+		return true
+	return false
+
+
+## XState.from_dict 末尾调用（对照原版 installIntegratedV029Runtime.js U.sync）：
+## 仅西游档遍历存档内已建角色，给当前开放专武所属但缺 10455 的角色补学；天启篇直接返回 0
+static func after_load(s: XState) -> int:
+	if not SYNC_ON_LOAD or s == null or XTianqi.active(s):
+		return 0
+	var changed := 0
+	for a in s.actors.values():
+		if a is XActor and sync_actor(a, s):
+			changed += 1
+	return changed
