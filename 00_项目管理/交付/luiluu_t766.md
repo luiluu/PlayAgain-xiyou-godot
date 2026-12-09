@@ -1,11 +1,11 @@
 # 交付：luiluu/t766
 
-- 车道／工作者：T766 李逍遥多段攻击卡顿（R1 返修）／小A（Neon＋high）
+- 车道／工作者：T766 李逍遥多段攻击卡顿（R2 返修）／小A（Neon＋high）
 - 状态：可合并
 
 ## 变更记录草稿
 
-## 2026-12-09 【小A·未经审查】T766：李逍遥多段攻击合批／免快照／弹字限量 96／精简演出及天启专武普攻修复（含 R1 返修）（dev.待定）
+## 2026-12-09 【小A·未经审查】T766：李逍遥多段攻击合批／免快照／弹字限量 96／精简演出及天启专武普攻修复（含 R1/R2 返修）（dev.待定）
 
 - **排查与定位**：先核实李逍遥（Actor 165）全部多段技能段数并四维分解卡顿：
   - 西游档 `9926 万剑归宗`（`scope=2` 敌方全体，必中物理）：`yepSeq` 为 `whole` 1 段 ＋ `target` 10 段共 11 段/次（`target` 含 `Animation 1035` 与 10 处 `wait` 合计 156 帧）；专武 `78 戮仙剑`/`92 天外天·轩辕剑` 带 `<Replace Attack: 9926>` 且被动 `9930 人剑合一` 开战挂 `State 2564`（`attack_times_add +3`），裸装装专武即 `times=4`（每敌 44 段、8 敌 352 段），叠连击可达 `times=8～20+`（每敌 88～220 段、8 敌 704～1,760 段）。
@@ -17,7 +17,7 @@
     2. `LIGHT_EXTRA`（免快照）：西游档 `9926` 合批扣血与逐段兜底期间开启 `XResourceContext.light = true` 免拍 `before/after` 详细快照并跳过 `effectJournal.duplicate(true)`；逐段兜底始终保留每段当场实时 `logic.mark_views(got)`。
     3. `POPUP_CAP`（弹字上限 96，D319）：西游档 `9926` 单次行动每目标最多显示 96 个 HP 伤害数字（保留暴击样式，与轮回 1460/1461、`started_popups`、`user_popups` 共用同一 96 上限），超出段数照常结算不弹字。
     4. `COMPACT_SEQ`（精简全体演出＋分片停点）：李逍遥全体剑招（西游档 `9926`、天启篇 `9926`/`10753`）将 `target` 阶段逐目标重播的剑雨合并为 1 轮全体剑雨动画，并按分片停点（西游档每 4 敌、天启篇每 3 段，停点间 `WAIT 1`）摊平单帧耗时；仅对单一无状态变化且非反击/反射的普通中间主攻段标 `compact_hit` 跳过 7 帧空日志等待，并保留每条作用指令后的公共事件检查点；结算顺序、目标顺序、随机流与伤害击杀完全不变。
-  - `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/damage.gd`：`XDamage._calculate` 支持内部可选键 `_batch_report`/`_capture_report` 供合批复用预备帧；未传时零变化。
+  - `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/damage.gd`：`XDamage._calculate` 复用已并入 `main` 的 T780 `_batch_report`/`_capture_report` 预备帧接口（合入 `github/main` `bb96f8216` 后本分支对 `damage.gd` 与 `main` 零差异）。
   - `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/actor.gd`：新增 `XActor.REPLACE_ATTACK_TIANQI_VIEW := true`，天启篇（`XTianqiSkills.cards_on()`）下 `replace_attack_objects()` 过 `XTianqiSkills.gear_view(e)`，修通专武 78/92→`10753` 与白晶晶 1620/1622/1690→`10720`；西游档零改动。
   - 接线文件：`modes/xiyou/battle/action_sequence.gd`、`battle_logic.gd`、`battle_scene.gd`、`combo_counter.gd`、`sequence_player.gd`。
 - **R1 返修（针对小o 核查报告全部 7 项逐条修复）**：
@@ -31,10 +31,14 @@
     3. `battle_scene.gd:2931` 受伤动作判据改为 `float(shown.hp) > 0.0 or (XXiaoyao.BATCH_HITS and bool(l.get("batched_damaged", false)))`，仅在合批日志显式标记 `batched_damaged` 且开关开启时生效，不再触碰智识附伤等既有的 `combo_hp` 字段。
   - **P3-3 `started_popups` 与 `user_popups` 计入 96 上限**：`_apply_popup_cap_to_hit` 按 `battle_scene.gd:_hit_visual` 实际渲染顺序（`started_popups` 前段 → `extra` → `extra_popups` → 主击 → `started_popups` 后段，以及无论是否命中的 `user_popups`）统一扣减 96 预算，超额 HP 行复制后置 `hpAffected = false`（保留 MP/TP/状态行）。
   - **P3-4 NaN 回退还原随机流与弹字额度**：`_resolve_batched` 在每段抽数前记录 `XRandomStream` 的 `_rng.state`/`draws`/`journal.size()`/`error`，遇到 `NAN` 时立即回滚随机流状态，并在循环尾退还未实际使用的弹字额度（`_refund_popup_budget`）；若第 0 段即异常则不产生空合批日志，整组交回 `_run_step_hits` 无损逐段重试。
+- **R2 返修（针对小o R1 复核报告两项 P2 逐条修复，并合入含 T780 的 `github/main` `bb96f8216`）**：
+  - **P2-1 公共事件改动目标后合批用旧伤害**：新增 `XXiaoyao.invalidate_damage_cache(logic)` 遍历清空当前及全部外层 `_xiaoyao_act` 帧的 `dmg_cache`，并在 `action_sequence.gd:_checkpoint()` 中记录 `had_reserved := XBattleCommonEvent.direct_reserved(logic) > 0`，只要真正跑过公共事件（`had_reserved or not ev.is_empty()`，哪怕静默事件无任何可播放记录 `ev == []`）即在 `ev.is_empty()` 早返前立即作废外层整次行动的伤害查表；同步在 `XXiaoyao._cache_sig()` 中补充 `t.enemy_id` 作为纵深兜底。
+  - **P2-2 同一分片多次反击画面互相覆盖**：在 `sequence_player.gd` 新增 `_pending_results` 队列与 `_split_before_next_reaction`／`_play_results_chunk`，当单条 `ACTION EFFECT` 结算记录含 ≥ 2 次 `counter`/`reflect` 时，在第二次反击／反射组前（`after_hit` 反击连同前一条触发它的主击 `hit` 一并切出，保持外层 `pushBaseLine`/`popBaseLine` 成对）拆段暂存并交还播放循环；等前一次反击播报横幅、`MESSAGE_SPEED`、反击攻击动画等待与日志方法队列全部结束后再于后续帧播放下一段反击（0 或 1 次反击时 100% 走原路径，零帧差）。
+  - **合入 `github/main`（dev.1070，含 T780）**：`damage.gd` 全量沿用 T780 超集实现（已内置 `_batch_report`/`_capture_report`）；`sequence_player.gd` 合并保留 T766 更严格的 `compact_hit` 守卫（兼容 T766 与 T780）及 R2 多次反击拆段；`action_sequence.gd` 并存 `XXiaoyao.compact_active` 与 `XRimuru.compact_seq_active`；合并后重跑 `xiyou_xiaoyao_batch`（177/177）、`xiyou_rimuru_perf`（68/68）、`xiyou_sequence_visual`（73/73）全部通过。
 - **实测收益（8 敌大敌群 Troop 357，R1 返修后重测）**：
   - 西游档 `9926` 裸装戮仙剑 `times=4`（352 段）：逻辑 `1,829.4 ms → 141.5 ms`（**12.9×**），画面默认速 `84.62 s → 2.88 s`（**29.3×**），4 倍速 `54.70 s → 2.71 s`（**20.2×**），最大帧间隔 `186.4 ms → 56.0 ms`（>100ms 帧 `1 → 0`）；`times=20`（1,760 段）逻辑 `8,122.1 ms → 159.5 ms`（**50.9×**）。
   - 天启篇 `10753` 专武普攻 `times=2`（48 段，修前错打 160 段 `9926`）：逻辑 `502.5 ms`，画面 `41.11 s → 3.22 s`（**12.8×**），最大帧间隔 `171.5 ms → 51.0 ms`（>100ms 帧 `2 → 0`）；天启 `9926` 主动 `times=1`（80 段）：逻辑 `833.3 ms`，画面 `~21 s → 3.35 s`，最大帧间隔 `49.6 ms`。
-- **测试与验证**：对照专项 `tests/xiyou_xiaoyao_batch.tscn` **169 / 169 通过**（原有 143 项＋R1 新增 26 项：P1 狂妄首领自穿/队友贡献、P2-1 31 次检查点及中途 `aborted` 中断、P2-2 逐段实时 `views` 及非必中反击日志保护、P3-1 0.1% 吸血守卫、P3-2 四开关独立性/恢复 `effectJournal`/`batched_damaged`、P3-3 `started_popups`＋`user_popups` 96 上限、P3-4 第 0 段与中途 NaN 回滚随机流与弹字额度）；语法检查 0 问题（1,387 个 `.gd`）、发行空壳 check 0、随机守卫 0、回退开关覆盖 0 新增缺口、工具快速回归 25/25 全通过；云端 `--mode full` 918 场景 16 片全通过（run `48250738065`）。
+- **测试与验证**：对照专项 `tests/xiyou_xiaoyao_batch.tscn` **177 / 177 通过**（含原有 169 项＋R2 新增 8 项：两敌 336 原地变身 `嘤嘤怪→哥布林` 首个重用非零档位伤害／全 40 段伤害／B 最终 HP／伤害账／RNG 与逐段一致、静默无日志公共事件作废查表、同一紧凑 `ACTION EFFECT` 内 A/B 两位反击者各有可见横幅播报且动画先后严格不重叠、非 `after_hit` 拆段下标）；反向验证 `反向验证.py` 两项全部咬住；关联专项 `xiyou_sequence_visual` 73/73、`xiyou_t707_seq_ce` 195/195、合入 T780 后 `xiyou_rimuru_perf` 68/68 全过；语法检查 0 问题（1,393 个 `.gd`）、发行空壳 check 0、随机守卫 0、回退开关覆盖 0 新增缺口、工具快速回归 25/25 全通过；云端 `--affected` 677 场景 16 片全通过（run `48293989275`）。
 - 玩家可见：优化李逍遥多段剑招在战斗中的演出与结算流畅度并限制单目标单次弹字上限，解决高连击时明显卡顿的问题，实际伤害与击杀判定保持不变。
 
 ## 优化登记草稿
@@ -46,7 +50,7 @@
 
 ## 交接板
 
-- 下一步：交小o 复核 R1（重点核 P1 狂妄首领分段、P2-1 公共事件检查点、P2-2 实时快照与反击日志、以及 P3-1～P3-4 四项），复核通过后并入 0.05.02。
+- 下一步：交小o 复核 R2（重点核 P2-1 公共事件 336 原地变身／静默事件后作废外层伤害查表、P2-2 同一紧凑分片内多次反击拆段不覆盖，以及合入 T780 后的 `sequence_player.gd`／`action_sequence.gd` 并存兼容），复核通过后交总装合批并入 0.05.02。
 - 用户试玩说明：李逍遥带戮仙剑／轩辕剑或多段连击施放万剑归宗时不再长时间卡顿，单目标单次行动最多显示 96 个伤害数字，实际伤害与击杀判定完全不变。
 - 需要用户决定：无（照 T730 / D319 既定方案与默认接受的优化口径实现）。
 
@@ -62,13 +66,13 @@
 
 | 函数／开关 | 调用方 N 处（附 grep 命令） | 逐处结论 |
 | --- | --- | --- |
-| `XDamage._calculate` | 2 处（`git grep -nE '[^[:alnum:]_]_calculate[[:space:]]*\(' -- '*.gd'`） | ① `modes/xiyou/core/damage.gd:13`（`calculate` 内部转发）、② `modes/xiyou/core/damage.gd:26`（定义）。仅在入参 `opts` 显式带内部键 `_batch_report`（复用外部预备帧）或 `_capture_report`（导出预备帧）时生效；其余所有调用方未传这两键，行为与原版逐行一致。 |
+| `XDamage._calculate` | 0 处分叉（已合入 `github/main` `bb96f8216` 含 T780） | T780 已将 `_batch_report`/`_capture_report` 预备帧接口并入 `main` 且完全兼容 T766；合入 `main` 后本分支对 `damage.gd` 零改动。 |
 | `XActor.replace_attack_objects` / `XActor.REPLACE_ATTACK_TIANQI_VIEW` | 7 处（`git grep -nE '[^[:alnum:]_]replace_attack_objects[[:space:]]*\(' -- '*.gd'`） | ①② `battler.gd:762,764`（基类与 `_attack_skill_id_now`）、③ `actor.gd:1358`（本次修改）、④ `enemy.gd:445`（敌方覆写）、⑤⑥⑦ 其余基类／测试转发。仅在 `REPLACE_ATTACK_TIANQI_VIEW` 为真且 `XTianqiSkills.cards_on()`（天启篇）时把装备过 `XTianqiSkills.gear_view(e)`；西游档跳过该分支零改动，天启篇仅影响覆盖表含 `Replace Attack` 的 5 件武器（78/92→10753、1620/1622/1690→10720），均有专项断言。 |
-| `XActionSequence.run` / `XActionSequence._action_effect` | `_action_effect` 3 处（`git grep -nE '[^[:alnum:]_]_action_effect[[:space:]]*\(' -- '*.gd'`）；`run_action_effect` 2 处（`git grep -nE '[^[:alnum:]_]run_action_effect[[:space:]]*\(' -- '*.gd'`） | ① `action_sequence.gd:212`（序列主循环分派）、② `action_sequence.gd:333`（定义，新增 `XXiaoyao.run_action_effect` 在 `COMPACT_SEQ=false` 时保持另三开关独立生效）、③ `modes/xiyou/core/toji.gd`（甚尔覆写调用）。仅当出招者为李逍遥且技能为 `9926`/`10753` 时 `XXiaoyao` 才激活，四开关全关时直接早返零变化；`begin_action`/`end_action` 采用压栈还原，嵌套强制行动不破坏外层状态。 |
+| `XActionSequence.run` / `_action_effect` / `_checkpoint` | `_action_effect` 3 处；`_checkpoint` 5 处（`git grep -nE '[^[:alnum:]_]_checkpoint[[:space:]]*\(' -- '*.gd'`） | ① `action_sequence.gd:117-122` 与 T780 `XRimuru.compact_seq_active` 并存不互斥；② `_action_effect` 接入 `XXiaoyao.run_action_effect`（`COMPACT_SEQ=false` 时另三开关独立生效，全关早返）；③ `_checkpoint` 在真正跑过公共事件（`had_reserved or not ev.is_empty()`）后先调 `XXiaoyao.invalidate_damage_cache(logic)` 再判 `ev.is_empty()`，静默无日志事件同样作废外层伤害查表。 |
 | `XBattleLogic._apply_core` | 4 处（`git grep -nE '[^[:alnum:]_]_apply_core[[:space:]]*\(' -- '*.gd'`） | ①② `battle_logic.gd` 内部 `apply_action`/`_apply_core`、③④ `battle_logic.gd` 与测试转发。仅当 `XXiaoyao.is_light_fallback(self)` 为真（即西游档李逍遥 `9926` 退回逐段且 `LIGHT_EXTRA=true`）时临时开启 `_action_resources.light = true` 并跳过 `effectJournal.duplicate(true)`，其余所有行动零改动。 |
 | `XBattleScene._hit_visual` | 13 处（`git grep -nE '[^[:alnum:]_]_hit_visual[[:space:]]*\(' -- '*.gd'`） | 全部 13 处均在 `modes/xiyou/battle/battle_scene.gd` 内部与测试调用。本次读取可选键 `combo_hits`（默认 1）、`extra_popups`（默认空）、`suppress_main_popup`（默认 `false`），受伤动作补判仅在 `XXiaoyao.BATCH_HITS` 为真且日志显式带 `batched_damaged == true` 时生效，不触碰既有的 `combo_hp` 字段。 |
 | `XComboCounter.applied` | 35 处粗数（`git grep -nE '[^[:alnum:]_]applied[[:space:]]*\(' -- '*.gd'`，含同名方法；`combo.applied` 实际仅 2 处：`battle_scene.gd:2904`、`tests/xiyou_t714_amulets.gd:164`） | 在参数列表末尾新增默认参数 `count := 1`，原 5 参调用方零改动；仅 `battle_scene.gd` 透传 `combo_hits` 以便合批单条日志正确累加连击数。 |
-| `XSequencePlayer._play_results` | 6 处（`git grep -nE '[^[:alnum:]_]_play_results[[:space:]]*\(' -- '*.gd'`） | 全部在 `sequence_player.gd` 内部分派。仅当日志项显式含 `compact_hit == true` 且无状态变化/死亡、且不涉及 `counter_next`/`after_hit_counter` 外层基线配对时才跳过 7 帧空日志等待；反击命中与状态变化条目照旧完整执行。 |
+| `XSequencePlayer._play_results` / `_play_results_chunk` | `_play_results` 5 处（全在 `sequence_player.gd` 内）；`_play_results_chunk` 2 处（`_step` 与 `_exec("ACTION EFFECT")`） | ① 合并保留 T766 更严格的 `compact_hit` 守卫（兼容 T780）；② 单条 `ACTION EFFECT` 含 0 或 1 次 `counter`/`reflect` 时 100% 沿用原路径（`xiyou_sequence_visual` 73/73 逐帧一致）；含 ≥ 2 次时在第二次反击／反射组前拆段暂存 `_pending_results` 并交还播放循环，待前一次反击横幅与动画等待全部结束后再播下一段。 |
 | 新增模块与四开关 `XXiaoyao.BATCH_HITS`／`LIGHT_EXTRA`／`POPUP_CAP`／`COMPACT_SEQ`（默认全 `true`） | 仅 `xiaoyao.gd`、`action_sequence.gd`、`battle_logic.gd`、`battle_scene.gd`、`tests/xiyou_xiaoyao_batch.gd`、`tests/t766_xiaoyao_lag.gd` 引用 | 四开关均真正独立可回退为 `false`（关闭 `COMPACT_SEQ` 不绕过另三开关，关闭 `LIGHT_EXTRA` 恢复完整 `effectJournal`，四开关全关 100% 回到原行为），且前三开关仅西游档生效，不污染天启篇或任何其他角色。 |
 
 ## 排查与修前修后耗时对比
@@ -98,26 +102,45 @@
 | 天启 10753 专武普攻 `times=2`（修前错打 9926 160 段；10753 `times=1` 24 段） | 6 / 48（修前错 160 / 24） | 1,640.6 ms（错 9926） / 256.8 ms（24 段） | **502.5 ms**（48 段） | 3.3×（较错 9926） | 41.11 s（2,467 帧，错 9926） / 14.45 s（867 帧，24 段） | **3.22 s**（193 帧） | **12.8× / 4.5×** | **171.5 → 51.0 ms**（2 → 0 帧） |
 | 天启 9926 主动 `times=1` | 10 / 80 | 586.2 ms（80 段） | **833.3 ms**（80 段，含完整钩子逐段保真） | — | 41.11 s（错 160 段） / 估算 ~21 s（80 段） | **3.35 s**（201 帧） | **~6.3×** | **171.5 → 49.6 ms**（2 → 0 帧） |
 
+## R2 返修明细（针对小o R1 复核两项 P2）
+
+| 退回项 | 根因与修复 | 源码位置 | 新增专项与反向验证 |
+| --- | --- | --- | --- |
+| **P2-1 公共事件改动目标后合批用旧伤害** | R1 分片内允许执行公共事件检查点，若事件用 336 原地变身或静默改变量/属性（不改目标对象/状态/buff，甚至 `ev` 为空无可见日志），外层行动 `dmg_cache` 仍命中旧查表。新增 `XXiaoyao.invalidate_damage_cache(logic)` 沿 `_xiaoyao_act` 栈清空当前及全部外层行动 `dmg_cache`，在 `XActionSequence._checkpoint()` 真正执行公共事件后（`had_reserved or not ev.is_empty()`，早于 `if ev.is_empty(): return`）立即作废查表；同步将 `t.enemy_id` 加入 `_cache_sig()`。 | `modes/xiyou/core/xiaoyao.gd:94–106,784`；`modes/xiyou/battle/action_sequence.gd:398–404` | `tests/xiyou_xiaoyao_batch.gd` `r2_p2_1_336_*`（两敌 `嘤嘤怪→哥布林` 336 原地变身、万剑归宗 `times=4`，验证变身后首个重用非零档位伤害、40 段全量伤害、B 最终 HP、伤害账与 RNG 均与逐段路径一致）＋`r2_p2_1_silent_ce_invalidates_cache`（静默 122 改变量事件 `ev=[]` 仍清空毒化缓存）；`反向验证.py` 去掉作废调用后**咬住了**。 |
+| **P2-2 同一分片多次反击画面互相覆盖** | 同一条紧凑 `ACTION EFFECT` 内 A、B 两次反击被 `_play_results` 同帧遍历，后一次 `counter` 立即覆盖 `scene._banner`、`wait_count` 并同帧启动两次反击动画。在 `XSequencePlayer` 新增 `_pending_results`、`_split_before_next_reaction` 与 `_play_results_chunk`：当单条 `ACTION EFFECT` 含 ≥ 2 次 `counter`/`reflect` 时，在第二次反击／反射组前（`after_hit` 连同前一条触发主击 `hit` 一并保留给下一段以维持外层基线成对）拆段暂存并交还播放循环；待前一次反击横幅、等待、攻击动画与日志方法队列完成后再播下一段；0/1 次反击完全沿用原路径。 | `modes/xiyou/battle/sequence_player.gd:41–43,112–116,360–361,513–539` | `tests/xiyou_xiaoyao_batch.gd` `r2_p2_2_*`（两敌非必中物理变体、`CombatSkillAnimation=true`，确认 A/B 反击落同一紧凑 `ACTION EFFECT`，经 `XSequencePlayer` 逐帧核实 A/B 各有可见播报横幅且全部反击动画窗口严格先后不重叠、B 播报与动画均始于 A 动画结束后；另验非 `after_hit` 拆段下标）；`反向验证.py` 去掉拆段后**咬住了**。 |
+
+### 与 T780（dev.1070）重叠文件合并说明
+
+已将 `github/main`（`bb96f8216`，含 T780）合入本分支 `luiluu/t766`（合并提交 `d50495cd4`），三处重叠文件均已无损合并、无任何冲突遗留：
+- `modes/xiyou/core/damage.gd`：T780 已包含 `_batch_report`/`_capture_report` 超集实现，全量沿用 `main`（本分支与 `main` 零差异）。
+- `modes/xiyou/battle/sequence_player.gd`：合并保留 T766 更严格的 `compact_hit` 守卫（兼容 T766 与 T780），并叠加 R2 `_play_results_chunk` 多次反击拆段。
+- `modes/xiyou/battle/action_sequence.gd`：`XXiaoyao.compact_active`（`whole`/`target`）与 `XRimuru.compact_seq_active`（`target`）并存；`_checkpoint` 作废伤害查表仅影响李逍遥。
+
 ## 待交叉核查（核心文件清单）
 
-本次改动涉及核心战斗结算链，请重点复核 R1 改动：
-- `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/xiaoyao.gd`（P1 狂妄／首领分段守卫、P2-1 每条作用指令公共事件检查点与压栈隔离、P2-2 逐段当场实时 `mark_views` 与 `_can_compact_hit` 反击/状态保护、P3-1 吸血标签/系数守卫、P3-2 四开关独立性/恢复 `effectJournal`、P3-3 `started_popups`/`user_popups` 计入 96 预算、P3-4 NaN 回滚随机流与弹字额度）
-- `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/damage.gd`（`_calculate` 可选键 `_batch_report`／`_capture_report`）
-- `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/actor.gd`（`REPLACE_ATTACK_TIANQI_VIEW` 与天启 `gear_view` 接入）
-- `03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/action_sequence.gd`、`battle_logic.gd`、`battle_scene.gd`、`combo_counter.gd`、`sequence_player.gd`（5 处战斗接线）
+本次改动涉及核心战斗结算链，请重点复核 R2 改动及与 T780 合并处：
+- `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/xiaoyao.gd`（R2 新增 `invalidate_damage_cache` 与 `_cache_sig` 含 `t.enemy_id`；及 R1 全部 7 项守卫与检查点）
+- `03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/action_sequence.gd`（R2 `_checkpoint()` 跑过公共事件即作废外层伤害查表；与 T780 `XRimuru.compact_seq_active` 并存）
+- `03_再刷重制_Godot/01_Godot工程/modes/xiyou/battle/sequence_player.gd`（R2 `_pending_results`／`_split_before_next_reaction`／`_play_results_chunk` 同分片多次反击拆段；与 T780 共用 `compact_hit` 守卫）
+- `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/actor.gd`、`battle_logic.gd`、`battle_scene.gd`、`combo_counter.gd`（R0/R1 接线，R2 无新增改动）
 
 ## 验证
 
-- **对照专项**：`tests/xiyou_xiaoyao_batch.tscn` **169 / 169 通过**（含原有 143 项＋R1 新增 26 项反例断言：P1 狂妄首领自穿 42 盛名/[9,9,9] 分段/扬名物攻/总伤/击杀账与队友贡献 28 盛名、P2-1 31 次公共事件检查点与中途 `aborted` 中断、P2-2 `LIGHT_EXTRA` 开/关逐段实时 `views` 与非必中物理反击 0 条误标 `compact_hit`、P3-1 0.1% 吸血守卫、P3-2 关 `COMPACT_SEQ` 仍独立合批/免快照/限弹及关 `LIGHT_EXTRA` 恢复 `effectJournal`＋`batched_damaged`、P3-3 `started_popups`/`user_popups` 96 上限、P3-4 第 0 段与中途 NaN 回滚随机流与弹字额度）。
-- **性能探针**：`tests/t766_xiaoyao_lag.tscn` 无头逻辑＋画面实测完成，修前与 R1 修后对比见上表。
+- **对照专项（R2＋合入 T780 后复跑）**：
+  - `tests/xiyou_xiaoyao_batch.tscn`：**177 / 177 通过**（105 秒，含 R0 143 项＋R1 26 项＋R2 新增 8 项：`r2_p2_1_336_transformed_and_batched`、`r2_p2_1_336_first_reused_bucket_exact`、`r2_p2_1_336_b_hp_and_ledger_exact`、`r2_p2_1_silent_ce_invalidates_cache`、`r2_p2_2_counters_in_same_compact_chunk`、`r2_p2_2_both_counters_visible_banners`、`r2_p2_2_counters_sequential_no_overlap`、`r2_p2_2_split_non_after_hit`）。
+  - `tests/xiyou_sequence_visual.tscn`：**73 / 73 通过**（39 秒，含 `s104` 反击致死逐帧参照）。
+  - `tests/xiyou_rimuru_perf.tscn`：**68 / 68 通过**（21 秒，确认合入 T780 后利姆露无任何回归）。
+  - `tests/xiyou_t707_seq_ce.tscn`：**195 / 195 通过**（107 秒，序列公共事件检查点回归）。
+  - **反向验证**（`反向验证.py`）：去掉 R2 P2-1 作废查表与去掉 R2 P2-2 多次反击拆段，两项均**咬住了**。
+- **性能探针**：`tests/t766_xiaoyao_lag.tscn` 无头逻辑＋画面实测完成，修前与修后对比见上表。
 - **截图**：不涉及界面视觉改版，无新增截图。
 - **工具与门禁**：
-  - `python3 03_再刷重制_Godot/07_开发环境/语法检查.py`：1,387 个 `.gd`，0 个问题。
+  - `python3 03_再刷重制_Godot/07_开发环境/语法检查.py`：1,393 个 `.gd`，0 个问题。
   - `python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check`：退出码 0（102 个脚本，1,087 个函数齐备）。
   - `python3 03_再刷重制_Godot/07_开发环境/随机守卫.py`：通过（105 个天启篇脚本无未注明全局随机）。
   - `python3 03_再刷重制_Godot/07_开发环境/回退开关覆盖.py`：退出码 0，无新增缺口。
-  - `python3 03_再刷重制_Godot/07_开发环境/工具回归.py`：25 / 25 全部通过（191 秒）。
-- **云端选测（`--mode full`）**：提交 `dd421d3438`（`ci-full/luiluu/t766`），整轮 **918 个场景、16 片全部通过**，最长一片 20.8 分钟（偶发 1 个 `xiyou_t587_touch_offset.tscn` 并行失败、单跑通过，与本车道无关）；运行页：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/48250738065 。
+  - `python3 03_再刷重制_Godot/07_开发环境/工具回归.py`：25 / 25 全部通过（154 秒）。
+- **云端选测（`--affected`）**：提交 `52384eec87`（`ci/luiluu/t766`，基准 `a3b10d6329`），**677 个场景、16 片全部通过**（最长一片 21.3 分钟，0 失败）；运行页：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/48293989275 。（全量测试按 12-09 新口径由总装合批统一跑一次。）
 - **交付自检**：本交付单提交后运行 `python3 03_再刷重制_Godot/07_开发环境/交付自检.py`（退出码 0）。
 
 ## 本分支提交
@@ -125,4 +148,7 @@
 - `0dba4c6e7` T766：李逍遥多段攻击合批／免快照／弹字限量96／精简演出及天启专武普攻修复
 - `64187bf00` T766：补充交付单（含修前修后实测与云端 full 选测 48238281764 结果）
 - `dd421d343` T766 R1：修狂妄首领分段／公共事件检查点／实时快照与反击日志及四项 P3
-- （本提交）T766 R1：更新交付单（含 P1/P2/P3 返修明细、169/169 专项、卡顿重测与云端 full 选测 48250738065 结果）
+- `9a5df079e` T766 R1：更新交付单（含 P1/P2/P3 返修明细、169/169 专项、卡顿重测与云端 full 选测 48250738065 结果）
+- `52384eec8` T766 R2：修公共事件后伤害查表作废与同分片多次反击逐帧不覆盖及两项专项
+- `d50495cd4` T766 R2：合入 github/main（含 T780 dev.1070，保留 T780 damage.gd 并合并 sequence_player.gd compact_hit 守卫）
+- （本提交）T766 R2：更新交付单（含 R2 返修明细、T780 合并说明、177/177 专项与云端 affected 677 场景全过 run 48293989275 结果）
