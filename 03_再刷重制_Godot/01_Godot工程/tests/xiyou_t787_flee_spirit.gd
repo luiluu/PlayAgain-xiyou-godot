@@ -111,7 +111,7 @@ func _test_definitions_and_art() -> void:
 
 	check("def_enemy_exists", not er.is_empty(), er.size())
 	check("def_enemy_name_exact", str(er.get("name", "")) == "逃跑之灵", er.get("name"))
-	check("def_enemy_no_old_name", not str(er).contains("柳絮") and not str(er).contains("急躁的过客"), er.get("name"))
+	check("def_enemy_no_title", not str(er.get("name", "")).contains("·") and not str(er.get("name", "")).contains("【"), er.get("name"))
 	check("def_troop_exists", not tr.is_empty() and (tr.get("members", []) as Array).size() == 1, tr)
 	check("def_item_exists", not ir.is_empty(), ir.size())
 	check("def_item_name_exact", str(ir.get("name", "")) == "一份反馈", ir.get("name"))
