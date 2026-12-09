@@ -2,8 +2,8 @@
 """【小A·T550】全 158 角色 × 6 层段 × 3 种子宝珠矩阵分片运行与合并脚本。
 
 约束：
-- 同时最多 4 个 Godot 进程（--workers <= 4）
-- 每片 timeout 300 秒
+- 同时最多 2 个 Godot 进程（--workers <= 2）
+- 每片 timeout 300 秒（单人仍超时自动二分拆层段，每批仍严格 timeout 300 秒）
 - 一律 --headless --audio-driver Dummy 与独立临时 HOME，不碰真实存档
 - 逐片检查 VP_TEST_MODE|...|real=false|isolated=false 与退出码 0，合并为单一归档 JSON
 """
@@ -33,12 +33,26 @@ def load_all_actor_ids() -> list[int]:
     return sorted(ids)
 
 
+ALL_SEGMENTS = ["seg1", "seg2", "seg3", "seg4", "seg5", "grad"]
+# 实测 71 诸葛孔明、88 西西卡单人 6 层段超 300 秒，预拆成每批 2 层段（如仍超时继续二分至单层段）
+SPLIT_SEGMENT_ACTORS = {71, 88}
+# 多系高耗时角色单独成片，避免连带同片超时重跑
+HEAVY_ACTORS = {71, 88, 94, 124, 149}
+
+
 def build_shards(ids: list[int], shard_size: int = 10) -> list[list[int]]:
-    # 176 屠苏要跑 4 形态（等于 4 人工作量），单独折算权重避免单片接近 300s
+    # 176 屠苏（4 形态）与多系高耗时角色单独成片，避免单片接近 300s
     shards: list[list[int]] = []
     cur: list[int] = []
     weight = 0
     for aid in ids:
+        if aid in HEAVY_ACTORS:
+            if cur:
+                shards.append(cur)
+                cur = []
+                weight = 0
+            shards.append([aid])
+            continue
         w = 4 if aid == 176 else 1
         if cur and weight + w > shard_size:
             shards.append(cur)
@@ -51,6 +65,37 @@ def build_shards(ids: list[int], shard_size: int = 10) -> list[list[int]]:
     return shards
 
 
+def merge_segment_rows(part_rows_list: list[list[dict]]) -> list[dict]:
+    merged: dict[tuple[int, str], dict] = {}
+    for rows in part_rows_list:
+        for r in rows:
+            key = (int(r["actor_id"]), str(r.get("form", "")))
+            if key not in merged:
+                merged[key] = {
+                    "actor_id": r["actor_id"],
+                    "form": r.get("form", ""),
+                    "name": r["name"],
+                    "role": r["role"],
+                    "tier": r["tier"],
+                    "weapon_slots_grad": r.get("weapon_slots_grad", 3),
+                    "art_fallback": bool(r.get("art_fallback", False)),
+                    "segments": {},
+                }
+            dst = merged[key]
+            dst["art_fallback"] = bool(dst["art_fallback"]) or bool(r.get("art_fallback", False))
+            for sk, sv in (r.get("segments") or {}).items():
+                dst["segments"][sk] = sv
+                if sk == "grad":
+                    dst["weapon_slots_grad"] = r.get("weapon_slots_grad", dst["weapon_slots_grad"])
+    out = []
+    for key in sorted(merged.keys()):
+        row = merged[key]
+        ordered_segs = {sk: row["segments"][sk] for sk in ALL_SEGMENTS if sk in row["segments"]}
+        row["segments"] = ordered_segs
+        out.append(row)
+    return out
+
+
 def run_shard(idx: int, total: int, actor_ids: list[int], seeds: str, cache_dir: Path) -> dict:
     out_file = cache_dir / f"shard_{idx:02d}.json"
     if out_file.is_file():
@@ -61,7 +106,7 @@ def run_shard(idx: int, total: int, actor_ids: list[int], seeds: str, cache_dir:
     rows_acc: list[dict] = []
     elapsed_acc = 0.0
 
-    def _run_group(group: list[int], tag: str) -> tuple[list[dict], float]:
+    def _run_group(group: list[int], segs: list[str], tag: str) -> tuple[list[dict], float]:
         sub_out = cache_dir / f"sub_{idx:02d}_{tag}.json"
         if sub_out.is_file():
             pl = json.loads(sub_out.read_text(encoding="utf-8"))
@@ -86,16 +131,24 @@ def run_shard(idx: int, total: int, actor_ids: list[int], seeds: str, cache_dir:
             f"--seeds={seeds}",
             f"--out={sub_out}",
         ]
+        if len(segs) < len(ALL_SEGMENTS):
+            cmd.append(f"--segments={','.join(segs)}")
         t0 = time.monotonic()
         try:
             proc = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=300)
         except subprocess.TimeoutExpired:
             if len(group) > 1:
                 mid = len(group) // 2
-                print(f"[shard {idx:02d}/{total:02d}] TIMEOUT on {group} -> split into {group[:mid]} + {group[mid:]}", flush=True)
-                r1, e1 = _run_group(group[:mid], f"{tag}a")
-                r2, e2 = _run_group(group[mid:], f"{tag}b")
+                print(f"[shard {idx:02d}/{total:02d}] TIMEOUT on {group} -> split actors {group[:mid]} + {group[mid:]}", flush=True)
+                r1, e1 = _run_group(group[:mid], segs, f"{tag}a")
+                r2, e2 = _run_group(group[mid:], segs, f"{tag}b")
                 return r1 + r2, e1 + e2
+            if len(segs) > 1:
+                mid = len(segs) // 2
+                print(f"[shard {idx:02d}/{total:02d}] TIMEOUT on actor {group[0]} segs={segs} -> split segs {segs[:mid]} + {segs[mid:]}", flush=True)
+                r1, e1 = _run_group(group, segs[:mid], f"{tag}_s1")
+                r2, e2 = _run_group(group, segs[mid:], f"{tag}_s2")
+                return merge_segment_rows([r1, r2]), e1 + e2
             raise
         finally:
             shutil.rmtree(home_dir, ignore_errors=True)
@@ -104,7 +157,7 @@ def run_shard(idx: int, total: int, actor_ids: list[int], seeds: str, cache_dir:
         stderr = proc.stderr or ""
         if proc.returncode != 0:
             raise RuntimeError(
-                f"shard {idx}/{total} ({group}) failed (rc={proc.returncode}, {dt:.1f}s)\nSTDOUT:\n{stdout[-1200:]}\nSTDERR:\n{stderr[-1200:]}"
+                f"shard {idx}/{total} ({group}, segs={segs}) failed (rc={proc.returncode}, {dt:.1f}s)\nSTDOUT:\n{stdout[-1200:]}\nSTDERR:\n{stderr[-1200:]}"
             )
         if "VP_TEST_MODE|entry=t550_orb_matrix_probe|real=false|isolated=false" not in stdout:
             raise RuntimeError(f"shard {idx}/{total} ({group}) missing VP_TEST_MODE guard line:\n{stdout[:600]}")
@@ -115,7 +168,15 @@ def run_shard(idx: int, total: int, actor_ids: list[int], seeds: str, cache_dir:
         pl = json.loads(sub_out.read_text(encoding="utf-8"))
         return pl["rows"], dt
 
-    rows_acc, elapsed_acc = _run_group(actor_ids, "all")
+    if len(actor_ids) == 1 and actor_ids[0] in SPLIT_SEGMENT_ACTORS:
+        parts = []
+        for pi, seg_batch in enumerate([["seg1", "seg2"], ["seg3", "seg4"], ["seg5", "grad"]], start=1):
+            pr, pe = _run_group(actor_ids, seg_batch, f"p{pi}")
+            parts.append(pr)
+            elapsed_acc += pe
+        rows_acc = merge_segment_rows(parts)
+    else:
+        rows_acc, elapsed_acc = _run_group(actor_ids, ALL_SEGMENTS, "all")
     payload = {"actors_arg": ",".join(str(x) for x in actor_ids), "count": len(rows_acc), "rows": rows_acc}
     out_file.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
     print(f"[shard {idx:02d}/{total:02d}] OK actors={len(actor_ids)} rows={len(rows_acc)} elapsed={elapsed_acc:.1f}s", flush=True)

@@ -50,6 +50,7 @@ const TUSU_FORMS := {
 
 var actors_arg := "sample"
 var seeds: Array = [1, 2, 3]
+var segments_filter: Array = []
 var out_path := ""
 var _variant_re: RegEx = null
 var _base_line := {}
@@ -86,6 +87,12 @@ func _ready() -> void:
 			actors_arg = a.substr(9)
 		elif a.begins_with("--seeds="):
 			seeds = Array(a.substr(8).split(",")).map(func(x): return int(x))
+		elif a.begins_with("--segments="):
+			segments_filter = []
+			for sp in a.substr(11).split(","):
+				var sk := sp.strip_edges()
+				if sk != "":
+					segments_filter.append(sk)
 		elif a.begins_with("--out="):
 			out_path = a.substr(6)
 	_variant_re = RegEx.create_from_string("\\s+\\d+%$")
@@ -548,7 +555,7 @@ func _build_env(aid: int, seg: Dictionary, mode: String) -> Dictionary:
 	var target_def := int(roundf(base_main * def_ratio))
 	var raw_def := float(e0.param(3))
 	var raw_mdf := float(e0.param(5))
-	# 直接通过 add_param 调整敌方双防，保证在无宝珠时 defense_rate ≈ def_pass
+	# 直接通过 add_param 调整敌方物防、魔防，保证在无宝珠时 defense_rate ≈ def_pass
 	if absf(float(target_def) - raw_def) > 1.0:
 		e0.add_param(3, float(target_def) - raw_def)
 	if absf(float(target_def) - raw_mdf) > 1.0:
@@ -921,7 +928,7 @@ func _measure_tank_def(env: Dictionary, rank: int, cap_nine: bool) -> Dictionary
 	var def0 := float(a.def)
 	var mdf0 := float(a.mdf)
 	var hrg0 := float(a.hrg)
-	# 按敌攻等于角色双防折算受击通过率（50% 基准通过率，衡量有效生命 EHP = MHP / (0.5*p_pass + 0.5*m_pass)）
+	# 按敌攻等于角色物防、魔防均值折算受击通过率（50% 基准通过率，衡量有效生命 EHP = MHP / (0.5*p_pass + 0.5*m_pass)）
 	var ref_atk := maxf(100.0, (def0 + mdf0) * 0.5)
 	var ehp0 := mhp0 / (0.5 * XDamage.defense_rate(ref_atk, def0) + 0.5 * XDamage.defense_rate(ref_atk, mdf0))
 	_apply_orbs(a, env.s, env.base_equips, env.weapon_slots, env.armor_slots, [{"fam": 10, "count": 3}, {"fam": 11, "count": 3}], rank)
@@ -969,6 +976,8 @@ func _measure_one(aid: int, form_key := "") -> Dictionary:
 
 	for seg in SEGMENTS:
 		var skey := str(seg.key)
+		if not segments_filter.is_empty() and not segments_filter.has(skey):
+			continue
 		var orb_rank := int(seg.orb_rank)
 		var env := _build_env(aid, seg, "opt")
 		if bool(env.art_fallback):
@@ -1177,7 +1186,12 @@ func _run() -> void:
 			print("T550_PROGRESS|%d/%d|elapsed=%.2fs" % [done, ids.size(), float(Time.get_ticks_msec() - t0) / 1000.0])
 
 	var summary := {}
-	for skey in ["seg1", "seg2", "seg3", "seg4", "seg5", "grad"]:
+	var active_segs := []
+	for seg in SEGMENTS:
+		var sk := str(seg.key)
+		if segments_filter.is_empty() or segments_filter.has(sk):
+			active_segs.append(sk)
+	for skey in active_segs:
 		var pass_line_nc := 0
 		var pass_line_exp := 0
 		var pass_elem_amp := 0
@@ -1243,21 +1257,22 @@ func _run() -> void:
 		var f := FileAccess.open(out_path, FileAccess.WRITE)
 		if f != null:
 			f.store_string(JSON.stringify(out, " "))
+	var gsum: Dictionary = summary.get("grad", {})
 	print("T550_SUMMARY=" + JSON.stringify({
 		"elapsed_sec": elapsed_s,
 		"count": rows.size(),
-		"grad_pass_line_nc": summary.grad.pass_line_nc,
-		"grad_fail_line_nc": summary.grad.fail_line_nc_cnt,
-		"grad_pass_line_exp": summary.grad.pass_line_exp,
-		"grad_fail_line_exp": summary.grad.fail_line_exp_cnt,
-		"grad_pass_elem_amp": summary.grad.pass_elem_amp,
-		"grad_fail_elem_amp": summary.grad.fail_elem_amp_cnt,
-		"grad_pass_attr_nc": summary.grad.pass_attr_nc,
-		"grad_fail_attr_nc": summary.grad.fail_attr_nc_cnt,
-		"grad_over35_opt_nc": summary.grad.over35_opt_nc,
-		"grad_over35_opt_exp": summary.grad.over35_opt_exp,
-		"grad_over35_bench_nc": summary.grad.over35_bench_nc,
-		"grad_over35_bench_exp": summary.grad.over35_bench_exp,
+		"grad_pass_line_nc": gsum.get("pass_line_nc", 0),
+		"grad_fail_line_nc": gsum.get("fail_line_nc_cnt", 0),
+		"grad_pass_line_exp": gsum.get("pass_line_exp", 0),
+		"grad_fail_line_exp": gsum.get("fail_line_exp_cnt", 0),
+		"grad_pass_elem_amp": gsum.get("pass_elem_amp", 0),
+		"grad_fail_elem_amp": gsum.get("fail_elem_amp_cnt", 0),
+		"grad_pass_attr_nc": gsum.get("pass_attr_nc", 0),
+		"grad_fail_attr_nc": gsum.get("fail_attr_nc_cnt", 0),
+		"grad_over35_opt_nc": gsum.get("over35_opt_nc", 0),
+		"grad_over35_opt_exp": gsum.get("over35_opt_exp", 0),
+		"grad_over35_bench_nc": gsum.get("over35_bench_nc", 0),
+		"grad_over35_bench_exp": gsum.get("over35_bench_exp", 0),
 	}))
 	XTianqiElements.DECK = saved_deck
 	XTianqiLedger.CAP_NINE = saved_cap

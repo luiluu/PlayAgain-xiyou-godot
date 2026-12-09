@@ -281,8 +281,8 @@ func _run() -> void:
 	var pcap_expect := (pcap_base - 0.05) / pcap_base
 	var hrg_capped := XTianqiLedger.cap_actor_hrg(ma, 0.35, 0.0, 0.0, 0.0)
 	_check("t550_p35_param_cap_filters_mount",
-		XTianqiGear.plain_mount(mt) and absf(pcap_f - pcap_expect) < 1e-6,
-		[XTianqiGear.plain_mount(mt), pcap_f, pcap_expect])
+		mount_slot >= 0 and ma.equips[mount_slot] == mt and XTianqiGear.plain_mount(mt) and absf(pcap_f - pcap_expect) < 1e-6,
+		[mount_slot, mount_slot >= 0 and ma.equips[mount_slot] == mt, XTianqiGear.plain_mount(mt), pcap_f, pcap_expect])
 	_check("t550_p35_hrg_filters_mount",
 		absf(hrg_capped - 0.35) < 1e-6,
 		[hrg_capped, 0.35])
