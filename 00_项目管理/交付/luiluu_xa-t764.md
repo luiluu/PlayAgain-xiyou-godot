@@ -50,7 +50,9 @@
 | `XBattleLogic.item_hit` | 33 处（`git grep -nE '[^[:alnum:]_]item_hit[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/*.gd'`） | 33 处调用不改签名；在 `XTianqiRunewordSigs.item_hit` 后串接 `XTianqiOrbSets.item_hit`（仅敌方非必中招中雷鸣时减命中、首领减半），其余恒原值。 |
 | `XBattleLogic.item_cri_raw` | 9 处（`git grep -nE '[^[:alnum:]_]item_cri_raw[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/*.gd'`） | 9 处调用不改签名；仅对剑魄蓄势态的物理攻击叠加 `XTianqiOrbSets.cri_bonus`，其余恒加 `0.0`。 |
 | `XGearDetail.socket_rows` | 10 处（`git grep -nE '[^[:alnum:]_]socket_rows[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/*.gd'`） | 10 处调用方末尾新增可选参数 `actor = null` 向后兼容；仅天启篇且 `XTianqiOrbSets.on()` 为真且所属角色有生效共鸣时追加 2 行，西游档（`xiyou_gear_detail` 56/56）零变化。 |
-| `XOrbShop.set_guide` | 4 处（`git grep -nE '[^[:alnum:]_]set_guide[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/*.gd'`） | 4 处内部菜单跳转不改签名；天启篇且 `ENABLED=true` 显示十套新文案，`ENABLED=false` 回 T674 占位文案，西游档（`xiyou_orb_shop_ui` 27/27）零变化。 |
+| `XOrbShop.set_guide` | 4 处（`git grep -nE '[^[:alnum:]_]set_guide[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/*.gd'`） | 调用方 4 处逐处结论：均为内部菜单跳转，不改签名；天启篇且 `ENABLED=true` 显示十套新文案，`ENABLED=false` 回 T674 占位文案，西游档（`xiyou_orb_shop_ui` 27/27）零变化。 |
+| `XBattleLogic` 生命周期与调度（`setup`／`end_battle`／`apply`／`end_turn`／`tianqi_swap`） | 粗数 `setup` 1482、`end_battle` 1003、`apply` 338、`end_turn` 244、`tianqi_swap` 33（含同名他类） | 全部签名不变；仅在各阶段末尾追加 `XTianqiOrbSets.*` 钩子，西游档或 `ENABLED=false` 时入口即短路返回空/无动作，云端 917 场景全绿、`xiyou_determinism` 310/310。 |
+| `XSkinEquipPage._sync_card`／`XSkinGearDetail._build` | 粗数 `_sync_card` 15、`_build` 14 | 仅 UI 内部刷新，不改签名；受 `XTianqiOrbSets.on()` 守卫，仅启封开启时附加宝珠共鸣信息，西游档与关开关零变化。 |
 | 新增开关 `XTianqiOrbSets.ENABLED` | 默认 `true`（`modes/xiyou/core/tianqi_orb_sets.gd`） | `xiyou_tianqi_t764_orb_sets.gd` 与 `xiyou_tianqi_t674_orb_sets.gd` 均已覆盖 `= false` 回退支；仅在 `XTianqi.active` 下生效，与 `XOrbs.TIANQI_NO_SET_DMG` 独立。 |
 
 ## 数值报告：逐种子分布（D271 五档基准队 × 33 层 × 3 种子，共 150 场）
@@ -93,4 +95,5 @@
 ## 本分支提交
 
 - `87b5f9b5c` T764：实装天启篇宝珠十套共鸣小功能（v0.3）、UI 显示、总账附伤登记与专项测试
-- （本提交）T764：补齐 D271 五档三种子实测归档数据与交付单
+- `33fe2e18b` T764：提交 D271 五档三种子实测归档（150 场）与交付单 luiluu_xa-t764.md
+- （本提交）T764：补齐两个新增测试脚本 .gd.uid 与交付单共用函数逐处结论
