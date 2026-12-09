@@ -151,7 +151,7 @@ func _check_rework_data_and_text() -> void:
 			and str(sk.meta.get("DepassiveHarmRe01", "")).strip_edges() == "%d%%" % cfg[1]
 			and str(sk.meta.get("DepassiveHarmRe03", "")).strip_edges() == "%d%%" % cfg[1]
 			and (str(sk.damage.formula) == str(cfg[2]) or (XXufeng.JIAN9 and XXufeng.ACTIVE_SWORDS.has(sid)))  # T586 剑一～剑三改主动战技（公式见 xiyou_xufeng_t586）
-			and (note.contains("伤害:%d " % cfg[2]) if not XXufeng.LOCK_FIX else not note.contains("伤害:"))  # T585 开着删打不出的伤害行
+			and (note.contains("伤害:" + XXufeng._atk_damage_text(XXufeng.sword_atk_mul(sid), sid != 9989)) if (XXufeng.JIAN9 and XXufeng.ACTIVE_SWORDS.has(sid)) else (note.contains("伤害:%d " % cfg[2]) if not XXufeng.LOCK_FIX else not note.contains("伤害:")))  # T767 主动剑含动态伤害公式；其余被动剑守 T585 口径
 			and note.contains("物理/寒冰伤害+%d%% 无视敌人物理/寒冰抗性+%d%%" % [cfg[0], cfg[1]]),
 			[sid, sk.damage.formula, sk.meta.get("passiveELUP01"), sk.meta.get("DepassiveHarmRe01")])
 	check("swords.sum", el_sum == 100 and de_sum == 30, [el_sum, de_sum])
@@ -204,9 +204,13 @@ func _check_rework_data_and_text() -> void:
 		and XSmartAI.formula_safe(str(sk9998.damage.formula))
 		and sk9998.meta.has("StartPushState2539")
 		and int(sk9998.yepEffects) == 5
-		and n9998.contains("伤害:连续攻击敌方全体五次，伤害随攻击力和技能等级提升。") and n9998.contains("对象:敌方全体攻击五次") and not n9998.contains("单体") and not n9998.contains("己·攻击力")
+		and n9998.contains("伤害:" + XXufeng._atk_damage_text(XXufeng.gunlong_atk_mul(), true)) and n9998.contains("对象:敌方全体攻击五次") and not n9998.contains("单体")
 		and n9998.contains("消耗10tp"),
 		[sk9998.damage.formula, n9998])
+	XMagicWeapon.SCALE_99_TO_888 = false
+	var sk9998_s99 := XDB.rec("Skills", 9998)
+	check("9998.formula_text_scale99", str(sk9998_s99.note).contains("伤害:" + XXufeng._atk_damage_text(XXufeng.GUNLONG_ATK_MUL_99, true)) and str(sk9998_s99.damage.formula).contains("a.atk*%d" % XXufeng.GUNLONG_ATK_MUL_99), [sk9998_s99.damage.formula, sk9998_s99.note])
+	XMagicWeapon.SCALE_99_TO_888 = true
 	var st2539_xy := XDB.rec("States", 2539)
 	check("st2539.xy_and_table",
 		is_equal_approx(float(st2539_xy.effects[0].groups[0].steps[0].k), float(XXufeng.ST2539_RATE))
