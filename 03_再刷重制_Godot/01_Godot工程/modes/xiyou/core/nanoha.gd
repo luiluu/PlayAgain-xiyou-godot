@@ -18,6 +18,11 @@ const DOMAIN_STATE := 1774
 ## 说明写的全员加成玩家永远拿不到。重制在开战被动状态加完后补跑一次领域的开战块，预约的 2478 排在 1320 之后跑（不顶掉 1320）。
 ## false 回到原版（不补跑）。
 static var DOMAIN_LIVE := true
+## T774（奈叶三阶进阶开场卡）：三阶「魔力运用」5700 开战挂状态 1771 已预约 CE2479（奈叶领域刷新 → 调 CE2478），
+## 不再经 battle_ce_after 重复排第二遍 CE2478（省掉一整遍全队 40 次状态移除＋重挂）。仅西游档生效，false 回退。
+static var DOMAIN_DEDUP := true
+const DOMAIN_CE := 2478
+const DOMAIN_REFRESH_CE := 2479
 
 
 ## eligibleNanoha(subject)：在战斗中、行动者是出战的别的角色时返回奈叶，否则 null
@@ -286,6 +291,8 @@ static func domain_start(logic, resources: XResourceContext) -> void:
 				XStateEffects.run_one("battle", b, st, ctx)
 	var ids := XStateEffects.take_reserves()
 	XStateEffects._reserves.append_array(before)
+	if DOMAIN_DEDUP and not XTianqi.active(logic.state) and (before.has(DOMAIN_REFRESH_CE) or before.has(DOMAIN_CE)):
+		ids = ids.filter(func(cid): return int(cid) != DOMAIN_CE)
 	if not ids.is_empty():
 		logic.set_meta("nanoha_domain_ce", ids)
 

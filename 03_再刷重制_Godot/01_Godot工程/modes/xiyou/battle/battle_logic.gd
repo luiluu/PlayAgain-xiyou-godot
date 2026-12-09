@@ -484,7 +484,12 @@ func run_seq_ce_checkpoint() -> Array:
 		if _runner == null:
 			break
 		while _runner != null:
+			var ce_batch := CMD313_BATCH and _runner.has_meta("common_event") and int(_runner.get_meta("common_event")) in [2478, 2479, 2480, 2481, 2482] and state != null and not XTianqi.active(state)
+			if ce_batch:
+				XActor.batch_begin()
 			var r := _runner.advance()
+			if ce_batch:
+				XActor.batch_end()
 			var rl := _runner.take_logs()
 			logs.append_array(rl)
 			match str(r.kind):
@@ -523,6 +528,8 @@ func _start_battle_effects() -> void:
 		for b in state.members():
 			if b != null and b.runtime_result is Dictionary and b.runtime_result.has("removedStates"):
 				b.runtime_result.removedStates = []
+	if CMD313_BATCH and state != null and not XTianqi.active(state) and XActor.SKILLS_HOLD:
+		XActor._hold_on = true  # T774：西游档开战阶段即启用 T576 技能表保留，避免开战被动与领域 CE 反复现算技能表
 	XStateEffects.battle_units = {"actors": actors, "enemies": enemies}
 	XStateEffects.force_critical = false
 	XStateEffects.force_depth = 0
@@ -2090,7 +2097,12 @@ func _drive_events_body() -> Array:
 				_check.moment[found] = true
 			_runner = XBattleEventRunner.new(self, pages[found].get("list", []), _check.first)
 			_runner.set_meta("page", found)
+		var ce_batch := CMD313_BATCH and _runner.has_meta("common_event") and int(_runner.get_meta("common_event")) in [2478, 2479, 2480, 2481, 2482] and state != null and not XTianqi.active(state)
+		if ce_batch:
+			XActor.batch_begin()
 		var r := _runner.advance()
+		if ce_batch:
+			XActor.batch_end()
 		var rl := _runner.take_logs()
 		logs.append_array(rl)
 		if end_turn_audit:
@@ -2245,6 +2257,9 @@ func make_unique_names() -> void:
 ## 重制原先每人再整套 refresh 一次：领域 CE2478 先拿 8 个状态（开战时一个都没有）再加 8 个，五人就是 80 次多余的 refresh，
 ## 装备、被动多的存档开战一顿。true＝照原版不另外 refresh；false＝每人再 refresh 一次（原来的做法）
 static var CMD313_NO_EXTRA_REFRESH := true
+## T774（奈叶进阶开场卡，仅西游档生效）：全队 313（如领域 CE2478／2479）进入 XActor.batch_begin／end，
+## 且在开战阶段即打开 XActor._hold_on，复用技能表、特性表与卸装检查；false 回退。
+static var CMD313_BATCH := true
 func _change_actor_state(p: Array) -> void:
 	var id := int(p[1]) if int(p[0]) == 0 else int(state.variable(int(p[1])))
 	var targets: Array = actors.duplicate() if id == 0 else []
@@ -2252,6 +2267,9 @@ func _change_actor_state(p: Array) -> void:
 		var a := state.actor(id)
 		if a != null:
 			targets = [a]
+	var batched := CMD313_BATCH and XActor._batch_depth == 0 and targets.size() > 1 and state != null and not XTianqi.active(state)
+	if batched:
+		XActor.batch_begin()
 	for a in targets:
 		if int(p[2]) == 0:
 			sequence_add_state(a, int(p[3]))
@@ -2260,6 +2278,8 @@ func _change_actor_state(p: Array) -> void:
 		if not CMD313_NO_EXTRA_REFRESH:
 			_refresh_battler(a)
 		a.runtime_result = XResourceContext.empty_result()  # command313 每人最后 actor.clearResult()：刚解除的状态之后的行动里可以再附加（参照 recast_skill_learned）
+	if batched:
+		XActor.batch_end()
 
 
 func _page_meets(page: Dictionary, turn_end: bool) -> bool:

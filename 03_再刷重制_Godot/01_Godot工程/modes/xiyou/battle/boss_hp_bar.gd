@@ -25,6 +25,12 @@ static var REBUILD := true
 ## T498 顶部首领血条显示异化前缀（O-665）：西游档在血条名字前加上异化前缀（漩涡异化「侵染·／蚀骨·／化形·」、
 ## 原版异化「【异化…】」，与下方战斗详情一致）；false＝回退为原版只读 original_name()。仅西游档生效（天启篇零改动）。
 static var ALIEN_PREFIX := true
+## T774 西游档补齐漏登记顶部首领血条（仅西游档生效，天启篇零改动）：
+## MOG_BossHP 插件参数表上限 569 槽，2000+ 号事件挑战（含非天「剑道争锋」及「剑道争锋【突破】」全套 10 场、
+## 死神觉醒、夏娜心魔、肉山宝宝）及早期部分首领／稀有／守层副手带 <Hide HP Gauge> 却未录入名单，
+## 战斗中既不出小血条也不出顶部血条。true＝仅在显示层纳入 is_extended（不改 _bosshp_meter，零战斗规则影响）；
+## false＝回退为仅认插件名单与 RANGE_V037。
+static var XIYOU_MISSING_BOSS_HP := true
 
 const LIST_LENGTH := 569
 const SHAKE_FRAMES := 80
@@ -99,15 +105,33 @@ static func is_listed(enemy_id: int) -> bool:
 
 
 ## Z.bossHpEnemy：神兵之仙（WEAPON_BOSS 或备注标签）或在心魔／天劫／心魔训练敌群里；插件名单里的不算（_codexZqBossHp＝没有 _bosshp_meter）
+## T774：西游档额外把带 <Hide HP Gauge> 却未录入 MOG_BossHP 的敌人与【剑道争锋】全套挑战 NPC 纳入显示层首领血条。
 static func is_extended(enemy_id: int) -> bool:
 	if not RANGE_V037 or is_listed(enemy_id):
 		return false
 	if not _ext_cache.has(enemy_id):
 		_ext_cache[enemy_id] = _in_extended_range(enemy_id)
-	return bool(_ext_cache[enemy_id])
+	if bool(_ext_cache[enemy_id]):
+		return true
+	if XIYOU_MISSING_BOSS_HP and (XState.current == null or not XTianqi.active(XState.current)):
+		if not _xiyou_ext_cache.has(enemy_id):
+			_xiyou_ext_cache[enemy_id] = _in_xiyou_missing_range(enemy_id)
+		return bool(_xiyou_ext_cache[enemy_id])
+	return false
 
 
 static var _ext_cache := {}
+static var _xiyou_ext_cache := {}
+static var _hide_gauge_re := RegEx.create_from_string("(?i)<HIDE HP GAUGE>")
+
+
+static func _in_xiyou_missing_range(enemy_id: int) -> bool:
+	var rec := XDB.rec("Enemies", enemy_id)
+	if rec.is_empty():
+		return false
+	if _hide_gauge_re.search(str(rec.get("note", ""))) != null:
+		return true
+	return str(rec.get("name", "")).begins_with("【剑道争锋】")
 
 
 static func _in_extended_range(enemy_id: int) -> bool:
