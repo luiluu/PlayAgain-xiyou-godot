@@ -49,7 +49,7 @@
 2. **P2-3（全开关组合隔离干净＋32 组合全覆盖测试）**：
    - `zhenqi.gd`：`shield_effect_bonus`、`hp_damage`、`pojia_rate`、`skill_view` 4 处守卫由 `XTianqiBrand.on()` 改为 `XTianqi.active(XState.current)`；`tianqi_brand_realm.gd` `daofa_skill_view` 同步改为 `XTianqi.active(XState.current)`。无论 `XTianqiBrand.ENABLED`、`XTianqiBrandRealm.ENABLED`、`DAOFA_ENABLED`、`LINKS_ENABLED` 怎么组合，天启篇都不会退回西游原版（+333% WPNM、+500% ELUP、+100% 金身、−30% 护法、×0.5 破甲）。
    - `actor.gd`：`attack_times_add` 与 `action_plus_set` 的原版连击／分神分支补 `and not XTianqi.active(XState.current)`，即使回退 `XTianqiLedger.NINE_OFF=false` 也不泄漏原版连击／分神进天启篇；`_skills_switches()` 同步纳入 `XTianqiBrand.ENABLED` 与 `XTianqiLedger.NINE_OFF` 防缓存陈旧。
-   - 测试：`tests/xiyou_tianqi_t681_3c.gd` 新增 `_test_p2_3_switch_matrix()`，穷举 5 开关全部 **2^5 = 32 种组合**逐项断言零泄漏，并补西游档原版连击／分神完好对照。
+   - 测试：`tests/xiyou_tianqi_t681_3c.gd` 新增 `_test_p2_3_switch_matrix()`，穷举 5 开关全部 **2^5 = 32 种组合**逐项断言零泄漏，并补西游档原版连击／分神完好对照；同步更新 `tests/xiyou_tianqi_nine_off.gd:210` `daofa_off` 旧断言（原断言 `NINE_OFF=false` 时天启篇恢复原版连击 +1／分神 +1.0，与 P2-3 要求矛盾，改为断言 `NINE_OFF` 开关两态在天启篇均不泄漏原版连击／分神，而同文件 `aplus_daofa_xiyou_same` 仍断言西游档照旧生效；19/19 全过）。
 3. **P2-2（消融重做＋补 plague 线＋B 档 12 场加密＋B 档 s2 单道法逐项消融）**：
    - 详见下方「数值报告（R1 重做）」，全部原始数据入仓 `00_项目管理/交付截图/luiluu_t681/`（5 份 JSON，均在最新代码头＋干净临时 HOME＋`VP_TEST_MODE=false` 下跑出，0 中止、只报数不调数）。
 
@@ -234,6 +234,7 @@
   - `res://tests/xiyou_tianqi_brand_realm.tscn`：**86/86**
   - `res://tests/xiyou_zhenqi_daofa.tscn`：**70/70**（西游档原版道法零改动）
   - `res://tests/xiyou_tianqi_brand.tscn`：**248/248**
+  - `res://tests/xiyou_tianqi_nine_off.tscn`：**19/19**（更新 `daofa_off` 断言对齐 P2-3）
 - **云端整轮（`--mode full`）**：
   - 初版提交 `88aa81f885`：916/916、16/16 片全过（[run 48242825530](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/48242825530)）
   - R1 返修提交：待补填。
