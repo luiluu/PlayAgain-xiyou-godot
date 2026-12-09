@@ -37,7 +37,7 @@ static var TEMPLATE := true
 static var ATTACK_STANDALONE := true
 ## 回退开关（O-708，T694）：false＝带 tiers 的混合套退回单档取最高已达档，不按每档各归一类
 static var PER_TIER := true
-## 回退开关（O-待定，T671 2D）：false＝9 个 2D 招牌套 ID 退回原版多件档（不走 signature_interim 过渡接管）；与 TEMPLATE／ENABLED 解耦，金骨 +1 不作用于招牌套，西游档零改动
+## 回退开关（O-716，T671 2D）：false＝9 个 2D 招牌套 ID 退回原版多件档（不走 signature_interim 过渡接管）；与 TEMPLATE／ENABLED 解耦，金骨 +1 不作用于招牌套，西游档零改动
 static var SIGNATURE_INTERIM := true
 ## 一人最多生效几套（养成线 v0.3 第三节第 3 条：一人最多两套）
 const CAP := 2
