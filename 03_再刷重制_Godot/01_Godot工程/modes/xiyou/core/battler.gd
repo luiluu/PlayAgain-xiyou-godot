@@ -338,6 +338,10 @@ func add_shield(value: float) -> void:
 		return  # 异化嫁祸、绝缘拒收外来护盾，舍身转给队友（addShield 包装）
 	var old_sh := shield
 	if value > 0.0:
+		var caster = XTianqiRunewordSigs._explicit_shield_caster if XTianqiRunewordSigs._explicit_shield_caster != null else XImportedBalance.acting_battler()
+		var huilan := XTianqiBrandRealm.heal_shield_out_pct(caster)  # T681（3C 境支回澜）：施法者给出的护盾 +6%（西游档／关开关恒 0）
+		if huilan > 0:
+			value *= (100.0 + float(huilan)) / 100.0
 		value *= 1.0 + shield_effect_bonus()
 	shield = maxf(0.0, shield + value)
 	XAlienBattle.clamp_hollow_shield(self)  # 异化空壳：护盾不超过开场生命上限
@@ -615,7 +619,7 @@ func _add_state(id: int, random: XRandomStream = null) -> void:
 	var fresh := not state_ids.has(id)
 	var alien_before = state_turns.get(id) if not fresh else null
 	if id == XZhenqi.POJIA_STATE:
-		zq_pojia_rate = XZhenqi.pojia_rate()  # 本次行动者有破甲道法时 1−0.5×scale，否则 0.5
+		zq_pojia_rate = XZhenqi.pojia_rate(self)  # 本次行动者有破甲道法时 1−0.5×scale，否则 0.5；天启篇 3C 走 10% 降防（首领减半）
 	if id == 1:
 		if state_ids.has(1) or immortal or traits_set(TRAIT_STATE_RESIST).has(1):
 			return

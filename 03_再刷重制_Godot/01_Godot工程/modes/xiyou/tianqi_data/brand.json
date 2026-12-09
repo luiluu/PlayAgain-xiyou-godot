@@ -176,6 +176,27 @@
     {"key": "benxian", "name": "本线支", "params": [], "line_only": true, "hidden": true, "link": "瘟疫蜕疫／战争临阵／饥荒辟谷／死亡向死（3B 接）", "src": "稿写「看线」，属性未定，保持 hidden 不动（T676 协调拍板）"}]}
   ],
   "swap_price_units": 10,
-  "swap_price_note": "换支价 ＝ swap_price_units 场钱 × 难度价格倍数（XTianqiMoney.price，场钱按最高到达层，所以跟层走）；稿写「具体价交金钱线」，10 是占位，待金钱线定"
+  "swap_price_note": "换支价 ＝ swap_price_units 场钱 × 难度价格倍数（XTianqiMoney.price，场钱按最高到达层，所以跟层走）；稿写「具体价交金钱线」，10 是占位，待金钱线定",
+  "daofa": {
+   "_note": "T681（T013 3C）天启篇道法重做表（养成线重做方案 v0.2/v0.3 第三节第 5 条、预算稿 v0.16 附表一 3C、协调 12-09 拍板）。全整数百分数（附则 E 零小数）；每人 3 个，悟在不染(1)/砥柱(3)/迎劫(5)，候选三选一（清心五选一）钉住不重选、不可重选；真形(4)前 50%、真形起 100%，问天三道法 +30%、锋骨本命兵 +50%。三项暂定数标 provisional=true（连击 25%、灵台保留 30%/上限 50、护法替挡每场 1 次 HP<30%），待 Kyo 定。",
+   "source": "养成线 v0.3 第三节第 5 条、v0.2 第三节第 5 条；预算稿 v0.16 附表一 3C；T513 二三期拆卡 3C；协调 12-09 拍板",
+   "slots": [1, 3, 5],
+   "base_choices": 3,
+   "max_count": 3,
+   "full_from_realm": 4,
+   "half_scale_pct": 50,
+   "full_scale_pct": 100,
+   "list": [
+    {"key": "lianji", "name": "连击", "group": "atk", "pool": "extra_action", "provisional": true, "effect": {"chance_pct": 25, "extra_hits": 1}, "desc": "普攻有几率追加一击（计入每回合最多多动 1 次）"},
+    {"key": "fenshen", "name": "分神", "group": "def", "pool": "mech_block", "effect": {"per_battle": 1}, "desc": "每场 1 次，替身挡下 1 次敌方单体技能"},
+    {"key": "lingtai", "name": "灵台", "group": "func", "pool": "utility", "provisional": true, "effect": {"keep_tp_pct": 30, "tp_cap": 50}, "desc": "战后保留部分能量带入下一场（上限 50）"},
+    {"key": "benming", "name": "本命兵", "group": "atk", "pool": "skill_add", "spec": "weapon", "effect": {"skill_add_pct": 10}, "desc": "指定一类武器，装备该类武器时技能伤提高"},
+    {"key": "linggen", "name": "灵根", "group": "atk", "pool": "elem_add", "spec": "element", "effect": {"elem_add_pct": 10}, "desc": "指定一系，本系伤害提高"},
+    {"key": "huichun", "name": "回春", "group": "sup", "pool": "heal_out", "effect": {"heal_out_pct": 10}, "desc": "自己给出的治疗效果提高"},
+    {"key": "jinshen", "name": "金身", "group": "def", "pool": "shield_in", "effect": {"shield_in_pct": 20}, "desc": "自己获得的护盾提高"},
+    {"key": "pojia", "name": "破甲", "group": "atk", "pool": "def_debuff", "effect": {"def_drop_pct": 10, "turns": 2, "boss_half": true}, "desc": "攻击附带 2 回合降防（首领减半）"},
+    {"key": "hufa", "name": "护法", "group": "def", "pool": "taken_realm", "provisional": true, "effect": {"taken_pct": -10, "guard_hp_below_pct": 30, "guard_per_battle": 1}, "desc": "常驻降低承伤，并每场 1 次替残血队友挡下单体伤害"}
+   ]
+  }
  }
 }

@@ -756,7 +756,12 @@ static func end_turn(logic) -> void:
 
 ## 技能消耗：全身合计最多 −cap_total%
 static func cost(a, skill: Dictionary, c: Dictionary) -> Dictionary:
-	return XTianqiAlienAffix.cost(a, skill, _cost(a, skill, c))  # 新异化词条「节俭」在别的减耗之后再乘
+	var out := XTianqiAlienAffix.cost(a, skill, _cost(a, skill, c))  # 新异化词条「节俭」在别的减耗之后再乘
+	var jp := XTianqiBrandRealm.skill_cost_pct(a)  # T681（3C 境支积沙）：技能消耗 -6%（西游档／关开关恒 0）
+	if jp < 0 and skill != null and not skill.is_empty():
+		var m := maxf(0.0, (100.0 + float(jp)) / 100.0)
+		return {"mp": maxi(0, floori(float(out.mp) * m)), "tp": maxi(0, floori(float(out.tp) * m))}
+	return out
 
 
 static func _cost(a, skill: Dictionary, c: Dictionary) -> Dictionary:

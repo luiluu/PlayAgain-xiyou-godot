@@ -502,6 +502,12 @@ static func _log(logic, text: String) -> void:
 		f.queue.append({"type": "battle_text", "text": text})
 
 
+## T681（3C 境支逆鳞）：骑士遗物代价项减三成（-30%，西游档／关开关原样）
+static func _nilin_penalty_pct(a, pct: float) -> float:
+	var red := XTianqiBrandRealm.relic_cost_reduce_pct(a)
+	return pct * float(maxi(0, 100 - red)) / 100.0 if red > 0 else pct
+
+
 ## executeHpDamage（天启篇各线之后）：雷火弹受伤 +、混子之盾出伤 −、卷子受到的回复 −；卷子技能击倒攒资历
 static func hp_damage(logic, u, t, value: float, item := {}) -> float:
 	if _fight(logic).is_empty():
@@ -509,10 +515,10 @@ static func hp_damage(logic, u, t, value: float, item := {}) -> float:
 	if value > 0.0:
 		var pw := _relic_p(t, "war")
 		if not pw.is_empty():
-			value = floorf(value * (100.0 + float(pw.dmg_taken_pct)) / 100.0)
+			value = floorf(value * (100.0 + _nilin_penalty_pct(t, float(pw.dmg_taken_pct))) / 100.0)
 		var pp := _relic_p(u, "plague")
 		if not pp.is_empty() and t is XEnemy:
-			value = floorf(value * (100.0 - float(pp.dmg_dealt_pct)) / 100.0)
+			value = floorf(value * (100.0 - _nilin_penalty_pct(u, float(pp.dmg_dealt_pct))) / 100.0)
 		var pf := _relic_p(u, "famine")
 		if not pf.is_empty() and t is XEnemy and value >= t.hp and t.hp > 0.0 and not item.is_empty() \
 				and int(item.get("id", 0)) != u.attack_skill_id() and not logic.is_item(item) and u.has_meta(META):
@@ -526,14 +532,20 @@ static func hp_damage(logic, u, t, value: float, item := {}) -> float:
 	elif value < 0.0:
 		var ph := _relic_p(t, "famine")
 		if not ph.is_empty():
-			value = -floorf(-value * (100.0 - float(ph.heal_taken_pct)) / 100.0)
+			value = -floorf(-value * (100.0 - _nilin_penalty_pct(t, float(ph.heal_taken_pct))) / 100.0)
 	return value
 
 
-## itemCri：钥匙串的暴击率倍率
+## itemCri：钥匙串的暴击率倍率（逆鳞减三成代价：penalty 1-crit_mult 缩 30%）
 static func cri_mult(u) -> float:
 	var p := _relic_p(u, "death")
-	return float(p.crit_mult) if not p.is_empty() else 1.0
+	if p.is_empty():
+		return 1.0
+	var base := float(p.crit_mult)
+	if base >= 1.0:
+		return base
+	var red := XTianqiBrandRealm.relic_cost_reduce_pct(u)
+	return 1.0 - (1.0 - base) * float(maxi(0, 100 - red)) / 100.0 if red > 0 else base
 
 
 ## XActor.param：卷子资历的全属性、混子之盾的双防

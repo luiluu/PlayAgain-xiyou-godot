@@ -411,6 +411,12 @@ static func matches_skill(stat_kind: String, item: Dictionary) -> bool:
 			return false
 
 
+## T681（3C 补接 2K 劫印）：生效符文之语「数」段按境支劫印整数放大 ×1.5（西游档／关开关恒原值）
+static func _effective_pct(a, rec: Dictionary) -> int:
+	var base := int(rec.get("pct", 0))
+	return XTianqiBrandRealm.runeword_num_scaled_pct(a, base) if base > 0 else base
+
+
 ## XDamage._calculate 候选循环用（九.6 甲）：对口攻类招式独立相乘，不进技能伤／终伤词条池。
 ## 只对天启篇我方打敌人且 STANDALONE 与 ENABLED 开着时生效；西游档、开关关恒返回 1.0（发行空壳照首句生成 return 1.0）。
 static func attack_mult(a, b, item: Dictionary) -> float:
@@ -419,7 +425,7 @@ static func attack_mult(a, b, item: Dictionary) -> float:
 	var rec := active_of(a)
 	if rec.is_empty():
 		return 1.0
-	var pct := int(rec.get("pct", 0))
+	var pct := _effective_pct(a, rec)
 	if pct <= 0:
 		return 1.0
 	var sk := str(rec.get("stat_kind", ""))
@@ -438,7 +444,7 @@ static func heal_mult(a, item: Dictionary) -> float:
 	var rec := active_of(a)
 	if rec.is_empty() or str(rec.get("stat_kind", "")) != "heal":
 		return 1.0
-	var pct := int(rec.get("pct", 0))
+	var pct := _effective_pct(a, rec)
 	if pct <= 0 or not matches_skill("heal", item):
 		return 1.0
 	return 1.0 + float(pct) / 100.0
@@ -458,7 +464,7 @@ static func guard_mult(b, options: Dictionary = {}) -> float:
 	var rec := active_of(b)
 	if rec.is_empty() or str(rec.get("stat_kind", "")) != "guard":
 		return 1.0
-	var pct := int(rec.get("pct", 0))
+	var pct := _effective_pct(b, rec)
 	if pct <= 0:
 		return 1.0
 	return maxf(0.0, 1.0 - float(pct) / 100.0)
@@ -471,7 +477,7 @@ static func shield_mult(a) -> float:
 	var rec := active_of(a)
 	if rec.is_empty() or str(rec.get("stat_kind", "")) != "shield":
 		return 1.0
-	var pct := int(rec.get("pct", 0))
+	var pct := _effective_pct(a, rec)
 	return 1.0 + float(maxi(0, pct)) / 100.0
 
 
@@ -482,7 +488,7 @@ static func debuff_rate_add(a, item: Dictionary) -> float:
 	var rec := active_of(a)
 	if rec.is_empty() or str(rec.get("stat_kind", "")) != "debuff":
 		return 0.0
-	var pct := int(rec.get("pct", 0))
+	var pct := _effective_pct(a, rec)
 	if pct <= 0 or not matches_skill("debuff", item):
 		return 0.0
 	return float(pct) / 100.0
