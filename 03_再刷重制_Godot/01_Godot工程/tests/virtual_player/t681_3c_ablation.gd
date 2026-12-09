@@ -14,6 +14,9 @@ var _out_dir := ""
 var _tag := ""
 var _seed_only := -1
 var _role_map := {}
+var _floor_map := {}
+var _all_lines_per_seed := false
+var _trace_turns := false
 
 
 func _ready() -> void:
@@ -29,6 +32,15 @@ func _ready() -> void:
 			_seed_only = int(a.substr(12))
 		elif a.begins_with("--templates="):
 			has_tpl = true
+		elif a.begins_with("--floor-map="):
+			for pair in a.substr(12).split(","):
+				var kv := pair.split(":")
+				if kv.size() == 2:
+					_floor_map[str(kv[0]).strip_edges()] = Array(kv[1].split("+")).map(func(x): return int(x))
+		elif a == "--all-lines":
+			_all_lines_per_seed = true
+		elif a == "--trace-turns":
+			_trace_turns = true
 	if not has_tpl:
 		template_keys = ["X", "A", "B", "C", "D"]
 	var bl_path := "res://modes/xiyou/tianqi_data/base_line.json"
@@ -42,19 +54,21 @@ func _ready() -> void:
 
 static func _apply_mode(mode: String) -> void:
 	XTianqiBrandRealm.ENABLED = true
-	match mode:
-		"all_on":
-			XTianqiBrandRealm.DAOFA_ENABLED = true
-			XTianqiBrandRealm.LINKS_ENABLED = true
-		"daofa_off":
-			XTianqiBrandRealm.DAOFA_ENABLED = false
-			XTianqiBrandRealm.LINKS_ENABLED = true
-		"all_off":
-			XTianqiBrandRealm.DAOFA_ENABLED = false
-			XTianqiBrandRealm.LINKS_ENABLED = false
-		_:
-			XTianqiBrandRealm.DAOFA_ENABLED = true
-			XTianqiBrandRealm.LINKS_ENABLED = true
+	if mode == "all_on" or mode.begins_with("only_daofa:") or mode.begins_with("skip_daofa:") or mode.begins_with("skip_branch:"):
+		XTianqiBrandRealm.DAOFA_ENABLED = true
+		XTianqiBrandRealm.LINKS_ENABLED = true
+	elif mode == "daofa_only" or mode.begins_with("only_daofa_nolinks:"):
+		XTianqiBrandRealm.DAOFA_ENABLED = true
+		XTianqiBrandRealm.LINKS_ENABLED = false
+	elif mode == "daofa_off" or mode.begins_with("only_branch:"):
+		XTianqiBrandRealm.DAOFA_ENABLED = false
+		XTianqiBrandRealm.LINKS_ENABLED = true
+	elif mode == "all_off":
+		XTianqiBrandRealm.DAOFA_ENABLED = false
+		XTianqiBrandRealm.LINKS_ENABLED = false
+	else:
+		XTianqiBrandRealm.DAOFA_ENABLED = true
+		XTianqiBrandRealm.LINKS_ENABLED = true
 	XActor.skills_touch()
 	print("T681_ABLATION|mode=%s|daofa=%s|links=%s" % [mode, str(XTianqiBrandRealm.DAOFA_ENABLED), str(XTianqiBrandRealm.LINKS_ENABLED)])
 
@@ -147,8 +161,19 @@ static func _grant_daofa_safe(a: XActor, key: String, slot_r: int, spec_val: int
 		XZhenqi.learn_key(a, sk_key)
 
 
-## 按每位成员已立到的 brand_realm 合法配置 3C 境支与槽位 [1, 3, 5] 道法（三模式共用同一配置，纯开关消融）
-func _equip_3c_build(s: XState) -> Array:
+## 按每位成员已立到的 brand_realm 合法配置 3C 境支与槽位 [1, 3, 5] 道法（支持单道法／单境支过滤，不改基础队列与配装）
+func _equip_3c_build(s: XState, mode: String = "all_on") -> Array:
+	var only_df := ""
+	var skip_df := ""
+	var skip_br := ""
+	if mode.begins_with("only_daofa:"):
+		only_df = mode.substr(11)
+	elif mode.begins_with("only_daofa_nolinks:"):
+		only_df = mode.substr(19)
+	elif mode.begins_with("skip_daofa:"):
+		skip_df = mode.substr(11)
+	elif mode.begins_with("skip_branch:"):
+		skip_br = mode.substr(12)
 	var snap := []
 	var members := s.battle_members()
 	for idx in members.size():
@@ -170,30 +195,39 @@ func _equip_3c_build(s: XState) -> Array:
 			bb["5"] = "jieyin" if is_dps else "yingfeng"
 		if r >= 6:
 			bb["6"] = "wentian"
+		if skip_br != "":
+			for rk in bb.keys():
+				if str(bb[rk]) == skip_br:
+					# 换成同境不影响道法/输出的对照组
+					var alt := {"fenggu": "jingu", "wentian": "nilin", "yingyuan": "qingxin", "jisha": "buyi", "huaren": "dingxing", "jieyin": "yingfeng", "dichen": "qingxin", "huilan": "buyi"}
+					if alt.has(skip_br):
+						bb[rk] = alt[skip_br]
 		d[XTianqiBrandRealm.KEY] = bb
 		# 槽位 1(不染) / 3(砥柱) / 5(迎劫) 合法悟道法
 		d.daofa = {}
 		d.daofaStages = {}
-		var daofas := []
+		var planned := []
 		if r >= 1:
 			if is_dps:
-				var wt := _weapon_type_of(a)
-				_grant_daofa_safe(a, "benming", 1, wt)
-				daofas.append("benming:%d" % wt)
+				planned.append({"k": "benming", "slot": 1, "spec": _weapon_type_of(a)})
 			else:
-				var k1 := "hufa" if role == "坦克" else "huichun"
-				_grant_daofa_safe(a, k1, 1)
-				daofas.append(k1)
+				planned.append({"k": "hufa" if role == "坦克" else "huichun", "slot": 1, "spec": 0})
 		if r >= 3:
-			var k3 := ("pojia" if idx % 2 == 0 else "lianji") if is_dps else "jinshen"
-			_grant_daofa_safe(a, k3, 3)
-			daofas.append(k3)
+			planned.append({"k": ("pojia" if idx % 2 == 0 else "lianji") if is_dps else "jinshen", "slot": 3, "spec": 0})
 		if r >= 5:
 			var k5 := "fenshen" if is_dps else "hufa"
-			if d.daofa.has(k5):
+			if planned.any(func(x): return str(x.k) == k5):
 				k5 = "fenshen"
-			_grant_daofa_safe(a, k5, 5)
-			daofas.append(k5)
+			planned.append({"k": k5, "slot": 5, "spec": 0})
+		var daofas := []
+		for item in planned:
+			var k := str(item.k)
+			if only_df != "" and k != only_df:
+				continue
+			if skip_df != "" and k == skip_df:
+				continue
+			_grant_daofa_safe(a, k, int(item.slot), int(item.spec))
+			daofas.append("%s:%d" % [k, int(item.spec)] if int(item.spec) > 0 else k)
 		a.param_mark_dirty()
 		a.refresh_passive()
 		snap.append({"actor_id": int(a.actor_id), "name": a.display_name(), "role": role, "realm": r, "branches": bb, "daofas": daofas})
@@ -264,7 +298,8 @@ func _run() -> void:
 				"teams": team_list,
 				"floors": {},
 			}
-			for f in floors:
+			var tpl_floors: Array = _floor_map.get(tpl, floors)
+			for f in tpl_floors:
 				var fi := int(f)
 				var lv := floor_level_cap(fi)
 				var cases := []
@@ -274,22 +309,27 @@ func _run() -> void:
 						var sd := int(seeds[si])
 						if _seed_only > 0 and sd != _seed_only:
 							continue
-						var ln := str(lines[(ti * seeds.size() + si) % lines.size()])
-						var build_seed := base_seed + _ab_offset(tpl) + fi * 1000 + ti * 100 + sd
-						_reset_crown_file(tmp_crown)
-						var built := _build_state(build_tpl, diff, tinfo, fi, lv, ln, build_seed)
-						XState._become_current(built.state)
-						var cfg := _equip_3c_build(built.state)
-						var lg := VPLogic.new()
-						var rec := _fight_d271_floor(built.state, fi, ln, build_seed, lg)
-						rec["team_idx"] = ti
-						rec["team"] = tinfo.field
-						rec["helper"] = int(tinfo.helper)
-						rec["seed"] = sd
-						rec["line"] = ln
-						rec["build_3c"] = cfg
-						rec["state"] = _case_state(rec, max_turns)
-						cases.append(rec)
+						var run_lines: Array = lines if _all_lines_per_seed else [str(lines[(ti * seeds.size() + si) % lines.size()])]
+						for li in run_lines.size():
+							var ln := str(run_lines[li])
+							var build_seed := base_seed + _ab_offset(tpl) + fi * 1000 + ti * 100 + sd
+							_reset_crown_file(tmp_crown)
+							var built := _build_state(build_tpl, diff, tinfo, fi, lv, ln, build_seed)
+							XState._become_current(built.state)
+							var cfg := _equip_3c_build(built.state, mode)
+							var lg := VPLogic.new()
+							var rec := _fight_d271_floor(built.state, fi, ln, build_seed, lg)
+							rec["team_idx"] = ti
+							rec["team"] = tinfo.field
+							rec["helper"] = int(tinfo.helper)
+							rec["seed"] = sd
+							rec["line"] = ln
+							rec["build_3c"] = cfg
+							rec["state"] = _case_state(rec, max_turns)
+							if _trace_turns:
+								print("T681_CASE|mode=%s|tpl=%s|f=%d|s=%d|line=%s|state=%s|turns=%d|deaths=%d|hp0=%s|left=%.3f" % [
+									mode, tpl, fi, sd, ln, str(rec.state), int(rec.turns), int(rec.deaths), str(rec.get("enemy_hp0", 0)), float(rec.get("enemy_hp_left_pct", 0.0))])
+							cases.append(rec)
 				var kept := []
 				var turns := []
 				var won_turns := []
@@ -333,7 +373,8 @@ func _run() -> void:
 		summary_all[mode] = payload
 		if _out_dir != "":
 			DirAccess.make_dir_recursive_absolute(_out_dir)
-			var fname := "ablation_%s_%s.json" % [mode, _tag] if _tag != "" else "ablation_%s.json" % mode
+			var safe_mode := mode.replace(":", "_")
+			var fname := "ablation_%s_%s.json" % [safe_mode, _tag] if _tag != "" else "ablation_%s.json" % safe_mode
 			var p := _out_dir.path_join(fname)
 			var fh := FileAccess.open(p, FileAccess.WRITE)
 			if fh != null:

@@ -32,6 +32,12 @@ func _run() -> void:
 	_test_daofa_nine_effects()
 	_test_links_ten_hooks()
 	_test_rollback_and_xiyou()
+	_test_p2_1_table_driven()
+	_test_p2_3_switch_matrix()
+	_test_p3_fixes()
+	XTianqiBrand.clear_cache()
+	XTianqiBrand.ENABLED = true
+	XTianqiLedger.NINE_OFF = true
 	XTianqiBrandRealm.ENABLED = true
 	XTianqiBrandRealm.LINKS_ENABLED = true
 	XTianqiBrandRealm.DAOFA_ENABLED = true
@@ -421,3 +427,235 @@ func _test_rollback_and_xiyou() -> void:
 	var save_x := XZhenqi.from_save({"qi": 100, "realm": 2, "firsts": {}, "pending": [], "daofa": {"hufa": 1}, "spec": {}})
 	_check("xiyou.from_save_clean", not save_x.has(XTianqiBrandRealm.DAOFA_ROLL_KEY) and not save_x.has(XTianqiBrandRealm.DAOFA_TP_KEY) and not save_x.has(XTianqiBrandRealm.KEY), save_x.keys())
 	_check("xiyou.zero_change_links", XTianqiBrandRealm.skill_cost_pct(ax) == 0 and XTianqiBrandRealm.heal_shield_out_pct(ax) == 0 and XTianqiBrandRealm.weak_hit_mp_pct(ax) == 0 and XTianqiBrandRealm.relic_cost_reduce_pct(ax) == 0)
+
+
+func _set_daofa_table_field(key: String, field: String, val) -> void:
+	var list: Array = XTianqiBrand.data().get("realm", {}).get("daofa", {}).get("list", [])
+	for row in list:
+		if row is Dictionary and str(row.get("key", "")) == key:
+			(row["effect"] as Dictionary)[field] = val
+			return
+
+
+## T681 R1 P2-1：brand.json 四键（guard_per_battle / per_battle / extra_hits / turns）真读表，改表后行为与视图跟着变
+func _test_p2_1_table_driven() -> void:
+	XTianqiBrand.clear_cache()
+	var s := _state(true)
+	var a: XActor = s.actors[XIAOYAO]
+	var ally: XActor = s.actors[LVSIJI]
+	_setr(a, 6)
+	_setr(ally, 6)
+	_pick_all(a, {6: "nilin"})
+	_pick_all(ally, {6: "nilin"})
+	var logic := XBattleLogic.new()
+	logic.setup(1, s)
+	var foe: XEnemy = logic.enemies[0]
+	foe.mhp = 500000.0
+	foe.hp = 500000.0
+	var single_atk: Dictionary = foe.attack_skill().duplicate(true)
+	single_atk["scope"] = 1
+
+	# 1) 护法 guard_per_battle：改表 2 -> 同场替挡 2 次、第 3 次不挡；改表 0 -> 0 次不挡
+	a.zhenqi.daofa.clear()
+	a.zhenqi.daofaStages = {}
+	_grant_daofa(a, "hufa", 1)
+	_set_daofa_table_field("hufa", "guard_per_battle", 2)
+	ally.hp = ally.mhp * 0.2
+	var hg1 = XTianqiBrandRealm.hufa_guard_for(logic, foe, single_atk, ally)
+	var hg2 = XTianqiBrandRealm.hufa_guard_for(logic, foe, single_atk, ally)
+	var hg3 = XTianqiBrandRealm.hufa_guard_for(logic, foe, single_atk, ally)
+	var hf_view := XZhenqi.skill_view(XDB.rec("Skills", XZhenqi.skill_key("daofa:hufa")), a)
+	_check("p2_1.hufa_guard_per_battle_2", is_same(hg1, a) and is_same(hg2, a) and is_same(hg3, ally) and str(hf_view.note).contains("每场 2 次"), [hg1, hg2, hg3, hf_view.note])
+	_set_daofa_table_field("hufa", "guard_per_battle", 0)
+	var logic_h0 := XBattleLogic.new()
+	logic_h0.setup(1, s)
+	ally.hp = ally.mhp * 0.2
+	_check("p2_1.hufa_guard_per_battle_0", is_same(XTianqiBrandRealm.hufa_guard_for(logic_h0, logic_h0.enemies[0], single_atk, ally), ally))
+
+	# 2) 分神 per_battle：改表 2 -> 同场挡 2 次、第 3 次不挡；改表 0 -> 0 次不挡
+	ally.zhenqi.daofa.clear()
+	ally.zhenqi.daofaStages = {}
+	_grant_daofa(ally, "fenshen", 1)
+	ally.hp = ally.mhp
+	_set_daofa_table_field("fenshen", "per_battle", 2)
+	var logic_fs := XBattleLogic.new()
+	logic_fs.setup(1, s)
+	var f1 := logic_fs.apply(logic_fs.enemies[0], single_atk, ally)
+	var f2 := logic_fs.apply(logic_fs.enemies[0], single_atk, ally)
+	var f3 := logic_fs.apply(logic_fs.enemies[0], single_atk, ally)
+	var fs_view := XZhenqi.skill_view(XDB.rec("Skills", XZhenqi.skill_key("daofa:fenshen")), ally)
+	_check("p2_1.fenshen_per_battle_2", bool(f1.get("fenshen_blocked", false)) and bool(f2.get("fenshen_blocked", false)) and not bool(f3.get("fenshen_blocked", false)) and str(fs_view.note).contains("每场 2 次"), [f1.get("fenshen_blocked"), f2.get("fenshen_blocked"), f3.get("fenshen_blocked"), fs_view.note])
+	_set_daofa_table_field("fenshen", "per_battle", 0)
+	var logic_fs0 := XBattleLogic.new()
+	logic_fs0.setup(1, s)
+	var f0 := logic_fs0.apply(logic_fs0.enemies[0], single_atk, ally)
+	_check("p2_1.fenshen_per_battle_0", not bool(f0.get("fenshen_blocked", false)))
+
+	# 3) 连击 extra_hits：改表 2（配 100% 几率稳触发）-> 单次追加 2 击；改表 0 -> 不触发
+	a.zhenqi.daofa.clear()
+	a.zhenqi.daofaStages = {}
+	_grant_daofa(a, "lianji", 1)
+	_set_daofa_table_field("lianji", "chance_pct", 100)
+	_set_daofa_table_field("lianji", "extra_hits", 2)
+	var logic_lj := XBattleLogic.new()
+	logic_lj.setup(1, s)
+	var foe_lj: XEnemy = logic_lj.enemies[0]
+	foe_lj.mhp = 500000.0
+	foe_lj.hp = 500000.0
+	logic_lj.turn = 1
+	var llogs2 := XTianqiBrandRealm.lianji_followup(logic_lj, a, a.attack_skill(), foe_lj)
+	var hit_cnt := llogs2.filter(func(x): return x is Dictionary and bool(x.get("daofa_lianji", false))).size()
+	var lj_view := XZhenqi.skill_view(XDB.rec("Skills", XZhenqi.skill_key("daofa:lianji")), a)
+	_check("p2_1.lianji_extra_hits_2", hit_cnt == 2 and str(lj_view.note).contains("追加 2 击"), [hit_cnt, lj_view.note])
+	_set_daofa_table_field("lianji", "extra_hits", 0)
+	logic_lj.turn = 2
+	var llogs0 := XTianqiBrandRealm.lianji_followup(logic_lj, a, a.attack_skill(), foe_lj)
+	_check("p2_1.lianji_extra_hits_0", llogs0.is_empty(), llogs0.size())
+
+	# 4) 破甲 turns：改表 4 -> 挂 2705 持续 4 回合且视图写 4 回合；改表 0 -> 不挂状态
+	a.zhenqi.daofa.clear()
+	a.zhenqi.daofaStages = {}
+	_grant_daofa(a, "pojia", 1)
+	_set_daofa_table_field("pojia", "turns", 4)
+	XZhenqi.pojia_actor = a
+	var foe_pj := XEnemy.new().setup(1, 0, 100.0)
+	foe_pj._add_state(XZhenqi.POJIA_STATE)
+	var pj_view := XZhenqi.skill_view(XDB.rec("Skills", XZhenqi.skill_key("daofa:pojia")), a)
+	_check("p2_1.pojia_turns_4", foe_pj.state_ids.has(XZhenqi.POJIA_STATE) and int(foe_pj.state_turns.get(XZhenqi.POJIA_STATE, 0)) == 4 and str(pj_view.note).contains("4 回合"), [foe_pj.state_turns.get(XZhenqi.POJIA_STATE), pj_view.note])
+	_set_daofa_table_field("pojia", "turns", 0)
+	var foe_pj0 := XEnemy.new().setup(1, 0, 100.0)
+	foe_pj0._add_state(XZhenqi.POJIA_STATE)
+	_check("p2_1.pojia_turns_0", not foe_pj0.state_ids.has(XZhenqi.POJIA_STATE))
+	XZhenqi.pojia_actor = null
+	XTianqiBrand.clear_cache()
+
+
+## T681 R1 P2-3：5 个开关（Brand/Realm/Daofa/Links/NINE_OFF）全 32 种组合下，原版道法绝不漏进天启篇，西游档照旧零改动
+func _test_p2_3_switch_matrix() -> void:
+	var s := _state(true)
+	var a: XActor = s.actors[XIAOYAO]
+	_setr(a, 6)
+	a.zhenqi["realm"] = 5
+	a.zhenqi.daofa.clear()
+	a.zhenqi.daofaStages = {}
+	_pick_all(a, {6: "nilin"})
+	# 给角色挂齐会触发原版逻辑的道法（前 3 放 jinshen/pojia/hufa，再塞 benming/linggen/lianji/fenshen 检验原版拦截）
+	_grant_daofa(a, "jinshen", 1)
+	_grant_daofa(a, "pojia", 3)
+	_grant_daofa(a, "hufa", 5)
+	a.zhenqi.daofa["benming"] = 1
+	a.zhenqi.daofa["linggen"] = 1
+	a.zhenqi.daofa["lianji"] = 1
+	a.zhenqi.daofa["fenshen"] = 1
+	a.equips = []
+	var enemy := XEnemy.new().setup(1, 0, 100.0)
+	var sk_bm := XDB.rec("Skills", XZhenqi.skill_key("daofa:benming:1"))
+	var sk_lg := XDB.rec("Skills", XZhenqi.skill_key("daofa:linggen:2"))
+	var sk_pj := XDB.rec("Skills", XZhenqi.skill_key("daofa:pojia"))
+
+	var bad := []
+	for mask in range(32):
+		var b_en := (mask & 1) != 0
+		var r_en := (mask & 2) != 0
+		var d_en := (mask & 4) != 0
+		var l_en := (mask & 8) != 0
+		var n_off := (mask & 16) != 0
+		XTianqiBrand.ENABLED = b_en
+		XTianqiBrandRealm.ENABLED = r_en
+		XTianqiBrandRealm.DAOFA_ENABLED = d_en
+		XTianqiBrandRealm.LINKS_ENABLED = l_en
+		XTianqiLedger.NINE_OFF = n_off
+		var want_daofa := b_en and r_en and d_en
+		var sh := XZhenqi.shield_effect_bonus(a)
+		var expect_sh := 0.20 if want_daofa else 0.0
+		if not is_equal_approx(sh, expect_sh):
+			bad.append("m=%d sh=%s!=%s" % [mask, str(sh), str(expect_sh)])
+		var dmg := XZhenqi.hp_damage(a, 1000.0)
+		if not is_equal_approx(dmg, 1000.0):
+			bad.append("m=%d hufa_dmg=%s" % [mask, str(dmg)])
+		XZhenqi.pojia_actor = a
+		var pr := XZhenqi.pojia_rate(enemy)
+		var expect_pr := 0.90 if want_daofa else 1.0
+		if not is_equal_approx(pr, expect_pr):
+			bad.append("m=%d pojia=%s!=%s" % [mask, str(pr), str(expect_pr)])
+		XZhenqi.pojia_actor = null
+		var v_bm := XZhenqi.skill_view(sk_bm, a)
+		var v_lg := XZhenqi.skill_view(sk_lg, a)
+		var v_pj := XZhenqi.skill_view(sk_pj, a)
+		if str(v_bm.note).contains("passiveWPNM") or str(v_lg.note).contains("passiveELUP"):
+			bad.append("m=%d legacy_tag_leak" % mask)
+		if want_daofa != str(v_pj.note).contains("passiveATKST"):
+			bad.append("m=%d pojia_tag_mismatch want=%s" % [mask, str(want_daofa)])
+		if not is_equal_approx(a.attack_times_add(), 0.0):
+			bad.append("m=%d legacy_lianji=%s" % [mask, str(a.attack_times_add())])
+		if a.action_plus_set().has(1.0):
+			bad.append("m=%d legacy_fenshen=%s" % [mask, str(a.action_plus_set())])
+		# 关掉任一上级开关时直接尝试挂 2705 也不应挂上
+		if not want_daofa:
+			var e_chk := XEnemy.new().setup(1, 0, 100.0)
+			e_chk._add_state(XZhenqi.POJIA_STATE)
+			if e_chk.state_ids.has(XZhenqi.POJIA_STATE):
+				bad.append("m=%d pojia_state_leak" % mask)
+	XTianqiBrand.ENABLED = true
+	XTianqiBrandRealm.ENABLED = true
+	XTianqiBrandRealm.DAOFA_ENABLED = true
+	XTianqiBrandRealm.LINKS_ENABLED = true
+	XTianqiLedger.NINE_OFF = true
+	_check("p2_3.all_32_switch_combos_isolated", bad.is_empty(), bad.slice(0, 8))
+
+	# 西游档原版连击／分神不受天启隔离影响
+	var sx := _state(false)
+	var ax: XActor = sx.actors[XIAOYAO]
+	ax.equips = []
+	XZhenqi.data(ax).daofa["lianji"] = 1
+	XZhenqi.data(ax).daofa["fenshen"] = 1
+	_check("p2_3.xiyou_legacy_lianji_fenshen_intact", is_equal_approx(ax.attack_times_add(), 1.0) and ax.action_plus_set().has(1.0), [ax.attack_times_add(), ax.action_plus_set()])
+
+
+## T681 R1 P3 顺手修验证：P3-2 连击跳过隐身敌、P3-3 敌人反应盾不吃我方回澜、P3-7 老档第 4 道法破甲剥标签
+func _test_p3_fixes() -> void:
+	var s := _state(true)
+	var a: XActor = s.actors[XIAOYAO]
+	_setr(a, 6)
+	_pick_all(a, {3: "huilan", 6: "nilin"})
+	# P3-2：连击换目标排除隐身敌人
+	a.zhenqi.daofa.clear()
+	a.zhenqi.daofaStages = {}
+	_grant_daofa(a, "lianji", 1)
+	_set_daofa_table_field("lianji", "chance_pct", 100)
+	var logic := XBattleLogic.new()
+	logic.setup(1, s)
+	var e_hid := XEnemy.new().setup(1, 0, 100.0)
+	e_hid.hidden = true
+	var e_vis := XEnemy.new().setup(1, 0, 100.0)
+	e_vis.mhp = 500000.0
+	e_vis.hp = 500000.0
+	var e_dead := XEnemy.new().setup(1, 0, 100.0)
+	e_dead.hp = 0.0
+	e_dead.state_ids = [1]
+	logic.enemies = [e_hid, e_vis]
+	logic.turn = 1
+	var llogs := XTianqiBrandRealm.lianji_followup(logic, a, a.attack_skill(), e_dead)
+	var hits := llogs.filter(func(x): return x is Dictionary and bool(x.get("daofa_lianji", false)))
+	_check("p3_2.lianji_skips_hidden_enemy", hits.size() == 1 and is_same(hits[0].get("target"), e_vis), hits)
+	logic.enemies = [e_hid]
+	logic.turn = 2
+	_check("p3_2.lianji_no_visible_enemy", XTianqiBrandRealm.lianji_followup(logic, a, a.attack_skill(), e_dead).is_empty())
+	XTianqiBrand.clear_cache()
+
+	# P3-3：我方带回澜的人行动期间，敌人给自己上盾不吃 +6%
+	e_vis.shield = 0.0
+	XImportedBalance.set_acting(a)
+	e_vis.add_shield(1000.0)
+	XImportedBalance.set_acting(null)
+	_check("p3_3.huilan_not_boost_enemy_shield", is_equal_approx(e_vis.shield, 1000.0), e_vis.shield)
+
+	# P3-7：老档 4 个道法且第 4 个是破甲时，剥掉 passiveATKST2705
+	a.zhenqi.daofa.clear()
+	a.zhenqi.daofaStages = {}
+	_grant_daofa(a, "jinshen", 1)
+	_grant_daofa(a, "huichun", 2)
+	_grant_daofa(a, "hufa", 3)
+	_grant_daofa(a, "pojia", 4)
+	var v_pj4 := XZhenqi.skill_view(XDB.rec("Skills", XZhenqi.skill_key("daofa:pojia")), a)
+	_check("p3_7.4th_daofa_pojia_stripped", not XTianqiBrandRealm.has_tianqi_daofa(a, "pojia", s) and not str(v_pj4.note).contains("passiveATKST"), v_pj4.note)

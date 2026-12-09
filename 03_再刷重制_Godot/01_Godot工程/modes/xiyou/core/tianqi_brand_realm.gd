@@ -40,6 +40,10 @@ static var DAOFA_ENABLED := true
 
 static var _boss_re_c: RegEx
 static var _lianji_depth := 0
+static var _daofa_strip_re1: RegEx
+static var _daofa_strip_re2: RegEx
+static var _daofa_strip_atkst_re: RegEx
+static var _daofa_desc_re: RegEx
 
 const PARAM := {"mhp": 0, "mmp": 1, "atk": 2, "def": 3, "mat": 4, "mdf": 5, "agi": 6, "luk": 7}
 const PARAM_CN := ["生命", "魔法", "物攻", "物防", "魔攻", "魔防", "敏捷", "幸运"]
@@ -802,30 +806,34 @@ static func daofa_view_sig(a) -> Array:
 
 
 ## XZhenqi.skill_view 天启篇分支：剥离原版大额被动标签（WPNM/ELUP/HEUP/EXTTP/PRETP/SUBS），
-## DAOFA_ENABLED 开时保留破甲 passiveATKST2705 并更新天启说明；DAOFA_ENABLED 关时连破甲一并剥离（回退＝天启无道法，绝不泄漏原版 +333%）
+## DAOFA_ENABLED 开且角色生效破甲时保留 passiveATKST2705 并更新天启说明；天启篇关任意道法／烙印开关时连破甲一并剥离（回退＝天启无道法，绝不泄漏原版 +333%）
 static func daofa_skill_view(sk: Dictionary, tag: String, a: XActor) -> Dictionary:
-	if not XTianqiBrand.on() or a == null:
+	if not XTianqi.active(XState.current) or a == null:
 		return sk
+	if _daofa_strip_re1 == null:
+		_daofa_strip_re1 = RegEx.create_from_string("(?i)<passive(?:WPNM\\d+|ELUP\\d+|HEUP|EXTTP):\\s*[^>]+>")
+		_daofa_strip_re2 = RegEx.create_from_string("(?i)<passive(?:PRETP|SUBS)\\s*>")
+		_daofa_strip_atkst_re = RegEx.create_from_string("(?i)<passiveATKST\\d+:\\s*[^>]+>")
+		_daofa_desc_re = RegEx.create_from_string("效果:[^\\n>]+? size=")
 	var v := sk.duplicate()
 	var note := str(sk.get("note", ""))
-	var pats := [
-		"(?i)<passive(?:WPNM\\d+|ELUP\\d+|HEUP|EXTTP):\\s*[^>]+>",
-		"(?i)<passive(?:PRETP|SUBS)\\s*>",
-	]
-	if not daofa_on():
-		pats.append("(?i)<passiveATKST\\d+:\\s*[^>]+>")
-	for pat in pats:
-		note = RegEx.create_from_string(pat).sub(note, "", true)
+	note = _daofa_strip_re1.sub(note, "", true)
+	note = _daofa_strip_re2.sub(note, "", true)
+	if not daofa_on() or (tag == "daofa:pojia" and not has_tianqi_daofa(a, "pojia")):
+		note = _daofa_strip_atkst_re.sub(note, "", true)
 	if not daofa_on():
 		v.note = note
 		v.meta = XZhenqi.extract_meta(note)
 		return v
 	var line := ""
 	if tag == "daofa:lianji":
-		var p := daofa_effective_pct(a, "lianji", int(daofa_effect("lianji").get("chance_pct", 25)))
-		line = "普攻 %d%% 几率追加一击（计入每回合最多多动 1 次）" % p
+		var ef_lj := daofa_effect("lianji")
+		var p := daofa_effective_pct(a, "lianji", int(ef_lj.get("chance_pct", 25)))
+		var hits := int(ef_lj.get("extra_hits", 1))
+		line = "普攻 %d%% 几率追加一击（计入每回合最多多动 1 次）" % p if hits == 1 else "普攻 %d%% 几率追加 %d 击（计入每回合最多多动 1 次）" % [p, hits]
 	elif tag == "daofa:fenshen":
-		line = "每场 1 次，替身挡下 1 次敌方单体技能"
+		var cnt := int(daofa_effect("fenshen").get("per_battle", 1))
+		line = "每场 %d 次，替身挡下 1 次敌方单体技能" % cnt
 	elif tag == "daofa:lingtai":
 		var p := daofa_effective_pct(a, "lingtai", int(daofa_effect("lingtai").get("keep_tp_pct", 30)))
 		var cap := int(daofa_effect("lingtai").get("tp_cap", 50))
@@ -843,14 +851,18 @@ static func daofa_skill_view(sk: Dictionary, tag: String, a: XActor) -> Dictiona
 		var p := daofa_effective_pct(a, "jinshen", int(daofa_effect("jinshen").get("shield_in_pct", 20)))
 		line = "自身获得的护盾 +%d%%" % p
 	elif tag == "daofa:pojia":
-		var p := daofa_effective_pct(a, "pojia", int(daofa_effect("pojia").get("def_drop_pct", 10)))
-		line = "攻击附加 2 回合降防 %d%%（首领减半）" % p
+		var ef_pj := daofa_effect("pojia")
+		var p := daofa_effective_pct(a, "pojia", int(ef_pj.get("def_drop_pct", 10)))
+		var tr := int(ef_pj.get("turns", 2))
+		line = "攻击附加 %d 回合降防 %d%%（首领减半）" % [tr, p]
 	elif tag == "daofa:hufa":
-		var p := -daofa_effective_pct(a, "hufa", int(daofa_effect("hufa").get("taken_pct", -10)))
-		var thr := int(daofa_effect("hufa").get("guard_hp_below_pct", 30))
-		line = "承伤 -%d%%，每场 1 次替生命低于 %d%% 的队友挡下单体伤害" % [p, thr]
+		var ef_hf := daofa_effect("hufa")
+		var p := -daofa_effective_pct(a, "hufa", int(ef_hf.get("taken_pct", -10)))
+		var thr := int(ef_hf.get("guard_hp_below_pct", 30))
+		var gcnt := int(ef_hf.get("guard_per_battle", 1))
+		line = "承伤 -%d%%，每场 %d 次替生命低于 %d%% 的队友挡下单体伤害" % [p, gcnt, thr] if gcnt > 0 else "承伤 -%d%%" % p
 	if line != "":
-		note = RegEx.create_from_string("效果:[^\\n>]+? size=").sub(note, "效果:%s size=" % line, false)
+		note = _daofa_desc_re.sub(note, "效果:%s size=" % line, false)
 	v.note = note
 	v.meta = XZhenqi.extract_meta(note)
 	return v
@@ -904,7 +916,7 @@ static func daofa_shield_in_bonus(b) -> float:
 	return float(daofa_effective_pct(b, "jinshen", int(daofa_effect("jinshen").get("shield_in_pct", 20)))) / 100.0
 
 
-## 3C 道法·破甲：天启篇攻击附带 2 回合降防 10%（真形前 5%、问天 13%，首领整数减半；XZhenqi.pojia_rate 天启篇分流）
+## 3C 道法·破甲：天启篇攻击附带降防 10%（真形前 5%、问天 13%，首领整数减半；持续回合读 brand.json pojia.effect.turns；XZhenqi.pojia_rate 天启篇分流）
 static func daofa_pojia_rate(attacker, target = null) -> float:
 	if not daofa_on() or not has_tianqi_daofa(attacker, "pojia"):
 		return 1.0
@@ -915,13 +927,23 @@ static func daofa_pojia_rate(attacker, target = null) -> float:
 	return maxf(0.0, 1.0 - float(pct) / 100.0)
 
 
-## 3C 道法·分神：每场 1 次，替身挡下 1 次敌方单体攻击／减益技能（BattleLogic.apply 调）
+## 3C 道法·破甲持续回合（读 brand.json pojia.effect.turns，关开关返回 0）
+static func daofa_pojia_turns(s = null) -> int:
+	if not daofa_on(s):
+		return 0
+	return int(daofa_effect("pojia").get("turns", 2))
+
+
+## 3C 道法·分神：每场 per_battle 次，替身挡下 1 次敌方单体攻击／减益技能（BattleLogic.apply 调）
 static func fenshen_block(logic, u, skill: Dictionary, t) -> bool:
 	if logic == null or not daofa_on(logic.state):
 		return false
 	if not (u is XEnemy) or not (t is XActor) or not t.is_alive() or XBattleLogic.is_item(skill):
 		return false
 	if int(skill.get("scope", 0)) != 1 or not has_tianqi_daofa(t, "fenshen", logic.state):
+		return false
+	var cap := int(daofa_effect("fenshen").get("per_battle", 1))
+	if cap <= 0:
 		return false
 	var dtype := int(skill.get("damage", {}).get("type", 0))
 	var offensive := dtype in [1, 2, 5, 6]
@@ -938,13 +960,14 @@ static func fenshen_block(logic, u, skill: Dictionary, t) -> bool:
 		return false
 	if not c.has(DAOFA_FENSHEN):
 		c[DAOFA_FENSHEN] = {}
-	if c[DAOFA_FENSHEN].has(t):
+	var used := int(c[DAOFA_FENSHEN].get(t, 0))
+	if used >= cap:
 		return false
-	c[DAOFA_FENSHEN][t] = true
+	c[DAOFA_FENSHEN][t] = used + 1
 	return true
 
 
-## 3C 道法·护法（暂定数）：每场 1 次替生命低于 30% 的队友挡下 1 次敌方单体伤害（BattleLogic._invoke_normal 调）
+## 3C 道法·护法（暂定数）：每场 guard_per_battle 次替生命低于 guard_hp_below_pct% 的队友挡下敌方单体伤害（BattleLogic._invoke_normal 调）
 static func hufa_guard_for(logic, u, skill: Dictionary, t):
 	if logic == null or not daofa_on(logic.state):
 		return t
@@ -953,6 +976,9 @@ static func hufa_guard_for(logic, u, skill: Dictionary, t):
 	if int(skill.get("scope", 0)) != 1 or not (int(skill.get("damage", {}).get("type", 0)) in [1, 5]):
 		return t
 	var ef := daofa_effect("hufa")
+	var cap := int(ef.get("guard_per_battle", 1))
+	if cap <= 0:
+		return t
 	var thr := int(ef.get("guard_hp_below_pct", 30))
 	if t.mhp <= 0.0 or t.hp * 100.0 >= t.mhp * float(thr):
 		return t
@@ -962,13 +988,13 @@ static func hufa_guard_for(logic, u, skill: Dictionary, t):
 	if not c.has(DAOFA_HUFA):
 		c[DAOFA_HUFA] = {}
 	for m in logic.actors:
-		if m is XActor and not is_same(m, t) and m.is_alive() and logic.can_move(m) and has_tianqi_daofa(m, "hufa", logic.state) and not c[DAOFA_HUFA].has(m):
-			c[DAOFA_HUFA][m] = true
+		if m is XActor and not is_same(m, t) and m.is_alive() and logic.can_move(m) and has_tianqi_daofa(m, "hufa", logic.state) and int(c[DAOFA_HUFA].get(m, 0)) < cap:
+			c[DAOFA_HUFA][m] = int(c[DAOFA_HUFA].get(m, 0)) + 1
 			return m
 	return t
 
 
-## 3C 道法·连击（暂定数）：普攻 25%（真形前 12%、问天 32%）追加 1 击，受 XTianqiLedger.take_extra 每回合最多多动 1 次约束
+## 3C 道法·连击（暂定数）：普攻 chance_pct%（真形前 50%、问天 +30%）追加 extra_hits 击，受 XTianqiLedger.take_extra 每回合最多多动 1 次约束
 static func lianji_followup(logic, u, skill, target) -> Array:
 	if logic == null or not daofa_on(logic.state) or _lianji_depth > 0:
 		return []
@@ -976,15 +1002,19 @@ static func lianji_followup(logic, u, skill, target) -> Array:
 		return []
 	if not u.is_attack(skill) or not has_tianqi_daofa(u, "lianji", logic.state):
 		return []
-	var pct := daofa_effective_pct(u, "lianji", int(daofa_effect("lianji").get("chance_pct", 25)), logic.state)
+	var ef := daofa_effect("lianji")
+	var hits := int(ef.get("extra_hits", 1))
+	if hits <= 0:
+		return []
+	var pct := daofa_effective_pct(u, "lianji", int(ef.get("chance_pct", 25)), logic.state)
 	if pct <= 0 or logic._float("tianqi_daofa_lianji") * 100.0 >= float(pct):
 		return []
 	if not XTianqiLedger.take_extra(logic, u, "daofa.lianji", true):
 		return []
-	var t = target if (target is XEnemy and target.is_alive()) else null
+	var t = target if (target is XEnemy and target.is_alive() and not target.hidden) else null
 	if t == null:
 		for e in logic.enemies:
-			if e.is_alive():
+			if e.is_alive() and not e.hidden:
 				t = e
 				break
 	if t == null:
@@ -992,9 +1022,20 @@ static func lianji_followup(logic, u, skill, target) -> Array:
 	_lianji_depth += 1
 	var atk: Dictionary = u.attack_skill()
 	var logs := [{"type": "action", "user": u, "skill": atk, "views": logic.views()}]
-	var r: Dictionary = logic.apply(u, atk, t)
-	r["daofa_lianji"] = true
-	logs.append_array(logic.mark_views([r]))
+	for _hi in range(hits):
+		if not u.is_alive() or logic.is_over():
+			break
+		if t == null or not t.is_alive() or t.hidden:
+			t = null
+			for e in logic.enemies:
+				if e.is_alive() and not e.hidden:
+					t = e
+					break
+		if t == null:
+			break
+		var r: Dictionary = logic.apply(u, atk, t)
+		r["daofa_lianji"] = true
+		logs.append_array(logic.mark_views([r]))
 	_lianji_depth -= 1
 	return logs
 

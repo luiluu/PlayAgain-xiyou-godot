@@ -644,21 +644,21 @@ static func daofa_scale(a: XActor) -> float:
 
 # ---- 道法的运行时效果（第三批）----
 ## Game_Battler.shieldEffectBonus：道法「金身」加 daofaScale（自身获得的护盾 ×(1＋加成)），XBattler.shield_effect_bonus 里加上。
-## 天启篇 3C（T681）：天启烙印下切至 XTianqiBrandRealm.daofa_shield_in_bonus（DAOFA_ENABLED=false 返回 0，不泄漏原版 +100%；西游档零改动）
+## 天启篇 3C（T681 R1 P2-3）：天启篇（XTianqi.active）一律分流至 XTianqiBrandRealm.daofa_shield_in_bonus，与烙印／境支／道法开关解耦，关任意开关均返回 0 不泄漏原版 +100%（西游档零改动）
 static func shield_effect_bonus(b) -> float:
-	if XTianqiBrand.on():
+	if XTianqi.active(XState.current):
 		return XTianqiBrandRealm.daofa_shield_in_bonus(b)
 	return daofa_scale(b) if has_daofa(b, "jinshen") else 0.0
 
 
 ## Game_Action.executeHpDamage（战斗中、我方、正伤害）：护法 ×(1−0.3×scale) 四舍五入；
 ## 学了元婴（fixed:yuanying）的每场一次，生命大于 1 时致命伤保留 1 点（zq_guard，battle_setup 清）。
-## 天启篇 3C（T681）：天启烙印下护法改走 XTianqiBrandRealm 承伤池（-10%），关开关也不泄漏原版 -30%（西游档零改动）
+## 天启篇 3C（T681 R1 P2-3）：天启篇（XTianqi.active）一律不走原版护法 -30%（天启篇护法 -10% 走 XTianqiBrandRealm 承伤池），关任意开关均不泄漏原版（西游档零改动）
 static func hp_damage(t: XBattler, value: float) -> float:
 	var a := t as XActor
 	if a == null or value <= 0.0:
 		return value
-	if has_daofa(a, "hufa") and not XTianqiBrand.on():
+	if has_daofa(a, "hufa") and not XTianqi.active(XState.current):
 		value = float(_js_round(value * (1.0 - 0.3 * daofa_scale(a))))
 	var yid := skill_key("fixed:yuanying")
 	if yid and a.skill_ids.has(yid) and not t.zq_guard and t.hp > 1.0 and value >= t.hp:
@@ -668,9 +668,9 @@ static func hp_damage(t: XBattler, value: float) -> float:
 
 
 ## 破甲·真气附加时的双防倍率：本次行动者（pojia_actor）有破甲道法时 1−0.5×scale，否则 0.5（原状态）；
-## 天启篇 3C（T681）：天启烙印下切至 XTianqiBrandRealm.daofa_pojia_rate（DAOFA_ENABLED=false 返回 1.0，不泄漏原版 ×0.5；西游档零改动）
+## 天启篇 3C（T681 R1 P2-3）：天启篇（XTianqi.active）一律分流至 XTianqiBrandRealm.daofa_pojia_rate，关任意开关均返回 1.0 不泄漏原版 ×0.5（西游档零改动）
 static func pojia_rate(target = null) -> float:
-	if XTianqiBrand.on():
+	if XTianqi.active(XState.current):
 		return XTianqiBrandRealm.daofa_pojia_rate(pojia_actor, target)
 	return 1.0 - 0.5 * daofa_scale(pojia_actor) if pojia_actor != null else 0.5
 
@@ -857,8 +857,8 @@ static func skill_view(sk: Dictionary, a: XActor) -> Dictionary:
 		_daofa_tags[sk.get("id")] = [sk_note, tag]
 	if tag == "":
 		return sk
-	if XTianqiBrand.on():
-		return XTianqiBrandRealm.daofa_skill_view(sk, tag, a)  # T681（3C）：天启篇道法视图（剥原版大额被动标签，关开关不泄漏原版 +333%；西游档不进）
+	if XTianqi.active(XState.current):
+		return XTianqiBrandRealm.daofa_skill_view(sk, tag, a)  # T681 R1（P2-3）：天启篇一律走天启道法视图（剥原版大额被动标签，关任意开关均不泄漏原版 +333%；西游档不进）
 	var factor := daofa_scale(a)
 	var key := "%d|%s" % [int(sk.id), str(factor)]
 	if _views.has(key):

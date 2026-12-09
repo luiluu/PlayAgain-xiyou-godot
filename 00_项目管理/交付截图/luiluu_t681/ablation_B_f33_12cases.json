@@ -1,0 +1,3748 @@
+{
+  "meta": {
+    "script": "t681_3c_ablation.gd",
+    "template": "B",
+    "floor": 33,
+    "seeds": [
+      1,
+      2,
+      3
+    ],
+    "lines": [
+      "war",
+      "famine",
+      "death",
+      "plague"
+    ],
+    "cases_per_mode": 12,
+    "max_turns": 25
+  },
+  "modes": {
+    "all_off": {
+      "cases": [
+        {
+          "aborted": false,
+          "alien": [
+            "930:zhongyan:commander"
+          ],
+          "build_3c": [
+            {
+              "actor_id": 118,
+              "branches": {
+                "1": "yingyuan",
+                "2": "fenggu",
+                "3": "jisha",
+                "4": "huaren",
+                "5": "jieyin",
+                "6": "wentian"
+              },
+              "daofas": [
+                "benming:6",
+                "pojia",
+                "fenshen"
+              ],
+              "name": "咕咕嘎嘎",
+              "realm": 6,
+              "role": "输出"
+            },
+            {
+              "actor_id": 99,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu",
+                "3": "huilan",
+                "4": "dingxing",
+                "5": "yingfeng",
+                "6": "wentian"
+              },
+              "daofas": [
+                "huichun",
+                "jinshen",
+                "hufa"
+              ],
+              "name": "小明",
+              "realm": 6,
+              "role": "均衡"
+            },
+            {
+              "actor_id": 102,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "hufa"
+              ],
+              "name": "碧霄",
+              "realm": 2,
+              "role": "坦克"
+            },
+            {
+              "actor_id": 130,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "huichun"
+              ],
+              "name": "重力贝斯",
+              "realm": 2,
+              "role": "辅助"
+            }
+          ],
+          "deaths": 0,
+          "enemy_hp0": 322000,
+          "enemy_hp_left_pct": 0.0,
+          "falls_total": 0,
+          "helper": 162,
+          "hp_audit": {},
+          "instant_loss": false,
+          "line": "war",
+          "lost": false,
+          "opening_enemies": [
+            [
+              537,
+              322000.0
+            ]
+          ],
+          "party_hp0": 1574345,
+          "revive_casts": 0,
+          "revive_items": 0,
+          "seed": 1,
+          "state": "won",
+          "team": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "team_idx": 0,
+          "timeout": false,
+          "turns": 13,
+          "won": true
+        },
+        {
+          "aborted": false,
+          "alien": [
+            "537:zhongyan:plunder"
+          ],
+          "build_3c": [
+            {
+              "actor_id": 118,
+              "branches": {
+                "1": "yingyuan",
+                "2": "fenggu",
+                "3": "jisha",
+                "4": "huaren",
+                "5": "jieyin",
+                "6": "wentian"
+              },
+              "daofas": [
+                "benming:6",
+                "pojia",
+                "fenshen"
+              ],
+              "name": "咕咕嘎嘎",
+              "realm": 6,
+              "role": "输出"
+            },
+            {
+              "actor_id": 99,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu",
+                "3": "huilan",
+                "4": "dingxing",
+                "5": "yingfeng",
+                "6": "wentian"
+              },
+              "daofas": [
+                "huichun",
+                "jinshen",
+                "hufa"
+              ],
+              "name": "小明",
+              "realm": 6,
+              "role": "均衡"
+            },
+            {
+              "actor_id": 102,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "hufa"
+              ],
+              "name": "碧霄",
+              "realm": 2,
+              "role": "坦克"
+            },
+            {
+              "actor_id": 130,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "huichun"
+              ],
+              "name": "重力贝斯",
+              "realm": 2,
+              "role": "辅助"
+            }
+          ],
+          "deaths": 0,
+          "enemy_hp0": 322000,
+          "enemy_hp_left_pct": 0.0,
+          "falls_total": 0,
+          "helper": 162,
+          "hp_audit": {},
+          "instant_loss": false,
+          "line": "famine",
+          "lost": false,
+          "opening_enemies": [
+            [
+              537,
+              322000.0
+            ]
+          ],
+          "party_hp0": 1574345,
+          "revive_casts": 0,
+          "revive_items": 0,
+          "seed": 1,
+          "state": "won",
+          "team": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "team_idx": 0,
+          "timeout": false,
+          "turns": 16,
+          "won": true
+        },
+        {
+          "aborted": false,
+          "alien": [
+            "930:zhongyan:double"
+          ],
+          "build_3c": [
+            {
+              "actor_id": 118,
+              "branches": {
+                "1": "yingyuan",
+                "2": "fenggu",
+                "3": "jisha",
+                "4": "huaren",
+                "5": "jieyin",
+                "6": "wentian"
+              },
+              "daofas": [
+                "benming:6",
+                "pojia",
+                "fenshen"
+              ],
+              "name": "咕咕嘎嘎",
+              "realm": 6,
+              "role": "输出"
+            },
+            {
+              "actor_id": 99,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu",
+                "3": "huilan",
+                "4": "dingxing",
+                "5": "yingfeng",
+                "6": "wentian"
+              },
+              "daofas": [
+                "huichun",
+                "jinshen",
+                "hufa"
+              ],
+              "name": "小明",
+              "realm": 6,
+              "role": "均衡"
+            },
+            {
+              "actor_id": 102,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "hufa"
+              ],
+              "name": "碧霄",
+              "realm": 2,
+              "role": "坦克"
+            },
+            {
+              "actor_id": 130,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "huichun"
+              ],
+              "name": "重力贝斯",
+              "realm": 2,
+              "role": "辅助"
+            }
+          ],
+          "deaths": 0,
+          "enemy_hp0": 322000,
+          "enemy_hp_left_pct": 0.0,
+          "falls_total": 2,
+          "helper": 162,
+          "hp_audit": {},
+          "instant_loss": false,
+          "line": "death",
+          "lost": false,
+          "opening_enemies": [
+            [
+              537,
+              322000.0
+            ]
+          ],
+          "party_hp0": 1574345,
+          "revive_casts": 0,
+          "revive_items": 2,
+          "seed": 1,
+          "state": "won",
+          "team": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "team_idx": 0,
+          "timeout": false,
+          "turns": 25,
+          "won": true
+        },
+        {
+          "aborted": false,
+          "alien": [
+            "537:zhongyan:contagion"
+          ],
+          "build_3c": [
+            {
+              "actor_id": 118,
+              "branches": {
+                "1": "yingyuan",
+                "2": "fenggu",
+                "3": "jisha",
+                "4": "huaren",
+                "5": "jieyin",
+                "6": "wentian"
+              },
+              "daofas": [
+                "benming:6",
+                "pojia",
+                "fenshen"
+              ],
+              "name": "咕咕嘎嘎",
+              "realm": 6,
+              "role": "输出"
+            },
+            {
+              "actor_id": 99,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu",
+                "3": "huilan",
+                "4": "dingxing",
+                "5": "yingfeng",
+                "6": "wentian"
+              },
+              "daofas": [
+                "huichun",
+                "jinshen",
+                "hufa"
+              ],
+              "name": "小明",
+              "realm": 6,
+              "role": "均衡"
+            },
+            {
+              "actor_id": 102,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "hufa"
+              ],
+              "name": "碧霄",
+              "realm": 2,
+              "role": "坦克"
+            },
+            {
+              "actor_id": 130,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "huichun"
+              ],
+              "name": "重力贝斯",
+              "realm": 2,
+              "role": "辅助"
+            }
+          ],
+          "deaths": 0,
+          "enemy_hp0": 322000,
+          "enemy_hp_left_pct": 0.0,
+          "falls_total": 0,
+          "helper": 162,
+          "hp_audit": {},
+          "instant_loss": false,
+          "line": "plague",
+          "lost": false,
+          "opening_enemies": [
+            [
+              537,
+              322000.0
+            ]
+          ],
+          "party_hp0": 1574345,
+          "revive_casts": 0,
+          "revive_items": 0,
+          "seed": 1,
+          "state": "won",
+          "team": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "team_idx": 0,
+          "timeout": false,
+          "turns": 8,
+          "won": true
+        },
+        {
+          "aborted": false,
+          "alien": [
+            "537:zhongyan:pyro"
+          ],
+          "build_3c": [
+            {
+              "actor_id": 118,
+              "branches": {
+                "1": "yingyuan",
+                "2": "fenggu",
+                "3": "jisha",
+                "4": "huaren",
+                "5": "jieyin",
+                "6": "wentian"
+              },
+              "daofas": [
+                "benming:6",
+                "pojia",
+                "fenshen"
+              ],
+              "name": "咕咕嘎嘎",
+              "realm": 6,
+              "role": "输出"
+            },
+            {
+              "actor_id": 99,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu",
+                "3": "huilan",
+                "4": "dingxing",
+                "5": "yingfeng",
+                "6": "wentian"
+              },
+              "daofas": [
+                "huichun",
+                "jinshen",
+                "hufa"
+              ],
+              "name": "小明",
+              "realm": 6,
+              "role": "均衡"
+            },
+            {
+              "actor_id": 102,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "hufa"
+              ],
+              "name": "碧霄",
+              "realm": 2,
+              "role": "坦克"
+            },
+            {
+              "actor_id": 130,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "huichun"
+              ],
+              "name": "重力贝斯",
+              "realm": 2,
+              "role": "辅助"
+            }
+          ],
+          "deaths": 4,
+          "enemy_hp0": 322000,
+          "enemy_hp_left_pct": 1.36,
+          "falls_total": 5,
+          "helper": 162,
+          "hp_audit": {},
+          "instant_loss": false,
+          "line": "war",
+          "lost": true,
+          "opening_enemies": [
+            [
+              537,
+              322000.0
+            ]
+          ],
+          "party_hp0": 1683472,
+          "revive_casts": 0,
+          "revive_items": 3,
+          "seed": 2,
+          "state": "lost",
+          "team": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "team_idx": 0,
+          "timeout": false,
+          "turns": 12,
+          "won": false
+        },
+        {
+          "aborted": false,
+          "alien": [
+            "930:zhongyan:overdraw"
+          ],
+          "build_3c": [
+            {
+              "actor_id": 118,
+              "branches": {
+                "1": "yingyuan",
+                "2": "fenggu",
+                "3": "jisha",
+                "4": "huaren",
+                "5": "jieyin",
+                "6": "wentian"
+              },
+              "daofas": [
+                "benming:6",
+                "pojia",
+                "fenshen"
+              ],
+              "name": "咕咕嘎嘎",
+              "realm": 6,
+              "role": "输出"
+            },
+            {
+              "actor_id": 99,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu",
+                "3": "huilan",
+                "4": "dingxing",
+                "5": "yingfeng",
+                "6": "wentian"
+              },
+              "daofas": [
+                "huichun",
+                "jinshen",
+                "hufa"
+              ],
+              "name": "小明",
+              "realm": 6,
+              "role": "均衡"
+            },
+            {
+              "actor_id": 102,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "hufa"
+              ],
+              "name": "碧霄",
+              "realm": 2,
+              "role": "坦克"
+            },
+            {
+              "actor_id": 130,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "huichun"
+              ],
+              "name": "重力贝斯",
+              "realm": 2,
+              "role": "辅助"
+            }
+          ],
+          "deaths": 0,
+          "enemy_hp0": 322000,
+          "enemy_hp_left_pct": 0.0,
+          "falls_total": 0,
+          "helper": 162,
+          "hp_audit": {},
+          "instant_loss": false,
+          "line": "famine",
+          "lost": false,
+          "opening_enemies": [
+            [
+              537,
+              322000.0
+            ]
+          ],
+          "party_hp0": 1683472,
+          "revive_casts": 0,
+          "revive_items": 0,
+          "seed": 2,
+          "state": "won",
+          "team": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "team_idx": 0,
+          "timeout": false,
+          "turns": 15,
+          "won": true
+        },
+        {
+          "aborted": false,
+          "alien": [
+            "930:zhongyan:captain"
+          ],
+          "build_3c": [
+            {
+              "actor_id": 118,
+              "branches": {
+                "1": "yingyuan",
+                "2": "fenggu",
+                "3": "jisha",
+                "4": "huaren",
+                "5": "jieyin",
+                "6": "wentian"
+              },
+              "daofas": [
+                "benming:6",
+                "pojia",
+                "fenshen"
+              ],
+              "name": "咕咕嘎嘎",
+              "realm": 6,
+              "role": "输出"
+            },
+            {
+              "actor_id": 99,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu",
+                "3": "huilan",
+                "4": "dingxing",
+                "5": "yingfeng",
+                "6": "wentian"
+              },
+              "daofas": [
+                "huichun",
+                "jinshen",
+                "hufa"
+              ],
+              "name": "小明",
+              "realm": 6,
+              "role": "均衡"
+            },
+            {
+              "actor_id": 102,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "hufa"
+              ],
+              "name": "碧霄",
+              "realm": 2,
+              "role": "坦克"
+            },
+            {
+              "actor_id": 130,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "huichun"
+              ],
+              "name": "重力贝斯",
+              "realm": 2,
+              "role": "辅助"
+            }
+          ],
+          "deaths": 0,
+          "enemy_hp0": 322000,
+          "enemy_hp_left_pct": 0.0,
+          "falls_total": 0,
+          "helper": 162,
+          "hp_audit": {},
+          "instant_loss": false,
+          "line": "death",
+          "lost": false,
+          "opening_enemies": [
+            [
+              537,
+              322000.0
+            ]
+          ],
+          "party_hp0": 1683472,
+          "revive_casts": 0,
+          "revive_items": 0,
+          "seed": 2,
+          "state": "won",
+          "team": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "team_idx": 0,
+          "timeout": false,
+          "turns": 15,
+          "won": true
+        },
+        {
+          "aborted": false,
+          "alien": [
+            "930:zhongyan:source"
+          ],
+          "build_3c": [
+            {
+              "actor_id": 118,
+              "branches": {
+                "1": "yingyuan",
+                "2": "fenggu",
+                "3": "jisha",
+                "4": "huaren",
+                "5": "jieyin",
+                "6": "wentian"
+              },
+              "daofas": [
+                "benming:6",
+                "pojia",
+                "fenshen"
+              ],
+              "name": "咕咕嘎嘎",
+              "realm": 6,
+              "role": "输出"
+            },
+            {
+              "actor_id": 99,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu",
+                "3": "huilan",
+                "4": "dingxing",
+                "5": "yingfeng",
+                "6": "wentian"
+              },
+              "daofas": [
+                "huichun",
+                "jinshen",
+                "hufa"
+              ],
+              "name": "小明",
+              "realm": 6,
+              "role": "均衡"
+            },
+            {
+              "actor_id": 102,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "hufa"
+              ],
+              "name": "碧霄",
+              "realm": 2,
+              "role": "坦克"
+            },
+            {
+              "actor_id": 130,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "huichun"
+              ],
+              "name": "重力贝斯",
+              "realm": 2,
+              "role": "辅助"
+            }
+          ],
+          "deaths": 0,
+          "enemy_hp0": 322000,
+          "enemy_hp_left_pct": 0.0,
+          "falls_total": 0,
+          "helper": 162,
+          "hp_audit": {},
+          "instant_loss": false,
+          "line": "plague",
+          "lost": false,
+          "opening_enemies": [
+            [
+              537,
+              322000.0
+            ]
+          ],
+          "party_hp0": 1683472,
+          "revive_casts": 0,
+          "revive_items": 0,
+          "seed": 2,
+          "state": "won",
+          "team": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "team_idx": 0,
+          "timeout": false,
+          "turns": 20,
+          "won": true
+        },
+        {
+          "aborted": false,
+          "alien": [
+            "537:zhongyan:berserk"
+          ],
+          "build_3c": [
+            {
+              "actor_id": 118,
+              "branches": {
+                "1": "yingyuan",
+                "2": "fenggu",
+                "3": "jisha",
+                "4": "huaren",
+                "5": "jieyin",
+                "6": "wentian"
+              },
+              "daofas": [
+                "benming:6",
+                "pojia",
+                "fenshen"
+              ],
+              "name": "咕咕嘎嘎",
+              "realm": 6,
+              "role": "输出"
+            },
+            {
+              "actor_id": 99,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu",
+                "3": "huilan",
+                "4": "dingxing",
+                "5": "yingfeng",
+                "6": "wentian"
+              },
+              "daofas": [
+                "huichun",
+                "jinshen",
+                "hufa"
+              ],
+              "name": "小明",
+              "realm": 6,
+              "role": "均衡"
+            },
+            {
+              "actor_id": 102,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "hufa"
+              ],
+              "name": "碧霄",
+              "realm": 2,
+              "role": "坦克"
+            },
+            {
+              "actor_id": 130,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "huichun"
+              ],
+              "name": "重力贝斯",
+              "realm": 2,
+              "role": "辅助"
+            }
+          ],
+          "deaths": 0,
+          "enemy_hp0": 322000,
+          "enemy_hp_left_pct": 1.275,
+          "falls_total": 3,
+          "helper": 162,
+          "hp_audit": {},
+          "instant_loss": false,
+          "line": "war",
+          "lost": false,
+          "opening_enemies": [
+            [
+              537,
+              322000.0
+            ]
+          ],
+          "party_hp0": 2043002,
+          "revive_casts": 0,
+          "revive_items": 3,
+          "seed": 3,
+          "state": "timeout",
+          "team": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "team_idx": 0,
+          "timeout": true,
+          "turns": 25,
+          "won": false
+        },
+        {
+          "aborted": false,
+          "alien": [
+            "930:zhongyan:exhaust"
+          ],
+          "build_3c": [
+            {
+              "actor_id": 118,
+              "branches": {
+                "1": "yingyuan",
+                "2": "fenggu",
+                "3": "jisha",
+                "4": "huaren",
+                "5": "jieyin",
+                "6": "wentian"
+              },
+              "daofas": [
+                "benming:6",
+                "pojia",
+                "fenshen"
+              ],
+              "name": "咕咕嘎嘎",
+              "realm": 6,
+              "role": "输出"
+            },
+            {
+              "actor_id": 99,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu",
+                "3": "huilan",
+                "4": "dingxing",
+                "5": "yingfeng",
+                "6": "wentian"
+              },
+              "daofas": [
+                "huichun",
+                "jinshen",
+                "hufa"
+              ],
+              "name": "小明",
+              "realm": 6,
+              "role": "均衡"
+            },
+            {
+              "actor_id": 102,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "hufa"
+              ],
+              "name": "碧霄",
+              "realm": 2,
+              "role": "坦克"
+            },
+            {
+              "actor_id": 130,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "huichun"
+              ],
+              "name": "重力贝斯",
+              "realm": 2,
+              "role": "辅助"
+            }
+          ],
+          "deaths": 0,
+          "enemy_hp0": 322000,
+          "enemy_hp_left_pct": 0.0,
+          "falls_total": 0,
+          "helper": 162,
+          "hp_audit": {},
+          "instant_loss": false,
+          "line": "famine",
+          "lost": false,
+          "opening_enemies": [
+            [
+              537,
+              322000.0
+            ]
+          ],
+          "party_hp0": 2043002,
+          "revive_casts": 0,
+          "revive_items": 0,
+          "seed": 3,
+          "state": "won",
+          "team": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "team_idx": 0,
+          "timeout": false,
+          "turns": 22,
+          "won": true
+        },
+        {
+          "aborted": false,
+          "alien": [
+            "537:zhongyan:verdict"
+          ],
+          "build_3c": [
+            {
+              "actor_id": 118,
+              "branches": {
+                "1": "yingyuan",
+                "2": "fenggu",
+                "3": "jisha",
+                "4": "huaren",
+                "5": "jieyin",
+                "6": "wentian"
+              },
+              "daofas": [
+                "benming:6",
+                "pojia",
+                "fenshen"
+              ],
+              "name": "咕咕嘎嘎",
+              "realm": 6,
+              "role": "输出"
+            },
+            {
+              "actor_id": 99,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu",
+                "3": "huilan",
+                "4": "dingxing",
+                "5": "yingfeng",
+                "6": "wentian"
+              },
+              "daofas": [
+                "huichun",
+                "jinshen",
+                "hufa"
+              ],
+              "name": "小明",
+              "realm": 6,
+              "role": "均衡"
+            },
+            {
+              "actor_id": 102,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "hufa"
+              ],
+              "name": "碧霄",
+              "realm": 2,
+              "role": "坦克"
+            },
+            {
+              "actor_id": 130,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "huichun"
+              ],
+              "name": "重力贝斯",
+              "realm": 2,
+              "role": "辅助"
+            }
+          ],
+          "deaths": 4,
+          "enemy_hp0": 322000,
+          "enemy_hp_left_pct": 0.419,
+          "falls_total": 7,
+          "helper": 162,
+          "hp_audit": {},
+          "instant_loss": false,
+          "line": "death",
+          "lost": true,
+          "opening_enemies": [
+            [
+              537,
+              322000.0
+            ]
+          ],
+          "party_hp0": 2043002,
+          "revive_casts": 1,
+          "revive_items": 3,
+          "seed": 3,
+          "state": "lost",
+          "team": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "team_idx": 0,
+          "timeout": false,
+          "turns": 5,
+          "won": false
+        },
+        {
+          "aborted": false,
+          "alien": [
+            "537:zhongyan:gland"
+          ],
+          "build_3c": [
+            {
+              "actor_id": 118,
+              "branches": {
+                "1": "yingyuan",
+                "2": "fenggu",
+                "3": "jisha",
+                "4": "huaren",
+                "5": "jieyin",
+                "6": "wentian"
+              },
+              "daofas": [
+                "benming:6",
+                "pojia",
+                "fenshen"
+              ],
+              "name": "咕咕嘎嘎",
+              "realm": 6,
+              "role": "输出"
+            },
+            {
+              "actor_id": 99,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu",
+                "3": "huilan",
+                "4": "dingxing",
+                "5": "yingfeng",
+                "6": "wentian"
+              },
+              "daofas": [
+                "huichun",
+                "jinshen",
+                "hufa"
+              ],
+              "name": "小明",
+              "realm": 6,
+              "role": "均衡"
+            },
+            {
+              "actor_id": 102,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "hufa"
+              ],
+              "name": "碧霄",
+              "realm": 2,
+              "role": "坦克"
+            },
+            {
+              "actor_id": 130,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "huichun"
+              ],
+              "name": "重力贝斯",
+              "realm": 2,
+              "role": "辅助"
+            }
+          ],
+          "deaths": 4,
+          "enemy_hp0": 322000,
+          "enemy_hp_left_pct": 0.791,
+          "falls_total": 3,
+          "helper": 162,
+          "hp_audit": {},
+          "instant_loss": true,
+          "line": "plague",
+          "lost": true,
+          "opening_enemies": [
+            [
+              537,
+              322000.0
+            ]
+          ],
+          "party_hp0": 2043002,
+          "revive_casts": 0,
+          "revive_items": 1,
+          "seed": 3,
+          "state": "lost",
+          "team": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "team_idx": 0,
+          "timeout": false,
+          "turns": 3,
+          "won": false
+        }
+      ],
+      "level": 75,
+      "summary": {
+        "n_total": 12,
+        "n": 12,
+        "aborted": 0,
+        "wins": 8,
+        "losses": 3,
+        "timeouts": 1,
+        "win_rate": 0.6667,
+        "turns_median": 15.0,
+        "turns_won_median": 15.5,
+        "turns_avg": 14.92,
+        "turns_won_avg": 16.75
+      }
+    },
+    "daofa_off": {
+      "cases": [
+        {
+          "aborted": false,
+          "alien": [
+            "537:zhongyan:commander"
+          ],
+          "build_3c": [
+            {
+              "actor_id": 118,
+              "branches": {
+                "1": "yingyuan",
+                "2": "fenggu",
+                "3": "jisha",
+                "4": "huaren",
+                "5": "jieyin",
+                "6": "wentian"
+              },
+              "daofas": [
+                "benming:6",
+                "pojia",
+                "fenshen"
+              ],
+              "name": "咕咕嘎嘎",
+              "realm": 6,
+              "role": "输出"
+            },
+            {
+              "actor_id": 99,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu",
+                "3": "huilan",
+                "4": "dingxing",
+                "5": "yingfeng",
+                "6": "wentian"
+              },
+              "daofas": [
+                "huichun",
+                "jinshen",
+                "hufa"
+              ],
+              "name": "小明",
+              "realm": 6,
+              "role": "均衡"
+            },
+            {
+              "actor_id": 102,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "hufa"
+              ],
+              "name": "碧霄",
+              "realm": 2,
+              "role": "坦克"
+            },
+            {
+              "actor_id": 130,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "huichun"
+              ],
+              "name": "重力贝斯",
+              "realm": 2,
+              "role": "辅助"
+            }
+          ],
+          "deaths": 0,
+          "enemy_hp0": 322000,
+          "enemy_hp_left_pct": 0.0,
+          "falls_total": 0,
+          "helper": 162,
+          "hp_audit": {},
+          "instant_loss": false,
+          "line": "war",
+          "lost": false,
+          "opening_enemies": [
+            [
+              537,
+              322000.0
+            ]
+          ],
+          "party_hp0": 1574345,
+          "revive_casts": 0,
+          "revive_items": 0,
+          "seed": 1,
+          "state": "won",
+          "team": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "team_idx": 0,
+          "timeout": false,
+          "turns": 8,
+          "won": true
+        },
+        {
+          "aborted": false,
+          "alien": [
+            "537:zhongyan:plunder"
+          ],
+          "build_3c": [
+            {
+              "actor_id": 118,
+              "branches": {
+                "1": "yingyuan",
+                "2": "fenggu",
+                "3": "jisha",
+                "4": "huaren",
+                "5": "jieyin",
+                "6": "wentian"
+              },
+              "daofas": [
+                "benming:6",
+                "pojia",
+                "fenshen"
+              ],
+              "name": "咕咕嘎嘎",
+              "realm": 6,
+              "role": "输出"
+            },
+            {
+              "actor_id": 99,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu",
+                "3": "huilan",
+                "4": "dingxing",
+                "5": "yingfeng",
+                "6": "wentian"
+              },
+              "daofas": [
+                "huichun",
+                "jinshen",
+                "hufa"
+              ],
+              "name": "小明",
+              "realm": 6,
+              "role": "均衡"
+            },
+            {
+              "actor_id": 102,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "hufa"
+              ],
+              "name": "碧霄",
+              "realm": 2,
+              "role": "坦克"
+            },
+            {
+              "actor_id": 130,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "huichun"
+              ],
+              "name": "重力贝斯",
+              "realm": 2,
+              "role": "辅助"
+            }
+          ],
+          "deaths": 0,
+          "enemy_hp0": 322000,
+          "enemy_hp_left_pct": 0.448,
+          "falls_total": 0,
+          "helper": 162,
+          "hp_audit": {},
+          "instant_loss": false,
+          "line": "famine",
+          "lost": false,
+          "opening_enemies": [
+            [
+              537,
+              322000.0
+            ]
+          ],
+          "party_hp0": 1574345,
+          "revive_casts": 0,
+          "revive_items": 0,
+          "seed": 1,
+          "state": "timeout",
+          "team": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "team_idx": 0,
+          "timeout": true,
+          "turns": 25,
+          "won": false
+        },
+        {
+          "aborted": false,
+          "alien": [
+            "930:zhongyan:double"
+          ],
+          "build_3c": [
+            {
+              "actor_id": 118,
+              "branches": {
+                "1": "yingyuan",
+                "2": "fenggu",
+                "3": "jisha",
+                "4": "huaren",
+                "5": "jieyin",
+                "6": "wentian"
+              },
+              "daofas": [
+                "benming:6",
+                "pojia",
+                "fenshen"
+              ],
+              "name": "咕咕嘎嘎",
+              "realm": 6,
+              "role": "输出"
+            },
+            {
+              "actor_id": 99,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu",
+                "3": "huilan",
+                "4": "dingxing",
+                "5": "yingfeng",
+                "6": "wentian"
+              },
+              "daofas": [
+                "huichun",
+                "jinshen",
+                "hufa"
+              ],
+              "name": "小明",
+              "realm": 6,
+              "role": "均衡"
+            },
+            {
+              "actor_id": 102,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "hufa"
+              ],
+              "name": "碧霄",
+              "realm": 2,
+              "role": "坦克"
+            },
+            {
+              "actor_id": 130,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "huichun"
+              ],
+              "name": "重力贝斯",
+              "realm": 2,
+              "role": "辅助"
+            }
+          ],
+          "deaths": 0,
+          "enemy_hp0": 322000,
+          "enemy_hp_left_pct": 0.0,
+          "falls_total": 2,
+          "helper": 162,
+          "hp_audit": {},
+          "instant_loss": false,
+          "line": "death",
+          "lost": false,
+          "opening_enemies": [
+            [
+              537,
+              322000.0
+            ]
+          ],
+          "party_hp0": 1574345,
+          "revive_casts": 0,
+          "revive_items": 2,
+          "seed": 1,
+          "state": "won",
+          "team": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "team_idx": 0,
+          "timeout": false,
+          "turns": 25,
+          "won": true
+        },
+        {
+          "aborted": false,
+          "alien": [
+            "537:zhongyan:contagion"
+          ],
+          "build_3c": [
+            {
+              "actor_id": 118,
+              "branches": {
+                "1": "yingyuan",
+                "2": "fenggu",
+                "3": "jisha",
+                "4": "huaren",
+                "5": "jieyin",
+                "6": "wentian"
+              },
+              "daofas": [
+                "benming:6",
+                "pojia",
+                "fenshen"
+              ],
+              "name": "咕咕嘎嘎",
+              "realm": 6,
+              "role": "输出"
+            },
+            {
+              "actor_id": 99,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu",
+                "3": "huilan",
+                "4": "dingxing",
+                "5": "yingfeng",
+                "6": "wentian"
+              },
+              "daofas": [
+                "huichun",
+                "jinshen",
+                "hufa"
+              ],
+              "name": "小明",
+              "realm": 6,
+              "role": "均衡"
+            },
+            {
+              "actor_id": 102,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "hufa"
+              ],
+              "name": "碧霄",
+              "realm": 2,
+              "role": "坦克"
+            },
+            {
+              "actor_id": 130,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "huichun"
+              ],
+              "name": "重力贝斯",
+              "realm": 2,
+              "role": "辅助"
+            }
+          ],
+          "deaths": 0,
+          "enemy_hp0": 322000,
+          "enemy_hp_left_pct": 0.0,
+          "falls_total": 0,
+          "helper": 162,
+          "hp_audit": {},
+          "instant_loss": false,
+          "line": "plague",
+          "lost": false,
+          "opening_enemies": [
+            [
+              537,
+              322000.0
+            ]
+          ],
+          "party_hp0": 1574345,
+          "revive_casts": 0,
+          "revive_items": 0,
+          "seed": 1,
+          "state": "won",
+          "team": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "team_idx": 0,
+          "timeout": false,
+          "turns": 8,
+          "won": true
+        },
+        {
+          "aborted": false,
+          "alien": [
+            "537:zhongyan:pyro"
+          ],
+          "build_3c": [
+            {
+              "actor_id": 118,
+              "branches": {
+                "1": "yingyuan",
+                "2": "fenggu",
+                "3": "jisha",
+                "4": "huaren",
+                "5": "jieyin",
+                "6": "wentian"
+              },
+              "daofas": [
+                "benming:6",
+                "pojia",
+                "fenshen"
+              ],
+              "name": "咕咕嘎嘎",
+              "realm": 6,
+              "role": "输出"
+            },
+            {
+              "actor_id": 99,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu",
+                "3": "huilan",
+                "4": "dingxing",
+                "5": "yingfeng",
+                "6": "wentian"
+              },
+              "daofas": [
+                "huichun",
+                "jinshen",
+                "hufa"
+              ],
+              "name": "小明",
+              "realm": 6,
+              "role": "均衡"
+            },
+            {
+              "actor_id": 102,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "hufa"
+              ],
+              "name": "碧霄",
+              "realm": 2,
+              "role": "坦克"
+            },
+            {
+              "actor_id": 130,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "huichun"
+              ],
+              "name": "重力贝斯",
+              "realm": 2,
+              "role": "辅助"
+            }
+          ],
+          "deaths": 4,
+          "enemy_hp0": 322000,
+          "enemy_hp_left_pct": 0.776,
+          "falls_total": 4,
+          "helper": 162,
+          "hp_audit": {},
+          "instant_loss": false,
+          "line": "war",
+          "lost": true,
+          "opening_enemies": [
+            [
+              537,
+              322000.0
+            ]
+          ],
+          "party_hp0": 1683472,
+          "revive_casts": 0,
+          "revive_items": 2,
+          "seed": 2,
+          "state": "lost",
+          "team": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "team_idx": 0,
+          "timeout": false,
+          "turns": 13,
+          "won": false
+        },
+        {
+          "aborted": false,
+          "alien": [
+            "930:zhongyan:overdraw"
+          ],
+          "build_3c": [
+            {
+              "actor_id": 118,
+              "branches": {
+                "1": "yingyuan",
+                "2": "fenggu",
+                "3": "jisha",
+                "4": "huaren",
+                "5": "jieyin",
+                "6": "wentian"
+              },
+              "daofas": [
+                "benming:6",
+                "pojia",
+                "fenshen"
+              ],
+              "name": "咕咕嘎嘎",
+              "realm": 6,
+              "role": "输出"
+            },
+            {
+              "actor_id": 99,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu",
+                "3": "huilan",
+                "4": "dingxing",
+                "5": "yingfeng",
+                "6": "wentian"
+              },
+              "daofas": [
+                "huichun",
+                "jinshen",
+                "hufa"
+              ],
+              "name": "小明",
+              "realm": 6,
+              "role": "均衡"
+            },
+            {
+              "actor_id": 102,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "hufa"
+              ],
+              "name": "碧霄",
+              "realm": 2,
+              "role": "坦克"
+            },
+            {
+              "actor_id": 130,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "huichun"
+              ],
+              "name": "重力贝斯",
+              "realm": 2,
+              "role": "辅助"
+            }
+          ],
+          "deaths": 0,
+          "enemy_hp0": 322000,
+          "enemy_hp_left_pct": 0.0,
+          "falls_total": 0,
+          "helper": 162,
+          "hp_audit": {},
+          "instant_loss": false,
+          "line": "famine",
+          "lost": false,
+          "opening_enemies": [
+            [
+              537,
+              322000.0
+            ]
+          ],
+          "party_hp0": 1683472,
+          "revive_casts": 0,
+          "revive_items": 0,
+          "seed": 2,
+          "state": "won",
+          "team": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "team_idx": 0,
+          "timeout": false,
+          "turns": 15,
+          "won": true
+        },
+        {
+          "aborted": false,
+          "alien": [
+            "930:zhongyan:captain"
+          ],
+          "build_3c": [
+            {
+              "actor_id": 118,
+              "branches": {
+                "1": "yingyuan",
+                "2": "fenggu",
+                "3": "jisha",
+                "4": "huaren",
+                "5": "jieyin",
+                "6": "wentian"
+              },
+              "daofas": [
+                "benming:6",
+                "pojia",
+                "fenshen"
+              ],
+              "name": "咕咕嘎嘎",
+              "realm": 6,
+              "role": "输出"
+            },
+            {
+              "actor_id": 99,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu",
+                "3": "huilan",
+                "4": "dingxing",
+                "5": "yingfeng",
+                "6": "wentian"
+              },
+              "daofas": [
+                "huichun",
+                "jinshen",
+                "hufa"
+              ],
+              "name": "小明",
+              "realm": 6,
+              "role": "均衡"
+            },
+            {
+              "actor_id": 102,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "hufa"
+              ],
+              "name": "碧霄",
+              "realm": 2,
+              "role": "坦克"
+            },
+            {
+              "actor_id": 130,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "huichun"
+              ],
+              "name": "重力贝斯",
+              "realm": 2,
+              "role": "辅助"
+            }
+          ],
+          "deaths": 0,
+          "enemy_hp0": 322000,
+          "enemy_hp_left_pct": 0.0,
+          "falls_total": 0,
+          "helper": 162,
+          "hp_audit": {},
+          "instant_loss": false,
+          "line": "death",
+          "lost": false,
+          "opening_enemies": [
+            [
+              537,
+              322000.0
+            ]
+          ],
+          "party_hp0": 1683472,
+          "revive_casts": 0,
+          "revive_items": 0,
+          "seed": 2,
+          "state": "won",
+          "team": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "team_idx": 0,
+          "timeout": false,
+          "turns": 16,
+          "won": true
+        },
+        {
+          "aborted": false,
+          "alien": [
+            "930:zhongyan:source"
+          ],
+          "build_3c": [
+            {
+              "actor_id": 118,
+              "branches": {
+                "1": "yingyuan",
+                "2": "fenggu",
+                "3": "jisha",
+                "4": "huaren",
+                "5": "jieyin",
+                "6": "wentian"
+              },
+              "daofas": [
+                "benming:6",
+                "pojia",
+                "fenshen"
+              ],
+              "name": "咕咕嘎嘎",
+              "realm": 6,
+              "role": "输出"
+            },
+            {
+              "actor_id": 99,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu",
+                "3": "huilan",
+                "4": "dingxing",
+                "5": "yingfeng",
+                "6": "wentian"
+              },
+              "daofas": [
+                "huichun",
+                "jinshen",
+                "hufa"
+              ],
+              "name": "小明",
+              "realm": 6,
+              "role": "均衡"
+            },
+            {
+              "actor_id": 102,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "hufa"
+              ],
+              "name": "碧霄",
+              "realm": 2,
+              "role": "坦克"
+            },
+            {
+              "actor_id": 130,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "huichun"
+              ],
+              "name": "重力贝斯",
+              "realm": 2,
+              "role": "辅助"
+            }
+          ],
+          "deaths": 0,
+          "enemy_hp0": 322000,
+          "enemy_hp_left_pct": 0.0,
+          "falls_total": 0,
+          "helper": 162,
+          "hp_audit": {},
+          "instant_loss": false,
+          "line": "plague",
+          "lost": false,
+          "opening_enemies": [
+            [
+              537,
+              322000.0
+            ]
+          ],
+          "party_hp0": 1683472,
+          "revive_casts": 0,
+          "revive_items": 0,
+          "seed": 2,
+          "state": "won",
+          "team": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "team_idx": 0,
+          "timeout": false,
+          "turns": 17,
+          "won": true
+        },
+        {
+          "aborted": false,
+          "alien": [
+            "537:zhongyan:berserk"
+          ],
+          "build_3c": [
+            {
+              "actor_id": 118,
+              "branches": {
+                "1": "yingyuan",
+                "2": "fenggu",
+                "3": "jisha",
+                "4": "huaren",
+                "5": "jieyin",
+                "6": "wentian"
+              },
+              "daofas": [
+                "benming:6",
+                "pojia",
+                "fenshen"
+              ],
+              "name": "咕咕嘎嘎",
+              "realm": 6,
+              "role": "输出"
+            },
+            {
+              "actor_id": 99,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu",
+                "3": "huilan",
+                "4": "dingxing",
+                "5": "yingfeng",
+                "6": "wentian"
+              },
+              "daofas": [
+                "huichun",
+                "jinshen",
+                "hufa"
+              ],
+              "name": "小明",
+              "realm": 6,
+              "role": "均衡"
+            },
+            {
+              "actor_id": 102,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "hufa"
+              ],
+              "name": "碧霄",
+              "realm": 2,
+              "role": "坦克"
+            },
+            {
+              "actor_id": 130,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "huichun"
+              ],
+              "name": "重力贝斯",
+              "realm": 2,
+              "role": "辅助"
+            }
+          ],
+          "deaths": 0,
+          "enemy_hp0": 322000,
+          "enemy_hp_left_pct": 1.308,
+          "falls_total": 3,
+          "helper": 162,
+          "hp_audit": {},
+          "instant_loss": false,
+          "line": "war",
+          "lost": false,
+          "opening_enemies": [
+            [
+              537,
+              322000.0
+            ]
+          ],
+          "party_hp0": 2043002,
+          "revive_casts": 0,
+          "revive_items": 3,
+          "seed": 3,
+          "state": "timeout",
+          "team": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "team_idx": 0,
+          "timeout": true,
+          "turns": 25,
+          "won": false
+        },
+        {
+          "aborted": false,
+          "alien": [
+            "930:zhongyan:exhaust"
+          ],
+          "build_3c": [
+            {
+              "actor_id": 118,
+              "branches": {
+                "1": "yingyuan",
+                "2": "fenggu",
+                "3": "jisha",
+                "4": "huaren",
+                "5": "jieyin",
+                "6": "wentian"
+              },
+              "daofas": [
+                "benming:6",
+                "pojia",
+                "fenshen"
+              ],
+              "name": "咕咕嘎嘎",
+              "realm": 6,
+              "role": "输出"
+            },
+            {
+              "actor_id": 99,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu",
+                "3": "huilan",
+                "4": "dingxing",
+                "5": "yingfeng",
+                "6": "wentian"
+              },
+              "daofas": [
+                "huichun",
+                "jinshen",
+                "hufa"
+              ],
+              "name": "小明",
+              "realm": 6,
+              "role": "均衡"
+            },
+            {
+              "actor_id": 102,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "hufa"
+              ],
+              "name": "碧霄",
+              "realm": 2,
+              "role": "坦克"
+            },
+            {
+              "actor_id": 130,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "huichun"
+              ],
+              "name": "重力贝斯",
+              "realm": 2,
+              "role": "辅助"
+            }
+          ],
+          "deaths": 0,
+          "enemy_hp0": 322000,
+          "enemy_hp_left_pct": 0.089,
+          "falls_total": 0,
+          "helper": 162,
+          "hp_audit": {},
+          "instant_loss": false,
+          "line": "famine",
+          "lost": false,
+          "opening_enemies": [
+            [
+              537,
+              322000.0
+            ]
+          ],
+          "party_hp0": 2043002,
+          "revive_casts": 0,
+          "revive_items": 0,
+          "seed": 3,
+          "state": "timeout",
+          "team": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "team_idx": 0,
+          "timeout": true,
+          "turns": 25,
+          "won": false
+        },
+        {
+          "aborted": false,
+          "alien": [
+            "537:zhongyan:verdict"
+          ],
+          "build_3c": [
+            {
+              "actor_id": 118,
+              "branches": {
+                "1": "yingyuan",
+                "2": "fenggu",
+                "3": "jisha",
+                "4": "huaren",
+                "5": "jieyin",
+                "6": "wentian"
+              },
+              "daofas": [
+                "benming:6",
+                "pojia",
+                "fenshen"
+              ],
+              "name": "咕咕嘎嘎",
+              "realm": 6,
+              "role": "输出"
+            },
+            {
+              "actor_id": 99,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu",
+                "3": "huilan",
+                "4": "dingxing",
+                "5": "yingfeng",
+                "6": "wentian"
+              },
+              "daofas": [
+                "huichun",
+                "jinshen",
+                "hufa"
+              ],
+              "name": "小明",
+              "realm": 6,
+              "role": "均衡"
+            },
+            {
+              "actor_id": 102,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "hufa"
+              ],
+              "name": "碧霄",
+              "realm": 2,
+              "role": "坦克"
+            },
+            {
+              "actor_id": 130,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "huichun"
+              ],
+              "name": "重力贝斯",
+              "realm": 2,
+              "role": "辅助"
+            }
+          ],
+          "deaths": 4,
+          "enemy_hp0": 322000,
+          "enemy_hp_left_pct": 0.453,
+          "falls_total": 7,
+          "helper": 162,
+          "hp_audit": {},
+          "instant_loss": false,
+          "line": "death",
+          "lost": true,
+          "opening_enemies": [
+            [
+              537,
+              322000.0
+            ]
+          ],
+          "party_hp0": 2043002,
+          "revive_casts": 1,
+          "revive_items": 3,
+          "seed": 3,
+          "state": "lost",
+          "team": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "team_idx": 0,
+          "timeout": false,
+          "turns": 5,
+          "won": false
+        },
+        {
+          "aborted": false,
+          "alien": [
+            "537:zhongyan:gland"
+          ],
+          "build_3c": [
+            {
+              "actor_id": 118,
+              "branches": {
+                "1": "yingyuan",
+                "2": "fenggu",
+                "3": "jisha",
+                "4": "huaren",
+                "5": "jieyin",
+                "6": "wentian"
+              },
+              "daofas": [
+                "benming:6",
+                "pojia",
+                "fenshen"
+              ],
+              "name": "咕咕嘎嘎",
+              "realm": 6,
+              "role": "输出"
+            },
+            {
+              "actor_id": 99,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu",
+                "3": "huilan",
+                "4": "dingxing",
+                "5": "yingfeng",
+                "6": "wentian"
+              },
+              "daofas": [
+                "huichun",
+                "jinshen",
+                "hufa"
+              ],
+              "name": "小明",
+              "realm": 6,
+              "role": "均衡"
+            },
+            {
+              "actor_id": 102,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "hufa"
+              ],
+              "name": "碧霄",
+              "realm": 2,
+              "role": "坦克"
+            },
+            {
+              "actor_id": 130,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "huichun"
+              ],
+              "name": "重力贝斯",
+              "realm": 2,
+              "role": "辅助"
+            }
+          ],
+          "deaths": 4,
+          "enemy_hp0": 322000,
+          "enemy_hp_left_pct": 0.791,
+          "falls_total": 3,
+          "helper": 162,
+          "hp_audit": {},
+          "instant_loss": true,
+          "line": "plague",
+          "lost": true,
+          "opening_enemies": [
+            [
+              537,
+              322000.0
+            ]
+          ],
+          "party_hp0": 2043002,
+          "revive_casts": 0,
+          "revive_items": 1,
+          "seed": 3,
+          "state": "lost",
+          "team": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "team_idx": 0,
+          "timeout": false,
+          "turns": 3,
+          "won": false
+        }
+      ],
+      "level": 75,
+      "summary": {
+        "n_total": 12,
+        "n": 12,
+        "aborted": 0,
+        "wins": 6,
+        "losses": 3,
+        "timeouts": 3,
+        "win_rate": 0.5,
+        "turns_median": 15.5,
+        "turns_won_median": 15.5,
+        "turns_avg": 15.42,
+        "turns_won_avg": 14.83
+      }
+    },
+    "all_on": {
+      "cases": [
+        {
+          "aborted": false,
+          "alien": [
+            "537:zhongyan:commander"
+          ],
+          "build_3c": [
+            {
+              "actor_id": 118,
+              "branches": {
+                "1": "yingyuan",
+                "2": "fenggu",
+                "3": "jisha",
+                "4": "huaren",
+                "5": "jieyin",
+                "6": "wentian"
+              },
+              "daofas": [
+                "benming:6",
+                "pojia",
+                "fenshen"
+              ],
+              "name": "咕咕嘎嘎",
+              "realm": 6,
+              "role": "输出"
+            },
+            {
+              "actor_id": 99,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu",
+                "3": "huilan",
+                "4": "dingxing",
+                "5": "yingfeng",
+                "6": "wentian"
+              },
+              "daofas": [
+                "huichun",
+                "jinshen",
+                "hufa"
+              ],
+              "name": "小明",
+              "realm": 6,
+              "role": "均衡"
+            },
+            {
+              "actor_id": 102,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "hufa"
+              ],
+              "name": "碧霄",
+              "realm": 2,
+              "role": "坦克"
+            },
+            {
+              "actor_id": 130,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "huichun"
+              ],
+              "name": "重力贝斯",
+              "realm": 2,
+              "role": "辅助"
+            }
+          ],
+          "deaths": 0,
+          "enemy_hp0": 322000,
+          "enemy_hp_left_pct": 0.0,
+          "falls_total": 0,
+          "helper": 162,
+          "hp_audit": {},
+          "instant_loss": false,
+          "line": "war",
+          "lost": false,
+          "opening_enemies": [
+            [
+              537,
+              322000.0
+            ]
+          ],
+          "party_hp0": 1574345,
+          "revive_casts": 0,
+          "revive_items": 0,
+          "seed": 1,
+          "state": "won",
+          "team": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "team_idx": 0,
+          "timeout": false,
+          "turns": 5,
+          "won": true
+        },
+        {
+          "aborted": false,
+          "alien": [
+            "930:zhongyan:plunder"
+          ],
+          "build_3c": [
+            {
+              "actor_id": 118,
+              "branches": {
+                "1": "yingyuan",
+                "2": "fenggu",
+                "3": "jisha",
+                "4": "huaren",
+                "5": "jieyin",
+                "6": "wentian"
+              },
+              "daofas": [
+                "benming:6",
+                "pojia",
+                "fenshen"
+              ],
+              "name": "咕咕嘎嘎",
+              "realm": 6,
+              "role": "输出"
+            },
+            {
+              "actor_id": 99,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu",
+                "3": "huilan",
+                "4": "dingxing",
+                "5": "yingfeng",
+                "6": "wentian"
+              },
+              "daofas": [
+                "huichun",
+                "jinshen",
+                "hufa"
+              ],
+              "name": "小明",
+              "realm": 6,
+              "role": "均衡"
+            },
+            {
+              "actor_id": 102,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "hufa"
+              ],
+              "name": "碧霄",
+              "realm": 2,
+              "role": "坦克"
+            },
+            {
+              "actor_id": 130,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "huichun"
+              ],
+              "name": "重力贝斯",
+              "realm": 2,
+              "role": "辅助"
+            }
+          ],
+          "deaths": 0,
+          "enemy_hp0": 322000,
+          "enemy_hp_left_pct": 0.081,
+          "falls_total": 0,
+          "helper": 162,
+          "hp_audit": {},
+          "instant_loss": false,
+          "line": "famine",
+          "lost": false,
+          "opening_enemies": [
+            [
+              537,
+              322000.0
+            ]
+          ],
+          "party_hp0": 1574345,
+          "revive_casts": 0,
+          "revive_items": 0,
+          "seed": 1,
+          "state": "timeout",
+          "team": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "team_idx": 0,
+          "timeout": true,
+          "turns": 25,
+          "won": false
+        },
+        {
+          "aborted": false,
+          "alien": [
+            "930:zhongyan:double"
+          ],
+          "build_3c": [
+            {
+              "actor_id": 118,
+              "branches": {
+                "1": "yingyuan",
+                "2": "fenggu",
+                "3": "jisha",
+                "4": "huaren",
+                "5": "jieyin",
+                "6": "wentian"
+              },
+              "daofas": [
+                "benming:6",
+                "pojia",
+                "fenshen"
+              ],
+              "name": "咕咕嘎嘎",
+              "realm": 6,
+              "role": "输出"
+            },
+            {
+              "actor_id": 99,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu",
+                "3": "huilan",
+                "4": "dingxing",
+                "5": "yingfeng",
+                "6": "wentian"
+              },
+              "daofas": [
+                "huichun",
+                "jinshen",
+                "hufa"
+              ],
+              "name": "小明",
+              "realm": 6,
+              "role": "均衡"
+            },
+            {
+              "actor_id": 102,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "hufa"
+              ],
+              "name": "碧霄",
+              "realm": 2,
+              "role": "坦克"
+            },
+            {
+              "actor_id": 130,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "huichun"
+              ],
+              "name": "重力贝斯",
+              "realm": 2,
+              "role": "辅助"
+            }
+          ],
+          "deaths": 0,
+          "enemy_hp0": 322000,
+          "enemy_hp_left_pct": 0.0,
+          "falls_total": 2,
+          "helper": 162,
+          "hp_audit": {},
+          "instant_loss": false,
+          "line": "death",
+          "lost": false,
+          "opening_enemies": [
+            [
+              537,
+              322000.0
+            ]
+          ],
+          "party_hp0": 1574345,
+          "revive_casts": 0,
+          "revive_items": 2,
+          "seed": 1,
+          "state": "won",
+          "team": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "team_idx": 0,
+          "timeout": false,
+          "turns": 19,
+          "won": true
+        },
+        {
+          "aborted": false,
+          "alien": [
+            "930:zhongyan:contagion"
+          ],
+          "build_3c": [
+            {
+              "actor_id": 118,
+              "branches": {
+                "1": "yingyuan",
+                "2": "fenggu",
+                "3": "jisha",
+                "4": "huaren",
+                "5": "jieyin",
+                "6": "wentian"
+              },
+              "daofas": [
+                "benming:6",
+                "pojia",
+                "fenshen"
+              ],
+              "name": "咕咕嘎嘎",
+              "realm": 6,
+              "role": "输出"
+            },
+            {
+              "actor_id": 99,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu",
+                "3": "huilan",
+                "4": "dingxing",
+                "5": "yingfeng",
+                "6": "wentian"
+              },
+              "daofas": [
+                "huichun",
+                "jinshen",
+                "hufa"
+              ],
+              "name": "小明",
+              "realm": 6,
+              "role": "均衡"
+            },
+            {
+              "actor_id": 102,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "hufa"
+              ],
+              "name": "碧霄",
+              "realm": 2,
+              "role": "坦克"
+            },
+            {
+              "actor_id": 130,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "huichun"
+              ],
+              "name": "重力贝斯",
+              "realm": 2,
+              "role": "辅助"
+            }
+          ],
+          "deaths": 0,
+          "enemy_hp0": 322000,
+          "enemy_hp_left_pct": 0.0,
+          "falls_total": 0,
+          "helper": 162,
+          "hp_audit": {},
+          "instant_loss": false,
+          "line": "plague",
+          "lost": false,
+          "opening_enemies": [
+            [
+              537,
+              322000.0
+            ]
+          ],
+          "party_hp0": 1574345,
+          "revive_casts": 0,
+          "revive_items": 0,
+          "seed": 1,
+          "state": "won",
+          "team": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "team_idx": 0,
+          "timeout": false,
+          "turns": 9,
+          "won": true
+        },
+        {
+          "aborted": false,
+          "alien": [
+            "930:zhongyan:pyro"
+          ],
+          "build_3c": [
+            {
+              "actor_id": 118,
+              "branches": {
+                "1": "yingyuan",
+                "2": "fenggu",
+                "3": "jisha",
+                "4": "huaren",
+                "5": "jieyin",
+                "6": "wentian"
+              },
+              "daofas": [
+                "benming:6",
+                "pojia",
+                "fenshen"
+              ],
+              "name": "咕咕嘎嘎",
+              "realm": 6,
+              "role": "输出"
+            },
+            {
+              "actor_id": 99,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu",
+                "3": "huilan",
+                "4": "dingxing",
+                "5": "yingfeng",
+                "6": "wentian"
+              },
+              "daofas": [
+                "huichun",
+                "jinshen",
+                "hufa"
+              ],
+              "name": "小明",
+              "realm": 6,
+              "role": "均衡"
+            },
+            {
+              "actor_id": 102,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "hufa"
+              ],
+              "name": "碧霄",
+              "realm": 2,
+              "role": "坦克"
+            },
+            {
+              "actor_id": 130,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "huichun"
+              ],
+              "name": "重力贝斯",
+              "realm": 2,
+              "role": "辅助"
+            }
+          ],
+          "deaths": 4,
+          "enemy_hp0": 322000,
+          "enemy_hp_left_pct": 0.247,
+          "falls_total": 6,
+          "helper": 162,
+          "hp_audit": {},
+          "instant_loss": false,
+          "line": "war",
+          "lost": true,
+          "opening_enemies": [
+            [
+              537,
+              322000.0
+            ]
+          ],
+          "party_hp0": 1683472,
+          "revive_casts": 0,
+          "revive_items": 3,
+          "seed": 2,
+          "state": "lost",
+          "team": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "team_idx": 0,
+          "timeout": false,
+          "turns": 20,
+          "won": false
+        },
+        {
+          "aborted": false,
+          "alien": [
+            "537:zhongyan:overdraw"
+          ],
+          "build_3c": [
+            {
+              "actor_id": 118,
+              "branches": {
+                "1": "yingyuan",
+                "2": "fenggu",
+                "3": "jisha",
+                "4": "huaren",
+                "5": "jieyin",
+                "6": "wentian"
+              },
+              "daofas": [
+                "benming:6",
+                "pojia",
+                "fenshen"
+              ],
+              "name": "咕咕嘎嘎",
+              "realm": 6,
+              "role": "输出"
+            },
+            {
+              "actor_id": 99,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu",
+                "3": "huilan",
+                "4": "dingxing",
+                "5": "yingfeng",
+                "6": "wentian"
+              },
+              "daofas": [
+                "huichun",
+                "jinshen",
+                "hufa"
+              ],
+              "name": "小明",
+              "realm": 6,
+              "role": "均衡"
+            },
+            {
+              "actor_id": 102,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "hufa"
+              ],
+              "name": "碧霄",
+              "realm": 2,
+              "role": "坦克"
+            },
+            {
+              "actor_id": 130,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "huichun"
+              ],
+              "name": "重力贝斯",
+              "realm": 2,
+              "role": "辅助"
+            }
+          ],
+          "deaths": 0,
+          "enemy_hp0": 322000,
+          "enemy_hp_left_pct": 0.0,
+          "falls_total": 0,
+          "helper": 162,
+          "hp_audit": {},
+          "instant_loss": false,
+          "line": "famine",
+          "lost": false,
+          "opening_enemies": [
+            [
+              537,
+              322000.0
+            ]
+          ],
+          "party_hp0": 1683472,
+          "revive_casts": 0,
+          "revive_items": 0,
+          "seed": 2,
+          "state": "won",
+          "team": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "team_idx": 0,
+          "timeout": false,
+          "turns": 5,
+          "won": true
+        },
+        {
+          "aborted": false,
+          "alien": [
+            "537:zhongyan:captain"
+          ],
+          "build_3c": [
+            {
+              "actor_id": 118,
+              "branches": {
+                "1": "yingyuan",
+                "2": "fenggu",
+                "3": "jisha",
+                "4": "huaren",
+                "5": "jieyin",
+                "6": "wentian"
+              },
+              "daofas": [
+                "benming:6",
+                "pojia",
+                "fenshen"
+              ],
+              "name": "咕咕嘎嘎",
+              "realm": 6,
+              "role": "输出"
+            },
+            {
+              "actor_id": 99,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu",
+                "3": "huilan",
+                "4": "dingxing",
+                "5": "yingfeng",
+                "6": "wentian"
+              },
+              "daofas": [
+                "huichun",
+                "jinshen",
+                "hufa"
+              ],
+              "name": "小明",
+              "realm": 6,
+              "role": "均衡"
+            },
+            {
+              "actor_id": 102,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "hufa"
+              ],
+              "name": "碧霄",
+              "realm": 2,
+              "role": "坦克"
+            },
+            {
+              "actor_id": 130,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "huichun"
+              ],
+              "name": "重力贝斯",
+              "realm": 2,
+              "role": "辅助"
+            }
+          ],
+          "deaths": 0,
+          "enemy_hp0": 322000,
+          "enemy_hp_left_pct": 0.0,
+          "falls_total": 0,
+          "helper": 162,
+          "hp_audit": {},
+          "instant_loss": false,
+          "line": "death",
+          "lost": false,
+          "opening_enemies": [
+            [
+              537,
+              322000.0
+            ]
+          ],
+          "party_hp0": 1683472,
+          "revive_casts": 0,
+          "revive_items": 0,
+          "seed": 2,
+          "state": "won",
+          "team": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "team_idx": 0,
+          "timeout": false,
+          "turns": 5,
+          "won": true
+        },
+        {
+          "aborted": false,
+          "alien": [
+            "930:zhongyan:source"
+          ],
+          "build_3c": [
+            {
+              "actor_id": 118,
+              "branches": {
+                "1": "yingyuan",
+                "2": "fenggu",
+                "3": "jisha",
+                "4": "huaren",
+                "5": "jieyin",
+                "6": "wentian"
+              },
+              "daofas": [
+                "benming:6",
+                "pojia",
+                "fenshen"
+              ],
+              "name": "咕咕嘎嘎",
+              "realm": 6,
+              "role": "输出"
+            },
+            {
+              "actor_id": 99,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu",
+                "3": "huilan",
+                "4": "dingxing",
+                "5": "yingfeng",
+                "6": "wentian"
+              },
+              "daofas": [
+                "huichun",
+                "jinshen",
+                "hufa"
+              ],
+              "name": "小明",
+              "realm": 6,
+              "role": "均衡"
+            },
+            {
+              "actor_id": 102,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "hufa"
+              ],
+              "name": "碧霄",
+              "realm": 2,
+              "role": "坦克"
+            },
+            {
+              "actor_id": 130,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "huichun"
+              ],
+              "name": "重力贝斯",
+              "realm": 2,
+              "role": "辅助"
+            }
+          ],
+          "deaths": 0,
+          "enemy_hp0": 322000,
+          "enemy_hp_left_pct": 0.0,
+          "falls_total": 0,
+          "helper": 162,
+          "hp_audit": {},
+          "instant_loss": false,
+          "line": "plague",
+          "lost": false,
+          "opening_enemies": [
+            [
+              537,
+              322000.0
+            ]
+          ],
+          "party_hp0": 1683472,
+          "revive_casts": 0,
+          "revive_items": 0,
+          "seed": 2,
+          "state": "won",
+          "team": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "team_idx": 0,
+          "timeout": false,
+          "turns": 14,
+          "won": true
+        },
+        {
+          "aborted": false,
+          "alien": [
+            "537:zhongyan:berserk"
+          ],
+          "build_3c": [
+            {
+              "actor_id": 118,
+              "branches": {
+                "1": "yingyuan",
+                "2": "fenggu",
+                "3": "jisha",
+                "4": "huaren",
+                "5": "jieyin",
+                "6": "wentian"
+              },
+              "daofas": [
+                "benming:6",
+                "pojia",
+                "fenshen"
+              ],
+              "name": "咕咕嘎嘎",
+              "realm": 6,
+              "role": "输出"
+            },
+            {
+              "actor_id": 99,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu",
+                "3": "huilan",
+                "4": "dingxing",
+                "5": "yingfeng",
+                "6": "wentian"
+              },
+              "daofas": [
+                "huichun",
+                "jinshen",
+                "hufa"
+              ],
+              "name": "小明",
+              "realm": 6,
+              "role": "均衡"
+            },
+            {
+              "actor_id": 102,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "hufa"
+              ],
+              "name": "碧霄",
+              "realm": 2,
+              "role": "坦克"
+            },
+            {
+              "actor_id": 130,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "huichun"
+              ],
+              "name": "重力贝斯",
+              "realm": 2,
+              "role": "辅助"
+            }
+          ],
+          "deaths": 0,
+          "enemy_hp0": 322000,
+          "enemy_hp_left_pct": 1.102,
+          "falls_total": 3,
+          "helper": 162,
+          "hp_audit": {},
+          "instant_loss": false,
+          "line": "war",
+          "lost": false,
+          "opening_enemies": [
+            [
+              537,
+              322000.0
+            ]
+          ],
+          "party_hp0": 2043002,
+          "revive_casts": 0,
+          "revive_items": 3,
+          "seed": 3,
+          "state": "timeout",
+          "team": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "team_idx": 0,
+          "timeout": true,
+          "turns": 25,
+          "won": false
+        },
+        {
+          "aborted": false,
+          "alien": [
+            "930:zhongyan:exhaust"
+          ],
+          "build_3c": [
+            {
+              "actor_id": 118,
+              "branches": {
+                "1": "yingyuan",
+                "2": "fenggu",
+                "3": "jisha",
+                "4": "huaren",
+                "5": "jieyin",
+                "6": "wentian"
+              },
+              "daofas": [
+                "benming:6",
+                "pojia",
+                "fenshen"
+              ],
+              "name": "咕咕嘎嘎",
+              "realm": 6,
+              "role": "输出"
+            },
+            {
+              "actor_id": 99,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu",
+                "3": "huilan",
+                "4": "dingxing",
+                "5": "yingfeng",
+                "6": "wentian"
+              },
+              "daofas": [
+                "huichun",
+                "jinshen",
+                "hufa"
+              ],
+              "name": "小明",
+              "realm": 6,
+              "role": "均衡"
+            },
+            {
+              "actor_id": 102,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "hufa"
+              ],
+              "name": "碧霄",
+              "realm": 2,
+              "role": "坦克"
+            },
+            {
+              "actor_id": 130,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "huichun"
+              ],
+              "name": "重力贝斯",
+              "realm": 2,
+              "role": "辅助"
+            }
+          ],
+          "deaths": 0,
+          "enemy_hp0": 322000,
+          "enemy_hp_left_pct": 0.0,
+          "falls_total": 0,
+          "helper": 162,
+          "hp_audit": {},
+          "instant_loss": false,
+          "line": "famine",
+          "lost": false,
+          "opening_enemies": [
+            [
+              537,
+              322000.0
+            ]
+          ],
+          "party_hp0": 2043002,
+          "revive_casts": 0,
+          "revive_items": 0,
+          "seed": 3,
+          "state": "won",
+          "team": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "team_idx": 0,
+          "timeout": false,
+          "turns": 23,
+          "won": true
+        },
+        {
+          "aborted": false,
+          "alien": [
+            "537:zhongyan:verdict"
+          ],
+          "build_3c": [
+            {
+              "actor_id": 118,
+              "branches": {
+                "1": "yingyuan",
+                "2": "fenggu",
+                "3": "jisha",
+                "4": "huaren",
+                "5": "jieyin",
+                "6": "wentian"
+              },
+              "daofas": [
+                "benming:6",
+                "pojia",
+                "fenshen"
+              ],
+              "name": "咕咕嘎嘎",
+              "realm": 6,
+              "role": "输出"
+            },
+            {
+              "actor_id": 99,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu",
+                "3": "huilan",
+                "4": "dingxing",
+                "5": "yingfeng",
+                "6": "wentian"
+              },
+              "daofas": [
+                "huichun",
+                "jinshen",
+                "hufa"
+              ],
+              "name": "小明",
+              "realm": 6,
+              "role": "均衡"
+            },
+            {
+              "actor_id": 102,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "hufa"
+              ],
+              "name": "碧霄",
+              "realm": 2,
+              "role": "坦克"
+            },
+            {
+              "actor_id": 130,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "huichun"
+              ],
+              "name": "重力贝斯",
+              "realm": 2,
+              "role": "辅助"
+            }
+          ],
+          "deaths": 4,
+          "enemy_hp0": 322000,
+          "enemy_hp_left_pct": 0.377,
+          "falls_total": 7,
+          "helper": 162,
+          "hp_audit": {},
+          "instant_loss": false,
+          "line": "death",
+          "lost": true,
+          "opening_enemies": [
+            [
+              537,
+              322000.0
+            ]
+          ],
+          "party_hp0": 2043002,
+          "revive_casts": 1,
+          "revive_items": 3,
+          "seed": 3,
+          "state": "lost",
+          "team": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "team_idx": 0,
+          "timeout": false,
+          "turns": 5,
+          "won": false
+        },
+        {
+          "aborted": false,
+          "alien": [
+            "537:zhongyan:gland"
+          ],
+          "build_3c": [
+            {
+              "actor_id": 118,
+              "branches": {
+                "1": "yingyuan",
+                "2": "fenggu",
+                "3": "jisha",
+                "4": "huaren",
+                "5": "jieyin",
+                "6": "wentian"
+              },
+              "daofas": [
+                "benming:6",
+                "pojia",
+                "fenshen"
+              ],
+              "name": "咕咕嘎嘎",
+              "realm": 6,
+              "role": "输出"
+            },
+            {
+              "actor_id": 99,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu",
+                "3": "huilan",
+                "4": "dingxing",
+                "5": "yingfeng",
+                "6": "wentian"
+              },
+              "daofas": [
+                "huichun",
+                "jinshen",
+                "hufa"
+              ],
+              "name": "小明",
+              "realm": 6,
+              "role": "均衡"
+            },
+            {
+              "actor_id": 102,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "hufa"
+              ],
+              "name": "碧霄",
+              "realm": 2,
+              "role": "坦克"
+            },
+            {
+              "actor_id": 130,
+              "branches": {
+                "1": "dichen",
+                "2": "jingu"
+              },
+              "daofas": [
+                "huichun"
+              ],
+              "name": "重力贝斯",
+              "realm": 2,
+              "role": "辅助"
+            }
+          ],
+          "deaths": 4,
+          "enemy_hp0": 322000,
+          "enemy_hp_left_pct": 1.206,
+          "falls_total": 3,
+          "helper": 162,
+          "hp_audit": {},
+          "instant_loss": false,
+          "line": "plague",
+          "lost": true,
+          "opening_enemies": [
+            [
+              537,
+              322000.0
+            ]
+          ],
+          "party_hp0": 2043002,
+          "revive_casts": 0,
+          "revive_items": 2,
+          "seed": 3,
+          "state": "lost",
+          "team": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "team_idx": 0,
+          "timeout": false,
+          "turns": 5,
+          "won": false
+        }
+      ],
+      "level": 75,
+      "summary": {
+        "n_total": 12,
+        "n": 12,
+        "aborted": 0,
+        "wins": 7,
+        "losses": 3,
+        "timeouts": 2,
+        "win_rate": 0.5833,
+        "turns_median": 11.5,
+        "turns_won_median": 9,
+        "turns_avg": 13.33,
+        "turns_won_avg": 11.43
+      }
+    }
+  }
+}
