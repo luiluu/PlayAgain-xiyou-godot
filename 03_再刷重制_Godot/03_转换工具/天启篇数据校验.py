@@ -642,8 +642,10 @@ def gear_rules(table: dict) -> list:
             check('element_fabaos.strip_trait_codes 含 11/21/22/34/61',
                   isinstance(sc, list) and all(isint(x) for x in sc) and {11, 21, 22, 34, 61}.issubset(set(sc)), sc)
             stags = ef.get('strip_note_tags', [])
-            check('element_fabaos.strip_note_tags 非空字符串列表',
-                  isinstance(stags, list) and bool(stags) and all(isinstance(x, str) and x for x in stags), stags)
+            check('element_fabaos.strip_note_tags 非空字符串列表且含 ShieldEffect',
+                  isinstance(stags, list) and bool(stags) and all(isinstance(x, str) and x for x in stags) and 'ShieldEffect' in stags, stags)
+            check('element_fabaos.no_aura_line 非空字符串',
+                  isinstance(ef.get('no_aura_line'), str) and bool(ef.get('no_aura_line')), ef.get('no_aura_line'))
             items = ef.get('items', [])
             check('element_fabaos.items 共 12 把', isinstance(items, list) and len(items) == 12, len(items) if isinstance(items, list) else items)
             if isinstance(items, list):
@@ -662,6 +664,14 @@ def gear_rules(table: dict) -> list:
                     check('element_fabaos.%s bonus_pct 与表头一致的整数' % aid, isint(rp) and rp == bp, [rp, bp])
                     check('element_fabaos.%s effect_label 非空' % aid, isinstance(lbl, str) and bool(lbl), lbl)
                     check('element_fabaos.%s description 非空' % aid, isinstance(row.get('description'), str) and bool(row.get('description')), row.get('description'))
+                    check('element_fabaos.%s main_stat 为 atk/mat' % aid, row.get('main_stat') in ('atk', 'mat'), row.get('main_stat'))
+                    if aid == 4543:
+                        check('4543 方案 C 参数完整',
+                              row.get('main_stat') == 'atk' and row.get('no_aura') is True
+                              and row.get('req_level') == 70 and row.get('buy_price') == 300 and row.get('shop_stock') == 1, row)
+                    else:
+                        check('element_fabaos.%s 方案 A 品质 4 且单魔攻' % aid,
+                              row.get('quality') == 4 and row.get('main_stat') == 'mat' and not row.get('no_aura'), row)
                     ids.append(aid)
                     elems.append(el)
                     if 'name' in row:
@@ -683,6 +693,22 @@ def gear_rules(table: dict) -> list:
                 check('element_fabaos id 无重复', len(set(ids)) == len(ids), ids)
                 check('element_fabaos 覆盖 12 系（物理+基础十系+治疗）', set(elems) == want_elems and len(elems) == 12, elems)
                 check('element_fabaos 改写/新增名无重名', len(set(names)) == len(names), names)
+    xd = table.get('xiandao_pouxu')
+    if xd is not None:
+        isint = lambda v: isinstance(v, int) and not isinstance(v, bool)
+        check('xiandao_pouxu 是对象', isinstance(xd, dict), xd)
+        if isinstance(xd, dict):
+            check('xiandao_pouxu 基础定位',
+                  xd.get('armor_id') == 5198 and xd.get('state_id') == 1223
+                  and xd.get('atype_id') == 12 and xd.get('req_level') == 50
+                  and xd.get('buy_price') == 120 and xd.get('shop_stock') == 1, xd)
+            check('xiandao_pouxu 数值参数',
+                  xd.get('hit_pct') == 30 and xd.get('cri_pct') == 25
+                  and xd.get('burst_turns') == 3 and xd.get('burst_final_pct') == 20
+                  and xd.get('burst_crit_pct') == 25 and xd.get('steady_final_pct') == 8, xd)
+            check('xiandao_pouxu 文案非空且标待审',
+                  all(isinstance(xd.get(k), str) and bool(xd.get(k)) for k in ('description', 'state_name', 'state_note', 'effect_text'))
+                  and xd.get('text_review') == 'pending', xd)
     return bad
 
 
@@ -4798,11 +4824,17 @@ def secret_books_rules(t: dict, db_dir: Path = None) -> list:
             check('ev54 无禁售品 %r' % (pair,), pair not in bad_goods and not (pair[0] == 0 and (pair[1] in pill_ids or pair[1] in legacy_items)),
                   'EV054 含丹药/洪荒三件/紫霞/停用书/老档专属：%r' % (pair,))
         fabao_pairs = {(int(g[0]), int(g[1])) for g in tabs.get('fabao', {}).get('goods', [])}
-        for fid in list(range(4543, 4553)) + [8101, 8102]:
-            check('ev54.fabao 含 %d' % fid, (2, fid) in fabao_pairs, '缺少系别法宝 %d' % fid)
-        fabao_ex = {(int(g[0]), int(g[1])) for b in tabs.get('fabao', {}).get('extra_by_floor', []) for g in b.get('goods', [])}
+        for fid in list(range(4544, 4553)) + [8101, 8102]:
+            check('ev54.fabao F13 含 %d' % fid, (2, fid) in fabao_pairs, '缺少系别法宝 %d' % fid)
+        check('ev54.fabao F13 不含勇者神剑 4543', (2, 4543) not in fabao_pairs, '4543 须拆至 F28 上架')
+        fabao_ex_by_floor = {
+            int(b.get('min_floor', 0)): {(int(g[0]), int(g[1])) for g in b.get('goods', [])}
+            for b in tabs.get('fabao', {}).get('extra_by_floor', []) if isinstance(b, dict)
+        }
+        fabao_ex = set().union(*fabao_ex_by_floor.values()) if fabao_ex_by_floor else set()
         for wid in (2019, 2020, 2021, 78, 92, 2022, 2023):
             check('ev54.fabao 21层专武 %d' % wid, (1, wid) in fabao_ex, '缺少角色专武 %d' % wid)
+        check('ev54.fabao 28层勇者神剑 4543', (2, 4543) in fabao_ex_by_floor.get(28, set()), '勇者神剑 4543 须在 F28 上架')
         div_pairs = [(int(g[0]), int(g[1])) for g in tabs.get('divine', {}).get('goods', [])]
         check('ev54.divine 仙道模式去重', div_pairs == [(2, 5198)], '神武页只留 1 版仙道模式 5198：%r' % (div_pairs,))
 

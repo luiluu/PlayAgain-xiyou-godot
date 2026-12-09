@@ -102,7 +102,7 @@ static func shop_managed(kind: int, id: int) -> bool:
 
 ## 解析备注（parseNotesForStock）：返回 {max, interval, mode}，不受管返回 {}
 static func spec(kind: int, id: int) -> Dictionary:
-	var key := "%d:%d" % [kind, id]
+	var key := "%d:%d%s" % [kind, id, XTianqiGear.stock_cache_tag()]
 	if _spec_cache.has(key):
 		return _spec_cache[key]
 	var out := {}

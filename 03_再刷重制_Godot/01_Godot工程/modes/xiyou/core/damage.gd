@@ -480,6 +480,10 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 		XTianqiLedger.apply_nine_cap(item, a, frame, cache, {"race": XTianqiLedger.hook_bonus(report.trace, "race-blessings"), "orb": XTianqiLedger.hook_bonus(report.trace, "orb-sets"), "suit": suit_add, "live": live.nine, "live_books": live.get("books", {})})
 	frame.finalAdd = float(frame.finalAdd) + XTianqiBrandRealm.final_add(a, b, dmg_type)  # T676（3B 劫火）：HP<30% 伤害 +10% 进终伤池，增量记境支（西游档／关开关恒 0）
 	frame.normalAdd = float(frame.normalAdd) + XTianqiRunewordSigs.normal_add(a, b, item, options)  # T680（2L～2O 符文之语招牌条件增伤）：全部进全伤池，不新开乘区（西游档／关开关恒 0）
+	var xd_pouxu := XTianqiGear.xiandao_pouxu_damage(a, options)  # T790（D347）：仙道模式 5198 破虚（State 1223 前 3 回合全伤 +20%/爆伤 +25%，第 4 回合起常驻全伤 +8%；西游档／关开关空）
+	if not xd_pouxu.is_empty():
+		frame.finalAdd = float(frame.finalAdd) + float(xd_pouxu.final)
+		frame.criticalAdd = float(frame.criticalAdd) + float(xd_pouxu.crit)
 	var critical: bool = options.get("critical", false)
 	var critical_base := 1.5 + critical_multiplier_bonus(a)
 	var critical_mult := maxf(1.0, critical_base + float(frame.criticalAdd)) if critical else 1.0

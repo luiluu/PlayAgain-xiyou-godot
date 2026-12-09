@@ -1580,6 +1580,10 @@ static func ev54_tab_goods(s: XState, tab: String) -> Array:
 			if blk is Dictionary and top_floor >= int(blk.get("min_floor", 1)):
 				for g in blk.get("goods", []):
 					goods.append((g as Array).duplicate())
+	# T790 回退：YONGZHE_PLAN_C 关掉时勇者神剑 4543 回到第 13 层上架首位
+	if tab == "fabao" and top_floor >= 13 and not XTianqiGear.yongzhe_plan_c_on(s):
+		if not goods.any(func(x): return int(x[0]) == 2 and int(x[1]) == XTianqiGear.YONGZHE_ID):
+			goods.push_front([2, XTianqiGear.YONGZHE_ID, 0, 0])
 	# K8 丁一显式插槽（按楼层与页签追加货品，不依赖原版商品号猜页）
 	var extra := XTianqiSect.ev54_extra_goods(s, tab, top_floor)
 	for g in extra:

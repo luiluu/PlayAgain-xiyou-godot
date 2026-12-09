@@ -198,6 +198,10 @@ static func reload_table() -> void:
 	_efabao_recs = {}
 	_efabao_views = {}
 	_efabao_strip_re = null
+	_efabao_strip_re_noshield = null
+	_xiandao_armor_rec = []
+	_xiandao_state_rec = []
+	_xiandao_views = {}
 	_elem_amp_table = {}
 	_elem_amp_views = {}
 
@@ -326,7 +330,9 @@ static func stat_list(list: Array) -> Array:
 	if XTianqiSkills.cards_flag():
 		list = list.map(func(e): return XTianqiSkills.gear_view(e))  # 天启篇技能重构：专属法宝、武器换改写视图
 	if element_fabaos_on():
-		list = list.map(func(e): return element_fabao_view(e))  # 天启篇系别法宝（T442）：老档已有实例去原版特性/标签，只留本系或治疗 +10%
+		list = list.map(func(e): return element_fabao_view(e))  # 天启篇系别法宝（T442/T790）：老档已有实例去原版特性/标签，只留本系或治疗 +10%
+	if xiandao_pouxu_on():
+		list = list.map(func(e): return xiandao_view(e))  # T790（D347）：仙道模式 5198 方案 1 破虚视图
 	if elem_amp_on():
 		list = list.map(func(e): return elem_amp_view(e))  # T451：通用武器（5～50%）与保留栏位普通防具（5～20%）元素/物理增幅按档重调
 		list = armor_elem_capped(list)  # T532：普通防具本体元素伤全身合计 ≤ +20%（每系各算，武器全额不进）
@@ -527,6 +533,10 @@ static func clear_effective_cache() -> void:
 	_efabao_recs = {}
 	_efabao_views = {}
 	_efabao_strip_re = null
+	_efabao_strip_re_noshield = null
+	_xiandao_armor_rec = []
+	_xiandao_state_rec = []
+	_xiandao_views = {}
 	_elem_amp_table = {}
 	_elem_amp_views = {}
 
@@ -589,6 +599,8 @@ static func gem_applies(item) -> bool:
 static func effective_params(item: Dictionary) -> Array:
 	if cap_on() and is_growth_artifact(item):  # T678（3E，D290 21①）：成长神器原版白板读时归零，不改写存档实例
 		return _growth_without_whiteboard(item)
+	if xiandao_pouxu_on() and is_xiandao_armor(item):  # T790（D347）：仙道模式 5198 破虚白板归零
+		return _xiandao_without_whiteboard(item)
 	if not XTianqiBase.PHASE4:
 		return item.get("params", [])
 	if not applies(item):
@@ -715,14 +727,26 @@ static func fabao_param(item: Dictionary, i: int) -> float:
 	if lv < 0.0:
 		return 0.0
 	var fb: Dictionary = gear_base().get("fabao", {})
-	var key := str(item.get("kind", "")) + ":" + str(int(item.get("base", item.get("id", 0))))
+	var base_id := int(item.get("base", item.get("id", 0)))
+	var kind_s := str(item.get("kind", ""))
+	if kind_s == "":
+		kind_s = _kind(item)
 	if i != 0:
-		if not _fabao_main.has(key):
-			var rec := XDB.rec("Weapons" if str(item.get("kind", "")) == "weapon" else "Armors", int(item.get("base", item.get("id", 0))))
-			var g := XPower.magic_growth(rec if not rec.is_empty() else item)
-			_fabao_main[key] = [g[2] >= g[4], g[4] >= g[2]]
-		if not _fabao_main[key][0 if i == 2 else 1]:
-			return 0.0
+		var ms := element_fabao_main_stat(kind_s, base_id)
+		if ms == "atk":
+			if i != 2:
+				return 0.0
+		elif ms == "mat":
+			if i != 4:
+				return 0.0
+		else:
+			var key := kind_s + ":" + str(base_id)
+			if not _fabao_main.has(key):
+				var rec := XDB.rec("Weapons" if kind_s == "weapon" else "Armors", base_id)
+				var g := XPower.magic_growth(rec if not rec.is_empty() else item)
+				_fabao_main[key] = [g[2] >= g[4], g[4] >= g[2]]
+			if not _fabao_main[key][0 if i == 2 else 1]:
+				return 0.0
 	var eq_lv := minf(lv, float(fb.get("full_level", 99))) * float(fb.get("equip_level_at_full", 80)) / float(fb.get("full_level", 99))
 	var conv := 1.0 + eq_lv * 98.0 / 90.0
 	var grade := float(_gb.get("grades", {}).get(XTianqiAffixRoll.QUALITY_KEYS[clampi(XQuality.grade(item), 0, 6)], 1.0))
@@ -999,17 +1023,75 @@ static func _compute_core(item: Dictionary) -> Array:
 ## 只留本系或治疗 +10%、FABAO_TABLE 成长与 1 条通用法宝光环；4548 改名「森罗灵剑」避免与风系冲突（标待小A·文字审）。
 ## false＝回退（4543～4552 照原版，8101／8102 不存在）。西游档恒不生效。
 static var ELEMENT_FABAOS := true
-const EFABAO_VER := 2
+## T790（D347 Kyo 12-09 事项 150）三块独立回退开关（仅 XTianqi.active 生效，西游档恒不生效）：
+## 1) YONGZHE_PLAN_C：勇者神剑 4543 方案 C（留神话 2.0×/+10% 物理伤，取消光环、F28 上架、70 级、300 碎片、限购 1 把）；false＝回退改前。
+static var YONGZHE_PLAN_C := true
+## 2) EFABAO_PLAN_A：同店另外 11 把系别法宝方案 A（史诗 quality:4 1.2×、单主攻、保留 +10% 与光环）；false＝回退改前（神话 2.0×、双攻全满）。
+static var EFABAO_PLAN_A := true
+## 3) EFABAO_STRIP_SHIELD：厚土盾剑 4546 剥离原版 <ShieldEffect:150>；false＝回退改前（漏剥 +150% 护盾）。
+static var EFABAO_STRIP_SHIELD := true
+const YONGZHE_ID := 4543
+const EFABAO_VER := 3
 static var _efabao_specs: Dictionary = {}
 static var _efabao_recs: Dictionary = {}
 static var _efabao_views: Dictionary = {}
 static var _efabao_strip_re: RegEx = null
+static var _efabao_strip_re_noshield: RegEx = null
 static var _efabao_re_aps := RegEx.create_from_string("<pos=APs text=\\\\c\\[1\\]特效[^>]*>\\r?\\n?")
 static var _efabao_re_price := RegEx.create_from_string("(?i)<item\\s+2530\\s+Buy\\s+Price:[^>]*>")
+static var _efabao_re_quality := RegEx.create_from_string("(?i)<quality\\s*:\\s*\\d+>")
+static var _efabao_re_ici := RegEx.create_from_string("(?i)<ici\\s*:\\s*\\d+>")
+static var _efabao_re_req := RegEx.create_from_string("(?i)<req_level\\s*:\\s*\\d+>")
+static var _efabao_re_req_aps := RegEx.create_from_string("(<pos=APs text=等级需求:)\\d+")
+static var _efabao_re_stock := RegEx.create_from_string("(?i)<kms_shop_stock\\s*:[^>]*>\\r?\\n?")
+static var _efabao_re_atk_per_lv := RegEx.create_from_string("(?i)<atk\\s+Param\\s+[+-]\\d+\\s+per\\s+Level>\\r?\\n?")
+static var _efabao_re_mat_per_lv := RegEx.create_from_string("(?i)<mat\\s+Param\\s+[+-]\\d+\\s+per\\s+Level>\\r?\\n?")
 
 
 static func element_fabaos_on(s: XState = null) -> bool:
 	return ELEMENT_FABAOS and on(s)
+
+
+static func yongzhe_plan_c_on(s: XState = null) -> bool:
+	return YONGZHE_PLAN_C and element_fabaos_on(s)
+
+
+static func efabao_plan_a_on(s: XState = null) -> bool:
+	return EFABAO_PLAN_A and element_fabaos_on(s)
+
+
+static func _efabao_sig() -> String:
+	return "%d%d%d" % [int(YONGZHE_PLAN_C), int(EFABAO_PLAN_A), int(EFABAO_STRIP_SHIELD)]
+
+
+## XShopStock._spec_cache 键后缀：区分西游档／天启篇以及影响限购的开关，避免缓存串台
+static func stock_cache_tag(s: XState = null) -> String:
+	if not on(s):
+		return ""
+	return "|tq:%d%d%d" % [int(ELEMENT_FABAOS and YONGZHE_PLAN_C), int(XIANDAO_POXU), int(ELEMENT_FABAOS)]
+
+
+## 方案 C（T790）：该法宝在天启篇是否禁止携带法宝光环（勇者神剑 4543）
+static func no_aura_fabao(item: Dictionary, s: XState = null) -> bool:
+	if not yongzhe_plan_c_on(s) or item.is_empty():
+		return false
+	if _kind(item) != "armor":
+		return false
+	var bid := int(item.get("base", item.get("id", 0)))
+	var sp: Dictionary = _efabao_map().get(bid, {})
+	return bool(sp.get("no_aura", false))
+
+
+## 系别法宝单主攻（T790）：4543 物攻 atk；另外 11 把在 EFABAO_PLAN_A 开着时读表 main_stat（mat），关着返回 "" 回退双攻
+static func element_fabao_main_stat(kind_s: String, base_id: int) -> String:
+	if kind_s != "armor" or not element_fabaos_on():
+		return ""
+	var sp: Dictionary = _efabao_map().get(base_id, {})
+	if sp.is_empty():
+		return ""
+	if base_id == YONGZHE_ID:
+		return str(sp.get("main_stat", "atk"))
+	return str(sp.get("main_stat", "")) if efabao_plan_a_on() else ""
 
 
 static func _efabao_map() -> Dictionary:
@@ -1046,39 +1128,83 @@ static func element_fabao_rec(id: int, base_table: Array) -> Dictionary:
 	if src_id <= 0 or src_id >= base_table.size() or not (base_table[src_id] is Dictionary):
 		return {}
 	var src: Dictionary = base_table[src_id]
-	var hit = _efabao_recs.get(id)
+	var ckey := "%d:%s" % [id, _efabao_sig()]
+	var hit = _efabao_recs.get(ckey)
 	if hit is Array and is_same(hit[0], src):
 		return hit[1]
 	var out := _build_element_fabao(src, sp, id)
-	_efabao_recs[id] = [src, out]
+	_efabao_recs[ckey] = [src, out]
 	return out
 
 
 static func _strip_re() -> RegEx:
-	if _efabao_strip_re == null:
-		var tags: Array = table().get("element_fabaos", {}).get("strip_note_tags", ["Element Amplify \\d+", "DepassiveHarmRe\\d+", "passiveCrHarmRi", "passiveHarmRi"])
-		var parts: PackedStringArray = []
-		for t in tags:
-			parts.append(str(t))
-		_efabao_strip_re = RegEx.create_from_string("(?i)<(?:" + "|".join(parts) + ")(?::[^>]*)?>\\r?\\n?")
-	return _efabao_strip_re
+	var keep_shield := EFABAO_STRIP_SHIELD
+	if keep_shield and _efabao_strip_re != null:
+		return _efabao_strip_re
+	if not keep_shield and _efabao_strip_re_noshield != null:
+		return _efabao_strip_re_noshield
+	var tags: Array = table().get("element_fabaos", {}).get("strip_note_tags", ["Element Amplify \\d+", "DepassiveHarmRe\\d+", "passiveCrHarmRi", "passiveHarmRi", "ShieldEffect"])
+	var parts: PackedStringArray = []
+	for t in tags:
+		var ts := str(t)
+		if not keep_shield and ts.to_lower() == "shieldeffect":
+			continue
+		parts.append(ts)
+	var re := RegEx.create_from_string("(?i)<(?:" + "|".join(parts) + ")(?::[^>]*)?>\\r?\\n?")
+	if keep_shield:
+		_efabao_strip_re = re
+	else:
+		_efabao_strip_re_noshield = re
+	return re
 
 
-static func _rewrite_efabao_note(src_note: String, sp: Dictionary, elem: int, pct: int) -> String:
+static func _rewrite_efabao_note(src_note: String, sp: Dictionary, elem: int, pct: int, id: int = 0) -> String:
 	var note := _strip_re().sub(src_note, "", true)
-	note = _efabao_re_aps.sub(note, "", true).strip_edges()
+	note = _efabao_re_aps.sub(note, "", true)
+	note = _efabao_re_stock.sub(note, "", true).strip_edges()
 	var ef: Dictionary = table().get("element_fabaos", {})
+	var is_yz := (id == YONGZHE_ID) or int(sp.get("id", 0)) == YONGZHE_ID
+	var apply_c := is_yz and YONGZHE_PLAN_C
+	var apply_a := (not is_yz) and EFABAO_PLAN_A
 	var add_lines: PackedStringArray = []
-	if sp.has("buy_price"):
+	if apply_a and sp.has("quality"):
+		var q := int(sp.quality)
+		if _efabao_re_quality.search(note) != null:
+			note = _efabao_re_quality.sub(note, "<quality:%d>" % q, true)
+		else:
+			add_lines.append("<quality:%d>" % q)
+		if _efabao_re_ici.search(note) != null:
+			note = _efabao_re_ici.sub(note, "<ici:%d>" % q, true)
+		else:
+			add_lines.append("<ici:%d>" % q)
+	if apply_a:
+		var ms := str(sp.get("main_stat", ""))
+		if ms == "mat":
+			note = _efabao_re_atk_per_lv.sub(note, "", true)
+		elif ms == "atk":
+			note = _efabao_re_mat_per_lv.sub(note, "", true)
+	if apply_c and sp.has("req_level"):
+		var rl := int(sp.req_level)
+		if _efabao_re_req.search(note) != null:
+			note = _efabao_re_req.sub(note, "<req_level:%d>" % rl, true)
+		else:
+			add_lines.append("<req_level:%d>" % rl)
+		if _efabao_re_req_aps.search(note) != null:
+			note = _efabao_re_req_aps.sub(note, "<pos=APs text=等级需求:%d" % rl, true)
+	var use_bp := sp.has("buy_price") and (not is_yz or apply_c)
+	if use_bp:
 		var bp := int(sp.buy_price)
 		if _efabao_re_price.search(note) != null:
 			note = _efabao_re_price.sub(note, "<item 2530 Buy Price: %d>" % bp, true)
 		else:
 			add_lines.append("<item 2530 Buy Price: %d>" % bp)
+	if apply_c and sp.has("shop_stock") and int(sp.shop_stock) > 0:
+		add_lines.append("<kms_shop_stock: %d, 0>" % int(sp.shop_stock))
 	var lbl := str(sp.get("effect_label", ""))
 	if lbl != "":
 		add_lines.append("<pos=APs text=\\c[1]特效：%s+%d%% size=18 color=rgba(255,255,255,1) line=false align=0>" % [lbl, pct])
-	var aura_line := str(ef.get("aura_line", ""))
+	var no_aura := apply_c and bool(sp.get("no_aura", false))
+	var aura_line := str(ef.get("no_aura_line", "")) if no_aura else str(ef.get("aura_line", ""))
 	if aura_line != "":
 		add_lines.append("<pos=APs text=\\c[1]特效：%s size=18 color=rgba(255,255,255,1) line=false align=0>" % aura_line)
 	add_lines.append("<Element Amplify %d: +%d%%>" % [elem, pct])
@@ -1088,6 +1214,7 @@ static func _rewrite_efabao_note(src_note: String, sp: Dictionary, elem: int, pc
 static func _build_element_fabao(src: Dictionary, sp: Dictionary, id: int) -> Dictionary:
 	var out: Dictionary = src.duplicate(true)
 	out["id"] = id
+	out["_table"] = "Armors"
 	if sp.has("name") and str(sp.name) != "":
 		out["name"] = str(sp.name)
 	if sp.has("description"):
@@ -1098,11 +1225,26 @@ static func _build_element_fabao(src: Dictionary, sp: Dictionary, id: int) -> Di
 	out["traits"] = []
 	var elem := int(sp.get("element", 0))
 	var pct := int(sp.get("bonus_pct", table().get("element_fabaos", {}).get("bonus_pct", 10)))
-	var note := _rewrite_efabao_note(str(src.get("note", "")), sp, elem, pct)
+	var note := _rewrite_efabao_note(str(src.get("note", "")), sp, elem, pct, id)
 	out["note"] = note
 	out["meta"] = XTianqiSkills.parse_meta(note)
 	out["yep"] = {"elementAmplify": {str(elem): float(pct) / 100.0}}
+	var is_yz := id == YONGZHE_ID
+	if is_yz and YONGZHE_PLAN_C:
+		if sp.has("buy_price"):
+			out["_tq_price_ver"] = "efabao_c_%d" % int(sp.buy_price)
+		if sp.has("shop_stock") and int(sp.shop_stock) > 0:
+			out["shopStockCountMax"] = int(sp.shop_stock)
+			out["shopStockSupplyInterval"] = 0
+			out["shopStockSupplyMode"] = 0
+	else:
+		out.erase("shopStockCountMax")
+		out.erase("shopStockSupplyInterval")
+		out.erase("shopStockSupplyMode")
+		if sp.has("buy_price") and not is_yz:
+			out["_tq_price_ver"] = "efabao_%d" % int(sp.buy_price)
 	out["_tq_efabao_v"] = EFABAO_VER
+	out["_tq_efabao_sig"] = _efabao_sig()
 	return out
 
 
@@ -1159,19 +1301,21 @@ static func element_fabao_view(item):
 	if sp.is_empty():
 		return item
 	var cur_ver := int(item.get("_tq_efabao_v", 0))
-	if cur_ver >= EFABAO_VER:
+	var sig := _efabao_sig()
+	if cur_ver >= EFABAO_VER and str(item.get("_tq_efabao_sig", "")) == sig:
 		return item
 	var elem := int(sp.get("element", 0))
 	var pct := int(sp.get("bonus_pct", table().get("element_fabaos", {}).get("bonus_pct", 10)))
 	var src_note := str(item.get("note", ""))
 	var src_traits = item.get("traits", [])
 	var strip_codes: Array = table().get("element_fabaos", {}).get("strip_trait_codes", [11, 21, 22, 34, 61])
-	var c = _efabao_views.get(base_id)
+	var ckey := "%d:%s" % [base_id, sig]
+	var c = _efabao_views.get(ckey)
 	if not (c is Array and is_same(c[1], src_traits) and c[0] == src_note and int(c[5]) == cur_ver):
 		var traits: Array = _efabao_clean_traits(src_traits, strip_codes) if cur_ver < 1 else (src_traits as Array if src_traits is Array else [])
-		var note := _rewrite_efabao_note(src_note, sp, elem, pct)
+		var note := _rewrite_efabao_note(src_note, sp, elem, pct, base_id)
 		c = [src_note, src_traits, note, XTianqiSkills.parse_meta(note), traits, cur_ver]
-		_efabao_views[base_id] = c
+		_efabao_views[ckey] = c
 	var v: Dictionary = item.duplicate(false)
 	if sp.has("name") and str(sp.name) != "":
 		v["name"] = _efabao_sync_name(str(item.get("name", "")), base_id, str(sp.name))
@@ -1181,6 +1325,8 @@ static func element_fabao_view(item):
 	v["meta"] = c[3]
 	v["traits"] = c[4]
 	v["yep"] = _efabao_clean_yep(item, elem, pct)
+	v["_tq_efabao_v"] = EFABAO_VER
+	v["_tq_efabao_sig"] = sig
 	return v
 
 
@@ -1212,7 +1358,8 @@ static func sync_element_fabaos(s: XState) -> void:
 		if sp.is_empty():
 			continue
 		var cur_ver := int(item.get("_tq_efabao_v", 0))
-		if cur_ver >= EFABAO_VER:
+		var sig := _efabao_sig()
+		if cur_ver >= EFABAO_VER and str(item.get("_tq_efabao_sig", "")) == sig:
 			continue
 		var elem := int(sp.get("element", 0))
 		var pct := int(sp.get("bonus_pct", table().get("element_fabaos", {}).get("bonus_pct", 10)))
@@ -1224,11 +1371,12 @@ static func sync_element_fabaos(s: XState) -> void:
 			_efabao_apply_desc(item, str(sp.description))
 		if cur_ver < 1:
 			item["traits"] = _efabao_clean_traits(item.get("traits", []), strip_codes)
-		var note := _rewrite_efabao_note(str(item.get("note", "")), sp, elem, pct)
+		var note := _rewrite_efabao_note(str(item.get("note", "")), sp, elem, pct, base_id)
 		item["note"] = note
 		item["meta"] = XTianqiSkills.parse_meta(note)
 		item["yep"] = _efabao_clean_yep(item, elem, pct)
 		item["_tq_efabao_v"] = EFABAO_VER
+		item["_tq_efabao_sig"] = sig
 		touched = true
 	if touched:
 		for a in s.actors.values():
@@ -1320,6 +1468,8 @@ static func elem_amp_view(item):
 	if kind != "weapon" and kind != "armor":
 		return item
 	var base_id := int(item.get("base", item.get("id", 0)))
+	if xiandao_pouxu_on() and kind == "armor" and base_id == XIANDAO_ARMOR_ID:
+		return item  # T790：仙道模式 5198 方案 1 破虚已重写，不再走 T451 原版 +7% 元素增幅视图
 	var sec := "weapons" if kind == "weapon" else "armors"
 	var sp = elem_amp_table().get(sec, {}).get(str(base_id))
 	if not (sp is Dictionary) or sp.is_empty():
@@ -1423,3 +1573,182 @@ static func armor_elem_capped(list: Array) -> Array:
 		v["_tq_ea_capped"] = true
 		out.append(v)
 	return out
+
+
+# ==== H. 仙道模式 Armor 5198 方案 1 破虚（T790，D347 Kyo 12-09 事项 150）====
+## 开关（T790）：true＝天启篇存档里仙道模式 5198 改为「破虚」（白板归零、神武类型全职业可穿、命中 +30%、暴击 +25%、
+## 开战挂改写后的 State 1223 保留变身外观：前 3 回合最终伤害 +20%、爆伤 +25%，第 4 回合起转为常驻最终伤害 +8%；
+## 需求 50 级、120 意志碎片、限购 1 件）；false＝回退到改前（原版 5198＋T451 +7%＋原版 State 1223）。西游档恒不生效。
+static var XIANDAO_POXU := true
+const XIANDAO_ARMOR_ID := 5198
+const XIANDAO_STATE_ID := 1223
+const XIANDAO_VER := 1
+static var _xiandao_armor_rec: Array = []
+static var _xiandao_state_rec: Array = []
+static var _xiandao_views: Dictionary = {}
+static var _xiandao_re_harm := RegEx.create_from_string("(?i)<passiveHarmRi\\s*:[^>]*>\\r?\\n?")
+static var _xiandao_re_statenote := RegEx.create_from_string("(?is)<StateNote>.*?</StateNote>")
+
+
+static func xiandao_pouxu_on(s: XState = null) -> bool:
+	return XIANDAO_POXU and on(s)
+
+
+static func _xiandao_cfg() -> Dictionary:
+	var c = table().get("xiandao_pouxu", {})
+	return c if c is Dictionary else {}
+
+
+static func is_xiandao_armor(item) -> bool:
+	return item is Dictionary and not item.is_empty() and _kind(item) == "armor" \
+		and int(item.get("base", item.get("id", 0))) == XIANDAO_ARMOR_ID
+
+
+static func _xiandao_without_whiteboard(item: Dictionary) -> Array:
+	if int(item.get("_tq_xiandao_v", 0)) >= XIANDAO_VER:
+		return item.get("params", [0, 0, 0, 0, 0, 0, 0, 0])
+	return orb_fixed(item)
+
+
+static func touches_xiandao_armor(id: int) -> bool:
+	return id == XIANDAO_ARMOR_ID and xiandao_pouxu_on()
+
+
+static func touches_xiandao_state(id: int) -> bool:
+	return id == XIANDAO_STATE_ID and xiandao_pouxu_on()
+
+
+static func _build_xiandao_armor_note(cfg: Dictionary) -> String:
+	var req := int(cfg.get("req_level", 50))
+	var price := int(cfg.get("buy_price", 120))
+	var stock := int(cfg.get("shop_stock", 1))
+	var hit_p := int(cfg.get("hit_pct", 30))
+	var cri_p := int(cfg.get("cri_pct", 25))
+	var eff := str(cfg.get("effect_text", "开战触发仙道破虚（保留变身外观）：前3回合最终伤害+20%、爆伤+25%，第4回合起转为常驻最终伤害+8%"))
+	return "\n".join([
+		"<dh:183>",
+		"<req_level:%d>" % req,
+		"<item 2530 Buy Price: %d>" % price,
+		"<kms_shop_stock: %d, 0>" % stock,
+		"<quality:10>",
+		"<ici:10>",
+		"<pos=APs text=等级需求:%d size=18 color=rgba(255,255,255,1) line=false align=0>" % req,
+		"<pos=APs text=命中+%d%%、暴击+%d%% size=18 color=rgba(255,255,255,1) line=false align=0>" % [hit_p, cri_p],
+		"<pos=APs text=\\c[1]特效：%s size=18 color=rgba(255,255,255,1) line=false align=0>" % eff,
+		"<SvPngFd: 3>",
+		"<StartPushState%d: 100%%>" % XIANDAO_STATE_ID,
+	])
+
+
+static func xiandao_armor_rec(id: int, base_table: Array) -> Dictionary:
+	if not touches_xiandao_armor(id) or id <= 0 or id >= base_table.size() or not (base_table[id] is Dictionary):
+		return {}
+	var src: Dictionary = base_table[id]
+	if _xiandao_armor_rec.size() == 2 and is_same(_xiandao_armor_rec[0], src):
+		return _xiandao_armor_rec[1]
+	var cfg := _xiandao_cfg()
+	var hit_p := float(cfg.get("hit_pct", 30)) / 100.0
+	var cri_p := float(cfg.get("cri_pct", 25)) / 100.0
+	var stock := int(cfg.get("shop_stock", 1))
+	var price := int(cfg.get("buy_price", 120))
+	var out: Dictionary = src.duplicate(true)
+	out["id"] = id
+	out["_table"] = "Armors"
+	out["etypeId"] = ARTIFACT
+	out["atypeId"] = int(cfg.get("atype_id", 12))
+	out["params"] = [0, 0, 0, 0, 0, 0, 0, 0]
+	out["traits"] = [
+		{"code": 22, "dataId": 0, "value": hit_p},
+		{"code": 22, "dataId": 2, "value": cri_p},
+	]
+	out["yep"] = {}
+	out["equipment"] = {}
+	out["description"] = str(cfg.get("description", "神器\n凝神破虚，开战触发仙道形态，擅长精准破闪与开局爆发。"))
+	var note := _build_xiandao_armor_note(cfg)
+	out["note"] = note
+	out["meta"] = XTianqiSkills.parse_meta(note)
+	out["shopStockCountMax"] = stock
+	out["shopStockSupplyInterval"] = 0
+	out["shopStockSupplyMode"] = 0
+	out["_tq_price_ver"] = "xiandao_pouxu_%d" % price
+	out["_tq_xiandao_v"] = XIANDAO_VER
+	_xiandao_armor_rec = [src, out]
+	return out
+
+
+## 战斗／说明卡视图：兼容老实例或模板副本
+static func xiandao_view(item):
+	if not xiandao_pouxu_on() or not is_xiandao_armor(item):
+		return item
+	if int(item.get("_tq_xiandao_v", 0)) >= XIANDAO_VER:
+		return item
+	var rec := XDB.rec("Armors", XIANDAO_ARMOR_ID)
+	if rec.is_empty():
+		return item
+	var src_traits = item.get("traits", [])
+	var v: Dictionary = item.duplicate(false)
+	v["atypeId"] = rec.atypeId
+	v["description"] = rec.description
+	v["note"] = rec.note
+	v["meta"] = rec.meta
+	v["yep"] = {}
+	var kept_orb_traits: Array = []
+	if src_traits is Array:
+		for t in src_traits:
+			if t is Dictionary and t.has("_codexOrb"):
+				kept_orb_traits.append(t)
+	v["traits"] = (rec.traits as Array).duplicate(true) + kept_orb_traits
+	v["_tq_xiandao_v"] = XIANDAO_VER
+	return v
+
+
+static func xiandao_state_rec(id: int, base_table: Array) -> Dictionary:
+	if not touches_xiandao_state(id) or id <= 0 or id >= base_table.size() or not (base_table[id] is Dictionary):
+		return {}
+	var src: Dictionary = base_table[id]
+	if _xiandao_state_rec.size() == 2 and is_same(_xiandao_state_rec[0], src):
+		return _xiandao_state_rec[1]
+	var cfg := _xiandao_cfg()
+	var out: Dictionary = src.duplicate(true)
+	out["name"] = str(cfg.get("state_name", "仙道·破虚"))
+	out["traits"] = []
+	out["autoRemovalTiming"] = 0
+	out["removeAtBattleEnd"] = true
+	var note := _xiandao_re_harm.sub(str(src.get("note", "")), "", true)
+	var sn := str(cfg.get("state_note", "前3回合最终伤害+20%、爆伤+25%；第4回合起转为常驻最终伤害+8%"))
+	if _xiandao_re_statenote.search(note) != null:
+		note = _xiandao_re_statenote.sub(note, "<StateNote>\n%s\n</StateNote>" % sn, true)
+	else:
+		note = "<StateNote>\n%s\n</StateNote>\n" % sn + note
+	out["note"] = note.strip_edges()
+	out["meta"] = XTianqiSkills.parse_meta(out["note"])
+	_xiandao_state_rec = [src, out]
+	return out
+
+
+## 战斗伤害挂点（XDamage._calculate 调）：开战挂有改写后的 State 1223 时，前 3 回合最终伤害 +20%、爆伤 +25%，第 4 回合起转为常驻最终伤害 +8%
+static func xiandao_pouxu_damage(a, options: Dictionary = {}) -> Dictionary:
+	if not xiandao_pouxu_on() or not (a is XActor):
+		return {}
+	if not (a as XActor).state_ids.has(XIANDAO_STATE_ID):
+		return {}
+	var cfg := _xiandao_cfg()
+	var burst_turns := int(cfg.get("burst_turns", 3))
+	var round_n := int(options.get("battleRound", 0))
+	if round_n <= 0:
+		var lg = options.get("tianqi_logic")
+		if lg is Object and lg.get("turn") != null:
+			round_n = int(lg.get("turn"))
+	if round_n <= 0:
+		round_n = XStateEffects.battle_turn
+	if round_n <= 0:
+		round_n = 1
+	if round_n <= burst_turns:
+		return {
+			"final": float(cfg.get("burst_final_pct", 20)) / 100.0,
+			"crit": float(cfg.get("burst_crit_pct", 25)) / 100.0,
+		}
+	return {
+		"final": float(cfg.get("steady_final_pct", 8)) / 100.0,
+		"crit": 0.0,
+	}

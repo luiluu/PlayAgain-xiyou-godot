@@ -106,9 +106,11 @@ static func apply(item: Dictionary, s: XState, rng := Callable()) -> void:
 	set_affixes(item, list)
 
 
-## 通用法宝：CP_MagicWeapon 的法宝、没有角色限定（<req_actors>）、不是独特物件（<KyoUnique>）
+## 通用法宝：CP_MagicWeapon 的法宝、没有角色限定（<req_actors>）、不是独特物件（<KyoUnique>）；T790 方案 C 排除勇者神剑 4543
 static func general_artifact(item: Dictionary) -> bool:
 	if not XMagicWeapon.is_magic(item) or int(item.get("etypeId", 0)) != 13:
+		return false
+	if XTianqiGear.no_aura_fabao(item):
 		return false
 	var note := str(item.get("note", ""))
 	return not note.contains("<req_actors") and not note.contains("<KyoUnique") and not XEquipment.is_exclusive(item)
