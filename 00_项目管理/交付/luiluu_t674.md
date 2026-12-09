@@ -30,16 +30,16 @@
 - **核心规则（`03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/orbs.gd`，只管天启篇，西游档零改动）**：
   - 新增独立回退开关 `XOrbs.TIANQI_NO_SET_DMG := true` 与辅助函数 `XOrbs.tianqi_set_dmg_disabled(s = null)`（仅当开关为真且 `XTianqi.active(st)` 为真时返回 `true`，与 `XTianqiOrbs.TABLE` 完全独立）。
   - 天启篇下 `XOrbs.active_sets(equips)` 仍识别已集齐的 2/3 件套装与阶位，但 `general` 归 `0`；`XOrbs.general_set(equips)` 返回 `{}`，从而 `XDamage.orb_set_multiplier` 恒返回 `1.0`、`orb-sets` 写进终伤池的量为 `0.0`，解除 T550 报告对 **T687 拆终伤旧顶** 的硬拦截。设 `XOrbs.TIANQI_NO_SET_DMG = false` 立即回退恢复原旧共鸣终伤。
-- **宝珠坊套装图谱说明更新（`03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/orb_shop.gd`，天启篇专改、西游档与回退态一字不动）**：
+- **宝珠坊套装图谱说明更新（`03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/orb_shop.gd`，天启篇专改、西游档与回退态一字不动；R1 按核查报告 `6cbd8d5c` 改定玩家文案）**：
   - 列表页说明：
     - 原句：`全部伤害加成，镶嵌后实时生效`
-    - 新句：`天启篇已停用共鸣伤害加成，共鸣小功能重做待定；单颗宝珠加成照常生效`
+    - 新句：`共鸣效果正在重做，暂时没有效果；每颗宝珠自己的加成照常生效`
   - 套装详情页说明：
     - 原句：`全身装备（武器＋防具）集齐任意2种／全部3种组件触发，按最低阶位`／`数值依次对应凝砂／蕴灵／通玄／化境／归真`／`2件：全部伤害 ×(1＋5／10／15／20／30%)`／`3件：全部伤害 ×(1＋10／15／25／35／50%)`／`多个套装只取最高一套`／`普通加成照常生效`
-    - 新句：`全身装备（武器＋防具）集齐任意2种／全部3种组件即可触发`／`天启篇不再提供共鸣伤害加成`／`共鸣小功能正在重做，定案后实装`／`单颗宝珠的元素伤害与属性加成照常生效`
+    - 新句：`全身装备（武器＋防具）集齐其中2种或3种宝珠，就算凑成这一套`／`共鸣效果正在重做，暂时没有效果`／`每颗宝珠自己的元素伤害和属性加成照常生效`
   - 当前队伍此套装页（已集齐成员行）：
     - 原句：`%d件 %s，全部伤害×%.2f`
-    - 新句：`%d件 %s（共鸣功能待定，不加伤害）`
+    - 新句：`%d件 %s（共鸣效果重做中）`
 - **专项、消融与十套小功能候选方案**：
   - 新增专项 `tests/xiyou_tianqi_t674_orb_sets.{gd,tscn}`（24/24），覆盖天启篇 2/3 件停用旧终伤、拆顶前后 `hook_bonus("orb-sets") == 0`、单颗 2G 宝珠照常生效、宝珠坊三页新文案、独立回退开关 `XOrbs.TIANQI_NO_SET_DMG = false` 复原与独立于 `XTianqiOrbs.TABLE`、西游档零改动与 UI 逐字不变。
   - 新增消融脚本 `tests/virtual_player/t674_orb_sets_ablation.{gd,tscn}`，在 D271 五档（X/A/B/C/D）× 33 层 × 3 种子、全员经 `XOrbs.apply` 合法镶满对口 3 件五阶共鸣、拆旧顶（`CAP_NINE=false, SPLIT_CAPS=true`）条件下跑完 30 场实打对照（0 中止、0 超时），数据与汇总入仓 `00_项目管理/归档/交付截图/luiluu_t674/`。
@@ -128,7 +128,33 @@
   - 提交 `681321722e`（`ci/luiluu/t674`），选测（基准 `c03bf25e82`），**21 个场景、1 片，全部通过（success）**，最长一片 7.4 分钟
   - 运行页：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/48221413358
 
+## R1 返修（按 `T674_核查报告.md` `6cbd8d5c` 第四节）
+
+- 范围：只改玩家可见文字、对应专项断言与消融脚本头注释；核心逻辑与西游档零改动，其余 P3 不做。
+- **P2-1 宝珠坊三处玩家文案替换（`03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/orb_shop.gd`）**：
+
+| 位置 | 原句（R0 交付版） | 新句（R1 改定版） |
+| --- | --- | --- |
+| 列表页（第 332 行） | `天启篇已停用共鸣伤害加成，共鸣小功能重做待定；单颗宝珠加成照常生效` | `共鸣效果正在重做，暂时没有效果；每颗宝珠自己的加成照常生效` |
+| 详情页（第 307～309 行，4 行改为 3 行） | `全身装备（武器＋防具）集齐任意2种／全部3种组件即可触发`／`天启篇不再提供共鸣伤害加成`／`共鸣小功能正在重做，定案后实装`／`单颗宝珠的元素伤害与属性加成照常生效` | `全身装备（武器＋防具）集齐其中2种或3种宝珠，就算凑成这一套`／`共鸣效果正在重做，暂时没有效果`／`每颗宝珠自己的元素伤害和属性加成照常生效` |
+| 当前配装（第 326 行） | `%d件 %s（共鸣功能待定，不加伤害）` | `%d件 %s（共鸣效果重做中）` |
+
+- **专项断言同步改动（`03_再刷重制_Godot/01_Godot工程/tests/xiyou_tianqi_t674_orb_sets.gd` 第 193～205 行）**：
+  - `tq_ui_list_new_text`：原断言 `contains("天启篇已停用共鸣伤害加成")` → 改为去折行后 `list_flat.contains("共鸣效果正在重做，暂时没有效果；每颗宝珠自己的加成照常生效")`，保留 `not contains("全部伤害加成")`（因信息框会按宽自动折行，去 `\n` 后可验整句逐字一致）。
+  - `tq_ui_detail_new_text`：原断言 `contains("天启篇不再提供共鸣伤害加成")` 与 `contains("共鸣小功能正在重做")` → 改为去折行后同时验三行整句 `detail_flat.contains("全身装备（武器＋防具）集齐其中2种或3种宝珠，就算凑成这一套")`、`detail_flat.contains("共鸣效果正在重做，暂时没有效果")`、`detail_flat.contains("每颗宝珠自己的元素伤害和属性加成照常生效")`，保留 `not contains("全部伤害")` 与 `not contains("×(1＋")`。
+  - `tq_ui_party_new_text`：原断言 `contains("3件 归真（共鸣功能待定，不加伤害）")` → 改为 `contains("3件 归真（共鸣效果重做中）")`，保留 `not contains("全部伤害×")`。
+- **P3-2 消融脚本头注释补复现参数（`03_再刷重制_Godot/01_Godot工程/tests/virtual_player/t674_orb_sets_ablation.gd`）**：
+  - 补明固定开关（`XTianqiOrbs.TABLE=true, SMALL_ON=true, ATTR_CAP=true, XTianqiLedger.POOL_ORB=true`）以及归档数据复现参数：`--templates=X,A,B,C,D --floors=33 --teams=1 --seeds=1,2,3 --max-turns=25 --modes=legacy_uncap,no_set_uncap --out-dir=<dir>`（含 `base_seed=20261123`、慢档 `--seed-only=1|2|3` 与完整示例命令）。
+- **R1 验证结果（临时 HOME、`--headless --audio-driver Dummy`、timeout 300）**：
+  - `tests/xiyou_tianqi_t674_orb_sets.tscn`：**24/24**（退出码 0）
+  - `tests/xiyou_orb_shop_ui.tscn`：**27/27**（退出码 0）
+  - `python3 03_再刷重制_Godot/07_开发环境/语法检查.py`：1382 个 `.gd`，0 个问题（退出码 0）
+  - `python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check`：102 个脚本，1087 个函数都有（退出码 0）
+  - 云端选测（`--affected`）：提交 `a3ad58ebf7`（`ci/luiluu/t674`），基准 `74c05accd5`，**11 个场景、1 片，全部通过**（最长 6.2 分钟），运行号 `48225783777`（https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/48225783777）
+
 ## 本分支提交
 
 - `681321722` T674（T013 2H 方案 A）：天启篇停用旧宝珠共鸣终伤加成（XOrbs.TIANQI_NO_SET_DMG）、更新宝珠坊说明、T438 五档三种子消融与十套小功能候选方案
-- 本交付单提交（见最新 `git log -1`）
+- `74c05accd` T674 交付单：2H 去旧共鸣终伤、宝珠坊新说明、五档消融、十套候选方案与云端选测 21 场景全过
+- `a3ad58ebf` T674 R1：替换宝珠坊三处玩家文案、同步专项断言、补消融脚本复现参数注释
+- 本 R1 交付单提交（见最新 `git log -1`）
