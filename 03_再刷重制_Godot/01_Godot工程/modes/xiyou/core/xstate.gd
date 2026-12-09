@@ -271,13 +271,14 @@ static func new_game(difficulty_id: int, starter_id: int, companions: Array) -> 
 	s.followers_visible = bool(XDB.system().get("optFollowers", false))
 	XGlobalVars.apply(s)  # Game_Map.initialize：跨存档变量盖到新局
 	_become_current(s)
+	XQilinxing.on_new_game(s)  # A2：原版 installTransplantGapBackfillRuntime 新开档置 revision=1，不再补发
 	XWeakChallenge.sync_actors(s)
 	return s
 
 
 ## MV setupNewGame：System 的初始队伍（西游为空）与起点（Map001 (7,10)），难度取 Vitsuno_Difficulty 的 Init Difficulty ID。
 ## 之后由 Map001/Map002/Map221 的原版事件选存档位、难度、英雄与教派。
-static func new_game_blank() -> XState:
+static func new_game_blank(is_tianqi := false) -> XState:
 	var s := XState.new()
 	var sys := XDB.system()
 	s.followers_visible = bool(sys.get("optFollowers", false))
@@ -292,6 +293,8 @@ static func new_game_blank() -> XState:
 	XSave.current_slot = 0
 	XGlobalVars.apply(s)  # Game_Map.initialize：跨存档变量盖到新局
 	_become_current(s)
+	if not is_tianqi:
+		XQilinxing.on_new_game(s)  # A2：原版 installTransplantGapBackfillRuntime 新开档置 revision=1，不再补发（天启篇开局不写）
 	XWeakChallenge.sync_actors(s)
 	return s
 
@@ -1116,6 +1119,7 @@ static func from_dict(d: Dictionary) -> XState:
 	XTianqiSave.after_load(s)  # 天启篇存档门面：唯一的读档后入口（分区迁移、五条悟进阶表版本、装备随机身份补号），幂等
 	XXufeng.after_load(s)  # 西游档徐凤年重做（T440）：按当前开关双向同步既有 76/129/143 装备实例，保留随机属性、强化与词缀
 	XXiyouNerf.after_load(s)  # 西游档离群削弱（T465）：按当前开关双向同步既有 Weapon 87 实例，保留宝珠、强化与词缀
+	XQilinxing.after_load(s)  # 西游档 142 天海麒麟星（T702）：A2 旧档补发、CE 2500 老档自愈、既有专武/战甲实例双向同步
 	XMagicWeapon.after_load(s)  # T476：西游档老存档 >99 级法宝按 888→99 等比例折算写回（加迁移标记只折一次）
 	XWeakChallenge.after_load(s)  # 弱者挑战 extractSaveContents 包装：按本局标记学／忘 10357（不回满）
 	# setup时曾缓存空状态；恢复完当前存档后重建效果快照，不额外夹HP／MP。

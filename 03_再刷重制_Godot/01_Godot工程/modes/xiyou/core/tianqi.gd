@@ -320,7 +320,7 @@ static func lineup_ok(key: String, lineup: Array) -> bool:
 ## 建新局并把开局指令放进待跑：存档位 slot（1～10）、难度 key、阵容 lineup（第一个是 1 号位）。
 ## 之后切到地图场景，地图场景在大厅里先跑完这份指令再放玩家走。
 static func start_new_game(slot: int, key: String, lineup: Array) -> XState:
-	var s := XState.new_game_blank()
+	var s := XState.new_game_blank(true)
 	s.map_id = HALL_MAP
 	s.x = HALL_POS.x
 	s.y = HALL_POS.y
