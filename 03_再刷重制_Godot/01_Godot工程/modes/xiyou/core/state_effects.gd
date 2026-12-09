@@ -482,7 +482,7 @@ static func run_one(phase: String, holder: XBattler, st: Dictionary, ctx := {}) 
 				amount = XTianqiNoX6.scale_direct(c.user, c.target, amount)  # 去全队 ×6：按我方能力算的绝对值直接扣血跟敌人血量缩 1/6（O-470）
 				if amount > 0.0:
 					ctx.resources.gain(c.target, "hp", -amount)
-					r.extra = r.get("extra", []) + [amount]
+					XNanoha.append_extra_popup(r, amount)
 					r.record_hp = float(r.get("record_hp", 0.0)) + floorf(amount)
 		elif op == "hit_extra_pct" and execute and ctx.get("resources") != null and XTianqiSkills.HIT_EXTRA_ON:
 			var r2: Dictionary = ctx.record
@@ -491,7 +491,7 @@ static func run_one(phase: String, holder: XBattler, st: Dictionary, ctx := {}) 
 				var amount2 := floorf(base_dmg * float(e.pct) / 100.0)
 				if amount2 > 0.0:
 					ctx.resources.gain(c.target, "hp", -amount2)
-					r2.extra = r2.get("extra", []) + [amount2]
+					XNanoha.append_extra_popup(r2, amount2)
 					r2.hit_extra = float(r2.get("hit_extra", 0.0)) + amount2
 					r2.record_hp = float(r2.get("record_hp", 0.0)) + floorf(amount2)
 		elif _handles_caocao_tianhu(phase, int(st.id), op):
@@ -927,6 +927,7 @@ static func _erudition_establish_1450(c: Dictionary) -> void:
 	var random: XRandomStream = c.get("random")
 	var rec = c.get("record")
 	var extras: Array = rec.get("extra", []).duplicate() if rec is Dictionary else []
+	var extra_cap := XNanoha.popup_extra_cap()
 	var combo_total: float = float(rec.get("combo_hp", rec.get("hp", 0.0))) if rec is Dictionary else 0.0
 	var added_any := false
 	for _i in cishu:
@@ -948,7 +949,8 @@ static func _erudition_establish_1450(c: Dictionary) -> void:
 			if not saved_result.removedStates.has(sid):
 				saved_result.removedStates.append(sid)
 		if rec is Dictionary and affected:
-			extras.append(dealt)
+			if extra_cap < 0 or extras.size() < extra_cap:
+				extras.append(dealt)
 			rec.record_hp = float(rec.get("record_hp", 0.0)) + floorf(maxf(0.0, dealt))
 			combo_total += dealt
 			added_any = true
