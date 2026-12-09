@@ -4,6 +4,8 @@ var results := []
 func _ready() -> void:
 	# 参照是原版文字：原版文字错的加载时修正（XTextFix，cc/text-fix-b）比对时整组关掉；修正本身由 tests/xiyou_text_fix 核
 	XTextFix.set_all(false)
+	# 参照是原版合词条（后合的词条覆盖品质）；T784 西游档改取最高档，比对时关掉，新规则由 tests/xiyou_t784_quality_top 核
+	XGear.QUALITY_TOP_V784 = false
 	_run.call_deferred()
 func check(name: String, ok: bool, detail = null) -> void:
 	results.append({"name":name,"passed":ok})
