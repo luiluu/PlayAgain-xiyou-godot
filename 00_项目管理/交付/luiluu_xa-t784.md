@@ -66,13 +66,37 @@
 
 - 装备品质现在取底子和所有词条里最高的那档：带混沌神话特效的装备显示★★★，旧存档里的装备读档时也会自动按这个规则提升品质（只升不降，其他属性不变）。
 
+## R1 返修（小A 核查退回：P2×3、P3×2，报告 `xiyou-design-docs/协作交接/核查报告/T784_小o核查报告.md`）
+
+本轮配 Opus 5.5＋medium（碰老存档读档迁移）。
+
+### 三条 P2 怎么修
+
+- **P2-1 星级仓库旧件要存读两次才升档**：`gear.gd` 新增 `XGear.upgrade_for_state(s, item)`（开关开、s 是西游档时按同一规则就地升、只升不降；天启篇档／开关关不动），`star_warehouse.gd` 两处接上：`withdrawable_gear()` 列表按 `XState.current` 就地升（下次写盘随仓库落盘，跟读档迁移同向）；`withdraw_gear` 在 `XMagicWeapon.migrate_item` 之后对取出那件再升一次（不经列表直接取出也对）。`o_withdraw_txn` 的取出快照照旧在 `_begin_withdraw` 里先拷，没存档退回仓库时还原成快照（只可能比现在低，下次列表／取出再升）。
+- **P2-2 `affixIds` 表名／编号类型坏时 `XDB.rec` 抛脚本错**：`top_quality` 只认 `table` 为 `Weapons`／`Armors`（缺这个键按 kind 兜底；null、数字、`System` 等跳过）、`id` 为正整数（int、整数值 float、整数字符串；字典、数组、小数、负数跳过）。底子编号也走同一个判断（`_base_meta`）。坏项后面的正常词条照算。
+- **P2-3 float 品质反向降档**：`quality_rank` 改成按数值认：int、整数值 float（JSON 读回的 15.0）、整数字符串都换成 int 再比，带小数、字典、数组、NaN 返回 -1。
+
+### 两条 P3
+
+- **P3-1 已改**：`migrate_top_quality` 不再用 `seen.any(is_same)` 线性去重，改成逐件当场升（同一件被两处引用时第二次已是最高档，`before` 只记一次）；底子 meta 改用 `XDB.rec` 只读取（`_base_meta`），不再整份 `template()` 深拷贝、套备注参数（备注参数只改 params，不碰 meta，结果一样）。`scanned` 现在按引用数算（同一件两处引用记两次），只是日志数字。
+- **P3-2 已改**：`rank/base_not_lowered` 去掉引用前一个用例模板 `t` 的那半边，只比 `XGear.template("armor", ARMOR)` 的 ici。
+
+### 测了什么
+
+- 专项 `xiyou_t784_quality_top` 32 → 50 项，全过。新增：`rank/float_quality`（15.0＝15、14.5／16.0／NaN／字典／数组 -1）；`save/valid_data_system_table`（只带坏词条的件过 `XSave.valid_data`、`from_dict` 读回品质不变不崩）、`save/bad_table_skipped`、`save/bad_table_then_good`（7 种坏项后接一条混沌词条 → 升到 15）、`save/float_quality_not_lowered`（`meta.quality` 存成整数 15、底子 9＋神话特效 14，JSON 往返后不降）、`save/float_low_upgraded`（整数 8 → 15）；`star/*` 8 项（存入时是旧品质；天启篇档看列表、取出都不动；开关关不动；西游档重读仓库后不看列表直接取出即★★★、其余字段不变；先看列表即★★★、取出也是）。
+- 反向：把 `gear.gd`、`star_warehouse.gd` 换回 R0（151cf3e2d）跑新专项，挂在 `xdb.gd:183`「Dictionary 赋给 Array」和 `int` 构造的脚本错上（即报告的 P2-2）。
+- 老档只读副本（拷到临时目录、去写权限，原件 SHA-1 前后一致）：阿夜 `再刷重制存档01_20261123_211805.json` 扫描 150、读前偏低 13、已升 13、仍偏低 0、降档 0、二读 before 0、整份二读零差异；T157 `save_2.json` 扫描 69、偏低 1、已升 1、降档 0、二读零差异（与核查报告的数一致）。把开关关读回的阿夜档里背包偏低的 3 件存进临时星级仓库，西游档重读后列表里偏低 0 件、取出 3 件偏低 0 件。
+- `语法检查.py`：1388 个 .gd 0 问题。
+- 本机选测：`选测.py HEAD --list`（R1 三个改动文件）214 个场景，`并行测试.py --jobs 2`：214 个全部通过（4131 秒，结果记在 `a4147cdb7` 名下）；`xiyou_tianqi_deck_phys_amp` 并行时挂一次、单独重跑通过（偶发，天启篇牌组物理加成，跟本改动无关，已记 flaky.jsonl）。
+- 云端：照派单没跑，由总装合批统一跑全量。
+
 ## 异议
 
 - 屏蔽（`pingbi`、挂机屏蔽）没按新品质走：它们在掷词条之前按掉落表模板的品质筛 `{kind,id}`，那一刻成品品质还不存在。要按成品品质屏蔽，得先把被屏蔽的也掷出来再筛，会多耗预掷随机池、改变之后所有掉落的结果，而且被屏蔽档的装备里也可能掷出混沌词条——开了屏蔽「传说」的玩家会开始收到原来不会出现的传说底子＋混沌词条装备。我倾向保持现状（屏蔽＝按底子品质不要这类装备），请 cc／Kyo 定；需要改的话单开一张卡。
 
 ## 交接板
 
-- 下一步：cc 复核；0.05.02 全量云端由总装合批统一跑。
+- 下一步：R1 换家复核（三条 P2 的修法与专项见「R1 返修」）；0.05.02 全量云端由总装合批统一跑。
 - 用户试玩说明：读旧档后，带混沌神话特效的装备从★★变成★★★，品质行写「神话（混沌特效）」；新掉的同类装备直接是★★★。
 - 需要用户决定：无
 
@@ -92,6 +116,8 @@
 | `XGear.roll_item`（行为变：末尾取最高档，签名没改） | 4 处生产调用（`git grep -nE 'roll_item\(' -- '*.gd' ':!*/tests/*'`）＋ `XGear.create` 经它（共 16 处 `XGear.create\|roll_item`） | `abyss_merchant.gd:425` 深渊商人：T547 已有的 forced 保档照旧，新规则再按七档补一次（12 不再被 13 顶掉）；`gear.gd:94/121/122` 普通掉落与至臻底材：取最高档；`yunshang_orders.gd:441` 云裳天衣：roll 后照旧用 `keep` 还原天衣自己的品质，结果不变（`xiyou_yunshang_shop` 过） |
 | `XState.from_dict` 新增 `XGear.migrate_top_quality(s, is_tq)` | 1 处 | 在 `revert_exclusive_affixes` 之后，先还原专武词条再重算；天启篇档不跑 |
 | `XGear.quality_rank`／`top_quality`／`quality_exempt`／`migrate_top_quality`（新增） | 只在 `gear.gd` 与 T784 专项里用 | 只读数据库，迁移只写 `meta.quality`／`meta.ici` |
+| R1：`XGear.quality_rank` 认 float、`top_quality` 加类型防护、新增 `upgrade_for_state`／`_upgrade_one`／`_base_meta`／`_int_of` | `git grep -nE 'quality_rank\(|top_quality\(|upgrade_for_state' -- '*.gd'`：生产只在 `gear.gd`、`star_warehouse.gd` | `quality_rank` 只多认整数值 float，字符串、int 结果不变；`top_quality` 只多跳过坏项 |
+| R1：`XStarWarehouse.withdrawable_gear`／`withdraw_gear`（行为变：西游档就地升品质） | `ui/star_warehouse.gd:83`、`:231`；测试 `xiyou_star_warehouse` 等 | 只改 `meta.quality`／`ici`、只升不降；天启篇档、开关关原样（`xiyou_star_warehouse` 99/99、`star/*` 专项） |
 
 ## 本分支提交
 
@@ -99,3 +125,6 @@
 - `b2021e562` T784：原版对照专项关开关比、merchant29 普通掉落改断言；改前改后截图与截图工具
 - `a666e44be` T784：补提交测试脚本 .uid
 - `d61e2859a` T784：截图工具无头或没给 --out 时跳过；交付单初稿
+- `151cf3e2d` T784：交付单（云端选测 802 场景通过）
+- `a4147cdb7` T784 R1：星级仓库列表与取出按最高档、词条类型防护、float 品质按数值比；迁移去 O(N²)；专项补断言
+- （本提交）T784 R1：交付单补 R1 一节
