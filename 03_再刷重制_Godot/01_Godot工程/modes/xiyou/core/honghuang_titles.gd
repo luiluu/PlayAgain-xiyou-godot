@@ -73,7 +73,7 @@ const SALT := "honghuang-redeem-v2"
 const REDEEM_OPTION := "输入兑换码"
 const LEAVE_OPTION := "离开"
 const REDEEM_PROMPT := "请输入兑换码："
-const MSG_OK := "兑换成功！获得称号：%s。\n本机的西游存档都可佩戴。到大厅找奥尔夫尼，选择「更换称号」。"
+const MSG_OK := "兑换成功！获得称号：%s。\n本机的存档都可佩戴。到大厅找奥尔夫尼，选择「更换称号」。"
 const MSG_USED := "本机已解锁这些称号。"
 const MSG_INVALID := "兑换码不正确，请核对后重试。"
 ## 没有封存密钥的兼容路径（只记当前存档）

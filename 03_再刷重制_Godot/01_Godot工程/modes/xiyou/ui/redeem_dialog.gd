@@ -13,6 +13,8 @@ var ok_button: Button
 var close_button: Button
 var _skin := false
 var _last_kb_h := -1
+## 测试钩子：>= 0 时模拟虚拟键盘弹出高度（像素），< 0 走 DisplayServer 实际值
+static var virtual_keyboard_height_override := -1
 
 
 func _ready() -> void:
@@ -75,6 +77,7 @@ func _ready() -> void:
 	edit.virtual_keyboard_enabled = true
 	edit.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_DEFAULT
 	edit.clear_button_enabled = true
+	edit.keep_editing_on_text_submit = true
 	edit.custom_minimum_size = Vector2(0, 48)
 	if _skin:
 		for st in ["normal", "focus"]:
@@ -129,7 +132,15 @@ func _ready() -> void:
 	panel.resized.connect(_center_panel)
 	get_viewport().size_changed.connect(_center_panel)
 	_center_panel.call_deferred()
-	edit.grab_focus.call_deferred()
+	_focus_edit.call_deferred()
+
+
+func _focus_edit() -> void:
+	if edit == null or not is_inside_tree():
+		return
+	edit.grab_focus()
+	if not edit.is_editing():
+		edit.edit()
 
 
 func _make_button(label_text: String, primary: bool) -> Button:
@@ -171,10 +182,18 @@ func _make_button(label_text: String, primary: bool) -> Button:
 	return b
 
 
+func _virtual_keyboard_height() -> int:
+	if virtual_keyboard_height_override >= 0:
+		return virtual_keyboard_height_override
+	if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
+		return DisplayServer.virtual_keyboard_get_height()
+	return 0
+
+
 func _process(_delta: float) -> void:
-	if not DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
+	if virtual_keyboard_height_override < 0 and not DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
 		return
-	var kh := DisplayServer.virtual_keyboard_get_height()
+	var kh := _virtual_keyboard_height()
 	if kh != _last_kb_h:
 		_last_kb_h = kh
 		_center_panel()
@@ -185,11 +204,12 @@ func _center_panel() -> void:
 		return
 	var vr := get_viewport_rect().size
 	var avail_h := vr.y
-	if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
-		var kh := DisplayServer.virtual_keyboard_get_height()
-		if kh > 0:
-			var win_h := float(maxi(1, DisplayServer.window_get_size().y))
-			avail_h = maxf(panel.size.y + 32.0, vr.y - float(kh) * (vr.y / win_h))
+	var kh := _virtual_keyboard_height()
+	if kh > 0:
+		var win_h := float(DisplayServer.window_get_size().y)
+		if win_h <= 1.0:
+			win_h = maxf(1.0, vr.y)
+		avail_h = maxf(panel.size.y + 32.0, vr.y - float(kh) * (vr.y / win_h))
 	var y := clampf((avail_h - panel.size.y) * 0.5, 24.0, maxf(24.0, vr.y - panel.size.y - 24.0))
 	panel.position = Vector2(roundf((vr.x - panel.size.x) * 0.5), roundf(y))
 
@@ -232,7 +252,72 @@ func _gui_input(event: InputEvent) -> void:
 		close_dialog()
 
 
-func _unhandled_input(event: InputEvent) -> void:
+## 解析普通文字键（无 Ctrl/Alt/Meta）：优先取 unicode（含软键盘纯 unicode 事件），无 unicode 时回退到 A～Z、0～9、小键盘 0～9、横线、空格。
+static func _typed_char(k: InputEventKey) -> String:
+	if k.ctrl_pressed or k.alt_pressed or k.meta_pressed:
+		return ""
+	if k.unicode >= 32 and k.unicode != 127:
+		return char(k.unicode)
+	var code: Key = k.keycode if k.keycode != KEY_NONE else k.physical_keycode
+	if code >= KEY_KP_0 and code <= KEY_KP_9:
+		return char(48 + (int(code) - int(KEY_KP_0)))
+	if code >= KEY_0 and code <= KEY_9 and not k.shift_pressed:
+		return char(48 + (int(code) - int(KEY_0)))
+	if code >= KEY_A and code <= KEY_Z:
+		var base := 65 if k.shift_pressed else 97
+		return char(base + (int(code) - int(KEY_A)))
+	if code == KEY_MINUS or code == KEY_KP_SUBTRACT:
+		return "-"
+	if code == KEY_SPACE:
+		return " "
+	return ""
+
+
+## 在 _input（先于 LineEdit._gui_input）接管键位：
+## 1) Esc 始终一次关闭弹窗（不被 LineEdit 吞成只退出编辑）；
+## 2) 输入框聚焦时，字母、数字、小键盘数字与可打印字符直接写入输入框并标已处理，防止 XKeyMap 绑在 ui_cancel/ui_accept/方向上的 X、K、小键盘 0 等被 LineEdit 吞掉或结束编辑；只有回车提交、Esc 关闭；
+## 3) 非键盘的 ui_cancel（虚拟取消键、安卓返回键、手柄 B）及输入框未聚焦时的取消键仍走 XKeyMap.popup_cancel 关闭弹窗。
+func _input(event: InputEvent) -> void:
+	if not is_visible_in_tree():
+		return
+	var editing_focus := edit != null and edit.editable and edit.has_focus()
+	if event is InputEventKey:
+		var k := event as InputEventKey
+		if not k.pressed:
+			return
+		var code: Key = k.keycode if k.keycode != KEY_NONE else k.physical_keycode
+		var phys: Key = k.physical_keycode if k.physical_keycode != KEY_NONE else k.keycode
+		if code == KEY_ESCAPE or phys == KEY_ESCAPE:
+			XKeyMap.handled(self)
+			close_dialog()
+			return
+		if editing_focus:
+			if (code == KEY_ENTER or code == KEY_KP_ENTER or phys == KEY_ENTER or phys == KEY_KP_ENTER) \
+					and not k.ctrl_pressed and not k.alt_pressed and not k.meta_pressed:
+				XKeyMap.handled(self)
+				submit()
+				return
+			var ch := _typed_char(k)
+			if ch != "":
+				if not edit.is_editing():
+					edit.edit()
+				if edit.has_selection():
+					var from_c := edit.get_selection_from_column()
+					var to_c := edit.get_selection_to_column()
+					edit.delete_text(from_c, to_c)
+					edit.deselect()
+					edit.caret_column = from_c
+				edit.insert_text_at_caret(ch)
+				XKeyMap.handled(self)
+				return
+			if code == KEY_INSERT or phys == KEY_INSERT:
+				XKeyMap.handled(self)
+				return
+			return
+		if XKeyMap.popup_cancel(event, self):
+			XKeyMap.handled(self)
+			close_dialog()
+		return
 	if XKeyMap.popup_cancel(event, self):
 		XKeyMap.handled(self)
 		close_dialog()
