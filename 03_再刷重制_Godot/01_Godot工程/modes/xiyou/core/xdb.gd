@@ -244,7 +244,7 @@ static func rec(name: String, id: int) -> Dictionary:
 static var XIYOU_REC_FAST := true
 ## T785：0.05.01 在快路末尾加了麒麟星（T702）、利姆露（T708）两层，每次取记录各多调一次 touches()（静态调用＋按表名匹配，
 ## 一次约 0.3～0.5 µs），开战加状态、出招时取记录几千次，两层合计让 rec 慢了约一半。这两家快路会走到的表（道具、公共事件不走快路）
-## 里 touches() 只看常量，所以按「表名→每号一字节」记下来（4＝已算过、1＝麒麟星、2＝利姆露），同一号只算一次；改不改仍按原顺序、原门判断，结果相同。
+## 里 touches() 只看常量，所以按「表名→每号一字节」记下来（4＝已算过、1＝麒麟星、2＝利姆露、8＝渡鸦），同一号只算一次；改不改仍按原顺序、原门判断，结果相同。
 ## 回退：XActor.GATE_HOIST = false（每次照 0.05.01 现算）。专项 xiyou_t785_hot_gate 逐表逐号比对记下的位与现算的 touches()。
 static var _new_touch := {}
 static var _NO_BITS := PackedByteArray()
@@ -266,13 +266,15 @@ static func _rec_xiyou(name: String, id: int, t: Array) -> Dictionary:
 			_new_touch[name] = pb
 		var bits := pb[id]
 		if bits == 0:
-			bits = 4 | (1 if XQilinxing.touches(name, id) else 0) | (2 if XRimuru.touches(name, id) else 0)
+			bits = 4 | (1 if XQilinxing.touches(name, id) else 0) | (2 if XRimuru.touches(name, id) else 0) | (8 if XRaven.touches(name, id) else 0)
 			_new_touch[name][id] = bits
 		if bits != 4:
 			if bits & 1 and XQilinxing.xiyou_save_on():
 				out = XQilinxing.rec(name, id, out)
 			if bits & 2 and XRimuru.xiyou_save_on():
 				out = XRimuru.rec(name, id, out)
+			if bits & 8 and XRaven.xiyou_mp_tune():
+				out = XRaven.rec(name, id, out)
 		return out
 	if XQilinxing.touches(name, id) and XQilinxing.xiyou_save_on():
 		out = XQilinxing.rec(name, id, out)

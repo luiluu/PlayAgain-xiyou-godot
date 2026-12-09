@@ -160,9 +160,9 @@ func _rec_cases() -> void:
 			var off: Dictionary = XDB.rec(name, id)
 			XActor.GATE_HOIST = true
 			var on: Dictionary = XDB.rec(name, id)
-			var want := (1 if XQilinxing.touches(name, id) else 0) | (2 if XRimuru.touches(name, id) else 0)
+			var want := (1 if XQilinxing.touches(name, id) else 0) | (2 if XRimuru.touches(name, id) else 0) | (8 if XRaven.touches(name, id) else 0)
 			var pb: PackedByteArray = XDB._new_touch.get(name, PackedByteArray())
-			var got := (pb[id] & 3) if id < pb.size() and pb[id] & 4 else -1
+			var got := (pb[id] & 11) if id < pb.size() and pb[id] & 4 else -1
 			if t[id] != null and got != want:
 				bad.append(["bits", name, id, got, want])
 			if on != off:
@@ -172,7 +172,25 @@ func _rec_cases() -> void:
 				if t[id] != null and not is_same(on, t[id]):
 					applied += 1
 	check("rec_bits_and_same", bad.is_empty(), bad.slice(0, 10))
-	# 两家都有快路会改的记录（麒麟星技能／状态／武器／护甲／敌人，利姆露职业／技能／武器／护甲），改写确实生效
+	# 防再犯：GATE_HOIST 开／关与慢路（XIYOU_REC_FAST = false）对全部技能记录经 _rec_xiyou／rec 的结果逐条相同
+	var skill_bad := []
+	var skills: Array = XDB.table("Skills")
+	for id in range(1, skills.size()):
+		if skills[id] == null:
+			continue
+		XDB.XIYOU_REC_FAST = false
+		var slow: Dictionary = XDB.rec("Skills", id)
+		XDB.XIYOU_REC_FAST = true
+		XActor.GATE_HOIST = false
+		var fast_off: Dictionary = XDB._rec_xiyou("Skills", id, skills)
+		XActor.GATE_HOIST = true
+		var fast_on: Dictionary = XDB._rec_xiyou("Skills", id, skills)
+		if fast_on != fast_off or fast_on != slow:
+			skill_bad.append(id)
+	XDB.XIYOU_REC_FAST = true
+	XActor.GATE_HOIST = true
+	check("rec_skills_hoist_and_slow_same", skill_bad.is_empty(), skill_bad.slice(0, 10))
+	# 三家都有快路会改的记录（麒麟星技能／状态／武器／护甲／敌人，利姆露职业／技能／武器／护甲，渡鸦技能 10122／10137），改写确实生效
 	check("rec_touched_applied", touched >= 20 and applied >= 10, [touched, applied])
 	XState.current = null
 
