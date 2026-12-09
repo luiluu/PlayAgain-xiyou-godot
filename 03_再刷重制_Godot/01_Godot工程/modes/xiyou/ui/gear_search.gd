@@ -185,8 +185,10 @@ static func results(src: Array, f: Dictionary) -> Array:
 	var data := src.filter(func(r): return XGearQuery.matches(r.item, f) and (scope == "all" or (r.owner != "" if scope == "worn" else r.owner == "")))
 	var keyed := []
 	for i in range(data.size()):
-		keyed.append([data[i], i])
+		keyed.append([data[i], i, XGearQuery.worn_rank_of(data[i], f)])
 	keyed.sort_custom(func(a, b):
+		if a[2] != b[2]:
+			return a[2] < b[2]
 		var c := XGearQuery.compare(a[0].item, b[0].item, f)
 		return c < 0 if c != 0 else a[1] < b[1])
 	return keyed.map(func(x): return x[0])

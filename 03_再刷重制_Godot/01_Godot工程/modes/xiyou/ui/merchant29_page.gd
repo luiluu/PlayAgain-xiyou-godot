@@ -79,6 +79,8 @@ var _ok: Callable
 var _back: Callable
 ## M.mode：merchant（商人）／absorb（专武·特效吸取）
 var mode := "merchant"
+## 专武·特效吸取的当前角色编号（从技能页打开时传入，排在目标列表最前；0 表示按队伍顺序）
+var absorb_actor_id := 0
 ## T306 新界面（关着时为 null）
 var tree: XSkinMerchantPage
 
@@ -380,14 +382,14 @@ func _close() -> void:
 
 # ---- 专武·特效吸取（Scene_Merchant29 absorb 模式：absorbHome29 → slots29 → materials29 → affixes29 → 确认） ----
 
-static func absorb_rows(s: XState) -> Array:
-	return XAffixAbsorb.targets(s).map(func(t):
+static func absorb_rows(s: XState, actor_id := 0) -> Array:
+	return XAffixAbsorb.targets(s, actor_id).map(func(t):
 		return {"text": "%s（%d／%d条）" % [str(t.get("name", "")), XAffixAbsorb.absorptions(t).filter(func(d): return d != null).size(), XAffixAbsorb.capacity(t, s)],
 			"item": t})
 
 
 func absorb_home() -> void:
-	choose(absorb_rows(XState.current), func(r): absorb_slots(r.item), _close,
+	choose(absorb_rows(XState.current, absorb_actor_id), func(r): absorb_slots(r.item), _close,
 		["专武·特效吸取", "按所属角色等级开放：1级一条，35级两条，60级三条。"], [])
 
 

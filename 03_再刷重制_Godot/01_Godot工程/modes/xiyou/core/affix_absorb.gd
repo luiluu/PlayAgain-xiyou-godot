@@ -188,11 +188,21 @@ static func _worn(s: XState, e: Dictionary) -> bool:
 	return s.members().any(func(a): return a.raw_equip_list().any(func(x): return is_same(x, e)))
 
 
-## absorbHome29 的目标：背包武器＋队员身上装备里的开放专武（去重）
-static func targets(s: XState) -> Array:
-	var all: Array = s.gear.filter(func(e): return str(e.get("kind", "")) == "weapon")
-	for a in s.members():
-		all.append_array(a.raw_equip_list())
+## absorbHome29 的目标：背包武器＋队员身上装备里的开放专武（去重）；
+## XGearQuery.WORN_FIRST 开着时当前角色(actor_id)穿着的排最前，其次队里其他人穿着的，最后背包。
+static func targets(s: XState, actor_id := 0) -> Array:
+	var all: Array = []
+	if XGearQuery.WORN_FIRST:
+		if actor_id > 0 and s.actors.has(actor_id):
+			all.append_array((s.actors[actor_id] as XActor).raw_equip_list())
+		for a in s.members():
+			if a.actor_id != actor_id:
+				all.append_array(a.raw_equip_list())
+		all.append_array(s.gear.filter(func(e): return str(e.get("kind", "")) == "weapon"))
+	else:
+		all = s.gear.filter(func(e): return str(e.get("kind", "")) == "weapon")
+		for a in s.members():
+			all.append_array(a.raw_equip_list())
 	var out := []
 	for e in all:
 		if can_absorb(e) and not out.any(func(x): return is_same(x, e)):
