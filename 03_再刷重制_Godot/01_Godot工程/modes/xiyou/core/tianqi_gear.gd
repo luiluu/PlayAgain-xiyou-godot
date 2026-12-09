@@ -1656,6 +1656,7 @@ static func xiandao_armor_rec(id: int, base_table: Array) -> Dictionary:
 	out["_table"] = "Armors"
 	out["etypeId"] = ARTIFACT
 	out["atypeId"] = int(cfg.get("atype_id", 12))
+	out["price"] = 0
 	out["params"] = [0, 0, 0, 0, 0, 0, 0, 0]
 	out["traits"] = [
 		{"code": 22, "dataId": 0, "value": hit_p},

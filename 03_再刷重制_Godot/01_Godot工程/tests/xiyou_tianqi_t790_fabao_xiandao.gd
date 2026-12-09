@@ -82,6 +82,10 @@ func _run() -> void:
 	_test_rollbacks()
 	_test_xiyou_zero_change()
 
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--shots="):
+			await _take_shots(arg.substr(8))
+
 	XState.current = null
 	var passed := results.filter(func(r): return r.passed).size()
 	for r in results:
@@ -408,3 +412,56 @@ func _test_xiyou_zero_change() -> void:
 		and str(xy_st1223.get("note", "")).contains("<passiveHarmRi:125>")
 		and _near(xy_w92, 2400.0) and _near(xy_w2021, 800.0),
 		[xy_4543_price, xy_4543_stock, XQuality.legacy(xy_4544), xy_sb, xy_5198_price, xy_5198_stock, xy_w92, xy_w2021])
+
+
+func _frames(n := 4) -> void:
+	for _i in range(n):
+		await get_tree().process_frame
+
+
+func _take_shots(out_dir: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	DirAccess.make_dir_recursive_absolute(out_dir)
+	get_viewport().size = Vector2i(1280, 720)
+	var old_skin := XUiSkin.ENABLED
+	XUiSkin.ENABLED = true
+	var specs := [
+		[13, "fabao", 4544, "01_ev54_fabao_f13_planA.png"],
+		[13, "fabao", 4546, "02_ev54_fabao_4546_no_shield.png"],
+		[28, "fabao", 4543, "03_ev54_fabao_f28_yongzhe_planC.png"],
+		[21, "divine", 5198, "04_ev54_divine_f21_xiandao_pouxu.png"],
+	]
+	for sp in specs:
+		var fl := int(sp[0])
+		var tab := str(sp[1])
+		var want_id := int(sp[2])
+		var fn := str(sp[3])
+		var s := _tianqi_state(fl)
+		s.gain_item(2530, 999)
+		s.gold = 999999
+		var goods := XTianqiSecrets.ev54_tab_goods(s, tab)
+		var sel := 0
+		for i in goods.size():
+			if int(goods[i][1]) == want_id:
+				sel = i
+				break
+		XShopStock.set_context(4, 54)
+		XShopStock.apply_group(s, XTianqiSecrets.EV54_STOCK_GROUP)
+		var grp := XShopStock.open(s)
+		var shop := XShop.new()
+		shop.setup(goods, true, grp)
+		add_child(shop)
+		await _frames(6)
+		shop._buy_index = sel
+		shop._refresh()
+		await _frames(6)
+		var img := get_viewport().get_texture().get_image()
+		if img != null:
+			var err := img.save_png(out_dir.path_join(fn))
+			print("SHOT ", fn, " err=", err, " size=", img.get_size())
+		shop.queue_free()
+		XShopStock.close_policy()
+		XShopStock.shop_context = {}
+		await _frames(3)
+	XUiSkin.ENABLED = old_skin
