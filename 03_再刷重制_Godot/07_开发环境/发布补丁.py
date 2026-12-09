@@ -14,6 +14,11 @@
       --download-url <https 地址>｜none   强制更新框「手动下载」打开的页面（不给就沿用原值；none 或空串＝去掉，客户端改指 QQ 群）
                                新设 min_playable 且没给本参数、清单里也没有时默认填 Gitee 发行版页面（DEFAULT_DOWNLOAD_URL，Kyo 11-14）；
                                显式传 --download-url none（或空串）允许搭配 --min-playable 留空指 QQ 群（Kyo 11-24，T457）
+      --version <版本号>       显式指定清单 latest.version（如 0.05.01；默认 0.<code>；换大版本名时四源清单统一写三段式）
+      --release-base <号|current>  补丁换大版本名时写进工作区 content/build_info.json 的起算编号（T763）：
+                               传了就写入 releaseBase（current＝本次补丁 code），同时把 --version 写入 releaseVersion；
+                               不传则两个字段都不动。写完先打印「这个补丁装上后显示 vX」供自查，不自动提交（导出确认后手动提交到补丁分支）。
+                               releaseBase 大于本次补丁 code 时直接报错退出，不改文件也不导出。
       --out <目录>             输出目录（默认 05_发布/补丁/dev<号>/，不入 Git）
       --stage                  把补丁和清单提交到两个发版仓库的本机副本（先提交包、再提交清单，清单里的包地址固定到包提交）
       --old-tree <目录>        底包对应的工程目录：顺带调 生成更新清单.py 比对它和当前工程，写签名的补丁文件清单
@@ -41,6 +46,18 @@
 公开游戏仓库不放任何包；输出目录 05_发布/补丁/ 已在 .gitignore。
 补丁文件清单（Kyo 11-11「接」）：排除项照「Windows 发行」预设的 exclude_filter，用的是同一把 --key；它的底包编号必须等于 --base 的编号。
 客户端不读它，存着给核对与交叉核查用；格式见 05_发布/更新清单生成说明.md。
+
+补丁换大版本名用法（T763，如四阶段 0.05.01、后续 0.06.01、1.00.01，不再改代码）：
+  1. 首个新大版本补丁（例：底包 894，本次补丁 dev.900，显示 0.05.01）：
+       python3 发布补丁.py --base <底包目录> --version 0.05.01 --release-base current ...
+     releaseBase 填「这个新大版本首个补丁的开发编号」（900，或直接写 current）。工具会把 releaseVersion="0.05.01"、
+     releaseBase=900 写进工作区 content/build_info.json，先打印「这个补丁装上后显示 v0.05.01」再导出；不自动提交。
+  2. 同一大版本后续补丁（例：dev.901 显示 0.05.02）：
+     只要补丁分支已提交上述 build_info.json，照常只传 --version 0.05.02，不必再传 --release-base。
+  3. 自查显示结果：
+     - 看终端打印的「这个补丁装上后显示 vX」与 `git diff 03_再刷重制_Godot/01_Godot工程/content/build_info.json`；
+     - 导出确认无误后，把 content/build_info.json 提交到补丁分支（玩家资料包.py 与 生成更新清单.py 均读它）；
+     - 四个清单源的 latest.version 必须统一写三段式（如 0.05.01），不可混入 0.900 这种旧写法（老客户端 _newer 仍按显示串比）。
 """
 import argparse
 import hashlib
@@ -125,6 +142,63 @@ def sha256(p: Path) -> str:
 def current_code() -> int:
     d = json.loads((PROJECT / 'content/build_info.json').read_text(encoding='utf-8'))
     return int(str(d['developmentVersion']).replace('dev.', ''))
+
+
+def display_version(code: int, release_name: str, release_base: int) -> str:
+    """与 core/update_check.gd XUpdateCheck.version_of 同口径，供出补丁前打印自查显示串。"""
+    rn = (release_name or '').strip().lstrip('vV')
+    if rn and isinstance(release_base, int) and not isinstance(release_base, bool) and release_base > 0 and code >= release_base:
+        if code == release_base:
+            return rn
+        delta = code - release_base
+        segs = rn.split('.')
+        if len(segs) == 3 and segs[2].isdigit():
+            return f'{segs[0]}.{segs[1]}.{int(segs[2]) + delta:02d}'
+        return f'{rn}.{delta:02d}'
+    return f'0.{code}'
+
+
+def parse_release_base_arg(raw: str, code: int) -> int:
+    """解析 --release-base <code|current>；非法或大于本次补丁 code 直接抛 Fail。"""
+    s = str(raw).strip()
+    if s.lower() == 'current':
+        rb = code
+    else:
+        num = s[4:] if s.lower().startswith('dev.') else s
+        if not re.fullmatch(r'\d+', num):
+            raise Fail(f'--release-base 要给正整数开发编号（如 900）或 current，不认 {raw!r}')
+        rb = int(num)
+    if rb <= 0:
+        raise Fail(f'--release-base 必须是正整数，不能是 {rb}')
+    if rb > code:
+        raise Fail(f'--release-base {rb} 大于本次补丁编号 {code}：不能用比本次补丁更大的号当起算点')
+    return rb
+
+
+def plan_build_info_release(raw_release_base: str, version_arg, code: int) -> tuple:
+    """校验 --release-base 与工作区 content/build_info.json，返回 (rb, release_ver, shown_ver)。只读不写。"""
+    rb = parse_release_base_arg(raw_release_base, code)
+    bi_path = PROJECT / 'content/build_info.json'
+    d = json.loads(bi_path.read_text(encoding='utf-8'))
+    ver = (version_arg or '').strip().lstrip('vV')
+    if not ver:
+        old_rv = d.get('releaseVersion')
+        if isinstance(old_rv, str) and old_rv.strip():
+            ver = old_rv.strip().lstrip('vV')
+        else:
+            raise Fail('传了 --release-base 但未传 --version，且工作区 build_info.json 也没有 releaseVersion：请同时给 --version（如 --version 0.05.01）')
+    shown = display_version(code, ver, rb)
+    return rb, ver, shown
+
+
+def write_build_info_release(rb: int, release_ver: str) -> Path:
+    """把 releaseVersion 与 releaseBase 写入工作区 content/build_info.json（不自动提交）。"""
+    bi_path = PROJECT / 'content/build_info.json'
+    d = json.loads(bi_path.read_text(encoding='utf-8'))
+    d['releaseVersion'] = release_ver
+    d['releaseBase'] = rb
+    bi_path.write_text(json.dumps(d, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    return bi_path
 
 
 def embedded_public_key() -> str:
@@ -598,7 +672,21 @@ def verify_online(repos: list, pub: str) -> int:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser()
+    epilog = (
+        '补丁换大版本名用法（如 0.05.01、0.06.01、1.00.01，不再改代码）：\n'
+        '  1. 新大版本首个补丁：传 --version 0.05.01 --release-base current（或显式填本次补丁开发编号，如 --release-base 900）。\n'
+        '     releaseBase 填「该新大版本首个补丁的开发编号」，工具会写入工作区 content/build_info.json 的 releaseVersion 与 releaseBase，\n'
+        '     并先打印「这个补丁装上后显示 vX」供自查；写完不自动提交，导出确认后请手动提交到补丁分支。\n'
+        '  2. 同大版本后续补丁（如 dev.901→0.05.02）：分支里的 build_info.json 保留原 releaseVersion/releaseBase，\n'
+        '     只需传 --version 0.05.02，不必再传 --release-base。\n'
+        '  3. 自查方式：核对终端「这个补丁装上后显示 vX」、检查 git diff content/build_info.json，再用底包＋补丁冷启动核对右下角版本号；\n'
+        '     四个清单源的 latest.version 统一写三段式（如 0.05.01），避免混入 0.900 导致老客户端比大小判反。'
+    )
+    ap = argparse.ArgumentParser(
+        description='导出累计补丁、写更新清单并签名，备好发版仓库本地提交（不推送）。',
+        epilog=epilog,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     ap.add_argument('--base')
     ap.add_argument('--base-code', type=int)
     ap.add_argument('--full-only', action='store_true')
@@ -613,7 +701,8 @@ def main(argv=None) -> int:
     ap.add_argument('--stage', action='store_true')
     ap.add_argument('--repos', nargs=2)
     ap.add_argument('--key')
-    ap.add_argument('--version', help='显式指定清单 latest.version（如 0.04.05；默认 0.<code>）')
+    ap.add_argument('--version', help='显式指定清单 latest.version（如 0.05.01；默认 0.<code>）；搭配 --release-base 时同步写入工作区 build_info.json 的 releaseVersion')
+    ap.add_argument('--release-base', help='补丁换大版本名时的起算开发编号（正整数如 900，或 current＝本次补丁号）：写入工作区 content/build_info.json 的 releaseBase 与 releaseVersion；不传则两项都不动；大于本次补丁号直接报错')
     ap.add_argument('--date')
     ap.add_argument('--allow-big', action='store_true')
     ap.add_argument('--verify-online', action='store_true')
@@ -648,6 +737,7 @@ def main(argv=None) -> int:
         if ''.join(pub.split()) != ''.join(embedded.split()):
             raise Fail('私钥对应的公钥和游戏里内嵌的不是同一把（core/update_check.gd 的 PUBLIC_KEY）')
         code = current_code()
+        release_plan = plan_build_info_release(a.release_base, a.version, code) if a.release_base is not None else None
         date = a.date or subprocess.run(['date', '+%F'], capture_output=True, text=True).stdout.strip()
         notes = read_notes(a)
         out = Path(a.out).expanduser() if a.out else REMAKE / '05_发布' / '补丁' / f'dev{code}'
@@ -656,6 +746,7 @@ def main(argv=None) -> int:
         print(f'· 当前开发编号 {code}（玩家看到 {ver_label}），输出 {out}')
 
         base_code, patch_file, entry = None, None, None
+        base = None
         if not a.full_only:
             base, base_code = resolve_base(a.base, a.base_code)
             if not base_code:
@@ -664,6 +755,18 @@ def main(argv=None) -> int:
                 raise Fail(f'底包编号 {base_code} 不比当前 {code} 小，没有可发的补丁')
             if a.stage and not a.old_tree and not a.no_files_manifest:
                 raise Fail('--stage 出补丁要给 --old-tree <底包对应的工程目录>，好写补丁文件清单（没有就加 --no-files-manifest）')
+        if a.stage and not a.dry_run:
+            for r in repos:
+                check_repo_ready(r)
+        if release_plan is not None:
+            rb, rel_ver, shown = release_plan
+            if a.dry_run:
+                print(f'  [dry-run] 将写入工作区 content/build_info.json：releaseVersion={rel_ver!r}、releaseBase={rb}；这个补丁装上后显示 v{shown}')
+            else:
+                write_build_info_release(rb, rel_ver)
+                print(f'· 已更新工作区 content/build_info.json：releaseVersion={rel_ver!r}、releaseBase={rb}')
+                print(f'· 这个补丁装上后显示 v{shown}（未自动提交，导出确认后请把 content/build_info.json 提交到补丁分支）')
+        if not a.full_only:
             print(f'· 底包 {base}（dev.{base_code}，{base.stat().st_size / 1e6:.1f} MB）')
             exported = export_patch(base, out, a.dry_run)
             name = f'patch_{base_code}_{code}.pck'
@@ -688,9 +791,6 @@ def main(argv=None) -> int:
         if patch_file is not None and a.old_tree and not a.no_files_manifest:
             files_pair = files_manifest(Path(a.old_tree).expanduser(), key, code, base_code, out / '文件清单', date)
 
-        if a.stage and not a.dry_run:
-            for r in repos:
-                check_repo_ready(r)
         old = {}
         old_path = repos[0] / SUBDIR / 'channel.json'
         if old_path.exists():

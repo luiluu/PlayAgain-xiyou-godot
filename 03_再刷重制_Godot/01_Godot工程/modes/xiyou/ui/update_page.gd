@@ -394,8 +394,17 @@ func _check() -> void:
 		return
 	if r.get("revoked", false):  # 现在用的这一版被撤回了：退回上一份，下次启动生效
 		var back := XUpdateInstall.rollback(false, "已撤回")
-		_notice += "当前版本已被撤回，重启后回到%s。\n" % (XUpdateCheck.version_of(back) if back > 0 else "安装包自带版本")
+		_notice += "当前版本已被撤回，重启后回到%s。\n" % _rollback_target_text(back)
 	show_result(r)
+
+
+## 撤回退回的目标描述：退回底包显示「安装包自带版本」；退回到生效 releaseBase 之前的跨大版本旧补丁显示「上一版本」（避免显示 0.899 误导）；其余照旧显示版本号。
+static func _rollback_target_text(back: int) -> String:
+	if back <= 0:
+		return "安装包自带版本"
+	if XUpdateCheck.release_name != "" and XUpdateCheck.release_base > 0 and back < XUpdateCheck.release_base:
+		return "上一版本"
+	return XUpdateCheck.version_of(back)
 
 
 ## 强制更新框换成查到的结果（XForceUpdate 查完时调；还在查时给 {"state": "checking"}）。

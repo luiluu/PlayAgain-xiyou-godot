@@ -51,11 +51,40 @@ static func instance(tree: SceneTree) -> XUpdateClient:
 	return n
 
 
-## 给 XUpdateCheck.version_of 填发行版本名和整包编号（只填一次）
+## 给 XUpdateCheck.version_of 填发行版本名和起算编号（只填一次）。
+## build_info.json 带有效 releaseBase（正整数且 <= current_code）时以它为起算点，否则回落 base_code()。
 static func init_versions() -> void:
 	if XUpdateCheck.release_base == 0:
 		XUpdateCheck.release_name = release_version()
-		XUpdateCheck.release_base = base_code()
+		var rb := release_base_from_build_info()
+		XUpdateCheck.release_base = rb if rb > 0 else base_code()
+
+
+## 校验 build_info.json 的 releaseBase：仅接受正整数且不大于 cur_code；其余（缺失、字符串、布尔、小数、负数、0、大于 cur_code）返回 0（回落 base_code）。
+static func parse_release_base(raw: Variant, cur_code: int) -> int:
+	if cur_code <= 0:
+		return 0
+	var n := 0
+	if raw is int:
+		n = raw
+	elif raw is float:
+		if is_nan(raw) or is_inf(raw) or raw <= 0.0 or raw != floorf(raw) or raw > 2147483647.0:
+			return 0
+		n = int(raw)
+	else:
+		return 0
+	return n if n > 0 and n <= cur_code else 0
+
+
+## 从 build_info.json 读可选的 releaseBase；缺失或非法返回 0（由调用方回落 base_code）。
+static func release_base_from_build_info(cur_code: int = -1, path: String = BUILD_INFO) -> int:
+	if not FileAccess.file_exists(path):
+		return 0
+	var j := JSON.new()
+	if j.parse(FileAccess.get_file_as_string(path)) != OK or typeof(j.data) != TYPE_DICTIONARY:
+		return 0
+	var c := cur_code if cur_code > 0 else current_code()
+	return parse_release_base(j.data.get("releaseBase"), c)
 
 
 ## 发行版本名（build_info 的 releaseVersion，如 "0.01"）；开发版是 null／空。

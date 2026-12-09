@@ -432,5 +432,64 @@ class T489Tests(Base):
         self.assertEqual(m['latest']['version'], '0.04.05')
 
 
+class T763ReleaseBaseTests(Base):
+    """T763：--release-base 写工作区 content/build_info.json 的 releaseBase 与 releaseVersion（不传不动、大于 code 报错、不自动提交）。"""
+    def setUp(self):
+        super().setUp()
+        self._saved_project = M.PROJECT
+        self.proj = self.t / 'proj'
+        (self.proj / 'content').mkdir(parents=True)
+        self.bi = self.proj / 'content/build_info.json'
+        self.bi.write_text(json.dumps({'developmentVersion': 'dev.900', 'releaseVersion': '0.04.05', 'kind': '工具'},
+                                      ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+        M.PROJECT = self.proj
+        M.current_code = lambda: 900
+
+    def tearDown(self):
+        M.PROJECT = self._saved_project
+        super().tearDown()
+
+    def test_display_version_matches_gdscript(self):
+        self.assertEqual(M.display_version(894, '0.04', 894), '0.04')
+        self.assertEqual(M.display_version(899, '0.04.05', 894), '0.04.10')
+        self.assertEqual(M.display_version(900, '0.05.01', 900), '0.05.01')
+        self.assertEqual(M.display_version(901, '0.05.01', 900), '0.05.02')
+        self.assertEqual(M.display_version(899, '0.05.01', 900), '0.899')
+
+    def test_no_release_base_leaves_build_info_untouched(self):
+        before = self.bi.read_bytes()
+        self.assertEqual(self.run_tool('--base', str(self.base), '--base-code', '894', '--version', '0.05.01'), 0)
+        self.assertEqual(self.bi.read_bytes(), before)
+
+    def test_release_base_writes_build_info_and_channel(self):
+        self.assertEqual(self.run_tool('--base', str(self.base), '--base-code', '894',
+                                       '--version', 'v0.05.01', '--release-base', '900'), 0)
+        d = json.loads(self.bi.read_text(encoding='utf-8'))
+        self.assertEqual(d['releaseVersion'], '0.05.01')
+        self.assertEqual(d['releaseBase'], 900)
+        m = json.loads((self.t / 'out/channel.json').read_text(encoding='utf-8'))
+        self.assertEqual(m['latest']['version'], '0.05.01')
+
+    def test_release_base_current_keyword(self):
+        self.assertEqual(self.run_tool('--base', str(self.base), '--base-code', '894',
+                                       '--version', '0.06.01', '--release-base', 'current'), 0)
+        d = json.loads(self.bi.read_text(encoding='utf-8'))
+        self.assertEqual((d['releaseVersion'], d['releaseBase']), ('0.06.01', 900))
+
+    def test_release_base_greater_than_code_or_invalid_rejected_without_touching_files(self):
+        before = self.bi.read_bytes()
+        for bad in ('901', '0', '-1', 'abc', '900.5'):
+            self.assertEqual(self.run_tool('--base', str(self.base), '--base-code', '894',
+                                           '--version', '0.05.01', '--release-base', bad), 1, bad)
+            self.assertEqual(self.bi.read_bytes(), before, bad)
+            self.assertFalse((self.t / 'out/channel.json').exists(), bad)
+
+    def test_dry_run_does_not_write_build_info(self):
+        before = self.bi.read_bytes()
+        self.assertEqual(self.run_tool('--base', str(self.base), '--base-code', '894',
+                                       '--version', '0.05.01', '--release-base', 'current', '--dry-run'), 0)
+        self.assertEqual(self.bi.read_bytes(), before)
+
+
 if __name__ == '__main__':
     unittest.main(argv=[sys.argv[0], *sys.argv[1:]])
