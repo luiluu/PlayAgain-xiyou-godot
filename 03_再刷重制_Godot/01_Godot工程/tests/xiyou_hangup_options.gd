@@ -189,8 +189,13 @@ func _run() -> void:
 		var w: XMVWindow = page.item_wins[i]
 		rects_ok = rects_ok and w.position.is_equal_approx(expect[i]) and w.size.is_equal_approx(Vector2(427, 68)) and w.canvas.size.is_equal_approx(Vector2(407, 48))
 	check("item_rects", rects_ok, page.item_wins.map(func(w): return [w.position, w.size, w.canvas.size]))
-	check("range_rect", page.range_win.position.is_equal_approx(Vector2(1280.0 / 3, 64)) and page.range_win.size == Vector2(854, 480)
-		and page.range_win.canvas.size == Vector2(834, 460))
+	var hs_on := XHangUp.heartsteel_mode_available(s)
+	var expect_range_h := 408.0 if hs_on else 480.0
+	check("range_rect", page.range_win.position.is_equal_approx(Vector2(1280.0 / 3, 64)) and page.range_win.size == Vector2(854, expect_range_h)
+		and page.range_win.canvas.size == Vector2(834, expect_range_h - 20.0))
+	if hs_on:
+		var hw: XMVWindow = page.item_wins[13]
+		check("heartsteel_item_rect", page.item_wins.size() == 14 and hw.position.is_equal_approx(Vector2(1280.0 / 3, 472)) and hw.size.is_equal_approx(Vector2(854, 68)))
 	var names := []
 	var status := []
 	for i in 13:
@@ -205,7 +210,7 @@ func _run() -> void:
 	await shot("01_挂机设置.png")
 	# 选择：上键从第一项循环到最后一项
 	await press("ui_up")
-	check("up_wraps", page.index == 12)
+	check("up_wraps", page.index == (13 if hs_on else 12))
 	await press("ui_down")
 	check("down_wraps", page.index == 0)
 	# 范围：确定/右 +1，左 −1，1～20 循环

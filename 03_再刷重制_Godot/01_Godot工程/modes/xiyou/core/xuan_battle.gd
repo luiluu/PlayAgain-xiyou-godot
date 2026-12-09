@@ -887,7 +887,8 @@ static func end_action(logic, u, skill) -> Array:
 	_try_rescue(logic, a)
 	_try_liexing(logic, a)
 	if u is XActor and skill is Dictionary and not skill.is_empty() and XSmartAI.for_opponent(skill) \
-			and int(skill.get("damage", {}).get("type", 0)) in [1, 5] and in_cover(a, u):
+			and int(skill.get("damage", {}).get("type", 0)) in [1, 5] and in_cover(a, u) \
+			and not XHangUpHeartsteel.suppress_party_offense(logic):
 		if _follow_up(logic, a, skill, _last_target.get_ref() if _last_target != null else null, u):
 			XTianqiLedger.derived_close(logic)
 	return take_logs()
@@ -901,7 +902,7 @@ static func note_target(t) -> void:
 
 ## tongguiStrike：同轨时回光、璃壁、列星带一次棱光式协同（每次行动一次，打第一个活着的敌人，不花费）
 static func _tonggui_strike(logic, a) -> void:
-	if not auto_enabled() or data.is_empty() or not bool(data.tonggui):
+	if not auto_enabled() or data.is_empty() or not bool(data.tonggui) or XHangUpHeartsteel.suppress_party_offense(logic):
 		return
 	if _act.has("internal"):
 		if _act.has("tonggui"):
@@ -935,7 +936,7 @@ static func _round_end_release(owner) -> void:
 		if not done and (owner.hp < owner.mhp * 0.5 or first_cleansable(owner) > 0):
 			done = _cast(logic, owner, "huiguang", [owner], {}, true)
 		var alive: Array = logic.alive(logic.enemies)
-		if not done and not alive.is_empty():
+		if not done and not alive.is_empty() and not XHangUpHeartsteel.suppress_party_offense(logic):
 			done = _cast(logic, owner, "lengguang", [alive[0]], {}, true, owner)  # T082（T137 核 P2）：回合末放的棱光也走派生门控（同跟攻共用次数）
 			if done:
 				XTianqiLedger.derived_close(logic)

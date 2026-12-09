@@ -137,7 +137,7 @@ var book_appeared: Array = []
 var book_page: XEnemyBookPage
 
 
-func setup(troop: int, escape: bool, lose: bool, map: Dictionary, background: Texture2D = null, random_encounter := false) -> void:
+func setup(troop: int, escape: bool, lose: bool, map: Dictionary, background: Texture2D = null, random_encounter := false, heartsteel_hangup := false) -> void:
 	troop_id = troop
 	snapshot = background
 	can_lose = lose
@@ -145,6 +145,9 @@ func setup(troop: int, escape: bool, lose: bool, map: Dictionary, background: Te
 	logic.can_escape = escape
 	logic.yield_forced = true  # 敌群事件里的强制行动一次一帧（XBattleLogic.FORCE_YIELD，T574）
 	logic.setup(troop, XState.current)
+	logic.heartsteel_hangup = heartsteel_hangup
+	if heartsteel_hangup:
+		XHangUpHeartsteel.init_battle(logic)
 	if random_encounter:
 		logic.roll_encounter()  # Game_Player.executeEncounter：BattleManager.setup 之后 onEncounter 掷先制／偷袭
 	XPetCapture.roll_battle(logic)  # Star_PetSystem 的 Scene_Battle.start 包装：掷可捕捉（名字加「宝宝」）
@@ -1041,12 +1044,15 @@ func _main() -> void:
 			otb.advance_turn()
 		otb.show_orders(logic.current_order, logic.next_order, first)
 		first = false
-		# XdRs_HangUp 的 updateTurn：挂机逃跑条件成立就 processEscape（逃跑率 1）
-		if XHangUp.should_escape(XState.current, logic.enemies):
+		# XdRs_HangUp 的 updateTurn：挂机逃跑条件成立就 processEscape（逃跑率 1）；叠钢模式禁用逃跑
+		if not logic.heartsteel_hangup and XHangUp.should_escape(XState.current, logic.enemies):
 			await _escape_success()
 			return
 		var turn_first := true
 		while not logic.is_over():
+			if logic.heartsteel_hangup and not XHangUp.is_active(XState.current):
+				logic.heartsteel_exit = true
+				break
 			var u := logic.next_subject()
 			# 每位行动之前（及最后一人之后）检查敌群事件；回合首位已在 OTB startTurn 取出
 			await _play_troop_events(logic.troop_events(u if turn_first else null))
@@ -1087,6 +1093,8 @@ func _main() -> void:
 		# BattleManager.checkBattleEnd（rpg_managers.js 2614）先判 $gameParty.isAllDead 再判 $gameTroop.isAllDead：
 		# 反伤、自爆同时打死最后一个敌人和最后一个我方时算输（审查第 75 期 P2-1，原来先判赢）
 		if logic.is_lost():
+			if logic.heartsteel_hangup and XHangUp.is_active(XState.current):
+				XHangUp.clear(XState.current)  # 原生全灭清本轮挂机态（不依赖 deathStop）
 			if not can_lose:
 				XTianqiZhengdaoWipe.on_defeat(XState.current)  # T627：证道全灭即删档，判输那一刻就删（战败消息、淡出之前；小o 核 P1-2）
 			await _defeat()
@@ -1104,6 +1112,9 @@ func _main() -> void:
 			reserve_battle_end_event(XState.current, 0)
 			finished.emit(0)
 			return
+		if logic.heartsteel_exit:
+			await _heartsteel_exit()
+			return
 		if PACE_GAPS:
 			# YEP endTurn：场上还有伤害数字（isPopupPlaying）就先不结束回合，每帧再试
 			while popups_pending() or _popups.values().any(func(l): return l.any(func(p): return is_instance_valid(p) and not p.is_queued_for_deletion())):
@@ -1115,6 +1126,11 @@ func _main() -> void:
 		await _play_troop_events(logic.troop_events(null, true))
 		otb.show_orders(logic.current_order, logic.next_order)
 		_refresh_status()
+		if logic.heartsteel_hangup and not XHangUp.is_active(XState.current) and not logic.is_won() and not logic.is_lost() and not logic.aborted:
+			logic.heartsteel_exit = true
+		if logic.heartsteel_exit and not logic.aborted and not logic.is_lost() and not logic.is_won():
+			await _heartsteel_exit()
+			return
 		# 全员不能行动时也交还一帧，保留自动/速度按钮与窗口响应。
 		await get_tree().process_frame
 
@@ -1304,6 +1320,26 @@ func _abort_battle() -> void:
 	XEnemyBook.on_battle_end(XState.current, book_appeared, logic.enemies)
 	logic.end_battle(1)
 	reserve_battle_end_event(XState.current, 1)
+	finished.emit(1)
+
+
+## T776 叠钢模式安全退场（熔断或战中主动停挂）：不复用敌群事件 340 中止，不触发 abort_checks_end 反落胜败；
+## 置 escaped 返回地图不进 GameOver、停挂不重新拉战、end_battle(1) 清本场心钢账与全部状态。
+func _heartsteel_exit() -> void:
+	_set_active(null)
+	boss_hp.ended()
+	_close_windows()
+	_end_record()
+	otb.hide_bar()
+	logic.escaped = true
+	XSound.system(2)
+	if XHangUp.is_active(XState.current):
+		XHangUp.stop(XState.current)
+	XEnemyBook.on_battle_end(XState.current, book_appeared, logic.enemies)
+	logic.end_battle(1)
+	reserve_battle_end_event(XState.current, 1)
+	if logic.heartsteel_exit_reason != "":
+		XToast.show_text(logic.heartsteel_exit_reason)
 	finished.emit(1)
 
 

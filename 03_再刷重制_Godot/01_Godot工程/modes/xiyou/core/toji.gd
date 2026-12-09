@@ -700,7 +700,7 @@ static func record(a, item: Dictionary, b, calc: Dictionary, value: float) -> fl
 static func reflect(logic, target) -> Array:
 	var p := pending
 	pending = {}
-	if p.is_empty() or p.target != target or not p.source.is_alive():
+	if p.is_empty() or p.target != target or not p.source.is_alive() or XHangUpHeartsteel.suppress_party_offense(logic):
 		return []
 	var item: Dictionary = XDB.rec("Skills", REFLECT).duplicate(true)
 	item.damage.elementId = int(p.element)

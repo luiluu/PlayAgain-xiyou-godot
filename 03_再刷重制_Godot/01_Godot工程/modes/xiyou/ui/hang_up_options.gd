@@ -27,6 +27,8 @@ const ITEM_H := 68.0                  # ITEM_LH + 内边距 10×2
 const PAD := 10.0
 const LIST_W := 1280.0 / 3.0
 const RANGE_RECT := Rect2(1280.0 / 3.0, 64, 854, 480)
+const RANGE_RECT_HS := Rect2(1280.0 / 3.0, 64, 854, 408)
+const HS_ITEM_RECT := Rect2(1280.0 / 3.0, 472, 854, ITEM_H)
 const TILE := 48.0
 const RANGE_COLOR := Color(1.0, 0.0, 200.0 / 255.0, 0.5)
 ## O-018：范围图垫地图截图（原版截图时地图已移除，只剩 HUD）
@@ -35,6 +37,7 @@ const RANGE_MAP_PREVIEW := true
 var map_shot: Texture2D
 var player_tile := Vector2.ZERO
 var index := 0
+var _syms: Array = []
 var title_win: XMVWindow
 var range_win: XMVWindow
 var item_wins: Array = []
@@ -58,8 +61,17 @@ static func skin_wanted() -> bool:
 	return SKIN_M and XSkinSubPage.wanted()
 
 
-## HuList.createAllList 的窗口位置
+static func active_syms() -> Array:
+	var out: Array = SYMS.duplicate()
+	if XHangUp.heartsteel_mode_available(XState.current):
+		out.append(XHangUp.HEARTSTEEL_KEY)
+	return out
+
+
+## HuList.createAllList 的窗口位置（索引 13 为西游档新增的叠钢模式，放在范围图正下方）
 static func item_rect(i: int) -> Rect2:
+	if i == 13:
+		return HS_ITEM_RECT
 	var p := Vector2(0, i * ITEM_H + 64)
 	match i:
 		8: p = Vector2(LIST_W, 7 * ITEM_H + 64)
@@ -71,6 +83,7 @@ static func item_rect(i: int) -> Rect2:
 
 
 func _ready() -> void:
+	_syms = active_syms()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = XUI.theme()
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -87,12 +100,12 @@ func _ready() -> void:
 		add_child(XUI.blurred_background(map_shot))
 	title_win = XMVWindow.make(self, TITLE_RECT, 255, _paint_title)
 	title_win.padding = PAD
-	for i in SYMS.size():
+	for i in _syms.size():
 		var w := XMVWindow.make(self, item_rect(i), 255, _paint_item.bind(i))
 		w.padding = PAD
 		w.canvas.blink = true
 		item_wins.append(w)
-	range_win = XMVWindow.make(self, RANGE_RECT, 255, _paint_range)
+	range_win = XMVWindow.make(self, RANGE_RECT_HS if _syms.size() > SYMS.size() else RANGE_RECT, 255, _paint_range)
 	range_win.padding = PAD
 	range_win.canvas.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	if skin_wanted():
@@ -130,6 +143,8 @@ func settings() -> Dictionary:
 
 ## Window_HuList.initWord：参数 WD<符号>「选项名:说明」
 static func words(sym: String) -> Array:
+	if sym == XHangUp.HEARTSTEEL_KEY:
+		return [XHangUpHeartsteel.OPTION_NAME, XHangUpHeartsteel.OPTION_DESC]
 	var parts := str(XHangUp.params().get("WD" + sym, "")).split(":")
 	var name := parts[0] if parts.size() > 0 else ""
 	var desc := parts[1] if parts.size() > 1 else ""
@@ -138,10 +153,17 @@ static func words(sym: String) -> Array:
 	return [name, desc]
 
 
+func syms() -> Array:
+	return _syms if not _syms.is_empty() else active_syms()
+
+
 func status_text(i: int) -> String:
-	var sym: String = SYMS[i]
+	var sym: String = syms()[i]
 	if sym in SUBPAGES:
 		return "进入" if XUiSkin.on() else "open"
+	if sym == XHangUp.HEARTSTEEL_KEY:
+		var hs := XHangUp.heartsteel_mode_configured(XState.current)
+		return ("是" if hs else "否") if XUiSkin.on() else ("YES" if hs else "NO")
 	var v = settings().get(sym)
 	if sym == "range":
 		return str(int(v))
@@ -154,7 +176,9 @@ func _paint_title(c: XMVCanvas) -> void:
 	var on := XUiSkin.on()
 	c.clean_text = on
 	c.font = XUiSkin.font("body") if on else XUI.font()
-	c.text(words(SYMS[index])[1], 0, 0, c.size.x, "center", XUiSkin.TEXT if on else XUI.TEXT, XUI.FONT_SIZE, 44)
+	var desc := str(words(syms()[index])[1])
+	var fs := XUI.FONT_SIZE if desc.length() <= 40 else 18
+	c.text(desc, 0, 0, c.size.x, "center", XUiSkin.TEXT if on else XUI.TEXT, fs, 44)
 
 
 func _paint_item(c: XMVCanvas, i: int) -> void:
@@ -166,7 +190,7 @@ func _paint_item(c: XMVCanvas, i: int) -> void:
 	var rect_w := c.size.x - 12.0
 	var status_w := c.size.x / 2.0
 	var title_w := rect_w - status_w
-	c.text(words(SYMS[i])[0], 6, 0, title_w, "left", XUiSkin.TEXT if on else XUI.TEXT, XUI.FONT_SIZE, ITEM_LH)
+	c.text(words(syms()[i])[0], 6, 0, title_w, "left", XUiSkin.TEXT if on else XUI.TEXT, XUI.FONT_SIZE, ITEM_LH)
 	c.text(status_text(i), title_w, 0, status_w, "right", XUiSkin.GOLD_LIGHT if on else XUI.TEXT, XUI.FONT_SIZE, ITEM_LH)
 
 
@@ -208,6 +232,15 @@ func select(i: int) -> void:
 
 
 func _change(sym: String, v) -> void:
+	if sym == XHangUp.HEARTSTEEL_KEY:
+		var cur := XHangUp.heartsteel_mode_configured(XState.current)
+		var nxt := bool(v)
+		if cur == nxt:
+			return
+		XHangUp.set_heartsteel_mode(XState.current, nxt)
+		XSound.system(0)
+		_refresh()
+		return
 	var s := settings()
 	if s.get(sym) == v:
 		return
@@ -218,24 +251,28 @@ func _change(sym: String, v) -> void:
 
 ## Window_HuList.processOk / cursorRight
 func ok() -> void:
-	var sym: String = SYMS[index]
+	var sym: String = syms()[index]
 	if sym in SUBPAGES:
 		_change(sym, not bool(settings().get(sym, false)))
 		_open_subpage({"SetSkilllist": "actors_count", "SetSkillNum": "actors_order",
 			"AutomaticMedication": "medication", "AutomaticSellWeapon": "sell"}[sym])
 	elif sym == "range":
 		_change(sym, posmod(int(settings().range), max_range()) + 1)
+	elif sym == XHangUp.HEARTSTEEL_KEY:
+		_change(sym, not XHangUp.heartsteel_mode_configured(XState.current))
 	else:
 		_change(sym, not bool(settings()[sym]))
 
 
 ## Window_HuList.cursorLeft
 func left() -> void:
-	var sym: String = SYMS[index]
+	var sym: String = syms()[index]
 	if sym in SUBPAGES:
 		_change(sym, not bool(settings().get(sym, false)))
 	elif sym == "range":
 		_change(sym, posmod(int(settings().range) - 2, max_range()) + 1)
+	elif sym == XHangUp.HEARTSTEEL_KEY:
+		_change(sym, not XHangUp.heartsteel_mode_configured(XState.current))
 	else:
 		_change(sym, not bool(settings()[sym]))
 
@@ -252,7 +289,7 @@ func cancel() -> void:
 
 func _open_subpage(kind: String) -> void:
 	_page = XHangUpSubPage.new().setup(kind)
-	_page.page_name = words(SYMS[index])[0]
+	_page.page_name = words(syms()[index])[0]
 	for node in get_children():
 		if node is CanvasItem:
 			node.hide()
@@ -287,7 +324,7 @@ func _gui_input(event: InputEvent) -> void:
 		if inner.has_point(p):
 			ok()
 			return
-		for i in SYMS.size():
+		for i in syms().size():
 			if item_rect(i).has_point(p):
 				select(i)
 				return
@@ -307,7 +344,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		ok()
 	elif event.is_action_pressed("ui_down") or event.is_action_pressed("ui_up"):
 		XKeyMap.handled(self)
-		select(posmod(index + (1 if event.is_action_pressed("ui_down") else -1), SYMS.size()))
+		select(posmod(index + (1 if event.is_action_pressed("ui_down") else -1), syms().size()))
 	elif event.is_action_pressed("ui_right", true):
 		XKeyMap.handled(self)
 		ok()
@@ -331,11 +368,12 @@ func skin_cat() -> String:
 	return "hangup"
 
 
-## 一列 13 行，顺序照旧；范围写数字，开关写「开」「关」，四个子页写「设置 ›」
+## 一列 13 行（西游档启用叠钢模式时末尾加第 14 行），顺序照旧；范围写数字，开关写「开」「关」，四个子页写「设置 ›」
 func skin_rows() -> Array:
 	var out := []
-	for i in SYMS.size():
-		var sym: String = SYMS[i]
+	var list := syms()
+	for i in list.size():
+		var sym: String = list[i]
 		var r := {"text": words(sym)[0]}
 		if sym in SUBPAGES:
 			r["right"] = "设置 ›"
@@ -352,12 +390,14 @@ func skin_rows() -> Array:
 
 
 func _on(sym: String) -> bool:
+	if sym == XHangUp.HEARTSTEEL_KEY:
+		return XHangUp.heartsteel_mode_configured(XState.current)
 	return true if settings().get(sym) else false
 
 
 ## 右牌：名字、现在的值、说明（旧顶上说明窗那一句）、可选、操作；「挂机范围」那一行底下多一块范围预览
 func skin_card(i: int) -> Dictionary:
-	var sym: String = SYMS[i]
+	var sym: String = syms()[i]
 	var w: Array = words(sym)
 	var d := {"title": w[0], "desc": w[1]}
 	if sym in SUBPAGES:
@@ -377,7 +417,7 @@ func skin_card(i: int) -> Dictionary:
 func skin_hints() -> Array:
 	if _big != null and _big.visible:
 		return [["取消", "收起"]]
-	var sym: String = SYMS[index]
+	var sym: String = syms()[index]
 	if sym in SUBPAGES:
 		return [["确定", "进入"], ["取消", "返回"]]
 	if sym == "range":
@@ -392,7 +432,7 @@ func _skin_input(event: InputEvent) -> bool:
 			show_big(false)
 			return true
 		return not event is InputEventMouse   # 大图开着时别的键不穿到列表
-	if SYMS[index] == "range" and XSkinCard._is_y(event):
+	if syms()[index] == "range" and XSkinCard._is_y(event):
 		show_big(true)
 		return true
 	return false
@@ -412,7 +452,7 @@ func show_big(on: bool) -> void:
 func _process(_delta: float) -> void:
 	if _preview == null:
 		return
-	var show_prev: bool = SYMS[index] == "range" and skin.card.visible
+	var show_prev: bool = syms()[index] == "range" and skin.card.visible
 	_preview.visible = show_prev
 	# 右牌给预览让出底部（模板页换牌时 _place_targets 会把它写回 0，所以本页排在子节点之后、每帧对一次）
 	var want := preview_height() if show_prev else 0.0
