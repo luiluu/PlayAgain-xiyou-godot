@@ -50,7 +50,8 @@
 - **R1 验证**（12-09 新规矩：本机专项＋云端 --affected，不跑全量，复核过后再跑全量）：
   - `语法检查.py`：1386 个 .gd，0 个问题。
   - 本机专项（`并行测试.py --jobs 2`，12 个场景全部通过，183 秒）：`xiyou_affix_absorb` 82/82、`xiyou_t777_worn_first`、`xiyou_t574_lag`、`xiyou_xufeng_release`、`xiyou_xufeng_t585`、`xiyou_tianqi_xufeng`、`xiyou_rimuru_rework`、`xiyou_save_corrupt`、`xiyou_save_cold_load`、`xiyou_save_transfer`、`xiyou_tianqi_save`、`xiyou_test_env_isolate`。
-  - 云端选测：见下行（R1_CLOUD）。
+  - 云端选测 `检查.sh --affected a3b10d632 --cloud`（提交 `bd5f6f645`，选测基准 `a18844e2f`，沿用本机 12 个，云端 527 个场景、16 片 19/19 作业全部通过）：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/48274971524
+  - 未跑全量（按 12-09 新规矩，等小o 复核过后再跑）。
 
 ## 交接板
 
