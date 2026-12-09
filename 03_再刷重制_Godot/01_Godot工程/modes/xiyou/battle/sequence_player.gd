@@ -549,7 +549,7 @@ func _play_results(list: Array) -> void:
 				var counter_next: bool = i + 1 < list.size() and list[i + 1].type == "counter" and list[i + 1].get("after_hit", false)
 				var after_hit_counter: bool = i >= 1 and list[i - 1].type == "counter" and list[i - 1].get("after_hit", false)
 				# 倒下也算状态变化（MV 结算时附加了无法战斗状态，addedStateObjects 里有它）
-				# T766：紧凑多段中间段标 compact_hit 且无状态变化、不涉反击外层配对时，才跳过冗余 7 帧空日志等待
+				# T766／T780 共用：紧凑多段中间段标 compact_hit 且无状态变化、不涉反击外层配对时，跳过冗余 7 帧空日志等待
 				var has_status: bool = not (l.added.is_empty() and l.removed.is_empty()) or bool(l.died)
 				if not (bool(l.get("compact_hit", false)) and not has_status and not counter_next and not after_hit_counter):
 					_push_results(has_status, not after_hit_counter, not counter_next)

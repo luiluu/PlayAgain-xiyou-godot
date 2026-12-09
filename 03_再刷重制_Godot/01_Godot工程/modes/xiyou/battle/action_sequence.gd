@@ -118,6 +118,8 @@ func run() -> Array:
 			if XXiaoyao.run_compact_phase(self, phase, list):
 				continue
 		if phase == "target":
+			if XRimuru.compact_seq_active(logic, user, skill) and XRimuru.run_compact_target(self, list):
+				continue
 			# createTargetActions：没有目标时仍以空目标跑一遍（setTargets([undefined])）
 			var first := true
 			for t in (all_targets if not all_targets.is_empty() else [null]):
