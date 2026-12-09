@@ -132,6 +132,8 @@ static var _xiyou_ext_cache := {}
 static var _hide_gauge_re := RegEx.create_from_string("(?i)<HIDE HP GAUGE>")
 
 
+## T774 名单补齐规则：备注带 <Hide HP Gauge> 且不在 MOG_BossHP 名单里的敌人会自动显示顶部首领血条
+## （后续如新增故意隐藏血条的非首领小怪，需留意会命中本规则并显示顶部首领血条）。
 static func _in_xiyou_missing_range(enemy_id: int) -> bool:
 	var rec := XDB.rec("Enemies", enemy_id)
 	if rec.is_empty():

@@ -113,6 +113,7 @@ func _run_once_keep_switches(adv_tier: int, seed_hex: String) -> Dictionary:
 	var _ev2 := logic.troop_events()
 	var t4 := Time.get_ticks_usec()
 	var t_ai0 := Time.get_ticks_usec()
+	var sk_b0 := XActor.skills_xcall_builds
 	var ai := XSmartAI.new(logic, logic.actors[0])
 	var ai_pick := XSmartAI.choose(logic, logic.actors[0])
 	var cannon_est := {}
@@ -120,6 +121,7 @@ func _run_once_keep_switches(adv_tier: int, seed_hex: String) -> Dictionary:
 		var rec := XDB.rec("Skills", int(cid))
 		if not rec.is_empty():
 			cannon_est[int(cid)] = ai.safe_damage(logic.actors[0], logic.enemies[0], rec)
+	var ai_sk_builds := XActor.skills_xcall_builds - sk_b0
 	var t_ai1 := Time.get_ticks_usec()
 	var actor_snaps := []
 	for a in logic.actors:
@@ -142,6 +144,7 @@ func _run_once_keep_switches(adv_tier: int, seed_hex: String) -> Dictionary:
 		"turn_ms": (t3 - t2) / 1000.0,
 		"total_ms": (t4 - t0) / 1000.0,
 		"ai_ms": (t_ai1 - t_ai0) / 1000.0,
+		"ai_sk_builds": ai_sk_builds,
 		"after_q": after_q,
 		"actors": actor_snaps,
 		"vars": vars_snap,
@@ -164,8 +167,8 @@ func _run() -> void:
 	# 3. 奈叶三阶（5700 魔力运用）开关全关 vs 全开：数值、状态、计数器、变量、被动缓存、AI 选招与魔炮估值逐项一致
 	var off_res := _run_once(3, false, "0000000000000774")
 	var on_res := _run_once(3, true, "0000000000000774")
-	print("T774_NANOHA_BENCH_OFF=" + JSON.stringify({"setup": off_res.setup_ms, "ev1": off_res.ev1_ms, "turn": off_res.turn_ms, "total": off_res.total_ms, "ai": off_res.ai_ms}))
-	print("T774_NANOHA_BENCH_ON=" + JSON.stringify({"setup": on_res.setup_ms, "ev1": on_res.ev1_ms, "turn": on_res.turn_ms, "total": on_res.total_ms, "ai": on_res.ai_ms}))
+	print("T774_NANOHA_BENCH_OFF=" + JSON.stringify({"setup": off_res.setup_ms, "ev1": off_res.ev1_ms, "turn": off_res.turn_ms, "total": off_res.total_ms, "ai": off_res.ai_ms, "ai_sk_builds": off_res.ai_sk_builds}))
+	print("T774_NANOHA_BENCH_ON=" + JSON.stringify({"setup": on_res.setup_ms, "ev1": on_res.ev1_ms, "turn": on_res.turn_ms, "total": on_res.total_ms, "ai": on_res.ai_ms, "ai_sk_builds": on_res.ai_sk_builds}))
 
 	check("adv3_dedup_clears_after_q", off_res.after_q == [2478] and on_res.after_q.is_empty(), [off_res.after_q, on_res.after_q])
 	check("adv3_vars_identical", off_res.vars == on_res.vars, [off_res.vars, on_res.vars])
@@ -194,10 +197,11 @@ func _run() -> void:
 		[off_res.ai_pick.get("skill", {}).get("id", 0), on_res.ai_pick.get("skill", {}).get("id", 0)])
 	check("adv3_cannon_est_match", off_res.cannon_est == on_res.cannon_est, [off_res.cannon_est, on_res.cannon_est])
 
-	# 4. 量化加速断言（开场事件至少快 2.5 倍，开场逻辑总耗时显著下降，且批次零泄漏）
+	# 4. 量化加速断言（开场事件至少快 2.5 倍，开场逻辑总耗时显著下降，AI 技能表重建次数显著减少且耗时下降，批次零泄漏）
 	check("adv3_ev1_speedup", on_res.ev1_ms * 2.5 < off_res.ev1_ms, [off_res.ev1_ms, on_res.ev1_ms])
 	check("adv3_total_faster", on_res.total_ms < off_res.total_ms * 0.6, [off_res.total_ms, on_res.total_ms])
-	check("adv3_ai_faster", on_res.ai_ms < off_res.ai_ms * 0.75, [off_res.ai_ms, on_res.ai_ms])
+	check("adv3_ai_sk_builds_drop", on_res.ai_sk_builds * 4 < off_res.ai_sk_builds, [off_res.ai_sk_builds, on_res.ai_sk_builds])
+	check("adv3_ai_faster", on_res.ai_ms < off_res.ai_ms * 0.92, [off_res.ai_ms, on_res.ai_ms])
 	check("batch_zero_leaks", XActor.batch_leaks == 0, XActor.batch_leaks)
 
 	# 5. 未三阶奈叶（Adv0）领域 CE2478 仍正常入队并一致
@@ -240,6 +244,64 @@ func _run() -> void:
 	tq.flags["tianqi"] = {"rules": 1}
 	XState.current = tq
 	check("tianqi_counter_init_unchanged", XBattler.state_class(1792) == XBattler.STATE_HARD and XBattler.state_class(1782) == XBattler.STATE_HARD)
+
+	# 8. P1-1 专项：带 MPUP 被动（技能 298 装备:溢满，<passivePBSTEX4:50,MPUP,100>）的奈叶满蓝估六档魔炮
+	# 覆盖两种情况：① 开只读窗口先读魔攻再估六档；② 开只读窗口直接估六档再读魔攻。
+	# 要求：开关开 vs 开关关的六档估值逐位相同，估值后窗口内魔攻与实际魔攻一致（不留降蓝旧值）。
+	var s_mpup := _make_state(3)
+	var n_mpup := s_mpup.actor(108)
+	n_mpup.learn_skill(298)
+	n_mpup.refresh_passive()
+	n_mpup.recover_all()
+	XState.current = s_mpup
+	var logic_mpup := XBattleLogic.new()
+	logic_mpup.setup(104, s_mpup, XBattleRandom.create("0000000000000776"))
+	logic_mpup.troop_events()
+	logic_mpup.start_turn()
+	var na: XActor = logic_mpup.actors[0]
+	var en: XBattler = logic_mpup.enemies[0]
+	na.mp = na.mmp
+	var mat_full := na.param(4)
+	na.mp = na.mmp * 0.5
+	var mat_half := na.param(4)
+	na.mp = na.mmp
+	check("p1_mpup_298_changes_mat", mat_full > mat_half, [mat_full, mat_half])
+
+	var ai_mpup := XSmartAI.new(logic_mpup, na)
+	var eval_mpup := func(soft_on: bool, pre_read_mat: bool) -> Dictionary:
+		XSmartAI.NANOHA_CANNON_SOFT_TOUCH = soft_on
+		na.mp = na.mmp
+		XActor.read_begin()
+		var mat_before := na.param(4) if pre_read_mat else -1.0
+		var est := {}
+		for cid in XSmartAI.CANNON_POWER:
+			var rec := XDB.rec("Skills", int(cid))
+			if not rec.is_empty():
+				est[int(cid)] = ai_mpup.safe_damage(na, en, rec)
+		var mat_after := na.param(4)
+		XActor.read_end()
+		return {"est": est, "mat_before": mat_before, "mat_after": mat_after, "mat_actual": na.param(4)}
+
+	var pre_off: Dictionary = eval_mpup.call(false, true)
+	var pre_on: Dictionary = eval_mpup.call(true, true)
+	var nopre_off: Dictionary = eval_mpup.call(false, false)
+	var nopre_on: Dictionary = eval_mpup.call(true, false)
+	XSmartAI.NANOHA_CANNON_SOFT_TOUCH = false
+	na.mp = na.mmp
+	var pick_off := XSmartAI.choose(logic_mpup, na)
+	XSmartAI.NANOHA_CANNON_SOFT_TOUCH = true
+	na.mp = na.mmp
+	var pick_on := XSmartAI.choose(logic_mpup, na)
+	check("p1_mpup_preread_est_exact", pre_on.est == pre_off.est, [pre_off.est, pre_on.est])
+	check("p1_mpup_preread_mat_fresh", pre_on.mat_after == pre_on.mat_actual and pre_on.mat_after == pre_off.mat_after and pre_on.mat_after == pre_on.mat_before,
+		[pre_off.mat_after, pre_on.mat_after, pre_on.mat_actual, pre_on.mat_before])
+	check("p1_mpup_nopre_est_exact", nopre_on.est == nopre_off.est, [nopre_off.est, nopre_on.est])
+	check("p1_mpup_nopre_mat_fresh", nopre_on.mat_after == nopre_on.mat_actual and nopre_on.mat_after == nopre_off.mat_after,
+		[nopre_off.mat_after, nopre_on.mat_after, nopre_on.mat_actual])
+	check("p1_mpup_choose_exact", pick_on.get("skill", {}).get("id", 0) == pick_off.get("skill", {}).get("id", 0)
+		and is_equal_approx(float(pick_on.get("score", 0.0)), float(pick_off.get("score", 0.0))),
+		[[pick_off.get("skill", {}).get("id", 0), pick_off.get("score", 0.0)], [pick_on.get("skill", {}).get("id", 0), pick_on.get("score", 0.0)]])
+	logic_mpup.end_battle(0)
 
 	XState.current = prev_state
 	print("TEST_RESULT=" + JSON.stringify({"passed": checks - failures.size(), "total": checks}))

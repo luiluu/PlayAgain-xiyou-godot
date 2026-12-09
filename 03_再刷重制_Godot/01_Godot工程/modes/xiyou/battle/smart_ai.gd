@@ -628,9 +628,10 @@ func cannon_options() -> Array:
 	return CANNON_POWER.keys().map(func(id): return XDB.rec("Skills", int(id))).filter(func(s): return not s.is_empty() and can_use(s))
 
 
-## T774（奈叶进阶开场卡，仅西游档生效）：奈叶六档小魔炮估值临时扣 MP 时不再调全局 XActor.read_touch()
-## （原版会炸掉 CHOOSE_WINDOW 的 _skills_epoch／_hold_gen／_read_memo 36～96 次，单回合选招卡百毫秒）；
-## 公式直接读 a.mp 属性，西游档能力值／特性／技能均不依赖 a.mp。false 回退为原 read_touch。
+## T774（奈叶进阶开场卡，仅西游档生效；R1 删去倒拨 _read_gen／_write_gen）：
+## 奈叶六档小魔炮估值临时扣 MP 时不再调全局 XActor.read_touch()（避免反复炸掉 _skills_epoch／_hold_gen 重算技能 id 表），
+## 改为只依靠 a.mp setter 推进 _read_gen／_write_gen 使能力值只读窗口与跨步缓存按 MP 变化正常失效（兼容 MPUP／MPLW 等依赖 MP 的被动，如 298 装备:溢满）。
+## false 回退为原 read_touch。
 static var NANOHA_CANNON_SOFT_TOUCH := true
 
 
@@ -643,17 +644,9 @@ func safe_damage(a: XBattler, t: XBattler, rec: Dictionary) -> float:
 	var before_mp := maxf(0.0, a.mp)
 	var hits := maxi(1, floori(before_mp * power / 2000.0))
 	if NANOHA_CANNON_SOFT_TOUCH and (logic.state == null or not XTianqi.active(logic.state)):
-		var r0 := XActor._read_gen
-		var w0 := XActor._write_gen
 		a.mp = maxf(0.0, before_mp - float(logic.skill_cost(a, rec).mp))
-		XActor._read_gen = r0
-		XActor._write_gen = w0
 		var value := _safe_damage(a, t, rec)
-		var r1 := XActor._read_gen
-		var w1 := XActor._write_gen
 		a.mp = before_mp
-		XActor._read_gen = r1
-		XActor._write_gen = w1
 		return value * hits
 	a.mp = maxf(0.0, before_mp - float(logic.skill_cost(a, rec).mp))
 	XActor.read_touch()  # 临时改了 MP：只读窗口里记的值作废（CHOOSE_WINDOW）
