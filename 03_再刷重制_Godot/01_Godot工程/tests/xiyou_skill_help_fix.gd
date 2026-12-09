@@ -5,6 +5,7 @@ extends Node
 ## 三、开关关掉回原版说明；公式、数据库记录不被改。
 ## 四、天启篇：消耗跟改写后的实扣链；没改写的随机招照样写区间。
 ## 五、战斗入口（XHelpCard.show_for）：本场的消耗加费（饥荒线枯竭者）算进说明卡，和技能列表、实扣一致。
+## 六、T770 西游档原版遗留 18 招（17 招公式补全＋10056 缺 size= 容错）＋7327「伤害公式：」归类，数与 XDamage.eval_formula 一致；天启篇零变化。
 
 const TestEnv = preload("res://tests/xiyou_test_env.gd")
 ## 原版说明本来就写对的（不进修正表）
@@ -42,6 +43,7 @@ func _run() -> void:
 	XState.current = s
 	s.add_actor(ZZB)
 	_ranges()
+	_legacy_t770(s)
 	_costs(s)
 	_tianqi()
 	var passed := results.filter(func(r): return r.passed).size()
@@ -99,7 +101,9 @@ func _ranges() -> void:
 	for pair in [[3517, "×10～49 随机"], [5588, "×0～19 随机"], [5592, "×0～299 随机"], [9926, "×0～9 随机"]]:
 		var c := _card(XDB.rec("Skills", pair[0]))
 		_check("wording_%d" % pair[0], c.contains(pair[1]) and not c.contains("随机数") and not c.contains("随机倍率"), c)
-	_check("hidden_formula_kept", _card(XDB.rec("Skills", 10530)).contains("伤害：?"), _card(XDB.rec("Skills", 10530)))
+	XSkillHelpFix.LEGACY_FORMULA_FIX = false
+	_check("hidden_formula_kept_switch_off", _card(XDB.rec("Skills", 10530)).contains("伤害：?"), _card(XDB.rec("Skills", 10530)))
+	XSkillHelpFix.LEGACY_FORMULA_FIX = true
 
 
 func _costs(s: XState) -> void:
@@ -214,7 +218,124 @@ func _tianqi() -> void:
 	var staff := XDB.rec("Skills", STAFF)
 	var real := int(XBattleLogic.new().skill_cost(a, staff).tp)
 	_check("tq_cost_follows", int(staff.tpCost) == 100 and _lines(_card(staff, a), "消耗") == [real], [real, _card(staff, a)])
+	_tianqi_t770_zero_diff()
 	_battle_cost(t, a)
+
+
+## T770：西游档 18 招原版遗留补公式＋7327 归类，关键数字与 XDamage.eval_formula 实际结算一致
+func _legacy_t770(_s: XState) -> void:
+	var a := XActor.new().setup(ZZB)
+	a.change_level(60)
+	var b := XEnemy.new().setup(1, 2, 100.0)
+	var vars := []
+	vars.resize(1600)
+	vars.fill(0)
+	# 给有变量依赖的公式设置非零测试值，验证实际结算数值与卡面系数精确吻合
+	vars[1204] = 6    # 太极层数 = 6
+	vars[1510] = 300  # 五河琴里火力值 = 300
+	vars[1570] = 1    # 一护剧情变量（1 + 1 + 2 = 4 → 4/18）
+	vars[1575] = 1
+	XSkillMastery.set_level(a, 4922, 2)
+	XSkillMastery.set_level(a, 10056, 3)
+	var six_other: float = a.mhp + a.mmp + a.def + a.mdf + a.agi + a.luk
+	var expected := {
+		9961: {"must": ["伤害：物攻×1000+魔攻×1000"], "val": a.atk * 1000.0 + a.mat * 1000.0},
+		9964: {"must": ["伤害：88488+物攻×5+魔攻×5"], "val": 88488.0 + a.atk * 5.0 + a.mat * 5.0},
+		9965: {"must": ["伤害：88488+物攻×5+魔攻×5"], "val": 88488.0 + a.atk * 5.0 + a.mat * 5.0},
+		9966: {"must": ["伤害：88488+物攻×5+魔攻×5"], "val": 88488.0 + a.atk * 5.0 + a.mat * 5.0},
+		9967: {"must": ["伤害：88488+物攻×5+魔攻×5"], "val": 88488.0 + a.atk * 5.0 + a.mat * 5.0},
+		7020: {"must": ["伤害：3000+(物攻+魔攻)×33"], "val": 3000.0 + (a.atk + a.mat) * 33.0},
+		7022: {"must": ["伤害：3000+(物攻+魔攻)×33"], "val": 3000.0 + (a.atk + a.mat) * 33.0},
+		7023: {"must": ["伤害：3000+(物攻+魔攻)×33"], "val": 3000.0 + (a.atk + a.mat) * 33.0},
+		5860: {"must": ["伤害：1500+[(物攻+魔攻)×30+生命上限+魔法上限+物防+魔防+敏捷+幸运]×(1+太极层数/3)"], "val": 1500.0 + ((a.atk + a.mat) * 30.0 + six_other) * (1.0 + 6.0 / 3.0)},
+		5862: {"must": ["伤害：1500+[(物攻+魔攻)×40+生命上限+魔法上限+物防+魔防+敏捷+幸运]×(1+太极层数/3)"], "val": 1500.0 + ((a.atk + a.mat) * 40.0 + six_other) * (1.0 + 6.0 / 3.0)},
+		5848: {"must": ["伤害：5500+(物攻+魔攻)×60×(1+太极层数)+(生命上限+魔法上限+物防+魔防+敏捷+幸运)×(10+太极层数)"], "val": 5500.0 + (a.atk + a.mat) * 60.0 * (1.0 + 6.0) + six_other * (10.0 + 6.0)},
+		5852: {"must": ["伤害：3500+(物攻+魔攻)×40×(1+太极层数)+(生命上限+魔法上限+物防+魔防+敏捷+幸运)×(10+太极层数)"], "val": 3500.0 + (a.atk + a.mat) * 40.0 * (1.0 + 6.0) + six_other * (10.0 + 6.0)},
+		5853: {"must": ["伤害：1500+(物攻+魔攻)×30×(1+太极层数)+(生命上限+魔法上限+物防+魔防+敏捷+幸运)×(4+太极层数)"], "val": 1500.0 + (a.atk + a.mat) * 30.0 * (1.0 + 6.0) + six_other * (4.0 + 6.0)},
+		4922: {"must": ["伤害：(9500+物攻×15−敌·魔攻×16)×30×(1+技能等级)"], "val": (9500.0 + a.atk * 15.0 - b.mat * 16.0) * 30.0 * (1.0 + 2.0)},
+		10530: {"must": ["伤害：(10000000+物攻×1000+魔攻)×127×剧情进度(1/18～1)（未满50级×0.3，真正的天锁斩月×1.23）"], "val": (10000000.0 + a.atk * 1000.0 + a.mat) * 127.0 * (4.0 / 18.0)},
+		10531: {"must": ["伤害：(10000000+物攻×1000+魔攻)×127×剧情进度(1/18～1)（未满50级×0.3，真正的天锁斩月×1.23）"], "val": (10000000.0 + a.atk * 1000.0 + a.mat) * 127.0 * (4.0 / 18.0)},
+		10544: {"must": ["伤害：(10000000+物攻×1000+魔攻)×127×剧情进度(1/18～1)（未满50级×0.3，真正的天锁斩月×1.23）"], "val": (10000000.0 + a.atk * 1000.0 + a.mat) * 127.0 * (4.0 / 18.0)},
+		10056: {"must": ["伤害：[5000+己·物理攻击*500]*[1+火力值/100]*[1+技能等级]*[1+自身等级*0.25]"], "val": (5000.0 + a.atk * 500.0) * (1.0 + 300.0 / 100.0) * (1.0 + 3.0) * (1.0 + 60.0 * 0.25)},
+	}
+	var bad_card := []
+	var bad_eval := []
+	for id in expected:
+		var rec := XDB.rec("Skills", int(id))
+		var note_before := str(rec.note)
+		var rows := XHelpCard.content(rec, "skill")
+		var tags := XHelpCard.section_tags(rows, rec)
+		var card := XHelpCard.plain("\n".join(rows.map(func(r): return str(r[0]))))
+		var has_formula_tag := tags.has("formula")
+		var ok_text := has_formula_tag and not card.contains("伤害：?") and not card.contains("1500+未知") and not card.contains("全属性相关伤害") and str(rec.note) == note_before
+		for sub in expected[id].must:
+			ok_text = ok_text and card.contains(str(sub))
+		if not ok_text:
+			bad_card.append([id, has_formula_tag, card])
+		var got_val := XDamage.eval_formula(rec, a, b, vars)
+		var want_val: float = float(expected[id].val)
+		if absf(got_val - want_val) > maxf(1.0, absf(want_val) * 1e-6):
+			bad_eval.append([id, got_val, want_val])
+	_check("t770_18_cards_shown", bad_card.is_empty(), bad_card.slice(0, 4))
+	_check("t770_18_formulas_match_eval", bad_eval.is_empty(), bad_eval.slice(0, 4))
+	# 动态生成验证：改副本公式系数后说明卡自动跟随
+	var dyn := XDB.rec("Skills", 7020).duplicate(true)
+	dyn.damage.formula = "4500+(a.atk+a.mat)*77"
+	_check("t770_dynamic_from_formula", _card(dyn).contains("伤害：4500+(物攻+魔攻)×77"), _card(dyn))
+	# 五河琴里 10056 随 XXiyouNerf 开关动态变化＋LEGACY_NOTE_FIX 回退
+	XXiyouNerf.KOTORI_T624 = false
+	XXiyouNerf.clear_cache()
+	var c10056_t465 := _card(XDB.rec("Skills", 10056))
+	XXiyouNerf.KOTORI_T624 = true
+	XXiyouNerf.clear_cache()
+	_check("t770_10056_follows_nerf_switch", c10056_t465.contains("[5000+己·物理攻击*300]*[1+火力值*2]"), c10056_t465)
+	XHelpCard.LEGACY_NOTE_FIX = false
+	var c10056_off := _card(XDB.rec("Skills", 10056))
+	XHelpCard.LEGACY_NOTE_FIX = true
+	_check("t770_10056_missing_size_switch_off", not c10056_off.contains("火力值"), c10056_off)
+	# 7327「伤害公式：」归类为 formula；开关关时回 effect
+	var s7327 := XDB.rec("Skills", 7327)
+	var r7327 := XHelpCard.content(s7327, "skill")
+	var t7327 := XHelpCard.section_tags(r7327, s7327)
+	var d7327 := XHelpCard.skin_card_data(r7327, s7327)
+	var sec_tags7327 := (d7327.sections as Array).map(func(sec): return str(sec.tag))
+	XHelpCard.LEGACY_NOTE_FIX = false
+	var t7327_off := XHelpCard.section_tags(XHelpCard.content(s7327, "skill"), s7327)
+	XHelpCard.LEGACY_NOTE_FIX = true
+	_check("t770_7327_formula_section", t7327.has("formula") and sec_tags7327.has("formula") and not t7327_off.has("formula"), [t7327, sec_tags7327, t7327_off])
+	# 缺空格的 size=18（如 5762/10111）不被 _pos_no_size_re 误吃进正文
+	for sid in [5762, 10111]:
+		var c := _card(XDB.rec("Skills", sid))
+		_check("t770_no_size_leak_%d" % sid, not c.contains("size="), c)
+
+
+## T770：天启篇零变化（18 招＋7327＋缺 size= 装备，开关前后 XHelpCard.content 与 section_tags 逐行一致）
+func _tianqi_t770_zero_diff() -> void:
+	var check_skills := [9961, 9964, 9965, 9966, 9967, 7020, 7022, 7023, 5860, 5862, 5848, 5852, 5853, 10530, 10531, 10544, 4922, 10056, 7327, 5762, 10111]
+	var diffs := []
+	for sid in check_skills:
+		var rec := XDB.rec("Skills", sid)
+		var r_on := XHelpCard.content(rec, "skill")
+		var t_on := XHelpCard.section_tags(r_on, rec)
+		XSkillHelpFix.LEGACY_FORMULA_FIX = false
+		XHelpCard.LEGACY_NOTE_FIX = false
+		var r_off := XHelpCard.content(rec, "skill")
+		var t_off := XHelpCard.section_tags(r_off, rec)
+		XSkillHelpFix.LEGACY_FORMULA_FIX = true
+		XHelpCard.LEGACY_NOTE_FIX = true
+		if JSON.stringify(r_on) != JSON.stringify(r_off) or t_on != t_off:
+			diffs.append(["skill", sid])
+	for pair in [["Weapons", "weapon", [1854, 1855, 1861, 1869, 4002, 4003]], ["Armors", "armor", [4296, 4297, 4324, 4405, 4406]]]:
+		for gid in pair[2]:
+			var rec := XDB.rec(str(pair[0]), int(gid))
+			var r_on := XHelpCard.content(rec, str(pair[1]))
+			XHelpCard.LEGACY_NOTE_FIX = false
+			var r_off := XHelpCard.content(rec, str(pair[1]))
+			XHelpCard.LEGACY_NOTE_FIX = true
+			if JSON.stringify(r_on) != JSON.stringify(r_off):
+				diffs.append([pair[0], gid])
+	_check("t770_tianqi_zero_diff", diffs.is_empty(), diffs)
+	_check("t770_tianqi_10530_kept", _card(XDB.rec("Skills", 10530)).contains("伤害：?"), _card(XDB.rec("Skills", 10530)))
 
 
 ## 枯竭者在场：真火连击经战斗里的说明卡入口出卡，写的数＝本场 skill_cost＝实扣
