@@ -1,0 +1,1923 @@
+{
+  "version": 1,
+  "task": "T674",
+  "basis": "D271/D290",
+  "ablation_mode": "no_set_uncap",
+  "switches": {
+    "CAP_NINE": false,
+    "ORB_TABLE": true,
+    "POOL_ORB": true,
+    "SPLIT_CAPS": true,
+    "TIANQI_NO_SET_DMG": true
+  },
+  "floors": [
+    33
+  ],
+  "lines": [
+    "war",
+    "famine",
+    "death",
+    "plague"
+  ],
+  "teams_per_template": 1,
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "max_turns": 25,
+  "base_seed": 20261123,
+  "seconds_sum": 760.3,
+  "templates": {
+    "X": {
+      "artifact_mode": "none",
+      "build_template": "A",
+      "difficulty": "xunchang",
+      "floors": {
+        "33": {
+          "level": 75,
+          "summary": {
+            "n": 3,
+            "n_total": 3,
+            "wins": 3,
+            "win_rate": 1.0,
+            "aborted": 0,
+            "timeouts": 0,
+            "turns_median": 14,
+            "turns_won_median": 14,
+            "turns_mean": 15.666666666666666,
+            "orb_3pc_sum": 12,
+            "orb_members_sum": 12,
+            "orb_mult_mean": 1.0
+          },
+          "gear": {
+            "bands": {
+              "60-69": 12,
+              "70-75": 13,
+              "80-81": 0,
+              "<60": 13
+            },
+            "grades": {
+              "不朽": 25,
+              "传说": 13,
+              "史诗及以下": 0,
+              "神话": 0
+            },
+            "myth_ratio": 0.0,
+            "qiyin": 0,
+            "req_max": 75,
+            "req_mean": 64.8,
+            "req_median": 65.0,
+            "req_min": 55,
+            "teams": 1,
+            "total_items": 38,
+            "true_seal": 0
+          },
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [
+                "930:zhongyan:pyro"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 193200,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 1,
+              "helper": 57,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  193200.0
+                ]
+              ],
+              "orb_3pc_members": 4,
+              "orb_evidence": [
+                {
+                  "active_general": 0,
+                  "actor_id": 92,
+                  "general_set_pct": 0,
+                  "name": "嘤嘤怪",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 0,
+                  "placed_wpn": 3,
+                  "rank": 5,
+                  "target_set": "焚雷"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 83,
+                  "general_set_pct": 0,
+                  "name": "荒天弟",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 0,
+                  "placed_wpn": 3,
+                  "rank": 5,
+                  "target_set": "焚雷"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 60,
+                  "general_set_pct": 0,
+                  "name": "马宝国",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 2,
+                  "placed_wpn": 1,
+                  "rank": 5,
+                  "target_set": "坤岳"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 117,
+                  "general_set_pct": 0,
+                  "name": "绯红蔷薇",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 5,
+                  "target_set": "春生"
+                }
+              ],
+              "orb_members": 4,
+              "orb_mult_mean": 1.0,
+              "party_hp0": 1665437,
+              "revive_casts": 0,
+              "revive_items": 1,
+              "seed": 1,
+              "state": "won",
+              "team": [
+                92,
+                83,
+                60,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 14,
+              "won": true
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "930:zhongyan:overdraw"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 193200,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 0,
+              "helper": 57,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "famine",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  193200.0
+                ]
+              ],
+              "orb_3pc_members": 4,
+              "orb_evidence": [
+                {
+                  "active_general": 0,
+                  "actor_id": 92,
+                  "general_set_pct": 0,
+                  "name": "嘤嘤怪",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 0,
+                  "placed_wpn": 3,
+                  "rank": 5,
+                  "target_set": "焚雷"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 83,
+                  "general_set_pct": 0,
+                  "name": "荒天弟",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 0,
+                  "placed_wpn": 3,
+                  "rank": 5,
+                  "target_set": "焚雷"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 60,
+                  "general_set_pct": 0,
+                  "name": "马宝国",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 2,
+                  "placed_wpn": 1,
+                  "rank": 5,
+                  "target_set": "坤岳"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 117,
+                  "general_set_pct": 0,
+                  "name": "绯红蔷薇",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 5,
+                  "target_set": "春生"
+                }
+              ],
+              "orb_members": 4,
+              "orb_mult_mean": 1.0,
+              "party_hp0": 1582165,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "state": "won",
+              "team": [
+                92,
+                83,
+                60,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 13,
+              "won": true
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "930:zhongyan:double"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 193200,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 2,
+              "helper": 57,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "death",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  193200.0
+                ]
+              ],
+              "orb_3pc_members": 4,
+              "orb_evidence": [
+                {
+                  "active_general": 0,
+                  "actor_id": 92,
+                  "general_set_pct": 0,
+                  "name": "嘤嘤怪",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 0,
+                  "placed_wpn": 3,
+                  "rank": 5,
+                  "target_set": "焚雷"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 83,
+                  "general_set_pct": 0,
+                  "name": "荒天弟",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 0,
+                  "placed_wpn": 3,
+                  "rank": 5,
+                  "target_set": "焚雷"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 60,
+                  "general_set_pct": 0,
+                  "name": "马宝国",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 2,
+                  "placed_wpn": 1,
+                  "rank": 5,
+                  "target_set": "坤岳"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 117,
+                  "general_set_pct": 0,
+                  "name": "绯红蔷薇",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 5,
+                  "target_set": "春生"
+                }
+              ],
+              "orb_members": 4,
+              "orb_mult_mean": 1.0,
+              "party_hp0": 1660965,
+              "revive_casts": 1,
+              "revive_items": 1,
+              "seed": 3,
+              "state": "won",
+              "team": [
+                92,
+                83,
+                60,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 20,
+              "won": true
+            }
+          ]
+        }
+      },
+      "gear_summary": {
+        "33": {
+          "bands": {
+            "60-69": 12,
+            "70-75": 13,
+            "80-81": 0,
+            "<60": 13
+          },
+          "grades": {
+            "不朽": 25,
+            "传说": 13,
+            "史诗及以下": 0,
+            "神话": 0
+          },
+          "myth_ratio": 0.0,
+          "qiyin": 0,
+          "req_max": 75,
+          "req_mean": 64.8,
+          "req_median": 65.0,
+          "req_min": 55,
+          "teams": 1,
+          "total_items": 38,
+          "true_seal": 0
+        }
+      },
+      "label": "X_寻常顺推混搭对照(均req≈58)",
+      "teams": [
+        {
+          "field": [
+            92,
+            83,
+            60,
+            117
+          ],
+          "helper": 57,
+          "helper_name": "刀神武士",
+          "helper_tier": "弱者",
+          "names": [
+            "嘤嘤怪",
+            "荒天弟",
+            "马宝国",
+            "绯红蔷薇"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "坦克",
+            "辅助"
+          ],
+          "shape": "A",
+          "tiers": [
+            "强者",
+            "弱者",
+            "弱者",
+            "强者"
+          ]
+        }
+      ],
+      "template": "X"
+    },
+    "A": {
+      "artifact_mode": "none",
+      "build_template": "A",
+      "difficulty": "jianxian",
+      "floors": {
+        "33": {
+          "level": 75,
+          "summary": {
+            "n": 3,
+            "n_total": 3,
+            "wins": 1,
+            "win_rate": 0.3333333333333333,
+            "aborted": 0,
+            "timeouts": 0,
+            "turns_median": 13,
+            "turns_won_median": 13,
+            "turns_mean": 14.333333333333334,
+            "orb_3pc_sum": 12,
+            "orb_members_sum": 12,
+            "orb_mult_mean": 1.0
+          },
+          "gear": {
+            "bands": {
+              "60-69": 12,
+              "70-75": 12,
+              "80-81": 0,
+              "<60": 14
+            },
+            "grades": {
+              "不朽": 24,
+              "传说": 12,
+              "史诗及以下": 2,
+              "神话": 0
+            },
+            "myth_ratio": 0.0,
+            "qiyin": 0,
+            "req_max": 75,
+            "req_mean": 63.1,
+            "req_median": 60.0,
+            "req_min": 45,
+            "teams": 1,
+            "total_items": 38,
+            "true_seal": 0
+          },
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:pyro"
+              ],
+              "artifacts": [],
+              "deaths": 4,
+              "enemy_hp0": 257600,
+              "enemy_hp_left_pct": 0.997,
+              "falls_total": 7,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": true,
+              "opening_enemies": [
+                [
+                  537,
+                  257600.0
+                ]
+              ],
+              "orb_3pc_members": 4,
+              "orb_evidence": [
+                {
+                  "active_general": 0,
+                  "actor_id": 93,
+                  "general_set_pct": 0,
+                  "name": "头柱",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 5,
+                  "target_set": "剑魄"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 20,
+                  "general_set_pct": 0,
+                  "name": "伯伦希尔",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 5,
+                  "target_set": "剑魄"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 39,
+                  "general_set_pct": 0,
+                  "name": "沙和尚",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 2,
+                  "placed_wpn": 1,
+                  "rank": 5,
+                  "target_set": "坤岳"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 117,
+                  "general_set_pct": 0,
+                  "name": "绯红蔷薇",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 5,
+                  "target_set": "春生"
+                }
+              ],
+              "orb_members": 4,
+              "orb_mult_mean": 1.0,
+              "party_hp0": 1586644,
+              "revive_casts": 1,
+              "revive_items": 3,
+              "seed": 1,
+              "state": "lost",
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 12,
+              "won": false
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "930:zhongyan:overdraw"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 257600,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 2,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "famine",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  257600.0
+                ]
+              ],
+              "orb_3pc_members": 4,
+              "orb_evidence": [
+                {
+                  "active_general": 0,
+                  "actor_id": 93,
+                  "general_set_pct": 0,
+                  "name": "头柱",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 5,
+                  "target_set": "剑魄"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 20,
+                  "general_set_pct": 0,
+                  "name": "伯伦希尔",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 5,
+                  "target_set": "剑魄"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 39,
+                  "general_set_pct": 0,
+                  "name": "沙和尚",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 2,
+                  "placed_wpn": 1,
+                  "rank": 5,
+                  "target_set": "坤岳"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 117,
+                  "general_set_pct": 0,
+                  "name": "绯红蔷薇",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 5,
+                  "target_set": "春生"
+                }
+              ],
+              "orb_members": 4,
+              "orb_mult_mean": 1.0,
+              "party_hp0": 1669634,
+              "revive_casts": 2,
+              "revive_items": 0,
+              "seed": 2,
+              "state": "won",
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 13,
+              "won": true
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "930:zhongyan:knell"
+              ],
+              "artifacts": [],
+              "deaths": 4,
+              "enemy_hp0": 257600,
+              "enemy_hp_left_pct": 0.37,
+              "falls_total": 10,
+              "helper": 10,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "death",
+              "lost": true,
+              "opening_enemies": [
+                [
+                  537,
+                  257600.0
+                ]
+              ],
+              "orb_3pc_members": 4,
+              "orb_evidence": [
+                {
+                  "active_general": 0,
+                  "actor_id": 93,
+                  "general_set_pct": 0,
+                  "name": "头柱",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 5,
+                  "target_set": "剑魄"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 20,
+                  "general_set_pct": 0,
+                  "name": "伯伦希尔",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 5,
+                  "target_set": "剑魄"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 39,
+                  "general_set_pct": 0,
+                  "name": "沙和尚",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 2,
+                  "placed_wpn": 1,
+                  "rank": 5,
+                  "target_set": "坤岳"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 117,
+                  "general_set_pct": 0,
+                  "name": "绯红蔷薇",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 5,
+                  "target_set": "春生"
+                }
+              ],
+              "orb_members": 4,
+              "orb_mult_mean": 1.0,
+              "party_hp0": 1607230,
+              "revive_casts": 3,
+              "revive_items": 3,
+              "seed": 3,
+              "state": "lost",
+              "team": [
+                93,
+                20,
+                39,
+                117
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 18,
+              "won": false
+            }
+          ]
+        }
+      },
+      "gear_summary": {
+        "33": {
+          "bands": {
+            "60-69": 12,
+            "70-75": 12,
+            "80-81": 0,
+            "<60": 14
+          },
+          "grades": {
+            "不朽": 24,
+            "传说": 12,
+            "史诗及以下": 2,
+            "神话": 0
+          },
+          "myth_ratio": 0.0,
+          "qiyin": 0,
+          "req_max": 75,
+          "req_mean": 63.1,
+          "req_median": 60.0,
+          "req_min": 45,
+          "teams": 1,
+          "total_items": 38,
+          "true_seal": 0
+        }
+      },
+      "label": "A_艰险顺推混搭对照(均req≈58)",
+      "teams": [
+        {
+          "field": [
+            93,
+            20,
+            39,
+            117
+          ],
+          "helper": 10,
+          "helper_name": "美娜",
+          "helper_tier": "弱者",
+          "names": [
+            "头柱",
+            "伯伦希尔",
+            "沙和尚",
+            "绯红蔷薇"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "坦克",
+            "辅助"
+          ],
+          "shape": "A",
+          "tiers": [
+            "强者",
+            "弱者",
+            "弱者",
+            "强者"
+          ]
+        }
+      ],
+      "template": "A"
+    },
+    "B": {
+      "artifact_mode": "none",
+      "build_template": "B",
+      "difficulty": "jiusi",
+      "floors": {
+        "33": {
+          "level": 75,
+          "summary": {
+            "n": 3,
+            "n_total": 3,
+            "wins": 2,
+            "win_rate": 0.6666666666666666,
+            "aborted": 0,
+            "timeouts": 0,
+            "turns_median": 6,
+            "turns_won_median": 8.5,
+            "turns_mean": 7.333333333333333,
+            "orb_3pc_sum": 12,
+            "orb_members_sum": 12,
+            "orb_mult_mean": 1.0
+          },
+          "gear": {
+            "bands": {
+              "60-69": 0,
+              "70-75": 38,
+              "80-81": 0,
+              "<60": 0
+            },
+            "grades": {
+              "不朽": 22,
+              "传说": 0,
+              "史诗及以下": 0,
+              "神话": 16
+            },
+            "myth_ratio": 0.421,
+            "qiyin": 16,
+            "req_max": 75,
+            "req_mean": 73.9,
+            "req_median": 75.0,
+            "req_min": 70,
+            "teams": 1,
+            "total_items": 38,
+            "true_seal": 0
+          },
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:commander"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 322000,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 0,
+              "helper": 162,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  322000.0
+                ]
+              ],
+              "orb_3pc_members": 4,
+              "orb_evidence": [
+                {
+                  "active_general": 0,
+                  "actor_id": 118,
+                  "general_set_pct": 0,
+                  "name": "咕咕嘎嘎",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 0,
+                  "placed_wpn": 3,
+                  "rank": 5,
+                  "target_set": "焚雷"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 99,
+                  "general_set_pct": 0,
+                  "name": "小明",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 5,
+                  "target_set": "剑魄"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 102,
+                  "general_set_pct": 0,
+                  "name": "碧霄",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 2,
+                  "placed_wpn": 1,
+                  "rank": 5,
+                  "target_set": "坤岳"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 130,
+                  "general_set_pct": 0,
+                  "name": "重力贝斯",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 5,
+                  "target_set": "春生"
+                }
+              ],
+              "orb_members": 4,
+              "orb_mult_mean": 1.0,
+              "party_hp0": 1701973,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 1,
+              "state": "won",
+              "team": [
+                118,
+                99,
+                102,
+                130
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 6,
+              "won": true
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "930:zhongyan:overdraw"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 322000,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 0,
+              "helper": 162,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "famine",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  322000.0
+                ]
+              ],
+              "orb_3pc_members": 4,
+              "orb_evidence": [
+                {
+                  "active_general": 0,
+                  "actor_id": 118,
+                  "general_set_pct": 0,
+                  "name": "咕咕嘎嘎",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 0,
+                  "placed_wpn": 3,
+                  "rank": 5,
+                  "target_set": "焚雷"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 99,
+                  "general_set_pct": 0,
+                  "name": "小明",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 5,
+                  "target_set": "剑魄"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 102,
+                  "general_set_pct": 0,
+                  "name": "碧霄",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 2,
+                  "placed_wpn": 1,
+                  "rank": 5,
+                  "target_set": "坤岳"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 130,
+                  "general_set_pct": 0,
+                  "name": "重力贝斯",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 5,
+                  "target_set": "春生"
+                }
+              ],
+              "orb_members": 4,
+              "orb_mult_mean": 1.0,
+              "party_hp0": 1817025,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "state": "won",
+              "team": [
+                118,
+                99,
+                102,
+                130
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 11,
+              "won": true
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:verdict"
+              ],
+              "artifacts": [],
+              "deaths": 4,
+              "enemy_hp0": 322000,
+              "enemy_hp_left_pct": 1.112,
+              "falls_total": 7,
+              "helper": 162,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "death",
+              "lost": true,
+              "opening_enemies": [
+                [
+                  537,
+                  322000.0
+                ]
+              ],
+              "orb_3pc_members": 4,
+              "orb_evidence": [
+                {
+                  "active_general": 0,
+                  "actor_id": 118,
+                  "general_set_pct": 0,
+                  "name": "咕咕嘎嘎",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 0,
+                  "placed_wpn": 3,
+                  "rank": 5,
+                  "target_set": "焚雷"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 99,
+                  "general_set_pct": 0,
+                  "name": "小明",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 5,
+                  "target_set": "剑魄"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 102,
+                  "general_set_pct": 0,
+                  "name": "碧霄",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 2,
+                  "placed_wpn": 1,
+                  "rank": 5,
+                  "target_set": "坤岳"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 130,
+                  "general_set_pct": 0,
+                  "name": "重力贝斯",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 5,
+                  "target_set": "春生"
+                }
+              ],
+              "orb_members": 4,
+              "orb_mult_mean": 1.0,
+              "party_hp0": 2208121,
+              "revive_casts": 1,
+              "revive_items": 3,
+              "seed": 3,
+              "state": "lost",
+              "team": [
+                118,
+                99,
+                102,
+                130
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 5,
+              "won": false
+            }
+          ]
+        }
+      },
+      "gear_summary": {
+        "33": {
+          "bands": {
+            "60-69": 0,
+            "70-75": 38,
+            "80-81": 0,
+            "<60": 0
+          },
+          "grades": {
+            "不朽": 22,
+            "传说": 0,
+            "史诗及以下": 0,
+            "神话": 16
+          },
+          "myth_ratio": 0.421,
+          "qiyin": 16,
+          "req_max": 75,
+          "req_mean": 73.9,
+          "req_median": 75.0,
+          "req_min": 70,
+          "teams": 1,
+          "total_items": 38,
+          "true_seal": 0
+        }
+      },
+      "label": "B_九死4强同级毕业装(含常规神话)",
+      "teams": [
+        {
+          "field": [
+            118,
+            99,
+            102,
+            130
+          ],
+          "helper": 162,
+          "helper_name": "诛仙",
+          "helper_tier": "强者",
+          "names": [
+            "咕咕嘎嘎",
+            "小明",
+            "碧霄",
+            "重力贝斯"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "坦克",
+            "辅助"
+          ],
+          "shape": "A",
+          "tiers": [
+            "强者",
+            "强者",
+            "强者",
+            "强者"
+          ]
+        }
+      ],
+      "template": "B"
+    },
+    "C": {
+      "artifact_mode": "none",
+      "build_template": "C",
+      "difficulty": "lianyu",
+      "floors": {
+        "33": {
+          "level": 75,
+          "summary": {
+            "n": 3,
+            "n_total": 3,
+            "wins": 3,
+            "win_rate": 1.0,
+            "aborted": 0,
+            "timeouts": 0,
+            "turns_median": 5,
+            "turns_won_median": 5,
+            "turns_mean": 5.0,
+            "orb_3pc_sum": 12,
+            "orb_members_sum": 12,
+            "orb_mult_mean": 1.0
+          },
+          "gear": {
+            "bands": {
+              "60-69": 0,
+              "70-75": 40,
+              "80-81": 0,
+              "<60": 0
+            },
+            "grades": {
+              "不朽": 11,
+              "传说": 0,
+              "史诗及以下": 0,
+              "神话": 29
+            },
+            "myth_ratio": 0.725,
+            "qiyin": 29,
+            "req_max": 75,
+            "req_mean": 74.4,
+            "req_median": 75.0,
+            "req_min": 70,
+            "teams": 1,
+            "total_items": 40,
+            "true_seal": 0
+          },
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:berserk"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 386400,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 0,
+              "helper": 59,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  386400.0
+                ]
+              ],
+              "orb_3pc_members": 4,
+              "orb_evidence": [
+                {
+                  "active_general": 0,
+                  "actor_id": 95,
+                  "general_set_pct": 0,
+                  "name": "三爷",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 5,
+                  "target_set": "剑魄"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 108,
+                  "general_set_pct": 0,
+                  "name": "白色恶魔",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 0,
+                  "placed_wpn": 3,
+                  "rank": 5,
+                  "target_set": "焚雷"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 131,
+                  "general_set_pct": 0,
+                  "name": "压力怪",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 2,
+                  "placed_wpn": 1,
+                  "rank": 5,
+                  "target_set": "坤岳"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 127,
+                  "general_set_pct": 0,
+                  "name": "我们的光",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 5,
+                  "target_set": "春生"
+                }
+              ],
+              "orb_members": 4,
+              "orb_mult_mean": 1.0,
+              "party_hp0": 1232048,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 1,
+              "state": "won",
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 5,
+              "won": true
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:night"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 386400,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 0,
+              "helper": 59,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "famine",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  386400.0
+                ]
+              ],
+              "orb_3pc_members": 4,
+              "orb_evidence": [
+                {
+                  "active_general": 0,
+                  "actor_id": 95,
+                  "general_set_pct": 0,
+                  "name": "三爷",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 5,
+                  "target_set": "剑魄"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 108,
+                  "general_set_pct": 0,
+                  "name": "白色恶魔",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 0,
+                  "placed_wpn": 3,
+                  "rank": 5,
+                  "target_set": "焚雷"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 131,
+                  "general_set_pct": 0,
+                  "name": "压力怪",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 2,
+                  "placed_wpn": 1,
+                  "rank": 5,
+                  "target_set": "坤岳"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 127,
+                  "general_set_pct": 0,
+                  "name": "我们的光",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 5,
+                  "target_set": "春生"
+                }
+              ],
+              "orb_members": 4,
+              "orb_mult_mean": 1.0,
+              "party_hp0": 1284810,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "state": "won",
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 2,
+              "won": true
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "930:zhongyan:double"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 386400,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 2,
+              "helper": 59,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "death",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  386400.0
+                ]
+              ],
+              "orb_3pc_members": 4,
+              "orb_evidence": [
+                {
+                  "active_general": 0,
+                  "actor_id": 95,
+                  "general_set_pct": 0,
+                  "name": "三爷",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 5,
+                  "target_set": "剑魄"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 108,
+                  "general_set_pct": 0,
+                  "name": "白色恶魔",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 0,
+                  "placed_wpn": 3,
+                  "rank": 5,
+                  "target_set": "焚雷"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 131,
+                  "general_set_pct": 0,
+                  "name": "压力怪",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 2,
+                  "placed_wpn": 1,
+                  "rank": 5,
+                  "target_set": "坤岳"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 127,
+                  "general_set_pct": 0,
+                  "name": "我们的光",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 5,
+                  "target_set": "春生"
+                }
+              ],
+              "orb_members": 4,
+              "orb_mult_mean": 1.0,
+              "party_hp0": 1231032,
+              "revive_casts": 1,
+              "revive_items": 0,
+              "seed": 3,
+              "state": "won",
+              "team": [
+                95,
+                108,
+                131,
+                127
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 8,
+              "won": true
+            }
+          ]
+        }
+      },
+      "gear_summary": {
+        "33": {
+          "bands": {
+            "60-69": 0,
+            "70-75": 40,
+            "80-81": 0,
+            "<60": 0
+          },
+          "grades": {
+            "不朽": 11,
+            "传说": 0,
+            "史诗及以下": 0,
+            "神话": 29
+          },
+          "myth_ratio": 0.725,
+          "qiyin": 29,
+          "req_max": 75,
+          "req_mean": 74.4,
+          "req_median": 75.0,
+          "req_min": 70,
+          "teams": 1,
+          "total_items": 40,
+          "true_seal": 0
+        }
+      },
+      "label": "C_炼狱2超2强同级毕业(养成80%)",
+      "teams": [
+        {
+          "field": [
+            95,
+            108,
+            131,
+            127
+          ],
+          "helper": 59,
+          "helper_name": "大羿",
+          "helper_tier": "强者",
+          "names": [
+            "三爷",
+            "白色恶魔",
+            "压力怪",
+            "我们的光"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "坦克",
+            "辅助"
+          ],
+          "shape": "A",
+          "tiers": [
+            "超强者",
+            "超强者",
+            "强者",
+            "强者"
+          ]
+        }
+      ],
+      "template": "C"
+    },
+    "D": {
+      "artifact_mode": "none",
+      "build_template": "D",
+      "difficulty": "zhengdao",
+      "floors": {
+        "33": {
+          "level": 75,
+          "summary": {
+            "n": 3,
+            "n_total": 3,
+            "wins": 3,
+            "win_rate": 1.0,
+            "aborted": 0,
+            "timeouts": 0,
+            "turns_median": 2,
+            "turns_won_median": 2,
+            "turns_mean": 3.0,
+            "orb_3pc_sum": 12,
+            "orb_members_sum": 12,
+            "orb_mult_mean": 1.0
+          },
+          "gear": {
+            "bands": {
+              "60-69": 0,
+              "70-75": 40,
+              "80-81": 0,
+              "<60": 0
+            },
+            "grades": {
+              "不朽": 12,
+              "传说": 0,
+              "史诗及以下": 0,
+              "神话": 28
+            },
+            "myth_ratio": 0.7,
+            "qiyin": 28,
+            "req_max": 75,
+            "req_mean": 74.3,
+            "req_median": 75.0,
+            "req_min": 70,
+            "teams": 1,
+            "total_items": 40,
+            "true_seal": 28
+          },
+          "cases": [
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:fervor"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 483000,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 0,
+              "helper": 107,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "war",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  483000.0
+                ]
+              ],
+              "orb_3pc_members": 4,
+              "orb_evidence": [
+                {
+                  "active_general": 0,
+                  "actor_id": 122,
+                  "general_set_pct": 0,
+                  "name": "黑白狂人·狂刀",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 5,
+                  "target_set": "剑魄"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 108,
+                  "general_set_pct": 0,
+                  "name": "白色恶魔",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 0,
+                  "placed_wpn": 3,
+                  "rank": 5,
+                  "target_set": "焚雷"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 119,
+                  "general_set_pct": 0,
+                  "name": "糖粉毛",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 2,
+                  "placed_wpn": 1,
+                  "rank": 5,
+                  "target_set": "坤岳"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 2,
+                  "general_set_pct": 0,
+                  "name": "绿司机",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 5,
+                  "target_set": "春生"
+                }
+              ],
+              "orb_members": 4,
+              "orb_mult_mean": 1.0,
+              "party_hp0": 1737042,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 1,
+              "state": "won",
+              "team": [
+                122,
+                108,
+                119,
+                2
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 2,
+              "won": true
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:lean"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 483000,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 0,
+              "helper": 107,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "famine",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  483000.0
+                ]
+              ],
+              "orb_3pc_members": 4,
+              "orb_evidence": [
+                {
+                  "active_general": 0,
+                  "actor_id": 122,
+                  "general_set_pct": 0,
+                  "name": "黑白狂人·狂刀",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 5,
+                  "target_set": "剑魄"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 108,
+                  "general_set_pct": 0,
+                  "name": "白色恶魔",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 0,
+                  "placed_wpn": 3,
+                  "rank": 5,
+                  "target_set": "焚雷"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 119,
+                  "general_set_pct": 0,
+                  "name": "糖粉毛",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 2,
+                  "placed_wpn": 1,
+                  "rank": 5,
+                  "target_set": "坤岳"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 2,
+                  "general_set_pct": 0,
+                  "name": "绿司机",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 5,
+                  "target_set": "春生"
+                }
+              ],
+              "orb_members": 4,
+              "orb_mult_mean": 1.0,
+              "party_hp0": 1737042,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 2,
+              "state": "won",
+              "team": [
+                122,
+                108,
+                119,
+                2
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 5,
+              "won": true
+            },
+            {
+              "aborted": false,
+              "alien": [
+                "537:zhongyan:captain"
+              ],
+              "artifacts": [],
+              "deaths": 0,
+              "enemy_hp0": 483000,
+              "enemy_hp_left_pct": 0.0,
+              "falls_total": 0,
+              "helper": 107,
+              "hp_audit": {},
+              "instant_loss": false,
+              "line": "death",
+              "lost": false,
+              "opening_enemies": [
+                [
+                  537,
+                  483000.0
+                ]
+              ],
+              "orb_3pc_members": 4,
+              "orb_evidence": [
+                {
+                  "active_general": 0,
+                  "actor_id": 122,
+                  "general_set_pct": 0,
+                  "name": "黑白狂人·狂刀",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 5,
+                  "target_set": "剑魄"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 108,
+                  "general_set_pct": 0,
+                  "name": "白色恶魔",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 0,
+                  "placed_wpn": 3,
+                  "rank": 5,
+                  "target_set": "焚雷"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 119,
+                  "general_set_pct": 0,
+                  "name": "糖粉毛",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 2,
+                  "placed_wpn": 1,
+                  "rank": 5,
+                  "target_set": "坤岳"
+                },
+                {
+                  "active_general": 0,
+                  "actor_id": 2,
+                  "general_set_pct": 0,
+                  "name": "绿司机",
+                  "orb_mult": 1.0,
+                  "pieces": 3,
+                  "placed_arm": 1,
+                  "placed_wpn": 2,
+                  "rank": 5,
+                  "target_set": "春生"
+                }
+              ],
+              "orb_members": 4,
+              "orb_mult_mean": 1.0,
+              "party_hp0": 1737042,
+              "revive_casts": 0,
+              "revive_items": 0,
+              "seed": 3,
+              "state": "won",
+              "team": [
+                122,
+                108,
+                119,
+                2
+              ],
+              "team_idx": 0,
+              "timeout": false,
+              "turns": 2,
+              "won": true
+            }
+          ]
+        }
+      },
+      "gear_summary": {
+        "33": {
+          "bands": {
+            "60-69": 0,
+            "70-75": 40,
+            "80-81": 0,
+            "<60": 0
+          },
+          "grades": {
+            "不朽": 12,
+            "传说": 0,
+            "史诗及以下": 0,
+            "神话": 28
+          },
+          "myth_ratio": 0.7,
+          "qiyin": 28,
+          "req_max": 75,
+          "req_mean": 74.3,
+          "req_median": 75.0,
+          "req_min": 70,
+          "teams": 1,
+          "total_items": 40,
+          "true_seal": 28
+        }
+      },
+      "label": "D_证道2超2强+助力超强拉满(95%+)",
+      "teams": [
+        {
+          "field": [
+            122,
+            108,
+            119,
+            2
+          ],
+          "helper": 107,
+          "helper_name": "岩王爷",
+          "helper_tier": "超强者",
+          "names": [
+            "黑白狂人·狂刀",
+            "白色恶魔",
+            "糖粉毛",
+            "绿司机"
+          ],
+          "roles": [
+            "输出",
+            "输出",
+            "坦克",
+            "辅助"
+          ],
+          "shape": "A",
+          "tiers": [
+            "超强者",
+            "超强者",
+            "强者",
+            "强者"
+          ]
+        }
+      ],
+      "template": "D"
+    }
+  }
+}

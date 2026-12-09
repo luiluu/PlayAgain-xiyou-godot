@@ -27,7 +27,20 @@ const XPARAMS := ["HIT", "EVA", "CRI", "CEV", "MEV", "MRF", "CNT", "HRG", "MRG",
 const SPARAMS := ["TGR", "GRD", "REC", "PHA", "MCR", "TCR", "PDR", "MDR", "FDR", "EXR"]
 const PARAM_NAMES := [["MAXHP", "MHP", "MAX HP", "HP"], ["MAXMP", "MMP", "MAX MP", "MP"], ["ATK", "STR"], ["DEF"], ["MAT", "INT", "SPI"], ["MDF", "RES"], ["AGI", "SPD"], ["LUK"]]
 
+## 【小A·T674·天启篇·未经审查】2H 宝珠共鸣停用旧终伤加成（养成方案 v0.3 第 36/147 行、预算稿 v0.17 第 71 行、D290）：
+## 天启篇存档下套装共鸣不再提供原版 +5%～+50% 伤害加成（解除 T687 拆终伤旧顶硬拦截）；十套小功能待 Kyo 定稿后另卡实装。
+## 独立回退开关：设为 false 恢复天启篇旧共鸣终伤（经 POOL_ORB 归终伤池）。西游档不受影响、零改动。
+static var TIANQI_NO_SET_DMG := true
+
 static var _parsed := {}
+
+
+## 天启篇存档下是否停用旧宝珠共鸣终伤加成（西游档与回退开关关闭时恒为 false）
+static func tianqi_set_dmg_disabled(s = null) -> bool:
+	if not TIANQI_NO_SET_DMG:
+		return false
+	var st = s if s != null else XState.current
+	return st is XState and XTianqi.active(st)
 
 
 static func config() -> Dictionary:
@@ -464,6 +477,7 @@ static func active_sets(equips: Array) -> Array:
 			if not s.is_empty():
 				owned[int(s.family)] = maxi(int(owned.get(int(s.family), 0)), int(s.rank))
 	var general: Dictionary = cfg.get("general", {"two": [], "three": []})
+	var no_dmg := tianqi_set_dmg_disabled()
 	var out := []
 	for i in range(cfg.sets.size()):
 		var set: Dictionary = cfg.sets[i]
@@ -473,13 +487,16 @@ static func active_sets(equips: Array) -> Array:
 		var rank: int = ranks.min()
 		var three := ranks.size() == 3
 		out.append({"index": i, "name": set.name, "rank": rank, "pieces": ranks.size(),
-			"rate": (set.three if three else set.two)[rank - 1], "general": (general.three if three else general.two)[rank - 1],
+			"rate": (set.three if three else set.two)[rank - 1],
+			"general": 0 if no_dmg else (general.three if three else general.two)[rank - 1],
 			"skills": set.skills.duplicate()})
 	return out
 
-## generalSet：通用效果最高的一套（没有返回 {}）。伤害钩子（技能伤害 type 非 3/4 时全部伤害 ×(1＋general%)）随
-## Codex 伤害钩子框架接入，见 damage.gd 头注释。
+## generalSet：通用效果最高的一套（没有返回 {}）。天启篇停用旧共鸣终伤（TIANQI_NO_SET_DMG）时直接返回 {}；
+## 伤害钩子（技能伤害 type 非 3/4 时全部伤害 ×(1＋general%)）随 Codex 伤害钩子框架接入，见 damage.gd 头注释。
 static func general_set(equips: Array) -> Dictionary:
+	if tianqi_set_dmg_disabled():
+		return {}
 	var best := {}
 	for s in active_sets(equips):
 		if best.is_empty() or float(s.general) > float(best.general):
