@@ -855,6 +855,11 @@ static func _aps(text: String) -> String:
 	return "<pos=APs text=%s size=18 color=rgba(255,255,255,1) line=false align=0>" % text
 
 
+## 说明卡伤害公式（T767，Kyo 12-09 确认写明公式；系数随 XMagicWeapon.SCALE_99_TO_888 动态生成，与实算一致）
+static func _atk_damage_text(atk_mul: int, multi_hit: bool) -> String:
+	return "%s(%d+己·物攻*%d)*(1+技能等级)" % ["每段" if multi_hit else "", GUNLONG_BASE, atk_mul]
+
+
 ## T586：剑一～剑三改战技（在 D272 _patch_sword 与 T585 _fix_sword_passive 之后）；被动加成标签与「物理/寒冰伤害+X%」卡面行照留
 static func _patch_active_sword(s: Dictionary, id: int) -> void:
 	var cfg: Dictionary = ACTIVE_SWORDS[id]
@@ -889,6 +894,7 @@ static func _patch_active_sword(s: Dictionary, id: int) -> void:
 		out.append(ln)
 		if ln.contains("据说是剑九黄的绝学!"):
 			out.append(_aps("伤害属性:物理"))
+			out.append(_aps("\\c[1]伤害:" + _atk_damage_text(sword_atk_mul(id), id != 9989)))
 			for d in desc:
 				out.append(_aps(d))
 	if int(cfg.cd) > 0:
@@ -898,7 +904,7 @@ static func _patch_active_sword(s: Dictionary, id: int) -> void:
 	s.meta = XZhenqi.extract_meta(s.note)
 
 
-## T586：9995 剑九·六千里改战技（西游档副本）；卡面不写内部系数
+## T586：9995 剑九·六千里改战技（西游档副本）；T767 补动态伤害公式行
 static func _patch_jian9(s: Dictionary) -> void:
 	s.stypeId = 1
 	s.occasion = 1
@@ -918,6 +924,7 @@ static func _patch_jian9(s: Dictionary) -> void:
 		_aps("\\c[1]据说是剑九黄的绝学!"),
 		_aps("伤害属性:物理"),
 		_aps("对象:单体攻击九次"),
+		_aps("\\c[1]伤害:" + _atk_damage_text(jian9_atk_mul(), true)),
 		_aps("\\c[1]效果:九段剑气，伤害随攻击力和技能等级提升，可以暴击"),
 		_aps("\\c[1]效果:战斗第%d回合起才能使用，冷却%d回合" % [JIAN9_WARMUP, JIAN9_COOLDOWN]),
 		_aps("\\c[1]代价:使出后本回合不能再行动，下一回合力竭，全属性降低%d%%" % (100 - LIJIE_PARAM_PCT)),
@@ -1017,10 +1024,10 @@ static func _patch_9998(s) -> void:
 		}],
 		"result": "completion",
 	}
-	# T586 文字审 P2-2：卡面不写内部公式和攻击系数（运行时公式照旧在 damage.formula）
+	# T767（Kyo 12-09 确认写明伤害公式）：按 SCALE_99_TO_888 动态生成每段伤害公式，与运行时 damage.formula 一致
 	_replace_note_meta(s,
 		"[666666+己·攻击力*3000+敌·生命值*0.00001]*[1+技能等级]",
-		"连续攻击敌方全体五次，伤害随攻击力和技能等级提升。")
+		_atk_damage_text(atk_mul, true))
 	_replace_note_meta(s, "对象:单体攻击五次", "对象:敌方全体攻击五次")  # 原版序列就是打全体（D272 保留原版机制），卡面如实写
 	_replace_note_meta(s, "老剑神李淳罡的绝学,消耗15tp", "老剑神李淳罡的绝学,消耗10tp")
 
