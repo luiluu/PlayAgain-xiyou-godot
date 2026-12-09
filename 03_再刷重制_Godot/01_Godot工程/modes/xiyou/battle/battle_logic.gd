@@ -2779,9 +2779,11 @@ var _burn_armed: XBattler = null
 func execute(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := false, stream_root := false) -> Array:
 	var framed := XTianqiElementEffects.frame_begin(self, u)
 	XTianqiSuitFixed.begin_action(self, u)  # T721 R2（P1-1）：复用外层行动帧不重置上限；独立 execute／异人反击自带独立帧并在退出时确认延迟阵亡
+	XTianqiCombat.begin_action(self, u)  # T783（D344）：启封敌人一次行动最多反击 1 次行动帧（复用外层帧）
 	var logs := _execute_body(u, skill, chosen, forcing, stream_root)
 	if framed:
 		logs.append_array(XTianqiElementEffects.frame_end(self, u))
+	XTianqiCombat.end_action(self)
 	XTianqiSuitFixed.end_action(self, u)
 	return logs
 
@@ -3152,6 +3154,8 @@ func _invoke(u: XBattler, skill: Dictionary, t: XBattler) -> Array:
 			XRaven.applied(self, u, skill, u, r, true)  # 渡鸦 Game_Action.apply 包装：反射回渡鸦自己时同一个 Game_Action 照样记帧（鸦啄回 MP、黑暗侵蚀、狩猎／回响追加伤害落在渡鸦身上），原版实测 raven_reflect_probe
 		return [{"type": "reflect", "user": u, "target": t}] + rs
 	var cnt := t.cnt if XDamage.is_physical(skill) and t.is_alive() and not _restricted(t) and not sure and not XGarou.no_counter(t) and not XTianqiFukong.uncounterable(u) else 0.0  # 饿狼 itemCnt 包装：不被原生反击；T648 芙空红光路滞空不被反击（5.3 挂点 6）
+	if cnt > 0.0 and XTianqiCombat.enemy_counter_blocked(self, u, t):  # T783（D344）：启封一次我方行动最多被敌人反击 1 次
+		cnt = 0.0
 	if cnt > 0.0:
 		var cut := XTianqiWeakB2.counter_cut(self, t)  # 天启篇弱者专属词条批 2B 布兰德瓦登「掷矛邀战」：戴着时扣掉反击 1162 那 30%（别的来源不动）
 		if cut > 0.0:
@@ -3163,12 +3167,14 @@ func _invoke(u: XBattler, skill: Dictionary, t: XBattler) -> Array:
 			# v0.35 起 YEP invokeAction：敌人反击跟在挨打之后——先正常生效；挨打的还是它（没被掩护）、还活着能行动、出手者也活着才反击
 			var hit := _invoke_normal(u, skill, t)
 			if is_same(_last_receiver, t) and t.is_alive() and can_move(t) and u.is_alive() and not _counter_guarded(t):
+				XTianqiCombat.mark_enemy_countered(self, u, t)
 				var c := _counter_attack(u, t)
 				c[0].after_hit = true  # 画面：同一次 invokeAction，日志外层 pushBaseLine／popBaseLine 只一对（sequence_player._play_results）
 				hit.append_array(c)
 			return hit
 		if _counter_guarded(t):
 			return []  # 反击代替挨打（角色、或旧源的敌人），守卫跳过就什么都不发生，同原版
+		XTianqiCombat.mark_enemy_countered(self, u, t)
 		return _counter_attack(u, t)
 	var rw_hit := _invoke_normal(u, skill, t)
 	rw_hit.append_array(XTianqiRunewordSigs.after_single_hit_counter(self, u, skill, t))  # T680（2O 怒击）：挨单体攻击后 15% 单段必暴普攻反击（每行动 1 次、每回合 2 次）
@@ -3272,6 +3278,8 @@ func substitute_for(skill: Dictionary, t: XBattler) -> XBattler:
 static func certain_hit(u: XBattler, skill: Dictionary) -> bool:
 	if not u.is_actor():
 		return false
+	if XTianqiSkills.is_certain_hit(u, skill):  # T783（D344 方式 β）：启封按档必中白名单（保留物理/魔法身份但真必中、不被反击/魔反）
+		return true
 	if XQiyu.certain_skill(u, skill):  # 琦玉 163 的技能必中、不被反击反射（installQiyuDimensionRuntime）
 		return true
 	if XCat.sure_segment(u):  # 哈基米剑技的必中剑段：itemHit 1、itemEva／itemCnt 0（技能都是物理，魔法反射本来就是 0）
@@ -3287,11 +3295,11 @@ static func certain_hit(u: XBattler, skill: Dictionary) -> bool:
 func item_hit(u: XBattler, skill: Dictionary, t: XBattler) -> float:
 	if XLiuying.sure(u, skill):  # 流萤两招 itemHit 包装（新源第 34 个，在谷雨之内、云裳之外；谷雨只管谷雨的技能）：必中
 		return 1.0
-	if XGuyu.sure(skill):  # 谷雨 itemHit 包装：绽放、终结、治疗必中
+	if XGuyu.sure_hit(skill):  # 谷雨 itemHit 包装：绽放、终结、治疗必中（T783 启封收紧仅留治疗，终结走白名单）
 		return 1.0
 	if certain_hit(u, skill) or XYomiJingliu.sure(u, skill) or XYunshang.sure(u, skill) or XGojo.sure(u, skill):  # 黄泉技能、云裳伤害技能 itemHit 包装：必中（五条悟领域中的术式也是）
 		return 1.0
-	if XNumberBoost.owner(skill, u, t) != 0:  # 米拉／渡鸦数值池 itemHit 包装（在甚尔里面，影速加成只给甚尔自己）：归属技能打敌人必中
+	if XNumberBoost.sure_hit(skill, u, t):  # 米拉／渡鸦数值池 itemHit 包装（在甚尔里面，影速加成只给甚尔自己）：归属技能打敌人必中（T783 启封收紧走白名单）
 		return 1.0
 	var base_hit := clampf(_hit_formula("Accuracy Formula", "skillHitRate * (userHitRate - targetEvadeRate)", u, skill, t) + XToji.hit_bonus(u, skill, t), 0.0, 1.0)  # 甚尔 itemHit 包装：天与咒缚影速
 	return XTianqiRunewordSigs.item_hit(self, u, skill, t, base_hit)  # T680（2L 曜日第 1 回合普攻必中；2O 一叶障目 -20% 命中）
@@ -3330,15 +3338,17 @@ func item_cri_raw(u: XBattler, skill: Dictionary, dt: XBattler) -> float:
 
 ## itemEva：YEP「Evade Formula」（西游为 0）夹到 0～1。原版闪避已并入命中公式。
 func item_eva(u: XBattler, skill: Dictionary, t: XBattler) -> float:
+	if XTianqiSkills.is_certain_hit(u, skill):  # T783（D344 方式 β）：启封白名单必中不被任何闪避拦截
+		return 0.0
 	if XLiuying.sure(u, skill):  # 流萤两招 itemEva 包装：不闪避（在甚尔外层，影速不加）
 		return 0.0
-	if XGuyu.sure(skill) or XCat.sure_segment(u):  # 谷雨 itemEva 包装：绽放、终结、治疗不闪避；哈基米必中剑段（导入角色平衡在甚尔外层，影速也不加）
+	if XGuyu.sure_hit(skill) or XCat.sure_segment(u):  # 谷雨 itemEva 包装：绽放、终结、治疗不闪避（T783 启封仅留治疗）；哈基米必中剑段
 		return 0.0
 	if XYunshang.sure(u, skill) or XSukuna.no_evade(u, skill, t) or XToji.sure(u, skill) or XGojo.sure(u, skill) or XTianqiRunewordSigs.no_evade(self, u, skill):  # T680（2L 曜日／2N 鹰眼不闪避）；云裳伤害技能、宿傩斩击打有看破的目标、甚尔五感主技能／武器库 itemEva 包装：不闪避
 		return 0.0
 	# 镜流黄泉的包装在甚尔里面：必中只把内层闪避压成 0，甚尔照样加目标的影速（审查第 18 期 P3②，参照 toji_eva_probe）
 	# 米拉／渡鸦数值池的 itemEva 包装也在甚尔里面（归属技能只打敌人，敌人不会天与咒缚，影速恒 0）
-	var base := 0.0 if XYomiJingliu.sure(u, skill) or XNumberBoost.owner(skill, u, t) != 0 else _hit_formula("Evade Formula", "0", u, skill, t)
+	var base := 0.0 if XYomiJingliu.sure(u, skill) or XNumberBoost.sure_hit(skill, u, t) else _hit_formula("Evade Formula", "0", u, skill, t)
 	return clampf(base + XToji.eva_bonus(u, skill, t), 0.0, 1.0)  # 甚尔 itemEva 包装：被打时天与咒缚影速
 
 

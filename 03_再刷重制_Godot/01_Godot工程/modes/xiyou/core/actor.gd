@@ -1726,6 +1726,8 @@ func xparam(i: int) -> float:
 
 func _xparam_now(i: int) -> float:
 	var v := super.xparam(i)
+	if i == 0:
+		v += XTianqiCombat.actor_base_hit_fix(self)  # T783（D344）：启封修复 91/103/142 裸基础命中至 95%（置于 0.9 保底之前）
 	for m in passive_values(_tag("passiveXPBST", i)):
 		v += _num(m) * 0.01
 	v += XTianqiNoDiffPassive.xparam_add(self, i)  # 天启篇：天道诅咒的暴击率 +50% 改读数值表（O-421）

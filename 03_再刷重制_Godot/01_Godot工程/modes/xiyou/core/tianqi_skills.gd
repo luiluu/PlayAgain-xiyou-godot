@@ -82,8 +82,8 @@ static func data() -> Dictionary:
 			return {}
 		XTextFix.expand_actor_refs(parsed)  # T568：{角色号} → actor_names.json 的名字；只在首次读表时做一次
 		_data = parsed
-		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645"]:  # T191：D200 叠在 D189 之后；T192：D198；T204：D208、D209；T496：D287；T644：K-D 四处改型；T643：K-C 13 人落表；T645：K-E 辅助出伤档，各自开关
-			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644, "T643": XTianqiBase.TUNE_T643, "T645": XTianqiBase.TUNE_T645}[key]:
+		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645", "T783"]:  # T191：D200 叠在 D189 之后；T192：D198；T204：D208、D209；T496：D287；T644：K-D 四处改型；T643：K-C 13 人落表；T645：K-E 辅助出伤档；T783：必中稀有化，各自开关
+			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644, "T643": XTianqiBase.TUNE_T643, "T645": XTianqiBase.TUNE_T645, "T783": XTianqiBase.TUNE_T783}[key]:
 				continue
 			var tune: Dictionary = _data.get("tune", {}).get(key, {})
 			for sec in ["skills", "actors", "gear"]:  # gear：T209＋D213 改百谷生卡面
@@ -215,6 +215,32 @@ static func is_shell(id: int) -> bool:
 	return true
 
 
+## T783（D344 方式 β）：启封白名单必中判定——技能保持物理（1）／魔法（2）身份，由 skill_rework.json 的 certain_hit=true 赋予真必中。
+## 仅天启篇存档、角色卡与 TUNE_T783 开启且施放者为我方角色（非物品）时生效；西游档恒 false。
+static func is_certain_hit(u, skill: Dictionary) -> bool:
+	if not XTianqiBase.TUNE_T783 or not cards_on() or not (u is XActor) or skill.is_empty() or XBattleLogic.is_item(skill):
+		return false
+	return bool(spec(int(skill.get("id", 0))).get("certain_hit", false))
+
+
+## T783（D344 Q4）：8 名角色代码常驻 sure() 在启封下按配额收紧（由独立开关 XTianqiBase.CODE_SURE_T783 控制，西游档恒 false）。
+static func code_sure_tighten() -> bool:
+	return XTianqiBase.CODE_SURE_T783 and cards_on()
+
+
+static var _hit_hdr_re: RegEx = null
+
+
+## T783：同步技能备注里的 `<pos=APs text=命中类型:...>` 头部行（保留“；”之后的附加条件如“；识破目标时必中”）。
+static func sync_hit_type_header(note: String, hit_type: int, certain: bool) -> String:
+	if hit_type != 1 and hit_type != 2:
+		return note
+	if _hit_hdr_re == null:
+		_hit_hdr_re = RegEx.create_from_string("(<pos=APs text=命中类型[：:])[^；;\\s>]+")
+	var label := ("物理" if hit_type == 1 else "魔法") + ("（必中）" if certain else "")
+	return _hit_hdr_re.sub(note, "$1" + label, true)
+
+
 ## XDB.rec 包装：天启篇存档里换成改写后的记录
 static func cards_on(s = null) -> bool:
 	return cards_flag() and on(s)
@@ -274,6 +300,10 @@ static func build(id: int, base: Dictionary) -> Dictionary:
 		note += "\n<Cooldown: %d>" % int(sp.cooldown)
 	note += str(sp.get("note_add", ""))
 	note = _rewrite_desc(note, sp)
+	if sp.has("hit_type"):
+		r.hitType = int(sp.hit_type)
+	if XTianqiBase.TUNE_T783 or sp.has("hit_type") or sp.has("certain_hit"):
+		note = sync_hit_type_header(note, int(r.get("hitType", 0)), bool(sp.get("certain_hit", false)))
 	r.note = note
 	r.meta = parse_meta(note)
 	if YEP_RECOMPUTE and (XTianqi.active(XState.current) or bool(base.get("_tq_always", false))):
@@ -305,8 +335,6 @@ static func build(id: int, base: Dictionary) -> Dictionary:
 		# 原来只有 split_effects 乘 n，2058 删条件块后没减，核查 R2 P3）。口径同转换器 yep_action_effects：大小写不分、条件里的都算
 		if r.has("yepEffects"):
 			r.yepEffects = maxi(1, int(r.yepEffects) + _seq_effect_count(r.yepSeq) - before)
-	if sp.has("hit_type"):
-		r.hitType = int(sp.hit_type)
 	for k in sp.get("fields", {}):  # 记录上的其他字段直接改（奈叶自定义魔法消耗 mpCostCurrentRate／postDamageCostRepeat 关掉）
 		r[k] = sp.fields[k]
 	if sp.has("repeats"):

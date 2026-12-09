@@ -301,6 +301,15 @@ static func sure(item: Dictionary) -> bool:
 	return key(item) in ["bloom", "finish", "heal"]
 
 
+## T783（D344）：命中／闪避侧必中判定——启封收紧时仅保留友方治疗（heal=10288）必中，
+## 终结（finish=10292）走 skill_rework certain_hit 白名单，绽放（bloom=10289）归位魔法命中；
+## sure(item) 保持原样继续专供 item_cri_raw 不暴击判定。
+static func sure_hit(item: Dictionary) -> bool:
+	if XTianqiSkills.code_sure_tighten():
+		return key(item) == "heal"
+	return sure(item)
+
+
 ## G.recruit()：入队了返回提示行，已在队返回空
 static func recruit(s: XState) -> String:
 	if s.party.has(ACTOR):

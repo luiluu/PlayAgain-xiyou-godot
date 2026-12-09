@@ -256,6 +256,8 @@ static func _boss(b) -> bool:
 
 ## itemHit 1／itemEva 0：云裳的伤害技能
 static func sure(u, skill: Dictionary) -> bool:
+	if XTianqiSkills.code_sure_tighten():
+		return false
 	return own(u) and not XBattleLogic.is_item(skill) and int(skill.get("damage", {}).get("type", 0)) > 0
 
 

@@ -17,6 +17,8 @@ const BLOCKED_LAST := 166
 
 
 static func certain_skill(u, skill: Dictionary) -> bool:
+	if XTianqiSkills.code_sure_tighten():
+		return false
 	return u is XActor and int(u.actor_id) == ACTOR_ID and not skill.is_empty() and not XBattleLogic.is_item(skill)
 
 

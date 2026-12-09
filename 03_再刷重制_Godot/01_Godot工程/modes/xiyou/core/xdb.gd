@@ -257,6 +257,8 @@ static func rec(name: String, id: int) -> Dictionary:
 		out = XTianqiSkills.rec_state(id, out)
 	if name == "States" and XTianqiGeneralBooks.has_state(id):
 		out = XTianqiGeneralBooks.rec_state(id, out)  # 天启篇通用书第一批配套状态（止戈、重岩壁垒、黯灭幻影、抽奖状态等）
+	if name == "States" and XTianqiSuitFixed.touches_state(id):
+		out = XTianqiSuitFixed.state_rec(id, out)  # T783（D344）：启封 #113 人马必胜状态 648 去必中改命中率 +30%
 	if XXufeng.xiyou_save_on() and XXufeng.touches(name, id):
 		out = XXufeng.rec(name, id, out)  # 西游档徐凤年重做副本（仅西游档分派，不动共享原表、不串天启篇，T440）
 	if XXiyouNerf.xiyou_save_on() and XXiyouNerf.touches(name, id):
