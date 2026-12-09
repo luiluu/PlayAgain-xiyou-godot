@@ -141,15 +141,29 @@ static var QUALITY_TOP_V784 := true
 static var last_quality_migrate := {}
 
 
-## 旧档 → 比较用的序（七档×16＋旧档）；没有或不是 0～15 的整数返回 -1
+## 旧档 → 比较用的序（七档×16＋旧档）；没有或不是 0～15 的整数返回 -1。
+## 认 int、整数值的 float（JSON 读回来的 15.0，R1 P2-3：str(15.0) 是 "15.0" 判不成整数会反向降档）和整数字符串
 static func quality_rank(q) -> int:
-	var t := str(q).strip_edges()
-	if q == null or not t.is_valid_int() or int(t) < 0 or int(t) > 15:
+	var n := _int_of(q)
+	if n < 0 or n > 15:
 		return -1
-	return XQuality.grade_of(int(t)) * 16 + int(t)
+	return XQuality.grade_of(n) * 16 + n
 
 
-## base_meta（底子模板的 meta）和 item.affixIds 各词条里品质最高的那条；比 item 现在的品质高才返回 {quality, ici}，否则 {}
+## int／整数值 float／整数字符串 → int；别的（null、小数、字典、数组…）返回 -1
+static func _int_of(v) -> int:
+	if v is int:
+		return v
+	if v is float:
+		return int(v) if v == floorf(v) and absf(v) < 1e15 else -1
+	if v is String or v is StringName:
+		var t := str(v).strip_edges()
+		return int(t) if t.is_valid_int() and t.length() < 16 else -1
+	return -1
+
+
+## base_meta（底子模板的 meta）和 item.affixIds 各词条里品质最高的那条；比 item 现在的品质高才返回 {quality, ici}，否则 {}。
+## 词条只认 table 为 Weapons／Armors（缺省按 kind）、id 为正整数的；别的跳过（R1 P2-2：table 写成 System 时 XDB.rec 会抛脚本错）
 static func top_quality(item: Dictionary, base_meta: Dictionary) -> Dictionary:
 	var meta = item.get("meta")
 	if not meta is Dictionary:
@@ -157,9 +171,15 @@ static func top_quality(item: Dictionary, base_meta: Dictionary) -> Dictionary:
 	var best := quality_rank(meta.get("quality"))
 	var out := {}
 	var sources := [base_meta]
-	for a in item.get("affixIds", []):
-		if a is Dictionary:
-			sources.append(XDB.rec(str(a.get("table", "Weapons" if str(item.get("kind", "")) == "weapon" else "Armors")), int(a.get("id", 0))).get("meta", {}))
+	var affs = item.get("affixIds", [])
+	for a in (affs if affs is Array else []):
+		if not a is Dictionary:
+			continue
+		var tb = a.get("table", "Weapons" if str(item.get("kind", "")) == "weapon" else "Armors")
+		var id := _int_of(a.get("id"))
+		if not (tb is String or tb is StringName) or not str(tb) in ["Weapons", "Armors"] or id <= 0:
+			continue
+		sources.append(XDB.rec(str(tb), id).get("meta", {}))
 	for m in sources:
 		if not m is Dictionary or not m.has("quality"):
 			continue
@@ -184,7 +204,44 @@ static func quality_exempt(item: Dictionary) -> bool:
 		or XDemonCrown.is_gear(item) or not XThreeGrowth.spec_of(item).is_empty()
 
 
+## 底子模板的 meta（只读，不像 template() 整份深拷贝、套备注参数）；底子编号坏或不存在返回 null
+static func _base_meta(item: Dictionary):
+	var id := _int_of(item.get("base"))
+	if id <= 0:
+		return null
+	var rec := XDB.rec("Weapons" if str(item.get("kind", "")) == "weapon" else "Armors", id)
+	if rec.is_empty():
+		return null
+	return rec.get("meta", {}) if rec.get("meta") is Dictionary else {}
+
+
+## 一件按底子与词条重算品质（只升不降），就地改。返回 "" 不参加重算、"skip" 底子找不到、"same" 不用升、"up" 升了
+static func _upgrade_one(item) -> String:
+	if not item is Dictionary:
+		return ""
+	var kind := str(item.get("kind", ""))
+	if (kind != "weapon" and kind != "armor") or not item.get("affixIds") is Array or (item.affixIds as Array).is_empty() \
+			or not item.get("meta") is Dictionary or quality_exempt(item):
+		return ""
+	var bm = _base_meta(item)
+	if bm == null:
+		return "skip"
+	var top := top_quality(item, bm)
+	if top.is_empty():
+		return "same"
+	_apply_top(item, top)
+	return "up"
+
+
+## 档外来的单件（跨存档星级仓库的列表与取出，R1 P2-1）：s 是西游档且开关开时按同一规则就地升档；升了返回 true。天启篇档不动
+static func upgrade_for_state(s: XState, item) -> bool:
+	if not QUALITY_TOP_V784 or s == null or XTianqi.active(s):
+		return false
+	return _upgrade_one(item) == "up"
+
+
 ## 读档迁移：背包、仓库、身上穿的武器防具按 affixIds 重算品质，只升不降；坏件、缺字段的跳过。is_tq 为真（天启篇档）整段不跑。
+## 逐件当场升：同一件被两处引用时第二次已是最高档，只记一次（R1 P3-1：不再 O(N²) 去重、不再整份拷底子模板）。
 ## 返回 {before: 读前品质低于应有档的件数, changed: [instanceId…], after: 迁移后仍低的件数, scanned, skipped}
 static func migrate_top_quality(s: XState, is_tq: bool) -> Dictionary:
 	var stat := {"before": 0, "changed": [], "after": 0, "scanned": 0, "skipped": 0}
@@ -202,32 +259,21 @@ static func migrate_top_quality(s: XState, is_tq: bool) -> Dictionary:
 			continue
 		for list in groups.values():
 			if list is Array:
-				for v in list:
-					all.append(v)
-	var seen := []
-	var todo := []
+				all.append_array(list)
+	var done := []
 	for item in all:
-		if not item is Dictionary or seen.any(func(x): return is_same(x, item)):
-			continue
-		seen.append(item)
-		var kind := str(item.get("kind", ""))
-		if (kind != "weapon" and kind != "armor") or not item.get("affixIds") is Array or (item.affixIds as Array).is_empty() \
-				or not item.get("meta") is Dictionary or quality_exempt(item):
+		var r := _upgrade_one(item)
+		if r == "":
 			continue
 		stat.scanned += 1
-		var b := template(kind, int(item.get("base", 0)))
-		if b.is_empty():
+		if r == "skip":
 			stat.skipped += 1
-			continue
-		var top := top_quality(item, b.get("meta", {}))
-		if not top.is_empty():
-			todo.append([item, top])
-	stat.before = todo.size()
-	for pair in todo:
-		_apply_top(pair[0], pair[1])
-		stat.changed.append(str(pair[0].get("instanceId", "")))
-	for pair in todo:
-		if not top_quality(pair[0], template(str(pair[0].kind), int(pair[0].get("base", 0))).get("meta", {})).is_empty():
+		elif r == "up":
+			done.append(item)
+			stat.changed.append(str(item.get("instanceId", "")))
+	stat.before = done.size()
+	for item in done:
+		if not top_quality(item, _base_meta(item)).is_empty():
 			stat.after += 1
 	if stat.before > 0:
 		print("[T784] 装备品质重算：扫描 %d 件，读前偏低 %d 件，已升 %d 件，迁移后仍偏低 %d 件，跳过 %d 件" % [stat.scanned, stat.before, stat.changed.size(), stat.after, stat.skipped])
