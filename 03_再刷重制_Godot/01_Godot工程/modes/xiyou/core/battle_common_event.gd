@@ -86,6 +86,10 @@ static func _promote_after(logic) -> void:
 		logic.remove_meta("battle_ce_after")
 
 
+static func direct_reserved(logic) -> int:
+	return int(logic.get_meta("battle_ce", 0))
+
+
 static func reserved(logic) -> int:
 	_promote_after(logic)
 	return int(logic.get_meta("battle_ce", 0))

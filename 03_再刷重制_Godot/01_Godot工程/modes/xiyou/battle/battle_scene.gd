@@ -2600,7 +2600,8 @@ func _play(logs: Array) -> void:
 		var k := i
 		while l.type == "action" and k < logs.size() and str(logs[k].type) == "battle_text":
 			k += 1
-		if l.type == "action" and k < logs.size() and str(logs[k].type) == "seq_phase":
+		if (l.type == "action" or l.type == "seq_resume") and k < logs.size() and str(logs[k].type) == "seq_phase":
+			var is_resume: bool = str(l.type) == "seq_resume"
 			for t in logs.slice(i, k):
 				_log_add(str(t.text))
 			i = k
@@ -2613,9 +2614,9 @@ func _play(logs: Array) -> void:
 			var s0 := i
 			combo.action_started()
 			if l.user is XActor:
-				sprites[l.user].not_acting = int(l.skill.get("id", 0)) == XBattleLogic.GUARD_SKILL  # T206：防御指令不算 acting
+				sprites[l.user].not_acting = (is_resume and bool(l.get("after_finish", false))) or int(l.skill.get("id", 0)) == XBattleLogic.GUARD_SKILL  # T206：防御指令不算 acting；T707 R2：PERFORM FINISH 后续段保持 not_acting
 				_set_active(l.user)
-			if XSukunaFx.shrine_action(l):
+			if not is_resume and XSukunaFx.shrine_action(l):
 				await _sukuna_fx("shrine")
 			var player := XSequencePlayer.create(self, l, logs.slice(i, j + 1))
 			player.turbo = _seq_turbo()
