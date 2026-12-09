@@ -78,6 +78,7 @@
 | `XTianqiRunewords`（`attack_mult`／`heal_mult`／`guard_mult`／`shield_mult`／`debuff_rate_add`） | 5 处生产调用（`damage.gd:530,531,664`、`tianqi_skills.gd:1881`、`battle_logic.gd:3941`） | 统一经 `_effective_pct(a, rec)` 调 `XTianqiBrandRealm.runeword_num_scaled_pct` 接入迎劫境支劫印（×1.5 整数截断）；未选劫印或西游档恒原值（`xiyou_tianqi_runewords` 46/46、`xiyou_tianqi_runeword_sigs` 48/48 全过）。 |
 | `XTianqiRewards.hp_damage` / `cri_mult` | 2 处生产调用（`battle_logic.gd:3739`、`battle_logic.gd:3360`） | 仅在佩戴四骑士遗物且激活天启篇境支逆鳞时将代价项缩 30%；未选逆鳞或西游档原样（`xiyou_tianqi_rewards` 81/81 全过）。 |
 | `XTianqiAlienAffix`（`param_rate`／`cost`／`after_apply`） | 3 处生产调用（`tianqi_affix_battle.gd`） | 仅在装备非终焉级（`lv<3`）天启异化词条且激活境支照形时将收益项整数放大 +20%，终焉级与代价项不动（`xiyou_tianqi_alien_affix` 37/37 全过）。 |
+| `XBattleLogic`（`setup`／`end_battle`／`apply`／`end_turn`）、`XTianqiElements.after_apply`、`XZhenqi.menu` | 战斗主链与闭关入口（均守卫在 `XTianqiBrand.on(s)`／`XTianqiBrandRealm.daofa_on(s)` 下，无跨模式副作用） | `setup`/`end_battle` 仅在灵台道法开启时读写 `brand_daofa_tp`；`apply` 仅在天启道法开启时判护法替挡／分神替身／连击追击；`end_turn` 仅在涤尘开启时判清负态；`XTianqiElements.after_apply` 仅在映元开启时回 3% mmp；`XZhenqi.menu` 新增 4 个 `daofa_*` 路由全部经 `XTianqiBrandRealm.page` 分流，西游档零走入（云端整轮 916/916 全过）。 |
 
 ## 数值报告：逐种子分布（D271 五档 × 33 层 × 3 种子 × 3 模式同种子消融）
 
@@ -157,6 +158,12 @@
   - `res://tests/xiyou_tianqi_elements.tscn`：**60/60**
 - **云端整轮（`--mode full`）**：
   - 提交 `88aa81f885`（分支 `ci-full/luiluu/t681`，基准 `github/main`）：**916/916** 个场景、**16/16** 片全部通过（最长一片 23.5 分钟；偶发重跑通过 `xiyou_tianqi_ring_style.tscn`）。[云端整轮 run 48242825530](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/48242825530)
+
+## 优化登记草稿
+
+| 编号 | 位置 | 原版行为 | 优化 | 理由 | 恢复方法 | 执行者 | 状态 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| O-待定 | 天启篇道法本体与回退隔离（`XTianqiBrandRealm.DAOFA_ENABLED`） | 原版无天启篇重做道法体系，闭关页直接挂载西游 9 种原版大额道法（+333% WPNM、−30% 护法等） | 天启篇新增 9 种重做道法本体与独立回退开关 `XTianqiBrandRealm.DAOFA_ENABLED`（默认 `true`），并在开关关闭且 `XTianqiBrand.on()` 时剥离原版大额道法被动与旧入口，防止回退时泄漏原版数值；西游档零改动 | 满足 3C 天启篇独立道法养成与可回退验收，同时确保回退状态消融口径干净 | 将 `XTianqiBrandRealm.DAOFA_ENABLED` 改为 `false` 关闭天启篇道法本体（西游档不受影响） | 小A | 保留 |
 
 ## 本分支提交
 
