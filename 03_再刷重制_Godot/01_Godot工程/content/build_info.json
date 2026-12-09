@@ -1,6 +1,7 @@
 {
   "developmentVersion": "dev.900",
-  "releaseVersion": "0.04.05",
+  "releaseVersion": "0.05.01",
   "kind": "工具",
-  "gameplayAvailable": true
+  "gameplayAvailable": true,
+  "releaseBase": 900
 }
