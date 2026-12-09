@@ -449,6 +449,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 		XTianqiLedger.apply_nine_cap(item, a, frame, cache, {"race": XTianqiLedger.hook_bonus(report.trace, "race-blessings"), "orb": XTianqiLedger.hook_bonus(report.trace, "orb-sets"), "suit": suit_add, "live": live.nine, "live_books": live.get("books", {})})
 	frame.finalAdd = float(frame.finalAdd) + XTianqiBrandRealm.final_add(a, b, dmg_type)  # T676（3B 劫火）：HP<30% 伤害 +10% 进终伤池，增量记境支（西游档／关开关恒 0）
 	frame.normalAdd = float(frame.normalAdd) + XTianqiRunewordSigs.normal_add(a, b, item, options)  # T680（2L～2O 符文之语招牌条件增伤）：全部进全伤池，不新开乘区（西游档／关开关恒 0）
+	frame.criticalAdd = float(frame.criticalAdd) + XTianqiOrbSets.crit_dmg_add(a, item, options)  # T764（剑魄）：受敌攻击后下次物理攻击暴击伤害进④池，不新开乘区（西游档／关开关恒 0）
 	var critical: bool = options.get("critical", false)
 	var critical_base := 1.5 + critical_multiplier_bonus(a)
 	var critical_mult := maxf(1.0, critical_base + float(frame.criticalAdd)) if critical else 1.0
@@ -509,7 +510,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 			var def_info := {}
 			var cand_defense := defense
 			if no_enemy_flat and a is XActor and not ["true", "fixed", "percent"].has(kind):
-				def_info = XTianqiLedger.def_ignore_summary(a, b, oe if oe > 0 else e, frame, report.trace, facts)
+				def_info = XTianqiLedger.def_ignore_summary(a, b, oe if oe > 0 else e, frame, report.trace, facts, item, options)
 				if bool(def_info.get("active", false)):
 					cand_defense = _calc_defense(a, b, mode, kind, weights, frame, float(def_info.eff_p_rate), float(def_info.eff_m_rate), pass_att)
 			var match_rate: float = 1.0 if kind == "true" or tq_elem else matchup(e, affinity(b))
@@ -535,6 +536,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 				"incoming": incoming, "terminal": final_mult, "normal": cand_normal_mult, "race": race.multiplier, "growth": 1.0 if absorb else growth,
 				"critical": crit, "independent": independent, "guard": guard, "fixedMitigation": flat, "beforeFixed": gross, "value": value}
 			if XTianqi.active(XState.current):
+				row["origElement"] = oe  # T764：保留攻击侧原始元素号（DECK 下物理为 1）供宝珠共鸣按实际结算元素判定
 				row["suit"] = suit_mult  # T530 R2（核查 P2-4）：套装模板乘区只在天启篇明细里出（西游档明细键不变）
 				row["runeword"] = rw_mult  # T675（2K）：符文之语独立乘区只在天启篇明细里出（西游档明细键不变）
 				row["runewordGuard"] = rw_guard  # T675（核查 P3-3）：符文之语掩护承伤乘区只在天启篇明细里出
@@ -547,6 +549,11 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 					row["gaze"] = {"name": XTianqiBase.GAZE_NAME, "k": XTianqiBase.k_base(), "desc": XTianqiBase.GAZE_DESC}
 			if best.is_empty() or value > best.value:
 				best = row
+	if not best.is_empty() and best.has("defIgnore"):
+		var bdi: Dictionary = best.defIgnore
+		if float(bdi.get("orb_p", 0.0)) > 0.0:
+			var eff_v := float(bdi.get("orb_eff_p", 0.0)) if mode == "physical" else (float(bdi.get("orb_eff_m", 0.0)) if mode == "magical" else float(weights[0]) * float(bdi.get("orb_eff_p", 0.0)) + float(weights[1]) * float(bdi.get("orb_eff_m", 0.0)))
+			XTianqiOrbSets.note_mifeng_ignore(a, float(bdi.get("orb_p", 0.0)), eff_v, bool(bdi.get("orb_capped", false)), options)
 	if XTianqiLedger.auditing(a):  # 伤害加成总账守卫：单独相乘的口子都要能认出来源（只记、不改数）
 		var self_rates := _self_rates(a)
 		XTianqiLedger.audit(item, a, report.trace, facts, {"skill_pass": maxf(0.0, 1.0 + pass_rate), "race": race.multiplier, "independent": float(self_rates[0]) * float(self_rates[1]), "suit": float(best.get("suit", 1.0))})

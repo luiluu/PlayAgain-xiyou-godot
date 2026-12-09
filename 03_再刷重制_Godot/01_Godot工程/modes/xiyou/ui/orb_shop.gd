@@ -295,6 +295,7 @@ func guide() -> void:
 
 func set_guide() -> void:
 	var fams: Array = cfg().families
+	var tq_sets := XTianqiOrbSets.on(s())
 	var no_dmg := XOrbs.tianqi_set_dmg_disabled(s())
 	var rows := []
 	for i in range(cfg().sets.size()):
@@ -303,14 +304,20 @@ func set_guide() -> void:
 	choose(rows, func(row):
 		var st: Dictionary = cfg().sets[int(row.index)]
 		var g: Dictionary = cfg().general
-		var detail_lines := ["宝珠套装：" + str(st.name), "组件：" + "／".join(st.families.map(func(f): return str(fams[int(f)].name))),
-			"全身装备（武器＋防具）集齐其中2种或3种宝珠，就算凑成这一套",
-			"共鸣效果正在重做，暂时没有效果",
-			"每颗宝珠自己的元素伤害和属性加成照常生效"] if no_dmg else [
-			"宝珠套装：" + str(st.name), "组件：" + "／".join(st.families.map(func(f): return str(fams[int(f)].name))),
-			"全身装备（武器＋防具）集齐任意2种／全部3种组件触发，按最低阶位", "数值依次对应凝砂／蕴灵／通玄／化境／归真",
-			"2件：全部伤害 ×(1＋" + "／".join(g.two.map(func(v): return _num(float(v)))) + "%)",
-			"3件：全部伤害 ×(1＋" + "／".join(g.three.map(func(v): return _num(float(v)))) + "%)", "多个套装只取最高一套", "普通加成照常生效"]
+		var fam_names: Array = st.families.map(func(f): return str(fams[int(f)].name))
+		var detail_lines: Array = []
+		if tq_sets:
+			detail_lines = XTianqiOrbSets.shop_detail_lines(int(row.index), fam_names)
+		elif no_dmg:
+			detail_lines = ["宝珠套装：" + str(st.name), "组件：" + "／".join(fam_names),
+				"全身装备（武器＋防具）集齐其中2种或3种宝珠，就算凑成这一套",
+				"共鸣效果正在重做，暂时没有效果",
+				"每颗宝珠自己的元素伤害和属性加成照常生效"]
+		else:
+			detail_lines = ["宝珠套装：" + str(st.name), "组件：" + "／".join(fam_names),
+				"全身装备（武器＋防具）集齐任意2种／全部3种组件触发，按最低阶位", "数值依次对应凝砂／蕴灵／通玄／化境／归真",
+				"2件：全部伤害 ×(1＋" + "／".join(g.two.map(func(v): return _num(float(v)))) + "%)",
+				"3件：全部伤害 ×(1＋" + "／".join(g.three.map(func(v): return _num(float(v)))) + "%)", "多个套装只取最高一套", "普通加成照常生效"]
 		choose([{"label": "查看当前队伍此套装", "key": "party"}, {"label": "返回套装列表", "key": "back"}], func(r):
 			if r.key == "back":
 				set_guide()
@@ -323,13 +330,27 @@ func set_guide() -> void:
 					if int(x.index) == int(row.index):
 						hit = x
 						break
-				var status := ("%d件 %s（共鸣效果重做中）" % [int(hit.pieces), cfg().tiers[int(hit.rank) - 1]] if no_dmg
-					else "%d件 %s，全部伤害×%.2f" % [int(hit.pieces), cfg().tiers[int(hit.rank) - 1], 1.0 + float(hit.general) / 100.0]) if not hit.is_empty() else "未生效"
+				var status := "未生效"
+				if not hit.is_empty():
+					if tq_sets:
+						var chosen := XTianqiOrbSets.active_of(m, s())
+						if not chosen.is_empty() and int(chosen.index) == int(row.index):
+							status = "%d件 %s（当前生效：%s）" % [int(chosen.pieces), str(chosen.tier), str(chosen.effect)]
+						elif not chosen.is_empty():
+							status = "%d件 %s（未生效，当前生效：%s %d件 %s）" % [int(hit.pieces), cfg().tiers[int(hit.rank) - 1], str(chosen.name), int(chosen.pieces), str(chosen.tier)]
+						else:
+							status = "%d件 %s" % [int(hit.pieces), cfg().tiers[int(hit.rank) - 1]]
+					elif no_dmg:
+						status = "%d件 %s（共鸣效果重做中）" % [int(hit.pieces), cfg().tiers[int(hit.rank) - 1]]
+					else:
+						status = "%d件 %s，全部伤害×%.2f" % [int(hit.pieces), cfg().tiers[int(hit.rank) - 1], 1.0 + float(hit.general) / 100.0]
 				lines.append(m.display_name() + "：" + status)
 			choose([{"label": "返回套装列表"}], func(_r): set_guide(), set_guide, lines, crumb(["套装图谱", str(st.name), "当前配装"])),
 			set_guide, detail_lines,
 			crumb(["套装图谱", str(st.name)])),
-		home, ["套装图谱", "共鸣效果正在重做，暂时没有效果；每颗宝珠自己的加成照常生效"] if no_dmg else ["套装图谱", "全部伤害加成，镶嵌后实时生效"], crumb(["套装图谱"]))
+		home, (["套装图谱", "每人同时最多生效1套共鸣（优先件数多，其次阶位高，再按图谱顺序）", "每颗宝珠自身的属性与元素加成照常生效；水、风两族暂不入套"] if tq_sets
+			else (["套装图谱", "共鸣效果正在重做，暂时没有效果；每颗宝珠自己的加成照常生效"] if no_dmg
+			else ["套装图谱", "全部伤害加成，镶嵌后实时生效"])), crumb(["套装图谱"]))
 
 
 func returns_menu() -> void:

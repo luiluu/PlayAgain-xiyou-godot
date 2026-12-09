@@ -91,7 +91,7 @@ func _build() -> void:
 					XActor.read_end()
 		2:
 			if not item.is_empty():
-				_rows = XSkinTemplatePage.help_rows(XGearDetail.socket_rows(item), false)
+				_rows = XSkinTemplatePage.help_rows(XGearDetail.socket_rows(item, temp if compare and temp != null else actor), false)
 	_content_h = _measure()
 	scroll = clampf(scroll, 0.0, max_scroll())
 	queue_redraw()

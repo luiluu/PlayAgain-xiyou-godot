@@ -131,11 +131,13 @@ func _collect_set_pages() -> Dictionary:
 
 func _run() -> void:
 	var prev_no_set := XOrbs.TIANQI_NO_SET_DMG
+	var prev_orb_sets := XTianqiOrbSets.ENABLED
 	var prev_table := XTianqiOrbs.TABLE
 	var prev_cap := XTianqiLedger.CAP_NINE
 	var prev_split := XTianqiLedger.SPLIT_CAPS
 	var prev_pool := XTianqiLedger.POOL_ORB
 	XOrbs.TIANQI_NO_SET_DMG = true
+	XTianqiOrbSets.ENABLED = false  # T764 上线后默认显示十套共鸣文案；本 T674 专项在关闭十套共鸣回退态下验旧终伤归零与 T674 占位文案
 	XTianqiOrbs.TABLE = true
 	XTianqiOrbs.clear_cache()
 
@@ -269,6 +271,7 @@ func _run() -> void:
 
 	# 恢复全部开关与清理音频播放器
 	XOrbs.TIANQI_NO_SET_DMG = prev_no_set
+	XTianqiOrbSets.ENABLED = prev_orb_sets
 	XTianqiOrbs.TABLE = prev_table
 	XTianqiOrbs.clear_cache()
 	XTianqiLedger.CAP_NINE = prev_cap

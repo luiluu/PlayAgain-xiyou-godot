@@ -123,7 +123,7 @@ func content_rows() -> Array:
 
 
 ## v0.41 rows41 的 mode 2（v0.43 去掉末行「说明较长时，在右侧上下滑动查看。」）
-static func socket_rows(e: Dictionary) -> Array:
+static func socket_rows(e: Dictionary, actor = null) -> Array:
 	var out := [[XGearSearch.star_name(e), ROW_SIZE, STAR_COLOR, false, 0]]
 	var slots: Array = e.get("augmentSlots", [])
 	out.append(["宝珠插槽：%d个" % slots.size(), ROW_SIZE, "#ffffff", false, 0])
@@ -132,6 +132,7 @@ static func socket_rows(e: Dictionary) -> Array:
 		out.append(["%d．%s：%s" % [n + 1, str(slots[n]), str(gem.get("name", "")) if not gem.is_empty() else "空槽"], ROW_SIZE, "#ffffff", false, 0])
 		out.append_array(XTianqiGemPower.orb_slot_lines(e, n, ROW_SIZE))
 		out.append_array(XTianqiOrbs.slot_lines(e, n, ROW_SIZE, XTianqiGemPower.LINE_COLOR))  # T518 宝珠新表效果
+	out.append_array(XTianqiOrbSets.socket_summary_rows(e, actor, ROW_SIZE))  # T764：当前生效宝珠共鸣（西游档／关开关为空）
 	out.append(["符文镶嵌：剩余 %d 孔" % maxi(0, int(e.get("upgradeSlots", 0))), ROW_SIZE, "#ffffff", false, 0])
 	var history: Array = e.get("upgrades", [])
 	for n in history.size():
