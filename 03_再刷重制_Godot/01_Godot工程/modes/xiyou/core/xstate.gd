@@ -280,6 +280,7 @@ static func new_game(difficulty_id: int, starter_id: int, companions: Array) -> 
 	XGlobalVars.apply(s)  # Game_Map.initialize：跨存档变量盖到新局
 	_become_current(s)
 	XQilinxing.on_new_game(s)  # A2：原版 installTransplantGapBackfillRuntime 新开档置 revision=1，不再补发
+	XXiyouForgeBooks.on_new_game(s)  # T757：新开西游档置迁移版本，不误走老档 463/464 迁移
 	XWeakChallenge.sync_actors(s)
 	return s
 
@@ -303,6 +304,7 @@ static func new_game_blank(is_tianqi := false) -> XState:
 	_become_current(s)
 	if not is_tianqi:
 		XQilinxing.on_new_game(s)  # A2：原版 installTransplantGapBackfillRuntime 新开档置 revision=1，不再补发（天启篇开局不写）
+		XXiyouForgeBooks.on_new_game(s)  # T757：新开西游档置迁移版本（天启篇开局不写）
 	XWeakChallenge.sync_actors(s)
 	return s
 
@@ -1146,6 +1148,7 @@ static func from_dict(d: Dictionary) -> XState:
 	XRimuru.after_load(s)  # 西游档利姆露重做（T708）：双向同步 93/127、老档 166 技能迁移、低级 W93 合法卸下与待穿 127 重试
 	XXiyouNerf.after_load(s)  # 西游档离群削弱（T465）：按当前开关双向同步既有 Weapon 87 实例，保留宝珠、强化与词缀
 	XQilinxing.after_load(s)  # 西游档 142 天海麒麟星（T702）：A2 旧档补发、CE 2500 老档自愈、既有专武/战甲实例双向同步
+	XXiyouForgeBooks.after_load(s)  # 西游档锻造书修复（T757）：一次性幂等迁移老档 known["463"/"464"] → 466/467（宁多给、不收回）
 	XMagicWeapon.after_load(s)  # T476：西游档老存档 >99 级法宝按 888→99 等比例折算写回（加迁移标记只折一次）
 	XWeakChallenge.after_load(s)  # 弱者挑战 extractSaveContents 包装：按本局标记学／忘 10357（不回满）
 	# setup时曾缓存空状态；恢复完当前存档后重建效果快照，不额外夹HP／MP。

@@ -20,12 +20,22 @@ const TABLES := {"item": "Items", "weapon": "Weapons", "armor": "Armors"}
 static var _recipes: Array = []
 
 
-## 全部配方（按 ID 顺序，[0] 是 1 号；西游档另附 XQilinxing 方案 A 配方 460/462/463/464）
+## 全部配方（按 ID 顺序，[0] 是 1 号；西游档另附 XQilinxing 460/462 与专武 466/467（T757 关时回 463/464）以及 XXiyouForgeBooks 461/463）
 static func recipes() -> Array:
 	if _recipes.is_empty():
 		var d = JSON.parse_string(FileAccess.get_file_as_string(RECIPES_PATH))
 		_recipes = d.recipes if d is Dictionary else []
-	return _recipes + XQilinxing.extra_recipes() if XQilinxing.xiyou_save_on() else _recipes
+	var has_ql := XQilinxing.xiyou_save_on()
+	var has_fb := XXiyouForgeBooks.xiyou_save_on()
+	if not has_ql and not has_fb:
+		return _recipes
+	var out := _recipes.duplicate()
+	if has_ql:
+		out.append_array(XQilinxing.extra_recipes())
+	if has_fb:
+		out.append_array(XXiyouForgeBooks.extra_recipes())
+	out.sort_custom(func(a, b): return int(a.id) < int(b.id))
+	return out
 
 
 static func recipe(id: int) -> Dictionary:
@@ -34,7 +44,15 @@ static func recipe(id: int) -> Dictionary:
 		_recipes = d.recipes if d is Dictionary else []
 	if id >= 1 and id <= _recipes.size():
 		return _recipes[id - 1]
-	return XQilinxing.extra_recipe(id) if XQilinxing.xiyou_save_on() else {}
+	if XQilinxing.xiyou_save_on():
+		var qr := XQilinxing.extra_recipe(id)
+		if not qr.is_empty():
+			return qr
+	if XXiyouForgeBooks.xiyou_save_on():
+		var fr := XXiyouForgeBooks.extra_recipe(id)
+		if not fr.is_empty():
+			return fr
+	return {}
 
 
 static func _data(s: XState) -> Dictionary:
@@ -72,6 +90,7 @@ static func known(s: XState, r: Dictionary) -> bool:
 
 static func learn(s: XState, id: int, on := true) -> void:
 	_data(s).known[str(id)] = on
+	XXiyouForgeBooks.on_learn_recipe(s, id, on)
 
 
 static func craft_level(s: XState, cat: int) -> int:
