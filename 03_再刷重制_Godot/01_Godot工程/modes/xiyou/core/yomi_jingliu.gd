@@ -50,6 +50,9 @@ extends RefCounted
 ## 在插件加载时已把 Game_Actor.prototype.xparam 存成别名（_Game_Actor_xparam），角色的 xparam 走不到这层包装，加成实际不生效
 ## （slice_probe 65／99 级参照暴击仍是 0.55）。重制默认照说明生效；false 恢复原版（不加）。
 static var CRIT_FIX := true
+## T775（D342，Y1，西游档优化）：黄泉 4 个专属主动技（10171～10174）免受敌人反击（原生物理反击、属性反弹与状态 1072 强制反击；
+## 普通魔反按实际命中类型照旧），对齐卡面「命中类型：必中」；仅西游档生效，天启篇零改动；false 恢复原版。
+static var NO_COUNTER_T775 := true
 const YOMI := 169
 const JINGLIU := 170
 const Y_MARK := 2627
@@ -273,6 +276,12 @@ static func _yomi_action(u, skill: Dictionary) -> bool:
 ## itemHit 1／itemEva 0
 static func sure(u, skill: Dictionary) -> bool:
 	return _yomi_action(u, skill) or _j_action(u, skill)
+
+
+## T775（D342，Y1）：西游档黄泉 4 个专属主动技（10171～10174）免反击（原生物理反击、属性反弹与状态 1072 强制反击；
+## 普通魔反按实际命中类型照旧，不改 hitType，不动其他角色与敌人反击规则，天启篇与无存档静态调用零改动）
+static func no_counter(u, skill: Dictionary) -> bool:
+	return NO_COUNTER_T775 and XState.current != null and not XTianqi.active(XState.current) and _yomi_action(u, skill)
 
 
 ## numRepeats 包装：黄泉技能换成 repeats()，否则原次数；同时开始新行动（清已施印）

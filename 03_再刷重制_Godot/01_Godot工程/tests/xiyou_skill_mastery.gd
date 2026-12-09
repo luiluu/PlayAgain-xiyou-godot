@@ -483,6 +483,7 @@ func _raven_level(c: Dictionary) -> void:
 
 
 func _raven_cost(c: Dictionary) -> void:
+	XRaven.original_data()  # 原版对照：西游档渡鸦 10122 去 5% 蓝耗（T775）由 xiyou_t775_yomi_raven 核
 	var s := _new()
 	s.set_variable(8, 20)
 	var a := s.actor(RAVEN)
@@ -501,6 +502,8 @@ func _raven_cost(c: Dictionary) -> void:
 			if got != want:
 				bad.append([id, got, want])
 		check("raven.cost.lv%s" % lv, bad.is_empty(), bad)
+	XRaven.MP_TUNE_T775 = true
+	XRaven.clear_cache()
 
 
 func _raven_gain(c: Dictionary) -> void:
