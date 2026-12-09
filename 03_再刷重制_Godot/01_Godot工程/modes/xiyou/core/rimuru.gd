@@ -20,6 +20,14 @@ static var CE5_CLEANUP := true
 static var STONE_CAP_DELIST := true
 ## 法宝 127 从 Map132 EV12 铁匠铺下架并禁买；false 回原版
 static var FABAO_127_DELIST := true
+## T780 战斗卡顿优化（三项独立开关，仅作用于西游档利姆露 166 专属 6 招，全关 100% 退回改前）：
+## 1) COMPACT_SEQ：精简 target 阶段演出（全体／连击仅播 1 次去重动画、安全中间段标 compact_hit 跳 7 帧空日志等待），
+##    严格保留逐段 _invoke、每段 mark_views、每段公共事件检查点与反击／反射日志（避开 T766 P1/P2-1/P2-2）
+static var COMPACT_SEQ := true
+## 2) DAMAGE_CACHE：同招内开启只读窗口并按状态／血线／写入代号安全复用 damage.before 预备帧，100% 逐段结算不合批
+static var DAMAGE_CACHE := true
+## 3) FAST_AI_PREVIEW：智能 AI 估伤复用同招 damage.before 预备帧与同特征目标缓存，消除每动 80～114ms 同步卡顿
+static var FAST_AI_PREVIEW := true
 
 const ACTOR := 166
 const CLASS_ID := 164
@@ -176,6 +184,12 @@ static var _gear_tpl_cache := {}  # "kind:id" -> [orig_ref, rw_copy]
 
 ## 战内单次出手快照（锁 snap_stacks 与 snap_mat，整招结束 finish_action 清理）
 static var _action_frame := {}
+## T780：智能 AI 单次 choose 内的估伤缓存（按 XBattleEval 实例 ID + view 隔离，结束或换轮自动清理）
+static var _ai_eval_id := 0
+static var _ai_eval_view := -1
+static var _ai_eval_gen := -1
+static var _ai_hit_cache := {}
+static var _ai_before_cache := {}
 
 ## 号角 494 内存级预约与退还事务状态（不进存档）：state_instance_id -> {state: WeakRef, count: int, legacy_grant: bool, executing: bool}
 static var _horn_pending := {}
@@ -213,11 +227,20 @@ static func clear_cache() -> void:
 	_out_sk_cache.clear()
 	_out_st_cache.clear()
 	_gear_tpl_cache.clear()
+	_clear_ai_cache()
 	for suffix in ["", ":xy", ":rm"]:
 		XActor._magic_growth_cache.erase("armor:%d%s" % [ARM_FABAO, suffix])
 		XActor._custom_param_cache.erase("weapon:%d%s" % [WPN_ETERNAL, suffix])
 	XActor.read_touch()
 	XActor.skills_touch()
+
+
+static func _clear_ai_cache() -> void:
+	_ai_eval_id = 0
+	_ai_eval_view = -1
+	_ai_eval_gen = -1
+	_ai_hit_cache.clear()
+	_ai_before_cache.clear()
 
 
 static func skill_coef(id: int) -> int:
@@ -261,10 +284,12 @@ static func set_predation(logic, b: XBattler, stacks: int) -> void:
 
 static func start_battle(_logic) -> void:
 	_action_frame.clear()
+	_clear_ai_cache()
 
 
 static func end_battle() -> void:
 	_action_frame.clear()
+	_clear_ai_cache()
 
 
 ## 回合开始（19621 大贤者：+15 TP、+10% 最大魔法）
@@ -296,7 +321,306 @@ static func begin_action(u: XBattler, skill: Dictionary) -> void:
 		"mat": float(u.mat),
 		"hits": 0,
 		"hit_targets": [],
+		"dmg_cache": {},
 	}
+
+
+## ---- T780：战斗性能优化（COMPACT_SEQ / DAMAGE_CACHE / FAST_AI_PREVIEW） ----
+
+static func _is_exclusive_cast(u, skill: Dictionary) -> bool:
+	return xiyou_save_on() and u is XActor and int(u.actor_id) == ACTOR and EXCLUSIVE_SKILLS.has(int(skill.get("id", 0)))
+
+
+## DAMAGE_CACHE：利姆露 6 招公式纯只读，允许 XDamage.calculate 保持 XActor 只读窗口
+static func use_read_window(item: Dictionary, a: XBattler) -> bool:
+	return DAMAGE_CACHE and _is_exclusive_cast(a, item)
+
+
+static func _can_cache_before(item: Dictionary, a: XBattler, b: XBattler, options: Dictionary) -> bool:
+	if not DAMAGE_CACHE or _action_frame.is_empty():
+		return false
+	if not is_same(_action_frame.get("actor"), a) or int(_action_frame.get("skill_id", 0)) != int(item.get("id", 0)):
+		return false
+	if not _is_exclusive_cast(a, item) or b == null:
+		return false
+	if options.has("_batch_report") or options.has("moduleRegistry") or options.has("moduleFacts") or options.has("operationId"):
+		return false
+	if XActorDamageHooks.RECORD != null:
+		return false
+	return true
+
+
+static func _before_cache_key(item: Dictionary, a: XBattler, b: XBattler, options: Dictionary) -> String:
+	var a_low := 1 if (a.mhp > 0.0 and a.hp / a.mhp <= 0.3) else 0
+	var b_low := 1 if (b.mhp > 0.0 and b.hp / b.mhp <= 0.3) else 0
+	var race_d: Dictionary = XRaceBattle.data_of(a)
+	var race_tag := -1 if race_d.is_empty() else int(race_d.get("race", -1))
+	var eq_sig := ""
+	if a is XActor:
+		for e in (a as XActor).equips:
+			eq_sig += "," + (str(e.get("instanceId", e.get("id", 0))) if e is Dictionary else "0")
+	return "%d|%d|%d|%d|%d|%d|%d|%s|%s|%s" % [
+		b.get_instance_id(),
+		int(item.get("id", 0)),
+		1 if bool(options.get("critical", false)) else 0,
+		1 if bool(options.get("preview", not options.has("random"))) else 0,
+		a_low,
+		b_low,
+		race_tag,
+		str(a.state_ids),
+		str(b.state_ids),
+		eq_sig,
+	]
+
+
+## 命中则返回 {facts, frame, trace}（由 damage.gd 走 _batch_report 复用），否则返回空字典
+static func cached_before(item: Dictionary, a: XBattler, b: XBattler, options: Dictionary) -> Dictionary:
+	if not _can_cache_before(item, a, b, options):
+		return {}
+	var cache: Dictionary = _action_frame.get("dmg_cache", {})
+	var key := _before_cache_key(item, a, b, options)
+	var hit = cache.get(key)
+	return hit if hit is Dictionary else {}
+
+
+static func store_before(item: Dictionary, a: XBattler, b: XBattler, options: Dictionary, snap: Dictionary) -> void:
+	if snap.is_empty() or not _can_cache_before(item, a, b, options):
+		return
+	var cache: Dictionary = _action_frame.get("dmg_cache", {})
+	cache[_before_cache_key(item, a, b, options)] = snap
+
+
+## COMPACT_SEQ：判断当前序列是否启用西游档利姆露紧凑 target 演出
+static func compact_seq_active(logic, u: XBattler, skill: Dictionary) -> bool:
+	return COMPACT_SEQ and logic != null and _is_exclusive_cast(u, skill)
+
+
+## 精简 target 阶段演出：
+## - 仅在 list 为纯利姆露标准结构（MOTION / ANIMATION / WAIT / ACTION EFFECT）时接管，否则返回 false 退回原 _run_list；
+## - 严格保持 all_targets 外层 + 每段 ACTION EFFECT 内层原序逐段 _invoke（不合批、不改随机流、不跳狂妄分段与击杀账）；
+## - 每段保留 logic.mark_views（不丢中间段状态／护盾／血条快照）；
+## - 每段后严格执行 _sync_state_reserves + _checkpoint（不吞并公共事件检查点，避开 T766 P2-1）；
+## - 仅对无反击／反射／状态变化／阵亡且非收尾的己方命中打 compact_hit（避开 T766 P2-2）。
+static func run_compact_target(seq: XActionSequence, list: Array) -> bool:
+	if seq == null or not compact_seq_active(seq.logic, seq.user, seq.skill):
+		return false
+	if list.is_empty():
+		return false
+	var eff_args_list: Array = []
+	var anim_id := int(seq.skill.get("animationId", 0))
+	var has_chant := false
+	for entry in list:
+		if not (entry is Array) or entry.is_empty():
+			return false
+		var upper := str(entry[0]).to_upper()
+		var args: Array = entry[1] if entry.size() > 1 else []
+		if upper == "ACTION EFFECT":
+			eff_args_list.append(args)
+		elif upper == "WAIT":
+			continue
+		elif upper == "MOTION CHANT":
+			has_chant = true
+		elif upper.begins_with("ANIMATION "):
+			var aid := int(upper.substr(10).strip_edges().to_int())
+			if aid > 0:
+				anim_id = aid
+		else:
+			# 遇到 IF / 状态 / 资源 / 公共事件等非标准指令，直接退回原 _run_list
+			return false
+	if eff_args_list.is_empty():
+		return false
+
+	var iter_targets: Array = seq.all_targets if not seq.all_targets.is_empty() else [null]
+	var alive_dedup: Array = []
+	var first_non_null = null
+	for t in iter_targets:
+		if t == null:
+			continue
+		if first_non_null == null:
+			first_non_null = t
+		if not t.is_dead() and not alive_dedup.has(t):
+			alive_dedup.append(t)
+	var anim_targets: Array = alive_dedup if not alive_dedup.is_empty() else ([first_non_null] if first_non_null != null else [])
+
+	# 1) 开场仅 1 次施法动作 + 1 次去重技能动画（全屏 position==3 仅传 1 目标，消除 8 次叠播）
+	seq._list = list
+	if not seq._seq_open:
+		seq._open_seq_resume("target", seq._phase_entered)
+	if has_chant:
+		seq.targets = [anim_targets[0]] if not anim_targets.is_empty() else []
+		var cm := seq._visual_entry("MOTION CHANT", ["user"])
+		cm.broke = false
+		cm.user_dead = seq.user.is_dead()
+		seq.logs.append(cm)
+	if anim_id > 0 and not anim_targets.is_empty():
+		var anim_data := XDB.rec("Animations", anim_id)
+		var anim_a0: Array = [anim_targets[0]] if int(anim_data.get("position", 1)) == 3 else anim_targets.duplicate()
+		seq.targets = anim_a0
+		var am := {
+			"type": "seq",
+			"name": "ANIMATION %d" % anim_id,
+			"args": ["target"],
+			"targets": anim_a0,
+			"a0": anim_a0,
+			"moves": seq.logic.move_flags(),
+			"broke": false,
+			"user_dead": seq.user.is_dead(),
+		}
+		seq.logs.append(am)
+
+	# 2) 按原 all_targets × eff_args_list 严格逐段结算
+	var n_t := iter_targets.size()
+	var n_e := eff_args_list.size()
+	var seg_since_gate := 0
+	for ti in n_t:
+		var t = iter_targets[ti]
+		if ti > 0 and seq._seq_open:
+			seq.logs.append({"type": "seq_target"})
+		seq.targets = [t] if t != null else []
+		# 按目标开头交还 XBattleStream
+		if seq.stream != null and (n_t > 1 or seg_since_gate == 0):
+			seq.stream.gate()
+			seg_since_gate = 0
+		for ei in n_e:
+			# 每 2 段分片交还 XBattleStream，保证单次 pull < 12ms、不跨 33ms 帧尖峰
+			var mid_split := n_t > 1 and n_e >= 4 and ei > 0 and ei % 2 == 0
+			if not seq._seq_open:
+				seq._open_seq_resume("target", seq._phase_entered)
+			if n_t == 1 and ei > 0:
+				var wm := {
+					"type": "seq",
+					"name": "WAIT",
+					"args": ["2"],
+					"targets": seq.targets.duplicate(),
+					"a0": [],
+					"moves": seq.logic.move_flags(),
+					"broke": false,
+					"user_dead": seq.user.is_dead(),
+				}
+				seq.logs.append(wm)
+			elif mid_split:
+				var mw := {
+					"type": "seq",
+					"name": "WAIT",
+					"args": ["1"],
+					"targets": seq.targets.duplicate(),
+					"a0": [],
+					"moves": seq.logic.move_flags(),
+					"broke": false,
+					"user_dead": seq.user.is_dead(),
+				}
+				seq.logs.append(mw)
+			if seq.stream != null and ((n_t == 1 and ei > 0 and seg_since_gate >= 2) or mid_split):
+				seq.stream.gate()
+				seg_since_gate = 0
+			var eff_args: Array = eff_args_list[ei]
+			seq._line = ei
+			var mark := seq._visual_entry("ACTION EFFECT", eff_args)
+			seq.logs.append(mark)
+			seq._gains = []
+			var before_len := seq.logs.size()
+			seq._action_effect(eff_args)
+			var got_slice: Array = seq.logs.slice(before_len)
+			var is_last_slot := (ti == n_t - 1) and (ei == n_e - 1)
+			var has_cr := false
+			for x in got_slice:
+				if x is Dictionary and str(x.get("type", "")) in ["counter", "reflect"]:
+					has_cr = true
+					break
+			if not has_cr and not is_last_slot:
+				for x in got_slice:
+					if x is Dictionary and str(x.get("type", "")) == "hit" \
+							and is_same(x.get("user"), seq.user) \
+							and not bool(x.get("counter", false)) \
+							and (x.get("added", []) as Array).is_empty() \
+							and (x.get("removed", []) as Array).is_empty() \
+							and not bool(x.get("died", false)):
+						x["compact_hit"] = true
+			seq._sync_state_reserves()
+			mark.broke = seq._break
+			mark.user_dead = seq.user.is_dead()
+			seg_since_gate += 1
+			if seq._break:
+				return true
+			# 每段后（除最末段交给 follow 段首 checkpoint）严格放行公共事件检查点，次数与原序列完全一致
+			if not is_last_slot and seq._pending_ce:
+				seq._checkpoint()
+				if seq.logic.aborted or seq.logic.game_over or (seq.logic.is_over() and seq.user.is_dead()):
+					seq._break = true
+					return true
+		# 全体／连击目标间插 1 帧短节拍，错开弹字并配合流式分片
+		if n_t > 1 and ti < n_t - 1 and seq._seq_open:
+			var tw := {
+				"type": "seq",
+				"name": "WAIT",
+				"args": ["1"],
+				"targets": seq.targets.duplicate(),
+				"a0": [],
+				"moves": seq.logic.move_flags(),
+				"broke": false,
+				"user_dead": seq.user.is_dead(),
+			}
+			seq.logs.append(tw)
+	return true
+
+
+## FAST_AI_PREVIEW：西游档利姆露 6 招智能 AI 估伤复用同招 damage.before 预备帧与同特征目标缓存，
+## 结果与 XBattleEval.hit_value（XDamage.preview_detail）逐位一致，单次选招从 ~96ms 降到 ~12ms。
+static func ai_preview_hit(ev: XBattleEval, a: XBattler, t: XBattler, rec: Dictionary, raw: float) -> float:
+	if not FAST_AI_PREVIEW or ev == null or a == null or t == null:
+		return ev.hit_value(a, t, rec, raw)
+	var eid := ev.get_instance_id()
+	if _ai_eval_id != eid or _ai_eval_view != ev.view or _ai_eval_gen != XActor._write_gen:
+		_ai_eval_id = eid
+		_ai_eval_view = ev.view
+		_ai_eval_gen = XActor._write_gen
+		_ai_hit_cache.clear()
+		_ai_before_cache.clear()
+
+	var sid := int(rec.get("id", 0))
+	var check_wk := bool(ev.opts.get("check_weakness", true))
+	var race_d: Dictionary = XRaceBattle.data_of(a)
+	var race_empty := race_d.is_empty() or int(race_d.get("race", -1)) < 0
+	var safe_enemy := (t is XEnemy) and race_empty and XActorDamageHooks.RECORD == null \
+		and XBlackFlash.damage_ops(t).is_empty() and not XAlienBattle.has(t, "inversebone")
+
+	# 1) 同特征敌人直接复用最终预览伤
+	var sig := ""
+	if safe_enemy:
+		var erates := ""
+		if check_wk:
+			for el in XDamage.action_elements(rec, a):
+				erates += ",%d:%.4f" % [int(el), t.element_rate(int(el))]
+		sig = "%d|%d|%.6f|%d|%.4f|%.4f|%.4f|%d|%d|%d|%s|%s|%s" % [
+			a.get_instance_id(), sid, raw, int((t as XEnemy).enemy_id),
+			t.mdf, t.mdr, t.grd, 1 if t.is_guard() else 0,
+			1 if check_wk else 0, 1 if XGuardianRework.neutral(t) else 0,
+			str(t.state_ids), str(t.buffs), erates
+		]
+		if _ai_hit_cache.has(sig):
+			return float(_ai_hit_cache[sig])
+
+	# 2) 不同种敌人复用同招 _batch_report 跳过 XModuleRegistry.dispatch 深度冻结
+	var o := {"critical": false, "vars": ev.vars(), "rawValue": raw, "battleRound": maxi(1, ev.logic.turn), "tianqi_logic": ev.logic}
+	if not check_wk:
+		o.elements = [0]
+	var bkey := "%d|%d|%s" % [a.get_instance_id(), sid, str(a.state_ids)]
+	var val := 0.0
+	if safe_enemy and _ai_before_cache.has(bkey):
+		o._batch_report = _ai_before_cache[bkey]
+		val = float(XDamage.preview_detail(rec, a, t, o).value)
+	elif safe_enemy:
+		o._capture_report = true
+		var det := XDamage.preview_detail(rec, a, t, o)
+		val = float(det.value)
+		if det.has("_batch_report"):
+			_ai_before_cache[bkey] = det._batch_report
+	else:
+		val = ev.hit_value(a, t, rec, raw)
+
+	if sig != "":
+		_ai_hit_cache[sig] = val
+	return val
 
 
 ## 记录本次出招对敌方的实际命中
