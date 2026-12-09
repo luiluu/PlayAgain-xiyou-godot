@@ -398,6 +398,8 @@ func add_actor(id: int, notice := Callable()) -> void:
 	XItemMarks.enforce_party(self)
 	XWeakChallenge.check(self)  # 弱者挑战 addActor 包装：最终战阵容重判
 	if joining and party.has(id):
+		if not XTianqi.active(self):
+			XAffixAbsorb.sync_actor(actor(id), self)  # T779：西游档老档未重载直接招募已建档开放专武角色时补学 10455（天启篇不动）
 		if id == XRimuru.ACTOR and XRimuru.xiyou_save_on(self):
 			XRimuru.on_join(self, notice)  # T708：西游档利姆露首次入队自动穿戴法宝 127（与 CE 2526 幂等）
 
@@ -1148,6 +1150,7 @@ static func from_dict(d: Dictionary) -> XState:
 	XTianqiSave.after_load(s)  # 天启篇存档门面：唯一的读档后入口（分区迁移、五条悟进阶表版本、装备随机身份补号），幂等
 	XXufeng.after_load(s)  # 西游档徐凤年重做（T440）：按当前开关双向同步既有 76/129/143 装备实例，保留随机属性、强化与词缀
 	XRimuru.after_load(s)  # 西游档利姆露重做（T708）：双向同步 93/127、老档 166 技能迁移、低级 W93 合法卸下与待穿 127 重试
+	XAffixAbsorb.after_load(s)  # T779：补齐原版 installIntegratedV029Runtime U.sync，仅西游档给缺 10455 的开放专武角色补学（天启篇不动）
 	XXiyouNerf.after_load(s)  # 西游档离群削弱（T465）：按当前开关双向同步既有 Weapon 87 实例，保留宝珠、强化与词缀
 	XQilinxing.after_load(s)  # 西游档 142 天海麒麟星（T702）：A2 旧档补发、CE 2500 老档自愈、既有专武/战甲实例双向同步
 	XXiyouForgeBooks.after_load(s)  # 西游档锻造书修复（T757）：一次性幂等迁移老档 known["463"/"464"] → 466/467（宁多给、不收回）
