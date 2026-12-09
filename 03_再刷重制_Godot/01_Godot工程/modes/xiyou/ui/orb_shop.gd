@@ -295,6 +295,7 @@ func guide() -> void:
 
 func set_guide() -> void:
 	var fams: Array = cfg().families
+	var no_dmg := XOrbs.tianqi_set_dmg_disabled(s())
 	var rows := []
 	for i in range(cfg().sets.size()):
 		var st: Dictionary = cfg().sets[i]
@@ -302,6 +303,15 @@ func set_guide() -> void:
 	choose(rows, func(row):
 		var st: Dictionary = cfg().sets[int(row.index)]
 		var g: Dictionary = cfg().general
+		var detail_lines := ["宝珠套装：" + str(st.name), "组件：" + "／".join(st.families.map(func(f): return str(fams[int(f)].name))),
+			"全身装备（武器＋防具）集齐任意2种／全部3种组件即可触发",
+			"天启篇不再提供共鸣伤害加成",
+			"共鸣小功能正在重做，定案后实装",
+			"单颗宝珠的元素伤害与属性加成照常生效"] if no_dmg else [
+			"宝珠套装：" + str(st.name), "组件：" + "／".join(st.families.map(func(f): return str(fams[int(f)].name))),
+			"全身装备（武器＋防具）集齐任意2种／全部3种组件触发，按最低阶位", "数值依次对应凝砂／蕴灵／通玄／化境／归真",
+			"2件：全部伤害 ×(1＋" + "／".join(g.two.map(func(v): return _num(float(v)))) + "%)",
+			"3件：全部伤害 ×(1＋" + "／".join(g.three.map(func(v): return _num(float(v)))) + "%)", "多个套装只取最高一套", "普通加成照常生效"]
 		choose([{"label": "查看当前队伍此套装", "key": "party"}, {"label": "返回套装列表", "key": "back"}], func(r):
 			if r.key == "back":
 				set_guide()
@@ -314,14 +324,13 @@ func set_guide() -> void:
 					if int(x.index) == int(row.index):
 						hit = x
 						break
-				lines.append(m.display_name() + "：" + ("%d件 %s，全部伤害×%.2f" % [int(hit.pieces), cfg().tiers[int(hit.rank) - 1], 1.0 + float(hit.general) / 100.0] if not hit.is_empty() else "未生效"))
+				var status := ("%d件 %s（共鸣功能待定，不加伤害）" % [int(hit.pieces), cfg().tiers[int(hit.rank) - 1]] if no_dmg
+					else "%d件 %s，全部伤害×%.2f" % [int(hit.pieces), cfg().tiers[int(hit.rank) - 1], 1.0 + float(hit.general) / 100.0]) if not hit.is_empty() else "未生效"
+				lines.append(m.display_name() + "：" + status)
 			choose([{"label": "返回套装列表"}], func(_r): set_guide(), set_guide, lines, crumb(["套装图谱", str(st.name), "当前配装"])),
-			set_guide, ["宝珠套装：" + str(st.name), "组件：" + "／".join(st.families.map(func(f): return str(fams[int(f)].name))),
-				"全身装备（武器＋防具）集齐任意2种／全部3种组件触发，按最低阶位", "数值依次对应凝砂／蕴灵／通玄／化境／归真",
-				"2件：全部伤害 ×(1＋" + "／".join(g.two.map(func(v): return _num(float(v)))) + "%)",
-				"3件：全部伤害 ×(1＋" + "／".join(g.three.map(func(v): return _num(float(v)))) + "%)", "多个套装只取最高一套", "普通加成照常生效"],
+			set_guide, detail_lines,
 			crumb(["套装图谱", str(st.name)])),
-		home, ["套装图谱", "全部伤害加成，镶嵌后实时生效"], crumb(["套装图谱"]))
+		home, ["套装图谱", "天启篇已停用共鸣伤害加成，共鸣小功能重做待定；单颗宝珠加成照常生效"] if no_dmg else ["套装图谱", "全部伤害加成，镶嵌后实时生效"], crumb(["套装图谱"]))
 
 
 func returns_menu() -> void:

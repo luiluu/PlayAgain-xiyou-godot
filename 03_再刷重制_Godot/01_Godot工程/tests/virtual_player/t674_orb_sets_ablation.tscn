@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/virtual_player/t674_orb_sets_ablation.gd" id="1"]
+
+[node name="T674OrbSetsAblation" type="Node"]
+script = ExtResource("1")
