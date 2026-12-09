@@ -1741,6 +1741,40 @@ var _pm_notes: Array = []
 var _pm_meta := PackedInt64Array()
 var _pm_fix := true
 
+## T774（奈叶进阶开场卡，仅西游档生效）：不带任何被动备注或被动 meta 的状态（如领域 1792～1799、1769～1778 等）
+## 对 _refresh_passive_now 基础表贡献恒为 0，在 PASSIVE_MEMO 中跳过以免每次加减状态整表重扫。false 回退。
+static var PASSIVE_SKIP_EMPTY_STATE := true
+static var _state_passive_cache := {}
+static var _state_passive_table = null
+
+static func _state_has_passive(st: Dictionary) -> bool:
+	var table = XDB._tables.get("States")
+	if not is_same(table, _state_passive_table):
+		_state_passive_table = table
+		_state_passive_cache = {}
+	var sid := int(st.get("id", 0))
+	var key := "%d|%d" % [sid, 1 if FIX_CRIT_PUSH else 0]
+	var hit = _state_passive_cache.get(key)
+	if hit != null:
+		return bool(hit)
+	var has := false
+	var note := str(st.get("note", ""))
+	if note != "":
+		var sc := _note_scans(note)
+		for i in sc.size():
+			if not (sc[i] as Array).is_empty():
+				has = true
+				break
+	if not has:
+		var meta: Dictionary = st.get("meta", {})
+		for k in meta:
+			var ks := str(k)
+			if ks.begins_with("SkillPass") or ks.begins_with("SkillCertainHit") or ks == "DamageElements" or ks == "passiveIRUP" or ks.begins_with("ConsumeReduce"):
+				has = true
+				break
+	_state_passive_cache[key] = has
+	return has
+
 func refresh_passive() -> void:
 	# 整批加减状态里先欠着（见 STATE_BATCH）：读的时候、跑状态效果之前、批结束时再建
 	if STATE_BATCH and _batch_depth > 0:
@@ -1761,7 +1795,10 @@ func _refresh_passive_now() -> void:
 		"consumeReduce": {"bySkill": {}, "byType": {"Zj": 0, "Mf": 0}, "all": 0},
 		"recPushStates": [], "pushStates": [], "pushSelfStates": [],
 		"critPush": {"bySkill": {}, "byType": {"Zj": 0.0, "Mf": 0.0}, "all": 0.0}}
-	var objs := stat_equips() + skills() + states()
+	var st_list := states()
+	if PASSIVE_SKIP_EMPTY_STATE and not XTianqi.active(XState.current) and not XTianqiLedger.bucketing():
+		st_list = st_list.filter(func(st): return _state_has_passive(st))
+	var objs := stat_equips() + skills() + st_list
 	# O-396：装备、技能、状态的备注与标签和上次一模一样时，直接用上次算好的表（给副本）。
 	# 备注逐段全文比对，标签表比哈希（标签是从备注解析出来的；就地改过的装备哈希会变）。
 	var sig_notes := []
