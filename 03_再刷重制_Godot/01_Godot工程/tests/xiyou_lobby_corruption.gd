@@ -13,7 +13,9 @@ const S4_VOID_PROBES := [
 	Vector2i(0, 1), Vector2i(6, 2), Vector2i(23, 2), Vector2i(9, 8),
 	Vector2i(23, 8), Vector2i(5, 28), Vector2i(23, 28), Vector2i(28, 29),
 ]
-const S4_STONE_SEAMS := [Vector2i(482, 745), Vector2i(914, 774), Vector2i(914, 1130)]
+## 石缝探针取正式背板（T736 dev.1048）上的透涡缝，与 04_验证/大厅四阶/校验大厅四阶格罩.py 的 STONE_SEAMS 同三点：
+## 背板与前景在点周 5×5 内 α 全为 0（旧 (914,774)、(914,1130) 在正式图上是实心石，(482,745) 只有中心一像素透）（T743 R1）
+const S4_STONE_SEAMS := [Vector2i(462, 759), Vector2i(922, 766), Vector2i(914, 1138)]
 const S4_PIXEL_TOLERANCE := 8.0 / 255.0
 const S4_GROUND_FIXTURE_PARTS := ["backdrop", "backdrop_fest", "foreground", "foreground_fest", "roots", "runoff"]
 
@@ -973,7 +975,12 @@ func _test_stage4_draw_order() -> void:
 	view.queue_free()
 
 
+## T729 双像素断言，T743（V2）改写：355 transformLobby 挪到 223 之后、101 之前；演出用测试资源＋占位快照照完整版跑：
+## 热切帧旧曲还在（像素路径正在淡出）、演出末帧才换曲；镜头演出中离开玩家机位、结束回到原值 ±0.5px；玩家格不动
 func _test_stage4_pixel_paths() -> void:
+	var pieces := _s4_ground_fixtures(true)
+	var atlases := _s4_vortex_fixtures()
+	XLobbyStage4Transform.TEST_FAKE_SNAPSHOT = DisplayServer.get_name() == "headless"
 	for comic_enabled in [false, true]:
 		XRift.RIFT4_ANIM = comic_enabled
 		XLobbyCorruption.STAGE4_ENABLED = false
@@ -984,10 +991,10 @@ func _test_stage4_pixel_paths() -> void:
 		var fx := map.lobby_fx
 		var ev := fx._event_by_id(XRift.RIFT4)
 		var commands: Array = XRift._rift4_event().pages[1].list
-		var hook := commands.find_custom(func(c): return c.code == 355 and c.parameters[0] == "CodexRift4.refreshLobby();")
-		check("s4.pixel.hook_inside_correct_branch_%s" % comic_enabled, hook > 0
-			and commands[hook - 1].code == 205 and commands[hook + 1].code == 223 and commands[hook].indent == int(comic_enabled))
-		# 走和自然触发相同的 B 页。同步页索引，避免验收夹具留下假自动页后反复重播。
+		var hook := commands.find_custom(func(c): return c.code == 355 and c.parameters[0] == "CodexRift4.transformLobby();")
+		check("s4.pixel.hook_inside_correct_branch_%s" % comic_enabled, hook > 1
+			and commands[hook - 1].code == 223 and commands[hook - 2].code == 205 and commands[hook + 1].code == 101
+			and commands[hook].indent == int(comic_enabled))
 		XState.current.set_self_switch(4, XRift.RIFT4, "A", false)
 		XState.current.set_self_switch(4, XRift.RIFT4, "B", true)
 		map.refresh_events()
@@ -1000,18 +1007,29 @@ func _test_stage4_pixel_paths() -> void:
 		check("s4.pixel.playing_old_curve_%s" % comic_enabled, map.running_event_id == XRift.RIFT4 and ev.page_index == 1 and not fx._s4_applied
 			and map.bgm.stream == old_stream and not map.bgm.stream_paused)
 		var paused := false
+		var left := 0.0
+		var stream_at_cut: AudioStream = null
+		var changed_mid := false
 		for i in TIMEOUT_FRAMES:
-			if fx._s4_applied:
+			var node := map._s4_transform
+			if fx._s4_applied and stream_at_cut == null:
+				stream_at_cut = map.bgm.stream
+			if is_instance_valid(node) and not node.done:
+				changed_mid = changed_mid or map.bgm.stream != old_stream
+				left = maxf(left, map.camera.get_screen_center_position().distance_to(entry_camera))
+			if fx._s4_applied and not map._s4_transform_running:
 				break
 			paused = paused or map.bgm.stream_paused
 			await get_tree().physics_frame
-		check("s4.pixel.hot_cut_and_bgm_%s" % comic_enabled, fx._s4_applied and not paused and not map.bgm.stream_paused
-			and map._bgm_name != expected and map.bgm.stream != old_stream and XLobbyCorruption.record(XState.current).maxStage == 4)
-		print("[T729 P3-4] pixel_else=", comic_enabled, " entry=", entry, " player_at_reveal=", map.player.grid,
-			" camera_before=", entry_camera, " camera_at_reveal=", map.camera.get_screen_center_position())
-		check("s4.P3-4.pixel_camera_keeps_player_%s" % comic_enabled, map.player.grid == old_player
-			and map.camera.get_screen_center_position() == entry_camera)
-		await shot("t729_pixel_reveal_%s.png" % comic_enabled)
+		check("s4.pixel.hot_cut_keeps_old_curve_%s" % comic_enabled, fx._s4_applied and stream_at_cut == old_stream and not changed_mid
+			and XLobbyCorruption.record(XState.current).maxStage == 4)
+		check("s4.pixel.new_curve_at_end_%s" % comic_enabled, not paused and not map.bgm.stream_paused
+			and map._bgm_name != expected and map.bgm.stream != old_stream)
+		await get_tree().physics_frame
+		print("[T743 pixel] comic=", comic_enabled, " entry=", entry, " left=", left, " camera_end=", map.camera.get_screen_center_position(), " before=", entry_camera)
+		check("s4.pixel.camera_leaves_and_returns_%s" % comic_enabled, map.player.grid == old_player and left > 48.0
+			and map.camera.get_screen_center_position().distance_to(entry_camera) <= 0.5)
+		await shot("t743_pixel_end_%s.png" % comic_enabled)
 		for i in TIMEOUT_FRAMES:
 			if not map.busy:
 				break
@@ -1020,6 +1038,9 @@ func _test_stage4_pixel_paths() -> void:
 			[map.running_event_id, map.busy, XState.current.self_switch(4, XRift.RIFT4, "A")])
 		await close(map)
 	XRift.RIFT4_ANIM = true
+	XLobbyStage4Transform.TEST_FAKE_SNAPSHOT = false
+	for res: Resource in pieces + atlases:
+		Resource.new().take_over_path(res.resource_path)
 
 
 func _test_stage3_audio() -> void:

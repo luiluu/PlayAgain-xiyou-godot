@@ -573,8 +573,9 @@ static func _rift4_pixel_body(indent := 0) -> Array:
 		_c(401, [rift4_line("stay")], indent),
 		_c(230, [30], indent),
 		_c(205, [RIMURU_EV, _route([[31], [29, 4], [42, 200], [1], [42, 150], [1], [42, 100], [1], [42, 50], [1], [42, 0]])], indent),
-		_c(355, ["CodexRift4.refreshLobby();"], indent),
 		_c(223, [[0, 0, 0, 0], 45, true], indent),
+		# T743：色调恢复后接实机变身演出（v0.5 第 4.2 节）；漫画成立支的三条 355 由 T724 卡 5 加
+		_c(355, ["CodexRift4.transformLobby();"], indent),
 		_c(101, ["", 0, 2, 1], indent),
 		_c(401, [RIFT4_LINES.after], indent),
 	]
