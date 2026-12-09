@@ -9,11 +9,18 @@ extends RefCounted
 
 static var ENABLED := true
 static var GAP_BACKFILL := true
+## T711（Kyo 12-05 D309，事项 131 小改）：三誓人剑／地剑／天剑伤害系数统一 ×0.96，按 Boss 实战 50 级 F19＋洪荒 F21 两档对狂刀定锚 1.2×；
+## false＝回 T702 修后原版系数（魔攻 15/25/45、除魔值×0.1），需 clear_cache()
+static var ANCHOR_T711 := true
 
 const ACTOR := 142
 const SKILL_REN := 10098
 const SKILL_DI := 10099
 const SKILL_TIAN := 10100
+## T711 定锚系数（附则 E 全整数）：魔攻系数、除魔值千分比（原版 15/25/45、100‰）
+const ANCHOR_MAT := {10098: 14, 10099: 24, 10100: 43}
+const ANCHOR_MAT_ORIG := {10098: 15, 10099: 25, 10100: 45}
+const ANCHOR_DEMON_PERMILLE := 96
 const SKILL_LEAD_DISPLAY := 10101
 const SKILL_DARK_JUSTICE := 10102
 const SKILL_TASHUI := 10104
@@ -89,6 +96,7 @@ static func xiyou_save_on() -> bool:
 static func original_data() -> void:
 	ENABLED = false
 	GAP_BACKFILL = false
+	ANCHOR_T711 = false
 	XSmartAI.FIX_IMPORTED_AI_BALANCE = false
 	clear_cache()
 
@@ -272,10 +280,13 @@ static func _patch_skill(s: Dictionary, id: int) -> void:
 	match id:
 		SKILL_REN:
 			_patch_sanshi_seq(s, 2486, STATE_SANJIAO_REN, 2499, STATE_RENWEN)
+			_patch_anchor(s, id)
 		SKILL_DI:
 			_patch_sanshi_seq(s, 2487, STATE_SANJIAO_DI, 2500, STATE_DIWEN)
+			_patch_anchor(s, id)
 		SKILL_TIAN:
 			_patch_sanshi_seq(s, 2488, STATE_SANJIAO_TIAN, 0, 0)
+			_patch_anchor(s, id)
 		SKILL_LEAD_DISPLAY:
 			_patch_lead_display(s)
 		SKILL_DARK_JUSTICE:
@@ -321,6 +332,57 @@ static func _patch_sanshi_seq(s: Dictionary, old_sanjiao: int, new_sanjiao: int,
 				entry[0] = "Add State %d" % new_wen
 			elif cmd == "if user._skills.includes(7394)":
 				entry[0] = cond_92
+
+
+## T711：三誓伤害公式与卡面「基础伤害」行改成定锚系数（ANCHOR_T711 关时不动）
+static func anchor_formula(id: int) -> String:
+	return " (a.mat*%d+a.mmp*(1+user.skillMasteryLevel(item.id))*v[1540]*%d/1000-(0*2))" % [int(ANCHOR_MAT[id]), ANCHOR_DEMON_PERMILLE]
+
+
+static func anchor_card_line(id: int) -> String:
+	return "基础伤害：魔攻*%d+最大魔法值*(1+技能等级)*除魔值*%d/1000；防御按攻防比例结算" % [int(ANCHOR_MAT[id]), ANCHOR_DEMON_PERMILLE]
+
+
+static func _patch_anchor(s: Dictionary, id: int) -> void:
+	if not ANCHOR_T711 or not ANCHOR_MAT.has(id):
+		return
+	var dmg: Dictionary = s.damage
+	dmg.formula = anchor_formula(id)
+	if dmg.get("formulaGd") is String:
+		dmg.formulaGd = anchor_formula(id).strip_edges().replace("user.skillMasteryLevel(item.id)", "a.skillMasteryLevel(%d)" % id)
+	if dmg.get("formulaProgram") is Dictionary:
+		for step in dmg.formulaProgram.get("steps", []):
+			_walk_anchor_ast(step, id)
+	var lines := str(s.get("note", "")).split("\n")
+	for i in lines.size():
+		if lines[i].begins_with("<pos=APs text=\\c[1]基础伤害："):
+			var tail := lines[i].substr(lines[i].find(" size="))
+			lines[i] = "<pos=APs text=\\c[1]" + anchor_card_line(id) + tail
+	s.note = "\n".join(lines)
+
+
+## 预编译公式（formulaProgram）同步：魔攻字面系数换 ANCHOR_MAT，「v[1540]*0.1」换成「v[1540]*96/1000」
+static func _walk_anchor_ast(node, id: int) -> void:
+	if node is Dictionary:
+		if str(node.get("op", "")) == "binary" and str(node.get("operator", "")) == "*":
+			var l = node.get("left")
+			var r = node.get("right")
+			if l is Dictionary and r is Dictionary and str(r.get("op", "")) == "literal":
+				if str(l.get("op", "")) == "property" and str(l.get("name", "")) == "mat" \
+						and is_equal_approx(float(r.get("value", 0.0)), float(ANCHOR_MAT_ORIG[id])):
+					r.value = float(ANCHOR_MAT[id])
+					return
+				if str(l.get("op", "")) == "lookup" and str(l.get("pool", "")) == "v" and is_equal_approx(float(r.get("value", 0.0)), 0.1):
+					var pos = node.get("pos", 0)
+					node.operator = "/"
+					node.left = {"op": "binary", "pos": pos, "operator": "*", "left": l, "right": {"op": "literal", "pos": pos, "value": float(ANCHOR_DEMON_PERMILLE)}}
+					node.right = {"op": "literal", "pos": pos, "value": 1000.0}
+					return
+		for k in node:
+			_walk_anchor_ast(node[k], id)
+	elif node is Array:
+		for x in node:
+			_walk_anchor_ast(x, id)
 
 
 static func _patch_lead_display(s: Dictionary) -> void:
