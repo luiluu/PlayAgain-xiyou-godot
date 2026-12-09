@@ -628,6 +628,13 @@ func cannon_options() -> Array:
 	return CANNON_POWER.keys().map(func(id): return XDB.rec("Skills", int(id))).filter(func(s): return not s.is_empty() and can_use(s))
 
 
+## T774（奈叶进阶开场卡，仅西游档生效；R1 删去倒拨 _read_gen／_write_gen）：
+## 奈叶六档小魔炮估值临时扣 MP 时不再调全局 XActor.read_touch()（避免反复炸掉 _skills_epoch／_hold_gen 重算技能 id 表），
+## 改为只依靠 a.mp setter 推进 _read_gen／_write_gen 使能力值只读窗口与跨步缓存按 MP 变化正常失效（兼容 MPUP／MPLW 等依赖 MP 的被动，如 298 装备:溢满）。
+## false 回退为原 read_touch。
+static var NANOHA_CANNON_SOFT_TOUCH := true
+
+
 func safe_damage(a: XBattler, t: XBattler, rec: Dictionary) -> float:
 	var power := float(CANNON_POWER.get(int(rec.get("id", 0)), 0.0)) if a is XActor and a.actor_id == XNanoha.ACTOR else 0.0
 	# 天启篇技能重构把六档的比例费用与伤害后多段关掉（skill_rework.json fields），没有付前 MP 换段数这回事，照普通技能估
@@ -636,6 +643,11 @@ func safe_damage(a: XBattler, t: XBattler, rec: Dictionary) -> float:
 	# YEP 先付比例费用再算公式；previewCost 不留 _costmp（skill_cost 本就不写）
 	var before_mp := maxf(0.0, a.mp)
 	var hits := maxi(1, floori(before_mp * power / 2000.0))
+	if NANOHA_CANNON_SOFT_TOUCH and (logic.state == null or not XTianqi.active(logic.state)):
+		a.mp = maxf(0.0, before_mp - float(logic.skill_cost(a, rec).mp))
+		var value := _safe_damage(a, t, rec)
+		a.mp = before_mp
+		return value * hits
 	a.mp = maxf(0.0, before_mp - float(logic.skill_cost(a, rec).mp))
 	XActor.read_touch()  # 临时改了 MP：只读窗口里记的值作废（CHOOSE_WINDOW）
 	var value := _safe_damage(a, t, rec)
