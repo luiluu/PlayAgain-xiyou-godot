@@ -247,7 +247,465 @@ func _run() -> void:
 	await _test_stage3_interactions(said1)
 	await _test_stage3_audio()
 	await _test_stage3_atmosphere()
+	await _test_stage4_hot_switch()
+	await _test_stage4_paused_visual()
+	await _test_stage4_geometry_and_tianqi()
+	await _test_stage4_pixel_paths()
 	_finish()
+
+
+func _s4_texture(size: Vector2i, hole := Vector2i(-1, -1)) -> ImageTexture:
+	var image := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
+	image.fill(Color("#454158"))
+	if hole.x >= 0:
+		image.fill_rect(Rect2i(hole * 48, Vector2i(48, 48)), Color.TRANSPARENT)
+	return ImageTexture.create_from_image(image)
+
+
+func _s4_event_text(ev: MVEvent) -> Array:
+	return ev.command_list().filter(func(c): return int(c.code) == 401).map(func(c): return str(c.parameters[0]))
+
+
+func _s4_event_structure(ev: MVEvent) -> Array:
+	var pages := (ev.data.pages as Array).duplicate(true)
+	for page in pages:
+		for command in page.list:
+			if command.code == 401 and command.parameters[0] in [XRift.INVESTIGATE_TEXT, XRift.INVESTIGATE_TEXT_STAGE4]:
+				command.parameters[0] = ""
+	return [ev.grid, ev.page_index, pages]
+
+
+func _test_stage4_hot_switch() -> void:
+	XRift.STAGE2 = true
+	XRift.STAGE3 = true
+	XRift.STAGE4 = true
+	XConfig.whisper_mark("rift2")
+	XConfig.whisper_mark("rift3")
+	XConfig.whisper_mark("rift4")
+	XLobbyCorruption.STAGE4_ENABLED = false
+	XRift.clear_cache()
+	var map := await open_lobby(0)
+	var fx := map.lobby_fx
+	var ids := [XRift.VORTEX, XRift.BLOCK_L, XRift.BLOCK_R]
+	var events: Array = ids.map(func(id): return fx._event_by_id(id))
+	check("s4.starts_on_s3", not fx._s4_applied and map._bgm_name == XLobbyCorruption.STAGE3_BGM_TRACK)
+	var structure := events.map(_s4_event_structure)
+	var scene_event := fx._event_by_id(XRift.RIFT4)
+	var scene_structure := _s4_event_structure(scene_event)
+	var vortex_path := XLobbyCorruption.STAGE4_VORTEX_PATH
+	var good := _s4_texture(Vector2i(2688, 1344))
+	good.take_over_path(vortex_path)
+	var missing_core := Resource.new()
+	missing_core.take_over_path(XLobbyCorruption.STAGE4_ART_PREFIX + "roots.png")
+	var old_stream := map.bgm.stream
+	map.bgm.stream_paused = true
+	map.running_event_id = XRift.RIFT4
+	map.busy = true
+	XLobbyCorruption.STAGE4_ENABLED = true
+	XLobbyCorruption.STAGE_OVERRIDE = 3
+	check("s4.stage_override_keeps_stage3", not XLobbyCorruption.stage4_active() and not XRift.stage4_vortex_text_active())
+	XLobbyCorruption.STAGE_OVERRIDE = 0
+	check("s4.hot_switch.only_visual", map.refresh_stage4_lobby(false) and map.bgm.stream == old_stream and map.bgm.stream_paused)
+	check("s4.hot_switch.atomic_ground", fx._s4_applied and not fx._s4_art_ready and fx.has_node("Stage3Backdrop") and not fx.has_node("Stage4Void"))
+	check("s4.hot_switch.group_b_independent", fx._s4_vortex_ready and fx.has_node("Stage4Vortex") and fx._art_vortex.texture == good)
+	check("s4.hot_switch.scene_kept", map.running_event_id == XRift.RIFT4 and map.busy and _s4_event_structure(scene_event) == scene_structure)
+	check("s4.hot_switch.target_401_only", events.map(_s4_event_structure) == structure and events.all(func(e): return XRift.INVESTIGATE_TEXT_STAGE4 in _s4_event_text(e)))
+	var sprite := fx._art_vortex
+	var layers := fx.get_children()
+	var motes := fx._motes.duplicate(true)
+	var lift := fx._float_lift.duplicate()
+	check("s4.hot_switch.idempotent", map.refresh_stage4_lobby(false) and fx.get_children() == layers
+		and fx._art_vortex == sprite and fx._motes == motes and fx._float_lift == lift and map.bgm.stream == old_stream)
+	map.running_event_id = 0
+	map.busy = false
+	map.bgm.stream_paused = false
+	for e in events:
+		for touch in [false, true]:
+			map.player.locate(e.grid.x, e.grid.y + 1)
+			map.player.direction = 8
+			XMessageBox.transcript.clear()
+			if touch:
+				await map._on_touch_action(true)
+			else:
+				await map._on_action()
+			check("s4.P3-5.input_%d_%s" % [e.event_id, touch], str(XMessageBox.transcript).contains(XRift.INVESTIGATE_TEXT_STAGE4))
+
+	XLobbyCorruption.STAGE4_VORTEX = false
+	await frames(2)
+	check("s4.P3-5.live_off", not fx._s4_vortex_ready and fx.has_node("Stage3Vortex")
+		and events.all(func(e): return XRift.INVESTIGATE_TEXT in _s4_event_text(e)))
+	XLobbyCorruption.STAGE4_VORTEX = true
+	await frames(2)
+	check("s4.P3-5.live_on", fx._s4_vortex_ready and fx.has_node("Stage4Vortex")
+		and events.all(func(e): return XRift.INVESTIGATE_TEXT_STAGE4 in _s4_event_text(e)))
+	var wrong_size := _s4_texture(Vector2i(32, 32))
+	var wrong_type := Resource.new()
+	for fixture: Resource in [wrong_size, wrong_type]:
+		fixture.take_over_path(vortex_path)
+		await frames(2)
+		var fresh := XDB.map(4)
+		check("s4.P3-5.invalid_atlas_" + fixture.get_class(), not fx._s4_vortex_ready and fx.has_node("Stage3Vortex")
+			and events.all(func(e): return XRift.INVESTIGATE_TEXT in _s4_event_text(e))
+			and not JSON.stringify(fresh.events[XRift.VORTEX]).contains(XRift.INVESTIGATE_TEXT_STAGE4))
+		await frames(12)
+		check("s4.P3-5.cached_rejection_" + fixture.get_class(), XLobbyCorruption._stage4_vortex_checked
+			and XLobbyCorruption._stage4_vortex_cached_ref == fixture and XLobbyCorruption._stage4_vortex_atlas == null
+			and not fx._s4_vortex_ready and fx.has_node("Stage3Vortex"))
+	good.take_over_path(vortex_path)
+	await frames(2)
+	check("s4.P3-5.cache_recovery", fx._s4_vortex_ready and JSON.stringify(XDB.map(4).events[XRift.VORTEX]).contains(XRift.INVESTIGATE_TEXT_STAGE4))
+
+	var old_fx := XConfig.flag("codexScreenFx")
+	XConfig._values.codexScreenFx = false
+	await frames(2)
+	check("s4.fx_off.static_art_and_audio", fx._art_vortex.frame == 11 and fx.mote_count() == 0
+		and is_equal_approx(fx._corner_sprites[0].modulate.a, 0.12) and fx.hum_level() > 0.0)
+	XConfig._values.codexScreenFx = old_fx
+
+	var r := XLobbyCorruption.record(XState.current)
+	r["crack"] = 0
+	for i in 2:
+		var message := await act(map, XLobbyCorruption.CRACK_CELL, 2)
+		check("s4.crack_read_%d" % i, str(message).contains(XLobbyCorruption.STAGE4_CRACK_TEXT) and r.s4_crack and r.crack == 0)
+	await _test_stage4_portraits(map)
+	await _test_stage4_switches(map)
+	# 正式图尚未进仓时，清掉程序夹具路径，按真实缺件的四阶入厅路径再检查缓存。
+	good.take_over_path("user://t729-vortex-fixture.res")
+	await _test_stage4_audio(map)
+	await map.load_map(4, 14, 25, 2)
+	if not ResourceLoader.exists(vortex_path):
+		var returned := map.lobby_fx
+		check("s4.P3-5.missing_on_reentry", returned._s4_applied and not returned._s4_vortex_ready and returned.has_node("Stage3Vortex")
+			and ids.all(func(id): return XRift.INVESTIGATE_TEXT in _s4_event_text(returned._event_by_id(id))))
+	await close(map)
+
+
+func _test_stage4_portraits(map: XMapScene) -> void:
+	var message := map.message
+	XMessageBox.auto = false
+	for id in [7, 1]:
+		map.lobby_fx.after_event(id)
+		for i in 60:
+			if message._busy and not message._pending_start:
+				break
+			await frames(1)
+		var expected: Array = XLobbyCorruption.STAGE3_AFTER_LINES[id]
+		check("s4.R1.npc_portrait_%d" % id, message._busy and not message._pending_start
+			and message._face == expected[0] and message._face_index == expected[1]
+			and str(message._msg.lines).contains(XLobbyCorruption.STAGE4_AFTER_LINES[id][3]))
+		if message._busy:
+			message._terminate(0)
+		await frames(2)
+	XMessageBox.auto = true
+
+
+func _s4_ground_fixtures() -> Array[Resource]:
+	var paths := XLobbyCorruption.STAGE4_ART_PREFIX
+	var pieces: Array[Resource] = []
+	for part in ["backdrop", "backdrop_fest", "foreground", "foreground_fest", "roots", "runoff"]:
+		var art := _s4_texture(Vector2i(1392, 1584), XLobbyCorruption.FIXED_FLOAT if part == "backdrop" else Vector2i(-1, -1))
+		art.take_over_path(paths + part + ".png")
+		pieces.append(art)
+	var absent_void := Resource.new()
+	absent_void.take_over_path(paths + "void_bg.png")
+	pieces.append(absent_void)
+	return pieces
+
+
+func _test_stage4_switches(map: XMapScene) -> void:
+	var fx := map.lobby_fx
+	var pieces := _s4_ground_fixtures()
+	XLobbyCorruption.STAGE4_ART = false
+	await frames(2)
+	check("s4.switch.art", not fx._s4_art_ready and fx.has_node("Stage3Backdrop"))
+	XLobbyCorruption.STAGE4_ART = true
+	await frames(2)
+	check("s4.art.m1_procedural", pieces.size() == 7 and fx._s4_art_ready and fx.has_node("Stage4VoidFallback") and not fx.has_node("Stage3Backdrop"))
+	check("s4.art.alpha_gate", not fx.float_ok(XLobbyCorruption.FIXED_FLOAT) and not XLobbyCorruption.FIXED_FLOAT in fx.floats
+		and XLobbyCorruption.FIXED_FLOAT_S3 in fx.floats)
+	check("s4.light.corners_and_particles", fx.corner_count() == 4 and fx._corner_sprites[0].texture.get_width() == 624
+		and fx.corner_mote_count() == 32 and fx.mote_count() >= 72 and fx.mote_count() <= 80)
+	check("s4.light.monument_uses_four_lamps", fx.decay_lamp_count() == 4)
+	fx._next_bright = 0.0
+	fx._update_motes(0.0)
+	check("s4.light.burst_caps_at_80", fx.mote_count() == 80)
+	XLobbyCorruption.STAGE4_LIGHT_FX = false
+	await frames(2)
+	check("s4.switch.lights", fx.has_node("Stage3Corners") and fx.mote_count() <= 50 and not fx._s4_lamp_layer.visible)
+	XLobbyCorruption.STAGE4_LIGHT_FX = true
+	XLobbyCorruption.STAGE4_NPC_FX = false
+	await frames(2)
+	check("s4.switch.npc_fx", not fx._shape_ghost and fx._s3_npc_fx)
+	XLobbyCorruption.STAGE4_NPC_FX = true
+	fx._next_shape_ghost = 0.0
+	fx._update_shape_ghost(true)
+	check("s4.npc_shape_ghost", is_instance_valid(fx._shape_ghost) and fx._shape_ghost.scale == Vector2(1.06, 1.12))
+	XLobbyCorruption.STAGE4_NPC_LINES = false
+	var line := await act(map, XLobbyCorruption.CRACK_CELL, 2)
+	check("s4.switch.npc_lines", str(line).contains(XLobbyCorruption.CRACK_TEXTS[0]))
+	XLobbyCorruption.STAGE4_NPC_LINES = true
+	check("s4.npc_line_key", fx._after_key(7, [], true) == "s4:7" and fx._after_key(7, ["s4:7"], true).is_empty())
+	var plate := Node2D.new()
+	add_child(plate)
+	fx.start_name_glitch(plate)
+	check("s4.name_pool", XLobbyCorruption.STAGE4_NAME_GLITCH_LINES.has(fx.name_glitch_text) and fx.name_glitch_seconds() == 0.30)
+	XLobbyCorruption.STAGE4_NAME_GLITCH = false
+	fx.start_name_glitch(plate)
+	check("s4.switch.name_glitch", XLobbyCorruption.NAME_GLITCH_LINES.has(fx.name_glitch_text))
+	XLobbyCorruption.STAGE4_NAME_GLITCH = true
+	fx.clear_name_glitch()
+	plate.queue_free()
+	check("s4.ambient_pool", XLobbyCorruption.STAGE4_AMBIENT_LINES.has(fx.show_ambient().text)
+		and fx.ambient_chance() == 0.30 and fx.ambient_gap_ms() == 360000)
+	XLobbyCorruption.STAGE4_AMBIENT = false
+	check("s4.switch.ambient", fx.ambient_chance() == 0.25 and fx.ambient_gap_ms() == 480000)
+	XLobbyCorruption.STAGE4_AMBIENT = true
+	map.player.locate(14, 5)
+	check("s4.audio.full_hall", fx.hum_level() >= 0.08)
+	XLobbyCorruption.STAGE4_AUDIO_ENV = false
+	check("s4.switch.audio_env", is_zero_approx(fx.hum_level()))
+	XLobbyCorruption.STAGE4_AUDIO_ENV = true
+	XLobbyCorruption.STAGE4_ENABLED = false
+	await frames(2)
+	check("s4.switch.master", not map.refresh_stage4_lobby(false) and not fx._s4_art_ready
+		and not fx._s4_vortex_ready and fx.has_node("Stage3Backdrop"))
+	XLobbyCorruption.STAGE4_ENABLED = true
+	await frames(2)
+
+
+func _test_stage4_audio(map: XMapScene) -> void:
+	var track := XLobbyCorruption.STAGE3_BGM_TRACK
+	var audio := {"name": track, "volume": 80}
+	XLobbyCorruption.STAGE4_BGM = false
+	map.play_bgm(audio)
+	check("s4.switch.bgm", map._bgm_name == track)
+	XLobbyCorruption.STAGE4_BGM = true
+	var path := XLobbyCorruption.STAGE4_BGM_PATH
+	if not ResourceLoader.exists(path):
+		check("s4.bgm.library_resolver", XLobbyCorruption.stage4_bgm_override(4, track) == "MZre_Dungeon7")
+		map.play_bgm(audio)
+		check("s4.bgm.library_plays", map._bgm_name == "MZre_Dungeon7" and map.bgm.playing)
+		XLobbyCorruption.STAGE4_BGM = false
+		await frames(2)
+		check("s4.R1.library_live_off", map._bgm_name == track and map.bgm.playing)
+		XLobbyCorruption.STAGE4_BGM = true
+
+	var old := map.bgm.stream
+	var bad := Resource.new()
+	bad.take_over_path(path)
+	map.play_bgm(audio)
+	check("s4.P3-7.bad_file_keeps_playing", map.bgm.stream == old and map.bgm.playing and map._bgm_name == track)
+	map.bgm.stream_paused = true
+	map.apply_stage4_bgm(true, 7.0)
+	check("s4.P3-7.bad_file_resumes_old", map.bgm.stream == old and not map.bgm.stream_paused and map._bgm_name == track)
+	var direct := load(XDB.audio_path("bgm", "MZre_Dungeon7")).duplicate() as AudioStream
+	direct.take_over_path(path)
+	check("s4.bgm.direct_resolver", XLobbyCorruption.stage4_bgm_override(4, track) == path and map._resolve_bgm_path(path) == path)
+	map.play_bgm(audio)
+	check("s4.bgm.direct_play", map._bgm_name == path and map.bgm.stream == direct and map.bgm.playing)
+	XLobbyCorruption.STAGE4_ENABLED = false
+	await frames(2)
+	check("s4.R1.master_live_off", map._bgm_name == track and map._bgm_audio.name == track
+		and map.bgm.stream == old and map.bgm.playing)
+	XLobbyCorruption.STAGE4_ENABLED = true
+	map.play_bgm(audio)
+	XLobbyCorruption.STAGE4_BGM = false
+	await frames(2)
+	check("s4.R1.bgm_live_off", map._bgm_name == track and map._bgm_audio.name == track
+		and map.bgm.stream == old and map.bgm.playing)
+	XLobbyCorruption.STAGE4_BGM = true
+	map.bgm.pitch_scale = 0.96
+	map.bgm.stream_paused = true
+	map.apply_stage4_bgm(true, 7.0)
+	var fade := map.bgm.get_meta("fade_tween") as Tween
+	check("s4.bgm.release_zero_and_metadata", map.bgm.stream == direct and map._bgm_name == path
+		and map._bgm_audio.name == path and map._bgm_audio.volume == 80 and not map.bgm.stream_paused
+		and map.bgm.pitch_scale == 1.0 and map.bgm.get_playback_position() < 0.5 and fade.is_valid())
+	fade.custom_step(0.6)
+	var half_expected := linear_to_db(0.4)
+	check("s4.bgm.fade_1_2_seconds", is_equal_approx(map.bgm.volume_db, half_expected), map.bgm.volume_db)
+	check("s4.bgm.repeat_keeps_fade", map.refresh_stage4_lobby(true) and map.bgm.get_meta("fade_tween") == fade)
+	map.play_bgm({"name": ""})
+	check("s4.P3-7.empty_stops", not map.bgm.playing and map.bgm.stream == null and map._bgm_audio == null and map._bgm_name.is_empty())
+	map.play_bgm(audio)
+	var map_stream := map.bgm.stream
+	await _test_stage4_battle_bgm(map)
+	check("s4.P3-7.battle_restores_track", map.bgm.stream == map_stream and not map.bgm.stream_paused and map.bgm.pitch_scale == 1.0)
+	map.bgm.pitch_scale = 0.96
+	await map.load_map(132, 8, 3, 2)
+	check("s4.P3-7.transfer_restores_pitch", map.bgm.pitch_scale == 1.0 and map._bgm_name == "TCLH-47" and not map.refresh_stage4_lobby(true))
+	var neighbor_stream := map.bgm.stream
+	bad.take_over_path(path)
+	await map.load_map(4, 14, 25, 2)
+	check("s4.R1.bad_file_on_entry_plays_original", neighbor_stream != null and map.bgm.stream != neighbor_stream
+		and map.bgm.stream == old and map._bgm_name == track and map._bgm_audio.name == track and map.bgm.playing)
+
+
+func _test_stage4_paused_visual() -> void:
+	var pieces := _s4_ground_fixtures()
+	XLobbyCorruption.STAGE4_ENABLED = false
+	var map := await open_lobby(0)
+	var fx := map.lobby_fx
+	fx.set_process(false)
+	var old := map.bgm.stream
+	map.bgm.stream_paused = true
+	XLobbyCorruption.STAGE4_ENABLED = true
+	var switched := map.refresh_stage4_lobby(false)
+	var npc := fx._event_by_id(7)
+	var shadow := instance_from_id(int(fx._npc_fx.get(npc.get_instance_id(), 0))) as Sprite2D
+	check("s4.P3-6.synchronous_first_reveal", pieces.size() == 7 and switched and fx._s4_art_ready
+		and not fx._crack_base.visible and not fx._wall_veins_node.visible and not fx._crack_scorch.visible
+		and is_instance_valid(shadow) and is_equal_approx(shadow.self_modulate.a, 0.32)
+		and map.bgm.stream_paused and map.bgm.stream == old)
+	check("s4.P3-6.ground_drawn_before_effects", fx._art_runoff.get_index() < fx._floats_node.get_index()
+		and fx._art_runoff.get_index() < fx._motes_node.get_index() and fx._art_runoff.get_index() < fx._corners_node.get_index())
+	await close(map)
+
+
+func _test_stage4_battle_bgm(map: XMapScene) -> void:
+	map.bgm.pitch_scale = 0.96
+	map.start_battle(2, true, true, true)
+	check("s4.P3-7.battle_entry_resets_pitch", map.bgm.pitch_scale == 1.0 and map.bgm.stream_paused)
+	var battle: XBattleScene
+	for i in 300:
+		for node in map.ui.get_children():
+			if node is XBattleScene:
+				battle = node
+				break
+		if is_instance_valid(battle) and map._in_battle:
+			break
+		await get_tree().physics_frame
+	if check("s4.P3-7.battle_entered", is_instance_valid(battle) and map._in_battle):
+		battle.logic.escaped = true
+		battle.finished.emit(1)
+		for i in 300:
+			if not map._in_battle and not map.bgm.stream_paused:
+				break
+			await get_tree().physics_frame
+
+
+func _s4_connected_cells(map: XMapScene) -> Dictionary:
+	var south := Vector2i(14, 29)
+	var visited := {south: true}
+	var queue: Array[Vector2i] = [south]
+	var steps := {2: Vector2i.DOWN, 4: Vector2i.LEFT, 6: Vector2i.RIGHT, 8: Vector2i.UP}
+	var i := 0
+	while i < queue.size():
+		var here := queue[i]
+		i += 1
+		for dir in steps:
+			var there: Vector2i = here + steps[dir]
+			if not visited.has(there) and map.lower.is_valid(there) and map.lower.is_passable(here.x, here.y, dir) \
+					and map.lower.is_passable(there.x, there.y, 10 - dir):
+				visited[there] = true
+				queue.append(there)
+	return visited
+
+
+func _test_stage4_geometry_and_tianqi() -> void:
+	var points := [
+		Vector2i(14, 29), Vector2i(24, 16), Vector2i(4, 16), Vector2i(4, 6),
+		Vector2i(20, 6), Vector2i(7, 6), Vector2i(17, 6),
+		Vector2i(14, 21), Vector2i(14, 22), Vector2i(9, 26), Vector2i(8, 26),
+		Vector2i(18, 9), Vector2i(18, 8),
+	]
+	var normal: Dictionary
+	for festival in [false, true]:
+		XFest.TODAY_OVERRIDE = XFest.START if festival else "2026-12-20"
+		XFestLobby.reload_map()
+		var map := await open_lobby(0)
+		var walk := _s4_connected_cells(map)
+		var fx := map.lobby_fx
+		var stage4_events := event_digest(map)
+		var illustrated := map.events.filter(func(e): return e.character_name != "" or e.tile_id > 0).size()
+		check("s4.P3-3.passage_and_instances_%s" % festival, walk.size() == (448 if festival else 445)
+			and map.events.size() == (86 if festival else 82), [walk.size(), map.events.size()])
+		var locations: Array = points.map(func(cell): return [cell, walk.has(cell)])
+		print("[T729 P3-3] festival=", festival, " reachable=", walk.size(), " instances=", map.events.size(),
+			" current_page_art=", illustrated, " support_probes=", locations)
+		check("s4.P3-3.event_anchors_%s" % festival, fx._event_by_id(21).grid == Vector2i(9, 26)
+			and fx._event_by_id(46).grid == Vector2i(8, 26) and fx._event_by_id(82).grid == Vector2i(18, 9))
+		check("s4.P3-3.entry_and_scene_landing_%s" % festival, points.slice(0, 9).all(func(cell): return walk.has(cell)))
+		check("s4.P3-3.festival_event_positions_%s" % festival,
+			fx._event_by_id(1).grid == (Vector2i(17, 5) if festival else Vector2i(14, 10))
+			and fx._event_by_id(70).grid == (Vector2i(11, 5) if festival else Vector2i(17, 5)))
+		if festival:
+			var added := walk.keys().filter(func(cell): return not normal.has(cell))
+			check("s4.P3-3.only_red_table_added", added.size() == 3 and [Vector2i(13, 11), Vector2i(14, 11), Vector2i(15, 11)].all(func(cell): return added.has(cell)))
+			var original := map.bgm.stream
+			map.bgm.stream_paused = true
+			map.apply_stage4_bgm(true, 4.0)
+			check("s4.P3-7.festival_curve_first", map._bgm_name == XFestLobby.BGM and map.bgm.stream == original and not map.bgm.stream_paused)
+		else:
+			normal = walk
+		check("s4.P3-3.idempotence_keeps_geometry_%s" % festival, map.refresh_stage4_lobby(false)
+			and _s4_connected_cells(map) == walk and event_digest(map) == stage4_events)
+		await close(map)
+	XFest.TODAY_OVERRIDE = "2026-12-20"
+	XFestLobby.reload_map()
+
+	var tianqi := await open_lobby(0, 14, 25, true)
+	var state := XState.current
+	var before := state.flags.duplicate(true)
+	var stream := tianqi.bgm.stream
+	var fx := tianqi.lobby_fx
+	check("s4.tianqi.five_guards", not XLobbyCorruption.stage4_active() and not XRift.stage4_vortex_text_active()
+		and not tianqi.refresh_stage4_lobby(true) and not fx._s4_applied and fx.get_node_or_null("Stage4Backdrop") == null
+		and fx._event_by_id(XRift.RIFT4) == null and fx._event_by_id(XRift.RIMURU_EV) == null and fx._event_by_id(XRift.MOB4_EV) == null
+		and tianqi.bgm.stream == stream and state.flags == before)
+	var line := await act(tianqi, XLobbyCorruption.CRACK_CELL, 2)
+	check("s4.tianqi.no_stage4_save_keys", str(line).contains(XLobbyCorruption.CRACK_TEXTS[0])
+		and not state.flags.has(XLobbyCorruption.FLAG_KEY))
+	await close(tianqi)
+
+
+func _test_stage4_pixel_paths() -> void:
+	for comic_enabled in [false, true]:
+		XRift.RIFT4_ANIM = comic_enabled
+		XLobbyCorruption.STAGE4_ENABLED = false
+		XConfig.whisper_mark("rift4")
+		var entry := Vector2i(4, 16) if comic_enabled else Vector2i(14, 29)
+		var map := await open_lobby(0, entry.x, entry.y)
+		var expected := map._bgm_name
+		var fx := map.lobby_fx
+		var ev := fx._event_by_id(XRift.RIFT4)
+		var commands: Array = XRift._rift4_event().pages[1].list
+		var hook := commands.find_custom(func(c): return c.code == 355 and c.parameters[0] == "CodexRift4.refreshLobby();")
+		check("s4.pixel.hook_inside_correct_branch_%s" % comic_enabled, hook > 0
+			and commands[hook - 1].code == 205 and commands[hook + 1].code == 223 and commands[hook].indent == int(comic_enabled))
+		# 走和自然触发相同的 B 页。同步页索引，避免验收夹具留下假自动页后反复重播。
+		XState.current.set_self_switch(4, XRift.RIFT4, "A", false)
+		XState.current.set_self_switch(4, XRift.RIFT4, "B", true)
+		map.refresh_events()
+		(XConfig._values.codexWhisperSeen as Array).erase("rift4")
+		XLobbyCorruption.STAGE4_ENABLED = true
+		var old_stream := map.bgm.stream
+		var old_player := map.player.grid
+		var entry_camera := map.camera.get_screen_center_position()
+		map.run_event(ev)
+		check("s4.pixel.playing_old_curve_%s" % comic_enabled, map.running_event_id == XRift.RIFT4 and ev.page_index == 1 and not fx._s4_applied
+			and map.bgm.stream == old_stream and not map.bgm.stream_paused)
+		var paused := false
+		for i in TIMEOUT_FRAMES:
+			if fx._s4_applied:
+				break
+			paused = paused or map.bgm.stream_paused
+			await get_tree().physics_frame
+		check("s4.pixel.hot_cut_and_bgm_%s" % comic_enabled, fx._s4_applied and not paused and not map.bgm.stream_paused
+			and map._bgm_name != expected and map.bgm.stream != old_stream and XLobbyCorruption.record(XState.current).maxStage == 4)
+		print("[T729 P3-4] pixel_else=", comic_enabled, " entry=", entry, " player_at_reveal=", map.player.grid,
+			" camera_before=", entry_camera, " camera_at_reveal=", map.camera.get_screen_center_position())
+		check("s4.P3-4.pixel_camera_keeps_player_%s" % comic_enabled, map.player.grid == old_player
+			and map.camera.get_screen_center_position() == entry_camera)
+		await shot("t729_pixel_reveal_%s.png" % comic_enabled)
+		for i in TIMEOUT_FRAMES:
+			if not map.busy:
+				break
+			await get_tree().physics_frame
+		check("s4.pixel.completes_%s" % comic_enabled, not map.busy and XState.current.self_switch(4, XRift.RIFT4, "A"),
+			[map.running_event_id, map.busy, XState.current.self_switch(4, XRift.RIFT4, "A")])
+		await close(map)
+	XRift.RIFT4_ANIM = true
 
 
 func _test_stage3_audio() -> void:

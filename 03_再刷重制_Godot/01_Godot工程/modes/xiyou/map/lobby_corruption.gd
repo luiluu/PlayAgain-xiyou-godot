@@ -33,6 +33,19 @@ static var STAGE3_INVESTIGATIONS := true  # 3.7 A 裂纹三段＋新调查点
 static var STAGE3_NAME_GLITCH := true     # 3.7 B 地图名牌偶发闪字
 static var STAGE3_AMBIENT := true         # 3.7 C 三阶新小字与频次微调
 ## 测试用：> 0 时直接当作这个阶段
+# 四阶各组可独立退回三阶；邻厅艺术与闷鸣分开门控。
+static var STAGE4_ENABLED := true
+static var STAGE4_ART := true
+static var STAGE4_VORTEX := true
+static var STAGE4_LIGHT_FX := true
+static var STAGE4_BGM := true
+static var STAGE4_AUDIO_ENV := true
+static var STAGE4_NPC_FX := true
+static var STAGE4_NPC_LINES := true
+static var STAGE4_NAME_GLITCH := true
+static var STAGE4_AMBIENT := true
+static var STAGE4_ADJACENT := true
+
 static var STAGE_OVERRIDE := 0
 ## 没有 XRift（漩涡二阶段还没合进来）时的阶段：本次整包定 2
 const FALLBACK_STAGE := 2
@@ -67,6 +80,20 @@ static var DECAY_MOLD_TEX := "res://content/lobby/decay_mold_stage3.png"
 static var DECAY_LAMP_TEX := "res://content/lobby/decay_lamp_stage3.png"
 static var WHISPER_AUDIO := "res://content/lobby/rift_whisper_stage3.ogg"
 const STAGE3_ART_DIR := "res://content/lobby/"
+const STAGE4_ART_PREFIX := STAGE3_ART_DIR + "hall_stage4_"
+const STAGE4_VORTEX_PATH := STAGE4_ART_PREFIX + "vortex.png"
+const STAGE4_BGM_PATH := STAGE4_ART_PREFIX + "bgm.ogg"
+const STAGE4_BGM_FALLBACK := "MZre_Dungeon7"
+const STAGE4_FLAME_PATH := STAGE3_ART_DIR + "rift_flame_stage4.ogg"
+const STAGE4_MAP_SIZE := Vector2(1392, 1584)
+const STAGE4_VORTEX_SIZE := Vector2(2688, 1344)
+const STAGE4_VORTEX_STAT_MS := 1000
+static var _stage4_vortex_checked := false
+static var _stage4_vortex_cached_ref: Resource
+static var _stage4_vortex_atlas: Texture2D
+static var _stage4_vortex_next_stat := 0
+static var _stage4_vortex_mtime := 0
+static var _stage4_vortex_import_mtime := 0
 const STAGE3_RIFT_EVENT := 75
 
 ## 原事件跑完后追加的一句：事件号 → [脸图, 脸号, 名字, 文字]（名字空＝旁白）
@@ -89,6 +116,15 @@ const STAGE3_AFTER_LINES := {
 	21: ["", 0, "", "……镜子里站着两个人。另一个就在你肩后半步。回过头，身后什么也没有。"],
 	25: ["", 0, "", "……木桩上那道旧刀痕，像是自己合上了。它底下的影子斜着，一直指着大厅中间。"],
 }
+const STAGE4_AFTER_LINES := {
+	50: ["", 0, "讨债人", "地都塌成这样了，居然还敢往这儿跑？……行，账簿没掉进底下，你的买卖照算。"],
+	7: ["People12", 6, "大工匠", "我说里头是空的吧！这下全塌透了。我刚拿那些黑根把几块浮砖搭住了，凑合能走，别往下看。"],
+	1: ["Evil1", 6, "奥尔夫尼", "连这间屋子自己都保不住原来的模样了……好在南边刚来了一位不简单的新客，门后倒是清静。"],
+	40: ["", 0, "魂灯商人", "灯芯早灭了，现在烧着的是别处的冷火……南边那道蓝光，把好些乱窜的东西挡在了门外。"],
+	21: ["", 0, "", "……镜子里还是站着你。只是它的影子贴在镜框边上，慢了一拍，才收回去。"],
+	25: ["", 0, "", "……木桩底下的枯根已经缠上来了。摸上去不再像木头，倒有点像干硬的骨头。"],
+}
+const STAGE4_CRACK_TEXT := "旧刀痕被一圈冷黑的焦印盖住了。缝口边浮着几粒淡淡的蓝星，先前掉下来的那东西，一点痕迹也没留下。"
 const MIRROR_EVENT := 21
 const MIRROR_CELL := Vector2i(9, 26)
 const STUMP_EVENT := 25
@@ -98,6 +134,7 @@ const STAGE3_NPC_REFRESH := 0.05
 ## 偶尔冒气泡的人：讨债人两个小弟、猫哥。气泡号：6 汗滴、8 省略号
 const BUBBLE_EVENTS := [51, 52, 24]
 const STAGE3_BUBBLE_EVENTS := [51, 52, 24, 7, 14]
+const STAGE4_BUBBLE_EVENTS := [51, 52, 24, 7, 14, 40, 17]
 const BUBBLE_IDS := [6, 8]
 ## 可调查格（踩在上面按确认键）
 const CRACK_CELL := Vector2i(14, 22)
@@ -126,6 +163,11 @@ const NAME_GLITCH_GAP_MS := 5 * 60 * 1000
 const NAME_GLITCH_CHANCE := 0.25
 const NAME_GLITCH_DELAY := 1.1
 const NAME_GLITCH_SECONDS := 0.28
+const STAGE4_NAME_GLITCH_LINES := ["方桌残厅", "无底大厅", "？桌？厅", "方桌……？", "旧厅遗骸"]
+const STAGE4_AMBIENT_LINES := [
+	"脚下的石板，好像悬在半空。", "漩涡边上，燃着一圈发冷的黑火。", "刚才有道影子，轮廓不太像人。",
+	"墙上那几幅画，里头已经空了。", "四个角落的风，冷热都不一样。", "南边那扇门后头，倒比这里安稳些。",
+]
 const MAX_MOTES := 28
 const HUM_FAR := 9.0
 const HUM_NEAR := 2.0
@@ -180,6 +222,12 @@ const STAGE3_CORNERS := [
 	{"id": "famine", "cell": Vector2i(5, 23), "base": Color("#C8B57C"), "mote": Color("#2A2520"), "accent": Color("#B83B3B")},
 	{"id": "plague", "cell": Vector2i(23, 23), "base": Color("#6FA856"), "mote": Color("#5E3A73"), "accent": Color("#6FA856")},
 ]
+const STAGE4_CORNER_RADIUS := 6.5
+const STAGE4_CORNER_COLORS := [Color("#5EB5FF"), Color("#FF6A2A"), Color("#B89A52"), Color("#6AD44E")]
+const STAGE4_CORNER_CENTERS := [Vector2(6.5, 10.5), Vector2(22.5, 10.5), Vector2(6.5, 23.5), Vector2(22.5, 23.5)]
+const STAGE4_MOTE_AREAS := [Rect2(3, 5, 9, 13), Rect2(17, 5, 9, 13), Rect2(3, 18, 9, 12), Rect2(17, 18, 9, 12)]
+const STAGE4_MOTE_DRIFT := [Vector2(5, 7), Vector2(0, -14), Vector2(3, 10), Vector2(0, -7)]
+const STAGE4_EMBER_COLORS := [Color("#5CD4FF"), Color("#8F5CEB")]
 ## 墙面与高塔之门蚀骨纹位置（Map004 实测墙格；北隔墙横贴 2×1 限 y=8，东西墙竖贴 1×2 避开 y=16 通道）
 const STAGE3_GATE_CELL := Vector2i(13, 3)     # 3×2 跨 (13..15, 3..4)，中空留 (14, 3..4) 门洞
 const STAGE3_NORTH_WALLS := [Vector2i(10, 8), Vector2i(17, 8)]
@@ -241,6 +289,22 @@ var floats: Array[Vector2i] = []
 var _float_lift := {}        # 格 → 当前抬起像素
 var _t := 0.0
 var _s3 := false             # 建层时是否处于三阶激活态（非天启篇、总闸开、stage >= 3）
+var _s4_applied := false
+var _s4_art_ready := false
+var _s4_vortex_ready := false
+var _s4_art_requested := false
+var _s4_floor_images: Array[Image] = []
+var _art_void: Node2D
+var _art_vortex_s3: Texture2D
+var _s4_lighting := false
+var _s4_lamp_layer: Node2D
+var _s4_motes := false
+var _s4_flame: AudioStreamPlayer2D
+var _next_flame := 0.0
+var _flame_left := 0.0
+var _next_shape_ghost := 0.0
+var _shape_ghost: Sprite2D
+var _ambient_is_stage4 := false
 var _cracks: Array = []      # [PackedVector2Array]
 var _crack_base: Node2D
 var _crack_glow: Node2D
@@ -352,6 +416,81 @@ static func stage3_active(s: Variant = false) -> bool:
 	return ENABLED and STAGE3_ENABLED and stage() >= 3 and st is XState and not XTianqi.active(st)
 
 
+static func stage4_active(s: Variant = false) -> bool:
+	var st: Variant = XState.current if s is bool else s
+	return ENABLED and STAGE3_ENABLED and STAGE4_ENABLED and st is XState \
+		and not XTianqi.active(st) and XRift.stage() >= 4 and (STAGE_OVERRIDE <= 0 or STAGE_OVERRIDE >= 4)
+
+
+## Group B 的贴图和事件正文共用同一个加载及尺寸判定。
+static func stage4_vortex_texture(s: XState) -> Texture2D:
+	if not STAGE4_VORTEX or not stage4_active(s):
+		_stage4_vortex_checked = false
+		return null
+	var cached := ResourceLoader.get_cached_ref(STAGE4_VORTEX_PATH)
+	var now := Time.get_ticks_msec()
+	var disk_changed := false
+	if not _stage4_vortex_checked or now >= _stage4_vortex_next_stat:
+		var mtime := FileAccess.get_modified_time(STAGE4_VORTEX_PATH)
+		var import_mtime := FileAccess.get_modified_time(STAGE4_VORTEX_PATH + ".import")
+		disk_changed = _stage4_vortex_next_stat != 0 and (
+			mtime != _stage4_vortex_mtime or import_mtime != _stage4_vortex_import_mtime)
+		_stage4_vortex_mtime = mtime
+		_stage4_vortex_import_mtime = import_mtime
+		_stage4_vortex_next_stat = now + STAGE4_VORTEX_STAT_MS
+	if _stage4_vortex_checked and cached == _stage4_vortex_cached_ref and not disk_changed:
+		return _stage4_vortex_atlas
+	# 内存替换立即认；磁盘只查时间戳，缺件、加载失败和错尺寸也缓存。
+	_stage4_vortex_cached_ref = cached
+	var atlas := cached as Texture2D
+	if (cached == null or disk_changed) and ResourceLoader.exists(STAGE4_VORTEX_PATH, "Texture2D"):
+		atlas = ResourceLoader.load(STAGE4_VORTEX_PATH, "Texture2D", ResourceLoader.CACHE_MODE_IGNORE) as Texture2D
+	_stage4_vortex_atlas = atlas if atlas != null and atlas.get_size() == STAGE4_VORTEX_SIZE else null
+	_stage4_vortex_checked = true
+	return _stage4_vortex_atlas
+
+
+static func _load_stage4_texture(path: String, size: Vector2) -> Texture2D:
+	if not ResourceLoader.exists(path, "Texture2D"):
+		return null
+	var texture := load(path) as Texture2D
+	return texture if texture != null and texture.get_size() == size else null
+
+
+static func stage4_bgm_override(map_id: int, bgm_name: String) -> String:
+	if map_id != MAP_ID or bgm_name != STAGE3_BGM_TRACK or not STAGE4_BGM \
+			or not stage4_active() or XFestLobby.decor():
+		return bgm_name
+	return STAGE4_BGM_PATH if ResourceLoader.exists(STAGE4_BGM_PATH) else STAGE4_BGM_FALLBACK
+
+
+func _stage4_on() -> bool:
+	return _s4_applied and host.map_id == MAP_ID and stage4_active()
+
+
+func refresh_stage4() -> bool:
+	var s := XState.current
+	if not is_instance_valid(host) or not host.is_inside_tree() or host.map_id != MAP_ID or not stage4_active(s):
+		return false
+	if _s4_applied:
+		_refresh_vortex_art()
+		return true
+	var r := record(s)
+	r["maxStage"] = maxi(int(r.get("maxStage", 1)), 4)
+	_s4_applied = true
+	XRift.clear_cache()
+	_rebuild_stage_art()
+	_prepare_stage4_atmosphere()
+	clear_name_glitch()
+	if is_instance_valid(_ambient):
+		_ambient.hide()
+		_ambient.queue_free()
+		_ambient = null
+	XRift.sync_live_vortex_text(host.events)
+	_maybe_ambient.call_deferred()
+	return true
+
+
 func _s3_ground() -> bool:
 	return _s3 and STAGE3_ENABLED and STAGE3_GROUND
 
@@ -418,9 +557,11 @@ func setup(map: XMapScene) -> void:
 	z_index = -9   # 在下层图块（-10）之上、人物（0）之下
 	rng.randomize()
 	var s := XState.current
+	_s4_applied = stage4_active(s)
 	if s and not XTianqi.active(s):
 		var r := record(s)
-		r["maxStage"] = maxi(int(r.get("maxStage", 1)), stage())
+		var stage_seen := 4 if _s4_applied else mini(stage(), 3)
+		r["maxStage"] = maxi(int(r.get("maxStage", 1)), stage_seen)
 	_s3 = stage3_active(s)
 	if _s3:
 		_atmosphere_rng.randomize()
@@ -433,8 +574,11 @@ func setup(map: XMapScene) -> void:
 	_s3_stump = _s3 and STAGE3_STUMP
 	_s3_investigations = _s3 and STAGE3_INVESTIGATIONS
 	_build_desat()
-	_build_stage3_art()
+	_build_stage_art()
+	_s4_lighting = _stage4_on() and STAGE4_LIGHT_FX
 	_build_corners()
+	if _s4_applied:
+		XRift.sync_live_vortex_text(host.events)
 	_build_decay_molds()
 	_build_cracks()
 	_pick_floats()
@@ -457,7 +601,26 @@ func setup(map: XMapScene) -> void:
 		_next_wall_tremor = rng.randf_range(5.0, 8.0)
 	_next_bright = rng.randf_range(STAGE3_BRIGHT_MIN, STAGE3_BRIGHT_MAX) if _s3_four_colors() else rng.randf_range(20.0, 30.0)
 	_decay_next_flicker = rng.randf_range(STAGE3_DECAY_FLICKER_MIN, STAGE3_DECAY_FLICKER_MAX)
+	if _s4_applied:
+		_prepare_stage4_atmosphere()
 	_maybe_ambient.call_deferred()
+
+
+func _prepare_stage4_atmosphere() -> void:
+	_next_npc_refresh = _t
+	_next_shape_ghost = _t + rng.randf_range(9.0, 16.0)
+	_next_flame = rng.randf_range(38.0, 62.0)
+	if STAGE4_AUDIO_ENV:
+		_whisper_in = _atmosphere_rng.randf_range(55.0, 85.0)
+	if STAGE4_NPC_FX:
+		_next_bubble = rng.randf_range(42.0, 80.0)
+	# 漫画遮挡期可暂停本节点逐帧处理，露底前这里同步提交全部视觉状态。
+	var fest := XFestLobby.decor()
+	_update_ground_fx(fest)
+	_update_lighting(0.0, fest)
+	_update_motes(0.0)
+	_motes_node.queue_redraw()
+	_update_tint()
 
 
 func _exit_tree() -> void:
@@ -495,7 +658,7 @@ func _stage3_texture(file: String) -> Texture2D:
 	return load(path) as Texture2D if ResourceLoader.exists(path) else null
 
 
-func _stage3_sprite(label: String, tex: Texture2D, z: int) -> Sprite2D:
+func _art_sprite(label: String, tex: Texture2D, z: int) -> Sprite2D:
 	if tex == null:
 		return null
 	var sprite := Sprite2D.new()
@@ -508,10 +671,92 @@ func _stage3_sprite(label: String, tex: Texture2D, z: int) -> Sprite2D:
 	return sprite
 
 
-## Only paint is replaced. The live tilemaps still supply passage, events and coordinates.
-func _build_stage3_art() -> void:
-	if not stage3_on():
-		return
+## 图层只管画面。通行和事件继续由原 Map004 驱动。
+func _build_stage_art() -> void:
+	_s4_art_requested = _stage4_on() and STAGE4_ART
+	_s4_art_ready = _s4_art_requested and _build_stage4_ground()
+	if not _s4_art_ready:
+		_build_stage3_ground()
+	if stage3_on():
+		_art_vortex_event = _event_by_id(STAGE3_RIFT_EVENT)
+		_art_vortex_s3 = _stage3_texture("hall_stage3_vortex.png")
+		_refresh_vortex_art()
+	_update_stage3_art(XFestLobby.decor())
+
+
+func _rebuild_stage_art() -> void:
+	for node in [_art_backdrop, _art_foreground, _art_runoff, _art_roots, _art_void]:
+		if is_instance_valid(node):
+			remove_child(node)
+			node.queue_free()
+	if _art_upper_hidden and is_instance_valid(_art_upper):
+		_art_upper.show()
+	_art_upper_hidden = false
+	_desat.show()
+	_art_backdrop = null
+	_art_foreground = null
+	_art_runoff = null
+	_art_roots = null
+	_art_void = null
+	_art_variant = -1
+	_art_backdrops.clear()
+	_art_foregrounds.clear()
+	_s4_floor_images.clear()
+	_build_stage_art()
+	# 新底图与根脉和旧浮砖、裂纹、光尘用同一 Z 层，热切后仍按建图顺序绘制。
+	var ground_order := _desat.get_index() + 1
+	var art_layers := [_art_void, _art_backdrop, _art_foreground, _art_roots, _art_runoff]
+	for node in get_children():
+		if node in art_layers:
+			move_child(node, ground_order)
+			ground_order += 1
+	_pick_floats()
+	_floats_node.queue_redraw()
+
+
+func _build_stage4_ground() -> bool:
+	var textures: Array[Texture2D] = []
+	for part in ["backdrop", "backdrop_fest", "foreground", "foreground_fest", "roots", "runoff"]:
+		var texture := _load_stage4_texture(STAGE4_ART_PREFIX + part + ".png", STAGE4_MAP_SIZE)
+		if texture == null:
+			return false
+		textures.append(texture)
+	_art_backdrops.assign([textures[0], textures[1]])
+	_art_foregrounds.assign([textures[2], textures[3]])
+	for i in 2:
+		var image := textures[i].get_image()
+		if image != null and image.is_compressed() and image.decompress() != OK:
+			image = null
+		_s4_floor_images.append(image)
+	_art_upper = host.upper
+	_art_void = _art_sprite("Stage4Void", _load_stage4_texture(STAGE4_ART_PREFIX + "void_bg.png", STAGE4_MAP_SIZE), -10)
+	if _art_void == null:
+		_art_void = _layer(_draw_stage4_void)
+		_art_void.name = "Stage4VoidFallback"
+		_art_void.z_as_relative = false
+		_art_void.z_index = -10
+	_art_backdrop = _art_sprite("Stage4Backdrop", textures[0], -9)
+	_art_foreground = _art_sprite("Stage4Foreground", textures[2], 10)
+	_art_roots = _art_sprite("Stage4Roots", textures[4], -9)
+	_art_runoff = _art_sprite("Stage4Runoff", textures[5], -9)
+	return true
+
+
+func _draw_stage4_void() -> void:
+	_art_void.draw_rect(Rect2(Vector2.ZERO, STAGE4_MAP_SIZE), Color("#100C1C"))
+	for i in STAGE4_CORNER_CENTERS.size():
+		var ink: Color = STAGE4_CORNER_COLORS[i]
+		var point: Vector2 = STAGE4_CORNER_CENTERS[i] * TS
+		for ring in range(5, 0, -1):
+			_art_void.draw_circle(point, ring * 46.0, Color(ink, 0.008))
+	var stars := RandomNumberGenerator.new()
+	stars.seed = 0x729
+	for i in 160:
+		var point := Vector2(stars.randf() * STAGE4_MAP_SIZE.x, stars.randf() * STAGE4_MAP_SIZE.y)
+		_art_void.draw_circle(point, stars.randf_range(0.7, 1.8), Color(0.60, 0.53, 0.78, stars.randf_range(0.15, 0.45)))
+
+
+func _build_stage3_ground() -> void:
 	if _s3_decay():
 		var ground := _stage3_texture("hall_stage3_backdrop.png")
 		var front := _stage3_texture("hall_stage3_foreground.png")
@@ -521,26 +766,48 @@ func _build_stage3_art() -> void:
 			_art_upper = host.upper
 			_art_backdrops.assign([ground, fest_ground])
 			_art_foregrounds.assign([front, fest_front])
-			_art_backdrop = _stage3_sprite("Stage3Backdrop", ground, -9)
-			# The festival banner is at 11, so it retains its original priority.
-			_art_foreground = _stage3_sprite("Stage3Foreground", front, 10)
+			_art_backdrop = _art_sprite("Stage3Backdrop", ground, -9)
+			_art_foreground = _art_sprite("Stage3Foreground", front, 10)
 	if _s3_four_colors():
-		_art_runoff = _stage3_sprite("Stage3Runoff", _stage3_texture("hall_stage3_runoff.png"), -9)
-		_art_roots = _stage3_sprite("Stage3Roots", _stage3_texture("hall_stage3_roots.png"), -9)
-	_art_vortex_event = _event_by_id(STAGE3_RIFT_EVENT)
-	if is_instance_valid(_art_vortex_event):
-		_art_vortex = _stage3_sprite("Stage3Vortex", _stage3_texture("hall_stage3_vortex.png"), -7)
-		if _art_vortex != null:
+		_art_runoff = _art_sprite("Stage3Runoff", _stage3_texture("hall_stage3_runoff.png"), -9)
+		_art_roots = _art_sprite("Stage3Roots", _stage3_texture("hall_stage3_roots.png"), -9)
+
+
+func _refresh_vortex_art() -> void:
+	if not is_instance_valid(_art_vortex_event):
+		return
+	var stage4_texture := stage4_vortex_texture(XState.current) if _s4_applied else null
+	var texture := stage4_texture if stage4_texture != null else _art_vortex_s3
+	var ready := stage4_texture != null
+	var readiness_changed := _s4_vortex_ready != ready
+	if not readiness_changed and _art_vortex != null and _art_vortex.texture == texture:
+		return
+	_s4_vortex_ready = ready
+	if texture != null:
+		var label := "Stage4Vortex" if ready else "Stage3Vortex"
+		if _art_vortex == null:
+			_art_vortex = _art_sprite(label, texture, -7)
 			_art_vortex.centered = true
-			_art_vortex.position = Vector2(CENTER * TS) + Vector2(TS * 0.5, 8.0)
 			_art_vortex.hframes = 8
 			_art_vortex.vframes = 4
-	_update_stage3_art(XFestLobby.decor())
+		if _art_vortex.texture != texture:
+			_art_vortex.texture = texture
+			_art_vortex.name = label
+		_art_vortex.position = cell_px(CENTER) if ready else Vector2(CENTER * TS) + Vector2(TS * 0.5, 8.0)
+	elif _art_vortex != null:
+		if _art_vortex_hidden:
+			_art_vortex_event.material = _art_vortex_material
+			_art_vortex_hidden = false
+		remove_child(_art_vortex)
+		_art_vortex.queue_free()
+		_art_vortex = null
+	if readiness_changed:
+		XRift.sync_live_vortex_text(host.events)
 
 
 func _update_stage3_art(fest: bool) -> void:
 	if _art_backdrop != null:
-		var decay := _s3_decay()
+		var decay := _s4_art_ready or _s3_decay()
 		var variant := int(fest)
 		if _art_variant != variant:
 			_art_variant = variant
@@ -552,7 +819,10 @@ func _update_stage3_art(fest: bool) -> void:
 		if is_instance_valid(_art_upper):
 			_art_upper.visible = not decay
 			_art_upper_hidden = decay
-	var colors := _s3_four_colors()
+	if _art_void != null:
+		var glow := 0.96 + 0.04 * sin(_t * TAU / 9.0) if fx_on() else 1.0
+		_art_void.modulate = Color(glow, glow, glow)
+	var colors := _s4_art_ready or _s3_four_colors()
 	if _art_runoff != null:
 		_art_runoff.visible = colors
 	if _art_roots != null:
@@ -576,7 +846,8 @@ func _update_stage3_art(fest: bool) -> void:
 				_art_vortex_event.material = _art_vortex_material
 			_art_vortex_hidden = show_rift
 		if show_rift:
-			_art_vortex.frame = int(_t * 12.0) % 32 if fx_on() else 8
+			var fps := 14.0 if _s4_vortex_ready else 12.0
+			_art_vortex.frame = int(_t * fps) % 32 if fx_on() else (11 if _s4_vortex_ready else 8)
 			_art_vortex.modulate.a = _art_vortex_event.opacity / 255.0
 
 
@@ -613,15 +884,20 @@ func _build_desat() -> void:
 ## 主厅四角四线贴地渗色（仅三阶且 STAGE3_FOUR_COLORS 开着时构建；最大不透明度 0.18，7.0 秒错相呼吸）
 func _build_corners() -> void:
 	_corner_sprites.clear()
-	if not _s3_four_colors():
+	if not (_s4_lighting or _s3_four_colors()):
 		return
 	_corners_node = Node2D.new()
-	_corners_node.name = "Stage3Corners"
+	_corners_node.name = "Stage4Corners" if _s4_lighting else "Stage3Corners"
 	add_child(_corners_node)
-	var sz := int(STAGE3_CORNER_RADIUS * 2 * TS)
-	for cfg in STAGE3_CORNERS:
+	var radius := STAGE4_CORNER_RADIUS if _s4_lighting else STAGE3_CORNER_RADIUS
+	var sz := int(radius * 2 * TS)
+	for i in STAGE3_CORNERS.size():
+		var cfg: Dictionary = STAGE3_CORNERS[i]
 		var base: Color = cfg.base
 		var mote: Color = cfg.mote
+		if _s4_lighting:
+			base = STAGE4_CORNER_COLORS[i]
+			mote = base
 		var core := base.lerp(mote, 0.45)
 		var g := Gradient.new()
 		g.set_color(0, Color(core.r, core.g, core.b, 1.0))
@@ -636,11 +912,66 @@ func _build_corners() -> void:
 		tex.height = sz
 		var sp := Sprite2D.new()
 		sp.texture = tex
-		sp.position = cell_px(cfg.cell)
+		sp.position = STAGE4_CORNER_CENTERS[i] * TS if _s4_lighting else cell_px(cfg.cell)
 		sp.modulate.a = STAGE3_CORNER_ALPHA_STATIC if not fx_on() else STAGE3_CORNER_ALPHA * 0.8
-		sp.visible = _art_runoff == null
+		sp.visible = _s4_lighting or _art_runoff == null or _s4_art_ready
 		_corners_node.add_child(sp)
 		_corner_sprites.append(sp)
+
+
+func _update_lighting(dt: float, fest: bool) -> void:
+	var stage4_light := _stage4_on() and STAGE4_LIGHT_FX
+	if _s4_lighting != stage4_light:
+		_s4_lighting = stage4_light
+		if _corners_node != null:
+			remove_child(_corners_node)
+			_corners_node.queue_free()
+			_corners_node = null
+		_build_corners()
+	if _corners_node != null:
+		_corners_node.visible = stage4_light or _s3_four_colors()
+		var base := 0.12 if stage4_light else STAGE3_CORNER_ALPHA_STATIC
+		var peak := 0.24 if stage4_light else STAGE3_CORNER_ALPHA
+		var period := 6.5 if stage4_light else STAGE3_CORNER_BREATH
+		var fx := fx_on()
+		for i in _corner_sprites.size():
+			_corner_sprites[i].visible = stage4_light or _art_runoff == null or _s4_art_ready
+			var breath := 0.5 + 0.5 * sin(_t * TAU / period + i * TAU / 4.0)
+			var floor_alpha := base if stage4_light else 0.10
+			_corner_sprites[i].modulate.a = lerpf(floor_alpha, peak, breath) if fx else base
+
+	_update_decay(dt, fest)
+	if stage4_light and _s4_lamp_layer == null:
+		_build_stage4_lamps()
+	if _s4_lamp_layer == null:
+		return
+	_s4_lamp_layer.visible = stage4_light
+	if not stage4_light:
+		return
+	var monument := XHonghuangMonument.monument_active(XState.current)
+	for i in STAGE3_DECAY_LAMPS.size():
+		var lamp := _s4_lamp_layer.get_child(i + 1) as Sprite2D
+		var cfg: Dictionary = STAGE3_DECAY_LAMPS[i]
+		lamp.visible = not (fest and cfg.fest_hide) and not (monument and cfg.get("monument_hide", false))
+		var wave := absf(sin(_decay_flicker_left * TAU / STAGE3_DECAY_FLICKER_DUR))
+		lamp.modulate.a = 0.58 + 0.24 * wave if fx_on() else 0.58
+
+
+func _build_stage4_lamps() -> void:
+	_s4_lamp_layer = Node2D.new()
+	_s4_lamp_layer.name = "Stage4Lights"
+	_s4_lamp_layer.z_as_relative = false
+	_s4_lamp_layer.z_index = 15
+	add_child(_s4_lamp_layer)
+	var dim := Node2D.new()
+	dim.draw.connect(func(): dim.draw_rect(Rect2(Vector2.ZERO, STAGE4_MAP_SIZE), Color(0.05, 0.02, 0.13, 0.13)))
+	_s4_lamp_layer.add_child(dim)
+	var halo := _make_lamp_dim_tex(Color(0.36, 0.72, 0.97, 0.45), Color(0.33, 0.14, 0.62, 0.36))
+	for cfg in STAGE3_DECAY_LAMPS:
+		var lamp := Sprite2D.new()
+		lamp.texture = halo
+		lamp.position = cell_px(cfg.cell)
+		_s4_lamp_layer.add_child(lamp)
 
 
 ## 裂纹：固定种子，从漩涡边缘向外辐射，最长 3 格；正南那条固定通到可调查的裂缝格；三阶先在底下叠 11×11 次生网
@@ -1236,11 +1567,11 @@ func _draw_decay_dim(n: Node2D, rect: Rect2) -> void:
 	n.draw_rect(rect, Color(0.05, 0.04, 0.08, 1.0), true)
 
 
-func _make_lamp_dim_tex() -> GradientTexture2D:
+func _make_lamp_dim_tex(core := Color(0.36, 0.28, 0.13, 0.45), ring := Color(0.08, 0.07, 0.11, 0.36)) -> GradientTexture2D:
 	var g := Gradient.new()
-	g.set_color(0, Color(0.36, 0.28, 0.13, 0.45))   # 中心病态昏黄暗火
+	g.set_color(0, core)   # 中心病态昏黄暗火
 	g.set_color(1, Color(0.05, 0.04, 0.08, 0.0))    # 必须在 add_point 之前改末点，确保外缘平滑归零透明
-	g.add_point(0.38, Color(0.08, 0.07, 0.11, 0.36)) # 中圈烟熏压暗阴影
+	g.add_point(0.38, ring) # 中圈烟熏压暗阴影
 	var tex := GradientTexture2D.new()
 	tex.gradient = g
 	tex.fill = GradientTexture2D.FILL_RADIAL
@@ -1254,14 +1585,14 @@ func _make_lamp_dim_tex() -> GradientTexture2D:
 func _update_decay(dt: float, fest: bool) -> void:
 	var on := _s3_decay()
 	if _decay_molds_node != null:
-		_decay_molds_node.visible = on
+		_decay_molds_node.visible = on and not _s4_art_ready
 	if _decay_furniture_node != null:
-		_decay_furniture_node.visible = on
+		_decay_furniture_node.visible = on and not _s4_art_ready
 	if _decay_plants_node != null:
-		_decay_plants_node.visible = on
+		_decay_plants_node.visible = on and not _s4_art_ready
 	if _decay_light_node != null:
-		_decay_light_node.visible = on
-	if not on:
+		_decay_light_node.visible = on and not _s4_lighting
+	if not (on or _s4_lighting):
 		_decay_dim_alpha = 0.0
 		return
 	var fest_i := 1 if fest else 0
@@ -1291,10 +1622,10 @@ func _update_decay(dt: float, fest: bool) -> void:
 			_decay_next_flicker -= dt
 			if _decay_next_flicker <= 0.0:
 				_decay_flicker_left = STAGE3_DECAY_FLICKER_DUR
-				_decay_next_flicker = rng.randf_range(STAGE3_DECAY_FLICKER_MIN, STAGE3_DECAY_FLICKER_MAX)
+				_decay_next_flicker = rng.randf_range(8.0, 14.0) if _s4_lighting else rng.randf_range(STAGE3_DECAY_FLICKER_MIN, STAGE3_DECAY_FLICKER_MAX)
 	else:
 		_decay_flicker_left = 0.0
-	_decay_dim_alpha = STAGE3_DECAY_DIM_BASE + flicker_add
+	_decay_dim_alpha = 0.13 if _s4_lighting else STAGE3_DECAY_DIM_BASE + flicker_add
 	if _decay_dim_node != null:
 		_decay_dim_node.modulate.a = _decay_dim_alpha
 	var lamp_wave := (0.35 if flicker_add > 0.03 else 0.0)
@@ -1309,7 +1640,7 @@ func _update_decay(dt: float, fest: bool) -> void:
 func _pick_floats() -> void:
 	floats.clear()
 	_float_lift.clear()
-	var s3 := _s3_ground()
+	var s3 := _s4_art_ready or _s3_ground()
 	var fixed: Array[Vector2i] = [FIXED_FLOAT]
 	if s3:
 		fixed.append(FIXED_FLOAT_S3)
@@ -1323,7 +1654,7 @@ func _pick_floats() -> void:
 			var c := Vector2i(x, y)
 			if not floats.has(c) and float_ok(c):
 				cand.append(c)
-	var want := rng.randi_range(3, 5) if s3 else rng.randi_range(1, 2)
+	var want := rng.randi_range(4, 6) if _s4_art_ready else (rng.randi_range(3, 5) if s3 else rng.randi_range(1, 2))
 	while want > 0 and not cand.is_empty():
 		var c: Vector2i = cand.pop_at(rng.randi_range(0, cand.size() - 1))
 		if floats.all(func(f): return absi(f.x - c.x) + absi(f.y - c.y) > 2):
@@ -1340,7 +1671,7 @@ func _float_rest_lift(c: Vector2i) -> float:
 
 
 func float_ok(c: Vector2i) -> bool:
-	var s3 := _s3_ground()
+	var s3 := _s4_art_ready or _s3_ground()
 	var d := Vector2(c - CENTER).length()
 	var max_d := STAGE3_FLOAT_MAX_DIST if s3 else (RADIUS - 0.8)
 	if d < 2.0 or d > max_d:
@@ -1358,6 +1689,14 @@ func float_ok(c: Vector2i) -> bool:
 	else:
 		if not [2, 4, 6, 8].any(func(dir): return host.lower.is_passable(c.x, c.y, dir)):
 			return false
+	if _s4_art_ready:
+		for image in _s4_floor_images:
+			if image == null or image.is_empty():
+				return false
+			# 中心、四角都承重，浮砖才能从带透明裂谷的底图裁出来。
+			for offset in [Vector2i(24, 24), Vector2i(0, 0), Vector2i(47, 0), Vector2i(0, 47), Vector2i(47, 47)]:
+				if image.get_pixelv(c * TS + offset).a < 0.9:
+					return false
 	return not host.events.any(func(e): return is_instance_valid(e) and e.grid == c)
 
 
@@ -1486,6 +1825,8 @@ func decay_mold_count() -> int:
 
 
 func decay_lamp_count() -> int:
+	if is_instance_valid(_s4_lamp_layer) and _s4_lamp_layer.visible:
+		return _s4_lamp_layer.get_children().filter(func(node): return node is Sprite2D and node.visible).size()
 	if _decay_light_node == null or not _decay_light_node.visible:
 		return 0
 	var n := 0
@@ -1537,9 +1878,85 @@ func _spawn_corner_mote(ci: int) -> Dictionary:
 		"r": rng.randf_range(1.6, 2.5), "bright": false, "life": rng.randf_range(3.0, 6.0), "corner": ci, "col": col}
 
 
+func _spawn_stage4_mote(kind: int) -> Dictionary:
+	if kind < 4:
+		var area: Rect2 = STAGE4_MOTE_AREAS[kind]
+		var point := Vector2(rng.randf_range(area.position.x, area.end.x), rng.randf_range(area.position.y, area.end.y)) * TS
+		return {"p": point, "v": STAGE4_MOTE_DRIFT[kind], "corner": kind, "kind": kind,
+			"col": STAGE4_CORNER_COLORS[kind], "r": rng.randf_range(1.0, 2.4), "life": rng.randf_range(3.0, 7.0)}
+	if kind == 4:
+		var inward := _spawn_mote(false, 11.0)
+		inward["kind"] = kind
+		return inward
+	if kind == 5:
+		var p := cell_px(CRACK_CELL) if rng.randf() < 0.3 else cell_px(CENTER) + Vector2.from_angle(rng.randf() * TAU) * (3.4 * TS)
+		return {"p": p, "v": Vector2(rng.randf_range(-6.0, 6.0), rng.randf_range(-16.0, -7.0)),
+			"corner": -1, "kind": kind, "col": STAGE4_EMBER_COLORS[rng.randi_range(0, 1)],
+			"r": rng.randf_range(1.3, 2.5), "life": rng.randf_range(2.0, 4.5)}
+	return {"p": cell_px(CENTER), "v": Vector2(rng.randf_range(-20.0, 20.0), rng.randf_range(36.0, 54.0)),
+		"corner": -1, "kind": kind, "col": Color("#98DEFF"), "r": rng.randf_range(1.2, 2.4), "life": rng.randf_range(2.2, 3.8)}
+
+
+func _update_stage4_motes(dt: float) -> void:
+	if _motes.is_empty():
+		for kind in 6:
+			for i in (8 if kind < 4 else (24 if kind == 4 else 16)):
+				_motes.append(_spawn_stage4_mote(kind))
+	var center := cell_px(CENTER)
+	for i in range(_motes.size() - 1, -1, -1):
+		var m: Dictionary = _motes[i]
+		var kind: int = m.kind
+		if kind == 4:
+			var to := center - Vector2(m.p)
+			if to.length() < 0.8 * TS:
+				_motes[i] = _spawn_stage4_mote(kind)
+				continue
+			m.v = to.normalized() * 22.0
+		else:
+			m.life -= dt
+			if kind == 6 and m.life <= 0.0:
+				_motes.remove_at(i)
+				continue
+			if m.life <= 0.0 or (kind < 4 and not STAGE4_MOTE_AREAS[kind].has_point(Vector2(m.p) / TS)):
+				_motes[i] = _spawn_stage4_mote(kind)
+				continue
+		m.p += (Vector2(m.v) + Vector2(sin(_t * 1.7 + i) * 4.0, 0.0)) * dt
+	_next_bright -= dt
+	if _next_bright <= 0.0:
+		_next_bright = rng.randf_range(12.0, 20.0)
+		while _motes.size() < 80:
+			_motes.append(_spawn_stage4_mote(6))
+
+
+func _draw_stage4_motes() -> void:
+	for i in _motes.size():
+		var m: Dictionary = _motes[i]
+		var p: Vector2 = m.p
+		var r: float = m.r
+		var col := Color(m.col, 0.34 + 0.15 * sin(_t * 2.5 + i))
+		match int(m.kind):
+			0:
+				_motes_node.draw_line(p - Vector2(r, 0.0), p + Vector2(r, 0.0), col, 1.0)
+				_motes_node.draw_line(p - Vector2(0.0, r), p + Vector2(0.0, r), col, 1.0)
+			1, 5:
+				_motes_node.draw_line(p + Vector2(0.0, r * 2.2), p, col, r)
+			2:
+				_motes_node.draw_rect(Rect2(p, Vector2(r * 2.4, r)), col)
+			_:
+				_motes_node.draw_circle(p, r * 1.8, Color(col, col.a * 0.25))
+				_motes_node.draw_circle(p, r, col)
+
+
 func _update_motes(dt: float) -> void:
+	if _s4_motes != _s4_lighting:
+		_s4_motes = _s4_lighting
+		_motes.clear()
+		_next_bright = rng.randf_range(12.0, 20.0) if _s4_motes else rng.randf_range(STAGE3_BRIGHT_MIN, STAGE3_BRIGHT_MAX)
 	if not fx_on():
 		_motes.clear()
+		return
+	if _s4_motes:
+		_update_stage4_motes(dt)
 		return
 	var s3c := _s3_four_colors()
 	var c := cell_px(CENTER)
@@ -1624,6 +2041,9 @@ func _update_motes(dt: float) -> void:
 
 
 func _draw_motes() -> void:
+	if _s4_motes:
+		_draw_stage4_motes()
+		return
 	var c := cell_px(CENTER)
 	var corner_rad_px := STAGE3_CORNER_RADIUS * TS
 	for m in _motes:
@@ -1700,9 +2120,12 @@ func _distance_to_center() -> float:
 
 ## 漩涡低鸣的线性音量：二阶 9 格、三阶 12 格，战斗和漩涡过场暂停。
 func hum_level() -> float:
+	var s4 := _stage4_on() and STAGE4_AUDIO_ENV
 	var deep := _stage3_atmosphere() and STAGE3_HUM_DEEP
-	if host.player == null or host._in_battle or (deep and host.bgm.stream_paused) or rift_event_running():
+	if host.player == null or host._in_battle or ((deep or s4) and host.bgm.stream_paused) or rift_event_running():
 		return 0.0
+	if s4:
+		return lerpf(0.40, 0.08, clampf(inverse_lerp(2.0, 20.0, _distance_to_center()), 0.0, 1.0))
 	var far := STAGE3_HUM_FAR if deep else HUM_FAR
 	var peak := STAGE3_HUM_MAX if deep else HUM_MAX
 	return peak * clampf((far - _distance_to_center()) / (far - HUM_NEAR), 0.0, 1.0)
@@ -1718,13 +2141,14 @@ func rift_event_running() -> bool:
 
 
 func _update_audio(dt: float) -> void:
+	var s4 := _stage4_on() and STAGE4_AUDIO_ENV
 	if _s3:
 		var seconds := XSpeedGear.real_seconds(dt)
 		_update_stage3_bgm(seconds)
 		_update_whisper(seconds)
 	var lv := hum_level()
 	if _hum.stream != null:
-		_hum.pitch_scale = STAGE3_HUM_PITCH if _stage3_atmosphere() and STAGE3_HUM_DEEP else HUM_PITCH
+		_hum.pitch_scale = 0.60 if s4 else (STAGE3_HUM_PITCH if _stage3_atmosphere() and STAGE3_HUM_DEEP else HUM_PITCH)
 		if lv <= 0.001:
 			if _hum.playing:
 				_hum.stop()
@@ -1732,12 +2156,50 @@ func _update_audio(dt: float) -> void:
 			if not _hum.playing:
 				_hum.play()
 			_hum.volume_db = lerpf(_hum.volume_db, linear_to_db(lv), clampf(dt * 3.0, 0.0, 1.0))
+	if s4:
+		_stop_drip()
+		_update_stage4_flame(XSpeedGear.real_seconds(dt))
+		return
+	if is_instance_valid(_s4_flame) and _s4_flame.playing:
+		_s4_flame.stop()
 	_next_drip -= dt
 	if _next_drip <= 0.0:
 		_next_drip = rng.randf_range(60.0, 90.0)
 		if _drip.stream != null and not host._in_battle and not rift_event_running():
 			_drip.play(rng.randf_range(0.0, maxf(0.0, _drip.stream.get_length() - 1.0)))
 			get_tree().create_timer(0.6).timeout.connect(_stop_drip)
+
+
+func _update_stage4_flame(dt: float) -> void:
+	if host._in_battle or host.bgm.stream_paused or rift_event_running():
+		if is_instance_valid(_s4_flame):
+			_s4_flame.stop()
+		return
+	if is_instance_valid(_s4_flame) and _s4_flame.playing:
+		_flame_left -= dt
+		if _flame_left <= 0.0:
+			_s4_flame.stop()
+	_next_flame -= dt
+	if _next_flame > 0.0:
+		return
+	_next_flame = rng.randf_range(38.0, 62.0)
+	if _s4_flame == null:
+		_s4_flame = AudioStreamPlayer2D.new()
+		_s4_flame.bus = XAudio.bus("BGS")
+		_s4_flame.position = cell_px(CENTER)
+		_s4_flame.max_distance = 1600.0
+		_s4_flame.volume_db = linear_to_db(0.16)
+		if ResourceLoader.exists(STAGE4_FLAME_PATH):
+			_s4_flame.stream = load(STAGE4_FLAME_PATH) as AudioStream
+		if _s4_flame.stream == null:
+			var path := XDB.audio_path("se", "Fire2")
+			if not path.is_empty():
+				_s4_flame.stream = load(path) as AudioStream
+			_s4_flame.pitch_scale = 0.42
+		add_child(_s4_flame)
+	if _s4_flame.stream != null:
+		_flame_left = 1.2
+		_s4_flame.play()
 
 
 func _stage3_audio_quiet() -> bool:
@@ -1814,6 +2276,10 @@ func reset_stage3_bgm() -> void:
 
 func suspend_stage3_audio() -> void:
 	reset_stage3_bgm()
+	if is_instance_valid(_s4_flame):
+		_s4_flame.stop()
+	if _s4_applied and is_instance_valid(_hum):
+		_hum.stop()
 	if is_instance_valid(_whisper):
 		_whisper.stop()
 
@@ -1837,7 +2303,10 @@ func _update_whisper(dt: float) -> void:
 	_whisper_in -= dt
 	var due := _whisper_in <= 0.0
 	if due:
-		_whisper_in = _atmosphere_rng.randf_range(WHISPER_INTERVAL.x, WHISPER_INTERVAL.y)
+		if _stage4_on() and STAGE4_AUDIO_ENV:
+			_whisper_in = _atmosphere_rng.randf_range(55.0, 85.0)
+		else:
+			_whisper_in = _atmosphere_rng.randf_range(WHISPER_INTERVAL.x, WHISPER_INTERVAL.y)
 	var playing := is_instance_valid(_whisper) and _whisper.playing
 	if not due and not playing:
 		return
@@ -1876,7 +2345,8 @@ func _on_shake() -> void:
 # ---- 人物染紫、气泡 ----
 
 func _update_tint() -> void:
-	var npc_fx := _s3_npc_fx and stage3_on()
+	var stage4_npcs := _stage4_on() and STAGE4_NPC_FX
+	var npc_fx := stage4_npcs or (_s3_npc_fx and stage3_on())
 	var refresh_npcs := npc_fx and _t >= _next_npc_refresh
 	if refresh_npcs:
 		_next_npc_refresh = _t + STAGE3_NPC_REFRESH
@@ -1893,12 +2363,16 @@ func _update_tint() -> void:
 				if not _tinted.has(e):
 					_tinted.append(e)
 		elif refresh_npcs:
-			_update_npc_fx(e)
+			if stage4_npcs:
+				_update_stage4_npc(e)
+			else:
+				_update_npc_fx(e)
 	if not _npc_fx.is_empty() and (refresh_npcs or not npc_fx):
 		for instance_id in _npc_fx.keys():
 			var e := instance_from_id(instance_id) as MVEvent
 			if not npc_fx or not is_instance_valid(e) or e.is_queued_for_deletion():
 				_clear_npc_fx(instance_id)
+	_update_shape_ghost(stage4_npcs)
 	var chars: Array = [host.player] + host.followers
 	for c in chars:
 		if not is_instance_valid(c):
@@ -1926,6 +2400,8 @@ func _update_npc_fx(e: MVEvent) -> void:
 		e.self_modulate = col
 	if not _npc_fx.has(instance_id):
 		_npc_fx[instance_id] = _add_shadow(e, Vector2(0.0, -3.0), 0.24).get_instance_id()
+	var shadow := instance_from_id(_npc_fx[instance_id]) as Sprite2D
+	shadow.self_modulate = Color(1.0, 1.0, 1.0, 0.24)
 	var offset := 0.0
 	if id >= 50 and id <= 52:
 		offset = -5.0
@@ -1933,6 +2409,55 @@ func _update_npc_fx(e: MVEvent) -> void:
 		# 沿墙竖向微颤，避免横移进墙。
 		offset = -1.0 if _wall_tremor_until - _t > 0.08 else 1.0
 	_apply_npc_y(e, instance_id, offset)
+
+
+func _stage4_npc_candidate(e: MVEvent) -> bool:
+	var id := e.event_id
+	return not e.erased and _has_walk_sprite(e) and host.lower.is_valid(e.grid) and id != 67 \
+		and not (id >= 75 and id <= 82) and not (id >= 201 and id <= 210)
+
+
+func _update_stage4_npc(e: MVEvent) -> void:
+	var instance_id := e.get_instance_id()
+	if not _stage4_npc_candidate(e):
+		if _npc_fx.has(instance_id):
+			_clear_npc_fx(instance_id)
+		return
+	var color := PURPLE
+	if e.grid.x < 12 or e.grid.x > 16:
+		var corner := int(e.grid.x > 16) + 2 * int(e.grid.y >= 18)
+		color = STAGE4_CORNER_COLORS[corner]
+	if not _npc_fx.has(instance_id):
+		_npc_fx[instance_id] = _add_shadow(e, Vector2(0.0, -3.0), 0.24).get_instance_id()
+	var shadow := instance_from_id(_npc_fx[instance_id]) as Sprite2D
+	shadow.self_modulate = Color(Color.WHITE.lerp(color, 0.7), 0.32)
+	var distance := e.real.distance_to(host.player.real) if host.player != null else 7.0
+	var tint := 0.28 * clampf(inverse_lerp(7.0, 2.0, distance), 0.0, 1.0)
+	e.self_modulate = Color.WHITE.lerp(PURPLE.lerp(STAGE4_EMBER_COLORS[0], 0.15), tint)
+	_apply_npc_y(e, instance_id, 0.0)
+
+
+func _update_shape_ghost(enabled: bool) -> void:
+	if not enabled or not fx_on():
+		if is_instance_valid(_shape_ghost):
+			_shape_ghost.hide()
+			_shape_ghost.queue_free()
+			_shape_ghost = null
+		return
+	if _t < _next_shape_ghost or not quiet():
+		return
+	_next_shape_ghost = _t + rng.randf_range(9.0, 16.0)
+	var candidates := host.events.filter(func(e): return is_instance_valid(e) and _stage4_npc_candidate(e) and host.near_screen(e))
+	if candidates.is_empty():
+		return
+	var actor: MVEvent = candidates[rng.randi_range(0, candidates.size() - 1)]
+	_shape_ghost = _make_ghost(actor, Color(0.25, 0.10, 0.46), 0.30)
+	_shape_ghost.position = actor.position + Vector2(rng.randf_range(3.0, 5.0), 0.0)
+	_shape_ghost.scale = Vector2(1.06, 1.12)
+	add_child(_shape_ghost)
+	var tween := _shape_ghost.create_tween()
+	tween.tween_property(_shape_ghost, "modulate:a", 0.0, 0.22)
+	tween.tween_callback(_shape_ghost.queue_free)
 
 
 func _apply_npc_y(e: MVEvent, instance_id: int, offset: float) -> void:
@@ -2084,11 +2609,12 @@ func _update_bubbles(dt: float) -> void:
 	_next_bubble -= dt
 	if _next_bubble > 0.0:
 		return
+	var s4 := _stage4_on() and STAGE4_NPC_FX
 	var s3 := _s3_npc_fx and stage3_on()
-	_next_bubble = rng.randf_range(50.0, 95.0) if s3 else rng.randf_range(60.0, 120.0)
+	_next_bubble = rng.randf_range(42.0, 80.0) if s4 else (rng.randf_range(50.0, 95.0) if s3 else rng.randf_range(60.0, 120.0))
 	if not quiet():
 		return
-	var pool := STAGE3_BUBBLE_EVENTS if s3 else BUBBLE_EVENTS
+	var pool := STAGE4_BUBBLE_EVENTS if s4 else (STAGE3_BUBBLE_EVENTS if s3 else BUBBLE_EVENTS)
 	var id: int = pool[rng.randi_range(0, pool.size() - 1)]
 	for e in host.events:
 		if is_instance_valid(e) and e.event_id == id and not e.erased and e.character_name != "" and host.near_screen(e):
@@ -2103,20 +2629,30 @@ func quiet() -> bool:
 # ---- 氛围小字 ----
 
 func name_glitch_enabled() -> bool:
-	return _stage3_atmosphere() and STAGE3_NAME_GLITCH and fx_on()
+	return (_stage4_name_glitch() or (_stage3_atmosphere() and STAGE3_NAME_GLITCH)) and fx_on()
+
+
+func _stage4_name_glitch() -> bool:
+	return _stage4_on() and STAGE4_NAME_GLITCH
+
+
+func name_glitch_seconds() -> float:
+	return 0.30 if _stage4_name_glitch() else NAME_GLITCH_SECONDS
 
 
 func roll_name_glitch(text: String) -> bool:
+	var s4 := _stage4_name_glitch()
 	return text == "方桌大厅" and name_glitch_enabled() \
-		and Time.get_ticks_msec() - _name_glitch_last_ms >= NAME_GLITCH_GAP_MS \
-		and _atmosphere_rng.randf() < NAME_GLITCH_CHANCE
+		and Time.get_ticks_msec() - _name_glitch_last_ms >= (3 * 60 * 1000 if s4 else NAME_GLITCH_GAP_MS) \
+		and _atmosphere_rng.randf() < (0.35 if s4 else NAME_GLITCH_CHANCE)
 
 
 func start_name_glitch(plate: CanvasItem) -> void:
 	if not name_glitch_enabled():
 		return
 	_name_glitch_last_ms = Time.get_ticks_msec()
-	name_glitch_text = NAME_GLITCH_LINES[_name_glitch_index % NAME_GLITCH_LINES.size()]
+	var pool := STAGE4_NAME_GLITCH_LINES if _stage4_name_glitch() else NAME_GLITCH_LINES
+	name_glitch_text = pool[_name_glitch_index % pool.size()]
 	_name_glitch_index += 1
 	_name_glitch_plate = plate
 	plate.queue_redraw()
@@ -2133,18 +2669,26 @@ func _stage3_ambient() -> bool:
 	return _stage3_atmosphere() and STAGE3_AMBIENT
 
 
+func _stage4_ambient() -> bool:
+	return _stage4_on() and STAGE4_AMBIENT
+
+
 func ambient_gap_ms() -> int:
+	if _stage4_ambient():
+		return 6 * 60 * 1000
 	return STAGE3_AMBIENT_GAP_MS if _stage3_ambient() else AMBIENT_GAP_MS
 
 
 func ambient_chance() -> float:
+	if _stage4_ambient():
+		return 0.30
 	return STAGE3_AMBIENT_CHANCE if _stage3_ambient() else AMBIENT_CHANCE
 
 
 func _maybe_ambient() -> void:
 	if not fx_on() or Time.get_ticks_msec() - _ambient_last_ms < ambient_gap_ms():
 		return
-	var roll := (_atmosphere_rng if _stage3_ambient() else rng).randf()
+	var roll := (_atmosphere_rng if _stage3_ambient() or _stage4_ambient() else rng).randf()
 	if roll >= ambient_chance():
 		return
 	await get_tree().create_timer(1.5).timeout
@@ -2156,8 +2700,9 @@ func _maybe_ambient() -> void:
 
 func show_ambient() -> Label:
 	_ambient_last_ms = Time.get_ticks_msec()
-	_ambient_is_stage3 = _stage3_ambient()
-	var pool := AMBIENT_LINES + STAGE3_AMBIENT_LINES if _ambient_is_stage3 else AMBIENT_LINES
+	_ambient_is_stage4 = _stage4_ambient()
+	_ambient_is_stage3 = not _ambient_is_stage4 and _stage3_ambient()
+	var pool := STAGE4_AMBIENT_LINES if _ambient_is_stage4 else (AMBIENT_LINES + STAGE3_AMBIENT_LINES if _ambient_is_stage3 else AMBIENT_LINES)
 	var text: String = pool[_ambient_index % pool.size()]
 	_ambient_index += 1
 	if is_instance_valid(_ambient):
@@ -2186,47 +2731,49 @@ func show_ambient() -> Label:
 
 # ---- 每帧 ----
 
+func _update_ground_fx(fest: bool) -> void:
+	var s3g := _s3_ground()
+	var crack_period := STAGE3_CRACK_BREATH if s3g else 6.0
+	var crack_alpha := 0.35 + 0.65 * (0.5 + 0.5 * sin(_t * TAU / crack_period))
+	_crack_glow.modulate.a = crack_alpha
+	_crack_base.visible = not _s4_art_ready
+	_crack_glow.visible = not _s4_art_ready
+	if _crack3_base != null:
+		_crack3_base.visible = s3g and not _s4_art_ready
+	if _crack3_glow != null:
+		_crack3_glow.visible = s3g and not _s4_art_ready
+		if s3g:
+			_crack3_glow.modulate.a = crack_alpha
+	if _wall_veins_node != null:
+		var s3w := _s3_wall_veins()
+		_wall_veins_node.visible = s3w and not _s4_art_ready
+		if s3w:
+			_wall_veins_node.modulate.a = 0.38 + (STAGE3_WALL_ALPHA_MAX - 0.38) * (0.5 + 0.5 * sin(_t * TAU / STAGE3_WALL_BREATH))
+			if _gate_vein_node != null:
+				_gate_vein_node.visible = not fest
+	if is_instance_valid(_crack_scorch):
+		_crack_scorch.visible = stage3_on() and not _s4_art_ready
+
+
 func _process(dt: float) -> void:
 	if host == null or not is_instance_valid(host):
 		return
 	if name_glitch_text != "" and not name_glitch_enabled():
 		clear_name_glitch()
-	if is_instance_valid(_ambient) and (not fx_on() or (_ambient_is_stage3 and not _stage3_ambient())):
+	if is_instance_valid(_ambient) and (not fx_on() or (_ambient_is_stage3 and not _stage3_ambient()) or (_ambient_is_stage4 and not _stage4_ambient())):
 		_ambient.hide()
 		_ambient.queue_free()
 		_ambient = null
 	_t += dt
+	if _s4_applied:
+		if _s4_art_requested != (_stage4_on() and STAGE4_ART):
+			_rebuild_stage_art()
+		_refresh_vortex_art()
 	var s3g := _s3_ground()
-	var crack_period := STAGE3_CRACK_BREATH if s3g else 6.0
-	var crack_alpha := 0.35 + 0.65 * (0.5 + 0.5 * sin(_t * TAU / crack_period))
-	_crack_glow.modulate.a = crack_alpha
-	if _crack3_base != null:
-		_crack3_base.visible = s3g
-	if _crack3_glow != null:
-		_crack3_glow.visible = s3g
-		if s3g:
-			_crack3_glow.modulate.a = crack_alpha
-	if _corners_node != null:
-		var s3c := _s3_four_colors()
-		_corners_node.visible = s3c
-		if s3c:
-			var fx := fx_on()
-			for i in _corner_sprites.size():
-				var sp := _corner_sprites[i]
-				if not fx:
-					sp.modulate.a = STAGE3_CORNER_ALPHA_STATIC
-				else:
-					sp.modulate.a = 0.10 + (STAGE3_CORNER_ALPHA - 0.10) * (0.5 + 0.5 * sin(_t * TAU / STAGE3_CORNER_BREATH + i * TAU / float(STAGE3_CORNERS.size())))
 	var fest := XFestLobby.decor() if (_wall_veins_node != null or _decay_light_node != null or _art_backdrop != null) else false
 	_update_stage3_art(fest)
-	if _wall_veins_node != null:
-		var s3w := _s3_wall_veins()
-		_wall_veins_node.visible = s3w
-		if s3w:
-			_wall_veins_node.modulate.a = 0.38 + (STAGE3_WALL_ALPHA_MAX - 0.38) * (0.5 + 0.5 * sin(_t * TAU / STAGE3_WALL_BREATH))
-			if _gate_vein_node != null:
-				_gate_vein_node.visible = not fest
-	_update_decay(dt, fest)
+	_update_ground_fx(fest)
+	_update_lighting(dt, fest)
 	var moved := false
 	for f in floats:
 		var target := 0.0
@@ -2257,8 +2804,6 @@ func _process(dt: float) -> void:
 	if is_instance_valid(_stump_shadow):
 		var stump := _stump_shadow.get_parent() as MVEvent
 		_stump_shadow.visible = stage3_on() and not stump.erased and _has_walk_sprite(stump)
-	if is_instance_valid(_crack_scorch):
-		_crack_scorch.visible = stage3_on()
 	if is_instance_valid(_dialogue_ghost):
 		_update_dialogue_ghost()
 	_update_bubbles(dt)
@@ -2283,7 +2828,7 @@ func wants_after(e: MVEvent) -> bool:
 	var s := XState.current
 	if s == null:
 		return false
-	if not AFTER_LINES.has(e.event_id) and not (_s3 and STAGE3_AFTER_LINES.has(e.event_id)):
+	if not AFTER_LINES.has(e.event_id) and not (_s3 and STAGE3_AFTER_LINES.has(e.event_id)) and not STAGE4_AFTER_LINES.has(e.event_id):
 		return false
 	return e.command_list().size() > 1 and _after_key(e.event_id, _said(s), _s3 and stage3_active(s)) != ""
 
@@ -2293,14 +2838,16 @@ func after_event(event_id: int) -> void:
 	if s == null or not is_instance_valid(host) or host.map_id != MAP_ID:
 		return
 	var s3 := _s3 and stage3_active(s)
-	if not AFTER_LINES.has(event_id) and (not s3 or not STAGE3_AFTER_LINES.has(event_id)):
+	if not AFTER_LINES.has(event_id) and (not s3 or not STAGE3_AFTER_LINES.has(event_id)) and not STAGE4_AFTER_LINES.has(event_id):
 		return
 	var said := _said(s)
 	var key := _after_key(event_id, said, s3)
 	if key == "":
 		return
 	var row: Array
-	if key.begins_with("s3:"):
+	if key.begins_with("s4:"):
+		row = STAGE4_AFTER_LINES[event_id]
+	elif key.begins_with("s3:"):
 		row = STAGE3_AFTER_LINES[event_id]
 		if event_id == MIRROR_EVENT:
 			_mirror_pending = true
@@ -2333,6 +2880,9 @@ static func _said(s: XState) -> Array:
 
 func _after_key(id: int, said: Array, s3: bool) -> String:
 	var key := str(id)
+	var s4_key := "s4:" + key
+	if _stage4_on() and STAGE4_NPC_LINES and STAGE4_AFTER_LINES.has(id):
+		return s4_key if not said.has(s4_key) else ""
 	var old_line := AFTER_LINES.has(id) and not said.has(key)
 	var s3_key := "s3:" + key
 	if s3:
@@ -2363,7 +2913,10 @@ func on_action(cell: Vector2i) -> bool:
 		if s != null and not XTianqi.active(s):
 			var r := record(s)
 			var count := int(r.get("crack", 0))
-			if _investigations_on() and XConfig.whisper_seen("rift3") and count >= 2 and not bool(r.get("s3_crack", false)):
+			if _stage4_on() and STAGE4_NPC_LINES:
+				text = STAGE4_CRACK_TEXT
+				r["s4_crack"] = true
+			elif _investigations_on() and XConfig.whisper_seen("rift3") and count >= 2 and not bool(r.get("s3_crack", false)):
 				text = STAGE3_CRACK_TEXT
 				r["s3_crack"] = true
 			else:
