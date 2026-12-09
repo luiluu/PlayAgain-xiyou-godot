@@ -229,6 +229,8 @@ static func rec(name: String, id: int) -> Dictionary:
 		out = XXiyouForgeBooks.rec(name, id, out)  # 西游档锻造书修复副本（仅西游档分派，天启篇零改动，T757）
 	if XRimuru.touches(name, id) and XRimuru.xiyou_save_on():
 		out = XRimuru.rec(name, id, out)  # 西游档利姆露重做副本（仅西游档分派，不动共享原表、不串天启篇，T708）
+	if XRaven.xiyou_mp_tune() and XRaven.touches(name, id):
+		out = XRaven.rec(name, id, out)  # 西游档渡鸦 10122／10137 蓝耗与说明副本（仅西游档分派，天启篇零改动，T775）
 	if XTianqiElements.touches(name, id):
 		out = XTianqiElements.rec(name, id, out)  # 天启篇元素重做：技能转属、被动转属、自然书改名
 	return out
@@ -276,6 +278,8 @@ static func _rec_xiyou(name: String, id: int, t: Array) -> Dictionary:
 		out = XQilinxing.rec(name, id, out)
 	if XRimuru.touches(name, id) and XRimuru.xiyou_save_on():
 		out = XRimuru.rec(name, id, out)
+	if XRaven.touches(name, id) and XRaven.xiyou_mp_tune():
+		out = XRaven.rec(name, id, out)
 	return out
 
 

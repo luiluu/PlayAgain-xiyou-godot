@@ -279,6 +279,9 @@ class PhaseValueProgram:
 				resources.set_resource(b, "hp", _number(args[0]))
 			"queue_counter":
 				var foe: XBattler = effects.context.user
+				var item = effects.context.get("item")
+				if item is Dictionary and XYomiJingliu.no_counter(foe, item):
+					return UNDEFINED  # T775（D342，Y1）：西游档黄泉 4 专属技命中不排入状态强制反击（也不消耗目标本回合 1072 次数）
 				var already: bool = XStateEffects.FIX_COUNTER_ONCE and XStateEffects._counter_turn.get(b, -1) == XStateEffects.battle_turn
 				if not already:
 					XStateEffects._counter_turn[b] = XStateEffects.battle_turn

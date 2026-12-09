@@ -573,6 +573,8 @@ static func _dyn2(obj: Dictionary, a) -> Dictionary:
 			out["成长：爆伤"] = "成长：爆伤＋" + pc.call(pools[0]) + "；伤害＋" + pc.call(pools[1])
 			out["成长：专属魔法暴击率"] = "成长：专属魔法暴击率＋" + pc.call(p * 1000 if _learned(a, id) else 0.0)
 			out["成长：冥河成长倍率"] = "成长：冥河成长倍率×" + n2.call(XRaven.growth_rate(a))
+			if XRaven.xiyou_mp_tune():
+				out["成长：每回合末回复最大MP"] = "成长：每回合末回复最大MP＋" + pc.call(p * 6.0 if _learned(a, id) else 0.0)
 		if id == 10138:
 			out["成长：魄倍率"] = "成长：魄倍率" + n2.call(XRaven.legion_rate(a))
 		if id == 10139:

@@ -50,8 +50,16 @@ const SOUL_LEDGER := 10137
 const PECK := 10122
 const FEATHER := 10123
 const FEAST := 10124
+const VERDICT := 10125
 const SOULS := 10126
 const MYTH := 10127
+const ACTIVE_SKILLS := [PECK, FEATHER, FEAST, VERDICT, SOULS, MYTH]
+## T775（D342，R2，西游档优化）：渡鸦 6 个专属主动技（10122～10127）高难综合加耗封顶 ×2.0；
+## 10122 渡魂鸦啄去掉 5% 最大 MP 耗蓝并改命中回 6% 最大 MP；10137 魂海刻度回合末随灵魂进度回复最高 6% 最大 MP；
+## 10127 神话封解基础 15% 耗蓝不变。仅西游档生效，天启篇零改动；false 恢复原版。
+static var MP_TUNE_T775 := true
+const MP_CAP_MULT := 2.0
+static var _rec_cache := {}
 const MYTH_PASSIVE := 10170
 const RESIDUE := 10132
 const HUNTER := 10133
@@ -70,6 +78,77 @@ const RECRUIT_TEXT := "渡鸦加入队伍，获得专属法宝：冥河断罪镰
 
 static func own(a) -> bool:
 	return a is XActor and int(a.actor_id) == ACTOR
+
+
+## T775（D342，R2）：仅已载入西游档且开关开启时生效（天启篇与无存档静态调用零改动）
+static func xiyou_mp_tune() -> bool:
+	return MP_TUNE_T775 and XState.current != null and not XTianqi.active(XState.current)
+
+
+static func clear_cache() -> void:
+	_rec_cache.clear()
+
+
+static func original_data() -> void:
+	MP_TUNE_T775 = false
+	clear_cache()
+
+
+static func touches(table_name: String, id: int) -> bool:
+	return table_name == "Skills" and (id == PECK or id == SOUL_LEDGER)
+
+
+## 西游档副本：不改 XDB.table 共享原表，按原记录引用缓存（保证 XDB.XIYOU_REC_FAST 两路同对象）
+static func rec(table_name: String, id: int, base: Dictionary) -> Dictionary:
+	if not MP_TUNE_T775 or base.is_empty() or not touches(table_name, id):
+		return base
+	var cached = _rec_cache.get(id)
+	if cached is Array and cached.size() == 2 and is_same(cached[0], base):
+		return cached[1]
+	var r: Dictionary = base.duplicate(true)
+	var note := str(r.get("note", ""))
+	if id == PECK:
+		note = note.replace("\n<MP Cost: 5%>", "").replace("<MP Cost: 5%>", "")
+		note = note.replace("消耗：25MP＋最大MP×5%", "消耗：25MP")
+		note = note.replace("效果：命中后回复2%最大MP（每次施放一次）", "效果：命中后回复6%最大MP（每次施放一次）")
+	elif id == SOUL_LEDGER:
+		var ap_tail := " size=18 color=rgba(255,255,255,1) line=false align=0>"
+		var growth_line := "<pos=APs text=成长：每回合末回复最大MP＋0%" + ap_tail
+		var eff_regen := "<pos=APs text=效果：每回合结束时随灵魂回复最大MP，15万灵魂时回复6%" + ap_tail
+		var eff_cap := "<pos=APs text=效果：专属主动技能的MP消耗倍率最高不超过2倍" + ap_tail
+		var anchor_g := "<pos=APs text=成长：专属魔法暴击率＋0%" + ap_tail
+		if note.contains(anchor_g):
+			note = note.replace(anchor_g, anchor_g + "\n" + growth_line)
+		var anchor_e := "<pos=APs text=效果：专属魔法暴击率随灵魂提高，15万灵魂时＋1000%" + ap_tail
+		if note.contains(anchor_e):
+			note = note.replace(anchor_e, anchor_e + "\n" + eff_regen + "\n" + eff_cap)
+	r["note"] = note
+	_rec_cache[id] = [base, r]
+	return r
+
+
+## T775 R1（小o P3-1 施法者边界）：10122 西游档副本去除了 5% 最大 MP 耗蓝；非渡鸦施法者在扣费端查该技能时回退读取原表，保持施法者边界。
+static func cost_skill(a, skill: Dictionary) -> Dictionary:
+	if xiyou_mp_tune() and not own(a) and not XBattleLogic.is_item(skill) and int(skill.get("id", 0)) == PECK:
+		var t: Array = XDB.table("Skills")
+		if PECK < t.size() and t[PECK] is Dictionary:
+			return t[PECK]
+	return skill
+
+
+## T775（D342，R2）：渡鸦 6 个专属主动技（10122～10127）综合加耗倍率（mcr × (1 - reduce/100)）封顶 ×2.0；
+## 仅西游档生效，低难（综合倍率 ≤ 2.0）或正减耗抵消后 ≤ 2.0 时返回原 reduce，零变化
+static func capped_mp_reduce(a, skill: Dictionary, mcr: float, reduce: float) -> float:
+	if not xiyou_mp_tune() or not own(a) or XBattleLogic.is_item(skill):
+		return reduce
+	if not ACTIVE_SKILLS.has(int(skill.get("id", 0))):
+		return reduce
+	if mcr <= 0.0:
+		return reduce
+	var raw_mult := mcr * (1.0 - reduce / 100.0)
+	if raw_mult <= MP_CAP_MULT:
+		return reduce
+	return 100.0 * (1.0 - MP_CAP_MULT / mcr)
 
 
 static func stage(a) -> int:
@@ -494,7 +573,8 @@ static func applied(logic, u, skill: Dictionary, t, r: Dictionary, used: bool) -
 	var mine: bool = not frame.is_empty() and is_same(frame.user, u)
 	if id == PECK and mine and not bool(frame.peck) and hit:
 		frame.peck = true
-		u.mp = minf(u.mmp, u.mp + maxf(1.0, floorf(u.mmp * 0.02)))  # gainMp
+		var peck_rate := 0.06 if xiyou_mp_tune() else 0.02
+		u.mp = minf(u.mmp, u.mp + maxf(1.0, floorf(u.mmp * peck_rate)))  # gainMp
 		u.refresh_resources()
 	if (id == FEAST or id == SOULS) and hit:
 		var had_erosion: bool = t != null and t.state_ids.has(EROSION)
@@ -582,7 +662,8 @@ static func tq_battle_start(a) -> void:
 		_store()["residue"] = maxi(1, residue(a))
 
 
-## BattleManager.endTurn 包装（原 endTurn 之前）：本回合没有敌人倒下时残响 +1；神话形态减一回合
+## BattleManager.endTurn 包装（原 endTurn 之前）：本回合没有敌人倒下时残响 +1；神话形态减一回合；
+## T775（D342，R2，仅西游档）：学了魂海刻度 10137 且存活时，回合末随灵魂进度回复最高 6% 最大 MP（15 万魂满额 6%）
 static func end_turn(logic) -> void:
 	var s: XState = logic.state
 	if s == null or not s.actors.has(ACTOR):
@@ -594,6 +675,11 @@ static func end_turn(logic) -> void:
 		_add_residue(a)
 	if is_myth(a):
 		s.raven["myth"] = myth_turns(a) - 1
+	if xiyou_mp_tune() and a.is_alive() and has(a, SOUL_LEDGER):
+		var mp_gain := floorf(a.mmp * 0.06 * progress(a))
+		if mp_gain > 0.0:
+			a.mp = minf(a.mmp, a.mp + mp_gain)
+			a.refresh_resources()
 
 
 ## BattleManager.endBattle 包装：神话形态只在当前战斗
