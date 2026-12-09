@@ -804,13 +804,27 @@ func _suit_524() -> void:
 	_refresh(a)
 	var has524 := func() -> bool:
 		return a.battle_start_state_tags().any(func(t): return int(t[1]) == 524)
+	# T671／D340：164 奥数璀璨已由 SIGNATURE_INTERIM 过渡接管为攻·奥术独立乘区，原 6 件技能 3609 与开战 524 默认直接清除；
+	# 关掉 SIGNATURE_INTERIM 回退时（同 xiyou_tianqi_nine_off 关 TEMPLATE 测 9 号勇士套），继续守 NINE_OFF 拦 3609→524 的原规则。
+	var sig_cleared_skills := not XEquipSuits.ids(a, "skills").has(3609)
+	XTianqiLedger.NINE_OFF = false
+	_refresh(a)
+	var sig_cleared_524: bool = not has524.call()
+	XTianqiLedger.NINE_OFF = true
+	_check("suit_524_sig_interim_cleared", need > 0 and n >= need and sig_cleared_skills and sig_cleared_524, [need, n, sig_cleared_skills, sig_cleared_524])
+	var sig_was := XTianqiSuits.SIGNATURE_INTERIM
+	XTianqiSuits.SIGNATURE_INTERIM = false
+	_refresh(a)
 	var on_has: bool = has524.call()
 	XTianqiLedger.NINE_OFF = false
 	_refresh(a)
 	var off_has: bool = has524.call()
 	XTianqiLedger.NINE_OFF = true
 	_refresh(a)
-	_check("suit_524_setup", need > 0 and n >= need and XEquipSuits.ids(a, "skills").has(3609), [need, n, XEquipSuits.ids(a, "skills")])
+	var has3609 := XEquipSuits.ids(a, "skills").has(3609)
+	XTianqiSuits.SIGNATURE_INTERIM = sig_was
+	_refresh(a)
+	_check("suit_524_setup", need > 0 and n >= need and has3609, [need, n, has3609])
 	_check("suit_524_stopped", not on_has and off_has, [on_has, off_has])
 
 
