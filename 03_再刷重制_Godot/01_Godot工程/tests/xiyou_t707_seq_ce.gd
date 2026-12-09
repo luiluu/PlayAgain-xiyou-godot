@@ -59,7 +59,7 @@ class TraceLogic extends XBattleLogic:
 			})
 		return logs
 
-	func _drive_events_body() -> Array:
+	func _drive_events() -> Array:
 		var cid := XBattleCommonEvent.direct_reserved(self)
 		if cid > 0 and _runner == null:
 			post_ce_trace.append(cid)
