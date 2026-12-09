@@ -459,6 +459,7 @@ func open_absorb() -> void:
 	help_card.show_for({})
 	var page := XMerchant29Page.new()
 	page.mode = "absorb"
+	page.absorb_actor_id = actor().actor_id
 	absorb_page = page
 	add_child(page)
 	await page.closed

@@ -38,12 +38,14 @@ func shot(name: String) -> void:
 
 
 func _run() -> void:
+	XGearQuery.WORN_FIRST = false  # 原版对照：穿戴优先排序（T777）由 xiyou_t777_worn_first 核
 	fx = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/item_list_oracle.json"))
 	XGear.force_roll = 0.5
 	await _new_items()
 	await _weapons()
 	_seen_rules()
 	await _battle_items()
+	XGearQuery.WORN_FIRST = true
 	var failed := results.filter(func(r): return not r.passed)
 	print("TEST_RESULT=" + JSON.stringify({"passed": results.size() - failed.size(), "total": results.size(), "failed": failed.map(func(r): return r.name)}))
 	get_tree().quit(0 if failed.is_empty() else 1)

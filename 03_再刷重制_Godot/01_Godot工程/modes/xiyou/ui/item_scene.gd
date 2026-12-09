@@ -227,7 +227,7 @@ func entries() -> Array:
 	var key := []
 	if CACHE_GEAR_ENTRIES:
 		key = [s.get_instance_id(), sym, gear_filter.duplicate(true), XConfig.equipment_sort(), s.gear.size(), s.gear.hash(),
-			s.party.duplicate(), s.members().map(func(a): return a.equips).hash(), XAlienHide.active()]
+			s.party.duplicate(), s.members().map(func(a): return a.equips).hash(), XAlienHide.active(), XGearQuery.WORN_FIRST]
 		if key == _gear_key:
 			return _gear_cache
 	var bag := bag_gear(sym)
