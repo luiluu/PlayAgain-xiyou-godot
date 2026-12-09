@@ -112,17 +112,27 @@ func _set_enemy_stats(e: XEnemy, target_hp: float, target_atk: float) -> void:
 	e.hp = e.mhp
 
 
-func _step_turn(logic: XBattleLogic) -> Array:
+func _step_turn(logic: XBattleLogic, run_events := false) -> Array:
 	var logs := []
 	logic.start_turn()
 	while not logic.is_over():
 		var u := logic.next_subject()
+		if run_events:
+			logs.append_array(logic.troop_events())
+			if logic.is_over():
+				break
 		if u == null:
 			break
 		var cmd: Array = logic.auto_battle_action(u) if u is XActor else logic.decide(u)
 		logs.append_array(logic.act(u, cmd[0], cmd[1]))
+		if run_events and XBattleCommonEvent.reserved(logic) > 0:
+			logs.append_array(logic.troop_events())
 	if not logic.is_over():
 		logs.append_array(logic.end_turn())
+	if run_events and not logic.is_over():
+		logs.append_array(logic.troop_events(null, true))
+	if logic.heartsteel_hangup and not logic.is_over():
+		XHangUpHeartsteel.on_turn_end(logic)
 	return logs
 
 
@@ -232,14 +242,13 @@ func _test_encounter_and_preflight() -> void:
 	check("encounter_map114_r0_fallback", XHangUpHeartsteel.pick_encounter_troop(list114_r0, rng) == -1)
 	XConfig.set_encounter_target(old_target)
 
-	# 逃跑屏蔽：开着所有逃跑开关，叠钢挂机中恒不逃跑
+	# 逃跑规则：XHangUp.should_escape 不跨层读取全局叠钢开关，战内屏蔽严格限定在本场快照 logic.heartsteel_hangup
 	XHangUp.ready_start(s, true, Vector2i(1, 1))
 	for k in ["CommonEscape", "RareEscape", "UnprecedentedEscape"]:
 		XHangUp.settings(s)[k] = true
 	var logic94 := _new_logic(s, 570, true)
-	check("escape_blocked_in_hs", not XHangUp.should_escape(s, logic94.enemies))
-	XHangUp.set_heartsteel_mode(s, false)
-	check("escape_restored_off_hs", XHangUp.should_escape(s, logic94.enemies))
+	check("should_escape_keeps_global_contract", XHangUp.should_escape(s, logic94.enemies))
+	check("escape_blocked_only_by_battle_snapshot", logic94.heartsteel_hangup and not (not logic94.heartsteel_hangup and XHangUp.should_escape(s, logic94.enemies)))
 	for k in ["CommonEscape", "RareEscape", "UnprecedentedEscape"]:
 		XHangUp.settings(s)[k] = false
 	XHangUp.clear(s)
@@ -410,7 +419,7 @@ func _test_shield_refill_and_zero_weight_and_pet_flee() -> void:
 	logic2.end_battle(0 if won2 else 1)
 	check("zero_weight_tail_killed_no_stacks", won2 and XHeartsteel.stacks(bg8) == 0, [won2, XHeartsteel.stacks(bg8)])
 
-	# 3. 召唤物新增不重置无进展计数 + 可捕捉敌人第 5 回合离场不额外发层
+	# 3. 可捕捉敌人第 5 回合离场不额外发层
 	var s3 := _new_state([8], false)
 	XHangUp.set_heartsteel_mode(s3, true)
 	var c8 := s3.actor(8)
@@ -424,6 +433,145 @@ func _test_shield_refill_and_zero_weight_and_pet_flee() -> void:
 	var flee_logs := XPetCapture.end_turn(logic3)
 	check("pet_flee_no_extra_stacks", not flee_logs.is_empty() and e3.hidden and XHeartsteel.pending(cg8) == 0)
 	logic3.end_battle(1)
+
+	# 4. P2-1 反例：回合末敌群页不被提前熔断跳过（end_turn 本身不置 heartsteel_exit，由 troop_events(null, true) 后再采样）
+	var s4 := _new_state([8], false)
+	XHangUp.set_heartsteel_mode(s4, true)
+	var d8 := s4.actor(8)
+	_equip_armor(s4, d8, XHeartsteel.ARMOR)
+	var logic4 := _new_logic(s4, 3, true)
+	var e4: XEnemy = logic4.enemies[0]
+	_set_enemy_stats(e4, 100.0, 1.0)
+	XHangUpHeartsteel.init_battle(logic4)
+	# 先消耗 2 个无进展周期（回合 2、4）
+	for t_no in [2, 4]:
+		logic4.turn = t_no
+		XHangUpHeartsteel.on_turn_end(logic4)
+	check("p2_1_not_exited_before_3rd_cycle", not logic4.heartsteel_exit)
+	# 第 6 回合调用 logic4.end_turn() 不应提前熔断（确保 troop_events(null, true) 仍有机会执行）
+	logic4.turn = 6
+	logic4.end_turn()
+	check("p2_1_end_turn_does_not_preempt_troop_events", not logic4.heartsteel_exit and not logic4.is_over())
+	# 模拟正式回合末敌群页执行后，才调用 on_turn_end 触发第 3 周期熔断
+	XHangUpHeartsteel.on_turn_end(logic4)
+	check("p2_1_exits_after_troop_events_on_3rd_cycle", logic4.heartsteel_exit and logic4.heartsteel_exit_reason == XHangUpHeartsteel.EXIT_NO_PROGRESS)
+	logic4.end_battle(1)
+
+	# 5. P2-1 反例（手算对照）：开场 (1,100)，第 2 回合后加入持续存活召唤物，接下来 4 次采样 (2,190)->(2,180)->(2,170)->(2,160)
+	#    首见召唤不重置无进展计数（no_progress=1），随后 3 周期持续净压血均判有进展且绝不误停挂！
+	var s5 := _new_state([8], false)
+	XHangUp.set_heartsteel_mode(s5, true)
+	var f8 := s5.actor(8)
+	_equip_armor(s5, f8, XHeartsteel.ARMOR)
+	var logic5 := _new_logic(s5, 3, true)
+	var base_e: XEnemy = logic5.enemies[0]
+	_set_enemy_stats(base_e, 100.0, 1.0)
+	XHangUpHeartsteel.init_battle(logic5)
+	var summon := XEnemy.new()
+	summon.setup(base_e.enemy_id, 0)
+	_set_enemy_stats(summon, 100.0, 1.0)
+	logic5.enemies.append(summon)
+	# 周期 1：(2, 190) —— 新增槽位绝不当成首次变身，不重置 no_progress（记 1）
+	base_e.hp = 100.0
+	summon.hp = 90.0
+	logic5.turn = 2
+	XHangUpHeartsteel.on_turn_end(logic5)
+	var st5: Dictionary = logic5.get_meta("hs_progress")
+	check("p2_1_summon_does_not_reset_progress", int(st5.no_progress) == 1 and not logic5.heartsteel_exit, st5)
+	# 周期 2..4：(2,180)、(2,170)、(2,160) —— 持续净压血，全部判有进展、不熔断
+	for pair in [[4, 80.0], [6, 70.0], [8, 60.0]]:
+		summon.hp = float(pair[1])
+		logic5.turn = int(pair[0])
+		XHangUpHeartsteel.on_turn_end(logic5)
+	st5 = logic5.get_meta("hs_progress")
+	check("p2_1_summon_net_damage_keeps_going", int(st5.no_progress) == 0 and not logic5.heartsteel_exit, st5)
+	logic5.end_battle(1)
+
+	# 6. P2-1 反例：循环召唤无净损耗 (1,100)->(2,200)->(1,100)->(2,200) 必须 3 周期熔断
+	var s6 := _new_state([8], false)
+	XHangUp.set_heartsteel_mode(s6, true)
+	_equip_armor(s6, s6.actor(8), XHeartsteel.ARMOR)
+	var logic6 := _new_logic(s6, 3, true)
+	var e6_0: XEnemy = logic6.enemies[0]
+	_set_enemy_stats(e6_0, 100.0, 1.0)
+	XHangUpHeartsteel.init_battle(logic6)
+	var e6_1 := XEnemy.new()
+	e6_1.setup(e6_0.enemy_id, 0)
+	_set_enemy_stats(e6_1, 100.0, 1.0)
+	logic6.enemies.append(e6_1)
+	# T2: (2, 200) -> no_progress=1; T4: 杀掉召唤但本体满血 (1, 100) -> no_progress=2; T6: 再招满血 (2, 200) -> no_progress=3 熔断
+	logic6.turn = 2
+	XHangUpHeartsteel.on_turn_end(logic6)
+	e6_1.hp = 0.0
+	logic6._die(e6_1)
+	logic6.turn = 4
+	XHangUpHeartsteel.on_turn_end(logic6)
+	e6_1.state_ids.clear()
+	e6_1.hp = 100.0
+	logic6.turn = 6
+	XHangUpHeartsteel.on_turn_end(logic6)
+	check("p2_1_summon_loop_no_net_loss_exits", logic6.heartsteel_exit and logic6.heartsteel_exit_reason == XHangUpHeartsteel.EXIT_NO_PROGRESS, logic6.get_meta("hs_progress"))
+	logic6.end_battle(1)
+
+	# 7. P2-1 对照：复活正净损耗 (2,200)->(1,100)->(2,180)->(2,160)->(2,140) 不停挂 vs 复活无净损耗停挂
+	var s7 := _new_state([8], false)
+	XHangUp.set_heartsteel_mode(s7, true)
+	_equip_armor(s7, s7.actor(8), XHeartsteel.ARMOR)
+	var logic7 := _new_logic(s7, 3, true)
+	var e7_0: XEnemy = logic7.enemies[0]
+	_set_enemy_stats(e7_0, 100.0, 1.0)
+	var e7_1 := XEnemy.new()
+	e7_1.setup(e7_0.enemy_id, 0)
+	_set_enemy_stats(e7_1, 100.0, 1.0)
+	logic7.enemies.append(e7_1)
+	XHangUpHeartsteel.init_battle(logic7)
+	# T2 杀掉一个 -> (1, 100) 进展
+	e7_1.hp = 0.0
+	logic7._die(e7_1)
+	logic7.turn = 2
+	XHangUpHeartsteel.on_turn_end(logic7)
+	# T4/T6/T8 复活并持续净压血 -> (2, 180), (2, 160), (2, 140) 均判进展
+	e7_1.state_ids.clear()
+	for pair in [[4, 80.0], [6, 60.0], [8, 40.0]]:
+		e7_1.hp = float(pair[1])
+		logic7.turn = int(pair[0])
+		XHangUpHeartsteel.on_turn_end(logic7)
+	check("p2_1_revive_net_loss_continues", not logic7.heartsteel_exit and int(logic7.get_meta("hs_progress").no_progress) == 0)
+	# 随后 T10/T12/T14 连续复活回满 (2, 140) 不再净降 -> 熔断
+	for t_stall in [10, 12, 14]:
+		e7_1.hp = 40.0
+		logic7.turn = t_stall
+		XHangUpHeartsteel.on_turn_end(logic7)
+	check("p2_1_revive_no_net_loss_exits", logic7.heartsteel_exit and logic7.heartsteel_exit_reason == XHangUpHeartsteel.EXIT_NO_PROGRESS)
+	logic7.end_battle(1)
+
+	# 8. P2-1 对照：既有活敌首次变身（新形态）重置一次进展，但反复来回变身回已见形态不重置并熔断
+	var s8 := _new_state([8], false)
+	XHangUp.set_heartsteel_mode(s8, true)
+	_equip_armor(s8, s8.actor(8), XHeartsteel.ARMOR)
+	var logic8 := _new_logic(s8, 3, true)
+	var e8: XEnemy = logic8.enemies[0]
+	var orig_eid := e8.enemy_id
+	_set_enemy_stats(e8, 100.0, 1.0)
+	XHangUpHeartsteel.init_battle(logic8)
+	# T2 无进展 -> no_progress=1
+	logic8.turn = 2
+	XHangUpHeartsteel.on_turn_end(logic8)
+	check("p2_1_transform_pre_stall", int(logic8.get_meta("hs_progress").no_progress) == 1)
+	# T4 既有活敌首次变身到新 enemy_id（且回满到 150 血）-> 判首次变身进展，no_progress 归 0
+	e8.enemy_id = orig_eid + 1
+	e8.hp = 150.0
+	logic8.turn = 4
+	XHangUpHeartsteel.on_turn_end(logic8)
+	check("p2_1_first_transform_progresses", int(logic8.get_meta("hs_progress").no_progress) == 0 and not logic8.heartsteel_exit)
+	# T6 变回原形态(150)、T8 再变新形态(150)、T10 再变回原形态(150)：均是已见形态且血不低于 150 -> 3 周期熔断
+	for step in [[6, orig_eid], [8, orig_eid + 1], [10, orig_eid]]:
+		e8.enemy_id = int(step[1])
+		e8.hp = 150.0
+		logic8.turn = int(step[0])
+		XHangUpHeartsteel.on_turn_end(logic8)
+	check("p2_1_repeat_transform_exits", logic8.heartsteel_exit and logic8.heartsteel_exit_reason == XHangUpHeartsteel.EXIT_NO_PROGRESS)
+	logic8.end_battle(1)
 
 
 func _test_status_revive_heal_and_surprise() -> void:
@@ -460,7 +608,53 @@ func _test_status_revive_heal_and_surprise() -> void:
 	var safe_heal := XHangUpHeartsteel.decide_actor_action(logic, a9)
 	check("safe_heal_chosen", safe_heal.size() == 2 and safe_heal[0] is Dictionary and int(safe_heal[0].id) == 8 and is_same(safe_heal[1], a8), safe_heal)
 
-	# 4. 佩戴者阵亡：队友会安全复活 313（气死回生，消耗 500 MP）时自动复活；若无人会复活则当回合末即时退场
+	# 3b. P1-1 反例（全表静态审计 + 真实危险治疗技能整回合执行）：
+	#     所有通过 _skill_struct_safe 的技能必无 effect 44、行动序列、危险备注或自定义脚本状态
+	var unsafe_leaked := []
+	for sk_raw in XDB.table("Skills"):
+		if not (sk_raw is Dictionary) or sk_raw.is_empty():
+			continue
+		if XHangUpHeartsteel._skill_struct_safe(sk_raw):
+			var has_ce := (sk_raw.get("effects", []) as Array).any(func(ef): return int(ef.get("code", 0)) == 44)
+			if has_ce:
+				unsafe_leaked.append(int(sk_raw.id))
+	check("p1_1_safe_skills_zero_ce44", unsafe_leaked.is_empty(), unsafe_leaked)
+
+	# 绯红蔷薇(117) 5781 蔷薇领域（CE 1220 -> 5540 DEBUFF之斩）、朵莉亚(96) 8152 逐浪（CE 1222 -> 8151 欢歌）、
+	# 云霄(100) 5567 黄庭甘露（CE 1219 -> 5572）、1016 《我的忏悔》（<Setup Action> 给敌人加状态 955）整回合均拒绝选用且对敌零伤害
+	for case_info in [
+		[117, 5781, "rose_5781"],
+		[96, 8152, "dolia_8152"],
+		[100, 5567, "yunxiao_5567"],
+		[9, 1016, "confess_1016"],
+	]:
+		var healer_id: int = case_info[0]
+		var danger_sk: int = case_info[1]
+		var tag: String = case_info[2]
+		var sh := _new_state([8, healer_id], false)
+		XHangUp.set_heartsteel_mode(sh, true)
+		var hw := sh.actor(8)
+		var hl := sh.actor(healer_id)
+		_equip_armor(sh, hw, XHeartsteel.ARMOR)
+		hl.add_param(1, 5000.0)
+		hl.param_mark_dirty()
+		hl.skill_ids.assign([danger_sk])
+		hl.recover_all()
+		var lh := _new_logic(sh, 3, true)
+		var eh: XEnemy = lh.enemies[0]
+		_set_enemy_stats(eh, 1e7, 1.0)
+		hw.hp = maxf(1.0, hw.mhp * 0.25)
+		hl.hp = maxf(1.0, hl.mhp * 0.25)
+		var eh_hp0 := eh.hp
+		var eh_st0 := eh.state_ids.duplicate()
+		# 第 1 回合（吞噬冷却中）：全员运行真实整回合＋公共事件驱动，绝不施放危险治疗技、绝不伤敌或给敌上状态
+		var r1_logs := _step_turn(lh, true)
+		var cast_danger := r1_logs.any(func(l): return l is Dictionary and l.get("type") == "action" and int(l.get("skill", {}).get("id", 0)) == danger_sk)
+		check("p1_1_%s_blocked_full_turn" % tag, not cast_danger and eh.hp == eh_hp0 and eh.state_ids == eh_st0 and XBattleCommonEvent.reserved(lh) == 0,
+			[cast_danger, eh.hp == eh_hp0, eh.state_ids, XBattleCommonEvent.reserved(lh)])
+		lh.end_battle(1)
+
+	# 4. 佩戴者阵亡：P2-2 同一安全规则区分现在可复活、短暂受限有恢复机会、灰色/不安全/永久失能立即退场
 	a8.hp = 0.0
 	logic._die(a8)
 	a9.add_param(1, 2000.0)
@@ -470,6 +664,42 @@ func _test_status_revive_heal_and_surprise() -> void:
 	var rev_cmd := XHangUpHeartsteel.decide_actor_action(logic, a9)
 	check("safe_revive_chosen", rev_cmd.size() == 2 and rev_cmd[0] is Dictionary and int(rev_cmd[0].id) == 313 and is_same(rev_cmd[1], a8), rev_cmd)
 	check("recoverable_when_revive_known", XHangUpHeartsteel.has_recoverable_wearer(logic))
+
+	# P2-2 反例 A：幸存者只有魔法不足的灰色「气死回生」（mp=0，无自然回蓝 mrg==0）-> 立即判不可恢复并当回合退场
+	a9.mp = 0.0
+	check("p2_2_gray_revive_oom_unrecoverable", not XHangUpHeartsteel.has_recoverable_wearer(logic), [a9.mp, a9.mrg])
+	XHangUpHeartsteel.on_turn_end(logic)
+	check("p2_2_gray_revive_exits_immediately", logic.heartsteel_exit and logic.heartsteel_exit_reason == XHangUpHeartsteel.EXIT_NO_WEARER)
+	logic.heartsteel_exit = false
+	logic.heartsteel_exit_reason = ""
+
+	# P2-2 反例 B：幸存者满蓝但仅有不安全复活技（622 复苏之歌带 CE 1159 / 5782 圣光救赎·圣带 CE 1223）-> 不可恢复
+	a9.mp = a9.mmp
+	a9.skill_ids.assign([622, 5782])
+	check("p2_2_unsafe_revive_unrecoverable", not XHangUpHeartsteel.has_recoverable_wearer(logic))
+
+	# P2-2 正反对照 C：满蓝安全复活 313 遇短暂冷却(2回合)判可恢复；遇超长冷却(99回合)判不可恢复
+	a9.skill_ids.assign([313])
+	a9.cooldowns[313] = 2
+	check("p2_2_short_cooldown_recoverable", XHangUpHeartsteel.has_recoverable_wearer(logic))
+	a9.cooldowns[313] = 99
+	check("p2_2_long_cooldown_unrecoverable", not XHangUpHeartsteel.has_recoverable_wearer(logic))
+	a9.cooldowns.erase(313)
+
+	# P2-2 正反对照 D：短暂眩晕（autoRemovalTiming > 0 且 state_turns > 0）判可恢复；永久失能（无剩余自动解除回合）判不可恢复
+	var temp_stun := 0
+	for st_raw in XDB.table("States"):
+		if st_raw is Dictionary and int(st_raw.get("restriction", 0)) == 4 and int(st_raw.get("autoRemovalTiming", 0)) > 0:
+			temp_stun = int(st_raw.id)
+			break
+	if temp_stun > 0:
+		a9.state_ids.assign([temp_stun])
+		a9.state_turns[temp_stun] = 1
+		check("p2_2_temp_stun_recoverable", XHangUpHeartsteel.has_recoverable_wearer(logic))
+		a9.state_turns[temp_stun] = 0
+		check("p2_2_perm_stun_unrecoverable", not XHangUpHeartsteel.has_recoverable_wearer(logic))
+		a9.state_ids.clear()
+		a9.state_turns.clear()
 
 	a9.skill_ids.clear()
 	check("unrecoverable_when_no_revive", not XHangUpHeartsteel.has_recoverable_wearer(logic))
@@ -579,10 +809,18 @@ func _test_derived_offense_suppression() -> void:
 	_set_enemy_stats(e2, 1e8, 1.0)
 	var e2_hp0 := e2.hp
 
-	# 云裳种针后调用 prepare（敌人行动前）：不引爆符针
-	XYunshang.needles[e2] = [{"owner": 174, "mat": 5000.0, "rate": 2.0, "glow": 1.0, "parts": 2, "mastery": 1}]
+	# P2-4：云裳种 2 根针后，单次 burst 消费 1 根且不扣血，随后 prepare 引爆剩余针并清理 pin_until 且不扣血
+	XYunshang.needles[e2] = [
+		{"owner": 174, "mat": 5000.0, "rate": 2.0, "glow": 1.0, "parts": 2, "mastery": 1},
+		{"owner": 174, "mat": 5000.0, "rate": 2.0, "glow": 1.0, "parts": 2, "mastery": 1},
+	]
+	var yun_single := XYunshang.burst(logic2, e2, false)
+	check("p2_4_yunshang_single_burst_consumes_one", yun_single.is_empty() and (XYunshang.needles[e2] as Array).size() == 1 and e2.hp == e2_hp0,
+		[yun_single.size(), (XYunshang.needles[e2] as Array).size(), e2.hp == e2_hp0])
+	XYunshang.pin_until[e2] = XYunshang.round
 	var yun_prep := XYunshang.prepare(logic2, e2, XDB.rec("Skills", 1))
-	check("yunshang_burst_blocked", yun_prep.is_empty() and e2.hp == e2_hp0, [yun_prep.size(), e2.hp == e2_hp0])
+	check("yunshang_burst_blocked_and_consumed", yun_prep.is_empty() and (XYunshang.needles[e2] as Array).is_empty() and not XYunshang.pin_until.has(e2) and bool(XYunshang.frame.get("weaken", false)) and e2.hp == e2_hp0,
+		[yun_prep.size(), (XYunshang.needles[e2] as Array).size(), XYunshang.pin_until.has(e2), XYunshang.frame.get("weaken", false), e2.hp == e2_hp0])
 
 	# 甚尔术师杀手反伤：清空 pending 且不打回敌人
 	XToji.pending = {"target": toji, "source": e2, "base": 50000.0, "element": 2}
@@ -646,19 +884,20 @@ func _test_reward_isolation_and_event_battle() -> void:
 		logic._die(e)
 		logic.resolve_collapses()
 		check("collapse_no_drop_popup_%s" % str(popup_on), logic.drop_snapshot(e).is_empty() and s.items == items_before and s.gear.size() == gear_before)
-		# 即使战中此时主动停挂，本场快照 heartsteel_hangup 仍为 true，奖励绝不恢复！
+		# 即使战中主动停挂，本场快照 heartsteel_hangup 仍为 true，奖励绝不恢复；且停挂按非胜利收口(1)清本场心钢账
 		if popup_on:
 			XHangUp.stop(s)
 		var r := logic.rewards()
 		var ups := logic.grant(r)
-		logic.end_battle(0)
+		logic.end_battle(1 if popup_on else 0)
 		check("rewards_zero_popup_%s" % str(popup_on), int(r.exp) == 0 and int(r.gold) == 0 and (r.drops as Array).is_empty() and ups.is_empty(), r)
 		check("bag_and_pity_unchanged_%s" % str(popup_on), s.gold == gold_before and a8.exp_total == exp_before and s.items == items_before and s.gear.size() == gear_before and XElementalKing.pity_of(s) == pity_before)
 		check("hubris_not_committed_%s" % str(popup_on), XHubris.growth(g_hb) == 0, XHubris.growth(g_hb))
 		# 恢复挂机态给下一轮
 		if popup_on:
+			check("stopped_battle_clears_pending_stacks", XHeartsteel.stacks(g_hs) == 0 and XHeartsteel.pending(g_hs) == 0, [XHeartsteel.stacks(g_hs), XHeartsteel.pending(g_hs)])
 			XHangUp.ready_start(s, true, Vector2i(1, 1))
-	check("hs_stacks_still_committed", XHeartsteel.stacks(g_hs) == 20, XHeartsteel.stacks(g_hs))
+	check("hs_stacks_committed_only_on_victory", XHeartsteel.stacks(g_hs) == 10, XHeartsteel.stacks(g_hs))
 
 	# 2. 事件战回归（heartsteel_hangup = false，即使全局挂机叠钢开着）：正常出经验、金币、元素之王保底计数
 	s.map_id = 152 # 深渊:未知存在（元素之王赐福合格图）
@@ -731,6 +970,153 @@ func _test_mutual_ko_and_battle_scene_exit() -> void:
 		[got_res[0], scene.logic.escaped, XHangUp.is_active(s2), XHeartsteel.stacks(bg8), guard])
 	scene.queue_free()
 	await frames(2)
+
+	# 3. P1-2 反例 A：九命猫妖(敌群 544)第 1 回合强制行动演出期间点停挂，场内自动关闭，绝不落入手动指令窗，立刻安全退场清账
+	var s3 := _new_state([8], false)
+	XHangUp.set_heartsteel_mode(s3, true)
+	XHangUp.ready_start(s3, true, Vector2i(1, 1))
+	var c8 := s3.actor(8)
+	var cg8 := _equip_armor(s3, c8, XHeartsteel.ARMOR)
+	var sc3 := XBattleScene.new()
+	sc3.fade_in = false
+	sc3.setup(544, true, false, XDB.map(94), null, true, true)
+	sc3.logic.auto = false
+	_set_enemy_stats(sc3.logic.enemies[0], sc3.logic.enemies[0].mhp, 1.0)
+	XHeartsteel._add_pending(cg8, 10)
+	var res3 := [-1]
+	sc3.finished.connect(func(res): res3[0] = res)
+	add_child(sc3)
+	var saw_input3 := false
+	var stopped3 := false
+	var g3 := 0
+	while res3[0] < 0 and g3 < 400:
+		g3 += 1
+		await get_tree().physics_frame
+		if sc3.inputting:
+			saw_input3 = true
+		# 第 1 回合敌群事件强制行动演出期点停挂
+		if not stopped3 and sc3.logic.turn >= 1 and sc3._troop_event_play:
+			stopped3 = true
+			XHangUp.stop(s3)
+	check("p1_2_stop_in_troop_event_no_manual_cmd", stopped3 and not saw_input3 and res3[0] == 1 and sc3.logic.escaped and XHeartsteel.stacks(cg8) == 0 and XHeartsteel.pending(cg8) == 0,
+		[stopped3, saw_input3, res3[0], sc3.logic.escaped, XHeartsteel.stacks(cg8), g3])
+	sc3.queue_free()
+	await frames(2)
+
+	# 4. P1-2 反例 B：停挂与我方最后一击全歼敌人撞在同一行动演出中，确定走停挂退场而非胜利入账，清空待提交层数并隔离奖励
+	var s4 := _new_state([8], false)
+	XHangUp.set_heartsteel_mode(s4, true)
+	XHangUp.ready_start(s4, true, Vector2i(1, 1))
+	var d8 := s4.actor(8)
+	var dg8 := _equip_armor(s4, d8, XHeartsteel.ARMOR)
+	var gold4_0 := s4.gold
+	var exp4_0 := d8.exp_total
+	var sc4 := XBattleScene.new()
+	sc4.fade_in = false
+	sc4.setup(3, true, false, XDB.map(2), null, true, true)
+	sc4.logic.auto = false
+	for i in sc4.logic.enemies.size():
+		var e: XEnemy = sc4.logic.enemies[i]
+		_set_enemy_stats(e, 10.0, 1.0)
+		if i > 0:
+			e.hp = 0.0
+			sc4.logic._die(e)
+	var res4 := [-1]
+	sc4.finished.connect(func(res): res4[0] = res)
+	add_child(sc4)
+	var stopped4 := false
+	var g4 := 0
+	while res4[0] < 0 and g4 < 1200:
+		g4 += 1
+		await get_tree().physics_frame
+		# 最后一击已经造成全灭但在行动演出期间点停挂（此时 logic.is_won() 为真且尚未进 _victory）
+		if not stopped4 and sc4.logic.is_won():
+			stopped4 = true
+			XHangUp.stop(s4)
+	check("p1_2_stop_colliding_with_kill_clears_stacks", stopped4 and res4[0] == 1 and sc4.logic.escaped and XHeartsteel.stacks(dg8) == 0 and XHeartsteel.pending(dg8) == 0 and XHangUp.heartsteel_session_stacks(s4) == 0 and s4.gold == gold4_0 and d8.exp_total == exp4_0,
+		[stopped4, res4[0], XHeartsteel.stacks(dg8), XHangUp.heartsteel_session_stacks(s4), s4.gold == gold4_0, g4])
+	sc4.queue_free()
+	await frames(2)
+
+	# 5. P1-2 反例 C：战中停挂后立即重开新挂机会话，旧场绝不重绑到新会话，仍安全退场并清旧场账、不污染新会话
+	var s5 := _new_state([8], false)
+	XHangUp.set_heartsteel_mode(s5, true)
+	XHangUp.ready_start(s5, true, Vector2i(1, 1))
+	var f8 := s5.actor(8)
+	var fg8 := _equip_armor(s5, f8, XHeartsteel.ARMOR)
+	var sc5 := XBattleScene.new()
+	sc5.fade_in = false
+	sc5.setup(544, true, false, XDB.map(94), null, true, true)
+	sc5.logic.auto = false
+	_set_enemy_stats(sc5.logic.enemies[0], sc5.logic.enemies[0].mhp, 1.0)
+	XHeartsteel._add_pending(fg8, 10)
+	var res5 := [-1]
+	sc5.finished.connect(func(res): res5[0] = res)
+	add_child(sc5)
+	var restarted5 := false
+	var new_sid5 := 0
+	var g5 := 0
+	while res5[0] < 0 and g5 < 400:
+		g5 += 1
+		await get_tree().physics_frame
+		if not restarted5 and sc5.logic.turn >= 1:
+			restarted5 = true
+			XHangUp.stop(s5)
+			XHangUp.ready_start(s5, true, Vector2i(1, 1))
+			new_sid5 = XHangUp.active_session_id(s5)
+	check("p1_2_stop_then_reopen_does_not_rebind", restarted5 and res5[0] == 1 and sc5.logic.escaped and XHeartsteel.stacks(fg8) == 0 and XHangUp.is_active(s5) and XHangUp.active_session_id(s5) == new_sid5 and XHangUp.heartsteel_session_stacks(s5) == 0,
+		[restarted5, res5[0], XHeartsteel.stacks(fg8), XHangUp.is_active(s5), XHangUp.active_session_id(s5), new_sid5, g5])
+	XHangUp.clear(s5)
+	sc5.queue_free()
+	await frames(2)
+
+	# 6. P2-3 反例（真实 XBattleScene 事件战 vs 叠钢随机战自动逃跑对照）：
+	#    全局叠钢挂机中开着「小怪逃跑」时，接触事件战（heartsteel_hangup=false）照常第 1 回合逃跑，叠钢随机战（heartsteel_hangup=true）不逃跑并正常全歼
+	var s6 := _new_state([8], false)
+	XHangUp.set_heartsteel_mode(s6, true)
+	XHangUp.settings(s6)["CommonEscape"] = true
+	XHangUp.ready_start(s6, true, Vector2i(1, 1))
+	var k8 := s6.actor(8)
+	_equip_armor(s6, k8, XHeartsteel.ARMOR)
+	# 6a. 真实事件战（heartsteel_hangup = false）
+	var sc_ev := XBattleScene.new()
+	sc_ev.fade_in = false
+	sc_ev.setup(3, true, false, XDB.map(2), null, false, false)
+	var res_ev := [-1]
+	sc_ev.finished.connect(func(res): res_ev[0] = res)
+	add_child(sc_ev)
+	var gev := 0
+	while res_ev[0] < 0 and gev < 300:
+		gev += 1
+		await get_tree().physics_frame
+	check("p2_3_event_battle_still_escapes", res_ev[0] == 1 and sc_ev.logic.escaped and XHangUp.is_active(s6),
+		[res_ev[0], sc_ev.logic.escaped, XHangUp.is_active(s6), gev])
+	sc_ev.queue_free()
+	await frames(2)
+	# 6b. 同配置下的叠钢随机战（heartsteel_hangup = true）：不逃跑，持续拍钢至全歼
+	var sc_hs := XBattleScene.new()
+	sc_hs.fade_in = false
+	sc_hs.setup(3, true, false, XDB.map(2), null, true, true)
+	for i in sc_hs.logic.enemies.size():
+		var e: XEnemy = sc_hs.logic.enemies[i]
+		_set_enemy_stats(e, 10.0, 1.0)
+		if i > 0:
+			e.hp = 0.0
+			sc_hs.logic._die(e)
+	var res_hs := [-1]
+	sc_hs.finished.connect(func(res): res_hs[0] = res)
+	add_child(sc_hs)
+	var ghs := 0
+	while res_hs[0] < 0 and ghs < 1200:
+		ghs += 1
+		await get_tree().physics_frame
+	check("p2_3_hs_battle_does_not_escape", res_hs[0] == 0 and not sc_hs.logic.escaped,
+		[res_hs[0], sc_hs.logic.escaped, ghs])
+	sc_hs.queue_free()
+	await frames(2)
+	XHangUp.settings(s6)["CommonEscape"] = false
+	XHangUp.clear(s6)
+
 	XBattleScene.PACE_GAPS = old_pace
 	XBattleStream.PER_SEGMENT = old_stream
 

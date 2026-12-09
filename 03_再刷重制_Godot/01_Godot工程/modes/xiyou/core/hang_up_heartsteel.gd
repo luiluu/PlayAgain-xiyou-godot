@@ -24,12 +24,48 @@ const WARN_LOW_AREA := "当前区域仅有普通敌人，每场叠层较少；�
 const EXIT_NO_PROGRESS := "连续多回合未能削减敌人生命或护盾（可能存在物理吸收、高回复或免疫），叠钢模式已自动停止。"
 const EXIT_NO_WEARER := "出战队伍已无可用的心之钢或杰作利维坦佩戴者，叠钢模式已自动停止。"
 
-const UNSAFE_NOTE_MARKERS := ["<Custom Action", "<Before Eval>", "<After Eval>", "<Custom Apply", "queueForceAction"]
+const SAFE_EFFECT_CODES := [11, 12, 13, 21, 22, 31, 32, 33, 34]
+const UNSAFE_NOTE_MARKERS := [
+	"<Custom ", "<Before Eval", "<After Eval", "Eval>",
+	"queueForceAction", "forceAction", "COMMON EVENT",
+	"<Setup Action", "<Whole Action", "<Target Action", "<Follow Action", "<Finish Action",
+	"<StartAEPushState", "<StartPushState", "<StartWTPushState",
+	"<Hide in Battle>", "<ChangeTo", "<Target Eval",
+]
+const UNSAFE_STATE_MARKERS := ["<Custom ", "Eval>", "queueForceAction", "forceAction", "COMMON EVENT"]
+const UNSAFE_FORMULA_MARKERS := ["enemies", "troop", "forceAction", "addState", "gainHp", "setHp"]
+
+
+static func cycle_turns() -> int:
+	return 2 if XHeartsteel.TURN_CD_V035 else 3
 
 
 ## 本场战斗是否处于叠钢模式快照
 static func active_battle(logic) -> bool:
 	return logic != null and bool(logic.heartsteel_hangup)
+
+
+## 本场挂机会话是否已主动停挂或被新会话替代（防战中停后重开把旧场重新绑到新会话）
+static func session_stopped(logic) -> bool:
+	if not active_battle(logic):
+		return false
+	if bool(logic.heartsteel_stop_requested):
+		return true
+	var s: XState = logic.state
+	if s == null or not XHangUp.is_active(s):
+		return true
+	if int(logic.heartsteel_session_id) > 0 and XHangUp.active_session_id(s) != int(logic.heartsteel_session_id):
+		return true
+	return false
+
+
+## 轮询并锁死战中主动停挂状态（一旦检测到原会话结束，本场不可逆转地标记停挂退场）
+static func poll_session_stop(logic) -> bool:
+	if not session_stopped(logic):
+		return false
+	logic.heartsteel_stop_requested = true
+	logic.heartsteel_exit = true
+	return true
 
 
 ## 本场是否需要屏蔽我方非巨人吞噬的独立出伤来源（璇、屠苏、云裳、反击/反射、甚尔、饿狼、种族派生）
@@ -189,13 +225,14 @@ static func pick_target(logic, a: XActor, skill: Dictionary) -> XEnemy:
 
 # ---- 安全保命技能筛选与全体我方主动决策 ----
 
-static func _skill_base_safe(logic, a: XActor, sk: Dictionary) -> bool:
+## 严格校验技能本体、效果（禁 44 公共事件及非常规效果）、行动序列、备注脚本、附加状态与公式，
+## 确保绝不通过公共事件（如 5781 蔷薇领域、8152 逐浪、5567 黄庭甘露）、行动序列（如 1016 我的忏悔）
+## 或自定义状态脚本产生任何对敌派生伤害／强制行动。
+static func _skill_struct_safe(sk: Dictionary) -> bool:
 	if sk.is_empty() or XBattleLogic.is_item(sk):
 		return false
 	var sid := int(sk.get("id", 0))
 	if sid <= XBattleLogic.GUARD_SKILL or sid == LOTUS_SKILL_ID:
-		return false
-	if not logic.can_use(a, sk):
 		return false
 	var dtype := int(sk.get("damage", {}).get("type", 0))
 	if not dtype in [0, 3]:
@@ -210,27 +247,35 @@ static func _skill_base_safe(logic, a: XActor, sk: Dictionary) -> bool:
 	for marker in UNSAFE_NOTE_MARKERS:
 		if note.findn(marker) >= 0:
 			return false
+	if dtype == 3:
+		var formula := str(sk.get("damage", {}).get("formula", ""))
+		for fm in UNSAFE_FORMULA_MARKERS:
+			if formula.findn(fm) >= 0:
+				return false
+	for ef in sk.get("effects", []):
+		var code := int(ef.get("code", 0))
+		if not SAFE_EFFECT_CODES.has(code):
+			return false
+		if code == 21:
+			var st := XDB.rec("States", int(ef.get("dataId", 0)))
+			var snote := str(st.get("note", ""))
+			for sm in UNSAFE_STATE_MARKERS:
+				if snote.findn(sm) >= 0:
+					return false
 	return true
 
 
+static func _skill_base_safe(logic, a: XActor, sk: Dictionary) -> bool:
+	return _skill_struct_safe(sk) and logic.can_use(a, sk)
+
+
 static func _is_revive_skill_shape(sk: Dictionary) -> bool:
-	if sk.is_empty() or XBattleLogic.is_item(sk):
-		return false
-	var sid := int(sk.get("id", 0))
-	if sid <= XBattleLogic.GUARD_SKILL or sid == LOTUS_SKILL_ID:
+	if not _skill_struct_safe(sk):
 		return false
 	var scope := int(sk.get("scope", 0))
 	if not scope in [9, 10]:
 		return false
 	var dtype := int(sk.get("damage", {}).get("type", 0))
-	if not dtype in [0, 3]:
-		return false
-	if not XBattleLogic.change_to_conditions(sk).is_empty() or not XBattleLogic.after_eval_force_of(sk).is_empty():
-		return false
-	var note := str(sk.get("note", ""))
-	for marker in UNSAFE_NOTE_MARKERS:
-		if note.findn(marker) >= 0:
-			return false
 	if dtype == 3:
 		return true
 	for ef in sk.get("effects", []):
@@ -240,10 +285,12 @@ static func _is_revive_skill_shape(sk: Dictionary) -> bool:
 
 
 static func _has_real_heal_effect(sk: Dictionary) -> bool:
-	if int(sk.get("damage", {}).get("type", 0)) == 3:
-		return true
 	for ef in sk.get("effects", []):
 		if int(ef.get("code", 0)) == 11 and (float(ef.get("value1", 0.0)) > 0.0 or float(ef.get("value2", 0.0)) > 0.0):
+			return true
+	if int(sk.get("damage", {}).get("type", 0)) == 3:
+		var f := str(sk.get("damage", {}).get("formula", "")).strip_edges()
+		if f != "" and f != "0" and not f.ends_with("; 0") and not f.ends_with(";0"):
 			return true
 	return false
 
@@ -351,58 +398,172 @@ static func decide_actor_action(logic, a: XActor) -> Array:
 static func _visible_snapshot(logic) -> Dictionary:
 	var alive_cnt := 0
 	var total_pool := 0.0
-	var forms := []
+	var units := {}
 	for i in logic.enemies.size():
 		var e = logic.enemies[i]
 		if not (e is XEnemy) or not e.is_alive() or e.hidden:
 			continue
 		alive_cnt += 1
 		total_pool += maxf(0.0, float(e.hp)) + maxf(0.0, float(e.shield))
-		forms.append("%d:%d" % [i, int(e.enemy_id)])
-	return {"alive": alive_cnt, "pool": total_pool, "forms": forms}
+		units[i] = int(e.enemy_id)
+	return {"alive": alive_cnt, "pool": total_pool, "units": units}
 
 
-## 初始化本场进度基线（存在 logic meta，不留静态引用）
+## 初始化本场进度基线（存在 logic meta，不留静态引用）与挂机会话令牌
 static func init_battle(logic) -> void:
 	if logic == null:
 		return
+	logic.heartsteel_session_id = XHangUp.active_session_id(logic.state)
+	logic.heartsteel_stop_requested = false
 	var snap := _visible_snapshot(logic)
 	var seen := {}
-	for f in snap.forms:
-		seen[f] = true
+	for slot in snap.units:
+		seen["%d:%d" % [int(slot), int(snap.units[slot])]] = true
 	logic.set_meta("hs_progress", {
 		"best_alive": int(snap.alive),
-		"best_pool": float(snap.pool),
+		"best_pool_by_alive": {int(snap.alive): float(snap.pool)},
+		"prev_visible": (snap.units as Dictionary).duplicate(),
 		"seen_forms": seen,
 		"no_progress": 0,
 		"last_checked_turn": 0,
 	})
 
 
-## 队伍是否仍有具备恢复拍钢资格的佩戴者：
+## 某限制性状态或封印状态是否带有明确自动解除回合（短暂受限）
+static func _is_temp_state(a: XActor, stid: int) -> bool:
+	var st := XDB.rec("States", stid)
+	if st.is_empty():
+		return false
+	return int(st.get("autoRemovalTiming", 0)) > 0 and int(a.state_turns.get(stid, 0)) > 0
+
+
+## 角色当前是否处于永久不可行动或永久混乱（存在无自动解除回合的 restriction >= 1 状态）
+static func _has_permanent_control(a: XActor) -> bool:
+	for stid in a.state_ids:
+		var st := XDB.rec("States", int(stid))
+		if int(st.get("restriction", 0)) >= 1 and not _is_temp_state(a, int(stid)):
+			return true
+	return false
+
+
+## 校验角色在移除短暂冷却／短暂沉默／短暂资源缺口（有明确自然回蓝／回 TP）后，
+## 是否真正满足同一安全规则下的 can_use（无副作用、完整还原原值）。
+static func _revive_temporarily_recoverable(logic, ally: XActor, sk: Dictionary) -> bool:
+	if _has_permanent_control(ally):
+		return false
+	if logic.can_use(ally, sk):
+		return true
+	var max_wait := NO_PROGRESS_CYCLES * cycle_turns()
+	var sid := int(sk.get("id", 0))
+	var stype := int(sk.get("stypeId", 0))
+	# 1. 冷却／预热必须在有限观察窗口内可转好
+	var cd_left := ally.cooldown_left(sid)
+	var wu_left := ceili(float(ally.warmups.get(sid, 0)))
+	if cd_left > max_wait or wu_left > max_wait:
+		return false
+	# 2. HP 消耗不够不视作短暂恢复
+	if not logic.can_pay_hp(ally, sk):
+		return false
+	# 3. MP／TP 缺口必须有明确自然回复（mrg／trg > 0 且窗口内可攒够），否则灰色复活技立刻判不可恢复
+	var cost: Dictionary = logic.skill_cost(ally, sk)
+	var need_mp := int(cost.get("mp", 0))
+	var need_tp := int(cost.get("tp", 0))
+	var glutton = XAlienBattle.glutton_mp(ally)
+	var cur_mp := float(ally.mp) if glutton == null else float(glutton)
+	if cur_mp < float(need_mp):
+		var mp_per_turn := floorf(ally.mmp * ally.mrg)
+		if glutton != null or ally.mrg <= 0.0 or cur_mp + mp_per_turn * float(max_wait) < float(need_mp):
+			return false
+	if ally.tp < float(need_tp):
+		var tp_per_turn := floorf(ally.max_tp() * ally.trg)
+		if ally.trg <= 0.0 or ally.tp + tp_per_turn * float(max_wait) < float(need_tp):
+			return false
+	# 4. 若存在技能或类型封印，收集来自临时状态（autoRemovalTiming > 0）的封印状态
+	var temp_seal_ids := []
+	for stid in ally.state_ids:
+		var st := XDB.rec("States", int(stid))
+		var seals_this := false
+		for tr in st.get("traits", []):
+			var code := int(tr.get("code", 0))
+			var did := int(tr.get("dataId", 0))
+			if (code == XBattler.TRAIT_SKILL_SEAL and did == sid) or (code == XBattler.TRAIT_STYPE_SEAL and stype > 0 and did == stype):
+				seals_this = true
+				break
+		if seals_this:
+			if not _is_temp_state(ally, int(stid)):
+				return false
+			temp_seal_ids.append(int(stid))
+	# 5. 临时放宽上述已核验的短暂限制后复查完整 can_use（覆盖物品、武器、永久封印、专属条件等），随后原样恢复
+	var had_cd := ally.cooldowns.has(sid)
+	var old_cd = ally.cooldowns.get(sid, 0)
+	var had_wu := ally.warmups.has(sid)
+	var old_wu = ally.warmups.get(sid, 0)
+	var old_mp := ally.mp
+	var old_tp := ally.tp
+	var old_states := ally.state_ids.duplicate()
+	if had_cd:
+		ally.cooldowns[sid] = 0
+	if had_wu:
+		ally.warmups[sid] = 0
+	if ally.mp < float(need_mp):
+		ally.mp = float(need_mp)
+	if ally.tp < float(need_tp):
+		ally.tp = float(need_tp)
+	if not temp_seal_ids.is_empty():
+		var filtered := []
+		for stid in ally.state_ids:
+			if not temp_seal_ids.has(int(stid)):
+				filtered.append(stid)
+		ally.state_ids.assign(filtered)
+	var ok: bool = bool(logic.can_use(ally, sk))
+	# 完整还原
+	if had_cd:
+		ally.cooldowns[sid] = old_cd
+	if had_wu:
+		ally.warmups[sid] = old_wu
+	ally.mp = old_mp
+	ally.tp = old_tp
+	if not temp_seal_ids.is_empty():
+		ally.state_ids.assign(old_states)
+	return ok
+
+
+## 队伍是否仍有具备恢复拍钢资格的佩戴者（复用同一套安全复活＋目标校验规则）：
 ## - 有存活出战佩戴者 → true；
-## - 全阵亡但存在存活出战队友拥有结构安全的复活技能 → true（若仍无法推进将由周期无进展熔断兜底）；
-## - 否则 false（当回合末即时退场）。
+## - 全阵亡但存在存活队友现在可安全复活，或仅因短暂控制／短暂冷却／短暂沉默／有明确自然回复的短缺而暂不可用 → true；
+## - 否则（如仅有缺蓝且无回蓝的灰色复活技、永久失能、无安全复活技或目标校验不通过）→ false（当回合末即时退场）。
 static func has_recoverable_wearer(logic) -> bool:
-	var dead_wearers := 0
+	var dead_wearers := []
 	for a in logic.actors:
 		if not (a is XActor) or XHeartsteel.gear(a).is_empty():
 			continue
 		if a.is_alive():
 			return true
-		dead_wearers += 1
-	if dead_wearers <= 0:
+		dead_wearers.append(a)
+	if dead_wearers.is_empty():
 		return false
 	for ally in logic.actors:
 		if not (ally is XActor) or not ally.is_alive():
 			continue
+		var can_act_now: bool = bool(logic.can_move(ally)) and not XConfusion.confused(ally)
 		for sk in logic.battle_skills(ally):
-			if _is_revive_skill_shape(sk):
+			if not _is_revive_skill_shape(sk):
+				continue
+			var hits_dead := false
+			for dw in dead_wearers:
+				if _targets_safe_for_ally(logic, ally, sk, dw):
+					hits_dead = true
+					break
+			if not hits_dead:
+				continue
+			if can_act_now and logic.can_use(ally, sk):
+				return true
+			if _revive_temporarily_recoverable(logic, ally, sk):
 				return true
 	return false
 
 
-## 回合末评估实际击杀进度与佩戴者可恢复资格（在 end_turn 末尾、确认未分胜负时调用）
+## 回合末评估实际击杀进度与佩戴者可恢复资格（在正式回合末敌群事件 troop_events(null, true) 完成后调用）
 static func on_turn_end(logic) -> void:
 	if not active_battle(logic) or logic.is_won() or logic.is_lost() or logic.aborted or logic.heartsteel_exit:
 		return
@@ -412,8 +573,8 @@ static func on_turn_end(logic) -> void:
 		logic.heartsteel_exit = true
 		logic.heartsteel_exit_reason = EXIT_NO_WEARER
 		return
-	var cycle := 2 if XHeartsteel.TURN_CD_V035 else 3
-	var first_turn := 2 if XHeartsteel.TURN_CD_V035 else 3
+	var cycle := cycle_turns()
+	var first_turn := cycle
 	var t := int(logic.turn)
 	if t < first_turn or (t - first_turn) % cycle != 0:
 		return
@@ -424,23 +585,34 @@ static func on_turn_end(logic) -> void:
 	var snap := _visible_snapshot(logic)
 	var alive_cnt := int(snap.alive)
 	var pool := float(snap.pool)
+	var prev_vis: Dictionary = st.get("prev_visible", {})
 	var seen: Dictionary = st.seen_forms
-	var new_form := false
-	for f in snap.forms:
-		if not seen.has(f):
-			seen[f] = true
-			new_form = true
+	var new_transform := false
+	for slot in snap.units:
+		var eid := int(snap.units[slot])
+		var key := "%d:%d" % [int(slot), eid]
+		# 严格区分既有活敌首次变身（原槽位上周期已在场存活且 enemy_id 变更）与新出现的召唤／复活／出场单位
+		if prev_vis.has(slot) and int(prev_vis[slot]) != eid and not seen.has(key):
+			new_transform = true
+		seen[key] = true
+	st["prev_visible"] = (snap.units as Dictionary).duplicate()
+	var pools: Dictionary = st.get("best_pool_by_alive", {})
 	var progressed := false
 	if alive_cnt < int(st.best_alive):
 		progressed = true
 		st.best_alive = alive_cnt
-		st.best_pool = pool
-	elif alive_cnt == int(st.best_alive) and pool < float(st.best_pool) - 0.5:
+		pools[alive_cnt] = minf(float(pools.get(alive_cnt, pool)), pool)
+	elif new_transform:
 		progressed = true
-		st.best_pool = pool
-	elif new_form:
-		progressed = true
-		st.best_pool = pool
+		pools[alive_cnt] = pool
+	elif pools.has(alive_cnt):
+		if pool < float(pools[alive_cnt]) - 0.5:
+			progressed = true
+			pools[alive_cnt] = pool
+	else:
+		# 活敌数高于历史已记录档位（如新增召唤）：静默记录该档基线，不视为进展、不重置无进展计数
+		pools[alive_cnt] = pool
+	st["best_pool_by_alive"] = pools
 	if progressed:
 		st.no_progress = 0
 	else:

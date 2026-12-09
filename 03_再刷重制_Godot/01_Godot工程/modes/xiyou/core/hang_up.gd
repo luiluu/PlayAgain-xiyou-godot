@@ -40,6 +40,7 @@ static var started_flag := false
 ## 不写入共享 DEFAULTS，按需读取默认值，保证天启档与回退开关关闭时存档 hangUp 字典一字节不变。
 static var HEARTSTEEL_MODE_ENABLED := true
 const HEARTSTEEL_KEY := "heartsteelMode"
+static var _next_session_id := 0
 
 
 static func params() -> Dictionary:
@@ -82,12 +83,18 @@ static func heartsteel_mode_on(s: XState) -> bool:
 	return heartsteel_mode_configured(s) and is_active(s)
 
 
+static func active_session_id(s: XState) -> int:
+	return int(s.hang_up_session_id) if s != null and is_active(s) else 0
+
+
 static func heartsteel_session_stacks(s: XState) -> int:
 	return int(s.hang_up_heartsteel_stacks) if s != null else 0
 
 
-static func add_heartsteel_session_stacks(s: XState, gain: int) -> void:
+static func add_heartsteel_session_stacks(s: XState, gain: int, session_id := 0) -> void:
 	if s != null and gain > 0 and heartsteel_mode_on(s):
+		if session_id > 0 and active_session_id(s) != session_id:
+			return
 		s.hang_up_heartsteel_stacks += gain
 
 ## 当前存档在挂机（XPlatform.idle_probe 用：安卓后台补跑、挂机时不锁屏）。
@@ -133,6 +140,8 @@ static func ready_start(s: XState, has_enemy: bool, at: Vector2i) -> String:
 	s.hang_up_active = true
 	s.hang_up_origin = at
 	s.hang_up_heartsteel_stacks = 0
+	_next_session_id += 1
+	s.hang_up_session_id = _next_session_id
 	started_flag = true
 	XHangUpAuto.on_start(s)
 	return ""
@@ -171,6 +180,7 @@ static func clear(s: XState) -> void:
 	s.hang_up_count = 0
 	s.hang_up_save_pending = false
 	s.hang_up_heartsteel_stacks = 0
+	s.hang_up_session_id = 0
 
 
 ## 地图与战斗场景每帧（refreshHuTime）：计时，每满存档间隔记一次待存
@@ -203,8 +213,6 @@ static func fast_fighting(s: XState) -> bool:
 ## 原版这样写的结果：只要敌群里有一只被排除的稀有/前所未见敌人就不逃。没开小怪逃跑时，有对应标记且开了对应开关才逃。
 static func should_escape(s: XState, enemies: Array) -> bool:
 	if not is_active(s):
-		return false
-	if heartsteel_mode_on(s):
 		return false
 	var cfg := settings(s)
 	var common := bool(cfg.CommonEscape)

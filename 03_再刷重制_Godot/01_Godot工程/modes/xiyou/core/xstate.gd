@@ -243,8 +243,9 @@ var hang_up_active := false
 var hang_up_origin := Vector2i(-1, -1)
 var hang_up_count := 0
 var hang_up_save_pending := false
-## 西游档挂机叠钢模式本轮已提交层数（仅运行态，不进存档）
+## 西游档挂机叠钢模式本轮已提交层数与活跃会话令牌（仅运行态，不进存档）
 var hang_up_heartsteel_stacks := 0
+var hang_up_session_id := 0
 
 
 ## 新种子用独立的随机数生成器取，不动全局 randi 序列（战斗等测试按全局种子复现）

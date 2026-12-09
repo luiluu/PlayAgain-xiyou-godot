@@ -148,6 +148,10 @@ var _letters := {}
 var _names_count := {}
 ## 西游档挂机叠钢模式本场快照（T776，D341）：仅随机遇敌且当时叠钢挂机有效时置 true，整场不变
 var heartsteel_hangup := false
+## 叠钢模式本场绑定的挂机会话令牌（防战中停挂后重开把旧场重新绑到新会话）
+var heartsteel_session_id := 0
+## 战中检测到主动停挂或会话失效时置 true（不可逆，优先于胜利收口）
+var heartsteel_stop_requested := false
 ## 叠钢模式请求一次性非胜利安全退场（无进展熔断／无可用佩戴者／战中主动停挂）与原因提示
 var heartsteel_exit := false
 var heartsteel_exit_reason := ""
@@ -173,6 +177,8 @@ func setup(troop: int, s: XState, random_context: XBattleRandom = null) -> void:
 	encounter = false
 	drop_lock = false
 	heartsteel_hangup = false
+	heartsteel_session_id = 0
+	heartsteel_stop_requested = false
 	heartsteel_exit = false
 	heartsteel_exit_reason = ""
 	if has_meta("hs_progress"):
@@ -1894,8 +1900,6 @@ func end_turn() -> Array:
 		ahp = _audit_step("post_xinmo", ahp)
 	_sync_orders(before, false)
 	resolve_collapses()
-	if heartsteel_hangup:
-		XHangUpHeartsteel.on_turn_end(self)
 	if aud:
 		_audit_step("post_other", ahp)
 		XTianqiHpAudit.close_turn_of(self)  # T538：逐只对总账
@@ -4622,7 +4626,7 @@ func end_battle(result := -1) -> void:
 	XHubris.end_battle(self, 1 if hs else result)  # 狂妄 endBattle 包装（在心钢外层）：胜利存盛名，清扬名（叠钢战不写盛名）
 	XHeartsteel.end_battle(result)  # 心钢 endBattle 包装：胜利存层数
 	if hs and result == 0 and XHeartsteel.last_committed_gain > 0:
-		XHangUp.add_heartsteel_session_stacks(state, XHeartsteel.last_committed_gain)
+		XHangUp.add_heartsteel_session_stacks(state, XHeartsteel.last_committed_gain, heartsteel_session_id)
 	XYunshang.end_battle(self, 1 if hs else result)  # 云裳 endBattle 包装：不朽天丝，结清赊账、结束衣魂，清战斗数据、御风、余辉、符针（叠钢战不发不朽天丝）
 	XBlackFlash.end_battle(self)  # 黑闪 endBattle 包装
 	XToji.end_battle(self)  # 甚尔 endBattle 包装：清形态

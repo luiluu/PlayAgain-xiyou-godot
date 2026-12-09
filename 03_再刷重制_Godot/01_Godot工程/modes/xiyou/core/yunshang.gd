@@ -984,14 +984,15 @@ static func _dispel(logic, t) -> void:
 ## burst：引爆目标身上的符针（all＝全部，否则一根）；每根按种下时的魔攻、倍率、余辉打 parts 段符针结算（派生伤害）
 static func burst(logic, t, all: bool) -> Array:
 	var logs := []
-	if XHangUpHeartsteel.suppress_party_offense(logic):
-		return logs
 	var list: Array = needles.get(t, [])
 	var take := list.size() if all else mini(1, list.size())
+	var suppress := XHangUpHeartsteel.suppress_party_offense(logic)
 	# 原版 source=$gameActors.actor(n.owner) 只在有针可引爆时取；身上没针时不建 174 号对象（否则没入队的云裳被建出来，读档难度同步多学 6216）
-	var src: XActor = logic.state.actor(ACTOR) if logic.state != null and take > 0 else null
+	var src: XActor = logic.state.actor(ACTOR) if logic.state != null and take > 0 and not suppress else null
 	for i in range(take):
 		var n: Dictionary = list.pop_front()
+		if suppress:
+			continue
 		for p in range(int(n.parts)):
 			if t.is_dead():
 				break
