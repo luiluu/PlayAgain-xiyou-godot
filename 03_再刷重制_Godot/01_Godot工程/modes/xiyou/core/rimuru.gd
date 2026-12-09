@@ -691,7 +691,7 @@ static func recruit_via_ce2526(s: XState, notice := Callable()) -> bool:
 	if not _save_has_gear(s, "weapon", WPN_ETERNAL):
 		s.gain_gear("weapon", WPN_ETERNAL, 1, "horn|weapon:%d" % WPN_ETERNAL)
 	on_join(s, notice)
-	emit.call("伙伴 %s 加入队伍" % XTextFix.actor_name(ACTOR, "利姆露"))
+	emit.call("伙伴 利姆露 加入队伍")
 	return true
 
 

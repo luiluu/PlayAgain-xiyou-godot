@@ -490,7 +490,7 @@ func _test_full_play_and_cues() -> void:
 	var expected_stay := XRift4Anim.parse_rift_line("stay")
 	var expected_after := XRift4Anim.parse_rift_line("after")
 	check("parse.whisper_clean", expected_whisper.speaker == "??????" and not str(expected_whisper.text).contains("??????"))
-	check("parse.sense_speaker_dynamic", expected_sense.speaker == XTextFix.actor_name(166, "利姆露") and not str(expected_sense.text).contains("\\n<"), expected_sense)
+	check("parse.sense_speaker_dynamic", expected_sense.speaker == "利姆露" and not str(expected_sense.text).contains("\\n<"), expected_sense)
 	check("parse.after_clean", expected_after.speaker == "" and not str(expected_after.text).contains("\\c["), expected_after)
 
 	# P1

@@ -1022,6 +1022,8 @@ static func from_dict(d: Dictionary) -> XState:
 	s.party_skills = XPartySkills.from_save(d.get("partySkills"))
 	s.raven = XRaven.from_save(d.get("codexRaven"))
 	s.garou = XGarou.from_save(d.get("codexGarou"))
+	var _tq_flags = d.get("flags", {}).get("tianqi") if d.get("flags") is Dictionary else null
+	var is_tq := _tq_flags is Dictionary and int(_tq_flags.get("rules", 0)) >= 1
 	XImportedBalance.migrate_party(s, is_tq)  # installImportedBalanceRuntime extractSaveContents 包装：停用角色挪出队伍与出战栏（T708 R2 P2-3：显式传目标档模式 is_tq）
 	XGear.revert_exclusive_affixes(s)  # v0.57 extractSaveContents 包装：旧专武前缀武器转回普通装备（开关 XGear.EXCLUSIVE_V056）
 	XYomiJingliu.after_load(s)  # 镜流 extractSaveContents 包装：整理技能、清放血累计

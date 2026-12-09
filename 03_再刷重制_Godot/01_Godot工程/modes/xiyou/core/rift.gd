@@ -529,7 +529,7 @@ const DEVOUR_ANIM := 473  # 原版 Animations 473「坍缩黑洞」
 
 
 static func rift4_line(key: String) -> String:
-	return str(RIFT4_LINES.get(key, "")).replace("<利姆露>", "<%s>" % XTextFix.actor_name(RIMURU_ACTOR, "利姆露"))
+	return str(RIFT4_LINES.get(key, "")).replace("<利姆露>", "<利姆露>")
 
 
 static func _rift4_pixel_body(indent := 0) -> Array:
@@ -602,7 +602,7 @@ static func _rift4_event() -> Dictionary:
 
 
 static func _rimuru_event() -> Dictionary:
-	return _actor_event(RIMURU_EV, "时空漩涡_%s4" % XTextFix.actor_name(RIMURU_ACTOR, "利姆露"), "<codex_rift_actor:%d>" % RIMURU_ACTOR)
+	return _actor_event(RIMURU_EV, "时空漩涡_利姆露4", "<codex_rift_actor:%d>" % RIMURU_ACTOR)
 
 
 static func _mob4_event() -> Dictionary:
