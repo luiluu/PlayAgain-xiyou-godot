@@ -90,6 +90,21 @@ static func end_action(logic) -> void:
 		logic.remove_meta("_xiaoyao_act")
 
 
+## 作废当前及全部外层李逍遥行动帧的伤害查表（分片内或段间真正跑过公共事件后，哪怕事件无可见记录，目标形态／变量／能力值可能已原地变化）
+static func invalidate_damage_cache(logic) -> void:
+	if logic == null or not logic.has_meta("_xiaoyao_act"):
+		return
+	var cur = logic.get_meta("_xiaoyao_act")
+	while cur is Dictionary:
+		if cur.has("dmg_cache") and cur.dmg_cache is Dictionary:
+			(cur.dmg_cache as Dictionary).clear()
+		cur = cur.get("prev")
+
+
+static func _cache_sig(u: XActor, t: XEnemy, part1: float, tp_factor: float) -> Array:
+	return [part1, tp_factor, t.enemy_id, u.state_ids.duplicate(), t.state_ids.duplicate(), t.buffs.duplicate(), u.buffs.duplicate()]
+
+
 static func _xiyou_wanjian_meta(logic) -> Dictionary:
 	if logic == null or not logic.has_meta("_xiaoyao_act"):
 		return {}
@@ -766,7 +781,7 @@ static func _resolve_batched(logic: XBattleLogic, u: XActor, skill: Dictionary, 
 	var val_cache := {}
 	var act_meta := _xiyou_wanjian_meta(logic)
 	var tid := t.get_instance_id()
-	var cache_sig := [part1, tp_factor, u.state_ids.duplicate(), t.state_ids.duplicate(), t.buffs.duplicate(), u.buffs.duplicate()]
+	var cache_sig := _cache_sig(u, t, part1, tp_factor)
 	if act_meta.has("dmg_cache"):
 		var prev_c = (act_meta.dmg_cache as Dictionary).get(tid)
 		if prev_c is Dictionary and prev_c.get("sig") == cache_sig:

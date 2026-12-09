@@ -21,6 +21,15 @@ extends Node
 ##     - P3-3 started_popups 与 user_popups 计入 96 弹字上限
 ##     - P3-4 NaN 单段异常回退时精确还原随机流位置与剩余弹字额度
 
+## 11. R2 核查反例回归：
+##     - P2-1 公共事件改动目标（336 原地变身成物抗不同敌人）及无可见记录静默公共事件：检查点后作废外层行动伤害查表，
+##       比对变身后首个重用档位伤害、B 最终 HP 与伤害账与逐段路径完全一致
+##     - P2-2 同一紧凑分片内多次反击：通过 XSequencePlayer 逐帧验证两位反击者各有可见横幅播报且第二次反击在前一次反击动画等待结束后才开始
+
+class _QuietBattle extends XBattleScene:
+	func _main() -> void:
+		pass
+
 class _CEProbeLogic extends XBattleLogic:
 	var invoke_calls := 0
 	var checkpoints := 0
@@ -43,6 +52,43 @@ class _CEProbeLogic extends XBattleLogic:
 		if abort_at > 0 and checkpoints >= abort_at:
 			aborted = true
 		return []
+
+
+## R2 P2-1 专用探针：在指定目标（首敌 A）的 target 首次 _invoke 时预约指定公共事件（支持真实 336 变身与无日志静默事件）
+class _CETransformLogic extends XBattleLogic:
+	var trigger_target: XBattler = null
+	var trigger_on_hit := 5  # whole 4 次 + target 第 1 次 = 第 5 次打在 A 上
+	var target_hits := 0
+	var reserve_ce_id := 0
+	var poison_cache_target: XBattler = null
+	var cache_size_before_cp := -1
+	var cache_size_after_cp := -1
+	var cp_ev_count := -1
+
+	func _invoke(u: XBattler, skill: Dictionary, target: XBattler) -> Array:
+		var out := super._invoke(u, skill, target)
+		if is_same(target, trigger_target):
+			target_hits += 1
+			if target_hits == trigger_on_hit and reserve_ce_id > 0:
+				XStateEffects._reserves.append(reserve_ce_id)
+				if poison_cache_target != null and has_meta("_xiaoyao_act"):
+					var meta: Dictionary = get_meta("_xiaoyao_act")
+					var tid := poison_cache_target.get_instance_id()
+					if meta.has("dmg_cache") and (meta.dmg_cache as Dictionary).has(tid):
+						var entry: Dictionary = (meta.dmg_cache as Dictionary)[tid]
+						var vals: Dictionary = entry.vals
+						for k in 20:
+							vals[k] = 999999999.0
+		return out
+
+	func run_seq_ce_checkpoint() -> Array:
+		if has_meta("_xiaoyao_act"):
+			var meta: Dictionary = get_meta("_xiaoyao_act")
+			if meta.has("dmg_cache"):
+				cache_size_before_cp = (meta.dmg_cache as Dictionary).size()
+		var ev := super.run_seq_ce_checkpoint()
+		cp_ev_count = ev.size()
+		return ev
 
 const ACTOR_ID := 165
 const WEAPON_LUXIAN := 78
@@ -433,6 +479,10 @@ func _run() -> void:
 	_test_p3_3_started_and_user_popups_cap()
 	_test_p3_4_nan_rollback()
 
+	# 11. R2 核查反例与回归断言（P2-1 公共事件变身/静默事件作废查表；P2-2 同分片多次反击逐帧不覆盖）
+	_test_r2_ce_transform_invalidates_cache()
+	await _test_r2_multi_counter_visual()
+
 	_reset_switches()
 	var passed := results.filter(func(r): return r.passed).size()
 	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": results.size(), "results": results}))
@@ -765,7 +815,7 @@ func _test_p3_4_nan_rollback() -> void:
 		XXiaoyao.begin_action(lg_act, a_act, sk)
 		var part1 := (60000.0 + a_act.atk * 170.0 + a_act.agi * 250.0) * (float(a_act.level) * 0.025) * (1.0 + float(a_act.skillMasteryLevel(XXiaoyao.SKILL_WANJIAN)))
 		var tp_factor := 1.0 + a_act.tp * 0.001
-		var cache_sig := [part1, tp_factor, a_act.state_ids.duplicate(), e_act.state_ids.duplicate(), e_act.buffs.duplicate(), a_act.buffs.duplicate()]
+		var cache_sig := XXiaoyao._cache_sig(a_act, e_act, part1, tp_factor)
 		var act_meta: Dictionary = lg_act.get_meta("_xiaoyao_act")
 		var tid := e_act.get_instance_id()
 		var vals := {}
@@ -781,4 +831,369 @@ func _test_p3_4_nan_rollback() -> void:
 			check("p3_4_nan_rollback_at_0", int(br.done) == 0 and (br.logs as Array).is_empty() and got_draws == exp_draws and got_next == exp_next and used_budget == 0, {"done": br.done, "draws": [got_draws, exp_draws], "next": [got_next, exp_next], "budget": used_budget})
 		else:
 			check("p3_4_nan_rollback_mid", int(br.done) == fail_idx and used_budget == fail_idx and got_draws == exp_draws and got_next == exp_next, {"done": br.done, "expect": fail_idx, "draws": [got_draws, exp_draws], "next": [got_next, exp_next], "budget": used_budget})
+	_reset_switches()
+
+
+## 提取某目标在某段日志中的每段主伤害数组（合批条目从 extra_popups + shown.hp 还原每段伤害；逐段条目直接取 hp）
+func _extract_target_hit_damages(logs: Array, target: XBattler) -> Array:
+	var out := []
+	for l in logs:
+		if not (l is Dictionary) or str(l.get("type", "")) != "hit":
+			continue
+		if not is_same(l.get("target"), target):
+			continue
+		if int(l.get("combo_hits", 1)) > 1:
+			for ep in l.get("extra_popups", []):
+				out.append(float(ep[0]))
+			out.append(float(l.get("shown", {}).get("hp", l.get("hp", 0.0))))
+		else:
+			out.append(float(l.get("hp", 0.0)))
+	return out
+
+
+## R2 P2-1：两敌夹具（A 走逐段、B 走合批），万剑归宗 times=4；whole 先为 B 写入伤害查表，
+## A 在 target 第 1 段预约公共事件用 336 把 B 原地换成物抗不同的普通敌人（嘤嘤怪 1 phys 0.8 → 哥布林 9 phys 1.0）。
+## 另验无可见记录的静默公共事件（ev 为空）同样作废外层行动伤害查表。
+func _test_r2_ce_transform_invalidates_cache() -> void:
+	var ce_table: Array = XDB.table("CommonEvents")
+	var orig_ce_size := ce_table.size()
+	var ce_transform_id := orig_ce_size
+	ce_table.append({
+		"id": ce_transform_id,
+		"name": "test_t766_r2_transform_b",
+		"trigger": 0,
+		"switchId": 1,
+		"list": [
+			{"code": 336, "indent": 0, "parameters": [1, 9]},  # enemies[1] 嘤嘤怪(1) → 哥布林(9)
+			{"code": 0, "indent": 0, "parameters": []},
+		],
+	})
+	var ce_silent_id := orig_ce_size + 1
+	ce_table.append({
+		"id": ce_silent_id,
+		"name": "test_t766_r2_silent_ce",
+		"trigger": 0,
+		"switchId": 1,
+		"list": [
+			{"code": 122, "indent": 0, "parameters": [999, 999, 0, 0, 766]},  # 仅改变量，无任何可播放记录
+			{"code": 0, "indent": 0, "parameters": []},
+		],
+	})
+
+	# (a) 真实 336 原地变身反例：比对变身后首个重用非零档位伤害、全 40 段伤害、B 最终 HP、伤害账与随机流
+	var runs := {}
+	for on in [false, true]:
+		_set_all_xiaoyao(on)
+		_reset_tianqi()
+		var s := XState.new_game(int(XDB.plugin("Vitsuno_Difficulty").get("Init Difficulty ID", 2)), 1, [8])
+		s.switches[2494] = true
+		s.party.clear()
+		s.battle_slots.clear()
+		s.add_actor(ACTOR_ID)
+		XState.current = s
+		s.actor_max_level = 99
+		var a := s.actor(ACTOR_ID)
+		a.change_level_mv(99)
+		var w := _fixed_weapon(WEAPON_LUXIAN)
+		a.equips[0] = w
+		a.keep_unequippable = true
+		a.add_param(0, 1e12)
+		a.param_mark_dirty()
+		a.param_refresh()
+		a.recover_all()
+		var lg := _CETransformLogic.new()
+		lg.setup(TROOP_3, s, XBattleRandom.create(SEED))
+		lg.enemies.resize(2)  # 两敌夹具：A(嘤嘤怪 1) 与 B(嘤嘤怪 1)
+		for e in lg.enemies:
+			var p: Array = (e.data().params as Array).map(func(v): return float(v))
+			p[0] = 1e15
+			e.zq_ref = {"p": p, "k": 1.0}
+			e.param_mark_dirty()
+			e.param_refresh()
+			e.recover_all()
+		lg.troop_events()
+		# 令 A 挂原生护盾走逐段，B 不挂护盾满足合批守卫
+		lg.enemies[0].shield = 1e12
+		lg.trigger_target = lg.enemies[0]
+		lg.trigger_on_hit = 5
+		lg.reserve_ce_id = ce_transform_id
+		XStateEffects._reserves.clear()
+		var sk := XDB.rec("Skills", 9926)
+		var logs := lg.act(a, sk, lg.enemies[0])
+		XStateEffects._reserves.clear()
+		var sum := _summarize(lg, logs)
+		var b_enemy: XEnemy = lg.enemies[1]
+		var b_dmgs := _extract_target_hit_damages(logs, b_enemy)
+		runs[on] = {
+			"enemies": sum.enemies,
+			"rec": sum.rec,
+			"combo_hits": sum.combo_hits,
+			"combo_hp": sum.combo_hp,
+			"rng_next": sum.rng_next,
+			"batch_calls": sum.batch_calls,
+			"b_enemy_id": b_enemy.enemy_id,
+			"b_hp": b_enemy.hp,
+			"b_dmgs": b_dmgs,
+			"cache_before_cp": lg.cache_size_before_cp,
+			"cp_ev_count": lg.cp_ev_count,
+		}
+
+	var r_off: Dictionary = runs[false]
+	var r_on: Dictionary = runs[true]
+	# 用相同随机流推算 B 在 whole（4 段）与 target（40 段）的 (roll, crit) 档位，定位变身后首个重用非零档位
+	var b_whole_dmgs_off: Array = (r_off.b_dmgs as Array).slice(0, 4)
+	var b_target_dmgs_off: Array = (r_off.b_dmgs as Array).slice(4)
+	var b_target_dmgs_on: Array = (r_on.b_dmgs as Array).slice(4)
+	# 找出 whole 中非零伤害在 target 中按比例（哥布林 1.0 / 嘤嘤怪 0.8 = 1.25）对应的首个重用非零档位
+	var first_reused := -1
+	var whole_matched_old := 0.0
+	for ti in b_target_dmgs_off.size():
+		var dv := float(b_target_dmgs_off[ti])
+		if dv <= 0.0:
+			continue
+		for wv in b_whole_dmgs_off:
+			var wf := float(wv)
+			if wf > 0.0 and absf(dv - wf * 1.25) <= maxf(1.0, dv * 1e-4):
+				first_reused = ti
+				whole_matched_old = wf
+				break
+		if first_reused >= 0:
+			break
+	check("r2_p2_1_336_transformed_and_batched", int(r_on.b_enemy_id) == 9 and int(r_off.b_enemy_id) == 9 and int(r_on.batch_calls) >= 2 and int(r_on.cache_before_cp) >= 1, {"on_id": r_on.b_enemy_id, "calls": r_on.batch_calls, "cache_before": r_on.cache_before_cp})
+	check("r2_p2_1_336_first_reused_bucket_exact", first_reused >= 0 and b_target_dmgs_on.size() == 40 and b_target_dmgs_off.size() == 40 and float(b_target_dmgs_on[first_reused]) == float(b_target_dmgs_off[first_reused]) and float(b_target_dmgs_on[first_reused]) != whole_matched_old, {"idx": first_reused, "old_whole": whole_matched_old, "off": b_target_dmgs_off[first_reused] if first_reused >= 0 else -1.0, "on": b_target_dmgs_on[first_reused] if first_reused >= 0 else -1.0})
+	check("r2_p2_1_336_b_hp_and_ledger_exact", r_on.b_hp == r_off.b_hp and r_on.rec == r_off.rec and r_on.enemies == r_off.enemies and r_on.combo_hits == r_off.combo_hits and is_equal_approx(float(r_on.combo_hp), float(r_off.combo_hp)) and r_on.rng_next == r_off.rng_next and b_target_dmgs_on == b_target_dmgs_off, {"b_hp": [r_off.b_hp, r_on.b_hp], "rec": [r_off.rec, r_on.rec], "rng": [r_off.rng_next, r_on.rng_next]})
+
+	# (b) 静默公共事件（ev 为空，无任何可播放记录）：往 B 缓存写入毒化哨兵值后触发静默 CE，验证查表仍被清空且 B 伤害与逐段一致
+	var silent_runs := {}
+	for on in [false, true]:
+		_set_all_xiaoyao(on)
+		_reset_tianqi()
+		var s := XState.new_game(int(XDB.plugin("Vitsuno_Difficulty").get("Init Difficulty ID", 2)), 1, [8])
+		s.switches[2494] = true
+		s.party.clear()
+		s.battle_slots.clear()
+		s.add_actor(ACTOR_ID)
+		XState.current = s
+		s.actor_max_level = 99
+		var a := s.actor(ACTOR_ID)
+		a.change_level_mv(99)
+		a.equips[0] = _fixed_weapon(WEAPON_LUXIAN)
+		a.keep_unequippable = true
+		a.add_param(0, 1e12)
+		a.param_mark_dirty()
+		a.param_refresh()
+		a.recover_all()
+		var lg := _CETransformLogic.new()
+		lg.setup(TROOP_3, s, XBattleRandom.create(SEED))
+		lg.enemies.resize(2)
+		for e in lg.enemies:
+			var p: Array = (e.data().params as Array).map(func(v): return float(v))
+			p[0] = 1e15
+			e.zq_ref = {"p": p, "k": 1.0}
+			e.param_mark_dirty()
+			e.param_refresh()
+			e.recover_all()
+		lg.troop_events()
+		lg.enemies[0].shield = 1e12
+		lg.trigger_target = lg.enemies[0]
+		lg.trigger_on_hit = 5
+		lg.reserve_ce_id = ce_silent_id
+		if on:
+			lg.poison_cache_target = lg.enemies[1]
+		XStateEffects._reserves.clear()
+		var logs := lg.act(a, XDB.rec("Skills", 9926), lg.enemies[0])
+		XStateEffects._reserves.clear()
+		var sum := _summarize(lg, logs)
+		silent_runs[on] = {"enemies": sum.enemies, "rec": sum.rec, "cp_ev_count": lg.cp_ev_count, "var999": s.variable(999), "batch_calls": sum.batch_calls}
+	check("r2_p2_1_silent_ce_invalidates_cache", int(silent_runs[true].cp_ev_count) == 0 and float(silent_runs[true].var999) == 766.0 and int(silent_runs[true].batch_calls) >= 2 and silent_runs[true].enemies == silent_runs[false].enemies and silent_runs[true].rec == silent_runs[false].rec, silent_runs)
+
+	ce_table.resize(orig_ce_size)
+	_reset_switches()
+
+
+## R2 P2-2：同一紧凑分片内多次反击画面逐帧验证（两位反击者各有可见横幅播报，且第二次反击在前一次反击动画等待完成后才开始）
+func _test_r2_multi_counter_visual() -> void:
+	_reset_switches()
+	_reset_tianqi()
+	var prev_anim := XConfig.flag("CombatSkillAnimation")
+	var prev_speed := XConfig.battle_speed()
+	var prev_cam := XConfig.flag("battleCamera")
+	XConfig.set_flag("CombatSkillAnimation", true)
+	XConfig.set_flag("battleCamera", false)
+	XConfig.set_battle_speed(4)
+	for anim in XDB.table("Animations"):
+		if anim is Dictionary:
+			for tm in anim.get("timings", []):
+				tm.erase("se")
+
+	var s := XState.new_game(int(XDB.plugin("Vitsuno_Difficulty").get("Init Difficulty ID", 2)), 1, [8])
+	s.switches[2494] = true
+	s.party.clear()
+	s.battle_slots.clear()
+	s.add_actor(ACTOR_ID)
+	XState.current = s
+	s.actor_max_level = 99
+	var a := s.actor(ACTOR_ID)
+	a.change_level_mv(99)
+	a.add_param(0, 1e12)
+	a.param_mark_dirty()
+	a.param_refresh()
+	a.recover_all()
+
+	var scene := _QuietBattle.new()
+	scene.setup(TROOP_3, true, false, {})
+	add_child(scene)
+	await get_tree().physics_frame
+
+	var lg := scene.logic
+	# 保留前 2 只敌人（嘤嘤怪Ａ、嘤嘤怪Ｂ）参与战斗，第 3 只隐藏不进目标表
+	lg.enemies[2].hidden = true
+	for i in 2:
+		var e: XEnemy = lg.enemies[i]
+		var p: Array = (e.data().params as Array).map(func(v): return float(v))
+		p[0] = 1e15
+		e.zq_ref = {"p": p, "k": 1.0}
+		e.param_mark_dirty()
+		e.param_refresh()
+		e.recover_all()
+		e.add_state(2567)  # 界王拳：cnt +0.5，无副作用脚本
+	var foe_a: XEnemy = lg.enemies[0]
+	var foe_b: XEnemy = lg.enemies[1]
+
+	# 非必中物理变体（精简到 target 每敌 2 段，避免测试跑过长同时保证 A、B 在同一条紧凑 ACTION EFFECT 下各自反击）
+	var sk := XDB.rec("Skills", 9926).duplicate(true)
+	sk["hitType"] = 1
+	var state_tbl: Array = XDB.table("States")
+	var orig_st_size := state_tbl.size()
+	var cnt_state_id := orig_st_size
+	state_tbl.append({
+		"id": cnt_state_id,
+		"name": "测试满反击",
+		"traits": [{"code": 22, "dataId": 6, "value": 1.0}],
+		"note": "",
+		"meta": {},
+		"iconIndex": 0,
+		"restriction": 0,
+		"autoRemovalTiming": 0,
+		"removeAtBattleEnd": true,
+	})
+	foe_a.add_state(cnt_state_id)
+	foe_b.add_state(cnt_state_id)
+	# 用真实万剑归宗 target 结构（前 2 条 ACTION EFFECT，保证 A、B 均落在同一条紧凑分片 ACTION EFFECT 中）
+	sk.yepSeq = sk.yepSeq.duplicate(true)
+	sk.yepSeq["target"] = [
+		["motion chant", ["user"]],
+		["Animation 1035", ["target"]],
+		["wait", ["30"]],
+		["action effect", []],
+		["wait", ["20"]],
+		["action effect", []],
+		["end", []],
+	]
+
+	var logs := lg.execute(a, sk, foe_a, true)
+	# 找到 target 段的唯一紧凑 ACTION EFFECT，确认 A 与 B 的 counter 均落在同一条指令下
+	var seq_start := -1
+	var target_phase_idx := -1
+	var seq_end := -1
+	for idx in logs.size():
+		var x = logs[idx]
+		if not (x is Dictionary):
+			continue
+		if seq_start < 0 and x.get("type") == "seq_phase":
+			seq_start = idx
+		if x.get("type") == "seq_phase" and x.get("phase") == "target":
+			target_phase_idx = idx
+		if x.get("type") == "seq_end":
+			seq_end = idx
+			break
+	var target_eff_indices := []
+	var target_counters := []
+	for idx in range(target_phase_idx + 1, seq_end):
+		var x = logs[idx]
+		if x is Dictionary and x.get("type") == "seq_phase":
+			break
+		if x is Dictionary and x.get("type") == "seq" and x.get("name") == "ACTION EFFECT":
+			target_eff_indices.append(idx)
+		elif x is Dictionary and x.get("type") == "counter":
+			target_counters.append(x.user)
+	var both_in_same_chunk := target_eff_indices.size() == 1 and target_counters.has(foe_a) and target_counters.has(foe_b)
+	check("r2_p2_2_counters_in_same_compact_chunk", both_in_same_chunk, {"eff_count": target_eff_indices.size(), "counters": target_counters.size()})
+
+	# 逐帧播放 target 段，检查两位反击者各有可见播报且所有反击动画与播报先后严格不重叠
+	var target_end := seq_end
+	for idx in range(target_phase_idx + 1, seq_end):
+		if logs[idx] is Dictionary and logs[idx].get("type") == "seq_phase":
+			target_end = idx
+			break
+	var play_entries := logs.slice(target_phase_idx, target_end)
+	play_entries.append({"type": "seq_end"})
+	var banner_a: String = str(XDB.system().terms.messages.counterAttack).replace("%1", foe_a.display_name())
+	var banner_b: String = str(XDB.system().terms.messages.counterAttack).replace("%1", foe_b.display_name())
+	var a_banner_frames := []
+	var b_banner_frames := []
+	var anim_windows := {}  # anim instance_id -> {"start": int, "end": int, "banner": String}
+	var anim_order := []
+	var saw_target_eff := false
+	var player := XSequencePlayer.create(scene, logs[seq_start - 1], play_entries)
+	player.on_frame = func(p: XSequencePlayer):
+		if not saw_target_eff and p.cmds.any(func(c): return str(c[1]) == "ACTION EFFECT"):
+			saw_target_eff = true
+		if not saw_target_eff:
+			return
+		var cur_banner := str(scene._log_lines[0].text) if not scene._log_lines.is_empty() else ""
+		if cur_banner == banner_a:
+			a_banner_frames.append(p.frame)
+		elif cur_banner == banner_b:
+			b_banner_frames.append(p.frame)
+		for anim_node in p.anims:
+			if is_instance_valid(anim_node) and anim_node.is_inside_tree() and anim_node.target == scene.sprites[a]:
+				var aid: int = anim_node.get_instance_id()
+				if not anim_windows.has(aid):
+					anim_windows[aid] = {"start": p.frame, "end": p.frame, "banner": cur_banner}
+					anim_order.append(aid)
+				else:
+					anim_windows[aid].end = p.frame
+	await player.play()
+
+	var non_overlapping := anim_order.size() == target_counters.size() and anim_order.size() >= 2
+	for k in range(1, anim_order.size()):
+		var prev_w: Dictionary = anim_windows[anim_order[k - 1]]
+		var cur_w: Dictionary = anim_windows[anim_order[k]]
+		if int(cur_w.start) <= int(prev_w.end):
+			non_overlapping = false
+			break
+	var first_a_win: Dictionary = {}
+	var first_b_win: Dictionary = {}
+	for aid in anim_order:
+		var w: Dictionary = anim_windows[aid]
+		if first_a_win.is_empty() and str(w.banner) == banner_a:
+			first_a_win = w
+		elif not first_a_win.is_empty() and first_b_win.is_empty() and str(w.banner) == banner_b:
+			first_b_win = w
+			break
+	var b_after_a := not first_a_win.is_empty() and not first_b_win.is_empty() \
+		and not a_banner_frames.is_empty() and not b_banner_frames.is_empty() \
+		and int(b_banner_frames[0]) > int(first_a_win.end) \
+		and int(first_b_win.start) > int(first_a_win.end)
+	check("r2_p2_2_both_counters_visible_banners", not a_banner_frames.is_empty() and not b_banner_frames.is_empty(), {"a_frames": a_banner_frames.size(), "b_frames": b_banner_frames.size(), "banners": [banner_a, banner_b]})
+	check("r2_p2_2_counters_sequential_no_overlap", non_overlapping and b_after_a, {"anim_count": anim_order.size(), "expect": target_counters.size(), "first_a": first_a_win, "first_b": first_b_win, "b_banner_first": b_banner_frames[0] if not b_banner_frames.is_empty() else -1})
+
+	# 另验非 after_hit 连续两次反击拆段下标（旧源 COUNTER_AFTER_HIT=false 路径）
+	var synth := [
+		{"type": "counter", "user": foe_a, "target": a},
+		{"type": "hit", "user": foe_a, "target": a, "counter": true},
+		{"type": "counter", "user": foe_b, "target": a},
+		{"type": "hit", "user": foe_b, "target": a, "counter": true},
+	]
+	check("r2_p2_2_split_non_after_hit", XSequencePlayer._split_before_next_reaction(synth) == 2, XSequencePlayer._split_before_next_reaction(synth))
+
+	state_tbl.resize(orig_st_size)
+	scene.queue_free()
+	for sp in XSound._players:
+		if is_instance_valid(sp):
+			sp.stop()
+	XConfig.set_flag("CombatSkillAnimation", prev_anim)
+	XConfig.set_flag("battleCamera", prev_cam)
+	XConfig.set_battle_speed(prev_speed)
 	_reset_switches()

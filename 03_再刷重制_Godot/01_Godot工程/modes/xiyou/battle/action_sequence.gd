@@ -396,7 +396,10 @@ func _checkpoint() -> void:
 	if not _pending_ce or forcing or not _seq_ce_enabled():
 		return
 	_pending_ce = false
+	var had_reserved := XBattleCommonEvent.direct_reserved(logic) > 0
 	var ev := logic.run_seq_ce_checkpoint()
+	if had_reserved or not ev.is_empty():
+		XXiaoyao.invalidate_damage_cache(logic)
 	if ev.is_empty():
 		return
 	if _seq_open:
