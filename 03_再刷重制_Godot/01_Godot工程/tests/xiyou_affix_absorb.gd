@@ -197,6 +197,7 @@ func _test_t779_xufeng_and_isolation(d1: Dictionary, d2: Dictionary) -> void:
 	old_s.set_switch(2494, true)
 	XState.current = old_s
 	old_s.party.assign([1])
+	old_s.actor(1)
 	var old_152 := old_s.actor(152)
 	old_152.change_level(75)
 	old_152.learn_skill(6216)
@@ -296,6 +297,70 @@ func _test_t779_xufeng_and_isolation(d1: Dictionary, d2: Dictionary) -> void:
 	var xy_after_tq := XState.from_dict(old_dict.duplicate(true))
 	check("t779.cross_load_xy_owners", XActor.absorb_owners(76) == [152] and XActor.absorb_owners(93) == [166])
 	check("t779.cross_load_xy_healed", xy_after_tq.actor(152).skill_ids.has(10455) and xy_after_tq.actor(166).skill_ids.has(10455))
+
+	# 7) T779 R1 P2-1（与原版排序规则一致）：合成旧档徐凤年 skills=[6216, 8, 1] 通过 XSave.valid_data，
+	#    补学关闭时保留原序 [6216, 8, 1]（同父提交 a3b10d632）；开启时按原版 Game_Actor.prototype.learnSkill
+	#    （js/rpg_οbjects.js:4105-4112，installIntegratedV029Runtime.js:80,87）升序排为 [1, 8, 6216, 10455]
+	var synth_dict: Dictionary = old_dict.duplicate(true)
+	synth_dict.actors["152"].skills = [6216, 8, 1]
+	check("t779.r1.p2_1_valid", XSave.valid_data(synth_dict))
+	XAffixAbsorb.SYNC_ON_LOAD = false
+	var synth_off := XState.from_dict(synth_dict.duplicate(true))
+	var skills_off: Array = synth_off.to_dict().actors["152"].skills.map(func(v): return int(v))
+	check("t779.r1.p2_1_off_order", skills_off == [6216, 8, 1], skills_off)
+	XAffixAbsorb.SYNC_ON_LOAD = true
+	var synth_on := XState.from_dict(synth_dict.duplicate(true))
+	var skills_on: Array = synth_on.to_dict().actors["152"].skills.map(func(v): return int(v))
+	check("t779.r1.p2_1_mv_sort", skills_on == [1, 8, 6216, 10455], skills_on)
+
+	# 8) T779 R1 P2-2（两组父提交对照：固定开关 + 同进程先关解放预热缓存再开解放新建档入队）
+	#    8a) 固定开关关总回退：补学前后除 152/166 技能外无额外改动，且 152/166 不补学
+	XAffixAbsorb.SYNC_ON_LOAD = false
+	var fixed_off := XState.from_dict(synth_dict.duplicate(true))
+	var fixed_off_d := fixed_off.to_dict()
+	check("t779.r1.p2_2_fixed_off", not fixed_off.actor(152).skill_ids.has(10455) and not fixed_off.actor(166).skill_ids.has(10455) and fixed_off_d.actors["152"].skills.map(func(v): return int(v)) == [6216, 8, 1])
+	#    8b) 同进程切开关关总回退：先关解放并预热 W76 缓存，再开解放，新建西游档入队 152 → 与父提交 a3b10d632 一致（W76 所属为空、152 未学 10455）
+	XActor._absorb_src = null
+	XImportedBalance.RELEASE_XUFENG = false
+	check("t779.r1.p2_2_warm_off", XActor.absorb_owners(76).is_empty())
+	XImportedBalance.RELEASE_XUFENG = true
+	var sw_off_s := XState.new_game_blank()
+	sw_off_s.set_switch(2494, true)
+	XState.current = sw_off_s
+	sw_off_s.party.assign([1])
+	sw_off_s.add_actor(152)
+	check("t779.r1.p2_2_toggle_off_parent", XActor.absorb_owners(76).is_empty() and not sw_off_s.actor(152).skill_ids.has(10455))
+	#    8c) 开总开关后，同进程先关再开解放并新建西游档入队 152 → 缓存立即刷新，W76 所属 [152] 且 152 学会 10455
+	XAffixAbsorb.SYNC_ON_LOAD = true
+	XImportedBalance.RELEASE_XUFENG = false
+	check("t779.r1.p2_2_warm_on", XActor.absorb_owners(76).is_empty())
+	XImportedBalance.RELEASE_XUFENG = true
+	var sw_on_s := XState.new_game_blank()
+	sw_on_s.set_switch(2494, true)
+	XState.current = sw_on_s
+	sw_on_s.party.assign([1])
+	sw_on_s.add_actor(152)
+	check("t779.r1.p2_2_toggle_on_fixed", XActor.absorb_owners(76) == [152] and sw_on_s.actor(152).skill_ids.has(10455))
+
+	# 9) T779 R1 P3（双状态反例）：预先在西游状态建好缺 10455 的利姆露 166，再切当前档到天启状态，
+	#    向原西游状态调用 add_actor(166) → 按目标西游档资格补学 10455，且当前天启档 absorb_owners(93) 仍为空
+	var was_rm_gate := XImportedBalance.RIMURU_HORN_GATE
+	XImportedBalance.RIMURU_HORN_GATE = false
+	var xy_dual := XState.new_game_blank()
+	xy_dual.set_switch(2494, true)
+	XState._become_current(xy_dual)
+	xy_dual.party.assign([1])
+	var rm_dual := xy_dual.actor(166)
+	rm_dual.skill_ids.erase(10455)
+	check("t779.r1.p3_pre_no_10455", not rm_dual.skill_ids.has(10455) and not xy_dual.party.has(166))
+	var tq_dual := XState.new_game_blank()
+	tq_dual.flags["tianqi"] = {"rules": 1}
+	XState._become_current(tq_dual)
+	check("t779.r1.p3_cur_is_tq", XTextFix.tq_on() and XActor.absorb_owners(93).is_empty())
+	xy_dual.add_actor(166)
+	check("t779.r1.p3_dual_join_healed", xy_dual.party.has(166) and xy_dual.actor(166).skill_ids.has(10455))
+	check("t779.r1.p3_tq_not_polluted", XTextFix.tq_on() and XActor.absorb_owners(93).is_empty())
+	XImportedBalance.RIMURU_HORN_GATE = was_rm_gate
 
 	XImportedBalance.RELEASE_XUFENG = was_rel_xf
 	XImportedBalance.RELEASE_RIMURU = was_rel_rm
