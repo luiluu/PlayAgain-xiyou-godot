@@ -334,6 +334,8 @@ func _action_effect(args: Array) -> void:
 	var list := make_targets(str(args[0])) if not args.is_empty() and str(args[0]) != "" else targets
 	if list != targets and repeat_fixed():
 		list = list.filter(func(x): return _group_once(x))
+	if XXiaoyao.run_action_effect(self, args, list):
+		return
 	# T268 天启篇命运编织者：终极命运逐段换属性、副属性抬下限收窄浮动（XTianqiSkills.seg_view；别的招 seg_on 为假，原记录照用）
 	var sk := XTianqiSkills.seg_view(user, skill, _seg_index()) if XTianqiSkills.seg_on(user, skill) else skill
 	_last_hit = false
@@ -348,7 +350,6 @@ func _action_effect(args: Array) -> void:
 			if t.is_dead():
 				continue
 		var got: Array = logic.mark_views(logic._invoke(user, sk, t))
-		XXiaoyao.cap_hits(logic, got)
 		for x in got:
 			if x is Dictionary and x.get("type") == "hit" and is_same(x.get("user"), user) and not bool(x.get("missed", false)) and not bool(x.get("evaded", false)):
 				_last_hit = true

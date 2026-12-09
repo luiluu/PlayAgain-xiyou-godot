@@ -2927,8 +2927,8 @@ func _hit_visual(l: Dictionary) -> bool:
 		if not bool(l.get("element_immune", false)) and (float(shown.hp) != 0.0 or l.has("popup_hp") or mid.any(func(row): return bool(row.get("hpAffected", false)))):
 			if not bool(l.get("suppress_main_popup", false)):
 				_popup(t, float(l.get("popup_hp", shown.hp)), l.critical)
-			# MV performDamage：敌人闪烁（requestEffect blink），角色做受伤动作
-			if float(shown.hp) > 0.0 or float(l.get("combo_hp", 0.0)) > 0.0:
+			# MV performDamage：敌人闪烁（requestEffect blink），角色做受伤动作；仅合批日志显式标记 batched_damaged 且开关开启时补判
+			if float(shown.hp) > 0.0 or (XXiaoyao.BATCH_HITS and bool(l.get("batched_damaged", false))):
 				_perform_damage(t)
 		if float(shown.mp) != 0.0:
 			_popup(t, float(shown.mp), false, "", true)

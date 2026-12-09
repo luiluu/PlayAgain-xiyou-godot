@@ -12,6 +12,37 @@ extends Node
 ## 8. 天启篇：戮仙剑 78／轩辕剑 92 普攻正确替换为 10753（白晶晶穿肠 1620 替换为 10720），开关回退为 9926；
 ##    天启篇 10753（times=2/4）与 9926（times=1）COMPACT_SEQ 开 vs 关逐位一致。
 ## 9. XBattleStream 逐段流：西游档 9926（times=4）与天启篇 10753（times=2）流式 vs 同步一致、mismatches == 0。
+## 10. R1 核查反例回归：
+##     - P1 狂妄首领分段（盛名、首领分段、扬名倍率、后续段物攻、总伤害、击杀账逐段 vs 开关全开完全一致，含队友贡献）
+##     - P2-1 公共事件检查点（每次 _invoke 预约公共事件时原序列 vs 紧凑序列均 31 次检查点，含中途 aborted 中断）
+##     - P2-2 逐段实时快照（LIGHT_EXTRA 开关下中间段均有当段实时 views 且与原序列逐段一致）与非必中物理反击日志（反击命中不标 compact_hit）
+##     - P3-1 0.1% 小系数吸血守卫（不误合批、回复一致）
+##     - P3-2 四开关独立性（关 COMPACT_SEQ 仍合批／免快照／限弹；关 LIGHT_EXTRA 恢复 effectJournal 快照；合批专属 batched_damaged 不污染 combo_hp）
+##     - P3-3 started_popups 与 user_popups 计入 96 弹字上限
+##     - P3-4 NaN 单段异常回退时精确还原随机流位置与剩余弹字额度
+
+class _CEProbeLogic extends XBattleLogic:
+	var invoke_calls := 0
+	var checkpoints := 0
+	var ce_id := 1
+	var abort_at := 0
+
+	func _invoke(u: XBattler, skill: Dictionary, target: XBattler) -> Array:
+		var out := super._invoke(u, skill, target)
+		invoke_calls += 1
+		XStateEffects._reserves.append(ce_id)
+		return out
+
+	func run_seq_ce_checkpoint() -> Array:
+		if aborted or _runner != null or is_event_waiting():
+			return []
+		if XBattleCommonEvent.direct_reserved(self) <= 0:
+			return []
+		checkpoints += 1
+		XBattleCommonEvent.take(self)
+		if abort_at > 0 and checkpoints >= abort_at:
+			aborted = true
+		return []
 
 const ACTOR_ID := 165
 const WEAPON_LUXIAN := 78
@@ -321,8 +352,12 @@ func _run() -> void:
 	_reset_switches()
 	XXiaoyao.LIGHT_EXTRA = false
 	var bl := _make_battle(false, TROOP_3, WEAPON_LUXIAN, 4, 1e15)
-	var sl := _summarize(bl[0], (bl[0] as XBattleLogic).act(bl[1], XDB.rec("Skills", 9926), (bl[0] as XBattleLogic).enemies[0]))
-	check("switch_light_extra_off", sl.enemies == sref3.enemies and sl.rec == sref3.rec)
+	var logs_l := (bl[0] as XBattleLogic).act(bl[1], XDB.rec("Skills", 9926), (bl[0] as XBattleLogic).enemies[0])
+	var sl := _summarize(bl[0], logs_l)
+	var l_batched_hits := logs_l.filter(func(x): return x is Dictionary and x.get("type") == "hit" and int(x.get("combo_hits", 1)) > 1)
+	var l_has_journal := not l_batched_hits.is_empty() and l_batched_hits.all(func(x): return not (x.get("effectJournal", []) as Array).is_empty())
+	var l_has_batched_flag := not l_batched_hits.is_empty() and l_batched_hits.all(func(x): return bool(x.get("batched_damaged", false)))
+	check("switch_light_extra_off", sl.enemies == sref3.enemies and sl.rec == sref3.rec and l_has_journal and l_has_batched_flag, {"batched": l_batched_hits.size(), "has_journal": l_has_journal, "batched_damaged": l_has_batched_flag})
 
 	_reset_switches()
 	XXiaoyao.COMPACT_SEQ = false
@@ -330,7 +365,14 @@ func _run() -> void:
 	var logs_c := (bc[0] as XBattleLogic).act(bc[1], XDB.rec("Skills", 9926), (bc[0] as XBattleLogic).enemies[0])
 	var sc := _summarize(bc[0], logs_c)
 	var waits_c := logs_c.filter(func(x): return x is Dictionary and x.get("type") == "seq" and x.get("name") == "WAIT").size()
-	check("switch_compact_seq_off", waits_c == 120 and sc.enemies == sref3.enemies, waits_c)
+	var c_compact_marked := logs_c.filter(func(x): return x is Dictionary and bool(x.get("compact_hit", false))).size()
+	var c_journals_empty := logs_c.filter(func(x): return x is Dictionary and x.get("type") == "hit").all(func(x): return (x.get("effectJournal", []) as Array).is_empty())
+	check("switch_compact_seq_off", waits_c == 120 and c_compact_marked == 0 and sc.enemies == sref3.enemies, {"waits": waits_c, "compact": c_compact_marked})
+	# P3-2：关 COMPACT_SEQ 时，BATCH_HITS（whole 阶段合批）、LIGHT_EXTRA（清空 effectJournal）与 POPUP_CAP 仍各自独立生效
+	check("switch_compact_seq_off_keeps_batch_and_light", int(sc.batch_calls) > 0 and c_journals_empty, {"batch_calls": sc.batch_calls, "light": c_journals_empty})
+	var bc12 := _make_battle(false, TROOP_3, WEAPON_LUXIAN, 12, 1e15)
+	var sc12 := _summarize(bc12[0], (bc12[0] as XBattleLogic).act(bc12[1], XDB.rec("Skills", 9926), (bc12[0] as XBattleLogic).enemies[0]))
+	check("switch_compact_seq_off_keeps_popup_cap_96", int(sc12.popups[0]) == 96, sc12.popups[0])
 
 	# 8. 天启篇：专武普攻替换 10753（78/92）、白晶晶穿肠 10720、开关回退、以及 10753/9926 COMPACT_SEQ 对照
 	_reset_switches()
@@ -383,7 +425,360 @@ func _run() -> void:
 		check(pair[0] + ".rng_exact", sum_sync.rng_next == sum_st.rng_next, [sum_sync.rng_next, sum_st.rng_next])
 		_reset_tianqi()
 
+	# 10. R1 核查反例与回归断言（P1 / P2-1 / P2-2 / P3-1 / P3-2 / P3-3 / P3-4）
+	_test_p1_hubris_boss_segments()
+	_test_p2_1_common_event_checkpoints()
+	_test_p2_2_views_and_counter_logs()
+	_test_p3_1_small_lifesteal_guard()
+	_test_p3_3_started_and_user_popups_cap()
+	_test_p3_4_nan_rollback()
+
 	_reset_switches()
 	var passed := results.filter(func(r): return r.passed).size()
 	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": results.size(), "results": results}))
 	get_tree().quit.call_deferred(0 if passed == results.size() else 1)
+
+
+## P1：狂妄首领分段、扬名倍率、后续段物攻、总伤害与击杀账（含自己穿狂妄与队友贡献两种路径）
+func _test_p1_hubris_boss_segments() -> void:
+	var mark_boss := func(lg: XBattleLogic) -> void:
+		for e in lg.enemies:
+			var rec: Dictionary = e.data().duplicate(true)
+			rec["name"] = "【首领】" + str(rec.get("name", ""))
+			e.horseman = {"rec": rec, "knight": false}
+			e.param_mark_dirty()
+			e.param_refresh()
+			e.recover_all()
+
+	# (a) 李逍遥自穿戮仙剑 + 狂妄（合法槽位），3 首领 HP=1e10，times=4：全关 vs 仅关 BATCH vs 全开三态完全一致
+	var runs := {}
+	for tag in ["all_off", "batch_off", "all_on"]:
+		if tag == "all_off":
+			_set_all_xiaoyao(false)
+		elif tag == "batch_off":
+			_reset_switches()
+			XXiaoyao.BATCH_HITS = false
+		else:
+			_reset_switches()
+		var b := _make_battle(false, TROOP_3, WEAPON_LUXIAN, 4, 1e10)
+		var lg: XBattleLogic = b[0]
+		var a: XActor = b[1]
+		mark_boss.call(lg)
+		var hub := XGear.template("armor", XHubris.ARMOR).duplicate(true)
+		var slot := a.equip_slots().find(int(hub.get("etypeId", 0)))
+		a.equips[slot] = hub
+		a.param_mark_dirty()
+		a.param_refresh()
+		var logs := lg.act(a, XDB.rec("Skills", 9926), lg.enemies[0])
+		var sum := _summarize(lg, logs)
+		var segs := lg.enemies.map(func(e): return int(XHubris._seg.get(e, 0)))
+		var killed := lg.enemies.map(func(e): return bool(XHubris._killed.get(e, false)))
+		var total_dmg := float(sum.rec[0]) + float(sum.rec[1]) + float(sum.rec[2])
+		runs[tag] = {
+			"pending": XHubris.pending(hub),
+			"bonus": XHubris.active_bonus(a),
+			"atk": a.atk,
+			"segs": segs,
+			"killed": killed,
+			"total_dmg": total_dmg,
+			"rec": sum.rec,
+			"enemies": sum.enemies,
+			"combo_hits": sum.combo_hits,
+			"rng_next": sum.rng_next,
+			"batch_calls": sum.batch_calls,
+		}
+	var base: Dictionary = runs["all_off"]
+	for tag in ["batch_off", "all_on"]:
+		var cur: Dictionary = runs[tag]
+		check("p1_hubris_boss." + tag + ".pending_exact", cur.pending == base.pending and int(cur.pending) == 42, {"off": base.pending, tag: cur.pending})
+		check("p1_hubris_boss." + tag + ".segs_exact", cur.segs == base.segs and cur.segs == [9, 9, 9], {"off": base.segs, tag: cur.segs})
+		check("p1_hubris_boss." + tag + ".bonus_and_atk_exact", cur.bonus == base.bonus and cur.atk == base.atk and float(cur.bonus) > 1.0, {"off": [base.bonus, base.atk], tag: [cur.bonus, cur.atk]})
+		check("p1_hubris_boss." + tag + ".total_dmg_exact", cur.total_dmg == base.total_dmg and cur.rec == base.rec, {"off": base.total_dmg, tag: cur.total_dmg})
+		check("p1_hubris_boss." + tag + ".killed_and_enemies_exact", cur.killed == base.killed and cur.enemies == base.enemies, {"off": base.killed, tag: cur.killed})
+		check("p1_hubris_boss." + tag + ".rng_and_no_batch", cur.rng_next == base.rng_next and int(cur.batch_calls) == 0, {"rng": [base.rng_next, cur.rng_next], "calls": cur.batch_calls})
+
+	# (b) 队友穿狂妄先打过首领，李逍遥不穿狂妄再收割：队友盛名与首领分段照样一致
+	var ally_runs := {}
+	for on in [false, true]:
+		_set_all_xiaoyao(on)
+		var b := _make_battle(false, TROOP_3, WEAPON_LUXIAN, 4, 1e10, [1])
+		var lg: XBattleLogic = b[0]
+		var a: XActor = b[1]
+		var st: XState = b[2]
+		mark_boss.call(lg)
+		var ally := st.actor(1)
+		var hub := XGear.template("armor", XHubris.ARMOR).duplicate(true)
+		ally.keep_unequippable = true
+		ally.equips[ally.equip_slots().find(int(hub.get("etypeId", 0)))] = hub
+		ally.param_mark_dirty()
+		ally.param_refresh()
+		for e in lg.enemies:
+			lg.act(ally, XDB.rec("Skills", 1), e)
+		var logs := lg.act(a, XDB.rec("Skills", 9926), lg.enemies[0])
+		var sum := _summarize(lg, logs)
+		ally_runs[on] = {
+			"pending": XHubris.pending(hub),
+			"bonus": XHubris.active_bonus(ally),
+			"segs": lg.enemies.map(func(e): return int(XHubris._seg.get(e, 0))),
+			"rec": sum.rec,
+			"batch_calls": sum.batch_calls,
+		}
+	check("p1_hubris_ally_contrib.exact", ally_runs[false].pending == ally_runs[true].pending and int(ally_runs[true].pending) == 28 and ally_runs[false].bonus == ally_runs[true].bonus and ally_runs[false].segs == ally_runs[true].segs and ally_runs[false].rec == ally_runs[true].rec and int(ally_runs[true].batch_calls) == 0, ally_runs)
+	_reset_switches()
+
+
+## P2-1：公共事件检查点（每次 _invoke 注入预约，原序列 vs 紧凑序列检查点均 31 次；中途 aborted 中断段数也一致）
+func _test_p2_1_common_event_checkpoints() -> void:
+	for abort_at in [0, 5]:
+		var res := {}
+		for compact in [false, true]:
+			_reset_switches()
+			XXiaoyao.BATCH_HITS = false
+			XXiaoyao.COMPACT_SEQ = compact
+			_reset_tianqi()
+			var s := XState.new_game(int(XDB.plugin("Vitsuno_Difficulty").get("Init Difficulty ID", 2)), 1, [8])
+			s.switches[2494] = true
+			s.party.clear()
+			s.battle_slots.clear()
+			s.add_actor(ACTOR_ID)
+			XState.current = s
+			s.actor_max_level = 99
+			var a := s.actor(ACTOR_ID)
+			a.change_level_mv(99)
+			a.add_param(0, 1e12)
+			a.param_mark_dirty()
+			a.param_refresh()
+			a.recover_all()
+			var lg := _CEProbeLogic.new()
+			lg.abort_at = abort_at
+			lg.setup(TROOP_3, s, XBattleRandom.create(SEED))
+			for e in lg.enemies:
+				var p: Array = (e.data().params as Array).map(func(v): return float(v))
+				p[0] = 1e15
+				e.zq_ref = {"p": p, "k": 1.0}
+				e.param_mark_dirty()
+				e.param_refresh()
+				e.recover_all()
+			lg.troop_events()
+			XStateEffects._reserves.clear()
+			var logs := lg.act(a, XDB.rec("Skills", 9926), lg.enemies[0])
+			var sum := _summarize(lg, logs)
+			XStateEffects._reserves.clear()
+			res[compact] = {"invokes": lg.invoke_calls, "checkpoints": lg.checkpoints, "enemies": sum.enemies, "rec": sum.rec, "aborted": lg.aborted}
+		if abort_at == 0:
+			check("p2_1_ce_checkpoints_31_exact", res[false].invokes == 33 and res[true].invokes == 33 and res[false].checkpoints == 31 and res[true].checkpoints == 31 and res[false].enemies == res[true].enemies and res[false].rec == res[true].rec, res)
+		else:
+			check("p2_1_ce_mid_abort_exact", res[false].aborted and res[true].aborted and res[false].invokes == res[true].invokes and res[false].checkpoints == res[true].checkpoints and res[false].enemies == res[true].enemies, res)
+	_reset_switches()
+
+
+## P2-2：逐段实时快照（LIGHT_EXTRA 开关下中间段均有当段实时 views）与非必中物理反击日志（反击命中不标 compact_hit）
+func _test_p2_2_views_and_counter_logs() -> void:
+	# (a) 逐段实时 views 轨迹对照：全关 vs 仅关 BATCH（LIGHT_EXTRA=true）vs 关 BATCH+LIGHT（LIGHT_EXTRA=false）
+	_set_all_xiaoyao(false)
+	var b0 := _make_battle(false, TROOP_3, WEAPON_LUXIAN, 4, 1e15)
+	var lg0: XBattleLogic = b0[0]
+	var logs0 := lg0.act(b0[1], XDB.rec("Skills", 9926), lg0.enemies[0])
+	var e0_hp_trace := func(lg: XBattleLogic, logs: Array) -> Array:
+		var out := []
+		var target: XBattler = lg.enemies[0]
+		for x in logs:
+			if x is Dictionary and x.get("type") == "hit" and is_same(x.get("target"), target):
+				var v: Dictionary = x.get("views", {})
+				out.append(float(v[target].hp) if v.has(target) else -1.0)
+		return out
+	var ref_trace: Array = e0_hp_trace.call(lg0, logs0)
+
+	for light_on in [true, false]:
+		_reset_switches()
+		XXiaoyao.BATCH_HITS = false
+		XXiaoyao.LIGHT_EXTRA = light_on
+		var b1 := _make_battle(false, TROOP_3, WEAPON_LUXIAN, 4, 1e15)
+		var lg1: XBattleLogic = b1[0]
+		var logs1 := lg1.act(b1[1], XDB.rec("Skills", 9926), lg1.enemies[0])
+		var trace1: Array = e0_hp_trace.call(lg1, logs1)
+		var all_present := not trace1.has(-1.0)
+		var strictly_changing := trace1.size() >= 2 and float(trace1[0]) > float(trace1[-1])
+		var tag := "light_on" if light_on else "light_off"
+		check("p2_2_views_realtime_" + tag, all_present and strictly_changing and trace1 == ref_trace, {"len": [ref_trace.size(), trace1.size()], "first_last": [trace1[0], trace1[-1]] if not trace1.is_empty() else []})
+
+	# (b) 非必中物理变体＋高反击敌人（State 2567 cnt=0.5）：反击次数一致、结算一致、0 条反击命中标 compact_hit
+	var counter_res := {}
+	for on in [false, true]:
+		_set_all_xiaoyao(on)
+		var b := _make_battle(false, TROOP_3, WEAPON_LUXIAN, 4, 1e15)
+		var lg: XBattleLogic = b[0]
+		var a: XActor = b[1]
+		for e in lg.enemies:
+			e.add_state(2567)  # 界王拳：cnt +0.5，无副作用脚本
+		var sk := XDB.rec("Skills", 9926).duplicate(true)
+		sk["hitType"] = 1  # 物理非必中，使敌人可触发反击
+		var logs := lg.act(a, sk, lg.enemies[0])
+		var sum := _summarize(lg, logs)
+		var counters := 0
+		var compact_counter_hits := 0
+		var compact_after_counter := 0
+		for i in logs.size():
+			var x = logs[i]
+			if not (x is Dictionary):
+				continue
+			if x.get("type") == "counter":
+				counters += 1
+			elif x.get("type") == "hit":
+				var is_compact := bool(x.get("compact_hit", false))
+				if is_compact and not is_same(x.get("user"), a):
+					compact_counter_hits += 1
+				var prev_c: bool = i >= 1 and logs[i - 1] is Dictionary and logs[i - 1].get("type") == "counter"
+				var next_c: bool = i + 1 < logs.size() and logs[i + 1] is Dictionary and logs[i + 1].get("type") == "counter" and bool(logs[i + 1].get("after_hit", false))
+				if is_compact and (prev_c or next_c):
+					compact_after_counter += 1
+		counter_res[on] = {"counters": counters, "compact_counter_hits": compact_counter_hits, "compact_after_counter": compact_after_counter, "actor_hp": a.hp, "enemies": sum.enemies, "rec": sum.rec, "rng": sum.rng_next}
+	check("p2_2_counter_logs_preserved", counter_res[false].counters > 0 and counter_res[false].counters == counter_res[true].counters and counter_res[true].compact_counter_hits == 0 and counter_res[true].compact_after_counter == 0 and counter_res[false].actor_hp == counter_res[true].actor_hp and counter_res[false].enemies == counter_res[true].enemies and counter_res[false].rng == counter_res[true].rng, counter_res)
+	_reset_switches()
+
+
+## P3-1：0.1% 小系数吸血守卫（不靠固定 100 伤害样本，按标签与系数排除）
+func _test_p3_1_small_lifesteal_guard() -> void:
+	var ls_rig := func(_lg, a: XActor, sk: Dictionary):
+		sk["lifeSteal"] = {"hpRate": 0.001, "hpFlat": 0, "allNull": false, "hpNull": false}
+		a.hp = 1.0
+	var b_chk := _make_battle(false, TROOP_3, WEAPON_LUXIAN, 4, 1e15)
+	var sk_chk := XDB.rec("Skills", 9926).duplicate(true)
+	sk_chk["lifeSteal"] = {"hpRate": 0.001, "hpFlat": 0, "allNull": false, "hpNull": false}
+	check("p3_1_small_lifesteal_guard_blocks", not XXiaoyao._can_batch(b_chk[0], b_chk[1], sk_chk, (b_chk[0] as XBattleLogic).enemies[0]))
+	var hp_after := {}
+	for on in [false, true]:
+		_set_all_xiaoyao(on)
+		var b := _make_battle(false, TROOP_3, WEAPON_LUXIAN, 4, 1e15)
+		var lg: XBattleLogic = b[0]
+		var a: XActor = b[1]
+		var sk := XDB.rec("Skills", 9926).duplicate(true)
+		ls_rig.call(lg, a, sk)
+		lg.act(a, sk, lg.enemies[0])
+		hp_after[on] = [a.hp, XXiaoyao.last_batch_calls]
+	check("p3_1_small_lifesteal_heals_exact", float(hp_after[false][0]) > 1.0 and hp_after[false][0] == hp_after[true][0] and int(hp_after[true][1]) == 0, hp_after)
+	_reset_switches()
+
+
+## P3-3：started_popups 与 user_popups 的 HP 数字也计入 96 弹字上限（非 HP 行保留）
+func _test_p3_3_started_and_user_popups_cap() -> void:
+	_reset_switches()
+	var b := _make_battle(false, TROOP_3, WEAPON_LUXIAN, 4, 1e15)
+	var lg: XBattleLogic = b[0]
+	var a: XActor = b[1]
+	var e0: XEnemy = lg.enemies[0]
+	var sk := XDB.rec("Skills", 9926)
+	XXiaoyao.begin_action(lg, a, sk)
+	var t_hp_popups := 0
+	var u_hp_popups := 0
+	var u_mp_kept := 0
+	for _i in 60:
+		var hit := {
+			"type": "hit",
+			"user": a,
+			"target": e0,
+			"skill": sk,
+			"missed": false,
+			"evaded": false,
+			"hp": 100.0,
+			"shown": {"hp": 100.0, "mp": 0.0, "tp": 0.0},
+			"popupQueue": [{"hpAffected": true, "hpDamage": 100.0}],
+			"started_popups": [
+				{"hpAffected": true, "hpDamage": 50.0, "mpDamage": 0.0, "tpDamage": 0.0},
+				{"hpAffected": true, "hpDamage": 25.0, "mpDamage": 0.0, "tpDamage": 0.0},
+			],
+			"started_split": 1,
+			"user_popups": [
+				{"hpAffected": true, "hpDamage": -10.0, "mpDamage": 5.0, "tpDamage": 0.0},
+				{"hpAffected": true, "hpDamage": -10.0, "mpDamage": 0.0, "tpDamage": 0.0},
+			],
+		}
+		XXiaoyao.cap_hits(lg, [hit])
+		for row in hit.started_popups:
+			if bool(row.hpAffected):
+				t_hp_popups += 1
+		if not bool(hit.get("suppress_main_popup", false)):
+			t_hp_popups += 1
+		for row in hit.user_popups:
+			if bool(row.hpAffected):
+				u_hp_popups += 1
+			if float(row.mpDamage) != 0.0:
+				u_mp_kept += 1
+	XXiaoyao.end_action(lg)
+	check("p3_3_started_and_user_popups_capped_96", t_hp_popups == 96 and u_hp_popups == 96 and u_mp_kept == 60, {"target_hp": t_hp_popups, "user_hp": u_hp_popups, "user_mp": u_mp_kept})
+
+
+## P3-4：单段计算异常（NaN）中断合批时，精确回滚该段随机数位置与未用弹字额度
+func _test_p3_4_nan_rollback() -> void:
+	_reset_switches()
+	# 先用同种子预览前 6 段的 (roll, crit)，挑出一个不等于预校验 probe_key 且首次出现的段作为中途 NaN 目标，
+	# 以及第 0 段本身（确保第 0 段与中途段两条路径都真进了循环后回滚）
+	var b_scan := _make_battle(false, TROOP_3, WEAPON_LUXIAN, 4, 1e15)
+	var lg_scan: XBattleLogic = b_scan[0]
+	var a_scan: XActor = b_scan[1]
+	var e_scan: XEnemy = lg_scan.enemies[0]
+	var sk := XDB.rec("Skills", 9926)
+	var cri_rate := lg_scan.item_cri(a_scan, sk, e_scan)
+	var probe_key := 2 + (1 if (cri_rate >= 1.0 or XStateEffects.force_critical) else 0)
+	var seq_keys: Array[int] = []
+	for _i in 6:
+		lg_scan._float("reflection")
+		lg_scan._float("counter")
+		lg_scan._float("hit")
+		lg_scan._float("evade")
+		var crit: bool = lg_scan._float("critical") < cri_rate or XStateEffects.force_critical
+		var roll := int(floorf(lg_scan._rule().next_float("formula", str(XXiaoyao.SKILL_WANJIAN)) * 10.0))
+		lg_scan._rule().next_int_inclusive(0, 0, "variance_a")
+		lg_scan._rule().next_int_inclusive(0, 0, "variance_b")
+		seq_keys.append(roll * 2 + (1 if crit else 0))
+	var mid_idx := -1
+	for i in range(1, seq_keys.size()):
+		if seq_keys[i] != probe_key and not seq_keys.slice(0, i).has(seq_keys[i]):
+			mid_idx = i
+			break
+	check("p3_4_nan_found_mid_idx", mid_idx > 0, {"keys": seq_keys, "probe": probe_key})
+	if mid_idx <= 0:
+		return
+
+	for fail_idx in [mid_idx, 0]:
+		var fail_key := seq_keys[fail_idx]
+		# 对照流：精确只消费前 fail_idx 段（每段 8 次）后的下一个随机数
+		var b_exp := _make_battle(false, TROOP_3, WEAPON_LUXIAN, 4, 1e15)
+		var lg_exp: XBattleLogic = b_exp[0]
+		for _i in fail_idx:
+			lg_exp._float("reflection")
+			lg_exp._float("counter")
+			lg_exp._float("hit")
+			lg_exp._float("evade")
+			lg_exp._float("critical")
+			lg_exp._rule().next_float("formula", str(XXiaoyao.SKILL_WANJIAN))
+			lg_exp._rule().next_int_inclusive(0, 0, "variance_a")
+			lg_exp._rule().next_int_inclusive(0, 0, "variance_b")
+		var exp_draws := lg_exp._rule().draws
+		var exp_next := lg_exp._rule().next_float("verify_nan_rollback")
+
+		var b_act := _make_battle(false, TROOP_3, WEAPON_LUXIAN, 4, 1e15)
+		var lg_act: XBattleLogic = b_act[0]
+		var a_act: XActor = b_act[1]
+		var e_act: XEnemy = lg_act.enemies[0]
+		e_act.immortal = true
+		XXiaoyao.begin_action(lg_act, a_act, sk)
+		var part1 := (60000.0 + a_act.atk * 170.0 + a_act.agi * 250.0) * (float(a_act.level) * 0.025) * (1.0 + float(a_act.skillMasteryLevel(XXiaoyao.SKILL_WANJIAN)))
+		var tp_factor := 1.0 + a_act.tp * 0.001
+		var cache_sig := [part1, tp_factor, a_act.state_ids.duplicate(), e_act.state_ids.duplicate(), e_act.buffs.duplicate(), a_act.buffs.duplicate()]
+		var act_meta: Dictionary = lg_act.get_meta("_xiaoyao_act")
+		var tid := e_act.get_instance_id()
+		var vals := {}
+		vals[probe_key] = 12345.0
+		vals[fail_key] = NAN
+		act_meta.dmg_cache[tid] = {"sig": cache_sig, "reports": {}, "vals": vals}
+		var br := XXiaoyao._resolve_batched(lg_act, a_act, sk, e_act, 6)
+		var used_budget := int((act_meta.popups as Dictionary).get(tid, 0))
+		var got_draws := lg_act._rule().draws
+		var got_next := lg_act._rule().next_float("verify_nan_rollback")
+		XXiaoyao.end_action(lg_act)
+		if fail_idx == 0:
+			check("p3_4_nan_rollback_at_0", int(br.done) == 0 and (br.logs as Array).is_empty() and got_draws == exp_draws and got_next == exp_next and used_budget == 0, {"done": br.done, "draws": [got_draws, exp_draws], "next": [got_next, exp_next], "budget": used_budget})
+		else:
+			check("p3_4_nan_rollback_mid", int(br.done) == fail_idx and used_budget == fail_idx and got_draws == exp_draws and got_next == exp_next, {"done": br.done, "expect": fail_idx, "draws": [got_draws, exp_draws], "next": [got_next, exp_next], "budget": used_budget})
+	_reset_switches()
