@@ -371,10 +371,12 @@ func _ready() -> void:
 
 func _main() -> void:
 	XDemonCrown.COMPACT = false  # 这里逐例对原版参照（每场一行明细、开战即写）；账本压缩在 xiyou_demon_crown_compact
+	XDemonCrown.SEQ_CATCHUP = false  # T745 D326 C1（西游档读档对齐水位）在 xiyou_t745_crown 专项覆盖；此处逐例对原版参照
 	XDemonCrown.path_override = XSave.dir().path_join("crown_progress_test.json")
 	var data = JSON.parse_string(FileAccess.get_file_as_string(FIXTURE))
 	for c in data.cases:
 		_run(c)
+	XDemonCrown.SEQ_CATCHUP = true
 	DirAccess.remove_absolute(XDemonCrown.path_override)
 	print("TEST_RESULT=" + JSON.stringify({"name": "xiyou_demon_crown", "passed": checks - failures.size(), "total": checks, "failures": failures}))
 	get_tree().quit(0 if failures.is_empty() else 1)

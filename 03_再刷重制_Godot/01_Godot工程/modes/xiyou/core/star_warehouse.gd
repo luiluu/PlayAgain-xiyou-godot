@@ -135,9 +135,11 @@ static func deposit_gear(s: XState, rec: Dictionary) -> String:
 	XXiyouNerf.sync_gear_for_state(s, rec)  # 西游档离群削弱（T465）：存入星级仓库前同步 Weapon 87
 	XQilinxing.sync_gear_for_state(s, rec)  # 西游档 142 天海麒麟星（T702）：存入星级仓库前同步专武 73/74/75 与战甲 133/134/135/7989
 	XRimuru.sync_gear_for_state(s, rec)  # 西游档利姆露重做（T708）：存入星级仓库前同步 Weapon 93 / Armor 127（已纳入 pre_sync 失败回滚快照）
+	var crown_wh := XDemonCrown.before_star_deposit(s, rec, undo)  # T745（D326 方案 B，仅西游档）：存入星级仓库前记来源档 profile；取消未存档的跨档取出时按快照放回原 UID、层数与来源（R1 P2-1）
 	_gear.append(rec)
 	if not _changed():
 		_gear.pop_back()
+		XDemonCrown.rollback_star_deposit(rec, crown_wh)
 		if pre_sync != null:
 			rec.clear()
 			rec.merge(pre_sync, true)
@@ -157,6 +159,10 @@ static func withdraw_gear(s: XState, rec: Dictionary) -> bool:
 	var i := _gear.find_custom(func(e): return is_same(e, rec))
 	if i < 0 or XAlienHide.blocks_gear(rec):
 		return false
+	var crown_block := XDemonCrown.star_withdraw_blocked(s, rec)  # T745 R1（P1-3）：头顶账本读不了时分不清本档跨档，原件先留在仓库
+	if crown_block != "":
+		last_error = crown_block
+		return false
 	var token := _begin_withdraw("gear", i, rec)
 	_gear.remove_at(i)
 	if not _changed():
@@ -167,6 +173,7 @@ static func withdraw_gear(s: XState, rec: Dictionary) -> bool:
 	XTianqiRandom.before_renumber(s, rec)  # 天启篇装备随机身份：没号的老件趁旧 instanceId 还在补号，与取出顺序无关
 	rec.erase("instanceId")
 	s.register_gear(rec)
+	XDemonCrown.after_star_withdraw(s, rec)  # T745（D326 方案 B，仅西游档）：本档取回保留原 UID 与层数，跨档取出层数归 0 并清旧 UID（后续重签本档 UID）
 	if XAlienHide.active():
 		XAlienHide.restore(rec)  # 异化隐藏生效：取出的异化装备还原成普通装备（同读档迁移）
 	XXufeng.sync_gear_for_state(s, rec)  # 西游档徐凤年重做（T440）：从星级仓库取出时按本档模式与 REWORK 开关同步 76/129/143，取出即穿正确数值
