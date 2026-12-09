@@ -18,6 +18,22 @@ const FAME := "_codexHubrisFame"
 const REWARD_RATE := 0.10
 
 static var KILL_FIX := true
+## T678 R2：预估伤害（AI 估伤、技能卡预估等 run_item execute=false）会把出手者克隆成影子再求公式，影子的装备是深拷贝，
+## active_bonus 拿 is_same 比对不上就把真身的扬名整条删掉——扬名一被任何一次预估碰到就没了（同格对照里扬名下 0 下命中的根因）。
+## 天启篇默认影子只读不删；false 回到旧行为。
+static var SHADOW_KEEP := true
+## T731（D318）：西游档同一问题照同一修法，独立开关；false 回到旧行为（预估碰到就清扬名）。
+static var SHADOW_KEEP_XIYOU := true
+
+## 不是本场出战的真身（公式影子）；按存档档位分别受 SHADOW_KEEP／SHADOW_KEEP_XIYOU 控制
+static func _shadow(a) -> bool:
+	if not (a is XActor):
+		return false
+	if not (SHADOW_KEEP if XTianqi.active(XState.current) else SHADOW_KEEP_XIYOU):
+		return false
+	var logic = _logic.get_ref() if _logic != null else null
+	# 没有出战名单的战斗对象（说明卡测试的假战斗等）不判影子
+	return logic != null and logic.get("actors") != null and not logic.actors.has(a)
 
 static var _running := false
 static var _ledger: Array = []  # [{item, gain}]
@@ -74,6 +90,9 @@ static func active_bonus(a) -> float:
 	var b = _buff.get(a.actor_id)
 	if b == null:
 		return 0.0
+	if _shadow(a):
+		# 公式预估的影子角色（XFormulaContext.clone_battler 深拷了装备）：只读，不清真身的扬名
+		return float(b.rate) if XHeartsteel.in_battle and not a.is_dead() and float(b.rate) != 0.0 and gear(a) == b.item else 0.0
 	if not XHeartsteel.in_battle or a.is_dead() or not is_same(gear(a), b.item) or float(b.rate) == 0.0:
 		_buff.erase(a.actor_id)
 		return 0.0
