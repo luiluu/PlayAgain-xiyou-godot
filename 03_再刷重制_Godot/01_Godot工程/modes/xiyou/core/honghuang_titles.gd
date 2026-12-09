@@ -66,7 +66,7 @@ const FLOOR_VARIABLE := 20
 const CLEAR_FLOOR := 34
 
 const FLAG_KEY := "honghuang_titles"
-const CODES_PATH := "res://modes/xiyou/honghuang_redeem.json"
+const CODES_PATH := "res://modes/xiyou/redeem_codes.json"
 const SALT := "honghuang-redeem-v2"
 
 ## 玩家可见文字（待小A 文字审）
@@ -356,11 +356,23 @@ static func redeem(s, code: String) -> Dictionary:
 			break
 	if entry.is_empty():
 		return {"ok": false, "text": MSG_INVALID, "titles": []}
+	return redeem_entry(s, entry)
+
+
+## 对已匹配到的洪荒称号条目执行解锁（供 XHonghuangTitles.redeem 与通用入口 XRedeemCode 共用）
+static func redeem_entry(s, entry: Dictionary) -> Dictionary:
+	if not on(s):
+		return {"ok": false, "text": MSG_UNAVAILABLE, "titles": []}
+	if entry.is_empty() or not (entry.get("titles") is Array):
+		return {"ok": false, "text": MSG_INVALID, "titles": []}
+	var h := str(entry.get("hash", ""))
 	var want := []
 	for id in entry.titles:
 		var tid := int(id)
 		if is_save_title(tid) and not want.has(tid):
 			want.append(tid)
+	if want.is_empty():
+		return {"ok": false, "text": MSG_INVALID, "titles": []}
 	if not _can_seal():
 		return _redeem_to_save(s, h, want)
 	if machine_tag() == "":

@@ -29,7 +29,7 @@ const COMMANDS := [["物品", "item", true], ["技能", "skill", true], ["装备
 	["真气", "zhenqi", true], ["整队", "formation", true], ["种族祝福", "race", true], ["宠物", "pet", true],
 	["制作", "crafting", true], ["宝珠坊", "orbs", true], ["异化工坊", "alienation", true], ["人物图鉴", "actorBook", true],
 	["怪物图鉴", "monsterBook", true], ["成就", "achievement", true], ["存档", "save", true], ["反馈", "feedback", false],
-	["设置", "options", true], ["返回标题", "gameEnd", true]]
+	["设置", "options", true], ["兑换码", "redeem", true], ["返回标题", "gameEnd", true]]
 const CMD_VISIBLE := 15
 ## 无队员时灰显的指令（冻结 v0.28 空队主菜单运行时：物品／技能／装备／状态／真气／整队 enabled=false，其余不变）
 const NEEDS_MEMBERS := ["item", "skill", "equip", "status", "zhenqi", "formation"]
@@ -61,7 +61,11 @@ var skin: XSkinMainMenu
 ## 显示的指令：异化隐藏生效（XAlienBattle.hidden，O-283）时去掉「异化工坊」（v0.58 Window_MenuCommand.makeCommandList 包装）
 static func commands() -> Array:
 	var out := COMMANDS.filter(func(c): return c[1] != "alienation") if XAlienBattle.hidden() else COMMANDS
-	return out.filter(func(c): return c[1] != "pet") if XTianqiPetHide.active() else out  # 天启篇隐藏宠物：没有「宠物」
+	if XTianqiPetHide.active():
+		out = out.filter(func(c): return c[1] != "pet")  # 天启篇隐藏宠物：没有「宠物」
+	if not XRedeemCode.on():
+		out = out.filter(func(c): return c[1] != "redeem")  # T786 兑换码：只在西游档、开关开着时显示
+	return out
 
 
 ## 指令第 i 项是否可用：已重制，且（需要队员的）队里有人
@@ -500,6 +504,8 @@ func run_command(sym: String) -> void:
 		"orbs":
 			# installNativeOrbRuntime：CodexOrbs.open → 宝珠坊（XOrbShop）
 			_open_detail(XOrbShop.new())
+		"redeem":
+			_show_redeem()
 		"gameEnd":
 			_show_game_end()
 
@@ -586,6 +592,19 @@ func _show_save() -> void:
 func _reload_after_load() -> void:
 	XHonghuangMonument.arm_entry()
 	get_tree().change_scene_to_file.call_deferred(MAP_SCENE)
+
+
+## T786 主菜单「兑换码」弹窗：叠在当前主菜单（旧／新皮肤）之上，关掉后回到指令窗
+func _show_redeem() -> void:
+	if not XRedeemCode.on():
+		return
+	_mode = "page"
+	var dlg := XRedeemDialog.new()
+	add_child(dlg)
+	dlg.closed.connect(func():
+		dlg.queue_free()
+		_mode = "command"
+		_refresh())
 
 
 ## Scene_GameEnd：背景不透明度 128，窗口 (520,310,240,100)，「回到标题 / 取消」。
