@@ -479,6 +479,8 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 	if (XTianqiLedger.CAP_NINE or XTianqiLedger.SPLIT_CAPS) and b is XEnemy:  # 伤害加成总账：九线分池（T530 SPLIT_CAPS）＋旧九线合用封顶（CAP_NINE，留给 N13 拆）
 		XTianqiLedger.apply_nine_cap(item, a, frame, cache, {"race": XTianqiLedger.hook_bonus(report.trace, "race-blessings"), "orb": XTianqiLedger.hook_bonus(report.trace, "orb-sets"), "suit": suit_add, "live": live.nine, "live_books": live.get("books", {})})
 	frame.finalAdd = float(frame.finalAdd) + XTianqiBrandRealm.final_add(a, b, dmg_type)  # T676（3B 劫火）：HP<30% 伤害 +10% 进终伤池，增量记境支（西游档／关开关恒 0）
+	frame.normalAdd = float(frame.normalAdd) + XTianqiBrandRealm.daofa_skill_add(a, b, dmg_type)  # T681（3C 道法本命兵）：指定武器技能伤 +10%（锋骨×1.5、问天+30%）进技能伤池（西游档／关开关恒 0）
+	XTianqiBrandRealm.apply_daofa_element_add(a, b, dmg_type, frame)  # T681（3C 道法灵根）：指定元素伤 +10%（问天+30%）进元素池（西游档／关开关无操作）
 	frame.normalAdd = float(frame.normalAdd) + XTianqiRunewordSigs.normal_add(a, b, item, options)  # T680（2L～2O 符文之语招牌条件增伤）：全部进全伤池，不新开乘区（西游档／关开关恒 0）
 	var critical: bool = options.get("critical", false)
 	var critical_base := 1.5 + critical_multiplier_bonus(a)
@@ -697,6 +699,7 @@ static func _healing(item: Dictionary, a: XBattler, b: XBattler, options: Dictio
 			value *= 1.0 + float(bonus) * 0.01
 	if value < 0.0 and a is XActor:
 		value *= XTianqiRunewords.heal_mult(a, item)  # T675（2K）：符文之语治疗量数段单独乘（西游档／开关关恒 1）
+		value *= XTianqiBrandRealm.heal_out_mult(a, item)  # T681（3C 道法回春＋境支回澜）：施法者给出治疗加成（西游档／关开关恒 1）
 	if options.get("variance", true) and not options.get("preview", false):
 		value = apply_variance(value, int(item.damage.variance), options.get("random"))
 	return {"value": XPower.js_round(minf(0.0, value)), "settled": value, "critical": false, "breakdown": {"base": base, "elementMultiplier": mult}}  # Math.round

@@ -8,6 +8,11 @@ extends RefCounted
 ## - 本单实装接线 7 条：直接改承伤 3 条（不移 −8%、定形 −6%、迎锋 −6%，记生存额度与境底 −10% 同组相加；迎锋＋境底 ＝ −16% 进不死队）、
 ##   直接改出伤 1 条（劫火 HP<30% 伤害 +10% 进终伤池 finalAdd，增量记境支不被旧九线顶吞）、已合放大线 3 条（金骨套装多算 1 件、化刃宝珠高一阶、开印七印 2 件档 ×1.5）。
 ## - 其余 11 条（锋骨／问天／清心、髓火、照形、劫印、涤尘／映元／回澜／积沙／逆鳞）在本模块提供标准接口，留给 3C／3D／2K 逐条接入（清单见交付单）。
+## 【小A·T681·未经审查】T013 3C 天启篇道法本体＋剩余境支全接线（含 2K 劫印补接）：
+## - 独立回退开关 DAOFA_ENABLED（false＝天启篇关闭 9 种新道法与悟道法菜单，西游档零改动）。
+## - 天启篇道法：每人 3 个，悟在不染(1)/砥柱(3)/迎劫(5)，三选一（清心五选一）走世界流钉住不重选、不可重选；
+##   真形(4)前 50%、真形起 100%，问天三道法 +30%、锋骨仅本命兵 +50%；9 种道法按养成方案 v0.2/v0.3 与 12-09 暂定数实装。
+## - 其余 10 条境支联动全部实装接线：涤尘／清心／映元／锋骨／回澜／积沙／照形／劫印／逆鳞／问天。
 ## 只在天启篇、烙印开着（XTianqiBrand.on）时算；西游档、开关关着每个入口都是「没有」（倍率 1、加 0）。
 ## 境按立到的境（XTianqiBrand.realm，打赢心魔才升）算，不按烙印值；境支每境（不染～逆命）一条，存在 zhenqi.brand_branch {"境号": 支 key}。
 ## 没选过的境按第一条算（老档口径：默认第一支），第一次选免费；之后换支花钱、一次换一境，只在方桌大厅（不在副本、里副本里；can_change）。
@@ -30,14 +35,25 @@ extends RefCounted
 static var ENABLED := true
 ## O-706（T676 3B）：false＝回退到 T514 3A 状态：18 条境支联动全部不算，境底与境支属性、换伤支照旧
 static var LINKS_ENABLED := true
+## O-待定（T681 3C）：false＝回退天启篇道法本体（关闭 9 种天启篇道法、悟道法入口与道法视图，西游档零改动）
+static var DAOFA_ENABLED := true
 
 static var _boss_re_c: RegEx
+static var _lianji_depth := 0
+static var _daofa_strip_re1: RegEx
+static var _daofa_strip_re2: RegEx
+static var _daofa_strip_atkst_re: RegEx
+static var _daofa_desc_re: RegEx
 
 const PARAM := {"mhp": 0, "mmp": 1, "atk": 2, "def": 3, "mat": 4, "mdf": 5, "agi": 6, "luk": 7}
 const PARAM_CN := ["生命", "魔法", "物攻", "物防", "魔攻", "魔防", "敏捷", "幸运"]
 const KEY := "brand_branch"
+const DAOFA_ROLL_KEY := "brand_daofa_roll"
+const DAOFA_TP_KEY := "brand_daofa_tp"
 const RALLY := "realm_rally"
 const RALLY_HIT := "realm_rally_hit"
+const DAOFA_FENSHEN := "realm_daofa_fenshen"
+const DAOFA_HUFA := "realm_daofa_hufa"
 ## 玩家可见文字（已过小A 文字审，T514 核报告第四节定稿）。D174：不用「境」作总称，说七段原名＋「分支」
 const TEXT_MENU := "加深分支（已选 %d/%d）"
 const TEXT_HEAD := ["\\C[6]%s\\C[0] 的加深分支", "每段可选一条分支，属性即刻生效；首次免费，改选消耗%s。"]
@@ -58,6 +74,10 @@ static func on(s = null) -> bool:
 
 static func links_on(s = null) -> bool:
 	return LINKS_ENABLED and on(s)
+
+
+static func daofa_on(s = null) -> bool:
+	return DAOFA_ENABLED and on(s)
 
 
 static func data() -> Dictionary:
@@ -290,9 +310,9 @@ static func is_guarding_or_taunting(a, attacker = null, logic = null) -> bool:
 	return false
 
 
-## 承伤池各分量明细（境底、换伤支、3B 三条条件承伤支），便于不死队与测试对账
+## 承伤池各分量明细（境底、换伤支、3B 三条条件承伤支、3C 道法护法），便于不死队与测试对账
 static func taken_parts(a, attacker = null, logic = null) -> Dictionary:
-	var out := {"base": 0.0, "trade": 0.0, "buyi": 0.0, "dingxing": 0.0, "yingfeng": 0.0, "total": 0.0}
+	var out := {"base": 0.0, "trade": 0.0, "buyi": 0.0, "dingxing": 0.0, "yingfeng": 0.0, "daofa_hufa": 0.0, "total": 0.0}
 	if not a is XActor or not on():
 		return out
 	for k in range(0, XTianqiBrand.realm(a) + 1):
@@ -311,7 +331,9 @@ static func taken_parts(a, attacker = null, logic = null) -> Dictionary:
 			var ef_yf := branch_effect(a, "yingfeng")
 			if not ef_yf.is_empty() and is_boss_attacker(attacker, lg):
 				out.yingfeng = int(ef_yf.get("taken", -6)) / 100.0
-	out.total = out.base + out.trade + out.buyi + out.dingxing + out.yingfeng
+	if daofa_on() and has_tianqi_daofa(a, "hufa"):
+		out.daofa_hufa = float(daofa_effective_pct(a, "hufa", int(daofa_effect("hufa").get("taken_pct", -10)))) / 100.0
+	out.total = out.base + out.trade + out.buyi + out.dingxing + out.yingfeng + out.daofa_hufa
 	return out
 
 
@@ -642,8 +664,17 @@ static func picked_count(a) -> int:
 	return n
 
 
-## 闭关菜单：这个人各段的分支一览（立到哪段列到哪段）
-static func page(s: XState, a) -> Dictionary:
+## 闭关菜单：这个人各段的分支一览（立到哪段列到哪段）；传入 node.page 为 daofa_* 时分流至 3C 道法页
+static func page(s: XState, a, node: Dictionary = {}) -> Dictionary:
+	var pg := str(node.get("page", ""))
+	if pg == "daofa_list":
+		return daofa_list_page(s, a)
+	if pg == "daofa_pick":
+		return daofa_pick_page(s, a, int(node.get("r", 1)))
+	if pg == "daofa_spec_tq":
+		return daofa_spec_page(s, a, int(node.get("r", 1)), str(node.get("k", "")), int(node.get("p", 0)))
+	if pg == "daofa_set_tq":
+		return daofa_set_page(s, a, int(node.get("r", 1)), str(node.get("k", "")), int(node.get("v", 0)), str(node.get("m", "")))
 	var opts := []
 	for r in range(1, XTianqiBrand.realm(a) + 1):
 		var b := branch_of(a, r)
@@ -653,8 +684,8 @@ static func page(s: XState, a) -> Dictionary:
 	return {"lines": [TEXT_HEAD[0] % a.display_name(), TEXT_HEAD[1] % _unit()], "options": opts}
 
 
-## 闭关菜单：某一段的几支（选了就回到一览）
-static func pick_page(s: XState, a, r: int) -> Dictionary:
+## 闭关菜单：某一段的几支（选了就回到一览；破境当场进来的 from_trial 在不染/砥柱/迎劫段选完直跳悟道法）
+static func pick_page(s: XState, a, r: int, from_trial: bool = false) -> Dictionary:
 	if not on(s) or r < 1 or r > XTianqiBrand.realm(a):
 		return page(s, a)
 	var cur := branch_of(a, r)
@@ -664,15 +695,608 @@ static func pick_page(s: XState, a, r: int) -> Dictionary:
 	for b in branches(r):
 		var mine := str(b.get("key", "")) == str(cur.get("key", "")) and picked(a, r)
 		# 不在大厅：照样列出几支看属性，点了回到本页（不落到 branch_set）
-		var nxt := {"page": "branch_set", "id": a.actor_id, "r": r, "k": str(b.get("key", ""))} if ok else {"page": "branch_pick", "id": a.actor_id, "r": r}
+		var nxt := {"page": "branch_set", "id": a.actor_id, "r": r, "k": str(b.get("key", "")), "from_trial": from_trial} if ok else {"page": "branch_pick", "id": a.actor_id, "r": r, "from_trial": from_trial}
 		opts.append({"label": "%s：%s%s" % [str(b.get("name", "")), describe(b), "（当前）" if mine else ""], "next": nxt})
 	opts.append({"label": "返回", "next": {"page": "branch", "id": a.actor_id}})
 	var tail := TEXT_HALL_ONLY if not ok else (TEXT_COST_PAID % [cost, _unit()] if cost > 0 else TEXT_COST_FREE)
 	return {"lines": [TEXT_PICK_HEAD % [a.display_name(), XTianqiBrand.stage_name(r), str(cur.get("name", "")), "" if picked(a, r) else TEXT_UNPICKED], tail], "options": opts}
 
 
-static func set_page(s: XState, a, r: int, key: String) -> Dictionary:
+static func set_page(s: XState, a, r: int, key: String, from_trial: bool = false) -> Dictionary:
 	var msg := choose(s, a, r, key)
 	if msg == "":
-		return {"lines": [TEXT_DONE % [a.display_name(), XTianqiBrand.stage_name(r), str(_find(r, key).get("name", ""))]], "options": [], "next": {"page": "branch", "id": a.actor_id}}
-	return {"lines": [msg], "options": [], "next": {"page": "branch_pick", "id": a.actor_id, "r": r}}
+		var nxt := {"page": "daofa_pick", "id": a.actor_id, "r": r} if from_trial and daofa_on(s) and pending_daofa_slots(a, s).has(r) else {"page": "branch", "id": a.actor_id}
+		return {"lines": [TEXT_DONE % [a.display_name(), XTianqiBrand.stage_name(r), str(_find(r, key).get("name", ""))]], "options": [], "next": nxt}
+	return {"lines": [msg], "options": [], "next": {"page": "branch_pick", "id": a.actor_id, "r": r, "from_trial": from_trial}}
+
+
+# ==== T681（T013 3C）天启篇道法本体与 3C 境支运行时 ====
+
+static func daofa_data() -> Dictionary:
+	var d = data().get("daofa", {})
+	return d if d is Dictionary else {}
+
+
+static func daofa_list() -> Array:
+	var arr = daofa_data().get("list", [])
+	return arr if arr is Array else []
+
+
+static func daofa_def(key: String) -> Dictionary:
+	for row in daofa_list():
+		if row is Dictionary and str(row.get("key", "")) == key:
+			return row
+	return {}
+
+
+static func daofa_effect(key: String) -> Dictionary:
+	var ef = daofa_def(key).get("effect", {})
+	return ef if ef is Dictionary else {}
+
+
+static func daofa_slots() -> Array:
+	var arr = daofa_data().get("slots", [1, 3, 5])
+	return arr if arr is Array else [1, 3, 5]
+
+
+static func daofa_max_count(s = null) -> int:
+	if not daofa_on(s):
+		return 0
+	return int(daofa_data().get("max_count", 3))
+
+
+## 角色当前在天启篇生效的道法键列表（最多 max_count=3；老档超过 3 个按悟的顺序取前 3）
+static func active_daofas(a, s = null) -> Array:
+	if not daofa_on(s) or not (a is XActor) or a.zhenqi.is_empty():
+		return []
+	var df = a.zhenqi.get("daofa", {})
+	if not (df is Dictionary) or df.is_empty():
+		return []
+	var stages = a.zhenqi.get("daofaStages", {})
+	var rows := []
+	for idx in range(XZhenqi.DAOFA.size()):
+		var k := str(XZhenqi.DAOFA[idx])
+		if int(df.get(k, 0)) != 0:
+			var stg := int(stages.get(k, 99)) if stages is Dictionary else 99
+			rows.append({"k": k, "stg": stg, "idx": idx})
+	rows.sort_custom(func(x, y): return int(x.stg) < int(y.stg) if int(x.stg) != int(y.stg) else int(x.idx) < int(y.idx))
+	var out := []
+	var cap := daofa_max_count()
+	for r in rows:
+		if out.size() >= cap:
+			break
+		out.append(str(r.k))
+	return out
+
+
+static func has_tianqi_daofa(a, key: String, s = null) -> bool:
+	if not daofa_on(s) or not (a is XActor):
+		return false
+	return active_daofas(a, s).has(key)
+
+
+## 真形(4)前 50%，真形起 100%（纯整数百分数）
+static func daofa_scale_pct(a, s = null) -> int:
+	if not daofa_on(s) or not (a is XActor):
+		return 0
+	var dd := daofa_data()
+	return int(dd.get("full_scale_pct", 100)) if XTianqiBrand.realm(a) >= int(dd.get("full_from_realm", 4)) else int(dd.get("half_scale_pct", 50))
+
+
+## 天启篇道法纯整数有效百分数：先按真形前 50%/起 100% 缩放，本命兵叠锋骨 +50%，全部三道法叠问天 +30%
+static func daofa_effective_pct(a, key: String, base_pct: int, s = null) -> int:
+	if not daofa_on(s) or not (a is XActor):
+		return 0
+	var v := int(base_pct * daofa_scale_pct(a, s) / 100)
+	if key == "benming":
+		var bm := daofa_benming_amp_pct(a)
+		if bm > 0:
+			v = scale_int_pct(v, bm)
+	var wt := daofa_all_amp_pct(a)
+	if wt > 0:
+		v = scale_int_pct(v, wt)
+	return v
+
+
+## XActor._skills_key 缓存签名：道法开关、境界档、锋骨、问天任一变化即刷新技能视图
+static func daofa_view_sig(a) -> Array:
+	if not daofa_on() or not (a is XActor):
+		return []
+	return [daofa_scale_pct(a), daofa_benming_amp_pct(a), daofa_all_amp_pct(a)]
+
+
+## XZhenqi.skill_view 天启篇分支：剥离原版大额被动标签（WPNM/ELUP/HEUP/EXTTP/PRETP/SUBS），
+## DAOFA_ENABLED 开且角色生效破甲时保留 passiveATKST2705 并更新天启说明；天启篇关任意道法／烙印开关时连破甲一并剥离（回退＝天启无道法，绝不泄漏原版 +333%）
+static func daofa_skill_view(sk: Dictionary, tag: String, a: XActor) -> Dictionary:
+	if not XTianqi.active(XState.current) or a == null:
+		return sk
+	if _daofa_strip_re1 == null:
+		_daofa_strip_re1 = RegEx.create_from_string("(?i)<passive(?:WPNM\\d+|ELUP\\d+|HEUP|EXTTP):\\s*[^>]+>")
+		_daofa_strip_re2 = RegEx.create_from_string("(?i)<passive(?:PRETP|SUBS)\\s*>")
+		_daofa_strip_atkst_re = RegEx.create_from_string("(?i)<passiveATKST\\d+:\\s*[^>]+>")
+		_daofa_desc_re = RegEx.create_from_string("效果:[^\\n>]+? size=")
+	var v := sk.duplicate()
+	var note := str(sk.get("note", ""))
+	note = _daofa_strip_re1.sub(note, "", true)
+	note = _daofa_strip_re2.sub(note, "", true)
+	if not daofa_on() or (tag == "daofa:pojia" and not has_tianqi_daofa(a, "pojia")):
+		note = _daofa_strip_atkst_re.sub(note, "", true)
+	if not daofa_on():
+		v.note = note
+		v.meta = XZhenqi.extract_meta(note)
+		return v
+	var line := ""
+	if tag == "daofa:lianji":
+		var ef_lj := daofa_effect("lianji")
+		var p := daofa_effective_pct(a, "lianji", int(ef_lj.get("chance_pct", 25)))
+		var hits := int(ef_lj.get("extra_hits", 1))
+		line = "普攻 %d%% 几率追加一击（计入每回合最多多动 1 次）" % p if hits == 1 else "普攻 %d%% 几率追加 %d 击（计入每回合最多多动 1 次）" % [p, hits]
+	elif tag == "daofa:fenshen":
+		var cnt := int(daofa_effect("fenshen").get("per_battle", 1))
+		line = "每场 %d 次，替身挡下 1 次敌方单体技能" % cnt
+	elif tag == "daofa:lingtai":
+		var p := daofa_effective_pct(a, "lingtai", int(daofa_effect("lingtai").get("keep_tp_pct", 30)))
+		var cap := int(daofa_effect("lingtai").get("tp_cap", 50))
+		line = "战后保留 %d%% 能量带入下一场（上限 %d）" % [p, cap]
+	elif tag.begins_with("daofa:benming:"):
+		var p := daofa_effective_pct(a, "benming", int(daofa_effect("benming").get("skill_add_pct", 10)))
+		line = "装备指定武器时技能伤害 +%d%%" % p
+	elif tag.begins_with("daofa:linggen:"):
+		var p := daofa_effective_pct(a, "linggen", int(daofa_effect("linggen").get("elem_add_pct", 10)))
+		line = "指定系元素伤害 +%d%%" % p
+	elif tag == "daofa:huichun":
+		var p := daofa_effective_pct(a, "huichun", int(daofa_effect("huichun").get("heal_out_pct", 10)))
+		line = "治疗效果 +%d%%" % p
+	elif tag == "daofa:jinshen":
+		var p := daofa_effective_pct(a, "jinshen", int(daofa_effect("jinshen").get("shield_in_pct", 20)))
+		line = "自身获得的护盾 +%d%%" % p
+	elif tag == "daofa:pojia":
+		var ef_pj := daofa_effect("pojia")
+		var p := daofa_effective_pct(a, "pojia", int(ef_pj.get("def_drop_pct", 10)))
+		var tr := int(ef_pj.get("turns", 2))
+		line = "攻击附加 %d 回合降防 %d%%（首领减半）" % [tr, p]
+	elif tag == "daofa:hufa":
+		var ef_hf := daofa_effect("hufa")
+		var p := -daofa_effective_pct(a, "hufa", int(ef_hf.get("taken_pct", -10)))
+		var thr := int(ef_hf.get("guard_hp_below_pct", 30))
+		var gcnt := int(ef_hf.get("guard_per_battle", 1))
+		line = "承伤 -%d%%，每场 %d 次替生命低于 %d%% 的队友挡下单体伤害" % [p, gcnt, thr] if gcnt > 0 else "承伤 -%d%%" % p
+	if line != "":
+		note = _daofa_desc_re.sub(note, "效果:%s size=" % line, false)
+	v.note = note
+	v.meta = XZhenqi.extract_meta(note)
+	return v
+
+
+## 3C 道法·本命兵：进技能伤池（XDamage._calculate 在 apply_nine_cap 之后加进 frame.normalAdd）
+static func daofa_skill_add(a, b, dmg_type: int = 1) -> float:
+	if not daofa_on() or not (a is XActor) or not (b is XEnemy) or not (dmg_type in [1, 5]) or is_same(a, XTianqiBrand._plain_hit):
+		return 0.0
+	if not has_tianqi_daofa(a, "benming"):
+		return 0.0
+	var spec_w := int(a.zhenqi.get("spec", {}).get("benming", 0))
+	if spec_w <= 0:
+		return 0.0
+	if not (a as XActor).equip_list().any(func(e): return str(e.get("kind", "")) == "weapon" and int(e.get("wtypeId", 0)) == spec_w):
+		return 0.0
+	return float(daofa_effective_pct(a, "benming", int(daofa_effect("benming").get("skill_add_pct", 10)))) / 100.0
+
+
+## 3C 道法·灵根：进元素伤池（XDamage._calculate 在 apply_nine_cap 之后写入 frame.elementAdd）
+static func apply_daofa_element_add(a, b, dmg_type: int, frame: Dictionary) -> void:
+	if not daofa_on() or not (a is XActor) or not (b is XEnemy) or not (dmg_type in [1, 5]) or is_same(a, XTianqiBrand._plain_hit):
+		return
+	if not has_tianqi_daofa(a, "linggen"):
+		return
+	var spec_e := int(a.zhenqi.get("spec", {}).get("linggen", 0))
+	if spec_e <= 0:
+		return
+	var add := float(daofa_effective_pct(a, "linggen", int(daofa_effect("linggen").get("elem_add_pct", 10)))) / 100.0
+	if add <= 0.0:
+		return
+	var k := str(spec_e)
+	frame.elementAdd[k] = float(frame.elementAdd.get(k, 0.0)) + add
+
+
+## 3C 道法·回春 ＋ 3B 境支·回澜：施法者给出的 HP 治疗乘区（XDamage._healing 调用）
+static func heal_out_mult(a, item: Dictionary) -> float:
+	if not on() or not (a is XActor) or int(item.get("damage", {}).get("type", 0)) != 3:
+		return 1.0
+	var pct := 0
+	if has_tianqi_daofa(a, "huichun"):
+		pct += daofa_effective_pct(a, "huichun", int(daofa_effect("huichun").get("heal_out_pct", 10)))
+	pct += heal_shield_out_pct(a)
+	return 1.0 + float(pct) / 100.0
+
+
+## 3C 道法·金身：自身获得的护盾加成（XZhenqi.shield_effect_bonus 天启篇分流）
+static func daofa_shield_in_bonus(b) -> float:
+	if not daofa_on() or not has_tianqi_daofa(b, "jinshen"):
+		return 0.0
+	return float(daofa_effective_pct(b, "jinshen", int(daofa_effect("jinshen").get("shield_in_pct", 20)))) / 100.0
+
+
+## 3C 道法·破甲：天启篇攻击附带降防 10%（真形前 5%、问天 13%，首领整数减半；持续回合读 brand.json pojia.effect.turns；XZhenqi.pojia_rate 天启篇分流）
+static func daofa_pojia_rate(attacker, target = null) -> float:
+	if not daofa_on() or not has_tianqi_daofa(attacker, "pojia"):
+		return 1.0
+	var ef := daofa_effect("pojia")
+	var pct := daofa_effective_pct(attacker, "pojia", int(ef.get("def_drop_pct", 10)))
+	if bool(ef.get("boss_half", true)) and target is XEnemy and (is_boss_attacker(target) or XZhenqi.is_boss_enemy(target)):
+		pct = int(pct / 2)
+	return maxf(0.0, 1.0 - float(pct) / 100.0)
+
+
+## 3C 道法·破甲持续回合（读 brand.json pojia.effect.turns，关开关返回 0）
+static func daofa_pojia_turns(s = null) -> int:
+	if not daofa_on(s):
+		return 0
+	return int(daofa_effect("pojia").get("turns", 2))
+
+
+## 3C 道法·分神：每场 per_battle 次，替身挡下 1 次敌方单体攻击／减益技能（BattleLogic.apply 调）
+static func fenshen_block(logic, u, skill: Dictionary, t) -> bool:
+	if logic == null or not daofa_on(logic.state):
+		return false
+	if not (u is XEnemy) or not (t is XActor) or not t.is_alive() or XBattleLogic.is_item(skill):
+		return false
+	if int(skill.get("scope", 0)) != 1 or not has_tianqi_daofa(t, "fenshen", logic.state):
+		return false
+	var cap := int(daofa_effect("fenshen").get("per_battle", 1))
+	if cap <= 0:
+		return false
+	var dtype := int(skill.get("damage", {}).get("type", 0))
+	var offensive := dtype in [1, 2, 5, 6]
+	if not offensive:
+		for eff in skill.get("effects", []):
+			var code := int(eff.get("code", 0))
+			if code == 32 or (code == 21 and int(eff.get("dataId", 0)) > 1 and XSmartAI.harmful_state(int(eff.get("dataId", 0)))):
+				offensive = true
+				break
+	if not offensive:
+		return false
+	var c := XTianqiBrand.fight(logic)
+	if c.is_empty():
+		return false
+	if not c.has(DAOFA_FENSHEN):
+		c[DAOFA_FENSHEN] = {}
+	var used := int(c[DAOFA_FENSHEN].get(t, 0))
+	if used >= cap:
+		return false
+	c[DAOFA_FENSHEN][t] = used + 1
+	return true
+
+
+## 3C 道法·护法（暂定数）：每场 guard_per_battle 次替生命低于 guard_hp_below_pct% 的队友挡下敌方单体伤害（BattleLogic._invoke_normal 调）
+static func hufa_guard_for(logic, u, skill: Dictionary, t):
+	if logic == null or not daofa_on(logic.state):
+		return t
+	if not (u is XEnemy) or not (t is XActor) or not t.is_alive() or XBattleLogic.is_item(skill):
+		return t
+	if int(skill.get("scope", 0)) != 1 or not (int(skill.get("damage", {}).get("type", 0)) in [1, 5]):
+		return t
+	var ef := daofa_effect("hufa")
+	var cap := int(ef.get("guard_per_battle", 1))
+	if cap <= 0:
+		return t
+	var thr := int(ef.get("guard_hp_below_pct", 30))
+	if t.mhp <= 0.0 or t.hp * 100.0 >= t.mhp * float(thr):
+		return t
+	var c := XTianqiBrand.fight(logic)
+	if c.is_empty():
+		return t
+	if not c.has(DAOFA_HUFA):
+		c[DAOFA_HUFA] = {}
+	for m in logic.actors:
+		if m is XActor and not is_same(m, t) and m.is_alive() and logic.can_move(m) and has_tianqi_daofa(m, "hufa", logic.state) and int(c[DAOFA_HUFA].get(m, 0)) < cap:
+			c[DAOFA_HUFA][m] = int(c[DAOFA_HUFA].get(m, 0)) + 1
+			return m
+	return t
+
+
+## 3C 道法·连击（暂定数）：普攻 chance_pct%（真形前 50%、问天 +30%）追加 extra_hits 击，受 XTianqiLedger.take_extra 每回合最多多动 1 次约束
+static func lianji_followup(logic, u, skill, target) -> Array:
+	if logic == null or not daofa_on(logic.state) or _lianji_depth > 0:
+		return []
+	if not (u is XActor) or not u.is_alive() or logic.is_over() or not (skill is Dictionary) or skill.is_empty() or XBattleLogic.is_item(skill):
+		return []
+	if not u.is_attack(skill) or not has_tianqi_daofa(u, "lianji", logic.state):
+		return []
+	var ef := daofa_effect("lianji")
+	var hits := int(ef.get("extra_hits", 1))
+	if hits <= 0:
+		return []
+	var pct := daofa_effective_pct(u, "lianji", int(ef.get("chance_pct", 25)), logic.state)
+	if pct <= 0 or logic._float("tianqi_daofa_lianji") * 100.0 >= float(pct):
+		return []
+	if not XTianqiLedger.take_extra(logic, u, "daofa.lianji", true):
+		return []
+	var t = target if (target is XEnemy and target.is_alive() and not target.hidden) else null
+	if t == null:
+		for e in logic.enemies:
+			if e.is_alive() and not e.hidden:
+				t = e
+				break
+	if t == null:
+		return []
+	_lianji_depth += 1
+	var atk: Dictionary = u.attack_skill()
+	var logs := [{"type": "action", "user": u, "skill": atk, "views": logic.views()}]
+	for _hi in range(hits):
+		if not u.is_alive() or logic.is_over():
+			break
+		if t == null or not t.is_alive() or t.hidden:
+			t = null
+			for e in logic.enemies:
+				if e.is_alive() and not e.hidden:
+					t = e
+					break
+		if t == null:
+			break
+		var r: Dictionary = logic.apply(u, atk, t)
+		r["daofa_lianji"] = true
+		logs.append_array(logic.mark_views([r]))
+	_lianji_depth -= 1
+	return logs
+
+
+## 3C 道法·灵台（暂定数）：战斗结束按比例（真形前 15%、全额 30%、问天 39%）保留当前 TP（上限 50）带入下一场
+static func save_lingtai_tp(logic, b) -> void:
+	if logic == null or not daofa_on(logic.state) or not (b is XActor) or not has_tianqi_daofa(b, "lingtai", logic.state):
+		return
+	var ef := daofa_effect("lingtai")
+	var pct := daofa_effective_pct(b, "lingtai", int(ef.get("keep_tp_pct", 30)), logic.state)
+	var cap := int(ef.get("tp_cap", 50))
+	var kept := mini(cap, maxi(0, floori(maxf(0.0, float(b.tp)) * float(pct) / 100.0)))
+	XZhenqi.data(b)[DAOFA_TP_KEY] = kept
+
+
+static func restore_lingtai_tp(logic) -> void:
+	if logic == null or not daofa_on(logic.state):
+		return
+	for a in logic.actors:
+		if a is XActor and not a.zhenqi.is_empty() and a.zhenqi.has(DAOFA_TP_KEY):
+			var kept := int(a.zhenqi.get(DAOFA_TP_KEY, 0))
+			a.zhenqi.erase(DAOFA_TP_KEY)
+			if kept > 0:
+				a.tp = minf(a.max_tp(), a.tp + float(kept))
+
+
+## 3B/3C 境支·涤尘：回合末 15% 几率自身清除 1 个可清除有害状态（各线清不掉状态如疫病／死期不在 state_ids，带毒自毒不重复吞）
+static func end_turn_cleanse(logic) -> Array:
+	if logic == null or not links_on(logic.state):
+		return []
+	var logs := []
+	for a in logic.actors:
+		if not (a is XActor) or not a.is_alive():
+			continue
+		var pct := turn_end_cleanse_pct(a)
+		if pct <= 0:
+			continue
+		var removable := []
+		for sid in a.state_ids:
+			var id := int(sid)
+			if id <= 1:
+				continue
+			if not (XSmartAI.harmful_state(id) or XTianqiRunewords.is_debuff_state(id)):
+				continue
+			var st := XDB.rec("States", id)
+			if bool(st.get("tq_unclearable", false)):
+				continue
+			removable.append(id)
+		if removable.is_empty():
+			continue
+		if logic._float("tianqi_brand_dichen") * 100.0 < float(pct):
+			var pick := int(removable[logic._mod(removable.size(), "tianqi_brand_dichen_pick")])
+			logic._state_remove(a, pick)
+			var sname := str(XDB.rec("States", pick).get("name", ""))
+			logs.append({"type": "battle_text", "text": "%s 涤尘：清除了「%s」。" % [a.display_name(), sname], "dichen_actor": a, "dichen_state": pick})
+	return logs
+
+
+# ---- 3C 天启篇悟道法（不染 1／砥柱 3／迎劫 5，三选一／清心五选一，世界流钉住，不可重选） ----
+
+## 当前已立到但尚未悟道法的槽位列表（[1, 3, 5] 中 <= realm 且未悟的）
+static func pending_daofa_slots(a, s = null) -> Array:
+	if not daofa_on(s) or not (a is XActor):
+		return []
+	var learned := active_daofas(a, s)
+	if learned.size() >= daofa_max_count():
+		return []
+	var unlearned := XZhenqi.DAOFA.filter(func(k): return not learned.has(k))
+	if unlearned.is_empty():
+		return []
+	var used_slots := {}
+	var stages = a.zhenqi.get("daofaStages", {})
+	if stages is Dictionary:
+		for k in learned:
+			if stages.has(k):
+				used_slots[int(stages[k])] = true
+	var cur_r := XTianqiBrand.realm(a)
+	var out := []
+	for sl in daofa_slots():
+		var r := int(sl)
+		if r <= cur_r and not used_slots.has(r):
+			out.append(r)
+	# 老档已悟道法但没记 daofaStages：按总数上限裁剪待悟槽位
+	var left_cap := maxi(0, daofa_max_count() - learned.size())
+	return out.slice(0, left_cap)
+
+
+static func _daofa_rand(s: XState, n: int) -> int:
+	if not XZhenqi.rand_seq.is_empty():
+		return int(XZhenqi.rand_seq.pop_front()) % n
+	return s.world_random().next_index_mod(n, "tianqi_daofa")
+
+
+## 掷并钉住本槽位的道法候选（三选一／清心五选一，存 zhenqi.brand_daofa_roll 读档不重掷）
+static func daofa_roll(s: XState, a: XActor, slot_r: int) -> Dictionary:
+	if not daofa_on(s) or a == null or not pending_daofa_slots(a, s).has(slot_r):
+		return {}
+	var d := XZhenqi.data(a)
+	var learned := active_daofas(a, s)
+	var left := XZhenqi.DAOFA.filter(func(k): return not learned.has(k))
+	if left.is_empty():
+		return {}
+	var existing = d.get(DAOFA_ROLL_KEY)
+	if existing is Dictionary and int(existing.get("realm", -1)) == slot_r:
+		var ch = existing.get("choices", [])
+		if ch is Array and not ch.is_empty() and ch.all(func(k): return left.has(str(k))):
+			return existing
+	var base_cnt := int(daofa_data().get("base_choices", 3))
+	var cnt := mini(daofa_choice_count(a, base_cnt), left.size())
+	var pool := left.duplicate()
+	var choices := []
+	for _i in range(cnt):
+		var idx := _daofa_rand(s, pool.size())
+		choices.append(str(pool[idx]))
+		pool.remove_at(idx)
+	var rspec := {}
+	if choices.has("benming"):
+		var wpool := XZhenqi.weapon_types()
+		if not wpool.is_empty():
+			rspec["benming"] = int(wpool[_daofa_rand(s, wpool.size())])
+	if choices.has("linggen"):
+		var epool := XZhenqi.LINGGEN_ELEMENTS
+		if not epool.is_empty():
+			rspec["linggen"] = int(epool[_daofa_rand(s, epool.size())])
+	var roll := {"realm": slot_r, "choices": choices, "random_spec": rspec}
+	d[DAOFA_ROLL_KEY] = roll
+	return roll
+
+
+## 选定天启篇道法（不可重选；成功返回 ""，否则返回错误提示）
+static func choose_daofa(s: XState, a: XActor, slot_r: int, key: String, spec_val: int = 0, mode: String = "") -> String:
+	if not daofa_on(s) or a == null:
+		return "—"
+	if not pending_daofa_slots(a, s).has(slot_r):
+		return "当前无待悟道法。"
+	var roll := daofa_roll(s, a, slot_r)
+	if roll.is_empty() or not (roll.get("choices", []) as Array).has(key):
+		return "不在本次候选中。"
+	if active_daofas(a, s).has(key):
+		return "已领悟该道法。"
+	var special := key == "benming" or key == "linggen"
+	var chosen_val := spec_val
+	if special:
+		var pool: Array = XZhenqi.weapon_types() if key == "benming" else XZhenqi.LINGGEN_ELEMENTS
+		if mode == "random" or chosen_val <= 0:
+			chosen_val = int(roll.get("random_spec", {}).get(key, 0))
+		if not pool.has(chosen_val):
+			return "专精项无效。"
+		if mode == "choose" and not XZhenqi.known_specs(s, key).has(chosen_val):
+			return "尚未解锁该专精。"
+	var sk_key := "daofa:" + key + (":%d" % chosen_val if special else "")
+	var sid := XZhenqi.skill_key(sk_key)
+	if sid <= 0:
+		return "道法技能缺失。"
+	XZhenqi.learn_key(a, sk_key)
+	var d := XZhenqi.data(a)
+	d.daofa[key] = 1
+	if not d.get("daofaStages") is Dictionary:
+		d.daofaStages = {}
+	d.daofaStages[key] = slot_r
+	if not d.get("spec") is Dictionary:
+		d.spec = {}
+	if special:
+		d.spec[key] = chosen_val
+	d.erase(DAOFA_ROLL_KEY)
+	a.param_mark_dirty()
+	XZhenqi.refresh_rewards(a)
+	return ""
+
+
+static func daofa_learned_count(a, s = null) -> int:
+	if not daofa_on(s):
+		return 0
+	return active_daofas(a, s).size()
+
+
+static func daofa_pending_count(a, s = null) -> int:
+	if not daofa_on(s):
+		return 0
+	return pending_daofa_slots(a, s).size()
+
+
+static func daofa_menu_label(a, s = null) -> String:
+	var learned := daofa_learned_count(a, s)
+	var pend := daofa_pending_count(a, s)
+	if pend > 0:
+		return "道法（已悟 %d/%d｜待悟 %d）" % [learned, daofa_max_count(), pend]
+	return "道法（已悟 %d/%d）" % [learned, daofa_max_count()]
+
+
+static func daofa_list_page(s: XState, a: XActor) -> Dictionary:
+	var learned := active_daofas(a, s)
+	var pend := pending_daofa_slots(a, s)
+	var lines := ["\\C[6]%s\\C[0] 的道法（%d/%d，不可重选）" % [a.display_name(), learned.size(), daofa_max_count()]]
+	if learned.is_empty():
+		lines.append("尚未领悟道法（在不染、砥柱、迎劫各悟 1 个）。")
+	else:
+		var parts := []
+		for k in learned:
+			var nm := str(XZhenqi.DAOFA_NAME.get(k, k))
+			if k == "benming" and a.zhenqi.get("spec", {}).has("benming"):
+				var wi := int(a.zhenqi.spec.benming)
+				var wns: Array = XDB.system().get("weaponTypes", [])
+				if wi >= 0 and wi < wns.size():
+					nm += "·" + str(wns[wi])
+			elif k == "linggen" and a.zhenqi.get("spec", {}).has("linggen"):
+				var ei := int(a.zhenqi.spec.linggen)
+				var ens: Array = XDB.system().get("elements", [])
+				if ei >= 0 and ei < ens.size():
+					nm += "·" + str(ens[ei])
+			parts.append(nm)
+		lines.append("已悟：%s" % "、".join(parts))
+	var opts := []
+	for r in pend:
+		opts.append({"label": "悟道法（%s）" % XTianqiBrand.stage_name(int(r)), "next": {"page": "daofa_pick", "id": a.actor_id, "r": int(r)}})
+	opts.append({"label": "返回", "next": {"page": "actor", "id": a.actor_id}})
+	return {"lines": lines, "options": opts}
+
+
+static func daofa_pick_page(s: XState, a: XActor, slot_r: int) -> Dictionary:
+	var roll := daofa_roll(s, a, slot_r)
+	if roll.is_empty():
+		return daofa_list_page(s, a)
+	var opts := []
+	for k in roll.get("choices", []):
+		var ks := str(k)
+		var def := daofa_def(ks)
+		var nxt := {"page": "daofa_spec_tq", "id": a.actor_id, "r": slot_r, "k": ks, "p": 0} if (ks == "benming" or ks == "linggen") else {"page": "daofa_set_tq", "id": a.actor_id, "r": slot_r, "k": ks, "v": 0, "m": ""}
+		opts.append({"label": "%s：%s" % [str(def.get("name", ks)), str(def.get("desc", ""))], "next": nxt})
+	opts.append({"label": "稍后再选", "next": {"page": "actor", "id": a.actor_id}})
+	return {"lines": ["\\C[6]%s\\C[0]「%s」悟道法（%d 选 1，选定后不可重选）" % [a.display_name(), XTianqiBrand.stage_name(slot_r), (roll.get("choices", []) as Array).size()],
+		"本次候选已钉住，返回或读档不变。"], "options": opts}
+
+
+static func daofa_spec_page(s: XState, a: XActor, slot_r: int, key: String, page_idx: int = 0) -> Dictionary:
+	var roll := daofa_roll(s, a, slot_r)
+	if roll.is_empty() or not (roll.get("choices", []) as Array).has(key):
+		return daofa_list_page(s, a)
+	var is_w := key == "benming"
+	var names: Array = XDB.system().weaponTypes if is_w else XDB.system().elements
+	var known := XZhenqi.known_specs(s, key)
+	var rnd := int(roll.get("random_spec", {}).get(key, 0))
+	if known.is_empty():
+		return daofa_set_page(s, a, slot_r, key, rnd, "random")
+	var size := 4
+	var pages := maxi(1, ceili(known.size() / float(size)))
+	page_idx = clampi(page_idx, 0, pages - 1)
+	var opts := []
+	for x in known.slice(page_idx * size, (page_idx + 1) * size):
+		opts.append({"label": "指定「%s」" % str(names[int(x)]), "next": {"page": "daofa_set_tq", "id": a.actor_id, "r": slot_r, "k": key, "v": int(x), "m": "choose"}})
+	if page_idx > 0:
+		opts.append({"label": "上一页", "next": {"page": "daofa_spec_tq", "id": a.actor_id, "r": slot_r, "k": key, "p": page_idx - 1}})
+	if page_idx + 1 < pages:
+		opts.append({"label": "下一页", "next": {"page": "daofa_spec_tq", "id": a.actor_id, "r": slot_r, "k": key, "p": page_idx + 1}})
+	opts.append({"label": "随机（%s）" % str(names[rnd]), "next": {"page": "daofa_set_tq", "id": a.actor_id, "r": slot_r, "k": key, "v": rnd, "m": "random"}})
+	opts.append({"label": "返回", "next": {"page": "daofa_pick", "id": a.actor_id, "r": slot_r}})
+	return {"lines": ["领悟道法「%s」：选择专精" % str(XZhenqi.DAOFA_NAME.get(key, key)), "已完成试炼的武器可直接指定。" if is_w else "已降服首领的元素可直接指定。"], "options": opts}
+
+
+static func daofa_set_page(s: XState, a: XActor, slot_r: int, key: String, spec_val: int = 0, mode: String = "") -> Dictionary:
+	var msg := choose_daofa(s, a, slot_r, key, spec_val, mode)
+	if msg == "":
+		return {"lines": ["%s 领悟了道法「%s」！" % [a.display_name(), str(XZhenqi.DAOFA_NAME.get(key, key))]], "options": [], "next": {"page": "daofa_list", "id": a.actor_id}}
+	return {"lines": [msg], "options": [], "next": {"page": "daofa_pick", "id": a.actor_id, "r": slot_r}}

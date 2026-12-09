@@ -3701,6 +3701,31 @@ def _brand_realm_rules(rm, realms: list, trade: list) -> list:
         bad.append('realm.branches 的 key 有重复')
     if not _is_int(rm.get('swap_price_units')) or rm['swap_price_units'] < 0:
         bad.append('realm.swap_price_units 要是非负整数（附则 E）：%s' % rm.get('swap_price_units'))
+    # T681（3C）：天启篇道法重做表（slots=[1,3,5]、base_choices=3、max_count=3、真形=4 起全额 100%/之前 50%、9 种全整数）
+    df = rm.get('daofa')
+    if not isinstance(df, dict):
+        bad.append('realm.daofa 缺失（T681 3C 天启篇道法表）')
+    else:
+        if df.get('slots') != [1, 3, 5]:
+            bad.append('realm.daofa.slots 要是 [1, 3, 5]（不染／砥柱／迎劫）：%r' % (df.get('slots'),))
+        for k, expect in (('base_choices', 3), ('max_count', 3), ('full_from_realm', 4), ('half_scale_pct', 50), ('full_scale_pct', 100)):
+            if not _is_int(df.get(k)) or df[k] != expect:
+                bad.append('realm.daofa.%s 要是整数 %d：%r' % (k, expect, df.get(k)))
+        dlist = df.get('list', [])
+        want_keys = ['lianji', 'fenshen', 'lingtai', 'benming', 'linggen', 'huichun', 'jinshen', 'pojia', 'hufa']
+        if not isinstance(dlist, list) or [x.get('key') for x in dlist if isinstance(x, dict)] != want_keys:
+            bad.append('realm.daofa.list 要按序 9 种道法：%r' % ([x.get('key') for x in dlist if isinstance(x, dict)] if isinstance(dlist, list) else dlist,))
+        else:
+            for item in dlist:
+                ef = item.get('effect')
+                if not isinstance(ef, dict) or not ef:
+                    bad.append('realm.daofa %s 缺 effect 对象' % item.get('key'))
+                    continue
+                for ek, ev in ef.items():
+                    if isinstance(ev, (int, float)) and not isinstance(ev, bool) and not _is_int(ev):
+                        bad.append('realm.daofa %s effect.%s 要整数（附则 E）：%r' % (item.get('key'), ek, ev))
+                if not isinstance(item.get('pool'), str) or not item['pool']:
+                    bad.append('realm.daofa %s 缺 pool' % item.get('key'))
     return bad
 
 

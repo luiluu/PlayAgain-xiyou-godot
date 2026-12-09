@@ -290,6 +290,7 @@ func setup(troop: int, s: XState, random_context: XBattleRandom = null) -> void:
 	XTianqiTrumpet.start(self)  # 天启篇号卷：本场谁学了哪卷、七号齐鸣
 	XTianqiElements.start(self)  # 天启篇元素重做：确认牌组、清本场吞没/弱点暴露
 	turn_start_logs.append_array(XTianqiRunewordSigs.start(self))  # T680（2L～2O 符文之语招牌）：开战状态、强能 TP、扉页翻牌（西游档为空）
+	XTianqiBrandRealm.restore_lingtai_tp(self)  # T681（3C 道法灵台）：开战恢复上场结转的 TP（西游档／关开关无操作）
 	XSukuna.start_tp(self)  # 宿傩 startBattle 包装（之后）：TP 至少 60
 	XCat.trial_start_battle(self)  # 小猫试炼 startBattle 包装（之后）：178 回满、TP 满
 	XTianqiMiemiezi.start_states(self)  # 天启篇咩咩子（T650）：开战移除状态之后补挂白刺／金刚棘状态栏
@@ -1747,6 +1748,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 	logs.append_array(XTianqiDeathAlien.after_action(self, u))  # 天启篇死亡线异化：收尸人、宣判者倒下解开死期、化形骑士队长当场结算死期
 	logs.append_array(XRiftAlien.take_logs(self))  # 漩涡阶段异化：毒腺中毒的日志
 	if started and skill is Dictionary:  # 被晕等跳过行动时 skill 已置空
+		logs.append_array(XTianqiBrandRealm.lianji_followup(self, u, skill, target))  # T681（3C 道法连击）：普攻几率追加 1 击，计入每回合最多多动 1 次（西游档／关开关为空）
 		logs.append_array(mark_views(XTianqiRewards.after_action(self, u, skill)))  # 天启篇奖励：钥匙串追加普攻、雷火弹
 	logs.append_array(XTianqiWeakAffix.root_end(self, u))  # 天启篇弱者专属词条：这一根全部结算完，各条专属出派生（反击、追击），收根
 	logs.append_array(XTianqiBrand.take_logs(self))  # 天启篇烙印灼痕：满了的那一行、当场开始的发作
@@ -1858,6 +1860,7 @@ func end_turn() -> Array:
 	XTianqiWeakAffix.turn_end(self)  # 天启篇弱者专属词条：每自然回合次数清零、受邀标签摘掉
 	XTianqiElements.end_turn(self)  # 天启篇元素重做：回合末清虚空吞没、弱点暴露
 	XTianqiRunewordSigs.end_turn(self)  # T680（2L～2O 符文之语招牌回合计时递减与到期清除）
+	logs.append_array(XTianqiBrandRealm.end_turn_cleanse(self))  # T681（3C 境支涤尘）：回合末 15% 几率自身清除 1 个可清除减益（西游档／关开关为空）
 	logs.append_array(XTianqiAlienAffix.take_logs(self))  # 天启篇新异化词条：临终
 	if aud:
 		ahp = _audit_step("post_alien_affix", ahp)
@@ -3209,6 +3212,8 @@ func _counter_attack(u: XBattler, t: XBattler, cast := {}, scale := 1.0) -> Arra
 ## invokeNormalAction：掩护后正常生效；_last_receiver 记实际挨打的（v0.35 敌人反击判 receiver === target）
 func _invoke_normal(u: XBattler, skill: Dictionary, t: XBattler) -> Array:
 	var tt := substitute_for(skill, t)
+	if is_same(tt, t):
+		tt = XTianqiBrandRealm.hufa_guard_for(self, u, skill, t)  # T681（3C 道法护法）：每场 1 次替残血队友挡下敌方单体伤害（西游档／关开关恒原目标）
 	_last_receiver = tt
 	var prev_sub := _substituting
 	_substituting = tt if not is_same(tt, t) else null
@@ -3421,6 +3426,12 @@ func apply(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 		blocked_r.erase("unused")
 		blocked_r.evaded = true
 		return blocked_r
+	if XTianqiBrandRealm.fenshen_block(self, u, skill, t):  # T681（3C 道法分神）：每场 1 次替身挡下敌方单体技能（西游档／关开关恒 false）
+		var blocked_r := XBinding.unused_result(u, skill, t)
+		blocked_r.erase("unused")
+		blocked_r.evaded = true
+		blocked_r.fenshen_blocked = true
+		return blocked_r
 	var tusu_cmd := XTusu.apply_command(self, u, skill, t)  # 屠苏 Game_Action.apply 包装：归形、易武、化武
 	if not tusu_cmd.is_empty():
 		return tusu_cmd
@@ -3496,7 +3507,7 @@ func _apply_core(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 	var black_flash = XBlackFlash.apply_begin(u, skill, t)  # 黑闪 Game_Action.apply 包装（在异化之内）：本次 apply 的命中帧
 	var before = XZhenqi.pojia_actor
 	var pojia_u = XTusu.outer_subject(u, skill)  # 真气 apply 包装装在屠苏外面：武装技能读持武者，不是换上来的屠苏（审查第 25 期 P3-2）
-	XZhenqi.pojia_actor = pojia_u if XZhenqi.has_daofa(pojia_u, "pojia") else null
+	XZhenqi.pojia_actor = pojia_u if (XTianqiBrandRealm.has_tianqi_daofa(pojia_u, "pojia", state) if XTianqi.active(state) else XZhenqi.has_daofa(pojia_u, "pojia")) else null
 	var previous_resources := _action_resources
 	_action_resources = _new_lifecycle_resources()
 	if previous_resources != null:
@@ -4619,6 +4630,8 @@ func end_battle(result := -1) -> void:
 		b.guarding = false
 		b.buffs.fill(0)
 		b.buff_turns.fill(0)
+		# T681（3C 道法灵台）：在清 TP 前按比例结转带入下一场（西游档／关开关无操作）
+		XTianqiBrandRealm.save_lingtai_tp(self, b)
 		# MV Game_Battler.onBattleEnd：clearTp（保留 TP 时不清）
 		if not b.is_preserve_tp():
 			b.tp = 0.0
