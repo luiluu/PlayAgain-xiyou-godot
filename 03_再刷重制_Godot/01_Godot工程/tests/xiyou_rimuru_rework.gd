@@ -296,6 +296,41 @@ func _test_skills_and_combat() -> void:
 	logic.act(a, XDB.rec("Skills", 19613), foe)
 	check("cb.uriel_0_stays_0", XRimuru.predation_stacks(a) == 0)
 	logic.end_battle(0)
+	_check_rimuru_skill_cards()
+
+
+func _check_rimuru_skill_cards() -> void:
+	var banned := ["西游档", "天启", "启封", "a.mat", "skillMasteryLevel"]
+	var was_scale := XMagicWeapon.SCALE_99_TO_888
+	for sc in [true, false]:
+		XMagicWeapon.SCALE_99_TO_888 = sc
+		var tag_sc := "s888" if sc else "s99"
+		for sid in XRimuru.EXCLUSIVE_SKILLS:
+			var sk := XDB.rec("Skills", sid)
+			var rows := XHelpCard.content(sk, "skill", false, 380.0).map(func(r): return XHelpCard.plain(str(r[0])).replace("\\lock[1]", ""))
+			var card := "\n".join(PackedStringArray(rows))
+			var coef := XRimuru.skill_coef(sid)
+			var want_expr := "伤害：每段(%d+己·魔攻*%d)*(1+技能等级)" % [int(XRimuru.SK_BASE[sid]), coef]
+			if XRimuru.STACK_BONUS_PCT.has(sid):
+				want_expr += "*(1+捕食层数*%d%%)" % int(XRimuru.STACK_BONUS_PCT[sid])
+			var bad_words := []
+			for w in banned:
+				if card.contains(w):
+					bad_words.append(w)
+			var cost_cells := []
+			for ln in rows:
+				for cell in str(ln).split("\\col[50]"):
+					var t := cell.strip_edges()
+					if t.begins_with("消耗："):
+						cost_cells.append(t)
+			var expect_costs: Array = ["消耗：无"] if (int(sk.mpCost) == 0 and int(sk.tpCost) == 0) else ["消耗：%dMP" % int(sk.mpCost), "消耗：%dTP" % int(sk.tpCost)]
+			check("card.%s.%d.formula" % [tag_sc, sid], card.contains(want_expr) and str(sk.damage.formula).contains("a.mat*%d" % coef), [want_expr, sk.damage.formula, card])
+			check("card.%s.%d.no_pipe_and_clean" % [tag_sc, sid], not card.contains("｜") and bad_words.is_empty(), [bad_words, card])
+			check("card.%s.%d.cost_no_dup" % [tag_sc, sid], cost_cells == expect_costs, [cost_cells, expect_costs])
+	XMagicWeapon.SCALE_99_TO_888 = was_scale
+	# 确认 19614/19615 随 SCALE_99_TO_888 实际切换了不同系数
+	check("card.scale_diff_19614_19615", XRimuru.SK_COEF[XRimuru.SK_BEELZEBUB][0] != XRimuru.SK_COEF[XRimuru.SK_BEELZEBUB][1]
+		and XRimuru.SK_COEF[XRimuru.SK_BLACK_FLAME][0] != XRimuru.SK_COEF[XRimuru.SK_BLACK_FLAME][1])
 
 
 ## ---- 3. 强化石 155/151、商店停售与 CE5 清理 ----

@@ -49,9 +49,12 @@ func _run() -> void:
 	var worn:=rows.filter(func(r):return r.get("owner")!=null)
 	var bag:=rows.filter(func(r):return r.has("carry"))
 	check("weapon_rows_bag_and_worn",bag.size()>=1 and worn.size()>=1 and XItemRow.right_text(bag[0])=="1/9,999" and worn.any(func(r):return XItemRow.right_text(r)==a.display_name()),rows.map(func(r):return XItemRow.right_text(r)))
-	var q:=rows.map(func(r):return XGearQuery.rank(XGear.quality(r.rec)))
-	var sorted_q:=q.duplicate();sorted_q.sort();sorted_q.reverse()
-	check("weapon_rows_quality_sorted",q==sorted_q,q)
+	var q_worn:=worn.map(func(r):return XGearQuery.rank(XGear.quality(r.rec)))
+	var sq_worn:=q_worn.duplicate();sq_worn.sort();sq_worn.reverse()
+	var q_bag:=bag.map(func(r):return XGearQuery.rank(XGear.quality(r.rec)))
+	var sq_bag:=q_bag.duplicate();sq_bag.sort();sq_bag.reverse()
+	# T777：身上穿着的排最前，穿着组与背包组内各自按品质降序
+	check("weapon_rows_quality_sorted",rows.slice(0,worn.size()).all(func(r):return r.get("owner")!=null) and q_worn==sq_worn and q_bag==sq_bag,[rows.map(func(r):return [r.get("owner")!=null,XGearQuery.rank(XGear.quality(r.rec))])])
 	var first:Dictionary=page._current()
 	check("new_until_cursor_leaves",s.is_new(first) and page.help_card.visible and str(page.help_card.rows[0][0])==str(first.name))
 	if rows.size()>1:

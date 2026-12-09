@@ -3,14 +3,18 @@ extends RefCounted
 ## 【cc·未经审查】技能说明卡的显示修正（T590，优化登记）：只改说明卡上的字，不改公式、伤害、消耗。XHelpCard._content 里接。
 ## 一、随机倍率：原版公式 Math.floor(Math.random()*N)+M 实际取 M～M+N−1，备注里却写「?」「未知」、没写，或区间对不上
 ##    （多数写 1～N，实际 0～N−1）。照公式实际区间改写。只在公式还带 Math.random 时套（天启篇改写过的招换成了模块公式，说明另写）。
-##    10530、10531、10544 的「伤害:?」公式没有随机项（随剧情变量），照原样不动。
+##    10530、10531、10544 的「伤害:?」由三（T770）在西游档补出实际公式（天启篇不动）。
 ## 二、消耗：说明卡原来读技能表的基础值；实际消耗还要过 skillMpCost／skillTpCost 全链（难度被动的负数 ConsumeReduce 会让消耗变高，
 ##    至尊宝擎天棍法 30 → 72TP）。技能页、战斗、遗忘页按正在看的角色算（XHelpCard.cost_actor）；别处用固定值（备注 <TP Cost: n> 优先于表值）。
 ##    备注里只写一个定值的消耗行（「TP消耗:50」「消耗：200TP」）换成算出来的值。专属角色技能（XCharacterHelp）本来就按实际算，不经这里。
+## 三、西游档原版遗留公式补全（T770）：17 招（祈求者 9961/9964~9967、唐三 7020/7022/7023、张三丰 5860/5862、张无忌 5848/5852/5853、
+##    黑崎一护 10530/10531/10544、西凉女帝 4922）原版漏写或仅写模糊占位（?／未知／全属性相关），从运行时 damage.formula 动态提取系数补全，
+##    不受 Math.random 门禁限制；仅在非天启篇生效（天启篇零改动）。
 
 ## 回退开关：false＝照原版说明
 static var RANGE_FIX := true
 static var COST_FIX := true
+static var LEGACY_FORMULA_FIX := true
 
 const LINE := "\n<pos=APs text=%s size=18 color=rgba(255,255,255,1) line=false align=0>"
 const PURE_COST := "<pos=APs text=(?:\\\\c\\[\\d+\\])?(?:(MP|TP)消耗[：:]\\s*(\\d+)\\s*|消耗[：:]\\s*(\\d+)\\s*(MP|TP|魔法)\\s*) size=[^>]*>"
@@ -91,12 +95,36 @@ const STALE_LINES := {10462: "\\n*<pos=APs text=释放需求[：:][^>]*>"}
 const NO_ACTOR_LINES := {10462: "\\n*<pos=APs text=基础魔法消耗另加最大魔法的15% [^>]*>"}
 
 
+## T770 西游档 17 招原版遗留补全：技能号 → 需替换的原版占位文本（空串＝原版缺伤害行，追加一条）
+const LEGACY_REPLACE := {
+	9961: "",
+	9964: "",
+	9965: "",
+	9966: "",
+	9967: "",
+	7020: "",
+	7022: "",
+	7023: "",
+	5860: "伤害:现在伤害与自身全属性和太极层数相关",
+	5862: "伤害:现在伤害与自身全属性和太极层数相关",
+	5848: "伤害:全属性相关伤害",
+	5852: "伤害:九阴真气加持 伤害与全属性有关",
+	5853: "伤害:现在伤害与自身全属性和太极层数相关",
+	10530: "伤害:?",
+	10531: "伤害:?",
+	10544: "伤害:?",
+	4922: "伤害:1500+未知",
+}
+
+
 ## 说明卡用的技能视图：没有要改的原样返回 obj，否则返回浅拷贝（只换 note、mpCost、tpCost）
 ## logic：战斗里出卡时传当前这场战斗（消耗和技能列表同一个实例算，本场的加费才算得到）；战斗外为 null
 static func view(obj: Dictionary, actor = null, logic: XBattleLogic = null) -> Dictionary:
 	var out := obj
 	if RANGE_FIX:
 		out = _ranges(out)
+	if LEGACY_FORMULA_FIX and not XTianqi.active(XState.current):
+		out = _legacy_formula(out)
 	if COST_FIX and not XCharacterHelp.target(out):
 		out = _costs(obj, _stale_cost(out, actor), actor, logic)
 	return out
@@ -115,6 +143,67 @@ static func _ranges(obj: Dictionary) -> Dictionary:
 	var v := obj.duplicate(false)
 	v.note = fixed
 	return v
+
+
+## T770：从运行时 damage.formula 动态提取数值拼出西游档 17 招的伤害公式行（仅改显示，不动数据库记录）
+static func _legacy_formula(obj: Dictionary) -> Dictionary:
+	var id := int(obj.get("id", 0))
+	if not LEGACY_REPLACE.has(id):
+		return obj
+	var formula := str(obj.get("damage", {}).get("formula", "")).strip_edges()
+	var text := _legacy_formula_text(id, formula)
+	if text == "":
+		return obj
+	var note := str(obj.get("note", ""))
+	var old_text: String = str(LEGACY_REPLACE[id])
+	var fixed := note
+	if old_text == "":
+		fixed = note + (LINE % ("\\c[1]" + text))
+	elif note.contains(old_text):
+		fixed = note.replace(old_text, text)
+	if fixed == note:
+		return obj
+	var v := obj.duplicate(false)
+	v.note = fixed
+	return v
+
+
+static func _legacy_formula_text(id: int, formula: String) -> String:
+	var m: RegExMatch = null
+	match id:
+		9961:
+			m = RegEx.create_from_string("^a\\.atk\\s*\\*\\s*(\\d+)\\s*\\+\\s*a\\.mat\\s*\\*\\s*(\\d+)$").search(formula)
+			if m != null:
+				return "伤害：物攻×%s+魔攻×%s" % [m.get_string(1), m.get_string(2)]
+		9964, 9965, 9966, 9967:
+			m = RegEx.create_from_string("^(\\d+)\\s*\\+\\s*a\\.atk\\s*\\*\\s*(\\d+)\\s*\\+\\s*a\\.mat\\s*\\*\\s*(\\d+)$").search(formula)
+			if m != null:
+				return "伤害：%s+物攻×%s+魔攻×%s" % [m.get_string(1), m.get_string(2), m.get_string(3)]
+		7020, 7022, 7023:
+			m = RegEx.create_from_string("^(\\d+)\\s*\\+\\s*\\(a\\.atk\\s*\\+\\s*a\\.mat\\)\\s*\\*\\s*(\\d+)$").search(formula)
+			if m != null:
+				return "伤害：%s+(物攻+魔攻)×%s" % [m.get_string(1), m.get_string(2)]
+		5860, 5862:
+			m = RegEx.create_from_string("^(\\d+)\\+\\(a\\.atk\\*(\\d+)\\+a\\.mat\\*(\\d+)(?:-\\(0\\*\\d+\\))?\\)\\*\\(1\\+v\\[1204\\]/(\\d+)\\)\\+\\(a\\.def\\+a\\.mdf\\+a\\.agi\\+a\\.luk\\+a\\.mmp\\+a\\.mhp\\)\\*\\(1\\+v\\[1204\\]/(\\d+)\\)$").search(formula)
+			if m != null and m.get_string(2) == m.get_string(3) and m.get_string(4) == m.get_string(5):
+				return "伤害：%s+[(物攻+魔攻)×%s+生命上限+魔法上限+物防+魔防+敏捷+幸运]×(1+太极层数/%s)" % [m.get_string(1), m.get_string(2), m.get_string(4)]
+		5848, 5852, 5853:
+			m = RegEx.create_from_string("^(\\d+)\\+\\(a\\.atk\\*(\\d+)\\+a\\.mat\\*(\\d+)(?:-\\(0\\*\\d+\\))?\\)\\*\\(1\\+v\\[1204\\]\\)\\+\\(a\\.def\\+a\\.mdf\\+a\\.agi\\+a\\.luk\\+a\\.mmp\\+a\\.mhp\\)\\*\\((\\d+)\\+v\\[1204\\]\\)$").search(formula)
+			if m != null and m.get_string(2) == m.get_string(3):
+				return "伤害：%s+(物攻+魔攻)×%s×(1+太极层数)+(生命上限+魔法上限+物防+魔防+敏捷+幸运)×(%s+太极层数)" % [m.get_string(1), m.get_string(2), m.get_string(4)]
+		4922:
+			m = RegEx.create_from_string("^\\((\\d+)\\+a\\.atk\\*(\\d+)-b\\.mat\\*(\\d+)(?:-\\(0\\*\\d+\\))?\\)\\*(\\d+)\\*\\(1\\s*\\+\\s*user\\.skillMasteryLevel\\(item\\.id\\)\\)\\*(\\d+)$").search(formula)
+			if m != null:
+				var mul := int(m.get_string(4)) * int(m.get_string(5))
+				return "伤害：(%s+物攻×%s−敌·魔攻×%s)×%d×(1+技能等级)" % [m.get_string(1), m.get_string(2), m.get_string(3), mul]
+		10530, 10531, 10544:
+			m = RegEx.create_from_string("^\\((\\d+)\\+\\(a\\.atk\\*(\\d+)\\+a\\.mat(?:-\\(0\\*[\\d.]+\\))?\\)\\)\\s*\\*\\s*(\\d+)\\s*\\*\\s*\\(\\(.+?\\)\\s*/\\s*(\\d+)\\)\\s*\\*\\s*\\(a\\.level\\s*>=\\s*(\\d+)\\s*\\?\\s*1\\s*:\\s*([\\d.]+)\\)\\s*\\*\\s*\\(a\\.isStateAffected\\(2761\\)\\s*\\?\\s*([\\d.]+)\\s*:\\s*1\\)$").search(formula)
+			if m != null:
+				return "伤害：(%s+物攻×%s+魔攻)×%s×剧情进度(1/%s～1)（未满%s级×%s，真正的天锁斩月×%s）" % [
+					m.get_string(1), m.get_string(2), m.get_string(3), m.get_string(4),
+					m.get_string(5), m.get_string(6), m.get_string(7),
+				]
+	return ""
 
 
 static func _stale_cost(obj: Dictionary, actor) -> Dictionary:

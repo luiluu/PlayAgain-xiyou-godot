@@ -320,11 +320,22 @@ static func in_bag(s: XState, kind := "") -> Array:
 	return s.gear.filter(func(e): return is_qiyin(e) and (kind == "" or str(XTianqiQiyinEffects.mark_of(e).kind) == kind))
 
 
-## 身上穿着的七印装备
+## 身上穿着的七印装备（队伍成员按队伍顺序在前，离队角色按编号在后）
 static func worn(s: XState) -> Array:
 	var out := []
-	for a in s.actors.values():
+	var seen_actors := {}
+	for a in s.members():
+		seen_actors[a.actor_id] = true
 		for e in a.raw_equip_list():
+			if is_qiyin(e):
+				out.append(e)
+	var ids := s.actors.keys()
+	ids.sort()
+	for id in ids:
+		var aid := int(id)
+		if seen_actors.has(aid):
+			continue
+		for e in (s.actors[aid] as XActor).raw_equip_list():
 			if is_qiyin(e):
 				out.append(e)
 	return out
@@ -459,9 +470,10 @@ static func run_forge(host, s: XState) -> void:
 				return
 
 
-## 能当主件的（背包和身上，有副件可熔的）
+## 能当主件的（背包和身上，有副件可熔的；XGearQuery.WORN_FIRST 开着时身上穿着的排最前）
 static func melt_mains(s: XState) -> Array:
-	return (in_bag(s) + worn(s)).filter(func(e): return str(XTianqiQiyinEffects.mark_of(e).kind) != "artifact" and not melt_partners(s, e).is_empty())
+	var src := (worn(s) + in_bag(s)) if XGearQuery.WORN_FIRST else (in_bag(s) + worn(s))
+	return src.filter(func(e): return str(XTianqiQiyinEffects.mark_of(e).kind) != "artifact" and not melt_partners(s, e).is_empty())
 
 
 static func _run_melt(host, s: XState) -> void:

@@ -1315,6 +1315,16 @@ static func _aps(text: String) -> String:
 	return "<pos=APs text=%s%s>" % [text, _APS_TAIL]
 
 
+## 说明卡伤害公式行（T767，系数随 XMagicWeapon.SCALE_99_TO_888 动态生成，与 formula() 实算一致）
+static func _damage_line(id: int) -> String:
+	var base := int(SK_BASE[id])
+	var coef := skill_coef(id)
+	var expr := "每段(%d+己·魔攻*%d)*(1+技能等级)" % [base, coef]
+	if STACK_BONUS_PCT.has(id):
+		expr += "*(1+捕食层数*%d%%)" % int(STACK_BONUS_PCT[id])
+	return "\\c[1]伤害:" + expr
+
+
 static func _make_seq(hits: int, anim_id: int, tgt: String) -> Dictionary:
 	var target: Array = [["motion chant", ["user"]], ["Animation %d" % anim_id, [tgt]]]
 	var lines := PackedStringArray(["<Target Action>", "motion chant: user", "Animation %d: %s" % [anim_id, tgt]])
@@ -1375,7 +1385,9 @@ static func _patch_water_blade_9952(s: Dictionary) -> void:
 	s.yepEffects = sq.effects
 	var lines := PackedStringArray([
 		"<quality:5>", "<ici:5>",
-		_aps("目标：敌方单体 ｜ 消耗：无 ｜ 冷却：无"),
+		_aps("目标：敌方单体"),
+		_aps("消耗：无"),
+		_aps(_damage_line(SK_WATER_BLADE)),
 		_aps("\\c[1]效果：凝聚高压水刃连斩2段水属性魔法伤害，命中回复15点TP；习得「捕食者」后叠加1层「捕食」"),
 	])
 	lines.append_array(sq.lines)
@@ -1413,7 +1425,9 @@ static func _build_out_skill(id: int) -> Dictionary:
 			s.yepEffects = sq.effects
 			lines = PackedStringArray([
 				"<quality:6>", "<ici:6>", "<Cooldown: 1>",
-				_aps("目标：敌方全体 ｜ 消耗：100MP、10TP ｜ 冷却：1回合"),
+				_aps("目标：敌方全体"),
+				_aps("冷却：1回合"),
+				_aps(_damage_line(id)),
 				_aps("\\c[1]效果：召下黑色雷霆，造成2段雷电属性魔法伤害，命中回复10点TP；习得「捕食者」后叠加1层「捕食」"),
 			])
 			lines.append_array(sq.lines)
@@ -1433,9 +1447,11 @@ static func _build_out_skill(id: int) -> Dictionary:
 			s.yepEffects = sq.effects
 			lines = PackedStringArray([
 				"<quality:7>", "<ici:7>", "<Cooldown: 1>",
-				_aps("目标：敌方单体 ｜ 消耗：250MP、20TP ｜ 冷却：1回合"),
-				_aps("\\c[1]效果：以黑色火焰困住目标，造成3段火焰属性魔法伤害，命中回复10点TP；习得「捕食者」后叠加1层「捕食」"),
+				_aps("目标：敌方单体"),
+				_aps("冷却：1回合"),
+				_aps(_damage_line(id)),
 				_aps("\\c[1]效果：附加「黑炎灼蚀」，使目标魔防降低20%，持续2回合"),
+				_aps("\\c[1]效果：以黑色火焰困住目标，造成3段火焰属性魔法伤害，命中回复10点TP；习得「捕食者」后叠加1层「捕食」"),
 			])
 			lines.append_array(sq.lines)
 		SK_MEGIDDO:
@@ -1454,9 +1470,11 @@ static func _build_out_skill(id: int) -> Dictionary:
 			s.yepEffects = sq.effects
 			lines = PackedStringArray([
 				"<quality:8>", "<ici:8>", "<Cooldown: 2>",
-				_aps("目标：敌方全体 ｜ 消耗：500MP、35TP ｜ 冷却：2回合"),
-				_aps("\\c[1]效果：把日光折成光束，造成5段神圣属性魔法伤害，无视目标%d%%魔防" % MEGIDDO_MDF_PIERCE_PCT),
+				_aps("目标：敌方全体"),
+				_aps("冷却：2回合"),
+				_aps(_damage_line(id)),
 				_aps("\\c[1]效果：施放前持有的「捕食」每层使本次伤害+%d%%；施放后清空「捕食」；已习得「誓约之王·乌列尔」且原有「捕食」时，保留1层" % STACK_BONUS_PCT[SK_MEGIDDO]),
+				_aps("\\c[1]效果：把日光折成光束，造成5段神圣属性魔法伤害，无视目标%d%%魔防" % MEGIDDO_MDF_PIERCE_PCT),
 			])
 			lines.append_array(sq.lines)
 		SK_BEELZEBUB:
@@ -1475,9 +1493,12 @@ static func _build_out_skill(id: int) -> Dictionary:
 			s.yepEffects = sq.effects
 			lines = PackedStringArray([
 				"<quality:9>", "<ici:9>", "<Warmup: 2>", "<Cooldown: 10>",
-				_aps("目标：敌方单体 ｜ 消耗：800MP、50TP ｜ 准备时间：1回合 ｜ 冷却：10回合"),
-				_aps("\\c[1]效果：张开黑色漩涡吞噬目标，造成6段黑暗属性魔法伤害，无视目标%d%%魔防，施放后回复自身15%%最大生命" % BEELZEBUB_MDF_PIERCE_PCT),
+				_aps("目标：敌方单体"),
+				_aps("准备时间：1回合"),
+				_aps("冷却：10回合"),
+				_aps(_damage_line(id)),
 				_aps("\\c[1]效果：施放前持有的「捕食」每层使本次伤害+%d%%；施放后清空「捕食」；已习得「誓约之王·乌列尔」且原有「捕食」时，保留1层" % STACK_BONUS_PCT[SK_BEELZEBUB]),
+				_aps("\\c[1]效果：张开黑色漩涡吞噬目标，造成6段黑暗属性魔法伤害，无视目标%d%%魔防，施放后回复自身15%%最大生命" % BEELZEBUB_MDF_PIERCE_PCT),
 			])
 			lines.append_array(sq.lines)
 		SK_BLACK_FLAME:
@@ -1497,7 +1518,9 @@ static func _build_out_skill(id: int) -> Dictionary:
 			s.yepEffects = sq.effects
 			lines = PackedStringArray([
 				"<quality:9>", "<ici:9>",
-				_aps("目标：敌方单体 ｜ 消耗：无 ｜ 冷却：无"),
+				_aps("目标：敌方单体"),
+				_aps("消耗：无"),
+				_aps(_damage_line(id)),
 				_aps("\\c[1]效果：黑炎化作奔流扑向目标，造成4段火焰与黑暗双属性魔法伤害，命中回复20点TP；习得「捕食者」后叠加1层「捕食」"),
 			])
 			lines.append_array(sq.lines)
