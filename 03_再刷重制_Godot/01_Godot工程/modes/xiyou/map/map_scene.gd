@@ -1231,6 +1231,8 @@ func _encounter() -> void:
 	# 设置「禁用遇敌」：仍重置步数并抽敌群，只是不进战斗（executeEncounter 返回 false）
 	if troop <= 0 or XConfig.flag("ydgb"):
 		return
+	if XFleeSpirit.roll_encounter(XState.current, map_id):
+		troop = XFleeSpirit.TROOP_ID  # 西游档 20层 喜乐天低概率遇逃跑之灵（每存档仅一次，天启篇与关开关不触发）
 	XAutoSave.battle_checkpoint(self)  # 开战前检查点（O-221），要在置 busy 之前
 	var result: int = await start_battle(troop, true, false, true)  # 随机遇敌：BattleManager.onEncounter 掷先制／偷袭
 	# 随机遇敌不可败，全灭走 Scene_Gameover（O-244 补：原来不看返回值，人 0 血留在地图；挂机快速战斗同走这里）

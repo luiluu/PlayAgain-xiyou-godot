@@ -1052,6 +1052,10 @@ func _use_direct() -> void:
 	var rm_legacy := is_rm_horn and not XImportedBalance.rimuru_gate_met() and XImportedBalance.rimuru_horn_on_sale(s)
 	if bool(_item.get("consumable", true)):
 		s.gain_item(int(_item.id), -1)
+	if XFleeSpirit.is_feedback_item(_item):
+		XFleeSpirit.apply_feedback_use(s)  # T787：使用「一份反馈」获得 250 金币
+		_index = clampi(_index, 0, maxi(0, entries().size() - 1))
+		_top = XMenu._scroll_to(_index, _top, _rows())
 	if is_rm_horn:
 		XRimuru.arm_horn_use(s, rm_legacy)  # T708（R2 P2-3/P2-4）：扣件后记录一次性资格与退还事务
 	_after_use(ctx)

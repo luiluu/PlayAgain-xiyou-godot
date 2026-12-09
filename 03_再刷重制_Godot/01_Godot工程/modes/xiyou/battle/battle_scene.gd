@@ -1080,6 +1080,10 @@ func _main() -> void:
 			otb.clear_subject()
 			otb.show_orders(logic.current_order, logic.next_order)
 			_refresh_status()
+		# T787：逃跑之灵自行逃跑收场（不进胜利结算、不给经验与击杀、弹普通消息窗后按结果 1 退出战斗）
+		if XFleeSpirit.has_fled(logic):
+			await _flee_spirit_end()
+			return
 		# 事件 340 中止战斗（BattleManager.checkAbort 在全灭、全歼之前）：逃跑音效、不出消息，结果 1，算逃跑（预约 1308）
 		if logic.aborted and not logic.game_over:  # 340 之后又 353：原版切到结束画面，按全灭收场（下面）
 			await _abort_battle()
@@ -1109,6 +1113,9 @@ func _main() -> void:
 			while popups_pending() or _popups.values().any(func(l): return l.any(func(p): return is_instance_valid(p) and not p.is_queued_for_deletion())):
 				await get_tree().physics_frame
 		await _play(logic.end_turn())
+		if XFleeSpirit.has_fled(logic):
+			await _flee_spirit_end()
+			return
 		if PACE_GAPS:
 			# MV endTurn 给每个战斗成员（我方＋敌群全员）push 一条 popupDamage，日志窗一帧执行一条；之后一帧 updateTurnEnd → startTurn
 			await _pace_frames(logic.actors.size() + logic.enemies.size())
@@ -1216,6 +1223,22 @@ func _escape_success() -> void:
 		escape_audio.emit()
 	await message.run({"lines": [escape_text()]})
 	XEnemyBook.on_battle_end(XState.current, book_appeared, logic.enemies)
+	logic.end_battle(1)
+	reserve_battle_end_event(XState.current, 1)
+	finished.emit(1)
+
+
+## T787：逃跑之灵退场收尾——停战斗界面、换回地图曲、弹普通消息窗（两行，固定留下「一份反馈」），按结果 1 退出战斗（不给击杀与经验）
+func _flee_spirit_end() -> void:
+	_set_active(null)
+	boss_hp.ended()
+	_close_windows()
+	_end_record()
+	otb.hide_bar()
+	logic.escaped = true
+	if ESCAPE_MAP_AUDIO_EARLY:
+		escape_audio.emit()
+	await message.run({"lines": XFleeSpirit.escape_message_lines()})
 	logic.end_battle(1)
 	reserve_battle_end_event(XState.current, 1)
 	finished.emit(1)
@@ -2584,6 +2607,7 @@ const ENTRY_FRAMES := 30
 const ACT_MOTION_FRAMES := 12
 const ACT_HIT_FRAMES := 2
 const FIT_TEXT_FRAMES := 36  # 天启篇烙印发作那一行的停留（约 0.6 秒，发呆／断片／抽自己等没有序列演出）
+const FLEE_TEXT_FRAMES := 48  # T787：逃跑之灵开战／半血／逃跑台词停留（约 0.8 秒）
 const ACT_LOG_FRAMES := 41
 const ACT_END_FRAMES := 52
 
@@ -2743,7 +2767,11 @@ func _play(logs: Array) -> void:
 				if movie != null:
 					await movie.finished
 			"battle_text":
-				_log_add(str(l.text))  # BattleManager._logWindow.push('addText')（宿傩「发动了神灶：开！」等）
+				if l.has("flee_spirit"):
+					_banner(str(l.text))
+					await _wait_frames(FLEE_TEXT_FRAMES)
+				else:
+					_log_add(str(l.text))  # BattleManager._logWindow.push('addText')（宿傩「发动了神灶：开！」等）
 				if l.has("pop") and sprites.has(l.pop.target):
 					_custom_popup(l.pop.target, str(l.pop.text), int(l.pop.format), true)  # 天启篇元素效果（T482）：效果名、免疫＋效果名、圣佑抵挡、麻痹／冰冻跳字
 				if l.has("sukuna_fx"):

@@ -289,6 +289,8 @@ static func icon_texture(index: int) -> AtlasTexture:
 		return XDemonCrown.icon_texture()
 	if XElementalKing.is_icon(index):  # 西游档阿夜专属装备「元素之王的赐福」图标（content/xiyou/icons）
 		return XElementalKing.icon_texture()
+	if XFleeSpirit.is_icon(index):  # 西游档逃跑之灵掉落「一份反馈」图标（T787，占位／正式图集中于 XFleeSpirit）
+		return XFleeSpirit.icon_texture()
 	var sheet := floori(index / 1600.0)
 	var p := XDB.img_path("system", "IconSet_%d" % (sheet + 1))
 	if p == "":
