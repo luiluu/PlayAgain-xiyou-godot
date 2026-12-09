@@ -30,6 +30,7 @@
   - `bonuses_of` 对 `signature_interim` 条目强制 `bonus_p = 0, max_st = 5`（3B 金骨件数 +1 不作用于招牌套），合成档 `tqTemplate` 带 `signature_interim: true` 标记，替换原版多件档（彻底清除状态 `713` 与旧技能 `348/349/498/946/3607-3609/3864-3866/4533/4538/4547/4817`）；`attack_mult` 与 `affix_entries` 同步认 `signature_interim_on`。
 - **专项、消融与十二套候选方案**：
   - 新增专项 `03_再刷重制_Godot/01_Godot工程/tests/xiyou_tianqi_t671_suit_signatures.{gd,tscn}`（21/21），覆盖 9 套逐套堵漏（拆旧顶 `CAP_NINE=false` 实算伤害／承伤／掉率）、总账守卫零违规、3B 金骨 +1 不作用于招牌套、独立回退开关解耦、词条层关闭防白板及西游档零改动。
+  - 返修 R1 适配三处旧断言（均补 `SIGNATURE_INTERIM=false` 开关关闭回退支）：`tests/xiyou_tianqi_ledger.gd`（`p2_suit_confirm`／`p2_suit_confirm_sig_off`，201 红魔 713 清除＋回退守 `POOL_SUIT`）、`tests/xiyou_tianqi_ledger_p3.gd`（`cap_nine_bonus_35`／`cap_nine_bonus_35_sig_off`，改用 `hubris` 桶样本继续守 `CAP_NINE` +35% 封顶＋红魔默认归 0 与回退原值）、`tests/xiyou_tianqi_phase4_modules.gd`（`_suit_524`，164 奥数璀璨 3609→524 默认清除＋回退守 `NINE_OFF`）。
   - 新增消融脚本 `03_再刷重制_Godot/01_Godot工程/tests/virtual_player/t671_suit_signatures_ablation.{gd,tscn}`，按 D271 五档（X/A/B/C/D）× 33 层 × 3 种子拆旧顶口径跑完 30 场实打对照（0 中止、0 报错），数据与汇总入仓 `00_项目管理/交付截图/luiluu_t671/ablation_{legacy_2d_uncap,interim_2d_uncap}.json` 与 `ablation_compare.md`。
   - 十二套招牌套候选方案已入仓 `00_项目管理/交付截图/luiluu_t671/T671_2D十二套招牌套候选.md`（初步 8 套重做草案＋从 100 套模板套挑出的 4 套：#200 蓝染、#181 九天玄女、#182 古代遗迹、#160 剑来＋每套额度归属，全部待定且没测），供转 Kyo 拍板。
 
@@ -106,27 +107,58 @@
   - `legacy_2d_uncap`：输出 `suit_confirm_add = 1.00..1.00`（201 红魔直漏 +100% 终伤）、`attack_mult(通) = 1.00`、`attack_mult(暗) = 1.00`；坦辅 `sparam(6) pdr = 0.5500..0.7500`（187 蚩尤绕池减伤 −25%）、词条 `affix_dr = 0.7500..1.0000`、`drop_pct = 25.0%..35.0%`（217 双计 +25%）。
   - `interim_2d_uncap`：输出 `suit_confirm_add = 0.00..0.00`（+100% 漏口彻底清零）、`attack_mult(通) = 1.10..1.10`、`attack_mult(暗) = 1.16..1.16`（且金骨 +1 不生效）；坦辅 `sparam(6) pdr = 0.8000..1.0000`（绕池承伤清零）、词条 `affix_dr = 0.6375..0.8500`（`0.75×0.85=0.6375` 受池管控）、`drop_pct = 5.0%..15.0%`（217 精确落回单条 +5.0%）。
 
+## 返修 R1：总账与期四旧断言适配＋全仓测试清查
+
+总装合并后跑全量云端（run `48244041518`）共暴露 3 处旧断言失败（片 16 `xiyou_tianqi_ledger`、片 11 `xiyou_tianqi_ledger_p3`，以及全仓清查并复现的片 15 `xiyou_tianqi_phase4_modules`），逐条研判与修改如下（均在测试代码注释中引用 **T671／D340**）：
+
+1. **`tests/xiyou_tianqi_ledger.gd`（`p2_suit_confirm`／新增 `p2_suit_confirm_sig_off`）**：
+   - **原守规则**：守「原版套装给的状态在确认阶段结果 ×k（`POOL_SUIT`）改打敌人 +1 进③池、确认阶段不再 ×2、治疗／打自己人照旧 ×2」这一记账规则本身；经全表扫描 `EquipSuits.json`，**201 红魔 3 件 → 状态 713 铁头娃II（×2）是全库唯一一个带确认阶段 `op=="mul", k>1` 状态的套装**。
+   - **改为与原因**：默认 `SIGNATURE_INTERIM=true` 下按 T671／D340 改验新口径——201 红魔被招牌套过渡接管，不再给状态 713（`has713 == false`），`suit_confirm_add == 0.0`、`terminal` 不再 +1.0、确认阶段对敌／治疗／打自己人均不再 ×2、`attack_mult == 1.05`（4184～4186 一阶 3 件攻·伤害）；同时新增 `p2_suit_confirm_sig_off` 关掉 `SIGNATURE_INTERIM=false` 回到原值（`has713 == true`、`suit_confirm_add == 1.0`、`terminal + 1.0`、`fin_off > 1.9×`、`heal <= -200`、`self_hit >= 200`），让 `POOL_SUIT` 规则本身继续有测试守着。
+2. **`tests/xiyou_tianqi_ledger_p3.gd`（`cap_nine_bonus_35`／新增 `cap_nine_bonus_35_sig_off`）**：
+   - **原守规则**：守「其余九线（`NINE_BUCKETS`）③池终伤合计封顶 +35%（`CAP_NINE`）」规则本身，原本只是借 201 红魔 3 件的 +1.0 当样本凑出 `> 0.35`。
+   - **改为与原因**：默认 `SIGNATURE_INTERIM=true` 下 `cap_nine_bonus_35` 换用仍进九线合用桶且不受分池 `bonus_pct` 预裁切的 `hubris` 桶样本（成长神器 7900 挂 `<passiveHarmRi:50>` → `nine_bonus >= 0.50`、`CAP_NINE` 精确裁掉 `want = nine_bonus - 0.35`），让 +35% 九线封顶原规则在默认开关下继续被真咬住；随后换回 201 红魔 3 件新增 `cap_nine_bonus_35_sig_off`，同时核验 `SIGNATURE_INTERIM=true` 时 `suit_confirm_add == 0.0`、关掉 `SIGNATURE_INTERIM=false` 时回到原值（`suit >= 1.0` 且 `CAP_NINE` 精确封到 0.35）。
+3. **`tests/xiyou_tianqi_phase4_modules.gd`（`_suit_524`：新增 `suit_524_sig_interim_cleared`，保 `suit_524_setup`／`suit_524_stopped`）**：
+   - **全局清查发现**：全库扫描 `tests/**/*.gd` 引用 713 与全部 9 个 2D 招牌套（`6/12/164/187/196/201/210/217/220`）及其装备／技能时发现 `_suit_524` 穿 164 奥数璀璨 6 件验证技能 3609→开战状态 524 被 `NINE_OFF` 拦下，且 run `48244041518` 片 15 亦在此挂了（全库只有 164 与已入 `suits` 的 186 两套给开战 524）。
+   - **改为与原因**：先在默认 `SIGNATURE_INTERIM=true` 下新增 `suit_524_sig_interim_cleared` 核验 164 技能 3609 与开战 524 已直接清除（即使 `NINE_OFF=false` 也不触发）；再关 `SIGNATURE_INTERIM=false`（同 `xiyou_tianqi_nine_off.gd:151` 关 `TEMPLATE` 测 9 号勇士套）继续跑原 `suit_524_setup` 与 `suit_524_stopped` 守住 `NINE_OFF` 原规则。
+4. **其余全仓引用清查结论（零遗漏）**：
+   - `xiyou_tianqi_suit_fixed.gd`（`lvbu_knife_hongmo`／`blade_belt_hongmo_mech` 对照 `XTianqiSuitFixed.ENABLED` 开关，40/40 通过）；
+   - `xiyou_tianqi_nine_off.gd`（借 4184～4187 改写 `suits=[9]`，不走 201，19/19 通过）；
+   - `xiyou_tianqi_live_sample.gd`（核静表 `suit_pooled` 登记 713 与 `confirm_source(713)`，32/32 通过）；
+   - `xiyou_t530_ledger_core.gd`、`xiyou_tianqi_brand_realm.gd`、`xiyou_tianqi_suit_template.gd`（均在内存表把 `"164"` 写入 `suits`，优先级高于 `signature_interim`，59/59、86/86、75/75 全过）；
+   - `xiyou_t564_gear_passives.gd`（直接 `learn_skill(3866)` 不走套装，91/91 通过）；
+   - 其余测试无任何对 713、201、187、12、217 及余下 2D 招牌套（6、164、196、210、220）旧多件效果的断言依赖，并已由全量 917 场景实跑证毕。
+
 ## 测试与云端选测
 
-- **本机静态检查与工具回归**：
+- **本机静态检查与工具回归（R1 合入最新 `main` `cb254c2cc` 后重跑）**：
   - `python3 03_再刷重制_Godot/03_转换工具/天启篇数据校验.py`：全部通过（退出码 0）
   - `PYTHONPATH=03_再刷重制_Godot/03_转换工具 python3 -m unittest 03_再刷重制_Godot/03_转换工具/测试天启篇数据校验.py -k SuitTemplateT515`：6/6 通过（退出码 0）
-  - `python3 03_再刷重制_Godot/07_开发环境/语法检查.py`：1382 个 `.gd`，0 个问题（退出码 0）
+  - `python3 03_再刷重制_Godot/07_开发环境/语法检查.py`：1386 个 `.gd`，0 个问题（退出码 0）
   - `python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check`：102 个脚本，1087 个函数都有（退出码 0）
   - `python3 03_再刷重制_Godot/07_开发环境/随机守卫.py`：105 个天启篇脚本通过（退出码 0）
   - `python3 03_再刷重制_Godot/07_开发环境/回退开关覆盖.py`：退出码 0（0 新增缺口）
   - `python3 03_再刷重制_Godot/07_开发环境/工具回归.py`：25/25 全部通过（退出码 0）
-- **本机关联专项（`--headless --audio-driver Dummy`，临时 HOME，单进程前台顺次运行）**：
+- **本机关联专项（`--headless --audio-driver Dummy`，临时 HOME）**：
+  - `tests/xiyou_tianqi_ledger.tscn`：**86/86**
+  - `tests/xiyou_tianqi_ledger_p3.tscn`：**45/45**
+  - `tests/xiyou_tianqi_phase4_modules.tscn`：**86/86**
   - `tests/xiyou_tianqi_t671_suit_signatures.tscn`：**21/21**
   - `tests/xiyou_tianqi_suit_template.tscn`：**75/75**
   - `tests/xiyou_tianqi_suit_cap.tscn`：**42/42**
   - `tests/xiyou_tianqi_suit_fixed.tscn`：**40/40**
   - `tests/xiyou_tianqi_brand_realm.tscn`：**86/86**
-- **云端选测（已用 `gh run watch 48238405416 --exit-status` 前台等到完成）**：
-  - 提交 `31c717e849`（`ci/luiluu/t671`），选测（基准 `c03bf25e82`），**18 个场景、4 片，全部通过（success）**，最长一片 3.6 分钟
-  - 运行页：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/48238405416
+  - `tests/xiyou_tianqi_nine_off.tscn`：**19/19**
+  - `tests/xiyou_tianqi_live_sample.tscn`：**32/32**
+  - `tests/xiyou_t530_ledger_core.tscn`：**59/59**
+  - `tests/xiyou_t564_gear_passives.tscn`：**91/91**
+- **全量云端选测（`--mode full`，已等 `report` 发布且 `云端选测.py wait --mode full` 返回 0）**：
+  - 提交 `8058cbdaec`（`ci-full/luiluu/t671`），**整轮 917 个场景、16 片，全部通过（success）**，最长一片 23.5 分钟
+  - 运行页：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/48251489310
 
 ## 本分支提交
 
 - `31c717e84` T671（T013 2D 方案 A）：9 套 2D 招牌套模板过渡接管（SIGNATURE_INTERIM，不吃金骨）、五档三种子拆旧顶消融与十二套候选方案
-- 本交付单提交（见最新 `git log -1`）
+- `09536b3d2` T671 交付单 luiluu_t671.md（含 30 场五档拆旧顶消融、十二套候选与云端选测 48238405416 全过）（dev.待定）
+- `cb254c2cc` 合入最新 `main`（含 dev.1066～dev.1067）
+- `8058cbdae` T671 R1：适配 SIGNATURE_INTERIM 默认开后的总账与期四三处旧断言（201 红魔 713、九线 +35% 封顶、164 奥数璀璨 3609→524），均补开关关闭回退支
+- 本交付单更新提交（见最新 `git log -1`）
