@@ -10,6 +10,9 @@ extends RefCounted
 const ACTIVE := [2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15]
 ## T449 回退开关：false＝回到 O-433 起 DECK 下物理招读无属性 0 增伤（物理增伤白写）
 static var PHYS_AMP_ON_DECK := true
+## T714（Kyo 12-05 事项 136）：西游档确认阶段若把原本非负的伤害候选算成负数，进入固定减伤前钳到 0（同原版 finishSettlement），
+## 保留原本的属性吸收与治疗；仅西游档生效，天启篇与无存档静态参照零改动；false＝回退。
+static var FIX_CONFIRM_NEG_CLAMP := true
 static var _formulas := {}
 
 
@@ -491,8 +494,13 @@ static func finish(res: Dictionary, item: Dictionary, a: XBattler, b: XBattler, 
 static func apply_fixed_mitigation(amount: float, res: Dictionary) -> float:
 	var row: Dictionary = res.get("breakdown", {}).get("row", {})
 	var cands: Array = res.get("breakdown", {}).get("candidates", [])
-	if row.is_empty() or cands.is_empty() or amount < 0.0 or float(row.get("resistance", 1.0)) < 0.0:
+	if row.is_empty() or cands.is_empty() or float(row.get("resistance", 1.0)) < 0.0:
 		return amount
+	if amount < 0.0:
+		if FIX_CONFIRM_NEG_CLAMP and XState.current != null and not XTianqi.active(XState.current) and float(res.get("value", 0.0)) >= 0.0:
+			amount = 0.0
+		else:
+			return amount
 	var picked := float(row.get("value", 0.0))
 	var scale := amount / picked if picked > 0.0 else 1.0
 	var best := -INF

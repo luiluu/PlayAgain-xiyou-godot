@@ -129,6 +129,7 @@ static func is_gear(item: Dictionary) -> bool:
 
 ## record()：词条行、分类与搜索文字（按备注/描述/品质/能力缓存）
 static func record(item: Dictionary) -> Dictionary:
+	item = XStateEffects.mystery_armor_view(item)  # T714：显示层按开关取 4977 神秘的构史诡秘说明，不改实例
 	var description := "" if PRESORT_KEYS else text(XHelpCard.gear_text(str(item.get("description", ""))))
 	# 正式版 WeakMap 按装备对象隔离；这里按内容缓存，必须包含名字与底材身份。
 	var sig := JSON.stringify([item.get("kind", ""), item.get("base"), item.get("name", ""),
@@ -142,6 +143,7 @@ static func record(item: Dictionary) -> Dictionary:
 	var base := XGear.affix_template(item) if item.has("base") else item
 	if base.is_empty():
 		base = XGear.template(str(item.get("kind", "")), int(item.get("base", 0)))
+	base = XStateEffects.mystery_armor_view(base)
 	var remaining := raw_lines(str(base.get("note", "")))
 	var rows := []
 	for line in raw_lines(str(item.get("note", ""))):
