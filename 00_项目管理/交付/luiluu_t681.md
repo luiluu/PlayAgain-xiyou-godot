@@ -36,7 +36,7 @@
   - **劫印**（`tianqi_runewords.gd`，补接 2K）：生效符文之语「数」段全部 5 类（攻／治／守／盾／减益命中）经 `_effective_pct` 调 `runeword_num_scaled_pct` 整数 ×1.5（例 +15% → +22%）。
   - **逆鳞**（`tianqi_rewards.gd`）：四件骑士遗物代价项减三成（−30%：战争承伤 +15%→+10.5%、瘟疫出伤 −22%→−15.4%、饥荒受疗 −33%→−23.1%、死亡暴击倍率 0.0→0.30 / 0.5→0.65）。
   - **问天**（`tianqi_brand_realm.gd`）：三个道法效果 +30%。
-- **R1 返修验证与重做消融**：专项 `tests/xiyou_tianqi_t681_3c.tscn` 扩至 **74/74**（新增 P2-1 改表生效 8 项、P2-3 全 32 开关组合＋西游对照 2 项、P3 顺手修 4 项）；核心回归专项 `xiyou_tianqi_brand_realm` 86/86、`xiyou_zhenqi_daofa` 70/70、`xiyou_tianqi_brand` 248/248 全过；工具回归 25/25 与四大静态校验全过；P2-2 重做消融按 T675/T695 已定标尺层（32/33 层）分五档覆四线（含 `plague`）＋B 档 33 层 12 场加密＋B 档 s2 单道法逐项消融与 `--hp-audit` 账本全部入仓（0 中止、只报数不调数）；云端全量整轮（`--mode full`）待跑补填。
+- **R1 返修验证与重做消融**：专项 `tests/xiyou_tianqi_t681_3c.tscn` 扩至 **74/74**（新增 P2-1 改表生效 8 项、P2-3 全 32 开关组合＋西游对照 2 项、P3 顺手修 4 项）；核心回归专项 `xiyou_tianqi_brand_realm` 86/86、`xiyou_zhenqi_daofa` 70/70、`xiyou_tianqi_brand` 248/248、`xiyou_tianqi_nine_off` 19/19 全过；工具回归 25/25 与四大静态校验全过；P2-2 重做消融按 T675/T695 已定标尺层（32/33 层）分五档覆四线（含 `plague`）＋B 档 33 层 12 场加密＋B 档 s2 单道法逐项消融与 `--hp-audit` 账本全部入仓（0 中止、只报数不调数）；云端全量整轮（`--mode full`）**919/919** 场景、**16/16** 片全部通过（run `48285455331`）。
 
 ## R1 返修逐项处置（对应 `T681_cc核查报告.md` 与 `T681_返修R1.md`）
 
@@ -237,7 +237,7 @@
   - `res://tests/xiyou_tianqi_nine_off.tscn`：**19/19**（更新 `daofa_off` 断言对齐 P2-3）
 - **云端整轮（`--mode full`）**：
   - 初版提交 `88aa81f885`：916/916、16/16 片全过（[run 48242825530](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/48242825530)）
-  - R1 返修提交：待补填。
+  - R1 返修提交 `2c871d8899`（分支 `ci-full/luiluu/t681`，基准 `github/main`）：**919/919** 个场景、**16/16** 片全部通过（最长一片 20.2 分钟；偶发重跑通过 `xiyou_tianqi_gongfa_shop.tscn`）。[云端整轮 run 48285455331](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/48285455331)（后续提交仅补填本链接，代码零改动）
 
 ## 优化登记草稿
 
@@ -249,4 +249,7 @@
 
 - `88aa81f88` T681（T013 3C）：天启篇道法本体＋剩余 10 条境支联动全接线（含 2K 劫印补接）与专项 60/60
 - `75dfaefb5` / `bbaf7a479` 初版交付单与消融 JSON
-- R1 返修提交：P2-1（4 键真读表＋测试）、P2-3（5 开关 32 组合全隔离＋测试）、P3-2/3/6/7 顺手修、P2-2 五档四线重做消融（含 B 档 12 场加密与 s2 单道法逐项消融）与云端整轮验证
+- `36a83486c` T681 R1：修 P2-1 四键真读表、P2-3 全 32 开关组合隔离、P3-2/3/6/7 与 P2-2 五档四线重做消融
+- `0129ae528` Merge branch 'main' into luiluu/t681
+- `2c871d889` T681 R1：同步 xiyou_tianqi_nine_off 旧断言对齐 P2-3（天启篇不泄漏原版连击／分神）（云端整轮 919/919 通过，run `48285455331`）
+- 后续提交：交付单补填云端整轮 run `48285455331` 链接
