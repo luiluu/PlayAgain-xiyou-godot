@@ -111,7 +111,7 @@ func open_search() -> void:
 			if not (e.rec as Dictionary).is_empty():
 				src.append({"item": e.rec, "owner": "", "key": str(e.rec.get("instanceId", ""))})
 	else:
-		src = XGearQuery.collection(XState.current)
+		src = XGearQuery.collection(XState.current, actor().actor_id)
 	toolbar.visible = false
 	help_card.visible = false
 	search_panel = XGearSearch.open(self, src)

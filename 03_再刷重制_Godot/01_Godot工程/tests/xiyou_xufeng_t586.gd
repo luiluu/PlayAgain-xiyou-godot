@@ -11,7 +11,7 @@ extends Node
 ##    剑九一击（暴击／不暴击）对狂刀最强单招、三敌木桩、TP 不补满。
 var passed := 0
 var total := 0
-const CARD_BANNED := ["西游档", "天启", "启封", "a.atk", "skillMasteryLevel", "361000", "69000", "184000", "368000"]
+const CARD_BANNED := ["西游档", "天启", "启封", "a.atk", "skillMasteryLevel"]
 
 
 func check(tag: String, ok: bool, detail = null) -> void:
@@ -128,6 +128,7 @@ func _check_data_on() -> void:
 		check("on.active.%d.passive_kept" % sid, str(sk.meta.get("passiveELUP01", "")) == "%d%%" % cfg[0]
 			and str(sk.meta.get("DepassiveHarmRe01", "")).strip_edges() == "%d%%" % cfg[1]
 			and card.contains("物理/寒冰伤害+%d%% 无视敌人物理/寒冰抗性+%d%%" % [cfg[0], cfg[1]]), card)
+		check("on.active.%d.card_formula" % sid, card.contains("伤害：" + XXufeng._atk_damage_text(XXufeng.sword_atk_mul(sid), sid != 9989)), card)
 		_card_clean("on.active.%d.card" % sid, card)
 		check("on.active.%d.in_battle_list" % sid, XBattleLogic.new().battle_skills(a).any(func(x): return int(x.id) == sid))
 	check("on.9989.stun", _has_effect(XDB.rec("Skills", 9989), 21, 29))
@@ -147,8 +148,29 @@ func _check_data_on() -> void:
 		and str(s9.meta.get("Cooldown", "")).strip_edges() == str(XXufeng.JIAN9_COOLDOWN),
 		[s9.stypeId, s9.occasion, s9.effects, s9.meta.keys()])
 	check("on.9995.card", c9.contains("剑九") or c9.contains("九段剑气"), c9)
+	check("on.9995.card_formula", c9.contains("伤害：" + XXufeng._atk_damage_text(XXufeng.jian9_atk_mul(), true)), c9)
 	check("on.9995.card_cost", c9.contains("力竭") and c9.contains("全属性降低50%") and c9.contains("冷却2回合") and c9.contains("第2回合"), c9)
 	_card_clean("on.9995.card_clean", c9)
+	var c9998 := _card(XDB.rec("Skills", 9998))
+	check("on.9998.card_formula", c9998.contains("伤害：" + XXufeng._atk_damage_text(XXufeng.gunlong_atk_mul(), true)), c9998)
+	_card_clean("on.9998.card_clean", c9998)
+	# T767：5 个主动技能说明卡伤害系数随 XMagicWeapon.SCALE_99_TO_888 动态切换，且与 damage.formula 一致
+	var was_scale := XMagicWeapon.SCALE_99_TO_888
+	for sc in [true, false]:
+		XMagicWeapon.SCALE_99_TO_888 = sc
+		var tag_sc := "s888" if sc else "s99"
+		for pair in [
+			[9987, XXufeng.sword_atk_mul(9987), true],
+			[9988, XXufeng.sword_atk_mul(9988), true],
+			[9989, XXufeng.sword_atk_mul(9989), false],
+			[9995, XXufeng.jian9_atk_mul(), true],
+			[9998, XXufeng.gunlong_atk_mul(), true],
+		]:
+			var sk_d := XDB.rec("Skills", int(pair[0]))
+			var cd := _card(sk_d)
+			var want_f := "伤害：" + XXufeng._atk_damage_text(int(pair[1]), bool(pair[2]))
+			check("on.scale.%s.%d" % [tag_sc, int(pair[0])], cd.contains(want_f) and str(sk_d.damage.formula).contains("a.atk*%d" % int(pair[1])), [want_f, sk_d.damage.formula, cd])
+	XMagicWeapon.SCALE_99_TO_888 = was_scale
 	print("CARD 9995 ", JSON.stringify(c9))
 	for sid in [9987, 9988, 9989]:
 		print("CARD %d " % sid, JSON.stringify(_card(XDB.rec("Skills", sid))))
