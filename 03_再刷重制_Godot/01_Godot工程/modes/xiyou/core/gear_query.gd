@@ -23,6 +23,10 @@ static var _cache := {}
 ## 开着：筛选排序前每件装备先算好一次排序键（指标、品质名次、名字、ID），比较只比键，顺序与逐次 compare 相同；record 命中缓存时
 ## 不再先算说明文字。false＝原来逐次 compare。
 static var PRESORT_KEYS := true
+## T777（Kyo 12-09「装备显示优先显示穿戴在身上的装备」）：同时列出身上穿着和背包装备的界面里，穿戴在身上的排最前
+## （当前角色穿着 0 → 队里其他人穿着 1 → 离队角色穿着 2 → 背包 3），组内排序照旧；只改显示排序不改装备数据与存档。
+## false＝恢复原排序（背包与已装备混排／背包在前）。
+static var WORN_FIRST := true
 static var _re := {}
 
 
@@ -248,7 +252,22 @@ static func _id(item: Dictionary) -> int:
 	return int(item.get("id", 0))
 
 
-## filterList：列表项 {rec, …}；装备筛选后按 compare 稳定排序，rec 为空的项（「卸载」）留在最后
+## 穿戴优先档位：0 当前角色穿着、1 队里其他人穿着、2 离队角色穿着、3 背包。WORN_FIRST 关着一律 0（不改原顺序）
+static func worn_rank_of(entry: Dictionary, f := {}) -> int:
+	if not WORN_FIRST:
+		return 0
+	if entry.has("worn_rank"):
+		return int(entry.worn_rank)
+	var owner = entry.get("owner", null)
+	if owner is XActor:
+		var aid := int(f.get("actor_id", 0))
+		return 0 if aid > 0 and owner.actor_id == aid else 1
+	if owner is String and owner != "":
+		return 1
+	return 3
+
+
+## filterList：列表项 {rec, …}；装备筛选后按 compare 稳定排序（WORN_FIRST 开着时身上穿着的排最前），rec 为空的项（「卸载」）留在最后
 static func filter_entries(entries: Array, f: Dictionary) -> Array:
 	var keyed := []
 	var empty := []
@@ -256,18 +275,25 @@ static func filter_entries(entries: Array, f: Dictionary) -> Array:
 		if (e.rec as Dictionary).is_empty():
 			empty.append(e)
 		elif is_gear(e.rec) and matches(e.rec, f):
-			keyed.append([e, keyed.size()])
+			keyed.append([e, keyed.size(), worn_rank_of(e, f)])
 	if PRESORT_KEYS:
 		var sort := str(f.sort)
 		if sort == "original":
+			if WORN_FIRST:
+				keyed.sort_custom(func(x, y):
+					return x[2] < y[2] if x[2] != y[2] else x[1] < y[1])
 			return keyed.map(func(x): return x[0]) + empty
 		for x in keyed:
 			x.append(sort_key(x[0].rec, f))
 		keyed.sort_custom(func(x, y):
-			var c := compare_keys(x[2], y[2], sort)
+			if x[2] != y[2]:
+				return x[2] < y[2]
+			var c := compare_keys(x[3], y[3], sort)
 			return c < 0 if c != 0 else x[1] < y[1])
 		return keyed.map(func(x): return x[0]) + empty
 	keyed.sort_custom(func(x, y):
+		if x[2] != y[2]:
+			return x[2] < y[2]
 		var c := compare(x[0].rec, y[0].rec, f)
 		return c < 0 if c != 0 else x[1] < y[1])
 	return keyed.map(func(x): return x[0]) + empty
@@ -296,10 +322,41 @@ static func compare_keys(a: Array, b: Array, sort: String) -> int:
 	return 0 if a[3] == b[3] else (-1 if a[3] < b[3] else 1)
 
 
-## collection()：背包武器、防具，再加已有角色身上的装备（不招募角色）；每项 {item, owner, key}
-static func collection(s: XState) -> Array:
+## collection()：背包武器、防具与已有角色身上的装备（不招募角色）；每项 {item, owner, key, worn_rank}。
+## WORN_FIRST 开着时当前角色(actor_id)排最前(0)，其次在队其他人(1)，再次离队角色(2)，最后背包(3)。
+static func collection(s: XState, actor_id := 0) -> Array:
 	var out := []
 	var seen := {}
+	if WORN_FIRST:
+		var added_actors := {}
+		if actor_id > 0 and s.actors.has(actor_id):
+			added_actors[actor_id] = true
+			var cur: XActor = s.actors[actor_id]
+			for e in cur.raw_equip_list():
+				_add(out, seen, e, cur.display_name(), 0)
+		for id in s.party:
+			var aid := int(id)
+			if added_actors.has(aid) or not s.actors.has(aid):
+				continue
+			added_actors[aid] = true
+			var a: XActor = s.actors[aid]
+			for e in a.raw_equip_list():
+				_add(out, seen, e, a.display_name(), 1)
+		var ids := s.actors.keys()
+		ids.sort()
+		for id in ids:
+			var aid := int(id)
+			if added_actors.has(aid):
+				continue
+			var a: XActor = s.actors[aid]
+			for e in a.raw_equip_list():
+				_add(out, seen, e, a.display_name(), 2)
+		for kind in ["weapon", "armor"]:
+			var bag := s.gear.filter(func(e): return e.kind == kind)
+			bag.sort_custom(func(a, b): return _id(a) < _id(b))
+			for g in bag:
+				_add(out, seen, g, "", 3)
+		return out
 	for kind in ["weapon", "armor"]:
 		var bag := s.gear.filter(func(e): return e.kind == kind)
 		bag.sort_custom(func(a, b): return _id(a) < _id(b))
@@ -314,11 +371,14 @@ static func collection(s: XState) -> Array:
 	return out
 
 
-static func _add(out: Array, seen: Dictionary, item: Dictionary, owner: String) -> void:
+static func _add(out: Array, seen: Dictionary, item: Dictionary, owner: String, worn_rank := -1) -> void:
 	if not is_gear(item):
 		return
 	var key := str(item.get("instanceId", type_key(item) + ":" + str(item.get("id", 0)) + ":" + (owner if owner != "" else "bag")))
 	if seen.has(key):
 		return
 	seen[key] = true
-	out.append({"item": item, "owner": owner, "key": key})
+	var row := {"item": item, "owner": owner, "key": key}
+	if worn_rank >= 0:
+		row["worn_rank"] = worn_rank
+	out.append(row)

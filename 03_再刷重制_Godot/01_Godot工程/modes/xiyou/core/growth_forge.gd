@@ -48,12 +48,19 @@ static func _kind_of(item) -> int:
 			return id
 	return 0
 
-## H.ownedGear／U.ownedGear：背包里的加全队（含后备）穿着的，同一件只算一次
+## H.ownedGear／U.ownedGear：背包里的加全队（含后备）穿着的，同一件只算一次；
+## XGearQuery.WORN_FIRST 开着时队员身上穿着的排最前，其余原序。
 static func owned_gear(s: XState, id: int) -> Array:
 	var out: Array = []
-	var items: Array = s.gear.duplicate()
-	for a in s.members():
-		items.append_array(a.raw_equip_list())
+	var items: Array = []
+	if XGearQuery.WORN_FIRST:
+		for a in s.members():
+			items.append_array(a.raw_equip_list())
+		items.append_array(s.gear)
+	else:
+		items = s.gear.duplicate()
+		for a in s.members():
+			items.append_array(a.raw_equip_list())
 	for e in items:
 		if e is Dictionary and _kind_of(e) == id and out.find_custom(func(x): return is_same(x, e)) < 0:
 			out.append(e)
