@@ -36,13 +36,28 @@ static func _is_ascii_word(ch: String) -> bool:
 	if ch.length() != 1:
 		return false
 	var c := ch.unicode_at(0)
-	return (c >= 48 and c <= 57) or (c >= 65 and c <= 90) or (c >= 97 and c <= 122) or ch == "." or ch == "%" or ch == "+" or ch == "-" or ch == "/" or ch == "×"
+	return (c >= 48 and c <= 57) or (c >= 65 and c <= 90) or (c >= 97 and c <= 122) or ch == "." or ch == "%" or ch == "+" or ch == "-" or ch == "−" or ch == "/" or ch == "×"
+
+
+## 是否为有效点按（桌面鼠标左键或触屏按下；不含 emulate_mouse_from_touch 模拟出的鼠标左键，避免手机端同帧二次触发）
+static func is_tap_press(event: InputEvent) -> bool:
+	if event is InputEventScreenTouch:
+		return event.pressed
+	if event is InputEventMouseButton:
+		return event.pressed and event.button_index == MOUSE_BUTTON_LEFT and event.device != InputEvent.DEVICE_ID_EMULATION
+	return false
+
+
+## 是否为触屏模拟出的鼠标左键按下（手机端与 ScreenTouch 同帧成对到达，命中异化条或刚处理过触屏点按时应吞掉防重／防穿透）
+static func is_emulated_mouse_press(event: InputEvent) -> bool:
+	return event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and event.device == InputEvent.DEVICE_ID_EMULATION
 
 
 const NO_LINE_START := "，。、：；！？）》】」』,.!?:;)]"
+const NO_LINE_END := "（《【「『(["
 
 
-## 按像素宽折行，不把数字／百分比拆断，且避免中文标点落到行首
+## 按像素宽折行，不把数字／百分比拆断，且避免中文标点落到行首或左括号落到行尾
 static func wrap_lines(text: String, max_w: float, fs: int) -> Array[String]:
 	var out: Array[String] = []
 	if text == "" or max_w <= 8.0:
@@ -52,20 +67,28 @@ static func wrap_lines(text: String, max_w: float, fs: int) -> Array[String]:
 			continue
 		var tokens: Array[String] = []
 		var buf := ""
+		var prefix := ""
 		for i in para.length():
 			var ch := para.substr(i, 1)
 			if _is_ascii_word(ch):
 				buf += ch
 			else:
 				if buf != "":
-					tokens.append(buf)
+					tokens.append(prefix + buf)
+					prefix = ""
 					buf = ""
-				if NO_LINE_START.contains(ch) and not tokens.is_empty():
-					tokens[tokens.size() - 1] += ch
+				if NO_LINE_END.contains(ch):
+					prefix += ch
+				elif NO_LINE_START.contains(ch) and not tokens.is_empty():
+					tokens[tokens.size() - 1] += prefix + ch
+					prefix = ""
 				else:
-					tokens.append(ch)
+					tokens.append(prefix + ch)
+					prefix = ""
 		if buf != "":
-			tokens.append(buf)
+			tokens.append(prefix + buf)
+		elif prefix != "":
+			tokens.append(prefix)
 		var line := ""
 		for tk in tokens:
 			if line != "" and measure_width(line + tk, fs) > max_w:
@@ -183,6 +206,15 @@ class DetailCard extends Control:
 	var _title := ""
 	var _body_fs := 15
 	var _body_lh := 22.0
+	var _last_touch_frame := -999
+
+
+	func mark_touch_handled() -> void:
+		_last_touch_frame = Engine.get_process_frames()
+
+
+	func touch_handled_recently() -> bool:
+		return _last_touch_frame >= 0 and Engine.get_process_frames() - _last_touch_frame <= XKeyMap.TAP_FRAMES
 
 
 	func _ready() -> void:
@@ -260,8 +292,15 @@ class DetailCard extends Control:
 	func _gui_input(event: InputEvent) -> void:
 		if not visible:
 			return
-		var click: bool = (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or (event is InputEventScreenTouch and event.pressed)
-		if click:
+		if XRiftAlienStatusUI.is_emulated_mouse_press(event):
+			accept_event()
+			return
+		if XRiftAlienStatusUI.is_tap_press(event):
+			if event is InputEventScreenTouch:
+				if not XKeyMap.first_press(self):
+					accept_event()
+					return
+				mark_touch_handled()
 			accept_event()
 			hide_card()
 

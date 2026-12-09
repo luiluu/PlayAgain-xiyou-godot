@@ -673,27 +673,27 @@ static func effect_text(tier: String, kind: String) -> String:
 		"berserk":
 			var m := float(ki.mult[idx])
 			var hp_total := hp * m
-			var s := "全属性×%s，生命合计×%s" % [_fmt_num(m), _fmt_num(hp_total)]
+			var s := "全属性×%s（生命合计×%s）" % [_fmt_num(m), _fmt_num(hp_total)]
 			if idx >= 2:
-				s += "，每次受伤物攻+%s" % _fmt_pct(float(ki.rage_per_hit))
+				s += "，每次受伤物攻 +%s" % _fmt_pct(float(ki.rage_per_hit))
 			return s
 		"lean":
 			var hd := float(ki.heal_down[idx])
-			var s := "生命×%s，在场时我方生命/法力回复-%s" % [_fmt_num(hp), _fmt_pct(hd)]
+			var s := "生命×%s，在场时我方生命／法力回复 −%s" % [_fmt_num(hp), _fmt_pct(hd)]
 			if idx >= 2:
-				s += "且再生失效"
+				s += "，回合末再生失效"
 			return s
 		"gland":
 			var p := float(ki.poison[idx])
 			var turns := int(ki.turns)
 			if idx >= 2:
-				return "生命×%s，命中挂毒 %d 回合，回合末每层扣 %s 最大生命（最多 %d 层）" % [_fmt_num(hp), turns, _fmt_pct(p), int(ki.stack_max)]
-			return "生命×%s，命中挂毒 %d 回合，回合末扣 %s 最大生命（限 1 层）" % [_fmt_num(hp), turns, _fmt_pct(p)]
+				return "生命×%s，命中致毒 %d 回合（限 %d 层），回合末每层扣 %s 最大生命" % [_fmt_num(hp), turns, int(ki.stack_max), _fmt_pct(p)]
+			return "生命×%s，命中致毒 %d 回合（限 1 层），回合末扣 %s 最大生命" % [_fmt_num(hp), turns, _fmt_pct(p)]
 		"knell":
 			var cnt := int(ki.count[idx])
 			if idx >= 2:
-				return "生命×%s，每 %d 回合末令生命比例最低我方倒下（无视即死免疫），余众损 %s 生命" % [_fmt_num(hp), cnt, _fmt_pct(float(ki.toll_loss))]
-			return "生命×%s，每 %d 回合末令生命比例最低我方倒下（即死免疫可挡）" % [_fmt_num(hp), cnt]
+				return "生命×%s，每 %d 回合末令我方生命比例最低者倒下（无视即死免疫），其余我方损 %s 最大生命" % [_fmt_num(hp), cnt, _fmt_pct(float(ki.toll_loss))]
+			return "生命×%s，每 %d 回合末令我方生命比例最低者倒下（即死免疫可挡）" % [_fmt_num(hp), cnt]
 	return ""
 
 
@@ -731,26 +731,26 @@ static func detail_lines(tier: String, kind: String, count := -1) -> Array[Strin
 			var hp_total := hp * m
 			out.append("开战生效：自身八项基础属性×%s，生命再×%s（合计×%s）。" % [_fmt_num(m), _fmt_num(hp), _fmt_num(hp_total)])
 			if idx >= 2:
-				out.append("受伤触发：每次受到生命伤害且存活时，自身基础物攻永久+%s（无叠层上限）。" % _fmt_pct(float(ki.rage_per_hit)))
+				out.append("受伤触发：每次受到生命伤害且存活时，自身基础物攻永久 +%s（无叠层上限）。" % _fmt_pct(float(ki.rage_per_hit)))
 		"lean":
 			var hd := float(ki.heal_down[idx])
 			out.append("开战生效：自身最大生命×%s。" % _fmt_num(hp))
 			if idx >= 2:
-				out.append("在场持续：存活期间，我方全体生命与法力回复减少 %s，且回合末生命与法力再生失效，倒下后解除。" % _fmt_pct(hd))
+				out.append("在场持续：存活期间，我方全体生命与法力回复减少 %s，且回合末生命与法力再生失效，荒年者倒下后解除。" % _fmt_pct(hd))
 			else:
-				out.append("在场持续：存活期间，我方全体生命与法力回复（含回合末再生）减少 %s，倒下后解除。" % _fmt_pct(hd))
+				out.append("在场持续：存活期间，我方全体生命与法力回复（含回合末再生）减少 %s，荒年者倒下后解除。" % _fmt_pct(hd))
 		"gland":
 			var p := float(ki.poison[idx])
 			var p0 := float(ki.poison[0])
 			var turns := int(ki.turns)
 			out.append("开战生效：自身最大生命×%s。" % _fmt_num(hp))
 			if idx >= 2:
-				out.append("命中触发：存活时造成生命伤害附加中毒，每层持续 %d 回合，最多叠 %d 层（满层刷新最快到期层）。" % [turns, int(ki.stack_max)])
-				out.append("回合末结算：中毒的我方每层扣除 %s 最大生命（自身倒下后剩余层数按 %s 结算）。" % [_fmt_pct(p), _fmt_pct(p0)])
+				out.append("命中触发：存活时造成生命伤害时，对目标附加中毒，每层持续 %d 回合，最多叠 %d 层（满层刷新最快到期层）。" % [turns, int(ki.stack_max)])
+				out.append("回合末结算：中毒的我方每层扣除 %s 最大生命（毒腺倒下后剩余层数按 %s 结算）。" % [_fmt_pct(p), _fmt_pct(p0)])
 			else:
-				out.append("命中触发：存活时造成生命伤害附加中毒，持续 %d 回合，限 1 层（重复命中刷新回合）。" % turns)
+				out.append("命中触发：存活时造成生命伤害时，对目标附加中毒，持续 %d 回合，限 1 层（重复命中刷新回合）。" % turns)
 				if idx > 0:
-					out.append("回合末结算：中毒的我方每回合扣除 %s 最大生命（自身倒下后剩余回合按 %s 结算）。" % [_fmt_pct(p), _fmt_pct(p0)])
+					out.append("回合末结算：中毒的我方每回合扣除 %s 最大生命（毒腺倒下后剩余回合按 %s 结算）。" % [_fmt_pct(p), _fmt_pct(p0)])
 				else:
 					out.append("回合末结算：中毒的我方每回合扣除 %s 最大生命。" % _fmt_pct(p))
 		"knell":
@@ -760,7 +760,7 @@ static func detail_lines(tier: String, kind: String, count := -1) -> Array[Strin
 				out.append("回合末倒数：存活时每 %d 回合末触发并重置，令生命比例最低的 1 名我方倒下（无视即死免疫、不死与护盾）。" % cnt)
 				out.append("余波效果：同时令其余存活我方各损失 %s 最大生命（最低留 1 点生命）。" % _fmt_pct(float(ki.toll_loss)))
 			else:
-				out.append("回合末倒数：存活时每 %d 回合末触发并重置，令生命比例最低的 1 名我方倒下（即死免疫可挡）。" % cnt)
+				out.append("回合末倒数：存活时每 %d 回合末触发并重置，令生命比例最低的 1 名我方倒下（即死免疫可挡，无视不死与护盾）。" % cnt)
 			if count > 0:
 				out.append("当前倒数：还剩 %d 回合。" % count)
 	return out

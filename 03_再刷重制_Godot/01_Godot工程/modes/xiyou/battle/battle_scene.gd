@@ -2513,15 +2513,32 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 		return
 	# T781：点按普通异化怪血条下方的异化状态条（或已打开的说明浮卡外空白）开关完整说明，PC 与手机触屏均可用
-	var is_tap: bool = (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or (event is InputEventScreenTouch and event.pressed)
-	if is_tap:
+	# 手机端 emulate_mouse_from_touch 会同帧发出 ScreenTouch＋模拟鼠标左键（device==DEVICE_ID_EMULATION），
+	# 此处只认 ScreenTouch 与桌面真鼠标左键，并对模拟鼠标左键直接吞掉防二次切换／防穿透
+	if XRiftAlienStatusUI.is_emulated_mouse_press(event):
+		var emu_hit := _enemy_alien_bar_at(event.position)
+		if (not emu_hit.is_empty() and _target_mode != "enemy") \
+			or (alien_detail != null and is_instance_valid(alien_detail) and ((alien_detail.visible and alien_detail.pinned) or alien_detail.touch_handled_recently())):
+			accept_event()
+			return
+	elif XRiftAlienStatusUI.is_tap_press(event):
 		var tap_pos: Vector2 = event.position
 		var hit_bar := _enemy_alien_bar_at(tap_pos)
 		if not hit_bar.is_empty() and _target_mode != "enemy":
+			if event is InputEventScreenTouch and alien_detail != null and is_instance_valid(alien_detail):
+				if not XKeyMap.first_press(alien_detail):
+					accept_event()
+					return
+				alien_detail.mark_touch_handled()
 			_on_alien_bar_click(hit_bar.enemy, hit_bar.rect)
 			accept_event()
 			return
 		if alien_detail != null and is_instance_valid(alien_detail) and alien_detail.visible and alien_detail.pinned:
+			if event is InputEventScreenTouch:
+				if not XKeyMap.first_press(alien_detail):
+					accept_event()
+					return
+				alien_detail.mark_touch_handled()
 			alien_detail.hide_card()
 			accept_event()
 			return

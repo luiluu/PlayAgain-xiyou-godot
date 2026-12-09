@@ -39,7 +39,26 @@ func shot(name: String) -> void:
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	await frames(3)
 	RenderingServer.force_draw(false)
-	check("shot_" + name, get_viewport().get_texture().get_image().save_png(out_dir.path_join(name + ".png")) == OK)
+	if get_viewport().get_texture().get_image().save_png(out_dir.path_join(name + ".png")) != OK:
+		failures.append("shot_" + name)
+		print("FAIL shot_" + name)
+
+
+func _make_touch(pos: Vector2) -> InputEventScreenTouch:
+	var ev := InputEventScreenTouch.new()
+	ev.pressed = true
+	ev.position = pos
+	return ev
+
+
+func _make_mouse(pos: Vector2, device := 0) -> InputEventMouseButton:
+	var ev := InputEventMouseButton.new()
+	ev.pressed = true
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.device = device
+	ev.position = pos
+	ev.global_position = pos
+	return ev
 
 
 func _plain_state(floor_no := 21) -> XState:
@@ -149,33 +168,33 @@ func _test_text_matches_json_and_rules() -> void:
 				"berserk":
 					var m := float(ki.mult[idx])
 					var hp_tot := hp * m
-					var ok_b := eff.contains("×" + XRiftAlien._fmt_num(m)) and eff.contains("×" + XRiftAlien._fmt_num(hp_tot))
+					var ok_b := eff.contains("全属性×%s（生命合计×%s）" % [XRiftAlien._fmt_num(m), XRiftAlien._fmt_num(hp_tot)])
 					if idx >= 2:
-						ok_b = ok_b and eff.contains("+" + XRiftAlien._fmt_pct(float(ki.rage_per_hit)))
+						ok_b = ok_b and eff.contains("每次受伤物攻 +" + XRiftAlien._fmt_pct(float(ki.rage_per_hit))) and joined.contains("永久 +" + XRiftAlien._fmt_pct(float(ki.rage_per_hit)))
 					else:
 						ok_b = ok_b and not eff.contains("每次受伤")
 					check("eff_berserk_%s" % tier, ok_b, eff)
 				"lean":
 					var hd := float(ki.heal_down[idx])
-					var ok_l := eff.contains("×" + XRiftAlien._fmt_num(hp)) and eff.contains("-" + XRiftAlien._fmt_pct(hd))
-					ok_l = ok_l and (eff.contains("再生失效") == (idx >= 2))
-					check("eff_lean_%s" % tier, ok_l, eff)
+					var ok_l := eff.contains("×" + XRiftAlien._fmt_num(hp)) and eff.contains("生命／法力回复 −" + XRiftAlien._fmt_pct(hd)) and joined.contains("荒年者倒下后解除")
+					ok_l = ok_l and (eff.contains("，回合末再生失效") == (idx >= 2))
+					check("eff_lean_%s" % tier, ok_l, [eff, det])
 				"gland":
 					var p := float(ki.poison[idx])
-					var ok_g := eff.contains("×" + XRiftAlien._fmt_num(hp)) and eff.contains("%d 回合" % int(ki.turns)) and eff.contains(XRiftAlien._fmt_pct(p))
+					var ok_g := eff.contains("×" + XRiftAlien._fmt_num(hp)) and eff.contains("命中致毒 %d 回合" % int(ki.turns)) and not eff.contains("挂毒") and eff.contains(XRiftAlien._fmt_pct(p)) and joined.contains("造成生命伤害时，对目标附加中毒")
 					if idx >= 2:
-						ok_g = ok_g and eff.contains("最多 %d 层" % int(ki.stack_max))
+						ok_g = ok_g and eff.contains("（限 %d 层）" % int(ki.stack_max)) and joined.contains("毒腺倒下后剩余层数")
 					else:
-						ok_g = ok_g and eff.contains("限 1 层")
-					check("eff_gland_%s" % tier, ok_g, eff)
+						ok_g = ok_g and eff.contains("（限 1 层）") and (idx == 0 or joined.contains("毒腺倒下后剩余回合"))
+					check("eff_gland_%s" % tier, ok_g, [eff, det])
 				"knell":
 					var cnt := int(ki.count[idx])
-					var ok_k := eff.contains("×" + XRiftAlien._fmt_num(hp)) and eff.contains("每 %d 回合末" % cnt) and line.contains("剩 %d 回合" % cnt)
+					var ok_k := eff.contains("×" + XRiftAlien._fmt_num(hp)) and eff.contains("每 %d 回合末令我方生命比例最低者倒下" % cnt) and line.contains("剩 %d 回合" % cnt)
 					if idx >= 2:
-						ok_k = ok_k and eff.contains("无视即死免疫") and eff.contains(XRiftAlien._fmt_pct(float(ki.toll_loss)))
+						ok_k = ok_k and eff.contains("无视即死免疫") and eff.contains("其余我方损 " + XRiftAlien._fmt_pct(float(ki.toll_loss)) + " 最大生命") and not eff.contains("余众")
 					else:
-						ok_k = ok_k and eff.contains("即死免疫可挡")
-					check("eff_knell_%s" % tier, ok_k, [eff, line])
+						ok_k = ok_k and eff.contains("即死免疫可挡") and joined.contains("即死免疫可挡，无视不死与护盾")
+					check("eff_knell_%s" % tier, ok_k, [eff, line, det])
 	check("no_forbidden_words", bad_words.is_empty(), bad_words)
 
 	# 核对真实结算与文案一致（以化形四类为代表）
@@ -197,7 +216,7 @@ func _test_text_matches_json_and_rules() -> void:
 	var eb: XEnemy = lb.enemies[0]
 	var st_b := XRiftAlien.enemy_status(eb, lb)
 	check("runtime_berserk_matches_text", absf(eb.mhp / base_mhp - 6.0) < 0.02 and absf(eb.atk / base_atk - 3.0) < 0.02
-		and str(st_b.effect).contains("全属性×3") and str(st_b.effect).contains("生命合计×6"), [eb.mhp / base_mhp, st_b.effect])
+		and str(st_b.effect).contains("全属性×3（生命合计×6）"), [eb.mhp / base_mhp, st_b.effect])
 	lb.end_battle(0)
 
 	# 化形·荒年者：实际回复 50%、再生 0
@@ -207,7 +226,7 @@ func _test_text_matches_json_and_rules() -> void:
 	var st_l := XRiftAlien.enemy_status(ll.enemies[0], ll)
 	check("runtime_lean_matches_text", is_equal_approx(XRiftAlien.gain(ll.actors[0], "hp", 100.0), 50.0)
 		and XRiftAlien.regen(ll, ll.actors[0], 100.0, 20.0) == [0.0, 0.0]
-		and str(st_l.effect).contains("-50%") and str(st_l.effect).contains("再生失效"), st_l.effect)
+		and str(st_l.effect).contains("−50%") and str(st_l.effect).contains("回合末再生失效"), st_l.effect)
 	ll.end_battle(0)
 	XRiftAlien.ALIGN_LOBBY = true
 	XRiftAlien.STAGE_OVERRIDE = 4
@@ -227,8 +246,8 @@ func _test_dynamic_json_not_hardcoded() -> void:
 	var eb := XRiftAlien.effect_text("huaxing", "berserk")
 	var el := XRiftAlien.effect_text("shigu", "lean")
 	var ek := XRiftAlien.effect_text("qinran", "knell")
-	check("dynamic_json_berserk", eb.contains("全属性×3.5") and eb.contains("生命合计×7") and eb.contains("+7%"), eb)
-	check("dynamic_json_lean", el.contains("-35%"), el)
+	check("dynamic_json_berserk", eb.contains("全属性×3.5（生命合计×7）") and eb.contains("物攻 +7%"), eb)
+	check("dynamic_json_lean", el.contains("−35%"), el)
 	check("dynamic_json_knell", ek.contains("每 6 回合末"), ek)
 	d.kinds.berserk.mult[2] = old_mult
 	d.kinds.berserk.rage_per_hit = old_rage
@@ -248,6 +267,19 @@ func _test_layout_narrow_fallback() -> void:
 	check("narrow_1line_keeps_short_tag", bool(narrow1.get("truncated", false)) and str(narrow1.lines[0]).begins_with("化形·丧钟"), narrow1)
 	var boss_lay := XRiftAlienStatusUI.layout_bar(st, XRiftAlienStatusUI.BOSS_BAR_W, 13, 2, XRiftAlienStatusUI.BOSS_BAR_W)
 	check("boss_507_fits_full_in_2_lines", not bool(boss_lay.get("truncated", true)) and boss_lay.lines.size() <= 2, boss_lay)
+	# P2-4：化形·毒腺在 507px 首领血条下不应出现末尾孤字折行
+	var gland_st := {
+		"tier": "huaxing", "kind": "gland", "short": "化形·毒腺", "tag": "化形·毒腺",
+		"effect": XRiftAlien.effect_text("huaxing", "gland"),
+		"line": XRiftAlien.bar_line("huaxing", "gland"),
+		"details": XRiftAlien.detail_lines("huaxing", "gland"),
+	}
+	var gland_lay := XRiftAlienStatusUI.layout_bar(gland_st, XRiftAlienStatusUI.BOSS_BAR_W, 13, 2, XRiftAlienStatusUI.BOSS_BAR_W)
+	var gland_no_orphan: bool = not bool(gland_lay.get("truncated", true)) and gland_lay.lines.all(func(ln): return str(ln).length() >= 4)
+	check("boss_gland_no_orphan_wrap", gland_no_orphan, gland_lay)
+	# P2-1：真减号 −50% 折行时不能把符号与数字劈开
+	var minus_wrapped := XRiftAlienStatusUI.wrap_lines("在场时我方生命／法力回复 −50%，回合末再生失效", 180.0, 13)
+	check("wrap_keeps_true_minus_intact", minus_wrapped.any(func(ln): return str(ln).contains("−50%")), minus_wrapped)
 
 
 ## 4. 开战战斗文字补句与 BAR_STATUS 回退开关
@@ -299,18 +331,34 @@ func _test_boss_scene_all_12() -> void:
 				ab != null and ab.visible and sc.boss_hp.alien_bar_height() > 0.0 and panel_y >= bar_bottom + 4.0,
 				[ab.visible if ab else false, bar_bottom, panel_y])
 			await shot("boss_%s_%s" % [kind, tier])
-	# 模拟手机触屏点按首领血条下的异化状态条：展开完整说明浮卡
-	var touch := InputEventScreenTouch.new()
-	touch.pressed = true
-	touch.position = Vector2(20, 10)
-	sc.boss_hp.alien_box.gui_input.emit(touch)
+	# P1 回归：模拟手机触屏同一帧先发 ScreenTouch 再发模拟鼠标左键（device == DEVICE_ID_EMULATION），断言保持展开
+	var boss_tap_pos := Vector2(20, 10)
+	sc.boss_hp.alien_box.gui_input.emit(_make_touch(boss_tap_pos))
+	sc.boss_hp.alien_box.gui_input.emit(_make_mouse(boss_tap_pos, InputEvent.DEVICE_ID_EMULATION))
 	await frames(3)
-	check("boss_touch_opens_detail", sc.alien_detail != null and sc.alien_detail.visible and sc.alien_detail.pinned and sc.alien_detail.target_enemy == boss)
+	check("boss_touch_double_event_stays_open", sc.alien_detail != null and sc.alien_detail.visible and sc.alien_detail.pinned and sc.alien_detail.target_enemy == boss)
 	await shot("boss_knell_huaxing_detail")
-	# 再点一次关闭
-	sc.boss_hp.alien_box.gui_input.emit(touch)
+	# 再点一次（同样双事件）关闭
+	sc.boss_hp.alien_box.gui_input.emit(_make_touch(boss_tap_pos))
+	sc.boss_hp.alien_box.gui_input.emit(_make_mouse(boss_tap_pos, InputEvent.DEVICE_ID_EMULATION))
+	await frames(3)
+	check("boss_touch_double_event_closes", not sc.alien_detail.visible)
+	# 桌面鼠标左键点按（device == 0）仍正常展开与收起
+	sc.boss_hp.alien_box.gui_input.emit(_make_mouse(boss_tap_pos, 0))
 	await frames(2)
-	check("boss_touch_closes_detail", not sc.alien_detail.visible)
+	check("boss_desktop_mouse_opens", sc.alien_detail.visible and sc.alien_detail.pinned and sc.alien_detail.target_enemy == boss)
+	sc.boss_hp.alien_box.gui_input.emit(_make_mouse(boss_tap_pos, 0))
+	await frames(2)
+	check("boss_desktop_mouse_closes", not sc.alien_detail.visible)
+	# 补拍侵染·丧钟详情卡截图（验证 P2-3「即死免疫可挡，无视不死与护盾」）
+	_force_alien(sc, boss, "qinran", "knell")
+	await frames(3)
+	sc.boss_hp.alien_box.gui_input.emit(_make_mouse(boss_tap_pos, 0))
+	await frames(2)
+	check("boss_knell_qinran_detail_opens", sc.alien_detail.visible and sc.alien_detail.pinned)
+	await shot("boss_knell_qinran_detail")
+	sc.boss_hp.alien_box.gui_input.emit(_make_mouse(boss_tap_pos, 0))
+	await frames(2)
 	sc.logic.end_battle(0)
 	sc.queue_free()
 	await frames(3)
@@ -341,21 +389,25 @@ func _test_normal_enemy_and_no_alien() -> void:
 	check("normal_alien_bar_shown_in_bounds", r0.has_area() and r0.position.x >= 0.0 and r0.end.x <= 1280.0 and other_clean, [r0, other_clean])
 	await shot("enemy_normal_gland_huaxing")
 
-	# 模拟触屏点按普通敌人脚下的异化状态条：即使 battle_tap_allowed 关着也能查看完整说明
-	var tap := InputEventScreenTouch.new()
-	tap.pressed = true
-	tap.position = r0.get_center()
-	sc._gui_input(tap)
+	# P1 回归：模拟手机触屏同一帧先发 ScreenTouch 再发模拟鼠标左键（device == DEVICE_ID_EMULATION），断言保持展开
+	var tap_pos := r0.get_center()
+	sc._gui_input(_make_touch(tap_pos))
+	sc._gui_input(_make_mouse(tap_pos, InputEvent.DEVICE_ID_EMULATION))
 	await frames(3)
-	check("normal_enemy_tap_opens_detail", sc.alien_detail.visible and sc.alien_detail.pinned and sc.alien_detail.target_enemy == e0)
+	check("normal_enemy_touch_double_event_stays_open", sc.alien_detail.visible and sc.alien_detail.pinned and sc.alien_detail.target_enemy == e0)
 	await shot("enemy_normal_gland_huaxing_detail")
-	# 点按浮卡自身关闭
-	var close_tap := InputEventScreenTouch.new()
-	close_tap.pressed = true
-	close_tap.position = Vector2(20, 20)
-	sc.alien_detail._gui_input(close_tap)
+	# 点按浮卡自身关闭，同帧后续模拟鼠标左键落到场景上也不得重新打开
+	sc.alien_detail._gui_input(_make_touch(Vector2(20, 20)))
+	sc._gui_input(_make_mouse(tap_pos, InputEvent.DEVICE_ID_EMULATION))
+	await frames(3)
+	check("normal_enemy_detail_close_no_reopen", not sc.alien_detail.visible)
+	# 桌面鼠标左键点按普通敌人异化条与浮卡仍正常开关
+	sc._gui_input(_make_mouse(tap_pos, 0))
 	await frames(2)
-	check("normal_enemy_detail_closes", not sc.alien_detail.visible)
+	check("normal_enemy_desktop_mouse_opens", sc.alien_detail.visible and sc.alien_detail.pinned and sc.alien_detail.target_enemy == e0)
+	sc.alien_detail._gui_input(_make_mouse(Vector2(20, 20), 0))
+	await frames(2)
+	check("normal_enemy_desktop_mouse_closes", not sc.alien_detail.visible)
 	sc.logic.end_battle(0)
 	sc.queue_free()
 	await frames(3)

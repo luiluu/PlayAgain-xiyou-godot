@@ -374,8 +374,13 @@ func _on_alien_mouse(entered: bool) -> void:
 func _on_alien_input(event: InputEvent) -> void:
 	if alien_box == null or not alien_box.visible or battler == null:
 		return
-	var click: bool = (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or (event is InputEventScreenTouch and event.pressed)
-	if click:
+	if XRiftAlienStatusUI.is_emulated_mouse_press(event):
+		alien_box.accept_event()
+		return
+	if XRiftAlienStatusUI.is_tap_press(event):
+		if event is InputEventScreenTouch and not XKeyMap.first_press(alien_box):
+			alien_box.accept_event()
+			return
 		alien_box.accept_event()
 		if alien_click_cb.is_valid():
 			alien_click_cb.call(battler, _alien_anchor_rect())
