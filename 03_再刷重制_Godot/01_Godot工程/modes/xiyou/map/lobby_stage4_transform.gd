@@ -392,25 +392,27 @@ static func _draws_self(item: CanvasItem) -> bool:
 
 func _lift(item: CanvasItem) -> void:
 	for row in _lifted:
-		if row[0] == item:
+		if is_instance_valid(row[0]) and row[0] == item:
 			return
 	_lifted.append([item, item.z_index, item.z_as_relative])
 
 
 func _apply_lifts() -> void:
 	for row in _lifted:
+		if not is_instance_valid(row[0]):
+			continue
 		var item: CanvasItem = row[0]
-		if is_instance_valid(item):
-			item.z_as_relative = false
-			item.z_index = LIVE_LIFT_Z
+		item.z_as_relative = false
+		item.z_index = LIVE_LIFT_Z
 
 
 func _restore_lifts() -> void:
 	for row in _lifted:
+		if not is_instance_valid(row[0]):
+			continue
 		var item: CanvasItem = row[0]
-		if is_instance_valid(item):
-			item.z_index = row[1]
-			item.z_as_relative = row[2]
+		item.z_index = row[1]
+		item.z_as_relative = row[2]
 	_lifted.clear()
 
 

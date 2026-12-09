@@ -83,6 +83,8 @@ func _run() -> void:
 		await _test_bgm_matrix()
 	if want("double_entry_and_map_change"):
 		await _test_double_entry_and_map_change()
+	if want("freed_lifted"):
+		await _test_freed_lifted_items()
 	if want("simple"):
 		await _test_simple()
 	if want("pixel_event"):
@@ -756,6 +758,83 @@ func _test_double_entry_and_map_change() -> void:
 					check("mapchange.%s_old_stream_not_resumed" % tag, map.bgm.stream != old_stream or not map.bgm.playing
 						or map.bgm.get_playback_position() < 1.0, [map._bgm_name])
 				await close(map)
+
+
+## T761 R1：被提层的活节点在热切前／演出中途被释放（随后跳过或离图），_apply_lifts / _restore_lifts 均不报 SCRIPT ERROR，且其余存活节点照常提层与复原
+func _test_freed_lifted_items() -> void:
+	# 1. 热切前释放一个节点，热切后中途再释放一个节点，然后按键跳过
+	var map := await open_s3_lobby()
+	var doomed_before := Node2D.new()
+	doomed_before.name = "T761DoomedBefore"
+	doomed_before.z_index = -6
+	map.add_child(doomed_before)
+	var doomed_mid := Node2D.new()
+	doomed_mid.name = "T761DoomedMid"
+	doomed_mid.z_index = -6
+	map.add_child(doomed_mid)
+	var survivor := Node2D.new()
+	survivor.name = "T761Survivor"
+	survivor.z_index = -6
+	survivor.z_as_relative = true
+	map.add_child(survivor)
+	var done := start(map)
+	var node := node_of(map)
+	var has_all := node != null and node._lifted.any(func(r): return is_instance_valid(r[0]) and r[0] == doomed_before) \
+		and node._lifted.any(func(r): return is_instance_valid(r[0]) and r[0] == doomed_mid) \
+		and node._lifted.any(func(r): return is_instance_valid(r[0]) and r[0] == survivor)
+	doomed_before.free()
+	await wait_until(func(): return node.hot_cut_done)
+	var lifted_ok := doomed_mid.z_index == T.LIVE_LIFT_Z and not doomed_mid.z_as_relative \
+		and survivor.z_index == T.LIVE_LIFT_Z and not survivor.z_as_relative
+	doomed_mid.free()
+	Input.parse_input_event(_key(KEY_ENTER, true))
+	Input.parse_input_event(_key(KEY_ENTER, false))
+	await wait_until(func(): return done[0])
+	await frames(2)
+	check("freed_lifted.skip_after_freed", has_all and lifted_ok and bool(map.stage4_last_run.get("skipped"))
+		and survivor.z_index == -6 and survivor.z_as_relative,
+		[has_all, lifted_ok, map.stage4_last_run, survivor.z_index, survivor.z_as_relative])
+	await close(map)
+
+	# 2. 热切后释放一个节点，随后同图重定位取消：存活节点照常复原，无 SCRIPT ERROR
+	map = await open_s3_lobby()
+	var doomed_same := Node2D.new()
+	doomed_same.name = "T761DoomedSame"
+	doomed_same.z_index = -6
+	map.add_child(doomed_same)
+	var survivor_same := Node2D.new()
+	survivor_same.name = "T761SurvivorSame"
+	survivor_same.z_index = -6
+	survivor_same.z_as_relative = true
+	map.add_child(survivor_same)
+	done = start(map)
+	node = node_of(map)
+	await wait_until(func(): return node.hot_cut_done)
+	var lifted_same := survivor_same.z_index == T.LIVE_LIFT_Z and not survivor_same.z_as_relative
+	doomed_same.free()
+	map.load_map(4, 14, 27, 2)
+	await frames(3)
+	check("freed_lifted.same_map_cancel", done[0] and lifted_same and bool(map.stage4_last_run.get("cancelled"))
+		and survivor_same.z_index == -6 and survivor_same.z_as_relative,
+		[done[0], lifted_same, map.stage4_last_run, survivor_same.z_index, survivor_same.z_as_relative])
+	await close(map)
+
+	# 3. 热切后释放一个节点，随后跨图离图取消：正常切图收尾，无 SCRIPT ERROR
+	map = await open_s3_lobby()
+	var doomed_leave := Node2D.new()
+	doomed_leave.name = "T761DoomedLeave"
+	doomed_leave.z_index = -6
+	map.add_child(doomed_leave)
+	done = start(map)
+	node = node_of(map)
+	await wait_until(func(): return node.hot_cut_done)
+	doomed_leave.free()
+	await map.load_map(132, 8, 12, 8)
+	await frames(3)
+	check("freed_lifted.other_map_leave", done[0] and bool(map.stage4_last_run.get("cancelled"))
+		and map.map_id == 132 and map._s4_transform == null,
+		[done[0], map.stage4_last_run, map.map_id, map._s4_transform])
+	await close(map)
 
 
 ## R1 P2-1：真事件（像素支）热切前同图重定位：旧解释器收掉（不往下跑 after）、凭据不续播，大厅立即落到四阶、放四阶曲。
