@@ -36,6 +36,7 @@ func _run() -> void:
 	for k in ["rift2", "rift3", "rift4"]:
 		if (k == "rift2" and rift >= 2) or (k == "rift3" and rift >= 3) or (k == "rift4" and rift >= 4):
 			XConfig.whisper_mark(k)
+	_apply_off(OS.get_environment("T785_OFF"))
 	var reps := int(OS.get_environment("T785_REPS")) if OS.get_environment("T785_REPS") != "" else 3
 	var only := OS.get_environment("T785_ONLY") if OS.get_environment("T785_ONLY") != "" else "all"
 	var troops := [2, 26, 22, 38, 145] if OS.get_environment("T785_TROOPS") == "" else Array(OS.get_environment("T785_TROOPS").split(",")).map(func(x): return int(x))
@@ -44,6 +45,10 @@ func _run() -> void:
 		for t in troops:
 			for r in reps:
 				_logic_case(int(t), r)
+	if only.contains("round"):
+		for t in troops:
+			for r in reps:
+				_round_case(int(t), r)
 	if only == "all" or only.contains("skills"):
 		_skill_sweep()
 	if only == "all" or only.contains("scene"):
@@ -263,3 +268,82 @@ func _skill_sweep() -> void:
 			rows.append([sid, str(rec.get("name", "")), ms, logs.size()])
 			logic.end_battle(0)
 		emit({"kind": "skills", "actor": id, "rows": rows})
+
+
+## 首回合全员（自动战斗）：开战状态 T785_STATES 个／人，逐次记选招与出手耗时
+func _round_case(troop: int, rep: int) -> void:
+	var s := _state()
+	var n_states := int(OS.get_environment("T785_STATES")) if OS.get_environment("T785_STATES") != "" else 14
+	var row := {"kind": "round", "troop": troop, "rep": rep}
+	var t := Time.get_ticks_usec()
+	var logic := XBattleLogic.new()
+	logic.setup(troop, s)
+	row.setup = _ms(t)
+	var ids := []
+	for id in range(10, 4000):
+		var r := XDB.rec("States", id)
+		if r.is_empty() or int(r.get("restriction", 0)) != 0 or not bool(r.get("removeAtBattleEnd", false)):
+			continue
+		ids.append(id)
+		if ids.size() >= n_states:
+			break
+	t = Time.get_ticks_usec()
+	for a in logic.actors:
+		for id in ids:
+			logic._state_add(a, id)
+	row.add_states = _ms(t)
+	for e in logic.enemies:
+		e._rates[0] *= 1000
+		e.recover_all()
+	logic.auto = true
+	t = Time.get_ticks_usec()
+	logic.troop_events()
+	logic.start_turn()
+	logic.take_turn_start_logs()
+	row.start = _ms(t)
+	var acts := []
+	var dec_total := 0.0
+	var act_total := 0.0
+	var guard := 0
+	while guard < 30:
+		guard += 1
+		var u := logic.next_subject()
+		if u == null or logic.is_over():
+			break
+		t = Time.get_ticks_usec()
+		var cmd := logic.decide(u)
+		var d := _ms(t)
+		t = Time.get_ticks_usec()
+		logic.act(u, cmd[0], cmd[1])
+		var a2 := _ms(t)
+		dec_total += d
+		act_total += a2
+		acts.append([logic.stable_id(u), int(cmd[0].id) if cmd[0] != null else 0, d, a2])
+	row.acts = acts
+	row.decide_total = snappedf(dec_total, 0.1)
+	row.act_total = snappedf(act_total, 0.1)
+	t = Time.get_ticks_usec()
+	logic.end_turn()
+	row.end_turn = _ms(t)
+	logic.end_battle(0)
+	emit(row)
+	XState.current = null
+
+
+## 对照用：按「类名.静态变量=值」逐项改开关（类不存在就跳过，旧版也能跑）。例：T785_OFF="XRimuru.REWORK=0,XQilinxing.ENABLED=0"
+func _apply_off(spec: String) -> void:
+	if spec == "":
+		return
+	var paths := {}
+	for g in ProjectSettings.get_global_class_list():
+		paths[str(g["class"])] = str(g.path)
+	for item in spec.split(","):
+		var kv := item.split("=")
+		var cv := kv[0].split(".")
+		if cv.size() != 2 or not paths.has(cv[0]):
+			emit({"kind": "off_skip", "item": item})
+			continue
+		var sc = load(paths[cv[0]])
+		var v = kv[1] == "1" if kv.size() > 1 else false
+		sc.set(cv[1], v)
+		emit({"kind": "off", "item": item, "now": sc.get(cv[1])})
