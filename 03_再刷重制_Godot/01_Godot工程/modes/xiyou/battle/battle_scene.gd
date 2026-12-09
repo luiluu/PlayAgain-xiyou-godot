@@ -3181,7 +3181,7 @@ func _hit_visual(l: Dictionary) -> bool:
 		_log_add(str(c.log))  # _logWindow.push('addText', 名字＋打出了＋label)
 	if t is XEnemy:
 		boss_hp.applied(t, float(view(t).hp))  # MOG_BossHP：Game_Action.apply 记命中的 Boss
-	combo.applied(l.user, t, hit, int(l.skill.get("damage", {}).get("type", 0)), XComboCounter.hit_value(l))
+	combo.applied(l.user, t, hit, int(l.skill.get("damage", {}).get("type", 0)), XComboCounter.hit_value(l), int(l.get("combo_hits", 1)))
 	if record and hit:
 		record.record(l.user, t, float(l.get("record_hp", l.hp)))
 	if not hit:
@@ -3195,6 +3195,9 @@ func _hit_visual(l: Dictionary) -> bool:
 		# 轮回困难 Establish 的附加伤害：先于本次伤害各弹一次（gainHp＋startDamagePopup）
 		for v in l.get("extra", []):
 			_popup(t, float(v), false)
+		# T766：合批多段弹字（保留每段暴击样式，受每目标 96 上限约束）
+		for ep in l.get("extra_popups", []):
+			_popup(t, float(ep[0]), bool(ep[1]))
 		# 弹的是 deselect 之前的结果（复活块清了结果槽，这一击的数字照弹），复活块自己的弹字跟在后面
 		var shown: Dictionary = l.get("shown", {"hp": l.hp, "mp": l.mp, "tp": l.get("tp", 0.0)})
 		# 本次结果的弹字行（popupQueue 中段，前后是行动中途拷下的弹字）
@@ -3202,9 +3205,10 @@ func _hit_visual(l: Dictionary) -> bool:
 		var mid: Array = q.slice(split, q.size() - (started.size() - split))
 		# hpAffected 时伤害为 0 也弹「0」（LGP startDamagePopup 按 hpAffected 拷 HP 行；正式版读数 s10250）；天启篇元素免疫已弹「无效」时不再叠「0」
 		if not bool(l.get("element_immune", false)) and (float(shown.hp) != 0.0 or l.has("popup_hp") or mid.any(func(row): return bool(row.get("hpAffected", false)))):
-			_popup(t, float(l.get("popup_hp", shown.hp)), l.critical)
-			# MV performDamage：敌人闪烁（requestEffect blink），角色做受伤动作
-			if float(shown.hp) > 0.0:
+			if not bool(l.get("suppress_main_popup", false)):
+				_popup(t, float(l.get("popup_hp", shown.hp)), l.critical)
+			# MV performDamage：敌人闪烁（requestEffect blink），角色做受伤动作；仅合批日志显式标记 batched_damaged 且开关开启时补判
+			if float(shown.hp) > 0.0 or (XXiaoyao.BATCH_HITS and bool(l.get("batched_damaged", false))):
 				_perform_damage(t)
 		if float(shown.mp) != 0.0:
 			_popup(t, float(shown.mp), false, "", true)
