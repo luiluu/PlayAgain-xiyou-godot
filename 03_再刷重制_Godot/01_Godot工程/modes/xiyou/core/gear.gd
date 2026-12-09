@@ -132,6 +132,108 @@ static func _higher_quality(top: Dictionary, item: Dictionary) -> Dictionary:
 	return top
 
 
+## T784（D345，Kyo 12-09 事项 157）：西游档装备品质＝底子和所有合进去的词条品质里最高的那档（星级、品质名、颜色都跟着 meta.quality 走）。
+## 原版 DreamX.RandomPrefixSuffix 合词条是 newItem.meta[k] = 词条.meta[k] 逐键覆盖，最后合进的那条定品质（星辰耀光·洪荒先合混沌神话 15、
+## 后合神话特效 14，落回★★）。高低先比七档、再比旧档（与 XSafeSell.rank 同序：12 超·神器高于 13 Mod专属）；ici 跟最高那条走，同档留现值。
+## 新掉落在 roll_item 末尾取一次，读档在 XState.from_dict 里迁移一次（只升不降、幂等，见 migrate_top_quality）。天启篇不走这里。
+## false 回到旧行为（只有 forced_affixes 非空时保档，T547 P1-1）。
+static var QUALITY_TOP_V784 := true
+static var last_quality_migrate := {}
+
+
+## 旧档 → 比较用的序（七档×16＋旧档）；没有或不是 0～15 的整数返回 -1
+static func quality_rank(q) -> int:
+	var t := str(q).strip_edges()
+	if q == null or not t.is_valid_int() or int(t) < 0 or int(t) > 15:
+		return -1
+	return XQuality.grade_of(int(t)) * 16 + int(t)
+
+
+## base_meta（底子模板的 meta）和 item.affixIds 各词条里品质最高的那条；比 item 现在的品质高才返回 {quality, ici}，否则 {}
+static func top_quality(item: Dictionary, base_meta: Dictionary) -> Dictionary:
+	var meta = item.get("meta")
+	if not meta is Dictionary:
+		return {}
+	var best := quality_rank(meta.get("quality"))
+	var out := {}
+	var sources := [base_meta]
+	for a in item.get("affixIds", []):
+		if a is Dictionary:
+			sources.append(XDB.rec(str(a.get("table", "Weapons" if str(item.get("kind", "")) == "weapon" else "Armors")), int(a.get("id", 0))).get("meta", {}))
+	for m in sources:
+		if not m is Dictionary or not m.has("quality"):
+			continue
+		var r := quality_rank(m.quality)
+		if r > best:
+			best = r
+			out = {"quality": m.quality, "ici": m.get("ici")}
+	return out
+
+
+static func _apply_top(item: Dictionary, top: Dictionary) -> void:
+	item.meta["quality"] = top.quality
+	if top.ici == null:
+		item.meta.erase("ici")
+	else:
+		item.meta["ici"] = top.ici
+
+
+## 不参加品质重算的实例：天启篇实例、云裳天衣（天衣品质有意不随普通词条）、魔冠（describe 自定 12／14／15）、三法宝（固定 9）
+static func quality_exempt(item: Dictionary) -> bool:
+	return item.has("tianqi_affixes") or item.has("qiyin") or item.has("tq_reward") or XYunshang.is_robe(item) \
+		or XDemonCrown.is_gear(item) or not XThreeGrowth.spec_of(item).is_empty()
+
+
+## 读档迁移：背包、仓库、身上穿的武器防具按 affixIds 重算品质，只升不降；坏件、缺字段的跳过。is_tq 为真（天启篇档）整段不跑。
+## 返回 {before: 读前品质低于应有档的件数, changed: [instanceId…], after: 迁移后仍低的件数, scanned, skipped}
+static func migrate_top_quality(s: XState, is_tq: bool) -> Dictionary:
+	var stat := {"before": 0, "changed": [], "after": 0, "scanned": 0, "skipped": 0}
+	last_quality_migrate = stat
+	if not QUALITY_TOP_V784 or s == null or is_tq:
+		return stat
+	var all := s.gear.duplicate()
+	for a in s.actors.values():
+		all.append_array(a.raw_equip_list())
+	for w in s.warehouses.values():
+		if not w is Dictionary:
+			continue
+		var groups = w.get("items", {})
+		if not groups is Dictionary:
+			continue
+		for list in groups.values():
+			if list is Array:
+				for v in list:
+					all.append(v)
+	var seen := []
+	var todo := []
+	for item in all:
+		if not item is Dictionary or seen.any(func(x): return is_same(x, item)):
+			continue
+		seen.append(item)
+		var kind := str(item.get("kind", ""))
+		if (kind != "weapon" and kind != "armor") or not item.get("affixIds") is Array or (item.affixIds as Array).is_empty() \
+				or not item.get("meta") is Dictionary or quality_exempt(item):
+			continue
+		stat.scanned += 1
+		var b := template(kind, int(item.get("base", 0)))
+		if b.is_empty():
+			stat.skipped += 1
+			continue
+		var top := top_quality(item, b.get("meta", {}))
+		if not top.is_empty():
+			todo.append([item, top])
+	stat.before = todo.size()
+	for pair in todo:
+		_apply_top(pair[0], pair[1])
+		stat.changed.append(str(pair[0].get("instanceId", "")))
+	for pair in todo:
+		if not top_quality(pair[0], template(str(pair[0].kind), int(pair[0].get("base", 0))).get("meta", {})).is_empty():
+			stat.after += 1
+	if stat.before > 0:
+		print("[T784] 装备品质重算：扫描 %d 件，读前偏低 %d 件，已升 %d 件，迁移后仍偏低 %d 件，跳过 %d 件" % [stat.scanned, stat.before, stat.changed.size(), stat.after, stat.skipped])
+	return stat
+
+
 static func _affix_table(item: Dictionary) -> String:
 	var meta: Dictionary = item.get("meta", {})
 	if meta.has("prefixSuffixUseWeaponDatabase"):
@@ -146,6 +248,8 @@ static func roll_item(item: Dictionary, owner: XState = null, replacement_rows :
 	if item.is_empty(): return {}
 	var definition: Dictionary = item.get("equipment", {})
 	var table := _affix_table(item)
+	var top_v784 := QUALITY_TOP_V784 and not XTianqi.active(owner if owner != null else XState.current)
+	var base_meta: Dictionary = (item.get("meta", {}) as Dictionary).duplicate() if top_v784 else {}
 	var top := {}  # forced_affixes 非空时记合入词条里品质最高那条的 quality／ici，合并完不许被低品质随机行降档（T547 P1-1）
 	for forced in forced_affixes:
 		var rec := XDB.rec(str(forced.table), int(forced.id))
@@ -171,6 +275,10 @@ static func roll_item(item: Dictionary, owner: XState = null, replacement_rows :
 			item.meta["ici"] = top.ici
 	if XTestMode.boost_depth > 0:
 		XTestMode.roll_affixes(item, rows, table)  # 测试模式：掉落装备词缀加速
+	if top_v784:  # T784：底子和全部词条里最高的那档（不耗随机数；forced 与随机行都在 affixIds 里）
+		var best := top_quality(item, base_meta)
+		if not best.is_empty():
+			_apply_top(item, best)
 	# YEP_CoreEngine 备注参数覆盖合并值；原版处理完这些标签才掷属性浮动。
 	_apply_note_params(item)
 	var variance := int(item.get("meta", {}).get("Random Variance", definition.get("variance",0)))

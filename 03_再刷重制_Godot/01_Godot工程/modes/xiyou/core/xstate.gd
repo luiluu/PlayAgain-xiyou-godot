@@ -1063,6 +1063,7 @@ static func from_dict(d: Dictionary) -> XState:
 	s.garou = XGarou.from_save(d.get("codexGarou"))
 	XImportedBalance.migrate_party(s, is_tq)  # installImportedBalanceRuntime extractSaveContents 包装：停用角色挪出队伍与出战栏（T708 R2 P2-3：显式传目标档模式 is_tq）
 	XGear.revert_exclusive_affixes(s)  # v0.57 extractSaveContents 包装：旧专武前缀武器转回普通装备（开关 XGear.EXCLUSIVE_V056）
+	XGear.migrate_top_quality(s, is_tq)  # T784：西游档已有装备品质按底子与全部词条取最高档，只升不降（开关 XGear.QUALITY_TOP_V784）
 	XYomiJingliu.after_load(s)  # 镜流 extractSaveContents 包装：整理技能、清放血累计
 	XLiuying.after_load(s)  # 流萤 extractSaveContents 包装：按等级、进阶学忘
 	XShieldLedger.clear_all()  # 护盾账本 extractSaveContents 包装：清空
