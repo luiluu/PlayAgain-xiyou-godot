@@ -43,6 +43,10 @@ static var _tex_cache := {}
 
 var hp_source: Callable   # (enemy) -> {hp, mhp, dead}：画面读数
 var busy_source: Callable  # () -> bool：对话窗忙（$gameMessage.isBusy）
+var logic_source: Callable # () -> XBattleLogic：本场战斗逻辑（供异化状态读取，可空）
+var alien_hover_cb: Callable  # (enemy, anchor_rect: Rect2, hovered: bool)
+var alien_click_cb: Callable  # (enemy, anchor_rect: Rect2)
+var alien_expanded_source: Callable  # (enemy) -> bool：当前是否展开了该敌人的完整说明
 
 var battler = null        # 条现在跟着的 Boss
 var layout_alpha := 0     # 0…255，框、条、名、数字共用
@@ -66,6 +70,9 @@ var _face_tex: Texture2D = null
 var _base_y := 0.0
 var _enemies: Array = []   # 开战时的敌群（同一个数组，现身／变身后再挑）
 var _shown_id := 0         # 名字、头像对应的敌人编号
+var alien_box: XMVCanvas   # T781：首领血条下方的异化状态条（非异化或天启篇隐藏）
+var _alien_layout: Dictionary = {}
+var _alien_sig := ""
 
 
 static func params() -> Dictionary:
@@ -240,11 +247,23 @@ func _build() -> void:
 	_name_canvas.position = Vector2(_num("平移-boss名 X", 36.0), _num("平移-boss名 Y", 23.0))
 	_name_canvas.painter = _paint_name
 	add_child(_name_canvas)
+	alien_box = XMVCanvas.new()
+	alien_box.position = Vector2(0.0, 80.0)
+	alien_box.size = Vector2(XRiftAlienStatusUI.BOSS_BAR_W, 24.0)
+	alien_box.clip_contents = false
+	alien_box.mouse_filter = Control.MOUSE_FILTER_STOP
+	alien_box.visible = false
+	alien_box.painter = _paint_alien
+	alien_box.mouse_entered.connect(_on_alien_mouse.bind(true))
+	alien_box.mouse_exited.connect(_on_alien_mouse.bind(false))
+	alien_box.gui_input.connect(_on_alien_input)
+	add_child(alien_box)
 	_name_text = _enemy_name(battler)
 	_shown_id = int(battler.enemy_id)
 	hp_red = _read(battler).mhp
 	hp_number = 0.0
 	_refresh_number()
+	_sync_alien_bar()
 
 
 func _read(e) -> Dictionary:
@@ -350,7 +369,82 @@ func step() -> void:
 	if _name_canvas != null:
 		_name_canvas.modulate.a = layout_alpha / 255.0
 		_name_canvas.queue_redraw()
+	_sync_alien_bar()
 	queue_redraw()
+
+
+## T781：当前首领的异化状态展示包（非异化、未显示或天启篇为空）
+func alien_status() -> Dictionary:
+	if battler == null or ended_flag:
+		return {}
+	var lg = logic_source.call() if logic_source.is_valid() else null
+	return XRiftAlien.enemy_status(battler, lg)
+
+
+## T781：异化状态条占用的额外纵向高度（供下方 XBossStatusPanel 自动下移让出空间；无异化时恒为 0）
+func alien_bar_height() -> float:
+	if alien_box == null or not alien_box.visible or layout_alpha <= 0 or _alien_layout.is_empty():
+		return 0.0
+	return float(_alien_layout.get("height", 0.0)) + 4.0
+
+
+func _alien_anchor_rect() -> Rect2:
+	if alien_box == null:
+		return Rect2()
+	var base := position
+	var p := get_parent()
+	if p is Node2D:
+		base += (p as Node2D).position
+	return Rect2(base + alien_box.position, alien_box.size)
+
+
+func _on_alien_mouse(entered: bool) -> void:
+	if alien_box == null or not alien_box.visible or battler == null:
+		return
+	if alien_hover_cb.is_valid():
+		alien_hover_cb.call(battler, _alien_anchor_rect(), entered)
+
+
+func _on_alien_input(event: InputEvent) -> void:
+	if alien_box == null or not alien_box.visible or battler == null:
+		return
+	if XRiftAlienStatusUI.is_emulated_mouse_press(event):
+		alien_box.accept_event()
+		return
+	if XRiftAlienStatusUI.is_tap_press(event):
+		if event is InputEventScreenTouch and not XKeyMap.first_press(alien_box):
+			alien_box.accept_event()
+			return
+		alien_box.accept_event()
+		if alien_click_cb.is_valid():
+			alien_click_cb.call(battler, _alien_anchor_rect())
+
+
+func _sync_alien_bar() -> void:
+	if alien_box == null:
+		return
+	var st := alien_status()
+	if st.is_empty() or layout_alpha <= 0 or not visible:
+		alien_box.visible = false
+		_alien_layout = {}
+		_alien_sig = ""
+		return
+	var expanded := bool(alien_expanded_source.call(battler)) if alien_expanded_source.is_valid() else false
+	var sig := "%d|%s|%s" % [battler.get_instance_id(), str(st.get("line", "")), "1" if expanded else "0"]
+	alien_box.visible = true
+	alien_box.modulate.a = layout_alpha / 255.0
+	if sig != _alien_sig:
+		_alien_sig = sig
+		_alien_layout = XRiftAlienStatusUI.layout_bar(st, XRiftAlienStatusUI.BOSS_BAR_W, 13, 2, XRiftAlienStatusUI.BOSS_BAR_W)
+		alien_box.size = Vector2(float(_alien_layout.get("width", XRiftAlienStatusUI.BOSS_BAR_W)), float(_alien_layout.get("height", 24.0)))
+		alien_box.queue_redraw()
+
+
+func _paint_alien(c: XMVCanvas) -> void:
+	if _alien_layout.is_empty():
+		return
+	var expanded := bool(alien_expanded_source.call(battler)) if alien_expanded_source.is_valid() else false
+	XRiftAlienStatusUI.paint_bar(c, Rect2(Vector2.ZERO, c.size), _alien_layout, 1.0, expanded)
 
 
 func _fade() -> void:
