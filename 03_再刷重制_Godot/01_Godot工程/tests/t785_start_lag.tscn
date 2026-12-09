@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/t785_start_lag.gd" id="1"]
+
+[node name="T785StartLag" type="Node"]
+script = ExtResource("1")
