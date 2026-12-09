@@ -415,6 +415,7 @@ const GROUPS := [
 		{"key": "achievement", "name": "成就", "cmd": "achievement", "desc": "查看成就"}]},
 	{"key": "system", "name": "系统", "art": "system", "icon": 688, "items": [{"key": "save", "name": "存档", "cmd": "save", "desc": "保存当前进度"},
 		{"key": "options", "name": "设置", "cmd": "options", "desc": "画面、声音、挂机与操作"},
+		{"key": "redeem", "name": "兑换码", "cmd": "redeem", "hide": "redeem", "desc": "输入兑换码领取奖励"},
 		{"key": "feedback", "name": "反馈", "cmd": "feedback", "desc": "提交问题和建议"},
 		{"key": "game_end", "name": "返回标题", "cmd": "gameEnd", "desc": "回到标题画面"}]},
 ]
@@ -1115,6 +1116,8 @@ static func hide_rule(rule: String, s: XState = null) -> bool:
 			return XTianqiPetHide.active(s)
 		"alien":
 			return XAlienBattle.hidden()  # 同旧菜单 XMenu.commands()（O-283）
+		"redeem":
+			return not XRedeemCode.on(s)  # T786 兑换码：只在西游档、开关开着时显示
 	return false
 
 
