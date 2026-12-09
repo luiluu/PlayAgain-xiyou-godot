@@ -376,7 +376,7 @@ static func _p43_meta_rank(t: String) -> int:
 
 
 static func _p43_body_rank(t: String) -> int:
-	if _re("^(?:基础)?伤害[：:]", t):
+	if _re("^(?:基础)?伤害[：:]", t) or (_legacy_note_fix_on() and _re("^伤害公式[：:]", t)):
 		return 0
 	if _re("^(?:条件|限制|代价|时点)[：:]", t):
 		return 2
@@ -949,13 +949,41 @@ static func _prices(obj: Dictionary, rows: Array) -> void:
 
 
 static var _pos_re: RegEx
+static var _pos_no_size_re: RegEx
+## T770：容错原版 <pos=...> 备注行漏写 size=（如西游档五河琴里 10056 聚合炮），并把「伤害公式：」归入公式组（如西游档 7327）。
+## 仅在非天启篇生效（not XTianqi.active），天启篇说明卡零改动。回退：LEGACY_NOTE_FIX = false。
+static var LEGACY_NOTE_FIX := true
+
+
+static func _legacy_note_fix_on() -> bool:
+	return LEGACY_NOTE_FIX and not XTianqi.active(XState.current)
+
 
 ## RJO.HE.processExtraDescParams：插在当时的位置（位置数组不随插入更新，所以同位置后插的在前）
 static func _extra_row(rows: Array, pos: Array, line: String, normal: String) -> void:
 	if _pos_re == null:
 		_pos_re = RegEx.create_from_string("(?i)<pos=(.+) text=(.+) size=(.+) color=(.+) line=(true|false) align=(0|1|2)>")
 	var m := _pos_re.search(line)
-	if m == null:
+	var size := ""
+	var color := ""
+	var line_flag := ""
+	var align_str := ""
+	if m != null:
+		size = m.get_string(3)
+		color = m.get_string(4)
+		line_flag = m.get_string(5)
+		align_str = m.get_string(6)
+	elif _legacy_note_fix_on():
+		if _pos_no_size_re == null:
+			_pos_no_size_re = RegEx.create_from_string("(?i)<pos=(.+) text=(.+) color=(.+) line=(true|false) align=(0|1|2)>")
+		m = _pos_no_size_re.search(line)
+		if m == null or m.get_string(2).to_lower().contains("size="):
+			return
+		size = "18"
+		color = m.get_string(3)
+		line_flag = m.get_string(4)
+		align_str = m.get_string(5)
+	else:
 		return
 	var text := m.get_string(2)
 	if text.contains("DreamX_bonus"):
@@ -964,10 +992,8 @@ static func _extra_row(rows: Array, pos: Array, line: String, normal: String) ->
 	var at: int = {"AN": pos[0], "AD": pos[1], "AP": pos[2], "APs": pos[3], "AC": pos[4]}.get(p, -1)
 	if at == -1:
 		at = int(p) if p.is_valid_int() else 0
-	var size := m.get_string(3)
-	var color := m.get_string(4)
 	var row := [text, OTHER_SIZE if size == "normalsize" else int(float(size)), normal if color == "normalcolor" else color,
-		m.get_string(5).to_lower() == "true", int(m.get_string(6))]
+		line_flag.to_lower() == "true", int(align_str)]
 	rows.insert(clampi(at, 0, rows.size()), row)
 
 
@@ -1198,6 +1224,8 @@ static func _is_growth(t: String) -> bool:
 
 
 static func _is_formula(t: String) -> bool:
+	if _legacy_note_fix_on() and _re("^伤害公式[：:=＝]", t):
+		return true
 	return _re("^(?:基础治疗|基础护盾|伤害|真实伤害|斩击|体术|自动斩击|每段(?:基础)?|基础伤害|基式|有效魔攻|有效双防|蓄势附加伤害|阶位系数|魄倍率|冠冕倍率|形态系数|防御系数|速度加成|倍率|术式威力|生命增量|魔法增量|魔攻增量)[：:=＝]", t) or _re("^[＋+×－−-]", t)
 
 
@@ -1849,7 +1877,7 @@ static func section_tags(rows: Array, obj := {}) -> Array:
 					tag = "info" if _re("^(?:攻击属性|伤害属性)[：:]", t) else "affix"
 				elif XCharacterHelp.SECTION_BY_CODE.has(code):
 					tag = XCharacterHelp.SECTION_BY_CODE[code]
-				elif _re("^(?:基础)?伤害[：:]", t) or _re("^[＋+×]", t):
+				elif _re("^(?:基础)?伤害[：:]", t) or (_legacy_note_fix_on() and _re("^伤害公式[：:]", t)) or _re("^[＋+×]", t):
 					tag = "formula"
 				elif _re("^成长[：:]", t):
 					tag = "growth"
@@ -1906,7 +1934,8 @@ static func skin_card_data(rows: Array, obj := {}) -> Dictionary:
 					if lt == "":
 						continue
 					if SECTION_LABELS.has(tag):
-						lt = RegEx.create_from_string(SECTION_LABELS[tag]).sub(lt, "")
+						var label_re: String = "^伤害(?:公式)?[：:]\\s*" if (tag == "formula" and _legacy_note_fix_on()) else str(SECTION_LABELS[tag])
+						lt = RegEx.create_from_string(label_re).sub(lt, "")
 					buckets[tag].append({"text": lt, "color": _section_color(tag, _css(str(rows[i][2]))),
 						"dim": tag == "effect" and _re(XLiuyingHelp.LOCKED_ROW, _js_trim(ln))})
 	var sections := []
