@@ -1,7 +1,9 @@
 extends Node
 ## 【cc·T785 探针，只量不断言】西游档 0.05.01 后「进战斗、放技能前卡一会儿」排查（Kyo 12-09 玩家反馈，队伍流萤＋三霄＋嫦娥）。
-## 跑法：godot --headless --audio-driver Dummy --path <工程> res://tests/t785_start_lag.tscn
-## 环境变量：T785_REPS（默认 3）、T785_ONLY=logic|scene|all（默认 all）、T785_TROOPS="2,22,..."、T785_RIFT=2|3|4（默认 4）。
+## 放在 04_验证（跟 T574 的量数脚本一样不进 tests/，云端选测不跑）。跑法：复制到 <工程>/tests/，配一个根节点挂本脚本的 t785_start_lag.tscn，
+## godot --headless --audio-driver Dummy --path <工程> res://tests/t785_start_lag.tscn（看窗口量去掉 --headless）。
+## 环境变量：T785_REPS（默认 3）、T785_ONLY=logic,scene,skills,round,micro,floor,batch 任选几项（默认 all）、T785_TROOPS="2,22,..."、
+## T785_RIFT=2|3|4（默认 4）、T785_OFF="类.开关=0,…"（量开关两态）、T785_FLOORS／T785_PER（floor 模式取哪几层、每层几群）、T785_NSTATES（batch 每人几个开战状态）。
 ## 输出一行一条 T785 {...} JSON，最后 TEST_RESULT。只用 0.04.10 补丁线就有的接口，三个版本都能跑。
 const PARTY := [179, 100, 101, 102, 156]  # 流萤、云霄、琼霄、碧霄、嫦娥
 var out := []
