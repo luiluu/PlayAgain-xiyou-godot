@@ -485,11 +485,16 @@ func run_seq_ce_checkpoint() -> Array:
 			break
 		while _runner != null:
 			var ce_batch := CMD313_BATCH and _runner.has_meta("common_event") and int(_runner.get_meta("common_event")) in [2478, 2479, 2480, 2481, 2482] and state != null and not XTianqi.active(state)
+			var _t774_hold_prev := XActor._hold_on
 			if ce_batch:
+				if XActor.SKILLS_HOLD:
+					XActor._hold_on = true
 				XActor.batch_begin()
 			var r := _runner.advance()
 			if ce_batch:
 				XActor.batch_end()
+				if not _t774_hold_prev and XActor._hold_on:
+					XActor.hold_off()
 			var rl := _runner.take_logs()
 			logs.append_array(rl)
 			match str(r.kind):
@@ -528,8 +533,9 @@ func _start_battle_effects() -> void:
 		for b in state.members():
 			if b != null and b.runtime_result is Dictionary and b.runtime_result.has("removedStates"):
 				b.runtime_result.removedStates = []
+	var _t774_hold_prev := XActor._hold_on
 	if CMD313_BATCH and state != null and not XTianqi.active(state) and XActor.SKILLS_HOLD:
-		XActor._hold_on = true  # T774：西游档开战阶段即启用 T576 技能表保留，避免开战被动与领域 CE 反复现算技能表
+		XActor._hold_on = true  # T774：西游档开战阶段临时启用 T576 技能表保留，避免开战被动反复现算；末尾还原，保持 setup 后 _hold_on=false
 	XStateEffects.battle_units = {"actors": actors, "enemies": enemies}
 	XStateEffects.force_critical = false
 	XStateEffects.force_depth = 0
@@ -562,6 +568,8 @@ func _start_battle_effects() -> void:
 	battle_start_effects = {"members": snapshots, "journal": _battle_resources.journal.duplicate(true), "error": _battle_resources.error}
 	_battle_resources.publish()
 	_battle_resources = null
+	if not _t774_hold_prev and XActor._hold_on:
+		XActor.hold_off()
 
 func _operation_resources(b: XBattler) -> XResourceContext:
 	var resources := _action_resources if _action_resources != null else _battle_resources
@@ -2098,11 +2106,16 @@ func _drive_events_body() -> Array:
 			_runner = XBattleEventRunner.new(self, pages[found].get("list", []), _check.first)
 			_runner.set_meta("page", found)
 		var ce_batch := CMD313_BATCH and _runner.has_meta("common_event") and int(_runner.get_meta("common_event")) in [2478, 2479, 2480, 2481, 2482] and state != null and not XTianqi.active(state)
+		var _t774_hold_prev := XActor._hold_on
 		if ce_batch:
+			if XActor.SKILLS_HOLD:
+				XActor._hold_on = true
 			XActor.batch_begin()
 		var r := _runner.advance()
 		if ce_batch:
 			XActor.batch_end()
+			if not _t774_hold_prev and XActor._hold_on:
+				XActor.hold_off()
 		var rl := _runner.take_logs()
 		logs.append_array(rl)
 		if end_turn_audit:

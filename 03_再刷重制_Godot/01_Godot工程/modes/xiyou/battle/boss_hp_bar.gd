@@ -104,14 +104,21 @@ static func is_listed(enemy_id: int) -> bool:
 	return boss_list().has(enemy_id)
 
 
+## Z.bossHpEnemy（仅原版 v0.37 范围，不含 T774 补齐）
+static func _is_v037_extended(enemy_id: int) -> bool:
+	if not RANGE_V037 or is_listed(enemy_id):
+		return false
+	if not _ext_cache.has(enemy_id):
+		_ext_cache[enemy_id] = _in_extended_range(enemy_id)
+	return bool(_ext_cache[enemy_id])
+
+
 ## Z.bossHpEnemy：神兵之仙（WEAPON_BOSS 或备注标签）或在心魔／天劫／心魔训练敌群里；插件名单里的不算（_codexZqBossHp＝没有 _bosshp_meter）
 ## T774：西游档额外把带 <Hide HP Gauge> 却未录入 MOG_BossHP 的敌人与【剑道争锋】全套挑战 NPC 纳入显示层首领血条。
 static func is_extended(enemy_id: int) -> bool:
 	if not RANGE_V037 or is_listed(enemy_id):
 		return false
-	if not _ext_cache.has(enemy_id):
-		_ext_cache[enemy_id] = _in_extended_range(enemy_id)
-	if bool(_ext_cache[enemy_id]):
+	if _is_v037_extended(enemy_id):
 		return true
 	if XIYOU_MISSING_BOSS_HP and (XState.current == null or not XTianqi.active(XState.current)):
 		if not _xiyou_ext_cache.has(enemy_id):
@@ -150,9 +157,10 @@ static func _in_extended_range(enemy_id: int) -> bool:
 	return false
 
 
-## 敌人头上的小血条：YEP 的 hpGaugeVisible，再加上 v0.37 的 hpGaugeVisible 包装（显示首领血条的敌人不出小血条）
+## 敌人头上的小血条：YEP 的 hpGaugeVisible，再加上 v0.37 的 hpGaugeVisible 包装（仅原版 v0.37 范围压掉小血条；
+## T774 补齐的 56 个 <Hide HP Gauge> 敌人自身 hp_gauge_visible 已为 false，E#2003 保持与原版 hp_gauge_oracle 一致）
 static func small_gauge_visible(e) -> bool:
-	return e.hp_gauge_visible() and not is_extended(int(e.enemy_id))
+	return e.hp_gauge_visible() and not _is_v037_extended(int(e.enemy_id))
 
 
 static func face_name(enemy_id: int) -> String:

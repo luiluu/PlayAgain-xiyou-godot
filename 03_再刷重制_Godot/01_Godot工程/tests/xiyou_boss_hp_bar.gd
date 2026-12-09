@@ -447,7 +447,7 @@ func _run() -> void:
 		steps(jbar, 2)
 		check("t774_jiandao_%d_bar" % eid, XBossHpBar.is_extended(eid) and not XBossHpBar.is_listed(eid)
 			and not jbar.is_meter(je) and jbar.battler == je and jbar.visible and jbar.layout_alpha == 255
-			and not XBossHpBar.small_gauge_visible(je), [eid, XBossHpBar.is_extended(eid), jbar.visible, jbar.layout_alpha])
+			and XBossHpBar.small_gauge_visible(je) == je.hp_gauge_visible(), [eid, XBossHpBar.is_extended(eid), jbar.visible, jbar.layout_alpha])
 		jbar.queue_free()
 	# 12b. 十三层守层者（114 圣骑士·瑟伦、872 求道者·狗逍遥）原名单内均正常显示
 	for g_id in [114, 872]:
