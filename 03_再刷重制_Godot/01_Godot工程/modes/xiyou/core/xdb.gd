@@ -261,11 +261,12 @@ static func rec(name: String, id: int) -> Dictionary:
 		out = XXufeng.rec(name, id, out)  # 西游档徐凤年重做副本（仅西游档分派，不动共享原表、不串天启篇，T440）
 	if XXiyouNerf.xiyou_save_on() and XXiyouNerf.touches(name, id):
 		out = XXiyouNerf.rec(name, id, out)  # 西游档离群削弱副本：琴里／非天（仅西游档分派，天启篇零改动，T465）
-	if XQilinxing.xiyou_save_on() and XQilinxing.touches(name, id):
+	# T785：下面三家先判只看常量的 touches() 再判档（0.05.01 是先判档；两边都只读，结果相同）
+	if XQilinxing.touches(name, id) and XQilinxing.xiyou_save_on():
 		out = XQilinxing.rec(name, id, out)  # 西游档 142 天海麒麟星移植漏项与坏点修复副本（仅西游档分派，天启篇零改动，T702）
-	if XXiyouForgeBooks.xiyou_save_on() and XXiyouForgeBooks.touches(name, id):
+	if XXiyouForgeBooks.touches(name, id) and XXiyouForgeBooks.xiyou_save_on():
 		out = XXiyouForgeBooks.rec(name, id, out)  # 西游档锻造书修复副本（仅西游档分派，天启篇零改动，T757）
-	if XRimuru.xiyou_save_on() and XRimuru.touches(name, id):
+	if XRimuru.touches(name, id) and XRimuru.xiyou_save_on():
 		out = XRimuru.rec(name, id, out)  # 西游档利姆露重做副本（仅西游档分派，不动共享原表、不串天启篇，T708）
 	if XTianqiElements.touches(name, id):
 		out = XTianqiElements.rec(name, id, out)  # 天启篇元素重做：技能转属、被动转属、自然书改名
@@ -280,6 +281,12 @@ static func rec(name: String, id: int) -> Dictionary:
 ## 道具、公共事件另有西游档才改名的乌鸦配方（CROW_BLUEPRINT_*），不走快路。一次行动几千次取记录，每次省掉约 8 µs 的层层判档。
 ## 回退：XIYOU_REC_FAST = false（全走下面的整条链）；专项 xiyou_t574_lag 逐表逐号比对两条路返回同一个对象。
 static var XIYOU_REC_FAST := true
+## T785：0.05.01 在快路末尾加了麒麟星（T702）、利姆露（T708）两层，每次取记录各多调一次 touches()（静态调用＋按表名匹配，
+## 一次约 0.3～0.5 µs），开战加状态、出招时取记录几千次，两层合计让 rec 慢了约一半。这两家快路会走到的表（道具、公共事件不走快路）
+## 里 touches() 只看常量，所以按「表名→每号一字节」记下来（4＝已算过、1＝麒麟星、2＝利姆露），同一号只算一次；改不改仍按原顺序、原门判断，结果相同。
+## 回退：XActor.GATE_HOIST = false（每次照 0.05.01 现算）。专项 xiyou_t785_hot_gate 逐表逐号比对记下的位与现算的 touches()。
+static var _new_touch := {}
+static var _NO_BITS := PackedByteArray()
 static func _rec_xiyou(name: String, id: int, t: Array) -> Dictionary:
 	if t[id] == null:
 		return {}
@@ -290,6 +297,22 @@ static func _rec_xiyou(name: String, id: int, t: Array) -> Dictionary:
 		out = XXufeng.rec(name, id, out)
 	if XXiyouNerf.touches(name, id) and XXiyouNerf.xiyou_save_on():
 		out = XXiyouNerf.rec(name, id, out)
+	if XActor.GATE_HOIST:
+		var pb: PackedByteArray = _new_touch.get(name, _NO_BITS)
+		if pb.size() != t.size():
+			pb = PackedByteArray()
+			pb.resize(t.size())
+			_new_touch[name] = pb
+		var bits := pb[id]
+		if bits == 0:
+			bits = 4 | (1 if XQilinxing.touches(name, id) else 0) | (2 if XRimuru.touches(name, id) else 0)
+			_new_touch[name][id] = bits
+		if bits != 4:
+			if bits & 1 and XQilinxing.xiyou_save_on():
+				out = XQilinxing.rec(name, id, out)
+			if bits & 2 and XRimuru.xiyou_save_on():
+				out = XRimuru.rec(name, id, out)
+		return out
 	if XQilinxing.touches(name, id) and XQilinxing.xiyou_save_on():
 		out = XQilinxing.rec(name, id, out)
 	if XRimuru.touches(name, id) and XRimuru.xiyou_save_on():

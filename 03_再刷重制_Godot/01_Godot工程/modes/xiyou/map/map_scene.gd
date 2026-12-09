@@ -2111,7 +2111,9 @@ func start_battle(troop_id: int, can_escape: bool, can_lose: bool, random_encoun
 		XSound.system(7)  # Scene_Map.launchBattle：SoundManager.playBattleStart（Battle1）
 	var hud_was := hud.visible
 	hud.visible = false
+	XBattlePerf.begin(troop_id)  # T785：开战耗时记录（只发行包西游档，收场写进存档目录）
 	var shot := await _snapshot()
+	XBattlePerf.mark("snapshot")
 	XPartySkills.battle_start(XState.current)  # BattleManager.startBattle 包装：装备学技能变了刷共享、成员变了刷羁绊
 	last_battle_troop = troop_id
 	last_battle_shot = null

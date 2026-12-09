@@ -423,6 +423,11 @@ static var STATES_MEMO_XIYOU_KEY := true
 static func _states_memo_xiyou_tag() -> int:
 	if not STATES_MEMO_XIYOU_KEY:
 		return 0
+	if XActor.GATE_HOIST:  # T785：四项都是「开关 and 有当前档 and 不是天启篇」，档位只判一次，结果同下面逐项调
+		var cur := XState.current
+		if cur == null or XTianqi.active(cur):
+			return 0
+		return (1 if XXufeng.REWORK else 0) | (2 if XXiyouNerf.ENABLED else 0) | (4 if XQilinxing.ENABLED else 0) | (8 if XRimuru.REWORK else 0)
 	return (1 if XXufeng.xiyou_save_on() else 0) | (2 if XXiyouNerf.xiyou_save_on() else 0) | (4 if XQilinxing.xiyou_save_on() else 0) | (8 if XRimuru.xiyou_save_on() else 0)
 
 func _states_memo_list() -> Array:
