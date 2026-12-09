@@ -833,6 +833,8 @@ func _skill_cost_floor(a: XBattler, skill: Dictionary, panel: bool) -> Dictionar
 		return cost
 	var share := percent_share(a, skill)
 	var r := consume_reduce(a, skill)
+	if XRaven.capped_mp_reduce(a, skill, a.mcr, r) != r:
+		return cost  # T775（R2）：西游档渡鸦专属主动技综合加耗已按 ×2.0 封顶，不再重复套 PERCENT_FLOOR
 	if share <= 0.0 or r >= PERCENT_FLOOR:
 		return cost
 	var floored := _skill_cost(a, skill, panel, PERCENT_FLOOR - r)
@@ -865,7 +867,8 @@ func _skill_cost(a: XBattler, skill: Dictionary, panel: bool, shift: float) -> D
 	cost = {"mp": XSkillMastery.cost(a, skill, "mp", int(cost.mp)), "tp": XSkillMastery.cost(a, skill, "tp", int(cost.tp))}  # YEP_SkillMasteryLevels skillMpCost／TpCost 包装
 	if a is XActor:
 		var reduce := consume_reduce(a, skill, shift)
-		cost.mp = floori(cost.mp * (1.0 - reduce / 100.0))
+		var mp_reduce := reduce if panel else XRaven.capped_mp_reduce(a, skill, a.mcr, reduce)
+		cost.mp = floori(cost.mp * (1.0 - mp_reduce / 100.0))
 		cost.tp = floori(cost.tp * (1.0 - reduce / 100.0))
 	cost = {"mp": XMira.cost(a, skill, int(cost.mp)), "tp": XMira.cost(a, skill, int(cost.tp))}  # 米拉禁忌 skillMpCost／skillTpCost 包装：主动技 ×0.75
 	cost.tp = XSukuna.tp_cost(a, skill, int(cost.tp))  # 宿傩 skillTpCost 包装：领域中解／捌减半（种族包装在外）
@@ -3151,7 +3154,7 @@ func _invoke(u: XBattler, skill: Dictionary, t: XBattler) -> Array:
 			XGarou.applied(u, skill, u, r, true)  # 饿狼 apply 包装：反射回饿狼自己照样记帧，行动结束对自己加解析、进化 +1（DV，审查 42 P3-2，参照 raven_reflect_probe refg.*）
 			XRaven.applied(self, u, skill, u, r, true)  # 渡鸦 Game_Action.apply 包装：反射回渡鸦自己时同一个 Game_Action 照样记帧（鸦啄回 MP、黑暗侵蚀、狩猎／回响追加伤害落在渡鸦身上），原版实测 raven_reflect_probe
 		return [{"type": "reflect", "user": u, "target": t}] + rs
-	var cnt := t.cnt if XDamage.is_physical(skill) and t.is_alive() and not _restricted(t) and not sure and not XGarou.no_counter(t) and not XTianqiFukong.uncounterable(u) else 0.0  # 饿狼 itemCnt 包装：不被原生反击；T648 芙空红光路滞空不被反击（5.3 挂点 6）
+	var cnt := t.cnt if XDamage.is_physical(skill) and t.is_alive() and not _restricted(t) and not sure and not XGarou.no_counter(t) and not XTianqiFukong.uncounterable(u) and not XYomiJingliu.no_counter(u, skill) else 0.0  # 饿狼 itemCnt 包装：不被原生反击；T648 芙空红光路滞空不被反击（5.3 挂点 6）；T775 西游档黄泉 4 专属技免反击
 	if cnt > 0.0:
 		var cut := XTianqiWeakB2.counter_cut(self, t)  # 天启篇弱者专属词条批 2B 布兰德瓦登「掷矛邀战」：戴着时扣掉反击 1162 那 30%（别的来源不动）
 		if cut > 0.0:
