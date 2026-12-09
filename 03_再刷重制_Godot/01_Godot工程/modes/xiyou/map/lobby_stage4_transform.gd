@@ -41,6 +41,9 @@ const COLLAPSE_SEED := 0x743
 const DEBRIS_MAX := 120
 const ROOTS_GROWTH_PATH := "res://content/lobby/hall_stage4_roots_growth.png"
 const INPUT_LAYER := 87   # 地图黑幕（80）之上、三阶漫画（88）之下
+const SFX_BUS := "XiyouStage4Transform"
+const SFX_LIMITER_CEILING_DB := -1.5
+const SFX_LIMITER_RELEASE := 0.1
 
 ## 测试用：无头时用一张占位图当快照，让流程照完整版跑（不验像素）；关着时无头一律走路径④
 static var TEST_FAKE_SNAPSHOT := false
@@ -112,6 +115,9 @@ var _echo_guard := false
 var _sfx: Array[AudioStreamPlayer] = []
 var _cues := []              # [[时刻, 名字, 音量 0..1, 音调 0..2]]
 var _cue_index := 0
+var sfx_played := 0          # 已实际发声的 cue 数（T761：全量发声，0 丢弃）
+var sfx_dropped := 0         # 未能发声的 cue 数（应恒为 0）
+var sfx_played_names: Array[String] = []
 var _first_frame := true
 var _finished_emitted := false
 var _started_ms := 0
@@ -386,25 +392,27 @@ static func _draws_self(item: CanvasItem) -> bool:
 
 func _lift(item: CanvasItem) -> void:
 	for row in _lifted:
-		if row[0] == item:
+		if is_instance_valid(row[0]) and row[0] == item:
 			return
 	_lifted.append([item, item.z_index, item.z_as_relative])
 
 
 func _apply_lifts() -> void:
 	for row in _lifted:
+		if not is_instance_valid(row[0]):
+			continue
 		var item: CanvasItem = row[0]
-		if is_instance_valid(item):
-			item.z_as_relative = false
-			item.z_index = LIVE_LIFT_Z
+		item.z_as_relative = false
+		item.z_index = LIVE_LIFT_Z
 
 
 func _restore_lifts() -> void:
 	for row in _lifted:
+		if not is_instance_valid(row[0]):
+			continue
 		var item: CanvasItem = row[0]
-		if is_instance_valid(item):
-			item.z_index = row[1]
-			item.z_as_relative = row[2]
+		item.z_index = row[1]
+		item.z_as_relative = row[2]
 	_lifted.clear()
 
 
@@ -774,48 +782,75 @@ func _draw_debris() -> void:
 		_debris_node.draw_rect(Rect2(d.p - Vector2(s, s) * 0.5, Vector2(s, s)), c)
 
 
-# —— 音效（复用库内 SE，独立播放器，跳过或结束立即停）——
+# —— 音效（复用库内 SE，按 cue 独立播放器零丢弃＋子总线硬限幅防削波，跳过或结束立即停）——
+
+## 专属子总线（挂在 XiyouSE 前，受玩家 SE 音量与静音控制；加一道 -1.5 dBFS 硬限幅保证 True Peak <= -1 dBFS）
+static func ensure_sfx_bus() -> String:
+	XConfig.ensure_loaded()
+	XAudio.ensure_buses()
+	var idx := AudioServer.get_bus_index(SFX_BUS)
+	if idx < 0:
+		AudioServer.add_bus()
+		idx = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(idx, SFX_BUS)
+		AudioServer.set_bus_send(idx, XAudio.bus("SE"))
+	var has_limiter := false
+	for e in AudioServer.get_bus_effect_count(idx):
+		if AudioServer.get_bus_effect(idx, e) is AudioEffectHardLimiter:
+			has_limiter = true
+			break
+	if not has_limiter:
+		var lim := AudioEffectHardLimiter.new()
+		lim.pre_gain_db = 0.0
+		lim.ceiling_db = SFX_LIMITER_CEILING_DB
+		lim.release = SFX_LIMITER_RELEASE
+		AudioServer.add_bus_effect(idx, lim)
+	return SFX_BUS
+
 
 func _build_sfx() -> void:
-	for i in 4:
+	var bus_name := ensure_sfx_bus()
+	if simple:
+		_cues = [[0.0, "Darkness3", 0.45, 0.8], [0.5, "Earth4", 0.55, 1.0]]
+	else:
+		_cues = [[0.0, "Darkness3", 0.45, 0.8], [0.8, "Earth2", 0.45, 1.0], [0.8, "Absorb2", 0.48, 0.6], [2.0, "Earth2", 0.58, 1.0]]
+		var at := 3.2
+		var i := 0
+		while at < 6.0:
+			_cues.append([at, "Collapse%d" % (i % 4 + 1), 0.24, 1.0])
+			at += _rng.randf_range(0.25, 0.4)
+			i += 1
+		_cues.append([4.5, "Crash", 0.55, 1.0])
+		for b in [3.7, 4.9, 5.6]:
+			_cues.append([b, "Break", 0.34, 1.0])
+		_cues.append_array([[6.0, "Earth4", 0.48, 1.0], [6.0, "Darkness1", 0.22, 1.0], [6.4, "Absorb1", 0.45, 0.5], [7.3, "Absorb1", 0.45, 0.5]])
+		_cues.sort_custom(func(a, b): return a[0] < b[0])
+	for k in _cues.size():
 		var p := AudioStreamPlayer.new()
-		p.name = "Stage4Sfx%d" % i
-		XAudio.bind(p, "SE")
+		p.name = "Stage4Sfx%d" % k
+		p.bus = bus_name
 		add_child(p)
 		_sfx.append(p)
-	if simple:
-		_cues = [[0.0, "Darkness3", 0.5, 0.8], [0.5, "Earth4", 0.6, 1.0]]
-		return
-	_cues = [[0.0, "Darkness3", 0.5, 0.8], [0.8, "Earth2", 0.55, 1.0], [0.8, "Absorb2", 0.6, 0.6], [2.0, "Earth2", 0.75, 1.0]]
-	var at := 3.2
-	var i := 0
-	while at < 6.0:
-		_cues.append([at, "Collapse%d" % (i % 4 + 1), 0.7, 1.0])
-		at += _rng.randf_range(0.25, 0.4)
-		i += 1
-	_cues.append([4.5, "Crash", 0.85, 1.0])
-	for b in [3.7, 4.9, 5.6]:
-		_cues.append([b, "Break", 0.5, 1.0])
-	_cues.append_array([[6.0, "Earth4", 0.7, 1.0], [6.0, "Darkness1", 0.3, 1.0], [6.4, "Absorb1", 0.6, 0.5], [7.3, "Absorb1", 0.6, 0.5]])
-	_cues.sort_custom(func(a, b): return a[0] < b[0])
 
 
 func _play_cues() -> void:
 	while _cue_index < _cues.size() and float(_cues[_cue_index][0]) <= t:
-		var cue: Array = _cues[_cue_index]
+		var idx := _cue_index
+		var cue: Array = _cues[idx]
 		_cue_index += 1
 		if frozen or t - float(cue[0]) > 0.3:
 			continue
 		var path := XDB.audio_path("se", str(cue[1]))
-		if path == "":
+		if path == "" or idx >= _sfx.size():
+			sfx_dropped += 1
 			continue
-		for p in _sfx:
-			if not p.playing:
-				p.stream = load(path)
-				p.volume_db = linear_to_db(float(cue[2]))
-				p.pitch_scale = float(cue[3])
-				p.play()
-				break
+		var p := _sfx[idx]
+		p.stream = load(path)
+		p.volume_db = linear_to_db(float(cue[2]))
+		p.pitch_scale = float(cue[3])
+		p.play()
+		sfx_played += 1
+		sfx_played_names.append(str(cue[1]))
 
 
 func _stop_sfx() -> void:
@@ -1038,4 +1073,4 @@ func state() -> Dictionary:
 	return {"t": t, "hot_cut": hot_cut_done, "skipped": skipped, "degraded": degraded, "done": done,
 		"ground": is_instance_valid(_ground_sprite), "front": is_instance_valid(_front_sprite),
 		"old_vortex": is_instance_valid(_old_vortex), "viewports": viewport_count(), "debris": debris_spawned,
-		"lifted": _lifted.size(), "simple": simple}
+		"lifted": _lifted.size(), "simple": simple, "sfx_total": _cues.size(), "sfx_played": sfx_played, "sfx_dropped": sfx_dropped}

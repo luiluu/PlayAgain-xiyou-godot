@@ -2,7 +2,7 @@
 
 - **依据**：私密设计仓 `重制设定/三阶到四阶_利姆露现身漫画_分镜_v0.3.md`（§2.3、§3.3、§5、§8 卡 5）、`重制设定/重制版_大厅四阶设计稿_v0.5.md`（§4.2、§4.7、§6.2）以及拍板 `D317`、`D322`、`D325`（总长 `32.5s`、12 处叠字定稿、26px 显式语义断行、`devour` 句「刚才的化形怪…」）。
 - **接入代码**：`modes/xiyou/ui/rift4_anim.gd`（`XRift4Anim`）、`modes/xiyou/core/rift.gd`、`modes/xiyou/map/mv_script.gd`、`modes/xiyou/map/map_scene.gd`。三层回退开关：`XRift.STAGE4` / `XRift.RIFT4_ANIM` / `XRift4Anim.ENABLED`。西游档专属（全入口 `XTianqi.active` 守卫，天启篇零改动）。
-- **压缩与跨平台一致硬约束**：19 份 `.webp.import` 全部强制 `compress/mode=1`（有损 WebP、`compress/lossy_quality=0.85`、`mipmaps/generate=false`、`vram_texture=false`，严禁 VRAM 压缩 `mode=2`），确保 Mac／Windows／Android 三平台补丁 `.pck` 逐字节一致。实测 20 份源资产合计 **2.26 MB**，Godot 导入产物合计 **2.21 MB**（19 份 `.ctex` **2.01 MB** ＋ 1 份 `.oggvorbisstr` **0.21 MB**）。
+- **压缩与跨平台一致硬约束**：19 份 `.webp.import` 全部强制 `compress/mode=1`（有损 WebP、`compress/lossy_quality=0.85`、`mipmaps/generate=false`、`vram_texture=false`，严禁 VRAM 压缩 `mode=2`），确保 Mac／Windows／Android 三平台补丁 `.pck` 逐字节一致。实测 20 份源资产合计 **2.33 MB**，Godot 导入产物合计 **2.28 MB**（19 份 `.ctex` **2.01 MB** ＋ 1 份 `.oggvorbisstr` **0.27 MB**，T761 重混 P11 段后较初版增量 `+68.2 KB`）。
 
 ## 素材清单与来历
 
@@ -27,4 +27,4 @@
 | 17 | `rift4_r6_settle.webp` | `R6_暴食收势.png` | 保留透明 Alpha，Lanczos 缩 `880×880` RGBA WebP q88（alpha q100） | `880×880` RGBA | P10 收势透明前景 |
 | 18 | `rift4_r5c_portrait.webp` | `R5c_利姆露微笑立绘B_定妆.jpg` | 1024² 胸像 `(0,42,1024×938)` → Lanczos 缩 `640×586` WebP q88 | `640×586` | P11a～c 左侧破边微笑残格 |
 | 19 | `rift4_r2b_lurk.webp` | `R2_四阶化形怪_v2.png` | 保留透明 Alpha，整图 Lanczos 缩 `768×768` RGBA WebP q88（alpha q100，不裁切以保眼带坐标 `×0.75` 对齐） | `768×768` RGBA | P4 深渊群眼＋P5 深渊背景 |
-| 可选 | `rift4_comic_sfx.ogg` | 复用工程既有 BGS（`Darkness`）与 24 个 SE 按分镜 v0.3 §5＋D325 `32.5s` 时间轴混音 | 立体声 `44.1kHz` Ogg Vorbis 96kbps，`32.50s`（含 P9 末 `16.70–17.00s` 严格 `0.30s` 静音蓄力窗，P11 轻柔托底，大厅 BGM 由凭据托管至演出收尾释放） | `32.50s` OGG | 全片同步音效轨（不入 `REQUIRED_ASSETS`，缺失静音续播） |
+| 可选 | `rift4_comic_sfx.ogg` | 复用工程既有 BGS（`Darkness`）与 SE 按分镜 v0.3 §5＋D325 `32.5s` 时间轴混音（T761 补齐 P11 轻快魔素收束／25.7s 余颤／27.2s 轻风／30.2s 纸屑散尾音与微响托底） | 立体声 `44.1kHz` Ogg Vorbis 96kbps，`32.50s`（含 P9 末 `16.70–17.00s` 静音蓄力窗，P11 连续托底零死寂且响度对齐三阶 P11，大厅 BGM 由凭据托管至演出收尾释放） | `32.50s` OGG | 全片同步音效轨（不入 `REQUIRED_ASSETS`，缺失静音续播） |
