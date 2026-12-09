@@ -21,8 +21,8 @@
   - `modes/xiyou/ui/help_card.gd`、`gear_detail.gd`、`skin/skin_equip_page.gd`、`skin/skin_gear_detail.gd`：说明卡、插槽页、装备页右侧卡片及换装预览显示当前生效宝珠共鸣套名与效果。
 - 测试与量数：
   - 新增单测 `tests/xiyou_tianqi_t764_orb_sets.{gd,tscn}`（R1 扩至 29/29 全过，含 P2 必中物理元素技吃剑魄与火元素 `hitType=1` 排除、P3-1 追加释放／反击／跨与同行动者嵌套 `execute`／裸 `apply` 消耗与 `preview` 不消耗、P3-2 附伤计入 `record_hp` 且击杀钩子可见、P3-3 `orb_capped` 按本次攻击侧防算），同步 `tests/xiyou_tianqi_t674_orb_sets.gd`（24/24 全过）；
-  - 本机专项与静态检查全过：`xiyou_tianqi_t764_orb_sets` 29/29、`xiyou_tianqi_t674_orb_sets` 24/24、`xiyou_tianqi_ledger` 85/85、`xiyou_tianqi_ledger_p3` 44/44、`xiyou_orbs` 63/63、`xiyou_determinism` 310/310（首轮 UI 专项 `xiyou_orb_shop_ui` 27/27、`xiyou_tianqi_orbs` 60/60、`xiyou_help_card` 1075/1075、`xiyou_gear_detail` 56/56）；`语法检查.py`（1387 个 `.gd` 0 问题）、`天启篇数据校验.py` 全部通过、`发行空壳.py check` 0（103 脚本 1111 函数）；
-  - 云端选测：首轮 `--mode full`（917 场景、16 片，提交 `87b5f9b5cd`）全绿 https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/48247720865 ；R1 按 12-09 新规矩跑云端 `--affected`（结果待填入）；
+  - 本机专项与静态检查全过：`xiyou_tianqi_t764_orb_sets` 29/29、`xiyou_tianqi_t674_orb_sets` 24/24、`xiyou_tianqi_ledger` 85/85、`xiyou_tianqi_ledger_p3` 44/44、`xiyou_orbs` 63/63、`xiyou_determinism` 310/310（首轮 UI 专项 `xiyou_orb_shop_ui` 27/27、`xiyou_tianqi_orbs` 60/60、`xiyou_help_card` 1075/1075、`xiyou_gear_detail` 56/56）；`语法检查.py`（1387 个 `.gd` 0 问题）、`天启篇数据校验.py` 全部通过、`发行空壳.py check` 0（103 脚本 1111 函数）、`工具回归.py` 25/25 通过；
+  - 云端选测：首轮 `--mode full`（917 场景、16 片，提交 `87b5f9b5cd`）全绿 https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/48247720865 ；R1 按 12-09 新规矩跑云端 `--affected`（473 场景、16 片，基准 `87b5f9b5cd`，提交 `e0b12a1e78`）全绿通过 https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/48267639339 （最长一片 17.6 分钟）；
   - 新增 D271 五档×3 种子实测脚本 `tests/virtual_player/t764_orb_sets_bench.{gd,tscn}`，首轮跑完 5 组 150 场，R1 返修后重跑剑魄组 30 场（`jianpo_off`/`jianpo_on`，0 中止），原始 JSON 与对比报告入仓 `00_项目管理/归档/交付截图/xa_t764/`。
 
 ## 交接板
@@ -98,4 +98,5 @@
 - `87b5f9b5c` T764：实装天启篇宝珠十套共鸣小功能（v0.3）、UI 显示、总账附伤登记与专项测试
 - `33fe2e18b` T764：提交 D271 五档三种子实测归档（150 场）与交付单 luiluu_xa-t764.md
 - `8a3d06994` T764：补齐两个新增测试脚本 .gd.uid 与交付单共用函数逐处结论
-- （本提交）T764 R1：统一剑魄物理元素口径并重测、修齐剑魄消耗与附伤统计/击杀顺序及单侧触顶统计
+- `e0b12a1e7` T764 R1：统一剑魄物理元素口径并重测、修齐剑魄消耗与附伤统计/击杀顺序及单侧触顶统计
+- （本提交）T764 R1：补写云端选测 run 48267639339 与工具回归结果入交付单
