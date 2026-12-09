@@ -981,8 +981,10 @@ func _test_stage4_pixel_paths() -> void:
 	var pieces := _s4_ground_fixtures(true)
 	var atlases := _s4_vortex_fixtures()
 	XLobbyStage4Transform.TEST_FAKE_SNAPSHOT = DisplayServer.get_name() == "headless"
+	var old_r4_enabled := XRift4Anim.ENABLED
 	for comic_enabled in [false, true]:
 		XRift.RIFT4_ANIM = comic_enabled
+		XRift4Anim.ENABLED = false   # 本段专项测双像素路径（RIFT4_ANIM=false 顶层 / RIFT4_ANIM=true 运行时 411 Else 回退）
 		XLobbyCorruption.STAGE4_ENABLED = false
 		XConfig.whisper_mark("rift4")
 		var entry := Vector2i(4, 16) if comic_enabled else Vector2i(14, 29)
@@ -991,7 +993,14 @@ func _test_stage4_pixel_paths() -> void:
 		var fx := map.lobby_fx
 		var ev := fx._event_by_id(XRift.RIFT4)
 		var commands: Array = XRift._rift4_event().pages[1].list
-		var hook := commands.find_custom(func(c): return c.code == 355 and c.parameters[0] == "CodexRift4.transformLobby();")
+		var search_from := 0
+		if comic_enabled:
+			search_from = commands.find_custom(func(c): return c.code == 411)
+		var hook := -1
+		for idx in range(maxi(search_from, 0), commands.size()):
+			if commands[idx].code == 355 and commands[idx].parameters[0] == "CodexRift4.transformLobby();":
+				hook = idx
+				break
 		check("s4.pixel.hook_inside_correct_branch_%s" % comic_enabled, hook > 1
 			and commands[hook - 1].code == 223 and commands[hook - 2].code == 205 and commands[hook + 1].code == 101
 			and commands[hook].indent == int(comic_enabled))
@@ -1037,6 +1046,7 @@ func _test_stage4_pixel_paths() -> void:
 		check("s4.pixel.completes_%s" % comic_enabled, not map.busy and XState.current.self_switch(4, XRift.RIFT4, "A"),
 			[map.running_event_id, map.busy, XState.current.self_switch(4, XRift.RIFT4, "A")])
 		await close(map)
+	XRift4Anim.ENABLED = old_r4_enabled
 	XRift.RIFT4_ANIM = true
 	XLobbyStage4Transform.TEST_FAKE_SNAPSHOT = false
 	for res: Resource in pieces + atlases:
