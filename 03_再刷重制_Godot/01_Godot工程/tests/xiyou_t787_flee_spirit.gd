@@ -115,7 +115,7 @@ func _test_definitions_and_art() -> void:
 	check("def_troop_exists", not tr.is_empty() and (tr.get("members", []) as Array).size() == 1, tr)
 	check("def_item_exists", not ir.is_empty(), ir.size())
 	check("def_item_name_exact", str(ir.get("name", "")) == "一份反馈", ir.get("name"))
-	check("def_item_desc_exact", str(ir.get("description", "")) == "上面只潦草地写了两个字：很卡。——有价值，但不多。", ir.get("description"))
+	check("def_item_desc_exact", str(ir.get("description", "")) == "上面只潦草地写了两个字：很卡。\n——有价值，但不多。", ir.get("description"))
 	check("def_item_sell_price_250", XItemMarks.selling_price(ir) == 250, XItemMarks.selling_price(ir))
 	check("def_item_can_sell", XItemMarks.can_sell(ir), ir.get("price"))
 	check("def_skill_exists", not sr.is_empty(), sr.size())
@@ -157,9 +157,14 @@ func _test_encounter_and_save_persistence() -> void:
 	check("enc_roll_hit_low", XFleeSpirit.roll_encounter(s, 116, 0.01), true)
 	check("enc_roll_miss_high", not XFleeSpirit.roll_encounter(s, 116, 0.50), false)
 
-	# 进战斗即标记已遇，哪怕之后不击杀／自己逃跑也不再来
-	_setup_spirit_battle(s, 1)
-	check("enc_marked_seen_on_battle", XFleeSpirit.has_seen(s), s.flags.get(XFleeSpirit.SEEN_FLAG))
+	# 开战不记已遇：玩家自己逃跑、没等它先跑不算遇过，之后还能再遇到
+	var b_seen := _setup_spirit_battle(s, 1)
+	check("enc_not_seen_on_battle_start", not XFleeSpirit.has_seen(s) and XFleeSpirit.can_encounter(s, 116), s.flags.get(XFleeSpirit.SEEN_FLAG))
+	check("enc_player_escape_not_seen", not XFleeSpirit.has_fled(b_seen.logic) and not XFleeSpirit.has_seen(s) and s.item_count(XFleeSpirit.ITEM_ID) == 0, s.flags.get(XFleeSpirit.SEEN_FLAG))
+	# 它跑掉才算用掉这一次
+	b_seen.logic.act(b_seen.logic.actors[0], _custom_damage_skill("999999", 1, 0, 1), b_seen.spirit)
+	XFleeSpirit.check_after_step(b_seen.logic)
+	check("enc_marked_seen_on_flee", XFleeSpirit.has_fled(b_seen.logic) and XFleeSpirit.has_seen(s), s.flags.get(XFleeSpirit.SEEN_FLAG))
 	check("enc_never_again_same_save", not XFleeSpirit.can_encounter(s, 116) and not XFleeSpirit.roll_encounter(s, 116, 0.0), XFleeSpirit.can_encounter(s, 116))
 
 	# 存档读回后保持已遇状态
@@ -386,11 +391,14 @@ func _test_battle_scene_message_and_finish() -> void:
 			var sp: XEnemy = scene.logic.enemies[0]
 			var logs := scene.logic.act(scene.logic.actors[0], _custom_damage_skill("999999", 1, 0, 1), sp)
 			await scene._play(logs)
-			if XFleeSpirit.has_fled(scene.logic) and result_box[0] < 0:
-				await scene._flee_spirit_end()
 			break
 		if result_box[0] >= 0:
 			break
+	# 不手动收尾：让 XBattleScene._main 自己发现逃跑并走 _flee_spirit_end，等它发出 finished
+	for _f in range(600):
+		if result_box[0] >= 0:
+			break
+		await get_tree().physics_frame
 
 	var captured_text := ""
 	for item in XMessageBox.transcript:
@@ -403,6 +411,7 @@ func _test_battle_scene_message_and_finish() -> void:
 	check("scene_finished_result_1", result_box[0] == 1, result_box[0])
 	check("scene_no_exp_gained", s.battle_members().map(func(a): return int(a.exp_total)) == exp0, exp0)
 	check("scene_got_feedback_item", s.item_count(XFleeSpirit.ITEM_ID) == 1, s.item_count(XFleeSpirit.ITEM_ID))
+	check("scene_marked_seen_after_flee", XFleeSpirit.has_seen(s), s.flags.get(XFleeSpirit.SEEN_FLAG))
 	scene.queue_free()
 	for _k in range(3):
 		await get_tree().process_frame
@@ -431,10 +440,22 @@ func _test_item_use_and_shop_sell() -> void:
 		bag._item = rows[idx].rec
 		check("bag_feedback_usable", bag._usable(bag._item), bag._item)
 		bag._use_direct()
+		check("item_use_notice_mentions_250", str(bag._notice.get("text", "")) == XFleeSpirit.USE_NOTICE and str(bag._notice.get("text", "")).contains("250 金币"), bag._notice)
 	check("item_use_consumes_1", s.item_count(XFleeSpirit.ITEM_ID) == 1, s.item_count(XFleeSpirit.ITEM_ID))
 	check("item_use_gives_250_gold", s.gold == 1250, s.gold)
 	bag.queue_free()
 	await get_tree().process_frame
+
+	# 详情窗：不显示购买价 500，只显示出售价 250；说明里的「。」不落单（句号前有内容、断行在「——」前）
+	var price_rows: Array = []
+	XHelpCard._prices(XDB.rec("Items", XFleeSpirit.ITEM_ID), price_rows)
+	var price_texts := price_rows.map(func(r): return str(r[0]))
+	check("help_no_buy_price_only_sell_250", price_texts == ["出售价格：250"], price_texts)
+	var other_rows: Array = []
+	XHelpCard._prices({"price": 500, "sellPrice": 250, "id": 3064, "itypeId": 1}, other_rows)
+	check("help_other_items_keep_buy_price", str(other_rows[0][0]) == "购买价格：500", other_rows)
+	var desc_lines := str(XDB.rec("Items", XFleeSpirit.ITEM_ID).get("description", "")).split("\n")
+	check("desc_period_not_alone", desc_lines.size() == 2 and desc_lines[1] == "——有价值，但不多。" and desc_lines[0].ends_with("很卡。"), desc_lines)
 
 	# 2) 在商店出售逻辑中卖出剩下 1 个「一份反馈」→ 数量 0、金币再 +250
 	var rec := XDB.rec("Items", XFleeSpirit.ITEM_ID)

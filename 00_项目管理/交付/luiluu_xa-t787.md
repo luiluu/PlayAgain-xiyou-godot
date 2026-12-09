@@ -19,7 +19,7 @@
   2. 在「方桌大厅」（`Map004`）最上方坐标 `(14, 4)` 的神魔之塔传送门选择「进入该层」，即可进入 `20层 喜乐天`；
   3. 首次进入自动解锁传送点，后续随时可打开「地图传送」直接传到 `20层 喜乐天`；此外从「食人魔的晚宴」「深渊:魔王之渊」「深渊:魔神之渊」「深渊:未知存在」及「神魔战场」退出时也会回到该图。
 - **选图理由**：20 层是中后期进入天界层的门户，图内集中了求道者（破枷锁）、五大传承人、强化研究员、剑道争锋及多个副本／神魔战场出入口，属于中后期玩家高频往返、常规刷怪且不卡任何主线节点的开放地图；且不改动原版 `Map116` 的 `encounterList` 与地图怪物预览，只在随机遇敌触发时低概率替换。
-- **遇敌概率与唯一性**：当前设为随机遇敌时 `5%` 概率触发（`XFleeSpirit.ENCOUNTER_CHANCE = 0.05`，走独立随机源，不消耗原版 `world_random()` 遇敌序列）；每个存档仅遇一次，进战斗即记入 `XState.flags["_fleeSpiritSeen"] = true`，之后无论如何收场不再刷出。老存档缺该键时默认未遇，读档正常。
+- **遇敌概率与唯一性**：当前设为随机遇敌时 `5%` 概率触发（`XFleeSpirit.ENCOUNTER_CHANCE = 0.05`，走独立随机源，不消耗原版 `world_random()` 遇敌序列）；每个存档仅遇一次，**它逃跑那一刻**才记入 `XState.flags["_fleeSpiritSeen"] = true`（cc 核查口径：玩家自己在战斗里逃跑、没等它先跑不算遇过，之后还能再遇到）。老存档缺该键时默认未遇，读档正常。
 
 ### 玩家可见文字汇总（全照 Kyo 12-09 最终定稿，一字不改）
 
@@ -37,7 +37,7 @@
 | 掉落道具说明 | `上面只潦草地写了两个字：很卡。——有价值，但不多。` |
 | 道具图标内手写字（T788） | `很卡` |
 
-注：上述玩家可见文字不含敏感开发术语；背包使用道具的结果提示沿用原有 `XItemBagReturn` 通用提示；更新说明不在本单编写，由总装发补丁时由 cc 统一给出。
+注：上述玩家可见文字不含敏感开发术语；背包使用「一份反馈」的提示改为专句「已生效：一份反馈（获得 250 金币）」；详情窗不显示购买价（买不到），只显示出售价格 250；说明文字在「很卡。」后换行，避免句号落单；更新说明不在本单编写，由总装发补丁时由 cc 统一给出。
 
 ### 并入的 T788 正式美术资源与占位回落说明
 
@@ -63,8 +63,8 @@
 - **发行空壳检查**：`python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check` → 102 个脚本，1087 个函数都有（退出码 0）。
 - **工具快速回归**：`python3 03_再刷重制_Godot/07_开发环境/工具回归.py` → 25/25 全部通过（退出码 0）。
 - **本机核心专项**（`--audio-driver Dummy`，单实例串行）：
-  - `tests/xiyou_t787_flee_spirit.tscn`（窗口截屏版含 T788 正式图）：134/134 通过（headless 版 126/126 通过）；覆盖：定义／无称号／正式图尺寸 81×103 与 32×32／NoElite／不进图鉴／挂机不误逃／演出普攻伤害接近 0／20层 喜乐天低概率遇敌／每存档一次／逃了不再来／读老存档正常／开战 3 选 1 台词／半血炼化攻防降为 1 且不重复触发／单下超高伤、普通多段、行动序列多段+HP -100%+ADD STATE 1、反击、持续伤害 DoT、即死状态 1、直接 `_die`/`add_state(1)`/`hp=0` 全路径打不死留 1 血必定逃跑／第 3 回合开始自动逃跑／实机 `XBattleScene` 弹两行普通消息窗并按结果 1 收尾、无击杀无经验／背包使用 +250 金币、商店卖出 +250 金币／启封档隔离／常规战斗零改动／`XFleeSpirit.ENABLED = false` 回退支。
-  - `tests/xiyou_determinism.tscn`：310/310 通过。
+  - `tests/xiyou_t787_flee_spirit.tscn`（窗口截屏版含 T788 正式图）：134/134 通过（headless 版 126/126 通过）；覆盖：定义／无称号／正式图尺寸 81×103 与 32×32／NoElite／不进图鉴／挂机不误逃／演出普攻伤害接近 0／20层 喜乐天低概率遇敌／每存档一次／它跑掉后不再来／玩家自己逃跑不算遇过／读老存档正常／开战 3 选 1 台词／半血炼化攻防降为 1 且不重复触发／单下超高伤、普通多段、行动序列多段+HP -100%+ADD STATE 1、反击、持续伤害 DoT、即死状态 1、直接 `_die`/`add_state(1)`/`hp=0` 全路径打不死留 1 血必定逃跑／第 3 回合开始自动逃跑／实机 `XBattleScene` 弹两行普通消息窗并按结果 1 收尾、无击杀无经验／背包使用 +250 金币、商店卖出 +250 金币／启封档隔离／常规战斗零改动／`XFleeSpirit.ENABLED = false` 回退支。
+  - `tests/xiyou_determinism.tscn`：本机跑 372/372 通过（修正：该测试比的是「同种子、画面设置不同结果一致」，**不覆盖遇敌与逃跑之灵**；随机数不受影响由代码阅读和开关对比确认，非该测试覆盖）。
   - `tests/xiyou_item_list.tscn`：38/38 通过。
 - **云端选测**（提交 `c0ae94ad68`，分支 `ci/luiluu/xa-t787`，基准 `6d9136683c`）：整轮 922 个场景、16 片全部通过（最长一片 26.3 分钟；偶发重跑通过 2 项：`xiyou_floor_reach080.tscn`、`xiyou_tianqi_enemy_ai_scene.tscn`），运行页：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/48292415520
 
@@ -93,7 +93,7 @@
 | `XBattler.hp` setter / `_add_state` / `add_new_state` | 15 处（`git grep -nE '[^[:alnum:]_](add_new_state\|_add_state)[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/modes/xiyou/*.gd'`） | 仅在 `XFleeSpirit.is_protected_spirit(self)`（敌号 9601 且已武装）时拦截 `< 1.0` 与状态 1；其余所有角色与敌人零开销直通 |
 | `XEnemy.add_state` / `setup` / `_param_raw` | 42 处（`git grep -nE '[^[:alnum:]_](add_state\|_param_raw)[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/modes/xiyou/*.gd'`） | 均以 `XFleeSpirit.is_spirit(self)`（敌号 9601）为首检条件，其余所有敌人全部直通原路径，云端 922 场景全过 |
 | `XResourceContext._set_resource` | 3 处（`git grep -nE '[^[:alnum:]_]_set_resource[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/modes/xiyou/*.gd'`） | 3 处调用均在 `resource_context.gd` 内部；新增 `XFleeSpirit.final_loss` 对非 9601 目标原样返回 `loss`，不影响原版与启封档结算 |
-| `XBattleLogic.is_won` / `is_over` / `_die` / `setup` / `_start_turn_body` / `_act_body` / `end_turn` / `_execute` | 39 处（`git grep -nE '[^[:alnum:]_](is_won\|is_over\|_die)[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/modes/xiyou/*.gd'`） | 全部钩子以 `XFleeSpirit.has_fled(self)` / `is_spirit` 为快返守卫，非逃跑之灵战斗零分支改动；`xiyou_determinism` 310/310 与云端 922 场景全过 |
+| `XBattleLogic.is_won` / `is_over` / `_die` / `setup` / `_start_turn_body` / `_act_body` / `end_turn` / `_execute` | 39 处（`git grep -nE '[^[:alnum:]_](is_won\|is_over\|_die)[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/modes/xiyou/*.gd'`） | 全部钩子以 `XFleeSpirit.has_fled(self)` / `is_spirit` 为快返守卫，非逃跑之灵战斗零分支改动；随机数不受影响由代码阅读和开关对比确认（`xiyou_determinism` 不覆盖遇敌）；云端 922 场景全过 |
 | `XActionSequence.run` / `_run_list` | 2 处（`git grep -nE '[^[:alnum:]_]_run_list[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/modes/xiyou/*.gd'`） | 仅在逃跑之灵触发逃跑后置 `_break = true` 提前结束后续段，其它所有技能序列逻辑零改动 |
 | `XBattleScene._main` / `_play` | 2 处（内部驱动） | 仅处理 `XFleeSpirit.has_fled(logic)` 的普通消息窗收尾（结果 1）与带 `flee_spirit` 标记的 `battle_text` 横幅，其余战斗流程零改动 |
 | `XMapScene._encounter` | 1 处（地图步数遇敌） | 仅在 `Map116` 原版档未遇过且 `roll_encounter` 命中时将 `troop` 替换为 9601，不消耗原版随机流、不改 `encounterList` |
@@ -106,3 +106,10 @@
 - `5150837c8` T787：补提交 xiyou_t787_flee_spirit.gd.uid
 - `360e8a4a7` Merge branch 'luiluu/gpt-t788' into luiluu/xa-t787（含 T788 提交 `f9672f4de`、`bdbe4353f`、`252907e84`）
 - `c0ae94ad6` T787：接入 T788 正式战斗图与反馈图标并更新 6 张实机截图（并入 T788 交付）
+
+
+## cc 核查后小修（P3）
+
+- 说明换行（P3-2）、使用提示写明 250 金币（P3-3）、详情窗不显示购买价（P3-4，只对该物品，其他物品不变）、已遇标记改为它逃跑时才记（P3-5，cc 定口径）、`has_out_rec` 先比号码再判存档模式（P3-8）、专项战斗场景改为让 `XBattleScene._main` 自己跑到逃跑（P3-8）、determinism 说法改准（P3-6）。
+- 不改：图标「很卡」字形（交文字审）、开战台词随机数不进录像（P3-7，记录即可）。
+- 专项 `xiyou_t787_flee_spirit` 已补上述断言；`选测.py bd9517497` 选出 109 个场景本机 `--jobs 2` 跑，本机 --jobs 2 全部通过（109 场景，4643 秒）。

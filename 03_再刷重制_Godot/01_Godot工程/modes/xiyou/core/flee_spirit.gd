@@ -62,7 +62,8 @@ const ESCAPE_MSG_LINES := [
 	"它走得太急，落下了：一份反馈",
 ]
 const ITEM_NAME := "一份反馈"
-const ITEM_DESC := "上面只潦草地写了两个字：很卡。——有价值，但不多。"
+const ITEM_DESC := "上面只潦草地写了两个字：很卡。\n——有价值，但不多。"
+const USE_NOTICE := "已生效：一份反馈（获得 250 金币）"
 
 ## 内部 meta 键
 const ENEMY_META := "_flee_spirit_state"
@@ -133,17 +134,18 @@ static func icon_texture() -> Texture2D:
 # ---- 表外数据库记录（XDB.rec 入口） ----
 
 static func has_out_rec(table_name: String, id: int) -> bool:
-	if not _is_xiyou():
-		return false
-	if table_name == "Items" and id == ITEM_ID:
-		return true  # 物品表外记录在西游档常驻，关开关后老存档背包里已获得的道具仍可读／可用／可卖
-	if not ENABLED:
-		return false
+	# 先比表名和号码，再判存档模式：绝大多数 XDB.rec 调用在这里就快速返回，不多查一次存档模式
+	var hit := false
 	match table_name:
-		"Enemies": return id == ENEMY_ID
-		"Troops": return id == TROOP_ID
-		"Skills": return id == SKILL_ID
-	return false
+		"Items": hit = id == ITEM_ID
+		"Enemies": hit = id == ENEMY_ID
+		"Troops": hit = id == TROOP_ID
+		"Skills": hit = id == SKILL_ID
+	if not hit or not _is_xiyou():
+		return false
+	if table_name == "Items":
+		return true  # 物品表外记录在西游档常驻，关开关后老存档背包里已获得的道具仍可读／可用／可卖
+	return ENABLED
 
 
 static func out_rec(table_name: String, id: int, base_table: Array) -> Dictionary:
@@ -393,7 +395,7 @@ static func start_battle(logic) -> Array:
 		return []
 	arm_enemy(spirit)
 	spirit.hp = MAX_HP
-	mark_seen(logic.state)
+	# 已遇标记不在开战时记：玩家自己逃跑、没等它先跑不算遇过，它跑掉那一刻才记（_trigger_flee）
 	logic.set_meta(LOGIC_META, {
 		"spirit": spirit,
 		"fled": false,
@@ -458,6 +460,7 @@ static func _trigger_flee(logic, bs: Dictionary, spirit: XEnemy) -> void:
 	if not bool(bs.get("reward_granted", false)) and logic.state != null:
 		bs["reward_granted"] = true
 		logic.state.gain_item(ITEM_ID, 1)
+		mark_seen(logic.state)
 	var q: Array = bs.pending
 	q.append({"type": "battle_text", "text": FLEE_LINE, "flee_spirit": true})
 	q.append({"type": "se", "se": {"name": "Run", "pan": 0, "pitch": 100, "volume": 90}})
@@ -485,6 +488,11 @@ static func escape_message_lines() -> Array:
 
 static func is_feedback_item(rec) -> bool:
 	return rec is Dictionary and int(rec.get("id", 0)) == ITEM_ID and rec.has("itypeId")
+
+
+## 「一份反馈」详情窗只显示出售价 250，不显示购买价（这东西买不到，price 字段只是占位）
+static func hide_buy_price(obj) -> bool:
+	return is_feedback_item(obj)
 
 
 ## 物品页扣件后调用：发 250 金币（物品消耗由调用方或 use_feedback_item 负责）
