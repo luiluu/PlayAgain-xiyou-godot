@@ -414,13 +414,22 @@ func remove_state(id: int) -> void:
 func refresh_resources(random: XRandomStream = null) -> void:
 	super(random)
 
+## T785（玩家反馈 0.05.01「进战斗、放技能前卡一会儿」）：0.05.01 起热路径上每次都现算的西游档模块门（利姆露 W93 每件装备一次、
+## 状态表缓存键四次 XTianqi.active、利姆露能力值／被动钩子不先看是不是利姆露）让 equip_list 慢到 3.3 倍、states 1.7 倍、
+## 加减状态与读能力值整体慢一到三成，手机上放大成开战、出招前的停顿。改成：一次调用只判一次门、先比角色号再查存档档位，结果逐项相同。
+## 同一开关还管 XDB 取记录快路上麒麟星／利姆露两层 touches() 按号只算一次（见 XDB._new_touch）。
+## 优化 O-待定-1。false＝回到 0.05.01 写法（每件装备、每个钩子、每次取记录各判一次）。
+static var GATE_HOIST := true
+
 ## 身上的装备；吸取过特效的开放专武换成效果视图（XAffixAbsorb.view，原版 Game_Actor.equips 包装）。改装备本身用 raw_equip_list
 func equip_list() -> Array:
 	var out := []
+	# T785：W93 排除只对 <75 级、西游档成立，一次调用判一次（同 XRimuru.is_suppressed_w93 的前两项），不成立就不逐件调
+	var w93 := not GATE_HOIST or (int(level) < XRimuru.WPN_REQ_LEVEL and XRimuru.xiyou_save_on())
 	for i in range(1 if _cat_bare else 0, equips.size()):  # 一次行动里调几千次：不走 slice＋filter 回调，结果一样
 		var e = equips[i]
 		if e != null and not e.is_empty():
-			if XRimuru.is_suppressed_w93(self, e):
+			if w93 and XRimuru.is_suppressed_w93(self, e):
 				continue  # T708（R2 P2-4）：旧档 <75 级未合法卸下的 W93 在战斗有效装备视图排除全部贡献，保留实例与异化账本
 			out.append(XAffixAbsorb.view(e) if e.has(XAffixAbsorb.KEY) else e)
 	return out

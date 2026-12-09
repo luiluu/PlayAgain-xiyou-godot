@@ -146,7 +146,10 @@ func setup(troop: int, escape: bool, lose: bool, map: Dictionary, background: Te
 	map_data = map
 	logic.can_escape = escape
 	logic.yield_forced = true  # 敌群事件里的强制行动一次一帧（XBattleLogic.FORCE_YIELD，T574）
+	XBattlePerf.begin(troop, true)  # T785：开战耗时记录（地图开战已开就接着记）
+	XBattlePerf.mark("setup")
 	logic.setup(troop, XState.current)
+	XBattlePerf.mark("logic_setup")
 	if random_encounter:
 		logic.roll_encounter()  # Game_Player.executeEncounter：BattleManager.setup 之后 onEncounter 掷先制／偷袭
 	XPetCapture.roll_battle(logic)  # Star_PetSystem 的 Scene_Battle.start 包装：掷可捕捉（名字加「宝宝」）
@@ -160,6 +163,9 @@ static func start_auto() -> bool:
 
 
 func _ready() -> void:
+	XBattlePerf.mark("ready")
+	if XBattlePerf.active():
+		tree_exiting.connect(XBattlePerf.finish)  # T785：收场写记录
 	XSkinBattle.reset_help()  # T107：旧说明卡「详情」展开状态每场重置（开战、收场各清一次）
 	tree_exiting.connect(XSkinBattle.reset_help)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -233,6 +239,7 @@ func _ready() -> void:
 		_fade.z_index = 100
 		add_child(_fade)
 		_fade.start_in(XBattleTransition.FADE_FRAMES)
+	XBattlePerf.mark("ready_done")
 	_main.call_deferred()
 
 
@@ -1021,6 +1028,7 @@ func apply_camera() -> void:
 
 
 func _process(delta: float) -> void:
+	XBattlePerf.frame()  # T785：长帧记录（不记时立即返回）
 	_tick_gojo_domain(delta)
 	_tick_sukuna_domain(delta)
 	for e in gauges:
@@ -1111,8 +1119,10 @@ func _main() -> void:
 	if start_text != "" and not XHangUp.fast_fighting(XState.current):
 		await message.run({"lines": [start_text]})
 	var first := true
+	XBattlePerf.mark("entry_done")
 	# 敌群事件：开战（第 0 回合）检查一次
 	await _play_troop_events(logic.troop_events())
+	XBattlePerf.mark("troop_ev0_done")
 	while true:
 		logic.start_turn()
 		if PACE_GAPS:
@@ -1121,6 +1131,7 @@ func _main() -> void:
 			# 重制 act 当帧就开序列，这 2 帧在重制里算在每次行动的尾巴上（行动之间两边总帧数一样）；回合交界的等待
 			# 从「伤害数字飘完」算起，不经过上一次行动的尾巴，所以在这里补上
 			await _pace_frames(int(16.0 / XSequencePlayer.LOG_WAIT_STEP) + 3)
+		XBattlePerf.mark_act("turn_start")
 		await _play(logic.take_turn_start_logs())
 		if not first:
 			otb.advance_turn()
@@ -1140,20 +1151,26 @@ func _main() -> void:
 				break
 			otb.on_subject(u)
 			otb.show_orders(logic.current_order, logic.next_order)
+			XBattlePerf.mark_act("cmd", ("a%d" % (u as XActor).actor_id) if u is XActor else "e")
 			var cmd = [null, null] if logic.take_cleared(u) else await _command(u)
 			if cmd is String and cmd == "escaped":
 				return
 			_close_windows()
 			_set_active(null)
+			XBattlePerf.mark_act("act", str(int(cmd[0].get("id", 0))) if cmd[0] is Dictionary else "0")
 			var logs: Array
 			if XBattleStream.PER_SEGMENT:
 				_stream = XBattleStream.start(logic, u, cmd[0], cmd[1])  # T225：先算到第一段之前，后面演到哪段算哪段
 				logs = _stream.out
+				XBattlePerf.mark_act("play")
 				await _play(logs)
 				_stream_finish()
 			else:
 				logs = logic.act(u, cmd[0], cmd[1])
+				XBattlePerf.mark_act("play")
 				await _play(logs)
+			XBattlePerf.mark_act("played")
+			XBattlePerf.act_done()
 			if _tianqi_swap_out != null:
 				await _tianqi_swap(_tianqi_swap_out)
 			for l in logs:
