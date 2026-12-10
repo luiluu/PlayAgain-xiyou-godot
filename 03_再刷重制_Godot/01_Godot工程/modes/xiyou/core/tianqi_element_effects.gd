@@ -692,7 +692,9 @@ static func _add(logic, src, t, sid: int, turns: int) -> bool:
 	var prev_add = fx.get("_add_src", null)
 	XImportedBalance.set_acting(src)
 	fx["_add_src"] = src
+	XTianqiQiling.source = src  # 法宝浸染器灵（T601）：元素效果挂的
 	res.add_state(t, sid, {"random": fx.stream})
+	XTianqiQiling.source = null
 	logic._finish_lifecycle_operation(res, t)
 	if prev_add == null:
 		fx.erase("_add_src")

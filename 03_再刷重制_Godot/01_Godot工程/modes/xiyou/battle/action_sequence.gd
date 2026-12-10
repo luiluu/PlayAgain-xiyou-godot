@@ -272,7 +272,9 @@ func _command(name: String, args: Array) -> void:
 	if m:
 		for t in make_targets(str(args[0]) if not args.is_empty() else ""):
 			for id in _ids(m.get_string(1)):
+				XTianqiQiling.source = user  # 法宝浸染器灵（T601）：吞咽认来路
 				logic.sequence_add_state(t, id)
+				XTianqiQiling.source = null
 		return
 	m = RegEx.create_from_string("^(?:REMOVE_STATE|REMOVE STATE)[ ](\\d+(?:\\s*,\\s*\\d+)*)").search(name)
 	if m:
@@ -294,7 +296,9 @@ func _command(name: String, args: Array) -> void:
 			return
 		var turns := int(args[1]) if args.size() > 1 and int(args[1]) > 0 else 5
 		for t in make_targets(str(args[0]) if not args.is_empty() else ""):
+			XTianqiQiling.source = user  # 法宝浸染器灵（T601）
 			logic.sequence_buff(t, pid, m.get_string(1) == "ADD", m.get_string(3) == "BUFF", turns)
+			XTianqiQiling.source = null
 		return
 
 

@@ -1589,6 +1589,7 @@ func next_subject() -> XBattler:
 	while not current_order.is_empty():
 		var b: XBattler = current_order.pop_front()
 		if b.is_alive() and (actors.has(b) or enemies.has(b)):
+			XTianqiQiling.turn_ready(self, b)  # 法宝浸染器灵（T601）：自然回合开始，在选招之前
 			XYunshang.took(b)  # 云裳 getNextSubject 包装：这次行动的来源（原有／赠行／储行）
 			return b
 	return null
@@ -3659,8 +3660,9 @@ func apply(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 	XTianqiSkills.after_apply(self, u, skill, t, r)  # 天启篇技能重构：追加释放的目标、反弹（reflect）
 	XTianqiWeakAffix.note_hit(self, u, skill, t, r)  # 天启篇弱者专属词条：主动根的直接有效命中
 	XTianqiBreaker.after_apply(self, u, skill, t, r)  # T773 破印兵器：攒段、普攻回能
+	var direct = _hit_direct
 	_hit_direct = prev_hit
-	XTianqiQiling.after_apply(self, u, skill, t, hp_before, r)  # 法宝浸染器灵（T599）：命中、溢出、记账
+	XTianqiQiling.after_apply(self, u, skill, t, hp_before, r, direct)  # 法宝浸染器灵（T599）：命中、溢出、记账
 	XTianqiRunewordSigs.after_apply(self, u, skill, t, r)  # T680（2M～2O 符文之语招牌命中／治疗／束缚／击倒／连携触发）
 	return r
 
@@ -4159,7 +4161,9 @@ func _apply_effect(u: XBattler, t: XBattler, eff: Dictionary, r: Dictionary) -> 
 					else:
 						if rw_debuff_add > 0.0:
 							XTianqiRunewords.arm_wire_land(t)
+						XTianqiQiling.source = u  # 法宝浸染器灵（T601）：技能效果挂的
 						_state_add(t, id)
+						XTianqiQiling.source = null
 						if rw_debuff_add > 0.0:
 							rw_applied = XTianqiRunewords.take_wire_land()
 						r.added.append(id)
@@ -4176,7 +4180,9 @@ func _apply_effect(u: XBattler, t: XBattler, eff: Dictionary, r: Dictionary) -> 
 		31:
 			sequence_buff(t, int(eff.dataId), true, true, int(v1))
 		32:
+			XTianqiQiling.source = u  # 法宝浸染器灵（T601）：技能效果挂的。设在这里不设在函数里：心魔特点等机制也调那个函数，不该被吞
 			add_debuff_effect(u, t, int(eff.dataId), int(v1), r.get("skill", {}))
+			XTianqiQiling.source = null
 		42:
 			# itemEffectGrow：addParam(dataId, floor(value1))（丹药加最大生命等；敌人没有永久加成账本，不做）
 			if t is XActor:
@@ -4254,6 +4260,8 @@ func sequence_buff(t: XBattler, pid: int, add: bool, buff: bool, turns: int, ali
 			return  # 米拉终焉 addDebuff 包装
 		if not buff and XTianqiWarAlien.blocks_debuff(self, t):
 			return  # 天启篇战争线异化：终焉战狂免疫能力值减益
+		if not buff and XTianqiQiling.swallows_debuff(self, XTianqiQiling.source, t, pid):
+			return  # 法宝浸染器灵（T599、T601）：吞咽，排在别的拦截之后免得白耗次数
 		if not buff:
 			XTianqiRunewords.note_wire_landed(t)  # T720 R1（P2-2）：仅审计探针开启时确认能力弱化通过全部拦截上身
 		if t.buffs[pid] != t.buff_limit(pid, buff):
@@ -4280,10 +4288,6 @@ func add_debuff_effect(u: XBattler, t: XBattler, pid: int, turns: int, item: Dic
 		rate += rw_add
 	var roll := _float("add_debuff")
 	if roll >= rate:
-		if rw_add > 0.0:
-			XTianqiRunewords.record_debuff_wire("param", base_rate, rate, roll, false)
-		return false
-	if XTianqiQiling.swallows_debuff(self, u, t, pid):  # 法宝浸染器灵（T599）：吞咽
 		if rw_add > 0.0:
 			XTianqiRunewords.record_debuff_wire("param", base_rate, rate, roll, false)
 		return false
