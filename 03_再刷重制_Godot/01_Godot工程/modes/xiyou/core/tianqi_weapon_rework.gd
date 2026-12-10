@@ -174,9 +174,10 @@ static func splash(logic, f: Dictionary) -> Array:
 		for e in splash_pool(logic, u, f.skill, p[0]):
 			var before: float = e.hp
 			XTianqiWeakAffix.push_kind(logic, XTianqiWeakAffix.DERIVED)
+			var was := deriving
 			deriving = true
 			var r: Dictionary = logic.horseman_strike(u, e, f.skill, float(p[1]), false)
-			deriving = false
+			deriving = was
 			XTianqiWeakAffix.pop_kind(logic)
 			var lost := maxf(0.0, before - e.hp)
 			r.hp = lost
@@ -189,9 +190,4 @@ static func splash(logic, f: Dictionary) -> Array:
 			if lost <= 0.0:
 				r.no_combo = true  # 盾全吸收：不算一次命中交给连击器
 			logs.append(r)
-	return logs
-	for p in f.get("t771_splash", []):
-		for e in logic.alive(logic.enemies):
-			if not is_same(e, p[0]):
-				logs.append(logic.horseman_strike(u, e, f.skill, float(p[1]), false))
 	return logs
