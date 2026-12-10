@@ -83,8 +83,10 @@ func _put(a: XActor, kind: String, id: int) -> Dictionary:
 
 func _times(a: XActor, on := true) -> float:
 	XTianqiLedger.NINE_OFF = on
+	XTianqiLedger.EQUIP_HITS = on  # T773：装备攻次封顶也一起关，只比九线停用这一项
 	a.read_touch()
 	var v := a.attack_times_add()
+	XTianqiLedger.EQUIP_HITS = true
 	XTianqiLedger.NINE_OFF = true
 	return v
 
