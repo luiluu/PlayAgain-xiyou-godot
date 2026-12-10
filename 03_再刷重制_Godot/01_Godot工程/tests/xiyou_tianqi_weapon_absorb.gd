@@ -369,7 +369,35 @@ func _qiyin() -> void:
 	var mark2: Dictionary = q.qiyin.duplicate(true)
 	mark2.erase("affixes")
 	_check("qiyin_reforge_ok", rr.has("ok") and price > 0 and int(s.gold) == gold0 - price and W.used(q) == 0 and not bool(now[0].get("absorbed", false)) and rest_same and mark2 == mark \
-		and not str(q.description).contains("〔吸〕") and not q.has("tianqi_affixes") and str(now[0].key) != "luk" and not _keys(q).slice(1).has(str(now[0].key)), [rr, price])
+		and not str(q.description).contains("〔吸〕") and not q.has("tianqi_affixes") and not _keys(q).slice(1).has(str(now[0].key)), [rr, price])  # 重抽可能回到同键（choices 只排除别的条），不断言 != luk
+	# T772 返修R2：真印前 3 槽被吸取后重铸必为极；第 4～7 槽照常掷（低随机数掷成普通）
+	var low := func(): return 0.99
+	var keep_ji := true
+	var bad_r := []
+	var tested := 0
+	var saved: Array = W.entries(q).duplicate(true)
+	for n in 30:
+		var r3 := RandomNumberGenerator.new()
+		r3.seed = 7720 + n
+		var rg := func(): return r3.randf()
+		for sl in [0, 1, 2]:
+			if XTianqiReforge.choices(q, sl).is_empty():
+				continue  # 这一槽的层已无别的候选（特效／传说层窄），重铸本来就不可用
+			tested += 1
+			W.entries(q)[sl]["absorbed"] = true
+			s.gold = 1 << 30
+			var rs := XTianqiReforge.reforge(s, q, sl, rg, true)
+			var good: bool = rs.has("ok") and str(W.entries(q)[sl].grade) == "perfect"
+			keep_ji = keep_ji and good
+			if not good:
+				bad_r.append([n, sl, rs])
+	_check("qiyin_reforge_front3_ji", keep_ji and tested >= 30, bad_r.slice(0, 3))
+	W.entries(q)[3]["absorbed"] = true
+	s.gold = 1 << 30
+	_check("qiyin_reforge_back_normal", XTianqiReforge.reforge(s, q, 3, low, true).has("ok") and str(W.entries(q)[3].grade) == "normal", W.entries(q)[3])
+	for i in saved.size():
+		W.entries(q)[i] = saved[i]
+	s.gold = gold0 - price
 	_check("qiyin_reforge_released", W.cap(q) > 0 and W.slot_error(q, 3) == "", W.slot_error(q, 3))
 	_check("qiyin_not_reforge_after", XTianqiReforge.targets(s).is_empty())
 	_melt_cap(s)

@@ -136,6 +136,8 @@ static func reforge(s: XState, item: Dictionary, index: int, rng := Callable(), 
 	var e := XTianqiAffixRoll._entry(key, int(old.get("tier", 1)), XTianqiAffixRoll.quality_key(item), rng)
 	if not bool(data().get("allow_perfect", true)) and str(e.grade) == "perfect":
 		e.grade = "fine"
+	if is_qiyin(item) and index < 3 and bool(item.qiyin.get("true_seal", false)):
+		e.grade = "perfect"  # 真印前 3 槽固定极（吸取只占槽，重铸要保住）；第 4～7 槽照常掷成色
 	if bool(old.get("growth", false)):
 		e["growth"] = true
 	list[index] = e
