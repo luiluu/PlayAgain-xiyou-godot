@@ -1315,7 +1315,12 @@ static func _counts_attack_times(a, skill: Dictionary) -> bool:
 static func seal_hits(a, skill: Dictionary, seal: int) -> int:
 	if seal <= 0 or not equip_hits_on():
 		return seal
-	var used := equip_attack_times(a) if _counts_attack_times(a, skill) else 0
+	return seal_room(a, seal) if _counts_attack_times(a, skill) else mini(EQUIP_EXTRA_HITS_CAP, seal)
+
+
+## 段数里已经含装备攻次时，红印还能补几段
+static func seal_room(a, seal: int) -> int:
+	var used := equip_attack_times(a)
 	return maxi(0, mini(EQUIP_EXTRA_HITS_CAP, used + seal) - used)
 
 

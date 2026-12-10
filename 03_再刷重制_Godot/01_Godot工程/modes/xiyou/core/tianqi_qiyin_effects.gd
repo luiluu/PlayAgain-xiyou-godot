@@ -473,6 +473,13 @@ static func repeats(logic, u, skill: Dictionary, n: int) -> int:
 	return n
 
 
+## 攻次已经算好（attack_times_add）、自己重建段数的招（甚尔主技能）：红印在装备攻次封顶里还能补几段
+static func seal_extra(logic, u, skill: Dictionary) -> int:
+	if logic == null or not XTianqiLedger.equip_hits_on() or not _active(logic) or not (u is XActor) or not _is_damage(skill) or int(_store(logic).depth) > 0:
+		return 0
+	return XTianqiLedger.seal_room(u, int(_p(logic, u, "extra_hits").get("value", 0)))
+
+
 ## 目标死了还剩段：战真印把剩下的段转给另一个活着的敌人；没有返回 null
 static func redirect(logic, u, skill: Dictionary, dead):
 	if not _active(logic) or not _has(logic, u, "overflow_hits_redirect") or not (dead is XEnemy):
@@ -927,7 +934,7 @@ static func damage_ops(item: Dictionary, a, b) -> Array:
 		# LAZY_ATTACK：是不是普攻只影响三条（范围技、技能伤、封技普攻），三条都没有时它们的值都是 0，不去问 is_attack（只读，结果不变）
 		var need_kind := not LAZY_ATTACK or _has(logic, a, "aoe_skill_dmg_pct") or _has(logic, a, "skill_dmg_pct") or _has(logic, a, "silenced_normal_attack_dmg_pct")
 		var attack: bool = a.is_attack(item) if need_kind else false
-		var skillish := not attack or _has(logic, a, "normal_attack_as_skill") or XTianqiBreaker.has(a, "attack_as_skill")
+		var skillish := not attack or _has(logic, a, "normal_attack_as_skill") or XTianqiBreaker.attack_as_skill(a, item)
 		var es := _elements(item, a)
 		var elemental := es.any(func(e): return int(e) > 1)
 		var un := _unit(logic, a)

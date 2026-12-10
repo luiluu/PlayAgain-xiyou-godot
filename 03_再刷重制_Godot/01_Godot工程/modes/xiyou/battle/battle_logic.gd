@@ -3256,6 +3256,9 @@ static var COUNTER_GUARD := true
 var counter_guard_skipped := 0
 var _last_receiver: XBattler = null
 var _substituting: XBattler = null
+## T773 R1：_invoke_normal 正在打的目标；这一次 apply 是不是主动那一招的直接命中（null＝不在 apply 里，或西游档）。XTianqiBreaker 读
+var _direct_target: XBattler = null
+var _hit_direct = null
 
 
 func is_substituting(b: XBattler) -> bool:
@@ -3366,6 +3369,8 @@ func _invoke_normal(u: XBattler, skill: Dictionary, t: XBattler) -> Array:
 	_last_receiver = tt
 	var prev_sub := _substituting
 	_substituting = tt if not is_same(tt, t) else null
+	var prev_direct := _direct_target
+	_direct_target = tt
 	XXuanBattle.note_target(tt)  # 璇 Game_Action.apply 包装：记主行动打到的敌人（棱光跟打）。记在这里不进 apply：子行动是新 Game_Action，黄泉扩散、镜流补段 oldApply 绕过（审查 35b P3-1）
 	u = XTusu.apply_subject(u, skill)  # 屠苏 subject 包装：apply 里面各层（饿狼、云裳、渡鸦等）看到的出手者是屠苏
 	var used := _lotus_all(skill) or (int(skill.get("scope", 0)) in [9, 10]) == tt.is_dead()
@@ -3396,6 +3401,7 @@ func _invoke_normal(u: XBattler, skill: Dictionary, t: XBattler) -> Array:
 			XGarou.applied(u, skill, tt, last, used)
 		var w_out := wrapped + XYunshang.after_wrapped(self, u, skill, tt, wrapped, used)
 		_substituting = prev_sub
+		_direct_target = prev_direct
 		return w_out
 	XYomiJingliu.j_before(self, u, skill, tt)  # 镜流 apply 包装（原 apply 之前）：主目标、绽放、放血、记印记
 	var r := apply(u, skill, tt)
@@ -3405,6 +3411,7 @@ func _invoke_normal(u: XBattler, skill: Dictionary, t: XBattler) -> Array:
 	XRaven.applied(self, u, skill, tt, r, used)  # 渡鸦 Game_Action.apply 包装：神话形态、鸦啄回 MP、黑暗侵蚀、按目标累计伤害
 	var n_out := [r] + XToji.reflect(self, tt) + XYunshang.applied(self, u, skill, tt, r, used)  # Game_Action.apply 包装：甚尔术师杀手反弹给出手者；云裳指令、种针、拆神驱散、觉醒引爆
 	_substituting = prev_sub
+	_direct_target = prev_direct
 	return n_out
 
 
@@ -3623,6 +3630,8 @@ func apply(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 			_stale_frames.append(frame)
 	var zhenhuo = XZhenhuo.apply_begin(self, u, skill, t)  # 至尊宝真火印记 Game_Action.apply 包装（外层）：记行动前印记、独特技能先挂印记
 	var blocked := [false]
+	var prev_hit = _hit_direct
+	_hit_direct = XTianqiBreaker.hit_direct(self, u, skill, t)  # T773 R1：直接命中来源（斩风、指虎认它）
 	var r: Dictionary = XGuyu.apply(self, u, skill, t, func() -> Dictionary:
 		# 心钢 Game_Action.apply 包装（在谷雨之内，谷雨已置行动执行标记）：巨人吞噬没放成或已结算过，整次不生效（审查第 29 期 P3-2）
 		if XHeartsteel.blocks_apply(u, skill):
@@ -3633,6 +3642,7 @@ func apply(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 		_stale_frames.erase(frame)
 		states_before = frame.before
 	if blocked[0]:
+		_hit_direct = prev_hit
 		return r  # 心钢拦下：里层的奈叶、心钢记账都不跑
 	_after_eval_force(u, skill)  # YEP_SkillCore Game_Action.apply 末尾的 <After Eval>（六耳猕猴「模仿」856）
 	XNanoha.applied(self, u, t, live, r)  # 奈叶 Game_Action.apply 包装（谷雨、屠苏、绑定在外层）：队友打中活着的敌人记目标
@@ -3649,6 +3659,7 @@ func apply(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 	XTianqiSkills.after_apply(self, u, skill, t, r)  # 天启篇技能重构：追加释放的目标、反弹（reflect）
 	XTianqiWeakAffix.note_hit(self, u, skill, t, r)  # 天启篇弱者专属词条：主动根的直接有效命中
 	XTianqiBreaker.after_apply(self, u, skill, t, r)  # T773 破印兵器：攒段、普攻回能
+	_hit_direct = prev_hit
 	XTianqiQiling.after_apply(self, u, skill, t, hp_before, r)  # 法宝浸染器灵（T599）：命中、溢出、记账
 	XTianqiRunewordSigs.after_apply(self, u, skill, t, r)  # T680（2M～2O 符文之语招牌命中／治疗／束缚／击倒／连携触发）
 	return r
@@ -3770,7 +3781,7 @@ func _apply(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 		return r
 	var type := int(dmg.type)
 	if type > 0:
-		r.critical = _float("critical") < item_cri(u, skill, dt) or XStateEffects.force_critical  # 必爆：forceCritical 照样抽随机数
+		r.critical = _float("critical") < item_cri(u, skill, dt) or (XStateEffects.force_critical and not XTianqiBreaker.no_crit(self, u))  # T773 R1：钝锋连必爆也不暴； 必爆：forceCritical 照样抽随机数
 		_action_resources.result(dt).critical = r.critical
 		if r.critical and XStateEffects.FIX_SCISSORS_CRIT_1068 and u.is_state_affected(1068):
 			XStateEffects.queue_force_quiet(u, 5576, (enemies if t is XEnemy else actors).find(t))  # 金剪追加：暴击时追加金蛟剪·断魂

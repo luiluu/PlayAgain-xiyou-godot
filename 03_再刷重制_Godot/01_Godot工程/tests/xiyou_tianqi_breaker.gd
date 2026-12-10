@@ -114,6 +114,10 @@ func _run() -> void:
 	_zhihu()
 	_upgrade()
 	_qiling()
+	_r1_toji()
+	_r1_black_flash()
+	_r1_counter()
+	_r1_liuying()
 	_off()
 	var passed := results.filter(func(x): return x.passed).size()
 	for x in results:
@@ -348,7 +352,15 @@ func _dunfeng() -> void:
 	# 灰印（没有暴击）下照样转
 	_put(a, 0, it)
 	lg.set_meta("t773", 1)
-	_check("df_crits_never", range(40).all(func(_i): return not bool(lg.apply(a, sk, t).get("critical", false))))
+	var landed := 0
+	var never := true
+	for k in 40:
+		t.recover_all()
+		var h := lg.apply(a, sk, t)
+		landed += 1 if float(h.hp) > 0.0 else 0
+		never = never and not bool(h.get("critical", false))
+	t.recover_all()
+	_check("df_crits_never", landed > 0 and never, landed)
 	# 记账本：增伤进③伤害加成池，没有多出来的乘数
 	var d0 := XDamage.preview_detail(sk, a, t, {"tianqi_logic": lg})
 	B.ENABLED = false
@@ -512,6 +524,208 @@ func _qiling() -> void:
 	Q.finish(lg)
 	J.ENABLED = false
 	_check("ql_item", B.mark_of(sw).key == "zhanfeng")
+
+
+
+# ---- R1（小o 复核四条） ----
+
+func _red() -> Dictionary:
+	var red := {"kind": "weapon", "name": "t", "params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [], "etypeId": 1, "wtypeId": 2, "base": 1, "id": 1, "note": "", "meta": {}}
+	XTianqiQiyinEffects.mark(red, {"kind": "weapon", "seal": "hong", "wtype": "剑"})
+	return red
+
+
+## 甚尔：红印单独 +1、红印＋连击还是 +1（begin 记的段数、真打出来的段数都看）
+func _r1_toji() -> void:
+	var s := _state(true, XToji.ACTOR)
+	var a: XActor = s.actor(XToji.ACTOR)
+	a.change_level_mv(80)
+	a.refresh_passive()
+	_put(a, 1, null)
+	var base := {}
+	for spec in [["none", 0], ["red", 1], ["red_combo", 1], ["combo", 1], ["red_cap_off", 0]]:
+		var it = null
+		if spec[0] != "none":
+			it = _red() if str(spec[0]).begins_with("red") else B.make("dunfeng", "seal", s, _rng())
+			s.register_gear(it)
+			if str(spec[0]).ends_with("combo"):
+				XTianqiAffixRoll.set_affixes(it, [_e("combo")])
+			elif spec[0] == "combo":
+				XTianqiAffixRoll.set_affixes(it, [_e("combo")])
+		_put(a, 0, it)
+		L.EQUIP_HITS = spec[0] != "red_cap_off"
+		var lg := _fight(s)
+		a.recover_all()
+		for id in XToji.MAIN:
+			var main: Dictionary = XDB.rec("Skills", id)
+			var t: XEnemy = lg.enemies[0]
+			var list := [t]
+			XToji.begin(lg, a, main, list)
+			var n := int(XToji.action.extra) - (1 if int(XToji.action.borrow) == 0 else 0)
+			var planned := int(XToji.action.count)
+			XToji.action = {}
+			if spec[0] == "none":
+				base[id] = n
+			else:
+				_check("r1_toji.%s.%d" % [spec[0], id], n == int(base[id]) + int(spec[1]), [base[id], n, planned])
+			_check("r1_toji_ai.%s.%d" % [spec[0], id], int(XToji.ai_profile(a, main).extra) == n)
+		# 真打：游云五段起，黑闪觉醒、武器库借来的那段扣掉
+		var id0: int = XToji.MAIN[0]
+		XBlackFlash.clear(lg, a)
+		var borrow := [0]
+		var got := -1
+		for k in 12:  # 借到武器库（游云）的那次多 1 段，重打
+			XBlackFlash.clear(lg, a)
+			var logs := lg.act(a, XDB.rec("Skills", id0), lg.enemies[0])
+			if _hits(logs, a).any(func(h): return XToji.RANDOM.has(int(h.skill.get("id", 0)))):
+				continue
+			got = _hits(logs, a).filter(func(h): return int(h.skill.get("id", 0)) == id0).size()
+			break
+		_check("r1_toji_real." + str(spec[0]), got == 5 + int(base[id0]) + int(spec[1]), [got, base[id0], borrow])
+	L.EQUIP_HITS = true
+
+
+## 钝锋：黑闪、必爆都不暴击，黑闪本身照出；换别的武器照旧暴
+func _r1_black_flash() -> void:
+	var s := _state(true, XSukuna.ACTOR)
+	var a: XActor = s.actor(XSukuna.ACTOR)
+	a.change_level_mv(80)
+	a.refresh_passive()
+	for worn in [true, false]:
+		_put(a, 0, null)
+		if worn:
+			_wear(s, a, "dunfeng")
+		var flash := 0
+		var flash_crit := 0
+		var crit := 0
+		var lg := _fight(s)
+		for k in 80:
+			a.recover_all()
+			lg.enemies[0].recover_all()
+			for h in _hits(lg.act(a, a.attack_skill(), lg.enemies[0]), a):
+				var fl: bool = h.get("custom_popups", []).any(func(p): return str(p.text).begins_with("黑闪"))
+				flash += 1 if fl else 0
+				flash_crit += 1 if fl and bool(h.critical) else 0
+				crit += 1 if bool(h.critical) else 0
+		if worn:
+			_check("r1_flash_no_crit", flash > 0 and crit == 0, [flash, crit])
+		else:
+			_check("r1_flash_other_crit", flash > 0 and flash_crit == flash, [flash, flash_crit])
+		# 暴伤加成跟着失效：黑闪段的钩子不加
+		XBlackFlash.hit = {"target": lg.enemies[0], "boost": true, "increment": 1.0, "no_crit": B.no_crit(lg, a)}
+		XBlackFlash.cast = {"actor": a}
+		_check("r1_flash_ops.%s" % worn, XBlackFlash.damage_ops(lg.enemies[0]).is_empty() == worn and XBlackFlash.tq_ops(a, lg.enemies[0]).is_empty() == (worn or XBlackFlash.tq_crit(a) <= 0.0) and XBlackFlash.boosted(lg.enemies[0]) != worn)
+		XBlackFlash.hit = {}
+		XBlackFlash.cast = {}
+		var other: XActor = s.members()[1]  # 宿傩的招离开施放帧直接结算是 0，必爆换个人看
+		_put(other, 0, null)
+		if worn:
+			_wear(s, other, "dunfeng")
+		XStateEffects.force_critical = true
+		var fr := []
+		for k in 20:
+			lg.enemies[0].recover_all()
+			var h := lg.apply(other, other.attack_skill(), lg.enemies[0])
+			if not bool(h.missed) and not bool(h.evaded):
+				fr.append([bool(h.critical), h.hp])
+		XStateEffects.force_critical = false
+		_check("r1_force.%s" % worn, not fr.is_empty() and fr.all(func(x): return x[0] != worn), fr.slice(0, 3))
+
+
+## 指虎：主动普攻吃技能伤，反击、派生、别人行动里的普攻不吃
+func _r1_counter() -> void:
+	var s := _state()
+	var a: XActor = s.members()[0]
+	var it := _wear(s, a, "zhihu")
+	var atk := a.attack_skill()
+	var hp := func(kind: String, affixed: bool) -> float:
+		XTianqiAffixRoll.set_affixes(it, [_e("skill_damage", 4, "perfect")] if affixed else [])
+		_put(a, 0, it)
+		a.recover_all()
+		var lg := _fight(s)  # 词条是开战时取的，换词条要重开一场
+		var t: XEnemy = lg.enemies[0]
+		lg._rule()._rng.seed = 99
+		var logs := []
+		match kind:
+			"main":
+				logs = lg.act(a, atk, t)
+			"counter":
+				B.act_begin(lg, t, t.attack_skill())
+				logs = lg._counter_attack(t, a)
+				B.act_end(lg)
+			"counter_bare":
+				logs = lg._counter_attack(t, a)
+			"derived":
+				B.act_begin(lg, a, atk)
+				logs = XTianqiQiyinEffects._derived(lg, a, atk, t, 1.0)
+				B.act_end(lg)
+			"follow":
+				B.act_begin(lg, a, atk)
+				B.main_end(lg)
+				logs = lg._invoke(a, atk, t)
+				B.act_end(lg)
+		var sum := 0.0
+		for h in _hits(logs, a):
+			sum += float(h.hp)
+		return sum
+	for kind in ["main", "counter", "counter_bare", "derived", "follow"]:
+		var off: float = hp.call(kind, false)
+		var with: float = hp.call(kind, true)
+		_check("r1_zh_" + kind, off > 0.0 and (with > off if kind == "main" else with == off), [off, with])
+	XTianqiAffixRoll.set_affixes(it, [_e("skill_damage", 4, "perfect")])
+	_put(a, 0, it)
+	var lg := _fight(s)
+	var t: XEnemy = lg.enemies[0]
+	# 三个消费点同一个判定：估伤算、结算里只认直接命中
+	_check("r1_zh_preview", B.is_skill(a, atk) and B.attack_as_skill(a, atk))
+	lg._hit_direct = false
+	_check("r1_zh_sites_off", not B.is_skill(a, atk) and not B.attack_as_skill(a, atk) and B.is_skill(a, _skill()) and _sum(XTianqiAffixBattle.damage_ops(atk, a, t), "normalAdd") == 0.0)
+	lg._hit_direct = true
+	_check("r1_zh_sites_on", B.is_skill(a, atk) and _sum(XTianqiAffixBattle.damage_ops(atk, a, t), "normalAdd") > 0.0)
+	lg._hit_direct = null
+	_check("r1_zh_clean", lg._direct_target == null)
+
+
+## 斩风：流萤天火只记主目标的主动段；扩散、再释放、印记引爆不计也不消耗
+func _r1_liuying() -> void:
+	var s := _state(true, XLiuying.ACTOR)
+	var a: XActor = s.actor(XLiuying.ACTOR)
+	a.change_level_mv(80)
+	a.refresh_passive()
+	_wear(s, a, "zhanfeng")
+	var lg: XBattleLogic = null
+	for troop in range(2, 40):  # 找一个两只以上、开战都站着的敌群
+		lg = XBattleLogic.new()
+		lg.setup(troop, s)
+		if lg.alive(lg.enemies).size() >= 2:
+			break
+	for e in lg.enemies:
+		e.add_param(0, 1e12)
+		e.recover_all()
+	XAlienBattle.start(lg)
+	var t: XEnemy = lg.enemies[0]
+	var sk: Dictionary = XDB.rec("Skills", XLiuying.TIANHUO)
+	var replayed := 0
+	var bad := []
+	for k in 60:
+		lg.turn = k + 1
+		a.recover_all()
+		for e in lg.enemies:
+			e.recover_all()
+		var hits := _hits(lg.act(a, sk, t), a)
+		var main_n := hits.filter(func(h): return is_same(h.target, t) and not bool(h.missed) and not bool(h.evaded)).size()
+		var un: Dictionary = B._unit(lg, a)
+		var own := 5 + (1 if XLiuying.learned(a, XLiuying.XING_HE) else 0)
+		replayed += 1 if main_n > own else 0
+		if hits.size() <= main_n or main_n < own or int(un.hits) != own or bool(un.armed) != (own >= 6) or bool(un.spent):
+			bad.append([k, hits.size(), main_n, own, un.duplicate()])
+	_check("r1_ly_main_only", bad.is_empty(), bad.slice(0, 3))
+	_check("r1_ly_replay_seen", replayed > 0, replayed)
+	# 再放一次：第一段攒满，后面主动段吃到，收尾用掉
+	lg.act(a, sk, t)
+	var un2: Dictionary = B._unit(lg, a)
+	_check("r1_ly_second", bool(un2.armed) and bool(un2.spent) and int(un2.hits) == 6, un2)
+	_check("r1_ly_clean", not XLiuying.sub)
 
 
 func _off() -> void:

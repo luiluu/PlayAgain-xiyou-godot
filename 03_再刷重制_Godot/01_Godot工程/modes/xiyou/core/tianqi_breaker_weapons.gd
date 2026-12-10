@@ -249,9 +249,33 @@ static func _main_frame(logic, u, skill: Dictionary) -> Dictionary:
 	return f if int(f.skill.get("id", -1)) == int(skill.get("id", 0)) else {}
 
 
-## 这招算不算「技能」：普攻不算，带 attack_as_skill 的普攻算
+## XBattleLogic.apply 开头：这一次结算是不是主动那一招直接打在目标上的。溅射、扩散、再释放、反击、派生都不是；
+## 指虎的「普攻算技能」和斩风的攒段、增伤都认它。null＝不归这里管（西游档、开关关着）
+static func hit_direct(logic, u, skill: Dictionary, t):
+	if not on(logic.state):
+		return null
+	return logic._hit_direct == null and is_same(t, logic._direct_target) and not XLiuying.sub and XTianqiSkills.counter_depth == 0 \
+		and not XTianqiWeakAffix.in_derived(logic) and not _main_frame(logic, u, skill).is_empty()
+
+
+## 这一下是不是 a 主动出手：结算里看直接命中；不在结算里、也没人在行动＝估伤预演，按他下一招算
+static func own_strike(a, item: Dictionary) -> bool:
+	var logic = XAlienBattle.active_logic()
+	if logic == null:
+		return true
+	if logic._hit_direct != null:
+		return logic._hit_direct
+	return not logic.has_meta(META) or _store(logic).frames.is_empty() or not _main_frame(logic, a, item).is_empty()
+
+
+## 这一下普攻算技能（赤铜指虎；只认主动出手）
+static func attack_as_skill(a, item: Dictionary) -> bool:
+	return has(a, "attack_as_skill") and own_strike(a, item)
+
+
+## 这招算不算「技能」：普攻不算，attack_as_skill 的算
 static func is_skill(a, item: Dictionary) -> bool:
-	return not a.is_attack(item) or has(a, "attack_as_skill")
+	return not a.is_attack(item) or attack_as_skill(a, item)
 
 
 # ---- 战斗：挂点 ----
@@ -296,14 +320,14 @@ static func _boosts(a, item: Dictionary) -> bool:
 	var un := _unit(logic, a)
 	if not bool(un.armed) or bool(un.spent) or not is_skill(a, item):
 		return false
-	return _store(logic).frames.is_empty() or not _main_frame(logic, a, item).is_empty()
+	return own_strike(a, item)
 
 
 ## XBattleLogic.apply 收尾：一段打完
 static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 	if not (u is XActor) or not (t is XEnemy) or not on(logic.state) or bool(r.get("missed", false)) or bool(r.get("evaded", false)):
 		return
-	if not int(skill.get("damage", {}).get("type", 0)) in [1, 5]:
+	if not int(skill.get("damage", {}).get("type", 0)) in [1, 5] or logic._hit_direct == false:
 		return
 	var f := _main_frame(logic, u, skill)
 	if f.is_empty():
