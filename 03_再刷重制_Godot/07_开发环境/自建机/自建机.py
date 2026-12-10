@@ -70,12 +70,12 @@ def vm_state():
     return rows[0]['status'] if rows else None
 
 
-def ssh(command, input=None, timeout=120):
+def ssh(command, input=None, timeout=120, tries=1):
     proxy = "'%s' compute start-iap-tunnel %s 22 --listen-on-stdin --project %s --zone %s --verbosity=error" % (tool('gcloud'), NAME, PROJECT, ZONE)
     return call(['ssh', '-i', str(KEY), '-o', 'IdentitiesOnly=yes', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20',
                  '-o', 'StrictHostKeyChecking=accept-new', '-o', 'HostKeyAlias=' + NAME, '-o', 'ForwardAgent=no',
                  '-o', 'UserKnownHostsFile=' + str(KEYDIR / 'known_hosts'), '-o', 'ProxyCommand=' + proxy, 'ops@' + NAME, command],
-                input=input, timeout=timeout)
+                input=input, timeout=timeout, tries=tries)
 
 
 def exists(kind, name, *scope):
@@ -157,7 +157,8 @@ def cmd_up(a):
     version = dl['filename'].removeprefix('actions-runner-linux-x64-').removesuffix('.tar.gz')
     with ThreadPoolExecutor(4) as ex:
         configs = list(ex.map(jit_config, range(a.count)))
-    out = ssh('sudo /usr/local/sbin/xiyou-ci supply', input='\n'.join(['%s %s' % (version, dl['sha256_checksum']), *configs]) + '\n', timeout=180)
+    # 本机网络常被重置，送配置也重试；万一重复送到也无害：配置用过即作废，槽会接着取下一份
+    out = ssh('sudo /usr/local/sbin/xiyou-ci supply', input='\n'.join(['%s %s' % (version, dl['sha256_checksum']), *configs]) + '\n', timeout=180, tries=4)
     print('自建机就绪（%d 秒）：%s' % (time.time() - t0, out.strip()))
 
 
@@ -174,7 +175,7 @@ def cmd_status(a):
     print('VM：%s' % (state or '没建'))
     print('fork PR 审批：%s' % approval_policy())
     if state == 'RUNNING':
-        print(ssh('sudo /usr/local/sbin/xiyou-ci status').strip())
+        print(ssh('sudo /usr/local/sbin/xiyou-ci status', tries=3).strip())
     print(gh('repos/%s/actions/runners?per_page=100' % REPO, '--jq',
              '"GitHub 上登记的 runner：\\(.total_count)；在线 \\([.runners[]|select(.status=="online")]|length)"').strip())
 
