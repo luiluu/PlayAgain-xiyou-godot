@@ -435,7 +435,7 @@ func refresh_resources(random: XRandomStream = null) -> void:
 ## 状态表缓存键四次 XTianqi.active、利姆露能力值／被动钩子不先看是不是利姆露）让 equip_list 慢到 3.3 倍、states 1.7 倍、
 ## 加减状态与读能力值整体慢一到三成，手机上放大成开战、出招前的停顿。改成：一次调用只判一次门、先比角色号再查存档档位，结果逐项相同。
 ## 同一开关还管 XDB 取记录快路上麒麟星／利姆露两层 touches() 按号只算一次（见 XDB._new_touch）。
-## 优化 O-待定-1。false＝回到 0.05.01 写法（每件装备、每个钩子、每次取记录各判一次）。
+## 优化 O-724。false＝回到 0.05.01 写法（每件装备、每个钩子、每次取记录各判一次）。
 static var GATE_HOIST := true
 
 ## 身上的装备；吸取过特效的开放专武换成效果视图（XAffixAbsorb.view，原版 Game_Actor.equips 包装）。改装备本身用 raw_equip_list

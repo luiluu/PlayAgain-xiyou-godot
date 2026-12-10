@@ -5,7 +5,7 @@ extends RefCounted
 ## 开场敌群事件、第一回合、前几次指令窗与出招的逻辑／演出）和 50 毫秒以上的长帧（带当时的阶段名），
 ## 收场时追加进存档目录的 battle_perf.json（只留最近 KEEP 场）。游戏内「反馈」打存档包时整个存档目录打包，这份文件跟着走。
 ## 只写这一份小文件，不读不改存档、不碰战斗逻辑与随机数；天启篇存档不记（零变化）。
-## 优化 O-待定-2。回退：ENABLED = false（不记、不写）。测试／本机核对用 FORCE = true 或环境变量 XIYOU_BATTLE_PERF=1。
+## 优化 O-725。回退：ENABLED = false（不记、不写）。测试／本机核对用 FORCE = true 或环境变量 XIYOU_BATTLE_PERF=1。
 static var ENABLED := true
 static var FORCE := false
 const FILE := "battle_perf.json"
