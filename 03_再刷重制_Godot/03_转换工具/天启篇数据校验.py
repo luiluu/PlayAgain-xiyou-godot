@@ -1427,7 +1427,7 @@ def _attack1_shape(aid, a1) -> list:
     return bad
 
 
-TUNE_KEYS = ('D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T643', 'T645', 'T783')  # 同 XTianqiSkills.data()：按这个顺序叠（T192 加 D198；T204 加 D208、D209；T496 加 D287；T644 加 K-D 改型；T643 加 K-C 13 人落表；T645 加 K-E 辅助出伤档；T783 加必中稀有化）
+TUNE_KEYS = ('D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T643', 'T645', 'T783', 'T771')  # 同 XTianqiSkills.data()：按这个顺序叠（T192 加 D198；T204 加 D208、D209；T496 加 D287；T644 加 K-D 改型；T643 加 K-C 13 人落表；T645 加 K-E 辅助出伤档；T783 加必中稀有化；T771 加启封撤专武）
 
 
 def tune_merge(base: dict, patch: dict) -> dict:
@@ -3316,8 +3316,8 @@ def ledger_phase4_rules(table: dict, balance: dict = None) -> list:
                 bad.append('split_caps.affix_def 数值须对齐 v0.16 六.4／九.8：%s' % ad)
         imm = sc.get('immunity_fold', {})
         if isinstance(imm, dict):
-            if imm.get('weapon_ids') != [94, 2021, 2022, 2023] or imm.get('resist_pct') != 30:
-                bad.append('split_caps.immunity_fold 须为 4 件免疫武器 [94,2021,2022,2023] 折 30%%：%s' % imm)
+            if imm.get('weapon_ids') != [] or imm.get('resist_pct') != 30:
+                bad.append('split_caps.immunity_fold 免疫武器表须为空（T771 专武停产）、折 30%%：%s' % imm)
         selfl = sc.get('lines', {}).get('self') if isinstance(sc.get('lines'), dict) else None
         if not isinstance(selfl, dict) or [selfl.get(k) for k in ('skill_pct', 'element_pct', 'bonus_pct', 'crit_pct', 'element_resist_pct')] != [30, 30, 30, 50, 10]:
             bad.append('split_caps.lines.self 角色自带硬顶须为技能／元素／终伤 30、爆伤 50、元素减伤 10（v0.16 第三节／T530 R2／T693）：%s' % selfl)

@@ -88,6 +88,8 @@ static func on(s = null) -> bool:
 
 static func mark_of(e) -> Dictionary:
 	var m = e.get("qiyin", {}) if e is Dictionary else {}
+	if m is Dictionary and XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS and str(m.get("kind", "")) == "engrave":
+		return {}  # T771 启封撤专武：专属武器刻印停用（七印只在天启篇有）
 	return m if m is Dictionary else {}
 
 

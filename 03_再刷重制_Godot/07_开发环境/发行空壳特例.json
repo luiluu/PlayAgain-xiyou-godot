@@ -19,6 +19,9 @@
     "XTianqiQiyinEffects.skill_usable": "T360：XSkinBattle.qiyin_reason 只在技能已判不能用、要写原因时调；空壳 true＝不是万籁俱寂挡的，往下判，西游档本来就没有七印",
     "XTianqiFukong.meets": "T647：战斗技能可用条件：西游档与非芙空／咩咩子角色恒返回 true，否则西游全员技能受阻"
   },
+  "XTianqiWeaponRework.event_weapon": "base",
+  "XTianqiWeaponRework.start_weapon": "base",
+  "XTianqiWeaponRework.innate_attack": "0",
   "XTianqi.cleared_floors": "maxi(0, int(s.variable(20)) - 1)",
   "XTianqi.fighter_slots": "XState.MAX_BATTLE_MEMBERS",
   "XTianqi.super_cap": "-1",

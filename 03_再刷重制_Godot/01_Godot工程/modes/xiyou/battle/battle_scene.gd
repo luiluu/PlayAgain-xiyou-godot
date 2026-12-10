@@ -3181,7 +3181,8 @@ func _hit_visual(l: Dictionary) -> bool:
 		_log_add(str(c.log))  # _logWindow.push('addText', 名字＋打出了＋label)
 	if t is XEnemy:
 		boss_hp.applied(t, float(view(t).hp))  # MOG_BossHP：Game_Action.apply 记命中的 Boss
-	combo.applied(l.user, t, hit, int(l.skill.get("damage", {}).get("type", 0)), XComboCounter.hit_value(l), int(l.get("combo_hits", 1)))
+	if not bool(l.get("no_combo", false)):
+		combo.applied(l.user, t, hit, int(l.skill.get("damage", {}).get("type", 0)), XComboCounter.hit_value(l), int(l.get("combo_hits", 1)))
 	if record and hit:
 		record.record(l.user, t, float(l.get("record_hp", l.hp)))
 	if not hit:

@@ -82,6 +82,8 @@ static func is_orb_recipe(r: Dictionary) -> bool:
 static func known(s: XState, r: Dictionary) -> bool:
 	if is_orb_recipe(r):
 		return false
+	if XTianqiWeaponRework.blocks_recipe(s, int(r.id)):
+		return false  # T771 启封撤专武：专武配方不显示
 	if XGrowthForge.is_forge_recipe(int(r.id)):
 		XGrowthForge.unlocked(s, int(r.id))  # 旧档读进来、或别的路子拿到装备时补查解锁
 	var k: Dictionary = _data(s).known

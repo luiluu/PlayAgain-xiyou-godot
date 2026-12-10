@@ -292,7 +292,7 @@ func _test_t779_xufeng_and_isolation(d1: Dictionary, d2: Dictionary) -> void:
 	var tq_dict: Dictionary = JSON.parse_string(JSON.stringify(tq.to_dict()))
 	var tq_rt := XState.from_dict(tq_dict)
 	check("t779.tq_zero_change", not tq_rt.actor(152).skill_ids.has(10455) and XAffixAbsorb.after_load(tq_rt) == 0)
-	check("t779.tq_rimuru_excluded", XActor.absorb_owners(93).is_empty() and XActor.absorb_owners(76) == [152])
+	check("t779.tq_rimuru_excluded", XActor.absorb_owners(93).is_empty() and XActor.absorb_owners(76).is_empty())  # T771 启封撤专武：启封没有开放专武
 	# 从天启篇直接读西游档：absorb_owners 立即切回西游档口径，152 与 166 专武都可识别
 	var xy_after_tq := XState.from_dict(old_dict.duplicate(true))
 	check("t779.cross_load_xy_owners", XActor.absorb_owners(76) == [152] and XActor.absorb_owners(93) == [166])

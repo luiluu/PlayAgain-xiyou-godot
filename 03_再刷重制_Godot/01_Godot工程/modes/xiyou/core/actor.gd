@@ -67,6 +67,8 @@ static func _absorb_cache_sig(tq: bool) -> int:
 ## T779（R1 P2-2／P3）：缓存键随档位与解放开关刷新纳入 XAffixAbsorb.SYNC_ON_LOAD 总回退；
 ## 关掉时回到改前仅按 Weapons 表引用缓存的口径。tq_override 为 bool 时按目标档位判定（不读当前档 tq_on()）。
 static func absorb_owners(weapon_id: int, tq_override = null) -> Array:
+	if _absorb_retired(tq_override):
+		return []
 	var weapons = XDB.table("Weapons")
 	if not XAffixAbsorb.SYNC_ON_LOAD:
 		if not is_same(weapons, _absorb_src):
@@ -88,6 +90,10 @@ static func absorb_owners(weapon_id: int, tq_override = null) -> Array:
 		_absorb_ids = {}
 		_rebuild_absorb_owners(weapons, tq)
 	return _absorb_owners.get(weapon_id, [])
+
+## T771 启封撤专武：天启篇没有开放专武，旧吸取（技能 10455）整条停用
+static func _absorb_retired(tq_override = null) -> bool:
+	return XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS and (bool(tq_override) if tq_override is bool else XTextFix.tq_on())
 
 static func _rebuild_absorb_owners(weapons, tq_override) -> void:
 	var re := RegEx.create_from_string("(?i)<req_actors\\s*:\\s*([^>]+)>")
@@ -112,6 +118,8 @@ static func _rebuild_absorb_owners(weapons, tq_override) -> void:
 
 ## CodexAbyssMerchant.isAbsorbActor（tq_override 为 bool 时按目标档位判定）
 static func is_absorb_actor(id: int, tq_override = null) -> bool:
+	if _absorb_retired(tq_override):
+		return false
 	absorb_owners(0, tq_override)
 	return _absorb_ids.has(id)
 
@@ -120,6 +128,8 @@ static func is_absorb_actor(id: int, tq_override = null) -> bool:
 ## 结果同下面的整段找法（只读、不分先后）；技能 id 表每建一次都要问一遍，背包装备多时一次 0.2～0.4 ms。回退：ABSORB_SCAN_FAST = false
 static var ABSORB_SCAN_FAST := true
 func has_absorb_weapon() -> bool:
+	if _absorb_retired():
+		return false
 	if ABSORB_SCAN_FAST:
 		absorb_owners(0)
 		if not _absorb_ids.has(actor_id):
@@ -234,7 +244,8 @@ func equip_slots() -> Array:
 ## MV Game_BattlerBase.slotType／isDualWield：特性 55 的最大值，1 为双持（职业、角色、装备、状态都可给，如刘备的专属剑 2005）
 func slot_type() -> int:
 	var types := traits_set(55)
-	return types.max() if not types.is_empty() else 0
+	var type: int = types.max() if not types.is_empty() else 0
+	return 1 if type == 0 and XTianqiWeaponRework.innate_dual(self) else type  # T771：刘备、张三丰的双持改成自带
 
 func is_dual_wield() -> bool:
 	return slot_type() == 1 and not XCat.own(self)
@@ -251,6 +262,8 @@ func init_equips(ids: Array) -> void:
 		if id <= 0:
 			continue
 		var weapon := i == 0 or (i == 1 and dual)
+		if weapon:
+			id = XTianqiWeaponRework.start_weapon(id)  # T771 启封撤专武
 		var base := XDB.rec("Weapons" if weapon else "Armors", id)
 		items.append(make_equip("weapon" if weapon else "armor", id) if not base.is_empty() else null)
 	var slots := equip_slots()
@@ -1402,6 +1415,9 @@ func replace_attack_objects() -> Array:
 			out.append(XTianqiSkills.gear_view(e))
 	else:
 		out.append_array(equip_list())
+	var own := XTianqiWeaponRework.innate_attack(self)  # T771：专武给的招牌普攻改成自带，排在装备之后
+	if own > 0:
+		out.append({"note": "<Replace Attack: %d>" % own})
 	out.append_array(skills())
 	out.append(class_data())
 	out.append(data())

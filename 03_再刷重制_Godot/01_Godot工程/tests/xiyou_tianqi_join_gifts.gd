@@ -67,10 +67,15 @@ func _expected(id: int) -> Array:
 			if base == 0:
 				base = int(XYomiJingliu.RECRUIT[id][0])
 			out.append([g[0], base])
-		return out
+		return out.filter(_not_retired)
 	if HORN_GEAR.has(id):
-		return HORN_GEAR[id]
-	return XTianqi.horn_gifts(id).gear.map(func(g): return [g.kind, int(g.base)])
+		return HORN_GEAR[id].filter(_not_retired)
+	return XTianqi.horn_gifts(id).gear.map(func(g): return [g.kind, int(g.base)]).filter(_not_retired)
+
+
+## T771 启封撤专武：专武不再随入队赠送
+func _not_retired(g: Array) -> bool:
+	return not XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS or not XTianqiWeaponRework.retired(str(g[0]), int(g[1]))
 
 
 func _run() -> void:
@@ -81,6 +86,8 @@ func _run() -> void:
 		and XTianqi.horn_gifts(id).gear.is_empty() and XTianqi.horn_gifts(id).skills.is_empty()).slice(0, 5)
 	_modules_and_horns()
 	_supers()
+	# T771 起启封不给专武：下面几段测的是赠品机制本身（换装、补穿、来源键），用专武当样本，开回退开关跑
+	XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS = false
 	_lineup()
 	_guards()
 	_stable()
@@ -148,6 +155,7 @@ func _supers() -> void:
 	_join(s2, 71)
 	_check("kongming_skills", s2.actor(71).skill_ids.has(2498) and s2.actor(71).skill_ids.has(2511), s2.actor(71).skill_ids)
 	# 原有同栏装备回背包（照换装规则）：150 桐人开局武器栏原本的那件
+	XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS = false  # T771：换装机制拿专武当样本
 	var s3 := _state(_w)
 	var a3 := s3.actor(150)
 	var old = a3.equips[0]
@@ -156,6 +164,7 @@ func _supers() -> void:
 	if old is Dictionary and not old.is_empty():
 		swapped = s3.gear.any(func(e): return is_same(e, old))
 	_check("swap_old_to_bag", _wears(a3, "weapon", 81) and swapped, [old, a3.equips[0]])
+	XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS = true
 
 
 func _lineup() -> void:
