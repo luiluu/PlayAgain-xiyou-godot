@@ -1,13 +1,13 @@
 {
   "projectId": "kyo.godot_remake",
   "scope": "独立 Godot 工程开发修订；不替代现有西游 MOD 更新编号",
-  "current": "dev.901",
-  "sequence": 901,
-  "next": "dev.902",
-  "nextSequence": 902,
+  "current": "dev.902",
+  "sequence": 902,
+  "next": "dev.903",
+  "nextSequence": 903,
   "releaseVersion": null,
   "publicReleaseCreated": false,
-  "currentChange": "v0.05.02 补丁（T767 T770 T774 T775 T776 T777 T779 T780 T781 T785 T786 T787 T788）",
+  "currentChange": "v0.05.03 补丁（渡鸦蓝耗开启＋xdb 位 8＋T784 装备品质取最高档＋T766 李逍遥卡顿修复）",
   "runtimeVersionFile": "01_Godot工程/content/build_info.json",
   "legacyModVersionUnchanged": "v0.04"
 }
