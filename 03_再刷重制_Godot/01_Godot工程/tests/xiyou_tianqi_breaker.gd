@@ -141,6 +141,8 @@ func _make() -> void:
 			_check(n + ".base", absf(XTianqiGear.param_of(it, 2) - atk) <= 1.0 and XTianqiGear.param_of(it, 4) == 0.0, [XTianqiGear.effective_params(it), atk])
 			var god := XTianqiQiyinEquip.make({"kind": "weapon", "seal": "hong", "wtype": "剑"}, "jianxian", XRandomStream.create("0123456789abcdef", "qiyin"))
 			_check(n + ".below_god", XTianqiGear.param_of(it, 2) < XTianqiGear.param_of(god, 2), [XTianqiGear.param_of(it, 2), XTianqiGear.param_of(god, 2)])
+			var seen: Dictionary = XTianqiGear.stat_list([it])[0]
+			_check(n + ".stat_view", XTianqiGear.param_of(seen, 2) == XTianqiGear.param_of(it, 2) and not str(seen.note).contains("Element Amplify"), [XTianqiGear.effective_params(seen), seen.note])
 			_check(n + ".clean", not it.has("yep") and str(it.note) == "" and (it.traits as Array).size() == 1 and str(it.description).begins_with(str(w.desc)), it.traits)
 	# 存读档、球框
 	var a: XActor = s.members()[0]
@@ -463,9 +465,9 @@ func _upgrade() -> void:
 	var worn := B.make("zhihu", "trial", s, _rng())
 	s.register_gear(worn)
 	_put(a, 0, worn)
-	a.level = 70
+	a._lv = 70
 	_check("up_worn_low", B.upgrade_error(s, worn) != "")
-	a.level = 80
+	a._lv = 80
 	_put(a, 0, worn)
 	var before := a.atk
 	_check("up_worn_ok", B.upgrade(s, worn, _rng()).has("ok") and a.atk > before, [before, a.atk])
