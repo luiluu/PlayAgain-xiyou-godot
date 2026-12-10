@@ -35,7 +35,7 @@ extends RefCounted
 static var ENABLED := true
 ## O-706（T676 3B）：false＝回退到 T514 3A 状态：18 条境支联动全部不算，境底与境支属性、换伤支照旧
 static var LINKS_ENABLED := true
-## O-待定（T681 3C）：false＝回退天启篇道法本体（关闭 9 种天启篇道法、悟道法入口与道法视图，西游档零改动）
+## O-730（T681 3C）：false＝回退天启篇道法本体（关闭 9 种天启篇道法、悟道法入口与道法视图，西游档零改动）
 static var DAOFA_ENABLED := true
 
 static var _boss_re_c: RegEx
