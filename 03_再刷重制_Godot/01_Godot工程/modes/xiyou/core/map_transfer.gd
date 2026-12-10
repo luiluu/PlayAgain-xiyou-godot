@@ -156,6 +156,8 @@ static func drops(s: XState, enemy: Dictionary, rate_base := -1.0) -> Array:
 	var list: Array = enemy.get("dropItems", []).duplicate()
 	for x in XBattleLogic._extra_drops(enemy):
 		list.append({"kind": x.kind, "dataId": x.id, "denominator": 1.0 / x.rate if x.rate > 0 else 0.0})
+	for x in XTianqiSuitEnd.drop_rows(s, int(enemy.get("id", -1))):  # T762：火语套装挂 20 层火系怪（天启篇）
+		list.append({"kind": x.kind, "dataId": x.id, "denominator": 1.0 / x.rate if x.rate > 0 else 0.0})
 	for d in list:
 		var kind := int(d.kind)
 		if not TYPES.has(kind) or float(d.denominator) <= 0:

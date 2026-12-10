@@ -4556,7 +4556,9 @@ func drop_chances(e: XEnemy, all_rows := false) -> Array:
 				row.chance = minf(1.0, XTianqiDrop.signature_base(int(drop.kind), int(drop.dataId), 1.0 / float(drop.denominator), e.enemy_id) * sig_mult)
 				row["sig"] = "%d:%d:%d" % [e.enemy_id, int(drop.kind), int(drop.dataId)]
 			out.append(row)
-	for extra in _extra_drops(e.data()):
+	var extras := _extra_drops(e.data())
+	extras.append_array(XTianqiSuitEnd.drop_rows(state, e.enemy_id).map(func(x): return {"kind": x.kind, "id": x.id, "rate": x.rate}))  # T762：火语套装挂 20 层火系怪（天启篇）
+	for extra in extras:
 		if all_rows or XTianqiDrop.keeps_row(state, int(extra.kind), int(extra.id)):
 			var row := {"kind": extra.kind, "id": extra.id, "chance": extra.rate * rate, "extra": true}
 			if sig:
