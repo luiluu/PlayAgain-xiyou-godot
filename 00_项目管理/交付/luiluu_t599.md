@@ -27,7 +27,7 @@
 
 ## 验收（卡上 6 条）
 
-| 条 | 结果 | 断言在 `03_再刷重制_Godot/01_Godot工程/tests/tianqi_qiling.gd`（55/55） |
+| 条 | 结果 | 断言在 `03_再刷重制_Godot/01_Godot工程/tests/tianqi_qiling.gd`（88/88） |
 | --- | --- | --- |
 | 1 首领规则 | ✓ | 段底锁、锁血、混子之盾、限伤等对器灵一下照样生效 |
 | 2 不暴击不连锁 | ✓ | 一下只有一笔伤害，不触发追加、吸血、专属模块记账，也不再引发器灵 |
@@ -37,6 +37,14 @@
 | 6 记账 | ✓ | `report()`／`last_report`：持有者自身、器灵、次数、击杀、占比 |
 
 反向验证 12 条（逐条改坏源码看专项红不红）全部咬住，源码已还原。
+
+## R1 返修（小o 核 P2-1～P2-3）
+
+- **P2-1 上限管真扣血**：`XTianqiQiling.cap()` 在扣血链里夹两次——七印场地（魔塔、献祭、杀声，前面还有交锋）放大之后、段底锁和护盾之前一次，真扣血（护盾吸收）之前再一次。场地照乘，乘完不过 `scale_direct(主攻×300%)`；护盾吸掉的也算在这个上限里（盾＋血合计不超）。只管器灵正在打的那个目标，别的伤害不夹。
+- **P2-2 暂缓阵亡归因**：器灵把目标打到 0 血但没倒，记一笔待定（带第几条命）；真倒下时 `down` 带 `by_qiling=true`、`by={a, key}`，记器灵击杀，发这个 `down` 期间连锁守卫照挡。`XBattler.life_no`：hp 从 0 写回有血就加一，救回后那笔待定自动作废，复活后再倒下另发一次。没走 `_die` 的倒下（持续伤害、模块直接扣血）在行动、回合交界补发。
+- **P2-3 战报**：监听追加进 `ctx.logs` 的都会进战报。`hit`、`down`、`incoming`、`state`、`debuff` 插在触发它的那条命中后面（序列指令引出的插在那条指令后，如解除暂缓的「倒下」后面；找不到命中的排在这次行动末尾）；回合、自然回合、行动收尾直接并进返回值；`swap` 等换完图再播（发作换人在 `act()` 的战报里、`tianqi_swap` 那条之后，手动换人由画面另取）。器灵这一下之前的命中，血条停在打之前的读数。`XDamageRecord.sources["器灵"][角色号]` 单列一笔，角色总数照旧含它。**面板上还没画出「器灵」这一行**（版式是 Kyo 定过的，留给界面卡），数据已经有。
+- 改坏验证 19 条全部咬住。38 个相关场景全过（`--jobs 2`）。开关关与 main（dev.1072）逐字节一致：启封、西游各三颗种子三回合，135 次行动、3177 条日志连同读数和随机流，3,175,617 字节，SHA-256 同为 `5543f1e2…3400943`。没跑大选测、云端、`--oracle`。
+- 给 J3b／J3c：`strike` 的返回要自己追加进 `ctx.logs`，不追加就不弹字、不进统计；`finish` 的不播。
 
 ## 口径说明（核查方、J3b/J3c 要看）
 
@@ -67,6 +75,9 @@
 | `add_debuff_effect` | modes 里 3 处、连测试 7 处（同上） | 调用方 7 处逐处结论：吞咽没人挂时不拦 |
 | `XBattler.add_state` | modes 里 34 处、连测试 717 处（同上） | 调用方 717 处逐处结论：同一道门，没器灵恒为不拦；状态类场景回归全过 |
 | `tianqi_swap` | modes 里 3 处、连测试 36 处（同上） | 调用方 36 处逐处结论：签名、返回值没变，换完多发一个事件 |
+| `_invoke`（R1 拆出 `_invoke_core`） | modes 里 5 处、连测试 29 处（同上写法换名） | 调用方 29 处逐处结论：签名、返回没变；没器灵直接走 `_invoke_core` |
+| `mark_views` | 连测试 20 处（同上写法换名） | 调用方 20 处逐处结论：只多认 `qiling_views`，没器灵的记录没有这个键 |
+| `XDamageRecord.record` | modes 里 1 处、连测试 3 处（`git grep -nE '(record\|rec)\.record\(' -- '*.gd'`） | 调用方 3 处逐处结论：末尾加一个可选参数，旧写法不变 |
 | `start_turn`／`end_turn` | modes 里 28／26 处、连测试 405／291 处（同上，含别的类同名函数） | 调用方 405／291 处逐处结论：只往日志尾部追加器灵那份，没器灵时是空数组 |
 
 ## 数值报告：器灵单下占目标最大生命（J8 标定用）
@@ -93,7 +104,7 @@
 
 ## 测试
 
-- 专项 `tianqi_qiling` 55/55。
+- 专项 `tianqi_qiling` 88/88（R1 后；首版 55）。
 - 本机回归 43 个场景全过（11＋32）：`tianqi_jinran`／`_bind`／`_material`、`xiyou_determinism`、`xiyou_boss_react`、`xiyou_tianqi_qiyin_effects`、`qiyin_altar`／`_dragon_run`／`_redirect`／`_seq_kill`、`xiyou_tianqi_followup_kill`；`xiyou_rules`、`xiyou_battle`、`xiyou_battle_events`、`xiyou_battle_state_batch`、`xiyou_state_operation`、`xiyou_shield`、`xiyou_life_steal`、`xiyou_t731_hubris_shadow`、`xiyou_tusu_battle`、`xiyou_xuan_battle`、`xiyou_yunshang_wraps`、`xiyou_sukuna_battle`、`xiyou_black_flash_ui`、`xiyou_alien_battle`、`xiyou_tianqi_real_swap`、`xiyou_tianqi_swap_init`、`xiyou_tianqi_horsemen_battle`、`xiyou_tianqi_weak_affix`、`xiyou_tianqi_fukong_k1/k2/k3`、`xiyou_tianqi_no_x6`、`xiyou_tianqi_ledger`、`xiyou_t538_hp_audit`、`xiyou_xiaoyao_batch`、`xiyou_t787_flee_spirit`、`xiyou_tianqi_runeword_sigs`、`xiyou_act_stat_memo`、`xiyou_tianqi_brand`、`xiyou_tianqi_trumpet`、`xiyou_t785_hot_gate`、`xiyou_t584_add_clamp`。
 - 没跑云端：派单写明不跑云端，卡面的全量云端选测由总装合批时统一跑。也没跑 `--oracle`。
 - 截图：无（没有界面）。
@@ -102,3 +113,5 @@
 
 - 60780af56 WIP: T599 法宝浸染 J3a 器灵接口：出伤入口与挂点
 - 53f7f0956 T599 器灵接口专项（55 断言）与单下占比测量脚本
+- e5bec2af1 合并 main（dev.1072）
+- R1：单下上限、暂缓阵亡归因、监听战报

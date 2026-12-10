@@ -773,6 +773,7 @@ func _r1_logs() -> void:
 			e.hp = 1.0
 			box.r = Q.strike(l, a, e, 1e15, {"overflow": true, "snap": _snap(a)})
 			c.logs.append(box.r)
+			c.logs.append(_text("after"))
 		elif ev == "down":
 			c.logs.append(_text("down"))
 	var plain := _seq_skill()
@@ -783,7 +784,7 @@ func _r1_logs() -> void:
 	for i in pl.size():
 		if is_same(pl[i], box.main):
 			pi = i
-	_check("7_down_after_strike", pi >= 0 and is_same(pl[pi + 1], box.r) and bool(box.r.died) and _at(pl, "down") == pi + 2, [pi, _at(pl, "down")])
+	_check("7_down_after_strike", pi >= 0 and is_same(pl[pi + 1], box.r) and bool(box.r.died) and _at(pl, "down") == pi + 2 and _at(pl, "after") == pi + 3, [pi, _at(pl, "down")])
 	# 敌人打反击：反击的画面配对拆开
 	var dummy := [{"type": "hit"}, {"type": "counter", "after_hit": true}, {"type": "hit"}]
 	Q._deliver(lg, [_text("x")], dummy[0])
@@ -870,9 +871,6 @@ func _r1_scene() -> void:
 		if ev == "hit" and not box.done:
 			box.done = true
 			var r := Q.strike(l, a, e, Q.raw_attack(a, 100), {"key": "suiji", "snap": _snap(a)})
-			if r.is_empty():
-				print("FAIL dbg ", [Q.deployed(l, a), Q.striking, Q._chaining, Q.can_hit(e), e.hp, e.hidden, l.is_over(), l.is_won(), l.actors.map(func(x): return x.hp)])
-				return
 			box.n = float(r.record_hp)
 			c.logs.append(r)
 			c.logs.append(_text("scene"))
