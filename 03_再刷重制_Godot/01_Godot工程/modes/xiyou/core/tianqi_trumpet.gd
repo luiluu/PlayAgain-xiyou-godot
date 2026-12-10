@@ -450,7 +450,7 @@ static func damage_ops(item: Dictionary, a, b) -> Array:
 		var fin := 0.0
 		var scope: int = int(item.get("scope", 0))
 		var one := _has_now(logic, a, 1)
-		var skill: bool = (one and not a.is_attack(item)) if LAZY_ATTACK else not a.is_attack(item)  # LAZY_ATTACK：没学一号不问 is_attack
+		var skill: bool = (one and XTianqiBreaker.is_skill(a, item)) if LAZY_ATTACK else XTianqiBreaker.is_skill(a, item)  # LAZY_ATTACK：没学一号不问 is_attack
 		if skill and one:
 			if AOE_SCOPES.has(scope):
 				fin += _p(1, "aoe")

@@ -4470,7 +4470,7 @@ def check_money_table(_args) -> bool:
 RING_LAYERS = ('band', 'center', 'orb')
 RING_INTROS = ('burn', 'fade')
 RING_ART_DIR = PROJECT / 'content' / 'tianqi' / 'ring_style'
-RING_WHEN = {'qiyin_set_pieces', 'orig_set_full', 'jingyin', 'runeword_active', 'relic', 'qiyin_artifact', 'qiyin_weapon', 'qiyin_engrave', 'item_tag'}
+RING_WHEN = {'qiyin_set_pieces', 'orig_set_full', 'jingyin', 'runeword_active', 'relic', 'qiyin_artifact', 'qiyin_weapon', 'qiyin_engrave', 'breaker_seal', 'item_tag'}
 RING_COLOR_RE = re.compile(r'^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$')
 
 
@@ -4554,6 +4554,61 @@ def ring_styles_rules(t: dict, art_dir: Path = None, res_root: Path = None) -> l
 
 def check_ring_styles(_args) -> bool:
     return _run_table('ring_styles.json', ring_styles_rules)
+
+
+# breaker_weapons.json：XTianqiBreaker（T773 破印兵器）。code → 要的参数（都是正数）
+BREAKER_FX = {'attack_times': ('value',), 'turn_hits_skill_dmg': ('hits', 'value'), 'no_crit': (), 'sure_hit': (),
+              'crit_to_dmg': ('per_crit', 'value', 'max'), 'attack_as_skill': (), 'attack_restore': ('tp', 'mp_pct')}
+
+
+def breaker_weapons_rules(t: dict) -> list:
+    """结构；complete 为真时再查 24 把、每类 2 把、每方向 4 把。同类两把方向不同、不重名随时查。"""
+    bad, check = _checker()
+    st = t.get('stages', {})
+    check('stages 是 trial、seal 两阶', set(st) == {'trial', 'seal'}, str(sorted(st)))
+    for k, lv, q in (('trial', 65, 6), ('seal', 75, 8)):
+        r = st.get(k, {})
+        check('stages.%s 是 %d 级、旧档品质 %d' % (k, lv, q), r.get('level') == lv and r.get('quality') == q, str(r))
+        check('stages.%s 有 prefix' % k, isinstance(r.get('prefix'), str))
+    up = t.get('upgrade', {})
+    check('upgrade.gold 是非负整数', _is_int(up.get('gold')) and up['gold'] >= 0, str(up.get('gold')))
+    for m in up.get('items', []):
+        check('upgrade.items 每项有物品号和数量', _is_int(m.get('id')) and m['id'] > 0 and _is_int(m.get('count')) and m['count'] > 0, str(m))
+    ws = t.get('weapons', [])
+    keys, names, wtypes, dirs = [], [], {}, {}
+    for w in ws:
+        n = 'weapons.%s' % w.get('key')
+        keys.append(w.get('key'))
+        names.append(w.get('name'))
+        check(n + ' key、name 是非空文字', all(isinstance(w.get(k), str) and w[k] for k in ('key', 'name')))
+        check(n + ' wtype 1～12', _is_int(w.get('wtype')) and 1 <= w['wtype'] <= 12, str(w.get('wtype')))
+        check(n + ' direction 1～6', _is_int(w.get('direction')) and 1 <= w['direction'] <= 6, str(w.get('direction')))
+        check(n + ' base_id、element 是正整数', all(_is_int(w.get(k)) and w[k] > 0 for k in ('base_id', 'element')))
+        wtypes.setdefault(w.get('wtype'), []).append(w.get('direction'))
+        dirs[w.get('direction')] = dirs.get(w.get('direction'), 0) + 1
+        fx = w.get('effects', [])
+        check(n + ' 有固有特效', bool(fx))
+        for f in fx:
+            c = f.get('code')
+            check('%s 的 code 认识' % n, c in BREAKER_FX, str(c))
+            for k in BREAKER_FX.get(c, ()):
+                v = f.get(k)
+                check('%s.%s.%s 是正数' % (n, c, k), isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0, str(v))
+            check('%s.%s 没有多余的键' % (n, c), set(f) <= {'code'} | set(BREAKER_FX.get(c, ())), str(sorted(f)))
+    check('key 不重复', len(set(keys)) == len(keys))
+    check('name 不重复', len(set(names)) == len(names))
+    for wt, ds in wtypes.items():
+        check('武器类型 %s 最多 2 把、方向不同' % wt, len(ds) <= 2 and len(set(ds)) == len(ds), str(ds))
+    check('complete 是布尔', isinstance(t.get('complete'), bool))
+    if t.get('complete'):
+        check('共 24 把', len(ws) == 24, str(len(ws)))
+        check('12 类每类正好 2 把', sorted(wtypes) == list(range(1, 13)) and all(len(d) == 2 for d in wtypes.values()), str(wtypes))
+        check('6 个方向每个正好 4 把', dirs == {d: 4 for d in range(1, 7)}, str(dirs))
+    return bad
+
+
+def check_breaker_weapons(_args) -> bool:
+    return _run_table('breaker_weapons.json', breaker_weapons_rules)
 
 
 TRUMPET_LIMIT_KEYS = ('弱者', '强者', '超强者')
@@ -6295,6 +6350,7 @@ CHECKS = [
     ('gojo_trials', check_gojo_trials),
     ('money_table', check_money_table),
     ('ring_styles', check_ring_styles),
+    ('breaker_weapons', check_breaker_weapons),
     ('trumpet', check_trumpet),
     ('weak_affix_table', check_weak_affix_table),
     ('secret_books', check_secret_books),

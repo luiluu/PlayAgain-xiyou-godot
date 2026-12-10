@@ -741,7 +741,7 @@ func tq_hits(a: XBattler, rec: Dictionary) -> float:
 	if XLiuying._action(a, rec):
 		n = 5 + (1 if XLiuying.learned(a, XLiuying.XING_HE) else 0) if id == XLiuying.TIANHUO else 9  # 同 XLiuying.repeats 天启篇一支
 	if XTianqiQiyinEffects._active(logic) and a is XActor and XTianqiQiyinEffects._is_damage(rec) and int(logic.get_meta("xqiyin").get("depth", 0)) == 0:
-		n += int(XTianqiQiyinEffects._p(logic, a, "extra_hits").get("value", 0))  # 同 XTianqiQiyinEffects.repeats，但不记 act.planned
+		n += XTianqiLedger.seal_hits(a, rec, int(XTianqiQiyinEffects._p(logic, a, "extra_hits").get("value", 0)))  # 同 XTianqiQiyinEffects.repeats，但不记 act.planned
 	return float(maxi(1, n)) * seq_hits(a, rec)
 
 

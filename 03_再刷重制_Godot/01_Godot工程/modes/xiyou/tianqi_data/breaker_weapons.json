@@ -1,0 +1,44 @@
+{
+ "version": 1,
+ "draft": true,
+ "complete": false,
+ "source": "天启篇_专武撤除与替代武器_v0.2 第三节、8.1、8.2 卡 C（T773 阶段 C1：3 把样板；C2 补齐 24 把后 complete 改 true，数据校验才查 24 把齐不齐）",
+ "_note": "破印兵器。一把武器一行：key、name、wtype（武器类型 1～12）、direction（六个方向 1～6）、base_id（借哪件原版武器的栏位、图标、宝珠孔，属性特性备注全清空，底子走 gear_base.json 的等级×品质公式，主攻给物攻还是魔攻看 base_id 那件）、element（普攻属性号）、desc（固有特效说明，占位文字）、effects（固有特效，code 见 core/tianqi_breaker_weapons.gd 开头）。两阶的等级品质在 stages，升阶价在 upgrade（占位）。",
+ "stages": {
+  "trial": {"name": "试锋胚", "prefix": "试锋·", "level": 65, "quality": 6},
+  "seal": {"name": "破印阶", "prefix": "", "level": 75, "quality": 8}
+ },
+ "upgrade": {
+  "draft": true,
+  "_note": "试锋胚 → 破印阶的价，占位，C2 定。items 的 id 是原版物品号（2530 人道意志碎片）；破印铁还没有物品号，C2 加了再填进来。",
+  "gold": 0,
+  "items": [{"id": 2530, "count": 30}]
+ },
+ "weapons": [
+  {
+   "key": "zhanfeng", "name": "斩风", "wtype": 2, "direction": 1, "base_id": 1560, "element": 1,
+   "desc": "攻击次数 +1（装备给的攻击次数合计最多 +1）\n本回合命中满 6 段后，这一次或下一次技能伤害 +12%",
+   "effects": [
+    {"code": "attack_times", "value": 1},
+    {"code": "turn_hits_skill_dmg", "hits": 6, "value": 12}
+   ]
+  },
+  {
+   "key": "dunfeng", "name": "钝锋", "wtype": 11, "direction": 3, "base_id": 1413, "element": 1,
+   "desc": "无法暴击，攻击必定命中\n每 10% 暴击率转成 3% 伤害，最多 +25%",
+   "effects": [
+    {"code": "no_crit"},
+    {"code": "sure_hit"},
+    {"code": "crit_to_dmg", "per_crit": 10, "value": 3, "max": 25}
+   ]
+  },
+  {
+   "key": "zhihu", "name": "赤铜指虎", "wtype": 5, "direction": 5, "base_id": 1433, "element": 1,
+   "desc": "普通攻击算技能，吃技能伤害加成\n普通攻击命中后回复 10 TP 和 5% 最大魔法，每次出手一次",
+   "effects": [
+    {"code": "attack_as_skill"},
+    {"code": "attack_restore", "tp": 10, "mp_pct": 5}
+   ]
+  }
+ ]
+}

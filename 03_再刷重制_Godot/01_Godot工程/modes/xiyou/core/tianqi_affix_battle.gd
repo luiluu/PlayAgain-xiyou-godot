@@ -476,7 +476,7 @@ static func _damage_ops(item: Dictionary, a, b) -> Array:
 			ops.append({"op": "add", "field": "finalAdd", "value": fin / 100.0})
 		if float(v.d.crit_add) != 0.0:
 			ops.append({"op": "add", "field": "criticalAdd", "value": float(v.d.crit_add) / 100.0})
-		if (float(p.get("skill_damage", 0.0)) != 0.0 and not a.is_attack(item)) if LAZY_ATTACK else (not a.is_attack(item) and float(p.get("skill_damage", 0.0)) != 0.0):
+		if (float(p.get("skill_damage", 0.0)) != 0.0 and XTianqiBreaker.is_skill(a, item)) if LAZY_ATTACK else (XTianqiBreaker.is_skill(a, item) and float(p.get("skill_damage", 0.0)) != 0.0):
 			ops.append({"op": "add", "field": "normalAdd" if XTianqiLedger.pool_on("POOL_AFFIX_SKILL") else "skillMultiplier", "value": float(p.skill_damage) / 100.0})  # 伤害加成总账期二：词条技能伤进①
 		for k in p:
 			if str(k).begins_with("element_damage:"):

@@ -15,7 +15,7 @@ static func descriptor() -> Dictionary:
 ## 15 个专属模块钩子的总账来源名（XTianqiLedger，damage_ledger.json 的 module.* 行），和 capture 里的调用一一对应、次序相同
 const MODULE_TAGS := ["module.raven", "module.number_boost", "module.mira", "module.sukuna", "module.yomi_jingliu", "module.toji", "module.toji_incoming",
 	"module.garou", "module.yunshang", "module.black_flash", "module.xuan_cast", "module.xuan_incoming", "module.xuan_damage", "module.tusu", "module.liuying"]
-const REST_TAGS := ["hubris", "weak_challenge", "qiyin", "affix_skill", "tianqi_skills", "module.tianqi_modules", "trumpet", "module.gojo", "fest_road", "rimuru"]
+const REST_TAGS := ["hubris", "weak_challenge", "qiyin", "affix_skill", "tianqi_skills", "module.tianqi_modules", "trumpet", "module.gojo", "fest_road", "rimuru", "breaker"]
 
 
 ## 各钩子分段算、按原来的次序拼（和原来一行相加逐项相同）。MODULE_CAP 逐段收口（它是逐条过滤，分段与整段结果相同），段名交给白名单；
@@ -60,7 +60,7 @@ static func module_parts(item: Dictionary, a: XBattler, b: XBattler) -> Array:
 		XXuanBattle.cast_ops(item, a), XXuanBattle.incoming_ops(item, a, b), XXuanBattle.damage_ops(item, a), XTusu.damage_ops(item, a, b), XLiuying.damage_ops(item, a, b),
 		XHubris.damage_ops(item, a), XWeakChallenge.damage_ops(a), XTianqiQiyinEffects.damage_ops(item, a, b), XTianqiAffixBattle.damage_ops(item, a, b),
 		XTianqiSkills.damage_ops(item, a, b), XTianqiModules.damage_ops(item, a, b), XTianqiTrumpet.damage_ops(item, a, b), XGojo.damage_ops(item, a),
-		XFestRoad.damage_ops(a) + XFestRing.damage_ops(a) + XQilinxing.damage_ops(item, a, b), XRimuru.damage_ops(item, a)]
+		XFestRoad.damage_ops(a) + XFestRing.damage_ops(a) + XQilinxing.damage_ops(item, a, b), XRimuru.damage_ops(item, a), XTianqiBreaker.damage_ops(item, a, b)]
 
 
 ## 伤害钩子 mira：米拉 10140～10151 按技能定物理／魔法／混合；黑龙形态学了 10154（进阶 3 次）时受到的伤害 ×0.8

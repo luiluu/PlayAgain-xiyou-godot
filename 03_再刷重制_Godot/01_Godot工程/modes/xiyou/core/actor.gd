@@ -1466,6 +1466,8 @@ static var _command_text_line := RegEx.create_from_string("(?i)<(COMMAND NAME|CO
 ## 道法（XZhenqi）：连击普攻次数＋1、分神必定再动＋1
 ## 天启篇九线来源停用（XTianqiLedger.NINE_OFF，总账期三补）：九线装备／套装状态／宝珠的特性 34、61，秘籍书与套装技能的 passiveAPLUS，道法连击、分神都不算
 func attack_times_add() -> float:
+	if XTianqiLedger.equip_hits_on():  # T773：启封装备攻次（连击词条、破印兵器、装备特性 34）汇总封顶
+		return XTianqiLedger.attack_times(self)
 	var nine := XTianqiLedger.nine_off(self)
 	var tq := XTianqi.active(XState.current)
 	var base := XTianqiLedger.nine_attack_times(self) if nine else super.attack_times_add()
