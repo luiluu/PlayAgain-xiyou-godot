@@ -49,6 +49,7 @@ var _break := false
 var _phase := ""
 var _line := -1
 var _group_hit := {}
+var _last_hit := false  # 补丁线兼容：T766 xiaoyao.gd 写 seq._last_hit（原字段由 main 的 T549 R1 引入，补丁线不带 T549 天启逻辑）
 ## 当前在跑的那一段指令表（T268：算本条 ACTION EFFECT 是第几段）
 var _list: Array = []
 ## 数值序列持有独立结果槽；嵌套时只共享当前战斗的Boss域。
