@@ -301,6 +301,31 @@ func _test_xiandao_pouxu() -> void:
 		and _near(cr_ratio1 - cr_ratio4, 0.25, 0.02),
 		[has_st, look, rate_atk, [ratio1, ratio3, ratio4, ratio6], [dc1, dc3, dc4], [cr_ratio1, cr_ratio4]])
 
+	# 审查 R1 P2-1：真实死亡／复活（add_state(1)＝die 清状态，remove_state(1)＝复活）后破虚不丢；回合数按自然回合接着算
+	var prev_deck2 := XTianqiElements.DECK
+	XTianqiElements.DECK = false  # 与上面基线同口径
+	logic.turn = 5
+	XStateEffects.battle_turn = 5
+	a.hp = 0.0
+	a.add_state(1)
+	var dead_has := a.state_ids.has(1) and a.state_ids.has(1223)
+	a.remove_state(1)
+	a.refresh_passive()
+	var rv_alive := not a.state_ids.has(1) and a.hp > 0.0
+	var rv_has := a.state_ids.has(1223)
+	var rv5 := XDamage.calculate(sk, a, dummy, {"rawValue": 1000.0, "variance": false, "preview": true, "critical": false, "mode": "physical", "kind": "fixed", "battleRound": 5})
+	var rv_ratio := float(rv5.value) / base_v if base_v > 0.0 else 0.0
+	a.hp = a.mhp  # 复活后 1 点血会触发低血量被动，回满再量，只比破虚本身
+	var rv5b := XDamage.calculate(sk, a, dummy, {"rawValue": 1000.0, "variance": false, "preview": true, "critical": false, "mode": "physical", "kind": "fixed", "battleRound": 5})
+	var rv_ratio_full := float(rv5b.value) / base_v if base_v > 0.0 else 0.0
+	var rv_meta_ok: bool = XDB.rec("States", 1223).get("meta", {}).has("Permanent") and bool(XDB.rec("States", 1223).get("removeAtBattleEnd", false))
+	XTianqiElements.DECK = prev_deck2
+	logic.end_battle(0)
+	var out_cleared := not a.state_ids.has(1223)
+	_check("xd_state1223_survives_death_revive_and_clears_at_battle_end",
+		dead_has and rv_alive and rv_has and _near(rv_ratio_full, 1.08, 0.01) and rv_meta_ok and out_cleared,
+		[dead_has, rv_alive, rv_has, [rv_ratio, rv_ratio_full], rv_meta_ok, out_cleared])
+
 
 func _test_ev054_custom_param_fix() -> void:
 	var s := _tianqi_state(28)

@@ -1722,6 +1722,9 @@ static func xiandao_state_rec(id: int, base_table: Array) -> Dictionary:
 	else:
 		note = "<StateNote>\n%s\n</StateNote>\n" % sn + note
 	out["note"] = note.strip_edges()
+	# 审查 R1 P2-1：方案 1 明写「死后复活不掉层」。die 会清掉非 <Permanent> 状态，所以加永久标记；
+	# removeAtBattleEnd＝true 保证出战斗仍清掉，回合数读自然回合所以复活后接着算
+	out["note"] = (str(out["note"]) + "\n<Permanent>").strip_edges()
 	out["meta"] = XTianqiSkills.parse_meta(out["note"])
 	_xiandao_state_rec = [src, out]
 	return out
