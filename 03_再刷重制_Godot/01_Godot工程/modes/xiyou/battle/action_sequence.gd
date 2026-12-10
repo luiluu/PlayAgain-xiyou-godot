@@ -165,6 +165,8 @@ func _run_list(list: Array) -> void:
 			_performed_finish = true
 		_gains = []
 		_command(upper, args)
+		if XTianqiQiling.on(logic):
+			logs.append_array(XTianqiQiling.take_loose(logic))  # 法宝浸染器灵（T599 R1）：这条指令引出的（解除暂缓倒下、挂状态等）
 		XFleeSpirit.check_after_step(logic)
 		if XFleeSpirit.has_fled(logic):
 			_break = true

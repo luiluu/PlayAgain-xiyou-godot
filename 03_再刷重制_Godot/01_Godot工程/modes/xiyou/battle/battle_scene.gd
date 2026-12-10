@@ -1228,6 +1228,7 @@ func _main() -> void:
 			for l in logs:
 				if str(l.get("type", "")) == "tianqi_swap":
 					await _tianqi_swap_view(l.out, l["in"], l)  # T086-a 发作换人／自动换回：逻辑层已对调，画面照记录换图＋演出（T182，XTianqiSwapView）
+			await _play_after_swap(logs.filter(func(x): return x.has("after_swap")))
 			if PACE_GAPS:
 				await _pace_frames(1)  # endAction 之后那一帧阶段是 turn，下一帧 updateTurn 才取下一位（逐次行动起点间隔与原版一样，见 battle_pace）
 			if not logic.is_lost() and _check_heartsteel_stop():
@@ -1612,6 +1613,16 @@ func _tianqi_swap(out: XActor) -> void:
 		return
 	await _play(logic.take_swap_logs())  # T086-a：五条悟离场无量空处消散
 	await _tianqi_swap_view(out, h)
+	await _play_after_swap(XTianqiQiling.take_swap(logic))
+
+
+## 法宝浸染器灵（T599 R1）：换人引出的记录，等角色图换好再播
+func _play_after_swap(logs: Array) -> void:
+	if logs.is_empty():
+		return
+	for l in logs:
+		l.erase("after_swap")
+	await _play(logs)
 
 
 ## 换人的画面：out 的角色图与状态行原地换成 h 的（逻辑层已经对调好；手动换人、发作换人、自动换回共用）。
@@ -2917,7 +2928,7 @@ func _play(logs: Array) -> void:
 			continue
 		var l: Dictionary = logs[i]
 		i += 1
-		if _offstage_target(l):
+		if _offstage_target(l) or l.has("after_swap"):  # after_swap：法宝浸染器灵换人时的记录，换完图再播（T599 R1）
 			continue
 		if l.type in ["action", "regen", "collapse"] and l.has("views"):
 			show_views(l.views)
@@ -3184,7 +3195,7 @@ func _hit_visual(l: Dictionary) -> bool:
 	if not bool(l.get("no_combo", false)):
 		combo.applied(l.user, t, hit, int(l.skill.get("damage", {}).get("type", 0)), XComboCounter.hit_value(l), int(l.get("combo_hits", 1)))
 	if record and hit:
-		record.record(l.user, t, float(l.get("record_hp", l.hp)))
+		record.record(l.user, t, float(l.get("record_hp", l.hp)), str(l.qiling.name) if l.has("qiling") else "")
 	if not hit:
 		_popup(t, 0, false, "miss")
 		ts.set_motion("evade")

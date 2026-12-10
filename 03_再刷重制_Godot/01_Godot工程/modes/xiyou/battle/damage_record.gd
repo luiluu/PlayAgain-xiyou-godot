@@ -17,6 +17,8 @@ const UNITS := [[1e4, 1e8, "万"], [1e8, 1e12, "亿"], [1e12, 1e16, "兆"], [1e1
 
 var slots: Array = []        # 出战栏位的角色 ID（0 为空）
 var values: Array = [0.0, 0.0, 0.0, 0.0, 0.0]
+## 法宝浸染（T599 R1）：单列的来源 → {角色号: 伤害}（「器灵」）。这些伤害照样算在角色那一栏里，这里只是再分一笔
+var sources: Dictionary = {}
 var canvas: XMVCanvas
 
 
@@ -45,7 +47,7 @@ func total() -> float:
 
 
 ## 一次 Action.apply 的结果：使用者是出战角色、目标是敌人时计入
-func record(user: XBattler, target: XBattler, hp_damage: float) -> void:
+func record(user: XBattler, target: XBattler, hp_damage: float, source := "") -> void:
 	if not (user is XActor and target is XEnemy):
 		return
 	var i := slots.find(user.actor_id)
@@ -53,6 +55,10 @@ func record(user: XBattler, target: XBattler, hp_damage: float) -> void:
 	if i < 0 or i >= values.size() or dmg <= 0.0:
 		return
 	values[i] += dmg
+	if source != "":
+		if not sources.has(source):
+			sources[source] = {}
+		sources[source][user.actor_id] = float(sources[source].get(user.actor_id, 0.0)) + dmg
 	if canvas != null:
 		canvas.queue_redraw()
 
