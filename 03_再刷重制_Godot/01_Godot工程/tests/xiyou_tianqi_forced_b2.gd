@@ -130,7 +130,7 @@ func _run() -> void:
 		# 流派被动 5880～5882 的条件段全去掉
 		_check("seq.%d_no_588x" % sid, not str(cr.get("yepSeq", {})).contains("includes(588"))
 	_check("tq.5888_keeps_ce1614", _has_effect(XDB.rec("Skills", 5888), 44, 1614))
-	_check("r1.5912_hit_type_0", int(XDB.rec("Skills", 5912).get("hitType", -1)) == 0, XDB.rec("Skills", 5912).get("hitType"))
+	_check("r1.5912_hit_type_0", int(XDB.rec("Skills", 5912).get("hitType", -1)) == (1 if XTianqiBase.TUNE_T783 else 0), XDB.rec("Skills", 5912).get("hitType"))
 	_check("r1.5918_no_rage_elem5", int(XDB.rec("Skills", 5918).get("damage", {}).get("elementId", -1)) == 5 and not _has_effect(XDB.rec("Skills", 5918), 21, 7), XDB.rec("Skills", 5918).get("damage", {}).get("elementId"))
 	for sid2 in [5913, 5919]:
 		_check("r1.%d_all_enemies_card" % sid2, XTianqiSkills.spec(sid2).get("header", {}).get("对象", "") == "全体敌人" and int(XTianqiSkills.spec(sid2).get("scope", 0)) == 2)

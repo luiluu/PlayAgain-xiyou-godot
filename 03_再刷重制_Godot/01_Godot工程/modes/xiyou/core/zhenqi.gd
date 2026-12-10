@@ -127,6 +127,19 @@ static func from_save(d) -> Dictionary:
 			for k in d[XTianqiBrandRealm.KEY]:
 				bb[str(k)] = str(d[XTianqiBrandRealm.KEY][k])
 			out[XTianqiBrandRealm.KEY] = bb
+		# 天启篇 3C 道法（XTianqiBrandRealm，T681）：钉住的道法候选与灵台结转 TP，只在本来就有时原样留（西游档零改动）
+		var droll = d.get(XTianqiBrandRealm.DAOFA_ROLL_KEY)
+		if droll is Dictionary and droll.has("realm") and droll.get("choices") is Array:
+			var ch := []
+			for c in droll.choices:
+				ch.append(str(c))
+			var rs := {}
+			if droll.get("random_spec") is Dictionary:
+				for rk in droll.random_spec:
+					rs[str(rk)] = int(droll.random_spec[rk])
+			out[XTianqiBrandRealm.DAOFA_ROLL_KEY] = {"realm": int(droll.realm), "choices": ch, "random_spec": rs}
+		if d.has(XTianqiBrandRealm.DAOFA_TP_KEY) and (d[XTianqiBrandRealm.DAOFA_TP_KEY] is int or d[XTianqiBrandRealm.DAOFA_TP_KEY] is float):
+			out[XTianqiBrandRealm.DAOFA_TP_KEY] = int(d[XTianqiBrandRealm.DAOFA_TP_KEY])
 	return out
 
 
@@ -631,17 +644,21 @@ static func daofa_scale(a: XActor) -> float:
 
 # ---- 道法的运行时效果（第三批）----
 ## Game_Battler.shieldEffectBonus：道法「金身」加 daofaScale（自身获得的护盾 ×(1＋加成)），XBattler.shield_effect_bonus 里加上。
+## 天启篇 3C（T681 R1 P2-3）：天启篇（XTianqi.active）一律分流至 XTianqiBrandRealm.daofa_shield_in_bonus，与烙印／境支／道法开关解耦，关任意开关均返回 0 不泄漏原版 +100%（西游档零改动）
 static func shield_effect_bonus(b) -> float:
+	if XTianqi.active(XState.current):
+		return XTianqiBrandRealm.daofa_shield_in_bonus(b)
 	return daofa_scale(b) if has_daofa(b, "jinshen") else 0.0
 
 
 ## Game_Action.executeHpDamage（战斗中、我方、正伤害）：护法 ×(1−0.3×scale) 四舍五入；
 ## 学了元婴（fixed:yuanying）的每场一次，生命大于 1 时致命伤保留 1 点（zq_guard，battle_setup 清）。
+## 天启篇 3C（T681 R1 P2-3）：天启篇（XTianqi.active）一律不走原版护法 -30%（天启篇护法 -10% 走 XTianqiBrandRealm 承伤池），关任意开关均不泄漏原版（西游档零改动）
 static func hp_damage(t: XBattler, value: float) -> float:
 	var a := t as XActor
 	if a == null or value <= 0.0:
 		return value
-	if has_daofa(a, "hufa"):
+	if has_daofa(a, "hufa") and not XTianqi.active(XState.current):
 		value = float(_js_round(value * (1.0 - 0.3 * daofa_scale(a))))
 	var yid := skill_key("fixed:yuanying")
 	if yid and a.skill_ids.has(yid) and not t.zq_guard and t.hp > 1.0 and value >= t.hp:
@@ -650,8 +667,11 @@ static func hp_damage(t: XBattler, value: float) -> float:
 	return value
 
 
-## 破甲·真气附加时的双防倍率：本次行动者（pojia_actor）有破甲道法时 1−0.5×scale，否则 0.5（原状态）
-static func pojia_rate() -> float:
+## 破甲·真气附加时的双防倍率：本次行动者（pojia_actor）有破甲道法时 1−0.5×scale，否则 0.5（原状态）；
+## 天启篇 3C（T681 R1 P2-3）：天启篇（XTianqi.active）一律分流至 XTianqiBrandRealm.daofa_pojia_rate，关任意开关均返回 1.0 不泄漏原版 ×0.5（西游档零改动）
+static func pojia_rate(target = null) -> float:
+	if XTianqi.active(XState.current):
+		return XTianqiBrandRealm.daofa_pojia_rate(pojia_actor, target)
 	return 1.0 - 0.5 * daofa_scale(pojia_actor) if pojia_actor != null else 0.5
 
 
@@ -837,6 +857,8 @@ static func skill_view(sk: Dictionary, a: XActor) -> Dictionary:
 		_daofa_tags[sk.get("id")] = [sk_note, tag]
 	if tag == "":
 		return sk
+	if XTianqi.active(XState.current):
+		return XTianqiBrandRealm.daofa_skill_view(sk, tag, a)  # T681 R1（P2-3）：天启篇一律走天启道法视图（剥原版大额被动标签，关任意开关均不泄漏原版 +333%；西游档不进）
 	var factor := daofa_scale(a)
 	var key := "%d|%s" % [int(sk.id), str(factor)]
 	if _views.has(key):
@@ -979,8 +1001,9 @@ static func menu(s: XState, node: Dictionary) -> Dictionary:
 		"trial_end": return _trial_end(s)
 		"carve": return _brand_carve(s, s.actors[int(node.id)], bool(node.get("ok", false)))
 		"branch": return XTianqiBrandRealm.page(s, s.actors[int(node.id)])  # 天启篇境支（T514）
-		"branch_pick": return XTianqiBrandRealm.pick_page(s, s.actors[int(node.id)], int(node.get("r", 1)))
-		"branch_set": return XTianqiBrandRealm.set_page(s, s.actors[int(node.id)], int(node.get("r", 1)), str(node.get("k", "")))
+		"branch_pick": return XTianqiBrandRealm.pick_page(s, s.actors[int(node.id)], int(node.get("r", 1)), bool(node.get("from_trial", false)))
+		"branch_set": return XTianqiBrandRealm.set_page(s, s.actors[int(node.id)], int(node.get("r", 1)), str(node.get("k", "")), bool(node.get("from_trial", false)))
+		"daofa_list", "daofa_pick", "daofa_spec_tq", "daofa_set_tq": return XTianqiBrandRealm.page(s, s.actors[int(node.id)], node)  # 天启篇 3C 道法（T681）
 		"pick": return _pick_flow(s, s.actors[int(node.id)])
 		"attr":
 			var a: XActor = s.actors[int(node.id)]
@@ -1100,7 +1123,7 @@ static func _trial_end(s: XState) -> Dictionary:
 	if bool(t.get("brand", false)):
 		var name := XTianqiBrand.stage_name(int(t.target))
 		if bool(t.get("won", false)) and XTianqiBrand.stand(a):
-			var nxt := {"page": "branch_pick", "id": a.actor_id, "r": XTianqiBrand.realm(a)} if XTianqiBrandRealm.on(s) and not XTianqiBrandRealm.branches(XTianqiBrand.realm(a)).is_empty() else {"page": "actor", "id": a.actor_id}  # 立境当场选境支（T514）
+			var nxt := {"page": "branch_pick", "id": a.actor_id, "r": XTianqiBrand.realm(a), "from_trial": true} if XTianqiBrandRealm.on(s) and not XTianqiBrandRealm.branches(XTianqiBrand.realm(a)).is_empty() else {"page": "actor", "id": a.actor_id}  # 立境当场选境支（T514）；不染/砥柱/迎劫选完直跳悟道法（T681）
 			return _tell(["\\C[6]%s 的烙印加深至「%s」！\\C[0]" % [a.display_name(), name]], nxt)
 		return _tell(["%s 的烙印未能加深至「%s」。" % [a.display_name(), name], "（打心魔的角色需活到战斗结束）"], {"page": "actor", "id": a.actor_id})
 	if bool(t.get("won", false)) and breakthrough(s, a):
@@ -1127,6 +1150,12 @@ static func _brand_page(s: XState, a: XActor) -> Dictionary:
 		opts.append({"label": "挑战心魔", "next": {"page": "trial", "id": a.actor_id}})
 	if XTianqiBrandRealm.on(s) and r >= 1:
 		opts.append({"label": XTianqiBrandRealm.TEXT_MENU % [XTianqiBrandRealm.picked_count(a), r], "next": {"page": "branch", "id": a.actor_id}})  # 天启篇境支（T514）
+	if XTianqiBrandRealm.daofa_on(s) and r >= 1:
+		var dl := XTianqiBrandRealm.daofa_learned_count(a, s)
+		var dp := XTianqiBrandRealm.daofa_pending_count(a, s)
+		var dcap := XTianqiBrandRealm.daofa_max_count()
+		var dlabel := "道法（已悟 %d/%d｜待悟 %d）" % [dl, dcap, dp] if dp > 0 else "道法（已悟 %d/%d）" % [dl, dcap]
+		opts.append({"label": dlabel, "next": {"page": "daofa_list", "id": a.actor_id}})  # 天启篇 3C 道法（T681）
 	opts.append({"label": "返回", "next": {"page": "retreat"}})
 	opts.append({"label": "离开", "next": null})
 	return _ask(lines, opts)

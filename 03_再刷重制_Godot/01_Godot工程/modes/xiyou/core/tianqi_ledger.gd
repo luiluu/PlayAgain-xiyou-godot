@@ -1920,9 +1920,9 @@ static func cap_actor_hrg(a: XActor, base_v: float, affix_hrg_pct: float, suit_h
 
 ## T530（九.9 甲 / 附表二 / 21②）：我方打敌人时的无视防御合计与封顶：
 ## - 牌局开（XTianqiElements.deck_on()）时旧百分比穿透按 4:1 转无视防御，上限 15%；牌局关时不换算（留给旧抗性穿透）
-## - 与种族无视防御（妖族／神族）、狂妄／杰作无我物防穿透相加封顶：上限 40%（穿杰作无我 45%）
+## - 与种族无视防御（妖族／神族）、狂妄／杰作无我物防穿透、T764 秘锋宝珠共鸣无视双防相加封顶：上限 40%（穿杰作无我 45%）
 ## - 角色技能机制自带的无视防御（五条悟、宿傩、逆骨等非额度来源）按原倍率保留，不被 40%/45% 误截
-static func def_ignore_summary(a, b, element: int, frame: Dictionary, trace: Array, facts: Dictionary) -> Dictionary:
+static func def_ignore_summary(a, b, element: int, frame: Dictionary, trace: Array, facts: Dictionary, item: Dictionary = {}, options: Dictionary = {}) -> Dictionary:
 	var p_raw := maxf(0.0, float(frame.physicalDefenseRate))
 	var m_raw := maxf(0.0, float(frame.magicalDefenseRate))
 	if not (no_enemy_flat_mit_on() and a is XActor and b is XEnemy):
@@ -1951,6 +1951,7 @@ static func def_ignore_summary(a, b, element: int, frame: Dictionary, trace: Arr
 	var race_p_ign := clampf(1.0 - race_p_rate, 0.0, 1.0)
 	var race_m_ign := clampf(1.0 - race_m_rate, 0.0, 1.0)
 	var hubris_p_ign := clampf(1.0 - hubris_p_rate, 0.0, 1.0)
+	var orb_ign := XTianqiOrbSets.def_ignore_rate(a, element, item, options)
 	var denom_p := race_p_rate * hubris_p_rate
 	var non_q_p := 0.0 if p_raw <= 0.0 else (p_raw / denom_p if denom_p > 1e-9 else 1.0)
 	var non_q_m := 0.0 if m_raw <= 0.0 else (m_raw / race_m_rate if race_m_rate > 1e-9 else 1.0)
@@ -1959,14 +1960,29 @@ static func def_ignore_summary(a, b, element: int, frame: Dictionary, trace: Arr
 		var pct := maxf(0.0, float(a.passive_cache().get("penetratePercent", {}).get(element, 0.0)))
 		pen_ignore = minf(pct / (100.0 * float(cfg.ratio)), float(cfg.pen_cap))
 	var cap := float(cfg.ataraxia_cap) if XHubris.is_ataraxia(XHubris.gear(a)) else float(cfg.total_cap)
-	var quota_p := minf(cap, pen_ignore + race_p_ign + hubris_p_ign)
-	var quota_m := minf(cap, pen_ignore + race_m_ign)
+	var base_p := minf(cap, pen_ignore + race_p_ign + hubris_p_ign)
+	var base_m := minf(cap, pen_ignore + race_m_ign)
+	var quota_p := minf(cap, pen_ignore + race_p_ign + hubris_p_ign + orb_ign)
+	var quota_m := minf(cap, pen_ignore + race_m_ign + orb_ign)
+	var orb_eff_p := maxf(0.0, quota_p - base_p)
+	var orb_eff_m := maxf(0.0, quota_m - base_m)
+	var cap_p := orb_ign > 0.0 and (pen_ignore + race_p_ign + hubris_p_ign + orb_ign) > cap + 1e-9
+	var cap_m := orb_ign > 0.0 and (pen_ignore + race_m_ign + orb_ign) > cap + 1e-9
+	var mode_s := str(frame.get("mode", ""))
+	var orb_capped := cap_p if mode_s == "physical" else (cap_m if mode_s == "magical" else (cap_p or cap_m))
 	return {
 		"active": true,
 		"pen": pen_ignore,
 		"race_p": race_p_ign,
 		"race_m": race_m_ign,
 		"hubris": hubris_p_ign,
+		"orb_p": orb_ign,
+		"orb_m": orb_ign,
+		"orb_eff_p": orb_eff_p,
+		"orb_eff_m": orb_eff_m,
+		"orb_capped_p": cap_p,
+		"orb_capped_m": cap_m,
+		"orb_capped": orb_capped,
 		"cap": cap,
 		"quota_p": quota_p,
 		"quota_m": quota_m,

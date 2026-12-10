@@ -435,7 +435,7 @@ func refresh_resources(random: XRandomStream = null) -> void:
 ## 状态表缓存键四次 XTianqi.active、利姆露能力值／被动钩子不先看是不是利姆露）让 equip_list 慢到 3.3 倍、states 1.7 倍、
 ## 加减状态与读能力值整体慢一到三成，手机上放大成开战、出招前的停顿。改成：一次调用只判一次门、先比角色号再查存档档位，结果逐项相同。
 ## 同一开关还管 XDB 取记录快路上麒麟星／利姆露两层 touches() 按号只算一次（见 XDB._new_touch）。
-## 优化 O-待定-1。false＝回到 0.05.01 写法（每件装备、每个钩子、每次取记录各判一次）。
+## 优化 O-724。false＝回到 0.05.01 写法（每件装备、每个钩子、每次取记录各判一次）。
 static var GATE_HOIST := true
 
 ## 身上的装备；吸取过特效的开放专武换成效果视图（XAffixAbsorb.view，原版 Game_Actor.equips 包装）。改装备本身用 raw_equip_list
@@ -779,7 +779,7 @@ static func skills_touch() -> void:
 func _skills_key() -> Array:
 	var cur := XState.current
 	return [_skills_epoch, cur.get_instance_id() if cur != null else 0, XTianqi.active(cur), _cat_bare,
-		XZhenqi.daofa_scale(self), XTianqiSecrets.sealed_raw(self), XTianqiWeakAffix.view_sig(self), _skills_switches()]
+		XZhenqi.daofa_scale(self), XTianqiBrandRealm.daofa_view_sig(self), XTianqiSecrets.sealed_raw(self), XTianqiWeakAffix.view_sig(self), _skills_switches()]
 
 ## XDB.rec 技能各层改写、三层视图用到的回退开关（切了自动作废，测试切开关不用记得调 skills_touch）。
 ## 新加一层改写／视图带了新开关的，加进这里
@@ -789,7 +789,7 @@ static func _skills_switches() -> int:
 			XTianqiSect.YI, XTianqiTrumpet.ENABLED, XTianqiGeneralBooks.ENABLED, XGuardianRework.GROWTH_NERF, XXufeng.REWORK, XXufeng.LOCK_FIX, XXufeng.JIAN9, XRimuru.REWORK,
 			XXiyouNerf.ENABLED, XQilinxing.ENABLED, XTianqiElements.ENABLED, XTianqiElements.SKILL_SHIFTS, XTianqiSecrets.ENABLED,
 			XTianqiSecrets.GONGFA_REWORK, XFestRoad.ENABLED, XFest.ENABLED, XTianqiGear.ENABLED, XTianqiWeakAffix.ENABLED,
-			XMagicWeapon.SCALE_99_TO_888, XTianqiElements.PHYSICAL_DUAL_KEEP_NEUTRAL, ReleaseEntry.is_release()]:  # 后三个 T546 R1：徐凤年 9998 系数、自然物攻单／双属性、发行（天启篇各层 on() 认 RELEASE_OPEN or not is_release）
+			XMagicWeapon.SCALE_99_TO_888, XTianqiElements.PHYSICAL_DUAL_KEEP_NEUTRAL, XTianqiBrand.ENABLED, XTianqiLedger.NINE_OFF, XTianqiBrandRealm.ENABLED, XTianqiBrandRealm.LINKS_ENABLED, XTianqiBrandRealm.DAOFA_ENABLED, ReleaseEntry.is_release()]:  # T681 R1 补烙印／NINE_OFF／境支／道法开关；后三个 T546 R1：徐凤年 9998 系数、自然物攻单／双属性、发行（天启篇各层 on() 认 RELEASE_OPEN or not is_release）
 		bits = bits * 2 + (1 if v else 0)
 	return bits
 
@@ -1347,7 +1347,7 @@ static func _sort_by_priority(rows: Array) -> Array:
 func param_rate(i: int) -> float:
 	var suit := XEquipSuits.value(self,"param",i,true)
 	var base := XTianqiBase.class_rate_strip(self, i, super.param_rate(i)) + (XTianqiSuitFixed.param_rate(self, i) - 1.0)  # 天启篇期四：职业属性倍率不算（CLASS_RATE_OFF）；2E 单件套属性倍率归固定词条（T672）
-	return base * suit * XTianqiLedger.param_cap(self, i, base, suit) * (1.0 + XPowerBooks.param_rate_bonus(self, i) / 100.0) * XActorModules.param_rate(self, i) * XTianqiQiyinEffects.param_rate(self, i) * XTianqiQiyinDragonRun.param_rate(self, i) * XTianqiAffixBattle.param_rate(self, i) * XTianqiSkills.param_rate(self, i) * XTianqiBrand.def_rate(self, i) * XTianqiBrandRealm.param_rate(self, i) * XTianqiFukong.param_rate(self, i) * XTianqiRunewordSigs.param_rate(self, i)  # T680（2M 十字军／修罗斩）；天启篇境底＋境支属性（T514）；天启篇芙空彗尾喷射（T647）；天启篇烙印皮薄（物防、魔防）；伤害加成总账期三：九线属性封顶（param_cap，天启篇才不为 1）；天启篇技能重构：击杀成长；天启篇殉印 2 件最大生命、七首之龙龙血全属性、天启篇词条属性%；专属角色模块的 paramRate 包装（饿狼形态倍率）
+	return base * suit * XTianqiLedger.param_cap(self, i, base, suit) * (1.0 + XPowerBooks.param_rate_bonus(self, i) / 100.0) * XActorModules.param_rate(self, i) * XTianqiQiyinEffects.param_rate(self, i) * XTianqiQiyinDragonRun.param_rate(self, i) * XTianqiAffixBattle.param_rate(self, i) * XTianqiSkills.param_rate(self, i) * XTianqiBrand.def_rate(self, i) * XTianqiBrandRealm.param_rate(self, i) * XTianqiFukong.param_rate(self, i) * XTianqiRunewordSigs.param_rate(self, i) * XTianqiOrbSets.param_rate(self, i)  # T764（宝珠共鸣曜岳／寒渊）；T680（2M 十字军／修罗斩）；天启篇境底＋境支属性（T514）；天启篇芙空彗尾喷射（T647）；天启篇烙印皮薄（物防、魔防）；伤害加成总账期三：九线属性封顶（param_cap，天启篇才不为 1）；天启篇技能重构：击杀成长；天启篇殉印 2 件最大生命、七首之龙龙血全属性、天启篇词条属性%；专属角色模块的 paramRate 包装（饿狼形态倍率）
 
 # ---- dsPassiveSkill：被动标签只从已有技能读取 ----
 func passive_values(tag: String) -> Array:
@@ -1451,18 +1451,20 @@ static var _command_text_line := RegEx.create_from_string("(?i)<(COMMAND NAME|CO
 ## 天启篇九线来源停用（XTianqiLedger.NINE_OFF，总账期三补）：九线装备／套装状态／宝珠的特性 34、61，秘籍书与套装技能的 passiveAPLUS，道法连击、分神都不算
 func attack_times_add() -> float:
 	var nine := XTianqiLedger.nine_off(self)
+	var tq := XTianqi.active(XState.current)
 	var base := XTianqiLedger.nine_attack_times(self) if nine else super.attack_times_add()
-	return base + (1.0 if XZhenqi.has_daofa(self, "lianji") and not nine else 0.0) + XTianqiAffixBattle.attack_times(self)  # 天启篇词条「连击」
+	return base + (1.0 if XZhenqi.has_daofa(self, "lianji") and not nine and not tq else 0.0) + XTianqiAffixBattle.attack_times(self)  # 天启篇词条「连击」；T681 R1（P2-3）天启篇不走原版道法连击
 
 func action_plus_set() -> Array:
 	var nine := XTianqiLedger.nine_off(self)
+	var tq := XTianqi.active(XState.current)
 	var out := XTianqiLedger.nine_action_plus(self) if nine else super.action_plus_set()
 	# dsPassiveSkill Game_Actor.actionPlusSet：每个 <passiveAPLUS:N%> 被动加一项追加行动几率（取第一个整数 ×0.01）
 	for m in (XTianqiLedger.nine_aplus_values(self) if nine else passive_values("passiveAPLUS")):
 		var found := RegEx.create_from_string("(\\d+)").search(str(m))
 		if found:
 			out.append(float(found.get_string(1)) * 0.01)
-	if XZhenqi.has_daofa(self, "fenshen") and not nine:
+	if XZhenqi.has_daofa(self, "fenshen") and not nine and not tq:  # T681 R1（P2-3）天启篇不走原版道法分神
 		out.append(1.0)
 	XActorModules.action_plus_set(self, out)  # 专属角色模块的 actionPlusSet 包装（黄泉 10175）
 	XQilinxing.action_plus_set(self, out)  # T702（B10）：西游档 142 踏水无痕 10104 补回被重复标签覆盖的 35% 再动
@@ -1772,6 +1774,8 @@ func xparam(i: int) -> float:
 
 func _xparam_now(i: int) -> float:
 	var v := super.xparam(i)
+	if i == 0:
+		v += XTianqiCombat.actor_base_hit_fix(self)  # T783（D344）：启封修复 91/103/142 裸基础命中至 95%（置于 0.9 保底之前）
 	for m in passive_values(_tag("passiveXPBST", i)):
 		v += _num(m) * 0.01
 	v += XTianqiNoDiffPassive.xparam_add(self, i)  # 天启篇：天道诅咒的暴击率 +50% 改读数值表（O-421）
@@ -1783,6 +1787,7 @@ func _xparam_now(i: int) -> float:
 	v = (v + XTianqiSuitFixed.merge_value(self,"xparam",i,false, XEquipSuits.value(self,"xparam",i,false))/100) * XTianqiSuitFixed.merge_value(self,"xparam",i,true, XEquipSuits.value(self,"xparam",i,true))
 	v = XActorModules.xparam(self, i, v)  # 专属角色模块的 Game_Actor.xparam 包装（米拉／渡鸦面板暴击）
 	v = XTianqiAffixBattle.xparam(self, i, v)  # 天启篇词条：命中、闪避、暴击率、每回合回复（含光环）
+	v += XTianqiOrbSets.xparam_add(self, i)  # T764（宝珠共鸣夜行）：行动后物闪／魔闪提高至下次行动前（西游档／关开关恒 0）
 	return maxf(0.9, v) if i == 0 else v
 
 func sparam(i: int) -> float:
