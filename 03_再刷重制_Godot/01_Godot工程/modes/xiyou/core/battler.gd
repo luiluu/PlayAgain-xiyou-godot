@@ -538,6 +538,8 @@ func add_state(id: int, random: XRandomStream = null) -> void:
 		return  # 至尊宝真火印记 addState 包装：角色不挂旧追击状态 109
 	if XTianqiElementEffects.shield_blocks(self, id):
 		return  # 天启篇元素效果（T480）圣护盾：挡下一次对方施加的可解除减益（西游档没有记账，恒假）
+	if XTianqiQiling.swallows_state(self, id):
+		return  # 法宝浸染器灵（T599）：吞咽（西游档、开关关恒假）
 	var alien_rev := XAlienBattle.revision(self, id)
 	_adding_state = true
 	_add_state(id, random)
