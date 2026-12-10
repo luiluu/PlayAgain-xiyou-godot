@@ -408,7 +408,6 @@ static func start_new_game(slot: int, key: String, lineup: Array) -> XState:
 	XTianqiGojoTrial.mark_table(s)  # 五条悟两阶进阶：新档一开始就记进阶表版本，读档不当旧四阶折半
 	_pending = opening_commands(slot, key, lineup)
 	XTianqiRandom.assign_all(s)  # 装备随机身份（XTianqiRandom.seed_id）
-	XTianqiWeaponRework.strip_start(s)  # T771 启封撤专武：初始就带专武的换成普通武器
 	return s
 
 

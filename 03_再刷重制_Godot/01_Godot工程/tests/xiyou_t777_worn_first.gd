@@ -227,6 +227,7 @@ func _test_item_and_search(tianqi: bool) -> void:
 
 ## 3: 专武·特效吸取（当前角色穿着 → 队友穿着 → 背包）
 func _test_absorb() -> void:
+	_make_state(false)  # T771：专武吸取只在西游档有，先切到西游档再挑专武
 	var ws := _pick_absorb_weapons(3)
 	check("absorb_found_3_weapons", ws.size() == 3, ws)
 	if ws.size() < 3:

@@ -56,6 +56,7 @@ func _mul(ops: Array) -> Array:
 
 func _run() -> void:
 	XTianqi.JOIN_GIFTS = false  # T398：夹具要不带入队赠品的光身角色（赠品装备另有专项 xiyou_tianqi_join_gifts）
+	XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS = false  # T771 专武停产后 4004 拿不到；这里测的是它的成长口径，开回退开关测
 	kit = Kit.new("xiyou_tianqi_growth_count")
 	G.reload_table()
 	var s := Kit.new_game()

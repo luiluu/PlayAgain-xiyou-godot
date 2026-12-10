@@ -101,22 +101,7 @@ static func blocks_recipe(s: XState, id: int) -> bool:
 
 ## 初始装备的武器号（XActor.init_equips）
 static func start_weapon(base: int) -> int:
-	return PLAIN_WEAPON if WEAPONS.has(base) and on() else base
-
-
-## 开新档：建档那一刻还没挂天启篇标记，全部角色已经按原版初始装备穿好，这里把专武换成普通武器
-static func strip_start(s: XState) -> void:
-	if not on(s):
-		return
-	for a in s.actors.values():
-		if not a is XActor:
-			continue
-		for i in a.equips.size():
-			var e = a.equips[i]
-			if e is Dictionary and retired(str(e.get("kind", "")), int(e.get("base", e.get("id", 0)))):
-				a.equips[i] = a.make_equip("weapon", PLAIN_WEAPON)
-				a.read_touch()
-		a.refresh_passive()
+	return PLAIN_WEAPON if WEAPONS.has(base) and RETIRE_EXCLUSIVE_WEAPONS and XTextFix.tq_on() else base  # 读档建角色时按目标档判
 
 
 static func hides(map_id: int, event_id: int) -> bool:
@@ -124,9 +109,9 @@ static func hides(map_id: int, event_id: int) -> bool:
 
 
 static func rewrite_message(s: XState, map_id: int, event_id: int, msg: Dictionary) -> Dictionary:
-	var rules = MESSAGES.get("%d:%d" % [map_id, event_id])
-	if rules == null or not on(s):
+	if not on(s):
 		return msg
+	var rules: Array = MESSAGES.get("%d:%d" % [map_id, event_id], [])
 	var joined := "\n".join(msg.get("lines", []))
 	for r in rules:
 		if joined.contains(str(r[0])):

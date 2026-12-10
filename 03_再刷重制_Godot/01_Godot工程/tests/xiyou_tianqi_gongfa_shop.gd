@@ -383,13 +383,13 @@ func _test_ev54_shop_and_dingyi_slot() -> void:
 		and XTianqiSecrets.ev54_tab_goods(s, "gongfa_t2").is_empty()
 		and XTianqiSecrets.ev54_tab_goods(s, "fabao").is_empty(), t1.size())
 
-	# 13 层：小成开，法宝页含全部 12 把系别法宝（含 8101/8102），尚未含 21 层专武
+	# 13 层：小成开，法宝页含全部 12 把系别法宝（含 8101/8102），没有武器
 	s.set_variable(20, 13)
 	var fab13 := XTianqiSecrets.ev54_tab_goods(s, "fabao")
 	var fab13_ids := fab13.filter(func(g): return int(g[0]) == 2).map(func(g): return int(g[1]))
 	_check("ev54_f13_12_fabaos_no_weapons", fab13_ids.size() == 12 and fab13_ids.has(8101) and fab13_ids.has(8102) and fab13.size() == 12, fab13_ids)
 
-	# 21 层：大成开，法宝专武含 12 法宝＋7 专武，神武页去重只留 5198，无 4553/4540/1981/2328/2329/2237/2240/丹药
+	# 21 层：大成开，法宝页 12 件系别法宝（T771 起没有专武），神武页去重只留 5198，无 4553/4540/1981/2328/2329/2237/2240/丹药
 	s.set_variable(20, 21)
 	var fab21 := XTianqiSecrets.ev54_tab_goods(s, "fabao")
 	var div21 := XTianqiSecrets.ev54_tab_goods(s, "divine")
@@ -403,7 +403,7 @@ func _test_ev54_shop_and_dingyi_slot() -> void:
 			return true
 		return forbidden.any(func(f): return int(f[0]) == k and int(f[1]) == id))
 	_check("ev54_f21_complete_and_clean",
-		fab21.size() == 19 and div21.size() == 1 and int(div21[0][1]) == 5198
+		fab21.size() == 12 and div21.size() == 1 and int(div21[0][1]) == 5198
 		and t3_21.any(func(g): return int(g[1]) == 3212) and t3_21.any(func(g): return int(g[1]) == 3215)
 		and not has_bad, [fab21.size(), div21, has_bad])
 
@@ -558,7 +558,7 @@ func _test_ev54_stock_and_r1_fixes() -> void:
 	var m_main := XTianqiSecrets.ev54_menu(s).map(func(x): return str(x[0]))
 	var m_gf := XTianqiSecrets.ev54_gongfa_menu(s).map(func(x): return str(x[0]))
 	_check("ev54_menu_floor_format",
-		m_main.has("法宝与专武（第 13 层解锁）") and m_main.has("神武装备（第 21 层解锁）")
+		m_main.has("传承法宝（第 13 层解锁）") and m_main.has("神武装备（第 21 层解锁）")
 		and m_gf.has("入门功法（第 1 层）") and m_gf.has("小成功法（第 13 层解锁）") and m_gf.has("大成功法（第 21 层解锁）"),
 		[m_main, m_gf])
 

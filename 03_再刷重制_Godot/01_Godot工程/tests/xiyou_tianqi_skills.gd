@@ -51,6 +51,9 @@ func _run() -> void:
 	_table()
 	_states()
 	_follow()
+	# T771 启封撤专武：后面几段拿专武当样本测表里的钩子机制（need、rate_with、start_turns……），开回退开关测；撤专武本身见 xiyou_t771_weapon_rework
+	XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS = false
+	XTianqiSkills.reload_table()
 	_gear()
 	_owns_kind()
 	_xinfa()
@@ -379,8 +382,9 @@ func _gear() -> void:
 	_check("gear_passive_cache", a.passive_cache().harmRe.is_empty(), a.passive_cache().harmRe)
 	var rows := XHelpCard.content(eq)
 	_check("gear_help", JSON.stringify(rows).contains("受到的伤害 −10%") and not JSON.stringify(rows).contains("-3000"))
+	a.learn_skill(674)  # T771：启封不再给 10455，这个夹具角色原来只有那一招
 	_check("gear_owns", XTianqiSkills.owns(a, "e3672") and not XTianqiSkills.owns(a, "e4512") and XTianqiSkills.owns(a, float(a.skill_ids[0])))
-	var w := _wear(a, "weapon", 1687)
+	var w := _wear(a, "weapon", 1687)  # T771 停产，改写视图还在（回退用）
 	var wv: Dictionary = XTianqiSkills.gear_view(w)
 	_check("gear_weapon", str(wv.note).contains("<SkillPass3632: 20%>") and not str(wv.note).contains("250%") and wv.traits.any(func(t): return int(t.code) == 21 and int(t.dataId) == 6 and is_equal_approx(float(t.value), 0.8)), wv.traits)
 	XTianqiSkills.CARDS = false
