@@ -10,11 +10,11 @@ extends RefCounted
 ## 只对天启篇存档生效（XTianqi.active）；西游档恒原样。回退开关：DROPS／SHOP／MIN_TIER 各关一项，ENABLED 整个关。
 
 static var ENABLED := true
-## 回退开关（O-待定）：false＝火语不挂怪掉落
+## 回退开关（O-731）：false＝火语不挂怪掉落
 static var DROPS := true
-## 回退开关（O-待定）：false＝火语配方书照常上架
+## 回退开关（O-732）：false＝火语配方书照常上架
 static var SHOP := true
-## 回退开关（O-待定）：false＝2 件配方饰品套照装备等级定阶（1 阶 +1%）
+## 回退开关（O-733）：false＝2 件配方饰品套照装备等级定阶（1 阶 +1%）
 static var MIN_TIER := true
 
 const PATH := "res://modes/xiyou/tianqi_data/suit_end.json"
