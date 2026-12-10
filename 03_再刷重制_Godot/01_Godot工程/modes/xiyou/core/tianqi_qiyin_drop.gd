@@ -7,7 +7,7 @@ extends RefCounted
 ## 随机数一律用注入的 XRandomStream（测试可固定种子或喂脚本磁带）；每个函数的抽取顺序写在函数注释里，接进存档回放时照这个顺序。
 ##
 ## 物品：
-##   套装件 {"kind": "set", "seal", "part", "true_seal": bool, "grades": [成色×3]}
+##   套装件 {"kind": "set", "seal", "part", "true_seal": bool, "grades": [成色×7]}
 ##   毕业武器 {"kind": "weapon", "seal", "wtype"（表里 weapon_classes 的名字）, "true_seal", "grades"}
 ##   成色键：putong 普通、shangpin 上品、ji 极。
 ## 印键：bai hong hei hui xun zhen mo；部位键：head body hands waist legs feet；难度键同 XTianqi.DIFFICULTIES。
@@ -135,14 +135,19 @@ static func _pick_part(owned: Array, rng: XRandomStream, reason: String) -> Stri
 	return str(ps[ps.size() - 1])
 
 
-## 成色：每条词条按权重掷；真印全是 true_grade、不抽随机数
+## 成色：每条词条按权重掷；真印前 true_count 条是 true_grade、不抽随机数，其余保底 true_rest.grade、按 upgrade_chance 出 true_grade（D339）
 static func _roll_grades(true_seal: bool, rng: XRandomStream) -> Array:
 	var g := _sec("grades")
 	var n := int(g.get("slots", 0))
 	var out: Array = []
 	if true_seal:
+		var best := str(g.get("true_grade", "ji"))
+		var rest: Dictionary = g.get("true_rest", {})
 		for i in n:
-			out.append(str(g.get("true_grade", "ji")))
+			if i < int(g.get("true_count", n)):
+				out.append(best)
+			else:
+				out.append(best if rng.next_float("qiyin_grade") < float(rest.get("upgrade_chance", 0.0)) else str(rest.get("grade", best)))
 		return out
 	var weights: Dictionary = g.get("weights", {})
 	var total := 0.0
@@ -389,14 +394,12 @@ static func melt_check(main: Dictionary, sub: Dictionary, shards: int) -> Dictio
 	if main.has("id") and sub.has("id") and main.id == sub.id:
 		return fail.call("same_item")
 	var kind := str(main.get("kind", ""))
-	if kind != str(sub.get("kind", "")) or not (kind in [KIND_SET, KIND_WEAPON]):
+	if kind != str(sub.get("kind", "")) or kind != KIND_SET:  # 毕业武器不熔，跨件换词条走武器词条吸取（D339）
 		return fail.call("kind_mismatch")
 	if str(main.get("seal", "")) != str(sub.get("seal", "")):
 		return fail.call("seal_mismatch")
-	if kind == KIND_SET and str(main.get("part", "")) != str(sub.get("part", "")):
+	if str(main.get("part", "")) != str(sub.get("part", "")):
 		return fail.call("part_mismatch")
-	if kind == KIND_WEAPON and str(main.get("wtype", "")) != str(sub.get("wtype", "")):
-		return fail.call("wtype_mismatch")
 	if bool(main.get("true_seal", false)) != bool(sub.get("true_seal", false)):
 		return fail.call("true_mismatch")
 	if shards < cost:

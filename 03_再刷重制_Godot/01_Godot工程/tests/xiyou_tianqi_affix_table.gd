@@ -152,8 +152,8 @@ func _run() -> void:
 	_check("通用法宝按养成分阶", [0.0, 0.3, 0.34, 0.66, 0.67, 1.0].map(func(p): return T.artifact_tier(p)) == [2, 2, 3, 3, 4, 4])
 
 	# 槽数、成色、四阶
-	_check("槽数 0/1/1/2/2/3/3", ["putong", "youxiu", "jingliang", "shishi", "chuanshuo", "buxiu", "shenhua"].map(
-		func(q): return T.slot_count(q)) == [0, 1, 1, 2, 2, 3, 3])
+	_check("槽数 1～7", ["putong", "youxiu", "jingliang", "shishi", "chuanshuo", "buxiu", "shenhua"].map(
+		func(q): return T.slot_count(q)) == [1, 2, 3, 4, 5, 6, 7])
 	_check("成色几率：极 3%、上品 10/20/30%", is_equal_approx(T.perfect_chance(), 0.03)
 		and ["youxiu", "shishi", "buxiu"].map(func(q): return T.fine_chance(q)) == [0.1, 0.2, 0.3])
 	_check("四阶分界 1/30/60/70", [1, 29, 30, 59, 60, 69, 70, 99].map(func(x): return T.tier_of_level(x)) == [1, 1, 2, 2, 3, 3, 4, 4])

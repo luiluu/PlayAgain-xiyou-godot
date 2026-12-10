@@ -7,6 +7,7 @@ extends RefCounted
 ## - 花金钱：按这条的阶 1000／3000／6000／10000。
 ## - 金钱重构 v0.2（XTianqiMoney.reforge_on，Kyo 11-14）：价钱改成 3 场钱 × 阶系数（1／2／3／5）× 各档价格倍数，同一件每重铸一次
 ##   涨 30%、最多 10 倍（装备上记 tq_reforges）；另加「锁一条洗其余」（reforge_locked），总价 ×3。关掉 XTianqiMoney.REFORGE 回到上面的定价。
+## - 吸取来的条（absorbed，XTianqiWeaponAbsorb，T772）默认不洗：reforge 要传 redo_absorbed（界面先问一遍），洗完变回普通条、放出一次吸取；reforge_locked 一律跳过。
 ## 界面在异化工坊页（天启篇存档）底下「装备重铸」一节。只认天启篇存档（XTianqiAffixRoll.on）。
 ##
 ## 开关（O-360）：false＝没有重铸
@@ -54,7 +55,14 @@ static func price_of(s: XState, item: Dictionary, index: int) -> int:
 
 ## 能不能锁一条洗其余：金钱重构开着、这件至少两条
 static func can_lock(s: XState, item: Dictionary) -> bool:
-	return XTianqiMoney.reforge_on(s) and (item.get("tianqi_affixes", []) as Array).size() >= 2
+	return XTianqiMoney.reforge_on(s) and (item.get("tianqi_affixes", []) as Array).size() >= 2 \
+		and (item.tianqi_affixes as Array).any(func(a): return not bool(a.get("absorbed", false)))
+
+
+## 锁第 keep 条时会洗的是哪几条：其余各条去掉吸取来的
+static func washable(item: Dictionary, keep: int) -> Array:
+	var list: Array = item.get("tianqi_affixes", [])
+	return range(list.size()).filter(func(i): return i != keep and not bool(list[i].get("absorbed", false)))
 
 
 ## 这一条能重铸成的词条
@@ -74,7 +82,7 @@ static func choices(item: Dictionary, index: int) -> Array:
 
 
 ## 重铸第 index 条；rng 返回 [0,1)（缺省存档派生流 XTianqiRandom.item_roll，开关关着回到 randf）。返回 {ok: 新的那条} 或 {error}
-static func reforge(s: XState, item: Dictionary, index: int, rng := Callable()) -> Dictionary:
+static func reforge(s: XState, item: Dictionary, index: int, rng := Callable(), redo_absorbed := false) -> Dictionary:
 	if not on(s):
 		return {"error": "现在不能重铸"}
 	if not targets(s).any(func(i): return is_same(i, item)):
@@ -82,6 +90,8 @@ static func reforge(s: XState, item: Dictionary, index: int, rng := Callable()) 
 	var list: Array = (item.get("tianqi_affixes", []) as Array).duplicate(true)
 	if index < 0 or index >= list.size():
 		return {"error": "没有这条词条"}
+	if bool(list[index].get("absorbed", false)) and not redo_absorbed:
+		return {"error": "这条是吸取来的，默认不重铸", "absorbed": true}
 	var c := choices(item, index)
 	if c.is_empty():
 		return {"error": "这条没有别的词条可重铸"}
@@ -114,15 +124,15 @@ static func reforge_locked(s: XState, item: Dictionary, keep: int, rng := Callab
 	var list: Array = item.get("tianqi_affixes", [])
 	if keep < 0 or keep >= list.size():
 		return {"error": "没有这条词条"}
+	if washable(item, keep).is_empty():
+		return {"error": "没有能洗的词条"}
 	var price := XTianqiMoney.lock_price(s, item, keep)
 	if int(s.gold) < price:
 		return {"error": "%s不足（要 %d）" % [str(XDB.system().get("currencyUnit", "精魂")), price]}
 	if not rng.is_valid():
 		rng = XTianqiRandom.item_roll(s, item, "reforge_lock")  # 同上
 	var work: Array = list.duplicate(true)
-	for i in work.size():
-		if i == keep:
-			continue
+	for i in washable(item, keep):
 		var probe := item.duplicate()
 		probe["tianqi_affixes"] = work
 		var c := choices(probe, i)

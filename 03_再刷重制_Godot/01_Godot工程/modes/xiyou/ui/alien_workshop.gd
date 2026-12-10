@@ -63,6 +63,8 @@ var confirming_core := false
 var cfg_open := false
 var cfg_saved := {}
 var cfg_vals := {}
+## 天启篇等确认的操作（T772：重铸吸取来的词条、吸取）：{title, body, yes, do}，空＝没有
+var confirming_tq := {}
 var error_text := ""
 var recent_open := false
 var root: Control
@@ -82,7 +84,7 @@ const SKIN_LIST_W := 360.0
 ## 左下说明按 XSkinText 折行防孤字；false＝回到 ui-skin-3b 的排法
 static var LAYOUT_V2 := true
 ## T367（T254 R8、卡 F）回退开关：套模板页补齐——页名白字；分解／取核／重抽／净化／刻到有词条的装备走统一确认弹窗
-## （XSkinConfirm，橙边、光标停在取消）；空列表正中一句人话；异化核、装备重铸两页的下拉框换成左列表＋右牌。
+## （XSkinConfirm，橙边、光标停在取消）；空列表正中一句人话；异化核、装备重铸、武器词条吸取几页的下拉框换成左列表＋右牌。
 ## 画法在 ui/skin/skin_alien_workshop.gd（XSkinAlienWorkshop）；false＝回到 T361 的排法
 static var LAYOUT_V3 := true
 ## 新界面开着的确认弹窗；_ask＝重抽这类「点了先问」的待确认操作 {spec, on}（重画时照样重开）
@@ -275,6 +277,8 @@ func build() -> Array:
 		pane.append(_core_section(st, stones))
 	if XTianqiReforge.on(st):
 		pane.append(_reforge_section(st))
+	if XTianqiWeaponAbsorb.on(st):
+		pane.append(_absorb_section(st))
 	var codex_line := XTianqiLine.current(st)
 	if XTianqiAlienCodex.on(st) and codex_line != "":
 		pane.append(_codex_section(codex_line))
@@ -342,6 +346,7 @@ func _confirm_core() -> void:
 func _cancel_confirm() -> void:
 	confirming = false
 	confirming_core = false
+	confirming_tq = {}
 	cfg_open = false
 	render()
 
@@ -411,13 +416,17 @@ func _reforge_section(st: XState) -> Dictionary:
 		for n in list.size():
 			var a: Dictionary = list[n]
 			var price := XTianqiReforge.price_of(st, item, n)
-			var row := [el("p", XTianqiAffixText.line(str(a.key), int(a.tier), str(a.grade), a.get("extra", {}))),
+			var row := [el("p", XTianqiAffixText.entry_line(a)),
 				btn("重铸第%d条（%d%s）" % [n + 1, price, unit], _reforge.bind(n), st.gold < price or XTianqiReforge.choices(item, n).is_empty())]
 			if XTianqiReforge.can_lock(st, item):  # 天启篇金钱重构：锁这一条、洗其余
 				var lp := XTianqiMoney.lock_price(st, item, n)
-				row.append(btn("锁第%d条洗其余（%d%s）" % [n + 1, lp, unit], _reforge_lock.bind(n), st.gold < lp))
+				row.append(btn("锁第%d条洗其余（%d%s）" % [n + 1, lp, unit], _reforge_lock.bind(n), st.gold < lp or XTianqiReforge.washable(item, n).is_empty()))
 			kids.append(el("div", null, "alien-actions", row))
 		kids.append(el("p", "在同级池中重抽一条（不会与该装备已有词条重复），品质随机重掷；不会重铸出「连击」「再动」词条。", "alien-note"))
+		if XTianqiWeaponAbsorb.used(item) > 0:
+			kids.append(el("p", "标〔吸〕的词条是吸取来的，锁一条洗其余时不会洗到。", "alien-note"))
+		if str(confirming_tq.get("where", "")) == "reforge":
+			kids.append(_tq_confirm())
 		if XTianqiMoney.reforge_on(st):
 			kids.append(el("p", "这件已重铸 %d 次：每重铸一次涨价三成，最多涨到 10 倍；锁一条洗其余三倍价。" % int(item.get("tq_reforges", 0)), "alien-note"))
 	return el("section", null, "alien-reforge", kids)
@@ -428,12 +437,103 @@ func _reforge_target(st: XState):
 	return hit[0] if not hit.is_empty() else null
 
 
-func _reforge(index: int) -> void:
+func _reforge(index: int, redo_absorbed := false) -> void:
 	var st := s()
 	var item = _reforge_target(st)
-	var r: Dictionary = XTianqiReforge.reforge(st, item, index) if item != null else {"error": "先选重铸哪件"}
+	if item != null and not redo_absorbed and bool(item.tianqi_affixes[index].get("absorbed", false)):
+		_ask_tq({"where": "reforge", "title": "确认重铸吸取来的词条", "body": "「%s」会被洗掉、找不回来；洗完放出一次吸取。" % XTianqiAffixText.entry_line(item.tianqi_affixes[index]),
+			"yes": "确认重铸", "do": _reforge.bind(index, true)})
+		return
+	confirming_tq = {}
+	var r: Dictionary = XTianqiReforge.reforge(st, item, index, Callable(), redo_absorbed) if item != null else {"error": "先选重铸哪件"}
 	error_text = str(r.error) if r.has("error") else ""
 	render(r.has("error"))
+
+
+## 武器词条吸取（XTianqiWeaponAbsorb，T772）：选武器→选换哪条→选材料→选吸哪条
+func _absorb_section(st: XState) -> Dictionary:
+	var W := XTianqiWeaponAbsorb
+	var targets := W.targets(st)
+	var kids := [el("h2", "武器词条吸取")]
+	if targets.is_empty():
+		kids.append(el("p", "还没有能吸取词条的武器（要传说以上、带词条）。", "alien-note"))
+		return el("section", null, "alien-absorb", kids)
+	var opts := targets.map(func(i): return _opt(str(i.get("instanceId", "")), str(i.name)))
+	if cfg_vals.get("absorb") == null or not opts.any(func(o): return str(o.value) == str(cfg_vals.absorb)):
+		cfg_vals["absorb"] = opts[0].value
+		cfg_vals["absorb_slot"] = -1
+	kids.append(_select_node("哪件武器", opts, cfg_vals.get("absorb"), "absorb"))
+	var target := _by_instance(targets, cfg_vals.absorb)
+	var unit := str(XDB.system().get("currencyUnit", "精魂"))
+	var list: Array = W.entries(target)
+	kids.append(el("p", "吸取次数 %d／%d。先选要换掉的词条，再选材料；材料整件消失。" % [W.used(target), W.cap(target)], "alien-note"))
+	var slot := int(cfg_vals.get("absorb_slot", -1))
+	if W.slot_error(target, slot) != "":
+		slot = -1
+	for n in list.size():
+		kids.append(el("div", null, "alien-actions", [el("p", XTianqiAffixText.entry_line(list[n], W.entry_tier(list[n]))),
+			btn("已选第%d条" % (n + 1) if n == slot else "换掉第%d条" % (n + 1), set_value.bind("absorb_slot", n), n == slot or W.slot_error(target, n) != "")]))
+	var mats := W.materials(st, target)
+	if mats.is_empty():
+		kids.append(el("p", "背包里没有能当材料的武器或副手（已装备、锁定或占用的不能用）。", "alien-cost"))
+		return el("section", null, "alien-absorb", kids)
+	if slot < 0:
+		return el("section", null, "alien-absorb", kids)
+	var mopts := mats.map(func(i): return _opt(str(i.get("instanceId", "")), str(i.name)))
+	if cfg_vals.get("absorb_mat") == null or not mopts.any(func(o): return str(o.value) == str(cfg_vals.absorb_mat)):
+		cfg_vals["absorb_mat"] = mopts[0].value
+	kids.append(_select_node("用哪件当材料", mopts, cfg_vals.get("absorb_mat"), "absorb_mat"))
+	var mat := _by_instance(mats, cfg_vals.absorb_mat)
+	var theirs: Array = W.entries(mat)
+	for n in theirs.size():
+		var price := W.price_of(st, theirs[n])
+		var err := W.error_of(st, target, slot, mat, n)
+		var row := [el("p", XTianqiAffixText.entry_line(theirs[n], W.entry_tier(theirs[n]))),
+			btn("吸取第%d条（%d%s）" % [n + 1, price, unit], _absorb.bind(slot, n), err != "" or st.gold < price)]
+		if err != "":
+			row.append(el("p", err, "alien-note"))
+		kids.append(el("div", null, "alien-actions", row))
+	if str(confirming_tq.get("where", "")) == "absorb":
+		kids.append(_tq_confirm())
+	return el("section", null, "alien-absorb", kids)
+
+
+static func _by_instance(list: Array, id) -> Dictionary:
+	for e in list:
+		if str(e.get("instanceId", "")) == str(id):
+			return e
+	return {}
+
+
+func _absorb(slot: int, idx: int, sure := false) -> void:
+	var st := s()
+	var W := XTianqiWeaponAbsorb
+	var target := _by_instance(W.targets(st), cfg_vals.get("absorb"))
+	var mat := _by_instance(W.materials(st, target), cfg_vals.get("absorb_mat"))
+	if not sure and W.error_of(st, target, slot, mat, idx) == "":
+		_ask_tq({"where": "absorb", "title": "确认吸取到 " + str(target.name), "body": "「%s」换成「%s」。%s会整件消失，连同它的强化、宝石、异化。" % [
+			XTianqiAffixText.entry_line(W.entries(target)[slot], W.entry_tier(W.entries(target)[slot])),
+			XTianqiAffixText.entry_line(W.entries(mat)[idx], W.entry_tier(W.entries(mat)[idx])), str(mat.name)],
+			"yes": "确认吸取", "do": _absorb.bind(slot, idx, true)})
+		return
+	confirming_tq = {}
+	var r: Dictionary = W.absorb(st, target, slot, mat, idx)
+	error_text = str(r.error) if r.has("error") else ""
+	if not r.has("error"):
+		cfg_vals["absorb_slot"] = -1
+	render(r.has("error"))
+
+
+func _ask_tq(d: Dictionary) -> void:
+	confirming = false
+	confirming_core = false
+	confirming_tq = d
+	render(true)
+
+
+func _tq_confirm() -> Dictionary:
+	return el("section", null, "alien-confirm", [el("h3", str(confirming_tq.title)), el("p", str(confirming_tq.body)),
+		btn(str(confirming_tq.yes), confirming_tq.do), btn("取消", _cancel_confirm)])
 
 
 func _reforge_lock(keep: int) -> void:
@@ -661,6 +761,9 @@ func set_value(key: String, value) -> void:
 			cfg_vals.rows[n].skill = _initial(_borrow_options(st, _cfg_actor(st), value), cfg_vals.rows[n].initial)
 	else:
 		cfg_vals[key] = value
+		confirming_tq = {}
+		if key == "absorb":
+			cfg_vals["absorb_slot"] = -1
 		if key == "actor" and item != null:
 			_fill(st, item)
 	render(true)
@@ -1382,7 +1485,7 @@ func _render_skin(nodes: Array) -> void:
 	if _v3() and _skin_open_dialog():
 		return
 	var first: Control = null
-	if confirming or confirming_core:
+	if confirming or confirming_core or not confirming_tq.is_empty():
 		first = _skin_find(page, func(c): return c is Button and not c.disabled and c.text.begins_with("确认"))
 	elif cfg_open:
 		first = _skin_find(page, func(c): return c is OptionButton)
@@ -1599,7 +1702,7 @@ func _skin_open_dialog() -> bool:
 	if not _ask.is_empty():
 		spec = _ask.spec
 		yes = _ask.on
-	elif confirming or confirming_core:
+	elif confirming or confirming_core or not confirming_tq.is_empty():
 		var secs := _collect(tree, func(n): return str(n.get("class", "")) == "alien-confirm")
 		if not secs.is_empty():
 			spec = XSkinAlienWorkshop.section_dialog(secs[0])
@@ -1687,7 +1790,7 @@ func _skin_section_v3(page: Control, sec: Dictionary, r: Rect2) -> Control:
 	page.add_child(dp)
 	var dsc := _skin_scroll()
 	dp.add_child(dsc)
-	var inner := _stack(kids.filter(func(k): return k != lab), 10)
+	var inner := _stack(kids.filter(func(k): return not is_same(k, lab) and str(k.get("class", "")) != "alien-confirm"), 10)  # 确认框走弹窗
 	inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	dsc.add_child(inner)
 	return items

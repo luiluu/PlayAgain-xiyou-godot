@@ -220,9 +220,8 @@ static func reforge_price(s: XState, item: Dictionary, entry: Dictionary) -> int
 static func lock_price(s: XState, item: Dictionary, keep: int) -> int:
 	var list: Array = item.get("tianqi_affixes", [])
 	var units := 0.0
-	for i in list.size():
-		if i != keep:
-			units += _line_units(int(list[i].get("tier", 1)))
+	for i in XTianqiReforge.washable(item, keep):  # 吸取来的条不洗、不收钱（T772）
+		units += _line_units(int(list[i].get("tier", 1)))
 	return price(s, units * reforge_escalation(item) * float(_sec("reforge").get("lock_mult", 3)))
 
 

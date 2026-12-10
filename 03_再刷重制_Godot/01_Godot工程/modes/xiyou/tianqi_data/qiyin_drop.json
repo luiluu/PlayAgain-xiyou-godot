@@ -43,10 +43,12 @@
   "pity_misses": 30
  },
  "grades": {
-  "_note": "成色：每条词条单独掷；真印的词条全是 true_grade。本表只出成色，不掷具体词条。",
-  "slots": 3,
+  "_note": "成色：七条词条每条单独掷；真印前 true_count 条全是 true_grade，其余保底 true_rest.grade、按 true_rest.upgrade_chance 出 true_grade（D339）。本表只出成色，不掷具体词条。",
+  "slots": 7,
   "weights": {"putong": 0.5, "shangpin": 0.3, "ji": 0.2},
-  "true_grade": "ji"
+  "true_grade": "ji",
+  "true_count": 3,
+  "true_rest": {"grade": "shangpin", "upgrade_chance": 0.06}
  },
  "first_clear": {
   "_note": "某印里副本 Boss 第一次打赢，再给这么多件本印套装件（部位随机，已有部位减半）。",

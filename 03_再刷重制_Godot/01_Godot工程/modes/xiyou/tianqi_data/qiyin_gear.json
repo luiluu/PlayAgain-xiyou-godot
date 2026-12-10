@@ -155,7 +155,7 @@
   "affixes": {
    "group": "fangju",
    "affix_tier": 4,
-   "slots": 3
+   "slots": 7
   },
   "true_seal": {
    "grade": "perfect",
@@ -665,7 +665,7 @@
   "affixes": {
    "group": "bingqi",
    "affix_tier": 4,
-   "slots": 3
+   "slots": 7
   },
   "true_seal": {
    "grade": "perfect",

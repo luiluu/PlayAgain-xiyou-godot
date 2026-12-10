@@ -6,8 +6,8 @@ extends RefCounted
 ##
 ## 装备实例：照 XTianqiRewards 的做法，借 base_id 那件的栏位（图标换七印新画，XTianqiQiyinArt.dress_item；开关关了才借底子图标），属性、特性、原版词缀、备注清空，名字、说明、底子换成七印的；
 ## 不改原版数据库，存档照装备实例存。实例上的 qiyin 标记除了 mark() 写的 {kind, seal, part|key, true_seal, unique}，
-## 本模块再记 wtype（武器中文类名）、grades（三条成色，掉落时掷定）、affixes（[{key, grade, extra}…]，揭开时掷，四阶）、level。
-## 词条用天启篇词条表（XTianqiAffixTable，三槽、神话、防具组／兵器组），只算出来写进说明；天启篇词条的战斗效果还没有模块接（交付单）。
+## 本模块再记 wtype（武器中文类名）、grades（七条成色，掉落时掷定）、affixes（[{key, grade, extra}…]，揭开时掷，四阶）、level。
+## 词条用天启篇词条表（XTianqiAffixTable，七槽、神话、防具组／兵器组），只算出来写进说明；天启篇词条的战斗效果还没有模块接（交付单）。
 ##
 ## 套装件不分甲种（方案 4.1 节「谁都能穿」）：XActor.can_equip 里一行 any_class。神器进神器栏：XTianqiGear.allows 认 qiyin 标记。
 ##
@@ -105,7 +105,7 @@ static func _scaled(params: Array, mult: float) -> Array:
 	return params.map(func(v): return roundi(float(v) * mult))
 
 
-## 掷三条词条（天启篇词条表：每槽按难度的层几率抽层，特效最多 2、传说最多 1，抽不到退到下一层；同名不重复；成色用掉落时掷定的）。
+## 掷七条词条（天启篇词条表：每槽按难度的层几率抽层，每件上限照神话品质，抽不到退到低一层；同名不重复；成色用掉落时掷定的）。
 ## 抽取顺序：每槽 层 → 词条 →（随机系）系 →（有变体）变体
 static func roll_affixes(group: String, grades: Array, difficulty: String, rng: XRandomStream) -> Array:
 	var tier := 4
@@ -124,14 +124,10 @@ static func roll_affixes(group: String, grades: Array, difficulty: String, rng: 
 			if r < acc:
 				layer = k
 				break
-		var tries: Array = [layer]
-		for k in T.data().get("layer_fallback", []):
-			if not tries.has(k):
-				tries.append(k)
 		var key := ""
-		for k in tries:
-			var cap = T.layer(k).get("per_item_max")
-			if cap != null and int(count.get(k, 0)) >= int(cap):
+		for k in T.layer_tries(layer, odds):
+			var cap := T.per_item_max(k, "shenhua")
+			if cap >= 0 and int(count.get(k, 0)) >= cap:
 				continue
 			var cands: Array = T.candidates(k, group).filter(func(a): return not picked.has(a) and T.available(a, tier))
 			if cands.is_empty():
@@ -259,7 +255,8 @@ static func make_artifact(key: String) -> Dictionary:
 static func _finish(item: Dictionary, m: Dictionary, desc: Dictionary, group: String, difficulty: String, level: int, rng: XRandomStream) -> void:
 	var grades: Array = desc.get("grades", []).duplicate()
 	if grades.is_empty():
-		grades = ["putong", "putong", "putong"]
+		grades.resize(T.slot_count("shenhua"))
+		grades.fill("putong")
 	m.grades = grades
 	m.level = level
 	if str(m.kind) == "weapon":
@@ -269,7 +266,7 @@ static func _finish(item: Dictionary, m: Dictionary, desc: Dictionary, group: St
 	describe(item)
 
 
-## 说明：类别、套装 2／3／5 件或流派印记＋独有效果、真印追加、三条词条
+## 说明：类别、套装 2／3／5 件或流派印记＋独有效果、真印追加、七条词条
 static func describe(item: Dictionary) -> void:
 	var m := XTianqiQiyinEffects.mark_of(item)
 	var n: Dictionary = data().names
@@ -301,7 +298,7 @@ static func describe(item: Dictionary) -> void:
 
 
 static func affix_line(a: Dictionary) -> String:
-	return XTianqiAffixText.line(str(a.get("key", "")), 4, str(a.get("grade", "normal")), a.get("extra", {}))
+	return XTianqiAffixText.entry_line(a, 4)
 
 
 # ---- 背包 ----
@@ -356,7 +353,7 @@ static func owned_parts(s: XState) -> Dictionary:
 
 # ---- 熔、分解、兑换（方案 6.3 节；判定在 XTianqiQiyinDrop） ----
 
-## 主件能和背包里哪些副件熔（同印同部位、武器同类、真印配真印）
+## 主件能和背包里哪些副件熔（套装件：同印同部位、真印配真印；毕业武器不熔，走武器词条吸取，D339）
 static func melt_partners(s: XState, main: Dictionary) -> Array:
 	var md := desc_of(main)
 	return in_bag(s).filter(func(e): return not is_same(e, main) and bool(XTianqiQiyinDrop.melt_check(md, desc_of(e), 1 << 30).ok))
@@ -489,7 +486,7 @@ static func _run_melt(host, s: XState) -> void:
 		return
 	var main: Dictionary = mains[a]
 	var subs := melt_partners(s, main)
-	labels = subs.map(func(e): return "%s（%s）" % [str(e.name), "／".join(PackedStringArray(XTianqiQiyinEffects.mark_of(e).get("affixes", []).map(func(x): return affix_line(x))))])
+	labels = subs.map(func(e): return "%s（%s）" % [str(e.name), _grade_sum(XTianqiQiyinEffects.mark_of(e).get("affixes", []))])  # 七条全列会超出选项框
 	labels.append("返回")
 	var b: int = await _ask(host, str(n.melt_sub), labels)
 	if b < 0 or b >= subs.size():
@@ -516,6 +513,16 @@ static func _run_melt(host, s: XState) -> void:
 		await _say(host, str(n.get("fail_" + str(r.reason), n.fail_other)))
 		return
 	await _say(host, str(n.melt_done) % [str(main.name), affix_line(mine[slot])])
+
+
+## 副件选项里的一句：「7 条：极 2、上品 3」
+static func _grade_sum(list: Array) -> String:
+	var parts := PackedStringArray()
+	for g in ["perfect", "fine"]:
+		var n := list.filter(func(x): return str(x.get("grade", "")) == g).size()
+		if n > 0:
+			parts.append("%s %d" % ["极" if g == "perfect" else "上品", n])
+	return "%d 条%s" % [list.size(), ("：" + "、".join(parts)) if not parts.is_empty() else ""]
 
 
 static func _run_dismantle(host, s: XState) -> void:

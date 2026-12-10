@@ -2345,6 +2345,47 @@ def reforge_rules(table: dict, affix: dict = None) -> list:
     return bad
 
 
+# T772（D339）：品质 → 随机词条数、特效上限、传说上限、武器吸取次数
+AFFIX_SLOTS = {'putong': (1, 0, 0, 0), 'youxiu': (2, 0, 0, 0), 'jingliang': (3, 0, 0, 0), 'shishi': (4, 2, 0, 0),
+               'chuanshuo': (5, 2, 0, 1), 'buxiu': (6, 3, 1, 2), 'shenhua': (7, 3, 2, 3)}
+
+
+def affix_slot_rules(table: dict, drop: dict = None, gear: dict = None) -> list:
+    """affix_table 的 1～7 条、每件层上限、吸取次数；能掷装备的三组基础池都装得下最多的条数（7 条不出空槽）；七印成色条数跟着走。"""
+    bad, check = _checker()
+    qs = {q.get('key'): q for q in table.get('qualities', [])}
+    check('品质七档齐', list(qs) == list(AFFIX_SLOTS), list(qs))
+    for k, (n, sp, lg, ab) in AFFIX_SLOTS.items():
+        q = qs.get(k, {})
+        check('%s 随机词条 %d 条' % (k, n), q.get('slots') == n, q.get('slots'))
+        check('%s 特效上限 %d、传说上限 %d' % (k, sp, lg), q.get('per_item_max') == {'special': sp, 'legendary': lg}, q.get('per_item_max'))
+        check('%s 吸取 %d 次' % (k, ab), q.get('absorb') == ab, q.get('absorb'))
+        check('%s 的层对得上上限' % k, q.get('layers') == ['base'] + (['special'] if sp else []) + (['legendary'] if lg else []), q.get('layers'))
+    need = max(v[0] for v in AFFIX_SLOTS.values())
+    for g in table.get('slot_groups', []):
+        if 'base' not in g.get('layers', []):
+            continue
+        base = [a['key'] for a in table.get('affixes', []) if a.get('layer') == 'base' and a.get('tag') in g.get('tags', [])]
+        check('%s组基础池 ≥ %d' % (g.get('name'), need), len(base) >= need, base)
+    c = table.get('absorb_cost', {})
+    check('absorb_cost 三层都有、是正整数', all(_is_int(c.get(k)) and c[k] > 0 for k in ('base', 'special', 'legendary')), c)
+    if drop is not None:
+        g = drop.get('grades', {})
+        check('qiyin_drop.grades.slots 同神话条数', g.get('slots') == need, g.get('slots'))
+        check('qiyin_drop.grades.true_count 在 1～slots', _is_int(g.get('true_count')) and 1 <= g['true_count'] <= need, g.get('true_count'))
+        r = g.get('true_rest', {})
+        check('qiyin_drop.grades.true_rest：保底成色认识、几率 0～1', r.get('grade') in g.get('weights', {}) and _is_num(r.get('upgrade_chance')) and 0 <= r['upgrade_chance'] <= 1, r)
+    if gear is not None:
+        for k in ('set_rule', 'weapon_rule'):
+            n = gear.get(k, {}).get('affixes', {}).get('slots')
+            check('qiyin_gear.%s.affixes.slots 同神话条数' % k, n == need, n)
+    return bad
+
+
+def check_affix_slots(_args) -> bool:
+    return _run_table('affix_table.json', lambda t: affix_slot_rules(t, _qiyin_load('drop'), _qiyin_load('gear')))
+
+
 def check_reforge(_args) -> bool:
     return _run_table('reforge.json', lambda t: reforge_rules(t, _load_opt('affix_table.json')))
 
@@ -6142,6 +6183,7 @@ CHECKS = [
     ('gear_table', check_gear_table),
     ('affix_text', lambda args: check_affix_text(args.affix_text)),
     ('rewards', check_rewards),
+    ('affix_slots', check_affix_slots),
     ('qiyin_gear', lambda _args: check_qiyin('gear')),
     ('qiyin_drop', lambda _args: check_qiyin('drop')),
     ('qiyin_dragon', lambda _args: check_qiyin('dragon')),
