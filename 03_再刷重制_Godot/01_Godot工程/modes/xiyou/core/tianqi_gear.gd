@@ -1460,6 +1460,16 @@ static func _rescaled_elem_amp_yep(item: Dictionary, kind: String, base_id: int,
 	return yep
 
 
+## 开关（T794）：七印武器、套装件、神器只借原版装备的底号（图标、栏位），备注和特效出厂时就清空了（XTianqiQiyinEquip._blank，T082），
+## 按底号换备注的两层视图（elem_amp_view、XTianqiSkills.gear_view）不该认它们：会把底子原版的增伤塞回来，还把等级、品质一起换掉，
+## 期四读不到等级品质，攻防退回没换算的小数。false＝回到修前。专属武器刻印（engrave）是原版武器本身，照旧走视图。
+static var QIYIN_OWN_NOTE := true
+
+
+static func borrowed_base(item) -> bool:
+	return QIYIN_OWN_NOTE and item is Dictionary and str(XTianqiQiyinEffects.mark_of(item).get("kind", "")) in ["weapon", "set", "artifact"]
+
+
 ## 战斗／说明卡视图（XTianqiGear.stat_list、XHelpCard 调）：按 gear_elem_amp.json 替换元素／物理增幅与卡面文字，保留宝珠／强化增量
 static func elem_amp_view(item):
 	if not elem_amp_on() or not (item is Dictionary) or item.is_empty() or bool(item.get("_tq_ea_view", false)):
@@ -1472,7 +1482,7 @@ static func elem_amp_view(item):
 		return item  # T790：仙道模式 5198 方案 1 破虚已重写，不再走 T451 原版 +7% 元素增幅视图
 	var sec := "weapons" if kind == "weapon" else "armors"
 	var sp = elem_amp_table().get(sec, {}).get(str(base_id))
-	if not (sp is Dictionary) or sp.is_empty():
+	if not (sp is Dictionary) or sp.is_empty() or borrowed_base(item):
 		return item
 	var src_note := str(item.get("note", ""))
 	var fin := armor_final_on() and kind == "armor" and sp.get("final") is Dictionary and plain_armor(item)

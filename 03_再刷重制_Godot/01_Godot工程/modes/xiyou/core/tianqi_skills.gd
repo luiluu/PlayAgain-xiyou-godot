@@ -667,7 +667,7 @@ static func gear_view(item):
 		return item
 	data()
 	var key := gear_key(item)
-	if not _gear.has(key):
+	if not _gear.has(key) or XTianqiGear.borrowed_base(item):  # 七印装备只借底号（T794）
 		return item
 	var src_note := str(item.get("note", ""))
 	var src_traits = item.get("traits", [])
