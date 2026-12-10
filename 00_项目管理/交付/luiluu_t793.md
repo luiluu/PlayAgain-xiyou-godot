@@ -34,18 +34,20 @@
 | `XTianqiQiyinEffects._lose_hp` | 7 处（`git grep -nE '_lose_hp\(' -- 03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_qiyin_effects.gd`） | 7 处逐处结论：367 疫、541 殉印反击判决、572 判决、643 落星、683 溢出、589 灰镰处决（只处决非首领普通敌人，锁不触发，行为不变）都只在目标是七首之龙或骑士时夹值；1081 殉印替挡目标是我方，两道锁都只认敌方首领，不变。普通敌人和西游档（`_active` 为假不进）行为不变 |
 | `XTianqiHorsemen.extra_loss`（新增，只被 `_lose_hp` 调用） | 1 处（`git grep -n 'extra_loss' -- '*.gd'`） | 新函数无旧调用方；`active(logic)` 为假直接返回原值 |
 
-## 同名函数只查不改（按任务要求）
+## 同名函数
 
-- `alien_battle.gd:426 _lose_hp`：调用 416（腐蚀 tick）、552（镜像反噬 root.subject）。腐蚀 tick 的目标 `t` 是挂了腐蚀状态的单位，可能是敌方首领，也是裸扣血（只走 `gain_hp_outside`＋护盾），同类问题，**未改**，建议另开卡。
+- `alien_battle.gd tick_corrosion`（腐蚀每回合 2% 掉血，原 416 行）：**已补**。实测疫囊者（异化 pest）把腐蚀传给全体敌人，战争、瘟疫、饥荒、死亡四骑士和战争生存战骑士都会中；七首之龙实测不中（探针未传上）。修法：目标是敌人（`XEnemy`）时，扣血量先过 `XTianqiQiyinDragonRun.hp_damage` 和 `XTianqiHorsemen.extra_loss`，我方目标零改动。镜像反噬（552 行 `root.subject`）不在本卡范围，没动。
 - `tianqi_horsemen.gd:1353 _lose_hp`：调用 605、608、610、625 目标是我方；1258 `_devour` 目标是骑士吃的小怪；都不是首领锁对象，无同样问题。
 
 ## 测试
 
-- 新专项 `xiyou_tianqi_qiyin_boss_lock`（15 项）：真七首之龙、真战争生存战骑士、真瘟疫骑士，白印疫走 `end_turn`，殉印判决走 `begin_action→after_apply`，落星、`_lose_hp` 直接调。反向：普通敌人不受锁、龙最后一段不锁、盾未开不累计、西游档不变。
-- 修前 8 项失败（龙疫／判决／落星／直扣越过段底，生存战疫／判决／落星打死骑士，混子之盾不累计），修后 15/15。
-- 本机选测 `--jobs 2`：tianqi_qiling、xiyou_tianqi_{death,famine,horsemen,horsemen_battle,no_x6,plague,plague_cap,qiyin_altar,qiyin_effects,qiyin_endgame,qiyin_equip,qiyin_redirect,qiyin_seq_kill,qiyin_dragon,qiyin_dragon_run,war,zhengdao_knights,followup_kill}、xiyou_determinism（372/372）、xiyou_t538_hp_audit，全过。
+- 新专项 `xiyou_tianqi_qiyin_boss_lock`（21 项，含腐蚀 6 项：生存战骑士留 1 点、混子之盾累计、龙段底锁；反向：我方、普通敌人照扣 2%，骑士血多时照扣）：真七首之龙、真战争生存战骑士、真瘟疫骑士，白印疫走 `end_turn`，殉印判决走 `begin_action→after_apply`，落星、`_lose_hp` 直接调。反向：普通敌人不受锁、龙最后一段不锁、盾未开不累计、西游档不变。
+- 修前 8 项失败（腐蚀 3 项修前也失败；龙疫／判决／落星／直扣越过段底，生存战疫／判决／落星打死骑士，混子之盾不累计），修后 21/21。
+- 本机选测 `--jobs 2`：tianqi_qiling、xiyou_tianqi_{death,famine,horsemen,horsemen_battle,no_x6,plague,plague_cap,qiyin_altar,qiyin_effects,qiyin_endgame,qiyin_equip,qiyin_redirect,qiyin_seq_kill,qiyin_dragon,qiyin_dragon_run,war,zhengdao_knights,followup_kill}、xiyou_determinism（372/372）、xiyou_t538_hp_audit、xiyou_alien_{battle,affix,config,hide}，全过。
 - 没跑云端（任务指定只跑本机）；没跑全量检查。
 
 ## 本分支提交
 
 - 见 `git log luiluu/t793`
+
+- 另有 alien_battle.gd tick_corrosion 补锁提交

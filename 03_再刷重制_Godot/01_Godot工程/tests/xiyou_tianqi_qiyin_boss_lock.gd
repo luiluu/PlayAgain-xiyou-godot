@@ -103,6 +103,7 @@ func _run() -> void:
 	_survival()
 	_hunzi()
 	_plain_enemy()
+	_corrosion()
 	_xiyou()
 	var passed := results.filter(func(x): return x.passed).size()
 	for x in results:
@@ -130,7 +131,8 @@ func _dragon() -> void:
 	lg = _dragon_fight()
 	d = XTianqiQiyinDragonRun.dragon(lg)
 	d.hp = floor0 + 5.0
-	XTianqiQiyinEffects._star_fall(lg, lg.actors[0], 1e12)
+	for i in 12:
+		XTianqiQiyinEffects._star_fall(lg, lg.actors[0], 1e12)
 	_check("dragon_star_floor", d.hp == floor0, [d.hp, floor0])
 	lg.end_battle(0)
 	lg = _dragon_fight()
@@ -157,7 +159,8 @@ func _survival() -> void:
 	lg = _knight("war", "survival")
 	k = XTianqiHorsemen.fight(lg).knight
 	k.hp = 10.0
-	XTianqiQiyinEffects._star_fall(lg, lg.actors[0], 1e12)
+	for i in 12:  # 落星元素是随机掷的，掷到对这个骑士没伤害的元素就再来
+		XTianqiQiyinEffects._star_fall(lg, lg.actors[0], 1e12)
 	_check("survival_star_lock", k.hp == 1.0, k.hp)
 	lg.end_battle(0)
 
@@ -209,3 +212,49 @@ func _xiyou() -> void:
 	var h: float = e.hp
 	XTianqiQiyinEffects._lose_hp(lg, e, 5.0, [])
 	_check("xiyou_untouched", e.hp == h - 5.0 or e.hp == h, [h, e.hp])
+
+
+## 异化腐蚀每回合掉血（alien_battle.tick_corrosion）：敌方首领也认两道锁；我方和普通敌人照旧
+func _corr(lg: XBattleLogic, t: XBattler) -> float:
+	var id := XAlienBattle.corrosion_id()
+	lg._state_add(t, id)
+	var hp0: float = t.hp
+	XAlienBattle.tick_corrosion(lg, t, 1, [])
+	return hp0 - t.hp
+
+
+func _corrosion() -> void:
+	var lg := _knight("war", "survival")
+	var k = XTianqiHorsemen.fight(lg).knight
+	k.hp = 1.0
+	_check("corr_survival_lock", _corr(lg, k) == 0.0 and k.hp == 1.0 and k.is_alive(), k.hp)
+	lg.end_battle(0)
+	lg = _knight("plague")
+	k = XTianqiHorsemen.fight(lg).knight
+	var f: Dictionary = XTianqiHorsemen.fight(lg)
+	f.shield_open = true
+	f.shield_acc = 0.0
+	var lost := _corr(lg, k)
+	_check("corr_hunzi_acc", lost == floorf(k.mhp * 0.02) and float(f.shield_acc) == lost, [lost, f.shield_acc])
+	lg.end_battle(0)
+	lg = _dragon_fight()
+	var d := XTianqiQiyinDragonRun.dragon(lg)
+	var floor0 := float(XTianqiQiyinDragonRun.fight(lg).floors[0])
+	d.hp = floor0 + 1.0
+	_corr(lg, d)
+	_check("corr_dragon_floor", d.hp == floor0, [d.hp, floor0])
+	lg.end_battle(0)
+	# 反向：我方、普通敌人照旧扣 2% 最大生命
+	lg = _plain()
+	var a: XActor = lg.actors[0]
+	var e: XEnemy = lg.enemies[0]
+	var want_a := floorf(a.mhp * 0.02)
+	var want_e := floorf(e.mhp * 0.02)
+	_check("corr_actor_same", _corr(lg, a) == want_a, want_a)
+	_check("corr_plain_enemy_same", _corr(lg, e) == want_e, want_e)
+	lg.end_battle(0)
+	# 反向：盾没开的混子不累计；生存战骑士血多时照扣 2%
+	lg = _knight("war", "survival")
+	k = XTianqiHorsemen.fight(lg).knight
+	_check("corr_survival_high_hp", _corr(lg, k) == floorf(k.mhp * 0.02), k.hp)
+	lg.end_battle(0)
