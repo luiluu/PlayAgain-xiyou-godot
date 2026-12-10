@@ -172,12 +172,13 @@ static func formula(logic, u, skill: Dictionary, t, value: float) -> float:
 		var rate := float(c.probability) * (1.0 - clampf(float(t.cev), 0.0, 1.0))
 		hit.boost = logic._float("black_flash") < rate
 		if hit.boost:
+			hit.no_crit = XTianqiBreaker.no_crit(logic, u)  # T773 R1：戴钝锋的人黑闪照出（连闪、觉醒照算），但不暴击、不吃暴伤加成
 			hit.increment = INCREMENT[mini(int(c.chain), 3)]
 	return value
 
 
 static func boosted(t) -> bool:
-	return not hit.is_empty() and hit.target == t and bool(hit.boost)
+	return not hit.is_empty() and hit.target == t and bool(hit.boost) and not bool(hit.get("no_crit", false))
 
 
 ## 伤害钩子（CodexDamage：黑闪那次暴伤加成 +increment）

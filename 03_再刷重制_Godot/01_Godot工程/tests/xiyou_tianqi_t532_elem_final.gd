@@ -203,7 +203,7 @@ func _run() -> void:
 		and absf(w_fin - 0.30) < 1e-6 and absf(_amp(back_v, "1") - 0.20) < 1e-6,
 		[_amp(off_v, "1"), _amp(fin_v, "1"), card, _armor_sum(fin_list), fin_raw])
 
-	# 五、小o 核 P1-1：实际七印生成件与普通防具混穿——七印不进合计、不被缩，终态开关也不读 final
+	# 五、小o 核 P1-1：实际七印生成件与普通防具混穿——七印不进合计、不被缩，终态开关也不读 final；T794 起按底号也不带底子原版的增伤（挑底号在表里的件验）
 	var rng := XRandomStream.create("5325325325325325", "t532")
 	var qy := []
 	var qy_et := {}
@@ -214,8 +214,7 @@ func _run() -> void:
 			var it := XTianqiQiyinEquip.make({"kind": "set", "seal": seal, "part": str(pc.key), "true_seal": false, "grades": ["putong", "putong", "putong"]}, "jianxian", rng)
 			if it.is_empty() or qy_et.has(int(it.etypeId)):
 				continue
-			var vv = XTianqiGear.elem_amp_view(it)
-			if vv is Dictionary and _amp(vv) > 0.0:
+			if XTianqiGear.elem_amp_table().armors.has(str(int(it.base))):
 				qy.append(it)
 				qy_et[int(it.etypeId)] = true
 		if qy.size() >= 2:
@@ -234,6 +233,7 @@ func _run() -> void:
 	var fin_plain := float(XTianqiGear.elem_amp_table().armors[str(int(plain[0].id))].final.amp.get(ELEM, 0)) / 100.0
 	_check("t532_qiyin_not_capped",
 		qy.size() == 2 and plain.size() == 1 and not XTianqiGear.plain_armor(qy[0]) and XTianqiGear.plain_armor(plain[0])
+		and qy_alone.all(func(v): return float(v) == 0.0)
 		and absf(_amp(mix[0]) - float(qy_alone[0])) < 1e-6 and absf(_amp(mix[1]) - float(qy_alone[1])) < 1e-6
 		and absf(_amp(mix[2]) - minf(plain_raw, 0.20)) < 1e-6
 		and absf(_amp(mix_fin[0]) - float(qy_alone[0])) < 1e-6 and absf(_amp(mix_fin[2]) - fin_plain) < 1e-6,

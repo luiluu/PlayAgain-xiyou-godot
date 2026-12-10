@@ -1025,7 +1025,7 @@ static func derived(logic, src, t, skill_id: int, o: Dictionary) -> Array:
 		derived_frame["mastery_skill"] = skill_id
 	frame = {}
 	var base_cri: float = derived_base_cri(src, skill, t)
-	var critical: bool = logic._float("yunshang_derived_critical") < clampf(cri(src, skill, base_cri), 0.0, 1.0)
+	var critical: bool = logic._float("yunshang_derived_critical") < clampf(cri(src, skill, base_cri), 0.0, 1.0) and not XTianqiBreaker.no_crit(logic, src)  # T773 R1：钝锋禁暴（数照抽）
 	var value := 0.0
 	if o.has("damage"):
 		value = roundf(float(o.damage))  # 一身两世复演：照每段命中的数值，不再计算

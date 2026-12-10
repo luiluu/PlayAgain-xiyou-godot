@@ -649,9 +649,15 @@ static func apply(logic, u, skill: Dictionary, t) -> Array:
 	return out
 
 
+## T773 R1：此刻的 apply 是再释放、扩散、印记引爆（不是主动那一下）。XTianqiBreaker.hit_direct 读
+static var sub := false
+
+
 static func _segment(logic, u, skill: Dictionary, t, replay: bool) -> Array:
 	var id := int(skill.id)
+	sub = replay
 	var r: Dictionary = logic.apply(u, skill, t)
+	sub = true
 	var out := [r]
 	if _hit(r) and not replay and not bool(_frame.get("marked", false)):
 		_frame.marked = true
@@ -672,6 +678,7 @@ static func _segment(logic, u, skill: Dictionary, t, replay: bool) -> Array:
 		_frame[flag] = true
 		for i in 4:
 			out.append(logic.apply(u, skill, t))
+	sub = false
 	return out
 
 
