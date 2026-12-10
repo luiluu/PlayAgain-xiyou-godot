@@ -653,9 +653,28 @@ func _sync_card(a: XActor) -> void:
 		lines.append({"left": "能力值不变" if ch.lines.is_empty() else "其余 %d 项不变" % int(ch.same), "color": XUiSkin.TEXT_3})
 		var sec := {"title": "换上后", "lines": lines}
 		d.sections = [sec] + d.get("sections", [])
+		if XTianqiOrbSets.on():  # T764：装备页显示换装后的宝珠共鸣（西游档／关开关不显示）
+			var orb_after := XTianqiOrbSets.active_of(temp if temp != null else a)
+			var orb_now := XTianqiOrbSets.active_of(a)
+			if not orb_after.is_empty() or not orb_now.is_empty():
+				var orb_rows := []
+				if not orb_after.is_empty():
+					orb_rows.append({"text": "%s（%d件·%s）" % [str(orb_after.name), int(orb_after.pieces), str(orb_after.tier)], "color": XUiSkin.GOLD})
+					orb_rows.append({"text": str(orb_after.effect), "color": XUiSkin.TEXT_2})
+				else:
+					orb_rows.append({"text": "未生效（原：%s %d件·%s）" % [str(orb_now.name), int(orb_now.pieces), str(orb_now.tier)], "color": XUiSkin.TEXT_3})
+				d.sections = [d.sections[0], {"title": "宝珠共鸣", "rows": orb_rows}] + d.sections.slice(1)
 		var dis := XEquipment.dual_blocked(a, sc._slot, rec) if not rec.is_empty() else false
 		d.buttons = [{"text": "卸下" if rec.is_empty() else "装备", "primary": true, "disabled": dis or not XEquipment.can_change(a, sc._slot)}]
 	else:
+		if XTianqiOrbSets.on():  # T764：装备页栏位视图显示角色当前生效宝珠共鸣（西游档／关开关不显示）
+			var orb_act := XTianqiOrbSets.active_of(a)
+			if not orb_act.is_empty():
+				var orb_sec := {"title": "宝珠共鸣", "rows": [
+					{"text": "%s（%d件·%s）" % [str(orb_act.name), int(orb_act.pieces), str(orb_act.tier)], "color": XUiSkin.GOLD},
+					{"text": str(orb_act.effect), "color": XUiSkin.TEXT_2},
+				]}
+				d.sections = [orb_sec] + d.get("sections", [])
 		d.buttons = []
 	set_card(d)
 

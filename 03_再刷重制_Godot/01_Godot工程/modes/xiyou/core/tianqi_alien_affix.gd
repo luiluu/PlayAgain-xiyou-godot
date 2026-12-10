@@ -106,11 +106,21 @@ static func dying_now(a) -> bool:
 
 # ---- 面板、伤害、消耗、行动次数 ----
 
+## T681（3C 境支照形）：非终焉级（lv<3）异化词条收益项 +20%（终焉级 lv==3 不放大；西游档／关开关恒原值）
+static func _benefit_value(a, key: String, field: String, fallback := 0.0) -> float:
+	var lv := level_of(a)
+	var base := value(key, field, lv, fallback)
+	var amp := XTianqiBrandRealm.alien_affix_amp_pct(a, lv >= 3)
+	if amp <= 0:
+		return base
+	return float(XTianqiBrandRealm.scale_int_pct(int(roundf(base)), amp))
+
+
 ## 临终：攻击、魔攻
 static func param_rate(a, i: int) -> float:
 	if not ENABLED or not (i == 2 or i == 4) or not dying_now(a):
 		return 1.0
-	return 1.0 + value("dying", "atk_rate", level_of(a)) / 100.0
+	return 1.0 + _benefit_value(a, "dying", "atk_rate") / 100.0
 
 
 static func damage_ops(item: Dictionary, a, b) -> Array:
@@ -130,7 +140,7 @@ static func damage_ops(item: Dictionary, a, b) -> Array:
 static func cost(a, skill: Dictionary, c: Dictionary) -> Dictionary:
 	if not on() or key_of(a) != "thrift" or skill == null or skill.is_empty():
 		return c
-	var m := maxf(0.0, 1.0 - value("thrift", "cost", level_of(a)) / 100.0)
+	var m := maxf(0.0, 1.0 - _benefit_value(a, "thrift", "cost") / 100.0)
 	return {"mp": maxi(0, floori(float(c.mp) * m)), "tp": maxi(0, floori(float(c.tp) * m))}
 
 
@@ -188,7 +198,7 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 		return
 	if t.traits_set(XBattler.TRAIT_STATE_RESIST).has(POISON):
 		return
-	if logic._float("tianqi_alien_venom") * 100.0 < value("venom", "chance", level_of(u), 100.0):
+	if logic._float("tianqi_alien_venom") * 100.0 < minf(100.0, _benefit_value(u, "venom", "chance", 100.0)):
 		logic._state_add(t, POISON)
 
 

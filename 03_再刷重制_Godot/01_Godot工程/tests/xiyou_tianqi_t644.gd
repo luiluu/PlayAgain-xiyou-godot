@@ -72,7 +72,9 @@ func _run() -> void:
 	XMessageBox.auto = true
 	seed(20261201)
 	var t643_was := XTianqiBase.TUNE_T643
+	var t783_was := XTianqiBase.TUNE_T783
 	XTianqiBase.TUNE_T643 = false  # T643（D305）：K-C 落表层叠在 T644 之上，本专项只测 T644 层，T643 由 xiyou_tianqi_t643 管
+	XTianqiBase.TUNE_T783 = false  # T783（D344）：必中稀有化叠在 T645 之上，本专项隔离 T783 历史卡面回归
 	XTianqiSkills.reload_table()
 	_h = T541.new()
 	_check("default_on", XTianqiBase.TUNE_T644 and XTianqiSkills.cards_flag())
@@ -280,6 +282,7 @@ func _run() -> void:
 		and str(xh.get("meta", {}).get("Warmup", "")).strip_edges() == "2" and not XTianqiSkills.attack1_applies(XDB.rec("Skills", 1), s3.actor(XU)),
 		[x9.get("meta", {}).get("Cooldown"), xs.get("meta", {}).get("Cooldown"), xh.get("meta", {}).get("Warmup")])
 	XTianqiBase.TUNE_T643 = t643_was
+	XTianqiBase.TUNE_T783 = t783_was
 	XTianqiSkills.reload_table()
 	XState.current = null
 	_h.free()

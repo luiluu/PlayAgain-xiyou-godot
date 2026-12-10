@@ -20,6 +20,10 @@ extends RefCounted
 ## 回退开关（O-709，T672）：false＝天启篇单件套退回 XEquipSuits 套装系统（回到 2E 之前）；
 ## T721（D310／D315）：#24 饮魔击杀回魔同受本开关＋XTianqi.active 守卫；#135 黄金腰包按 D315 撤回减益、D316 改为掉率／金钱各 +5%（走 drop_money 表，不在 COMBAT_DESC）
 static var ENABLED := true
+## T783（D344，Kyo 12-09）：启封 #113 人马必胜（States 648）取消全技能必中，改为命中率 +30%；false＝回退到原版必中与 +1000% 命中。
+static var SUIT_113_T783 := true
+const SUIT_113_STATE := 648
+static var _state_648_cache := []
 
 const TABLE_DATA := "res://modes/xiyou/tianqi_data/suit_single_fixed.json"
 const LABEL_HEADER := "固有特效："
@@ -131,7 +135,7 @@ static func note_view(obj: Dictionary, views := Callable()) -> Dictionary:
 		return obj
 	var dm_sids := sids.filter(func(sid): return str(entry_of(sid).get("category", "")) == "drop_money" or STALE_DROP_SUITS.has(sid))
 	var dd_sids := sids.filter(func(sid): return DEDUP_SUITS.has(sid))
-	var fx_sids := sids.filter(func(sid): return COMBAT_NOTE_FIX.has(sid))
+	var fx_sids := sids.filter(func(sid): return not _combat_note_fixes(sid).is_empty())
 	# 返修 R2（P2-2）：只清理对应单件套成员自己的旧文案；同件上合进来的独立词缀（如 Mod特效:物品掉落+20%）照旧保留
 	var strip_own := _own_lines(obj, dm_sids, views)
 	var passive_own := _own_lines(obj, dd_sids, views)
@@ -145,7 +149,7 @@ static func note_view(obj: Dictionary, views := Callable()) -> Dictionary:
 		var fixed := false
 		for sid in fx_sids:
 			if _take_line(fix_own[sid], orig) and orig.begins_with("<pos="):
-				for pr in COMBAT_NOTE_FIX[sid]:
+				for pr in _combat_note_fixes(sid):
 					var nxt := line.replace(str(pr[0]), str(pr[1]))
 					if nxt != line:
 						line = nxt
@@ -278,8 +282,38 @@ const COMBAT_NOTE_FIX := {
 }
 
 
+static func _combat_note_fixes(suit_id: int) -> Array:
+	if suit_id == 113 and SUIT_113_T783:
+		return [["，且必定命中", ""]]
+	return COMBAT_NOTE_FIX.get(suit_id, [])
+
+
+## T783（D344）：XDB.rec("States", id) 钩子——启封且 SUIT_113_T783 开着时拦截 States 648（人马必胜），
+## 移除 <SkillCertainHitss> 并将特性 22-0 命中率由 10（+1000%）改为 0.3（+30%）；与单件套拆出开关 ENABLED 正交解耦，西游档与开关关原样透传。
+static func touches_state(id: int) -> bool:
+	return id == SUIT_113_STATE and SUIT_113_T783 and XTianqi.active(XState.current)
+
+
+static func state_rec(id: int, base: Dictionary) -> Dictionary:
+	if base.is_empty() or not touches_state(id):
+		return base
+	if _state_648_cache.size() == 2 and is_same(_state_648_cache[0], base):
+		return _state_648_cache[1]
+	var r: Dictionary = base.duplicate(true)
+	var note := RegEx.create_from_string("(?i)<\\s*SkillCertainHit\\w*\\s*(?::[^>]*)?>").sub(str(r.get("note", "")), "", true)
+	r.note = note.strip_edges()
+	r.meta = XTianqiSkills.parse_meta(r.note)
+	for tr in r.get("traits", []):
+		if tr is Dictionary and int(tr.get("code", -1)) == 22 and int(tr.get("dataId", -1)) == 0:
+			tr["value"] = 0.3
+	_state_648_cache = [base, r]
+	return r
+
+
 ## 战斗类固有特效写给玩家看的实际效果；不是这 15 套返回空串
 static func combat_desc(suit_id: int) -> String:
+	if suit_id == 113 and SUIT_113_T783:
+		return "命中率+30%"
 	return str(COMBAT_DESC.get(suit_id, ""))
 
 

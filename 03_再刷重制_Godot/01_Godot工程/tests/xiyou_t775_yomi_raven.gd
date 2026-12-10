@@ -192,7 +192,7 @@ func _test_yomi_y1() -> void:
 	tq_yomi.param_refresh()
 	tq_yomi.recover_all()
 	var tq_rand := XBattleRandom.create("0000000000000776")
-	tq_rand.rule = ConstStream.new(0.5)
+	tq_rand.rule = ConstStream.new(0.1)  # D344 启封敌人反击封顶 0.3
 	tq_rand.rule.domain = "rule"
 	var tq_logic := XBattleLogic.new()
 	tq_logic.setup(3, tq, tq_rand)

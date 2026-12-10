@@ -1401,7 +1401,7 @@ def _attack1_shape(aid, a1) -> list:
     return bad
 
 
-TUNE_KEYS = ('D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T643', 'T645')  # 同 XTianqiSkills.data()：按这个顺序叠（T192 加 D198；T204 加 D208、D209；T496 加 D287；T644 加 K-D 改型；T643 加 K-C 13 人落表；T645 加 K-E 辅助出伤档）
+TUNE_KEYS = ('D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T643', 'T645', 'T783')  # 同 XTianqiSkills.data()：按这个顺序叠（T192 加 D198；T204 加 D208、D209；T496 加 D287；T644 加 K-D 改型；T643 加 K-C 13 人落表；T645 加 K-E 辅助出伤档；T783 加必中稀有化）
 
 
 def tune_merge(base: dict, patch: dict) -> dict:
@@ -3309,7 +3309,9 @@ def enemy_xparam_cap_rules(table: dict) -> list:
     if not isinstance(c, dict):
         return ['combat_rules.enemy_xparam_cap 要是一张表']
     keys = [str(d.get('key')) for d in table.get('difficulties', [])]
-    for k in ('eva', 'cri', 'mev'):
+    for k in ('eva', 'cri', 'mev', 'mrf', 'cnt'):
+        if k in ('mrf', 'cnt') and k not in c:
+            continue
         v = c.get(k)
         if isinstance(v, dict):  # T397（D242 按难度）：按难度键的整数表
             if list(v) != keys:
@@ -3701,6 +3703,31 @@ def _brand_realm_rules(rm, realms: list, trade: list) -> list:
         bad.append('realm.branches 的 key 有重复')
     if not _is_int(rm.get('swap_price_units')) or rm['swap_price_units'] < 0:
         bad.append('realm.swap_price_units 要是非负整数（附则 E）：%s' % rm.get('swap_price_units'))
+    # T681（3C）：天启篇道法重做表（slots=[1,3,5]、base_choices=3、max_count=3、真形=4 起全额 100%/之前 50%、9 种全整数）
+    df = rm.get('daofa')
+    if not isinstance(df, dict):
+        bad.append('realm.daofa 缺失（T681 3C 天启篇道法表）')
+    else:
+        if df.get('slots') != [1, 3, 5]:
+            bad.append('realm.daofa.slots 要是 [1, 3, 5]（不染／砥柱／迎劫）：%r' % (df.get('slots'),))
+        for k, expect in (('base_choices', 3), ('max_count', 3), ('full_from_realm', 4), ('half_scale_pct', 50), ('full_scale_pct', 100)):
+            if not _is_int(df.get(k)) or df[k] != expect:
+                bad.append('realm.daofa.%s 要是整数 %d：%r' % (k, expect, df.get(k)))
+        dlist = df.get('list', [])
+        want_keys = ['lianji', 'fenshen', 'lingtai', 'benming', 'linggen', 'huichun', 'jinshen', 'pojia', 'hufa']
+        if not isinstance(dlist, list) or [x.get('key') for x in dlist if isinstance(x, dict)] != want_keys:
+            bad.append('realm.daofa.list 要按序 9 种道法：%r' % ([x.get('key') for x in dlist if isinstance(x, dict)] if isinstance(dlist, list) else dlist,))
+        else:
+            for item in dlist:
+                ef = item.get('effect')
+                if not isinstance(ef, dict) or not ef:
+                    bad.append('realm.daofa %s 缺 effect 对象' % item.get('key'))
+                    continue
+                for ek, ev in ef.items():
+                    if isinstance(ev, (int, float)) and not isinstance(ev, bool) and not _is_int(ev):
+                        bad.append('realm.daofa %s effect.%s 要整数（附则 E）：%r' % (item.get('key'), ek, ev))
+                if not isinstance(item.get('pool'), str) or not item['pool']:
+                    bad.append('realm.daofa %s 缺 pool' % item.get('key'))
     return bad
 
 
@@ -5060,6 +5087,26 @@ def general_books_rules(t: dict, db_dir: Path = None) -> list:
                 note = re.sub(str(pair[0]), str(pair[1]), note, flags=re.S)
             note += str(sp.get('note_add', ''))
             check('States[%d] 改后无 G_ShuXing/passiveHarmRe' % stid, 'G_ShuXing' not in note and 'G_shuxing' not in note and 'passiveHarmRe' not in note, stid)
+    # T783：校验 general_books.json 的 tune.T783（通用主动书归位物/魔 + 3 本大奉先被动书取消必中改命中率 +20%）
+    t783_gb = t.get('tune', {}).get('T783', {}) if isinstance(t.get('tune'), dict) else {}
+    if isinstance(t783_gb, dict) and isinstance(t783_gb.get('skills'), dict):
+        for sid_s, patch in t783_gb['skills'].items():
+            if str(sid_s).startswith('_'):
+                continue
+            check('tune.T783.skills[%s] 在 skills 中且为对象' % sid_s, sid_s in skills and isinstance(patch, dict), sid_s)
+            if not isinstance(patch, dict):
+                continue
+            if 'hit_type' in patch:
+                ht = patch['hit_type']
+                check('tune.T783.skills[%s].hit_type 为 1 或 2' % sid_s, isint(ht) and ht in (1, 2), ht)
+            na = str(patch.get('note_add', ''))
+            check('tune.T783.skills[%s].note_add 无违规标签' % sid_s, forbid_re.search(na) is None, na)
+            check('tune.T783.skills[%s].note_add 无 SkillCertainHit' % sid_s, 'SkillCertainHit' not in na, na)
+        for dfx_id in ('4767', '4768', '4770'):
+            p = t783_gb['skills'].get(dfx_id, {})
+            check('tune.T783 大奉先书 %s 已去必中改命中' % dfx_id,
+                  isinstance(p, dict) and any('SkillCertainHit' in str(x) for x in p.get('note_remove', []))
+                  and '<passiveXPBST0: 20%>' in str(p.get('note_add', '')), p)
     return bad
 
 
