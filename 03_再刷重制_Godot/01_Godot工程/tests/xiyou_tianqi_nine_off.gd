@@ -200,14 +200,14 @@ func _aplus_daofa() -> void:
 	# 哥布林科技 1 级（5%，不是书）：照算
 	a.learn_skill(4566)
 	_check("aplus_other_kept", not XTianqiLedger.is_secret_skill(4566, 4) and _plus(a).size() == p0 + 1 and _plus(a, false).size() == p0 + 2, [_plus(a), _plus(a, false)])
-	# 道法连击、分神
+	# 道法连击、分神（T681 R1 P2-3：天启篇由 XTianqi.active 直接隔离原版连击／分神，即使 NINE_OFF=false 也不泄漏，防与 3C 新连击／分神叠加；西游档在下行照旧全效）
 	var keep: Dictionary = a.zhenqi
 	var t0 := _times(a)
 	var t0_off := _times(a, false)  # 开局自带的原版装备可能带攻击次数，关开关时另有一份
 	var n0 := _plus(a).size()
 	var n0_off := _plus(a, false).size()
 	a.zhenqi = {"realm": 5, "daofa": {"lianji": 1, "fenshen": 1}}
-	_check("daofa_off", _times(a) == t0 and _plus(a).size() == n0 and _times(a, false) == t0_off + 1.0 and _plus(a, false).size() == n0_off + 1 and _plus(a, false).has(1.0), [t0, t0_off, _times(a), _times(a, false), _plus(a, false)])
+	_check("daofa_off", _times(a) == t0 and _plus(a).size() == n0 and _times(a, false) == t0_off and _plus(a, false).size() == n0_off, [t0, t0_off, _times(a), _times(a, false), _plus(a, false)])
 	a.zhenqi = keep
 	XTianqiGeneralBooks.ENABLED = gb_was
 	# 西游档：书的再动和道法照算（即使 XTianqiGeneralBooks 开着也照旧）

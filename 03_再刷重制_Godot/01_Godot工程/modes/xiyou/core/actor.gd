@@ -779,7 +779,7 @@ static func skills_touch() -> void:
 func _skills_key() -> Array:
 	var cur := XState.current
 	return [_skills_epoch, cur.get_instance_id() if cur != null else 0, XTianqi.active(cur), _cat_bare,
-		XZhenqi.daofa_scale(self), XTianqiSecrets.sealed_raw(self), XTianqiWeakAffix.view_sig(self), _skills_switches()]
+		XZhenqi.daofa_scale(self), XTianqiBrandRealm.daofa_view_sig(self), XTianqiSecrets.sealed_raw(self), XTianqiWeakAffix.view_sig(self), _skills_switches()]
 
 ## XDB.rec 技能各层改写、三层视图用到的回退开关（切了自动作废，测试切开关不用记得调 skills_touch）。
 ## 新加一层改写／视图带了新开关的，加进这里
@@ -789,7 +789,7 @@ static func _skills_switches() -> int:
 			XTianqiSect.YI, XTianqiTrumpet.ENABLED, XTianqiGeneralBooks.ENABLED, XGuardianRework.GROWTH_NERF, XXufeng.REWORK, XXufeng.LOCK_FIX, XXufeng.JIAN9, XRimuru.REWORK,
 			XXiyouNerf.ENABLED, XQilinxing.ENABLED, XTianqiElements.ENABLED, XTianqiElements.SKILL_SHIFTS, XTianqiSecrets.ENABLED,
 			XTianqiSecrets.GONGFA_REWORK, XFestRoad.ENABLED, XFest.ENABLED, XTianqiGear.ENABLED, XTianqiWeakAffix.ENABLED,
-			XMagicWeapon.SCALE_99_TO_888, XTianqiElements.PHYSICAL_DUAL_KEEP_NEUTRAL, ReleaseEntry.is_release()]:  # 后三个 T546 R1：徐凤年 9998 系数、自然物攻单／双属性、发行（天启篇各层 on() 认 RELEASE_OPEN or not is_release）
+			XMagicWeapon.SCALE_99_TO_888, XTianqiElements.PHYSICAL_DUAL_KEEP_NEUTRAL, XTianqiBrand.ENABLED, XTianqiLedger.NINE_OFF, XTianqiBrandRealm.ENABLED, XTianqiBrandRealm.LINKS_ENABLED, XTianqiBrandRealm.DAOFA_ENABLED, ReleaseEntry.is_release()]:  # T681 R1 补烙印／NINE_OFF／境支／道法开关；后三个 T546 R1：徐凤年 9998 系数、自然物攻单／双属性、发行（天启篇各层 on() 认 RELEASE_OPEN or not is_release）
 		bits = bits * 2 + (1 if v else 0)
 	return bits
 
@@ -1451,18 +1451,20 @@ static var _command_text_line := RegEx.create_from_string("(?i)<(COMMAND NAME|CO
 ## 天启篇九线来源停用（XTianqiLedger.NINE_OFF，总账期三补）：九线装备／套装状态／宝珠的特性 34、61，秘籍书与套装技能的 passiveAPLUS，道法连击、分神都不算
 func attack_times_add() -> float:
 	var nine := XTianqiLedger.nine_off(self)
+	var tq := XTianqi.active(XState.current)
 	var base := XTianqiLedger.nine_attack_times(self) if nine else super.attack_times_add()
-	return base + (1.0 if XZhenqi.has_daofa(self, "lianji") and not nine else 0.0) + XTianqiAffixBattle.attack_times(self)  # 天启篇词条「连击」
+	return base + (1.0 if XZhenqi.has_daofa(self, "lianji") and not nine and not tq else 0.0) + XTianqiAffixBattle.attack_times(self)  # 天启篇词条「连击」；T681 R1（P2-3）天启篇不走原版道法连击
 
 func action_plus_set() -> Array:
 	var nine := XTianqiLedger.nine_off(self)
+	var tq := XTianqi.active(XState.current)
 	var out := XTianqiLedger.nine_action_plus(self) if nine else super.action_plus_set()
 	# dsPassiveSkill Game_Actor.actionPlusSet：每个 <passiveAPLUS:N%> 被动加一项追加行动几率（取第一个整数 ×0.01）
 	for m in (XTianqiLedger.nine_aplus_values(self) if nine else passive_values("passiveAPLUS")):
 		var found := RegEx.create_from_string("(\\d+)").search(str(m))
 		if found:
 			out.append(float(found.get_string(1)) * 0.01)
-	if XZhenqi.has_daofa(self, "fenshen") and not nine:
+	if XZhenqi.has_daofa(self, "fenshen") and not nine and not tq:  # T681 R1（P2-3）天启篇不走原版道法分神
 		out.append(1.0)
 	XActorModules.action_plus_set(self, out)  # 专属角色模块的 actionPlusSet 包装（黄泉 10175）
 	XQilinxing.action_plus_set(self, out)  # T702（B10）：西游档 142 踏水无痕 10104 补回被重复标签覆盖的 35% 再动
