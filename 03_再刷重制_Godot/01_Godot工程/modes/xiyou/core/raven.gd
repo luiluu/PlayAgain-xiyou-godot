@@ -57,7 +57,7 @@ const ACTIVE_SKILLS := [PECK, FEATHER, FEAST, VERDICT, SOULS, MYTH]
 ## T775（D342，R2，西游档优化）：渡鸦 6 个专属主动技（10122～10127）高难综合加耗封顶 ×2.0；
 ## 10122 渡魂鸦啄去掉 5% 最大 MP 耗蓝并改命中回 6% 最大 MP；10137 魂海刻度回合末随灵魂进度回复最高 6% 最大 MP；
 ## 10127 神话封解基础 15% 耗蓝不变。仅西游档生效，天启篇零改动；false 恢复原版。
-static var MP_TUNE_T775 := false  # 0.05.02 暂不发渡鸦蓝耗改动（Kyo 12-09），整套回到 0.05.01；下个补丁连同 xdb 位 8 一起开
+static var MP_TUNE_T775 := true
 const MP_CAP_MULT := 2.0
 static var _rec_cache := {}
 const MYTH_PASSIVE := 10170
