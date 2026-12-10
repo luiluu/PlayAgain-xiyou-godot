@@ -29,6 +29,8 @@ var hp := 0.0:
 		v = XFleeSpirit.guard_hp(self, v)
 		if immortal and v > 0.0 and hp <= 0.0:
 			immortal_rescues += 1  # T232 R1：序列 IMMORTAL 下 0 血被救回（回血／复活）的次数，七印待定击倒认溢出用
+		if v > 0.0 and hp <= 0.0:
+			life_no += 1  # 法宝浸染器灵（T599 R1）：从 0 血回到有血＝新的一条命
 		if v > 0.0 and not revive_rolled.is_empty():
 			revive_rolled.clear()  # T570 R1：重新有了生命，下次归零重新掷
 		hp = v
@@ -38,6 +40,8 @@ var hp := 0.0:
 var immortal := false
 ## T232 R1：挂 IMMORTAL 时从 0 血被救回（hp 从 ≤0 写成 >0）计一次；不参与任何结算，只给七印判「待定击倒的溢出还算不算数」
 var immortal_rescues := 0
+## T599 R1：第几条命（hp 从 ≤0 写成 >0 加一：救回、复活都算）。不参与结算、不存档，只给器灵认「这次倒下算谁的、发过没有」
+var life_no := 0
 ## T570 R1：天启篇单掷骰复活（cond.once_per_fall）在这次归零里已经掷过的状态号 → true；hp 写成 >0 时清空。
 ## 多段攻击里目标 0 血暂缓阵亡，后续命中会再跑 Deselect，靠它让同一次倒下只掷一次。不存档。
 var revive_rolled := {}

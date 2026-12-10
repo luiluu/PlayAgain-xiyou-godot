@@ -9,6 +9,11 @@ var events: Array = []
 var on_event: Callable = Callable()
 
 
+class QuietBattle extends XBattleScene:
+	func _main() -> void:
+		pass
+
+
 func _ready() -> void:
 	XTianqiBalance.data()["combat_rules"]["enemy_hp_pct"] = 100
 	_run.call_deferred()
@@ -106,6 +111,11 @@ func _run() -> void:
 	_swap()
 	_book()
 	_hooks()
+	_r1_cap()
+	_r1_delayed()
+	_r1_revive()
+	_r1_logs()
+	await _r1_scene()
 	_off()
 	Q.LISTENERS = []
 	J.ENABLED = false
@@ -453,8 +463,9 @@ func _hooks() -> void:
 	var d1 := _count("down")
 	lg._state_remove(t, 1)
 	t.hp = 10.0
+	t.hp = 0.0
 	lg._die(t)
-	_check("h_down", d1 == 1 and _count("down") >= 1, [d1, _count("down")])
+	_check("h_down", d1 == 1 and _count("down") == 2 and t.is_dead(), [d1, _count("down")])
 	lg.end_battle(1)
 	_check("h_finish", _count("finish") == 1)
 
@@ -499,3 +510,383 @@ func _off() -> void:
 	Q.LISTENERS = [_listen]
 	J.ENABLED = true
 	_check("off_same_shape", out[0][1] == out[1][1], out)
+
+
+# ---- T599 R1（小o 核 P2-1～P2-3） ----
+
+## 普通敌群：几个敌人，血量加高、回满
+func _mob() -> XBattleLogic:
+	var lg := XBattleLogic.new()
+	lg.setup(2, _state())
+	lg.turn_start_logs.clear()
+	for e in lg.enemies:
+		_fat(e)
+		e.shield = 0.0
+	return lg
+
+
+func _fat(e: XEnemy) -> void:
+	var p: Array = e.data().params.duplicate()
+	p[0] = float(p[0]) + 1e9
+	e.zq_ref = {"p": p, "k": 1}
+	e.param_mark_dirty()
+	e.param_refresh()
+	e.recover_all()
+
+
+func _snap(a: XActor) -> Dictionary:
+	return {"atk": Q.main_attack(a), "elements": []}
+
+
+## 单下上限对真扣血生效：加伤场地照乘，乘完不过上限；阶段锁、护盾照旧
+func _r1_cap() -> void:
+	var lg := _mob()
+	var a: XActor = lg.actors[0]
+	var e: XEnemy = lg.enemies[0]
+	var cap := Q.hit_cap(a, e, Q.main_attack(a))
+	var fields := {
+		"magic_tower": {"rule": "magic_tower", "gems": {"atk": 0.5}},
+		"sacrifice": {"rule": "sacrifice", "side_bonus": "actor"},
+		"war_cry": {"rule": "war_cry"},
+	}
+	for key in fields:
+		lg.set_meta(XTianqiQiyinRule.META, fields[key])
+		if key == "war_cry":
+			lg.enemies[1].hp = 0.0
+			lg.enemies[1].add_state(1)
+		_cap_case("3r_cap_" + key, lg, a, e, cap)
+		lg.remove_meta(XTianqiQiyinRule.META)
+	# 交锋（战争线异化）
+	lg.turn = 20
+	lg.set_meta(XTianqiWarAlien.META, {"units": {e: {"kind": "x", "idx": 0}}, "hit": {}, "queue": [], "sparks": 0})
+	_check("3r_clash_up", XTianqiWarAlien.clash_mult(lg) > 1.0, XTianqiWarAlien.clash_mult(lg))
+	_cap_case("3r_cap_clash", lg, a, e, cap)
+	# 几种叠在一起，外加护盾：先吃盾，穿过去的不过上限
+	lg.set_meta(XTianqiQiyinRule.META, fields.magic_tower)
+	e.hp = e.mhp
+	e.shield = floorf(cap * 0.25)
+	var h := e.hp
+	Q.strike(lg, a, e, 1e15, {"overflow": true, "snap": _snap(a)})
+	_check("3r_cap_shield", e.shield == 0.0 and h - e.hp > 0.0 and h - e.hp <= cap - floorf(cap * 0.25), [h - e.hp, cap])
+	e.shield = cap * 10.0
+	h = e.hp
+	Q.strike(lg, a, e, 1e15, {"overflow": true, "snap": _snap(a)})
+	_check("3r_cap_shield_full", e.hp == h and cap * 10.0 - e.shield == cap, [cap * 10.0 - e.shield, cap])
+	e.shield = 0.0
+	# 别的伤害不受这个上限管（场地照乘）
+	h = e.hp
+	_hp(lg, a, e, cap * 2.0)
+	_check("3r_cap_only_qiling", h - e.hp > cap * 2.0, [h - e.hp, cap])
+	lg.remove_meta(XTianqiQiyinRule.META)
+	lg.remove_meta(XTianqiWarAlien.META)
+	lg.end_battle(0)
+	# 阶段锁：段底比上限近时停在段底，比上限远时最多扣上限
+	var ld := _fight(_state())
+	a = ld.actors[0]
+	var d := XTianqiQiyinDragonRun.dragon(ld)
+	ld.set_meta(XTianqiQiyinRule.META, fields.magic_tower)
+	var f0 := float(XTianqiQiyinDragonRun.fight(ld).floors[0])
+	cap = Q.hit_cap(a, d, Q.main_attack(a))
+	d.hp = f0 + floorf(cap * 0.5)
+	var r := Q.strike(ld, a, d, 1e15, {"overflow": true, "snap": _snap(a)})
+	_check("3r_cap_lock_near", d.hp == f0 and not r.died, [d.hp, f0])
+	d.hp = f0 + cap * 3.0
+	r = Q.strike(ld, a, d, 1e15, {"overflow": true, "snap": _snap(a)})
+	_check("3r_cap_lock_far", d.hp == f0 + cap * 2.0, [d.hp - f0, cap])
+	ld.remove_meta(XTianqiQiyinRule.META)
+	ld.end_battle(0)
+
+
+## 一块场地：低于上限的照乘；封顶的一下真扣＝上限，命中记录、记账同数
+func _cap_case(name: String, lg: XBattleLogic, a: XActor, e: XEnemy, cap: float) -> void:
+	e.hp = e.mhp
+	var raw := floorf(cap * 0.2)
+	var h := e.hp
+	Q.strike(lg, a, e, raw, {"overflow": true, "snap": _snap(a)})
+	var up := h - e.hp
+	var book0 := float(Q.report(lg)[a.actor_id].qiling)
+	h = e.hp
+	var r := Q.strike(lg, a, e, 1e15, {"overflow": true, "snap": _snap(a)})
+	_check(name, up > raw and h - e.hp == cap and float(r.hp) == cap and float(r.record_hp) == cap and float(Q.report(lg)[a.actor_id].qiling) - book0 == cap, [raw, up, h - e.hp, r.hp, cap])
+
+
+## 真行动用的序列招：库里带 IMMORTAL 的单体序列招，改成必中、小伤害
+func _seq_skill(scope := 1) -> Dictionary:
+	for rec in XDB.table("Skills"):
+		if rec is Dictionary and XActionSequence.has_sequence(rec) and int(rec.get("scope", 0)) == scope and int(rec.get("id", 0)) > 2 \
+				and int(rec.get("damage", {}).get("type", 0)) == 1 and rec.yepSeq.get("finish", []).any(func(c): return str(c[0]).to_upper() == "IMMORTAL"):
+			var c: Dictionary = rec.duplicate(true)
+			c.merge({"mpCost": 0, "tpCost": 0, "hitType": 0, "effects": []}, true)
+			c.damage.merge({"formula": "10", "variance": 0, "critical": false, "elementId": 0}, true)
+			return c
+	return {}
+
+
+func _text(tag: String) -> Dictionary:
+	return {"type": "battle_text", "text": "器灵测试·" + tag}
+
+
+func _at(logs: Array, tag: String) -> int:
+	for i in logs.size():
+		if logs[i] is Dictionary and str(logs[i].get("text", "")) == "器灵测试·" + tag:
+			return i
+	return -1
+
+
+func _type_at(logs: Array, type: String, from := 0) -> int:
+	for i in range(from, logs.size()):
+		if str(logs[i].get("type", "")) == type:
+			return i
+	return -1
+
+
+## 序列招里目标挂着 IMMORTAL：器灵打到 0 血先不倒，序列收尾才倒下
+func _r1_delayed() -> void:
+	for rescue in ["", "hp", "normal"]:
+		var lg := _mob()
+		var a: XActor = lg.actors[0]
+		var e: XEnemy = lg.enemies[0]
+		var other: XEnemy = lg.enemies[1]
+		var seen := {"immortal": false, "alive0": false, "chain": [], "struck": false}
+		on_event = func(ev, l, c):
+			if ev == "hit" and not seen.struck and is_same(c.t, e):
+				seen.struck = true
+				seen.immortal = e.immortal
+				e.hp = 1.0
+				c.logs.append(Q.strike(l, a, e, 1e15, {"overflow": true, "key": "suihen", "snap": _snap(a)}))
+				seen.alive0 = e.hp == 0.0 and e.is_alive()
+				if rescue != "":
+					e.hp = 50.0  # 救回
+					if rescue == "hp":
+						e.hp = 0.0  # 之后被别的扣到 0：不再算器灵的
+			elif ev == "down" and is_same(c.b, e):
+				c.logs.append(_text("down"))
+				seen.chain.append(Q.strike(l, a, other, 1e15, {"overflow": true, "snap": _snap(a)}).is_empty())
+		events.clear()
+		var oh := other.hp
+		var logs := lg.act(a, _seq_skill(), e)
+		on_event = Callable()
+		var downs: Array = events.filter(func(x): return x[0] == "down" and is_same(x[1].b, e))
+		var kills := int(Q.report(lg)[a.actor_id].kills)
+		var name: String = "2r_delayed" + ("_" + rescue if rescue != "" else "")
+		match rescue:
+			"":
+				_check(name, seen.immortal and seen.alive0 and e.is_dead() and downs.size() == 1 and bool(downs[0][1].by_qiling) and is_same(downs[0][1].by.a, a) \
+					and downs[0][1].by.key == "suihen" and kills == 1 and seen.chain == [true] and other.hp == oh, [seen, downs.size(), kills])
+				var ci := _type_at(logs, "collapse")
+				_check(name + "_log", ci >= 0 and _at(logs, "down") == ci + 1 and _at(logs, "down") < _type_at(logs, "seq_end"), [ci, _at(logs, "down")])
+			"hp":
+				_check(name, seen.alive0 and e.is_dead() and downs.size() == 1 and not bool(downs[0][1].by_qiling) and downs[0][1].by.is_empty() and kills == 0 and seen.chain == [false] and other.hp < oh, [seen, downs.size(), kills])
+			"normal":
+				_check(name, seen.alive0 and not e.is_dead() and downs.is_empty() and kills == 0, [seen, downs.size()])
+				# 救回没倒：下一次行动被普通招打倒，仍不算器灵的
+				on_event = Callable()
+				events.clear()
+				e.hp = 1.0
+				lg.act(a, _seq_skill(), e)
+				downs = events.filter(func(x): return x[0] == "down" and is_same(x[1].b, e))
+				_check(name + "_later", e.is_dead() and downs.size() == 1 and not bool(downs[0][1].by_qiling) and int(Q.report(lg)[a.actor_id].kills) == 0, downs.size())
+				var ends: Array = events.filter(func(x): return x[0] == "action_end")
+				_check(name + "_kill_list", ends.size() == 1 and ends[0][1].kills.size() == 1 and is_same(ends[0][1].kills[0].t, e))
+		lg.end_battle(0)
+
+
+## 每条命发一次：复活之后再被器灵打倒另算；没走 _die 的倒下在交界补发
+func _r1_revive() -> void:
+	var lg := _mob()
+	var a: XActor = lg.actors[0]
+	var e: XEnemy = lg.enemies[0]
+	var opt := {"overflow": true, "snap": _snap(a)}
+	events.clear()
+	e.hp = 1.0
+	var r1 := Q.strike(lg, a, e, 1e15, opt)
+	lg._die(e)
+	lg._state_remove(e, 1)
+	e.hp = e.mhp
+	var alive := e.is_alive()
+	e.hp = 1.0
+	var r2 := Q.strike(lg, a, e, 1e15, opt)
+	var downs: Array = events.filter(func(x): return x[0] == "down")
+	_check("2r_revive_twice", alive and bool(r1.died) and bool(r2.died) and downs.size() == 2 and downs.all(func(x): return bool(x[1].by_qiling)) \
+		and int(Q.report(lg)[a.actor_id].kills) == 2, [downs.size(), alive])
+	# 直接扣血倒下（不走 _die）：行动收尾补发一次
+	var e1: XEnemy = lg.enemies[1]
+	events.clear()
+	lg.gain_hp(e1, -e1.mhp * 2.0)
+	var before := _count("down")
+	lg.act(a, XDB.rec("Skills", 2), a)
+	lg.act(a, XDB.rec("Skills", 2), a)
+	downs = events.filter(func(x): return x[0] == "down" and is_same(x[1].b, e1))
+	_check("2r_down_sweep", e1.is_dead() and before == 0 and downs.size() == 1 and not bool(downs[0][1].by_qiling), [before, downs.size()])
+	lg.end_battle(0)
+
+
+## 监听追加的记录都进 act()／start_turn()／end_turn()／换人的战报，位置对
+func _r1_logs() -> void:
+	# 我方行动：随击记录紧跟在触发它的命中后面
+	var lg := _mob()
+	var a: XActor = lg.actors[0]
+	var e: XEnemy = lg.enemies[0]
+	var box := {"r": null, "hp": 0.0, "main": null}
+	on_event = func(ev, l, c):
+		match ev:
+			"hit":
+				if box.r == null:
+					box.main = c.r
+					box.hp = e.hp
+					box.r = Q.strike(l, a, e, Q.raw_attack(a, 100), {"key": "suiji", "snap": _snap(a)})
+					c.logs.append(box.r)
+					c.logs.append(_text("hit"))
+			"natural", "action_end", "turn_start", "turn_end":
+				c.logs.append(_text(ev))
+	for stream in [false, true]:
+		box.r = null
+		var logs: Array
+		var bad := 0
+		if stream:
+			var st := XBattleStream.start(lg, a, _seq_skill(), e)
+			st.finish()
+			logs = st.out
+			bad = st.mismatches
+		else:
+			logs = lg.act(a, _seq_skill(), e)
+		var mi := -1
+		for i in logs.size():
+			if is_same(logs[i], box.main):
+				mi = i
+		var tag := "_stream" if stream else ""
+		_check("7_hit_in_act" + tag, mi >= 0 and mi + 1 < logs.size() and is_same(logs[mi + 1], box.r) and _at(logs, "hit") == mi + 2 and mi + 2 < _type_at(logs, "seq_end", mi) and bad == 0, [mi, _at(logs, "hit"), bad])
+		if mi < 0 or mi + 1 >= logs.size() or not logs[mi + 1].has("views"):
+			_check("7_hit_found" + tag, false, [mi, box.r == null, logs.map(func(x): return str(x.get("type")) + str(x.get("name", "")))])
+			continue
+		_check("7_hit_views" + tag, float(logs[mi].views[e].hp) == float(box.hp) and float(logs[mi + 1].views[e].hp) == float(box.hp) - float(box.r.record_hp), [logs[mi].views[e].hp, box.hp])
+		_check("7_action_end_in_act" + tag, _at(logs, "action_end") > mi)
+	lg.start_turn()
+	_check("7_turn_start", _at(lg.take_turn_start_logs(), "turn_start") >= 0)
+	_check("7_turn_end", _at(lg.end_turn(), "turn_end") >= 0)
+	# 普通招（没有序列）、器灵直接打倒：随击 → 倒下的记录跟在随击后面
+	e.hp = e.mhp
+	box.r = null
+	on_event = func(ev, l, c):
+		if ev == "hit" and box.r == null:
+			box.main = c.r
+			e.hp = 1.0
+			box.r = Q.strike(l, a, e, 1e15, {"overflow": true, "snap": _snap(a)})
+			c.logs.append(box.r)
+		elif ev == "down":
+			c.logs.append(_text("down"))
+	var plain := _seq_skill()
+	plain.erase("yepSeq")
+	plain.repeats = 1
+	var pl := lg.act(a, plain, e)
+	var pi := -1
+	for i in pl.size():
+		if is_same(pl[i], box.main):
+			pi = i
+	_check("7_down_after_strike", pi >= 0 and is_same(pl[pi + 1], box.r) and bool(box.r.died) and _at(pl, "down") == pi + 2, [pi, _at(pl, "down")])
+	# 敌人打反击：反击的画面配对拆开
+	var dummy := [{"type": "hit"}, {"type": "counter", "after_hit": true}, {"type": "hit"}]
+	Q._deliver(lg, [_text("x")], dummy[0])
+	Q._splice(lg, dummy, 0)
+	_check("7_counter_split", dummy.size() == 4 and _at(dummy, "x") == 1 and dummy[2].after_hit == false)
+	lg.end_battle(0)
+	# 敌人行动：受击、状态、能力减益
+	lg = _mob()
+	var t: XActor = lg.actors[1]
+	e = lg.enemies[0]
+	var seen := []
+	on_event = func(ev, _l, c):
+		if ev in ["incoming", "state", "debuff"] and is_same(c.get("t", c.get("b")), t) and not seen.has(ev):
+			seen.append(ev)
+			c.logs.append(_text(ev))
+	var bad_state := 0
+	for st in XDB.table("States"):
+		if st is Dictionary and int(st.get("id", 0)) > 10 and int(st.get("restriction", 0)) == 0 and st.get("effects", []).is_empty() and str(st.get("note", "")) == "":
+			bad_state = int(st.id)
+			break
+	var sk: Dictionary = XDB.rec("Skills", 1).duplicate(true)
+	sk.erase("yepSeq")
+	sk.merge({"hitType": 0, "repeats": 1, "effects": [{"code": 21, "dataId": bad_state, "value1": 1000.0, "value2": 0.0}, {"code": 32, "dataId": 2, "value1": 3.0, "value2": 0.0}]}, true)
+	sk.damage = sk.damage.duplicate()
+	sk.damage.merge({"type": 1, "formula": "500", "variance": 0, "critical": false, "elementId": 0}, true)
+	var el: Array = []
+	for i in 30:
+		if seen.size() >= 3:
+			break
+		seen.clear()
+		t.state_ids.erase(bad_state)
+		el = lg.act(e, sk, t)
+	var hi := -1
+	for i in el.size():
+		if str(el[i].get("type", "")) == "hit" and is_same(el[i].get("target"), t):
+			hi = i
+			break
+	_check("7_enemy_side", seen == ["incoming", "state", "debuff"] and hi >= 0 and _at(el, "incoming") == hi + 1 and _at(el, "state") == hi + 2 and _at(el, "debuff") == hi + 3, [seen, hi, _at(el, "incoming"), _at(el, "state"), _at(el, "debuff")])
+	# 换人：排在换人之后，另外取
+	on_event = func(ev, _l, c):
+		if ev == "swap":
+			c.logs.append(_text("swap"))
+	a = lg.actors[0]
+	lg.tianqi_swap(a)
+	var pre := lg.take_swap_logs()
+	var sl := Q.take_swap(lg)
+	_check("7_swap_manual", _at(pre, "swap") < 0 and _at(sl, "swap") == 0 and bool(sl[0].after_swap) and Q.take_swap(lg).is_empty(), sl)
+	# 发作强制换人：在 act() 返回的战报里、tianqi_swap 那条之后
+	var rs := XTianqiBrand.REAL_SWAP
+	XTianqiBrand.REAL_SWAP = true
+	if not lg.has_meta(XTianqiBrand.META):
+		lg.set_meta(XTianqiBrand.META, {})
+	var fc: Dictionary = XTianqiBrand.fight(lg)
+	var u: XActor = lg.actors[0]
+	fc["swap_due"] = {"actor": u, "kind": "swap"}
+	var ul := lg.act(u, XDB.rec("Skills", 2), u)
+	_check("7_swap_in_act", _type_at(ul, "tianqi_swap") >= 0 and _at(ul, "swap") == _type_at(ul, "tianqi_swap") + 1, [_type_at(ul, "tianqi_swap"), _at(ul, "swap")])
+	XTianqiBrand.REAL_SWAP = rs
+	on_event = Callable()
+	_check("7_nothing_left", Q._store(lg).pending.is_empty() and int(Q._store(lg).invoke) == 0)
+	lg.end_battle(0)
+
+
+## 真战斗画面播 act() 的战报：随击弹字、进伤害统计，「器灵」单列一笔；倒下的记录在序列里也播
+func _r1_scene() -> void:
+	XConfig.path_override = "user://test_tianqi_qiling_options.json"
+	XConfig.set_flag("CombatDamageShow", true)
+	var s := _state()
+	var scene := QuietBattle.new()
+	scene.setup(2, true, false, {})
+	add_child(scene)
+	await get_tree().physics_frame
+	if scene.record == null:
+		scene.record = XDamageRecord.new()
+		scene.record.setup(s.battle_slots, 4)
+		scene.add_child(scene.record)
+	var lg: XBattleLogic = scene.logic
+	for x in lg.enemies:
+		_fat(x)
+	var a: XActor = lg.actors[0]
+	var e: XEnemy = lg.enemies[0]
+	var box := {"n": 0.0, "main": 0.0, "done": false, "shown": []}
+	on_event = func(ev, l, c):
+		if ev == "hit" and not box.done:
+			box.done = true
+			var r := Q.strike(l, a, e, Q.raw_attack(a, 100), {"key": "suiji", "snap": _snap(a)})
+			if r.is_empty():
+				print("FAIL dbg ", [Q.deployed(l, a), Q.striking, Q._chaining, Q.can_hit(e), e.hp, e.hidden, l.is_over(), l.is_won(), l.actors.map(func(x): return x.hp)])
+				return
+			box.n = float(r.record_hp)
+			c.logs.append(r)
+			c.logs.append(_text("scene"))
+	var logs := lg.act(a, _seq_skill(), e)
+	on_event = Callable()
+	var total := 0.0
+	for l in logs:
+		if str(l.get("type", "")) == "hit" and is_same(l.target, e):
+			total += floorf(maxf(0.0, float(l.record_hp)))
+	await scene._play(logs)
+	var rec := scene.record
+	var i := rec.slots.find(a.actor_id)
+	_check("7_scene_stats", box.n > 0.0 and float(rec.sources.get("器灵", {}).get(a.actor_id, 0.0)) == box.n and rec.values[i] == total and total > box.n, [box.n, rec.sources, rec.values, total])
+	lg.end_battle(0)
+	scene.queue_free()
+	await get_tree().physics_frame
+	XConfig.path_override = ""

@@ -719,6 +719,9 @@ func move_flags() -> Dictionary:
 func mark_views(entries: Array) -> Array:
 	for l in entries:
 		if l is Dictionary and l.get("type") == "hit":
+			if l.has("qiling_views"):
+				l.views = l.qiling_views  # 法宝浸染器灵（T599 R1）：后面还接着器灵的一下，这一条停在那之前的血量
+				continue
 			var list := [l.target]
 			if l.get("user") is XBattler:
 				list.append(l.user)
@@ -1810,6 +1813,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 	logs.append_array(XTianqiXinmoTraits.take_logs(self))  # 天启篇心魔特点（T318）：骨裂叠层／震散；排在烙印之后，「印纹发亮」先于「借势同堕」（T323）
 	logs.append_array(XTianqiElementEffects.act_end(self, u, not skipped))  # 天启篇元素效果（T480）：零散段补掷、记完成的行动
 	XTianqiSuitFixed.end_action(self, u)  # T721：#24 饮魔整次行动收尾（确认剩余待定击杀并弹出外层帧）
+	XTianqiQiling.act_close(self, logs)  # 法宝浸染器灵（T599 R1）：没走 _die 的倒下补发、剩下没插进去的记录并进来
 	XFleeSpirit.check_after_step(self)
 	logs.append_array(XFleeSpirit.take_logs(self))  # T787：逃跑之灵半血「手滑炼化」或致死逃跑记录
 	_sync_orders(before, true)
@@ -3258,6 +3262,13 @@ func is_substituting(b: XBattler) -> bool:
 ## 反射：行动作用到行动者自己。反击：目标对行动者普通攻击，原行动对该目标无效。
 ## dsPassiveSkill 必中（角色的 SkillCertainHit 被动）时不会被反射/反击。MV 不区分敌我。
 func _invoke(u: XBattler, skill: Dictionary, t: XBattler) -> Array:
+	if not XTianqiQiling.on(self):
+		return _invoke_core(u, skill, t)
+	XTianqiQiling.invoke_begin(self)
+	return XTianqiQiling.invoke_end(self, _invoke_core(u, skill, t))  # 法宝浸染器灵（T599 R1）：监听要播的记录插到触发它的那条命中后面
+
+
+func _invoke_core(u: XBattler, skill: Dictionary, t: XBattler) -> Array:
 	# Game_Battler.setLastTarget（YEP invokeAction）：强制行动「上次目标」用
 	u.last_target_index = maxi(0, (actors if t.is_actor() else enemies).find(t))
 	var sure := certain_hit(u, skill)
@@ -3903,6 +3914,7 @@ func _execute_hp_damage_ledger(u: XBattler, t: XBattler, value: float, drain: bo
 	value = XRiftAlien.hp_damage(self, u, t, value)  # 漩涡阶段异化：化形战狂受伤叠攻、毒腺命中附加中毒
 	value = XTianqiRewards.hp_damage(self, u, t, value, item)  # 天启篇奖励：遗物的受伤、出伤、回复与资历
 	value = XTianqiQiyinRule.hp_damage(self, u, t, value)  # 七印祭坛：杀声、献祭、魔塔宝石
+	value = XTianqiQiling.cap(t, value)  # 法宝浸染器灵（T599 R1）：单下上限在场地放大之后、段底锁和护盾之前
 	value = XTianqiQiyinDragonRun.hp_damage(self, t, value)  # 七首之龙：一次行动最多打到本段底
 	value = XGuyu.hp_damage(t, value)  # 护盾账本 executeHpDamage 包装（最外层）：账本先吸收；谷雨记本回合我方受伤（受伤压力）
 	# 异化蚀术 executeHpDamage 包装（Adv:124，最外层）：选定技能及其行动根里的正伤害只扣护盾，生命不变
@@ -3958,6 +3970,7 @@ func _execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool) -> 
 		value = XImportedBalance.reduced(value, u)
 	if troop_id > 0:
 		value = XZhenqi.hp_damage(t, value)
+	value = XTianqiQiling.cap(t, value)  # 法宝浸染器灵（T599 R1）：扣血前再夹一次（护盾账本之后还有出手者倍率）
 	value = t.absorb_shield(value)
 	if drain:
 		value = minf(value, t.hp)

@@ -8,7 +8,7 @@ extends RefCounted
 ##   面板量（攻击系数型＝主攻×幅度；溢噬＝溢出量×幅度，选项 overflow）
 ##   → ×目标对武器元素的有效率 → 攻击系数型再过 XTianqiNoX6.scale_direct（×6 校正、天启注视 K×烙印；溢出量来源侧已乘过，不再乘）
 ##   → ×骑士减伤 → −首领机制免伤 → 目标自己的受击状态（React）→ 单下上限 scale_direct(主攻×hit_cap_pct%)
-##   → XBattleLogic.execute_hp_damage（七首之龙段底锁、生存战锁血、混子之盾、护盾、场地规则都在里面）。
+##   → XBattleLogic.execute_hp_damage（场地放大之后再夹一次上限 cap()，最终扣血不超过它；七首之龙段底锁、生存战锁血、混子之盾、护盾、场地规则都在里面）。
 ##   位置＝总账「不经伤害池的我方直接扣血」那一类（T522 v0.16），不过五池、不过档位出伤、弱者协力、助力位光环；不新开乘区。
 ##   必中、不暴击、不看防御和物魔承伤率（必中招打敌人现行就不看）；不经 XBattleLogic.apply，所以攻击时、命中时、击倒后的效果一条都不触发。
 ##   striking 为真期间，execute_hp_damage 里只跟出手者有关的那几层（专属模块的命中记账、吸血、无视护盾）跳过。
@@ -17,8 +17,11 @@ extends RefCounted
 ## 三、余量：left／spend（每场）、spend_turn（每自然回合）、team_spend（全队每场）。按本命实例号记，换下停用、换上接着用，不清零不转给别人。
 ## 四、放大池：add_bonus／amp。只放大幅度，合计封顶、取整在 XTianqiJinran.amp。
 ## 五、挂点（emit 发给 LISTENERS，签名 func(event: String, logic, ctx: Dictionary)；要播的记录追加进 ctx.logs）：
+##   记录怎么到画面：开战、回合、自然回合、行动收尾的直接并进返回的战报；命中、受击、状态、减益、倒下的插到触发它的那条命中后面
+##   （找不到那条就排在这次行动末尾）；换人的等换完图再播（XBattleLogic.act 返回的战报里带 after_swap）；finish 的不播。
+##   strike 出的命中记录由监听自己追加进 ctx.logs，不追加就不弹字、不进伤害统计。
 ##   start 开战｜turn_start 回合开始（排完顺序）｜natural {a} 自然回合开始｜hit {u, skill, t, r, main 是不是主动行动那一招, over 溢出量或 -1}
-##   action_end {u, skill, kills [{t, over}] 真倒下的}｜turn_end 回合末｜swap {out, in}｜down {b} 倒下｜finish 收场
+##   action_end {u, skill, kills [{t, over}] 真倒下的}｜turn_end 回合末｜swap {out, in}｜down {b, by_qiling 器灵打的, by {a, key}} 倒下（暂缓阵亡的等真倒下才发；每条命一次）｜finish 收场
 ##   incoming {u, t, value 可改}：我方挨打，殉印替伤之后、护盾和免死之前｜state {b, id, origin, swallow 置真＝吞掉}：过了抗性、正要挂上
 ##   debuff {u, b, pid, swallow}：能力值减益掷中、正要挂上
 
@@ -30,6 +33,11 @@ static var LISTENERS: Array = []
 static var striking := false
 ## 上一场的记账（J8 量占比用）：{角色号: {own 本人经 apply 的伤害, qiling 器灵伤害, hits, kills, share 占比}}
 static var last_report: Dictionary = {}
+## 器灵打倒的那一次 down 正在发：监听里出不了手（不连锁；暂缓阵亡的倒下不在 striking 里，靠它）
+static var _chaining := false
+## 正在打的这一下：{a, key, t}、它的单下上限
+static var _strike: Dictionary = {}
+static var _cap := 0.0
 static var _cur: WeakRef = null
 static var _item: Dictionary = {}
 
@@ -51,9 +59,14 @@ static func current():
 static func start(logic) -> Array:
 	if not XTianqiJinran.on(logic.state):
 		return []
-	logic.set_meta(META, {"units": {}, "bag": {}, "team": {}, "book": {}, "frames": [], "down": {}})
+	logic.set_meta(META, {"units": {}, "bag": {}, "team": {}, "book": {}, "frames": [],
+		"down": {}, "down_by": {}, "zero": {}, "pending": [], "invoke": 0, "swap_logs": []})
+	for b in logic.actors + logic.enemies:
+		if b.is_dead():
+			_store(logic).down[b] = int(b.life_no)  # 开战前就倒着的不算本场倒下
 	_cur = weakref(logic)
 	striking = false
+	_chaining = false
 	return emit("start", logic).logs
 
 
@@ -66,6 +79,7 @@ static func finish(logic) -> void:
 	logic.remove_meta(META)
 	_cur = null
 	striking = false
+	_chaining = false
 
 
 static func emit(event: String, logic, ctx := {}) -> Dictionary:
@@ -73,7 +87,111 @@ static func emit(event: String, logic, ctx := {}) -> Dictionary:
 		ctx.logs = []
 	for l in LISTENERS:
 		l.call(event, logic, ctx)
+	if not ctx.logs.is_empty():
+		ctx.logs = _flat(ctx.logs)
 	return ctx
+
+
+# ---- 战报：监听要播的记录送到画面 ----
+
+## 打上 qiling_log，器灵一下里引出的记录（倒下等，strike 记在 qiling_tail）摊到它后面
+static func _flat(logs: Array) -> Array:
+	var out := []
+	for e in logs:
+		if not e is Dictionary:
+			continue
+		e.qiling_log = true
+		out.append(e)
+		if e.has("qiling_tail"):
+			out.append_array(e.qiling_tail)
+			e.erase("qiling_tail")
+	return out
+
+
+## 排进待插：anchor＝触发它的那条命中记录，null＝还不知道（等这次 apply 收尾认领，或就近并进战报）
+static func _deliver(logic, logs: Array, anchor = null) -> void:
+	if not logs.is_empty():
+		_store(logic).pending.append([anchor, logs])
+
+
+static func invoke_begin(logic) -> void:
+	_store(logic).invoke += 1
+
+
+## XBattleLogic._invoke 收尾：插到各自的命中后面；最外层那一次把没主的排在末尾
+static func invoke_end(logic, list: Array) -> Array:
+	if not on(logic):
+		return list
+	_store(logic).invoke -= 1
+	_splice(logic, list, 0)
+	if int(_store(logic).invoke) <= 0:
+		list.append_array(take_loose(logic))
+	return list
+
+
+## 命中在 list 第 from 条之后（含）的就地插入；找不到的留着
+static func _splice(logic, list: Array, from: int) -> void:
+	var rest := []
+	for p in _store(logic).pending:
+		var at := -1
+		if p[0] != null:
+			for i in range(maxi(0, from), list.size()):
+				if is_same(list[i], p[0]):
+					at = i
+					break
+		if at < 0:
+			rest.append(p)
+			continue
+		var id: int = list[at].get_or_add("qiling_after", 0)
+		var pos := at + 1 + id
+		list[at].qiling_after = id + p[1].size()
+		for k in p[1].size():
+			list.insert(pos + k, p[1][k])
+		var nx := pos + int(p[1].size())
+		if nx < list.size() and list[nx] is Dictionary and str(list[nx].get("type", "")) == "counter":
+			list[nx].after_hit = false  # 画面：「挨打→反击」中间隔了器灵，两边各自开合日志行（sequence_player._play_results）
+	_store(logic).pending = rest
+
+
+static func take_loose(logic) -> Array:
+	if not on(logic):
+		return []
+	var out := []
+	var rest := []
+	for p in _store(logic).pending:
+		if p[0] == null:
+			out.append_array(p[1])
+		else:
+			rest.append(p)
+	_store(logic).pending = rest
+	return out
+
+
+static func take_all(logic) -> Array:
+	var out := []
+	for p in _store(logic).pending:
+		out.append_array(p[1])
+	_store(logic).pending = []
+	return out
+
+
+## act 末尾：补发没走 _die 的倒下；还没插进去的，命中在这份战报里（专属模块直接 apply 的）就插，不在就排末尾。
+## 画面已经拿走的前缀（XBattleStream）不能再插
+static func act_close(logic, logs: Array) -> void:
+	if not on(logic):
+		return
+	_sweep(logic)
+	var stream = logic._stream
+	_splice(logic, logs, maxi(0, stream.out.size() - 1) if stream != null else 0)
+	logs.append_array(take_all(logic))
+
+
+static func take_swap(logic) -> Array:
+	if not on(logic):
+		return []
+	var out: Array = _store(logic).swap_logs
+	_store(logic).swap_logs = []
+	return out
 
 
 # ---- 词条在不在 ----
@@ -264,7 +382,13 @@ static func settle(logic, a, t, raw: float, opts: Dictionary, el: Dictionary, sk
 	v = maxf(0.0, v - XTianqiLedger.boss_mech_state_flat(t, int(el.element)) * XTianqiNoX6.flat_unit(a, t))
 	v = XDamage.apply_state_effects(v, skill, a, t, [], "react", true, false, logic._state_context(a, skill, t))
 	var snap: Dictionary = opts.get("snap", {})
-	return floorf(clampf(v, 0.0, hit_cap(a, t, float(snap.get("atk", main_attack(a))))))
+	_cap = hit_cap(a, t, float(snap.get("atk", main_attack(a))))
+	return floorf(clampf(v, 0.0, _cap))
+
+
+## XBattleLogic 扣血链里（场地放大之后、真扣血之前各一次）：器灵这一下对它的目标最多扣 hit_cap；别的伤害原样
+static func cap(t, value: float) -> float:
+	return minf(value, _cap) if striking and is_same(_strike.get("t"), t) else value
 
 
 ## 能不能当器灵的目标：在场、活着、不是 0 血挂 IMMORTAL 等着倒的
@@ -285,19 +409,31 @@ static func raw_attack(a, amp_pct: int, snap := {}) -> float:
 
 ## 器灵打一下。opts：{key 词条, overflow 溢出型（来源侧已算完）, snap 倒下快照}。返回命中记录（画面照普通命中播、记进伤害详情），打不了返回 {}
 static func strike(logic, a, t, raw: float, opts := {}) -> Dictionary:
-	if not deployed(logic, a) or striking or not can_hit(t) or logic.is_over():
+	if not deployed(logic, a) or striking or _chaining or not can_hit(t) or logic.is_over():
 		return {}
 	var els: Array = opts.get("snap", {}).get("elements", weapon_elements(a))
 	var el := element_of(logic, t, els)
+	var st := _store(logic)
+	var mark: int = st.pending.size()
 	striking = true
+	_strike = {"a": a, "key": str(opts.get("key", "")), "t": t}
+	_cap = 0.0
 	var r: Dictionary = logic.qiling_strike(a, t, item(int(el.element)), raw, opts, el)
 	striking = false
+	if t.hp <= 0.0 and not t.is_dead():
+		st.zero[t] = {"a": a, "key": _strike.key, "life": int(t.life_no)}  # 暂缓阵亡：真倒下时再归因（on_die）
+	_strike = {}
+	# 这一下里引出的记录（倒下、反弹打到持有者等）跟在它后面播
+	var tail := []
+	while st.pending.size() > mark:
+		tail = st.pending.pop_back()[1] + tail
+	if not tail.is_empty():
+		r.qiling_tail = tail
+	r.qiling_views = r.views
 	r.qiling = {"name": NAME, "key": str(opts.get("key", "")), "element": int(el.element), "rate": float(el.rate)}
 	var b := _book(logic, a)
 	b.qiling += float(r.record_hp)
 	b.hits += 1
-	if bool(r.died):
-		b.kills += 1
 	return r
 
 
@@ -333,7 +469,11 @@ static func start_turn(logic) -> Array:
 	for a in logic.actors:
 		if a is XActor:
 			_unit(logic, a).due = logic.current_order.count(a)
-	return emit("turn_start", logic).logs
+	_sweep(logic)
+	var out := take_all(logic)
+	out.append_array(emit("turn_start", logic).logs)
+	out.append_array(take_all(logic))
+	return out
 
 
 ## act 开头。自然回合＝这人本回合第一次按顺序轮到的行动：还没轮过，且不是插在前面的再动（顺序里剩的已经少于开头排的）。被控跳过的也算轮到
@@ -365,7 +505,12 @@ static func main_end(logic) -> void:
 
 ## apply 收尾：记本人伤害、溢出，发 hit。溢出＝这一下最终扣的量（过完护盾、段底锁等）−打之前的血；嫁祸转走的不算
 static func after_apply(logic, u, skill: Dictionary, t, hp_before: float, r: Dictionary) -> void:
-	if not on(logic) or not (u is XActor) or not (t is XEnemy) or bool(r.get("missed", false)) or bool(r.get("evaded", false)):
+	if not on(logic):
+		return
+	for p in _store(logic).pending:
+		if p[0] == null:
+			p[0] = r  # 这一击里引出的（挡灾、吞咽、倒下）：跟在这条命中后面
+	if not (u is XActor) or not (t is XEnemy) or bool(r.get("missed", false)) or bool(r.get("evaded", false)):
 		return
 	_book(logic, u).own += floorf(maxf(0.0, float(r.get("record_hp", 0.0))))
 	var frames: Array = _store(logic).frames
@@ -374,27 +519,41 @@ static func after_apply(logic, u, skill: Dictionary, t, hp_before: float, r: Dic
 	if hp_before > 0.0 and t.hp <= 0.0 and not r.has("hit_target"):
 		over = maxf(0.0, float(r.get("hp", 0.0)) - hp_before)
 		if not f.is_empty():
-			f.over[t] = [over, int(t.immortal_rescues)]
+			f.over[t] = [over, int(t.life_no)]
 	var main: bool = not f.is_empty() and bool(f.main) and f.skill is Dictionary and int(f.skill.get("id", -1)) == int(skill.get("id", 0))
-	emit("hit", logic, {"u": u, "skill": skill, "t": t, "r": r, "main": main, "over": over})
+	if LISTENERS.is_empty():
+		return
+	var before: Dictionary = logic.views([t, u])
+	var logs: Array = emit("hit", logic, {"u": u, "skill": skill, "t": t, "r": r, "main": main, "over": over}).logs
+	if not logs.is_empty():
+		r.qiling_views = before
+		_deliver(logic, logs, r)
 
 
 ## act 收尾（七首之龙看断首之前）：真倒下的（没被救回、没复活）连同溢出交给 action_end
 static func act_end(logic, u, skill) -> Array:
 	if not on(logic) or _store(logic).frames.is_empty():
 		return []
+	_sweep(logic)
 	var f: Dictionary = _store(logic).frames.pop_back()
 	var kills := []
 	for t in f.over:
-		if t.is_dead():
-			kills.append({"t": t, "over": float(f.over[t][0]) if int(f.over[t][1]) == int(t.immortal_rescues) else 0.0})
+		var same: bool = int(f.over[t][1]) == int(t.life_no)
+		if t.is_dead() and (same or not bool(_store(logic).down_by.get(t, false))):  # 救回之后又被器灵打倒的不算这次行动打倒
+			kills.append({"t": t, "over": float(f.over[t][0]) if same else 0.0})
 	return emit("action_end", logic, {"u": u, "skill": skill, "kills": kills}).logs
 
 
 static func end_turn(logic) -> Array:
-	if not on(logic) or logic.is_over():
+	if not on(logic):
 		return []
-	return emit("turn_end", logic).logs
+	_sweep(logic)
+	var out := take_all(logic)
+	if not logic.is_over():
+		out.append_array(emit("turn_end", logic).logs)
+	_sweep(logic)
+	out.append_array(take_all(logic))
+	return out
 
 
 ## 换人之后：出战位已经换好，余量按本命实例号记着，不用搬
@@ -403,39 +562,70 @@ static func on_swap(logic, out_a, in_a) -> void:
 		return
 	var o := _unit(logic, out_a)
 	_unit(logic, in_a).due = int(o.due)
-	emit("swap", logic, {"out": out_a, "in": in_a})
+	var logs: Array = emit("swap", logic, {"out": out_a, "in": in_a}).logs
+	for l in logs:
+		l.after_swap = true
+	_store(logic).swap_logs.append_array(logs)
 
 
-## XBattleLogic._die 末尾；同一次倒下只发一次（复活后再倒下再发）
+## XBattleLogic._die 末尾：真倒下才发，每条命（XBattler.life_no）只发一次。归因：正在打它的这一下，或把它打到 0 血暂缓阵亡的那一下
+## （之后被救回过，life_no 变了，那一下作废）
 static func on_die(logic, b) -> void:
-	if not on(logic):
+	if not on(logic) or not b.is_dead():
 		return
-	var down: Dictionary = _store(logic).down
-	for x in down.keys():
-		if not x.is_dead():
-			down.erase(x)
-	if b.is_dead() and not down.has(b):
-		down[b] = true
-		emit("down", logic, {"b": b, "by_qiling": striking})
+	var st := _store(logic)
+	var life := int(b.life_no)
+	if int(st.down.get(b, -1)) == life:
+		return
+	st.down[b] = life
+	var by := {}
+	if striking and is_same(_strike.get("t"), b):
+		by = _strike
+	elif st.zero.has(b) and int(st.zero[b].life) == life:
+		by = st.zero[b]
+	st.zero.erase(b)
+	st.down_by[b] = not by.is_empty()
+	var ctx := {"b": b, "by_qiling": not by.is_empty(), "by": {}}
+	var prev := _chaining
+	if not by.is_empty():
+		ctx.by = {"a": by.a, "key": by.key}
+		_book(logic, by.a).kills += 1
+		_chaining = true
+	var logs: Array = emit("down", logic, ctx).logs
+	_chaining = prev
+	_deliver(logic, logs)
+
+
+## 没走 _die 的倒下（持续伤害、模块直接扣血等）在行动、回合的交界补发
+static func _sweep(logic) -> void:
+	for b in logic.actors + logic.enemies:
+		if b.is_dead():
+			on_die(logic, b)
 
 
 ## execute_hp_damage 里、殉印替伤之后：我方挨打（挡灾）
 static func incoming(logic, u, t, value: float) -> float:
 	if not on(logic) or value <= 0.0 or not (t is XActor) or not t.is_alive():
 		return value
-	return maxf(0.0, float(emit("incoming", logic, {"u": u, "t": t, "value": value}).value))
+	var ctx := emit("incoming", logic, {"u": u, "t": t, "value": value})
+	_deliver(logic, ctx.logs)
+	return maxf(0.0, float(ctx.value))
 
 
 ## XBattler.add_state 最后一道门：过了抗性、真要挂上时问（吞咽）。真＝吞掉、不挂
 static func swallows_state(b, id: int) -> bool:
 	var logic = current()
-	if logic == null or id == 1 or not deployed(logic, b) or not b.is_alive() or b.traits_set(XBattler.TRAIT_STATE_RESIST).has(id):
+	if logic == null or id == 1 or bool(b.lifecycle_context.get("preview", false)) or not deployed(logic, b) or not b.is_alive() or b.traits_set(XBattler.TRAIT_STATE_RESIST).has(id):
 		return false
-	return bool(emit("state", logic, {"b": b, "id": id, "origin": b.lifecycle_context.get("attacker"), "swallow": false}).swallow)
+	var ctx := emit("state", logic, {"b": b, "id": id, "origin": b.lifecycle_context.get("attacker"), "swallow": false})
+	_deliver(logic, ctx.logs)
+	return bool(ctx.swallow)
 
 
 ## 能力值减益掷中之后（XBattleLogic.add_debuff_effect）
 static func swallows_debuff(logic, u, b, pid: int) -> bool:
 	if not deployed(logic, b) or not b.is_alive():
 		return false
-	return bool(emit("debuff", logic, {"u": u, "b": b, "pid": pid, "swallow": false}).swallow)
+	var ctx := emit("debuff", logic, {"u": u, "b": b, "pid": pid, "swallow": false})
+	_deliver(logic, ctx.logs)
+	return bool(ctx.swallow)

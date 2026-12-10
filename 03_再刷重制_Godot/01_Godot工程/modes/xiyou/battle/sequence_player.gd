@@ -142,6 +142,8 @@ func _step() -> void:
 				if not _exec(e):
 					return
 			_:
+				if e.has("qiling_log"):
+					_play_results([e])  # 法宝浸染器灵（T599 R1）：跟在不取结算记录的指令后面
 				pos += 1
 	phase = "phaseChange"
 
@@ -582,6 +584,11 @@ func _play_results(list: Array) -> void:
 					if a:
 						anims.append(a)
 				wait_mode = "animation"
+			"battle_text":
+				if l.has("qiling_log"):  # 法宝浸染器灵（T599 R1）；别的字幕在序列里照旧不播
+					scene._log_add(str(l.text))
+					if l.has("pop") and scene.sprites.has(l.pop.target):
+						scene._custom_popup(l.pop.target, str(l.pop.text), int(l.pop.format), true)
 			"collapse":
 				scene.show_views(l.get("views", {}))
 				scene._collapse_visual(l.target)
