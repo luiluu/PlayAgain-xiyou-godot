@@ -295,8 +295,12 @@ func _cap_and_overflow() -> void:
 	sk.damage = sk.damage.duplicate()
 	sk.damage.merge({"type": 1, "formula": "100000000", "variance": 0, "critical": false, "elementId": 0}, true)
 	Q.act_begin(lg, a, sk)
+	XTianqiBreaker.act_begin(lg, a, sk)
+	lg._direct_target = d  # 主动那一招正打着它（T773 直接命中标记，T600 起 main 也认）
 	d.hp = 7.0
 	var r := lg.apply(a, sk, d)
+	lg._direct_target = null
+	XTianqiBreaker.act_end(lg)
 	var hit: Array = events.filter(func(e): return e[0] == "hit" and e[1].over >= 0.0)
 	Q.main_end(lg)
 	Q.act_end(lg, a, sk)

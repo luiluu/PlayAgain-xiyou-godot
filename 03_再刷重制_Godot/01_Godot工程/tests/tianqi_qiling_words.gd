@@ -80,6 +80,7 @@ func _next(lg: XBattleLogic) -> Array:
 
 
 func _dead(lg: XBattleLogic, b) -> void:
+	b.runtime_result = XResourceContext.empty_result()
 	b.hp = 0.0
 	b.refresh_resources()
 	lg._die(b)
@@ -221,6 +222,12 @@ func _suihen_reset() -> void:
 	_check("sh_复活从零攒", e.is_alive() and W.marks_on(lg, a, e) == 0)
 	lg.act(a, _plain(), e)
 	_check("sh_复活后一道", W.marks_on(lg, a, e) == 1)
+	e.immortal = true
+	e.hp = 0.0
+	e.hp = e.mhp  # 暂缓阵亡里打到 0 又救回
+	e.immortal = false
+	_check("sh_零血救回清", e.is_alive() and W.marks_on(lg, a, e) == 0)
+	lg.act(a, _plain(), e)
 	# 打死满痕的：不震、不占次数
 	W._st(lg).marks[a][e].n = 4
 	e.hp = 1.0
@@ -420,7 +427,7 @@ func _canguang_cancel() -> void:
 	lg._state_remove(a, 1)
 	a.hp = a.mhp
 	_dead(lg, a)
-	_check("cg_复活又倒下", _strikes(lg.end_turn()).is_empty() and W._st(lg).ghosts.is_empty())
+	_check("cg_复活又倒下", a.is_dead() and W._st(lg).ghosts.size() == 1 and _strikes(lg.end_turn()).is_empty() and W._st(lg).ghosts.is_empty())
 	# 再战：新的一场又有
 	lg.end_battle(1)
 	lg = _with(["canguang"])
@@ -428,9 +435,12 @@ func _canguang_cancel() -> void:
 	_check("cg_再战重来", W._st(lg).ghosts.size() == 1)
 	# 倒着被换下：停；换回来接着
 	a = lg.actors[0]
-	var h = lg.tianqi_swap(a)
-	if h != null and not lg.actors.has(a):
-		_check("cg_换下暂停", _strikes(lg.end_turn()).is_empty() and int(W._st(lg).ghosts[a].left) == 3)
+	var at := lg.actors.find(a)
+	lg.actors.remove_at(at)
+	_check("cg_换下暂停", _strikes(lg.end_turn()).is_empty() and int(W._st(lg).ghosts[a].left) == 3)
+	lg.actors.insert(at, a)
+	lg.start_turn()
+	_check("cg_换回接着数", _strikes(lg.end_turn(), "canguang").size() == 1 and int(W._st(lg).ghosts[a].left) == 2)
 	lg.end_battle(0)
 
 
