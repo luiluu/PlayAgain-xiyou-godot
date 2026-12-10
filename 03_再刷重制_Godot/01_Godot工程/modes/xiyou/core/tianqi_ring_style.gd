@@ -188,6 +188,11 @@ static func resolve(actor, party: Array = [], s = null) -> Dictionary:
 			if ORB_TIERS:
 				out.orbs[sl]["fx"] = tier if tiers else ORB_FX
 			continue
+		if XTianqiBreaker.stage_of(e) == XTianqiBreaker.SEAL and _has_rule("breaker_seal"):  # T773：破印阶破印兵器套斜角框（中性旧金）
+			out.orbs[sl] = {"style": "orb_seal", "tint": seal_tint("")}
+			if tier != "":
+				out.orbs[sl]["fx"] = tier
+			continue
 		var tag := note_tag(e)
 		if not tag.is_empty() and _has_rule("item_tag") and str(style(str(tag[0])).get("layer", "")) == "orb":
 			out.orbs[sl] = {"style": str(tag[0]), "tint": seal_tint(str(tag[1])) if str(tag[1]) != "" else Color.html(str(style(str(tag[0])).get("tint", "#e3bd72")))}

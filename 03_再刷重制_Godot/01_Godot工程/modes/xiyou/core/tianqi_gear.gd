@@ -1474,6 +1474,8 @@ static func borrowed_base(item) -> bool:
 static func elem_amp_view(item):
 	if not elem_amp_on() or not (item is Dictionary) or item.is_empty() or bool(item.get("_tq_ea_view", false)):
 		return item
+	if item.has(XTianqiBreaker.FIELD):
+		return item  # T773：破印兵器只借原版武器的底号，备注是自己的；按底号换备注会连等级品质一起换掉，攻击归零
 	var kind := _kind(item)
 	if kind != "weapon" and kind != "armor":
 		return item

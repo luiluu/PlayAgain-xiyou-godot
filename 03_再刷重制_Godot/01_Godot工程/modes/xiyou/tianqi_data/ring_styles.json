@@ -66,6 +66,7 @@
     {"style": "qiyin_artifact", "when": {"qiyin_artifact": true}},
     {"style": "orb_seal", "when": {"qiyin_weapon": true}},
     {"style": "orb_seal", "when": {"qiyin_engrave": true}},
+    {"style": "orb_seal", "when": {"breaker_seal": true}},
     {"style": "orb_seal", "when": {"item_tag": "ring_style"}}
   ],
   "dots": {"min_pieces": 2}

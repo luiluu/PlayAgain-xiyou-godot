@@ -257,6 +257,40 @@ static func roll(item: Dictionary, slot: String, difficulty: String, rng: Callab
 	return out
 
 
+## 把一件已有的词条 list 补到这个品质的条数（T773 破印兵器升阶）：按难度的层几率掷层，不和已有的同名，不超每件层上限。就地改 list，返回新补的
+static func fill(item: Dictionary, list: Array, difficulty: String, rng: Callable) -> Array:
+	var q := quality_key(item)
+	var group := T.slot_group(slot_key(item))
+	var tier := tier_of(item)
+	var odds := T.layer_odds(difficulty)
+	if odds.is_empty():
+		odds = T.layer_odds("jianxian")
+	var added := []
+	while list.size() < T.slot_count(q):
+		var r := float(rng.call())
+		var layer := "base"
+		var acc := 0.0
+		for k in ["base", "special", "legendary"]:
+			acc += float(odds.get(k, 0.0))
+			if r < acc:
+				layer = k
+				break
+		var key := ""
+		for k in T.layer_tries(layer, odds):
+			var cap := T.per_item_max(k, q)
+			if not T.quality_layers(q).has(k) or cap >= 0 and list.filter(func(a): return str(T.affix(str(a.key)).get("layer", "")) == k).size() >= cap:
+				continue
+			key = _pick(T.candidates(k, group).filter(func(a): return T.available(a, tier) and not list.any(func(x): return str(x.key) == a)), rng)
+			if key != "":
+				break
+		if key == "":
+			break
+		var e := _entry(key, tier, q, rng)
+		list.append(e)
+		added.append(e)
+	return added
+
+
 static func _pick(cands: Array, rng: Callable) -> String:
 	if cands.is_empty():
 		return ""
