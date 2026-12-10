@@ -625,6 +625,136 @@ func _r1_splash() -> void:
 		check("r1s_baseline_hits", false, h)
 
 
+# ---- 退回返修 R2（小o 复核 R1）：P2-5 溅射候选走嘲讽过滤、P2-4 溅射是派生伤害、P3-2 按实际扣血记账 ----
+
+func _plague_lg() -> XBattleLogic:
+	var s := _tq([70, 8, 9, 10], 40)
+	XTianqiHorsemen.prepare("plague", s)
+	var lg := XBattleLogic.new()
+	lg.setup(0, s)
+	for a in lg.actors:
+		a.add_param(0, 20000000.0)
+		a.recover_all()
+	return lg
+
+
+func _guard_all(lg: XBattleLogic) -> Dictionary:
+	var c := {}
+	for a in lg.actors:
+		c[a] = [XDB.rec("Skills", 2), null]
+	return c
+
+
+func _zixia(lg: XBattleLogic) -> XActor:
+	return lg.actors.filter(func(a): return a.actor_id == 70)[0]
+
+
+func _r2_horseman() -> void:
+	var lg := _plague_lg()
+	var kn: XEnemy = lg.enemies[0]
+	var f := XTianqiHorsemen.fight(lg)
+	var zx := _zixia(lg)
+	var sk := XDB.rec("Skills", 2774)
+	kn.hp = kn.mhp * 0.6
+	for i in 3:
+		lg.run_turn(_guard_all(lg))
+	var adds: Array = f.adds.filter(func(e): return e.is_alive())
+	check("r2h_minions_out", not adds.is_empty() and bool(f.taunt), [adds.size(), f.taunt])
+	if adds.is_empty():
+		return
+	# P2-5：全体嘲讽期间，溅射候选只剩混子（和群攻一致），小弟打不到
+	var pool_t := XTianqiWeaponRework.splash_pool(lg, zx, sk, adds[0])
+	check("r2h_pool_taunt_only_knight", pool_t.size() == 1 and is_same(pool_t[0], kn), pool_t.size())
+	check("r2h_pool_main_knight_empty", XTianqiWeaponRework.splash_pool(lg, zx, sk, kn).is_empty())
+	var hp_adds := adds.map(func(e): return e.hp)
+	var l1 := lg.act(zx, sk, kn)
+	var hit_adds := l1.filter(func(r): return r is Dictionary and r.get("type") == "hit" and adds.has(r.get("target")))
+	check("r2h_taunt_adds_untouched", hit_adds.is_empty() and range(adds.size()).all(func(i): return is_equal_approx(adds[i].hp, hp_adds[i])), hit_adds.size())
+	# 嘲讽解除（碎盾窗口）：群攻能打到小弟，候选也放开
+	f.taunt = false
+	var main: XEnemy = adds[0]
+	var pool_f := XTianqiWeaponRework.splash_pool(lg, zx, sk, main)
+	check("r2h_pool_open_when_untaunted", pool_f.any(func(e): return is_same(e, kn)), pool_f.size())
+	# P2-4：打小弟、溅射到混子，不记「打过混子」、不消耗不服、不失控；混子照样承伤
+	var mk: Dictionary = XTianqiHorsemen.mark_of(lg, zx)
+	mk.defiance = 5
+	var kn_hp := kn.hp
+	var l2 := lg.act(zx, sk, main)
+	var to_kn := l2.filter(func(r): return r is Dictionary and r.get("type") == "hit" and is_same(r.get("target"), kn))
+	check("r2h_splash_hit_knight", to_kn.size() == 1 and kn.hp < kn_hp, [to_kn.size(), kn_hp, kn.hp])
+	check("r2h_defiance_kept", int(mk.get("defiance", 0)) == 5 and not zx.is_state_affected(124), [mk.get("defiance"), zx.is_state_affected(124)])
+	check("r2h_no_hit_mark", not f.get("hit_knight", {}).has(zx), f.get("hit_knight"))
+	# 对照：直接打混子（主动打过）照样 +1 不服并按规则消耗
+	f.taunt = true
+	mk.defiance = 5
+	lg.act(zx, XDB.rec("Skills", 1), kn)
+	check("r2h_direct_hit_still_counts", int(mk.get("defiance", 0)) != 5, mk.get("defiance"))
+	lg.end_battle(0)
+
+
+func _r2_stats() -> void:
+	var s := _dragon_state()
+	var lg := _battle(s)
+	var zx := s.actor(70)
+	var a: XEnemy = lg.enemies[0]
+	var b: XEnemy = lg.enemies[1]
+	a.hp = a.mhp * 10.0
+	b.hp = 1.0
+	var logs := lg.act(zx, XDB.rec("Skills", 2774), a)
+	var rows := logs.filter(func(r): return r is Dictionary and r.get("type") == "hit" and is_same(r.get("target"), b))
+	check("r2s_one_hp_row", rows.size() == 1 and is_equal_approx(float(rows[0].hp), 1.0) and is_equal_approx(float(rows[0].record_hp), 1.0) and bool(rows[0].died), rows.map(func(r): return [r.hp, r.record_hp]))
+	check("r2s_one_hp_popup", rows[0].popupQueue.filter(func(p): return bool(p.get("hpAffected", false))).all(func(p): return is_equal_approx(float(p.hpDamage), 1.0)) if rows.size() == 1 else false)
+	check("r2s_normal_row_combo", not bool(rows[0].get("no_combo", false)) if rows.size() == 1 else false)
+	lg.end_battle(0)
+	# 盾全吸收：0 伤害，不进连击
+	var lg2 := _battle(s)
+	var a2: XEnemy = lg2.enemies[0]
+	var b2: XEnemy = lg2.enemies[1]
+	a2.hp = a2.mhp * 10.0
+	b2.shield = 1.0e12
+	var hp_b := b2.hp
+	var logs2 := lg2.act(s.actor(70), XDB.rec("Skills", 2774), a2)
+	var rows2 := logs2.filter(func(r): return r is Dictionary and r.get("type") == "hit" and is_same(r.get("target"), b2))
+	check("r2s_shield_row", rows2.size() == 1 and is_equal_approx(b2.hp, hp_b) and is_equal_approx(float(rows2[0].hp), 0.0) and bool(rows2[0].get("no_combo", false)), rows2.map(func(r): return [r.hp, r.get("no_combo")]))
+	lg2.end_battle(0)
+
+
+## 四骑士各线（本体＋生存战）真实战斗探针：紫霞打一个非骑士的旁敌（没有就打骑士），溅射别撞规则：
+## 生存战骑士锁血≥1、每行记账不超过目标实际掉的血、骑士不被溅射打死在锁血之外
+func _r2_four() -> void:
+	for line in ["death", "war", "famine", "plague"]:
+		for mode in ["body", "survival"]:
+			var s := _tq([70, 8, 9, 10], 40)
+			if not XTianqiHorsemen.prepare(line, s, mode):
+				continue
+			var lg := XBattleLogic.new()
+			lg.setup(0, s)
+			for a in lg.actors:
+				a.add_param(0, 20000000.0)
+				a.recover_all()
+			var zx := _zixia(lg)
+			var f := XTianqiHorsemen.fight(lg)
+			var kn = f.get("knight")
+			var foes: Array = lg.alive(lg.enemies).filter(func(e): return not is_same(e, kn))
+			var main = foes[0] if not foes.is_empty() else kn
+			var before := {}
+			for e in lg.enemies:
+				before[e] = e.hp
+			var logs := lg.act(zx, XDB.rec("Skills", 2774), main)
+			var ok := true
+			var why := []
+			for r in logs:
+				if r is Dictionary and r.get("type") == "hit" and r.get("target") is XEnemy and not is_same(r.target, main):  # 主目标的三段是普通命中（记应打的数），只查溅射行
+					var e: XEnemy = r.target
+					if float(r.record_hp) > float(before[e]) + 0.5:
+						ok = false
+						why.append(["over", e.display_name(), r.record_hp, before[e]])
+			if mode == "survival" and kn != null:
+				ok = ok and kn.hp >= 1.0
+			check("r2f_%s_%s" % [line, mode], ok, why)
+			lg.end_battle(0)
+
+
 func _r1_text() -> void:
 	var d = XTianqiSkills.data()
 	for id in ["2774", "2399"]:
@@ -644,6 +774,9 @@ func _run() -> void:
 	_r1_warehouse()
 	_r1_merchant()
 	_r1_splash()
+	_r2_horseman()
+	_r2_stats()
+	_r2_four()
 	_r1_text()
 	XState.current = null
 	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": total}))

@@ -127,3 +127,12 @@
   - 异化 `alienation.create`、`tianqi_alien_gear.create`：本体来自已过滤的 `drop_chances` 与固定池，复核认可；入口本身不拦，调用方传停产号会发，目前无此调用。
   - 抱剑喵铃练习剑 `cat.gd`、云裳订单 `grant_spec`、七印装备 `tianqi_qiyin_equip.give`、天启篇奖励 `tianqi_rewards._give`、魔冠 `demon_crown`：发的都不是停产专武（练习剑／复制已有实例／七印自生成物）。
   - 换武器、换装（`equipment.gd`、各角色 `s.gear.append(worn)`）只是换下的旧件放回背包，不新增。
+
+## R2 返修（小o 复核 R1 退回 P2×2＋P3×1，本单配 Sonnet＋medium）
+
+- 只动紫霞溅射（`XTianqiWeaponRework.splash`）。核对过：T599 器灵的 `qiling_strike` 与 `horseman_strike` 是同一套写法，没有更合适的「现成派生扣血入口」，所以没换入口，只在 `splash` 外面补三处，没有在 `horseman_strike` 里打补丁。
+- P2-5：新增 `splash_pool`，候选走群攻同款过滤（`XTianqiHorsemen.filter_targets` 混子全体嘲讽、`XTianqiPlagueAlien.filter_targets` 按群攻 scope 过滤），再去掉主目标。嘲讽期间溅射只剩混子，小弟打不到。
+- P2-4：溅射整段套 `XTianqiWeakAffix.push_kind(DERIVED)`（弱者词条现成的派生标记，也让词条不把溅射记成直接命中），另加 `XTianqiWeaponRework.deriving`，因为词条关着时没有行动帧，标记不生效；`tianqi_horsemen.hp_damage` 的「打过混子」记号把它和 `not_own_action` 并列判断。混子之盾累计、承伤倍率、段底、护盾、锁血照过，只是不消耗不服、不触发失控。
+- P3-2：溅射行按实际扣血记（`r.hp`／`record_hp`／弹字都用扣前扣后之差，1 HP 旁敌记 1）；盾全吸收（0 伤害）的行打 `no_combo`，`battle_scene._hit_visual` 看到就不交给连击器。
+- 专项 `xiyou_t771_weapon_rework` 137/137（新增 21 条：`r2h_*` 混子嘲讽与不服、`r2s_*` 实扣与盾、`r2f_*` 四骑士本体＋生存战八个真实战斗探针；七首之龙沿用 `r1s_*`）。改坏验证：去掉嘲讽过滤 → `r2h_pool_main_knight_empty`、`r2h_taunt_adds_untouched` 红；去掉派生标记 → `r2h_defiance_kept` 红；溅射行改回应打值 → `r2s_one_hp_row`、`r2s_one_hp_popup` 红；去掉 `no_combo` → `r2s_shield_row` 红。
+- 没做：连击器不跳过 0 伤害行只改了战斗画面一处，没有画面实测；没跑云端和大选测。

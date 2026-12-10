@@ -146,14 +146,50 @@ static func note_splash(u, skill, t, r: Dictionary, f: Dictionary) -> void:
 	f.t771_splash = pend
 
 
+## 溅射正在结算：四骑士的「打过混子」记号看它（和弱者词条的派生标记同口径：派生伤害不算主动打过混子）
+static var deriving := false
+
+
+## 溅射的候选：和群攻同一套嘲讽过滤（混子全体嘲讽期间只剩混子；瘟疫挑衅者群体不受限），再去掉主目标
+static func splash_pool(logic, u, skill: Dictionary, main) -> Array:
+	var group := skill.duplicate()
+	group.scope = 2  # 溅射按群攻的口径过滤，不是单体
+	var list: Array = logic.alive(logic.enemies)
+	list = XTianqiHorsemen.filter_targets(logic, u, list)
+	list = XTianqiPlagueAlien.filter_targets(logic, u, group, list)
+	return list.filter(func(e): return e is XEnemy and e.is_alive() and not is_same(e, main))
+
+
 ## 行动收尾落溅射伤害，返回日志。
-## T771 R1 P2-3：走 BattleLogic.horseman_strike（＝正常的 execute_hp_damage 入口：首领阶段锁／七首之龙段底、护盾、生存锁血与保命都在里面），
-## 不再直接改 HP；每个旁敌每条记账只结算一次，主目标被第三段打死照样溅射，溅射本身不再触发溅射（note_splash 只在 after_apply 里调）
+## T771 R2：走 BattleLogic.horseman_strike（正常 execute_hp_damage 入口：首领阶段锁／七首之龙段底、护盾、生存锁血与保命都在里面）；
+## 候选走 splash_pool（群攻同款嘲讽过滤）；整段标成派生伤害（push_kind DERIVED＋deriving：不记「打过混子」、不进弱者词条直接命中，
+## 混子之盾累计和承伤照过）；记账按实际扣血（1 HP 的旁敌只记 1、盾全吸收的不进连击）。
+## 每个旁敌每条记账只结算一次，主目标被第三段打死照样溅射，溅射本身不再触发溅射（note_splash 只在 after_apply 里调）
 static func splash(logic, f: Dictionary) -> Array:
 	var logs := []
 	var u = f.get("u")
 	if u == null:
 		return logs
+	for p in f.get("t771_splash", []):
+		for e in splash_pool(logic, u, f.skill, p[0]):
+			var before: float = e.hp
+			XTianqiWeakAffix.push_kind(logic, XTianqiWeakAffix.DERIVED)
+			deriving = true
+			var r: Dictionary = logic.horseman_strike(u, e, f.skill, float(p[1]), false)
+			deriving = false
+			XTianqiWeakAffix.pop_kind(logic)
+			var lost := maxf(0.0, before - e.hp)
+			r.hp = lost
+			r.record_hp = lost
+			r.shown.hp = lost
+			r.result.hpDamage = lost
+			for row in r.popupQueue:
+				if bool(row.get("hpAffected", false)):
+					row.hpDamage = lost
+			if lost <= 0.0:
+				r.no_combo = true  # 盾全吸收：不算一次命中交给连击器
+			logs.append(r)
+	return logs
 	for p in f.get("t771_splash", []):
 		for e in logic.alive(logic.enemies):
 			if not is_same(e, p[0]):
