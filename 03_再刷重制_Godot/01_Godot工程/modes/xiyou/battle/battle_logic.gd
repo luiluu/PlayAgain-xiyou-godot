@@ -4180,7 +4180,9 @@ func _apply_effect(u: XBattler, t: XBattler, eff: Dictionary, r: Dictionary) -> 
 		31:
 			sequence_buff(t, int(eff.dataId), true, true, int(v1))
 		32:
+			XTianqiQiling.source = u  # 法宝浸染器灵（T601）：技能效果挂的。设在这里不设在函数里：心魔特点等机制也调那个函数，不该被吞
 			add_debuff_effect(u, t, int(eff.dataId), int(v1), r.get("skill", {}))
+			XTianqiQiling.source = null
 		42:
 			# itemEffectGrow：addParam(dataId, floor(value1))（丹药加最大生命等；敌人没有永久加成账本，不做）
 			if t is XActor:
@@ -4295,9 +4297,7 @@ func add_debuff_effect(u: XBattler, t: XBattler, pid: int, turns: int, item: Dic
 		return false
 	if rw_add > 0.0:
 		XTianqiRunewords.arm_wire_land(t)
-	XTianqiQiling.source = u  # 法宝浸染器灵（T601）
 	sequence_buff(t, pid, true, false, turns)
-	XTianqiQiling.source = null
 	if rw_add > 0.0:
 		# T720 R1（P2-2）：命中计数放在 sequence_buff 之后，真正通过死亡／终焉战狂／异化免疫等拦截上身才记命中
 		XTianqiRunewords.record_debuff_wire("param", base_rate, rate, roll, XTianqiRunewords.take_wire_land())

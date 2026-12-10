@@ -236,6 +236,7 @@ func _tunyan_not() -> void:
 	lg._state_remove(a, s1)
 	for i in 60:
 		lg.add_debuff_effect(lg.actors[1], a, 3, 3)
+		lg.add_debuff_effect(e, a, 3, 3)  # 敌人机制直接挂（心魔【沾尘】走这条）
 		lg.sequence_buff(a, 4, true, false, 3)
 	_check("ty_队友机制减益不吞", a.buffs[3] < 0 and a.buffs[4] < 0 and Q.left(lg, a, "tunyan", 2) == 2, a.buffs)
 	# 增益、自己抗住的、掷不中的：不占次数
