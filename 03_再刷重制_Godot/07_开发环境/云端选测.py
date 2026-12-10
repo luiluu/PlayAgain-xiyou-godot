@@ -6,7 +6,7 @@
 Mac 端（总装、车道）
   upload [--branch 名]          把本工作树的转换产物（modes/xiyou/generated，不入 Git）做成快照，
                                 推到 GitHub 的 refs/ci/generated/<分支>；内容与上次相同就不推。
-  run [--full] [--branch 名]    先 upload，再把 HEAD 推到 ci/<分支>（--full 时 ci-full/<分支>），触发云端选测；
+  run [--full] [--branch 名] [--gce]  先 upload，再把 HEAD 推到 ci/<分支>（--full 时 ci-full/<分支>），触发云端选测；
                                 基准是 GitHub 上的 main（取分叉点）。打印要等的提交号。
   estimate [--base 基准] [--full]  只估算：会选哪些场景、分几片、约用多少分钟额度（不推送）
   wait [提交] [--timeout 秒]    等云端结果 refs/ci/results/<提交>/<affected|full>，打印汇总。

@@ -422,6 +422,31 @@ class CloudWaitTests(unittest.TestCase):
         self.assertIn('%s\trefs/ci/base/%s' % (c1, head), refs)
         self.assertIn('%s\trefs/heads/ci/x' % head, refs)
 
+    def test_gce_switch_default_off_and_failure_does_not_block(self):
+        """T792：默认不碰自建机；--gce／XIYOU_GCE=1 才开，开机失败、脚本不在都照常推送，只提示。"""
+        head = self.commit('gce')
+        stub = self.tool.parent / '自建机/自建机.py'
+        stub.parent.mkdir()
+        mark = self.repo / 'gce-called'
+        stub.write_text('import sys\nopen(%r, "a").write("x")\nprint("没有 gcloud", file=sys.stderr)\nsys.exit(1)\n' % str(mark))
+        cmd = [sys.executable, str(self.tool), 'run', '--no-upload', '--branch']
+        env = {k: v for k, v in self.env.items() if k != 'XIYOU_GCE'}
+        run = lambda branch, *extra, **e: subprocess.run(cmd + [branch, *extra], cwd=self.repo, capture_output=True, text=True, env={**env, **e})
+        r = run('off')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(mark.exists())
+        r = run('flag', '--gce')
+        self.assertEqual((r.returncode, mark.read_text()), (0, 'x'), r.stderr)
+        self.assertIn('自建机没开起来，照常推送', r.stderr)
+        self.assertIn('gh variable delete SHARD_RUNNER', r.stderr)
+        r = run('env', XIYOU_GCE='1')
+        self.assertEqual((r.returncode, mark.read_text()), (0, 'xx'), r.stderr)
+        stub.unlink()
+        self.assertEqual(run('gone', '--gce').returncode, 0)
+        refs = subprocess.run(['git', 'ls-remote', str(self.remote)], capture_output=True, text=True).stdout
+        for branch in ('off', 'flag', 'env', 'gone'):
+            self.assertIn('%s\trefs/heads/ci/%s' % (head, branch), refs)
+
     def test_blocked_run_without_jobs_says_quota(self):
         self.gh.write_text('#!/bin/sh\ncase "$2" in list) echo \'[{"databaseId":7,"status":"completed","conclusion":"failure"}]\';; view) echo \'{"jobs":[]}\';; esac\n')
         self.gh.chmod(0o755)
