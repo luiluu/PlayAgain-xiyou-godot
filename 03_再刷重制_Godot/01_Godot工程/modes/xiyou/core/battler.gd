@@ -801,7 +801,7 @@ func param_max(_i: int) -> float:
 
 func param_rate(i: int) -> float:
 	var r := traits_pi(TRAIT_PARAM, i)
-	return r * XTianqiRunewordSigs.param_rate(self, i) if self is XEnemy else r  # T680（敌方符文之语战斗属性减益；角色侧在 XActor.param_rate 乘，避免 super 双乘，西游档／关开关恒 1）
+	return r * XTianqiRunewordSigs.param_rate(self, i) * XTianqiOrbSets.param_rate(self, i) if self is XEnemy else r  # T680／T764（敌方符文之语／宝珠寒渊战斗属性减益；角色侧在 XActor.param_rate 乘，避免 super 双乘，西游档／关开关恒 1）
 
 func param_buff_rate(i: int) -> float:
 	return buffs[i] * 0.25 + 1.0
