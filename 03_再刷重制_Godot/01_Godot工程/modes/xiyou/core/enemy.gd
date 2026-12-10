@@ -310,7 +310,7 @@ func warehouse_rate() -> float:
 	return 1.0
 
 func xparam(i: int) -> float:
-	if i >= 1 and i <= 4 and XTianqiCombat.cap_on() and XTianqiCombat.xparam_cap_pct(self, i) >= 0:  # T285（D237 丙）：天启篇这一项有上限时：去仓库 ×2、底子封顶、不低于 0；上限 -1 的项照原路（r2 P1-1）
+	if XTianqiCombat.xparam_capped(self, i):  # T285（1～4）＋T783（5 mrf／6 cnt）：天启篇这一项有上限时去仓库 ×2、底子封顶、不低于 0；上限 -1 或开关关照原路
 		return XTianqiCombat.enemy_xparam(self, i)
 	return XTianqiAffixBattle.enemy_xparam(self, i, super.xparam(i) * warehouse_rate())  # 天启篇词条「压制」
 

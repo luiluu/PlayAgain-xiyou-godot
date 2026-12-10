@@ -15,6 +15,9 @@ const MODULE := "tianqi_general_book"
 const STATS := ["mhp", "mmp", "atk", "def", "mat", "mdf", "agi", "luk"]
 
 static var ENABLED := true
+## T783（D344，Kyo 12-09）：启封通用技能书必中稀有化覆盖层（general_books.json 的 tune.T783：142 招必中对敌主动书归位物/魔 + 3 本大奉先被动书改命中率 +20%）；
+## false＋XTianqiGeneralBooks.reload_table() 回退。
+static var TUNE_T783 := true
 
 static var _data: Dictionary = {}
 static var _skills: Dictionary = {}
@@ -41,6 +44,14 @@ static func data() -> Dictionary:
 			push_error("XTianqiGeneralBooks: JSON 解析失败 " + PATH)
 			return {}
 		_data = parsed
+		if TUNE_T783:
+			var t783_sk = _data.get("tune", {}).get("T783", {}).get("skills", {})
+			if t783_sk is Dictionary:
+				for k in t783_sk:
+					if str(k).begins_with("_"):
+						continue
+					var cur = _data.get("skills", {}).get(k)
+					_data["skills"][k] = XTianqiSkills.tune_merge(cur if cur is Dictionary else {}, t783_sk[k])
 		_skills = {}
 		for k in _data.get("skills", {}):
 			if str(k).is_valid_int():
@@ -128,6 +139,9 @@ static func build(id: int, base: Dictionary) -> Dictionary:
 		note += "\n<Cooldown: %d>" % int(sp.cooldown)
 	note += str(sp.get("note_add", ""))
 	note = XTianqiSkills._rewrite_desc(note, sp)
+	if sp.has("hit_type"):
+		r.hitType = int(sp.hit_type)
+		note = XTianqiSkills.sync_hit_type_header(note, int(r.hitType), false)
 	r.note = note
 	r.meta = XTianqiSkills.parse_meta(note)
 	if sp.has("damage") or sp.has("heal"):

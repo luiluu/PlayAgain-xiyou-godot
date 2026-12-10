@@ -21,8 +21,9 @@ static func _formula(id: int) -> String:
 ## L.skillLines：显示顺序（伤害在上、效果在下）；hiddenRate、逐火递减等暗改项不写
 static func lines(id: int, r: int) -> Array:
 	var rr := roundi(XLiuying.RE_RELEASE * 100.0)
+	var tq_tight := XTianqiSkills.code_sure_tighten()
 	if id == XLiuying.TIANHUO:
-		return [_formula(id), "伤害属性：火焰·物理", "目标：敌方单体", "命中类型：必中", "能否暴击：是",
+		return [_formula(id), "伤害属性：火焰·物理", "目标：敌方单体", "命中类型：物理" if tq_tight else "命中类型：必中", "能否暴击：是",
 			"攻击次数：%d" % (5 + (3 if r >= 2 else 0)),
 			"消耗：5%当前生命",
 			"装备限制：剑",
@@ -34,7 +35,8 @@ static func lines(id: int, r: int) -> Array:
 	if id == XLiuying.RANSHAO:
 		var top := r >= 3
 		var cd := XLiuying.RS_COOLDOWN - (1 if top else 0)
-		var out := [_formula(id), "伤害属性：火焰·物理", "目标：敌方全体", "命中类型：必中", "能否暴击：是",
+		var hit_line := ("命中类型：物理（必中）" if XTianqiBase.TUNE_T783 else "命中类型：物理") if tq_tight else "命中类型：必中"
+		var out := [_formula(id), "伤害属性：火焰·物理", "目标：敌方全体", hit_line, "能否暴击：是",
 			"攻击次数：9（只有一个目标时13）",
 			"冷却时间：%d回合（按自然回合计，再动不缩短）%s" % [cd, "；施放后33%概率不进入冷却" if top else ""]]
 		if not top:

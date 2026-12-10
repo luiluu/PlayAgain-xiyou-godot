@@ -275,6 +275,8 @@ static func _yomi_action(u, skill: Dictionary) -> bool:
 
 ## itemHit 1／itemEva 0
 static func sure(u, skill: Dictionary) -> bool:
+	if XTianqiSkills.code_sure_tighten():
+		return false
 	return _yomi_action(u, skill) or _j_action(u, skill)
 
 

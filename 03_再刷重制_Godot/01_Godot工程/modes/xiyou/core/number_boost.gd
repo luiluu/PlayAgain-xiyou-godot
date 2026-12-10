@@ -30,6 +30,12 @@ static func owner(item: Dictionary, a, b) -> int:
 	return 0
 
 
+## T783（D344）：命中／闪避侧必中判定——启封收紧时不再全技必中（米拉/渡鸦按配额走 certain_hit 白名单）；
+## owner(item, a, b) 保持原样继续专供暴击与数值池伤害钩子。
+static func sure_hit(item: Dictionary, a, b) -> bool:
+	return owner(item, a, b) != 0 and not XTianqiSkills.code_sure_tighten()
+
+
 static func xparam(a, i: int, v: float) -> float:
 	if i != 2 or not a is XActor:
 		return v
