@@ -383,13 +383,13 @@ func _test_ev54_shop_and_dingyi_slot() -> void:
 		and XTianqiSecrets.ev54_tab_goods(s, "gongfa_t2").is_empty()
 		and XTianqiSecrets.ev54_tab_goods(s, "fabao").is_empty(), t1.size())
 
-	# 13 层：小成开，法宝页含全部 12 把系别法宝（含 8101/8102），尚未含 21 层专武
+	# 13 层：小成开，法宝页含 11 把系别法宝（含 8101/8102；T790 方案 C 4543 延至 F28），尚未含 21 层专武
 	s.set_variable(20, 13)
 	var fab13 := XTianqiSecrets.ev54_tab_goods(s, "fabao")
 	var fab13_ids := fab13.filter(func(g): return int(g[0]) == 2).map(func(g): return int(g[1]))
-	_check("ev54_f13_12_fabaos_no_weapons", fab13_ids.size() == 12 and fab13_ids.has(8101) and fab13_ids.has(8102) and fab13.size() == 12, fab13_ids)
+	_check("ev54_f13_11_fabaos_no_4543_no_weapons", fab13_ids.size() == 11 and not fab13_ids.has(4543) and fab13_ids.has(8101) and fab13_ids.has(8102) and fab13.size() == 11, fab13_ids)
 
-	# 21 层：大成开，法宝专武含 12 法宝＋7 专武，神武页去重只留 5198，无 4553/4540/1981/2328/2329/2237/2240/丹药
+	# 21 层：大成开，法宝专武含 11 法宝＋7 专武（F28 追加 4543 共 19 件），神武页去重只留 5198，无 4553/4540/1981/2328/2329/2237/2240/丹药
 	s.set_variable(20, 21)
 	var fab21 := XTianqiSecrets.ev54_tab_goods(s, "fabao")
 	var div21 := XTianqiSecrets.ev54_tab_goods(s, "divine")
@@ -402,10 +402,14 @@ func _test_ev54_shop_and_dingyi_slot() -> void:
 		if k == 0 and id >= 1685 and id <= 1717:
 			return true
 		return forbidden.any(func(f): return int(f[0]) == k and int(f[1]) == id))
+	s.set_variable(20, 28)
+	var fab28 := XTianqiSecrets.ev54_tab_goods(s, "fabao")
+	var has4543_28 := fab28.any(func(g): return int(g[0]) == 2 and int(g[1]) == 4543)
+	s.set_variable(20, 21)
 	_check("ev54_f21_complete_and_clean",
-		fab21.size() == 19 and div21.size() == 1 and int(div21[0][1]) == 5198
+		fab21.size() == 18 and fab28.size() == 19 and has4543_28 and div21.size() == 1 and int(div21[0][1]) == 5198
 		and t3_21.any(func(g): return int(g[1]) == 3212) and t3_21.any(func(g): return int(g[1]) == 3215)
-		and not has_bad, [fab21.size(), div21, has_bad])
+		and not has_bad, [fab21.size(), fab28.size(), has4543_28, div21, has_bad])
 
 	# 模拟 K8 丁一插槽（按楼层 10/15/20/22/25/27 追加深渊六式被动＋校验仍过 XTianqiSect.shop_goods 过滤 1960）
 	XTianqiSect._ev54_extra_test_hook = func(_st, tab: String, top_floor: int) -> Array:
@@ -487,23 +491,21 @@ class _FakeShopHost extends RefCounted:
 
 
 func _test_ev54_stock_and_r1_fixes() -> void:
-	# 1) EV054 神武页仙道模式 5198 限购 5 且与大厅另两家人道碎片店共用库存（T443 R1 代码 P2-1）
+	# 1) EV054 神武页仙道模式 5198（T790 破虚限购 1，关开关回退限购 5）且与大厅另两家人道碎片店共用库存（T443 R1 代码 P2-1）
 	var s := _fresh_tianqi(28)
 	var tabs: Dictionary = XTianqiSecrets.data().get("ev54_shop", {}).get("tabs", {})
 	var host := _FakeShopHost.new()
 	host.s = s
-	host.buy_count = 2
+	host.buy_count = 1
 	await XTianqiSecrets._open_ev54_tab(host, s, "divine", "Package2", 4, "人族首领", tabs)
 	var g1 := host.last_group
 	var m1 := host.last_managed
 	var r1 := host.last_rem
-	# 模拟大厅另两家人道碎片店（如 Map004 EV065）同样应用库存组
+	# 模拟大厅另两家人道碎片店（如 Map004 EV065）同样应用库存组：EV054 已买 1 件后另店同步售完
 	XShopStock.set_context(4, 65)
 	XShopStock.apply_group(s, "人道碎片相关物品购买")
 	var g_other := XShopStock.open(s)
 	XShopStock.prepare_policy([[2, 5198, 0, 0]])
-	var r_other_before := XShopStock.remaining(s, g_other, 2, 5198)
-	XShopStock.record_purchase(s, g_other, 2, 5198, 3)
 	var r_other_after := XShopStock.remaining(s, g_other, 2, 5198)
 	XShopStock.close_policy()
 	XShopStock.shop_context = {}
@@ -511,15 +513,35 @@ func _test_ev54_stock_and_r1_fixes() -> void:
 	host.buy_count = 0
 	await XTianqiSecrets._open_ev54_tab(host, s, "divine", "Package2", 4, "人族首领", tabs)
 	var r_ev54_after := host.last_rem
+	# 回退支：关 XIANDAO_POXU 后回到原版限购 5（新状态验共用库存 5→3→0）
+	XTianqiGear.XIANDAO_POXU = false
+	var s_rb := _fresh_tianqi(28)
+	var host_rb := _FakeShopHost.new()
+	host_rb.s = s_rb
+	host_rb.buy_count = 2
+	await XTianqiSecrets._open_ev54_tab(host_rb, s_rb, "divine", "Package2", 4, "人族首领", tabs)
+	var rb_r1 := host_rb.last_rem
+	XShopStock.set_context(4, 65)
+	XShopStock.apply_group(s_rb, "人道碎片相关物品购买")
+	var g_rb_other := XShopStock.open(s_rb)
+	XShopStock.prepare_policy([[2, 5198, 0, 0]])
+	var rb_other_before := XShopStock.remaining(s_rb, g_rb_other, 2, 5198)
+	XShopStock.record_purchase(s_rb, g_rb_other, 2, 5198, 3)
+	var rb_other_after := XShopStock.remaining(s_rb, g_rb_other, 2, 5198)
+	XShopStock.close_policy()
+	XShopStock.shop_context = {}
+	XTianqiGear.XIANDAO_POXU = true
+	XState.current = s
 	# EV054 功法页含被动书：按原版 v0.41 chief_passive 不限购
 	host.buy_kind = 0
 	host.buy_id = 3201
 	await XTianqiSecrets._open_ev54_tab(host, s, "gongfa_t3", "Package2", 4, "人族首领", tabs)
-	_check("ev54_divine_5198_stock5_shared",
-		g1 == "人道碎片相关物品购买" and m1 and r1 == 5
-		and r_other_before == 3 and r_other_after == 0 and r_ev54_after == 0
+	_check("ev54_divine_5198_stock1_and_rb5_shared",
+		g1 == "人道碎片相关物品购买" and m1 and r1 == 1
+		and r_other_after == 0 and r_ev54_after == 0
+		and rb_r1 == 5 and rb_other_before == 3 and rb_other_after == 0
 		and not host.last_managed and s.shop_pending == "" and XShopStock.shop_context.is_empty(),
-		[g1, m1, r1, r_other_before, r_other_after, r_ev54_after, host.last_managed, s.shop_pending])
+		[g1, m1, r1, r_other_after, r_ev54_after, rb_r1, rb_other_before, rb_other_after, host.last_managed, s.shop_pending])
 
 	# 2) 玄天功 7139 标 legacy_only、不上架 EV054、与 7138 同阶互拦（代码 P3-1 / 文字 P2-3）
 	var sp7139: Dictionary = XTianqiSecrets.data().get("skills", {}).get("7139", {})

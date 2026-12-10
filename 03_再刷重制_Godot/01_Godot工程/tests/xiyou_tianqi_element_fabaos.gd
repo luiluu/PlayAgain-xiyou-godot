@@ -225,8 +225,10 @@ func _equip_and_damage() -> void:
 		var own_e := XDamage.own_bonus(a, e) - float(bare_own[e])
 		var other_e := 2 if e != 2 else 3
 		var own_other := XDamage.own_bonus(a, other_e) - float(bare_own[other_e])
-		var fb_ok := XTianqiGear.fabao_applies(item) and XTianqiGear.fabao_param(item, 0) > 0.0 and XTianqiGear.fabao_param(item, 2) > 0.0
-		var aura_ok := XTianqiAffixRoll.general_artifact(item)
+		var is_yz := int(id) == XTianqiGear.YONGZHE_ID
+		var fb_ok := XTianqiGear.fabao_applies(item) and XTianqiGear.fabao_param(item, 0) > 0.0 \
+			and ((XTianqiGear.fabao_param(item, 2) > 0.0 and XTianqiGear.fabao_param(item, 4) == 0.0) if is_yz else (XTianqiGear.fabao_param(item, 4) > 0.0 and XTianqiGear.fabao_param(item, 2) == 0.0))
+		var aura_ok := (not XTianqiAffixRoll.general_artifact(item)) if is_yz else XTianqiAffixRoll.general_artifact(item)
 		var ok := XTianqiGear.allows(item) and pr_ok \
 			and _near(a.cri, bare_cri) and _near(a.hit, bare_hit) \
 			and a.action_plus_set() == bare_act \
@@ -266,22 +268,25 @@ func _equip_and_damage() -> void:
 		_check("e2e_ratio_%d_elem%d" % [fid, el], _near(ratio, 1.10, 0.01), [base_v, with_v, ratio])
 	XTianqiElements.DECK = prev_deck
 
-	# FABAO_TABLE 成长随等级提升 & 1 条通用法宝光环掷骰（含新水/风法宝）
+	# FABAO_TABLE 成长随等级提升（T790 方案 A 水法宝单魔攻）& 1 条通用法宝光环掷骰（T790 方案 C 4543 排除光环）
 	var water := XGear.template("armor", 8101)
 	var hp1 := XTianqiGear.fabao_param(water, 0)
-	var atk1 := XTianqiGear.fabao_param(water, 2)
+	var mat1 := XTianqiGear.fabao_param(water, 4)
 	water["level"] = 30
 	var hp30 := XTianqiGear.fabao_param(water, 0)
-	var atk30 := XTianqiGear.fabao_param(water, 2)
-	_check("fabao_table_growth_water", hp30 > hp1 and atk30 > atk1 and XTianqiGear.fabao_param(water, 4) > 0.0, [hp1, hp30, atk1, atk30])
+	var mat30 := XTianqiGear.fabao_param(water, 4)
+	_check("fabao_table_growth_water", hp30 > hp1 and mat30 > mat1 and XTianqiGear.fabao_param(water, 2) == 0.0, [hp1, hp30, mat1, mat30, XTianqiGear.fabao_param(water, 2)])
 	var aura_cnt := 0
+	var yz_no_aura := false
 	for id in [4543, 4548, 4552, 8101, 8102]:
 		var inst := XGear.template("armor", int(id))
-		XTianqiAffixRoll.apply(inst, s, func(): return 0.1)  # <0.5 必出 1 条法宝光环
+		XTianqiAffixRoll.apply(inst, s, func(): return 0.1)  # <0.5 必出 1 条法宝光环（4543 方案 C 除外）
 		var aff: Array = inst.get("tianqi_affixes", [])
-		if aff.size() == 1 and bool(aff[0].get("growth", false)):
+		if int(id) == 4543:
+			yz_no_aura = aff.is_empty()
+		elif aff.size() == 1 and bool(aff[0].get("growth", false)):
 			aura_cnt += 1
-	_check("fabao_aura_roll_1_line", aura_cnt == 5, aura_cnt)
+	_check("fabao_aura_roll_1_line", aura_cnt == 4 and yz_no_aura, [aura_cnt, yz_no_aura])
 
 
 func _help_text(item: Dictionary) -> String:

@@ -1616,9 +1616,15 @@ func _param_plus(i: int) -> float:
 ## YEP_EquipCore evalParamPlus：<Custom Parameters> 由转换器解析成每项能力的 常数 + 等级系数 × 等级 + Σ 变量系数 × v[编号]，
 ## 每次按当前等级与变量求值；不受 passiveWPNM／ARMM 放大（那只看 item.params）。原件按数据库基础编号取（实例复制原件的 parameterEval）。
 static var _custom_param_cache := {}
+## T790（D347）：启封下 EV054 7 把角色专武不再叠加原版 <Custom Parameters> 等级成长（避免双吃底子；T768 撤除专武时整体替换）。false＝回退。西游档恒不生效。
+static var EV054_NO_CUSTOM_PARAM := true
+const EV054_CUSTOM_PARAM_WEAPONS := [2021, 2022, 2019, 2020, 78, 2023, 92]
+
 func custom_param(e: Dictionary, i: int) -> float:
 	var kind := str(e.get("kind", ""))
 	var base := int(e.get("base", e.get("id", 0)))
+	if EV054_NO_CUSTOM_PARAM and kind == "weapon" and EV054_CUSTOM_PARAM_WEAPONS.has(base) and XTianqi.active(XState.current):
+		return 0.0
 	var is_rm := kind == "weapon" and base == XRimuru.WPN_ETERNAL
 	var key := ("%s:%d:rm" if (is_rm and XRimuru.xiyou_save_on()) else ("%s:%d:xy" if (not is_rm and XXufeng.xiyou_save_on()) else "%s:%d")) % [kind, base]
 	if not _custom_param_cache.has(key):
