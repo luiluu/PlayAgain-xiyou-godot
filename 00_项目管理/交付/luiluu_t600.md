@@ -63,7 +63,7 @@
 - 新专项 `tianqi_qiling_words` 77/77。六种场景：快多段 `sj_多段只一下`、`sh_多段一道`；群攻 `sj_群攻*`、`sh_群攻*`；多目标 `sh_换目标不清`、`ys_打倒出手`；复活 `sh_复活从零攒`、`ys_复活不算`、`cg_复活*`；全灭 `cg_全灭_*`；一命 `cg_一命照删`、`cg_全灭_zhengdao`。
 - 零改动：`off_西游`、`off_启封关`，同一串随机下挂不挂四条监听，三回合的行动和血量一样。
 - 反向验证 18 条全部咬住，源码已还原。
-- 本机回归：`tianqi_qiling`（改了 1 条断言的搭法：裸调 `apply` 要补直接命中标记）、`tianqi_jinran`／`_bind`／`_material`、`xiyou_determinism`、`xiyou_tianqi_breaker`、宝珠、七印全套 13 个、四骑士、弱者专属、换人、总账等共 39 个场景，全过。
+- 本机回归：`tianqi_qiling`（改了 1 条断言的搭法：裸调 `apply` 要补直接命中标记）、`tianqi_jinran`／`_bind`／`_material`、`xiyou_determinism`、`xiyou_tianqi_breaker`、宝珠、七印全套 11 个、四骑士、弱者专属、换人、总账等共 34 个场景，全过。
 - `选测.py` 列出的其余场景没跑（战斗核心文件一动就列 450 多个），留给合批云端。没跑 `--oracle`（没动原版移植来的逻辑）。
 - 截图：无（没有界面）。
 
