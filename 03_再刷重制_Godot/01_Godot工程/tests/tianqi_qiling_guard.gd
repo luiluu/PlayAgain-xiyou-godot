@@ -71,6 +71,9 @@ func _buzhu() -> void:
 	for x in lg.actors:
 		x.tp = 10.0
 	_check("bz_轮到就补", _until(lg, a) and a.tp == 25.0, a.tp)
+	a.tp = 10.0
+	G.on_event("natural", lg, {"a": a, "logs": []})
+	_check("bz_同一自然回合再发也不补", a.tp == 10.0, a.tp)
 	_check("bz_只补自己", lg.actors[1].tp == 10.0)
 	var logs := lg.act(a, XDB.rec("Skills", 2), a)
 	_check("bz_战报在行动开头", not logs.is_empty() and str(logs[0].get("text", "")).contains("TP"), logs.slice(0, 1))
@@ -231,6 +234,10 @@ func _tunyan_not() -> void:
 	lg.apply(lg.actors[1], _curse([s1]), a)
 	_check("ty_队友挂的不吞", a.state_ids.has(s1) and Q.left(lg, a, "tunyan", 2) == 2, a.state_ids)
 	lg._state_remove(a, s1)
+	for i in 60:
+		lg.add_debuff_effect(lg.actors[1], a, 3, 3)
+		lg.sequence_buff(a, 4, true, false, 3)
+	_check("ty_队友机制减益不吞", a.buffs[3] < 0 and a.buffs[4] < 0 and Q.left(lg, a, "tunyan", 2) == 2, a.buffs)
 	# 增益、自己抗住的、掷不中的：不占次数
 	var good := 0
 	for st in XDB.table("States"):
