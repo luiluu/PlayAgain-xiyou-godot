@@ -353,7 +353,55 @@ func _qiyin() -> void:
 	_check("qiyin_battle_tier", XTianqiAffixBattle.item_affixes(q)[0].tier == 3)
 	_check("qiyin_no_second_key", not q.has("tianqi_affixes") and not q.has("_codexAbsorbed29"))
 	s.gear = [q]
-	_check("qiyin_not_reforge", XTianqiReforge.targets(s).is_empty())
+	# T772 返修：吸取过的七印武器能进重铸，只开放被吸取那一槽；原生槽、印记、其余词条不动
+	_check("qiyin_reforge_target", XTianqiReforge.targets(s) == [q], XTianqiReforge.targets(s).size())
+	_check("qiyin_reforge_native_refused", XTianqiReforge.reforge(s, q, 1).has("error") and not XTianqiReforge.slot_open(q, 1) and XTianqiReforge.slot_open(q, 0))
+	_check("qiyin_reforge_ask", str(XTianqiReforge.reforge(s, q, 0).get("error", "")).contains("吸取") and W.used(q) == 1)
+	_check("qiyin_no_lock", not XTianqiReforge.can_lock(s, q) and XTianqiReforge.washable(q, 0).is_empty())
+	var before: Array = W.entries(q).duplicate(true)
+	var gold0 := int(s.gold)
+	var price := XTianqiReforge.price_of(s, q, 0)
+	var rr := XTianqiReforge.reforge(s, q, 0, Callable(), true)
+	var now := W.entries(q)
+	var rest_same := true
+	for i in range(1, 7):
+		rest_same = rest_same and now[i] == before[i]
+	var mark2: Dictionary = q.qiyin.duplicate(true)
+	mark2.erase("affixes")
+	_check("qiyin_reforge_ok", rr.has("ok") and price > 0 and int(s.gold) == gold0 - price and W.used(q) == 0 and not bool(now[0].get("absorbed", false)) and rest_same and mark2 == mark \
+		and not str(q.description).contains("〔吸〕") and not q.has("tianqi_affixes") and str(now[0].key) != "luk" and not _keys(q).slice(1).has(str(now[0].key)), [rr, price])
+	_check("qiyin_reforge_released", W.cap(q) > 0 and W.slot_error(q, 3) == "", W.slot_error(q, 3))
+	_check("qiyin_not_reforge_after", XTianqiReforge.targets(s).is_empty())
+	_melt_cap(s)
+
+
+## 祭坛熔炼换入不得超过每件特效／传说层上限（T772 返修：主件 3／2／2 换入第三条传说必须拒，菜单和结算都拒）
+func _melt_cap(s: XState) -> void:
+	var leg: Array = T.affixes("legendary").map(func(a): return str(a.key))
+	var spe: Array = T.affixes("special").map(func(a): return str(a.key))
+	var bas: Array = T.affixes("base").map(func(a): return str(a.key))
+	var rng := XRandomStream.create("0123456789abcdef", "qiyin")
+	var d := {"kind": "set", "seal": "hong", "part": "head", "true_seal": false, "grades": ["putong", "putong", "putong"]}
+	var main := XTianqiQiyinEquip.give(s, XTianqiQiyinEquip.make(d, "jianxian", rng))
+	var sub := XTianqiQiyinEquip.give(s, XTianqiQiyinEquip.make(d, "jianxian", rng))
+	var mm := XTianqiQiyinEffects.mark_of(main)
+	var sm := XTianqiQiyinEffects.mark_of(sub)
+	var g := func(k: String) -> Dictionary: return {"key": k, "grade": "normal", "extra": {}}
+	mm.affixes = [g.call(bas[0]), g.call(bas[1]), g.call(spe[0]), g.call(spe[1]), g.call(spe[2]), g.call(leg[0]), g.call(leg[1])]
+	sm.affixes = [g.call(leg[2]), g.call(spe[3]), g.call(bas[2])]
+	XTianqiQiyinEquip.describe(main)
+	var gear0: int = s.gear.size()
+	XTianqiQiyin.progress(s).shards = 50
+	# 换第 0 条（基础）：第三条传说、第四条特效都超上限；同层的基础可换
+	_check("melt_cap_menu_leg", not XTianqiQiyinEquip.melt_choices(main, sub, 0).has(0), XTianqiQiyinEquip.melt_choices(main, sub, 0))
+	_check("melt_cap_menu_special", not XTianqiQiyinEquip.melt_choices(main, sub, 0).has(1))
+	_check("melt_cap_menu_base_ok", XTianqiQiyinEquip.melt_choices(main, sub, 0).has(2))
+	_check("melt_cap_menu_same_layer_ok", XTianqiQiyinEquip.melt_choices(main, sub, 5).has(0) and XTianqiQiyinEquip.melt_choices(main, sub, 2).has(1), XTianqiQiyinEquip.melt_choices(main, sub, 5))
+	var keep: Array = mm.affixes.duplicate(true)
+	var r := XTianqiQiyinEquip.melt(s, main, sub, 0, 0)
+	_check("melt_cap_refused", str(r.reason) == "bad_affix" and not bool(r.ok) and mm.affixes == keep and s.gear.size() == gear0 and s.gear.any(func(e): return is_same(e, sub)) and XTianqiQiyin.shards(s) == 50, r)
+	var r2 := XTianqiQiyinEquip.melt(s, main, sub, 1, 1)
+	_check("melt_cap_refused_special", str(r2.reason) == "bad_affix" and mm.affixes == keep and XTianqiQiyin.shards(s) == 50, r2)
 
 
 ## 存读档：absorbed 留着；西游档：没有吸取、没有天启词条、不多字段

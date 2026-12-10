@@ -33,9 +33,36 @@ static func on(s: XState = null) -> bool:
 	return ENABLED and XTianqiAffixRoll.on(s)
 
 
-## 能重铸的：背包里没穿、没锁、带天启篇词条的装备
+## 七印装备（词条在 qiyin.affixes）：只有吸取来的条能重铸，七印原生词条不许洗（T772 返修）
+static func is_qiyin(item: Dictionary) -> bool:
+	return item.get("qiyin", null) is Dictionary
+
+
+## 这件的随机词条数组（引用）：七印装备是 qiyin.affixes，其余是 tianqi_affixes
+static func list_of(item: Dictionary) -> Array:
+	return XTianqiWeaponAbsorb.entries(item)
+
+
+## 第 index 条能不能洗（不看钱）：七印装备只开放吸取来的条
+static func slot_open(item: Dictionary, index: int) -> bool:
+	var list := list_of(item)
+	if index < 0 or index >= list.size():
+		return false
+	return not is_qiyin(item) or bool(list[index].get("absorbed", false))
+
+
+static func _write(item: Dictionary, list: Array) -> void:
+	if is_qiyin(item):
+		item.qiyin.affixes = list
+		XTianqiQiyinEquip.describe(item)  # 印记、固有、其余词条原样，只重拼说明
+	else:
+		XTianqiAffixRoll.set_affixes(item, list)
+
+
+## 能重铸的：背包里没穿、没锁、带天启篇词条的装备（七印装备要有吸取来的条）
 static func targets(s: XState) -> Array:
-	return XAlienation.owned(s).filter(func(i): return not (i.get("tianqi_affixes", []) as Array).is_empty() and not XAlienation.locked(i) and not XAlienation.bound(s, i))
+	return XAlienation.owned(s).filter(func(i): return not XAlienation.locked(i) and not XAlienation.bound(s, i) \
+		and range(list_of(i).size()).any(func(n): return slot_open(i, n)))
 
 
 static func cost(entry: Dictionary) -> int:
@@ -45,7 +72,7 @@ static func cost(entry: Dictionary) -> int:
 
 ## 重铸第 index 条的价钱（金钱重构开着按场钱，否则照 reforge.json）
 static func price_of(s: XState, item: Dictionary, index: int) -> int:
-	var list: Array = item.get("tianqi_affixes", [])
+	var list: Array = list_of(item)
 	if index < 0 or index >= list.size():
 		return 0
 	if XTianqiMoney.reforge_on(s):
@@ -55,19 +82,21 @@ static func price_of(s: XState, item: Dictionary, index: int) -> int:
 
 ## 能不能锁一条洗其余：金钱重构开着、这件至少两条
 static func can_lock(s: XState, item: Dictionary) -> bool:
-	return XTianqiMoney.reforge_on(s) and (item.get("tianqi_affixes", []) as Array).size() >= 2 \
+	return XTianqiMoney.reforge_on(s) and not is_qiyin(item) and (item.get("tianqi_affixes", []) as Array).size() >= 2 \
 		and (item.tianqi_affixes as Array).any(func(a): return not bool(a.get("absorbed", false)))
 
 
 ## 锁第 keep 条时会洗的是哪几条：其余各条去掉吸取来的
 static func washable(item: Dictionary, keep: int) -> Array:
+	if is_qiyin(item):
+		return []  # 七印装备不做「锁一条洗其余」，只能逐条重铸吸取来的条
 	var list: Array = item.get("tianqi_affixes", [])
 	return range(list.size()).filter(func(i): return i != keep and not bool(list[i].get("absorbed", false)))
 
 
 ## 这一条能重铸成的词条
 static func choices(item: Dictionary, index: int) -> Array:
-	var list: Array = item.get("tianqi_affixes", [])
+	var list: Array = list_of(item)
 	if index < 0 or index >= list.size():
 		return []
 	var layer := str(T.affix(str(list[index].key)).get("layer", ""))
@@ -87,9 +116,11 @@ static func reforge(s: XState, item: Dictionary, index: int, rng := Callable(), 
 		return {"error": "现在不能重铸"}
 	if not targets(s).any(func(i): return is_same(i, item)):
 		return {"error": "只能重铸背包里未装备、未锁定的装备"}
-	var list: Array = (item.get("tianqi_affixes", []) as Array).duplicate(true)
+	var list: Array = list_of(item).duplicate(true)
 	if index < 0 or index >= list.size():
 		return {"error": "没有这条词条"}
+	if not slot_open(item, index):
+		return {"error": "七印原生词条不能重铸，只能重铸吸取来的"}
 	if bool(list[index].get("absorbed", false)) and not redo_absorbed:
 		return {"error": "这条是吸取来的，默认不重铸", "absorbed": true}
 	var c := choices(item, index)
@@ -109,7 +140,7 @@ static func reforge(s: XState, item: Dictionary, index: int, rng := Callable(), 
 		e["growth"] = true
 	list[index] = e
 	s.gain_gold(-price)
-	XTianqiAffixRoll.set_affixes(item, list)
+	_write(item, list)
 	if XTianqiMoney.reforge_on(s):
 		XTianqiMoney.count_reforge(item)
 	return {"ok": e}

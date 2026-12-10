@@ -359,7 +359,7 @@ static func melt_partners(s: XState, main: Dictionary) -> Array:
 	return in_bag(s).filter(func(e): return not is_same(e, main) and bool(XTianqiQiyinDrop.melt_check(md, desc_of(e), 1 << 30).ok))
 
 
-## 副件里能换过去的词条下标：主件已有的同名词条换过去也只生效一条，不给选（O-332 同一个开关）
+## 副件里能换过去的词条下标：主件已有的同名词条换过去也只生效一条，不给选（O-332 同一个开关）；换完这一层超过神话每件上限的也不给选
 static func melt_choices(main: Dictionary, sub: Dictionary, slot: int) -> Array:
 	var mine: Array = XTianqiQiyinEffects.mark_of(main).get("affixes", [])
 	var theirs: Array = XTianqiQiyinEffects.mark_of(sub).get("affixes", [])
@@ -367,9 +367,18 @@ static func melt_choices(main: Dictionary, sub: Dictionary, slot: int) -> Array:
 	for i in theirs.size():
 		var k := str(theirs[i].get("key", ""))
 		var dup := false
+		var layer := str(T.affix(k).get("layer", ""))
+		var same := 0  # 换完这一层有几条（T772 返修：换入后不得超过每件特效／传说层上限）
 		for j in mine.size():
-			if j != slot and str(mine[j].get("key", "")) == k:
+			if j == slot:
+				continue
+			if str(mine[j].get("key", "")) == k:
 				dup = true
+			if str(T.affix(str(mine[j].get("key", ""))).get("layer", "")) == layer:
+				same += 1
+		var lim := T.per_item_max(layer, "shenhua")  # 七印装备都按神话品质掷（roll_affixes）
+		if lim >= 0 and same + 1 > lim:
+			dup = true
 		if not dup:
 			out.append(i)
 	return out

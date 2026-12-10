@@ -405,18 +405,21 @@ func _reforge_section(st: XState) -> Dictionary:
 	if targets.is_empty():
 		kids.append(el("p", "背包里没有带天启篇词条的装备（已装备或锁定的不能重铸）。", "alien-note"))
 		return el("section", null, "alien-reforge", kids)
-	var opts := targets.map(func(i): return _opt(str(i.get("instanceId", "")), str(i.name)))
+	var opts := targets.map(func(i): return _opt(str(i.get("instanceId", "")), _gear_label(i)))
 	if cfg_vals.get("reforge") == null or not opts.any(func(o): return str(o.value) == str(cfg_vals.reforge)):
 		cfg_vals["reforge"] = opts[0].value
 	kids.append(_select_node("重铸哪件", opts, cfg_vals.get("reforge"), "reforge"))
 	var item = _reforge_target(st)
 	if item != null:
 		var unit := str(XDB.system().get("currencyUnit", "精魂"))
-		var list: Array = item.tianqi_affixes
+		var list: Array = XTianqiReforge.list_of(item)
 		for n in list.size():
 			var a: Dictionary = list[n]
+			if not XTianqiReforge.slot_open(item, n):  # 七印原生词条不许洗
+				kids.append(el("div", null, "alien-actions", [el("p", XTianqiAffixText.entry_line(a, XTianqiWeaponAbsorb.entry_tier(a))), el("p", "七印原生，不能重铸", "alien-note")]))
+				continue
 			var price := XTianqiReforge.price_of(st, item, n)
-			var row := [el("p", XTianqiAffixText.entry_line(a)),
+			var row := [el("p", XTianqiAffixText.entry_line(a, XTianqiWeaponAbsorb.entry_tier(a))),
 				btn("重铸第%d条（%d%s）" % [n + 1, price, unit], _reforge.bind(n), st.gold < price or XTianqiReforge.choices(item, n).is_empty())]
 			if XTianqiReforge.can_lock(st, item):  # 天启篇金钱重构：锁这一条、洗其余
 				var lp := XTianqiMoney.lock_price(st, item, n)
@@ -440,8 +443,9 @@ func _reforge_target(st: XState):
 func _reforge(index: int, redo_absorbed := false) -> void:
 	var st := s()
 	var item = _reforge_target(st)
-	if item != null and not redo_absorbed and bool(item.tianqi_affixes[index].get("absorbed", false)):
-		_ask_tq({"where": "reforge", "title": "确认重铸吸取来的词条", "body": "「%s」会被洗掉、找不回来；洗完放出一次吸取。" % XTianqiAffixText.entry_line(item.tianqi_affixes[index]),
+	var cur: Array = XTianqiReforge.list_of(item) if item != null else []
+	if item != null and not redo_absorbed and index >= 0 and index < cur.size() and bool(cur[index].get("absorbed", false)):
+		_ask_tq({"where": "reforge", "title": "确认重铸吸取来的词条", "body": "「%s」会被洗掉、找不回来；洗完放出一次吸取。" % XTianqiAffixText.entry_line(cur[index], XTianqiWeaponAbsorb.entry_tier(cur[index])),
 			"yes": "确认重铸", "do": _reforge.bind(index, true)})
 		return
 	confirming_tq = {}
@@ -458,7 +462,7 @@ func _absorb_section(st: XState) -> Dictionary:
 	if targets.is_empty():
 		kids.append(el("p", "还没有能吸取词条的武器（要传说以上、带词条）。", "alien-note"))
 		return el("section", null, "alien-absorb", kids)
-	var opts := targets.map(func(i): return _opt(str(i.get("instanceId", "")), str(i.name)))
+	var opts := targets.map(func(i): return _opt(str(i.get("instanceId", "")), _gear_label(i)))
 	if cfg_vals.get("absorb") == null or not opts.any(func(o): return str(o.value) == str(cfg_vals.absorb)):
 		cfg_vals["absorb"] = opts[0].value
 		cfg_vals["absorb_slot"] = -1
@@ -479,7 +483,7 @@ func _absorb_section(st: XState) -> Dictionary:
 		return el("section", null, "alien-absorb", kids)
 	if slot < 0:
 		return el("section", null, "alien-absorb", kids)
-	var mopts := mats.map(func(i): return _opt(str(i.get("instanceId", "")), str(i.name)))
+	var mopts := mats.map(func(i): return _opt(str(i.get("instanceId", "")), _gear_label(i)))
 	if cfg_vals.get("absorb_mat") == null or not mopts.any(func(o): return str(o.value) == str(cfg_vals.absorb_mat)):
 		cfg_vals["absorb_mat"] = mopts[0].value
 	kids.append(_select_node("用哪件当材料", mopts, cfg_vals.get("absorb_mat"), "absorb_mat"))
@@ -601,6 +605,13 @@ func _find(nodes: Array, label: String, list_index := [-1]) -> Dictionary:
 
 
 ## ---- 配置异化（原版 configure） ----
+
+## 同名装备的下拉区分：名字后加「词条数、吸取数」
+static func _gear_label(i: Dictionary) -> String:
+	var n := XTianqiWeaponAbsorb.entries(i).size()
+	var a := XTianqiWeaponAbsorb.used(i)
+	return "%s（%d条%s）" % [str(i.name), n, "，吸%d" % a if a > 0 else ""]
+
 
 static func _opt(value, label: String) -> Dictionary:
 	return {"value": value, "label": label}
