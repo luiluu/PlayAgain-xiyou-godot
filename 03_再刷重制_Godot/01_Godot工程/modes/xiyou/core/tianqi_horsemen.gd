@@ -1431,6 +1431,21 @@ static func hp_damage(logic, u, t, value: float) -> float:
 	return value
 
 
+## 七印追加伤（疫、判决、落星、溢出、处决，T793）：不经 execute_hp_damage 的额外扣血也认骑士机制：生存战锁血、混子之盾累计。
+## 与 hp_damage 同口径，但不记「这次行动打过混子」（hit_knight，那是命中记账）；返回夹后的伤害
+static func extra_loss(logic, t, value: float) -> float:
+	if value <= 0.0 or not active(logic):
+		return value
+	var f := fight(logic)
+	if not is_same(t, f.knight):
+		return value
+	if str(f.mode) == "survival":
+		return minf(value, maxf(0.0, float(t.hp) - 1.0))
+	if str(f.line) == "plague":
+		_shield_hit(f, value, int(logic.turn))
+	return value
+
+
 ## XTianqiCombat.damage_mult：打到骑士身上的倍率（混子自我修养减伤 11%，嘲讽在时再 −22%；混子小弟C·喇叭在场时嘲讽削伤改 −33%）
 static func taken_mult(b) -> float:
 	var logic = active_logic()

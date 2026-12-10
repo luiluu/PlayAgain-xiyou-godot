@@ -1247,6 +1247,10 @@ static func _random_enemy(logic):
 static func _lose_hp(logic, t, n: float, logs: Array) -> void:
 	if n <= 0.0 or t == null or not t.is_alive():
 		return
+	n = XTianqiQiyinDragonRun.hp_damage(logic, t, n)  # T793：额外扣血也认首领机制锁——七首之龙只打到本段底
+	n = XTianqiHorsemen.extra_loss(logic, t, n)  # 生存战骑士锁血（留 1 点）、混子之盾累计；数值本身不变，只夹上限、记累计
+	if n <= 0.0:
+		return
 	var before: float = t.hp
 	var v: float = t.absorb_shield(n)
 	t.hp = maxf(0.0, t.hp - v)
