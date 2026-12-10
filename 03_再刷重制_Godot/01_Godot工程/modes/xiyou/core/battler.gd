@@ -26,6 +26,7 @@ static var FIX_RESTRICT_REMOVE := true
 ## hp／mp／tp 一写就作废只读窗口缓存（O-348）：被动的 HPUP／HPLW 等条件让能力值跟着资源变
 var hp := 0.0:
 	set(v):
+		v = XFleeSpirit.guard_hp(self, v)
 		if immortal and v > 0.0 and hp <= 0.0:
 			immortal_rescues += 1  # T232 R1：序列 IMMORTAL 下 0 血被救回（回血／复活）的次数，七印待定击倒认溢出用
 		if v > 0.0 and not revive_rolled.is_empty():
@@ -423,6 +424,11 @@ static var STATES_MEMO_XIYOU_KEY := true
 static func _states_memo_xiyou_tag() -> int:
 	if not STATES_MEMO_XIYOU_KEY:
 		return 0
+	if XActor.GATE_HOIST:  # T785：四项都是「开关 and 有当前档 and 不是天启篇」，档位只判一次，结果同下面逐项调
+		var cur := XState.current
+		if cur == null or XTianqi.active(cur):
+			return 0
+		return (1 if XXufeng.REWORK else 0) | (2 if XXiyouNerf.ENABLED else 0) | (4 if XQilinxing.ENABLED else 0) | (8 if XRimuru.REWORK else 0)
 	return (1 if XXufeng.xiyou_save_on() else 0) | (2 if XXiyouNerf.xiyou_save_on() else 0) | (4 if XQilinxing.xiyou_save_on() else 0) | (8 if XRimuru.xiyou_save_on() else 0)
 
 func _states_memo_list() -> Array:
@@ -560,6 +566,8 @@ func _tq_clamp_after_add() -> void:
 ## Game_BattlerBase.addNewState（不查抵抗）：死亡先 die，再进状态表、排序；魔冠的 addNewState 包装在这里。
 ## 谷雨强制归根被死亡抵抗挡下时也走这里（审查 31 P3-1）
 func add_new_state(id: int) -> void:
+	if id == 1 and XFleeSpirit.intercept_death(self):
+		return
 	var was_dead := state_ids.has(1)
 	if id == 1:
 		hp = 0.0
@@ -617,6 +625,8 @@ func _add_state(id: int, random: XRandomStream = null) -> void:
 	if id == XZhenqi.POJIA_STATE:
 		zq_pojia_rate = XZhenqi.pojia_rate()  # 本次行动者有破甲道法时 1−0.5×scale，否则 0.5
 	if id == 1:
+		if XFleeSpirit.intercept_death(self):
+			return
 		if state_ids.has(1) or immortal or traits_set(TRAIT_STATE_RESIST).has(1):
 			return
 		zq_pojia_rate = 0.5
@@ -832,6 +842,35 @@ func _state_mark_dirty(id: int) -> void:
 ## 依据：角色的技能表只从状态的特性 43 里读状态（native_skill_ids）；之后的心钢、云裳、异化、渡鸦／米拉、谷雨、屠苏／璇、吞噬、
 ## 专武吸取、套装、法宝、真气与天启篇的技能视图都不读身上的状态、特性、能力值、HP／MP／TP。特性表读状态只在 trait_objects 的状态段。
 ## 按状态表对象记，表换了重来；天启篇改写过的状态另记（XTianqiSkills.state_key）。
+## T774（奈叶进阶开场卡，仅西游档生效）：无特性、无 remove／leave 效果、apply 效果全为 counter_init 的状态
+## （如奈叶领域 1792～1799、1781～1786、1800～1807、1775）只写本人的 _stateCounter，不改技能／装备／特性／其他状态，
+## 不再归入 STATE_HARD（不炸 _skills_epoch／_hold_gen／_carry，也不强刷被动缓存）；false 回退为全部归 STATE_HARD。
+static var COUNTER_INIT_LIGHT := true
+static var _state_counter_init_only := {}
+
+static func _is_counter_init_only(id: int, st: Dictionary) -> bool:
+	var key := XTianqiSkills.state_key(id)
+	var hit = _state_counter_init_only.get(key)
+	if hit != null:
+		return bool(hit)
+	var traits: Array = st.get("traits", [])
+	var ok := id != 1 and id != XZhenqi.POJIA_STATE and not st.is_empty() and traits.is_empty()
+	if ok:
+		var has_apply := false
+		for e in st.get("effects", []):
+			var ph := str(e.get("phase", ""))
+			if ph in ["remove", "leave"]:
+				ok = false
+				break
+			if ph == "apply":
+				if str(e.get("op", "")) != "counter_init":
+					ok = false
+					break
+				has_apply = true
+		ok = ok and has_apply
+	_state_counter_init_only[key] = ok
+	return ok
+
 enum {STATE_LIGHT, STATE_TRAITS, STATE_HARD}
 static var _state_classes := {}
 static var _state_class_table = null
@@ -841,22 +880,26 @@ static func state_class(id: int) -> int:
 		_state_class_table = table
 		_state_classes = {}
 		_state_masks = {}
-	var key := XTianqiSkills.state_key(id)
+		_state_counter_init_only = {}
+	var ci_light := COUNTER_INIT_LIGHT and (XState.current == null or not XTianqi.active(XState.current))
+	var key := "%s|%d" % [str(XTianqiSkills.state_key(id)), 1 if ci_light else 0]
 	var hit = _state_classes.get(key)
 	if hit != null:
 		return hit
 	var st := state_rec(id)
 	var traits: Array = st.get("traits", [])
 	var cls := STATE_LIGHT if traits.is_empty() else STATE_TRAITS
-	if id == 1 or id == XZhenqi.POJIA_STATE or st.is_empty() or traits.any(func(t): return int(t.code) == TRAIT_SKILL_ADD) \
-			or (st.get("effects", []) as Array).any(func(e): return str(e.get("phase", "")) in ["apply", "remove", "leave"]):
+	var has_hard_phase := (st.get("effects", []) as Array).any(func(e): return str(e.get("phase", "")) in ["apply", "remove", "leave"])
+	if has_hard_phase and ci_light and _is_counter_init_only(id, st):
+		has_hard_phase = false
+	if id == 1 or id == XZhenqi.POJIA_STATE or st.is_empty() or traits.any(func(t): return int(t.code) == TRAIT_SKILL_ADD) or has_hard_phase:
 		cls = STATE_HARD
 	_state_classes[key] = cls
 	var mask := 0
 	for t in traits:
 		var code := int(t.code)
 		mask = -1 if code < 0 or code > 62 else mask | (1 << code)
-	_state_masks[key] = mask
+	_state_masks[XTianqiSkills.state_key(id)] = mask
 	return cls
 
 ## 状态带的特性码（按位，码 c 在第 c 位；超出 0～62 的算全部）。整批加减时只作废用到这些码的那几项（XActor._carry_slot）
@@ -867,8 +910,13 @@ static func state_trait_mask(id: int) -> int:
 
 ## 加减状态时跑状态自带的效果。整批加减（XActor.STATE_BATCH）里，效果是任意代码：跑之前把欠着的被动缓存都建好，
 ## 跑完按「有写入」算（跨步保留的表全部作废）。批外同原来。
+## T774：西游档纯 counter_init 状态只写 _stateCounter，不读被动缓存、不改技能与特性，只需推进 _read_gen／_write_gen。
 func _run_state_effect(phase: String, st: Dictionary) -> void:
 	if XActor._batch_depth > 0 and (st.get("effects", []) as Array).any(func(e): return str(e.get("phase", "")) == phase):
+		if phase == "apply" and COUNTER_INIT_LIGHT and (XState.current == null or not XTianqi.active(XState.current)) and _is_counter_init_only(int(st.get("id", 0)), st):
+			XStateEffects.run_one(phase, self, st)
+			XActor._read_gen += 1  # counter_init 只写 _stateCounter，不改技能／装备／特性：只作废只读能力值窗口，保留 _carry 跨步缓存
+			return
 		XActor.passive_flush_all()
 		XStateEffects.run_one(phase, self, st)
 		XActor.read_touch()

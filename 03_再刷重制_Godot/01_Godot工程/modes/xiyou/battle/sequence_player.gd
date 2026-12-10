@@ -38,6 +38,9 @@ var cmds: Array = []
 var done := false
 ## ACTION COMMON EVENT / COMMON EVENT 预约了公共事件：下一帧 BattleManager.updateEvent 占掉（事件本身不在这里执行）
 var _event_pending := false
+## T766 R2/R3：仅西游档李逍遥紧凑分片的 ACTION EFFECT（带 split_reactions 且 XXiaoyao.COMPACT_SEQ 为真）内含多次反击／反射时，
+## 第二次及之后的结果段暂存到此队列，等前一次反击／反射的播报横幅与动画等待完成后再继续播放，避免同帧互相覆盖；其余技能与天启篇不拆段
+var _pending_results: Array = []
 ## 正在执行的序列指令（读它的 moves 快照）
 var _cur: Dictionary = {}
 ## 一个物理帧里行动机走几步（1＝原版逐帧）。敌群事件里的强制行动在技能动画关着时快放（XBattleScene.FORCED_FAST，O-568）
@@ -108,6 +111,11 @@ func _busy() -> bool:
 func _step() -> void:
 	if _event_pending:
 		_event_pending = false
+		return
+	if not _pending_results.is_empty():
+		var batch := _pending_results
+		_pending_results = []
+		_play_results_chunk(batch)
 		return
 	if phase == "phaseChange":
 		if not _has(pos) or entries[pos].type == "seq_end":
@@ -351,6 +359,8 @@ func _exec(e: Dictionary) -> bool:
 			_event_pending = skill.get("effects", []).any(func(ef): return int(ef.get("code", 0)) == 44 and int(ef.get("dataId", 0)) > 0)
 			return false
 		"ACTION EFFECT":
+			if XXiaoyao.COMPACT_SEQ and bool(e.get("split_reactions", false)):
+				return not _play_results_chunk(_results())
 			_play_results(_results())
 			return true
 		"ANI WAIT", "ANIWAIT", "ANIMATION WAIT":
@@ -504,6 +514,33 @@ func _push_results(status: bool, open := true, close := true) -> void:
 		methods.append(["popBaseLine"])
 
 
+## 查找同一批结果中第二次反击／反射组的起始下标；不足两次时返回 -1
+static func _split_before_next_reaction(list: Array) -> int:
+	var seen := 0
+	for i in list.size():
+		var t := str(list[i].get("type", ""))
+		if t == "counter" or t == "reflect":
+			seen += 1
+			if seen >= 2:
+				# 若该反击是 after_hit（紧跟在触发它的主击 hit 后），连同前一条主击一起留给下一段，
+				# 保持 counter_next / after_hit_counter 外层 pushBaseLine/popBaseLine 成对
+				if t == "counter" and bool(list[i].get("after_hit", false)) and i >= 1 and str(list[i - 1].get("type", "")) == "hit" and not bool(list[i - 1].get("counter", false)):
+					return i - 1
+				return i
+	return -1
+
+
+## 播放一段 ACTION EFFECT 结果；若包含多次反击／反射，在第二次前拆段暂存并交还播放循环，返回 true 表示已拆段需让出本帧
+func _play_results_chunk(list: Array) -> bool:
+	var split := _split_before_next_reaction(list)
+	if split <= 0:
+		_play_results(list)
+		return false
+	_play_results(list.slice(0, split))
+	_pending_results = list.slice(split)
+	return true
+
+
 func _play_results(list: Array) -> void:
 	for i in list.size():
 		var l: Dictionary = list[i]
@@ -515,9 +552,10 @@ func _play_results(list: Array) -> void:
 				var counter_next: bool = i + 1 < list.size() and list[i + 1].type == "counter" and list[i + 1].get("after_hit", false)
 				var after_hit_counter: bool = i >= 1 and list[i - 1].type == "counter" and list[i - 1].get("after_hit", false)
 				# 倒下也算状态变化（MV 结算时附加了无法战斗状态，addedStateObjects 里有它）
-				# T780（可与 T766 共用）：安全中间段标 compact_hit 时跳过冗余 7 帧空日志等待（反击／反射／状态变化／阵亡／收尾段不标）
-				if not bool(l.get("compact_hit", false)):
-					_push_results(not (l.added.is_empty() and l.removed.is_empty()) or l.died, not after_hit_counter, not counter_next)
+				# T766／T780 共用：紧凑多段中间段标 compact_hit 且无状态变化、不涉反击外层配对时，跳过冗余 7 帧空日志等待
+				var has_status: bool = not (l.added.is_empty() and l.removed.is_empty()) or bool(l.died)
+				if not (bool(l.get("compact_hit", false)) and not has_status and not counter_next and not after_hit_counter):
+					_push_results(has_status, not after_hit_counter, not counter_next)
 				if l.has("wait_after"):
 					methods.append(["wait", l.wait_after])  # 小猫剑圣段间 WAIT 6（XCat.cast）
 			"counter":

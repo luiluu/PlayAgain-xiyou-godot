@@ -178,7 +178,193 @@ func _run() -> void:
 	await get_tree().process_frame
 	check("page closed", sc.absorb_page == null and not XAbyssMerchant.active)
 	sc.queue_free()
+
+	await _test_t779_xufeng_and_isolation(d1, d2)
 	_finish()
+
+
+## T779 回归：老西游档徐凤年补学 10455、W76/W94 吸取与已有词缀读档保真、其他专武角色与跨档缓存、天启篇零变化、回退开关
+func _test_t779_xufeng_and_isolation(d1: Dictionary, d2: Dictionary) -> void:
+	var was_rel_xf := XImportedBalance.RELEASE_XUFENG
+	var was_rel_rm := XImportedBalance.RELEASE_RIMURU
+	var was_sync := XAffixAbsorb.SYNC_ON_LOAD
+
+	# 1) 模拟 T411（11-23）解放徐凤年前的老西游档：152 与 166 已在 s.actors 中落盘，均无 10455
+	XImportedBalance.RELEASE_XUFENG = false
+	XImportedBalance.RELEASE_RIMURU = false
+	check("t779.owners_off", XActor.absorb_owners(76).is_empty() and XActor.absorb_owners(94).is_empty() and XActor.absorb_owners(93).is_empty())
+	var old_s := XState.new_game_blank()
+	old_s.set_switch(2494, true)
+	XState.current = old_s
+	old_s.party.assign([1])
+	old_s.actor(1)
+	var old_152 := old_s.actor(152)
+	old_152.change_level(75)
+	old_152.learn_skill(6216)
+	var old_166 := old_s.actor(166)
+	old_166.change_level(60)
+	var old_161 := old_s.actor(161)  # 禁用角色胡桃：始终不应学 10455
+	check("t779.old_no_10455", not old_152.skill_ids.has(10455) and not old_166.skill_ids.has(10455) and not old_161.skill_ids.has(10455))
+	var old_dict: Dictionary = JSON.parse_string(JSON.stringify(old_s.to_dict()))
+
+	# 恢复解放开关
+	XImportedBalance.RELEASE_XUFENG = true
+	XImportedBalance.RELEASE_RIMURU = true
+	check("t779.owners_on", XActor.absorb_owners(76) == [152] and XActor.absorb_owners(94) == [152] and XActor.absorb_owners(93) == [166])
+
+	# 2) 回退开关 SYNC_ON_LOAD = false：读档不补学 10455
+	XAffixAbsorb.SYNC_ON_LOAD = false
+	var s_off := XState.from_dict(old_dict.duplicate(true))
+	check("t779.rollback_off", not s_off.actor(152).skill_ids.has(10455) and not s_off.actor(166).skill_ids.has(10455))
+	XAffixAbsorb.SYNC_ON_LOAD = true
+
+	# 3) 开启后读老西游档：152 与 166 自动补学 10455，161 胡桃不误学
+	var s := XState.from_dict(old_dict.duplicate(true))
+	s.add_actor(152)
+	var xf := s.actor(152)
+	check("t779.healed_152", xf.skill_ids.has(10455))
+	check("t779.healed_166", s.actor(166).skill_ids.has(10455))
+	check("t779.skip_disabled_161", not s.actor(161).skill_ids.has(10455))
+	# 未持有 W76/W94 时 skills() 仍按原版不列 10455
+	check("t779.hidden_without_wpn", not xf.has_absorb_weapon() and not xf.skills().any(func(sk): return int(sk.id) == 10455))
+
+	# 4) 持有 W76 绣冬（含已有吸取词缀 d1）与 W94 合一：技能页可见、可用，打开吸取页能选到两把专武，并可继续吸取 d2 到槽位 2
+	var w76 := XGear.create("weapon", 76, s)
+	s.register_gear(w76)
+	xf.equips[0] = w76
+	var m_init := material_with(s, 1, d1)
+	check("t779.w76_absorb_slot1", XAffixAbsorb.absorb(s, w76, m_init, d1, 0) == "")
+	var w94 := XGear.create("weapon", 94, s)
+	s.register_gear(w94)
+	s.gear.append(w94)
+	check("t779.visible_with_wpn", xf.has_absorb_weapon() and xf.skills().any(func(sk): return int(sk.id) == 10455))
+
+	# 经存读档往返（触发 XXufeng.after_load + XAffixAbsorb.after_load）后：W76 已有吸取特效仍在，10455 仍在（JSON 把编号转成小数，按 db+int(id) 比）
+	var norm := func(arr: Array) -> Array:
+		return arr.map(func(x): return [str(x.db), int(x.id)] if x is Dictionary else null)
+	var s_rt := XState.from_dict(JSON.parse_string(JSON.stringify(s.to_dict())))
+	var xf_rt := s_rt.actor(152)
+	var w76_rt: Dictionary = xf_rt.raw_equip_list()[0]
+	var w76_view: Dictionary = xf_rt.equip_list()[0]
+	check("t779.rt_w76_kept", norm.call(XAffixAbsorb.absorptions(w76_rt)) == norm.call([d1]) and w76_view.has(XAffixAbsorb.VIEW_FLAG) and str(w76_view.note).contains(XAffixAbsorb.label(d1)), XAffixAbsorb.absorptions(w76_rt))
+	check("t779.rt_skill_present", xf_rt.skill_ids.has(10455) and xf_rt.skills().any(func(sk): return int(sk.id) == 10455))
+
+	# 技能页打开「其他」分类 → 选中 10455 → 打开吸取页看到 W76 与 W94 → 在 W76 槽位 2 吸取 d2
+	var sc := XSkillScene.new()
+	add_child(sc)
+	await get_tree().process_frame
+	sc.actor_index = s_rt.party.find(152)
+	var types := sc.types()
+	var idx5 := types.find(5)
+	check("t779.scene_has_type5", idx5 >= 0, types)
+	sc.type_index = idx5
+	var ents := sc.entries()
+	check("t779.scene_lists_10455", ents.any(func(sk): return int(sk.id) == 10455), ents.map(func(sk): return int(sk.id)))
+	check("t779.scene_usable_10455", sc.usable(XDB.rec("Skills", 10455)))
+	sc.open_absorb()
+	await get_tree().process_frame
+	var targets := XAffixAbsorb.targets(s_rt)
+	check("t779.targets_w76_w94", targets.any(func(t): return int(t.get("base", 0)) == 76) and targets.any(func(t): return int(t.get("base", 0)) == 94))
+	check("t779.page_rows_2", sc.absorb_page != null and sc.absorb_page.rows.size() == 2)
+	sc.absorb_page._close()
+	await get_tree().process_frame
+	sc.queue_free()
+
+	var m_slot2 := material_with(s_rt, 1, d2)
+	check("t779.w76_absorb_slot2", XAffixAbsorb.absorb(s_rt, w76_rt, m_slot2, d2, 1) == "")
+	check("t779.w76_both_kept", norm.call(XAffixAbsorb.absorptions(w76_rt)) == norm.call([d1, d2]), XAffixAbsorb.absorptions(w76_rt))
+
+	# 5) 其他有专武角色不受影响（如 122 狂刀 W2019、163 拳一 W90）
+	s_rt.add_actor(122)
+	var kd := s_rt.actor(122)
+	var w_kd := XGear.create("weapon", 2019, s_rt)
+	s_rt.register_gear(w_kd)
+	s_rt.gear.append(w_kd)
+	check("t779.other_kd_ok", kd.skill_ids.has(10455) and kd.has_absorb_weapon() and kd.skills().any(func(sk): return int(sk.id) == 10455))
+	check("t779.other_qiyu_owner", XActor.absorb_owners(90) == [163])
+
+	# 6) 天启篇零变化＋跨档（天启篇 → 西游档）不污染 absorb_owners 缓存
+	var tq := XState.new_game_blank()
+	tq.flags["tianqi"] = {"rules": 1}
+	XState._become_current(tq)
+	var tq_152 := tq.actor(152)
+	tq_152.skill_ids.erase(10455)
+	var tq_dict: Dictionary = JSON.parse_string(JSON.stringify(tq.to_dict()))
+	var tq_rt := XState.from_dict(tq_dict)
+	check("t779.tq_zero_change", not tq_rt.actor(152).skill_ids.has(10455) and XAffixAbsorb.after_load(tq_rt) == 0)
+	check("t779.tq_rimuru_excluded", XActor.absorb_owners(93).is_empty() and XActor.absorb_owners(76) == [152])
+	# 从天启篇直接读西游档：absorb_owners 立即切回西游档口径，152 与 166 专武都可识别
+	var xy_after_tq := XState.from_dict(old_dict.duplicate(true))
+	check("t779.cross_load_xy_owners", XActor.absorb_owners(76) == [152] and XActor.absorb_owners(93) == [166])
+	check("t779.cross_load_xy_healed", xy_after_tq.actor(152).skill_ids.has(10455) and xy_after_tq.actor(166).skill_ids.has(10455))
+
+	# 7) T779 R1 P2-1（与原版排序规则一致）：合成旧档徐凤年 skills=[6216, 8, 1] 通过 XSave.valid_data，
+	#    补学关闭时保留原序 [6216, 8, 1]（同父提交 a3b10d632）；开启时按原版 Game_Actor.prototype.learnSkill
+	#    （js/rpg_οbjects.js:4105-4112，installIntegratedV029Runtime.js:80,87）升序排为 [1, 8, 6216, 10455]
+	var synth_dict: Dictionary = old_dict.duplicate(true)
+	synth_dict.actors["152"].skills = [6216, 8, 1]
+	check("t779.r1.p2_1_valid", XSave.valid_data(synth_dict))
+	XAffixAbsorb.SYNC_ON_LOAD = false
+	var synth_off := XState.from_dict(synth_dict.duplicate(true))
+	var skills_off: Array = synth_off.to_dict().actors["152"].skills.map(func(v): return int(v))
+	check("t779.r1.p2_1_off_order", skills_off == [6216, 8, 1], skills_off)
+	XAffixAbsorb.SYNC_ON_LOAD = true
+	var synth_on := XState.from_dict(synth_dict.duplicate(true))
+	var skills_on: Array = synth_on.to_dict().actors["152"].skills.map(func(v): return int(v))
+	check("t779.r1.p2_1_mv_sort", skills_on == [1, 8, 6216, 10455], skills_on)
+
+	# 8) T779 R1 P2-2（两组父提交对照：固定开关 + 同进程先关解放预热缓存再开解放新建档入队）
+	#    8a) 固定开关关总回退：补学前后除 152/166 技能外无额外改动，且 152/166 不补学
+	XAffixAbsorb.SYNC_ON_LOAD = false
+	var fixed_off := XState.from_dict(synth_dict.duplicate(true))
+	var fixed_off_d := fixed_off.to_dict()
+	check("t779.r1.p2_2_fixed_off", not fixed_off.actor(152).skill_ids.has(10455) and not fixed_off.actor(166).skill_ids.has(10455) and fixed_off_d.actors["152"].skills.map(func(v): return int(v)) == [6216, 8, 1])
+	#    8b) 同进程切开关关总回退：先关解放并预热 W76 缓存，再开解放，新建西游档入队 152 → 与父提交 a3b10d632 一致（W76 所属为空、152 未学 10455）
+	XActor._absorb_src = null
+	XImportedBalance.RELEASE_XUFENG = false
+	check("t779.r1.p2_2_warm_off", XActor.absorb_owners(76).is_empty())
+	XImportedBalance.RELEASE_XUFENG = true
+	var sw_off_s := XState.new_game_blank()
+	sw_off_s.set_switch(2494, true)
+	XState.current = sw_off_s
+	sw_off_s.party.assign([1])
+	sw_off_s.add_actor(152)
+	check("t779.r1.p2_2_toggle_off_parent", XActor.absorb_owners(76).is_empty() and not sw_off_s.actor(152).skill_ids.has(10455))
+	#    8c) 开总开关后，同进程先关再开解放并新建西游档入队 152 → 缓存立即刷新，W76 所属 [152] 且 152 学会 10455
+	XAffixAbsorb.SYNC_ON_LOAD = true
+	XImportedBalance.RELEASE_XUFENG = false
+	check("t779.r1.p2_2_warm_on", XActor.absorb_owners(76).is_empty())
+	XImportedBalance.RELEASE_XUFENG = true
+	var sw_on_s := XState.new_game_blank()
+	sw_on_s.set_switch(2494, true)
+	XState.current = sw_on_s
+	sw_on_s.party.assign([1])
+	sw_on_s.add_actor(152)
+	check("t779.r1.p2_2_toggle_on_fixed", XActor.absorb_owners(76) == [152] and sw_on_s.actor(152).skill_ids.has(10455))
+
+	# 9) T779 R1 P3（双状态反例）：预先在西游状态建好缺 10455 的利姆露 166，再切当前档到天启状态，
+	#    向原西游状态调用 add_actor(166) → 按目标西游档资格补学 10455，且当前天启档 absorb_owners(93) 仍为空
+	var was_rm_gate := XImportedBalance.RIMURU_HORN_GATE
+	XImportedBalance.RIMURU_HORN_GATE = false
+	var xy_dual := XState.new_game_blank()
+	xy_dual.set_switch(2494, true)
+	XState._become_current(xy_dual)
+	xy_dual.party.assign([1])
+	var rm_dual := xy_dual.actor(166)
+	rm_dual.skill_ids.erase(10455)
+	check("t779.r1.p3_pre_no_10455", not rm_dual.skill_ids.has(10455) and not xy_dual.party.has(166))
+	var tq_dual := XState.new_game_blank()
+	tq_dual.flags["tianqi"] = {"rules": 1}
+	XState._become_current(tq_dual)
+	check("t779.r1.p3_cur_is_tq", XTextFix.tq_on() and XActor.absorb_owners(93).is_empty())
+	xy_dual.add_actor(166)
+	check("t779.r1.p3_dual_join_healed", xy_dual.party.has(166) and xy_dual.actor(166).skill_ids.has(10455))
+	check("t779.r1.p3_tq_not_polluted", XTextFix.tq_on() and XActor.absorb_owners(93).is_empty())
+	XImportedBalance.RIMURU_HORN_GATE = was_rm_gate
+
+	XImportedBalance.RELEASE_XUFENG = was_rel_xf
+	XImportedBalance.RELEASE_RIMURU = was_rel_rm
+	XAffixAbsorb.SYNC_ON_LOAD = was_sync
 
 
 func _finish() -> void:

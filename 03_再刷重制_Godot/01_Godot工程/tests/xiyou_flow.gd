@@ -237,7 +237,8 @@ func _run() -> void:
 	_check("menu_opened", menus.size() == 1)
 	if menus.size() == 1:
 		var m: XMenu = menus[0]
-		_check("menu_commands_like_original", m.command_names().size() == 18 and m.command_names()[0] == "物品" and m.command_names()[17] == "返回标题" and not m.command_names().has("一键存档"), m.command_names())
+		var cnames := m.command_names()
+		_check("menu_commands_like_original", cnames.size() == 19 and cnames[0] == "物品" and cnames.has("兑换码") and cnames[cnames.size() - 1] == "返回标题" and not cnames.has("一键存档"), cnames)
 		# 状态：先选人（光标到队伍窗），确定后进入状态页，关闭后回到指令窗
 		m._cmd_index = 3
 		m._ok()
@@ -254,8 +255,8 @@ func _run() -> void:
 		await _frames(3)
 		_check("menu_back_to_commands", m._mode == "command")
 		# 游戏结束窗口（只截图，选「取消」返回）
-		m._cmd_index = 17
-		m._cmd_top = 3
+		m._cmd_index = cnames.find("返回标题")
+		m._cmd_top = maxi(0, cnames.size() - XMenu.CMD_VISIBLE)
 		m._ok()
 		await _frames(3)
 		await _shot("07c_游戏结束.png")

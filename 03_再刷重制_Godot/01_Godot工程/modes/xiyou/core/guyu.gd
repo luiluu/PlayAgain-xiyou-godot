@@ -577,7 +577,7 @@ static func end_battle(logic, result: int) -> void:
 			all.append(s.actors[id])
 	for b in all:
 		b.hp = minf(b.hp, b.mhp)
-	if result == 0:
+	if result == 0 and not bool(logic.heartsteel_hangup):
 		roll_stone(logic)
 
 

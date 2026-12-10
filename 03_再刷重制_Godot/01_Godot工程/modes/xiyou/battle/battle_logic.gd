@@ -146,6 +146,15 @@ var message_responder: Callable
 ## makeUniqueNames：敌人 → 字母（出现时才分配）、原名 → 已分配个数
 var _letters := {}
 var _names_count := {}
+## 西游档挂机叠钢模式本场快照（T776，D341）：仅随机遇敌且当时叠钢挂机有效时置 true，整场不变
+var heartsteel_hangup := false
+## 叠钢模式本场绑定的挂机会话令牌（防战中停挂后重开把旧场重新绑到新会话）
+var heartsteel_session_id := 0
+## 战中检测到主动停挂或会话失效时置 true（不可逆，优先于胜利收口）
+var heartsteel_stop_requested := false
+## 叠钢模式请求一次性非胜利安全退场（无进展熔断／无可用佩戴者／战中主动停挂）与原因提示
+var heartsteel_exit := false
+var heartsteel_exit_reason := ""
 
 func setup(troop: int, s: XState, random_context: XBattleRandom = null) -> void:
 	XActor.batch_reset()
@@ -167,6 +176,13 @@ func setup(troop: int, s: XState, random_context: XBattleRandom = null) -> void:
 	surprise = false
 	encounter = false
 	drop_lock = false
+	heartsteel_hangup = false
+	heartsteel_session_id = 0
+	heartsteel_stop_requested = false
+	heartsteel_exit = false
+	heartsteel_exit_reason = ""
+	if has_meta("hs_progress"):
+		remove_meta("hs_progress")
 	_event_flags.clear()
 	_cleared.clear()
 	_cleared_used.clear()
@@ -306,6 +322,7 @@ func setup(troop: int, s: XState, random_context: XBattleRandom = null) -> void:
 	turn_start_logs.append_array(XRiftAlien.take_logs(self))  # 漩涡阶段异化：开场报哪只异化、丧钟倒数
 	turn_start_logs.append_array(XTianqiQiyinRule.take_logs(self))  # 七印祭坛：开场报本印规则
 	turn_start_logs.append_array(XTianqiXinmoTraits.take_logs(self))  # 天启篇心魔特点（T318）：开场报本段特点
+	turn_start_logs.append_array(XFleeSpirit.start_battle(self))  # T787：逃跑之灵登记已遇并播开战台词
 	random.phase = ""  # 布阵结束：之后（先手偷袭、回合内）取 rule
 
 func _new_lifecycle_resources() -> XResourceContext:
@@ -484,7 +501,17 @@ func run_seq_ce_checkpoint() -> Array:
 		if _runner == null:
 			break
 		while _runner != null:
+			var ce_batch := CMD313_BATCH and _runner.has_meta("common_event") and int(_runner.get_meta("common_event")) in [2478, 2479, 2480, 2481, 2482] and state != null and not XTianqi.active(state)
+			var _t774_hold_prev := XActor._hold_on
+			if ce_batch:
+				if XActor.SKILLS_HOLD:
+					XActor._hold_on = true
+				XActor.batch_begin()
 			var r := _runner.advance()
+			if ce_batch:
+				XActor.batch_end()
+				if not _t774_hold_prev and XActor._hold_on:
+					XActor.hold_off()
 			var rl := _runner.take_logs()
 			logs.append_array(rl)
 			match str(r.kind):
@@ -523,6 +550,9 @@ func _start_battle_effects() -> void:
 		for b in state.members():
 			if b != null and b.runtime_result is Dictionary and b.runtime_result.has("removedStates"):
 				b.runtime_result.removedStates = []
+	var _t774_hold_prev := XActor._hold_on
+	if CMD313_BATCH and state != null and not XTianqi.active(state) and XActor.SKILLS_HOLD:
+		XActor._hold_on = true  # T774：西游档开战阶段临时启用 T576 技能表保留，避免开战被动反复现算；末尾还原，保持 setup 后 _hold_on=false
 	XStateEffects.battle_units = {"actors": actors, "enemies": enemies}
 	XStateEffects.force_critical = false
 	XStateEffects.force_depth = 0
@@ -555,6 +585,8 @@ func _start_battle_effects() -> void:
 	battle_start_effects = {"members": snapshots, "journal": _battle_resources.journal.duplicate(true), "error": _battle_resources.error}
 	_battle_resources.publish()
 	_battle_resources = null
+	if not _t774_hold_prev and XActor._hold_on:
+		XActor.hold_off()
 
 func _operation_resources(b: XBattler) -> XResourceContext:
 	var resources := _action_resources if _action_resources != null else _battle_resources
@@ -691,6 +723,8 @@ func mark_views(entries: Array) -> Array:
 	return entries
 
 func is_won() -> bool:
+	if XFleeSpirit.has_fled(self):
+		return false
 	return alive(enemies).is_empty()
 
 ## 敌群事件 353 游戏结束（XBattleEventRunner）：之后按全军覆没收场（rules-gaps6，圣劫使 825 第 30 回合）
@@ -709,9 +743,9 @@ var abort_yield := false
 func abort_checks_end() -> bool:
 	return aborted and not abort_yield
 
-## 战斗该收场了：中止、全歼或全灭（循环与事件检查用；输赢各自另判）
+## 战斗该收场了：中止、逃跑之灵退场、叠钢退场、全歼或全灭（循环与事件检查用；输赢各自另判）
 func is_over() -> bool:
-	return aborted or is_won() or is_lost()
+	return aborted or XFleeSpirit.has_fled(self) or heartsteel_exit or is_won() or is_lost()
 
 func vars() -> Array:
 	return state.variable_array()
@@ -808,12 +842,13 @@ static func can_pay_hp(a: XBattler, skill: Dictionary) -> bool:
 
 ## 最大 MP 比例部分占整笔 MP 的份额（installSkillCostRuntime C.percentShare）
 static func percent_share(a: XBattler, skill: Dictionary) -> float:
-	var nc := note_costs(skill)
+	var cskill := XRaven.cost_skill(a, skill)
+	var nc := note_costs(cskill)
 	var per := float(nc.get("mpCostPer", 0.0))
 	if per <= 0.0:
 		return 0.0
 	var pct := a.mmp * per
-	var flat := maxf(0.0, float(nc.get("mpCost", skill.get("mpCost", 0))))
+	var flat := maxf(0.0, float(nc.get("mpCost", cskill.get("mpCost", 0))))
 	return pct / (pct + flat) if pct > 0.0 else 0.0
 
 ## installSkillCostRuntime 第 5 节：最大 MP 比例部分的合计减耗下限 −100%（挑战加耗最多 ×2）
@@ -833,6 +868,8 @@ func _skill_cost_floor(a: XBattler, skill: Dictionary, panel: bool) -> Dictionar
 		return cost
 	var share := percent_share(a, skill)
 	var r := consume_reduce(a, skill)
+	if XRaven.capped_mp_reduce(a, skill, a.mcr, r) != r:
+		return cost  # T775（R2）：西游档渡鸦专属主动技综合加耗已按 ×2.0 封顶，不再重复套 PERCENT_FLOOR
 	if share <= 0.0 or r >= PERCENT_FLOOR:
 		return cost
 	var floored := _skill_cost(a, skill, panel, PERCENT_FLOOR - r)
@@ -855,9 +892,10 @@ static func consume_reduce(a: XBattler, skill: Dictionary, shift := 0.0) -> floa
 func _skill_cost(a: XBattler, skill: Dictionary, panel: bool, shift: float) -> Dictionary:
 	if is_item(skill):
 		return {"mp": 0, "tp": 0}
-	var nc := note_costs(skill)
+	var cskill := XRaven.cost_skill(a, skill)
+	var nc := note_costs(cskill)
 	# YEP skillMpCost：(基础＋最大MP×比例)×mcr 向下取整、不低于 0；skillTpCost：基础＋最大TP×比例 向下取整
-	var mp := float(nc.get("mpCost", skill.get("mpCost", 0))) + a.mmp * float(nc.get("mpCostPer", 0.0))
+	var mp := float(nc.get("mpCost", cskill.get("mpCost", 0))) + a.mmp * float(nc.get("mpCostPer", 0.0))
 	if skill.has("mpCostCurrentRate"):
 		mp = floorf(a.mp * float(skill.mpCostCurrentRate))  # YEP <Custom MP Cost>（奈叶大招 5703～5709）：eval 把 cost 改写成 ⌊当前MP×比例⌋，再 ×mcr
 	var tp := float(nc.get("tpCost", skill.get("tpCost", 0))) + a.max_tp() * float(nc.get("tpCostPer", 0.0))
@@ -865,7 +903,8 @@ func _skill_cost(a: XBattler, skill: Dictionary, panel: bool, shift: float) -> D
 	cost = {"mp": XSkillMastery.cost(a, skill, "mp", int(cost.mp)), "tp": XSkillMastery.cost(a, skill, "tp", int(cost.tp))}  # YEP_SkillMasteryLevels skillMpCost／TpCost 包装
 	if a is XActor:
 		var reduce := consume_reduce(a, skill, shift)
-		cost.mp = floori(cost.mp * (1.0 - reduce / 100.0))
+		var mp_reduce := reduce if panel else XRaven.capped_mp_reduce(a, skill, a.mcr, reduce)
+		cost.mp = floori(cost.mp * (1.0 - mp_reduce / 100.0))
 		cost.tp = floori(cost.tp * (1.0 - reduce / 100.0))
 	cost = {"mp": XMira.cost(a, skill, int(cost.mp)), "tp": XMira.cost(a, skill, int(cost.tp))}  # 米拉禁忌 skillMpCost／skillTpCost 包装：主动技 ×0.75
 	cost.tp = XSukuna.tp_cost(a, skill, int(cost.tp))  # 宿傩 skillTpCost 包装：领域中解／捌减半（种族包装在外）
@@ -1263,6 +1302,10 @@ func _meets(e: XEnemy, act: Dictionary) -> bool:
 ## 智能AI开着（默认）——技能顺序表排了且能用就照表（XdRs_HangUp makeAction），否则 XSmartAI 选；没有可选的退回普通攻击。
 ## 智能AI关着——照表，否则普通攻击（XdRs_HangUp 的 makeAction 不再走 MV 原生评估）。
 func auto_battle_action(a: XActor) -> Array:
+	if heartsteel_hangup:
+		var hs := XHangUpHeartsteel.decide_actor_action(self, a)
+		if not hs.is_empty():
+			return hs
 	var guyu := XGuyu.auto_action(self, a)  # 谷雨 makeAutoBattleActions 包装（云裳之外：modules.json 谷雨第 37、云裳第 30）：固定判断压过挂机与智能 AI
 	if not guyu.is_empty():
 		return guyu
@@ -1528,6 +1571,7 @@ func _start_turn_body() -> void:
 	turn_start_logs.append_array(XTianqiQiyinRule.start_turn(self))  # 七印祭坛：献祭、星坠、寂静
 	turn_start_logs.append_array(XTianqiQiyinDragonRun.start_turn(self))  # 七首之龙：星坠等扣过后断首揭印、缓期到点倒下
 	turn_start_logs.append_array(XTianqiXinmoTraits.start_turn(self))  # 天启篇心魔特点（T319）：盗形双数回合剥增益、影劫蓄势、同堕重算队伍烙印
+	turn_start_logs.append_array(XFleeSpirit.on_turn_start(self))  # T787：逃跑之灵第 3 回合开始逃跑（及回合初 DoT 致死检查）
 
 
 ## 取出下一位行动者；本回合结束时返回 null。
@@ -1753,6 +1797,8 @@ func _act_body(u: XBattler, skill, target) -> Array:
 	logs.append_array(XTianqiXinmoTraits.take_logs(self))  # 天启篇心魔特点（T318）：骨裂叠层／震散；排在烙印之后，「印纹发亮」先于「借势同堕」（T323）
 	logs.append_array(XTianqiElementEffects.act_end(self, u, not skipped))  # 天启篇元素效果（T480）：零散段补掷、记完成的行动
 	XTianqiSuitFixed.end_action(self, u)  # T721：#24 饮魔整次行动收尾（确认剩余待定击杀并弹出外层帧）
+	XFleeSpirit.check_after_step(self)
+	logs.append_array(XFleeSpirit.take_logs(self))  # T787：逃跑之灵半血「手滑炼化」或致死逃跑记录
 	_sync_orders(before, true)
 	resolve_collapses()
 	logs.append_array(XTianqiBrand.after_act(self, u))  # T086-a 发作真换人／自动换回：行动收尾全部跑完、人还活着才和助力位对调
@@ -1878,6 +1924,8 @@ func end_turn() -> Array:
 	logs.append_array(XTianqiXinmoTraits.end_turn(self))  # 天启篇心魔特点（T318）：骨裂倒计时、逆流冲刷
 	if aud:
 		ahp = _audit_step("post_xinmo", ahp)
+	XFleeSpirit.check_after_step(self)
+	logs.append_array(XFleeSpirit.take_logs(self))  # T787：回合末持续伤害触发半血炼化或致死逃跑
 	_sync_orders(before, false)
 	resolve_collapses()
 	if aud:
@@ -2090,7 +2138,17 @@ func _drive_events_body() -> Array:
 				_check.moment[found] = true
 			_runner = XBattleEventRunner.new(self, pages[found].get("list", []), _check.first)
 			_runner.set_meta("page", found)
+		var ce_batch := CMD313_BATCH and _runner.has_meta("common_event") and int(_runner.get_meta("common_event")) in [2478, 2479, 2480, 2481, 2482] and state != null and not XTianqi.active(state)
+		var _t774_hold_prev := XActor._hold_on
+		if ce_batch:
+			if XActor.SKILLS_HOLD:
+				XActor._hold_on = true
+			XActor.batch_begin()
 		var r := _runner.advance()
+		if ce_batch:
+			XActor.batch_end()
+			if not _t774_hold_prev and XActor._hold_on:
+				XActor.hold_off()
 		var rl := _runner.take_logs()
 		logs.append_array(rl)
 		if end_turn_audit:
@@ -2245,6 +2303,9 @@ func make_unique_names() -> void:
 ## 重制原先每人再整套 refresh 一次：领域 CE2478 先拿 8 个状态（开战时一个都没有）再加 8 个，五人就是 80 次多余的 refresh，
 ## 装备、被动多的存档开战一顿。true＝照原版不另外 refresh；false＝每人再 refresh 一次（原来的做法）
 static var CMD313_NO_EXTRA_REFRESH := true
+## T774（奈叶进阶开场卡，仅西游档生效）：全队 313（如领域 CE2478／2479）进入 XActor.batch_begin／end，
+## 且在开战阶段即打开 XActor._hold_on，复用技能表、特性表与卸装检查；false 回退。
+static var CMD313_BATCH := true
 func _change_actor_state(p: Array) -> void:
 	var id := int(p[1]) if int(p[0]) == 0 else int(state.variable(int(p[1])))
 	var targets: Array = actors.duplicate() if id == 0 else []
@@ -2252,6 +2313,9 @@ func _change_actor_state(p: Array) -> void:
 		var a := state.actor(id)
 		if a != null:
 			targets = [a]
+	var batched := CMD313_BATCH and XActor._batch_depth == 0 and targets.size() > 1 and state != null and not XTianqi.active(state)
+	if batched:
+		XActor.batch_begin()
 	for a in targets:
 		if int(p[2]) == 0:
 			sequence_add_state(a, int(p[3]))
@@ -2260,6 +2324,8 @@ func _change_actor_state(p: Array) -> void:
 		if not CMD313_NO_EXTRA_REFRESH:
 			_refresh_battler(a)
 		a.runtime_result = XResourceContext.empty_result()  # command313 每人最后 actor.clearResult()：刚解除的状态之后的行动里可以再附加（参照 recast_skill_learned）
+	if batched:
+		XActor.batch_end()
 
 
 func _page_meets(page: Dictionary, turn_end: bool) -> bool:
@@ -2917,6 +2983,11 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 			if u.is_dead():
 				break
 			logs.append_array(mark_views(_invoke(u, skill, seg)))
+			XFleeSpirit.check_after_step(self)
+			if XFleeSpirit.has_fled(self):
+				break
+		if XFleeSpirit.has_fled(self):
+			break
 	# YEP 默认收尾序列 immortal: targets, false → removeImmortal 逐个 refresh
 	for t in targets + XTianqiWeakAffix.finish_targets(self).filter(func(x): return not targets.has(x)):  # 天启篇弱者专属词条：引导失效后回去打的原目标也收尾
 		t.param_refresh()
@@ -3135,7 +3206,11 @@ func _invoke(u: XBattler, skill: Dictionary, t: XBattler) -> Array:
 	# Game_Battler.setLastTarget（YEP invokeAction）：强制行动「上次目标」用
 	u.last_target_index = maxi(0, (actors if t.is_actor() else enemies).find(t))
 	var sure := certain_hit(u, skill)
-	var mrf := 0.0 if sure else (t.mrf if XDamage.is_magical(skill) else 0.0) + XDamage.element_reflect_rate(skill, u, t)  # 属性反弹不看命中类型
+	var yomi_no_cnt := XYomiJingliu.no_counter(u, skill)
+	var elem_ref := 0.0 if yomi_no_cnt else XDamage.element_reflect_rate(skill, u, t)
+	var mrf := 0.0 if sure else (t.mrf if XDamage.is_magical(skill) else 0.0) + elem_ref  # 属性反弹不看命中类型；T775 西游档黄泉 4 专属技免属性反弹（普通魔反按实际命中类型照旧）
+	if XHangUpHeartsteel.suppress_party_offense(self) and t.is_actor() and not u.is_actor():
+		mrf = 0.0
 	if _float("reflection") < mrf:
 		_reflecting = true  # 导入角色平衡：反射回行动者自己的结算照样缩放
 		var race_prev = XRaceBattle.derived_begin(self)  # 种族：反射是独立数值来源，不是原行动
@@ -3151,7 +3226,9 @@ func _invoke(u: XBattler, skill: Dictionary, t: XBattler) -> Array:
 			XGarou.applied(u, skill, u, r, true)  # 饿狼 apply 包装：反射回饿狼自己照样记帧，行动结束对自己加解析、进化 +1（DV，审查 42 P3-2，参照 raven_reflect_probe refg.*）
 			XRaven.applied(self, u, skill, u, r, true)  # 渡鸦 Game_Action.apply 包装：反射回渡鸦自己时同一个 Game_Action 照样记帧（鸦啄回 MP、黑暗侵蚀、狩猎／回响追加伤害落在渡鸦身上），原版实测 raven_reflect_probe
 		return [{"type": "reflect", "user": u, "target": t}] + rs
-	var cnt := t.cnt if XDamage.is_physical(skill) and t.is_alive() and not _restricted(t) and not sure and not XGarou.no_counter(t) and not XTianqiFukong.uncounterable(u) else 0.0  # 饿狼 itemCnt 包装：不被原生反击；T648 芙空红光路滞空不被反击（5.3 挂点 6）
+	var cnt := t.cnt if XDamage.is_physical(skill) and t.is_alive() and not _restricted(t) and not sure and not XGarou.no_counter(t) and not XTianqiFukong.uncounterable(u) and not yomi_no_cnt else 0.0  # 饿狼 itemCnt 包装：不被原生反击；T648 芙空红光路滞空不被反击（5.3 挂点 6）；T775 西游档黄泉 4 专属技免反击
+	if XHangUpHeartsteel.suppress_party_offense(self) and t.is_actor() and not u.is_actor():
+		cnt = 0.0
 	if cnt > 0.0:
 		var cut := XTianqiWeakB2.counter_cut(self, t)  # 天启篇弱者专属词条批 2B 布兰德瓦登「掷矛邀战」：戴着时扣掉反击 1162 那 30%（别的来源不动）
 		if cut > 0.0:
@@ -3501,6 +3578,9 @@ func _apply_core(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 	_action_resources = _new_lifecycle_resources()
 	if previous_resources != null:
 		_action_resources.boss_output = previous_resources.boss_output
+	var xiaoyao_light := XXiaoyao.is_light_fallback(self)
+	if xiaoyao_light:
+		_action_resources.light = true  # T766 A1：李逍遥退回逐段兜底期间免拍快照（仅西游档）
 	_action_resources.boss_output.enter_action(u, t)
 	_action_resources.labels = {u: "a"}
 	if u != t:
@@ -3551,7 +3631,7 @@ func _apply_core(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 		# YEP invokeAction 收尾：目标弹字后 subject().startDamagePopup()（反弹、均衡扣自己的血）；被反弹打死时状态块调 performCollapse
 		r.user_popups = user_shown
 		r.user_died = user_was_alive and u.is_dead()
-	r.effectJournal = _action_resources.journal.duplicate(true)
+	r.effectJournal = [] if xiaoyao_light else _action_resources.journal.duplicate(true)
 	r.formulaDiagnostic = _formula_outcome.get("diagnostic", "")
 	r.hp = r.hp if ESTABLISH_TRUE_POPUP and r.has("extra") else result.hpDamage
 	r.mp = result.mpDamage
@@ -4106,6 +4186,8 @@ func state_rate(b: XBattler, id: int) -> float:
 
 
 func _die(b: XBattler) -> void:
+	if XFleeSpirit.intercept_death(b):
+		return  # T787：逃跑之灵永不倒下，血量留 1 并当场逃跑
 	# Resource refresh has already performed death. Never clear permanent states or
 	# redraw the death duration when another gain/action observes the same corpse.
 	if not b.state_ids.has(DEATH_STATE):
@@ -4305,6 +4387,8 @@ func _elemental_king_drops() -> Array:
 
 func rewards() -> Dictionary:
 	tianqi_restore()  # T086-a：胜利结算前还原出战栏＋在场名单（读 actors 的套装金钱率等按发作前的位置）
+	if heartsteel_hangup:
+		return {"exp": 0, "gold": 0, "drops": []}  # T776 西游档挂机叠钢模式：不产出常规掉落、经验、金币及附加掉落
 	if XTianqiGojoTrial.no_rewards(self):
 		return {"exp": 0, "gold": 0, "drops": []}  # 天启篇五条悟专属试炼：没有任何战斗奖励
 	var exp := 0
@@ -4355,7 +4439,7 @@ func _difficulty_rates() -> Array:
 ## 敌人的掉落（MOG_TrPopUpBattle 把 makeDropItems 的结果存进 _treasure：倒下动画结束时抽一次，结算沿用同一份）。
 ## 挂机屏蔽掉落（XdRs，在 MOG 之内）与屏蔽掉落（SiShiTan PingBi，在 MOG 之外）都作用在这份结果上。
 func drops_of(e: XEnemy) -> Array:
-	if e.zq_trial_loot:
+	if heartsteel_hangup or e.zq_trial_loot:
 		return []
 	var id := stable_id(e)
 	if not _treasure.has(id):
@@ -4498,6 +4582,8 @@ func grant(r: Dictionary) -> Array:
 	if _rewards_granted:
 		return []
 	_rewards_granted = true
+	if heartsteel_hangup:
+		return []  # T776 西游档挂机叠钢模式：不发常规奖励与独立发物／成长，仅在 end_battle 保留心钢入账
 	if XTianqiGojoTrial.no_rewards(self):
 		return []  # 天启篇五条悟专属试炼：不发经验、金钱、掉落、法宝经验、真气等
 	_phase("grant")  # 天启篇钉住的本场：发奖里的规则取数（不朽之书、升级）走结算子流
@@ -4594,9 +4680,12 @@ func end_battle(result := -1) -> void:
 	XGojo.end_battle(self)  # 天启篇五条悟：清苍印赫印、领域
 	XRimuru.end_battle()  # 西游档利姆露：清出手快照（T708）
 	XTianqiFukong.end_battle(self)  # 天启篇芙空／咩咩子（T647）：清战斗内临时数据与下回合最先出手标记
-	XHubris.end_battle(self, result)  # 狂妄 endBattle 包装（在心钢外层）：胜利存盛名，清扬名
+	var hs := heartsteel_hangup
+	XHubris.end_battle(self, 1 if hs else result)  # 狂妄 endBattle 包装（在心钢外层）：胜利存盛名，清扬名（叠钢战不写盛名）
 	XHeartsteel.end_battle(result)  # 心钢 endBattle 包装：胜利存层数
-	XYunshang.end_battle(self, result)  # 云裳 endBattle 包装：不朽天丝，结清赊账、结束衣魂，清战斗数据、御风、余辉、符针
+	if hs and result == 0 and XHeartsteel.last_committed_gain > 0:
+		XHangUp.add_heartsteel_session_stacks(state, XHeartsteel.last_committed_gain, heartsteel_session_id)
+	XYunshang.end_battle(self, 1 if hs else result)  # 云裳 endBattle 包装：不朽天丝，结清赊账、结束衣魂，清战斗数据、御风、余辉、符针（叠钢战不发不朽天丝）
 	XBlackFlash.end_battle(self)  # 黑闪 endBattle 包装
 	XToji.end_battle(self)  # 甚尔 endBattle 包装：清形态
 	XMira.end_battle(state)  # 米拉 endBattle 包装：删黑龙形态等状态，清代价与劫火
@@ -4632,14 +4721,15 @@ func end_battle(result := -1) -> void:
 		b.hp = minf(b.hp, b.mhp)
 		b.mp = minf(b.mp, b.mmp)
 	# 原 endBattle 之后：利维坦锻造包装掷心之钢、再掷锻造锤（Map176 来源 108／165、570～575、20%），狂妄包装再掷狂妄（各 10%，不朽未知存在 454／455 胜利、每场一次）
-	_phase("end|heartsteel")  # 天启篇钉住的本场：心之钢、锻造锤、狂妄各掷各的结算子流
-	XHeartsteel.clear_reward(self, result)
-	_phase("end|forge")
-	XGrowthForge.award_core(self, result)
-	_phase("end|hubris")
-	XHubris.clear_reward(self, result)
+	if not hs:
+		_phase("end|heartsteel")  # 天启篇钉住的本场：心之钢、锻造锤、狂妄各掷各的结算子流
+		XHeartsteel.clear_reward(self, result)
+		_phase("end|forge")
+		XGrowthForge.award_core(self, result)
+		_phase("end|hubris")
+		XHubris.clear_reward(self, result)
 	_phase("")
-	XHonghuang.battle_ended(result)  # 洪荒 endBattle 包装：记胜负
-	XAbyssMerchant.battle_ended(result)  # 深渊商人 endBattle 包装：记胜负
-	XDemonCrown.finish(state, result)  # 魔冠 endBattle 包装（最外层，原 endBattle 之后）：胜利成长、掉落，遭遇序号＋1
+	XHonghuang.battle_ended(1 if hs else result)  # 洪荒 endBattle 包装：记胜负（叠钢战不触发权能掉落）
+	XAbyssMerchant.battle_ended(1 if hs else result)  # 深渊商人 endBattle 包装：记胜负（叠钢战不记战利品点）
+	XDemonCrown.finish(state, 1 if hs else result)  # 魔冠 endBattle 包装（最外层，原 endBattle 之后）：胜利成长、掉落，遭遇序号＋1（叠钢战不涨成长不掉落）
 	XWeakChallenge.after_end(state, weak_award)  # 弱者挑战：五名弱者通关混沌鸿蒙老祖 → 本局／全局标记、全员 10357、成就 142

@@ -76,6 +76,8 @@ static func original_data() -> void:
 	XStateEffects.FIX_ERUDITION_1450 = false  # T714 西游档智识护符显示与统计修正同属「按原版比要关」
 	XStateEffects.FIX_MYSTERY_1446_1448 = false  # T714 西游档神秘的构史诡秘降伤修正同属「按原版比要关」
 	XDamage.FIX_CONFIRM_NEG_CLAMP = false
+	XYomiJingliu.NO_COUNTER_T775 = false  # T775 西游档黄泉 4 专属技免反击同属「按原版比要关」
+	XRaven.original_data()  # T775 西游档渡鸦蓝耗与回蓝调整同属「按原版比要关」
 
 
 ## 真龙之力：1＋等级²×2%

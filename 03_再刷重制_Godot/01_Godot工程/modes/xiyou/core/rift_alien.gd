@@ -49,6 +49,9 @@ static var RELEASE_OPEN := true
 ## 本场无原生【守层者】时【求道者】按守层者类异化；联合战（798～814，已有原生【守层者】）不提升【求道者】。
 ## false＝回退到只认 rift_alien.json classes（【求道者】不异化）。仅西游档生效（on(s) 已含 not XTianqi.active(s)）。
 static var STAND_IN_GUARDIAN := true
+## T781 血条下方异化状态开关：true＝西游档异化怪在首领顶部血条和普通敌人血条下方显示异化状态与效果说明，
+## 开战战斗文字同步补一句效果；false＝回退到改前（血条下方不显示、开战日志不补效果句）。天启篇恒不生效。
+static var BAR_STATUS := true
 ## 测试用：≥0 时掉落的「掷中没有」和「选哪件本体」都取它
 static var force_drop := -1.0
 
@@ -367,7 +370,12 @@ static func apply(logic, list: Array) -> bool:
 		return false
 	for e in f.units:
 		var u: Dictionary = f.units[e]
-		_say(f, "漩涡的颜色渗进了%s：%s·%s。" % [e.original_name(), str(tier_info(str(u.tier)).name), str(kind_info(str(u.kind)).name)])
+		var lbl := short_label(str(u.tier), str(u.kind))
+		_say(f, "漩涡的颜色渗进了%s：%s。" % [e.original_name(), lbl])
+		if BAR_STATUS:
+			var eff := effect_text(str(u.tier), str(u.kind))
+			if eff != "":
+				_say(f, "%s效果：%s。" % [lbl, eff])
 		if str(u.kind) == "knell":
 			_say(f, "丧钟开始倒数：还剩 %d 回合。" % int(u.count))
 	return true
@@ -629,3 +637,162 @@ static func end(logic) -> void:
 		if e is XEnemy and e.has_meta(PARTS):
 			e.remove_meta(PARTS)
 	_logic_ref = null
+
+
+# ---- T781：血条下方异化状态文案（数值全部从 rift_alien.json 与当前级读取，不写死） ----
+
+static func _fmt_num(v: float) -> String:
+	var s := "%.4f" % v
+	while s.contains(".") and (s.ends_with("0") or s.ends_with(".")):
+		s = s.left(-1)
+	return s
+
+
+static func _fmt_pct(v: float) -> String:
+	return _fmt_num(snappedf(v * 100.0, 0.01)) + "%"
+
+
+## 短标签：级·种类（如「化形·战狂」）
+static func short_label(tier: String, kind: String) -> String:
+	var ti := tier_info(tier)
+	var ki := kind_info(kind)
+	if ti.is_empty() or ki.is_empty():
+		return ""
+	return "%s·%s" % [str(ti.name), str(ki.name)]
+
+
+## 效果说明（紧跟短标签显示，亦用于开战日志补句；所有数均按 json 与当前级 idx 取）
+static func effect_text(tier: String, kind: String) -> String:
+	var ti := tier_info(tier)
+	var ki := kind_info(kind)
+	if ti.is_empty() or ki.is_empty():
+		return ""
+	var idx := int(ti.idx)
+	var hp := float(ti.hp)
+	match kind:
+		"berserk":
+			var m := float(ki.mult[idx])
+			var hp_total := hp * m
+			var s := "全属性×%s（生命合计×%s）" % [_fmt_num(m), _fmt_num(hp_total)]
+			if idx >= 2:
+				s += "，每次受伤物攻 +%s" % _fmt_pct(float(ki.rage_per_hit))
+			return s
+		"lean":
+			var hd := float(ki.heal_down[idx])
+			var s := "生命×%s，在场时我方生命／法力回复 −%s" % [_fmt_num(hp), _fmt_pct(hd)]
+			if idx >= 2:
+				s += "，回合末再生失效"
+			return s
+		"gland":
+			var p := float(ki.poison[idx])
+			var turns := int(ki.turns)
+			if idx >= 2:
+				return "生命×%s，命中致毒 %d 回合（限 %d 层），回合末每层扣 %s 最大生命" % [_fmt_num(hp), turns, int(ki.stack_max), _fmt_pct(p)]
+			return "生命×%s，命中致毒 %d 回合（限 1 层），回合末扣 %s 最大生命" % [_fmt_num(hp), turns, _fmt_pct(p)]
+		"knell":
+			var cnt := int(ki.count[idx])
+			if idx >= 2:
+				return "生命×%s，每 %d 回合末令我方生命比例最低者倒下（无视即死免疫），其余我方损 %s 最大生命" % [_fmt_num(hp), cnt, _fmt_pct(float(ki.toll_loss))]
+			return "生命×%s，每 %d 回合末令我方生命比例最低者倒下（即死免疫可挡）" % [_fmt_num(hp), cnt]
+	return ""
+
+
+## 血条下方的标准显示标签（丧钟存活时附带实时剩余回合）
+static func bar_tag(tier: String, kind: String, count := -1) -> String:
+	var lbl := short_label(tier, kind)
+	if lbl == "":
+		return ""
+	if kind == "knell" and count > 0:
+		return "%s（剩 %d 回合）" % [lbl, count]
+	return lbl
+
+
+## 血条下方的整行文字
+static func bar_line(tier: String, kind: String, count := -1) -> String:
+	var tag := bar_tag(tier, kind, count)
+	var eff := effect_text(tier, kind)
+	if tag == "" or eff == "":
+		return ""
+	return "%s：%s" % [tag, eff]
+
+
+## 悬停或点按展开后的完整机制说明（交代触发时机、叠层上限、生效对象、倒下后结算）
+static func detail_lines(tier: String, kind: String, count := -1) -> Array[String]:
+	var ti := tier_info(tier)
+	var ki := kind_info(kind)
+	if ti.is_empty() or ki.is_empty():
+		return []
+	var idx := int(ti.idx)
+	var hp := float(ti.hp)
+	var out: Array[String] = [short_label(tier, kind)]
+	match kind:
+		"berserk":
+			var m := float(ki.mult[idx])
+			var hp_total := hp * m
+			out.append("开战生效：自身八项基础属性×%s，生命再×%s（合计×%s）。" % [_fmt_num(m), _fmt_num(hp), _fmt_num(hp_total)])
+			if idx >= 2:
+				out.append("受伤触发：每次受到生命伤害且存活时，自身基础物攻永久 +%s（无叠层上限）。" % _fmt_pct(float(ki.rage_per_hit)))
+		"lean":
+			var hd := float(ki.heal_down[idx])
+			out.append("开战生效：自身最大生命×%s。" % _fmt_num(hp))
+			if idx >= 2:
+				out.append("在场持续：存活期间，我方全体生命与法力回复减少 %s，且回合末生命与法力再生失效，荒年者倒下后解除。" % _fmt_pct(hd))
+			else:
+				out.append("在场持续：存活期间，我方全体生命与法力回复（含回合末再生）减少 %s，荒年者倒下后解除。" % _fmt_pct(hd))
+		"gland":
+			var p := float(ki.poison[idx])
+			var p0 := float(ki.poison[0])
+			var turns := int(ki.turns)
+			out.append("开战生效：自身最大生命×%s。" % _fmt_num(hp))
+			if idx >= 2:
+				out.append("命中触发：存活时造成生命伤害时，对目标附加中毒，每层持续 %d 回合，最多叠 %d 层（满层刷新最快到期层）。" % [turns, int(ki.stack_max)])
+				out.append("回合末结算：中毒的我方每层扣除 %s 最大生命（毒腺倒下后剩余层数按 %s 结算）。" % [_fmt_pct(p), _fmt_pct(p0)])
+			else:
+				out.append("命中触发：存活时造成生命伤害时，对目标附加中毒，持续 %d 回合，限 1 层（重复命中刷新回合）。" % turns)
+				if idx > 0:
+					out.append("回合末结算：中毒的我方每回合扣除 %s 最大生命（毒腺倒下后剩余回合按 %s 结算）。" % [_fmt_pct(p), _fmt_pct(p0)])
+				else:
+					out.append("回合末结算：中毒的我方每回合扣除 %s 最大生命。" % _fmt_pct(p))
+		"knell":
+			var cnt := int(ki.count[idx])
+			out.append("开战生效：自身最大生命×%s。" % _fmt_num(hp))
+			if idx >= 2:
+				out.append("回合末倒数：存活时每 %d 回合末触发并重置，令生命比例最低的 1 名我方倒下（无视即死免疫、不死与护盾）。" % cnt)
+				out.append("余波效果：同时令其余存活我方各损失 %s 最大生命（最低留 1 点生命）。" % _fmt_pct(float(ki.toll_loss)))
+			else:
+				out.append("回合末倒数：存活时每 %d 回合末触发并重置，令生命比例最低的 1 名我方倒下（即死免疫可挡，无视不死与护盾）。" % cnt)
+			if count > 0:
+				out.append("当前倒数：还剩 %d 回合。" % count)
+	return out
+
+
+## 读取某只敌人的异化状态展示包；没异化、开关关或天启篇存档一律返回 {}
+static func enemy_status(e, logic = null) -> Dictionary:
+	if not ENABLED or not BAR_STATUS or not (e is XEnemy):
+		return {}
+	if XState.current != null and XTianqi.active(XState.current):
+		return {}
+	var lg = logic if logic != null else active_logic()
+	if lg == null or not active(lg):
+		return {}
+	var u := unit(lg, e)
+	if u.is_empty():
+		return {}
+	var tier := str(u.get("tier", ""))
+	var kind := str(u.get("kind", ""))
+	var cnt := int(u.get("count", -1)) if kind == "knell" else -1
+	var tag := bar_tag(tier, kind, cnt)
+	var eff := effect_text(tier, kind)
+	if tag == "" or eff == "":
+		return {}
+	return {
+		"tier": tier,
+		"kind": kind,
+		"idx": int(u.get("idx", 0)),
+		"count": cnt,
+		"short": short_label(tier, kind),
+		"tag": tag,
+		"effect": eff,
+		"line": bar_line(tier, kind, cnt),
+		"details": detail_lines(tier, kind, cnt),
+	}

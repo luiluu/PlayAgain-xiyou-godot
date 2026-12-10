@@ -321,6 +321,7 @@ func _save() -> void:
 
 
 func _run() -> void:
+	XRaven.original_data()  # 原版对照：西游档渡鸦蓝耗与回蓝调整（T775）由 xiyou_t775_yomi_raven 核
 	var ref = JSON.parse_string(FileAccess.get_file_as_string(FIXTURE))
 	if not check("oracle_present", ref is Dictionary and ref.has("cases")):
 		return finish()
@@ -355,6 +356,8 @@ func _run() -> void:
 
 
 func finish() -> void:
+	XRaven.MP_TUNE_T775 = true
+	XRaven.clear_cache()
 	var passed := results.filter(func(r): return r.passed).size()
 	print("TEST_RESULT=" + JSON.stringify({"name": "xiyou_raven_battle", "passed": passed, "total": results.size()}))
 	get_tree().quit.call_deferred(0 if passed == results.size() else 1)

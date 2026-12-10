@@ -94,11 +94,12 @@ func run() -> Array:
 	_phase_entered = false
 	_performed_finish = false
 	_sync_state_reserves()
+	XXiaoyao.begin_action(logic, user, skill)
 	var seq: Dictionary = skill.yepSeq
 	for phase in PHASES:
 		if phase != "setup":
 			_checkpoint()
-			if logic.aborted or logic.game_over:
+			if logic.aborted or logic.game_over or XFleeSpirit.has_fled(logic):
 				break
 		_phase = phase
 		_phase_entered = false
@@ -113,6 +114,9 @@ func run() -> Array:
 		if _seq_open:
 			_phase_entered = true
 			logs.append({"type": "seq_phase", "phase": phase, "empty": list.is_empty()})
+		if XXiaoyao.compact_active(logic, user, skill) and (phase == "whole" or phase == "target"):
+			if XXiaoyao.run_compact_phase(self, phase, list):
+				continue
 		if phase == "target":
 			if XRimuru.compact_seq_active(logic, user, skill) and XRimuru.run_compact_target(self, list):
 				continue
@@ -128,6 +132,7 @@ func run() -> Array:
 					break
 		else:
 			_run_list(list)
+	XXiaoyao.end_action(logic)
 	if _seq_open:
 		logs.append({"type": "seq_end"})
 		_seq_open = false
@@ -160,6 +165,9 @@ func _run_list(list: Array) -> void:
 			_performed_finish = true
 		_gains = []
 		_command(upper, args)
+		XFleeSpirit.check_after_step(logic)
+		if XFleeSpirit.has_fled(logic):
+			_break = true
 		_sync_state_reserves()
 		if not _gains.is_empty():
 			mark.gains = _gains
@@ -331,6 +339,8 @@ func _action_effect(args: Array) -> void:
 	var list := make_targets(str(args[0])) if not args.is_empty() and str(args[0]) != "" else targets
 	if list != targets and repeat_fixed():
 		list = list.filter(func(x): return _group_once(x))
+	if XXiaoyao.run_action_effect(self, args, list):
+		return
 	# T268 天启篇命运编织者：终极命运逐段换属性、副属性抬下限收窄浮动（XTianqiSkills.seg_view；别的招 seg_on 为假，原记录照用）
 	var sk := XTianqiSkills.seg_view(user, skill, _seg_index()) if XTianqiSkills.seg_on(user, skill) else skill
 	_last_hit = false
@@ -391,7 +401,10 @@ func _checkpoint() -> void:
 	if not _pending_ce or forcing or not _seq_ce_enabled():
 		return
 	_pending_ce = false
+	var had_reserved := XBattleCommonEvent.direct_reserved(logic) > 0
 	var ev := logic.run_seq_ce_checkpoint()
+	if had_reserved or not ev.is_empty():
+		XXiaoyao.invalidate_damage_cache(logic)
 	if ev.is_empty():
 		return
 	if _seq_open:

@@ -385,10 +385,15 @@ func keep_base_cases() -> void:
 	check("keep.mod_rolls_higher_kept", low_id > 0 and up_ids == [int(mod_b.id), int(myth_b.id), low_id]
 		and XGear.quality(up) == XGear.quality(myth_rec) and str(up.meta.get("ici")) == str(myth_rec.get("meta", {}).get("ici")),
 		[low_id, up_ids, XGear.quality(up), up.meta.get("ici")])
-	# 普通掉落（不传 forced_affixes）照原版：后合的低品质行照旧覆写，不套保护
-	var plain := XGear.roll_item(XGear.template("armor", int(dA.id)), s, [{"kind": "suffix", "choices": [{"chance": 100, "ids": [int(myth_b.id)]}]},
-		{"kind": "suffix", "choices": [{"chance": 100, "ids": [low_id]}]}])
-	check("keep.plain_unprotected", XGear.quality(plain) == XGear.quality(XDB.rec("Armors", low_id)), [XGear.quality(plain)])
+	# 普通掉落（不传 forced_affixes）：T784 起西游档也保最高档（神话）；开关 QUALITY_TOP_V784 关掉时照原版，后合的低品质行覆写
+	var plain_rows := [{"kind": "suffix", "choices": [{"chance": 100, "ids": [int(myth_b.id)]}]},
+		{"kind": "suffix", "choices": [{"chance": 100, "ids": [low_id]}]}]
+	var plain := XGear.roll_item(XGear.template("armor", int(dA.id)), s, plain_rows.duplicate(true))
+	check("keep.plain_top_t784", XGear.quality(plain) == XGear.quality(myth_rec), [XGear.quality(plain)])
+	XGear.QUALITY_TOP_V784 = false
+	var plain_off := XGear.roll_item(XGear.template("armor", int(dA.id)), s, plain_rows.duplicate(true))
+	XGear.QUALITY_TOP_V784 = true
+	check("keep.plain_unprotected", XGear.quality(plain_off) == XGear.quality(XDB.rec("Armors", low_id)), [XGear.quality(plain_off)])
 	# 天启篇档不走保留：跟回退支一样只留买的那条
 	var d0: Dictionary = bases.Armors[0]
 	var b0: Dictionary = XAbyssMerchant.candidates("mod", "Armors")[0]
