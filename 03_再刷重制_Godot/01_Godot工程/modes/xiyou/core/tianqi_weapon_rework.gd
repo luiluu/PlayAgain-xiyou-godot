@@ -146,11 +146,16 @@ static func note_splash(u, skill, t, r: Dictionary, f: Dictionary) -> void:
 	f.t771_splash = pend
 
 
-## 行动收尾落溅射伤害，返回日志
+## 行动收尾落溅射伤害，返回日志。
+## T771 R1 P2-3：走 BattleLogic.horseman_strike（＝正常的 execute_hp_damage 入口：首领阶段锁／七首之龙段底、护盾、生存锁血与保命都在里面），
+## 不再直接改 HP；每个旁敌每条记账只结算一次，主目标被第三段打死照样溅射，溅射本身不再触发溅射（note_splash 只在 after_apply 里调）
 static func splash(logic, f: Dictionary) -> Array:
 	var logs := []
+	var u = f.get("u")
+	if u == null:
+		return logs
 	for p in f.get("t771_splash", []):
 		for e in logic.alive(logic.enemies):
 			if not is_same(e, p[0]):
-				XTianqiQiyinEffects._lose_hp(logic, e, float(p[1]), logs)
+				logs.append(logic.horseman_strike(u, e, f.skill, float(p[1]), false))
 	return logs

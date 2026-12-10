@@ -93,9 +93,15 @@ static func gear() -> Array:
 ## T784 R1 P2-1：当前是西游档时，列表里的装备按底子与全部词条最高档就地升品质（只升不降，同读档迁移；天启篇档不动），下次写盘随仓库落盘
 static func withdrawable_gear() -> Array:
 	var list := XAlienHide.filter_gear(gear().duplicate())
+	list = list.filter(func(e): return not _retired_gear(XState.current, e))  # T771 R1 P2-1：启封档不列停产专武，原物留仓库，西游档照常
 	for e in list:
 		XGear.upgrade_for_state(XState.current, e)
 	return list
+
+
+## T771 R1 P2-1：这件是不是启封档停产的专武（星级仓库跨档共用，西游档存入的专武启封档不能取出）
+static func _retired_gear(s: XState, rec: Dictionary) -> bool:
+	return XTianqiWeaponRework.blocks_gear(s, str(rec.get("kind", "")), int(rec.get("base", 0)))
 
 
 static func pets() -> Array:
@@ -167,8 +173,8 @@ static func withdraw_gear(s: XState, rec: Dictionary) -> bool:
 	last_error = ""
 	ensure_loaded()
 	var i := _gear.find_custom(func(e): return is_same(e, rec))
-	if i < 0 or XAlienHide.blocks_gear(rec):
-		return false
+	if i < 0 or XAlienHide.blocks_gear(rec) or _retired_gear(s, rec):
+		return false  # T771 R1 P2-1：停产专武启封档不能取，原物仍在仓库
 	var crown_block := XDemonCrown.star_withdraw_blocked(s, rec)  # T745 R1（P1-3）：头顶账本读不了时分不清本档跨档，原件先留在仓库
 	if crown_block != "":
 		last_error = crown_block

@@ -111,3 +111,19 @@
 
 - a92feb44f WIP：来源停产、机制改自带、专项
 - 收尾提交：旧测试改口径、发行空壳、交付单
+
+## R1 返修（小o 核退回 P2×3＋P3×1，本单配 Sonnet＋medium）
+
+- 已把 main（dev.1072，含 T681／T764／T783）合进本分支。冲突三处（`skill_rework.json`、`tianqi_skills.gd` 与 `天启篇数据校验.py` 的 tune 键序）都留两边，叠序 `…T645 → T783 → T771`。
+- P2-1 星级仓库：`XStarWarehouse.withdrawable_gear` 在启封档不列停产专武，`withdraw_gear` 直接拒绝，原物留在仓库；西游档照常列、照常取。专武带「不可存放」标记正常存入走不通，测试直接往共用仓库文件里放一件。
+- P2-2 深渊商人：`XTianqiMerchant.bodies`（寻宝、珍藏共用本体候选）排除停产武器，`draw` 抽中后再守一道（停产就报「装备生成失败，未扣除点数」）；西游原货架（`XAbyssMerchant`）没动。
+- P2-3 紫霞溅射：`XTianqiWeaponRework.splash` 改走 `BattleLogic.horseman_strike`（正常 `execute_hp_damage` 入口，过七首之龙段底、护盾、生存锁血），不再碰 `_lose_hp`；七印本身的 `_lose_hp` 没动。旁敌每段溅射只结算一次，主目标被第三段打死照样溅射，溅射自己不触发溅射。
+- P3-1：2774／2399 的 T771 卡面去掉「必中」、保留「第三段命中后…一半伤害」，命中口径跟 T783（物理命中）一致。
+- 专项 `xiyou_t771_weapon_rework` 116/116（新增 21 条）。改坏验证：去掉仓库过滤 → 3 条红；去掉商人候选过滤 → `r1m_bodies_treasure` 红；溅射改回 `_lose_hp` → 3 条红；卡面加回「必中」→ 1 条红。相关场景 `xiyou_star_warehouse`／`xiyou_merchant29`／`xiyou_t621_merchant`／`xiyou_tianqi_affix_roll`／`xiyou_tianqi_skills`／`xiyou_tianqi_qiyin_dragon_run`／`xiyou_tianqi_random` 全过，`天启篇数据校验.py` 通过。没跑大选测与云端。商人「成交再守一道」只有候选过滤被单独测到，守卫本身和候选过滤叠着，未单独做改坏。
+- **发放口清单**（不经 `XState.gain_gear` 直接 `register_gear`／`gear.append`）：
+  - 已守：星级仓库取出（`star_warehouse.gd`）、天启篇深渊商人（`tianqi_merchant.gd`）。
+  - 西游原货架 `abyss_merchant.gd:436`：西游档货架，启封档走天启篇货架；`ENABLED` 回退为原三档时池子里仍有停产武器，属开关回退行为，未改。
+  - 本档仓库 `warehouse.gd`：只存取本档已有的装备，不产生新件。
+  - 异化 `alienation.create`、`tianqi_alien_gear.create`：本体来自已过滤的 `drop_chances` 与固定池，复核认可；入口本身不拦，调用方传停产号会发，目前无此调用。
+  - 抱剑喵铃练习剑 `cat.gd`、云裳订单 `grant_spec`、七印装备 `tianqi_qiyin_equip.give`、天启篇奖励 `tianqi_rewards._give`、魔冠 `demon_crown`：发的都不是停产专武（练习剑／复制已有实例／七印自生成物）。
+  - 换武器、换装（`equipment.gd`、各角色 `s.gear.append(worn)`）只是换下的旧件放回背包，不新增。

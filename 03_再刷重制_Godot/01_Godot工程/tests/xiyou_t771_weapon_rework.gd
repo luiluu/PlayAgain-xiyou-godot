@@ -478,6 +478,161 @@ func _rollback() -> void:
 	XTianqiSkills.reload_table()
 
 
+# ---- 退回返修 R1（小o 核）：P2-1 星级仓库、P2-2 深渊商人、P2-3 紫霞溅射过首领段底、P3-1 卡面 ----
+
+const RETIRED_W := 52     # 停产专武：启封不能发、不能取
+const PLAIN_W := 2         # 普通武器：两档都照常
+
+func _fresh_wh() -> void:
+	XSave.dir_override = "user://test_t771_r1"
+	DirAccess.make_dir_recursive_absolute("user://test_t771_r1")
+	for f in ["star_warehouse.json", "star_warehouse.json.tmp", "star_warehouse.ksv"]:
+		DirAccess.remove_absolute("user://test_t771_r1".path_join(f))
+	XStarWarehouse.path_override = ""
+	XStarWarehouse._loaded_path = "<unloaded>"
+	XStarWarehouse._pending = []
+	XStarWarehouse._owners = {}
+	XStarWarehouse.last_error = ""
+	XStarWarehouse.o_save_now = true
+	XStarWarehouse.o_alien_reset = true
+	XStarWarehouse.o_block_bound = true
+	XStarWarehouse.o_withdraw_txn = true
+
+
+func _wh_has(base: int) -> bool:
+	return XStarWarehouse.gear().any(func(e): return int(e.get("base", 0)) == base)
+
+
+func _r1_warehouse() -> void:
+	_fresh_wh()
+	var sx := _xy([1, 8, 9, 10])
+	# 专武带「不可存放」标记，正常存入走不通；仓库文件是跨档共用的，直接放一件（等于西游档旧存入或旧版本留下的）
+	var bad := XGear.create("weapon", RETIRED_W, sx)
+	bad.erase("instanceId")
+	XStarWarehouse.gear().append(bad)
+	sx.gain_gear("weapon", PLAIN_W, 1)
+	var d2 := XStarWarehouse.deposit_gear(sx, sx.gear.back())
+	check("r1wh_deposit_xiyou", d2 == "" and _wh_has(RETIRED_W) and _wh_has(PLAIN_W), [d2, XStarWarehouse.last_error])
+	var st := _tq([13, 104, 106, 148])
+	check("r1wh_list_hides_retired", not XStarWarehouse.withdrawable_gear().any(func(e): return int(e.base) == RETIRED_W) and XStarWarehouse.withdrawable_gear().any(func(e): return int(e.base) == PLAIN_W))
+	var rec_bad: Dictionary = XStarWarehouse.gear().filter(func(e): return int(e.base) == RETIRED_W)[0]
+	check("r1wh_withdraw_refused", not XStarWarehouse.withdraw_gear(st, rec_bad) and not _has(st, RETIRED_W) and _wh_has(RETIRED_W))
+	var rec_ok: Dictionary = XStarWarehouse.gear().filter(func(e): return int(e.base) == PLAIN_W)[0]
+	check("r1wh_plain_withdraw", XStarWarehouse.withdraw_gear(st, rec_ok) and _has(st, PLAIN_W) and not _wh_has(PLAIN_W))
+	# 切回西游档：照常列、照常取
+	var sy := _xy([1, 8, 9, 10])
+	check("r1wh_xiyou_lists", XStarWarehouse.withdrawable_gear().any(func(e): return int(e.base) == RETIRED_W))
+	rec_bad = XStarWarehouse.gear().filter(func(e): return int(e.base) == RETIRED_W)[0]
+	check("r1wh_xiyou_withdraw", XStarWarehouse.withdraw_gear(sy, rec_bad) and _has(sy, RETIRED_W) and not _wh_has(RETIRED_W))
+	XSave.dir_override = ""
+
+
+func _r1_merchant() -> void:
+	var s := _tq([13, 104, 106, 148])
+	s.map_id = 160
+	s.flags[XAbyssMerchant.RUN_FLAG] = {"sequence": 1, "claimed": true, "appeared": true, "used": 0, "seed": 1,
+		"identity": {"key": "abyss:", "kind": "深渊商人"}}
+	var pool_bad := XAbyssMerchant.pool(s, "武器").filter(func(d): return XTianqiWeaponRework.retired("weapon", int(d.id)))
+	check("r1m_pool_has_retired", not pool_bad.is_empty(), pool_bad)  # 路线池里确有停产武器，下面的排除才有意义
+	for shelf in ["treasure", "collection"]:
+		check("r1m_bodies_" + shelf, not XTianqiMerchant.bodies(s, "武器", shelf).any(func(d): return XTianqiWeaponRework.retired("weapon", int(d.id))))
+	var got_bad := []
+	for seed_i in 60:
+		s.flags[XAbyssMerchant.RUN_FLAG].used = 0
+		s.flags[XAbyssMerchant.RUN_FLAG].seed = seed_i * 7919
+		XAbyssMerchant.ledger(s).balances["abyss:"] = 300
+		var got = XTianqiMerchant.draw(s, "treasure", "武器")
+		if got is Dictionary and XTianqiWeaponRework.retired("weapon", int(got.get("base", 0))):
+			got_bad.append(seed_i)
+	check("r1m_draw_never_retired", got_bad.is_empty() and not _retired_anywhere(s).any(func(b): return true), [got_bad, _retired_anywhere(s)])
+	# 西游档同路线：货架候选不动（停产只在启封）
+	var sx := _xy([1, 8, 9, 10])
+	sx.map_id = 160
+	check("r1m_xiyou_pool_same", XAbyssMerchant.pool(sx, "武器").filter(func(d): return XTianqiWeaponRework.retired("weapon", int(d.id))).size() == pool_bad.size())
+
+
+func _dragon_state() -> XState:
+	var s := _tq([70, 8, 9, 10], 40)
+	s.set_variable(20, 36)
+	s.flags.tianqi["line"] = "war"
+	XTianqiWarLine.progress(s)["stage"] = XTianqiWarLine.STAGE_DONE
+	XTianqiQiyin.set_current("")
+	return s
+
+
+## 七首之龙战斗里加一个普通敌人当主目标：紫霞对它放剑气，龙是旁敌
+func _dragon_battle(s: XState) -> XBattleLogic:
+	XEnemy.force_roll = 100.0
+	XTianqiQiyinDragonRun.prepare("jianxian")
+	var lg := XBattleLogic.new()
+	lg.elite_roll = 100.0
+	lg.setup(int(XTianqiQiyinDragonRun.fight_info().troop), s, XBattleRandom.create("0000000000000771"))
+	var foe := XEnemy.new().setup(1, 1)
+	foe.hp = foe.mhp
+	lg.enemies.append(foe)
+	return lg
+
+
+func _r1_splash() -> void:
+	var s := _dragon_state()
+	var lg := _dragon_battle(s)
+	var dragon := XTianqiQiyinDragonRun.dragon(lg)
+	check("r1s_dragon_active", XTianqiQiyinDragonRun.active(lg) and dragon != null and lg.enemies.size() == 2, lg.enemies.size())
+	if dragon == null:
+		return
+	var main: XEnemy = lg.enemies[1]
+	var floors: Array = XTianqiQiyinDragonRun.fight(lg).floors
+	var floor_hp := float(floors[0])
+	dragon.hp = floor_hp + 10.0   # 离本段底 10 点
+	main.hp = main.mhp
+	var zx := s.actor(70)
+	var logs := lg.act(zx, XDB.rec("Skills", 2774), main)
+	var hits := logs.filter(func(r): return r is Dictionary and r.get("type") == "hit" and is_same(r.get("target"), main))
+	var to_dragon := logs.filter(func(r): return r is Dictionary and r.get("type") == "hit" and is_same(r.get("target"), dragon))
+	check("r1s_three_hits", hits.size() == 3, hits.size())
+	check("r1s_dragon_floor_held", dragon.hp >= floor_hp and dragon.hp < floor_hp + 10.0 + 0.5 and is_equal_approx(dragon.hp, floor_hp) , [dragon.hp, floor_hp])
+	check("r1s_dragon_once", to_dragon.size() == 1 and float(to_dragon[0].hp) <= 10.0, to_dragon.size())
+	lg.end_battle(0)
+	# 主目标被第三段打死：照样溅射；护盾也吸收（走正常扣血）；旁敌只吃一次
+	var base := _battle(s)
+	var h := []
+	var zx2 := s.actor(70)
+	base.enemies[0].hp = base.enemies[0].mhp * 10.0
+	var l0 := base.act(zx2, XDB.rec("Skills", 2774), base.enemies[0])
+	for r in l0:
+		if r is Dictionary and r.get("type") == "hit" and is_same(r.get("target"), base.enemies[0]):
+			h.append(float(r.hp))
+	base.end_battle(0)
+	if h.size() == 3:
+		var b2 := _battle(s)
+		var z3 := s.actor(70)
+		b2.enemies[0].hp = h[0] + h[1] + 1.0
+		var others := []
+		for i in range(1, b2.enemies.size()):
+			others.append(b2.enemies[i].hp)
+		var l1 := b2.act(z3, XDB.rec("Skills", 2774), b2.enemies[0])
+		check("r1s_main_dead", b2.enemies[0].is_dead(), b2.enemies[0].hp)
+		var lost_ok := true
+		var times := []
+		for i in range(1, b2.enemies.size()):
+			var n := l1.filter(func(r): return r is Dictionary and r.get("type") == "hit" and is_same(r.get("target"), b2.enemies[i])).size()
+			times.append(n)
+			if not is_equal_approx(others[i - 1] - b2.enemies[i].hp, floorf(h[2] * 0.5)):
+				lost_ok = false
+		check("r1s_dead_main_still_splashes_once", lost_ok and times.all(func(n): return n == 1), [times, h])
+		b2.end_battle(0)
+	else:
+		check("r1s_baseline_hits", false, h)
+
+
+func _r1_text() -> void:
+	var d = XTianqiSkills.data()
+	for id in ["2774", "2399"]:
+		var desc := "\n".join(d.skills[id].get("desc", [])) if d.skills.has(id) else ""
+		check("r1t_%s_splash_text" % id, desc.contains("第三段命中后") and not desc.contains("必中"), desc)
+		check("r1t_%s_phys_hit" % id, int(d.skills[id].get("hit_type", 0)) == 1 and not bool(d.skills[id].get("certain_hit", false)), d.skills[id])
+
+
 func _run() -> void:
 	XMessageBox.auto = true
 	seed(20261210)
@@ -486,6 +641,10 @@ func _run() -> void:
 	_mechanics()
 	_west()
 	_rollback()
+	_r1_warehouse()
+	_r1_merchant()
+	_r1_splash()
+	_r1_text()
 	XState.current = null
 	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": total}))
 	get_tree().quit.call_deferred(0 if passed == total else 1)
