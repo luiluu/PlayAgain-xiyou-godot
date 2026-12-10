@@ -132,6 +132,12 @@ static func line(key: String, tier: int, grade: String, extra := {}) -> String:
 	return "".join(PackedStringArray(marks(key, tier, grade).map(func(m): return str(m.text)))) + b
 
 
+## 装备上一条词条的说明行：吸取来的（absorbed，T772）行首标〔吸〕。tier＝不带阶的条按第几阶算
+static func entry_line(a: Dictionary, tier := 1) -> String:
+	var t := line(str(a.get("key", "")), int(a.get("tier", tier)), str(a.get("grade", "normal")), a.get("extra", {}))
+	return ("〔吸〕" + t) if t != "" and bool(a.get("absorbed", false)) else t
+
+
 ## 正文颜色：极用金色，其余按层
 static func line_color(key: String, grade: String) -> int:
 	var g: Dictionary = data().get("grades", {}).get(grade, {})

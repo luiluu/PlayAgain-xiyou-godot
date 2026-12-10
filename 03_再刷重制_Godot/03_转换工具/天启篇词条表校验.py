@@ -248,9 +248,9 @@ def check_affix_table(data: dict, r: Report) -> None:
             and [x["tier"] for x in data["artifact_aura"]["tier_by_growth"]] == [2, 3, 4], data["artifact_aura"])
 
     # 槽数、层门槛、成色
-    r.check("各品质槽数 0/1/1/2/2/3/3", [t.slot_count(q) for q in ("putong", "youxiu", "jingliang", "shishi", "chuanshuo", "buxiu", "shenhua")]
-            == [0, 1, 1, 2, 2, 3, 3])
-    r.check("每件上限 特效 2、传说 1", t.layers["special"]["per_item_max"] == 2 and t.layers["legendary"]["per_item_max"] == 1)
+    r.check("各品质槽数 1～7（D339）", [t.slot_count(q) for q in ("putong", "youxiu", "jingliang", "shishi", "chuanshuo", "buxiu", "shenhua")]
+            == [1, 2, 3, 4, 5, 6, 7])
+    r.check("每件上限 特效 3、传说 2（逐品质另有上限）", t.layers["special"]["per_item_max"] == 3 and t.layers["legendary"]["per_item_max"] == 2)
     r.check("层门槛 特效史诗、传说不朽", t.layers["special"]["min_quality"] == "shishi" and t.layers["legendary"]["min_quality"] == "buxiu")
     r.check("极 3%", data["grade_odds"]["perfect"] == 0.03)
     fq = data["grade_odds"]["fine_by_quality"]

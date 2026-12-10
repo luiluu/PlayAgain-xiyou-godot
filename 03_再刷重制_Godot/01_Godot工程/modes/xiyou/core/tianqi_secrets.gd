@@ -1580,6 +1580,10 @@ static func ev54_tab_goods(s: XState, tab: String) -> Array:
 			if blk is Dictionary and top_floor >= int(blk.get("min_floor", 1)):
 				for g in blk.get("goods", []):
 					goods.append((g as Array).duplicate())
+	# T790 回退：YONGZHE_PLAN_C 关掉时勇者神剑 4543 回到第 13 层上架首位
+	if tab == "fabao" and top_floor >= 13 and not XTianqiGear.yongzhe_plan_c_on(s):
+		if not goods.any(func(x): return int(x[0]) == 2 and int(x[1]) == XTianqiGear.YONGZHE_ID):
+			goods.push_front([2, XTianqiGear.YONGZHE_ID, 0, 0])
 	# K8 丁一显式插槽（按楼层与页签追加货品，不依赖原版商品号猜页）
 	var extra := XTianqiSect.ev54_extra_goods(s, tab, top_floor)
 	for g in extra:
@@ -1595,6 +1599,7 @@ static func ev54_tab_goods(s: XState, tab: String) -> Array:
 	goods = XTianqiSect.shop_goods(s, EV54_MAP, EV54_EVENT, goods)
 	goods = XTianqiTrumpet.shop_goods(s, goods)
 	goods = XTianqiElements.shop_goods(s, EV54_MAP, goods)
+	goods = XTianqiWeaponRework.shop_goods(s, goods)  # T771 启封撤专武
 	return goods
 
 
@@ -1603,9 +1608,10 @@ static func ev54_menu(s: XState) -> Array:
 	if not ev54_on(s) or s == null:
 		return []
 	var top_floor := ev54_top_floor(s)
+	var fabao := "传承法宝" if XTianqiWeaponRework.on(s) else "法宝与专武"  # T771：专武停产后只剩法宝
 	var out := [
 		["修习功法", ["gongfa"]],
-		["法宝与专武" if top_floor >= 13 else "法宝与专武（第 13 层解锁）", ["tab", "fabao"]],
+		[fabao if top_floor >= 13 else fabao + "（第 13 层解锁）", ["tab", "fabao"]],
 		["神武装备" if top_floor >= 21 else "神武装备（第 21 层解锁）", ["tab", "divine"]],
 	]
 	if not ev54_tab_goods(s, "abyss").is_empty():

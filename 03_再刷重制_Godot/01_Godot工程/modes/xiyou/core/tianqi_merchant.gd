@@ -38,7 +38,10 @@ static func shelf(key: String) -> Dictionary:
 static func bodies(s: XState, g: String, shelf_key: String, affix := "") -> Array:
 	var sh := shelf(shelf_key)
 	return XAbyssMerchant.pool(s, g).filter(func(d):
-		var tpl := XGear.template("weapon" if str(d.db) == "Weapons" else "armor", int(d.id))
+		var kind := "weapon" if str(d.db) == "Weapons" else "armor"
+		if XTianqiWeaponRework.blocks_gear(s, kind, int(d.id)):
+			return false  # T771 R1 P2-2：启封停产的专武不当本体（寻宝、珍藏共用本体候选）
+		var tpl := XGear.template(kind, int(d.id))
 		if tpl.is_empty():
 			return false
 		var q := XTianqiAffixRoll.QUALITY_KEYS.find(XTianqiAffixRoll.quality_key(tpl))
@@ -90,6 +93,8 @@ static func draw(s: XState, shelf_key: String, g: String, affix := "") -> Varian
 		return "本路线没有能出%s的装备。" % ("这条传说词条" if shelf_key == "collection" else "特效词条")
 	var random := XTianqiRandom.merchant_roll(int(cur.seed), int(cur.used))
 	var d: Dictionary = list[mini(floori(float(random.call()) * list.size()), list.size() - 1)]
+	if XTianqiWeaponRework.blocks_gear(s, "weapon" if str(d.db) == "Weapons" else "armor", int(d.id)):
+		return "装备生成失败，未扣除点数。"  # T771 R1 P2-2：成交再守一道，停产专武不发
 	var saved_fn := XGear.roll_fn
 	XGear.roll_fn = random
 	var made := XGear.create("weapon" if str(d.db) == "Weapons" else "armor", int(d.id), s)

@@ -146,7 +146,7 @@ func _wh_state(tianqi := true, cap := 200) -> XState:
 		s.gain_item(p[0], p[1])
 	s.gain_gear("weapon", 2, 1)
 	s.gain_gear("weapon", 9, 1)
-	s.gain_gear("weapon", 52, 1)
+	s.gain_gear("weapon", 5, 1)  # T771：原来给 52（专武，启封停产）
 	s.gain_gear("weapon", 3, 1)
 	s.gain_gear("weapon", 4, 1)
 	s.gain_gear("armor", 2, 1)

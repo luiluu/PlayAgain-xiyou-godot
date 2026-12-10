@@ -46,6 +46,7 @@ func windowed() -> bool:
 
 func _run() -> void:
 	TestEnv.isolate("xiyou_tianqi_ring_style")
+	XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS = false  # T771 专武刻印停用；刻印球框的画法还在（回退用），这里开回退开关测
 	XUiSkin.FORCE = true
 	XUiSkin.motion_override = XUiSkin.Motion.OFF
 	XUiSkin.touch_override = 0

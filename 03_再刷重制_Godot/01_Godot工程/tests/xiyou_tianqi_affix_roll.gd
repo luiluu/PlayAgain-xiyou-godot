@@ -86,32 +86,33 @@ func _roll() -> void:
 	for i in 30:
 		var it := XGear.create("weapon", wid, s)
 		var list: Array = it.get("tianqi_affixes", [])
-		if list.size() == 3:
+		if list.size() == 7:
 			hits += 1
 		var keys := list.map(func(a): return str(a.key))
-		layers_ok = layers_ok and _layer_count(list, "special") <= 2 and _layer_count(list, "legendary") <= 1 and keys.size() == _unique(keys)
+		layers_ok = layers_ok and _layer_count(list, "special") <= 3 and _layer_count(list, "legendary") <= 2 and keys.size() == _unique(keys)
 		for a in list:
 			group_ok = group_ok and int(a.tier) == 4 and XTianqiAffixRoll.layer_candidates(it, str(T.affix(str(a.key)).layer)).has(str(a.key))
-	_check("mythic_three_slots", hits == 30, hits)
+	_check("mythic_seven_slots", hits == 30, hits)
 	_check("layer_caps_unique", layers_ok)
 	_check("slot_group", group_ok)
 	var one := XGear.create("weapon", wid, s)
-	_check("battle_reads", XTianqiAffixBattle.item_affixes(one).size() == 3)
-	_check("desc_lines", str(one.description).split("\n").size() >= 3, one.description)
-	# 全掷传说：一件只出 1 条传说，其余往下退
+	_check("battle_reads", XTianqiAffixBattle.item_affixes(one).size() == 7)
+	_check("desc_lines", str(one.description).split("\n").size() >= 7, one.description)
+	# 全掷传说：神话一件只出 2 条传说，其余往下退
 	var always_top := func(): return 0.999
 	var list2 := XTianqiAffixRoll.roll(XGear.template("weapon", wid), "weapon", "zhengdao", always_top)
-	_check("legendary_cap", _layer_count(list2, "legendary") == 1 and list2.size() == 3, list2)
+	_check("legendary_cap", _layer_count(list2, "legendary") == 2 and list2.size() == 7, list2)
 	# 传说品质（三阶）出不了传说词条：全掷传说也退到别的层
 	var epic4 := _find("weapon", 4, 3, "weapon")
 	_check("found_legend3", epic4 > 0)
 	if epic4 > 0:
 		var l3 := XTianqiAffixRoll.roll(XGear.template("weapon", epic4), "weapon", "zhengdao", always_top)
-		_check("epic_no_legendary", _layer_count(l3, "legendary") == 0 and l3.size() == 2, l3)
-	# 普通品质不掷；一阶不出特效
+		_check("epic_no_legendary", _layer_count(l3, "legendary") == 0 and l3.size() == 5, l3)
+	# 普通品质一条基础；一阶不出特效
 	var plain_id := _find("armor", 0, 1, "head")
 	if plain_id > 0:
-		_check("putong_none", not XGear.create("armor", plain_id, s).has("tianqi_affixes"))
+		var pt: Array = XGear.create("armor", plain_id, s).get("tianqi_affixes", [])
+		_check("putong_one_base", pt.size() == 1 and _layer_count(pt, "base") == 1, pt)
 	var epic1 := _find("armor", 3, 1, "body")
 	if epic1 > 0:
 		var ok := true
@@ -141,8 +142,8 @@ func _roll() -> void:
 	# 保证带指定词条（珍藏用）
 	var it2 := XGear.create("weapon", wid, s)
 	_check("ensure_legendary", XTianqiAffixRoll.ensure_affix(it2, "headhunter", func(): return 0.5)
-		and (it2.tianqi_affixes as Array).any(func(a): return str(a.key) == "headhunter") and _layer_count(it2.tianqi_affixes, "legendary") == 1
-		and (it2.tianqi_affixes as Array).size() == 3 and str(it2.description).contains("对精英、首领、守层者伤害"))
+		and (it2.tianqi_affixes as Array).any(func(a): return str(a.key) == "headhunter") and _layer_count(it2.tianqi_affixes, "legendary") <= 2
+		and (it2.tianqi_affixes as Array).size() == 7 and str(it2.description).contains("对精英、首领、守层者伤害"))
 	_check("ensure_wrong_group", not XTianqiAffixRoll.ensure_affix(it2, "bulwark", func(): return 0.5))
 
 

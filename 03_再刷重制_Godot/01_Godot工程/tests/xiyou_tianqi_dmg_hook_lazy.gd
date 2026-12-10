@@ -62,6 +62,11 @@ func _switches(on: bool) -> void:
 func _setup(group: Array, troop := 394, seals := [], learn := [], big_hp := true, rand_seed := "0000000000000293", no_skill_dmg := false) -> XBattleLogic:
 	var s := XTianqi.start_new_game(3, "lianyu", group.slice(0, 3))
 	XTianqi.take_pending()
+	s.random_master = XRandomStream.hex64(20261120)
+	s._equipment_random = null
+	s._world_random = null
+	s.orb_seed = 20261120
+	s.flags.tianqi["affix_roll_n"] = 0
 	for id in group:
 		XTianqi._joining = true
 		s.add_actor(int(id))

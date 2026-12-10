@@ -4,11 +4,11 @@ extends RefCounted
 ## XGear.roll_item 末尾调 apply：天启篇存档里新生成的武器、防具（掉落、商店、事件、深渊商人都经 XGear.create／roll_item）。
 ## - 原版随机词缀行在天启篇里不掷（设计稿 11 节：affix_rate 不再调用），必出的行（几率合计 ≥100）照原版合进装备，属于装备固有效果。
 ##   跳过的行不取预掷随机数，所以天启篇存档的装备随机流和原版对不上，原版档不受影响。
-## - 槽数按品质（普通 0、优秀／精良 1、史诗／传说 2、不朽／神话 3），阶按装备等级需求（<req_level>：1～29 一阶…70 以上四阶）。
+## - 槽数按品质（普通 1 到神话 7，每档 +1，D339；每件的特效／传说上限也按品质），阶按装备等级需求（<req_level>：1～29 一阶…70 以上四阶）。
 ## - 栏位组：武器、副手→兵器；头、甲、护手、腰带、裤、鞋→防具；项链、戒指→饰品。坐骑、神器栏不掷。
 ## - 通用法宝（没有角色限定、不是独特物件；cc/tianqi-artifact-aura）：50% 带一条光环（记 growth: true），阶按法宝等级／满级
 ##   （不到 1/3 二阶、不到 2/3 三阶、再往上四阶），XMagicWeapon.level_up 升级时 refresh_growth 重定阶、重写说明。专属法宝不掷。
-## - 项链先掷一次「是否光环」（二阶起 15%，占一个普通槽）。其余每槽按难度的层几率掷层，层不够格或到每件上限就按表里的退路往下找；
+## - 项链先掷一次「是否光环」（二阶起 15%，占一个普通槽）。其余每槽按难度的层几率掷层，层不够格或到每件上限就往低层退（XTianqiAffixTable.layer_tries）；
 ##   在「这一层 ∩ 本组标签 ∩ 这件还没有 ∩ 这一阶能出」里按权重抽（稀有词条权重低）；成色先掷极 3%，再按品质掷上品，其余普通。
 ## - 记在装备实例的 tianqi_affixes = [{key, tier, grade, extra}]（XTianqiAffixBattle 认这个键算效果），说明末尾加上每条一行（XTianqiAffixText）。
 ## 已经带天启篇词条或七印标记、净印／遗物的装备不掷。只认天启篇存档（XTianqiAffixBattle.on）。
@@ -106,9 +106,11 @@ static func apply(item: Dictionary, s: XState, rng := Callable()) -> void:
 	set_affixes(item, list)
 
 
-## 通用法宝：CP_MagicWeapon 的法宝、没有角色限定（<req_actors>）、不是独特物件（<KyoUnique>）
+## 通用法宝：CP_MagicWeapon 的法宝、没有角色限定（<req_actors>）、不是独特物件（<KyoUnique>）；T790 方案 C 排除勇者神剑 4543
 static func general_artifact(item: Dictionary) -> bool:
 	if not XMagicWeapon.is_magic(item) or int(item.get("etypeId", 0)) != 13:
+		return false
+	if XTianqiGear.no_aura_fabao(item):
 		return false
 	var note := str(item.get("note", ""))
 	return not note.contains("<req_actors") and not note.contains("<KyoUnique") and not XEquipment.is_exclusive(item)
@@ -156,7 +158,7 @@ static func set_affixes(item: Dictionary, list: Array) -> void:
 	item["tianqi_affixes"] = list
 	var lines := PackedStringArray()
 	for a in list:
-		var t := XTianqiAffixText.line(str(a.key), int(a.tier), str(a.grade), a.get("extra", {}))
+		var t := XTianqiAffixText.entry_line(a, int(a.tier))
 		if t != "":
 			lines.append(t)
 	var d := str(item.tianqi_desc_base)
@@ -172,7 +174,7 @@ static func layer_candidates(item: Dictionary, layer: String) -> Array:
 	return T.candidates(layer, T.slot_group(slot)).filter(func(a): return T.available(a, tier))
 
 
-## 保证这件带一条 key（已带就不动）：同层已有的（传说每件 1 条）换掉，否则有空槽就加，没有就换掉最后一条基础词条
+## 保证这件带一条 key（已带就不动）：同层到每件上限的换掉那一层最后一条，否则有空槽就加，没有就换掉最后一条基础词条
 static func ensure_affix(item: Dictionary, key: String, rng: Callable) -> bool:
 	if not layer_candidates(item, str(T.affix(key).get("layer", ""))).has(key):
 		return false
@@ -182,8 +184,8 @@ static func ensure_affix(item: Dictionary, key: String, rng: Callable) -> bool:
 	var layer := str(T.affix(key).get("layer", ""))
 	var e := _entry(key, tier_of(item), quality_key(item), rng)
 	var same := -1
-	var cap = T.layer(layer).get("per_item_max")
-	if cap != null and list.filter(func(a): return str(T.affix(str(a.key)).get("layer", "")) == layer).size() >= int(cap):
+	var cap := T.per_item_max(layer, quality_key(item))
+	if cap >= 0 and list.filter(func(a): return str(T.affix(str(a.key)).get("layer", "")) == layer).size() >= cap:
 		for i in list.size():
 			if str(T.affix(str(list[i].key)).get("layer", "")) == layer:
 				same = i
@@ -237,16 +239,12 @@ static func roll(item: Dictionary, slot: String, difficulty: String, rng: Callab
 			if r < acc:
 				layer = k
 				break
-		var tries: Array = [layer]
-		for k in T.data().get("layer_fallback", []):
-			if not tries.has(k):
-				tries.append(k)
 		var key := ""
-		for k in tries:
+		for k in T.layer_tries(layer, odds):
 			if not allowed.has(k):
 				continue
-			var cap = T.layer(k).get("per_item_max")
-			if cap != null and int(count.get(k, 0)) >= int(cap):
+			var cap := T.per_item_max(k, q)
+			if cap >= 0 and int(count.get(k, 0)) >= cap:
 				continue
 			key = _pick(T.candidates(k, group).filter(func(a): return not picked.has(a) and T.available(a, tier)), rng)
 			if key != "":

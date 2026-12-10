@@ -220,7 +220,7 @@ func _true_seal() -> void:
 	_check("寻常真印 5%", not x.set_pieces[0].true_seal)
 	var p := _boss(_st({"set_miss": {"bai": 20}, "true_miss": 30}))
 	_check("全局连续 30 件没出，下一件必是真印", p.set_pieces[0].true_seal and p.state.true_miss == 0 and p._rng.count("qiyin_true_seal") == 0)
-	_check("真印三条全极、不抽成色", p.set_pieces[0].grades == ["ji", "ji", "ji"] and p._rng.count("qiyin_grade") == 0)
+	_check("真印前三条极、后四条保底上品", p.set_pieces[0].grades == ["ji", "ji", "ji", "shangpin", "shangpin", "shangpin", "shangpin"] and p._rng.count("qiyin_grade") == 4)
 	var q := _boss(_st({"set_miss": {"bai": 20}, "true_miss": 29}))
 	_check("29 件时还会空", not q.set_pieces[0].true_seal and q.state.true_miss == 30)
 	# 武器和套装件共用一个计数，按掉落顺序
@@ -232,9 +232,9 @@ func _true_seal() -> void:
 
 
 func _grades_parts() -> void:
-	var g := _boss(_st({"set_miss": {"bai": 20}}), {"qiyin_grade": [0.0, 0.6, 0.85]})
-	_check("成色：普通 50% 上品 30% 极 20%", g.set_pieces[0].grades == ["putong", "shangpin", "ji"], g.set_pieces[0].grades)
-	_check("非真印抽 3 次成色", g._rng.count("qiyin_grade") == 3)
+	var g := _boss(_st({"set_miss": {"bai": 20}}), {"qiyin_grade": [0.0, 0.6, 0.85, 0.0, 0.0, 0.0, 0.0]})
+	_check("成色：普通 50% 上品 30% 极 20%", g.set_pieces[0].grades == ["putong", "shangpin", "ji", "putong", "putong", "putong", "putong"], g.set_pieces[0].grades)
+	_check("非真印抽 7 次成色", g._rng.count("qiyin_grade") == 7)
 	# 部位权重：已有减半
 	var a := _boss(_st({"set_miss": {"bai": 20}}), {"qiyin_part": [0.1]}, "bai", "jianxian", ["head"])
 	var b := _boss(_st({"set_miss": {"bai": 20}}), {"qiyin_part": [0.1]}, "bai", "jianxian", [])
@@ -381,8 +381,7 @@ func _melt_dismantle_exchange() -> void:
 	_check("熔：真印和真印可以", D.melt_check({"kind": "set", "seal": "bai", "part": "head", "true_seal": true},
 		{"kind": "set", "seal": "bai", "part": "head", "true_seal": true}, 3).ok)
 	var wa := {"kind": "weapon", "seal": "bai", "wtype": "弓弩", "true_seal": false}
-	_check("熔：武器同类可以", D.melt_check(wa, wa.duplicate(), 3).ok)
-	_check("熔：武器类不同", D.melt_check(wa, {"kind": "weapon", "seal": "bai", "wtype": "暗器", "true_seal": false}, 3).reason == "wtype_mismatch")
+	_check("熔：武器不收", D.melt_check(wa, wa.duplicate(), 3).reason == "kind_mismatch")
 	_check("熔：套装件不能和武器", D.melt_check(a, wa, 3).reason == "kind_mismatch")
 	_check("熔：不能自己熔自己", D.melt_check({"id": 7, "kind": "set", "seal": "bai", "part": "head"}, {"id": 7, "kind": "set", "seal": "bai", "part": "head"}, 3).reason == "same_item")
 	_check("分解：套装件 2、武器 10", D.dismantle_value(a) == 2 and D.dismantle_value(wa) == 10)
@@ -390,7 +389,7 @@ func _melt_dismantle_exchange() -> void:
 	_check("分解：不认识的 0", D.dismantle_value({"kind": "ring"}) == 0)
 	var ex := D.exchange("set", "hong", 20, ["head"], Tape.new({"qiyin_exchange_part": [0.1]}))
 	_check("兑换套装件 20 个：本印、部位照减半、不是真印", ex.ok and ex.cost == 20 and ex.item.seal == "hong" and ex.item.part == "body"
-		and not ex.item.true_seal and ex.item.grades.size() == 3, ex)
+		and not ex.item.true_seal and ex.item.grades.size() == 7, ex)
 	_check("兑换套装件印屑不够", D.exchange("set", "hong", 19, [], Tape.new()).reason == "no_shards")
 	var ew := D.exchange("weapon", "zhen", 100, [], Tape.new({"qiyin_exchange_wtype": [1]}))
 	_check("兑换武器 100 个：自选印、类型在该印里随机", ew.ok and ew.cost == 100 and ew.item.wtype == "书" and not ew.item.true_seal, ew)

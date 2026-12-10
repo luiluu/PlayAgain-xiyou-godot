@@ -286,7 +286,7 @@ func _reward() -> void:
 	var d := XTianqiQiyinDragonRun.state(s)
 	var set_items: Array = p.bag.filter(func(i): return str(i.kind) == "set")
 	_check("reward_true_set", set_items.size() == 1 and str(set_items[0].seal) == "xun" and bool(set_items[0].true_seal)
-		and set_items[0].grades.all(func(g): return str(g) == "ji") and not bool(set_items[0].revealed), p.bag)
+		and set_items[0].grades.size() == 7 and set_items[0].grades.slice(0, 3).all(func(g): return str(g) == "ji") and not set_items[0].grades.has("putong") and not bool(set_items[0].revealed), p.bag)
 	_check("reward_blood", int(d.blood_stock) == 1 and _has(host, "龙血 1 瓶"))
 	_check("reward_rift_closed", str(d.rift) == "none" and bool(d.first_kill))
 	_check("reward_show_drop", XTianqiQiyinShow.played.any(func(r): return r.kind == "drop" and r.seal == "xun" and r.true_seal))

@@ -134,6 +134,30 @@ static func slot_count(quality_key: String) -> int:
 	return int(_find("qualities", quality_key).get("slots", 0))
 
 
+## 这一层在这个品质的装备上每件最多几条（qualities.per_item_max，没写回落到层自己的上限）；-1＝不限
+static func per_item_max(layer_key: String, quality_key: String) -> int:
+	var v = _find("qualities", quality_key).get("per_item_max", {}).get(layer_key, layer(layer_key).get("per_item_max"))
+	return -1 if v == null else int(v)
+
+
+## 品质键 → 这个品质的武器能吸取几次（T772）
+static func absorb_count(quality_key: String) -> int:
+	return int(_find("qualities", quality_key).get("absorb", 0))
+
+
+## 掷到 layer 层时依次试哪些层：先本层，再按退路表往低层退；低层都空了才往高层找（难度几率 0 的层不给）
+static func layer_tries(layer_key: String, odds: Dictionary) -> Array:
+	var order: Array = data().get("layer_fallback", [])
+	var at := order.find(layer_key)
+	var out: Array = [layer_key]
+	for i in range(at + 1, order.size()):
+		out.append(order[i])
+	for i in range(at - 1, -1, -1):
+		if float(odds.get(order[i], 0.0)) > 0.0:
+			out.append(order[i])
+	return out
+
+
 static func quality_layers(quality_key: String) -> Array:
 	return _find("qualities", quality_key).get("layers", [])
 

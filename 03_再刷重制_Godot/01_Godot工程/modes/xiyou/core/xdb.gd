@@ -212,7 +212,11 @@ static func rec(name: String, id: int) -> Dictionary:
 	if name == "Enemies" and XTianqiSect.has_enemy(XState.current, id):
 		return XTianqiSect.enemy_rec(id, t)  # 天启篇教派连带内容（包丙）：老钱／小钱及打手
 	if name == "Armors" and XTianqiGear.touches_element_fabao(id):
-		return XTianqiGear.element_fabao_rec(id, t)  # 天启篇系别法宝（T442）：4543～4552 改写＋表外水/风 8101/8102
+		return XTianqiGear.element_fabao_rec(id, t)  # 天启篇系别法宝（T442/T790）：4543～4552 改写＋表外水/风 8101/8102
+	if name == "Armors" and XTianqiGear.touches_xiandao_armor(id):
+		return XTianqiGear.xiandao_armor_rec(id, t)  # 天启篇仙道模式 5198 破虚（T790）
+	if name == "States" and XTianqiGear.touches_xiandao_state(id):
+		return XTianqiGear.xiandao_state_rec(id, t)  # 天启篇仙道模式 State 1223 破虚（T790）
 	if id >= t.size() and XTianqiOrbs.has_new(name, id):
 		return XTianqiOrbs.new_rec(id, t)  # 天启篇宝珠水、风两族（T518，表外号段 3301～3310）
 	if id >= t.size() and XTianqiJinran.has_new(name, id):

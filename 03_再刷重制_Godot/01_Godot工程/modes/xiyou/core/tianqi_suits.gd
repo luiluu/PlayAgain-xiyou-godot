@@ -293,6 +293,8 @@ static func suit_tier(a, suit_id: int) -> int:
 			continue
 		var t := XTianqiAffixRoll.tier_of(e)
 		out = t if out == 0 else mini(out, t)
+	if out > 0:
+		out = maxi(out, XTianqiSuitEnd.min_tier(suit_id))  # T762：2 件配方饰品套最低按表里的阶算（小表＋回退开关）
 	return out
 
 

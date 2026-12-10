@@ -162,6 +162,7 @@ func _run() -> void:
 	st = _setup(JINCHAN)
 	lg = st[1]
 	var jc: XActor = st[2]
+	jc.remove_state(66)  # 测的是武器换普攻，先去掉开局真身
 	_h._equip_weapon(jc, 93)
 	jc.refresh_passive()
 	jc.tp = 0

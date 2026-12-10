@@ -116,13 +116,31 @@ func _run() -> void:
 			var built: Dictionary = bench._build_state("B", "jiusi", tinfo, 36, 81, ln, _build_seed("B", 36, ln, 0, sd))
 			cold_sigs["%s|%d" % [ln, sd]] = _state_sig(built.state)
 
-	# 验证复现场景确为不同倾向：death s1（法系 4285/4116）vs war s1（物理 4075/4115）
-	var xm_war1: Dictionary = cold_sigs["war|1"].members[99]
-	var xm_death1: Dictionary = cold_sigs["death|1"].members[99]
-	var xm_death2: Dictionary = cold_sigs["death|2"].members[99]
-	check("anchor.war_s1_phys_slots", int(xm_war1.slots.get(1, 0)) == 4075 and int(xm_war1.slots.get(9, 0)) == 4115, xm_war1)
-	check("anchor.death_s1_mag_slots", int(xm_death1.slots.get(1, 0)) == 4285 and int(xm_death1.slots.get(9, 0)) == 4116, xm_death1)
-	check("anchor.death_s2_phys_slots", int(xm_death2.slots.get(1, 0)) == 4075 and int(xm_death2.slots.get(9, 0)) == 4115, xm_death2)
+	# 显式覆盖同一角色（小明 99）一物一法两种主攻倾向，不靠特定种子碰巧偏向：
+	# 确认物理倾向（atk）与法系倾向（mat）在冷跑与不手动清缓存的双向热跑（atk→mat、mat→atk）下各自命中不同装备且互不串台
+	XState._become_current(b_war1.state)
+	var et_off := int(xm.equip_slots()[1])
+	var et_acc := int(xm.equip_slots()[9])
+	T438.clear_pick_cache()
+	var cold_phys_off := int(T438._pick_db_item(xm, et_off, "输出", {"atk": 1.0}, 70, 75, 5, 6, "t715_cp1").get("base", 0))
+	var cold_phys_acc := int(T438._pick_db_item(xm, et_acc, "输出", {"atk": 1.0}, 70, 75, 5, 6, "t715_cp9").get("base", 0))
+	T438.clear_pick_cache()
+	var cold_mag_off := int(T438._pick_db_item(xm, et_off, "输出", {"mat": 1.0}, 70, 75, 5, 6, "t715_cm1").get("base", 0))
+	var cold_mag_acc := int(T438._pick_db_item(xm, et_acc, "输出", {"mat": 1.0}, 70, 75, 5, 6, "t715_cm9").get("base", 0))
+	check("anchor.explicit_phys_slots", cold_phys_off == 4075 and cold_phys_acc == 4115, [cold_phys_off, cold_phys_acc])
+	check("anchor.explicit_mag_slots", cold_mag_off == 4285 and cold_mag_acc == 4116, [cold_mag_off, cold_mag_acc])
+	# 热跑 atk→mat 与 mat→atk 均不清缓存，断言双向均走各自倾向
+	T438.clear_pick_cache()
+	var _warm_p1 := int(T438._pick_db_item(xm, et_off, "输出", {"atk": 1.0}, 70, 75, 5, 6, "t715_wp1").get("base", 0))
+	var _warm_p9 := int(T438._pick_db_item(xm, et_acc, "输出", {"atk": 1.0}, 70, 75, 5, 6, "t715_wp9").get("base", 0))
+	var hot_mag_off := int(T438._pick_db_item(xm, et_off, "输出", {"mat": 1.0}, 70, 75, 5, 6, "t715_hm1").get("base", 0))
+	var hot_mag_acc := int(T438._pick_db_item(xm, et_acc, "输出", {"mat": 1.0}, 70, 75, 5, 6, "t715_hm9").get("base", 0))
+	T438.clear_pick_cache()
+	var _warm_m1 := int(T438._pick_db_item(xm, et_off, "输出", {"mat": 1.0}, 70, 75, 5, 6, "t715_wm1").get("base", 0))
+	var _warm_m9 := int(T438._pick_db_item(xm, et_acc, "输出", {"mat": 1.0}, 70, 75, 5, 6, "t715_wm9").get("base", 0))
+	var hot_phys_off := int(T438._pick_db_item(xm, et_off, "输出", {"atk": 1.0}, 70, 75, 5, 6, "t715_hp1").get("base", 0))
+	var hot_phys_acc := int(T438._pick_db_item(xm, et_acc, "输出", {"atk": 1.0}, 70, 75, 5, 6, "t715_hp9").get("base", 0))
+	check("anchor.hot_phys_to_mag_isolated", hot_mag_off == 4285 and hot_mag_acc == 4116 and hot_phys_off == 4075 and hot_phys_acc == 4115, [hot_mag_off, hot_mag_acc, hot_phys_off, hot_phys_acc])
 
 	# 3. 不手动清缓存：正序 war→death（热跑）vs 反序 death→war（热跑）vs 冷跑基线
 	T438.clear_pick_cache()

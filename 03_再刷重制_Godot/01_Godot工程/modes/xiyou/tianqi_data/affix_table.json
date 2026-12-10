@@ -69,13 +69,25 @@
   {
    "key": "putong",
    "name": "普通",
-   "slots": 0,
-   "layers": []
+   "slots": 1,
+   "per_item_max": {
+    "special": 0,
+    "legendary": 0
+   },
+   "absorb": 0,
+   "layers": [
+    "base"
+   ]
   },
   {
    "key": "youxiu",
    "name": "优秀",
-   "slots": 1,
+   "slots": 2,
+   "per_item_max": {
+    "special": 0,
+    "legendary": 0
+   },
+   "absorb": 0,
    "layers": [
     "base"
    ]
@@ -83,7 +95,12 @@
   {
    "key": "jingliang",
    "name": "精良",
-   "slots": 1,
+   "slots": 3,
+   "per_item_max": {
+    "special": 0,
+    "legendary": 0
+   },
+   "absorb": 0,
    "layers": [
     "base"
    ]
@@ -91,7 +108,12 @@
   {
    "key": "shishi",
    "name": "史诗",
-   "slots": 2,
+   "slots": 4,
+   "per_item_max": {
+    "special": 2,
+    "legendary": 0
+   },
+   "absorb": 0,
    "layers": [
     "base",
     "special"
@@ -100,7 +122,12 @@
   {
    "key": "chuanshuo",
    "name": "传说",
-   "slots": 2,
+   "slots": 5,
+   "per_item_max": {
+    "special": 2,
+    "legendary": 0
+   },
+   "absorb": 1,
    "layers": [
     "base",
     "special"
@@ -109,7 +136,12 @@
   {
    "key": "buxiu",
    "name": "不朽",
-   "slots": 3,
+   "slots": 6,
+   "per_item_max": {
+    "special": 3,
+    "legendary": 1
+   },
+   "absorb": 2,
    "layers": [
     "base",
     "special",
@@ -119,7 +151,12 @@
   {
    "key": "shenhua",
    "name": "神话",
-   "slots": 3,
+   "slots": 7,
+   "per_item_max": {
+    "special": 3,
+    "legendary": 2
+   },
+   "absorb": 3,
    "layers": [
     "base",
     "special",
@@ -133,7 +170,7 @@
    "name": "基础",
    "tier_start": 1,
    "row_len": 6,
-   "min_quality": "youxiu",
+   "min_quality": "putong",
    "per_item_max": null
   },
   {
@@ -142,7 +179,7 @@
    "tier_start": 2,
    "row_len": 5,
    "min_quality": "shishi",
-   "per_item_max": 2
+   "per_item_max": 3
   },
   {
    "key": "legendary",
@@ -150,7 +187,7 @@
    "tier_start": 3,
    "row_len": 4,
    "min_quality": "buxiu",
-   "per_item_max": 1
+   "per_item_max": 2
   },
   {
    "key": "aura",
@@ -161,6 +198,12 @@
    "per_item_max": 1
   }
  ],
+ "absorb_cost": {
+  "_note": "武器词条吸取的精魂＝这条阶的重铸起步价 × 层倍数（草案，没核，D339）",
+  "base": 1,
+  "special": 2,
+  "legendary": 3
+ },
  "layer_fallback": [
   "legendary",
   "special",

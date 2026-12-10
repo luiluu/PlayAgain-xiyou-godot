@@ -798,6 +798,8 @@ func item_gain_blocked(id: int) -> bool:
 	# installAlienationHide 包 Game_Party.gainItem：隐藏生效时异化能量、异化石得不到（O-283，见 XAlienHide）
 	if XAlienHide.blocks_item(id):
 		return true
+	if XTianqiWeaponRework.blocks_item(self, id):  # T771 启封撤专武：专武图纸、碎片得不到
+		return true
 	return XTianqiPetHide.blocks_item(id)  # 天启篇隐藏宠物：捕获道具、魔兽要诀、宠物口粮得不到
 
 
@@ -848,6 +850,8 @@ func gain_gear(kind: String, base_id: int, amount: int, source := "") -> void:
 		source = XTianqi.gift_source(kind, base_id)  # 天启篇入队赠品期间（T398）：模块 recruit() 发的专属装备也按来源键；别处为空
 	if amount > 0 and XAlienHide.blocks_base(kind, base_id):
 		return  # installAlienationHide：隐藏生效时深渊残刃／残杖／残甲／残环得不到（O-283）
+	if amount > 0 and XTianqiWeaponRework.blocks_gear(self, kind, base_id):
+		return  # T771 启封撤专武：角色专武停产（招募、掉落、打造、商店、事件都走这里）
 	if amount > 0:
 		if kind == "armor" and base_id == XDemonCrown.ARMOR and not XDemonCrown.mutating():
 			XDemonCrown.grant(self, amount)  # 魔冠 gainItem 包装：得到数据库那件改由成长账本发
