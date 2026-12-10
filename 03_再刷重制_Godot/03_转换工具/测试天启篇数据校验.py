@@ -36,6 +36,45 @@ def run(fn, *a):
     return ok, buf.getvalue()
 
 
+class AffixSlotRules(unittest.TestCase):
+    """T772：1～7 条、层上限、吸取次数、兵器组基础池 ≥ 7、七印七条。"""
+    def setUp(self):
+        load = lambda n: json.loads((chk.DATA_DIR / n).read_text(encoding='utf-8'))
+        self.t, self.d, self.g = load('affix_table.json'), load('qiyin_drop.json'), load('qiyin_gear.json')
+
+    def bad(self, text):
+        out = chk.affix_slot_rules(self.t, self.d, self.g)
+        self.assertTrue(any(text in x for x in out), out)
+
+    def test_ok(self):
+        self.assertEqual(chk.affix_slot_rules(self.t, self.d, self.g), [])
+
+    def test_slots(self):
+        self.t['qualities'][6]['slots'] = 6
+        self.bad('shenhua 随机词条')
+
+    def test_caps(self):
+        self.t['qualities'][5]['per_item_max']['legendary'] = 2
+        self.bad('buxiu 特效上限')
+
+    def test_absorb(self):
+        self.t['qualities'][3]['absorb'] = 1
+        self.bad('shishi 吸取')
+
+    def test_pool(self):
+        k = next(a for a in self.t['affixes'] if a['layer'] == 'base' and a['tag'] == 'atk')
+        self.t['affixes'].remove(k)
+        self.bad('兵器组基础池')
+
+    def test_qiyin(self):
+        self.d['grades']['slots'] = 3
+        self.bad('qiyin_drop.grades.slots')
+        self.g['weapon_rule']['affixes']['slots'] = 3
+        self.bad('qiyin_gear.weapon_rule')
+        self.d['grades']['true_rest'] = {'grade': 'x', 'upgrade_chance': 2}
+        self.bad('true_rest')
+
+
 class GuardianPhase4Rules(unittest.TestCase):
     def test_ok_and_absent(self):
         self.assertEqual(chk.guardian_phase4_rules(None), [])

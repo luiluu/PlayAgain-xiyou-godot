@@ -69,7 +69,7 @@ func _sets() -> void:
 		_check("部位类型号：" + str(p.key), int(p.etype) == want and XTianqiGear.ORDER.has(int(p.etype)), [p.etype, want])
 	var rule := XTianqiQiyinGear.set_rule()
 	_check("套装神话 80 级、首杀 75 级", rule.get("quality") == "shenhua" and int(rule.get("level", 0)) == 80 and int(rule.get("first_kill_level", 0)) == 75, rule)
-	_check("套装词条：防具组、四阶、三槽", rule.get("affixes", {}).get("group") == "fangju" and int(rule.get("affixes", {}).get("affix_tier", 0)) == 4 and int(rule.get("affixes", {}).get("slots", 0)) == 3)
+	_check("套装词条：防具组、四阶、七槽", rule.get("affixes", {}).get("group") == "fangju" and int(rule.get("affixes", {}).get("affix_tier", 0)) == 4 and int(rule.get("affixes", {}).get("slots", 0)) == 7)
 	_check("套装真印：全极、底子 +10%", rule.get("true_seal", {}).get("grade") == "perfect" and is_equal_approx(float(rule.get("true_seal", {}).get("base_mult", 0)), 1.1))
 	var piece_names := {}
 	for s in SEALS:
@@ -126,7 +126,7 @@ func _weapons() -> void:
 	_check("12 类不重不漏", covered.size() == 12 and covered.values().all(func(n): return n == 1), covered)
 	var rule := XTianqiQiyinGear.weapon_rule()
 	_check("武器神话 80 级、底子 ×1.1", rule.get("quality") == "shenhua" and int(rule.get("level", 0)) == 80 and is_equal_approx(float(rule.get("base_mult", 0)), 1.1), rule)
-	_check("武器词条：兵器组、四阶、三槽", rule.get("affixes", {}).get("group") == "bingqi" and int(rule.get("affixes", {}).get("affix_tier", 0)) == 4 and int(rule.get("affixes", {}).get("slots", 0)) == 3)
+	_check("武器词条：兵器组、四阶、七槽", rule.get("affixes", {}).get("group") == "bingqi" and int(rule.get("affixes", {}).get("affix_tier", 0)) == 4 and int(rule.get("affixes", {}).get("slots", 0)) == 7)
 	_check("按中文类名查", XTianqiQiyinGear.weapon_of_type("弓弩").get("name") == "白虹贯日")
 	_check("按类键查", XTianqiQiyinGear.weapon_of_type("book").get("name") == "天书")
 	_check("按键查", XTianqiQiyinGear.weapon("buliwenzi").get("seal") == "mo")

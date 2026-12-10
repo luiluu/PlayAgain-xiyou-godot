@@ -276,10 +276,10 @@ func _r2_baselines() -> void:
 		var got = XTianqiMerchant.draw(s_m_rt, spec[0], "武器", spec[1])
 		m_items.append({"id": int(got.id), "kind": str(got.kind), "name": str(got.name),
 			"tq_seed_id": str(got.get("tq_seed_id", "")), "affixes": got.get("tianqi_affixes", [])})
-	var exp_m := [
-		{"affixes":[{"extra":{},"grade":"normal","key":"mmp","tier":3},{"extra":{},"grade":"normal","key":"atk","tier":3},{"extra":{},"grade":"fine","key":"skill_cost","tier":3}],"id":1431,"kind":"weapon","name":"旧神的契约书","tq_seed_id":"eb9d7179d0ea7fac"},
-		{"affixes":[{"extra":{},"grade":"fine","key":"hit","tier":3},{"extra":{},"grade":"normal","key":"mat","tier":3},{"extra":{},"grade":"fine","key":"first_strike","tier":3}],"id":1579,"kind":"weapon","name":"劈~！","tq_seed_id":"4fb6c9d95f40fa61"},
-		{"affixes":[{"extra":{},"grade":"fine","key":"atk","tier":3},{"extra":{},"grade":"normal","key":"mat","tier":3},{"extra":{},"grade":"normal","key":"skill_cost","tier":3}],"id":1432,"kind":"weapon","name":"圣甲虫巨弩","tq_seed_id":"448f521e98956631"},
+	var exp_m := [  # T772：词条扩到 1～7 条（传说 5、不朽 6、神话 7），重录
+		{"affixes":[{"extra":{},"grade":"normal","key":"mmp","tier":3},{"extra":{},"grade":"normal","key":"atk","tier":3},{"extra":{},"grade":"fine","key":"mat","tier":3},{"extra":{},"grade":"perfect","key":"mrg","tier":3},{"extra":{},"grade":"normal","key":"hit","tier":3},{"extra":{},"grade":"normal","key":"crit_damage","tier":3}],"id":1431,"kind":"weapon","name":"旧神的契约书","tq_seed_id":"eb9d7179d0ea7fac"},
+		{"affixes":[{"extra":{},"grade":"fine","key":"hit","tier":3},{"extra":{},"grade":"normal","key":"mat","tier":3},{"extra":{},"grade":"normal","key":"agi","tier":3},{"extra":{},"grade":"normal","key":"atk","tier":3},{"extra":{},"grade":"fine","key":"recast","tier":3},{"extra":{},"grade":"fine","key":"first_strike","tier":3}],"id":1579,"kind":"weapon","name":"劈~！","tq_seed_id":"4fb6c9d95f40fa61"},
+		{"affixes":[{"extra":{},"grade":"fine","key":"atk","tier":3},{"extra":{},"grade":"normal","key":"mat","tier":3},{"extra":{},"grade":"normal","key":"hit","tier":3},{"extra":{},"grade":"normal","key":"mrg","tier":3},{"extra":{},"grade":"normal","key":"mmp","tier":3},{"extra":{},"grade":"fine","key":"skill_cost","tier":3}],"id":1432,"kind":"weapon","name":"圣甲虫巨弩","tq_seed_id":"448f521e98956631"},
 	]
 	_check("r2_merchant_items", _norm(m_items) == _norm(exp_m), m_items)
 	Kit.new_game("jianxian", "war", ORB_SEED)

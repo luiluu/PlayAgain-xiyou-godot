@@ -72,7 +72,7 @@ MIXED_OK = {
 # 查不到的：没有固定玩法名的天启篇规则长文（如 guide.gd milestone_intro／advice 的天启篇分支），见 交付/luiluu_t385.md。
 TIANQI_WORDS = re.compile(r'号卷|封卷|七印|烙印|刻印|天启之路|天启篇词条|异化核|骑士遗物|毕业武器|炼狱、证道|证道难度|炼狱难度'
     r'|装备重铸|重铸第|重铸哪件|已重铸|不能重铸|不会重铸|重铸词条|洗其余'
-    r'|侵染、蚀骨|本线异化图鉴|确认取核|战商|装备环纹|秘籍格|启封秘籍')  # T388：T385 核 P2-1 补；单独「取核」在 alien_workshop DANGER_RE 里，只收「确认取核」；T446 补秘籍格守卫
+    r'|侵染、蚀骨|本线异化图鉴|确认取核|战商|装备环纹|秘籍格|启封秘籍|词条吸取|吸取词条|吸取来的|吸取次数|能当材料的武器')  # T388：T385 核 P2-1 补；单独「取核」在 alien_workshop DANGER_RE 里，只收「确认取核」；T446 补秘籍格守卫
 # 登记过的混合脚本：路径 →（命中的字面量条数, 为什么走不到）。make_tree 在发行克隆里把这些文件命中的字面量换成只剩格式符的占位
 # （"%s 的烙印加深至「%s」" → "%s%s"，% 运算照样不报错），游戏脚本本身一字不改；没登记的文件有命中、或条数变多，check 报错。
 MIXED_STR = {
@@ -80,7 +80,7 @@ MIXED_STR = {
     'modes/xiyou/core/guide.gd': (2, '354 烙印标题在 XTianqiBrand.status_rows 非空时（空壳给 []）；470 在 _tianqi_milestone_on（XTianqi.active，空壳 false）'),
     'modes/xiyou/core/power_books.gd': (4, '号卷说法都是 XTianqiTrumpet.on() 的真分支，空壳恒 false'),
     'modes/xiyou/ui/power_forget.gd': (8, '号卷／封卷说法都是 tq＝XTianqiTrumpet.on() 的真分支，空壳恒 false'),
-    'modes/xiyou/ui/alien_workshop.gd': (17, '215 在 tq_on 分支（空本线怪池）、264／266 确认取核在 confirming_core、450 本线异化图鉴在 XTianqiAlienCodex.on 才调；216、265 在 confirming_core（只由天启篇取核钮置真）、379/381 在 _core_section（tq_on 才调）、'
+    'modes/xiyou/ui/alien_workshop.gd': (23, 'T772 吸取六条在 _absorb_section／_absorb（XTianqiWeaponAbsorb.on 才调，空壳恒 false）和 _reforge 里吸取来的条的确认；215 在 tq_on 分支（空本线怪池）、264／266 确认取核在 confirming_core、450 本线异化图鉴在 XTianqiAlienCodex.on 才调；216、265 在 confirming_core（只由天启篇取核钮置真）、379/381 在 _core_section（tq_on 才调）、'
         '399～422 在 _reforge_section（XTianqiReforge.on 才调），434/442 是该节按钮回调的报错；XTianqiAlienGear／XTianqiReforge 空壳恒 false'),
     'modes/xiyou/ui/skin/ui_skin.gd': (1, '工坊菜单「异化工坊」说明，只在新界面菜单显示，发行恒关（XUiSkin.on false）'),
     'modes/xiyou/ui/save_scene.gd': (1, '「天启之路」行在 save_line(d) 非空时，XTianqiLook.line_of_save 空壳给 ""'),

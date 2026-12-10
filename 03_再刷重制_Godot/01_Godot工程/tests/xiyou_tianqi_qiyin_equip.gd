@@ -160,15 +160,15 @@ func _make_sets() -> void:
 	var d75 := _desc_set("hong", "head")
 	d75["level"] = 75
 	_check("first_kill_level_75", int(XTianqiQiyinEquip.make(d75, "jianxian", rng).meta.req_level) == 75)
-	# 词条层：一千件里特效不超过 2、传说不超过 1，证道比寻常出传说多
+	# 词条层：一千件里特效不超过 3、传说不超过 2，证道比寻常出传说多
 	var over := 0
 	var leg := {"xunchang": 0, "zhengdao": 0}
 	for dk in leg:
 		for i in 300:
-			var g := XTianqiQiyinEquip.roll_affixes("fangju", ["putong", "putong", "putong"], dk, rng)
+			var g := XTianqiQiyinEquip.roll_affixes("fangju", ["putong", "putong", "putong", "putong", "putong", "putong", "putong"], dk, rng)
 			var sp := g.filter(func(x): return str(XTianqiAffixTable.affix(x.key).layer) == "special").size()
 			var lg := g.filter(func(x): return str(XTianqiAffixTable.affix(x.key).layer) == "legendary").size()
-			if sp > 2 or lg > 1 or g.size() != 3:
+			if sp > 3 or lg > 2 or g.size() != 7:
 				over += 1
 			leg[dk] += lg
 	_check("affix_layer_caps", over == 0, over)
@@ -275,7 +275,7 @@ func _reveal() -> void:
 	_check("reveal_makes_gear", gid != "" and gear.size() == 1 and XTianqiQiyinEquip.is_qiyin(gear[0]), it)
 	_check("reveal_gear_level_75", gear.size() == 1 and int(gear[0].meta.req_level) == 75, gear[0].meta if gear.size() == 1 else null)
 	_check("reveal_grades_match", gear.size() == 1 and XTianqiQiyinEffects.mark_of(gear[0]).grades == it.grades)
-	_check("revealed_label_affixes", XTianqiQiyin.revealed_label(it).count("\n") == 3, XTianqiQiyin.revealed_label(it))
+	_check("revealed_label_affixes", XTianqiQiyin.revealed_label(it).count("\n") == 7, XTianqiQiyin.revealed_label(it))
 	_check("reveal_twice_same", XTianqiQiyin.reveal(s, 0).gear == gid and s.gear.filter(func(e): return XTianqiQiyinEquip.is_qiyin(e)).size() == 1)
 	_check("owned_parts_from_gear", XTianqiQiyin._owned_by_seal(s).get(str(it.seal), []).has(str(it.part)))
 	XTianqiQiyin.claim(s)
