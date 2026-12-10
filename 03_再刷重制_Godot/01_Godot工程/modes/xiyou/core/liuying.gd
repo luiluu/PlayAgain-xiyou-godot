@@ -390,9 +390,12 @@ static func recruit(s: XState) -> Array:
 	s.add_actor(ACTOR)
 	if not s.party.has(ACTOR):
 		return []  # 超强者门槛挡下（原版包在 recruit 外层，不会走到这里；重制兜底）
-	_equip_base(s, a, "weapon", WEAPON)
-	_equip_base(s, a, "armor", ARMOR)
 	var lines := RECRUIT_TEXT.duplicate()
+	if XTianqiWeaponRework.blocks_gear(s, "weapon", WEAPON):
+		lines.pop_front()  # T771 启封撤专武：不给飞萤逐火，也不报那一行
+	else:
+		_equip_base(s, a, "weapon", WEAPON)
+	_equip_base(s, a, "armor", ARMOR)
 	lines.push_front("小伙伴 %s 加入队伍" % XTextFix.actor_name(ACTOR, "流萤"))
 	return lines
 

@@ -98,12 +98,7 @@
    "ataraxia_cap_pct": 45
   },
   "immunity_fold": {
-   "weapon_ids": [
-    94,
-    2021,
-    2022,
-    2023
-   ],
+   "weapon_ids": [],
    "resist_pct": 30
   },
   "boss_mech_flat_states": []

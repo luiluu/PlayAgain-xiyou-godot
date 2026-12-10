@@ -1,0 +1,491 @@
+extends Node
+## 【cc·T771·未经审查】启封撤专武（XTianqiWeaponRework）：
+## 1) 零产出：发放总闸、掉落行、配方、商店、初始装备、招募、事件、刻印，W93 与普通武器照给；
+## 2) 一护剧情：Map043／045／116／213／234 的真实事件页一路跑完，全程没有斩月，变量／自开关／物品照样推进；
+## 3) 12 名角色装普通武器时招牌机制生效；旧专武增伤钩子清零；
+## 4) 技能 10455、旧吸取、七印刻印停用；5) 西游档零变化；开关回退。
+
+var passed := 0
+var total := 0
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func check(tag: String, ok: bool, detail = null) -> void:
+	total += 1
+	if ok:
+		passed += 1
+	else:
+		print("FAIL ", tag, " ", str(detail).left(900))
+
+
+## 地图事件解释器：文字、选项一律往下走，战斗算赢；别的宿主指令（传送、音效、渐变…）跳过
+class Ev extends MVEventCore:
+	var map := 0
+	var ev := 0
+	var texts := []
+	var popups := []
+	var fought := []
+
+	func _init(m: int, e: int, commands: Array) -> void:
+		map = m
+		ev = e
+		list = commands
+
+	func _map_id() -> int:
+		return map
+
+	func _event_id() -> int:
+		return ev
+
+	func _notice(_t: String) -> void:
+		pass
+
+	func _treasure_popup(rec: Dictionary, n: int) -> void:
+		popups.append([int(rec.get("id", 0)), n])
+
+	func _make_child(commands: Array) -> MVEventCore:
+		return Ev.new(map, ev, commands)
+
+	func _execute_env(c: Dictionary):
+		if int(c.code) == 301:
+			fought.append(int(c.parameters[1]))
+			_branch[int(c.indent)] = 0
+		return null
+
+	func go() -> void:
+		max_steps = 5000
+		for i in 500:
+			var r := advance()
+			if r.kind == "done":
+				return
+			if r.has("msg"):
+				texts.append("\n".join(r.msg.get("lines", [])))
+			waiting_frame().resume(0)
+
+
+func _tq(lineup: Array, level := 40) -> XState:
+	var s := XTianqi.start_new_game(3, "lianyu", lineup)
+	XTianqi.take_pending()
+	for id in lineup:
+		if not s.party.has(int(id)):
+			XTianqi._joining = true
+			s.add_actor(int(id))
+			XTianqi._joining = false
+	s.battle_slots = [0, 0, 0, 0]
+	for i in mini(4, lineup.size()):
+		s.battle_slots[i] = int(lineup[i])
+	s.set_variable(20, 25)
+	s.map_id = 4
+	XState.current = s
+	for id in lineup:
+		s.actor(id).change_level(level)
+		s.actor(id).refresh_passive()
+		s.actor(id).recover_all()
+	return s
+
+
+func _xy(ids: Array, level := 40) -> XState:
+	var s := XState.new_game_blank()
+	XState.current = s
+	XState._become_current(s)
+	s.difficulty = 9
+	s.party = []
+	for id in ids:
+		s.actor(id)
+		s.party.append(id)
+		s.actor(id).change_level(level)
+		s.actor(id).refresh_passive()
+	return s
+
+
+func _has(s: XState, base: int) -> bool:
+	return s.gear.any(func(e): return e.kind == "weapon" and int(e.base) == base)
+
+
+func _retired_anywhere(s: XState) -> Array:
+	var out := []
+	for e in s.gear:
+		if XTianqiWeaponRework.retired(str(e.get("kind", "")), int(e.get("base", 0))):
+			out.append(int(e.base))
+	for a in s.actors.values():
+		for e in a.equips:
+			if e is Dictionary and XTianqiWeaponRework.retired(str(e.get("kind", "")), int(e.get("base", 0))):
+				out.append([a.actor_id, int(e.base)])
+	return out
+
+
+func _rec(m: int, e: int) -> Dictionary:
+	for x in XDB.map(m).get("events", []):
+		if x != null and int(x.id) == e:
+			return x
+	return {}
+
+
+func _page(m: int, e: int) -> int:
+	var ev := MVEvent.new()
+	ev.map_id = m
+	ev.event_id = e
+	ev.data = _rec(m, e)
+	var p := ev._find_page()
+	ev.free()
+	return p
+
+
+## 按当前状态选页并跑完；返回 [页号, 解释器]
+func _play(m: int, e: int) -> Array:
+	var p := _page(m, e)
+	if p < 0:
+		return [p, null]
+	var it := Ev.new(m, e, _rec(m, e).pages[p].list)
+	it.go()
+	return [p, it]
+
+
+func _reload(on: bool) -> void:
+	XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS = on
+	XTianqiSkills.reload_table()
+
+
+func _sources() -> void:
+	var s := _tq([13, 148, 104, 179])
+	var W := XTianqiWeaponRework.WEAPONS
+	check("table_75", W.size() == 75 and not W.has(93), W.size())
+	var all_real := W.all(func(i): return not XDB.rec("Weapons", i).is_empty())
+	check("table_real_weapons", all_real)
+	# 库里带「指定角色」的武器：除利姆露 93 外全在停产表里，一把不漏
+	var miss := []
+	for w in XDB.table("Weapons"):
+		if w is Dictionary and XEquipment._req_actors_re.search(str(w.get("note", ""))) != null and not W.has(int(w.id)) and int(w.id) != 93 and int(w.id) < 10000:
+			miss.append(int(w.id))
+	check("table_covers_all_req_actors", miss.is_empty(), miss)
+	for i in W:
+		s.gain_gear("weapon", i, 1)
+	check("gain_gear_blocked", _retired_anywhere(s).is_empty(), _retired_anywhere(s))
+	s.gain_gear("weapon", 93, 1)
+	s.gain_gear("weapon", 2, 1)
+	s.gain_gear("armor", 52, 1)
+	check("gain_gear_others_ok", _has(s, 93) and _has(s, 2) and s.gear.any(func(e): return e.kind == "armor" and int(e.base) == 52))
+	for i in XTianqiWeaponRework.ITEMS:
+		s.gain_item(i, 1)
+	check("blueprints_blocked", XTianqiWeaponRework.ITEMS.all(func(i): return s.item_count(i) == 0))
+	var known := XTianqiWeaponRework.RECIPES.filter(func(i): return XCrafting.known(s, {"id": i, "known": true, "result": {"type": "weapon", "id": 1}}))
+	check("recipes_hidden", known.is_empty(), known)
+	for i in XTianqiWeaponRework.RECIPES:
+		XCrafting.learn(s, i)
+	check("recipes_hidden_learned", XTianqiWeaponRework.RECIPES.all(func(i): return not XCrafting.known(s, {"id": i, "result": {"type": "weapon", "id": 1}})))
+	# 初始装备：天虎令
+	var w104 = s.actor(104).equips[0]
+	check("start_weapon_104", w104 is Dictionary and int(w104.base) == XTianqiWeaponRework.PLAIN_WEAPON, w104)
+	check("nobody_wears_retired", _retired_anywhere(s).is_empty(), _retired_anywhere(s))
+	# 招募（流萤模块）
+	var s2 := _tq([1])
+	XTianqi._joining = true
+	var lines: Array = XLiuying.recruit(s2)
+	XTianqi._joining = false
+	check("liuying_recruit", _retired_anywhere(s2).is_empty() and not lines.any(func(t): return str(t).contains("专属武器")) and (lines.is_empty() or lines.any(func(t): return str(t).contains("萨姆变身器"))), lines)
+	# 全部招募公共事件里的专武指令
+	for ce in [1706, 2502, 2508, 2510, 2511, 2512, 2513, 2514, 2515, 2516, 2518, 2519, 2521, 2522, 2523, 2524, 2525]:
+		for c in XDB.rec("CommonEvents", ce).get("list", []):
+			if int(c.code) == 127:
+				var it := Ev.new(4, 1, [c, {"code": 0, "indent": 0, "parameters": []}])
+				it.go()
+				if XTianqiWeaponRework.WEAPONS.has(int(c.parameters[0])):
+					check("ce_%d_no_popup" % ce, it.popups.is_empty(), it.popups)
+	check("ce_recruit_none", _retired_anywhere(XState.current).is_empty())
+	# 掉落：全部敌人一个不漏
+	XState.current = s
+	var lg := XBattleLogic.new()
+	lg.setup(2, s, XBattleRandom.create("0000000000000771"))
+	var bad := []
+	var seen := 0
+	for en in XDB.table("Enemies"):
+		if not en is Dictionary or str(en.get("name", "")).is_empty():
+			continue
+		var e := XEnemy.new()
+		e.setup(int(en.id), 3)
+		for r in lg.drop_chances(e, true):
+			seen += 1
+			if (int(r.kind) == 2 and W.has(int(r.id))) or (int(r.kind) == 1 and XTianqiWeaponRework.ITEMS.has(int(r.id))):
+				bad.append([int(en.id), int(r.kind), int(r.id)])
+	check("drops_none", bad.is_empty() and seen > 100, [seen, bad])
+	# 商店：EV54 与其他地图里的
+	s.set_variable(20, 31)
+	var goods := XTianqiSecrets.ev54_tab_goods(s, "fabao")
+	check("ev54_no_weapons", goods.size() == 12 and goods.all(func(g): return int(g[0]) == 2), goods)
+	var labels := XTianqiSecrets.ev54_menu(s).map(func(x): return str(x[0]))
+	check("ev54_renamed", labels.has("传承法宝") and not labels.any(func(t): return t.contains("专武")), labels)
+	check("shop_filter", XTianqiWeaponRework.shop_goods(s, [[1, 2019, 0, 0], [2, 4543, 0, 0], [1, 93, 0, 0], [0, 252, 0, 0], [0, 1, 0, 0]]) == [[2, 4543, 0, 0], [1, 93, 0, 0], [0, 1, 0, 0]])
+	# 狗灵儿开封失败：不白吃未开封的剑
+	var it2 := Ev.new(139, 6, [{"code": 127, "indent": 0, "parameters": [1687, 0, 0, 1, false]}, {"code": 0, "indent": 0, "parameters": []}])
+	it2.go()
+	check("map139_fail_returns_sword", _has(s, 1577) and not _has(s, 1687) and it2.popups == [[1577, 1]], it2.popups)
+	# 刻印：标记作废，没有效果、没有球
+	check("engrave_off", XTianqiQiyinEffects.mark_of({"qiyin": {"kind": "engrave", "key": "x"}}).is_empty() and not XTianqiQiyinEffects.mark_of({"qiyin": {"kind": "weapon", "seal": "hei"}}).is_empty())
+	# 旧吸取
+	check("absorb_off", XActor.absorb_owners(76).is_empty() and not XActor.is_absorb_actor(152) and not s.actor(148).has_absorb_weapon())
+	check("no_10455", not s.actors.values().any(func(a): return a.skills().any(func(k): return int(k.id) == 10455)))
+
+
+func _ichigo() -> void:
+	var s := _tq([148])
+	# 真实入口：Map043 EV22 第 2 页（自开关 A）把 1568 置 1
+	s.set_self_switch(43, 22, "A", true)
+	var r := _play(43, 22)
+	check("ichigo_43_22", s.variable(1568) == 1 and s.self_switch(43, 22, "B"), r[0])
+	r = _play(43, 23)
+	check("ichigo_43_23_wake", r[0] == 0 and s.variable(1570) == 1 and s.item_count(3053) == 1 and s.self_switch(43, 23, "A") and r[1].fought == [2015] and r[1].popups.all(func(p): return p[0] != 53), [r[0], r[1].popups])
+	r = _play(43, 23)
+	check("ichigo_43_23_after", r[0] == 1 and not "\n".join(r[1].texts).contains("斩月") and not "\n".join(r[1].texts).contains("刷孔"), r[1].texts)
+	r = _play(45, 10)
+	check("ichigo_45_10_bankai", r[0] == 0 and s.variable(1575) == 1 and s.item_count(3054) == 1 and s.self_switch(45, 10, "B"), r[0])
+	r = _play(45, 10)
+	check("ichigo_45_10_reward", r[0] == 1 and s.self_switch(45, 10, "A") and s.gear.any(func(e): return e.kind == "armor" and int(e.base) == 130) and "\n".join(r[1].texts).contains("做的好"), [r[0], r[1].texts])
+	r = _play(45, 10)
+	check("ichigo_45_10_after", r[0] == 2 and not "\n".join(r[1].texts).contains("斩月"), r[1].texts)
+	# 卍解二：1576 由 Map116 EV13 给
+	r = _play(116, 13)
+	check("ichigo_116_13", s.variable(1576) == 1, [r[0], s.variable(1576)])
+	s.set_variable(1576, 1)
+	r = _play(213, 2)
+	check("ichigo_213_2_bankai2", r[0] == 0 and s.variable(1577) == 1 and s.variable(1578) == 1 and s.item_count(3061) == 1, r[0])
+	r = _play(213, 2)
+	check("ichigo_213_2_reward", r[0] == 1 and s.self_switch(213, 2, "A") and "\n".join(r[1].texts).contains("做的好"), [r[0], r[1].texts])
+	r = _play(213, 2)
+	check("ichigo_213_2_after", r[0] == 2 and not "\n".join(r[1].texts).contains("斩月"), r[1].texts)
+	# 虚化终章
+	s.gain_item(1982, 1)
+	s.gain_item(3049, 200)
+	for i in 3:
+		r = _play(234, 22)
+	check("ichigo_234_22_end", s.variable(1558) == 1 and s.actor(148).skill_ids.has(10513), [r[0], s.variable(1557), s.variable(1558)])
+	for k in XTianqiWeaponRework.HIDDEN_EVENTS:
+		check("ichigo_hidden_" + str(k), _page(int(k.get_slice(":", 0)), int(k.get_slice(":", 1))) == -1)
+	check("ichigo_never_had_weapon", _retired_anywhere(s).is_empty(), _retired_anywhere(s))
+	# 五张图里，页面条件一处都没有要武器的；分支条件里要武器的都只在刷孔、合武器里（隐藏的五个＋三个改台词的）
+	var gates := []
+	for m in [43, 45, 145, 213, 234]:
+		for x in XDB.map(m).get("events", []):
+			if x == null:
+				continue
+			for pg in x.pages:
+				if pg.list.any(func(c): return int(c.code) == 111 and int(c.parameters[0]) == 9 and XTianqiWeaponRework.WEAPONS.has(int(c.parameters[1]))):
+					var key := "%d:%d" % [m, int(x.id)]
+					if not XTianqiWeaponRework.HIDDEN_EVENTS.has(key) and not XTianqiWeaponRework.MESSAGES.has(key):
+						gates.append(key)
+	check("ichigo_no_weapon_gate_left", gates.is_empty(), gates)
+
+
+func _battle(s: XState) -> XBattleLogic:
+	XEnemy.force_roll = 100.0
+	var lg := XBattleLogic.new()
+	lg.elite_roll = 100.0
+	lg.setup(357, s, XBattleRandom.create("0000000000000771"))
+	for e in lg.enemies:
+		e.hp = e.mhp
+	return lg
+
+
+func _dual_wear(a: XActor) -> bool:
+	return a.equip_slots().slice(0, 2) == [1, 1]
+
+
+func _mechanics() -> void:
+	var L := XTianqiWeaponRework.INNATE_LEVEL
+	var s := _tq([13, 86, 87, 154], L)
+	# 双持
+	for id in [13, 86]:
+		var a := s.actor(id)
+		a.change_level(L - 1)
+		check("dual_%d_below" % id, not a.is_dual_wield() and not _dual_wear(a))
+		a.change_level(L)
+		check("dual_%d_on" % id, a.is_dual_wield() and _dual_wear(a))
+	check("dual_others_off", not s.actor(87).is_dual_wield() and not s.actor(154).is_dual_wield())
+	# 双持真装上两把普通武器
+	var lb := s.actor(13)
+	lb.equips[0] = lb.make_equip("weapon", 2)
+	lb.equips[1] = lb.make_equip("weapon", 2)
+	lb.read_touch()
+	check("dual_13_two_plain", lb.release_unequippable().is_empty() and lb.equips[1] is Dictionary, lb.equips[1])
+	# 招牌普攻
+	var s2 := _tq([165, 76, 106, 1], L)
+	for id in XTianqiWeaponRework.ATTACKS:
+		var st: XState = s if s.party.has(id) else s2
+		XState.current = st
+		var a := st.actor(id)
+		var want := int(XTianqiWeaponRework.ATTACKS[id][0])
+		check("attack_%d" % id, a.attack_skill_id() == want and not XDB.rec("Skills", want).is_empty(), a.attack_skill_id())
+		if id != 106:
+			a.change_level(L - 1)
+			check("attack_%d_below" % id, a.attack_skill_id() != want, a.attack_skill_id())
+			a.change_level(L)
+	var gy := s2.actor(106)
+	gy.change_level(1)
+	check("attack_106_lv1", gy.attack_skill_id() == 7222)
+	gy.change_level(L)
+	# 甘雨双系：两系分别在敌人身上变弱，伤害都按更有利的那系
+	var lg := _battle(s2)
+	var e: XEnemy = lg.enemies[0]
+	for sid in [7222, 7223, 7224, 7225, 7226]:
+		var multi: Array = XDB.rec("Skills", sid).get("yep", {}).get("multipleElements", [])
+		check("ganyu_multi_%d" % sid, multi.has(0) and multi.has(3 if sid == 7222 else 1), multi)
+	var dmg := func(sid: int) -> float: return XDamage.preview_hit(XDB.rec("Skills", sid), gy, e)
+	for sid in [7222, 7223]:
+		var both: float = dmg.call(sid)
+		var rec := XDB.rec("Skills", sid)
+		var solo := []
+		var flip := rec.duplicate(true)
+		flip.yep = {}
+		flip.damage.elementId = 3
+		solo.append(XDamage.preview_hit(flip, gy, e))
+		flip = flip.duplicate(true)
+		flip.damage.elementId = 1
+		solo.append(XDamage.preview_hit(flip, gy, e))
+		check("ganyu_best_%d" % sid, both > 0.0 and is_equal_approx(both, maxf(solo[0], solo[1])), [both, solo])
+	lg.end_battle(0)
+	# 金蝉子：学会 692（40 级）就开局 2 回合
+	var s3 := _tq([29, 70, 76, 78], 40)
+	var l3 := _battle(s3)
+	check("jin_692_learned", s3.actor(29).skill_ids.has(692))
+	check("jin_start_66", s3.actor(29).is_state_affected(66) and int(s3.actor(29).state_turns.get(66, 0)) == 2, [s3.actor(29).state_ids, s3.actor(29).state_turns.get(66)])
+	# 紫霞：第 3 段命中后其余敌人吃一半；被打的那个不多吃；别的段不溅
+	var zx := s3.actor(70)
+	var hp0 := l3.enemies.map(func(x): return x.hp)
+	var logs := l3.act(zx, XDB.rec("Skills", 2774), l3.enemies[0])
+	var hits := logs.filter(func(r): return r is Dictionary and r.get("type") == "hit" and is_same(r.get("target"), l3.enemies[0]) and is_same(r.get("user"), zx))
+	var third := float(hits[2].hp) if hits.size() >= 3 else -1.0
+	var lost := []
+	for i in l3.enemies.size():
+		lost.append(hp0[i] - l3.enemies[i].hp)
+	var sum := 0.0
+	for h in hits:
+		sum += float(h.hp)
+	check("zixia_three_hits", hits.size() == 3 and third > 0.0, hits.size())
+	check("zixia_splash_half", lost.size() >= 2 and range(1, lost.size()).all(func(i): return is_equal_approx(lost[i], floorf(third * 0.5))), [third, lost])
+	check("zixia_main_no_bonus", is_equal_approx(lost[0], sum), [lost[0], sum])
+	# 单体：只剩一个敌人，不多打
+	for i in range(1, l3.enemies.size()):
+		l3.enemies[i].hp = 0.0
+		l3._die(l3.enemies[i])
+	var h0: float = l3.enemies[0].hp
+	logs = l3.act(zx, XDB.rec("Skills", 2774), l3.enemies[0])
+	check("zixia_single_no_splash", logs.filter(func(r): return r is Dictionary and r.get("type") == "regen").is_empty() and l3.enemies[0].hp < h0)
+	l3.end_battle(0)
+	# 白晶晶：骨毒基础 1 层必上，25% 再上一层
+	var l4 := _battle(s3)
+	var bjj := s3.actor(76)
+	var two := 0
+	var n := 400
+	for i in n:
+		var foe: XEnemy = l4.enemies[0]
+		foe.remove_state(502)
+		foe.state_data.erase("_tq_stack_502")
+		XTianqiSkills._on_hit(l4, bjj, XDB.rec("Skills", 10720), foe, {})
+		var k := int(foe.state_data.get("_tq_stack_502", 0))
+		if k == 2:
+			two += 1
+		elif k != 1:
+			check("bjj_stack_range", false, k)
+	check("bjj_25pct_extra", two > n * 0.17 and two < n * 0.33, two)
+	# 十三娘：独穹 V／MAX 必追同级夜瞳
+	for p in [[3747, 3918], [3748, 3919]]:
+		var fo: Array = XTianqiSkills._follow_of(s3.actor(78), XDB.rec("Skills", p[0]))
+		check("night_eye_%d" % p[0], fo.any(func(x): return int(x[0].id) == p[1] and float(x[1]) == 1.0), fo.map(func(x): return [x[0].id, x[1]]))
+	l4.end_battle(0)
+	# 麒麟星三誓、病娇斩杀线、旧钩子清零：看合并后的表
+	var d := XTianqiSkills.data()
+	var f: Array = d.actors["142"].follow
+	check("qilin_25", f.size() == 2 and f.all(func(r): return is_equal_approx(float(r.rate), 0.25) and not r.has("rate_add_with")), f)
+	var s5 := _tq([142, 155, 148, 1], 60)
+	s5.actor(142).learn_skill(10109)
+	check("qilin_follow_live", XTianqiSkills._follow_of(s5.actor(142), XDB.rec("Skills", 10098)).any(func(x): return int(x[0].id) == 10099 and is_equal_approx(float(x[1]), 0.25)))
+	var l5 := _battle(s5)
+	var bj := s5.actor(155)
+	var fe: XEnemy = l5.enemies[0]
+	var ratio := func(pct: float) -> float:
+		fe.hp = floorf(fe.mhp * pct)
+		return XTianqiSkills.formula(bj, fe, XDB.rec("Skills", 10020))
+	var base: float = ratio.call(0.5)
+	check("bingjiao_25", is_equal_approx(ratio.call(0.24) / base, 1.5) and is_equal_approx(ratio.call(0.3) / base, 1.0), [ratio.call(0.24), ratio.call(0.3), base])
+	l5.end_battle(0)
+	var hooks := []
+	_scan(d.actors, "actors", hooks)
+	_scan(d.skills, "skills", hooks)
+	check("old_hooks_cleared", hooks.is_empty(), hooks)
+	check("immunity_ids_empty", (XTianqiLedger.data().split_caps.immunity_fold.weapon_ids as Array).is_empty())
+
+
+## 合并后的表里还有没有专武钩子（"e<号>"、"weapon:<号>"）
+func _scan(o, path: String, out: Array) -> void:
+	if o is Dictionary:
+		for k in o:
+			if _is_hook(str(k)):
+				out.append(path + "/" + str(k))
+			_scan(o[k], path + "/" + str(k), out)
+	elif o is Array:
+		for i in o.size():
+			_scan(o[i], path + "/%d" % i, out)
+	elif o is String and _is_hook(o):
+		out.append(path + "=" + o)
+
+
+func _is_hook(t: String) -> bool:
+	var id := t.substr(1) if t.begins_with("e") else (t.substr(7) if t.begins_with("weapon:") else "")
+	return id.is_valid_int() and XTianqiWeaponRework.WEAPONS.has(int(id))
+
+
+func _west() -> void:
+	var s := _xy([13, 86, 104, 106])
+	s.gain_gear("weapon", 52, 1)
+	s.gain_gear("weapon", 2019, 1)
+	s.gain_item(1053, 1)
+	check("west_gain", _has(s, 52) and _has(s, 2019) and s.item_count(1053) == 1)
+	check("west_start_104", int(s.actor(104).equips[0].base) == 1925, s.actor(104).equips[0])
+	check("west_recipe", XCrafting.known(s, {"id": 102, "known": true, "result": {"type": "weapon", "id": 1}}))
+	check("west_no_innate", not s.actor(13).is_dual_wield() and not s.actor(86).is_dual_wield() and XTianqiWeaponRework.innate_attack(s.actor(106)) == 0 and s.actor(106).attack_skill_id() != 7222)
+	check("west_absorb", XActor.absorb_owners(76) == [152] and XActor.is_absorb_actor(152))
+	check("west_shop", XTianqiWeaponRework.shop_goods(s, [[1, 2019, 0, 0]]).size() == 1)
+	check("west_events_shown", not XTianqiWeaponRework.hides(145, 11))
+	check("west_msg_same", XTianqiWeaponRework.rewrite_message(s, 43, 23, {"lines": ["背包没有斩月"]}).lines == ["背包没有斩月"])
+	var lg := XBattleLogic.new()
+	lg.setup(2, s, XBattleRandom.create("0000000000000771"))
+	var hit := false
+	for id in [584, 585, 586, 587, 588, 927, 928]:
+		var e := XEnemy.new()
+		e.setup(id, 3)
+		hit = hit or lg.drop_chances(e, true).any(func(r): return int(r.kind) == 2 and XTianqiWeaponRework.WEAPONS.has(int(r.id)))
+	check("west_drops_kept", hit)
+	check("west_engrave_flag_tianqi_only", not XTianqiSkills.cards_on())
+
+
+func _rollback() -> void:
+	XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS = false
+	XTianqiSkills.reload_table()
+	var s := _tq([13, 104, 106, 148])
+	s.gain_gear("weapon", 52, 1)
+	s.gain_item(1053, 1)
+	s.set_variable(20, 31)
+	check("off_gain", _has(s, 52) and s.item_count(1053) == 1)
+	check("off_start", int(s.actor(104).equips[0].base) == 1925)
+	check("off_menu", XTianqiSecrets.ev54_menu(s).any(func(x): return str(x[0]) == "法宝与专武") and XTianqiSecrets.ev54_tab_goods(s, "fabao").size() == 19)
+	check("off_dual", not s.actor(13).is_dual_wield() and s.actor(106).attack_skill_id() != 7222)
+	check("off_hooks", XTianqiSkills.data().actors["104"].conds.size() == 3)
+	check("off_engrave", not XTianqiQiyinEffects.mark_of({"qiyin": {"kind": "engrave", "key": "x"}}).is_empty())
+	check("off_absorb", XActor.absorb_owners(76) == [152])
+	XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS = true
+	XTianqiSkills.reload_table()
+
+
+func _run() -> void:
+	XMessageBox.auto = true
+	seed(20261210)
+	_sources()
+	_ichigo()
+	_mechanics()
+	_west()
+	_rollback()
+	XState.current = null
+	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": total}))
+	get_tree().quit.call_deferred(0 if passed == total else 1)

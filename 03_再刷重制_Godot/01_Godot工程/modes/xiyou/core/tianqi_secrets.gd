@@ -1595,6 +1595,7 @@ static func ev54_tab_goods(s: XState, tab: String) -> Array:
 	goods = XTianqiSect.shop_goods(s, EV54_MAP, EV54_EVENT, goods)
 	goods = XTianqiTrumpet.shop_goods(s, goods)
 	goods = XTianqiElements.shop_goods(s, EV54_MAP, goods)
+	goods = XTianqiWeaponRework.shop_goods(s, goods)  # T771 启封撤专武
 	return goods
 
 
@@ -1603,9 +1604,10 @@ static func ev54_menu(s: XState) -> Array:
 	if not ev54_on(s) or s == null:
 		return []
 	var top_floor := ev54_top_floor(s)
+	var fabao := "传承法宝" if XTianqiWeaponRework.on(s) else "法宝与专武"  # T771：专武停产后只剩法宝
 	var out := [
 		["修习功法", ["gongfa"]],
-		["法宝与专武" if top_floor >= 13 else "法宝与专武（第 13 层解锁）", ["tab", "fabao"]],
+		[fabao if top_floor >= 13 else fabao + "（第 13 层解锁）", ["tab", "fabao"]],
 		["神武装备" if top_floor >= 21 else "神武装备（第 21 层解锁）", ["tab", "divine"]],
 	]
 	if not ev54_tab_goods(s, "abyss").is_empty():

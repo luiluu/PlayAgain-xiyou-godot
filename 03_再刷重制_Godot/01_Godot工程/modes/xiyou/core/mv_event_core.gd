@@ -274,6 +274,7 @@ func _execute(c: Dictionary):
 				msg.lines.append(message_text(XLotteryRework.text(lottery_id, str(list[index].parameters[0]), state()) if lottery_id != 0 else str(list[index].parameters[0])))
 			msg = XTianqiSect.rewrite_message(state(), _map_id(), _event_id(), msg)
 			msg = XTianqiHallText.rewrite_message(state(), _map_id(), _event_id(), msg)
+			msg = XTianqiWeaponRework.rewrite_message(state(), _map_id(), _event_id(), msg)  # T771 一护剧情里问斩月在不在背包的台词
 			if index + 1 < list.size() and int(list[index + 1].code) == 102:
 				index += 1
 				_merge_choices(index)
@@ -379,9 +380,13 @@ func _execute(c: Dictionary):
 		127, 128:
 			var n := _operand(int(p[2]), int(p[3]))
 			var kind := "weapon" if code == 127 else "armor"
-			state().gain_gear(kind, int(p[0]), n if int(p[1]) == 0 else -n, "event|%d|%d|%d|%s:%d" % [_map_id(), _event_id(), common_id, kind, int(p[0])])  # 来源键（XTianqiRandom.on_register）
-			var rec := XDB.rec("Weapons" if code == 127 else "Armors", int(p[0]))
-			_treasure_popup(rec, n if int(p[1]) == 0 else -n)
+			var gid := int(p[0])
+			if int(p[1]) == 0 and n > 0:
+				gid = XTianqiWeaponRework.event_weapon(state(), kind, gid)  # T771 启封撤专武
+			state().gain_gear(kind, gid, n if int(p[1]) == 0 else -n, "event|%d|%d|%d|%s:%d" % [_map_id(), _event_id(), common_id, kind, gid])  # 来源键（XTianqiRandom.on_register）
+			var rec := XDB.rec("Weapons" if code == 127 else "Armors", gid)
+			if not (int(p[1]) == 0 and n > 0 and XTianqiWeaponRework.blocks_gear(state(), kind, gid)):  # T771：没给就不弹「获得」
+				_treasure_popup(rec, n if int(p[1]) == 0 else -n)
 			# 装备都是独立物品（YEP_ItemCore）：原版按数据库原件数 $gameParty.numItems 计，所得恒为 0，不进宝箱收获
 			_record_gain(kind, int(p[0]), 0, str(rec.get("name", "")))
 		129:

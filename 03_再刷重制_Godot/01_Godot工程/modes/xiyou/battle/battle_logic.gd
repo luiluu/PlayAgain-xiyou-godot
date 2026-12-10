@@ -4531,6 +4531,7 @@ func drop_chances(e: XEnemy, all_rows := false) -> Array:
 			out.append(row)
 	out = XTianqiSect.drop_rows(state, e.enemy_id, out)  # 天启篇教派连带内容：研究日志去掉、夏娜心魔换碎片（XTianqiSect）
 	out = XTianqiOrbs.drop_rows(state, out)  # 天启篇原作旧宝珠不再掉（T518）
+	out = XTianqiWeaponRework.drop_rows(state, out)  # T771 启封撤专武：专武、图纸不掉
 	return XTianqiSecrets.filter_drop_rows(state, out)  # T443：封禁功法书（炎黄后裔 2237／九阳淬体图 2240）天启篇不掉
 
 
