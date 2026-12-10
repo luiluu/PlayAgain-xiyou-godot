@@ -350,6 +350,8 @@ static func map(map_id: int) -> Dictionary:
 		_tables.erase(key)  # 冠军庆典：活动状态变了（跨日期、开关）大厅补丁要重做
 	if map_id == XHonghuangMonument.MAP_ID and XHonghuangMonument.cache_stale():
 		_tables.erase(key)  # 洪荒碑：回退开关切换时大厅补丁要重做
+	if map_id == XTianqiJinranPool.MAP and XTianqiJinranPool.cache_stale():
+		_tables.erase(key)  # 法宝浸染黑池：存档或开关变了大厅补丁要重做（T603）
 	if not _tables.has(key):
 		_tables[key] = load_json("maps/Map%03d.json" % map_id)
 		XTextFix.patch_map(map_id, _tables[key])  # 原版文字错（名字框、挑战符文等；开关见 XTextFix）
@@ -362,6 +364,7 @@ static func map(map_id: int) -> Dictionary:
 		XTianqiGuardianGift.patch_map(map_id, _tables[key])  # 天启篇守层者去见面礼、首胜必给宝珠必开压箱底店（T236）
 		XAbyssMerchant.patch_map(map_id, _tables[key])  # T621：53/107/110/113/175 首领事件补深渊商人 complete（开关 XAbyssMerchant.EXTRA_ROUTES）
 		XTianqiOrbs.patch_map(map_id, _tables[key])  # 天启篇原作旧宝珠不再给：事件里给的换成同值宝珠残片（T518）
+		XTianqiJinranPool.patch_map(map_id, _tables[key])  # 启封大厅黑池 EV83（T603，开关 XTianqiJinran.ENABLED）
 	return _tables[key] if _tables[key] != null else {}
 
 

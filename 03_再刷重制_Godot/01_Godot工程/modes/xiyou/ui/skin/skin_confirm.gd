@@ -32,6 +32,8 @@ var body := ""
 var buttons: Array = []
 var danger := false
 var index := 0
+## 按钮高（T603：手机上要大一点的页面在 setup 里给 "btn_h"，默认照旧）
+var btn_h := BTN_H
 var width := W
 var _press := -1
 
@@ -61,6 +63,7 @@ func setup(d: Dictionary) -> XSkinConfirm:
 	body = str(d.get("body", ""))
 	danger = bool(d.get("danger", false))
 	width = float(d.get("width", W))
+	btn_h = float(d.get("btn_h", BTN_H))
 	buttons = (d.get("buttons", []) as Array).map(func(b): return b if b is Dictionary else {"text": str(b)})
 	index = clampi(int(d.get("index", default_index())), 0, maxi(buttons.size() - 1, 0))
 	queue_redraw()
@@ -125,7 +128,7 @@ func panel_rect() -> Rect2:
 	h += _lines(XUiSkin.font("title"), title, inner, XUiSkin.fs(TITLE_FS)) * roundf(XUiSkin.fs(TITLE_FS) * 1.3)
 	if body != "":
 		h += 10.0 + _lines(f, body, inner, XUiSkin.fs(BODY_FS)) * roundf(XUiSkin.fs(BODY_FS) * 1.5)
-	h += 24.0 + BTN_H + PAD
+	h += 24.0 + btn_h + PAD
 	return Rect2((size.x - w) / 2.0, (size.y - h) / 2.0, w, h)
 
 
@@ -134,7 +137,7 @@ func button_rect(i: int) -> Rect2:
 	var n := maxi(buttons.size(), 1)
 	var gap := btn_gap()
 	var bw := (p.size.x - PAD * 2 - gap * (n - 1)) / n
-	return Rect2(p.position.x + PAD + i * (bw + gap), p.end.y - PAD - BTN_H, bw, BTN_H)
+	return Rect2(p.position.x + PAD + i * (bw + gap), p.end.y - PAD - btn_h, bw, btn_h)
 
 
 ## T349 D1b：横排钮距 12px（双环各外扩 4px 后仍留 4px 净缝）；DETAIL_V1 关回 GRID
@@ -303,7 +306,7 @@ func _draw() -> void:
 		var b: Dictionary = buttons[i]
 		var dis := bool(b.get("disabled", false))
 		var bs := StyleBoxFlat.new()
-		bs.set_corner_radius_all(XUiSkin.btn_radius(BTN_H))
+		bs.set_corner_radius_all(XUiSkin.btn_radius(btn_h))
 		bs.anti_aliasing = true
 		if i == index and not dis:
 			XUiSkin.primary_button_style(bs, true)
@@ -321,7 +324,7 @@ func _draw() -> void:
 			if not XUiSkin.detail_on():
 				XUiSkin.draw_select(ci, r.grow(3), XUiSkin.breath_alpha())
 			elif XUiSkin.show_focus_ring():
-				XUiSkin.draw_focus_ring(ci, r, XUiSkin.btn_radius(BTN_H))
+				XUiSkin.draw_focus_ring(ci, r, XUiSkin.btn_radius(btn_h))
 		var t := str(b.get("text", ""))
 		var fs := XUiSkin.FS_LIST
 		var fit := XSkinList.fit_text(f, t, r.size.x - 16.0, fs, 15)
