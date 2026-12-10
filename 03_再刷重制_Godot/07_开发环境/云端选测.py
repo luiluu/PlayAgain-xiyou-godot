@@ -384,6 +384,18 @@ def print_estimate(base, full):
         log('预计分钟数算不出来：%s' % e)
 
 
+def start_gce():
+    """推送前开自建测试机、送 runner 配置（T792，默认关：--gce 或 XIYOU_GCE=1）。任何失败都只提示，不挡推送。"""
+    try:
+        r = subprocess.run([sys.executable, str(HERE / '自建机/自建机.py'), 'up'], capture_output=True, text=True, timeout=600)
+        ok, text = r.returncode == 0, (r.stdout if r.returncode == 0 else r.stderr).strip()[-600:]
+    except (OSError, subprocess.SubprocessError) as e:
+        ok, text = False, '%s' % type(e).__name__
+    log(text if ok else '自建机没开起来，照常推送：%s' % text)
+    if not ok:
+        log('如果仓库变量 SHARD_RUNNER 设成了 xiyou-gce，测试片会一直排队，切回 GitHub：gh variable delete SHARD_RUNNER -R luiluu/PlayAgain-xiyou-godot')
+
+
 def cmd_run(a):
     branch = a.branch or current_branch()
     if not a.no_upload:
@@ -410,6 +422,8 @@ def cmd_run(a):
         git_push('push', '--force', '--no-verify', remote, '%s:%s%s' % (commit, SKIP_PREFIX, head), env={'GIT_TERMINAL_PROMPT': '0'})
         log('沿用车道结果：%d 个场景不在云端重跑' % len(a.skip.split()))
     print_estimate(base or None, a.full)
+    if a.gce:
+        start_gce()
     git_push('push', '--force', '--no-verify', remote, head + ':refs/heads/' + target, env={'GIT_TERMINAL_PROMPT': '0'})
     print('已推送 %s → %s，云端开始选测（基准 %s%s）' % (head[:10], target, base[:10] if base else 'GitHub main 的分叉点', '，整轮' if a.full else ''))
     print('等结果：python3 %s wait %s%s' % (Path(__file__).relative_to(ROOT), head, ' --mode full' if a.full else ''))
@@ -960,6 +974,8 @@ def main(argv=None):
     p.add_argument('--base', help='选测基准提交；默认取 HEAD 的祖先里最近一个云端已通过的，没有就用 GitHub main 的分叉点')
     p.add_argument('--no-upload', action='store_true', help='不传产物（用 GitHub 上已有的本分支或 main 的快照）')
     p.add_argument('--commit', help='推这个提交而不是 HEAD（检查.sh --cloud 把工作区未提交改动做成临时快照提交，BK）')
+    p.add_argument('--gce', action='store_true', default=os.environ.get('XIYOU_GCE') == '1',
+                   help='推送前先开自建测试机（默认不开；XIYOU_GCE=1 同效）；开不起来只提示')
     p.add_argument('--skip', default='', help='沿用车道结果、云端不再跑的场景（空格分隔，检查.sh 据 沿用车道.py 给；tools43）')
     p = sub.add_parser('adopt'); p.add_argument('snapshot'); p.add_argument('commit', nargs='?', default='HEAD')
     p = sub.add_parser('trust'); p.add_argument('commit'); p.add_argument('--reason', required=True)

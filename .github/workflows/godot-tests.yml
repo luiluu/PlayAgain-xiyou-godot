@@ -142,7 +142,8 @@ jobs:
 
   test:
     needs: [plan, prepare]
-    runs-on: ubuntu-latest
+    # 仓库变量 SHARD_RUNNER 设成 xiyou-gce 时分片走自建测试机（T792，云端测试.md「自建测试机」）；没设就照旧用 GitHub 的机器
+    runs-on: ${{ vars.SHARD_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 75
     strategy:
       fail-fast: false
