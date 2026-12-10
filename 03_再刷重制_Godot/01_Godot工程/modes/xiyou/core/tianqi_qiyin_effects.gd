@@ -1054,7 +1054,12 @@ static func debuff_count(logic, b) -> int:
 # ---- 扣血、消耗、暴击、复活 ----
 
 ## executeHpDamage 最外层：殉印 3 件替生命最低的队友挡一半；灰印 5 件免死（死期无效）
-static func hp_damage(logic, u, t, value: float) -> float:
+static func hp_damage(logic, _u, t, value: float) -> float:
+	return cheat_death(logic, t, guard_share(logic, t, value))
+
+
+## 前半：殉印 3 件替挡。T599 起和免死拆开，execute_hp_damage 在中间接器灵挡灾（殉印替伤 → 挡灾 → 免死）
+static func guard_share(logic, t, value: float) -> float:
 	if not _active(logic) or value <= 0.0 or not (t is XActor) or not t.is_alive():
 		return value
 	var st := _store(logic)
@@ -1070,6 +1075,13 @@ static func hp_damage(logic, u, t, value: float) -> float:
 					st.guarding = 0
 					value -= share
 					break
+	return value
+
+
+## 后半：灰印 5 件免死（死期无效）
+static func cheat_death(logic, t, value: float) -> float:
+	if not _active(logic) or value <= 0.0 or not (t is XActor) or not t.is_alive():
+		return value
 	var cd := _p(logic, t, "cheat_death")
 	var un := _unit(logic, t)
 	if not cd.is_empty() and not doom_kill and int(un.cheat_used) < int(cd.per_battle) and value >= t.hp + t.shield and not XTianqiDeathAlien.breaks_saves(logic):  # 骑士队长：保命失效

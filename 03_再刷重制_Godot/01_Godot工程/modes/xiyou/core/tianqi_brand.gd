@@ -930,12 +930,12 @@ static func after_act(logic, u) -> Array:
 		sw.last_out = int(u.actor_id)
 		sw.last_in = int(h.actor_id)
 		sw.log.append({"turn": int(logic.turn), "out": int(u.actor_id), "in": int(h.actor_id), "kind": kind})
-		return logic.take_swap_logs() + [{"type": "tianqi_swap", "out": u, "in": h, "forced": true}]
+		return logic.take_swap_logs() + [{"type": "tianqi_swap", "out": u, "in": h, "forced": true}] + XTianqiQiling.take_swap(logic)
 	if kind == "swap_back" and _back_ok(logic, u):
 		var h = logic.tianqi_swap(u)
 		if h != null:
 			sw.log.append({"turn": int(logic.turn), "out": int(u.actor_id), "in": int(h.actor_id), "kind": kind})
-			return logic.take_swap_logs() + [{"type": "tianqi_swap", "out": u, "in": h, "auto": true}]
+			return logic.take_swap_logs() + [{"type": "tianqi_swap", "out": u, "in": h, "auto": true}] + XTianqiQiling.take_swap(logic)
 	return []
 
 
