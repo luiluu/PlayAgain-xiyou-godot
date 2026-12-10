@@ -3289,6 +3289,9 @@ func _apply_core(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 	_action_resources = _new_lifecycle_resources()
 	if previous_resources != null:
 		_action_resources.boss_output = previous_resources.boss_output
+	var xiaoyao_light := XXiaoyao.is_light_fallback(self)
+	if xiaoyao_light:
+		_action_resources.light = true  # T766 A1：李逍遥退回逐段兜底期间免拍快照（仅西游档）
 	_action_resources.boss_output.enter_action(u, t)
 	_action_resources.labels = {u: "a"}
 	if u != t:
@@ -3339,7 +3342,7 @@ func _apply_core(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 		# YEP invokeAction 收尾：目标弹字后 subject().startDamagePopup()（反弹、均衡扣自己的血）；被反弹打死时状态块调 performCollapse
 		r.user_popups = user_shown
 		r.user_died = user_was_alive and u.is_dead()
-	r.effectJournal = _action_resources.journal.duplicate(true)
+	r.effectJournal = [] if xiaoyao_light else _action_resources.journal.duplicate(true)
 	r.formulaDiagnostic = _formula_outcome.get("diagnostic", "")
 	r.hp = r.hp if ESTABLISH_TRUE_POPUP and r.has("extra") else result.hpDamage
 	r.mp = result.mpDamage

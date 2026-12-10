@@ -1362,10 +1362,19 @@ func _passive_values_now(tag: String) -> Array:
 				out.append(m[tag])
 	return out
 
+## T766：天启篇 replace_attack_objects 读取经 XTianqiSkills.gear_view 改写后的装备备注（让戮仙剑 78／轩辕剑 92 的
+## <Replace Attack: 10753> 等改写真正生效，不再把 10 段 9926 当普攻）；西游档零改动；false＝回退到未过 gear_view 的旧行为
+static var REPLACE_ATTACK_TIANQI_VIEW := true
+
+
 ## Game_Actor.replaceAttackSkillId：状态 → 装备（按槽序）→ 技能 → 职业 → 角色
 func replace_attack_objects() -> Array:
 	var out := super.replace_attack_objects()
-	out.append_array(equip_list())
+	if REPLACE_ATTACK_TIANQI_VIEW and XTianqiSkills.cards_on():
+		for e in equip_list():
+			out.append(XTianqiSkills.gear_view(e))
+	else:
+		out.append_array(equip_list())
 	out.append_array(skills())
 	out.append(class_data())
 	out.append(data())
