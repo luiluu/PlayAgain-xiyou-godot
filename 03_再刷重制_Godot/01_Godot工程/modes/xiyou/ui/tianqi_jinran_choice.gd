@@ -86,8 +86,8 @@ func select(i: int) -> void:
 	for k in cards.size():
 		var e = opts[k]
 		cards[k].setup({"title": XTianqiJinranText.entry_name(e), "title_color": XUiSkin.TEXT,
-			"subtitle": old_tag() if k == 0 else "新的", "sections": [{"title": "", "rows": [{"text": XTianqiJinranText.entry_desc(e, tier), "color": XUiSkin.TEXT}]}],
-			"border_color": XUiSkin.GOLD if k == index else Color(0, 0, 0, 0),
+			"subtitle": old_tag() if k == 0 else "新的", "sections": [{"title": "", "size": XUiSkin.FS_AUX_MAX, "rows": [{"text": XTianqiJinranText.entry_desc(e, tier), "color": XUiSkin.TEXT}]}],
+			"border_color": XUiSkin.GOLD if k == index else Color(XUiSkin.line_c(), 0.42),
 			"buttons": [{"text": "留下这条", "primary": k == index}], "button_index": 0 if k == index else -1})
 
 
@@ -141,7 +141,7 @@ func handle_input(event: InputEvent) -> bool:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.86))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.94))
 	var f := XUiSkin.font("title")
 	var w := f.get_string_size(_title, HORIZONTAL_ALIGNMENT_LEFT, -1, XUiSkin.FS_PAGE).x
 	XUiSkin.ds(self, f, Vector2((size.x - w) / 2.0, 92), _title, HORIZONTAL_ALIGNMENT_LEFT, -1, XUiSkin.FS_PAGE, XUiSkin.GOLD)

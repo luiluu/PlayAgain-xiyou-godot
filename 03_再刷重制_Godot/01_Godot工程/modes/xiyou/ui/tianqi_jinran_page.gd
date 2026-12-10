@@ -154,6 +154,9 @@ func sync(index := -1) -> void:
 
 func sync_card() -> void:
 	var d := _card()
+	for sec in d.get("sections", []):   # 手机上看得清：比一般详情牌大一号
+		if mode != "pick" and not sec.has("size"):
+			sec["size"] = XUiSkin.FS_AUX_MAX
 	buttons = d.get("buttons", [])
 	if buttons.is_empty() and tpl.focus == "card":
 		tpl.set_focus("list")
@@ -209,7 +212,7 @@ func _card() -> Dictionary:
 		d.buttons = [{"id": "resume", "text": "接着挑", "primary": true}, {"id": "leave", "text": "离开"}]
 		return d
 	if tier >= XTianqiJinran.MAX_TIER:
-		d.sections.append({"title": "已到顶阶", "rows": [_row("可以洗词条：每次 %s %d，不会退阶" % [XTianqiJinran.MATERIAL_NAME, int(p.wash_cost)]), _row(marks_text())]})
+		d.sections.append({"title": "已到顶阶", "rows": [_row("可以洗词条：每次花 %d %s，不会退阶" % [int(p.wash_cost), XTianqiJinran.MATERIAL_NAME]), _row(marks_text())]})
 		d.buttons = [{"id": "wash", "text": "洗词条", "primary": true}, {"id": "leave", "text": "离开"}]
 		return d
 	var enough := int(p.material) >= int(p.cost)
