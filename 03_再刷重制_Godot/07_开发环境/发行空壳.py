@@ -80,7 +80,7 @@ MIXED_STR = {
     'modes/xiyou/core/guide.gd': (2, '354 烙印标题在 XTianqiBrand.status_rows 非空时（空壳给 []）；470 在 _tianqi_milestone_on（XTianqi.active，空壳 false）'),
     'modes/xiyou/core/power_books.gd': (4, '号卷说法都是 XTianqiTrumpet.on() 的真分支，空壳恒 false'),
     'modes/xiyou/ui/power_forget.gd': (8, '号卷／封卷说法都是 tq＝XTianqiTrumpet.on() 的真分支，空壳恒 false'),
-    'modes/xiyou/ui/alien_workshop.gd': (23, 'T772 吸取六条在 _absorb_section／_absorb（XTianqiWeaponAbsorb.on 才调，空壳恒 false）和 _reforge 里吸取来的条的确认；215 在 tq_on 分支（空本线怪池）、264／266 确认取核在 confirming_core、450 本线异化图鉴在 XTianqiAlienCodex.on 才调；216、265 在 confirming_core（只由天启篇取核钮置真）、379/381 在 _core_section（tq_on 才调）、'
+    'modes/xiyou/ui/alien_workshop.gd': (24, 'T772 吸取六条在 _absorb_section／_absorb（XTianqiWeaponAbsorb.on 才调，空壳恒 false）和 _reforge 里吸取来的条的确认，R1 新增「七印原生，不能重铸」在 _reforge_section（XTianqiReforge.on 才调）；215 在 tq_on 分支（空本线怪池）、264／266 确认取核在 confirming_core、450 本线异化图鉴在 XTianqiAlienCodex.on 才调；216、265 在 confirming_core（只由天启篇取核钮置真）、379/381 在 _core_section（tq_on 才调）、'
         '399～422 在 _reforge_section（XTianqiReforge.on 才调），434/442 是该节按钮回调的报错；XTianqiAlienGear／XTianqiReforge 空壳恒 false'),
     'modes/xiyou/ui/skin/ui_skin.gd': (1, '工坊菜单「异化工坊」说明，只在新界面菜单显示，发行恒关（XUiSkin.on false）'),
     'modes/xiyou/ui/save_scene.gd': (1, '「天启之路」行在 save_line(d) 非空时，XTianqiLook.line_of_save 空壳给 ""'),
