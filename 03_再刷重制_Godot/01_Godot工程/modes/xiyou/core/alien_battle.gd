@@ -413,7 +413,11 @@ static func tick_corrosion(logic, t, r: int, logs: Array) -> void:
 		return
 	c.tick = r
 	t.set_meta("xalien_corrosion", c)
-	_lose_hp(logic, t, floorf(t.mhp * 0.02), logs)
+	var loss := floorf(t.mhp * 0.02)
+	if t is XEnemy:  # T793：敌方首领中腐蚀（疫囊者传给全体敌人）也认首领机制锁；我方照旧
+		loss = XTianqiQiyinDragonRun.hp_damage(logic, t, loss)
+		loss = XTianqiHorsemen.extra_loss(logic, t, loss)
+	_lose_hp(logic, t, loss, logs)
 	var until := int(c.until)
 	t.state_turns[id] = maxi(0, until - r)
 	if r >= until:
