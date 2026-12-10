@@ -10,7 +10,8 @@ func _run() -> void:
 	XMessageBox.auto = true
 	XTestMode.unlock_override = "user://test_tianqi_qiling_words_no_unlock"
 	seed(20261210)
-	_check("registered", Q.LISTENERS == [W.on_event], Q.LISTENERS)
+	_check("registered", Q.LISTENERS.has(W.on_event), Q.LISTENERS)
+	Q.LISTENERS = [W.on_event]
 	J.ENABLED = true
 	_suiji_single()
 	_suiji_multi()

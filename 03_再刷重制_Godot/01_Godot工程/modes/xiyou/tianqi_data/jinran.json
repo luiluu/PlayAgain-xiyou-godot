@@ -29,13 +29,13 @@
     "yishi": {"name": "溢噬", "kind": "chushou", "weight": 1, "amp": [20, 30, 40, 50], "per_turn": 1},
     "canguang": {"name": "残光", "kind": "chushou", "weight": 1, "amp": [40, 60, 80, 100], "turns": [1, 2, 2, 3], "per_battle": 1},
     "tunyan": {"name": "吞咽", "kind": "huzhu", "weight": 1, "amp": [1, 1, 2, 2]},
-    "dangzai": {"name": "挡灾", "kind": "huzhu", "weight": 1, "amp": [20, 30, 40, 50], "times": [1, 2, 2, 3]},
-    "buzhu": {"name": "哺主", "kind": "huzhu", "weight": 1, "amp": [5, 8, 10, 15]},
+    "dangzai": {"name": "挡灾", "kind": "huzhu", "weight": 1, "amp": [20, 30, 40, 50], "times": [1, 2, 2, 3], "line_pct": 30, "cap_pct": 50},
+    "buzhu": {"name": "哺主", "kind": "huzhu", "weight": 1, "amp": [5, 8, 10, 15], "below": 30},
     "manying": {"name": "满盈", "kind": "fabao", "weight": 1, "amp": [10, 15, 20, 30]},
-    "juyi": {"name": "聚异", "kind": "fabao", "weight": 1, "amp": [3, 4, 5, 6]},
+    "juyi": {"name": "聚异", "kind": "fabao", "weight": 1, "amp": [3, 4, 5, 6], "max": 3},
     "wuding": {"name": "无定", "kind": "fabao", "weight": 1, "amp": [20, 30, 40, 50]}
   },
-  "_affixes": "amp 是四档幅度起点（异痕／蚀纹／异态／异构），浓的 ×nong_amp_pct÷100 向下取整；碎痕 need 几道震碎、per_turn 每自然回合次数，溢噬 per_turn，残光 turns 回合数、per_battle 每场次数，挡灾 times（都不吃浓）。出手四条怎么生效在 XTianqiQilingWords",
+  "_affixes": "amp 是四档幅度起点（异痕／蚀纹／异态／异构），浓的 ×nong_amp_pct÷100 向下取整；碎痕 need 几道震碎、per_turn 每自然回合次数，溢噬 per_turn，残光 turns 回合数、per_battle 每场次数，挡灾 times 次数、line_pct 过最大生命百分之几才挡、cap_pct 最多挡几成，哺主 below，聚异 max 最多数几人（都不吃浓）。怎么生效：出手四条在 XTianqiQilingWords，其余在 XTianqiQilingGuard",
   "sources": {
     "battle_permille": [8, 21, 42],
     "dungeon_mult": [4, 6, 8, 10],

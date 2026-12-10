@@ -1589,6 +1589,7 @@ func next_subject() -> XBattler:
 	while not current_order.is_empty():
 		var b: XBattler = current_order.pop_front()
 		if b.is_alive() and (actors.has(b) or enemies.has(b)):
+			XTianqiQiling.turn_ready(self, b)  # 法宝浸染器灵（T601）：自然回合开始，在选招之前
 			XYunshang.took(b)  # 云裳 getNextSubject 包装：这次行动的来源（原有／赠行／储行）
 			return b
 	return null
@@ -4160,7 +4161,9 @@ func _apply_effect(u: XBattler, t: XBattler, eff: Dictionary, r: Dictionary) -> 
 					else:
 						if rw_debuff_add > 0.0:
 							XTianqiRunewords.arm_wire_land(t)
+						XTianqiQiling.source = u  # 法宝浸染器灵（T601）：技能效果挂的
 						_state_add(t, id)
+						XTianqiQiling.source = null
 						if rw_debuff_add > 0.0:
 							rw_applied = XTianqiRunewords.take_wire_land()
 						r.added.append(id)
@@ -4255,6 +4258,8 @@ func sequence_buff(t: XBattler, pid: int, add: bool, buff: bool, turns: int, ali
 			return  # 米拉终焉 addDebuff 包装
 		if not buff and XTianqiWarAlien.blocks_debuff(self, t):
 			return  # 天启篇战争线异化：终焉战狂免疫能力值减益
+		if not buff and XTianqiQiling.swallows_debuff(self, XTianqiQiling.source, t, pid):
+			return  # 法宝浸染器灵（T599、T601）：吞咽，排在别的拦截之后免得白耗次数
 		if not buff:
 			XTianqiRunewords.note_wire_landed(t)  # T720 R1（P2-2）：仅审计探针开启时确认能力弱化通过全部拦截上身
 		if t.buffs[pid] != t.buff_limit(pid, buff):
@@ -4284,17 +4289,15 @@ func add_debuff_effect(u: XBattler, t: XBattler, pid: int, turns: int, item: Dic
 		if rw_add > 0.0:
 			XTianqiRunewords.record_debuff_wire("param", base_rate, rate, roll, false)
 		return false
-	if XTianqiQiling.swallows_debuff(self, u, t, pid):  # 法宝浸染器灵（T599）：吞咽
-		if rw_add > 0.0:
-			XTianqiRunewords.record_debuff_wire("param", base_rate, rate, roll, false)
-		return false
 	if XTianqiFukong.blocks_debuff(self, u, t, pid):  # 天启篇芙空异化路（T649）：异常转化每回合免第一次负面／减速减益
 		if rw_add > 0.0:
 			XTianqiRunewords.record_debuff_wire("param", base_rate, rate, roll, false)
 		return false
 	if rw_add > 0.0:
 		XTianqiRunewords.arm_wire_land(t)
+	XTianqiQiling.source = u  # 法宝浸染器灵（T601）
 	sequence_buff(t, pid, true, false, turns)
+	XTianqiQiling.source = null
 	if rw_add > 0.0:
 		# T720 R1（P2-2）：命中计数放在 sequence_buff 之后，真正通过死亡／终焉战狂／异化免疫等拦截上身才记命中
 		XTianqiRunewords.record_debuff_wire("param", base_rate, rate, roll, XTianqiRunewords.take_wire_land())
