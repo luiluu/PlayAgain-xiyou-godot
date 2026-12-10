@@ -388,7 +388,9 @@ static func settle(logic, a, t, raw: float, opts: Dictionary, el: Dictionary, sk
 
 ## XBattleLogic 扣血链里（场地放大之后、真扣血之前各一次）：器灵这一下对它的目标最多扣 hit_cap；别的伤害原样
 static func cap(t, value: float) -> float:
-	return minf(value, _cap) if striking and is_same(_strike.get("t"), t) else value
+	if not striking or not is_same(_strike.get("t"), t):
+		return value
+	return minf(value, _cap)
 
 
 ## 能不能当器灵的目标：在场、活着、不是 0 血挂 IMMORTAL 等着倒的
