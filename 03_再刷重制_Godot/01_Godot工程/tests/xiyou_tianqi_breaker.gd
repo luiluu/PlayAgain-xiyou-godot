@@ -572,7 +572,6 @@ func _r1_toji() -> void:
 		# 真打：游云五段起，黑闪觉醒、武器库借来的那段扣掉
 		var id0: int = XToji.MAIN[0]
 		XBlackFlash.clear(lg, a)
-		var borrow := [0]
 		var got := -1
 		for k in 12:  # 借到武器库（游云）的那次多 1 段，重打
 			XBlackFlash.clear(lg, a)
@@ -581,7 +580,7 @@ func _r1_toji() -> void:
 				continue
 			got = _hits(logs, a).filter(func(h): return int(h.skill.get("id", 0)) == id0).size()
 			break
-		_check("r1_toji_real." + str(spec[0]), got == 5 + int(base[id0]) + int(spec[1]), [got, base[id0], borrow])
+		_check("r1_toji_real." + str(spec[0]), got == 5 + int(base[id0]) + int(spec[1]), [got, base[id0]])
 	L.EQUIP_HITS = true
 
 
