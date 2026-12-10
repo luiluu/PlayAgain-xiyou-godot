@@ -66,6 +66,8 @@ var message: XMessageBox
 var help_card: XHelpCard
 var boss_panel: XBossStatusPanel
 var boss_hp: XBossHpBar
+var alien_detail: XRiftAlienStatusUI.DetailCard  # T781：悬停／点按展开的异化完整说明浮卡
+var _alien_hover_enemy = null
 var log_canvas: XMVCanvas
 var _log_lines: Array = []        # [{text, simple}]
 var otb: XOTBBar
@@ -137,14 +139,20 @@ var book_appeared: Array = []
 var book_page: XEnemyBookPage
 
 
-func setup(troop: int, escape: bool, lose: bool, map: Dictionary, background: Texture2D = null, random_encounter := false) -> void:
+func setup(troop: int, escape: bool, lose: bool, map: Dictionary, background: Texture2D = null, random_encounter := false, heartsteel_hangup := false) -> void:
 	troop_id = troop
 	snapshot = background
 	can_lose = lose
 	map_data = map
 	logic.can_escape = escape
 	logic.yield_forced = true  # 敌群事件里的强制行动一次一帧（XBattleLogic.FORCE_YIELD，T574）
+	XBattlePerf.begin(troop, true)  # T785：开战耗时记录（地图开战已开就接着记）
+	XBattlePerf.mark("setup")
 	logic.setup(troop, XState.current)
+	XBattlePerf.mark("logic_setup")
+	logic.heartsteel_hangup = heartsteel_hangup
+	if heartsteel_hangup:
+		XHangUpHeartsteel.init_battle(logic)
 	if random_encounter:
 		logic.roll_encounter()  # Game_Player.executeEncounter：BattleManager.setup 之后 onEncounter 掷先制／偷袭
 	XPetCapture.roll_battle(logic)  # Star_PetSystem 的 Scene_Battle.start 包装：掷可捕捉（名字加「宝宝」）
@@ -158,6 +166,9 @@ static func start_auto() -> bool:
 
 
 func _ready() -> void:
+	XBattlePerf.mark("ready")
+	if XBattlePerf.active():
+		tree_exiting.connect(XBattlePerf.finish)  # T785：收场写记录
 	XSkinBattle.reset_help()  # T107：旧说明卡「详情」展开状态每场重置（开战、收场各清一次）
 	tree_exiting.connect(XSkinBattle.reset_help)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -233,6 +244,7 @@ func _ready() -> void:
 		_fade.z_index = 100
 		add_child(_fade)
 		_fade.start_in(XBattleTransition.FADE_FRAMES)
+	XBattlePerf.mark("ready_done")
 	_main.call_deferred()
 
 
@@ -606,12 +618,59 @@ static func name_alpha_step(a: float, gone: bool, showing: bool, frames: float) 
 	return maxf(0.0, a - 16.0 * frames)
 
 
+## T781：这只敌人是否应在自己脚下血条下方显示异化状态（西游档活着的异化怪，且顶部首领血条当前未显示它）
+func _enemy_has_own_alien_bar(e: XEnemy) -> bool:
+	if e == null or e.hidden or bool(view_lite(e).dead):
+		return false
+	if XRiftAlien.enemy_status(e, logic).is_empty():
+		return false
+	if boss_hp != null and is_instance_valid(boss_hp) and boss_hp.visible and boss_hp.battler == e and boss_hp.layout_alpha > 0:
+		return false
+	return true
+
+
+## T781：在普通敌人血条下方绘制异化状态栏，并记录画面热区供悬停／点按展开
+func _paint_enemy_alien_bar(c: XMVCanvas, e: XEnemy, g: Dictionary, bar_bottom_y: float) -> void:
+	var st := XRiftAlien.enemy_status(e, logic)
+	if st.is_empty():
+		g["alien_rect"] = Rect2()
+		g["alien_layout"] = {}
+		return
+	var sp: XBattlerSprite = sprites[e]
+	var left_lim := 12.0
+	var right_lim := BOX.x - STATUS_W - STATUS_MOVE - 16.0
+	var max_w := minf(XRiftAlienStatusUI.ENEMY_BAR_MAX_W, right_lim - left_lim)
+	var layout := XRiftAlienStatusUI.layout_bar(st, max_w, 12, 2, 0.0)
+	if layout.is_empty():
+		g["alien_rect"] = Rect2()
+		g["alien_layout"] = {}
+		return
+	var bw := float(layout.width)
+	var bh := float(layout.height)
+	var sx := clampf(sp.position.x - bw / 2.0, left_lim, maxf(left_lim, right_lim - bw))
+	var local_x := sx - (sp.position.x - 320.0)
+	var local_y := bar_bottom_y + 4.0
+	var screen_bottom := sp.position.y - 27.0 + local_y + bh
+	if screen_bottom > OTB_POS.y - 4.0:
+		local_y -= (screen_bottom - (OTB_POS.y - 4.0))
+	var local_r := Rect2(roundf(local_x), roundf(local_y), bw, bh)
+	var expanded: bool = alien_detail != null and is_instance_valid(alien_detail) and alien_detail.visible and alien_detail.target_enemy == e
+	XRiftAlienStatusUI.paint_bar(c, local_r, layout, 1.0, expanded)
+	g["alien_layout"] = layout
+	if field != null and is_instance_valid(field):
+		g["alien_rect"] = Rect2(field.get_transform() * (g.box.position + local_r.position), local_r.size * field.scale)
+	else:
+		g["alien_rect"] = Rect2(_origin + g.box.position + local_r.position, local_r.size)
+
+
 ## Olivia WeaknessDisplay 名字与 YEP VisualHpGauge 是两个独立窗口。
 ## 名字居中在 (敌人 x, y−27) 的 640×72 内容位图；HP 内容 (x−90,y−16)，字号 26、居中、12px 粗条。
 func _paint_enemy(c: XMVCanvas, e: XEnemy) -> void:
 	var g: Dictionary = gauges[e]
+	g["alien_rect"] = Rect2()
 	var v := view_lite(e)
 	var rate: float = v.hp / maxf(v.mhp, 1.0)
+	var show_alien := _enemy_has_own_alien_bar(e)
 	var name_alpha: float = g.name_alpha / 255.0 if NAME_FADE else (1.0 if not v.dead and (g.name_timer > 0.0 or e == _hover) else 0.0)
 	if name_alpha > 0.0:
 		var color := _enemy_name_color(e) if rate > 0.5 else XUI.text_color(2 if rate > 0.25 else 10)
@@ -624,14 +683,19 @@ func _paint_enemy(c: XMVCanvas, e: XEnemy) -> void:
 			c.text(e.display_name(), 0, 0, 640, "center", color, 18, 36, name_alpha)
 		XEnemyStateIcon.paint(c, g.icons, XSkin2C.enemy_name_width(c.text_width(e.display_name(), XEnemyStateIcon.NAME_SIZE)), name_alpha)  # 名字右边的状态图标（ui12）；T273：新画法按菱形＋名字的整组宽摆
 	if not XBossHpBar.small_gauge_visible(e):  # YEP_X_VisualHpGauge：<HIDE HP GAUGE> 的敌人血条一直不出现（选中也不出）
+		if show_alien:
+			_paint_enemy_alien_bar(c, e, g, 38.0)
 		return
 	if XSkinEnemyHp.on() and not (boss_hp != null and boss_hp.is_meter(e)):  # T126 新界面小怪血条（糖果粉细条，一直显示；首领有顶上血弧不画）
 		if not v.dead:
 			var sp: XBattlerSprite = sprites[e]
-			XSkinEnemyHp.paint(c, 320.0, XSkinEnemyHp.bar_top(sp.height()), XSkinEnemyHp.bar_width(sp.width()),
+			var top_y := XSkinEnemyHp.bar_top(sp.height())
+			XSkinEnemyHp.paint(c, 320.0, top_y, XSkinEnemyHp.bar_width(sp.width()),
 				v.hp / maxf(v.mhp, 1.0), g.disp / maxf(v.mhp, 1.0))
+			if show_alien:
+				_paint_enemy_alien_bar(c, e, g, top_y + XSkinEnemyHp.H)
 		return
-	if g.timer <= 0.0 and g.disp == g.cur and not (_target_mode == "enemy" and e == _hover):
+	if not show_alien and g.timer <= 0.0 and g.disp == g.cur and not (_target_mode == "enemy" and e == _hover):
 		return
 	var w := maxf(ENEMY_GAUGE_W, sprites[e].width())
 	var x := 320.0 - w / 2.0
@@ -647,6 +711,8 @@ func _paint_enemy(c: XMVCanvas, e: XEnemy) -> void:
 		var tw := c.text_width(num, 26)
 		XSkin4A.draw_text_backing(c, x + (w - tw) / 2.0, y + 26.0, tw, 26)
 	c.text(num, x, y, w, "center", XUI.TEXT, 26, 36)
+	if show_alien:
+		_paint_enemy_alien_bar(c, e, g, gy + 12.0)
 
 
 ## EnemyNameColorByDifficulty 只为与数据库原名完全相同的文字上色。
@@ -715,6 +781,10 @@ func _build_ui(vs: Vector2) -> void:
 	boss_hp = XSkinBattle.boss_hp()  # 新界面 2B：开着新皮肤是顶上的血弧，关着同 XBossHpBar.new()
 	boss_hp.hp_source = func(e): return view_lite(e)
 	boss_hp.busy_source = func(): return message._busy
+	boss_hp.logic_source = func(): return logic
+	boss_hp.alien_hover_cb = _on_alien_bar_hover
+	boss_hp.alien_click_cb = _on_alien_bar_click
+	boss_hp.alien_expanded_source = func(e): return alien_detail != null and is_instance_valid(alien_detail) and alien_detail.visible and alien_detail.target_enemy == e
 	var hp_holder := Node2D.new()
 	hp_holder.position = _origin
 	ui.add_child(hp_holder)
@@ -788,7 +858,11 @@ func _build_ui(vs: Vector2) -> void:
 	boss_panel.target_source = func(): return _hover if _target_mode == "enemy" else null
 	boss_panel.help_source = _boss_panel_help_rect
 	boss_panel.logic_source = func(): return logic
+	boss_panel.top_offset_source = func(): return boss_hp.alien_bar_height() if boss_hp != null and is_instance_valid(boss_hp) else 0.0
 	ui.add_child(boss_panel)
+	# T781：西游档异化怪血条下方点击／悬停展开的完整说明浮卡（纯只读，天启篇不会触发）
+	alien_detail = XRiftAlienStatusUI.DetailCard.new()
+	ui.add_child(alien_detail)
 	# 天启篇本线计量（XTianqiMeter：火花、饥饿、死期、病灶）：自动／变速按钮下面；场上没有本线异化怪时不画
 	tianqi_meter = XTianqiMeter.make(logic, func(): return status_rows)
 	tianqi_meter.position = _origin + TIANQI_METER_POS
@@ -951,6 +1025,8 @@ func update_gauges() -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	if logic != null and logic.heartsteel_hangup and not logic.heartsteel_stop_requested:
+		XHangUpHeartsteel.poll_session_stop(logic)
 	if _fade != null and _fade.busy():
 		_fade.step()
 		XBattleTransition.note({"phase": "in", "fade": _fade.opacity})
@@ -994,6 +1070,7 @@ func apply_camera() -> void:
 
 
 func _process(delta: float) -> void:
+	XBattlePerf.frame()  # T785：长帧记录（不记时立即返回）
 	_tick_gojo_domain(delta)
 	_tick_sukuna_domain(delta)
 	for e in gauges:
@@ -1004,6 +1081,64 @@ func _process(delta: float) -> void:
 		XEnemyStateIcon.tick(g.icons, e, delta * 60.0)  # Sprite_StateIcon 每帧计数（按 60 帧／秒折算）
 		g.name_alpha = name_alpha_step(g.name_alpha, bool(view_lite(e).dead) or e.hidden, g.name_timer > 0.0 or e == _hover, delta * 60.0)
 		g.box.queue_redraw()
+	_sync_alien_detail()
+
+
+## T781：悬停异化状态条预览完整说明（非点按锁定时自动收起）
+func _on_alien_bar_hover(e, anchor: Rect2, entered: bool) -> void:
+	if alien_detail == null or not is_instance_valid(alien_detail):
+		return
+	if entered:
+		if alien_detail.pinned:
+			return
+		var st := XRiftAlien.enemy_status(e, logic)
+		if st.is_empty():
+			return
+		ui.move_child(alien_detail, -1)
+		alien_detail.show_for(e, st, anchor, false, _origin)
+	else:
+		if not alien_detail.pinned and alien_detail.target_enemy == e:
+			alien_detail.hide_card()
+
+
+## T781：点按异化状态条切换锁定展开完整说明（PC 与手机触屏通用）
+func _on_alien_bar_click(e, anchor: Rect2) -> void:
+	if alien_detail == null or not is_instance_valid(alien_detail):
+		return
+	if alien_detail.visible and alien_detail.pinned and alien_detail.target_enemy == e:
+		alien_detail.hide_card()
+		return
+	var st := XRiftAlien.enemy_status(e, logic)
+	if st.is_empty():
+		alien_detail.hide_card()
+		return
+	ui.move_child(alien_detail, -1)
+	alien_detail.show_for(e, st, anchor, true, _origin)
+
+
+## T781：命中哪只普通异化怪脚下的异化状态条
+func _enemy_alien_bar_at(pos: Vector2) -> Dictionary:
+	for e in gauges:
+		var g: Dictionary = gauges[e]
+		var r: Rect2 = g.get("alien_rect", Rect2())
+		if r.has_area() and r.has_point(pos):
+			return {"enemy": e, "rect": r}
+	return {}
+
+
+## T781：每帧同步展开中的异化说明浮卡（敌人退场则收起，丧钟倒数变化则刷新）
+func _sync_alien_detail() -> void:
+	if alien_detail == null or not is_instance_valid(alien_detail) or not alien_detail.visible:
+		return
+	var e = alien_detail.target_enemy
+	if e == null or not (e is XEnemy) or e.hidden or bool(view_lite(e).dead):
+		alien_detail.hide_card()
+		return
+	var st := XRiftAlien.enemy_status(e, logic)
+	if st.is_empty():
+		alien_detail.hide_card()
+		return
+	alien_detail.sync_status(st)
 
 
 # ---- 主循环（OTB）----
@@ -1026,8 +1161,13 @@ func _main() -> void:
 	if start_text != "" and not XHangUp.fast_fighting(XState.current):
 		await message.run({"lines": [start_text]})
 	var first := true
+	XBattlePerf.mark("entry_done")
 	# 敌群事件：开战（第 0 回合）检查一次
 	await _play_troop_events(logic.troop_events())
+	XBattlePerf.mark("troop_ev0_done")
+	if _check_heartsteel_stop() and not logic.aborted and not logic.is_lost():
+		await _heartsteel_exit()
+		return
 	while true:
 		logic.start_turn()
 		if PACE_GAPS:
@@ -1036,39 +1176,53 @@ func _main() -> void:
 			# 重制 act 当帧就开序列，这 2 帧在重制里算在每次行动的尾巴上（行动之间两边总帧数一样）；回合交界的等待
 			# 从「伤害数字飘完」算起，不经过上一次行动的尾巴，所以在这里补上
 			await _pace_frames(int(16.0 / XSequencePlayer.LOG_WAIT_STEP) + 3)
+		XBattlePerf.mark_act("turn_start")
 		await _play(logic.take_turn_start_logs())
 		if not first:
 			otb.advance_turn()
 		otb.show_orders(logic.current_order, logic.next_order, first)
 		first = false
-		# XdRs_HangUp 的 updateTurn：挂机逃跑条件成立就 processEscape（逃跑率 1）
-		if XHangUp.should_escape(XState.current, logic.enemies):
+		if _check_heartsteel_stop() and not logic.aborted and not logic.is_lost():
+			await _heartsteel_exit()
+			return
+		# XdRs_HangUp 的 updateTurn：挂机逃跑条件成立就 processEscape（逃跑率 1）；叠钢模式仅在本场快照禁用逃跑
+		if not logic.heartsteel_hangup and XHangUp.should_escape(XState.current, logic.enemies):
 			await _escape_success()
 			return
 		var turn_first := true
 		while not logic.is_over():
+			if _check_heartsteel_stop():
+				break
 			var u := logic.next_subject()
 			# 每位行动之前（及最后一人之后）检查敌群事件；回合首位已在 OTB startTurn 取出
 			await _play_troop_events(logic.troop_events(u if turn_first else null))
 			turn_first = false
-			if u == null or logic.is_over():
+			if _check_heartsteel_stop() or u == null or logic.is_over():
 				break
 			otb.on_subject(u)
 			otb.show_orders(logic.current_order, logic.next_order)
+			XBattlePerf.mark_act("cmd", ("a%d" % (u as XActor).actor_id) if u is XActor else "e")
 			var cmd = [null, null] if logic.take_cleared(u) else await _command(u)
 			if cmd is String and cmd == "escaped":
 				return
+			if cmd is String and cmd == "heartsteel_exit":
+				break
 			_close_windows()
 			_set_active(null)
+			XBattlePerf.mark_act("act", str(int(cmd[0].get("id", 0))) if cmd[0] is Dictionary else "0")
 			var logs: Array
 			if XBattleStream.PER_SEGMENT:
 				_stream = XBattleStream.start(logic, u, cmd[0], cmd[1])  # T225：先算到第一段之前，后面演到哪段算哪段
 				logs = _stream.out
+				XBattlePerf.mark_act("play")
 				await _play(logs)
 				_stream_finish()
 			else:
 				logs = logic.act(u, cmd[0], cmd[1])
+				XBattlePerf.mark_act("play")
 				await _play(logs)
+			XBattlePerf.mark_act("played")
+			XBattlePerf.act_done()
 			if _tianqi_swap_out != null:
 				await _tianqi_swap(_tianqi_swap_out)
 			for l in logs:
@@ -1076,10 +1230,18 @@ func _main() -> void:
 					await _tianqi_swap_view(l.out, l["in"], l)  # T086-a 发作换人／自动换回：逻辑层已对调，画面照记录换图＋演出（T182，XTianqiSwapView）
 			if PACE_GAPS:
 				await _pace_frames(1)  # endAction 之后那一帧阶段是 turn，下一帧 updateTurn 才取下一位（逐次行动起点间隔与原版一样，见 battle_pace）
+			if not logic.is_lost() and _check_heartsteel_stop():
+				break
 			if (logic.is_won() or logic.is_lost()) and XBattleCommonEvent.reserved(logic) > 0: await _play_troop_events(logic.troop_events())  # 打完最后一击，预约的公共事件照样跑（YEP checkBattleEnd）
 			otb.clear_subject()
 			otb.show_orders(logic.current_order, logic.next_order)
 			_refresh_status()
+			if _check_heartsteel_stop():
+				break
+		# T787：逃跑之灵自行逃跑收场（不进胜利结算、不给经验与击杀、弹普通消息窗后按结果 1 退出战斗）
+		if XFleeSpirit.has_fled(logic):
+			await _flee_spirit_end()
+			return
 		# 事件 340 中止战斗（BattleManager.checkAbort 在全灭、全歼之前）：逃跑音效、不出消息，结果 1，算逃跑（预约 1308）
 		if logic.aborted and not logic.game_over:  # 340 之后又 353：原版切到结束画面，按全灭收场（下面）
 			await _abort_battle()
@@ -1087,6 +1249,8 @@ func _main() -> void:
 		# BattleManager.checkBattleEnd（rpg_managers.js 2614）先判 $gameParty.isAllDead 再判 $gameTroop.isAllDead：
 		# 反伤、自爆同时打死最后一个敌人和最后一个我方时算输（审查第 75 期 P2-1，原来先判赢）
 		if logic.is_lost():
+			if logic.heartsteel_hangup and XHangUp.is_active(XState.current) and (logic.heartsteel_session_id == 0 or XHangUp.active_session_id(XState.current) == logic.heartsteel_session_id):
+				XHangUp.clear(XState.current)  # 原生全灭清本轮挂机态（不依赖 deathStop）
 			if not can_lose:
 				XTianqiZhengdaoWipe.on_defeat(XState.current)  # T627：证道全灭即删档，判输那一刻就删（战败消息、淡出之前；小o 核 P1-2）
 			await _defeat()
@@ -1098,23 +1262,43 @@ func _main() -> void:
 				XTianqiHorsemen.lose_revive(XState.current)  # 出战成员；天启篇死期认人（DOOM_FOLLOW）再加助力位
 			finished.emit(2)
 			return
+		# T776 确定性收口：在正式进入胜利结算前消费战中主动停挂（哪怕停挂与最后一击全歼撞在同一行动，也走停挂退场并清本场心钢账）
+		if _check_heartsteel_stop():
+			await _heartsteel_exit()
+			return
 		if logic.is_won():
 			otb.hide_bar()
 			await _victory()
 			reserve_battle_end_event(XState.current, 0)
 			finished.emit(0)
 			return
+		if logic.heartsteel_exit:
+			await _heartsteel_exit()
+			return
 		if PACE_GAPS:
 			# YEP endTurn：场上还有伤害数字（isPopupPlaying）就先不结束回合，每帧再试
 			while popups_pending() or _popups.values().any(func(l): return l.any(func(p): return is_instance_valid(p) and not p.is_queued_for_deletion())):
 				await get_tree().physics_frame
 		await _play(logic.end_turn())
+		if XFleeSpirit.has_fled(logic):
+			await _flee_spirit_end()
+			return
 		if PACE_GAPS:
 			# MV endTurn 给每个战斗成员（我方＋敌群全员）push 一条 popupDamage，日志窗一帧执行一条；之后一帧 updateTurnEnd → startTurn
 			await _pace_frames(logic.actors.size() + logic.enemies.size())
 		await _play_troop_events(logic.troop_events(null, true))
 		otb.show_orders(logic.current_order, logic.next_order)
 		_refresh_status()
+		# T776：正式回合末敌群事件（复活／变身／出场页）全部完成后，再消费停挂与采样周期熔断
+		if logic.heartsteel_hangup and not logic.aborted and not logic.is_lost():
+			if _check_heartsteel_stop():
+				await _heartsteel_exit()
+				return
+			if not logic.is_won():
+				XHangUpHeartsteel.on_turn_end(logic)
+				if logic.heartsteel_exit:
+					await _heartsteel_exit()
+					return
 		# 全员不能行动时也交还一帧，保留自动/速度按钮与窗口响应。
 		await get_tree().process_frame
 
@@ -1221,6 +1405,22 @@ func _escape_success() -> void:
 	finished.emit(1)
 
 
+## T787：逃跑之灵退场收尾——停战斗界面、换回地图曲、弹普通消息窗（两行，固定留下「一份反馈」），按结果 1 退出战斗（不给击杀与经验）
+func _flee_spirit_end() -> void:
+	_set_active(null)
+	boss_hp.ended()
+	_close_windows()
+	_end_record()
+	otb.hide_bar()
+	logic.escaped = true
+	if ESCAPE_MAP_AUDIO_EARLY:
+		escape_audio.emit()
+	await message.run({"lines": XFleeSpirit.escape_message_lines()})
+	logic.end_battle(1)
+	reserve_battle_end_event(XState.current, 1)
+	finished.emit(1)
+
+
 ## BattleManager.processDefeat → displayDefeatMessage：消息窗「<队名>被击败了。」（TextManager.defeat，等按键；挂机中按已有设置
 ## 自动翻页）；快速战斗跳过失败信息（XdRs_HangUp，见 XHangUp）。rules-battle-pixel2 对照 v0.62.12 截图 bp2_defeat_f30 改：
 ## 重制原来在战斗日志行显示「全军覆没……」1.2 秒，原版是底部整宽消息窗（与逃跑同一个窗）。
@@ -1307,6 +1507,31 @@ func _abort_battle() -> void:
 	finished.emit(1)
 
 
+## 检查本场叠钢挂机会话是否已主动停挂或被新会话取代（同步锁死 heartsteel_stop_requested）
+func _check_heartsteel_stop() -> bool:
+	return logic.heartsteel_hangup and XHangUpHeartsteel.poll_session_stop(logic)
+
+
+## T776 叠钢模式安全退场（熔断或战中主动停挂）：不复用敌群事件 340 中止，不触发 abort_checks_end 反落胜败；
+## 置 escaped 返回地图不进 GameOver、停挂不重新拉战、end_battle(1) 清本场心钢账与全部状态。
+func _heartsteel_exit() -> void:
+	_set_active(null)
+	boss_hp.ended()
+	_close_windows()
+	_end_record()
+	otb.hide_bar()
+	logic.escaped = true
+	XSound.system(2)
+	if XHangUp.is_active(XState.current) and (logic.heartsteel_session_id == 0 or XHangUp.active_session_id(XState.current) == logic.heartsteel_session_id):
+		XHangUp.stop(XState.current)
+	XEnemyBook.on_battle_end(XState.current, book_appeared, logic.enemies)
+	logic.end_battle(1)
+	reserve_battle_end_event(XState.current, 1)
+	if logic.heartsteel_exit_reason != "":
+		XToast.show_text(logic.heartsteel_exit_reason)
+	finished.emit(1)
+
+
 ## MV BattleManager.updateBattleEnd（rpg_managers.js 2696）：没逃跑且全灭时，可输就复活到 1 血、不可输去游戏结束，两种都不预约；
 ## 其余（胜利、逃跑）预约公共事件 1308「战斗结束变量清除」（清太极之力、查克拉、命运连锁、一护技能号等战斗变量，町甄纯真值回初值，
 ## 欠债减一）。单槽，覆盖战斗里留下的预约（同 $gameTemp.reserveCommonEvent）；回地图后 XMapScene 照常跑（地图事件跑完才轮到它）。
@@ -1331,6 +1556,12 @@ func escape_text() -> String:
 
 ## 轮到 u：敌人/自动/不能行动时直接决定；角色由玩家选。逃跑在这里处理，成功时结束战斗并返回 "escaped"。
 func _command(u: XBattler):
+	# 叠钢战守卫：一旦原挂机会话已停挂，绝不进入手动指令窗，立刻退场；仍在挂机中则直接走叠钢自动指令
+	if logic.heartsteel_hangup:
+		if _check_heartsteel_stop():
+			return "heartsteel_exit"
+		if u is XActor:
+			return logic.auto_battle_action(u) if logic.can_move(u) else [null, null]
 	# 天启篇烙印发作（不听指挥一回合）：排在挂机、场内自动、手动指令窗三条路之前，三条路同一个结果（稿第四节第 3 条；开关关着恒空）
 	var fit := logic.brand_forced(u)
 	if not fit.is_empty():
@@ -2366,13 +2597,23 @@ func _pick_target(skill: Dictionary, a: XActor, forced := true):
 
 func _gui_input(event: InputEvent) -> void:
 	var pos := Vector2.INF
-	if event is InputEventMouseMotion and _target_mode != "":
-		if not XTouchControls.battle_tap_allowed() and event.device == InputEvent.DEVICE_ID_EMULATION:
-			return
-		# 鼠标指向的候选目标视为「被选中」：顺序条上放大闪烁，并预览位移
-		var h = _nearest_target(event.position)
-		if h != null and h != _hover:
-			_select_target(h)
+	if event is InputEventMouseMotion:
+		if not (event.device == InputEvent.DEVICE_ID_EMULATION and not XTouchControls.battle_tap_allowed()):
+			var hit_bar := _enemy_alien_bar_at(event.position)
+			if not hit_bar.is_empty():
+				_alien_hover_enemy = hit_bar.enemy
+				_on_alien_bar_hover(hit_bar.enemy, hit_bar.rect, true)
+			elif _alien_hover_enemy != null:
+				var prev = _alien_hover_enemy
+				_alien_hover_enemy = null
+				_on_alien_bar_hover(prev, Rect2(), false)
+		if _target_mode != "":
+			if not XTouchControls.battle_tap_allowed() and event.device == InputEvent.DEVICE_ID_EMULATION:
+				return
+			# 鼠标指向的候选目标视为「被选中」：顺序条上放大闪烁，并预览位移
+			var h = _nearest_target(event.position)
+			if h != null and h != _hover:
+				_select_target(h)
 		return
 	if event is InputEventMouseButton and message != null and message.is_visible_in_tree() and message.is_busy():
 		# 战斗里的 101 消息：左键翻页／关闭、右键、滚轮交给消息窗（它在 _unhandled_input 里收；本场景 STOP 会先收下，
@@ -2380,6 +2621,36 @@ func _gui_input(event: InputEvent) -> void:
 		message._unhandled_input(event)
 		accept_event()
 		return
+	# T781：点按普通异化怪血条下方的异化状态条（或已打开的说明浮卡外空白）开关完整说明，PC 与手机触屏均可用
+	# 手机端 emulate_mouse_from_touch 会同帧发出 ScreenTouch＋模拟鼠标左键（device==DEVICE_ID_EMULATION），
+	# 此处只认 ScreenTouch 与桌面真鼠标左键，并对模拟鼠标左键直接吞掉防二次切换／防穿透
+	if XRiftAlienStatusUI.is_emulated_mouse_press(event):
+		var emu_hit := _enemy_alien_bar_at(event.position)
+		if (not emu_hit.is_empty() and _target_mode != "enemy") \
+			or (alien_detail != null and is_instance_valid(alien_detail) and ((alien_detail.visible and alien_detail.pinned) or alien_detail.touch_handled_recently())):
+			accept_event()
+			return
+	elif XRiftAlienStatusUI.is_tap_press(event):
+		var tap_pos: Vector2 = event.position
+		var hit_bar := _enemy_alien_bar_at(tap_pos)
+		if not hit_bar.is_empty() and _target_mode != "enemy":
+			if event is InputEventScreenTouch and alien_detail != null and is_instance_valid(alien_detail):
+				if not XKeyMap.first_press(alien_detail):
+					accept_event()
+					return
+				alien_detail.mark_touch_handled()
+			_on_alien_bar_click(hit_bar.enemy, hit_bar.rect)
+			accept_event()
+			return
+		if alien_detail != null and is_instance_valid(alien_detail) and alien_detail.visible and alien_detail.pinned:
+			if event is InputEventScreenTouch:
+				if not XKeyMap.first_press(alien_detail):
+					accept_event()
+					return
+				alien_detail.mark_touch_handled()
+			alien_detail.hide_card()
+			accept_event()
+			return
 	# 手机按键设置「战斗点击操作：仅屏幕按键」（改版 battleTouch 默认关，Window_BattleXxx.processTouch 不处理）：
 	# 触屏点按（含 Godot 由第一指转出的鼠标）不选战斗选项与目标；消息窗翻页照旧（上面先处理）
 	if not XTouchControls.battle_tap_allowed() and (event is InputEventScreenTouch or (event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION)):
@@ -2533,6 +2804,10 @@ static var HOLD_OK_TARGET := true
 func _unhandled_input(event: InputEvent) -> void:
 	if book_page != null:
 		return
+	if alien_detail != null and is_instance_valid(alien_detail) and alien_detail.visible and alien_detail.pinned and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		alien_detail.hide_card()
+		XKeyMap.handled(self)
+		return
 	if rule_strip != null and is_instance_valid(rule_strip) and rule_strip.try_toggle_input(event):  # T386：R／LB 开关「本场规则」
 		XKeyMap.handled(self)
 		return
@@ -2584,6 +2859,7 @@ const ENTRY_FRAMES := 30
 const ACT_MOTION_FRAMES := 12
 const ACT_HIT_FRAMES := 2
 const FIT_TEXT_FRAMES := 36  # 天启篇烙印发作那一行的停留（约 0.6 秒，发呆／断片／抽自己等没有序列演出）
+const FLEE_TEXT_FRAMES := 48  # T787：逃跑之灵开战／半血／逃跑台词停留（约 0.8 秒）
 const ACT_LOG_FRAMES := 41
 const ACT_END_FRAMES := 52
 
@@ -2743,7 +3019,11 @@ func _play(logs: Array) -> void:
 				if movie != null:
 					await movie.finished
 			"battle_text":
-				_log_add(str(l.text))  # BattleManager._logWindow.push('addText')（宿傩「发动了神灶：开！」等）
+				if l.has("flee_spirit"):
+					_banner(str(l.text))
+					await _wait_frames(FLEE_TEXT_FRAMES)
+				else:
+					_log_add(str(l.text))  # BattleManager._logWindow.push('addText')（宿傩「发动了神灶：开！」等）
 				if l.has("pop") and sprites.has(l.pop.target):
 					_custom_popup(l.pop.target, str(l.pop.text), int(l.pop.format), true)  # 天启篇元素效果（T482）：效果名、免疫＋效果名、圣佑抵挡、麻痹／冰冻跳字
 				if l.has("sukuna_fx"):
@@ -2901,7 +3181,7 @@ func _hit_visual(l: Dictionary) -> bool:
 		_log_add(str(c.log))  # _logWindow.push('addText', 名字＋打出了＋label)
 	if t is XEnemy:
 		boss_hp.applied(t, float(view(t).hp))  # MOG_BossHP：Game_Action.apply 记命中的 Boss
-	combo.applied(l.user, t, hit, int(l.skill.get("damage", {}).get("type", 0)), XComboCounter.hit_value(l))
+	combo.applied(l.user, t, hit, int(l.skill.get("damage", {}).get("type", 0)), XComboCounter.hit_value(l), int(l.get("combo_hits", 1)))
 	if record and hit:
 		record.record(l.user, t, float(l.get("record_hp", l.hp)))
 	if not hit:
@@ -2915,6 +3195,9 @@ func _hit_visual(l: Dictionary) -> bool:
 		# 轮回困难 Establish 的附加伤害：先于本次伤害各弹一次（gainHp＋startDamagePopup）
 		for v in l.get("extra", []):
 			_popup(t, float(v), false)
+		# T766：合批多段弹字（保留每段暴击样式，受每目标 96 上限约束）
+		for ep in l.get("extra_popups", []):
+			_popup(t, float(ep[0]), bool(ep[1]))
 		# 弹的是 deselect 之前的结果（复活块清了结果槽，这一击的数字照弹），复活块自己的弹字跟在后面
 		var shown: Dictionary = l.get("shown", {"hp": l.hp, "mp": l.mp, "tp": l.get("tp", 0.0)})
 		# 本次结果的弹字行（popupQueue 中段，前后是行动中途拷下的弹字）
@@ -2922,9 +3205,10 @@ func _hit_visual(l: Dictionary) -> bool:
 		var mid: Array = q.slice(split, q.size() - (started.size() - split))
 		# hpAffected 时伤害为 0 也弹「0」（LGP startDamagePopup 按 hpAffected 拷 HP 行；正式版读数 s10250）；天启篇元素免疫已弹「无效」时不再叠「0」
 		if not bool(l.get("element_immune", false)) and (float(shown.hp) != 0.0 or l.has("popup_hp") or mid.any(func(row): return bool(row.get("hpAffected", false)))):
-			_popup(t, float(l.get("popup_hp", shown.hp)), l.critical)
-			# MV performDamage：敌人闪烁（requestEffect blink），角色做受伤动作
-			if float(shown.hp) > 0.0:
+			if not bool(l.get("suppress_main_popup", false)):
+				_popup(t, float(l.get("popup_hp", shown.hp)), l.critical)
+			# MV performDamage：敌人闪烁（requestEffect blink），角色做受伤动作；仅合批日志显式标记 batched_damaged 且开关开启时补判
+			if float(shown.hp) > 0.0 or (XXiaoyao.BATCH_HITS and bool(l.get("batched_damaged", false))):
 				_perform_damage(t)
 		if float(shown.mp) != 0.0:
 			_popup(t, float(shown.mp), false, "", true)
@@ -3403,6 +3687,8 @@ func _hide_field_ui_for_result() -> void:
 	if boss_panel != null and is_instance_valid(boss_panel):
 		boss_panel.hide()
 		boss_panel.process_mode = Node.PROCESS_MODE_DISABLED   # 不让它的 _process 又把自己显示回来
+	if alien_detail != null and is_instance_valid(alien_detail):
+		alien_detail.hide_card()
 
 
 ## 胜利后要提示的文字（饿狼「获得神之触媒」等，logic.victory_texts）。优化 O-190（ui11）：原版在结算画面期间塞进

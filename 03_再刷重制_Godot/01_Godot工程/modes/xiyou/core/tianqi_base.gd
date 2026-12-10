@@ -60,6 +60,12 @@ static var TUNE_T644 := true
 static var TUNE_T643 := true
 ## T645（D304 K-E）：辅助出伤档。关后 reload_table() 回到 D287 的辅助招和单段待拆名单。
 static var TUNE_T645 := true
+## T783（D344，Kyo 12-09）：启封必中稀有化覆盖层（skill_rework.json 的 tune.T783：对敌主动技归位物/魔 hit_type=1/2、
+## 按档白名单 certain_hit=true 走 XBattleLogic.certain_hit、21 个必中被动改命中 +15%～25%、卡面同步）。false＋XTianqiSkills.reload_table() 回退。
+static var TUNE_T783 := true
+## T783（D344，Kyo 12-09）：8 名角色代码常驻 sure()（拳一、渡鸦、米拉、黄泉、镜流、云裳、谷雨对敌招、流萤）在启封按配额收紧，
+## 保留谷雨治疗必中与不暴击、米拉/渡鸦暴击与伤钩、五条悟领域、哈基米必中剑段；false＝回退到原版代码常驻必中。
+static var CODE_SURE_T783 := true
 ## T228（协调 11-19 定 A）：状态备注 <G_ShuXing> 写死的八项加减换成「持有者自身该项的整数百分比」（abs_rescale.json 的 state_shuxing 行）。
 ## 只在总开关开着时生效；false＝照原数加减（回退）。原版量级的 ±500～±30000 在期四本体（81 级攻击约 3766，原量级主攻中位 1854）上的分量对不上
 static var ABS_SHUXING := true

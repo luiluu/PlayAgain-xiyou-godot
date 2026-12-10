@@ -64,6 +64,7 @@ func _setup(c: Dictionary) -> XState:
 
 func _ready() -> void:
 	XConfig.path_override = "user://xiyou_character_help_dyn_none.json"  # 不读本机设置
+	XRaven.original_data()  # 原版对照：西游档渡鸦 10122／10137 说明更新（T775）由 xiyou_t775_yomi_raven 核
 	var ref: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FIXTURE))
 	check("source", ref.sourceIdentity.runtimeInputs == XDB.load_json("manifest.json").runtimeInputs)
 	check("cases", ref.cases.size() == 28, ref.cases.size())
@@ -110,5 +111,7 @@ func _ready() -> void:
 	check("show_for.skill_scene_hides_cost", not texts.any(func(t): return str(t).contains("消耗：")), texts)
 	check("show_for.reset", XHelpCard.list_costs == false)
 	sk.free()
+	XRaven.MP_TUNE_T775 = true
+	XRaven.clear_cache()
 	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": total}))
 	get_tree().quit(0 if passed == total else 1)

@@ -256,6 +256,8 @@ static func _boss(b) -> bool:
 
 ## itemHit 1／itemEva 0：云裳的伤害技能
 static func sure(u, skill: Dictionary) -> bool:
+	if XTianqiSkills.code_sure_tighten():
+		return false
 	return own(u) and not XBattleLogic.is_item(skill) and int(skill.get("damage", {}).get("type", 0)) > 0
 
 
@@ -986,10 +988,13 @@ static func burst(logic, t, all: bool) -> Array:
 	var logs := []
 	var list: Array = needles.get(t, [])
 	var take := list.size() if all else mini(1, list.size())
+	var suppress := XHangUpHeartsteel.suppress_party_offense(logic)
 	# 原版 source=$gameActors.actor(n.owner) 只在有针可引爆时取；身上没针时不建 174 号对象（否则没入队的云裳被建出来，读档难度同步多学 6216）
-	var src: XActor = logic.state.actor(ACTOR) if logic.state != null and take > 0 else null
+	var src: XActor = logic.state.actor(ACTOR) if logic.state != null and take > 0 and not suppress else null
 	for i in range(take):
 		var n: Dictionary = list.pop_front()
+		if suppress:
+			continue
 		for p in range(int(n.parts)):
 			if t.is_dead():
 				break

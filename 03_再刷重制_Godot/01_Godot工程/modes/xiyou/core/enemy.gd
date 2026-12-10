@@ -96,6 +96,8 @@ func add_state(id: int, random: XRandomStream = null) -> void:
 	# 原生 isStateAddable 要求 isAlive；HP0本身不等于原版阵亡状态。
 	if hidden or state_ids.has(1):
 		return
+	if id == 1 and XFleeSpirit.intercept_death(self):
+		return  # T787：逃跑之灵免疫一切即死／阵亡状态，留 1 血触发当场逃跑
 	if XTianqiHorsemen.blocks_state(self, id):  # 天启四骑士：免疫停手的控制和即死
 		return
 	if XCat.trial_blocks_state(self, id):  # 小猫试炼 addState 包装：巨龙不吃难度状态
@@ -142,6 +144,7 @@ func setup(id: int, difficulty: int, roll := -1.0, random: XRandomStream = null,
 		elite_hue = visual.randf_range(100.0, 170.0) / 360.0
 	refresh_passive()
 	recover_all()
+	XFleeSpirit.arm_enemy(self)
 	return self
 
 
@@ -282,6 +285,9 @@ func mhp_raw() -> float:
 
 
 func _param_raw(i: int) -> float:
+	var spirit_p := XFleeSpirit.enemy_param(self, i)
+	if not is_nan(spirit_p):
+		return spirit_p
 	var dragon := XCat.dragon_param(self, i)  # 小猫试炼巨龙 param 最外层包装：数据库原值
 	if not is_nan(dragon):
 		return XHubris.formula_param(self, i, dragon)
@@ -304,7 +310,7 @@ func warehouse_rate() -> float:
 	return 1.0
 
 func xparam(i: int) -> float:
-	if i >= 1 and i <= 4 and XTianqiCombat.cap_on() and XTianqiCombat.xparam_cap_pct(self, i) >= 0:  # T285（D237 丙）：天启篇这一项有上限时：去仓库 ×2、底子封顶、不低于 0；上限 -1 的项照原路（r2 P1-1）
+	if XTianqiCombat.xparam_capped(self, i):  # T285（1～4）＋T783（5 mrf／6 cnt）：天启篇这一项有上限时去仓库 ×2、底子封顶、不低于 0；上限 -1 或开关关照原路
 		return XTianqiCombat.enemy_xparam(self, i)
 	return XTianqiAffixBattle.enemy_xparam(self, i, super.xparam(i) * warehouse_rate())  # 天启篇词条「压制」
 

@@ -433,5 +433,57 @@ func _run() -> void:
 	XConfig.path_override = ""
 	XState.current = prev_state
 
+	# 12. T774 西游档血条补齐（XIYOU_MISSING_BOSS_HP）：非天「剑道争锋」全套 10 场（含 13 层狗逍遥 2018／2019 与 28 层非天 2003／2004）、
+	# 十三层守层（114／872）、守层副手与 2000+ 事件挑战战、普通小怪不误入、回退开关与天启篇零改动。
+	check("t774_switch_default_on", XBossHpBar.XIYOU_MISSING_BOSS_HP)
+	var s_t774 := XState.new_game_blank()
+	s_t774.difficulty = 5
+	s_t774.switches[2494] = true
+	XState.current = s_t774
+	# 12a. 非天挑战全套 10 场剑道争锋全部进入显示层首领血条（不改 is_meter，零战斗规则影响）
+	for eid in [2001, 2002, 2003, 2004, 2018, 2019, 2020, 2021, 2022, 2023]:
+		var je := XEnemy.new().setup(eid, 5)
+		var jbar := make_bar([je])
+		steps(jbar, 2)
+		check("t774_jiandao_%d_bar" % eid, XBossHpBar.is_extended(eid) and not XBossHpBar.is_listed(eid)
+			and not jbar.is_meter(je) and jbar.battler == je and jbar.visible and jbar.layout_alpha == 255
+			and XBossHpBar.small_gauge_visible(je) == je.hp_gauge_visible(), [eid, XBossHpBar.is_extended(eid), jbar.visible, jbar.layout_alpha])
+		jbar.queue_free()
+	# 12b. 十三层守层者（114 圣骑士·瑟伦、872 求道者·狗逍遥）原名单内均正常显示
+	for g_id in [114, 872]:
+		var ge := XEnemy.new().setup(g_id, 5)
+		var gbar := make_bar([ge])
+		steps(gbar, 2)
+		check("t774_f13_guardian_%d" % g_id, XBossHpBar.is_listed(g_id) and gbar.battler == ge and gbar.visible and gbar.layout_alpha == 255)
+		gbar.queue_free()
+	# 12c. 同类漏登记事件战／早期首领／守层副手（530 银角、886 龙马、538 玉皇大帝入魔、2017 蓝染、2026 夏娜、2027 肉山、20 双刀帕奇）
+	for mid_id in [20, 29, 264, 530, 538, 886, 2017, 2026, 2027]:
+		check("t774_missing_ext_%d" % mid_id, XBossHpBar.is_extended(mid_id) and not XBossHpBar.is_listed(mid_id))
+	# 双 Boss 守层战（26 层金角 529＋银角 530）：开战取名单内金角，命中副手银角可切换血条
+	var jj := XEnemy.new().setup(529, 5)
+	var yj := XEnemy.new().setup(530, 5)
+	var dbar := make_bar([jj, yj])
+	steps(dbar, 2)
+	check("t774_dual_guardian_listed_first", dbar.battler == jj)
+	yj.hp -= 100.0
+	dbar.applied(yj, yj.hp)
+	dbar.step()
+	check("t774_dual_guardian_switch_partner", dbar.battler == yj and dbar._name_text.contains("银角"), [dbar.battler, dbar._name_text])
+	dbar.queue_free()
+	# 普通小怪不误入
+	check("t774_normal_minion_not_extended", not XBossHpBar.is_extended(1) and not XBossHpBar.is_extended(107))
+	# 12d. 回退开关关闭还原
+	XBossHpBar.XIYOU_MISSING_BOSS_HP = false
+	for eid in [2003, 2004, 2018, 2019, 530, 2017]:
+		check("t774_rollback_off_%d" % eid, not XBossHpBar.is_extended(eid))
+	XBossHpBar.XIYOU_MISSING_BOSS_HP = true
+	# 12e. 天启篇零改动：XTianqi.active 为真时不启用西游档补齐
+	var tq_774 := XState.new_game_blank()
+	tq_774.flags["tianqi"] = {"rules": 1}
+	XState.current = tq_774
+	for eid in [2003, 2004, 2018, 2019, 530, 2017]:
+		check("t774_tianqi_zero_diff_%d" % eid, not XBossHpBar.is_extended(eid))
+	XState.current = prev_state
+
 	print("TEST_RESULT=" + JSON.stringify({"passed": checks - failures.size(), "total": checks}))
 	get_tree().quit.call_deferred(0 if failures.is_empty() else 1)

@@ -50,41 +50,69 @@ func setup(id: int) -> XActor:
 ## 专武·特效吸取（CodexV029.absorb）：技能页用它打开吸取页（XSkillScene.open_absorb → XMerchant29Page absorb 模式，XAffixAbsorb）。
 const AFFIX_ABSORB_SKILL := 10455
 static var _absorb_src = null
+static var _absorb_sig := -1
+static var _absorb_probe: Array = []
 static var _absorb_owners := {}  # 武器号 → 所属角色号
 static var _absorb_ids := {}
 
+static func _absorb_cache_sig(tq: bool) -> int:
+	return (1 if tq else 0) \
+		| (2 if XImportedBalance.RELEASE_CANGLONG else 0) \
+		| (4 if XImportedBalance.RELEASE_XUFENG else 0) \
+		| (8 if XImportedBalance.RELEASE_RIMURU else 0) \
+		| (16 if XImportedBalance.RIMURU_TIANQI else 0)
+
 ## CodexAbyssMerchant.absorbOwners：武器（有名字、非 <CodexHiddenEquipment>；CodexV029.hiddenGear 恒假）备注 <req_actors: …> 里
 ## 有名字、不在隐藏／禁用名单的角色（CodexV029.hiddenActors 都在 XImportedBalance 禁用名单里）
-static func absorb_owners(weapon_id: int) -> Array:
+## T779（R1 P2-2／P3）：缓存键随档位与解放开关刷新纳入 XAffixAbsorb.SYNC_ON_LOAD 总回退；
+## 关掉时回到改前仅按 Weapons 表引用缓存的口径。tq_override 为 bool 时按目标档位判定（不读当前档 tq_on()）。
+static func absorb_owners(weapon_id: int, tq_override = null) -> Array:
 	var weapons = XDB.table("Weapons")
-	if not is_same(weapons, _absorb_src):
+	if not XAffixAbsorb.SYNC_ON_LOAD:
+		if not is_same(weapons, _absorb_src):
+			_absorb_src = weapons
+			_absorb_sig = -1
+			_absorb_probe = []
+			_absorb_owners = {}
+			_absorb_ids = {}
+			_rebuild_absorb_owners(weapons, null)
+		return _absorb_owners.get(weapon_id, [])
+	var tq: bool = tq_override if tq_override is bool else XTextFix.tq_on()
+	var sig := _absorb_cache_sig(tq)
+	var probe_diff := (not _absorb_probe.is_empty() or not XImportedBalance.probe_enabled.is_empty()) and _absorb_probe != XImportedBalance.probe_enabled
+	if not is_same(weapons, _absorb_src) or sig != _absorb_sig or probe_diff:
 		_absorb_src = weapons
+		_absorb_sig = sig
+		_absorb_probe = XImportedBalance.probe_enabled.duplicate()
 		_absorb_owners = {}
 		_absorb_ids = {}
-		var re := RegEx.create_from_string("(?i)<req_actors\\s*:\\s*([^>]+)>")
-		var num := RegEx.create_from_string("\\d+")
-		for w in (weapons if weapons is Array else []):
-			if not (w is Dictionary) or str(w.get("name", "")).is_empty():
-				continue
-			var note := str(w.get("note", ""))
-			if note.to_lower().contains("<codexhiddenequipment>"):
-				continue
-			var m := re.search(note)
-			if m == null:
-				continue
-			var ids := []
-			for n in num.search_all(m.get_string(1)):
-				var aid := int(n.get_string())
-				if not str(XDB.rec("Actors", aid).get("name", "")).is_empty() and not XImportedBalance.is_disabled_actor(aid):
-					ids.append(aid)
-					_absorb_ids[aid] = true
-			if not ids.is_empty():
-				_absorb_owners[int(w.id)] = ids
+		_rebuild_absorb_owners(weapons, tq)
 	return _absorb_owners.get(weapon_id, [])
 
-## CodexAbyssMerchant.isAbsorbActor
-static func is_absorb_actor(id: int) -> bool:
-	absorb_owners(0)
+static func _rebuild_absorb_owners(weapons, tq_override) -> void:
+	var re := RegEx.create_from_string("(?i)<req_actors\\s*:\\s*([^>]+)>")
+	var num := RegEx.create_from_string("\\d+")
+	for w in (weapons if weapons is Array else []):
+		if not (w is Dictionary) or str(w.get("name", "")).is_empty():
+			continue
+		var note := str(w.get("note", ""))
+		if note.to_lower().contains("<codexhiddenequipment>"):
+			continue
+		var m := re.search(note)
+		if m == null:
+			continue
+		var ids := []
+		for n in num.search_all(m.get_string(1)):
+			var aid := int(n.get_string())
+			if not str(XDB.rec("Actors", aid).get("name", "")).is_empty() and not XImportedBalance.is_disabled_actor(aid, null, tq_override):
+				ids.append(aid)
+				_absorb_ids[aid] = true
+		if not ids.is_empty():
+			_absorb_owners[int(w.id)] = ids
+
+## CodexAbyssMerchant.isAbsorbActor（tq_override 为 bool 时按目标档位判定）
+static func is_absorb_actor(id: int, tq_override = null) -> bool:
+	absorb_owners(0, tq_override)
 	return _absorb_ids.has(id)
 
 ## CodexBalance41.hasWeapon：背包武器或任一角色身上的武器里有这个角色的开放专武
@@ -403,13 +431,22 @@ func remove_state(id: int) -> void:
 func refresh_resources(random: XRandomStream = null) -> void:
 	super(random)
 
+## T785（玩家反馈 0.05.01「进战斗、放技能前卡一会儿」）：0.05.01 起热路径上每次都现算的西游档模块门（利姆露 W93 每件装备一次、
+## 状态表缓存键四次 XTianqi.active、利姆露能力值／被动钩子不先看是不是利姆露）让 equip_list 慢到 3.3 倍、states 1.7 倍、
+## 加减状态与读能力值整体慢一到三成，手机上放大成开战、出招前的停顿。改成：一次调用只判一次门、先比角色号再查存档档位，结果逐项相同。
+## 同一开关还管 XDB 取记录快路上麒麟星／利姆露两层 touches() 按号只算一次（见 XDB._new_touch）。
+## 优化 O-724。false＝回到 0.05.01 写法（每件装备、每个钩子、每次取记录各判一次）。
+static var GATE_HOIST := true
+
 ## 身上的装备；吸取过特效的开放专武换成效果视图（XAffixAbsorb.view，原版 Game_Actor.equips 包装）。改装备本身用 raw_equip_list
 func equip_list() -> Array:
 	var out := []
+	# T785：W93 排除只对 <75 级、西游档成立，一次调用判一次（同 XRimuru.is_suppressed_w93 的前两项），不成立就不逐件调
+	var w93 := not GATE_HOIST or (int(level) < XRimuru.WPN_REQ_LEVEL and XRimuru.xiyou_save_on())
 	for i in range(1 if _cat_bare else 0, equips.size()):  # 一次行动里调几千次：不走 slice＋filter 回调，结果一样
 		var e = equips[i]
 		if e != null and not e.is_empty():
-			if XRimuru.is_suppressed_w93(self, e):
+			if w93 and XRimuru.is_suppressed_w93(self, e):
 				continue  # T708（R2 P2-4）：旧档 <75 级未合法卸下的 W93 在战斗有效装备视图排除全部贡献，保留实例与异化账本
 			out.append(XAffixAbsorb.view(e) if e.has(XAffixAbsorb.KEY) else e)
 	return out
@@ -742,7 +779,7 @@ static func skills_touch() -> void:
 func _skills_key() -> Array:
 	var cur := XState.current
 	return [_skills_epoch, cur.get_instance_id() if cur != null else 0, XTianqi.active(cur), _cat_bare,
-		XZhenqi.daofa_scale(self), XTianqiSecrets.sealed_raw(self), XTianqiWeakAffix.view_sig(self), _skills_switches()]
+		XZhenqi.daofa_scale(self), XTianqiBrandRealm.daofa_view_sig(self), XTianqiSecrets.sealed_raw(self), XTianqiWeakAffix.view_sig(self), _skills_switches()]
 
 ## XDB.rec 技能各层改写、三层视图用到的回退开关（切了自动作废，测试切开关不用记得调 skills_touch）。
 ## 新加一层改写／视图带了新开关的，加进这里
@@ -752,7 +789,7 @@ static func _skills_switches() -> int:
 			XTianqiSect.YI, XTianqiTrumpet.ENABLED, XTianqiGeneralBooks.ENABLED, XGuardianRework.GROWTH_NERF, XXufeng.REWORK, XXufeng.LOCK_FIX, XXufeng.JIAN9, XRimuru.REWORK,
 			XXiyouNerf.ENABLED, XQilinxing.ENABLED, XTianqiElements.ENABLED, XTianqiElements.SKILL_SHIFTS, XTianqiSecrets.ENABLED,
 			XTianqiSecrets.GONGFA_REWORK, XFestRoad.ENABLED, XFest.ENABLED, XTianqiGear.ENABLED, XTianqiWeakAffix.ENABLED,
-			XMagicWeapon.SCALE_99_TO_888, XTianqiElements.PHYSICAL_DUAL_KEEP_NEUTRAL, ReleaseEntry.is_release()]:  # 后三个 T546 R1：徐凤年 9998 系数、自然物攻单／双属性、发行（天启篇各层 on() 认 RELEASE_OPEN or not is_release）
+			XMagicWeapon.SCALE_99_TO_888, XTianqiElements.PHYSICAL_DUAL_KEEP_NEUTRAL, XTianqiBrand.ENABLED, XTianqiLedger.NINE_OFF, XTianqiBrandRealm.ENABLED, XTianqiBrandRealm.LINKS_ENABLED, XTianqiBrandRealm.DAOFA_ENABLED, ReleaseEntry.is_release()]:  # T681 R1 补烙印／NINE_OFF／境支／道法开关；后三个 T546 R1：徐凤年 9998 系数、自然物攻单／双属性、发行（天启篇各层 on() 认 RELEASE_OPEN or not is_release）
 		bits = bits * 2 + (1 if v else 0)
 	return bits
 
@@ -1310,7 +1347,7 @@ static func _sort_by_priority(rows: Array) -> Array:
 func param_rate(i: int) -> float:
 	var suit := XEquipSuits.value(self,"param",i,true)
 	var base := XTianqiBase.class_rate_strip(self, i, super.param_rate(i)) + (XTianqiSuitFixed.param_rate(self, i) - 1.0)  # 天启篇期四：职业属性倍率不算（CLASS_RATE_OFF）；2E 单件套属性倍率归固定词条（T672）
-	return base * suit * XTianqiLedger.param_cap(self, i, base, suit) * (1.0 + XPowerBooks.param_rate_bonus(self, i) / 100.0) * XActorModules.param_rate(self, i) * XTianqiQiyinEffects.param_rate(self, i) * XTianqiQiyinDragonRun.param_rate(self, i) * XTianqiAffixBattle.param_rate(self, i) * XTianqiSkills.param_rate(self, i) * XTianqiBrand.def_rate(self, i) * XTianqiBrandRealm.param_rate(self, i) * XTianqiFukong.param_rate(self, i) * XTianqiRunewordSigs.param_rate(self, i)  # T680（2M 十字军／修罗斩）；天启篇境底＋境支属性（T514）；天启篇芙空彗尾喷射（T647）；天启篇烙印皮薄（物防、魔防）；伤害加成总账期三：九线属性封顶（param_cap，天启篇才不为 1）；天启篇技能重构：击杀成长；天启篇殉印 2 件最大生命、七首之龙龙血全属性、天启篇词条属性%；专属角色模块的 paramRate 包装（饿狼形态倍率）
+	return base * suit * XTianqiLedger.param_cap(self, i, base, suit) * (1.0 + XPowerBooks.param_rate_bonus(self, i) / 100.0) * XActorModules.param_rate(self, i) * XTianqiQiyinEffects.param_rate(self, i) * XTianqiQiyinDragonRun.param_rate(self, i) * XTianqiAffixBattle.param_rate(self, i) * XTianqiSkills.param_rate(self, i) * XTianqiBrand.def_rate(self, i) * XTianqiBrandRealm.param_rate(self, i) * XTianqiFukong.param_rate(self, i) * XTianqiRunewordSigs.param_rate(self, i) * XTianqiOrbSets.param_rate(self, i)  # T764（宝珠共鸣曜岳／寒渊）；T680（2M 十字军／修罗斩）；天启篇境底＋境支属性（T514）；天启篇芙空彗尾喷射（T647）；天启篇烙印皮薄（物防、魔防）；伤害加成总账期三：九线属性封顶（param_cap，天启篇才不为 1）；天启篇技能重构：击杀成长；天启篇殉印 2 件最大生命、七首之龙龙血全属性、天启篇词条属性%；专属角色模块的 paramRate 包装（饿狼形态倍率）
 
 # ---- dsPassiveSkill：被动标签只从已有技能读取 ----
 func passive_values(tag: String) -> Array:
@@ -1352,10 +1389,19 @@ func _passive_values_now(tag: String) -> Array:
 		out.append_array(XTianqiSkills.passive_elup_extra(self, tag))
 	return out
 
+## T766：天启篇 replace_attack_objects 读取经 XTianqiSkills.gear_view 改写后的装备备注（让戮仙剑 78／轩辕剑 92 的
+## <Replace Attack: 10753> 等改写真正生效，不再把 10 段 9926 当普攻）；西游档零改动；false＝回退到未过 gear_view 的旧行为
+static var REPLACE_ATTACK_TIANQI_VIEW := true
+
+
 ## Game_Actor.replaceAttackSkillId：状态 → 装备（按槽序）→ 技能 → 职业 → 角色
 func replace_attack_objects() -> Array:
 	var out := super.replace_attack_objects()
-	out.append_array(equip_list())
+	if REPLACE_ATTACK_TIANQI_VIEW and XTianqiSkills.cards_on():
+		for e in equip_list():
+			out.append(XTianqiSkills.gear_view(e))
+	else:
+		out.append_array(equip_list())
 	out.append_array(skills())
 	out.append(class_data())
 	out.append(data())
@@ -1405,18 +1451,20 @@ static var _command_text_line := RegEx.create_from_string("(?i)<(COMMAND NAME|CO
 ## 天启篇九线来源停用（XTianqiLedger.NINE_OFF，总账期三补）：九线装备／套装状态／宝珠的特性 34、61，秘籍书与套装技能的 passiveAPLUS，道法连击、分神都不算
 func attack_times_add() -> float:
 	var nine := XTianqiLedger.nine_off(self)
+	var tq := XTianqi.active(XState.current)
 	var base := XTianqiLedger.nine_attack_times(self) if nine else super.attack_times_add()
-	return base + (1.0 if XZhenqi.has_daofa(self, "lianji") and not nine else 0.0) + XTianqiAffixBattle.attack_times(self)  # 天启篇词条「连击」
+	return base + (1.0 if XZhenqi.has_daofa(self, "lianji") and not nine and not tq else 0.0) + XTianqiAffixBattle.attack_times(self)  # 天启篇词条「连击」；T681 R1（P2-3）天启篇不走原版道法连击
 
 func action_plus_set() -> Array:
 	var nine := XTianqiLedger.nine_off(self)
+	var tq := XTianqi.active(XState.current)
 	var out := XTianqiLedger.nine_action_plus(self) if nine else super.action_plus_set()
 	# dsPassiveSkill Game_Actor.actionPlusSet：每个 <passiveAPLUS:N%> 被动加一项追加行动几率（取第一个整数 ×0.01）
 	for m in (XTianqiLedger.nine_aplus_values(self) if nine else passive_values("passiveAPLUS")):
 		var found := RegEx.create_from_string("(\\d+)").search(str(m))
 		if found:
 			out.append(float(found.get_string(1)) * 0.01)
-	if XZhenqi.has_daofa(self, "fenshen") and not nine:
+	if XZhenqi.has_daofa(self, "fenshen") and not nine and not tq:  # T681 R1（P2-3）天启篇不走原版道法分神
 		out.append(1.0)
 	XActorModules.action_plus_set(self, out)  # 专属角色模块的 actionPlusSet 包装（黄泉 10175）
 	XQilinxing.action_plus_set(self, out)  # T702（B10）：西游档 142 踏水无痕 10104 补回被重复标签覆盖的 35% 再动
@@ -1726,6 +1774,8 @@ func xparam(i: int) -> float:
 
 func _xparam_now(i: int) -> float:
 	var v := super.xparam(i)
+	if i == 0:
+		v += XTianqiCombat.actor_base_hit_fix(self)  # T783（D344）：启封修复 91/103/142 裸基础命中至 95%（置于 0.9 保底之前）
 	for m in passive_values(_tag("passiveXPBST", i)):
 		v += _num(m) * 0.01
 	v += XTianqiNoDiffPassive.xparam_add(self, i)  # 天启篇：天道诅咒的暴击率 +50% 改读数值表（O-421）
@@ -1737,6 +1787,7 @@ func _xparam_now(i: int) -> float:
 	v = (v + XTianqiSuitFixed.merge_value(self,"xparam",i,false, XEquipSuits.value(self,"xparam",i,false))/100) * XTianqiSuitFixed.merge_value(self,"xparam",i,true, XEquipSuits.value(self,"xparam",i,true))
 	v = XActorModules.xparam(self, i, v)  # 专属角色模块的 Game_Actor.xparam 包装（米拉／渡鸦面板暴击）
 	v = XTianqiAffixBattle.xparam(self, i, v)  # 天启篇词条：命中、闪避、暴击率、每回合回复（含光环）
+	v += XTianqiOrbSets.xparam_add(self, i)  # T764（宝珠共鸣夜行）：行动后物闪／魔闪提高至下次行动前（西游档／关开关恒 0）
 	return maxf(0.9, v) if i == 0 else v
 
 func sparam(i: int) -> float:
@@ -1780,6 +1831,40 @@ var _pm_notes: Array = []
 var _pm_meta := PackedInt64Array()
 var _pm_fix := true
 
+## T774（奈叶进阶开场卡，仅西游档生效）：不带任何被动备注或被动 meta 的状态（如领域 1792～1799、1769～1778 等）
+## 对 _refresh_passive_now 基础表贡献恒为 0，在 PASSIVE_MEMO 中跳过以免每次加减状态整表重扫。false 回退。
+static var PASSIVE_SKIP_EMPTY_STATE := true
+static var _state_passive_cache := {}
+static var _state_passive_table = null
+
+static func _state_has_passive(st: Dictionary) -> bool:
+	var table = XDB._tables.get("States")
+	if not is_same(table, _state_passive_table):
+		_state_passive_table = table
+		_state_passive_cache = {}
+	var sid := int(st.get("id", 0))
+	var key := "%d|%d" % [sid, 1 if FIX_CRIT_PUSH else 0]
+	var hit = _state_passive_cache.get(key)
+	if hit != null:
+		return bool(hit)
+	var has := false
+	var note := str(st.get("note", ""))
+	if note != "":
+		var sc := _note_scans(note)
+		for i in sc.size():
+			if not (sc[i] as Array).is_empty():
+				has = true
+				break
+	if not has:
+		var meta: Dictionary = st.get("meta", {})
+		for k in meta:
+			var ks := str(k)
+			if ks.begins_with("SkillPass") or ks.begins_with("SkillCertainHit") or ks == "DamageElements" or ks == "passiveIRUP" or ks.begins_with("ConsumeReduce"):
+				has = true
+				break
+	_state_passive_cache[key] = has
+	return has
+
 func refresh_passive() -> void:
 	# 整批加减状态里先欠着（见 STATE_BATCH）：读的时候、跑状态效果之前、批结束时再建
 	if STATE_BATCH and _batch_depth > 0:
@@ -1800,7 +1885,10 @@ func _refresh_passive_now() -> void:
 		"consumeReduce": {"bySkill": {}, "byType": {"Zj": 0, "Mf": 0}, "all": 0},
 		"recPushStates": [], "pushStates": [], "pushSelfStates": [],
 		"critPush": {"bySkill": {}, "byType": {"Zj": 0.0, "Mf": 0.0}, "all": 0.0}}
-	var objs := stat_equips() + skills() + states()
+	var st_list := states()
+	if PASSIVE_SKIP_EMPTY_STATE and not XTianqi.active(XState.current) and not XTianqiLedger.bucketing():
+		st_list = st_list.filter(func(st): return _state_has_passive(st))
+	var objs := stat_equips() + skills() + st_list
 	# O-396：装备、技能、状态的备注与标签和上次一模一样时，直接用上次算好的表（给副本）。
 	# 备注逐段全文比对，标签表比哈希（标签是从备注解析出来的；就地改过的装备哈希会变）。
 	var sig_notes := []

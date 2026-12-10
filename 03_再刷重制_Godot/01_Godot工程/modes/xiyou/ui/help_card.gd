@@ -115,6 +115,8 @@ static func content(obj: Dictionary, kind := "", skill_copy := false, width := -
 	var rows := _content(obj, kind, skill_copy)
 	if LAYOUT_V043 and not rows.is_empty():
 		rows = panel_view(obj, rows, width if width > 0 else note_width(obj) - PAD * 2)
+	if not rows.is_empty():
+		rows.append_array(XTianqiOrbSets.card_rows(obj, scene_actor))  # T764：宝珠共鸣说明卡显示当前生效套名与效果（西游档／关开关为空）
 	return rows
 
 
@@ -137,7 +139,7 @@ static func detail_rows(obj: Dictionary, width: float) -> Array:
 	if kind == "weapon" or kind == "armor":
 		for r in rows:
 			r[0] = gear_text(str(r[0]))
-	return panel_view(obj, rows, width) + XTianqiGemPower.detail_rows(obj)  # T164 光耀度（期四开着才有行）
+	return panel_view(obj, rows, width) + XTianqiGemPower.detail_rows(obj) + XTianqiOrbSets.card_rows(obj, scene_actor)  # T164 光耀度；T764 宝珠共鸣（西游档／关开关为空）
 
 
 ## 装备说明的改写视图链（_content 在拆出单件套 note_view 之前依次套的这几层；note_view 也拿它改写成员原件备注再比对）
@@ -961,6 +963,9 @@ static func _apply_fabao_scale_rows(obj: Dictionary, rows: Array) -> void:
 static func _prices(obj: Dictionary, rows: Array) -> void:
 	var price := float(obj.get("price", 0))
 	if price > 0:
+		if XFleeSpirit.hide_buy_price(obj):
+			rows.append(["出售价格：" + str(XItemMarks.selling_price(obj)), OTHER_SIZE, PRICE_COLOR, false, null])  # T787：买不到，不显示购买价
+			return
 		rows.append(["购买价格：" + str(int(roundf(price))), OTHER_SIZE, PRICE_COLOR, false, null])
 		var sell := XItemMarks.selling_price(obj) if REAL_SELL_PRICE else int(roundf(price / 2.0))
 		rows.append(["出售价格：" + str(sell), OTHER_SIZE, PRICE_COLOR, false, null])

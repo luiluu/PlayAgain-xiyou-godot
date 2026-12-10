@@ -110,6 +110,7 @@ func _reward_with_rates(cfg: Dictionary, o: Dictionary) -> Array:
 	return [exp * 8, int(floorf(gold * (2.0 if cfg.get("goldDouble", false) else 1.0))) * 5]
 
 func _run() -> void:
+	XRaven.original_data()  # 原版对照：西游档渡鸦 10122 去 5% 蓝耗（T775）由 xiyou_t775_yomi_raven 核
 	var ref: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FIXTURE))
 	check("source", ref.sourceIdentity.runtimeInputs == XDB.load_json("manifest.json").runtimeInputs)
 	check("percent_skills", ref.percentSkills.size() == 44 and not ref.percentSkills.has(7225.0), ref.percentSkills.size())
@@ -189,5 +190,7 @@ func _run() -> void:
 			check(c.id + ".res", [a.mhp, a.mmp] == [float(o.mhp), float(o.mmp)], [a.mhp, a.mmp, o])
 	check("hp_skills", ref.hpSkills.size() == 15, ref.get("hpSkills"))
 	check("counts", count.cost == 44 * 5 + 2 and count.cap == 5 and count.hp == 15 and count.reward == 21 and count.guard == 4, count)
+	XRaven.MP_TUNE_T775 = true
+	XRaven.clear_cache()
 	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": total}))
 	get_tree().quit(0 if passed == total else 1)

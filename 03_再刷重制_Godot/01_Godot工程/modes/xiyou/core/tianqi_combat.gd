@@ -139,6 +139,16 @@ static func damage_mult(a, b) -> float:
 ## T397（D242，Kyo 11-22「按难度来调整」）：闪避、暴击、魔法闪避上限按天启篇五档难度各一个整数（表里写成按难度键的整数表）。
 ## false＝照旧：底子＋减益一起乘仓库倍率，不封顶、不夹 0。西游存档不走这里。
 static var ENEMY_XPARAM_CAP := true
+## T783（D344，Kyo 12-09）：启封敌人魔法反射 mrf（xparam 5，五档 10/15/20/25/30%）与物理反击 cnt（xparam 6，五档 15/20/25/30/35%）封顶，
+## 走与 ENEMY_XPARAM_CAP 相同的去仓库 ×2＋底子封顶链，独立开关；false＝照原路不封顶。西游存档不走这里。
+static var ENEMY_CNT_MRF_CAP := true
+## T783（D344，Kyo 12-09）：启封敌人对同一次我方行动最多反击 1 次（多段物理招／全体物理招不再被连环反击致死）；false＝回退不限次。西游存档不走这里。
+static var COUNTER_ONCE_PER_ACTION := true
+## T783（D344，Kyo 12-09）：启封修复 91 一打七（原 0%）、103 黄闪（原 0%）、142 半边天（原 50%）裸基础命中至 95%，
+## 避免命中词条与被动加成被 XActor._xparam_now(0) 末尾 0.9 保底吞掉；false＝回退原职业基础命中。西游存档不走这里。
+static var ACTOR_BASE_HIT_FIX := true
+const BASE_HIT_FIX := {91: 0.95, 103: 0.95, 142: 0.45}
+const _CNT_META := "t783_cnt_frame"
 ## 开关：true＝天启篇里我方打敌人的暴击率改成减法（面板暴击＋critPush − 有效暴击闪避，夹 0～1，对齐指引「暴击率还要减去敌人的暴击闪避」）；
 ## false＝退回原版乘法 暴击×(1−暴击闪避)。只管目标是敌人的；敌人打我方、我方打我方照旧乘法。
 static var SUBTRACTIVE_CEV := true
@@ -146,6 +156,66 @@ static var SUBTRACTIVE_CEV := true
 
 static func cap_on() -> bool:
 	return ENEMY_XPARAM_CAP and on()
+
+
+## XEnemy.xparam(i) 拦截判据：1～4 归 ENEMY_XPARAM_CAP，5～6（mrf／cnt，T783）归 ENEMY_CNT_MRF_CAP，彼此独立可回退。
+static func xparam_capped(e, i: int) -> bool:
+	if i >= 1 and i <= 4:
+		return cap_on() and xparam_cap_pct(e, i) >= 0
+	if i == 5 or i == 6:
+		return ENEMY_CNT_MRF_CAP and on() and xparam_cap_pct(e, i) >= 0
+	return false
+
+
+## T783（D344）：启封修复 91／103／142 裸基础命中至 95% 的差值补偿（接在 XActor._xparam_now(0) maxf(0.9, v) 之前）。
+static func actor_base_hit_fix(a) -> float:
+	if not ACTOR_BASE_HIT_FIX or not on() or not (a is XActor):
+		return 0.0
+	return float(BASE_HIT_FIX.get(int(a.actor_id), 0.0))
+
+
+## T783（D344）：一次我方行动最多被敌人反击 1 次——execute 头尾维护行动帧深（嵌套 execute 复用外层帧，不重置已反击标记）。
+static func begin_action(battle, u) -> void:
+	if battle == null:
+		return
+	var f = battle.get_meta(_CNT_META) if battle.has_meta(_CNT_META) else null
+	if f is Dictionary and int(f.get("depth", 0)) > 0:
+		f["depth"] = int(f["depth"]) + 1
+	else:
+		battle.set_meta(_CNT_META, {"depth": 1, "actor_root": u != null and u.is_actor(), "countered": false})
+
+
+static func end_action(battle) -> void:
+	if battle == null or not battle.has_meta(_CNT_META):
+		return
+	var f = battle.get_meta(_CNT_META)
+	if not (f is Dictionary):
+		battle.remove_meta(_CNT_META)
+		return
+	var d := int(f.get("depth", 0)) - 1
+	if d <= 0:
+		battle.remove_meta(_CNT_META)
+	else:
+		f["depth"] = d
+
+
+static func enemy_counter_blocked(battle, u, t) -> bool:
+	if not COUNTER_ONCE_PER_ACTION or not on() or battle == null or u == null or t == null:
+		return false
+	if not u.is_actor() or t.is_actor() or not battle.has_meta(_CNT_META):
+		return false
+	var f = battle.get_meta(_CNT_META)
+	return f is Dictionary and int(f.get("depth", 0)) > 0 and bool(f.get("countered", false))
+
+
+static func mark_enemy_countered(battle, u, t) -> void:
+	if not COUNTER_ONCE_PER_ACTION or not on() or battle == null or u == null or t == null:
+		return
+	if not u.is_actor() or t.is_actor() or not battle.has_meta(_CNT_META):
+		return
+	var f = battle.get_meta(_CNT_META)
+	if f is Dictionary and int(f.get("depth", 0)) > 0:
+		f["countered"] = true
 
 
 ## 开关（T332，D249 乙）：true＝天启篇敌人回合末 HP 再生合计为负（灼伤等百分比掉血）时，hrg 与恢复效果率 rec 都不乘仓库倍率
@@ -292,6 +362,10 @@ static func xparam_cap_pct(e, i: int) -> int:
 			return _diff_cap(t.get("cri", -1))
 		4:
 			return _diff_cap(t.get("mev", -1))
+		5:
+			return _diff_cap(t.get("mrf", -1))
+		6:
+			return _diff_cap(t.get("cnt", -1))
 		3:
 			var tiers: Array = t.get("cev_tiers", [])
 			if tiers.is_empty():

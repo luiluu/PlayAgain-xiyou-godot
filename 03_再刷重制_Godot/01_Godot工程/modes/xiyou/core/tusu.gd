@@ -367,10 +367,11 @@ static func end_action(logic, u, skill) -> Array:
 		_d.supported = _d.get("supported", {})
 		_d.trigger = float(_act.get("dealt", 0.0))
 		var dtype := int(skill.get("damage", {}).get("type", 0))
-		if w == "sword" and int(skill.get("hitType", 0)) == 1 and dtype in [1, 5] and XSmartAI.for_opponent(skill):
-			round_support(logic, t, "jianqi", false)
-		if w == "hammer" and XSmartAI.for_opponent(skill):
-			round_support(logic, t, "zhenhun", false)
+		if not XHangUpHeartsteel.suppress_party_offense(logic):
+			if w == "sword" and int(skill.get("hitType", 0)) == 1 and dtype in [1, 5] and XSmartAI.for_opponent(skill):
+				round_support(logic, t, "jianqi", false)
+			if w == "hammer" and XSmartAI.for_opponent(skill):
+				round_support(logic, t, "zhenhun", false)
 	# 屠苏自己的支援：生效了，本回合不再给成长加成
 	if manual_support(u, skill) != "" and data(u) != null and bool(_act.get("successful", false)):
 		_d.growth = XBinding.current_round()
@@ -850,6 +851,8 @@ static func _round_end_release(owner) -> void:
 		return
 	if data(owner) != null:
 		_d.trigger = 0.0
+	if XHangUpHeartsteel.suppress_party_offense(logic) and str(SUPPORT_OF[w]) in ["jianqi", "zhenhun"]:
+		return
 	round_support(logic, owner, SUPPORT_OF[w], false)
 
 

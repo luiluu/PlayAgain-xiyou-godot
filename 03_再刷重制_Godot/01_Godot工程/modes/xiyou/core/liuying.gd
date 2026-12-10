@@ -217,6 +217,8 @@ static func damage_ops(item: Dictionary, a, b) -> Array:
 # ---- 命中与段数 ----
 
 static func sure(u, skill: Dictionary) -> bool:
+	if XTianqiSkills.code_sure_tighten():
+		return false
 	return _action(u, skill)
 
 

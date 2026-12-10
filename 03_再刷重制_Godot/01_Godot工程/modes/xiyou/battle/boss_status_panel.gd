@@ -48,6 +48,7 @@ var enemies_source: Callable  # -> Array：本场敌人
 var target_source: Callable  # -> 选目标时选中的战斗者，没在选为空
 var help_source: Callable  # -> Rect2：正在显示的说明卡，没有时大小为 0
 var logic_source: Callable  # -> 本场 BattleLogic：天启篇元素牌组按实际结算的模式（35 层影子／生存）显示
+var top_offset_source: Callable  # () -> float：上方首领血条异化状态栏的额外高度（T781；无异化时为 0）
 var battler = null
 var open := false
 var page := 0
@@ -168,7 +169,8 @@ func _layout() -> void:
 	var bh := _bar_height()
 	bar.size.y = bh
 	var help: Rect2 = help_source.call() if help_source.is_valid() else Rect2()
-	var y := XBossHpBar.layout_bottom() + 8.0  # 贴在 Boss 血条框下方，隔 8
+	var top_extra := float(top_offset_source.call()) if top_offset_source.is_valid() else 0.0
+	var y := XBossHpBar.layout_bottom() + 8.0 + top_extra  # 贴在 Boss 血条框（及异化状态条）下方，隔 8
 	var bar_rect := Rect2(XBossHpBar.layout_pos().x, y, WIDTH, bh)
 	if help.has_area() and bar_rect.intersects(help):
 		y = maxf(12.0, minf(y, help.position.y - bh - 8.0))
