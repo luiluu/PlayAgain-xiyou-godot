@@ -708,6 +708,8 @@ static func _apply_bonus_elem_damage(logic, st: Dictionary, _u: XActor, t: XEnem
 	var net := t.absorb_shield(extra_raw)
 	if net > 0.0:
 		t.hp = maxf(0.0, t.hp - net)
+	if before > 0.0:
+		r["orb_lethal_net"] = float(r.get("orb_lethal_net", 0.0)) + net  # 法宝浸染溢噬（T600）：附伤补刀时，溢出按主伤＋附伤真扣的量算
 	t.refresh_resources()
 	if t.hp <= 0.0 and t.is_dead():
 		logic._die(t)

@@ -3659,8 +3659,9 @@ func apply(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 	XTianqiSkills.after_apply(self, u, skill, t, r)  # 天启篇技能重构：追加释放的目标、反弹（reflect）
 	XTianqiWeakAffix.note_hit(self, u, skill, t, r)  # 天启篇弱者专属词条：主动根的直接有效命中
 	XTianqiBreaker.after_apply(self, u, skill, t, r)  # T773 破印兵器：攒段、普攻回能
+	var direct = _hit_direct
 	_hit_direct = prev_hit
-	XTianqiQiling.after_apply(self, u, skill, t, hp_before, r)  # 法宝浸染器灵（T599）：命中、溢出、记账
+	XTianqiQiling.after_apply(self, u, skill, t, hp_before, r, direct)  # 法宝浸染器灵（T599）：命中、溢出、记账
 	XTianqiRunewordSigs.after_apply(self, u, skill, t, r)  # T680（2M～2O 符文之语招牌命中／治疗／束缚／击倒／连携触发）
 	return r
 

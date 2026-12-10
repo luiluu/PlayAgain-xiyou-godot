@@ -2,7 +2,7 @@ class_name XTianqiQiling
 extends RefCounted
 ## 【cc·天启篇·未经审查】法宝浸染·器灵接口（事项 96，设计稿 天启篇_法宝浸染_v0.5 4.3；T599 J3a）。只管启封：XTianqiJinran.on（默认关）为假、
 ## 或西游档，开战不建本场数据，后面每个挂点第一行就返回。
-## 本文件只有接口，不含任何一条词条的效果：词条（J3b 出手 4 条、J3c 护主＋法宝本身 6 条）写成监听函数放进 LISTENERS。
+## 本文件只有接口，不含任何一条词条的效果：词条写成监听函数放进 LISTENERS（出手 4 条在 XTianqiQilingWords，T600；护主＋法宝本身 6 条归 J3c）。
 ##
 ## 一、出伤 strike(logic, 持有者, 目标, 面板量, 选项)，四条出手词条都走它：
 ##   面板量（攻击系数型＝主攻×幅度；溢噬＝溢出量×幅度，选项 overflow）
@@ -20,15 +20,15 @@ extends RefCounted
 ##   记录怎么到画面：开战、回合、自然回合、行动收尾的直接并进返回的战报；命中、受击、状态、减益、倒下的插到触发它的那条命中后面
 ##   （找不到那条就排在这次行动末尾）；换人的等换完图再播（XBattleLogic.act 返回的战报里带 after_swap）；finish 的不播。
 ##   strike 出的命中记录由监听自己追加进 ctx.logs，不追加就不弹字、不进伤害统计。
-##   start 开战｜turn_start 回合开始（排完顺序）｜natural {a} 自然回合开始｜hit {u, skill, t, r, main 是不是主动行动那一招, over 溢出量或 -1}
-##   action_end {u, skill, kills [{t, over}] 真倒下的}｜turn_end 回合末｜swap {out, in}｜down {b, by_qiling 器灵打的, by {a, key}} 倒下（暂缓阵亡的等真倒下才发；每条命一次）｜finish 收场
+##   start 开战｜turn_start 回合开始（排完顺序）｜natural {a, frame} 自然回合开始｜hit {u, skill, t, r, main 是不是主动行动那一招的直接命中, over 溢出量或 -1, frame 行动帧，不是 u 的行动为 {}}
+##   action_end {u, skill, kills [{t, over}] 真倒下的, frame 行动帧（natural＝自然回合那一次）}｜turn_end 回合末｜swap {out, in}｜down {b, by_qiling 器灵打的, by {a, key}} 倒下（暂缓阵亡的等真倒下才发；每条命一次）｜finish 收场
 ##   incoming {u, t, value 可改}：我方挨打，殉印替伤之后、护盾和免死之前｜state {b, id, origin, swallow 置真＝吞掉}：过了抗性、正要挂上
 ##   debuff {u, b, pid, swallow}：能力值减益掷中、正要挂上
 
 const META := "tq_qiling"
 const NAME := "器灵"
 
-static var LISTENERS: Array = []
+static var LISTENERS: Array = [XTianqiQilingWords.on_event]
 ## 正在结算器灵的一下（execute_hp_damage 里跳过出手者那几层、四骑士「这次行动打过混子」不记）
 static var striking := false
 ## 上一场的记账（J8 量占比用）：{角色号: {own 本人经 apply 的伤害, qiling 器灵伤害, hits, kills, share 占比}}
@@ -491,7 +491,9 @@ static func act_begin(logic, u, skill) -> Array:
 		return []
 	un.turn = int(logic.turn)
 	un.natural = int(un.natural) + 1
-	return emit("natural", logic, {"a": u}).logs
+	var f: Dictionary = _store(logic).frames[-1]
+	f.natural = true
+	return emit("natural", logic, {"a": u, "frame": f}).logs
 
 
 ## 这人打到第几个自然回合（本场）
@@ -505,8 +507,8 @@ static func main_end(logic) -> void:
 		_store(logic).frames[-1].main = false
 
 
-## apply 收尾：记本人伤害、溢出，发 hit。溢出＝这一下最终扣的量（过完护盾、段底锁等）−打之前的血；嫁祸转走的不算
-static func after_apply(logic, u, skill: Dictionary, t, hp_before: float, r: Dictionary) -> void:
+## apply 收尾：记本人伤害、溢出，发 hit。direct＝T773 的直接命中标记（null＝那边开关关着，不管）。溢出＝这一下最终扣的量（过完护盾、段底锁等）−打之前的血；嫁祸转走的不算
+static func after_apply(logic, u, skill: Dictionary, t, hp_before: float, r: Dictionary, direct = null) -> void:
 	if not on(logic):
 		return
 	for p in _store(logic).pending:
@@ -519,14 +521,14 @@ static func after_apply(logic, u, skill: Dictionary, t, hp_before: float, r: Dic
 	var f: Dictionary = frames[-1] if not frames.is_empty() and is_same(frames[-1].u, u) else {}
 	var over := -1.0
 	if hp_before > 0.0 and t.hp <= 0.0 and not r.has("hit_target"):
-		over = maxf(0.0, float(r.get("hp", 0.0)) - hp_before)
+		over = maxf(0.0, float(r.get("hp", 0.0)) + float(r.get("orb_lethal_net", 0.0)) - hp_before)  # 焚雷／影猎附伤补的刀跟这一下合着算（T600）
 		if not f.is_empty():
 			f.over[t] = [over, int(t.life_no)]
-	var main: bool = not f.is_empty() and bool(f.main) and f.skill is Dictionary and int(f.skill.get("id", -1)) == int(skill.get("id", 0))
+	var main: bool = not f.is_empty() and bool(f.main) and f.skill is Dictionary and int(f.skill.get("id", -1)) == int(skill.get("id", 0)) and direct != false
 	if LISTENERS.is_empty():
 		return
 	var before: Dictionary = logic.views([t, u])
-	var logs: Array = emit("hit", logic, {"u": u, "skill": skill, "t": t, "r": r, "main": main, "over": over}).logs
+	var logs: Array = emit("hit", logic, {"u": u, "skill": skill, "t": t, "r": r, "main": main, "over": over, "frame": f}).logs
 	if not logs.is_empty():
 		r.qiling_views = before
 		_deliver(logic, logs, r)
@@ -543,7 +545,7 @@ static func act_end(logic, u, skill) -> Array:
 		var same: bool = int(f.over[t][1]) == int(t.life_no)
 		if t.is_dead() and (same or not bool(_store(logic).down_by.get(t, false))):  # 救回之后又被器灵打倒的不算这次行动打倒
 			kills.append({"t": t, "over": float(f.over[t][0]) if same else 0.0})
-	return emit("action_end", logic, {"u": u, "skill": skill, "kills": kills}).logs
+	return emit("action_end", logic, {"u": u, "skill": skill, "kills": kills, "frame": f}).logs
 
 
 static func end_turn(logic) -> Array:
