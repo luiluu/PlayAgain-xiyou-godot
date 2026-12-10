@@ -167,7 +167,7 @@ def compute_map_floors(map_infos: list, maps_data: dict[int, dict]) -> dict[int,
     return inferred
 
 
-def build_reachability() -> dict:
+def build_reachability(t762: bool = False) -> dict:
     weapons = json.loads((DB_DIR / "Weapons.json").read_text(encoding="utf-8"))
     armors = json.loads((DB_DIR / "Armors.json").read_text(encoding="utf-8"))
     enemies = json.loads((DB_DIR / "Enemies.json").read_text(encoding="utf-8"))
@@ -253,6 +253,12 @@ def build_reachability() -> dict:
             eid = int(mem.get("enemyId", 0))
             if eid > 0:
                 enemy_min_floor[eid] = min(enemy_min_floor.get(eid, 999), mf)
+
+    # T762（--t762）：天启篇套装例外收尾——suit_end.json 里额外挂的怪物掉落（不进 best_rate／通用池）、2 件配方饰品最低阶
+    suit_end = json.loads((TQ_DATA / "suit_end.json").read_text(encoding="utf-8")) if t762 else {}
+    for r in suit_end.get("drops", []):
+        enemy_drops[int(r["enemy"])].append((int(r["kind"]), int(r["id"]), float(r["rate"])))
+    t762_min_tier = {int(k): int(v) for k, v in suit_end.get("min_tier", {}).items()}
 
     # 3. 收集 (kind, id) 的直接来源（怪掉 / 事件给予 / 商店 / 通用池），以及配方学习层
     # kind: 1=item, 2=weapon, 3=armor
@@ -449,6 +455,7 @@ def build_reachability() -> dict:
             if req_lv <= 0:
                 req_lv = 1
             tier = tier_of_level(req_lv, tiers_cfg)
+            tier = max(tier, t762_min_tier.get(sid, 0))
             wear_f = wear_floor_of(req_lv)
 
             tags = []
@@ -526,10 +533,11 @@ def build_reachability() -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser(description="重建 T679 原版多件套可达层表 suit_reachability.json")
     ap.add_argument("--out", default=str(DEFAULT_OUT), help="输出 JSON 路径")
+    ap.add_argument("--t762", action="store_true", help="按 T762 套装例外收尾口径重建（火语挂怪掉落、2 件配方饰品最低 3 阶，读 suit_end.json）")
     ap.add_argument("--check", action="store_true", help="仅与 --out 现有文件比对核心字段，不覆写")
     args = ap.parse_args()
 
-    data = build_reachability()
+    data = build_reachability(t762=args.t762)
     if args.check:
         old = json.loads(Path(args.out).read_text(encoding="utf-8"))
         diffs = []
