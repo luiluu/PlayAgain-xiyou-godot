@@ -1144,8 +1144,10 @@ func _p7() -> void:
 	# T496：下面这段查 D208／D209 两层自己的数，先关 D287（三段收拢覆盖层）与 T643，查完再开、另查 p7_d287_table
 	var d287_on := XTianqiBase.TUNE_D287
 	var t643_on := XTianqiBase.TUNE_T643
+	var t783_on := XTianqiBase.TUNE_T783
 	XTianqiBase.TUNE_D287 = false
 	XTianqiBase.TUNE_T643 = false
+	XTianqiBase.TUNE_T783 = false  # T783 叠在 T645 之上，历史 D208/D209/D287 卡面回归需隔离 T783
 	XTianqiSkills.reload_table()
 	var h34 := XSukuna.tq_terminal_hits(10234)
 	var h35 := XSukuna.tq_terminal_hits(10235)
@@ -1363,6 +1365,7 @@ func _p7() -> void:
 	tlg.end_battle(0)
 	_t645_zhongli_hits()
 	XTianqiBase.TUNE_T645 = t645_was
+	XTianqiBase.TUNE_T783 = t783_on
 	XTianqiBase.PHASE4 = p4_was
 	XTianqiSkills.reload_table()
 	XState._become_current(s)

@@ -343,9 +343,9 @@
     "finalMultiplier"
    ],
    "status": "pooled",
-   "pool": "③",
+   "pool": "③（T674 已归零；T764 改十套小功能：剑魄爆伤进④池、秘锋进 def_ignore 总上限、焚雷／影猎附伤登记进 derived，不新开乘区）",
    "switch": "POOL_ORB",
-   "phase2": "＋general% 进③（finalAdd）"
+   "phase2": "＋general% 进③（finalAdd）；T674 停用旧终伤（归 0）；T764 实装 v0.3 十套共鸣小功能（XTianqiOrbSets）"
   },
   {
    "id": "race",
@@ -1125,6 +1125,24 @@
    "ratio": "模块自管",
    "enforced": false,
    "expires": 4
+  },
+  {
+   "id": "orb.fenlei_extra",
+   "name": "宝珠共鸣·焚雷附带另一系伤害",
+   "file": "tianqi_orb_sets.gd",
+   "per_turn": "随火／雷命中（防嵌套、不二次附伤）",
+   "ratio": "3%～15%（2/3件×1～5阶整数表，按目标附带系承伤率折算）",
+   "enforced": "自管",
+   "note": "T764（D336 v0.3）：火附雷、雷附火，独立结算扣血，不暴击、不触发元素效果、不二次附伤，不新开主伤害乘区，归宝珠线账（D334）"
+  },
+  {
+   "id": "orb.yinglie_extra",
+   "name": "宝珠共鸣·影猎附带黑暗伤害",
+   "file": "tianqi_orb_sets.gd",
+   "per_turn": "随命中本回合未出手敌（防嵌套、不二次附伤）",
+   "ratio": "3%～15%（2/3件×1～5阶整数表，按目标暗系承伤率折算）",
+   "enforced": "自管",
+   "note": "T764（D336 v0.3）：攻击本回合未出手敌人附带黑暗伤害，独立结算扣血，不暴击、不触发元素效果、不二次附伤，不新开主伤害乘区，归宝珠线账（D334）"
   }
  ],
  "turn_budget": {

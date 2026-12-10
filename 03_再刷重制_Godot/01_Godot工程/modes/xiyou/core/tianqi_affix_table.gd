@@ -9,6 +9,9 @@ extends RefCounted
 const DATA := "res://modes/xiyou/tianqi_data/affix_table.json"
 const GRADES := ["normal", "fine", "perfect"]  # 普通、上品、极
 const MAX_TIER := 4
+## T783（D344，Kyo 12-09）：启封随机词条「命中」（hit）提档至 [3, 5, 7, 10, 13, 16]（3%～16%）；false＝回退到旧值 [1, 2, 3, 5, 6, 8]。
+static var HIT_AFFIX_T783 := true
+const HIT_LEGACY_VALUES := [1, 2, 3, 5, 6, 8]
 
 static var _data := {}
 ## 读表失败过（发行包排除了 tianqi_data/）：不再每次查词条都重读、报 JSON 解析错（同 XTianqiSkills._load_failed）
@@ -62,7 +65,7 @@ static func value(affix_key: String, tier: int, grade: String) -> Variant:
 	var start := tier_start(affix_key)
 	if start <= 0 or tier < start:
 		return null
-	var vals: Array = a.get("values", [])
+	var vals: Array = HIT_LEGACY_VALUES if (affix_key == "hit" and not HIT_AFFIX_T783) else a.get("values", [])
 	if bool(a.get("fixed", false)):
 		return vals[0] if not vals.is_empty() else null
 	var i := tier - start + g

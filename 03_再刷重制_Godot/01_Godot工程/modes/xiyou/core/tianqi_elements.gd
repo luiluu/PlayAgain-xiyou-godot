@@ -803,6 +803,13 @@ static func after_apply(logic, u: XBattler, skill: Dictionary, t: XBattler, r: D
 		if not st.weak_exposure.get(t, false):
 			st.weak_exposure[t] = true
 			r["weak_exposed_now"] = true
+	# T681（3C 境支映元）：打中本层弱点系且造成正生命伤害时，回复自身最大魔法 3%（受绝粮约束；西游档／关开关恒 0）
+	var yy_pct := XTianqiBrandRealm.weak_hit_mp_pct(u)
+	if yy_pct > 0 and u.is_alive() and (kind in ["weak", "converted_weak"]) and (float(r.get("hp", 0.0)) > 0.0 or float(r.get("record_hp", 0.0)) > 0.0):
+		var gain := floorf(u.mmp * float(yy_pct) / 100.0)
+		if gain > 0.0 and not XTianqiHorsemen.starved(u, "mp", gain):
+			u.mp = minf(u.mmp, u.mp + gain)
+			r["yingyuan_mp"] = gain
 
 
 ## 13 空间「空蚀」：对实际扣减的 HP 伤害造成 15% 真实生命流失（无视盾/防/抗，无二次触发）
