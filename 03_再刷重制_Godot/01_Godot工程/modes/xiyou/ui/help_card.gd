@@ -1975,9 +1975,13 @@ static func skin_card_data(rows: Array, obj := {}) -> Dictionary:
 		sec["cells" if tag in ["info", "base"] else "rows"] = buckets[tag]
 		sections.append(sec)
 	var icon_index := int(obj.get("iconIndex", 0)) if not obj.is_empty() else 0
-	return {"title": title, "title_color": XQuality.list_color(obj) if not obj.is_empty() else XUiSkin.TEXT,
+	var card := {"title": title, "title_color": XQuality.list_color(obj) if not obj.is_empty() else XUiSkin.TEXT,
 		"icon": XUiSkin.icon(icon_index) if icon_index > 0 else null, "subtitle": " · ".join(head),
 		"desc": "\n".join(desc), "sections": sections}
+	var overlay := XTianqiJinranArt.overlay(obj, XState.current)
+	if overlay != null:
+		card.icon_overlay = overlay
+	return card
 
 
 ## 「名：值」拆成 [名, 值]（没有冒号整格当名）

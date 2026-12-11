@@ -187,7 +187,7 @@ func _sync_list(mode: String) -> void:
 			for d in sc.entries():
 				rows.append(_row(d.rec, XItemRow.right_text(d), false))
 			idx = sc._index
-	var key := [mode, sc._cat, rows.map(func(r): return [r.text, r.get("right", ""), r.get("disabled", false), r.has("badge")])]
+	var key := [mode, sc._cat, rows.map(func(r): return [r.text, r.get("right", ""), r.get("disabled", false), r.has("badge"), r.get("icon_overlay")])]
 	if key != _list_key:
 		_list_key = key
 		set_items(rows, clampi(idx, 0, maxi(rows.size() - 1, 0)))
@@ -198,6 +198,9 @@ func _sync_list(mode: String) -> void:
 
 func _row(rec: Dictionary, right: String, disabled: bool) -> Dictionary:
 	var r := {"text": XQuality.list_name(rec), "icon": int(rec.get("iconIndex", 0)), "color": XGear.color(rec), "right": right, "disabled": disabled}
+	var overlay := XTianqiJinranArt.overlay(rec, XState.current)
+	if overlay != null:
+		r.icon_overlay = overlay
 	if XItemRow.shows_new(XState.current, rec) and not is_same(rec, scene._pending_seen):
 		var tex := XItemRow.new_icon()
 		if tex != null:
@@ -289,6 +292,9 @@ static func card_data(rec: Dictionary) -> Dictionary:
 		"subtitle": " · ".join(sub), "desc": str(rec.get("description", "")).strip_edges(), "sections": []}
 	if gear:
 		d.desc = ""
+		var overlay := XTianqiJinranArt.overlay(rec, s)
+		if overlay != null:
+			d.icon_overlay = overlay
 		d.sections = XSkinTemplatePage.help_sections(XSkinTemplatePage.help_rows(XHelpCard.detail_rows(rec, 300.0)))
 		XTianqiSkinShow.dress_card(rec, d)   # 天启篇七印装备（3A，#82）：印、类别、真印、成色
 		return d

@@ -512,6 +512,9 @@ func _draw() -> void:
 				ir0 = XUiSkin.inline_icon_rect(x, base, icon_size, font_size)
 			var ir := XSkinSelScale.grow(ir0, sk)
 			draw_texture_rect(tex, ir, false, Color(1, 1, 1, 0.45 if dis else 1.0))
+			var overlay = it.get("icon_overlay")
+			if overlay is Texture2D:
+				draw_texture_rect(overlay, ir, false, Color(1, 1, 1, 0.45 if dis else 1.0))
 			var badge = it.get("badge")
 			if badge is Texture2D and not T366_V1:   # T366 R16：新标记改画成名字后的旧金小点（见下），不再在图标角上贴图
 				var bs: Vector2 = (badge as Texture2D).get_size()
