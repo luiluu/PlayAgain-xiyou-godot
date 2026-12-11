@@ -36,6 +36,8 @@ var index := 0
 var btn_h := BTN_H
 var width := W
 var _press := -1
+## T603 R1：close() 之后立刻失去输入资格（queue_free 到帧末才真删，同帧的松手／按键不能再结算一次）
+var _spent := false
 
 
 ## 建在 parent 上（铺满）并 setup；返回本件
@@ -76,10 +78,15 @@ func default_index() -> int:
 
 
 func close() -> void:
+	_spent = true
+	_press = -1
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	queue_free()
 
 
 func select(i: int) -> void:
+	if _spent:
+		return
 	i = clampi(i, 0, maxi(buttons.size() - 1, 0))
 	if i != index:
 		index = i
@@ -89,6 +96,8 @@ func select(i: int) -> void:
 
 ## 用掉了返回 true（弹窗开着时什么键都吞，免得穿到底下的页面）
 func handle_input(event: InputEvent) -> bool:
+	if _spent:
+		return false
 	if not (event is InputEventKey or event is InputEventAction or event is InputEventJoypadButton or event is InputEventJoypadMotion):
 		return false
 	if event.is_action_pressed("ui_cancel"):
@@ -109,7 +118,7 @@ func handle_input(event: InputEvent) -> bool:
 
 ## 按下第 i 枚：禁用的钮也发 chosen（本件不响音，页面用 is_disabled(i) 判了自己蜂鸣）
 func activate(i: int) -> void:
-	if i < 0 or i >= buttons.size():
+	if _spent or i < 0 or i >= buttons.size():
 		return
 	chosen.emit(i)
 
@@ -152,6 +161,8 @@ static func _lines(f: Font, text: String, w: float, fs: int) -> int:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if _spent:
+		return
 	if not event is InputEventMouseButton:
 		return
 	accept_event()   # 模态：右键、滚轮也不穿到底下的页面（小A核 P2-5）

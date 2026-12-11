@@ -395,12 +395,14 @@ func dip() -> void:
 			if j0.slots[i] is Dictionary and j.slots[i] == null:
 				lines.append("%s %s沉睡" % [XTianqiJinranText.SLOT_MARK[i], XTianqiJinranText.entry_name(j0.slots[i])])
 		lines.append("下次冲%s，成功率 %d%%" % [XTianqiJinran.tier_name(int(r.from) + 1), int(XTianqiJinran.rate_of(j, int(r.from) + 1).rate)])
-	show_layer = XTianqiJinranShow.new()
-	add_child(show_layer)
-	show_layer.setup({"icon": XUiSkin.icon(int(it.get("iconIndex", 0))), "ok": bool(r.ok), "head": "浸成了" if bool(r.ok) else "没浸成", "lines": lines})
-	show_layer.done.connect(func():
-		show_layer.queue_free()
-		show_layer = null
+	var layer := XTianqiJinranShow.new()   # T603 R1：收尾绑这一个节点，不碰共享变量指到的后一个
+	show_layer = layer
+	add_child(layer)
+	layer.setup({"icon": XUiSkin.icon(int(it.get("iconIndex", 0))), "ok": bool(r.ok), "head": "浸成了" if bool(r.ok) else "没浸成", "lines": lines})
+	layer.done.connect(func():
+		layer.queue_free()
+		if show_layer == layer:
+			show_layer = null
 		_pop_pending())
 
 

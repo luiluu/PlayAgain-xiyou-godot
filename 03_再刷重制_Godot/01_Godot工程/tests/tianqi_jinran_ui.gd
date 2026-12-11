@@ -165,6 +165,7 @@ func _run() -> void:
 	_text()
 	await _states()
 	await _inputs()
+	await _race()
 	await _resume()
 	await _card()
 	await _hall()
@@ -431,6 +432,65 @@ func _inputs() -> void:
 	await _frames()
 	_check("fail_back", page.show_layer == null and page.choice == null and _texts().contains("沉睡"))
 	await _shut()
+
+
+## T603 R1 同帧混合输入：确认框已关（queue_free 要到帧末才真删）时，同帧的松手／按键不能再结算一次
+func _mouse(dlg: XSkinConfirm, i: int, down: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.position = dlg.button_rect(i).get_center()
+	e.pressed = down
+	dlg._gui_input(e)
+
+
+func _pad_a() -> InputEventJoypadButton:
+	var e := InputEventJoypadButton.new()
+	e.button_index = JOY_BUTTON_A
+	e.pressed = true
+	e.pressure = 1.0
+	return e
+
+
+func _key_enter() -> InputEventKey:
+	var e := InputEventKey.new()
+	e.keycode = KEY_ENTER
+	e.physical_keycode = KEY_ENTER
+	e.pressed = true
+	return e
+
+
+func _layers() -> int:
+	return page.get_children().filter(func(c): return c is XTianqiJinranShow and not c.is_queued_for_deletion()).size()
+
+
+func _race() -> void:
+	for kind in ["pad_touch", "mouse_key"]:
+		var s := _new()
+		_put(s, {"tier": 1, "slots": [null, null, null]}, 136)
+		J.ok_tape = [99, 99, 99]
+		await _open(s)
+		var m0 := J.material_count(s)
+		var n0 := int(page.jin().n)
+		page.ask_dip()
+		var dlg := page.dlg
+		_mouse(dlg, 0, true)   # 手指／鼠标按在「再浸一次」上
+		dlg.handle_input(_pad_a() if kind == "pad_touch" else _key_enter())   # 同一帧：手柄 A／键盘确认
+		_mouse(dlg, 0, false)   # 同一帧松手
+		dlg.activate(0)   # 旧框就算被别的路径又拨一下也不再出声
+		await _frames()
+		var cost := m0 - J.material_count(s)
+		_check(kind + "_once", cost > 0 and int(page.jin().n) == n0 + 1, [cost, page.jin().n, n0])
+		_check(kind + "_one_layer", _layers() == 1 and page.show_layer != null, _layers())
+		_check(kind + "_dead", int(page.jin().n) == n0 + 1 and _layers() == 1)
+		for _k in 2:
+			if page.show_layer != null:
+				page.show_layer.press()
+		await _frames()
+		_check(kind + "_out", page.show_layer == null and page.choice == null and _layers() == 0)
+		page.ask_dip()
+		await _frames()
+		_check(kind + "_again", page.dlg != null and not page.dlg.is_queued_for_deletion())
+		await _shut()
 
 
 ## 没挑就退：关窗口重开、存盘重读、没演完就拆页，候选都不变；再浸被挡；挑只结算一次

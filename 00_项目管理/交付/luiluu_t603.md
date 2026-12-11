@@ -79,3 +79,10 @@
 ## 本分支提交
 
 - T601 之后：界面、专项与截图、交付单
+
+## 返修 R1（小o 复核 P2：同帧混合输入再浸结算两遍）
+
+- `XSkinConfirm.close()` 起即失去输入资格（`_spent`：清 `_press`、鼠标过滤改忽略；`activate`／`select`／`handle_input`／`_gui_input` 都直接返回）。只在调用 close() 之后生效，不 close 的页面（商店 `_confirm` 等）行为不变；二选一窗 `tianqi_jinran_choice.gd` 的确认框同走 close()，一并收口；演出层 `tianqi_jinran_show.gd` 本来有 `_closed` 守卫，不用改。
+- `tianqi_jinran_page.dip()`：演出收尾绑创建时的局部节点，`show_layer` 仍指向它时才置空。
+- 回归：`tianqi_jinran_ui` 新增 `_race`（手柄 A＋同帧松手、鼠标按住＋回车＋同帧松手），断言只扣一次、操作序号只加一、只有一个演出层、关掉后能再开确认框。去掉修复 193/201（8 项红），带修复 201/201。
+- 已跑：tianqi_jinran_ui、xiyou_determinism、xiyou_ui_skin_shop／t360／t366／t361_unslop／t367_workshop／detail_d3／detail_t359，全绿（`--jobs 2`，本机，没跑云端、没跑全量检查）。P3（热关开关）按单不改。
