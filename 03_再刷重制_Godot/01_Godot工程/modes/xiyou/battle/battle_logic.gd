@@ -1810,7 +1810,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 	logs.append_array(XTianqiDeathAlien.after_action(self, u))  # 天启篇死亡线异化：收尸人、宣判者倒下解开死期、化形骑士队长当场结算死期
 	logs.append_array(XRiftAlien.take_logs(self))  # 漩涡阶段异化：毒腺中毒的日志
 	if started and skill is Dictionary:  # 被晕等跳过行动时 skill 已置空
-		logs.append_array(XTianqiBrandRealm.lianji_followup(self, u, skill, target))  # T681（3C 道法连击）：普攻几率追加 1 击，计入每回合最多多动 1 次（西游档／关开关为空）
+		logs.append_array(XTianqiBrandRealm.lianji_followup(self, u, skill, target))  # T681（3C 道法连击）：普攻几率追加 1 击，独立判定不占多动次数（西游档／关开关为空）
 		logs.append_array(mark_views(XTianqiRewards.after_action(self, u, skill)))  # 天启篇奖励：钥匙串追加普攻、雷火弹
 	logs.append_array(XTianqiWeakAffix.root_end(self, u))  # 天启篇弱者专属词条：这一根全部结算完，各条专属出派生（反击、追击），收根
 	logs.append_array(XTianqiBrand.take_logs(self))  # 天启篇烙印灼痕：满了的那一行、当场开始的发作

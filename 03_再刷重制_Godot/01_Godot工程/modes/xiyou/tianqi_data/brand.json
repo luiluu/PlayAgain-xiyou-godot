@@ -152,7 +152,7 @@
    {"realm": "不染", "list": [
     {"key": "dichen", "name": "涤尘", "params": ["mdf", "mhp"], "pool_group": "utility", "pool": "utility", "target": "turn_end_cleanse", "owner": "brand_branch", "effect": {"chance_pct": 15, "count": 1}, "link": "回合结束时 15% 几率自己去掉一个减益"},
     {"key": "qingxin", "name": "清心", "params": ["mmp", "mdf"], "pool_group": "utility", "pool": "utility", "target": "daofa_choices", "owner": "brand_branch", "effect": {"choices": 5}, "link": "悟道法时候选从 3 个变成 5 个", "src": "D129 去攻：魔攻换魔防"},
-    {"key": "yingyuan", "name": "映元", "params": ["agi", "luk"], "pool_group": "utility", "pool": "utility", "target": "weak_hit_mp", "owner": "brand_branch", "effect": {"mmp_pct": 3}, "link": "打中本层弱点系时回复自己最大魔法的 3%", "src": "D129 去攻：物攻魔攻换敏捷幸运"}]},
+    {"key": "yingyuan", "name": "映元", "params": ["agi", "luk"], "pool_group": "utility", "pool": "utility", "target": "weak_hit_mp", "owner": "brand_branch", "effect": {"mmp_pct": 3}, "link": "打中本层弱点系时回复自己最大魔法的 3%（每次行动最多 1 次）", "src": "D129 去攻：物攻魔攻换敏捷幸运"}]},
    {"realm": "铸骨", "list": [
     {"key": "jingu", "name": "金骨", "params": ["def", "mhp"], "pool_group": "amplify", "pool": "amplify_suit", "target": "suit_template", "owner": "brand_branch", "effect": {"piece_plus": 1, "max_step": 5}, "link": "原版模板套装的件数按多 1 件算"},
     {"key": "fenggu", "name": "锋骨", "params": [], "trade": true, "pool_group": "amplify", "pool": "amplify_daofa", "target": "daofa_benming", "owner": "brand_branch", "effect": {"amp_pct": 50}, "link": "道法「本命兵」的加成 ×1.5", "src": "D145 换伤支"},
@@ -187,7 +187,7 @@
    "half_scale_pct": 50,
    "full_scale_pct": 100,
    "list": [
-    {"key": "lianji", "name": "连击", "group": "atk", "pool": "extra_action", "provisional": true, "effect": {"chance_pct": 25, "extra_hits": 1}, "desc": "普攻有几率追加一击（计入每回合最多多动 1 次）"},
+    {"key": "lianji", "name": "连击", "group": "atk", "pool": "extra_action", "provisional": true, "from_slot": 3, "effect": {"chance_pct": 25, "extra_hits": 1}, "desc": "普攻有几率追加一击（独立判定，不占多动次数）"},
     {"key": "fenshen", "name": "分神", "group": "def", "pool": "mech_block", "effect": {"per_battle": 1}, "desc": "每场 1 次，替身挡下 1 次敌方单体技能"},
     {"key": "lingtai", "name": "灵台", "group": "func", "pool": "utility", "provisional": true, "effect": {"keep_tp_pct": 30, "tp_cap": 50}, "desc": "战后保留部分能量带入下一场（上限 50）"},
     {"key": "benming", "name": "本命兵", "group": "atk", "pool": "skill_add", "spec": "weapon", "effect": {"skill_add_pct": 10}, "desc": "指定一类武器，装备该类武器时技能伤提高"},

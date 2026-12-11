@@ -807,7 +807,9 @@ static func after_apply(logic, u: XBattler, skill: Dictionary, t: XBattler, r: D
 	var yy_pct := XTianqiBrandRealm.weak_hit_mp_pct(u)
 	if yy_pct > 0 and u.is_alive() and (kind in ["weak", "converted_weak"]) and (float(r.get("hp", 0.0)) > 0.0 or float(r.get("record_hp", 0.0)) > 0.0):
 		var gain := floorf(u.mmp * float(yy_pct) / 100.0)
-		if gain > 0.0 and not XTianqiHorsemen.starved(u, "mp", gain):
+		if gain > 0.0 and XTianqiBrandRealm.YINGYUAN_ONCE_T791 and not XTianqiBrand.yingyuan_take(logic, u):  # T791：每次行动最多 1 次
+			gain = 0.0
+		elif gain > 0.0 and not XTianqiHorsemen.starved(u, "mp", gain):
 			u.mp = minf(u.mmp, u.mp + gain)
 			r["yingyuan_mp"] = gain
 

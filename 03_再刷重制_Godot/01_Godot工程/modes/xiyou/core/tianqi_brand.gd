@@ -1083,6 +1083,20 @@ static func act_begin(logic) -> void:
 	if c.is_empty():
 		return
 	c["sear_seen"] = {}
+	c["yy_seen"] = {}
+
+
+## 映元（T791）：这次行动里 u 头一次回蓝返回 true 并登记，之后返回 false；没有战斗现场（单测）不限
+static func yingyuan_take(logic, u) -> bool:
+	var c := fight(logic)
+	if c.is_empty():
+		return true
+	if not c.has("yy_seen"):
+		c["yy_seen"] = {}
+	if c.yy_seen.has(u):
+		return false
+	c.yy_seen[u] = true
+	return true
 
 
 ## BattleLogic.execute_hp_damage 末尾：敌人打中我方出战的人、生命确实掉了 → 这次行动里头一次就涨
