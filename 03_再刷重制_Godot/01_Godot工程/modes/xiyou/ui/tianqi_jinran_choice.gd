@@ -1,7 +1,7 @@
 class_name XTianqiJinranChoice
 extends Control
 ## 【cc·天启篇·未经审查】浸染的挑词条（T603 J5；设计稿 v0.5 9.2）：二选一（左旧右新）、洗一条（旧的＋几个新的）共用一层。
-## 每条一张详情牌（XSkinCard），牌底「留下这条」；左右换牌、确定选中、取消＝先不挑。挑定前弹一次确认，免得演出刚完连按误选。
+## 每条一张详情牌（XSkinCard），牌底「留下这条」；左右换牌、确定选中、取消＝稍后。挑定前弹一次确认，免得演出刚完连按误选。
 ## 这里只管挑：候选是存档里的待选（XTianqiJinran.pending），不掷、不改；挑了第几个由 picked 交给窗口去结算。
 
 ## 0＝旧的，1…＝第几个新的
@@ -19,7 +19,7 @@ var index := 0
 var cards: Array = []
 var later_button: Button
 var dlg: XSkinConfirm
-var _title := ""
+var _subtitle := ""
 
 
 func _init() -> void:
@@ -28,12 +28,12 @@ func _init() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
-## p：待选 {kind, slot, old, cands}；tier：现在的品阶
+## p：待选 {kind, slot, old, cands}；tier：当前词条品阶
 func setup(p: Dictionary, at_tier: int) -> void:
 	kind = str(p.get("kind", "pick"))
 	tier = at_tier
 	opts = [p.get("old")] + (p.get("cands", []) as Array)
-	_title = "第 %d 格：挑一条留下" % int(p.get("slot", 0))
+	_subtitle = "第%s词条" % ["一", "二", "三"][clampi(int(p.get("slot", 1)) - 1, 0, 2)]
 
 
 func _ready() -> void:
@@ -53,7 +53,7 @@ func _ready() -> void:
 			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 				select(i))
 	later_button = XSkinButton.apply(Button.new(), "", XUiSkin.FS_LIST)
-	later_button.text = "先不挑"
+	later_button.text = "稍后"
 	later_button.focus_mode = Control.FOCUS_NONE
 	later_button.pressed.connect(func(): later.emit())
 	add_child(later_button)
@@ -63,7 +63,7 @@ func _ready() -> void:
 
 
 func old_tag() -> String:
-	return "原来的，沉睡中" if kind == "pick" else "现在的"
+	return "原词条 · 沉睡" if kind == "pick" else "当前词条"
 
 
 func relayout() -> void:
@@ -86,9 +86,9 @@ func select(i: int) -> void:
 	for k in cards.size():
 		var e = opts[k]
 		cards[k].setup({"title": XTianqiJinranText.entry_name(e), "title_color": XUiSkin.TEXT,
-			"subtitle": old_tag() if k == 0 else "新的", "sections": [{"title": "", "size": XUiSkin.FS_AUX_MAX, "rows": [{"text": XTianqiJinranText.entry_desc(e, tier), "color": XUiSkin.TEXT}]}],
+			"subtitle": old_tag() if k == 0 else "新词条", "sections": [{"title": "", "size": XUiSkin.FS_AUX_MAX, "rows": [{"text": XTianqiJinranText.entry_desc(e, tier), "color": XUiSkin.TEXT}]}],
 			"border_color": XUiSkin.GOLD if k == index else Color(XUiSkin.line_c(), 0.42),
-			"buttons": [{"text": "留下这条", "primary": k == index}], "button_index": 0 if k == index else -1})
+			"buttons": [{"text": ("保留" if k == 0 else ("替换" if kind == "pick" else "选择")), "primary": k == index}], "button_index": 0 if k == index else -1})
 
 
 ## 挑定前问一次
@@ -97,7 +97,7 @@ func ask() -> void:
 		return
 	XSound.system(1)
 	dlg = XSkinConfirm.open(self, {"title": "留下「%s」？" % XTianqiJinranText.entry_name(opts[index]), "btn_h": BTN_H,
-		"body": "其余的会散掉。", "buttons": ["就这条", "再看看"]})
+		"body": "", "buttons": ["确定", "取消"]})
 	dlg.chosen.connect(func(i):
 		_close_dlg()
 		if i == 0:
@@ -143,5 +143,9 @@ func handle_input(event: InputEvent) -> bool:
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.94))
 	var f := XUiSkin.font("title")
-	var w := f.get_string_size(_title, HORIZONTAL_ALIGNMENT_LEFT, -1, XUiSkin.FS_PAGE).x
-	XUiSkin.ds(self, f, Vector2((size.x - w) / 2.0, 92), _title, HORIZONTAL_ALIGNMENT_LEFT, -1, XUiSkin.FS_PAGE, XUiSkin.GOLD)
+	var title := "择一保留"
+	var w := f.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, XUiSkin.FS_PAGE).x
+	XUiSkin.ds(self, f, Vector2((size.x - w) / 2.0, 78), title, HORIZONTAL_ALIGNMENT_LEFT, -1, XUiSkin.FS_PAGE, XUiSkin.GOLD)
+	var body := XUiSkin.font("body")
+	var sw := body.get_string_size(_subtitle, HORIZONTAL_ALIGNMENT_LEFT, -1, XUiSkin.FS_AUX_MAX).x
+	XUiSkin.ds(self, body, Vector2((size.x - sw) / 2.0, 112), _subtitle, HORIZONTAL_ALIGNMENT_LEFT, -1, XUiSkin.FS_AUX_MAX, XUiSkin.TEXT_2)

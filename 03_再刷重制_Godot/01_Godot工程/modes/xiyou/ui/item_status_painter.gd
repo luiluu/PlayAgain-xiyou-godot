@@ -29,7 +29,11 @@ static func paint(c: XMVCanvas, item: Dictionary) -> void:
 		return
 	var tex := large_icon(int(item.get("iconIndex", 0)))
 	if tex:
-		c.draw_texture(tex, Vector2((FACE - ICON_SIZE) / 2.0, (FACE - ICON_SIZE) / 2.0))
+		var pos := Vector2.ONE * ((FACE - ICON_SIZE) / 2.0)
+		c.draw_texture(tex, pos)
+		var overlay := XTianqiJinranArt.overlay(item, XState.current)
+		if overlay != null:
+			c.draw_texture_rect(overlay, Rect2(pos, Vector2.ONE * ICON_SIZE), false)
 	if item.has("itypeId"):
 		_item_info(c, item, col_w)
 	else:

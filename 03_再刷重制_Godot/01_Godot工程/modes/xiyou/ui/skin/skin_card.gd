@@ -11,6 +11,7 @@ signal button_pressed(index: int)
 signal expanded_changed(on: bool)
 
 var icon: Texture2D
+var icon_overlay: Texture2D
 var title := ""
 var title_color := XUiSkin.TEXT
 var title_size := XUiSkin.FS_CARD
@@ -69,6 +70,7 @@ func _init() -> void:
 
 
 func setup(d: Dictionary) -> XSkinCard:
+	icon_overlay = d.get("icon_overlay")
 	for k in d:
 		set(k, d[k])
 	if not fold:   # fold 由真切假（如技能页切到渡鸦账本说明）：展开的牌收掉，Y／取消回到页面（小A核 P2-2）
@@ -403,7 +405,10 @@ func _body(t: Control, x0: float, y: float, w: float, bottom: float, dry: bool) 
 	var x := x0
 	if icon != null:
 		if not dry and _vis(y, 48.0) > 0.0:
-			t.draw_texture_rect(icon, XUiSkin.inline_icon_rect(x, y + 24.0, 48.0, title_size) if XUiSkin.detail_on() else Rect2(x, y, 48, 48), false)
+			var ir := XUiSkin.inline_icon_rect(x, y + 24.0, 48.0, title_size) if XUiSkin.detail_on() else Rect2(x, y, 48, 48)
+			t.draw_texture_rect(icon, ir, false)
+			if icon_overlay != null:
+				t.draw_texture_rect(icon_overlay, ir, false)
 		x += 48 + 12
 	if title != "":
 		if not dry and _vis(y, 48.0) > 0.0:
@@ -465,7 +470,12 @@ func _body(t: Control, x0: float, y: float, w: float, bottom: float, dry: bool) 
 			y += SECTION_H - 10
 		for row in sec.get("rows", []):
 			var col: Color = XUiSkin.TEXT_3 if bool(row.get("dim", false)) else row.get("color", XUiSkin.TEXT_2)
-			y = _paragraph(t, body, str(row.get("text", "")), y, x0, w, fs, col, bottom, row.get("spans", []), dry, lh)
+			var line := str(row.get("text", ""))
+			var row_fs := fs
+			if bool(row.get("fit_width", false)):
+				while row_fs > 1 and body.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, row_fs).x > w:
+					row_fs -= 1
+			y = _paragraph(t, body, line, y, x0, w, row_fs, col, bottom, row.get("spans", []), dry, lh)
 		if sec.has("cells"):
 			y = _cells(t, body, sec.cells, y, x0, w, fs, roundf(fs * 1.6), bottom, dry)
 		if sec.has("text"):

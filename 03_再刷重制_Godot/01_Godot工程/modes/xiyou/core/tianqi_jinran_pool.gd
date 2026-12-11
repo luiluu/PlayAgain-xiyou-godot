@@ -3,12 +3,14 @@ extends RefCounted
 ## 【cc·天启篇·未经审查】大厅黑池（T603 J5；设计稿 天启篇_法宝浸染_v0.5 9.1）：方桌大厅 Map004 追加 EV83，走过去确认打开「异源池」窗口（XTianqiJinranPage）。
 ## 事件号：原版 1～77、庆典 78～81、洪荒碑 82、漩涡 201～208，83 是空的。
 ## 只在启封存档且 XTianqiJinran.ENABLED 开着时存在：patch_map（XDB.map 读大厅时追加）、keep_event（切片放行）、intercepts（开口）三处都先问 on()，
-## 关着或西游档一个字节都不改。池子图是占位：现成的 !$fsm_Fountain01 没水那一行，T604 换。
+## 关着或西游档一个字节都不改。黑池覆盖三格宽，事件只占中间一格。
 
 const MAP := 4
 const EVENT_ID := 83
 const CELL := Vector2i(6, 21)
-const SPRITE := ["!$fsm_Fountain01", 0]
+const SPRITE := ["!$Codex_Jinran_Pool", 0]
+
+const SPRITE_PATH := "res://content/tianqi/jinran/!$Codex_Jinran_Pool.png"
 
 static var _stamp := ""
 

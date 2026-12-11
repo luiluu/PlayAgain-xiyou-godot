@@ -157,7 +157,7 @@ func _tap_dlg(dlg: XSkinConfirm, i: int, kind := "touch") -> void:
 # ---- 跑 ----
 
 func _run() -> void:
-	TestEnv.isolate("tianqi_jinran_ui")
+	TestEnv.isolate("tianqi_jinran_ui" if out_dir == "" else "tianqi_jinran_ui_shots")
 	XMessageBox.auto = true
 	var was := [J.ENABLED, XUiSkin.motion_override, J.ok_tape, XUiSkin.FORCE, XUiSkin.touch_override]
 	J.ENABLED = true
@@ -216,17 +216,20 @@ func _states() -> void:
 	_put(s, {"tier": 2, "slots": [_e("suiji", "nong"), _e("dangzai"), null], "res": {"3": 1}})
 	await _open(s)
 	var t := _texts()
-	_check("normal_rate", t.contains("成功率 60%（基础 50＋残留 10）"), t)
+	_check("normal_rate", t.contains("成功率 60%（残留 +10%）"), t)
 	_check("normal_cost", t.contains("136 / 20") and t.contains("下一步：异态"), t)
-	_check("normal_fail", t.contains("失败：退回异痕，② 挡灾沉睡"), t)
-	_check("normal_slots", t.contains("① 随击（浓）") and t.contains("56%") and t.contains("② 挡灾") and t.contains("③ ——（异构解锁）"), t)
-	_check("normal_buttons", _ids() == ["dip", "leave"] and not page.buttons[0].disabled, _ids())
+	_check("normal_fail", t.contains("失败：退回异痕，「挡灾」沉睡"), t)
+	_check("normal_slots", t.contains("① 随击＋") and t.contains("56%") and t.contains("② 挡灾") and t.contains("③ 异构解锁"), t)
+	_check("normal_buttons", _ids() == ["dip", "leave"] and page.buttons[0].text == "浸染" and not page.buttons[0].disabled, _ids())
+	page.ask_dip()
+	_check("normal_confirmation", page.dlg.title == "浸染至异态？" and page.dlg.body == "消耗异源 20，成功率 60%。失败将退回异痕，「挡灾」陷入沉睡。")
+	page._close_dlg()
 	_check("team_rows", page.tpl.list.items.size() == s.party.size() and str(page.tpl.list.items[0].right2) == "蚀纹", page.tpl.list.items)
 	_check("currency", page.tpl.currencies == [["异源", "136"]], page.tpl.currencies)
 	# 材料不足
 	_put(s, {"tier": 2, "slots": [_e("suiji"), _e("dangzai"), null]}, 19)
 	page.sync()
-	_check("short_disabled", page.buttons[0].disabled and _texts().contains("19 / 20，不够"), _texts())
+	_check("short_disabled", page.buttons[0].disabled and _texts().contains("19 / 20，不足"), _texts())
 	var n0 := int(page.jin().n)
 	page.press(0)
 	_check("short_no_confirm", page.dlg == null and int(page.jin().n) == n0)
@@ -234,30 +237,30 @@ func _states() -> void:
 	_put(s, {"tier": 1, "slots": [_e("suiji"), null, null], "sleeping": _e("dangzai", "nong")})
 	page.sync()
 	t = _texts()
-	_check("sleep_row", t.contains("② 挡灾（浓）　沉睡，升回蚀纹再醒") and t.contains("失败：品阶不变"), t)
+	_check("sleep_row", t.contains("② 挡灾＋　沉睡 · 升至蚀纹苏醒") and t.contains("失败：品阶不变"), t)
 	var rows: Array = page.tpl.card.sections[0].rows
 	_check("sleep_dim", bool(rows[1].get("dim", false)) and not bool(rows[0].get("dim", false)), rows)
 	# 成功率到 100
 	_put(s, {"tier": 2, "slots": [_e("suiji"), _e("dangzai"), null], "res": {"3": 5}})
 	page.sync()
 	t = _texts()
-	_check("sure", t.contains("成功率 100%") and t.contains("这次必成") and not t.contains("失败："), t)
+	_check("sure", t.contains("必定成功") and not t.contains("失败："), t)
 	# 待二选一
 	_put(s, {"tier": 2, "slots": [_e("suiji"), null, null], "pending": {"kind": "pick", "slot": 2, "old": _e("dangzai"), "cands": [_e("buzhu", "nong")]}})
 	page.sync()
-	_check("pending_buttons", _ids() == ["resume", "leave"] and _texts().contains("② 还没挑，暂不生效"), _texts())
-	_check("pending_row", str(page.tpl.list.items[0].right2) == "没挑完")
+	_check("pending_buttons", _ids() == ["resume", "leave"] and _texts().contains("② 尚未选择"), _texts())
+	_check("pending_row", str(page.tpl.list.items[0].right2) == "待选择")
 	_check("pending_blocks", J.advance(s, A).has("error") and J.wash(s, A, 1).has("error"))
 	# 满阶
 	_put(s, {"tier": 4, "slots": [_e("suiji"), _e("dangzai"), _e("manying")], "wash_marks": 2})
 	page.sync()
 	t = _texts()
-	_check("top", _ids() == ["wash", "leave"] and t.contains("洗痕 2 / 6") and not t.contains("下一步"), t)
+	_check("top", _ids() == ["wash", "leave"] and t.contains("强化　2 / 6") and not t.contains("下一步"), t)
 	# 洗一条：轮次、洗痕
 	page.press(0)
 	await _frames()
-	_check("wash_rows", page.mode == "wash" and page.tpl.list.items.map(func(r): return str(r.right2)) == ["这一轮还剩 3 次", "这一轮还剩 3 次", "这一轮还剩 3 次"], page.tpl.list.items)
-	_check("wash_buttons", _ids() == ["wash_slot", "team"], _ids())
+	_check("wash_rows", page.mode == "wash" and page.tpl.list.items.map(func(r): return str(r.right2)) == ["剩余 3 次", "剩余 3 次", "剩余 3 次"], page.tpl.list.items)
+	_check("wash_buttons", _ids() == ["wash_slot", "deepen", "team"] and page.buttons[1].disabled, _ids())
 	page.tpl.list.select(1)
 	page.wash(2)
 	await _frames()
@@ -271,14 +274,14 @@ func _states() -> void:
 	await _frames()
 	_check("wash_keep_old", page.jin().slots[1].key == "dangzai" and J.pending(s, A) == null)
 	page.open_mode("wash")
-	_check("wash_round_own", page.tpl.list.items.map(func(r): return str(r.right2)) == ["这一轮还剩 3 次", "这一轮还剩 2 次", "这一轮还剩 3 次"], page.tpl.list.items)
+	_check("wash_round_own", page.tpl.list.items.map(func(r): return str(r.right2)) == ["剩余 3 次", "剩余 2 次", "剩余 3 次"], page.tpl.list.items)
 	_put(s, {"tier": 4, "slots": [_e("suiji"), _e("dangzai", "nong"), _e("manying")], "wash_marks": 6}, 39)
 	page.sync(0)
-	_check("wash_short_marks", _ids() == ["wash_slot", "deepen", "team"] and page.buttons[0].disabled and _texts().contains("39 / 40，不够") and _texts().contains("洗痕 6 / 6"), [_ids(), _texts()])
+	_check("wash_short_marks", _ids() == ["wash_slot", "deepen", "team"] and page.buttons[0].disabled and _texts().contains("39 / 40，不足") and _texts().contains("强化　已就绪"), [_ids(), _texts()])
 	page.press(1)
 	page.dlg.activate(0)
 	await _frames()
-	_check("deepen", page.jin().slots[0].tone == "nong" and int(page.jin().wash_marks) == 0 and _ids() == ["wash_slot", "team"], page.jin())
+	_check("deepen", page.jin().slots[0].tone == "nong" and int(page.jin().wash_marks) == 0 and _ids() == ["wash_slot", "deepen", "team"], page.jin())
 	_put(s, {"tier": 4, "slots": [_e("suiji"), _e("dangzai", "nong"), _e("manying")], "wash_marks": 6})
 	page.sync(1)
 	_check("deepen_already", page.buttons[1].disabled, page.buttons)
@@ -286,7 +289,7 @@ func _states() -> void:
 	page.open_mode("team")
 	page.tpl.list.select(s.party.find(3))
 	await _frames()
-	_check("pick_entry", page.actor_id == 3 and _ids() == ["pick", "leave"] and _texts().contains("还没选本命"), [_ids(), _texts()])
+	_check("pick_entry", page.actor_id == 3 and _ids() == ["pick", "leave"] and _texts().contains("未选本命"), [_ids(), _texts()])
 	page.press(0)
 	_check("pick_list", page.mode == "pick" and page.tpl.list.items.size() == (J.benming_row(3).pick as Array).size() and _ids() == ["pick_base", "team"], page.tpl.list.items.size())
 	page.tpl.list.select(2)
@@ -426,7 +429,7 @@ func _inputs() -> void:
 	page.dip()
 	await _frames()
 	var sh := page.show_layer
-	_check("fail_show", sh != null and not sh.ok and sh.finished() and sh.lines == ["退回异痕", "② 挡灾沉睡", "下次冲异态，成功率 60%"], sh.lines if sh != null else null)
+	_check("fail_show", sh != null and not sh.ok and sh.finished() and sh.lines == ["退回异痕", "② 挡灾沉睡", "下次成功率 60%"], sh.lines if sh != null else null)
 	_check("fail_kept", int(page.jin().tier) == 1 and page.jin().sleeping.key == "dangzai")
 	sh.press()
 	await _frames()
@@ -535,18 +538,22 @@ func _card() -> void:
 	var it: Dictionary = J.bound_item(s, A)
 	for pair in [["detail", XHelpCard.detail_rows(it, 300.0)], ["content", XHelpCard.content(it)]]:
 		var t: Array = pair[1].map(func(r): return str(r[0]))
-		_check("card_" + pair[0], t.any(func(x): return x.contains("品阶：异痕")) and t.any(func(x): return x.contains("器灵① 随击（浓）")) and t.any(func(x): return x.contains("② 挡灾") and x.contains("沉睡")), t)
+		_check("card_" + pair[0], t.any(func(x): return x.contains("品阶：异痕")) and t.any(func(x): return x.contains("器灵① 随击＋")) and t.any(func(x): return x.contains("② 挡灾") and x.contains("沉睡")), t)
 	var dim: Array = T.card_rows(it).filter(func(r): return str(r[0]).contains("沉睡"))
 	_check("card_dim", dim.size() == 1 and dim[0][2] == T.CARD_DIM and T.card_rows(it)[1][2] == T.CARD_TEXT, dim)
-	var secs: Array = XSkinItemPage.card_data(it).sections
+	var bag_card := XSkinItemPage.card_data(it)
+	_check("card_overlay", bag_card.icon_overlay == XTianqiJinranArt.tier(1))
+	var secs: Array = bag_card.sections
 	_check("card_section", secs.any(func(x): return str(x.title) == "词条" and x.rows.any(func(r): return str(r.text).contains("品阶"))), secs.map(func(x): return x.title))
 	J.ENABLED = false
+	_check("overlay_off", XTianqiJinranArt.overlay(it, s) == null)
 	_check("card_off", T.card_rows(it).is_empty() and not XHelpCard.detail_rows(it, 300.0).any(func(r): return str(r[0]).contains("器灵")))
 	J.ENABLED = true
 	var plain: Dictionary = it.duplicate(true)
 	plain.erase(J.FIELD)
 	plain.instanceId = "x"
-	_check("card_plain", T.card_rows(plain).is_empty())
+	_check("card_plain", T.card_rows(plain).is_empty() and XTianqiJinranArt.overlay(plain, s) == null)
+	_check("overlay_xiyou", XTianqiJinranArt.overlay(it, XState.new_game_blank()) == null)
 
 
 func _hall_ev() -> Variant:
@@ -600,7 +607,7 @@ func _hall() -> void:
 	var ev := _hall_event(map)
 	_check("hall_event", ev != null and map.map_id == 4 and not map.busy, [map.busy])
 	if ev != null:
-		_check("hall_reach", ev.page_index == 0 and ev.grid == C)
+		_check("hall_reach", ev.page_index == 0 and ev.grid == C and ev._tex != null and ev._tex.get_size() == Vector2(144, 96))
 		_put(s, {"tier": 1, "slots": [_e("suiji"), null, null], "sleeping": _e("dangzai")})
 		J.ok_tape = [0]
 		map.player.direction = 8
@@ -723,7 +730,7 @@ func _shot_set() -> void:
 	await _open(s)
 	await _snap("01_正常")
 	page.press(0)
-	await _snap("02_再浸确认")
+	await _snap("02_浸染确认")
 	page._close_dlg()
 	_put(s, {"tier": 2, "slots": [_e("suiji", "nong"), _e("dangzai"), null]}, 12)
 	page.sync()
@@ -731,17 +738,17 @@ func _shot_set() -> void:
 	_put(s, {"tier": 2, "slots": [_e("suiji", "nong"), _e("dangzai"), null], "res": {"3": 5}})
 	page.sync()
 	await _snap("04_必成")
-	_put(s, {"tier": 2, "slots": [_e("suiji", "nong"), _e("dangzai"), null]})
+	_put(s, {"tier": 2, "slots": [_e("suiji", "nong"), _e("dangzai"), null], "res": {"3": 1}})
 	J.ok_tape = [99]
 	XUiSkin.motion_override = XUiSkin.Motion.OFF
 	page.sync()
 	page.dip()
-	await _snap("05_没浸成")
+	await _snap("05_浸染失败")
 	page.show_layer.press()
 	await _snap("06_有沉睡格")
 	J.ok_tape = [0]
 	page.dip()
-	await _snap("07_浸成了")
+	await _snap("07_浸染成功")
 	page.show_layer.press()
 	await _frames()
 	page.choice.select(1)
@@ -751,7 +758,7 @@ func _shot_set() -> void:
 	page.choice._close_dlg()
 	page.choice.later.emit()
 	await _snap("10_没挑完")
-	_put(s, {"tier": 4, "slots": [_e("suiji", "nong"), _e("dangzai"), _e("manying")], "wash_marks": 2})
+	_put(s, {"tier": 4, "slots": [_e("suiji", "nong"), _e("dangzai"), _e("manying")], "wash_marks": 2}, 136)
 	page.sync()
 	await _snap("11_满阶")
 	page.open_mode("wash")
@@ -763,7 +770,7 @@ func _shot_set() -> void:
 	page.choice.picked.emit(0)
 	page.open_mode("wash")
 	page.tpl.list.select(1)
-	await _snap("13_洗一条")
+	await _snap("13_重洗词条")
 	_put(s, {"tier": 4, "slots": [_e("suiji", "nong"), _e("dangzai"), _e("manying")], "wash_marks": 6})
 	page.sync()
 	await _snap("14_洗痕满")
@@ -779,7 +786,7 @@ func _shot_set() -> void:
 	XUiSkin.motion_override = XUiSkin.Motion.FULL if "FULL" in XUiSkin.Motion.keys() else 0
 	page.dip()
 	page.show_layer.set_process(false)
-	page.show_layer.t = 0.6
+	page.show_layer.t = 0.85
 	page.show_layer.queue_redraw()
 	await _snap("17_演出中")
 	XUiSkin.motion_override = XUiSkin.Motion.OFF

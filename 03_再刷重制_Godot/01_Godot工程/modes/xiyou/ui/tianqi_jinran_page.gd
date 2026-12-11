@@ -1,12 +1,12 @@
 class_name XTianqiJinranPage
 extends Control
 ## 【cc·天启篇·未经审查】异源池窗口（T603 J5；设计稿 天启篇_法宝浸染_v0.5 第九节）。大厅黑池（XTianqiJinranPool）打开。只管启封。
-## 套模板页 XSkinTemplatePage：左＝黑池和选中那人的法宝（占位，T604 换正式图），中＝队伍，右＝详情牌（品阶、三格词条、下一步要多少／几成／失败怎样）＋两枚按钮。
+## 套模板页 XSkinTemplatePage：左＝黑池和选中那人的法宝（正式美术），中＝队伍，右＝详情牌（品阶、三格词条、下一步要多少／几成／失败怎样）＋两枚按钮。
 ## 三种列表（mode）：
-##   team  队伍。按钮：再浸一次／接着挑（有待选时）／洗词条（异构）／选本命（自选的几人，还没选）＋离开；
-##   wash  异构之后三格词条，每格写「这一轮还剩几次」。按钮：洗这一格／改成浓（洗痕攒满）；
-##   pick  自选本命的候选。按钮：选这件。
-## 盖在上面的：确认框（XSkinConfirm）、演出占位（XTianqiJinranShow）、挑词条（XTianqiJinranChoice）。
+##   team  队伍。按钮：浸染／继续选择（有待选时）／洗词条（异构）／选本命（自选的几人，还没选）＋离开；
+##   wash  异构之后三格词条，分别显示剩余次数。按钮：重洗／强化／返回；
+##   pick  可作为本命的候选。
+## 盖在上面的：确认框（XSkinConfirm）、演出（XTianqiJinranShow）、挑词条（XTianqiJinranChoice）。
 ## 次序：XTianqiJinran 一次调用结算完 → 手机上当场写一次自动存档（XAutoSave.checkpoint；黑池是事件里开的，切后台那一下不会存，所以这里先存）→ 才放演出。
 ## 待选在存档里：打开窗口时谁有没挑完的就先停在谁身上、直接弹出来；挑完之前这人不能再浸、不能洗。
 ## 规则全在 XTianqiJinran，本页不掷、不算、不写存档字段。
@@ -56,6 +56,7 @@ func _ready() -> void:
 	tpl.list.icon_size = 40
 	tpl.list.empty_center = true
 	pool = Control.new()
+	pool.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	pool.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pool.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	pool.draw.connect(_draw_left)
@@ -99,10 +100,10 @@ func jin() -> Dictionary:
 ## 这人没有能浸的本命时说一句：要自选、存在仓库里、没有
 func missing_text(id: int) -> String:
 	if not XTianqiJinran.pick_options(s, id).is_empty():
-		return "还没选本命"
+		return "未选本命"
 	if XTianqiJinran._bound_alive(s, id) != null or XTianqiJinran._bound_source(s, id) != null:
-		return "本命在仓库里"
-	return "没有本命"
+		return "本命在仓库"
+	return "无本命法宝"
 
 
 func rows() -> Array:
@@ -111,7 +112,7 @@ func rows() -> Array:
 			var out := []
 			for r in XTianqiJinranText.slots(jin()):
 				out.append({"text": "%s %s" % [XTianqiJinranText.SLOT_MARK[int(r.slot) - 1], XTianqiJinranText.entry_name(r.entry)],
-					"right2": "这一轮还剩 %d 次" % XTianqiJinran.round_left(s, actor_id, int(r.slot))})
+					"right2": "剩余 %d 次" % XTianqiJinran.round_left(s, actor_id, int(r.slot))})
 			return out
 		"pick":
 			return XTianqiJinran.pick_options(s, actor_id).map(func(b):
@@ -126,8 +127,9 @@ func rows() -> Array:
 			return row
 		var j := XTianqiJinran.state_of(it)
 		row.icon = int(it.get("iconIndex", 0))
+		row.icon_overlay = XTianqiJinranArt.overlay(it, s)
 		row.sub = str(it.get("name", ""))
-		row.right2 = "没挑完" if j.get("pending") is Dictionary else XTianqiJinran.tier_name(int(j.tier))
+		row.right2 = "待选择" if j.get("pending") is Dictionary else XTianqiJinran.tier_name(int(j.tier))
 		row.right2_color = XUiSkin.GOLD_LIGHT if j.get("pending") is Dictionary else XTianqiJinranText.tier_color(int(j.tier))
 		return row)
 
@@ -136,7 +138,7 @@ func rows() -> Array:
 
 func open_mode(m: String) -> void:
 	mode = m
-	tpl.list_title = {"team": "队伍", "wash": "洗哪一格", "pick": "挑一件当本命"}[m]
+	tpl.list_title = {"team": "队伍", "wash": "选择词条", "pick": "选择本命法宝"}[m]
 	tpl.list.right2_w = 170.0 if m == "wash" else 110.0
 	tpl.set_focus("list")
 	sync(maxi(members().find(actor_id), 0) if m == "team" else 0)
@@ -200,7 +202,7 @@ func _card() -> Dictionary:
 		var out := {"title": a.display_name() if a != null else "", "sections": [{"title": "", "rows": [{"text": missing_text(actor_id), "color": XUiSkin.TEXT_2}]}],
 			"buttons": [{"id": "leave", "text": "离开"}]}
 		if not XTianqiJinran.pick_options(s, actor_id).is_empty():
-			out.buttons.push_front({"id": "pick", "text": "选本命", "primary": true})
+			out.buttons.push_front({"id": "pick", "text": "选择本命法宝", "primary": true})
 		return out
 	var j := jin()
 	var tier := int(j.tier)
@@ -208,22 +210,23 @@ func _card() -> Dictionary:
 	d.sections = [{"title": "器灵词条", "rows": _slot_rows(j, tier)}]
 	var p := XTianqiJinran.preview(s, actor_id)
 	if j.get("pending") is Dictionary:
-		d.notice = "有一条词条还没挑完，挑完才能再浸。" if str(j.pending.get("kind", "")) == "pick" else "洗出来的词条还没挑完。"
-		d.buttons = [{"id": "resume", "text": "接着挑", "primary": true}, {"id": "leave", "text": "离开"}]
+		d.notice = "有词条尚未选择"
+		d.buttons = [{"id": "resume", "text": "继续选择", "primary": true}, {"id": "leave", "text": "离开"}]
 		return d
 	if tier >= XTianqiJinran.MAX_TIER:
-		d.sections.append({"title": "已到顶阶", "rows": [_row("可以洗词条：每次花 %d %s，不会退阶" % [int(p.wash_cost), XTianqiJinran.MATERIAL_NAME]), _row(marks_text())]})
-		d.buttons = [{"id": "wash", "text": "洗词条", "primary": true}, {"id": "leave", "text": "离开"}]
+		d.sections.append({"title": "已至异构", "rows": [_row("可重洗词条，每次消耗%s %d，品阶不变" % [XTianqiJinran.MATERIAL_NAME, int(p.wash_cost)]), _row(marks_text())]})
+		d.buttons = [{"id": "wash", "text": "重洗词条", "primary": true}, {"id": "leave", "text": "离开"}]
 		return d
 	var enough := int(p.material) >= int(p.cost)
-	var rate := "成功率 %d%%" % int(p.rate)
-	if int(p.bonus) > 0:
-		rate += "（基础 %d＋残留 %d）" % [int(p.base), int(p.bonus)]
+	var rate := "成功率 %d%%" % int(p.rate) if int(p.rate) < 100 else "必定成功"
+	if int(p.rate) < 100 and int(p.bonus) > 0:
+		rate += "（残留 +%d%%）" % int(p.bonus)
 	d.sections.append({"title": "下一步：%s" % XTianqiJinran.tier_name(int(p.next)), "rows": [
-		_row("%s %d / %d%s" % [XTianqiJinran.MATERIAL_NAME, int(p.material), int(p.cost), "" if enough else "，不够"], XUiSkin.TEXT if enough else XUiSkin.DOWN),
-		_row(rate, XUiSkin.UP if int(p.rate) >= 100 else XUiSkin.TEXT),
-		_row(XTianqiJinranText.fail_text(p, j), XUiSkin.TEXT_2)]})
-	d.buttons = [{"id": "dip", "text": "再浸一次", "primary": enough, "disabled": not enough}, {"id": "leave", "text": "离开"}]
+		_row("%s %d / %d%s" % [XTianqiJinran.MATERIAL_NAME, int(p.material), int(p.cost), "" if enough else "，不足"], XUiSkin.TEXT if enough else XUiSkin.DOWN),
+		_row(rate, XUiSkin.UP if int(p.rate) >= 100 else XUiSkin.TEXT)]})
+	if int(p.rate) < 100:
+		d.sections.back().rows.append(_row(XTianqiJinranText.fail_text(p, j), XUiSkin.TEXT_2))
+	d.buttons = [{"id": "dip", "text": "浸染", "primary": enough, "disabled": not enough}, {"id": "leave", "text": "离开"}]
 	return d
 
 
@@ -231,7 +234,7 @@ func _head(it: Dictionary, tier: int) -> Dictionary:
 	var sub := "品阶 %s" % XTianqiJinran.tier_name(tier)
 	if XMagicWeapon.is_magic(it):
 		sub += " · %d 级" % int(XMagicWeapon.level_of(it))
-	return {"icon": XUiSkin.icon(int(it.get("iconIndex", 0))), "title": str(it.get("name", "")), "title_color": XTianqiJinranText.tier_color(tier), "subtitle": sub}
+	return {"icon": XUiSkin.icon(int(it.get("iconIndex", 0))), "title": str(it.get("name", "")), "icon_overlay": XTianqiJinranArt.overlay(it, s), "title_color": XTianqiJinranText.tier_color(tier), "subtitle": sub}
 
 
 static func _row(text: String, color = null) -> Dictionary:
@@ -251,7 +254,7 @@ func _slot_rows(j: Dictionary, tier: int) -> Array:
 func marks_text() -> String:
 	var need := XTianqiJinran.wash_cfg("marks_need", 6)
 	var n := int(jin().get("wash_marks", 0))
-	return "洗痕 %d / %d%s" % [n, need, "，可以把一条改成浓" if n >= need else ""]
+	return "强化　已就绪" if n >= need else "强化　%d / %d" % [n, need]
 
 
 func _wash_card() -> Dictionary:
@@ -266,14 +269,15 @@ func _wash_card() -> Dictionary:
 	var nong := e is Dictionary and str(e.get("tone", "")) == "nong"
 	var d := {"title": "%s %s" % [XTianqiJinranText.SLOT_MARK[slot - 1], XTianqiJinranText.entry_name(e)], "subtitle": str(item().get("name", "")),
 		"sections": [{"title": "", "rows": [_row(XTianqiJinranText.entry_desc(e, int(j.tier)), XUiSkin.TEXT)]},
-			{"title": "洗这一格", "rows": [
-				_row("%s %d / %d%s" % [XTianqiJinran.MATERIAL_NAME, have, cost, "" if enough else "，不够"], XUiSkin.TEXT if enough else XUiSkin.DOWN),
-				_row("出 %d 条新的，和现在的摆一起挑一条，也可以留下现在的" % XTianqiJinran.wash_cfg("cands", 3)),
-				_row("这一轮还剩 %d 次，一轮洗完，能出的词条至少都出现一次" % XTianqiJinran.round_left(s, actor_id, slot)),
+			{"title": "重洗词条", "rows": [
+				_row("%s　%d / %d%s" % [XTianqiJinran.MATERIAL_NAME, have, cost, "" if enough else "，不足"], XUiSkin.TEXT if enough else XUiSkin.DOWN),
+				_row("出现 %d 条候选，择一留下，或保留原词条" % XTianqiJinran.wash_cfg("cands", 3)),
+				_row("本轮剩余 %d 次　·　一轮之内，所有可出词条必现一次" % XTianqiJinran.round_left(s, actor_id, slot)),
 				_row(marks_text(), XUiSkin.GOLD_LIGHT if full else XUiSkin.TEXT_2)]}],
-		"buttons": [{"id": "wash_slot", "text": "洗这一格", "primary": enough, "disabled": not enough}]}
-	if full:
-		d.buttons.append({"id": "deepen", "text": "改成浓" if not nong else "已是浓", "disabled": nong})
+		"buttons": [{"id": "wash_slot", "text": "重洗", "primary": enough, "disabled": not enough}]}
+	for row in d.sections[1].rows:
+		row.fit_width = true
+	d.buttons.append({"id": "deepen", "text": "强化", "disabled": not full or nong})
 	d.buttons.append({"id": "team", "text": "返回"})
 	return d
 
@@ -286,7 +290,7 @@ func _pick_card() -> Dictionary:
 	rec["kind"] = "armor"
 	rec["base"] = int(rec.get("id", 0))
 	var d := XSkinItemPage.card_data(rec)
-	d.buttons = [{"id": "pick_base", "text": "选这件", "primary": true}, {"id": "team", "text": "返回"}]
+	d.buttons = [{"id": "pick_base", "text": "选择", "primary": true}, {"id": "team", "text": "返回"}]
 	return d
 
 
@@ -322,7 +326,7 @@ func _covered() -> bool:
 
 
 func _ask(title: String, body: String, yes: String, act: Callable) -> void:
-	dlg = XSkinConfirm.open(self, {"title": title, "body": body, "buttons": [yes, "再想想"], "btn_h": BTN_H, "width": 560.0})
+	dlg = XSkinConfirm.open(self, {"title": title, "body": body, "buttons": [yes, "取消"], "btn_h": BTN_H, "width": 560.0})
 	dlg.chosen.connect(func(i):
 		_close_dlg()
 		if i == 0:
@@ -342,21 +346,29 @@ func _close_dlg() -> void:
 
 func ask_dip() -> void:
 	var p := XTianqiJinran.preview(s, actor_id)
-	_ask("再浸一次，冲%s？" % XTianqiJinran.tier_name(int(p.next)),
-		"花 %d %s，成功率 %d%%。%s。" % [int(p.cost), XTianqiJinran.MATERIAL_NAME, int(p.rate), XTianqiJinranText.fail_text(p, jin())], "再浸一次", dip)
+	var outcome := "必定成功。"
+	if int(p.rate) < 100:
+		var fail := XTianqiJinranText.fail_text(p, jin()).replace("失败：", "失败将")
+		if int(p.fail_to) == int(p.tier):
+			fail = "失败时品阶不变"
+		else:
+			fail = fail.replace("」沉睡", "」陷入沉睡")
+		outcome = "成功率 %d%%。%s。" % [int(p.rate), fail]
+	_ask("浸染至%s？" % XTianqiJinran.tier_name(int(p.next)),
+		"消耗%s %d，%s" % [XTianqiJinran.MATERIAL_NAME, int(p.cost), outcome], "浸染", dip)
 
 
 func ask_wash(slot: int) -> void:
-	_ask("洗%s？" % XTianqiJinranText.SLOT_MARK[slot - 1], "花 %d %s，品阶不会退。" % [XTianqiJinran.wash_cfg("cost", 40), XTianqiJinran.MATERIAL_NAME], "洗", wash.bind(slot))
+	_ask("重洗「%s」？" % XTianqiJinranText.entry_name(jin().slots[slot - 1]), "消耗%s %d，品阶不变。" % [XTianqiJinran.MATERIAL_NAME, XTianqiJinran.wash_cfg("cost", 40)], "重洗", wash.bind(slot))
 
 
 func ask_deepen(slot: int) -> void:
-	_ask("把%s %s改成浓？" % [XTianqiJinranText.SLOT_MARK[slot - 1], XTianqiJinranText.entry_name(jin().slots[slot - 1])], "洗痕清零。", "改", deepen.bind(slot))
+	_ask("强化「%s」？" % XTianqiJinranText.entry_name(jin().slots[slot - 1]), "消耗全部强化进度。", "强化", deepen.bind(slot))
 
 
 func ask_pick() -> void:
 	var base := int(XTianqiJinran.pick_options(s, actor_id)[tpl.list.index])
-	_ask("选「%s」当本命？" % str(XDB.rec("Armors", base).get("name", "")), "定了就不能换。", "就它", func():
+	_ask("以「%s」为本命？" % str(XDB.rec("Armors", base).get("name", "")), "选定后不可更改。", "确定", func():
 		var r := XTianqiJinran.pick(s, actor_id, base)
 		_saved()
 		if r.has("error"):
@@ -364,7 +376,7 @@ func ask_pick() -> void:
 		open_mode("team"))
 
 
-## 再浸一次：先结算、先存，再演
+## 浸染：先结算、先存，再演
 func dip() -> void:
 	var it = item()
 	var j0 := jin().duplicate(true)
@@ -378,27 +390,27 @@ func dip() -> void:
 	var lines := []
 	var j := jin()
 	if bool(r.ok):
-		lines.append("品阶升到%s" % XTianqiJinran.tier_name(int(r.to)))
+		lines.append("升至%s" % XTianqiJinran.tier_name(int(r.to)))
 		var slot := XTianqiJinran.slot_count(int(r.to))
 		if r.pending is Dictionary:
-			lines.append("第 %d 格挑一条留下" % int(r.pending.slot))
+			lines.append("第 %d 词条待选择" % int(r.pending.slot))
 		elif slot > XTianqiJinran.slot_count(int(r.from)):
-			lines.append("%s 得到%s" % [XTianqiJinranText.SLOT_MARK[slot - 1], XTianqiJinranText.entry_name(j.slots[slot - 1])])
+			lines.append("%s 获得%s" % [XTianqiJinranText.SLOT_MARK[slot - 1], XTianqiJinranText.entry_name(j.slots[slot - 1])])
 		else:
-			lines.append("词条全部变强")
+			lines.append("器灵词条提升")
 	else:
 		if int(r.to) == int(r.from):
-			lines.append("品阶没变")
+			lines.append("品阶不变")
 		else:
 			lines.append("退回%s" % XTianqiJinran.tier_name(int(r.to)))
 			var i := XTianqiJinran.SLEEP_SLOT - 1
 			if j0.slots[i] is Dictionary and j.slots[i] == null:
 				lines.append("%s %s沉睡" % [XTianqiJinranText.SLOT_MARK[i], XTianqiJinranText.entry_name(j0.slots[i])])
-		lines.append("下次冲%s，成功率 %d%%" % [XTianqiJinran.tier_name(int(r.from) + 1), int(XTianqiJinran.rate_of(j, int(r.from) + 1).rate)])
+		lines.append("下次成功率 %d%%" % int(XTianqiJinran.rate_of(j, int(r.from) + 1).rate))
 	var layer := XTianqiJinranShow.new()   # T603 R1：收尾绑这一个节点，不碰共享变量指到的后一个
 	show_layer = layer
 	add_child(layer)
-	layer.setup({"icon": XUiSkin.icon(int(it.get("iconIndex", 0))), "ok": bool(r.ok), "head": "浸成了" if bool(r.ok) else "没浸成", "lines": lines})
+	layer.setup({"icon": XUiSkin.icon(int(it.get("iconIndex", 0))), "ok": bool(r.ok), "from": int(r.from), "to": int(r.to), "head": "浸染成功" if bool(r.ok) else "浸染失败", "lines": lines})
 	layer.done.connect(func():
 		layer.queue_free()
 		if show_layer == layer:
@@ -425,7 +437,7 @@ func deepen(slot: int) -> void:
 	sync()
 
 
-## 有没挑完的就弹挑词条
+## 打开待选词条
 func _pop_pending() -> void:
 	var p = XTianqiJinran.pending(s, actor_id) if actor_id > 0 else null
 	if not p is Dictionary or choice != null:
@@ -449,7 +461,7 @@ func _close_choice() -> void:
 		choice.queue_free()
 		choice = null
 	if mode == "wash" and XTianqiJinran.pending(s, actor_id) is Dictionary:
-		open_mode("team")   # 洗出来先不挑：回队伍，牌上写着「接着挑」
+		open_mode("team")   # 推迟选择后回到队伍页
 	else:
 		sync()
 
@@ -497,21 +509,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		XKeyMap.handled(self)
 
 
-# ---- 左边的池子（占位）----
-
-static func draw_pool(ci: CanvasItem, c: Vector2, rx: float) -> void:
-	ci.draw_set_transform(c, 0.0, Vector2(1.0, 0.36))
-	ci.draw_circle(Vector2.ZERO, rx, Color("2a2530"))
-	ci.draw_circle(Vector2.ZERO, rx * 0.93, Color("0c0a10"))
-	ci.draw_arc(Vector2.ZERO, rx * 0.93, 0, TAU, 64, Color(0.55, 0.42, 0.75, 0.5), 3.0, true)
-	ci.draw_arc(Vector2.ZERO, rx * 0.6, 0, TAU, 64, Color(0.55, 0.42, 0.75, 0.25), 2.0, true)
-	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
+# ---- 左边的池子 ----
 
 func _draw_left() -> void:
 	var sz := pool.size
 	var c := Vector2(sz.x / 2.0, sz.y * 0.56)
-	draw_pool(pool, c, sz.x * 0.46)
+	var w_pool := minf(268.0, sz.x - 12.0)
+	var pool_size := Vector2(w_pool, w_pool * 112.0 / 268.0)
+	var texture := XTianqiJinranArt.texture("pool_window")
+	if texture != null:
+		pool.draw_texture_rect(texture, Rect2(c - pool_size / 2.0, pool_size), false)
 	var it = item()
 	var f := XUiSkin.font("body")
 	if it == null:
@@ -520,7 +527,11 @@ func _draw_left() -> void:
 	var col := XTianqiJinranText.tier_color(tier)
 	var tex := XUiSkin.icon(int(it.get("iconIndex", 0)))
 	if tex != null:
-		pool.draw_texture_rect(tex, Rect2(c + Vector2(-48, -126), Vector2(96, 96)), false)
+		var ir := Rect2(c + Vector2(-48, -126), Vector2(96, 96))
+		pool.draw_texture_rect(tex, ir, false)
+		var overlay := XTianqiJinranArt.overlay(it, s)
+		if overlay != null:
+			pool.draw_texture_rect(overlay, ir, false)
 	# 四档品阶：到了的亮、没到的暗
 	var w := sz.x / XTianqiJinran.MAX_TIER
 	for t in range(1, XTianqiJinran.MAX_TIER + 1):
