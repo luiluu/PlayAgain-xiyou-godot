@@ -37,6 +37,10 @@ static var ENABLED := true
 static var LINKS_ENABLED := true
 ## O-730（T681 3C）：false＝回退天启篇道法本体（关闭 9 种天启篇道法、悟道法入口与道法视图，西游档零改动）
 static var DAOFA_ENABLED := true
+## T791（O-待定）：连击独立判定（不占「每回合最多多动 1 次」）＋ brand.json from_slot 限制悟道格（境 1 那格不出）；false 回到 T681 原样
+static var LIANJI_INDEPENDENT_T791 := true
+## T791（O-待定）：映元每次行动对同一个人最多回 1 次蓝；false 回到逐段逐目标回蓝
+static var YINGYUAN_ONCE_T791 := true
 
 static var _boss_re_c: RegEx
 static var _lianji_depth := 0
@@ -830,7 +834,7 @@ static func daofa_skill_view(sk: Dictionary, tag: String, a: XActor) -> Dictiona
 		var ef_lj := daofa_effect("lianji")
 		var p := daofa_effective_pct(a, "lianji", int(ef_lj.get("chance_pct", 25)))
 		var hits := int(ef_lj.get("extra_hits", 1))
-		line = "普攻 %d%% 几率追加一击（计入每回合最多多动 1 次）" % p if hits == 1 else "普攻 %d%% 几率追加 %d 击（计入每回合最多多动 1 次）" % [p, hits]
+		line = "普攻 %d%% 几率追加一击%s" % [p, "" if LIANJI_INDEPENDENT_T791 else "（计入每回合最多多动 1 次）"] if hits == 1 else "普攻 %d%% 几率追加 %d 击%s" % [p, hits, "" if LIANJI_INDEPENDENT_T791 else "（计入每回合最多多动 1 次）"]
 	elif tag == "daofa:fenshen":
 		var cnt := int(daofa_effect("fenshen").get("per_battle", 1))
 		line = "每场 %d 次，替身挡下 1 次敌方单体技能" % cnt
@@ -994,7 +998,7 @@ static func hufa_guard_for(logic, u, skill: Dictionary, t):
 	return t
 
 
-## 3C 道法·连击（暂定数）：普攻 chance_pct%（真形前 50%、问天 +30%）追加 extra_hits 击，受 XTianqiLedger.take_extra 每回合最多多动 1 次约束
+## 3C 道法·连击（暂定数）：普攻 chance_pct%（真形前 50%、问天 +30%）追加 extra_hits 击；T791 起独立判定、不占多动预算（LIANJI_INDEPENDENT_T791 关则仍受 take_extra 约束）
 static func lianji_followup(logic, u, skill, target) -> Array:
 	if logic == null or not daofa_on(logic.state) or _lianji_depth > 0:
 		return []
@@ -1009,7 +1013,7 @@ static func lianji_followup(logic, u, skill, target) -> Array:
 	var pct := daofa_effective_pct(u, "lianji", int(ef.get("chance_pct", 25)), logic.state)
 	if pct <= 0 or logic._float("tianqi_daofa_lianji") * 100.0 >= float(pct):
 		return []
-	if not XTianqiLedger.take_extra(logic, u, "daofa.lianji", true):
+	if not LIANJI_INDEPENDENT_T791 and not XTianqiLedger.take_extra(logic, u, "daofa.lianji", true):
 		return []
 	var t = target if (target is XEnemy and target.is_alive() and not target.hidden) else null
 	if t == null:
@@ -1129,13 +1133,23 @@ static func _daofa_rand(s: XState, n: int) -> int:
 	return s.world_random().next_index_mod(n, "tianqi_daofa")
 
 
+## T791：brand.json list[].from_slot＝最早能出现在候选里的悟道格（境号）；开关关则不限
+static func daofa_slot_ok(key: String, slot_r: int) -> bool:
+	if not LIANJI_INDEPENDENT_T791:
+		return true
+	for e in data().get("daofa", {}).get("list", []):
+		if e is Dictionary and str(e.get("key", "")) == key:
+			return slot_r >= int(e.get("from_slot", 0))
+	return true
+
+
 ## 掷并钉住本槽位的道法候选（三选一／清心五选一，存 zhenqi.brand_daofa_roll 读档不重掷）
 static func daofa_roll(s: XState, a: XActor, slot_r: int) -> Dictionary:
 	if not daofa_on(s) or a == null or not pending_daofa_slots(a, s).has(slot_r):
 		return {}
 	var d := XZhenqi.data(a)
 	var learned := active_daofas(a, s)
-	var left := XZhenqi.DAOFA.filter(func(k): return not learned.has(k))
+	var left := XZhenqi.DAOFA.filter(func(k): return not learned.has(k) and daofa_slot_ok(str(k), slot_r))
 	if left.is_empty():
 		return {}
 	var existing = d.get(DAOFA_ROLL_KEY)

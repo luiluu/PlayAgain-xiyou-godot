@@ -27,9 +27,11 @@ func _run() -> void:
 	XTianqiBrandRealm.ENABLED = true
 	XTianqiBrandRealm.LINKS_ENABLED = true
 	XTianqiBrandRealm.DAOFA_ENABLED = true
-	_check("t681.default_switches", XTianqiBrandRealm.ENABLED and XTianqiBrandRealm.LINKS_ENABLED and XTianqiBrandRealm.DAOFA_ENABLED)
+	_check("t681.default_switches", XTianqiBrandRealm.ENABLED and XTianqiBrandRealm.LINKS_ENABLED and XTianqiBrandRealm.DAOFA_ENABLED and XTianqiBrandRealm.LIANJI_INDEPENDENT_T791 and XTianqiBrandRealm.YINGYUAN_ONCE_T791)
 	_test_daofa_learn_and_pin()
 	_test_daofa_nine_effects()
+	_test_lianji_from_slot()
+	_test_yingyuan_once()
 	_test_links_ten_hooks()
 	_test_rollback_and_xiyou()
 	_test_p2_1_table_driven()
@@ -262,25 +264,41 @@ func _test_daofa_nine_effects() -> void:
 	var r_fs1 := logic.apply(foe, single_atk, ally)
 	var r_fs2 := logic.apply(foe, single_atk, ally)
 	_check("daofa.fenshen_block_once", bool(r_fs1.get("fenshen_blocked", false)) and bool(r_fs1.evaded) and not bool(r_fs2.get("fenshen_blocked", false)), [r_fs1.get("fenshen_blocked"), r_fs2.get("fenshen_blocked")])
-	# 8) 连击：普攻几率追加 1 击，且受 XTianqiLedger.take_extra 每回合最多多动 1 次约束
+	# 8) 连击（T791 独立判定）：不占「每回合最多多动 1 次」预算，预算用光后仍能连击，连击后预算仍在
 	_setr(a, 6)
 	a.zhenqi.daofa.clear()
 	a.zhenqi.daofaStages = {}
-	_grant_daofa(a, "lianji", 1)
+	_grant_daofa(a, "lianji", 3)
 	_pick_all(a, {6: "wentian"})
 	var triggered := 0
-	var capped_blocked := false
-	for t_idx in range(1, 30):
+	var hits_one := false
+	var budget_after := false
+	for t_idx in range(1, 60):
 		logic.turn = t_idx
 		var llogs := XTianqiBrandRealm.lianji_followup(logic, a, a.attack_skill(), foe)
 		if not llogs.is_empty():
 			triggered += 1
-			# 同回合已用掉唯一额外行动预算，再试必被拦
-			var llogs2 := XTianqiBrandRealm.lianji_followup(logic, a, a.attack_skill(), foe)
-			if llogs2.is_empty():
-				capped_blocked = true
+			hits_one = llogs.filter(func(x): return x is Dictionary and bool(x.get("daofa_lianji", false))).size() == 1  # 单次行动最多 1 下
+			budget_after = XTianqiLedger.take_extra(logic, a, "test.after_lianji", true)  # 连击没吃预算：再动、再释放仍拿得到
 			break
-	_check("daofa.lianji_followup_and_budget", triggered == 1 and capped_blocked, [triggered, capped_blocked])
+	_check("daofa.lianji_independent_budget", triggered == 1 and hits_one and budget_after, [triggered, hits_one, budget_after])
+	logic.turn = 70
+	_check("daofa.lianji_budget_taken_extra_ok", XTianqiLedger.take_extra(logic, a, "test.first", true))
+	var after_budget := 0
+	for _i in range(80):  # 预算已被占满后仍能连击
+		if not XTianqiBrandRealm.lianji_followup(logic, a, a.attack_skill(), foe).is_empty():
+			after_budget += 1
+	_check("daofa.lianji_after_budget_used", after_budget > 0, after_budget)
+	# 反向：开关关掉回到原样，预算用光后一次也出不了
+	XTianqiBrandRealm.LIANJI_INDEPENDENT_T791 = false
+	logic.turn = 71
+	XTianqiLedger.take_extra(logic, a, "test.first", true)
+	var off_triggered := 0
+	for _i in range(80):
+		if not XTianqiBrandRealm.lianji_followup(logic, a, a.attack_skill(), foe).is_empty():
+			off_triggered += 1
+	XTianqiBrandRealm.LIANJI_INDEPENDENT_T791 = true
+	_check("daofa.lianji_switch_off_blocked", off_triggered == 0, off_triggered)
 	# 9) 灵台：战后保留 30%（问天 39%）TP、上限 50，带入下一场
 	_setr(a, 6)
 	a.zhenqi.daofa.clear()
@@ -297,6 +315,109 @@ func _test_daofa_nine_effects() -> void:
 	a.tp = 200.0
 	logic2.end_battle(1)
 	_check("daofa.lingtai_cap_50", int(a.zhenqi.get(XTianqiBrandRealm.DAOFA_TP_KEY, -1)) == 50, a.zhenqi.get(XTianqiBrandRealm.DAOFA_TP_KEY))
+
+
+func _roll_has_lianji(s: XState, a: XActor, slot: int) -> bool:
+	a.zhenqi.erase(XTianqiBrandRealm.DAOFA_ROLL_KEY)
+	var roll := XTianqiBrandRealm.daofa_roll(s, a, slot)
+	return (roll.get("choices", []) as Array).has("lianji")
+
+
+## T791：from_slot=3，境 1 那格永远掷不出连击，境 3、5 照常随机、不保底；开关关则回到不限
+func _test_lianji_from_slot() -> void:
+	var s := _state(true)
+	var a: XActor = s.actors[XIAOYAO]
+	_setr(a, 5)
+	a.zhenqi.daofa.clear()
+	a.zhenqi.daofaStages = {}
+	var in1 := 0
+	var in3 := 0
+	var in5 := 0
+	var miss3 := 0
+	var miss5 := 0
+	for _i in range(150):
+		if _roll_has_lianji(s, a, 1):
+			in1 += 1
+		if _roll_has_lianji(s, a, 3):
+			in3 += 1
+		else:
+			miss3 += 1
+		if _roll_has_lianji(s, a, 5):
+			in5 += 1
+		else:
+			miss5 += 1
+	_check("daofa.lianji_never_slot1", in1 == 0, in1)
+	_check("daofa.lianji_slot3_5_random", in3 > 0 and in5 > 0 and miss3 > 0 and miss5 > 0, [in3, in5, miss3, miss5])
+	XTianqiBrandRealm.LIANJI_INDEPENDENT_T791 = false
+	var off1 := 0
+	for _i in range(150):
+		if _roll_has_lianji(s, a, 1):
+			off1 += 1
+	XTianqiBrandRealm.LIANJI_INDEPENDENT_T791 = true
+	_check("daofa.lianji_slot1_switch_off", off1 > 0, off1)
+	# 已学连击的档（含境 1 格学的）照样生效
+	a.zhenqi.daofa.clear()
+	a.zhenqi.daofaStages = {}
+	_grant_daofa(a, "lianji", 1)
+	_check("daofa.lianji_learned_slot1_active", XTianqiBrandRealm.has_tianqi_daofa(a, "lianji", s))
+
+
+## T791：映元每次行动最多回 1 次蓝，再动（新行动）再回一次
+func _test_yingyuan_once() -> void:
+	var s := _state(true)
+	var a: XActor = s.actors[XIAOYAO]
+	_setr(a, 6)
+	_pick_all(a, {1: "yingyuan"})
+	var logic := XBattleLogic.new()
+	logic.setup(1, s)
+	var fire_sk := {"id": 999904, "name": "测火", "stypeId": 1, "scope": 1, "damage": {"type": 1, "elementId": 2}}
+	var gains := []
+	XTianqiBrand.act_begin(logic)
+	for e in logic.enemies:  # 多目标多段：同一次行动全弱点
+		for _h in range(5):
+			a.mp = 100.0
+			var r := {"missed": false, "evaded": false, "hp": 500.0}
+			XTianqiElements.after_apply(logic, a, fire_sk, e, r, {"tianqiKind": "weak", "element": 2, "resistance": 1.5})
+			gains.append(a.mp - 100.0)
+	var total := 0.0
+	for g in gains:
+		total += g
+	var one := floorf(a.mmp * 0.03)
+	_check("link.yingyuan_once_per_action", is_equal_approx(total, one) and gains.size() >= 5, [total, one, gains.size()])
+	XTianqiBrand.act_begin(logic)  # 再动：另算一次行动
+	a.mp = 100.0
+	var r2 := {"missed": false, "evaded": false, "hp": 500.0}
+	XTianqiElements.after_apply(logic, a, fire_sk, logic.enemies[0], r2, {"tianqiKind": "weak", "element": 2, "resistance": 1.5})
+	_check("link.yingyuan_next_action_again", is_equal_approx(a.mp - 100.0, one), a.mp - 100.0)
+	# T791 R1：行动末登记过，回合末独立结算（领域到期那类，不经 act）仍能回一次；回合开始同
+	a.mp = 100.0
+	XTianqiBrand.act_begin(logic)
+	var rr1 := {"missed": false, "evaded": false, "hp": 500.0}
+	XTianqiElements.after_apply(logic, a, fire_sk, logic.enemies[0], rr1, {"tianqiKind": "weak", "element": 2, "resistance": 1.5})
+	logic.end_turn()
+	a.mp = 100.0
+	var rr2 := {"missed": false, "evaded": false, "hp": 500.0}
+	XTianqiElements.after_apply(logic, a, fire_sk, logic.enemies[0], rr2, {"tianqiKind": "weak", "element": 2, "resistance": 1.5})
+	_check("link.yingyuan_end_turn_clears", is_equal_approx(a.mp - 100.0, one), a.mp - 100.0)
+	XTianqiBrand.act_begin(logic)
+	var rr3 := {"missed": false, "evaded": false, "hp": 500.0}
+	XTianqiElements.after_apply(logic, a, fire_sk, logic.enemies[0], rr3, {"tianqiKind": "weak", "element": 2, "resistance": 1.5})
+	XTianqiBrand.start_turn(logic)
+	a.mp = 100.0
+	var rr4 := {"missed": false, "evaded": false, "hp": 500.0}
+	XTianqiElements.after_apply(logic, a, fire_sk, logic.enemies[0], rr4, {"tianqiKind": "weak", "element": 2, "resistance": 1.5})
+	_check("link.yingyuan_start_turn_clears", is_equal_approx(a.mp - 100.0, one), a.mp - 100.0)
+	# 反向：开关关掉逐段回
+	XTianqiBrandRealm.YINGYUAN_ONCE_T791 = false
+	XTianqiBrand.act_begin(logic)
+	var off_total := 0.0
+	for _h in range(5):
+		a.mp = 100.0
+		var r3 := {"missed": false, "evaded": false, "hp": 500.0}
+		XTianqiElements.after_apply(logic, a, fire_sk, logic.enemies[0], r3, {"tianqiKind": "weak", "element": 2, "resistance": 1.5})
+		off_total += a.mp - 100.0
+	XTianqiBrandRealm.YINGYUAN_ONCE_T791 = true
+	_check("link.yingyuan_switch_off_per_hit", is_equal_approx(off_total, one * 5.0), off_total)
 
 
 func _test_links_ten_hooks() -> void:
