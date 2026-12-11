@@ -302,7 +302,7 @@ func _states() -> void:
 	it2[J.FIELD] = J._norm({"tier": 2, "slots": [_e("suiji"), null, null], "pending": {"kind": "pick", "slot": 2, "old": _e("dangzai"), "cands": [_e("buzhu")]}})
 	await _open(s)
 	_check("open_pops", page.actor_id == 2 and page.choice != null and page.tpl.list.index == s.party.find(2), page.actor_id)
-	_check("choice_texts", page.choice.cards[0].title == "挡灾" and str(page.choice.cards[0].subtitle).contains("睡着了") and page.choice.cards[1].title == "哺主")
+	_check("choice_texts", page.choice.cards[0].title == "挡灾" and str(page.choice.cards[0].subtitle).contains("沉睡") and page.choice.cards[1].title == "哺主")
 	await _shut()
 
 
