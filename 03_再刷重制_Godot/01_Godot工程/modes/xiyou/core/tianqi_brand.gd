@@ -387,6 +387,7 @@ static func fight(logic) -> Dictionary:
 
 ## BattleLogic.end_battle 开头：这一场结束，一条命、虚不受补不再拦（死亡状态战后不自动解，照常由大厅、道具等拉起来）
 static func end(logic) -> void:
+	yy_clear(logic)
 	if _logic_ref != null and _logic_ref.get_ref() == logic:
 		_logic_ref = null
 
@@ -645,6 +646,7 @@ static func _may_start(logic, c: Dictionary, a, turn: int) -> bool:
 
 ## BattleLogic.start_turn 末尾：先发顺延下来的，再按出战次序给每个能行动的人掷自己疯。返回回合开始的记录
 static func start_turn(logic) -> Array:
+	yy_clear(logic)
 	var c := _fc(logic)
 	if c.is_empty():
 		return []
@@ -1084,6 +1086,13 @@ static func act_begin(logic) -> void:
 		return
 	c["sear_seen"] = {}
 	c["yy_seen"] = {}
+
+
+## 映元（T791）：清登记表（回合开始、回合末、战斗开始／结束都清，免得回合末独立结算沿用上一行动的记录）
+static func yy_clear(logic) -> void:
+	var c := fight(logic)
+	if not c.is_empty():
+		c["yy_seen"] = {}
 
 
 ## 映元（T791）：这次行动里 u 头一次回蓝返回 true 并登记，之后返回 false；没有战斗现场（单测）不限

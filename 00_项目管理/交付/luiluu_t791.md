@@ -14,6 +14,7 @@
 - 玩家可见：启封档道法「连击」说明不再写占多动次数、境 1 悟道格不再出连击；映元回蓝变少（群攻多段不再逐段回）。
 - 测试：`xiyou_tianqi_t681_3c`（84/84）新增并反向验证（关开关后 4 项变红）：连击后预算仍在、预算用光后仍能连击、单次行动 1 下、开关关掉用光后出不了；境 1 格 150 次永远不出、境 3／5 有出有不出、开关关则境 1 能出；已学境 1 连击照样生效；映元同一次行动 3 敌 5 段只回一次、再动再回、开关关逐段回。
 - 选测直接相关 18 个（tianqi_brand_realm／brand／zhenqi_daofa／zhenqi／determinism／balance／text_batch23／ledger／ledger_p3／qiling／elements／element_effects／followup_kill／rewards／qiyin_seq_kill／save／gojo_trials）全过。`xiyou_json_cache` 4 项失败（tricky.cache_written 等）在改动前的 6eabdfd4a 上同样 102/106，与本单无关。没跑云端、没跑全量（任务要求）。
+- **R1 返修（小o 退回 P2）**：映元登记表原先只在 `act_begin` 清，回合末独立结算（领域到期自动放「神灶：开」这类，不经 `act`）会沿用上一行动的记录被拦。现加 `XTianqiBrand.yy_clear`，在 `start_turn`、`end_turn` 开头、`XTianqiBrand.end`（战斗结束；开战时元数据重建）都清。新专项 `link.yingyuan_end_turn_clears`、`link.yingyuan_start_turn_clears`，去掉修复后两项变红（84/86）；敌方行动内同一人多次反击只回一次的原断言仍过。`xiyou_tianqi_t681_3c` 86/86、`xiyou_determinism` 372/372，没跑云端。报告里的 P3 未改。
 - 没量／没核：「几率钉 100% 时一回合最多 2 次行动、2 下连击且战斗正常结束」用单次行动 1 下＋`_lianji_depth` 防重入覆盖，没单独跑整场钉 100%；`battle_logic.gd` 只改了一行注释；选测 battle_logic 441 个场景没跑。
 
 ## 优化登记草稿

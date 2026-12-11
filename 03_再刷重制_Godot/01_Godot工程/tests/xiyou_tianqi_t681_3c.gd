@@ -389,6 +389,24 @@ func _test_yingyuan_once() -> void:
 	var r2 := {"missed": false, "evaded": false, "hp": 500.0}
 	XTianqiElements.after_apply(logic, a, fire_sk, logic.enemies[0], r2, {"tianqiKind": "weak", "element": 2, "resistance": 1.5})
 	_check("link.yingyuan_next_action_again", is_equal_approx(a.mp - 100.0, one), a.mp - 100.0)
+	# T791 R1：行动末登记过，回合末独立结算（领域到期那类，不经 act）仍能回一次；回合开始同
+	a.mp = 100.0
+	XTianqiBrand.act_begin(logic)
+	var rr1 := {"missed": false, "evaded": false, "hp": 500.0}
+	XTianqiElements.after_apply(logic, a, fire_sk, logic.enemies[0], rr1, {"tianqiKind": "weak", "element": 2, "resistance": 1.5})
+	logic.end_turn()
+	a.mp = 100.0
+	var rr2 := {"missed": false, "evaded": false, "hp": 500.0}
+	XTianqiElements.after_apply(logic, a, fire_sk, logic.enemies[0], rr2, {"tianqiKind": "weak", "element": 2, "resistance": 1.5})
+	_check("link.yingyuan_end_turn_clears", is_equal_approx(a.mp - 100.0, one), a.mp - 100.0)
+	XTianqiBrand.act_begin(logic)
+	var rr3 := {"missed": false, "evaded": false, "hp": 500.0}
+	XTianqiElements.after_apply(logic, a, fire_sk, logic.enemies[0], rr3, {"tianqiKind": "weak", "element": 2, "resistance": 1.5})
+	XTianqiBrand.start_turn(logic)
+	a.mp = 100.0
+	var rr4 := {"missed": false, "evaded": false, "hp": 500.0}
+	XTianqiElements.after_apply(logic, a, fire_sk, logic.enemies[0], rr4, {"tianqiKind": "weak", "element": 2, "resistance": 1.5})
+	_check("link.yingyuan_start_turn_clears", is_equal_approx(a.mp - 100.0, one), a.mp - 100.0)
 	# 反向：开关关掉逐段回
 	XTianqiBrandRealm.YINGYUAN_ONCE_T791 = false
 	XTianqiBrand.act_begin(logic)

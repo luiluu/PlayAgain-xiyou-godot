@@ -1858,6 +1858,7 @@ func _audit_log_states(prefix: String, logs: Array, from_idx: int) -> void:
 ## 回合结束（MV onTurnEnd）：解除防御、再生、状态回合 -1；恢复行动的人只补进下个回合。
 func end_turn() -> Array:
 	var logs := []
+	XTianqiBrand.yy_clear(self)  # T791：回合末独立结算（领域到期等）不沿用上一行动的映元登记
 	var aud := end_turn_audit
 	var ahp := 0.0
 	if aud:
