@@ -216,10 +216,10 @@ func _states() -> void:
 	_put(s, {"tier": 2, "slots": [_e("suiji", "nong"), _e("dangzai"), null], "res": {"3": 1}})
 	await _open(s)
 	var t := _texts()
-	_check("normal_rate", t.contains("成功率 60%（基础 50＋残留 10）"), t)
+	_check("normal_rate", t.contains("成功率 60%（前几次没成，多 10%）"), t)
 	_check("normal_cost", t.contains("136 / 20") and t.contains("下一步：异态"), t)
-	_check("normal_fail", t.contains("失败：退回异痕，② 挡灾沉睡"), t)
-	_check("normal_slots", t.contains("① 随击（浓）") and t.contains("56%") and t.contains("② 挡灾") and t.contains("③ ——（异构解锁）"), t)
+	_check("normal_fail", t.contains("没成的话：退回异痕，「挡灾」睡过去"), t)
+	_check("normal_slots", t.contains("① 随击＋") and t.contains("56%") and t.contains("② 挡灾") and t.contains("③ ——（异构解锁）"), t)
 	_check("normal_buttons", _ids() == ["dip", "leave"] and not page.buttons[0].disabled, _ids())
 	_check("team_rows", page.tpl.list.items.size() == s.party.size() and str(page.tpl.list.items[0].right2) == "蚀纹", page.tpl.list.items)
 	_check("currency", page.tpl.currencies == [["异源", "136"]], page.tpl.currencies)
@@ -234,7 +234,7 @@ func _states() -> void:
 	_put(s, {"tier": 1, "slots": [_e("suiji"), null, null], "sleeping": _e("dangzai", "nong")})
 	page.sync()
 	t = _texts()
-	_check("sleep_row", t.contains("② 挡灾（浓）　沉睡，升回蚀纹再醒") and t.contains("失败：品阶不变"), t)
+	_check("sleep_row", t.contains("② 挡灾＋　睡着了，升回蚀纹就醒") and t.contains("没成的话：品阶不变"), t)
 	var rows: Array = page.tpl.card.sections[0].rows
 	_check("sleep_dim", bool(rows[1].get("dim", false)) and not bool(rows[0].get("dim", false)), rows)
 	# 成功率到 100
@@ -245,14 +245,14 @@ func _states() -> void:
 	# 待二选一
 	_put(s, {"tier": 2, "slots": [_e("suiji"), null, null], "pending": {"kind": "pick", "slot": 2, "old": _e("dangzai"), "cands": [_e("buzhu", "nong")]}})
 	page.sync()
-	_check("pending_buttons", _ids() == ["resume", "leave"] and _texts().contains("② 还没挑，暂不生效"), _texts())
+	_check("pending_buttons", _ids() == ["resume", "leave"] and _texts().contains("② 还没挑，暂时用不上"), _texts())
 	_check("pending_row", str(page.tpl.list.items[0].right2) == "没挑完")
 	_check("pending_blocks", J.advance(s, A).has("error") and J.wash(s, A, 1).has("error"))
 	# 满阶
 	_put(s, {"tier": 4, "slots": [_e("suiji"), _e("dangzai"), _e("manying")], "wash_marks": 2})
 	page.sync()
 	t = _texts()
-	_check("top", _ids() == ["wash", "leave"] and t.contains("洗痕 2 / 6") and not t.contains("下一步"), t)
+	_check("top", _ids() == ["wash", "leave"] and t.contains("再洗 4 次，能把一条变成＋") and not t.contains("下一步"), t)
 	# 洗一条：轮次、洗痕
 	page.press(0)
 	await _frames()
@@ -274,7 +274,7 @@ func _states() -> void:
 	_check("wash_round_own", page.tpl.list.items.map(func(r): return str(r.right2)) == ["这一轮还剩 3 次", "这一轮还剩 2 次", "这一轮还剩 3 次"], page.tpl.list.items)
 	_put(s, {"tier": 4, "slots": [_e("suiji"), _e("dangzai", "nong"), _e("manying")], "wash_marks": 6}, 39)
 	page.sync(0)
-	_check("wash_short_marks", _ids() == ["wash_slot", "deepen", "team"] and page.buttons[0].disabled and _texts().contains("39 / 40，不够") and _texts().contains("洗痕 6 / 6"), [_ids(), _texts()])
+	_check("wash_short_marks", _ids() == ["wash_slot", "deepen", "team"] and page.buttons[0].disabled and _texts().contains("39 / 40，不够") and _texts().contains("可以把一条变成＋了"), [_ids(), _texts()])
 	page.press(1)
 	page.dlg.activate(0)
 	await _frames()
@@ -302,7 +302,7 @@ func _states() -> void:
 	it2[J.FIELD] = J._norm({"tier": 2, "slots": [_e("suiji"), null, null], "pending": {"kind": "pick", "slot": 2, "old": _e("dangzai"), "cands": [_e("buzhu")]}})
 	await _open(s)
 	_check("open_pops", page.actor_id == 2 and page.choice != null and page.tpl.list.index == s.party.find(2), page.actor_id)
-	_check("choice_texts", page.choice.cards[0].title == "挡灾" and str(page.choice.cards[0].subtitle).contains("沉睡") and page.choice.cards[1].title == "哺主")
+	_check("choice_texts", page.choice.cards[0].title == "挡灾" and str(page.choice.cards[0].subtitle).contains("睡着了") and page.choice.cards[1].title == "哺主")
 	await _shut()
 
 
@@ -426,11 +426,11 @@ func _inputs() -> void:
 	page.dip()
 	await _frames()
 	var sh := page.show_layer
-	_check("fail_show", sh != null and not sh.ok and sh.finished() and sh.lines == ["退回异痕", "② 挡灾沉睡", "下次冲异态，成功率 60%"], sh.lines if sh != null else null)
+	_check("fail_show", sh != null and not sh.ok and sh.finished() and sh.lines == ["退回异痕", "② 挡灾睡过去", "下次升异态，成功率 60%"], sh.lines if sh != null else null)
 	_check("fail_kept", int(page.jin().tier) == 1 and page.jin().sleeping.key == "dangzai")
 	sh.press()
 	await _frames()
-	_check("fail_back", page.show_layer == null and page.choice == null and _texts().contains("沉睡"))
+	_check("fail_back", page.show_layer == null and page.choice == null and _texts().contains("睡着了"))
 	await _shut()
 
 
@@ -535,8 +535,8 @@ func _card() -> void:
 	var it: Dictionary = J.bound_item(s, A)
 	for pair in [["detail", XHelpCard.detail_rows(it, 300.0)], ["content", XHelpCard.content(it)]]:
 		var t: Array = pair[1].map(func(r): return str(r[0]))
-		_check("card_" + pair[0], t.any(func(x): return x.contains("品阶：异痕")) and t.any(func(x): return x.contains("器灵① 随击（浓）")) and t.any(func(x): return x.contains("② 挡灾") and x.contains("沉睡")), t)
-	var dim: Array = T.card_rows(it).filter(func(r): return str(r[0]).contains("沉睡"))
+		_check("card_" + pair[0], t.any(func(x): return x.contains("品阶：异痕")) and t.any(func(x): return x.contains("器灵① 随击＋")) and t.any(func(x): return x.contains("② 挡灾") and x.contains("睡着了")), t)
+	var dim: Array = T.card_rows(it).filter(func(r): return str(r[0]).contains("睡着了"))
 	_check("card_dim", dim.size() == 1 and dim[0][2] == T.CARD_DIM and T.card_rows(it)[1][2] == T.CARD_TEXT, dim)
 	var secs: Array = XSkinItemPage.card_data(it).sections
 	_check("card_section", secs.any(func(x): return str(x.title) == "词条" and x.rows.any(func(r): return str(r.text).contains("品阶"))), secs.map(func(x): return x.title))

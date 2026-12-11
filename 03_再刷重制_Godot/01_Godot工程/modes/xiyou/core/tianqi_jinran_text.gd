@@ -6,16 +6,16 @@ extends RefCounted
 
 ## 词条说明模板：{a} 幅度、{t} 次数／回合、其余是 jinran.json 里同名字段
 const DESC := {
-	"suiji": "自己回合主动出手命中后，器灵补打一下，伤害是攻击的 {a}%。再动、插队的出手不算。",
-	"suihen": "主动出手命中会给敌人留一道痕，满 {need} 道就震碎，伤害是攻击的 {a}%。每回合最多 {per_turn} 次。",
-	"yishi": "打倒敌人时，多出来的伤害有 {a}% 转去打另一个敌人。每回合最多 {per_turn} 次。",
-	"canguang": "自己倒下后器灵留场，每回合末打一个敌人，伤害是攻击的 {a}%，共 {t} 回合。复活就停，每场 {per_battle} 次。",
-	"tunyan": "每场前 {a} 次，敌人给自己挂的减益会被吞掉。",
-	"dangzai": "队友一下要受到超过生命上限 {line_pct}% 的伤害时，替他挡掉 {a}%。每场 {t} 次，全队合计最多 {team} 次。",
-	"buzhu": "轮到自己行动时，战技值不到 {below} 就补 {a} 点。",
-	"manying": "这件法宝练到当前等级上限时，其余词条效果提高 {a}%。",
-	"juyi": "开战时，每有一名出战队友也穿着本命法宝，其余词条效果提高 {a}%，最多算 {max} 人。",
-	"wuding": "开战时随机多得一条出手或护主词条，它的效果提高 {a}%。",
+	"suiji": "每回合第一次出手打中后，器灵再补一下，造成攻击 {a}% 的伤害。",
+	"suihen": "出手打中就给敌人留一道裂痕，满 {need} 道炸开，造成攻击 {a}% 的伤害。每回合最多炸 {per_turn} 次。",
+	"yishi": "打倒敌人后，多出来的伤害有 {a}% 落到另一个敌人身上。每回合 {per_turn} 次。",
+	"canguang": "倒下后器灵接着打 {t} 回合，每回合末造成攻击 {a}% 的伤害。复活就停，每场 {per_battle} 次。",
+	"tunyan": "每场头 {a} 次敌人给的减益，器灵替你吃掉。",
+	"dangzai": "队友一下要掉超过 {line_pct}% 生命时，帮他挡掉 {a}%。每场 {t} 次，全队最多 {team} 次。",
+	"buzhu": "轮到自己时战技值不到 {below}，补 {a} 点。",
+	"manying": "法宝练到当前最高级，其他词条强 {a}%。",
+	"juyi": "开战时每有一个队友也穿着本命法宝，其他词条强 {a}%，最多算 {max} 个。",
+	"wuding": "每场随机多一条出手或护主的词条，这条还强 {a}%。",
 }
 ## 幅度是「攻击的百分之几」的词条：单下伤害封顶 hit_cap_pct
 const HIT_KEYS := ["suiji", "suihen", "canguang"]
@@ -35,7 +35,7 @@ static func tier_color(tier: int) -> Color:
 static func entry_name(e) -> String:
 	if not e is Dictionary:
 		return ""
-	return str(XTianqiJinran.affix(str(e.get("key", ""))).get("name", "")) + ("（浓）" if str(e.get("tone", "")) == "nong" else "")
+	return str(XTianqiJinran.affix(str(e.get("key", ""))).get("name", "")) + ("＋" if str(e.get("tone", "")) == "nong" else "")
 
 
 ## 这条在这一品阶显示的幅度（封顶后）
@@ -109,9 +109,9 @@ static func slot_line(row: Dictionary, tier: int) -> String:
 		"on":
 			return "%s %s　%s" % [mark, entry_name(row.entry), entry_desc(row.entry, tier)]
 		"sleep":
-			return "%s %s　沉睡，升回%s再醒" % [mark, entry_name(row.entry), XTianqiJinran.tier_name(unlock_tier(int(row.slot)))]
+			return "%s %s　睡着了，升回%s就醒" % [mark, entry_name(row.entry), XTianqiJinran.tier_name(unlock_tier(int(row.slot)))]
 		"pending":
-			return "%s 还没挑，暂不生效" % mark
+			return "%s 还没挑，暂时用不上" % mark
 		"lock":
 			return "%s ——（%s解锁）" % [mark, XTianqiJinran.tier_name(unlock_tier(int(row.slot)))]
 	return "%s ——" % mark
@@ -122,11 +122,11 @@ static func fail_text(p: Dictionary, j: Dictionary) -> String:
 	if int(p.rate) >= 100:
 		return "这次必成"
 	if int(p.fail_to) == int(p.tier):
-		return "失败：品阶不变"
-	var t := "失败：退回%s" % XTianqiJinran.tier_name(int(p.fail_to))
+		return "没成的话：品阶不变"
+	var t := "没成的话：退回%s" % XTianqiJinran.tier_name(int(p.fail_to))
 	var sl := int(p.get("sleeps", 0))
 	if sl > 0 and j.slots[sl - 1] is Dictionary:
-		t += "，%s %s沉睡" % [SLOT_MARK[sl - 1], entry_name(j.slots[sl - 1])]
+		t += "，「%s」睡过去" % entry_name(j.slots[sl - 1])
 	return t
 
 

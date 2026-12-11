@@ -33,7 +33,7 @@ func setup(p: Dictionary, at_tier: int) -> void:
 	kind = str(p.get("kind", "pick"))
 	tier = at_tier
 	opts = [p.get("old")] + (p.get("cands", []) as Array)
-	_title = "第 %d 格：挑一条留下" % int(p.get("slot", 0))
+	_title = "第%s条词条，留哪个？" % ["一", "二", "三"][clampi(int(p.get("slot", 1)) - 1, 0, 2)]
 
 
 func _ready() -> void:
@@ -88,7 +88,7 @@ func select(i: int) -> void:
 		cards[k].setup({"title": XTianqiJinranText.entry_name(e), "title_color": XUiSkin.TEXT,
 			"subtitle": old_tag() if k == 0 else "新的", "sections": [{"title": "", "size": XUiSkin.FS_AUX_MAX, "rows": [{"text": XTianqiJinranText.entry_desc(e, tier), "color": XUiSkin.TEXT}]}],
 			"border_color": XUiSkin.GOLD if k == index else Color(XUiSkin.line_c(), 0.42),
-			"buttons": [{"text": "留下这条", "primary": k == index}], "button_index": 0 if k == index else -1})
+			"buttons": [{"text": ("留旧的" if k == 0 else ("换新的" if kind == "pick" else "换这条")), "primary": k == index}], "button_index": 0 if k == index else -1})
 
 
 ## 挑定前问一次

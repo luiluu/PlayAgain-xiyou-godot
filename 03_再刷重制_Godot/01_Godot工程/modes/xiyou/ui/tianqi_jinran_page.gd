@@ -4,7 +4,7 @@ extends Control
 ## 套模板页 XSkinTemplatePage：左＝黑池和选中那人的法宝（占位，T604 换正式图），中＝队伍，右＝详情牌（品阶、三格词条、下一步要多少／几成／失败怎样）＋两枚按钮。
 ## 三种列表（mode）：
 ##   team  队伍。按钮：再浸一次／接着挑（有待选时）／洗词条（异构）／选本命（自选的几人，还没选）＋离开；
-##   wash  异构之后三格词条，每格写「这一轮还剩几次」。按钮：洗这一格／改成浓（洗痕攒满）；
+##   wash  异构之后三格词条，每格写「这一轮还剩几次」。按钮：洗这一格／变成＋（洗痕攒满）；
 ##   pick  自选本命的候选。按钮：选这件。
 ## 盖在上面的：确认框（XSkinConfirm）、演出占位（XTianqiJinranShow）、挑词条（XTianqiJinranChoice）。
 ## 次序：XTianqiJinran 一次调用结算完 → 手机上当场写一次自动存档（XAutoSave.checkpoint；黑池是事件里开的，切后台那一下不会存，所以这里先存）→ 才放演出。
@@ -218,7 +218,7 @@ func _card() -> Dictionary:
 	var enough := int(p.material) >= int(p.cost)
 	var rate := "成功率 %d%%" % int(p.rate)
 	if int(p.bonus) > 0:
-		rate += "（基础 %d＋残留 %d）" % [int(p.base), int(p.bonus)]
+		rate += "（前几次没成，多 %d%%）" % int(p.bonus)
 	d.sections.append({"title": "下一步：%s" % XTianqiJinran.tier_name(int(p.next)), "rows": [
 		_row("%s %d / %d%s" % [XTianqiJinran.MATERIAL_NAME, int(p.material), int(p.cost), "" if enough else "，不够"], XUiSkin.TEXT if enough else XUiSkin.DOWN),
 		_row(rate, XUiSkin.UP if int(p.rate) >= 100 else XUiSkin.TEXT),
@@ -251,7 +251,7 @@ func _slot_rows(j: Dictionary, tier: int) -> Array:
 func marks_text() -> String:
 	var need := XTianqiJinran.wash_cfg("marks_need", 6)
 	var n := int(jin().get("wash_marks", 0))
-	return "洗痕 %d / %d%s" % [n, need, "，可以把一条改成浓" if n >= need else ""]
+	return "可以把一条变成＋了" if n >= need else "再洗 %d 次，能把一条变成＋" % (need - n)
 
 
 func _wash_card() -> Dictionary:
@@ -273,7 +273,7 @@ func _wash_card() -> Dictionary:
 				_row(marks_text(), XUiSkin.GOLD_LIGHT if full else XUiSkin.TEXT_2)]}],
 		"buttons": [{"id": "wash_slot", "text": "洗这一格", "primary": enough, "disabled": not enough}]}
 	if full:
-		d.buttons.append({"id": "deepen", "text": "改成浓" if not nong else "已是浓", "disabled": nong})
+		d.buttons.append({"id": "deepen", "text": "变成＋" if not nong else "已经是＋", "disabled": nong})
 	d.buttons.append({"id": "team", "text": "返回"})
 	return d
 
@@ -342,7 +342,7 @@ func _close_dlg() -> void:
 
 func ask_dip() -> void:
 	var p := XTianqiJinran.preview(s, actor_id)
-	_ask("再浸一次，冲%s？" % XTianqiJinran.tier_name(int(p.next)),
+	_ask("再浸一次，升到%s？" % XTianqiJinran.tier_name(int(p.next)),
 		"花 %d %s，成功率 %d%%。%s。" % [int(p.cost), XTianqiJinran.MATERIAL_NAME, int(p.rate), XTianqiJinranText.fail_text(p, jin())], "再浸一次", dip)
 
 
@@ -351,7 +351,7 @@ func ask_wash(slot: int) -> void:
 
 
 func ask_deepen(slot: int) -> void:
-	_ask("把%s %s改成浓？" % [XTianqiJinranText.SLOT_MARK[slot - 1], XTianqiJinranText.entry_name(jin().slots[slot - 1])], "洗痕清零。", "改", deepen.bind(slot))
+	_ask("把%s %s变成＋？" % [XTianqiJinranText.SLOT_MARK[slot - 1], XTianqiJinranText.entry_name(jin().slots[slot - 1])], "洗痕清零。", "改", deepen.bind(slot))
 
 
 func ask_pick() -> void:
@@ -393,12 +393,12 @@ func dip() -> void:
 			lines.append("退回%s" % XTianqiJinran.tier_name(int(r.to)))
 			var i := XTianqiJinran.SLEEP_SLOT - 1
 			if j0.slots[i] is Dictionary and j.slots[i] == null:
-				lines.append("%s %s沉睡" % [XTianqiJinranText.SLOT_MARK[i], XTianqiJinranText.entry_name(j0.slots[i])])
-		lines.append("下次冲%s，成功率 %d%%" % [XTianqiJinran.tier_name(int(r.from) + 1), int(XTianqiJinran.rate_of(j, int(r.from) + 1).rate)])
+				lines.append("%s %s睡过去" % [XTianqiJinranText.SLOT_MARK[i], XTianqiJinranText.entry_name(j0.slots[i])])
+		lines.append("下次升%s，成功率 %d%%" % [XTianqiJinran.tier_name(int(r.from) + 1), int(XTianqiJinran.rate_of(j, int(r.from) + 1).rate)])
 	var layer := XTianqiJinranShow.new()   # T603 R1：收尾绑这一个节点，不碰共享变量指到的后一个
 	show_layer = layer
 	add_child(layer)
-	layer.setup({"icon": XUiSkin.icon(int(it.get("iconIndex", 0))), "ok": bool(r.ok), "head": "浸成了" if bool(r.ok) else "没浸成", "lines": lines})
+	layer.setup({"icon": XUiSkin.icon(int(it.get("iconIndex", 0))), "ok": bool(r.ok), "head": "成了" if bool(r.ok) else "没成", "lines": lines})
 	layer.done.connect(func():
 		layer.queue_free()
 		if show_layer == layer:

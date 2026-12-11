@@ -36,7 +36,7 @@ const SLOTS := 3
 const SLEEP_SLOT := 2  # 只有第 2 格会沉睡（3.6）
 const MATERIAL_TEMPLATE := 2873  # 借「异化石」作表外材料物品底模（普通非消耗、price=0 不可买卖）
 const MATERIAL_NAME := "异源"
-const MATERIAL_DESC := "法宝浸染所用的异化之源。在大厅异源池可用来再浸一次本命法宝，或在异构后洗一条器灵词条。"
+const MATERIAL_DESC := "浸染本命法宝的材料。可在大厅的异源池里再浸一次，冲上更高的品阶；本命到异构后，也能用来洗一条器灵词条。不能买卖。"
 static var _data: Dictionary = {}
 static var _material_rec: Dictionary = {}
 
