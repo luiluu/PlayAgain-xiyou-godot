@@ -541,7 +541,7 @@ func load_map(id: int, x: int, y: int, d: int) -> void:
 	var keep_cfg = slice().get("keepEvents", {}).get(str(id), [])
 	var keep: Array = keep_cfg.map(func(v): return int(v)) if keep_cfg is Array else []
 	for ev in map_data.events:
-		if ev == null or (keep_cfg is Array and not keep.has(int(ev.id)) and not XRift.keep_event(id, int(ev.id), s) and not XLobbyDebugNpc.keep_event(id, int(ev.id)) and not XFestLobby.keep_event(id, int(ev.id)) and not XHonghuangMonument.keep_event(id, int(ev.id))):
+		if ev == null or (keep_cfg is Array and not keep.has(int(ev.id)) and not XRift.keep_event(id, int(ev.id), s) and not XLobbyDebugNpc.keep_event(id, int(ev.id)) and not XFestLobby.keep_event(id, int(ev.id)) and not XHonghuangMonument.keep_event(id, int(ev.id)) and not XTianqiJinranPool.keep_event(id, int(ev.id))):
 			continue
 		var e := MVEvent.new()
 		e.tilemap = lower
@@ -1107,6 +1107,13 @@ func run_event(e: MVEvent) -> void:
 	if XTianqiQiyin.intercepts(XState.current, map_id, e.event_id):
 		_set_busy(true)
 		await XTianqiQiyin.run_event(self, XState.current, map_id, e.event_id)
+		_set_busy(false)
+		refresh_events()
+		return
+	# 启封法宝浸染（XTianqiJinranPool，T603）：大厅 EV083 黑池打开异源池窗口
+	if XTianqiJinranPool.intercepts(XState.current, map_id, e.event_id):
+		_set_busy(true)
+		await XTianqiJinranPool.run(self, XState.current)
 		_set_busy(false)
 		refresh_events()
 		return

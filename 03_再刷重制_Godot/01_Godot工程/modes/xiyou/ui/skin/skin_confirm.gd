@@ -32,8 +32,12 @@ var body := ""
 var buttons: Array = []
 var danger := false
 var index := 0
+## 按钮高（T603：手机上要大一点的页面在 setup 里给 "btn_h"，默认照旧）
+var btn_h := BTN_H
 var width := W
 var _press := -1
+## T603 R1：close() 之后立刻失去输入资格（queue_free 到帧末才真删，同帧的松手／按键不能再结算一次）
+var _spent := false
 
 
 ## 建在 parent 上（铺满）并 setup；返回本件
@@ -61,6 +65,7 @@ func setup(d: Dictionary) -> XSkinConfirm:
 	body = str(d.get("body", ""))
 	danger = bool(d.get("danger", false))
 	width = float(d.get("width", W))
+	btn_h = float(d.get("btn_h", BTN_H))
 	buttons = (d.get("buttons", []) as Array).map(func(b): return b if b is Dictionary else {"text": str(b)})
 	index = clampi(int(d.get("index", default_index())), 0, maxi(buttons.size() - 1, 0))
 	queue_redraw()
@@ -73,10 +78,15 @@ func default_index() -> int:
 
 
 func close() -> void:
+	_spent = true
+	_press = -1
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	queue_free()
 
 
 func select(i: int) -> void:
+	if _spent:
+		return
 	i = clampi(i, 0, maxi(buttons.size() - 1, 0))
 	if i != index:
 		index = i
@@ -86,6 +96,8 @@ func select(i: int) -> void:
 
 ## 用掉了返回 true（弹窗开着时什么键都吞，免得穿到底下的页面）
 func handle_input(event: InputEvent) -> bool:
+	if _spent:
+		return false
 	if not (event is InputEventKey or event is InputEventAction or event is InputEventJoypadButton or event is InputEventJoypadMotion):
 		return false
 	if event.is_action_pressed("ui_cancel"):
@@ -106,7 +118,7 @@ func handle_input(event: InputEvent) -> bool:
 
 ## 按下第 i 枚：禁用的钮也发 chosen（本件不响音，页面用 is_disabled(i) 判了自己蜂鸣）
 func activate(i: int) -> void:
-	if i < 0 or i >= buttons.size():
+	if _spent or i < 0 or i >= buttons.size():
 		return
 	chosen.emit(i)
 
@@ -125,7 +137,7 @@ func panel_rect() -> Rect2:
 	h += _lines(XUiSkin.font("title"), title, inner, XUiSkin.fs(TITLE_FS)) * roundf(XUiSkin.fs(TITLE_FS) * 1.3)
 	if body != "":
 		h += 10.0 + _lines(f, body, inner, XUiSkin.fs(BODY_FS)) * roundf(XUiSkin.fs(BODY_FS) * 1.5)
-	h += 24.0 + BTN_H + PAD
+	h += 24.0 + btn_h + PAD
 	return Rect2((size.x - w) / 2.0, (size.y - h) / 2.0, w, h)
 
 
@@ -134,7 +146,7 @@ func button_rect(i: int) -> Rect2:
 	var n := maxi(buttons.size(), 1)
 	var gap := btn_gap()
 	var bw := (p.size.x - PAD * 2 - gap * (n - 1)) / n
-	return Rect2(p.position.x + PAD + i * (bw + gap), p.end.y - PAD - BTN_H, bw, BTN_H)
+	return Rect2(p.position.x + PAD + i * (bw + gap), p.end.y - PAD - btn_h, bw, btn_h)
 
 
 ## T349 D1b：横排钮距 12px（双环各外扩 4px 后仍留 4px 净缝）；DETAIL_V1 关回 GRID
@@ -149,6 +161,8 @@ static func _lines(f: Font, text: String, w: float, fs: int) -> int:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if _spent:
+		return
 	if not event is InputEventMouseButton:
 		return
 	accept_event()   # 模态：右键、滚轮也不穿到底下的页面（小A核 P2-5）
@@ -303,7 +317,7 @@ func _draw() -> void:
 		var b: Dictionary = buttons[i]
 		var dis := bool(b.get("disabled", false))
 		var bs := StyleBoxFlat.new()
-		bs.set_corner_radius_all(XUiSkin.btn_radius(BTN_H))
+		bs.set_corner_radius_all(XUiSkin.btn_radius(btn_h))
 		bs.anti_aliasing = true
 		if i == index and not dis:
 			XUiSkin.primary_button_style(bs, true)
@@ -321,7 +335,7 @@ func _draw() -> void:
 			if not XUiSkin.detail_on():
 				XUiSkin.draw_select(ci, r.grow(3), XUiSkin.breath_alpha())
 			elif XUiSkin.show_focus_ring():
-				XUiSkin.draw_focus_ring(ci, r, XUiSkin.btn_radius(BTN_H))
+				XUiSkin.draw_focus_ring(ci, r, XUiSkin.btn_radius(btn_h))
 		var t := str(b.get("text", ""))
 		var fs := XUiSkin.FS_LIST
 		var fit := XSkinList.fit_text(f, t, r.size.x - 16.0, fs, 15)

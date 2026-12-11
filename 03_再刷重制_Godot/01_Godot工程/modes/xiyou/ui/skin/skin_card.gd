@@ -29,6 +29,8 @@ var pad := XUiSkin.PAD_LG
 ## T024 选中放大：焦点按钮的字放大（按钮框不变，字放不下就不放大）
 var sel_scale: XSkinSelScale
 const BUTTON_H := 46.0
+## 按钮高（T603：手机上要大一点的页面自己改，默认照旧）
+var button_h := BUTTON_H
 const LINE_H := 30.0
 const SECTION_H := 36.0
 
@@ -86,7 +88,7 @@ func setup(d: Dictionary) -> XSkinCard:
 
 ## 说明、分节能画到的最低处（按钮和 reserve_bottom 之上）
 func content_bottom() -> float:
-	return size.y - pad - (BUTTON_H + XUiSkin.GRID if not buttons.is_empty() else 0.0) - reserve_bottom
+	return size.y - pad - (button_h + XUiSkin.GRID if not buttons.is_empty() else 0.0) - reserve_bottom
 
 
 func button_rect(i: int) -> Rect2:
@@ -95,13 +97,13 @@ func button_rect(i: int) -> Rect2:
 		return Rect2()
 	var gap := XSkinConfirm.btn_gap()   # T349 D1b：钮距 12px
 	var w := (size.x - pad * 2 - gap * (n - 1)) / n
-	return Rect2(pad + i * (w + gap), size.y - pad - BUTTON_H, w, BUTTON_H)
+	return Rect2(pad + i * (w + gap), size.y - pad - button_h, w, button_h)
 
 
 ## 牌宽 width 时内容（不裁）要多高：牌头＋各节＋上下内边距＋按钮
 func natural_height(width: float) -> float:
 	var y := _body(self, pad, pad, width - pad * 2, INF, true)
-	return y + pad + (BUTTON_H + XUiSkin.GRID if not buttons.is_empty() else 0.0) + reserve_bottom
+	return y + pad + (button_h + XUiSkin.GRID if not buttons.is_empty() else 0.0) + reserve_bottom
 
 
 ## 收起时牌底「看完整说明」这一条（整条可点）
@@ -277,7 +279,7 @@ func _draw() -> void:
 		var r := button_rect(i)
 		var b: Dictionary = buttons[i]
 		var sb := StyleBoxFlat.new()
-		sb.set_corner_radius_all(XUiSkin.btn_radius(BUTTON_H))
+		sb.set_corner_radius_all(XUiSkin.btn_radius(button_h))
 		if bool(b.get("primary", false)) and not bool(b.get("disabled", false)):
 			XUiSkin.primary_button_style(sb, i == button_index)
 		else:
@@ -293,7 +295,7 @@ func _draw() -> void:
 			if not XUiSkin.detail_on():
 				XUiSkin.draw_select(ci, r.grow(3), XUiSkin.breath_alpha())
 			elif XUiSkin.show_focus_ring():
-				XUiSkin.draw_focus_ring(ci, r, XUiSkin.btn_radius(BUTTON_H))   # T349 D1b
+				XUiSkin.draw_focus_ring(ci, r, XUiSkin.btn_radius(button_h))   # T349 D1b
 		var t := str(b.get("text", ""))
 		var bfs := XSkinSelScale.fs(XUiSkin.FS_LIST, sel_scale.k(i), floori(r.size.y * 0.66))
 		var tw := body.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, bfs).x
