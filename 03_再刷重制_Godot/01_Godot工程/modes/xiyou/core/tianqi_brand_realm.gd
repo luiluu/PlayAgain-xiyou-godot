@@ -37,9 +37,9 @@ static var ENABLED := true
 static var LINKS_ENABLED := true
 ## O-730（T681 3C）：false＝回退天启篇道法本体（关闭 9 种天启篇道法、悟道法入口与道法视图，西游档零改动）
 static var DAOFA_ENABLED := true
-## T791（O-待定）：连击独立判定（不占「每回合最多多动 1 次」）＋ brand.json from_slot 限制悟道格（境 1 那格不出）；false 回到 T681 原样
+## T791（O-735）：连击独立判定（不占「每回合最多多动 1 次」）＋ brand.json from_slot 限制悟道格（境 1 那格不出）；false 回到 T681 原样
 static var LIANJI_INDEPENDENT_T791 := true
-## T791（O-待定）：映元每次行动对同一个人最多回 1 次蓝；false 回到逐段逐目标回蓝
+## T791（O-735）：映元每次行动对同一个人最多回 1 次蓝；false 回到逐段逐目标回蓝
 static var YINGYUAN_ONCE_T791 := true
 
 static var _boss_re_c: RegEx
