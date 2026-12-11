@@ -110,7 +110,7 @@ def main():
         if row["equipped"]["bound"] != 5:
             raise ValueError(f"本命装配不足 {cell}/{row['seed']}")
         by_cell[cell][row["arm"]][row["seed"]] = row
-    print(f"逐种子共 {len(rows)} 场，{len(by_cell)} 个场景。")
+    print(f"# T606 逐种子配对汇总\n\n逐种子共 {len(rows)} 场，{len(by_cell)} 个场景。")
     incomplete = False
     for cell, arms in by_cell.items():
         suffix = "完整智能选招" if cell[-1] else "固定选招策略"
