@@ -20,7 +20,6 @@ NAMES = {
 }
 DIFFS = dict(zip("XABCD", ("寻常", "艰险", "九死", "炼狱", "证道")))
 ENCOUNTERS = {"guard": "守层", "wild": "常敌", "shadow": "骑士影"}
-KEYS = tuple(NAMES)[:10]
 
 
 def load(paths):
@@ -50,6 +49,14 @@ def ordering(arm):
     return tuple(NAMES).index(arm)
 
 
+def reference_arm(arm):
+    if arm in ("manying", "juyi"):
+        return "carrier"
+    if arm == "runewords":
+        return "no_seals"
+    return "none"
+
+
 def describe(cell, arm, current, base):
     seeds = sorted(current)
     if not set(seeds) <= base.keys():
@@ -65,13 +72,13 @@ def describe(cell, arm, current, base):
     turns = [row["turns"] - ref["turns"] for row, ref in won_both]
     turn_md = pct(mean(turns)) + f" ({len(turns)})" if turns else "没量（无共同胜场）"
     hp_md = pct(mean((row["enemy_left"] - ref["enemy_left"]) * 100 for row, ref in pairs))
-    reference = NAMES["carrier"] if arm in ("manying", "juyi") else NAMES["none"]
     draws = Counter()
     for row in current.values():
         draws.update(row["drawn"])
-    triggers = sum(any(row["hits"].values()) or row["swallowed"] or row["blocks"] or row["tp_times"] for row in current.values())
+    triggers = sum(bool(any(row["hits"].values()) or row["swallowed"] or row["blocks"] or row["tp_times"])
+                   for row in current.values())
     return [
-        "/".join((str(cell[2]), DIFFS[cell[1]], ENCOUNTERS[cell[3]])), NAMES[arm], reference, len(pairs),
+        "/".join((str(cell[2]), DIFFS[cell[1]], ENCOUNTERS[cell[3]])), NAMES[arm], NAMES[reference_arm(arm)], len(pairs),
         f'{sum(row["won"] for row in base.values() if row["seed"] in current)}→{sum(row["won"] for row in current.values())}',
         f"{pct(100 * won_change / len(pairs))} ({gains}↑{losses}↓)",
         sum(row["timeout"] for row in current.values()),
@@ -91,6 +98,10 @@ def main():
     parser.add_argument("--min-seeds", type=int, default=20)
     args = parser.parse_args()
     rows = sorted(load(args.raw), key=lambda r: (r["suite"], r["floor"], r["template"], r["encounter"], r["arm"], r["seed"]))
+    invalid_rune = [row for row in rows if row["arm"] == "runewords" and row["equipped"]["runewords"] != 4]
+    if invalid_rune:
+        print(f"去掉 {len(invalid_rune)} 场未装齐符文的早轮无效对照", file=sys.stderr)
+        rows = [row for row in rows if row["arm"] != "runewords" or row["equipped"]["runewords"] == 4]
     by_cell = defaultdict(lambda: defaultdict(dict))
     for row in rows:
         cell = (row["suite"], row["template"], row["floor"], row["encounter"], row["stock_ai"])
@@ -100,6 +111,7 @@ def main():
             raise ValueError(f"本命装配不足 {cell}/{row['seed']}")
         by_cell[cell][row["arm"]][row["seed"]] = row
     print(f"逐种子共 {len(rows)} 场，{len(by_cell)} 个场景。")
+    incomplete = False
     for cell, arms in by_cell.items():
         suffix = "完整智能选招" if cell[-1] else "固定选招策略"
         print(f"\n#### {cell[0]} · {cell[2]} 层 {DIFFS[cell[1]]}{ENCOUNTERS[cell[3]]} · {suffix}\n")
@@ -112,7 +124,8 @@ def main():
             current = arms[arm]
             if len(current) < args.min_seeds:
                 print(f"{cell}/{arm} 只有 {len(current)} 个种子", file=sys.stderr)
-            ref = "carrier" if arm in ("manying", "juyi") else "none"
+                incomplete = True
+            ref = reference_arm(arm)
             if ref not in arms:
                 raise ValueError(f"{cell}/{arm} 缺少 {ref}")
             summary, draws = describe(cell, arm, current, arms[ref])
@@ -124,6 +137,8 @@ def main():
             print("| " + " | ".join(map(str, summary)) + " |")
             if draws:
                 print(f"无定抽取 {cell}/{arm} {draws}", file=sys.stderr)
+    if incomplete:
+        raise SystemExit(2)
     if args.archive:
         with args.archive.open("wb") as target, gzip.GzipFile(fileobj=target, mode="wb", mtime=0, filename="") as file:
             for row in rows:

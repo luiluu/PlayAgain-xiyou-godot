@@ -10,7 +10,7 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[2]
 ENV = ROOT / "07_开发环境"
 SCENE = "res://tests/virtual_player/t606_jinran.tscn"
-SUITES = ("singles", "packs", "lines")
+SUITES = ("singles", "packs", "lines", "runes")
 
 
 def main():

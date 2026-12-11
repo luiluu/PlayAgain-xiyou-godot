@@ -186,7 +186,7 @@ func _encounters(tpl: String, f: int) -> Array:
 				return ["guard"]
 			if f == 35 and tpl == "D":
 				return ["shadow"]
-		"lines":
+		"lines", "runes":
 			if f == 35 and tpl in ["C", "D"]:
 				return ["shadow"]
 	return []
@@ -201,7 +201,9 @@ func _arms(_tpl: String, _f: int, _encounter: String) -> Array:
 		"singles":
 			return ["none", "carrier"] + CASE_KEYS
 		"lines":
-			return ["none", "yihen", "no_seals", "runewords", "stable_head", "bold_head"]
+			return ["none", "yihen", "no_seals", "stable_head", "bold_head"]
+		"runes":
+			return ["runewords"]
 	return []
 
 
@@ -221,7 +223,7 @@ func _sample(tpl: String, f: int, encounter: String, team: Dictionary, sd: int, 
 		J._data.affixes.buzhu.below = 35 if bold else 32
 		J._data.t606_caps = {"suihen": 800 if bold else 650, "suiji": 420 if bold else 320}
 	gear_floor = f
-	keep_seals = arm != "no_seals"
+	keep_seals = arm not in ["no_seals", "runewords"]
 	alternate = arm == "runewords"
 	var build_tpl := "A" if tpl == "X" else tpl
 	var lv := 50 if f == 20 else 75 if f == 30 else floor_level_cap(f)
@@ -264,7 +266,7 @@ func _sample(tpl: String, f: int, encounter: String, team: Dictionary, sd: int, 
 		own_dmg += float(b.own)
 		recorded += float(b.qiling)
 		lg.max_host_share = maxf(lg.max_host_share, float(b.share))
-	var out := {"suite": suite, "template": tpl, "floor": f, "encounter": encounter, "line": ln,
+	var out := {"suite": ("lines" if suite == "runes" else suite), "template": tpl, "floor": f, "encounter": encounter, "line": ln,
 		"seed": sd, "team": team.names, "helper": team.helper_name, "arm": arm, "tier": tier,
 		"turns": row.turns, "won": row.won, "lost": row.get("lost", false), "timeout": row.get("timeout", false),
 		"aborted": row.get("aborted", false), "falls": row.falls_total, "dead": row.deaths,
@@ -329,6 +331,9 @@ func _install(s: XState, arm: String, tier: int) -> Dictionary:
 		a.param_mark_dirty()
 		a.refresh_passive()
 		a.recover_all()
+	if alternate and rune_count != 4:
+		push_error("T606 符文对照要求四个出战位都有已生效配方")
+		failed = true
 	return {"bound": count, "seals": seal_count, "runewords": rune_count, "slots": slots_out}
 
 
@@ -336,15 +341,26 @@ func _put_runeword(a: XActor, i: int) -> bool:
 	var bench := RW_BENCH.new()
 	var rid: int = bench._pick_slot_rw(a, i)
 	bench.free()
-	var rec := XTianqiRunewords.recipe_by_id(rid)
-	if rec.is_empty():
-		return false
-	for eq in a.equips:
-		if eq is Dictionary and str(eq.get("kind", "")) == str(rec.slot) and not XTianqiQiyinEquip.is_qiyin(eq):
-			eq["runewords"] = [rid]
-			eq["runewordName"] = str(rec.name)
-			eq["_rw_clean"] = true
-			return true
+	var selected := XTianqiRunewords.recipe_by_id(rid)
+	var recipes: Array = [selected] if not selected.is_empty() else []
+	recipes.append_array(XTianqiRunewords.all_recipes().filter(func(rec): return int(rec.id) != rid))
+	for rec in recipes:
+		if not XTianqiRunewords.tier_unlocked(int(rec.tier)):
+			continue
+		for slot in a.equips.size():
+			var eq = a.equips[slot]
+			if not eq is Dictionary or not XTianqiRunewords._valid_gear_for_slot(eq, str(rec.slot)):
+				continue
+			var copy: Dictionary = eq.duplicate(true)
+			for mat in rec.materials:
+				var stone := XDB.rec("Items", int(mat))
+				if XGearUpgrade.reason(copy, stone, 1) != "":
+					break
+				XGearUpgrade.apply_effects(copy, stone, false, XState.current)
+			if int(XTianqiRunewords.recipe_of_gear(copy).get("id", 0)) == int(rec.id):
+				a.equips[slot] = copy
+				XTianqiRunewords.set_active_slot(a, slot)
+				return int(XTianqiRunewords.active_of(a).get("id", 0)) == int(rec.id)
 	return false
 
 
