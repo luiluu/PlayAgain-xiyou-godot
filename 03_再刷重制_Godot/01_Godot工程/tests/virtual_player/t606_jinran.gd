@@ -1,0 +1,452 @@
+extends "res://tests/virtual_player/t438_d271_benchmark.gd"
+## T606 方案量数。独立 headless 入口，不进全量测试。
+
+const J := preload("res://modes/xiyou/core/tianqi_jinran.gd")
+const Q := preload("res://modes/xiyou/core/tianqi_qiling.gd")
+const DIFFS := {"X": "xunchang", "A": "jianxian", "B": "jiusi", "C": "lianyu", "D": "zhengdao"}
+const STABLE := {
+	"suiji": [95, 140, 185, 230], "suihen": [220, 310, 420, 520],
+	"yishi": [25, 35, 45, 55], "canguang": [75, 110, 150, 195],
+	"tunyan": [1, 1, 2, 2], "dangzai": [24, 33, 42, 50],
+	"buzhu": [6, 9, 12, 16], "manying": [12, 17, 23, 30],
+	"juyi": [4, 5, 6, 8], "wuding": [22, 30, 40, 50],
+}
+const BOLD := {
+	"suiji": [125, 185, 255, 330], "suihen": [280, 400, 540, 680],
+	"yishi": [30, 40, 55, 65], "canguang": [95, 145, 200, 260],
+	"tunyan": [1, 2, 2, 3], "dangzai": [28, 37, 46, 50],
+	"buzhu": [7, 11, 14, 18], "manying": [15, 20, 27, 35],
+	"juyi": [5, 6, 8, 10], "wuding": [25, 35, 45, 50],
+}
+const CASE_KEYS := ["suiji", "suihen", "yishi", "canguang", "tunyan", "dangzai",
+	"buzhu", "manying", "juyi", "wuding"]
+const MIXED := [
+	["suiji", "suihen", "manying"], ["suiji", "yishi", "wuding"],
+	["dangzai", "canguang", "juyi"], ["buzhu", "tunyan", "juyi"],
+]
+const HEAD := [
+	["suiji", "suihen", "manying"], ["suiji", "suihen", "manying"],
+	["dangzai", "tunyan", "juyi"], ["buzhu", "dangzai", "juyi"],
+]
+const RW_BENCH := preload("res://tests/virtual_player/t680_runeword_ablation.gd")
+
+var suite := "pilot"
+var shard := 0
+var shards := 1
+var gear_floor := 0
+var keep_seals := true
+var stock: Dictionary
+var failed := false
+var alternate := false
+var loadouts := {}
+
+
+class Metrics extends VPLogic:
+	var hits := {}
+	var net := {}
+	var max_hit := {}
+	var blocked := 0.0
+	var incoming := 0.0
+	var blocks := 0
+	var tp_gained := 0.0
+	var tp_times := 0
+	var swallowed := 0
+	var drawn := {}
+	var max_host_share := 0.0
+	var natural_actions := 0
+	func qiling_strike(u: XBattler, t: XBattler, sk: Dictionary, raw: float, opts: Dictionary, el: Dictionary) -> Dictionary:
+		var key := str(opts.key)
+		var tbl := J.data()
+		var saved_cap: int = int(tbl.hit_cap_pct)
+		tbl.hit_cap_pct = int(tbl.get("t606_caps", {}).get(key, saved_cap))
+		var hp := t.hp
+		var result := super(u, t, sk, raw, opts, el)
+		tbl.hit_cap_pct = saved_cap
+		var removed := maxf(0.0, hp - t.hp)
+		net[key] = float(net.get(key, 0.0)) + removed
+		hits[key] = int(hits.get(key, 0)) + 1
+		max_hit[key] = maxf(float(max_hit.get(key, 0.0)), removed / maxf(1.0, t.mhp))
+		return result
+
+	func setup(troop: int, s: XState, r: XBattleRandom = null) -> void:
+		super(troop, s, r)
+		for a in actors:
+			var k := str(Q._unit(self, a).wuding)
+			if k != "":
+				drawn[k] = int(drawn.get(k, 0)) + 1
+
+
+func _ready() -> void:
+	template_keys = ["X", "A", "B", "C", "D"]
+	floors = [20, 30, 35]
+	seeds = range(1, 21)
+	teams_n = 2
+	max_turns = 35
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--suite="):
+			suite = a.get_slice("=", 1)
+		elif a.begins_with("--shard="):
+			shard = int(a.get_slice("=", 1))
+		elif a.begins_with("--shards="):
+			shards = int(a.get_slice("=", 1))
+	XTestMode.unlock_override = "user://t606_unused/unlock"
+	XTestMode.state_override = "user://t606_unused/state"
+	super()
+
+
+func _run() -> void:
+	XMessageBox.auto = true
+	XEnemy.force_roll = 100.0
+	var tmp_crown := OS.get_cache_dir().path_join("t606_crown_%d_%d.json" % [OS.get_process_id(), Time.get_ticks_usec()])
+	var prev_crown := XDemonCrown.path_override
+	XDemonCrown.path_override = tmp_crown
+	J.ENABLED = false
+	stock = J.data().duplicate(true)
+	var prev_listeners := Q.LISTENERS.duplicate()
+	Q.LISTENERS.push_front(_before)
+	Q.LISTENERS.append(_after)
+	var file := FileAccess.open(out_path, FileAccess.WRITE)
+	if file == null:
+		push_error("T606 无法写结果")
+		get_tree().quit(2)
+		return
+	file.store_string("[\n")
+	var first := true
+	var cell_index := -1
+	for tv in template_keys:
+		var tpl := str(tv)
+		var teams := _teams(tpl)
+		if teams.size() != teams_n:
+			push_error("T606 无法抽齐队伍 " + tpl)
+			failed = true
+			break
+		for ff in floors:
+			var floor_no := int(ff)
+			for encounter in _encounters(tpl, floor_no):
+				cell_index += 1
+				if cell_index % shards != shard:
+					continue
+				print("T606 cell %s %d %s" % [tpl, floor_no, encounter])
+				for sd in seeds:
+					var team: Dictionary = teams[(int(sd) - 1) % teams.size()]
+					for arm in _arms(tpl, floor_no, encounter):
+						_reset_crown_file(tmp_crown)
+						var row := _sample(tpl, floor_no, encounter, team, int(sd), arm)
+						if not first:
+							file.store_string(",\n")
+						file.store_string(JSON.stringify(row))
+						first = false
+					file.flush()
+	file.store_string("\n]\n")
+	file.close()
+	Q.LISTENERS = prev_listeners
+	J._data = stock
+	J.ENABLED = false
+	_cleanup_crown(tmp_crown, prev_crown)
+	get_tree().quit(2 if failed else 0)
+
+
+func _teams(tpl: String) -> Array:
+	if tpl != "X" and tpl != "A":
+		return _pick_template_teams(tpl)
+	var pool := _tier_role_pools(str(DIFFS[tpl]))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = base_seed + (0 if tpl == "X" else 700)
+	var out := []
+	for i in teams_n:
+		var used := {}
+		var st: Dictionary = pool[XTier.STRONG]
+		var w: Dictionary = pool[XTier.WEAK]
+		var dps := _pick_one(st["输出"], used, rng)
+		var dps2 := _pick_one(w["输出"] if tpl == "X" else st["输出"], used, rng)
+		var tank := _pick_one(st["坦克"], used, rng)
+		var sup := _pick_one(w["辅助"] if tpl == "X" else w["复活辅助"], used, rng)
+		if sup == 0:
+			sup = _pick_one(w["辅助"], used, rng)
+		var help := _pick_one(w["全部"] if tpl == "X" else st["全部"], used, rng)
+		out.append({"field": [dps, dps2, tank, sup], "helper": help, "roles": ["输出", "输出", "坦克", "辅助"],
+			"names": [dps, dps2, tank, sup].map(func(id): return str(XDB.rec("Actors", id).get("name", ""))),
+			"helper_name": str(XDB.rec("Actors", help).get("name", ""))})
+	return out
+
+
+func _encounters(tpl: String, f: int) -> Array:
+	match suite:
+		"pilot":
+			return ["guard"] if f != 35 else ["shadow"]
+		"packs":
+			if f == 35:
+				return ["shadow"]
+			if (f == 20 and tpl == "B") or (f == 30 and tpl == "C"):
+				return ["guard"]
+		"singles":
+			if f == 20 and tpl == "B":
+				return ["guard", "wild"]
+			if f == 30 and tpl == "C":
+				return ["guard"]
+			if f == 35 and tpl == "D":
+				return ["shadow"]
+		"lines":
+			if f == 35 and tpl in ["C", "D"]:
+				return ["shadow"]
+	return []
+
+
+func _arms(_tpl: String, _f: int, _encounter: String) -> Array:
+	match suite:
+		"pilot":
+			return ["none", "none_repeat", "current", "stable", "bold"]
+		"packs":
+			return ["none", "current", "stable", "bold"]
+		"singles":
+			return ["none", "carrier"] + CASE_KEYS
+		"lines":
+			return ["none", "yihen", "no_seals", "runewords", "stable_head", "bold_head"]
+	return []
+
+
+func _sample(tpl: String, f: int, encounter: String, team: Dictionary, sd: int, arm: String) -> Dictionary:
+	var started := Time.get_ticks_msec()
+	J.ENABLED = false
+	var variant := arm.get_slice("_", 0)
+	var amps := STABLE if variant == "stable" else BOLD if variant == "bold" else {}
+	J._data = stock.duplicate(true)
+	for k in amps:
+		J._data.affixes[k].amp = amps[k]
+	if not amps.is_empty():
+		var bold := variant == "bold"
+		J._data.affixes.suihen.need = 3 if bold else 4
+		J._data.affixes.canguang.turns = [2, 2, 3, 3]
+		J._data.affixes.dangzai.line_pct = 23 if bold else 26
+		J._data.affixes.buzhu.below = 35 if bold else 32
+		J._data.t606_caps = {"suihen": 800 if bold else 650, "suiji": 420 if bold else 320}
+	gear_floor = f
+	keep_seals = arm != "no_seals"
+	alternate = arm == "runewords"
+	var build_tpl := "A" if tpl == "X" else tpl
+	var lv := 50 if f == 20 else 75 if f == 30 else floor_level_cap(f)
+	var ln := str(lines[(sd - 1) % lines.size()])
+	var build_seed := base_seed + f * 1000 + _tpl_offset(build_tpl) + sd
+	var team_pos := (sd - 1) % teams_n
+	var key := "%s|%d|%d|%s|%s" % [tpl, f, team_pos, ln, str(keep_seals)]
+	var s: XState
+	if not loadouts.has(key):
+		var gear_seed := base_seed + f * 1000 + _tpl_offset(build_tpl) + team_pos * 100 + lines.find(ln)
+		var built := _build_state(build_tpl, str(DIFFS[tpl]), team, f, lv, ln, gear_seed)
+		var source_state: XState = built.state
+		loadouts[key] = source_state.to_dict().duplicate(true)
+	s = XState.from_dict(loadouts[key].duplicate(true))
+	s.random_master = XRandomStream.hex64(build_seed)
+	s.orb_seed = build_seed
+	XState._become_current(s)
+	if verbose:
+		print("T606 %s/%d 装队 %dms" % [arm, sd, Time.get_ticks_msec() - started])
+	J.ENABLED = true
+	var tier := 1 if arm == "yihen" else 4
+	if suite == "singles":
+		tier = 2 if f == 20 else 3 if f == 30 else 4
+	var installed := _install(s, arm, tier)
+	if verbose:
+		print("T606 %s/%d 本命 %dms" % [arm, sd, Time.get_ticks_msec() - started])
+	var lg := Metrics.new()
+	var row: Dictionary
+	if encounter == "wild":
+		row = _fight_wild(s, build_seed, lg)
+	else:
+		row = _fight_d271_floor(s, f, ln, build_seed, lg)
+	if verbose:
+		print("T606 %s/%d 战斗 %dms" % [arm, sd, Time.get_ticks_msec() - started])
+	if row.has("error") or bool(row.get("aborted", false)):
+		failed = true
+	var own_dmg := 0.0
+	var recorded := 0.0
+	for b in Q.last_report.values():
+		own_dmg += float(b.own)
+		recorded += float(b.qiling)
+		lg.max_host_share = maxf(lg.max_host_share, float(b.share))
+	var out := {"suite": suite, "template": tpl, "floor": f, "encounter": encounter, "line": ln,
+		"seed": sd, "team": team.names, "helper": team.helper_name, "arm": arm, "tier": tier,
+		"turns": row.turns, "won": row.won, "lost": row.get("lost", false), "timeout": row.get("timeout", false),
+		"aborted": row.get("aborted", false), "falls": row.falls_total, "dead": row.deaths,
+		"enemy_left": row.enemy_hp_left_pct, "own": own_dmg, "recorded": recorded, "net": lg.net,
+		"hits": lg.hits, "max_hit": lg.max_hit, "max_host_share": lg.max_host_share,
+		"blocked": lg.blocked, "incoming": lg.incoming, "blocks": lg.blocks,
+		"tp": lg.tp_gained, "tp_times": lg.tp_times, "swallowed": lg.swallowed, "drawn": lg.drawn,
+		"natural_actions": lg.natural_actions, "equipped": installed, "stock_ai": true}
+	return out
+
+
+func _install(s: XState, arm: String, tier: int) -> Dictionary:
+	var bound := J.book(s).bound as Dictionary
+	var count := 0
+	var seal_count := 0
+	var rune_count := 0
+	var slots_out := []
+	var members := s.battle_members()
+	var helper := s.helper()
+	if helper != null:
+		members = members + [helper]
+	for i in members.size():
+		var a: XActor = members[i]
+		var fslot := a.equip_slots().find(13)
+		var bases := J.legal_bases(a.actor_id)
+		if fslot < 0 or bases.is_empty():
+			failed = true
+			push_error("T606 测试队缺本命法宝位")
+			continue
+		var it := XGear.template("armor", int(bases[0]))
+		if it.is_empty() or not a.can_equip(it):
+			failed = true
+			push_error("T606 测试队本命不合法")
+			continue
+		it.instanceId = "t606_%d" % i
+		if XMagicWeapon.is_magic(it):
+			it.level = XMagicWeapon.max_level_in(it, s)
+			it.exp = 0.0
+		var slots: Array = []
+		if i < 4:
+			if arm in ["yihen", "current", "stable", "bold"]:
+				slots = MIXED[i].slice(0, J.slot_count(tier))
+			elif arm.ends_with("_head"):
+				slots = HEAD[i]
+			elif arm in ["carrier", "manying", "juyi"] and i == 0:
+				slots = ["suiji"] if arm == "carrier" else ["suiji", arm]
+			elif arm in CASE_KEYS:
+				var holder: int = {"canguang": 1, "tunyan": 2, "dangzai": 3}.get(arm, 0)
+				if i == holder:
+					slots = [arm]
+		slots_out.append(slots)
+		it[J.FIELD] = {"tier": tier, "slots": slots.map(func(k): return {
+			"key": k, "tone": "nong" if arm.ends_with("_head") else "dan"})}
+		a.equips[fslot] = it
+		bound[str(a.actor_id)] = it.instanceId
+		count += 1
+		if alternate and i < 4 and _put_runeword(a, i):
+			rune_count += 1
+		for eq in a.equips:
+			if XTianqiQiyinEquip.is_qiyin(eq):
+				seal_count += 1
+		a.param_mark_dirty()
+		a.refresh_passive()
+		a.recover_all()
+	return {"bound": count, "seals": seal_count, "runewords": rune_count, "slots": slots_out}
+
+
+func _put_runeword(a: XActor, i: int) -> bool:
+	var bench := RW_BENCH.new()
+	var rid: int = bench._pick_slot_rw(a, i)
+	bench.free()
+	var rec := XTianqiRunewords.recipe_by_id(rid)
+	if rec.is_empty():
+		return false
+	for eq in a.equips:
+		if eq is Dictionary and str(eq.get("kind", "")) == str(rec.slot) and not XTianqiQiyinEquip.is_qiyin(eq):
+			eq["runewords"] = [rid]
+			eq["runewordName"] = str(rec.name)
+			eq["_rw_clean"] = true
+			return true
+	return false
+
+
+func _equip_actor(s: XState, a: XActor, tpl: String, diff: String, role: String, f: int, lv: int, rng: RandomNumberGenerator, qstream: XRandomStream, preferred_weapon := "") -> Array:
+	if gear_floor >= 31 and keep_seals and diff not in ["xunchang", "jianxian"]:
+		return super(s, a, tpl, diff, role, f, lv, rng, qstream, preferred_weapon)
+	var L := XTianqiDrop.level_of(f) if f <= 30 else 80
+	var grade := XTianqiDrop.gate_grade(f) if f <= 30 else 5
+	var win: int = {"xunchang": 15, "jianxian": 10, "jiusi": 5, "lianyu": 5, "zhengdao": 0}[diff]
+	var w := K.main_weights(a)
+	var slots := a.equip_slots()
+	for i in slots.size():
+		var et := int(slots[i])
+		if et in [13, 16, 17] or not XTianqiGear.open_type(et):
+			continue
+		var lo := mini(L, lv) if (diff == "lianyu" and et == 1) else mini(L, lv) - win
+		var high := 1 if ((diff == "jiusi" and et in [1, 4, 7]) or diff in ["lianyu", "zhengdao"]) else 0
+		var id := "t606_gear_%d_%d" % [a.actor_id, i]
+		var item := _pick_db_item(a, et, role, w, lo, mini(lv, L), mini(5, grade + high), mini(5, grade + high), id)
+		if item.is_empty():
+			item = _pick_db_item(a, et, role, w, maxi(1, lo - 10), mini(lv, L), maxi(2, grade - 1), mini(5, grade + high), id)
+		if not item.is_empty():
+			XTianqiAffixRoll.apply(item, s, func(): return rng.randf())
+			a.equips[i] = item
+	return []
+
+
+func _apply_growth(s: XState, a: XActor, tpl: String, role: String, fill_secrets := true) -> void:
+	if gear_floor >= 31 and str(s.flags.tianqi.difficulty) != "xunchang":
+		super(s, a, tpl, role, fill_secrets)
+		return
+	var ratio: float = {"xunchang": 0.40, "jianxian": 0.55, "jiusi": 0.70, "lianyu": 0.80, "zhengdao": 0.95}[s.flags.tianqi.difficulty]
+	for sid in a.skill_ids:
+		var mx := XSkillMastery.max_level(int(sid))
+		if mx > 0:
+			XSkillMastery.set_level(a, int(sid), maxi(1, floori(float(mx) * ratio)))
+	_learn_secrets_cached(a, ratio)
+	if tpl in ["C", "D"] and gear_floor >= 16 and role == "输出":
+		var sc := XTianqiTrumpet.scroll(2)
+		if not sc.is_empty() and XTianqiTrumpet.limit(a) > 0:
+			a.learn_skill(int(sc.skill))
+
+
+func _before(event: String, _logic, c: Dictionary) -> void:
+	match event:
+		"incoming": c.t606_before_hit = float(c.value)
+		"natural": c.t606_before_tp = float(c.a.tp)
+
+
+func _after(event: String, logic: Metrics, c: Dictionary) -> void:
+	match event:
+		"incoming":
+			logic.incoming += float(c.t606_before_hit)
+			var prevented := float(c.t606_before_hit) - float(c.value)
+			if prevented > 0:
+				logic.blocked += prevented
+				logic.blocks += 1
+		"state", "debuff":
+			logic.swallowed += int(bool(c.swallow))
+		"natural":
+			var gained := maxf(0.0, float(c.a.tp) - float(c.t606_before_tp))
+			logic.tp_gained += gained
+			logic.tp_times += int(gained > 0.0)
+		"action_end":
+			logic.natural_actions += int(bool(c.frame.get("natural", false)))
+
+
+func _fight_wild(s: XState, sd: int, lg: Metrics) -> Dictionary:
+	# 20 层地图第一组常见三怪。原场景取地图的随机遇敌候选，剥离遇敌抽签。
+	var map := XDB.map(116)
+	var troop := int(map.encounterList[0].troopId)
+	XState._become_current(s)
+	seed(sd + 55555)
+	lg.setup(troop, s, XBattleRandom.create(str(s.random_master)))
+	lg.auto = true
+	var hp0 := 0.0
+	for e in lg.enemies:
+		hp0 += maxf(0.0, e.hp)
+	var done := 0
+	for _r in max_turns:
+		if lg.is_over():
+			break
+		lg.start_turn()
+		lg.take_turn_start_logs()
+		for _a in 120:
+			var u := lg.next_subject()
+			if u == null or lg.is_over():
+				break
+			var cmd := lg.decide(u)
+			lg.act(u, cmd[0], cmd[1])
+		if not lg.is_over():
+			lg.end_turn()
+		done += 1
+	var left := 0.0
+	for e in lg.enemies:
+		left += maxf(0.0, e.hp)
+	var won := lg.is_won()
+	var lost := lg.is_lost()
+	var falls_total := 0
+	for v in lg.falls.values():
+		falls_total += int(v)
+	var dead := lg.actors.filter(func(a): return a.is_dead()).size()
+	lg.end_battle(0 if won else 2)
+	return {"won": won, "lost": lost, "timeout": not won and not lost, "turns": done, "deaths": dead,
+		"falls_total": falls_total, "enemy_hp_left_pct": left / maxf(1.0, hp0)}
