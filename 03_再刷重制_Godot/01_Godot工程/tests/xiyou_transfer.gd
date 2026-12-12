@@ -70,7 +70,7 @@ func _run() -> void:
 	check("preview_random_elite_original", elite > 1.0 and seen.keys().size() == 2 and seen.has(snappedf(base, 0.0001)) and seen.has(snappedf(base * elite, 0.0001)), [seen.keys(), elite])
 	check("preview_fixed_normal", is_equal_approx(XMapTransfer.drop_item_rate(s, enemies[0]), base), XMapTransfer.drop_item_rate(s, enemies[0]))
 	check("preview_extra_enemies", XMapTransfer.preview_enemies(220).map(func(e): return int(e.id)) == [1, 475])
-	check("format_hp", [100.0, 10000.0, 12345.0, 15000.0, 123456789.0].map(XMapTransfer.format_hp) == ["100", "1万", "1.23万", "1.5万", "1.23亿"])
+	check("format_hp", [100.0, 10000.0, 12345.0, 15000.0, 123456789.0].map(XMapTransfer.format_hp) == ["100", "1万", "1.23万", "1.5万", "1.23×10⁸"])
 	var img := Image.create_from_data(3, 1, false, Image.FORMAT_RGBA8, PackedByteArray([200, 100, 50, 255, 255, 0, 0, 255, 12, 200, 77, 255]))
 	var h1 := XMapTransfer.rotate_hue(img, 90)
 	var h2 := XMapTransfer.rotate_hue(img, 250)
