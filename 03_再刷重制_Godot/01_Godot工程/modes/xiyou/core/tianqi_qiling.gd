@@ -354,9 +354,9 @@ static func element_of(logic, t, elements: Array) -> Dictionary:
 	return best if not best.is_empty() else {"rate": 1.0, "element": 0}
 
 
-## 单下最终上限（四条共用）：scale_direct(主攻×300%)，和攻击系数型同一把尺（T599 协调定 A）
-static func hit_cap(a, t, atk: float) -> float:
-	return floorf(XTianqiNoX6.scale_direct(a, t, floorf(atk * float(XTianqiJinran.data().get("hit_cap_pct", 300)) / 100.0)))
+## 单下最终上限：词条可覆盖默认档，和攻击系数型走同一套直接伤害缩放。
+static func hit_cap(a, t, atk: float, key := "") -> float:
+	return floorf(XTianqiNoX6.scale_direct(a, t, floorf(atk * XTianqiJinran.hit_cap_pct(key) / 100.0)))
 
 
 ## 器灵的合成招：type 1、必中、无消耗无效果。只给目标的受击状态看（元素、是不是生命伤害）
@@ -391,7 +391,7 @@ static func settle(logic, a, t, raw: float, opts: Dictionary, el: Dictionary, sk
 	v = maxf(0.0, v - XTianqiLedger.boss_mech_state_flat(t, int(el.element)) * XTianqiNoX6.flat_unit(a, t))
 	v = XDamage.apply_state_effects(v, skill, a, t, [], "react", true, false, logic._state_context(a, skill, t))
 	var snap: Dictionary = opts.get("snap", {})
-	_cap = hit_cap(a, t, float(snap.get("atk", main_attack(a))))
+	_cap = hit_cap(a, t, float(snap.get("atk", main_attack(a))), str(opts.get("key", "")))
 	return floorf(clampf(v, 0.0, _cap))
 
 

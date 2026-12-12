@@ -2477,6 +2477,10 @@ def jinran_rules(t: dict) -> list:
         if not (isinstance(a.get('name'), str) and a['name']):
             bad.append('affixes.%s 缺 name' % k)
         ints('affixes.%s.weight' % k, a.get('weight'), 0)
+        if 'hit_cap_pct' in a:
+            if a.get('kind') != 'chushou':
+                bad.append('affixes.%s.hit_cap_pct 只适用于出手词条' % k)
+            ints('affixes.%s.hit_cap_pct' % k, a['hit_cap_pct'], 1)
         for f in ('amp', 'turns', 'times'):
             if f not in a and f != 'amp':
                 continue

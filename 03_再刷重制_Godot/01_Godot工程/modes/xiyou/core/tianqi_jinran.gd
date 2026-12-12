@@ -102,6 +102,10 @@ static func affix(key: String) -> Dictionary:
 	return v if v is Dictionary else {}
 
 
+static func hit_cap_pct(key: String) -> int:
+	return int(affix(key).get("hit_cap_pct", data().get("hit_cap_pct", 300)))
+
+
 ## 第 slot 格本身能出的词条（不看别格）：第 1 格只出行为类（3.6），第 2、3 格十条都可出
 static func base_pool(slot: int) -> Array:
 	if slot != 1:

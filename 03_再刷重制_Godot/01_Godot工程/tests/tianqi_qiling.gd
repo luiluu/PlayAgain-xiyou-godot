@@ -264,12 +264,16 @@ func _cap_and_overflow() -> void:
 	_check("3_cap_attack", Q.settle(lg, a, d, Q.raw_attack(a, 375), {}, none, Q.item()) == cap \
 		and Q.settle(lg, a, d, Q.raw_attack(a, 150), {}, none, Q.item()) < cap)
 	_check("3_cap_overflow", Q.settle(lg, a, d, 1e15, {"overflow": true}, none, Q.item()) == cap)
+	var caps := {"suiji": 320, "suihen": 650, "yishi": 300, "canguang": 300}
+	for key in caps:
+		var expected := floorf(XTianqiNoX6.scale_direct(a, d, floorf(Q.main_attack(a) * int(caps[key]) / 100.0)))
+		_check("3_cap_" + key, Q.settle(lg, a, d, 1e15, {"key": key}, none, Q.item()) == expected)
 	var snap := {"atk": Q.main_attack(a) * 2.0, "elements": []}
 	_check("3_cap_snapshot", _near(Q.settle(lg, a, d, 1e15, {"overflow": true, "snap": snap}, none, Q.item()), cap * 2.0))
 	_set_slots(lg.state, a.actor_id, 4, [_e("suihen", "nong"), null, null])
 	Q.add_bonus(lg, a, "manying", 30)
 	Q.add_bonus(lg, a, "juyi", 18)
-	_check("3_pool_cap50", Q.amp(lg, a, "suihen") == 375, Q.amp(lg, a, "suihen"))
+	_check("3_pool_cap50", Q.amp(lg, a, "suihen") == floori(J.base_amp("suihen", 4) * 1.5), Q.amp(lg, a, "suihen"))
 	# 4 溢噬：来源侧不再乘（不过 scale_direct），接收侧乘元素有效率
 	var small := floorf(cap * 0.2)
 	_check("4_no_source_again", Q.base_value(a, d, small, 1.0, true) == small)

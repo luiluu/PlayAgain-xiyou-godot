@@ -70,7 +70,7 @@ func _buzhu() -> void:
 	lg.start_turn()
 	for x in lg.actors:
 		x.tp = 10.0
-	_check("bz_轮到就补", _until(lg, a) and a.tp == 25.0, a.tp)
+	_check("bz_轮到就补", _until(lg, a) and a.tp == 26.0, a.tp)
 	a.tp = 10.0
 	G.on_event("natural", lg, {"a": a, "logs": []})
 	_check("bz_同一自然回合再发也不补", a.tp == 10.0, a.tp)
@@ -82,7 +82,7 @@ func _buzhu() -> void:
 	lg.current_order.push_front(a)
 	_check("bz_再动不补", is_same(lg.next_subject(), a) and a.tp == 10.0, a.tp)
 	lg.act(a, _plain(), lg.enemies[0])
-	_check("bz_再动行动不补", a.tp < 25.0 and Q.natural_no(lg, a) == 1, a.tp)
+	_check("bz_再动行动不补", a.tp < 26.0 and Q.natural_no(lg, a) == 1, a.tp)
 	# 还没轮到、先被插队再动：不补；自己那次照补
 	lg.end_turn()
 	lg.start_turn()
@@ -90,9 +90,9 @@ func _buzhu() -> void:
 	lg.current_order.push_front(a)
 	var b1 = lg.next_subject()
 	var t1: float = a.tp
-	_check("bz_插队不补自然补", is_same(b1, a) and t1 == 10.0 and _until(lg, a) and a.tp == 25.0, [t1, a.tp])
+	_check("bz_插队不补自然补", is_same(b1, a) and t1 == 10.0 and _until(lg, a) and a.tp == 26.0, [t1, a.tp])
 	# 门槛、上限、死人
-	for row in [[29.0, 44.0], [30.0, 30.0], [31.0, 31.0]]:
+	for row in [[31.0, 47.0], [32.0, 32.0], [33.0, 33.0]]:
 		lg.end_turn()
 		lg.start_turn()
 		a.tp = row[0]
@@ -105,13 +105,13 @@ func _buzhu() -> void:
 		lg.start_turn()
 		a.tp = 0.0
 		_until(lg, a)
-		_check("bz_幅度%d" % t, a.tp == [5.0, 8.0, 10.0, 15.0][t - 1], a.tp)
+		_check("bz_幅度%d" % t, a.tp == [6.0, 9.0, 12.0, 16.0][t - 1], a.tp)
 		lg.end_battle(0)
 	lg = _begin([[_e("buzhu", "nong")]])
 	lg.start_turn()
 	lg.actors[0].tp = 0.0
 	_until(lg, lg.actors[0])
-	_check("bz_浓", lg.actors[0].tp == 18.0, lg.actors[0].tp)
+	_check("bz_浓", lg.actors[0].tp == 20.0, lg.actors[0].tp)
 	lg.end_battle(0)
 
 
@@ -141,7 +141,7 @@ func _buzhu_loop() -> void:
 					left -= 1
 					lg.current_order.push_front(b)
 		lg.end_turn()
-	_check("bz_高速不循环", acts >= 120 and empty == 3 and got.size() == 4 and got.values().all(func(v): return v == 45.0), [acts, got.values()])
+	_check("bz_高速不循环", acts >= 120 and empty == 3 and got.size() == 4 and got.values().all(func(v): return v == 48.0), [acts, got.values()])
 	lg.end_battle(0)
 
 
@@ -274,8 +274,8 @@ func _dangzai() -> void:
 	lg.start_turn()
 	var a: XActor = lg.actors[0]
 	var t: XActor = lg.actors[1]
-	var line := t.mhp * 30.0 / 100.0
-	_check("dz_刚好三成不挡", Q.incoming(lg, lg.enemies[0], t, line) == line and Q.left(lg, a, "dangzai", 3) == 3)
+	var line := t.mhp * 26.0 / 100.0
+	_check("dz_刚到阈值不挡", Q.incoming(lg, lg.enemies[0], t, line) == line and Q.left(lg, a, "dangzai", 3) == 3)
 	_check("dz_自己不挡", _dz(lg, a, 60.0) == floorf(a.mhp * 0.6))
 	var v := floorf(t.mhp * 0.4)
 	_check("dz_挡一半", _near(Q.incoming(lg, lg.enemies[0], t, v), v - floorf(v * 0.5)) and Q.left(lg, a, "dangzai", 3) == 2)
@@ -289,7 +289,7 @@ func _dangzai() -> void:
 		v = floorf(t.mhp * 0.4)
 		var n := 0
 		var got := Q.incoming(lg, lg.enemies[0], t, v)
-		_check("dz_幅度%d" % k, _near(got, v - floorf(v * [20, 30, 40, 50][k - 1] / 100.0)), got)
+		_check("dz_幅度%d" % k, _near(got, v - floorf(v * [24, 33, 42, 50][k - 1] / 100.0)), got)
 		n = 1
 		while Q.incoming(lg, lg.enemies[0], t, v) < v:
 			n += 1
@@ -306,7 +306,7 @@ func _dangzai() -> void:
 	var b: XActor = lg.actors[1]
 	t = lg.actors[2]
 	v = floorf(t.mhp * 0.4)
-	_check("dz_取最高只一个", _near(Q.incoming(lg, lg.enemies[0], t, v), v - floorf(v * 0.37)) and Q.left(lg, a, "dangzai", 2) == 2 and Q.left(lg, b, "dangzai", 2) == 1)
+	_check("dz_取最高只一个", _near(Q.incoming(lg, lg.enemies[0], t, v), v - floorf(v * 0.41)) and Q.left(lg, a, "dangzai", 2) == 2 and Q.left(lg, b, "dangzai", 2) == 1)
 	_dz(lg, t, 40.0)
 	_dz(lg, t, 40.0)
 	_dz(lg, t, 40.0)
@@ -332,7 +332,7 @@ func _dangzai_order() -> void:
 		x.hp = x.mhp
 		x.shield = 0.0
 	t.hp = floorf(t.mhp * 0.5)
-	# 殉印先分走一半：50% 的一下分完只剩 25%，够不到三成线，不挡
+	# 殉印先分走一半：50% 的一下分完只剩 25%，够不到 26% 的线，不挡
 	QE._store(lg).fx[g] = {"guard_lowest_ally": {"share_pct": 50}}
 	var h := t.hp
 	_hp(lg, e, t, floorf(t.mhp * 0.5))
@@ -379,7 +379,7 @@ func _dangzai_brand() -> void:
 	_until(lg, a)
 	var tp: float = a.tp
 	lg.act(a, null, null)
-	_check("bz_发作照补一次", tp == 15.0 and Q.natural_no(lg, a) == 1, tp)
+	_check("bz_发作照补一次", tp == 16.0 and Q.natural_no(lg, a) == 1, tp)
 	lg.end_battle(0)
 
 
@@ -394,8 +394,8 @@ func _manying() -> void:
 		var lg := _begin([[_e("suiji"), _e("buzhu", "nong"), _e("manying", "nong")]], 4, func(s, all): _level(s, all[0], XMagicWeapon.max_level_in(J.bound_item(s, all[0].actor_id), s) + row[0]))
 		var a: XActor = lg.actors[0]
 		var it = J.bound_item(lg.state, a.actor_id)
-		_check("my_%s" % ("满级" if row[0] == 0 else "差一级"), XMagicWeapon.max_level_in(it, lg.state) > 1 and Q.amp(lg, a, "suiji") == 80 * (100 + row[1]) / 100, [XMagicWeapon.level_of(it), Q.amp(lg, a, "suiji")])
-		_check("my_加浓封顶_%d" % row[1], Q.amp(lg, a, "buzhu") == 15 * (100 + mini(50, row[1] + 25)) / 100, Q.amp(lg, a, "buzhu"))
+		_check("my_%s" % ("满级" if row[0] == 0 else "差一级"), XMagicWeapon.max_level_in(it, lg.state) > 1 and Q.amp(lg, a, "suiji") == J.base_amp("suiji", 4) * (100 + row[1]) / 100, [XMagicWeapon.level_of(it), Q.amp(lg, a, "suiji")])
+		_check("my_加浓封顶_%d" % row[1], Q.amp(lg, a, "buzhu") == 16 * (100 + mini(50, row[1] + 25)) / 100, Q.amp(lg, a, "buzhu"))
 		_check("my_不放大自己_%d" % row[1], Q.amp(lg, a, "manying") == 30)
 		lg.end_battle(0)
 	# 没有等级的本命（眼罩）不生效
@@ -408,17 +408,17 @@ func _manying() -> void:
 func _juyi() -> void:
 	var lg := _begin([[_e("suiji"), _e("juyi")], [], [], [], [_e("suiji"), _e("juyi")]])
 	var a: XActor = lg.actors[0]
-	_check("jy_三人", lg.actors.size() == 4 and Q.amp(lg, a, "suiji") == 80 * 118 / 100, Q.amp(lg, a, "suiji"))
+	_check("jy_三人", lg.actors.size() == 4 and Q.amp(lg, a, "suiji") == J.base_amp("suiji", 4) * 124 / 100, Q.amp(lg, a, "suiji"))
 	lg.tianqi_swap(lg.actors[1])
-	_check("jy_换人不重算", Q.amp(lg, a, "suiji") == 80 * 118 / 100)
+	_check("jy_换人不重算", Q.amp(lg, a, "suiji") == J.base_amp("suiji", 4) * 124 / 100)
 	var h: XActor = lg.actors.filter(func(x): return int(x.actor_id) == int(lg.actors[1].actor_id))[0]
-	_check("jy_助力封顶三人", Q.amp(lg, h, "suiji") == 80 * 118 / 100, Q.amp(lg, h, "suiji"))
+	_check("jy_助力封顶三人", Q.amp(lg, h, "suiji") == J.base_amp("suiji", 4) * 124 / 100, Q.amp(lg, h, "suiji"))
 	lg.end_battle(0)
 	lg = _begin([[_e("suiji"), _e("juyi")]], 2, func(s, all):
 		var it: Dictionary = J.bound_item(s, all[1].actor_id)
 		all[1].equips[all[1].equips.find(it)] = {}
 		s.gear.append(it))
-	_check("jy_没穿的不数", Q.amp(lg, lg.actors[0], "suiji") == 45 * 108 / 100, Q.amp(lg, lg.actors[0], "suiji"))
+	_check("jy_没穿的不数", Q.amp(lg, lg.actors[0], "suiji") == 140 * 110 / 100, Q.amp(lg, lg.actors[0], "suiji"))
 	lg.end_battle(0)
 
 
@@ -432,7 +432,8 @@ func _wuding() -> void:
 		seen[k] = int(seen.get(k, 0)) + 1
 		if n < 3:
 			_check("wd_多一条%d" % n, es.size() == 4 and es[-1].tone == "dan" and es[-1].tier == 4, es)
-			_check("wd_只放大抽到的%d" % n, Q.amp(lg, a, "suiji") == 80 and Q.amp(lg, a, "buzhu") == 15 and Q.amp(lg, a, k) == {"suihen": 375, "yishi": 75, "canguang": 150, "tunyan": 2, "dangzai": 75}[k], [k, Q.amp(lg, a, k)])
+			_check("wd_只放大抽到的%d" % n, Q.amp(lg, a, "suiji") == J.base_amp("suiji", 4) and Q.amp(lg, a, "buzhu") == 16
+				and Q.amp(lg, a, k) == (2 if k == "tunyan" else J.base_amp(k, 4) * 150 / 100), [k, Q.amp(lg, a, k)])
 		lg.end_battle(1)
 	seen.keys().sort()
 	_check("wd_只抽行为类没有的", seen.keys().all(func(k): return k in ["suihen", "yishi", "canguang", "tunyan", "dangzai"]) and seen.size() == 5, seen)
@@ -466,7 +467,7 @@ func _wuding() -> void:
 	lg.start_turn()
 	lg.take_turn_start_logs()
 	var sk := _strikes(_act(lg, a, _plain(), lg.enemies[0]), "suiji")
-	_check("wd_出手", sk.size() == 1 and Q.amp(lg, a, "suiji") == 120, sk.size())
+	_check("wd_出手", sk.size() == 1 and Q.amp(lg, a, "suiji") == J.base_amp("suiji", 4) * 150 / 100, sk.size())
 	var h := lg.tianqi_swap(a)
 	_check("wd_换上的也有", Q.entries(lg, h).size() == 2 and Q.entries(lg, a).is_empty(), Q.entries(lg, h))
 	# 改成别的词条就没了（洗掉无定）

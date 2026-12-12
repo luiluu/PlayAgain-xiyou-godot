@@ -91,7 +91,7 @@ func _suiji_single() -> void:
 	var lg := _with(["suiji"])
 	var a: XActor = lg.actors[0]
 	var e: XEnemy = lg.enemies[0]
-	var want := Q.settle(lg, a, e, Q.raw_attack(a, 80), {}, Q.element_of(lg, e, Q.weapon_elements(a)), Q.item())
+	var want := Q.settle(lg, a, e, Q.raw_attack(a, J.base_amp("suiji", 4)), {"key": "suiji"}, Q.element_of(lg, e, Q.weapon_elements(a)), Q.item())
 	var logs := _act(lg, a, _plain(1, 3), e)
 	var s := _strikes(logs)
 	_check("sj_多段只一下", _own(logs) >= 3 and s.size() == 1 and is_same(s[0].target, e) and s[0].qiling.key == "suiji" and _near(float(s[0].hp), want), [_own(logs), s.size(), want, s[0].hp if s else null])
@@ -111,9 +111,10 @@ func _suiji_single() -> void:
 	_check("sj_第一次没打人不补", _strikes(logs).is_empty())
 	lg.end_battle(0)
 	for t in [1, 2, 3, 4]:
-		_check("sj_幅度%d" % t, J.amp({"key": "suiji", "tone": "dan"}, t) == [30, 45, 60, 80][t - 1] and J.amp({"key": "suihen", "tone": "dan"}, t) == [100, 150, 200, 250][t - 1] \
-			and J.amp({"key": "yishi", "tone": "dan"}, t) == [20, 30, 40, 50][t - 1] and J.amp({"key": "canguang", "tone": "dan"}, t) == [40, 60, 80, 100][t - 1] \
-			and int(J.affix("canguang").turns[t - 1]) == [1, 2, 2, 3][t - 1])
+		_check("sj_幅度%d" % t, J.amp({"key": "suiji", "tone": "dan"}, t) == [95, 140, 155, 180][t - 1] \
+			and J.amp({"key": "suihen", "tone": "dan"}, t) == [220, 310, 350, 410][t - 1] \
+			and J.amp({"key": "yishi", "tone": "dan"}, t) == [25, 35, 45, 55][t - 1] and J.amp({"key": "canguang", "tone": "dan"}, t) == [75, 110, 150, 195][t - 1] \
+			and int(J.affix("canguang").turns[t - 1]) == [2, 2, 3, 3][t - 1])
 
 
 func _suiji_multi() -> void:
@@ -166,7 +167,7 @@ func _suiji_not() -> void:
 	# 随击自己不再留痕、不连锁
 	for i in 4:
 		Q._store(lg).get("bag").clear()
-	W._st(lg).marks[a] = {e: {"n": 4, "life": e.life_no}}
+	W._st(lg).marks[a] = {e: {"n": 3, "life": e.life_no}}
 	var logs := _act(lg, a, _plain(), e)
 	var keys := _strikes(logs).map(func(x): return x.qiling.key)
 	_check("sj_碎痕一起不连锁", keys == ["suiji", "suihen"] and W.marks_on(lg, a, e) == 0, keys)
@@ -185,27 +186,26 @@ func _suihen_multi() -> void:
 	lg.act(a, _plain(), e1)
 	_check("sh_换目标不清", W.marks_on(lg, a, e) == 2 and W.marks_on(lg, a, e1) == 1)
 	lg.act(a, _plain(2), e)
-	lg.act(a, _plain(2), e)
-	_check("sh_群攻每个一道", W.marks_on(lg, a, e) == 4 and W.marks_on(lg, a, e1) == 3)
-	var want := Q.settle(lg, a, e, Q.raw_attack(a, 250), {}, Q.element_of(lg, e, Q.weapon_elements(a)), Q.item())
+	_check("sh_群攻每个一道", W.marks_on(lg, a, e) == 3 and W.marks_on(lg, a, e1) == 2)
+	var want := Q.settle(lg, a, e, Q.raw_attack(a, J.base_amp("suihen", 4)), {"key": "suihen"}, Q.element_of(lg, e, Q.weapon_elements(a)), Q.item())
 	var logs := lg.act(a, _plain(), e)
 	var s := _strikes(logs)
-	_check("sh_满五震碎", s.size() == 1 and s[0].qiling.key == "suihen" and is_same(s[0].target, e) and W.marks_on(lg, a, e) == 0 and _near(float(s[0].hp), want), [s.size(), want])
+	_check("sh_满四震碎", s.size() == 1 and s[0].qiling.key == "suihen" and is_same(s[0].target, e) and W.marks_on(lg, a, e) == 0 and _near(float(s[0].hp), want), [s.size(), want])
 	# 同一自然回合第二个满痕的：留着，等下个自然回合
 	lg.act(a, _plain(), e1)
 	logs = lg.act(a, _plain(), e1)
-	_check("sh_一回合一次", W.marks_on(lg, a, e1) == 5 and _strikes(logs).is_empty(), W.marks_on(lg, a, e1))
+	_check("sh_一回合一次", W.marks_on(lg, a, e1) == 4 and _strikes(logs).is_empty(), W.marks_on(lg, a, e1))
 	logs = lg.act(a, _plain(), e1)
-	_check("sh_封顶五道", W.marks_on(lg, a, e1) == 5 and _strikes(logs).is_empty())
+	_check("sh_封顶四道", W.marks_on(lg, a, e1) == 4 and _strikes(logs).is_empty())
 	_next(lg)
 	logs = _act(lg, a, _plain(), e1)
 	_check("sh_下回合震碎", _strikes(logs).size() == 1 and W.marks_on(lg, a, e1) == 0)
 	# 两个同时满：只震第一个
 	_next(lg)
-	W._st(lg).marks[a] = {e: {"n": 4, "life": e.life_no}, e1: {"n": 4, "life": e1.life_no}}
+	W._st(lg).marks[a] = {e: {"n": 3, "life": e.life_no}, e1: {"n": 3, "life": e1.life_no}}
 	logs = _act(lg, a, _plain(2), e)
 	s = _strikes(logs)
-	_check("sh_群攻只震一个", s.size() == 1 and W.marks_on(lg, a, e) + W.marks_on(lg, a, e1) == 5, s.size())
+	_check("sh_群攻只震一个", s.size() == 1 and W.marks_on(lg, a, e) + W.marks_on(lg, a, e1) == 4, s.size())
 	lg.end_battle(0)
 
 
@@ -230,7 +230,7 @@ func _suihen_reset() -> void:
 	_check("sh_零血救回清", e.is_alive() and W.marks_on(lg, a, e) == 0)
 	lg.act(a, _plain(), e)
 	# 打死满痕的：不震、不占次数
-	W._st(lg).marks[a][e].n = 4
+	W._st(lg).marks[a][e].n = 3
 	e.hp = 1.0
 	var logs := lg.act(a, _plain(1, 1, "1000"), e)
 	_check("sh_打死了不震", e.is_dead() and _strikes(logs).is_empty() and Q.left(lg, a, "suihen@%d" % Q.natural_no(lg, a), 1) == 1)
@@ -261,7 +261,7 @@ func _yishi_kill() -> void:
 	var want := 0.0
 	if not s.is_empty():
 		var t: XEnemy = s[0].target
-		want = minf(floorf(Q.base_value(a, t, floorf(over * 0.5), Q.element_of(lg, t, Q.weapon_elements(a)).rate, true)), Q.hit_cap(a, t, Q.main_attack(a)))
+		want = minf(floorf(Q.base_value(a, t, floorf(over * 0.55), Q.element_of(lg, t, Q.weapon_elements(a)).rate, true)), Q.hit_cap(a, t, Q.main_attack(a), "yishi"))
 	_check("ys_打倒出手", e.is_dead() and s.size() == 1 and s[0].qiling.key == "yishi" and not is_same(s[0].target, e) and float(s[0].hp) > 0.0 and _near(float(s[0].hp), want), [s.size(), over, want, s[0].hp if s else null])
 	# 同一自然回合第二个：不再出
 	lg.end_battle(0)
@@ -389,7 +389,7 @@ func _canguang() -> void:
 	_dead(lg, a)
 	a.param_refresh()
 	var g: Dictionary = W._st(lg).ghosts.get(a, {})
-	_check("cg_快照", not g.is_empty() and float(g.snap.atk) == atk and int(g.left) == 3 and int(g.pct) == 100, [g, atk, Q.main_attack(a)])
+	_check("cg_快照", not g.is_empty() and float(g.snap.atk) == atk and int(g.left) == 3 and int(g.pct) == 195, [g, atk, Q.main_attack(a)])
 	_check("cg_不算活人", not lg.alive(lg.actors).has(a) and not lg.is_lost())
 	var n := []
 	for i in 4:
@@ -405,7 +405,7 @@ func _canguang() -> void:
 	for t in [1, 2, 3, 4]:
 		lg = _with(["canguang"], t)
 		_dead(lg, lg.actors[0])
-		_check("cg_回合%d" % t, int(W._st(lg).ghosts[lg.actors[0]].left) == [1, 2, 2, 3][t - 1])
+		_check("cg_回合%d" % t, int(W._st(lg).ghosts[lg.actors[0]].left) == [2, 2, 3, 3][t - 1])
 		lg.end_battle(0)
 
 
@@ -483,8 +483,8 @@ func _deployed() -> void:
 	_check("dp_换下没词条", W.marks_on(lg, a, e) == 3)
 	_check("dp_换上的有", _strikes(_act(lg, h, _plain(), e), "suiji").size() == 1)
 	lg.tianqi_swap(h)
-	lg.act(a, _plain(), e)
-	_check("dp_换回接着攒", W.marks_on(lg, a, e) == 4, W.marks_on(lg, a, e))
+	var logs := lg.act(a, _plain(), e)
+	_check("dp_换回接着攒", _strikes(logs, "suihen").size() == 1 and W.marks_on(lg, a, e) == 0, logs.size())
 	_dead(lg, h)
 	_check("dp_后备倒下没残光", W._st(lg).ghosts.is_empty())
 	lg.end_battle(0)

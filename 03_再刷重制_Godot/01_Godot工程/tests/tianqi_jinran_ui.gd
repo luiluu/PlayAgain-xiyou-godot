@@ -192,8 +192,12 @@ func _text() -> void:
 		for t in range(1, 5):
 			var d := T.entry_desc(_e(k), t)
 			_check("desc_%s_%d" % [k, t], d != "" and not d.contains("{") and d.contains(str(T.shown_amp(_e(k), t))), d)
-	_check("desc_nong", T.entry_desc(_e("suiji", "nong"), 2).contains("56%"), T.entry_desc(_e("suiji", "nong"), 2))
-	_check("desc_hit_cap", T.shown_amp(_e("suihen", "nong"), 4) == int(J.data().hit_cap_pct), T.shown_amp(_e("suihen", "nong"), 4))
+	_check("desc_nong", T.entry_desc(_e("suiji", "nong"), 2).contains("175%"), T.entry_desc(_e("suiji", "nong"), 2))
+	var breach: Dictionary = J.affix("suihen")
+	var saved_amp: Array = breach.amp
+	breach.amp = [220, 310, 350, 900]
+	_check("desc_hit_cap", T.shown_amp(_e("suihen", "nong"), 4) == 650, T.shown_amp(_e("suihen", "nong"), 4))
+	breach.amp = saved_amp
 	_check("desc_dangzai_cap", T.shown_amp(_e("dangzai", "nong"), 4) == 50)
 	var row: Dictionary = J.data().affixes.suiji
 	var old: Array = row.amp
