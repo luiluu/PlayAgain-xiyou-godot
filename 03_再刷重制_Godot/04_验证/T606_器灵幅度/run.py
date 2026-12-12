@@ -16,7 +16,7 @@ SUITES = ("singles", "packs", "lines", "runes")
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--jobs", type=int, choices=(1, 2), default=2)
-    parser.add_argument("--suite", nargs="+", choices=(*SUITES, "pilot", "audit", "round2", "quality"), default=SUITES)
+    parser.add_argument("--suite", nargs="+", choices=(*SUITES, "pilot", "audit", "round2", "quality", "tables"), default=SUITES)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--seeds", type=int, default=20)
     parser.add_argument("--seed-from", type=int, default=1)

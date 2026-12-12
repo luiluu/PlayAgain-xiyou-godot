@@ -16,6 +16,7 @@ const ROUND_TWO := {
 	"firm": {"suiji": [95, 140, 145, 160], "suihen": [220, 310, 320, 365]},
 }
 const AUDIT_SEEDS := {"X": [3], "A": [7, 9, 19], "C": [1]}
+const J0_BASES := [137, 48, 122, 127, 140, 141, 142, 144, 145, 4525, 4554, 4578, 7912]
 const BOLD := {
 	"suiji": [125, 185, 255, 330], "suihen": [280, 400, 540, 680],
 	"yishi": [30, 40, 55, 65], "canguang": [95, 145, 200, 260],
@@ -111,6 +112,9 @@ func _ready() -> void:
 
 
 func _run() -> void:
+	if suite == "tables":
+		_audit_tables()
+		return
 	XMessageBox.auto = true
 	XEnemy.force_roll = 100.0
 	var tmp_crown := OS.get_cache_dir().path_join("t606_crown_%d_%d.json" % [OS.get_process_id(), Time.get_ticks_usec()])
@@ -164,6 +168,39 @@ func _run() -> void:
 	J.ENABLED = false
 	_cleanup_crown(tmp_crown, prev_crown)
 	get_tree().quit(2 if failed else 0)
+
+
+func _audit_tables() -> void:
+	var pools := []
+	for tpl in DIFFS:
+		var s := XTianqi.start_new_game(3, DIFFS[tpl], [])
+		XTianqi.take_pending()
+		XState._become_current(s)
+		J.ENABLED = true
+		for spot in XTreasureMap.spots():
+			if not spot is Dictionary:
+				continue
+			var items: Array = spot.item.filter(func(i): return not s.item_gain_blocked(int(i)))
+			var used := XTreasureMap.V029_SPECS.any(func(sp): return int(spot.id) >= sp[2] and int(spot.id) <= sp[3])
+			used = used and not (spot.item.is_empty() or spot.armor.is_empty() or spot.weapon.is_empty() or spot.common.is_empty())
+			pools.append({"difficulty": DIFFS[tpl], "spot": spot.id, "batch": used,
+				"raw_length": spot.item.size(), "filtered_length": items.size(),
+				"length_with_jinran": items.size() + int(not items.is_empty() and J.treasure_item_id(s) > 0)})
+	var gear := []
+	for id in J0_BASES:
+		var base := XDB.rec("Armors", id)
+		var view: Dictionary = XTianqiSkills.gear_view(base)
+		gear.append({"name": view.get("name", ""), "lookup_ok": not view.is_empty(),
+			"note_changed": view.get("note", "") != base.get("note", ""),
+			"description_changed": view.get("description", "") != base.get("description", ""),
+			"traits_changed": view.get("traits", []) != base.get("traits", [])})
+	var file := FileAccess.open(out_path, FileAccess.WRITE)
+	if file == null:
+		get_tree().quit(2)
+		return
+	file.store_string(JSON.stringify({"pools": pools, "gear": gear}))
+	file.close()
+	get_tree().quit()
 
 
 func _teams(tpl: String) -> Array:
