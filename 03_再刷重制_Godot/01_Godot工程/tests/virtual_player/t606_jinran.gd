@@ -74,7 +74,7 @@ class Metrics extends VPLogic:
 		hits[key] = int(hits.get(key, 0)) + 1
 		var share := removed / maxf(1.0, t.mhp)
 		if share > float(max_hit.get(key, 0.0)):
-			peak_strikes[key] = {"host": u.name(), "target": t.name(), "turn": turn,
+			peak_strikes[key] = {"host": u.display_name(), "target": t.display_name(), "turn": turn,
 				"removed": removed, "target_mhp": t.mhp, "before_hp": hp,
 				"raw": raw, "recorded": result.record_hp}
 		max_hit[key] = maxf(float(max_hit.get(key, 0.0)), share)
@@ -314,7 +314,7 @@ func _sample(tpl: String, f: int, encounter: String, team: Dictionary, sd: int, 
 		own_dmg += float(b.own)
 		recorded += float(b.qiling)
 		lg.max_host_share = maxf(lg.max_host_share, float(b.share))
-		b.merge({"name": a.name(), "denominator": float(b.own) + float(b.qiling),
+		b.merge({"name": a.display_name(), "denominator": float(b.own) + float(b.qiling),
 			"net_by_affix": lg.host_strikes.get(a.actor_id, {})})
 		hosts.append(b)
 	var out := {"suite": ("lines" if suite == "runes" else suite), "template": tpl, "floor": f, "encounter": encounter, "line": ln,
