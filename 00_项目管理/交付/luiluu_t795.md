@@ -16,7 +16,7 @@
 
 ## 验证
 
-- 专项覆盖百万边界、负数、进位、京垓级与有限浮点上界、非有限值、两种设置、设置落盘重读、天启隔离、真实字体字形、道具堆叠豁免和显示入口。
+- 专项 `xiyou_t795_numbers` 50/50，真窗口截图轮 54/54。覆盖百万边界、负数、进位、京垓级与有限浮点上界、非有限值、两种设置、设置落盘重读、天启隔离、真实字体字形、道具堆叠豁免和显示入口。
 - 已通过的回归含 `xiyou_battle_ui` 182/182、`xiyou_boss_hp_bar` 146/146、`xiyou_config_transfer` 67/67、`xiyou_drop_record` 26/26、`xiyou_fabao_card_t588` 130/130、`xiyou_gold_cap` 37/37、`xiyou_options_basic` 148/148、`xiyou_options_misc` 112/112、`xiyou_shop_buy` 8479/8479、`xiyou_shop_multi_sell` 95/95、`xiyou_status_page` 47/47、`xiyou_training` 188/188、`xiyou_ui_skin_hud` 112/112。工具快速回归 25 项通过，发行空壳 0，语法检查 1447 个脚本 0 问题。
 - 本机 `检查.sh --affected 6910d1c7f` 运行记录位于 `03_再刷重制_Godot/04_验证/本地结果/任务/T795-affected.log`。Godot 并发上限 2，全程用 `--audio-driver Dummy`。
 - 没跑云端。按本单要求，云端全量留待换家核查后由总装随合批运行。

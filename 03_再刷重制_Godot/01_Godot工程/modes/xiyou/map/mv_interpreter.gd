@@ -125,7 +125,8 @@ func run() -> void:
 	if _depth == 0 and not parallel:
 		if receipt != null and not receipt.rows.is_empty():
 			var tianqi := XTianqi.active(state())
-			host.toast("宝箱收获：<br>" + "<br>".join(PackedStringArray(receipt.rows.map(func(row): return _receipt_line(row, tianqi))))
+			var lines: Array = receipt.rows.map(func(row): return _receipt_line(row, tianqi))
+			host.toast("宝箱收获：<br>" + "<br>".join(PackedStringArray(lines)))
 		XDungeon.event_finished(state())
 	finished.emit()
 
