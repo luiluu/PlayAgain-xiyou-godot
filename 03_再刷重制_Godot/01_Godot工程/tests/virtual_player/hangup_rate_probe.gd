@@ -75,6 +75,12 @@ func _run() -> void:
 	if int(args.event_repeats) > 0:
 		await _measure_28_event(map, kit)
 		return
+	var exits := [2, 4, 6, 8].filter(func(d): return map.player.can_pass(d))
+	if exits.is_empty() or map.map_data.get("encounterList", []).is_empty():
+		push_error("挂机探针起点不能走动或没有遇敌表")
+		kit.teardown()
+		get_tree().quit(2)
+		return
 	var why := XHangUp.ready_start(s, true, map.player.grid)
 	var f0 := Engine.get_physics_frames()
 	var t0 := Time.get_ticks_msec()
@@ -85,8 +91,10 @@ func _run() -> void:
 	var b_start := 0
 	var b_frames := 0
 	var stopped := ""
+	var visited := {map.player.grid: true}
 	while Engine.get_physics_frames() - f0 < limit:
 		await get_tree().physics_frame
+		visited[map.player.grid] = true
 		var now: bool = map._in_battle
 		if now and not in_b:
 			battles += 1
@@ -105,7 +113,7 @@ func _run() -> void:
 		"fast": args.fast, "seed": args.seed, "start_msg": why, "game_secs": frames / 60.0, "wall_secs": (Time.get_ticks_msec() - t0) / 1000.0,
 		"battles_started": battles, "battles_done": done, "battle_secs_avg": (b_frames / 60.0 / maxi(done, 1)),
 		"per_hour": done * 3600.0 / maxf(frames / 60.0, 1.0), "stopped": stopped, "test_mode": XTestMode.enabled(),
-		"dead": s.members().filter(func(a): return a.is_dead()).map(func(a): return a.display_name())}
+		"visited_cells": visited.size(), "dead": s.members().filter(func(a): return a.is_dead()).map(func(a): return a.display_name())}
 	_write(out, kit)
 
 

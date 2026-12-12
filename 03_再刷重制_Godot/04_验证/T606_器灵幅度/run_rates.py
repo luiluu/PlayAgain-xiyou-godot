@@ -10,13 +10,14 @@ from run import ENV, ROOT
 
 SCENE = "res://tests/virtual_player/hangup_rate_probe.tscn"
 DIFFICULTIES = ("xunchang", "jianxian", "jiusi", "lianyu", "zhengdao")
-MAPS = {5: (10, 12, 8), 25: (147, 12, 10), 28: (145, 21, 12)}
+MAPS = {5: (10, 15, 18), 25: (147, 13, 13), 28: (145, 21, 12)}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--secs", type=int, default=120)
+    parser.add_argument("--boost", type=int, default=1)
     parser.add_argument("--cases", nargs="+", required=True,
                         help="层数:难度:std|fast|event。all25 展开为 25 层五档默认挂机。")
     args = parser.parse_args()
@@ -40,7 +41,7 @@ def main():
             "--proj", str(ROOT / "01_Godot工程"), "--name", name, "--scene", SCENE,
             "--log", str(output / f"{name}.log"), "--out", str(output / f"{name}.json"),
             "--", f"--map={map_id}", f"--x={x}", f"--y={y}", f"--floor={floor}",
-            f"--diff={diff}", f"--secs={args.secs}",
+            f"--diff={diff}", f"--secs={args.secs}", f"--boost={args.boost}",
         ]
         if mode == "fast":
             command.append("--fast")

@@ -81,6 +81,18 @@ def validate(raw):
                     raise ValueError(f"{cell}/{arm}/{seed} 队伍或遭遇不配对")
                 if any(row["equipped"][key] != ref["equipped"][key] for key in ("base_names", "seals")):
                     raise ValueError(f"{cell}/{arm}/{seed} 法宝底本或预期底装变了")
+                if cell[0] == "quality":
+                    loadout = row["equipped"]
+                    grade = 3 if arm.startswith("epic_") else 5
+                    stats = loadout["quality_pair"]
+                    if any(loadout["slots"]) or len(stats) != 5 or any(g["grade"] != grade for g in stats):
+                        raise ValueError(f"{arm}/{seed} 没有装齐该品质的空词条本命")
+                    coefficient = {"epic_yihen": 1.0, "immortal_yihen": 1.5,
+                                   "epic_yigou": 1.5, "immortal_yigou": 2.25}[arm]
+                    for gear, starter in zip(stats, ref["equipped"]["quality_pair"], strict=True):
+                        if starter["hp"] <= 0 or any(abs(gear[key] - starter[key] * coefficient) > coefficient
+                                                      for key in ("hp", "atk", "mat")):
+                            raise ValueError(f"{arm}/{seed} 本命属性与 C 案的取整量级不符")
     return cells
 
 

@@ -20,3 +20,22 @@ python3 '03_再刷重制_Godot/07_开发环境/长任务.py' start /tmp/t606-203
 [先导逐种子归档](逐种子_先导.jsonl.gz)收录配装快照固定前的四个场景各 1 种子。其胜负上限为 10 回合，`summarize.py --min-seeds 1` 可核对空白组重跑；它单独留存，正式 20 种子汇总从后续分片产生。
 
 [正式逐种子归档](逐种子.jsonl.gz)收录 1,760 场。共 13 格，每个试验臂是种子 1～20。20 层单条两格各接续 1～12 与 13～20；30 层单条接续 1～10 与 11～20。首轮实际零装入的 40 场符文测试作废，归档使用四条符文都生效的 40 场。详见[配对汇总](配对汇总.md)。
+
+## 稳档第二轮
+
+[二轮报告](../../../00_项目管理/设计草稿/天启篇_法宝浸染_词条幅度_二轮.md)记录预先锁定的门槛和方案。下列命令在本分支从项目根运行。现幅参照来自固定基线数表，正式表加载对照 `release` 直接使用当前分支自带的数据。每条量数进程先经公共槽限制，再用隔离用户目录启动。
+
+```sh
+T='03_再刷重制_Godot'
+R="$T/04_验证/T606_器灵幅度/run.py"
+git show "6910d1c7f:$T/01_Godot工程/modes/xiyou/tianqi_data/jinran.json" > /tmp/t606-dev1078-stock.json
+python3 "$R" --jobs 1 --suite round2 --templates C --floors 30 --seeds 10 --max-turns 17 --stock /tmp/t606-dev1078-stock.json --out /tmp/t606r2-30a
+python3 "$R" --jobs 1 --suite round2 --templates C --floors 30 --seed-from 11 --seeds 10 --max-turns 17 --stock /tmp/t606-dev1078-stock.json --out /tmp/t606r2-30b
+python3 "$R" --jobs 1 --suite round2 --templates C --floors 35 --max-turns 17 --stock /tmp/t606-dev1078-stock.json --out /tmp/t606r2-35
+python3 "$R" --jobs 1 --suite audit --templates X,A,C --floors 35 --max-turns 17 --stock /tmp/t606-dev1078-stock.json --out /tmp/t606r2-audit
+python3 "$R" --jobs 1 --suite quality --templates C --floors 35 --max-turns 17 --stock /tmp/t606-dev1078-stock.json --out /tmp/t606r2-quality
+python3 "$R" --jobs 1 --suite tables --out /tmp/t606r2-tables
+python3 "$R" --jobs 1 --suite release --templates C --floors 30 --seeds 1 --max-turns 17 --out /tmp/t606r2-release
+```
+
+`summarize_round2.py` 验证每臂种子、配对队伍、配装底本和逐人账本，再产出 Markdown。运行中的临时片段以公共入口验完并发布的 JSON 为准。
