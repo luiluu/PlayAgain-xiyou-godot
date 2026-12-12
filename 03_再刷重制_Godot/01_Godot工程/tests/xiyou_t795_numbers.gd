@@ -68,6 +68,8 @@ func _run() -> void:
 	check("currency", XMenu.currency_text(_make_canvas(), GOLD, 130.0) == "1.23×10¹²")
 	check("points_escape", XMVText.convert_escapes("\\V[206] / \\V[20]") == "1.23×10¹² / 1230000000000")
 	check("stack_exempt", XItemRow.right_text({"rec": {}, "count": 1000000}) == "×1,000,000")
+	check("chest_currency", MVInterpreter._receipt_line({"key": "gold:0", "name": "精魂", "amount": GOLD}, false) == "精魂 1.23×10¹²")
+	check("chest_item_exempt", MVInterpreter._receipt_line({"key": "item:1", "name": "物品", "amount": GOLD}, false) == "物品 ×1230000000000")
 	var settings := XOptionsScene.new()
 	add_child(settings)
 	var option := settings.symbols().find(XXiyouNumber.KEY)
