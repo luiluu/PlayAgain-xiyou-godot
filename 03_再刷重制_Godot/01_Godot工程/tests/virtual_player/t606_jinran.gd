@@ -11,6 +11,11 @@ const STABLE := {
 	"buzhu": [6, 9, 12, 16], "manying": [12, 17, 23, 30],
 	"juyi": [4, 5, 6, 8], "wuding": [22, 30, 40, 50],
 }
+const ROUND_TWO := {
+	"light": {"suiji": [95, 140, 155, 180], "suihen": [220, 310, 350, 410]},
+	"firm": {"suiji": [95, 140, 145, 160], "suihen": [220, 310, 320, 365]},
+}
+const AUDIT_SEEDS := {"X": [3], "A": [7, 9, 19], "C": [1]}
 const BOLD := {
 	"suiji": [125, 185, 255, 330], "suihen": [280, 400, 540, 680],
 	"yishi": [30, 40, 55, 65], "canguang": [95, 145, 200, 260],
@@ -54,6 +59,8 @@ class Metrics extends VPLogic:
 	var drawn := {}
 	var max_host_share := 0.0
 	var natural_actions := 0
+	var peak_strikes := {}
+	var host_strikes := {}
 	func qiling_strike(u: XBattler, t: XBattler, sk: Dictionary, raw: float, opts: Dictionary, el: Dictionary) -> Dictionary:
 		var key := str(opts.key)
 		var tbl := J.data()
@@ -65,7 +72,16 @@ class Metrics extends VPLogic:
 		var removed := maxf(0.0, hp - t.hp)
 		net[key] = float(net.get(key, 0.0)) + removed
 		hits[key] = int(hits.get(key, 0)) + 1
-		max_hit[key] = maxf(float(max_hit.get(key, 0.0)), removed / maxf(1.0, t.mhp))
+		var share := removed / maxf(1.0, t.mhp)
+		if share > float(max_hit.get(key, 0.0)):
+			peak_strikes[key] = {"host": u.name(), "target": t.name(), "turn": turn,
+				"removed": removed, "target_mhp": t.mhp, "before_hp": hp,
+				"raw": raw, "recorded": result.record_hp}
+		max_hit[key] = maxf(float(max_hit.get(key, 0.0)), share)
+		if removed > 0.0 and u is XActor:
+			var by_key: Dictionary = host_strikes.get(u.actor_id, {})
+			by_key[key] = float(by_key.get(key, 0.0)) + removed
+			host_strikes[u.actor_id] = by_key
 		return result
 
 	func setup(troop: int, s: XState, r: XBattleRandom = null) -> void:
@@ -128,6 +144,8 @@ func _run() -> void:
 					continue
 				print("T606 cell %s %d %s" % [tpl, floor_no, encounter])
 				for sd in seeds:
+					if suite == "audit" and not AUDIT_SEEDS[tpl].has(int(sd)):
+						continue
 					var team: Dictionary = teams[(int(sd) - 1) % teams.size()]
 					for arm in _arms(tpl, floor_no, encounter):
 						_reset_crown_file(tmp_crown)
@@ -137,6 +155,8 @@ func _run() -> void:
 						file.store_string(JSON.stringify(row))
 						first = false
 					file.flush()
+					if suite in ["round2", "quality"]:
+						print("T606 seed %s %d %s %d" % [tpl, floor_no, encounter, sd])
 	file.store_string("\n]\n")
 	file.close()
 	Q.LISTENERS = prev_listeners
@@ -189,6 +209,17 @@ func _encounters(tpl: String, f: int) -> Array:
 		"lines", "runes":
 			if f == 35 and tpl in ["C", "D"]:
 				return ["shadow"]
+		"audit":
+			if f == 35 and AUDIT_SEEDS.has(tpl):
+				return ["shadow"]
+		"round2":
+			if f == 30 and tpl == "C":
+				return ["guard"]
+			if f == 35 and tpl == "C":
+				return ["shadow_regular"]
+		"quality":
+			if f == 35 and tpl == "C":
+				return ["shadow_regular"]
 	return []
 
 
@@ -204,6 +235,14 @@ func _arms(_tpl: String, _f: int, _encounter: String) -> Array:
 			return ["none", "yihen", "no_seals", "stable_head", "bold_head"]
 		"runes":
 			return ["runewords"]
+		"audit":
+			return ["current", "stable", "bold"]
+		"round2":
+			if _f == 30:
+				return ["none", "current", "stable", "light", "firm"]
+			return ["none", "current", "light", "firm"]
+		"quality":
+			return ["epic_yihen", "immortal_yihen", "epic_yigou", "immortal_yigou"]
 	return []
 
 
@@ -211,7 +250,13 @@ func _sample(tpl: String, f: int, encounter: String, team: Dictionary, sd: int, 
 	var started := Time.get_ticks_msec()
 	J.ENABLED = false
 	var variant := arm.get_slice("_", 0)
-	var amps := STABLE if variant == "stable" else BOLD if variant == "bold" else {}
+	var amps := {}
+	if variant == "stable" or ROUND_TWO.has(variant):
+		amps = STABLE.duplicate()
+		if ROUND_TWO.has(variant):
+			amps.merge(ROUND_TWO[variant], true)
+	elif variant == "bold":
+		amps = BOLD
 	J._data = stock.duplicate(true)
 	for k in amps:
 		J._data.affixes[k].amp = amps[k]
@@ -223,7 +268,7 @@ func _sample(tpl: String, f: int, encounter: String, team: Dictionary, sd: int, 
 		J._data.affixes.buzhu.below = 35 if bold else 32
 		J._data.t606_caps = {"suihen": 800 if bold else 650, "suiji": 420 if bold else 320}
 	gear_floor = f
-	keep_seals = arm not in ["no_seals", "runewords"]
+	keep_seals = encounter != "shadow_regular" and arm not in ["no_seals", "runewords"]
 	alternate = arm == "runewords"
 	var build_tpl := "A" if tpl == "X" else tpl
 	var lv := 50 if f == 20 else 75 if f == 30 else floor_level_cap(f)
@@ -244,7 +289,7 @@ func _sample(tpl: String, f: int, encounter: String, team: Dictionary, sd: int, 
 	if verbose:
 		print("T606 %s/%d 装队 %dms" % [arm, sd, Time.get_ticks_msec() - started])
 	J.ENABLED = true
-	var tier := 1 if arm == "yihen" else 4
+	var tier := 1 if arm == "yihen" or arm.ends_with("_yihen") else 4
 	if suite == "singles":
 		tier = 2 if f == 20 else 3 if f == 30 else 4
 	var installed := _install(s, arm, tier)
@@ -262,16 +307,23 @@ func _sample(tpl: String, f: int, encounter: String, team: Dictionary, sd: int, 
 		failed = true
 	var own_dmg := 0.0
 	var recorded := 0.0
-	for b in Q.last_report.values():
+	var hosts := []
+	for a in lg.actors:
+		var b: Dictionary = Q.last_report.get(a.actor_id, {"own": 0.0, "qiling": 0.0,
+			"share": 0.0, "hits": 0, "kills": 0}).duplicate()
 		own_dmg += float(b.own)
 		recorded += float(b.qiling)
 		lg.max_host_share = maxf(lg.max_host_share, float(b.share))
+		b.merge({"name": a.name(), "denominator": float(b.own) + float(b.qiling),
+			"net_by_affix": lg.host_strikes.get(a.actor_id, {})})
+		hosts.append(b)
 	var out := {"suite": ("lines" if suite == "runes" else suite), "template": tpl, "floor": f, "encounter": encounter, "line": ln,
 		"seed": sd, "team": team.names, "helper": team.helper_name, "arm": arm, "tier": tier,
 		"turns": row.turns, "won": row.won, "lost": row.get("lost", false), "timeout": row.get("timeout", false),
 		"aborted": row.get("aborted", false), "falls": row.falls_total, "dead": row.deaths,
 		"enemy_left": row.enemy_hp_left_pct, "own": own_dmg, "recorded": recorded, "net": lg.net,
 		"hits": lg.hits, "max_hit": lg.max_hit, "max_host_share": lg.max_host_share,
+		"hosts": hosts, "peak_strikes": lg.peak_strikes,
 		"blocked": lg.blocked, "incoming": lg.incoming, "blocks": lg.blocks,
 		"tp": lg.tp_gained, "tp_times": lg.tp_times, "swallowed": lg.swallowed, "drawn": lg.drawn,
 		"natural_actions": lg.natural_actions, "equipped": installed, "stock_ai": true}
@@ -284,6 +336,8 @@ func _install(s: XState, arm: String, tier: int) -> Dictionary:
 	var seal_count := 0
 	var rune_count := 0
 	var slots_out := []
+	var bases_out := []
+	var quality_out := []
 	var members := s.battle_members()
 	var helper := s.helper()
 	if helper != null:
@@ -302,12 +356,16 @@ func _install(s: XState, arm: String, tier: int) -> Dictionary:
 			push_error("T606 测试队本命不合法")
 			continue
 		it.instanceId = "t606_%d" % i
+		if suite == "quality":
+			it.meta = it.get("meta", {}).duplicate()
+			it.meta.quality = "4" if arm.begins_with("epic_") else "8"
+		bases_out.append(str(it.get("name", "")))
 		if XMagicWeapon.is_magic(it):
 			it.level = XMagicWeapon.max_level_in(it, s)
 			it.exp = 0.0
 		var slots: Array = []
 		if i < 4:
-			if arm in ["yihen", "current", "stable", "bold"]:
+			if arm in ["yihen", "current", "stable", "bold"] or ROUND_TWO.has(arm):
 				slots = MIXED[i].slice(0, J.slot_count(tier))
 			elif arm.ends_with("_head"):
 				slots = HEAD[i]
@@ -322,6 +380,9 @@ func _install(s: XState, arm: String, tier: int) -> Dictionary:
 			"key": k, "tone": "nong" if arm.ends_with("_head") else "dan"})}
 		a.equips[fslot] = it
 		bound[str(a.actor_id)] = it.instanceId
+		if suite == "quality":
+			quality_out.append({"grade": XQuality.grade(it), "hp": XTianqiGear.fabao_param(it, 0),
+				"atk": XTianqiGear.fabao_param(it, 2), "mat": XTianqiGear.fabao_param(it, 4)})
 		count += 1
 		if alternate and i < 4 and _put_runeword(a, i):
 			rune_count += 1
@@ -334,7 +395,8 @@ func _install(s: XState, arm: String, tier: int) -> Dictionary:
 	if alternate and rune_count != 4:
 		push_error("T606 符文对照要求四个出战位都有已生效配方")
 		failed = true
-	return {"bound": count, "seals": seal_count, "runewords": rune_count, "slots": slots_out}
+	return {"bound": count, "seals": seal_count, "runewords": rune_count, "slots": slots_out,
+		"base_names": bases_out, "quality_pair": quality_out}
 
 
 func _put_runeword(a: XActor, i: int) -> bool:
