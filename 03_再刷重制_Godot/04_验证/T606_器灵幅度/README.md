@@ -38,4 +38,6 @@ python3 "$R" --jobs 1 --suite tables --out /tmp/t606r2-tables
 python3 "$R" --jobs 1 --suite release --templates C --floors 30 --seeds 1 --max-turns 17 --out /tmp/t606r2-release
 ```
 
-`summarize_round2.py` 验证每臂种子、配对队伍、配装底本和逐人账本，再产出 Markdown。运行中的临时片段以公共入口验完并发布的 JSON 为准。
+`summarize_round2.py` 验证每臂种子、配对队伍、配装底本和逐人账本，再产出 Markdown。运行中的临时片段以公共入口验完并发布的 JSON 为准。 [二轮逐种子 260 场](逐种子_二轮.jsonl.gz) · [二轮配对汇总](配对汇总_二轮.md)
+
+[二轮核查明细](二轮核查明细.json.gz) 保留 15 场异常复核、1 场正式表加载对照，以及 13 件专属视图与 5 档共 425 个宝点检查结果。
