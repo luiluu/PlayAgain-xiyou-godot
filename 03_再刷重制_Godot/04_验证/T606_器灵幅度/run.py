@@ -16,13 +16,16 @@ SUITES = ("singles", "packs", "lines", "runes")
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--jobs", type=int, choices=(1, 2), default=2)
-    parser.add_argument("--suite", nargs="+", choices=(*SUITES, "pilot", "audit", "round2", "quality", "tables"), default=SUITES)
+    parser.add_argument("--suite", nargs="+",
+                        choices=(*SUITES, "pilot", "audit", "round2", "quality", "tables", "release"),
+                        default=SUITES)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--seeds", type=int, default=20)
     parser.add_argument("--seed-from", type=int, default=1)
     parser.add_argument("--templates", default="X,A,B,C,D")
     parser.add_argument("--floors", default="20,30,35")
     parser.add_argument("--max-turns", type=int, default=35)
+    parser.add_argument("--stock", type=Path, help="指定旧版运行表作为现幅参照")
     args = parser.parse_args()
     if args.seeds < 1 or args.seed_from < 1:
         parser.error("种子起点和场次都须为正整数")
@@ -42,6 +45,8 @@ def main():
             f"--seeds={seed_arg}", f"--templates={args.templates}",
             f"--floors={args.floors}", f"--max-turns={args.max_turns}",
         ]
+        if args.stock:
+            cmd.append(f"--stock={args.stock.resolve()}")
         subprocess.run(cmd, check=True)
 
     with ThreadPoolExecutor(max_workers=args.jobs) as executor:

@@ -42,6 +42,7 @@ var shards := 1
 var gear_floor := 0
 var keep_seals := true
 var stock: Dictionary
+var stock_path := ""
 var failed := false
 var alternate := false
 var loadouts := {}
@@ -62,14 +63,11 @@ class Metrics extends VPLogic:
 	var natural_actions := 0
 	var peak_strikes := {}
 	var host_strikes := {}
+	var direct_hits := []
 	func qiling_strike(u: XBattler, t: XBattler, sk: Dictionary, raw: float, opts: Dictionary, el: Dictionary) -> Dictionary:
 		var key := str(opts.key)
-		var tbl := J.data()
-		var saved_cap: int = int(tbl.hit_cap_pct)
-		tbl.hit_cap_pct = int(tbl.get("t606_caps", {}).get(key, saved_cap))
 		var hp := t.hp
 		var result := super(u, t, sk, raw, opts, el)
-		tbl.hit_cap_pct = saved_cap
 		var removed := maxf(0.0, hp - t.hp)
 		net[key] = float(net.get(key, 0.0)) + removed
 		hits[key] = int(hits.get(key, 0)) + 1
@@ -106,6 +104,8 @@ func _ready() -> void:
 			shard = int(a.get_slice("=", 1))
 		elif a.begins_with("--shards="):
 			shards = int(a.get_slice("=", 1))
+		elif a.begins_with("--stock="):
+			stock_path = a.substr(8)
 	XTestMode.unlock_override = "user://t606_unused/unlock"
 	XTestMode.state_override = "user://t606_unused/state"
 	super()
@@ -122,6 +122,13 @@ func _run() -> void:
 	XDemonCrown.path_override = tmp_crown
 	J.ENABLED = false
 	stock = J.data().duplicate(true)
+	if stock_path != "":
+		var loaded = JSON.parse_string(FileAccess.get_file_as_string(stock_path))
+		if not loaded is Dictionary or not loaded.has("affixes"):
+			push_error("T606 参照数表无效")
+			get_tree().quit(2)
+			return
+		stock = loaded
 	var prev_listeners := Q.LISTENERS.duplicate()
 	Q.LISTENERS.push_front(_before)
 	Q.LISTENERS.append(_after)
@@ -187,9 +194,10 @@ func _audit_tables() -> void:
 				"raw_length": spot.item.size(), "filtered_length": items.size(),
 				"length_with_jinran": items.size() + int(not items.is_empty() and J.treasure_item_id(s) > 0)})
 	var gear := []
+	var armors: Array = XDB.table("Armors")
 	for id in J0_BASES:
-		var base := XDB.rec("Armors", id)
-		var view: Dictionary = XTianqiSkills.gear_view(base)
+		var base: Dictionary = armors[id] if armors[id] is Dictionary else {}
+		var view: Dictionary = XTianqiSkills.gear_view(XDB.rec("Armors", id))
 		gear.append({"name": view.get("name", ""), "lookup_ok": not view.is_empty(),
 			"note_changed": view.get("note", "") != base.get("note", ""),
 			"description_changed": view.get("description", "") != base.get("description", ""),
@@ -198,9 +206,50 @@ func _audit_tables() -> void:
 	if file == null:
 		get_tree().quit(2)
 		return
-	file.store_string(JSON.stringify({"pools": pools, "gear": gear}))
+	file.store_string(JSON.stringify({"pools": pools, "gear": gear, "gear_overlay_on": XTianqiSkills.cards_on(),
+		"event_drops": _audit_event_drops()}))
 	file.close()
 	get_tree().quit()
+
+
+func _audit_event_drops() -> Dictionary:
+	var apostles := {}
+	for line in lines:
+		for floor_no in [10, 20, 30]:
+			var preset := XTianqiLine.alien_preset(line, "apostle%d" % floor_no)
+			apostles["%s/%d" % [line, floor_no]] = J.guardian_floor_1_30(int(preset.get("troop", 0)))
+	var map := XDB.map(145)  # 28 层众分天，事件在首胜后仍能开战。
+	var event: Dictionary = map.events[12]
+	var event_troops := []
+	for page in event.pages:
+		for command in page.list:
+			if int(command.code) == 301 and int(command.parameters[0]) == 0:
+				event_troops.append(int(command.parameters[1]))
+	var out := {"apostle_guardian_floors": apostles, "event_name": event.name,
+		"event_pages_with_same_battle": event_troops.size(), "ordinary_drop_on_both_attempts": []}
+	if event_troops.size() != 2 or event_troops[0] != event_troops[1]:
+		return out
+	var lineup := XTier.ids(XTier.WEAK).filter(func(id): return not XImportedBalance.is_disabled_actor(id) and not XActorModules.IDS.has(id)).slice(0, 4)
+	var s := XTianqi.start_new_game(3, "zhengdao", lineup)
+	XTianqi.take_pending()
+	XState._become_current(s)
+	s.map_id = 145
+	s.set_variable(20, 31)
+	for id in lineup:
+		XTianqi._joining = true
+		s.add_actor(int(id))
+		XTianqi._joining = false
+	for _attempt in 2:
+		var logic := XBattleLogic.new()
+		logic.setup(int(event_troops[0]), s)
+		J.drop_roll_tape = [0]
+		var drops := J.battle_drops(logic)
+		J.commit_battle(logic, {"drops": drops})
+		out.ordinary_drop_on_both_attempts.append(not drops.is_empty() and not drops[0].has("jinran_got"))
+		logic.end_battle(1)
+	J.drop_roll_tape = []
+	out["floor"] = XTianqiDrop.floor_of(s)
+	return out
 
 
 func _teams(tpl: String) -> Array:
@@ -257,6 +306,9 @@ func _encounters(tpl: String, f: int) -> Array:
 		"quality":
 			if f == 35 and tpl == "C":
 				return ["shadow_regular"]
+		"release":
+			if f == 30 and tpl == "C":
+				return ["guard"]
 	return []
 
 
@@ -280,6 +332,8 @@ func _arms(_tpl: String, _f: int, _encounter: String) -> Array:
 			return ["none", "current", "light", "firm"]
 		"quality":
 			return ["epic_yihen", "immortal_yihen", "epic_yigou", "immortal_yigou"]
+		"release":
+			return ["installed"]
 	return []
 
 
@@ -303,7 +357,8 @@ func _sample(tpl: String, f: int, encounter: String, team: Dictionary, sd: int, 
 		J._data.affixes.canguang.turns = [2, 2, 3, 3]
 		J._data.affixes.dangzai.line_pct = 23 if bold else 26
 		J._data.affixes.buzhu.below = 35 if bold else 32
-		J._data.t606_caps = {"suihen": 800 if bold else 650, "suiji": 420 if bold else 320}
+		J._data.affixes.suihen.hit_cap_pct = 800 if bold else 650
+		J._data.affixes.suiji.hit_cap_pct = 420 if bold else 320
 	gear_floor = f
 	keep_seals = encounter != "shadow_regular" and arm not in ["no_seals", "runewords"]
 	alternate = arm == "runewords"
@@ -360,7 +415,7 @@ func _sample(tpl: String, f: int, encounter: String, team: Dictionary, sd: int, 
 		"aborted": row.get("aborted", false), "falls": row.falls_total, "dead": row.deaths,
 		"enemy_left": row.enemy_hp_left_pct, "own": own_dmg, "recorded": recorded, "net": lg.net,
 		"hits": lg.hits, "max_hit": lg.max_hit, "max_host_share": lg.max_host_share,
-		"hosts": hosts, "peak_strikes": lg.peak_strikes,
+		"hosts": hosts, "peak_strikes": lg.peak_strikes, "direct_hits": lg.direct_hits,
 		"blocked": lg.blocked, "incoming": lg.incoming, "blocks": lg.blocks,
 		"tp": lg.tp_gained, "tp_times": lg.tp_times, "swallowed": lg.swallowed, "drawn": lg.drawn,
 		"natural_actions": lg.natural_actions, "equipped": installed, "stock_ai": true}
@@ -402,7 +457,7 @@ func _install(s: XState, arm: String, tier: int) -> Dictionary:
 			it.exp = 0.0
 		var slots: Array = []
 		if i < 4:
-			if arm in ["yihen", "current", "stable", "bold"] or ROUND_TWO.has(arm):
+			if arm in ["yihen", "current", "stable", "bold", "installed"] or ROUND_TWO.has(arm):
 				slots = MIXED[i].slice(0, J.slot_count(tier))
 			elif arm.ends_with("_head"):
 				slots = HEAD[i]
@@ -511,6 +566,12 @@ func _before(event: String, _logic, c: Dictionary) -> void:
 
 func _after(event: String, logic: Metrics, c: Dictionary) -> void:
 	match event:
+		"hit":
+			if suite == "audit" and bool(c.main):
+				logic.direct_hits.append({"turn": logic.turn, "who": c.u.display_name(),
+					"target": c.t.display_name(), "skill": str(c.skill.get("name", "")),
+					"recorded": c.r.get("record_hp", 0), "damage": c.r.get("hp", 0),
+					"shield": c.r.get("shield", 0)})
 		"incoming":
 			logic.incoming += float(c.t606_before_hit)
 			var prevented := float(c.t606_before_hit) - float(c.value)
