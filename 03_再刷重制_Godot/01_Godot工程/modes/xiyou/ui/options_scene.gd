@@ -50,6 +50,8 @@ const TARGET_OPTION := ["定向遇怪", XEncounterTarget.KEY, true]
 const AUTO_OPTION := ["进战斗默认自动", "codexBattleAutoDefault", true]
 ## 重制新增：战斗站位（O-473，XPartyFormation）：两排错开／菱形／原版竖排，左右与确定切换，存配置，下一场战斗生效
 const FORMATION_OPTION := ["战斗站位", XPartyFormation.KEY, true]
+## 西游档大数显示随设置即时切换。
+const NUMBER_OPTION := ["大数显示", XXiyouNumber.KEY, true]
 ## 重制新增：画质设置（XGraphics）：状态「调整」，确定音后打开 XGraphicsOptionsScene，左右无作用
 const QUALITY_OPTION := ["画质设置", "codexQuality", true]
 
@@ -75,7 +77,7 @@ const CONFIG_OPTION := ["导入／导出配置", "codexConfigTransfer", true]
 ## （含 pingbiDrop：状态恒空白、确定打开屏蔽页，只有左右键会改它）
 const FLAG_SYMBOLS := ["MapXy", "codexSmartAI", "alwaysDash", "commandRemember", "battleCamera", "CombatDamageShow",
 	"CombatSkillAnimation", "cq", "MOG_TrPopUpBattle_Key", "CombatDamageRecordKey", "codexPowerEnabled", "codexBossStatusPanel",
-	"codexScreenFx", "codexScreenSmooth", "codexBattleAutoDefault", "codexRingStyle"]
+	"codexScreenFx", "codexScreenSmooth", "codexBattleAutoDefault", "codexRingStyle", XXiyouNumber.KEY]
 
 ## 挂机设置页用：打开菜单前的地图截图与玩家所在的画面格（由地图经主菜单传入）
 var map_shot: Texture2D
@@ -127,6 +129,8 @@ func _build_list() -> void:
 		_list.append(SMOOTH_OPTION)
 	if XGraphics.ENABLED:  # 画质设置排在画面平滑后、手机按键设置前；开关关掉时不列
 		_list.append(QUALITY_OPTION)
+	if not XTianqi.active(XState.current):
+		_list.append(NUMBER_OPTION)
 	if XUiSkin.selectable():  # 界面风格、界面动效（5C）：天启篇才列；动效只在新界面开着时列
 		_list.append(SKIN_OPTION)
 		if XUiSkin.on():
@@ -183,6 +187,8 @@ func symbols() -> Array:
 
 func status_text(i: int) -> String:
 	var symbol := str(_list[i][1])
+	if symbol == XXiyouNumber.KEY:
+		return "科学计数法" if XConfig.flag(symbol) else "中文单位"
 	if symbol == CONFIG_OPTION[1]:
 		return "打开"
 	match _group(symbol):
@@ -368,7 +374,7 @@ func _side(right: bool) -> void:
 	var symbol := str(_list[index][1])
 	match _group(symbol):
 		"flag":
-			_set_flag(symbol, right)
+			_set_flag(symbol, not right if symbol == XXiyouNumber.KEY else right)
 		"session":
 			_set_session(symbol, right)
 		"volume":

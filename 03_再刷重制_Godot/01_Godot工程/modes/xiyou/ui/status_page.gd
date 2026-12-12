@@ -286,17 +286,21 @@ static func _gauge(x: float, y: float, w: float, rate: float, kind: String) -> A
 ## drawActorHp/Mp：量条、标签（宽 44）、「当前 / 最大」（数值宽按最大值）
 static func _param_gauge(label: String, cur: float, mx: float, x: float, y: float, w: float, kind: String, color: Color) -> Array:
 	var ops := [_gauge(x, y, w, cur / maxf(mx, 1.0), kind), _t(label, x, y, 44, "left", XUI.SYSTEM)]
-	var vw := _tw(XMenu._group(mx))
+	var current := XXiyouNumber.grouped(cur)
+	var maximum := XXiyouNumber.grouped(mx)
+	var vw := _tw(maximum)
+	if XXiyouNumber.large(cur) != "" or XXiyouNumber.large(mx) != "":
+		vw = minf(maxf(vw, _tw(current)), maxf(w - _tw(label) - 4.0, 1.0))
 	var sw := _tw("/")
 	var x1 := x + w - vw
 	var x2 := x1 - sw
 	var x3 := x2 - vw
 	if x3 >= x + _tw(label):
-		ops.append(_t(XMenu._group(cur), x3, y, vw, "right", color))
+		ops.append(_t(current, x3, y, vw, "right", color))
 		ops.append(_t("/", x2, y, sw, "right"))
-		ops.append(_t(XMenu._group(mx), x1, y, vw, "right"))
+		ops.append(_t(maximum, x1, y, vw, "right"))
 	else:
-		ops.append(_t(XMenu._group(cur), x1, y, vw, "right", color))
+		ops.append(_t(current, x1, y, vw, "right", color))
 	return ops
 
 
@@ -310,6 +314,8 @@ static func _params_ops(a: XActor) -> Array:
 	var params := XDB.plugin("JAH_StatusMenuCore")
 	var y0 := LH * HEADER_LINES
 	for col in range(PARAM_COLS):
+		var value_w := VALUE_W
+		var value_ops := []
 		for row in range(PARAM_ROWS):
 			var i := col * PARAM_ROWS + row + 1
 			var symbol := str(params.get("Parameter %d Symbol" % i, ""))
@@ -318,8 +324,17 @@ static func _params_ops(a: XActor) -> Array:
 			var y := y0 + row * LH
 			ops.append(_t(str(params.get("Parameter %d Name" % i, symbol)), PARAM_X[col], y, NAME_W, "left", XUI.SYSTEM))
 			var v := float(a.get(symbol))
-			var s := "%d%%" % int(XPower.js_round(v * 100)) if str(params.get("Parameter %d as %%" % i, "true")) == "true" else _num(v)
-			ops.append(_t(s, PARAM_X[col] + NAME_W, y, VALUE_W, "right"))
+			var percent := str(params.get("Parameter %d as %%" % i, "true")) == "true"
+			var large := "" if percent else XXiyouNumber.large(v)
+			var s := "%d%%" % int(XPower.js_round(v * 100)) if percent else _num(v) if large == "" else large
+			if large != "":
+				value_w = maxf(value_w, _tw(large))
+			var op := _t(s, PARAM_X[col] + NAME_W, y, VALUE_W, "right")
+			value_ops.append(op)
+			ops.append(op)
+		var column_end: float = EQUIP_X if col == PARAM_COLS - 1 else PARAM_X[col + 1]
+		for op in value_ops:
+			op[4] = minf(value_w, column_end - PARAM_X[col] - NAME_W - PAD)
 	# drawEquipments：每个部位一行（空部位留空），图标 (x+2, y+2)、名字 (x+36, 宽 276)
 	var view := XTianqiGear.view(a)  # 天启篇：13 栏按天启篇排列；原版就是逐格
 	for row in range(view.size()):

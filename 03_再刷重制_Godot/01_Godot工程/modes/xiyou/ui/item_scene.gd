@@ -644,11 +644,19 @@ static func _current_max(c: XMVCanvas, label: String, cur: float, mx: float, x: 
 	var cols: Array = XUI.GAUGES[kind]
 	c.gauge(x, y, w, cur / maxf(mx, 1.0), cols[0], cols[1], LH)
 	c.text(label, x, y, 44, "left", XUI.SYSTEM, XUI.FONT_SIZE, LH)
-	var vw := c.text_width(XMenu._group(mx))
+	var current := XXiyouNumber.grouped(cur)
+	var maximum := XXiyouNumber.grouped(mx)
+	var vw := c.text_width(maximum)
 	var sw := c.text_width("/")
-	c.text(XMenu._group(cur), x + w - vw * 2 - sw, y, vw, "right", XUI.TEXT, XUI.FONT_SIZE, LH)
+	if XXiyouNumber.large(cur) != "" or XXiyouNumber.large(mx) != "":
+		var available := maxf(w - c.text_width(label) - 4.0, 1.0)
+		vw = maxf(vw, c.text_width(current))
+		if vw * 2.0 + sw > available:
+			c.text(current, x + w - available, y, available, "right", XUI.TEXT, XUI.FONT_SIZE, LH)
+			return
+	c.text(current, x + w - vw * 2 - sw, y, vw, "right", XUI.TEXT, XUI.FONT_SIZE, LH)
 	c.text("/", x + w - vw - sw, y, sw, "right", XUI.TEXT, XUI.FONT_SIZE, LH)
-	c.text(XMenu._group(mx), x + w - vw, y, vw, "right", XUI.TEXT, XUI.FONT_SIZE, LH)
+	c.text(maximum, x + w - vw, y, vw, "right", XUI.TEXT, XUI.FONT_SIZE, LH)
 
 
 # ---- 操作 ----

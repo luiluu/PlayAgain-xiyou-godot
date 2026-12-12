@@ -120,6 +120,7 @@ static func levels_of(s: XState, actor_id: int) -> Dictionary:
 
 
 func _run() -> void:
+	preload("res://tests/xiyou_test_env.gd").isolate("xiyou_training")
 	var oracle = JSON.parse_string(FileAccess.get_file_as_string(ORACLE))
 	var ui = JSON.parse_string(FileAccess.get_file_as_string(FIXTURE))
 	if not check("oracle_loaded", oracle is Dictionary and oracle.has("flows") and ui is Dictionary):
@@ -127,7 +128,10 @@ func _run() -> void:
 		return
 	XTrainingScene.ALIGN_COST = false
 	_check_table(oracle)
+	# 原版流程夹具逐字比对修炼费用，沿用中文单位槽。
+	XConfig.set_flag(XXiyouNumber.KEY, false)
 	_check_flows(oracle)
+	XConfig.set_flag(XXiyouNumber.KEY, true)
 	_check_save(oracle)
 	await _check_ui(ui)
 	await _check_entries()
@@ -230,12 +234,18 @@ func _check_ui(ui: Dictionary) -> void:
 	# 状态窗：原版画的是含修炼的能力值；新局都是 0 级，与没接修炼时相同
 	d = diff(got_form(XTrainingScene.status_ops(s.actor(1))), want_form(ui.status))
 	check("oracle_status", d == "", d)
-	d = diff(got_form(XTrainingScene.gold_ops(s)), want_form(ui.gold))
+	d = diff(got_form(XTrainingScene.gold_ops(s)), want_form((ui.gold as Array).map(func(row):
+		var expected: Array = row.duplicate()
+		if expected[0] is String:
+			expected[0] = expected[0].replace("1234567890", "1.23×10⁹")
+		return expected)))
 	check("oracle_gold", d == "", d)
 	d = diff(got_form(XTrainingScene.bottom_ops()), want_form(ui.bottom))
 	check("oracle_bottom", d == "", d)
 	var conf: Array = (ui.confirm as Array).map(func(t): var x: Array = (t as Array).duplicate(); x[0] = _ref_lines([str(x[0])])[0]; return x)
+	XConfig.set_flag(XXiyouNumber.KEY, false)
 	d = diff(got_form(XTrainingScene.list_ops(s, 1)), want_form(conf))
+	XConfig.set_flag(XXiyouNumber.KEY, true)
 	check("oracle_list", d == "", d)
 	check("sprite", page._sprite_tex != null and absf(XTrainingScene.SPRITE_CENTER.x - float(ui.sprite.x)) < POS_TOL
 		and str(ui.sprite.bmp).ends_with(str(s.actor(1).data().battlerName) + ".png"))

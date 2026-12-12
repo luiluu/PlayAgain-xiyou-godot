@@ -91,7 +91,7 @@ static func line(s: XState, actor_id: int, e: Dictionary) -> String:
 		space = "         "
 	elif pid == 6 or pid == 7:
 		space = "              "
-	return "%s  %d/%d 增加%s%d%s下一级费用%s万" % [e.name, lv, e.max, PARAM_NAMES[pid], e.value, space, _wan(int(e.gold))]
+	return "%s  %d/%d 增加%s%d%s下一级费用%s" % [e.name, lv, e.max, PARAM_NAMES[pid], e.value, space, cost_text(int(e.gold))]
 
 
 ## 天启篇一行：名字 等级/满级 每级＋1%（全队）　下一级费用 N万；没开放到的写开放到几级
@@ -106,6 +106,11 @@ static func tianqi_line(s: XState, e: Dictionary) -> String:
 
 
 ## 原版 Gold / 10000 直接接字符串（JS 数字转文字）：整除时不带小数
+static func cost_text(gold: int) -> String:
+	var large := XXiyouNumber.scientific_override(gold)
+	return large if large != "" else _wan(gold) + "万"
+
+
 static func _wan(gold: int) -> String:
 	if gold % 10000 == 0:
 		return str(gold / 10000)

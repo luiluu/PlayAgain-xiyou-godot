@@ -203,17 +203,21 @@ static func _param(c: XMVCanvas, label: String, cur: float, mx: float, x: float,
 	var cols: Array = XUI.GAUGES[kind]
 	c.gauge(x, y, w, cur / maxf(mx, 1.0), cols[0], cols[1], lh)
 	c.text(label, x, y, 44, "left", XUI.SYSTEM, XUI.FONT_SIZE, lh)
-	var vw := c.text_width(_group(mx))
+	var current := XXiyouNumber.grouped(cur)
+	var maximum := XXiyouNumber.grouped(mx)
+	var vw := c.text_width(maximum)
+	if XXiyouNumber.large(cur) != "" or XXiyouNumber.large(mx) != "":
+		vw = minf(maxf(vw, c.text_width(current)), maxf(w - c.text_width(label) - 4.0, 1.0))
 	var sw := c.text_width("/")
 	var x1 := x + w - vw
 	var xs := x1 - sw
 	var x3 := xs - vw
 	if x3 >= x + c.text_width("HP"):
-		c.text(_group(cur), x3, y, vw, "right", color, XUI.FONT_SIZE, lh)
+		c.text(current, x3, y, vw, "right", color, XUI.FONT_SIZE, lh)
 		c.text("/", xs, y, sw, "right", XUI.TEXT, XUI.FONT_SIZE, lh)
-		c.text(_group(mx), x1, y, vw, "right", XUI.TEXT, XUI.FONT_SIZE, lh)
+		c.text(maximum, x1, y, vw, "right", XUI.TEXT, XUI.FONT_SIZE, lh)
 	else:
-		c.text(_group(cur), x1, y, vw, "right", color, XUI.FONT_SIZE, lh)
+		c.text(current, x1, y, vw, "right", color, XUI.FONT_SIZE, lh)
 
 
 static func _hp_color(a: XActor) -> Color:
@@ -229,7 +233,7 @@ const GOLD_OVERLAP := "A lotta"
 ## 天启篇玩家看到的兜底字（GOLD_OVERLAP 仍是原版参照值，gold_cap 专项逐字对原版）
 const GOLD_OVERLAP_ZH := "极多"
 static func currency_text(c: XMVCanvas, value, avail: float) -> String:
-	var t := str(value) if value is String else _group(value)
+	var t := str(value) if value is String else XXiyouNumber.grouped(value)
 	return GOLD_OVERLAP_ZH if c.text_width(t, 20) > avail else t
 
 

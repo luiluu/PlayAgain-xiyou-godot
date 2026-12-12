@@ -90,7 +90,7 @@ func _run() -> void:
 func _format() -> void:
 	var f := XDamageRecord.format_damage
 	var got := [f.call(0.0), f.call(9999.0), f.call(10000.0), f.call(15000.0), f.call(123456789.0), f.call(1e12), f.call(25e15), f.call(3e28)]
-	check("format_damage", got == ["0", "9999", "1万", "1.5万", "1.23亿", "1兆", "2.5京", "3穰"], got)
+	check("format_damage", got == ["0", "9999", "1万", "1.5万", "1.23×10⁸", "1.00×10¹²", "2.50×10¹⁶", "3.00×10²⁸"], got)
 
 
 func _oracle_record() -> void:
@@ -99,8 +99,11 @@ func _oracle_record() -> void:
 	if not ref is Dictionary:
 		return
 	check("drop_record_same_source", ref.sourceIdentity.runtimeInputs == XDB.load_json("manifest.json").runtimeInputs)
+	var scientific := XConfig.flag(XXiyouNumber.KEY)
+	XConfig.set_flag(XXiyouNumber.KEY, false)
 	for row in ref.format:
 		check("format_oracle_%s" % row.value, XDamageRecord.format_damage(float(row.value)) == row.text)
+	XConfig.set_flag(XXiyouNumber.KEY, scientific)
 	for row in ref.record:
 		var s := XState.new_game(3, 1, [8, 10, 9])
 		for a in s.members():

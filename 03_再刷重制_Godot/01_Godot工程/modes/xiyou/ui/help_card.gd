@@ -269,7 +269,8 @@ static func desc_params(obj: Dictionary, type: int) -> Array:
 				params = _fabao_merged_params(obj, params)
 			for i in range(params.size()):
 				if params[i] != null and float(params[i]) != 0.0:
-					rows.append([str(terms.get("params", [])[i]) + ":" + _num(params[i]), OTHER_SIZE, PARAM_COLORS[i], false, null])
+					var value := XXiyouNumber.large(float(params[i]))
+					rows.append([str(terms.get("params", [])[i]) + ":" + (_num(params[i]) if value == "" else value), OTHER_SIZE, PARAM_COLORS[i], false, null])
 			rows[rows.size() - 1][3] = true
 			pos[3] = rows.size()
 			_prices(obj, rows)
@@ -712,19 +713,19 @@ static var _fabao_stale_re: RegEx
 static var _fabao_kirin_re: RegEx
 
 
-static func _fabao_signed(v: int) -> String:
-	return "+%d" % v if v >= 0 else "-%d" % absi(v)
+static func _fabao_signed(v: float) -> String:
+	return ("+" if v >= 0 else "") + XXiyouNumber.integer(v)
 
 
 static func _fabao_format_stats(vals: Array) -> String:
 	var ints := []
 	for i in range(8):
-		ints.append(int(roundf(float(vals[i]))))
+		ints.append(XXiyouNumber.display_int(roundf(float(vals[i]))))
 	var groups := {}
 	var order := []
 	var nonzero := 0
 	for i in range(8):
-		var v: int = ints[i]
+		var v: float = ints[i]
 		if v == 0:
 			continue
 		nonzero += 1
@@ -735,27 +736,27 @@ static func _fabao_format_stats(vals: Array) -> String:
 	if nonzero == 0:
 		return ""
 	if nonzero == 8 and order.size() == 1:
-		return "全属性" + _fabao_signed(int(order[0]))
+		return "全属性" + _fabao_signed(float(order[0]))
 	if nonzero == 8:
-		var common_v := 0
+		var common_v := 0.0
 		var common_n := 0
 		for v in order:
 			if (groups[v] as Array).size() > common_n:
 				common_n = (groups[v] as Array).size()
-				common_v = int(v)
+				common_v = float(v)
 		if common_n >= 5:
 			var parts := []
 			for v in order:
-				if int(v) == common_v:
+				if float(v) == common_v:
 					continue
 				var names := (groups[v] as Array).map(func(idx): return FABAO_STAT_NAMES[int(idx)])
-				parts.append("/".join(PackedStringArray(names)) + _fabao_signed(int(v)))
+				parts.append("/".join(PackedStringArray(names)) + _fabao_signed(float(v)))
 			parts.append("其余全属性" + _fabao_signed(common_v))
 			return "；".join(PackedStringArray(parts))
 	var parts := []
 	for v in order:
 		var names := (groups[v] as Array).map(func(idx): return FABAO_STAT_NAMES[int(idx)])
-		parts.append("/".join(PackedStringArray(names)) + _fabao_signed(int(v)))
+		parts.append("/".join(PackedStringArray(names)) + _fabao_signed(float(v)))
 	return "；".join(PackedStringArray(parts))
 
 
@@ -967,11 +968,11 @@ static func _prices(obj: Dictionary, rows: Array) -> void:
 	var price := float(obj.get("price", 0))
 	if price > 0:
 		if XFleeSpirit.hide_buy_price(obj):
-			rows.append(["出售价格：" + str(XItemMarks.selling_price(obj)), OTHER_SIZE, PRICE_COLOR, false, null])  # T787：买不到，不显示购买价
+			rows.append(["出售价格：" + XXiyouNumber.integer(XItemMarks.selling_price(obj)), OTHER_SIZE, PRICE_COLOR, false, null])  # T787：买不到，不显示购买价
 			return
-		rows.append(["购买价格：" + str(int(roundf(price))), OTHER_SIZE, PRICE_COLOR, false, null])
+		rows.append(["购买价格：" + XXiyouNumber.integer(int(roundf(price))), OTHER_SIZE, PRICE_COLOR, false, null])
 		var sell := XItemMarks.selling_price(obj) if REAL_SELL_PRICE else int(roundf(price / 2.0))
-		rows.append(["出售价格：" + str(sell), OTHER_SIZE, PRICE_COLOR, false, null])
+		rows.append(["出售价格：" + XXiyouNumber.integer(sell), OTHER_SIZE, PRICE_COLOR, false, null])
 	else:
 		rows.append(["无法出售给普通商店", OTHER_SIZE, PRICE_COLOR, false, null])
 

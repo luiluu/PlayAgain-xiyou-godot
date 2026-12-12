@@ -120,7 +120,7 @@ static func status_ops(a: XActor) -> Array:
 		return ops
 	ops.append(_t(a.display_name(), COL2 / 3.0, 0, COLW))
 	for cell in ATTR_CELLS:
-		ops.append(_t("%s %d" % [ATTR[cell[0]], int(a.param(cell[0]))], cell[1], LH * cell[2], COLW))
+		ops.append(_t("%s %s" % [ATTR[cell[0]], XXiyouNumber.integer(XXiyouNumber.display_int(a.param(cell[0])))], cell[1], LH * cell[2], COLW))
 	ops.append(_t("等级:" + str(a.level), COL2 / 3.0, LH, COLW))
 	return ops
 
@@ -130,7 +130,7 @@ static func gold_ops(s: XState) -> Array:
 	var unit := str(XDB.system().get("currencyUnit", ""))
 	var unit_w := minf(80.0, XActorBook.js_width(unit, XUI.FONT_SIZE))
 	var col_w := (GOLD_RECT.size.x - 28.0) / 2.0 - 14.0
-	return [_t(str(s.gold) + unit, unit_w * 2.0 / 3.0, 0, col_w * 2.0 - unit_w - 6.0), ["i", GOLD_ICON, 0.0, 0.0]]
+	return [_t(XXiyouNumber.integer(s.gold) + unit, unit_w * 2.0 / 3.0, 0, col_w * 2.0 - unit_w - 6.0), ["i", GOLD_ICON, 0.0, 0.0]]
 
 
 static func bottom_ops() -> Array:
@@ -448,7 +448,7 @@ static func skin_row_of(s: XState, actor_id: int, e: Dictionary) -> Dictionary:
 		it.right2 = "本层开到 %d 级" % XTianqiMoney.training_open(s)
 		it.right2_color = XUiSkin.DOWN
 		return it
-	it.right2 = XTraining._wan(cost) + "万"
+	it.right2 = XTraining.cost_text(cost)
 	it.right2_color = XUiSkin.GOLD_LIGHT if s.gold >= cost else XUiSkin.DOWN
 	return it
 

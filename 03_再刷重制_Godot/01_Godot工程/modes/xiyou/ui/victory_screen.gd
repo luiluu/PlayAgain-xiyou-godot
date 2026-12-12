@@ -118,7 +118,7 @@ func _paint(c: XMVCanvas) -> void:
 		c.draw_rect(Rect2(114, y, 379, 36), Color(1, 1, 1, 160.0/255.0))
 		c.gradient(Rect2(493, y, 99, 36), Color(1, 1, 1, 160.0/255.0), Color(0, 0, 0, 0))
 	c.text("战斗胜利！", 96, 114, 1280, "left", XUI.TEXT, 60, 36)
-	_reward(c, str(XDB.system().currencyUnit), int(rewards.gold), 180)
+	_reward(c, str(XDB.system().currencyUnit), int(rewards.gold), 180, true)
 	_reward(c, str(XDB.system().terms.basic[8]), int(rewards.exp), 218)
 	if not _drops.is_empty():
 		c.draw_rect(Rect2(640, 216, 544, 2), Color(1, 1, 1, 160.0/255.0))
@@ -135,9 +135,9 @@ func _paint(c: XMVCanvas) -> void:
 		_paint_actor(c, rows[i], ROW_Y + ROW_STEP * i)
 
 
-func _reward(c: XMVCanvas, caption: String, amount: int, y: float) -> void:
+func _reward(c: XMVCanvas, caption: String, amount: int, y: float, is_gold := false) -> void:
 	c.text(caption, 114, y, 248, "left", XUI.text_color(8), 20, 36, 160.0/255.0)
-	c.text(XMenu._group(amount), 114, y, 372, "right", XUI.TEXT, 28, 36)
+	c.text(XXiyouNumber.grouped(amount) if is_gold else XMenu._group(amount), 114, y, 372, "right", XUI.TEXT, 28, 36)
 
 
 func _paint_actor(c: XMVCanvas, row: Dictionary, y: float) -> void:
