@@ -4,8 +4,10 @@ extends Node
 ##   --map=117 --x=24 --y=22 --floor=21 --diff=zhengdao --level=80 --secs=480 [--fast] [--tier=强者] [--boost=N] --out=<json>
 ## 物理帧 60／秒是游戏节拍（战斗流程按物理帧走），量的是 60 帧／秒下的「游戏时间」，同时记墙钟。存档、配置都在 user://test_hangup_rate_*，不碰本机。
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
-const DUNGEON_ENTRY := 117
-const DUNGEON_MAP := 166
+const DUNGEON_ENTRY := 147
+const DUNGEON_MAP := 173
+const DUNGEON_BOSSES := [4, 3, 5, 6, 7, 8, 9, 30, 11, 10]
+const DUNGEON_TICKET := 640
 
 var args := {"map": 117, "x": 24, "y": 22, "floor": 21, "diff": "zhengdao", "level": 80, "secs": 480,
 	"fast": false, "tier": "强者", "boost": 1, "seed": 20261212, "event_repeats": 0, "dungeon_tier": 0, "out": ""}
@@ -68,8 +70,10 @@ func _run() -> void:
 	XHangUp.settings(s).fastFt = bool(args.fast)
 	XHangUp.settings(s).autoSave = false
 	if int(args.dungeon_tier) > 0:
-		s.set_switch(1644, true)  # 夹具预先解锁东海湾四档，仍走正式入口扣符文
-		s.gain_item(397, 1)
+		s.flags.tianqi["line"] = "war"
+		XTianqiLine.progress("war", s)["stage"] = XTianqiLine.stage_done("war")
+		s.set_switch(1660, true)  # 夹具预先解锁桂树小屋四档，仍走正式入口扣符文
+		s.gain_item(DUNGEON_TICKET, 1)
 	var map := XMapScene.new()
 	add_child(map)
 	for i in 4:
@@ -151,34 +155,58 @@ func _measure_28_event(map: XMapScene, kit: Kit) -> void:
 func _measure_dungeon(map: XMapScene, kit: Kit) -> void:
 	var s := XState.current
 	var tier := int(args.dungeon_tier)
+	var deadline := Engine.get_physics_frames() + 600
+	while map.busy and Engine.get_physics_frames() < deadline:
+		await get_tree().physics_frame
+	if map.busy:
+		_abort("桂树小屋门外地图未结束自动事件", kit)
+		return
 	var f0 := Engine.get_physics_frames()
 	var t0 := Time.get_ticks_msec()
 	XConfig.set_flag("codexBattleAutoDefault", true)
 	XMessageBox.auto_answers = [0, tier - 1]
-	await map.run_event(_event(map, 2))
+	var entry := _event(map, 2)
+	var page := entry.page_index
+	var tickets := s.item_count(DUNGEON_TICKET)
+	print("DUNGEON_PROBE: 进门")
+	await map.run_event(entry)
 	if map.map_id != DUNGEON_MAP or int(XDungeon.context(s).get("tier", 0)) != tier:
-		_abort("东海湾入口未启动所选档", kit)
+		_abort("桂树小屋入口未启动所选档：地图 %d，入口页 %d，门票 %d→%d，档 %d，剩余选项 %s" % [
+			map.map_id, page, tickets, s.item_count(DUNGEON_TICKET), int(s.variable(XDungeon.VAR_TIER)), XMessageBox.auto_answers], kit)
 		return
-	var boss := _event(map, 6)
-	var route := _walk_route(map.player, boss.grid, _event(map, 7).grid)
-	if route.is_empty():
-		_abort("东海湾首领没有可走路线", kit)
+	var room := int(s.variable(250))
+	if room < 1 or room > DUNGEON_BOSSES.size():
+		_abort("桂树小屋入口没有选出有效房间", kit)
 		return
+	var boss := _event(map, DUNGEON_BOSSES[room - 1])
+	var route = _walk_route(map.player, boss.grid, _event(map, 30 + room).grid)
+	if route == null:
+		_abort("桂树小屋房间 %d 的首领没有可走路线：起点 %s，首领 %s" % [room, map.player.grid, boss.grid], kit)
+		return
+	print("DUNGEON_PROBE: 房间 %d、%d 步" % [room, route.size()])
 	for direction in route:
 		if not map.player.move_straight(direction):
-			_abort("东海湾路线在实际走动时被阻挡", kit)
+			_abort("桂树小屋路线在实际走动时被阻挡", kit)
 			return
-		while map.player.is_moving() or map.busy:
+		deadline = Engine.get_physics_frames() + 600
+		while (map.player.is_moving() or map.busy) and Engine.get_physics_frames() < deadline:
 			await get_tree().physics_frame
+		if map.player.is_moving() or map.busy:
+			_abort("桂树小屋走路被事件卡住", kit)
+			return
 	var before_boss := Engine.get_physics_frames()
+	print("DUNGEON_PROBE: 开战")
 	await map.run_event(boss)
 	var boss_secs := (Engine.get_physics_frames() - before_boss) / 60.0
-	var won := bool(XDungeon.battle.get("won", false)) and bool(XDungeon.battle.get("jinran", false))
+	var won := bool(XDungeon.battle.get("won", false))
+	var reward_checked := bool(XDungeon.battle.get("jinran", false))
 	if won:
 		XMessageBox.auto_answers = [1]  # 直接结算离开，跳过可选支路
+		print("DUNGEON_PROBE: 胜利、返回")
 		await map.run_event(boss)
-	_write({"floor": 21, "diff": args.diff, "level": args.level, "tier": args.tier,
-		"boost": args.boost, "seed": args.seed, "dungeon": "东海湾", "dungeon_tier": tier, "steps": route.size(),
+	_write({"floor": 25, "diff": args.diff, "level": args.level, "tier": args.tier,
+		"boost": args.boost, "seed": args.seed, "dungeon": "桂树小屋", "dungeon_tier": tier, "room": room, "steps": route.size(),
+		"reward_checked": reward_checked,
 		"won": won, "round_trip": won and map.map_id == DUNGEON_ENTRY and not XDungeon.inside(s),
 		"boss_secs": boss_secs, "game_secs": (Engine.get_physics_frames() - f0) / 60.0,
 		"wall_secs": (Time.get_ticks_msec() - t0) / 1000.0, "test_mode": XTestMode.enabled()}, kit)
@@ -191,7 +219,7 @@ func _event(map: XMapScene, id: int) -> MVEvent:
 	return null
 
 
-func _walk_route(player: MVPlayer, target: Vector2i, avoid: Vector2i) -> Array:
+func _walk_route(player: MVPlayer, target: Vector2i, avoid: Vector2i) -> Variant:
 	var queue := [player.grid]
 	var paths := {player.grid: []}
 	while not queue.is_empty():
@@ -203,7 +231,7 @@ func _walk_route(player: MVPlayer, target: Vector2i, avoid: Vector2i) -> Array:
 			if next != avoid and not paths.has(next) and player.can_pass_at(here, d):
 				paths[next] = paths[here] + [d]
 				queue.append(next)
-	return []
+	return null
 
 
 func _abort(message: String, kit: Kit) -> void:

@@ -33,12 +33,12 @@ def main():
     for spec in cases:
         floor_text, diff, mode = spec.split(":")
         floor = int(floor_text)
-        modes = {28: ("event",), 21: ("std", "fast", "dungeon1", "dungeon2", "dungeon3", "dungeon4")}
+        modes = {28: ("event",), 25: ("std", "fast", "dungeon1", "dungeon2", "dungeon3", "dungeon4")}
         if floor not in MAPS or diff not in DIFFICULTIES or mode not in modes.get(floor, ("std", "fast")):
             parser.error(f"场景参数无效：{spec}")
         map_id, x, y = MAPS[floor]
         if mode.startswith("dungeon"):
-            x, y = 35, 1
+            x, y = 12, 7
         name = f"t606-rate-{floor}-{diff}-{mode}"
         command = [
             "bash", str(ENV / "量数公共.sh"), "run", "--godot", str(ENV / "godot"),
