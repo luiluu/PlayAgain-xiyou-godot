@@ -41,3 +41,17 @@ python3 "$R" --jobs 1 --suite release --templates C --floors 30 --seeds 1 --max-
 `summarize_round2.py` 验证每臂种子、配对队伍、配装底本和逐人账本，再产出 Markdown。运行中的临时片段以公共入口验完并发布的 JSON 为准。 [二轮逐种子 260 场](逐种子_二轮.jsonl.gz) · [二轮配对汇总](配对汇总_二轮.md)
 
 [二轮核查明细](二轮核查明细.json.gz) 保留 15 场异常复核、1 场正式表加载对照，以及 13 件专属视图与 5 档共 425 个宝点检查结果。
+
+挂机与副本走地图正常速度、自动战斗和实际结算。命令按上文定义的 `T` 从项目根运行。各批的种子均为默认的 `20261212`。
+
+[异源刷量明细](异源刷量_二轮.json.gz) 保留计时、胜场、开关和停机原因。
+
+```sh
+RT="$T/04_验证/T606_器灵幅度/run_rates.py"
+python3 "$RT" --out /tmp/t606-rates --secs 90 --cases all25 5:zhengdao:std 5:zhengdao:fast 25:zhengdao:fast
+python3 "$RT" --out /tmp/t606-endpoints --secs 180 --cases 21:zhengdao:std 27:zhengdao:std
+python3 "$RT" --out /tmp/t606-boost2 --secs 90 --boost 2 --cases 28:zhengdao:event 25:zhengdao:std
+python3 "$RT" --out /tmp/t606-boost4 --secs 120 --boost 4 --cases 28:zhengdao:event 25:zhengdao:std
+python3 "$RT" --out /tmp/t606-dungeon-wipe --boost 8 --cases 25:zhengdao:dungeon4
+python3 "$RT" --out /tmp/t606-trained --trained --secs 90 --cases 25:zhengdao:dungeon4 25:zhengdao:std
+```
