@@ -727,7 +727,6 @@ static func act_begin(logic, u, skill) -> void:
 	var sk_elem := _skill_main_element(u, skill) if u is XActor and skill is Dictionary and not is_it else 0
 	var is_dmg := skill is Dictionary and int(skill.get("damage", {}).get("type", 0)) in [1, 5]
 	var poise := false
-	var elem_sw := false
 	var last_elem_snap := 0
 	var thunder := false
 	var next_pen := false
@@ -735,18 +734,17 @@ static func act_begin(logic, u, skill) -> void:
 		var un := _unit(logic, u)
 		last_elem_snap = int(un.last_elem)
 		poise = _poise_ready(logic, u)
-		elem_sw = is_dmg and not u.is_attack(skill) and _elem_switch_match(u, skill, last_elem_snap)
 		thunder = is_dmg and is_skill(u, skill) and has(u, "odd_thunder") and bool(un.thunder_ready)
 		next_pen = is_dmg and int(un.next_pen_turn) == int(logic.turn) and not bool(un.next_pen_used) and int(un.next_pen_val) > 0
 	_store(logic).frames.append({
 		"u": u, "skill": skill, "main": true, "restored": false, "boosted": false,
 		"direct_dmg": 0.0, "direct_elem": sk_elem, "settled_elem": 0, "has_settled_elem": false,
-		"last_elem_snap": last_elem_snap, "direct_targets": [], "cast_targets": [], "pending_kills": [],
+		"last_elem_snap": last_elem_snap, "direct_targets": [], "resolved_targets": [], "cast_targets": [], "pending_kills": [],
 		"enemy_hit_actors": [], "enemy_direct_actors": [], "extra_logs": [],
 		"planned_hits": planned, "hit_count": 0, "shield_bonus_done": false,
 		"cleanse_done": false, "ranshuang_done": false, "mp_restored": false,
 		"poise_armed": poise, "poise_done": false, "heavy_cost": false,
-		"paid_mp": 0.0, "paid_tp": 0.0, "elem_switch": elem_sw, "thunder": thunder,
+		"paid_mp": 0.0, "paid_tp": 0.0, "thunder": thunder,
 		"next_pen": next_pen, "refunded": false, "guarded": false,
 	})
 
@@ -774,8 +772,8 @@ static func note_exec(logic, u, skill: Dictionary, exec_repeats: int, targets: A
 		for t in targets:
 			if t is XEnemy and not (f.cast_targets as Array).any(func(x): return is_same(x, t)):
 				(f.cast_targets as Array).append(t)
-	# 3) 开膛斧：下回合首次主动攻击在出手（攻击开始）时即消费穿防
-	if is_dmg and bool(f.next_pen):
+	# 3) 开膛斧（P1-6）：下回合首次主动攻击仅在确认进入真正出手（有目标、未被封印/禁用取消）时消费穿防
+	if is_dmg and bool(f.next_pen) and not targets.is_empty():
 		_unit(logic, u).next_pen_used = true
 
 
@@ -838,31 +836,30 @@ static func act_end(logic, started := true, skipped := false) -> Array:
 				un.acted_attack = true
 				if is_skill(u, skill):
 					un.acted_skill = true
-				# 万象残页（P1-3）：仅由非普攻主动伤害技能按实际结算口径写入本回合有效系，普攻不覆写
+				# 万象残页（P1-3）：增伤与返耗共用同一实际伤害赢家元素；仅由非普攻主动伤害技写入本回合有效系，普攻不覆写
+				var eff_elem := 0
 				if not is_atk:
-					un.this_elem = int(f.settled_elem) if bool(f.has_settled_elem) else _skill_main_element(u, skill)
+					eff_elem = _resolved_skill_elem(logic, u, skill, f)
+					un.this_elem = eff_elem
 				if bool(f.thunder):
 					un.thunder_ready = false
-				# 开膛斧（P1-6）：出手即消费下回合首次攻击穿防（已在 note_exec 消费，此处兜底）
-				if bool(f.next_pen):
-					un.next_pen_used = true
 			# 1) 裂山槌：蓄势主动技能回 15 TP
 			var ps := fx(u, "poise_strike")
 			if not ps.is_empty() and bool(f.poise_armed) and is_dmg and is_skill(u, skill) and not bool(f.poise_done):
 				f.poise_done = true
 				u.tp = minf(u.max_tp(), u.tp + float(ps.tp))
-			# 2) 万象残页：不同系返还 15% 消耗（按实际结算系复核，无属性或同系不返）
+			# 2) 万象残页（P1-3）：与实际伤害赢家元素共用口径（无属性或同系不返耗）
 			var esw := fx(u, "elem_switch_bonus")
-			var esw_ok := bool(f.elem_switch)
-			if bool(f.has_settled_elem):
-				esw_ok = int(f.last_elem_snap) > 0 and int(f.settled_elem) > 0 and int(f.settled_elem) != int(f.last_elem_snap)
-			if not esw.is_empty() and not is_atk and is_dmg and esw_ok and not bool(f.refunded):
-				f.refunded = true
-				var pct := float(esw.refund_pct) / 100.0
-				if float(f.paid_mp) > 0.0:
-					u.mp = minf(u.mmp, u.mp + floorf(float(f.paid_mp) * pct))
-				if float(f.paid_tp) > 0.0:
-					u.tp = minf(u.max_tp(), u.tp + floorf(float(f.paid_tp) * pct))
+			if not esw.is_empty() and not is_atk and is_dmg and not bool(f.refunded):
+				var cur_elem := _resolved_skill_elem(logic, u, skill, f)
+				var esw_ok := int(f.last_elem_snap) > 0 and cur_elem > 0 and cur_elem != int(f.last_elem_snap)
+				if esw_ok:
+					f.refunded = true
+					var pct := float(esw.refund_pct) / 100.0
+					if float(f.paid_mp) > 0.0:
+						u.mp = minf(u.mmp, u.mp + floorf(float(f.paid_mp) * pct))
+					if float(f.paid_tp) > 0.0:
+						u.tp = minf(u.max_tp(), u.tp + floorf(float(f.paid_tp) * pct))
 			# 3) 清净杖：治疗或辅助技返还 12% 蓝耗
 			var sref := fx(u, "support_mp_refund")
 			if not sref.is_empty() and not is_atk and not is_guard and not is_dmg and float(f.paid_mp) > 0.0 and not bool(f.refunded):
@@ -912,9 +909,9 @@ static func act_end(logic, started := true, skipped := false) -> Array:
 					var pick_o = others[int(logic._int(0, others.size() - 1, "breaker_thunder"))]
 					var sdmg := maxf(1.0, floorf(float(f.direct_dmg) * float(th.splash_pct) / 100.0))
 					logs.append_array(_derived_fixed(logic, u, pick_o, sdmg, "轰雷溅射"))
-			# 8) 连珠弩（P1-2）：队友施放单体攻击技后（含未命中/闪避，排除普攻与道具），对同目标补射冷箭（不占黑印 5 招、不触发再释放）
+			# 8) 连珠弩（P1-2）：队友施放单体攻击技后（含掩护后未命中/闪避，排除普攻与道具），对实际承接者补射冷箭（不占黑印 5 招、不触发再释放）
 			if not is_atk and is_dmg and int(skill.get("scope", 0)) == 1:
-				var bolt_tgts: Array = f.direct_targets if not (f.direct_targets as Array).is_empty() else f.cast_targets
+				var bolt_tgts: Array = f.direct_targets if not (f.direct_targets as Array).is_empty() else (f.resolved_targets if not (f.resolved_targets as Array).is_empty() else f.cast_targets)
 				if not bolt_tgts.is_empty():
 					var tgt = bolt_tgts[0]
 					if is_instance_valid(tgt) and tgt is XEnemy and tgt.is_alive():
@@ -969,13 +966,13 @@ static func _derived_fixed(logic, u, t, amount: float, label := "") -> Array:
 	if amount <= 0.0 or t == null or not t.is_alive():
 		return []
 	deriving += 1
-	var sk := {"id": 0, "name": label, "damage": {"type": 1, "elementId": 0}}
+	var sk := {"id": 0, "name": label, "animationId": 0, "damage": {"type": 1, "elementId": 0}}
 	var r: Dictionary = logic.horseman_strike(u, t, sk, amount, false)
 	deriving = maxi(0, deriving - 1)
 	r["breaker_derived"] = true
 	r["breaker_label"] = label
 	var out := [r]
-	if t.is_dead():
+	if t.is_dead() and not bool(r.get("died", false)):
 		out.append({"type": "collapse", "target": t, "views": logic.views([t])})
 	return out
 
@@ -997,7 +994,7 @@ static func _derived_attack_scaled(logic, u: XActor, t, scale: float, label := "
 	hit["breaker_derived"] = true
 	hit["breaker_label"] = label
 	var out := [{"type": "action", "user": u, "skill": atk, "breaker_derived": true, "views": logic.views()}, hit]
-	if t.is_dead():
+	if t.is_dead() and not bool(hit.get("died", false)):
 		out.append({"type": "collapse", "target": t, "views": logic.views([t])})
 	return out
 
@@ -1090,24 +1087,30 @@ static func _wrap_hits_mult(a: XActor, skill: Dictionary) -> int:
 	return 1
 
 
-static func _actual_exec_hits(a: XActor, skill: Dictionary, exec_repeats: int, _targets: Array, is_seq: bool) -> int:
+static func _actual_exec_hits(a: XActor, skill: Dictionary, exec_repeats: int, targets: Array, is_seq: bool) -> int:
 	if XToji.own(a) and XToji.is_main(int(skill.get("id", 0))) and XToji.action.has("count"):
 		return maxi(1, XToji._count(a, int(skill.get("id", 0))))
 	if XCat.casts(a, skill):
 		return 2
+	var target_hits := 0
+	for t in targets:
+		if t is XEnemy and t.is_alive():
+			target_hits += 1
 	var base := maxi(1, exec_repeats)
 	if is_seq:
 		base *= _seq_action_effects(skill)
-	return base * _wrap_hits_mult(a, skill)
+	return maxi(1, target_hits) * base * _wrap_hits_mult(a, skill)
 
 
 static func _planned_hits(a: XActor, skill: Dictionary) -> int:
 	if XCat.casts(a, skill):
 		return 2
 	var rep := maxi(1, int(skill.get("repeats", 1)))
+	var scope := int(skill.get("scope", 0))
+	var rand_hits := (scope - 2) if scope in [4, 5, 6] else 1
 	var per := _seq_action_effects(skill)
 	var extra := maxi(0, floori(a.attack_times_add())) if a.is_attack(skill) else 0
-	return (rep + extra) * per * _wrap_hits_mult(a, skill)
+	return (rep + extra) * rand_hits * per * _wrap_hits_mult(a, skill)
 
 
 static func _skill_effective_elements(a: XActor, skill: Dictionary) -> Array:
@@ -1127,24 +1130,49 @@ static func _skill_main_element(a: XActor, skill: Dictionary) -> int:
 	return int(es[0]) if not es.is_empty() else 0
 
 
-static func _elem_switch_match(a: XActor, skill: Dictionary, last_elem: int, b = null) -> bool:
-	if last_elem <= 0 or XBattleLogic.is_item(skill) or a.is_attack(skill):
-		return false
-	var es := _skill_effective_elements(a, skill)
+static func _resolved_skill_elem(logic, u: XActor, skill: Dictionary, f: Dictionary) -> int:
+	if bool(f.get("has_settled_elem", false)):
+		return int(f.get("settled_elem", 0))
+	var es := _skill_effective_elements(u, skill)
 	if es.is_empty():
-		return false
+		return 0
 	if es.size() == 1:
-		return int(es[0]) != last_elem
-	if b is XEnemy:
-		var best_e := 0
-		var best_r := -INF
-		for ei in es:
-			var r := float(XTianqiElements.element_rate_for(b, int(ei), false).rate) if XTianqiElements.deck_on() else float(b.element_rate(int(ei)))
-			if r > best_r:
-				best_r = r
-				best_e = int(ei)
-		return best_e > 0 and best_e != last_elem
-	return es.any(func(ei): return int(ei) != last_elem)
+		return int(es[0])
+	var tgts: Array = f.get("resolved_targets", [])
+	if tgts.is_empty():
+		tgts = f.get("cast_targets", [])
+	for t in tgts:
+		if is_instance_valid(t) and t is XEnemy:
+			var prev := XDamage.preview_detail(skill, u, t, {"tianqi_logic": logic})
+			var row: Dictionary = prev.get("breakdown", {}).get("row", {})
+			if not row.is_empty():
+				return int(row.get("element", 0))
+	return int(es[0])
+
+
+## XDamage._calculate：万象残页（P1-3）按实际伤害赢家元素判定换系 +15%（进①技能／全伤池），与返耗 100% 共用同一结算元素
+static func elem_switch_add(a, b, item: Dictionary, win_elem: int, options := {}) -> float:
+	if win_elem <= 0 or not (a is XActor) or not (b is XEnemy) or not on():
+		return 0.0
+	if not int(item.get("damage", {}).get("type", 0)) in [1, 5]:
+		return 0.0
+	if XBattleLogic.is_item(item) or a.is_attack(item) or not own_strike(a, item):
+		return 0.0
+	var esw := fx(a, "elem_switch_bonus")
+	if esw.is_empty():
+		return 0.0
+	var logic = options.get("tianqi_logic", XAlienBattle.active_logic())
+	if logic == null or not logic.has_meta(META):
+		return 0.0
+	var f := _main_frame(logic, a, item)
+	var last_elem := 0
+	if not f.is_empty():
+		last_elem = int(f.get("last_elem_snap", 0))
+	elif _store(logic).units.has(a):
+		last_elem = int(_store(logic).units[a].get("last_elem", 0))
+	if last_elem <= 0 or win_elem == last_elem:
+		return 0.0
+	return float(esw.dmg_pct) / 100.0
 
 
 static func _is_silenced(logic, u) -> bool:
@@ -1460,17 +1488,7 @@ static func damage_ops(item: Dictionary, a, b) -> Array:
 		var steps := _missing_hp_steps(float(b.hp), float(b.mhp), maxi(1, int(mh.step_pct)))
 		if steps > 0:
 			ops.append({"op": "add", "field": "finalAdd", "value": minf(float(mh.max), float(steps) * float(mh.value)) / 100.0})
-	# 10) 万象残页（P1-3）：与上回合不同系 +15% → ①技能池（兼容属性转换、多候选与无属性）
-	var esw := fx(a, "elem_switch_bonus")
-	if not esw.is_empty() and own and not XBattleLogic.is_item(item) and not a.is_attack(item) and logic != null:
-		var ok_sw := false
-		if not f.is_empty():
-			ok_sw = _elem_switch_match(a, item, int(f.get("last_elem_snap", 0)), b)
-		elif logic.has_meta(META) and _store(logic).units.has(a):
-			var le := int(_store(logic).units[a].get("last_elem", 0))
-			ok_sw = _elem_switch_match(a, item, le, b)
-		if ok_sw:
-			ops.append({"op": "add", "field": "normalAdd", "value": float(esw.dmg_pct) / 100.0})
+	# 10) 万象残页（P1-3）：改在 XDamage._calculate 决出实际伤害赢家后经 elem_switch_add 进①池，与返耗共用同一赢家元素
 	# 11) 千针匣：目标每有 1 种减益／持续伤 +5%，封顶 +20% → ③池
 	var dc := fx(a, "debuff_count_dmg")
 	if not dc.is_empty():
@@ -1498,19 +1516,20 @@ static func _boosts(a, item: Dictionary) -> bool:
 static func _missing_hp_steps(hp: float, mhp: float, step_pct: int) -> int:
 	if mhp <= 0.0 or step_pct <= 0:
 		return 0
+	var clamped_hp := clampf(hp, 0.0, mhp)
 	var steps := 0
 	var mhp_i := roundi(mhp)
-	var hp_i := clampi(roundi(hp), 0, mhp_i)
-	if mhp_i > 0 and mhp <= 9e15 and is_equal_approx(float(mhp_i), mhp) and is_equal_approx(float(hp_i), clampf(hp, 0.0, mhp)):
+	var hp_i := clampi(roundi(clamped_hp), 0, mhp_i)
+	if mhp_i > 0 and mhp <= 1e15 and float(mhp_i) == mhp and float(hp_i) == clamped_hp:
 		var lost_i := mhp_i - hp_i
 		var k := 1
 		while step_pct * k <= 100 and lost_i * 100 >= step_pct * k * mhp_i:
 			steps = k
 			k += 1
 		return steps
-	var lost_f := clampf(mhp - hp, 0.0, mhp)
+	var lost_f := clampf(mhp - clamped_hp, 0.0, mhp)
 	var kf := 1
-	while step_pct * kf <= 100 and lost_f * 100.0 + mhp * 1e-9 >= float(step_pct * kf) * mhp:
+	while step_pct * kf <= 100 and lost_f * 100.0 >= float(step_pct * kf) * mhp:
 		steps = kf
 		kf += 1
 	return steps
@@ -1523,11 +1542,11 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 	var is_dmg := int(skill.get("damage", {}).get("type", 0)) in [1, 5]
 	if not is_dmg:
 		return
-	# 连珠弩（P1-2）：未命中／被闪避前先记录单体攻击技实际出手目标（排除普攻与道具）
+	# 连珠弩（P1-2）：未命中／被闪避前先记录单体攻击技的实际承接者（掩护生效时为掩护者，优先于原指令目标 cast_targets）
 	if u is XActor and t is XEnemy and logic._hit_direct != false and not XBattleLogic.is_item(skill) and not u.is_attack(skill) and int(skill.get("scope", 0)) == 1:
 		var cf := _main_frame(logic, u, skill)
-		if not cf.is_empty() and not (cf.cast_targets as Array).any(func(x): return is_same(x, t)):
-			(cf.cast_targets as Array).append(t)
+		if not cf.is_empty() and not (cf.resolved_targets as Array).any(func(x): return is_same(x, t)):
+			(cf.resolved_targets as Array).append(t)
 	if bool(r.get("missed", false)) or bool(r.get("evaded", false)):
 		return
 	# 敌方打我方：记录镇海杵群体实际掉血（hp_loss > 0）与铁壁护腕直接受击
@@ -1615,18 +1634,17 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 		if used_t < int(ext.per_target_turn):
 			if _extend_one_debuff(t, int(ext.turns)):
 				ext_map[t] = used_t + 1
-	# 8) 燃霜（P1-4）：35% 概率按实际伤害结算赢家系附加 2 回合灼烧或冻伤（走元素免疫门禁，零掉血不触发、不强给基数 1）
+	# 8) 燃霜（P1-4）：35% 概率严格按实际伤害结算赢家为火或冰时附加 2 回合灼烧或冻伤（非火冰胜出不重挑；走元素免疫门禁，零掉血不触发）
 	if not bool(f.ranshuang_done) and t.is_alive() and hp_loss > 0.0 and hp_dealt > 0.0:
 		var fi := fx(u, "fire_ice_dual")
 		if not fi.is_empty():
 			var best_fi: Dictionary = r.get("best_row", {})
-			var cands_fi: Array = r.get("breaker_cands", [])
-			var chosen_elem := _pick_fire_or_ice_elem(logic, t, best_fi, cands_fi)
+			var chosen_elem := _pick_fire_or_ice_elem(logic, t, best_fi)
 			if chosen_elem > 0:
 				f.ranshuang_done = true
 				if logic._float("breaker_ranshuang") * 100.0 < float(fi.status_chance):
-					_apply_fire_or_ice(logic, u, t, int(fi.status_turns), hp_loss, chosen_elem, cands_fi)
-	# 9) 穿云弩（P2-6）：主动命中附加当前护盾 25% 稳定伤害（按派生来源记账，不记入弱者主动命中，日志并入行动日志）
+					_apply_fire_or_ice(logic, u, t, int(fi.status_turns), hp_loss, chosen_elem)
+	# 9) 穿云弩（P2-6）：主动命中附加当前护盾 25% 稳定伤害（按派生来源记账，补齐 animationId，避免 died=true 与独立 collapse 双倒地）
 	if not bool(f.shield_bonus_done) and float(u.shield) > 0.0 and t.is_alive():
 		var sb := fx(u, "shield_bonus_dmg")
 		if not sb.is_empty():
@@ -1641,7 +1659,7 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 				var prev_direct = logic._hit_direct
 				logic._hit_direct = false
 				XTianqiWeakAffix.push_kind(logic, XTianqiWeakAffix.DERIVED)
-				var sh_sk := {"id": 0, "name": "穿云附伤", "damage": {"type": 1, "elementId": 0}}
+				var sh_sk := {"id": 0, "name": "穿云附伤", "animationId": 0, "damage": {"type": 1, "elementId": 0}}
 				var sh_r: Dictionary = logic.horseman_strike(u, t, sh_sk, final_add, false)
 				XTianqiWeakAffix.pop_kind(logic)
 				logic._hit_direct = prev_direct
@@ -1649,7 +1667,7 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 				sh_r["breaker_derived"] = true
 				sh_r["breaker_label"] = "穿云附伤"
 				(f.extra_logs as Array).append(sh_r)
-				if t.is_dead():
+				if t.is_dead() and not bool(sh_r.get("died", false)):
 					(f.extra_logs as Array).append({"type": "collapse", "target": t, "views": logic.views([t])})
 				var extra_dealt := float(sh_r.get("hp", 0.0))
 				if extra_dealt > 0.0:
@@ -1747,35 +1765,16 @@ static func _elem_effective_rate(logic, t: XEnemy, elem: int) -> Array:
 	return [r, r <= 0.0]
 
 
-## 燃霜（P1-4）：从实际伤害结算赢家行与候选列表中选出非免疫的火/冰系（0＝均免疫或无火冰候选）
-static func _pick_fire_or_ice_elem(logic, t: XEnemy, best_row: Dictionary, cands: Array) -> int:
-	var win_elem := int(best_row.get("element", 0))
-	var win_res := float(best_row.get("resistance", 1.0))
-	var win_kind := str(best_row.get("tianqiKind", ""))
-	if win_elem == ELEM_FIRE or win_elem == ELEM_ICE:
-		return win_elem if (win_res > 0.0 and win_kind != "immune") else 0
-	# 实际结算未直接选到火/冰（如物理同伤平手，或 frame.noElement 禁属性）：仅从本次候选列表里取非免疫且正伤最高的火/冰
-	if not cands.is_empty():
-		var best_e := 0
-		var best_g := -1.0
-		for c in cands:
-			if not (c is Dictionary):
-				continue
-			var ce := int(c.get("element", 0))
-			if ce != ELEM_FIRE and ce != ELEM_ICE:
-				continue
-			var cr := float(c.get("resistance", 0.0))
-			var ck := str(c.get("tianqiKind", ""))
-			var cg := float(c.get("gross", 0.0))
-			if cr <= 0.0 or ck == "immune" or cg <= 0.0:
-				continue
-			if best_e == 0 or cg > best_g or (is_equal_approx(cg, best_g) and ce == ELEM_FIRE):
-				best_e = ce
-				best_g = cg
-		return best_e
-	if not best_row.is_empty() and win_elem == 0:
-		return 0  # 无属性结算且无火冰候选（frame.noElement）
-	# 无候选表的直调兜底：按元素抗性取优并拒绝双免疫
+## 燃霜（P1-4）：严格要求实际伤害结算赢家本身就是火或冰（0＝非火冰胜出或双免疫）；仅 best_row 为空（直调）时按火/冰抗性取优兜底
+static func _pick_fire_or_ice_elem(logic, t: XEnemy, best_row: Dictionary) -> int:
+	if not best_row.is_empty():
+		var win_elem := int(best_row.get("element", 0))
+		var win_res := float(best_row.get("resistance", 1.0))
+		var win_kind := str(best_row.get("tianqiKind", ""))
+		if win_elem == ELEM_FIRE or win_elem == ELEM_ICE:
+			return win_elem if (win_res > 0.0 and win_kind != "immune") else 0
+		return 0  # 非火/冰赢家（如虚空、雷、无属性等）胜出时，绝不从落选火/冰候选重挑
+	# 无 best_row 的直调兜底：按元素抗性取优并拒绝双免疫
 	var f_info := _elem_effective_rate(logic, t, ELEM_FIRE)
 	var i_info := _elem_effective_rate(logic, t, ELEM_ICE)
 	var f_ok := not bool(f_info[1]) and float(f_info[0]) > 0.0
@@ -1789,12 +1788,12 @@ static func _pick_fire_or_ice_elem(logic, t: XEnemy, best_row: Dictionary, cands
 	return ELEM_ICE if float(i_info[0]) > float(f_info[0]) else ELEM_FIRE
 
 
-static func _apply_fire_or_ice(logic, u: XActor, t: XEnemy, turns: int, base_hp: float, win_elem := 0, cands := []) -> void:
+static func _apply_fire_or_ice(logic, u: XActor, t: XEnemy, turns: int, base_hp: float, win_elem := 0) -> void:
 	if base_hp <= 0.0 or t == null or not t.is_alive():
 		return
 	var elem := win_elem
 	if elem != ELEM_FIRE and elem != ELEM_ICE:
-		elem = _pick_fire_or_ice_elem(logic, t, {}, cands)
+		elem = _pick_fire_or_ice_elem(logic, t, {})
 	if elem != ELEM_FIRE and elem != ELEM_ICE:
 		return
 	# 统一元素免疫门禁：元素伤害免疫 + 体质/种族免疫 + 状态硬免疫

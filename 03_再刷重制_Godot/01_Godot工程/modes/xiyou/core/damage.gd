@@ -521,6 +521,8 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 	var orig_list := originals if not originals.is_empty() else ([] if explicit != null or frame.noElement else original_elements(item, a))
 	# 多属性取最有利的一个候选（installDamageElementRuntime）。<Multi-Element Rule: …> 被它接管，原版改五种规则数值都不变（multi_element_probe）。
 	var best := {}
+	var best_idx := -1
+	var best_ctx := {}
 	var cands := []
 	var hp_type := int(item.get("damage", {}).get("type", 0)) in [1, 5]  # 去全队 ×6 只动 HP 伤害、HP 吸取（XTianqiNoX6）
 	var deck_phys: bool = not frame.noElement and explicit == null and deck_physical(item, a, not originals.is_empty())  # T449：DECK 下原物理招的无属性候选读物理增伤
@@ -573,9 +575,6 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 			# 固定减伤（harmRe、种族减免）在 Confirm 之后、React 之前扣（apply_fixed_mitigation），这里只算扣之前的；吸收时照原版先扣
 			var value: float = -maxf(0.0, before_fixed - flat) * guard * (XTianqiNoX6.heal_scale(b) if hp_type else 1.0) if absorb else gross  # 天启篇：敌人被元素吸收的 HP 回血跟血量同缩（MP 不缩）
 			var cand_rec := {"gross": value, "flat": flat, "resistance": resistance}
-			if XTianqiBreaker.on():
-				cand_rec["element"] = e
-				cand_rec["tianqiKind"] = tq_kind
 			cands.append(cand_rec)
 			var row := {"element": e, "bonus": bonus, "defense": cand_defense, "matchup": match_rate, "resistance": resistance, "tianqiKind": tq_kind,
 				"incoming": incoming, "terminal": final_mult, "normal": cand_normal_mult, "race": race.multiplier, "growth": 1.0 if absorb else growth,
@@ -594,6 +593,30 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 					row["gaze"] = {"name": XTianqiBase.GAZE_NAME, "k": XTianqiBase.k_base(), "desc": XTianqiBase.GAZE_DESC}
 			if best.is_empty() or value > best.value:
 				best = row
+				if XTianqiBreaker.on():
+					best_idx = cands.size() - 1
+					best_ctx = {"fe": flat_element, "bonus": bonus, "def": cand_defense, "mr": match_rate,
+						"res": resistance, "inc": incoming, "crit": crit, "flat": flat, "ind": independent,
+						"suit": suit_mult, "rw": rw_mult, "rwg": rw_guard, "absorb": absorb, "oe": oe}
+	if XTianqiBreaker.on() and not best.is_empty():
+		var sw_add := XTianqiBreaker.elem_switch_add(a, b, item, int(best.element), options)  # T773 R2（P1-3 万象残页）：与实际伤害赢家共用元素口径，进①池
+		if sw_add > 0.0:
+			var new_norm := maxf(0.0, float(best.normal) + sw_add)
+			var b_abs := bool(best_ctx.absorb)
+			var b_res := float(best_ctx.res)
+			var m2: float = (basis + float(best_ctx.fe) * mastery_rate * float(frame.skillMultiplier)) * new_norm * float(best_ctx.bonus) * race.multiplier * final_mult * (1.0 if b_abs else growth)
+			var bf2: float = m2 * float(best_ctx.def) * float(best_ctx.mr) * absf(b_res) * float(best_ctx.inc) * float(best_ctx.crit)
+			var g2: float = 0.0 if b_res == 0.0 else maxf(0.0, bf2) * float(best_ctx.ind) * float(best_ctx.suit) * float(best_ctx.rw) * float(best_ctx.rwg) * guard * tianqi
+			var v2: float = -maxf(0.0, bf2 - float(best_ctx.flat)) * guard * (XTianqiNoX6.heal_scale(b) if hp_type else 1.0) if b_abs else g2
+			best.normal = new_norm
+			best.beforeFixed = g2
+			best.value = v2
+			if best_idx >= 0 and best_idx < cands.size():
+				cands[best_idx]["gross"] = v2
+			if XTianqiLedger.detail_on():
+				var boe := int(best_ctx.oe)
+				var em := float(frame.elementMultiplier.get(str(boe), 1.0))
+				best.merge(XTianqiLedger.pools(frame, boe, float(best.bonus) / em if em != 0.0 else 0.0, normal_mult + sw_add, float(best.critical), tianqi, float(best.race), float(best.independent), float(best_ctx.suit), float(best_ctx.rw), float(best_ctx.rwg)), true)
 	if not best.is_empty() and best.has("defIgnore"):
 		var bdi: Dictionary = best.defIgnore
 		if float(bdi.get("orb_p", 0.0)) > 0.0:

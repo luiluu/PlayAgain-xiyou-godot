@@ -17,7 +17,7 @@
   - `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_gear.gd`：`borrowed_base()` 补认 `item.has(XTianqiBreaker.FIELD)`，防止所借原版底模落入 `skill_rework.json["gear"]` 时误覆写破印兵器 `meta` 导致底子归零。
   - 公共战斗与数据口极薄调用（全部加 `XTianqiBreaker.on()`／`XTianqi.active` 守卫，西游档零改动）：`core/xdb.gd`、`core/actor.gd`、`core/battler.gd`、`core/damage.gd`、`core/tianqi_ledger.gd`、`core/tianqi_element_effects.gd`、`core/tianqi_qiyin_effects.gd`、`core/tianqi_qiyin_rule.gd`、`battle/battle_logic.gd`。
   - `03_再刷重制_Godot/03_转换工具/天启篇数据校验.py`：补全 24 把结构硬校验（24 把、12 类各 2 把、6 方向各 4 把、同类异向、全库＋七印零重名、`base_id` 合法、全整数系数、材料引用有效）与 `drop_table.json` `breaker_drop` 段 6 方向覆盖校验。
-  - 单测：`tests/xiyou_tianqi_breaker.gd` 适配 24 把魔攻底模与双材料升阶（434/434）；新增 `tests/xiyou_tianqi_breaker_c2.gd`／`.tscn`／`.gd.uid`（106/106，含 R1 新增 17 条 P1/P2 回归断言），覆盖全部 21 把机制、6 大方向七印克制、22～31 层掉落、EV054 全流程与事务回滚、48 份 `XHelpCard.detail_rows` 玩家详情探针、T687 全 24 把装配结算、7 项战斗机制 P1 边界与西游档零改动。
+  - 单测：`tests/xiyou_tianqi_breaker.gd` 适配 24 把魔攻底模与双材料升阶（434/434）；新增 `tests/xiyou_tianqi_breaker_c2.gd`／`.tscn`／`.gd.uid`（113/113，含 R1 新增 17 条与 R2 新增 7 条 P1/P2 回归断言），覆盖全部 21 把机制、6 大方向七印克制、22～31 层掉落、EV054 全流程与事务回滚、48 份 `XHelpCard.detail_rows` 玩家详情探针、T687 全 24 把装配结算、全部战斗机制 P1 边界与西游档零改动。
 
 ## R1 返修（针对小o 换家核查 `6910d1c7f..187d1b312` 退回单）
 
@@ -60,13 +60,38 @@
   - **P2-5**（轰雷筒顺延条件）：当前实现按「上回合未放伤害技」顺延（默印沉默或纯辅助回合均顺延至下个偶数回合），与文案一致，留后续如要收紧再统一改文案与逻辑。
   - **P3-1 / P3-2**（冻伤说明敏捷 −5%、飞蝗同类伤害文案）：按 Kyo 12-09 规矩本轮不动文案，留后续文字审统一收口。
 
+## R2 返修（针对小o R1 换家复核 `187d1b312..1a4bedcb5` 退回单）
+
+本轮窄返修收口小o R1 复核查出的全部剩余 **5 条精确 P1**（P1-1 贯岳、P1-2 连珠弩、P1-3 万象残页、P1-4 燃霜、P1-6 开膛斧）及 **1 条演出残留（P2-6 穿云弩）**，并在 `03_再刷重制_Godot/01_Godot工程/tests/xiyou_tianqi_breaker_c2.gd` 新增 `_r2_p1_regressions()` 共 7 条「去掉修复必红」的专项边界回归断言（全场景由 106 条增至 113 条，113/113 全过）。
+
+### 5 条 P1 与 P2-6 演出逐条改法与回归断言
+
+1. **P1-1 贯岳（`pierce_peak`）**：
+   - **改法**：`modes/xiyou/core/tianqi_breaker_weapons.gd` 的 `_actual_exec_hits` 不再忽略传入的 `targets` 列表，统计真实存活敌方目标命中总次数（含 `scope=4/5/6` 随机多击在仅剩 1 名敌人时对同目标的多次打击），乘以 `exec_repeats`、序列 `ACTION EFFECT` 数与角色段数包装；同步在 `_planned_hits` 中计入 `scope in [4, 5, 6]` 的 `scope - 2` 次随机打击，确保预览与实战口径一致，非蓄势下随机多击同一敌人首段也不吃 +18%／12% 穿防；蓄势首招例外照常保留。
+   - **新断言**：`p1_1_guanyue_random_2hits_single_enemy_no_bonus`（`scope=4, repeats=1` 剩 1 名敌人且非蓄势时，2 段直击首段与次段均无 +18%／12% 穿防；蓄势防御切回合后首招仍保留加成）。
+2. **P1-2 连珠弩（`ally_bolt`）**：
+   - **改法**：行动帧新增 `resolved_targets` 字段，在 `after_apply`（`missed/evaded` 早期返回前）记录单体攻击技实际承接者（掩护生效时即掩护者）；`act_end` 按 `direct_targets → resolved_targets → cast_targets` 优先级取目标，不再把原指令目标留在首位压过掩护者，确保掩护生效且主技落空时冷箭精准补射向实际承接者（掩护者）。
+   - **新断言**：`p1_2_lianzhunu_substitute_miss_bolts_protector`（原目标濒死、敌方掩护者承接主技且主技 `successRate=0` 落空时，冷箭精准射向掩护者而非原指令目标）。
+3. **P1-3 万象残页（`elem_switch_bonus`）**：
+   - **改法**：移除 `damage_ops` 中基于基础抗性预选元素的万象残页增伤，改为在 `modes/xiyou/core/damage.gd` 多候选循环决出唯一实际伤害赢家 `best` 后，仅在 `XTianqiBreaker.on()` 守卫下调用 `XTianqiBreaker.elem_switch_add(a, b, item, int(best.element), options)` 将 +15% 并入赢家行的 `normal`（①技能／全伤池）并按原浮点顺序重算赢家行数值（西游档零分配、零浮点顺序改动）；`act_end` 返耗经 `_resolved_skill_elem` 共用同一实际伤害赢家元素（未命中时按 `XDamage.preview_detail` 取同口径赢家），彻底杜绝增伤与返耗元素分歧或异系候选被强抬。
+   - **新断言**：`p1_3_wanxiang_multi_cand_amp_same_winner_no_bonus_no_refund`（上回合火、本回合候选 `[冰(3), 火(2)]` 且两系抗性均为 1.0，带火系增幅 +20% 使实伤赢家仍为火时，正常伤害池倍率恒 1.00 且不返耗；改冰系增幅使实伤赢家变冰时，同步享 1.15 与 15% 返耗）。
+4. **P1-4 燃霜（`fire_ice_dual`）**：
+   - **改法**：收紧 `_pick_fire_or_ice_elem`，当 `best_row` 非空（正式结算路径）时严格要求实际伤害赢家本身就是火（2）或冰（3）且非免疫，非火／冰赢家（如虚空、雷、无属性等）胜出直接返回 0，绝不从落选候选里重挑挂灼烧／冻伤；同步清理 `damage.gd` 与 `battle_logic.gd` 不再需要的 `breaker_cands` 透传。
+   - **新断言**：`p1_4_ranshuang_void_winner_no_burn_no_frost`（虚空 11 主系伤害严格胜过火／冰候选造成正掉血，连续 40 次实战绝不挂灼烧或冻伤）。
+5. **P1-6 开膛斧（`missing_hp_dmg`＋`kill_next_def_ignore`）**：
+   - **改法**：穿防消费仅绑定确认进入真正出手的 `note_exec`（且 `not targets.is_empty()`），删除 `act_end` 中凭原指令执行的兜底消费，确保天逆鉾封印等在 `note_exec` 前取消整段行动的绝不误消费穿防；`_missing_hp_steps` 彻底移除 `is_equal_approx` 与 `+ mhp * 1e-9` 容差，改用严格精确整数判定 `float(mhp_i) == mhp and float(hp_i) == clamped_hp` 配合 64 位整数乘法比较，非整数走严格无容差比较 `lost_f * 100.0 >= float(step_pct * kf) * mhp`。
+   - **新断言**：`p1_6_kaitang_toji_suppress_keeps_pen`（击倒后下回合被天逆鉾封印 `XToji.SEAL` 取消行动无命中段，穿防仍保留 15%，随后真正攻击吃到 15% 穿防并归 0）与 `p1_6_kaitang_decimal_55_0002_is_2steps`（`55.0002/100` 损血 44.9998% 严格 2 档 +8%，`55/100` 精确 45% 为 3 档 +12%）。
+6. **P2-6 穿云弩（及派生直伤）演出残留**：
+   - **改法**：穿云弩附伤（及 `_derived_fixed`）派生技能字典补齐 `"animationId": 0` 避免 `battle_scene.gd:_show_hit` 缺键；穿云弩附伤、`_derived_fixed` 与 `_derived_attack_scaled` 在 `horseman_strike` 已置 `died=true` 时不再追加独立 `collapse` 事件（`if t.is_dead() and not bool(sh_r.get("died", false)):`），避免主攻留 1 HP、附伤击倒时双倒地演出。
+   - **新断言**：`p2_6_chuanyun_anim_id_and_single_collapse`（主攻关闭暴击留 1 HP、穿云附伤击倒时，附伤命中含 `animationId` 与 `died=true`，行动日志无针对同目标的额外 `collapse`）。
+
 ## 验收逐条核对（设计稿 8.2 卡 C 五条硬验收）
 
-1. **样板先行与 24 把结构硬校验**：通过。沿用 C1 样板（斩风、钝锋、赤铜指虎数值按 D352 未动）铺齐 24 把；`天启篇数据校验.py` 机检确认共 24 把、`wtypeId 1～12` 各恰好 2 把、6 方向各恰好 4 把、同类两把方向互异、与 `Weapons.json` 及 13 把七印武器全库零重名、固有特效全部归入既有五池与既定通道。
+1. **样板先行与 24 把结构硬校验**：结构与五池通过，Kyo 看手感单据待核实。沿用 C1 三把样板（斩风、钝锋、赤铜指虎数值按 D352 未动）铺齐 24 把；`天启篇数据校验.py` 机检确认共 24 把、`wtypeId 1～12` 各恰好 2 把、6 方向各恰好 4 把、同类两把方向互异、与 `Weapons.json` 及 13 把七印武器全库零重名、固有特效全部归入既有五池与既定通道（Kyo 逐把看手感回执仍以项目记录为准）。
 2. **装备攻次 +1 统一上限验证**：通过。`xiyou_tianqi_breaker.tscn`（434/434）全过，含 `EQUIP_EXTRA_HITS_CAP=1`、斩风＋红印＋连击＋特性 34 不叠加、以及伏黑甚尔／渡鸦／哈基米／黄泉回归。
 3. **双阶数值边界与原地升阶**：通过。全 24 把试锋胚 65 级传说（5 词条／1 槽吸取）、破印阶 75 级不朽（6 词条／2 槽吸取），底子严格低于 80 级神话七印武器；EV054 铸兵台原地升阶保留已有吸取词条／宝珠／异化，补第 6 条不重复随机词条，吸取上限 1→2 槽，破印阶显示斜角球框，缺材料事务回滚不吞料。
-4. **22～31 层投放与七印克制机制验证**：通过。22～27 层副本首领／深渊精英按层段覆盖全部 6 方向试锋胚；28～30 层守层者／深渊精英及 31 层德颜天 7 位守护者/超级 Boss（125/126/816/817/818/830/831）与女娲（467）覆盖全部 6 方向破印阶；30/31 层强敌掉落破印铁（3411）；6 大方向核心克制（灰印沉铁剑／钝锋、默印无声录／清净杖／赤铜指虎、白印清净杖驱散／千针匣／燃霜／余烬枝、震印镇海杵全队护盾、黑印连珠弩不占 5 招额度、殉印压阵枪／穿云弩／铁壁护腕）全部通过实测。
-5. **汇入 T687 复量准备就绪**：通过。`xiyou_tianqi_breaker_c2.tscn` 中 `_t687_readiness()` 使用 `c_tier.gd` 同口径装配全部 24 把破印阶并运行战斗与 `XDamage.preview_detail`，24/24 出伤正常且 `XTianqiLedger.violations` 为空；下方附 T687 复量新基线输入清单（不提前调怪）。
+4. **22～31 层投放与七印克制机制验证**：通过（R2 返修收口全部 5 条机制边界 P1）。22～27 层副本首领／深渊精英按层段覆盖全部 6 方向试锋胚；28～30 层守层者／深渊精英及 31 层德颜天 7 位守护者/超级 Boss（125/126/816/817/818/830/831）与女娲（467）覆盖全部 6 方向破印阶；30/31 层强敌掉落破印铁（3411）；6 大方向核心克制与 R1/R2 全部边界回归（贯岳随机多击与蓄势、连珠弩掩护落空补射、万象残页实伤赢家同口径、燃霜严格火冰赢家、千针匣双持与永久状态、开膛斧封印取消与小数边界、镇海杵零掉血守卫）全部实测通过。
+5. **汇入 T687 复量准备就绪**：输入清单与 24 把结算就绪，全角色穿戴与实际复量交 T687。`xiyou_tianqi_breaker_c2.tscn` 中 `_t687_readiness()` 使用 `c_tier.gd` 同口径装配全部 24 把破印阶并运行战斗与 `XDamage.preview_detail`（探针使用 `keep_unequippable=true` 夹具验证全 24 把结算），24/24 出伤正常且 `XTianqiLedger.violations` 为空；下方附 T687 复量新基线输入清单（不提前调怪，全角色自然穿戴与复量交 T687）。
 
 ## T687 复量新基线输入清单
 
@@ -86,15 +111,16 @@
 ## 验证与测试
 
 - **没跑云端**：本单按小A派单红线不跑云端 CI，全部在本机前台逐项跑完专项、C1 回归、西游档确定性、EV054 商店、全武器吸取、七印效果与底子回归、发行空壳、数据校验与交付自检（全部带 `--audio-driver Dummy`）。
-- **实测通过清单（R1 返修后全量前台复跑，全部带 `--audio-driver Dummy`，不跑云端 CI）**：
-  - `res://tests/xiyou_tianqi_breaker_c2.tscn`：**106/106**（原 89 条＋R1 新增 17 条 7 项 P1 与 P2-1/P2-6 专项回归断言）
+- **实测通过清单（R2 返修后全量前台串行复跑，全部带 `--audio-driver Dummy`，不跑云端 CI）**：
+  - `res://tests/xiyou_tianqi_breaker_c2.tscn`：**113/113**（原 89 条＋R1 新增 17 条＋R2 新增 7 条剩余 5 项 P1 与 P2-6 演出专项回归断言）
   - `res://tests/xiyou_tianqi_breaker.tscn`：**434/434**（24 把双阶生成/底子/吸取槽/低于七印＋C1 攻次封顶含甚尔/渡鸦/哈基米/黄泉＋黑闪/反击/流萤＋升阶 300 轮＋西游档隔离）
   - `res://tests/xiyou_determinism.tscn`：**372/372**（西游档确定性零回归）
   - `res://tests/xiyou_tianqi_gongfa_shop.tscn`：**42/42**（大厅 EV054 商店回归）
   - `res://tests/xiyou_tianqi_t794_qiyin_base.tscn`：**16/16**（`borrowed_base` 底子保护回归）
-  - `python3 03_再刷重制_Godot/03_转换工具/天启篇数据校验.py`：退出码 0（全部通过）
-  - `python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check`：退出码 0（116 个脚本，1265 个函数都有）
-  - （C2 初版另已跑通 `xiyou_t771_weapon_rework` 137/137、`xiyou_tianqi_weapon_absorb` 81/81、`xiyou_tianqi_qiyin_effects` 71/71，R1 未触及上述三项关联模块）
+  - `python3 03_再刷重制_Godot/03_转换工具/天启篇数据校验.py`：退出码 0（全部通过，未传私密参数文件时数值测算对照按工具默认跳过）
+  - `python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check`：退出码 0（116 个脚本，1266 个函数都有）
+  - `python3 03_再刷重制_Godot/07_开发环境/交付自检.py`：退出码 0
+  - 五个指定 Godot 场景合计 **977/977** 全过；C2 初版另已跑通 `xiyou_t771_weapon_rework` 137/137、`xiyou_tianqi_weapon_absorb` 81/81、`xiyou_tianqi_qiyin_effects` 71/71（R1/R2 未触及上述三项关联模块）。
 
 ## 交接板
 
@@ -126,6 +152,7 @@
 | `XBattler.shield_effect_bonus` | 29 处（`git grep -nE 'shield_effect_bonus\s*\(' -- '*.gd'`） | 调用方 29 处逐处结论：末尾加 `XTianqiBreaker.shield_effect_bonus(self)`（未穿穿云弩或西游档恒 0.0），与原有真气金身／流萤装甲同口径叠加。 |
 | `XTianqiBreaker.note_exec` | 2 处（`git grep -nE 'XTianqiBreaker\.note_exec\s*\(' -- '*.gd'`） | 调用方 2 处逐处结论：`battle_logic.gd` `_execute_body` 序列路（行 2979）与非序列路（行 3004）在确定真实执行段数与目标后调用，同步贯岳真实直接段数、记录连珠弩单体出手目标并消费开膛斧首次攻击穿防；西游档或开关关闭时直接返回。 |
 | `XTianqiBreaker.extra_elements` / `weak_hit_add` / `on_party_mechanic_loss` | 2 处 / 3 处 / 6 处（`git grep -nE '(extra_elements\|weak_hit_add\|on_party_mechanic_loss)\s*\(' -- '*.gd'`） | 新增尾部可选默认参数（`no_element := false`、`item := {}`、`actor_hp_lost := 1.0`），向后兼容全部既有调用方；生产口（`damage.gd`、`tianqi_qiyin_rule.gd`）均传入新实参严格收紧边界。 |
+| `XTianqiBreaker.elem_switch_add` | 1 处（`git grep -nE 'XTianqiBreaker\.elem_switch_add\s*\(' -- '*.gd'`） | 调用方 1 处逐处结论：`core/damage.gd:602` 在多候选循环决出实际伤害赢家 `best` 后仅在 `XTianqiBreaker.on()` 守卫下调用，将万象残页 +15% 并入赢家行的①池 `normal`；西游档与开关关时零分配、零浮点乘法顺序改动。 |
 | `XDB.rec`／`XActor.param_rate`／`XActor._sparam_now`／`XDamage._calculate`／`XBattleLogic`（`setup`／`_start_turn_body`／`end_turn`／`pay_skill_cost`／`item_hit`／`grant`） | 核心热路径薄调用 | 所有新增调用均在 `XTianqiBreaker.on()`／`XTianqi.active` 守卫下执行，未佩戴对应破印兵器或西游档均直接短路返回中性值（0／1.0／原列表／空数组）；`xiyou_determinism` 372/372 全过验证西游档零差异。 |
 
 ## 我不同意的地方
@@ -137,4 +164,5 @@
 
 - `1c8a84d4d` T773 启封替代武器 C2：补齐 21 把破印兵器（共 24 把）、22～31 层掉落与 EV054 铸兵台
 - `187d1b312` T773 C2：补充单测 `.gd.uid` 与交付单
-- 本提交（R1 返修）：修复小o 换家核查 7 项战斗机制 P1（贯岳、连珠弩、万象残页、燃霜、千针匣、开膛斧、镇海杵）及 P2-1／P2-6，补充 17 条专项回归断言并更新交付单
+- `1a4bedcb5` T773 C2 R1返修：修复7项战斗机制P1（贯岳/连珠弩/万象残页/燃霜/千针匣/开膛斧/镇海杵）与P2-1/P2-6
+- 本提交（R2 返修）：收口小o R1 复核剩余 5 项精确 P1（贯岳随机多击、连珠弩掩护落空、万象残页实伤赢家同口径、燃霜严格火冰赢家、开膛斧封印取消与小数边界）与 P2-6 演出残留，新增 7 条专项边界回归断言并更新交付单

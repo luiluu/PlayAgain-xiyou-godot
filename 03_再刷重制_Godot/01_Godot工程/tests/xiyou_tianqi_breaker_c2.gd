@@ -145,6 +145,7 @@ func _run() -> void:
 	_t687_readiness()
 	_xiyou_zero()
 	_r1_p1_regressions()
+	_r2_p1_regressions()
 	var passed := results.filter(func(x): return x.passed).size()
 	for x in results:
 		if not x.passed:
@@ -367,8 +368,10 @@ func _dir4_elem() -> void:
 	lg.act(a, fire_sk, t)
 	lg.end_turn()
 	lg.start_turn()
-	_check("wanxiang_same_no", _sum(B.damage_ops(fire_sk, a, t), "normalAdd") == 0.0)
-	_check("wanxiang_diff_15", absf(_sum(B.damage_ops(ice_sk, a, t), "normalAdd") - 0.15) < 1e-9)
+	var wx_same_n := float(XDamage.calculate(fire_sk, a, t, {"tianqi_logic": lg, "preview": true, "variance": false}).breakdown.row.normal)
+	var wx_diff_n := float(XDamage.calculate(ice_sk, a, t, {"tianqi_logic": lg, "preview": true, "variance": false}).breakdown.row.normal)
+	_check("wanxiang_same_no", absf(wx_same_n - 1.0) < 1e-9, wx_same_n)
+	_check("wanxiang_diff_15", absf(wx_diff_n - 1.15) < 1e-9, wx_diff_n)
 	a.mp = 1000.0
 	lg.act(a, ice_sk, t)
 	_check("wanxiang_refund15", absf(a.mp - 915.0) <= 1.0, a.mp)
@@ -383,13 +386,26 @@ func _dir4_elem() -> void:
 	var es := B.extra_elements(a, t, phys_sk, [1])
 	_check("ranshuang_extra_elems", es.has(2) and es.has(3), es)
 	_check("ranshuang_weak15", absf(B.weak_hit_add(a, t, 2, "weak", 1.5, {"tianqi_logic": lg}) - 0.15) < 1e-9)
+	# 让目标弱火(2)，确保物理主技经燃霜火/冰双系取优后由火系实际胜出并挂出灼烧
+	var prev_deck_d4 := XTianqiElements.DECK
+	XTianqiElements.DECK = false
+	var d4_rec: Dictionary = XDB.rec("Enemies", t.enemy_id)
+	var d4_saved: Array = d4_rec.traits.duplicate(true)
+	d4_rec.traits = d4_rec.traits.filter(func(tr): return int(tr.get("code", 0)) != 11)
+	d4_rec.traits.append({"code": 11, "dataId": 2, "value": 1.5})
+	t.param_mark_dirty()
+	t.refresh_passive()
 	var applied_any := false
 	for _k in 40:
 		lg.act(a, phys_sk, t)
 		if t.state_ids.has(XTianqiElementEffects.ST_BURN) or t.state_ids.has(B.ST_FROSTBITE):
 			applied_any = true
 			break
-	_check("ranshuang_burn_or_frost", applied_any, t.state_ids)
+	d4_rec.traits = d4_saved
+	t.param_mark_dirty()
+	t.refresh_passive()
+	XTianqiElements.DECK = prev_deck_d4
+	_check("ranshuang_burn_or_frost", applied_any, t.state_ids.duplicate())
 	# 验证冻伤回合末持续伤
 	t.add_state(B.ST_FROSTBITE)
 	B._store(lg).frost_dot[t] = {"tick": 500.0, "src": a, "elem": 3}
@@ -804,10 +820,10 @@ func _r1_p1_regressions() -> void:
 	lg.end_turn()
 	lg.start_turn()  # 回合 3 放冰
 	a.mp = 1000.0
-	var sw_after_idle := _sum(B.damage_ops(ice_sk, a, t), "normalAdd")
+	var sw_after_idle := float(XDamage.calculate(ice_sk, a, t, {"tianqi_logic": lg, "preview": true, "variance": false}).breakdown.row.normal) - 1.0
 	lg.act(a, ice_sk, t)
 	var mp_after_idle := a.mp  # 1000 - 100 = 900（不返 15%）
-	_check("p1_3_wanxiang_fire_idle_ice_no", sw_after_idle == 0.0 and absf(mp_after_idle - 900.0) <= 1.0, [sw_after_idle, mp_after_idle])
+	_check("p1_3_wanxiang_fire_idle_ice_no", absf(sw_after_idle) < 1e-9 and absf(mp_after_idle - 900.0) <= 1.0, [sw_after_idle, mp_after_idle])
 	# (b) 冰 → 无属性招 → 火 不触发
 	lg.end_turn()
 	lg.start_turn()  # 回合 4 只放无属性技
@@ -815,10 +831,10 @@ func _r1_p1_regressions() -> void:
 	lg.end_turn()
 	lg.start_turn()  # 回合 5 放火
 	a.mp = 1000.0
-	var sw_after_noelem := _sum(B.damage_ops(fire_sk, a, t), "normalAdd")
+	var sw_after_noelem := float(XDamage.calculate(fire_sk, a, t, {"tianqi_logic": lg, "preview": true, "variance": false}).breakdown.row.normal) - 1.0
 	lg.act(a, fire_sk, t)
 	var mp_after_noelem := a.mp
-	_check("p1_3_wanxiang_noelem_resets", sw_after_noelem == 0.0 and absf(mp_after_noelem - 900.0) <= 1.0, [sw_after_noelem, mp_after_noelem])
+	_check("p1_3_wanxiang_noelem_resets", absf(sw_after_noelem) < 1e-9 and absf(mp_after_noelem - 900.0) <= 1.0, [sw_after_noelem, mp_after_noelem])
 	# (c) 本回合放火技后再放普攻（不覆写 this_elem 为无/其他系），下回合经属性转换 <DamageElements:3> 把无属性技转成冰(3) → 触发 +15% 与返耗
 	lg.act(a, a.attack_skill(), t)  # 普攻不覆写已记的火(2)
 	lg.end_turn()
@@ -826,7 +842,7 @@ func _r1_p1_regressions() -> void:
 	var wep_wx: Dictionary = a.equips[0]
 	wep_wx.meta["DamageElements"] = "3"  # 属性转换为冰(3)
 	a.refresh_passive()
-	var sw_conv := _sum(B.damage_ops(noelem_sk, a, t), "normalAdd")
+	var sw_conv := float(XDamage.calculate(noelem_sk, a, t, {"tianqi_logic": lg, "preview": true, "variance": false}).breakdown.row.normal) - 1.0
 	a.mp = 1000.0
 	lg.act(a, noelem_sk, t)
 	var mp_conv := a.mp  # 1000 - 100 + 15 = 915
@@ -834,9 +850,9 @@ func _r1_p1_regressions() -> void:
 	a.refresh_passive()
 	lg.end_turn()
 	lg.start_turn()  # 回合 7：上回合实际结算为冰(3)，所以冰同系不触发、火异系触发
-	var sw_same_ice := _sum(B.damage_ops(ice_sk, a, t), "normalAdd")
-	var sw_diff_fire := _sum(B.damage_ops(fire_sk, a, t), "normalAdd")
-	_check("p1_3_wanxiang_conversion_and_atk_guard", absf(sw_conv - 0.15) < 1e-9 and absf(mp_conv - 915.0) <= 1.0 and sw_same_ice == 0.0 and absf(sw_diff_fire - 0.15) < 1e-9, [sw_conv, mp_conv, sw_same_ice, sw_diff_fire])
+	var sw_same_ice := float(XDamage.calculate(ice_sk, a, t, {"tianqi_logic": lg, "preview": true, "variance": false}).breakdown.row.normal) - 1.0
+	var sw_diff_fire := float(XDamage.calculate(fire_sk, a, t, {"tianqi_logic": lg, "preview": true, "variance": false}).breakdown.row.normal) - 1.0
+	_check("p1_3_wanxiang_conversion_and_atk_guard", absf(sw_conv - 0.15) < 1e-9 and absf(mp_conv - 915.0) <= 1.0 and absf(sw_same_ice) < 1e-9 and absf(sw_diff_fire - 0.15) < 1e-9, [sw_conv, mp_conv, sw_same_ice, sw_diff_fire])
 	B.finish(lg)
 
 	# P1-4 燃霜：非火冰弱点不加伤、尊重 noElement、火冰双免疫不挂灼烧/冻伤、零伤不强给 DOT 基数 1
@@ -1018,4 +1034,240 @@ func _r1_p1_regressions() -> void:
 	B.act_end(lg, true, false)
 	XTianqiWeakAffix.root_end(lg)
 	_check("p2_6_chuanyun_derived_log_and_no_weak_hit", cy_derived.size() == 1 and float(cy_derived[0].get("hp", 0.0)) > 0.0 and weak_hits == 1, [cy_derived.size(), weak_hits])
+	B.finish(lg)
+
+
+# ---- R2 返修回归（5 项精确 P1 + P2-6 演出） ----
+
+func _r2_p1_regressions() -> void:
+	# P1-1 贯岳：scope=4, repeats=1 随机两击在场上仅剩 1 名敌人且未蓄势时，首段与次段均不吃 +18%/12% 穿防
+	var s := _state()
+	var a: XActor = s.members()[0]
+	_wear(s, a, "guanyue")
+	var lg := _fight(s)
+	lg.start_turn()
+	var alive_es := lg.alive(lg.enemies)
+	var sole: XEnemy = alive_es[0]
+	for idx in range(1, alive_es.size()):
+		alive_es[idx].hp = 0.0
+		alive_es[idx].add_state(1)
+	var single_sk := _skill(98921, 1, 1, 1, 0, 0, 1)
+	var rand2_sk := _skill(98922, 1, 4, 1, 0, 0, 1)  # scope=4 随机 2 次，repeats=1
+	lg.act(a, single_sk, sole)  # 回合 1 出手，消耗蓄势
+	lg.end_turn()
+	lg.start_turn()  # 回合 2 非蓄势
+	var r2_logs := lg.act(a, rand2_sk, sole)
+	var r2_hits := r2_logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("user"), a) and not bool(x.get("breaker_derived", false)))
+	var r2_all_no_bonus := r2_hits.size() == 2
+	var r2_detail := []
+	for h in r2_hits:
+		var br: Dictionary = h.get("best_row", {})
+		var di: Dictionary = br.get("defIgnore", {})
+		var q := float(di.get("quota_p", 0.0))
+		var tm := float(br.get("terminal", 1.0))
+		r2_detail.append([tm, q])
+		if q >= 0.12 - 1e-6 or tm >= 1.18 - 1e-6:
+			r2_all_no_bonus = false
+	# 蓄势后（防御切回合）首招即使 scope=4 仍保留首段加成
+	lg.act(a, XDB.rec("Skills", XBattleLogic.GUARD_SKILL), a)
+	lg.end_turn()
+	lg.start_turn()
+	var r2_poise_logs := lg.act(a, rand2_sk, sole)
+	var r2_poise_hits := r2_poise_logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("user"), a) and not bool(x.get("breaker_derived", false)))
+	var r2_poise_ok := r2_poise_hits.size() == 2
+	if r2_poise_ok:
+		var pbr: Dictionary = r2_poise_hits[0].get("best_row", {})
+		var pdi: Dictionary = pbr.get("defIgnore", {})
+		r2_poise_ok = float(pdi.get("quota_p", 0.0)) >= 0.12 - 1e-6 and float(pbr.get("terminal", 1.0)) >= 1.18 - 1e-6
+	_check("p1_1_guanyue_random_2hits_single_enemy_no_bonus", r2_all_no_bonus and r2_poise_ok, [r2_hits.size(), r2_detail, r2_poise_ok])
+	B.finish(lg)
+
+	# P1-2 连珠弩：掩护生效且主技对掩护者落空时，冷箭精准补射向实际承接者（掩护者）而非原指令目标
+	s = _state()
+	a = s.members()[0]
+	var ally: XActor = s.members()[1]
+	_wear(s, ally, "lianzhunu")
+	lg = _fight(s)
+	lg.start_turn()
+	var e0: XEnemy = lg.alive(lg.enemies)[0]
+	var e1: XEnemy = lg.alive(lg.enemies)[1]
+	var sub_sid := 0
+	for sid_c in range(2, XDB.table("States").size()):
+		var sr := XDB.rec("States", sid_c)
+		if not sr.is_empty():
+			for tr in sr.get("traits", []):
+				if int(tr.get("code", 0)) == 62 and int(tr.get("dataId", 0)) == 2:
+					sub_sid = sid_c
+					break
+		if sub_sid > 0:
+			break
+	var sub_patched := false
+	var saved_sub_traits := []
+	if sub_sid <= 0:
+		sub_sid = 2
+		var sr2: Dictionary = XDB.rec("States", sub_sid)
+		saved_sub_traits = sr2.traits.duplicate(true)
+		sr2.traits.append({"code": 62, "dataId": 2, "value": 1})
+		sub_patched = true
+	e0.hp = 1.0  # 濒死（< mhp/4），触发掩护
+	e1.add_state(sub_sid)
+	e1.param_mark_dirty()
+	e1.refresh_passive()
+	var sub_miss_sk := _skill(98923, 1, 1, 1, 0, 0, 1)
+	sub_miss_sk["hitType"] = 1  # 非必中，允许掩护
+	sub_miss_sk["successRate"] = 0  # 主技必不命中
+	var sub_logs := lg.act(a, sub_miss_sk, e0)
+	if sub_patched:
+		XDB.rec("States", sub_sid).traits = saved_sub_traits
+	var sub_main_hits := sub_logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("user"), a))
+	var sub_bolts := sub_logs.filter(func(x): return x is Dictionary and str(x.get("breaker_label", "")) == "连珠冷箭")
+	var sub_ok := sub_main_hits.size() == 1 and bool(sub_main_hits[0].get("missed", false)) and is_same(sub_main_hits[0].get("target"), e1) \
+		and sub_bolts.size() == 1 and is_same(sub_bolts[0].get("target"), e1) and not is_same(sub_bolts[0].get("target"), e0) and float(sub_bolts[0].get("hp", 0.0)) > 0.0
+	_check("p1_2_lianzhunu_substitute_miss_bolts_protector", sub_ok, [sub_main_hits.size(), sub_bolts.size(), sub_bolts[0].get("target").display_name() if not sub_bolts.is_empty() else ""])
+	B.finish(lg)
+
+	# P1-3 万象残页：双系候选 [冰(3), 火(2)] 抗性同为 1.0，但带火增幅后实伤赢家仍为火（与上回合火同系）→ 既无 +15% 增伤也无返耗；改冰增幅后赢家变冰 → +15% 增伤且返耗
+	var prev_deck_wx := XTianqiElements.DECK
+	XTianqiElements.DECK = false
+	s = _state()
+	a = s.members()[0]
+	var wx_wep := _wear(s, a, "wanxiangcanye")
+	lg = _fight(s)
+	lg.start_turn()
+	var t_wx: XEnemy = lg.alive(lg.enemies)[0]
+	var wx_fire := _skill(98924, 1, 1, 2, 100, 0)
+	var wx_dual := _skill(98925, 1, 1, 3, 100, 0)  # 候选顺序：冰(3)、火(2)
+	wx_dual["yep"] = {"multipleElements": [2]}
+	var wx_e_rec: Dictionary = XDB.rec("Enemies", t_wx.enemy_id)
+	var wx_saved_tr: Array = wx_e_rec.traits.duplicate(true)
+	wx_e_rec.traits = wx_e_rec.traits.filter(func(tr): return int(tr.get("code", 0)) != 11)  # 清元素抗性，确保火/冰均为 1.0
+	t_wx.param_mark_dirty()
+	t_wx.refresh_passive()
+	wx_wep["yep"] = {"elementAmplify": {"2": 0.20}}
+	a.param_mark_dirty()
+	a.refresh_passive()
+	var base_dual := XDamage.calculate(wx_dual, a, t_wx, {"tianqi_logic": lg, "preview": true, "variance": false})
+	var base_norm := float(base_dual.breakdown.row.normal)
+	var base_win := int(base_dual.breakdown.row.element)
+	lg.act(a, wx_fire, t_wx)
+	lg.end_turn()
+	lg.start_turn()
+	var hist_dual := XDamage.calculate(wx_dual, a, t_wx, {"tianqi_logic": lg, "preview": true, "variance": false})
+	var hist_norm := float(hist_dual.breakdown.row.normal)
+	var hist_win := int(hist_dual.breakdown.row.element)
+	a.mp = 1000.0
+	var wx_logs := lg.act(a, wx_dual, t_wx)
+	var wx_hits := wx_logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("user"), a))
+	var act_norm := float(wx_hits[0].get("best_row", {}).get("normal", 0.0)) if not wx_hits.is_empty() else -1.0
+	var mp_same_winner := a.mp  # 1000 - 100 = 900（同系不返耗）
+	lg.end_turn()
+	lg.start_turn()
+	wx_wep["yep"] = {"elementAmplify": {"3": 0.20}}
+	a.param_mark_dirty()
+	a.refresh_passive()
+	var ice_dual := XDamage.calculate(wx_dual, a, t_wx, {"tianqi_logic": lg, "preview": true, "variance": false})
+	var ice_norm := float(ice_dual.breakdown.row.normal)
+	var ice_win := int(ice_dual.breakdown.row.element)
+	a.mp = 1000.0
+	lg.act(a, wx_dual, t_wx)
+	var mp_ice_winner := a.mp  # 1000 - 100 + 15 = 915
+	wx_e_rec.traits = wx_saved_tr
+	t_wx.param_mark_dirty()
+	t_wx.refresh_passive()
+	XTianqiElements.DECK = prev_deck_wx
+	_check("p1_3_wanxiang_multi_cand_amp_same_winner_no_bonus_no_refund",
+		base_win == 2 and hist_win == 2 and absf(base_norm - 1.0) < 1e-9 and absf(hist_norm - 1.0) < 1e-9 and absf(act_norm - 1.0) < 1e-9
+		and absf(mp_same_winner - 900.0) <= 1.0 and ice_win == 3 and absf(ice_norm - 1.15) < 1e-9 and absf(mp_ice_winner - 915.0) <= 1.0,
+		[base_win, hist_win, base_norm, hist_norm, act_norm, mp_same_winner, ice_win, ice_norm, mp_ice_winner])
+	B.finish(lg)
+
+	# P1-4 燃霜：虚空主系（11）实际伤害严格胜出时，绝不从落选火/冰候选重挑挂灼烧或冻伤
+	var prev_deck_rs := XTianqiElements.DECK
+	XTianqiElements.DECK = false
+	s = _state()
+	a = s.members()[0]
+	var rs_wep := _wear(s, a, "ranshuang")
+	lg = _fight(s)
+	lg.start_turn()
+	var t_rs: XEnemy = lg.alive(lg.enemies)[0]
+	var rs_e_rec: Dictionary = XDB.rec("Enemies", t_rs.enemy_id)
+	var rs_saved_tr: Array = rs_e_rec.traits.duplicate(true)
+	rs_e_rec.traits = rs_e_rec.traits.filter(func(tr): return int(tr.get("code", 0)) != 11)
+	rs_e_rec.traits.append({"code": 11, "dataId": 11, "value": 1.25})  # 虚空 1.25x > 火/冰 1.0x
+	t_rs.param_mark_dirty()
+	t_rs.refresh_passive()
+	rs_wep["yep"] = {}
+	var void_sk := _skill(98926, 1, 1, 11)
+	var v_calc := XDamage.calculate(void_sk, a, t_rs, {"tianqi_logic": lg, "preview": true, "variance": false})
+	var v_win := int(v_calc.breakdown.row.element)
+	var v_dealt := false
+	t_rs.remove_state(XTianqiElementEffects.ST_BURN)
+	t_rs.remove_state(B.ST_FROSTBITE)
+	for _k in 40:
+		var v_logs := lg.act(a, void_sk, t_rs)
+		for x in v_logs:
+			if x is Dictionary and str(x.get("type", "")) == "hit" and float(x.get("hp", 0.0)) > 0.0:
+				v_dealt = true
+	var void_no_ailment := not t_rs.state_ids.has(XTianqiElementEffects.ST_BURN) and not t_rs.state_ids.has(B.ST_FROSTBITE)
+	rs_e_rec.traits = rs_saved_tr
+	t_rs.param_mark_dirty()
+	t_rs.refresh_passive()
+	XTianqiElements.DECK = prev_deck_rs
+	_check("p1_4_ranshuang_void_winner_no_burn_no_frost", v_win == 11 and v_dealt and void_no_ailment, [v_win, v_dealt, t_rs.state_ids])
+	B.finish(lg)
+
+	# P1-6 开膛斧：(a) 天逆鉾封印取消整段技能不消费穿防；(b) 55.0002/100 仍为 2 档（+8%）、55/100 为 3 档（+12%）
+	s = _state()
+	a = s.members()[0]
+	_wear(s, a, "kaitangfu")
+	lg = _fight(s)
+	lg.start_turn()
+	var kt_e0: XEnemy = lg.alive(lg.enemies)[0]
+	var kt_e1: XEnemy = lg.alive(lg.enemies)[1]
+	var kt_sk2 := _skill(98927, 1, 1, 1)
+	var orig_mhp2 := kt_e0.mhp
+	kt_e0.add_param(0, 100.0 - orig_mhp2)
+	kt_e0.param_mark_dirty()
+	kt_e0.param_refresh()
+	kt_e0.hp = 55.0002  # 实际损血 44.9998% < 45% → 必须是 2 档 (+8%)
+	var bonus_dec := _sum(B.damage_ops(kt_sk2, a, kt_e0), "finalAdd")
+	kt_e0.hp = 55.0  # 整数精确 45% → 3 档 (+12%)
+	var bonus_int := _sum(B.damage_ops(kt_sk2, a, kt_e0), "finalAdd")
+	_check("p1_6_kaitang_decimal_55_0002_is_2steps", absf(bonus_dec - 0.08) < 1e-9 and absf(bonus_int - 0.12) < 1e-9, [kt_e0.mhp, bonus_dec, bonus_int])
+	kt_e0.hp = 1.0
+	lg.act(a, kt_sk2, kt_e0)
+	lg.end_turn()
+	lg.start_turn()
+	a.add_state(XToji.SEAL)
+	XToji.seal_charges[a] = 1
+	var seal_logs := lg.act(a, kt_sk2, kt_e1)
+	var seal_hits := seal_logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit")
+	var pen_after_seal := B.def_ignore_rate(a, kt_e1, kt_sk2, {"tianqi_logic": lg})
+	var real_logs := lg.act(a, kt_sk2, kt_e1)
+	var real_hits := real_logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("user"), a))
+	var real_quota := float(real_hits[0].get("best_row", {}).get("defIgnore", {}).get("quota_p", 0.0)) if not real_hits.is_empty() else 0.0
+	var pen_after_real := B.def_ignore_rate(a, kt_e1, kt_sk2, {"tianqi_logic": lg})
+	_check("p1_6_kaitang_toji_suppress_keeps_pen", seal_hits.is_empty() and absf(pen_after_seal - 0.15) < 1e-9 and real_quota >= 0.15 - 1e-6 and pen_after_real == 0.0, [seal_hits.size(), pen_after_seal, real_quota, pen_after_real])
+	B.finish(lg)
+
+	# P2-6 穿云弩演出：主攻留 1 HP、附伤击倒时，附伤命中日志带 animationId 且仅由 died=true 触发单次倒地（无额外独立 collapse）
+	s = _state()
+	a = s.members()[0]
+	_wear(s, a, "chuanyunnu")
+	lg = _fight(s)
+	lg.start_turn()
+	var cy_t: XEnemy = lg.alive(lg.enemies)[0]
+	a.shield = 10000.0
+	var cy_sk2 := _skill(98928, 1, 1, 1)
+	cy_sk2.damage.critical = false
+	var preview_main := XDamage.preview_hit(cy_sk2, a, cy_t, {"tianqi_logic": lg})
+	cy_t.hp = maxf(2.0, preview_main + 1.0)  # 主攻恰好留 1 HP，穿云附伤将其击倒
+	var cy_kill_logs := lg.act(a, cy_sk2, cy_t)
+	var cy_main_hits := cy_kill_logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and not bool(x.get("breaker_derived", false)) and is_same(x.get("target"), cy_t))
+	var cy_der_hits := cy_kill_logs.filter(func(x): return x is Dictionary and bool(x.get("breaker_derived", false)) and str(x.get("breaker_label", "")) == "穿云附伤")
+	var cy_collapses := cy_kill_logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "collapse" and is_same(x.get("target"), cy_t))
+	var cy_anim_ok := cy_der_hits.size() == 1 and (cy_der_hits[0].get("skill", {}) as Dictionary).has("animationId")
+	var cy_single_collapse := cy_t.is_dead() and cy_main_hits.size() == 1 and not bool(cy_main_hits[0].get("died", false)) \
+		and cy_der_hits.size() == 1 and bool(cy_der_hits[0].get("died", false)) and cy_collapses.is_empty()
+	_check("p2_6_chuanyun_anim_id_and_single_collapse", cy_anim_ok and cy_single_collapse, [cy_anim_ok, cy_t.is_dead(), cy_main_hits.size(), cy_der_hits.size(), cy_collapses.size()])
 	B.finish(lg)

@@ -3560,8 +3560,6 @@ func _damage_value(u: XBattler, skill: Dictionary, t: XBattler, critical: bool, 
 	var calc := _calculate_damage(u, skill, t, critical)
 	if not _damage_record.is_empty():
 		_damage_record["best_row"] = calc.get("breakdown", {}).get("row", {})
-		if XTianqiBreaker.on(state):
-			_damage_record["breaker_cands"] = calc.get("breakdown", {}).get("candidates", [])
 	var ctx := _state_context(u, skill, t, _damage_record)
 	if push:
 		var sign := float(calc.value)  # 按 makeDamageValue（CodexDamage.calculate）的正负
