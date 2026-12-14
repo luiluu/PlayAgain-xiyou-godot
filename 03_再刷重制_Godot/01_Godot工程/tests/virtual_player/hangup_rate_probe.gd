@@ -9,6 +9,13 @@ const DUNGEON_MAP := 173
 const DUNGEON_BOSSES := [4, 3, 5, 6, 7, 8, 9, 30, 11, 10]
 const DUNGEON_TICKET := 640
 
+class DungeonProbeMap:
+	extends XMapScene
+
+	func game_over() -> void:
+		# 失败照常结算，探针停在本次结果，跳过要玩家按键的结束页。
+		print("DUNGEON_PROBE: 队伍全灭")
+
 var args := {"map": 117, "x": 24, "y": 22, "floor": 21, "diff": "zhengdao", "level": 80, "secs": 480,
 	"fast": false, "tier": "强者", "boost": 1, "seed": 20261212, "event_repeats": 0, "dungeon_tier": 0, "out": ""}
 
@@ -74,7 +81,7 @@ func _run() -> void:
 		XTianqiLine.progress("war", s)["stage"] = XTianqiLine.stage_done("war")
 		s.set_switch(1660, true)  # 夹具预先解锁桂树小屋四档，仍走正式入口扣符文
 		s.gain_item(DUNGEON_TICKET, 1)
-	var map := XMapScene.new()
+	var map: XMapScene = DungeonProbeMap.new() if int(args.dungeon_tier) > 0 else XMapScene.new()
 	add_child(map)
 	for i in 4:
 		await get_tree().process_frame
