@@ -526,16 +526,18 @@ func _run() -> void:
 		and _js(nw[J.FIELD]) == keep_j and _js(it2[J.FIELD]) == j2_keep,
 		[mv_other, mv_field, mv_same])
 
-	# 表与取整：C 案系数（4.1 表）、浓 ×125% 向下取整（9.2 例：随击蚀纹浓 56）、P3-2 放大器不放大放大器与 4.3 放大池合并封顶、第 1 格词条池
+	# C 案系数、浓幅与合并封顶、放大器互不放大、第 1 格词条池。
 	var coef := [J.coef_pct(120, 2), J.coef_pct(150, 2), J.coef_pct(180, 3), J.coef_pct(200, 4)]
 	_check("coef_table", coef == [138, 172, 234, 300], coef)
-	_check("amp_nong", J.amp({"key": "suiji", "tone": "nong"}, 2) == 56 and J.amp({"key": "suiji", "tone": "dan"}, 4) == 80)
-	_check("amp_base_and_pool", J.base_amp("suiji", 2) == 45 and J.base_amp("manying", 4) == 30
+	var suiji_top := J.base_amp("suiji", 4)
+	_check("amp_nong", J.amp({"key": "suiji", "tone": "nong"}, 2) == 175 and J.amp({"key": "suiji", "tone": "dan"}, 4) == suiji_top)
+	_check("amp_base_and_pool", J.base_amp("suiji", 2) == 140 and J.base_amp("manying", 4) == 30
 		and J.is_amplifier("manying") and J.is_amplifier("juyi") and J.is_amplifier("wuding") and not J.is_amplifier("suiji")
-		and J.amp({"key": "manying", "tone": "nong"}, 4) == 30 and J.amp({"key": "juyi", "tone": "nong"}, 4) == 6
+		and J.amp({"key": "manying", "tone": "nong"}, 4) == 30 and J.amp({"key": "juyi", "tone": "nong"}, 4) == 8
 		and J.amp({"key": "wuding", "tone": "nong"}, 4) == 50 and J.amp({"key": "manying", "tone": "nong"}, 4, 30) == 30
 		and J.amp({"key": "tunyan", "tone": "nong"}, 4, 30) == 2
-		and J.amp({"key": "suiji", "tone": "nong"}, 4, 30) == 120 and J.amp({"key": "suiji", "tone": "nong"}, 4, 18) == 114
+		and J.amp({"key": "suiji", "tone": "nong"}, 4, 30) == suiji_top * 150 / 100
+		and J.amp({"key": "suiji", "tone": "nong"}, 4, 18) == suiji_top * 143 / 100
 		and J.pool_amp(45, 25) == 56 and J.pool_amp(80, 70) == 120)
 	_check("slot1_pool", J.base_pool(1).size() == 8 and not J.base_pool(1).has("manying") and not J.base_pool(1).has("juyi") and J.base_pool(2).size() == 10)
 

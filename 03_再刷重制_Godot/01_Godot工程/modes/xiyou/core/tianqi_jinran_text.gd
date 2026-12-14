@@ -42,9 +42,10 @@ static func shown_amp(e, tier: int) -> int:
 		return 0
 	var key := str(e.get("key", ""))
 	var v := XTianqiJinran.amp(e, tier)
-	var d := XTianqiJinran.data()
-	if HIT_KEYS.has(key) and int(d.get("hit_cap_pct", 0)) > 0:
-		v = mini(v, int(d.hit_cap_pct))
+	if HIT_KEYS.has(key):
+		var hit_cap := XTianqiJinran.hit_cap_pct(key)
+		if hit_cap > 0:
+			v = mini(v, hit_cap)
 	var cap := int(XTianqiJinran.affix(key).get("cap_pct", 0))
 	return mini(v, cap) if cap > 0 else v
 

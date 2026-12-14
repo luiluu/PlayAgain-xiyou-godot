@@ -192,8 +192,12 @@ func _text() -> void:
 		for t in range(1, 5):
 			var d := T.entry_desc(_e(k), t)
 			_check("desc_%s_%d" % [k, t], d != "" and not d.contains("{") and d.contains(str(T.shown_amp(_e(k), t))), d)
-	_check("desc_nong", T.entry_desc(_e("suiji", "nong"), 2).contains("56%"), T.entry_desc(_e("suiji", "nong"), 2))
-	_check("desc_hit_cap", T.shown_amp(_e("suihen", "nong"), 4) == int(J.data().hit_cap_pct), T.shown_amp(_e("suihen", "nong"), 4))
+	_check("desc_nong", T.entry_desc(_e("suiji", "nong"), 2).contains("175%"), T.entry_desc(_e("suiji", "nong"), 2))
+	var breach: Dictionary = J.affix("suihen")
+	var saved_amp: Array = breach.amp
+	breach.amp = [220, 310, 350, 900]
+	_check("desc_hit_cap", T.shown_amp(_e("suihen", "nong"), 4) == 650, T.shown_amp(_e("suihen", "nong"), 4))
+	breach.amp = saved_amp
 	_check("desc_dangzai_cap", T.shown_amp(_e("dangzai", "nong"), 4) == 50)
 	var row: Dictionary = J.data().affixes.suiji
 	var old: Array = row.amp
@@ -219,7 +223,7 @@ func _states() -> void:
 	_check("normal_rate", t.contains("成功率 60%（残留 +10%）"), t)
 	_check("normal_cost", t.contains("136 / 20") and t.contains("下一步：异态"), t)
 	_check("normal_fail", t.contains("失败：退回异痕，「挡灾」沉睡"), t)
-	_check("normal_slots", t.contains("① 随击＋") and t.contains("56%") and t.contains("② 挡灾") and t.contains("③ 异构解锁"), t)
+	_check("normal_slots", t.contains("① 随击＋") and t.contains("攻击 175%") and t.contains("② 挡灾") and t.contains("③ 异构解锁"), t)
 	_check("normal_buttons", _ids() == ["dip", "leave"] and page.buttons[0].text == "浸染" and not page.buttons[0].disabled, _ids())
 	page.ask_dip()
 	_check("normal_confirmation", page.dlg.title == "浸染至异态？" and page.dlg.body == "消耗异源 20，成功率 60%。失败将退回异痕，「挡灾」陷入沉睡。")
