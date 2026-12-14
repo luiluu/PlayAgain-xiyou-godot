@@ -18,6 +18,7 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--secs", type=int, default=120)
     parser.add_argument("--boost", type=int, default=1)
+    parser.add_argument("--trained", action="store_true", help="用 T606 证道 35 层常规装队伍，不额外抬属性。")
     parser.add_argument("--seed", type=int, default=20261212)
     parser.add_argument("--cases", nargs="+", required=True,
                         help="层数:难度:std|fast|event|dungeon1～4。all25 展开为 25 层五档默认挂机。")
@@ -36,6 +37,8 @@ def main():
         modes = {28: ("event",), 25: ("std", "fast", "dungeon1", "dungeon2", "dungeon3", "dungeon4")}
         if floor not in MAPS or diff not in DIFFICULTIES or mode not in modes.get(floor, ("std", "fast")):
             parser.error(f"场景参数无效：{spec}")
+        if args.trained and (diff != "zhengdao" or args.boost != 1):
+            parser.error("--trained 仅用于证道，且不与 --boost 同用")
         map_id, x, y = MAPS[floor]
         if mode.startswith("dungeon"):
             x, y = 12, 7
@@ -49,6 +52,8 @@ def main():
         ]
         if mode == "fast":
             command.append("--fast")
+        if args.trained:
+            command.append("--trained")
         if mode == "event":
             command.append("--event_repeats=6")
         if mode.startswith("dungeon"):

@@ -8,6 +8,7 @@ const DUNGEON_ENTRY := 147
 const DUNGEON_MAP := 173
 const DUNGEON_BOSSES := [4, 3, 5, 6, 7, 8, 9, 30, 11, 10]
 const DUNGEON_TICKET := 640
+const T606 := preload("res://tests/virtual_player/t606_jinran.gd")
 
 class DungeonProbeMap:
 	extends XMapScene
@@ -17,7 +18,7 @@ class DungeonProbeMap:
 		print("DUNGEON_PROBE: 队伍全灭")
 
 var args := {"map": 117, "x": 24, "y": 22, "floor": 21, "diff": "zhengdao", "level": 80, "secs": 480,
-	"fast": false, "tier": "强者", "boost": 1, "seed": 20261212, "event_repeats": 0, "dungeon_tier": 0, "out": ""}
+	"fast": false, "trained": false, "tier": "强者", "boost": 1, "seed": 20261212, "event_repeats": 0, "dungeon_tier": 0, "out": ""}
 
 
 func _ready() -> void:
@@ -32,8 +33,8 @@ func _ready() -> void:
 
 func _parse() -> void:
 	for a in OS.get_cmdline_user_args():
-		if a == "--fast":
-			args.fast = true
+		if a in ["--fast", "--trained"]:
+			args[a.substr(2)] = true
 			continue
 		if not a.begins_with("--") or not a.contains("="):
 			continue
@@ -54,15 +55,9 @@ func _run() -> void:
 		get_tree().quit(2)
 		return
 	seed(int(args.seed))
-	var lineup := XTier.ids(str(args.tier)).filter(func(id): return not XImportedBalance.is_disabled_actor(id) and not XActorModules.IDS.has(id)).slice(0, 5)
-	var s := XTianqi.start_new_game(3, str(args.diff), lineup)
-	XTianqi.take_pending()
+	var s := _starting_team()
 	s.random_master = XRandomStream.hex64(int(args.seed))
 	s.orb_seed = int(args.seed)
-	for id in lineup:
-		XTianqi._joining = true
-		s.add_actor(int(id))
-		XTianqi._joining = false
 	XState.current = s
 	XTextFix.sync_mode()
 	s.set_variable(20, int(args.floor) + 1)
@@ -128,12 +123,31 @@ func _run() -> void:
 			break
 	var frames := Engine.get_physics_frames() - f0
 	var done := won
-	var out := {"map": args.map, "floor": args.floor, "diff": args.diff, "level": args.level, "tier": args.tier, "boost": args.boost,
+	var out := {"map": args.map, "floor": args.floor, "diff": args.diff, "level": args.level, "tier": args.tier, "boost": args.boost, "trained": args.trained,
 		"fast": args.fast, "seed": args.seed, "start_msg": why, "game_secs": frames / 60.0, "wall_secs": (Time.get_ticks_msec() - t0) / 1000.0,
 		"battles_started": battles, "battles_done": done, "battle_secs_avg": (b_frames / 60.0 / maxi(done, 1)),
 		"per_hour": done * 3600.0 / maxf(frames / 60.0, 1.0), "stopped": stopped, "test_mode": XTestMode.enabled(),
 		"visited_cells": visited.size(), "dead": s.members().filter(func(a): return a.is_dead()).map(func(a): return a.display_name())}
 	_write(out, kit)
+
+
+func _starting_team() -> XState:
+	if bool(args.trained):
+		var bench := T606.new()
+		bench.gear_floor = 35
+		bench.keep_seals = false
+		var team: Dictionary = bench._teams("D")[0]
+		var state: XState = bench._build_state("D", str(args.diff), team, 35, int(args.level), "war", int(args.seed)).state
+		bench.free()
+		return state
+	var lineup := XTier.ids(str(args.tier)).filter(func(id): return not XImportedBalance.is_disabled_actor(id) and not XActorModules.IDS.has(id)).slice(0, 5)
+	var state := XTianqi.start_new_game(3, str(args.diff), lineup)
+	XTianqi.take_pending()
+	for id in lineup:
+		XTianqi._joining = true
+		state.add_actor(int(id))
+		XTianqi._joining = false
+	return state
 
 
 func _measure_28_event(map: XMapScene, kit: Kit) -> void:
@@ -155,7 +169,7 @@ func _measure_28_event(map: XMapScene, kit: Kit) -> void:
 			"wall_secs": (Time.get_ticks_msec() - tick) / 1000.0})
 		if result != 0:
 			break
-	_write({"floor": 28, "diff": args.diff, "level": args.level, "tier": args.tier, "boost": args.boost,
+	_write({"floor": 28, "diff": args.diff, "level": args.level, "tier": args.tier, "boost": args.boost, "trained": args.trained,
 		"seed": args.seed, "event": event.name, "attempts": attempts, "test_mode": XTestMode.enabled()}, kit)
 
 
@@ -212,7 +226,7 @@ func _measure_dungeon(map: XMapScene, kit: Kit) -> void:
 		print("DUNGEON_PROBE: 胜利、返回")
 		await map.run_event(boss)
 	_write({"floor": 25, "diff": args.diff, "level": args.level, "tier": args.tier,
-		"boost": args.boost, "seed": args.seed, "dungeon": "桂树小屋", "dungeon_tier": tier, "room": room, "steps": route.size(),
+		"boost": args.boost, "trained": args.trained, "seed": args.seed, "dungeon": "桂树小屋", "dungeon_tier": tier, "room": room, "steps": route.size(),
 		"reward_checked": reward_checked,
 		"won": won, "round_trip": won and map.map_id == DUNGEON_ENTRY and not XDungeon.inside(s),
 		"boss_secs": boss_secs, "game_secs": (Engine.get_physics_frames() - f0) / 60.0,
