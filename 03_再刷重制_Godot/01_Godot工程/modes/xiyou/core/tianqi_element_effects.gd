@@ -652,6 +652,7 @@ static func _try_apply(logic, src, t, elem: int, base_hp: float, budget := {}) -
 		_stat(fx, elem, "blocked")
 		return
 	_stat(fx, elem, "applied")
+	XTianqiBreaker.on_ailment_applied(logic, src, t, elem)  # T773 C2（余烬枝）：元素异常对应系抗性 −10%
 	un.active[key] = sid
 	if enemy_src:
 		budget["applied"] = int(budget.get("applied", 0)) + 1
@@ -678,6 +679,7 @@ static func _try_apply(logic, src, t, elem: int, base_hp: float, budget := {}) -
 ## capped＝raw 超过 cap 被截（每跳跟着受者最大生命走）；cap_tie＝raw 恰好等于 cap（放大与缩小血量时分支不同，审计按待判）。
 ## 审计（XTianqiHpAudit）只认这几项，不再拿历史最大生命倒推是否封顶。
 static func dot_record(t, raw_tick: float, src, elem: int) -> Dictionary:
+	raw_tick = floorf(raw_tick * XTianqiBreaker.dot_mult(src))  # T773 C2（余烬枝）：自身持续伤害 +15%，仍受每跳 5% 上限
 	var m := float(t.mhp)
 	var cap := floorf(m * float(_rules().get("dot_tick_cap", 0.05)))
 	return {"tick": minf(raw_tick, cap), "raw": raw_tick, "cap": cap, "mhp_lock": m,
@@ -925,6 +927,7 @@ static func tick_dot(logic, b, logs: Array) -> void:
 			logic._die(b)
 			logs.append({"type": "collapse", "target": b, "views": logic.views([b])})
 			return
+	XTianqiBreaker.tick_dot(logic, b, logs)  # T773 C2（燃霜）：冻伤冰系持续伤害
 
 
 static func _parasite_heal(logic, src, amount: float, logs: Array) -> void:

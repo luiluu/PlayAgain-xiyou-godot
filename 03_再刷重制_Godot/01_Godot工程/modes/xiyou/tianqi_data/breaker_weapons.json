@@ -1,31 +1,96 @@
 {
  "version": 1,
  "draft": true,
- "complete": false,
- "source": "天启篇_专武撤除与替代武器_v0.2 第三节、8.1、8.2 卡 C（T773 阶段 C1：3 把样板；C2 补齐 24 把后 complete 改 true，数据校验才查 24 把齐不齐）",
- "_note": "破印兵器。一把武器一行：key、name、wtype（武器类型 1～12）、direction（六个方向 1～6）、base_id（借哪件原版武器的栏位、图标、宝珠孔，属性特性备注全清空，底子走 gear_base.json 的等级×品质公式，主攻给物攻还是魔攻看 base_id 那件）、element（普攻属性号）、desc（固有特效说明，占位文字）、effects（固有特效，code 见 core/tianqi_breaker_weapons.gd 开头）。两阶的等级品质在 stages，升阶价在 upgrade（占位）。",
+ "complete": true,
+ "source": "天启篇_专武撤除与替代武器_v0.2 第三节、8.1、8.2 卡 C（T773 阶段 C2：补齐 24 把破印兵器＋22～31 层掉落与 EV054 铸兵台；D339／D352）",
+ "_note": "破印兵器。24 把＝6 方向 × 12 类各 2 把（同类两把方向互异）。底子走 gear_base.json 的等级×品质公式，固有特效 code 见 core/tianqi_breaker_weapons.gd；数值为机制起点数（留 T687 复量标定），C1 三把样板（斩风、钝锋、赤铜指虎）数值按 D352 保持不变。",
+ "iron_item": 3411,
+ "directions": {
+  "1": "连段与追击",
+  "2": "重击与蓄势",
+  "3": "无暴破甲与斩杀",
+  "4": "元素共鸣与异常",
+  "5": "普攻特化与战术回转",
+  "6": "厚血承伤与援护"
+ },
  "stages": {
   "trial": {"name": "试锋胚", "prefix": "试锋·", "level": 65, "quality": 6},
   "seal": {"name": "破印阶", "prefix": "", "level": 75, "quality": 8}
  },
+ "craft_trial": {
+  "draft": true,
+  "_note": "大厅 EV054 铸兵台（21 层解锁）定向兑换试锋胚价格，2530＝人道意志碎片。",
+  "min_floor": 21,
+  "gold": 0,
+  "items": [{"id": 2530, "count": 40}]
+ },
  "upgrade": {
   "draft": true,
-  "_note": "试锋胚 → 破印阶的价，占位，C2 定。items 的 id 是原版物品号（2530 人道意志碎片）；破印铁还没有物品号，C2 加了再填进来。",
+  "_note": "试锋胚 → 破印阶原地升阶价格：2530＝人道意志碎片，3411＝破印铁（30/31 层精英掉落）。",
   "gold": 0,
-  "items": [{"id": 2530, "count": 30}]
+  "items": [{"id": 2530, "count": 30}, {"id": 3411, "count": 6}]
  },
  "weapons": [
   {
    "key": "zhanfeng", "name": "斩风", "wtype": 2, "direction": 1, "base_id": 1560, "element": 1,
-   "desc": "攻击次数 +1（装备给的攻击次数合计最多 +1）\n本回合命中满 6 段后，这一次或下一次技能伤害 +12%",
+   "desc": "攻击次数 +1（装备攻次合计上限 +1）\n同回合主动命中满 6 段后，本次或下次主动技能伤害 +12%",
    "effects": [
     {"code": "attack_times", "value": 1},
     {"code": "turn_hits_skill_dmg", "hits": 6, "value": 12}
    ]
   },
   {
+   "key": "feihuang", "name": "飞蝗", "wtype": 12, "direction": 1, "base_id": 1564, "element": 1,
+   "desc": "主动普攻或单体技命中后，随机追加 1 枚暗镖，造成本次直接伤害 15% 的同类伤害（每回合限 2 次，不触发再释放）",
+   "effects": [
+    {"code": "dart_followup", "pct": 15, "per_turn": 2}
+   ]
+  },
+  {
+   "key": "lueyingren", "name": "掠影刃", "wtype": 1, "direction": 1, "base_id": 1368, "element": 1,
+   "desc": "主动攻击命中叠 1 层「急影」：每层敏捷 +3%、伤害 +4%，上限 4 层，持续至下回合末",
+   "effects": [
+    {"code": "shadow_stack", "agi_pct": 3, "dmg_pct": 4, "max": 4}
+   ]
+  },
+  {
+   "key": "lianzhunu", "name": "连珠弩", "wtype": 7, "direction": 1, "base_id": 1427, "element": 1,
+   "desc": "队友施放单体攻击技后，自动向同目标补射冷箭，造成普攻 70% 伤害（每回合限 2 次，不占施法次数、不触发再释放）",
+   "effects": [
+    {"code": "ally_bolt", "pct": 70, "per_turn": 2}
+   ]
+  },
+  {
+   "key": "lieshanchui", "name": "裂山槌", "wtype": 3, "direction": 2, "base_id": 716, "element": 1,
+   "desc": "首回合或上回合防御／未攻击时，本回合首次主动技能伤害 +20%，并回复 15 TP",
+   "effects": [
+    {"code": "poise_strike", "dmg_pct": 20, "tp": 15}
+   ]
+  },
+  {
+   "key": "pocheng", "name": "破城", "wtype": 4, "direction": 2, "base_id": 1130, "element": 1,
+   "desc": "施放消耗不低于 20% 当前魔法或 35 TP 的技能时，无视目标 12% 防御（计入上限），本次伤害 +15%",
+   "effects": [
+    {"code": "heavy_cost", "mp_pct": 20, "tp_cost": 35, "def_ignore": 12, "dmg_pct": 15}
+   ]
+  },
+  {
+   "key": "hongleitong", "name": "轰雷筒", "wtype": 8, "direction": 2, "base_id": 1434, "element": 1,
+   "desc": "奇数回合首次主动伤害技伤害 +18%，并溅射随机 1 名其他敌人 25% 直接伤害；上回合未施放伤害技则顺延至下次出手",
+   "effects": [
+    {"code": "odd_thunder", "dmg_pct": 18, "splash_pct": 25}
+   ]
+  },
+  {
+   "key": "guanyue", "name": "贯岳", "wtype": 9, "direction": 2, "base_id": 1376, "element": 1,
+   "desc": "单段命中或蓄势后首次主动出手时，本次伤害 +18%，并无视目标 12% 防御（计入上限）",
+   "effects": [
+    {"code": "pierce_peak", "dmg_pct": 18, "def_ignore": 12}
+   ]
+  },
+  {
    "key": "dunfeng", "name": "钝锋", "wtype": 11, "direction": 3, "base_id": 1413, "element": 1,
-   "desc": "无法暴击，攻击必定命中\n每 10% 暴击率转成 3% 伤害，最多 +25%",
+   "desc": "无法暴击，伤害攻击必定命中\n每 10% 暴击率转为 3% 伤害，上限 +25%",
    "effects": [
     {"code": "no_crit"},
     {"code": "sure_hit"},
@@ -33,11 +98,124 @@
    ]
   },
   {
+   "key": "duanxi", "name": "断息", "wtype": 1, "direction": 3, "base_id": 1344, "element": 1,
+   "desc": "对生命低于 35% 的敌人伤害 +20%\n击倒敌人时回复 15% 最大魔法与 15 TP（每回合限 1 次）",
+   "effects": [
+    {"code": "execute_dmg", "below_pct": 35, "value": 20},
+    {"code": "kill_restore", "mp_pct": 15, "tp": 15, "per_turn": 1}
+   ]
+  },
+  {
+   "key": "chentiejian", "name": "沉铁剑", "wtype": 2, "direction": 3, "base_id": 1415, "element": 1,
+   "desc": "无法暴击；每 10% 暴击率转为 3% 伤害，上限 +25%\n对生命低于 40% 的敌人额外无视 10% 防御（计入上限）",
+   "effects": [
+    {"code": "no_crit"},
+    {"code": "crit_to_dmg", "per_crit": 10, "value": 3, "max": 25},
+    {"code": "low_hp_def_ignore", "below_pct": 40, "def_ignore": 10}
+   ]
+  },
+  {
+   "key": "kaitangfu", "name": "开膛斧", "wtype": 4, "direction": 3, "base_id": 1563, "element": 1,
+   "desc": "目标每损失 15% 生命，自身对其伤害 +4%，上限 +20%\n单次攻击击倒敌人后，下回合首次攻击无视目标 15% 防御（计入上限）",
+   "effects": [
+    {"code": "missing_hp_dmg", "step_pct": 15, "value": 4, "max": 20},
+    {"code": "kill_next_def_ignore", "def_ignore": 15}
+   ]
+  },
+  {
+   "key": "yujinzhi", "name": "余烬枝", "wtype": 6, "direction": 4, "base_id": 1127, "element": 2,
+   "desc": "施加元素异常或持续伤害时，目标对应系抗性 −10%（持续 2 回合，不叠加）\n自身持续伤害 +15%",
+   "effects": [
+    {"code": "ailment_res_down", "value": 10, "turns": 2},
+    {"code": "dot_dmg_bonus", "value": 15}
+   ]
+  },
+  {
+   "key": "wanxiangcanye", "name": "万象残页", "wtype": 10, "direction": 4, "base_id": 1243, "element": 7,
+   "desc": "施放与上回合不同系的技能时，本次伤害 +15%，并返还 15% 技能消耗",
+   "effects": [
+    {"code": "elem_switch_bonus", "dmg_pct": 15, "refund_pct": 15}
+   ]
+  },
+  {
+   "key": "ranshuang", "name": "燃霜", "wtype": 11, "direction": 4, "base_id": 1612, "element": 1,
+   "desc": "攻击附加火／冰双系取优判定，命中弱点系时本次伤害 +15%\n命中时 35% 概率附加 2 回合灼烧或冻伤",
+   "effects": [
+    {"code": "fire_ice_dual", "weak_dmg_pct": 15, "status_chance": 35, "status_turns": 2}
+   ]
+  },
+  {
+   "key": "qianzhenxia", "name": "千针匣", "wtype": 12, "direction": 4, "base_id": 1362, "element": 1,
+   "desc": "目标每有 1 种减益或持续伤害，对其伤害 +5%，上限 +20%\n技能命中时随机延长目标 1 个非永久减益 1 回合（每目标每回合限 1 次）",
+   "effects": [
+    {"code": "debuff_count_dmg", "per_debuff": 5, "max": 20},
+    {"code": "extend_debuff", "turns": 1, "per_target_turn": 1}
+   ]
+  },
+  {
    "key": "zhihu", "name": "赤铜指虎", "wtype": 5, "direction": 5, "base_id": 1433, "element": 1,
-   "desc": "普通攻击算技能，吃技能伤害加成\n普通攻击命中后回复 10 TP 和 5% 最大魔法，每次出手一次",
+   "desc": "主动普攻视为技能，吃技能伤害加成\n主动普攻命中后回复 10 TP 与 5% 最大魔法（每次出手限 1 次）",
    "effects": [
     {"code": "attack_as_skill"},
     {"code": "attack_restore", "tp": 10, "mp_pct": 5}
+   ]
+  },
+  {
+   "key": "dianxingchong", "name": "点星铳", "wtype": 8, "direction": 5, "base_id": 1615, "element": 1,
+   "desc": "主动命中后为目标刻下「星标」（2 回合，不叠加）：全队攻击带标目标命中 +10%、暴击伤害 +15%",
+   "effects": [
+    {"code": "star_mark", "turns": 2, "hit_pct": 10, "crit_dmg_pct": 15}
+   ]
+  },
+  {
+   "key": "wushenglu", "name": "无声录", "wtype": 10, "direction": 5, "base_id": 1411, "element": 7,
+   "desc": "处于沉默或执行普攻／防御时，为生命最低的 1 名队友回复 6% 最大生命与 8 TP\n主动普攻命中后回复自身 10% 最大魔法",
+   "effects": [
+    {"code": "silent_aid", "hp_pct": 6, "tp": 8},
+    {"code": "attack_mp_restore", "mp_pct": 10}
+   ]
+  },
+  {
+   "key": "qingjingzhang", "name": "清净杖", "wtype": 6, "direction": 5, "base_id": 1118, "element": 8,
+   "desc": "主动普攻视为技能，命中时 50% 概率驱散自身或随机 1 名带减益队友 1 个可驱散减益\n施放治疗或辅助技后返还 12% 魔法消耗",
+   "effects": [
+    {"code": "attack_as_skill"},
+    {"code": "attack_cleanse", "chance": 50},
+    {"code": "support_mp_refund", "mp_pct": 12}
+   ]
+  },
+  {
+   "key": "yazhenqiang", "name": "压阵枪", "wtype": 9, "direction": 6, "base_id": 1089, "element": 1,
+   "desc": "最大生命 +10%；开战及每 3 回合开始获得 8% 最大生命护盾\n持盾时造成伤害 +12%",
+   "effects": [
+    {"code": "stat_rate", "param": 0, "value": 10},
+    {"code": "periodic_shield", "every_turns": 3, "hp_pct": 8},
+    {"code": "shielded_dmg", "value": 12}
+   ]
+  },
+  {
+   "key": "chuanyunnu", "name": "穿云弩", "wtype": 7, "direction": 6, "base_id": 1408, "element": 1,
+   "desc": "受疗与护盾效果 +10%\n主动命中时附加当前护盾 25% 的稳定伤害（上限不超过自身主攻 50%）",
+   "effects": [
+    {"code": "heal_shield_taken", "value": 10},
+    {"code": "shield_bonus_dmg", "shield_pct": 25, "atk_cap_pct": 50}
+   ]
+  },
+  {
+   "key": "zhenhaichu", "name": "镇海杵", "wtype": 3, "direction": 6, "base_id": 738, "element": 1,
+   "desc": "最大生命 +10%\n全队承受群体掉血或机制扣血后，为全体队友施加自身 5% 最大生命护盾（每 2 回合限 1 次）",
+   "effects": [
+    {"code": "stat_rate", "param": 0, "value": 10},
+    {"code": "party_loss_shield", "hp_pct": 5, "cooldown": 2}
+   ]
+  },
+  {
+   "key": "tiebihuwan", "name": "铁壁护腕", "wtype": 5, "direction": 6, "base_id": 1370, "element": 1,
+   "desc": "物理防御与魔法防御 +10%\n受敌直接攻击时若生命高于 50%，自动反击造成普攻 80% 伤害并回复自身 5% 最大生命（每回合限 2 次，不触发再释放）",
+   "effects": [
+    {"code": "stat_rate", "param": 3, "value": 10},
+    {"code": "stat_rate", "param": 5, "value": 10},
+    {"code": "hp_counter", "min_hp_pct": 50, "pct": 80, "heal_pct": 5, "per_turn": 2}
    ]
   }
  ]

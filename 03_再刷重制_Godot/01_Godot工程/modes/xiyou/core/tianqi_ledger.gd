@@ -2025,6 +2025,7 @@ static func def_ignore_summary(a, b, element: int, frame: Dictionary, trace: Arr
 	var race_m_ign := clampf(1.0 - race_m_rate, 0.0, 1.0)
 	var hubris_p_ign := clampf(1.0 - hubris_p_rate, 0.0, 1.0)
 	var orb_ign := XTianqiOrbSets.def_ignore_rate(a, element, item, options)
+	var breaker_ign := XTianqiBreaker.def_ignore_rate(a, b, item, options)  # T773 C2：破印兵器无视防御（计入总上限）
 	var denom_p := race_p_rate * hubris_p_rate
 	var non_q_p := 0.0 if p_raw <= 0.0 else (p_raw / denom_p if denom_p > 1e-9 else 1.0)
 	var non_q_m := 0.0 if m_raw <= 0.0 else (m_raw / race_m_rate if race_m_rate > 1e-9 else 1.0)
@@ -2033,14 +2034,14 @@ static func def_ignore_summary(a, b, element: int, frame: Dictionary, trace: Arr
 		var pct := maxf(0.0, float(a.passive_cache().get("penetratePercent", {}).get(element, 0.0)))
 		pen_ignore = minf(pct / (100.0 * float(cfg.ratio)), float(cfg.pen_cap))
 	var cap := float(cfg.ataraxia_cap) if XHubris.is_ataraxia(XHubris.gear(a)) else float(cfg.total_cap)
-	var base_p := minf(cap, pen_ignore + race_p_ign + hubris_p_ign)
-	var base_m := minf(cap, pen_ignore + race_m_ign)
-	var quota_p := minf(cap, pen_ignore + race_p_ign + hubris_p_ign + orb_ign)
-	var quota_m := minf(cap, pen_ignore + race_m_ign + orb_ign)
+	var base_p := minf(cap, pen_ignore + race_p_ign + hubris_p_ign + breaker_ign)
+	var base_m := minf(cap, pen_ignore + race_m_ign + breaker_ign)
+	var quota_p := minf(cap, pen_ignore + race_p_ign + hubris_p_ign + breaker_ign + orb_ign)
+	var quota_m := minf(cap, pen_ignore + race_m_ign + breaker_ign + orb_ign)
 	var orb_eff_p := maxf(0.0, quota_p - base_p)
 	var orb_eff_m := maxf(0.0, quota_m - base_m)
-	var cap_p := orb_ign > 0.0 and (pen_ignore + race_p_ign + hubris_p_ign + orb_ign) > cap + 1e-9
-	var cap_m := orb_ign > 0.0 and (pen_ignore + race_m_ign + orb_ign) > cap + 1e-9
+	var cap_p := orb_ign > 0.0 and (pen_ignore + race_p_ign + hubris_p_ign + breaker_ign + orb_ign) > cap + 1e-9
+	var cap_m := orb_ign > 0.0 and (pen_ignore + race_m_ign + breaker_ign + orb_ign) > cap + 1e-9
 	var mode_s := str(frame.get("mode", ""))
 	var orb_capped := cap_p if mode_s == "physical" else (cap_m if mode_s == "magical" else (cap_p or cap_m))
 	return {

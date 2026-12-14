@@ -483,6 +483,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 	XTianqiBrandRealm.apply_daofa_element_add(a, b, dmg_type, frame)  # T681（3C 道法灵根）：指定元素伤 +10%（问天+30%）进元素池（西游档／关开关无操作）
 	frame.normalAdd = float(frame.normalAdd) + XTianqiRunewordSigs.normal_add(a, b, item, options)  # T680（2L～2O 符文之语招牌条件增伤）：全部进全伤池，不新开乘区（西游档／关开关恒 0）
 	frame.criticalAdd = float(frame.criticalAdd) + XTianqiOrbSets.crit_dmg_add(a, item, options)  # T764（剑魄）：受敌攻击后下次物理攻击暴击伤害进④池，不新开乘区（西游档／关开关恒 0）
+	frame.criticalAdd = float(frame.criticalAdd) + XTianqiBreaker.target_crit_dmg_add(a, b, options)  # T773 C2（点星铳星标）：全队暴伤 +15% 进④池（西游档／关开关恒 0）
 	var xd_pouxu := XTianqiGear.xiandao_pouxu_damage(a, options)  # T790（D347）：仙道模式 5198 破虚（State 1223 前 3 回合全伤 +20%/爆伤 +25%，第 4 回合起常驻全伤 +8%；西游档／关开关空）
 	if not xd_pouxu.is_empty():
 		frame.finalAdd = float(frame.finalAdd) + float(xd_pouxu.final)
@@ -498,6 +499,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 	if frame.noElement: es = [0]
 	if es.is_empty():
 		es = [0]
+	es = XTianqiBreaker.extra_elements(a, b, item, es)  # T773 C2（燃霜）：追加火／冰双系取优判定（不改主技能系；西游档原样）
 	# v0.62：属性转换时攻击方增伤、固定附加与独立乘区逐项按原属性，目标侧（抗性、克制、固定减伤）按转换后属性；多候选取最高
 	var originals := []
 	if explicit == null and not frame.noElement and conversion_id(item, a) != 0:
@@ -535,6 +537,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 					var is_conv := conv_e != 0 and conv_e == e and not orig_list.has(e)
 					var er := XTianqiElements.element_rate_for(b, e, is_conv, options.get("tianqi_logic"), options)
 					resistance = XTianqiRunewordSigs.apply_ritual(a, float(er.rate), str(er.kind), options)  # T680（2N 祭礼）：无视目标 10% 元素抗性，不穿免疫（西游档／关开关原样）
+					resistance = XTianqiBreaker.apply_elem_res_down(b, e, resistance, options)  # T773 C2（余烬枝）：对应系元素抗性 −10%，不穿免疫
 					tq_kind = str(er.kind)
 				else:
 					resistance = 1.0 if XGuardianRework.neutral(b) else XGuardianRework.resistance(b, b.element_rate(e))  # 守层者一刀切抗性折进血量（O-402 ELEM）
@@ -542,6 +545,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 					resistance = apply_resistance_pierce(resistance, frame, e)
 					if not absorb and b is XEnemy:
 						resistance = XTianqiRunewordSigs.apply_ritual(a, resistance, "", options)
+						resistance = XTianqiBreaker.apply_elem_res_down(b, e, resistance, options)  # T773 C2（余烬枝）
 					if not absorb and b is XActor and XTianqiAffixBattle.RESIST_PER_ELEMENT and XTianqi.active(XState.current):
 						resistance *= XTianqiAffixBattle.element_resist_mult(b, e)  # T530（九.19 甲）：随机词条元素抗性并入各自一系，双系招取伤害大的候选
 			var def_info := {}
@@ -553,7 +557,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 			var match_rate: float = 1.0 if kind == "true" or tq_elem else matchup(e, affinity(b))
 			var bonus: float = 1.0 if frame.noElement or (not originals.is_empty() and oe <= 0) else _module_element_bonus(a, oe, frame)
 			var flat_element := 0.0 if frame.noElement or (not originals.is_empty() and oe <= 0) else _sum_yep(a, "elementAmplifyN", oe, _yep_objects(a))
-			var cand_normal_mult: float = maxf(0.0, normal_mult + XTianqiRunewordSigs.open_card_add(a, b, tq_kind, resistance, options))  # T680（2O 扉页）：3 回合内打弱点系 +10% 进全伤池
+			var cand_normal_mult: float = maxf(0.0, normal_mult + XTianqiRunewordSigs.open_card_add(a, b, tq_kind, resistance, options) + XTianqiBreaker.weak_hit_add(a, b, e, tq_kind, resistance, options))  # T680（2O 扉页）／T773 C2（燃霜弱点增伤进①池）
 			var multiplied: float = (basis + flat_element * mastery_rate * float(frame.skillMultiplier)) * cand_normal_mult * bonus * race.multiplier * final_mult * (1.0 if absorb else growth)
 			var crit: float = 1.0 if absorb else critical_mult
 			var before_fixed: float = multiplied * cand_defense * match_rate * absf(resistance) * incoming * crit

@@ -142,11 +142,14 @@ func _make() -> void:
 			_check(n + ".affixes", list.size() == want[2] and uniq.size() == want[2] and XTianqiWeaponAbsorb.cap(it) == want[3], list.map(func(x): return x.key))
 			var lv := 1.0 + float(want[0]) * 98.0 / 90.0
 			var atk := XTianqiBase.line(lv, "atk") * 1.2 * (1.5 if st == "trial" else 1.8)
-			_check(n + ".base", absf(XTianqiGear.param_of(it, 2) - atk) <= 1.0 and XTianqiGear.param_of(it, 4) == 0.0, [XTianqiGear.effective_params(it), atk])
+			var is_mag := int(w.wtype) in [6, 10]
+			var main_i := 4 if is_mag else 2
+			var main_v := XTianqiGear.param_of(it, main_i)
+			_check(n + ".base", absf(main_v - atk) <= 1.0, [XTianqiGear.effective_params(it), atk, main_i])
 			var god := XTianqiQiyinEquip.make({"kind": "weapon", "seal": "hong", "wtype": "剑"}, "jianxian", XRandomStream.create("0123456789abcdef", "qiyin"))
-			_check(n + ".below_god", XTianqiGear.param_of(it, 2) < XTianqiGear.param_of(god, 2), [XTianqiGear.param_of(it, 2), XTianqiGear.param_of(god, 2)])
+			_check(n + ".below_god", main_v < XTianqiGear.param_of(god, 2), [main_v, XTianqiGear.param_of(god, 2)])
 			var seen: Dictionary = XTianqiGear.stat_list([it])[0]
-			_check(n + ".stat_view", XTianqiGear.param_of(seen, 2) == XTianqiGear.param_of(it, 2) and not str(seen.note).contains("Element Amplify"), [XTianqiGear.effective_params(seen), seen.note])
+			_check(n + ".stat_view", XTianqiGear.param_of(seen, main_i) == main_v and not str(seen.note).contains("Element Amplify"), [XTianqiGear.effective_params(seen), seen.note])
 			_check(n + ".clean", not it.has("yep") and str(it.note) == "" and (it.traits as Array).size() == 1 and str(it.description).begins_with(str(w.desc)), it.traits)
 	# 存读档、球框
 	var a: XActor = s.members()[0]
@@ -438,13 +441,16 @@ func _upgrade() -> void:
 	var id := str(it.instanceId)
 	var keep: Array = (it.tianqi_affixes as Array).duplicate(true)
 	var price: Dictionary = B.upgrade_price()
-	var mat: Dictionary = price.items[0]
+	var mats: Array = price.items
+	var fill_mats := func(extra := 0):
+		for m in mats:
+			s.items[int(m.id)] = int(m.count) + extra
 	_check("up_no_mat", B.upgrade(s, it, _rng()).has("error") and B.stage_of(it) == "trial" and it.tianqi_affixes.size() == 5, B.upgrade_error(s, it))
-	s.items[int(mat.id)] = int(mat.count) + 1
+	fill_mats.call(1)
 	var other := B.make("zhanfeng", "trial", s, _rng())
 	_check("up_not_owned", B.upgrade_error(s, other) != "")
 	var r := B.upgrade(s, it, _rng())
-	_check("up_ok", r.has("ok") and (r.ok as Array).size() == 1 and s.item_count(int(mat.id)) == 1, r)
+	_check("up_ok", r.has("ok") and (r.ok as Array).size() == 1 and mats.all(func(m): return s.item_count(int(m.id)) == 1), r)
 	_check("up_same_item", str(it.instanceId) == id and s.gear.any(func(x): return is_same(x, it)) and B.stage_of(it) == "seal" and it.name == "斩风" and XTianqiAffixRoll.quality_key(it) == "buxiu" and str(it.meta.req_level) == "75", [it.name, it.meta])
 	_check("up_keeps", (it.tianqi_affixes as Array).slice(0, 5) == keep and XTianqiWeaponAbsorb.used(it) == 1 and XTianqiWeaponAbsorb.cap(it) == 2 and it.augmentSlotItems == [{"id": 5}] and it.alien.prefix == "t", it.tianqi_affixes)
 	var keys := {}
@@ -460,7 +466,7 @@ func _upgrade() -> void:
 	for n in 300:
 		var w := B.make("dunfeng", "trial", s, _rng(1000 + n))
 		s.gear.append(w)
-		s.items[int(mat.id)] = int(mat.count)
+		fill_mats.call(0)
 		B.upgrade(s, w, _rng(5000 + n))
 		var uniq := {}
 		var layers := {}
@@ -473,7 +479,7 @@ func _upgrade() -> void:
 		s.gear.erase(w)
 	_check("up_300", bad.is_empty(), bad.slice(0, 2))
 	# 穿着升：等级不够拒、够了当场换底子
-	s.items[int(mat.id)] = int(mat.count)
+	fill_mats.call(0)
 	var worn := B.make("zhihu", "trial", s, _rng())
 	s.register_gear(worn)
 	_put(a, 0, worn)
@@ -484,7 +490,7 @@ func _upgrade() -> void:
 	var before := a.atk
 	_check("up_worn_ok", B.upgrade(s, worn, _rng()).has("ok") and a.atk > before, [before, a.atk])
 	# 存档派生：同一存档同一把，读档再升第 6 条一样
-	s.items[int(mat.id)] = int(mat.count)
+	fill_mats.call(0)
 	var d1 := B.make("dunfeng", "trial", s, _rng())
 	s.register_gear(d1)
 	s.gear.append(d1)

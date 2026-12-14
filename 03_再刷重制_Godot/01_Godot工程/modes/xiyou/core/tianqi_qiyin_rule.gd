@@ -216,6 +216,8 @@ static func start_turn(logic) -> Array:
 			if own != null and own.is_alive():  # 书卷的代价：佩戴者每回合也献一次（不加伤；和敌人比生命基本轮不到他，单算）
 				_lose(own, float(param("sacrifice").get("hp_loss", 0.1)))
 				_say(f, "献祭：%s失去生命。" % own.display_name())
+			if (top != null and top is XActor) or (own != null and own is XActor):
+				f.queue.append_array(XTianqiBreaker.on_party_mechanic_loss(logic))  # T773 C2（镇海杵）：机制扣血触发全队护盾
 		"star_fall":
 			var every := int(param("star_fall").get("every_turns", 3))
 			if every > 0 and t % every == 0:
@@ -231,6 +233,8 @@ static func start_turn(logic) -> Array:
 					var own2 = scroll_owner(logic)
 					who = "敌方和%s" % own2.display_name() if own2 != null else "敌方"
 				_say(f, "星坠：天上落下了星星，%s失去当前生命的 %d%%。" % [who, roundi(loss * 100.0)])
+				if not enemy_only(logic) or scroll_owner(logic) != null:
+					f.queue.append_array(XTianqiBreaker.on_party_mechanic_loss(logic))  # T773 C2（镇海杵）：星坠机制扣血触发全队护盾
 		"silence":
 			f.silent = t % 2 == 0
 			XTianqiQiyinArt.silence_turn(logic, not f.silent)
