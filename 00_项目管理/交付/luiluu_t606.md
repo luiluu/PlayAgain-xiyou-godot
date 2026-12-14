@@ -69,10 +69,10 @@
 
 ## 验证
 
-- 本机 `检查.sh --affected 6910d1c7f` 选中 18 个 Godot 场景，实跑 17 个并沿用面板专项缓存。面板专项另行新跑，合计新跑 18 个场景、1,453/1,453 条断言。使用临时启动器统一静音并遵守 Godot 四槽上限。
+- 本机 `检查.sh --affected 6910d1c7f` 退出码 0，选中 18 个 Godot 场景，实跑 17 个并沿用面板专项缓存。面板专项另行新跑，合计新跑 18 个场景、1,453/1,453 条断言。使用临时启动器统一静音并遵守 Godot 四槽上限。
 - 七个浸染／器灵专项的断言数为 `tianqi_jinran.tscn` 51/51、`tianqi_jinran_bind.tscn` 65/65、`tianqi_jinran_material.tscn` 21/21、`tianqi_jinran_ui.tscn` 205/205、`tianqi_qiling.tscn` 92/92、`tianqi_qiling_guard.tscn` 85/85、`tianqi_qiling_words.tscn` 77/77。覆盖西游档的挂点、伤害与说明卡守卫。
 - 品质夹具红测复现旧代码读取错误品质、Godot 退出码 2。修正后 80 场续用锁定的队伍、装备底本和种子，正式法宝视图及四名出战者的面板校验均通过。J0 和 15 场短局审计均退出 0。
-- 返修的全工程语法检查覆盖 1,447 个 GDScript 文件，0 个问题。工具快速回归 25/25，天启篇数据校验全部通过。
+- 返修的全工程语法检查覆盖 1,447 个 GDScript 文件，0 个问题。工具快速回归 25/25，天启篇数据校验全部通过，发行空壳检查退出码 0。
 - 云端选测用 `b62c14764` 作为代码提交，基准 `6910d1c7f`，18 个 Godot 场景、4 片均通过。`gh run watch --exit-status` 退出码 0。后续提交归档量数结果和交付说明。 [GitHub Actions 49349797164](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/49349797164)
 
 ## 本分支提交
