@@ -629,8 +629,8 @@ func _add_state(id: int, random: XRandomStream = null) -> void:
 		return
 	if bool(XDB.rec("States", id).get("removeByRestriction", false)) and is_restricted():
 		return  # isStateAddable 的 isStateRestrict：受限时防御、凌波舞、鸣贝这类加不上
-	if XTianqiRunewordSigs.blocks_state(self, id):
-		return  # T680（2N 镇定）：免疫魅惑／混乱／愤怒（西游档／关开关恒 false）
+	if XTianqiRunewordSigs.blocks_state(self, id) or XTianqiSuits.blocks_state(self, id):
+		return  # T680（2N 镇定）／T778（#181 九天玄女免诅咒类异常）；西游档／关开关恒 false
 	var fresh := not state_ids.has(id)
 	var alien_before = state_turns.get(id) if not fresh else null
 	if id == XZhenqi.POJIA_STATE:
@@ -807,7 +807,7 @@ func param_max(_i: int) -> float:
 
 func param_rate(i: int) -> float:
 	var r := traits_pi(TRAIT_PARAM, i)
-	return r * XTianqiRunewordSigs.param_rate(self, i) * XTianqiOrbSets.param_rate(self, i) if self is XEnemy else r  # T680／T764（敌方符文之语／宝珠寒渊战斗属性减益；角色侧在 XActor.param_rate 乘，避免 super 双乘，西游档／关开关恒 1）
+	return r * XTianqiRunewordSigs.param_rate(self, i) * XTianqiOrbSets.param_rate(self, i) * XTianqiSuits.param_rate(self, i) if self is XEnemy else r  # T680／T764／T778（敌方符文之语／宝珠寒渊／冰冷套装敏捷减益；角色侧在 XActor.param_rate 乘，避免 super 双乘，西游档／关开关恒 1）
 
 func param_buff_rate(i: int) -> float:
 	return buffs[i] * 0.25 + 1.0

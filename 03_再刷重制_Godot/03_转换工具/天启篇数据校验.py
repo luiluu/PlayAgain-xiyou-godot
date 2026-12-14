@@ -5402,8 +5402,9 @@ SUIT_ALLOW_DIGIT4_KINDS = ('atk_element',)
 
 # T670 返修：归类套必须有足够的真实成员装备（按部位 etypeId 去重数 ≥ 最高件数档）。旧账：143 是 0 成员空套（见交付单），列明豁免，不再新增
 SUIT_EMPTY_LEGACY = {143}
-# T694：2D 招牌套初步名单（养成线方案 v0.3 第三节第 3 条；幸运女神赐福含 12 与 217 两套），不进 2C 模板表
-SUIT_SIGNATURES_2D = {6, 12, 164, 187, 196, 201, 210, 217, 220}
+# T778（D340）：2D 十二套招牌套正式名单（13 个 ID，含幸运女神赐福普通 #12 与至臻 #217，以及自 100 套迁出的 #160/#181/#182/#200），不进 2C suits 模板表
+SUIT_SIGNATURES_2D = {6, 12, 160, 164, 181, 182, 187, 196, 200, 201, 210, 217, 220}
+SUIT_SIG_KEYS = {'chiyou', 'arcane', 'hongmo', 'ice', 'yunya', 'dragon', 'mishu', 'lucky', 'aizen', 'xuannv', 'ancient', 'jianlai'}
 SUIT_ITEM_DBS = ('Weapons.json', 'Armors.json')
 
 
@@ -5580,17 +5581,73 @@ def suit_template_rules(t: dict, affix: dict = None, suits_db: list = None) -> l
         i = _check_suit_entry('suits', sid, e, allow_sig=False)
         if i > 0:
             suits_int_ids.add(i)
-    # T671 2D 招牌套过渡接管表（signature_interim）：覆盖全部 9 个 2D ID、与 suits 零重叠、字段规则同 suits
-    sig_map = t.get('signature_interim')
-    check('signature_interim 是字典', isinstance(sig_map, dict), type(sig_map).__name__)
+    # T778（D340）：2D 十二套招牌套正式表（signatures）：覆盖全部 13 个 2D ID、与 suits 零重叠、全整数、红线与成员校验
+    check('已移除旧过渡段 signature_interim', 'signature_interim' not in t, 'signature_interim')
+    sig_map = t.get('signatures')
+    check('signatures 是字典', isinstance(sig_map, dict), type(sig_map).__name__)
     sig_int_ids = set()
     for sid, e in (sig_map.items() if isinstance(sig_map, dict) else []):
-        i = _check_suit_entry('signature_interim', sid, e, allow_sig=True)
-        if i > 0:
-            sig_int_ids.add(i)
+        ok_sid = isinstance(sid, str) and sid.isascii() and sid.isdigit() and int(sid) > 0 and str(int(sid)) == sid
+        check('signatures.%s 号是标准正整数字符串（无前导零）' % sid, ok_sid, sid)
+        if ok_sid:
+            sig_int_ids.add(int(sid))
+            check('signatures.%s 属于 2D 招牌套名单' % sid, int(sid) in SUIT_SIGNATURES_2D, sid)
+        check('signatures.%s 是字典' % sid, isinstance(e, dict), e)
+        if not isinstance(e, dict):
+            continue
+        check('signatures.%s key 认识' % sid, e.get('key') in SUIT_SIG_KEYS, e.get('key'))
+        check('signatures.%s name 非空' % sid, isinstance(e.get('name'), str) and bool(e.get('name', '').strip()), e.get('name'))
+        tmap = e.get('tiers')
+        dmap = e.get('desc')
+        check('signatures.%s tiers 是非空字典' % sid, isinstance(tmap, dict) and bool(tmap), tmap)
+        check('signatures.%s desc 是非空字典' % sid, isinstance(dmap, dict) and bool(dmap), dmap)
+        cfg_reqs = []
+        if isinstance(tmap, dict):
+            for rk, cfg in tmap.items():
+                ok_rk = isinstance(rk, str) and rk.isascii() and rk.isdigit() and int(rk) >= 2 and str(int(rk)) == rk
+                check('signatures.%s.tiers.%s 档位是标准 ≥2 整数字符串（无前导零）' % (sid, rk), ok_rk, rk)
+                if ok_rk:
+                    cfg_reqs.append(int(rk))
+                check('signatures.%s.tiers.%s 是非空字典' % (sid, rk), isinstance(cfg, dict) and bool(cfg), cfg)
+                if isinstance(dmap, dict):
+                    ds = dmap.get(rk)
+                    check('signatures.%s.desc.%s 非空字符串' % (sid, rk), isinstance(ds, str) and bool(ds.strip()), ds)
+                if not isinstance(cfg, dict):
+                    continue
+                for fk, fv in cfg.items():
+                    if fk == 'atk_element':
+                        check('signatures.%s.tiers.%s.atk_element 认识' % (sid, rk), isinstance(fv, str) and (affix is None or fv in elems), fv)
+                    elif fk == 'skills':
+                        check('signatures.%s.tiers.%s.skills 为正整数列表' % (sid, rk), isinstance(fv, list) and bool(fv) and all(_is_int(x) and x > 0 for x in fv), fv)
+                    elif isinstance(fv, bool):
+                        pass
+                    else:
+                        check('signatures.%s.tiers.%s.%s 为正整数（附则 E 无小数）' % (sid, rk, fk), _is_int(fv) and fv > 0, fv)
+                if 'drop_plus' in cfg:
+                    check('signatures.%s.tiers.%s 掉率 ≤%d' % (sid, rk, SUIT_DROP_CAP), _is_int(cfg['drop_plus']) and cfg['drop_plus'] <= SUIT_DROP_CAP, cfg['drop_plus'])
+                if 'hrg' in cfg:
+                    check('signatures.%s.tiers.%s 回复套 ≤5' % (sid, rk), _is_int(cfg['hrg']) and cfg['hrg'] <= 5, cfg['hrg'])
+                if 'damage_reduction' in cfg:
+                    check('signatures.%s.tiers.%s 守套减承伤 ≤15' % (sid, rk), _is_int(cfg['damage_reduction']) and cfg['damage_reduction'] <= 15, cfg['damage_reduction'])
+        if isinstance(tmap, dict) and isinstance(dmap, dict):
+            check('signatures.%s desc 与 tiers 档位键一致' % sid, set(dmap.keys()) == set(tmap.keys()), (sorted(dmap.keys()), sorted(tmap.keys())))
+        if suits_db is not None and ok_sid:
+            i = int(sid)
+            rec = suits_db[i] if 0 < i < len(suits_db) else None
+            check('signatures.%s 在 EquipSuits' % sid, isinstance(rec, dict), sid)
+            if isinstance(rec, dict):
+                tiers = [b.get('requirePieces', 0) for b in rec.get('bonuses', [])]
+                check('signatures.%s 有多件档' % sid, any(x >= 2 for x in tiers), tiers)
+                if cfg_reqs:
+                    check('signatures.%s tiers 档位都在 EquipSuits 原档里' % sid, all(r in tiers for r in cfg_reqs), (cfg_reqs, tiers))
+                mem = suit_real_members(i)
+                if mem is not None:
+                    slots = {m[0] for m in mem}
+                    need_slots = max(cfg_reqs) if cfg_reqs else (max(tiers) if tiers else 0)
+                    check('signatures.%s 有足够真实成员装备（部位数 ≥ 最高生效档）' % sid, need_slots > 0 and len(slots) >= need_slots, (need_slots, tiers, sorted(slots)))
     if isinstance(sig_map, dict):
-        check('signature_interim 覆盖全部 9 个 2D 招牌套 ID', sig_int_ids == SUIT_SIGNATURES_2D, (sorted(sig_int_ids), sorted(SUIT_SIGNATURES_2D)))
-        check('signature_interim 与 suits 零重叠', suits_int_ids.isdisjoint(sig_int_ids), sorted(suits_int_ids & sig_int_ids))
+        check('signatures 覆盖全部 13 个 2D 招牌套 ID', sig_int_ids == SUIT_SIGNATURES_2D, (sorted(sig_int_ids), sorted(SUIT_SIGNATURES_2D)))
+        check('signatures 与 suits 零重叠', suits_int_ids.isdisjoint(sig_int_ids), sorted(suits_int_ids & sig_int_ids))
     return bad
 
 

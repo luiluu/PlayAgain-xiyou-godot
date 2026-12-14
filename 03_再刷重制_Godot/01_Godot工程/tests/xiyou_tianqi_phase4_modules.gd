@@ -812,8 +812,8 @@ func _suit_524() -> void:
 	var sig_cleared_524: bool = not has524.call()
 	XTianqiLedger.NINE_OFF = true
 	_check("suit_524_sig_interim_cleared", need > 0 and n >= need and sig_cleared_skills and sig_cleared_524, [need, n, sig_cleared_skills, sig_cleared_524])
-	var sig_was := XTianqiSuits.SIGNATURE_INTERIM
-	XTianqiSuits.SIGNATURE_INTERIM = false
+	var sig_was := XTianqiSuits.SIGNATURES
+	XTianqiSuits.SIGNATURES = false
 	_refresh(a)
 	var on_has: bool = has524.call()
 	XTianqiLedger.NINE_OFF = false
@@ -822,7 +822,7 @@ func _suit_524() -> void:
 	XTianqiLedger.NINE_OFF = true
 	_refresh(a)
 	var has3609 := XEquipSuits.ids(a, "skills").has(3609)
-	XTianqiSuits.SIGNATURE_INTERIM = sig_was
+	XTianqiSuits.SIGNATURES = sig_was
 	_refresh(a)
 	_check("suit_524_setup", need > 0 and n >= need and has3609, [need, n, has3609])
 	_check("suit_524_stopped", not on_has and off_has, [on_has, off_has])

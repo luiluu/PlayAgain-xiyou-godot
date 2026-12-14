@@ -307,6 +307,7 @@ func setup(troop: int, s: XState, random_context: XBattleRandom = null) -> void:
 	XTianqiElements.start(self)  # 天启篇元素重做：确认牌组、清本场吞没/弱点暴露
 	turn_start_logs.append_array(XTianqiRunewordSigs.start(self))  # T680（2L～2O 符文之语招牌）：开战状态、强能 TP、扉页翻牌（西游档为空）
 	XTianqiBrandRealm.restore_lingtai_tp(self)  # T681（3C 道法灵台）：开战恢复上场结转的 TP（西游档／关开关无操作）
+	XTianqiSuits.start(self)  # T778（2D 十二套招牌套）：初始化本场状态与 #182 古代遗迹开战能量恢复／补足 30（西游档无操作）
 	turn_start_logs.append_array(XTianqiOrbSets.start(self))  # T764（宝珠十套共鸣）：快照生效共鸣、坤岳开战护盾（西游档为空）
 	XSukuna.start_tp(self)  # 宿傩 startBattle 包装（之后）：TP 至少 60
 	XCat.trial_start_battle(self)  # 小猫试炼 startBattle 包装（之后）：178 回满、TP 满
@@ -1789,6 +1790,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 	logs.append_array(XTianqiQiyinEffects.followup_settle(self, u, skill))  # 天启篇 T240：追加出手打倒的也算击倒（叠层、连斩、斩获、再动，最多 3 轮）
 	logs.append_array(XTianqiRunewordSigs.end_action(self, u, skill))  # T680（2M 卓越余威／2O 致密咬住／2O 入殓师序列击倒）
 	logs.append_array(XTianqiOrbSets.end_action(self, u, skill, started, skipped))  # T764（剑魄消耗／春生急救回复／夜行闪避刷新）
+	XTianqiSuits.end_action(self, u, skill, started, skipped)  # T778（2D 招牌套：冰冷延迟击杀／龙人叠双攻／秘术与奥数回蓝）
 	XTianqiBreaker.act_end(self)  # T773 破印兵器：行动收尾
 	logs.append_array(XTianqiQiling.act_end(self, u, skill))  # 法宝浸染器灵（T599）：行动收尾（七首之龙看断首之前）
 	logs.append_array(XTianqiQiyinDragonRun.end_action(self))  # 七首之龙：打到段底断首、揭下一道印
@@ -1928,6 +1930,7 @@ func end_turn() -> Array:
 	XTianqiRunewordSigs.end_turn(self)  # T680（2L～2O 符文之语招牌回合计时递减与到期清除）
 	logs.append_array(XTianqiBrandRealm.end_turn_cleanse(self))  # T681（3C 境支涤尘）：回合末 15% 几率自身清除 1 个可清除减益（西游档／关开关为空）
 	XTianqiOrbSets.end_turn(self)  # T764（宝珠共鸣寒渊／雷鸣／曜岳回合计时递减与到期清除）
+	XTianqiSuits.end_turn(self)  # T778（2D 招牌套：冰冷减速／云压／龙人双攻／玄女神赐回合递减）
 	logs.append_array(XTianqiAlienAffix.take_logs(self))  # 天启篇新异化词条：临终
 	if aud:
 		ahp = _audit_step("post_alien_affix", ahp)
@@ -2947,6 +2950,7 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 	XTianqiSkills.begin_action(self, u, skill)  # 天启篇技能重构：记本次行动，追加释放用
 	XTianqiRunewordSigs.begin_action(self, u, skill)  # T680（2L～2O）：递增行动序号次段管控、捆仙绳计次、致密帧
 	XTianqiOrbSets.begin_action(self, u, skill)  # T764：递增行动序号，剑魄物理攻击锁定本次行动全程生效
+	XTianqiSuits.begin_action(self, u, skill)  # T778（2D 招牌套：行动帧去重与延迟击杀记录）
 	XTianqiWeakAffix.root_skill(self, skill)  # 天启篇弱者专属词条：这一根的那一招（认直接命中）
 	# YEP 行动序列（yepSeq）：运行时 repeats 都已改成 1，段数在序列里；Game_Action.numRepeats＝1＋普通攻击（isAttack：此刻的 attackSkillId）的追加次数，
 	# makeTargets 把每个目标按 numRepeats 重复（repeatTargets）。
@@ -3437,6 +3441,8 @@ static func certain_hit(u: XBattler, skill: Dictionary) -> bool:
 		return false
 	if XTianqiSkills.is_certain_hit(u, skill):  # T783（D344 方式 β）：启封按档必中白名单（保留物理/魔法身份但真必中、不被反击/魔反）
 		return true
+	if XTianqiSuits.sure_hit(u, skill):  # T778（#196 冰冷套装 3 件）：冰刺术必中（西游档／关开关恒 false）
+		return true
 	if XQiyu.certain_skill(u, skill):  # 琦玉 163 的技能必中、不被反击反射（installQiyuDimensionRuntime）
 		return true
 	if XCat.sure_segment(u):  # 哈基米剑技的必中剑段：itemHit 1、itemEva／itemCnt 0（技能都是物理，魔法反射本来就是 0）
@@ -3485,7 +3491,7 @@ func item_cri_raw(u: XBattler, skill: Dictionary, dt: XBattler) -> float:
 	# （修负暴击率碰上 >100% 暴击回避负负得正），下面猫心必暴、云裳加成照旧（Kyo 11-01：必暴可以暴）
 	# 米拉／渡鸦数值池 itemCri 包装（在甚尔里面）：渡鸦的非归属动作读面板暴击不带魂海加成
 	var cri := XNumberBoost.item_cri(skill, u, dt, func():
-		var rate := u.cri + ((u as XActor).crit_push(skill) if u is XActor else 0.0) + XTianqiFukong.cri_bonus(u, dt) + XTianqiRunewordSigs.cri_bonus(self, u, dt) + XTianqiOrbSets.cri_bonus(self, u, skill)  # T764（剑魄下次物理暴击率）；T680（2L 战争呐喊 +8%／洞悉破绽 +10%／2M 致残敌降暴）；T649 芙空异化路：侵蚀每层暴击率 +6%
+		var rate := u.cri + ((u as XActor).crit_push(skill) if u is XActor else 0.0) + XTianqiFukong.cri_bonus(u, dt) + XTianqiRunewordSigs.cri_bonus(self, u, dt) + XTianqiOrbSets.cri_bonus(self, u, skill) + XTianqiSuits.cri_bonus(self, u)  # T778（#181 九天玄女神赐 +8% 暴击）；T764（剑魄下次物理暴击率）；T680（2L 战争呐喊 +8%／洞悉破绽 +10%／2M 致残敌降暴）；T649 芙空异化路：侵蚀每层暴击率 +6%
 		return XTianqiCombat.crit_after_cev(rate, u, skill, dt) if bool(skill.damage.critical) else 0.0)  # 甚尔 itemCri 包装：五感时目标暴击闪避 ×0.34；天启篇减法、甚尔底子减半（T285）
 	if XCat.weak_segment(u):  # 哈基米必中剑段且学了至圣喵心：itemCri 1
 		cri = 1.0
@@ -3503,6 +3509,8 @@ func item_eva(u: XBattler, skill: Dictionary, t: XBattler) -> float:
 	if XTianqiBreaker.sure_hit(self, u, skill, t):  # T773：破印兵器·钝锋必中
 		return 0.0
 	if XTianqiSkills.is_certain_hit(u, skill):  # T783（D344 方式 β）：启封白名单必中不被任何闪避拦截
+		return 0.0
+	if XTianqiSuits.sure_hit(u, skill):  # T778（#196 冰冷套装 3 件）：冰刺术不被闪避（西游档／关开关恒 false）
 		return 0.0
 	if XLiuying.sure(u, skill):  # 流萤两招 itemEva 包装：不闪避（在甚尔外层，影速不加）
 		return 0.0
@@ -3653,6 +3661,7 @@ func apply(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 	if t is XActor and t.rv_tp_refreshed:
 		_mark_stale(t, states_before)
 	XTianqiOrbSets.after_apply(self, u, skill, t, r)  # T764 R1（P3-2）：宝珠十套共鸣先于击杀类钩子结算（焚雷／影猎附伤计入 record_hp 且击杀可见，寒渊／雷鸣／曜岳／剑魄触发）
+	XTianqiSuits.after_apply(self, u, skill, t, r)  # T778（2D 招牌套：幸运女神暴击闪避回能／蚩尤反伤／奥数波动回蓝与余波／冰冷减速与击杀／云压易伤／玄女驱散神赐）
 	XTianqiQiyinEffects.after_apply(self, u, skill, t, r)  # 天启篇七印装备：疫、判决、落星、处决、击倒记录
 	XTianqiAffixBattle.after_apply(self, u, skill, t, r)  # 天启篇词条：吸血、斩获、破绽、压制、回春
 	XTianqiSuitFixed.after_apply(self, u, t, hp_before, r)  # T721：#24 饮魔击杀敌人恢复最大魔法 10%
@@ -3908,6 +3917,7 @@ func execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool, item
 	value = XTianqiRunewordSigs.hp_damage(self, u, t, value, item)  # T680（2L 铜墙铁壁首次减半／2M 天使庇护下次 -30%，在保命之前）
 	value = XTianqiQiyinEffects.guard_share(self, t, value)  # 天启篇七印装备：殉印 3 件替挡一半
 	value = XTianqiQiling.incoming(self, u, t, value)  # 法宝浸染器灵（T599）：殉印替伤 → 挡灾 → 护盾、免死
+	value = XTianqiSuits.aizen_mp_absorb(self, u, t, value)  # T778（#200 蓝染 3 件）：直接伤害 25% 改由魔法承担（在免死之前，杜绝不死队无限免死）
 	value = XTianqiQiyinEffects.cheat_death(self, t, value)  # 天启篇七印装备：灰印 5 件免死
 	value = XTianqiAlienAffix.hp_damage(self, u, t, value)  # 天启篇新异化词条「临终」：致命一击留一口气
 	value = XTianqiTrumpet.hp_damage(self, u, t, value)  # 天启篇号卷四号：每场一次致命伤留 1 点
@@ -4147,7 +4157,7 @@ func _apply_effect(u: XBattler, t: XBattler, eff: Dictionary, r: Dictionary) -> 
 						rw_debuff_add = rw_cand
 						chance += rw_debuff_add
 				var resisted_chance := -1.0
-				if (t.traits_set(XBattler.TRAIT_STATE_RESIST).has(id) or XTianqiRunewordSigs.blocks_state(t, id)) and not XAlienBattle.forced_state(t, id) and not XTianqiPlagueAlien.forced_state(t, id):  # T680（2N 镇定免疫魅惑混乱愤怒）；天启篇终焉疫源
+				if (t.traits_set(XBattler.TRAIT_STATE_RESIST).has(id) or XTianqiRunewordSigs.blocks_state(t, id) or XTianqiSuits.blocks_state(t, id)) and not XAlienBattle.forced_state(t, id) and not XTianqiPlagueAlien.forced_state(t, id):  # T680（2N 镇定）／T778（#181 九天玄女免诅咒）；天启篇终焉疫源
 					resisted_chance = chance
 					chance = 0.0
 				# MV addState → isStateAddable 要求活着：本次伤害已致死时照常掷随机数，但不再附加（不进 r.added）
@@ -4809,6 +4819,7 @@ func end_battle(result := -1) -> void:
 	XTianqiElements.finish(self)  # 天启篇元素重做：清本场数据
 	XTianqiRunewordSigs.finish(self)  # T680（2L～2O 符文之语招牌）：清本场数据
 	XTianqiOrbSets.finish(self)  # T764（宝珠十套共鸣）：清本场数据
+	XTianqiSuits.finish(self)  # T778（2D 招牌套）：清本场运行态（冰冷击杀层数等清零）
 	XTianqiSkills.finish(self)  # 天启篇技能重构：清牛马之魂反击后加成等本场标记
 	XTianqiXinmoTraits.end(self)  # 天启篇心魔特点（T318）：清本场状态
 	XZhenqi.on_battle_end()  # 瓶颈之战输了／逃了：未能突破（胜利已在 grant 结算）
@@ -4848,6 +4859,7 @@ func end_battle(result := -1) -> void:
 		b.buff_turns.fill(0)
 		# T681（3C 道法灵台）：在清 TP 前按比例结转带入下一场（西游档／关开关无操作）
 		XTianqiBrandRealm.save_lingtai_tp(self, b)
+		XTianqiSuits.save_ancient_tp(self, b)  # T778（#182 古代遗迹 2 件）：战后清 TP 前保留 50% 当前能量（上限 50）带入下一场
 		# MV Game_Battler.onBattleEnd：clearTp（保留 TP 时不清）
 		if not b.is_preserve_tp():
 			b.tp = 0.0

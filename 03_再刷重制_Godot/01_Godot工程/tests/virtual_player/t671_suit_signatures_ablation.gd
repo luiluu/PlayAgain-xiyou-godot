@@ -123,10 +123,10 @@ static func _apply_mode_switches(mode: String) -> void:
 	XTianqiSuits.TEMPLATE = true
 	XTianqiSuits.ATTACK_STANDALONE = true
 	XTianqiSuits.PER_TIER = true
-	XTianqiSuits.SIGNATURE_INTERIM = (mode != "legacy_2d_uncap")
+	XTianqiSuits.SIGNATURES = (mode != "legacy_2d_uncap")
 	XTianqiBrandRealm.LINKS_ENABLED = true
-	print("T671_ABLATION|mode=%s|cap_nine=%s|split_caps=%s|sig_interim=%s" % [
-		mode, str(XTianqiLedger.CAP_NINE), str(XTianqiLedger.SPLIT_CAPS), str(XTianqiSuits.SIGNATURE_INTERIM)])
+	print("T671_ABLATION|mode=%s|cap_nine=%s|split_caps=%s|signatures=%s" % [
+		mode, str(XTianqiLedger.CAP_NINE), str(XTianqiLedger.SPLIT_CAPS), str(XTianqiSuits.SIGNATURES)])
 
 
 static func _tag_slots(a: XActor, by_et: Dictionary, etypes: Array, suit_id: int) -> void:
@@ -285,7 +285,7 @@ func _run() -> void:
 		_apply_mode_switches(mode)
 		var t0 := Time.get_ticks_msec()
 		var results := {}
-		var mode_lines := ["T671_ABLATION|mode=%s|cap_nine=false|split_caps=true|sig_interim=%s" % [mode, str(XTianqiSuits.SIGNATURE_INTERIM)]]
+		var mode_lines := ["T671_ABLATION|mode=%s|cap_nine=false|split_caps=true|signatures=%s" % [mode, str(XTianqiSuits.SIGNATURES)]]
 		for tpl_raw in template_keys:
 			var tpl := str(tpl_raw)
 			_cur_tpl = tpl
@@ -340,7 +340,7 @@ func _run() -> void:
 			"switches": {
 				"CAP_NINE": XTianqiLedger.CAP_NINE, "SPLIT_CAPS": XTianqiLedger.SPLIT_CAPS,
 				"POOL_SUIT": XTianqiLedger.POOL_SUIT, "TEMPLATE": XTianqiSuits.TEMPLATE,
-				"SIGNATURE_INTERIM": XTianqiSuits.SIGNATURE_INTERIM, "LINKS_ENABLED": XTianqiBrandRealm.LINKS_ENABLED,
+				"SIGNATURES": XTianqiSuits.SIGNATURES, "LINKS_ENABLED": XTianqiBrandRealm.LINKS_ENABLED,
 			},
 			"floors": floors, "lines": lines, "teams_per_template": teams_n, "seeds": seeds,
 			"seed_only": _seed_only, "max_turns": max_turns, "base_seed": base_seed,

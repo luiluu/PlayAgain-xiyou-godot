@@ -742,9 +742,9 @@ func _p2_items() -> void:
 	var heal := XStateEffects.run("confirm", b, {"attacker": b, "defender": e, "item": XDB.rec("Skills", 1).merged({"damage": {"type": 3}}, true), "value": -100.0, "execute": false})
 	var self_hit := XStateEffects.run("confirm", b, {"attacker": b, "defender": a, "item": hit, "value": 100.0, "execute": false})
 	var mult201 := XTianqiSuits.attack_mult(b, e, 0)
-	# 回退支（T671／D340）：关掉 SIGNATURE_INTERIM 后，201 红魔恢复状态 713，期二 POOL_SUIT 规则回到原值
-	var sig_was := XTianqiSuits.SIGNATURE_INTERIM
-	XTianqiSuits.SIGNATURE_INTERIM = false
+	# 回退支（T671／T778／D340）：关掉 SIGNATURES 后，201 红魔恢复状态 713，期二 POOL_SUIT 规则回到原值
+	var sig_was := XTianqiSuits.SIGNATURES
+	XTianqiSuits.SIGNATURES = false
 	refresh_b.call()
 	var has713_rb := b.states().any(func(st): return int(st.id) == 713)
 	var res_rb := XDamage.calculate(hit, b, e, {"critical": false, "variance": false})
@@ -756,12 +756,12 @@ func _p2_items() -> void:
 	var heal_rb := XStateEffects.run("confirm", b, {"attacker": b, "defender": e, "item": XDB.rec("Skills", 1).merged({"damage": {"type": 3}}, true), "value": -100.0, "execute": false})
 	var self_hit_rb := XStateEffects.run("confirm", b, {"attacker": b, "defender": a, "item": hit, "value": 100.0, "execute": false})
 	var add_rb := XTianqiLedger.suit_confirm_add(b, e, 1)
-	XTianqiSuits.SIGNATURE_INTERIM = sig_was
+	XTianqiSuits.SIGNATURES = sig_was
 	refresh_b.call()
 	_check("p2_suit_confirm", not has713 and is_equal_approx(XTianqiLedger.suit_confirm_add(b, e, 1), 0.0) \
 		and is_equal_approx(float(res.breakdown.row.terminal), float(res_off.breakdown.row.terminal)) \
 		and absf(fin_on - float(res.value)) <= 1.0 and absf(fin_off - float(res_off.value)) <= 1.0 \
-		and is_equal_approx(mult201, 1.05) and is_equal_approx(heal_rb, heal * 2.0) and is_equal_approx(self_hit_rb, self_hit * 2.0),
+		and is_equal_approx(mult201, 1.15) and is_equal_approx(heal_rb, heal * 2.0) and is_equal_approx(self_hit_rb, self_hit * 2.0),
 		[has713, XTianqiLedger.suit_confirm_add(b, e, 1), res.breakdown.row.terminal, res_off.breakdown.row.terminal, res.value, fin_on, res_off.value, fin_off, mult201, heal, heal_rb, self_hit, self_hit_rb])
 	_check("p2_suit_confirm_sig_off", has713_rb and is_equal_approx(add_rb, 1.0) \
 		and is_equal_approx(float(res_rb.breakdown.row.terminal), float(res_rb_off.breakdown.row.terminal) + 1.0) \

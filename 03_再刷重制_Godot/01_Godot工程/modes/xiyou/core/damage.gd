@@ -514,6 +514,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 		tianqi *= XTianqiElementEffects.out_mult(a)  # 天启篇元素效果（T480）浸湿：造成的伤害 −11%（没挂恒 1）
 		tianqi *= XTianqiBrand.taken_mult(b, a)  # 天启篇烙印破防＋境底承伤＋3B 迎锋／定形／不移（只生命伤害、吸取；开关关着恒 1）
 		tianqi *= XTianqiRunewordSigs.out_mult(a, item, options) * XTianqiRunewordSigs.taken_mult(b, kind, options)  # T680（2L～2O 石心／破晓缩减与守护之魂／庇护阵／石心／盾碎承伤减免；西游档／关开关恒 1）
+		tianqi *= XTianqiSuits.taken_mult(b)  # T778（2D 招牌套红魔 3 件自身受伤害 +15%；西游档／关开关恒 1）
 	var tq_elem := XTianqiElements.deck_on() and b is XEnemy
 	var conv_e := 0 if (explicit != null or frame.noElement) else conversion_id(item, a)
 	var orig_list := originals if not originals.is_empty() else ([] if explicit != null or frame.noElement else original_elements(item, a))
@@ -535,6 +536,8 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 					var is_conv := conv_e != 0 and conv_e == e and not orig_list.has(e)
 					var er := XTianqiElements.element_rate_for(b, e, is_conv, options.get("tianqi_logic"), options)
 					resistance = XTianqiRunewordSigs.apply_ritual(a, float(er.rate), str(er.kind), options)  # T680（2N 祭礼）：无视目标 10% 元素抗性，不穿免疫（西游档／关开关原样）
+					if resistance > 0.0:
+						resistance *= XTianqiSuits.dark_vuln_mult(b, e, options)  # T778（2D 云压套装）：目标受黑暗伤 +10%（首领减半，不穿免疫）
 					tq_kind = str(er.kind)
 				else:
 					resistance = 1.0 if XGuardianRework.neutral(b) else XGuardianRework.resistance(b, b.element_rate(e))  # 守层者一刀切抗性折进血量（O-402 ELEM）
@@ -542,6 +545,8 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 					resistance = apply_resistance_pierce(resistance, frame, e)
 					if not absorb and b is XEnemy:
 						resistance = XTianqiRunewordSigs.apply_ritual(a, resistance, "", options)
+						if resistance > 0.0:
+							resistance *= XTianqiSuits.dark_vuln_mult(b, e, options)  # T778（2D 云压套装）：目标受黑暗伤 +10%（首领减半，不穿免疫）
 					if not absorb and b is XActor and XTianqiAffixBattle.RESIST_PER_ELEMENT and XTianqi.active(XState.current):
 						resistance *= XTianqiAffixBattle.element_resist_mult(b, e)  # T530（九.19 甲）：随机词条元素抗性并入各自一系，双系招取伤害大的候选
 			var def_info := {}
@@ -562,7 +567,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 			if not absorb and hp_type:
 				flat *= XTianqiNoX6.flat_unit(a, b)  # 去全队 ×6：HP 伤害、吸取的固定减伤在确认阶段之后扣，跟着缩 1/6 才和原来等价（O-470）；MP 照旧 ×6、不缩
 			var independent: float = 1.0 if absorb else _independent(a, item, oe, frame, cached_self_rates)
-			var suit_mult: float = 1.0 if absorb or not hp_type else XTianqiSuits.attack_mult(a, b, oe)  # T529：攻类套装模板单独乘、同区相加、混穿逐招（西游档／开关关恒 1）
+			var suit_mult: float = 1.0 if absorb or not hp_type else XTianqiSuits.attack_mult(a, b, oe, item, options)  # T529／T778：攻类模板套与 2D 招牌套单独乘、同区相加、混穿逐招（西游档／开关关恒 1）
 			var rw_mult: float = 1.0 if absorb or not hp_type else XTianqiRunewords.attack_mult(a, b, item)  # T675（2K，九.6 甲）：符文之语对口招单独乘（西游档／开关关恒 1）
 			var rw_guard: float = 1.0 if absorb or not hp_type else XTianqiRunewords.guard_mult(b, options)  # T675（2K，核查 P3-1）：符文之语掩护（防御／替队友挡）承伤降低（西游档／开关关恒 1）
 			var gross: float = 0.0 if resistance == 0.0 else maxf(0.0, before_fixed) * independent * suit_mult * rw_mult * rw_guard * guard * tianqi

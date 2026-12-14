@@ -164,6 +164,7 @@ static func _content(obj: Dictionary, kind := "", skill_copy := false, power := 
 	# T717 R1：拆出单件套的固有特效（改名、D308 压线、双计去重）接到说明卡与装备页／物品页详情；
 	# R3：成员原件备注也走同一条视图链（gear_note_views）再定位成员行，元素／技能重构改写过的旧掉率行照样认得出
 	obj = XTianqiSuitFixed.note_view(obj, gear_note_views)
+	obj = XTianqiSuits.signature_note_view(obj, gear_note_views)  # T778（2D 十二套招牌套）：替换原版旧套装备注为正式简练文案（西游档／关开关原样）
 	obj = XThreeGrowth.view(obj)  # 三法宝成长 R.syncItem：法宝说明条目（relicLines）、名字、说明
 	obj = XLiuyingHelp.view(obj)  # 流萤 Sprite_ItemHelp.setItem 包装：10622／10623 说明按流萤当前进阶重写（L.refreshText）
 	if kind == "":

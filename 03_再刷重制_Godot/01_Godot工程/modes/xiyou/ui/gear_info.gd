@@ -40,6 +40,13 @@ static func details(parent: Control, item: Dictionary, a: XActor = null) -> void
 				text(parent,cd if cd!="" else bonus_text(bonus),XUI.POWER_UP if a!=null else XUI.TEXT,20)
 			continue
 		var count := int(XEquipSuits.counts(a).get(int(suit_id),0)) if a!=null else 0
+		var sig_lines := XTianqiSuits.signature_gear_lines(int(suit_id))  # T778：2D 招牌套正式展示（西游档／关开关为空）
+		if not sig_lines.is_empty():
+			var sig_name := str(sig_lines[0].get("name", suit.name))
+			text(parent,"%s（已装备 %d 件）"%[sig_name,count] if a!=null else sig_name,XUI.SYSTEM)
+			for row in sig_lines:
+				text(parent,"%d 件：%s"%[int(row.req),str(row.text)],XUI.POWER_UP if count>=int(row.req) else XUI.DIM,20)
+			continue
 		text(parent,"%s（已装备 %d 件）"%[suit.name,count] if a!=null else str(suit.name),XUI.SYSTEM)
 		for bonus in suit.bonuses:
 			text(parent,"%d 件：%s"%[int(bonus.requirePieces),bonus_text(bonus)],XUI.POWER_UP if count>=int(bonus.requirePieces) else XUI.DIM,20)

@@ -239,8 +239,8 @@ func _nine_cap() -> void:
 			b.equips[at] = eq
 	refresh_b.call()
 	var suit_on := XTianqiLedger.suit_confirm_add(b, e, 1)
-	var sig_was := XTianqiSuits.SIGNATURE_INTERIM
-	XTianqiSuits.SIGNATURE_INTERIM = false
+	var sig_was := XTianqiSuits.SIGNATURES
+	XTianqiSuits.SIGNATURES = false
 	refresh_b.call()
 	var suit_rb := XTianqiLedger.suit_confirm_add(b, e, 1)
 	var rs_rb := _calc(b, e)
@@ -252,7 +252,7 @@ func _nine_cap() -> void:
 	for k in XTianqiLedger.NINE_BUCKETS:
 		nine_bonus_rb += float(bys_rb.get("globalHarmRi", {}).get(k, 0.0))
 	var want_rb := maxf(0.0, nine_bonus_rb - 0.35)
-	XTianqiSuits.SIGNATURE_INTERIM = sig_was
+	XTianqiSuits.SIGNATURES = sig_was
 	refresh_b.call()
 	_check("cap_nine_bonus_35_sig_off", is_equal_approx(suit_on, 0.0) and suit_rb >= 1.0 and is_equal_approx(float(rs_rb_off.breakdown.row.terminal) - float(rs_rb.breakdown.row.terminal), want_rb),
 		[suit_on, suit_rb, nine_bonus_rb, rs_rb.breakdown.row.terminal, rs_rb_off.breakdown.row.terminal])
