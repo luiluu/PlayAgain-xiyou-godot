@@ -87,6 +87,13 @@ def validate(raw):
                     stats = loadout["quality_pair"]
                     if any(loadout["slots"]) or len(stats) != 5 or any(g["grade"] != grade for g in stats):
                         raise ValueError(f"{arm}/{seed} 没有装齐该品质的空词条本命")
+                    opening = loadout.get("opening_stats", [])
+                    if len(opening) != 4 or [a["name"] for a in opening] != [h["name"] for h in row["hosts"]]:
+                        raise ValueError(f"{arm}/{seed} 缺少四名出战者的进战面板")
+                    if arm.startswith("immortal_"):
+                        epic = arms[arm.replace("immortal_", "epic_", 1)][seed]["equipped"]["opening_stats"]
+                        if any(high["mhp"] <= low["mhp"] for high, low in zip(opening, epic, strict=True)):
+                            raise ValueError(f"{arm}/{seed} 同阶不朽未抬高出战者生命上限")
                     coefficient = {"epic_yihen": 1.0, "immortal_yihen": 1.5,
                                    "epic_yigou": 1.5, "immortal_yigou": 2.25}[arm]
                     for gear, starter in zip(stats, ref["equipped"]["quality_pair"], strict=True):

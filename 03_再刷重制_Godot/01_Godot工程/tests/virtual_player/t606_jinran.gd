@@ -64,6 +64,9 @@ class Metrics extends VPLogic:
 	var peak_strikes := {}
 	var host_strikes := {}
 	var direct_hits := []
+	var capture_direct_hits := false
+	var capture_opening_stats := false
+	var opening_stats := []
 	func qiling_strike(u: XBattler, t: XBattler, sk: Dictionary, raw: float, opts: Dictionary, el: Dictionary) -> Dictionary:
 		var key := str(opts.key)
 		var hp := t.hp
@@ -76,6 +79,8 @@ class Metrics extends VPLogic:
 			peak_strikes[key] = {"host": u.display_name(), "target": t.display_name(), "turn": turn,
 				"removed": removed, "target_mhp": t.mhp, "before_hp": hp,
 				"raw": raw, "recorded": result.record_hp}
+			if capture_direct_hits:
+				peak_strikes[key].merge({"element": el.element, "rate": el.rate})
 		max_hit[key] = maxf(float(max_hit.get(key, 0.0)), share)
 		if removed > 0.0 and u is XActor:
 			var by_key: Dictionary = host_strikes.get(u.actor_id, {})
@@ -86,6 +91,8 @@ class Metrics extends VPLogic:
 	func setup(troop: int, s: XState, r: XBattleRandom = null) -> void:
 		super(troop, s, r)
 		for a in actors:
+			if capture_opening_stats:
+				opening_stats.append({"name": a.display_name(), "mhp": a.mhp, "atk": a.atk, "mat": a.mat})
 			var k := str(Q._unit(self, a).wuding)
 			if k != "":
 				drawn[k] = int(drawn.get(k, 0)) + 1
@@ -194,10 +201,9 @@ func _audit_tables() -> void:
 				"raw_length": spot.item.size(), "filtered_length": items.size(),
 				"length_with_jinran": items.size() + int(not items.is_empty() and J.treasure_item_id(s) > 0)})
 	var gear := []
-	var armors: Array = XDB.table("Armors")
 	for id in J0_BASES:
-		var base: Dictionary = armors[id] if armors[id] is Dictionary else {}
-		var view: Dictionary = XTianqiSkills.gear_view(XDB.rec("Armors", id))
+		var base := XGear.template("armor", id)
+		var view: Dictionary = XTianqiSkills.gear_view(base)
 		gear.append({"name": view.get("name", ""), "lookup_ok": not view.is_empty(),
 			"note_changed": view.get("note", "") != base.get("note", ""),
 			"description_changed": view.get("description", "") != base.get("description", ""),
@@ -388,6 +394,8 @@ func _sample(tpl: String, f: int, encounter: String, team: Dictionary, sd: int, 
 	if verbose:
 		print("T606 %s/%d 本命 %dms" % [arm, sd, Time.get_ticks_msec() - started])
 	var lg := Metrics.new()
+	lg.capture_opening_stats = suite == "quality"
+	lg.capture_direct_hits = suite == "audit"
 	var row: Dictionary
 	if encounter == "wild":
 		row = _fight_wild(s, build_seed, lg)
@@ -397,6 +405,8 @@ func _sample(tpl: String, f: int, encounter: String, team: Dictionary, sd: int, 
 		print("T606 %s/%d 战斗 %dms" % [arm, sd, Time.get_ticks_msec() - started])
 	if row.has("error") or bool(row.get("aborted", false)):
 		failed = true
+	if suite == "quality":
+		installed.opening_stats = lg.opening_stats
 	var own_dmg := 0.0
 	var recorded := 0.0
 	var hosts := []
@@ -430,6 +440,7 @@ func _install(s: XState, arm: String, tier: int) -> Dictionary:
 	var slots_out := []
 	var bases_out := []
 	var quality_out := []
+	var quality_tag := RegEx.create_from_string("<quality:\\s*\\d+\\s*>") if suite == "quality" else null
 	var members := s.battle_members()
 	var helper := s.helper()
 	if helper != null:
@@ -449,8 +460,12 @@ func _install(s: XState, arm: String, tier: int) -> Dictionary:
 			continue
 		it.instanceId = "t606_%d" % i
 		if suite == "quality":
+			var quality := "4" if arm.begins_with("epic_") else "8"
+			var tag := "<quality:%s>" % quality
+			var note := str(it.get("note", ""))
+			it.note = quality_tag.sub(note, tag, true) if quality_tag.search(note) else note + "\n" + tag
 			it.meta = it.get("meta", {}).duplicate()
-			it.meta.quality = "4" if arm.begins_with("epic_") else "8"
+			it.meta.quality = quality
 		bases_out.append(str(it.get("name", "")))
 		if XMagicWeapon.is_magic(it):
 			it.level = XMagicWeapon.max_level_in(it, s)
@@ -473,8 +488,14 @@ func _install(s: XState, arm: String, tier: int) -> Dictionary:
 		a.equips[fslot] = it
 		bound[str(a.actor_id)] = it.instanceId
 		if suite == "quality":
-			quality_out.append({"grade": XQuality.grade(it), "hp": XTianqiGear.fabao_param(it, 0),
-				"atk": XTianqiGear.fabao_param(it, 2), "mat": XTianqiGear.fabao_param(it, 4)})
+			var view: Dictionary = XTianqiSkills.gear_view(it)
+			var grade := XQuality.grade(view)
+			var expected_grade := 3 if arm.begins_with("epic_") else 5
+			if grade != expected_grade:
+				push_error("T606 %s 装备视图品质为 %d，预期 %d" % [arm, grade, expected_grade])
+				failed = true
+			quality_out.append({"grade": grade, "hp": XTianqiGear.fabao_param(view, 0),
+				"atk": XTianqiGear.fabao_param(view, 2), "mat": XTianqiGear.fabao_param(view, 4)})
 		count += 1
 		if alternate and i < 4 and _put_runeword(a, i):
 			rune_count += 1
@@ -567,9 +588,10 @@ func _before(event: String, _logic, c: Dictionary) -> void:
 func _after(event: String, logic: Metrics, c: Dictionary) -> void:
 	match event:
 		"hit":
-			if suite == "audit" and bool(c.main):
+			if logic.capture_direct_hits and bool(c.main):
 				logic.direct_hits.append({"turn": logic.turn, "who": c.u.display_name(),
 					"target": c.t.display_name(), "skill": str(c.skill.get("name", "")),
+					"elements": XDamage.action_elements(c.skill, c.u),
 					"recorded": c.r.get("record_hp", 0), "damage": c.r.get("hp", 0),
 					"shield": c.r.get("shield", 0)})
 		"incoming":
