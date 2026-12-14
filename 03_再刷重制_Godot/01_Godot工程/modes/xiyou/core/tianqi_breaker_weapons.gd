@@ -101,7 +101,7 @@ static func iron_id() -> int:
 # ---- 表外记录：破印铁（Items:3411）与冻伤（States:10961），仅启封档可见 ----
 
 static func has_new(table_name: String, id: int) -> bool:
-	if id <= 0 or XState.current == null or not XTianqi.active(XState.current):
+	if id <= 0 or not on(XState.current):
 		return false
 	if table_name == "Items":
 		var iid := iron_id()
@@ -553,7 +553,7 @@ static func grant_battle(logic) -> Array:
 
 static func _store(logic) -> Dictionary:
 	if not logic.has_meta(META):
-		logic.set_meta(META, {"units": {}, "frames": [], "marks": {}, "res_down": {}, "frost_dot": {}})
+		logic.set_meta(META, {"units": {}, "frames": [], "marks": {}, "res_down": {}, "frost_dot": {}, "extend_turn": 0, "extend_targets": {}})
 	return logic.get_meta(META)
 
 
@@ -615,7 +615,11 @@ static func start_battle(logic) -> void:
 static func start_turn(logic) -> void:
 	if logic == null or not on(logic.state):
 		return
+	var st := _store(logic)
 	var t := int(logic.turn)
+	if int(st.get("extend_turn", 0)) != t:
+		st["extend_turn"] = t
+		st["extend_targets"] = {}
 	for a in logic.actors:
 		if not a.is_alive():
 			continue
@@ -642,12 +646,18 @@ static func end_turn(logic) -> void:
 		if not st.units.has(a):
 			continue
 		var un: Dictionary = st.units[a]
-		un.last_guarded = bool(un.guarded)
-		un.last_attacked = bool(un.acted_attack)
-		if int(un.this_elem) > 0:
+		if int(un.turn) != t:
+			un.last_guarded = false
+			un.last_attacked = false
+			un.last_elem = 0
+			un.this_elem = 0
+		else:
+			un.last_guarded = bool(un.guarded)
+			un.last_attacked = bool(un.acted_attack)
 			un.last_elem = int(un.this_elem)
+			un.this_elem = 0
 		# 轰雷筒：上回合未放伤害技则顺延至下次出手
-		if has(a, "odd_thunder") and not bool(un.acted_skill):
+		if has(a, "odd_thunder") and not (int(un.turn) == t and bool(un.acted_skill)):
 			un.thunder_ready = true
 		# 掠影刃急影：持续至下回合结束
 		if int(un.shadow_stacks) > 0 and t >= int(un.shadow_until):
@@ -681,9 +691,9 @@ static func end_turn(logic) -> void:
 			st.res_down.erase(target)
 
 
-## 镇海杵：全队承受机制扣血（震印星坠、殉印献祭）或敌方群体掉血后触发全队护盾
-static func on_party_mechanic_loss(logic) -> Array:
-	if logic == null or not on(logic.state):
+## 镇海杵：全队承受机制扣血（震印星坠、殉印献祭）或敌方群体掉血后触发全队护盾（须我方实际掉血 > 0）
+static func on_party_mechanic_loss(logic, actor_hp_lost := 1.0) -> Array:
+	if logic == null or not on(logic.state) or actor_hp_lost <= 0.0:
 		return []
 	var logs := []
 	var t := int(logic.turn)
@@ -712,29 +722,61 @@ static func on_party_mechanic_loss(logic) -> Array:
 static func act_begin(logic, u, skill) -> void:
 	if not on(logic.state):
 		return
-	var planned := _planned_hits(u, skill) if u is XActor and skill is Dictionary else 1
-	var sk_elem := _skill_main_element(u, skill) if u is XActor and skill is Dictionary else 0
+	var is_it: bool = skill is Dictionary and XBattleLogic.is_item(skill)
+	var planned := _planned_hits(u, skill) if u is XActor and skill is Dictionary and not is_it else 1
+	var sk_elem := _skill_main_element(u, skill) if u is XActor and skill is Dictionary and not is_it else 0
 	var is_dmg := skill is Dictionary and int(skill.get("damage", {}).get("type", 0)) in [1, 5]
 	var poise := false
 	var elem_sw := false
+	var last_elem_snap := 0
 	var thunder := false
 	var next_pen := false
-	if u is XActor and skill is Dictionary:
+	if u is XActor and skill is Dictionary and not is_it:
 		var un := _unit(logic, u)
+		last_elem_snap = int(un.last_elem)
 		poise = _poise_ready(logic, u)
-		elem_sw = is_dmg and not u.is_attack(skill) and int(un.last_elem) > 0 and sk_elem > 0 and sk_elem != int(un.last_elem)
+		elem_sw = is_dmg and not u.is_attack(skill) and _elem_switch_match(u, skill, last_elem_snap)
 		thunder = is_dmg and is_skill(u, skill) and has(u, "odd_thunder") and bool(un.thunder_ready)
 		next_pen = is_dmg and int(un.next_pen_turn) == int(logic.turn) and not bool(un.next_pen_used) and int(un.next_pen_val) > 0
 	_store(logic).frames.append({
 		"u": u, "skill": skill, "main": true, "restored": false, "boosted": false,
-		"direct_dmg": 0.0, "direct_elem": sk_elem, "direct_targets": [], "pending_kills": [],
-		"enemy_hit_actors": [], "enemy_direct_actors": [],
+		"direct_dmg": 0.0, "direct_elem": sk_elem, "settled_elem": 0, "has_settled_elem": false,
+		"last_elem_snap": last_elem_snap, "direct_targets": [], "cast_targets": [], "pending_kills": [],
+		"enemy_hit_actors": [], "enemy_direct_actors": [], "extra_logs": [],
 		"planned_hits": planned, "hit_count": 0, "shield_bonus_done": false,
 		"cleanse_done": false, "ranshuang_done": false, "mp_restored": false,
 		"poise_armed": poise, "poise_done": false, "heavy_cost": false,
 		"paid_mp": 0.0, "paid_tp": 0.0, "elem_switch": elem_sw, "thunder": thunder,
 		"next_pen": next_pen, "refunded": false, "guarded": false,
 	})
+
+
+## _execute_body 确定最终执行段数与目标后调用：
+## 1) 同步贯岳真实直接段数（含 AgainUse、七印攻次与角色段数包装）
+## 2) 登记连珠弩单体技能出手目标（即使后续未命中/被闪避也可补射）
+## 3) 消费开膛斧下回合首次攻击穿防（出手即消费，不留给后续攻击重复领）
+static func note_exec(logic, u, skill: Dictionary, exec_repeats: int, targets: Array, is_seq := false) -> void:
+	if logic == null or not on(logic.state) or not (u is XActor) or not logic.has_meta(META):
+		return
+	var frames: Array = _store(logic).frames
+	if frames.is_empty():
+		return
+	var f: Dictionary = frames[-1]
+	if not bool(f.main) or not is_same(f.u, u) or deriving > 0 or XTianqiQiyinEffects.in_derived(logic) or XTianqiWeaponRework.deriving:
+		return
+	if XBattleLogic.is_item(skill):
+		return
+	var is_dmg := int(skill.get("damage", {}).get("type", 0)) in [1, 5]
+	# 1) 贯岳：同步真实直接段数（序列 ACTION EFFECT、AgainUse、七印攻次、角色段数包装）
+	f.planned_hits = _actual_exec_hits(u, skill, exec_repeats, targets, is_seq)
+	# 2) 连珠弩：记录单体攻击技的实际敌方目标（未命中/闪避时兜底）
+	if is_dmg and not u.is_attack(skill) and int(skill.get("scope", 0)) == 1:
+		for t in targets:
+			if t is XEnemy and not (f.cast_targets as Array).any(func(x): return is_same(x, t)):
+				(f.cast_targets as Array).append(t)
+	# 3) 开膛斧：下回合首次主动攻击在出手（攻击开始）时即消费穿防
+	if is_dmg and bool(f.next_pen):
+		_unit(logic, u).next_pen_used = true
 
 
 static func note_guard(logic, u) -> void:
@@ -782,32 +824,39 @@ static func act_end(logic, started := true, skipped := false) -> Array:
 	var logs := []
 	if not on(logic.state):
 		return logs
+	logs.append_array(f.get("extra_logs", []))
 	if u is XActor:
 		var un := _unit(logic, u)
 		if bool(f.boosted):
 			un.spent = true
+		var is_it: bool = skill is Dictionary and XBattleLogic.is_item(skill)
 		var is_dmg := skill is Dictionary and int(skill.get("damage", {}).get("type", 0)) in [1, 5]
-		var is_atk: bool = skill is Dictionary and u.is_attack(skill)
-		var is_guard := bool(f.guarded) or (skill is Dictionary and int(skill.get("id", 0)) == XBattleLogic.GUARD_SKILL)
-		if started and not skipped and skill is Dictionary:
+		var is_atk: bool = skill is Dictionary and not is_it and u.is_attack(skill)
+		var is_guard := bool(f.guarded) or (skill is Dictionary and not is_it and int(skill.get("id", 0)) == XBattleLogic.GUARD_SKILL)
+		if started and not skipped and skill is Dictionary and not is_it:
 			if is_dmg:
 				un.acted_attack = true
 				if is_skill(u, skill):
 					un.acted_skill = true
-				if int(f.direct_elem) > 0:
-					un.this_elem = int(f.direct_elem)
+				# 万象残页（P1-3）：仅由非普攻主动伤害技能按实际结算口径写入本回合有效系，普攻不覆写
+				if not is_atk:
+					un.this_elem = int(f.settled_elem) if bool(f.has_settled_elem) else _skill_main_element(u, skill)
 				if bool(f.thunder):
 					un.thunder_ready = false
-				if bool(f.next_pen) and float(f.direct_dmg) > 0.0:
+				# 开膛斧（P1-6）：出手即消费下回合首次攻击穿防（已在 note_exec 消费，此处兜底）
+				if bool(f.next_pen):
 					un.next_pen_used = true
 			# 1) 裂山槌：蓄势主动技能回 15 TP
 			var ps := fx(u, "poise_strike")
 			if not ps.is_empty() and bool(f.poise_armed) and is_dmg and is_skill(u, skill) and not bool(f.poise_done):
 				f.poise_done = true
 				u.tp = minf(u.max_tp(), u.tp + float(ps.tp))
-			# 2) 万象残页：不同系返还 15% 消耗
+			# 2) 万象残页：不同系返还 15% 消耗（按实际结算系复核，无属性或同系不返）
 			var esw := fx(u, "elem_switch_bonus")
-			if not esw.is_empty() and bool(f.elem_switch) and not bool(f.refunded):
+			var esw_ok := bool(f.elem_switch)
+			if bool(f.has_settled_elem):
+				esw_ok = int(f.last_elem_snap) > 0 and int(f.settled_elem) > 0 and int(f.settled_elem) != int(f.last_elem_snap)
+			if not esw.is_empty() and not is_atk and is_dmg and esw_ok and not bool(f.refunded):
 				f.refunded = true
 				var pct := float(esw.refund_pct) / 100.0
 				if float(f.paid_mp) > 0.0:
@@ -863,23 +912,25 @@ static func act_end(logic, started := true, skipped := false) -> Array:
 					var pick_o = others[int(logic._int(0, others.size() - 1, "breaker_thunder"))]
 					var sdmg := maxf(1.0, floorf(float(f.direct_dmg) * float(th.splash_pct) / 100.0))
 					logs.append_array(_derived_fixed(logic, u, pick_o, sdmg, "轰雷溅射"))
-			# 8) 连珠弩：队友施放单体攻击技后，对同目标补射冷箭（不占黑印 5 招、不触发再释放）
-			if not is_atk and is_dmg and int(skill.get("scope", 0)) == 1 and not (f.direct_targets as Array).is_empty():
-				var tgt = f.direct_targets[0]
-				if is_instance_valid(tgt) and tgt is XEnemy and tgt.is_alive():
-					for h in logic.actors:
-						if is_same(h, u) or not h.is_alive() or not logic.can_move(h):
-							continue
-						var bolt := fx(h, "ally_bolt")
-						if bolt.is_empty():
-							continue
-						var hun := _unit(logic, h)
-						if int(hun.bolt_used) >= int(bolt.per_turn):
-							continue
-						if not tgt.is_alive():
-							break
-						hun.bolt_used = int(hun.bolt_used) + 1
-						logs.append_array(_derived_attack_scaled(logic, h, tgt, float(bolt.pct) / 100.0, "连珠冷箭"))
+			# 8) 连珠弩（P1-2）：队友施放单体攻击技后（含未命中/闪避，排除普攻与道具），对同目标补射冷箭（不占黑印 5 招、不触发再释放）
+			if not is_atk and is_dmg and int(skill.get("scope", 0)) == 1:
+				var bolt_tgts: Array = f.direct_targets if not (f.direct_targets as Array).is_empty() else f.cast_targets
+				if not bolt_tgts.is_empty():
+					var tgt = bolt_tgts[0]
+					if is_instance_valid(tgt) and tgt is XEnemy and tgt.is_alive():
+						for h in logic.actors:
+							if is_same(h, u) or not h.is_alive() or not logic.can_move(h):
+								continue
+							var bolt := fx(h, "ally_bolt")
+							if bolt.is_empty():
+								continue
+							var hun := _unit(logic, h)
+							if int(hun.bolt_used) >= int(bolt.per_turn):
+								continue
+							if not tgt.is_alive():
+								break
+							hun.bolt_used = int(hun.bolt_used) + 1
+							logs.append_array(_derived_attack_scaled(logic, h, tgt, float(bolt.pct) / 100.0, "连珠冷箭"))
 	elif u is XEnemy and started and not skipped:
 		# 9) 镇海杵：敌方群体攻击对我方 ≥2 人造成实际掉血 → 全队护盾
 		if (f.enemy_hit_actors as Array).size() >= 2:
@@ -961,6 +1012,8 @@ static func _main_frame(logic, u, skill: Dictionary) -> Dictionary:
 	var f: Dictionary = frames[-1]
 	if not bool(f.main) or not is_same(f.u, u) or not f.skill is Dictionary or XTianqiQiyinEffects.in_derived(logic) or XTianqiWeaponRework.deriving:
 		return {}
+	if XBattleLogic.is_item(f.skill) != XBattleLogic.is_item(skill):
+		return {}
 	return f if int(f.skill.get("id", -1)) == int(skill.get("id", 0)) else {}
 
 
@@ -1006,23 +1059,92 @@ static func _poise_ready(logic, a) -> bool:
 	return int(logic.turn) <= 1 or bool(un.last_guarded) or not bool(un.last_attacked)
 
 
+static func _seq_action_effects(skill: Dictionary) -> int:
+	var seq = skill.get("yepSeq")
+	if seq is Dictionary:
+		var cnt := 0
+		for phase in ["setup", "whole", "target", "follow", "finish"]:
+			for entry in seq.get(phase, []):
+				if entry is Array and not entry.is_empty() and str(entry[0]).to_upper() == "ACTION EFFECT":
+					cnt += 1
+		return maxi(1, cnt)
+	if seq is String and seq != "":
+		var cnt := 0
+		for l in seq.split("\n"):
+			if l.to_upper().contains("ACTION EFFECT"):
+				cnt += 1
+		return maxi(1, cnt)
+	return 1
+
+
+static func _wrap_hits_mult(a: XActor, skill: Dictionary) -> int:
+	var tusu := XTusu.segments(skill)
+	if tusu > 1:
+		return tusu
+	if XSukuna.wraps(a, skill):
+		var id := int(skill.get("id", 0))
+		if not XSukuna.cast.is_empty() and int(XSukuna.cast.get("terminal", 0)) != 0:
+			return maxi(1, XSukuna.tq_terminal_hits(int(XSukuna.cast.terminal)).size())
+		if id == 10230:
+			return 2
+	return 1
+
+
+static func _actual_exec_hits(a: XActor, skill: Dictionary, exec_repeats: int, _targets: Array, is_seq: bool) -> int:
+	if XToji.own(a) and XToji.is_main(int(skill.get("id", 0))) and XToji.action.has("count"):
+		return maxi(1, XToji._count(a, int(skill.get("id", 0))))
+	if XCat.casts(a, skill):
+		return 2
+	var base := maxi(1, exec_repeats)
+	if is_seq:
+		base *= _seq_action_effects(skill)
+	return base * _wrap_hits_mult(a, skill)
+
+
 static func _planned_hits(a: XActor, skill: Dictionary) -> int:
+	if XCat.casts(a, skill):
+		return 2
 	var rep := maxi(1, int(skill.get("repeats", 1)))
-	var seq := 0
-	for l in str(skill.get("yepSeq", "")).split("\n"):
-		if l.to_upper().contains("ACTION EFFECT"):
-			seq += 1
-	var per := maxi(1, seq)
+	var per := _seq_action_effects(skill)
 	var extra := maxi(0, floori(a.attack_times_add())) if a.is_attack(skill) else 0
-	return (rep + extra) * per
+	return (rep + extra) * per * _wrap_hits_mult(a, skill)
+
+
+static func _skill_effective_elements(a: XActor, skill: Dictionary) -> Array:
+	if XBattleLogic.is_item(skill):
+		return []
+	var es := XDamage.action_elements(skill, a)
+	var out := []
+	for e in es:
+		var ei := int(e)
+		if ei > 0 and not out.has(ei):
+			out.append(ei)
+	return out
 
 
 static func _skill_main_element(a: XActor, skill: Dictionary) -> int:
-	var eid := int(skill.get("damage", {}).get("elementId", 0))
-	if eid == -1:
-		var ats := a.attack_elements()
-		eid = int(ats[0]) if not ats.is_empty() else 1
-	return XTianqiElements.map_element_id(eid) if eid > 0 else 0
+	var es := _skill_effective_elements(a, skill)
+	return int(es[0]) if not es.is_empty() else 0
+
+
+static func _elem_switch_match(a: XActor, skill: Dictionary, last_elem: int, b = null) -> bool:
+	if last_elem <= 0 or XBattleLogic.is_item(skill) or a.is_attack(skill):
+		return false
+	var es := _skill_effective_elements(a, skill)
+	if es.is_empty():
+		return false
+	if es.size() == 1:
+		return int(es[0]) != last_elem
+	if b is XEnemy:
+		var best_e := 0
+		var best_r := -INF
+		for ei in es:
+			var r := float(XTianqiElements.element_rate_for(b, int(ei), false).rate) if XTianqiElements.deck_on() else float(b.element_rate(int(ei)))
+			if r > best_r:
+				best_r = r
+				best_e = int(ei)
+		return best_e > 0 and best_e != last_elem
+	return es.any(func(ei): return int(ei) != last_elem)
 
 
 static func _is_silenced(logic, u) -> bool:
@@ -1135,9 +1257,9 @@ static func target_crit_dmg_add(a, b, options := {}) -> float:
 	return float(mk.get("crit_dmg_pct", 0)) / 100.0 if not mk.is_empty() else 0.0
 
 
-## XDamage._calculate：燃霜火／冰双系取优判定（不改主技能原属性，追加火2、冰3候选）
-static func extra_elements(a, b, item: Dictionary, es: Array) -> Array:
-	if not (a is XActor) or not (b is XEnemy) or not on() or not int(item.get("damage", {}).get("type", 0)) in [1, 5]:
+## XDamage._calculate：燃霜火／冰双系取优判定（不改主技能原属性，尊重 frame.noElement，仅允许属性的直击追加火2、冰3候选）
+static func extra_elements(a, b, item: Dictionary, es: Array, no_element := false) -> Array:
+	if no_element or not (a is XActor) or not (b is XEnemy) or not on() or not own_strike(a, item) or not int(item.get("damage", {}).get("type", 0)) in [1, 5]:
 		return es
 	if not has(a, "fire_ice_dual"):
 		return es
@@ -1162,9 +1284,15 @@ static func apply_elem_res_down(b, elem: int, resistance: float, options := {}) 
 	return resistance + float(rec.get("value", 0)) / 100.0
 
 
-## XDamage._calculate：燃霜命中弱点系本次伤害 +15%（进①技能／全伤池）
-static func weak_hit_add(a, b, elem: int, tq_kind: String, resistance: float, options := {}) -> float:
+## XDamage._calculate：燃霜命中火或冰弱点系本次伤害 +15%（进①技能／全伤池；非火冰弱点不加）
+static func weak_hit_add(a, b, elem: int, tq_kind: String, resistance: float, options := {}, item := {}) -> float:
 	if not (a is XActor) or not (b is XEnemy) or not on():
+		return 0.0
+	if elem != ELEM_FIRE and elem != ELEM_ICE:
+		return 0.0
+	if not item.is_empty() and not own_strike(a, item):
+		return 0.0
+	if tq_kind == "immune" or resistance <= 0.0:
 		return 0.0
 	var f := fx(a, "fire_ice_dual")
 	if f.is_empty():
@@ -1183,7 +1311,7 @@ static func def_ignore_rate(a, b, item: Dictionary = {}, options := {}) -> float
 	var total := 0.0
 	# 1) 破城：高耗技无视 12%
 	var hc := fx(a, "heavy_cost")
-	if not hc.is_empty() and own_strike(a, item) and not a.is_attack(item):
+	if not hc.is_empty() and own_strike(a, item) and not XBattleLogic.is_item(item) and not a.is_attack(item):
 		var ok := bool(f.get("heavy_cost", false))
 		if f.is_empty() and logic != null:
 			var c: Dictionary = logic.skill_cost(a, item)
@@ -1200,7 +1328,7 @@ static func def_ignore_rate(a, b, item: Dictionary = {}, options := {}) -> float
 		total += float(lh.def_ignore) / 100.0
 	# 4) 开膛斧：上回合击倒敌人后下回合首次主动攻击无视 15%
 	var kp := fx(a, "kill_next_def_ignore")
-	if not kp.is_empty() and own_strike(a, item) and logic != null and logic.has_meta(META):
+	if not kp.is_empty() and own_strike(a, item) and not XBattleLogic.is_item(item) and logic != null and logic.has_meta(META):
 		var ok_kp := bool(f.get("next_pen", false))
 		if f.is_empty() and _store(logic).units.has(a):
 			var un: Dictionary = _store(logic).units[a]
@@ -1211,8 +1339,10 @@ static func def_ignore_rate(a, b, item: Dictionary = {}, options := {}) -> float
 
 
 static func _pierce_peak_ok(logic, a: XActor, item: Dictionary, f: Dictionary) -> bool:
+	if XBattleLogic.is_item(item):
+		return false
 	if not f.is_empty():
-		return bool(f.poise_armed) or int(f.planned_hits) <= 1
+		return bool(f.poise_armed) or (int(f.planned_hits) <= 1 and int(f.hit_count) == 0)
 	return (logic != null and _poise_ready(logic, a)) or _planned_hits(a, item) <= 1
 
 
@@ -1324,21 +1454,21 @@ static func damage_ops(item: Dictionary, a, b) -> Array:
 	var ex := fx(a, "execute_dmg")
 	if not ex.is_empty() and float(b.mhp) > 0.0 and float(b.hp) / float(b.mhp) < float(ex.below_pct) / 100.0:
 		ops.append({"op": "add", "field": "finalAdd", "value": float(ex.value) / 100.0})
-	# 9) 开膛斧：目标每损 15% 生命 +4%，封顶 +20% → ③池
+	# 9) 开膛斧（P1-6）：目标每损 15% 生命 +4%，封顶 +20% → ③池（整数比例／误差安全比较，消除 55% 浮点精度少算一档）
 	var mh := fx(a, "missing_hp_dmg")
 	if not mh.is_empty() and float(b.mhp) > 0.0:
-		var lost_pct := clampf((1.0 - float(b.hp) / float(b.mhp)) * 100.0, 0.0, 100.0)
-		var steps := floori(lost_pct / float(mh.step_pct))
+		var steps := _missing_hp_steps(float(b.hp), float(b.mhp), maxi(1, int(mh.step_pct)))
 		if steps > 0:
 			ops.append({"op": "add", "field": "finalAdd", "value": minf(float(mh.max), float(steps) * float(mh.value)) / 100.0})
-	# 10) 万象残页：与上回合不同系 +15% → ①技能池
+	# 10) 万象残页（P1-3）：与上回合不同系 +15% → ①技能池（兼容属性转换、多候选与无属性）
 	var esw := fx(a, "elem_switch_bonus")
-	if not esw.is_empty() and own and not a.is_attack(item) and logic != null:
-		var ok_sw := bool(f.get("elem_switch", false))
-		if f.is_empty() and logic.has_meta(META) and _store(logic).units.has(a):
+	if not esw.is_empty() and own and not XBattleLogic.is_item(item) and not a.is_attack(item) and logic != null:
+		var ok_sw := false
+		if not f.is_empty():
+			ok_sw = _elem_switch_match(a, item, int(f.get("last_elem_snap", 0)), b)
+		elif logic.has_meta(META) and _store(logic).units.has(a):
 			var le := int(_store(logic).units[a].get("last_elem", 0))
-			var ce := _skill_main_element(a, item)
-			ok_sw = le > 0 and ce > 0 and ce != le
+			ok_sw = _elem_switch_match(a, item, le, b)
 		if ok_sw:
 			ops.append({"op": "add", "field": "normalAdd", "value": float(esw.dmg_pct) / 100.0})
 	# 11) 千针匣：目标每有 1 种减益／持续伤 +5%，封顶 +20% → ③池
@@ -1365,18 +1495,47 @@ static func _boosts(a, item: Dictionary) -> bool:
 	return own_strike(a, item)
 
 
+static func _missing_hp_steps(hp: float, mhp: float, step_pct: int) -> int:
+	if mhp <= 0.0 or step_pct <= 0:
+		return 0
+	var steps := 0
+	var mhp_i := roundi(mhp)
+	var hp_i := clampi(roundi(hp), 0, mhp_i)
+	if mhp_i > 0 and mhp <= 9e15 and is_equal_approx(float(mhp_i), mhp) and is_equal_approx(float(hp_i), clampf(hp, 0.0, mhp)):
+		var lost_i := mhp_i - hp_i
+		var k := 1
+		while step_pct * k <= 100 and lost_i * 100 >= step_pct * k * mhp_i:
+			steps = k
+			k += 1
+		return steps
+	var lost_f := clampf(mhp - hp, 0.0, mhp)
+	var kf := 1
+	while step_pct * kf <= 100 and lost_f * 100.0 + mhp * 1e-9 >= float(step_pct * kf) * mhp:
+		steps = kf
+		kf += 1
+	return steps
+
+
 ## XBattleLogic.apply 收尾：一段打完
 static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
-	if not on(logic.state) or deriving > 0 or bool(r.get("missed", false)) or bool(r.get("evaded", false)):
+	if not on(logic.state) or deriving > 0:
 		return
 	var is_dmg := int(skill.get("damage", {}).get("type", 0)) in [1, 5]
 	if not is_dmg:
 		return
-	# 敌方打我方：记录镇海杵群体掉血与铁壁护腕直接受击
+	# 连珠弩（P1-2）：未命中／被闪避前先记录单体攻击技实际出手目标（排除普攻与道具）
+	if u is XActor and t is XEnemy and logic._hit_direct != false and not XBattleLogic.is_item(skill) and not u.is_attack(skill) and int(skill.get("scope", 0)) == 1:
+		var cf := _main_frame(logic, u, skill)
+		if not cf.is_empty() and not (cf.cast_targets as Array).any(func(x): return is_same(x, t)):
+			(cf.cast_targets as Array).append(t)
+	if bool(r.get("missed", false)) or bool(r.get("evaded", false)):
+		return
+	# 敌方打我方：记录镇海杵群体实际掉血（hp_loss > 0）与铁壁护腕直接受击
 	if u is XEnemy and t is XActor:
 		var ef := _main_frame(logic, u, skill)
 		if not ef.is_empty():
-			if float(r.get("hp", 0.0)) > 0.0 and not (ef.enemy_hit_actors as Array).any(func(x): return is_same(x, t)):
+			var actual_loss := float(r.get("hp_loss", r.get("hp", 0.0)))
+			if actual_loss > 0.0 and not (ef.enemy_hit_actors as Array).any(func(x): return is_same(x, t)):
 				(ef.enemy_hit_actors as Array).append(t)
 			if logic._hit_direct != false and not (ef.enemy_direct_actors as Array).any(func(x): return is_same(x, t)):
 				(ef.enemy_direct_actors as Array).append(t)
@@ -1388,9 +1547,16 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 		return
 	f.hit_count = int(f.hit_count) + 1
 	var hp_dealt := maxf(0.0, float(r.get("hp", 0.0)))
+	var hp_loss := maxf(0.0, float(r.get("hp_loss", hp_dealt)))
 	f.direct_dmg = float(f.direct_dmg) + hp_dealt
 	if not (f.direct_targets as Array).any(func(x): return is_same(x, t)):
 		(f.direct_targets as Array).append(t)
+	# 万象残页（P1-3）：记录主动非普攻技能的实际伤害结算元素（含属性转换与无属性）
+	if not u.is_attack(skill) and not XBattleLogic.is_item(skill):
+		var best_row: Dictionary = r.get("best_row", {})
+		if not best_row.is_empty():
+			f.settled_elem = int(best_row.get("element", 0))
+			f.has_settled_elem = true
 	if (t.is_dead() or (t.immortal and t.hp <= 0.0)) and not (f.pending_kills as Array).any(func(x): return is_same(x, t)):
 		(f.pending_kills as Array).append(t)
 	# 1) 斩风：攒段与消费标记
@@ -1436,22 +1602,31 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 			f.cleanse_done = true
 			if logic._float("breaker_cleanse") * 100.0 < float(cl.chance):
 				_cleanse_one_ally(logic)
-	# 7) 千针匣：主动技能命中时随机延长目标 1 个非永久减益 1 回合（每目标每回合限 1 次）
+	# 7) 千针匣（P1-5）：主动技能命中时随机延长目标 1 个非永久减益 1 回合（战斗级按目标每回合限 1 次）
 	var ext := fx(u, "extend_debuff")
-	if not ext.is_empty() and not u.is_attack(skill) and t.is_alive():
-		var un := _unit(logic, u)
-		var used_t := int(un.extend_targets.get(t, 0))
+	if not ext.is_empty() and not XBattleLogic.is_item(skill) and not u.is_attack(skill) and t.is_alive():
+		var st_ext := _store(logic)
+		var cur_t := int(logic.turn)
+		if int(st_ext.get("extend_turn", 0)) != cur_t:
+			st_ext["extend_turn"] = cur_t
+			st_ext["extend_targets"] = {}
+		var ext_map: Dictionary = st_ext.extend_targets
+		var used_t := int(ext_map.get(t, 0))
 		if used_t < int(ext.per_target_turn):
 			if _extend_one_debuff(t, int(ext.turns)):
-				un.extend_targets[t] = used_t + 1
-	# 8) 燃霜：35% 概率附加 2 回合对应系灼烧或冻伤（每次出手一次）
-	if not bool(f.ranshuang_done) and t.is_alive():
+				ext_map[t] = used_t + 1
+	# 8) 燃霜（P1-4）：35% 概率按实际伤害结算赢家系附加 2 回合灼烧或冻伤（走元素免疫门禁，零掉血不触发、不强给基数 1）
+	if not bool(f.ranshuang_done) and t.is_alive() and hp_loss > 0.0 and hp_dealt > 0.0:
 		var fi := fx(u, "fire_ice_dual")
 		if not fi.is_empty():
-			f.ranshuang_done = true
-			if logic._float("breaker_ranshuang") * 100.0 < float(fi.status_chance):
-				_apply_fire_or_ice(logic, u, t, int(fi.status_turns), maxf(1.0, hp_dealt))
-	# 9) 穿云弩：主动命中附加当前护盾 25% 稳定伤害（上限自身主攻 50%，同乘天启档位出伤倍率；每次出手一次）
+			var best_fi: Dictionary = r.get("best_row", {})
+			var cands_fi: Array = r.get("breaker_cands", [])
+			var chosen_elem := _pick_fire_or_ice_elem(logic, t, best_fi, cands_fi)
+			if chosen_elem > 0:
+				f.ranshuang_done = true
+				if logic._float("breaker_ranshuang") * 100.0 < float(fi.status_chance):
+					_apply_fire_or_ice(logic, u, t, int(fi.status_turns), hp_loss, chosen_elem, cands_fi)
+	# 9) 穿云弩（P2-6）：主动命中附加当前护盾 25% 稳定伤害（按派生来源记账，不记入弱者主动命中，日志并入行动日志）
 	if not bool(f.shield_bonus_done) and float(u.shield) > 0.0 and t.is_alive():
 		var sb := fx(u, "shield_bonus_dmg")
 		if not sb.is_empty():
@@ -1463,8 +1638,19 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 			if raw_add > 0.0:
 				final_add = maxf(1.0, final_add)
 				deriving += 1
-				var sh_r: Dictionary = logic.horseman_strike(u, t, skill, final_add, false)
+				var prev_direct = logic._hit_direct
+				logic._hit_direct = false
+				XTianqiWeakAffix.push_kind(logic, XTianqiWeakAffix.DERIVED)
+				var sh_sk := {"id": 0, "name": "穿云附伤", "damage": {"type": 1, "elementId": 0}}
+				var sh_r: Dictionary = logic.horseman_strike(u, t, sh_sk, final_add, false)
+				XTianqiWeakAffix.pop_kind(logic)
+				logic._hit_direct = prev_direct
 				deriving = maxi(0, deriving - 1)
+				sh_r["breaker_derived"] = true
+				sh_r["breaker_label"] = "穿云附伤"
+				(f.extra_logs as Array).append(sh_r)
+				if t.is_dead():
+					(f.extra_logs as Array).append({"type": "collapse", "target": t, "views": logic.views([t])})
 				var extra_dealt := float(sh_r.get("hp", 0.0))
 				if extra_dealt > 0.0:
 					r["breaker_shield_dmg"] = extra_dealt
@@ -1524,7 +1710,12 @@ static func _extend_one_debuff(t, delta: int) -> bool:
 		var id := int(sid)
 		if id == 1:
 			continue
-		if (XTianqiQiyinRule.debuff_state(id) or id == XTianqiElementEffects.ST_BURN or id == XTianqiElementEffects.ST_PARASITE or id == ST_FROSTBITE) and int(t.state_turns.get(id, 0)) > 0:
+		if not (XTianqiQiyinRule.debuff_state(id) or id == XTianqiElementEffects.ST_BURN or id == XTianqiElementEffects.ST_PARASITE or id == ST_FROSTBITE):
+			continue
+		var rec := XDB.rec("States", id)
+		if not int(rec.get("autoRemovalTiming", 0)) in [1, 2]:
+			continue  # 严格排除永久状态（autoRemovalTiming == 0 等无自动倒计时减益）
+		if int(t.state_turns.get(id, 0)) > 0:
 			cands.append(["state", id])
 	for i in range(t.buffs.size()):
 		if int(t.buffs[i]) < 0 and int(t.buff_turns[i]) > 0:
@@ -1545,23 +1736,93 @@ static func _extend_one_debuff(t, delta: int) -> bool:
 	return true
 
 
-static func _apply_fire_or_ice(logic, u: XActor, t: XEnemy, turns: int, base_hp: float) -> void:
-	var rf := float(XTianqiElements.element_rate_for(t, ELEM_FIRE, false, logic).rate) if XTianqiElements.deck_on() else t.element_rate(ELEM_FIRE)
-	var ri := float(XTianqiElements.element_rate_for(t, ELEM_ICE, false, logic).rate) if XTianqiElements.deck_on() else t.element_rate(ELEM_ICE)
+## 燃霜（P1-4）：检查目标对火/冰的元素抗性是否非免疫（返回 [rate, is_immune]）
+static func _elem_effective_rate(logic, t: XEnemy, elem: int) -> Array:
+	if XTianqiElements.deck_on():
+		var er: Dictionary = XTianqiElements.element_rate_for(t, elem, false, logic)
+		var rate := float(er.get("rate", 1.0))
+		var imm := str(er.get("kind", "")) == "immune" or rate <= 0.0
+		return [0.0 if imm else rate, imm]
+	var r := float(t.element_rate(elem))
+	return [r, r <= 0.0]
+
+
+## 燃霜（P1-4）：从实际伤害结算赢家行与候选列表中选出非免疫的火/冰系（0＝均免疫或无火冰候选）
+static func _pick_fire_or_ice_elem(logic, t: XEnemy, best_row: Dictionary, cands: Array) -> int:
+	var win_elem := int(best_row.get("element", 0))
+	var win_res := float(best_row.get("resistance", 1.0))
+	var win_kind := str(best_row.get("tianqiKind", ""))
+	if win_elem == ELEM_FIRE or win_elem == ELEM_ICE:
+		return win_elem if (win_res > 0.0 and win_kind != "immune") else 0
+	# 实际结算未直接选到火/冰（如物理同伤平手，或 frame.noElement 禁属性）：仅从本次候选列表里取非免疫且正伤最高的火/冰
+	if not cands.is_empty():
+		var best_e := 0
+		var best_g := -1.0
+		for c in cands:
+			if not (c is Dictionary):
+				continue
+			var ce := int(c.get("element", 0))
+			if ce != ELEM_FIRE and ce != ELEM_ICE:
+				continue
+			var cr := float(c.get("resistance", 0.0))
+			var ck := str(c.get("tianqiKind", ""))
+			var cg := float(c.get("gross", 0.0))
+			if cr <= 0.0 or ck == "immune" or cg <= 0.0:
+				continue
+			if best_e == 0 or cg > best_g or (is_equal_approx(cg, best_g) and ce == ELEM_FIRE):
+				best_e = ce
+				best_g = cg
+		return best_e
+	if not best_row.is_empty() and win_elem == 0:
+		return 0  # 无属性结算且无火冰候选（frame.noElement）
+	# 无候选表的直调兜底：按元素抗性取优并拒绝双免疫
+	var f_info := _elem_effective_rate(logic, t, ELEM_FIRE)
+	var i_info := _elem_effective_rate(logic, t, ELEM_ICE)
+	var f_ok := not bool(f_info[1]) and float(f_info[0]) > 0.0
+	var i_ok := not bool(i_info[1]) and float(i_info[0]) > 0.0
+	if not f_ok and not i_ok:
+		return 0
+	if f_ok and not i_ok:
+		return ELEM_FIRE
+	if i_ok and not f_ok:
+		return ELEM_ICE
+	return ELEM_ICE if float(i_info[0]) > float(f_info[0]) else ELEM_FIRE
+
+
+static func _apply_fire_or_ice(logic, u: XActor, t: XEnemy, turns: int, base_hp: float, win_elem := 0, cands := []) -> void:
+	if base_hp <= 0.0 or t == null or not t.is_alive():
+		return
+	var elem := win_elem
+	if elem != ELEM_FIRE and elem != ELEM_ICE:
+		elem = _pick_fire_or_ice_elem(logic, t, {}, cands)
+	if elem != ELEM_FIRE and elem != ELEM_ICE:
+		return
+	# 统一元素免疫门禁：元素伤害免疫 + 体质/种族免疫 + 状态硬免疫
+	var er_info := _elem_effective_rate(logic, t, elem)
+	if bool(er_info[1]) or float(er_info[0]) <= 0.0:
+		return
+	if XTianqiElementEffects.on(logic) and XTianqiElementEffects._immune(t, elem):
+		return
 	var base_tick := maxf(1.0, floorf(base_hp * 0.25))
 	var frost_raw := maxf(1.0, floorf(base_tick * dot_mult(u)))
 	var cap := maxf(1.0, floorf(float(t.mhp) * 0.05))
 	var frost_tick := minf(frost_raw, cap)
-	if ri > rf:
-		# 寒冰更优 → 挂冻伤（10961）
+	if elem == ELEM_ICE:
+		var ice_borrow := int(XTianqiElementEffects._spec(ELEM_ICE).get("borrow", 0)) if XTianqiElementEffects.on(logic) else 0
+		if XTianqiElementEffects._hard_blocked(logic, t, ST_FROSTBITE, ice_borrow):
+			return
+		# 寒冰赢家 → 挂冻伤（10961）
 		t.add_state(ST_FROSTBITE)
 		if t.state_ids.has(ST_FROSTBITE):
 			t.state_turns[ST_FROSTBITE] = maxi(turns, int(t.state_turns.get(ST_FROSTBITE, 0)))
 			_store(logic).frost_dot[t] = {"tick": frost_tick, "src": u, "elem": ELEM_ICE}
 			on_ailment_applied(logic, u, t, ELEM_ICE)
 	else:
-		# 火焰更优（或相等）→ 挂灼烧（10940）
 		var sid := XTianqiElementEffects.ST_BURN
+		var fire_borrow := int(XTianqiElementEffects._spec(ELEM_FIRE).get("borrow", 0)) if XTianqiElementEffects.on(logic) else 0
+		if XTianqiElementEffects._hard_blocked(logic, t, sid, fire_borrow):
+			return
+		# 火焰赢家 → 挂灼烧（10940）
 		t.add_state(sid)
 		if t.state_ids.has(sid):
 			t.state_turns[sid] = maxi(turns, int(t.state_turns.get(sid, 0)))

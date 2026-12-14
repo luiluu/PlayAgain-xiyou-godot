@@ -2976,6 +2976,7 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 		logs.append_array(XGojo.begin(self, u, skill))  # 天启篇五条悟：茈记对数、领域展开
 		XRimuru.begin_action(u, skill)  # 西游档利姆露：首段前锁定捕食层数与面板魔攻（T708）
 		logs.append_array(XTianqiFukong.begin(self, u, skill))  # 天启篇芙空／咩咩子（T647）：咆哮解控
+		XTianqiBreaker.note_exec(self, u, skill, times, guided, true)  # T773 R1：同步真实直接段数（贯岳）、出手目标（连珠弩）与首次攻击穿防消费（开膛斧）
 		var lotus_seq := _lotus_hp(skill, list)
 		var seq := XActionSequence.create(self, u, skill, list)
 		seq.forcing = forcing
@@ -3000,6 +3001,7 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 	logs.append_array(XGojo.begin(self, u, skill))  # 天启篇五条悟：茈记对数、领域展开
 	XRimuru.begin_action(u, skill)  # 西游档利姆露：首段前锁定捕食层数与面板魔攻（T708）
 	logs.append_array(XTianqiFukong.begin(self, u, skill))  # 天启篇芙空／咩咩子（T647）：咆哮解控
+	XTianqiBreaker.note_exec(self, u, skill, repeats, targets, false)  # T773 R1：同步真实直接段数（贯岳）、出手目标（连珠弩）与首次攻击穿防消费（开膛斧）
 	var lotus_before := _lotus_hp(skill, targets)
 	for t0 in targets:
 		var t: XBattler = t0
@@ -3558,6 +3560,8 @@ func _damage_value(u: XBattler, skill: Dictionary, t: XBattler, critical: bool, 
 	var calc := _calculate_damage(u, skill, t, critical)
 	if not _damage_record.is_empty():
 		_damage_record["best_row"] = calc.get("breakdown", {}).get("row", {})
+		if XTianqiBreaker.on(state):
+			_damage_record["breaker_cands"] = calc.get("breakdown", {}).get("candidates", [])
 	var ctx := _state_context(u, skill, t, _damage_record)
 	if push:
 		var sign := float(calc.value)  # 按 makeDamageValue（CodexDamage.calculate）的正负

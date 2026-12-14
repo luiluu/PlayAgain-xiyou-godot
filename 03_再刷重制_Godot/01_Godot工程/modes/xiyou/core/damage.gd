@@ -499,7 +499,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 	if frame.noElement: es = [0]
 	if es.is_empty():
 		es = [0]
-	es = XTianqiBreaker.extra_elements(a, b, item, es)  # T773 C2（燃霜）：追加火／冰双系取优判定（不改主技能系；西游档原样）
+	es = XTianqiBreaker.extra_elements(a, b, item, es, frame.noElement)  # T773 C2（燃霜）：尊重 frame.noElement，仅允许属性的直击追加火／冰候选（西游档原样）
 	# v0.62：属性转换时攻击方增伤、固定附加与独立乘区逐项按原属性，目标侧（抗性、克制、固定减伤）按转换后属性；多候选取最高
 	var originals := []
 	if explicit == null and not frame.noElement and conversion_id(item, a) != 0:
@@ -557,7 +557,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 			var match_rate: float = 1.0 if kind == "true" or tq_elem else matchup(e, affinity(b))
 			var bonus: float = 1.0 if frame.noElement or (not originals.is_empty() and oe <= 0) else _module_element_bonus(a, oe, frame)
 			var flat_element := 0.0 if frame.noElement or (not originals.is_empty() and oe <= 0) else _sum_yep(a, "elementAmplifyN", oe, _yep_objects(a))
-			var cand_normal_mult: float = maxf(0.0, normal_mult + XTianqiRunewordSigs.open_card_add(a, b, tq_kind, resistance, options) + XTianqiBreaker.weak_hit_add(a, b, e, tq_kind, resistance, options))  # T680（2O 扉页）／T773 C2（燃霜弱点增伤进①池）
+			var cand_normal_mult: float = maxf(0.0, normal_mult + XTianqiRunewordSigs.open_card_add(a, b, tq_kind, resistance, options) + XTianqiBreaker.weak_hit_add(a, b, e, tq_kind, resistance, options, item))  # T680（2O 扉页）／T773 C2（燃霜火冰弱点增伤进①池）
 			var multiplied: float = (basis + flat_element * mastery_rate * float(frame.skillMultiplier)) * cand_normal_mult * bonus * race.multiplier * final_mult * (1.0 if absorb else growth)
 			var crit: float = 1.0 if absorb else critical_mult
 			var before_fixed: float = multiplied * cand_defense * match_rate * absf(resistance) * incoming * crit
@@ -572,7 +572,11 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 			var gross: float = 0.0 if resistance == 0.0 else maxf(0.0, before_fixed) * independent * suit_mult * rw_mult * rw_guard * guard * tianqi
 			# 固定减伤（harmRe、种族减免）在 Confirm 之后、React 之前扣（apply_fixed_mitigation），这里只算扣之前的；吸收时照原版先扣
 			var value: float = -maxf(0.0, before_fixed - flat) * guard * (XTianqiNoX6.heal_scale(b) if hp_type else 1.0) if absorb else gross  # 天启篇：敌人被元素吸收的 HP 回血跟血量同缩（MP 不缩）
-			cands.append({"gross": value, "flat": flat, "resistance": resistance})
+			var cand_rec := {"gross": value, "flat": flat, "resistance": resistance}
+			if XTianqiBreaker.on():
+				cand_rec["element"] = e
+				cand_rec["tianqiKind"] = tq_kind
+			cands.append(cand_rec)
 			var row := {"element": e, "bonus": bonus, "defense": cand_defense, "matchup": match_rate, "resistance": resistance, "tianqiKind": tq_kind,
 				"incoming": incoming, "terminal": final_mult, "normal": cand_normal_mult, "race": race.multiplier, "growth": 1.0 if absorb else growth,
 				"critical": crit, "independent": independent, "guard": guard, "fixedMitigation": flat, "beforeFixed": gross, "value": value}
