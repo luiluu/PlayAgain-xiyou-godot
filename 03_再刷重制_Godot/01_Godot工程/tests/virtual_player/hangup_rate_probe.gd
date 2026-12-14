@@ -56,6 +56,10 @@ func _run() -> void:
 		return
 	seed(int(args.seed))
 	var s := _starting_team()
+	if bool(args.trained):
+		s.map_id = int(args.map)
+		s.x = int(args.x)
+		s.y = int(args.y)
 	s.random_master = XRandomStream.hex64(int(args.seed))
 	s.orb_seed = int(args.seed)
 	XState.current = s
