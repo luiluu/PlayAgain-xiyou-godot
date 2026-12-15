@@ -1,0 +1,427 @@
+class_name XXmasTrial
+extends RefCounted
+## 【cc·T799·未经审查】圣诞活动 D 卡：诡异圣诞树「树根」（活动副本）／「树顶」（特殊挑战）三档六场（D353～D374，西游档，天启篇零影响）。
+## 依据：私密设计仓 重制设定/圣诞活动_v0.6_整理稿.md 第一、二节；协作交接/核查报告/圣诞_接口审_小o.md 3.1 节、第五节、第六节 D 行。
+##
+## - 三档首领固定照原守层者（不跟教派换替身）：第一档 24 层黑熊精 527、第二档 27 层多宝 531、第三档 30 层玉皇大帝 534（开场基准，
+##   不带原战 25% 变身成 538：圣诞敌群自己没有敌群事件）。只复制能力值、属性抗性、行动表；名字去掉【守层者】标签（漩涡异化、
+##   守层识别都不认），不掉东西、不给经验金钱，不开原敌群 460／463／466（原楼层强制技能、变身、首通、真气都不触发）。
+## - 难度（接口审 3.1）：开战快照存档难度与洪荒标志。真洪荒（XHonghuang.is_honghuang）固定按 8 号倍率；否则按存档难度夹在 2～6
+##   （简单～天灾）。只换一次倍率（替换 XEnemy.setup 已取的那份，不是再乘一遍）；仓库难度倍率照常吃（同原守层战）。
+## - 刷法（v0.6 补）：12-20 起树根、树顶同时开、不限次数；打完原地再战（不用回大厅点对话）。每次开打前重验活动阶段、档身份。
+##   已开打的场次按开战快照结算（跨日、跨 01-03 也不丢已赢的）。
+## - 噬冬古树（树顶）机制见 XXmasTreeBattle。
+## - 结算（热红酒、坐骑、保底、套装掉落）是 E 卡；成就是 I 卡。本卡只交场次上下文（context）和结束事件（on_trial_end），
+##   并在存档 flags.xmas_2026.trial 记进树／树根通关数／树顶各档通关数（只记数，不发奖）。
+## 开关：ENABLED＝false 或 XXmas.ENABLED＝false：入口不开、敌人敌群表外记录不认（挂树状态是常驻定义，照旧能查）。
+
+static var ENABLED := true
+
+const META := "xmas_trial"        # 本场上下文（logic 的 meta）
+const SECTION := "trial"          # 存档 flags.xmas_2026.trial
+
+const KIND_ROOT := "root"
+const KIND_TOP := "top"
+const KIND_BRANCH := "branch"
+
+## 树顶冻枝：每只的最大生命＝本档古树最大生命×此比例（数值待实测，交付单列「要 Kyo 过目」）
+const BRANCH_HP_RATE := 0.03
+## 树顶敌群里预留的冻枝格数（开战全隐藏，挂人时出现；最多 5 人出战）
+const BRANCH_SLOTS := 5
+
+## 占位战斗图（美术还在出；正式图名照 content/xiyou/img/christmas/ 留接口，见 ART）
+const PLACEHOLDER := {KIND_ROOT: "sj-export", KIND_TOP: "OT02_02_Treant_c-export", KIND_BRANCH: "gblmn"}
+## 正式图名（content/xiyou/img/christmas/<名>.png）：图到了以后由 battler_name 自动换上
+const ART := {KIND_ROOT: "xmas_tree_root", KIND_TOP: "xmas_tree_top", KIND_BRANCH: "xmas_tree_branch"}
+const ART_DIR := "res://content/xiyou/img/christmas/"
+
+## 站位：首领左侧中间，冻枝在它右边散开
+const BOSS_POS := [214, 400]
+const BRANCH_POS := [[330, 250], [370, 330], [330, 420], [420, 290], [420, 380]]
+
+const NAMES := {KIND_ROOT: "诡异圣诞树·树根", KIND_TOP: "噬冬古树", KIND_BRANCH: "冻枝"}
+const KIND_LABEL := {KIND_ROOT: "树根（活动副本）", KIND_TOP: "树顶（特殊挑战）"}
+
+
+static func on() -> bool:
+	return ENABLED and XXmas.ENABLED
+
+
+# ==== 号段解码 ====
+
+## 敌人号 → [档, 类]；不是本卡的返回 []
+static func decode_enemy(id: int) -> Array:
+	var i := XXmas.ROOT_ENEMY_IDS.find(id)
+	if i >= 0:
+		return [i, KIND_ROOT]
+	i = XXmas.TOP_BOSS_IDS.find(id)
+	if i >= 0:
+		return [i, KIND_TOP]
+	i = XXmas.TOP_BRANCH_IDS.find(id)
+	if i >= 0:
+		return [i, KIND_BRANCH]
+	return []
+
+
+## 敌群号 → [档, 路（root／top）]
+static func decode_troop(id: int) -> Array:
+	var i := XXmas.ROOT_TROOP_IDS.find(id)
+	if i >= 0:
+		return [i, KIND_ROOT]
+	i = XXmas.TOP_TROOP_IDS.find(id)
+	if i >= 0:
+		return [i, KIND_TOP]
+	return []
+
+
+static func troop_id(kind: String, tier: int) -> int:
+	var t := XXmas.tier_info(tier)
+	if t.is_empty():
+		return 0
+	return int(t.root_troop) if kind == KIND_ROOT else int(t.top_troop)
+
+
+static func is_branch(e) -> bool:
+	return e is XEnemy and XXmas.TOP_BRANCH_IDS.has(int(e.enemy_id))
+
+
+static func is_top_boss(e) -> bool:
+	return e is XEnemy and XXmas.TOP_BOSS_IDS.has(int(e.enemy_id))
+
+
+# ==== 表外记录（XXmasRecords 自动发现） ====
+
+static func xmas_register_records() -> void:
+	XXmasRecords.register_provider("Enemies", "xmas_trial", func(id, table): return enemy_rec(int(id), table) if on() else {}, false)
+	XXmasRecords.register_provider("Troops", "xmas_trial", func(id, _table): return troop_rec(int(id)) if on() else {}, false)
+	XXmasRecords.register_provider("States", "xmas_trial", func(id, table): return state_rec(int(id), table), true)
+
+
+## 战斗图：正式图到了用正式图，没到用占位
+static func battler_name(kind: String) -> String:
+	var art := str(ART.get(kind, ""))
+	if art != "" and ResourceLoader.exists(ART_DIR + art + ".png"):
+		return art
+	return str(PLACEHOLDER.get(kind, ""))
+
+
+## 本卡美术的实际路径（给 XDB.image_path 的 christmas 路由用；正式图未到返回 ""）
+static func battler_path(name: String) -> String:
+	if not ART.values().has(name):
+		return ""
+	var p := ART_DIR + name + ".png"
+	return p if ResourceLoader.exists(p) else ""
+
+
+static func _ref_enemy(tier: int, table: Array) -> Dictionary:
+	var t := XXmas.tier_info(tier)
+	if t.is_empty():
+		return {}
+	var ref_id := int(t.ref_enemy)
+	if ref_id <= 0 or ref_id >= table.size() or not table[ref_id] is Dictionary:
+		return {}
+	return table[ref_id]
+
+
+static func enemy_rec(id: int, table: Array) -> Dictionary:
+	var d := decode_enemy(id)
+	if d.is_empty():
+		return {}
+	var tier: int = d[0]
+	var kind: String = d[1]
+	var ref := _ref_enemy(tier, table)
+	if ref.is_empty():
+		return {}
+	var out: Dictionary = ref.duplicate(true)
+	out["id"] = id
+	out["name"] = str(NAMES[kind])
+	out["battlerName"] = battler_name(kind)
+	out["battlerHue"] = 0
+	out["exp"] = 0
+	out["gold"] = 0
+	out["dropItems"] = []
+	var p: Array = []
+	for i in 8:
+		var rp: Array = ref.get("params", [])
+		p.append(float(rp[i]) if i < rp.size() else 0.0)
+	var boss := XEnemy.boss_id(int(XXmas.tier_info(tier).ref_enemy))
+	var absorb := ""
+	var ref_meta: Dictionary = ref.get("meta", {}) if ref.get("meta") is Dictionary else {}
+	if ref_meta.has("Element Absorb"):
+		absorb = "<Element Absorb:%s>\n" % str(ref_meta["Element Absorb"])
+	if kind == KIND_BRANCH:
+		# 冻枝：血量是本档古树的一小截，防御照古树，不出手（只是挂人的枝条，打断放人）
+		out["params"] = [floor(p[0] * BRANCH_HP_RATE), 0, 0, p[3], 0, p[5], floor(p[6] * 0.5), 0].map(func(v): return int(v))
+		out["actions"] = []
+		boss = false
+	else:
+		out["params"] = p.map(func(v): return int(v))
+	var label := "树根" if kind == KIND_ROOT else ("树顶" if kind == KIND_TOP else "树顶冻枝")
+	out["note"] = "NoElite\n<EnemyNote>\n圣诞活动·%s（第%d档）\n</EnemyNote>\n%s%s<EnemyRace: 3>\n<Hide HP Gauge>\n<Breathing Speed: 11>\n<DontEsc>" % [
+		label, tier + 1, absorb, "<Boss>\n" if boss else ""]
+	var meta: Dictionary = ref_meta.duplicate(true)
+	for k in ["hp", "mp", "atk", "def", "mat", "mdf", "agi", "luk", "Enemy Drops", "/Enemy Drops", "Sideview Battler", "Sideview No Collapse",
+			"Sideview Weapon", "Sideview Show Shadow", "elite", "boss", "Boss", "EnemyNote", "/EnemyNote"]:
+		meta.erase(k)
+	if boss:
+		meta["Boss"] = true
+	out["meta"] = meta
+	return out
+
+
+static func troop_rec(id: int) -> Dictionary:
+	var d := decode_troop(id)
+	if d.is_empty():
+		return {}
+	var tier: int = d[0]
+	var kind: String = d[1]
+	var t := XXmas.tier_info(tier)
+	var members := []
+	if kind == KIND_ROOT:
+		members.append({"enemyId": int(t.root_enemy), "x": BOSS_POS[0], "y": BOSS_POS[1], "hidden": false})
+	else:
+		members.append({"enemyId": int(t.top_boss), "x": BOSS_POS[0], "y": BOSS_POS[1], "hidden": false})
+		for i in BRANCH_SLOTS:
+			members.append({"enemyId": int(t.top_branch), "x": int(BRANCH_POS[i][0]), "y": int(BRANCH_POS[i][1]), "hidden": true})
+	return {"id": id, "name": "圣诞活动·%s·第%d档" % [NAMES[kind], tier + 1], "members": members, "pages": []}
+
+
+## 挂树冻住（19702）：不能行动、受治疗为 0、不随受伤／行动／回合解除；只有冻枝被打断才放（XXmasTreeBattle 维持）。
+## 被驱散了也会在行动收尾补回（绑定关系才是准的）。
+static func state_rec(id: int, table: Array) -> Dictionary:
+	if id != XXmas.STATE_TREE_FROZEN:
+		return {}
+	var base: Dictionary = table[1082] if table.size() > 1082 and table[1082] is Dictionary else {}
+	var out: Dictionary = base.duplicate(true)
+	out["id"] = id
+	out["name"] = "挂树冻住"
+	out["iconIndex"] = 1170
+	out["restriction"] = 4
+	out["autoRemovalTiming"] = 0
+	out["minTurns"] = 1
+	out["maxTurns"] = 1
+	out["chanceByDamage"] = 0
+	out["removeByDamage"] = false
+	out["removeByRestriction"] = false
+	out["removeAtBattleEnd"] = true
+	out["removeByWalking"] = false
+	out["motion"] = 3
+	out["overlay"] = 7
+	out["priority"] = 90
+	out["traits"] = [{"code": 23, "dataId": 2, "value": 0.0}]  # 受治疗 ×0（普通治疗救不下来）
+	out["effects"] = []
+	out["message1"] = "被挂上了冻枝！"
+	out["message2"] = "被挂上了冻枝！"
+	out["message3"] = ""
+	out["message4"] = "从冻枝上掉了下来。"
+	out["note"] = ""
+	out["meta"] = {}
+	return out
+
+
+# ==== 开战（XBattleLogic.setup 建完敌人后调） ====
+
+## 难度快照：真洪荒 8；否则存档难度夹在 2～6
+static func difficulty_of(s) -> int:
+	if XHonghuang.is_honghuang(s):
+		return 8
+	return clampi(int(s.difficulty), 2, 6)
+
+
+static func battle_setup(logic) -> void:
+	if logic.has_meta(META):
+		logic.remove_meta(META)
+	var s = logic.state
+	if not on() or not XXmas.is_xiyou_save(s):
+		return
+	var d := decode_troop(int(logic.troop_id))
+	if d.is_empty():
+		return
+	var diff := difficulty_of(s)
+	var ctx := {"kind": str(d[1]), "tier": int(d[0]), "troop": int(logic.troop_id), "difficulty": diff,
+		"honghuang": XHonghuang.is_honghuang(s), "save_difficulty": int(s.difficulty), "date": XXmas.today(),
+		"phase": XXmas.phase(s)}
+	logic.set_meta(META, ctx)
+	var rates := XEnemy.difficulty_rates(diff)
+	for e in logic.enemies:
+		if decode_enemy(int(e.enemy_id)).is_empty():
+			continue
+		e._rates = rates
+		e.recover_all()
+	XXmasTreeBattle.setup(logic)
+
+
+## 本场上下文（E／G／I 卡用）：{kind, tier, troop, difficulty, honghuang, save_difficulty, date, phase}；不是圣诞场返回 {}
+## XBattleLogic.end_battle 调：留下本场上下文给 run 结算（场景层只回结果号）
+static func battle_end(logic) -> void:
+	if logic != null and logic.has_meta(META):
+		last_context = (logic.get_meta(META) as Dictionary).duplicate()
+
+
+static func context(logic) -> Dictionary:
+	if logic == null or not logic.has_meta(META):
+		return {}
+	return logic.get_meta(META)
+
+
+# ==== 存档记数（只记数，不发奖） ====
+
+## flags.xmas_2026.trial：entered 进过树；root_wins 树根累计通关（三档合计）；top_wins {t1,t2,t3}；top3_hard 第三档天灾／洪荒通关数
+static func progress(s) -> Dictionary:
+	if not XXmas.is_xiyou_save(s):
+		return {}
+	var r = XXmas.ensure_section(s, SECTION)
+	if not r is Dictionary:
+		return {}
+	if not r.has("entered"):
+		r["entered"] = false
+	if not r.has("root_wins"):
+		r["root_wins"] = 0
+	if not r.get("top_wins") is Dictionary:
+		r["top_wins"] = {}
+	if not r.has("top3_hard"):
+		r["top3_hard"] = 0
+	return r
+
+
+static func root_wins(s) -> int:
+	var r = XXmas.peek_section(s, SECTION, {})
+	return int(r.get("root_wins", 0)) if r is Dictionary else 0
+
+
+## 结束事件（E 卡结算、I 卡成就挂这里）：cb.call(s, info)；info＝context＋{result: 0 胜 1 逃 2 败}
+static var _listeners: Array = []
+
+
+static func on_trial_end(cb: Callable) -> void:
+	if cb.is_valid() and not _listeners.has(cb):
+		_listeners.append(cb)
+
+
+static func off_trial_end(cb: Callable) -> void:
+	_listeners.erase(cb)
+
+
+## 第一次进树（交互打开选单时调）
+static func note_enter(s) -> void:
+	var r := progress(s)
+	if not r.is_empty() and not bool(r.entered):
+		r["entered"] = true
+
+
+## 一场打完（按开战快照记，不重验日期）
+static func settle(s, ctx: Dictionary, result: int) -> Dictionary:
+	var info := ctx.duplicate()
+	info["result"] = result
+	if ctx.is_empty() or not XXmas.is_xiyou_save(s):
+		return info
+	if result == 0:
+		var r := progress(s)
+		if str(ctx.kind) == KIND_ROOT:
+			r["root_wins"] = int(r.get("root_wins", 0)) + 1
+		else:
+			var key := str(XXmas.tier_info(int(ctx.tier)).key)
+			var tw: Dictionary = r.top_wins
+			tw[key] = int(tw.get(key, 0)) + 1
+			if int(ctx.tier) == 2 and (bool(ctx.get("honghuang", false)) or int(ctx.get("save_difficulty", 0)) == 6):  # 明确的天灾或真洪荒
+				r["top3_hard"] = int(r.get("top3_hard", 0)) + 1
+	for cb in _listeners.duplicate():
+		if (cb as Callable).is_valid():
+			(cb as Callable).call(s, info)
+	return info
+
+
+# ==== 流程（B 卡大厅树 EV084 调 enter） ====
+
+const SPEAKER := "\\n<诡异圣诞树>"
+
+## 最近一场的上下文（XBattleLogic 收场时留下；场景层拿不到 logic 时用）
+static var last_context := {}
+
+
+static func _say(host, lines: Array) -> void:
+	await host.show_text("", 0, lines)
+
+
+static func _ask(host, lines: Array, choices: Array, cancel: int) -> int:
+	return int(await host.show_text_with_choices("", 0, lines, choices, cancel))
+
+
+## 现在能不能开打（每场开打前都重验）
+static func can_start(s) -> bool:
+	return on() and XXmas.is_xiyou_save(s) and XXmas.trial_open(s)
+
+
+static func tier_label(tier: int) -> String:
+	return "第%d档（%d 层守关强度）" % [tier + 1, int(XXmas.tier_info(tier).floor)]
+
+
+## 大厅树入口
+static func enter(host, s = null) -> void:
+	if s == null:
+		s = XState.current
+	if not can_start(s):
+		await _say(host, [SPEAKER + "树静静地立着，现在进不去。"])
+		return
+	if s.battle_members().is_empty():
+		await _say(host, [SPEAKER + "先组好出战的队伍再来。"])
+		return
+	note_enter(s)
+	var opts := [KIND_LABEL[KIND_ROOT], KIND_LABEL[KIND_TOP], "离开"]
+	var pick := await _ask(host, [SPEAKER + "扭曲的枝条间挂着冻住的人影和锈铃。往哪儿去？"], opts, 2)
+	if pick < 0 or pick > 1:
+		return
+	var kind: String = KIND_ROOT if pick == 0 else KIND_TOP
+	var tier := await _pick_tier(host, kind)
+	if tier < 0:
+		return
+	await run(host, s, kind, tier)
+
+
+static func _pick_tier(host, kind: String) -> int:
+	var opts := []
+	for i in XXmas.TIERS.size():
+		opts.append(tier_label(i))
+	opts.append("返回")
+	var lines := [SPEAKER + "%s：选一档。首领强度照对应层的守关，难度越高越强。" % KIND_LABEL[kind]]
+	if kind == KIND_TOP:
+		lines.append("噬冬古树每回合会把一名队员挂上冻枝；打断冻枝才能放人，全队都被挂上就输了。")
+	var t := await _ask(host, lines, opts, opts.size() - 1)
+	return t if t >= 0 and t < XXmas.TIERS.size() else -1
+
+
+## 开打并原地再战：每场开打前重验阶段与档身份
+static func run(host, s, kind: String, tier: int) -> void:
+	while true:
+		if not can_start(s):
+			await _say(host, [SPEAKER + "树不再回应了。"])
+			return
+		last_context = {}
+		var result: int = await host.start_battle(troop_id(kind, tier), true, true)
+		if result < 0:
+			return  # 地图正忙，没开战
+		var ctx: Dictionary = last_context.duplicate()
+		if ctx.is_empty():
+			ctx = {"kind": kind, "tier": tier, "troop": troop_id(kind, tier), "difficulty": difficulty_of(s),
+				"honghuang": XHonghuang.is_honghuang(s), "save_difficulty": int(s.difficulty), "date": XXmas.today(), "phase": XXmas.phase(s)}
+		settle(s, ctx, result)
+		if result == 2:
+			recover_party(s)
+		var head := "赢了！" if result == 0 else ("撤了回来。" if result == 1 else "输了……队伍已经回满。")
+		var opts := ["再战一场（%s·%s）" % [KIND_LABEL[kind], tier_label(tier)], "换一档", "离开"]
+		var pick := await _ask(host, [SPEAKER + head], opts, 2)
+		if pick == 0:
+			continue
+		if pick == 1:
+			var t := await _pick_tier(host, kind)
+			if t < 0:
+				return
+			tier = t
+			continue
+		return
+
+
+## 输了回满（照冠军之路：原地再战不用回大厅）
+static func recover_party(s) -> void:
+	for a in s.members():
+		a.recover_all()
