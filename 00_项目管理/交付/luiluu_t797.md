@@ -11,14 +11,14 @@
 - 玩家可见：西游档在活动期进入方桌大厅（Map004）可见诡异圣诞树（12-20～01-02）／枯萎残树（01-03 起）、树旁预告（12-20～12-23）与圣诞老人（12-24～01-05）；12-24 起可领圣诞老人见面礼、在圣诞商店以热红酒兑换 12 件限购装备（含冬青棘环四选一），并在圣诞老人或残树处用圣冬麋鹿王＋圣诞老人的雪橇合成神话坐骑「圣冬雪夜灵影」；12-24 23:30～12-25 00:30 之间开着游戏（地图／战斗／菜单均计）记下资格并在回到地图空闲时补发「圣诞老人的红袜子」。天启篇零影响。
 - 新增 `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/xmas_shop.gd`（`XXmasShop`）：实现圣诞老人见面礼（12-24～01-02，仅西游档每档一次，从商店 50 级清单随机 1 件＋热红酒，写入同一份限购与历史账使该件在商店即算已购，抽到冬青棘环时先锁待领条目再四选一防取消重掷）、12 件圣诞商店限购兑换（成交重验活动阶段与库存，冬青棘环四选一取消零扣酒，先造物成功再扣酒记账）、红袜子发放接口，以及两实例原子合成「圣冬雪夜灵影」（严格按具体实例引用 `is_same` 校验背包内 8213＋8214，绝不按底号随手扣第一件；默认锁定保护；全新掷 3 条不重复随机混沌神话词缀且零继承父坐骑词缀／镶嵌／礼物雨／冬王威压；造物失败、第二件消耗失败或产物入包失败时全量回滚已扣父件，账本与成就仅在成功后提交）。预留 `XXmasGear`、`XXmasAchievements` 动态发现接口，未合入时提供安全兜底实例化与 `PushDct`／卖价 0／默认锁定加固。
 - 新增 `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/xmas_clock.gd`（`XXmasClock`）：挂在 `XMapScene` 下且设为 `PROCESS_MODE_ALWAYS`，把在线资格取样与地图空闲落奖严格拆开。在地图、长战斗（`chars` 禁用）、主菜单或子页期间均照常按窗口 `[2026-12-24 23:30, 2026-12-25 00:30)` 对当前活跃西游档取样记账；回到地图空闲后不重判窗口立即补发红袜子（跨过 00:30 不漏领），发放失败保留资格可重试、成功后置已领绝不重送；切档重置会话挂钩防串档，停留在 Map004 期间跨过阶段边界时空闲自动触发 `refresh_xmas_lobby()`。
-- 新增 `03_再刷重制_Godot/01_Godot工程/modes/xiyou/map/xmas_lobby.gd`（`XXmasLobby`）：通过 `xmas_register_lobby()` 自动注册进 `XXmasRecords`（不改 `xdb.gd`），在 Map004 东侧开阔空地（`TREE_CELL=(21,15)`、`TREE_CELL_R=(22,15)`、`SANTA_CELL=(19,15)`、`NOTICE_CELL=(20,16)`，均远离异化中心 `(14,19)` 6 格圈，不改原图块与原 BGM）注入当期保留事件 `84～87`；提供诡异圣诞树／枯萎残树／树旁预告／圣诞老人四段对话交互与 D 卡 `XXmasTrial` 动态发现；贴图接口统一留至 `res://content/xiyou/img/christmas/`（`lobby_tree_alive.png`、`lobby_tree_stump.png`、`lobby_santa.png`、`lobby_notice.png`、`fx_snowflake.png`），正式美术到位前自动使用清晰的程序占位绘制与细雪氛围。
+- 新增 `03_再刷重制_Godot/01_Godot工程/modes/xiyou/map/xmas_lobby.gd`（`XXmasLobby`）：通过 `xmas_register_lobby()` 自动注册进 `XXmasRecords`（不改 `xdb.gd`），在 Map004 东侧开阔空地（`TREE_CELL=(21,15)`、`TREE_CELL_R=(22,15)`、`SANTA_CELL=(20,15)`、`NOTICE_CELL=(20,16)`，均落四阶段大厅实心石板且远离异化中心 `(14,19)` 6 格圈，不改原图块与原 BGM）注入当期保留事件 `84～87`；提供诡异圣诞树／枯萎残树／树旁预告／圣诞老人四段对话交互与 D 卡 `XXmasTrial` 动态发现；贴图接口统一留至 `res://content/xiyou/img/christmas/`（`lobby_tree_alive.png`、`lobby_tree_stump.png`、`lobby_santa.png`、`lobby_notice.png`、`fx_snowflake.png`），正式美术到位前自动使用清晰的程序占位绘制与细雪氛围。
 - 修改 `03_再刷重制_Godot/01_Godot工程/modes/xiyou/map/map_scene.gd`：挂载常驻 `xmas_clock`、在 `load_map` 放行 `XXmasRecords.lobby_keep_event` 并初始化 `xmas_fx`、新增 `refresh_xmas_lobby()` 支持在图跨段仅重折圣诞事件与叠加层，并在 `run_event` 拦截 Map004 圣诞事件 `84～89`（先守西游档与大厅可见阶段，无须改动 `mv_script.gd`）。
-- 新增 `03_再刷重制_Godot/01_Godot工程/tests/xiyou_xmas_lobby.gd`（及 `.tscn`）：60 项断言全面覆盖红袜子 23:29／23:30／00:29／00:30 边界、长战／主菜单跨 00:30 补发、发放失败重试与幂等、跨档与存档往返、大厅五阶段显隐与在图跨段自动刷新、见面礼占限购、冬青棘环四选一取消零扣酒、两实例原子合成与三类失败回滚、残树常驻合成及西游 ↔ 启封同进程零影响切换。
+- 新增 `03_再刷重制_Godot/01_Godot工程/tests/xiyou_xmas_lobby.gd`（及 `.tscn`）：95 项断言全面覆盖红袜子 23:29／23:30／00:29／00:30 边界、长战／主菜单跨 00:30 补发与按档安全持久化退出重进、发放失败重试与幂等、跨档与存档往返、大厅五阶段显隐与在图跨段自动刷新、四阶段大厅七图格罩与热切变身共存、见面礼占限购、冬青棘环四选一取消零扣酒、两实例原子合成与四类失败随机流回滚、收尾期老人仅兑换＋残树合成及西游 ↔ 启封同进程（含忙态切档）零影响切换。
 
 ## 交接板
 
 - 下一步：合并 T797 后，C 卡（`XXmasGear`）、D 卡（`XXmasTrial`）、I 卡（`XXmasAchievements`）直接按约定静态接口自动联调；待美术正式出图放入 `03_再刷重制_Godot/01_Godot工程/content/xiyou/img/christmas/` 即可自动替换占位图；见面礼热红酒数（暂定 100）与商店 12 件热红酒定价（暂定 100／120／160／300）待数值终表落定后单处替换 `XXmasShop.WELCOME_WINE` 与 `XXmasShop.SHOP_ITEMS`；全部玩家可见对话与提示文案标为草稿，待统一文字审。
-- 用户试玩说明：在西游档将系统时间（或测试时钟）调至 12-20～12-23 可在大厅东侧看到诡异圣诞树（占位）与树旁木牌预告；12-24～01-02 圣诞老人到场，可领见面礼、打开圣诞商店与合成坐骑；12-24 23:30～12-25 00:30 之间保持游戏开启（战斗／菜单均算）回到地图即可领红袜子；01-03～01-05 树枯萎留残树、圣诞老人仅开兑换与合成；01-06 起仅留残树常驻合成。
+- 用户试玩说明：在西游档将系统时间（或测试时钟）调至 12-20～12-23 可在大厅东侧看到诡异圣诞树（占位）与树旁木牌预告；12-24～01-02 圣诞老人到场，可领见面礼、打开圣诞商店与合成坐骑；12-24 23:30～12-25 00:30 之间保持游戏开启（战斗／菜单均算）即按本档身份持久化资格，即使退出在窗口后重进本档回到地图也能领红袜子；01-03～01-05 树枯萎留残树（合成留在残树）、圣诞老人只留商店兑换和离开；01-06 起仅留残树常驻合成。
 - 需要用户决定：无（热红酒见面礼与 12 件商店定价为暂定默认，待 Kyo 审经济终表时统一落定；本卡玩家可见文字为草稿，待小A 文字审）。
 
 ## 进度账
@@ -71,6 +71,59 @@
 - `00_项目管理/交付截图/luiluu_t797/xmas_lobby_santa.png`：12-24 圣诞老人到达期（诡异圣诞树＋圣诞老人，木牌撤除）
 - `00_项目管理/交付截图/luiluu_t797/xmas_lobby_ended_stump.png`：01-06 结束后（圣诞老人离场，仅留枯萎残树常驻合成）
 
+## R1 返修
+
+依据小o 复核报告 `协作交接/核查报告/T797_复核.md`（P2 2 条、P3 2 条）、T796 R1（`luiluu/t796` `ed7797adc`）合并联调与 Kyo 四阶段大厅提醒，逐条返修并验完：
+
+### 逐条对应
+
+1. **P2-1（红袜资格按档安全持久化，不写战斗／菜单中间态）**：
+   - `modes/xiyou/core/xmas_clock.gd`：新增按西游档不可变身份 `save_identity(s) = "xiyou:%d:%d" % [s.orb_seed, s.fixed_save_slot()]` 绑定的轻量账本 `xmas_stocking_v1.json`（存放于 `XSave.dir()`，走 `XSave.write_text_safely` 临时文件＋长度核对＋`.bak` 原子写盘与 `XSaveSeal.resolve/read`，绝不写 `save_<N>`／`save_auto`、绝不落战斗或菜单中间态，非西游档零读写）。
+   - `sample()` 在窗口内（含桌面端、战斗中、菜单中、事件中）记下内存资格后立即写账本；`try_deliver()` 发奖成功后把 `delivered=true` 与 `instance_id` 同步落盘；若某次写盘瞬时失败，`sync_persistence(s)` 在后续心跳（即使已跨 00:30）自动补存重试。`stocking_eligible/delivered/pending` 只读合并内存 flags 与账本，读档当下即可见待领状态，绝不建空 flags。
+   - 专项 `tests/xiyou_xmas_lobby.gd` 新增 `_test_stocking_reload_persistence_and_isolation()`：实测 23:29 存两独立西游档（slot 1／slot 2），slot 1 在菜单与战斗态下跨 23:30:01（并修改未保存金币／HP 模拟中间态、首次注入写盘失败验补存重试）后不存盘退出，清缓存于 00:31 窗外读回：另一档 slot 2 不发不建键；本档 slot 1 读档即待领、未写战斗／菜单中间态、进地图补发 1 件；不存盘再重进与存盘后再重进均只发一次、`vigil` 只触发一次。
+2. **P2-2（灵影合成失败回滚随机流与掷词条状态）**：
+   - `modes/xiyou/core/xmas_shop.gd`：新增 `_capture_roll_txn`／`_rollback_roll_txn`，把 `craft_spirit_mount`（以及 `buy`／`claim_welcome_gift`／`grant_stocking`）的造物掷词条、扣父件与入包收进同一事务边界；任一步失败完整恢复 `s.runtime_random_snapshot()`（含 scripted 流兜底、journal、error）、`s.rom`（Star_RomGetItems 预掷词缀池）、`s.next_gear_id`、`s.orb_state` 与 `XGear.roll_count`。
+   - 专项 `tests/xiyou_xmas_lobby.gd` 补全四类失败（造物失败含内部推进随机流、第一件消耗失败、第二件消耗失败、入包失败）前后的 `equipment_random().snapshot()`、`s.rom`、`next_gear_id` 逐字节相等断言，并与零失败对照档比对重试合成的 `chaos_ids`、`params` 及合成后随机快照完全一致。
+3. **P3-1（忙态保留同大厅换档滞留旧圣诞事件）**：
+   - `modes/xiyou/core/xmas_clock.gd`：新增 `_pending_lobby_refresh` 与 `_flush_lobby_refresh()`，`_bind_state` 在忙态下只打待刷新标记、不再提前覆盖 `_last_lobby_phase`；回到空闲时刷新大厅并更新已显示阶段。`map_scene.gd` 与 `xmas_lobby.gd` 在移除旧圣诞事件与叠加层时同步 `remove_child` 再 `queue_free`，避免同帧残留。
+   - 专项新增同场景忙态（`_menu_open=true`）下西游 → 启封 → 西游切换断言，确认解忙后旧圣诞事件与装饰立即清干净、换回西游立即恢复。
+4. **P3-2（收尾期圣诞老人只留兑换和离开，合成留在残树）**：
+   - `modes/xiyou/map/xmas_lobby.gd`：`_santa_menu` 改为 `if XXmasShop.craft_open(s) and not XXmas.in_grace(s):` 才挂合成项，收尾期（01-03～01-05）老人菜单只留「圣诞商店」和「离开」，对话提示合成请去旁边的枯萎残树。
+   - 专项在 2027-01-03 实测老人对话菜单仅含兑换与离开（不含合成与提醒），并在同日残树对话完成灵影合成。
+5. **合并 T796 R1（`luiluu/t796` `ed7797adc`）联调**：
+   - 已 `git merge luiluu/t796`（合并提交 `73e3ea6d2`，零冲突），专项补测省略 `s` 调 `XXmasRecords.lobby_keep_event` 及 `clear_cache()` 退回活动前旧覆盖失效，`xiyou_xmas_core` 56/56 通过。
+6. **四阶段大厅（T729／T743）适配与验证**：
+   - 核查正式四阶七图格罩（`content/lobby/hall_stage4_backdrop.png` 等）：原 `SANTA_CELL=(19,15)` 在四阶底图仅 53.6% 实心（半悬深渊边），调整至 `SANTA_CELL=(20,15)` 后四格实心支撑率分别为 `TREE(21,15)=100%`、`TREE_R(22,15)=100%`、`SANTA(20,15)=99.5%`、`NOTICE(20,16)=95.3%`，前景层 `hall_stage4_foreground.png` 四格均为 0% 遮挡，均远离 `(14,19)` 6 格圈与 `VORTEX_CELLS`、留出 `x=23` 东侧通道，与四阶事件 208～210 零冲突。
+   - `XXmasClock.is_idle_for_delivery` 增加 `map_host._s4_transform_running` 守卫，避免 9 秒四阶变身演出中途弹窗或重折叠加层。
+   - 验证方式：`tests/xiyou_xmas_lobby.gd` 新增 `_test_stage4_lobby_coexistence()`，开启 `XRift.STAGE2/3/4`＋`rift4` 实测加载正式四阶七图格罩后的圣诞树／圣诞老人共存、逐像素检验四格实心支撑率 ≥ 90% 与零事件重格、实测四阶下与圣诞老人交互，并驱动 `play_stage4_transform()` 完成三阶→四阶热切变身确认变身后圣诞叠加层与事件完好；同时整套实跑 `xiyou_lobby_stage4_transform` 95/95 通过。
+
+### R1 本机验证（合并 `luiluu/t796` 与四阶段适配后实跑，全带 `--audio-driver Dummy`、独立临时 HOME、单进程串行）
+
+- `python3 03_再刷重制_Godot/07_开发环境/语法检查.py`：1459 个 `.gd`，0 个问题
+- `python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check`：116 个脚本，1284 个函数都有（退出码 0）
+- `python3 03_再刷重制_Godot/07_开发环境/随机守卫.py`：119 个天启篇脚本没有未注明的全局随机（退出码 0）
+- `python3 03_再刷重制_Godot/07_开发环境/切场景后调用扫描.py --check`：共 0 处（退出码 0）
+- `python3 03_再刷重制_Godot/07_开发环境/工具回归.py`：25/25 全部通过
+- `xiyou_xmas_lobby`：95/95 通过
+- `xiyou_lobby_stage4_transform`：95/95 通过
+- `xiyou_xmas_core`：56/56 通过
+- `xiyou_fest_lobby`：155/155 通过
+- `xiyou_fest_reward`：56/56 通过
+- `xiyou_shop_stock`：56/56 通过
+- `xiyou_autosave`：10/10 通过
+- `xiyou_honghuang_monument`：76/76 通过
+- `xiyou_tianqi_hall`：74/74 通过
+- `xiyou_pause_save`：46/46 通过
+- `xiyou_map`：425/425 通过
+- `xiyou_lobby_corruption`：358/358 通过
+- `xiyou_tianqi_save`：82/82 通过
+- `xiyou_save_cold_load`：27/27 通过
+- `xiyou_event_compare`／`b`／`c`／`d`：14/14、6/6、6/6、6/6 全部通过
+- **`--affected` 说明**：`CHECK_JOBS=2 03_再刷重制_Godot/07_开发环境/检查.sh --affected ed7797adc` 命中 183 个地图关联场景与 `guards`，其中非 Godot 守卫（JSON／链接／开发编号、探针登记、天启篇存档登记、随机守卫、1459 脚本语法检查）全部通过；Godot 场景批次因本机跨工作树 4 槽争抢跑至 8/183 时耗时已近 30 分钟，按协调批复停掉本轮 183 场景 `--affected`（**`--affected` 183 场景本机未跑完**），改为本机串行跑完上述 18 个核心场景，全量选测留给总装合批云端。
+
 ## 本分支提交
 
 - `a1addcb9d` T797 圣诞B：大厅叠加层、在线红袜、圣诞商店见面礼与两实例原子合成
+- `9665590f1` T797 交付单：圣诞B 大厅红袜兑换合成
+- `73e3ea6d2` Merge branch 'luiluu/t796' into luiluu/t797
+- `8728d6f6a` T797 R1 返修：红袜按档轻量账本持久化、灵影合成随机流事务回滚、忙态切档待刷新、收尾期老人菜单收口与四阶段大厅适配
