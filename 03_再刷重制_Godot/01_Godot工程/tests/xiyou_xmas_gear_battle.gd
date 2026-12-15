@@ -642,6 +642,8 @@ func _test_holly_ring_four() -> void:
 	a2.shield = 0.0
 	_equip_direct(a1, _make_clean_xmas_item(xy, "armor", XXmas.ARMOR_HOLLY_RING, {"holly": 2}))
 	var logic2 := _make_battle(xy, [_make_dummy_enemy()], 603)
+	a1.shield = 0.0  # T802：setup() 已接 F 挂点 1、开场就发过一次护盾；清零后单独再调一次，只看这一次的量
+	a2.shield = 0.0
 	XXmasGearBattle.battle_setup(logic2)
 	_check("holly_2_candy_party_shield",
 		_approx(a1.shield, floorf(a1.mhp * XXmasGearBattle.HOLLY_CANDY_SHIELD_RATE), 1.0)
