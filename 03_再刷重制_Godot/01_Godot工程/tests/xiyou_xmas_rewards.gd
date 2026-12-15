@@ -8,6 +8,9 @@ extends Node
 ## 五、坐骑资格表（三档×简单～天灾×真洪荒、地狱／越界难度）、保底到线必出、自然出清零、发不进不清、只写一次、
 ##    倒下即发锁着照发、不吃套装、存读往返；输了／逃了不写；树根热红酒按档；
 ## 六、闸口：启封档与普通战斗不进分支、不建键。
+## 八（R1 P3-1）：套装 2／4／6 件效果进正式详情（XHelpCard.detail_rows）与悬浮说明卡（XHelpCard.content），非套装件不动。
+## 七（R1）：圣诞取数走本场独立子流：深渊（元素之王赐福地图）首领、穿 4 件、倒下即发锁着，开／关圣诞结算
+##    共享奖励流的取数序列逐条相同、赐福读到同一个值、入包一致；圣诞子流另有取数；快照往返带上圣诞子流。
 
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
 var results: Array = []
@@ -19,6 +22,18 @@ const ARMOR_EPIC := 108       # 史诗（旧档 4）
 const ARMOR_LEGEND := 128     # 传说（旧档 6）
 const ARMOR_IMMORTAL := 649   # 不朽（旧档 8）
 const ARMOR_MYTH := 130       # 神话（旧档 12）
+const ABYSS_MAP := 38         # 第二层深渊（XElementalKing.SECOND_LAYER）
+
+
+## 共享奖励流替身：第 hit_at 次及之前取数给 0（必中），之后给 0.5；照常记 journal，用来比对开／关圣诞时的取数序列。
+## hit_at 定在关圣诞时赐福那一次：若圣诞多掷占了共享流，赐福被挤到 0.5 上就不中（复核 P2-1 的复现）
+class TapeStream extends XRandomStream:
+	var hit_at := -1
+	func _take(kind: String, reason: String, event_key: String):
+		var value = (0.0 if draws <= hit_at else 0.5) if kind == "float" else 2147483648
+		journal.append({"domain": domain, "ordinal": draws, "kind": kind, "reason": reason, "event": event_key, "value": value})
+		draws += 1
+		return value
 
 
 func _ready() -> void:
@@ -127,6 +142,8 @@ func _run() -> void:
 	_mount_pity()
 	_root_wine()
 	_gates()
+	_abyss_isolation()
+	_detail_rows()
 	XXmasRecords.unregister_rec("Enemies", FIX_ENEMY)
 	XXmasRecords.unregister_rec("Enemies", FIX_NORMAL)
 	XXmas.reset_clock_overrides()
@@ -440,3 +457,84 @@ func _gates() -> void:
 	XXmasRewards.commit(lg, {"drops": []})
 	_check("tianqi_no_flags", not tq.flags.has(XXmas.FLAG_KEY))
 	XState.current = s
+
+
+# ---- 七、R1：圣诞子流与共享奖励流隔离 ----
+## 一场：深渊地图、穿 4 件、首领倒下即发锁着；xmas_on 控制圣诞结算开关。返回共享流取数序列、赐福件数、入包
+func _abyss_run(xmas_on: bool, hit_at: int) -> Dictionary:
+	var s := _state()
+	s.map_id = ABYSS_MAP
+	_wear_suit(s, s.battle_members()[0], 4)
+	XConfig.set_flag("MOG_TrPopUpBattle_Key", true)
+	var lg := XBattleLogic.new()
+	lg.setup(1, s)
+	var rnd := XBattleRandom.create("00000000000000e8")
+	var tape := TapeStream.new()
+	tape.domain = "reward"
+	tape.hit_at = hit_at
+	rnd.reward = tape
+	lg.random = rnd
+	lg.advance_loot_on_collapse = true
+	var e := XEnemy.new().setup(FIX_ENEMY, s.difficulty)
+	lg.enemies = [e]
+	XXmasRewards.ENABLED = xmas_on
+	var gear0 := s.gear.size()
+	e.hp = 0.0
+	e.add_new_state(1)
+	lg.resolve_collapses()
+	var locked := lg.drop_lock
+	var r := lg.rewards()
+	lg.grant(r)
+	XXmasRewards.ENABLED = true
+	var seq := tape.journal.map(func(j): return [j.ordinal, j.reason, j.event])
+	var king_at := -1
+	for j in tape.journal:
+		if j.reason == "elem_king_drop":
+			king_at = int(j.ordinal)
+	var xmas_draws := 0
+	for k in rnd._xmas:
+		xmas_draws += (rnd._xmas[k] as XRandomStream).draws
+	return {"seq": seq, "king_at": king_at, "locked": locked, "extra": (r.drops as Array).filter(func(d): return d.get("xmas_extra", false)).size(),
+		"king": s.gear.slice(gear0).filter(func(g): return int(g.base) == XElementalKing.ARMOR).size(),
+		"shown": (r.drops as Array).filter(func(d): return d.get("elem_king", false)).size(), "xmas_draws": xmas_draws,
+		"snap": rnd.snapshot()}
+
+
+func _abyss_isolation() -> void:
+	var orig_popup := XConfig.flag("MOG_TrPopUpBattle_Key")
+	var probe := _abyss_run(false, 1 << 30)
+	_check("iso_king_drawn", probe.king_at >= 0 and probe.locked, [probe.king_at, probe.locked])
+	var off := _abyss_run(false, probe.king_at)
+	var on := _abyss_run(true, probe.king_at)
+	_check("iso_reward_seq_same", JSON.stringify(off.seq) == JSON.stringify(on.seq) and JSON.stringify(off.seq) == JSON.stringify(probe.seq), [off.seq, on.seq])
+	_check("iso_king_same_value", off.king_at == on.king_at and off.king == 1 and on.king == 1 and off.shown == 1 and on.shown == 1, [off.king_at, on.king_at, off.king, on.king, off.shown, on.shown])
+	_check("iso_xmas_used_own_stream", on.xmas_draws > 0 and off.xmas_draws == 0 and on.extra > 0, [on.xmas_draws, off.xmas_draws, on.extra])
+	_check("iso_snapshot_xmas_key", not off.snap.has("xmas") and on.snap.has("xmas"), on.snap.keys())
+	# 快照往返（真流；上面的共用奖励流是替身，不能还原）：圣诞子流的种子、状态、取数都带回来，接着取数与原流相同
+	var real := XBattleRandom.create("00000000000000e9")
+	real.xmas_for("xmas_uplift").next_float("xmas_uplift", "a")
+	var back := XBattleRandom.restore(real.snapshot())
+	_check("iso_snapshot_roundtrip", back != null and JSON.stringify(back.snapshot()) == JSON.stringify(real.snapshot())
+		and back.xmas_for("xmas_uplift").next_float("xmas_uplift", "b") == real.xmas_for("xmas_uplift").next_float("xmas_uplift", "b"))
+	_check("iso_seed_derived", XBattleRandom.create("00000000000000e9").xmas_for("xmas_uplift").next_float("xmas_uplift", "a") == real.xmas_for("xmas_uplift").journal[0].value
+		and real.reward.draws == 0)
+	XConfig.set_flag("MOG_TrPopUpBattle_Key", orig_popup)
+
+
+# ---- 八、R1 P3-1：正式详情与说明卡的套装行 ----
+func _rows_text(rows: Array) -> String:
+	return "\n".join(rows.map(func(r): return str(r[0]) if r is Array and not r.is_empty() else str(r)))
+
+
+func _detail_rows() -> void:
+	var s := _state()
+	var hat := XXmasGear.create(s, "armor", XXmas.ARMOR_HAT)
+	var det := _rows_text(XHelpCard.detail_rows(hat, 400.0))
+	var card := _rows_text(XHelpCard.content(hat))
+	var want := XXmasRewards.suit_lines(XXmasRewards.SUIT_ID).map(func(r): return "（%d件）" % int(r.req))
+	_check("detail_rows_suit_lines", want.all(func(w): return det.contains(w)) and det.contains("多掷") and det.contains("品质上浮"), det)
+	_check("card_suit_lines", want.all(func(w): return card.contains(w)) and card.contains("多掷") and card.contains("品质上浮"), card)
+	_check("detail_rows_order_2_4_6", det.find("（2件）") < det.find("（4件）") and det.find("（4件）") < det.find("（6件）"), det)
+	_check("detail_rows_once", det.count("多掷") == 1 and card.count("多掷") == 1, [det.count("多掷"), card.count("多掷")])
+	var plain: Dictionary = XDB.rec("Armors", ARMOR_EPIC)
+	_check("non_suit_note_untouched", JSON.stringify(XXmasRewards.suit_note_view(plain)) == JSON.stringify(plain))

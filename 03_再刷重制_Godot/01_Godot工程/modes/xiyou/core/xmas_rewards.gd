@@ -93,6 +93,29 @@ static func suit_lines(suit_id: int) -> Array:
 	]
 
 
+## R1 P3-1：正式装备详情（XHelpCard.detail_rows：gear_detail／skin_gear_detail）与悬浮说明卡（XHelpCard.content）的套装行。
+## 照 T778 招牌套（XTianqiSuits.signature_note_view）的写法把 2／4／6 件效果追加进备注；只在套装 351 已登记（西游档）时生效，
+## 启封档、不是圣诞套装件的原样返回
+static func suit_note_view(obj: Dictionary) -> Dictionary:
+	if obj.is_empty() or not (obj.has("wtypeId") or obj.has("atypeId")) or XTianqi.active(XState.current):
+		return obj
+	var eq = obj.get("equipment", {})
+	if not eq is Dictionary or not (eq.get("suits", []) as Array).any(func(v): return int(v) == SUIT_ID):
+		return obj
+	if XDB.rec("EquipSuits", SUIT_ID).is_empty():
+		return obj
+	var lines := []
+	if str(obj.get("note", "")) != "":
+		lines.append(str(obj.note))
+	var rows := suit_lines(SUIT_ID)
+	rows.reverse()  # APs 每条插在同一位置（后插的在前），倒着追加，显示才是 2→4→6 件
+	for row in rows:
+		lines.append("<pos=APs text=\\c[3]套装：%s（%d件）%s size=18 color=rgba(255,255,255,1) line=false align=0>" % [SUIT_NAME, int(row.req), str(row.text)])
+	var o := obj.duplicate()
+	o["note"] = "\n".join(lines)
+	return o
+
+
 # ==== 套装件数与掉率 ====
 
 static func _xiyou_ok(s) -> bool:
@@ -150,7 +173,7 @@ static func extra_drops(logic) -> Array:
 			if e.hidden or e.is_alive() or e.zq_trial_loot or not XEnemy.boss_id(int(e.enemy_id)):
 				continue
 			var sid: String = logic.stable_id(e)
-			var sub: XRandomStream = logic.random.reward_for(sid + "|xmas_extra")
+			var sub: XRandomStream = logic.random.xmas_for(sid + "|xmas_extra")
 			var rolled := []
 			for c in logic.drop_chances(e):
 				if c.has("sig") or bool(c.get("xmas_sure", false)):
@@ -194,7 +217,7 @@ static func uplift_new(logic, from: int) -> void:
 		var item = s.gear[i]
 		if not item is Dictionary or XXmasGear.is_xmas(item) or not XQuality.has_quality(item) or XQuality.grade(item) >= GRADE_IMMORTAL:
 			continue
-		if logic.random.reward_for("xmas_uplift").next_float("xmas_uplift", str(item.get("instanceId", i))) < UPLIFT_CHANCE:
+		if logic.random.xmas_for("xmas_uplift").next_float("xmas_uplift", str(item.get("instanceId", i))) < UPLIFT_CHANCE:
 			uplift_item(item)
 
 
@@ -258,7 +281,7 @@ static func battle_drops(logic) -> Array:
 		var key := str(m.key)
 		var n := int(m.n)
 		var before := pity_of(s, key)
-		var hit: bool = logic.random.reward_for("xmas|" + key).next_float("xmas_mount", key) < 1.0 / float(n)
+		var hit: bool = logic.random.xmas_for("xmas|" + key).next_float("xmas_mount", key) < 1.0 / float(n)
 		var by_pity := false
 		if not hit and before + 1 >= n:
 			hit = true
