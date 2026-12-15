@@ -852,6 +852,8 @@ func gain_gear(kind: String, base_id: int, amount: int, source := "") -> void:
 		return  # installAlienationHide：隐藏生效时深渊残刃／残杖／残甲／残环得不到（O-283）
 	if amount > 0 and XTianqiWeaponRework.blocks_gear(self, kind, base_id):
 		return  # T771 启封撤专武：角色专武停产（招募、掉落、打造、商店、事件都走这里）
+	if amount > 0 and XXmasGear.blocks_gain(self, kind, base_id):
+		return  # 圣诞活动件（T798）：只发给西游档（启封、空档的通用发放一律拒收）
 	if amount > 0:
 		if kind == "armor" and base_id == XDemonCrown.ARMOR and not XDemonCrown.mutating():
 			XDemonCrown.grant(self, amount)  # 魔冠 gainItem 包装：得到数据库那件改由成长账本发
@@ -860,7 +862,8 @@ func gain_gear(kind: String, base_id: int, amount: int, source := "") -> void:
 		for i in range(amount):
 			# 西游档统一补至臻空候选，含战斗、挖宝和事件发奖。天启篇按来源键生成（R3）。
 			var inst := XTianqiRandom.create_gear(self, kind, base_id, source) if tianqi \
-				else XGear.create_prestige_drop(kind, base_id, self)
+				else (XXmasGear.create(self, kind, base_id) if XXmas.is_xmas_gear_base(kind, base_id) \
+				else XGear.create_prestige_drop(kind, base_id, self))  # 圣诞活动件（T798）：绑定、全职业、灵影三条混沌在 XXmasGear.create
 			if not inst.is_empty():
 				register_gear(inst, source)
 				gear.append(inst)
