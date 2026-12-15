@@ -10,11 +10,13 @@ extends Node
 ##    - 只要在红袜窗口 [2026-12-24 23:30, 2026-12-25 00:30) 内处于活跃西游档，立即把资格写入当前档 s.flags["xmas_2026"]，
 ##      并同步落盘到按档身份绑定的独立轻量账本（xmas_stocking_v1.json，经 XSave.write_text_safely 原子写入），
 ##      绝不写入战斗／菜单中间态，也不覆盖手动或自动存档位；退出后在窗口外重进本档仍能补发，另一档不受影响，重复重进只发一次。
-## 2. 空闲补发与重试幂等：
+## 2. 空闲补发、未存档冷读恢复与重试幂等（R2 P2-1）：
 ##    - 仅在回到地图空闲（not busy / not _in_battle / not _menu_open / 无传送页与子页面）时落奖，不再重判窗口，
 ##      跨过 00:30 离开长战或菜单、或退出重进本档也能照常补发；
-##    - 发放成功后才置 stocking_delivered=true 并把已领状态落盘账本；发放失败可重试，已发放后重试或重复重进绝不重送；
-##      若某次账本落盘瞬时失败，后续心跳自动补存重试。
+##    - 发放成功后把内存置 stocking_delivered=true，同时在账本记为「已发待落盘」（delivered=true, saved=false）并暂存红袜快照；
+##      若未存档即退出并冷读发奖前旧档，XSave 读档后（after_load）检测到本档尚无红袜即同步恢复这同一件与领讫状态，
+##      避免永久丢件且绝不落盘战斗／菜单中间态；待玩家手动或自动存档成功（after_save）后将账本标记 saved=true 并清快照；
+##      任何时点本档最多一件，发放失败可重试，已发放后重试或重复重进绝不重送；若某次账本落盘瞬时失败，后续心跳自动补存重试。
 ## 3. 跨档隔离与在图跨段刷新（第五节、R1 P3-1）：
 ##    - 空档与天启篇档完全旁路，绝不建 flags、绝不读写账本、绝不发奖；
 ##    - 切档、回标题或场景销毁时清掉本节点挂钩与排队状态，资格严格归属当前在线西游档，不跨档广播；
@@ -189,7 +191,78 @@ static func _write_ledger(next: Dictionary) -> bool:
 	return true
 
 
-static func _persist_state(s, eligible: bool, delivered: bool, qualified_at := -1, instance_id := "") -> bool:
+static func _find_stocking(s) -> Dictionary:
+	if not XXmas.is_xiyou_save(s):
+		return {}
+	for g in s.gear:
+		if XXmas.is_stocking(g):
+			return g
+	for a in s.actors.values():
+		for e in a.raw_equip_list():
+			if XXmas.is_stocking(e):
+				return e
+	for w in s.warehouses.values():
+		if w is Dictionary:
+			var items = w.get("items")
+			if items is Dictionary:
+				var armors = items.get("armor")
+				if armors is Array:
+					for g in armors:
+						if XXmas.is_stocking(g):
+							return g
+	return {}
+
+
+## 只读查询当前西游档（背包、已穿戴装备栏、大厅仓库）是否已拥有红袜子；绝不建 flags
+static func has_stocking(s) -> bool:
+	return not _find_stocking(s).is_empty()
+
+
+static func _valid_stocking_snapshot(d) -> bool:
+	return d is Dictionary and XXmas.is_stocking(d) \
+		and str(d.get("kind", "")) == "armor" and d.get("base") != null \
+		and d.get("params") is Array and (d.get("params") as Array).size() == 8 \
+		and d.get("traits") is Array and d.get("meta") is Dictionary and d.get("etypeId") != null
+
+
+static func _has_instance_id(s: XState, iid: String) -> bool:
+	if iid == "":
+		return false
+	for g in s.gear:
+		if g is Dictionary and str(g.get("instanceId", "")) == iid:
+			return true
+	for a in s.actors.values():
+		for e in a.raw_equip_list():
+			if e is Dictionary and str(e.get("instanceId", "")) == iid:
+				return true
+	for w in s.warehouses.values():
+		if w is Dictionary:
+			var items = w.get("items")
+			if items is Dictionary:
+				for cat in ["weapon", "armor"]:
+					var arr = items.get(cat)
+					if arr is Array:
+						for g in arr:
+							if g is Dictionary and str(g.get("instanceId", "")) == iid:
+								return true
+	return false
+
+
+static func _needs_recovery(s, entry: Dictionary) -> bool:
+	if not XXmas.is_xiyou_save(s) or entry.is_empty():
+		return false
+	if not bool(entry.get("delivered", false)):
+		return false
+	if bool(entry.get("saved", false)):
+		return false
+	if bool(XXmas.flag(s, FLAG_SOCK_DELIVERED, false)):
+		return false
+	if has_stocking(s):
+		return false
+	return true
+
+
+static func _persist_state(s, eligible: bool, delivered: bool, qualified_at := -1, instance_id := "", saved := false, item_snapshot: Dictionary = {}) -> bool:
 	if not PERSIST_ON_QUALIFY or not XXmas.is_xiyou_save(s):
 		return false
 	var sid := save_identity(s)
@@ -202,27 +275,41 @@ static func _persist_state(s, eligible: bool, delivered: bool, qualified_at := -
 	var cur: Dictionary = entries.get(sid, {}) if entries.get(sid) is Dictionary else {}
 	var next_elig := eligible or bool(cur.get("eligible", false))
 	var next_deliv := delivered or bool(cur.get("delivered", false))
+	var next_saved := saved or bool(cur.get("saved", false))
 	var next_qat := int(cur.get("qualified_at", 0))
 	if qualified_at > 0 and next_qat <= 0:
 		next_qat = qualified_at
 	var next_iid := str(cur.get("instance_id", ""))
 	if instance_id != "":
 		next_iid = instance_id
+	var cur_item: Dictionary = cur.get("item", {}) if cur.get("item") is Dictionary else {}
+	var next_item: Dictionary = {}
+	if not next_saved:
+		if not item_snapshot.is_empty() and _valid_stocking_snapshot(item_snapshot):
+			next_item = item_snapshot.duplicate(true)
+		elif not cur_item.is_empty() and _valid_stocking_snapshot(cur_item):
+			next_item = cur_item.duplicate(true)
 	if not cur.is_empty() and bool(cur.get("eligible", false)) == next_elig \
 			and bool(cur.get("delivered", false)) == next_deliv \
+			and bool(cur.get("saved", false)) == next_saved \
 			and int(cur.get("qualified_at", 0)) == next_qat \
-			and str(cur.get("instance_id", "")) == next_iid:
+			and str(cur.get("instance_id", "")) == next_iid \
+			and JSON.stringify(cur_item) == JSON.stringify(next_item):
 		return true
 	var next: Dictionary = l.duplicate(true)
 	next["version"] = LEDGER_VERSION
 	if not (next.get("entries") is Dictionary):
 		next["entries"] = {}
-	next["entries"][sid] = {
+	var row := {
 		"eligible": next_elig,
 		"delivered": next_deliv,
+		"saved": next_saved,
 		"qualified_at": next_qat,
 		"instance_id": next_iid,
 	}
+	if not next_item.is_empty():
+		row["item"] = next_item
+	next["entries"][sid] = row
 	return _write_ledger(next)
 
 
@@ -232,11 +319,105 @@ static func sync_persistence(s) -> bool:
 		return false
 	var mem_elig := bool(XXmas.flag(s, FLAG_SOCK_ELIGIBLE, false))
 	var mem_deliv := bool(XXmas.flag(s, FLAG_SOCK_DELIVERED, false))
-	if not mem_elig and not mem_deliv:
+	var sock := _find_stocking(s)
+	if not mem_elig and not mem_deliv and sock.is_empty():
 		return false
 	var qat := int(XXmas.flag(s, FLAG_SOCK_QUALIFIED_AT, 0))
 	var iid := str(XXmas.flag(s, FLAG_SOCK_INSTANCE_ID, ""))
-	return _persist_state(s, mem_elig, mem_deliv, qat, iid)
+	if iid == "" and not sock.is_empty():
+		iid = str(sock.get("instanceId", ""))
+	return _persist_state(s, mem_elig or mem_deliv or not sock.is_empty(), mem_deliv or not sock.is_empty(), qat, iid, false, sock)
+
+
+## 把账本里「已发待落盘」的红袜子恢复进当前西游档，保证冷读旧档时物品与领讫状态一致且任何时点本档最多一件
+static func _restore_stocking_to_save(s: XState, entry: Dictionary) -> Dictionary:
+	if not XXmas.is_xiyou_save(s):
+		return {}
+	var existing := _find_stocking(s)
+	if not existing.is_empty():
+		var eqat := int(XXmas.flag(s, FLAG_SOCK_QUALIFIED_AT, 0))
+		if eqat <= 0:
+			eqat = int(entry.get("qualified_at", 0))
+		XXmas.set_flag(s, FLAG_SOCK_ELIGIBLE, true)
+		if eqat > 0:
+			XXmas.set_flag(s, FLAG_SOCK_QUALIFIED_AT, eqat)
+		XXmas.set_flag(s, FLAG_SOCK_DELIVERED, true)
+		XXmas.set_flag(s, FLAG_SOCK_INSTANCE_ID, str(existing.get("instanceId", "")))
+		XXmas.record_history(s, "special", "stocking")
+		return existing
+	var qat := int(entry.get("qualified_at", 0))
+	var inst := {}
+	var saved_item = entry.get("item")
+	if _valid_stocking_snapshot(saved_item):
+		inst = (saved_item as Dictionary).duplicate(true)
+		var orig_iid := str(inst.get("instanceId", ""))
+		if _has_instance_id(s, orig_iid):
+			inst.erase("instanceId")
+		inst = XXmasShop._finalize_xmas_instance(s, inst, "armor", XXmas.ARMOR_STOCKING, {"source": "xmas_stocking"})
+		s.register_gear(inst)
+		s.gear.append(inst)
+		if not s.owns_gear(inst):
+			return {}
+		XXmas.record_history(s, "special", "stocking")
+	else:
+		# 兼容仅记了 delivered=true 的旧版账本：走统一发奖接口兜底补发一件，并把快照回写账本（saved 仍保持 false）
+		var res := XXmasShop.grant_stocking(s)
+		if not bool(res.get("ok", false)):
+			return {}
+		inst = res.get("item", {})
+		_persist_state(s, true, true, qat, str(inst.get("instanceId", "")), false, inst)
+	var iid := str(inst.get("instanceId", ""))
+	XXmas.set_flag(s, FLAG_SOCK_ELIGIBLE, true)
+	if qat > 0:
+		XXmas.set_flag(s, FLAG_SOCK_QUALIFIED_AT, qat)
+	XXmas.set_flag(s, FLAG_SOCK_DELIVERED, true)
+	XXmas.set_flag(s, FLAG_SOCK_INSTANCE_ID, iid)
+	return inst
+
+
+## XSave._load_data 末尾调用：
+## 1) 仅西游档生效，天启篇与空档零读写；
+## 2) 若账本记为「已发待落盘」且旧档里尚无红袜子，读档当下即恢复那同一件红袜子与领讫状态（saved 维持 false 直到真正存盘）；
+## 3) 若读进来的档已含红袜子或已落盘领讫标记，则不再补发，并把尚未标 saved=true 的账本自愈补齐。
+static func after_load(s) -> bool:
+	if not PERSIST_ON_QUALIFY or not XXmas.is_xiyou_save(s):
+		return false
+	var entry := _ledger_entry(s)
+	var sock := _find_stocking(s)
+	var mem_deliv := bool(XXmas.flag(s, FLAG_SOCK_DELIVERED, false))
+	if not sock.is_empty() or mem_deliv:
+		if not sock.is_empty() and not mem_deliv:
+			var qat_fix := int(entry.get("qualified_at", 0))
+			XXmas.set_flag(s, FLAG_SOCK_ELIGIBLE, true)
+			if qat_fix > 0:
+				XXmas.set_flag(s, FLAG_SOCK_QUALIFIED_AT, qat_fix)
+			XXmas.set_flag(s, FLAG_SOCK_DELIVERED, true)
+			XXmas.set_flag(s, FLAG_SOCK_INSTANCE_ID, str(sock.get("instanceId", "")))
+			XXmas.record_history(s, "special", "stocking")
+		if not entry.is_empty() and not bool(entry.get("saved", false)):
+			var qat_done := int(XXmas.flag(s, FLAG_SOCK_QUALIFIED_AT, int(entry.get("qualified_at", 0))))
+			var iid_done := str(XXmas.flag(s, FLAG_SOCK_INSTANCE_ID, str(sock.get("instanceId", ""))))
+			_persist_state(s, true, true, qat_done, iid_done, true, {})
+		return false
+	if not _needs_recovery(s, entry):
+		return false
+	return not _restore_stocking_to_save(s, entry).is_empty()
+
+
+## XSave.save / XSave.save_auto 成功写盘后调用：
+## 若当前西游档已领到红袜子，确认已随存档落盘（账本置 saved=true 并清空暂存快照）；非西游档零操作。
+static func after_save(s) -> bool:
+	if not PERSIST_ON_QUALIFY or not XXmas.is_xiyou_save(s):
+		return false
+	var sock := _find_stocking(s)
+	var mem_deliv := bool(XXmas.flag(s, FLAG_SOCK_DELIVERED, false))
+	if mem_deliv or not sock.is_empty():
+		var qat := int(XXmas.flag(s, FLAG_SOCK_QUALIFIED_AT, 0))
+		var iid := str(XXmas.flag(s, FLAG_SOCK_INSTANCE_ID, str(sock.get("instanceId", ""))))
+		return _persist_state(s, true, true, qat, iid, true, {})
+	if bool(XXmas.flag(s, FLAG_SOCK_ELIGIBLE, false)):
+		return sync_persistence(s)
+	return false
 
 
 # ==== 只读状态查询（绝不建 flags） ====
@@ -244,7 +425,7 @@ static func sync_persistence(s) -> bool:
 static func stocking_eligible(s) -> bool:
 	if not XXmas.is_xiyou_save(s):
 		return false
-	if bool(XXmas.flag(s, FLAG_SOCK_ELIGIBLE, false)):
+	if bool(XXmas.flag(s, FLAG_SOCK_ELIGIBLE, false)) or has_stocking(s):
 		return true
 	return bool(_ledger_entry(s).get("eligible", false))
 
@@ -252,9 +433,14 @@ static func stocking_eligible(s) -> bool:
 static func stocking_delivered(s) -> bool:
 	if not XXmas.is_xiyou_save(s):
 		return false
-	if bool(XXmas.flag(s, FLAG_SOCK_DELIVERED, false)):
+	if bool(XXmas.flag(s, FLAG_SOCK_DELIVERED, false)) or has_stocking(s):
 		return true
-	return bool(_ledger_entry(s).get("delivered", false))
+	var entry := _ledger_entry(s)
+	if not bool(entry.get("delivered", false)):
+		return false
+	# 只有账本已确认随存档落盘（saved=true）才视作旧档已领；
+	# 「已发待落盘」且本档尚无红袜时返回 false（令物品与领讫状态一致，供读档或进图恢复）
+	return bool(entry.get("saved", false))
 
 
 static func stocking_pending(s) -> bool:
@@ -279,7 +465,7 @@ static func sample(s, _map_host = null) -> bool:
 	var now_u := XXmas.now_unix()
 	XXmas.set_flag(s, FLAG_SOCK_ELIGIBLE, true)
 	XXmas.set_flag(s, FLAG_SOCK_QUALIFIED_AT, now_u)
-	_persist_state(s, true, false, now_u, "")
+	_persist_state(s, true, false, now_u, "", false, {})
 	return true
 
 
@@ -299,13 +485,24 @@ static func is_idle_for_delivery(map_host) -> bool:
 
 
 ## 地图空闲时把已取得资格的红袜子发入当前西游档（不重判窗口，跨 00:30 或退出重进本档后照常补发；
-## 失败不置已领可重试；成功后同步写按档账本，已领后重试或重复重进绝不重送）
+## 失败不置已领可重试；成功后记为「已发待落盘」写入按档账本，已领后重试或重复重进绝不重送，任何时点本档最多一件）
 static func try_deliver(map_host, s = null) -> Dictionary:
 	var target = s if s != null else XState.current
 	if not XXmas.ENABLED:
 		return {"ok": false, "why": "disabled"}
 	if not XXmas.is_xiyou_save(target):
 		return {"ok": false, "why": "not_xiyou"}
+	if has_stocking(target):
+		var existing := _find_stocking(target)
+		var eqat := int(XXmas.flag(target, FLAG_SOCK_QUALIFIED_AT, int(_ledger_entry(target).get("qualified_at", 0))))
+		XXmas.set_flag(target, FLAG_SOCK_ELIGIBLE, true)
+		if eqat > 0:
+			XXmas.set_flag(target, FLAG_SOCK_QUALIFIED_AT, eqat)
+		XXmas.set_flag(target, FLAG_SOCK_DELIVERED, true)
+		XXmas.set_flag(target, FLAG_SOCK_INSTANCE_ID, str(existing.get("instanceId", "")))
+		XXmas.record_history(target, "special", "stocking")
+		sync_persistence(target)
+		return {"ok": false, "why": "already_delivered"}
 	if stocking_delivered(target):
 		sync_persistence(target)
 		return {"ok": false, "why": "already_delivered"}
@@ -313,6 +510,13 @@ static func try_deliver(map_host, s = null) -> Dictionary:
 		return {"ok": false, "why": "not_eligible"}
 	if not is_idle_for_delivery(map_host):
 		return {"ok": false, "why": "not_idle"}
+	# 兜底：若未经 XSave.load_slot（如直接 from_dict）冷读进图且账本为「已发待落盘」，恢复同一件红袜子而不重复发奖
+	var entry := _ledger_entry(target)
+	if _needs_recovery(target, entry):
+		var restored := _restore_stocking_to_save(target, entry)
+		if restored.is_empty():
+			return {"ok": false, "why": "grant_failed"}
+		return {"ok": true, "why": "", "item": restored, "recovered": true}
 	var res := XXmasShop.grant_stocking(target)
 	if not bool(res.get("ok", false)):
 		return {"ok": false, "why": str(res.get("why", "grant_failed"))}
@@ -320,13 +524,13 @@ static func try_deliver(map_host, s = null) -> Dictionary:
 	var iid := str(inst.get("instanceId", ""))
 	var qat := int(XXmas.flag(target, FLAG_SOCK_QUALIFIED_AT, 0))
 	if qat <= 0:
-		qat = int(_ledger_entry(target).get("qualified_at", 0))
+		qat = int(entry.get("qualified_at", 0))
 	XXmas.set_flag(target, FLAG_SOCK_ELIGIBLE, true)
 	if qat > 0:
 		XXmas.set_flag(target, FLAG_SOCK_QUALIFIED_AT, qat)
 	XXmas.set_flag(target, FLAG_SOCK_DELIVERED, true)
 	XXmas.set_flag(target, FLAG_SOCK_INSTANCE_ID, iid)
-	_persist_state(target, true, true, qat, iid)
+	_persist_state(target, true, true, qat, iid, false, inst)
 	if map_host.has_method("toast"):
 		map_host.toast(STOCKING_TOAST)
 	else:

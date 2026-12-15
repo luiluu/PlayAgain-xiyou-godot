@@ -282,7 +282,7 @@ static func _talk_tree(map_host, s) -> void:
 				"离开",
 			])
 			if pick == 0:
-				await _craft_flow(map_host, s, "枯萎残树")
+				await _craft_flow(map_host, s, "枯萎残树", false)
 			else:
 				return
 
@@ -362,7 +362,7 @@ static func _santa_menu(map_host, s) -> void:
 		if XXmasShop.shop_open(s):
 			opts.append("圣诞商店（热红酒：%d）" % XXmas.wine(s))
 			acts.append("shop")
-		if XXmasShop.craft_open(s) and not XXmas.in_grace(s):
+		if _craft_open_for_source(s, true):
 			opts.append("合成「圣冬雪夜灵影」")
 			acts.append("craft")
 		if XXmas.welcome_gift_open(s):
@@ -376,7 +376,11 @@ static func _santa_menu(map_host, s) -> void:
 			"shop":
 				await _shop_flow(map_host, s)
 			"craft":
-				await _craft_flow(map_host, s, "圣诞老人")
+				# R2 P3-2：选中旧菜单项时重验老人处当天可合成（跨零点进入 01-03 收尾期或 01-06 即拒）
+				if not _craft_open_for_source(s, true):
+					await _say_santa_craft_closed(map_host, s)
+					continue
+				await _craft_flow(map_host, s, "圣诞老人", true)
 			"remind":
 				await say(map_host, [
 					["圣诞老人", "12 月 24 日 23:30 到 12 月 25 日 00:30 之间只要开着游戏（在地图、战斗或菜单里都算），记下资格后回到地图空闲时就会收到「圣诞老人的红袜子」哦！"],
@@ -452,9 +456,31 @@ static func _mount_label(s: XState, inst: Dictionary, idx: int) -> String:
 	return "%d. %s（%s，%d 词条）%s" % [idx + 1, raw_name.replace(XItemMarks.LOCK, ""), iid, aff_cnt, lock_tag]
 
 
-static func _craft_flow(map_host, s, speaker: String) -> void:
+## 按来源重验当前阶段是否允许合成（R2 P3-2）：
+## - 圣诞老人入口：仅 PHASE_SANTA（12-24～01-02）可合成，跨入 01-03 收尾期或 01-06 结束后即拒；
+## - 枯萎残树入口：PHASE_GRACE（01-03～01-05）与 PHASE_ENDED（01-06 起）照常可合成。
+static func _craft_open_for_source(s, is_santa: bool) -> bool:
 	if not XXmasShop.craft_open(s):
-		await say(map_host, [[speaker, "现在还不能合成「圣冬雪夜灵影」。"]])
+		return false
+	if is_santa:
+		return XXmas.santa_arrived(s) and not XXmas.in_grace(s)
+	return XXmas.stump_visible(s)
+
+
+static func _say_santa_craft_closed(map_host, s) -> void:
+	if XXmas.in_grace(s):
+		await say(map_host, [["圣诞老人", "嚯嚯，古树已经枯萎啦，合成坐骑请去旁边的枯萎残树吧！"]])
+	else:
+		await say(map_host, [["圣诞老人", "现在不能在我这儿合成「圣冬雪夜灵影」啦，去旁边的枯萎残树吧。"]])
+
+
+static func _craft_flow(map_host, s, speaker: String, is_santa := false) -> void:
+	var santa_src := is_santa or speaker == "圣诞老人"
+	if not _craft_open_for_source(s, santa_src):
+		if santa_src:
+			await _say_santa_craft_closed(map_host, s)
+		else:
+			await say(map_host, [[speaker, "现在还不能合成「圣冬雪夜灵影」。"]])
 		return
 	var elks := XXmasShop.bag_mounts(s, XXmas.ARMOR_MOUNT_ELK_KING)
 	var sleighs := XXmasShop.bag_mounts(s, XXmas.ARMOR_MOUNT_SLEIGH)
@@ -473,7 +499,13 @@ static func _craft_flow(map_host, s, speaker: String) -> void:
 			opts.append(_mount_label(s, elks[i], i))
 		opts.append("取消")
 		var pick := await choose(map_host, opts, ["\\n<%s>请选择要消耗的「圣冬麋鹿王」具体实例：" % speaker])
-		if pick < 0 or pick >= elks.size():
+		if pick < 0 or pick >= elks.size() or not _host_ok(map_host):
+			return
+		if not _craft_open_for_source(s, santa_src):
+			if santa_src:
+				await _say_santa_craft_closed(map_host, s)
+			else:
+				await say(map_host, [[speaker, "现在还不能合成「圣冬雪夜灵影」。"]])
 			return
 		chosen_elk = elks[pick]
 	var chosen_sleigh: Dictionary = sleighs[0]
@@ -483,7 +515,13 @@ static func _craft_flow(map_host, s, speaker: String) -> void:
 			opts.append(_mount_label(s, sleighs[i], i))
 		opts.append("取消")
 		var pick := await choose(map_host, opts, ["\\n<%s>请选择要消耗的「圣诞老人的雪橇」具体实例：" % speaker])
-		if pick < 0 or pick >= sleighs.size():
+		if pick < 0 or pick >= sleighs.size() or not _host_ok(map_host):
+			return
+		if not _craft_open_for_source(s, santa_src):
+			if santa_src:
+				await _say_santa_craft_closed(map_host, s)
+			else:
+				await say(map_host, [[speaker, "现在还不能合成「圣冬雪夜灵影」。"]])
 			return
 		chosen_sleigh = sleighs[pick]
 	var any_locked := XItemMarks.is_locked(s, chosen_elk) or XItemMarks.is_locked(s, chosen_sleigh)
@@ -491,7 +529,14 @@ static func _craft_flow(map_host, s, speaker: String) -> void:
 	if any_locked:
 		warn += "\n注意：所选坐骑当前处于锁定状态，确认合成将一并消耗。"
 	var confirm := await choose(map_host, ["确认合成", "取消"], ["\\n<%s>%s" % [speaker, warn]])
-	if confirm != 0:
+	if confirm != 0 or not _host_ok(map_host):
+		return
+	# R2 P3-2：最终成交前再次重验来源与当天可合成（防 01-02 23:59 打开老人确认窗、跨零点进入 01-03 收尾期后成交）
+	if not _craft_open_for_source(s, santa_src):
+		if santa_src:
+			await _say_santa_craft_closed(map_host, s)
+		else:
+			await say(map_host, [[speaker, "现在还不能合成「圣冬雪夜灵影」。"]])
 		return
 	var res := XXmasShop.craft_spirit_mount(s, chosen_elk, chosen_sleigh, true)
 	if bool(res.get("ok", false)):
