@@ -28,7 +28,7 @@
 ## 交接板
 
 - 下一步：B 卡大厅树 EV084 交互调 `XXmasTrial.enter(host, s)`；E 卡在胜利结算读 `XXmasTrial.context(logic)`（树根掉热红酒、树顶坐骑与保底），树根伐木计数已在 `flags.xmas_2026.trial.root_wins`；I 卡「树下来客」读 `trial.entered`、「雪林伐木工」读 `root_wins`、「凛冬之主」读 `top3_hard` 或挂 `on_trial_end`。
-- 美术接口：正式战斗图放 `content/xiyou/img/christmas/xmas_tree_root.png`、`xmas_tree_top.png`、`xmas_tree_branch.png`，`XXmasTrial.battler_name` 见到文件就换上；但 `XDB.img_path` 只认 `generated/img/sv_enemies/`，还要在 `xdb.gd` 的 sv_enemies 分支加一行 `XXmasTrial.battler_path(name)`（本卡不许改 xdb.gd，交总装或 B 卡顺手加）。现在用占位图：树根 `sj-export`（蚀世树）、古树 `OT02_02_Treant_c-export`、冻枝 `gblmn`。
+- 美术接口：正式战斗图放 content/xiyou/img/christmas/ 目录，文件名 xmas_tree_root、xmas_tree_top、xmas_tree_branch（PNG，美术未到），`XXmasTrial.battler_name` 见到文件就换上；但 `XDB.img_path` 只认 `generated/img/sv_enemies/`，还要在 `xdb.gd` 的 sv_enemies 分支加一行 `XXmasTrial.battler_path(name)`（本卡不许改 xdb.gd，交总装或 B 卡顺手加）。现在用占位图：树根 `sj-export`（蚀世树）、古树 `OT02_02_Treant_c-export`、冻枝 `gblmn`。
 - 用户试玩说明：入口在 B 卡；本卡单独合并后玩家侧还看不到。
 - 需要用户决定：见下「要 Kyo 定」。
 
@@ -74,5 +74,6 @@
 
 ## 本分支提交
 
-- `f5f987264` T799 圣诞D：树根／树顶六场、噬冬古树挂树与机制败北、原地再战
+- `3b66b70fe` T799 圣诞D：树根／树顶六场、噬冬古树挂树与机制败北、原地再战
 - `d865a209a` T799 交付单
+- 本提交 T799 交付单：补云端选测结果
