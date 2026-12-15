@@ -4389,7 +4389,7 @@ def drop_table_rules(t: dict, db_dir: Path = None) -> list:
             troop_ids = _db_ids('Troops.json', db_dir)
             f31_dirs = set()
             for tk, ds in f31.items():
-                check('breaker_drop.floor31_troops 敌群号有效', str(tk).isdigit() and int(tk) in troop_ids, str(tk))
+                check('breaker_drop.floor31_troops 敌群号有效', str(tk).isdigit() and (troop_ids is None or int(tk) in troop_ids), str(tk))   # 没有 Troops 转换产物照 _db_ids 约定只查格式
                 f31_dirs.update(ds if isinstance(ds, list) else [])
             check('breaker_drop.floor31_troops 覆盖 6 方向', f31_dirs == {1, 2, 3, 4, 5, 6}, str(sorted(f31_dirs)))
             check('breaker_drop.iron.rate 在 (0,1]', _in(ir.get('rate'), 0, 1) and ir.get('rate') > 0, str(ir.get('rate')))

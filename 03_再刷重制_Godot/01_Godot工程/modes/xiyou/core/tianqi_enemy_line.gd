@@ -283,6 +283,7 @@ static func max_hp_of(pool: int, dur: float, k_prop := 0.0) -> Dictionary:
 ##   turns: 目标回合 N；phi_atk: 物攻占比%（魔攻 100−phi）；A: 主攻参照（x_hi 起点）；focus_idx: 集火／爆发参照目标
 ##   team: [{mhp, def, mdf, take_phys, take_mag, take_certain, hit}]（参考队逐人，整数%）
 ##   addon: {atk%, mat%}（每命中一段附加的真伤，随 x 线性；8111 轮回困难＝{100,100}），没有给 {}
+##   addon_w: [第 t 回合附伤已上身概率]（R2：按施放附伤招的真实回合入账，1−Π(1−p)；缺＝全程已上身，手搭轨迹照旧）
 ##   skills: {键: {power(每选中整招%), stat("atk"/"mat"), hit("phys"/"mag"/"certain"/"true"), segments, focus(bool), conc(集中点名次数)}}
 ##   uses: [{skill, per_turn: [每回合期望施放次数（长 N）], sel: [每次施放各人期望被选中次数], mult: [每回合成长倍率%（可缺，缺＝100）]}]
 
@@ -297,15 +298,38 @@ static func stats_of(x: int, phi_atk: int) -> Dictionary:
 	return {"atk": floori(float(x) * float(phi_atk) / 100.0), "mat": floori(float(x) * float(100 - phi_atk) / 100.0)}
 
 
-static func _addon(traj: Dictionary, st: Dictionary) -> float:
+## 第 t 回合（0 起）附伤已上身的概率；t<0 或轨迹没给 addon_w 按已上身
+static func _addon_w(traj: Dictionary, t: int) -> float:
+	var w = traj.get("addon_w", null)
+	if t < 0 or not (w is Array):
+		return 1.0
+	return float(w[t]) if t < w.size() else (float(w[-1]) if not w.is_empty() else 1.0)
+
+
+static func _addon(traj: Dictionary, st: Dictionary, t := -1) -> float:
 	var ad: Dictionary = traj.get("addon", {})
 	if ad.is_empty():
 		return 0.0
-	return float(st.atk) * float(ad.get("atk", 0)) / 100.0 + float(st.mat) * float(ad.get("mat", 0)) / 100.0
+	return (float(st.atk) * float(ad.get("atk", 0)) / 100.0 + float(st.mat) * float(ad.get("mat", 0)) / 100.0) * _addon_w(traj, t)
 
 
-## 一次选中（整招对这一人，所有段）的期望实扣：招直伤 ＋ 每段附伤
-static func hit_damage(traj: Dictionary, sk: Dictionary, x: int, tgt: Dictionary, power_override := -1) -> float:
+## 某招最早施放的回合（0 起）；没施放返回 -1。附伤上身概率不降，最早回合就是附伤最少的一次
+static func _first_use(traj: Dictionary, skill: String) -> int:
+	var first := -1
+	for u in traj.get("uses", []):
+		if str(u.skill) != skill:
+			continue
+		var pt: Array = u.get("per_turn", [])
+		for t in pt.size():
+			if float(pt[t]) > 0.0:
+				if first < 0 or t < first:
+					first = t
+				break
+	return first
+
+
+## 一次选中（整招对这一人，所有段）的期望实扣：招直伤 ＋ 每段附伤（t＝第几回合，0 起；附伤按那回合已上身概率，t<0 按已上身）
+static func hit_damage(traj: Dictionary, sk: Dictionary, x: int, tgt: Dictionary, power_override := -1, t := -1) -> float:
 	var st := stats_of(x, int(traj.get("phi_atk", 50)))
 	var a := float(st.get(str(sk.get("stat", "atk")), 0))
 	var hit := str(sk.get("hit", "phys"))
@@ -315,7 +339,7 @@ static func hit_damage(traj: Dictionary, sk: Dictionary, x: int, tgt: Dictionary
 	var power := float(power_override if power_override >= 0 else int(sk.get("power", 0)))
 	var hitp := float(tgt.get("hit", 100)) / 100.0
 	var main := power / 100.0 * a * pr * take
-	return (main + float(sk.get("segments", 1)) * _addon(traj, st)) * hitp
+	return (main + float(sk.get("segments", 1)) * _addon(traj, st, t)) * hitp
 
 
 static func _mult(u: Dictionary, t: int) -> float:
@@ -332,9 +356,6 @@ static func direct_of(traj: Dictionary, x: int, powers := {}) -> float:
 		if sk.is_empty() or bool(sk.get("focus", false)):
 			continue
 		var pw := int(powers.get(str(u.skill), -1))
-		var per_sel: Array = []
-		for i in team.size():
-			per_sel.append(hit_damage(traj, sk, x, team[i], pw))
 		var pt: Array = u.get("per_turn", [])
 		for t in pt.size():
 			var c := float(pt[t])
@@ -342,7 +363,7 @@ static func direct_of(traj: Dictionary, x: int, powers := {}) -> float:
 				continue
 			var s := 0.0
 			for i in team.size():
-				s += float(u.sel[i]) * per_sel[i]
+				s += float(u.sel[i]) * hit_damage(traj, sk, x, team[i], pw, t)
 			tot += c * _mult(u, t) * s
 	return tot / float(maxi(1, int(traj.get("turns", 1))))
 
@@ -381,7 +402,8 @@ static func x_min_of(traj: Dictionary) -> Dictionary:
 		return {"x": maxi(1, roundi(float(traj.get("A", 0)) * float(rule("xmin_pct", 1)) / 100.0)), "skill": "", "flags": ["无直伤招"]}
 	var need := float(tgt.mhp) * float(rule("xmin_pct", 1)) / 100.0
 	var sk: Dictionary = traj.skills[k]
-	var f := func(x: int) -> float: return hit_damage(traj, sk, x, tgt)
+	var t0 := _first_use(traj, k)
+	var f := func(x: int) -> float: return hit_damage(traj, sk, x, tgt, -1, t0)
 	var r := _lower_bound(f, need, 1, maxi(1, int(traj.get("A", 1))))
 	if r < 0:
 		return {"x": -1, "skill": k, "flags": ["无解：直伤下限招到 2^31 也不够 1%"]}
@@ -461,10 +483,11 @@ static func focus_m(traj: Dictionary, skill: String, x: int, pct := -1) -> Dicti
 	var sk: Dictionary = traj.skills[skill]
 	var tgt: Dictionary = traj.team[int(traj.get("focus_idx", 0))]
 	var need := float(pct if pct >= 0 else int(rule("focus_pct", 40))) / 100.0 * float(tgt.mhp)
-	var add := hit_damage(traj, sk, x, tgt, 0)
+	var t0 := _first_use(traj, skill)   # R2：每次集火都要够 40%，按附伤最少（最早）的那次算
+	var add := hit_damage(traj, sk, x, tgt, 0, t0)
 	if add >= need:
 		return {"m": 1, "addon": add, "flags": ["超额：同招附伤一项已 ≥40%"]}
-	var unit := hit_damage(traj, sk, x, tgt, 100) - add   # m＝100% 时的招直伤
+	var unit := hit_damage(traj, sk, x, tgt, 100, t0) - add   # m＝100% 时的招直伤
 	if unit <= 0.0:
 		return {"m": -1, "addon": add, "flags": ["无解：集火招直伤恒 0"]}
 	var m := ceili((need - add) / unit * 100.0 - 1e-6)
@@ -479,12 +502,16 @@ static func focus_m(traj: Dictionary, skill: String, x: int, pct := -1) -> Dicti
 static func burst_of(traj: Dictionary, skill: String, x: int, power_override := -1) -> float:
 	var sk: Dictionary = traj.skills[skill]
 	var tgt: Dictionary = traj.team[int(traj.get("focus_idx", 0))]
-	var mx := 1.0
+	var best := -1.0
 	for u in traj.get("uses", []):
 		if str(u.skill) == skill:
-			for t in u.get("per_turn", []).size():
-				mx = maxf(mx, _mult(u, t))
-	return float(sk.get("conc", 1)) * hit_damage(traj, sk, x, tgt, power_override) * mx / float(tgt.mhp) * 100.0
+			var pt: Array = u.get("per_turn", [])
+			for t in pt.size():
+				if float(pt[t]) > 0.0:
+					best = maxf(best, hit_damage(traj, sk, x, tgt, power_override, t) * _mult(u, t))
+	if best < 0.0:
+		best = hit_damage(traj, sk, x, tgt, power_override)
+	return float(sk.get("conc", 1)) * best / float(tgt.mhp) * 100.0
 
 
 ## 整回合（R1 P1-2）：逐回合伤害明细＝直伤（用爆发迭代后的 powers）＋D248 集火（用解出的 m，整招只打集火目标）＋机制 mech_turn[t]；
@@ -505,15 +532,17 @@ static func turn_burst(traj: Dictionary, x: int, mech_turn := [], e_total := -1.
 		var sk: Dictionary = traj.skills.get(str(u.skill), {})
 		if sk.is_empty():
 			continue
-		var s := 0.0
-		if bool(sk.get("focus", false)):
-			s = hit_damage(traj, sk, x, team[fi], int(focus_ms.get(str(u.skill), 0)))
-		else:
-			var pw := int(powers.get(str(u.skill), -1))
-			for i in team.size():
-				s += float(u.sel[i]) * hit_damage(traj, sk, x, team[i], pw)
+		var pw := int(powers.get(str(u.skill), -1))
 		var pt: Array = u.get("per_turn", [])
 		for t in mini(n, pt.size()):
+			if float(pt[t]) == 0.0:
+				continue
+			var s := 0.0
+			if bool(sk.get("focus", false)):
+				s = hit_damage(traj, sk, x, team[fi], int(focus_ms.get(str(u.skill), 0)), t)
+			else:
+				for i in team.size():
+					s += float(u.sel[i]) * hit_damage(traj, sk, x, team[i], pw, t)
 			per[t] += float(pt[t]) * _mult(u, t) * s
 	var best := 0
 	for t in n:
@@ -1352,6 +1381,13 @@ static func build_traj(logic, e: XEnemy, idx: int, tier: String, f: int, dkey: S
 			var ad: Dictionary = mech_state.addon_states[st]
 			if int(ad.get("skill", 0)) == sid:
 				traj.addon = {"atk": int(ad.get("atk", 0)), "mat": int(ad.get("mat", 0))}
+				# R2：附伤状态由这招自身附加，按它真实施放的回合入账（842＝1 时首回合不放 8111，第 3 回合周期页才上身）
+				var aw: Array = []
+				var miss := 1.0
+				for c in pt:
+					miss *= 1.0 - clampf(float(c), 0.0, 1.0)
+					aw.append(1.0 - miss)
+				traj.addon_w = aw
 				var dr = mech_state.get("dr_states", {}).get(str(st), null)
 				if dr != null and not (int(dr) in lin.dr):
 					lin.dr.append(int(dr))
