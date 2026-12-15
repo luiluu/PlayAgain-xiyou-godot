@@ -399,14 +399,23 @@ static func patch_lobby_map(map_id: int, data) -> void:
 			_lobby_patched = true
 
 
-## map_scene 载入事件时询问的白名单路由：省略 s 时先解析为 XState.current，
-## 守卫与回调统一使用同一份有效档；不可见阶段不触发自动发现与回调。
+## map_scene 载入事件时询问的白名单路由：
+## - 显式传入 s 时按 XXmas.lobby_visible(s) 守卫并把 s 传给回调；
+## - 省略 s 时恢复目标档守卫（XXmas.current_lobby_visible()，感知 XTextFix._loading_tq）；
+##   若正处于 XState.from_dict 读档期间（XTextFix._loading_tq != null），默认路径拿不到正在读的目标档对象，
+##   直接拒绝以防误把上一份档传给回调（读档期需要判定时由调用方显式传目标档 s）；
+## - 非读档期省略 s 时使用 XState.current 传给回调，不可见或拒绝路径不触发自动发现与回调。
 static func lobby_keep_event(map_id: int, ev_id: int, s = null) -> bool:
 	if map_id != XXmas.LOBBY_MAP_ID or not XXmas.is_lobby_event_id(ev_id):
 		return false
-	var save = s if s != null else XState.current
-	if not XXmas.lobby_visible(save):
-		return false
+	var save = s
+	if save != null:
+		if not XXmas.lobby_visible(save):
+			return false
+	else:
+		if not XXmas.current_lobby_visible() or XTextFix._loading_tq != null:
+			return false
+		save = XState.current
 	_ensure_auto_lobby()
 	var keys: Array = _lobby_overlays.keys()
 	keys.sort()

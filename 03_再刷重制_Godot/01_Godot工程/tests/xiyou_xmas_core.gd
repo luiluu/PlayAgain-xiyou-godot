@@ -458,6 +458,64 @@ func _test_lobby_route_and_cross_mode_cache() -> void:
 		and not XXmasRecords.lobby_keep_event(4, XXmas.EV_TREE, xy)
 		and not XXmasRecords.lobby_keep_event(4, XXmas.EV_TREE))
 
+	# Step 9：R2 回归（小o R1 夹具）：XState.from_dict → _become_current 读档过渡期，
+	# 省略 s 必须走目标档守卫，绝不能把上一份档（西游或启封）传给 keep_event 回调
+	XXmas.ENABLED = true
+	XXmas.TODAY_OVERRIDE = "2026-12-24"
+	# 9a) 当前是西游档、正在读启封档（begin_load(true)）：省略 s 与显式传启封均拒绝，回调 0 次且不触发自动发现
+	XXmasRecords._auto_lobby_loaded = false
+	keep_seen_saves.clear()
+	XState.current = xy
+	XTextFix.begin_load(true)
+	var load_tq_vis := XXmas.current_lobby_visible()
+	var load_tq_omit := XXmasRecords.lobby_keep_event(4, XXmas.EV_TREE)
+	var load_tq_explicit := XXmasRecords.lobby_keep_event(4, XXmas.EV_TREE, tq)
+	var load_tq_auto := XXmasRecords._auto_lobby_loaded
+	XTextFix.end_load()
+	_check("lobby_keep_load_xy_to_tq_guard",
+		not load_tq_vis and not load_tq_omit and not load_tq_explicit
+		and not load_tq_auto and keep_seen_saves.is_empty(),
+		[load_tq_vis, load_tq_omit, load_tq_explicit, load_tq_auto, keep_seen_saves.size()])
+
+	# 9b) 反向：当前是启封档、正在读西游档（begin_load(false)）：
+	#     目标可见性为 true；省略 s 因读档期拿不到目标档对象而拒绝且回调收不到上一份启封档；显式传目标西游档通过
+	keep_seen_saves.clear()
+	XState.current = tq
+	XTextFix.begin_load(false)
+	var load_xy_vis := XXmas.current_lobby_visible()
+	var load_xy_omit := XXmasRecords.lobby_keep_event(4, XXmas.EV_TREE)
+	var load_xy_omit_calls := keep_seen_saves.size()
+	var load_xy_explicit := XXmasRecords.lobby_keep_event(4, XXmas.EV_TREE, xy)
+	XTextFix.end_load()
+	_check("lobby_keep_load_tq_to_xy_guard",
+		load_xy_vis and not load_xy_omit and load_xy_omit_calls == 0
+		and load_xy_explicit and keep_seen_saves.size() == 1 and is_same(keep_seen_saves[0], xy),
+		[load_xy_vis, load_xy_omit, load_xy_omit_calls, load_xy_explicit, keep_seen_saves.size()])
+
+	# 9c) 同模式切换（旧西游 → 新西游）与冷启动（null → 西游）：
+	#     读档期省略 s 同样拒绝，回调绝不收到上一份旧西游档或 null；显式传目标西游档正常通过
+	var xy_old := _new_xiyou()
+	keep_seen_saves.clear()
+	XState.current = xy_old
+	XTextFix.begin_load(false)
+	var load_xy2xy_omit := XXmasRecords.lobby_keep_event(4, XXmas.EV_TREE)
+	var load_xy2xy_omit_calls := keep_seen_saves.size()
+	var load_xy2xy_explicit := XXmasRecords.lobby_keep_event(4, XXmas.EV_TREE, xy)
+	XTextFix.end_load()
+	XState.current = null
+	XTextFix.begin_load(false)
+	var load_cold_omit := XXmasRecords.lobby_keep_event(4, XXmas.EV_TREE)
+	var load_cold_omit_calls := keep_seen_saves.size()
+	var load_cold_explicit := XXmasRecords.lobby_keep_event(4, XXmas.EV_TREE, xy)
+	XTextFix.end_load()
+	_check("lobby_keep_load_no_stale_xiyou_or_null",
+		not load_xy2xy_omit and load_xy2xy_omit_calls == 0
+		and load_xy2xy_explicit and not load_cold_omit and load_cold_omit_calls == 1
+		and load_cold_explicit and keep_seen_saves.size() == 2
+		and is_same(keep_seen_saves[0], xy) and is_same(keep_seen_saves[1], xy)
+		and not is_same(keep_seen_saves[0], xy_old),
+		[load_xy2xy_omit, load_xy2xy_omit_calls, load_xy2xy_explicit, load_cold_omit, load_cold_omit_calls, load_cold_explicit, keep_seen_saves.size()])
+
 	XXmas.ENABLED = true
 	XXmasRecords.reset_all()
 	XXmasRecords.reload_lobby_map()
