@@ -80,8 +80,8 @@
 ## 参考白名单
 
 - 西游大厅首轮参考由 Map004 及其图块实绘。最终用实际四阶主大厅 `content/lobby/` 的 `hall_stage4_backdrop.png`、`hall_stage4_foreground.png`、`hall_stage4_void_bg.png`、`hall_stage4_roots.png`、`hall_stage4_runoff.png`、`hall_stage4_vortex_abyss.png`、`hall_stage4_vortex_core.png`。
-- 游戏转换产物 `modes/xiyou/generated/` 下，圣诞老人用 `img/characters/People13.png` 的方桌大厅闭关 NPC 对照规格和帧序；战斗尺寸读取守层者里德的 `img/sv_actors/Actor11_1.png` 和敌人单图入口，里德待机作为原尺寸人物标尺。
-- 图标参考 `img/system/IconSet_2.png` 暴风雪短靴、雪崩长袍，`img/system/IconSet_3.png` 嘶风逐日驹，`img/system/IconSet_4.png` 定海神铁、白马。称号只读取 `content/fest/` 既有图的尺寸。
+- 下列参考来自 `modes/xiyou/generated/`。`img/characters/` 的 `People13.png` 中，方桌大厅闭关 NPC 用于核对圣诞老人的规格和帧序。`img/sv_actors/` 的 `Actor11_1.png` 中，守层者里德待机图用作原尺寸人物标尺，战斗规格以敌人单图入口为准。
+- 物品格参考同一转换目录的 `img/system/`。`IconSet_2.png` 取暴风雪短靴和雪崩长袍，`IconSet_3.png` 取嘶风逐日驹，`IconSet_4.png` 取定海神铁和白马。称号只读取 `content/fest/` 既有图的尺寸。
 - 剩余素材使用文字提示独立生成。下列文件在本工作树的 `03_再刷重制_Godot/04_验证/本地结果/T805/`，由协调拷走给 Kyo 复看。
 
 | 预览 | 文件 |
