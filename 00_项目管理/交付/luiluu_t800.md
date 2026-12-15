@@ -86,3 +86,41 @@
 - `2d977da3c` 专项 xiyou_xmas_rewards
 - `333fce683` 专项偶发修正
 - 本提交：交付单
+
+## R1 返修（cc，2026-12-15；对应小o 复核 `T800_复核.md` d7581707）
+
+本单配 cc claude-opus-5-5＋medium：原执行方返修，随机流隔离。
+
+### P2-1 圣诞取数改独立随机流
+
+- `XBattleRandom.xmas_for(key)`（`battle_random.gd`）：没钉住（西游档）时每个键一条 `derive(master_seed, "xmas|" + key)` 的独立流（domain `xmas`），不再从共享 `reward` 取数；钉住（天启篇）时照旧 `reward_for(key)`，圣诞结算在启封档本来就关着，行为不变。
+- 快照：只在用过圣诞子流时多一个 `xmas` 键，没用过的与原来逐字节相同；`restore` 认这个键（domain 须为 `xmas`）。
+- `xmas_rewards.gd` 三处（4 件多掷、6 件上浮、树顶坐骑）`reward_for` → `xmas_for`，键名不变。
+- **`battle_logic.gd` 没动**（T802 可直接合）。
+- 回归（`xiyou_xmas_rewards` 第七节）：第二层深渊（图 38）、穿 4 件、表外首领倒下即发锁着（真走 `resolve_collapses` 上锁）→ `rewards` → `grant`。共享奖励流用替身：关圣诞时赐福那一次及之前给 0、之后给 0.5。开／关圣诞结算：共享流取数序列（序号、原因、事件）逐条相同；赐福都读第 7 个值、显示 1 件、入包 1 件；圣诞子流另有取数，关时为 0；快照往返与「按种子重建取数相同、不碰 reward」。
+- 反向验证：临时让 `xmas_for` 一律返回共享流，5 条挂，其中 `iso_king_same_value` 读到 `[6,9,1,0,…]`，即复核说的「第 7 个值 → 第 10 个值，入包 1 → 0」；已还原。
+
+### P3-1 套装效果接正式详情
+
+- `XXmasRewards.suit_note_view(obj)`：照 T778 招牌套写法把 2／4／6 件三行（`suit_lines`，文字未改）以 `<pos=APs …>` 追加进备注；`help_card.gd` `_content` 在 `signature_note_view` 后加一行调用，`detail_rows`（`gear_detail.gd`、`skin_gear_detail.gd`）与 `content`（悬浮说明卡）都走这里。启封档、不是套装 351 件、套装记录没登记的原样返回。
+- 显示顺序 2→4→6（APs 后插在前，所以倒着追加）。旧 `XGearInfo.details` 不读备注，不会重复。
+- 专项第八节：帽子的正式详情、说明卡都有三档、各只出现一次、顺序对；普通防具 `suit_note_view` 原样。
+- **玩家可见文字待小A 审**：三行原文见 `xmas_rewards.gd` `suit_lines`，渲染出来是「套装：圣诞老人套装（2件）掉落率 +30%（只算出战的人）」「（4件）全属性 +10%；掉落率改为 +60%；打败首领多掷一次掉落」「（6件）全属性再 +25%；掉到的装备有 15% 几率品质上浮一档（最高不朽）」。
+
+### 天启篇
+
+- 零改动：`xmas_for` 钉住分支即原调用；`suit_note_view` 启封档首行返回。
+
+### 验证（本机，Godot 并发 2）
+
+- `语法检查.py` 0 问题；`发行空壳.py check` 通过（116 个脚本，1284 个函数都有）。
+- xiyou_xmas_rewards 86/86、xiyou_battle_drop 19/19、xiyou_t683_abyss_drop_lock 23/23、xiyou_elemental_king 1107/1107、xiyou_determinism 372/372。
+- `检查.sh --affected 1c873170b --cloud` 通过：云端选测提交 `cf79670bc`（增量基准 2d977da3c，173 个场景、3 片，16 个沿用车道结果），事件对照空绿无基线外新增。Run：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/49582828044
+
+### R1 提交
+
+- `3050ebf9e` P2-1 独立子流＋隔离回归
+- `cf79670bc` P3-1 套装行接正式详情
+- 本提交：交付单 R1 节
+
+可合并（待换家复核 R1）。
