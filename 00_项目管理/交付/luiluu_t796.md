@@ -130,7 +130,27 @@
   - `tests/xiyou_xmas_core.gd` 加强 `_test_tianqi_zero_impact_fixture()`：对比完整 Map004 序列化与全事件关键字段摘要（`slot/id/name/x/y/note/pages`），注册计数型 `cache_extra` 后验证启封档连续两次读 Map004 回调执行 0 次、未触发自动发现且返回同一缓存对象（`is_same`），并覆盖「西游活动日读图 → 切 12-19 活动前仅调 `clear_cache()` → 恢复干净原图」。
   - 同步补齐 P2-2 混用入口 3 组回归（先 `XDB.rec` 后默认 `out_rec`、先默认 `has_out_rec` 后 `XDB.rec`、自定义表与真表隔离）及 P2-3 `lobby_keep_event()` 省略 `s`／显式 `xy`／显式 `tq`／空档对比回归（共 56/56 断言）。
 
+## R2
+
+依据小o R1 复核报告 `协作交接/核查报告/T796_复核.md`「R1」节仅余 1 条返修（P2-3 读档期间默认档回归）极窄定点修复，**未改动任何其他文件，18 个公共函数签名保持 100% 不变**（T797／T798／T799／T804 均无须调整）：
+
+- **P2-3 读档期间默认参数目标档守卫（`modes/xiyou/core/xmas_records.gd` `lobby_keep_event`）**：
+  - 显式传入 `s` 时保持 `XXmas.lobby_visible(s)` 守卫并将 `s` 传给回调；
+  - 省略 `s`（`s == null`）时恢复 `XXmas.current_lobby_visible()` 目标档守卫（感知 `XTextFix._loading_tq`），并在处于 `XState.from_dict()` → `_become_current()` 读档过渡期（`XTextFix._loading_tq != null`）直接拒绝，既拦截「西游当前档读启封档」不触发自动发现与圣诞回调，也防止读西游档过渡期因默认路径拿不到正在构造的目标档对象而误将上一份档（启封、旧西游或 `null`）传给回调（读档期需要判定时由调用方显式传目标档 `s`）；非读档期省略 `s` 照旧将有效西游档 `XState.current` 传给回调。
+- **专项回归夹具（`tests/xiyou_xmas_core.gd` Step 9）**：
+  - 复现小o 12-24 夹具并补齐 3 组读档过渡期断言（`lobby_keep_load_xy_to_tq_guard`、`lobby_keep_load_tq_to_xy_guard`、`lobby_keep_load_no_stale_xiyou_or_null`）：覆盖西游→启封（`begin_load(true)` 省略 `s` 与显式传 `tq` 均拒绝、未触发自动发现且回调 0 次）、启封→西游（`begin_load(false)` 省略 `s` 拒绝且回调 0 次、显式传 `xy` 放行并收到 `xy`）、旧西游→新西游与冷启动 `null`→西游（省略 `s` 拒绝绝不传旧西游或 `null`、显式传 `xy` 通过），总断言数由 56 增至 59。
+
 ## 验证
+
+### R2 本机验证（前台串行，独立临时 HOME＋`--audio-driver Dummy`；Godot 并发 ≤ 1）
+
+- `python3 03_再刷重制_Godot/07_开发环境/语法检查.py`：1455 个 `.gd`，0 个问题
+- `python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check`：116 个脚本，1284 个函数都有（退出码 0）
+- `python3 03_再刷重制_Godot/07_开发环境/工具回归.py`：25/25 全部通过
+- 派单指定三项本机 Godot 场景（串行）：
+  - `xiyou_xmas_core`：59/59 通过（退出码 0）
+  - `xiyou_tianqi_save`：82/82 通过（退出码 0）
+  - `xiyou_save_cold_load`：27/27 通过（退出码 0）
 
 ### R1 本机验证（前台串行，全部带 `--audio-driver Dummy` 与独立临时 HOME；Godot 并发 ≤ 1）
 
@@ -163,3 +183,5 @@
 - `da2608767` T796 圣诞A：公共状态、日历、表外注册与大厅覆盖路由（天启篇零影响）
 - `b1172975b` T796 交付单：圣诞A 公共状态、日历、表外注册与大厅覆盖路由
 - `f16a05867` T796 R1 返修：修大厅清缓存与不可见回调、表外构造器共享表解析、keep_event 档参数传递并加强零影响夹具
+- `ed7797adc` T796 交付单：追加 R1 返修记录、I 卡接入路径与本机验证结果
+- `ec7bbdbdb` T796 R2 返修：恢复 lobby_keep_event 读档期间默认参数目标档守卫并补回归夹具
