@@ -77,3 +77,30 @@
 - `3b66b70fe` T799 圣诞D：树根／树顶六场、噬冬古树挂树与机制败北、原地再战
 - `d865a209a` T799 交付单
 - 本提交 T799 交付单：补云端选测结果
+
+## R1 返修（小o 复核 `协作交接/核查报告/T799_复核.md`，P1×2、P2×4、P3×2）
+
+先并入 T796 R1（`ed7797adc`，合并提交 `fe50bfd15`）。返修代码提交 `3b12a4f94`。逐条：
+
+| 条 | 改法 | 覆盖 |
+| --- | --- | --- |
+| P1-1 B/D 入口参数 | 以 B 卡 `XXmasLobby._enter_trial` 的找法为准：新增 `XXmasTrial.enter_root(host, s)`、`enter_top(host, s)`，`enter(host, s, branch := "")` 加第三参。带分路时直接进选档，不再问树根／树顶；不带分路时照旧自己问。T796 交付单没有写 D 入口签名，所以没有冲突。 | `r1_entry_methods` 验参数个数（2／2／3）；`r1_entry_{root,top}_{named,unified}` 四条验两路都直接选档开战。`r1_lobby_real_{root,top}` 用真 `XXmasLobby._enter_trial` 跑两路首战＋再战，查到本分支没有 B 卡时打 SKIP；**合并 T797 后会自动跑**，归总装合并时确认。 |
+| P1-2 流萤免疫刷新抹掉冻住 | 被挂队员身上记 `XXmasTreeBattle.HUNG_META`。`forced(b, id)` 让 `XLiuying.after_refresh`（飞萤负面免疫）和 `XResourceContext._refresh_base`（状态抵抗）都放过这个状态。放人、被挂的人倒下、收场时摘掉标记。 | `r1_liuying_*` 四条：真流萤（招募＋学飞萤＋`XLiuying.start_battle` 给免疫）在免疫中被挂，再刷新一次后冻住和免疫都还在；`can_move` 为假，不进 `current_order`／`next_order`，败北判定与「全员被挂且冻住」一致，收场摘干净。反向验证：拿掉豁免后这几条失败。 |
+| P2-1 定星被消耗、世界随机流 | `_hang_state` 不再走普通 `_state_add`：直接 `add_new_state`（含 onRestrict）＋固定 `state_turns=1`＋标脏＋刷新，不经负面免疫、暴君、异化绝缘、定星这些拦截器，也不掷时长。 | `r1_xuan_in_battle`、`r1_hang_keeps_dingxing`：璇在队、给被挂者登记定星，挂完定星仍在。`r1_hang_no_world_rng`：世界流和本场流快照都不变，回合数为 1。 |
+| P2-2 直接回血 | `XResourceContext.gain` 正向 HP 先问 `XXmasTreeBattle.blocks_heal(b)`，被挂着就不回（心钢每轮回血、`gain_hp` 都走这里）。扣血照常。 | `r1_hung_no_direct_heal`（+100 前后 HP 不变）、`r1_hung_still_takes_loss`、`r1_released_heals_again`。反向验证：拿掉守卫后失败（260→360，与复核实测同型）。 |
+| P2-3 冻枝继承反击／再生、血量口径 | 冻枝只留属性有效度（11）和防御／魔防比率（21 的 3、5）。反击、再生、闪避、命中、攻击属性都不带，备注 meta 只留 `Element Absorb`。开战时按古树**实战**最大生命（含难度倍率、人数增益等）×3% 用 paramPlus 补齐，本场固定。 | `r1_branch_no_counter_regen_hp3pct`：三档冻枝 traits 只剩上述两类；反击率、HP 再生为 0；开战 mhp＝hp＝floor(古树 mhp×0.03)。原 `six_troops_three_tiers` 表面板断言不变。**要 Kyo 过目**：闪避也一起去掉了（复核说保留防御与抗性，闪避算不算可议）。 |
+| P2-4 连续再战覆盖战后预约 | `run` 每场打完先 `_drain_reserved`：大厅事件占着 busy 时，就地跑单槽里的预约公共事件（1308 战斗结束变量清除），跑法同藏宝图批量（先清槽再执行，链式上限 8），再问是否再战。 | `r1_rematch_drains_each`：胜、逃、胜三场连打，每场都跑一次 1308，最后槽空。`r1_real_map_drain_{0,1}`：真 `XMapScene`（5 号图）在 busy 中，地图自己的 `run_reserved_common_event` 不消费；`_drain_reserved` 跑掉 1308，变量 1204 从 77 清到 0，busy 不动，胜和逃各一次。**未做**：真大厅事件里实打两场完整战斗（要 B 卡入口和自动战斗，合并 T797 后由 `r1_lobby_real_*` 加上替身战斗覆盖流程）。 |
+| P3-1 普通战收场遍历全队 | `XXmasTreeBattle.end` 没有本场挂树账就直接返回，不碰队伍。 | `r1_plain_end_short_circuit`：西游普通战（手放的残留状态原样保留）→ 启封普通战（无上下文）→ 西游普通战（无挂树账、队员无标记）。 |
+| P3-2 场次与存档校验 | `run` 开打前登记 `_armed`（场次号＋敌群＋存档弱引用），`battle_setup` 认领后在上下文里盖场次号。打完只兑现场次号、敌群对得上，并且当前档仍是这份档的快照；对不上（快照丢失、替身没开真战斗、中途换档）时**不计胜、不发结束事件**，也不接着开。开打前当前档不是这份档则不开。去掉了「无上下文临时合成」的退路。 | `r1_no_snapshot_not_counted`、`r1_fake_battle_not_counted`、`r1_swapped_save_not_counted`、`r1_cross_date_counted_by_snapshot`（01-02 开打、01-03 收场仍按 01-02 快照计）。原 `_flow` 的替身改成真建 `XBattleLogic` 留快照。 |
+
+### 留给别的卡
+
+- 冠军之路 `XFestRoad.run` 也是同一协程连打，有同样的单槽预约覆盖问题（P2-4 同型）。不在本卡范围，写进「可优化」，由总装派给庆典线。
+- B 卡真大厅入口的整链覆盖（`r1_lobby_real_*`）要等 T797 合并后才跑，见上表。
+
+### R1 验证（本机，Godot 并发 2）
+
+- `语法检查.py` 1458 个 .gd，0 个问题；`发行空壳.py check` 退出码 0
+- `xiyou_xmas_trial` 67/67（另有 1 条 SKIP：`r1_lobby_real`，本分支没有 B 卡）、`xiyou_otb` 34/34、`xiyou_fest_road` 66/66
+- 相关专项：`xiyou_xmas_core` 56/56、`xiyou_liuying` 144/144、`xiyou_liuying2` 188/188、`xiyou_liuying3` 50/50、`xiyou_xuan_battle` 272/272、`xiyou_guyu_battle` 1638/1638、`xiyou_state_operation` 1431/1431、`xiyou_shield_ledger` 232/232、`xiyou_state_effects` 32816/32816（日志 `04_验证/本地结果/并行测试/20261215_120115_61yj_osh`）
+- 选测（基准 `5d6ab12db`）列出的其余场景没有在本机跑，按派单不等云端
