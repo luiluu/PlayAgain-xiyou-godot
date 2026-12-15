@@ -1010,6 +1010,59 @@ static func note_cast(logic, u, skill: Dictionary, mp_paid: float) -> void:
 	f.mp_paid = maxf(0.0, mp_paid)
 
 
+## #187 不死蚩尤（6 件）核心反伤结算：受敌人直接攻击反弹 30%（无视防、不暴击、每回合最多 3 次、单次 ≤15% 最大生命；派生／反伤／反击／DOT 不触发）
+static func _apply_chiyou_reflect(logic, st: Dictionary, u, dt: XActor, hp_dealt: float, r: Dictionary) -> void:
+	var cy := _active_sig_cfg(dt, "chiyou")
+	var rpct := int(cy.get("reflect_pct", 0))
+	if rpct <= 0:
+		return
+	var max_t := int(cy.get("reflect_max_per_turn", 3))
+	var cap_pct := int(cy.get("reflect_cap_mhp_pct", 15))
+	var rec: Dictionary = st.chiyou_turn.get(dt, {"turn": -1, "count": 0})
+	if int(rec.turn) != int(logic.turn):
+		rec = {"turn": int(logic.turn), "count": 0}
+	if int(rec.count) >= max_t:
+		return
+	var raw_ref := floorf(hp_dealt * float(rpct) / 100.0)
+	var cap_ref := floorf(float(dt.mhp) * float(cap_pct) / 100.0)
+	var ref := minf(raw_ref, cap_ref)
+	if ref <= 0.0:
+		return
+	rec.count = int(rec.count) + 1
+	st.chiyou_turn[dt] = rec
+	st.extra_depth = int(st.extra_depth) + 1
+	var net: float = float((u as XBattler).absorb_shield(ref))
+	if net > 0.0:
+		u.hp = maxf(0.0, float(u.hp) - net)
+	u.refresh_resources()
+	if u.hp <= 0.0 and u.is_dead():
+		logic._die(u)
+		r["user_died"] = true
+	st.extra_depth = maxi(0, int(st.extra_depth) - 1)
+	r["chiyou_reflect"] = float(r.get("chiyou_reflect", 0.0)) + ref
+	_sig_bump(st, "chiyou_reflect_hits")
+	_sig_add_float(st, "chiyou_reflect_dmg", ref)
+
+
+## T778 R3（P1-2）：四骑士主技能直伤结算后补齐 #187 不死蚩尤（6 件）反伤挂点（仅 direct 为真且敌人对我方造成有效直接伤害；机制追加段 follow 不触发）
+static func after_horseman_strike(logic, u, skill: Dictionary, t, r: Dictionary, direct: bool) -> void:
+	if not direct or not _sig_active(logic) or u == null or t == null or skill.is_empty():
+		return
+	var st := _sig_store(logic)
+	if int(st.extra_depth) > 0:
+		return
+	if bool(r.get("missed", false)) or bool(r.get("evaded", false)):
+		return
+	if _is_non_direct_context(logic) or bool(r.get("reflected", false)) or bool(r.get("counter", false)):
+		return
+	var dt: XBattler = r.get("hit_target", t) if r.get("hit_target") is XBattler else t
+	var dmg_type := int((skill.get("damage", {}) as Dictionary).get("type", 0))
+	var hp_skill := dmg_type in [1, 5]
+	var hp_dealt := float(r.get("hp", 0.0))
+	if u is XEnemy and dt is XActor and hp_skill and hp_dealt > 0.0 and u.is_alive():
+		_apply_chiyou_reflect(logic, st, u, dt as XActor, hp_dealt, r)
+
+
 ## 每次 apply 后：幸运女神、蚩尤反伤、奥数回蓝与余波、冰冷减速与击杀、云压易伤、九天玄女驱散与神赐
 static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 	if not _sig_active(logic) or u == null or t == null or skill.is_empty():
@@ -1044,33 +1097,7 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 
 	# 3. #187 不死蚩尤（6 件）：仅受敌人直接攻击反弹 30%（无视防、不暴击、每回合最多 3 次、单次 ≤15% 最大生命；派生／反伤／反击／DOT 不触发）
 	if not non_direct and u is XEnemy and dt is XActor and hp_skill and hp_dealt > 0.0 and not immune and u.is_alive():
-		var cy := _active_sig_cfg(dt, "chiyou")
-		var rpct := int(cy.get("reflect_pct", 0))
-		if rpct > 0:
-			var max_t := int(cy.get("reflect_max_per_turn", 3))
-			var cap_pct := int(cy.get("reflect_cap_mhp_pct", 15))
-			var rec: Dictionary = st.chiyou_turn.get(dt, {"turn": -1, "count": 0})
-			if int(rec.turn) != int(logic.turn):
-				rec = {"turn": int(logic.turn), "count": 0}
-			if int(rec.count) < max_t:
-				var raw_ref := floorf(hp_dealt * float(rpct) / 100.0)
-				var cap_ref := floorf(float(dt.mhp) * float(cap_pct) / 100.0)
-				var ref := minf(raw_ref, cap_ref)
-				if ref > 0.0:
-					rec.count = int(rec.count) + 1
-					st.chiyou_turn[dt] = rec
-					st.extra_depth = int(st.extra_depth) + 1
-					var net: float = float((u as XBattler).absorb_shield(ref))
-					if net > 0.0:
-						u.hp = maxf(0.0, float(u.hp) - net)
-					u.refresh_resources()
-					if u.hp <= 0.0 and u.is_dead():
-						logic._die(u)
-						r["user_died"] = true
-					st.extra_depth = maxi(0, int(st.extra_depth) - 1)
-					r["chiyou_reflect"] = float(r.get("chiyou_reflect", 0.0)) + ref
-					_sig_bump(st, "chiyou_reflect_hits")
-					_sig_add_float(st, "chiyou_reflect_dmg", ref)
+		_apply_chiyou_reflect(logic, st, u, dt as XActor, hp_dealt, r)
 
 	# 4. 我方进攻类触发：#164 奥数璀璨、#196 冰冷套装、#210 云压套装
 	if u is XActor and dt is XEnemy and dmg_skill and not immune:

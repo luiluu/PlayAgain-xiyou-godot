@@ -3041,7 +3041,7 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 	return logs
 
 
-## T778 R1／R2（P1-2）：区分敌人直接攻击与机制直扣／四骑士机制追加段（供蓝染 MP 代伤识别直接伤害）
+## T778 R1／R2／R3（P1-2）：区分敌人直接攻击与机制直扣／四骑士机制追加段（供蓝染 MP 代伤与不死蚩尤反伤识别直接伤害）
 const _HORSEMAN_DERIVED_KINDS := ["follow"]
 var _horseman_root_kind := ""
 var _horseman_direct := false
@@ -3073,7 +3073,8 @@ func horseman_strike(u: XBattler, t: XBattler, skill: Dictionary, value: float, 
 		"success": true, "hp": 0.0, "mp": 0.0, "tp": 0.0, "record_hp": 0.0, "added": [], "removed": [], "died": false}
 	_action_resources.result(t).critical = critical
 	var prev_hm := _horseman_direct
-	_horseman_direct = _is_horseman_direct(u, skill)
+	var hm_direct := _is_horseman_direct(u, skill)
+	_horseman_direct = hm_direct
 	execute_hp_damage(u, t, value, false)
 	_horseman_direct = prev_hm
 	var result := _action_resources.result(t)
@@ -3089,6 +3090,7 @@ func horseman_strike(u: XBattler, t: XBattler, skill: Dictionary, value: float, 
 	if t.hp <= 0.0 and t.is_dead():
 		_die(t)
 		r.died = true
+	XTianqiSuits.after_horseman_strike(self, u, skill, t, r, hm_direct)  # T778 R3（P1-2）：四骑士主技能直伤补齐不死蚩尤 6 件反伤挂点（机制追加段 follow 不触发）
 	r.views = views([t, u])
 	XTianqiWeakAffix.note_hit(self, u, skill, t, r)  # 天启篇弱者专属词条：四骑士主动技的直接命中也发同一个通知（v0.3.1 第二节第 2 条）
 	XTianqiBrandRealm.after_hit(self)  # 天启篇逆命境底（T514 核 P1-1）

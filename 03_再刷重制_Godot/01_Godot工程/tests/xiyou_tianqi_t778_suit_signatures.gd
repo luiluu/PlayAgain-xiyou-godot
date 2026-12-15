@@ -949,11 +949,13 @@ func _run() -> void:
 		and _near(float(st_after_red.get("aizen_mp_paid", 0.0)), 0.0, 0.5) \
 		and int(st_after_red.get("chiyou_reflect_hits", 0)) == 0 \
 		and _near(kn.hp, kn_hp0, 0.5)
-	# ② 正例：勇者正式 act 放主伤害技能「现在一切结束了」（finale，全体物理主伤）
+	# ② 正例：勇者正式 act 放主伤害技能「现在一切结束了」（finale，全体物理主伤）→ 蓝染代伤且不死蚩尤 6 件逐人触发反伤
 	for ha in hm_lg.actors:
 		ha.hp = ha.mhp
 		ha.mp = 500.0
 		ha.shield = 0.0
+	kn.shield = 0.0
+	var kn_hp_before_fin := kn.hp
 	var k_death := XTianqiHorsemen.knight("death")
 	var sk_hm_finale := XTianqiHorsemen._skill("finale", "现在一切结束了", 2, 1, float(k_death.finale.coef), false, int(k_death.finale.get("element", 0)))
 	var fin_logs := hm_lg.act(kn, sk_hm_finale, null)
@@ -961,16 +963,30 @@ func _run() -> void:
 	var st_after_fin := XTianqiSuits.sig_stats(hm_lg)
 	var fin_aizen_cnt := int(st_after_fin.get("aizen_triggers", 0))
 	var fin_aizen_paid := float(st_after_fin.get("aizen_mp_paid", 0.0))
+	var fin_chiyou_cnt := int(st_after_fin.get("chiyou_reflect_hits", 0))
+	var fin_chiyou_dmg := float(st_after_fin.get("chiyou_reflect_dmg", 0.0))
+	var fin_exp_ref_sum := 0.0
+	var fin_each_ref_ok := true
+	for fh in fin_hits:
+		var ft: XActor = fh.get("target")
+		var fhp := float(fh.get("hp", 0.0))
+		var exp_fref := minf(floorf(fhp * 0.30), floorf(float(ft.mhp) * 0.15))
+		fin_exp_ref_sum += exp_fref
+		if exp_fref <= 0.0 or not _near(float(fh.get("chiyou_reflect", 0.0)), exp_fref, 0.5):
+			fin_each_ref_ok = false
 	var fin_all_mp_spent := true
 	for ha in hm_lg.actors:
 		if ha.mp >= 500.0:
 			fin_all_mp_spent = false
-	var main_skill_aizen_ok := fin_hits.size() == hm_lg.actors.size() and fin_aizen_cnt == hm_lg.actors.size() and fin_aizen_paid > 0.0 and fin_all_mp_spent
-	# ③ 同动作分离：勇者正式 act 放 1 段「神圣剑」（holy_sword，主伤 1 段 + _follow_up 追加 1 段）→ 蓝染仅因主伤触发 +1，不为追加普攻触发
+	var main_skill_aizen_ok := fin_hits.size() == hm_lg.actors.size() and fin_aizen_cnt == hm_lg.actors.size() and fin_aizen_paid > 0.0 and fin_all_mp_spent \
+		and fin_chiyou_cnt == hm_lg.actors.size() and fin_each_ref_ok and _near(fin_chiyou_dmg, fin_exp_ref_sum, 0.5) and _near(kn_hp_before_fin - kn.hp, fin_exp_ref_sum, 0.5)
+	# ③ 同动作分离：勇者正式 act 放 1 段「神圣剑」（holy_sword，主伤 1 段 + _follow_up 追加 1 段）→ 蓝染与蚩尤仅因主伤段各触发 +1，不为追加普攻触发
 	for ha in hm_lg.actors:
 		ha.hp = ha.mhp
 		ha.mp = 500.0
 		ha.shield = 0.0
+	kn.shield = 0.0
+	var kn_hp_before_sw := kn.hp
 	var hm_target: XActor = hm_lg.actors[0]
 	var sk_hm_sword := XTianqiHorsemen._skill("holy_sword", "神圣剑", 1, 1, float(k_death.holy_sword.coef), false, int(k_death.holy_sword.get("element", 0)))
 	var sw_logs := hm_lg.act(kn, sk_hm_sword, hm_target)
@@ -978,14 +994,82 @@ func _run() -> void:
 	var sw_follow_hits := sw_logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and str((x.get("skill", {}) as Dictionary).get("tianqi_horseman", "")) == "follow")
 	var st_after_sw := XTianqiSuits.sig_stats(hm_lg)
 	var sw_aizen_delta := int(st_after_sw.get("aizen_triggers", 0)) - fin_aizen_cnt
-	var sw_main_only_ok := sw_main_hits.size() == 1 and float(sw_main_hits[0].get("hp", 0.0)) > 0.0 \
+	var sw_chiyou_delta := int(st_after_sw.get("chiyou_reflect_hits", 0)) - fin_chiyou_cnt
+	var sw_chiyou_dmg_delta := float(st_after_sw.get("chiyou_reflect_dmg", 0.0)) - fin_chiyou_dmg
+	var sw_main_hp := float(sw_main_hits[0].get("hp", 0.0)) if not sw_main_hits.is_empty() else 0.0
+	var sw_exp_ref := minf(floorf(sw_main_hp * 0.30), floorf(float(hm_target.mhp) * 0.15))
+	var sw_main_only_ok := sw_main_hits.size() == 1 and sw_main_hp > 0.0 \
 		and sw_follow_hits.size() == 1 and float(sw_follow_hits[0].get("hp", 0.0)) > 0.0 \
-		and sw_aizen_delta == 1 and hm_target.mp < 500.0
-	hm_lg.end_battle(0)
-	XState.current = lg.state
+		and sw_aizen_delta == 1 and hm_target.mp < 500.0 \
+		and sw_chiyou_delta == 1 and sw_exp_ref > 0.0 \
+		and _near(float(sw_main_hits[0].get("chiyou_reflect", 0.0)), sw_exp_ref, 0.5) \
+		and _near(float(sw_follow_hits[0].get("chiyou_reflect", 0.0)), 0.0, 0.5) \
+		and _near(sw_chiyou_dmg_delta, sw_exp_ref, 0.5) \
+		and _near(kn_hp_before_sw - kn.hp, sw_exp_ref, 0.5)
 	_check("r2_p1_2_horseman_follow_vs_main",
 		red_follow_blocked and main_skill_aizen_ok and sw_main_only_ok,
-		[red_follow_blocked, follow_hit_hp, follow_all_mp_500, st_after_red, main_skill_aizen_ok, fin_aizen_cnt, fin_aizen_paid, sw_main_only_ok, sw_aizen_delta])
+		[red_follow_blocked, follow_hit_hp, follow_all_mp_500, st_after_red, main_skill_aizen_ok, fin_aizen_cnt, fin_chiyou_cnt, fin_exp_ref_sum, sw_main_only_ok, sw_aizen_delta, sw_chiyou_delta, sw_exp_ref, sw_chiyou_dmg_delta])
+
+	# 22. R3 返修回归（P1-2 骑士主伤蚩尤反伤专项：每回合最多 3 次、单次 ≤15% 最大生命、以及红宝石追加普攻对纯蚩尤佩戴者反伤为 0）：
+	for ha in hm_lg.actors:
+		_wear(ha, [[187, 6]])
+		ha.recover_all()
+		ha.shield = 0.0
+	kn.shield = 0.0
+	hm_lg.turn += 1
+	var cy_hits_0 := int(XTianqiSuits.sig_stats(hm_lg).get("chiyou_reflect_hits", 0))
+	var kn_hp_r3_red := kn.hp
+	var r3_red_logs := hm_lg.act(kn, sk_hm_red, null)
+	var r3_red_follow := r3_red_logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and str((x.get("skill", {}) as Dictionary).get("tianqi_horseman", "")) == "follow")
+	var r3_red_zero := r3_red_follow.size() == 1 and float(r3_red_follow[0].get("hp", 0.0)) > 0.0 \
+		and _near(float(r3_red_follow[0].get("chiyou_reflect", 0.0)), 0.0, 0.5) \
+		and int(XTianqiSuits.sig_stats(hm_lg).get("chiyou_reflect_hits", 0)) == cy_hits_0 \
+		and _near(kn.hp, kn_hp_r3_red, 0.5)
+	# 4 段神圣剑（+1 段 follow）同回合打同一不死蚩尤 6 件佩戴者 → 仅前 3 段主伤触发反伤，第 4 段受每回合 3 次上限拦下，follow 亦为 0
+	hm_lg.turn += 1
+	var cy_hits_1 := int(XTianqiSuits.sig_stats(hm_lg).get("chiyou_reflect_hits", 0))
+	var kn_hp_r3_sw4 := kn.hp
+	var sk_hm_sword4 := XTianqiHorsemen._skill("holy_sword", "神圣剑", 1, 4, float(k_death.holy_sword.coef), false, int(k_death.holy_sword.get("element", 0)))
+	var sw4_logs := hm_lg.act(kn, sk_hm_sword4, hm_target)
+	var sw4_main := sw4_logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and str((x.get("skill", {}) as Dictionary).get("tianqi_horseman", "")) == "holy_sword")
+	var sw4_follow := sw4_logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and str((x.get("skill", {}) as Dictionary).get("tianqi_horseman", "")) == "follow")
+	var sw4_exp_sum := 0.0
+	var sw4_each_ok := sw4_main.size() == 4 and sw4_follow.size() == 1
+	if sw4_each_ok:
+		for idx in range(4):
+			var hh: Dictionary = sw4_main[idx]
+			var hhp := float(hh.get("hp", 0.0))
+			var exp_r := minf(floorf(hhp * 0.30), floorf(float(hm_target.mhp) * 0.15)) if idx < 3 else 0.0
+			sw4_exp_sum += exp_r
+			if (idx < 3 and exp_r <= 0.0) or not _near(float(hh.get("chiyou_reflect", 0.0)), exp_r, 0.5):
+				sw4_each_ok = false
+		if not _near(float(sw4_follow[0].get("chiyou_reflect", 0.0)), 0.0, 0.5):
+			sw4_each_ok = false
+	var sw4_turn_cap_ok := sw4_each_ok \
+		and int(XTianqiSuits.sig_stats(hm_lg).get("chiyou_reflect_hits", 0)) - cy_hits_1 == 3 \
+		and _near(kn_hp_r3_sw4 - kn.hp, sw4_exp_sum, 0.5)
+	# 单次上限 ≤ 自身最大生命 15%：调低目标最大生命使 30% 净伤 > 15% MHP，验证神圣剑主伤反伤精确被夹在 15% MHP
+	hm_lg.turn += 1
+	var cap_actor: XActor = hm_lg.actors[1]
+	cap_actor.add_param(0, -20000000.0)
+	cap_actor.recover_all()
+	cap_actor.shield = 0.0
+	var cap_mhp := float(cap_actor.mhp)
+	var cap_15 := floorf(cap_mhp * 0.15)
+	var kn_hp_r3_cap := kn.hp
+	var cy_hits_2 := int(XTianqiSuits.sig_stats(hm_lg).get("chiyou_reflect_hits", 0))
+	var sw_cap_logs := hm_lg.act(kn, sk_hm_sword, cap_actor)
+	var sw_cap_main := sw_cap_logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and str((x.get("skill", {}) as Dictionary).get("tianqi_horseman", "")) == "holy_sword")
+	var sw_cap_hp := float(sw_cap_main[0].get("hp", 0.0)) if not sw_cap_main.is_empty() else 0.0
+	var sw_cap_ok := sw_cap_main.size() == 1 and floorf(sw_cap_hp * 0.30) > cap_15 and cap_15 > 0.0 \
+		and _near(float(sw_cap_main[0].get("chiyou_reflect", 0.0)), cap_15, 0.5) \
+		and int(XTianqiSuits.sig_stats(hm_lg).get("chiyou_reflect_hits", 0)) - cy_hits_2 == 1 \
+		and _near(kn_hp_r3_cap - kn.hp, cap_15, 0.5)
+	hm_lg.end_battle(0)
+	XState.current = lg.state
+	_check("r3_p1_2_horseman_chiyou_reflect",
+		r3_red_zero and sw4_turn_cap_ok and sw_cap_ok,
+		[r3_red_zero, sw4_turn_cap_ok, sw4_exp_sum, sw_cap_ok, cap_mhp, cap_15, sw_cap_hp, kn_hp_r3_cap - kn.hp])
 
 	# 15. 总开关 SIGNATURES 独立回退与西游档零改动
 	_wear(a, [[201, 3]])
