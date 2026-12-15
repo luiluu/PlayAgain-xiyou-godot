@@ -87,6 +87,9 @@ static func matchup(element: int, body: Array) -> float:
 	return pow(product, 1.0 / body.size())
 
 static func action_elements(item: Dictionary, a: XBattler) -> Array:
+	var xmas_es := XXmasGearBattle.override_action_elements(item, a)
+	if not xmas_es.is_empty():
+		return xmas_es
 	# installDamageElementRuntime：先取被动缓存的属性覆盖（dsPassiveSkill <DamageElements>），没有才用技能自带属性
 	var id := int(a.passive_cache().get("damageElement", 0))
 	if id == 0:
@@ -400,7 +403,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 		"physicalDefenseRate": 1.0, "magicalDefenseRate": 1.0, "physicalDamageMultiplier": 1.0, "magicalDamageMultiplier": 1.0,
 		"flatMitigationRate": 1.0, "healingMultiplier": 1.0, "physicalIncomingPierce": 0.0, "magicalIncomingPierce": 0.0,
 		"resistancePierce": 0.0, "incomingMultiplier": 1.0, "elements": null, "noElement": false, "categoryMax": false,
-		"resistancePierceByElement": XLiuying.pierce_by_element(item, a, _resistance_pierce_by_element(a))}  # 流萤赤染之茧：火穿透取 max(原值, 33)
+		"resistancePierceByElement": XXmasGearBattle.pierce_by_element(item, a, XLiuying.pierce_by_element(item, a, _resistance_pierce_by_element(a)), options)}  # T801 天灾圣诞树自然／寒冰 +30% 穿透；流萤赤染之茧：火穿透取 max(原值, 33)
 	var registry: XModuleRegistry = options.get("moduleRegistry", XModuleRegistry.standard())
 	var rm_cached: Dictionary = {} if options.has("_batch_report") else XRimuru.cached_before(item, a, b, options)
 	var facts: Dictionary
@@ -494,15 +497,19 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 	critical_mult = XTianqiElementEffects.crit_mult(a, critical_mult)  # 天启篇元素效果（T480）遮蔽锋芒：暴击多出的部分 −33%（没挂恒原值）
 	var final_mult := maxf(0.0, 1.0 + float(frame.finalAdd)) * maxf(0.0, float(frame.finalMultiplier))
 	var normal_mult := maxf(0.0, 1.0 + float(frame.normalAdd))
+	var xmas_assim := XXmasGearBattle.assimilation_on(item, a, options)
+	var eff_no_element: bool = frame.noElement and not xmas_assim
 	var explicit = options.get("elements", frame.elements)
 	var es: Array = explicit if explicit != null else action_elements(item, a)
-	if frame.noElement: es = [0]
+	if eff_no_element: es = [0]
 	if es.is_empty():
 		es = [0]
-	es = XTianqiBreaker.extra_elements(a, b, item, es, frame.noElement)  # T773 C2（燃霜）：尊重 frame.noElement，仅允许属性的直击追加火／冰候选（西游档原样）
+	es = XTianqiBreaker.extra_elements(a, b, item, es, eff_no_element)  # T773 C2（燃霜）：尊重 frame.noElement，仅允许属性的直击追加火／冰候选（西游档原样）
 	# v0.62：属性转换时攻击方增伤、固定附加与独立乘区逐项按原属性，目标侧（抗性、克制、固定减伤）按转换后属性；多候选取最高
 	var originals := []
-	if explicit == null and not frame.noElement and conversion_id(item, a) != 0:
+	if xmas_assim:
+		es = [XXmasGearBattle.choose_assimilation_element(b, frame, kind, options)]  # T801 霜木同化：覆盖原元素与普通单系转换，按目标两系有效抗性低者择定自然(6)／寒冰(3)
+	elif explicit == null and not frame.noElement and conversion_id(item, a) != 0:
 		originals = original_elements(item, a)
 		if originals.is_empty():
 			originals = [0]
@@ -526,7 +533,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 	var best_ctx := {}
 	var cands := []
 	var hp_type := int(item.get("damage", {}).get("type", 0)) in [1, 5]  # 去全队 ×6 只动 HP 伤害、HP 吸取（XTianqiNoX6）
-	var deck_phys: bool = not frame.noElement and explicit == null and deck_physical(item, a, not originals.is_empty())  # T449：DECK 下原物理招的无属性候选读物理增伤
+	var deck_phys: bool = not eff_no_element and not xmas_assim and explicit == null and deck_physical(item, a, not originals.is_empty())  # T449：DECK 下原物理招的无属性候选读物理增伤
 	var no_enemy_flat := b is XEnemy and XTianqiLedger.no_enemy_flat_mit_on()
 	for raw_e in es:
 		var e := XTianqiElements.map_element_id(int(raw_e))
@@ -548,6 +555,8 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 					resistance = 1.0 if XGuardianRework.neutral(b) else XGuardianRework.resistance(b, b.element_rate(e))  # 守层者一刀切抗性折进血量（O-402 ELEM）
 					absorb = resistance < 0.0
 					resistance = apply_resistance_pierce(resistance, frame, e)
+					if not absorb and resistance > 0.0:
+						resistance *= XXmasGearBattle.incoming_element_mult(b, e, options)  # T801 雪绒护手：受到寒冰(3)伤害降低（西游档、非吸收）
 					if not absorb and b is XEnemy:
 						resistance = XTianqiRunewordSigs.apply_ritual(a, resistance, "", options)
 						resistance = XTianqiBreaker.apply_elem_res_down(b, e, resistance, options)  # T773 C2（余烬枝）
@@ -562,8 +571,8 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 				if bool(def_info.get("active", false)):
 					cand_defense = _calc_defense(a, b, mode, kind, weights, frame, float(def_info.eff_p_rate), float(def_info.eff_m_rate), pass_att)
 			var match_rate: float = 1.0 if kind == "true" or tq_elem else matchup(e, affinity(b))
-			var bonus: float = 1.0 if frame.noElement or (not originals.is_empty() and oe <= 0) else _module_element_bonus(a, oe, frame)
-			var flat_element := 0.0 if frame.noElement or (not originals.is_empty() and oe <= 0) else _sum_yep(a, "elementAmplifyN", oe, _yep_objects(a))
+			var bonus: float = 1.0 if eff_no_element or (not originals.is_empty() and oe <= 0) else _module_element_bonus(a, oe, frame)
+			var flat_element := 0.0 if eff_no_element or (not originals.is_empty() and oe <= 0) else _sum_yep(a, "elementAmplifyN", oe, _yep_objects(a))
 			var cand_normal_mult: float = maxf(0.0, normal_mult + XTianqiRunewordSigs.open_card_add(a, b, tq_kind, resistance, options) + XTianqiBreaker.weak_hit_add(a, b, e, tq_kind, resistance, options, item))  # T680（2O 扉页）／T773 C2（燃霜火冰弱点增伤进①池）
 			var multiplied: float = (basis + flat_element * mastery_rate * float(frame.skillMultiplier)) * cand_normal_mult * bonus * race.multiplier * final_mult * (1.0 if absorb else growth)
 			var crit: float = 1.0 if absorb else critical_mult
