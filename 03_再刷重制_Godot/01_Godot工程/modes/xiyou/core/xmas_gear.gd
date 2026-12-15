@@ -52,12 +52,13 @@ const ICON_BASE := 350000
 const DEFS := {
 	"weapon:4101": {"name": "天灾圣诞树", "etype": 1, "wtype": 3, "tpl": 1414, "q": Q_IMMORTAL, "req": 70, "focus": [2, 4],
 		"icon_off": 1, "art": "weapon_tree",
-		"fx": ["挂灯：攻击时给敌人挂灯，满三盏炸开，对敌方全体造成一段自然／寒冰伤害",
-			"霜木同化：所有伤害转为自然／寒冰（取敌人抗性较低的一系），自然、寒冰抗性穿透30%"],
-		"desc": "武器\n大厅那棵怪树上折下来的一截。枝头的灯还亮着。"},
+		"fx": ["挂灯：攻击时为敌人挂灯，满三盏引爆，按攻击与魔攻较高者对敌方全体造成一段自然／寒冰伤害",
+			"霜木同化：所有伤害转为自然／寒冰（取敌人抗性较低的一系），自然、寒冰抗性穿透30%且两系伤害提高；其余装备最高单系属性增伤亦转为自然、寒冰加成（每件不重复，不含光环与临时增益）",
+			"不可与圣诞老人的礼物袋同时装备"],
+		"desc": "武器\n大厅那棵古树上折下的一截。枝头的灯还亮着。"},
 	"weapon:4102": {"name": "圣诞老人的礼物袋", "etype": 1, "wtype": 3, "tpl": 1093, "q": Q_LEGEND, "req": 50, "focus": [2, 4],
 		"icon_off": 2, "art": "weapon_gift_bag", "suit": true,
-		"fx": ["圣诞老人套装件", "和天灾圣诞树不能同时装备"],
+		"fx": ["圣诞老人套装件", "不可与天灾圣诞树同时装备"],
 		"desc": "武器\n鼓鼓囊囊，掂着比看着沉。"},
 	"armor:8201": {"name": "圣诞老人的帽子", "etype": 3, "tpl": 3760, "q": Q_LEGEND, "req": 50, "focus": [0, 5],
 		"icon_off": 11, "art": "armor_hat", "suit": true, "fx": ["圣诞老人套装件"], "desc": "头部\n帽尖的绒球有点秃了。"},
@@ -79,7 +80,7 @@ const DEFS := {
 		"icon_off": 23, "art": "armor_snow_gloves", "fx": ["受到的寒冰伤害降低；攻击有几率冰冻"], "desc": "护手\n里子是雪绒，外面结了一层霜。"},
 	"armor:8209": {"name": "姜饼人", "etype": 14, "tpl": 4236, "q": Q_LEGEND, "req": 50, "focus": [0],
 		"icon_off": 24, "art": "armor_gingerbread",
-		"fx": ["随机给队员回血", "穿戴者倒下后，下回合以30%生命复活（每场战斗一次）"], "desc": "灵兽\n缺了一条腿，跑得照样快。"},
+		"fx": ["回合结束时随机为一名受伤队员回复生命", "穿戴者倒下后，下回合以30%生命复活（每场战斗一次）"], "desc": "灵兽\n缺了一条腿，跑得照样快。"},
 	"armor:8210": {"name": "枯冬青花冠", "etype": 12, "tpl": 3008, "q": Q_LEGEND, "req": 50, "focus": [2],
 		"icon_off": 25, "art": "armor_holly_crown", "fx": ["生命越低，攻击越高"], "desc": "护符\n叶子早枯了，刺还在。"},
 	"armor:8211": {"name": "凛冬巨型雪橇犬", "etype": 16, "tpl": 4472, "q": Q_EPIC, "req": 0, "focus": [0, 1, 2, 3, 4, 5, 6, 7],
@@ -97,13 +98,13 @@ const DEFS := {
 		"desc": "坐骑\n后座还堆着没送完的礼物。"},
 	"armor:8215": {"name": "圣冬雪夜灵影", "etype": 16, "tpl": 4472, "q": Q_MYTH, "req": 0, "focus": [0, 1, 2, 3, 4, 5, 6, 7],
 		"icon_off": 35, "art": "mount_spirit",
-		"fx": ["必带三条随机混沌神话", "穿戴者必定先手，每回合我方全队先于敌方行动（穿戴者阵亡或不能行动时失效）",
-			"不能被红袜子吸取", "不受「难度适应」封印"],
+		"fx": ["必带三条不重复随机混沌神话特效", "穿戴者必定先手，每回合我方全队先于敌方行动（穿戴者阵亡或不能行动时失效）",
+			"不可被红袜子吸取", "不受「难度适应」封印"],
 		"desc": "坐骑\n雪夜里只看得见它的眼睛。"},
 	"armor:8216": {"name": "圣诞老人的红袜子", "etype": 17, "tpl": 4536, "q": Q_IMMORTAL, "req": 0, "focus": [0, 1, 2, 3, 4, 5, 6, 7],
 		"icon_off": 41, "art": "armor_stocking",
-		"fx": ["袜中藏珍：像专武一样吸取装备特效（穿戴者1级1格、35级2格、60级3格）",
-			"平安夜：每场战斗一次，队员受到致命伤时替他挡下（留1点生命），全队回复50%生命"],
+		"fx": ["袜中藏珍：可吸取装备特效（穿戴者1／35／60级开放1／2／3格，三格不可重复，混沌神话最多1条；装备后于技能页「专武·特效吸取」打开）",
+			"平安夜：每场战斗全队一次，队员受到致命伤时替其抵挡（留1点生命，机制即死无效）并使全队回复50%生命；穿戴者99级后，获救者下回合必定先手"],
 		"desc": "神武\n平安夜挂在床头的那只。"},
 }
 
@@ -219,12 +220,12 @@ static func note_of(kind: String, id: int) -> String:
 	var lines := ["<req_level:%d>" % req, "<ici:%d>" % q, "<quality:%d>" % q, "<" + XXmas.PUSH_DCT + ">", "<xmas_gear>"]
 	var line := func(text: String) -> String:
 		return "<pos=APs text=%s size=18 color=rgba(255,255,255,1) line=false align=0>" % text
-	lines.append(line.call("等级需求:%s" % ("无" if req <= 0 else str(req))))
+	lines.append(line.call("等级需求：%s" % ("无" if req <= 0 else str(req))))
 	for fx in d.get("fx", []):
-		lines.append(line.call("\\c[1]特效:" + str(fx)))
-	lines.append(line.call("\\c[1]成长:属性随等级提升(%d级封顶)" % GROWTH_CAP))
-	lines.append(line.call("所有职业都能装备"))
-	lines.append(line.call("\\c[2]圣诞限定:不能出售、不能存入星级仓库、不能喂给法宝"))
+		lines.append(line.call("\\c[1]特效：" + str(fx)))
+	lines.append(line.call("\\c[1]成长：属性随等级提升（%d级封顶）" % GROWTH_CAP))
+	lines.append(line.call("全职业可装备"))
+	lines.append(line.call("\\c[2]圣诞限定：不可出售、不可存入星级仓库、不可喂给法宝"))
 	return "\n".join(lines)
 
 
@@ -350,7 +351,7 @@ static func finalize(s, item: Dictionary, opts := {}) -> void:
 		var h := int(opts.get("holly", -1))
 		meta[META_HOLLY] = h if h >= 0 and h < HOLLY_CHOICES.size() else -1
 		if h >= 0 and h < HOLLY_CHOICES.size():
-			item["description"] = str(item.get("description", "")) + "\n领取时选定：" + str(HOLLY_CHOICES[h])
+			item["description"] = str(item.get("description", "")) + "\n领取时选定：" + str(HOLLY_CHOICES[h]) + "——" + str(XXmasShop.HOLLY_CHOICES[h].get("desc", ""))
 	item["meta"] = meta
 	var eq: Dictionary = item.get("equipment") if item.get("equipment") is Dictionary else {}
 	eq["requirements"] = {"actors": []}
