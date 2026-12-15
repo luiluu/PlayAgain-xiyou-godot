@@ -35,7 +35,7 @@
 | --- | --- | --- |
 | `XMapScene.load_map` | 52 处（`git grep -nE '[^[:alnum:]_]load_map[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/' \| grep '\.gd:'`） | 调用方 52 处逐处结论：仅在 Map004 放行 `XXmasRecords.lobby_keep_event`（非西游档／活动前／关开关恒为 false），并在末尾调用 `_setup_xmas_fx()` 与 `xmas_clock.on_map_loaded(id)`；其余地图、天启篇存档、既有大厅事件与图块／BGM 零改动（`xiyou_map` 425/425、`xiyou_fest_lobby` 155/155、`xiyou_honghuang_monument` 76/76、`xiyou_tianqi_hall` 74/74、`xiyou_lobby_corruption` 358/358 全过）。 |
 | `XMapScene.run_event` | 125 处（`git grep -nE '[^[:alnum:]_]run_event[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/' \| grep '\.gd:'`） | 调用方 125 处逐处结论：新增拦截入口 `XXmasLobby.intercepts(XState.current, map_id, e.event_id)` 仅在 `map_id == 4`、事件号 `84～89`、西游档且处于大厅可见阶段时命中；其余所有事件、地图与天启篇存档原样走原逻辑（`xiyou_event_compare` 14/14，7665 用例 0 回归）。 |
-| `XSave.save`／`XSave.save_auto`／`XSave._load_data` | 405 处（`git grep -nE 'XSave\.(save\|save_auto\|load_slot\|load_auto)[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/' \| grep '\.gd:'`） | 调用方 405 处逐处结论：仅在存盘成功后追加 `XXmasClock.after_save(XState.current)`（标记红袜账本 `saved=true`）、在 `_load_data` 末尾追加 `XXmasClock.after_load(XState.current)`（仅西游档且账本为「已发待落盘」且本档无袜时恢复同一件红袜）；非西游档／空档／无账本记录的档立即返回，零读写、零建 flags（`xiyou_save_cold_load` 27/27、`xiyou_xmas_lobby` 111/111、`xiyou_xmas_core` 56/56 全过）。 |
+| `XSave.save`／`XSave.save_auto`／`XSave._load_data` | 405 处（`git grep -nE 'XSave\.(save\|save_auto\|load_slot\|load_auto)[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/' \| grep '\.gd:'`） | 调用方 405 处逐处结论：仅在存盘成功后追加 `XXmasClock.after_save(XState.current)`（同步红袜账本且绝不因存盘确认清除快照）、在 `_load_data` 末尾追加 `XXmasClock.after_load(XState.current)`（先严格校验账本整行与快照装备字段，坏行忽略并记日志；合格且账本记已发、本档背包／穿戴／仓库无该实例号时按快照补回，已有同实例号不动）；非西游档／空档／无账本记录的档立即返回，零读写、零建 flags（`xiyou_save_cold_load` 27/27、`xiyou_tianqi_save` 82/82、`xiyou_xmas_lobby` 137/137、`xiyou_xmas_core` 56/56 全过）。 |
 
 ## 验证
 
@@ -149,6 +149,35 @@
   - `xiyou_save_cold_load`：27/27 通过
   - 日志：`03_再刷重制_Godot/04_验证/本地结果/并行测试/20261215_123833_eu4g8gip`
 
+## R3 返修
+
+依据小o R2 复核报告 `协作交接/核查报告/T797_复核.md`「R2 复核」节（`1b0d35f5`，P3-2 已通过，仅余 P2-1 两条）与 `T797_R2_probe` 夹具，窄修红袜账本（仅改动 `modes/xiyou/core/xmas_clock.gd` 与 `tests/xiyou_xmas_lobby.gd`，公共签名不变、天启篇零改动、不整档落盘战斗／菜单中间态）：
+
+### 逐条对应
+
+1. **P2-1①（去掉 `saved` 标记依赖，账本快照不因存盘确认清除，冷读按实例号幂等补回）**：
+   - `modes/xiyou/core/xmas_clock.gd`：取消 `saved` 状态位与存盘清快照逻辑；`_persist_state` 与 `after_save` 写入／同步红袜记录时始终保留已校验通过的 `item` 快照，不再因手动存盘或自动存档确认而清除。
+   - 新增 `_find_stocking_by_id(s, iid)`；`after_load(s)` 在任何西游档冷读时，若账本行校验合格且记为已发，而该档背包、穿戴与仓库均没有该实例号（或任意红袜）即按快照补回这同一件红袜与领讫状态；已有同实例号（或已持有红袜）则不动装备列表（按实例号幂等，一份档最多一件）。若账本先前写盘瞬时失败、随后冷读带袜自动档且账本完好，自动补写带快照记录以供旧固定手动档恢复。
+   - 无论「只写自动档再冷读旧固定手动档」还是「另一档手动存盘删自动档后再冷读原固定手动档」，旧固定档均恢复同一实例号红袜且未写入战斗／菜单中间态。
+2. **P2-1②（坏账本整行严格校验与安全降级，绝不污染读档或报脚本错误）**：
+   - `modes/xiyou/core/xmas_clock.gd`：新增 `_is_int_value`、`_is_num_value`、`_valid_instance_id`、`_validate_stocking_snapshot` 与 `_validate_ledger_row`，在补发、改旗标或改装备列表之前先校验顶层 `version`/`entries`、整行字段（`eligible`/`delivered` 为布尔、`qualified_at` 为非负整数、`instance_id` 为合法实例号字符串、已发必带且匹配快照 `item`）以及快照装备逐项字段（`kind`/`base`/`id`/`etypeId`/`atypeId`/`instanceId`/`name`/`price`/`params` 8 项有限数字、`traits` 每项 `code`/`dataId`/`value`、`meta` 键值与 `PushDct`/`quality`/`ici`、`yep`/`affixIds`/`upgrades`/`equipment`、`augmentSlots`/`augmentSlotEnable`/`augmentSlotItems` 三件套逐项及长度一致、`XSave._valid_gear`）。
+   - 任一字段不合格即在 `_ledger_entry` 整行忽略，通过 `_log_bad_row` 记一条 `push_warning` 日志（同键去重防刷屏），读档照常成功，不补发、不改旗标、不污染主存档、不改写原存档或坏账本文件、零 `SCRIPT ERROR`。
+3. **并入 `T797_R2_probe` 24 条断言及额外加固断言**：
+   - `tests/xiyou_xmas_lobby.gd`：新增 `_test_stocking_ledger_auto_order_and_corruption()`（26 条断言，完整覆盖原 `T797_R2_probe` 24 条断言及额外单项坏字段／写失败自愈场景），含「只写自动档再读旧固定档」「另一档手动存删自动档后再读旧固定档」两个次序、截断 JSON 与坏字段三种（`augmentSlots={}`、`params[0]={}`、`qualified_at={}` 及逐项单项破坏验证），总断言由 111 增至 137。
+
+### R3 本机验证（Godot 并发上限 2）
+
+- `python3 03_再刷重制_Godot/07_开发环境/语法检查.py`：1459 个 `.gd`，0 个问题（退出码 0）
+- `python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check`：116 个脚本，1284 个函数都有（退出码 0）
+- `python3 03_再刷重制_Godot/07_开发环境/随机守卫.py`：119 个天启篇脚本没有未注明的全局随机（退出码 0）
+- `python3 03_再刷重制_Godot/07_开发环境/切场景后调用扫描.py --check`：共 0 处（退出码 0）
+- `python3 03_再刷重制_Godot/07_开发环境/并行测试.py --jobs 2 --full 03_再刷重制_Godot/07_开发环境/godot 03_再刷重制_Godot/01_Godot工程 xiyou_xmas_lobby xiyou_xmas_core xiyou_save_cold_load xiyou_tianqi_save`：
+  - `xiyou_xmas_lobby`：137/137 通过（坏账本用例确认记录 `WARNING` 日志、零 `SCRIPT ERROR`）
+  - `xiyou_xmas_core`：56/56 通过
+  - `xiyou_save_cold_load`：27/27 通过
+  - `xiyou_tianqi_save`：82/82 通过
+  - 日志：`03_再刷重制_Godot/04_验证/本地结果/并行测试/20261215_161110_v5vu_30_`
+
 ## 本分支提交
 
 - `a1addcb9d` T797 圣诞B：大厅叠加层、在线红袜、圣诞商店见面礼与两实例原子合成
@@ -157,3 +186,5 @@
 - `8728d6f6a` T797 R1 返修：红袜按档轻量账本持久化、灵影合成随机流事务回滚、忙态切档待刷新、收尾期老人菜单收口与四阶段大厅适配
 - `b6d645323` T797 交付单：追加 R1 返修、T796 联调、四阶段大厅适配与本机验证
 - `65b52b0bd` T797 R2 返修：红袜已发待落盘冷读恢复与老人合成跨零点收尾期重验
+- `61cd5f594` T797 交付单：追加 R2 返修与本机验证
+- `0325459cb` T797 R3 返修：红袜账本保留快照按实例号幂等冷读补回与坏账本整行严格校验
