@@ -1182,7 +1182,7 @@ func _main() -> void:
 		await _play(logic.take_turn_start_logs())
 		if not first:
 			otb.advance_turn()
-		otb.show_orders(logic.current_order, logic.next_order, first)
+		otb.show_orders(XXmasMountBattle.project(logic, logic.current_order), XXmasMountBattle.project(logic, logic.next_order, 1), first)
 		first = false
 		if _check_heartsteel_stop() and not logic.aborted and not logic.is_lost():
 			await _heartsteel_exit()
@@ -1202,7 +1202,7 @@ func _main() -> void:
 			if _check_heartsteel_stop() or u == null or logic.is_over():
 				break
 			otb.on_subject(u)
-			otb.show_orders(logic.current_order, logic.next_order)
+			otb.show_orders(XXmasMountBattle.project(logic, logic.current_order), XXmasMountBattle.project(logic, logic.next_order, 1))
 			XBattlePerf.mark_act("cmd", ("a%d" % (u as XActor).actor_id) if u is XActor else "e")
 			var cmd = [null, null] if logic.take_cleared(u) else await _command(u)
 			if cmd is String and cmd == "escaped":
@@ -1237,7 +1237,7 @@ func _main() -> void:
 				break
 			if (logic.is_won() or logic.is_lost()) and XBattleCommonEvent.reserved(logic) > 0: await _play_troop_events(logic.troop_events())  # 打完最后一击，预约的公共事件照样跑（YEP checkBattleEnd）
 			otb.clear_subject()
-			otb.show_orders(logic.current_order, logic.next_order)
+			otb.show_orders(XXmasMountBattle.project(logic, logic.current_order), XXmasMountBattle.project(logic, logic.next_order, 1))
 			_refresh_status()
 			if _check_heartsteel_stop():
 				break
@@ -1290,7 +1290,7 @@ func _main() -> void:
 			# MV endTurn 给每个战斗成员（我方＋敌群全员）push 一条 popupDamage，日志窗一帧执行一条；之后一帧 updateTurnEnd → startTurn
 			await _pace_frames(logic.actors.size() + logic.enemies.size())
 		await _play_troop_events(logic.troop_events(null, true))
-		otb.show_orders(logic.current_order, logic.next_order)
+		otb.show_orders(XXmasMountBattle.project(logic, logic.current_order), XXmasMountBattle.project(logic, logic.next_order, 1))
 		_refresh_status()
 		# T776：正式回合末敌群事件（复活／变身／出场页）全部完成后，再消费停挂与采样周期熔断
 		if logic.heartsteel_hangup and not logic.aborted and not logic.is_lost():
@@ -1346,7 +1346,7 @@ func _play_troop_events(logs: Array) -> void:
 			await _play(rest)
 			_troop_event_play = false
 			_sync_appeared()
-			otb.show_orders(logic.current_order, logic.next_order)
+			otb.show_orders(XXmasMountBattle.project(logic, logic.current_order), XXmasMountBattle.project(logic, logic.next_order, 1))
 			_refresh_status()
 		if not logic.is_event_waiting():
 			return
