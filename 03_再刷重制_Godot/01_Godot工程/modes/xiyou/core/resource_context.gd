@@ -134,6 +134,8 @@ func gain(b: XBattler, resource: String, amount: float) -> Dictionary:
 		return {}  # 绑定 gainHp 包装：璇附身期间不掉血
 	if amount > 0.0 and XGuyu.rooted(b) and XGuyu.internal == 0:
 		return {}  # 归根中不回血
+	if amount > 0.0 and XXmasTreeBattle.blocks_heal(b):
+		return {}  # T799 R1（P2-2）：圣诞树顶被挂上冻枝的队员不吃直接回血（心钢每轮回血、gainHp 正向）
 	amount = XLiuying.heal_value(b, amount)  # 流萤 gainHp 包装（第 34 个）：击破印记受治疗 −10%/层
 	var temp := XGuyu.isolated_begin() if amount < 0.0 else {}  # 不在行动里的扣血包一个临时事件（代命）
 	amount = XGuyu.heal_value(amount)
@@ -348,7 +350,7 @@ func _refresh_type_before(b: XBattler) -> void:
 func _refresh_base(b: XBattler) -> void:
 	var resisted := b.traits_set(XBattler.TRAIT_STATE_RESIST)
 	for id in b.state_ids.duplicate():
-		if resisted.has(id) and not XLiuying.keeps_resisted(b, id):  # 流萤 stateResistSet 包装：强制眩晕期间不抹
+		if resisted.has(id) and not XLiuying.keeps_resisted(b, id) and not XXmasTreeBattle.forced(b, id):  # 流萤 stateResistSet 包装：强制眩晕期间不抹；T799 R1 圣诞挂树不抹
 			b.state_ids.erase(id)
 			b.state_turns.erase(id)
 			XActor.read_touch()  # 抹了状态：只读窗口里记的值作废（REFRESH_WINDOW）
