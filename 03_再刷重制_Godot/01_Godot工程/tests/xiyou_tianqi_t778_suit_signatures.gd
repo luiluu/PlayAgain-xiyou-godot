@@ -337,7 +337,7 @@ func _run() -> void:
 		and _near(atk3, 1.09) and _near(mat3, 1.09) and _near(atk_exp, 1.0),
 		[m220, after_basic, atk3, mat3, atk_exp])
 
-	# 7. #6 秘术绸缎：2/4 件全元素伤 5%/10%（不累加、物理不吃）；4 件耗蓝元素法术蓝耗 -15% 且每次回最大魔法 3%
+	# 7. #6 秘术绸缎：2/4 件全元素伤 5%/10%（不累加、物理不吃）；4 件耗蓝元素法术蓝耗 -15% 且每次实付蓝耗 > 0 回最大魔法 3%
 	_wear(a, [[6, 2]])
 	var m6_2_fire := XTianqiSuits.attack_mult(a, e, 2, sk_fire, {"tianqi_logic": lg})
 	var m6_2_phys := XTianqiSuits.attack_mult(a, e, 1, sk_phys, {"tianqi_logic": lg})
@@ -348,10 +348,13 @@ func _run() -> void:
 	var sk_phys_mp := _skill(1, 99962, {"stypeId": 1, "hitType": 1, "mpCost": 100, "tpCost": 20})
 	var cost_elem := XTianqiAffixBattle._cost(a, sk_elem_mp, {"mp": 100, "tp": 20})
 	var cost_phys := XTianqiAffixBattle._cost(a, sk_phys_mp, {"mp": 100, "tp": 20})
-	a.mp = 0.0
+	a.mp = 200.0
 	var want_m6_mp := floorf(float(a.mmp) * 0.03)
+	XTianqiSuits.begin_action(lg, a, sk_elem_mp, true)
+	XTianqiSuits.note_cast(lg, a, sk_elem_mp, 85.0)
+	a.mp = 115.0
 	XTianqiSuits.end_action(lg, a, sk_elem_mp, true, false)
-	var m6_mp_got := a.mp
+	var m6_mp_got := a.mp - 115.0
 	_check("s6_mishu_full",
 		_near(m6_2_fire, 1.05) and _near(m6_2_phys, 1.0)
 		and _near(m6_4_fire, 1.10) and _near(m6_4_phys, 1.0)
@@ -522,8 +525,8 @@ func _run() -> void:
 			"formulaProgram": {"version": 1, "status": "pure", "capabilities": [], "locals": [],
 				"steps": [{"op": "expr", "pos": 0, "value": {"op": "literal", "pos": 0, "value": 10000.0}}], "result": "completion"}},
 		"effects": [], "stypeId": 1, "mpCost": 0, "tpCost": 0, "note": "<DamageType:true>", "successRate": 100}
-	var fatal1 := lg.apply(e, sk_fatal, a)  # 先蓝染 MP 扣 25%，余下致命 → 灰印免死留 1 HP
-	var after_hit1_hp := a.hp
+	var fatal1 := lg.apply(e, sk_fatal, a)  # 灰印消耗唯一 1 次免死，蓝染对实扣段用 MP 代伤，首击存活
+	var after_hit1_alive := a.is_alive()
 	var after_hit1_mp := a.mp
 	var fatal2 := lg.apply(e, sk_fatal, a)  # 灰印免死已用完 → 蓝染仍只挡 25%，余下 75% 照常致死
 	var after_hit2_dead := a.is_dead()
@@ -553,11 +556,11 @@ func _run() -> void:
 	a.zhenqi = saved_zq
 	a.read_touch()
 	_check("redlines_cap2_qiyin_aizen_ledger_and_no_jingu",
-		cap_crowded and qy_cap_ok and _near(after_hit1_hp, 1.0, 0.5) and after_hit1_mp < 1000.0
+		cap_crowded and qy_cap_ok and after_hit1_alive and after_hit1_mp < 1000.0
 		and after_hit2_dead and viols.is_empty()
 		and _near(c2_jingu, 1.10) and _near(s6_jingu, 1.05) and _near(s164_jingu, 1.06)
 		and not s187_jingu_cfg.has("reflect_pct"),
-		[cap_crowded, qy_cap_ok, after_hit1_hp, after_hit1_mp, after_hit2_dead, viols, c2_jingu, s6_jingu, s164_jingu, fatal1.hp, fatal2.hp])
+		[cap_crowded, qy_cap_ok, after_hit1_alive, after_hit1_mp, after_hit2_dead, viols, c2_jingu, s6_jingu, s164_jingu, fatal1.hp, fatal2.hp])
 
 	# 14. 玩家实际详情入口 XHelpCard.detail_rows 12 套（13 ID）逐套核查（零残留旧版夸张文案）
 	var probes := [
@@ -594,6 +597,311 @@ func _run() -> void:
 				detail_ok = false
 				detail_bad.append([sid, "stale", ban_s])
 	_check("detail_rows_all_13_clean", detail_ok, detail_bad)
+
+	# 16. R1 返修回归（P1-1）：_forced_run 放法术后再 act 放同一技能，龙人正常叠层、秘术正常回魔、奥数未命中兜底回魔、冰冷延迟击倒、帧深度归 0
+	var r1_lg := _logic(true)
+	var ra: XActor = r1_lg.actors[0]
+	var rally: XActor = r1_lg.actors[1]
+	var re: XEnemy = r1_lg.enemies[0]
+	_wear(ra, [[6, 4], [220, 3]])
+	ra.recover_all()
+	ra.mp = 500.0
+	re.hp = re.mhp
+	re.shield = 0.0
+	var sk_pure_fire := {"id": 99951, "name": "测试火球", "scope": 1, "hitType": 2, "stypeId": 2,
+		"mpCost": 100, "tpCost": 0, "note": "", "successRate": 100, "effects": [], "repeats": 1,
+		"damage": {"type": 1, "elementId": 2, "critical": false, "variance": 0, "formula": "100",
+			"formulaProgram": {"version": 1, "status": "pure", "capabilities": [], "locals": [],
+				"steps": [{"op": "expr", "pos": 0, "value": {"op": "literal", "pos": 0, "value": 100.0}}], "result": "completion"}}}
+	r1_lg._forced_run(ra, sk_pure_fire, re, null)
+	var stack_after_forced: int = (XTianqiSuits.sig_debug_state(r1_lg).act_stack as Array).size()
+	var dr_after_forced := int(XTianqiSuits.sig_debug_state(r1_lg).dragon.get(ra, {}).get("stacks", 0))
+	var ms_after_forced := int(XTianqiSuits.sig_stats(r1_lg).get("mishu_mp_hits", 0))
+	# 紧接着同一角色由 act 主动施放同一技能：龙人必继续叠层、秘术必继续回魔、帧深度必归 0
+	ra.mp = 500.0
+	re.hp = re.mhp
+	r1_lg.act(ra, sk_pure_fire, re)
+	var stack_after_act: int = (XTianqiSuits.sig_debug_state(r1_lg).act_stack as Array).size()
+	var dr_after_act := int(XTianqiSuits.sig_debug_state(r1_lg).dragon.get(ra, {}).get("stacks", 0))
+	var ms_after_act := int(XTianqiSuits.sig_stats(r1_lg).get("mishu_mp_hits", 0))
+	var want_m6_r1 := floorf(float(ra.mmp) * 0.03)
+	var act_mp_ok := _near(ra.mp, 500.0 - 85.0 + want_m6_r1, 2.0)
+	# 强制行动后同一角色 act 放必失误奥术波动：兜底回魔 5% MMP 仍触发，帧归 0
+	_wear(ra, [[164, 4]])
+	ra.recover_all()
+	ra.mp = 100.0
+	r1_lg._forced_run(ra, sk_pure_fire, re, null)
+	var sk_wave_miss := XDB.rec("Skills", 282).duplicate(true)
+	sk_wave_miss["hitType"] = 1
+	sk_wave_miss["successRate"] = 0
+	sk_wave_miss["mpCost"] = 0
+	sk_wave_miss["tpCost"] = 0
+	sk_wave_miss["note"] = ""
+	sk_wave_miss.erase("yepSeq")
+	ra.mp = 0.0
+	var arc_hits_b := int(XTianqiSuits.sig_stats(r1_lg).get("arcane_mp_hits", 0))
+	r1_lg.act(ra, sk_wave_miss, re)
+	var arc_miss_ok := int(XTianqiSuits.sig_stats(r1_lg).get("arcane_mp_hits", 0)) == arc_hits_b + 1 and _near(ra.mp, floorf(float(ra.mmp) * 0.05), 1.0)
+	var stack_after_arc: int = (XTianqiSuits.sig_debug_state(r1_lg).act_stack as Array).size()
+	# 独立 execute + 冰冷延迟击倒（immortal 期间打到 0 血，解除后收尾确认叠层）
+	_wear(ra, [[196, 3]])
+	r1_lg.execute(ra, sk_pure_fire, re, true)
+	var stack_after_exec: int = (XTianqiSuits.sig_debug_state(r1_lg).act_stack as Array).size()
+	var ice_dummy := XEnemy.new()
+	ice_dummy.enemy_id = int(re.enemy_id)
+	ice_dummy.hp = 0.0
+	ice_dummy.immortal = true
+	var ice_k0 := int(XTianqiSuits.sig_debug_state(r1_lg).ice_kills.get(ra, 0))
+	XTianqiSuits.begin_action(r1_lg, ra, sk_ice, true)
+	XTianqiSuits.after_apply(r1_lg, ra, sk_ice, ice_dummy, {"hp": 100.0, "missed": false, "evaded": false, "critical": false, "best_row": {"element": 3}})
+	var ice_k_mid := int(XTianqiSuits.sig_debug_state(r1_lg).ice_kills.get(ra, 0))
+	ice_dummy.immortal = false
+	ice_dummy.add_state(1)
+	XTianqiSuits.end_action(r1_lg, ra, sk_ice, true, false)
+	var ice_k1 := int(XTianqiSuits.sig_debug_state(r1_lg).ice_kills.get(ra, 0))
+	var stack_after_ice: int = (XTianqiSuits.sig_debug_state(r1_lg).act_stack as Array).size()
+	_check("r1_p1_1_forced_run_frame_clean",
+		stack_after_forced == 0 and stack_after_act == 0 and stack_after_arc == 0 and stack_after_exec == 0 and stack_after_ice == 0
+		and dr_after_forced == 1 and dr_after_act == 2
+		and ms_after_forced == 1 and ms_after_act == 2 and act_mp_ok
+		and arc_miss_ok and ice_k_mid == ice_k0 and ice_k1 == ice_k0 + 1,
+		[stack_after_forced, stack_after_act, dr_after_forced, dr_after_act, ms_after_forced, ms_after_act, act_mp_ok, arc_miss_ok, ice_k0, ice_k_mid, ice_k1])
+
+	# 17. R1 返修回归（P1-2）：派生／器灵／机制直扣／原生反击与反射／再释放／DOT 不误触发蓝染、蚩尤与奥数；蓝染严格在护盾／阻伤之后扣 MP
+	var sk_e_true200 := {"id": 99952, "name": "测试敌直伤200", "scope": 1, "hitType": 0, "stypeId": 1,
+		"mpCost": 0, "tpCost": 0, "note": "<DamageType:true>", "successRate": 100, "effects": [], "repeats": 1,
+		"damage": {"type": 1, "elementId": 0, "critical": false, "variance": 0, "formula": "200",
+			"formulaProgram": {"version": 1, "status": "pure", "capabilities": [], "locals": [],
+				"steps": [{"op": "expr", "pos": 0, "value": {"op": "literal", "pos": 0, "value": 200.0}}], "result": "completion"}}}
+	# 17a. 蓝染（#200）+ 蚩尤（#187）正反例
+	_wear(ra, [[200, 3], [187, 6]])
+	ra.recover_all()
+	ra.hp = ra.mhp
+	ra.mp = 500.0
+	ra.shield = 0.0
+	re.hp = re.mhp
+	re.shield = 0.0
+	# 先经派生路径测出同等减伤/档位下本招的纯落血基伤（派生不触发蓝染也不触发蚩尤）
+	XTianqiWeakAffix.root_begin(r1_lg, re, sk_e_true200)
+	XTianqiWeakAffix.push_kind(r1_lg, XTianqiWeakAffix.DERIVED)
+	var r_der := r1_lg.apply(re, sk_e_true200, ra)
+	XTianqiWeakAffix.pop_kind(r1_lg)
+	XTianqiWeakAffix.root_end(r1_lg, re)
+	var base_e_dmg := float(r_der.hp)
+	var derived_blocked_ok := base_e_dmg > 10.0 and _near(ra.mp, 500.0, 0.5) and _near(float(r_der.get("chiyou_reflect", 0.0)), 0.0, 0.5)
+	# 正例：敌人直接技能命中（无护盾）→ 蓝染扣 25% MP，剩余 75% 扣 HP，蚩尤反弹实扣的 30%
+	ra.hp = ra.mhp
+	ra.mp = 500.0
+	ra.shield = 0.0
+	re.hp = re.mhp
+	var r_dir := r1_lg.apply(re, sk_e_true200, ra)
+	var want_aizen_mp := floorf(base_e_dmg * 0.25)
+	var want_aizen_hp := base_e_dmg - want_aizen_mp
+	var aizen_dir_ok := want_aizen_mp > 0.0 and _near(500.0 - ra.mp, want_aizen_mp, 1.0) and _near(float(r_dir.hp), want_aizen_hp, 1.0)
+	var chiyou_dir_ok := _near(float(r_dir.get("chiyou_reflect", 0.0)), floorf(want_aizen_hp * 0.30), 1.0)
+	# 护盾顺序正例 1：全额护盾挡住整次直伤 → 0 MP 消耗
+	ra.hp = ra.mhp
+	ra.mp = 500.0
+	ra.shield = base_e_dmg + 200.0
+	var _r_sh_full := r1_lg.apply(re, sk_e_true200, ra)
+	var aizen_full_shield_ok := _near(ra.mp, 500.0, 0.5) and _near(ra.shield, 200.0, 1.0)
+	# 护盾顺序正例 2：部分护盾挡住一半，仅对击穿护盾落到 HP 的净伤扣 25% MP（原生护盾击穿后带 damageReduction 减半）
+	ra.hp = ra.mhp
+	ra.mp = 500.0
+	var part_sh := floorf(base_e_dmg * 0.5)
+	ra.shield = part_sh
+	var r_sh_part := r1_lg.apply(re, sk_e_true200, ra)
+	var pen := floorf((base_e_dmg - part_sh) * (1.0 - ra._shield_param("damageReduction", "0.5")))
+	var want_part_mp := floorf(pen * 0.25)
+	var aizen_part_shield_ok := want_part_mp > 0.0 and want_part_mp < want_aizen_mp and _near(500.0 - ra.mp, want_part_mp, 1.0) and _near(float(r_sh_part.hp), pen - want_part_mp, 1.0) and _near(ra.shield, 0.0, 0.5)
+	# 器灵派生反例 + 非四骑士机制直扣反例（horseman_strike 无 tianqi_horseman）：蓝染 0 耗蓝
+	ra.hp = ra.mhp
+	ra.mp = 500.0
+	ra.shield = 0.0
+	XTianqiQiling.striking = true
+	var _r_ql := r1_lg.qiling_strike(re, ra, sk_e_true200, 200.0, {}, {"element": 0, "rate": 1.0})
+	XTianqiQiling.striking = false
+	var ql_no_mp := _near(ra.mp, 500.0, 0.5)
+	ra.hp = ra.mhp
+	ra.mp = 500.0
+	var _r_mech := r1_lg.horseman_strike(re, ra, sk_e_true200, 200.0, false)
+	var mech_no_mp := _near(ra.mp, 500.0, 0.5)
+	# 原生反击反例：敌人经 _counter_attack 命中我方 → 蓝染 0 耗蓝、蚩尤 0 反伤
+	ra.hp = ra.mhp
+	ra.mp = 500.0
+	re.hp = re.mhp
+	var c_logs := r1_lg._counter_attack(ra, re, sk_e_true200, 1.0)
+	var c_hit: Dictionary = c_logs[1] if c_logs.size() > 1 and c_logs[1] is Dictionary else {}
+	var counter_blocked_ok := _near(ra.mp, 500.0, 0.5) and _near(float(c_hit.get("chiyou_reflect", 0.0)), 0.0, 0.5)
+	# 兵器派生反例（XTianqiWeaponRework.deriving）+ 甚尔原生反弹反例（XToji.internal）：蓝染 0 耗蓝、蚩尤 0 反伤
+	ra.hp = ra.mhp
+	ra.mp = 500.0
+	re.hp = re.mhp
+	XTianqiWeaponRework.deriving = true
+	var r_wr := r1_lg.apply(re, sk_e_true200, ra)
+	XTianqiWeaponRework.deriving = false
+	var wr_blocked_ok := _near(ra.mp, 500.0, 0.5) and _near(float(r_wr.get("chiyou_reflect", 0.0)), 0.0, 0.5)
+	ra.hp = ra.mhp
+	ra.mp = 500.0
+	re.hp = re.mhp
+	XToji.internal = true
+	var r_tj := r1_lg.apply(re, sk_e_true200, ra)
+	XToji.internal = false
+	var toji_blocked_ok := _near(ra.mp, 500.0, 0.5) and _near(float(r_tj.get("chiyou_reflect", 0.0)), 0.0, 0.5)
+	# DOT 反例：灼烧跳伤 → 蓝染 0 耗蓝、蚩尤 0 反伤
+	ra.hp = ra.mhp
+	ra.mp = 500.0
+	re.hp = re.mhp
+	var fx_dot := XTianqiElementEffects._fx(r1_lg)
+	if not fx_dot.is_empty():
+		var burn_sid := int(XTianqiElementEffects.KEY_STATE["burn"])
+		ra.add_state(burn_sid)
+		XTianqiElementEffects._unit(fx_dot, ra).dot["burn"] = {"tick": 120.0, "src": re}
+		var dot_logs := []
+		XTianqiElementEffects.tick_dot(r1_lg, ra, dot_logs)
+		ra.remove_state(burn_sid)
+		XTianqiElementEffects._unit(fx_dot, ra).dot.erase("burn")
+	var dot_blocked_ok := _near(ra.mp, 500.0, 0.5) and _near(re.hp, re.mhp, 0.5) and ra.hp < ra.mhp
+	# 17b. 奥数璀璨（#164）正例 vs 派生／七印派生／词条再释放／原生反射反例
+	_wear(ra, [[164, 6]])
+	ra.recover_all()
+	var sk_wave_pure := {"id": 282, "name": "奥术波动", "scope": 1, "hitType": 0, "stypeId": 2,
+		"mpCost": 0, "tpCost": 0, "note": "<DamageType:true>", "successRate": 100, "effects": [], "repeats": 1,
+		"damage": {"type": 1, "elementId": 7, "critical": false, "variance": 0, "formula": "200",
+			"formulaProgram": {"version": 1, "status": "pure", "capabilities": [], "locals": [],
+				"steps": [{"op": "expr", "pos": 0, "value": {"op": "literal", "pos": 0, "value": 200.0}}], "result": "completion"}}}
+	ra.mp = 0.0
+	re.hp = re.mhp
+	re.shield = 0.0
+	var aft_b := int(XTianqiSuits.sig_stats(r1_lg).get("arcane_aftershock_hits", 0))
+	var arc_mp_b := int(XTianqiSuits.sig_stats(r1_lg).get("arcane_mp_hits", 0))
+	r1_lg.act(ra, sk_wave_pure, re)
+	var arcane_direct_ok := int(XTianqiSuits.sig_stats(r1_lg).get("arcane_aftershock_hits", 0)) == aft_b + 1 \
+		and int(XTianqiSuits.sig_stats(r1_lg).get("arcane_mp_hits", 0)) == arc_mp_b + 1 \
+		and _near(ra.mp, floorf(float(ra.mmp) * 0.05), 1.0)
+	# 弱者派生反例
+	ra.mp = 0.0
+	re.hp = re.mhp
+	XTianqiWeakAffix.root_begin(r1_lg, ra, sk_wave_pure)
+	XTianqiWeakAffix.push_kind(r1_lg, XTianqiWeakAffix.DERIVED)
+	var r_aw_der := r1_lg.apply(ra, sk_wave_pure, re)
+	XTianqiWeakAffix.pop_kind(r1_lg)
+	XTianqiWeakAffix.root_end(r1_lg, ra)
+	var arcane_der_ok := _near(ra.mp, 0.0, 0.5) and _near(float(r_aw_der.get("arcane_aftershock", 0.0)), 0.0, 0.5)
+	# 七印派生反例
+	ra.mp = 0.0
+	re.hp = re.mhp
+	var qy_der_logs := XTianqiQiyinEffects._derived(r1_lg, ra, sk_wave_pure, re, 1.0)
+	var qy_der_hit: Dictionary = qy_der_logs[1] if qy_der_logs.size() > 1 and qy_der_logs[1] is Dictionary else {}
+	var arcane_qy_ok := _near(ra.mp, 0.0, 0.5) and _near(float(qy_der_hit.get("arcane_aftershock", 0.0)), 0.0, 0.5)
+	# 词条再释放反例（RECAST + xaffix.depth）
+	ra.mp = 0.0
+	re.hp = re.mhp
+	XTianqiWeakAffix.root_begin(r1_lg, ra, sk_wave_pure)
+	XTianqiWeakAffix.push_kind(r1_lg, XTianqiWeakAffix.RECAST)
+	var r_aw_rec := r1_lg.apply(ra, sk_wave_pure, re)
+	XTianqiWeakAffix.pop_kind(r1_lg)
+	XTianqiWeakAffix.root_end(r1_lg, ra)
+	var arcane_recast_ok := _near(ra.mp, 0.0, 0.5) and _near(float(r_aw_rec.get("arcane_aftershock", 0.0)), 0.0, 0.5)
+	# 原生反射反例（_reflecting == true）
+	ra.mp = 0.0
+	re.hp = re.mhp
+	r1_lg._reflecting = true
+	var r_aw_ref := r1_lg.apply(ra, sk_wave_pure, re)
+	r1_lg._reflecting = false
+	var arcane_reflect_ok := _near(ra.mp, 0.0, 0.5) and _near(float(r_aw_ref.get("arcane_aftershock", 0.0)), 0.0, 0.5)
+	_check("r1_p1_2_derived_indirect_guards",
+		aizen_dir_ok and chiyou_dir_ok and aizen_full_shield_ok and aizen_part_shield_ok
+		and derived_blocked_ok and ql_no_mp and mech_no_mp and counter_blocked_ok and wr_blocked_ok and toji_blocked_ok and dot_blocked_ok
+		and arcane_direct_ok and arcane_der_ok and arcane_qy_ok and arcane_recast_ok and arcane_reflect_ok,
+		[aizen_dir_ok, chiyou_dir_ok, aizen_full_shield_ok, aizen_part_shield_ok, derived_blocked_ok, ql_no_mp, mech_no_mp, counter_blocked_ok, wr_blocked_ok, toji_blocked_ok, dot_blocked_ok, arcane_direct_ok, arcane_der_ok, arcane_qy_ok, arcane_recast_ok, arcane_reflect_ok])
+
+	# 18. R1 返修回归（P1-3）：真实伤害道具「斩仙飞剑」(Items 393) 不叠龙人；真实治疗道具「威德舍利」(Items 392) 不触发玄女驱散与神赐
+	_wear(ra, [[220, 3]])
+	XTianqiSuits.sig_debug_state(r1_lg).dragon.erase(ra)
+	ra.param_mark_dirty()
+	ra.param_refresh()
+	var item_sword := XDB.rec("Items", 393)
+	r1_lg.state.gain_item(393, 2)
+	re.hp = re.mhp
+	var dr_stat_b := int(XTianqiSuits.sig_stats(r1_lg).get("dragon_stacks", 0))
+	r1_lg.act(ra, item_sword, re)
+	var item_sword_dmg_ok := re.hp < re.mhp
+	var dragon_item_blocked: bool = not (XTianqiSuits.sig_debug_state(r1_lg).dragon as Dictionary).has(ra) and int(XTianqiSuits.sig_stats(r1_lg).get("dragon_stacks", 0)) == dr_stat_b
+	_wear(ra, [[181, 5]])
+	XTianqiSuits.sig_debug_state(r1_lg).xuannv_bless.erase(rally)
+	var item_heal := XDB.rec("Items", 392)
+	r1_lg.state.gain_item(392, 2)
+	rally.recover_all()
+	rally.hp = maxf(1.0, rally.mhp * 0.5)
+	rally.add_state(83)  # 命之诅咒
+	var had_curse_83 := rally.state_ids.has(83)
+	var cri_before_item := r1_lg.item_cri_raw(rally, sk_crit_phys, re)
+	r1_lg.act(ra, item_heal, rally)
+	var item_heal_ok := rally.hp > rally.mhp * 0.5
+	var xuannv_item_blocked: bool = had_curse_83 and rally.state_ids.has(83) \
+		and not (XTianqiSuits.sig_debug_state(r1_lg).xuannv_bless as Dictionary).has(rally) \
+		and _near(r1_lg.item_cri_raw(rally, sk_crit_phys, re), cri_before_item, 0.005)
+	rally.remove_state(83)
+	_check("r1_p1_3_items_excluded",
+		XBattleLogic.is_item(item_sword) and XBattleLogic.is_item(item_heal)
+		and item_sword_dmg_ok and dragon_item_blocked and item_heal_ok and xuannv_item_blocked,
+		[item_sword_dmg_ok, dragon_item_blocked, item_heal_ok, xuannv_item_blocked, rally.state_ids.has(83)])
+
+	# 19. R1 返修回归（P1-4）：0 MP 放 25% 当前 MP 耗蓝元素法术、或经免耗实际扣蓝为 0 时，秘术 4 件绝不触发 3% 回魔
+	_wear(ra, [[6, 4]])
+	ra.recover_all()
+	var sk_pct_elem := {"id": 99953, "name": "测试25%当前MP火法", "scope": 1, "hitType": 2, "stypeId": 2,
+		"mpCost": 0, "mpCostCurrentRate": 0.25, "tpCost": 0, "note": "", "successRate": 100, "effects": [], "repeats": 1,
+		"damage": {"type": 1, "elementId": 2, "critical": false, "variance": 0, "formula": "100",
+			"formulaProgram": {"version": 1, "status": "pure", "capabilities": [], "locals": [],
+				"steps": [{"op": "expr", "pos": 0, "value": {"op": "literal", "pos": 0, "value": 100.0}}], "result": "completion"}}}
+	ra.mp = 0.0
+	re.hp = re.mhp
+	var ms_hits_0 := int(XTianqiSuits.sig_stats(r1_lg).get("mishu_mp_hits", 0))
+	r1_lg.act(ra, sk_pct_elem, re)
+	var zero_mp_no_regen := _near(ra.mp, 0.0, 0.5) and int(XTianqiSuits.sig_stats(r1_lg).get("mishu_mp_hits", 0)) == ms_hits_0
+	# 减耗后实际支付 MP == 0（经真实号卷六号第 1 回合免耗）→ 也不触发回魔
+	ra.mp = 500.0
+	re.hp = re.mhp
+	var tr_saved := XTianqiTrumpet.ENABLED
+	var tr_owned_saved = r1_lg.state.tq_trumpets.duplicate() if r1_lg.state.get("tq_trumpets") is Array else null
+	var free_zero_ok := true
+	# 通用无依赖方式：给临时装备加 100% mcr=0 特性（trait code 23, dataId 4, value 0.0）让实际扣蓝精确为 0
+	var zero_mcr_eq := _piece(6, 70, 3)
+	zero_mcr_eq["traits"] = [{"code": 23, "dataId": 4, "value": 0.0}]
+	_wear_raw(ra, [zero_mcr_eq, _piece(6, 70, 4), _piece(6, 70, 5), _piece(6, 70, 6)])
+	ra.mp = 500.0
+	var cost_zero_check := r1_lg.skill_cost(ra, sk_pure_fire)
+	r1_lg.act(ra, sk_pure_fire, re)
+	free_zero_ok = int(cost_zero_check.mp) == 0 and _near(ra.mp, 500.0, 0.5) and int(XTianqiSuits.sig_stats(r1_lg).get("mishu_mp_hits", 0)) == ms_hits_0
+	# 恢复正常 4 件秘术、实付 MP > 0 的对比正例
+	_wear(ra, [[6, 4]])
+	ra.mp = 500.0
+	re.hp = re.mhp
+	r1_lg.act(ra, sk_pure_fire, re)
+	var pos_mp_regen := int(XTianqiSuits.sig_stats(r1_lg).get("mishu_mp_hits", 0)) == ms_hits_0 + 1 and _near(ra.mp, 500.0 - 85.0 + floorf(float(ra.mmp) * 0.03), 2.0)
+	_check("r1_p1_4_mishu_zero_actual_mp",
+		zero_mp_no_regen and free_zero_ok and pos_mp_regen,
+		[zero_mp_no_regen, free_zero_ok, pos_mp_regen, cost_zero_check, ra.mp, tr_saved, tr_owned_saved])
+
+	# 20. R1 返修回归（P2-3）：剑来（#160）剑类物理技能伤 +6% 必须校验伤害模式为 physical，magical 模式剑招不误吃 +6%
+	_wear_raw(ra, [w_ganjiang, a_moye])
+	var sk_sword_mag := {"id": 99954, "name": "测试魔法剑招", "scope": 1, "hitType": 2, "stypeId": 2,
+		"requiredWtypeId1": 2, "requiredWtypeId2": 0, "mpCost": 0, "tpCost": 0, "note": "", "successRate": 100, "effects": [],
+		"damage": {"type": 1, "elementId": 1, "critical": false, "variance": 0, "formula": "10000"}}
+	var sk_sword_phys := {"id": 99955, "name": "测试物理剑招", "scope": 1, "hitType": 1, "stypeId": 1,
+		"requiredWtypeId1": 2, "requiredWtypeId2": 0, "mpCost": 0, "tpCost": 0, "note": "", "successRate": 100, "effects": [],
+		"damage": {"type": 1, "elementId": 1, "critical": false, "variance": 0, "formula": "10000"}}
+	var m_mag_direct := XTianqiSuits.attack_mult(ra, re, 1, sk_sword_mag, {"tianqi_logic": r1_lg})
+	var m_mag_calc := float(_calc(ra, re, sk_sword_mag, r1_lg).breakdown.row.get("suit", 1.0))
+	var m_phys_calc := float(_calc(ra, re, sk_sword_phys, r1_lg).breakdown.row.get("suit", 1.0))
+	var m_3574_calc := float(_calc(ra, re, sk_3574, r1_lg).breakdown.row.get("suit", 1.0))
+	var m_override_mag := float(XDamage.calculate(sk_sword_phys, ra, re, {"critical": false, "variance": false, "rawValue": 10000.0, "mode": "magical", "tianqi_logic": r1_lg}).breakdown.row.get("suit", 1.0))
+	_check("r1_p2_3_jianlai_magical_mode_excluded",
+		_near(m_mag_direct, 1.0) and _near(m_mag_calc, 1.0) and _near(m_override_mag, 1.0)
+		and _near(m_phys_calc, 1.06) and _near(m_3574_calc, 1.06),
+		[m_mag_direct, m_mag_calc, m_override_mag, m_phys_calc, m_3574_calc])
 
 	# 15. 总开关 SIGNATURES 独立回退与西游档零改动
 	_wear(a, [[201, 3]])

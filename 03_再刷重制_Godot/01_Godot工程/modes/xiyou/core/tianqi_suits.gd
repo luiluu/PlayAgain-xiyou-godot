@@ -557,7 +557,7 @@ static func _signature_bonuses(_a, suit_id: int, n: int, bonuses: Array, sig: Di
 
 ## XDamage._calculate 候选循环用（T529／T778）：攻类模板套与 2D 招牌套独立乘区（攻·伤害、攻·本系、全元素、剑技与冰冷击杀叠层同区相加，混穿逐招按 oe／item 算）。
 ## 只对天启篇我方打敌人且 ATTACK_STANDALONE 与对应开关（TEMPLATE 或 SIGNATURES）开着时生效；西游档、开关关恒返回 1.0（发行空壳照首句生成 return 1.0）。
-static func attack_mult(a, b, element_id: int, item: Dictionary = {}, options: Dictionary = {}) -> float:
+static func attack_mult(a, b, element_id: int, item: Dictionary = {}, options: Dictionary = {}, dmg_mode: String = "") -> float:
 	if not ATTACK_STANDALONE or (not template_on(a) and not signature_on(a)) or b is XActor:
 		return 1.0
 	var add := 0.0
@@ -569,7 +569,7 @@ static func attack_mult(a, b, element_id: int, item: Dictionary = {}, options: D
 			if element_id < 2:
 				continue
 		elif bool(sa.get("sword_phys", false)):
-			if element_id != 1 or not _is_sword_phys_skill(a, item):
+			if element_id != 1 or not _is_sword_phys_skill(a, item, dmg_mode if dmg_mode != "" else str(options.get("mode", ""))):
 				continue
 		elif sa.has("element"):
 			var eid := XTianqiAffixBattle.element_id(str(sa.element))
@@ -685,7 +685,7 @@ static func _refresh_battler(b) -> void:
 
 
 static func _is_arcane_wave(skill: Dictionary) -> bool:
-	if skill.is_empty():
+	if skill.is_empty() or XBattleLogic.is_item(skill):
 		return false
 	if int(skill.get("stypeId", 0)) == 4:
 		return false
@@ -700,7 +700,7 @@ static func _is_arcane_wave(skill: Dictionary) -> bool:
 
 
 static func _is_ice_lance(skill: Dictionary) -> bool:
-	if skill.is_empty():
+	if skill.is_empty() or XBattleLogic.is_item(skill):
 		return false
 	var id := int(skill.get("id", 0))
 	if ICE_LANCE_IDS.has(id):
@@ -708,11 +708,15 @@ static func _is_ice_lance(skill: Dictionary) -> bool:
 	return str(skill.get("name", "")) == "冰刺术"
 
 
-static func _is_sword_phys_skill(_a, skill: Dictionary) -> bool:
-	if skill.is_empty():
+## T778 R1（P2-3）：剑来（#160）剑类物理技能伤 +6% 显式排除道具，并校验伤害模式必须为 physical
+static func _is_sword_phys_skill(_a, skill: Dictionary, dmg_mode: String = "") -> bool:
+	if skill.is_empty() or XBattleLogic.is_item(skill):
 		return false
 	var dt := int((skill.get("damage", {}) as Dictionary).get("type", 0))
 	if not (dt in [1, 5]):
+		return false
+	var m := dmg_mode if dmg_mode != "" else XDamage.item_mode(skill, true)
+	if m != "physical":
 		return false
 	var id := int(skill.get("id", 0))
 	if id == 3574:
@@ -720,8 +724,9 @@ static func _is_sword_phys_skill(_a, skill: Dictionary) -> bool:
 	return int(skill.get("requiredWtypeId1", 0)) == SWORD_WTYPE or int(skill.get("requiredWtypeId2", 0)) == SWORD_WTYPE
 
 
-static func _is_mp_element_spell(a, skill: Dictionary) -> bool:
-	if skill.is_empty() or not (a is XActor):
+## 判断技能本身是否属于元素法术（不含基础蓝耗判定，供减耗与实付回魔共用）
+static func _is_element_spell(a, skill: Dictionary) -> bool:
+	if skill.is_empty() or XBattleLogic.is_item(skill) or not (a is XActor):
 		return false
 	if (a as XActor).is_attack(skill) or int(skill.get("stypeId", 0)) == 4:
 		return false
@@ -731,16 +736,19 @@ static func _is_mp_element_spell(a, skill: Dictionary) -> bool:
 	var is_magic := int(skill.get("stypeId", 0)) == 2 or XDamage.is_magical(skill)
 	if not is_magic:
 		return false
-	var nc := XBattleLogic.note_costs(skill)
-	var base_mp := float(nc.get("mpCost", skill.get("mpCost", 0))) + (a as XActor).mmp * float(nc.get("mpCostPer", 0.0))
-	var has_mp := base_mp > 0.0 or float(skill.get("mpCostCurrentRate", 0.0)) > 0.0
-	if not has_mp:
-		return false
 	var es := XDamage.action_elements(skill, a)
 	for raw_e in es:
 		if XTianqiElements.map_element_id(int(raw_e)) >= 2:
 			return true
 	return false
+
+
+static func _is_mp_element_spell(a, skill: Dictionary) -> bool:
+	if not _is_element_spell(a, skill):
+		return false
+	var nc := XBattleLogic.note_costs(skill)
+	var base_mp := float(nc.get("mpCost", skill.get("mpCost", 0))) + (a as XActor).mmp * float(nc.get("mpCostPer", 0.0))
+	return base_mp > 0.0 or float(skill.get("mpCostCurrentRate", 0.0)) > 0.0
 
 
 static func _is_curse_state(id: int) -> bool:
@@ -759,13 +767,41 @@ static func _is_curse_state(id: int) -> bool:
 	return nm.contains("诅咒") and id != 995
 
 
+## T778 R1（P1-3）：九天玄女（#181）5 件仅响应治疗技能，显式排除治疗道具（如威德舍利）
 static func _is_heal_skill(skill: Dictionary, r: Dictionary) -> bool:
+	if skill.is_empty() or XBattleLogic.is_item(skill):
+		return false
 	var dt := int((skill.get("damage", {}) as Dictionary).get("type", 0))
 	if dt == 3:
 		return true
 	if float(r.get("hp", 0.0)) < 0.0:
 		return true
 	return XTianqiRunewords.matches_skill("heal", skill)
+
+
+## T778 R1（P1-2）：统一拦截一切派生／再释放／原生反射与反击／七印派生／兵器器灵派生／模块子段伤害，
+## 守住蓝染（#200）、蚩尤（#187）6 件与奥数璀璨（#164）仅对主动直接命中生效。
+static func _is_non_direct_context(logic) -> bool:
+	if logic == null:
+		return false
+	if _sig_active(logic) and int(_sig_store(logic).extra_depth) > 0:
+		return true
+	var wk := XTianqiWeakAffix.kind(logic)
+	if wk == XTianqiWeakAffix.DERIVED or wk == XTianqiWeakAffix.COUNTER or wk == XTianqiWeakAffix.RECAST or wk == XTianqiWeakAffix.FOLLOW:
+		return true
+	if XTianqiWeakAffix.in_derived(logic):
+		return true
+	if bool(logic.get("_reflecting")) or XTianqiSkills.counter_depth > 0:
+		return true
+	if XTianqiQiyinEffects.in_derived(logic):
+		return true
+	if XTianqiWeaponRework.deriving or XTianqiQiling.striking or XLiuying.sub or XTianqiMiemiezi._in_derived or XToji.internal:
+		return true
+	if logic.has_meta("xaffix") and int((logic.get_meta("xaffix") as Dictionary).get("depth", 0)) > 0:
+		return true
+	if logic.has_meta("xtqs") and int((logic.get_meta("xtqs") as Dictionary).get("depth", 0)) > 0:
+		return true
+	return false
 
 
 static func _cleanse_one_debuff(logic, target: XActor) -> int:
@@ -870,9 +906,12 @@ static func param_rate(b, i: int) -> float:
 	return r
 
 
-## #200 蓝染套装（3 件）：受直接伤害时 25% 改由魔法承担（1 MP 抵 1 伤，不足扣完余下扣血；在免死之前，杜绝不死队无限免死）
-static func aizen_mp_absorb(logic, u, t, value: float) -> float:
-	if value <= 0.0 or not signature_on(t) or u == t or not t.is_alive():
+## #200 蓝染套装（3 件）：仅对敌人直接伤害生效（派生／DOT／反伤／器灵／机制直扣不耗 MP），
+## 在护盾与阻伤之后、真正扣 HP 之前将 25% 伤害改由魔法承担（1 MP 抵 1 伤，不足扣完余下扣血）
+static func aizen_mp_absorb(logic, u, t, value: float, direct := true) -> float:
+	if not direct or value <= 0.0 or not signature_on(t) or not (u is XEnemy) or not (t is XActor) or u == t or not t.is_alive():
+		return value
+	if _is_non_direct_context(logic):
 		return value
 	var cfg := _active_sig_cfg(t, "aizen")
 	var pct := int(cfg.get("mp_absorb_pct", 0))
@@ -943,8 +982,8 @@ static func _current_act(st: Dictionary, u) -> Dictionary:
 	return {}
 
 
-## 行动开始：建本次行动的去重帧
-static func begin_action(logic, u, _skill: Dictionary) -> void:
+## 行动开始：建本次行动的去重帧（T778 R1 P1-1：act／_forced_run／execute 严格成对调用 begin_action 与 end_action，杜绝帧残留）
+static func begin_action(logic, u, skill = {}, via_battle := false) -> void:
 	if not _sig_active(logic) or u == null:
 		return
 	var st := _sig_store(logic)
@@ -952,7 +991,23 @@ static func begin_action(logic, u, _skill: Dictionary) -> void:
 	if not stack.is_empty() and is_same(stack[-1].u, u):
 		stack[-1].depth = int(stack[-1].depth) + 1
 		return
-	stack.append({"u": u, "depth": 1, "arcane_mp_done": false, "mishu_mp_done": false, "xuannv_cleansed": {}, "ice_pending": []})
+	stack.append({
+		"u": u, "depth": 1, "via_battle": via_battle, "casted": false,
+		"exec_skill": skill if skill is Dictionary else {}, "mp_paid": -1.0,
+		"arcane_mp_done": false, "mishu_mp_done": false, "xuannv_cleansed": {}, "ice_pending": [],
+	})
+
+
+## T778 R1（P1-1／P1-4）：_execute_body 真实付费出手后记录最终施放技能与实际扣除的 MP（供秘术 4 件按实扣 MP > 0 判回魔）
+static func note_cast(logic, u, skill: Dictionary, mp_paid: float) -> void:
+	if not _sig_active(logic) or u == null:
+		return
+	var f := _current_act(_sig_store(logic), u)
+	if f.is_empty() or bool(f.get("casted", false)):
+		return
+	f.casted = true
+	f.exec_skill = skill
+	f.mp_paid = maxf(0.0, mp_paid)
 
 
 ## 每次 apply 后：幸运女神、蚩尤反伤、奥数回蓝与余波、冰冷减速与击杀、云压易伤、九天玄女驱散与神赐
@@ -985,8 +1040,10 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 	var settled_elem := int(best_row.get("element", 0))
 	var attack_elem := int(best_row.get("origElement", settled_elem))
 
-	# 3. #187 不死蚩尤（6 件）：受敌人直接攻击反弹 30%（无视防、不暴击、每回合最多 3 次、单次 ≤15% 最大生命、不二次反伤）
-	if u is XEnemy and dt is XActor and hp_skill and hp_dealt > 0.0 and not immune and u.is_alive():
+	var non_direct := _is_non_direct_context(logic) or bool(r.get("reflected", false)) or bool(r.get("counter", false))
+
+	# 3. #187 不死蚩尤（6 件）：仅受敌人直接攻击反弹 30%（无视防、不暴击、每回合最多 3 次、单次 ≤15% 最大生命；派生／反伤／反击／DOT 不触发）
+	if not non_direct and u is XEnemy and dt is XActor and hp_skill and hp_dealt > 0.0 and not immune and u.is_alive():
 		var cy := _active_sig_cfg(dt, "chiyou")
 		var rpct := int(cy.get("reflect_pct", 0))
 		if rpct > 0:
@@ -1020,8 +1077,8 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 		var actor := u as XActor
 		var enemy := dt as XEnemy
 
-		# 4a. #164 奥数璀璨：4 件奥术波动回最大魔法 5%；6 件命中后追加 20% 伤害奥术余波（不再触发二次附伤与回蓝）
-		if _is_arcane_wave(skill):
+		# 4a. #164 奥数璀璨：仅对主动直接施放的「奥术波动」类招式生效（派生／再释放／反击反射不触发二次余波与回蓝）
+		if not non_direct and _is_arcane_wave(skill):
 			var ac := _active_sig_cfg(actor, "arcane")
 			if not ac.is_empty():
 				var mp_pct := int(ac.get("arcane_wave_mp_regen", 0))
@@ -1052,7 +1109,7 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 						_sig_bump(st, "arcane_aftershock_hits")
 						_sig_add_float(st, "arcane_aftershock_dmg", extra_dmg)
 
-		# 4b. #196 冰冷套装：寒冰伤 20% 挂敏捷 -15%（2 回合、首领减半）；击倒敌人寒冰伤 +3% 最多 3 层
+		# 4b. #196 冰冷套装：寒冰伤 20% 挂敏捷 -15%（2 回合、首领减半）；击倒敌人寒冰伤 +3% 最多 3 层（P2-4 口径：仅认常规直接结算 apply，不含 DOT 跳伤）
 		var ic := _active_sig_cfg(actor, "ice")
 		if not ic.is_empty():
 			if hp_skill and hp_dealt > 0.0 and (settled_elem == 3 or attack_elem == 3) and enemy.is_alive():
@@ -1068,7 +1125,7 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 				if not f.is_empty() and not (f.ice_pending as Array).has(enemy):
 					(f.ice_pending as Array).append(enemy)
 
-		# 4c. #210 云压套装：造成任意伤害 30% 挂「云压」（目标受黑暗伤 +10%、2 回合、刷新不叠、首领减半）
+		# 4c. #210 云压套装：造成常规直接伤害 30% 挂「云压」（目标受黑暗伤 +10%、2 回合、刷新不叠、首领减半；P2-4 口径：仅认常规直接结算 apply，不含 DOT 跳伤）
 		var yy := _active_sig_cfg(actor, "yunya")
 		if not yy.is_empty() and (hp_dealt > 0.0 or mp_dealt > 0.0) and enemy.is_alive():
 			var ych := int(yy.get("yunya_chance", 30))
@@ -1132,7 +1189,24 @@ static func _credit_ice_kill(st: Dictionary, a: XActor, enemy: XEnemy, ic: Dicti
 		_sig_bump(st, "ice_kills")
 
 
-## 行动结束：复核冰冷延迟击杀；#220 龙人传说叠双攻；#6 秘术绸缎耗蓝元素法术回蓝；#164 奥数波动未命中时兜底回蓝
+static func _confirm_ice_pending(st: Dictionary, u, f: Dictionary) -> void:
+	var pend: Array = f.get("ice_pending", [])
+	if pend.is_empty() or not (u is XActor):
+		return
+	var ic := _active_sig_cfg(u, "ice")
+	if ic.is_empty():
+		f.ice_pending = []
+		return
+	var remain := []
+	for pe in pend:
+		if pe is XEnemy and pe.is_dead() and not bool(st.ice_counted.get(pe, false)):
+			_credit_ice_kill(st, u as XActor, pe as XEnemy, ic)
+		elif pe is XEnemy and pe.immortal and pe.hp <= 0.0 and not bool(st.ice_counted.get(pe, false)):
+			remain.append(pe)
+	f.ice_pending = remain
+
+
+## 行动结束：复核冰冷延迟击杀；#220 龙人传说叠双攻（仅技能、排除道具）；#6 秘术绸缎按本次实付 MP > 0 回蓝；#164 奥数波动未命中时兜底回蓝
 static func end_action(logic, u, skill, started: bool, skipped: bool) -> void:
 	if not _sig_active(logic) or u == null:
 		return
@@ -1141,24 +1215,26 @@ static func end_action(logic, u, skill, started: bool, skipped: bool) -> void:
 	var popped := {}
 	if not stack.is_empty() and is_same(stack[-1].u, u):
 		var f: Dictionary = stack[-1]
-		if u is XActor:
-			var ic := _active_sig_cfg(u, "ice")
-			if not ic.is_empty():
-				for pe in f.ice_pending:
-					if pe is XEnemy and pe.is_dead() and not bool(st.ice_counted.get(pe, false)):
-						_credit_ice_kill(st, u as XActor, pe as XEnemy, ic)
+		_confirm_ice_pending(st, u, f)
 		f.depth = int(f.depth) - 1
 		if int(f.depth) <= 0:
 			popped = stack.pop_back()
 		else:
 			return
-	if not started or skipped or not (u is XActor) or not u.is_alive() or not (skill is Dictionary) or (skill as Dictionary).is_empty():
+	if not started or skipped or not (u is XActor) or not u.is_alive():
+		return
+	if bool(popped.get("via_battle", false)) and not bool(popped.get("casted", false)):
+		return
+	var eff_skill = popped.get("exec_skill", skill) if bool(popped.get("casted", false)) and popped.get("exec_skill") is Dictionary and not (popped.get("exec_skill") as Dictionary).is_empty() else skill
+	if not (eff_skill is Dictionary) or (eff_skill as Dictionary).is_empty():
 		return
 	var actor := u as XActor
-	var sk := skill as Dictionary
+	var sk := eff_skill as Dictionary
+	if XBattleLogic.is_item(sk):
+		return
 	var dt := int((sk.get("damage", {}) as Dictionary).get("type", 0))
 
-	# #220 龙人传说：每次主动伤害技能后双攻 +3%，持续 2 回合，最多 3 层（刷新时长）
+	# #220 龙人传说：每次主动伤害技能后双攻 +3%，持续 2 回合，最多 3 层（刷新时长；P1-3 排除道具）
 	if dt in [1, 5] and not actor.is_attack(sk):
 		var dr_cfg := _active_sig_cfg(actor, "dragon")
 		if not dr_cfg.is_empty():
@@ -1169,11 +1245,17 @@ static func end_action(logic, u, skill, started: bool, skipped: bool) -> void:
 			_refresh_battler(actor)
 			_sig_bump(st, "dragon_stacks")
 
-	# #6 秘术绸缎（4 件）：每次施放耗蓝元素法术回复自身最大魔法 3%
+	# #6 秘术绸缎（4 件）：每次施放耗蓝元素法术回复自身最大魔法 3%（P1-4：必须本次实际扣除 MP > 0）
 	var ms := _active_sig_cfg(actor, "mishu")
 	var ms_mp := int(ms.get("elem_spell_mp_regen", 0))
-	if ms_mp > 0 and not bool(popped.get("mishu_mp_done", false)) and _is_mp_element_spell(actor, sk):
-		_restore_actor_mp_pct(st, actor, ms_mp, "mishu_mp")
+	if ms_mp > 0 and not bool(popped.get("mishu_mp_done", false)) and _is_element_spell(actor, sk):
+		var paid_ok := false
+		if bool(popped.get("via_battle", false)) or float(popped.get("mp_paid", -1.0)) >= 0.0:
+			paid_ok = float(popped.get("mp_paid", 0.0)) > 0.0
+		else:
+			paid_ok = int(logic.skill_cost(actor, sk).get("mp", 0)) > 0
+		if paid_ok:
+			_restore_actor_mp_pct(st, actor, ms_mp, "mishu_mp")
 
 	# #164 奥数璀璨（4 件）兜底：放奥术波动类招式即使未命中也回 1 次 5% 最大魔法
 	if _is_arcane_wave(sk) and not bool(popped.get("arcane_mp_done", false)):
@@ -1205,6 +1287,7 @@ static func end_turn(logic) -> void:
 
 
 ## #182 古代遗迹（2 件）：战后清 TP 前保留 50% 当前能量（上限 50）带入下一场
+## P2-2 口径：同局内存跨场生效，存读档重开不改存档结构
 static func save_ancient_tp(logic, b) -> void:
 	if logic == null or not (b is XActor):
 		return

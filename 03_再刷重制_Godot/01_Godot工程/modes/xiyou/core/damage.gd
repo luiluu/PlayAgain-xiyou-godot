@@ -567,7 +567,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 			if not absorb and hp_type:
 				flat *= XTianqiNoX6.flat_unit(a, b)  # 去全队 ×6：HP 伤害、吸取的固定减伤在确认阶段之后扣，跟着缩 1/6 才和原来等价（O-470）；MP 照旧 ×6、不缩
 			var independent: float = 1.0 if absorb else _independent(a, item, oe, frame, cached_self_rates)
-			var suit_mult: float = 1.0 if absorb or not hp_type else XTianqiSuits.attack_mult(a, b, oe, item, options)  # T529／T778：攻类模板套与 2D 招牌套单独乘、同区相加、混穿逐招（西游档／开关关恒 1）
+			var suit_mult: float = 1.0 if absorb or not hp_type else XTianqiSuits.attack_mult(a, b, oe, item, options, mode)  # T529／T778：攻类模板套与 2D 招牌套单独乘、同区相加、混穿逐招（西游档／开关关恒 1）
 			var rw_mult: float = 1.0 if absorb or not hp_type else XTianqiRunewords.attack_mult(a, b, item)  # T675（2K，九.6 甲）：符文之语对口招单独乘（西游档／开关关恒 1）
 			var rw_guard: float = 1.0 if absorb or not hp_type else XTianqiRunewords.guard_mult(b, options)  # T675（2K，核查 P3-1）：符文之语掩护（防御／替队友挡）承伤降低（西游档／开关关恒 1）
 			var gross: float = 0.0 if resistance == 0.0 else maxf(0.0, before_fixed) * independent * suit_mult * rw_mult * rw_guard * guard * tianqi

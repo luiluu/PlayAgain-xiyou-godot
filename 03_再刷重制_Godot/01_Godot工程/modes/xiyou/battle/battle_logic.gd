@@ -1669,6 +1669,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 	XTianqiBreaker.act_begin(self, u, skill)  # T773 破印兵器：主动出手的行动帧
 	logs.append_array(XTianqiQiling.act_begin(self, u, skill))  # 法宝浸染器灵（T599）：自然回合开始、行动帧
 	XTianqiSuitFixed.begin_action(self, u)  # T721：#24 饮魔整次行动击杀回魔帧（含主段、派生、追加，同行动最多触发 1 次）
+	XTianqiSuits.begin_action(self, u, skill if skill is Dictionary else {}, true)  # T778 R1（P1-1）：招牌套外层行动帧，与 act 末尾 end_action 严格成对
 	if XTianqiBrand.is_fit_command(skill):  # 天启篇烙印发作：哑火换成普攻敌人；发呆、断片、抽自己、六亲不认按放弃行动走（那一下在 perform 里结算）
 		var fx := XTianqiBrand.perform(self, u, skill, target)
 		logs.append_array(fx.logs)
@@ -2445,6 +2446,7 @@ func _forced_run_body(u: XBattler, skill: Dictionary, target: XBattler, first_su
 	XTianqiBrand.act_begin(self)  # 天启篇烙印灼痕：强制行动也算一次行动
 	XTianqiXinmoTraits.act_begin(self, u, skill)  # 天启篇心魔特点（T318／T319）：强制行动也算一次行动
 	XTianqiSuitFixed.begin_action(self, u)  # T721 R2（P1-2）：强制行动建 #24 饮魔行动帧，收尾确认序列延迟阵亡
+	XTianqiSuits.begin_action(self, u, skill, true)  # T778 R1（P1-1）：强制行动建招牌套外层帧，与末尾 end_action 成对收尾
 	XTianqiXinmoTraits.mirror_note(self, u, skill)  # 影劫（T323）：强制行动不看能不能动，照记
 	skill = XTianqiWeakAffix.skill_view(skill, u)  # 天启篇弱者专属词条批 1：本人投影（范围）
 	XTianqiWeakAffix.root_begin(self, u, skill)  # 天启篇弱者专属词条：强制行动也是一根（不重置每回合次数）
@@ -2479,6 +2481,7 @@ func _forced_run_body(u: XBattler, skill: Dictionary, target: XBattler, first_su
 	logs.append_array(mark_views(XGuyu.after_action(self, u, skill)))  # 谷雨 endAction 包装 afterAction：强制行动也触发花期绽放（同 act，在奈叶之后）
 	logs.append_array(XTianqiWeakAffix.root_end(self, u))  # 天启篇弱者专属词条：强制行动这一根收尾
 	XTianqiSuitFixed.end_action(self, u)  # T721 R2（P1-2）：强制行动收尾确认 #24 饮魔序列延迟阵亡并弹出帧
+	XTianqiSuits.end_action(self, u, skill, true, false)  # T778 R1（P1-1）：强制行动成对收招牌帧，杜绝帧深度残留
 	XTianqiSkills.clear_main(u)  # T643 修 T642 P2-1：强制行动收尾清主目标，防止残留污染后续 AI 预演
 	logs.append_array(XTianqiBrand.take_logs(self))  # 天启篇烙印灼痕：满了的那一行、当场开始的发作
 	logs.append_array(XTianqiXinmoTraits.take_logs(self))  # 天启篇心魔特点（T318）：骨裂叠层／震散；排在烙印之后，「印纹发亮」先于「借势同堕」（T323）
@@ -2873,6 +2876,7 @@ var _burn_armed: XBattler = null
 func execute(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := false, stream_root := false) -> Array:
 	var framed := XTianqiElementEffects.frame_begin(self, u)
 	XTianqiSuitFixed.begin_action(self, u)  # T721 R2（P1-1）：复用外层行动帧不重置上限；独立 execute／异人反击自带独立帧并在退出时确认延迟阵亡
+	XTianqiSuits.begin_action(self, u, skill, true)  # T778 R1（P1-1）：所有 execute 出口自带成对招牌帧守卫（外部直调 execute 退出也必归 0）
 	XTianqiCombat.begin_action(self, u)  # T783（D344）：启封敌人一次行动最多反击 1 次行动帧（复用外层帧）
 	XTianqiOrbSets.begin_exec(self, u)  # T764 R1（P3-1）：剑魄按行动者独立出手帧，嵌套 execute 不互相踩序号
 	var logs := _execute_body(u, skill, chosen, forcing, stream_root)
@@ -2880,6 +2884,7 @@ func execute(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := false,
 	if framed:
 		logs.append_array(XTianqiElementEffects.frame_end(self, u))
 	XTianqiCombat.end_action(self)
+	XTianqiSuits.end_action(self, u, skill, false, true)
 	XTianqiSuitFixed.end_action(self, u)
 	return logs
 
@@ -2914,11 +2919,14 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 	skill = XTianqiRunewordSigs.project_skill(self, u, skill)  # T680（2O 破晓拔剑）：主动普攻改为敌方全体神圣 60%（反击不改）
 	# 导入角色平衡：禁用角色／禁用号角的 useItem 直接返回（不扣物品、不付费、不进冷却、不前移），行动（含行动序列）对目标无效
 	var blocked := XImportedBalance.blocks(u, skill)
+	var _sig_mp_paid := 0.0
 	if not blocked and is_item(skill):
 		if bool(skill.get("consumable", true)):
 			state.gain_item(int(skill.id), -1)
 	elif not blocked:
+		var _sig_mp_before := maxf(0.0, float(u.mp))
 		pay_skill_cost(u, skill)
+		_sig_mp_paid = maxf(0.0, _sig_mp_before - maxf(0.0, float(u.mp)))
 		_otb_user_shift(u, skill)
 	# YEP_BattleEngineCore useItem：付费后 refresh，消费行动者此前的 dirty，并照 Game_BattlerBase.refresh 把 MP／TP 截回 [0, 上限]
 	# （付不起时 MP 4 用 5 的技能记 0，不是 -1；沙僧第六期 P1）。被挡的 useItem 原版直接返回、不 refresh，只刷缓存
@@ -2950,7 +2958,7 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 	XTianqiSkills.begin_action(self, u, skill)  # 天启篇技能重构：记本次行动，追加释放用
 	XTianqiRunewordSigs.begin_action(self, u, skill)  # T680（2L～2O）：递增行动序号次段管控、捆仙绳计次、致密帧
 	XTianqiOrbSets.begin_action(self, u, skill)  # T764：递增行动序号，剑魄物理攻击锁定本次行动全程生效
-	XTianqiSuits.begin_action(self, u, skill)  # T778（2D 招牌套：行动帧去重与延迟击杀记录）
+	XTianqiSuits.note_cast(self, u, skill, _sig_mp_paid)  # T778 R1（P1-1／P1-4）：记录最终施放招式与本次实际扣除 MP
 	XTianqiWeakAffix.root_skill(self, skill)  # 天启篇弱者专属词条：这一根的那一招（认直接命中）
 	# YEP 行动序列（yepSeq）：运行时 repeats 都已改成 1，段数在序列里；Game_Action.numRepeats＝1＋普通攻击（isAttack：此刻的 attackSkillId）的追加次数，
 	# makeTargets 把每个目标按 numRepeats 重复（repeatTargets）。
@@ -3030,6 +3038,10 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 	return logs
 
 
+## T778 R1（P1-2）：区分敌人直接攻击与机制直扣（供蓝染 MP 代伤识别直接伤害）
+var _horseman_direct := false
+var _aizen_direct := false
+
 ## 天启四骑士（XTianqiHorsemen.perform）的一段伤害：照一株莲的做法直接走 executeHpDamage（过护盾、护盾账本），记一条命中
 func horseman_strike(u: XBattler, t: XBattler, skill: Dictionary, value: float, critical: bool) -> Dictionary:
 	var previous := _action_resources
@@ -3041,7 +3053,10 @@ func horseman_strike(u: XBattler, t: XBattler, skill: Dictionary, value: float, 
 	var r := {"type": "hit", "user": u, "target": t, "skill": skill, "missed": false, "evaded": false, "critical": critical,
 		"success": true, "hp": 0.0, "mp": 0.0, "tp": 0.0, "record_hp": 0.0, "added": [], "removed": [], "died": false}
 	_action_resources.result(t).critical = critical
+	var prev_hm := _horseman_direct
+	_horseman_direct = skill.has("tianqi_horseman")
 	execute_hp_damage(u, t, value, false)
+	_horseman_direct = prev_hm
 	var result := _action_resources.result(t)
 	result.success = true
 	r.result = result.duplicate(true)
@@ -3917,7 +3932,6 @@ func execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool, item
 	value = XTianqiRunewordSigs.hp_damage(self, u, t, value, item)  # T680（2L 铜墙铁壁首次减半／2M 天使庇护下次 -30%，在保命之前）
 	value = XTianqiQiyinEffects.guard_share(self, t, value)  # 天启篇七印装备：殉印 3 件替挡一半
 	value = XTianqiQiling.incoming(self, u, t, value)  # 法宝浸染器灵（T599）：殉印替伤 → 挡灾 → 护盾、免死
-	value = XTianqiSuits.aizen_mp_absorb(self, u, t, value)  # T778（#200 蓝染 3 件）：直接伤害 25% 改由魔法承担（在免死之前，杜绝不死队无限免死）
 	value = XTianqiQiyinEffects.cheat_death(self, t, value)  # 天启篇七印装备：灰印 5 件免死
 	value = XTianqiAlienAffix.hp_damage(self, u, t, value)  # 天启篇新异化词条「临终」：致命一击留一口气
 	value = XTianqiTrumpet.hp_damage(self, u, t, value)  # 天启篇号卷四号：每场一次致命伤留 1 点
@@ -3925,7 +3939,10 @@ func execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool, item
 	var tusu_cuoshi := XTusu.hp_before(u, t, value, item)  # 止戈环 60 级 executeHpDamage 包装（护盾账本之外）：护阵首伤护盾、打前有没有挫势
 	var hubris_before := t.hp
 	var fk_shield = null if ql else XTianqiFukong.strip_shield(u, t, item)  # T648（5.3 挂点 5）：红光路龙闪无视护盾，原生护盾与账本护盾都摘下、结算完放回
+	var prev_aizen_direct := _aizen_direct
+	_aizen_direct = not ql and (not item.is_empty() or _horseman_direct)
 	var out := _execute_hp_damage_ledger(u, t, value, drain, item)
+	_aizen_direct = prev_aizen_direct
 	if not ql:
 		XTianqiFukong.restore_shield(t, fk_shield)
 	XHubris.after_hp(self, u, t, value, hubris_before)  # 狂妄 executeHpDamage 包装：贡献、本方击杀、首领分段
@@ -4006,6 +4023,7 @@ func _execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool) -> 
 		value = XZhenqi.hp_damage(t, value)
 	value = XTianqiQiling.cap(t, value)  # 法宝浸染器灵（T599 R1）：扣血前再夹一次（护盾账本之后还有出手者倍率）
 	value = t.absorb_shield(value)
+	value = XTianqiSuits.aizen_mp_absorb(self, u, t, value, _aizen_direct)  # T778 R1（#200 蓝染 3 件）：仅敌人直接伤害，在护盾／阻伤之后、真正落到 HP 扣除前结算 25% MP 代伤
 	if drain:
 		value = minf(value, t.hp)
 	# 种族蛮骨（YEP setHp 里的 CodexRaces.limitHp）只限扣血量；受伤充 TP 仍按原值（onDamage(value)）
