@@ -1467,7 +1467,7 @@ static var QIYIN_OWN_NOTE := true
 
 
 static func borrowed_base(item) -> bool:
-	return QIYIN_OWN_NOTE and item is Dictionary and str(XTianqiQiyinEffects.mark_of(item).get("kind", "")) in ["weapon", "set", "artifact"]
+	return QIYIN_OWN_NOTE and item is Dictionary and (str(XTianqiQiyinEffects.mark_of(item).get("kind", "")) in ["weapon", "set", "artifact"] or item.has(XTianqiBreaker.FIELD))
 
 
 ## 战斗／说明卡视图（XTianqiGear.stat_list、XHelpCard 调）：按 gear_elem_amp.json 替换元素／物理增幅与卡面文字，保留宝珠／强化增量

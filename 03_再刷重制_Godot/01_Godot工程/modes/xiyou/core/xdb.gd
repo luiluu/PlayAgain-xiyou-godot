@@ -221,6 +221,8 @@ static func rec(name: String, id: int) -> Dictionary:
 		return XTianqiOrbs.new_rec(id, t)  # 天启篇宝珠水、风两族（T518，表外号段 3301～3310）
 	if id >= t.size() and XTianqiJinran.has_new(name, id):
 		return XTianqiJinran.new_rec(id, t)  # 天启篇法宝浸染（T602 J4）：表外材料物品「异源」（3401，仅启封档）
+	if id >= t.size() and XTianqiBreaker.has_new(name, id):
+		return XTianqiBreaker.new_rec(name, id, t)  # 天启篇破印兵器（T773 C2）：表外材料「破印铁」（3411）与状态「冻伤」（10961），仅启封档
 	if id <= 0 or id >= t.size() or t[id] == null:
 		return {}
 	var out: Dictionary = t[id]

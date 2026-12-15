@@ -308,6 +308,7 @@ func setup(troop: int, s: XState, random_context: XBattleRandom = null) -> void:
 	turn_start_logs.append_array(XTianqiRunewordSigs.start(self))  # T680（2L～2O 符文之语招牌）：开战状态、强能 TP、扉页翻牌（西游档为空）
 	XTianqiBrandRealm.restore_lingtai_tp(self)  # T681（3C 道法灵台）：开战恢复上场结转的 TP（西游档／关开关无操作）
 	turn_start_logs.append_array(XTianqiOrbSets.start(self))  # T764（宝珠十套共鸣）：快照生效共鸣、坤岳开战护盾（西游档为空）
+	XTianqiBreaker.start_battle(self)  # T773 C2（破印兵器）：压阵枪开战护盾与本场初始化
 	XSukuna.start_tp(self)  # 宿傩 startBattle 包装（之后）：TP 至少 60
 	XCat.trial_start_battle(self)  # 小猫试炼 startBattle 包装（之后）：178 回满、TP 满
 	XTianqiMiemiezi.start_states(self)  # 天启篇咩咩子（T650）：开战移除状态之后补挂白刺／金刚棘状态栏
@@ -1562,6 +1563,7 @@ func _start_turn_body() -> void:
 	XTianqiTrumpet.turn_begin(self)  # 天启篇号卷五号：阵亡的人下一回合开始时站起来（排顺序之前）
 	turn_start_logs.append_array(XTianqiRunewordSigs.turn_begin(self))  # T680（2O 丹书铁券）：全队每场 1 次，首位非死期倒下队友下回合开始 15% 血站起
 	turn_start_logs.append_array(XTianqiOrbSets.turn_begin(self))  # T764（坤岳）：第 3、5、7…回合开始获得护盾（不叠加取较高值）
+	XTianqiBreaker.start_turn(self)  # T773 C2（破印兵器）：压阵枪每 3 回合护盾、轰雷筒奇数回合充能
 	_make_action_orders()
 	XTianqiTrumpet.start_turn(self)  # 天启篇号卷六号：第 1 回合排到所有人前面
 	XTianqiRunewordSigs.start_turn(self)  # T680（2N 警觉）：首领战第 1 回合全队行动顺序提前（不多动）
@@ -1726,6 +1728,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 		XStateEffects.run("initiate", u, gctx)
 		XStateEffects.run("select", u, gctx)
 		u.guarding = true
+		XTianqiBreaker.note_guard(self, u)  # T773 C2（破印兵器）：记录防御（裂山槌／贯岳／无声录）
 		_user_tp_gain(u, skill)  # apply 命中后的 applyItemUserEffect：防御技能 2 的 tpGain 10（参照 battle_gaps guard.*）
 		_otb_user_shift(u, skill)
 		XStateEffects.run("deselect", u, gctx)
@@ -1789,7 +1792,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 	logs.append_array(XTianqiQiyinEffects.followup_settle(self, u, skill))  # 天启篇 T240：追加出手打倒的也算击倒（叠层、连斩、斩获、再动，最多 3 轮）
 	logs.append_array(XTianqiRunewordSigs.end_action(self, u, skill))  # T680（2M 卓越余威／2O 致密咬住／2O 入殓师序列击倒）
 	logs.append_array(XTianqiOrbSets.end_action(self, u, skill, started, skipped))  # T764（剑魄消耗／春生急救回复／夜行闪避刷新）
-	XTianqiBreaker.act_end(self)  # T773 破印兵器：行动收尾
+	logs.append_array(XTianqiBreaker.act_end(self, started, skipped))  # T773 破印兵器：行动收尾（追击、溅射、反击、回能与击倒结算）
 	logs.append_array(XTianqiQiling.act_end(self, u, skill))  # 法宝浸染器灵（T599）：行动收尾（七首之龙看断首之前）
 	logs.append_array(XTianqiQiyinDragonRun.end_action(self))  # 七首之龙：打到段底断首、揭下一道印
 	XTianqiSkills.clear_main(u)  # T642：这次行动（含追加释放）定的主目标到此为止，之后的 AI 预演按主目标系数
@@ -1928,6 +1931,7 @@ func end_turn() -> Array:
 	XTianqiRunewordSigs.end_turn(self)  # T680（2L～2O 符文之语招牌回合计时递减与到期清除）
 	logs.append_array(XTianqiBrandRealm.end_turn_cleanse(self))  # T681（3C 境支涤尘）：回合末 15% 几率自身清除 1 个可清除减益（西游档／关开关为空）
 	XTianqiOrbSets.end_turn(self)  # T764（宝珠共鸣寒渊／雷鸣／曜岳回合计时递减与到期清除）
+	XTianqiBreaker.end_turn(self)  # T773 C2（破印兵器）：上回合滚存、急影过期、星标与元素减抗递减
 	logs.append_array(XTianqiAlienAffix.take_logs(self))  # 天启篇新异化词条：临终
 	if aud:
 		ahp = _audit_step("post_alien_affix", ahp)
@@ -2841,11 +2845,13 @@ func pay_skill_cost(u, skill: Dictionary) -> void:
 		if XAlienBattle.pay_silence(self, u, skill):
 			XYomiJingliu.pay(u, skill)  # 黄泉 paySkillCost 包装：10174 扣 9 层残梦
 			XMira.pay(u, skill, free)  # 米拉禁忌 paySkillCost 包装：登记生命代价
+			var _mp_before_tq := float(u.mp)
 			if XAlienBattle.glutton_mp(u) != null:
 				XAlienBattle.pay_glutton(u, c.mp)
 			else:
 				u.mp -= c.mp
 			u.tp -= c.tp
+			XTianqiBreaker.note_paid_cost(self, u, skill, _mp_before_tq, float(c.mp), float(c.tp))  # T773 C2（破城／万象残页／清净杖实付消耗记录）
 			pay_hp(u, skill)  # YEP_SkillCore paySkillCost：MP／TP 之后扣 HP 费用
 			pay_items(u, skill)  # YEP_X_SkillCostItems paySkillCost：再扣物品
 			XSkillMastery.record(u, skill)  # YEP_SkillMasteryLevels paySkillCost 包装：战斗里记下技能，onAllActionsEnd 计次
@@ -2970,6 +2976,7 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 		logs.append_array(XGojo.begin(self, u, skill))  # 天启篇五条悟：茈记对数、领域展开
 		XRimuru.begin_action(u, skill)  # 西游档利姆露：首段前锁定捕食层数与面板魔攻（T708）
 		logs.append_array(XTianqiFukong.begin(self, u, skill))  # 天启篇芙空／咩咩子（T647）：咆哮解控
+		XTianqiBreaker.note_exec(self, u, skill, times, guided, true)  # T773 R1：同步真实直接段数（贯岳）、出手目标（连珠弩）与首次攻击穿防消费（开膛斧）
 		var lotus_seq := _lotus_hp(skill, list)
 		var seq := XActionSequence.create(self, u, skill, list)
 		seq.forcing = forcing
@@ -2994,6 +3001,7 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 	logs.append_array(XGojo.begin(self, u, skill))  # 天启篇五条悟：茈记对数、领域展开
 	XRimuru.begin_action(u, skill)  # 西游档利姆露：首段前锁定捕食层数与面板魔攻（T708）
 	logs.append_array(XTianqiFukong.begin(self, u, skill))  # 天启篇芙空／咩咩子（T647）：咆哮解控
+	XTianqiBreaker.note_exec(self, u, skill, repeats, targets, false)  # T773 R1：同步真实直接段数（贯岳）、出手目标（连珠弩）与首次攻击穿防消费（开膛斧）
 	var lotus_before := _lotus_hp(skill, targets)
 	for t0 in targets:
 		var t: XBattler = t0
@@ -3462,7 +3470,9 @@ func item_hit(u: XBattler, skill: Dictionary, t: XBattler) -> float:
 		return 1.0
 	var base_hit := clampf(_hit_formula("Accuracy Formula", "skillHitRate * (userHitRate - targetEvadeRate)", u, skill, t) + XToji.hit_bonus(u, skill, t), 0.0, 1.0)  # 甚尔 itemHit 包装：天与咒缚影速
 	var rw_hit := XTianqiRunewordSigs.item_hit(self, u, skill, t, base_hit)  # T680（2L 曜日第 1 回合普攻必中；2O 一叶障目 -20% 命中）
-	return XTianqiOrbSets.item_hit(self, u, skill, t, rw_hit)  # T764（雷鸣）：敌方全体命中率降低（首领减半；西游档原样）
+	var orb_hit := XTianqiOrbSets.item_hit(self, u, skill, t, rw_hit)  # T764（雷鸣）：敌方全体命中率降低（首领减半；西游档原样）
+	var br_hit := XTianqiBreaker.target_hit_add(self, u, t)  # T773 C2（点星铳星标）：全队命中 +10%
+	return clampf(orb_hit + br_hit, 0.0, 1.0) if br_hit > 0.0 else orb_hit
 
 
 ## itemCri（各包装由内到外；T662 拆出 item_cri_raw 供暴击溢出转化共用同一套 XNumberBoost／crit_after_cev 链）
@@ -4742,6 +4752,7 @@ func grant(r: Dictionary) -> Array:
 	XRiftAlien.grant(self)  # 漩涡阶段异化：倒下的异化怪点亮图鉴、按级掷一件原版异化装备（自己的随机流）
 	XTianqiAlienGear.grant(self)  # 天启篇异化装备：本线异化怪倒下按级掷（侵染 3%…终焉必掉），本体从它的掉落表里挑
 	XTianqiDrop.grant_sold(self)  # 天启篇通用掉落：挂机屏蔽掉落时低于门槛的折成钱
+	XTianqiBreaker.grant_battle(self)  # T773 C2（破印兵器）：22～31 层试锋胚／破印阶与 30/31 层破印铁掉落
 	victory_texts.append_array(XTianqiElements.grant_higher_books(self))  # 天启篇元素重做：炼狱/证道掉落高阶转换书（单档每本限一次）
 	# MV BattleManager.gainExp：全队（含阵亡与后备）都得经验；后备按 System「后备成员获得经验」（optExtraExp）
 	var ups := []

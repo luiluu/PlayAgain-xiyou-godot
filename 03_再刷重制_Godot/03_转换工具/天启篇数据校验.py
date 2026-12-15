@@ -4364,6 +4364,40 @@ def drop_table_rules(t: dict, db_dir: Path = None) -> list:
                         check('orb_drop 第%d层同CodexOrbs' % f,
                               mine['item_id'] == int(theirs['itemId']) and mine['weights'] == [int(x) for x in theirs['weights']],
                               '表 (%r,%r) ≠ CodexOrbs (%r,%r)' % (mine['item_id'], mine['weights'], theirs['itemId'], theirs['weights']))
+    bd = t.get('breaker_drop')
+    if bd is not None:
+        check('breaker_drop 是对象', isinstance(bd, dict))
+        if isinstance(bd, dict):
+            tr = bd.get('trial', {})
+            sl = bd.get('seal', {})
+            ir = bd.get('iron', {})
+            check('breaker_drop.trial.floors 是 [22, 27]', tr.get('floors') == [22, 27], str(tr.get('floors')))
+            check('breaker_drop.seal.floors 是 [28, 31]', sl.get('floors') == [28, 31], str(sl.get('floors')))
+            check('breaker_drop.iron.floors 是 [30, 31]', ir.get('floors') == [30, 31], str(ir.get('floors')))
+            for k in ('boss_rate', 'elite_rate'):
+                check('breaker_drop.trial.%s 在 (0,1]' % k, _in(tr.get(k), 0, 1) and tr.get(k) > 0, str(tr.get(k)))
+            for k in ('guardian_rate', 'elite_rate', 'floor31_rate'):
+                check('breaker_drop.seal.%s 在 (0,1]' % k, _in(sl.get(k), 0, 1) and sl.get(k) > 0, str(sl.get(k)))
+            tr_dirs, sl_dirs = set(), set()
+            for b in tr.get('bands', []):
+                tr_dirs.update(b.get('directions', []))
+            for b in sl.get('bands', []):
+                sl_dirs.update(b.get('directions', []))
+            check('breaker_drop.trial 覆盖 6 方向', tr_dirs == {1, 2, 3, 4, 5, 6}, str(sorted(tr_dirs)))
+            check('breaker_drop.seal.bands 覆盖 6 方向', sl_dirs == {1, 2, 3, 4, 5, 6}, str(sorted(sl_dirs)))
+            f31 = sl.get('floor31_troops', {})
+            troop_ids = _db_ids('Troops.json', db_dir)
+            f31_dirs = set()
+            for tk, ds in f31.items():
+                check('breaker_drop.floor31_troops 敌群号有效', str(tk).isdigit() and int(tk) in troop_ids, str(tk))
+                f31_dirs.update(ds if isinstance(ds, list) else [])
+            check('breaker_drop.floor31_troops 覆盖 6 方向', f31_dirs == {1, 2, 3, 4, 5, 6}, str(sorted(f31_dirs)))
+            check('breaker_drop.iron.rate 在 (0,1]', _in(ir.get('rate'), 0, 1) and ir.get('rate') > 0, str(ir.get('rate')))
+            bw_path = DATA_DIR / 'breaker_weapons.json'
+            if bw_path.is_file():
+                bw = json.loads(bw_path.read_text(encoding='utf-8'))
+                check('breaker_drop.iron.item_id 同 breaker_weapons.iron_item',
+                      ir.get('item_id') == bw.get('iron_item'), '%r vs %r' % (ir.get('item_id'), bw.get('iron_item')))
     return bad
 
 
@@ -4560,13 +4594,50 @@ def check_ring_styles(_args) -> bool:
     return _run_table('ring_styles.json', ring_styles_rules)
 
 
-# breaker_weapons.json：XTianqiBreaker（T773 破印兵器）。code → 要的参数（都是正数）
-BREAKER_FX = {'attack_times': ('value',), 'turn_hits_skill_dmg': ('hits', 'value'), 'no_crit': (), 'sure_hit': (),
-              'crit_to_dmg': ('per_crit', 'value', 'max'), 'attack_as_skill': (), 'attack_restore': ('tp', 'mp_pct')}
+# breaker_weapons.json：XTianqiBreaker（T773 破印兵器）。code → 要的参数（stat_rate.param 可为 0，其余正整数）
+BREAKER_FX = {
+    'attack_times': ('value',),
+    'turn_hits_skill_dmg': ('hits', 'value'),
+    'dart_followup': ('pct', 'per_turn'),
+    'shadow_stack': ('agi_pct', 'dmg_pct', 'max'),
+    'ally_bolt': ('pct', 'per_turn'),
+    'poise_strike': ('dmg_pct', 'tp'),
+    'heavy_cost': ('mp_pct', 'tp_cost', 'def_ignore', 'dmg_pct'),
+    'odd_thunder': ('dmg_pct', 'splash_pct'),
+    'pierce_peak': ('dmg_pct', 'def_ignore'),
+    'no_crit': (),
+    'sure_hit': (),
+    'crit_to_dmg': ('per_crit', 'value', 'max'),
+    'execute_dmg': ('below_pct', 'value'),
+    'kill_restore': ('mp_pct', 'tp', 'per_turn'),
+    'low_hp_def_ignore': ('below_pct', 'def_ignore'),
+    'missing_hp_dmg': ('step_pct', 'value', 'max'),
+    'kill_next_def_ignore': ('def_ignore',),
+    'ailment_res_down': ('value', 'turns'),
+    'dot_dmg_bonus': ('value',),
+    'elem_switch_bonus': ('dmg_pct', 'refund_pct'),
+    'fire_ice_dual': ('weak_dmg_pct', 'status_chance', 'status_turns'),
+    'debuff_count_dmg': ('per_debuff', 'max'),
+    'extend_debuff': ('turns', 'per_target_turn'),
+    'attack_as_skill': (),
+    'attack_restore': ('tp', 'mp_pct'),
+    'star_mark': ('turns', 'hit_pct', 'crit_dmg_pct'),
+    'silent_aid': ('hp_pct', 'tp'),
+    'attack_mp_restore': ('mp_pct',),
+    'attack_cleanse': ('chance',),
+    'support_mp_refund': ('mp_pct',),
+    'stat_rate': ('param', 'value'),
+    'periodic_shield': ('every_turns', 'hp_pct'),
+    'shielded_dmg': ('value',),
+    'heal_shield_taken': ('value',),
+    'shield_bonus_dmg': ('shield_pct', 'atk_cap_pct'),
+    'party_loss_shield': ('hp_pct', 'cooldown'),
+    'hp_counter': ('min_hp_pct', 'pct', 'heal_pct', 'per_turn'),
+}
 
 
-def breaker_weapons_rules(t: dict) -> list:
-    """结构；complete 为真时再查 24 把、每类 2 把、每方向 4 把。同类两把方向不同、不重名随时查。"""
+def breaker_weapons_rules(t: dict, db_dir: Path = None) -> list:
+    """结构；complete 为真时查 24 把、每类 2 把、每方向 4 把、同类方向互异、全库零重名、材料与底模引用有效。"""
     bad, check = _checker()
     st = t.get('stages', {})
     check('stages 是 trial、seal 两阶', set(st) == {'trial', 'seal'}, str(sorted(st)))
@@ -4574,30 +4645,54 @@ def breaker_weapons_rules(t: dict) -> list:
         r = st.get(k, {})
         check('stages.%s 是 %d 级、旧档品质 %d' % (k, lv, q), r.get('level') == lv and r.get('quality') == q, str(r))
         check('stages.%s 有 prefix' % k, isinstance(r.get('prefix'), str))
-    up = t.get('upgrade', {})
-    check('upgrade.gold 是非负整数', _is_int(up.get('gold')) and up['gold'] >= 0, str(up.get('gold')))
-    for m in up.get('items', []):
-        check('upgrade.items 每项有物品号和数量', _is_int(m.get('id')) and m['id'] > 0 and _is_int(m.get('count')) and m['count'] > 0, str(m))
+    iron_id = t.get('iron_item', 0)
+    check('iron_item 是正整数', _is_int(iron_id) and iron_id > 0, str(iron_id))
+    item_ids = _db_ids('Items.json', db_dir) | ({iron_id} if _is_int(iron_id) and iron_id > 0 else set())
+    for sec in ('craft_trial', 'upgrade'):
+        blk = t.get(sec, {})
+        check('%s.gold 是非负整数' % sec, _is_int(blk.get('gold')) and blk['gold'] >= 0, str(blk.get('gold')))
+        check('%s.items 非空' % sec, isinstance(blk.get('items'), list) and bool(blk['items']), str(blk.get('items')))
+        for m in blk.get('items', []):
+            ok_item = _is_int(m.get('id')) and m['id'] in item_ids and _is_int(m.get('count')) and m['count'] > 0
+            check('%s.items 物品号与数量有效' % sec, ok_item, str(m))
+    weapons_db = json.loads(((db_dir or DB_DIR) / 'Weapons.json').read_text(encoding='utf-8'))
+    db_names = {w['name'] for w in weapons_db if isinstance(w, dict) and w.get('name')}
+    qy_path = DATA_DIR / 'qiyin_gear.json'
+    if qy_path.is_file():
+        qy = json.loads(qy_path.read_text(encoding='utf-8'))
+        db_names.update(w['name'] for w in qy.get('weapons', []) if isinstance(w, dict) and w.get('name'))
     ws = t.get('weapons', [])
     keys, names, wtypes, dirs = [], [], {}, {}
     for w in ws:
         n = 'weapons.%s' % w.get('key')
         keys.append(w.get('key'))
         names.append(w.get('name'))
-        check(n + ' key、name 是非空文字', all(isinstance(w.get(k), str) and w[k] for k in ('key', 'name')))
+        check(n + ' key、name、desc 是非空文字', all(isinstance(w.get(k), str) and w[k] for k in ('key', 'name', 'desc')))
         check(n + ' wtype 1～12', _is_int(w.get('wtype')) and 1 <= w['wtype'] <= 12, str(w.get('wtype')))
         check(n + ' direction 1～6', _is_int(w.get('direction')) and 1 <= w['direction'] <= 6, str(w.get('direction')))
         check(n + ' base_id、element 是正整数', all(_is_int(w.get(k)) and w[k] > 0 for k in ('base_id', 'element')))
+        check(n + ' 名称不与原库或七印重名', w.get('name') not in db_names, str(w.get('name')))
+        bid = w.get('base_id')
+        if _is_int(bid) and 0 < bid < len(weapons_db) and isinstance(weapons_db[bid], dict):
+            tpl = weapons_db[bid]
+            check(n + ' base_id wtype 匹配且非专武',
+                  tpl.get('wtypeId') == w.get('wtype') and '<req_actors' not in str(tpl.get('note', '')),
+                  'base=%s wt=%s' % (bid, tpl.get('wtypeId')))
+        else:
+            check(n + ' base_id 存在于 Weapons.json', False, str(bid))
         wtypes.setdefault(w.get('wtype'), []).append(w.get('direction'))
         dirs[w.get('direction')] = dirs.get(w.get('direction'), 0) + 1
         fx = w.get('effects', [])
         check(n + ' 有固有特效', bool(fx))
         for f in fx:
             c = f.get('code')
-            check('%s 的 code 认识' % n, c in BREAKER_FX, str(c))
+            check('%s 的 code 认识（归既有五池／既定通道）' % n, c in BREAKER_FX, str(c))
             for k in BREAKER_FX.get(c, ()):
                 v = f.get(k)
-                check('%s.%s.%s 是正数' % (n, c, k), isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0, str(v))
+                if c == 'stat_rate' and k == 'param':
+                    check('%s.%s.%s 在 0～7' % (n, c, k), _is_int(v) and 0 <= v <= 7, str(v))
+                else:
+                    check('%s.%s.%s 是正整数' % (n, c, k), _is_int(v) and v > 0, str(v))
             check('%s.%s 没有多余的键' % (n, c), set(f) <= {'code'} | set(BREAKER_FX.get(c, ())), str(sorted(f)))
     check('key 不重复', len(set(keys)) == len(keys))
     check('name 不重复', len(set(names)) == len(names))

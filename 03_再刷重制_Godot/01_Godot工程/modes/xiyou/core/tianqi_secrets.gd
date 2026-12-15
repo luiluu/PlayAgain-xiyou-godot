@@ -1614,10 +1614,23 @@ static func ev54_menu(s: XState) -> Array:
 		[fabao if top_floor >= 13 else fabao + "（第 13 层解锁）", ["tab", "fabao"]],
 		["神武装备" if top_floor >= 21 else "神武装备（第 21 层解锁）", ["tab", "divine"]],
 	]
+	if XTianqiBreaker.on(s):
+		out.append(["铸兵" if top_floor >= 21 else "铸兵（第 21 层解锁）", ["breaker"]])
 	if not ev54_tab_goods(s, "abyss").is_empty():
 		out.append(["深渊秘传", ["tab", "abyss"]])
 	out.append(["离开", []])
 	return out
+
+
+static func ev54_breaker_menu(s: XState) -> Array:
+	if not ev54_on(s) or not XTianqiBreaker.on(s) or s == null:
+		return []
+	var cands := XTianqiBreaker.upgrade_candidates(s)
+	return [
+		["铸造试锋胚（65级·传说）", ["craft"]],
+		["破印升阶（持有 %d 件试锋胚）" % cands.size(), ["upgrade"]],
+		["返回", []],
+	]
 
 
 static func ev54_gongfa_menu(s: XState) -> Array:
@@ -1656,6 +1669,8 @@ static func run_ev54(host, s: XState) -> void:
 			return
 		if str(act[0]) == "gongfa":
 			await _run_ev54_gongfa(host, s, face, face_idx, speaker, tabs)
+		elif str(act[0]) == "breaker":
+			await _run_ev54_breaker(host, s, face, face_idx, speaker)
 		elif str(act[0]) == "tab":
 			await _open_ev54_tab(host, s, str(act[1]), face, face_idx, speaker, tabs)
 
@@ -1685,3 +1700,105 @@ static func _open_ev54_tab(host, s: XState, tab: String, face: String, face_idx:
 	await host.open_shop(goods, false)
 	s.shop_pending = ""
 	XShopStock.shop_context = {}
+
+
+static func _breaker_cost_text(s: XState, price: Dictionary) -> String:
+	var parts := []
+	if int(price.get("gold", 0)) > 0:
+		parts.append("%s ×%d" % [str(XDB.system().get("currencyUnit", "精魂")), int(price.gold)])
+	for m in price.get("items", []):
+		var mid := int(m.id)
+		var nm := str(XDB.rec("Items", mid).get("name", "材料"))
+		parts.append("%s ×%d（持有 %d）" % [nm, int(m.count), s.item_count(mid)])
+	return "、".join(parts)
+
+
+static func _breaker_wtype_name(wtype: int) -> String:
+	var wtypes: Array = XDB.system().get("weaponTypes", [])
+	return str(wtypes[wtype]) if wtype >= 0 and wtype < wtypes.size() else "兵器"
+
+
+static func _run_ev54_breaker(host, s: XState, face: String, face_idx: int, speaker: String) -> void:
+	if not XTianqiBreaker.on(s):
+		return
+	var mf := int(XTianqiBreaker.craft_trial_price().get("min_floor", 21))
+	if ev54_top_floor(s) < mf:
+		await host.show_text(face, face_idx, ["\\n<%s>抵达神魔之塔第 %d 层后，方可在此铸造试锋胚与锻升破印兵器。" % [speaker, mf]])
+		return
+	while true:
+		var opts := ev54_breaker_menu(s)
+		var labels := opts.map(func(o): return str(o[0]))
+		var shards := s.item_count(2530)
+		var irons := s.item_count(XTianqiBreaker.iron_id())
+		var head := "\\n<%s>破印兵器分试锋胚（65级传说）与破印阶（75级不朽），不限角色、随兵器类型而择。\n当前持有：人道意志碎片 ×%d　%s ×%d" % [speaker, shards, XTianqiBreaker.IRON_NAME, irons]
+		var pick: int = await host.show_text_with_choices(face, face_idx, [head], labels, labels.size() - 1)
+		if pick < 0 or pick >= opts.size():
+			return
+		var act: Array = opts[pick][1]
+		if act.is_empty():
+			return
+		if str(act[0]) == "craft":
+			await _run_ev54_breaker_craft(host, s, face, face_idx, speaker)
+		elif str(act[0]) == "upgrade":
+			await _run_ev54_breaker_upgrade(host, s, face, face_idx, speaker)
+
+
+static func _run_ev54_breaker_craft(host, s: XState, face: String, face_idx: int, speaker: String) -> void:
+	var price := XTianqiBreaker.craft_trial_price()
+	while true:
+		var dlabels := []
+		for d in range(1, 7):
+			var ws := XTianqiBreaker.weapons_by_direction(d)
+			var wns := ws.map(func(w): return _breaker_wtype_name(int(w.wtype)))
+			dlabels.append("%s（%s）" % [XTianqiBreaker.direction_name(d), "／".join(wns)])
+		dlabels.append("返回")
+		var head := "\\n<%s>择一流派方向，以人道意志碎片铸造对应试锋胚。\n铸造所需：%s" % [speaker, _breaker_cost_text(s, price)]
+		var dp: int = await host.show_text_with_choices(face, face_idx, [head], dlabels, dlabels.size() - 1)
+		if dp < 0 or dp >= 6:
+			return
+		var ws := XTianqiBreaker.weapons_by_direction(dp + 1)
+		while true:
+			var wlabels := ws.map(func(w): return "%s（%s）" % [str(w.name), _breaker_wtype_name(int(w.wtype))])
+			wlabels.append("返回")
+			var wp: int = await host.show_text_with_choices(face, face_idx, ["\\n<%s>【%s】择一兵器铸造试锋胚（65级传说，5随机词条／1槽吸取）。" % [speaker, XTianqiBreaker.direction_name(dp + 1)]], wlabels, wlabels.size() - 1)
+			if wp < 0 or wp >= ws.size():
+				break
+			var w: Dictionary = ws[wp]
+			var info := "\\n<%s>试锋·%s（%s｜65级·传说｜5词条／1槽吸取）\n%s\n消耗：%s" % [speaker, str(w.name), _breaker_wtype_name(int(w.wtype)), str(w.desc), _breaker_cost_text(s, price)]
+			var cf: int = await host.show_text_with_choices(face, face_idx, [info], ["确认铸造", "返回"], 1)
+			if cf == 0:
+				var res := XTianqiBreaker.craft_trial(s, str(w.key))
+				if res.has("ok"):
+					await host.show_text(face, face_idx, ["\\n<%s>炉火已定，获得【%s】，已收入行囊。" % [speaker, str(res.ok.name)]])
+				else:
+					await host.show_text(face, face_idx, ["\\n<%s>%s" % [speaker, str(res.get("error", "铸造未成"))]])
+
+
+static func _run_ev54_breaker_upgrade(host, s: XState, face: String, face_idx: int, speaker: String) -> void:
+	var price := XTianqiBreaker.upgrade_price()
+	while true:
+		var cands := XTianqiBreaker.upgrade_candidates(s)
+		if cands.is_empty():
+			await host.show_text(face, face_idx, ["\\n<%s>行囊与队员身上尚无可锻升的试锋胚。" % speaker])
+			return
+		var labels := []
+		for c in cands:
+			var it: Dictionary = c.item
+			var loc := "装备中·%s" % str(c.wearer.display_name()) if c.wearer != null else "背包"
+			var abs_n := XTianqiWeaponAbsorb.used(it)
+			labels.append("%s［%s｜已吸 %d/1］" % [str(it.name), loc, abs_n])
+		labels.append("返回")
+		var head := "\\n<%s>择一试锋胚原地锻升为破印阶：底子升至 75 级不朽，补第 6 条不重复词条，原吸取词条、宝珠与异化尽数留存，吸取上限扩至 2 槽。\n锻升所需：%s" % [speaker, _breaker_cost_text(s, price)]
+		var pick: int = await host.show_text_with_choices(face, face_idx, [head], labels, labels.size() - 1)
+		if pick < 0 or pick >= cands.size():
+			return
+		var it: Dictionary = cands[pick].item
+		var w := XTianqiBreaker.weapon(str(XTianqiBreaker.mark_of(it).get("key", "")))
+		var preview := "\\n<%s>【%s】→【%s】（75级·不朽｜6词条／2槽吸取）\n%s\n消耗：%s" % [speaker, str(it.name), str(w.get("name", "")), str(w.get("desc", "")), _breaker_cost_text(s, price)]
+		var cf: int = await host.show_text_with_choices(face, face_idx, [preview], ["确认破印升阶", "返回"], 1)
+		if cf == 0:
+			var res := XTianqiBreaker.upgrade(s, it)
+			if res.has("ok"):
+				await host.show_text(face, face_idx, ["\\n<%s>破印功成！【%s】已升为 75 级不朽，吸取上限增至 2 槽，原有词条与宝珠完好留存。" % [speaker, str(it.name)]])
+			else:
+				await host.show_text(face, face_idx, ["\\n<%s>%s" % [speaker, str(res.get("error", "升阶未成"))]])

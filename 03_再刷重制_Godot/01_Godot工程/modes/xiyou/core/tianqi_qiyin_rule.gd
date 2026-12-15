@@ -205,8 +205,11 @@ static func start_turn(logic) -> Array:
 			for b in logic.actors + logic.enemies:
 				if b.is_alive() and _hits(logic, b) and not _is_owner(logic, b) and (top == null or b.hp > top.hp):
 					top = b
+			var sac_actor_lost := 0.0
 			if top != null:
-				_lose(top, float(param("sacrifice").get("hp_loss", 0.1)))
+				var lost_top := _lose(top, float(param("sacrifice").get("hp_loss", 0.1)))
+				if top is XActor:
+					sac_actor_lost += lost_top
 				if enemy_only(logic):
 					_say(f, "献祭：%s失去生命。" % top.display_name())
 				else:
@@ -214,23 +217,34 @@ static func start_turn(logic) -> Array:
 					_say(f, "献祭：%s失去生命，%s本回合伤害提升。" % [top.display_name(), "我方" if f.side_bonus == "actor" else "敌方"])
 			var own = scroll_owner(logic)
 			if own != null and own.is_alive():  # 书卷的代价：佩戴者每回合也献一次（不加伤；和敌人比生命基本轮不到他，单算）
-				_lose(own, float(param("sacrifice").get("hp_loss", 0.1)))
+				var lost_own := _lose(own, float(param("sacrifice").get("hp_loss", 0.1)))
+				if own is XActor:
+					sac_actor_lost += lost_own
 				_say(f, "献祭：%s失去生命。" % own.display_name())
+			if sac_actor_lost > 0.0:
+				f.queue.append_array(XTianqiBreaker.on_party_mechanic_loss(logic, sac_actor_lost))  # T773 C2（镇海杵）：仅我方实际掉血 > 0 时触发全队护盾
 		"star_fall":
 			var every := int(param("star_fall").get("every_turns", 3))
 			if every > 0 and t % every == 0:
 				var loss := float(param("star_fall").get("hp_loss", 0.33))
+				var sf_actor_lost := 0.0
 				for b in logic.actors + logic.enemies:
 					if b.is_alive() and _hits(logic, b) and not _is_owner(logic, b):
-						_lose(b, loss)
+						var lost_b := _lose(b, loss)
+						if b is XActor:
+							sf_actor_lost += lost_b
 				var own1 = scroll_owner(logic)
 				if own1 != null and own1.is_alive():  # 书卷的代价跟着佩戴者走：换到助力位也照付（死了不付）
-					_lose(own1, loss)
+					var lost_o1 := _lose(own1, loss)
+					if own1 is XActor:
+						sf_actor_lost += lost_o1
 				var who := "全场"
 				if enemy_only(logic):
 					var own2 = scroll_owner(logic)
 					who = "敌方和%s" % own2.display_name() if own2 != null else "敌方"
 				_say(f, "星坠：天上落下了星星，%s失去当前生命的 %d%%。" % [who, roundi(loss * 100.0)])
+				if sf_actor_lost > 0.0:
+					f.queue.append_array(XTianqiBreaker.on_party_mechanic_loss(logic, sf_actor_lost))  # T773 C2（镇海杵）：仅我方实际掉血 > 0 时触发全队护盾
 		"silence":
 			f.silent = t % 2 == 0
 			XTianqiQiyinArt.silence_turn(logic, not f.silent)
@@ -244,10 +258,12 @@ static func start_turn(logic) -> Array:
 	return take_logs(logic)
 
 
-## 按当前生命扣，不致死
-static func _lose(b, rate: float) -> void:
-	var d := floorf(b.hp * rate)
-	b.hp = maxf(1.0, b.hp - d)
+## 按当前生命扣，不致死；返回实际扣血量
+static func _lose(b, rate: float) -> float:
+	var before := float(b.hp)
+	var d := floorf(before * rate)
+	b.hp = maxf(1.0, before - d)
+	return maxf(0.0, before - float(b.hp))
 
 
 ## 试算用（T703 R2，智能选招估饿狼下回合的一动）：把本场七印改成下回合开始时的样子——限时计数清零、寂静按下回合单双数开关；
