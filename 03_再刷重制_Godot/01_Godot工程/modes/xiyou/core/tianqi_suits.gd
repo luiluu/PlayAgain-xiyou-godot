@@ -1058,7 +1058,7 @@ static func after_horseman_strike(logic, u, skill: Dictionary, t, r: Dictionary,
 	var dt: XBattler = r.get("hit_target", t) if r.get("hit_target") is XBattler else t
 	var dmg_type := int((skill.get("damage", {}) as Dictionary).get("type", 0))
 	var hp_skill := dmg_type in [1, 5]
-	var hp_dealt := float(r.get("hp", 0.0))
+	var hp_dealt := float(r.get("hp_loss", r.get("hp", 0.0))) if r.has("hp_loss") else float(r.get("hp", 0.0))  # T778 R4（P1-2）：按实际净 HP 损失结算反伤，不计残血溢出
 	if u is XEnemy and dt is XActor and hp_skill and hp_dealt > 0.0 and u.is_alive():
 		_apply_chiyou_reflect(logic, st, u, dt as XActor, hp_dealt, r)
 
@@ -1095,9 +1095,10 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 
 	var non_direct := _is_non_direct_context(logic) or bool(r.get("reflected", false)) or bool(r.get("counter", false))
 
-	# 3. #187 不死蚩尤（6 件）：仅受敌人直接攻击反弹 30%（无视防、不暴击、每回合最多 3 次、单次 ≤15% 最大生命；派生／反伤／反击／DOT 不触发）
-	if not non_direct and u is XEnemy and dt is XActor and hp_skill and hp_dealt > 0.0 and not immune and u.is_alive():
-		_apply_chiyou_reflect(logic, st, u, dt as XActor, hp_dealt, r)
+	# 3. #187 不死蚩尤（6 件）：仅受敌人直接攻击反弹 30%（无视防、不暴击、每回合最多 3 次、单次 ≤15% 最大生命；派生／反伤／反击／DOT 不触发；T778 R4 P1-2：按实际净 HP 损失结算，不计残血溢出）
+	var chiyou_hp := float(r.get("hp_loss", hp_dealt)) if r.has("hp_loss") else hp_dealt
+	if not non_direct and u is XEnemy and dt is XActor and hp_skill and chiyou_hp > 0.0 and not immune and u.is_alive():
+		_apply_chiyou_reflect(logic, st, u, dt as XActor, chiyou_hp, r)
 
 	# 4. 我方进攻类触发：#164 奥数璀璨、#196 冰冷套装、#210 云压套装
 	if u is XActor and dt is XEnemy and dmg_skill and not immune:

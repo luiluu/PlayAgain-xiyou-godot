@@ -3072,6 +3072,7 @@ func horseman_strike(u: XBattler, t: XBattler, skill: Dictionary, value: float, 
 	var r := {"type": "hit", "user": u, "target": t, "skill": skill, "missed": false, "evaded": false, "critical": critical,
 		"success": true, "hp": 0.0, "mp": 0.0, "tp": 0.0, "record_hp": 0.0, "added": [], "removed": [], "died": false}
 	_action_resources.result(t).critical = critical
+	var hp_before := t.hp
 	var prev_hm := _horseman_direct
 	var hm_direct := _is_horseman_direct(u, skill)
 	_horseman_direct = hm_direct
@@ -3081,6 +3082,7 @@ func horseman_strike(u: XBattler, t: XBattler, skill: Dictionary, value: float, 
 	result.success = true
 	r.result = result.duplicate(true)
 	r.hp = result.hpDamage
+	r.hp_loss = maxf(0.0, hp_before - t.hp)  # T778 R4（P1-2）：记录主伤段实际净 HP 损失（过护盾/蓝染且不含残血溢出，保留 r.hp/shown 原显示口径）
 	r.record_hp = floorf(maxf(0.0, float(r.hp)))
 	r.popupQueue = XResourceContext.popup_queue(result)
 	r.shown = {"hp": result.hpDamage, "mp": result.mpDamage, "tp": result.tpDamage}

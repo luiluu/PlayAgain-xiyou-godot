@@ -1071,6 +1071,172 @@ func _run() -> void:
 		r3_red_zero and sw4_turn_cap_ok and sw_cap_ok,
 		[r3_red_zero, sw4_turn_cap_ok, sw4_exp_sum, sw_cap_ok, cap_mhp, cap_15, sw_cap_hp, kn_hp_r3_cap - kn.hp])
 
+	# 23. R4 返修回归（P1-2 蚩尤反伤按实际净 HP 损失结算，不把残血溢出伤害算进反伤；同时保留显示伤害口径不变）：
+	# ① 四骑士主伤残血溢出：勇者正式 act 放 1 段神圣剑打仅剩 10 HP、无盾的不死蚩尤 6 件佩戴者 → 展示伤 > 1000 不变，但反伤精确为 floor(10 * 30%) = 3；
+	# ② 普通直伤残血溢出对照：普通敌人正式 act 放高伤直击打仅剩 10 HP、无盾的不死蚩尤 6 件佩戴者 → 展示伤 > 1000 不变，反伤同样精确为 3。
+	var r4_s := XTianqi.start_new_game(3, "jianxian", hm_lineup)
+	XTianqi.take_pending()
+	for id in hm_lineup:
+		XTianqi._joining = true
+		r4_s.add_actor(int(id))
+		XTianqi._joining = false
+	r4_s.map_id = 4
+	XState.current = r4_s
+	for id in hm_lineup:
+		var ha := r4_s.actor(int(id))
+		ha.level = 70
+		ha.add_param(0, 20000000.0)
+		ha.add_param(3, 10000.0)
+		ha.add_param(5, 10000.0)
+		_wear(ha, [[187, 6]])
+		ha.recover_all()
+	XTianqiHorsemen.prepare("death", r4_s)
+	var r4_hm_lg := XBattleLogic.new()
+	r4_hm_lg.setup(0, r4_s)
+	var r4_kn: XEnemy = r4_hm_lg.enemies[0]
+	var r4_low: XActor = r4_hm_lg.actors[0]
+	r4_low.recover_all()
+	r4_low.shield = 0.0
+	r4_low.hp = 10.0
+	r4_kn.shield = 0.0
+	var r4_kn_hp0 := r4_kn.hp
+	var r4_hm_logs := r4_hm_lg.act(r4_kn, sk_hm_sword, r4_low)
+	var r4_hm_main := r4_hm_logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and str((x.get("skill", {}) as Dictionary).get("tianqi_horseman", "")) == "holy_sword")
+	var r4_hm_shown := float(r4_hm_main[0].get("hp", 0.0)) if not r4_hm_main.is_empty() else 0.0
+	var r4_hm_loss := float(r4_hm_main[0].get("hp_loss", -1.0)) if not r4_hm_main.is_empty() else -1.0
+	var r4_hm_ref := float(r4_hm_main[0].get("chiyou_reflect", -1.0)) if not r4_hm_main.is_empty() else -1.0
+	var r4_hm_st := XTianqiSuits.sig_stats(r4_hm_lg)
+	var r4_hm_ok := r4_hm_main.size() == 1 and r4_low.is_dead() and _near(r4_low.hp, 0.0, 0.5) \
+		and r4_hm_shown > 1000.0 and _near(float((r4_hm_main[0].get("shown", {}) as Dictionary).get("hp", 0.0)), r4_hm_shown, 0.5) \
+		and _near(r4_hm_loss, 10.0, 0.5) \
+		and _near(r4_hm_ref, 3.0, 0.5) \
+		and _near(r4_kn_hp0 - r4_kn.hp, 3.0, 0.5) \
+		and int(r4_hm_st.get("chiyou_reflect_hits", 0)) == 1 \
+		and _near(float(r4_hm_st.get("chiyou_reflect_dmg", 0.0)), 3.0, 0.5)
+	r4_hm_lg.end_battle(0)
+	XState.current = r1_lg.state
+	# 普通直伤残血溢出对照
+	_wear(ra, [[187, 6]])
+	ra.add_param(0, 1000000.0)
+	ra.recover_all()
+	ra.shield = 0.0
+	ra.hp = 10.0
+	re.recover_all()
+	re.shield = 0.0
+	re.add_param(0, 100000.0)
+	re.param_refresh()
+	re.hp = re.mhp
+	var r4_re_hp0 := re.hp
+	r1_lg.turn += 1
+	var sk_norm_overkill := {"id": 99956, "name": "测试普通溢出直伤", "scope": 1, "hitType": 0, "stypeId": 1,
+		"mpCost": 0, "tpCost": 0, "note": "", "successRate": 100, "effects": [], "repeats": 1,
+		"damage": {"type": 1, "elementId": 1, "critical": false, "variance": 0, "formula": "20000",
+			"formulaProgram": {"version": 1, "status": "pure", "capabilities": [], "locals": [],
+				"steps": [{"op": "expr", "pos": 0, "value": {"op": "literal", "pos": 0, "value": 20000.0}}], "result": "completion"}}}
+	var r4_norm_logs := r1_lg.act(re, sk_norm_overkill, ra)
+	var r4_norm_hits := r4_norm_logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit")
+	var r4_norm_shown := float(r4_norm_hits[0].get("hp", 0.0)) if not r4_norm_hits.is_empty() else 0.0
+	var r4_norm_loss := float(r4_norm_hits[0].get("hp_loss", -1.0)) if not r4_norm_hits.is_empty() else -1.0
+	var r4_norm_ref := float(r4_norm_hits[0].get("chiyou_reflect", -1.0)) if not r4_norm_hits.is_empty() else -1.0
+	var r4_norm_ok := r4_norm_hits.size() == 1 and ra.is_dead() and _near(ra.hp, 0.0, 0.5) \
+		and r4_norm_shown > 1000.0 \
+		and _near(r4_norm_loss, 10.0, 0.5) \
+		and _near(r4_norm_ref, 3.0, 0.5) \
+		and _near(r4_re_hp0 - re.hp, 3.0, 0.5)
+	ra.add_param(0, -1000000.0)
+	ra.recover_all()
+	_check("r4_p1_2_chiyou_net_hp_loss_no_overflow",
+		r4_hm_ok and r4_norm_ok,
+		[r4_hm_ok, r4_hm_shown, r4_hm_loss, r4_hm_ref, r4_kn_hp0 - r4_kn.hp, r4_norm_ok, r4_norm_shown, r4_norm_loss, r4_norm_ref, r4_re_hp0 - re.hp])
+
+	# 24. R4 返修回归（P1-5 四骑士被反伤击倒后立刻中止后续多段、多目标与追加普攻，不把胜局打成全灭）：
+	# ① 勇者剩 1 HP 对仅存 1 名穿不死蚩尤 6 件（30,000 HP）的角色施放 1 段神圣剑（带 follow 追加普攻）→ 主伤反伤击倒勇者后不打 follow，角色存活，is_won()=true 且 is_lost()=false；
+	# ② 同动作 4 段神圣剑（带 follow）首段被反伤击倒后立刻停手 → 仅 1 条 holy_sword 命中、0 条 follow 命中；
+	# ③ 同动作多目标「现在一切结束了」（finale）首目标被反伤击倒后立刻停手 → 仅 1 条 finale 命中、其余队友满血未受击。
+	XState.current = r4_s
+	for id in hm_lineup:
+		var ha := r4_s.actor(int(id))
+		_wear(ha, [[187, 6]])
+		ha.recover_all()
+		ha.shield = 0.0
+	XTianqiHorsemen.prepare("death", r4_s)
+	var p5a_lg := XBattleLogic.new()
+	p5a_lg.setup(0, r4_s)
+	var p5a_kn: XEnemy = p5a_lg.enemies[0]
+	var p5a_sole: XActor = p5a_lg.actors[0]
+	for idx in range(1, p5a_lg.actors.size()):
+		var dead_a: XActor = p5a_lg.actors[idx]
+		dead_a.hp = 0.0
+		dead_a.refresh_resources()
+		p5a_lg._die(dead_a)
+	p5a_sole.recover_all()
+	p5a_sole.shield = 0.0
+	p5a_sole.hp = 30000.0
+	p5a_kn.shield = 0.0
+	p5a_kn.hp = 1.0
+	var p5a_logs := p5a_lg.act(p5a_kn, sk_hm_sword, p5a_sole)
+	var p5a_main := p5a_logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and str((x.get("skill", {}) as Dictionary).get("tianqi_horseman", "")) == "holy_sword")
+	var p5a_follow := p5a_logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and str((x.get("skill", {}) as Dictionary).get("tianqi_horseman", "")) == "follow")
+	var p5a_dmg := float(p5a_main[0].get("hp", 0.0)) if not p5a_main.is_empty() else 0.0
+	var p5a_hp_after := p5a_sole.hp
+	var p5a_won := p5a_lg.is_won()
+	var p5a_lost := p5a_lg.is_lost()
+	var p5a_ok := p5a_main.size() == 1 and p5a_dmg > 10000.0 and p5a_dmg < 30000.0 \
+		and bool(p5a_main[0].get("user_died", false)) and float(p5a_main[0].get("chiyou_reflect", 0.0)) > 0.0 \
+		and p5a_follow.is_empty() \
+		and p5a_kn.is_dead() and _near(p5a_kn.hp, 0.0, 0.5) \
+		and p5a_sole.is_alive() and _near(p5a_hp_after, 30000.0 - p5a_dmg, 0.5) \
+		and p5a_won and not p5a_lost
+	p5a_lg.end_battle(0)
+
+	# ② 同动作 4 段神圣剑首段被反伤击倒后立刻停手
+	for id in hm_lineup:
+		var ha := r4_s.actor(int(id))
+		ha.recover_all()
+		ha.shield = 0.0
+	XTianqiHorsemen.prepare("death", r4_s)
+	var p5b_lg := XBattleLogic.new()
+	p5b_lg.setup(0, r4_s)
+	var p5b_kn: XEnemy = p5b_lg.enemies[0]
+	var p5b_t: XActor = p5b_lg.actors[0]
+	p5b_t.recover_all()
+	p5b_t.shield = 0.0
+	p5b_kn.shield = 0.0
+	p5b_kn.hp = 1.0
+	var p5b_logs := p5b_lg.act(p5b_kn, sk_hm_sword4, p5b_t)
+	var p5b_main := p5b_logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and str((x.get("skill", {}) as Dictionary).get("tianqi_horseman", "")) == "holy_sword")
+	var p5b_follow := p5b_logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and str((x.get("skill", {}) as Dictionary).get("tianqi_horseman", "")) == "follow")
+	var p5b_dmg := float(p5b_main[0].get("hp", 0.0)) if not p5b_main.is_empty() else 0.0
+	var p5b_ok := p5b_main.size() == 1 and p5b_follow.is_empty() and p5b_kn.is_dead() \
+		and _near(p5b_t.mhp - p5b_t.hp, p5b_dmg, 0.5) \
+		and p5b_lg.is_won() and not p5b_lg.is_lost()
+	p5b_lg.end_battle(0)
+
+	# ③ 同动作多目标 finale 首目标被反伤击倒后立刻停手，不打后续队友
+	for id in hm_lineup:
+		var ha := r4_s.actor(int(id))
+		ha.recover_all()
+		ha.shield = 0.0
+	XTianqiHorsemen.prepare("death", r4_s)
+	var p5c_lg := XBattleLogic.new()
+	p5c_lg.setup(0, r4_s)
+	var p5c_kn: XEnemy = p5c_lg.enemies[0]
+	p5c_kn.shield = 0.0
+	p5c_kn.hp = 1.0
+	var p5c_logs := p5c_lg.act(p5c_kn, sk_hm_finale, null)
+	var p5c_hits := p5c_logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and str((x.get("skill", {}) as Dictionary).get("tianqi_horseman", "")) == "finale")
+	var p5c_others_full := true
+	for idx in range(1, p5c_lg.actors.size()):
+		if not _near(p5c_lg.actors[idx].hp, p5c_lg.actors[idx].mhp, 0.5):
+			p5c_others_full = false
+	var p5c_ok := p5c_hits.size() == 1 and p5c_others_full and p5c_kn.is_dead() \
+		and p5c_lg.is_won() and not p5c_lg.is_lost()
+	p5c_lg.end_battle(0)
+	XState.current = lg.state
+	_check("r4_p1_5_horseman_stop_on_reflect_ko",
+		p5a_ok and p5b_ok and p5c_ok,
+		[p5a_ok, p5a_main.size(), p5a_follow.size(), p5a_dmg, p5a_hp_after, p5a_won, p5a_lost, p5b_ok, p5b_main.size(), p5b_follow.size(), p5c_ok, p5c_hits.size(), p5c_others_full])
+
 	# 15. 总开关 SIGNATURES 独立回退与西游档零改动
 	_wear(a, [[201, 3]])
 	XTianqiSuits.SIGNATURES = false

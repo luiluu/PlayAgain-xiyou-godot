@@ -1060,6 +1060,8 @@ static func perform(logic, u, skill: Dictionary, chosen) -> Array:
 		"holy_sword":
 			var t = _pick_target(logic, chosen, u)
 			for _n in range(int(skill.hits)):
+				if not u.is_alive():  # T778 R4（P1-5）：攻击者被反伤等击倒后立刻中止后续段数
+					break
 				if t == null or not t.is_alive():
 					t = _pick_target(logic, null, u)
 				if t == null:
@@ -1067,7 +1069,7 @@ static func perform(logic, u, skill: Dictionary, chosen) -> Array:
 				logs.append(_strike(logic, u, t, skill, float(u.atk) * float(skill.coef), false))
 			f.sword_target = null
 			f.unique = int(f.unique) + 1
-			if str(f.mode) != "shadow":  # 影子没有异化追加和原稿追加普攻，只放这一招
+			if u.is_alive() and str(f.mode) != "shadow":  # 影子没有异化追加和原稿追加普攻，只放这一招；攻击者倒下立刻停手
 				logs.append_array(_follow_up(logic, f, u))
 		"doom_cast":
 			var live := _alive_actors(logic).filter(func(a): return not _mark(f, a).get("doom", false))
@@ -1077,6 +1079,8 @@ static func perform(logic, u, skill: Dictionary, chosen) -> Array:
 				_say(f, "死期：%s会在本回合结束时死去。" % t.display_name())
 		"finale":
 			for t in _alive_actors(logic):
+				if not u.is_alive():  # T778 R4（P1-5）：攻击者倒下立刻中止后续目标
+					break
 				logs.append(_strike(logic, u, t, skill, float(u.atk) * float(skill.coef), false))
 			f.finale = 0
 		"defy_cry":
@@ -1097,6 +1101,8 @@ static func perform(logic, u, skill: Dictionary, chosen) -> Array:
 				logs.append(_strike(logic, u, t, skill, float(u.atk) * float(skill.coef), false))
 		"minion_sneeze":
 			for t in _alive_actors(logic):
+				if not u.is_alive():  # T778 R4（P1-5）：攻击者倒下立刻中止后续目标
+					break
 				logs.append(_strike(logic, u, t, skill, float(u.mat) * float(skill.coef), false))
 		"minion_cheer":
 			var live := _alive_actors(logic)
@@ -1122,6 +1128,8 @@ static func perform(logic, u, skill: Dictionary, chosen) -> Array:
 
 ## 勇者：每放一次独有技能追加一次普攻
 static func _follow_up(logic, f: Dictionary, u) -> Array:
+	if u == null or not u.is_alive():  # T778 R4（P1-5）：攻击者倒下不触发追加普攻
+		return []
 	var t = _pick_target(logic, null, u)
 	if t == null:
 		return []
@@ -1144,7 +1152,11 @@ static func _war_perform(logic, f: Dictionary, u, skill: Dictionary, chosen) -> 
 			f.sparks = int(f.sparks) - int(k.sparks.full)
 			f.cd["fireworks"] = turn + int(k.fireworks.cooldown) + 1
 			for _n in range(int(skill.hits)):
+				if not u.is_alive():  # T778 R4（P1-5）：攻击者倒下立刻中止后续段数与目标
+					break
 				for t in _alive_actors(logic):
+					if not u.is_alive():
+						break
 					logs.append(_war_hit(logic, f, u, t, skill, mat * float(skill.coef) * mult, true, 0.0))
 		"bomb":
 			f.sparks = int(f.sparks) - int(k.bomb.cost)
@@ -1156,9 +1168,13 @@ static func _war_perform(logic, f: Dictionary, u, skill: Dictionary, chosen) -> 
 			var thunder_sk := _with_element(skill, int(k.bomb.get("thunder_element", 0)))
 			var hit_any := false
 			for n in range(int(skill.hits) + thunder):
+				if not u.is_alive():
+					break
 				var fire := n < int(skill.hits)
 				var hit_sk := fire_sk if fire else thunder_sk
 				for t in _alive_actors(logic):
+					if not u.is_alive():
+						break
 					var r := _war_hit(logic, f, u, t, hit_sk, mat * float(skill.coef) * mult, fire, crit_up)
 					logs.append(r)
 					hit_any = true
@@ -1180,13 +1196,19 @@ static func _war_perform(logic, f: Dictionary, u, skill: Dictionary, chosen) -> 
 				f.sparks = int(f.sparks) - 1
 				mult = float(k.wave.spark_mult)
 			for _n in range(int(skill.hits)):
+				if not u.is_alive():
+					break
 				for t in _alive_actors(logic):
+					if not u.is_alive():
+						break
 					logs.append(_war_hit(logic, f, u, t, skill, mat * float(skill.coef) * mult, true, 0.0))
 			for t in _alive_actors(logic):
 				_mark(f, t).burn = int(k.wave.turns)
 		"crackle":
 			var t = _pick_target(logic, chosen, u)
 			for _n in range(int(skill.hits)):
+				if not u.is_alive():
+					break
 				if t == null or not t.is_alive():
 					t = _pick_target(logic, null, u)
 				if t == null:
@@ -1236,7 +1258,11 @@ static func _famine_perform(logic, f: Dictionary, u, skill: Dictionary, chosen) 
 		_mark(f, targets[0]).bankrupt = true
 		_flush_params(logic)
 	for _n in range(int(skill.hits)):
+		if not u.is_alive():  # T778 R4（P1-5）：攻击者倒下立刻中止后续段数与目标
+			break
 		for t in targets:
+			if not u.is_alive():
+				break
 			if not t.is_alive():
 				continue
 			var r := _strike(logic, u, t, skill, power * float(skill.coef) * mult, false)

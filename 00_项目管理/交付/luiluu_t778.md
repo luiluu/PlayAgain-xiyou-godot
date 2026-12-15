@@ -19,7 +19,7 @@
 ## 交接板
 
 - 下一步：
-  - 请派小o（gpt-6.2-sol high）对 R3 返修复核 `luiluu/t778`（核对 P1-2 四骑士主技能直伤补齐不死蚩尤 6 件反伤挂点及机制追加段 `follow` 保持 0 触发）；复核通过后由总装合批统一跑全量云端选测。
+  - 请派小o（gpt-6.2-sol high）对 R4 返修复核 `luiluu/t778`（核对 P1-2 蚩尤反伤实际净 HP 损失口径与 P1-5 四骑士反伤击倒立刻停手）；复核通过后由总装合批统一跑全量云端选测。
   - T687 复量标定时专项核对下文「预算线对照与 T687 观察项」：奥数专精队收益、云压纯暗队团队升幅、龙人满层同招伤害对照、九天玄女在五阶鹰眼满暴环境下的暴击溢出、剑来双剑替代成本、蓝染高蓝长线代伤量、4 套无级别 `req_level=1` 配方套低层穿戴手感。
 - 用户试玩说明：启封档下穿戴 12 套招牌套即可在说明卡／装备详情看到新版简练套装说明并在战斗中触发对应专属机制；不死蚩尤反伤、蓝染魔法代伤、红魔高伤高易伤、冰冷冰刺必中与击杀叠伤、云压暗易伤、龙人主动技叠双攻、秘术省蓝回魔、奥数波动回蓝与余波、幸运女神暴击/闪避回能、九天玄女免诅咒与治疗驱散神赐、古代遗迹战后留能与开战补能、干将莫邪合璧习得「剑来」全部实装。
 - 需要用户决定：无（D340 已定稿；低阶不下推口径与不跑云端已由协调者 `msg_4528d1f6b7bc` 确认）。
@@ -77,7 +77,7 @@
 | `XTianqiSuits.affix_entries` | 2 处（`git grep -nE '[^[:alnum:]_]affix_entries[[:space:]]*\(' -- '*.gd'`） | 调用方 2 处逐处结论：生产入口 `modes/xiyou/core/tianqi_affix_battle.gd:141` 照旧接收词条数组，新增兼容 `b.tqAffixes` 数组以支持单档多词条招牌（#187 4 件同给 `mhp` 与 `damage_reduction`）；西游档恒返回 `[]`。 |
 | `XTianqiSuits.SIGNATURES` / `SIGNATURE_INTERIM` | 17 处（`git grep -nE 'XTianqiSuits\.(SIGNATURES|SIGNATURE_INTERIM)' -- '*.gd'`） | 调用方 17 处逐处结论：正式总开关升格为 `SIGNATURES` 并保留 `SIGNATURE_INTERIM` 双向兼容别名；`xiyou_tianqi_ledger.gd`／`xiyou_tianqi_ledger_p3.gd`／`xiyou_tianqi_phase4_modules.gd`／`xiyou_tianqi_t671_suit_signatures.gd`／`t671_suit_signatures_ablation.gd` 已同步更新并通过实测。 |
 | `XTianqiAffixBattle._cost` | 24 处（`git grep -nE '[^[:alnum:]_]_cost[[:space:]]*\(' -- '*.gd'`） | 调用方 24 处逐处结论：实际仅 `XTianqiAffixBattle.cost` 与单测调本函数；仅对穿 #6 秘术绸缎 4 件且施放耗蓝元素法术时的 `mp` 减耗并入原有 `skill_cost` `cap_total=50%` 封顶池，不改 TP 消耗、不超封顶、西游档与关开关零变化。 |
-| `XDamage._calculate` / `XBattleLogic` / `XBattler` / `XActor` / `XHelpCard` / `XGearInfo` | 均为薄调用（见 `git diff`） | 所有薄调用均调用 `XTianqiSuits.*`，首句均带 `XTianqi.active` 与 `SIGNATURES` 短路；R1 同步补齐 `act`／`_forced_run_body`／`execute` 成对帧守卫与 `note_cast` 实付 MP 记录，并将 `aizen_mp_absorb` 移至 `_execute_hp_damage` 护盾吸收之后、真正扣 HP 之前；R2 在 `battle_logic.gd` 的 `act` 与 `horseman_strike` 增加 `_horseman_root_kind` 与 `_is_horseman_direct` 明确区分四骑士主技能直伤与机制追加段（`follow` 等）；R3 在 `horseman_strike` 补齐薄调用 `XTianqiSuits.after_horseman_strike` 复接不死蚩尤 6 件反伤挂点；已通过 `发行空壳.py check`（116 脚本 1265 函数全过）、`xiyou_determinism`（372/372）与 `xiyou_tianqi_horsemen_battle`（154/154）。 |
+| `XDamage._calculate` / `XBattleLogic` / `XBattler` / `XActor` / `XHelpCard` / `XGearInfo` / `XTianqiHorsemen` | 均为薄调用或停手守卫（见 `git diff`） | 所有薄调用均调用 `XTianqiSuits.*`，首句均带 `XTianqi.active` 与 `SIGNATURES` 短路；R1 同步补齐 `act`／`_forced_run_body`／`execute` 成对帧守卫与 `note_cast` 实付 MP 记录，并将 `aizen_mp_absorb` 移至 `_execute_hp_damage` 护盾吸收之后、真正扣 HP 之前；R2 在 `battle_logic.gd` 的 `act` 与 `horseman_strike` 增加 `_horseman_root_kind` 与 `_is_horseman_direct` 明确区分四骑士主技能直伤与机制追加段（`follow` 等）；R3 在 `horseman_strike` 补齐薄调用 `XTianqiSuits.after_horseman_strike` 复接不死蚩尤 6 件反伤挂点；R4 在 `horseman_strike` 补写 `r.hp_loss`（保留展示伤 `r.hp`/`shown` 口径不变）、`tianqi_suits.gd` 双入口统一按 `r.hp_loss` 结算蚩尤反伤，并在 `tianqi_horsemen.gd` 全部多段/多目标循环及 `_follow_up` 补齐 `u.is_alive()` 停手守卫；已通过 `发行空壳.py check`（116 脚本 1265 函数全过）、`xiyou_determinism`（372/372）与 `xiyou_tianqi_horsemen_battle`（154/154）。 |
 
 ## 数值报告：D271 五档三种子消融逐种子分布（60 场，全部计入、0 中止）
 
@@ -192,11 +192,34 @@
   - 新增 `r3_p1_2_horseman_chiyou_reflect`：① 红宝石追加普攻打纯不死蚩尤 6 件佩戴者反伤为 0、勇者 HP 不变；② 同回合 4 段神圣剑（+1 段 `follow`）打同一不死蚩尤 6 件佩戴者仅前 3 段主伤触发反伤、第 4 段受每回合 3 次上限拦截、`follow` 为 0；③ 低最大生命目标（`mhp=1040`，`15% MHP=156` < `30%×30656`）受神圣剑主伤时反伤精确封顶在 `156`。
   - **去掉修复必红实测**：未合入 R3 代码修复前单跑 `tests/xiyou_tianqi_t778_suit_signatures.tscn` 明确失败：`FAIL r2_p1_2_horseman_follow_vs_main [true,25921.0,true,{},false,4,0,249029.0,false,1,0,7626.0,0.0]` 与 `FAIL r3_p1_2_horseman_chiyou_reflect [true,false,24831.0,false,1040.0,156.0,30656.0,0.0]`（`22/24`，退出码 1）；合入修复后复跑 `24/24` 退出码 0。
 
-## 测试与校验结果（R3 返修后全量本机前台串行实测，未跑云端／未重跑 60 场）
+## R4 返修（针对小o R3 复核 2 项精确 P1）
 
-- **没跑云端与未重跑 60 场原因**：按 R3 派单红线、附则 A 及协调者口径，本轮仅做 P1-2 极窄返修与本机前台串行回归，不跑云端 CI、不重跑 60 场长消融；全量云端留到复核通过后总装合批统一跑。
-- 本机前台串行实测成绩（均带 `--audio-driver Dummy`，全部退出码 0，Godot 10 场景合计 **938/938**）：
-  - `tests/xiyou_tianqi_t778_suit_signatures.tscn`：**24/24**（原 17 项＋R1 5 项＋R2 `r2_p1_2_horseman_follow_vs_main` 补强＋R3 新增 `r3_p1_2_horseman_chiyou_reflect`）
+### 1. P1-2 蚩尤反伤净伤口径（不把残血溢出伤害算进反伤）
+- **根因**：`modes/xiyou/battle/battle_logic.gd:3083` 的 `horseman_strike` 只记录显示伤害 `r.hp = result.hpDamage`（未记实际净 HP 损失 `r.hp_loss`），且 `modes/xiyou/core/tianqi_suits.gd:1061`（`after_horseman_strike`）与 `:1089`（`after_apply` 普通直伤入口）均直接按 `r.hp` 展示值计算 30% 反伤，导致受击者无盾仅剩 10 HP 被高额溢出伤击倒时误按展示伤 30% 反伤（如 24,390 → 反 7,317，普通直伤 4,387 → 反 1,316）而非实际净掉血 10 HP 的 30%（即 3）。
+- **改法**：
+  - 在 `modes/xiyou/battle/battle_logic.gd` 的 `horseman_strike` 中于 `execute_hp_damage` 前记录 `hp_before := t.hp`，结算后写入 `r.hp_loss = maxf(0.0, hp_before - t.hp)`（与 `_apply:3861` 同口径），同时完全保留 `r.hp`／`r.record_hp`／`r.shown`／`r.popupQueue` 的原有显示伤害口径不变；
+  - 在 `modes/xiyou/core/tianqi_suits.gd` 的 `after_horseman_strike` 与 `after_apply` 不死蚩尤分支统一优先读取 `r.hp_loss`（裸调夹具未传 `hp_loss` 时回退 `r.hp`），使四骑士直伤与普通直伤双入口均严格按实际净 HP 损失的 30% 结算反伤，不改其他已过关机制。
+
+### 2. P1-5 四骑士被反伤击倒后立刻中止后续多段、多目标与追加普攻
+- **根因**：`modes/xiyou/core/tianqi_horsemen.gd` 中 `holy_sword` 循环仅检查目标存活，结束后仍无条件执行 `_follow_up` 追加普攻；其余骑士多段／多目标循环（`finale`、`minion_sneeze`、战争 `fireworks`／`bomb`／`wave`／`crackle`、饥荒 `sea`／`landing`／`bankrupt`／`sword_rain`）亦缺少攻击者存活守卫，导致 1 HP 勇者首段被反伤击倒（`user_died=true`）后继续打出 `follow` 击倒仅存 1 名角色，令 `is_won()=true` 与 `is_lost()=true` 同时成立并被战斗场景优先判全灭。
+- **改法**：
+  - 参照普通多段停手守卫（`battle_logic.gd:3028`），在 `modes/xiyou/core/tianqi_horsemen.gd` 全面补齐攻击者存活检查（`if not u.is_alive(): break`）：覆盖 `perform`（`holy_sword` 循环及 `_follow_up` 调用前、`finale`、`minion_sneeze`）、`_follow_up` 入口守卫（`if u == null or not u.is_alive(): return []`）、`_war_perform`（`fireworks`／`bomb`／`wave` 内外双层循环及 `crackle` 循环）与 `_famine_perform`（内外双层循环）。
+
+### R4 新回归断言与去掉修复必红验证
+- 在 `tests/xiyou_tianqi_t778_suit_signatures.gd` 新增 2 项正式 `act` 回归：
+  - `r4_p1_2_chiyou_net_hp_loss_no_overflow`：不死蚩尤 6 件佩戴者无盾仅剩 10 HP，分别受死亡骑士「神圣剑」主伤与普通敌人高额直伤溢出击倒，验证展示伤害口径不变（均 > 1,000）、`hp_loss == 10.0`、双入口反伤及攻击者实扣 HP 均精确等于 `3.0`；
+  - `r4_p1_5_horseman_stop_on_reflect_ko`：① 1 HP 勇者对仅存 1 名穿不死蚩尤 6 件（30,000 HP）角色施放 1 段神圣剑（带追加普攻），主伤反伤击倒勇者后不触发 `follow`，角色存活且 `is_won()=true`、`is_lost()=false`；② 同动作 4 段神圣剑首段被反伤击倒后立刻停手（仅 1 条主伤命中、0 条 `follow`）；③ 同动作多目标 `finale` 首目标被反伤击倒后立刻停手（仅 1 条命中、其余 3 名队友满血未受击）。
+- **去掉修复必红实测**：合入 R4 代码修复前单跑 `tests/xiyou_tianqi_t778_suit_signatures.tscn` 明确失败（`24/26`，退出码 1）：
+  - `FAIL r4_p1_2_chiyou_net_hp_loss_no_overflow [false,24390.0,-1.0,7317.0,7317.0,false,4387.0,10.0,1316.0,1316.0]`
+  - `FAIL r4_p1_5_horseman_stop_on_reflect_ko [false,1,1,24390.0,0.0,true,true,false,4,1,false,4,false]`
+  合入修复后复跑 `26/26` 退出码 0。
+
+## 测试与校验结果（R4 返修后全量本机前台串行实测，未跑云端／未重跑 60 场）
+
+- **没跑云端与未重跑 60 场原因**：按 R4 派单红线、附则 A 及协调者口径，本轮仅做 P1-2／P1-5 极窄返修与本机前台串行回归，不跑云端 CI、不重跑 60 场长消融；全量云端留到复核通过后总装合批统一跑。
+- 本机前台串行实测成绩（均带 `--audio-driver Dummy`，全部退出码 0，Godot 10 场景合计 **940/940**）：
+  - `tests/xiyou_tianqi_t778_suit_signatures.tscn`：**26/26**（原 17 项＋R1 5 项＋R2/R3 2 项＋R4 新增 `r4_p1_2_chiyou_net_hp_loss_no_overflow` 与 `r4_p1_5_horseman_stop_on_reflect_ko`）
+  - `tests/xiyou_tianqi_horsemen_battle.tscn`：**154/154**（天启四骑士本体战全量回归）
   - `tests/xiyou_tianqi_t671_suit_signatures.tscn`：**14/14**（T671 2D 堵漏与开关解耦回归）
   - `tests/xiyou_tianqi_suit_template.tscn`：**75/75**（T515/T529/T694 套装模板全量回归）
   - `tests/xiyou_tianqi_suit_cap.tscn`：**42/42**（T513 套装两套上限回归）
@@ -205,7 +228,6 @@
   - `tests/xiyou_tianqi_ledger_p3.tscn`：**45/45**（总账三期回归）
   - `tests/xiyou_tianqi_phase4_modules.tscn`：**86/86**（期四模块与 164 奥数 524 清理回归）
   - `tests/xiyou_determinism.tscn`：**372/372**（西游档确定性零改动回归）
-  - `tests/xiyou_tianqi_horsemen_battle.tscn`：**154/154**（天启四骑士本体战全量回归）
   - `python3 03_再刷重制_Godot/03_转换工具/天启篇数据校验.py`：全部通过（退出码 0）
   - `python3 03_再刷重制_Godot/03_转换工具/测试天启篇数据校验.py`：Ran 223 tests, OK（退出码 0）
   - `python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check`：116 个脚本，1265 个函数都有（退出码 0）
@@ -217,4 +239,5 @@
 - `b4a8a4373` T778 补齐交付单（含12套详情探针、单测与D271五档消融报数）
 - `12b4ffd14` T778 R1返修：修复4项战斗边界P1与P2-3并补全回归与交付单收口
 - `c333afe99` T778 R2返修：修复P1-2四骑士机制追加普攻隔离并补全回归与交付单
-- R3 返修提交：见本分支最新提交（补齐 P1-2 四骑士主技能直伤不死蚩尤 6 件反伤挂点并补全回归与交付单）
+- `3c2284530` T778 R3返修：补齐P1-2四骑士主技能直伤不死蚩尤反伤挂点并补全回归与交付单
+- R4 返修提交：见本分支最新提交（修复 P1-2 蚩尤反伤残血溢出净伤口径与 P1-5 四骑士反伤击倒立刻停手并补全回归与交付单）
