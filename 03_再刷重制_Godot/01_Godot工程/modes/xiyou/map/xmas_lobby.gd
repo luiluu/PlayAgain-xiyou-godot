@@ -24,22 +24,28 @@ static var ENABLED := true
 const MAP_ID := XXmas.LOBBY_MAP_ID
 const TS := 48
 
-## 站位（全部位于东侧开阔地砖，四阶段大厅均在实心石板上、距离异化中心 (14,19) 均 > 6 格且留出东侧 x=23 通道，零冲突）
-const TREE_CELL := Vector2i(21, 15)      # XXmas.EV_TREE (84)：诡异圣诞树／枯萎残树主格
-const TREE_CELL_R := Vector2i(22, 15)    # XXmas.EV_EXTRA_FIRST (87)：树身右格占位（双格底座，两侧均可交互）
-const SANTA_CELL := Vector2i(20, 15)     # XXmas.EV_SANTA (85)：圣诞老人（12-24～01-05；四阶段大厅 99.5% 实心地面）
-const NOTICE_CELL := Vector2i(20, 16)    # XXmas.EV_NOTICE (86)：树旁木牌预告（12-20～12-23；四阶段大厅 95.3% 实心地面）
+## 站位（西侧冰蓝地块，对齐 T805 四阶段大厅摆位；树根视觉锚点 (216, 808)，交互与阻挡格留出 (4,16)／(5,16) 通往西门 EV29「塔外」及西墙 NPC，四阶段实心底图支撑率 ≥99%、远离异化中心 (14,19) 6 格圈）
+const TREE_CELL := Vector2i(5, 15)      # XXmas.EV_TREE (84)：诡异圣诞树／枯萎残树主格
+const TREE_CELL_R := Vector2i(6, 15)    # XXmas.EV_EXTRA_FIRST (87)：树身右格占位（双格底座，两侧均可交互）
+const SANTA_CELL := Vector2i(8, 16)     # XXmas.EV_SANTA (85)：圣诞老人（12-24～01-05；树东侧空地，不压树冠与根部）
+const NOTICE_CELL := Vector2i(7, 17)    # XXmas.EV_NOTICE (86)：树旁木牌预告（12-20～12-23；树东南侧空地）
+
+## T805 四阶段大厅西侧冰区摆位（Kyo 12-15 定稿）：两态共用树根像素锚点 (216, 808)
+const TREE_ROOT_ANCHOR := Vector2(216.0, 808.0)
+const TREE_ALIVE_TOPLEFT := Vector2(48.0, -4.0)     # lobby_eerie_tree.png（336×816）
+const TREE_STUMP_TOPLEFT := Vector2(96.0, 621.0)    # lobby_eerie_tree_remnant.png（240×192）
 
 const TREE_EV := XXmas.EV_TREE
 const TREE_EV_R := XXmas.EV_EXTRA_FIRST
 const SANTA_EV := XXmas.EV_SANTA
 const NOTICE_EV := XXmas.EV_NOTICE
 
-## 美术资源目录与文件名接口（美术出图后放入 content/xiyou/img/christmas/ 即自动启用；测试置空走程序占位）
+## 美术资源目录与文件名接口（T805 正式图已入库 content/xiyou/img/christmas/；测试置空走程序占位）
 static var ART_DIR := "res://content/xiyou/img/christmas/"
-const TREE_ALIVE_FILE := "lobby_tree_alive.png"
-const TREE_STUMP_FILE := "lobby_tree_stump.png"
-const SANTA_FILE := "lobby_santa.png"
+const TREE_ALIVE_FILE := "lobby_eerie_tree.png"
+const TREE_STUMP_FILE := "lobby_eerie_tree_remnant.png"
+const SANTA_FILE := "$santa_walk.png"
+const SANTA_CHAR_NAME := "$santa_walk"
 const NOTICE_FILE := "lobby_notice.png"
 const SNOW_FILE := "fx_snowflake.png"
 
@@ -81,7 +87,7 @@ static func cache_extra() -> String:
 	return "%d|%s" % [1 if ENABLED else 0, ART_DIR]
 
 
-static func _make_event(id: int, ev_name: String, cell: Vector2i, tag: String) -> Dictionary:
+static func _make_event(id: int, ev_name: String, cell: Vector2i, tag: String, char_name := "", walk := false) -> Dictionary:
 	var cond := {
 		"actorId": 1, "actorValid": false, "itemId": 1, "itemValid": false,
 		"selfSwitchCh": "A", "selfSwitchValid": false,
@@ -90,8 +96,8 @@ static func _make_event(id: int, ev_name: String, cell: Vector2i, tag: String) -
 	}
 	var page := {
 		"conditions": cond,
-		"directionFix": true,
-		"image": {"tileId": 0, "characterName": "", "direction": 2, "pattern": 1, "characterIndex": 0},
+		"directionFix": not walk,
+		"image": {"tileId": 0, "characterName": char_name, "direction": 2, "pattern": 1, "characterIndex": 0},
 		"list": [
 			{"code": 108, "indent": 0, "parameters": ["CodexXmas." + tag]},
 			{"code": 0, "indent": 0, "parameters": []},
@@ -104,9 +110,19 @@ static func _make_event(id: int, ev_name: String, cell: Vector2i, tag: String) -
 		"stepAnime": false,
 		"through": false,
 		"trigger": 0,
-		"walkAnime": false,
+		"walkAnime": walk,
 	}
 	return {"id": id, "name": ev_name, "note": "<CodexXmas>", "pages": [page], "x": cell.x, "y": cell.y}
+
+
+## XDB.img_path("characters", name) 的圣诞行走图路由（仅西游档生效，天启篇返回 ""）
+static func character_path(char_name: String) -> String:
+	if not ENABLED or not XXmas.ENABLED or not XXmas.db_xiyou_allowed() or ART_DIR == "":
+		return ""
+	if char_name != SANTA_CHAR_NAME:
+		return ""
+	var p := ART_DIR + SANTA_FILE
+	return p if ResourceLoader.exists(p) else ""
 
 
 ## 返回某活动阶段下应当存在于 Map004 的圣诞事件编号清单
@@ -144,7 +160,8 @@ static func patch_map(map_id: int, data, ph: String) -> void:
 	events[TREE_EV] = _make_event(TREE_EV, tree_name, TREE_CELL, "tree")
 	events[TREE_EV_R] = _make_event(TREE_EV_R, tree_name, TREE_CELL_R, "tree")
 	if active_ids.has(SANTA_EV):
-		events[SANTA_EV] = _make_event(SANTA_EV, "圣诞老人", SANTA_CELL, "santa")
+		var santa_has_sheet := character_path(SANTA_CHAR_NAME) != ""
+		events[SANTA_EV] = _make_event(SANTA_EV, "圣诞老人", SANTA_CELL, "santa", SANTA_CHAR_NAME if santa_has_sheet else "", santa_has_sheet)
 	if active_ids.has(NOTICE_EV):
 		events[NOTICE_EV] = _make_event(NOTICE_EV, "树旁预告", NOTICE_CELL, "notice")
 
@@ -309,6 +326,19 @@ static func _enter_trial(map_host, s, branch: String) -> void:
 static func _talk_santa(map_host, s) -> void:
 	if not XXmas.santa_arrived(s):
 		return
+	var santa_ev: MVEvent = null
+	if map_host is XMapScene and map_host.player != null:
+		for e in map_host.events:
+			if is_instance_valid(e) and e.event_id == SANTA_EV:
+				santa_ev = e
+				santa_ev.turn_toward_character(map_host.player)
+				break
+	await _talk_santa_body(map_host, s)
+	if is_instance_valid(santa_ev):
+		santa_ev.set_direction(2)
+
+
+static func _talk_santa_body(map_host, s) -> void:
 	if XXmas.in_grace(s):
 		await say(map_host, [
 			["圣诞老人", "嚯嚯，那棵古树已经枯萎啦。我还在这儿多留几天，手里的热红酒抓紧来换掉吧！想合成坐骑的话，去旁边的枯萎残树就行。"],
@@ -566,10 +596,10 @@ func setup(map: XMapScene) -> void:
 	_santa_tex = tex_of(SANTA_FILE)
 	_notice_tex = tex_of(NOTICE_FILE)
 	_snow_tex = tex_of(SNOW_FILE)
-	# 树／残树以双格底座脚底排序，人走到树后被树冠遮挡
-	var tree_foot_y := float((TREE_CELL.y + 1) * TS)
-	_tree_node = _deco(Vector2(0.0, tree_foot_y), _draw_tree)
-	if _phase == XXmas.PHASE_SANTA or _phase == XXmas.PHASE_GRACE:
+	# 树／残树按 T805 树根像素锚点 (216, 808) 排序：y<=15（768）在树后被树冠遮挡，y>=16（816，含西门通道）在树根前可见
+	_tree_node = _deco(Vector2(0.0, TREE_ROOT_ANCHOR.y), _draw_tree)
+	# 圣诞老人已有 $santa_walk.png 时由 SANTA_EV 原生 MVEvent 渲染（3×4 行走图＋对话转向），仅在无贴图占位模式画 _santa_node
+	if (_phase == XXmas.PHASE_SANTA or _phase == XXmas.PHASE_GRACE) and _santa_tex == null:
 		_santa_node = _deco(Vector2(0.0, float((SANTA_CELL.y + 1) * TS)), _draw_santa)
 	if _phase == XXmas.PHASE_PRE_SANTA:
 		_notice_node = _deco(Vector2(0.0, float((NOTICE_CELL.y + 1) * TS)), _draw_notice)
@@ -611,21 +641,19 @@ func santa_textured() -> bool:
 
 
 func _tree_center_x() -> float:
-	return (float(TREE_CELL.x + TREE_CELL_R.x) * 0.5 + 0.5) * float(TS)
+	return TREE_ROOT_ANCHOR.x
 
 
 func _draw_tree(n: Node2D) -> void:
 	var cx := _tree_center_x()
 	if tree_is_alive():
 		if _tree_alive_tex != null:
-			var sz := _tree_alive_tex.get_size()
-			n.draw_texture(_tree_alive_tex, Vector2(cx - sz.x * 0.5, -sz.y))
+			n.draw_texture(_tree_alive_tex, TREE_ALIVE_TOPLEFT - Vector2(0.0, TREE_ROOT_ANCHOR.y))
 			return
 		_draw_eerie_tree_placeholder(n, cx)
 	else:
 		if _tree_stump_tex != null:
-			var sz := _tree_stump_tex.get_size()
-			n.draw_texture(_tree_stump_tex, Vector2(cx - sz.x * 0.5, -sz.y))
+			n.draw_texture(_tree_stump_tex, TREE_STUMP_TOPLEFT - Vector2(0.0, TREE_ROOT_ANCHOR.y))
 			return
 		_draw_stump_placeholder(n, cx)
 
@@ -698,6 +726,12 @@ func _draw_santa(n: Node2D) -> void:
 	var cx := (float(SANTA_CELL.x) + 0.5) * float(TS)
 	if _santa_tex != null:
 		var sz := _santa_tex.get_size()
+		# 3×4 单人行走图（144×192，每格 48×48）兜底切朝下站立帧（第 1 列第 0 行）
+		if SANTA_FILE.begins_with("$") and int(sz.x) % 3 == 0 and int(sz.y) % 4 == 0:
+			var fw := sz.x / 3.0
+			var fh := sz.y / 4.0
+			n.draw_texture_rect_region(_santa_tex, Rect2(cx - fw * 0.5, -fh - 6.0, fw, fh), Rect2(fw, 0.0, fw, fh))
+			return
 		n.draw_texture(_santa_tex, Vector2(cx - sz.x * 0.5, -sz.y))
 		return
 	# 程序占位：红袍白须圣诞老人＋礼物袋
@@ -745,12 +779,12 @@ func _draw_notice(n: Node2D) -> void:
 func _seed_flakes() -> void:
 	_flakes.clear()
 	var cx := _tree_center_x()
-	var foot_y := float((TREE_CELL.y + 1) * TS)
+	var foot_y := TREE_ROOT_ANCHOR.y
 	for i in range(SNOW_COUNT):
 		var k := float(i) / float(SNOW_COUNT)
 		_flakes.append({
-			"x": cx + (fmod(k * 7.31, 1.0) - 0.5) * 260.0,
-			"y": foot_y - 240.0 + fmod(k * 3.77, 1.0) * 230.0,
+			"x": cx + (fmod(k * 7.31, 1.0) - 0.5) * 320.0,
+			"y": foot_y - 680.0 + fmod(k * 3.77, 1.0) * 660.0,
 			"vy": 14.0 + fmod(k * 5.13, 1.0) * 18.0,
 			"r": 1.4 + fmod(k * 2.91, 1.0) * 1.8,
 			"phase": k * TAU,
@@ -760,10 +794,11 @@ func _seed_flakes() -> void:
 func _draw_fx() -> void:
 	if not XGraphics.fx_on() or not tree_is_alive():
 		return
-	var foot_y := float((TREE_CELL.y + 1) * TS)
+	var foot_y := TREE_ROOT_ANCHOR.y
+	var top_y := foot_y - 680.0
 	for f in _flakes:
 		var pos := Vector2(float(f.x) + sin(_t * 1.4 + float(f.phase)) * 8.0, float(f.y))
-		var fade := clampf(minf(pos.y - (foot_y - 240.0), foot_y - pos.y) / 36.0, 0.0, 1.0)
+		var fade := clampf(minf(pos.y - top_y, foot_y - pos.y) / 48.0, 0.0, 1.0)
 		if _snow_tex != null:
 			_fx_node.draw_texture(_snow_tex, pos - _snow_tex.get_size() * 0.5, Color(1, 1, 1, fade * 0.85))
 		else:
@@ -783,11 +818,11 @@ func _process(dt: float) -> void:
 	if is_instance_valid(_tree_node):
 		_tree_node.queue_redraw()
 	if tree_is_alive():
-		var foot_y := float((TREE_CELL.y + 1) * TS)
+		var foot_y := TREE_ROOT_ANCHOR.y
 		for f in _flakes:
 			f.y = float(f.y) + float(f.vy) * dt
 			if float(f.y) > foot_y:
-				f.y = foot_y - 240.0
+				f.y = foot_y - 680.0
 		if is_instance_valid(_fx_node):
 			_fx_node.queue_redraw()
 

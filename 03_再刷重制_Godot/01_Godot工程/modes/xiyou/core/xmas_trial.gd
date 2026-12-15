@@ -34,8 +34,12 @@ const BRANCH_SLOTS := 5
 
 ## 占位战斗图（美术还在出；正式图名照 content/xiyou/img/christmas/ 留接口，见 ART）
 const PLACEHOLDER := {KIND_ROOT: "sj-export", KIND_TOP: "OT02_02_Treant_c-export", KIND_BRANCH: "gblmn"}
-## 正式图名（content/xiyou/img/christmas/<名>.png）：图到了以后由 battler_name 自动换上
-const ART := {KIND_ROOT: "xmas_tree_root", KIND_TOP: "xmas_tree_top", KIND_BRANCH: "xmas_tree_branch"}
+## 正式图名（content/xiyou/img/christmas/<名>.png）：T805 噬冬古树（树根／树顶共用）与冻枝，图到位由 battler_name 自动启用
+const ART := {
+	KIND_ROOT: "battle_winter_maw_tree",
+	KIND_TOP: "battle_winter_maw_tree",
+	KIND_BRANCH: "battle_winter_maw_frozen_branch",
+}
 const ART_DIR := "res://content/xiyou/img/christmas/"
 
 ## 站位：首领左侧中间，冻枝在它右边散开
@@ -108,9 +112,9 @@ static func battler_name(kind: String) -> String:
 	return str(PLACEHOLDER.get(kind, ""))
 
 
-## 本卡美术的实际路径（给 XDB.image_path 的 christmas 路由用；正式图未到返回 ""）
+## 本卡美术的实际路径（给 XDB.img_path 的 sv_enemies 路由用；仅西游档、正式图未到返回 ""）
 static func battler_path(name: String) -> String:
-	if not ART.values().has(name):
+	if not on() or not XXmas.db_xiyou_allowed() or not ART.values().has(name):
 		return ""
 	var p := ART_DIR + name + ".png"
 	return p if ResourceLoader.exists(p) else ""
