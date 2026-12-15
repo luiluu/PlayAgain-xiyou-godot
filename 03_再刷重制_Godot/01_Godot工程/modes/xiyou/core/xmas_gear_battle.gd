@@ -26,11 +26,12 @@ extends RefCounted
 ## 给 G 卡预留的 battle_logic.gd 共用挂点签名（本卡不改 battle_logic.gd）：
 ## - XXmasGearBattle.battle_setup(logic) -> Array          # setup() 末尾，actors/enemies 就位后
 ## - XXmasGearBattle.turn_begin(logic) -> Array            # _start_turn_body() 排行动顺序之前
-## - XXmasGearBattle.begin_action(logic) -> void           # _act_body() 行动开始（可选，用于多段技能之影只追一段）
+## - XXmasGearBattle.begin_action(logic) -> void           # _act_body() 行动开始【必接，保证一次行动内多段技能对同一目标之影至多追加一段】
 ## - XXmasGearBattle.after_apply(logic, u, skill, t, r) -> Array  # apply() 末尾
 ## - XXmasGearBattle.on_actor_died(logic, b) -> void       # _die(b) 处（turn_end 亦补扫双保险）
 ## - XXmasGearBattle.turn_end(logic) -> Array              # end_turn() 末尾
 ## - XXmasGearBattle.end_battle(logic) -> void             # end_battle() 清理本场运行态
+## - XXmasGearBattle.direct_damage_element_rate(u, target, fallback_elem, options) -> Dictionary  # 供 _lotus_strike 等按元素有效度直算的脚本伤害段套用霜木同化口径
 ##
 ## 可回退开关：ENABLED = false 时全部伤害覆盖、增伤与战斗挂点直接短路。
 
@@ -134,7 +135,9 @@ static func _build_skill_lantern() -> Dictionary:
 
 
 static func _build_skill_shadow() -> Dictionary:
-	return _base_skill(XXmas.SKILL_SHADOW_ICE, "圣诞老人之影", ELEM_ICE, 1)
+	var rec := _base_skill(XXmas.SKILL_SHADOW_ICE, "圣诞老人之影", ELEM_ICE, 1)
+	rec["meta"] = {"xmasLockElement": ELEM_ICE}
+	return rec
 
 
 static func _build_skill_coal() -> Dictionary:
@@ -213,8 +216,12 @@ static func _build_state_snow_freeze() -> Dictionary:
 static func _save_from_options(options := {}):
 	if options is Dictionary:
 		var lg = options.get("tianqi_logic")
-		if lg != null and lg.get("state") is XState:
-			return lg.state
+		if lg != null:
+			var st = lg.get("state")
+			if st is XState:
+				return st
+			if lg is Object and "state" in lg:
+				return null
 	return XState.current
 
 
@@ -277,11 +284,22 @@ static func _is_damage_item(item) -> bool:
 
 # ==== 一、天灾圣诞树：霜木同化（供 damage.gd 与 actor_damage_hooks.gd 调用） ====
 
-## 是否对本次 (item, a) 启用霜木同化：西游档、穿天灾圣诞树、伤害类行动（排除治疗 3/4 与无 damage 键的防御/辅助）
-static func assimilation_on(item, a: XBattler, options := {}) -> bool:
+## 锁定元素技能（如圣诞老人之影 19702 锁定寒冰 3）：西游档下不被霜木同化或普通单系 <DamageElements> 转换改系
+static func locked_elements(item, options := {}) -> Array:
+	if not (item is Dictionary) or not save_allowed(null, options):
+		return []
+	if int(item.get("id", 0)) == XXmas.SKILL_SHADOW_ICE:
+		return [ELEM_ICE]
+	var meta = item.get("meta")
+	if meta is Dictionary:
+		var lock_e := int((meta as Dictionary).get("xmasLockElement", 0))
+		if lock_e >= 1 and lock_e <= 15:
+			return [lock_e]
+	return []
+
+
+static func _tree_damage_on(item, a: XBattler, options := {}) -> bool:
 	if a == null or not (a is XActor):
-		return false
-	if options is Dictionary and bool(options.get("xmas_keep_elements", false)):
 		return false
 	if not save_allowed(null, options):
 		return false
@@ -290,16 +308,28 @@ static func assimilation_on(item, a: XBattler, options := {}) -> bool:
 	return has_gear(a, "weapon", XXmas.WEAPON_TREE)
 
 
-## action_elements 覆盖：返回 [6, 3]（自然、寒冰）；不满足条件返回 [] 由 XDamage 走原流程
+## 是否对本次 (item, a) 启用霜木同化：西游档、穿天灾圣诞树、伤害类行动（排除治疗 3/4、无 damage 键的防御/辅助与锁定元素技能如圣诞老人之影）
+static func assimilation_on(item, a: XBattler, options := {}) -> bool:
+	if options is Dictionary and bool(options.get("xmas_keep_elements", false)):
+		return false
+	if not locked_elements(item, options).is_empty():
+		return false
+	return _tree_damage_on(item, a, options)
+
+
+## action_elements 覆盖：锁定元素技能返回其锁定系（如之影 [3]）；霜木同化返回 [6, 3]（自然、寒冰）；其余返回 [] 由 XDamage 走原流程
 static func override_action_elements(item, a: XBattler, options := {}) -> Array:
+	var locked := locked_elements(item, options)
+	if not locked.is_empty():
+		return locked
 	if not assimilation_on(item, a, options):
 		return []
 	return [ELEM_NATURE, ELEM_ICE]
 
 
-## 抗性穿透叠加（damage.gd initial.resistancePierceByElement）：自然(6)、寒冰(3)各 +30%（封顶 100%）
+## 抗性穿透叠加（damage.gd initial.resistancePierceByElement）：穿戴天灾圣诞树的伤害行动，自然(6)、寒冰(3)各 +30%（封顶 100%）
 static func pierce_by_element(item, a: XBattler, base_pierce: Dictionary, options := {}) -> Dictionary:
-	if not assimilation_on(item, a, options):
+	if not _tree_damage_on(item, a, options):
 		return base_pierce
 	var out: Dictionary = base_pierce.duplicate()
 	for e in ASSIM_ELEMENTS:
@@ -307,11 +337,40 @@ static func pierce_by_element(item, a: XBattler, base_pierce: Dictionary, option
 	return out
 
 
+static func _target_base_element_rate(b: XBattler, elem_id: int, options := {}) -> float:
+	if b == null or elem_id <= 0:
+		return 1.0
+	var ctx_save = _save_from_options(options)
+	var raw := XBattler.element_rate_in(b, elem_id, ctx_save)
+	if ctx_save != null and XTianqi.active(ctx_save):
+		return 1.0 if XGuardianRework.neutral(b) else XGuardianRework.resistance(b, raw)
+	return raw
+
+
+## 供 G 卡（battle_logic.gd）对「按目标元素有效度直算的脚本伤害段」（如一株莲 7303 的 _lotus_strike）套用霜木同化口径：
+## 返回 {"assimilated": bool, "element": int, "rate": float}。
+## 仅西游档、开关开启且攻击方 u 穿戴天灾圣诞树时介入：按目标对自然(6)/寒冰(3)的最终有效抗性（含穿戴者自然/寒冰穿透 +30% 与雪绒护手寒冰减伤）
+## 择抗性较低者返回；未触发时保持原口径（target.element_rate(fallback_elem) 或 1.0）。
+static func direct_damage_element_rate(u: XBattler, target: XBattler, fallback_elem: int, options := {}) -> Dictionary:
+	var raw_rate := _target_base_element_rate(target, fallback_elem, options) if (target != null and fallback_elem > 0) else 1.0
+	if target == null or u == null or not (u is XActor) or not save_allowed(null, options):
+		return {"assimilated": false, "element": fallback_elem, "rate": raw_rate}
+	if not has_gear(u, "weapon", XXmas.WEAPON_TREE):
+		return {"assimilated": false, "element": fallback_elem, "rate": raw_rate}
+	var pierce: Dictionary = XDamage._resistance_pierce_by_element(u).duplicate()
+	for e in ASSIM_ELEMENTS:
+		pierce[e] = clampf(float(pierce.get(e, 0.0)) + TREE_RES_PIERCE, 0.0, 100.0)
+	var frame := {"resistancePierce": 0.0, "resistancePierceByElement": pierce}
+	var elem := choose_assimilation_element(target, frame, "normal", options)
+	var rate := effective_target_resistance(target, elem, frame, options)
+	return {"assimilated": true, "element": elem, "rate": rate}
+
+
 ## 目标对指定元素的最终有效抗性倍率（与 XDamage._calculate 西游分支完全同口径：基础抗性 -> 穿透 -> 雪绒护手寒冰减伤）
 static func effective_target_resistance(b: XBattler, elem_id: int, frame: Dictionary, options := {}) -> float:
 	if b == null:
 		return 1.0
-	var r := 1.0 if XGuardianRework.neutral(b) else XGuardianRework.resistance(b, b.element_rate(elem_id))
+	var r := _target_base_element_rate(b, elem_id, options)
 	var absorb := r < 0.0
 	r = XDamage.apply_resistance_pierce(r, frame, elem_id)
 	if not absorb and r > 0.0:
@@ -419,8 +478,8 @@ static func holly_crown_atk_rate(a: XBattler, options := {}) -> float:
 ## 供 XActorDamageHooks.module_parts 调用的 damage.before 操作（仅西游档、非治疗伤害行动）：
 ## - 天灾圣诞树：自然(6)／寒冰(3)基础增伤 + 其他装备按件去重转入增伤（写 elementAdd）
 ## - 枯冬青花冠：缺血增伤倍率（写 finalMultiplier）
-static func damage_ops(item: Dictionary, a: XBattler, _b: XBattler) -> Array:
-	if a == null or not (a is XActor) or not save_allowed():
+static func damage_ops(item: Dictionary, a: XBattler, _b: XBattler, options := {}) -> Array:
+	if a == null or not (a is XActor) or not save_allowed(null, options):
 		return []
 	if not _is_damage_item(item):
 		return []
@@ -433,7 +492,7 @@ static func damage_ops(item: Dictionary, a: XBattler, _b: XBattler) -> Array:
 			ops.append({"op": "add", "field": "elementAdd", "element": ELEM_NATURE, "value": nat_add})
 		if ice_add != 0.0:
 			ops.append({"op": "add", "field": "elementAdd", "element": ELEM_ICE, "value": ice_add})
-	var crown_mul := holly_crown_atk_rate(a)
+	var crown_mul := holly_crown_atk_rate(a, options)
 	if crown_mul > 1.0 + 1e-9:
 		ops.append({"op": "mul", "field": "finalMultiplier", "value": crown_mul})
 	return ops
@@ -547,7 +606,7 @@ static func _set_lantern_state(target: XBattler, stacks: int) -> void:
 
 
 ## 对单一目标结算一次附加伤害（走 XDamage.calculate + finish，支持过盾／吸收／击杀，带递归守卫）
-static func _deal_extra_damage(logic, u: XActor, skill_id: int, target: XBattler, raw_value: float, kind := "normal", main_target: XBattler = null, r: Dictionary = {}) -> Dictionary:
+static func _deal_extra_damage(logic, u: XActor, skill_id: int, target: XBattler, raw_value: float, kind := "normal", main_target: XBattler = null, r: Dictionary = {}, extra_opts := {}) -> Dictionary:
 	if target == null or not target.is_alive() or raw_value <= 0.0:
 		return {}
 	var sk := XDB.rec("Skills", skill_id)
@@ -562,6 +621,8 @@ static func _deal_extra_damage(logic, u: XActor, skill_id: int, target: XBattler
 		"battleRound": maxi(1, int(logic.turn)),
 		"tianqi_logic": logic,
 	}
+	if extra_opts is Dictionary and not extra_opts.is_empty():
+		opts.merge(extra_opts, true)
 	var calc := XDamage.calculate(sk, u, target, opts)
 	if not bool(calc.get("available", true)):
 		return {}
@@ -683,7 +744,7 @@ static func turn_begin(logic) -> Array:
 	return logs
 
 
-## 挂点 3：单次行动开始（_act_body() 开头可选调用；用于多段技能下圣诞老人之影每目标只追加一段）
+## 挂点 3：单次行动开始（_act_body() 开头【必接】；保证一次行动内多段技能下圣诞老人之影对同一目标至多追加一段）
 static func begin_action(logic) -> void:
 	if not _logic_ok(logic):
 		return
@@ -738,17 +799,17 @@ static func after_apply(logic, u: XBattler, skill: Dictionary, t: XBattler, r: D
 				st.lanterns[enemy] = 0
 				_set_lantern_state(enemy, 0)
 
-	# 2. 圣诞老人之影：召唤圣诞老人追加一段寒冰伤害（只附加一段、严格无递归）
+	# 2. 圣诞老人之影：召唤圣诞老人追加一段寒冰伤害（锁定寒冰 3，不被霜木同化或单系转换改系；同行动同目标至多一段、严格无递归）
 	if has_gear(ax, "armor", XXmas.ARMOR_SHADOW) and enemy.is_alive():
 		var seq := int(st.get("action_seq", 0))
-		var dedup_key := "%d|%d|%d" % [seq, ax.actor_id, logic.enemies.find(enemy)]
+		var dedup_key := "%d|%d|%d" % [seq, ax.get_instance_id(), enemy.get_instance_id()]
 		var allow_shadow := (seq == 0) or not (st.shadow_done as Dictionary).has(dedup_key)
 		if allow_shadow:
 			if seq > 0:
 				st.shadow_done[dedup_key] = true
 			var s_base := maxf(float(ax.atk), float(ax.mat)) * SHADOW_ICE_RATE
 			st.extra_depth = int(st.get("extra_depth", 0)) + 1
-			var s_res := _deal_extra_damage(logic, ax, XXmas.SKILL_SHADOW_ICE, enemy, s_base, "normal", enemy, r)
+			var s_res := _deal_extra_damage(logic, ax, XXmas.SKILL_SHADOW_ICE, enemy, s_base, "normal", enemy, r, {"xmas_keep_elements": true, "elements": [ELEM_ICE]})
 			st.extra_depth = maxi(0, int(st.get("extra_depth", 1)) - 1)
 			if not s_res.is_empty():
 				logs.append({"type": "xmas_shadow_ice", "user": ax, "hit": s_res})

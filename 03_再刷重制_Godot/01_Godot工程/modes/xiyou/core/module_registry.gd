@@ -315,7 +315,7 @@ func capture_facts(item: Dictionary, a: XBattler, b: XBattler, options: Dictiona
 	if not existing.has("cat") and _entries.any(func(entry): return entry.id == "cat-sword"):
 		out.cat = XCatDamageHooks.capture(item, a, b, options)
 	if not existing.has("actorModules") and _entries.any(func(entry): return entry.id == "actor-modules"):
-		out.actorModules = XActorDamageHooks.capture(item, a, b)
+		out.actorModules = XActorDamageHooks.capture(item, a, b, options)
 	if not existing.has("race") and _entries.any(func(entry): return entry.id == "race-blessings"):
 		out.race = XRaceBattle.capture(item, a, b, options)
 	if not existing.has("alienation") and _entries.any(func(entry): return entry.id == "alienation"):
