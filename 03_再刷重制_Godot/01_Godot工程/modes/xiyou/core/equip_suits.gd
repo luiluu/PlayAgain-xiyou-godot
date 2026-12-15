@@ -34,8 +34,9 @@ static func _active_now(a: XActor) -> Array:
 ## 一套在 n 件时生效的档位（_active_now 与 XTianqiSuitFixed 拆前顺序复原共用）
 static func suit_bonuses(a: XActor, id: int, n: int, defs: Array) -> Array:
 	var out := []
-	if id <= 0 or id >= defs.size() or defs[id] == null:return out
-	for b in XTianqiSuits.bonuses_of(a, id, n, defs[id].bonuses):  # 天启篇原版套装模板（T515，西游档原样）
+	var def = defs[id] if id > 0 and id < defs.size() else (XDB.rec("EquipSuits", id) if id >= defs.size() else null)  # 表外套装（T800 圣诞老人套装 351，XXmasRecords 按档过滤）
+	if def == null or (def is Dictionary and def.is_empty()):return out
+	for b in XTianqiSuits.bonuses_of(a, id, n, def.bonuses):  # 天启篇原版套装模板（T515，西游档原样）
 		if n >= int(b.requirePieces):out.append(b)
 	return out
 
