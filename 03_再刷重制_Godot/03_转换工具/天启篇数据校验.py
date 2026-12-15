@@ -4389,7 +4389,7 @@ def drop_table_rules(t: dict, db_dir: Path = None) -> list:
             troop_ids = _db_ids('Troops.json', db_dir)
             f31_dirs = set()
             for tk, ds in f31.items():
-                check('breaker_drop.floor31_troops 敌群号有效', str(tk).isdigit() and int(tk) in troop_ids, str(tk))
+                check('breaker_drop.floor31_troops 敌群号有效', str(tk).isdigit() and (troop_ids is None or int(tk) in troop_ids), str(tk))   # 没有 Troops 转换产物照 _db_ids 约定只查格式
                 f31_dirs.update(ds if isinstance(ds, list) else [])
             check('breaker_drop.floor31_troops 覆盖 6 方向', f31_dirs == {1, 2, 3, 4, 5, 6}, str(sorted(f31_dirs)))
             check('breaker_drop.iron.rate 在 (0,1]', _in(ir.get('rate'), 0, 1) and ir.get('rate') > 0, str(ir.get('rate')))
@@ -6453,6 +6453,185 @@ def placeholder_rules(names: dict, notes: dict, base: dict, six: dict) -> list:
     return bad
 
 
+ENEMY_LINE_DIFFS = ['xunchang', 'jianxian', 'jiusi', 'lianyu', 'zhengdao']
+ENEMY_LINE_TIERS = ['minion', 'uncommon', 'rare', 'elite', 'boss', 'unseen', 'abyss', 'guardian', 'outer', 'horseman']
+ENEMY_LINE_SPEEDS = (80, 100, 120, 150)
+
+
+def _int_only(node, path: str, bad: list) -> None:
+    """附则 E：系数一律整数。递归查数值，跳过 _note 等下划线键和字符串；bool 不算数。"""
+    if isinstance(node, dict):
+        for k, v in node.items():
+            if not str(k).startswith('_'):
+                _int_only(v, '%s.%s' % (path, k), bad)
+    elif isinstance(node, list):
+        for i, v in enumerate(node):
+            _int_only(v, '%s[%d]' % (path, i), bad)
+    elif isinstance(node, float):
+        bad.append('%s：附则 E 系数要整数，不写小数：%r' % (path, node))
+
+
+def _el_pos(v) -> bool:
+    return type(v) is int and v > 0
+
+
+def _el_nonneg(v) -> bool:
+    return type(v) is int and v >= 0
+
+
+def enemy_line_rules(table: dict) -> list:
+    """T607（E1）敌人统一线 enemy_line.json：影子模式、整数系数、难度五档与守层者目标回合一致、十档齐全、认档映射闭合、形状夹在 67～150。"""
+    bad, check = _checker()
+    check('version', type(table.get('version')) is int and table['version'] == 1, '须为 1')
+    check('mode', table.get('mode') == 'shadow', 'E1 只认影子（生效走 E5 试点卡）')
+    for sec in ('r_by_floor', 'difficulty', 'tiers', 'modifiers', 'rules', 'skill_grades', 'shapes', 'base_line', 'mechanics'):
+        if sec not in table:
+            bad.append('缺 %s 段' % sec)
+    if bad:
+        return bad
+    for sec in ('pilot_floors', 'r_by_floor', 'difficulty', 'tiers', 'modifiers', 'rules', 'skill_grades', 'shapes', 'base_line', 'mechanics'):
+        _int_only(table.get(sec), sec, bad)
+    pf = table.get('pilot_floors')
+    check('pilot_floors', isinstance(pf, list) and pf and all(type(f) is int and 1 <= f <= 36 for f in pf), '试点层要是 1～36 的整数')
+    rt = table['r_by_floor']
+    an = rt.get('anchors', {})
+    check('r_by_floor.anchors', isinstance(an, dict) and an and all(re.fullmatch(r'[1-9][0-9]*', k) and type(v) is int and 0 < v <= 100 for k, v in an.items()),
+          '锚点要是 {层号: 1～100 整数%}')
+    cl = rt.get('clamp')
+    check('r_by_floor.clamp', isinstance(cl, list) and len(cl) == 2 and all(type(x) is int for x in cl) and 0 < cl[0] < cl[1] <= 100, '要是 [下限, 上限]')
+    d = table['difficulty']
+    check('difficulty.keys', d.get('keys') == ENEMY_LINE_DIFFS, '五档键要是 %s' % ENEMY_LINE_DIFFS)
+    segs = d.get('segments', [])
+    ok_seg = isinstance(segs, list) and segs and segs[0][0] == 1 and segs[-1][1] == 36 and all(
+        isinstance(x, list) and len(x) == 2 and x[0] <= x[1] for x in segs) and all(segs[i][1] + 1 == segs[i + 1][0] for i in range(len(segs) - 1))
+    check('difficulty.segments', ok_seg, '要首尾相接盖满 1～36 层')
+    for col in ('Q', 'R'):
+        rows = d.get(col, {})
+        for k, row in rows.items():
+            if k.startswith('_'):
+                continue
+            check('difficulty.%s.%s' % (col, k), k in ENEMY_LINE_DIFFS and isinstance(row, list) and len(row) == len(segs)
+                  and all(v is None or (type(v) is int and v > 0) for v in row), '每档一行、每段一格（正整数%或 null 未量）')
+        check('difficulty.%s.jianxian' % col, rows.get('jianxian') == [100] * len(segs), '艰险是基准，恒 100')
+    tturns = {'xunchang': 6, 'jianxian': 8, 'jiusi': 10, 'lianyu': 12, 'zhengdao': 15}
+    check('difficulty.N', d.get('N') == tturns, '守层者目标回合 6／8／10／12／15 不动（Kyo 定）')
+    w = d.get('W', {})
+    check('difficulty.W', sorted(w) == sorted(ENEMY_LINE_DIFFS) and all(type(v) is int and v > 0 for v in w.values()), '五档各一个正整数%')
+    dt = d.get('dungeon_tiers', {})
+    check('difficulty.dungeon_tiers', sorted(dt) == ['1', '2', '3', '4'] and all(type(v) is int and v > 0 for v in dt.values()), '副本四档各一个正整数%')
+    for fk, row in d.get('floor_overrides', {}).items():
+        if fk.startswith('_'):
+            continue
+        check('difficulty.floor_overrides.%s' % fk, re.fullmatch(r'[1-9][0-9]*', fk) and 1 <= int(fk) <= 36 and isinstance(row, dict)
+              and all(dk in ENEMY_LINE_DIFFS and isinstance(v, dict) and set(v) <= {'Q', 'R', 'E_direct'} for dk, v in row.items()), '层号 → 难度 → {Q,R,E_direct}')
+        for dk, v in (row.items() if isinstance(row, dict) else []):
+            for col, val in (v.items() if isinstance(v, dict) else []):
+                check('difficulty.floor_overrides.%s.%s.%s' % (fk, dk, col), _el_pos(val), '要正整数（Q、R 是%，E_direct 是本档合计生命）')
+    check('r_by_floor.after', type(rt.get('after', 60)) is int and 0 < rt.get('after', 60) <= 100, '1～100 整数%')
+    # R1 P2-3：rules 逐项类型与值域（生成器直接读，字符串、负数、0 都会把 D248 目标、爆发迭代、x 搜索弄坏）
+    rules = table['rules']
+    pct_rules = ('retinue_cap_pct', 'summon_pct', 'mech_over_pct', 'hp_floor_pool_pct', 'nonlinear_report_pct', 'focus_pct',
+                 'xmin_pct', 'x_err_pct', 'pass_floor_pct', 'group_pct')
+    for k in pct_rules:
+        check('rules.' + k, _el_pos(rules.get(k)) and rules[k] <= 100, '要 1～100 整数%')
+    for k in ('head_weight', 'burst_iter_max', 'x_hi_cap'):
+        check('rules.' + k, _el_pos(rules.get(k)), '要正整数')
+    sc = rules.get('shape_clamp')
+    check('rules.shape_clamp', isinstance(sc, list) and len(sc) == 2 and all(_el_pos(x) for x in sc) and sc[0] < sc[1], '要 [下限, 上限] 正整数%')
+    for k in rules:
+        if not k.startswith('_') and k not in pct_rules + ('head_weight', 'burst_iter_max', 'x_hi_cap', 'shape_clamp'):
+            bad.append('rules.%s：没登记的规则项（生成器不读，先在校验里登记值域）' % k)
+    tiers = table['tiers']
+    check('tiers', sorted(tiers) == sorted(ENEMY_LINE_TIERS), '十档要齐：%s' % ENEMY_LINE_TIERS)
+    nos = sorted(t.get('no') for t in tiers.values() if isinstance(t, dict))
+    check('tiers.no', nos == list(range(1, 11)), '档号 1～10 各一次')
+    grades = table['skill_grades']
+    check('skill_grades', grades == {'attack': 100, 'minor': 150, 'major': 250, 'finisher': 400}, '招式档 100／150／250／400（4.3）')
+    for k, t in tiers.items():
+        if k == 'horseman':
+            check('tiers.horseman', t.get('group') == 'excluded', '天启骑士第一轮不进线')
+            continue
+        loc = 'tiers.' + k
+        if k == 'outer':
+            check(loc, type(t.get('hp_pct_of_guardian')) is int, '天外首领写守层者组的整数%')
+        elif k == 'guardian':
+            ht = t.get('hp_turns')
+            check(loc + '.hp_turns', isinstance(ht, dict) and ht == {dk: n * 100 for dk, n in tturns.items()}, '守层者生命回合＝目标回合×100（2.4 热修）')
+        else:
+            check(loc + '.hp_turns', type(t.get('hp_turns')) is int and t['hp_turns'] > 0, '正整数%回合')
+        check(loc + '.out_share', type(t.get('out_share')) is int and t['out_share'] > 0, '正整数%')
+        b = t.get('burst')
+        check(loc + '.burst', isinstance(b, list) and len(b) == 2 and all(type(x) is int and 0 < x <= 100 for x in b), '[整招%, 整回合%]')
+        check(loc + '.max_grade', t.get('max_grade') in grades, '最高招式档要在 skill_grades 里')
+        check(loc + '.pass_offset', type(t.get('pass_offset')) is int, '通过率偏移要整数百分点')
+    check('tiers.guardian.out_share', tiers.get('guardian', {}).get('out_share') == 100, '守层者出伤份额是 100（基准）')
+    pri = table.get('priority', [])
+    check('priority', sorted(pri) == sorted(x for x in ENEMY_LINE_TIERS if x != 'horseman'), '优先级要列全九档（骑士除外）')
+    for tag, t in table.get('prefixes', {}).items():
+        check('prefixes.' + tag, t in pri, '前缀要映射到已知战斗档')
+    mods = table['modifiers']
+    for tag, m in table.get('prefix_modifiers', {}).items():
+        check('prefix_modifiers.' + tag, m in mods and tag in table.get('prefixes', {}), '修饰要在 modifiers 里、前缀要在 prefixes 里')
+    for k, m in mods.items():
+        check('modifiers.%s.level' % k, m.get('level') in ('group', 'member'), '修饰分组级、成员级（2.6.2）')
+        for col in ('hp', 'out'):
+            if col in m:
+                check('modifiers.%s.%s' % (k, col), _el_pos(m[col]), '修饰要正整数%')
+    if bad:
+        return bad
+    lo, hi = table['rules'].get('shape_clamp', [67, 150])
+    for eid, sh in table['shapes'].items():
+        if eid.startswith('_'):
+            continue
+        loc = 'shapes.' + eid
+        check(loc, re.fullmatch(r'[1-9][0-9]*', eid) is not None and isinstance(sh, dict), '敌人号 → 对象')
+        for k in ('hp', 'atk', 'def', 'mdf'):
+            if k in sh:
+                check('%s.%s' % (loc, k), type(sh[k]) is int and lo <= sh[k] <= hi, '形状夹在 %d～%d' % (lo, hi))
+        if 'phi_atk' in sh:
+            check(loc + '.phi_atk', type(sh['phi_atk']) is int and 0 <= sh['phi_atk'] <= 100, '物攻占比 0～100')
+        if 'speed' in sh:
+            check(loc + '.speed', sh['speed'] in ENEMY_LINE_SPEEDS, '速度档 80／100／120／150')
+        if 'tier' in sh:
+            check(loc + '.tier', sh['tier'] in tiers, '档位要是已知档')
+    for fk, row in table['base_line'].items():
+        if fk.startswith('_'):
+            continue
+        check('base_line.' + fk, re.fullmatch(r'[1-9][0-9]*', fk) and 1 <= int(fk) <= 36 and isinstance(row, dict), '层号 1～36')
+        for dk, b in (row.items() if isinstance(row, dict) else []):
+            loc = 'base_line.%s.%s' % (fk, dk)
+            check(loc, dk in ENEMY_LINE_DIFFS and isinstance(b, dict), '难度键')
+            if not isinstance(b, dict):
+                continue
+            for k in ('H', 'E', 'S', 'L'):
+                check('%s.%s' % (loc, k), type(b.get(k)) is int and b[k] > 0, '正整数')
+            check(loc + '.team', isinstance(b.get('team'), list) and len(b['team']) == 4
+                  and all(isinstance(m, dict) and type(m.get('mhp')) is int for m in b['team']), '参考队 4 人逐人值')
+            # R1 P2-3：生成器直接消费的字段——A 两侧、逐人最大生命正整数，其余逐人项、G 给了就要在值域内
+            a = b.get('A')
+            check(loc + '.A', isinstance(a, dict) and all(_el_pos(a.get(k)) for k in ('atk', 'mat')), '主攻参照 {atk, mat} 正整数（防、x_hi 起点要用）')
+            for mi, m in enumerate(b.get('team') or []):
+                if not isinstance(m, dict):
+                    continue
+                ml = '%s.team[%d]' % (loc, mi)
+                check(ml + '.mhp', _el_pos(m.get('mhp')), '最大生命要正整数（x_min、集火、爆发分母）')
+                for k in ('def', 'mdf', 'take_phys', 'take_mag', 'take_certain'):
+                    if k in m:
+                        check('%s.%s' % (ml, k), _el_nonneg(m[k]), '非负整数')
+                for k in ('hit', 'eva', 'mev'):
+                    if k in m:
+                        check('%s.%s' % (ml, k), _el_nonneg(m[k]) and m[k] <= 100, '整数% 0～100')
+                if 'weak' in m:
+                    check(ml + '.weak', type(m['weak']) is bool, '弱者位标记要 true／false')
+            if 'G' in b:
+                g = b['G']
+                check(loc + '.G', isinstance(g, dict) and set(g) <= {'2', '3', '4', '5'} and all(_el_pos(v) for v in g.values()),
+                      '群效率 {"2"～"5": 正整数%}')
+    for st, v in table['mechanics'].get('dr_states', {}).items():
+        check('mechanics.dr_states.' + st, type(v) is int and 0 < v < 100, '免伤%在 1～99')
+    return bad
+
+
 def check_placeholders(_args) -> bool:
     if not (DATA_DIR / 'actor_names.json').is_file():
         print('跳过：没有 actor_names.json')
@@ -6481,6 +6660,7 @@ CHECKS = [
     ('qiyin_refs', check_qiyin_refs),
     ('skill_rework', check_skill_rework),
     ('skill_overrides', lambda _args: _run_table('skill_overrides.json', skill_overrides_rules)),
+    ('enemy_line', lambda _args: _run_table('enemy_line.json', enemy_line_rules)),
     ('elements_table', check_elements_table),
     ('enemy_nature', check_enemy_nature),
     ('actor_nature', check_actor_nature),

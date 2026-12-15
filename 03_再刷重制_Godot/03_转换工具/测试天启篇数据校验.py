@@ -2063,6 +2063,71 @@ class SkillOverridesPhase2GuardT646Tests(unittest.TestCase):
             self.assertTrue(any(f'by_enemy.{eid}.{sid}' in x and f'{fl} 层集火' in x for x in bad4), bad4)
 
 
+class EnemyLineT607Tests(unittest.TestCase):
+    """T607（E1）：enemy_line.json 校验——真表通过；小数系数、难度回合、十档缺档、认档映射、形状越界、基准线格式各改一处都要拦。"""
+
+    def setUp(self):
+        self.t = json.loads((chk.DATA_DIR / 'enemy_line.json').read_text(encoding='utf-8'))
+
+    def _bad(self, mut, word):
+        t = copy.deepcopy(self.t)
+        mut(t)
+        bad = chk.enemy_line_rules(t)
+        self.assertTrue(any(word in x for x in bad), (word, bad))
+
+    def test_real_table_passes(self):
+        self.assertEqual(chk.enemy_line_rules(self.t), [])
+
+    def test_float_coefficient_blocked(self):
+        self._bad(lambda t: t['tiers']['rare'].__setitem__('out_share', 50.5), '附则 E')
+        self._bad(lambda t: t['difficulty']['W'].__setitem__('lianyu', 1.75), '附则 E')
+        self._bad(lambda t: t['modifiers']['very_uncommon'].__setitem__('hp', 1.25), '附则 E')
+
+    def test_mode_and_turns_blocked(self):
+        self._bad(lambda t: t.__setitem__('mode', 'live'), 'mode')
+        self._bad(lambda t: t['difficulty']['N'].__setitem__('jianxian', 9), 'difficulty.N')
+        self._bad(lambda t: t['tiers']['guardian']['hp_turns'].__setitem__('jianxian', 900), 'tiers.guardian.hp_turns')
+        self._bad(lambda t: t['difficulty']['Q'].__setitem__('jianxian', [100, 100, 100, 100, 100, 90]), 'difficulty.Q.jianxian')
+        self._bad(lambda t: t['difficulty']['segments'].pop(), 'difficulty.segments')
+
+    def test_tiers_and_mapping_blocked(self):
+        self._bad(lambda t: t['tiers'].pop('abyss'), 'tiers')
+        self._bad(lambda t: t['prefixes'].__setitem__('精英', 'elitee'), 'prefixes.精英')
+        self._bad(lambda t: t['prefix_modifiers'].__setitem__('十分罕见', 'nope'), 'prefix_modifiers.十分罕见')
+        self._bad(lambda t: t['tiers']['rare'].__setitem__('max_grade', 'ultimate'), 'tiers.rare.max_grade')
+        self._bad(lambda t: t['skill_grades'].__setitem__('major', 300), 'skill_grades')
+
+    def test_shapes_and_base_blocked(self):
+        self._bad(lambda t: t['shapes'].__setitem__('525', {'hp': 200}), 'shapes.525.hp')
+        self._bad(lambda t: t['shapes'].__setitem__('525', {'speed': 110}), 'shapes.525.speed')
+        self._bad(lambda t: t['base_line'].__setitem__('22', {'jianxian': {'H': 1000, 'E': 40000, 'S': 1, 'L': 1, 'team': []}}), 'base_line.22.jianxian.team')
+        self._bad(lambda t: t['base_line'].__setitem__('40', {}), 'base_line.40')
+
+    @staticmethod
+    def _base_row(**kw):
+        team = [{'mhp': m, 'def': 3000, 'mdf': 3000} for m in (9000, 10000, 11000, 10000)]
+        row = {'H': 1000, 'E': 40000, 'S': 300, 'L': 100, 'A': {'atk': 2000, 'mat': 2000}, 'G': {'2': 150}, 'team': team}
+        row.update(kw)
+        return row
+
+    def test_r1_generator_inputs_blocked(self):
+        """R1 P2-3：小o 复核四个反例逐一要拦；合法基准行要放行。"""
+        self._bad(lambda t: t['rules'].__setitem__('focus_pct', 'not an integer'), 'rules.focus_pct')
+        self._bad(lambda t: t['modifiers']['very_uncommon'].__setitem__('hp', -1), 'modifiers.very_uncommon.hp')
+        self._bad(lambda t: t['difficulty']['floor_overrides'].__setitem__('29', {'jianxian': {'E_direct': 0}}),
+                  'difficulty.floor_overrides.29.jianxian.E_direct')
+        zero_team = self._base_row(team=[{'mhp': 0} for _ in range(4)])
+        zero_team.pop('A')
+        self._bad(lambda t: t['base_line'].__setitem__('22', {'jianxian': zero_team}), 'base_line.22.jianxian.A')
+        self._bad(lambda t: t['base_line'].__setitem__('22', {'jianxian': zero_team}), 'base_line.22.jianxian.team[0].mhp')
+        self._bad(lambda t: t['rules'].__setitem__('burst_iter_max', 0), 'rules.burst_iter_max')
+        self._bad(lambda t: t['base_line'].__setitem__('22', {'jianxian': self._base_row(G={'2': -5})}), 'base_line.22.jianxian.G')
+        ok = copy.deepcopy(self.t)
+        ok['base_line']['22'] = {'jianxian': self._base_row()}
+        ok['difficulty']['floor_overrides']['29'] = {'lianyu': {'E_direct': 82000}}
+        self.assertEqual(chk.enemy_line_rules(ok), [])
+
+
 class RunewordsCheckTest(unittest.TestCase):
     """T675（2K）：runewords.json 36 条配方表校验与防碰撞守卫。"""
 
