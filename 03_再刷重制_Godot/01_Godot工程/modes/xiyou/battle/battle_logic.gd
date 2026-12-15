@@ -237,6 +237,7 @@ func setup(troop: int, s: XState, random_context: XBattleRandom = null) -> void:
 	XTianqiHorsemen.setup(self, s)  # 天启四骑士战（prepare 过才换）：整组换成骑士＋援军／小怪的位子
 	XFestRing.battle_setup(self)  # 冠军戒指「一穿四」：开战清层数
 	XFestRoad.battle_setup(self)  # 冠军庆典·冠军之路：敌人固定吃本档难度倍率（普通版天灾／困难版洪荒），不看存档难度
+	XXmasTrial.battle_setup(self)  # T799 圣诞树根／树顶（西游档）：快照难度与洪荒、换一次倍率、建本场上下文与挂树账
 	XTianqiGojoTrial.setup(self, s)  # 天启篇五条悟专属试炼（prepare 过才换）：整组换成甚尔／宿傩的影子
 	XTianqiWarAlien.setup(self, s)  # 天启篇战争线异化（prepare 过才变）：火花、战狂、战意、号令官、烟火师
 	XTianqiFamineAlien.setup(self, s)  # 天启篇饥荒线异化（prepare 过才变）：饥饿、口粮、枯竭者、荒年者、掠夺者、熬夜者、透支者
@@ -739,7 +740,7 @@ func is_won() -> bool:
 var game_over := false
 
 func is_lost() -> bool:
-	return game_over or alive(actors).is_empty()
+	return game_over or alive(actors).is_empty() or XXmasTreeBattle.all_hung(self)  # T799 噬冬古树：活着的全被挂上冻枝＝机制败北
 
 ## 敌群事件 340 中止战斗（command340 → BattleManager.abort；审查第 75 期 P3-1）：本页这一帧照常往下跑到停下等待为止，
 ## 战斗按「中止」收场（结果 1、算逃跑：预约 1308）。原版 checkAbort 在全灭／全歼之前判，所以先于输赢
@@ -1565,6 +1566,7 @@ func _start_turn_body() -> void:
 	turn_start_logs.append_array(XTianqiRunewordSigs.turn_begin(self))  # T680（2O 丹书铁券）：全队每场 1 次，首位非死期倒下队友下回合开始 15% 血站起
 	turn_start_logs.append_array(XTianqiOrbSets.turn_begin(self))  # T764（坤岳）：第 3、5、7…回合开始获得护盾（不叠加取较高值）
 	XTianqiBreaker.start_turn(self)  # T773 C2（破印兵器）：压阵枪每 3 回合护盾、轰雷筒奇数回合充能
+	turn_start_logs.append_array(XXmasTreeBattle.start_turn(self))  # T799 噬冬古树：排顺序之前挂一名队员上冻枝
 	_make_action_orders()
 	XTianqiTrumpet.start_turn(self)  # 天启篇号卷六号：第 1 回合排到所有人前面
 	XTianqiRunewordSigs.start_turn(self)  # T680（2N 警觉）：首领战第 1 回合全队行动顺序提前（不多动）
@@ -1829,6 +1831,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 	XTianqiQiling.act_close(self, logs)  # 法宝浸染器灵（T599 R1）：没走 _die 的倒下补发、剩下没插进去的记录并进来
 	XFleeSpirit.check_after_step(self)
 	logs.append_array(XFleeSpirit.take_logs(self))  # T787：逃跑之灵半血「手滑炼化」或致死逃跑记录
+	logs.append_array(XXmasTreeBattle.after_action(self))  # T799 噬冬古树：断枝放人、古树倒下冻枝全断、被驱散的挂树补回
 	_sync_orders(before, true)
 	resolve_collapses()
 	logs.append_array(XTianqiBrand.after_act(self, u))  # T086-a 发作真换人／自动换回：行动收尾全部跑完、人还活着才和助力位对调
@@ -4859,6 +4862,8 @@ func end_battle(result := -1) -> void:
 	XTianqiDeathAlien.end(self)  # 天启篇死亡线异化：清本场异化
 	XRiftAlien.end(self)  # 漩涡阶段异化：清本场异化与画面标记
 	XTianqiRewards.end(self)  # 天启篇奖励：清遗物的本场记录
+	XXmasTrial.battle_end(self)  # T799 圣诞树根／树顶：留本场上下文给原地再战结算
+	XXmasTreeBattle.end(self)  # T799 噬冬古树：放下所有人、清本场挂树账
 	XTianqiQiyinRule.end(self, result)  # 七印祭坛：清本场规则；31～35 层野外打赢掉印钥
 	XTianqiBreaker.finish(self)  # T773 破印兵器：清本场数据
 	XTianqiQiling.finish(self)  # 法宝浸染器灵（T599）：记账、清本场数据
