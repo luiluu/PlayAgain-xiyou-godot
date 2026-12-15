@@ -134,7 +134,7 @@ static func start_turn(logic) -> Array:
 	f.bind[e] = a
 	f.hangs = int(f.hangs) + 1
 	_hang_state(logic, a)
-	out.append({"type": "battle_text", "text": "【噬冬古树】%s 将 %s 悬上了冻枝！" % [boss.display_name(), a.display_name()]})
+	out.append({"type": "battle_text", "text": "【噬冬古树】寒枝骤然探出，将 %s 悬上了冻枝！" % a.display_name()})
 	if all_hung(logic):
 		out.append({"type": "battle_text", "text": "全队皆已悬于冻枝，寒意吞没了一切……"})
 	return out

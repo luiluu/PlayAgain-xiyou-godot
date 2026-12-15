@@ -92,7 +92,7 @@ const SHOP_ITEMS := [
 	{"key": "armor:8209", "kind": "armor", "base": XXmas.ARMOR_GINGERBREAD, "name": "姜饼人",
 		"slot": "灵兽", "etype": 18, "req_level": 50, "quality": 6, "price": 100, "limit": 1,
 		"art": "item_armor_gingerbread.png",
-		"desc": "50 级传说灵兽。随机给队员回血；穿戴者倒下后下回合以 30% 生命复活（每场战斗一次）。"},
+		"desc": "50 级传说灵兽。回合结束时随机为一名受伤队员回复生命；穿戴者倒下后下回合以 30% 生命复活（每场战斗一次）。"},
 	{"key": "armor:8210", "kind": "armor", "base": XXmas.ARMOR_HOLLY_CROWN, "name": "枯冬青花冠",
 		"slot": "护符", "etype": 11, "req_level": 50, "quality": 6, "price": 100, "limit": 1,
 		"art": "item_armor_holly_crown.png",
