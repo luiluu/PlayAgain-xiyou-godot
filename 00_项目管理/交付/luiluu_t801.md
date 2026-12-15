@@ -73,7 +73,9 @@
 | 函数／开关 | 调用方 N 处（附 grep 命令） | 逐处结论 |
 | --- | --- | --- |
 | `XDamage.action_elements`（＋`element_reflect_rate`） | 16 处（`git grep -nE 'XDamage\.action_elements[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/modes/*.gd'`）；`element_reflect_rate` 2 处 | 调用方逐处结论：新增可选默认参数 `options := {}`（全调用方向后兼容）并透传给 `XXmasGearBattle.override_action_elements(item, a, options)`；西游档下锁定元素技能（之影 19702）返回锁定系 `[3]`，穿戴天灾圣诞树 4101 的伤害行动返回 `[6, 3]`，其余角色、治疗技、无 `damage` 键技、天启篇档、空档与显式非西游战斗档一律返回 `[]` 走原路径；`xiyou_multi_element` 675/675、`xiyou_attack_element` 66/66、`xiyou_xmas_gear_battle` 63/63 全部通过。 |
-| `XDamage._calculate`（经 `XDamage.calculate`） | 15 处（`git grep -nE 'XDamage\.calculate[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/modes/*.gd'`） | 调用方 15 处逐处结论：统一把同一份 `options` 传入 `locked_elements`、`assimilation_on`、`action_elements`、`pierce_by_element`、`choose_assimilation_element`、`incoming_element_mult` 与 `module_registry.capture_facts`，确保候选元素、活动增伤、穿透与承伤守卫全部读取同一份战斗档（`options.tianqi_logic.state` 优先，缺失才回落 `XState.current`）；对非穿戴者、治疗分叉与天启篇零变化；`xiyou_custom_damage` 145/145、`xiyou_tianqi_ledger` 86/86、`xiyou_xmas_gear_battle` 63/63 全部通过。 |
+| `XDamage._calculate`（经 `XDamage.calculate`，含 `matchup`／`conversion_id`／`original_elements`／`deck_physical`／`pass_attack`／`_calc_incoming`／`certain_incoming_applies`／`_flat_mitigation`／`_independent`／`_self_rates`） | 15 处（`git grep -nE 'XDamage\.calculate[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/modes/*.gd'`）；辅助函数外部调用 5 处（`git grep -nE 'XDamage\.(matchup\|conversion_id\|original_elements\|deck_physical\|pass_attack\|certain_incoming_applies)[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/modes/'`） | 调用方逐处结论：新增 `_context_save(options)` 解析显式战斗档（`options.tianqi_logic.state` 优先、含 `null`，无则回落 `XState.current`），统一用于候选元素、霜木同化择系、目标抗性分支（`tq_elem`／`XBattler.element_rate_in`／`matchup`／守层者折算）与天启篇乘区／归池／明细／审计守卫；全部外部辅助函数均以可选默认参数向后兼容；对非穿戴者、治疗分叉与天启篇零变化；`xiyou_custom_damage` 145/145、`xiyou_multi_element` 675/675、`xiyou_xmas_gear_battle` 65/65、云端选测 327/327 全部通过。 |
+| `XBattler.element_rate`（＋新增 `XBattler.element_rate_in`） | 27 处（`git grep -nE '\.element_rate[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/modes/'`） | 调用方 27 处逐处结论：保持 `element_rate(e: int) -> float` 原单参签名不变（100% 兼容 `power.gd` 与 6 个测试子类覆写）；新增静态栈 `XBattler.element_rate_in(b, e, save_ctx)`，栈空时回落 `XState.current`、入栈时按显式战斗档判敌人天启牌组与角色抗性封顶，确保正式结算与霜木择系读到同一份战斗档；语法检查 1459/1459 零错、云端选测 327/327 全部通过。 |
+| `XRimuru._before_cache_key` | 3 处（`git grep -nE '_before_cache_key[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/modes/'`：`rimuru.gd` 内部 `cached_before`／`store_before`） | 调用方逐处结论：仅在预备帧缓存键前缀加入战斗档身份 `save_sig`（显式 `options.tianqi_logic.state` 优先，含 `null` 与 `XTianqi.active` 位），不改利姆露任何招式行为；同一战斗档内照常命中缓存，跨战斗档（同一行动帧先西游后启封）严格隔离走冷算；`xiyou_rimuru_perf` 68/68、`xiyou_xmas_gear_battle` 65/65 通过。 |
 | `XModuleRegistry.capture_facts` | 1 处（`git grep -nE 'capture_facts[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/modes/'`：`damage.gd:425`） | 调用方 1 处结论：捕获 `actorModules` 时将已有的 `options` 传给 `XActorDamageHooks.capture(item, a, b, options)`（与同函数相邻的 `XCatDamageHooks.capture`、`XRaceBattle.capture` 一致）；`xiyou_actor_modules` 56/56、`xiyou_tianqi_ledger` 86/86 通过。 |
 | `XActorDamageHooks.capture`／`module_parts`／`REST_TAGS` | 1 处生产调用（`module_registry.gd:318`；另有测试直调均走默认参数 `options := {}`） | 调用方逐处结论：`capture` 与 `module_parts` 新增可选默认参数 `options := {}`，末尾 `XXmasGearBattle.damage_ops(item, a, b, options)` 读取同一份战斗档；保持 `MODULE_TAGS` 前 15 项次序与天启篇总账守卫不变，天启篇与非西游战斗档恒返回 `[]`；`xiyou_actor_modules` 56/56、`xiyou_tianqi_ledger` 86/86 通过。 |
 | `XXmasGearBattle.ENABLED`（新开关） | 新增 | 关掉＝所有霜木同化、雪绒减伤、枯冬青花冠与战斗挂点短路回退原行为。 |
@@ -138,9 +140,39 @@
 - **云端选测（`--affected`，提交 `89d8fe1868`，基准 `41c378926e`）**：
   - Run：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/49575424227 （`云端选测.py wait` 通过：176 个场景、10 片全部通过，最长一片 13.5 分钟）
 
+## R2 返修
+
+依据私密仓 `协作交接/核查报告/T801_复核.md`「P2-3 复现及返修验收」（`6006b098`）与协调 R2 返修单（P2-1、P2-4 已过，仅窄修 P2-3 两条；未碰 `battle_logic.gd`，天启篇零改动，`rimuru.gd` 只加缓存键、不改招式行为）：
+
+- **P2-3 条 1（目标抗性正式计算与择系统一显式战斗档）**：
+  - `modes/xiyou/core/battler.gd`：保持 `element_rate(e: int) -> float` 原单参签名以兼容全工程子类覆写，新增静态作用域栈 `XBattler.element_rate_in(b, e, save_ctx)`；`element_rate(e)` 优先读取栈顶显式战斗档（空栈回落 `XState.current`），按显式战斗档判定 `XTianqiElements.deck_on(ctx_save)` 与 `XTianqi.active(ctx_save) and XTianqiLedger.ELEM_RESIST_CAP`。
+  - `modes/xiyou/core/xmas_gear_battle.gd`：新增 `_target_base_element_rate(b, elem_id, options)`，经 `XBattler.element_rate_in(b, elem_id, ctx_save)` 读取目标基础抗性（仅天启战斗档才套守层者折算），供 `effective_target_resistance`（择系）与 `direct_damage_element_rate`（G 卡辅助口）共用。
+  - `modes/xiyou/core/damage.gd`：新增 `_context_save(options)` 解析显式战斗档（与 `XXmasGearBattle._save_from_options` 同口径），正式结算的目标抗性分支（`tq_elem`、`map_element_id`、`element_rate_for`、`XBattler.element_rate_in`、守层者折算、`matchup`）及各天启篇乘区／归池／明细／审计守卫均以显式战斗档为准；所有辅助函数新增参数均带默认值向后兼容。
+  - `tests/xiyou_xmas_gear_battle.gd`：新增 `p23_r2_explicit_xiyou_vs_global_tianqi_full_calc` 反向错位（显式西游／全局启封）完整计算用例，覆盖 `XBattleLogic._calculate_damage`、`XDamage.calculate`、`XXmasGearBattle.direct_damage_element_rate` 与雪绒护手受击，锁定自然 0.50／寒冰 0.55 木桩在全局切到启封档时仍选寒冰(3)、有效抗性倍率 `0.685`、`tianqiKind == ""`、活动增伤增量一致。
+- **P2-3 条 2（利姆露预备帧缓存键加入战斗档身份）**：
+  - `modes/xiyou/core/rimuru.gd`：仅在 `_before_cache_key` 加入战斗档身份 `save_sig`（显式 `options.tianqi_logic.state` 优先，含 `null` 与 `XTianqi.active` 位），不改利姆露任何招式行为；保证同一战斗档内照常命中缓存、跨战斗档绝不复用预备帧。
+  - `tests/xiyou_xmas_gear_battle.gd`：新增 `p23_r2_rimuru_before_cache_save_isolated` 用例，在同一利姆露行动帧内先以显式西游写入预备帧缓存，再以显式启封对同一敌人目标与角色目标结算，断言结果（`element`、`resistance`、`bonus`、`terminal`、`value`）与关闭 `XRimuru.DAMAGE_CACHE` 的冷算逐项一致，且同西游档再次调用仍命中缓存。
+
+### R2 验证
+
+- **本机（前台，`--audio-driver Dummy`，`--jobs 2` 最多 2 个 Godot 并发）**：
+  - `xiyou_xmas_gear_battle`：65/65（新增 2 项 R2 反例，零报错）
+  - `xiyou_multi_element`：675/675
+  - `xiyou_custom_damage`：145/145
+  - `xiyou_actor_modules`：56/56
+  - `xiyou_rimuru_perf`：68/68
+  - `语法检查.py`：1459 个 .gd，0 个问题
+  - `发行空壳.py check`：116 个脚本，1284 个函数都有
+  - `随机守卫.py`：119 个天启篇脚本没有未注明的全局随机
+  - `工具回归.py`：25/25 全部通过
+- **云端选测（`--affected`，提交 `43016205d5`，基准 `79b9c308a8`）**：
+  - Run：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/49588879017 （`云端选测.py wait` 通过：327 个场景、16 片全部通过，最长一片 14.1 分钟）
+
 ## 本分支提交
 
 - `00251bbe1` Merge branch 'luiluu/t796' into luiluu/t801（从 `luiluu/t798` 开出并合入 T796 R2）
 - `0270b2832` T801 圣诞F：天灾圣诞树霜木同化按件去重与挂灯、圣诞老人之影与散件实战特效（留 G 卡挂点，天启篇零影响）
 - `41c378926` T801 交付单：圣诞F 天灾圣诞树霜木同化与挂灯、圣诞老人之影与散件实战特效
 - `89d8fe186` T801 R1 返修：之影锁定寒冰、同次计算统一战斗档、锁定 v0.6 抗性择系用例并补 G 卡直伤辅助口
+- `79b9c308a` T801 R1 交付单：追加 R1 返修节（P2-1/P2-3/P2-4 落地、G 卡必接与 P2-2 边界说明、本机与云端选测通过）
+- `43016205d` T801 R2 返修：目标抗性路径统一显式战斗档、利姆露预备帧缓存键加入战斗档身份并补齐反例
