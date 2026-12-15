@@ -43,6 +43,8 @@ static func details(parent: Control, item: Dictionary, a: XActor = null) -> void
 			continue
 		var count := int(XEquipSuits.counts(a).get(int(suit_id),0)) if a!=null else 0
 		var sig_lines := XTianqiSuits.signature_gear_lines(int(suit_id))  # T778：2D 招牌套正式展示（西游档／关开关为空）
+		if sig_lines.is_empty():
+			sig_lines = XXmasRewards.suit_lines(int(suit_id))  # T800 圣诞老人套装：掉落效果不在套装表里，照招牌套写实际效果
 		if not sig_lines.is_empty():
 			var sig_name := str(sig_lines[0].get("name", suit.name))
 			text(parent,"%s（已装备 %d 件）"%[sig_name,count] if a!=null else sig_name,XUI.SYSTEM)
