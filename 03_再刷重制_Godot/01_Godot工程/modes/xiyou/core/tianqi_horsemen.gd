@@ -1167,6 +1167,7 @@ static func _war_perform(logic, f: Dictionary, u, skill: Dictionary, chosen) -> 
 			var fire_sk := _with_element(skill, int(k.bomb.get("fire_element", 0)))
 			var thunder_sk := _with_element(skill, int(k.bomb.get("thunder_element", 0)))
 			var hit_any := false
+			var struck := {}  # T778 R5（P2-5）：只给这次真被打到的人挂碎甲（反伤击倒骑士后未受击的不挂）
 			for n in range(int(skill.hits) + thunder):
 				if not u.is_alive():
 					break
@@ -1178,10 +1179,13 @@ static func _war_perform(logic, f: Dictionary, u, skill: Dictionary, chosen) -> 
 					var r := _war_hit(logic, f, u, t, hit_sk, mat * float(skill.coef) * mult, fire, crit_up)
 					logs.append(r)
 					hit_any = true
+					struck[t] = true
 			if hit_any:
 				f.fire_up = minf(float(k.bomb.fire_cap), float(f.fire_up) + float(k.bomb.fire_up))
 				if layer >= 2:
 					for t in _alive_actors(logic):
+						if not struck.has(t):
+							continue
 						var m := _mark(f, t)
 						m.shrapnel = int(k.bomb.turns)
 						m.mhp_down = minf(float(k.bomb.mhp_cap), float(m.get("mhp_down", 0.0)) + float(k.bomb.mhp_down))
@@ -1195,6 +1199,7 @@ static func _war_perform(logic, f: Dictionary, u, skill: Dictionary, chosen) -> 
 			if int(f.sparks) > 0 and logic._float("horseman_wave") < float(k.wave.spark_chance):
 				f.sparks = int(f.sparks) - 1
 				mult = float(k.wave.spark_mult)
+			var struck := {}  # T778 R5（P2-5）：只给这次真被打到的人挂灼烧
 			for _n in range(int(skill.hits)):
 				if not u.is_alive():
 					break
@@ -1202,8 +1207,10 @@ static func _war_perform(logic, f: Dictionary, u, skill: Dictionary, chosen) -> 
 					if not u.is_alive():
 						break
 					logs.append(_war_hit(logic, f, u, t, skill, mat * float(skill.coef) * mult, true, 0.0))
+					struck[t] = true
 			for t in _alive_actors(logic):
-				_mark(f, t).burn = int(k.wave.turns)
+				if struck.has(t):
+					_mark(f, t).burn = int(k.wave.turns)
 		"crackle":
 			var t = _pick_target(logic, chosen, u)
 			for _n in range(int(skill.hits)):
@@ -1257,6 +1264,7 @@ static func _famine_perform(logic, f: Dictionary, u, skill: Dictionary, chosen) 
 	if kind == "bankrupt" and not targets.is_empty():
 		_mark(f, targets[0]).bankrupt = true
 		_flush_params(logic)
+	var struck := {}  # T778 R5（P2-5）：识破只挂给这次真被打到的人
 	for _n in range(int(skill.hits)):
 		if not u.is_alive():  # T778 R4（P1-5）：攻击者倒下立刻中止后续段数与目标
 			break
@@ -1267,11 +1275,12 @@ static func _famine_perform(logic, f: Dictionary, u, skill: Dictionary, chosen) 
 				continue
 			var r := _strike(logic, u, t, skill, power * float(skill.coef) * mult, false)
 			logs.append(r)
+			struck[t] = true
 			if bool(r.died):
 				_seniority(logic, f, int(k.seniority.ko))
 	for t in targets:
 		var m := _mark(f, t)
-		if kind in ["sea", "landing"]:
+		if kind in ["sea", "landing"] and struck.has(t):
 			m.seen = int(k.seen.turns)
 		m.erase("bankrupt")
 	_flush_params(logic)

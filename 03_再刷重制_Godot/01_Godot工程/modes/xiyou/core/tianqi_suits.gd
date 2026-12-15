@@ -1030,18 +1030,28 @@ static func _apply_chiyou_reflect(logic, st: Dictionary, u, dt: XActor, hp_dealt
 		return
 	rec.count = int(rec.count) + 1
 	st.chiyou_turn[dt] = rec
-	st.extra_depth = int(st.extra_depth) + 1
-	var net: float = float((u as XBattler).absorb_shield(ref))
-	if net > 0.0:
-		u.hp = maxf(0.0, float(u.hp) - net)
-	u.refresh_resources()
-	if u.hp <= 0.0 and u.is_dead():
-		logic._die(u)
-		r["user_died"] = true
-	st.extra_depth = maxi(0, int(st.extra_depth) - 1)
-	r["chiyou_reflect"] = float(r.get("chiyou_reflect", 0.0)) + ref
+	# T778 R5（P1-6／P2-6）：反伤与七印额外扣血（XTianqiQiyinEffects._lose_hp，T793）走同一条首领锁血路径——
+	# 七首之龙段底锁 → 骑士生存战锁血（留 1 点）＋混子之盾累计；不另写一套。计划值 ref、锁后 locked、实扣 lost 分开记。
+	var locked := XTianqiQiyinDragonRun.hp_damage(logic, u, ref)
+	locked = XTianqiHorsemen.extra_loss(logic, u, locked)
+	var lost := 0.0
+	if locked > 0.0:
+		st.extra_depth = int(st.extra_depth) + 1
+		var before_hp := float(u.hp)
+		var net: float = float((u as XBattler).absorb_shield(locked))
+		if net > 0.0:
+			u.hp = maxf(0.0, float(u.hp) - net)
+		u.refresh_resources()
+		lost = maxf(0.0, before_hp - float(u.hp))
+		if u.hp <= 0.0 and u.is_dead():
+			logic._die(u)
+			r["user_died"] = true
+		st.extra_depth = maxi(0, int(st.extra_depth) - 1)
+	r["chiyou_reflect_planned"] = float(r.get("chiyou_reflect_planned", 0.0)) + ref
+	r["chiyou_reflect"] = float(r.get("chiyou_reflect", 0.0)) + locked
+	r["chiyou_reflect_loss"] = float(r.get("chiyou_reflect_loss", 0.0)) + lost
 	_sig_bump(st, "chiyou_reflect_hits")
-	_sig_add_float(st, "chiyou_reflect_dmg", ref)
+	_sig_add_float(st, "chiyou_reflect_dmg", locked)
 
 
 ## T778 R3（P1-2）：四骑士主技能直伤结算后补齐 #187 不死蚩尤（6 件）反伤挂点（仅 direct 为真且敌人对我方造成有效直接伤害；机制追加段 follow 不触发）

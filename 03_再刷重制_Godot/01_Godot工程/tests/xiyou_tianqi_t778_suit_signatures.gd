@@ -1237,6 +1237,10 @@ func _run() -> void:
 		p5a_ok and p5b_ok and p5c_ok,
 		[p5a_ok, p5a_main.size(), p5a_follow.size(), p5a_dmg, p5a_hp_after, p5a_won, p5a_lost, p5b_ok, p5b_main.size(), p5b_follow.size(), p5c_ok, p5c_hits.size(), p5c_others_full])
 
+	# 25. R5 返修回归（P1-6／P2-6 蚩尤反伤走首领锁血路径；P2-5 骑士停扣血后不给未受击者挂标记）
+	_r5_regressions(hm_lineup, sk_hm_sword)
+	XState.current = lg.state
+
 	# 15. 总开关 SIGNATURES 独立回退与西游档零改动
 	_wear(a, [[201, 3]])
 	XTianqiSuits.SIGNATURES = false
@@ -1272,3 +1276,186 @@ func _run() -> void:
 			print("FAIL ", r.name, " ", JSON.stringify(r.detail))
 	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": results.size()}))
 	get_tree().quit.call_deferred(0 if passed == results.size() else 1)
+
+
+func _r5_state(lineup: Array) -> XState:
+	var s := XTianqi.start_new_game(3, "jianxian", lineup)
+	XTianqi.take_pending()
+	for id in lineup:
+		XTianqi._joining = true
+		s.add_actor(int(id))
+		XTianqi._joining = false
+	s.map_id = 4
+	XState.current = s
+	for id in lineup:
+		var ha := s.actor(int(id))
+		ha.level = 70
+		ha.add_param(0, 20000000.0)
+		ha.add_param(3, 10000.0)
+		ha.add_param(5, 10000.0)
+		_wear(ha, [[187, 6]])
+		ha.recover_all()
+		ha.shield = 0.0
+	return s
+
+
+func _r5_hm(s: XState, line: String, mode := "body") -> XBattleLogic:
+	XTianqiHorsemen.prepare(line, s, mode)
+	var lg := XBattleLogic.new()
+	lg.setup(0, s)
+	for a in lg.actors:
+		a.recover_all()
+		a.shield = 0.0
+	return lg
+
+
+func _r5_hits(logs: Array, kind := "") -> Array:
+	return logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" \
+		and (kind == "" or str((x.get("skill", {}) as Dictionary).get("tianqi_horseman", "")) == kind))
+
+
+func _r5_regressions(lineup: Array, sk_sword: Dictionary) -> void:
+	var s := _r5_state(lineup)
+	var sk_lit := func(v: float) -> Dictionary:
+		return {"id": 99957, "name": "测试R5直伤", "scope": 1, "hitType": 0, "stypeId": 1,
+			"mpCost": 0, "tpCost": 0, "note": "", "successRate": 100, "effects": [], "repeats": 1,
+			"damage": {"type": 1, "elementId": 1, "critical": false, "variance": 0, "formula": str(v),
+				"formulaProgram": {"version": 1, "status": "pure", "capabilities": [], "locals": [],
+					"steps": [{"op": "expr", "pos": 0, "value": {"op": "literal", "pos": 0, "value": v}}], "result": "completion"}}}
+
+	# ── P1-6 ①：天外裂生存战（死亡线）勇者 1 HP 神圣剑打蚩尤 6 件佩戴者 → 计划反伤 > 0，但锁血后 0，勇者仍 1 HP、不判胜、未 survived；
+	#    再给勇者 50 HP 打一次 → 只扣到 1 HP（锁后 = 49）。
+	var sv_lg := _r5_hm(s, "death", "survival")
+	var sv_f := XTianqiHorsemen.fight(sv_lg)
+	var sv_kn: XEnemy = sv_f.knight
+	var sv_t: XActor = sv_lg.actors[0]
+	sv_kn.shield = 0.0
+	sv_kn.hp = 1.0
+	var sv_logs := sv_lg.act(sv_kn, sk_sword, sv_t)
+	var sv_main := _r5_hits(sv_logs, "holy_sword")
+	var sv_h: Dictionary = sv_main[0] if not sv_main.is_empty() else {}
+	var sv_ok1 := str(sv_f.mode) == "survival" and sv_main.size() == 1 \
+		and float(sv_h.get("chiyou_reflect_planned", 0.0)) > 0.0 \
+		and _near(float(sv_h.get("chiyou_reflect", -1.0)), 0.0, 0.5) \
+		and _near(float(sv_h.get("chiyou_reflect_loss", -1.0)), 0.0, 0.5) \
+		and not bool(sv_h.get("user_died", false)) \
+		and sv_kn.is_alive() and _near(sv_kn.hp, 1.0, 0.01) \
+		and not sv_lg.is_won() and not sv_lg.is_lost() and not bool(sv_f.survived)
+	sv_lg.turn += 1
+	sv_kn.hp = 50.0
+	var sv_logs2 := sv_lg.act(sv_kn, sk_sword, sv_t)
+	var sv_main2 := _r5_hits(sv_logs2, "holy_sword")
+	var sv_h2: Dictionary = sv_main2[0] if not sv_main2.is_empty() else {}
+	var sv_ok2 := sv_main2.size() == 1 and float(sv_h2.get("chiyou_reflect_planned", 0.0)) > 49.0 \
+		and _near(float(sv_h2.get("chiyou_reflect", -1.0)), 49.0, 0.5) \
+		and _near(float(sv_h2.get("chiyou_reflect_loss", -1.0)), 49.0, 0.5) \
+		and sv_kn.is_alive() and _near(sv_kn.hp, 1.0, 0.01) and not sv_lg.is_won()
+	sv_lg.end_battle(0)
+	_check("r5_p1_6_chiyou_reflect_survival_lock",
+		sv_ok1 and sv_ok2,
+		[sv_ok1, sv_main.size(), sv_h.get("chiyou_reflect_planned"), sv_h.get("chiyou_reflect"), sv_kn.hp, sv_lg.is_won(), sv_f.get("survived"),
+			sv_ok2, sv_h2.get("chiyou_reflect_planned"), sv_h2.get("chiyou_reflect"), sv_h2.get("chiyou_reflect_loss")])
+
+	# ── P1-6 ②：七首之龙段底锁开着，龙在第一段底上方 1 HP 普攻蚩尤佩戴者 → 计划反伤 > 1，锁后 1，龙停在段底（不多掉）。
+	XState.current = s
+	s.set_variable(20, 36)
+	s.flags.tianqi["line"] = "war"
+	XTianqiWarLine.progress(s)["stage"] = XTianqiWarLine.STAGE_DONE
+	XTianqiQiyin.set_current("")
+	XTianqiQiyin.rng_override = XRandomStream.create("0123012301230123", "qiyin")
+	XTianqiQiyinDragonRun.rng_override = XRandomStream.create("3210321032103210", "qiyin_dragon")
+	XTianqiQiyinDragonRun.prepare("jianxian")
+	var dr_lg := XBattleLogic.new()
+	dr_lg.setup(int(XTianqiQiyinDragonRun.fight_info().troop), s)
+	var dr := XTianqiQiyinDragonRun.dragon(dr_lg)
+	var dr_ok := false
+	var dr_detail := []
+	if dr != null:
+		var floors: Array = XTianqiQiyinDragonRun.fight(dr_lg).floors
+		var floor0 := float(floors[0])
+		var lock_on := bool(XTianqiQiyinDragonRun.fight_info().get("segment_lock", true))
+		dr.shield = 0.0
+		dr.hp = floor0 + 1.0
+		var dr_t: XActor = dr_lg.actors[0]
+		dr_t.recover_all()
+		dr_t.shield = 0.0
+		var dr_logs := dr_lg.act(dr, XDB.rec("Skills", 1), dr_t)  # 龙的普通攻击（小o R4 探针同口径）
+		var dr_hits := _r5_hits(dr_logs).filter(func(x): return is_same(x.get("target"), dr_t) or is_same(x.get("hit_target"), dr_t))
+		var dr_h: Dictionary = dr_hits[0] if not dr_hits.is_empty() else {}
+		dr_ok = lock_on and dr_hits.size() >= 1 and float(dr_h.get("hp_loss", dr_h.get("hp", 0.0))) > 0.0 \
+			and float(dr_h.get("chiyou_reflect_planned", 0.0)) > 1.0 \
+			and _near(float(dr_h.get("chiyou_reflect", -1.0)), 1.0, 0.01) \
+			and _near(dr.hp, floor0, 0.01) and dr.is_alive()
+		dr_detail = [lock_on, dr_hits.size(), dr_h.get("hp"), dr_h.get("hp_loss"), dr_h.get("chiyou_reflect_planned"), dr_h.get("chiyou_reflect"), dr.hp, floor0]
+		dr_lg.end_battle(0)
+	_check("r5_p1_6_chiyou_reflect_dragon_segment_lock", dr_ok, dr_detail)
+	XTianqiQiyin.rng_override = null
+	XTianqiQiyinDragonRun.rng_override = null
+
+	# ── P2-6：混子（瘟疫线本体）盾累计差 1 点碎；混子普攻只剩 1,000 HP 的蚩尤佩戴者 → 实扣反伤 300 记进碎盾累计，当回合碎盾。
+	XState.current = s
+	var pl_lg := _r5_hm(s, "plague")
+	var pl_f := XTianqiHorsemen.fight(pl_lg)
+	var pl_kn: XEnemy = pl_f.knight
+	var pl_t: XActor = pl_lg.actors[0]
+	pl_kn.shield = 0.0
+	pl_kn.hp = pl_kn.mhp
+	var pl_k: Dictionary = XTianqiHorsemen.knight("plague").shield
+	var pl_need := float(pl_kn.mhp) * float(pl_k.break3 if int(pl_f.phase) >= 3 else pl_k.break) * XTianqiPlagueLine.shield_need_mult()
+	pl_f.shield_open = true
+	pl_f.broken_turn = -1
+	pl_f.shield_acc = pl_need - 1.0
+	pl_t.hp = 1000.0
+	var pl_kn_hp0 := pl_kn.hp
+	var pl_logs := pl_lg.act(pl_kn, sk_lit.call(50000.0), pl_t)
+	var pl_hits := _r5_hits(pl_logs).filter(func(x): return is_same(x.get("target"), pl_t) or is_same(x.get("hit_target"), pl_t))
+	var pl_h: Dictionary = pl_hits[0] if not pl_hits.is_empty() else {}
+	var pl_ok := pl_hits.size() >= 1 and pl_t.is_dead() \
+		and _near(float(pl_h.get("chiyou_reflect", -1.0)), 300.0, 0.5) \
+		and _near(float(pl_h.get("chiyou_reflect_loss", -1.0)), 300.0, 0.5) \
+		and _near(pl_kn_hp0 - pl_kn.hp, 300.0, 0.5) and pl_kn.is_alive() \
+		and int(pl_f.broken_turn) == int(pl_lg.turn) and _near(float(pl_f.shield_acc), 0.0, 0.01)
+	_check("r5_p2_6_chiyou_reflect_plague_shield_acc", pl_ok,
+		[pl_hits.size(), pl_h.get("chiyou_reflect"), pl_h.get("chiyou_reflect_loss"), pl_kn_hp0 - pl_kn.hp, pl_f.broken_turn, pl_lg.turn, pl_f.shield_acc, pl_need])
+	pl_lg.end_battle(0)
+
+	# ── P2-5：本体战 1 HP 骑士首击被反伤击倒 → 只 1 条命中；雷火弹碎甲、焰浪灼烧、题海识破都只挂给真被打到的人，其余 4 人无标记。
+	var p25 := {}
+	for row in [["war", "bomb", "shrapnel"], ["war", "wave", "burn"], ["famine", "sea", "seen"]]:
+		XState.current = s
+		var line: String = row[0]
+		var kind: String = row[1]
+		var mk: String = row[2]
+		var m_lg := _r5_hm(s, line)
+		var m_f := XTianqiHorsemen.fight(m_lg)
+		var m_kn: XEnemy = m_f.knight
+		var k := XTianqiHorsemen.knight(line)
+		var sk := {}
+		match kind:
+			"bomb":
+				m_f.layer = 2
+				m_f.sparks = 99
+				sk = XTianqiHorsemen._skill("bomb", "雷火弹·碎甲", 2, int(k.bomb.fire_hits) + int(k.bomb.shrapnel_hits), float(k.bomb.coef), true, int(k.bomb.get("fire_element", 0)))
+			"wave":
+				sk = XTianqiHorsemen._skill("wave", "焰浪轰击", 2, int(k.wave.hits), float(k.wave.coef), true, int(k.wave.get("element", 0)))
+			"sea":
+				sk = XTianqiHorsemen._skill("sea", "题海战术", 2, 1, float(k.sea.coef), false, int(k.sea.get("element", 0)))
+		m_kn.shield = 0.0
+		m_kn.hp = 1.0
+		var m_logs := m_lg.act(m_kn, sk, null)
+		var m_hits := _r5_hits(m_logs, kind)
+		var struck = m_hits[0].get("hit_target", m_hits[0].get("target")) if not m_hits.is_empty() else null
+		var marked := []
+		for a in m_lg.actors:
+			if int(XTianqiHorsemen._mark(m_f, a).get(mk, 0)) > 0:
+				marked.append(a)
+		var ok := m_hits.size() == 1 and m_kn.is_dead() and struck != null \
+			and marked.size() == 1 and is_same(marked[0], struck)
+		if mk == "shrapnel":
+			for a in m_lg.actors:
+				if not is_same(a, struck) and float(XTianqiHorsemen._mark(m_f, a).get("mhp_down", 0.0)) > 0.0:
+					ok = false
+		p25[kind] = [ok, m_hits.size(), marked.size(), m_kn.is_dead()]
+		m_lg.end_battle(0)
+	_check("r5_p2_5_horseman_marks_only_struck",
+		p25.values().all(func(v): return bool(v[0])), p25)

@@ -214,24 +214,55 @@
   - `FAIL r4_p1_5_horseman_stop_on_reflect_ko [false,1,1,24390.0,0.0,true,true,false,4,1,false,4,false]`
   合入修复后复跑 `26/26` 退出码 0。
 
-## 测试与校验结果（R4 返修后全量本机前台串行实测，未跑云端／未重跑 60 场）
+## R5 返修（针对小o R4 复核 P1-6、P2-5、P2-6，cc 接手；Opus 5.5＋medium）
 
-- **没跑云端与未重跑 60 场原因**：按 R4 派单红线、附则 A 及协调者口径，本轮仅做 P1-2／P1-5 极窄返修与本机前台串行回归，不跑云端 CI、不重跑 60 场长消融；全量云端留到复核通过后总装合批统一跑。
-- 本机前台串行实测成绩（均带 `--audio-driver Dummy`，全部退出码 0，Godot 10 场景合计 **940/940**）：
-  - `tests/xiyou_tianqi_t778_suit_signatures.tscn`：**26/26**（原 17 项＋R1 5 项＋R2/R3 2 项＋R4 新增 `r4_p1_2_chiyou_net_hp_loss_no_overflow` 与 `r4_p1_5_horseman_stop_on_reflect_ko`）
-  - `tests/xiyou_tianqi_horsemen_battle.tscn`：**154/154**（天启四骑士本体战全量回归）
-  - `tests/xiyou_tianqi_t671_suit_signatures.tscn`：**14/14**（T671 2D 堵漏与开关解耦回归）
-  - `tests/xiyou_tianqi_suit_template.tscn`：**75/75**（T515/T529/T694 套装模板全量回归）
-  - `tests/xiyou_tianqi_suit_cap.tscn`：**42/42**（T513 套装两套上限回归）
-  - `tests/xiyou_tianqi_suit_fixed.tscn`：**40/40**（T672/T717/T721 单件固有特效回归）
-  - `tests/xiyou_tianqi_ledger.tscn`：**86/86**（总账与 201 红魔回归）
-  - `tests/xiyou_tianqi_ledger_p3.tscn`：**45/45**（总账三期回归）
-  - `tests/xiyou_tianqi_phase4_modules.tscn`：**86/86**（期四模块与 164 奥数 524 清理回归）
-  - `tests/xiyou_determinism.tscn`：**372/372**（西游档确定性零改动回归）
-  - `python3 03_再刷重制_Godot/03_转换工具/天启篇数据校验.py`：全部通过（退出码 0）
-  - `python3 03_再刷重制_Godot/03_转换工具/测试天启篇数据校验.py`：Ran 223 tests, OK（退出码 0）
-  - `python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check`：116 个脚本，1265 个函数都有（退出码 0）
-  - `python3 03_再刷重制_Godot/07_开发环境/交付自检.py`：通过（退出码 0）
+报告：`xiyou-design-docs/协作交接/核查报告/T778_复核R4.md`。P1 和两条 P2 这一轮一起改完。
+
+### 1. P1-6 蚩尤反伤绕过首领生命锁（生存战锁血、七首之龙段底锁）
+- **根因**：`tianqi_suits.gd` 的 `_apply_chiyou_reflect` 直接吸盾、扣攻击者 HP，没有经过首领锁血。
+- **改法**：反伤改走 T793 七印额外扣血（`XTianqiQiyinEffects._lose_hp`）那条锁血路径，顺序也一样：先 `XTianqiQiyinDragonRun.hp_damage`（七首之龙段底锁），再 `XTianqiHorsemen.extra_loss`（生存战骑士留 1 点，混子之盾累计），最后吸盾扣血。没有另写锁血逻辑。单次封顶（15% 最大生命）和每回合 3 次照旧在锁之前算；锁后为 0 时仍算一次触发，但不扣血也不判死。结果分三栏记：`chiyou_reflect_planned`（计划反伤），`chiyou_reflect`（锁后结算，统计 `chiyou_reflect_dmg` 也改成记这个值），`chiyou_reflect_loss`（实际掉的 HP）。
+- **回归断言**：
+  - `r5_p1_6_chiyou_reflect_survival_lock`：天外裂生存战（死亡线）中，1 HP 勇者用神圣剑打蚩尤 6 件佩戴者。计划反伤大于 0，锁后为 0，勇者仍 1 HP，`is_won()=false`、`survived=false`。下一回合把勇者调到 50 HP 再打一次，锁后反伤和实扣都是 49，勇者停在 1 HP。
+  - `r5_p1_6_chiyou_reflect_dragon_segment_lock`：小o 探针的场景。七首之龙在第一段底上方 1 HP（857,144）时普攻佩戴者，计划反伤 24，锁后 1，龙停在段底 857,143。
+### 2. P2-5 骑士停扣血后，未受击的人被挂上标记
+- **改法**：`tianqi_horsemen.gd` 的雷火弹（碎甲＋最大生命下降）、焰浪轰击（灼烧）、题海战术／上岸剑法（识破），在多段循环里用 `struck` 记下真正挨了打的人，收尾时只给这些人挂标记。
+- **回归断言**：`r5_p2_5_horseman_marks_only_struck`。本体战中 1 HP 的骑士首击被反伤击倒，雷火弹、焰浪、题海三招各跑一遍。每招都只有 1 条命中，只有被打到的那 1 人有标记；雷火弹那一招里，其余人的 `mhp_down` 都是 0。
+
+### 3. P2-6 打混子的反伤没算进混子之盾
+- **改法**：和 P1-6 是同一处修复。`XTianqiHorsemen.extra_loss` 在瘟疫线会调用 `_shield_hit`，把锁后反伤记进盾的累计（口径和 T793 额外扣血一致：吸盾前的锁后值）。
+- **回归断言**：`r5_p2_6_chiyou_reflect_plague_shield_acc`，复现小o 探针的场景。盾累计还差 1 点就碎（58,079／58,080），混子普攻只剩 1,000 HP 的佩戴者；反伤锁后 300，实扣 300，盾当回合碎（`broken_turn=turn`，累计清零）。
+
+### 去掉修复必红验证
+测试不动，把两个核心文件换回 `ee07f1de8` 的版本单跑，结果 `26/30`，退出码 1，红的正好是新加的 4 条，数字和小o 的复现一致：
+- `FAIL r5_p1_6_chiyou_reflect_survival_lock [false,1,null,370.0,50.0,true,null,…]`：反伤 370，勇者被击倒，当场判胜
+- `FAIL r5_p1_6_chiyou_reflect_dragon_segment_lock [true,1,82.0,82.0,null,24.0,857120.0,857143.0]`
+- `FAIL r5_p2_6_chiyou_reflect_plague_shield_acc [1,300.0,null,300.0,-1,0,58079.0,58080.0]`
+- `FAIL r5_p2_5_horseman_marks_only_struck {"bomb":[false,1,4,true],"sea":[false,1,4,true],"wave":[false,1,4,true]}`
+
+两个文件恢复成修复版后复跑，`30/30`。
+
+### 夹具备注
+七首之龙夹具里，龙用测试自建的字面量直伤技能时，伤害在 `_apply` 中 `_damage_value` 之后变成 0，`execute_hp_damage` 收到的就是 0。这条入口和本单无关，没有深挖。断言改用龙的普通攻击（`Skills` 1 号），和小o 探针口径一致。字面量直伤为什么对龙出 0，我没核，只记在这里。
+
+## 测试与校验结果（R5 返修后，本机前台跑，并发 2，未跑云端，未重跑 60 场）
+
+- **没跑云端、没重跑 60 场的原因**：派单要求。全量云端由总装合批时统一跑。
+- Godot 都通过 `07_开发环境/并行测试.py` 以 `--headless` 启动。Godot 4 的 headless 会自动用 Dummy 音频驱动，所以命令行里没有另加 `--audio-driver Dummy`。10 个场景全部退出码 0，合计 **944/944**：
+  - `xiyou_tianqi_t778_suit_signatures`：**30/30**（R4 的 26 项加 R5 新增 4 项）
+  - `xiyou_tianqi_horsemen_battle`：**154/154**
+  - `xiyou_tianqi_t671_suit_signatures`：**14/14**
+  - `xiyou_tianqi_suit_template`：**75/75**
+  - `xiyou_tianqi_suit_cap`：**42/42**
+  - `xiyou_tianqi_suit_fixed`：**40/40**
+  - `xiyou_tianqi_ledger`：**86/86**
+  - `xiyou_tianqi_ledger_p3`：**45/45**
+  - `xiyou_tianqi_phase4_modules`：**86/86**
+  - `xiyou_determinism`：**372/372**（西游档确定性）
+- `03_转换工具/天启篇数据校验.py`：全部通过（退出码 0）
+- `03_转换工具/测试天启篇数据校验.py`：223 项，OK（退出码 0）
+- `07_开发环境/发行空壳.py check`：116 个脚本、1265 个函数齐全，另有原本就有的 `return true` 清单警告（退出码 0）
+- `git diff --check`：通过
+- **西游档零改动**：反伤改动只在 `_sig_active`（天启篇招牌套）里生效；两个锁入口不在七首之龙战或骑士战时原值返回；P2-5 只动骑士技能收尾。`xiyou_determinism` 372/372。
 
 ## 本分支提交
 
@@ -240,4 +271,5 @@
 - `12b4ffd14` T778 R1返修：修复4项战斗边界P1与P2-3并补全回归与交付单收口
 - `c333afe99` T778 R2返修：修复P1-2四骑士机制追加普攻隔离并补全回归与交付单
 - `3c2284530` T778 R3返修：补齐P1-2四骑士主技能直伤不死蚩尤反伤挂点并补全回归与交付单
-- R4 返修提交：见本分支最新提交（修复 P1-2 蚩尤反伤残血溢出净伤口径与 P1-5 四骑士反伤击倒立刻停手并补全回归与交付单）
+- `ee07f1de8` T778 R4返修：修复P1-2蚩尤反伤残血溢出净伤口径与P1-5四骑士反伤击倒停手并补全回归与交付单
+- R5 返修提交：见本分支最新提交（P1-6 蚩尤反伤走首领锁血路径，P2-5 骑士标记只挂受击者，P2-6 反伤计入混子之盾）
