@@ -59,6 +59,9 @@ static func _ensure() -> void:
 	var fest := XFestReward.achievement_defs()  # 冠军庆典成就 144～147（常驻，已拿到的永远显示）
 	for id in fest:
 		_defs[id] = _def(id, fest[id])
+	var xmas := XXmasAchievements.achievement_defs()  # 圣诞活动 148～156（固定编号注册；显示／触发按档过滤，见 ids()／reward()）
+	for id in xmas:
+		_defs[id] = _def(id, xmas[id])
 	_ids = _defs.keys()
 	_ids.sort()
 
@@ -80,9 +83,14 @@ static func _def(id: int, raw: Dictionary) -> Dictionary:
 		"show": str(raw.get("AcShowText", ""))}
 
 
-static func ids() -> Array:
+## s 缺省取当前档；给了就按实参档判（效果查询从实参读档）
+static func ids(s: XState = null) -> Array:
 	_ensure()
-	return _ids
+	if s == null:
+		s = XState.current
+	if XXmas.ENABLED and XXmas.is_xiyou_save(s):
+		return _ids
+	return _ids.filter(func(id): return not XXmasAchievements.is_xmas_ach(int(id)))  # 空档／启封档看不到圣诞成就，计数不变
 
 
 static func def(id: int) -> Dictionary:
@@ -120,7 +128,8 @@ static func party_has(s: XState, id: int) -> bool:
 
 ## Window_AchievementSystemNumOc：[全局和本局都有的条数, 定义总数]
 static func count(s: XState) -> Array:
-	return [ids().filter(func(id): return global_has(id) and party_has(s, id)).size(), ids().size()]
+	var all := ids(s)
+	return [all.filter(func(id): return global_has(id) and party_has(s, id)).size(), all.size()]
 
 
 static func now_text() -> String:
@@ -143,6 +152,8 @@ static func reward(id: int, s: XState = null) -> void:
 		s = XState.current
 	if s == null or party_has(s, id):
 		return
+	if XXmasAchievements.is_xmas_ach(id) and not (XXmas.ENABLED and XXmas.is_xiyou_save(s)):
+		return  # 圣诞成就只给西游档
 	if id == KYO_ID and not global_has(id):
 		return
 	var g := XConfig.achievements()

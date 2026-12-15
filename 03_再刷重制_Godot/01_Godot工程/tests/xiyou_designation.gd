@@ -49,6 +49,7 @@ func _reset(unlocked: Array) -> XState:
 
 func _run() -> void:
 	XSave.dir_override = "user://test_xiyou_designation"  # 配置只在内存
+	XXmas.ENABLED = false  # 圣诞 61～64 由 xiyou_xmas_achievements 管
 	XFest.ENABLED = false  # 本专项逐例比原版称号表；冠军庆典追加的 41～44 由 xiyou_fest_road 管
 	XHonghuangTitles.ENABLED = false  # T493 洪荒 51～53 由 xiyou_honghuang_titles 管
 	XMessageBox.auto = true
