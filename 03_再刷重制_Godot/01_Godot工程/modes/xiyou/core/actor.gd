@@ -302,7 +302,10 @@ func can_equip(item: Dictionary) -> bool:
 		return false
 	if XAlienHide.blocks_gear(item):
 		return false  # installAlienationHide 包 canEquip：隐藏生效时残响装不上（O-283）
-	if traits_set(54).has(int(item.etypeId)) and not XTianqiGear.seal_ignored(int(item.etypeId)):
+	if not XXmasGear.wear_allowed(item):
+		return false  # 圣诞活动件（T798）：只在西游档能穿（启封、空档不能；读档期按目标档）
+	if traits_set(54).has(int(item.etypeId)) and not XTianqiGear.seal_ignored(int(item.etypeId)) \
+			and not XXmasGear.seal_ok(self, int(item.etypeId), item):  # D370：之影、五坐骑只豁免 1691 难度适应的封印
 		return false
 	if not XTianqiGear.allows(item):  # 天启篇：删除的栏位、神器白名单
 		return false
@@ -311,6 +314,8 @@ func can_equip(item: Dictionary) -> bool:
 		return false
 	var required: Array = item.get("equipment",{}).get("requirements",{}).get("actors",[]).map(func(v):return int(v))
 	if not required.is_empty() and not required.has(actor_id):return false
+	if XXmasGear.any_class(item):
+		return true  # 圣诞活动件全职业（T798）：只绕特性 51／52 类型门槛，等级、槽型、双持照旧
 	if item.kind == "weapon":
 		var wt := int(item.wtypeId)
 		return traits_set(51).has(wt) or not passive_values("passiveEWPN%02d" % wt).is_empty()
@@ -358,6 +363,7 @@ func release_unequippable() -> Array:
 	if window:
 		read_end()
 	removed.append_array(XEquipment.release_dual_exclusive(self))  # 双持专武只留一把（installDualExclusiveRuntime）
+	removed.append_array(XXmasGear.release_conflict(self))  # 圣诞两把活动武器互斥（T798）：双持也只留前一把
 	if slot != null and removed.is_empty() and is_same(slot, _carry_slot()):
 		slot.tr[rel_key] = [CARRY_EQUIP_CODES, true]
 	return removed
