@@ -105,3 +105,17 @@
 - `xiyou_xmas_trial` 67/67（另有 1 条 SKIP：`r1_lobby_real`，本分支没有 B 卡）、`xiyou_otb` 34/34、`xiyou_fest_road` 66/66
 - 相关专项：`xiyou_xmas_core` 56/56、`xiyou_liuying` 144/144、`xiyou_liuying2` 188/188、`xiyou_liuying3` 50/50、`xiyou_xuan_battle` 272/272、`xiyou_guyu_battle` 1638/1638、`xiyou_state_operation` 1431/1431、`xiyou_shield_ledger` 232/232、`xiyou_state_effects` 32816/32816（日志 `04_验证/本地结果/并行测试/20261215_120115_61yj_osh`）
 - 选测（基准 `5d6ab12db`）列出的其余场景没有在本机跑，按派单不等云端
+
+## R2 返修（小o R1 复核 `d74c061e` 退回项：P2，原 P2-4／P3-2 交界）
+
+返修代码提交 `45ab7b73a`，只改 `core/xmas_trial.gd` 的 `_drain_reserved`，公共签名不变，天启篇零改动。
+
+| 条 | 改法 | 覆盖 |
+| --- | --- | --- |
+| 换档后原地清预约写进新档 | `_drain_reserved` 进门先核 `s == XState.current`，不同档直接返回：旧档预约留着、不清，也不构造地图解释器（解释器 `state()` 读当前档）。真地图分支的循环每跑一个预约前再核一次，跑到一半换档就停。同档照旧清。`run` 里等待返回后结算前原有的同档校验不变。 | `r2_cross_save_drain_untouched`：真 `XMapScene` busy 中，西游档变量 1204＝77 并预约 1308，切进启封档（`new_game_blank(true)`，1204＝88）后调用：旧档预约仍为 1308、旧档 77、新档 88、新档无预约。`r2_same_save_drains_again`：切回同档再调用，照旧清掉预约、1204 清到 0。`r2_swapped_save_reserve_untouched`：`XXmasTrial.enter` 整条流程中替身开战时换档、预约记在旧档，原地清理没跑（`drained` 空），旧档预约留着。反向验证：换回 R1 代码后这三条都失败，新档 1204 为 **88→0**，和复核实测一致。 |
+
+### R2 验证（本机，Godot 并发 2）
+
+- `语法检查.py` 1458 个 .gd，0 个问题；`发行空壳.py check` 退出码 0
+- `xiyou_xmas_trial` 70/70、`xiyou_xmas_core` 56/56、`xiyou_tianqi_save` 82/82（日志 `04_验证/本地结果/并行测试/20261215_121229_7w0j8kh4`）
+- `r1_lobby_real` 仍为 SKIP（本分支没有 B 卡），合并 T797 后自动跑
