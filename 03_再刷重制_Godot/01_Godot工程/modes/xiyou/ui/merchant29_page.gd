@@ -390,17 +390,22 @@ static func absorb_rows(s: XState, actor_id := 0) -> Array:
 
 func absorb_home() -> void:
 	choose(absorb_rows(XState.current, absorb_actor_id), func(r): absorb_slots(r.item), _close,
-		["专武·特效吸取", "按所属角色等级开放：1级一条，35级两条，60级三条。"], [])
+		["专武·特效吸取", "专武按所属角色等级开放，红袜子按穿戴者等级开放：1级一条，35级两条，60级三条。混沌神话特效最多一条。"], [])
 
 
 static func slot_rows(s: XState, target: Dictionary) -> Array:
 	var stored := XAffixAbsorb.absorptions(target)
 	var cap := XAffixAbsorb.capacity(target, s)
+	var sock := XAffixAbsorb.is_stocking(target)
+	var who := "穿戴者" if sock else "所属角色"
 	var out := []
 	for n in 3:
 		var d = stored[n] if n < stored.size() else null
 		var open := n < cap
-		out.append({"text": "槽位%d：%s" % [n + 1, (XAffixAbsorb.label(d) if d != null else "空槽") if open else ("所属角色35级开放" if n == 1 else "所属角色60级开放")],
+		var shut := "穿上后开放" if sock and cap == 0 and n == 0 else (who + ("35级开放" if n == 1 else ("60级开放" if n == 2 else "1级开放")))
+		if not open and d != null:
+			shut = XAffixAbsorb.label(d) + "（" + shut + "后生效）"  # 红袜子换成低级穿戴者：已存的只停用
+		out.append({"text": "槽位%d：%s" % [n + 1, (XAffixAbsorb.label(d) if d != null else "空槽") if open else shut],
 			"help": XAffixAbsorb.label(d) if d != null else "选择空槽吸取，或替换指定槽位的特效。", "enabled": open, "slot": n})
 	return out
 
@@ -419,7 +424,8 @@ func absorb_materials(target: Dictionary, slot: int) -> void:
 func absorb_affixes(target: Dictionary, material: Dictionary, slot: int) -> void:
 	var rows := XAffixAbsorb.extra_affixes(material).map(func(d):
 		var t := XAffixAbsorb.label(d)
-		return {"text": t, "help": t, "d": d})
+		var why := XAffixAbsorb.slot_error(target, d, slot)  # T803：红袜子重复、混沌限一，先灰掉并说明（写入时还会再判）
+		return {"text": t, "help": t if why == "" else t + "\n" + why, "d": d, "enabled": why == ""})
 	choose(rows, func(r): absorb_confirm(target, material, r.d, slot), absorb_materials.bind(target, slot), ["选择一条额外特效"], ["选择槽位", "选择材料", "选择特效"])
 
 
