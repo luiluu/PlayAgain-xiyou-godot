@@ -7,6 +7,10 @@ extends Node
 ##    只剩一人还被挂也算败北、收场清状态；
 ## 四、流程：原地再战（不回大厅）、换档、输了回满、树根通关数与树顶第三档天灾／洪荒计数、结束事件；
 ## 五、闸口：活动前／收尾期／开关关掉进不去、启封档查不到记录也进不去、普通战斗不跑挂树也不取随机数。
+## 六、R1 返修（小o 复核）：B 卡分路入口 enter_root／enter_top／enter(host, s, branch)（有 B 卡时走真 XXmasLobby._enter_trial）；
+##    真流萤飞萤免疫下挂树不被刷新抹掉、不进行动队列；挂树不耗璇的定星、不取世界随机流；被挂时直接回血无效；
+##    冻枝不带反击／再生、血量按古树实战最大生命 3%；连续再战每场先跑战后预约（替身＋真地图 busy 中就地跑 1308）；
+##    场次快照校验（换档、快照丢失不计；跨日按开战快照计）；普通战收场不碰队伍。
 
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
 var results: Array = []
@@ -19,6 +23,11 @@ class MockHost:
 	var choices_queue: Array = []
 	var battle_results: Array = []
 	var battles: Array = []
+	var drained: Array = []
+	var real_logic := false       # 真建一场 XBattleLogic 留快照（开战快照、场次号）
+	var swap_save: XState = null  # 打的时候换了档
+	var date_after := ""          # 打完时已经跨日
+	var no_snapshot := false      # 场景层没留下快照
 
 	func show_text(face: String, idx: int, lines: Array) -> void:
 		texts.append({"face": face, "idx": idx, "lines": lines})
@@ -32,11 +41,28 @@ class MockHost:
 	func start_battle(troop_id: int, can_escape: bool, can_lose: bool, _random := false) -> int:
 		var r := int(battle_results.pop_front()) if not battle_results.is_empty() else 0
 		battles.append({"troop": troop_id, "escape": can_escape, "lose": can_lose})
+		var lg: XBattleLogic = null
+		if real_logic:
+			lg = XBattleLogic.new()
+			lg.setup(troop_id, XState.current)
 		if r == 2:
 			for a in XState.current.battle_members():
 				a.hp = 0.0
 				a.add_state(1)
+		if date_after != "":
+			XXmas.TODAY_OVERRIDE = date_after
+		if lg != null:
+			lg.end_battle(r)
+		if no_snapshot:
+			XXmasTrial.last_context = {}
+		if swap_save != null:
+			XState.current = swap_save
+		XBattleScene.reserve_battle_end_event(XState.current, r)  # 胜／逃预约 1308（同 BattleScene）
 		return r
+
+	func run_reserved_inline(s: XState) -> void:
+		drained.append(s.peek_common_event())
+		s.clear_common_event()
 
 
 func _ready() -> void:
@@ -84,6 +110,16 @@ func _run() -> void:
 	_hang_through_immunity()
 	await _flow()
 	await _gates()
+	_r1_branch_entry_static()
+	await _r1_entries()
+	_r1_liuying()
+	_r1_xuan_and_rng()
+	_r1_heal_block()
+	_r1_branch_traits_hp()
+	await _r1_rematch_drain()
+	await _r1_snapshot()
+	_r1_plain_end_untouched()
+	await _r1_real_map_drain()
 	XXmas.ENABLED = true
 	XXmasTrial.ENABLED = true
 	XXmas.reset_clock_overrides()
@@ -283,6 +319,7 @@ func _flow() -> void:
 	# 树根 → 第一档 → 赢 → 再战 → 输 → 换一档（第三档）→ 赢 → 离开
 	h.choices_queue = [0, 0, 0, 1, 2, 2]
 	h.battle_results = [0, 2, 0]
+	h.real_logic = true
 	await XXmasTrial.enter(h, s)
 	_check("rematch_in_place", h.battles.map(func(b): return int(b.troop)) == [9701, 9701, 9703], h.battles)
 	_check("can_lose_and_escape", h.battles.all(func(b): return b.lose and b.escape))
@@ -294,6 +331,7 @@ func _flow() -> void:
 	h = MockHost.new()
 	h.choices_queue = [1, 2, 2]
 	h.battle_results = [0]
+	h.real_logic = true
 	await XXmasTrial.enter(h, s)
 	var tr: Dictionary = XXmas.peek_section(s, "trial", {})
 	_check("top3_hard_counted", h.battles.size() == 1 and int(h.battles[0].troop) == 9706 and int(tr.top3_hard) == 1
@@ -303,6 +341,7 @@ func _flow() -> void:
 	h = MockHost.new()
 	h.choices_queue = [1, 2, 2]
 	h.battle_results = [0]
+	h.real_logic = true
 	await XXmasTrial.enter(h, s2)
 	_check("top3_hard_needs_disaster", int(XXmas.peek_section(s2, "trial", {}).get("top3_hard", -1)) == 0)
 	XXmasTrial.off_trial_end(cb)
@@ -341,3 +380,287 @@ func _gates() -> void:
 		and not (tq.flags as Dictionary).has(XXmas.FLAG_KEY))
 	XState.current = s
 	XXmasRecords.clear_cache()
+
+
+# ==== R1 返修 ====
+
+const MAP_SCENE := "res://modes/xiyou/map/map_scene.tscn"
+
+
+func _arity(name: String) -> int:
+	for m in (XXmasTrial as Script).get_script_method_list():
+		if str(m.name) == name:
+			return (m.args as Array).size()
+	return -1
+
+
+func _r1_branch_entry_static() -> void:
+	_check("r1_entry_methods", _arity("enter_root") == 2 and _arity("enter_top") == 2 and _arity("enter") == 3,
+		[_arity("enter_root"), _arity("enter_top"), _arity("enter")])
+
+
+func _lobby_script() -> Script:
+	for c in ProjectSettings.get_global_class_list():
+		if str(c["class"]) == "XXmasLobby":
+			return load(str(c.path))
+	return null
+
+
+func _r1_entries() -> void:
+	var s := _state(6)
+	XXmas.TODAY_OVERRIDE = "2026-12-21"
+	# B 卡已选分路：直接进选档（只问档，不再问树根／树顶）
+	for want in [["root", 9701], ["top", 9704]]:
+		for how in ["named", "unified"]:
+			var h := MockHost.new()
+			h.real_logic = true
+			h.choices_queue = [0, 2]  # 第一档 → 打完离开
+			if how == "named":
+				if want[0] == "root":
+					await XXmasTrial.enter_root(h, s)
+				else:
+					await XXmasTrial.enter_top(h, s)
+			else:
+				await XXmasTrial.enter(h, s, want[0])
+			_check("r1_entry_%s_%s" % [want[0], how], h.battles.size() == 1 and int(h.battles[0].troop) == int(want[1])
+				and h.texts.size() == 2, h.battles)
+	# 有 B 卡时：真大厅分路回调（XXmasLobby._enter_trial）两路首战＋再战
+	var lobby := _lobby_script()
+	if lobby == null:
+		print("SKIP r1_lobby_real：本分支没有 B 卡 XXmasLobby（合并 T797 后自动跑）")
+		return
+	for want in [["root", 9701], ["top", 9704]]:
+		var h := MockHost.new()
+		h.real_logic = true
+		h.choices_queue = [0, 0, 2]  # 第一档 → 再战一场 → 离开
+		h.battle_results = [0, 1]
+		await lobby.call("_enter_trial", h, s, want[0])
+		_check("r1_lobby_real_" + want[0], h.battles.map(func(b): return int(b.troop)) == [want[1], want[1]] and h.drained == [1308, 1308], h.battles)
+
+
+func _liuying_state() -> XState:
+	var s := XState.new_game_blank()
+	XState.current = s
+	s.set_switch(2494, true)
+	XLiuying.recruit(s)
+	for id in [XLiuying.ACTOR, 1, 2]:
+		if not s.party.has(id):
+			s.add_actor(id)
+	s.init_battle_slots()
+	for i in 3:
+		s.set_battle_slot(i, [XLiuying.ACTOR, 1, 2][i])
+	for a in s.members():
+		a.recover_all()
+	s.difficulty = 6
+	var ly = s.actor(XLiuying.ACTOR)
+	if not ly.skill_ids.has(XLiuying.FEI_YING):
+		ly.learn_skill(XLiuying.FEI_YING)
+	return s
+
+
+func _r1_liuying() -> void:
+	var s := _liuying_state()
+	var lg := _top(s)
+	XLiuying.start_battle(lg)  # 同 BattleManager.startBattle 包装：学了飞萤给负面免疫
+	var ly = null
+	for a in lg.actors:
+		if XLiuying.own(a):
+			ly = a
+	_check("r1_liuying_immune_at_start", ly != null and ly.state_ids.has(XLiuying.IMMUNE))
+	if ly == null:
+		lg.end_battle(1)
+		return
+	var guard := 0
+	while not XXmasTreeBattle.is_hung(lg, ly) and guard < 3:
+		lg.start_turn()
+		lg.take_turn_start_logs()
+		guard += 1
+	var hung_turn_order_ok: bool = not lg.current_order.has(ly) and not lg.next_order.has(ly)
+	lg._refresh_battler(ly)  # 再刷新一次（飞萤免疫的 after_refresh）
+	_check("r1_liuying_hung_kept_after_refresh", XXmasTreeBattle.is_hung(lg, ly) and ly.state_ids.has(XXmas.STATE_TREE_FROZEN)
+		and ly.state_ids.has(XLiuying.IMMUNE) and not lg.can_move(ly), ly.state_ids)
+	_check("r1_liuying_not_in_action_queue", hung_turn_order_ok)
+	# 挂着的流萤＋另外两人挂满才输；别人没挂满时不输
+	_check("r1_liuying_loss_consistent", lg.is_lost() == lg.alive(lg.actors).all(func(a): return XXmasTreeBattle.is_hung(lg, a) and a.state_ids.has(XXmas.STATE_TREE_FROZEN)))
+	lg.end_battle(1)
+	_check("r1_liuying_end_clean", not ly.state_ids.has(XXmas.STATE_TREE_FROZEN) and not ly.has_meta(XXmasTreeBattle.HUNG_META))
+
+
+func _r1_xuan_and_rng() -> void:
+	var s := _state()
+	s.set_switch(2494, true)
+	if not s.party.has(XXuanBattle.XUAN):
+		s.add_actor(XXuanBattle.XUAN)
+	s.set_battle_slot(4, XXuanBattle.XUAN)
+	s.actor(XXuanBattle.XUAN).recover_all()
+	var lg := _top(s)
+	var a = lg.actors[0]
+	_check("r1_xuan_in_battle", not XXuanBattle.data.is_empty() and XXuanBattle.xuan() != null and not XXuanBattle.is_xuan(a),
+		[XXuanBattle.data.is_empty(), XXuanBattle.xuan() != null, s.battle_members().map(func(x): return x.actor_id), lg.actors.map(func(x): return x.actor_id)])
+	# 定星：拦截器那层登记了也不耗（挂树不进普通加状态）
+	var had_xuan := not XXuanBattle.data.is_empty()
+	if had_xuan:
+		XXuanBattle.data.dingxing[int(a.actor_id)] = {"until": 999, "numeric": false}
+	var w0 := JSON.stringify(s.world_random().snapshot()) if s.world_random().has_method("snapshot") else ""
+	var r0 := JSON.stringify(lg.random.snapshot())
+	XXmasTreeBattle._hang_state(lg, a)
+	var w1 := JSON.stringify(s.world_random().snapshot()) if s.world_random().has_method("snapshot") else ""
+	_check("r1_hang_no_world_rng", w0 == w1 and JSON.stringify(lg.random.snapshot()) == r0 and int(a.state_turns.get(XXmas.STATE_TREE_FROZEN, 0)) == 1)
+	if had_xuan:
+		_check("r1_hang_keeps_dingxing", XXuanBattle.data.dingxing.has(int(a.actor_id)) and a.state_ids.has(XXmas.STATE_TREE_FROZEN))
+	lg.end_battle(1)
+
+
+func _r1_heal_block() -> void:
+	var s := _state()
+	var lg := _top(s)
+	lg.start_turn()
+	lg.take_turn_start_logs()
+	var a = _hung(lg)[0]
+	a.hp = floorf(a.mhp * 0.5)
+	var hp0: float = a.hp
+	lg.gain_hp(a, 100.0)
+	_check("r1_hung_no_direct_heal", a.hp == hp0, [hp0, a.hp])
+	lg.gain_hp(a, -10.0)
+	_check("r1_hung_still_takes_loss", a.hp == hp0 - 10.0, a.hp)
+	var br = XXmasTreeBattle.bindings(lg).keys()[0]
+	br.hp = 0.0
+	lg._die(br)
+	XXmasTreeBattle.after_action(lg)
+	var hp1: float = a.hp
+	lg.gain_hp(a, 100.0)
+	_check("r1_released_heals_again", a.hp == hp1 + 100.0, [hp1, a.hp])
+	lg.end_battle(1)
+
+
+func _r1_branch_traits_hp() -> void:
+	var s := _state(6)
+	var bad := []
+	for tier in 3:
+		var br := XDB.rec("Enemies", int(XXmas.TOP_BRANCH_IDS[tier]))
+		for t in br.get("traits", []):
+			if not (int(t.code) == 11 or (int(t.code) == 21 and int(t.dataId) in [3, 5])):
+				bad.append([tier, t])
+		var lg := XBattleLogic.new()
+		lg.setup(XXmasTrial.troop_id("top", tier), s)
+		var boss = lg.enemies[0]
+		var want := floorf(float(boss.mhp) * XXmasTrial.BRANCH_HP_RATE)
+		for e in lg.enemies.slice(1):
+			if float(e.mhp) != want or float(e.hp) != want or not is_zero_approx(e.xparam(6)) or not is_zero_approx(e.xparam(7)):
+				bad.append([tier, e.mhp, want, e.xparam(6), e.xparam(7)])
+		lg.end_battle(1)
+	_check("r1_branch_no_counter_regen_hp3pct", bad.is_empty(), bad)
+
+
+func _r1_rematch_drain() -> void:
+	var s := _state(6)
+	s.clear_common_event()
+	var h := MockHost.new()
+	h.real_logic = true
+	h.choices_queue = [0, 0, 0, 0, 2]  # 树根 → 第一档 → 再战 → 再战 → 离开
+	h.battle_results = [0, 1, 0]
+	await XXmasTrial.enter(h, s)
+	_check("r1_rematch_drains_each", h.battles.size() == 3 and h.drained == [1308, 1308, 1308] and s.peek_common_event() <= 0, h.drained)
+
+
+func _r1_snapshot() -> void:
+	var s := _state(6)
+	var got := []
+	var cb := func(_s, info): got.append(info)
+	XXmasTrial.on_trial_end(cb)
+	# 快照丢了：不计、不发
+	var w0 := XXmasTrial.root_wins(s)
+	var h := MockHost.new()
+	h.real_logic = true
+	h.no_snapshot = true
+	h.choices_queue = [0, 0]
+	h.battle_results = [0]
+	await XXmasTrial.enter(h, s)
+	_check("r1_no_snapshot_not_counted", XXmasTrial.root_wins(s) == w0 and got.is_empty())
+	# 替身不建战斗（没有本场快照）：同样不计
+	h = MockHost.new()
+	h.choices_queue = [0, 0]
+	h.battle_results = [0]
+	await XXmasTrial.enter(h, s)
+	_check("r1_fake_battle_not_counted", XXmasTrial.root_wins(s) == w0 and got.is_empty())
+	# 打的时候换了档：不计、不发，也不接着开
+	var other := _state(6)
+	XState.current = s
+	h = MockHost.new()
+	h.real_logic = true
+	h.swap_save = other
+	h.choices_queue = [0, 0, 0]
+	h.battle_results = [0, 0]
+	await XXmasTrial.enter(h, s)
+	_check("r1_swapped_save_not_counted", h.battles.size() == 1 and XXmasTrial.root_wins(s) == w0 and got.is_empty())
+	XState.current = s
+	# 跨日（01-02 开打、01-03 收场）：按开战快照计
+	XXmas.TODAY_OVERRIDE = "2027-01-02"
+	h = MockHost.new()
+	h.real_logic = true
+	h.date_after = "2027-01-03"
+	h.choices_queue = [0, 0, 0]
+	h.battle_results = [0]
+	await XXmasTrial.enter(h, s)
+	_check("r1_cross_date_counted_by_snapshot", XXmasTrial.root_wins(s) == w0 + 1 and got.size() == 1 and str(got[0].date) == "2027-01-02"
+		and h.battles.size() == 1, got)
+	XXmas.TODAY_OVERRIDE = "2026-12-21"
+	XXmasTrial.off_trial_end(cb)
+
+
+func _r1_plain_end_untouched() -> void:
+	# 西游普通战 → 启封普通战 → 西游：没有挂树账时收场不碰队伍（残留状态原样）
+	var s := _state()
+	var lg := XBattleLogic.new()
+	lg.setup(460, s)
+	var a = s.members()[0]
+	a.add_new_state(XXmas.STATE_TREE_FROZEN)
+	XXmasTreeBattle.end(lg)
+	var ok1: bool = a.state_ids.has(XXmas.STATE_TREE_FROZEN)
+	a.remove_state(XXmas.STATE_TREE_FROZEN)
+	lg.end_battle(1)
+	var tq := Kit.new_game()
+	XState.current = tq
+	var lg2 := XBattleLogic.new()
+	lg2.setup(1, tq)
+	var ok2: bool = not lg2.has_meta(XXmasTreeBattle.META) and not lg2.has_meta(XXmasTrial.META)
+	lg2.end_battle(1)
+	XState.current = s
+	var lg3 := XBattleLogic.new()
+	lg3.setup(460, s)
+	var ok3: bool = not lg3.has_meta(XXmasTreeBattle.META) and s.members().all(func(x): return not x.has_meta(XXmasTreeBattle.HUNG_META))
+	lg3.end_battle(1)
+	_check("r1_plain_end_short_circuit", ok1 and ok2 and ok3, [ok1, ok2, ok3])
+
+
+func _r1_real_map_drain() -> void:
+	# 真地图：大厅事件还占着 busy 时，原地再战的战后预约就地跑掉（CE1308 清 1204 等）
+	XMessageBox.auto = true
+	var s := XState.new_game(3, 1, [8, 9, 10])
+	s.map_id = 5
+	s.x = 11
+	s.y = 13
+	get_tree().change_scene_to_file(MAP_SCENE)
+	var n := 0
+	while n < 3000 and not (get_tree().current_scene is XMapScene and get_tree().current_scene.player != null and not get_tree().current_scene.busy):
+		await get_tree().process_frame
+		n += 1
+	var map = get_tree().current_scene
+	if not map is XMapScene:
+		_check("r1_real_map_drain", false, "map not loaded")
+		XMessageBox.auto = false
+		return
+	map._set_busy(true)
+	for i in 2:
+		s.set_variable(1204, 77)
+		XBattleScene.reserve_battle_end_event(s, 0 if i == 0 else 1)
+		map.run_reserved_common_event(s)  # busy 中：地图不消费
+		var held: bool = s.peek_common_event() == 1308
+		await XXmasTrial._drain_reserved(map, s)
+		_check("r1_real_map_drain_%d" % i, held and s.peek_common_event() <= 0 and int(s.variable(1204)) == 0 and map.busy, [held, s.peek_common_event(), s.variable(1204)])
+	map._set_busy(false)
+	XMessageBox.auto = false
+	map.set_process(false)
+	map.set_physics_process(false)
+	map.queue_free()
+	await get_tree().process_frame
