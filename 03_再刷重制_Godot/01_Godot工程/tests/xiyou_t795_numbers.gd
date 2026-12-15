@@ -103,6 +103,7 @@ func _run() -> void:
 			and XMVText.convert_escapes("\\V[206]") == "1230000000000")
 	state.flags.erase("tianqi")
 	XConfig.set_flag(XXiyouNumber.KEY, true)
+	await _check_boss_arc()
 	if out_dir != "" and DisplayServer.get_name() != "headless":
 		await _shots(state)
 	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": total}))
@@ -113,6 +114,30 @@ func _make_canvas() -> XMVCanvas:
 	var canvas := XMVCanvas.new()
 	add_child(canvas)
 	return canvas
+
+
+func _check_boss_arc() -> void:
+	var old_force := XUiSkin.FORCE
+	var old_ink := XSkinBossArc.INK_TEXT
+	var old_names := XSkin2C.NAMES
+	XUiSkin.FORCE = true
+	XSkinBossArc.INK_TEXT = false
+	XSkin2C.NAMES = false
+	var arc := XSkinBossArc.new()
+	arc.battler = XEnemy.new().setup(6, 3, 0.0)
+	arc.hp_number = GOLD
+	arc.layout_alpha = 255
+	arc._refresh_number()
+	add_child(arc)
+	arc.set_physics_process(false)
+	arc.queue_redraw()
+	for i in 3:
+		await get_tree().process_frame
+	check("boss_arc_scientific_backing", arc._last_backing_draws == 2, arc._last_backing_draws)
+	arc.free()
+	XUiSkin.FORCE = old_force
+	XSkinBossArc.INK_TEXT = old_ink
+	XSkin2C.NAMES = old_names
 
 
 func _shot(name: String) -> void:

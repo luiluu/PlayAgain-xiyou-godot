@@ -486,7 +486,6 @@ func _draw() -> void:
 		if rid > 0:
 			_draw_race_badge(FACE_C + Vector2(23.0, 23.0), rid, al)
 	var title := XUiSkin.font("title")
-	var num := XUiSkin.font("num")
 	var nm := _name_text
 	var nw := title.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 27).x
 	var shadow := Color(0.03, 0.02, 0.02, 0.92 * al) if INK_TEXT else Color(0, 0, 0, 0.75 * al)
@@ -500,10 +499,13 @@ func _draw() -> void:
 	if not XSkin2C.names_on():
 		draw_string_outline(title, Vector2(CENTER.x - nw / 2.0, NAME_Y + 27), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 27, 5 if INK_TEXT else 4, shadow)
 		XUiSkin.ds(self, title, Vector2(CENTER.x - nw / 2.0, NAME_Y + 27), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 27, Color(name_color(), al))
-	if digits.is_empty():   # 插件参数关了血量数字
+	if digits.is_empty() and _large_text.is_empty():   # 插件参数关了血量数字
 		return
-	var cur := "".join(PackedStringArray(digits))
-	var mx := " / " + max_text()
+	var cur := _large_text if not _large_text.is_empty() else "".join(PackedStringArray(digits))
+	var maximum := maxf(float(_read(battler).mhp), 0.0)
+	var large_max := XXiyouNumber.scientific_override(maximum)
+	var mx := " / " + (large_max if not large_max.is_empty() else format_number(maximum))
+	var num := GameFont.xiyou() if not _large_text.is_empty() or not large_max.is_empty() else XUiSkin.font("num")
 	var cw := num.get_string_size(cur, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
 	var mw := num.get_string_size(mx, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 	var x0 := CENTER.x - (cw + mw) / 2.0
