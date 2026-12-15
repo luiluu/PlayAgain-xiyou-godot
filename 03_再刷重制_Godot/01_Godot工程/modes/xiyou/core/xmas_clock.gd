@@ -517,6 +517,7 @@ static func _restore_stocking_to_save(s: XState, entry: Dictionary) -> Dictionar
 		if eseed >= 0:
 			XXmas.set_flag(s, FLAG_SOCK_GEN_SEED, eseed)
 		XXmas.record_history(s, "special", "stocking")
+		_ensure_vigil(s)
 		return existing
 	var target_iid := "" if _has_instance_id(s, expected_iid) else expected_iid
 	var inst := XXmasShop._create_and_add_stocking(s, target_iid, int(clean["gen_seed"]))
@@ -530,7 +531,15 @@ static func _restore_stocking_to_save(s: XState, entry: Dictionary) -> Dictionar
 	XXmas.set_flag(s, FLAG_SOCK_DELIVERED, true)
 	XXmas.set_flag(s, FLAG_SOCK_INSTANCE_ID, iid)
 	XXmas.set_flag(s, FLAG_SOCK_GEN_SEED, int(clean["gen_seed"]))
+	_ensure_vigil(s)
 	return inst
+
+
+## T806 R1：冷读补发／已带袜读回时补登本档「守岁」（与正常入包同一成就入口；本档已达或 ach_paid 已记则不重复发奖，启封档不计）
+static func _ensure_vigil(s) -> void:
+	if XXmasShop.ACH_CLASS == "" or not XXmas.is_xiyou_save(s):
+		return
+	XXmasAchievements.on_stocking_obtained(s)
 
 
 ## XSave._load_data 末尾调用：
@@ -562,6 +571,7 @@ static func after_load(s) -> bool:
 			var qat_done := int(raw_qat) if _is_int_value(raw_qat) and int(raw_qat) > 0 else (int(entry.get("qualified_at", 0)) if not entry.is_empty() else 0)
 			var iid_done := str(sock.get("instanceId", ""))
 			_persist_state(s, true, true, qat_done, iid_done, _seed_for(s, sock))
+		_ensure_vigil(s)
 		return false
 	if not _needs_recovery(s, entry):
 		return false
@@ -664,6 +674,7 @@ static func try_deliver(map_host, s = null) -> Dictionary:
 			XXmas.set_flag(target, FLAG_SOCK_GEN_SEED, eseed)
 		XXmas.record_history(target, "special", "stocking")
 		sync_persistence(target)
+		_ensure_vigil(target)
 		return {"ok": false, "why": "already_delivered"}
 	if stocking_delivered(target):
 		sync_persistence(target)

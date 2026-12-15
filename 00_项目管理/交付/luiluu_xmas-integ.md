@@ -91,3 +91,19 @@ T805 交来的 27 张图，游戏里一张也没用上，原因都是文件名�
 - 7e3574ea9 第 2～4 项：create、冬青棘环整数口径、九项成就接线
 - 1bc60a0da 第 6 项：27 个 .png.import
 - （本交付单提交）
+
+## R1 返修（T806 复核退回：P2 一条、P3 三条；另查协调转来的 lobby 偶发）
+
+- 执行：cc（claude-opus-5-5＋medium，原执行方窄修）。依据私密仓 `协作交接/核查报告/T806_复核.md`（49d0b432）。没动 `xmas_shop.gd`、`xmas_gear.gd`（T807、改字两条分支都从 ac07dd6cd 切出，避免冲突）；天启篇零改动。
+- **P2 冷读补发漏登「守岁」**：`XXmasClock` 新增 `_ensure_vigil`，直接调 `XXmasAchievements.on_stocking_obtained`，也就是和正常入包同一个 `grant`。本档已达就跳过，`ach_paid` 已记就不再发奖，非西游档（启封）直接返回。挂在四处：`_restore_stocking_to_save` 的两个成功出口（补回原件、按种子重生成）、`after_load` 的「档里已有袜」分支（覆盖已带袜但缺本档成就的旧档）、`try_deliver` 的已有袜分支。补登不走 `notify_achievement`，商店事件监听不会多收一次 vigil。
+  - 新断言（lobby）：`sock_persist.cold_restore_registers_vigil`（冷读补发后本档已达、`ach_paid` 有、事件计数仍 1）；`old_save_missing_vigil_prepared`／`old_save_with_sock_backfills_vigil`（抹掉本档成就和 `ach_paid` 后存档，再冷读：补登，`ach_paid` 只有一条，金钱不变）；`vigil_backfill_saved_then_reload_idempotent`（再存再读不重复）；三次重进不重复（`saved_after_recover_still_one` 加了本档成就）；启封档 `r3_probe.tianqi_bypasses_ledger` 加「无守岁」。
+- **P3-1 大厅坏快照误拒合法词缀**：`r4_regen.*` 不再硬写「yep 不许有 elementAmplify、伤害取值为 0、yep 必须是字典、augmentSlots 必须是数组」。改成以同种子正常存读档基线（slot 6）为准，逐项比 atypeId、yep、equipment、augmentSlots 和整件，伤害取值也与基线相比。失败时打印每个子句和逐字段差异。另外新增 `r4_regen.amp_seed_with`／`amp_seed_without`：在种子 0～511 里各取第一个带、不带 elementAmplify 的种子，验证同种子两次重生成逐项相等、存读档后 yep 和伤害取值不变、能试穿。
+- **P3-2 开发期无种子账本行**：照核查结论按严格校验验收，没改（发布窗口未开，正式玩家不会有这种行）。
+- **P3-3 文件末尾空行**：`xmas_achievements.gd`、`tests/xiyou_xmas_achievements.gd` 已去掉，`git diff --check` 干净。
+- **lobby 偶发（协调 msg_4f1e556b798c）**：
+  - 根因一：测试里新开局（`XState.new_game`）的随机主种子每次都是随机的，见面礼抽取、红袜首发种子、灵影模板随机行都由它派生。`craft.ok.three_distinct_chaos` 按「灵影词缀里落在混沌池的条数＝3」去数，但模板自身的随机行也可能合法地掷到池里的词缀，所以偶尔不等于 3。现改为以合成回报的 `chaos_ids` 为准：三条不同、都在混沌池里、都写进了实物词缀记录。
+  - 根因二：`r4_regen.*` 的硬结构子句会随红袜种子变（同 P3-1），已改。
+  - 测试侧加 `_fix_random`：`_new_xiyou_save`、`_new_tianqi_save`、`_r3_new_slot_save` 按建档次序派生固定主种子，整份专项每次走同一路径。档身份用 `orb_seed`，不受影响。
+  - 复跑（lobby 与 xmas_core 并行 2）：改完断言前的 4 轮里有 1 轮卡到 600 秒超时（rc=142，用户态 CPU 83 秒；其余正常轮约 18 秒）。stderr 停在 1C 坏实例号段之后，stdout 有缓冲，没能定位到具体哪一步。种子固定后又出过一次 r4_regen 4 条失败，逐字段差异为空，说明挂在旧的硬结构子句上。拆子句改基线比较后，**连跑 6 轮全过**（153/153），最后整组又过一轮，没再复现超时。卡住的根因**没坐实**：如果总装合批全量再见到 lobby 超时，请把日志转给我。
+- 本机验证（Godot 4.7.2，`并行测试.py --full --jobs 2`）：xmas_lobby 153/153、xmas_core 59、xmas_gear 76、xmas_trial 72、xmas_rewards 86、xmas_gear_battle 65、xmas_absorb 66、xmas_achievements 81、tianqi_save 82、save_cold_load 27，10/10 全过。`语法检查.py` 1473 个、0 问题。`发行空壳.py check` 117 个脚本、1285 个函数都有。没跑云端。
+- 动了的共用函数：没有改签名。`XXmasClock.after_load`／`try_deliver`／`_restore_stocking_to_save` 只在已有袜或补发成功之后多登一次成就，返回值不变。

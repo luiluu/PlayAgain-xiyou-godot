@@ -11,6 +11,7 @@ extends Node
 const TestEnv = preload("res://tests/xiyou_test_env.gd")
 const Kit = preload("res://tests/lib/tq_save_kit.gd")
 const TIMEOUT_FRAMES := 1200
+var _rng_serial := 0
 
 var results: Array = []
 var out_dir := ""
@@ -48,6 +49,7 @@ func shot(file_name: String) -> void:
 
 func _new_xiyou_save() -> XState:
 	var s := XState.new_game(3, 1, [8, 9, 10])
+	_fix_random(s, "xiyou")
 	s.set_variable(206, -3000)
 	s.map_id = XXmas.LOBBY_MAP_ID
 	s.x = 20
@@ -56,8 +58,18 @@ func _new_xiyou_save() -> XState:
 	return s
 
 
+## T806 R1：新开局的随机主种子每次随机（见面礼抽取、红袜首发种子、灵影模板随机行都从它派生），曾致本专项偶发失败／卡住；
+## 测试存档按建档次序派生固定主种子，整份专项每次走同一条路径（档身份用 orb_seed，不受影响）
+func _fix_random(s: XState, tag: String) -> void:
+	_rng_serial += 1
+	s.random_master = XRandomStream.derive("t806_r1_lobby", "%s:%d" % [tag, _rng_serial])
+	s._equipment_random = null
+	s._world_random = null
+
+
 func _new_tianqi_save() -> XState:
 	var s := XState.new_game(3, 1, [8, 9, 10])
+	_fix_random(s, "tianqi")
 	s.flags["tianqi"] = {"rules": 1}
 	s.map_id = XXmas.LOBBY_MAP_ID
 	s.x = 20
@@ -437,6 +449,10 @@ func _test_stocking_reload_persistence_and_isolation() -> void:
 		and not XXmasClock.stocking_pending(XState.current)
 		and XXmas.has_history(XState.current, "special", "stocking"),
 		[load_a2, XState.current.gold, recovered_socks.size(), XXmasClock.stocking_delivered(XState.current), XXmasClock.stocking_pending(XState.current)])
+	# T806 R1 P2：冷读补回红袜时同时补登本档「守岁」（全局称号早已解锁，本档成就不能永久漏记）；补登不走商店事件、不重复发奖
+	check("sock_persist.cold_restore_registers_vigil", XAchievement.party_has(XState.current, XXmas.ACH_VIGIL)
+		and XXmas.has_history(XState.current, "ach_paid", "vigil") and int(counters.vigil) == 1,
+		[XAchievement.party_has(XState.current, XXmas.ACH_VIGIL), XXmas.has_history(XState.current, "ach_paid", "vigil"), int(counters.vigil)])
 	# 冷读后进大厅：已有 1 件且已记领讫，绝不重复发第二件，任何时点本档最多一件
 	var ma_re2 := await _open_loaded_lobby(1, "2026-12-25 00:35:00")
 	check("sock_persist.unsaved_reentry_exact_one", XXmasClock.stocking_delivered(XState.current)
@@ -457,8 +473,27 @@ func _test_stocking_reload_persistence_and_isolation() -> void:
 	XXmasClock.reload_ledger()
 	var ma_re4 := await _open_loaded_lobby(1, "2026-12-25 00:42:00")
 	check("sock_persist.saved_after_recover_still_one", XXmasClock.stocking_delivered(XState.current)
-		and not XXmasClock.stocking_pending(XState.current) and _stocking_count(XState.current) == 1 and int(counters.vigil) == 1)
+		and not XXmasClock.stocking_pending(XState.current) and _stocking_count(XState.current) == 1 and int(counters.vigil) == 1
+		and XAchievement.party_has(XState.current, XXmas.ACH_VIGIL))
 	await _close_map(ma_re4)
+	# T806 R1 P2：已带袜但缺本档「守岁」的旧档（R1 前冷读补发落盘的档）→ 读档补登一次，ach_paid 只一条，再读不重复
+	var vigil_gold := XState.current.gold
+	XState.current.achievements.erase(str(XXmas.ACH_VIGIL))
+	var vigil_hist = XXmas.peek_section(XState.current, "history", null)
+	if vigil_hist is Dictionary and vigil_hist.get("ach_paid") is Array:
+		(vigil_hist["ach_paid"] as Array).erase("vigil")
+	check("sock_persist.old_save_missing_vigil_prepared", not XAchievement.party_has(XState.current, XXmas.ACH_VIGIL)
+		and not XXmas.has_history(XState.current, "ach_paid", "vigil") and XSave.save(1))
+	var vigil_fix_load := _r3_cold(1)
+	var vigil_paid_rows := (XXmas.peek_section(XState.current, "history", {}).get("ach_paid", []) as Array).filter(func(k): return str(k) == "vigil").size()
+	check("sock_persist.old_save_with_sock_backfills_vigil", vigil_fix_load and _stocking_count(XState.current) == 1
+		and XAchievement.party_has(XState.current, XXmas.ACH_VIGIL) and vigil_paid_rows == 1
+		and XState.current.gold == vigil_gold and int(counters.vigil) == 1,
+		[vigil_fix_load, _stocking_count(XState.current), XAchievement.party_has(XState.current, XXmas.ACH_VIGIL), vigil_paid_rows, int(counters.vigil)])
+	check("sock_persist.vigil_backfill_saved_then_reload_idempotent", XSave.save(1) and _r3_cold(1)
+		and XAchievement.party_has(XState.current, XXmas.ACH_VIGIL)
+		and (XXmas.peek_section(XState.current, "history", {}).get("ach_paid", []) as Array).filter(func(k): return str(k) == "vigil").size() == 1
+		and _stocking_count(XState.current) == 1 and int(counters.vigil) == 1)
 
 	# 另测已领后存盘（含穿戴在角色身上）与自动存档再重进 → 任何时点本档最多 1 件，绝不重发
 	XXmas.NOW_OVERRIDE = "2026-12-24 23:29:00"
@@ -548,6 +583,7 @@ func _r3_clean_dir(dir_path: String) -> void:
 func _r3_new_slot_save(slot: int, tianqi := false) -> XState:
 	var s := XState.new_game(3, 1, [8, 9, 10])
 	s.set_switch(160 + slot, true)
+	_fix_random(s, "r3_slot%d" % slot)  # 红袜首发种子每次相同（词缀有无两种情形另由 r4_regen.amp_seed_* 固定覆盖）
 	if tianqi:
 		s.flags["tianqi"] = {"rules": 1}
 	XState.current = s
@@ -627,7 +663,8 @@ func _test_stocking_ledger_auto_order_and_corruption() -> void:
 	tq.gold = 303
 	check("r3_probe.tianqi_bypasses_ledger", XSave.save(3) and _r3_cold(3) and XState.current.gold == 303
 		and XTianqi.active(XState.current) and not XXmas.has_data(XState.current)
-		and XXmasClock._ledger_loaded_path == "<unloaded>" and not FileAccess.file_exists(XXmasClock.ledger_path()))
+		and XXmasClock._ledger_loaded_path == "<unloaded>" and not FileAccess.file_exists(XXmasClock.ledger_path())
+		and not XAchievement.party_has(XState.current, XXmas.ACH_VIGIL))
 
 	# 2. 发奖落纯标量账本（不再存整份装备快照），测试自动档存盘失败/成功与旧固定手动档重新生成恢复（原 R2 probe 5～12）
 	check("r3_probe.load_for_pending", _r3_cold(1))
@@ -782,22 +819,69 @@ func _test_stocking_ledger_auto_order_and_corruption() -> void:
 		var slot5_socks := XState.current.gear.filter(func(g): return XXmas.is_stocking(g))
 		var slot5_clean := false
 		var amp_val := -1.0
+		var amp_base := -2.0
+		var diff_keys: Array = []
 		var can_eq := false
 		if slot5_socks.size() == 1 and not expected_after_save.is_empty():
 			var s5: Dictionary = slot5_socks[0]
-			slot5_clean = _r4_json_same(s5, expected_after_save) \
-				and s5.has("atypeId") and int(s5["atypeId"]) == int(first["atypeId"]) \
-				and s5.get("yep") is Dictionary and not (s5["yep"] as Dictionary).has("elementAmplify") \
-				and s5.get("equipment") is Dictionary \
-				and _r4_json_same((s5["equipment"] as Dictionary).get("requirements"), (expected_after_save.get("equipment", {}) as Dictionary).get("requirements")) \
-				and s5.get("augmentSlots") is Array
+			# T806 R1 P3-1：以同种子正常存读档基线为准逐项比较；字段有无与类型跟基线走，不再硬写「必须有某词缀／某结构」
+			var clauses := {
+				"json_same": _r4_json_same(s5, expected_after_save),
+				"atype": s5.has("atypeId") == first.has("atypeId") and int(s5.get("atypeId", -1)) == int(first.get("atypeId", -1)),
+				"yep": typeof(s5.get("yep")) == typeof(expected_after_save.get("yep")) and _r4_json_same(s5.get("yep"), expected_after_save.get("yep")),
+				"equipment": typeof(s5.get("equipment")) == typeof(expected_after_save.get("equipment")) and _r4_json_same(s5.get("equipment"), expected_after_save.get("equipment")),
+				"augment": typeof(s5.get("augmentSlots")) == typeof(expected_after_save.get("augmentSlots")) and _r4_json_same(s5.get("augmentSlots"), expected_after_save.get("augmentSlots")),
+			}
+			slot5_clean = clauses.values().all(func(v): return v)
+			if not slot5_clean:
+				for ck in clauses:
+					if not clauses[ck]:
+						diff_keys.append("clause:" + ck)
+				print("R4_CLAUSE ", label, " ", JSON.stringify([s5.size(), expected_after_save.size(), first.has("atypeId"), s5.get("atypeId"), first.get("atypeId")]))
 			amp_val = XDamage._sum_yep(null, "elementAmplify", 1, slot5_socks)
+			amp_base = XDamage._sum_yep(null, "elementAmplify", 1, [expected_after_save])
+			if not slot5_clean:
+				for k in s5.keys() + expected_after_save.keys():
+					if not _r4_json_same(s5.get(k), expected_after_save.get(k)) and not diff_keys.has(k):
+						diff_keys.append(k)
+						print("R4_FIELD_DIFF ", label, " ", k, " ", JSON.stringify([s5.get(k), expected_after_save.get(k)]).left(600))
 			var a8: XActor = XState.current.actor(8)
 			can_eq = a8.can_equip(s5)
 		check("r4_regen." + label, loaded_clean and XState.current.gold == 101 and fields_match
 			and orig_untouched and saved_slot5 and cold_slot5 and slot5_clean
-			and amp_val == 0.0 and can_eq,
-			[loaded_clean, fields_match, orig_untouched, saved_slot5, cold_slot5, slot5_clean, amp_val, can_eq])
+			and amp_val == amp_base and can_eq,
+			[loaded_clean, fields_match, orig_untouched, saved_slot5, cold_slot5, slot5_clean, amp_val, amp_base, can_eq, diff_keys])
+
+	# T806 R1 P3-1：红袜用真实词缀池，elementAmplify 是合法词缀；固定覆盖「有」与「无」该词缀两种种子，同种子重生成与原件逐项相等、存读档后取伤害一致
+	var amp_seed := {"with": -1, "without": -1}
+	for sd in range(512):
+		var probe := XXmasShop._build_stocking_with_seed(XState.current, sd)
+		var has_amp := (probe.get("yep", {}) as Dictionary).get("elementAmplify") is Dictionary
+		if has_amp and int(amp_seed.with) < 0:
+			amp_seed.with = sd
+		elif not has_amp and int(amp_seed.without) < 0:
+			amp_seed.without = sd
+		if int(amp_seed.with) >= 0 and int(amp_seed.without) >= 0:
+			break
+	for case_key in ["with", "without"]:
+		var sd2 := int(amp_seed[case_key])
+		var regen_a := XXmasShop._build_stocking_with_seed(XState.current, sd2) if sd2 >= 0 else {}
+		var regen_b := XXmasShop._build_stocking_with_seed(XState.current, sd2) if sd2 >= 0 else {}
+		DirAccess.remove_absolute(XXmasClock.ledger_path())
+		var amp_loaded := sd2 >= 0 and _r3_cold(1)
+		var amp_inst := XXmasShop._create_and_add_stocking(XState.current, "", sd2) if amp_loaded else {}
+		var amp_saved := not amp_inst.is_empty() and XSave.save(6)
+		DirAccess.remove_absolute(XXmasClock.ledger_path())
+		var amp_reloaded := amp_saved and _r3_cold(6)
+		var amp_socks := XState.current.gear.filter(func(g): return XXmas.is_stocking(g) and str(g.get("instanceId", "")) == str(amp_inst.get("instanceId", "")))
+		var amp_round := amp_reloaded and amp_socks.size() == 1
+		var amp_has := amp_round and (amp_socks[0].get("yep", {}) as Dictionary).get("elementAmplify") is Dictionary
+		check("r4_regen.amp_seed_" + case_key, sd2 >= 0 and _r4_json_same(regen_a, regen_b)
+			and XXmasShop.stocking_seed_of(amp_inst) == sd2
+			and amp_round and _r4_json_same(amp_socks[0].get("yep"), amp_inst.get("yep"))
+			and XDamage._sum_yep(null, "elementAmplify", 1, amp_socks) == XDamage._sum_yep(null, "elementAmplify", 1, [amp_inst])
+			and amp_has == (case_key == "with") and XState.current.actor(8).can_equip(amp_socks[0]),
+			[sd2, amp_round, amp_has])
 
 	# 5B. 确认冷读补发走与正常发放完全相同的造物入口（如 C 卡 XXmasGear.create_gear / _gear_creator_override）
 	var creator_calls := {"n": 0}
@@ -1494,14 +1578,15 @@ func _test_atomic_mount_craft_and_rollback() -> void:
 		and not s.gear.any(func(g): return is_same(g, sleigh_use))
 		and s.gear.any(func(g): return is_same(g, spirit)), r_ok)
 	var chaos_pool_ids: Array = XAbyssMerchant.config().get("affixes", {}).get("chaos", []).map(func(c): return int(c.id))
-	var spirit_chaos: Array = []
-	for a in spirit.get("affixIds", []):
-		if a is Dictionary and chaos_pool_ids.has(int(a.get("id", 0))):
-			spirit_chaos.append(int(a.get("id", 0)))
+	# T806 R1：以合成回报的三条强制混沌为准（不同、都在混沌池、都写进实物词缀记录）；模板自身随机行合法地也可能掷到池里的词缀，不能按池内条数硬数 3
+	var spirit_affix_ids: Array = spirit.get("affixIds", []).filter(func(a): return a is Dictionary).map(func(a): return int(a.get("id", 0)))
+	var reported_chaos: Array = r_ok.get("chaos_ids", [])
 	var uniq_chaos := {}
-	for cid in spirit_chaos:
-		uniq_chaos[cid] = true
-	check("craft.ok.three_distinct_chaos", spirit_chaos.size() == 3 and uniq_chaos.size() == 3, spirit_chaos)
+	for cid in reported_chaos:
+		uniq_chaos[int(cid)] = true
+	check("craft.ok.three_distinct_chaos", reported_chaos.size() == 3 and uniq_chaos.size() == 3
+		and reported_chaos.all(func(cid): return chaos_pool_ids.has(int(cid)) and spirit_affix_ids.has(int(cid))),
+		[reported_chaos, spirit_affix_ids])
 	check("craft.ok.no_parent_inheritance", int(spirit.get("boostCount", -1)) == 0
 		and (spirit.get("upgrades", []) as Array).is_empty()
 		and not spirit.has("parent_gift_rain") and not spirit.has("parent_winter_pressure")

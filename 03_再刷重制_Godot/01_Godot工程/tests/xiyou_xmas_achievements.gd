@@ -247,4 +247,3 @@ func _test_integ_wiring() -> void:
 				break
 		changed.append(slot >= 0 and XEquipment.change(s, a, slot, it))
 	_c("integ.all_red_on_equip_change", not changed.has(false) and XAchievement.party_has(s, int(ids.all_red)), changed)
-

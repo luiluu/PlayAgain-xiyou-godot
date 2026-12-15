@@ -255,4 +255,3 @@ static func on_absorbed(s, target) -> void:
 		if rows[i] is Dictionary:
 			filled += 1
 	check_full_stocking(s, filled)
-
