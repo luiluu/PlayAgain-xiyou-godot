@@ -865,6 +865,96 @@ func _test_stocking_ledger_auto_order_and_corruption() -> void:
 			bad_scalars_detail.append([cname, loaded, _stocking_count(XState.current), XXmas.has_data(XState.current), warned, XXmasClock._ledger_error, exp_err, persisted_socks.size()])
 	check("r4_scalars.all_bad_scalars_ignored_with_warning", bad_scalars_ok, bad_scalars_detail)
 
+	# 6B. R5 实例号安全范围边界（上限、上限+1、超大值、负数）与补发抬分配器上限保护
+	DirAccess.remove_absolute(XXmasClock.ledger_path())
+	var base_next_loaded := _r3_cold(1)
+	var next_normal: int = XState.current.next_gear_id
+	var max_iid := "xg:%d" % XXmasClock.MAX_INSTANCE_NUM
+	var max_row := pending.duplicate(true)
+	max_row.entries[identity]["instance_id"] = max_iid
+	_r3_put_ledger(JSON.stringify(max_row))
+	var max_loaded := _r3_cold(1)
+	var max_socks := XState.current.gear.filter(func(g): return XXmas.is_stocking(g))
+	var max_next_after_load: int = XState.current.next_gear_id
+	var max_saved := XSave.save(5)
+	DirAccess.remove_absolute(XXmasClock.ledger_path())
+	var max_reloaded := _r3_cold(5)
+	var max_w1 := XGear.template("weapon", 1)
+	var max_w2 := max_w1.duplicate(true)
+	XState.current.register_gear(max_w1)
+	XState.current.register_gear(max_w2)
+	var max_n1 := int(str(max_w1.get("instanceId", "xg:0")).get_slice(":", 1))
+	var max_n2 := int(str(max_w2.get("instanceId", "xg:0")).get_slice(":", 1))
+	check("r5_instance_range.at_max_recovers_and_keeps_positive_increasing", base_next_loaded and max_loaded
+		and XXmasClock._ledger_error == "" and XXmasClock._logged_bad_rows.is_empty()
+		and max_socks.size() == 1 and str(max_socks[0].get("instanceId", "")) == max_iid
+		and max_next_after_load == XXmasClock.MAX_NEXT_GEAR_ID
+		and FileAccess.get_file_as_string(XSave.path(1)) == base_bytes
+		and max_saved and max_reloaded
+		and str(max_w1.get("instanceId", "")) == "xg:%d" % XXmasClock.MAX_NEXT_GEAR_ID
+		and str(max_w2.get("instanceId", "")) == "xg:%d" % (XXmasClock.MAX_NEXT_GEAR_ID + 1)
+		and max_n1 > 0 and max_n2 > max_n1 and XState.current.next_gear_id == XXmasClock.MAX_NEXT_GEAR_ID + 2,
+		[max_loaded, max_socks.size(), max_next_after_load, max_w1.get("instanceId"), max_w2.get("instanceId"), XState.current.next_gear_id])
+
+	var range_reject_groups := [
+		["max_plus_one_rejected", ["xg:%d" % (XXmasClock.MAX_INSTANCE_NUM + 1), "xg:%d" % (XXmasClock.MAX_NEXT_GEAR_ID + 1)]],
+		["huge_values_rejected", ["xg:9223372036854775806", "xg:9223372036854775807", "xg:99999999999999999999"]],
+		["negative_values_rejected", ["xg:-1", "xg:-5", "xg:-9223372036854775808"]],
+	]
+	for grp in range_reject_groups:
+		var gname := str(grp[0])
+		var bad_ids: Array = grp[1]
+		var grp_ok := true
+		var grp_detail: Array = []
+		for bad_iid in bad_ids:
+			var bad_row := pending.duplicate(true)
+			bad_row.entries[identity]["instance_id"] = str(bad_iid)
+			var bad_text := JSON.stringify(bad_row)
+			_r3_put_ledger(bad_text)
+			var loaded_bad := _r3_cold(1)
+			var warned_bad := not XXmasClock._logged_bad_rows.is_empty()
+			var err_bad := XXmasClock._ledger_error == "bad_row:delivered_bad_instance_id"
+			var alloc_untouched := XState.current.next_gear_id == next_normal
+			var socks_empty := _stocking_count(XState.current) == 0
+			var no_flags := not XXmas.has_data(XState.current)
+			var orig_same := FileAccess.get_file_as_string(XSave.path(1)) == base_bytes
+			var ledger_same := FileAccess.get_file_as_string(XXmasClock.ledger_path()) == bad_text
+			var saved_5 := XSave.save(5)
+			DirAccess.remove_absolute(XXmasClock.ledger_path())
+			var reloaded_5 := _r3_cold(5)
+			var rg1 := XGear.template("weapon", 1)
+			var rg2 := rg1.duplicate(true)
+			XState.current.register_gear(rg1)
+			XState.current.register_gear(rg2)
+			var rn1 := int(str(rg1.get("instanceId", "xg:0")).get_slice(":", 1))
+			var rn2 := int(str(rg2.get("instanceId", "xg:0")).get_slice(":", 1))
+			var one_ok := loaded_bad and warned_bad and err_bad and alloc_untouched and socks_empty and no_flags \
+				and orig_same and ledger_same and saved_5 and reloaded_5 \
+				and _stocking_count(XState.current) == 0 \
+				and str(rg1.get("instanceId", "")) == "xg:%d" % next_normal \
+				and str(rg2.get("instanceId", "")) == "xg:%d" % (next_normal + 1) \
+				and rn1 > 0 and rn2 > rn1 and XState.current.next_gear_id == next_normal + 2
+			if not one_ok:
+				grp_ok = false
+				grp_detail.append([bad_iid, loaded_bad, warned_bad, XXmasClock._ledger_error, alloc_untouched, rg1.get("instanceId"), rg2.get("instanceId"), XState.current.next_gear_id])
+		check("r5_instance_range." + gname, grp_ok, grp_detail)
+
+	# 补发底层入口 _create_and_add_stocking 同样守安全范围，直调超限／负数绝不抬分配器
+	DirAccess.remove_absolute(XXmasClock.ledger_path())
+	_r3_cold(1)
+	var direct_guard_ok := true
+	var direct_detail: Array = []
+	for bad_iid in ["xg:%d" % (XXmasClock.MAX_INSTANCE_NUM + 1), "xg:9223372036854775806", "xg:9223372036854775807", "xg:-5", "xg:0"]:
+		var r_bad := XXmasShop._create_and_add_stocking(XState.current, str(bad_iid))
+		if not r_bad.is_empty() or _stocking_count(XState.current) != 0 or XState.current.next_gear_id != next_normal:
+			direct_guard_ok = false
+			direct_detail.append([bad_iid, not r_bad.is_empty(), _stocking_count(XState.current), XState.current.next_gear_id])
+	var r_max := XXmasShop._create_and_add_stocking(XState.current, max_iid)
+	var direct_max_ok := not r_max.is_empty() and str(r_max.get("instanceId", "")) == max_iid \
+		and XState.current.next_gear_id == XXmasClock.MAX_NEXT_GEAR_ID
+	check("r5_instance_range.direct_create_guards_allocator", direct_guard_ok and direct_max_ok,
+		[direct_detail, r_max.get("instanceId", ""), XState.current.next_gear_id])
+
 	# 还原测试目录与全局钩子
 	_r3_clean_dir(probe_dir)
 	XSave.dir_override = prev_dir

@@ -15,7 +15,7 @@ extends Node
 ##      跨过 00:30 离开长战或菜单、或退出重进本档也能照常补发；
 ##    - 发放成功后把内存置 stocking_delivered=true，同时在账本仅记录少数标量（save_id、eligible、delivered、qualified_at、instance_id），
 ##      不再保存也不读取任何装备快照（存了也不读），且绝不因手动或自动存档确认而清除记录；
-##    - 任何西游档冷读（after_load）时，仅从账本取并严格校验这几个标量（档身份、布尔态、qualified_at 为非负整数、已发实例号为正整数 "xg:<N>"），
+##    - 任何西游档冷读（after_load）时，仅从账本取并严格校验这几个标量（档身份、布尔态、qualified_at 为非负整数、已发实例号为安全范围内正整数 "xg:<N>"，1 <= N <= MAX_INSTANCE_NUM），
 ##      账本里其他字段一概不读；任一标量不合格即整行忽略并记 WARNING，读档照常成功、不补发、不写旗标、不报脚本错误；
 ##    - 校验通过且账本记已发、而本档背包／穿戴／仓库里都没有这件红袜（同实例号或任意红袜）时，
 ##      通过与正常发袜子相同的造物入口（XXmasShop._create_and_add_stocking → XXmasGear 定义）重新生成一只全新红袜子并保留原实例号；
@@ -35,6 +35,9 @@ const FLAG_SOCK_INSTANCE_ID := "stocking_instance_id"
 ## 按档身份绑定的红袜子轻量账本（存放在 XSave.dir()，仅记资格与发奖状态，绝不写战斗／菜单中间态）
 const LEDGER_FILE := "xmas_stocking_v1.json"
 const LEDGER_VERSION := 1
+## 账本实例号与补发抬分配器安全上限（与 XXmasShop 同源：分配器上限 2^31 - 1，实例号上限 2^31 - 2 预留 +1 后继号）
+const MAX_NEXT_GEAR_ID := XXmasShop.MAX_NEXT_GEAR_ID
+const MAX_INSTANCE_NUM := XXmasShop.MAX_STOCKING_INSTANCE_NUM
 
 ## 真实时间取样间隔（秒）；测试注入时钟时每帧即时响应
 const SAMPLE_INTERVAL := 0.5
@@ -163,20 +166,10 @@ static func _valid_save_identity(v) -> bool:
 	return slot_n >= 0 and str(slot_n) == parts[2]
 
 
-## 严格解析红袜实例号：仅接受 "xg:<正整数>"（如 "xg:1"；拒绝 0、负数、前导零、正号、空白、任意串与非字符串）
+## 严格解析红袜实例号：仅接受安全范围内的 "xg:<正整数>"（1 <= N <= MAX_INSTANCE_NUM；
+## 拒绝 0、负数、超上限／超大值、前导零、正号、空白、任意串与非字符串）
 static func _parse_instance_num(v) -> int:
-	if not (v is String):
-		return 0
-	var s: String = v
-	if not s.begins_with("xg:"):
-		return 0
-	var num_part := s.substr(3)
-	if num_part == "" or not num_part.is_valid_int():
-		return 0
-	var n := int(num_part)
-	if n <= 0 or str(n) != num_part:
-		return 0
-	return n
+	return XXmasShop._parse_safe_instance_num(v)
 
 
 static func _warn_once(key: String, msg: String) -> void:
@@ -311,7 +304,7 @@ static func has_stocking(s) -> bool:
 ## - 档身份 save_id（若存在）与 expected_sid 须合法且一致
 ## - eligible / delivered 须为 bool，已发必须已获资格
 ## - qualified_at 须为非负整数
-## - instance_id：已发时须为 "xg:<正整数>"，未发时须为空串 ""
+## - instance_id：已发时须为安全范围内的 "xg:<正整数>"（1 <= N <= MAX_INSTANCE_NUM），未发时须为空串 ""
 ## 返回空串表示合法，否则返回具体失败原因（绝不触发脚本类型转换错误）
 static func _validate_ledger_row(row, expected_sid := "") -> String:
 	if not (row is Dictionary):
@@ -515,7 +508,7 @@ static func _restore_stocking_to_save(s: XState, entry: Dictionary) -> Dictionar
 
 ## XSave._load_data 末尾调用：
 ## 1) 仅西游档生效，天启篇与空档零读写；
-## 2) 只取并严格校验账本标量（档身份、布尔态、qualified_at 为整数、实例号为正整数），其他字段一概不读；坏行整行忽略并记 WARNING，读档照常成功、不补发、不改旗标、不报脚本错误；
+## 2) 只取并严格校验账本标量（档身份、布尔态、qualified_at 为整数、实例号为安全范围正整数），其他字段一概不读；坏行整行忽略并记 WARNING，读档照常成功、不补发、不改旗标、不报脚本错误；
 ## 3) 若账本记已发且本档背包／穿戴／仓库里已有同实例号（或已有红袜），不动装备列表（仅同步旗标，必要时补存账本标量）；
 ## 4) 若账本记已发且本档背包／穿戴／仓库里没有该红袜，走与正常发放相同的造物入口重新生成一只全新红袜子补回（按实例号幂等，一份档最多一件）。
 static func after_load(s) -> bool:

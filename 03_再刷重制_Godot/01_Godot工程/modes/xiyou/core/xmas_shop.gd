@@ -572,20 +572,54 @@ static func buy(s, key: String, holly_choice := "") -> Dictionary:
 
 # ==== 红袜子发放（供 XXmasClock 空闲落奖与冷读补发共用） ====
 
-## 统一红袜子造物与入包内核（走同一 XXmasGear／模板造物入口；forced_instance_id 非空时保留已校验实例号以供冷读补发）
+## 红袜子账本实例号与补发抬分配器的安全上限（2^31 - 1，远低于 64 位整数上限与 JSON 精确整数上限 2^53 - 1；
+## 账本实例号上限为 MAX_NEXT_GEAR_ID - 1，为 register_gear 的 next_gear_id = n + 1 预留后继号，确保补发绝不把分配器抬过上限）
+const MAX_NEXT_GEAR_ID := 2147483647
+const MAX_STOCKING_INSTANCE_NUM := MAX_NEXT_GEAR_ID - 1  # 2147483646
+
+
+## 严格解析安全范围内的红袜实例号：仅接受 "xg:<正整数>" 且 1 <= N <= MAX_STOCKING_INSTANCE_NUM
+## （拒绝 0、负数、超上限／超大值、前导零、正号、空白、任意串与非字符串）
+static func _parse_safe_instance_num(v) -> int:
+	if not (v is String):
+		return 0
+	var s: String = v
+	if not s.begins_with("xg:"):
+		return 0
+	var num_part := s.substr(3)
+	if num_part == "" or num_part.length() > str(MAX_STOCKING_INSTANCE_NUM).length() or not num_part.is_valid_int():
+		return 0
+	var n := int(num_part)
+	if n <= 0 or n > MAX_STOCKING_INSTANCE_NUM or str(n) != num_part:
+		return 0
+	return n
+
+
+## 统一红袜子造物与入包内核（走同一 XXmasGear／模板造物入口；forced_instance_id 非空时须落在安全实例号范围内，绝不把分配器抬过上限）
 static func _create_and_add_stocking(s: XState, forced_instance_id := "") -> Dictionary:
 	if not XXmas.is_xiyou_save(s):
 		return {}
+	var safe_forced_iid := ""
+	if forced_instance_id != "":
+		var forced_num := _parse_safe_instance_num(forced_instance_id)
+		if forced_num <= 0 or forced_num > MAX_STOCKING_INSTANCE_NUM or forced_num + 1 > MAX_NEXT_GEAR_ID:
+			return {}
+		safe_forced_iid = "xg:%d" % forced_num
+	var prev_next_id := s.next_gear_id
 	var tx := _capture_roll_txn(s)
 	var inst := _build_gear_instance(s, "armor", XXmas.ARMOR_STOCKING, {"source": "xmas_stocking"})
 	if inst.is_empty():
 		_rollback_roll_txn(s, tx)
 		return {}
-	if forced_instance_id != "":
-		inst["instanceId"] = forced_instance_id
+	if safe_forced_iid != "":
+		inst["instanceId"] = safe_forced_iid
 	if not _register_and_append(s, inst):
 		_rollback_roll_txn(s, tx)
 		return {}
+	if safe_forced_iid != "":
+		var next_cap := maxi(prev_next_id, MAX_NEXT_GEAR_ID)
+		if s.next_gear_id > next_cap or s.next_gear_id <= 0:
+			s.next_gear_id = next_cap
 	return inst
 
 
