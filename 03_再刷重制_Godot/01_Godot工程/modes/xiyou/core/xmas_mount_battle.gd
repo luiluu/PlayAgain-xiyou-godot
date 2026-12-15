@@ -67,6 +67,12 @@ static func _logic_ok(logic) -> bool:
 	return ENABLED and XXmasGear.ENABLED and logic != null and XXmas.is_xiyou_save(logic.state)
 
 
+## R1 P3-1：取人顺序只看西游档＋圣诞装备总开关；坐骑开关（ENABLED）只管灵影骑手（spirit_rider 自己判），
+## 单关坐骑时平安夜 99 级先手照常（平安夜自己的开关在 XXmasStockingBattle.first_actors 里判）。
+static func _order_ok(logic) -> bool:
+	return XXmasGear.ENABLED and logic != null and XXmas.is_xiyou_save(logic.state)
+
+
 static func _store(logic) -> Dictionary:
 	if not logic.has_meta(META):
 		logic.set_meta(META, {"logs": [], "seq": 0, "elk_done": {}})
@@ -104,7 +110,7 @@ static func spirit_rider(logic) -> XActor:
 ## 下一位从 order 的第几项取：平安夜先手 ＞ 骑手 ＞ 其余我方（灵影生效时）＞ 其余。没有优先效果返回 0（照原队列）。
 ## ahead＝1 给 OTB 条预览下个回合用（先手标记看下回合，骑手按现在的状态估，实际下回合重判）。
 static func pick_index(logic, order: Array, ahead := 0) -> int:
-	if order.is_empty() or not _logic_ok(logic):
+	if order.is_empty() or not _order_ok(logic):
 		return 0
 	var first := XXmasStockingBattle.first_actors(logic, ahead)
 	var rider := spirit_rider(logic)
@@ -132,7 +138,7 @@ static func _rank(logic, b, first: Array, rider) -> int:
 
 ## OTB 条显示用：按 pick_index 逐个取出后的顺序（不改原数组）
 static func project(logic, order: Array, ahead := 0) -> Array:
-	if not _logic_ok(logic) or (spirit_rider(logic) == null and XXmasStockingBattle.first_actors(logic, ahead).is_empty()):
+	if not _order_ok(logic) or (spirit_rider(logic) == null and XXmasStockingBattle.first_actors(logic, ahead).is_empty()):
 		return order
 	var rest := order.duplicate()
 	var out := []
@@ -321,6 +327,8 @@ static func present(logic, entries: Array) -> Array:
 						out.append_array(_hit_logs(logic, h))
 				if str(l.type) == "xmas_ginger_revive" and l.get("target") is XBattler:
 					out.append({"type": "regen", "target": l.target, "hp": -float(l.get("hp", 0.0)), "views": logic.views([l.target])})
+				elif (str(l.type) == "xmas_ginger_heal" or str(l.type) == "xmas_holly_hearth") and l.get("target") is XBattler and float(l.get("heal", 0.0)) > 0.0:
+					out.append({"type": "regen", "target": l.target, "hp": -float(l.heal), "views": logic.views([l.target])})  # R1 P3-2：回合末姜饼人、暖炉余温回血也弹绿字
 	return out
 
 

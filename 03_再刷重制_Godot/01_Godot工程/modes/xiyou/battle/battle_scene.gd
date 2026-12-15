@@ -1809,8 +1809,10 @@ func _preview(a: XBattler, skill, targets: Array = []) -> void:
 		otb.clear_preview()
 		return
 	var entries := []
+	var cur_order := XXmasMountBattle.project(logic, logic.current_order)  # T802 R1 P3-4：预览位按 OTB 条同一套投影排（灵影、平安夜先手）
+	var next_order := XXmasMountBattle.project(logic, logic.next_order, 1)
 	if not XBattleLogic.is_item(skill):
-		entries.append([a, "n", logic.next_order, int(skill.get("speed", 0)) + XBattleLogic._note_int(skill, "OTB User Next Turn") + XXuanBattle.manual_first_shift(logic, a, skill), logic._speed])
+		entries.append([a, "n", next_order, int(skill.get("speed", 0)) + XBattleLogic._note_int(skill, "OTB User Next Turn") + XXuanBattle.manual_first_shift(logic, a, skill), logic._speed])
 	var cur := XBattleLogic._note_int(skill, "OTB Target Current Turn")
 	var nxt := XBattleLogic._note_int(skill, "OTB Target Next Turn")
 	nxt += XBattleLogic.agi_convert_shift(skill)  # 敏捷增益 +1、减益 −1（O-219）
@@ -1820,8 +1822,8 @@ func _preview(a: XBattler, skill, targets: Array = []) -> void:
 			continue
 		var c := cur + (follow if logic.current_order.has(t) else 0)
 		var n := nxt + (0 if logic.current_order.has(t) else follow)
-		entries.append([t, "c", logic.current_order, c, logic._speed])
-		entries.append([t, "n", logic.next_order, n, logic._speed])
+		entries.append([t, "c", cur_order, c, logic._speed])
+		entries.append([t, "n", next_order, n, logic._speed])
 	otb.set_preview(entries)
 
 

@@ -511,6 +511,41 @@ func _test_r1_turn_order() -> void:
 	_check("r1.dog_breaks_branch_seen", seen)
 
 
+# ==== 10. R1 返修 P3：坐骑开关不连带平安夜先手、双袜取最高等级、回合末回血弹字 ====
+func _test_r1_p3() -> void:
+	# P3-1 单关坐骑：99 级平安夜下回合先手照常
+	XXmasMountBattle.ENABLED = false
+	var l := _battle(880)
+	var w: XActor = l.actors[0]
+	w.change_level(99)
+	_wear(l.state, w, "armor", XXmas.ARMOR_STOCKING)
+	var saved: XActor = l.actors[1]
+	_hp(l, l.enemies[0], saved, saved.hp + 999999.0)
+	l.turn += 1
+	l.current_order = [l.enemies[0], saved]
+	var seq := _drain(l)
+	XXmasMountBattle.ENABLED = true
+	_check("r1.mount_off_eve_first_kept", seq == [saved, l.enemies[0]], _names(l, seq))
+	# P3-3 一人 50 级、一人 99 级都穿红袜：按 99 级那位算先手
+	var l2 := _battle(881)
+	l2.actors[0].change_level(50)
+	l2.actors[1].change_level(99)
+	_wear(l2.state, l2.actors[0], "armor", XXmas.ARMOR_STOCKING)
+	_wear(l2.state, l2.actors[1], "armor", XXmas.ARMOR_STOCKING)
+	var s2: XActor = l2.actors[2]
+	_hp(l2, l2.enemies[0], s2, s2.hp + 999999.0)
+	_check("r1.double_stocking_highest_level", s2.is_alive() and XXmasStockingBattle.first_actors(l2, 1) == [s2])
+	# P3-2 姜饼人、暖炉余温的回合末回血转成 regen 弹字
+	var tgt: XActor = l2.actors[3]
+	var out := XXmasMountBattle.present(l2, [
+		{"type": "xmas_ginger_heal", "user": tgt, "target": tgt, "heal": 120.0},
+		{"type": "xmas_holly_hearth", "user": tgt, "target": tgt, "heal": 80.0},
+		{"type": "xmas_ginger_heal", "user": tgt, "target": tgt, "heal": 0.0},
+	])
+	var regens := out.filter(func(x): return str(x.get("type", "")) == "regen")
+	_check("r1.turn_end_heal_regen", regens.size() == 2 and float(regens[0].hp) == -120.0 and float(regens[1].hp) == -80.0, regens.size())
+
+
 func _run() -> void:
 	XXmas.ENABLED = true
 	XXmasGear.ENABLED = true
@@ -527,6 +562,7 @@ func _run() -> void:
 	_test_tianqi_zero()
 	_test_r1_forced()
 	_test_r1_turn_order()
+	_test_r1_p3()
 	XState.current = null
 	var passed := results.filter(func(x): return x.passed).size()
 	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": results.size()}))

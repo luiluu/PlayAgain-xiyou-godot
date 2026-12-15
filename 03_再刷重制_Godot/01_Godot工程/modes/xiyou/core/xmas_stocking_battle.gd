@@ -48,17 +48,19 @@ static func used(logic) -> bool:
 	return logic != null and logic.has_meta(META) and bool(logic.get_meta(META).get("used", false))
 
 
-## 出战的红袜子穿戴者（活着的优先；被打的人自己穿着也算）
+## 出战的红袜子穿戴者（活着的优先，几人都穿取等级最高的——R1 P3-3，99 级先手看它；被打的人自己穿着也算）
 static func _wearer(logic, t: XBattler) -> XActor:
 	var dead_hit: XActor = null
+	var best: XActor = null
 	for a in logic.actors:
 		if not (a is XActor) or not XXmasGearBattle.has_gear(a, "armor", XXmas.ARMOR_STOCKING):
 			continue
 		if a.is_alive():
-			return a
-		if is_same(a, t):
+			if best == null or a.level > best.level:
+				best = a
+		elif is_same(a, t):
 			dead_hit = a
-	return dead_hit
+	return best if best != null else dead_hit
 
 
 ## 开战清本场账（setup 末尾）
