@@ -1114,7 +1114,7 @@ static func _planned_hits(a: XActor, skill: Dictionary) -> int:
 
 
 static func _skill_effective_elements(a: XActor, skill: Dictionary) -> Array:
-	if XBattleLogic.is_item(skill):
+	if skill == null or skill.is_empty() or XBattleLogic.is_item(skill) or not skill.has("damage"):  # 合批 qifeng-1215a 手改：防御等无 damage 键的技能不取元素（XDamage.action_elements 会崩）
 		return []
 	var es := XDamage.action_elements(skill, a)
 	var out := []
