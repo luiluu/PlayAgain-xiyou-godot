@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "mode": "shadow",
+  "_note": "T607（E1）敌人数值统一线基建：XTianqiEnemyLine 读这张表，只在启封档（XTianqi.active）且 XTianqiEnemyLine.ENABLED 为真时跑影子估算，结果只进日志／报告，不改任何敌人数值。依据：设计稿 天启篇_敌人数值统一线_v0.2.2 第二、三节，D297（第十节一致项照推荐）、D298（22 层 D257 调低数待测）、D299（吸血按每回合最大生命%）。所有系数都是整数%（附则 E）；起点数，没量（E2 量基准、E5 试点）。",
+  "source": "T607，敌人数值统一线 v0.2.2 §2.2～2.9、§3.2～3.4、§6.3；D297～D299",
+  "pilot_floors": [22, 29],
+  "base_line": {
+    "_note": "E2 量：层号 → 难度键 → {H, G:{2,3,4,5}, E, A:{atk,mat}, S, L, team:[{mhp,def,mdf,take_phys,take_mag,take_certain,eva,mev}]}，逐种子原始值另存，这里只放冻结后的取值。E1 不填，缺层时影子报「基准线未量」。"
+  },
+  "freeze": {
+    "_note": "E2 量数冻结点：K、角色改写版本、规则开关、进度标尺版本、游戏仓提交号（2.2、2.9）。E1 不填。"
+  },
+  "r_by_floor": {
+    "_note": "我方打参考靶（档位偏移 0）的目标通过率，整数%：1 层 90 平滑降到 30 层 60（v0.16 七.4，D290），层间线性插值取整；31～36 层停在 60。",
+    "anchors": {"1": 90, "30": 60},
+    "after": 60,
+    "clamp": [20, 95]
+  },
+  "difficulty": {
+    "keys": ["xunchang", "jianxian", "jiusi", "lianyu", "zhengdao"],
+    "segments": [[1, 5], [6, 11], [12, 18], [19, 25], [26, 30], [31, 36]],
+    "Q": {"_note": "强度比 Q(d,g)：难度键 → 段序号(0～5) → 整数%。E2 实量后填；艰险恒 100。缺格影子报「Q 未量」。", "jianxian": [100, 100, 100, 100, 100, 100]},
+    "R": {"_note": "耐久比 R(d,g)：同上。艰险恒 100。", "jianxian": [100, 100, 100, 100, 100, 100]},
+    "floor_overrides": {"_note": "段比偏差超 10 个百分点的层：层号 → 难度键 → {Q, R, E_direct}（2.3、2.6.1 直接实量分支）。E2 填。"},
+    "W": {"xunchang": 100, "jianxian": 125, "jiusi": 150, "lianyu": 175, "zhengdao": 200},
+    "N": {"xunchang": 6, "jianxian": 8, "jiusi": 10, "lianyu": 12, "zhengdao": 15},
+    "seg_bias_pp": 10,
+    "dungeon_tiers": {"1": 50, "2": 75, "3": 100, "4": 150}
+  },
+  "tiers": {
+    "minion":   {"no": 1, "name": "杂兵",     "group": "minion",     "hp_turns": 100, "out_share": 30,  "burst": [20, 8],  "max_grade": "minor",    "pass_offset": 5},
+    "uncommon": {"no": 2, "name": "罕见",     "group": "minion",     "hp_turns": 150, "out_share": 40,  "burst": [25, 10], "max_grade": "minor",    "pass_offset": 5},
+    "rare":     {"no": 3, "name": "稀有",     "group": "individual", "hp_turns": 200, "out_share": 50,  "burst": [30, 12], "max_grade": "major",    "pass_offset": 0},
+    "elite":    {"no": 4, "name": "精英",     "group": "individual", "hp_turns": 300, "out_share": 60,  "burst": [35, 15], "max_grade": "major",    "pass_offset": 0},
+    "boss":     {"no": 5, "name": "首领",     "group": "individual", "hp_turns": 300, "out_share": 70,  "out_share_dungeon": 60, "burst": [40, 18], "max_grade": "finisher", "pass_offset": 0},
+    "unseen":   {"no": 6, "name": "前所未见", "group": "individual", "hp_turns": 400, "out_share": 80,  "burst": [45, 20], "max_grade": "finisher", "pass_offset": 0},
+    "abyss":    {"no": 7, "name": "深渊",     "group": "individual", "hp_turns": 500, "out_share": 90,  "burst": [45, 22], "max_grade": "finisher", "pass_offset": -5},
+    "guardian": {"no": 8, "name": "守层者",   "group": "guardian",   "hp_turns": {"xunchang": 600, "jianxian": 800, "jiusi": 1000, "lianyu": 1200, "zhengdao": 1500}, "out_share": 100, "burst": [50, 30], "max_grade": "finisher", "pass_offset": -5},
+    "outer":    {"no": 9, "name": "天外首领", "group": "outer",      "hp_pct_of_guardian": 125, "out_share": 110, "burst": [50, 32], "max_grade": "finisher", "pass_offset": -10, "candidate": true},
+    "horseman": {"no": 10, "name": "天启骑士", "group": "excluded",  "note": "照骑士数值稿，第一轮不进线（3.2 第 10 档）"}
+  },
+  "priority": ["guardian", "outer", "abyss", "unseen", "boss", "elite", "rare", "uncommon", "minion"],
+  "prefixes": {
+    "守层者": "guardian",
+    "被封印者": "abyss", "未知存在": "abyss", "古神": "abyss", "不朽存在": "abyss", "旧古神": "abyss",
+    "前所未见": "unseen", "亘古未有": "unseen", "亘古未见": "unseen",
+    "首领": "boss", "守护者": "boss", "求道者": "boss", "传承者": "boss", "神兵": "boss", "超级Boos": "boss", "剑道争锋": "boss", "死神觉醒": "boss", "宗师": "boss",
+    "精英": "elite", "卫兵": "elite", "护卫": "elite",
+    "稀有": "rare",
+    "罕见": "uncommon", "十分罕见": "uncommon"
+  },
+  "prefix_modifiers": {"十分罕见": "very_uncommon", "亘古未有": "eternal", "亘古未见": "eternal"},
+  "prefix_unchecked": ["求道者", "传承者", "神兵", "超级Boos", "剑道争锋", "死神觉醒", "宗师", "旧古神", "卫兵", "护卫", "不朽存在"],
+  "modifiers": {
+    "very_uncommon": {"level": "group", "hp": 125, "out": 125, "note": "十分罕见：罕见组 +25，整组只加一次"},
+    "eternal":       {"level": "group", "hp": 125, "out": 125, "note": "亘古未有：前所未见组 +25"},
+    "dungeon":       {"level": "group", "note": "副本档，取 difficulty.dungeon_tiers，只在副本生效"},
+    "alien":         {"level": "member", "out": 100, "note": "启封异化：第一轮只换生命（各线现行加血等价整数%），出伤 100（十.8 候选另拍板）"}
+  },
+  "rules": {
+    "head_weight": 200,
+    "shape_clamp": [67, 150],
+    "retinue_cap_pct": 30,
+    "summon_pct": 10,
+    "mech_over_pct": 80,
+    "hp_floor_pool_pct": 10,
+    "nonlinear_report_pct": 50,
+    "focus_pct": 40,
+    "xmin_pct": 1,
+    "x_err_pct": 1,
+    "x_hi_cap": 2147483648,
+    "burst_iter_max": 3,
+    "pass_floor_pct": 5,
+    "group_pct": 60
+  },
+  "skill_grades": {"attack": 100, "minor": 150, "major": 250, "finisher": 400},
+  "shapes": {
+    "_note": "敌人号 → {tier, weight, hp, atk, def, mdf, phi_atk, speed}（2.5，整数%）；E1 不填，缺省权重 100、形状 100、物魔比按招式主属性数。"
+  },
+  "mechanics": {
+    "_note": "影子轨迹用的机制登记（只读现码已有的机制，不新加）。addon_states：上身后每命中一段附加「攻×atk%＋魔攻×mat%」真伤（随 x 线性，进直伤方程）；dr_states：受到 HP 伤害减少的整数%（进耐久修正线性项）；dot：持续伤害状态按持有者最大生命整数%（D257，D298 调低数待测，这里只读 balance_table.guardian_phase4.dot_pct 现值）。",
+    "addon_states": {"1460": {"atk": 100, "mat": 100, "per": "segment", "skill": 8111, "note": "8111 轮回模式·平衡伤害上的 1460 轮回困难"}},
+    "dr_states": {"1460": 50},
+    "lifesteal": {"basis": "max_hp_per_turn", "ref": "D299", "pct": null, "note": "吸血按每回合最大生命%；数待 E4／试点定，影子只报"}
+  }
+}

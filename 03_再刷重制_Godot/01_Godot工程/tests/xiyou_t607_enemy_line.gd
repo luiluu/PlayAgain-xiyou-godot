@@ -1,0 +1,373 @@
+extends Node
+## 【cc·T607（E1）】敌人数值统一线基建（XTianqiEnemyLine，影子模式）。
+## 一、五个手算例（设计稿 v0.2.2 §2.6.7）逐一对上，外加 2.6.1 的 U 两条分支、2.6.2 小o 反例、2.7 防。
+## 二、生成器零件：最大余数守恒、x 是满足 ≥ 的最小整数、爆发超上限封招再重解、随从切分、召唤预留、认档优先级。
+## 三、影子模式：开关关着 last_report 不写、敌人八维和开着时逐只相等（影子只读）；西游档开着也不跑；
+##     开着在 22、29 层守层者那场与罕见混编场出新旧对照和待判清单（基准线用 §2.6.7 的示意值，**不是实量**）。
+## 环境变量 T607_REPORT 给了路径时把对照表写进那个文件（交付单附件用）。
+
+const L := preload("res://modes/xiyou/core/tianqi_enemy_line.gd")
+var results: Array = []
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _check(name: String, ok: bool, detail = null) -> void:
+	results.append({"name": name, "passed": ok, "detail": detail})
+
+
+static func _near(a, b, tol := 0.5) -> bool:
+	return a != null and b != null and absf(float(a) - float(b)) <= tol
+
+
+# §2.6.7 示意参考队：强A 9000、强B 10000、强C 11000、弱 10000；物防魔防都 3000，承伤、命中 100%
+static func _team() -> Array:
+	var t: Array = []
+	for m in [9000, 10000, 11000, 10000]:
+		t.append({"mhp": m, "def": 3000, "mdf": 3000, "take_phys": 100, "take_mag": 100, "take_certain": 100, "hit": 100})
+	t[3]["weak"] = true
+	return t
+
+
+static func _fixture() -> Dictionary:
+	return {"H": 1000, "E": 40000, "G": {"2": 150, "3": 180, "4": 200, "5": 220}, "A": {"atk": 2000, "mat": 2000}, "S": 300, "L": 100, "team": _team(), "_note": "示意值（§2.6.7），不是实量"}
+
+
+# ---------------- 一、手算例 ----------------
+func _examples() -> void:
+	var u := L.unit_out(40000, 100, 125, 8)
+	_check("u.jianxian_6250", _near(u, 6250.0, 1e-6), u)
+	# 2.6.1 两条分支：段 R＝200 → 35000/3；直接实量 82,000 → 35875/3；E本档上再乘 R 会错成约 23,333
+	_check("u.seg_r_branch", _near(L.unit_out(40000, 200, 175, 12), 35000.0 / 3.0, 1e-6), L.unit_out(40000, 200, 175, 12))
+	_check("u.direct_branch", _near(L.unit_out_direct(82000, 175, 12), 35875.0 / 3.0, 1e-6), L.unit_out_direct(82000, 175, 12))
+
+	# 例 1 三只杂兵（同形状）
+	var b1 := L.group_hp(1000, 100, 100, 180)
+	var o1 := L.group_out(u, 30)
+	var s1 := L.split_group(b1, o1, [{}, {}, {}])
+	_check("ex1.b_hp_1800", b1 == 1800, b1)
+	_check("ex1.b_out_1875", o1 == 1875, o1)
+	_check("ex1.split", s1.hp == [600, 600, 600] and s1.out == [625, 625, 625], s1)
+
+	# 例 2 稀有＋三杂兵（肉盾 形状血 150、攻 67）
+	var rh := L.group_hp(1000, 100, 200)
+	var ro := L.group_out(u, 50)
+	_check("ex2.rare_2000_3125", rh == 2000 and ro == 3125, [rh, ro])
+	var s2 := L.split_group(1800, 1875, [{"hp": 150, "atk": 67}, {}, {}])
+	_check("ex2.minion_hp_772_514_514", s2.hp == [772, 514, 514] and s2.pool == 1800, s2.hp)
+	_check("ex2.minion_out_471_702_702", s2.out == [471, 702, 702] and s2.out_total == 1875, s2.out)
+	_check("ex2.round_out_5000", rh + s2.pool == 3800 and ro + s2.out_total == 5000, [rh + s2.pool, ro + s2.out_total])
+
+	# 例 3 异化混编（稀有 侵染 125；杂兵里一只蚀骨 150；第一轮只加生命）
+	var s3r := L.split_group(2000, 3125, [{"mod_hp": 125, "mod_out": 100}])
+	_check("ex3.rare_2500_3125", s3r.hp == [2500] and s3r.out == [3125], s3r)
+	var s3m := L.split_group(1800, 1875, [{}, {}, {"mod_hp": 150}])
+	_check("ex3.minion_600_600_900", s3m.hp == [600, 600, 900] and s3m.pool == 2100, s3m.hp)
+	# 2.6.2 小o 反例：形状血 150／67、原池 1,800 → 1,244／556；第一只异化 150 → 1,866，第二只逐位不变
+	var c0 := L.split_group(1800, 0, [{"hp": 150}, {"hp": 67}])
+	var c1 := L.split_group(1800, 0, [{"hp": 150, "mod_hp": 150}, {"hp": 67}])
+	_check("ex3.counter_1244_556", c0.hp == [1244, 556], c0.hp)
+	_check("ex3.counter_member_only_1866_556_2422", c1.hp == [1866, 556] and c1.pool == 2422, c1.hp)
+
+	# 例 4 22 层三眼娃（守层者单打）
+	var pool4 := L.group_hp(1000, 100, 800)
+	_check("ex4.pool_8000", pool4 == 8000, pool4)
+	var dur := L.durability({"dr": [50], "pool_add": [80, 5]})
+	_check("ex4.dur_370", _near(dur, 370.0, 1e-6), dur)
+	var mh := L.max_hp_of(pool4, dur)
+	_check("ex4.max_hp_2162", int(mh.mhp) == 2162 and mh.flags.is_empty(), mh)
+	var tr := _traj22()
+	var p177: Array = []
+	var p91: Array = []
+	for i in 4:
+		p177.append([])
+		p91.append([])
+		for t in 8:
+			p177[i].append(1.0 / 3.0)
+			p91[i].append(1.0 / 12.0)
+	var m177 := L.mech_dot(15, tr.team, p177, 8)
+	var m91 := L.mech_dot(13, tr.team, p91, 8)
+	var mfoc := L.mech_focus_reserve(9000.0, 8.0 / 3.0 + 1.0, 8)
+	var mech := m177 + m91 + mfoc
+	_check("ex4.m177_4559", _near(m177, 4559.0, 1.0), m177)
+	_check("ex4.m91_1614", _near(m91, 1614.0, 1.0), m91)
+	_check("ex4.focus_1650", _near(mfoc, 1650.0, 1e-6), mfoc)
+	_check("ex4.m_7823_over_80pct", _near(mech, 7823.0, 1.5) and mech >= 6250.0 * 0.8, mech)
+	var xm := L.x_min_of(tr)
+	_check("ex4.xmin_skill_1835", str(xm.skill) == "1835", xm)
+	_check("ex4.xmin_89", int(xm.x) == 89, xm)
+	var st := L.stats_of(89, 33)
+	_check("ex4.x89_atk29_mat59", st.atk == 29 and st.mat == 59, st)
+	var h88 := L.hit_damage(tr, tr.skills["1835"], 88, tr.team[0])
+	var h89 := L.hit_damage(tr, tr.skills["1835"], 89, tr.team[0])
+	_check("ex4.single_hit_89.6_90.7", _near(h88, 89.6, 0.05) and _near(h89, 90.7, 0.05), [h88, h89])
+	var d89 := L.direct_of(tr, 89)
+	_check("ex4.direct_235", _near(d89, 235.0, 1.0), d89)
+	var sm := L.solve_member(tr, 6250.0, mech, [50, 30], [])
+	_check("ex4.solve_at_xmin_and_flag", int(sm.x) == 89 and _has(sm.flags, "机制超预算") and _has(sm.flags, "直伤取下限"), sm)
+	var fm: Dictionary = sm.get("focus_3560", {})
+	_check("ex4.focus_addon_264", _near(fm.get("addon", 0.0), 264.0, 1e-6), fm)
+	_check("ex4.focus_m_113085", int(fm.get("m", 0)) == 113085 and _has(fm.flags, "超出终结档"), fm)
+	_check("ex4.total_8058", _near(mech + d89, 8058.0, 2.0), mech + d89)
+
+	# 例 5 33 层三管血：三管合计＝一份守层者组（H×800%），各管比例照原数据，最大余数取整
+	var bars := L.largest_remainder(8000, [3, 2, 2])
+	_check("ex5.three_bars", bars == [3428, 2286, 2286] and bars[0] + bars[1] + bars[2] == 8000, bars)
+	var eq := L.largest_remainder(8000, [1, 1, 1])
+	_check("ex5.equal_bars", eq == [2667, 2667, 2666], eq)
+
+
+func _has(flags: Array, word: String) -> bool:
+	for f in flags:
+		if str(f).find(word) >= 0:
+			return true
+	return false
+
+
+## 4.6 三眼娃艰险 8 回合轨迹（§2.6.7 例 4 的写法）：常规三招各 ⅓；第 4 回合血线强制三眼神光；第 3、6 回合天道四选一；
+## 成长期望：第 3 回合后 ¼ 层、第 6 回合后 ½ 层（每层 +12%）
+static func _traj22() -> Dictionary:
+	var third := 1.0 / 3.0
+	var reg := func(): return [third, third, third, third, third, third, third, third]
+	var mult := [100, 100, 100, 103, 103, 103, 106, 106]
+	var foc: Array = reg.call()
+	foc[3] += 1.0
+	var four := [0.0, 0.0, 0.25, 0.0, 0.0, 0.25, 0.0, 0.0]
+	return {
+		"turns": 8, "phi_atk": 33, "A": 2000, "focus_idx": 0, "team": _team(), "addon": {"atk": 100, "mat": 100},
+		"skills": {
+			"1835": {"power": 90, "stat": "mat", "hit": "mag", "segments": 1, "conc": 1},
+			"919": {"power": 150, "stat": "atk", "hit": "phys", "segments": 1, "conc": 1},
+			"3560": {"power": 0, "stat": "mat", "hit": "mag", "segments": 3, "focus": true, "conc": 1},
+			"6101": {"power": 150, "stat": "atk", "hit": "certain", "segments": 3, "conc": 2},
+			"6102": {"power": 90, "stat": "mat", "hit": "certain", "segments": 1, "conc": 1},
+			"6103": {"power": 90, "stat": "mat", "hit": "certain", "segments": 1, "conc": 1},
+		},
+		"uses": [
+			{"skill": "1835", "per_turn": reg.call(), "sel": [1.0, 1.0, 1.0, 1.0], "mult": mult},
+			{"skill": "919", "per_turn": reg.call(), "sel": [0.25, 0.25, 0.25, 0.25], "mult": mult},
+			{"skill": "3560", "per_turn": foc, "sel": [1.0, 0.0, 0.0, 0.0], "mult": mult},
+			{"skill": "6101", "per_turn": four.duplicate(), "sel": [0.5, 0.5, 0.5, 0.5], "mult": mult},
+			{"skill": "6102", "per_turn": four.duplicate(), "sel": [1.0, 1.0, 1.0, 1.0], "mult": mult},
+			{"skill": "6103", "per_turn": four.duplicate(), "sel": [1.0, 1.0, 1.0, 1.0], "mult": mult},
+		],
+	}
+
+
+# ---------------- 二、生成器零件 ----------------
+func _parts() -> void:
+	# 最大余数：任意权重合计逐位守恒
+	var ok := true
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 607
+	for _i in 200:
+		var n := rng.randi_range(1, 8)
+		var ws: Array = []
+		for _j in n:
+			ws.append(rng.randi_range(1, 300))
+		var tot := rng.randi_range(0, 100000)
+		var r := L.largest_remainder(tot, ws)
+		var s := 0
+		for v in r:
+			s += int(v)
+		ok = ok and s == tot
+	_check("parts.largest_remainder_conserves", ok)
+	# 两列各自守恒（任意形状）
+	var sp := L.split_group(12345, 6789, [{"w": 200, "hp": 150, "atk": 67}, {"hp": 80, "atk": 120}, {"w": 100, "hp": 67, "atk": 150}])
+	_check("parts.split_two_columns_conserve", sp.pool == 12345 and sp.out_total == 6789, sp)
+	# x 是满足 ≥ 的最小整数
+	var tr := _traj22()
+	var tgt := 3000.0
+	var sx := L.solve_x(tr, tgt, 89)
+	_check("parts.solve_x_lower_bound", int(sx.x) > 89 and L.direct_of(tr, int(sx.x)) >= tgt and L.direct_of(tr, int(sx.x) - 1) < tgt, sx)
+	var sx2 := L.solve_x(tr, 100.0, 89)
+	_check("parts.solve_x_below_min_takes_min", int(sx2.x) == 89 and bool(sx2.at_min), sx2)
+	# 直伤与 x 无关（全真伤常数 → 这里用无招轨迹）
+	var flat := {"turns": 8, "phi_atk": 50, "A": 100, "focus_idx": 0, "team": _team(), "addon": {}, "skills": {}, "uses": []}
+	var xmf := L.x_min_of(flat)
+	_check("parts.no_direct_skill_xmin_A1pct", int(xmf.x) == 1 and _has(xmf.flags, "无直伤招"), xmf)
+	var sxf := L.solve_x(flat, 0.0, 1)
+	_check("parts.flat_independent_of_x", _has(sxf.flags, "直伤与 x 无关"), sxf)
+	# 爆发：整招上限 20%，一招 400% 单体（施放很少）打穿 → 封招、x 重解（升）、最后不超
+	var bt := {"turns": 1, "phi_atk": 100, "A": 100, "focus_idx": 0, "team": _team(), "addon": {},
+		"skills": {"9": {"power": 400, "stat": "atk", "hit": "certain", "segments": 1, "conc": 1}, "1": {"power": 100, "stat": "atk", "hit": "certain", "segments": 1, "conc": 1}},
+		"uses": [{"skill": "9", "per_turn": [0.01], "sel": [0.25, 0.25, 0.25, 0.25]}, {"skill": "1", "per_turn": [0.99], "sel": [0.25, 0.25, 0.25, 0.25]}]}
+	var free := L.solve_x(bt, 1500.0, 1)
+	var b0 := L.burst_of(bt, "9", int(free.x))
+	var bm := L.solve_member(bt, 1500.0, 0.0, [20, 100], [])
+	var b1 := L.burst_of(bt, "9", int(bm.x), int(bm.powers.get("9", 400)))
+	_check("parts.burst_over_before", b0 > 20.0, b0)
+	_check("parts.burst_capped_and_resolved", bm.powers.has("9") and int(bm.powers["9"]) < 400 and int(bm.x) > int(free.x) and b1 <= 20.0 + 1e-9 and int(bm.iters) >= 1, [bm, b1])
+	# 随从：从守层者组切、上限 30%
+	var rc := L.retinue_cut(8000, 6250, 4000, 3000, 30)
+	_check("parts.retinue_cap_30", rc.ret_hp == 2400 and rc.ret_out == 1875 and rc.guard_hp == 5600 and rc.guard_out == 4375 and rc.capped, rc)
+	# 召唤预留：每只 10%，生命 n×hp_s 从召唤者扣，出伤 Σout_s×a_k÷目标回合
+	var su := L.summon_reserve(2000, 1000, [4, 2], 8, 10)
+	_check("parts.summon_reserve", su.hp_s == 200 and su.out_s == 100 and su.hp_reserve == 400 and su.hp_left == 1600 and _near(su.out_reserve, 75.0, 1e-9), su)
+	# 耐久：机制超预算只标不压；比例扣血 ≥50% 单列；≥100% 无解
+	var low := L.max_hp_of(1000, 2000.0)
+	_check("parts.mech_overbudget_flag_not_clamped", int(low.mhp) == 50 and _has(low.flags, "机制超预算"), low)
+	var nl := L.max_hp_of(800, 100.0, 0.4)
+	_check("parts.nonlinear_anchor_1333", int(nl.mhp) == 1333 and nl.flags.is_empty(), nl)
+	_check("parts.nonlinear_50_flag", _has(L.max_hp_of(800, 100.0, 0.5).flags, "50%"))
+	_check("parts.nonlinear_100_no_solution", int(L.max_hp_of(800, 100.0, 1.0).mhp) == -1)
+	# 防：r_t 55 → 防 ≈ 81.8% × A；r(f) 1 层 90、30 层 60、31 层 60
+	_check("parts.def_r55", L.defense(1000.0, 55) == 818, L.defense(1000.0, 55))
+	_check("parts.r_floor", L.r_floor(1) == 90 and L.r_floor(30) == 60 and L.r_floor(31) == 60 and L.r_floor(15) == 76, [L.r_floor(1), L.r_floor(15), L.r_floor(30), L.r_floor(31)])
+	_check("parts.r_tier_offset", L.r_tier(30, -5) == 55, L.r_tier(30, -5))
+	# 认档：多前缀按优先级；十分罕见＝罕见＋修饰；认不出按杂兵报警；无前缀但在首领表 → 首领
+	var a := L.tier_of_name("【稀有】【首领】恶魔城主")
+	var b := L.tier_of_name("【十分罕见】鱼人智者")
+	var c := L.tier_of_name("【DOTABOSS】某某")
+	var d := L.tier_of_name("哥布林")
+	var e := L.tier_of_name("某首领", true)
+	_check("parts.tier_priority", a.tier == "boss", a)
+	_check("parts.tier_modifier", b.tier == "uncommon" and "very_uncommon" in b.mods, b)
+	_check("parts.tier_unknown_warn", c.tier == "minion" and _has(c.flags, "认不出档"), c)
+	_check("parts.tier_plain_minion", d.tier == "minion" and d.flags.is_empty(), d)
+	_check("parts.tier_boss_id", e.tier == "boss", e)
+	# 覆盖顺序：① 敌人号 ② 战斗档 ③ 默认 ④ 没有
+	_check("parts.override_levels", int(L.override_of(525, "guardian", 1835).level) == 1 and int(L.override_of(1, "minion", 1).level) == 3
+		and int(L.override_of(1, "minion", 999999).level) == 4, [L.override_of(525, "guardian", 1835).level, L.override_of(1, "minion", 1).level])
+
+
+# ---------------- 三、影子模式 ----------------
+func _state(tianqi: bool) -> XState:
+	var lineup := [1, 2, 8, 9, 10]
+	var s: XState
+	if tianqi:
+		s = XTianqi.start_new_game(3, "jianxian", lineup)
+		XTianqi.take_pending()
+		for id in lineup:
+			XTianqi._joining = true
+			s.add_actor(int(id))
+			XTianqi._joining = false
+	else:
+		s = XState.new_game(3, 1, [8, 9, 10])
+	var legacy := XTianqi.legacy_of("jianxian") if tianqi else 3
+	for i in range(1, 9):
+		s.flags["DCultyL%d" % i] = i == legacy
+	s.map_id = 4
+	XState.current = s
+	return s
+
+
+## 开一场，返回 [八维逐只, last_report]
+func _battle(s: XState, troop: int, on: bool) -> Array:
+	XState.current = s
+	L.ENABLED = on
+	L.last_report = {}
+	seed(607)
+	var lg := XBattleLogic.new()
+	lg.level_roll = 0.0  # 等级浮动固定（不固定时同一场两次开战的八维会差 1.5 倍）
+	lg.setup(troop, s)
+	var ps: Array = []
+	for e in lg.enemies:
+		var row: Array = []
+		for p in 8:
+			row.append(e.param(p))
+		row.append(e.hp)
+		ps.append(row)
+	L.ENABLED = false
+	return [ps, L.last_report.duplicate(true)]
+
+
+func _shadow(reps: Array) -> void:
+	var fx := {}
+	for f in range(1, 37):
+		fx[str(f)] = {"jianxian": _fixture()}
+	var st := _state(true)
+	# 1. 关着：不出报告；开着：八维逐只相等（影子只读）
+	for troop in [458, 465]:
+		var off := _battle(st, troop, false)
+		L.BASE_OVERRIDE = fx
+		var on := _battle(st, troop, true)
+		L.BASE_OVERRIDE = {}
+		var off2 := _battle(st, troop, false)
+		_check("shadow.%d.off_no_report" % troop, (off[1] as Dictionary).is_empty() and (off2[1] as Dictionary).is_empty())
+		_check("shadow.%d.on_report" % troop, not (on[1] as Dictionary).is_empty() and (on[1] as Dictionary).has("enemies"), on[1].keys() if on[1] is Dictionary else on[1])
+		_check("shadow.%d.on_eq_off_params" % troop, off[0] == on[0] and off[0] == off2[0], [off[0], on[0]])
+		reps.append(on[1])
+	# 2. 22 层守层者：认档、新值都出、机制超预算进待判
+	var r22: Dictionary = reps[0]
+	var g22: Dictionary = r22.enemies[0] if not r22.enemies.is_empty() else {}
+	_check("shadow.22.guardian_tier", r22.floor == 22 and str(g22.get("tier", "")) == "guardian", [r22.floor, g22.get("tier")])
+	_check("shadow.22.new_values", g22.get("new") is Dictionary and int(g22.new.mhp) > 0 and g22.new.atk != null, g22.get("new"))
+	_check("shadow.22.pending_mech_over", _pend_has(r22, "机制超预算"), r22.pending)
+	_check("shadow.22.pending_d298", _pend_has(r22, "D298"), r22.pending)
+	var r29: Dictionary = reps[1]
+	var g29: Dictionary = r29.enemies[0] if not r29.enemies.is_empty() else {}
+	_check("shadow.29.guardian_new", r29.floor == 29 and str(g29.get("tier", "")) == "guardian" and g29.get("new") is Dictionary and int(g29.new.mhp) > 0, g29)
+	_check("shadow.29.focus_m", not g29.get("focus", {}).is_empty(), g29.get("focus"))
+	# 3. 缺基准线：不出新值、报「基准线未量」
+	L.BASE_OVERRIDE = {}
+	var nb := _battle(st, 458, true)
+	_check("shadow.no_base_pending", _pend_has(nb[1], "基准线未量") and nb[1].enemies[0].new == null, nb[1].get("pending"))
+	# 4. 罕见混编（非试点层，关 PILOT_ONLY 才跑）：分组、头目权重 200、十分罕见组修饰
+	L.BASE_OVERRIDE = fx
+	st.set_variable(20, 23)  # 修行进度：已过 22 层（非守层者场按修行进度层认层）
+	st.set_variable(20, 12)  # 11 层：不是试点层
+	var skip := _battle(st, 14, true)
+	st.set_variable(20, 23)
+	_check("shadow.pilot_only_skips", str(skip[1].get("skipped", "")) == "非试点层", skip[1].get("skipped"))
+	L.PILOT_ONLY = false
+	for troop in [10, 14]:
+		var mx := _battle(st, troop, true)
+		reps.append(mx[1])
+		var gs: Array = mx[1].get("groups", [])
+		var mg: Dictionary = gs[0] if gs.size() == 1 else {}
+		_check("shadow.mix%d.one_minion_group_uncommon" % troop, str(mg.get("kind", "")) == "minion" and str(mg.get("tier", "")) == "uncommon" and mg.members.size() == 3, gs)
+		if troop == 14:
+			_check("shadow.mix14.very_uncommon_group_mod", "very_uncommon" in mg.get("group_mods", []) and int(mg.split.b_hp) == roundi(float(mg.b_hp) * 1.25), mg)
+		var sp: Dictionary = mg.get("split", {})
+		_check("shadow.mix%d.conserve" % troop, int(sp.get("pool", -1)) == int(sp.get("b_hp", -2)) and int(sp.get("out_total", -1)) == int(sp.get("b_out", -2)), sp)
+	L.PILOT_ONLY = true
+	L.BASE_OVERRIDE = {}
+	# 5. 西游档：开关开着也不跑、八维与关着逐只相等（西游漩涡异化 XRiftAlien 用自己的随机流掷 ×1.5，与本卡无关，比对时先关掉）
+	var was_rift := XRiftAlien.ENABLED
+	XRiftAlien.ENABLED = false
+	var xs := _state(false)
+	L.BASE_OVERRIDE = fx
+	var xoff := _battle(_state(false), 4, false)
+	var xoff2 := _battle(_state(false), 4, false)
+	var xon := _battle(_state(false), 4, true)
+	L.BASE_OVERRIDE = {}
+	_check("xiyou.on_no_report", (xon[1] as Dictionary).is_empty(), xon[1])
+	_check("xiyou.control_off_eq_off", xoff[0] == xoff2[0], [xoff[0], xoff2[0]])
+	_check("xiyou.on_eq_off_params", xoff[0] == xon[0], [xoff[0], xon[0]])
+	_check("xiyou.troop458_on_eq_off", _battle(xs, 458, false)[0] == _battle(xs, 458, true)[0])
+	XRiftAlien.ENABLED = was_rift
+
+
+func _pend_has(rep: Dictionary, word: String) -> bool:
+	for p in rep.get("pending", []):
+		if str(p.what).find(word) >= 0:
+			return true
+	return false
+
+
+func _run() -> void:
+	XMessageBox.auto = true
+	MVInterpreter.fixed_random = 0.5
+	XEnemy.force_roll = 100.0
+	var was := [L.ENABLED, L.PILOT_ONLY]
+	_examples()
+	_parts()
+	var reps: Array = []
+	_shadow(reps)
+	L.ENABLED = was[0]
+	L.PILOT_ONLY = was[1]
+	XEnemy.force_roll = -1.0
+	var out := OS.get_environment("T607_REPORT")
+	if out != "":
+		var f := FileAccess.open(out, FileAccess.WRITE)
+		if f != null:
+			f.store_string("# T607 影子模式新旧对照（基准线为 §2.6.7 示意值，不是实量；新值不当通过）\n\n" + L.report_markdown(reps))
+	var passed := results.filter(func(r): return r.passed).size()
+	for r in results:
+		if not r.passed:
+			print("FAIL ", r.name, " ", r.detail)
+	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": results.size()}))
+	get_tree().quit.call_deferred(0 if passed == results.size() else 1)
