@@ -767,11 +767,14 @@ static func cost(a, skill: Dictionary, c: Dictionary) -> Dictionary:
 static func _cost(a, skill: Dictionary, c: Dictionary) -> Dictionary:
 	if not ENABLED or not (a is XActor) or skill == null or skill.is_empty():
 		return c
-	var pct := minf(_pv(a, "skill_cost"), float(XTianqiAffixTable.affix("skill_cost").get("cap_total", 50)))
-	if pct <= 0.0:
+	var cap := float(XTianqiAffixTable.affix("skill_cost").get("cap_total", 50))
+	var base_pct := _pv(a, "skill_cost")
+	var sig_mp := XTianqiSuits.elem_spell_mp_cost_pct(a, skill)  # T778（#6 秘术绸缎 4 件）：耗蓝元素法术蓝耗 -15% 并入词条 skill_cost 池封顶
+	var mp_pct := minf(base_pct + sig_mp, cap)
+	var tp_pct := minf(base_pct, cap)
+	if mp_pct <= 0.0 and tp_pct <= 0.0:
 		return c
-	var m := 1.0 - pct / 100.0
-	return {"mp": maxi(0, floori(float(c.mp) * m)), "tp": maxi(0, floori(float(c.tp) * m))}
+	return {"mp": maxi(0, floori(float(c.mp) * (1.0 - mp_pct / 100.0))), "tp": maxi(0, floori(float(c.tp) * (1.0 - tp_pct / 100.0)))}
 
 
 ## 异常抵抗：角色被附加有害状态（不含战斗不能）的几率乘数

@@ -1700,10 +1700,10 @@ class SuitTemplateT515(unittest.TestCase):
             (lambda t: t['suits'].__setitem__('183', {'kind': 'atk_final', 'tiers': {'3': {'kind': 'def_reduce'}}}), 'kind 或 tiers 之一'),
             (lambda t: t['suits'].__setitem__('183', {'tiers': {'3': {'kind': 'atk_element', 'element': 'fire'}, '5': {'kind': 'atk_final'}}}), '至多一档攻类'),
             (lambda t: t['suits'].__setitem__('183', {'tiers': {'3': {'kind': 'def_reduce'}, '5': {'kind': 'def_reduce'}}}), '不重复 kind'),
-            (lambda t: t['suits'].__setitem__('181', {'tiers': {'2': {'kind': 'func_state'}}}), '原档里'),
-            (lambda t: t['suits'].__setitem__('181', {'tiers': {'3': {'kind': 'atk_element'}}}), '带元素'),
-            (lambda t: t['suits'].__setitem__('181', {'tiers': {'03': {'kind': 'func_state'}}}), '无前导零'),
-            (lambda t: t['suits'].__setitem__('181', {'tiers': {'３': {'kind': 'func_state'}}}), '无前导零'),
+            (lambda t: t['suits'].__setitem__('183', {'tiers': {'2': {'kind': 'func_state'}}}), '原档里'),
+            (lambda t: t['suits'].__setitem__('183', {'tiers': {'3': {'kind': 'atk_element'}}}), '带元素'),
+            (lambda t: t['suits'].__setitem__('183', {'tiers': {'03': {'kind': 'func_state'}}}), '无前导零'),
+            (lambda t: t['suits'].__setitem__('183', {'tiers': {'３': {'kind': 'func_state'}}}), '无前导零'),
             (lambda t: t['suits'].__setitem__('014', {'kind': 'atk_element', 'element': 'fire'}), '无前导零'),
             (lambda t: t['suits'].__setitem__('169', {'tiers': {'2': []}}), '非空字典列表'),
             (lambda t: t['suits'].__setitem__('169', {'tiers': {'2': [{'kind': 'func_cost'}, {'kind': 'func_cost'}]}}), '不重复 kind'),
@@ -1717,17 +1717,23 @@ class SuitTemplateT515(unittest.TestCase):
                 continue
             self.assertTrue(any(word in b for b in bad), (word, bad))
 
-    def test_t671_signature_interim(self):
-        # T671：2D 招牌套过渡接管表（signature_interim）覆盖全部 9 个 2D ID、不混非 2D、与 suits 零重叠、格式校验与 suits 一致
-        self.assertEqual({int(k) for k in self.t['signature_interim']}, chk.SUIT_SIGNATURES_2D)
+    def test_t778_signatures_formal(self):
+        # T778：2D 十二套招牌套正式表（signatures）覆盖全部 13 个 ID、与 suits 零重叠、全整数、红线与文案完备
+        self.assertEqual({int(k) for k in self.t['signatures']}, chk.SUIT_SIGNATURES_2D)
+        self.assertEqual(len(chk.SUIT_SIGNATURES_2D), 13)
+        self.assertNotIn('signature_interim', self.t)
         cases = [
-            (lambda t: t.pop('signature_interim'), 'signature_interim 是字典'),
-            (lambda t: t['signature_interim'].pop('201'), '覆盖全部 9 个'),
-            (lambda t: t['signature_interim'].__setitem__('14', {'kind': 'atk_element', 'element': 'fire'}), '属于 2D 招牌套'),
-            (lambda t: t['signature_interim'].__setitem__('06', {'kind': 'atk_final'}), '无前导零'),
-            (lambda t: t['signature_interim'].__setitem__('187', {'tiers': {'2': {'kind': 'atk_final'}, '6': {'kind': 'atk_element', 'element': 'fire'}}}), '至多一档攻类'),
-            (lambda t: t['signature_interim'].__setitem__('164', {'kind': 'atk_element'}), '带元素'),
-            (lambda t: t['signature_interim'].__setitem__('187', {'tiers': {'3': {'kind': 'def_reduce'}}}), '原档里'),
+            (lambda t: t.pop('signatures'), 'signatures 是字典'),
+            (lambda t: t.__setitem__('signature_interim', {}), '移除旧过渡段'),
+            (lambda t: t['signatures'].pop('201'), '覆盖全部 13 个'),
+            (lambda t: t['signatures'].__setitem__('14', {'key': 'hongmo', 'name': '误入', 'tiers': {'3': {'atk_final': 10}}, 'desc': {'3': 'x'}}), '属于 2D 招牌套'),
+            (lambda t: t['signatures'].__setitem__('06', {'key': 'mishu', 'name': 'x', 'tiers': {'2': {'atk_all_element': 5}}, 'desc': {'2': 'x'}}), '无前导零'),
+            (lambda t: t['signatures']['12']['tiers']['2'].__setitem__('drop_plus', 12), '掉率 ≤10'),
+            (lambda t: t['signatures']['187']['tiers']['2'].__setitem__('hrg', 6), '回复套 ≤5'),
+            (lambda t: t['signatures']['200']['tiers']['3'].__setitem__('damage_reduction', 16), '守套减承伤 ≤15'),
+            (lambda t: t['signatures']['201']['tiers']['3'].__setitem__('atk_final', 15.5), '正整数'),
+            (lambda t: t['signatures']['187']['tiers'].__setitem__('3', {'hrg': 5}), '原档里'),
+            (lambda t: t['signatures']['201']['desc'].__setitem__('3', ' '), '非空字符串'),
         ]
         for mut, word in cases:
             t = copy.deepcopy(self.t)
