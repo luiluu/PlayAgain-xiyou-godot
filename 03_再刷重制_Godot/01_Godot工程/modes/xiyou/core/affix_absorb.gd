@@ -387,6 +387,8 @@ static func absorb(s: XState, target: Dictionary, material: Dictionary, d: Dicti
 		a.refresh_passive()  # CodexV029.refresh
 	if who != null and not s.members().has(who):
 		who.refresh_passive()  # 红袜子穿在替补身上
+	if sock:
+		XXmasAchievements.on_absorbed(s, target)  # 圣诞 I 卡「满袜」（xmas-integ 接线：三格吸满）
 	for f in listeners:
 		if f is Callable and (f as Callable).is_valid():
 			(f as Callable).call(s, target, slot, {"db": str(d.db), "id": int(d.id)})

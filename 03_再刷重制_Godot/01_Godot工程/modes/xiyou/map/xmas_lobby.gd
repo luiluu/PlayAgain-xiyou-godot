@@ -335,7 +335,7 @@ static func _talk_santa(map_host, s) -> void:
 
 
 static func _run_welcome_gift(map_host, s) -> void:
-	var res := XXmasShop.claim_welcome_gift(s, "", true)
+	var res := XXmasShop.claim_welcome_gift(s, -1, true)
 	if not bool(res.get("ok", false)) and str(res.get("why", "")) == "need_holly_choice":
 		# 抽到冬青棘环：已锁定待领条目，必须四选一定死（不允许取消重掷）
 		var hk := await _pick_holly_trait(map_host, "圣诞老人", false)
@@ -387,7 +387,8 @@ static func _santa_menu(map_host, s) -> void:
 				])
 
 
-static func _pick_holly_trait(map_host, speaker: String, allow_cancel: bool) -> String:
+## 返回 0～3 整数下标（T798／T801 口径，xmas-integ）；可取消时取消返回 -1
+static func _pick_holly_trait(map_host, speaker: String, allow_cancel: bool) -> int:
 	var opts: Array = []
 	for c in XXmasShop.HOLLY_CHOICES:
 		opts.append("%s（%s）" % [str(c.name), str(c.desc)])
@@ -397,8 +398,8 @@ static func _pick_holly_trait(map_host, speaker: String, allow_cancel: bool) -> 
 		cancel_idx = opts.size() - 1
 	var pick := await choose(map_host, opts, ["\\n<%s>为「冬青棘环」选定一条永久特效（选后定死）：" % speaker], cancel_idx)
 	if pick < 0 or pick >= XXmasShop.HOLLY_CHOICES.size():
-		return "" if allow_cancel else str(XXmasShop.HOLLY_CHOICES[0].key)
-	return str(XXmasShop.HOLLY_CHOICES[pick].key)
+		return -1 if allow_cancel else 0
+	return pick
 
 
 static func _shop_flow(map_host, s) -> void:
@@ -423,10 +424,10 @@ static func _shop_flow(map_host, s) -> void:
 		await say(map_host, [["圣诞老人", "【%s】（%s）\n%s\n需要热红酒：%d" % [str(row.name), str(row.slot), str(row.desc), int(row.price)]]])
 		if not _host_ok(map_host):
 			return
-		var holly_choice := ""
+		var holly_choice := -1
 		if int(row.base) == XXmas.ARMOR_HOLLY_RING:
 			holly_choice = await _pick_holly_trait(map_host, "圣诞老人", true)
-			if holly_choice == "":
+			if holly_choice < 0:
 				continue
 		else:
 			var ok_pick := await choose(map_host, ["确认兑换（消耗 %d 热红酒）" % int(row.price), "再看看"])

@@ -362,6 +362,7 @@ static func settle(s, ctx: Dictionary, result: int) -> Dictionary:
 			tw[key] = int(tw.get(key, 0)) + 1
 			if int(ctx.tier) == 2 and (bool(ctx.get("honghuang", false)) or int(ctx.get("save_difficulty", 0)) == 6):  # 明确的天灾或真洪荒
 				r["top3_hard"] = int(r.get("top3_hard", 0)) + 1
+	XXmasAchievements.on_trial_settled(s, info)  # xmas-integ：I 卡伐木工／凛冬之主（原先没人挂 on_trial_end）
 	for cb in _listeners.duplicate():
 		if (cb as Callable).is_valid():
 			(cb as Callable).call(s, info)

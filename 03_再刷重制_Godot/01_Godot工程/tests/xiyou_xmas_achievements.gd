@@ -170,6 +170,8 @@ func _run() -> void:
 	_c("titles_ended_unlocked_only", XXmasAchievements.title_rows().size() == 1 and int(XXmasAchievements.title_rows()[0].id) == 63)
 	XXmas.TODAY_OVERRIDE = "2026-12-24"
 
+	_test_integ_wiring()
+
 	XXmas.reset_clock_overrides()
 	XAchievement.time_override = ""
 	XConfig.achievements().clear()
@@ -179,3 +181,70 @@ func _run() -> void:
 	var passed := results.filter(func(x): return x.passed).size()
 	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": results.size()}))
 	get_tree().quit.call_deferred(0 if passed == results.size() else 1)
+
+
+## xmas-integ 合批联调：九项成就从各卡真实入口触发（原先 XXmasShop 找不存在的 on_event，其余各卡没人调 on_*／check_*）
+func _test_integ_wiring() -> void:
+	XXmas.TODAY_OVERRIDE = "2026-12-24"
+	var s := _new()
+	var ids: Dictionary = XXmas.ACHIEVEMENT_IDS
+	# 进树：大厅经 XXmasShop.notify_achievement("enter_tree")
+	XXmasShop.notify_achievement(s, "enter_tree", {})
+	_c("integ.enter_tree_via_shop_notify", XAchievement.party_has(s, int(ids.enter_tree)))
+	# 熟客：商店逐件兑换（冬青棘环选 0），第 12 件到手时达成
+	XXmas.add_wine(s, 100000)
+	var bought_ok := true
+	for row in XXmasShop.SHOP_ITEMS:
+		var before_last := XAchievement.party_has(s, int(ids.regular))
+		var r := XXmasShop.buy(s, str(row.key), 0 if int(row.base) == XXmas.ARMOR_HOLLY_RING else -1)
+		bought_ok = bought_ok and bool(r.ok) and not before_last
+	_c("integ.regular_on_last_shop_item", bought_ok and XAchievement.party_has(s, int(ids.regular)) and XDesignation.unlocked(64))
+	# 守岁：红袜入包
+	var sock := XXmasShop.grant_stocking(s)
+	_c("integ.vigil_on_stocking", bool(sock.ok) and XAchievement.party_has(s, int(ids.vigil)))
+	# 满袜：红袜三格吸满（H 卡 absorb 成功后调 on_absorbed；这里直接摆三格验分派与计格）
+	var sk: Dictionary = sock.get("item", {})
+	sk[XAffixAbsorb.KEY] = [{"db": "Armors", "id": 1}, null, {"db": "Armors", "id": 2}]
+	XXmasAchievements.on_absorbed(s, sk)
+	var two_not_full := not XAchievement.party_has(s, int(ids.full_stocking))
+	sk[XAffixAbsorb.KEY] = [{"db": "Armors", "id": 1}, {"db": "Armors", "id": 3}, {"db": "Armors", "id": 2}]
+	XXmasAchievements.on_absorbed(s, sk)
+	_c("integ.full_stocking_three_slots", two_not_full and XAchievement.party_has(s, int(ids.full_stocking)))
+	# 圣夜驭者：真合成（两只父坐骑经 XXmasGear.grant 入包）
+	var king := XXmasGear.grant(s, "armor", XXmas.ARMOR_MOUNT_ELK_KING)
+	var sleigh := XXmasGear.grant(s, "armor", XXmas.ARMOR_MOUNT_SLEIGH)
+	var cr := XXmasShop.craft_spirit_mount(s, king, sleigh, true)
+	_c("integ.holy_rider_on_craft", bool(cr.get("ok", false)) and XAchievement.party_has(s, int(ids.holy_rider)), cr.get("why", ""))
+	# 合成回报的 chaos_ids 就是灵影身上真带的三条（XXmasGear.create 用合成事务掷好的 forced_affixes）
+	var spirit: Dictionary = cr.get("item", {})
+	var on_item: Array = (spirit.get("affixIds", []) as Array).map(func(a): return int(a.get("id", 0)))
+	var chaos_ok: bool = (cr.get("chaos_ids", []) as Array).size() == 3
+	for cid in cr.get("chaos_ids", []):
+		chaos_ok = chaos_ok and on_item.has(int(cid))
+	_c("integ.craft_chaos_ids_match_item", chaos_ok, [cr.get("chaos_ids", []), on_item])
+	# 伐木工／凛冬之主：XXmasTrial.settle 胜利分派（败、逃不算）
+	var rc0 := XXmasAchievements.root_clears(s)
+	XXmasTrial.settle(s, {"kind": XXmasTrial.KIND_ROOT, "tier": 0}, 1)
+	XXmasTrial.settle(s, {"kind": XXmasTrial.KIND_ROOT, "tier": 0}, 0)
+	_c("integ.root_clear_counts_wins_only", XXmasAchievements.root_clears(s) == rc0 + 1)
+	XXmasTrial.settle(s, {"kind": XXmasTrial.KIND_TOP, "tier": 2, "honghuang": false, "save_difficulty": 3}, 0)
+	var soft_no := not XAchievement.party_has(s, int(ids.winter_lord))
+	XXmasTrial.settle(s, {"kind": XXmasTrial.KIND_TOP, "tier": 2, "honghuang": true, "save_difficulty": 3}, 0)
+	_c("integ.winter_lord_top3_hard_only", soft_no and XAchievement.party_has(s, int(ids.winter_lord)))
+	# 满身红装：XEquipment.change 换上礼物袋＋五件套装防具后达成
+	var a: XActor = s.actor(8)
+	a.change_level(99)
+	var suit: Array = [XXmasGear.grant(s, "weapon", XXmas.SUIT_WEAPON_ID)]
+	for b in XXmas.SUIT_ARMOR_IDS:
+		suit.append(XXmasGear.grant(s, "armor", int(b)))
+	var changed := []
+	for it in suit:
+		var slot := -1
+		var slots: Array = a.equip_slots()
+		for i in range(slots.size()):
+			if int(slots[i]) == int(it.get("etypeId", 0)):
+				slot = i
+				break
+		changed.append(slot >= 0 and XEquipment.change(s, a, slot, it))
+	_c("integ.all_red_on_equip_change", not changed.has(false) and XAchievement.party_has(s, int(ids.all_red)), changed)
+

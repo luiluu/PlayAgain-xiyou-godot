@@ -1024,12 +1024,16 @@ func _test_lobby_phases_and_in_map_rollover() -> void:
 		and m1.xmas_fx != null and m1.xmas_fx.tree_is_alive(), ids_santa)
 	# 与圣诞老人首次对话：含红袜提醒＋发见面礼（离开菜单选项按菜单末尾）
 	var s_santa := XState.current
+	# xmas-integ：进树成就「树下来客」真发奖（热红酒少量）；见面礼按增量比
+	var wine_before_santa := XXmas.wine(s_santa)
+	check("lobby.tree.enter_tree_ach_really_granted", wine_before_santa == int(XXmasAchievements.ROWS.enter_tree.wine)
+		and XAchievement.party_has(s_santa, int(XXmas.ACHIEVEMENT_IDS.enter_tree)), wine_before_santa)
 	var santa_t1 := _join(await _talk(m1, XXmasLobby.SANTA_EV, [3]))  # 若抽到冬青棘环，下面也会兼容处理
 	if not XXmasShop.welcome_gift_claimed(s_santa):
 		# 万一抽到冬青棘环，首答选了 3（第四条特效），下一答退出菜单
 		santa_t1 += "\n" + _join(await _talk(m1, XXmasLobby.SANTA_EV, [3]))
 	check("lobby.santa.first_gift_and_reminder", XXmasShop.welcome_gift_claimed(s_santa)
-		and santa_t1.contains("23:30") and santa_t1.contains("红袜子") and XXmas.wine(s_santa) == XXmasShop.WELCOME_WINE, santa_t1)
+		and santa_t1.contains("23:30") and santa_t1.contains("红袜子") and XXmas.wine(s_santa) - wine_before_santa == XXmasShop.WELCOME_WINE, santa_t1)
 
 	# 2.4 在图跨段到收尾期 01-03：树变枯萎残树，圣诞老人仍在；老人只留兑换和离开（不含合成），合成留在残树（R1 P3-2）
 	XXmas.TODAY_OVERRIDE = "2027-01-03"
@@ -1346,14 +1350,22 @@ func _test_welcome_gift_and_shop() -> void:
 	# 3.3 冬青棘环（8206）四选一：未选返回 need_holly_choice 零扣酒；选定后定死写入 meta
 	var s_holly := _new_xiyou_save()
 	XXmas.add_wine(s_holly, 100)
-	var bh_cancel := XXmasShop.buy(s_holly, "armor:8206", "")
+	var bh_cancel := XXmasShop.buy(s_holly, "armor:8206", -1)
 	check("shop.holly.cancel_zero_cost", not bool(bh_cancel.ok) and str(bh_cancel.why) == "need_holly_choice"
 		and XXmas.wine(s_holly) == 100 and XXmasShop.left(s_holly, "armor:8206") == 1)
-	var bh_ok := XXmasShop.buy(s_holly, "armor:8206", "vortex_tentacle")
+	var bh_ok := XXmasShop.buy(s_holly, "armor:8206", 3)
+	# xmas-integ：统一 T798／T801 口径 meta.xmas_holly＝0～3 整数（漩涡触角＝3），不再写 xmas_holly_trait
 	check("shop.holly.selected_saved", bool(bh_ok.ok) and XXmas.wine(s_holly) == 0
-		and str(bh_ok.item.meta.get("xmas_holly_trait", "")) == "vortex_tentacle"
-		and int(bh_ok.item.meta.get("xmas_holly_state", 0)) == XXmas.STATE_HOLLY_BASE + 3
+		and bh_ok.item.meta.get(XXmasGear.META_HOLLY) is int and int(bh_ok.item.meta.get(XXmasGear.META_HOLLY)) == 3
+		and XXmasGear.holly_choice(bh_ok.item) == 3 and not bh_ok.item.meta.has("xmas_holly_trait")
+		and int(bh_ok.holly_choice) == 3
 		and bool(bh_ok.item.meta.get(XXmas.PUSH_DCT, false)) and int(bh_ok.item.price) == 0, bh_ok)
+	# 旧口径兼容：英文键／中文名入参与旧 meta 字符串都映射到同一下标；坏值不算选定
+	check("shop.holly.legacy_string_compat", XXmasShop.holly_index("vortex_tentacle") == 3 and XXmasShop.holly_index("暖炉余温") == 1
+		and XXmasShop.holly_index(4) == -1 and XXmasShop.holly_index(-1) == -1 and XXmasShop.holly_index("bogus") == -1
+		and XXmasGear.holly_choice({"meta": {"xmas_holly_trait": "candy_stash"}}) == 2
+		and XXmasGear.holly_choice({"meta": {"xmas_holly": "coal_toss"}}) == 0
+		and XXmasGear.holly_choice({"meta": {"xmas_holly": 9}}) == -1)
 
 	# 3.4 余额不足不扣酒、不占库存
 	var b_poor := XXmasShop.buy(s_holly, "weapon:4101")
@@ -1530,7 +1542,7 @@ func _test_atomic_mount_craft_and_rollback() -> void:
 	var shop_txt := _join(await _talk(mshop, XXmasLobby.SANTA_EV, [0, 7, 4, 7, 1, 12, 3]))
 	var holly_items := sshop.gear.filter(func(g): return int(g.get("base", 0)) == XXmas.ARMOR_HOLLY_RING)
 	check("shop.dialogue_holly_cancel_then_buy", holly_items.size() == 1
-		and str(holly_items[0].meta.get("xmas_holly_trait", "")) == "hearth_warmth"
+		and XXmasGear.holly_choice(holly_items[0]) == 1
 		and XXmas.wine(sshop) == 50 and XXmasShop.left(sshop, "armor:8206") == 0, [shop_txt, XXmas.wine(sshop)])
 	await _close_map(mshop)
 

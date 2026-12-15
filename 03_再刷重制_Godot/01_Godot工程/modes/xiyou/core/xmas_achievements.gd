@@ -197,3 +197,62 @@ static func check_full_stocking(s, filled: int) -> bool:
 ## 圣诞记录读取（给成就页或测试）：本档累计树根通关数
 static func root_clears(s) -> int:
 	return int(XXmas.flag(s, "root_clears", 0))
+
+
+# ==== 各卡事件接线（xmas-integ 合批联调：原先九项入口在正式代码里没有任何调用方） ====
+
+## XXmasShop.notify_achievement 的事件键 → 本类入口（B 卡：进树、商店／见面礼、红袜、合成）
+## - enter_tree：大厅树第一次互动；shop_owned：商店兑换或见面礼每得一件（payload.kind／base）；
+## - regular：B 卡在「商店全收齐」时发，这里按已购账把每件补登一次（幂等）；vigil：红袜真实入包；holy_rider：灵影合成成功
+static func on_shop_event(s, event_key: String, payload: Dictionary = {}) -> void:
+	if not XXmas.ENABLED or not XXmas.is_xiyou_save(s):
+		return
+	match event_key:
+		"enter_tree":
+			on_enter_tree(s)
+		"shop_owned":
+			on_shop_gear_owned(s, str(payload.get("kind", "")), int(payload.get("base", 0)))
+		"regular":
+			for e in XXmas.SHOP_EQUIP_BASES:
+				if XXmasShop.bought(s, _shop_key(str(e.kind), int(e.base))) > 0:
+					on_shop_gear_owned(s, str(e.kind), int(e.base))
+		"vigil":
+			on_stocking_obtained(s)
+		"holy_rider":
+			on_holy_rider(s)
+
+
+## D 卡 XXmasTrial.settle 结束时调（info＝开战上下文＋result：0 胜）：树根累计（伐木工）、树顶第三档天灾／洪荒（凛冬之主）
+static func on_trial_settled(s, info: Dictionary) -> void:
+	if not XXmas.ENABLED or not XXmas.is_xiyou_save(s) or int(info.get("result", -1)) != 0 or info.is_empty():
+		return
+	if str(info.get("kind", "")) == XXmasTrial.KIND_ROOT:
+		on_root_clear(s)
+	elif str(info.get("kind", "")) == XXmasTrial.KIND_TOP:
+		var hard := bool(info.get("honghuang", false)) or int(info.get("save_difficulty", 0)) == 6
+		on_top_clear(s, int(info.get("tier", -1)), hard)
+
+
+## C 卡换装（XEquipment.change 成功后）调：这名角色身上实穿的圣诞件够不够「满身红装」
+static func on_equip_changed(s, a) -> void:
+	if not XXmas.ENABLED or not XXmas.is_xiyou_save(s) or a == null:
+		return
+	var worn := []
+	for e in a.raw_equip_list():
+		if e is Dictionary and not e.is_empty() and XXmas.is_xmas_gear(e):
+			worn.append({"kind": str(e.get("kind", "")), "base": int(e.get("base", 0))})
+	if worn.size() >= 1 + XXmas.SUIT_ARMOR_IDS.size():
+		check_all_red(s, worn)
+
+
+## H 卡 XAffixAbsorb.absorb 成功写槽后调：红袜子已吸的格数（前三格里非空的）
+static func on_absorbed(s, target) -> void:
+	if not XXmas.ENABLED or not XXmas.is_xiyou_save(s) or not XXmas.is_stocking(target):
+		return
+	var filled := 0
+	var rows: Array = XAffixAbsorb.absorptions(target)
+	for i in range(mini(rows.size(), 3)):
+		if rows[i] is Dictionary:
+			filled += 1
+	check_full_stocking(s, filled)
+
