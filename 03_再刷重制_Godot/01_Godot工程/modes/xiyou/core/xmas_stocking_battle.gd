@@ -99,7 +99,7 @@ static func after_guard(logic) -> void:
 		var saved: XActor = p.saved
 		var w: XActor = p.wearer
 		var logs: Array = st.logs
-		logs.append({"type": "battle_text", "text": "【平安夜】红袜子替 %s 挡下了致命一击！" % saved.display_name()})
+		logs.append({"type": "battle_text", "text": "【平安夜】圣诞老人的红袜子替 %s 挡下致命一击，全队生命得以回复！" % saved.display_name()})
 		for a in logic.actors:
 			if not (a is XActor) or not a.is_alive():
 				continue
