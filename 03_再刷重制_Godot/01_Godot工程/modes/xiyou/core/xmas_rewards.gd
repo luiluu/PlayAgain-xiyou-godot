@@ -150,7 +150,7 @@ static func extra_drops(logic) -> Array:
 			if e.hidden or e.is_alive() or e.zq_trial_loot or not XEnemy.boss_id(int(e.enemy_id)):
 				continue
 			var sid: String = logic.stable_id(e)
-			var sub: XRandomStream = logic.random.reward_for(sid + "|xmas_extra")
+			var sub: XRandomStream = logic.random.xmas_for(sid + "|xmas_extra")
 			var rolled := []
 			for c in logic.drop_chances(e):
 				if c.has("sig") or bool(c.get("xmas_sure", false)):
@@ -194,7 +194,7 @@ static func uplift_new(logic, from: int) -> void:
 		var item = s.gear[i]
 		if not item is Dictionary or XXmasGear.is_xmas(item) or not XQuality.has_quality(item) or XQuality.grade(item) >= GRADE_IMMORTAL:
 			continue
-		if logic.random.reward_for("xmas_uplift").next_float("xmas_uplift", str(item.get("instanceId", i))) < UPLIFT_CHANCE:
+		if logic.random.xmas_for("xmas_uplift").next_float("xmas_uplift", str(item.get("instanceId", i))) < UPLIFT_CHANCE:
 			uplift_item(item)
 
 
@@ -258,7 +258,7 @@ static func battle_drops(logic) -> Array:
 		var key := str(m.key)
 		var n := int(m.n)
 		var before := pity_of(s, key)
-		var hit: bool = logic.random.reward_for("xmas|" + key).next_float("xmas_mount", key) < 1.0 / float(n)
+		var hit: bool = logic.random.xmas_for("xmas|" + key).next_float("xmas_mount", key) < 1.0 / float(n)
 		var by_pity := false
 		if not hit and before + 1 >= n:
 			hit = true
