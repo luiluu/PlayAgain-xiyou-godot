@@ -7,7 +7,7 @@ extends Node2D
 ## 1. 自动注册进 XXmasRecords（无须改动 xdb.gd）：
 ##    - 提供静态 xmas_register_lobby() 供 XXmasRecords 自动发现；
 ##    - 严格使用保留事件号 84～87（避让原版 1～77、庆典 78～81、洪荒碑 82、黑池 83、漩涡 201～210）；
-##    - 站位全部位于方桌大厅东侧空地，远离异化中心 (14,19) 6 格圈，且不改动任何原图块与原 BGM。
+##    - 站位全部位于方桌大厅西侧冰区空地，远离异化中心 (14,19) 6 格圈，且不改动任何原图块与原 BGM。
 ## 2. 按阶段显示与交互：
 ##    - 12-19 及以前 / 非西游档 / 关开关：零事件、零节点、Map004 一个字节不改；
 ##    - 12-20～12-23（PHASE_PRE_SANTA）：诡异圣诞树（84、87）＋树旁预告（86）；树可进树根／树顶（联调 D 卡 XXmasTrial）；
@@ -24,16 +24,18 @@ static var ENABLED := true
 const MAP_ID := XXmas.LOBBY_MAP_ID
 const TS := 48
 
-## 站位（西侧冰蓝地块，对齐 T805 四阶段大厅摆位；树根视觉锚点 (216, 808)，交互与阻挡格留出 (4,16)／(5,16) 通往西门 EV29「塔外」及西墙 NPC，四阶段实心底图支撑率 ≥99%、远离异化中心 (14,19) 6 格圈）
-const TREE_CELL := Vector2i(5, 15)      # XXmas.EV_TREE (84)：诡异圣诞树／枯萎残树主格
-const TREE_CELL_R := Vector2i(6, 15)    # XXmas.EV_EXTRA_FIRST (87)：树身右格占位（双格底座，两侧均可交互）
+## 站位（西侧冰蓝地块，T807 R1 在 T805 (216, 808) 基础上右移 2 格至 (312, 808)，使残树完全避开西墙绪绪 (4,15) 且交互与阻挡格留出 (5,15) 与 (4,16)／(5,16) 西门 EV29「塔外」通道，四阶段实心底图支撑率 ≥99%、远离异化中心 (14,19) 6 格圈）
+const TREE_CELL := Vector2i(6, 15)      # XXmas.EV_TREE (84)：诡异圣诞树／枯萎残树主格
+const TREE_CELL_R := Vector2i(7, 15)    # XXmas.EV_EXTRA_FIRST (87)：树身右格占位（双格底座，两侧均可交互）
 const SANTA_CELL := Vector2i(8, 16)     # XXmas.EV_SANTA (85)：圣诞老人（12-24～01-05；树东侧空地，不压树冠与根部）
 const NOTICE_CELL := Vector2i(7, 17)    # XXmas.EV_NOTICE (86)：树旁木牌预告（12-20～12-23；树东南侧空地）
 
-## T805 四阶段大厅西侧冰区摆位（Kyo 12-15 定稿）：两态共用树根像素锚点 (216, 808)
-const TREE_ROOT_ANCHOR := Vector2(216.0, 808.0)
-const TREE_ALIVE_TOPLEFT := Vector2(48.0, -4.0)     # lobby_eerie_tree.png（336×816）
-const TREE_STUMP_TOPLEFT := Vector2(96.0, 621.0)    # lobby_eerie_tree_remnant.png（240×192）
+## T805 四阶段大厅西侧冰区摆位（T807 R1 右移 2 格避开西墙 NPC）：两态共用树根像素锚点 (312, 808)
+const TREE_ROOT_ANCHOR := Vector2(312.0, 808.0)
+const TREE_ALIVE_TOPLEFT := Vector2(144.0, -4.0)     # lobby_eerie_tree.png（336×816）
+const TREE_STUMP_TOPLEFT := Vector2(192.0, 621.0)    # lobby_eerie_tree_remnant.png（240×192）
+## 树／残树绘制在角色层下方（z=-2：高于地表与四阶变身提层 -4，低于底层事件 -1 与 NPC／玩家 0），避免遮挡西墙原有 NPC 与通行玩家
+const TREE_Z_INDEX := -2
 
 const TREE_EV := XXmas.EV_TREE
 const TREE_EV_R := XXmas.EV_EXTRA_FIRST
@@ -596,8 +598,9 @@ func setup(map: XMapScene) -> void:
 	_santa_tex = tex_of(SANTA_FILE)
 	_notice_tex = tex_of(NOTICE_FILE)
 	_snow_tex = tex_of(SNOW_FILE)
-	# 树／残树按 T805 树根像素锚点 (216, 808) 排序：y<=15（768）在树后被树冠遮挡，y>=16（816，含西门通道）在树根前可见
+	# 树／残树按 T805 树根像素锚点 (216, 808) 定位，放在角色层下方（TREE_Z_INDEX = -2），确保西墙 NPC（仓库管理员／人族首领／求道者／绪绪）与玩家完整可见
 	_tree_node = _deco(Vector2(0.0, TREE_ROOT_ANCHOR.y), _draw_tree)
+	_tree_node.z_index = TREE_Z_INDEX
 	# 圣诞老人已有 $santa_walk.png 时由 SANTA_EV 原生 MVEvent 渲染（3×4 行走图＋对话转向），仅在无贴图占位模式画 _santa_node
 	if (_phase == XXmas.PHASE_SANTA or _phase == XXmas.PHASE_GRACE) and _santa_tex == null:
 		_santa_node = _deco(Vector2(0.0, float((SANTA_CELL.y + 1) * TS)), _draw_santa)
