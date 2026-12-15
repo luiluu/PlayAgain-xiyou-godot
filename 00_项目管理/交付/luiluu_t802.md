@@ -173,3 +173,37 @@
 - `f965b4223` T802 R1 P2-1/P2-2
 - `7bee2960f` T802 R1 P3-1～4
 - `34a49afd2` R1 交付单；`fef250f61` 合入 T801 R2 交付单（b26ca14e1）
+
+## R2 返修（cc Opus 5.5＋medium，2026-12-15）
+
+依据私密仓 `协作交接/核查报告/T802_复核.md` R1 节（ea3391d4，小A 退回：P2-2 剩一处，新增 P3-8）。天启篇零改动。
+
+### P2-2 残余：圣诞回合初恢复的人补进本回合顺序
+
+- 根因（复核原话）：第 2 回合起 `_make_action_orders` 直接拿上回合的 `next_order` 当本回合顺序，上回合挂冻枝／倒下的人早被 `_clear_unable` 剔掉；回合初断枝解冻、姜饼人复活之后没人把他们补回 `current_order`，白丢一回合。
+- `battle_logic.gd::_start_turn_body`：圣诞回合初挂点（姜饼人复活 → 古树挂人 → 雪原冲撞 → 断枝同步）之前用 `_xmas_unable_actors()` 记下当时动不了的我方；`_make_action_orders()` 之后 `_xmas_reinsert()` 对其中恢复了行动能力、又不在 `current_order` 里的人调 `_insert_orders`（照原版醒来补排的写法，插在队尾，次数照 `make_action_times`）。
+- 范围：只在西游档、第 2 回合起（`_orders_made`）才记；记和补之间只夹着这四个圣诞挂点，所以补进来的只会是圣诞机制救起来的人。原版其他复活／解冻（号卷五号、丹书铁券在挂点之前，照旧沿用上回合顺序）出手时机不动；没人被救起时不掷随机数。天启篇档 `is_xiyou_save` 为假，恒空。
+
+### P3-8 强制行动之影帧不连带坐骑开关
+
+- `xmas_mount_battle.gd::forced_begin` 改判 `_order_ok`（西游档＋圣诞装备总开关）开 F 卡之影帧；鹿角帧只在 `_logic_ok`（含坐骑开关）时开，`forced_end` 按帧里有没有鹿角字段还原。默认全开时行为不变。
+
+### 专项（`tests/xiyou_xmas_mount_battle.gd`）
+
+- 原 `r1.dog_breaks_branch_in_order`（`current_order or next_order`）收严为 `r2.dog_breaks_branch_in_current`：种子 2000～2039 里凡是雪原冲撞断了第 1 回合那根冻枝的，被挂队员都要解冻并在本回合 `current_order` 里。
+- `r2.two_dog_*`：2 人队同样扫种子 2000～2039，还要不判败北。（复核说的 seed 2015 是小A 探针的摆法；本专项摆法下 2 人队是 2032 命中，同一种情形。）
+- `r2.ginger_*`：普通西游战穿姜饼人的队员第 1 回合被敌人打死（真走 `execute_hp_damage`＋`_sync_orders`，不在两个顺序里）→ 回合末登记 → 第 2 回合开始复活 → 在 `current_order`、`next_order` 里，并且本回合真出手。
+- `r2.non_xmas_revive_unchanged`：对照，不是圣诞机制、在挂点之前就站起来的人不补排（照原版）。
+- `r2.forced_mount_off_shadow_frame`：单关坐骑开关时强制行动照样开之影新帧、不碰鹿角帧，收尾还原。
+- 反向验证：去掉 `_xmas_reinsert` 调用、`xmas_mount_battle.gd` 换回 R1，专项 85/90，五条转红（断枝命中的种子全不在 current_order、2 人队 2032、姜饼人两条、P3-8）；换回后 90/90。
+
+### R2 验证
+
+- 本机（`并行测试.py --jobs 2 --full`，Godot 并发 2）：`xiyou_xmas_mount_battle` 90/90、`xiyou_xmas_gear_battle` 65/65、`xiyou_otb` 34/34、`xiyou_battle_state_batch` 54/54、`xiyou_xmas_trial` 70/70。
+- `语法检查.py` 1467 个 .gd 0 问题；`发行空壳.py check` 116 脚本／1284 函数都有。
+- 选测（`检查.sh --affected c5227d211 --cloud`）：非 Godot 检查全过；云端快照提交 2392575f8，442 个场景、16 片全部通过，最长一片 16.3 分钟，`xiyou_xmas_rewards` 偶发（并行失败、单跑通过）。第一次 wait 撞上 GitHub 连接重置报失败，同一提交重新 `云端选测.py wait` 拿到结果。运行页 https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/49603707795
+
+### R2 提交
+
+- `76d9ca8b6` T802 R2 P2-2／P3-8＋专项
+- 本节交付单
