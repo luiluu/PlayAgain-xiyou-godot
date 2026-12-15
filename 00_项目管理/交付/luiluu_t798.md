@@ -86,3 +86,28 @@
 
 - `d57fa8c94` T798 圣诞C：常驻装备定义、全职业、D370 难度适应豁免、两武器互斥、绑定三口拒收（天启篇零影响）
 - `296f60e2f` T798 圣诞C：D370 开格只在身上或背包有豁免件时（无活动路径坐骑／形态格照旧封着）
+
+## R1 返修（复核 `协作交接/核查报告/T798_复核.md`，小o 退回：P2 两条、P3 两条）
+
+- 执行：cc（Opus＋medium，P8，原执行方续修）。提交 d8db2c1d4。
+- **P2-1（正式读档保留两把活动武器）**：新增 `XXmasGear.after_load(s)`，在 `XState.from_dict` 里 `_become_current(s)` 之后、各模块 `after_load` 之前调一次。西游档：对每个角色调已有的 `release_conflict`，两个武器栏同时是 4101／4102 时只留排在前面的一把，另一把原样（实例号、词条、绑定不动）退回背包，并 `refresh_passive`。左右手两种顺序都只留前一把；收敛后再存再读不再卸、背包不重复（幂等）。
+- **P2-2（启封档穿戴栏已有的复制活动件参与面板）**：同一个 `after_load`，目标档不是西游档时，把穿戴栏里的活动件卸下退回背包（不删，实例号保留；背包里照旧拒穿、拒卖），不参与面板。
+- 只动活动件，不走 `release_unequippable`（避免触发普通装备的历史卸装行为）；公共签名不变；天启篇正常档没有活动件，`after_load` 是空操作。
+- 专项 `xiyou_xmas_gear` 42 → 76 项，新增两组都走真实 `XSave.save`／`XSave.load_slot`（`tq_save_kit` 临时目录）：
+  - `_test_load_conflict`：紫霞（70，职业双持）两把武器直塞两个武器栏造旧档，圣诞树在前／礼物袋在前两种顺序 × 冷读（current＝null）／局中读两种入口：留前一把（实例号对）、后一把以原实例号与原词条进背包、`equip_list` 只剩一把；再 `roundtrip` 幂等、`after_load` 再调为空。
+  - `_test_tq_load_copy`：启封真开局存档，`edit_raw` 往头部空栏塞一件西游帽子副本，西游档局中读启封／空档冷读两种入口：头部栏空、`equip_list` 无活动件、八项 `param_plus` 与没塞副本的同档一致、副本以原实例号进背包且不能穿不能卖。
+  - 反向验证：临时去掉 `from_dict` 里的调用，专项失败（`load_conflict_*` 一串 FAIL），恢复后通过。
+- **P3-1（数值、词池占位）、P3-2（玩家可见文字待小A 审）**：不是本卡能顺手定的，照原「要 Kyo 定」第 1～3 条和交接板说明，不改；文字审仍待派小A。
+
+### 动了的共用函数（R1）
+
+| 函数 | 调用方 | 结论 |
+| --- | --- | --- |
+| `XState.from_dict` | 读档唯一入口（`XSave._load_data` 等，签名不变） | 新增一行 `XXmasGear.after_load(s)`：只在穿戴栏有活动件时动作（西游档仅两把活动武器同穿时），其余存档空操作。 |
+| `XXmasGear.after_load`（新） | 1 处（`git grep -n 'XXmasGear.after_load' -- '*.gd'`，不含 tests） | 只 `from_dict` 调。 |
+
+### 验证（R1）
+
+- 本机（`--audio-driver Dummy`，并行 2）：`xiyou_xmas_gear` 76/76、`xiyou_equipment` 1254/1254、`xiyou_tianqi_save` 82/82、`xiyou_save_cold_load` 27/27（日志 `04_验证/本地结果/并行测试/` 最新批）。
+- `语法检查.py`：1457 个 .gd，0 个问题；`发行空壳.py check`：116 个脚本、1284 个函数都有。
+- 云端选测 `--affected`（基准 cc2cab3ef，833 个场景、11 片）：通过，833 个场景、16 片，最长一片 16.1 分钟；偶发 `xiyou_star_warehouse`（并行失败、单跑通过，算通过，复核报告本机 99/99）。运行页 https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/49526612851
