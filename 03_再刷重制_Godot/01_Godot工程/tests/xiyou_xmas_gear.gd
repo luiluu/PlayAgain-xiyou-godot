@@ -188,10 +188,12 @@ func _test_all_class_and_seal() -> void:
 	var pet_slot := _slot_of(a, 18)
 	_check("seal_1691_on", sealed.has(16) and sealed.has(19), sealed)
 	_check("d370_exempt_wear", a.can_equip(insts[12]) and a.can_equip(insts[16]) and a.can_equip(shadow) and not a.can_equip(normal_mount))
+	_check("d370_slots_closed_without_exempt", (mount_slot < 0 or not XEquipment.can_change(a, mount_slot)) and (form_slot < 0 or not XEquipment.can_change(a, form_slot)))
+	xy.gear.append(insts[12])
+	xy.gear.append(shadow)
 	_check("d370_slots_open_only_16_19", (mount_slot < 0 or XEquipment.can_change(a, mount_slot)) and (form_slot < 0 or XEquipment.can_change(a, form_slot))
 		and (pet_slot < 0 or not XEquipment.can_change(a, pet_slot)), [mount_slot, form_slot, pet_slot])
 	if mount_slot >= 0:
-		xy.gear.append(insts[12])
 		_check("d370_change_mount", XEquipment.change(xy, a, mount_slot, insts[12]) and is_same(a.equips[mount_slot], insts[12]))
 		a.release_unequippable()
 		_check("d370_release_keeps", is_same(a.equips[mount_slot], insts[12]))

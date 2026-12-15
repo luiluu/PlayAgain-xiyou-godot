@@ -397,9 +397,21 @@ static func seal_ok(a, etype: int, item = null) -> bool:
 		return false
 	if item is Dictionary and not item.is_empty() and not XXmas.is_seal_1691_exempt(item):
 		return false
-	if item == null and not _has_exempt_slot(etype):
-		return false
+	if item == null and (not _has_exempt_slot(etype) or not _owns_exempt(a, etype)):
+		return false  # 问格子开不开：没有豁免件时照旧封着（无活动路径零变化）
 	return only_seal_1691(a, etype)
+
+
+## 身上或当前档背包里有没有这一格的豁免件（之影、活动坐骑）
+static func _owns_exempt(a, etype: int) -> bool:
+	var pools: Array = [a.equips]
+	if XState.current != null:
+		pools.append(XState.current.gear)
+	for list in pools:
+		for e in list:
+			if e is Dictionary and int(e.get("etypeId", 0)) == etype and XXmas.is_seal_1691_exempt(e):
+				return true
+	return false
 
 
 static func _has_exempt_slot(etype: int) -> bool:
