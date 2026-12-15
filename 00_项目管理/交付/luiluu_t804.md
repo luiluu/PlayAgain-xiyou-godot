@@ -63,4 +63,4 @@
 ## 验证
 
 本机（均 `--audio-driver Dummy`）：`xiyou_xmas_achievements` 41/41；`xiyou_achievement` 56/56；`xiyou_designation` 24/24；`xiyou_designation_plate` 2/2；`xiyou_xmas_core` 50/50；`xiyou_fest_reward` 56/56；语法检查 0 问题；发行空壳通过。
-无截图。云端选测：见下（待填）。
+无截图。云端选测：通过，19 个场景分 4 片，提交 6cbd6c7cf（运行 49515076842，`云端选测.py wait` 前台等到结束）。
