@@ -453,3 +453,34 @@ static func release_conflict(a) -> Array:
 			a.equips[i] = null
 			XActor.read_touch()
 	return removed
+
+
+# ==== 读档收敛（T798 R1：复核 P2-1、P2-2） ====
+
+## XState.from_dict 末尾（_become_current 之后、各模块 after_load 之前）调一次，只动活动件，普通装备不碰：
+## - 西游档：同一角色两个武器栏同时穿着天灾圣诞树和礼物袋（旧档或别的入口留下的）→ 只留排在前面的一把，
+##   另一把原样（实例号、词条、绑定都不动）退回背包。左右手哪种顺序都留前一把；收敛后再读是空操作（幂等）。
+## - 启封档、空档（不是西游档）：穿戴栏里的活动件（复制件、异常记录）一律卸下退回背包，不参与面板；背包里照旧拒穿、拒卖。
+## 不走 release_unequippable：那条会顺带按原版规则卸普通装备（历史卸装行为），这里只收敛到活动件。返回本次卸下的件。
+static func after_load(s) -> Array:
+	var out := []
+	if not ENABLED or not s is XState:
+		return out
+	var xiyou := XXmas.is_xiyou_save(s)
+	for a in s.actors.values():
+		var removed := []
+		if xiyou:
+			removed = release_conflict(a)
+		else:
+			for i in a.equips.size():
+				var e = a.equips[i]
+				if e is Dictionary and not e.is_empty() and XXmas.is_xmas_gear(e):
+					removed.append(e)
+					a.equips[i] = null
+		if removed.is_empty():
+			continue
+		s.gear.append_array(removed)
+		XActor.read_touch()
+		a.refresh_passive()
+		out.append_array(removed)
+	return out

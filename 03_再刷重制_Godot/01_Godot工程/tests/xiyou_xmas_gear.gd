@@ -11,10 +11,11 @@ func _ready() -> void:
 	_run.call_deferred()
 
 
-func _check(label: String, ok: bool, detail = null) -> void:
+func _check(label: String, ok: bool, detail = null) -> bool:
 	results.append({"name": label, "passed": ok})
 	if not ok:
 		print("FAIL ", label, " ", JSON.stringify(detail).left(1000))
+	return ok
 
 
 func _all_bases() -> Array:
@@ -261,6 +262,96 @@ func _test_save_roundtrip() -> void:
 	XXmas.reset_clock_overrides()
 
 
+## R1 P2-1：真实先天双持角色（紫霞 70）同时穿两把活动武器的旧档，走 XSave.save／load_slot 正式读档：
+## 左右手两种顺序都只留前一把，另一把原实例号退回背包；再存再读不再变（幂等）；冷读与局中读都收敛
+func _test_load_conflict() -> void:
+	for order in [["tree", "bag"], ["bag", "tree"]]:
+		var tag := "load_conflict_%s_first" % order[0]
+		var xy := XState.new_game(3, 1, [70])
+		XState.current = xy
+		var a: XActor = xy.actor(70)
+		a.change_level(99)
+		var w := {"tree": XXmasGear.grant(xy, "weapon", XXmas.WEAPON_TREE), "bag": XXmasGear.grant(xy, "weapon", XXmas.WEAPON_GIFT_BAG)}
+		var first: Dictionary = w[order[0]]
+		var second: Dictionary = w[order[1]]
+		var ws := []
+		var slots := a.equip_slots()
+		for i in slots.size():
+			if int(slots[i]) == 1:
+				ws.append(i)
+		if not _check(tag + "_dual_actor", a.is_dual_wield() and ws.size() >= 2, [a.is_dual_wield(), ws]):
+			continue
+		# 造旧档：两把直接塞进两个武器栏（正常换装会被互斥拦，复现的是存档里已有的异常记录）
+		for e in [first, second]:
+			xy.gear.erase(e)
+		a.equips[ws[0]] = first
+		a.equips[ws[1]] = second
+		var keep_id := str(first.instanceId)
+		var drop_id := str(second.instanceId)
+		var drop_affix := JSON.stringify(second.affixIds)
+		_check(tag + "_save", kit.save())
+		for how in ["cold", "in_game"]:
+			XState.current = null if how == "cold" else XState.new_game(3, 1, [8])
+			var back := kit.reload()
+			if not _check(tag + "_" + how + "_loaded", back != null):
+				continue
+			var b: XActor = back.actor(70)
+			var worn := [b.equips[ws[0]], b.equips[ws[1]]]
+			var in_bag := back.gear.filter(func(e): return str(e.get("instanceId", "")) == drop_id)
+			var listed := b.equip_list().filter(func(e): return XXmas.EXCLUSIVE_WEAPON_PAIR.has(int(e.base)) and str(e.kind) == "weapon")
+			_check(tag + "_" + how + "_keeps_first", worn[0] is Dictionary and str(worn[0].instanceId) == keep_id and worn[1] == null, worn)
+			_check(tag + "_" + how + "_second_to_bag", in_bag.size() == 1 and JSON.stringify(in_bag[0].affixIds) == drop_affix
+				and XXmasGear.is_bound(in_bag[0]), in_bag.size())
+			_check(tag + "_" + how + "_panel_one", listed.size() == 1)
+		# 再存再读：不再卸、背包不重复
+		var n := XState.current.gear.size()
+		var again := kit.roundtrip()
+		var c: XActor = again.actor(70) if again != null else null
+		_check(tag + "_idempotent", c != null and str(c.equips[ws[0]].instanceId) == keep_id and c.equips[ws[1]] == null
+			and again.gear.size() == n and again.gear.filter(func(e): return str(e.get("instanceId", "")) == drop_id).size() == 1)
+		# 单件、普通双持不动
+		_check(tag + "_noop_after", XXmasGear.after_load(again).is_empty())
+
+
+## R1 P2-2：启封档穿戴栏里预先放着西游活动件复制件（异常记录），正式读档后不参与面板、退回背包；西游切启封与空档冷读两种入口
+func _test_tq_load_copy() -> void:
+	var xy := XState.new_game(3, 1, [8])
+	XState.current = xy
+	var hat_src := XXmasGear.create(xy, "armor", XXmas.ARMOR_HAT)
+	xy.register_gear(hat_src)
+	var hat: Dictionary = JSON.parse_string(JSON.stringify(hat_src))
+	var tq := Kit.new_game()
+	var ta: XActor = tq.members()[0]
+	ta.change_level(99)
+	var aid := ta.actor_id
+	var hs := _slot_of(ta, 3)
+	if not _check("tq_copy_head_slot", hs >= 0 and ta.equips[hs] == null, [hs, ta.equips[hs] if hs >= 0 else null]):
+		return
+	if not _check("tq_copy_save", kit.save()):
+		return
+	XState.current = null
+	var base := kit.reload()
+	var want := []
+	for i in 8:
+		want.append(base.actor(aid).param_plus(i))
+	var bag_n := base.gear.size()
+	kit.edit_raw(func(d): d.actors[str(aid)].equips[hs] = hat)
+	for how in ["from_xiyou", "cold"]:
+		XState.current = XState.new_game(3, 1, [8]) if how == "from_xiyou" else null
+		var back := kit.reload()
+		if not _check("tq_copy_" + how + "_loaded", back != null and XTianqi.active(back)):
+			continue
+		var b: XActor = back.actor(aid)
+		var got := []
+		for i in 8:
+			got.append(b.param_plus(i))
+		var in_bag := back.gear.filter(func(e): return XXmas.is_xmas_gear(e))
+		_check("tq_copy_" + how + "_unequipped", b.equips[hs] == null and b.equip_list().filter(func(e): return XXmas.is_xmas_gear(e)).is_empty(), b.equips[hs])
+		_check("tq_copy_" + how + "_panel_same", got == want, [got, want])
+		_check("tq_copy_" + how + "_to_bag", in_bag.size() == 1 and str(in_bag[0].instanceId) == str(hat.instanceId)
+			and back.gear.size() == bag_n + 1 and not b.can_equip(in_bag[0]) and not XItemMarks.can_sell(in_bag[0]), in_bag.size())
+
+
 func _test_tianqi_zero_impact() -> void:
 	var xy := XState.new_game(3, 1, [8])
 	XState.current = xy
@@ -292,6 +383,8 @@ func _run() -> void:
 	_test_all_class_and_seal()
 	_test_weapon_conflict()
 	_test_save_roundtrip()
+	_test_load_conflict()
+	_test_tq_load_copy()
 	_test_tianqi_zero_impact()
 	XXmas.ENABLED = true
 	XXmas.reset_clock_overrides()

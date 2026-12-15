@@ -1197,6 +1197,7 @@ static func from_dict(d: Dictionary) -> XState:
 			s.actors.erase(aid)
 	s.sync_difficulty_after_load()
 	_become_current(s)
+	XXmasGear.after_load(s)  # 圣诞活动件（T798 R1）：西游档两把活动武器只留前一把、启封／空档穿戴栏的活动件退回背包；只动活动件
 	# 谷雨 extractSaveContents 包装：syncAll。原版包装在原函数之后，读的是新档的进阶次数；
 	# XGuyu.stage 查 XState.current，所以要等换成新档后再同步（沙僧二审 S2-2-01）
 	XGuyu.after_load(s)
