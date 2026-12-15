@@ -456,7 +456,7 @@ static func _pool_for_dirs(dirs: Array) -> Array:
 static func _next_drop_f(sub) -> float:
 	if not drop_roll_tape.is_empty():
 		return float(drop_roll_tape.pop_front())
-	return sub.next_float("tianqi_breaker_drop", "0") if sub != null else randf()
+	return sub.next_float("tianqi_breaker_drop", "0") if sub != null else randf()  # 随机守卫：无战斗随机流（sub 为空）时的兜底，仅试算调用
 
 
 ## 试算一场战斗的破印兵器掉落规格：{stage, rate, pool_keys}（空字典＝无资格）
