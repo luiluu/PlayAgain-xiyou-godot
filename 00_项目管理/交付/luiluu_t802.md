@@ -1,7 +1,7 @@
 # 交付：luiluu/t802
 
 - 车道／工作者：T802 圣诞G 坐骑战斗、平安夜与共用战斗挂点／cc（Opus 5.5＋medium）
-- 状态：R1 返修，云端选测在跑
+- 状态：可合并（R1 返修完，待换家复核）
 - 依据：D353～D374；设计稿 `重制设定/圣诞活动_v0.6_整理稿.md`（特殊挑战掉落坐骑表、红袜子行）；接口审 `协作交接/核查报告/圣诞_接口审_小o.md` P1-8、P1-10、P2-6、3.4、第六节 G 行；追加：`协作交接/核查报告/T801_复核.md` P2-2（一株莲伤害段）
 - 底座：从 `luiluu/t800`（81621d3cb）开出，合入 `luiluu/t801`（41c378926，合并提交 04a2b7834，无冲突）；交付前再合 `luiluu/t800` 的 R1（cf79670bc，合并提交 d778875f4）：R1 只动 `battle_random.gd`、`xmas_rewards.gd`、`help_card.gd` 和它自己的专项，没碰 `battle_logic.gd`，自动合并无冲突
 
@@ -164,10 +164,12 @@
 
 - 本机（Godot 并发 2）：`xiyou_xmas_mount_battle` 81/81、`xiyou_xmas_gear_battle` 65/65、`xiyou_otb` 34/34、`xiyou_battle_state_batch` 54/54、`xiyou_xmas_trial` 70/70。
 - `语法检查.py` 1467 个 .gd 0 问题；`发行空壳.py check` 116 脚本／1284 函数都有。
-- 云端选测（`检查.sh --affected f2b441e0d --cloud`，提交 7bee2960f）：结果见下一行。
+- 云端选测（`检查.sh --affected f2b441e0d --cloud`，提交 7bee2960f，选测基准 cf79670bcf）：619 个场景、16 片全部通过，最长一片 18.0 分钟；非 Godot 检查全过。运行页 https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/49592596965
+- 之后又合了 `luiluu/t801` 的 b26ca14e1（只改 T801 交付单），没再跑。
 
 ### R1 提交
 
 - `c1398615f` Merge branch 'luiluu/t801' into luiluu/t802（T801 R2）
 - `f965b4223` T802 R1 P2-1/P2-2
 - `7bee2960f` T802 R1 P3-1～4
+- `34a49afd2` R1 交付单；`fef250f61` 合入 T801 R2 交付单（b26ca14e1）
