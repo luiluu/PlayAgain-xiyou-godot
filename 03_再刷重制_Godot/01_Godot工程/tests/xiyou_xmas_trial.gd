@@ -28,6 +28,7 @@ class MockHost:
 	var swap_save: XState = null  # 打的时候换了档
 	var date_after := ""          # 打完时已经跨日
 	var no_snapshot := false      # 场景层没留下快照
+	var reserve_save: XState = null  # 预约记到哪份档（默认当前档；R2 换档测试记到旧档）
 
 	func show_text(face: String, idx: int, lines: Array) -> void:
 		texts.append({"face": face, "idx": idx, "lines": lines})
@@ -57,7 +58,7 @@ class MockHost:
 			XXmasTrial.last_context = {}
 		if swap_save != null:
 			XState.current = swap_save
-		XBattleScene.reserve_battle_end_event(XState.current, r)  # 胜／逃预约 1308（同 BattleScene）
+		XBattleScene.reserve_battle_end_event(reserve_save if reserve_save != null else XState.current, r)  # 胜／逃预约 1308（同 BattleScene）
 		return r
 
 	func run_reserved_inline(s: XState) -> void:
@@ -589,10 +590,15 @@ func _r1_snapshot() -> void:
 	h = MockHost.new()
 	h.real_logic = true
 	h.swap_save = other
+	h.reserve_save = s
+	s.clear_common_event()
 	h.choices_queue = [0, 0, 0]
 	h.battle_results = [0, 0]
 	await XXmasTrial.enter(h, s)
 	_check("r1_swapped_save_not_counted", h.battles.size() == 1 and XXmasTrial.root_wins(s) == w0 and got.is_empty())
+	# R2：换了档，旧档预约不在原地跑（不清、不进新档）
+	_check("r2_swapped_save_reserve_untouched", h.drained.is_empty() and s.peek_common_event() == 1308, [h.drained, s.peek_common_event()])
+	s.clear_common_event()
 	XState.current = s
 	# 跨日（01-02 开打、01-03 收场）：按开战快照计
 	XXmas.TODAY_OVERRIDE = "2027-01-02"
@@ -658,6 +664,18 @@ func _r1_real_map_drain() -> void:
 		var held: bool = s.peek_common_event() == 1308
 		await XXmasTrial._drain_reserved(map, s)
 		_check("r1_real_map_drain_%d" % i, held and s.peek_common_event() <= 0 and int(s.variable(1204)) == 0 and map.busy, [held, s.peek_common_event(), s.variable(1204)])
+	# R2：西游档预约 1308 后切进启封档，原地清理不动两份档（旧档预约留着、两档 1204 都不变）
+	s.set_variable(1204, 77)
+	XBattleScene.reserve_battle_end_event(s, 0)
+	var q := XState.new_game_blank(true)
+	q.set_variable(1204, 88)
+	XState.current = q
+	await XXmasTrial._drain_reserved(map, s)
+	_check("r2_cross_save_drain_untouched", s.peek_common_event() == 1308 and int(s.variable(1204)) == 77 and int(q.variable(1204)) == 88 and q.peek_common_event() <= 0,
+		[s.peek_common_event(), s.variable(1204), q.variable(1204), q.peek_common_event()])
+	XState.current = s
+	await XXmasTrial._drain_reserved(map, s)  # 切回同档：照旧清
+	_check("r2_same_save_drains_again", s.peek_common_event() <= 0 and int(s.variable(1204)) == 0, [s.peek_common_event(), s.variable(1204)])
 	map._set_busy(false)
 	XMessageBox.auto = false
 	map.set_process(false)

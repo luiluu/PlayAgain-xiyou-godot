@@ -485,8 +485,9 @@ static func run(host, s, kind: String, tier: int) -> void:
 ## 战后预约的公共事件（BattleScene 胜／逃预约的 1308「战斗结束变量清除」）：大厅入口的事件还占着地图（busy），
 ## XMapScene.run_reserved_common_event 要等它跑完才消费；原地连打时单槽会被下一场覆盖，所以每场打完就地跑掉。
 ## 跑法同藏宝图批量（XTreasureBatch.run_one）：先清槽再执行，期间又预约的接着跑（上限 8 个）。测试替身可给 run_reserved_inline(s)
+## 先确认同档再清：地图解释器的 state() 读当前档，换档后清旧档预约会把 1308 跑进新档（R2）；不同档一律不动，每跑一个前再确认
 static func _drain_reserved(host, s) -> void:
-	if s == null or s.peek_common_event() <= 0:
+	if s == null or s != XState.current or s.peek_common_event() <= 0:
 		return
 	if host != null and host.has_method("run_reserved_inline"):
 		await host.run_reserved_inline(s)
@@ -494,7 +495,7 @@ static func _drain_reserved(host, s) -> void:
 	if not host is XMapScene:
 		return
 	var n := 0
-	while s.peek_common_event() > 0 and n < 8:
+	while s == XState.current and s.peek_common_event() > 0 and n < 8:
 		var id: int = s.peek_common_event()
 		s.clear_common_event()
 		n += 1
