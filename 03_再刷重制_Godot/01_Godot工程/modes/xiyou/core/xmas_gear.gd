@@ -40,69 +40,89 @@ const META_HOLLY := "xmas_holly"
 ## 灵影必带的随机混沌神话条数（不重复）
 const SPIRIT_CHAOS := 3
 
-## 美术接口：正式图到位后放 content/xiyou/img/christmas/<art>.png（图标号段 XXmas.ICON_RANGE）；
-## 现在 USE_ART_ICONS=false，图标先用模板件的 IconSet 占位。接图标要在 XUI.icon_texture 加分流（不在本卡独占文件内）。
-static var USE_ART_ICONS := false
+## 美术接口：T805 正式图已入库 content/xiyou/img/christmas/<art>.png（图标号段 XXmas.ICON_RANGE，350000～350099）；
+## XUI.icon_texture 与 XItemStatusPainter.large_icon 分流到本类 icon_texture；置 false 回退模板件 IconSet 占位。
+static var USE_ART_ICONS := true
 const ART_DIR := "res://content/xiyou/img/christmas/"
 const ICON_BASE := 350000
+
+## 成就（350071～350079）与称号（350081～350084）图标映射（称号用 T805 四张 128×128 专图，其余五项成就复用同主题 T805 图标）
+const EXTRA_ICON_FILES := {
+	350071: "icon_calamity_tree",           # 成就 148：树下来客
+	350072: "icon_calamity_tree",           # 成就 149：雪林伐木工
+	350073: "icon_title_winter_lord",       # 成就 150：凛冬之主
+	350074: "icon_holy_winter_elk_king",    # 成就 151：驯鹿成群
+	350075: "icon_title_holy_night_rider",  # 成就 152：圣夜驭者
+	350076: "icon_santa_robe",              # 成就 153：满身红装
+	350077: "icon_title_santa_regular",     # 成就 154：熟客
+	350078: "icon_title_night_keeper",      # 成就 155：守岁
+	350079: "icon_santa_stocking",          # 成就 156：满袜
+	350081: "icon_title_night_keeper",      # 称号 61：守岁人
+	350082: "icon_title_winter_lord",       # 称号 62：凛冬之主
+	350083: "icon_title_holy_night_rider",  # 称号 63：圣夜驭者
+	350084: "icon_title_santa_regular",     # 称号 64：圣诞老人的熟客
+}
+
+static var _icon_file_map := {}
+static var _icon_cache := {}
 
 ## 每件定义。tpl＝结构与随机词缀行来源（同部位原版件）；focus＝成长侧重的能力下标（0 生命 1 魔力 2 物攻 3 物防 4 魔攻 5 魔防 6 敏捷 7 幸运）；
 ## req＝需求等级（0＝不限）；icon_off＝美术图标相对 ICON_BASE 的偏移；art＝美术文件名（不带扩展名）。
 ## 成长数值是暂定占位（见 growth_of），待 Kyo 落表。
 const DEFS := {
 	"weapon:4101": {"name": "天灾圣诞树", "etype": 1, "wtype": 3, "tpl": 1414, "q": Q_IMMORTAL, "req": 70, "focus": [2, 4],
-		"icon_off": 1, "art": "weapon_tree",
+		"icon_off": 1, "art": "icon_calamity_tree",
 		"fx": ["挂灯：攻击时为敌人挂灯，满三盏引爆，按攻击与魔攻较高者对敌方全体造成一段自然／寒冰伤害",
 			"霜木同化：所有伤害转为自然／寒冰（取敌人抗性较低的一系），自然、寒冰抗性穿透30%且两系伤害提高；其余装备最高单系属性增伤亦转为自然、寒冰加成（每件不重复，不含光环与临时增益）",
 			"不可与圣诞老人的礼物袋同时装备"],
 		"desc": "武器\n大厅那棵古树上折下的一截。枝头的灯还亮着。"},
 	"weapon:4102": {"name": "圣诞老人的礼物袋", "etype": 1, "wtype": 3, "tpl": 1093, "q": Q_LEGEND, "req": 50, "focus": [2, 4],
-		"icon_off": 2, "art": "weapon_gift_bag", "suit": true,
+		"icon_off": 2, "art": "icon_santa_sack", "suit": true,
 		"fx": ["圣诞老人套装件", "不可与天灾圣诞树同时装备"],
 		"desc": "武器\n鼓鼓囊囊，掂着比看着沉。"},
 	"armor:8201": {"name": "圣诞老人的帽子", "etype": 3, "tpl": 3760, "q": Q_LEGEND, "req": 50, "focus": [0, 5],
-		"icon_off": 11, "art": "armor_hat", "suit": true, "fx": ["圣诞老人套装件"], "desc": "头部\n帽尖的绒球有点秃了。"},
+		"icon_off": 11, "art": "icon_santa_hat", "suit": true, "fx": ["圣诞老人套装件"], "desc": "头部\n帽尖的绒球有点秃了。"},
 	"armor:8202": {"name": "圣诞老人的红袍", "etype": 4, "tpl": 3761, "q": Q_LEGEND, "req": 50, "focus": [0, 3],
-		"icon_off": 12, "art": "armor_robe", "suit": true, "fx": ["圣诞老人套装件"], "desc": "盔甲\n红得发旧，袖口缝过好几回。"},
+		"icon_off": 12, "art": "icon_santa_robe", "suit": true, "fx": ["圣诞老人套装件"], "desc": "盔甲\n红得发旧，袖口缝过好几回。"},
 	"armor:8203": {"name": "圣诞老人的厚绒裤", "etype": 5, "tpl": 3763, "q": Q_LEGEND, "req": 50, "focus": [3, 5],
-		"icon_off": 13, "art": "armor_pants", "suit": true, "fx": ["圣诞老人套装件"], "desc": "裤子\n厚得能挡住北风。"},
+		"icon_off": 13, "art": "icon_santa_trousers", "suit": true, "fx": ["圣诞老人套装件"], "desc": "裤子\n厚得能挡住北风。"},
 	"armor:8204": {"name": "圣诞老人的雪地靴", "etype": 7, "tpl": 1857, "q": Q_LEGEND, "req": 50, "focus": [6, 7],
-		"icon_off": 14, "art": "armor_boots", "suit": true, "fx": ["圣诞老人套装件"], "desc": "鞋子\n踩过很多屋顶。"},
+		"icon_off": 14, "art": "icon_santa_boots", "suit": true, "fx": ["圣诞老人套装件"], "desc": "鞋子\n踩过很多屋顶。"},
 	"armor:8205": {"name": "圣诞老人之影", "etype": 19, "tpl": 5203, "q": Q_LEGEND, "req": 0, "focus": [0, 1, 2, 3, 4, 5, 6, 7],
-		"icon_off": 15, "art": "armor_shadow", "suit": true,
+		"icon_off": 15, "art": "icon_santa_shadow", "suit": true,
 		"fx": ["圣诞老人套装件", "攻击时召唤圣诞老人，追加一段寒冰伤害", "不受「难度适应」封印"],
 		"desc": "形态\n身后多了一道影子，比你自己还像圣诞老人。"},
 	"armor:8206": {"name": "冬青棘环", "etype": 9, "tpl": 1097, "q": Q_LEGEND, "req": 50, "focus": [0],
-		"icon_off": 21, "art": "armor_holly_ring", "fx": [], "desc": "项链\n冬青叶的边是锯齿，戴久了会扎人。"},
+		"icon_off": 21, "art": "icon_holly_thorn_torc", "fx": [], "desc": "项链\n冬青叶的边是锯齿，戴久了会扎人。"},
 	"armor:8207": {"name": "冻铃", "etype": 10, "tpl": 3754, "q": Q_LEGEND, "req": 50, "focus": [6],
-		"icon_off": 22, "art": "armor_frost_bell", "fx": ["开战时摇铃，敌方全体敏捷降低两回合"], "desc": "戒指\n摇不响，但敌人听得见。"},
+		"icon_off": 22, "art": "icon_frost_bell_ring", "fx": ["开战时摇铃，敌方全体敏捷降低两回合"], "desc": "戒指\n摇不响，但敌人听得见。"},
 	"armor:8208": {"name": "雪绒护手", "etype": 6, "tpl": 1095, "q": Q_LEGEND, "req": 50, "focus": [3],
-		"icon_off": 23, "art": "armor_snow_gloves", "fx": ["受到的寒冰伤害降低；攻击有几率冰冻"], "desc": "护手\n里子是雪绒，外面结了一层霜。"},
+		"icon_off": 23, "art": "icon_snowfur_gloves", "fx": ["受到的寒冰伤害降低；攻击有几率冰冻"], "desc": "护手\n里子是雪绒，外面结了一层霜。"},
 	"armor:8209": {"name": "姜饼人", "etype": 14, "tpl": 4236, "q": Q_LEGEND, "req": 50, "focus": [0],
-		"icon_off": 24, "art": "armor_gingerbread",
+		"icon_off": 24, "art": "icon_gingerbread_companion",
 		"fx": ["回合结束时随机为一名受伤队员回复生命", "穿戴者倒下后，下回合以30%生命复活（每场战斗一次）"], "desc": "灵兽\n缺了一条腿，跑得照样快。"},
 	"armor:8210": {"name": "枯冬青花冠", "etype": 12, "tpl": 3008, "q": Q_LEGEND, "req": 50, "focus": [2],
-		"icon_off": 25, "art": "armor_holly_crown", "fx": ["生命越低，攻击越高"], "desc": "护符\n叶子早枯了，刺还在。"},
+		"icon_off": 25, "art": "icon_withered_holly_crown", "fx": ["生命越低，攻击越高"], "desc": "护符\n叶子早枯了，刺还在。"},
 	"armor:8211": {"name": "凛冬巨型雪橇犬", "etype": 16, "tpl": 4472, "q": Q_EPIC, "req": 0, "focus": [0, 1, 2, 3, 4, 5, 6, 7],
-		"icon_off": 31, "art": "mount_dog",
+		"icon_off": 31, "art": "icon_winter_sled_dog",
 		"fx": ["雪原冲撞：每回合开始有几率扑向敌方一人，造成伤害并眩晕一回合", "不受「难度适应」封印"], "desc": "坐骑\n比人高，尾巴一甩能扫倒一排。"},
 	"armor:8212": {"name": "圣冬麋鹿", "etype": 16, "tpl": 4472, "q": Q_LEGEND, "req": 0, "focus": [0, 1, 2, 3, 4, 5, 6, 7],
-		"icon_off": 32, "art": "mount_elk",
+		"icon_off": 32, "art": "icon_holy_winter_elk",
 		"fx": ["鹿角回击：受到攻击时以鹿角反击，被顶中的敌人受治疗大幅降低", "不受「难度适应」封印"], "desc": "坐骑\n角上挂着冰凌。"},
 	"armor:8213": {"name": "圣冬麋鹿王", "etype": 16, "tpl": 4472, "q": Q_IMMORTAL, "req": 0, "focus": [0, 1, 2, 3, 4, 5, 6, 7],
-		"icon_off": 33, "art": "mount_elk_king",
+		"icon_off": 33, "art": "icon_holy_winter_elk_king",
 		"fx": ["冬王威压：敌方全体每回合攻击、魔攻降低，最多叠三层", "不受「难度适应」封印"], "desc": "坐骑\n鹿群跟着它走。"},
 	"armor:8214": {"name": "圣诞老人的雪橇", "etype": 16, "tpl": 4472, "q": Q_IMMORTAL, "req": 0, "focus": [0, 1, 2, 3, 4, 5, 6, 7],
-		"icon_off": 34, "art": "mount_sleigh",
+		"icon_off": 34, "art": "icon_santa_sleigh",
 		"fx": ["礼物雨：每回合结束随机祝福我方两名存活队员，生命、魔法、TP回满，承伤减半两回合", "不受「难度适应」封印"],
 		"desc": "坐骑\n后座还堆着没送完的礼物。"},
 	"armor:8215": {"name": "圣冬雪夜灵影", "etype": 16, "tpl": 4472, "q": Q_MYTH, "req": 0, "focus": [0, 1, 2, 3, 4, 5, 6, 7],
-		"icon_off": 35, "art": "mount_spirit",
+		"icon_off": 35, "art": "icon_winter_night_spirit",
 		"fx": ["必带三条不重复随机混沌神话特效", "穿戴者必定先手，每回合我方全队先于敌方行动（穿戴者阵亡或不能行动时失效）",
 			"不可被红袜子吸取", "不受「难度适应」封印"],
 		"desc": "坐骑\n雪夜里只看得见它的眼睛。"},
 	"armor:8216": {"name": "圣诞老人的红袜子", "etype": 17, "tpl": 4536, "q": Q_IMMORTAL, "req": 0, "focus": [0, 1, 2, 3, 4, 5, 6, 7],
-		"icon_off": 41, "art": "armor_stocking",
+		"icon_off": 41, "art": "icon_santa_stocking",
 		"fx": ["袜中藏珍：可吸取装备特效（穿戴者1／35／60级开放1／2／3格，三格不可重复，混沌神话最多1条；装备后于技能页「专武·特效吸取」打开）",
 			"平安夜：每场战斗全队一次，队员受到致命伤时替其抵挡（留1点生命，机制即死无效）并使全队回复50%生命；穿戴者99级后，获救者下回合必定先手"],
 		"desc": "神武\n平安夜挂在床头的那只。"},
@@ -211,6 +231,64 @@ static func icon_of(kind: String, id: int, fallback: int) -> int:
 static func art_path(kind: String, id: int) -> String:
 	var d := def_of(kind, id)
 	return "" if d.is_empty() else ART_DIR + str(d.art) + ".png"
+
+
+static func _ensure_icon_map() -> void:
+	if not _icon_file_map.is_empty():
+		return
+	for k in DEFS:
+		var d: Dictionary = DEFS[k]
+		_icon_file_map[ICON_BASE + int(d.icon_off)] = str(d.art)
+	for idx in EXTRA_ICON_FILES:
+		_icon_file_map[int(idx)] = str(EXTRA_ICON_FILES[idx])
+
+
+## 350000～350099 圣诞活动图标号段判断（装备 13 件、坐骑 5 个、成就 9 项、称号 4 个）
+static func is_icon(index: int) -> bool:
+	if index < int(XXmas.ICON_RANGE[0]) or index > int(XXmas.ICON_RANGE[1]):
+		return false
+	_ensure_icon_map()
+	return _icon_file_map.has(index)
+
+
+## 按图标号查正式 PNG 路径（不属圣诞号段返回 ""）
+static func icon_path(index: int) -> String:
+	if not is_icon(index):
+		return ""
+	return ART_DIR + str(_icon_file_map[index]) + ".png"
+
+
+## XUI.icon_texture（size=32）与 XItemStatusPainter.large_icon（size=128）分流入口：
+## 经 ResourceLoader.exists + load 读导入贴图；尺寸不等时最近邻缩放并缓存（32×32 装备与 128×128 称号像素图均保清晰）。
+static func icon_texture(index: int, size := 32) -> AtlasTexture:
+	if not is_icon(index) or size <= 0:
+		return null
+	var key := "%d:%d" % [index, size]
+	if _icon_cache.has(key):
+		return _icon_cache[key]
+	var p := icon_path(index)
+	if p == "" or not ResourceLoader.exists(p):
+		return null
+	var tex := load(p) as Texture2D
+	if tex == null:
+		return null
+	var a := AtlasTexture.new()
+	if tex.get_size() == Vector2(size, size):
+		a.atlas = tex
+		a.region = Rect2(0, 0, size, size)
+	else:
+		var img := tex.get_image()
+		if img == null or img.is_empty():
+			return null
+		if img.is_compressed():
+			img.decompress()
+		img.convert(Image.FORMAT_RGBA8)
+		img = img.duplicate() as Image
+		img.resize(size, size, Image.INTERPOLATE_NEAREST)
+		a.atlas = ImageTexture.create_from_image(img)
+		a.region = Rect2(0, 0, size, size)
+	_icon_cache[key] = a
+	return a
 
 
 static func note_of(kind: String, id: int) -> String:
@@ -343,6 +421,9 @@ static func finalize(s, item: Dictionary, opts := {}) -> void:
 	var d := def_of(kind, base)
 	if d.is_empty():
 		return
+	if USE_ART_ICONS:
+		# 词缀若带 prefixSuffixReplaceIcon 会把圣诞图标改回旧 IconSet，落定前恢复圣诞专图号
+		item["iconIndex"] = icon_of(kind, base, int(item.get("iconIndex", 0)))
 	var meta: Dictionary = item.get("meta") if item.get("meta") is Dictionary else {}
 	meta[XXmas.PUSH_DCT] = true
 	meta["req_level"] = str(int(d.req))

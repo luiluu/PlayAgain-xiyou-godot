@@ -57,6 +57,10 @@ static func large_icon(index: int) -> Texture2D:
 		_large[index] = XYunshang.icon_texture(index, int(ICON_SIZE))
 	if not _large.has(index) and index == XDemonCrown.ICON:  # 魔冠大图：同样平滑缩放
 		_large[index] = XDemonCrown.icon_texture(int(ICON_SIZE))
+	if not _large.has(index) and XXmasGear.is_icon(index):  # 西游档圣诞活动图标（350000 段，最近邻保像素清晰）
+		var xmt := XXmasGear.icon_texture(index, int(ICON_SIZE))
+		if xmt != null:
+			_large[index] = xmt
 	if not _large.has(index):
 		var t := XUI.icon_texture(index)
 		if t == null:
