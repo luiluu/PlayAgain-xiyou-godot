@@ -218,28 +218,29 @@ static func begin_action(logic) -> void:
 ## T802 R1（P2-1）：强制行动开一次新行动帧（F 卡之影、本卡鹿角各自开新号），返回原来的帧供 forced_end 还原。
 ## 强制行动可能嵌在常规行动的序列公共事件里（_seq_action_context），还原后外层行动的同目标去重不受影响。
 static func forced_begin(logic) -> Dictionary:
-	if not _logic_ok(logic):
+	if not _order_ok(logic):  # R2（P3-8）：F 卡之影帧只看西游档＋圣诞装备总开关，单关坐骑不连带
 		return {}
 	var gst := XXmasGearBattle._store(logic)
-	var st := _store(logic)
-	var frame := {
-		"action_seq": int(gst.get("action_seq", 0)), "shadow_done": (gst.shadow_done as Dictionary).duplicate(),
-		"seq": int(st.seq), "elk_done": (st.elk_done as Dictionary).duplicate(),
-	}
+	var frame := {"action_seq": int(gst.get("action_seq", 0)), "shadow_done": (gst.shadow_done as Dictionary).duplicate()}
 	XXmasGearBattle.begin_action(logic)
-	begin_action(logic)
+	if _logic_ok(logic):  # 鹿角帧归坐骑开关
+		var st := _store(logic)
+		frame.seq = int(st.seq)
+		frame.elk_done = (st.elk_done as Dictionary).duplicate()
+		begin_action(logic)
 	return frame
 
 
 ## 强制行动收尾：还原进入前的行动帧，取出本次记录（随强制行动的日志一起出，不滞留到下次行动）
 static func forced_end(logic, frame: Dictionary) -> Array:
-	if not frame.is_empty() and _logic_ok(logic):
+	if not frame.is_empty():
 		var gst := XXmasGearBattle._store(logic)
 		gst.action_seq = int(frame.action_seq)
 		gst.shadow_done = frame.shadow_done
-		var st := _store(logic)
-		st.seq = int(frame.seq)
-		st.elk_done = frame.elk_done
+		if frame.has("seq"):
+			var st := _store(logic)
+			st.seq = int(frame.seq)
+			st.elk_done = frame.elk_done
 	return take_logs(logic)
 
 

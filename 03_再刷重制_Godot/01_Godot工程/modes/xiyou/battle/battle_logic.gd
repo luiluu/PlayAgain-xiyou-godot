@@ -1569,12 +1569,14 @@ func _start_turn_body() -> void:
 	turn_start_logs.append_array(XTianqiRunewordSigs.turn_begin(self))  # T680（2O 丹书铁券）：全队每场 1 次，首位非死期倒下队友下回合开始 15% 血站起
 	turn_start_logs.append_array(XTianqiOrbSets.turn_begin(self))  # T764（坤岳）：第 3、5、7…回合开始获得护盾（不叠加取较高值）
 	XTianqiBreaker.start_turn(self)  # T773 C2（破印兵器）：压阵枪每 3 回合护盾、轰雷筒奇数回合充能
+	var xmas_down := _xmas_unable_actors()  # T802 R2（P2-2）：圣诞回合初挂点之前，记下现在动不了的我方
 	turn_start_logs.append_array(XXmasMountBattle.present(self, XXmasGearBattle.turn_begin(self)))  # T802 接 F 挂点 2：姜饼人下回合复活（R1 P2-2：跟号卷五号、丹书铁券同层，早于古树挂人）
 	turn_start_logs.append_array(XXmasTreeBattle.start_turn(self))  # T799 噬冬古树：排顺序之前挂一名队员上冻枝
 	turn_start_logs.append_array(XXmasMountBattle.turn_begin(self))  # T802 圣诞G：雪原冲撞（撞晕的这回合排不进）、冬王威压叠层
 	turn_start_logs.append_array(XXmasMountBattle.take_logs(self))  # 上面雪原冲撞触发的鹿角／平安夜记录
 	turn_start_logs.append_array(XXmasTreeBattle.after_action(self))  # T802 R1（P2-2）：雪原冲撞打断冻枝／打倒古树就当场放人，排顺序前解冻（非树顶战直接空）
 	_make_action_orders()
+	_xmas_reinsert(xmas_down)  # T802 R2（P2-2）：姜饼人复活、断枝解冻的人补进本回合顺序（上回合已被剔出 next_order）
 	XTianqiTrumpet.start_turn(self)  # 天启篇号卷六号：第 1 回合排到所有人前面
 	XTianqiRunewordSigs.start_turn(self)  # T680（2N 警觉）：首领战第 1 回合全队行动顺序提前（不多动）
 	XTianqiFukong.start_turn(self)  # T647（5.3 挂点 2）：下回合最先出手按当前速度降序置顶 current_order（只管下一回合）
@@ -2593,6 +2595,21 @@ func roll_encounter() -> void:
 
 ## OTB makeActionOrdersOTB：当前回合 = 上回合排好的「下个回合」；再排新的「下个回合」。
 ## 首回合另排一次当前回合（速度重新随机）。排序稳定，同速时我方在前（JS sort 稳定）。
+## T802 R2（P2-2）：第 2 回合起本回合顺序沿用上回合的 next_order，倒下／挂冻枝的人早被剔掉了。
+## 只在西游档、已排过顺序时记下圣诞挂点（姜饼人复活、古树挂人、雪原冲撞、断枝放人）之前动不了的我方；
+## 挂点之间只有圣诞机制，所以挂点后恢复的就是圣诞机制救起来的。原版其他复活／解冻的出手时机不动，天启篇恒空。
+func _xmas_unable_actors() -> Array:
+	if not _orders_made or not XXmas.is_xiyou_save(state):
+		return []
+	return actors.filter(func(a): return not can_move(a))
+
+
+func _xmas_reinsert(down: Array) -> void:
+	for a in down:
+		if actors.has(a) and can_move(a) and not current_order.has(a):
+			_insert_orders(a, current_order)
+
+
 func _make_action_orders() -> void:
 	if _orders_made:
 		current_order = next_order

@@ -479,36 +479,116 @@ func _test_r1_turn_order() -> void:
 	_check("r1.ginger_before_tree_revived", g.is_alive(), [worn, pend, g.is_dead(), lg.turn, XXmas.is_xiyou_save(lg.state)])
 	_check("r1.ginger_before_tree_no_wipe_text", _count_text(logs, "全队都被挂上") == 0 and not lg.is_lost())
 	lg.end_battle(2)
-	# 雪原冲撞：打断挂人的冻枝，被挂队员当回合就能动（多试几个种子，直到冲撞正好落在那根冻枝上）
-	var seen := false
-	for sd in range(2000, 2060):
-		var t := _top(sd)
-		t.start_turn()
-		t.take_turn_start_logs()
-		var b := XXmasTreeBattle.bindings(t)
-		if b.size() != 1:
-			t.end_battle(2)
+	# 雪原冲撞：打断挂人的冻枝，被挂队员当回合就能动（R2：扫一批种子，凡是冲撞断了上回合那根冻枝的，都要排进本回合 current_order）
+	var seen := 0
+	var bad := []
+	for sd in range(2000, 2040):
+		var r := _dog_breaks(sd, 5)
+		if r.is_empty():
 			continue
-		var br = b.keys()[0]
-		var hung: XActor = b[br]
-		br.hp = 1.0
-		var dog: XActor = null
-		for m in t.actors:
-			if m != hung:
-				dog = m
-				break
-		_wear(t.state, dog, "armor", XXmas.ARMOR_MOUNT_DOG)
-		t.end_turn()
-		t.start_turn()
-		t.take_turn_start_logs()
-		if br.is_dead():
-			seen = true
-			_check("r1.dog_breaks_branch_frees", not hung.state_ids.has(XXmas.STATE_TREE_FROZEN) and not XXmasTreeBattle.is_hung(t, hung), sd)
-			_check("r1.dog_breaks_branch_in_order", t.current_order.has(hung) or t.next_order.has(hung), sd)
-			t.end_battle(2)
-			break
+		seen += 1
+		if not r.freed or not r.in_cur:
+			bad.append([sd, r])
+	_check("r1.dog_breaks_branch_seen", seen > 0, seen)
+	_check("r2.dog_breaks_branch_in_current", bad.is_empty(), bad)
+	# 2 人队：第 2 回合两人都挂上、雪原冲撞断了第 1 回合那根冻枝——救下的人本回合能出手、不判败北
+	var seen2 := 0
+	var bad2 := []
+	for sd in range(2000, 2040):
+		var r2 := _dog_breaks(sd, 2)
+		if r2.is_empty():
+			continue
+		seen2 += 1
+		if not r2.freed or not r2.in_cur or r2.lost:
+			bad2.append([sd, r2])
+	_check("r2.two_dog_seen", seen2 > 0, seen2)
+	_check("r2.two_dog_in_current", bad2.is_empty(), bad2)
+
+
+## 树顶战：第 1 回合挂一人、冻枝剩 1 血，一名没挂的队员穿雪原冲撞；第 2 回合开始冲撞把那根冻枝打断时返回结果（没打断返回空）
+func _dog_breaks(sd: int, size: int) -> Dictionary:
+	var t := _top(sd)
+	for m in t.actors.slice(size):
+		m.hp = 0.0
+		t._die(m)
+	t.start_turn()
+	t.take_turn_start_logs()
+	var b := XXmasTreeBattle.bindings(t)
+	if b.size() != 1:
 		t.end_battle(2)
-	_check("r1.dog_breaks_branch_seen", seen)
+		return {}
+	var br = b.keys()[0]
+	var hung: XActor = b[br]
+	br.hp = 1.0
+	for m in t.actors.slice(0, size):
+		if m != hung:
+			_wear(t.state, m, "armor", XXmas.ARMOR_MOUNT_DOG)
+	t.end_turn()
+	var prev_next: bool = t.next_order.has(hung)
+	t.start_turn()
+	t.take_turn_start_logs()
+	var out := {}
+	if br.is_dead():
+		out = {"freed": not hung.state_ids.has(XXmas.STATE_TREE_FROZEN) and not XXmasTreeBattle.is_hung(t, hung),
+			"in_cur": t.current_order.has(hung), "prev_next": prev_next, "lost": t.is_lost()}
+	t.end_battle(2)
+	return out
+
+
+## R2（P3-8）：单关坐骑开关时，强制行动照样开 F 卡之影的新帧（鹿角帧不动）
+func _test_r2_forced_mount_off() -> void:
+	var l := _battle(892)
+	var gst := XXmasGearBattle._store(l)
+	XXmasGearBattle.begin_action(l)
+	var outer := int(gst.action_seq)
+	XXmasMountBattle.ENABLED = false
+	var frame := XXmasMountBattle.forced_begin(l)
+	var inner := int(gst.action_seq)
+	XXmasMountBattle.forced_end(l, frame)
+	XXmasMountBattle.ENABLED = true
+	_check("r2.forced_mount_off_shadow_frame", not frame.is_empty() and not frame.has("seq") and inner == outer + 1 and int(gst.action_seq) == outer, [frame.keys(), outer, inner, gst.action_seq])
+	l.end_battle(2)
+
+
+## R2：普通西游战，穿姜饼人的队员第 1 回合被敌人打倒，第 2 回合开始复活——本回合就能出手
+func _test_r2_ginger_revive_acts() -> void:
+	var l := _battle(890)
+	var g: XActor = l.actors[0]
+	g.change_level(60)
+	var worn := _wear(l.state, g, "armor", XXmas.ARMOR_GINGERBREAD)
+	l.start_turn()
+	l.take_turn_start_logs()
+	var before := l._movable_snapshot()
+	_hp(l, l.enemies[0], g, g.hp + 999999.0)
+	l._sync_orders(before, true)
+	_check("r2.ginger_killed", worn and g.is_dead() and not l.current_order.has(g) and not l.next_order.has(g), [worn, g.is_dead()])
+	l.current_order.clear()
+	l.end_turn()
+	_check("r2.ginger_pending", XXmasGearBattle.ginger_revive_pending(l, g))
+	l.start_turn()
+	l.take_turn_start_logs()
+	_check("r2.ginger_revived", g.is_alive(), g.hp)
+	_check("r2.ginger_revived_in_current", l.current_order.has(g), _names(l, l.current_order))
+	_check("r2.ginger_revived_in_next", l.next_order.has(g), _names(l, l.next_order))
+	var seq := _drain(l)
+	_check("r2.ginger_revived_acts", seq.has(g), _names(l, seq))
+	l.end_battle(2)
+	# 对照：不是圣诞机制、在回合初挂点之前就站起来的（这里直接起身模拟原版其他复活），照原版沿用上回合顺序，不补排
+	var l2 := _battle(891)
+	var h: XActor = l2.actors[1]
+	l2.start_turn()
+	l2.take_turn_start_logs()
+	var before2 := l2._movable_snapshot()
+	_hp(l2, l2.enemies[0], h, h.hp + 999999.0)
+	l2._sync_orders(before2, true)
+	l2.current_order.clear()
+	l2.end_turn()
+	h.remove_state(XXmasGearBattle.DEATH_STATE)
+	h.hp = 1.0
+	l2.start_turn()
+	l2.take_turn_start_logs()
+	_check("r2.non_xmas_revive_unchanged", not l2.current_order.has(h), _names(l2, l2.current_order))
+	l2.end_battle(2)
 
 
 # ==== 10. R1 返修 P3：坐骑开关不连带平安夜先手、双袜取最高等级、回合末回血弹字 ====
@@ -563,6 +643,8 @@ func _run() -> void:
 	_test_r1_forced()
 	_test_r1_turn_order()
 	_test_r1_p3()
+	_test_r2_ginger_revive_acts()
+	_test_r2_forced_mount_off()
 	XState.current = null
 	var passed := results.filter(func(x): return x.passed).size()
 	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": results.size()}))
