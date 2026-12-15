@@ -231,6 +231,8 @@ func _parts() -> void:
 	_check("parts.tier_unknown_warn", c.tier == "minion" and _has(c.flags, "认不出档"), c)
 	_check("parts.tier_plain_minion", d.tier == "minion" and d.flags.is_empty(), d)
 	_check("parts.tier_boss_id", e.tier == "boss", e)
+	# 读的是 tianqi_data/enemy_line.json（按文件名写在这里，改表时选测才会选中本专项）
+	_check("parts.table_is_enemy_line_json", L.PATH.ends_with("/enemy_line.json") and str(L.table().get("mode", "")) == "shadow", L.PATH)
 	# 覆盖顺序：① 敌人号 ② 战斗档 ③ 默认 ④ 没有
 	_check("parts.override_levels", int(L.override_of(525, "guardian", 1835).level) == 1 and int(L.override_of(1, "minion", 1).level) == 3
 		and int(L.override_of(1, "minion", 999999).level) == 4, [L.override_of(525, "guardian", 1835).level, L.override_of(1, "minion", 1).level])
