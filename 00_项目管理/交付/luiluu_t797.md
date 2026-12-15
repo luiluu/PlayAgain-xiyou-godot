@@ -35,6 +35,7 @@
 | --- | --- | --- |
 | `XMapScene.load_map` | 52 处（`git grep -nE '[^[:alnum:]_]load_map[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/' \| grep '\.gd:'`） | 调用方 52 处逐处结论：仅在 Map004 放行 `XXmasRecords.lobby_keep_event`（非西游档／活动前／关开关恒为 false），并在末尾调用 `_setup_xmas_fx()` 与 `xmas_clock.on_map_loaded(id)`；其余地图、天启篇存档、既有大厅事件与图块／BGM 零改动（`xiyou_map` 425/425、`xiyou_fest_lobby` 155/155、`xiyou_honghuang_monument` 76/76、`xiyou_tianqi_hall` 74/74、`xiyou_lobby_corruption` 358/358 全过）。 |
 | `XMapScene.run_event` | 125 处（`git grep -nE '[^[:alnum:]_]run_event[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/' \| grep '\.gd:'`） | 调用方 125 处逐处结论：新增拦截入口 `XXmasLobby.intercepts(XState.current, map_id, e.event_id)` 仅在 `map_id == 4`、事件号 `84～89`、西游档且处于大厅可见阶段时命中；其余所有事件、地图与天启篇存档原样走原逻辑（`xiyou_event_compare` 14/14，7665 用例 0 回归）。 |
+| `XSave.save`／`XSave.save_auto`／`XSave._load_data` | 405 处（`git grep -nE 'XSave\.(save\|save_auto\|load_slot\|load_auto)[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/' \| grep '\.gd:'`） | 调用方 405 处逐处结论：仅在存盘成功后追加 `XXmasClock.after_save(XState.current)`（标记红袜账本 `saved=true`）、在 `_load_data` 末尾追加 `XXmasClock.after_load(XState.current)`（仅西游档且账本为「已发待落盘」且本档无袜时恢复同一件红袜）；非西游档／空档／无账本记录的档立即返回，零读写、零建 flags（`xiyou_save_cold_load` 27/27、`xiyou_xmas_lobby` 111/111、`xiyou_xmas_core` 56/56 全过）。 |
 
 ## 验证
 
@@ -121,9 +122,38 @@
 - `xiyou_event_compare`／`b`／`c`／`d`：14/14、6/6、6/6、6/6 全部通过
 - **`--affected` 说明**：`CHECK_JOBS=2 03_再刷重制_Godot/07_开发环境/检查.sh --affected ed7797adc` 命中 183 个地图关联场景与 `guards`，其中非 Godot 守卫（JSON／链接／开发编号、探针登记、天启篇存档登记、随机守卫、1459 脚本语法检查）全部通过；Godot 场景批次因本机跨工作树 4 槽争抢跑至 8/183 时耗时已近 30 分钟，按协调批复停掉本轮 183 场景 `--affected`（**`--affected` 183 场景本机未跑完**），改为本机串行跑完上述 18 个核心场景，全量选测留给总装合批云端。
 
+## R2 返修
+
+依据小o R1 复核报告 `协作交接/核查报告/T797_复核.md`（`fa5d5a5b`，退回 P2 1 条、P3 1 条），窄修红袜未存档冷读丢件与老人跨零点入收尾期合成重验，公共签名不变、天启篇零改动：
+
+### 逐条对应
+
+1. **P2-1（红袜发奖后未存档退出冷读恢复，物品与领讫一致、任何时点最多一件、不写战斗／菜单中间态）**：
+   - `modes/xiyou/core/xmas_clock.gd`：按档账本 `xmas_stocking_v1.json` 增加 `saved` 标记与未落盘红袜快照 `item`；发奖成功后账本记为「已发待落盘」（`delivered=true, saved=false, item=<snapshot>`），不整档落盘战斗／菜单中间态。
+   - 新增 `has_stocking(s)`（只读查背包 `s.gear`、角色已穿戴 `raw_equip_list()` 与大厅仓库 `s.warehouses`，绝不建 flags）、`after_load(s)` 与 `after_save(s)`，并在 `modes/xiyou/core/xsave.gd` 的 `save`、`save_auto` 与 `_load_data` 末尾分别挂接（非西游档／空档立即旁路）。
+   - 冷读发奖前旧档时，`after_load(s)` 检测到账本为「已发待落盘」且本档尚无红袜即同步恢复这同一件红袜子与领讫／历史状态（维持 `saved=false` 至真正存档）；若未经 `XSave` 直接 `from_dict` 进图，`stocking_delivered(s)` 同样不把未落盘旧档误报为已领，`try_deliver` 兜底恢复同一件；任一位置已持有红袜子时直接判已领绝不补发第二件；手动或自动存档成功后 `after_save(s)` 将账本置 `saved=true` 并清快照。
+   - `tests/xiyou_xmas_lobby.gd`：改掉原 420–425 行把丢件当通过的断言，补全「发奖→不存档退出→清缓存冷读旧档（未写菜单中间态、读档当下即恢复同一件红袜与领讫状态）→进大厅不重复发→再次不存档重进仍有且仅有一件→存盘与穿戴／自动存档再重进均不重发」全链路断言。
+2. **P3-2（老人处合成在选中旧菜单项与最终成交两处重验当天可合成，残树收尾期照常可成交）**：
+   - `modes/xiyou/map/xmas_lobby.gd`：新增 `_craft_open_for_source(s, is_santa)`（圣诞老人入口仅允许 `PHASE_SANTA` 12-24～01-02，跨入 01-03 收尾期或 01-06 即拒；枯萎残树入口在 `PHASE_GRACE` 与 `PHASE_ENDED` 照常放行）；在 `_santa_menu` 挂项与选中旧菜单 `"craft"` 项时、以及 `_craft_flow` 入口、选件后与点击「确认合成」最终成交前均按来源重验。
+   - `tests/xiyou_xmas_lobby.gd`：新增 `_test_santa_craft_midnight_rollover()` 交互式跨零点回归（`XMessageBox.auto = false` 真实挂停对话框）：① 01-02 23:59:59 开老人主菜单→跨 01-03 00:00:01 点旧菜单「合成」即拒并刷新为收尾期菜单；② 01-02 23:59:59 停在老人「确认合成」弹窗→跨 01-03 00:00:01 点击确认即拒，两父件与装备随机流完好无损；③ 同档在 01-03 00:00:01 前往枯萎残树照常成交。
+
+### R2 本机验证（并发上限 2，未跑 183 场景 `--affected`，留总装合批云端）
+
+- `python3 03_再刷重制_Godot/07_开发环境/语法检查.py`：1459 个 `.gd`，0 个问题（退出码 0）
+- `python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check`：116 个脚本，1284 个函数都有（退出码 0）
+- `python3 03_再刷重制_Godot/07_开发环境/随机守卫.py`：119 个天启篇脚本没有未注明的全局随机（退出码 0）
+- `python3 03_再刷重制_Godot/07_开发环境/切场景后调用扫描.py --check`：共 0 处（退出码 0）
+- `python3 03_再刷重制_Godot/07_开发环境/并行测试.py --jobs 2 --full 03_再刷重制_Godot/07_开发环境/godot 03_再刷重制_Godot/01_Godot工程 xiyou_xmas_lobby xiyou_xmas_core xiyou_save_cold_load`：
+  - `xiyou_xmas_lobby`：111/111 通过
+  - `xiyou_xmas_core`：56/56 通过
+  - `xiyou_save_cold_load`：27/27 通过
+  - 日志：`03_再刷重制_Godot/04_验证/本地结果/并行测试/20261215_123833_eu4g8gip`
+
 ## 本分支提交
 
 - `a1addcb9d` T797 圣诞B：大厅叠加层、在线红袜、圣诞商店见面礼与两实例原子合成
 - `9665590f1` T797 交付单：圣诞B 大厅红袜兑换合成
 - `73e3ea6d2` Merge branch 'luiluu/t796' into luiluu/t797
 - `8728d6f6a` T797 R1 返修：红袜按档轻量账本持久化、灵影合成随机流事务回滚、忙态切档待刷新、收尾期老人菜单收口与四阶段大厅适配
+- `b6d645323` T797 交付单：追加 R1 返修、T796 联调、四阶段大厅适配与本机验证
+- `65b52b0bd` T797 R2 返修：红袜已发待落盘冷读恢复与老人合成跨零点收尾期重验
