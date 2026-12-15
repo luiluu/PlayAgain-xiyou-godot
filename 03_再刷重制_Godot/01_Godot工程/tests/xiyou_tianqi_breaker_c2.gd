@@ -147,6 +147,7 @@ func _run() -> void:
 	_r1_p1_regressions()
 	_r2_p1_regressions()
 	_r3_p1_regressions()
+	_r4_p1_regressions()
 	var passed := results.filter(func(x): return x.passed).size()
 	for x in results:
 		if not x.passed:
@@ -1377,3 +1378,124 @@ func _r3_p1_regressions() -> void:
 		and absf(mp_aoe_ice_miss - 915.0) <= 1e-6 and absf(r7_norm - 1.15) < 1e-9 and absf(mp_after_aoe_ice - 915.0) <= 1e-6,
 		[mp_aoe_fire_miss, r5_norm, mp_after_aoe_fire, mp_aoe_ice_miss, r7_norm, mp_after_aoe_ice])
 	B.finish(lg)
+
+
+# ---- R4 极窄回归：P1-3 万象残页异赢家群攻全中 vs 全落空同口径（去掉修复必红） ----
+
+func _run_wanxiang_hetero_aoe_probe(first_elem: int, last_elem: int, aoe_success: int) -> Dictionary:
+	var prev_deck := XTianqiElements.DECK
+	XTianqiElements.DECK = false
+	seed(7734)
+	var s := _state()
+	var a: XActor = s.members()[0]
+	var wx_wep := _wear(s, a, "wanxiangcanye")
+	wx_wep["traits"] = (wx_wep.get("traits", []) as Array).duplicate(true)
+	(wx_wep["traits"] as Array).append({"code": 22, "dataId": 0, "value": 1.0})  # 确保 successRate=100 时物理命中 100%
+	a.param_mark_dirty()
+	a.refresh_passive()
+	var lg := _fight(s)
+	var alive_es := lg.alive(lg.enemies)
+	var e0: XEnemy = alive_es[0]
+	var e1: XEnemy = alive_es[1]
+	lg.enemies = [e0, e1]  # 固定两名存活目标与顺序 [e0, e1]
+	if e1.enemy_id == e0.enemy_id:
+		for eid in range(1, 50):
+			if eid != e0.enemy_id and not XDB.rec("Enemies", eid).is_empty():
+				e1.enemy_id = eid
+				break
+	var rec0: Dictionary = XDB.rec("Enemies", e0.enemy_id)
+	var rec1: Dictionary = XDB.rec("Enemies", e1.enemy_id)
+	var saved0: Array = rec0.traits.duplicate(true)
+	var saved1: Array = rec1.traits.duplicate(true)
+	rec0.traits = rec0.traits.filter(func(tr): return int(tr.get("code", 0)) != 11 and not (int(tr.get("code", 0)) == 22 and int(tr.get("dataId", 0)) == 1))
+	rec1.traits = rec1.traits.filter(func(tr): return int(tr.get("code", 0)) != 11 and not (int(tr.get("code", 0)) == 22 and int(tr.get("dataId", 0)) == 1))
+	rec0.traits.append({"code": 11, "dataId": first_elem, "value": 1.5})
+	rec1.traits.append({"code": 11, "dataId": last_elem, "value": 1.5})
+	e0.param_mark_dirty()
+	e0.refresh_passive()
+	e1.param_mark_dirty()
+	e1.refresh_passive()
+	var wx_fire := _skill(98941, 1, 1, 2, 100, 0)
+	var wx_aoe := _skill(98942, 1, 2, 3, 100, 0)
+	wx_aoe["yep"] = {"multipleElements": [2]}
+	wx_aoe["hitType"] = 1
+	wx_aoe["successRate"] = aoe_success
+	lg.start_turn()
+	# 回合 1：火系实伤命中建立上回合火
+	a.mp = 1000.0
+	var r1_logs := lg.act(a, wx_fire, e0)
+	var r1_hits := r1_logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("user"), a) and not bool(x.get("missed", false)))
+	lg.end_turn()
+	lg.start_turn()
+	# 回合 2：双系群攻 [冰(3), 火(2)]
+	var opts := {"tianqi_logic": lg, "vars": lg.vars(), "battleRound": maxi(1, int(lg.turn))}
+	var prev0 := int(XDamage.preview_detail(wx_aoe, a, e0, opts).get("element", 0))
+	var prev1 := int(XDamage.preview_detail(wx_aoe, a, e1, opts).get("element", 0))
+	a.mp = 1000.0
+	var r2_logs := lg.act(a, wx_aoe, e0)
+	var r2_hits := r2_logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("user"), a))
+	var r2_elems := []
+	var r2_landed := 0
+	var r2_missed := 0
+	for h in r2_hits:
+		if bool(h.get("missed", false)) or bool(h.get("evaded", false)):
+			r2_missed += 1
+		else:
+			r2_landed += 1
+			r2_elems.append(int(h.get("best_row", {}).get("element", 0)))
+	var mp_after_aoe := a.mp
+	lg.end_turn()
+	lg.start_turn()
+	# 回合 3：火系实伤命中
+	a.mp = 1000.0
+	var r3_logs := lg.act(a, wx_fire, e0)
+	var r3_hits := r3_logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("user"), a) and not bool(x.get("missed", false)))
+	var r3_norm := float(r3_hits[0].get("best_row", {}).get("normal", -1.0)) if not r3_hits.is_empty() else -1.0
+	var mp_after_r3 := a.mp
+	rec0.traits = saved0
+	rec1.traits = saved1
+	e0.param_mark_dirty()
+	e0.refresh_passive()
+	e1.param_mark_dirty()
+	e1.refresh_passive()
+	XTianqiElements.DECK = prev_deck
+	B.finish(lg)
+	return {
+		"r1_ok": not r1_hits.is_empty(),
+		"prevs": [prev0, prev1],
+		"r2_landed": r2_landed,
+		"r2_missed": r2_missed,
+		"r2_elems": r2_elems,
+		"mp_aoe": mp_after_aoe,
+		"r3_ok": not r3_hits.is_empty(),
+		"r3_norm": r3_norm,
+		"mp_r3": mp_after_r3,
+	}
+
+
+func _r4_p1_regressions() -> void:
+	# 1) 首目标冰胜、末目标火胜：全中与全落空均记火（末目标），群攻后均余 900 MP，下回合火命中 ①池均 1.00 且余 900 MP
+	var hit_if := _run_wanxiang_hetero_aoe_probe(3, 2, 100)
+	var miss_if := _run_wanxiang_hetero_aoe_probe(3, 2, 0)
+	_check("p1_3_wanxiang_aoe_hetero_ice_fire_hit_vs_miss_consistent",
+		bool(hit_if.r1_ok) and bool(miss_if.r1_ok) and bool(hit_if.r3_ok) and bool(miss_if.r3_ok)
+		and hit_if.prevs == [3, 2] and miss_if.prevs == [3, 2]
+		and int(hit_if.r2_landed) == 2 and hit_if.r2_elems == [3, 2]
+		and int(miss_if.r2_missed) == 2 and int(miss_if.r2_landed) == 0
+		and absf(float(hit_if.mp_aoe) - 900.0) <= 1e-6 and absf(float(miss_if.mp_aoe) - 900.0) <= 1e-6
+		and absf(float(hit_if.r3_norm) - 1.0) < 1e-9 and absf(float(miss_if.r3_norm) - 1.0) < 1e-9
+		and absf(float(hit_if.mp_r3) - 900.0) <= 1e-6 and absf(float(miss_if.mp_r3) - 900.0) <= 1e-6,
+		[hit_if, miss_if])
+
+	# 2) 首目标火胜、末目标冰胜：全中与全落空均记冰（末目标），群攻后均余 915 MP，下回合火命中 ①池均 1.15 且余 915 MP
+	var hit_fi := _run_wanxiang_hetero_aoe_probe(2, 3, 100)
+	var miss_fi := _run_wanxiang_hetero_aoe_probe(2, 3, 0)
+	_check("p1_3_wanxiang_aoe_hetero_fire_ice_hit_vs_miss_consistent",
+		bool(hit_fi.r1_ok) and bool(miss_fi.r1_ok) and bool(hit_fi.r3_ok) and bool(miss_fi.r3_ok)
+		and hit_fi.prevs == [2, 3] and miss_fi.prevs == [2, 3]
+		and int(hit_fi.r2_landed) == 2 and hit_fi.r2_elems == [2, 3]
+		and int(miss_fi.r2_missed) == 2 and int(miss_fi.r2_landed) == 0
+		and absf(float(hit_fi.mp_aoe) - 915.0) <= 1e-6 and absf(float(miss_fi.mp_aoe) - 915.0) <= 1e-6
+		and absf(float(hit_fi.r3_norm) - 1.15) < 1e-9 and absf(float(miss_fi.r3_norm) - 1.15) < 1e-9
+		and absf(float(hit_fi.mp_r3) - 915.0) <= 1e-6 and absf(float(miss_fi.mp_r3) - 915.0) <= 1e-6,
+		[hit_fi, miss_fi])

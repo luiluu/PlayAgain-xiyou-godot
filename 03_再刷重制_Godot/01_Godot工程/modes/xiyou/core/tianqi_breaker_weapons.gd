@@ -767,11 +767,12 @@ static func note_exec(logic, u, skill: Dictionary, exec_repeats: int, targets: A
 	var is_dmg := int(skill.get("damage", {}).get("type", 0)) in [1, 5]
 	# 1) 贯岳：同步真实直接段数（序列 ACTION EFFECT、AgainUse、七印攻次、角色段数包装）
 	f.planned_hits = _actual_exec_hits(u, skill, exec_repeats, targets, is_seq)
-	# 2) 连珠弩／万象残页：记录非普攻伤害技的实际敌方目标（未命中/闪避时兜底；连珠弩在 act_end 仍限 scope==1）
+	# 2) 连珠弩／万象残页：按实际出手顺序记录非普攻伤害技的敌方目标（仅跳过连续重复，兼顾首目标与末目标口径；连珠弩在 act_end 仍限 scope==1）
 	if is_dmg and not u.is_attack(skill):
+		var ctgts: Array = f.cast_targets
 		for t in targets:
-			if t is XEnemy and not (f.cast_targets as Array).any(func(x): return is_same(x, t)):
-				(f.cast_targets as Array).append(t)
+			if t is XEnemy and (ctgts.is_empty() or not is_same(ctgts[-1], t)):
+				ctgts.append(t)
 	# 3) 开膛斧（P1-6）：下回合首次主动攻击仅在确认进入真正出手（有目标、未被封印/禁用取消）时消费穿防
 	if is_dmg and bool(f.next_pen) and not targets.is_empty():
 		_unit(logic, u).next_pen_used = true
@@ -1143,7 +1144,9 @@ static func _resolved_skill_elem(logic, u: XActor, skill: Dictionary, f: Diction
 	var opts := {"tianqi_logic": logic, "battleRound": maxi(1, int(logic.turn))}
 	if logic.has_method("vars"):
 		opts["vars"] = logic.vars()
-	for t in tgts:
+	# 与 after_apply 逐段覆盖 settled_elem（取最后一条有效实伤行）严格同口径：逆序取最后一条带有效预估行的承接目标
+	for i in range(tgts.size() - 1, -1, -1):
+		var t = tgts[i]
 		if is_instance_valid(t) and t is XEnemy:
 			var prev := XDamage.preview_detail(skill, u, t, opts)
 			if bool(prev.get("hasRow", false)):
@@ -1543,11 +1546,13 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 	var is_dmg := int(skill.get("damage", {}).get("type", 0)) in [1, 5]
 	if not is_dmg:
 		return
-	# 连珠弩（P1-2）／万象残页（P1-3）：未命中／被闪避前先记录非普攻伤害技的实际承接者（掩护生效时为掩护者，优先于原指令目标 cast_targets）
+	# 连珠弩（P1-2）／万象残页（P1-3）：未命中／被闪避前按实际结算顺序记录非普攻伤害技的实际承接者（掩护生效时为掩护者，仅跳过连续重复，优先于原指令目标 cast_targets）
 	if u is XActor and t is XEnemy and logic._hit_direct != false and not XBattleLogic.is_item(skill) and not u.is_attack(skill):
 		var cf := _main_frame(logic, u, skill)
-		if not cf.is_empty() and not (cf.resolved_targets as Array).any(func(x): return is_same(x, t)):
-			(cf.resolved_targets as Array).append(t)
+		if not cf.is_empty():
+			var rtgts: Array = cf.resolved_targets
+			if rtgts.is_empty() or not is_same(rtgts[-1], t):
+				rtgts.append(t)
 	if bool(r.get("missed", false)) or bool(r.get("evaded", false)):
 		return
 	# 敌方打我方：记录镇海杵群体实际掉血（hp_loss > 0）与铁壁护腕直接受击
