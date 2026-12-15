@@ -200,12 +200,20 @@ func _test_assimilation_elements_and_resistance() -> void:
 	# 敌人：自然 50% 抗性 (rate=0.5)，寒冰 20% 抗性 (rate=0.8) -> 寒冰抗性更低 -> 必选寒冰(3)
 	var nat_amp_armor := _make_custom_armor(99101, 3, {"6": 5.0})  # 给穿戴者 +500% 自然增伤
 	_equip_direct(a, nat_amp_armor)
-	var e_ice_lower := _make_dummy_enemy({6: 0.5, 3: 0.8}, [], 100000.0, "<passiveHarmRe03: 50000>")
+	var flat_ice_sid0 := 19734
+	XXmasRecords.register_rec("States", flat_ice_sid0, {
+		"id": flat_ice_sid0, "name": "寒冰固减测试", "traits": [], "note": "<passiveHarmRe03: 50000>",
+		"meta": {}, "effects": [], "removeAtBattleEnd": true, "autoRemovalTiming": 0, "minTurns": 1, "maxTurns": 1, "restriction": 0,
+	}, true)
+	var e_ice_lower := _make_dummy_enemy({6: 0.5, 3: 0.8}, [], 100000.0)
+	e_ice_lower.add_state(flat_ice_sid0)
 	e_ice_lower.refresh_passive()
 	var r1 := XDamage.calculate(fire_sk, a, e_ice_lower, {"rawValue": 1000.0, "variance": false})
+	var r1_fin := XDamage.finish(r1, fire_sk, a, e_ice_lower, false)
+	XXmasRecords.unregister_rec("States", flat_ice_sid0)
 	_check("assim_picks_lower_resist_ice_despite_nature_bonus_and_flat_mit",
-		int(r1.breakdown.row.element) == 3 and (r1.breakdown.candidates as Array).size() == 1,
-		{"elem": r1.breakdown.row.element, "cands": r1.breakdown.candidates.size()})
+		int(r1.breakdown.row.element) == 3 and (r1.breakdown.candidates as Array).size() == 1 and _approx(r1_fin, 0.0),
+		{"elem": r1.breakdown.row.element, "cands": r1.breakdown.candidates.size(), "fin": r1_fin})
 
 	# 反向：自然抗性更低 (rate=0.9 vs 寒冰 0.4) -> 必选自然(6)
 	var e_nat_lower := _make_dummy_enemy({6: 0.9, 3: 0.4})
@@ -432,10 +440,114 @@ func _test_shadow_ice() -> void:
 	XXmasGearBattle.begin_action(logic)
 	var r3 := {"missed": false, "evaded": false, "hp": 100.0}
 	var l3 := XXmasGearBattle.after_apply(logic, a, sk, e1, r3)
-	var has_shadow3 := l3.any(func(x): return str(x.get("type", "")) == "xmas_shadow_ice")
-	_check("shadow_with_tree_no_recursive_lantern", has_shadow3 and XXmasGearBattle.lantern_stacks(logic, e1) == 1,
-		{"has_shadow": has_shadow3, "stacks": XXmasGearBattle.lantern_stacks(logic, e1)})
+	var shadow_hits3 := l3.filter(func(x): return str(x.get("type", "")) == "xmas_shadow_ice")
+	_check("shadow_with_tree_no_recursive_lantern",
+		shadow_hits3.size() == 1 and int(shadow_hits3[0].hit.element) == 3 and XXmasGearBattle.lantern_stacks(logic, e1) == 1,
+		{"h3": shadow_hits3.size(), "elem": shadow_hits3[0].hit.element if not shadow_hits3.is_empty() else -1, "stacks": XXmasGearBattle.lantern_stacks(logic, e1)})
 
+	# P2-1a 同穿圣诞树＋之影＋寒冰免疫/自然正常敌人：之影必须锁定寒冰(3)，不得被霜木同化改成自然(6)，掉血为 0 且挂灯仍为 1 层
+	var e_ice_imm := _make_dummy_enemy({3: 0.0, 6: 1.0, 2: 1.0}, [], 100000.0)
+	var logic_imm := _make_battle(xy, [e_ice_imm], 203)
+	XXmasGearBattle.battle_setup(logic_imm)
+	XXmasGearBattle.begin_action(logic_imm)
+	var r_imm := {"missed": false, "evaded": false, "hp": 100.0}
+	var l_imm := XXmasGearBattle.after_apply(logic_imm, a, sk, e_ice_imm, r_imm)
+	var sh_imm := l_imm.filter(func(x): return str(x.get("type", "")) == "xmas_shadow_ice")
+	_check("shadow_with_tree_ice_immune_stays_ice_zero_dmg",
+		sh_imm.size() == 1
+		and int(sh_imm[0].hit.element) == 3
+		and _approx(float(sh_imm[0].hit.damage), 0.0)
+		and _approx(float(sh_imm[0].hit.hp_loss), 0.0)
+		and _approx(e_ice_imm.hp, 100000.0)
+		and XXmasGearBattle.lantern_stacks(logic_imm, e_ice_imm) == 1,
+		{"sh": sh_imm, "hp": e_ice_imm.hp, "stacks": XXmasGearBattle.lantern_stacks(logic_imm, e_ice_imm)})
+
+	# P2-1b 同穿圣诞树＋之影＋自然弱点(1.5)高于寒冰(1.0)：之影仍锁定寒冰(3)而不选自然(6)
+	var e_nat_weak := _make_dummy_enemy({3: 1.0, 6: 1.5}, [], 100000.0)
+	var logic_nw := _make_battle(xy, [e_nat_weak], 204)
+	XXmasGearBattle.battle_setup(logic_nw)
+	XXmasGearBattle.begin_action(logic_nw)
+	var l_nw := XXmasGearBattle.after_apply(logic_nw, a, sk, e_nat_weak, {"missed": false, "evaded": false, "hp": 100.0})
+	var sh_nw := l_nw.filter(func(x): return str(x.get("type", "")) == "xmas_shadow_ice")
+	_check("shadow_with_tree_prefers_locked_ice_over_nature_weakness",
+		sh_nw.size() == 1
+		and int(sh_nw[0].hit.element) == 3
+		and float(sh_nw[0].hit.hp_loss) > 0.0
+		and XXmasGearBattle.lantern_stacks(logic_nw, e_nat_weak) == 1,
+		{"sh": sh_nw, "stacks": XXmasGearBattle.lantern_stacks(logic_nw, e_nat_weak)})
+
+	# P2-1c 普通单系 <DamageElements: 2> 转火：单穿之影与同穿圣诞树＋之影，之影均锁定寒冰(3)不被转成火(2)或自然(6)
+	var conv_fire_sid := 19737
+	XXmasRecords.register_rec("States", conv_fire_sid, {
+		"id": conv_fire_sid, "name": "单系转火测试", "traits": [], "note": "<DamageElements: 2>",
+		"meta": {"DamageElements": "2"}, "effects": [], "removeAtBattleEnd": true, "autoRemovalTiming": 0, "minTurns": 1, "maxTurns": 1, "restriction": 0,
+	}, true)
+	a.add_state(conv_fire_sid)
+	a.refresh_passive()
+	# 先测同穿圣诞树＋之影＋单系转火
+	XXmasGearBattle.begin_action(logic_imm)
+	var l_conv_both := XXmasGearBattle.after_apply(logic_imm, a, sk, e_ice_imm, {"missed": false, "evaded": false, "hp": 100.0})
+	var sh_conv_both := l_conv_both.filter(func(x): return str(x.get("type", "")) == "xmas_shadow_ice")
+	var shadow_sk := XDB.rec("Skills", XXmas.SKILL_SHADOW_ICE)
+	var direct_shadow_both := XDamage.calculate(shadow_sk, a, e_ice_imm, {"rawValue": 1000.0, "variance": false})
+	# 再测单穿之影（卸下圣诞树）＋单系转火：主技能转火，但之影仍锁定寒冰(3)
+	var w_slot := _slot_of(a, 1)
+	var saved_tree = a.equips[w_slot]
+	a.equips[w_slot] = null
+	XActor.read_touch()
+	a.refresh_passive()
+	var main_conv := XDamage.calculate(sk, a, e_ice_imm, {"rawValue": 1000.0, "variance": false})
+	XXmasGearBattle.begin_action(logic_imm)
+	var l_conv_shadow := XXmasGearBattle.after_apply(logic_imm, a, sk, e_ice_imm, {"missed": false, "evaded": false, "hp": 100.0})
+	var sh_conv_shadow := l_conv_shadow.filter(func(x): return str(x.get("type", "")) == "xmas_shadow_ice")
+	var direct_shadow_only := XDamage.calculate(shadow_sk, a, e_ice_imm, {"rawValue": 1000.0, "variance": false})
+	a.remove_state(conv_fire_sid)
+	a.equips[w_slot] = saved_tree
+	XActor.read_touch()
+	a.refresh_passive()
+	XXmasRecords.unregister_rec("States", conv_fire_sid)
+	_check("shadow_locked_ice_under_single_element_conversion",
+		int(main_conv.breakdown.row.element) == 2
+		and sh_conv_both.size() == 1 and int(sh_conv_both[0].hit.element) == 3 and _approx(float(sh_conv_both[0].hit.damage), 0.0)
+		and sh_conv_shadow.size() == 1 and int(sh_conv_shadow[0].hit.element) == 3 and _approx(float(sh_conv_shadow[0].hit.damage), 0.0)
+		and int(direct_shadow_both.breakdown.row.element) == 3 and _approx(float(direct_shadow_both.value), 0.0)
+		and int(direct_shadow_only.breakdown.row.element) == 3 and _approx(float(direct_shadow_only.value), 0.0)
+		and _approx(e_ice_imm.hp, 100000.0),
+		{"main_e": main_conv.breakdown.row.element, "both": sh_conv_both, "only": sh_conv_shadow, "hp": e_ice_imm.hp})
+
+	# P2-1d 同穿圣诞树＋之影＋多段同目标（及同行动不同目标）：一次行动对同一目标至多追加 1 段寒冰，挂灯正常 1->2->3 引爆不串
+	var e_m1 := _make_dummy_enemy({3: 1.0, 6: 1.0}, [], 100000.0)
+	var e_m2 := _make_dummy_enemy({3: 1.0, 6: 1.0}, [], 100000.0)
+	var logic_mh := _make_battle(xy, [e_m1, e_m2], 205)
+	XXmasGearBattle.battle_setup(logic_mh)
+	XXmasGearBattle.begin_action(logic_mh)
+	var mh_l1 := XXmasGearBattle.after_apply(logic_mh, a, sk, e_m1, {"missed": false, "evaded": false, "hp": 100.0})
+	var mh_l2 := XXmasGearBattle.after_apply(logic_mh, a, sk, e_m1, {"missed": false, "evaded": false, "hp": 100.0})
+	var mh_l3 := XXmasGearBattle.after_apply(logic_mh, a, sk, e_m1, {"missed": false, "evaded": false, "hp": 100.0})
+	# 同行动打另一个目标 e_m2 两段：e_m2 至多也追加 1 段
+	var mh_b1 := XXmasGearBattle.after_apply(logic_mh, a, sk, e_m2, {"missed": false, "evaded": false, "hp": 100.0})
+	var mh_b2 := XXmasGearBattle.after_apply(logic_mh, a, sk, e_m2, {"missed": false, "evaded": false, "hp": 100.0})
+	# 下一行动 begin_action 后对 e_m1 恢复可再次触发 1 段
+	XXmasGearBattle.begin_action(logic_mh)
+	var mh_next := XXmasGearBattle.after_apply(logic_mh, a, sk, e_m1, {"missed": false, "evaded": false, "hp": 100.0})
+	var sh_m1 := mh_l1.filter(func(x): return str(x.get("type", "")) == "xmas_shadow_ice")
+	var sh_m2 := mh_l2.filter(func(x): return str(x.get("type", "")) == "xmas_shadow_ice")
+	var sh_m3 := mh_l3.filter(func(x): return str(x.get("type", "")) == "xmas_shadow_ice")
+	var burst_m3 := mh_l3.filter(func(x): return str(x.get("type", "")) == "xmas_lantern_burst")
+	var sh_b1 := mh_b1.filter(func(x): return str(x.get("type", "")) == "xmas_shadow_ice")
+	var sh_b2 := mh_b2.filter(func(x): return str(x.get("type", "")) == "xmas_shadow_ice")
+	var sh_next := mh_next.filter(func(x): return str(x.get("type", "")) == "xmas_shadow_ice")
+	_check("shadow_multi_hit_same_target_with_tree_at_most_once_per_action",
+		sh_m1.size() == 1 and int(sh_m1[0].hit.element) == 3
+		and sh_m2.is_empty() and sh_m3.is_empty()
+		and burst_m3.size() == 1
+		and sh_b1.size() == 1 and int(sh_b1[0].hit.element) == 3 and sh_b2.is_empty()
+		and sh_next.size() == 1 and int(sh_next[0].hit.element) == 3,
+		{"m": [sh_m1.size(), sh_m2.size(), sh_m3.size()], "burst": burst_m3.size(), "b": [sh_b1.size(), sh_b2.size()], "next": sh_next.size()})
+
+	XXmasGearBattle.end_battle(logic_imm)
+	XXmasGearBattle.end_battle(logic_nw)
+	XXmasGearBattle.end_battle(logic_mh)
 	XXmasGearBattle.end_battle(logic)
 
 
@@ -731,6 +843,284 @@ func _test_toggle_and_tianqi_zero_impact() -> void:
 	_check("roundtrip_back_to_xiyou_still_works", XDamage.action_elements(fire_sk, a) == [6, 3])
 
 
+# ==== 10. P2-4 霜木择系规则锁定（v0.6：仅抗性可改赢家，增伤与固定减伤不得反转赢家） ====
+func _test_assimilation_winner_rules_p24() -> void:
+	var xy := XState.new_game(3, 1, [8, 9])
+	XState.current = xy
+	var a: XActor = xy.members()[0]
+	var ally_target: XActor = xy.members()[1]
+	a.change_level(70)
+	ally_target.change_level(70)
+	a.equips.fill(null)
+	ally_target.equips.fill(null)
+	_equip_direct(a, _make_clean_xmas_item(xy, "weapon", XXmas.WEAPON_TREE))
+	var sk := _make_skill(99085, 2, 1, 2)
+
+	# 第一组｜抗性改变赢家（直接抗性反转 + 穿透反转 + 雪绒护手承伤反转）
+	var e_nat_low := _make_dummy_enemy({6: 0.9, 3: 0.4})
+	var e_ice_low := _make_dummy_enemy({6: 0.4, 3: 0.9})
+	var r_g1_nat := XDamage.calculate(sk, a, e_nat_low, {"rawValue": 1000.0, "variance": false})
+	var r_g1_ice := XDamage.calculate(sk, a, e_ice_low, {"rawValue": 1000.0, "variance": false})
+
+	# 穿透反转：基础自然 0.5 vs 寒冰 0.6 -> 树 30% 穿透后自然 0.65 < 寒冰 0.72 选寒冰(3)；
+	# 再叠加 +50% 自然穿透 -> 自然合计 80% 穿透成 0.90 > 0.72 -> 赢家切换为自然(6)
+	var e_pierce_flip := _make_dummy_enemy({6: 0.5, 3: 0.6})
+	var r_pf_before := XDamage.calculate(sk, a, e_pierce_flip, {"rawValue": 1000.0, "variance": false})
+	var nat_pierce_arm := _make_custom_armor(99301, 3)
+	nat_pierce_arm["note"] = "<DepassiveHarmRe06: 50%>"
+	_equip_direct(a, nat_pierce_arm)
+	var r_pf_after := XDamage.calculate(sk, a, e_pierce_flip, {"rawValue": 1000.0, "variance": false})
+	a.equips[_slot_of(a, 3)] = null
+	XActor.read_touch()
+	a.refresh_passive()
+
+	# 雪绒护手寒冰承伤反转：目标原自然 0.8 vs 寒冰 1.0 -> 穿树打未穿护手选寒冰(3)；穿护手后寒冰 0.7 < 0.8 -> 选自然(6)
+	var res_nat_80 := _make_custom_armor(99302, 4)
+	res_nat_80["traits"] = [{"code": 11, "dataId": 6, "value": 0.8}]
+	_equip_direct(ally_target, res_nat_80)
+	var r_glove_before := XDamage.calculate(sk, a, ally_target, {"rawValue": 1000.0, "variance": false})
+	_equip_direct(ally_target, _make_clean_xmas_item(xy, "armor", XXmas.ARMOR_SNOW_GLOVES))
+	var r_glove_after := XDamage.calculate(sk, a, ally_target, {"rawValue": 1000.0, "variance": false})
+
+	_check("p24_group1_resistance_changes_winner",
+		int(r_g1_nat.breakdown.row.element) == 6
+		and int(r_g1_ice.breakdown.row.element) == 3
+		and int(r_pf_before.breakdown.row.element) == 3
+		and int(r_pf_after.breakdown.row.element) == 6
+		and int(r_glove_before.breakdown.row.element) == 3
+		and int(r_glove_after.breakdown.row.element) == 6,
+		{"g1": [r_g1_nat.breakdown.row.element, r_g1_ice.breakdown.row.element],
+		 "pierce": [r_pf_before.breakdown.row.element, r_pf_after.breakdown.row.element],
+		 "glove": [r_glove_before.breakdown.row.element, r_glove_after.breakdown.row.element]})
+
+	# 第二组｜增伤试图改变赢家（不得反转）：两系无减伤且一系轻度弱点，给另一系加 +500% 专属增伤
+	# 2a：自然轻度弱点(1.1) vs 寒冰(1.0) + 穿戴者寒冰增伤 +500%（原生寒冰不进按件去重转自然）
+	var ice_amp_arm := _make_custom_armor(99303, 3, {"3": 5.0})
+	_equip_direct(a, ice_amp_arm)
+	var e_nat_slight := _make_dummy_enemy({6: 1.1, 3: 1.0})
+	var r_only_nat := XDamage.calculate(sk, a, e_nat_slight, {"rawValue": 1000.0, "variance": false, "xmas_keep_elements": true, "elements": [6]})
+	var r_only_ice := XDamage.calculate(sk, a, e_nat_slight, {"rawValue": 1000.0, "variance": false, "xmas_keep_elements": true, "elements": [3]})
+	var r_auto_2a := XDamage.calculate(sk, a, e_nat_slight, {"rawValue": 1000.0, "variance": false})
+
+	# 2b：反向——寒冰轻度弱点(1.1) vs 自然(1.0) + 穿戴者自然增伤 +500%
+	var nat_amp_arm := _make_custom_armor(99304, 3, {"6": 5.0})
+	_equip_direct(a, nat_amp_arm)
+	var e_ice_slight := _make_dummy_enemy({6: 1.0, 3: 1.1})
+	var r_only_nat_b := XDamage.calculate(sk, a, e_ice_slight, {"rawValue": 1000.0, "variance": false, "xmas_keep_elements": true, "elements": [6]})
+	var r_only_ice_b := XDamage.calculate(sk, a, e_ice_slight, {"rawValue": 1000.0, "variance": false, "xmas_keep_elements": true, "elements": [3]})
+	var r_auto_2b := XDamage.calculate(sk, a, e_ice_slight, {"rawValue": 1000.0, "variance": false})
+	a.equips[_slot_of(a, 3)] = null
+	XActor.read_touch()
+	a.refresh_passive()
+
+	_check("p24_group2_bonus_cannot_flip_winner",
+		float(r_only_ice.value) > float(r_only_nat.value)
+		and int(r_auto_2a.breakdown.row.element) == 6
+		and (r_auto_2a.breakdown.candidates as Array).size() == 1
+		and _approx(float(r_auto_2a.value), float(r_only_nat.value), 1e-3)
+		and float(r_only_nat_b.value) > float(r_only_ice_b.value)
+		and int(r_auto_2b.breakdown.row.element) == 3
+		and (r_auto_2b.breakdown.candidates as Array).size() == 1
+		and _approx(float(r_auto_2b.value), float(r_only_ice_b.value), 1e-3),
+		{"2a": [r_only_nat.value, r_only_ice.value, r_auto_2a.breakdown.row.element, r_auto_2a.value],
+		 "2b": [r_only_nat_b.value, r_only_ice_b.value, r_auto_2b.breakdown.row.element, r_auto_2b.value]})
+
+	# 第三组｜固定减伤试图改变赢家（不得反转）：目标抗性更低的一系挂 50000 固定减伤状态（敌人 refresh_passive 扫状态与行动技能），
+	# finish() 后该系为 0 而另一系 > 0，但正式霜木同化仍锁定抗性更低系
+	var flat_nat_sid := 19736
+	var flat_ice_sid := 19735
+	XXmasRecords.register_rec("States", flat_nat_sid, {
+		"id": flat_nat_sid, "name": "自然固减50000", "traits": [], "note": "<passiveHarmRe06: 50000>",
+		"meta": {}, "effects": [], "removeAtBattleEnd": true, "autoRemovalTiming": 0, "minTurns": 1, "maxTurns": 1, "restriction": 0,
+	}, true)
+	XXmasRecords.register_rec("States", flat_ice_sid, {
+		"id": flat_ice_sid, "name": "寒冰固减50000", "traits": [], "note": "<passiveHarmRe03: 50000>",
+		"meta": {}, "effects": [], "removeAtBattleEnd": true, "autoRemovalTiming": 0, "minTurns": 1, "maxTurns": 1, "restriction": 0,
+	}, true)
+	# 3a：自然抗性更低(0.9 vs 0.8)，但敌人挂自然固定减伤 50000
+	var e_flat_nat := _make_dummy_enemy({6: 0.9, 3: 0.8}, [], 100000.0)
+	e_flat_nat.add_state(flat_nat_sid)
+	e_flat_nat.refresh_passive()
+	var c_f3a_nat := XDamage.calculate(sk, a, e_flat_nat, {"rawValue": 1000.0, "variance": false, "xmas_keep_elements": true, "elements": [6]})
+	var c_f3a_ice := XDamage.calculate(sk, a, e_flat_nat, {"rawValue": 1000.0, "variance": false, "xmas_keep_elements": true, "elements": [3]})
+	var c_f3a_auto := XDamage.calculate(sk, a, e_flat_nat, {"rawValue": 1000.0, "variance": false})
+	var fin_3a_nat := XDamage.finish(c_f3a_nat, sk, a, e_flat_nat, false)
+	var fin_3a_ice := XDamage.finish(c_f3a_ice, sk, a, e_flat_nat, false)
+	var fin_3a_auto := XDamage.finish(c_f3a_auto, sk, a, e_flat_nat, false)
+
+	# 3b：反向——寒冰抗性更低(0.9 vs 0.8)，但敌人挂寒冰固定减伤 50000
+	var e_flat_ice := _make_dummy_enemy({6: 0.8, 3: 0.9}, [], 100000.0)
+	e_flat_ice.add_state(flat_ice_sid)
+	e_flat_ice.refresh_passive()
+	var c_f3b_nat := XDamage.calculate(sk, a, e_flat_ice, {"rawValue": 1000.0, "variance": false, "xmas_keep_elements": true, "elements": [6]})
+	var c_f3b_ice := XDamage.calculate(sk, a, e_flat_ice, {"rawValue": 1000.0, "variance": false, "xmas_keep_elements": true, "elements": [3]})
+	var c_f3b_auto := XDamage.calculate(sk, a, e_flat_ice, {"rawValue": 1000.0, "variance": false})
+	var fin_3b_nat := XDamage.finish(c_f3b_nat, sk, a, e_flat_ice, false)
+	var fin_3b_ice := XDamage.finish(c_f3b_ice, sk, a, e_flat_ice, false)
+	var fin_3b_auto := XDamage.finish(c_f3b_auto, sk, a, e_flat_ice, false)
+	XXmasRecords.unregister_rec("States", flat_nat_sid)
+	XXmasRecords.unregister_rec("States", flat_ice_sid)
+
+	_check("p24_group3_flat_mitigation_cannot_flip_winner",
+		fin_3a_ice > 0.0 and _approx(fin_3a_nat, 0.0)
+		and int(c_f3a_auto.breakdown.row.element) == 6
+		and (c_f3a_auto.breakdown.candidates as Array).size() == 1
+		and _approx(fin_3a_auto, 0.0)
+		and fin_3b_nat > 0.0 and _approx(fin_3b_ice, 0.0)
+		and int(c_f3b_auto.breakdown.row.element) == 3
+		and (c_f3b_auto.breakdown.candidates as Array).size() == 1
+		and _approx(fin_3b_auto, 0.0),
+		{"3a": [fin_3a_nat, fin_3a_ice, c_f3a_auto.breakdown.row.element, fin_3a_auto],
+		 "3b": [fin_3b_nat, fin_3b_ice, c_f3b_auto.breakdown.row.element, fin_3b_auto]})
+
+
+# ==== 11. P2-3 显式战斗档与全局当前档错位隔离 + P2-2 G 卡直伤元素辅助口 ====
+func _test_context_save_mismatch_and_direct_rate() -> void:
+	var xy := XState.new_game(3, 1, [8, 9])
+	XState.current = xy
+	var xa: XActor = xy.members()[0]
+	var xb: XActor = xy.members()[1]
+	xa.change_level(70)
+	xb.change_level(70)
+	xa.equips.fill(null)
+	xb.equips.fill(null)
+	var tree := _make_clean_xmas_item(xy, "weapon", XXmas.WEAPON_TREE)
+	var crown := _make_clean_xmas_item(xy, "armor", XXmas.ARMOR_HOLLY_CROWN)
+	var gloves := _make_clean_xmas_item(xy, "armor", XXmas.ARMOR_SNOW_GLOVES)
+	var fire_amp := _make_custom_armor(99310, 3, {"2": 0.8})
+	_equip_direct(xa, tree)
+	_equip_direct(xa, crown)
+	_equip_direct(xa, fire_amp)
+	xa.hp = floorf(xa.mhp * 0.5)
+	_equip_direct(xb, gloves)
+
+	var foe_fire_vs_nat := _make_dummy_enemy({2: 1.0, 6: 0.5, 3: 0.5}, [], 100000.0)
+	var foe_ice_atk := _make_dummy_enemy({}, [], 100000.0)
+	# 在各自对应的当前档上下文建好两场战斗，再故意切换全局 XState.current 制造错位
+	var xy_logic := _make_battle(xy, [foe_fire_vs_nat], 802)
+
+	var tq := Kit.new_game()
+	var ta: XActor = tq.members()[0]
+	var tb: XActor = tq.members()[1] if tq.members().size() > 1 else tq.members()[0]
+	ta.change_level(70)
+	tb.change_level(70)
+	var tq_w_slot := _slot_of(ta, 1)
+	var tq_c_slot := _slot_of(ta, int(crown.etypeId))
+	var tq_a_slot := _slot_of(ta, 3)
+	var tq_g_slot := _slot_of(tb, int(gloves.etypeId))
+	ta.equips[tq_w_slot] = tree.duplicate(true)
+	if tq_c_slot >= 0:
+		ta.equips[tq_c_slot] = crown.duplicate(true)
+	if tq_a_slot >= 0:
+		ta.equips[tq_a_slot] = fire_amp.duplicate(true)
+	ta.hp = floorf(ta.mhp * 0.5)
+	XActor.read_touch()
+	ta.refresh_passive()
+	if tq_g_slot >= 0:
+		tb.equips[tq_g_slot] = gloves.duplicate(true)
+		XActor.read_touch()
+		tb.refresh_passive()
+
+	var tq_logic := _make_battle(tq, [foe_fire_vs_nat], 801)
+	var fire_sk := _make_skill(99090, 2, 1, 2)
+	var nat_sk := _make_skill(99091, 6, 1, 2)
+	var ice_sk := _make_skill(99092, 3, 1, 2)
+
+	# 错位 A：全局 XState.current 指向西游档，但战斗上下文 tianqi_logic.state 为显式启封档
+	XState.current = xy
+	var tq_opts := {"rawValue": 1000.0, "variance": false, "tianqi_logic": tq_logic}
+	XXmasGearBattle.ENABLED = true
+	var r_tq_fire_on := XDamage.calculate(fire_sk, ta, foe_fire_vs_nat, tq_opts)
+	var r_tq_nat_on := XDamage.calculate(nat_sk, ta, foe_fire_vs_nat, tq_opts)
+	var r_tq_ice_def_on := XDamage.calculate(ice_sk, foe_ice_atk, tb, tq_opts)
+	var ae_tq_on := XDamage.action_elements(fire_sk, ta, tq_opts)
+	var ops_tq_on := XXmasGearBattle.damage_ops(fire_sk, ta, foe_fire_vs_nat, tq_opts)
+	XXmasGearBattle.ENABLED = false
+	var r_tq_fire_off := XDamage.calculate(fire_sk, ta, foe_fire_vs_nat, tq_opts)
+	var r_tq_nat_off := XDamage.calculate(nat_sk, ta, foe_fire_vs_nat, tq_opts)
+	var r_tq_ice_def_off := XDamage.calculate(ice_sk, foe_ice_atk, tb, tq_opts)
+	XXmasGearBattle.ENABLED = true
+	_check("p23_explicit_tianqi_vs_global_xiyou_zero_leak",
+		ae_tq_on == [2]
+		and ops_tq_on.is_empty()
+		and int(r_tq_fire_on.breakdown.row.element) == 2
+		and _approx(float(r_tq_fire_on.value), float(r_tq_fire_off.value), 1e-4)
+		and _approx(float(r_tq_fire_on.breakdown.row.bonus), float(r_tq_fire_off.breakdown.row.bonus), 1e-4)
+		and _approx(float(r_tq_fire_on.breakdown.row.terminal), float(r_tq_fire_off.breakdown.row.terminal), 1e-4)
+		and _approx(float(r_tq_nat_on.breakdown.row.resistance), float(r_tq_nat_off.breakdown.row.resistance), 1e-4)
+		and _approx(float(r_tq_nat_on.value), float(r_tq_nat_off.value), 1e-4)
+		and _approx(float(r_tq_ice_def_on.breakdown.row.resistance), float(r_tq_ice_def_off.breakdown.row.resistance), 1e-4)
+		and _approx(float(r_tq_ice_def_on.value), float(r_tq_ice_def_off.value), 1e-4),
+		{"ae": ae_tq_on, "ops": ops_tq_on.size(),
+		 "fire": [r_tq_fire_on.breakdown.row.element, r_tq_fire_on.value, r_tq_fire_off.value],
+		 "nat": [r_tq_nat_on.breakdown.row.resistance, r_tq_nat_off.breakdown.row.resistance],
+		 "ice_def": [r_tq_ice_def_on.breakdown.row.resistance, r_tq_ice_def_off.breakdown.row.resistance]})
+
+	# 错位 A2：全局 XState.current 指向西游档，但显式传入 state=null 的空档战斗逻辑 -> 不得回落全局西游档
+	var null_logic := XBattleLogic.new()
+	null_logic.state = null
+	var null_opts := {"rawValue": 1000.0, "variance": false, "tianqi_logic": null_logic}
+	var r_null_on := XDamage.calculate(fire_sk, xa, foe_fire_vs_nat, null_opts)
+	var r_null_gloves := XDamage.calculate(ice_sk, foe_ice_atk, xb, null_opts)
+	XXmasGearBattle.ENABLED = false
+	var r_null_off := XDamage.calculate(fire_sk, xa, foe_fire_vs_nat, null_opts)
+	var r_null_gloves_off := XDamage.calculate(ice_sk, foe_ice_atk, xb, null_opts)
+	XXmasGearBattle.ENABLED = true
+	_check("p23_explicit_null_logic_vs_global_xiyou_zero_leak",
+		XDamage.action_elements(fire_sk, xa, null_opts) == [2]
+		and int(r_null_on.breakdown.row.element) == 2
+		and _approx(float(r_null_on.value), float(r_null_off.value), 1e-4)
+		and _approx(float(r_null_gloves.breakdown.row.resistance), float(r_null_gloves_off.breakdown.row.resistance), 1e-4),
+		{"elem": r_null_on.breakdown.row.element, "val": [r_null_on.value, r_null_off.value]})
+
+	# 错位 B：显式西游战斗档 xy_logic 优先于全局档（全局空档下整套 XDamage.calculate 逐项一致；全局启封档下候选／增伤／穿透／承伤四接口亦一致）
+	XState.current = xy
+	var xy_opts := {"rawValue": 1000.0, "variance": false, "tianqi_logic": xy_logic}
+	var r_xy_ref := XDamage.calculate(fire_sk, xa, foe_fire_vs_nat, xy_opts)
+	var r_xy_gloves_ref := XDamage.calculate(ice_sk, foe_ice_atk, xb, xy_opts)
+	XState.current = null
+	var ae_xy_null := XDamage.action_elements(fire_sk, xa, xy_opts)
+	var r_xy_null := XDamage.calculate(fire_sk, xa, foe_fire_vs_nat, xy_opts)
+	var r_xy_gloves_null := XDamage.calculate(ice_sk, foe_ice_atk, xb, xy_opts)
+	XState.current = tq
+	var ae_xy_tq := XDamage.action_elements(fire_sk, xa, xy_opts)
+	var ops_xy_tq := XXmasGearBattle.damage_ops(fire_sk, xa, foe_fire_vs_nat, xy_opts)
+	var pierce_xy_tq := XXmasGearBattle.pierce_by_element(fire_sk, xa, {}, xy_opts)
+	var gloves_xy_tq := XXmasGearBattle.incoming_element_mult(xb, 3, xy_opts)
+	var cap_xy_tq: Array = XActorDamageHooks.capture(fire_sk, xa, foe_fire_vs_nat, xy_opts).ops
+	_check("p23_explicit_xiyou_logic_overrides_global_save",
+		ae_xy_null == [6, 3]
+		and int(r_xy_null.breakdown.row.element) == 6
+		and _approx(float(r_xy_null.breakdown.row.resistance), 0.65, 1e-4)
+		and _approx(float(r_xy_null.breakdown.row.bonus), float(r_xy_ref.breakdown.row.bonus), 1e-4)
+		and _approx(float(r_xy_null.breakdown.row.terminal), float(r_xy_ref.breakdown.row.terminal), 1e-4)
+		and _approx(float(r_xy_null.value), float(r_xy_ref.value), 1e-4)
+		and _approx(float(r_xy_gloves_null.breakdown.row.resistance), float(r_xy_gloves_ref.breakdown.row.resistance), 1e-4)
+		and ae_xy_tq == [6, 3]
+		and ops_xy_tq.size() >= 3
+		and _approx(float(pierce_xy_tq.get(6, 0.0)), XXmasGearBattle.TREE_RES_PIERCE)
+		and _approx(gloves_xy_tq, XXmasGearBattle.SNOW_GLOVES_ICE_TAKEN)
+		and cap_xy_tq.any(func(o): return str(o.get("field", "")) == "elementAdd" and int(o.get("element", 0)) == 6),
+		{"null_e": r_xy_null.breakdown.row.element, "null_res": r_xy_null.breakdown.row.resistance,
+		 "val": [r_xy_null.value, r_xy_ref.value], "tq_ae": ae_xy_tq, "tq_ops": ops_xy_tq.size(), "tq_pierce": pierce_xy_tq, "tq_gloves": gloves_xy_tq})
+
+	# P2-2 F 侧供 G 卡直伤元素辅助口 direct_damage_element_rate（如一株莲 7303 _lotus_strike）：
+	# 自然免疫(0.0)／寒冰正常(1.0) -> 择寒冰(3)返回 1.0；双系 0.5 抗性 -> 30% 穿透返回 0.65；显式启封错位档 -> 不介入原样返回 0.0
+	XState.current = xy
+	var e_lotus := _make_dummy_enemy({6: 0.0, 3: 1.0}, [], 100000.0)
+	var dr_xy := XXmasGearBattle.direct_damage_element_rate(xa, e_lotus, 6, {"tianqi_logic": xy_logic})
+	var dr_pierce := XXmasGearBattle.direct_damage_element_rate(xa, foe_fire_vs_nat, 6, {"tianqi_logic": xy_logic})
+	var dr_tq := XXmasGearBattle.direct_damage_element_rate(ta, e_lotus, 6, {"tianqi_logic": tq_logic})
+	_check("direct_damage_element_rate_for_g_card",
+		bool(dr_xy.assimilated) and int(dr_xy.element) == 3 and _approx(float(dr_xy.rate), 1.0)
+		and bool(dr_pierce.assimilated) and int(dr_pierce.element) == 6 and _approx(float(dr_pierce.rate), 0.65)
+		and not bool(dr_tq.assimilated) and int(dr_tq.element) == 6 and _approx(float(dr_tq.rate), 0.0),
+		{"xy": dr_xy, "pierce": dr_pierce, "tq": dr_tq})
+
+	XXmasGearBattle.end_battle(tq_logic)
+	XXmasGearBattle.end_battle(xy_logic)
+
+
 func _run() -> void:
 	XXmas.ENABLED = true
 	XXmasGear.ENABLED = true
@@ -745,6 +1135,8 @@ func _run() -> void:
 	_test_four_pieces()
 	_test_holly_ring_four()
 	_test_toggle_and_tianqi_zero_impact()
+	_test_assimilation_winner_rules_p24()
+	_test_context_save_mismatch_and_direct_rate()
 	XXmas.ENABLED = true
 	XXmasGear.ENABLED = true
 	XXmasGearBattle.ENABLED = true

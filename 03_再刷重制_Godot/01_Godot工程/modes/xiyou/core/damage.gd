@@ -86,8 +86,8 @@ static func matchup(element: int, body: Array) -> float:
 		product *= 1.5 if forward else (0.75 if backward else 1.0)
 	return pow(product, 1.0 / body.size())
 
-static func action_elements(item: Dictionary, a: XBattler) -> Array:
-	var xmas_es := XXmasGearBattle.override_action_elements(item, a)
+static func action_elements(item: Dictionary, a: XBattler, options := {}) -> Array:
+	var xmas_es := XXmasGearBattle.override_action_elements(item, a, options)
 	if not xmas_es.is_empty():
 		return xmas_es
 	# installDamageElementRuntime：先取被动缓存的属性覆盖（dsPassiveSkill <DamageElements>），没有才用技能自带属性
@@ -182,10 +182,10 @@ static func _sum_yep(b: XBattler, field: String, e: int, objs: Array) -> float:
 
 ## YEP_ElementCore Game_Action.itemMrf 的属性反弹（<Element Reflect x: +y%>，全游戏只有防具 4998）：行动的每个属性都加目标的反弹率，
 ## 不看命中类型（物理、必中也反弹，实测 mv_oracle/multi_element_probe）。数据里没有 <Bypass Element Reflect>。
-static func element_reflect_rate(item: Dictionary, a: XBattler, t: XBattler) -> float:
+static func element_reflect_rate(item: Dictionary, a: XBattler, t: XBattler, options := {}) -> float:
 	var objs := _yep_objects(t)
 	var rate := 0.0
-	for e in action_elements(item, a):
+	for e in action_elements(item, a, options):
 		rate += _sum_yep(t, "elementReflect", int(e), objs)
 	return rate
 
@@ -497,10 +497,13 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 	critical_mult = XTianqiElementEffects.crit_mult(a, critical_mult)  # 天启篇元素效果（T480）遮蔽锋芒：暴击多出的部分 −33%（没挂恒原值）
 	var final_mult := maxf(0.0, 1.0 + float(frame.finalAdd)) * maxf(0.0, float(frame.finalMultiplier))
 	var normal_mult := maxf(0.0, 1.0 + float(frame.normalAdd))
+	var xmas_locked := XXmasGearBattle.locked_elements(item, options)
 	var xmas_assim := XXmasGearBattle.assimilation_on(item, a, options)
 	var eff_no_element: bool = frame.noElement and not xmas_assim
 	var explicit = options.get("elements", frame.elements)
-	var es: Array = explicit if explicit != null else action_elements(item, a)
+	if explicit == null and not xmas_locked.is_empty():
+		explicit = xmas_locked
+	var es: Array = explicit if explicit != null else action_elements(item, a, options)
 	if eff_no_element: es = [0]
 	if es.is_empty():
 		es = [0]

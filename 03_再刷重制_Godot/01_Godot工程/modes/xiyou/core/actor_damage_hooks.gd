@@ -26,8 +26,8 @@ static var RECORD = null
 static var RECORD_ACT := {}
 
 
-static func capture(item: Dictionary, a: XBattler, b: XBattler) -> Dictionary:
-	var parts := module_parts(item, a, b)
+static func capture(item: Dictionary, a: XBattler, b: XBattler, options := {}) -> Dictionary:
+	var parts := module_parts(item, a, b, options)
 	if RECORD is Array:
 		var id := int(item.get("id", 0))
 		for i in MODULE_TAGS.size():
@@ -54,14 +54,14 @@ static func capture(item: Dictionary, a: XBattler, b: XBattler) -> Dictionary:
 
 ## 分段的原始操作（MODULE_CAP 之前）：前 15 段是专属模块钩子，后 9 段是狂妄、弱者挑战、七印、词条、技能卡、天启篇专属模块、号卷、五条悟、冠军庆典（冠军之路「势如破竹」＋冠军戒指「一穿四」）
 ## （天启篇技能重构：专属物无视双防、治疗量；天启篇七印装备、天启篇词条的出伤、承伤、治疗（原版档为空）；狂妄 hubris：物防率 ×0.82／0.73；弱者挑战 weak-new-game 终伤 ×3）
-static func module_parts(item: Dictionary, a: XBattler, b: XBattler) -> Array:
+static func module_parts(item: Dictionary, a: XBattler, b: XBattler, options := {}) -> Array:
 	return [XRaven.damage_ops(item, a), XNumberBoost.damage_ops(item, a, b), mira_ops(item, a, b), XSukuna.damage_ops(item, a), XYomiJingliu.damage_ops(item, a, b),
 		XToji.damage_ops(item, a), XToji.incoming_ops(item, a, b), XGarou.damage_ops(item, a, b), XYunshang.damage_ops(item, a, b), XBlackFlash.damage_ops(b),
 		XXuanBattle.cast_ops(item, a), XXuanBattle.incoming_ops(item, a, b), XXuanBattle.damage_ops(item, a), XTusu.damage_ops(item, a, b), XLiuying.damage_ops(item, a, b),
 		XHubris.damage_ops(item, a), XWeakChallenge.damage_ops(a), XTianqiQiyinEffects.damage_ops(item, a, b), XTianqiAffixBattle.damage_ops(item, a, b),
 		XTianqiSkills.damage_ops(item, a, b), XTianqiModules.damage_ops(item, a, b), XTianqiTrumpet.damage_ops(item, a, b), XGojo.damage_ops(item, a),
 		XFestRoad.damage_ops(a) + XFestRing.damage_ops(a) + XQilinxing.damage_ops(item, a, b), XRimuru.damage_ops(item, a), XTianqiBreaker.damage_ops(item, a, b),
-		XXmasGearBattle.damage_ops(item, a, b)]
+		XXmasGearBattle.damage_ops(item, a, b, options)]
 
 
 ## 伤害钩子 mira：米拉 10140～10151 按技能定物理／魔法／混合；黑龙形态学了 10154（进阶 3 次）时受到的伤害 ×0.8
