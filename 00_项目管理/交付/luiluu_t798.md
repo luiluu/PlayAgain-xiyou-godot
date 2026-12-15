@@ -110,4 +110,4 @@
 
 - 本机（`--audio-driver Dummy`，并行 2）：`xiyou_xmas_gear` 76/76、`xiyou_equipment` 1254/1254、`xiyou_tianqi_save` 82/82、`xiyou_save_cold_load` 27/27（日志 `04_验证/本地结果/并行测试/` 最新批）。
 - `语法检查.py`：1457 个 .gd，0 个问题；`发行空壳.py check`：116 个脚本、1284 个函数都有。
-- 云端选测 `--affected`（基准 cc2cab3ef，833 个场景、11 片）：通过，833 个场景、16 片，最长一片 16.1 分钟；偶发 `xiyou_star_warehouse`（并行失败、单跑通过，算通过，复核报告本机 99/99）。运行页 https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/49526612851
+- 云端选测 `--affected`（基准 cc2cab3ef，833 个场景）：通过，833 个场景、16 片，最长一片 16.1 分钟；偶发 `xiyou_star_warehouse`（并行失败、单跑通过，算通过，复核报告本机 99/99）。运行页 https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/49526612851
