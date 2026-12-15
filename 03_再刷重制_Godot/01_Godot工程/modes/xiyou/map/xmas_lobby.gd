@@ -12,7 +12,7 @@ extends Node2D
 ##    - 12-19 及以前 / 非西游档 / 关开关：零事件、零节点、Map004 一个字节不改；
 ##    - 12-20～12-23（PHASE_PRE_SANTA）：诡异圣诞树（84、87）＋树旁预告（86）；树可进树根／树顶（联调 D 卡 XXmasTrial）；
 ##    - 12-24～01-02（PHASE_SANTA）：诡异圣诞树（84、87）＋圣诞老人（85，首次见面礼＋平安夜红袜提醒＋圣诞商店＋坐骑合成）；
-##    - 01-03～01-05（PHASE_GRACE）：枯萎残树（84、87，可合成灵影）＋圣诞老人（85，收尾期只开兑换与合成，不发见面礼）；
+##    - 01-03～01-05（PHASE_GRACE）：枯萎残树（84、87，可合成灵影）＋圣诞老人（85，收尾期只开兑换与离开，不发见面礼，合成留在残树）；
 ##    - 01-06 起（PHASE_ENDED）：仅留枯萎残树（84、87，常驻合成圣冬雪夜灵影），圣诞老人离开。
 ## 3. 美术接口与占位：
 ##    - 贴图路径统一指向 res://content/xiyou/img/christmas/（正式美术到位后直接覆盖即可生效）；
@@ -24,11 +24,11 @@ static var ENABLED := true
 const MAP_ID := XXmas.LOBBY_MAP_ID
 const TS := 48
 
-## 站位（全部位于东侧开阔地砖，距离异化中心 (14,19) 均 > 6 格，零冲突）
+## 站位（全部位于东侧开阔地砖，四阶段大厅均在实心石板上、距离异化中心 (14,19) 均 > 6 格且留出东侧 x=23 通道，零冲突）
 const TREE_CELL := Vector2i(21, 15)      # XXmas.EV_TREE (84)：诡异圣诞树／枯萎残树主格
 const TREE_CELL_R := Vector2i(22, 15)    # XXmas.EV_EXTRA_FIRST (87)：树身右格占位（双格底座，两侧均可交互）
-const SANTA_CELL := Vector2i(19, 15)     # XXmas.EV_SANTA (85)：圣诞老人（12-24～01-05）
-const NOTICE_CELL := Vector2i(20, 16)    # XXmas.EV_NOTICE (86)：树旁木牌预告（12-20～12-23）
+const SANTA_CELL := Vector2i(20, 15)     # XXmas.EV_SANTA (85)：圣诞老人（12-24～01-05；四阶段大厅 99.5% 实心地面）
+const NOTICE_CELL := Vector2i(20, 16)    # XXmas.EV_NOTICE (86)：树旁木牌预告（12-20～12-23；四阶段大厅 95.3% 实心地面）
 
 const TREE_EV := XXmas.EV_TREE
 const TREE_EV_R := XXmas.EV_EXTRA_FIRST
@@ -305,13 +305,13 @@ static func _enter_trial(map_host, s, branch: String) -> void:
 		await scr.call(TRIAL_UNIFIED_METHOD, map_host, s, branch)
 
 
-## 圣诞老人（12-24～01-05；收尾期 01-03～01-05 只开商店与合成，不发见面礼）
+## 圣诞老人（12-24～01-05；收尾期 01-03～01-05 只留商店兑换和离开，不发见面礼，合成留在残树，R1 P3-2）
 static func _talk_santa(map_host, s) -> void:
 	if not XXmas.santa_arrived(s):
 		return
 	if XXmas.in_grace(s):
 		await say(map_host, [
-			["圣诞老人", "嚯嚯，那棵古树已经枯萎啦。我还在这儿多留几天，手里的热红酒抓紧来换掉吧！"],
+			["圣诞老人", "嚯嚯，那棵古树已经枯萎啦。我还在这儿多留几天，手里的热红酒抓紧来换掉吧！想合成坐骑的话，去旁边的枯萎残树就行。"],
 		])
 		await _santa_menu(map_host, s)
 		return
@@ -362,7 +362,7 @@ static func _santa_menu(map_host, s) -> void:
 		if XXmasShop.shop_open(s):
 			opts.append("圣诞商店（热红酒：%d）" % XXmas.wine(s))
 			acts.append("shop")
-		if XXmasShop.craft_open(s):
+		if XXmasShop.craft_open(s) and not XXmas.in_grace(s):
 			opts.append("合成「圣冬雪夜灵影」")
 			acts.append("craft")
 		if XXmas.welcome_gift_open(s):
@@ -544,7 +544,12 @@ func _deco(pos: Vector2, cb: Callable) -> Node2D:
 func _exit_tree() -> void:
 	for n in [_tree_node, _santa_node, _notice_node]:
 		if is_instance_valid(n):
+			if n.get_parent() != null:
+				n.get_parent().remove_child(n)
 			n.queue_free()
+	_tree_node = null
+	_santa_node = null
+	_notice_node = null
 
 
 func tree_is_alive() -> bool:

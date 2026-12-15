@@ -394,6 +394,52 @@ static func _register_and_append(s: XState, inst: Dictionary) -> bool:
 	return s.owns_gear(inst)
 
 
+## 捕获造物／掷词条事务快照：覆盖装备与世界随机流、预掷词缀池 rom、实例号计数、宝珠状态与测试磁带计数（R1 P2-2）
+static func _capture_roll_txn(s: XState) -> Dictionary:
+	if s == null:
+		return {}
+	var eq_stream: XRandomStream = s._equipment_random
+	var world_stream: XRandomStream = s._world_random
+	return {
+		"runtime_random": s.runtime_random_snapshot(),
+		"eq_snap": eq_stream.snapshot() if eq_stream != null else {},
+		"eq_journal": eq_stream.journal.duplicate(true) if eq_stream != null else [],
+		"eq_error": eq_stream.error if eq_stream != null else "",
+		"world_snap": world_stream.snapshot() if world_stream != null else {},
+		"world_journal": world_stream.journal.duplicate(true) if world_stream != null else [],
+		"world_error": world_stream.error if world_stream != null else "",
+		"rom": s.rom.duplicate(true),
+		"next_gear_id": s.next_gear_id,
+		"orb_state": s.orb_state.duplicate(true),
+		"gear_roll_count": XGear.roll_count,
+	}
+
+
+## 回滚造物／掷词条事务：造物、扣件或入包任一步失败后完整恢复被推进的随机状态与预掷词缀池
+static func _rollback_roll_txn(s: XState, tx: Dictionary) -> void:
+	if s == null or tx.is_empty():
+		return
+	var rr: Dictionary = tx.get("runtime_random", {})
+	if not s.restore_runtime_random(rr):
+		# 兼容 scripted 测试流（valid_runtime_random 不接受 scripted=true）
+		s.random_master = str(rr.get("master", ""))
+		s.battle_serial = int(rr.get("battleSerial", 0))
+		var eq_snap: Dictionary = tx.get("eq_snap", {})
+		s._equipment_random = XRandomStream.restore(eq_snap) if not eq_snap.is_empty() else null
+		var world_snap: Dictionary = tx.get("world_snap", {})
+		s._world_random = XRandomStream.restore(world_snap) if not world_snap.is_empty() else null
+	if s._equipment_random != null:
+		s._equipment_random.journal = (tx.get("eq_journal", []) as Array).duplicate(true)
+		s._equipment_random.error = str(tx.get("eq_error", ""))
+	if s._world_random != null:
+		s._world_random.journal = (tx.get("world_journal", []) as Array).duplicate(true)
+		s._world_random.error = str(tx.get("world_error", ""))
+	s.rom = (tx.get("rom", {}) as Dictionary).duplicate(true)
+	s.next_gear_id = int(tx.get("next_gear_id", s.next_gear_id))
+	s.orb_state = (tx.get("orb_state", {}) as Dictionary).duplicate(true)
+	XGear.roll_count = int(tx.get("gear_roll_count", XGear.roll_count))
+
+
 # ==== 见面礼（12-24～01-02，每档一次，占商店限购） ====
 
 ## 从 50 级商店清单里挑选见面礼候选（优先未拥有条目；若已确定 pending_welcome_key 则沿用，防止取消重掷）
@@ -442,10 +488,13 @@ static func claim_welcome_gift(s, holly_choice := "", require_holly_choice := fa
 		var opts := {"source": "xmas_welcome_gift"}
 		if chosen_holly != "":
 			opts["holly_choice"] = chosen_holly
+		var tx := _capture_roll_txn(s)
 		inst = _build_gear_instance(s, str(row.kind), int(row.base), opts)
 		if inst.is_empty():
+			_rollback_roll_txn(s, tx)
 			return {"ok": false, "why": "grant_failed"}
 		if not _register_and_append(s, inst):
+			_rollback_roll_txn(s, tx)
 			return {"ok": false, "why": "grant_failed"}
 	XXmas.add_wine(s, WELCOME_WINE)
 	var d := XXmas.ensure_data(s)
@@ -493,13 +542,17 @@ static func buy(s, key: String, holly_choice := "") -> Dictionary:
 	var opts := {"source": "xmas_shop"}
 	if is_holly:
 		opts["holly_choice"] = holly_choice
+	var tx := _capture_roll_txn(s)
 	var inst := _build_gear_instance(s, str(row.kind), int(row.base), opts)
 	if inst.is_empty():
+		_rollback_roll_txn(s, tx)
 		return {"ok": false, "why": "grant_failed"}
 	if not XXmas.spend_wine(s, cost):
+		_rollback_roll_txn(s, tx)
 		return {"ok": false, "why": "wine"}
 	if not _register_and_append(s, inst):
 		XXmas.add_wine(s, cost)  # 入包失败立即退酒
+		_rollback_roll_txn(s, tx)
 		return {"ok": false, "why": "grant_failed"}
 	var shop_tbl: Dictionary = XXmas.ensure_section(s, "shop", false)
 	shop_tbl[key] = int(shop_tbl.get(key, 0)) + 1
@@ -523,10 +576,13 @@ static func buy(s, key: String, holly_choice := "") -> Dictionary:
 static func grant_stocking(s) -> Dictionary:
 	if not XXmas.is_xiyou_save(s):
 		return {"ok": false, "why": "not_xiyou"}
+	var tx := _capture_roll_txn(s)
 	var inst := _build_gear_instance(s, "armor", XXmas.ARMOR_STOCKING, {"source": "xmas_stocking"})
 	if inst.is_empty():
+		_rollback_roll_txn(s, tx)
 		return {"ok": false, "why": "grant_failed"}
 	if not _register_and_append(s, inst):
+		_rollback_roll_txn(s, tx)
 		return {"ok": false, "why": "grant_failed"}
 	XXmas.record_history(s, "special", "stocking")
 	notify_achievement(s, "vigil", {"instance_id": str(inst.get("instanceId", ""))})
@@ -598,23 +654,28 @@ static func craft_spirit_mount(s, elk_king_inst, sleigh_inst, allow_locked := fa
 		return {"ok": false, "why": "not_in_bag"}
 	if not allow_locked and (XItemMarks.is_locked(s, elk) or XItemMarks.is_locked(s, sleigh)):
 		return {"ok": false, "why": "locked"}
-	# 1. 先抽 3 条不重复随机混沌神话词缀并全新构造灵影（造物失败前绝不消耗父坐骑）
+	# 1. 开启合成事务（造物掷词条、扣父件与入包放同一事务边界；任一步失败回滚背包与全部随机状态，R1 P2-2）
+	var tx := _capture_roll_txn(s)
 	var chaos_affixes := roll_chaos_affixes(s, 3)
 	if chaos_affixes.size() < 3:
+		_rollback_roll_txn(s, tx)
 		return {"ok": false, "why": "no_chaos_pool"}
 	var spirit := _build_gear_instance(s, "armor", XXmas.ARMOR_MOUNT_SPIRIT, {
 		"source": "xmas_craft_spirit",
 		"forced_affixes": chaos_affixes,
 	})
 	if spirit.is_empty():
+		_rollback_roll_txn(s, tx)
 		return {"ok": false, "why": "create_failed"}
-	# 2. 按具体实例两步消费，任何一步失败立即回滚已扣实例
+	# 2. 按具体实例两步消费，任何一步失败立即回滚已扣实例与随机状态
 	if not _consume_mount(s, elk, 0):
+		_rollback_roll_txn(s, tx)
 		return {"ok": false, "why": "consume_first_failed"}
 	if not _consume_mount(s, sleigh, 1):
 		_restore_bag_item(s, elk, idx_elk)
+		_rollback_roll_txn(s, tx)
 		return {"ok": false, "why": "consume_second_failed", "rolled_back": true}
-	# 3. 产物登记入包，失败回滚两件父坐骑（按原顺序恢复位置）
+	# 3. 产物登记入包，失败回滚两件父坐骑（按原顺序恢复位置）与随机状态
 	if not _deliver_crafted_spirit(s, spirit):
 		if idx_elk < idx_sleigh:
 			_restore_bag_item(s, elk, idx_elk)
@@ -622,6 +683,7 @@ static func craft_spirit_mount(s, elk_king_inst, sleigh_inst, allow_locked := fa
 		else:
 			_restore_bag_item(s, sleigh, idx_sleigh)
 			_restore_bag_item(s, elk, idx_elk)
+		_rollback_roll_txn(s, tx)
 		return {"ok": false, "why": "deliver_failed", "rolled_back": true}
 	# 4. 全部成功后才写历史、计数与成就
 	var d := XXmas.ensure_data(s)

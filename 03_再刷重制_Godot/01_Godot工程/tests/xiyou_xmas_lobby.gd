@@ -203,17 +203,21 @@ func _run() -> void:
 	XXmas.ENABLED = true
 	XXmasLobby.ENABLED = true
 	XXmasShop.reset_test_hooks()
+	XXmasClock.reset_test_hooks()
 	XXmasLobby.TRIAL_CLASS = "NoSuchXmasTrial"
-	XXmasClock.PERSIST_ON_QUALIFY = false
+	XXmasClock.PERSIST_ON_QUALIFY = true
 
 	await _test_stocking_boundaries_and_long_states()
+	await _test_stocking_reload_persistence_and_isolation()
 	await _test_lobby_phases_and_in_map_rollover()
+	await _test_stage4_lobby_coexistence()
 	await _test_welcome_gift_and_shop()
 	await _test_atomic_mount_craft_and_rollback()
 	await _test_tianqi_zero_impact_switch()
 
 	# 清理全局测试态
 	XXmasShop.reset_test_hooks()
+	XXmasClock.reset_test_hooks()
 	XXmas.reset_clock_overrides()
 	XXmas.ENABLED = true
 	XXmasLobby.ENABLED = true
@@ -345,6 +349,133 @@ func _test_stocking_boundaries_and_long_states() -> void:
 	XXmasShop._ach_listener_override = Callable()
 
 
+# ==== 1B. 红袜子按档持久化（R1 P2-1）：菜单／战斗中记资格不写中间态、窗外重进仍发、另一档不发、重复重进只发一次、写盘失败补存重试 ====
+
+func _open_loaded_lobby(slot: int, now_text: String) -> XMapScene:
+	XXmas.reset_clock_overrides()
+	XXmas.NOW_OVERRIDE = now_text
+	XXmasRecords.reload_lobby_map()
+	var ok := XSave.load_slot(slot)
+	check("sock_persist.load_slot_%d_%s" % [slot, now_text], ok)
+	var map := XMapScene.new()
+	add_child(map)
+	for i in range(TIMEOUT_FRAMES):
+		await frames(1)
+		if map.player != null and not map.busy and map.map_id == XXmas.LOBBY_MAP_ID:
+			break
+	await frames(2)
+	return map
+
+
+func _test_stocking_reload_persistence_and_isolation() -> void:
+	var counters := {"vigil": 0, "writes": 0}
+	XXmasShop._ach_listener_override = func(_s, key, _payload):
+		if str(key) == "vigil":
+			counters.vigil = int(counters.vigil) + 1
+	XXmasClock.reset_test_hooks()
+	XXmasClock.PERSIST_ON_QUALIFY = true
+
+	# 1.9 23:29 存两份独立西游档（slot 1 档 A、slot 2 档 B），开菜单跨 23:30:01 后不存盘退出，00:31 读回验证
+	XXmas.reset_clock_overrides()
+	XXmas.NOW_OVERRIDE = "2026-12-24 23:29:00"
+	var sa := _new_xiyou_save()
+	sa.gold = 1234
+	var save_a_ok := XSave.save(1)
+	var sb := _new_xiyou_save()
+	sb.gold = 5678
+	var save_b_ok := XSave.save(2)
+	check("sock_persist.setup_two_slots", save_a_ok and save_b_ok and XXmasClock.save_identity(sa) != XXmasClock.save_identity(sb))
+
+	# 读 slot 1 进大厅，开菜单并修改未存盘内存态，跨到 23:30:01
+	var ma := await _open_loaded_lobby(1, "2026-12-24 23:29:30")
+	var sa_live := XState.current
+	ma._menu_open = true
+	sa_live.gold = 99999  # 模拟菜单期间未保存的内存改动，不得写进 save_1
+	XXmas.NOW_OVERRIDE = "2026-12-24 23:30:01"
+	await frames(3)
+	check("sock_persist.menu.qualified_in_mem_and_ledger", XXmasClock.stocking_pending(sa_live)
+		and _stocking_count(sa_live) == 0 and FileAccess.file_exists(XXmasClock.ledger_path()))
+	# 不手动保存直接关地图，并清空账本内存缓存模拟进程重启
+	await _close_map(ma)
+	XXmasClock.reload_ledger()
+
+	# 00:31（窗口外）先读另一档 slot 2（档 B）→ 绝不发红袜、绝不建 flags
+	XXmas.NOW_OVERRIDE = "2026-12-25 00:31:00"
+	var load_b := XSave.load_slot(2)
+	check("sock_persist.other_slot_not_eligible", load_b and not XXmasClock.stocking_eligible(XState.current)
+		and not XXmasClock.stocking_pending(XState.current) and not XXmas.has_data(XState.current))
+	var mb := await _open_loaded_lobby(2, "2026-12-25 00:31:00")
+	check("sock_persist.other_slot_no_delivery", not XXmasClock.stocking_eligible(XState.current)
+		and not XXmas.has_data(XState.current) and _stocking_count(XState.current) == 0 and int(counters.vigil) == 0)
+	await _close_map(mb)
+
+	# 00:31 读回本档 slot 1（档 A）：读档当下待领为真、未写菜单中间态（gold 仍 1234），进地图立即补发
+	XXmasClock.reload_ledger()
+	var load_a1 := XSave.load_slot(1)
+	check("sock_persist.reload_a_pending_before_map", load_a1 and XState.current.gold == 1234
+		and XXmasClock.stocking_eligible(XState.current) and XXmasClock.stocking_pending(XState.current))
+	var ma_re1 := await _open_loaded_lobby(1, "2026-12-25 00:31:00")
+	check("sock_persist.reload_a_delivered_once", XXmasClock.stocking_delivered(XState.current)
+		and not XXmasClock.stocking_pending(XState.current) and _stocking_count(XState.current) == 1 and int(counters.vigil) == 1)
+	# 先不存盘关图、清缓存、再次重进 slot 1 → 账本已记 delivered=true，重复重进绝不重发
+	await _close_map(ma_re1)
+	XXmasClock.reload_ledger()
+	var ma_re2 := await _open_loaded_lobby(1, "2026-12-25 00:35:00")
+	check("sock_persist.repeat_reload_unsaved_no_double", XXmasClock.stocking_delivered(XState.current)
+		and not XXmasClock.stocking_pending(XState.current) and _stocking_count(XState.current) == 0 and int(counters.vigil) == 1)
+	await _close_map(ma_re2)
+
+	# 另测已领后存盘再重进（正常存档链路）→ 背包留 1 件，绝不重发
+	XXmas.NOW_OVERRIDE = "2026-12-24 23:29:00"
+	var sd := _new_xiyou_save()
+	XSave.save(4)
+	var md1 := await _open_loaded_lobby(4, "2026-12-24 23:31:00")
+	check("sock_persist.saved_flow.first_deliver", XXmasClock.stocking_delivered(XState.current) and _stocking_count(XState.current) == 1 and int(counters.vigil) == 2)
+	XSave.save(4)
+	await _close_map(md1)
+	XXmasClock.reload_ledger()
+	var md2 := await _open_loaded_lobby(4, "2026-12-25 00:40:00")
+	check("sock_persist.saved_flow.reload_once_only", XXmasClock.stocking_delivered(XState.current) and _stocking_count(XState.current) == 1 and int(counters.vigil) == 2)
+	await _close_map(md2)
+
+	# 1.10 战斗期间取资格＋瞬时写盘失败补存重试＋绝不写战斗中间态
+	XXmas.NOW_OVERRIDE = "2026-12-24 23:29:00"
+	var sc := _new_xiyou_save()
+	sc.gold = 2222
+	var orig_hp: int = sc.actor(8).hp
+	XSave.save(3)
+	var mc := await _open_loaded_lobby(3, "2026-12-24 23:29:30")
+	var sc_live := XState.current
+	mc._in_battle = true
+	mc._battle_active = true
+	mc.chars.process_mode = Node.PROCESS_MODE_DISABLED
+	sc_live.gold = 88888
+	sc_live.actor(8).hp = maxi(1, orig_hp / 2)  # 战斗中间态 HP 变更
+	# 首次取样时模拟账本写盘失败
+	XXmasClock._ledger_write_override = func(_p, _t):
+		counters.writes = int(counters.writes) + 1
+		return false
+	XXmas.NOW_OVERRIDE = "2026-12-24 23:35:00"
+	await frames(2)
+	check("sock_persist.battle.mem_qualified_on_write_fail", XXmasClock.stocking_eligible(sc_live) and int(counters.writes) >= 1 and _stocking_count(sc_live) == 0)
+	# 解除写盘失败，即使已跨过 00:30 且仍在战斗中，心跳也应自动补存资格到账本
+	XXmasClock._ledger_write_override = Callable()
+	XXmas.NOW_OVERRIDE = "2026-12-25 00:32:00"
+	await frames(2)
+	await _close_map(mc)
+	XXmasClock.reload_ledger()
+	# 00:45 读回 slot 3：战斗中间态（gold=88888、半血 HP）完全未落盘，但红袜资格保留并空闲补发
+	var mc_re := await _open_loaded_lobby(3, "2026-12-25 00:45:00")
+	check("sock_persist.battle.no_mid_state_and_delivered", XState.current.gold == 2222
+		and XState.current.actor(8).hp == orig_hp
+		and XXmasClock.stocking_delivered(XState.current) and _stocking_count(XState.current) == 1 and int(counters.vigil) == 3,
+		[XState.current.gold, XState.current.actor(8).hp, orig_hp, _stocking_count(XState.current), int(counters.vigil)])
+	await _close_map(mc_re)
+
+	XXmasClock._ledger_write_override = Callable()
+	XXmasShop._ach_listener_override = Callable()
+
+
 # ==== 2. 大厅五阶段显隐、碰撞、互动与在图跨段自动刷新 ====
 
 func _test_lobby_phases_and_in_map_rollover() -> void:
@@ -400,12 +531,28 @@ func _test_lobby_phases_and_in_map_rollover() -> void:
 	check("lobby.santa.first_gift_and_reminder", XXmasShop.welcome_gift_claimed(s_santa)
 		and santa_t1.contains("23:30") and santa_t1.contains("红袜子") and XXmas.wine(s_santa) == XXmasShop.WELCOME_WINE, santa_t1)
 
-	# 2.4 在图跨段到收尾期 01-03：树变枯萎残树，圣诞老人仍在
+	# 2.4 在图跨段到收尾期 01-03：树变枯萎残树，圣诞老人仍在；老人只留兑换和离开（不含合成），合成留在残树（R1 P3-2）
 	XXmas.TODAY_OVERRIDE = "2027-01-03"
 	await frames(3)
 	var ids_grace := _ev_ids(m1)
 	check("lobby.rollover.santa_to_grace", ids_grace.has(XXmasLobby.TREE_EV) and ids_grace.has(XXmasLobby.SANTA_EV)
 		and m1.xmas_fx != null and not m1.xmas_fx.tree_is_alive(), ids_grace)
+	# 收尾期圣诞老人菜单：选 0 进商店 → 选 12 返回 → 选 1 直接离开（若还挂着合成，索引 1 会进合成而非离开）
+	var grace_santa_log := await _talk(m1, XXmasLobby.SANTA_EV, [0, 12, 1])
+	var grace_santa_txt := _join(grace_santa_log)
+	check("lobby.grace.santa_exchange_and_leave_only", grace_santa_txt.contains("选择：圣诞商店")
+		and grace_santa_txt.contains("选择：离开")
+		and not grace_santa_txt.contains("选择：合成")
+		and not grace_santa_txt.contains("选择：平安夜"), grace_santa_log)
+	# 收尾期在残树处可以正常合成圣冬雪夜灵影
+	var s_grace_craft := XState.current
+	var g_elk := _make_test_mount(s_grace_craft, XXmas.ARMOR_MOUNT_ELK_KING, "grace_elk", false)
+	var g_sleigh := _make_test_mount(s_grace_craft, XXmas.ARMOR_MOUNT_SLEIGH, "grace_sleigh", false)
+	var grace_stump_txt := _join(await _talk(m1, XXmasLobby.TREE_EV, [0, 0, 1]))
+	check("lobby.grace.stump_handles_craft", grace_stump_txt.contains("圣冬雪夜灵影")
+		and not s_grace_craft.gear.any(func(g): return is_same(g, g_elk))
+		and not s_grace_craft.gear.any(func(g): return is_same(g, g_sleigh))
+		and s_grace_craft.gear.filter(func(g): return XXmas.is_spirit_mount(g)).size() == 1, grace_stump_txt)
 	# 2.5 在图跨段到结束后 01-06：圣诞老人离开，残树常驻
 	XXmas.TODAY_OVERRIDE = "2027-01-06"
 	await frames(3)
@@ -420,6 +567,127 @@ func _test_lobby_phases_and_in_map_rollover() -> void:
 	XXmas.ENABLED = true
 	await _close_map(m1)
 	XXmasShop._ach_listener_override = Callable()
+
+
+# ==== 2B. 四阶段大厅（T729／T743）与圣诞叠加层共存验证 ====
+
+func _test_stage4_lobby_coexistence() -> void:
+	var prev_s2 := XRift.STAGE2
+	var prev_s3 := XRift.STAGE3
+	var prev_s4 := XRift.STAGE4
+	var prev_s4_en := XLobbyCorruption.STAGE4_ENABLED
+	var prev_override := XLobbyCorruption.STAGE_OVERRIDE
+	var prev_fake := XLobbyStage4Transform.TEST_FAKE_SNAPSHOT
+
+	XRift.STAGE2 = true
+	XRift.STAGE3 = true
+	XRift.STAGE4 = true
+	XConfig.whisper_mark("rift4")
+	XLobbyCorruption.STAGE_OVERRIDE = 0
+	XLobbyCorruption.STAGE4_ENABLED = true
+	XRift.clear_cache()
+
+	# 2B.1 直接进入四阶段大厅（加载正式七图格罩）：圣诞树与圣诞老人均正常叠加、坐标全落四阶实心石板且不与四阶事件冲突
+	XXmas.reset_clock_overrides()
+	XXmas.TODAY_OVERRIDE = "2026-12-24"
+	XXmasRecords.reload_lobby_map()
+	var s4 := _new_xiyou_save()
+	s4.set_variable(20, 3)
+	s4.set_variable(14, 1)
+	s4.set_self_switch(4, 1, "A", true)
+	s4.set_self_switch(4, 40, "A", true)
+	var m4 := XMapScene.new()
+	add_child(m4)
+	for i in range(TIMEOUT_FRAMES):
+		await frames(1)
+		if m4.player != null and not m4.busy and m4.map_id == XXmas.LOBBY_MAP_ID:
+			break
+	await frames(3)
+	var ids4 := _ev_ids(m4)
+	check("lobby.stage4.active_and_xmas_present", m4.lobby_fx != null and m4.lobby_fx._s4_applied
+		and m4.xmas_fx != null and m4.xmas_fx.tree_is_alive()
+		and ids4.has(XXmasLobby.TREE_EV) and ids4.has(XXmasLobby.TREE_EV_R) and ids4.has(XXmasLobby.SANTA_EV),
+		[m4.lobby_fx._s4_applied if m4.lobby_fx else null, m4.xmas_fx != null, ids4])
+	# 核对四个圣诞站位均不在四阶漩涡禁区、不与任何其他事件重格，且在四阶实心底图（hall_stage4_backdrop.png）上支撑率 >= 90%
+	var xmas_cells := [XXmasLobby.TREE_CELL, XXmasLobby.TREE_CELL_R, XXmasLobby.SANTA_CELL, XXmasLobby.NOTICE_CELL]
+	var no_overlap := true
+	for e in m4.events:
+		if not is_instance_valid(e) or XXmas.is_lobby_event_id(e.event_id):
+			continue
+		if xmas_cells.has(e.grid):
+			no_overlap = false
+	for vc in XLobbyCorruption.VORTEX_CELLS:
+		if xmas_cells.has(vc):
+			no_overlap = false
+	check("lobby.stage4.no_cell_conflict", no_overlap)
+	var bd_tex := load(XLobbyCorruption.STAGE4_ART_PREFIX + "backdrop.png") as Texture2D
+	var solid_ok := bd_tex != null
+	var min_ratio := 1.0
+	if bd_tex != null:
+		var img := bd_tex.get_image()
+		for c in xmas_cells:
+			var solid := 0
+			for dy in range(48):
+				for dx in range(48):
+					if img.get_pixel(c.x * 48 + dx, c.y * 48 + dy).a >= 0.9:
+						solid += 1
+			var ratio := float(solid) / 2304.0
+			min_ratio = minf(min_ratio, ratio)
+			if ratio < 0.90:
+				solid_ok = false
+	check("lobby.stage4.xmas_cells_on_solid_floor", solid_ok, min_ratio)
+	# 在四阶段大厅下可正常与圣诞老人对话
+	var s4_talk := _join(await _talk(m4, XXmasLobby.SANTA_EV, [3, 3]))
+	check("lobby.stage4.santa_interactable", XXmasShop.welcome_gift_claimed(XState.current) and s4_talk.contains("圣诞老人"))
+	await _close_map(m4)
+
+	# 2B.2 三阶→四阶热切变身演出（play_stage4_transform）期间与变身后：圣诞叠加层与事件保持完好
+	XLobbyCorruption.STAGE4_ENABLED = false
+	XRift.clear_cache()
+	XXmasRecords.reload_lobby_map()
+	var s_tr := _new_xiyou_save()
+	s_tr.set_variable(20, 3)
+	s_tr.set_variable(14, 1)
+	s_tr.set_self_switch(4, 1, "A", true)
+	s_tr.set_self_switch(4, 40, "A", true)
+	var m_tr := XMapScene.new()
+	add_child(m_tr)
+	for i in range(TIMEOUT_FRAMES):
+		await frames(1)
+		if m_tr.player != null and not m_tr.busy and m_tr.map_id == XXmas.LOBBY_MAP_ID:
+			break
+	await frames(2)
+	XLobbyCorruption.STAGE4_ENABLED = true
+	XRift.clear_cache()
+	XLobbyStage4Transform.TEST_FAKE_SNAPSHOT = true
+	var tr_done := [false]
+	var runner := func():
+		await m_tr.play_stage4_transform()
+		tr_done[0] = true
+	runner.call()
+	for i in range(TIMEOUT_FRAMES):
+		await frames(1)
+		if m_tr._s4_transform != null and not m_tr._s4_transform.done:
+			m_tr._s4_transform.seek(XLobbyStage4Transform.DURATION + 0.1)
+		if tr_done[0]:
+			break
+	await frames(2)
+	var ids_after := _ev_ids(m_tr)
+	check("lobby.stage4.transform_keeps_xmas", tr_done[0] and m_tr.lobby_fx != null and m_tr.lobby_fx._s4_applied
+		and m_tr.xmas_fx != null and m_tr.xmas_fx.tree_is_alive()
+		and ids_after.has(XXmasLobby.TREE_EV) and ids_after.has(XXmasLobby.TREE_EV_R) and ids_after.has(XXmasLobby.SANTA_EV),
+		[tr_done[0], m_tr.lobby_fx._s4_applied if m_tr.lobby_fx else null, m_tr.xmas_fx != null, ids_after])
+	await _close_map(m_tr)
+
+	# 还原四阶测试开关
+	XLobbyStage4Transform.TEST_FAKE_SNAPSHOT = prev_fake
+	XRift.STAGE2 = prev_s2
+	XRift.STAGE3 = prev_s3
+	XRift.STAGE4 = prev_s4
+	XLobbyCorruption.STAGE4_ENABLED = prev_s4_en
+	XLobbyCorruption.STAGE_OVERRIDE = prev_override
+	XRift.clear_cache()
+	XXmasRecords.reload_lobby_map()
 
 
 # ==== 3. 见面礼占限购、圣诞商店、冬青棘环四选一与跨天门控 ====
@@ -518,14 +786,38 @@ func _test_atomic_mount_craft_and_rollback() -> void:
 	var r_not_bag := XXmasShop.craft_spirit_mount(s, fake_equipped, sleigh_use, true)
 	check("craft.not_in_bag_blocks", not bool(r_not_bag.ok) and str(r_not_bag.why) == "not_in_bag")
 
-	# 4.3 造物失败：不扣两父件、不记历史与成就
-	XXmasShop._gear_creator_override = func(_s, _k, _b, _o): return {}
+	# 建立确定的装备随机流与预掷词缀池起点，并准备一份零失败对照档以校验回滚后重试一致（R1 P2-2）
+	var eq_snap_before: Dictionary = s.equipment_random().snapshot()
+	var rom_before: Dictionary = s.rom.duplicate(true)
+	var next_id_before: int = s.next_gear_id
+	var s_clean := _new_xiyou_save()
+	var clean_elk := _make_test_mount(s_clean, XXmas.ARMOR_MOUNT_ELK_KING, "clean_elk", true)
+	var clean_sleigh := _make_test_mount(s_clean, XXmas.ARMOR_MOUNT_SLEIGH, "clean_sleigh", true)
+	s_clean.restore_runtime_random(s.runtime_random_snapshot())
+	s_clean.rom = rom_before.duplicate(true)
+	XState.current = s
+
+	# 4.3 造物失败：不扣两父件、不记历史与成就，且装备随机流与 rom 快照完整恢复
+	XXmasShop._gear_creator_override = func(st, _k, _b, _o):
+		st.equipment_random().next_float("inject_fail_advance")
+		return {}
 	var r_cfail := XXmasShop.craft_spirit_mount(s, elk_use, sleigh_use, true)
 	XXmasShop._gear_creator_override = Callable()
 	check("craft.create_fail_zero_loss", not bool(r_cfail.ok) and str(r_cfail.why) == "create_failed"
 		and s.owns_gear(elk_use) and s.owns_gear(sleigh_use) and not XXmas.has_history(s, "mounts", XXmas.ARMOR_MOUNT_SPIRIT))
+	check("craft.create_fail_rng_restored", JSON.stringify(s.equipment_random().snapshot()) == JSON.stringify(eq_snap_before)
+		and JSON.stringify(s.rom) == JSON.stringify(rom_before) and s.next_gear_id == next_id_before,
+		[s.equipment_random().snapshot(), eq_snap_before])
 
-	# 4.4 第二件消耗失败：原子回滚第一件，两父件位置与引用完整恢复、无历史无成就
+	# 4.3b 第一件消耗失败：同样恢复装备随机流与 rom
+	XXmasShop._craft_consume_override = func(_st, _inst, _step_idx): return false
+	var r_s1fail := XXmasShop.craft_spirit_mount(s, elk_use, sleigh_use, true)
+	XXmasShop._craft_consume_override = Callable()
+	check("craft.first_consume_fail_rng_restored", not bool(r_s1fail.ok) and str(r_s1fail.why) == "consume_first_failed"
+		and JSON.stringify(s.equipment_random().snapshot()) == JSON.stringify(eq_snap_before)
+		and JSON.stringify(s.rom) == JSON.stringify(rom_before) and s.next_gear_id == next_id_before)
+
+	# 4.4 第二件消耗失败：原子回滚第一件与全部随机状态，两父件位置与引用完整恢复、无历史无成就
 	XXmasShop._craft_consume_override = func(st, inst, step_idx):
 		if step_idx == 0:
 			return st.lose_gear(inst, true)
@@ -537,8 +829,10 @@ func _test_atomic_mount_craft_and_rollback() -> void:
 		and s.gear.any(func(g): return is_same(g, elk_use))
 		and s.gear.any(func(g): return is_same(g, sleigh_use))
 		and not XXmas.has_history(s, "mounts", XXmas.ARMOR_MOUNT_SPIRIT) and ach_events.is_empty(), r_s2fail)
+	check("craft.second_consume_fail_rng_restored", JSON.stringify(s.equipment_random().snapshot()) == JSON.stringify(eq_snap_before)
+		and JSON.stringify(s.rom) == JSON.stringify(rom_before) and s.next_gear_id == next_id_before)
 
-	# 4.5 产物入包失败：原子回滚两件父坐骑，无历史无成就
+	# 4.5 产物入包失败：原子回滚两件父坐骑与全部随机状态，无历史无成就
 	XXmasShop._craft_deliver_override = func(_st, _inst): return false
 	var r_dfail := XXmasShop.craft_spirit_mount(s, elk_use, sleigh_use, true)
 	XXmasShop._craft_deliver_override = Callable()
@@ -547,10 +841,19 @@ func _test_atomic_mount_craft_and_rollback() -> void:
 		and s.gear.any(func(g): return is_same(g, elk_use))
 		and s.gear.any(func(g): return is_same(g, sleigh_use))
 		and not XXmas.has_history(s, "mounts", XXmas.ARMOR_MOUNT_SPIRIT) and ach_events.is_empty(), r_dfail)
+	check("craft.deliver_fail_rng_restored", JSON.stringify(s.equipment_random().snapshot()) == JSON.stringify(eq_snap_before)
+		and JSON.stringify(s.rom) == JSON.stringify(rom_before) and s.next_gear_id == next_id_before,
+		[s.equipment_random().snapshot(), eq_snap_before])
 
-	# 4.6 正常合成：消耗指定 elk_use + sleigh_use，保留未选中的 elk_keep；灵影带 3 条不重复混沌神话且零继承父字段
+	# 4.6 正常合成：消耗指定 elk_use + sleigh_use，保留未选中的 elk_keep；重试结果与零失败对照档完全一致
 	var r_ok := XXmasShop.craft_spirit_mount(s, elk_use, sleigh_use, true)
+	var r_clean := XXmasShop.craft_spirit_mount(s_clean, clean_elk, clean_sleigh, true)
 	var spirit: Dictionary = r_ok.get("item", {})
+	check("craft.retry_matches_clean_rng", bool(r_ok.ok) and bool(r_clean.ok)
+		and r_ok.get("chaos_ids", []) == r_clean.get("chaos_ids", [])
+		and spirit.get("params", []) == r_clean.get("item", {}).get("params", [])
+		and JSON.stringify(s.equipment_random().snapshot()) == JSON.stringify(s_clean.equipment_random().snapshot()),
+		[r_ok.get("chaos_ids", []), r_clean.get("chaos_ids", [])])
 	check("craft.ok.exact_instance_consumed", bool(r_ok.ok)
 		and s.gear.any(func(g): return is_same(g, elk_keep))
 		and not s.gear.any(func(g): return is_same(g, elk_use))
@@ -641,4 +944,34 @@ func _test_tianqi_zero_impact_switch() -> void:
 	# 切回西游档：圣诞活动恢复正常
 	var mx2 := await _open_lobby("2026-12-24 23:45:00", 20, 17, false, true)
 	check("tq_switch.xiyou_restored", mx2.xmas_fx != null and _ev_ids(mx2).has(XXmasLobby.TREE_EV) and _ev_ids(mx2).has(XXmasLobby.SANTA_EV))
+	# R1 P3-1：保留同一大厅场景在忙态（开菜单）切到启封档，解忙后必须撤掉旧圣诞事件与装饰；再忙态切回西游解忙后恢复
+	mx2._menu_open = true
+	var st_busy := _new_tianqi_save()
+	await frames(2)
+	mx2._menu_open = false
+	await frames(3)
+	var ids_after_busy_tq := _ev_ids(mx2)
+	check("tq_switch.busy_same_scene_clears_xmas", mx2.xmas_fx == null
+		and not ids_after_busy_tq.has(XXmasLobby.TREE_EV)
+		and not ids_after_busy_tq.has(XXmasLobby.TREE_EV_R)
+		and not ids_after_busy_tq.has(XXmasLobby.SANTA_EV)
+		and not ids_after_busy_tq.has(XXmasLobby.NOTICE_EV)
+		and not st_busy.flags.has(XXmas.FLAG_KEY), ids_after_busy_tq)
+	mx2._menu_open = true
+	_new_xiyou_save()
+	await frames(2)
+	mx2._menu_open = false
+	await frames(3)
+	var ids_after_busy_xy := _ev_ids(mx2)
+	check("tq_switch.busy_same_scene_restores_xmas", mx2.xmas_fx != null
+		and ids_after_busy_xy.has(XXmasLobby.TREE_EV) and ids_after_busy_xy.has(XXmasLobby.SANTA_EV), ids_after_busy_xy)
+	# 与 T796 R1 联调：省略档参数调用 lobby_keep_event 在西游档通过、启封档拒绝；clear_cache 后退出活动阶段旧覆盖失效
+	check("t796_r1.keep_event_default_state_xiyou", XXmasRecords.lobby_keep_event(XXmas.LOBBY_MAP_ID, XXmasLobby.TREE_EV)
+		and XXmasRecords.lobby_keep_event(XXmas.LOBBY_MAP_ID, XXmasLobby.SANTA_EV))
 	await _close_map(mx2)
+	XXmas.TODAY_OVERRIDE = "2026-12-19"
+	XXmas.NOW_OVERRIDE = ""
+	XXmasRecords.clear_cache()
+	var map_before_after_clear := XDB.map(XXmas.LOBBY_MAP_ID)
+	var has_xmas_after_clear := (map_before_after_clear.get("events", []) as Array).any(func(ev): return ev is Dictionary and XXmas.is_lobby_event_id(int(ev.get("id", 0))))
+	check("t796_r1.clear_cache_drops_stale_overlay", not has_xmas_after_clear and not XXmasRecords.lobby_keep_event(XXmas.LOBBY_MAP_ID, XXmasLobby.TREE_EV))

@@ -624,6 +624,8 @@ func _setup_fest_fx() -> void:
 ## T797 圣诞活动：换图或跨段时先拆旧的，到了西游大厅且处于可见阶段再建（天启档与活动前不建）
 func _setup_xmas_fx() -> void:
 	if xmas_fx != null and is_instance_valid(xmas_fx):
+		if xmas_fx.get_parent() == self:
+			remove_child(xmas_fx)
 		xmas_fx.queue_free()
 	xmas_fx = null
 	if map_id == XXmas.LOBBY_MAP_ID and XXmasLobby.ENABLED and XXmas.lobby_visible(XState.current):
@@ -642,6 +644,8 @@ func refresh_xmas_lobby() -> void:
 	for i in range(events.size() - 1, -1, -1):
 		var ev_node: MVEvent = events[i]
 		if is_instance_valid(ev_node) and XXmas.is_lobby_event_id(ev_node.event_id):
+			if ev_node.get_parent() != null:
+				ev_node.get_parent().remove_child(ev_node)
 			ev_node.queue_free()
 			events.remove_at(i)
 	if map_data is Dictionary and map_data.get("events") is Array:
