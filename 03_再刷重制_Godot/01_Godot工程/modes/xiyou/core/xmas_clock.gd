@@ -56,7 +56,7 @@ static var _ledger_error := ""
 static var _logged_bad_rows: Dictionary = {}
 
 ## 红袜子到账提示语（草稿，待小A 文字审）
-static var STOCKING_TOAST := "平安夜礼物：获得「圣诞老人的红袜子」！（已放入背包）"
+static var STOCKING_TOAST := "收到平安夜礼物「圣诞老人的红袜子」，已放入背包！"
 
 var host: XMapScene = null
 var _bound_state: XState = null

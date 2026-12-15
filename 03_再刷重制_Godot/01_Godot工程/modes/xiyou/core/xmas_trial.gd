@@ -207,7 +207,7 @@ static func state_rec(id: int, table: Array) -> Dictionary:
 	var base: Dictionary = table[1082] if table.size() > 1082 and table[1082] is Dictionary else {}
 	var out: Dictionary = base.duplicate(true)
 	out["id"] = id
-	out["name"] = "挂树冻住"
+	out["name"] = "寒枝束缚"
 	out["iconIndex"] = 1170
 	out["restriction"] = 4
 	out["autoRemovalTiming"] = 0
@@ -223,10 +223,10 @@ static func state_rec(id: int, table: Array) -> Dictionary:
 	out["priority"] = 90
 	out["traits"] = [{"code": 23, "dataId": 2, "value": 0.0}]  # 受治疗 ×0（普通治疗救不下来）
 	out["effects"] = []
-	out["message1"] = "被挂上了冻枝！"
-	out["message2"] = "被挂上了冻枝！"
+	out["message1"] = "被悬上了冻枝！"
+	out["message2"] = "被悬上了冻枝！"
 	out["message3"] = ""
-	out["message4"] = "从冻枝上掉了下来。"
+	out["message4"] = "挣脱冻枝，落回地面。"
 	out["note"] = ""
 	out["meta"] = {}
 	return out
@@ -394,7 +394,9 @@ static func can_start(s) -> bool:
 
 
 static func tier_label(tier: int) -> String:
-	return "第%d档（%d 层守关强度）" % [tier + 1, int(XXmas.tier_info(tier).floor)]
+	if tier == 2:
+		return "第3档（%d层最终首领强度）" % int(XXmas.tier_info(tier).floor)
+	return "第%d档（%d层守关强度）" % [tier + 1, int(XXmas.tier_info(tier).floor)]
 
 
 ## 大厅树入口（B 卡 XXmasLobby._enter_trial 按方法名找：先 enter_root／enter_top(host, s)，再 enter(host, s, branch)）。
@@ -411,10 +413,10 @@ static func enter(host, s = null, branch := "") -> void:
 	if s == null:
 		s = XState.current
 	if not can_start(s):
-		await _say(host, [SPEAKER + "树静静地立着，现在进不去。"])
+		await _say(host, [SPEAKER + "古树静默矗立，通道尚未开启。"])
 		return
 	if s.battle_members().is_empty():
-		await _say(host, [SPEAKER + "先组好出战的队伍再来。"])
+		await _say(host, [SPEAKER + "请先编组出战队伍后再来挑战。"])
 		return
 	note_enter(s)
 	var kind := str(branch)
@@ -435,9 +437,9 @@ static func _pick_tier(host, kind: String) -> int:
 	for i in XXmas.TIERS.size():
 		opts.append(tier_label(i))
 	opts.append("返回")
-	var lines := [SPEAKER + "%s：选一档。首领强度照对应层的守关，难度越高越强。" % KIND_LABEL[kind]]
+	var lines := [SPEAKER + "%s：请选择挑战档位。首领强度对应各层守关，并随当前难度增强。" % KIND_LABEL[kind]]
 	if kind == KIND_TOP:
-		lines.append("噬冬古树每回合会把一名队员挂上冻枝；打断冻枝才能放人，全队都被挂上就输了。")
+		lines.append("噬冬古树每回合会将一名队员悬于冻枝（无法行动、不可受疗与驱散）；击断冻枝方可解救，全队皆被挂上即判战败。")
 	var t := await _ask(host, lines, opts, opts.size() - 1)
 	return t if t >= 0 and t < XXmas.TIERS.size() else -1
 
@@ -446,7 +448,7 @@ static func _pick_tier(host, kind: String) -> int:
 static func run(host, s, kind: String, tier: int) -> void:
 	while true:
 		if not can_start(s):
-			await _say(host, [SPEAKER + "树不再回应了。"])
+			await _say(host, [SPEAKER + "寒气散去，古树不再回应。"])
 			return
 		if XState.current != s:
 			return  # 换档了：host.start_battle 开的是当前档，不替别的档开打
@@ -463,15 +465,15 @@ static func run(host, s, kind: String, tier: int) -> void:
 		# 只兑现本次开战盖了场次号、同一份档的快照；对不上（快照丢了、换了档、别处的同号敌群）不计胜、不发结束事件（R1 P3-2）
 		var ctx: Dictionary = last_context.duplicate()
 		if ctx.is_empty() or int(ctx.get("serial", 0)) != serial or int(ctx.get("troop", 0)) != troop or XState.current != s:
-			await _say(host, [SPEAKER + "这一场没能记下来。"])
+			await _say(host, [SPEAKER + "本场战果未能记录，请重新进入。"])
 			return
 		ctx.erase("serial")
 		settle(s, ctx, result)
 		if result == 2:
 			recover_party(s)
-		var head := "赢了！" if result == 0 else ("撤了回来。" if result == 1 else "输了……队伍已经回满。")
-		var opts := ["再战一场（%s·%s）" % [KIND_LABEL[kind], tier_label(tier)], "换一档", "离开"]
-		var pick := await _ask(host, [SPEAKER + head], opts, 2)
+		var head := "挑战获胜！" if result == 0 else ("已撤出战斗。" if result == 1 else "挑战失败……队伍状态已恢复。")
+		var opts := ["再战一场（%s·第%d档）" % [str(KIND_LABEL[kind]).get_slice("（", 0), tier + 1], "换一档", "离开"]
+		var pick := await _ask(host, [head], opts, 2)
 		if pick == 0:
 			continue
 		if pick == 1:

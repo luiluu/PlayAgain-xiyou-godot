@@ -134,9 +134,9 @@ static func start_turn(logic) -> Array:
 	f.bind[e] = a
 	f.hangs = int(f.hangs) + 1
 	_hang_state(logic, a)
-	out.append({"type": "battle_text", "text": "%s把%s挂上了冻枝！" % [boss.display_name(), a.display_name()]})
+	out.append({"type": "battle_text", "text": "【噬冬古树】%s 将 %s 悬上了冻枝！" % [boss.display_name(), a.display_name()]})
 	if all_hung(logic):
-		out.append({"type": "battle_text", "text": "全队都被挂上了冻枝……"})
+		out.append({"type": "battle_text", "text": "全队皆已悬于冻枝，寒意吞没了一切……"})
 	return out
 
 
@@ -208,7 +208,7 @@ static func _release(logic, a, out: Array) -> void:
 		return
 	_unmark(logic, a)
 	if a.is_alive():
-		out.append({"type": "battle_text", "text": "%s从冻枝上掉了下来。" % a.display_name()})
+		out.append({"type": "battle_text", "text": "冻枝应声而断，%s 脱困落地！" % a.display_name()})
 
 
 static func _kill_branch(logic, e, out: Array) -> void:

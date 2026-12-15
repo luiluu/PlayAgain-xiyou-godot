@@ -155,11 +155,11 @@ static func slot_error(target: Dictionary, d: Dictionary, slot: int) -> String:
 	if is_stocking(target):
 		for i in stored.size():
 			if i != slot and _same(stored[i], d):
-				return "红袜子的吸取槽不能存同一条特效。"
+				return "红袜子不可重复吸取同一条特效。"
 	if CHAOS_LIMIT and not same_slot and is_chaos(d):
 		for i in stored.size():
 			if i != slot and stored[i] != null and is_chaos(stored[i]):
-				return "混沌神话特效最多吸取一条，请先把已有的混沌神话换成别的特效。"
+				return "混沌神话特效最多吸取 1 条，请先替换原有混沌神话特效。"
 	return ""
 
 
@@ -339,7 +339,7 @@ static func absorb(s: XState, target: Dictionary, material: Dictionary, d: Dicti
 	material = real(material)
 	var sock := is_stocking(target)
 	if sock and not XXmas.is_xiyou_save(s):
-		return "红袜子只能在西游档吸取特效。"  # 启封／空档旁路（第五节）
+		return "当前存档无法为红袜子吸取特效。"  # 启封／空档旁路（第五节）
 	# 红袜子按 wearer() 认持有（含替补穿着，T803 R1 P2-1），与 capacity／targets／slot_rows 同一口径
 	if target.is_empty() or not (sock or str(target.get("kind", "")) == "weapon") or not can_absorb(target, s) \
 			or not (_in_bag(s, target) or _worn(s, target) or (sock and wearer(target, s) != null)):
@@ -349,12 +349,12 @@ static func absorb(s: XState, target: Dictionary, material: Dictionary, d: Dicti
 	if _worn(s, material):
 		return "材料正在装备中，请先卸下。"
 	if _spirit_blocked(material):
-		return "圣冬雪夜灵影不能被吸取。"
+		return "「圣冬雪夜灵影」不可作为吸取材料。"
 	if not extra_affixes(material).any(func(x): return str(x.db) == str(d.get("db", "")) and int(x.id) == int(d.get("id", 0))):
 		return "材料不包含所选额外特效。"
 	var who := wearer(target, s) if sock else null
 	if sock and who == null:
-		return "请先穿上红袜子。"
+		return "请先穿戴「圣诞老人的红袜子」。"
 	var cap := capacity(target, s, who)
 	if slot < 0 or slot >= cap:
 		return "所选吸取槽位尚未开放。"
