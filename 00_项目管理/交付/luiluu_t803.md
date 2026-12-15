@@ -87,3 +87,31 @@
 - `2ca5650a1` 补 xiyou_xmas_absorb.gd.uid
 - `ad3b31c0b` 交付单
 - 本提交：交付单补云端结果
+
+## R1 返修（cc，Opus＋medium；依据私密设计仓 协作交接/核查报告/T803_复核.md 247bcecc，小A 退回 P2×2）
+
+### P2-1 替补穿红袜子：口径统一（替补也能吸）
+
+- `affix_absorb.gd` `absorb()` 目标持有判定：红袜子另按 `wearer(target, s) != null` 放行（`wearer` 本来就遍历全部已建档角色）。这样 `wearer`／`capacity`／`targets(s, 替补id)`／`slot_rows`／`absorb` 同一口径，吸后给替补 `refresh_passive()` 的那两行不再是死代码。专武判定不变（仍是背包或队员身上）。
+- 专项 `_test_stocking` 换人那段改成 `s.remove_actor(70)`，用不在队里的已建档角色穿（原来 `add_actor` 会入队，换人测试其实没碰到替补，所以 R0 没测出来）。新增 `bench_not_member`、`bench_target_listed`、`bench_absorb_ok`（扣材料、写槽 0）、`bench_passive_refreshed`（替补被动缓存重建）、`bench_view_applies`、`bench_restore_slot0`（换回原条，后续断言不变）。
+- 材料侧 `_worn` 不用改：材料必须 `_in_bag`，替补身上的装备不在背包，本来就过不了。
+
+### P2-2 灵影禁当材料与 STOCKING 解耦
+
+- `_spirit_blocked(e)` 改成 `XXmas.is_spirit_mount(real(e))`，不再挂 `STOCKING`；`materials` 与 `absorb` 两条路径都走它，对专武、红袜子一律拦。文件头注明「不受 STOCKING 开关影响」。
+- 专项 `_test_weapon` 新增：`STOCKING = false` 时 `w_spirit_has_extras`、`w_spirit_not_material_stocking_off`、`w_spirit_reject_stocking_off`（拒收、灵影仍在背包、专武槽不变），测完开关复原。
+
+### P3
+
+- P3-1 入口放技能页：Kyo 已定，不改。
+- P3-2 文字：顺手修了「穿上后开放后生效」语病（红袜子没穿、槽 1 已存特效时改写「（穿上后生效）」）；`（3／0条）` 已存多于开放的显示、未穿时槽 2／3 的说法，留给小A 文字审一起定。
+- P3-3 红袜子自身能当专武材料：设计稿没写，算新规则，没改，进「要 Kyo 定」：红袜子全档唯一、禁卖禁喂，建议一并禁当吸取材料（被吃掉就连吸的三格一起没了）。
+- P3-4 原槽同条混沌重吸照扣材料：专武原版允许同条覆盖、接口审也说原槽同条照常，没改；进「可优化」：可考虑同槽同条直接拦（「该槽已是这条特效」）不扣材料。
+
+### R1 验证（本机，`并行测试.py --jobs 2`，Dummy 音频）
+
+- `xiyou_xmas_absorb` 66/66（R0 57 条＋9 条新断言）；把两处修复临时退回旧写法跑一次，新增 6 条断言失败（bench_absorb_ok／passive／view／restore、w_spirit ×2），恢复后全过——确认新断言能抓到原问题。
+- `xiyou_affix_absorb`、`xiyou_equipment_clone_state`、`xiyou_tianqi_equip_roundtrip` 全过（日志批次 `20261215_165012_vptyjjx9`）。
+- `语法检查.py --root .`：1458 个 .gd，0 个问题。
+- `发行空壳.py check`：116 个脚本、1284 个函数都有（规则 2 的 return true 警告是原有的，本单没动天启篇）。
+- 天启篇零改动：只动 `affix_absorb.gd`、`merchant29_page.gd`、`tests/xiyou_xmas_absorb.gd`。

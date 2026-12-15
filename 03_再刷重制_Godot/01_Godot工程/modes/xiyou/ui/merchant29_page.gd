@@ -404,7 +404,7 @@ static func slot_rows(s: XState, target: Dictionary) -> Array:
 		var open := n < cap
 		var shut := "穿上后开放" if sock and cap == 0 and n == 0 else (who + ("35级开放" if n == 1 else ("60级开放" if n == 2 else "1级开放")))
 		if not open and d != null:
-			shut = XAffixAbsorb.label(d) + "（" + shut + "后生效）"  # 红袜子换成低级穿戴者：已存的只停用
+			shut = XAffixAbsorb.label(d) + "（" + ("穿上后生效" if sock and cap == 0 and n == 0 else shut + "后生效") + "）"  # 红袜子换成低级穿戴者：已存的只停用
 		out.append({"text": "槽位%d：%s" % [n + 1, (XAffixAbsorb.label(d) if d != null else "空槽") if open else shut],
 			"help": XAffixAbsorb.label(d) if d != null else "选择空槽吸取，或替换指定槽位的特效。", "enabled": open, "slot": n})
 	return out

@@ -126,6 +126,7 @@ func _test_stocking(mod: Array, chaos: Array) -> void:
 	_check("spirit_reject", XAffixAbsorb.absorb(s, sock, spirit, sx[0] if not sx.is_empty() else mod[2], 0) == "圣冬雪夜灵影不能被吸取。" and _has(s, spirit))
 	# 换成低级穿戴者：高格停用、不清；换回恢复
 	s.add_actor(70)
+	s.remove_actor(70)  # R1：换人这段用不在队里的已建档角色穿（替补口径），连带覆盖
 	var b := s.actor(70)
 	b.change_level(1)
 	var bs := _slot_of(b, 17)
@@ -140,6 +141,18 @@ func _test_stocking(mod: Array, chaos: Array) -> void:
 	_check("swap_old_actor_clean", not a.equip_list().any(func(e): return XXmas.is_stocking(e)) and not XAffixAbsorb.wears_stocking(a) and XAffixAbsorb.wears_stocking(b))
 	var srb := XMerchant29Page.slot_rows(s, sock)
 	_check("swap_slot_rows", srb.map(func(r): return r.enabled) == [true, false, false] and str(srb[1].text).contains("穿戴者35级开放"), srb)
+	# R1 P2-1：替补（不在出战位）穿着也能吸，吸后刷新替补被动；资格／容量／目标／槽位行／吸取同一口径
+	_check("bench_not_member", not s.members().has(b))
+	_check("bench_target_listed", XAffixAbsorb.targets(s, 70).any(func(t): return is_same(t, sock)))
+	var mb := _mat(s, mod[2])
+	b._passive_cache = {"r1_sentinel": true}
+	_check("bench_absorb_ok", XAffixAbsorb.absorb(s, sock, mb, mod[2], 0) == "" and not _has(s, mb) and (sock[XAffixAbsorb.KEY] as Array)[0] == mod[2],
+		sock.get(XAffixAbsorb.KEY))
+	_check("bench_passive_refreshed", not b._passive_cache.has("r1_sentinel") and b._passive_cache.has("harmRe"))
+	var vb2: Dictionary = b.equip_list().filter(func(e): return XXmas.is_stocking(e))[0]
+	_check("bench_view_applies", _note_has(vb2, mod[2]) and not _note_has(vb2, mod[0]))
+	var mb0 := _mat(s, mod[0])
+	_check("bench_restore_slot0", XAffixAbsorb.absorb(s, sock, mb0, mod[0], 0) == "" and _ids(XAffixAbsorb.absorptions(sock)) == _ids([mod[0], chaos[1], mod[1]]))
 	b.equips[bs] = null
 	a.equips[ss] = sock
 	a.refresh_passive()
@@ -205,6 +218,18 @@ func _test_weapon(mod: Array, chaos: Array) -> void:
 	var md := _mat(s, mod[0])
 	var md2 := _mat(s, mod[0])
 	_check("w_dup_allowed_weapon", XAffixAbsorb.absorb(s, w, md, mod[0], 1) == "" and XAffixAbsorb.absorb(s, w, md2, mod[0], 2) == "")  # 专武同条重复照原版
+	# R1 P2-2：红袜子开关关掉，专武照样不收灵影
+	var spirit := XXmasGear.grant(s, "armor", XXmas.ARMOR_MOUNT_SPIRIT)
+	if XItemMarks.is_locked(s, spirit):
+		XItemMarks.toggle_lock(s, spirit)
+	var sx := XAffixAbsorb.extra_affixes(spirit)
+	XAffixAbsorb.STOCKING = false
+	_check("w_spirit_has_extras", not sx.is_empty())
+	_check("w_spirit_not_material_stocking_off", not XAffixAbsorb.materials(s, w).any(func(e): return is_same(e, spirit)))
+	var kw := JSON.stringify(w.get(XAffixAbsorb.KEY))
+	_check("w_spirit_reject_stocking_off", not sx.is_empty() and XAffixAbsorb.absorb(s, w, spirit, sx[0], 0) == "圣冬雪夜灵影不能被吸取。"
+		and _has(s, spirit) and JSON.stringify(w.get(XAffixAbsorb.KEY)) == kw)
+	XAffixAbsorb.STOCKING = true
 	# 旧档：三格里两条混沌（D373 前吸的）
 	var old := XGear.create("weapon", wid, s)
 	s.register_gear(old)

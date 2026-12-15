@@ -15,7 +15,8 @@ extends RefCounted
 ## - 袜中藏珍：圣诞老人的红袜子（XXmas.ARMOR_STOCKING，神武栏）也是吸取目标，只在西游档。槽位按「当前穿戴者」等级开（1／35／60 → 1／2／3 格）；
 ##   没穿的袜子开 0 格（只展示已存内容、不能吸）。换成低级穿戴者时高格只停用不清，换回恢复。XActor.equip_list 把自己作为穿戴者传进 view()，
 ##   说明卡等不带穿戴者的调用按实例引用在本档全部角色身上反查。入口：穿着红袜子的角色技能表里列出 10455（XActor._skill_ids_now），技能页照旧打开本页。
-## - 红袜子三格不能存同一条特效（db＋id）；圣冬雪夜灵影不能当吸取材料（对所有目标）。
+## - 红袜子三格不能存同一条特效（db＋id）；圣冬雪夜灵影不能当吸取材料（对所有目标，不受 STOCKING 开关影响）。
+## - 穿戴者含替补（不在出战位）：wearer／capacity／targets／absorb 同一口径，替补穿着也能吸，吸后刷新替补被动（R1 P2-1）。
 ## - D373 混沌限一：要写入的特效是混沌神话（XAbyssMerchant 配置 affixes.chaos，按 db＋id 认）时，除目标格以外的已存槽（含未开放的格）里
 ##   不能再有混沌神话；1→1 替换可以，原槽同条照常。专武和红袜子都管。
 ## - D374 老档：已吸多条混沌的旧专武照旧全生效、照常读档存档（view 不截、读档不清），只拦新吸；非混沌照常换格。
@@ -327,8 +328,9 @@ static func materials(s: XState, target: Dictionary) -> Array:
 	return list.filter(func(e): return not is_same(e, target) and not locked(e) and not _spirit_blocked(e) and not extra_affixes(e).is_empty())
 
 
+## 灵影禁当材料与红袜子开关无关（T803 R1 P2-2）：STOCKING 只回退红袜子目标与入口，不放开灵影
 static func _spirit_blocked(e) -> bool:
-	return STOCKING and XXmas.is_spirit_mount(e)
+	return XXmas.is_spirit_mount(real(e))
 
 
 ## M.absorb：成功返回 ""，否则返回原版的错误文字（不扣材料、不改专武）
@@ -338,7 +340,9 @@ static func absorb(s: XState, target: Dictionary, material: Dictionary, d: Dicti
 	var sock := is_stocking(target)
 	if sock and not XXmas.is_xiyou_save(s):
 		return "红袜子只能在西游档吸取特效。"  # 启封／空档旁路（第五节）
-	if target.is_empty() or not (sock or str(target.get("kind", "")) == "weapon") or not can_absorb(target, s) or not (_in_bag(s, target) or _worn(s, target)):
+	# 红袜子按 wearer() 认持有（含替补穿着，T803 R1 P2-1），与 capacity／targets／slot_rows 同一口径
+	if target.is_empty() or not (sock or str(target.get("kind", "")) == "weapon") or not can_absorb(target, s) \
+			or not (_in_bag(s, target) or _worn(s, target) or (sock and wearer(target, s) != null)):
 		return "请先持有当前开放的专武。"
 	if material.is_empty() or is_same(material, target) or not _in_bag(s, material) or locked(material):
 		return "请选择背包中未锁定、未装备的材料。"
