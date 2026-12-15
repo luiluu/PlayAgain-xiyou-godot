@@ -109,9 +109,9 @@
 - 整回合冒烟：灵影、雪橇、红袜、麋鹿王全挂上跑三回合，每回合骑手第一个出手，退战清账（`full.*`）。
 - 天启篇零影响（`tq.*`）。
 
-### 云端选测（`--affected`）
+### 云端选测（`--affected`，基准 `0270b28329`，610 个场景，分 16 片）
 
-- 待填
+- Run：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/49575502548 （提交 `ecb3161176`，`gh run watch 49575502548 --exit-status` 前台等完：completed success；`云端选测.py wait` 汇总：610 个场景、16 片全部通过，最长一片 19.8 分钟；偶发（并行失败、单跑通过，按通过算）：xiyou_rift_alien_parts、xiyou_tianqi_enemy_ai_scene、xiyou_tianqi_seed_fix）
 
 ## 截图
 
