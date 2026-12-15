@@ -645,6 +645,7 @@ func _test_stocking_ledger_auto_order_and_corruption() -> void:
 	check("r3_probe.pending_before_disk_commit", bool(row.get("delivered", false))
 		and str(row.get("save_id", "")) == identity
 		and str(row.get("instance_id", "")) == first_iid
+		and XXmasShop.stocking_seed_of(first) >= 0 and int(row.get("gen_seed", -1)) == XXmasShop.stocking_seed_of(first)
 		and not row.has("item") and not row.has("saved"), row)
 
 	XState.current.gold = 909
@@ -746,8 +747,10 @@ func _test_stocking_ledger_auto_order_and_corruption() -> void:
 	#    内存补发件与正常发放字段完全一致，另存主档 slot 5 后删账本冷读与正常存读档基线完全一致、伤害计算与试穿零脚本错误
 	DirAccess.remove_absolute(XXmasClock.ledger_path())
 	_r3_cold(1)
-	var baseline_grant := XXmasShop.grant_stocking(XState.current)
-	var baseline_saved := bool(baseline_grant.ok) and XSave.save(6)
+	# xmas-integ：T798 起红袜带随机词缀，基线须用与 first 相同的生成种子与实例号重生成，才可与补发件逐项比对
+	var baseline_inst := XXmasShop._create_and_add_stocking(XState.current, first_iid, XXmasShop.stocking_seed_of(first))
+	check("r4_regen.same_seed_baseline_equals_first", not baseline_inst.is_empty() and _r4_json_same(baseline_inst, first))
+	var baseline_saved := not baseline_inst.is_empty() and XSave.save(6)
 	DirAccess.remove_absolute(XXmasClock.ledger_path())
 	var baseline_reloaded := baseline_saved and _r3_cold(6)
 	var baseline_socks := XState.current.gear.filter(func(g): return XXmas.is_stocking(g))
@@ -785,7 +788,8 @@ func _test_stocking_ledger_auto_order_and_corruption() -> void:
 			slot5_clean = _r4_json_same(s5, expected_after_save) \
 				and s5.has("atypeId") and int(s5["atypeId"]) == int(first["atypeId"]) \
 				and s5.get("yep") is Dictionary and not (s5["yep"] as Dictionary).has("elementAmplify") \
-				and s5.get("equipment") is Dictionary and not (s5["equipment"] as Dictionary).has("requirements") \
+				and s5.get("equipment") is Dictionary \
+				and _r4_json_same((s5["equipment"] as Dictionary).get("requirements"), (expected_after_save.get("equipment", {}) as Dictionary).get("requirements")) \
 				and s5.get("augmentSlots") is Array
 			amp_val = XDamage._sum_yep(null, "elementAmplify", 1, slot5_socks)
 			var a8: XActor = XState.current.actor(8)
@@ -837,6 +841,16 @@ func _test_stocking_ledger_auto_order_and_corruption() -> void:
 		["eligible_string", func(d): d.entries[identity]["eligible"] = "yes", "bad_row:bad_eligible"],
 		["delivered_without_eligible", func(d): d.entries[identity]["eligible"] = false, "bad_row:delivered_without_eligible"],
 		["undelivered_with_iid", func(d): d.entries[identity]["delivered"] = false, "bad_row:unexpected_instance_id_before_delivery"],
+		# xmas-integ：生成种子 gen_seed 严格校验（已发必须有、0～上限整数；未发不许有）
+		["gen_seed_missing", func(d): d.entries[identity].erase("gen_seed"), "bad_row:delivered_bad_gen_seed"],
+		["gen_seed_negative", func(d): d.entries[identity]["gen_seed"] = -1, "bad_row:delivered_bad_gen_seed"],
+		["gen_seed_over_max", func(d): d.entries[identity]["gen_seed"] = XXmasShop.MAX_STOCKING_GEN_SEED + 1, "bad_row:delivered_bad_gen_seed"],
+		["gen_seed_float", func(d): d.entries[identity]["gen_seed"] = 12.5, "bad_row:delivered_bad_gen_seed"],
+		["gen_seed_string", func(d): d.entries[identity]["gen_seed"] = "123", "bad_row:delivered_bad_gen_seed"],
+		["gen_seed_bool", func(d): d.entries[identity]["gen_seed"] = true, "bad_row:delivered_bad_gen_seed"],
+		["undelivered_with_gen_seed", func(d):
+			d.entries[identity]["delivered"] = false
+			d.entries[identity]["instance_id"] = "", "bad_row:unexpected_gen_seed_before_delivery"],
 		["top_version_dict", func(d): d["version"] = {}, "bad_schema"],
 		["top_entries_array", func(d): d["entries"] = [], "bad_schema"],
 	]

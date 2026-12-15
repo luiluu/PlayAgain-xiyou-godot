@@ -595,8 +595,46 @@ static func _parse_safe_instance_num(v) -> int:
 	return n
 
 
-## 统一红袜子造物与入包内核（走同一 XXmasGear／模板造物入口；forced_instance_id 非空时须落在安全实例号范围内，绝不把分配器抬过上限）
-static func _create_and_add_stocking(s: XState, forced_instance_id := "") -> Dictionary:
+## 红袜子生成种子（集成 xmas-integ）：T798 起红袜子走真实底件（带随机词缀），冷读补发要与原件逐项一致，
+## 所以每只红袜子用自己的种子派生一条独立装备随机流生成，种子记在实例 meta 与按档账本里（纯标量，0～MAX_STOCKING_GEN_SEED 的整数）。
+const MAX_STOCKING_GEN_SEED := 2147483647
+const META_STOCKING_SEED := "xmas_stocking_seed"
+
+
+## 严格校验红袜生成种子：int，或 JSON 读回的整值 float；范围 0～MAX_STOCKING_GEN_SEED（拒绝负数、超上限、小数、NaN、字符串、布尔）
+static func valid_stocking_seed(v) -> bool:
+	if v is int:
+		return v >= 0 and v <= MAX_STOCKING_GEN_SEED
+	if v is float:
+		return not is_nan(v) and not is_inf(v) and floor(v) == v and v >= 0.0 and v <= float(MAX_STOCKING_GEN_SEED)
+	return false
+
+
+## 实例上记的生成种子（没有或不合格返回 -1）
+static func stocking_seed_of(inst) -> int:
+	if not (inst is Dictionary) or not (inst.get("meta") is Dictionary):
+		return -1
+	var v = (inst.meta as Dictionary).get(META_STOCKING_SEED)
+	return int(v) if valid_stocking_seed(v) else -1
+
+
+## 用种子派生的独立装备随机流与全新预掷池生成红袜子；生成完换回存档原来的流与预掷池（不推进存档装备流，补发与原件逐项一致）
+static func _build_stocking_with_seed(s: XState, gen_seed: int) -> Dictionary:
+	var saved_stream: XRandomStream = s._equipment_random
+	var saved_rom: Dictionary = s.rom
+	s._equipment_random = XRandomStream.create(XRandomStream.derive("%d" % gen_seed, "xmas_stocking"), "equipment")
+	s.rom = {"x": [], "xn": 0, "xs": [], "xsn": 0, "g": [], "gn": 0, "m": []}
+	var inst := _build_gear_instance(s, "armor", XXmas.ARMOR_STOCKING, {"source": "xmas_stocking"})
+	s._equipment_random = saved_stream
+	s.rom = saved_rom
+	if not inst.is_empty():
+		(inst["meta"] as Dictionary)[META_STOCKING_SEED] = gen_seed
+	return inst
+
+
+## 统一红袜子造物与入包内核（走同一 XXmasGear／模板造物入口；forced_instance_id 非空时须落在安全实例号范围内，绝不把分配器抬过上限）。
+## gen_seed < 0＝正常发放：从存档装备随机（XGear.roll）掷一个新种子；gen_seed >= 0＝冷读补发：用账本记的同一种子重生成，须在安全范围内。
+static func _create_and_add_stocking(s: XState, forced_instance_id := "", gen_seed := -1) -> Dictionary:
 	if not XXmas.is_xiyou_save(s):
 		return {}
 	var safe_forced_iid := ""
@@ -605,9 +643,14 @@ static func _create_and_add_stocking(s: XState, forced_instance_id := "") -> Dic
 		if forced_num <= 0 or forced_num > MAX_STOCKING_INSTANCE_NUM or forced_num + 1 > MAX_NEXT_GEAR_ID:
 			return {}
 		safe_forced_iid = "xg:%d" % forced_num
+	if gen_seed >= 0 and not valid_stocking_seed(gen_seed):
+		return {}
 	var prev_next_id := s.next_gear_id
 	var tx := _capture_roll_txn(s)
-	var inst := _build_gear_instance(s, "armor", XXmas.ARMOR_STOCKING, {"source": "xmas_stocking"})
+	var use_seed := gen_seed
+	if use_seed < 0:
+		use_seed = clampi(floori(XGear.roll(s) * (float(MAX_STOCKING_GEN_SEED) + 1.0)), 0, MAX_STOCKING_GEN_SEED)
+	var inst := _build_stocking_with_seed(s, use_seed)
 	if inst.is_empty():
 		_rollback_roll_txn(s, tx)
 		return {}
