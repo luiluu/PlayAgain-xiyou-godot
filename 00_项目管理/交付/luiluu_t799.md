@@ -47,6 +47,7 @@
 ## 可优化（流程／工具／效率）
 
 - 建议：`XDB.img_path` 的 sv_enemies 分支给圣诞留一个统一的 `content/xiyou/img/christmas/` 路由（一行），B／D／E 的新怪图都走它，免得每张卡都要碰 xdb.gd（归总装或 B 卡）。
+- R1 发现：冠军之路 `XFestRoad.run` 同一协程连打，胜后的 1308 预约会被下一场覆盖（大厅入口占着 busy），同 T799 复核 P2-4；可照 `XXmasTrial._drain_reserved` 每场后就地跑（归庆典线，由总装派）。
 
 ## 动了的共用函数和开关
 
