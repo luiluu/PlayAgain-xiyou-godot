@@ -8,6 +8,7 @@ extends Node
 ## 五、坐骑资格表（三档×简单～天灾×真洪荒、地狱／越界难度）、保底到线必出、自然出清零、发不进不清、只写一次、
 ##    倒下即发锁着照发、不吃套装、存读往返；输了／逃了不写；树根热红酒按档；
 ## 六、闸口：启封档与普通战斗不进分支、不建键。
+## 八（R1 P3-1）：套装 2／4／6 件效果进正式详情（XHelpCard.detail_rows）与悬浮说明卡（XHelpCard.content），非套装件不动。
 ## 七（R1）：圣诞取数走本场独立子流：深渊（元素之王赐福地图）首领、穿 4 件、倒下即发锁着，开／关圣诞结算
 ##    共享奖励流的取数序列逐条相同、赐福读到同一个值、入包一致；圣诞子流另有取数；快照往返带上圣诞子流。
 
@@ -142,6 +143,7 @@ func _run() -> void:
 	_root_wine()
 	_gates()
 	_abyss_isolation()
+	_detail_rows()
 	XXmasRecords.unregister_rec("Enemies", FIX_ENEMY)
 	XXmasRecords.unregister_rec("Enemies", FIX_NORMAL)
 	XXmas.reset_clock_overrides()
@@ -517,3 +519,22 @@ func _abyss_isolation() -> void:
 	_check("iso_seed_derived", XBattleRandom.create("00000000000000e9").xmas_for("xmas_uplift").next_float("xmas_uplift", "a") == real.xmas_for("xmas_uplift").journal[0].value
 		and real.reward.draws == 0)
 	XConfig.set_flag("MOG_TrPopUpBattle_Key", orig_popup)
+
+
+# ---- 八、R1 P3-1：正式详情与说明卡的套装行 ----
+func _rows_text(rows: Array) -> String:
+	return "\n".join(rows.map(func(r): return str(r[0]) if r is Array and not r.is_empty() else str(r)))
+
+
+func _detail_rows() -> void:
+	var s := _state()
+	var hat := XXmasGear.create(s, "armor", XXmas.ARMOR_HAT)
+	var det := _rows_text(XHelpCard.detail_rows(hat, 400.0))
+	var card := _rows_text(XHelpCard.content(hat))
+	var want := XXmasRewards.suit_lines(XXmasRewards.SUIT_ID).map(func(r): return "（%d件）" % int(r.req))
+	_check("detail_rows_suit_lines", want.all(func(w): return det.contains(w)) and det.contains("多掷") and det.contains("品质上浮"), det)
+	_check("card_suit_lines", want.all(func(w): return card.contains(w)) and card.contains("多掷") and card.contains("品质上浮"), card)
+	_check("detail_rows_order_2_4_6", det.find("（2件）") < det.find("（4件）") and det.find("（4件）") < det.find("（6件）"), det)
+	_check("detail_rows_once", det.count("多掷") == 1 and card.count("多掷") == 1, [det.count("多掷"), card.count("多掷")])
+	var plain: Dictionary = XDB.rec("Armors", ARMOR_EPIC)
+	_check("non_suit_note_untouched", JSON.stringify(XXmasRewards.suit_note_view(plain)) == JSON.stringify(plain))
