@@ -1,9 +1,9 @@
 # 交付：luiluu/t802
 
 - 车道／工作者：T802 圣诞G 坐骑战斗、平安夜与共用战斗挂点／cc（Opus 5.5＋medium）
-- 状态：进行中
+- 状态：可合并
 - 依据：D353～D374；设计稿 `重制设定/圣诞活动_v0.6_整理稿.md`（特殊挑战掉落坐骑表、红袜子行）；接口审 `协作交接/核查报告/圣诞_接口审_小o.md` P1-8、P1-10、P2-6、3.4、第六节 G 行；追加：`协作交接/核查报告/T801_复核.md` P2-2（一株莲伤害段）
-- 底座：从 `luiluu/t800`（81621d3cb）开出，合入 `luiluu/t801`（41c378926，合并提交 04a2b7834，无冲突）
+- 底座：从 `luiluu/t800`（81621d3cb）开出，合入 `luiluu/t801`（41c378926，合并提交 04a2b7834，无冲突）；交付前再合 `luiluu/t800` 的 R1（cf79670bc，合并提交 d778875f4）：R1 只动 `battle_random.gd`、`xmas_rewards.gd`、`help_card.gd` 和它自己的专项，没碰 `battle_logic.gd`，自动合并无冲突
 
 ## 变更记录草稿
 
@@ -113,6 +113,11 @@
 
 - Run：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/49575502548 （提交 `ecb3161176`，`gh run watch 49575502548 --exit-status` 前台等完：completed success；`云端选测.py wait` 汇总：610 个场景、16 片全部通过，最长一片 19.8 分钟；偶发（并行失败、单跑通过，按通过算）：xiyou_rift_alien_parts、xiyou_tianqi_enemy_ai_scene、xiyou_tianqi_seed_fix）
 
+### 合入 T800 R1 之后（本机）
+
+- 语法检查通过；`xiyou_xmas_mount_battle` 65/65、`xiyou_xmas_rewards` 86/86、`xiyou_xmas_gear_battle` 52/52、`xiyou_otb` 34/34。
+- 上面那轮云端跑在合并 R1 之前的 `ecb3161176`；R1 的改动由 T800 自己的云端覆盖，本卡没再跑一轮云端。
+
 ## 截图
 
 - 没截。只动了 OTB 条的数据来源（投影后的顺序），没有新界面；没有优先效果时显示与原来完全一样。
@@ -122,3 +127,5 @@
 - `04a2b7834` Merge branch 'luiluu/t801' into luiluu/t802
 - `8d2827d0b` T802 圣诞G：坐骑战斗、灵影先手、平安夜与 F 卡七个共用挂点接线；一株莲伤害段走霜木口径（T801 复核 P2-2）
 - `ecb316117` T802 F 卡专项夹具：setup() 已接开场挂点，糖果护盾断言前先清零再单调一次
+- `e624bad50`、`2ca8090a5` T802 交付单与云端结果
+- `d778875f4` Merge branch 'luiluu/t800' into luiluu/t802（T800 R1）
