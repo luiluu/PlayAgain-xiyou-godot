@@ -1569,10 +1569,11 @@ func _start_turn_body() -> void:
 	turn_start_logs.append_array(XTianqiRunewordSigs.turn_begin(self))  # T680（2O 丹书铁券）：全队每场 1 次，首位非死期倒下队友下回合开始 15% 血站起
 	turn_start_logs.append_array(XTianqiOrbSets.turn_begin(self))  # T764（坤岳）：第 3、5、7…回合开始获得护盾（不叠加取较高值）
 	XTianqiBreaker.start_turn(self)  # T773 C2（破印兵器）：压阵枪每 3 回合护盾、轰雷筒奇数回合充能
+	turn_start_logs.append_array(XXmasMountBattle.present(self, XXmasGearBattle.turn_begin(self)))  # T802 接 F 挂点 2：姜饼人下回合复活（R1 P2-2：跟号卷五号、丹书铁券同层，早于古树挂人）
 	turn_start_logs.append_array(XXmasTreeBattle.start_turn(self))  # T799 噬冬古树：排顺序之前挂一名队员上冻枝
-	turn_start_logs.append_array(XXmasMountBattle.present(self, XXmasGearBattle.turn_begin(self)))  # T802 接 F 挂点 2：姜饼人下回合复活
 	turn_start_logs.append_array(XXmasMountBattle.turn_begin(self))  # T802 圣诞G：雪原冲撞（撞晕的这回合排不进）、冬王威压叠层
 	turn_start_logs.append_array(XXmasMountBattle.take_logs(self))  # 上面雪原冲撞触发的鹿角／平安夜记录
+	turn_start_logs.append_array(XXmasTreeBattle.after_action(self))  # T802 R1（P2-2）：雪原冲撞打断冻枝／打倒古树就当场放人，排顺序前解冻（非树顶战直接空）
 	_make_action_orders()
 	XTianqiTrumpet.start_turn(self)  # 天启篇号卷六号：第 1 回合排到所有人前面
 	XTianqiRunewordSigs.start_turn(self)  # T680（2N 警觉）：首领战第 1 回合全队行动顺序提前（不多动）
@@ -2470,6 +2471,7 @@ func _forced_run_body(u: XBattler, skill: Dictionary, target: XBattler, first_su
 	XTianqiXinmoTraits.act_begin(self, u, skill)  # 天启篇心魔特点（T318／T319）：强制行动也算一次行动
 	XTianqiSuitFixed.begin_action(self, u)  # T721 R2（P1-2）：强制行动建 #24 饮魔行动帧，收尾确认序列延迟阵亡
 	XTianqiSuits.begin_action(self, u, skill, true)  # T778 R1（P1-1）：强制行动建招牌套外层帧，与末尾 end_action 成对收尾
+	var xmas_frame := XXmasMountBattle.forced_begin(self)  # T802 R1（P2-1）：强制行动也开新行动帧（之影同目标至多一段、鹿角每次敌方行动顶一次），收尾还原
 	XTianqiXinmoTraits.mirror_note(self, u, skill)  # 影劫（T323）：强制行动不看能不能动，照记
 	skill = XTianqiWeakAffix.skill_view(skill, u)  # 天启篇弱者专属词条批 1：本人投影（范围）
 	XTianqiWeakAffix.root_begin(self, u, skill)  # 天启篇弱者专属词条：强制行动也是一根（不重置每回合次数）
@@ -2508,6 +2510,7 @@ func _forced_run_body(u: XBattler, skill: Dictionary, target: XBattler, first_su
 	XTianqiSkills.clear_main(u)  # T643 修 T642 P2-1：强制行动收尾清主目标，防止残留污染后续 AI 预演
 	logs.append_array(XTianqiBrand.take_logs(self))  # 天启篇烙印灼痕：满了的那一行、当场开始的发作
 	logs.append_array(XTianqiXinmoTraits.take_logs(self))  # 天启篇心魔特点（T318）：骨裂叠层／震散；排在烙印之后，「印纹发亮」先于「借势同堕」（T323）
+	logs.append_array(XXmasMountBattle.forced_end(self, xmas_frame))  # T802 R1（P2-1）：本次强制行动的之影、鹿角、平安夜记录随它出，不滞留
 	_sync_orders(before, true)
 	return logs
 

@@ -271,6 +271,8 @@ func _test_mounts() -> void:
 	# 鹿角回击：被敌人伤害行动打中就顶回去，受治疗降低；同一次行动只顶一次
 	var l2 := _battle(821)
 	var elk: XActor = l2.actors[0]
+	elk.change_level(99)  # 血厚一点，两下普攻都打不倒
+	elk.recover_all()
 	_wear(l2.state, elk, "armor", XXmas.ARMOR_MOUNT_ELK)
 	var foe: XBattler = l2.enemies[0]
 	var atk := {"id": 1, "damage": {"type": 1, "elementId": -1, "formula": "1"}}
@@ -385,6 +387,130 @@ func _test_tianqi_zero() -> void:
 	_check("tq.no_meta", not l.has_meta(XXmasMountBattle.META) and not l.has_meta(XXmasStockingBattle.META))
 
 
+# ==== 8. R1 返修 P2-1：强制行动开新行动帧、记录随强制行动出 ====
+func _count_text(logs: Array, key: String) -> int:
+	return logs.filter(func(x): return x is Dictionary and str(x.get("text", "")).contains(key)).size()
+
+
+func _multi_hit(n: int) -> Dictionary:
+	var sk := XDB.rec("Skills", 1).duplicate(true)
+	sk["repeats"] = n
+	sk["hitType"] = 0  # 必中，免得闪避让段数不稳
+	return sk
+
+
+func _test_r1_forced() -> void:
+	var l := _battle(860)
+	var a: XActor = l.actors[0]
+	_wear(l.state, a, "armor", XXmas.ARMOR_SHADOW)
+	var e: XBattler = l.enemies[0]
+	var multi := _multi_hit(3)
+	# 还没进过常规行动（action_seq 0）就来三段强制行动：之影只追一段，记录随强制行动返回、不滞留
+	var f1 := l._forced_run(a, multi, e, null)
+	_check("r1.forced_first_shadow_once", _count_text(f1, "圣诞老人之影") == 1, _count_text(f1, "圣诞老人之影"))
+	_check("r1.forced_logs_not_leaked", XXmasMountBattle.take_logs(l).is_empty())
+	# 常规行动触发之影后，紧接同人同目标的强制行动：强制行动自己还能追一段
+	var n1 := l.act(a, multi, e)
+	_check("r1.normal_shadow_once", _count_text(n1, "圣诞老人之影") == 1, _count_text(n1, "圣诞老人之影"))
+	var f2 := l._forced_run(a, multi, e, null)
+	_check("r1.forced_after_normal_shadow", _count_text(f2, "圣诞老人之影") == 1, _count_text(f2, "圣诞老人之影"))
+	# 强制行动嵌在常规行动里：退出时还原外层行动帧（外层同目标去重不被清掉）
+	var gst := XXmasGearBattle._store(l)
+	XXmasGearBattle.begin_action(l)
+	var outer_seq := int(gst.action_seq)
+	gst.shadow_done["outer"] = true
+	var fr := XXmasMountBattle.forced_begin(l)
+	var inner_seq := int(gst.action_seq)
+	XXmasMountBattle.forced_end(l, fr)
+	_check("r1.nested_restores_outer", inner_seq != outer_seq and int(gst.action_seq) == outer_seq and (gst.shadow_done as Dictionary).has("outer"))
+	# 鹿角回击：敌人常规普攻顶一次后，紧接敌方强制普攻再打中同一人也顶一次
+	var l2 := _battle(861)
+	var elk: XActor = l2.actors[0]
+	elk.change_level(99)  # 血厚一点，两下普攻都打不倒
+	elk.recover_all()
+	_wear(l2.state, elk, "armor", XXmas.ARMOR_MOUNT_ELK)
+	var foe: XBattler = l2.enemies[0]
+	var hit := XDB.foe_skill(1).duplicate(true)
+	hit["hitType"] = 0
+	var n2 := l2.act(foe, hit, elk)
+	_check("r1.elk_normal", _count_text(n2, "鹿角回击") == 1, _count_text(n2, "鹿角回击"))
+	var f3 := l2._forced_run(foe, hit, elk, null)
+	_check("r1.elk_forced_after_normal", _count_text(f3, "鹿角回击") == 1, _count_text(f3, "鹿角回击"))
+	_check("r1.elk_logs_not_leaked", XXmasMountBattle.take_logs(l2).is_empty())
+
+
+# ==== 9. R1 返修 P2-2：回合初姜饼人先于古树挂人、雪原冲撞断枝当场放人 ====
+func _top_state() -> XState:
+	var s := XState.new_game_blank()
+	XState.current = s
+	for id in [1, 2, 3, 4, 5]:
+		if not s.party.has(id):
+			s.add_actor(id)
+	s.init_battle_slots()
+	for i in 5:
+		s.set_battle_slot(i, [1, 2, 3, 4, 5][i])
+	for m in s.members():
+		m.recover_all()
+	s.difficulty = 6
+	return s
+
+
+func _top(seed: int) -> XBattleLogic:
+	var lg := XBattleLogic.new()
+	lg.setup(XXmasTrial.troop_id("top", 0), _top_state(), XBattleRandom.create("%016x" % seed))
+	return lg
+
+
+func _test_r1_turn_order() -> void:
+	# 姜饼人：两人队一人倒下待复活，下回合开始先站起来，古树再挂人——不会先报「全队都被挂上了」
+	var lg := _top(870)
+	for m in lg.actors.slice(2):
+		m.hp = 0.0
+		lg._die(m)
+	var g: XActor = lg.actors[1]
+	g.change_level(60)  # 姜饼人 50 级才穿得上
+	var worn := _wear(lg.state, g, "armor", XXmas.ARMOR_GINGERBREAD)
+	g.hp = 0.0
+	lg._die(g)
+	var pend := (XXmasGearBattle._store(lg).ginger_pending as Dictionary).has(g)
+	lg.turn = 1
+	lg.start_turn()
+	var logs := lg.take_turn_start_logs()
+	_check("r1.ginger_before_tree_revived", g.is_alive(), [worn, pend, g.is_dead(), lg.turn, XXmas.is_xiyou_save(lg.state)])
+	_check("r1.ginger_before_tree_no_wipe_text", _count_text(logs, "全队都被挂上") == 0 and not lg.is_lost())
+	lg.end_battle(2)
+	# 雪原冲撞：打断挂人的冻枝，被挂队员当回合就能动（多试几个种子，直到冲撞正好落在那根冻枝上）
+	var seen := false
+	for sd in range(2000, 2060):
+		var t := _top(sd)
+		t.start_turn()
+		t.take_turn_start_logs()
+		var b := XXmasTreeBattle.bindings(t)
+		if b.size() != 1:
+			t.end_battle(2)
+			continue
+		var br = b.keys()[0]
+		var hung: XActor = b[br]
+		br.hp = 1.0
+		var dog: XActor = null
+		for m in t.actors:
+			if m != hung:
+				dog = m
+				break
+		_wear(t.state, dog, "armor", XXmas.ARMOR_MOUNT_DOG)
+		t.end_turn()
+		t.start_turn()
+		t.take_turn_start_logs()
+		if br.is_dead():
+			seen = true
+			_check("r1.dog_breaks_branch_frees", not hung.state_ids.has(XXmas.STATE_TREE_FROZEN) and not XXmasTreeBattle.is_hung(t, hung), sd)
+			_check("r1.dog_breaks_branch_in_order", t.current_order.has(hung) or t.next_order.has(hung), sd)
+			t.end_battle(2)
+			break
+		t.end_battle(2)
+	_check("r1.dog_breaks_branch_seen", seen)
+
+
 func _run() -> void:
 	XXmas.ENABLED = true
 	XXmasGear.ENABLED = true
@@ -399,6 +525,8 @@ func _run() -> void:
 	_test_lotus()
 	_test_full_turns()
 	_test_tianqi_zero()
+	_test_r1_forced()
+	_test_r1_turn_order()
 	XState.current = null
 	var passed := results.filter(func(x): return x.passed).size()
 	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": results.size()}))
