@@ -239,22 +239,20 @@ func _extra_roll() -> void:
 	_wear_suit(s, a1, 4)
 	var lgn := _logic(s, [FIX_NORMAL])
 	_check("extra_not_for_non_boss", XXmasRewards.extra_drops(lgn).is_empty())
-	# 挂机屏蔽：史诗被屏蔽时多掷也被拿掉
-	var any_seed := ""
+	# 倒下即发锁着：多掷照发（找一场多掷出了防具的；敌人开战时掷神话用世界随机流，所以直接用找到的那一场，不按种子重建）
+	var found: XBattleLogic = null
 	for k in 40:
 		var lg := _logic(s, [FIX_ENEMY], "%016x" % (2000 + k))
-		if (lg.rewards().drops as Array).any(func(d): return d.get("xmas_extra", false) and int(d.kind) == 3):  # 同 rewards() 的取数次序
-			any_seed = "%016x" % (2000 + k)
+		if (lg.rewards().drops as Array).any(func(d): return d.get("xmas_extra", false) and int(d.kind) == 3):
+			found = lg
 			break
-	_check("extra_found_seed", any_seed != "")
-	# 倒下即发锁着：多掷照发
-	if any_seed != "":
-		var lg := _logic(s, [FIX_ENEMY], any_seed)
-		var r := lg.rewards()
+	_check("extra_found_battle", found != null)
+	if found != null:
+		var r := found.rewards()
 		var ex := (r.drops as Array).filter(func(d): return d.get("xmas_extra", false) and int(d.kind) == 3)
-		lg.drop_lock = true
+		found.drop_lock = true
 		var before := s.gear.size()
-		lg.grant(r)
+		found.grant(r)
 		var got := s.gear.slice(before).filter(func(g): return int(g.base) == ARMOR_EPIC).size()
 		_check("extra_granted_under_drop_lock", ex.size() > 0 and got == ex.size(), [ex.size(), got])
 	_wear_suit(s, a1, 0)
