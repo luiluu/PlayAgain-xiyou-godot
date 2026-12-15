@@ -288,6 +288,57 @@ func _test_records_and_collisions() -> void:
 	XTextFix.end_load()
 	_check("cold_load_mode_aware", not cold_xy.is_empty() and cross_tq.is_empty())
 
+	# 9. P2-2 回归：混用 XDB.rec 与省略 base_table 的公开入口（out_rec / has_out_rec），
+	#    构造器须始终收到同一份共享原表，绝不把基于空表构造的记录写入缓存
+	XXmasRecords.unregister_provider("Enemies", "test_enemies")
+	XXmasRecords.clear_cache()
+	XState.current = xy
+	var shared_enemies: Array = XDB.table("Enemies")
+	var expected_527 := str(shared_enemies[527].get("name", ""))
+	var expected_531 := str(shared_enemies[531].get("name", ""))
+	var seen_lens: Array = []
+	var ok_ref_prov := XXmasRecords.register_provider("Enemies", "test_ref_enemies", func(id: int, t: Array) -> Dictionary:
+		seen_lens.append(t.size())
+		if id == XXmas.ENEMY_ROOT_T1:
+			var r1 = t[527] if 527 < t.size() and t[527] is Dictionary else {}
+			return {"name": "XmasRef:" + str(r1.get("name", "EMPTY")), "ref_len": t.size()}
+		if id == XXmas.ENEMY_ROOT_T2:
+			var r2 = t[531] if 531 < t.size() and t[531] is Dictionary else {}
+			return {"name": "XmasRef:" + str(r2.get("name", "EMPTY")), "ref_len": t.size()}
+		return {})
+	# 9a) 先走 XDB.rec 建立真表引用 → 再用默认参数 out_rec 读第二条 → 再走 XDB.rec 读第二条
+	var rec_e1 := XDB.rec("Enemies", XXmas.ENEMY_ROOT_T1)
+	var rec_e2_default := XXmasRecords.out_rec("Enemies", XXmas.ENEMY_ROOT_T2)
+	var rec_e2_xdb := XDB.rec("Enemies", XXmas.ENEMY_ROOT_T2)
+	_check("provider_mixed_entry_shared_table",
+		ok_ref_prov
+		and str(rec_e1.get("name", "")) == "XmasRef:" + expected_527
+		and str(rec_e2_default.get("name", "")) == "XmasRef:" + expected_531
+		and str(rec_e2_xdb.get("name", "")) == "XmasRef:" + expected_531
+		and int(rec_e2_default.get("ref_len", 0)) == shared_enemies.size()
+		and seen_lens == [shared_enemies.size(), shared_enemies.size()],
+		[rec_e1, rec_e2_default, rec_e2_xdb, seen_lens])
+	# 9b) 先省略 base_table 调 has_out_rec → 再走 XDB.rec
+	XXmasRecords.clear_cache()
+	seen_lens.clear()
+	var has_e1_default := XXmasRecords.has_out_rec("Enemies", XXmas.ENEMY_ROOT_T1)
+	var rec_e1_after := XDB.rec("Enemies", XXmas.ENEMY_ROOT_T1)
+	_check("provider_default_first_no_empty_pollution",
+		has_e1_default
+		and str(rec_e1_after.get("name", "")) == "XmasRef:" + expected_527
+		and seen_lens == [shared_enemies.size()],
+		[has_e1_default, rec_e1_after, seen_lens])
+	# 9c) 显式传入自定义表后切回 XDB.rec 真表，表引用变化应自动作废自定义表缓存
+	var custom_enemies: Array = []
+	custom_enemies.resize(532)
+	custom_enemies[527] = {"id": 527, "name": "MockGuardian527"}
+	var rec_e1_custom := XXmasRecords.out_rec("Enemies", XXmas.ENEMY_ROOT_T1, custom_enemies)
+	var rec_e1_real := XDB.rec("Enemies", XXmas.ENEMY_ROOT_T1)
+	_check("provider_custom_vs_real_isolated",
+		str(rec_e1_custom.get("name", "")) == "XmasRef:MockGuardian527"
+		and str(rec_e1_real.get("name", "")) == "XmasRef:" + expected_527,
+		[rec_e1_custom, rec_e1_real])
+
 	XXmasRecords.reset_all()
 	XXmas.reset_clock_overrides()
 	XState.current = null
@@ -298,7 +349,10 @@ func _test_lobby_route_and_cross_mode_cache() -> void:
 	XXmas.ENABLED = true
 	XXmasRecords.reload_lobby_map()
 
-	# 注册一个模拟 B 卡大厅覆盖层：仅把 EV_TREE(84) 写入当前 Map004 副本并标注阶段
+	# 注册一个模拟 B 卡大厅覆盖层：仅把 EV_TREE(84) 写入当前 Map004 副本并标注阶段；
+	# keep_event 严格按入参 s 校验西游档（验证 P2-3），cache_extra 计数（验证 P2-1）
+	var keep_seen_saves: Array = []
+	var extra_calls := [0]
 	XXmasRecords.register_lobby_overlay("test_lobby", {
 		"patch_map": func(_map_id: int, data: Dictionary, ph: String) -> void:
 			var events: Array = data.get("events", [])
@@ -307,27 +361,44 @@ func _test_lobby_route_and_cross_mode_cache() -> void:
 			while events.size() <= XXmas.EV_TREE:
 				events.append(null)
 			events[XXmas.EV_TREE] = {"id": XXmas.EV_TREE, "name": "XmasTree:" + ph, "pages": []},
-		"keep_event": func(map_id: int, ev_id: int, _s) -> bool:
-			return map_id == XXmas.LOBBY_MAP_ID and ev_id == XXmas.EV_TREE,
+		"keep_event": func(map_id: int, ev_id: int, s) -> bool:
+			keep_seen_saves.append(s)
+			return XXmas.is_xiyou_save(s) and map_id == XXmas.LOBBY_MAP_ID and ev_id == XXmas.EV_TREE,
+		"cache_extra": func() -> String:
+			extra_calls[0] += 1
+			return "ok",
 	})
 
 	var xy := _new_xiyou()
 	var tq := Kit.new_game()
 
-	# Step 1：启封档读 Map004，建立干净基线（即使日期在圣诞节当天）
+	# Step 1：启封档读 Map004，建立干净基线（即使日期在圣诞节当天），且不触发 cache_extra／keep_event
 	XXmas.TODAY_OVERRIDE = "2026-12-24"
 	XState.current = tq
 	var m_tq_0 := XDB.map(XXmas.LOBBY_MAP_ID)
+	var m_tq_0_again := XDB.map(XXmas.LOBBY_MAP_ID)
 	var has_ev84_tq0: bool = XXmas.EV_TREE < (m_tq_0.events as Array).size() and m_tq_0.events[XXmas.EV_TREE] != null
-	_check("lobby_tq_clean_initial", not has_ev84_tq0 and not XXmasRecords.lobby_keep_event(4, XXmas.EV_TREE, tq))
+	_check("lobby_tq_clean_initial", not has_ev84_tq0 and is_same(m_tq_0, m_tq_0_again)
+		and extra_calls[0] == 0
+		and not XXmasRecords.lobby_keep_event(4, XXmas.EV_TREE, tq)
+		and not XXmasRecords.lobby_keep_event(4, XXmas.EV_TREE)
+		and keep_seen_saves.is_empty(),
+		[has_ev84_tq0, extra_calls[0], keep_seen_saves.size()])
 
-	# Step 2：同进程切西游档（12-20 pre_santa）→ 缓存失效并打补丁
+	# Step 2：同进程切西游档（12-20 pre_santa）→ 缓存失效并打补丁；验证 lobby_keep_event 省略 s 与显式传 s 一致（P2-3）
 	XXmas.TODAY_OVERRIDE = "2026-12-20"
 	XState.current = xy
 	var m_xy_pre := XDB.map(XXmas.LOBBY_MAP_ID)
 	var ev_pre = m_xy_pre.events[XXmas.EV_TREE] if XXmas.EV_TREE < (m_xy_pre.events as Array).size() else null
+	keep_seen_saves.clear()
+	var keep_explicit := XXmasRecords.lobby_keep_event(4, XXmas.EV_TREE, xy)
+	var keep_omitted := XXmasRecords.lobby_keep_event(4, XXmas.EV_TREE)
+	var keep_tq_explicit := XXmasRecords.lobby_keep_event(4, XXmas.EV_TREE, tq)
 	_check("lobby_xy_pre_santa", ev_pre is Dictionary and str(ev_pre.name) == "XmasTree:pre_santa"
-		and XXmasRecords.lobby_keep_event(4, XXmas.EV_TREE, xy))
+		and keep_explicit and keep_omitted and not keep_tq_explicit
+		and keep_seen_saves.size() == 2
+		and is_same(keep_seen_saves[0], xy) and is_same(keep_seen_saves[1], xy),
+		[keep_explicit, keep_omitted, keep_tq_explicit, keep_seen_saves.size()])
 
 	# Step 3：同西游档跨日 12-24 → 阶段更新为 santa
 	XXmas.TODAY_OVERRIDE = "2026-12-24"
@@ -343,28 +414,107 @@ func _test_lobby_route_and_cross_mode_cache() -> void:
 	var m_xy_ended := XDB.map(XXmas.LOBBY_MAP_ID)
 	_check("lobby_xy_ended", str(m_xy_ended.events[XXmas.EV_TREE].name) == "XmasTree:ended")
 
-	# Step 5：西游 → 启封切换 → Map004 缓存立刻失效、彻底恢复无圣诞事件
+	# Step 5：西游 → 启封切换 → Map004 缓存立刻失效、彻底恢复无圣诞事件，且不执行 cache_extra
 	XXmas.TODAY_OVERRIDE = "2026-12-24"
+	var extra_before_tq1 := int(extra_calls[0])
 	XState.current = tq
 	var m_tq_1 := XDB.map(XXmas.LOBBY_MAP_ID)
+	var m_tq_2 := XDB.map(XXmas.LOBBY_MAP_ID)
 	var has_ev84_tq1: bool = XXmas.EV_TREE < (m_tq_1.events as Array).size() and m_tq_1.events[XXmas.EV_TREE] != null
-	_check("lobby_xy_to_tq_purged", not has_ev84_tq1 and not XXmasRecords.lobby_keep_event(4, XXmas.EV_TREE, tq))
+	_check("lobby_xy_to_tq_purged", not has_ev84_tq1 and is_same(m_tq_1, m_tq_2)
+		and extra_calls[0] == extra_before_tq1
+		and not XXmasRecords.lobby_keep_event(4, XXmas.EV_TREE, tq))
 
 	# Step 6：启封 → 空档 → 西游 → 关开关
 	XState.current = null
 	var m_null := XDB.map(XXmas.LOBBY_MAP_ID)
 	var has_ev84_null: bool = XXmas.EV_TREE < (m_null.events as Array).size() and m_null.events[XXmas.EV_TREE] != null
-	_check("lobby_null_clean", not has_ev84_null and not XXmasRecords.lobby_keep_event(4, XXmas.EV_TREE, null))
+	_check("lobby_null_clean", not has_ev84_null
+		and not XXmasRecords.lobby_keep_event(4, XXmas.EV_TREE, null)
+		and not XXmasRecords.lobby_keep_event(4, XXmas.EV_TREE))
 
 	XState.current = xy
 	var m_xy_back := XDB.map(XXmas.LOBBY_MAP_ID)
 	_check("lobby_null_to_xy_restored", XXmas.EV_TREE < (m_xy_back.events as Array).size()
 		and m_xy_back.events[XXmas.EV_TREE] is Dictionary and str(m_xy_back.events[XXmas.EV_TREE].name) == "XmasTree:santa")
 
+	# Step 7：P2-1 回归：西游活动日读过 Map004 后，切到开始前并仅调 clear_cache()（不调 reload_lobby_map），旧覆盖须彻底作废
+	XXmas.TODAY_OVERRIDE = "2026-12-19"
+	XXmasRecords.clear_cache()
+	var extra_before_clear := int(extra_calls[0])
+	var m_xy_before := XDB.map(XXmas.LOBBY_MAP_ID)
+	var has_ev84_before: bool = XXmas.EV_TREE < (m_xy_before.events as Array).size() and m_xy_before.events[XXmas.EV_TREE] != null
+	_check("lobby_clear_cache_before_start_purged", not has_ev84_before and extra_calls[0] == extra_before_clear,
+		[has_ev84_before, extra_calls[0], extra_before_clear])
+
+	# Step 8：恢复活动日读一次 → 关开关 → 缓存自动失效清补丁
+	XXmas.TODAY_OVERRIDE = "2026-12-24"
+	var m_xy_reopen := XDB.map(XXmas.LOBBY_MAP_ID)
+	var has_ev84_reopen: bool = XXmas.EV_TREE < (m_xy_reopen.events as Array).size() and m_xy_reopen.events[XXmas.EV_TREE] != null
 	XXmas.ENABLED = false
 	var m_xy_off := XDB.map(XXmas.LOBBY_MAP_ID)
 	var has_ev84_off: bool = XXmas.EV_TREE < (m_xy_off.events as Array).size() and m_xy_off.events[XXmas.EV_TREE] != null
-	_check("lobby_disabled_clean", not has_ev84_off and not XXmasRecords.lobby_keep_event(4, XXmas.EV_TREE, xy))
+	_check("lobby_disabled_clean", has_ev84_reopen and not has_ev84_off
+		and not XXmasRecords.lobby_keep_event(4, XXmas.EV_TREE, xy)
+		and not XXmasRecords.lobby_keep_event(4, XXmas.EV_TREE))
+
+	# Step 9：R2 回归（小o R1 夹具）：XState.from_dict → _become_current 读档过渡期，
+	# 省略 s 必须走目标档守卫，绝不能把上一份档（西游或启封）传给 keep_event 回调
+	XXmas.ENABLED = true
+	XXmas.TODAY_OVERRIDE = "2026-12-24"
+	# 9a) 当前是西游档、正在读启封档（begin_load(true)）：省略 s 与显式传启封均拒绝，回调 0 次且不触发自动发现
+	XXmasRecords._auto_lobby_loaded = false
+	keep_seen_saves.clear()
+	XState.current = xy
+	XTextFix.begin_load(true)
+	var load_tq_vis := XXmas.current_lobby_visible()
+	var load_tq_omit := XXmasRecords.lobby_keep_event(4, XXmas.EV_TREE)
+	var load_tq_explicit := XXmasRecords.lobby_keep_event(4, XXmas.EV_TREE, tq)
+	var load_tq_auto := XXmasRecords._auto_lobby_loaded
+	XTextFix.end_load()
+	_check("lobby_keep_load_xy_to_tq_guard",
+		not load_tq_vis and not load_tq_omit and not load_tq_explicit
+		and not load_tq_auto and keep_seen_saves.is_empty(),
+		[load_tq_vis, load_tq_omit, load_tq_explicit, load_tq_auto, keep_seen_saves.size()])
+
+	# 9b) 反向：当前是启封档、正在读西游档（begin_load(false)）：
+	#     目标可见性为 true；省略 s 因读档期拿不到目标档对象而拒绝且回调收不到上一份启封档；显式传目标西游档通过
+	keep_seen_saves.clear()
+	XState.current = tq
+	XTextFix.begin_load(false)
+	var load_xy_vis := XXmas.current_lobby_visible()
+	var load_xy_omit := XXmasRecords.lobby_keep_event(4, XXmas.EV_TREE)
+	var load_xy_omit_calls := keep_seen_saves.size()
+	var load_xy_explicit := XXmasRecords.lobby_keep_event(4, XXmas.EV_TREE, xy)
+	XTextFix.end_load()
+	_check("lobby_keep_load_tq_to_xy_guard",
+		load_xy_vis and not load_xy_omit and load_xy_omit_calls == 0
+		and load_xy_explicit and keep_seen_saves.size() == 1 and is_same(keep_seen_saves[0], xy),
+		[load_xy_vis, load_xy_omit, load_xy_omit_calls, load_xy_explicit, keep_seen_saves.size()])
+
+	# 9c) 同模式切换（旧西游 → 新西游）与冷启动（null → 西游）：
+	#     读档期省略 s 同样拒绝，回调绝不收到上一份旧西游档或 null；显式传目标西游档正常通过
+	var xy_old := _new_xiyou()
+	keep_seen_saves.clear()
+	XState.current = xy_old
+	XTextFix.begin_load(false)
+	var load_xy2xy_omit := XXmasRecords.lobby_keep_event(4, XXmas.EV_TREE)
+	var load_xy2xy_omit_calls := keep_seen_saves.size()
+	var load_xy2xy_explicit := XXmasRecords.lobby_keep_event(4, XXmas.EV_TREE, xy)
+	XTextFix.end_load()
+	XState.current = null
+	XTextFix.begin_load(false)
+	var load_cold_omit := XXmasRecords.lobby_keep_event(4, XXmas.EV_TREE)
+	var load_cold_omit_calls := keep_seen_saves.size()
+	var load_cold_explicit := XXmasRecords.lobby_keep_event(4, XXmas.EV_TREE, xy)
+	XTextFix.end_load()
+	_check("lobby_keep_load_no_stale_xiyou_or_null",
+		not load_xy2xy_omit and load_xy2xy_omit_calls == 0
+		and load_xy2xy_explicit and not load_cold_omit and load_cold_omit_calls == 1
+		and load_cold_explicit and keep_seen_saves.size() == 2
+		and is_same(keep_seen_saves[0], xy) and is_same(keep_seen_saves[1], xy)
+		and not is_same(keep_seen_saves[0], xy_old),
+		[load_xy2xy_omit, load_xy2xy_omit_calls, load_xy2xy_explicit, load_cold_omit, load_cold_omit_calls, load_cold_explicit, keep_seen_saves.size()])
 
 	XXmas.ENABLED = true
 	XXmasRecords.reset_all()
@@ -373,20 +523,46 @@ func _test_lobby_route_and_cross_mode_cache() -> void:
 	XState.current = null
 
 
+static func _lobby_events_digest(map_data: Dictionary) -> Array:
+	var out: Array = []
+	var evs = map_data.get("events", [])
+	if not (evs is Array):
+		return out
+	for i in range((evs as Array).size()):
+		var ev = evs[i]
+		if ev is Dictionary:
+			var pages = ev.get("pages", [])
+			out.append({
+				"slot": i,
+				"id": int(ev.get("id", -1)),
+				"name": str(ev.get("name", "")),
+				"x": int(ev.get("x", -1)),
+				"y": int(ev.get("y", -1)),
+				"note": str(ev.get("note", "")),
+				"pages": (pages as Array).size() if pages is Array else -1,
+			})
+	return out
+
+
 func _test_tianqi_zero_impact_fixture() -> void:
-	# 接口审第五节：同进程「西游 → 启封 → 西游 → 启封」切换，比对启封 to_dict、Map004、表外查询与随机流零变化
+	# 接口审第五节＋R1 P3-2 加强：同进程「启封连续读 → 西游 → 启封连续读 → 清缓存退出活动」全链比对
+	# 启封 to_dict、完整 Map004 内容与关键事件字段、缓存对象复用、cache_extra 零触发、表外查询与随机流零变化
 	XXmasRecords.reset_all()
 	XXmasRecords.reload_lobby_map()
 	XXmas.ENABLED = true
 	XXmas.NOW_OVERRIDE = "2026-12-24 23:45"
 
 	var tq := Kit.new_game("jianxian", "war", 20261224)
+	XState.current = tq
 	var tq_dict_before := JSON.stringify(tq.to_dict())
-	var tq_map_before := JSON.stringify(XDB.map(XXmas.LOBBY_MAP_ID).events.size())
+	var tq_map_init := XDB.map(XXmas.LOBBY_MAP_ID)
+	var tq_map_full_before := JSON.stringify(tq_map_init)
+	var tq_events_before := JSON.stringify(_lobby_events_digest(tq_map_init))
 	var rng0 := XTianqiRandom.save_stream(tq, "xmas_zero_impact_probe")
 	var seq_before := [rng0.next_float("probe"), rng0.next_float("probe"), rng0.next_float("probe")]
 
-	# 注册圣诞记录与大厅覆盖层，切西游档触发完整读取与落奖
+	# 注册圣诞记录与带计数型 cache_extra 的大厅覆盖层
+	var extra_ticks := [0]
 	XXmasRecords.register_rec("Weapons", XXmas.WEAPON_TREE, {"name": "天灾圣诞树", "wtypeId": 1})
 	XXmasRecords.register_rec("Armors", XXmas.ARMOR_MOUNT_SPIRIT, {"name": "圣冬雪夜灵影", "atypeId": 11, "etypeId": 16})
 	XXmasRecords.register_lobby_overlay("fixture_lobby", {
@@ -395,8 +571,26 @@ func _test_tianqi_zero_impact_fixture() -> void:
 			while evs.size() <= XXmas.EV_TREE:
 				evs.append(null)
 			evs[XXmas.EV_TREE] = {"id": XXmas.EV_TREE, "name": "Fixture:" + ph, "pages": []},
+		"cache_extra": func() -> String:
+			extra_ticks[0] += 1
+			return "tick_%d" % extra_ticks[0],
 	})
 
+	# P2-1／P3-2：注册计数型 cache_extra 后，启封档连续两次读 Map004：
+	# 1) 不触发自动发现也不调用 cache_extra（extra_ticks 保持 0）；
+	# 2) 两次返回同一缓存对象且地图完整内容与关键事件字段零变化。
+	XState.current = tq
+	var tq_read_1 := XDB.map(XXmas.LOBBY_MAP_ID)
+	var tq_read_2 := XDB.map(XXmas.LOBBY_MAP_ID)
+	_check("fixture_tq_double_read_no_extra_and_same_cache",
+		extra_ticks[0] == 0
+		and not XXmasRecords._auto_lobby_loaded
+		and is_same(tq_read_1, tq_read_2)
+		and JSON.stringify(tq_read_1) == tq_map_full_before
+		and JSON.stringify(_lobby_events_digest(tq_read_1)) == tq_events_before,
+		[extra_ticks[0], XXmasRecords._auto_lobby_loaded, is_same(tq_read_1, tq_read_2)])
+
+	# 切西游档触发完整读取与落奖
 	var xy := _new_xiyou()
 	XState.current = xy
 	XXmas.add_wine(xy, 300)
@@ -404,23 +598,51 @@ func _test_tianqi_zero_impact_fixture() -> void:
 	var xy_w := XDB.rec("Weapons", XXmas.WEAPON_TREE)
 	var xy_m := XDB.map(XXmas.LOBBY_MAP_ID)
 	_check("fixture_xy_active", not xy_w.is_empty() and XXmas.EV_TREE < (xy_m.events as Array).size()
-		and xy_m.events[XXmas.EV_TREE] != null and XXmas.wine(xy) == 300)
+		and xy_m.events[XXmas.EV_TREE] != null and XXmas.wine(xy) == 300 and extra_ticks[0] > 0)
 
-	# 切回启封档，校验零影响
+	# 切回启封档连续两次读 Map004，校验完整地图内容、关键事件字段、同缓存对象、零新增 cache_extra 与随机流零变化
+	var ticks_before_back := int(extra_ticks[0])
 	XState.current = tq
 	var tq_w := XDB.rec("Weapons", XXmas.WEAPON_TREE)
 	var tq_a := XDB.rec("Armors", XXmas.ARMOR_MOUNT_SPIRIT)
-	var tq_map := XDB.map(XXmas.LOBBY_MAP_ID)
+	var tq_map_1 := XDB.map(XXmas.LOBBY_MAP_ID)
+	var tq_map_2 := XDB.map(XXmas.LOBBY_MAP_ID)
 	var rng1 := XTianqiRandom.save_stream(tq, "xmas_zero_impact_probe")
 	var seq_after := [rng1.next_float("probe"), rng1.next_float("probe"), rng1.next_float("probe")]
 	_check("fixture_tq_zero_impact",
 		tq_w.is_empty() and tq_a.is_empty()
+		and extra_ticks[0] == ticks_before_back
+		and is_same(tq_map_1, tq_map_2)
 		and JSON.stringify(tq.to_dict()) == tq_dict_before
-		and JSON.stringify(tq_map.events.size()) == tq_map_before
+		and JSON.stringify(tq_map_1) == tq_map_full_before
+		and JSON.stringify(_lobby_events_digest(tq_map_1)) == tq_events_before
 		and seq_after == seq_before,
-		[tq_w, tq_a, tq_map.events.size(), seq_before, seq_after])
+		[tq_w, tq_a, extra_ticks[0], ticks_before_back, is_same(tq_map_1, tq_map_2), seq_before, seq_after])
 
-	# 再切西游 → 启封，确认可逆且无脏缓存
+	# P2-1／P3-2：西游档先拍 12-19（活动前）干净基线 → 切 12-24 活动日读完 Map004
+	# → 切回 12-19 并仅调 clear_cache()（不调 reload_lobby_map）→ 旧覆盖彻底清除且与干净基线一致
+	XState.current = xy
+	XXmas.reset_clock_overrides()
+	XXmas.TODAY_OVERRIDE = "2026-12-19"
+	XXmasRecords.reload_lobby_map()
+	var xy_clean_base := XDB.map(XXmas.LOBBY_MAP_ID)
+	var xy_clean_full := JSON.stringify(xy_clean_base)
+	var xy_clean_events := JSON.stringify(_lobby_events_digest(xy_clean_base))
+	XXmas.TODAY_OVERRIDE = "2026-12-24"
+	var xy_m_live := XDB.map(XXmas.LOBBY_MAP_ID)
+	var had_ev84_live: bool = XXmas.EV_TREE < (xy_m_live.events as Array).size() and xy_m_live.events[XXmas.EV_TREE] != null
+	XXmas.TODAY_OVERRIDE = "2026-12-19"
+	XXmasRecords.clear_cache()
+	var xy_m_before := XDB.map(XXmas.LOBBY_MAP_ID)
+	var has_ev84_after_clear: bool = XXmas.EV_TREE < (xy_m_before.events as Array).size() and xy_m_before.events[XXmas.EV_TREE] != null
+	_check("fixture_clear_cache_exit_phase_clean",
+		had_ev84_live and not has_ev84_after_clear
+		and JSON.stringify(xy_m_before) == xy_clean_full
+		and JSON.stringify(_lobby_events_digest(xy_m_before)) == xy_clean_events,
+		[had_ev84_live, has_ev84_after_clear])
+
+	# 再切西游（活动日）→ 启封，确认可逆且无脏缓存
+	XXmas.TODAY_OVERRIDE = "2026-12-24"
 	XState.current = xy
 	var xy_w2 := XDB.rec("Weapons", XXmas.WEAPON_TREE)
 	XState.current = tq
