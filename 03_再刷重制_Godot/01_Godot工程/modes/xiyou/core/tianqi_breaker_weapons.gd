@@ -767,8 +767,8 @@ static func note_exec(logic, u, skill: Dictionary, exec_repeats: int, targets: A
 	var is_dmg := int(skill.get("damage", {}).get("type", 0)) in [1, 5]
 	# 1) 贯岳：同步真实直接段数（序列 ACTION EFFECT、AgainUse、七印攻次、角色段数包装）
 	f.planned_hits = _actual_exec_hits(u, skill, exec_repeats, targets, is_seq)
-	# 2) 连珠弩：记录单体攻击技的实际敌方目标（未命中/闪避时兜底）
-	if is_dmg and not u.is_attack(skill) and int(skill.get("scope", 0)) == 1:
+	# 2) 连珠弩／万象残页：记录非普攻伤害技的实际敌方目标（未命中/闪避时兜底；连珠弩在 act_end 仍限 scope==1）
+	if is_dmg and not u.is_attack(skill):
 		for t in targets:
 			if t is XEnemy and not (f.cast_targets as Array).any(func(x): return is_same(x, t)):
 				(f.cast_targets as Array).append(t)
@@ -832,12 +832,12 @@ static func act_end(logic, started := true, skipped := false) -> Array:
 		var is_atk: bool = skill is Dictionary and not is_it and u.is_attack(skill)
 		var is_guard := bool(f.guarded) or (skill is Dictionary and not is_it and int(skill.get("id", 0)) == XBattleLogic.GUARD_SKILL)
 		if started and not skipped and skill is Dictionary and not is_it:
+			var eff_elem := 0
 			if is_dmg:
 				un.acted_attack = true
 				if is_skill(u, skill):
 					un.acted_skill = true
 				# 万象残页（P1-3）：增伤与返耗共用同一实际伤害赢家元素；仅由非普攻主动伤害技写入本回合有效系，普攻不覆写
-				var eff_elem := 0
 				if not is_atk:
 					eff_elem = _resolved_skill_elem(logic, u, skill, f)
 					un.this_elem = eff_elem
@@ -851,8 +851,7 @@ static func act_end(logic, started := true, skipped := false) -> Array:
 			# 2) 万象残页（P1-3）：与实际伤害赢家元素共用口径（无属性或同系不返耗）
 			var esw := fx(u, "elem_switch_bonus")
 			if not esw.is_empty() and not is_atk and is_dmg and not bool(f.refunded):
-				var cur_elem := _resolved_skill_elem(logic, u, skill, f)
-				var esw_ok := int(f.last_elem_snap) > 0 and cur_elem > 0 and cur_elem != int(f.last_elem_snap)
+				var esw_ok := int(f.last_elem_snap) > 0 and eff_elem > 0 and eff_elem != int(f.last_elem_snap)
 				if esw_ok:
 					f.refunded = true
 					var pct := float(esw.refund_pct) / 100.0
@@ -1136,17 +1135,19 @@ static func _resolved_skill_elem(logic, u: XActor, skill: Dictionary, f: Diction
 	var es := _skill_effective_elements(u, skill)
 	if es.is_empty():
 		return 0
-	if es.size() == 1:
-		return int(es[0])
 	var tgts: Array = f.get("resolved_targets", [])
 	if tgts.is_empty():
 		tgts = f.get("cast_targets", [])
+	if es.size() == 1 and tgts.is_empty():
+		return int(es[0])
+	var opts := {"tianqi_logic": logic, "battleRound": maxi(1, int(logic.turn))}
+	if logic.has_method("vars"):
+		opts["vars"] = logic.vars()
 	for t in tgts:
 		if is_instance_valid(t) and t is XEnemy:
-			var prev := XDamage.preview_detail(skill, u, t, {"tianqi_logic": logic})
-			var row: Dictionary = prev.get("breakdown", {}).get("row", {})
-			if not row.is_empty():
-				return int(row.get("element", 0))
+			var prev := XDamage.preview_detail(skill, u, t, opts)
+			if bool(prev.get("hasRow", false)):
+				return int(prev.get("element", 0))
 	return int(es[0])
 
 
@@ -1542,8 +1543,8 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 	var is_dmg := int(skill.get("damage", {}).get("type", 0)) in [1, 5]
 	if not is_dmg:
 		return
-	# 连珠弩（P1-2）：未命中／被闪避前先记录单体攻击技的实际承接者（掩护生效时为掩护者，优先于原指令目标 cast_targets）
-	if u is XActor and t is XEnemy and logic._hit_direct != false and not XBattleLogic.is_item(skill) and not u.is_attack(skill) and int(skill.get("scope", 0)) == 1:
+	# 连珠弩（P1-2）／万象残页（P1-3）：未命中／被闪避前先记录非普攻伤害技的实际承接者（掩护生效时为掩护者，优先于原指令目标 cast_targets）
+	if u is XActor and t is XEnemy and logic._hit_direct != false and not XBattleLogic.is_item(skill) and not u.is_attack(skill):
 		var cf := _main_frame(logic, u, skill)
 		if not cf.is_empty() and not (cf.resolved_targets as Array).any(func(x): return is_same(x, t)):
 			(cf.resolved_targets as Array).append(t)

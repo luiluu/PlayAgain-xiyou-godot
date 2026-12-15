@@ -146,6 +146,7 @@ func _run() -> void:
 	_xiyou_zero()
 	_r1_p1_regressions()
 	_r2_p1_regressions()
+	_r3_p1_regressions()
 	var passed := results.filter(func(x): return x.passed).size()
 	for x in results:
 		if not x.passed:
@@ -1270,4 +1271,109 @@ func _r2_p1_regressions() -> void:
 	var cy_single_collapse := cy_t.is_dead() and cy_main_hits.size() == 1 and not bool(cy_main_hits[0].get("died", false)) \
 		and cy_der_hits.size() == 1 and bool(cy_der_hits[0].get("died", false)) and cy_collapses.is_empty()
 	_check("p2_6_chuanyun_anim_id_and_single_collapse", cy_anim_ok and cy_single_collapse, [cy_anim_ok, cy_t.is_dead(), cy_main_hits.size(), cy_der_hits.size(), cy_collapses.size()])
+	B.finish(lg)
+
+
+func _r3_p1_regressions() -> void:
+	# P1-3 万象残页（R3 固定两回合探针）：1,000 MP、每招原耗 100 MP
+	# 上回合火系实伤 → 本回合双系候选 [冰(3), 火(2)] 且火为预估赢家并必定落空 → 剩余 900 MP 且记录火系 → 下回合火系实伤命中 → ①池 1.00 且剩余 900 MP
+	var prev_deck := XTianqiElements.DECK
+	XTianqiElements.DECK = false
+	var s := _state()
+	var a: XActor = s.members()[0]
+	var wx_wep := _wear(s, a, "wanxiangcanye")
+	var lg := _fight(s)
+	lg.start_turn()
+	var t_wx: XEnemy = lg.alive(lg.enemies)[0]
+	var wx_e_rec: Dictionary = XDB.rec("Enemies", t_wx.enemy_id)
+	var wx_saved_tr: Array = wx_e_rec.traits.duplicate(true)
+	wx_e_rec.traits = wx_e_rec.traits.filter(func(tr): return int(tr.get("code", 0)) != 11)  # 清元素抗性，确保火/冰均为 1.0
+	t_wx.param_mark_dirty()
+	t_wx.refresh_passive()
+	wx_wep["yep"] = {"elementAmplify": {"2": 0.20}}  # 火增幅 +20%，使双系 [冰(3), 火(2)] 预估赢家恒为火(2)
+	a.param_mark_dirty()
+	a.refresh_passive()
+	var wx_fire := _skill(98931, 1, 1, 2, 100, 0)
+	var wx_dual_miss := _skill(98932, 1, 1, 3, 100, 0)
+	wx_dual_miss["yep"] = {"multipleElements": [2]}
+	wx_dual_miss["hitType"] = 1
+	wx_dual_miss["successRate"] = 0  # 必定落空
+	# 回合 1：火系实伤命中
+	a.mp = 1000.0
+	var r1_logs := lg.act(a, wx_fire, t_wx)
+	var r1_hits := r1_logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("user"), a) and not bool(x.get("missed", false)))
+	lg.end_turn()
+	lg.start_turn()
+	# 回合 2：双系候选 [冰, 火] 火赢且必定落空
+	var prev_det := XDamage.preview_detail(wx_dual_miss, a, t_wx, {"tianqi_logic": lg, "vars": lg.vars(), "battleRound": maxi(1, int(lg.turn))})
+	var prev_elem := int(prev_det.get("element", 0))
+	a.mp = 1000.0
+	var r2_logs := lg.act(a, wx_dual_miss, t_wx)
+	var r2_hits := r2_logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("user"), a))
+	var r2_missed := r2_hits.size() == 1 and bool(r2_hits[0].get("missed", false))
+	var mp_after_miss := a.mp  # 必须为 900（不误返 15%）
+	lg.end_turn()
+	lg.start_turn()
+	# 回合 3：火系实际命中，因上回合正确记为火，①池必须 1.00 且剩余 900 MP
+	a.mp = 1000.0
+	var r3_logs := lg.act(a, wx_fire, t_wx)
+	var r3_hits := r3_logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("user"), a) and not bool(x.get("missed", false)))
+	var r3_norm := float(r3_hits[0].get("best_row", {}).get("normal", -1.0)) if not r3_hits.is_empty() else -1.0
+	var mp_after_next_fire := a.mp  # 必须为 900（无 +15% 也无返耗）
+	_check("p1_3_wanxiang_multi_cand_miss_keeps_winner_elem",
+		not r1_hits.is_empty() and prev_elem == 2 and r2_missed and absf(mp_after_miss - 900.0) <= 1e-6
+		and not r3_hits.is_empty() and absf(r3_norm - 1.0) < 1e-9 and absf(mp_after_next_fire - 900.0) <= 1e-6,
+		[prev_elem, r2_missed, mp_after_miss, r3_norm, mp_after_next_fire])
+
+	# 补充边界：群攻（scope=2）双系候选 [冰(3), 火(2)] 火赢全员落空同样不得误退回首候选冰；改冰赢全员落空则正确返耗并记冰
+	var wx_aoe_miss := _skill(98933, 1, 2, 3, 100, 0)
+	wx_aoe_miss["yep"] = {"multipleElements": [2]}
+	wx_aoe_miss["hitType"] = 1
+	wx_aoe_miss["successRate"] = 0
+	var e1: XEnemy = lg.alive(lg.enemies)[1]
+	var wx_e1_rec: Dictionary = XDB.rec("Enemies", e1.enemy_id)
+	var wx_saved_tr1: Array = wx_e1_rec.traits.duplicate(true)
+	wx_e1_rec.traits = wx_e1_rec.traits.filter(func(tr): return int(tr.get("code", 0)) != 11)
+	e1.param_mark_dirty()
+	e1.refresh_passive()
+	# 上回合已是回合 3 火系实伤命中，切到回合 4 施放群攻火赢落空
+	lg.end_turn()
+	lg.start_turn()
+	a.mp = 1000.0
+	lg.act(a, wx_aoe_miss, t_wx)
+	var mp_aoe_fire_miss := a.mp  # 900
+	lg.end_turn()
+	lg.start_turn()
+	a.mp = 1000.0
+	var r5_logs := lg.act(a, wx_fire, t_wx)
+	var r5_hits := r5_logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("user"), a) and not bool(x.get("missed", false)))
+	var r5_norm := float(r5_hits[0].get("best_row", {}).get("normal", -1.0)) if not r5_hits.is_empty() else -1.0
+	var mp_after_aoe_fire := a.mp  # 900
+	# 回合 6：改冰增幅使冰(3)为预估赢家并全员落空 → 正确换系返 15%（915 MP）且记冰 → 回合 7 火系实伤吃 1.15 并返耗（915 MP）
+	wx_wep["yep"] = {"elementAmplify": {"3": 0.20}}
+	a.param_mark_dirty()
+	a.refresh_passive()
+	lg.end_turn()
+	lg.start_turn()
+	a.mp = 1000.0
+	lg.act(a, wx_aoe_miss, t_wx)
+	var mp_aoe_ice_miss := a.mp  # 915
+	lg.end_turn()
+	lg.start_turn()
+	a.mp = 1000.0
+	var r7_logs := lg.act(a, wx_fire, t_wx)
+	var r7_hits := r7_logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("user"), a) and not bool(x.get("missed", false)))
+	var r7_norm := float(r7_hits[0].get("best_row", {}).get("normal", -1.0)) if not r7_hits.is_empty() else -1.0
+	var mp_after_aoe_ice := a.mp  # 915
+	wx_e_rec.traits = wx_saved_tr
+	wx_e1_rec.traits = wx_saved_tr1
+	t_wx.param_mark_dirty()
+	t_wx.refresh_passive()
+	e1.param_mark_dirty()
+	e1.refresh_passive()
+	XTianqiElements.DECK = prev_deck
+	_check("p1_3_wanxiang_aoe_miss_and_switch_winner",
+		absf(mp_aoe_fire_miss - 900.0) <= 1e-6 and absf(r5_norm - 1.0) < 1e-9 and absf(mp_after_aoe_fire - 900.0) <= 1e-6
+		and absf(mp_aoe_ice_miss - 915.0) <= 1e-6 and absf(r7_norm - 1.15) < 1e-9 and absf(mp_after_aoe_ice - 915.0) <= 1e-6,
+		[mp_aoe_fire_miss, r5_norm, mp_after_aoe_fire, mp_aoe_ice_miss, r7_norm, mp_after_aoe_ice])
 	B.finish(lg)

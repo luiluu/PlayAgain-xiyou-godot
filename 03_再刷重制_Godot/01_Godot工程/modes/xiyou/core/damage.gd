@@ -647,7 +647,7 @@ static func preview_hit(item: Dictionary, a: XBattler, b: XBattler, options := {
 	return float(preview_detail(item, a, b, options).value)
 
 
-## 同 preview_hit，另给暴击倍率 criticalIf（暴击时 calculate 乘的那一项；伤害技没有 breakdown 时 1）和元素判定 tianqiKind
+## 同 preview_hit，另给暴击倍率 criticalIf（暴击时 calculate 乘的那一项；伤害技没有 breakdown 时 1）、元素判定 tianqiKind、赢家元素 element（无伤害明细行时 0）与 hasRow
 static func preview_detail(item: Dictionary, a: XBattler, b: XBattler, options := {}) -> Dictionary:
 	var o := options.duplicate()
 	o.preview = true
@@ -663,7 +663,14 @@ static func preview_detail(item: Dictionary, a: XBattler, b: XBattler, options :
 	if not is_finite(v):
 		v = 0.0
 	XTianqiLedger.GUARD = guard
-	var out := {"value": v, "criticalIf": float(bd.get("criticalIf", 1.0)), "tianqiKind": str(bd.get("row", {}).get("tianqiKind", ""))}
+	var row: Dictionary = bd.get("row", {})
+	var out := {
+		"value": v,
+		"criticalIf": float(bd.get("criticalIf", 1.0)),
+		"tianqiKind": str(row.get("tianqiKind", "")),
+		"element": int(row.get("element", 0)),
+		"hasRow": not row.is_empty(),
+	}
 	if res.has("_batch_report"):
 		out["_batch_report"] = res._batch_report
 	return out
