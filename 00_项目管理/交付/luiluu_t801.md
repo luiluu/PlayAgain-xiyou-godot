@@ -33,14 +33,20 @@
 
 ## 交接板
 
-- 下一步（供 G 卡接线）：在 `modes/xiyou/battle/battle_logic.gd` 接入已预留的 7 个静态挂点（均内置西游档守卫、启封档零开销且不消耗随机流）：
+- 下一步（供 G 卡接线）：在 `modes/xiyou/battle/battle_logic.gd` 接入以下 7 个共用战斗挂点＋1 个脚本直伤辅助口（均内置西游档守卫、启封档零开销且不消耗随机流；本卡未碰 `battle_logic.gd`）：
   1. `XXmasGearBattle.battle_setup(self)` —— `setup()` 末尾（actors/enemies 就位后），返回开战日志；
   2. `XXmasGearBattle.turn_begin(self)` —— `_start_turn_body()` 排行动顺序 `_make_action_orders()` 之前（同 `XTianqiRunewordSigs.turn_begin`），返回姜饼人复活日志；
-  3. `XXmasGearBattle.begin_action(self)` —— `_act_body()` 行动开始（可选，用于多段技能之影每目标只追一段）；
+  3. `XXmasGearBattle.begin_action(self)` —— `_act_body()` 行动开始【**必接**】，递增行动序号并清本行动去重表，保证一次行动内多段技能下圣诞老人之影对同一目标至多追加一段；
   4. `XXmasGearBattle.after_apply(self, u, skill, t, r)` —— `apply()` 末尾（同 `XTianqiBreaker.after_apply`），返回挂灯／之影／雪绒护手／漩涡触角日志；
   5. `XXmasGearBattle.on_actor_died(self, b)` —— `_die(b)` 处（`turn_end` 亦自带补扫双保险）；
   6. `XXmasGearBattle.turn_end(self)` —— `end_turn()` 末尾，返回姜饼人回血与冬青棘环周期日志；
-  7. `XXmasGearBattle.end_battle(self)` —— `end_battle()` 清理本场运行态。
+  7. `XXmasGearBattle.end_battle(self)` —— `end_battle()` 清理本场运行态；
+  8. `XXmasGearBattle.direct_damage_element_rate(u, e, element, {"tianqi_logic": self})` —— 供 G 卡修复 P2-2（如 `_lotus_strike` 一株莲 7303 对敌实际伤害段等按元素有效度直算的脚本伤害段）时直接取霜木同化口径倍率 `{"assimilated": bool, "element": int, "rate": float}`。
+- F／G 交界边界说明（供 G 卡联调核对）：
+  - **脚本元素伤害段**（如 `battle_logic.gd:_lotus_strike` 一株莲 7303 的对敌附伤段）：不经 `XDamage.calculate`，需由 G 卡在 `_lotus_strike` 里把 `e.element_rate(element)` 换成 `float(XXmasGearBattle.direct_damage_element_rate(u, e, element, {"tianqi_logic": self}).rate)`（或改走共享伤害入口）；对友方的治疗段保持原样，不走霜木同化；
+  - **固定结算**（`kind == "settled"`，如冬青棘环·煤块投掷 15% 最大生命固定伤）：在 `XDamage._calculate` 已短路直接返回固定值，不走元素抗性与霜木同化；
+  - **治疗**（`damage.type in [3, 4]`）：在 `assimilation_on`、`damage_ops`、`after_apply` 全部排除，不走霜木同化，也不叠挂灯／触发之影；
+  - **机制即死**（如噬冬古树挂满全队团灭、脚本直接 `_die`）：不走伤害计算，不触发霜木同化或攻击命中特效，由 G 卡保持原机制直判。
 - 用户试玩说明：天灾圣诞树的霜木同化、雪绒护手寒冰减伤与枯冬青花冠低血增伤已直接生效于伤害计算；挂灯、圣诞老人之影追加、冻铃、护手冰冻、姜饼人回血与复活、冬青棘环周期特效待 G 卡接入 `battle_logic.gd` 后在完整战局中生效。
 - 需要用户决定：见「要 Kyo 定」。
 
@@ -66,9 +72,10 @@
 
 | 函数／开关 | 调用方 N 处（附 grep 命令） | 逐处结论 |
 | --- | --- | --- |
-| `XDamage.action_elements` | 16 处（`git grep -nE 'XDamage\.action_elements[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/modes/*.gd'`） | 调用方 16 处逐处结论：新增前置分流 `XXmasGearBattle.override_action_elements(item, a)` 仅在西游档、穿戴天灾圣诞树 4101 且为伤害类行动（`damage.type in [1,2,5,6]`）时返回 `[6, 3]`，对其余角色、治疗技、无 `damage` 键技、天启篇档与空档一律返回 `[]` 走原路径；`xiyou_multi_element` 675/675、`xiyou_attack_element` 66/66、`xiyou_elemental_king` 1107/1107、`xiyou_state_effects` 32816/32816 全部通过。 |
-| `XDamage._calculate`（经 `XDamage.calculate`） | 15 处（`git grep -nE 'XDamage\.calculate[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/modes/*.gd'`） | 调用方 15 处逐处结论：新增 3 处西游圣诞逻辑（`pierce_by_element`、`choose_assimilation_element`、`incoming_element_mult`）均先守西游档与圣诞装备穿戴，对非穿戴者、治疗分叉与天启篇零变化；`xiyou_custom_damage` 145/145、`xiyou_tianqi_ledger` 86/86、`xiyou_tianqi_save` 82/82 全部通过。 |
-| `XActorDamageHooks.module_parts`／`REST_TAGS` | 1 处（`git grep -nE 'XActorDamageHooks\.(capture\|module_parts)[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/modes/*.gd'`，外部经 `XModuleRegistry.capture_facts` 调 `capture`） | 调用方 1 处逐处结论：末尾追加 `"xmas_gear"` 与 `XXmasGearBattle.damage_ops(item, a, b)`，保持 `MODULE_TAGS` 前 15 项次序与天启篇总账守卫不变，天启篇与非穿戴者恒返回 `[]`；`xiyou_tianqi_ledger` 86/86 通过。 |
+| `XDamage.action_elements`（＋`element_reflect_rate`） | 16 处（`git grep -nE 'XDamage\.action_elements[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/modes/*.gd'`）；`element_reflect_rate` 2 处 | 调用方逐处结论：新增可选默认参数 `options := {}`（全调用方向后兼容）并透传给 `XXmasGearBattle.override_action_elements(item, a, options)`；西游档下锁定元素技能（之影 19702）返回锁定系 `[3]`，穿戴天灾圣诞树 4101 的伤害行动返回 `[6, 3]`，其余角色、治疗技、无 `damage` 键技、天启篇档、空档与显式非西游战斗档一律返回 `[]` 走原路径；`xiyou_multi_element` 675/675、`xiyou_attack_element` 66/66、`xiyou_xmas_gear_battle` 63/63 全部通过。 |
+| `XDamage._calculate`（经 `XDamage.calculate`） | 15 处（`git grep -nE 'XDamage\.calculate[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/modes/*.gd'`） | 调用方 15 处逐处结论：统一把同一份 `options` 传入 `locked_elements`、`assimilation_on`、`action_elements`、`pierce_by_element`、`choose_assimilation_element`、`incoming_element_mult` 与 `module_registry.capture_facts`，确保候选元素、活动增伤、穿透与承伤守卫全部读取同一份战斗档（`options.tianqi_logic.state` 优先，缺失才回落 `XState.current`）；对非穿戴者、治疗分叉与天启篇零变化；`xiyou_custom_damage` 145/145、`xiyou_tianqi_ledger` 86/86、`xiyou_xmas_gear_battle` 63/63 全部通过。 |
+| `XModuleRegistry.capture_facts` | 1 处（`git grep -nE 'capture_facts[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/modes/'`：`damage.gd:425`） | 调用方 1 处结论：捕获 `actorModules` 时将已有的 `options` 传给 `XActorDamageHooks.capture(item, a, b, options)`（与同函数相邻的 `XCatDamageHooks.capture`、`XRaceBattle.capture` 一致）；`xiyou_actor_modules` 56/56、`xiyou_tianqi_ledger` 86/86 通过。 |
+| `XActorDamageHooks.capture`／`module_parts`／`REST_TAGS` | 1 处生产调用（`module_registry.gd:318`；另有测试直调均走默认参数 `options := {}`） | 调用方逐处结论：`capture` 与 `module_parts` 新增可选默认参数 `options := {}`，末尾 `XXmasGearBattle.damage_ops(item, a, b, options)` 读取同一份战斗档；保持 `MODULE_TAGS` 前 15 项次序与天启篇总账守卫不变，天启篇与非西游战斗档恒返回 `[]`；`xiyou_actor_modules` 56/56、`xiyou_tianqi_ledger` 86/86 通过。 |
 | `XXmasGearBattle.ENABLED`（新开关） | 新增 | 关掉＝所有霜木同化、雪绒减伤、枯冬青花冠与战斗挂点短路回退原行为。 |
 
 ## 验证
@@ -97,7 +104,43 @@
 
 - 底层伤害与战斗特效逻辑卡，无界面／美术变更，不涉及截图。
 
+## R1 返修
+
+依据私密仓 `协作交接/核查报告/T801_复核.md`（`b40beb2c`）与协调 R1 返修单，天启篇零改动，未碰 `battle_logic.gd`：
+
+- **P2-1（之影追加段锁定寒冰＋多段去重）**：
+  - `modes/xiyou/core/xmas_gear_battle.gd`：`_build_skill_shadow` 写入 `meta.xmasLockElement = 3`，新增 `locked_elements(item, options)` 与 `_tree_damage_on` 分离（锁定元素技能不走霜木同化，穿树时仍保留 30% 寒冰穿透且不破完全免疫）；`_deal_extra_damage` 支持 `extra_opts`，之影分支显式传 `{"xmas_keep_elements": true, "elements": [ELEM_ICE]}`；`damage.gd` 中 `explicit == null` 时对锁定元素技能自动视同显式元素，避免普通单系 `<DamageElements>` 转换改系。
+  - `after_apply` 之影去重键改为 `get_instance_id()` 组合，并在源码注释与交付单中将 `begin_action(logic)` 标为 G 卡**必接**，保证一次行动内对同一目标至多追加一段。
+  - 专项 `tests/xiyou_xmas_gear_battle.gd` 补齐 4 组用例：同穿圣诞树＋之影打寒冰免疫／自然正常目标（锁定寒冰、0 伤、1 层挂灯）、同穿打自然弱点目标（仍锁定寒冰）、单穿与同穿叠 `<DamageElements: 2>` 普通单系转换（均锁定寒冰）、同穿多段同目标＋多段多目标＋新行动恢复。
+- **P2-2（一株莲绕过共享入口——归 G 卡 T802）**：
+  - 本单不改 `battle_logic.gd`；F 侧在 `XXmasGearBattle` 新增 `direct_damage_element_rate(u, target, fallback_elem, options)` 辅助口并补单元测试，在上方「交接板」写清 G 卡 `_lotus_strike` 接法以及脚本直伤／固定结算／治疗／机制即死四类边界。
+- **P2-3（同一次伤害计算统一战斗档）**：
+  - `modes/xiyou/core/xmas_gear_battle.gd`：`_save_from_options` 当 `options.tianqi_logic` 显式存在且带有 `state` 属性时严格以 `lg.state` 为准（含 `state == null` 时不再误回落全局 `XState.current`），未传 `tianqi_logic` 时才回落 `XState.current`；`damage_ops` 接收 `options` 并透传给 `save_allowed` 与 `holly_crown_atk_rate`。
+  - `modes/xiyou/core/damage.gd`：`action_elements`、`element_reflect_rate` 新增可选 `options := {}`，`_calculate` 统一把 `options` 传入 `action_elements(item, a, options)`。
+  - `modes/xiyou/core/module_registry.gd` 与 `actor_damage_hooks.gd`：`capture_facts` 将 `options` 传给 `XActorDamageHooks.capture(item, a, b, options)` -> `module_parts(..., options)` -> `XXmasGearBattle.damage_ops(..., options)`。
+  - 专项补齐显式启封战斗档 vs 全局西游档错位零泄漏（候选、火技结算、自然穿透、树＋花冠增伤、雪绒护手承伤开关开／关逐项一致）、显式空档逻辑 vs 全局西游档零泄漏、以及显式西游战斗档优先于全局空档／启封档的反向断言。
+- **P2-4（v0.6 霜木择系口径确认与三组用例锁定）**：
+  - 确认按 v0.6 设计稿口径：仅按目标两系最终有效抗性择低抗者，其他增伤与固定减伤不反转赢家（原实现方向正确）。
+  - 专项补齐三组锁定用例：`p24_group1_resistance_changes_winner`（直接抗性、穿透后抗性、雪绒护手寒冰承伤均能改变赢家）、`p24_group2_bonus_cannot_flip_winner`（+500% 单系寒冰／自然增伤使单算反超，但自动择系仍锁定低抗系）、`p24_group3_flat_mitigation_cannot_flip_winner`（敌人挂 50000 自然／寒冰固定减伤状态使 `finish()` 单算为 0 而另一系 > 0，但自动择系仍锁定低抗系）。
+
+### R1 验证
+
+- **本机（前台，`--audio-driver Dummy`，Godot 同时最多 2 个）**：
+  - `xiyou_xmas_gear_battle`：63/63（新增 11 项，零报错）
+  - `xiyou_multi_element`：675/675
+  - `xiyou_custom_damage`：145/145
+  - `xiyou_attack_element`：66/66
+  - `xiyou_actor_modules`：56/56
+  - `xiyou_tianqi_ledger`：86/86
+  - `语法检查.py`：1459 个 .gd，0 个问题
+  - `发行空壳.py check`：116 个脚本，1284 个函数都有
+  - `随机守卫.py`：119 个天启篇脚本没有未注明的全局随机
+- **云端选测（`--affected`，提交 `89d8fe1868`，基准 `41c378926e`）**：
+  - Run：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/49575424227 （`云端选测.py wait` 通过：176 个场景、10 片全部通过，最长一片 13.5 分钟）
+
 ## 本分支提交
 
 - `00251bbe1` Merge branch 'luiluu/t796' into luiluu/t801（从 `luiluu/t798` 开出并合入 T796 R2）
 - `0270b2832` T801 圣诞F：天灾圣诞树霜木同化按件去重与挂灯、圣诞老人之影与散件实战特效（留 G 卡挂点，天启篇零影响）
+- `41c378926` T801 交付单：圣诞F 天灾圣诞树霜木同化与挂灯、圣诞老人之影与散件实战特效
+- `89d8fe186` T801 R1 返修：之影锁定寒冰、同次计算统一战斗档、锁定 v0.6 抗性择系用例并补 G 卡直伤辅助口
