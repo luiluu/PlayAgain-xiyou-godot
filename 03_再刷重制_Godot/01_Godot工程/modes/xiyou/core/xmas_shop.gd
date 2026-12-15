@@ -570,19 +570,31 @@ static func buy(s, key: String, holly_choice := "") -> Dictionary:
 	}
 
 
-# ==== 红袜子发放（供 XXmasClock 空闲落奖调用） ====
+# ==== 红袜子发放（供 XXmasClock 空闲落奖与冷读补发共用） ====
+
+## 统一红袜子造物与入包内核（走同一 XXmasGear／模板造物入口；forced_instance_id 非空时保留已校验实例号以供冷读补发）
+static func _create_and_add_stocking(s: XState, forced_instance_id := "") -> Dictionary:
+	if not XXmas.is_xiyou_save(s):
+		return {}
+	var tx := _capture_roll_txn(s)
+	var inst := _build_gear_instance(s, "armor", XXmas.ARMOR_STOCKING, {"source": "xmas_stocking"})
+	if inst.is_empty():
+		_rollback_roll_txn(s, tx)
+		return {}
+	if forced_instance_id != "":
+		inst["instanceId"] = forced_instance_id
+	if not _register_and_append(s, inst):
+		_rollback_roll_txn(s, tx)
+		return {}
+	return inst
+
 
 ## 发放一件「圣诞老人的红袜子」（8216）进入背包；仅负责单次造物与入包，是否已领的幂等状态由 XXmasClock 维护并校验
 static func grant_stocking(s) -> Dictionary:
 	if not XXmas.is_xiyou_save(s):
 		return {"ok": false, "why": "not_xiyou"}
-	var tx := _capture_roll_txn(s)
-	var inst := _build_gear_instance(s, "armor", XXmas.ARMOR_STOCKING, {"source": "xmas_stocking"})
+	var inst := _create_and_add_stocking(s)
 	if inst.is_empty():
-		_rollback_roll_txn(s, tx)
-		return {"ok": false, "why": "grant_failed"}
-	if not _register_and_append(s, inst):
-		_rollback_roll_txn(s, tx)
 		return {"ok": false, "why": "grant_failed"}
 	XXmas.record_history(s, "special", "stocking")
 	notify_achievement(s, "vigil", {"instance_id": str(inst.get("instanceId", ""))})

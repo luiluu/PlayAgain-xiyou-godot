@@ -523,7 +523,7 @@ func _test_stocking_reload_persistence_and_isolation() -> void:
 	XXmasShop._ach_listener_override = Callable()
 
 
-# ==== 1C. 红袜账本自动档次序、跨档删自动档、写盘失败自愈与坏账本严格校验（R3 P2-1，并入 T797_R2_probe 24 条断言） ====
+# ==== 1C. 红袜账本自动档次序、跨档删自动档、重新生成与坏标量严格校验（R4 P2-1，并入 R2/R3 全部探针与坏快照夹具） ====
 
 func _r3_clean_dir(dir_path: String) -> void:
 	var gdir := ProjectSettings.globalize_path(dir_path)
@@ -577,6 +577,32 @@ func _r3_cold(slot: int) -> bool:
 	return XSave.load_slot(slot)
 
 
+func _r4_json_same(a: Variant, b: Variant) -> bool:
+	if (a is int or a is float) and (b is int or b is float):
+		return float(a) == float(b)
+	if typeof(a) != typeof(b):
+		return false
+	if a is Dictionary:
+		var da: Dictionary = a
+		var db: Dictionary = b
+		if da.size() != db.size():
+			return false
+		for k in da:
+			if not db.has(k) or not _r4_json_same(da[k], db[k]):
+				return false
+		return true
+	if a is Array:
+		var aa: Array = a
+		var ab: Array = b
+		if aa.size() != ab.size():
+			return false
+		for i in range(aa.size()):
+			if not _r4_json_same(aa[i], ab[i]):
+				return false
+		return true
+	return a == b
+
+
 func _test_stocking_ledger_auto_order_and_corruption() -> void:
 	var prev_dir := XSave.dir_override
 	var probe_dir := "user://test_xiyou_xmas_lobby_r3_probe"
@@ -603,10 +629,10 @@ func _test_stocking_ledger_auto_order_and_corruption() -> void:
 		and XTianqi.active(XState.current) and not XXmas.has_data(XState.current)
 		and XXmasClock._ledger_loaded_path == "<unloaded>" and not FileAccess.file_exists(XXmasClock.ledger_path()))
 
-	# 2. 发奖落账本快照，测试自动档存盘失败/成功与旧固定手动档恢复（原 R2 probe 5～12）
+	# 2. 发奖落纯标量账本（不再存整份装备快照），测试自动档存盘失败/成功与旧固定手动档重新生成恢复（原 R2 probe 5～12）
 	check("r3_probe.load_for_pending", _r3_cold(1))
 	var grant_res := XXmasShop.grant_stocking(XState.current)
-	var first: Dictionary = grant_res.get("item", {})
+	var first: Dictionary = (grant_res.get("item", {}) as Dictionary).duplicate(true)
 	var first_iid := str(first.get("instanceId", ""))
 	XXmas.set_flag(XState.current, XXmasClock.FLAG_SOCK_ELIGIBLE, true)
 	XXmas.set_flag(XState.current, XXmasClock.FLAG_SOCK_DELIVERED, true)
@@ -616,60 +642,79 @@ func _test_stocking_ledger_auto_order_and_corruption() -> void:
 	var pending := _r3_read_ledger()
 	var row: Dictionary = pending.get("entries", {}).get(identity, {})
 	var base_bytes := FileAccess.get_file_as_string(XSave.path(1))
-	check("r3_probe.pending_before_disk_commit", bool(row.get("delivered", false)) and row.has("item")
-		and str(row.get("instance_id", "")) == first_iid and not row.has("saved"), row)
+	check("r3_probe.pending_before_disk_commit", bool(row.get("delivered", false))
+		and str(row.get("save_id", "")) == identity
+		and str(row.get("instance_id", "")) == first_iid
+		and not row.has("item") and not row.has("saved"), row)
 
 	XState.current.gold = 909
 	XXmasClock._ledger_write_override = func(_path, _text): return false
 	check("r3_probe.main_save_ok_when_ledger_confirmation_fails", XSave.save_auto()
-		and _r3_read_ledger().entries[identity].has("item")
+		and bool(_r3_read_ledger().entries[identity].get("delivered", false))
+		and str(_r3_read_ledger().entries[identity].get("instance_id", "")) == first_iid
 		and FileAccess.get_file_as_string(XSave.path(1)) == base_bytes)
 	XXmasClock._ledger_write_override = Callable()
 
 	XState.current = null
 	XXmasClock.reload_ledger()
-	check("r3_probe.cold_auto_keeps_snapshot", XSave.load_auto() and _stocking_count(XState.current) == 1
+	check("r3_probe.cold_auto_keeps_scalar_record", XSave.load_auto() and _stocking_count(XState.current) == 1
 		and str(XState.current.gear.filter(func(g): return XXmas.is_stocking(g))[0].get("instanceId", "")) == first_iid
-		and XState.current.gold == 909 and _r3_read_ledger().entries[identity].has("item"))
+		and XState.current.gold == 909
+		and bool(_r3_read_ledger().entries[identity].get("delivered", false))
+		and str(_r3_read_ledger().entries[identity].get("instance_id", "")) == first_iid
+		and not _r3_read_ledger().entries[identity].has("item"))
 
-	# 次序一（经自动档读回后读旧固定档）：旧固定档按快照补回同实例号红袜
-	check("r3_probe.same_journey_manual_after_auto_retains_item", _r3_cold(1) and XState.current.gold == 101
-		and _stocking_count(XState.current) == 1
-		and str(XState.current.gear.filter(func(g): return XXmas.is_stocking(g))[0].get("instanceId", "")) == first_iid
+	# 次序一（经自动档读回后读旧固定档）：旧固定档按标量重新生成同实例号红袜且与正常发放字段完全一致
+	var load_after_auto := _r3_cold(1)
+	var socks_after_auto := XState.current.gear.filter(func(g): return XXmas.is_stocking(g))
+	check("r3_probe.same_journey_manual_after_auto_retains_item", load_after_auto and XState.current.gold == 101
+		and socks_after_auto.size() == 1
+		and str(socks_after_auto[0].get("instanceId", "")) == first_iid
+		and _r4_json_same(socks_after_auto[0], first)
 		and XXmasClock.stocking_delivered(XState.current),
-		[_stocking_count(XState.current), XXmasClock.stocking_delivered(XState.current), XSave.exists_auto()])
+		[socks_after_auto.size(), XXmasClock.stocking_delivered(XState.current), XSave.exists_auto()])
 
-	# 次序二：另一档 slot 2 手动保存删除自动档，再冷读原固定档 slot 1 仍能按快照补回同实例号红袜
+	# 次序二：另一档 slot 2 手动保存删除自动档，再冷读原固定档 slot 1 仍能重新生成同实例号红袜
 	check("r3_probe.other_slot_autofile_removed_by_real_save", _r3_cold(2) and XSave.save(2) and not XSave.exists_auto())
-	check("r3_probe.same_journey_item_survives_autofile_removal", _r3_cold(1) and _stocking_count(XState.current) == 1
-		and str(XState.current.gear.filter(func(g): return XXmas.is_stocking(g))[0].get("instanceId", "")) == first_iid
+	var load_after_rm := _r3_cold(1)
+	var socks_after_rm := XState.current.gear.filter(func(g): return XXmas.is_stocking(g))
+	check("r3_probe.same_journey_item_survives_autofile_removal", load_after_rm and socks_after_rm.size() == 1
+		and str(socks_after_rm[0].get("instanceId", "")) == first_iid
+		and _r4_json_same(socks_after_rm[0], first)
 		and XXmasClock.stocking_delivered(XState.current),
-		[_stocking_count(XState.current), XXmasClock.stocking_delivered(XState.current), XSave.exists_auto()])
+		[socks_after_rm.size(), XXmasClock.stocking_delivered(XState.current), XSave.exists_auto()])
 
 	# 3. 次序三：只写自动档不读自动档，直接冷读旧固定手动档（原 R2 probe 13～15）
 	_r3_put_ledger(JSON.stringify(pending))
 	check("r3_probe.cold_before_direct_auto_commit", _r3_cold(1) and _stocking_count(XState.current) == 1)
-	check("r3_probe.auto_commit_alone_keeps_snapshot", XSave.save_auto()
-		and _r3_read_ledger().entries[identity].has("item")
-		and str(_r3_read_ledger().entries[identity].get("instance_id", "")) == first_iid)
+	check("r3_probe.auto_commit_alone_keeps_scalar_record", XSave.save_auto()
+		and bool(_r3_read_ledger().entries[identity].get("delivered", false))
+		and str(_r3_read_ledger().entries[identity].get("instance_id", "")) == first_iid
+		and not _r3_read_ledger().entries[identity].has("item"))
 	check("r3_probe.manual_slot_after_direct_auto_commit_retains_item", _r3_cold(1) and _stocking_count(XState.current) == 1
 		and str(XState.current.gear.filter(func(g): return XXmas.is_stocking(g))[0].get("instanceId", "")) == first_iid
 		and XXmasClock.stocking_delivered(XState.current),
 		[_stocking_count(XState.current), XXmasClock.stocking_delivered(XState.current), XSave.exists_auto()])
 	XSave.remove_auto()
 
-	# 4. 重放同实例号幂等与自动档写盘失败（原 R2 probe 16～18）
+	# 4. 重放同实例号幂等、活动末日恢复与自动档写盘失败（原 R2 probe 16～18 + R3 末日用例）
 	_r3_put_ledger(JSON.stringify(pending))
 	check("r3_probe.pending_replay_same_id", _r3_cold(1) and _stocking_count(XState.current) == 1
 		and str(XState.current.gear.filter(func(g): return XXmas.is_stocking(g))[0].get("instanceId", "")) == first_iid)
 	DirAccess.make_dir_absolute(XSave.auto_path())
 	check("r3_probe.failed_save_does_not_confirm_pending", not XSave.save_auto()
-		and _r3_read_ledger().entries[identity].has("item")
+		and bool(_r3_read_ledger().entries[identity].get("delivered", false))
 		and FileAccess.get_file_as_string(XSave.path(1)) == base_bytes)
 	DirAccess.remove_absolute(XSave.auto_path())
 	check("r3_probe.cold_after_failed_save_is_one", _r3_cold(1) and _stocking_count(XState.current) == 1)
+	XXmas.NOW_OVERRIDE = "2027-01-05 23:59:59"
+	XXmas.TODAY_OVERRIDE = "2027-01-05"
+	check("r3_probe.last_day_still_recovers_same_id", _r3_cold(1) and _stocking_count(XState.current) == 1
+		and str(XState.current.gear.filter(func(g): return XXmas.is_stocking(g))[0].get("instanceId", "")) == first_iid)
+	XXmas.reset_clock_overrides()
+	XXmas.NOW_OVERRIDE = "2026-12-25 01:00:00"
 
-	# 4B. 额外加固：发奖当下账本写盘失败 → 只写自动档成功 → 解除写失败冷读自动档自动补写快照 → 再读旧固定档仍恢复同件
+	# 4B. 发奖当下账本写盘失败 → 只写自动档成功 → 解除写失败冷读自动档自动补写标量 → 再读旧固定档仍恢复同实例号红袜
 	DirAccess.remove_absolute(XXmasClock.ledger_path())
 	XXmasClock.reload_ledger()
 	_r3_cold(1)
@@ -688,69 +733,137 @@ func _test_stocking_ledger_auto_order_and_corruption() -> void:
 	var repaired_row: Dictionary = _r3_read_ledger().get("entries", {}).get(identity, {})
 	var manual_after_repair := _r3_cold(1)
 	var manual_socks := XState.current.gear.filter(func(g): return XXmas.is_stocking(g))
-	check("r3_probe.write_fail_then_auto_load_repairs_snapshot", not sync_fail and auto_ok_fail and auto_loaded
-		and bool(repaired_row.get("delivered", false)) and repaired_row.has("item")
+	check("r3_probe.write_fail_then_auto_load_repairs_ledger", not sync_fail and auto_ok_fail and auto_loaded
+		and bool(repaired_row.get("delivered", false)) and not repaired_row.has("item")
+		and str(repaired_row.get("instance_id", "")) == g2_iid
 		and manual_after_repair and manual_socks.size() == 1 and str(manual_socks[0].get("instanceId", "")) == g2_iid,
-		[sync_fail, auto_ok_fail, auto_loaded, repaired_row.has("item"), manual_socks.size()])
+		[sync_fail, auto_ok_fail, auto_loaded, repaired_row, manual_socks.size()])
 	XSave.remove_auto()
 
-	# 5. 截断 JSON 账本与三种坏字段严格校验（原 R2 probe 19～24）
+	# 5. R4 坏快照彻底免疫验证（并入 R3 补充夹具三种坏快照 + R2 坏快照）：
+	#    先用正常发放存盘并冷读一次拿到主档落盘基线 expected_after_save（含 XSaveSlim 常规瘦身结果）；
+	#    账本里即便塞入坏 item 快照，因补发不读快照而走正常造物入口重新生成，
+	#    内存补发件与正常发放字段完全一致，另存主档 slot 5 后删账本冷读与正常存读档基线完全一致、伤害计算与试穿零脚本错误
+	DirAccess.remove_absolute(XXmasClock.ledger_path())
+	_r3_cold(1)
+	var baseline_grant := XXmasShop.grant_stocking(XState.current)
+	var baseline_saved := bool(baseline_grant.ok) and XSave.save(6)
+	DirAccess.remove_absolute(XXmasClock.ledger_path())
+	var baseline_reloaded := baseline_saved and _r3_cold(6)
+	var baseline_socks := XState.current.gear.filter(func(g): return XXmas.is_stocking(g))
+	var expected_after_save: Dictionary = (baseline_socks[0] as Dictionary).duplicate(true) if baseline_reloaded and baseline_socks.size() == 1 else {}
+
+	var bad_snapshot_cases := [
+		["equipment_requirements_actors", func(it): it.equipment["requirements"] = {"actors": {}}],
+		["yep_element_amplify_array", func(it): it["yep"] = {"elementAmplify": []}],
+		["missing_atype_id", func(it): it.erase("atypeId")],
+		["bad_augment_slots_and_params0", func(it):
+			it["augmentSlots"] = {}
+			it["params"][0] = {}],
+	]
+	for pair in bad_snapshot_cases:
+		var label := str(pair[0])
+		var damage_fn: Callable = pair[1]
+		var poisoned := pending.duplicate(true)
+		var bad_item: Dictionary = first.duplicate(true)
+		damage_fn.call(bad_item)
+		poisoned.entries[identity]["item"] = bad_item
+		_r3_put_ledger(JSON.stringify(poisoned))
+		var loaded_clean := _r3_cold(1)
+		var regen_socks := XState.current.gear.filter(func(g): return XXmas.is_stocking(g))
+		var fields_match := regen_socks.size() == 1 and _r4_json_same(regen_socks[0], first)
+		var orig_untouched := FileAccess.get_file_as_string(XSave.path(1)) == base_bytes
+		var saved_slot5 := XSave.save(5)
+		DirAccess.remove_absolute(XXmasClock.ledger_path())
+		var cold_slot5 := _r3_cold(5)
+		var slot5_socks := XState.current.gear.filter(func(g): return XXmas.is_stocking(g))
+		var slot5_clean := false
+		var amp_val := -1.0
+		var can_eq := false
+		if slot5_socks.size() == 1 and not expected_after_save.is_empty():
+			var s5: Dictionary = slot5_socks[0]
+			slot5_clean = _r4_json_same(s5, expected_after_save) \
+				and s5.has("atypeId") and int(s5["atypeId"]) == int(first["atypeId"]) \
+				and s5.get("yep") is Dictionary and not (s5["yep"] as Dictionary).has("elementAmplify") \
+				and s5.get("equipment") is Dictionary and not (s5["equipment"] as Dictionary).has("requirements") \
+				and s5.get("augmentSlots") is Array
+			amp_val = XDamage._sum_yep(null, "elementAmplify", 1, slot5_socks)
+			var a8: XActor = XState.current.actor(8)
+			can_eq = a8.can_equip(s5)
+		check("r4_regen." + label, loaded_clean and XState.current.gold == 101 and fields_match
+			and orig_untouched and saved_slot5 and cold_slot5 and slot5_clean
+			and amp_val == 0.0 and can_eq,
+			[loaded_clean, fields_match, orig_untouched, saved_slot5, cold_slot5, slot5_clean, amp_val, can_eq])
+
+	# 5B. 确认冷读补发走与正常发放完全相同的造物入口（如 C 卡 XXmasGear.create_gear / _gear_creator_override）
+	var creator_calls := {"n": 0}
+	XXmasShop._gear_creator_override = func(_st, kind, base_id, opts):
+		creator_calls.n = int(creator_calls.n) + 1
+		var custom := XXmasShop._fallback_template(kind, base_id)
+		custom["description"] = "creator_entry_tag:" + str(opts.get("source", ""))
+		return custom
+	_r3_put_ledger(JSON.stringify(pending))
+	var loaded_via_creator := _r3_cold(1)
+	XXmasShop._gear_creator_override = Callable()
+	var creator_socks := XState.current.gear.filter(func(g): return XXmas.is_stocking(g))
+	check("r4_regen.uses_same_creator_entry", loaded_via_creator and int(creator_calls.n) == 1
+		and creator_socks.size() == 1
+		and str(creator_socks[0].get("instanceId", "")) == first_iid
+		and str(creator_socks[0].get("description", "")) == "creator_entry_tag:xmas_stocking",
+		[loaded_via_creator, int(creator_calls.n), creator_socks.size()])
+
+	# 6. 截断 JSON 与坏标量严格校验：任一标量不合格即整行忽略、记 WARNING、不补发、不写旗标、不改原槽、不污染主档
 	_r3_put_ledger("{")
 	check("r3_probe.corrupt_json_leaves_ordinary_slot", _r3_cold(2) and XState.current.gold == 202
 		and not XXmas.has_data(XState.current) and FileAccess.get_file_as_string(XXmasClock.ledger_path()) == "{")
 	check("r3_probe.corrupt_json_leaves_target_save_readable", _r3_cold(1) and XState.current.gold == 101
 		and _stocking_count(XState.current) == 0 and FileAccess.get_file_as_string(XSave.path(1)) == base_bytes)
 
-	# 坏字段 1 & 2：快照 augmentSlots={} 与 params[0]={} → 整行忽略、不补发、不改 flags、不污染主存档
-	var bad_snapshot := pending.duplicate(true)
-	bad_snapshot.entries[identity].item["augmentSlots"] = {}
-	bad_snapshot.entries[identity].item["params"][0] = {}
-	_r3_put_ledger(JSON.stringify(bad_snapshot))
-	check("r3_probe.damaged_snapshot_not_injected", _r3_cold(1) and XState.current.gold == 101
-		and _stocking_count(XState.current) == 0 and not XXmas.has_data(XState.current)
-		and XXmasClock._ledger_error.begins_with("bad_row:bad_item:"),
-		[_stocking_count(XState.current), XXmas.has_data(XState.current), XXmasClock._ledger_error])
-	check("r3_probe.damaged_snapshot_does_not_replace_original_file_on_read",
-		FileAccess.get_file_as_string(XSave.path(1)) == base_bytes)
-	var wrote_bad := XSave.save(5)
-	var persisted = JSON.parse_string(XSave.read_file(XSave.path(5)).text) if wrote_bad else {}
-	var persisted_socks: Array = persisted.get("gear", []).filter(func(g): return XXmas.is_stocking(g))
-	check("r3_probe.damaged_fields_do_not_reach_primary_save", wrote_bad and persisted_socks.is_empty(),
-		[wrote_bad, persisted_socks.size()])
-
-	# 坏字段 3：整行 qualified_at={} → 整行忽略、读档照常成功、不补发、不改 flags、零脚本错
-	var malformed_row := pending.duplicate(true)
-	malformed_row.entries[identity]["qualified_at"] = {}
-	_r3_put_ledger(JSON.stringify(malformed_row))
-	check("r3_probe.damaged_row_leaves_slot_readable", _r3_cold(1) and XState.current.gold == 101
-		and _stocking_count(XState.current) == 0 and not XXmas.has_data(XState.current)
-		and XXmasClock._ledger_error == "bad_row:bad_qualified_at",
-		[_stocking_count(XState.current), XXmas.has_data(XState.current), XXmasClock._ledger_error])
-
-	# 额外坏字段逐项检验：单独破坏 augmentSlots、params[0]、traits、meta.PushDct、instance_id、delivered、顶层 version
-	var bad_cases_ok := true
-	var bad_cases_detail: Array = []
-	var mutators := [
-		["only_augmentSlots", func(d): d.entries[identity].item["augmentSlots"] = {}],
-		["only_params0", func(d): d.entries[identity].item["params"][0] = {}],
-		["bad_traits_item", func(d): d.entries[identity].item["traits"] = [123]],
-		["bad_meta_val", func(d): d.entries[identity].item["meta"]["bad"] = {}],
-		["bad_instance_id_type", func(d): d.entries[identity]["instance_id"] = 123],
-		["bad_delivered_type", func(d): d.entries[identity]["delivered"] = "yes"],
-		["bad_top_version", func(d): d["version"] = {}],
+	var bad_scalars := [
+		["qualified_at_dict", func(d): d.entries[identity]["qualified_at"] = {}, "bad_row:bad_qualified_at"],
+		["qualified_at_negative", func(d): d.entries[identity]["qualified_at"] = -1, "bad_row:bad_qualified_at"],
+		["qualified_at_float", func(d): d.entries[identity]["qualified_at"] = 12.5, "bad_row:bad_qualified_at"],
+		["qualified_at_string", func(d): d.entries[identity]["qualified_at"] = "123", "bad_row:bad_qualified_at"],
+		["instance_id_int", func(d): d.entries[identity]["instance_id"] = 123, "bad_row:bad_instance_id"],
+		["instance_id_zero", func(d): d.entries[identity]["instance_id"] = "xg:0", "bad_row:delivered_bad_instance_id"],
+		["instance_id_negative", func(d): d.entries[identity]["instance_id"] = "xg:-5", "bad_row:delivered_bad_instance_id"],
+		["instance_id_leading_zero", func(d): d.entries[identity]["instance_id"] = "xg:01", "bad_row:delivered_bad_instance_id"],
+		["instance_id_bad_prefix", func(d): d.entries[identity]["instance_id"] = "bad:1", "bad_row:delivered_bad_instance_id"],
+		["instance_id_empty_delivered", func(d): d.entries[identity]["instance_id"] = "", "bad_row:delivered_bad_instance_id"],
+		["save_id_dict", func(d): d.entries[identity]["save_id"] = {}, "bad_row:bad_save_id"],
+		["save_id_bad_format", func(d): d.entries[identity]["save_id"] = "tianqi:1:1", "bad_row:bad_save_id"],
+		["save_id_mismatch", func(d): d.entries[identity]["save_id"] = "xiyou:999999:9", "bad_row:save_id_mismatch"],
+		["delivered_string", func(d): d.entries[identity]["delivered"] = "yes", "bad_row:bad_delivered"],
+		["eligible_string", func(d): d.entries[identity]["eligible"] = "yes", "bad_row:bad_eligible"],
+		["delivered_without_eligible", func(d): d.entries[identity]["eligible"] = false, "bad_row:delivered_without_eligible"],
+		["undelivered_with_iid", func(d): d.entries[identity]["delivered"] = false, "bad_row:unexpected_instance_id_before_delivery"],
+		["top_version_dict", func(d): d["version"] = {}, "bad_schema"],
+		["top_entries_array", func(d): d["entries"] = [], "bad_schema"],
 	]
-	for pair in mutators:
-		var cname := str(pair[0])
-		var fn: Callable = pair[1]
+	var bad_scalars_ok := true
+	var bad_scalars_detail: Array = []
+	for triple in bad_scalars:
+		var cname := str(triple[0])
+		var fn: Callable = triple[1]
+		var exp_err := str(triple[2])
 		var copy := pending.duplicate(true)
 		fn.call(copy)
-		_r3_put_ledger(JSON.stringify(copy))
+		var bad_bytes := JSON.stringify(copy)
+		_r3_put_ledger(bad_bytes)
 		var loaded := _r3_cold(1)
-		var ok_one := loaded and XState.current.gold == 101 and _stocking_count(XState.current) == 0 and not XXmas.has_data(XState.current)
+		var warned := not XXmasClock._logged_bad_rows.is_empty()
+		var err_ok := XXmasClock._ledger_error == exp_err
+		var saved_clean := XSave.save(5)
+		var persisted = JSON.parse_string(XSave.read_file(XSave.path(5)).text) if saved_clean else {}
+		var persisted_socks: Array = persisted.get("gear", []).filter(func(g): return XXmas.is_stocking(g))
+		var ok_one := loaded and XState.current.gold == 101 and _stocking_count(XState.current) == 0 \
+			and not XXmas.has_data(XState.current) and warned and err_ok and saved_clean and persisted_socks.is_empty() \
+			and FileAccess.get_file_as_string(XSave.path(1)) == base_bytes \
+			and FileAccess.get_file_as_string(XXmasClock.ledger_path()) == bad_bytes
 		if not ok_one:
-			bad_cases_ok = false
-			bad_cases_detail.append([cname, loaded, _stocking_count(XState.current), XXmas.has_data(XState.current), XXmasClock._ledger_error])
-	check("r3_probe.damaged_single_fields_all_ignored", bad_cases_ok, bad_cases_detail)
+			bad_scalars_ok = false
+			bad_scalars_detail.append([cname, loaded, _stocking_count(XState.current), XXmas.has_data(XState.current), warned, XXmasClock._ledger_error, exp_err, persisted_socks.size()])
+	check("r4_scalars.all_bad_scalars_ignored_with_warning", bad_scalars_ok, bad_scalars_detail)
 
 	# 还原测试目录与全局钩子
 	_r3_clean_dir(probe_dir)

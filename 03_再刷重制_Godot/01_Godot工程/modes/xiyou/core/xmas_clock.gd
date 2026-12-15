@@ -10,15 +10,16 @@ extends Node
 ##    - 只要在红袜窗口 [2026-12-24 23:30, 2026-12-25 00:30) 内处于活跃西游档，立即把资格写入当前档 s.flags["xmas_2026"]，
 ##      并同步落盘到按档身份绑定的独立轻量账本（xmas_stocking_v1.json，经 XSave.write_text_safely 原子写入），
 ##      绝不写入战斗／菜单中间态，也不覆盖手动或自动存档位；退出后在窗口外重进本档仍能补发，另一档不受影响，重复重进只发一次。
-## 2. 空闲补发、冷读按实例号幂等恢复与坏账本安全降级（R3 P2-1）：
+## 2. 空闲补发、冷读重新生成按实例号幂等恢复与坏标量安全降级（R4 P2-1）：
 ##    - 仅在回到地图空闲（not busy / not _in_battle / not _menu_open / 无传送页与子页面）时落奖，不再重判窗口，
 ##      跨过 00:30 离开长战或菜单、或退出重进本档也能照常补发；
-##    - 发放成功后把内存置 stocking_delivered=true，同时在账本记下 delivered=true、instance_id 与完整红袜快照 item，
-##      且该快照不因手动或自动存档确认而清除（不再依赖 saved 标记判断落盘）；
-##    - 任何西游档冷读（after_load）时，先严格校验整行与快照装备字段（qualified_at 等为整数，params／traits／meta／augmentSlots 等逐项核对），
-##      任一不合格即整行忽略并记一条警告日志，读档照常成功、不补发、不报脚本错误；
-##    - 校验通过且账本记已发、而本档背包／穿戴／仓库里都没有这件红袜（同实例号或任意红袜）时，按快照补回同一件红袜与领讫状态；
-##      若已有同实例号（或已持有红袜）则不动装备列表（按实例号幂等，任何时点一份档最多一件）；
+##    - 发放成功后把内存置 stocking_delivered=true，同时在账本仅记录少数标量（save_id、eligible、delivered、qualified_at、instance_id），
+##      不再保存也不读取任何装备快照（存了也不读），且绝不因手动或自动存档确认而清除记录；
+##    - 任何西游档冷读（after_load）时，仅从账本取并严格校验这几个标量（档身份、布尔态、qualified_at 为非负整数、已发实例号为正整数 "xg:<N>"），
+##      账本里其他字段一概不读；任一标量不合格即整行忽略并记 WARNING，读档照常成功、不补发、不写旗标、不报脚本错误；
+##    - 校验通过且账本记已发、而本档背包／穿戴／仓库里都没有这件红袜（同实例号或任意红袜）时，
+##      通过与正常发袜子相同的造物入口（XXmasShop._create_and_add_stocking → XXmasGear 定义）重新生成一只全新红袜子并保留原实例号；
+##      若已有同实例号（或已持有红袜）则不动装备列表（按实例号幂等，旧固定档可补回，任何时点一份档最多一件）；
 ##      发放失败可重试，已发放后重试或重复重进绝不重送；若某次账本落盘瞬时失败，后续心跳或存读档自动补存重试。
 ## 3. 跨档隔离与在图跨段刷新（第五节、R1 P3-1）：
 ##    - 空档与天启篇档完全旁路，绝不建 flags、绝不读写账本、绝不发奖；
@@ -143,35 +144,51 @@ static func _is_int_value(v) -> bool:
 	if v is int:
 		return true
 	if v is float:
-		return not is_nan(v) and not is_inf(v) and floor(v) == v
+		return not is_nan(v) and not is_inf(v) and absf(v) <= 9007199254740991.0 and floor(v) == v
 	return false
 
 
-static func _is_num_value(v) -> bool:
-	if v is int:
-		return true
-	if v is float:
-		return not is_nan(v) and not is_inf(v)
-	return false
-
-
-static func _valid_instance_id(iid: String) -> bool:
-	var trimmed := iid.strip_edges()
-	if trimmed == "" or trimmed != iid:
+static func _valid_save_identity(v) -> bool:
+	if not (v is String):
 		return false
-	if iid.begins_with("xg:"):
-		var num_part := iid.substr(3)
-		return num_part != "" and num_part.is_valid_int() and int(num_part) >= 0
-	return true
+	var sid: String = v
+	var parts := sid.split(":")
+	if parts.size() != 3 or parts[0] != "xiyou":
+		return false
+	if parts[1] == "" or not parts[1].is_valid_int() or str(int(parts[1])) != parts[1]:
+		return false
+	if parts[2] == "" or not parts[2].is_valid_int():
+		return false
+	var slot_n := int(parts[2])
+	return slot_n >= 0 and str(slot_n) == parts[2]
+
+
+## 严格解析红袜实例号：仅接受 "xg:<正整数>"（如 "xg:1"；拒绝 0、负数、前导零、正号、空白、任意串与非字符串）
+static func _parse_instance_num(v) -> int:
+	if not (v is String):
+		return 0
+	var s: String = v
+	if not s.begins_with("xg:"):
+		return 0
+	var num_part := s.substr(3)
+	if num_part == "" or not num_part.is_valid_int():
+		return 0
+	var n := int(num_part)
+	if n <= 0 or str(n) != num_part:
+		return 0
+	return n
+
+
+static func _warn_once(key: String, msg: String) -> void:
+	if _logged_bad_rows.has(key):
+		return
+	_logged_bad_rows[key] = true
+	push_warning(msg)
 
 
 static func _log_bad_row(sid: String, reason: String) -> void:
 	_ledger_error = "bad_row:" + reason
-	var key := "%s|%s" % [sid, reason]
-	if _logged_bad_rows.has(key):
-		return
-	_logged_bad_rows[key] = true
-	push_warning("XXmasClock: 忽略损坏的红袜账本行 %s（%s）" % [sid, reason])
+	_warn_once("%s|%s" % [sid, reason], "XXmasClock: 忽略损坏的红袜账本行 %s（%s）" % [sid, reason])
 
 
 static func _load_ledger():
@@ -186,12 +203,14 @@ static func _load_ledger():
 			_ledger_error = "seal_failed"
 			_ledger = null
 			_ledger_loaded_path = p
+			_warn_once("<file>|%s|seal_failed" % p, "XXmasClock: 忽略损坏的红袜账本文件 %s（seal_failed）" % p)
 			return null
 		var json := JSON.new()
 		if json.parse(str(r.text)) != OK or not (json.data is Dictionary):
 			_ledger_error = "corrupt"
 			_ledger = null
 			_ledger_loaded_path = p
+			_warn_once("<file>|%s|corrupt" % p, "XXmasClock: 忽略损坏的红袜账本文件 %s（corrupt）" % p)
 			return null
 		var parsed: Dictionary = json.data
 		var ver = parsed.get("version")
@@ -199,6 +218,7 @@ static func _load_ledger():
 			_ledger_error = "bad_schema"
 			_ledger = null
 			_ledger_loaded_path = p
+			_warn_once("<file>|%s|bad_schema" % p, "XXmasClock: 忽略损坏的红袜账本文件 %s（bad_schema）" % p)
 			return null
 		fresh = parsed
 	_ledger = fresh
@@ -218,11 +238,11 @@ static func _ledger_entry(s) -> Dictionary:
 	if not entries.has(sid):
 		return {}
 	var row = entries.get(sid)
-	var err := _validate_ledger_row(row)
+	var err := _validate_ledger_row(row, sid)
 	if err != "":
 		_log_bad_row(sid, err)
 		return {}
-	return row
+	return _extract_ledger_scalars(row, sid)
 
 
 static func _write_ledger(next: Dictionary) -> bool:
@@ -287,151 +307,23 @@ static func has_stocking(s) -> bool:
 	return not _find_stocking(s).is_empty()
 
 
-## 严格校验红袜子装备快照：所有核心与常见装备字段类型必须与正常装备完全一致，逐项核对 params／traits／meta／augmentSlots 等；
+## 严格校验账本单行（只读并校验少数标量，行内 item 等其他字段一概不读）：
+## - 档身份 save_id（若存在）与 expected_sid 须合法且一致
+## - eligible / delivered 须为 bool，已发必须已获资格
+## - qualified_at 须为非负整数
+## - instance_id：已发时须为 "xg:<正整数>"，未发时须为空串 ""
 ## 返回空串表示合法，否则返回具体失败原因（绝不触发脚本类型转换错误）
-static func _validate_stocking_snapshot(d) -> String:
-	if not (d is Dictionary):
-		return "snapshot_not_dict"
-	var rec: Dictionary = d
-	if not (rec.get("kind") is String) or str(rec["kind"]) != "armor":
-		return "bad_kind"
-	if not rec.has("base") or not _is_int_value(rec["base"]) or int(rec["base"]) != XXmas.ARMOR_STOCKING:
-		return "bad_base"
-	if not rec.has("id") or not _is_int_value(rec["id"]) or int(rec["id"]) != XXmas.ARMOR_STOCKING:
-		return "bad_id"
-	if not rec.has("etypeId") or not _is_int_value(rec["etypeId"]) or int(rec["etypeId"]) != 17:
-		return "bad_etypeId"
-	if rec.has("atypeId") and (not _is_int_value(rec["atypeId"]) or int(rec["atypeId"]) < 0):
-		return "bad_atypeId"
-	if not rec.has("instanceId") or not (rec["instanceId"] is String) or not _valid_instance_id(str(rec["instanceId"])):
-		return "bad_instanceId"
-	if not rec.has("name") or not (rec["name"] is String) or str(rec["name"]).strip_edges() == "":
-		return "bad_name"
-	if not rec.has("price") or not _is_int_value(rec["price"]) or int(rec["price"]) != 0:
-		return "bad_price"
-	if rec.has("_xmas") and (not (rec["_xmas"] is bool) or not bool(rec["_xmas"])):
-		return "bad_xmas_tag"
-	for sk in ["baseName", "description", "note"]:
-		if rec.has(sk) and not (rec[sk] is String):
-			return "bad_" + sk
-	for ik in ["iconIndex", "upgradeSlots", "originalUpgradeSlots", "boostCount"]:
-		if rec.has(ik) and (not _is_int_value(rec[ik]) or int(rec[ik]) < 0):
-			return "bad_" + ik
-	# params：必须为 8 项有限数字数组
-	if not (rec.get("params") is Array):
-		return "bad_params"
-	var params: Array = rec["params"]
-	if params.size() != 8:
-		return "bad_params_len"
-	for i in range(8):
-		if not _is_num_value(params[i]):
-			return "bad_params_%d" % i
-	# traits：必须为数组，逐项核对 code／dataId／value
-	if not (rec.get("traits") is Array):
-		return "bad_traits"
-	for t in rec["traits"]:
-		if not (t is Dictionary):
-			return "bad_trait_item"
-		var td: Dictionary = t
-		if not td.has("code") or not _is_int_value(td["code"]):
-			return "bad_trait_code"
-		if not td.has("dataId") or not _is_int_value(td["dataId"]):
-			return "bad_trait_dataId"
-		if not td.has("value") or not _is_num_value(td["value"]):
-			return "bad_trait_value"
-	# meta：必须为字典，键为 String、值为标量，PushDct／quality／ici 形状合法
-	if not (rec.get("meta") is Dictionary):
-		return "bad_meta"
-	var meta: Dictionary = rec["meta"]
-	for mk in meta:
-		if not (mk is String):
-			return "bad_meta_key"
-		var mv = meta[mk]
-		if not (mv is bool or mv is String or _is_num_value(mv)):
-			return "bad_meta_val:" + str(mk)
-	if meta.has(XXmas.PUSH_DCT) and (not (meta[XXmas.PUSH_DCT] is bool) or not bool(meta[XXmas.PUSH_DCT])):
-		return "bad_meta_push_dct"
-	for qk in ["quality", "ici"]:
-		if meta.has(qk):
-			var qv = meta[qk]
-			var q_ok := _is_int_value(qv) or (qv is String and str(qv).strip_edges().is_valid_int())
-			if not q_ok:
-				return "bad_meta_" + qk
-	if rec.has("yep") and not (rec["yep"] is Dictionary):
-		return "bad_yep"
-	if rec.has("affixIds"):
-		if not (rec["affixIds"] is Array):
-			return "bad_affixIds"
-		for af in rec["affixIds"]:
-			if not (af is Dictionary):
-				return "bad_affix_item"
-			var afd: Dictionary = af
-			if not (afd.get("table") is String) or not _is_int_value(afd.get("id")) or not (afd.get("kind") is String):
-				return "bad_affix_fields"
-	if rec.has("upgrades"):
-		if not (rec["upgrades"] is Array):
-			return "bad_upgrades"
-		for u in rec["upgrades"]:
-			if not (u is String or u is bool or _is_num_value(u)):
-				return "bad_upgrade_item"
-	if rec.has("equipment"):
-		if not (rec["equipment"] is Dictionary):
-			return "bad_equipment"
-		var eq: Dictionary = rec["equipment"]
-		for ek in ["slots", "slotVariance", "variance"]:
-			if eq.has(ek) and not _is_int_value(eq[ek]):
-				return "bad_equipment_" + ek
-		if eq.has("affixes") and not (eq["affixes"] is Array):
-			return "bad_equipment_affixes"
-		if eq.has("suits"):
-			if not (eq["suits"] is Array):
-				return "bad_equipment_suits"
-			for suit_id in eq["suits"]:
-				if not _is_int_value(suit_id):
-					return "bad_equipment_suit_id"
-	# XOrbs 宝珠插槽三件套逐项校验
-	var has_aug_slots := rec.has("augmentSlots")
-	var aug_len := -1
-	if has_aug_slots:
-		if not (rec["augmentSlots"] is Array):
-			return "bad_augmentSlots"
-		var slots: Array = rec["augmentSlots"]
-		aug_len = slots.size()
-		for slot_t in slots:
-			if not (slot_t is String):
-				return "bad_augmentSlots_item"
-	if rec.has("augmentSlotEnable"):
-		if not has_aug_slots or not (rec["augmentSlotEnable"] is Array):
-			return "bad_augmentSlotEnable"
-		var en: Array = rec["augmentSlotEnable"]
-		if en.size() != aug_len:
-			return "bad_augmentSlotEnable_len"
-		for flag_v in en:
-			if not (flag_v is bool):
-				return "bad_augmentSlotEnable_item"
-	if rec.has("augmentSlotItems"):
-		if not has_aug_slots or not (rec["augmentSlotItems"] is Array):
-			return "bad_augmentSlotItems"
-		var held: Array = rec["augmentSlotItems"]
-		if held.size() != aug_len:
-			return "bad_augmentSlotItems_len"
-		for held_v in held:
-			if not (held_v is String):
-				return "bad_augmentSlotItems_item"
-	if not XSave._valid_gear(rec):
-		return "invalid_gear"
-	return ""
-
-
-static func _valid_stocking_snapshot(d) -> bool:
-	return _validate_stocking_snapshot(d) == ""
-
-
-## 严格校验账本单行：所有字段类型与一致性均须合格；返回空串表示合法，否则返回错误原因
-static func _validate_ledger_row(row) -> String:
+static func _validate_ledger_row(row, expected_sid := "") -> String:
 	if not (row is Dictionary):
 		return "row_not_dict"
+	if expected_sid != "" and not _valid_save_identity(expected_sid):
+		return "bad_save_id"
 	var d: Dictionary = row
+	if d.has("save_id"):
+		if not _valid_save_identity(d["save_id"]):
+			return "bad_save_id"
+		if expected_sid != "" and str(d["save_id"]) != expected_sid:
+			return "save_id_mismatch"
 	if not d.has("eligible") or not (d["eligible"] is bool):
 		return "bad_eligible"
 	if not d.has("delivered") or not (d["delivered"] is bool):
@@ -440,27 +332,34 @@ static func _validate_ledger_row(row) -> String:
 		return "bad_qualified_at"
 	if not d.has("instance_id") or not (d["instance_id"] is String):
 		return "bad_instance_id"
-	if d.has("saved") and not (d["saved"] is bool):
-		return "bad_saved"
 	var elig := bool(d["eligible"])
 	var deliv := bool(d["delivered"])
-	var iid := str(d["instance_id"])
+	var iid: String = d["instance_id"]
 	if deliv:
 		if not elig:
 			return "delivered_without_eligible"
-		if iid == "" or not _valid_instance_id(iid):
+		if _parse_instance_num(iid) <= 0:
 			return "delivered_bad_instance_id"
-		if not d.has("item"):
-			return "delivered_missing_item"
-		var snap_err := _validate_stocking_snapshot(d["item"])
-		if snap_err != "":
-			return "bad_item:" + snap_err
-		if str((d["item"] as Dictionary).get("instanceId", "")) != iid:
-			return "instance_id_mismatch"
 	else:
-		if d.has("item"):
-			return "unexpected_item_before_delivery"
+		if iid != "":
+			return "unexpected_instance_id_before_delivery"
 	return ""
+
+
+## 从通过校验的账本行中只提取这 5 个标量，彻底隔离并丢弃行内任何其他字段（含旧快照 item）
+static func _extract_ledger_scalars(row, expected_sid: String) -> Dictionary:
+	if _validate_ledger_row(row, expected_sid) != "":
+		return {}
+	var d: Dictionary = row
+	var deliv := bool(d["delivered"])
+	var inst_num := _parse_instance_num(d["instance_id"]) if deliv else 0
+	return {
+		"save_id": expected_sid,
+		"eligible": bool(d["eligible"]),
+		"delivered": deliv,
+		"qualified_at": int(d["qualified_at"]),
+		"instance_id": ("xg:%d" % inst_num) if deliv else "",
+	}
 
 
 static func _has_instance_id(s: XState, iid: String) -> bool:
@@ -489,7 +388,7 @@ static func _has_instance_id(s: XState, iid: String) -> bool:
 static func _needs_recovery(s, entry: Dictionary) -> bool:
 	if not XXmas.is_xiyou_save(s) or entry.is_empty():
 		return false
-	if _validate_ledger_row(entry) != "":
+	if _validate_ledger_row(entry, save_identity(s)) != "":
 		return false
 	if not bool(entry["delivered"]):
 		return false
@@ -501,22 +400,24 @@ static func _needs_recovery(s, entry: Dictionary) -> bool:
 	return true
 
 
-static func _persist_state(s, eligible: bool, delivered: bool, qualified_at := -1, instance_id := "", item_snapshot: Dictionary = {}) -> bool:
+static func _persist_state(s, eligible: bool, delivered: bool, qualified_at := -1, instance_id := "", _item_snapshot: Dictionary = {}) -> bool:
 	if not PERSIST_ON_QUALIFY or not XXmas.is_xiyou_save(s):
 		return false
 	var sid := save_identity(s)
-	if sid == "":
+	if not _valid_save_identity(sid):
 		return false
 	var l = _load_ledger()
 	if not (l is Dictionary):
 		return false
 	var entries: Dictionary = l.get("entries", {})
 	var cur: Dictionary = {}
+	var cur_raw: Dictionary = {}
 	if entries.has(sid):
 		var raw_cur = entries.get(sid)
-		var cur_err := _validate_ledger_row(raw_cur)
+		var cur_err := _validate_ledger_row(raw_cur, sid)
 		if cur_err == "":
-			cur = raw_cur
+			cur_raw = raw_cur
+			cur = _extract_ledger_scalars(raw_cur, sid)
 		else:
 			_log_bad_row(sid, cur_err)
 			return false
@@ -526,38 +427,31 @@ static func _persist_state(s, eligible: bool, delivered: bool, qualified_at := -
 	if qualified_at > 0 and next_qat <= 0:
 		next_qat = qualified_at
 	var next_iid := str(cur.get("instance_id", ""))
-	if next_iid == "" and instance_id != "" and _valid_instance_id(instance_id):
-		next_iid = instance_id
-	# 快照不因存盘确认而清除：已有合法快照保持不变，尚无快照且传入合法快照则写入
-	var cur_item: Dictionary = cur.get("item", {}) if cur.get("item") is Dictionary else {}
-	var next_item: Dictionary = {}
+	if next_iid == "":
+		var parsed_num := _parse_instance_num(instance_id)
+		if parsed_num > 0:
+			next_iid = "xg:%d" % parsed_num
 	if next_deliv:
-		if not cur_item.is_empty() and _valid_stocking_snapshot(cur_item):
-			next_item = cur_item.duplicate(true)
-			if next_iid == "":
-				next_iid = str(next_item.get("instanceId", ""))
-		elif not item_snapshot.is_empty() and _valid_stocking_snapshot(item_snapshot):
-			next_item = item_snapshot.duplicate(true)
-			next_iid = str(next_item.get("instanceId", ""))
-		else:
+		if _parse_instance_num(next_iid) <= 0:
 			return false
 		next_elig = true
+	else:
+		next_iid = ""
 	var row := {
+		"save_id": sid,
 		"eligible": next_elig,
 		"delivered": next_deliv,
 		"qualified_at": next_qat,
 		"instance_id": next_iid,
 	}
-	if not next_item.is_empty():
-		row["item"] = next_item
-	if _validate_ledger_row(row) != "":
+	if _validate_ledger_row(row, sid) != "":
 		return false
-	if not cur.is_empty() and not cur.has("saved") \
+	if not cur.is_empty() and cur_raw.size() == row.size() \
+			and str(cur_raw.get("save_id", "")) == sid \
 			and bool(cur.get("eligible", false)) == next_elig \
 			and bool(cur.get("delivered", false)) == next_deliv \
 			and int(cur.get("qualified_at", 0)) == next_qat \
-			and str(cur.get("instance_id", "")) == next_iid \
-			and JSON.stringify(cur_item) == JSON.stringify(next_item):
+			and str(cur.get("instance_id", "")) == next_iid:
 		return true
 	var next: Dictionary = l.duplicate(true)
 	next["version"] = LEDGER_VERSION
@@ -579,20 +473,22 @@ static func sync_persistence(s) -> bool:
 	var raw_qat = XXmas.flag(s, FLAG_SOCK_QUALIFIED_AT, 0)
 	var qat := int(raw_qat) if _is_int_value(raw_qat) and int(raw_qat) >= 0 else 0
 	var iid := str(sock.get("instanceId", "")) if not sock.is_empty() else str(XXmas.flag(s, FLAG_SOCK_INSTANCE_ID, ""))
-	return _persist_state(s, mem_elig or mem_deliv or not sock.is_empty(), mem_deliv or not sock.is_empty(), qat, iid, sock)
+	return _persist_state(s, mem_elig or mem_deliv or not sock.is_empty(), mem_deliv or not sock.is_empty(), qat, iid)
 
 
-## 把账本里已校验通过的红袜快照按实例号补回当前西游档（已有同实例号或已有红袜时绝不补发，一份档最多一件）
+## 按账本里已校验通过的标量重新生成一只全新红袜子补回当前西游档（走与正常发放相同的造物入口；已有同实例号或已有红袜时绝不补发，一份档最多一件）
 static func _restore_stocking_to_save(s: XState, entry: Dictionary) -> Dictionary:
 	if not XXmas.is_xiyou_save(s):
 		return {}
-	if _validate_ledger_row(entry) != "" or not bool(entry["delivered"]):
+	var sid := save_identity(s)
+	var clean := _extract_ledger_scalars(entry, sid)
+	if clean.is_empty() or not bool(clean["delivered"]):
 		return {}
-	var expected_iid := str(entry["instance_id"])
+	var expected_iid := str(clean["instance_id"])
 	var existing := _find_stocking_by_id(s, expected_iid)
 	if existing.is_empty():
 		existing = _find_stocking(s)
-	var qat := int(entry["qualified_at"])
+	var qat := int(clean["qualified_at"])
 	if not existing.is_empty():
 		var raw_eqat = XXmas.flag(s, FLAG_SOCK_QUALIFIED_AT, 0)
 		var eqat := int(raw_eqat) if _is_int_value(raw_eqat) and int(raw_eqat) > 0 else qat
@@ -603,15 +499,9 @@ static func _restore_stocking_to_save(s: XState, entry: Dictionary) -> Dictionar
 		XXmas.set_flag(s, FLAG_SOCK_INSTANCE_ID, str(existing.get("instanceId", "")))
 		XXmas.record_history(s, "special", "stocking")
 		return existing
-	var saved_item: Dictionary = entry["item"]
-	var inst: Dictionary = saved_item.duplicate(true)
-	var orig_iid := str(inst.get("instanceId", ""))
-	if _has_instance_id(s, orig_iid):
-		inst.erase("instanceId")
-	inst = XXmasShop._finalize_xmas_instance(s, inst, "armor", XXmas.ARMOR_STOCKING, {"source": "xmas_stocking"})
-	s.register_gear(inst)
-	s.gear.append(inst)
-	if not s.owns_gear(inst):
+	var target_iid := "" if _has_instance_id(s, expected_iid) else expected_iid
+	var inst := XXmasShop._create_and_add_stocking(s, target_iid)
+	if inst.is_empty():
 		return {}
 	XXmas.record_history(s, "special", "stocking")
 	var iid := str(inst.get("instanceId", ""))
@@ -625,9 +515,9 @@ static func _restore_stocking_to_save(s: XState, entry: Dictionary) -> Dictionar
 
 ## XSave._load_data 末尾调用：
 ## 1) 仅西游档生效，天启篇与空档零读写；
-## 2) 先严格校验账本整行与快照装备字段，坏行直接忽略并记日志，读档照常成功、不补发、不改旗标、不报脚本错误；
-## 3) 若账本记已发且本档背包／穿戴／仓库里已有同实例号（或已有红袜），不动装备列表（仅同步旗标，必要时补存账本快照）；
-## 4) 若账本记已发且本档背包／穿戴／仓库里没有该红袜，按快照补回这同一件（按实例号幂等，一份档最多一件）。
+## 2) 只取并严格校验账本标量（档身份、布尔态、qualified_at 为整数、实例号为正整数），其他字段一概不读；坏行整行忽略并记 WARNING，读档照常成功、不补发、不改旗标、不报脚本错误；
+## 3) 若账本记已发且本档背包／穿戴／仓库里已有同实例号（或已有红袜），不动装备列表（仅同步旗标，必要时补存账本标量）；
+## 4) 若账本记已发且本档背包／穿戴／仓库里没有该红袜，走与正常发放相同的造物入口重新生成一只全新红袜子补回（按实例号幂等，一份档最多一件）。
 static func after_load(s) -> bool:
 	if not PERSIST_ON_QUALIFY or not XXmas.is_xiyou_save(s):
 		return false
@@ -643,12 +533,12 @@ static func after_load(s) -> bool:
 			XXmas.set_flag(s, FLAG_SOCK_DELIVERED, true)
 			XXmas.set_flag(s, FLAG_SOCK_INSTANCE_ID, str(sock.get("instanceId", "")))
 			XXmas.record_history(s, "special", "stocking")
-		# 账本完好且尚未记录本档已发／快照时（如先前写盘失败后读回带袜自动档），自愈补写并保留快照
-		if _ledger_error == "" and (entry.is_empty() or not bool(entry.get("delivered", false)) or not entry.has("item")):
+		# 账本完好且尚未记录本档已发／实例号时（如先前写盘失败后读回带袜自动档），自愈补写标量记录
+		if _ledger_error == "" and (entry.is_empty() or not bool(entry.get("delivered", false)) or _parse_instance_num(entry.get("instance_id", "")) <= 0):
 			var raw_qat = XXmas.flag(s, FLAG_SOCK_QUALIFIED_AT, 0)
 			var qat_done := int(raw_qat) if _is_int_value(raw_qat) and int(raw_qat) > 0 else (int(entry.get("qualified_at", 0)) if not entry.is_empty() else 0)
 			var iid_done := str(sock.get("instanceId", ""))
-			_persist_state(s, true, true, qat_done, iid_done, sock)
+			_persist_state(s, true, true, qat_done, iid_done)
 		return false
 	if not _needs_recovery(s, entry):
 		return false
@@ -656,7 +546,7 @@ static func after_load(s) -> bool:
 
 
 ## XSave.save / XSave.save_auto 成功写盘后调用：
-## 仅同步已持有红袜或已获资格的西游档到账本，活动期内绝不因存盘确认清除红袜快照；普通档与非西游档零操作。
+## 仅同步已持有红袜或已获资格的西游档标量到账本，绝不因存盘确认清除记录；普通档与非西游档零操作。
 static func after_save(s) -> bool:
 	if not PERSIST_ON_QUALIFY or not XXmas.is_xiyou_save(s):
 		return false
@@ -665,7 +555,7 @@ static func after_save(s) -> bool:
 		var raw_qat = XXmas.flag(s, FLAG_SOCK_QUALIFIED_AT, 0)
 		var qat := int(raw_qat) if _is_int_value(raw_qat) and int(raw_qat) >= 0 else 0
 		var iid := str(sock.get("instanceId", ""))
-		return _persist_state(s, true, true, qat, iid, sock)
+		return _persist_state(s, true, true, qat, iid)
 	if bool(XXmas.flag(s, FLAG_SOCK_ELIGIBLE, false)):
 		return sync_persistence(s)
 	return false
@@ -709,7 +599,7 @@ static func sample(s, _map_host = null) -> bool:
 	var now_u := XXmas.now_unix()
 	XXmas.set_flag(s, FLAG_SOCK_ELIGIBLE, true)
 	XXmas.set_flag(s, FLAG_SOCK_QUALIFIED_AT, now_u)
-	_persist_state(s, true, false, now_u, "", {})
+	_persist_state(s, true, false, now_u, "")
 	return true
 
 
@@ -729,7 +619,7 @@ static func is_idle_for_delivery(map_host) -> bool:
 
 
 ## 地图空闲时把已取得资格的红袜子发入当前西游档（不重判窗口，跨 00:30 或退出重进本档后照常补发；
-## 失败不置已领可重试；成功后写入带完整快照的按档账本，已领后重试或重复重进绝不重送，任何时点本档最多一件）
+## 失败不置已领可重试；成功后写入仅含标量的按档账本，已领后重试或重复重进绝不重送，任何时点本档最多一件）
 static func try_deliver(map_host, s = null) -> Dictionary:
 	var target = s if s != null else XState.current
 	if not XXmas.ENABLED:
@@ -756,7 +646,7 @@ static func try_deliver(map_host, s = null) -> Dictionary:
 		return {"ok": false, "why": "not_eligible"}
 	if not is_idle_for_delivery(map_host):
 		return {"ok": false, "why": "not_idle"}
-	# 兜底：若未经 XSave.load_slot（如直接 from_dict）冷读进图且账本记已发，按快照恢复同一件红袜子而不重复发奖
+	# 兜底：若未经 XSave.load_slot（如直接 from_dict）冷读进图且账本记已发，按标量重新生成红袜子而不重复发奖
 	var entry := _ledger_entry(target)
 	if _needs_recovery(target, entry):
 		var restored := _restore_stocking_to_save(target, entry)
@@ -775,7 +665,7 @@ static func try_deliver(map_host, s = null) -> Dictionary:
 		XXmas.set_flag(target, FLAG_SOCK_QUALIFIED_AT, qat)
 	XXmas.set_flag(target, FLAG_SOCK_DELIVERED, true)
 	XXmas.set_flag(target, FLAG_SOCK_INSTANCE_ID, iid)
-	_persist_state(target, true, true, qat, iid, inst)
+	_persist_state(target, true, true, qat, iid)
 	if map_host.has_method("toast"):
 		map_host.toast(STOCKING_TOAST)
 	else:
