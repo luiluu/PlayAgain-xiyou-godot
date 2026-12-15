@@ -1105,18 +1105,147 @@ func _test_context_save_mismatch_and_direct_rate() -> void:
 		 "val": [r_xy_null.value, r_xy_ref.value], "tq_ae": ae_xy_tq, "tq_ops": ops_xy_tq.size(), "tq_pierce": pierce_xy_tq, "tq_gloves": gloves_xy_tq})
 
 	# P2-2 F 侧供 G 卡直伤元素辅助口 direct_damage_element_rate（如一株莲 7303 _lotus_strike）：
-	# 自然免疫(0.0)／寒冰正常(1.0) -> 择寒冰(3)返回 1.0；双系 0.5 抗性 -> 30% 穿透返回 0.65；显式启封错位档 -> 不介入原样返回 0.0
+	# 自然免疫(0.0)／寒冰正常(1.0) -> 择寒冰(3)返回 1.0；双系 0.5 抗性 -> 30% 穿透返回 0.65；显式启封错位档 -> 不介入且按显式启封档读基础抗性
 	XState.current = xy
 	var e_lotus := _make_dummy_enemy({6: 0.0, 3: 1.0}, [], 100000.0)
 	var dr_xy := XXmasGearBattle.direct_damage_element_rate(xa, e_lotus, 6, {"tianqi_logic": xy_logic})
 	var dr_pierce := XXmasGearBattle.direct_damage_element_rate(xa, foe_fire_vs_nat, 6, {"tianqi_logic": xy_logic})
 	var dr_tq := XXmasGearBattle.direct_damage_element_rate(ta, e_lotus, 6, {"tianqi_logic": tq_logic})
+	var want_tq_lotus := XBattler.element_rate_in(e_lotus, 6, tq)
 	_check("direct_damage_element_rate_for_g_card",
 		bool(dr_xy.assimilated) and int(dr_xy.element) == 3 and _approx(float(dr_xy.rate), 1.0)
 		and bool(dr_pierce.assimilated) and int(dr_pierce.element) == 6 and _approx(float(dr_pierce.rate), 0.65)
-		and not bool(dr_tq.assimilated) and int(dr_tq.element) == 6 and _approx(float(dr_tq.rate), 0.0),
-		{"xy": dr_xy, "pierce": dr_pierce, "tq": dr_tq})
+		and not bool(dr_tq.assimilated) and int(dr_tq.element) == 6 and _approx(float(dr_tq.rate), want_tq_lotus, 1e-4),
+		{"xy": dr_xy, "pierce": dr_pierce, "tq": dr_tq, "want_tq": want_tq_lotus})
 
+	# R2-1 反向错位（显式西游／全局启封）完整计算用例：
+	# 圣诞树穿戴者经 XBattleLogic._calculate_damage 与 XDamage.calculate 攻击自然 0.50、寒冰 0.55 木桩，
+	# 全局切到启封档时，正式计算读取目标抗性与择系仍走显式西游档（寒冰 0.685），结果与全局对齐一致
+	var foe_asym := _make_dummy_enemy({6: 0.50, 3: 0.55}, [], 100000.0)
+	var real_atk_sk: Dictionary = XDB.rec("Skills", 1).duplicate(true)
+	real_atk_sk["damage"] = (real_atk_sk.damage as Dictionary).duplicate(true)
+	real_atk_sk.damage["variance"] = 0
+	var xy_clean := XState.new_game(3, 1, [1])
+	XState.current = xy_clean
+	var xc: XActor = xy_clean.members()[0]
+	xc.change_level(70)
+	xc.skill_ids.clear()
+	xc.equips.fill(null)
+	_equip_direct(xc, _make_clean_xmas_item(xy_clean, "weapon", XXmas.WEAPON_TREE))
+	_equip_direct(xc, fire_amp.duplicate(true))
+	var xy_logic_asym := _make_battle(xy_clean, [foe_asym], 803)
+	var xy_opts_fixed := {"rawValue": 1000.0, "variance": false, "kind": "fixed", "tianqi_logic": xy_logic_asym}
+	var r_align_logic := xy_logic_asym._calculate_damage(xc, real_atk_sk, foe_asym, false)
+	var r_align_fixed := XDamage.calculate(fire_sk, xc, foe_asym, xy_opts_fixed)
+	var xmas_add_align := float(r_align_fixed.breakdown.row.bonus) - (1.0 + XDamage.own_bonus(xc, 3))
+	var dr_align_asym := XXmasGearBattle.direct_damage_element_rate(xc, foe_asym, 2, {"tianqi_logic": xy_logic_asym})
+	XState.current = xy
+	var r_align_gloves := XDamage.calculate(ice_sk, foe_ice_atk, xb, {"rawValue": 1000.0, "variance": false, "tianqi_logic": xy_logic})
+
+	XState.current = tq
+	var r_mis_logic := xy_logic_asym._calculate_damage(xc, real_atk_sk, foe_asym, false)
+	var r_mis_fixed := XDamage.calculate(fire_sk, xc, foe_asym, xy_opts_fixed)
+	var xmas_add_mis := float(r_mis_fixed.breakdown.row.bonus) - (1.0 + XDamage.own_bonus(xc, 3))
+	var want_mis_fixed := XPower.js_round(1000.0 * float(r_mis_fixed.breakdown.row.bonus) * 0.685)
+	var dr_mis_asym := XXmasGearBattle.direct_damage_element_rate(xc, foe_asym, 2, {"tianqi_logic": xy_logic_asym})
+	var r_mis_gloves := XDamage.calculate(ice_sk, foe_ice_atk, xb, {"rawValue": 1000.0, "variance": false, "tianqi_logic": xy_logic})
+	_check("p23_r2_explicit_xiyou_vs_global_tianqi_full_calc",
+		float(r_align_logic.value) > 0.0 and float(r_mis_logic.value) > 0.0
+		and int(r_align_logic.breakdown.row.element) == 3
+		and _approx(float(r_align_logic.breakdown.row.resistance), 0.685, 1e-4)
+		and int(r_mis_logic.breakdown.row.element) == 3
+		and _approx(float(r_mis_logic.breakdown.row.resistance), 0.685, 1e-4)
+		and str(r_mis_logic.breakdown.row.tianqiKind) == ""
+		and (r_mis_logic.breakdown.candidates as Array).size() == 1
+		and not (r_mis_logic.breakdown.row as Dictionary).has("suit")
+		and int(r_mis_fixed.breakdown.row.element) == 3
+		and _approx(float(r_mis_fixed.breakdown.row.resistance), 0.685, 1e-4)
+		and _approx(xmas_add_align, 1.30, 1e-4)
+		and _approx(xmas_add_mis, xmas_add_align, 1e-4)
+		and _approx(float(r_mis_fixed.breakdown.row.terminal), float(r_align_fixed.breakdown.row.terminal), 1e-4)
+		and _approx(float(r_mis_fixed.value), want_mis_fixed, 1e-4)
+		and bool(dr_mis_asym.assimilated) and int(dr_mis_asym.element) == 3
+		and _approx(float(dr_mis_asym.rate), 0.685, 1e-4)
+		and _approx(float(dr_mis_asym.rate), float(dr_align_asym.rate), 1e-4)
+		and _approx(float(r_mis_gloves.breakdown.row.resistance), float(r_align_gloves.breakdown.row.resistance), 1e-4),
+		{"align_l": [r_align_logic.value, r_align_logic.breakdown.row.element, r_align_logic.breakdown.row.resistance, r_align_logic.breakdown.row.tianqiKind],
+		 "mis_l": [r_mis_logic.value, r_mis_logic.breakdown.row.element, r_mis_logic.breakdown.row.resistance, r_mis_logic.breakdown.row.tianqiKind],
+		 "align_f": [r_align_fixed.value, r_align_fixed.breakdown.row.element, r_align_fixed.breakdown.row.resistance, xmas_add_align],
+		 "mis_f": [r_mis_fixed.value, want_mis_fixed, r_mis_fixed.breakdown.row.element, r_mis_fixed.breakdown.row.resistance, xmas_add_mis],
+		 "dr": [dr_align_asym, dr_mis_asym],
+		 "gloves": [r_align_gloves.breakdown.row.resistance, r_mis_gloves.breakdown.row.resistance]})
+
+	# R2-2 利姆露预备帧跨档隔离：同一行动帧先显式西游、再显式启封对原目标，结果应等于冷算（无圣诞树增伤／穿透与花冠串入）
+	XState.current = xy
+	xy.add_actor(XRimuru.ACTOR)
+	var rm: XActor = xy.actor(XRimuru.ACTOR)
+	rm.change_level(80)
+	rm.equips.fill(null)
+	_equip_direct(rm, _make_clean_xmas_item(xy, "weapon", XXmas.WEAPON_TREE))
+	_equip_direct(rm, _make_clean_xmas_item(xy, "armor", XXmas.ARMOR_HOLLY_CROWN))
+	rm.hp = floorf(rm.mhp * 0.5)
+	var rm_sk := XDB.rec("Skills", XRimuru.SK_WATER_BLADE)
+	var foe_rm := _make_dummy_enemy({6: 0.50, 3: 0.50}, [], 100000.0)
+	var ally_rm: XActor = xy.members()[1]
+	ally_rm.equips.fill(null)
+	var nat_res_50 := _make_custom_armor(99315, 4)
+	nat_res_50["traits"] = [{"code": 11, "dataId": 6, "value": 0.50}]
+	_equip_direct(ally_rm, nat_res_50)
+	var rm_xy_logic := _make_battle(xy, [foe_rm], 804)
+	var rm_tq_logic := _make_battle(tq, [foe_rm], 805)
+	var rm_xy_opts := {"rawValue": 1000.0, "variance": false, "elements": [6], "tianqi_logic": rm_xy_logic}
+	var rm_tq_opts := {"rawValue": 1000.0, "variance": false, "elements": [6], "tianqi_logic": rm_tq_logic}
+
+	# 冷算基准（关闭利姆露预备帧缓存）
+	var prev_rm_cache := XRimuru.DAMAGE_CACHE
+	XRimuru._action_frame.clear()
+	XRimuru.DAMAGE_CACHE = false
+	var r_rm_cold_xy_foe := XDamage.calculate(rm_sk, rm, foe_rm, rm_xy_opts)
+	var r_rm_cold_tq_foe := XDamage.calculate(rm_sk, rm, foe_rm, rm_tq_opts)
+	var r_rm_cold_xy_ally := XDamage.calculate(rm_sk, rm, ally_rm, rm_xy_opts)
+	var r_rm_cold_tq_ally := XDamage.calculate(rm_sk, rm, ally_rm, rm_tq_opts)
+
+	# 同一利姆露行动帧：先显式西游写入预备帧，再显式启封对同一目标结算
+	XRimuru.DAMAGE_CACHE = true
+	XRimuru.begin_action(rm, rm_sk)
+	var r_rm_hot_xy_foe := XDamage.calculate(rm_sk, rm, foe_rm, rm_xy_opts)
+	var r_rm_hot_tq_foe := XDamage.calculate(rm_sk, rm, foe_rm, rm_tq_opts)
+	var r_rm_hot_xy_ally := XDamage.calculate(rm_sk, rm, ally_rm, rm_xy_opts)
+	var r_rm_hot_tq_ally := XDamage.calculate(rm_sk, rm, ally_rm, rm_tq_opts)
+	var r_rm_hot_xy_foe2 := XDamage.calculate(rm_sk, rm, foe_rm, rm_xy_opts)
+	var cache_entries := (XRimuru._action_frame.get("dmg_cache", {}) as Dictionary).size()
+	XRimuru._action_frame.clear()
+	XRimuru.DAMAGE_CACHE = prev_rm_cache
+	_check("p23_r2_rimuru_before_cache_save_isolated",
+		not rm_sk.is_empty()
+		and cache_entries >= 4
+		and _approx(float(r_rm_hot_xy_foe.breakdown.row.resistance), 0.65, 1e-4)
+		and _approx(float(r_rm_hot_xy_foe.value), float(r_rm_cold_xy_foe.value), 1e-4)
+		and _approx(float(r_rm_hot_xy_foe2.value), float(r_rm_cold_xy_foe.value), 1e-4)
+		and float(r_rm_hot_xy_foe.breakdown.row.bonus) > float(r_rm_cold_tq_foe.breakdown.row.bonus) + 0.4
+		and float(r_rm_hot_xy_foe.breakdown.row.terminal) > float(r_rm_cold_tq_foe.breakdown.row.terminal) + 0.1
+		and int(r_rm_hot_tq_foe.breakdown.row.element) == int(r_rm_cold_tq_foe.breakdown.row.element)
+		and _approx(float(r_rm_hot_tq_foe.breakdown.row.resistance), float(r_rm_cold_tq_foe.breakdown.row.resistance), 1e-4)
+		and _approx(float(r_rm_hot_tq_foe.breakdown.row.bonus), float(r_rm_cold_tq_foe.breakdown.row.bonus), 1e-4)
+		and _approx(float(r_rm_hot_tq_foe.breakdown.row.terminal), float(r_rm_cold_tq_foe.breakdown.row.terminal), 1e-4)
+		and _approx(float(r_rm_hot_tq_foe.value), float(r_rm_cold_tq_foe.value), 1e-4)
+		and _approx(float(r_rm_hot_xy_ally.breakdown.row.resistance), float(r_rm_cold_xy_ally.breakdown.row.resistance), 1e-4)
+		and _approx(float(r_rm_hot_xy_ally.value), float(r_rm_cold_xy_ally.value), 1e-4)
+		and _approx(float(r_rm_hot_tq_ally.breakdown.row.resistance), float(r_rm_cold_tq_ally.breakdown.row.resistance), 1e-4)
+		and _approx(float(r_rm_hot_tq_ally.breakdown.row.bonus), float(r_rm_cold_tq_ally.breakdown.row.bonus), 1e-4)
+		and _approx(float(r_rm_hot_tq_ally.breakdown.row.terminal), float(r_rm_cold_tq_ally.breakdown.row.terminal), 1e-4)
+		and _approx(float(r_rm_hot_tq_ally.value), float(r_rm_cold_tq_ally.value), 1e-4),
+		{"entries": cache_entries,
+		 "xy_foe": [r_rm_cold_xy_foe.value, r_rm_hot_xy_foe.value, r_rm_hot_xy_foe.breakdown.row.resistance, r_rm_hot_xy_foe.breakdown.row.bonus, r_rm_hot_xy_foe.breakdown.row.terminal],
+		 "tq_foe_cold": [r_rm_cold_tq_foe.value, r_rm_cold_tq_foe.breakdown.row.resistance, r_rm_cold_tq_foe.breakdown.row.bonus, r_rm_cold_tq_foe.breakdown.row.terminal],
+		 "tq_foe_hot": [r_rm_hot_tq_foe.value, r_rm_hot_tq_foe.breakdown.row.resistance, r_rm_hot_tq_foe.breakdown.row.bonus, r_rm_hot_tq_foe.breakdown.row.terminal],
+		 "xy_ally": [r_rm_cold_xy_ally.value, r_rm_hot_xy_ally.value, r_rm_hot_xy_ally.breakdown.row.resistance],
+		 "tq_ally_cold": [r_rm_cold_tq_ally.value, r_rm_cold_tq_ally.breakdown.row.resistance, r_rm_cold_tq_ally.breakdown.row.bonus, r_rm_cold_tq_ally.breakdown.row.terminal],
+		 "tq_ally_hot": [r_rm_hot_tq_ally.value, r_rm_hot_tq_ally.breakdown.row.resistance, r_rm_hot_tq_ally.breakdown.row.bonus, r_rm_hot_tq_ally.breakdown.row.terminal]})
+
+	XXmasGearBattle.end_battle(rm_tq_logic)
+	XXmasGearBattle.end_battle(rm_xy_logic)
+	XXmasGearBattle.end_battle(xy_logic_asym)
 	XXmasGearBattle.end_battle(tq_logic)
 	XXmasGearBattle.end_battle(xy_logic)
 

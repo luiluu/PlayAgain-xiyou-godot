@@ -337,12 +337,22 @@ static func pierce_by_element(item, a: XBattler, base_pierce: Dictionary, option
 	return out
 
 
+static func _target_base_element_rate(b: XBattler, elem_id: int, options := {}) -> float:
+	if b == null or elem_id <= 0:
+		return 1.0
+	var ctx_save = _save_from_options(options)
+	var raw := XBattler.element_rate_in(b, elem_id, ctx_save)
+	if ctx_save != null and XTianqi.active(ctx_save):
+		return 1.0 if XGuardianRework.neutral(b) else XGuardianRework.resistance(b, raw)
+	return raw
+
+
 ## 供 G 卡（battle_logic.gd）对「按目标元素有效度直算的脚本伤害段」（如一株莲 7303 的 _lotus_strike）套用霜木同化口径：
 ## 返回 {"assimilated": bool, "element": int, "rate": float}。
 ## 仅西游档、开关开启且攻击方 u 穿戴天灾圣诞树时介入：按目标对自然(6)/寒冰(3)的最终有效抗性（含穿戴者自然/寒冰穿透 +30% 与雪绒护手寒冰减伤）
 ## 择抗性较低者返回；未触发时保持原口径（target.element_rate(fallback_elem) 或 1.0）。
 static func direct_damage_element_rate(u: XBattler, target: XBattler, fallback_elem: int, options := {}) -> Dictionary:
-	var raw_rate := target.element_rate(fallback_elem) if (target != null and fallback_elem > 0) else 1.0
+	var raw_rate := _target_base_element_rate(target, fallback_elem, options) if (target != null and fallback_elem > 0) else 1.0
 	if target == null or u == null or not (u is XActor) or not save_allowed(null, options):
 		return {"assimilated": false, "element": fallback_elem, "rate": raw_rate}
 	if not has_gear(u, "weapon", XXmas.WEAPON_TREE):
@@ -360,7 +370,7 @@ static func direct_damage_element_rate(u: XBattler, target: XBattler, fallback_e
 static func effective_target_resistance(b: XBattler, elem_id: int, frame: Dictionary, options := {}) -> float:
 	if b == null:
 		return 1.0
-	var r := 1.0 if XGuardianRework.neutral(b) else XGuardianRework.resistance(b, b.element_rate(elem_id))
+	var r := _target_base_element_rate(b, elem_id, options)
 	var absorb := r < 0.0
 	r = XDamage.apply_resistance_pierce(r, frame, elem_id)
 	if not absorb and r > 0.0:
