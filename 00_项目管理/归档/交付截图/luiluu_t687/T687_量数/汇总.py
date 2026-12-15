@@ -1,0 +1,201 @@
+#!/usr/bin/env python3
+"""T687 二次复量汇总：峰值（全角色，CAP_NINE 0／1）、五档基准队（各模式）、七印里副本、武器对比 → 汇总_输出.md。
+用法：python3 汇总.py（在本目录跑；缺的文件跳过并在输出里记「缺」）。"""
+import json, os, glob, statistics, re
+from collections import defaultdict
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, '../../../../..'))
+DB = os.path.join(ROOT, '03_再刷重制_Godot/01_Godot工程/modes/xiyou')
+T527 = os.path.join(ROOT, '00_项目管理/归档/交付截图/luiluu_t527/T527_量数/探针')
+HP = 0.4
+D148 = {'超强者': (2520000, 3480000), '强者': (1490000, 2250000), '弱者': (750000, 1250000)}
+BL = json.load(open(os.path.join(DB, 'tianqi_data/base_line.json')))['actors']
+ACT = {x['id']: x['name'] for x in json.load(open(os.path.join(DB, 'generated/db/Actors.json'))) if x}
+OUT = []
+def p(*a): OUT.append(' '.join(str(x) for x in a))
+def med(xs): return statistics.median(xs) if xs else None
+def role(aid): return str(BL.get(str(aid), {}).get('role', '输出' if aid in (181, 182) else '?'))
+def cls(aid):
+    r = role(aid)
+    return '输出' if r in ('输出', '均衡') else '辅助'  # 坦克并进辅助一栏（非输出位）
+def nm(aid): return f"{aid} {ACT.get(aid, '')}"
+def pk(r): return r['peak_base'] if r.get('actor') == 179 else r['peak']
+
+# ---------- A 峰值 ----------
+def load_peak(cap, s):
+    rows = []
+    fs = sorted(glob.glob(os.path.join(HERE, f'峰值/cap{cap}_s{s}_p*.json')))
+    for f in fs:
+        rows += json.load(open(f))['rows']
+    return rows, len(fs)
+peak = defaultdict(lambda: defaultdict(dict))  # peak[cap][actor][seed] = (value, tier, skill)
+seeds_have = defaultdict(list)
+for cap in (0, 1):
+    for s in range(1, 11):
+        rows, n = load_peak(cap, s)
+        if n == 4:
+            seeds_have[cap].append(s)
+        for r in rows:
+            peak[cap][r['actor']][s] = (pk(r), r['tier'], r.get('skill_name', ''))
+p('# T687 二次复量汇总（脚本输出）\n')
+p('## A 全角色峰值（T527 炼狱探针口径，显示值；等效＝显示÷0.4）\n')
+p(f"种子（4 片齐的）：CAP_NINE=0 {seeds_have[0]}；CAP_NINE=1 {seeds_have[1]}\n")
+actors = sorted(set(peak[0]) | set(peak[1]))
+t527 = {}
+for s in (1, 2, 3):
+    f = os.path.join(T527, f's{s}.json')
+    if os.path.exists(f):
+        for r in json.load(open(f))['rows']:
+            t527.setdefault(r['actor'], {})[s] = pk(r)
+rowsA = []
+for a in actors:
+    v0 = [peak[0][a][s][0] for s in peak[0][a]]
+    v1 = [peak[1][a][s][0] for s in peak[1][a]]
+    tier = (list(peak[0][a].values()) or list(peak[1][a].values()))[0][1]
+    skill = (list(peak[0][a].values()) or list(peak[1][a].values()))[0][2]
+    m0, m1 = med(v0), med(v1)
+    r_cap = (m0 / m1) if (m0 and m1) else None
+    old = med(list(t527.get(a, {}).values())) if a in t527 else None
+    rowsA.append(dict(a=a, tier=tier, cls=cls(a), role=role(a), m0=m0, m1=m1, r_cap=r_cap, old=old, v0=v0, skill=skill))
+# 档内中位与离群
+tier_med = {}
+for t in D148:
+    for c in ('输出', '辅助'):
+        xs = [x['m0'] for x in rowsA if x['tier'] == t and x['cls'] == c and x['m0']]
+        tier_med[(t, c)] = med(xs)
+p('### A1 档 × 定位分布（CAP_NINE=0，三种子中位，等效万）\n')
+p('| 档 | 定位 | 人数 | 最低 | 中位 | 最高 | 最高的人 | D148 区间 |')
+p('|---|---|---|---|---|---|---|---|')
+for t, (lo, hi) in D148.items():
+    for c in ('输出', '辅助'):
+        xs = sorted([x for x in rowsA if x['tier'] == t and x['cls'] == c and x['m0']], key=lambda x: x['m0'])
+        if not xs: continue
+        p(f"| {t} | {c} | {len(xs)} | {xs[0]['m0']/HP/1e4:.0f} | {med([x['m0'] for x in xs])/HP/1e4:.0f} | {xs[-1]['m0']/HP/1e4:.0f} | {nm(xs[-1]['a'])} | {lo/1e4:.0f}～{hi/1e4:.0f} |")
+p('\n### A2 超÷弱（各档顶，等效）\n')
+p('| 口径 | 种子 | 超强者顶 | 弱者顶 | 超÷弱 |')
+p('|---|---|---|---|---|')
+for cap in (0, 1):
+    for s in seeds_have[cap]:
+        for lab, flt in (('全角色', lambda a: True), ('T527 23 人', lambda a: a in t527)):
+            sup = [(peak[cap][a][s][0], a) for a in peak[cap] if s in peak[cap][a] and peak[cap][a][s][1] == '超强者' and flt(a)]
+            wk = [(peak[cap][a][s][0], a) for a in peak[cap] if s in peak[cap][a] and peak[cap][a][s][1] == '弱者' and flt(a)]
+            if sup and wk:
+                S, W = max(sup), max(wk)
+                p(f"| CAP_NINE={cap} {lab} | {s} | {nm(S[1])} {S[0]/HP/1e4:.0f} 万 | {nm(W[1])} {W[0]/HP/1e4:.0f} 万 | **{S[0]/W[0]:.2f}×** |")
+p('\n### A3 逐人（CAP_NINE=0／1 三种子中位、r_cap＝0÷1、比 T527、档内倍数）\n')
+p('| 角色 | 档 | 定位 | 峰值招 | 拆顶后（等效万） | 旧顶（等效万） | r_cap | 比 T527 | ÷档内中位 | D148 | 逐种子（拆顶后，显示） |')
+p('|---|---|---|---|---|---|---|---|---|---|---|')
+for x in sorted(rowsA, key=lambda x: ({'超强者': 0, '强者': 1, '弱者': 2}.get(x['tier'], 3), -(x['m0'] or 0))):
+    lo, hi = D148.get(x['tier'], (0, 9e18))
+    E = (x['m0'] or 0) / HP
+    flag = '过' if lo <= E <= hi else ('**高**' if E > hi else '低')
+    tm = tier_med.get((x['tier'], x['cls']))
+    rel = f"{x['m0']/tm:.2f}" if (tm and x['m0']) else '—'
+    p(f"| {nm(x['a'])} | {x['tier']} | {x['role']} | {x['skill']} | {E/1e4:.1f} | {(x['m1'] or 0)/HP/1e4:.1f} | {x['r_cap']:.3f} | {('%.2f' % (x['m0']/x['old'])) if x['old'] else '—'} | {rel} | {flag} | {'/'.join(str(int(v)) for v in x['v0'])} |" if x['r_cap'] else f"| {nm(x['a'])} | {x['tier']} | {x['role']} | {x['skill']} | {E/1e4:.1f} | — | — | — | {rel} | {flag} | |")
+rc = [x['r_cap'] for x in rowsA if x['r_cap']]
+if rc:
+    p(f"\nr_cap 全员：最低 {min(rc):.3f}、中位 {med(rc):.3f}、最高 {max(rc):.3f}；≠1 的 {sum(1 for v in rc if abs(v-1) > 1e-6)} 人。")
+json.dump(rowsA, open(os.path.join(HERE, '峰值_逐人.json'), 'w'), ensure_ascii=False, indent=1)
+
+# ---------- B 五档 ----------
+def load_modes(sub):
+    out = {}
+    for f in glob.glob(os.path.join(HERE, sub, '*.json')):
+        d = json.load(open(f))
+        m = d['meta']['mode']
+        for tpl, tr in d['results'].items():
+            for fl, fd in tr['floors'].items():
+                for c in fd['cases']:
+                    key = (tpl, int(fl), c['team_idx'], c['seed'], c['line'], c.get('seal', ''))
+                    out.setdefault(m, {})[key] = c
+    return out
+def table(modes, title, order):
+    p(f'\n## {title}\n')
+    p('| 模式 | 档 | 层 | 胜/有效场（中止） | 回合中位 | 倒地合计 |')
+    p('|---|---|---|---|---|---|')
+    for m in order:
+        if m not in modes: p(f'| {m} | 缺 | | | | |'); continue
+        g = defaultdict(list)
+        for k, c in modes[m].items():
+            g[(k[0], k[1])].append(c)
+        for (tpl, fl) in sorted(g, key=lambda x: ('XABCD'.find(x[0]), x[1])):
+            cs = g[(tpl, fl)]
+            kept = [c for c in cs if c['state'] != 'aborted']
+            w = sum(1 for c in kept if c['state'] == 'won')
+            p(f"| {m} | {tpl} | {fl} | {w}/{len(kept)}（{len(cs)-len(kept)}） | {med([c['turns'] for c in kept])} | {sum(c.get('falls_total', 0) for c in kept)} |")
+def paired(modes, a, b, label):
+    if a not in modes or b not in modes: p(f'\n### {label}：缺 {a if a not in modes else b}\n'); return
+    ks = [k for k in modes[a] if k in modes[b]]
+    flips = defaultdict(int); dt = []; dpt_r = []
+    per = defaultdict(lambda: [0.0, 0, 0.0, 0])
+    for k in ks:
+        x, y = modes[a][k], modes[b][k]
+        if 'aborted' in (x['state'], y['state']): flips['中止'] += 1; continue
+        flips[f"{y['state']}→{x['state']}"] += 1
+        if x['state'] == y['state'] == 'won': dt.append(x['turns'] - y['turns'])
+        for aid, v in x.get('dealt', {}).items():
+            per[aid][0] += v; per[aid][1] += x.get('acts', {}).get(aid, 0)
+        for aid, v in y.get('dealt', {}).items():
+            per[aid][2] += v; per[aid][3] += y.get('acts', {}).get(aid, 0)
+    p(f"\n### {label}（{a} 对 {b}，同队同种子配对 {len(ks)} 场）\n")
+    p('三态转移：' + '，'.join(f'{k} {v}' for k, v in sorted(flips.items())))
+    if dt: p(f"\n两边都赢的 {len(dt)} 场回合差（{a}−{b}）：中位 {med(dt)}，均值 {statistics.mean(dt):.2f}，范围 {min(dt)}～{max(dt)}")
+    rows = []
+    for aid, (d1, n1, d0, n0) in per.items():
+        if n1 and n0 and d0 > 0:
+            rows.append((int(aid), d1 / n1, d0 / n0, (d1 / n1) / (d0 / n0)))
+    if rows:
+        p('\n每人每次出手打掉的敌人血（含追击／连击；被血量夹住的会偏低）：\n')
+        p('| 角色 | 档 | 定位 | ' + a + ' | ' + b + ' | 比 |')
+        p('|---|---|---|---|---|---|')
+        for aid, x1, x0, r in sorted(rows, key=lambda t: -t[3]):
+            tier = BL.get(str(aid), {}).get('tier', '')
+            p(f"| {nm(aid)} | {tier} | {role(aid)} | {x1:,.0f} | {x0:,.0f} | {r:.3f} |")
+main = load_modes('五档')
+abl = load_modes('消融')
+both = dict(abl); both.update({('main_' + k): v for k, v in main.items()})
+table(main, 'B1 五档基准队主网格（31～36 层，35／36 四线全打）', ['full_uncap', 'bare_cap'])
+paired(main, 'full_uncap', 'bare_cap', 'B2 养成线叠满（拆顶后）对 D271 原配装（现网旧顶）')
+table(abl, 'B3 消融网格（35／36 层轮线）', ['full_cap', 'no_lianji', 'no_yingyuan', 'yingyuan_multi', 'jinran', 'armor_final'])
+# 消融对照用主网格 full_uncap 里同键的场（35/36 轮线那一条在主网格里也有）
+ref = main.get('full_uncap', {})
+for m, lab in [('full_cap', 'B4 拆顶：旧顶开（full_cap）对拆顶（full_uncap）'), ('no_lianji', 'B5 道法连击：去掉 对 有'),
+               ('no_yingyuan', 'B6 映元：去掉 对 有'), ('yingyuan_multi', 'B7 映元限次：不限 对 限'), ('jinran', 'B8 法宝浸染器灵稳档：开 对 关'),
+               ('armor_final', 'B9 事项 94 防具单件元素伤终态：终态 1～3% 对 现行 5～20%')]:
+    if m in abl:
+        paired({m: abl[m], 'full_uncap': ref}, m, 'full_uncap', lab)
+# 防具元素增幅持有量
+am = defaultdict(list)
+for k, c in ref.items():
+    for row in c.get('prep', {}).get('armor_amp', []):
+        tot = max(row['amp'].values()) if row['amp'] else 0
+        am[k[0]].append((row['pieces'], tot))
+if am:
+    p('\n### B10 D271 配装里普通防具本体元素增幅（单系最大合计、未缩，件数）\n')
+    for tpl in sorted(am, key='XABCD'.find):
+        xs = am[tpl]
+        p(f"- {tpl}：人次 {len(xs)}，带表内防具件数中位 {med([x[0] for x in xs])}，单系合计中位 {med([x[1] for x in xs])}%、最高 {max(x[1] for x in xs)}%")
+
+# ---------- C 里副本 ----------
+inner = load_modes('里副本')
+if inner:
+    p('\n## C 七印里副本（33 层配装，三战连打）\n')
+    p('| 模式 | 档 | 印 | 规则 | 通关/有效 | 总回合中位 | 首领回合中位 |')
+    p('|---|---|---|---|---|---|---|')
+    for m in sorted(inner):
+        g = defaultdict(list)
+        for k, c in inner[m].items():
+            g[(k[0], k[5])].append(c)
+        for (tpl, seal) in sorted(g, key=lambda x: ('XABCD'.find(x[0]), x[1])):
+            cs = g[(tpl, seal)]; kept = [c for c in cs if c['state'] != 'aborted']
+            w = [c for c in kept if c['state'] == 'won']
+            p(f"| {m} | {tpl} | {seal} | {cs[0].get('rule','')} | {len(w)}/{len(kept)} | {med([c['turns'] for c in kept])} | {med([c['boss_turns'] for c in w])} |")
+
+# ---------- D 武器 ----------
+p('\n## D 破印兵器／七印武器单人木桩（T773 口径，同级普通不朽＝1.00）\n')
+for f in sorted(glob.glob(os.path.join(HERE, '武器_t773bench/*.log'))):
+    for line in open(f, encoding='utf-8', errors='replace'):
+        if line.startswith('T773|'):
+            p('- `' + line.strip() + '`')
+open(os.path.join(HERE, '汇总_输出.md'), 'w').write('\n'.join(OUT) + '\n')
+print('\n'.join(OUT[:12]))

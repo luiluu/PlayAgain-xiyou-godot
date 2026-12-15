@@ -1,0 +1,11 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+VP_TEST_MODE|entry=t773_breaker_bench|real=false|isolated=false
+T773|dunfeng|嘤嘤怪|||seal=0.694(atk10370 cri2.38 acts12 n0) seal_off=0.981(atk10370 cri2.38 acts12 n0) normal=1.000(atk8563 cri3.08 acts12 n0) qiyin=1.015(atk12034 cri2.38 acts12 n0) qiyin_fix=1.015(atk12034 cri2.38 acts12 n0) qiyin_same=1.100(atk11461 cri2.38 acts12 n0)
+T773|dunfeng|嘤嘤怪|hui|magic_tower|seal=1.189(atk10370 cri2.38 acts12 n0) seal_off=0.981(atk10370 cri2.38 acts12 n0) normal=1.000(atk8563 cri3.08 acts12 n0) qiyin=1.005(atk12034 cri2.38 acts12 n0) qiyin_fix=1.005(atk12034 cri2.38 acts12 n0) qiyin_same=1.091(atk11461 cri2.38 acts12 n0)
+T773|dunfeng|嘤嘤怪|mo|silence|seal=0.645(atk10370 cri2.38 acts12 n6) seal_off=0.912(atk10370 cri2.38 acts12 n6) normal=1.000(atk8563 cri3.08 acts12 n6) qiyin=0.977(atk12034 cri2.38 acts12 n6) qiyin_fix=0.977(atk12034 cri2.38 acts12 n6) qiyin_same=1.048(atk11461 cri2.38 acts12 n6)
+T773|dunfeng|头柱|||seal=0.943(atk10377 cri1.54 acts12 n12) seal_off=1.332(atk10377 cri1.54 acts12 n12) normal=1.000(atk8570 cri2.24 acts12 n11) qiyin=1.057(atk12041 cri1.54 acts12 n12) qiyin_fix=1.057(atk12041 cri1.54 acts12 n12) qiyin_same=1.110(atk11468 cri1.54 acts12 n12)
+T773|dunfeng|头柱|hui|magic_tower|seal=1.614(atk10377 cri1.54 acts12 n12) seal_off=1.332(atk10377 cri1.54 acts12 n12) normal=1.000(atk8570 cri2.24 acts12 n11) qiyin=1.046(atk12041 cri1.54 acts12 n12) qiyin_fix=1.046(atk12041 cri1.54 acts12 n12) qiyin_same=1.101(atk11468 cri1.54 acts12 n12)
+T773|dunfeng|头柱|mo|silence|seal=0.934(atk10377 cri1.54 acts12 n12) seal_off=1.320(atk10377 cri1.54 acts12 n12) normal=1.000(atk8570 cri2.24 acts12 n12) qiyin=1.048(atk12041 cri1.54 acts12 n12) qiyin_fix=1.048(atk12041 cri1.54 acts12 n12) qiyin_same=1.100(atk11468 cri1.54 acts12 n12)
+T773_DONE
+EXIT 0
