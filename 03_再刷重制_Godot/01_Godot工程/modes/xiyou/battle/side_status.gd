@@ -293,8 +293,12 @@ func _paint_now(c: XMVCanvas) -> void:
 	if info != "":
 		c.text(info, ox + GUYU_SPLIT, 6, NAME_W - GUYU_SPLIT, "right", GUYU_COLOR, GUYU_FS, LH)
 	# HP / MP / TP
-	_param(c, ox + 8 + PAD, 28, "HP", v.hp, v.mhp, XUI.GAUGES.hp, _hp_color(), true)
-	_shield(c, ox + 8 + PAD, 28, v)
+	var shield := float(v.get("shield", 0.0)) + float(v.get("guyu_shield", 0.0))
+	var shield_label := "盾" + shield_text(shield) if shield > 0.0 else ""
+	var shield_width := c.text_width(shield_label, 12) + 10.0 if shield_label != "" else 0.0
+	_param(c, ox + 8 + PAD, 28, "HP", v.hp, v.mhp, XUI.GAUGES.hp, _hp_color(), true, shield_width)
+	if shield_label != "":
+		_shield(c, ox + 8 + PAD, 28, v, shield, shield_label)
 	_param(c, ox + 16 + PAD, 50, "MP", v.mp, v.mmp, XUI.GAUGES.mp, XUI.TEXT, true)
 	_param(c, ox + 24 + PAD, 72, "TP", v.tp, v.mtp, XUI.GAUGES.tp, XUI.TEXT, false)
 
@@ -321,14 +325,10 @@ func _v_now() -> Dictionary:
 		"shield": actor.shield, "guyu_shield": XGuyu.shield_of(actor), "guyu_text": XGuyu.status_text(actor)}
 
 
-func _shield(c: XMVCanvas, x: float, y: float, v: Dictionary) -> void:
-	var s := float(v.get("shield", 0.0)) + float(v.get("guyu_shield", 0.0))
-	if s <= 0.0:
-		return
+func _shield(c: XMVCanvas, x: float, y: float, v: Dictionary, s: float, label: String) -> void:
 	var seg := shield_segment(v.hp, v.mhp, s, x)
 	if seg.y > seg.x:
 		c.draw_rect(Rect2(seg.x, y + LH - 6.0, seg.y - seg.x, 6.0), SHIELD_SEG)
-	var label := "盾" + shield_text(s)
 	c.text(label, x + c.text_width("HP", FS) + 6.0, y, c.text_width(label, 12) + 4.0, "left", SHIELD_COLOR, 12, LH, 1.0, 1.0, Vector2.ZERO, SHIELD_OUTLINE)
 
 
@@ -340,6 +340,9 @@ static func shield_segment(hp: float, mhp: float, s: float, x: float) -> Vector2
 
 ## formatShieldText：一万起按 万／亿／兆／京／垓／秭／穰／沟／涧／正／载 取一位小数，以下取整
 static func shield_text(value: float) -> String:
+	var large := XXiyouNumber.scientific_override(value)
+	if large != "":
+		return large
 	const UNITS := [[1e44, "载"], [1e40, "正"], [1e36, "涧"], [1e32, "沟"], [1e28, "穰"], [1e24, "秭"], [1e20, "垓"],
 		[1e16, "京"], [1e12, "兆"], [1e8, "亿"], [1e4, "万"]]
 	for u in UNITS:
@@ -348,24 +351,30 @@ static func shield_text(value: float) -> String:
 	return XMenu.int_text(floorf(value))
 
 
-func _param(c: XMVCanvas, x: float, y: float, label: String, cur: float, mx: float, colors: Array, color: Color, with_max: bool) -> void:
+func _param(c: XMVCanvas, x: float, y: float, label: String, cur: float, mx: float, colors: Array, color: Color, with_max: bool, shield_width := 0.0) -> void:
 	c.gauge(x, y, GAUGE_W, cur / mx if mx > 0 else 0.0, colors[0], colors[1], LH)
 	c.text(label, x, y, 44, "left", XUI.SYSTEM, FS, LH)
 	if not with_max:
 		c.text(XMenu._group(cur), x + GAUGE_W - 64, y, 64, "right", color, FS, LH)
 		return
 	# YEP drawCurrentAndMax
-	var vw := c.text_width(XMenu._group(mx), FS)
+	var current := XXiyouNumber.grouped(cur)
+	var maximum := XXiyouNumber.grouped(mx)
+	var vw := c.text_width(maximum, FS)
+	var label_end := x + c.text_width("HP", FS)
+	if XXiyouNumber.large(cur) != "" or XXiyouNumber.large(mx) != "":
+		label_end += shield_width + 4.0
+		vw = minf(maxf(vw, c.text_width(current, FS)), maxf(x + GAUGE_W - label_end, 1.0))
 	var sw := c.text_width("/", FS)
 	var x1 := x + GAUGE_W - vw
 	var x2 := x1 - sw
 	var x3 := x2 - vw
-	if x3 >= x + c.text_width("HP", FS):
-		c.text(XMenu._group(cur), x3, y, vw, "right", color, FS, LH)
+	if x3 >= label_end:
+		c.text(current, x3, y, vw, "right", color, FS, LH)
 		c.text("/", x2, y, sw, "right", XUI.TEXT, FS, LH)
-		c.text(XMenu._group(mx), x1, y, vw, "right", XUI.TEXT, FS, LH)
+		c.text(maximum, x1, y, vw, "right", XUI.TEXT, FS, LH)
 	else:
-		c.text(XMenu._group(cur), x1, y, vw, "right", color, FS, LH)
+		c.text(current, x1, y, vw, "right", color, FS, LH)
 
 
 func _hp_color() -> Color:

@@ -415,9 +415,9 @@ static func compare_columns(c: XMVCanvas) -> Array:
 	return [pad, cur_x, value_w, arrow_x, arrow_w, next_x, maxf(1.0, right - next_x)]
 
 
-static func compare_text(before: int, after: int) -> String:
+static func compare_text(before: float, after: float) -> String:
 	var diff := after - before
-	return XMenu._group(after) + (" (%s%s)" % ["+" if diff > 0 else "", XMenu._group(diff)] if diff != 0 else "")
+	return XXiyouNumber.grouped(after) + (" (%s%s)" % ["+" if diff > 0 else "", XXiyouNumber.grouped(diff)] if diff != 0 else "")
 
 
 static func paint_compare(c: XMVCanvas, a: XActor, temp: XActor) -> void:
@@ -428,12 +428,12 @@ static func paint_compare(c: XMVCanvas, a: XActor, temp: XActor) -> void:
 		c.draw_rect(Rect2(1, y + 1, c.size.x - 2, LH - 2), Color(XUI.GAUGE_BACK, XUI.DIM.a))
 		var pname: String = str(names[i]) if i < names.size() else XMenu.PARAM_NAMES[i]
 		c.text(pname, col[0], y, minf(floorf(c.size.x * 0.28), COMPARE_NAME_W), "left", XUI.SYSTEM, XUI.FONT_SIZE, LH)
-		var before := int(a.param(i))
-		c.text(XMenu._group(before), col[1], y, col[2], "right", XUI.TEXT, XUI.FONT_SIZE, LH)
+		var before := XXiyouNumber.display_int(a.param(i))
+		c.text(XXiyouNumber.grouped(before), col[1], y, col[2], "right", XUI.TEXT, XUI.FONT_SIZE, LH)
 		c.text("→", col[3], y, col[4], "center", XUI.SYSTEM, XUI.FONT_SIZE, LH)
 		if temp == null:
 			continue
-		var after := int(temp.param(i))
+		var after := XXiyouNumber.display_int(temp.param(i))
 		var color := XUI.POWER_UP if after > before else (XUI.POWER_DOWN if after < before else XUI.TEXT)
 		c.text(compare_text(before, after), col[5], y, col[6], "right", color, XUI.FONT_SIZE, LH)
 

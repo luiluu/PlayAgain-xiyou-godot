@@ -96,6 +96,11 @@ var _heal_color := false  # customPopup 格式 1
 
 ## LGP 的数字缩写（万/亿/兆/京/垓/秭/穰，保留两位小数，去掉多余的 0）
 static func format_number(value: float) -> String:
+	var large := XXiyouNumber.scientific_override(value)
+	if large != "":
+		return large
+	if not XTianqi.active(XState.current) and value <= -XXiyouNumber.THRESHOLD:
+		return "-" + format_number(-value)
 	var units := [[1e8, 1e4, "万"], [1e12, 1e8, "亿"], [1e16, 1e12, "兆"], [1e20, 1e16, "京"], [1e24, 1e20, "垓"], [1e28, 1e24, "秭"]]
 	for u in units:
 		if value < u[0]:
@@ -202,7 +207,9 @@ func _draw() -> void:
 	var c: Array = COLORS["hp_heal"] if kind == "custom" and _heal_color else COLORS[kind]
 	draw_set_transform(Vector2(_x, _y), 0.0, Vector2(_scale * sx, _scale))
 	# 位图左边在 −宽/2（锚点 0.5）；横向压缩时文字坐标要除回去
-	var pos := Vector2(-bw * 0.5 / sx, -h * ay + base)
+	# 大数飘字上提，给敌人的常驻名字和血条留出一行。
+	var lift := 32.0 if not on_actor and kind in ["hp", "mp", "crit"] and text.contains("×10") else 0.0
+	var pos := Vector2(-bw * 0.5 / sx, -h * ay + base - lift)
 	draw_string_outline(_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, 1, Color(c[1], _alpha))
 	draw_string(_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color(c[0], _alpha))
 	draw_set_transform(Vector2.ZERO)

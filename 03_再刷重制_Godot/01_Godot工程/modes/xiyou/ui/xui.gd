@@ -54,7 +54,7 @@ static func skin() -> Texture2D:
 static func font() -> Font:
 	if XUiSkin.GLOBAL_FONT and XUiSkin.on():  # 新皮肤的全局换字（第 0 期默认关，见 XUiSkin）
 		return XUiSkin.font("body")
-	return GameFont.current()
+	return GameFont.current() if XTianqi.active(XState.current) else GameFont.xiyou()
 
 
 static func theme() -> Theme:
@@ -333,7 +333,14 @@ static func param_gauge(caption: String, value: float, max_value: float, kind: S
 	var col := TEXT
 	if kind == "hp":
 		col = DEATH if value <= 0.0 else (CRISIS if value < max_value / 4.0 else TEXT)
-	var num := label("%d / %d" % [value, max_value] if w >= 150 else "%d" % value, size, col)
+	var current := XXiyouNumber.large(value)
+	if current == "":
+		current = "%d" % value
+	var text := current
+	if w >= 150:
+		var maximum := XXiyouNumber.large(max_value)
+		text += " / " + (maximum if maximum != "" else "%d" % max_value)
+	var num := label(text, size, col)
 	num.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	num.position = Vector2(0, -4)
 	num.size = Vector2(w, size + 4)

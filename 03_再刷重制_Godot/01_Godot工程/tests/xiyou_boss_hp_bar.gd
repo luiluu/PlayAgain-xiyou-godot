@@ -60,9 +60,9 @@ func _run() -> void:
 	check("layout_bottom", XBossHpBar.layout_bottom() == 123.5)
 	check("panel_anchor", XBossHpBar.layout_bottom() + 8.0 == 131.5)
 	# 3. 数字格式（refresh_hp_number 的单位与小数位规则）
-	var cases := {0.0: "0", 1.0: "1", 9999.0: "9999", 10000.0: "1万", 12345.0: "1.23万", 123456.0: "12.35万", 1234567.0: "123.5万",
-		12345678.0: "1235万", 99999999.0: "10000万", 100000000.0: "1亿", 150000000.0: "1.5亿", 1234500000.0: "12.35亿",
-		1000000000000.0: "1兆", 5.0e16: "5京", 1.0e20: "10000京", 11250.0: "1.13万", 20000.0: "2万", 100500.0: "10.05万"}
+	var cases := {0.0: "0", 1.0: "1", 9999.0: "9999", 10000.0: "1万", 12345.0: "1.23万", 123456.0: "12.35万", 1234567.0: "1.23×10⁶",
+		12345678.0: "1.23×10⁷", 99999999.0: "1.00×10⁸", 100000000.0: "1.00×10⁸", 150000000.0: "1.50×10⁸", 1234500000.0: "1.23×10⁹",
+		1000000000000.0: "1.00×10¹²", 5.0e16: "5.00×10¹⁶", 1.0e20: "1.00×10²⁰", 11250.0: "1.13万", 20000.0: "2万", 100500.0: "10.05万"}
 	for v in cases:
 		check("fmt_%s" % v, XBossHpBar.format_number(v) == cases[v], [v, XBossHpBar.format_number(v)])
 	var frames_map := {"0": 0, "9": 9, "万": 10, "亿": 11, "兆": 12, "京": 13, ".": 14}
@@ -86,7 +86,7 @@ func _run() -> void:
 	check("number_climbs_from_zero", bar.hp_number > 0.0 and bar.hp_number < mhp, bar.hp_number)
 	steps(bar, 400)
 	check("number_reaches_hp", bar.hp_number == boss.hp, [bar.hp_number, boss.hp])
-	check("digits_match_number", "".join(bar.digits) == XBossHpBar.format_number(boss.hp), bar.digits)
+	check("digits_match_number", bar._large_text + "".join(bar.digits) == XBossHpBar.format_number(boss.hp), [bar._large_text, bar.digits])
 	var f0 := bar.flow
 	bar.step()
 	check("flow_4px", absf(bar.flow - f0 - 4.0) < 0.001 or bar.flow == 0.0, [f0, bar.flow])

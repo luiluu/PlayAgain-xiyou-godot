@@ -699,14 +699,16 @@ func _paint_enemy(c: XMVCanvas, e: XEnemy) -> void:
 		return
 	var w := maxf(ENEMY_GAUGE_W, sprites[e].width())
 	var x := 320.0 - w / 2.0
-	var y := 11.0
+	var large := XXiyouNumber.large(g.disp)
+	# 大数血量单独一行，避开正上方的敌人名和状态图标。
+	var y := 25.0 if large != "" else 11.0
 	var gy := y + 36 - 12 - 2
 	c.draw_rect(Rect2(x, gy, w, 12), Color(XUI.text_color(19), 160.0 / 255.0))
 	# 血条与数字都画显示值（drawActorHp 的 rate = _displayedValue / mhp）
 	var fill := maxf(0, floorf(w * g.disp / maxf(v.mhp, 1.0)) - 4)
 	if fill > 0:
 		c.gradient(Rect2(x + 2, gy + 2, fill, 8), XUI.text_color(20), XUI.text_color(21))
-	var num := XMenu._group(g.disp)
+	var num := XMenu._group(g.disp) if large == "" else large
 	if XSkin4A.text_on():  # 新界面 4A（A5）：血量数字垫深色胶囊底
 		var tw := c.text_width(num, 26)
 		XSkin4A.draw_text_backing(c, x + (w - tw) / 2.0, y + 26.0, tw, 26)
@@ -2417,10 +2419,10 @@ func _list_entry(a: XActor, e: Dictionary, items: bool) -> Dictionary:
 		if c.tp > 0:
 			row.costs.append({"text": "%sTP" % XMenu._group(c.tp), "color": XUI.text_color(29), "icon": 1268})
 		if c.mp > 0:
-			row.costs.append({"text": "%sMP" % XMenu._group(c.mp), "color": XUI.text_color(23), "icon": 1269})
+			row.costs.append({"text": "%sMP" % XXiyouNumber.grouped(c.mp), "color": XUI.text_color(23), "icon": 1269})
 		var hp := XBattleLogic.skill_hp_cost(a, e)
 		if hp > 0:
-			row.costs.append({"text": "%sHP" % XMenu._group(hp), "color": XUI.text_color(18), "icon": 1266})  # YEP drawHpCost
+			row.costs.append({"text": "%sHP" % XXiyouNumber.grouped(hp), "color": XUI.text_color(18), "icon": 1266})  # YEP drawHpCost
 		var custom := XSkillScene.custom_cost_row(e, XBattleList.FS)  # YEP drawCustomDisplayCost（Olivia 缩放后的标准字号）
 		if not custom.is_empty():
 			row.costs.append(custom)

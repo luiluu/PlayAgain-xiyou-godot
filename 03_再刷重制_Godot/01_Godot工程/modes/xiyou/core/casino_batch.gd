@@ -176,13 +176,13 @@ static func finish(reason: String) -> void:
 	var title: String = se.rules.title
 	if se.used > 0:
 		var change := points - int(se.points)
-		var text := "%s完成：%d/%d%s%s\n二阶段 %d 次，欧皇达标 %d 次%s\n积分 %d → %d（变化 %s%d）；剩余券 %d%s" % [title, se.used,
+		var text := "%s完成：%d/%d%s%s\n二阶段 %d 次，欧皇达标 %d 次%s\n积分 %s → %s（变化 %s%s）；剩余券 %d%s" % [title, se.used,
 			se.requested, se.rules.unit, "（共 %d 抽）" % (se.used * cost) if se.mode == "twenty" else "", se.second, se.proof,
-			"（新获欧皇之证）" if se.new_proof else "", se.points, points, "+" if change >= 0 else "", change, stock(s),
+			"（新获欧皇之证）" if se.new_proof else "", XXiyouNumber.integer(int(se.points)), XXiyouNumber.integer(points), "+" if change >= 0 else "", XXiyouNumber.integer(change), stock(s),
 			"" if reason == "完成" else "\n停止原因：" + reason]
 		se.parent.pending_lines.append_array(text.split("\n"))
 	elif notify_unstarted and reason != "取消":
-		se.parent.pending_lines.append_array([title + "未开始：" + reason, "积分 %d；剩余券 %d" % [points, stock(s)]])
+		se.parent.pending_lines.append_array([title + "未开始：" + reason, "积分 %s；剩余券 %d" % [XXiyouNumber.integer(points), stock(s)]])
 
 
 static func _party_proof(s: XState) -> bool:

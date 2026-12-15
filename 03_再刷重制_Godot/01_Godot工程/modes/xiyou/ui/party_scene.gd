@@ -191,8 +191,11 @@ static func _value(c: XMVCanvas, label: String, cur: float, mx: float, x: float,
 	var cols: Array = XUI.GAUGES[kind]
 	c.gauge(x, y, w, cur / maxf(mx, 1.0), cols[0], cols[1])
 	c.text(label, x, y, 44, "left", XUI.SYSTEM)
-	var vw := c.text_width(XMenu._group(mx))
-	c.text(XMenu._group(cur), x + w - vw, y, vw, "right", color)
+	var current := XXiyouNumber.grouped(cur)
+	var vw := c.text_width(XXiyouNumber.grouped(mx))
+	if XXiyouNumber.large(cur) != "" or XXiyouNumber.large(mx) != "":
+		vw = minf(maxf(vw, c.text_width(current)), maxf(w - c.text_width(label) - 4.0, 1.0))
+	c.text(current, x + w - vw, y, vw, "right", color)
 
 
 # ---- 操作 ----

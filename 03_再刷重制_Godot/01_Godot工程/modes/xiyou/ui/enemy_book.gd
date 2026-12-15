@@ -266,7 +266,9 @@ static func status_ops(e: XEnemy, all := true) -> Array:
 	var terms: Array = XDB.system().get("terms", {}).get("params", [])
 	for i in 8:
 		ops.append(_t(str(terms[i]) if i < terms.size() else "", x, y, HALF, XUI.SYSTEM))
-		ops.append(_t(UNKNOWN_DATA if hide else js_num(e.param(i)), x + HALF, y, HALF, XUI.TEXT, "right"))
+		var value := e.param(i) if not hide else 0.0
+		var amount := XXiyouNumber.large(value)
+		ops.append(_t(UNKNOWN_DATA if hide else js_num(value) if amount == "" else amount, x + HALF, y, HALF, XUI.TEXT, "right"))
 		y += LH
 	for r in XPARAM_ROWS:
 		ops.append(_t(r[0], x, y, HALF, XUI.SYSTEM))

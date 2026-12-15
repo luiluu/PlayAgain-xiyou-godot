@@ -410,7 +410,7 @@ func _paint_info(c: XMVCanvas) -> void:
 	XItemStatusPainter.paint(c, _current_rec())
 	var hint := ""
 	if _gear_sell_list():
-		hint = "已选%s，共 %s 金币｜确定：出售已选" % [marked_label(), XMenu._group(marked_gold())] if has_marks() else MARK_HINT
+		hint = "已选%s，共 %s 金币｜确定：出售已选" % [marked_label(), XXiyouNumber.grouped(marked_gold())] if has_marks() else MARK_HINT
 	elif _mode == "number" and NUM_INPUT:
 		hint = NUM_HINT + (("｜" + (NUM_MARK_OK_HINT if _number_mark else NUM_MARK_HINT)) if _number_markable() else "")
 	if hint != "":
@@ -698,7 +698,7 @@ func marked_gold() -> int:
 
 ## 玩家可见文字（待小A 审）：「已选装备 N 件、物品 N 个，共得 N 金币」，没有的那半不写
 func multi_rows() -> Array:
-	return [["已选%s，共得 %s 金币" % [marked_label(), XMenu._group(marked_gold())], false], ["出售已选", has_marks()],
+	return [["已选%s，共得 %s 金币" % [marked_label(), XXiyouNumber.grouped(marked_gold())], false], ["出售已选", has_marks()],
 		["清空选择", true], ["取消", true]]
 
 
@@ -785,12 +785,12 @@ func _paint_buy_price(c: XMVCanvas, e: Dictionary, y: float, w: float, a: float)
 	var ww := w
 	var base_price := int(e.rec.get("price", 0))
 	if base_price > 0:
-		_currency(c, XMenu._group(int(e.price)), 0, y, w, a)
+		_currency(c, XXiyouNumber.grouped(int(e.price)), 0, y, w, a)
 		ww -= _gold_width(c, base_price) + MC_PADDING
 	var r := XItemMarks.sell_rewards(e.item)
 	for v in _reversed(r.buy_vars.keys()):
 		var u := _var_unit(int(v))
-		ww = _alt_currency(c, XMenu._group(int(r.buy_vars[v])), u[0], u[1], y, ww, a) - MC_PADDING
+		ww = _alt_currency(c, _variable_number(int(v), int(r.buy_vars[v])), u[0], u[1], y, ww, a) - MC_PADDING
 	for id in _reversed(r.buy_items.keys()):
 		ww = _alt_currency(c, XMenu._group(int(r.buy_items[id])), "", int(XDB.rec("Items", int(id)).get("iconIndex", 0)), y, ww, a) - MC_PADDING
 
@@ -835,9 +835,9 @@ func _paint_number(c: XMVCanvas) -> void:
 	var item: Dictionary = e.get("item", e.rec)
 	var gold_on := XItemMarks.draws_gold(item)
 	if gold_on:
-		_currency(c, XMenu._group(gold), 0, y + LH, ww)
-		_currency(c, ("+" + XMenu._group(cost)) if _number_from == "sell" else XMenu._group(-cost), 0, y + LH * 2, ww)
-		_currency(c, XMenu._group(gold + (cost if _number_from == "sell" else -cost)), 0, y + LH * 3, ww)
+		_currency(c, XXiyouNumber.grouped(gold), 0, y + LH, ww)
+		_currency(c, ("+" + XXiyouNumber.grouped(cost)) if _number_from == "sell" else XXiyouNumber.grouped(-cost), 0, y + LH * 2, ww)
+		_currency(c, XXiyouNumber.grouped(gold + (cost if _number_from == "sell" else -cost)), 0, y + LH * 3, ww)
 		ww -= _gold_width(c, maxi(gold, cost + gold) * 100)
 	_paint_currency_columns(c, item, ww, y)
 
@@ -852,18 +852,26 @@ func _paint_currency_columns(c: XMVCanvas, item: Dictionary, ww: float, wy: floa
 	var items: Dictionary = r.items if sell else r.buy_items
 	for v in _reversed(vars.keys()):
 		var u := _var_unit(int(v))
-		ww = _currency_column(c, ww, wy, u[0], u[1], s.variable(int(v)), int(vars[v])) - MC_PADDING
+		ww = _currency_column(c, ww, wy, u[0], u[1], s.variable(int(v)), int(vars[v]), int(v) == XState.ECO_SCORE_VAR) - MC_PADDING
 	for id in _reversed(items.keys()):
 		ww = _currency_column(c, ww, wy, "", int(XDB.rec("Items", int(id)).get("iconIndex", 0)), s.item_count(int(id)), int(items[id])) - MC_PADDING
 
 
 ## drawVariablePrice／drawItemCostPrice：现有（分组）、增减（卖出「+」数量×单价不分组，买入 −数量×单价分组）、结算（分组）三行，
 ## 返回三行中最靠左的左缘
-func _currency_column(c: XMVCanvas, ww: float, wy: float, unit: String, icon: int, have: float, price: int) -> float:
+func _currency_column(c: XMVCanvas, ww: float, wy: float, unit: String, icon: int, have: float, price: int, is_points := false) -> float:
 	var add := price * _number * (1 if _number_from == "sell" else -1)
-	var fw := _alt_currency(c, XMenu._group(have), unit, icon, wy + LH, ww)
-	fw = minf(fw, _alt_currency(c, ("+" + str(add)) if add >= 0 and _number_from == "sell" else XMenu._group(add), unit, icon, wy + LH * 2, ww))
-	return minf(fw, _alt_currency(c, XMenu._group(have + add), unit, icon, wy + LH * 3, ww))
+	var fmt := XXiyouNumber.grouped if is_points else XMenu._group
+	var delta: String = fmt.call(add)
+	if add >= 0 and _number_from == "sell":
+		delta = "+" + (XXiyouNumber.integer(add) if is_points else str(add))
+	var fw := _alt_currency(c, fmt.call(have), unit, icon, wy + LH, ww)
+	fw = minf(fw, _alt_currency(c, delta, unit, icon, wy + LH * 2, ww))
+	return minf(fw, _alt_currency(c, fmt.call(have + add), unit, icon, wy + LH * 3, ww))
+
+
+static func _variable_number(id: int, value: float) -> String:
+	return XXiyouNumber.grouped(value) if id == XState.ECO_SCORE_VAR else XMenu._group(value)
 
 
 ## Window_Base.drawAltCurrency：字号 20；变量名（去掉 \I[n] 与 <<…>>）系统色右对齐，再往左 6 像素放图标，再往左是数值；返回剩余宽度
@@ -882,7 +890,7 @@ func _alt_currency(c: XMVCanvas, value: String, unit: String, icon: int, wy: flo
 
 ## getCoreGoldWidth：金钱图标 32＋数值宽＋4＋2（字号 Gold Font Size 20）
 static func _gold_width(c: XMVCanvas, value: int) -> float:
-	return 32 + c.text_width(XMenu._group(value), GOLD_FONT) + 4 + 2
+	return 32 + c.text_width(XXiyouNumber.grouped(value), GOLD_FONT) + 4 + 2
 
 
 static func _line(c: XMVCanvas, y: float) -> void:
@@ -936,7 +944,7 @@ func _paint_status(c: XMVCanvas) -> void:
 			c.text("-", 220 + 6, y, half - 12, "right", XUI.TEXT, 20, LH, XUI.DIM.a)
 			continue
 		var change := int(XTianqiGear.param_of(item, i)) - (int(XTianqiGear.param_of(cur, i)) if cur != null else 0)  # 期四装备八项（T104）
-		c.text(("+" if change > 0 else "") + XMenu._group(change), 220 + 6, y, half - 12, "right",
+		c.text(("+" if change > 0 else "") + XXiyouNumber.grouped(change), 220 + 6, y, half - 12, "right",
 			XItemStatusPainter.change_color(change), 20, LH, 1.0 if change != 0 else XUI.DIM.a)
 
 
@@ -962,11 +970,11 @@ func _paint_gold(c: XMVCanvas) -> void:
 	var vars: Dictionary = r.get("buy_vars" if _gold_buy else "vars", {})
 	var items: Dictionary = r.get("buy_items" if _gold_buy else "items", {})
 	if vars.is_empty() and items.is_empty() or int(item.get("price", 0)) > 0:
-		_currency(c, XMenu._group(s.gold), 6, 0, ww)
+		_currency(c, XXiyouNumber.grouped(s.gold), 6, 0, ww)
 		ww -= _gold_width(c, s.gold) + MC_PADDING
 	for v in _reversed(vars.keys()):
 		var u := _var_unit(int(v))
-		ww = _alt_currency_at(c, 6, XMenu._group(s.variable(int(v))), u[0], u[1], ww) - MC_PADDING
+		ww = _alt_currency_at(c, 6, _variable_number(int(v), s.variable(int(v))), u[0], u[1], ww) - MC_PADDING
 	for id in _reversed(items.keys()):
 		ww = _alt_currency_at(c, 6, XMenu._group(s.item_count(int(id))), "", int(XDB.rec("Items", int(id)).get("iconIndex", 0)), ww) - MC_PADDING
 
@@ -1003,22 +1011,22 @@ func _paint_status_default(c: XMVCanvas, members: Array, item: Dictionary) -> vo
 		var alpha := 1.0 if can else XUI.DIM.a
 		c.text(a.display_name(), pad + 220, y, c.size.x - pad, "left", XUI.TEXT, XUI.FONT_SIZE, LH, alpha)
 		if can:
-			var change := int(XTianqiGear.param_of(item, _param_id)) - _worst_equipped_param(a, int(item.etypeId), _param_id)  # 期四装备八项（T104）
-			c.text(("+" if change > 0 else "") + XMenu._group(change), pad, y, c.size.x - pad * 2, "right",
+			var change := XXiyouNumber.display_int(XTianqiGear.param_of(item, _param_id)) - _worst_equipped_param(a, int(item.etypeId), _param_id)  # 期四装备八项（T104）
+			c.text(("+" if change > 0 else "") + XXiyouNumber.grouped(change), pad, y, c.size.x - pad * 2, "right",
 				XItemStatusPainter.change_color(change), STAT_FONT, LH)
 		else:
 			c.text("Can't Equip", pad, y, c.size.x - pad, "right", XUI.TEXT, STAT_FONT, LH, alpha)
 
 
 ## currentEquippedItem：同类型装备栏里该属性最低的那件（没有为 0）
-static func _worst_equipped_param(a: XActor, etype: int, param_id: int) -> int:
-	var worst := 0
+static func _worst_equipped_param(a: XActor, etype: int, param_id: int) -> float:
+	var worst := 0.0
 	var found := false
 	var slots: Array = a.equip_slots()
 	for i in range(slots.size()):
 		if int(slots[i]) != etype or i >= a.equips.size() or a.equips[i] == null:
 			continue
-		var v := int(XTianqiGear.param_of(a.equips[i], param_id))  # 期四装备八项（T104）
+		var v := XXiyouNumber.display_int(XTianqiGear.param_of(a.equips[i], param_id))  # 期四装备八项（T104）
 		if not found or v < worst:
 			worst = v
 			found = true

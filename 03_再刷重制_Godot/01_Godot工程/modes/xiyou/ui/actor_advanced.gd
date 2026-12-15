@@ -238,7 +238,7 @@ func _paint_status(c: XMVCanvas) -> void:
 		var lx: float = cols[cell[1]]
 		var ly: float = y + LH * cell[2]
 		c.text(ATTR[cell[0]], lx, ly, cw, "left", XUI.SYSTEM)
-		c.text(str(roundi(a.param(cell[0]))), lx + XActorBook.js_width(ATTR[cell[0]] + "  ", XUI.FONT_SIZE), ly, cw)
+		c.text(XXiyouNumber.integer(roundf(a.param(cell[0]))), lx + XActorBook.js_width(ATTR[cell[0]] + "  ", XUI.FONT_SIZE), ly, cw)
 	c.text("当前值", cols[2], y, cw)
 	y += LH * 4
 	var r = XAdvance.row(s, a.actor_id)
@@ -283,7 +283,7 @@ func _item_name(c: XMVCanvas, item: Dictionary, x: float, y: float, width: float
 func _currency(c: XMVCanvas, value: int, x: float, y: float, width: float) -> void:
 	var unit := str(XDB.system().get("currencyUnit", ""))
 	var uw := minf(80.0, c.text_width(unit))
-	c.text(str(value) + unit, x + uw * 2.0 / 3.0, y, width - uw - 6)
+	c.text(XXiyouNumber.integer(value) + unit, x + uw * 2.0 / 3.0, y, width - uw - 6)
 	c.icon(GOLD_ICON, x, y)
 
 
@@ -756,7 +756,7 @@ func skin_confirm_body() -> String:
 	for p in r.items:
 		parts.append("%s ×%d" % [str(XDB.rec("Items", int(p[0])).get("name", "")), int(p[1])])
 	if int(r.gold) > 0:
-		parts.append("%s %s" % [str(XDB.system().get("currencyUnit", "")), XMenu._group(int(r.gold))])
+		parts.append("%s %s" % [str(XDB.system().get("currencyUnit", "")), XXiyouNumber.grouped(int(r.gold))])
 	return T_COST + "、".join(parts) if not parts.is_empty() else ""
 
 
@@ -795,7 +795,7 @@ func skin_card() -> Dictionary:
 			var have := s.item_count(int(p[0]))
 			lines.append(_req_line(str(XDB.rec("Items", int(p[0])).get("name", "")), have, int(p[1])))
 		lines.append(_req_line("等级", a.level, int(r.level), "Lv %d / %d" % [a.level, int(r.level)]))
-		lines.append(_req_line(unit, s.gold, int(r.gold), "%s / %s" % [XMenu._group(s.gold), XMenu._group(int(r.gold))]))
+		lines.append(_req_line(unit, s.gold, int(r.gold), "%s / %s" % [XXiyouNumber.grouped(s.gold), XXiyouNumber.grouped(int(r.gold))]))
 	if XTianqiGojoTrial.applies(s, a):
 		var tier := XAdvance.rank(s, a.actor_id) + 1
 		var ok_t := XTianqiGojoTrial.has_passed(s, tier)

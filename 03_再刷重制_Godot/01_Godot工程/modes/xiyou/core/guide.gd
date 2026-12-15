@@ -230,6 +230,9 @@ static func mult1(v: float) -> String:
 
 
 static func big_panel(v: float) -> String:
+	var large := XXiyouNumber.scientific_override(v)
+	if large != "":
+		return large
 	var a := absf(v)
 	if a >= 1e12:
 		return XZhenqi._fixed(v / 1e12, 1) + "万亿"

@@ -25,7 +25,11 @@ func _run() -> void:
 	XItemScene.DETAIL_V043 = false
 	XEnemy.force_roll = 100
 	_check("current_xiyou_font_loaded", GameFont.current() is FontFile and GameFont.current().has_char("游".unicode_at(0)))
-	_check("font_shared_with_entry", preload("res://core/menu_ui.gd").make_theme().default_font == XUI.theme().default_font)
+	var entry_font := preload("res://core/menu_ui.gd").make_theme().default_font
+	var xiyou_font := XUI.theme().default_font
+	_check("font_same_metrics_with_entry", entry_font == GameFont.current() and xiyou_font == GameFont.xiyou()
+		and xiyou_font.get_string_size("再刷西游 123") == entry_font.get_string_size("再刷西游 123")
+		and xiyou_font.has_char("⁶".unicode_at(0)))
 	var s := XState.new_game(3,1,[8,9,10])
 	var a := s.actor(1)
 	s.gain_gear("weapon",2,2)

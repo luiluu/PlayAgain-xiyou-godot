@@ -145,7 +145,8 @@ func _run() -> void:
 	# 最后是「画质设置」（XGraphics.ENABLED 关掉时不列）
 	# 再后面是「进战斗默认自动」（XBattleScene.AUTO_DEFAULT 关掉时不列）、「战斗站位」（XPartyFormation.ENABLED 关掉时不列）
 	var fx := (1 if XLobbyCorruption.ENABLED else 0) + (1 if XScreenScale.ENABLED else 0) + (1 if XGraphics.ENABLED else 0) + (1 if XBattleScene.AUTO_DEFAULT else 0) + (1 if XPartyFormation.ENABLED else 0)
-	var tail := XPartyFormation.KEY if XPartyFormation.ENABLED else "codexBattleAutoDefault" if XBattleScene.AUTO_DEFAULT else ("codexQuality" if XGraphics.ENABLED else ("codexScreenSmooth" if XScreenScale.ENABLED else "codexScreenFx"))
+	fx += 1  # 西游档「大数显示」排在画质之后。
+	var tail := XPartyFormation.KEY if XPartyFormation.ENABLED else "codexBattleAutoDefault" if XBattleScene.AUTO_DEFAULT else XXiyouNumber.KEY
 	# 「定向遇怪」（XEncounterTarget.ENABLED）把原版三行合成一行，少两行
 	var merged := 2 if XEncounterTarget.ENABLED else 0
 	fx += 1 if XConfigTransfer.ENABLED else 0  # T154「导入／导出配置」排在原版各项之后、画面类各项之前（不在最后，tail 不变）
