@@ -15,8 +15,10 @@ extends RefCounted
 ##   耐久修正  durability（线性项）＋ max_hp_of（非线性项按 T538 解锚 ÷(1−比例扣血)，机制超预算／50% 待判只标不压）
 ##   出伤      mech_dot／mech_focus_reserve（机制额度 M）→ x_min_of（直伤下限）→ solve_x（固定轨迹反解，lower bound）→ focus_m（D248 集火系数，不回头改 x）
 ##   爆发      solve_member（2.6.6：整招集中打一人超上限就封招再重解，最多三次，还超记「超额」）
-## 影子构建（shadow_of）：按认档（3.4）分组，从 Enemies 行动表、troop 强制页、skill_overrides.json（T609）拼固定轨迹；
-## 认不出、表里缺、语义没核的一律进待判清单，不猜。
+##   整回合    turn_burst 逐回合明细（封招后倍率＋解出的集火 m＋逐回合持续伤害）→ _aggregate 组、全场按回合相加判线；机制 80% 组级判（R1 P1-2）
+## 影子构建（shadow_of）：按认档（3.4）分组，从 Enemies 行动表、troop 强制页（walk_page 按分支走，R1 P1-1）、skill_overrides.json（T609）拼固定轨迹；
+## Q／R 换算读艰险 H／E，逐人参考队、A、G、S、L 读本档（R1 P2-2）；认不出、表里缺、语义没核的一律进待判清单，不猜；
+## 轨迹里有没支持的分支／阶段（变身、多管、认不出的条件）这只暂不出新值。
 
 static var ENABLED := false        # 影子模式总开关（默认关；关时不读表、不建对象）
 static var PILOT_ONLY := true      # 只在 pilot_floors（22、29）跑；关掉则 1～36 层都出影子
@@ -431,15 +433,21 @@ static func solve_x(traj: Dictionary, target: float, x_min: int, powers := {}) -
 ## p_turn[i][t]：第 t 回合第 i 人被挂上的概率（永久状态），已上身概率 1−Π(1−p)；每回合末扣一次
 static func mech_dot(pct: int, team: Array, p_turn: Array, turns: int) -> float:
 	var tot := 0.0
+	for v in mech_dot_turns(pct, team, p_turn, turns):
+		tot += float(v)
+	return tot / float(maxi(1, turns))
+
+
+## 逐回合：第 t 回合末这一项持续伤害对全队的期望实扣（R1 P1-2 整回合明细用；mech_dot＝它的回合平均）
+static func mech_dot_turns(pct: int, team: Array, p_turn: Array, turns: int) -> Array:
+	var per := _zeros(turns)
 	for i in team.size():
 		var miss := 1.0
-		var acc := 0.0
 		for t in turns:
 			var p := float(p_turn[i][t]) if t < p_turn[i].size() else 0.0
 			miss *= 1.0 - clampf(p, 0.0, 1.0)
-			acc += 1.0 - miss
-		tot += float(pct) / 100.0 * float(team[i].mhp) * acc / float(turns)
-	return tot
+			per[t] += float(pct) / 100.0 * float(team[i].mhp) * (1.0 - miss)
+	return per
 
 
 ## 机制额度·D248 集火预留：每次实扣 40% 目标最大生命（定值，和 x 无关）× 整场期望次数 ÷ 目标回合
@@ -479,8 +487,9 @@ static func burst_of(traj: Dictionary, skill: String, x: int, power_override := 
 	return float(sk.get("conc", 1)) * hit_damage(traj, sk, x, tgt, power_override) * mx / float(tgt.mhp) * 100.0
 
 
-## 整回合：轨迹里最重那一回合（直伤期望＋机制 mech_turn[t]）÷ E
-static func turn_burst(traj: Dictionary, x: int, mech_turn := [], e_total := -1.0) -> Dictionary:
+## 整回合（R1 P1-2）：逐回合伤害明细＝直伤（用爆发迭代后的 powers）＋D248 集火（用解出的 m，整招只打集火目标）＋机制 mech_turn[t]；
+## 返回最重那一回合 ÷ E 和逐回合明细 per_turn（组、全场按回合相加用）
+static func turn_burst(traj: Dictionary, x: int, mech_turn := [], e_total := -1.0, powers := {}, focus_ms := {}) -> Dictionary:
 	var team: Array = traj.get("team", [])
 	var e := e_total
 	if e <= 0.0:
@@ -491,13 +500,18 @@ static func turn_burst(traj: Dictionary, x: int, mech_turn := [], e_total := -1.
 	var per: Array = []
 	for t in n:
 		per.append(float(mech_turn[t]) if t < mech_turn.size() else 0.0)
+	var fi := int(traj.get("focus_idx", 0))
 	for u in traj.get("uses", []):
 		var sk: Dictionary = traj.skills.get(str(u.skill), {})
 		if sk.is_empty():
 			continue
 		var s := 0.0
-		for i in team.size():
-			s += float(u.sel[i]) * hit_damage(traj, sk, x, team[i])
+		if bool(sk.get("focus", false)):
+			s = hit_damage(traj, sk, x, team[fi], int(focus_ms.get(str(u.skill), 0)))
+		else:
+			var pw := int(powers.get(str(u.skill), -1))
+			for i in team.size():
+				s += float(u.sel[i]) * hit_damage(traj, sk, x, team[i], pw)
 		var pt: Array = u.get("per_turn", [])
 		for t in mini(n, pt.size()):
 			per[t] += float(pt[t]) * _mult(u, t) * s
@@ -511,19 +525,18 @@ static func turn_burst(traj: Dictionary, x: int, mech_turn := [], e_total := -1.
 ## 一名成员的出伤全流程（2.6.5 第 2～4 步＋2.6.6）：
 ##   out: 这名成员每回合出伤份额；mech: 每回合机制额度 M(e)（已含召唤出伤预留）；caps: [整招上限%, 整回合上限%]
 ## 返回 x、物攻魔攻、集火系数、改过的招式倍率、各种标记
-static func solve_member(traj: Dictionary, out: float, mech: float, caps: Array, exempt := []) -> Dictionary:
+## group_mode（影子按组解时传 true）：机制 80% 与整回合上限改由组级判（2.6.5 第 2 步 2.／4.），成员只出逐回合明细
+static func solve_member(traj: Dictionary, out: float, mech: float, caps: Array, exempt := [], mech_turn := [], e_total := -1.0, group_mode := false) -> Dictionary:
 	var flags: Array = []
 	var xm := x_min_of(traj)
 	flags.append_array(xm.flags)
 	if int(xm.x) < 0:
 		return {"x": -1, "flags": flags}
 	var target := out - mech
-	if out > 0.0 and mech >= out * float(rule("mech_over_pct", 80)) / 100.0:
+	if not group_mode and out > 0.0 and mech >= out * float(rule("mech_over_pct", 80)) / 100.0:
 		flags.append("机制超预算：M %.0f ≥ 出伤 %.0f 的 %d%%" % [mech, out, int(rule("mech_over_pct", 80))])
 	var powers := {}
 	var sx := solve_x(traj, target, int(xm.x), powers)
-	if bool(sx.get("at_min", false)) and target > 0.0 and target < float(sx.direct):
-		pass
 	if bool(sx.get("at_min", false)) and target <= float(sx.get("direct", 0.0)):
 		flags.append("直伤取下限 x_min")
 	var iters := 0
@@ -562,21 +575,23 @@ static func solve_member(traj: Dictionary, out: float, mech: float, caps: Array,
 		flags.append("超额：整招集中 %s 三次迭代后仍超 %d%%" % [str(still), int(cap1)])
 	flags.append_array(sx.flags)
 	var res := {"x": sx.x, "x_min": xm.x, "x_min_skill": xm.skill, "direct": sx.get("direct", 0.0), "target": target, "mech": mech,
-		"err_pct": sx.get("err_pct", 0.0), "powers": powers, "iters": iters, "flags": flags}
+		"err_pct": sx.get("err_pct", 0.0), "powers": powers, "iters": iters, "flags": flags, "at_min": bool(sx.get("at_min", false))}
 	if int(sx.x) > 0:
 		var st := stats_of(int(sx.x), int(traj.get("phi_atk", 50)))
 		res["atk"] = st.atk
 		res["mat"] = st.mat
+		var ms := {}
 		for k in traj.skills:
 			if bool(traj.skills[k].get("focus", false)):
 				var fm := focus_m(traj, k, int(sx.x))
 				res["focus_" + k] = fm
 				flags.append_array(fm.flags)
-		if caps.size() > 1:
-			var tb := turn_burst(traj, int(sx.x))
-			res["turn_burst"] = tb.pct
-			if tb.pct > float(caps[1]) + 1e-9:
-				flags.append("超额：最重一回合（第 %d 回合）%.1f%% E ＞ %d%%" % [tb.turn, tb.pct, int(caps[1])])
+				ms[k] = maxi(0, int(fm.m))
+		var tb := turn_burst(traj, int(sx.x), mech_turn, e_total, powers, ms)
+		res["turn_burst"] = tb.pct
+		res["turn_detail"] = tb.per_turn
+		if not group_mode and caps.size() > 1 and tb.pct > float(caps[1]) + 1e-9:
+			flags.append("超额：最重一回合（第 %d 回合）%.1f%% E ＞ %d%%" % [tb.turn, tb.pct, int(caps[1])])
 	return res
 
 
@@ -676,31 +691,127 @@ static func shadow_report(logic, s: XState) -> Dictionary:
 			pend.append({"idx": i, "what": fl})
 		rows.append(row)
 	rep.enemies = rows
-	var base := base_of(f, "jianxian")
+	# R1 P2-2：Q／R 换算用艰险 H／E 起点；逐人参考队、A、G、S、L 用本档实量（2.2「五档都实量」、2.6.1）
+	var base_j := base_of(f, "jianxian")
+	var base := base_of(f, dkey)
 	var q := coef("Q", dkey, f)
 	var r := coef("R", dkey, f)
 	var w := w_of(dkey)
 	var n := n_of(dkey)
-	if base.is_empty():
+	if base_j.is_empty():
 		pend.append({"idx": -1, "what": "基准线未量（E2）：%d 层艰险 base_line 缺，新值不出" % f})
 		return rep
-	if q < 0 or r < 0 or w <= 0 or n <= 0:
+	if base.is_empty():
+		pend.append({"idx": -1, "what": "基准线未量（E2）：%d 层本档（%s）base_line 缺，新值不出" % [f, dkey]})
+		return rep
+	var direct_e = table().get("difficulty", {}).get("floor_overrides", {}).get(str(f), {}).get(dkey, {}).get("E_direct", null)
+	if direct_e != null and not ((direct_e is int or direct_e is float) and float(direct_e) > 0.0):
+		pend.append({"idx": -1, "what": "直接实量 E_direct＝%s 无效（要正整数），新值不出" % str(direct_e)})
+		return rep
+	if q < 0 or (direct_e == null and r < 0) or w <= 0 or n <= 0:
 		pend.append({"idx": -1, "what": "难度系数未量（E2）：%s Q=%d R=%d W=%d N=%d" % [dkey, q, r, w, n]})
 		return rep
-	var h := float(base.get("H", 0))
-	var e_j := float(base.get("E", 0))
-	var u := unit_out(e_j, r, w, n)
-	var direct_e = table().get("difficulty", {}).get("floor_overrides", {}).get(str(f), {}).get(dkey, {}).get("E_direct", null)
+	var h := float(base_j.get("H", 0))
+	var e_j := float(base_j.get("E", 0))
+	var u: float
+	var e_now: float
 	if direct_e != null:
+		# 直接实量分支：U ＝ E本档实量 × W ÷ 100 ÷ N，不要 R
 		u = unit_out_direct(float(direct_e), w, n)
+		e_now = float(direct_e)
+		rep["branch"] = "direct"
+	else:
+		u = unit_out(e_j, r, w, n)
+		e_now = e_j * float(r) / 100.0
+		rep["branch"] = "seg_r"
 	rep["U"] = u
+	rep["E_now"] = e_now
 	# 分组
 	var groups := _make_groups(rows, guard_troop, dkey, f, base, h, q, u, pend)
 	rep.groups = groups
 	# 组内分、耐久、出伤
 	for g in groups:
-		_solve_group(logic, g, rows, f, dkey, base, n, pend)
+		_solve_group(logic, g, rows, f, dkey, base, n, pend, e_now)
+	_aggregate(rep, rows, groups, n, e_now, pend)
 	return rep
+
+
+## R1 P1-2：组、全场按回合归并（2.6.5 第 2 步 2.／3.／4.、2.6.6）。
+## 组 ΣM ≥ Σout×80% → 整组「机制超预算」；成员取 x_min 的超出量记进组；组的最重一回合照本组档的整回合上限判；
+## 全场最重一回合 ÷ E本档，超过在场最高档的整回合上限记「超额」。有成员没出明细的组／全场只报「合计不全」，不判。
+static func _aggregate(rep: Dictionary, rows: Array, groups: Array, n: int, e_now: float, pend: Array) -> void:
+	var field := _zeros(n)
+	var field_ok := true
+	var top_cap := -1
+	var top_rank := 999
+	var pri: Array = table().get("priority", [])
+	for g in groups:
+		var tk := _tier_key(str(g.tier))
+		var caps: Array = table().get("tiers", {}).get(tk, {}).get("burst", [100, 100])
+		var rank := pri.find(tk)
+		if rank >= 0 and rank < top_rank:
+			top_rank = rank
+			top_cap = int(caps[1])
+		var per := _zeros(n)
+		var ok := true
+		var sm := 0.0
+		var so := 0.0
+		var over := 0.0
+		var at_min: Array = []
+		for i in g.members:
+			var row: Dictionary = rows[i]
+			if not row.has("turn_detail"):
+				ok = false
+				continue
+			sm += float(row.mech)
+			so += float(row.out)
+			if bool(row.get("at_min", false)):
+				at_min.append(i)
+				over += maxf(0.0, float(row.direct) - float(row.target))
+			for t in n:
+				per[t] += float(row.turn_detail[t]) if t < row.turn_detail.size() else 0.0
+		g["mech_sum"] = sm
+		g["out_sum"] = so
+		g["xmin_over"] = over
+		if not ok:
+			field_ok = false
+			pend.append({"idx": -1, "what": "组「%s」有成员没出新值，组整回合与机制额度合计不全，不判" % str(g.tier)})
+			continue
+		var mech_over := so > 0.0 and sm >= so * float(rule("mech_over_pct", 80)) / 100.0
+		g["mech_over"] = mech_over
+		if mech_over:
+			pend.append({"idx": -1, "what": "机制超预算（组「%s」）：ΣM %.0f ≥ Σ出伤 %.0f 的 %d%%；成员取下限超出 %.0f" % [str(g.tier), sm, so, int(rule("mech_over_pct", 80)), over]})
+		elif not at_min.is_empty():
+			pend.append({"idx": -1, "what": "组「%s」没超预算但成员 %s 直伤取下限 x_min，超出 %.0f" % [str(g.tier), str(at_min), over]})
+		var best := 0
+		for t in n:
+			if per[t] > per[best]:
+				best = t
+		var pct: float = float(per[best]) / maxf(1e-9, e_now) * 100.0 if n > 0 else 0.0
+		g["turn_detail"] = per
+		g["turn_burst"] = {"turn": best + 1, "pct": pct, "cap": int(caps[1])}
+		if pct > float(caps[1]) + 1e-9:
+			pend.append({"idx": -1, "what": "超额：组「%s」最重一回合（第 %d 回合）%.1f%% E本档 ＞ %d%%" % [str(g.tier), best + 1, pct, int(caps[1])]})
+		for t in n:
+			field[t] += per[t]
+	if groups.is_empty():
+		return
+	if not field_ok:
+		rep["field"] = {"incomplete": true}
+		pend.append({"idx": -1, "what": "全场整回合合计不全（有组没出明细），不判"})
+		return
+	var fb := 0
+	for t in n:
+		if field[t] > field[fb]:
+			fb = t
+	var fpct: float = float(field[fb]) / maxf(1e-9, e_now) * 100.0 if n > 0 else 0.0
+	rep["field"] = {"turn": fb + 1, "pct": fpct, "cap": top_cap, "per_turn": field}
+	if top_cap > 0 and fpct > float(top_cap) + 1e-9:
+		pend.append({"idx": -1, "what": "超额：全场最重一回合（第 %d 回合）%.1f%% E本档 ＞ 在场最高档上限 %d%%" % [fb + 1, fpct, top_cap]})
+
+
+static func _tier_key(t: String) -> String:
+	return "elite" if t == "retinue" else t
 
 
 static func _make_groups(rows: Array, guard_troop: bool, dkey: String, f: int, base: Dictionary, h: float, q: int, u: float, pend: Array) -> Array:
@@ -722,7 +833,8 @@ static func _make_groups(rows: Array, guard_troop: bool, dkey: String, f: int, b
 			if t == "uncommon":
 				minion_tier = "uncommon"
 		else:
-			groups.append({"kind": "individual", "tier": t, "members": [int(row.idx)],
+			# R1 P2-1：组级修饰（亘古未有等）个体组也收
+			groups.append({"kind": "individual", "tier": t, "members": [int(row.idx)], "group_mods": _group_mods([row]),
 				"b_hp": group_hp(h, q, hp_turns(t, dkey)), "b_out": group_out(u, out_share(t))})
 	if not minion.is_empty():
 		var nn := mini(minion.size(), 5)
@@ -730,11 +842,7 @@ static func _make_groups(rows: Array, guard_troop: bool, dkey: String, f: int, b
 		if gv < 0:
 			pend.append({"idx": -1, "what": "群效率 G(%d,%d) 未量（E2）" % [f, nn]})
 			gv = 100
-		var gmods := []
-		for i in minion:
-			for m in rows[i].mods:
-				if not m in gmods:
-					gmods.append(m)
+		var gmods := _group_mods(minion.map(func(i): return rows[i]))
 		groups.append({"kind": "minion", "tier": minion_tier, "members": minion, "group_mods": gmods,
 			"b_hp": group_hp(h, q, hp_turns(minion_tier, dkey), gv), "b_out": group_out(u, out_share(minion_tier))})
 	if guard_idx >= 0:
@@ -752,14 +860,53 @@ static func _make_groups(rows: Array, guard_troop: bool, dkey: String, f: int, b
 			var cut := retinue_cut(gh, go, rh, ro, int(rule("retinue_cap_pct", 30)))
 			gh = cut.guard_hp
 			go = cut.guard_out
-			groups.append({"kind": "retinue", "tier": "retinue", "members": retinue, "b_hp": cut.ret_hp, "b_out": cut.ret_out, "capped": cut.capped})
-		groups.append({"kind": "guardian", "tier": "guardian", "members": [guard_idx], "b_hp": gh, "b_out": go})
+			groups.append({"kind": "retinue", "tier": "retinue", "members": retinue, "group_mods": _group_mods(retinue.map(func(i): return rows[i])), "b_hp": cut.ret_hp, "b_out": cut.ret_out, "capped": cut.capped})
+		groups.append({"kind": "guardian", "tier": "guardian", "members": [guard_idx], "group_mods": _group_mods([rows[guard_idx]]), "b_hp": gh, "b_out": go})
 	elif guard_troop and not retinue.is_empty():
 		pend.append({"idx": -1, "what": "守层者那场认不出守层者本体"})
 	return groups
 
 
-static func _solve_group(logic, g: Dictionary, rows: Array, f: int, dkey: String, base: Dictionary, n: int, pend: Array) -> void:
+## 行上的组级修饰（modifiers.level＝group 的才收；成员级不在这里）
+static func _group_mods(rs: Array) -> Array:
+	var out: Array = []
+	var md: Dictionary = table().get("modifiers", {})
+	for row in rs:
+		for m in row.get("mods", []):
+			if str(md.get(str(m), {}).get("level", "")) == "group" and not m in out:
+				out.append(m)
+	return out
+
+
+## R1 P2-1：启封异化的成员级修饰（2.6.2 第③步、3.3）：第一轮只换生命＝各线现行加血等价整数%，出伤 100。
+## 只读四线的 unit／tier_info；没认出加血倍率、或这一线还改了别的能力（狂暴全能力、瘟疫攻防、死亡借属性）的照旧报待判。
+static func alien_mod(logic, e) -> Dictionary:
+	var lines := [["war", XTianqiWarAlien], ["famine", XTianqiFamineAlien], ["plague", XTianqiPlagueAlien], ["death", XTianqiDeathAlien]]
+	for ln in lines:
+		var mod = ln[1]
+		if not mod.active(logic) or not mod.is_alien(logic, e):
+			continue
+		var u: Dictionary = mod.unit(logic, e)
+		var ti: Dictionary = mod.tier_info(str(u.get("tier", "")))
+		var hp = ti.get("hp", null)
+		var flags: Array = []
+		if not (hp is float or hp is int) or float(hp) <= 0.0:
+			return {"line": ln[0], "hp": -1, "out": 100, "flags": ["异化（%s 线 %s）加血倍率没认出，新值不出" % [ln[0], str(u.get("tier", ""))]], "block": true}
+		var m := float(hp)
+		var kind := str(u.get("kind", ""))
+		if ln[0] == "war" and kind == "berserk":
+			var ki: Dictionary = mod.kind_info(kind)
+			m *= float(ki.get("mult", [1.0])[int(u.get("idx", 0))])
+			flags.append("异化狂暴还乘全能力（出伤侧照旧，十.8 候选另拍板）")
+		elif ln[0] == "plague":
+			flags.append("瘟疫异化另改攻防（机制照旧，待验场）")
+		elif ln[0] == "death":
+			flags.append("死亡异化可能借属性（生命修饰按现行倍率、借来的基础待验场）")
+		return {"line": ln[0], "hp": roundi(m * 100.0), "out": 100, "flags": flags, "block": false}
+	return {}
+
+
+static func _solve_group(logic, g: Dictionary, rows: Array, f: int, dkey: String, base: Dictionary, n: int, pend: Array, e_now := -1.0) -> void:
 	var ms: Array = []
 	var shapes: Dictionary = table().get("shapes", {})
 	var gm_hp := 100
@@ -768,22 +915,37 @@ static func _solve_group(logic, g: Dictionary, rows: Array, f: int, dkey: String
 		var md: Dictionary = table().get("modifiers", {}).get(str(m), {})
 		gm_hp = roundi(float(gm_hp) * float(md.get("hp", 100)) / 100.0)
 		gm_out = roundi(float(gm_out) * float(md.get("out", 100)) / 100.0)
+	var alien_block := {}
 	for i in g.members:
 		var sh: Dictionary = shapes.get(str(rows[i].id), {})
 		var wdef := int(rule("head_weight", 200)) if str(rows[i].tier) == "uncommon" and str(g.kind) == "minion" else 100
-		ms.append({"w": int(sh.get("weight", wdef)), "hp": int(sh.get("hp", 100)), "atk": int(sh.get("atk", 100))})
+		var mem := {"w": int(sh.get("weight", wdef)), "hp": int(sh.get("hp", 100)), "atk": int(sh.get("atk", 100))}
+		var am := alien_mod(logic, logic.enemies[i])
+		if not am.is_empty():
+			rows[i]["alien"] = am
+			for fl in am.flags:
+				rows[i].flags.append(fl)
+				pend.append({"idx": i, "what": fl})
+			if bool(am.block):
+				alien_block[i] = true
+			else:
+				mem["mod_hp"] = int(am.hp)
+				mem["mod_out"] = int(am.out)
+		ms.append(mem)
 	var sp := split_group(int(g.b_hp), int(g.b_out), ms, gm_hp, gm_out)
 	g["split"] = sp
 	var team: Array = base.get("team", [])
 	if team.is_empty():
 		pend.append({"idx": -1, "what": "参考队逐人值未量（E2）"})
 		return
-	var tier_key := str(g.tier) if str(g.tier) != "retinue" else "elite"
-	var tdef: Dictionary = table().get("tiers", {}).get(tier_key if tier_key != "retinue" else "elite", {})
+	var tier_key := _tier_key(str(g.tier))
+	var tdef: Dictionary = table().get("tiers", {}).get(tier_key, {})
 	var caps: Array = tdef.get("burst", [100, 100])
-	var e_tot := 0.0
-	for m in team:
-		e_tot += float(m.mhp)
+	var e_tot := e_now
+	if e_tot <= 0.0:
+		e_tot = 0.0
+		for m in team:
+			e_tot += float(m.mhp)
 	for j in g.members.size():
 		var i: int = g.members[j]
 		var row: Dictionary = rows[i]
@@ -792,25 +954,38 @@ static func _solve_group(logic, g: Dictionary, rows: Array, f: int, dkey: String
 		for fl in tb.flags:
 			row.flags.append(fl)
 			pend.append({"idx": i, "what": fl})
+		row["pool"] = sp.hp[j]
+		row["out"] = sp.out[j]
+		row["e_total"] = e_tot
+		var block: Array = tb.get("block", [])
+		if alien_block.has(i):
+			block = block + ["异化成员修饰未认出"]
+		if not block.is_empty():
+			# 轨迹里有没支持的分支／阶段：不拿半条轨迹出数，这只暂不出新值（组、全场合计随之报不全）
+			for why in block:
+				row.flags.append(why)
+				pend.append({"idx": i, "what": "待判（暂不出新值）：" + str(why)})
+			continue
 		var dur := durability(tb.lin)
 		var mh := max_hp_of(int(sp.hp[j]), dur, float(tb.get("k_prop", 0.0)))
 		var mech := float(tb.mech)
-		var res := solve_member(tb.traj, float(sp.out[j]), mech, caps) if not tb.traj.uses.is_empty() else {"x": -1, "flags": ["轨迹空：没有可算的出伤招"]}
+		var res := solve_member(tb.traj, float(sp.out[j]), mech, [caps[0]], [], tb.mech_turn, e_tot, true) if not tb.traj.uses.is_empty() else {"x": -1, "flags": ["轨迹空：没有可算的出伤招"]}
 		for fl in mh.flags + res.flags:
 			row.flags.append(fl)
 			pend.append({"idx": i, "what": fl})
 		var r_t := r_tier(f, int(tdef.get("pass_offset", 0)))
 		var a_ref: Dictionary = base.get("A", {})
 		var sh: Dictionary = shapes.get(str(row.id), {})
+		# 魔法（2.7）：不进预算、给足＝max(现值, 轨迹期望耗蓝)，状态待判
+		var mmp_new := maxi(int(row.old.mmp), ceili(float(tb.get("mp_need", 0.0)) - 1e-9))
 		row["new"] = {
-			"mhp": mh.mhp, "atk": res.get("atk", null), "mat": res.get("mat", null),
+			"mhp": mh.mhp, "mmp": mmp_new, "atk": res.get("atk", null), "mat": res.get("mat", null),
 			"def": defense(float(a_ref.get("atk", 0)), r_t, int(sh.get("def", 100))),
 			"mdf": defense(float(a_ref.get("mat", 0)), r_t, int(sh.get("mdf", 100))),
 			"agi": roundi(float(base.get("S", 0)) * float(sh.get("speed", 100)) / 100.0),
 			"luk": roundi(float(base.get("L", 0))),
 		}
-		row["pool"] = sp.hp[j]
-		row["out"] = sp.out[j]
+		row["mmp_status"] = "待判：给足（现值与轨迹期望耗蓝 %.0f 取大）" % float(tb.get("mp_need", 0.0))
 		row["dur"] = dur
 		row["mech"] = mech
 		row["x"] = res.get("x", -1)
@@ -819,7 +994,11 @@ static func _solve_group(logic, g: Dictionary, rows: Array, f: int, dkey: String
 			if str(k).begins_with("focus_"):
 				row.focus[str(k).substr(6)] = res[k].m
 		row["turn_burst"] = res.get("turn_burst", null)
-		row["e_total"] = e_tot
+		if res.has("turn_detail"):
+			row["turn_detail"] = res.turn_detail
+			row["direct"] = float(res.get("direct", 0.0))
+			row["target"] = float(res.get("target", 0.0))
+			row["at_min"] = bool(res.get("at_min", false))
 
 
 ## 覆盖表查招（4.3 覆盖顺序 ① 敌人号＋招 ② 战斗档＋招 ③ 招默认 ④ 没有）
@@ -845,10 +1024,187 @@ static func _turn_ok(t: int, a: int, b: int) -> bool:
 	return t >= a and (t - a) % b == 0
 
 
+## 【R1 P1-1】事件页走查：照 MV 解释器语义走一页指令（111 条件分支／411 否则／412 结束、122 变量赋值、115 中止），
+## 页内随机赋值（122 操作数 2）按等概率拆成几个「世界」各走一遍，概率相乘；页内没赋值的变量、开关读开战时存档值（只读＝现行那条路）。
+## 339 强制行动按走到的概率记期望次数（四选一各 ¼、顶层 8111 单独 1 次、if／else 两侧互斥）；领域关着（XGuardianRework.domain_off）
+## 照 battle_event_runner._domain_off 过滤 DOMAIN_SKILLS，公共事件照 domain_keep 只留顶层 334。
+## 认不出的条件类型、循环／标签跳转、变身（336）不猜：记进 block，这只敌人暂不出新值。
+## 返回 {casts: {招号: 期望次数}, heal: 期望回满比例（0～1，按公共事件顶层 334 计）, ces: [{id, p}], block: [原因], notes: [原因], filtered: [招号]}
+static func walk_page(list: Array, idx: int, s: XState, domain_off := false) -> Dictionary:
+	var ctx := {"casts": {}, "heal": 0.0, "ces": [], "block": [], "notes": [], "filtered": [], "read": {}, "idx": idx, "s": s, "domain_off": domain_off, "worlds": 0}
+	_walk(list, 0, 1.0, {}, {}, ctx)
+	for id in ctx.read:
+		ctx.notes.append("条件读开战时%s（只读，现行那条路）" % str(ctx.read[id]))
+	return ctx
+
+
+const WALK_MAX_WORLDS := 256
+
+
+static func _skip_branch(list: Array, i: int) -> int:
+	var ind := int(list[i].get("indent", 0))
+	var j := i + 1
+	while j < list.size() and int(list[j].get("indent", 0)) > ind:
+		j += 1
+	return j
+
+
+static func _walk(list: Array, i: int, p: float, vars: Dictionary, br: Dictionary, ctx: Dictionary) -> void:
+	while i < list.size():
+		var c: Dictionary = list[i]
+		var code := int(c.get("code", 0))
+		var ind := int(c.get("indent", 0))
+		var pa: Array = c.get("parameters", [])
+		match code:
+			111:
+				var r = _walk_cond(pa, vars, ctx)
+				if r == null:
+					_block(ctx, "条件分支类型 %d（%s）没支持" % [int(pa[0]) if not pa.is_empty() else -1, str(pa)])
+					return
+				br[ind] = bool(r)
+				if not bool(r):
+					i = _skip_branch(list, i)
+					continue
+			411:
+				if bool(br.get(ind, true)):
+					i = _skip_branch(list, i)
+					continue
+			122:
+				var lo_id := int(pa[0])
+				var hi_id := int(pa[1])
+				var op := int(pa[2])
+				match int(pa[3]):
+					2:
+						var lo := int(pa[4])
+						var hi := int(pa[5])
+						var cnt := hi - lo + 1
+						ctx.worlds = int(ctx.worlds) + cnt
+						if cnt <= 0 or int(ctx.worlds) > WALK_MAX_WORLDS:
+							_block(ctx, "随机赋值 [%d,%d] 分支过多" % [lo, hi])
+							return
+						for v in range(lo, hi + 1):
+							var v2 := vars.duplicate()
+							for id in range(lo_id, hi_id + 1):
+								v2[id] = _var_op(op, _walk_var(id, v2, ctx, false), float(v))
+							_walk(list, i + 1, p / float(cnt), v2, br.duplicate(), ctx)
+						return
+					0, 1:
+						var val: Variant = float(pa[4]) if int(pa[3]) == 0 else _walk_var(int(pa[4]), vars, ctx, true)
+						for id in range(lo_id, hi_id + 1):
+							vars[id] = null if val == null else _var_op(op, _walk_var(id, vars, ctx, false), float(val))
+					_:
+						for id in range(lo_id, hi_id + 1):
+							vars[id] = null  # 游戏数据／脚本赋值：之后读到这个变量的条件不猜
+			339:
+				if int(pa[0]) == 0 and (int(pa[1]) == int(ctx.idx) or int(pa[1]) < 0):
+					var sid := int(pa[2])
+					if bool(ctx.domain_off) and XGuardianRework.DOMAIN_SKILLS.has(sid):
+						if not sid in ctx.filtered:
+							ctx.filtered.append(sid)
+					else:
+						ctx.casts[sid] = float(ctx.casts.get(sid, 0.0)) + p
+			117:
+				_walk_ce(int(pa[0]), p, ctx)
+			334:
+				if int(pa[0]) < 0 or int(pa[0]) == int(ctx.idx):
+					ctx.heal = float(ctx.heal) + p
+			336:
+				if int(pa[0]) == int(ctx.idx):
+					_block(ctx, "同槽变身（336 → 敌人 %d）：多阶段／多管没支持" % int(pa[1]))
+			115:
+				return
+			112, 113, 118, 119:
+				_block(ctx, "循环／标签跳转（指令 %d）没支持" % code)
+				return
+		i += 1
+
+
+static func _block(ctx: Dictionary, why: String) -> void:
+	if not why in ctx.block:
+		ctx.block.append(why)
+
+
+static func _var_op(op: int, old: Variant, v: float) -> Variant:
+	if old == null:
+		return null if op != 0 else v
+	var o := float(old)
+	match op:
+		0: return v
+		1: return o + v
+		2: return o - v
+		3: return o * v
+		4: return o / v if v != 0.0 else o
+		5: return fmod(o, v) if v != 0.0 else o
+	return null
+
+
+## 页内变量优先；页内没赋值的读开战时存档（record＝记进「读了哪些现行值」）
+static func _walk_var(id: int, vars: Dictionary, ctx: Dictionary, record := true) -> Variant:
+	if vars.has(id):
+		return vars[id]
+	var s: XState = ctx.s
+	var v := s.variable(id) if s != null else 0.0
+	if record:
+		ctx.read["v%d" % id] = "变量 %d＝%s" % [id, str(v)]
+	return v
+
+
+static func _walk_cond(pa: Array, vars: Dictionary, ctx: Dictionary) -> Variant:
+	if pa.is_empty():
+		return null
+	match int(pa[0]):
+		0:
+			var s: XState = ctx.s
+			var on := s.switch(int(pa[1])) if s != null else false
+			ctx.read["s%d" % int(pa[1])] = "开关 %d＝%s" % [int(pa[1]), "开" if on else "关"]
+			return on == (int(pa[2]) == 0)
+		1:
+			var v1 = _walk_var(int(pa[1]), vars, ctx)
+			var v2 = float(pa[3]) if int(pa[2]) == 0 else _walk_var(int(pa[3]), vars, ctx)
+			if v1 == null or v2 == null:
+				return null
+			var a := float(v1)
+			var b := float(v2)
+			match int(pa[4]):
+				0: return a == b
+				1: return a >= b
+				2: return a <= b
+				3: return a > b
+				4: return a < b
+				5: return a != b
+	return null
+
+
+## 页里调的公共事件：领域关着时照 domain_keep 只留顶层 334；顶层 334（全体或本人）记回满期望，
+## 公共事件里还有条件／强制／变身的不猜（进 block），别的只记一条「不进轨迹」
+static func _walk_ce(ce_id: int, p: float, ctx: Dictionary) -> void:
+	var lst: Array = XDB.rec("CommonEvents", ce_id).get("list", [])
+	if bool(ctx.domain_off) and XGuardianRework.DOMAIN_EVENTS.has(ce_id):
+		lst = XGuardianRework.domain_keep(lst)
+	var heal := false
+	for c in lst:
+		var code := int(c.get("code", 0))
+		var ind := int(c.get("indent", 0))
+		var pa: Array = c.get("parameters", [])
+		if code == 334 and (pa.is_empty() or int(pa[0]) < 0 or int(pa[0]) == int(ctx.idx)):
+			if ind == 0:
+				heal = true
+			else:
+				_block(ctx, "公共事件 %d 里条件回满没支持" % ce_id)
+		elif code == 339 and int(pa[0]) == 0 or code == 336:
+			_block(ctx, "公共事件 %d 里有强制行动／变身没支持" % ce_id)
+	if heal:
+		ctx.heal = float(ctx.heal) + p
+	ctx.ces.append({"id": ce_id, "p": p, "heal": heal})
+
+
 ## 从数据拼固定轨迹（只读）。常规行动：Enemies 行动表（评分窗口 max−3、权重 评分−(max−3)；条件只认 无条件／回合／血线，其余进待判）；
-## 强制行动：troop 页的回合条件、敌人血线条件（血线按耐久账线性计划估回合）；公共事件不进轨迹、进待判
+## 强制行动：troop 页按 walk_page 走分支（回合条件精确、血线条件按耐久账线性计划估回合）；公共事件只认顶层回满，其余进待判
 static func build_traj(logic, e: XEnemy, idx: int, tier: String, f: int, dkey: String, base: Dictionary, n: int, pool: int) -> Dictionary:
 	var flags: Array = []
+	var block: Array = []
+	var s: XState = logic.state
+	var dom_off := XGuardianRework.domain_off(logic)
 	var team: Array = []
 	for m in base.get("team", []):
 		team.append(m)
@@ -867,16 +1223,35 @@ static func build_traj(logic, e: XEnemy, idx: int, tier: String, f: int, dkey: S
 	var mech_items: Array = []
 	# 线性血量计划（耐久账）：先看有没有血线页的回满，再按池倍数算每回合掉多少
 	var troop := XDB.rec("Troops", int(logic.troop_id))
-	var hp_pages: Array = []
-	for p in troop.get("pages", []):
+	# 每页先走一遍分支（和回合、血量无关），血线页的回满按走到的概率进池倍数
+	var walks: Array = []
+	for pi in troop.get("pages", []).size():
+		var p: Dictionary = troop.pages[pi]
 		var c: Dictionary = p.get("conditions", {})
-		if bool(c.get("enemyValid", false)) and int(c.get("enemyIndex", -1)) == idx:
-			hp_pages.append(p)
-	for p in hp_pages:
-		for cmd in p.get("list", []):
-			if int(cmd.code) == 117:
-				lin.pool_add.append(100 - int(p.conditions.enemyHp))
-				flags.append("血线 %d%% 页公共事件 %d 按回满 %d%% 估（待验场）" % [int(p.conditions.enemyHp), int(cmd.parameters[0]), 100 - int(p.conditions.enemyHp)])
+		var wk := walk_page(p.get("list", []), idx, s, dom_off)
+		walks.append(wk)
+		var page_name := "troop 页 %d" % (pi + 1)
+		if wk.block.is_empty() and wk.casts.is_empty() and float(wk.heal) <= 0.0:
+			continue
+		if bool(c.get("actorValid", false)) or bool(c.get("switchValid", false)) or bool(c.get("turnEnding", false)):
+			if not wk.casts.is_empty() or float(wk.heal) > 0.0:
+				block.append("%s条件（角色／开关／回合末）没核，强制 %s 不进轨迹" % [page_name, str(wk.casts.keys())])
+			continue
+		for why in wk.block:
+			block.append("%s：%s" % [page_name, why])
+		for nt0 in wk.notes:
+			flags.append("%s %s" % [page_name, nt0])
+		for sid in wk.filtered:
+			flags.append("%s 强制 %d 照现行领域守卫过滤（DOMAIN_OFF）" % [page_name, int(sid)])
+		if float(wk.heal) > 0.0:
+			if bool(c.get("enemyValid", false)) and int(c.get("enemyIndex", -1)) == idx:
+				var add := float(wk.heal) * float(100 - int(c.enemyHp))
+				lin.pool_add.append(add)
+				flags.append("血线 %d%% 页回满（期望 %.2f 次）按池 +%.0f%% 估（待验场）" % [int(c.enemyHp), float(wk.heal), add])
+			elif bool(c.get("turnValid", false)) and int(c.get("turnA", 0)) <= 1 and int(c.get("turnB", 0)) == 0:
+				flags.append("%s 第 1 回合回满（满血，无效）" % page_name)
+			else:
+				block.append("%s 回合页回满没支持" % page_name)
 	var pool_mult := 100.0
 	for a in lin.pool_add:
 		pool_mult += float(a)
@@ -929,19 +1304,14 @@ static func build_traj(logic, e: XEnemy, idx: int, tier: String, f: int, dkey: S
 				if not casts.has(k):
 					casts[k] = _zeros(n)
 				casts[k][t - 1] += float(int(a.rating) - zero) / wsum
-	# 强制行动（troop 页）
-	for p in troop.get("pages", []):
+	# 强制行动（troop 页，按 walk_page 走到的期望次数）
+	for pi in troop.get("pages", []).size():
+		var p: Dictionary = troop.pages[pi]
 		var c: Dictionary = p.get("conditions", {})
-		var forced: Array = []
-		for cmd in p.get("list", []):
-			if int(cmd.code) == 339 and int(cmd.parameters[0]) == 0 and (int(cmd.parameters[1]) == idx or int(cmd.parameters[1]) < 0):
-				forced.append(int(cmd.parameters[2]))
-			elif int(cmd.code) == 117 and not bool(c.get("enemyValid", false)):
-				flags.append("回合页公共事件 %d 不进轨迹（待核）" % int(cmd.parameters[0]))
-		if forced.is_empty():
+		var wk: Dictionary = walks[pi]
+		if wk.casts.is_empty():
 			continue
 		if bool(c.get("actorValid", false)) or bool(c.get("switchValid", false)) or bool(c.get("turnEnding", false)):
-			flags.append("强制页条件（角色／开关／回合末）没核，强制 %s 不进轨迹" % str(forced))
 			continue
 		var turns_hit: Array = []
 		if bool(c.get("enemyValid", false)):
@@ -956,18 +1326,12 @@ static func build_traj(logic, e: XEnemy, idx: int, tier: String, f: int, dkey: S
 					turns_hit.append(t)
 					if int(p.get("span", 0)) == 0:
 						break
-		var dmg_forced := 0
-		for sid in forced:
-			var ov := override_of(e.enemy_id, tier, sid)
-			if str(ov.row.get("kind", "")) == "direct":
-				dmg_forced += 1
+		for sid in wk.casts:
 			var k2 := str(sid)
 			if not casts.has(k2):
 				casts[k2] = _zeros(n)
 			for t in turns_hit:
-				casts[k2][t - 1] += 1.0
-		if dmg_forced >= 2:
-			flags.append("强制页 %s 同页 %d 条伤害强制按逐条执行计（设计稿 4.6 写四选一，待核）" % [str(forced), dmg_forced])
+				casts[k2][t - 1] += float(wk.casts[sid])
 	# 招 → 轨迹技能
 	var mech_state: Dictionary = table().get("mechanics", {})
 	var n_atk := 0.0
@@ -1060,17 +1424,28 @@ static func build_traj(logic, e: XEnemy, idx: int, tier: String, f: int, dkey: S
 		phi = roundi(n_atk / (n_atk + n_mat) * 100.0)
 	var sh: Dictionary = table().get("shapes", {}).get(str(e.enemy_id), {})
 	traj.phi_atk = int(sh.get("phi_atk", phi))
-	# 机制额度 M
+	# 机制额度 M（整场每回合平均）＋逐回合机制明细 mech_turn（R1 P1-2：持续伤害按已上身概率逐回合；集火在 turn_burst 里按解出的 m 算，不在这里）
 	var mech := 0.0
+	var mech_turn := _zeros(n)
 	for stid in p_dot:
 		var pv: Array = dot_policy[stid]
+		var mt := mech_dot_turns(int(pv[0]), team, p_dot[stid], n)
+		for t in n:
+			mech_turn[t] += float(mt[t])
 		mech += mech_dot(int(pv[0]), team, p_dot[stid], n)
 		if str(pv[1]) == "d298_test_lower":
 			flags.append("持续伤害 %s 现行 %d%%（D298 调低数待测）按现值计" % [stid, int(pv[0])])
 	for it in mech_items:
 		if str(it.kind) == "focus":
 			mech += mech_focus_reserve(float(team[focus_idx].mhp), float(it.casts), n)
-	return {"traj": traj, "lin": lin, "mech": mech, "flags": flags, "k_prop": 0.0}
+	# 魔法（2.7 不进预算、给足）：轨迹上全部施放的期望耗蓝合计，报出待判
+	var mp_need := 0.0
+	for k in casts:
+		var tot_c := 0.0
+		for c in casts[k]:
+			tot_c += float(c)
+		mp_need += tot_c * float(XDB.rec("Skills", int(k)).get("mpCost", 0))
+	return {"traj": traj, "lin": lin, "mech": mech, "mech_turn": mech_turn, "flags": flags, "block": block, "k_prop": 0.0, "mp_need": mp_need}
 
 
 static func _zeros(n: int) -> Array:
@@ -1092,18 +1467,34 @@ static func report_markdown(reps: Array) -> String:
 			continue
 		if rep.has("U"):
 			lines.append("U（本档守层者每回合出伤）＝ %.1f" % float(rep.U))
+		if rep.has("E_now"):
+			lines.append("E本档（%s 分支）＝ %.0f" % [str(rep.get("branch", "")), float(rep.E_now)])
 		lines.append("")
-		lines.append("| # | 敌人 | 战斗档 | 生命池 | 出伤份额 | 耐久修正 | 机制 M | x | 旧 生命 | 新 生命 | 旧 攻 | 新 攻 | 旧 魔攻 | 新 魔攻 | 旧 防 | 新 防 | 旧 魔防 | 新 魔防 | 旧 敏捷 | 新 敏捷 | 集火系数 |")
-		lines.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+		lines.append("| # | 敌人 | 战斗档 | 生命池 | 出伤份额 | 耐久修正 | 机制 M | x | 旧 生命 | 新 生命 | 旧 魔法 | 新 魔法（待判） | 旧 攻 | 新 攻 | 旧 魔攻 | 新 魔攻 | 旧 防 | 新 防 | 旧 魔防 | 新 魔防 | 旧 敏捷 | 新 敏捷 | 旧 幸运 | 新 幸运 | 集火系数 |")
+		lines.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
 		for row in rep.enemies:
 			var nw = row.get("new", null)
 			var g := func(k): return "—" if nw == null or nw.get(k) == null else str(nw[k])
-			lines.append("| %d | %s | %s | %s | %s | %s | %s | %s | %d | %s | %d | %s | %d | %s | %d | %s | %d | %s | %d | %s | %s |" % [
+			lines.append("| %d | %s | %s | %s | %s | %s | %s | %s | %d | %s | %d | %s | %d | %s | %d | %s | %d | %s | %d | %s | %d | %s | %d | %s | %s |" % [
 				int(row.idx), str(row.name), str(row.tier), str(row.get("pool", "—")), str(row.get("out", "—")),
 				"%.0f" % float(row.dur) if row.has("dur") else "—", "%.0f" % float(row.mech) if row.has("mech") else "—", str(row.get("x", "—")),
-				int(row.old.mhp), g.call("mhp"), int(row.old.atk), g.call("atk"), int(row.old.mat), g.call("mat"),
-				int(row.old.def), g.call("def"), int(row.old.mdf), g.call("mdf"), int(row.old.agi), g.call("agi"),
+				int(row.old.mhp), g.call("mhp"), int(row.old.mmp), g.call("mmp"), int(row.old.atk), g.call("atk"), int(row.old.mat), g.call("mat"),
+				int(row.old.def), g.call("def"), int(row.old.mdf), g.call("mdf"), int(row.old.agi), g.call("agi"), int(row.old.luk), g.call("luk"),
 				str(row.get("focus", {})) if not row.get("focus", {}).is_empty() else "—"])
+		var gl: Array = []
+		for gg in rep.get("groups", []):
+			if gg.has("turn_burst"):
+				gl.append("- 组「%s」：ΣM %.0f／Σ出伤 %.0f%s；最重一回合 第 %d 回合 %.1f%% E本档（上限 %d%%）" % [str(gg.tier), float(gg.mech_sum), float(gg.out_sum),
+					"（机制超预算）" if bool(gg.get("mech_over", false)) else "", int(gg.turn_burst.turn), float(gg.turn_burst.pct), int(gg.turn_burst.cap)])
+		var fd: Dictionary = rep.get("field", {})
+		if fd.has("pct"):
+			gl.append("- 全场：最重一回合 第 %d 回合 %.1f%% E本档（在场最高档上限 %d%%）" % [int(fd.turn), float(fd.pct), int(fd.cap)])
+		elif bool(fd.get("incomplete", false)):
+			gl.append("- 全场：合计不全（有成员暂不出新值），不判")
+		if not gl.is_empty():
+			lines.append("")
+			lines.append("整回合（组、全场按回合相加；直伤用封招后倍率，集火用解出的 m，持续伤害逐回合）：")
+			lines.append_array(gl)
 		lines.append("")
 		lines.append("待判（%d 条）：" % rep.pending.size())
 		for p in rep.pending:

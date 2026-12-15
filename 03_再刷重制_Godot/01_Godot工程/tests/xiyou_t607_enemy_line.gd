@@ -4,6 +4,9 @@ extends Node
 ## 二、生成器零件：最大余数守恒、x 是满足 ≥ 的最小整数、爆发超上限封招再重解、随从切分、召唤预留、认档优先级。
 ## 三、影子模式：开关关着 last_report 不写、敌人八维和开着时逐只相等（影子只读）；西游档开着也不跑；
 ##     开着在 22、29 层守层者那场与罕见混编场出新旧对照和待判清单（基准线用 §2.6.7 的示意值，**不是实量**）。
+## 四、R1 返修（小o 复核 P1×2、P2×3、P3×1）：真实 troop 458／465 页走分支（四选一各 ¼、8111 单独、首回合 842 互斥、领域过滤、血线页 853）、
+##     整回合用封招后倍率＋解出的 m＋逐回合持续伤害、组与全场按回合相加（两成员同回合叠伤）、组级机制 80%、
+##     非艰险读本档参考队＋直接实量分支不要 R、个体组组级修饰、33 层同槽变身待判不出新值、魔法／幸运列。
 ## 环境变量 T607_REPORT 给了路径时把对照表写进那个文件（交付单附件用）。
 
 const L := preload("res://modes/xiyou/core/tianqi_enemy_line.gd")
@@ -348,6 +351,176 @@ func _pend_has(rep: Dictionary, word: String) -> bool:
 	return false
 
 
+# ---------------- 四、R1 返修 ----------------
+static func _approx_casts(c: Dictionary, want: Dictionary) -> bool:
+	if c.size() != want.size():
+		return false
+	for k in want:
+		if not c.has(k) or absf(float(c[k]) - float(want[k])) > 1e-9:
+			return false
+	return true
+
+
+func _setup_only(s: XState, troop: int) -> XBattleLogic:
+	XState.current = s
+	L.ENABLED = false
+	seed(607)
+	var lg := XBattleLogic.new()
+	lg.level_roll = 0.0
+	lg.setup(troop, s)
+	return lg
+
+
+func _r1(reps: Array) -> void:
+	var T := func(id: int) -> Dictionary: return XDB.rec("Troops", id)
+	var st := _state(true)
+	# P1-1 ① 周期页：变量 844 随机 1～4 四选一，各 ¼；顶层 8111 单独 1 次（两场同构）
+	for troop in [458, 465]:
+		var w0 := L.walk_page(T.call(troop).pages[0].list, 0, st, true)
+		_check("r1.p1.%d.page1_four_choose_one" % troop, _approx_casts(w0.casts, {6101: 0.25, 6102: 0.25, 6103: 0.25, 6104: 0.25, 8111: 1.0}) and w0.block.is_empty(), w0.casts)
+	# ② 首回合页：变量 842 if／else 互斥（读开战时存档值），领域招照 DOMAIN_OFF 过滤
+	st.set_variable(842, 0)
+	var a0 := L.walk_page(T.call(458).pages[1].list, 0, st, true)
+	var a1 := L.walk_page(T.call(465).pages[1].list, 0, st, true)
+	st.set_variable(842, 1)
+	var b0 := L.walk_page(T.call(458).pages[1].list, 0, st, true)
+	var b1 := L.walk_page(T.call(465).pages[1].list, 0, st, true)
+	var bon := L.walk_page(T.call(458).pages[1].list, 0, st, false)
+	st.set_variable(842, 0)
+	_check("r1.p1.458.turn1_if_side", _approx_casts(a0.casts, {8111: 1.0}) and 6070 in a0.filtered and not 6071 in a0.filtered and absf(float(a0.heal) - 1.0) < 1e-9, a0)
+	_check("r1.p1.465.turn1_if_side", _approx_casts(a1.casts, {6105: 1.0, 6107: 1.0, 8111: 1.0}) and 6070 in a1.filtered, a1)
+	_check("r1.p1.458.turn1_else_side_exclusive", b0.casts.is_empty() and 6071 in b0.filtered and not 6070 in b0.filtered, b0)
+	_check("r1.p1.465.turn1_else_side_exclusive", b1.casts.is_empty() and 6071 in b1.filtered, b1)
+	_check("r1.p1.domain_on_not_filtered", _approx_casts(bon.casts, {6071: 1.0}) and bon.filtered.is_empty(), bon)
+	# ③ 22 层血线页：变量 853＝1 才走（回满＋三眼神光＋回归＋8111），＝0 整页不放
+	st.set_variable(853, 1)
+	var h1 := L.walk_page(T.call(458).pages[2].list, 0, st, true)
+	st.set_variable(853, 0)
+	var h0 := L.walk_page(T.call(458).pages[2].list, 0, st, true)
+	_check("r1.p1.458.hp_page_853_on", _approx_casts(h1.casts, {6105: 1.0, 3560: 1.0, 8111: 1.0}) and absf(float(h1.heal) - 1.0) < 1e-9, h1)
+	_check("r1.p1.458.hp_page_853_off", h0.casts.is_empty() and float(h0.heal) == 0.0, h0)
+	# ④ 真实场轨迹：第 3、6 回合每种天道招 ¼（不是 1），8111 第 1、3、6 回合各 1
+	var fx := {}
+	for f in range(1, 37):
+		fx[str(f)] = {"jianxian": _fixture()}
+	for troop in [458, 465]:
+		var lg := _setup_only(st, troop)
+		var f := 22 if troop == 458 else 29
+		var tb := L.build_traj(lg, lg.enemies[0], 0, "guardian", f, "jianxian", _fixture(), 8, 8000)
+		var pt := {}
+		for u in tb.traj.uses:
+			pt[str(u.skill)] = u.per_turn
+		var ok := true
+		for k in ["6101", "6102", "6103"]:
+			if pt.has(k):
+				ok = ok and _near(pt[k][2], 0.25, 1e-9) and _near(pt[k][5], 0.25, 1e-9) and _near(pt[k][0], 0.0, 1e-9)
+			else:
+				ok = false
+		_check("r1.p1.%d.traj_quarter_per_kind" % troop, ok and tb.block.is_empty(), [pt, tb.block])
+	# P1-2 ① 两成员同回合各扣 3,000、E＝40,000：各 7.5% ＜ 8%，组、全场 15% 都要报超额
+	var rows := [
+		{"idx": 0, "mech": 0.0, "out": 3000, "turn_detail": [3000.0, 0.0], "direct": 3000.0, "target": 3000.0, "at_min": false},
+		{"idx": 1, "mech": 0.0, "out": 3000, "turn_detail": [3000.0, 0.0], "direct": 3000.0, "target": 3000.0, "at_min": false}]
+	var rep := {"enemies": rows}
+	var pend: Array = []
+	L._aggregate(rep, rows, [{"kind": "minion", "tier": "minion", "members": [0, 1]}], 2, 40000.0, pend)
+	_check("r1.p2.stack_group_15pct", _pend_has({"pending": pend}, "组「minion」最重一回合（第 1 回合）15.0%"), pend)
+	_check("r1.p2.stack_field_15pct", _near(rep.field.pct, 15.0, 1e-6) and int(rep.field.cap) == 8 and _pend_has({"pending": pend}, "超额：全场"), rep.field)
+	# ② 机制 80% 组级判：两成员各 M 70%、30% → 组 ΣM 50% 不报；改成 90%／80% → 组报一次
+	var rows2 := [
+		{"idx": 0, "mech": 700.0, "out": 1000, "turn_detail": [100.0], "direct": 400.0, "target": 300.0, "at_min": true},
+		{"idx": 1, "mech": 300.0, "out": 1000, "turn_detail": [100.0], "direct": 700.0, "target": 700.0, "at_min": false}]
+	var p2: Array = []
+	L._aggregate({"enemies": rows2}, rows2, [{"kind": "minion", "tier": "minion", "members": [0, 1]}], 1, 1e9, p2)
+	_check("r1.p2.mech_group_level_not_member", not _pend_has({"pending": p2}, "机制超预算") and _pend_has({"pending": p2}, "直伤取下限 x_min，超出 100"), p2)
+	rows2[0].mech = 900.0
+	rows2[1].mech = 800.0
+	var p3: Array = []
+	L._aggregate({"enemies": rows2}, rows2, [{"kind": "minion", "tier": "minion", "members": [0, 1]}], 1, 1e9, p3)
+	_check("r1.p2.mech_group_over", _pend_has({"pending": p3}, "机制超预算（组「minion」）"), p3)
+	# ③ 有成员没出明细 → 组、全场只报不全
+	var rows3 := [{"idx": 0, "mech": 0.0, "out": 1, "turn_detail": [1.0]}, {"idx": 1}]
+	var p4: Array = []
+	var rep3 := {"enemies": rows3}
+	L._aggregate(rep3, rows3, [{"kind": "minion", "tier": "minion", "members": [0, 1]}], 1, 100.0, p4)
+	_check("r1.p2.incomplete_not_judged", bool(rep3.field.get("incomplete", false)) and _pend_has({"pending": p4}, "合计不全"), [rep3, p4])
+	# ④ 22 层真实场：整回合明细含持续伤害（逐回合不降）、用解出的 m；单组时全场＝组
+	var r22: Dictionary = reps[0]
+	var g22: Dictionary = r22.groups[-1] if not r22.groups.is_empty() else {}
+	var e22: Dictionary = r22.enemies[0]
+	var td: Array = e22.get("turn_detail", [])
+	_check("r1.p2.22.detail_has_dot", td.size() == 8 and g22.has("turn_burst") and r22.has("field") and _near(r22.field.pct, g22.turn_burst.pct, 1e-6), [td, g22.get("turn_burst"), r22.get("field")])
+	var lg22 := _setup_only(st, 458)
+	var tb22 := L.build_traj(lg22, lg22.enemies[0], 0, "guardian", 22, "jianxian", _fixture(), 8, 8000)
+	var mono := true
+	for t in range(1, 8):
+		mono = mono and float(tb22.mech_turn[t]) >= float(tb22.mech_turn[t - 1]) - 1e-9
+	var m_ok := true
+	for t in 8:
+		m_ok = m_ok and td.size() == 8 and float(td[t]) >= float(tb22.mech_turn[t]) - 1e-6
+	_check("r1.p2.22.mech_turn_dot", float(tb22.mech_turn[7]) > 0.0 and mono and m_ok and _near(L.mech_dot(15, _team(), [[1.0], [1.0], [1.0], [1.0]], 1), 6000.0, 1e-6), tb22.mech_turn)
+	var foc_on := L.turn_burst(_traj22(), 89, [], 40000.0, {}, {"3560": 113085})
+	var foc_off := L.turn_burst(_traj22(), 89, [], 40000.0)
+	# 第 4 回合集火 4/3 次（常规 ⅓＋血线强制 1）、成长 103%：解出的 m 让每次实扣 40%×9000＝3600（含附伤 264），比只算附伤多 (3600−264)×4/3×1.03
+	_check("r1.p2.focus_uses_solved_m", _near(float(foc_on.per_turn[3]) - float(foc_off.per_turn[3]), (3600.0 - 264.0) * 4.0 / 3.0 * 1.03, 1.0), [foc_on.per_turn[3], foc_off.per_turn[3]])
+	# P2-2 非艰险：本档参考队、S、L 读本档；直接实量分支不要 R
+	var tbl: Dictionary = L.table()
+	var keep := [tbl.difficulty.Q.duplicate(true), tbl.difficulty.floor_overrides.duplicate(true)]
+	tbl.difficulty.Q["lianyu"] = [150, 150, 150, 150, 150, 150]
+	tbl.difficulty.floor_overrides["22"] = {"lianyu": {"E_direct": 82000}}
+	var lian := _fixture()
+	lian.S = 777
+	lian.L = 333
+	lian.team = _team()
+	for m in lian.team:
+		m.mhp = int(m.mhp) * 2
+	var fx2 := {}
+	for f in range(1, 37):
+		fx2[str(f)] = {"jianxian": _fixture(), "lianyu": lian}
+	L.BASE_OVERRIDE = fx2
+	var sl := _state_d(true, "lianyu")
+	var on2 := _battle(sl, 458, true)
+	var r2: Dictionary = on2[1]
+	var n2 = r2.get("enemies", [{}])[0].get("new", null)
+	_check("r1.p22.direct_branch_no_R", str(r2.get("branch", "")) == "direct" and _near(r2.get("U", 0.0), 82000.0 * 175.0 / 100.0 / 12.0, 1e-6) and _near(r2.get("E_now", 0.0), 82000.0, 1e-6), [r2.get("branch"), r2.get("U"), r2.get("pending")])
+	_check("r1.p22.reads_this_diff_base", n2 is Dictionary and int(n2.agi) == 777 and int(n2.luk) == 333, n2)
+	tbl.difficulty.floor_overrides["22"] = {}
+	var on3 := _battle(sl, 458, true)
+	_check("r1.p22.seg_branch_needs_R", _pend_has(on3[1], "难度系数未量") and on3[1].enemies[0].new == null, on3[1].get("pending"))
+	tbl.difficulty.Q = keep[0]
+	tbl.difficulty.floor_overrides = keep[1]
+	L.BASE_OVERRIDE = {}
+	# P2-1 组级修饰个体组也收、成员级不收；33 层 469 同槽变身待判、不出新值
+	_check("r1.p21.group_mods_individual", L._group_mods([{"mods": ["eternal"]}]) == ["eternal"] and L._group_mods([{"mods": ["alien"]}]).is_empty())
+	_check("r1.p21.not_alien_empty", L.alien_mod(lg22, lg22.enemies[0]).is_empty())
+	L.BASE_OVERRIDE = fx
+	L.PILOT_ONLY = false
+	var on33 := _battle(st, 469, true)
+	L.PILOT_ONLY = true
+	L.BASE_OVERRIDE = {}
+	_check("r1.p21.33_transform_blocked", int(on33[1].get("floor", 0)) == 33 and _pend_has(on33[1], "同槽变身") and on33[1].enemies[0].new == null and bool(on33[1].get("field", {}).get("incomplete", false)), on33[1].get("pending"))
+	# P3-1 魔法、幸运列
+	var md := L.report_markdown([reps[0]])
+	var e0: Dictionary = reps[0].enemies[0]
+	_check("r1.p31.columns", md.find("新 魔法（待判）") >= 0 and md.find("新 幸运") >= 0 and e0.new is Dictionary and int(e0.new.mmp) >= int(e0.old.mmp) and str(e0.get("mmp_status", "")).begins_with("待判"), md.left(400))
+
+
+func _state_d(tianqi: bool, dk: String) -> XState:
+	var lineup := [1, 2, 8, 9, 10]
+	var s := XTianqi.start_new_game(3, dk, lineup)
+	XTianqi.take_pending()
+	for id in lineup:
+		XTianqi._joining = true
+		s.add_actor(int(id))
+		XTianqi._joining = false
+	var legacy := XTianqi.legacy_of(dk)
+	for i in range(1, 9):
+		s.flags["DCultyL%d" % i] = i == legacy
+	s.map_id = 4
+	XState.current = s
+	return s
+
+
 func _run() -> void:
 	XMessageBox.auto = true
 	MVInterpreter.fixed_random = 0.5
@@ -357,6 +530,7 @@ func _run() -> void:
 	_parts()
 	var reps: Array = []
 	_shadow(reps)
+	_r1(reps)
 	L.ENABLED = was[0]
 	L.PILOT_ONLY = was[1]
 	XEnemy.force_roll = -1.0

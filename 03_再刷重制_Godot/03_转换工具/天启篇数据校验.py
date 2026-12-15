@@ -6471,6 +6471,14 @@ def _int_only(node, path: str, bad: list) -> None:
         bad.append('%s：附则 E 系数要整数，不写小数：%r' % (path, node))
 
 
+def _el_pos(v) -> bool:
+    return type(v) is int and v > 0
+
+
+def _el_nonneg(v) -> bool:
+    return type(v) is int and v >= 0
+
+
 def enemy_line_rules(table: dict) -> list:
     """T607（E1）敌人统一线 enemy_line.json：影子模式、整数系数、难度五档与守层者目标回合一致、十档齐全、认档映射闭合、形状夹在 67～150。"""
     bad, check = _checker()
@@ -6516,6 +6524,23 @@ def enemy_line_rules(table: dict) -> list:
             continue
         check('difficulty.floor_overrides.%s' % fk, re.fullmatch(r'[1-9][0-9]*', fk) and 1 <= int(fk) <= 36 and isinstance(row, dict)
               and all(dk in ENEMY_LINE_DIFFS and isinstance(v, dict) and set(v) <= {'Q', 'R', 'E_direct'} for dk, v in row.items()), '层号 → 难度 → {Q,R,E_direct}')
+        for dk, v in (row.items() if isinstance(row, dict) else []):
+            for col, val in (v.items() if isinstance(v, dict) else []):
+                check('difficulty.floor_overrides.%s.%s.%s' % (fk, dk, col), _el_pos(val), '要正整数（Q、R 是%，E_direct 是本档合计生命）')
+    check('r_by_floor.after', type(rt.get('after', 60)) is int and 0 < rt.get('after', 60) <= 100, '1～100 整数%')
+    # R1 P2-3：rules 逐项类型与值域（生成器直接读，字符串、负数、0 都会把 D248 目标、爆发迭代、x 搜索弄坏）
+    rules = table['rules']
+    pct_rules = ('retinue_cap_pct', 'summon_pct', 'mech_over_pct', 'hp_floor_pool_pct', 'nonlinear_report_pct', 'focus_pct',
+                 'xmin_pct', 'x_err_pct', 'pass_floor_pct', 'group_pct')
+    for k in pct_rules:
+        check('rules.' + k, _el_pos(rules.get(k)) and rules[k] <= 100, '要 1～100 整数%')
+    for k in ('head_weight', 'burst_iter_max', 'x_hi_cap'):
+        check('rules.' + k, _el_pos(rules.get(k)), '要正整数')
+    sc = rules.get('shape_clamp')
+    check('rules.shape_clamp', isinstance(sc, list) and len(sc) == 2 and all(_el_pos(x) for x in sc) and sc[0] < sc[1], '要 [下限, 上限] 正整数%')
+    for k in rules:
+        if not k.startswith('_') and k not in pct_rules + ('head_weight', 'burst_iter_max', 'x_hi_cap', 'shape_clamp'):
+            bad.append('rules.%s：没登记的规则项（生成器不读，先在校验里登记值域）' % k)
     tiers = table['tiers']
     check('tiers', sorted(tiers) == sorted(ENEMY_LINE_TIERS), '十档要齐：%s' % ENEMY_LINE_TIERS)
     nos = sorted(t.get('no') for t in tiers.values() if isinstance(t, dict))
@@ -6549,6 +6574,11 @@ def enemy_line_rules(table: dict) -> list:
         check('prefix_modifiers.' + tag, m in mods and tag in table.get('prefixes', {}), '修饰要在 modifiers 里、前缀要在 prefixes 里')
     for k, m in mods.items():
         check('modifiers.%s.level' % k, m.get('level') in ('group', 'member'), '修饰分组级、成员级（2.6.2）')
+        for col in ('hp', 'out'):
+            if col in m:
+                check('modifiers.%s.%s' % (k, col), _el_pos(m[col]), '修饰要正整数%')
+    if bad:
+        return bad
     lo, hi = table['rules'].get('shape_clamp', [67, 150])
     for eid, sh in table['shapes'].items():
         if eid.startswith('_'):
@@ -6577,6 +6607,26 @@ def enemy_line_rules(table: dict) -> list:
                 check('%s.%s' % (loc, k), type(b.get(k)) is int and b[k] > 0, '正整数')
             check(loc + '.team', isinstance(b.get('team'), list) and len(b['team']) == 4
                   and all(isinstance(m, dict) and type(m.get('mhp')) is int for m in b['team']), '参考队 4 人逐人值')
+            # R1 P2-3：生成器直接消费的字段——A 两侧、逐人最大生命正整数，其余逐人项、G 给了就要在值域内
+            a = b.get('A')
+            check(loc + '.A', isinstance(a, dict) and all(_el_pos(a.get(k)) for k in ('atk', 'mat')), '主攻参照 {atk, mat} 正整数（防、x_hi 起点要用）')
+            for mi, m in enumerate(b.get('team') or []):
+                if not isinstance(m, dict):
+                    continue
+                ml = '%s.team[%d]' % (loc, mi)
+                check(ml + '.mhp', _el_pos(m.get('mhp')), '最大生命要正整数（x_min、集火、爆发分母）')
+                for k in ('def', 'mdf', 'take_phys', 'take_mag', 'take_certain'):
+                    if k in m:
+                        check('%s.%s' % (ml, k), _el_nonneg(m[k]), '非负整数')
+                for k in ('hit', 'eva', 'mev'):
+                    if k in m:
+                        check('%s.%s' % (ml, k), _el_nonneg(m[k]) and m[k] <= 100, '整数% 0～100')
+                if 'weak' in m:
+                    check(ml + '.weak', type(m['weak']) is bool, '弱者位标记要 true／false')
+            if 'G' in b:
+                g = b['G']
+                check(loc + '.G', isinstance(g, dict) and set(g) <= {'2', '3', '4', '5'} and all(_el_pos(v) for v in g.values()),
+                      '群效率 {"2"～"5": 正整数%}')
     for st, v in table['mechanics'].get('dr_states', {}).items():
         check('mechanics.dr_states.' + st, type(v) is int and 0 < v < 100, '免伤%在 1～99')
     return bad
