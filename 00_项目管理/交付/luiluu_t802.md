@@ -1,7 +1,7 @@
 # 交付：luiluu/t802
 
 - 车道／工作者：T802 圣诞G 坐骑战斗、平安夜与共用战斗挂点／cc（Opus 5.5＋medium）
-- 状态：可合并
+- 状态：R1 返修，云端选测在跑
 - 依据：D353～D374；设计稿 `重制设定/圣诞活动_v0.6_整理稿.md`（特殊挑战掉落坐骑表、红袜子行）；接口审 `协作交接/核查报告/圣诞_接口审_小o.md` P1-8、P1-10、P2-6、3.4、第六节 G 行；追加：`协作交接/核查报告/T801_复核.md` P2-2（一株莲伤害段）
 - 底座：从 `luiluu/t800`（81621d3cb）开出，合入 `luiluu/t801`（41c378926，合并提交 04a2b7834，无冲突）；交付前再合 `luiluu/t800` 的 R1（cf79670bc，合并提交 d778875f4）：R1 只动 `battle_random.gd`、`xmas_rewards.gd`、`help_card.gd` 和它自己的专项，没碰 `battle_logic.gd`，自动合并无冲突
 
@@ -129,3 +129,45 @@
 - `ecb316117` T802 F 卡专项夹具：setup() 已接开场挂点，糖果护盾断言前先清零再单调一次
 - `e624bad50`、`2ca8090a5` T802 交付单与云端结果
 - `d778875f4` Merge branch 'luiluu/t800' into luiluu/t802（T800 R1）
+
+## R1 返修（cc Opus 5.5＋medium，2026-12-15）
+
+依据私密仓 `协作交接/核查报告/T802_复核.md`（11b35bc9，小A 退回：P2 两条、P3 七条）。先合 `luiluu/t801` 本机最新 R2（43016205d，合并提交 c1398615f，无冲突；R2 只动 damage／xmas_gear_battle／rimuru 等，没碰 battle_logic.gd）。天启篇零改动。
+
+### P2-1 强制行动漏接圣诞行动帧
+
+- `battle_logic.gd::_forced_run_body` 开头接 `XXmasMountBattle.forced_begin`（同时开 F 卡之影帧和本卡鹿角帧），收尾 `forced_end` 把本次强制行动的之影、鹿角、平安夜记录随强制行动日志返回。
+- 强制行动可能嵌在常规行动的序列公共事件里，`forced_begin` 先记下进入前的帧，`forced_end` 还原，外层行动的同目标去重不被清掉（`r1.nested_restores_outer`）。F 卡的帧借用 `XXmasGearBattle._store`，没改 `xmas_gear_battle.gd`（小A R2 正在动这个文件）。
+- 用例：首个行动前三段强制行动之影只追一段且记录不滞留；常规行动之影后紧接强制行动仍能追一段；敌方常规普攻顶过鹿角后紧接强制普攻再顶一次（`r1.forced_*`、`r1.elk_*`）。
+
+### P2-2 回合初次序与断枝同步
+
+- `_start_turn_body`：姜饼人复活（`XXmasGearBattle.turn_begin`）挪到噬冬古树挂人之前，跟号卷五号、丹书铁券同层；雪原冲撞之后、排顺序之前补 `XXmasTreeBattle.after_action` 同步（非树顶战直接返回空）。
+- 用例：两人队一人待姜饼人复活时先站起来，不再先报「全队都被挂上了冻枝」（`r1.ginger_before_tree_*`）；树顶战冲撞打断挂人的冻枝，被挂队员当回合解冻并在行动队列里（`r1.dog_breaks_branch_*`，种子 2000 起逐个试，2000 就中）。
+- 反向验证：把 `battle_logic.gd` 临时换回修复前，新用例 7 条失败（P2-1 四条、P2-2 三条），换回后全过。
+
+### P3
+
+- P3-1 改了：`pick_index`／`project` 改判 `_order_ok`（西游档＋圣诞装备总开关），单关坐骑开关时 99 级平安夜先手照常（`r1.mount_off_eve_first_kept`）。
+- P3-2 改了：`present()` 把 `xmas_ginger_heal`、`xmas_holly_hearth` 转成 `regen` 弹绿字（`r1.turn_end_heal_regen`）。
+- P3-3 改了：红袜 `_wearer` 取活着的穿戴者里等级最高的（`r1.double_stocking_highest_level`）。
+- P3-4 改了：`battle_scene.gd::_preview` 的 OTB 技能位移预览改用 `XXmasMountBattle.project` 投影后的当前／下回合顺序；没有优先效果时投影就是原数组，显示不变。界面没截图。
+- P3-5 占位数值：Kyo 已定先上线，不改。
+- P3-6 平安夜挡不挡持续伤害等边界：等 Kyo 定，没改。
+- P3-7 玩家可见文字：留给小A 文字审。
+
+### 可优化
+
+- 强制行动收尾没接 `XXmasTreeBattle.after_action`：复核没提；强制行动打断冻枝时要到下一次常规行动收尾或回合初（本次补的同步）才放人，不会丢回合。要接的话一行，但会动 T799 的时机，留给总装定。
+
+### R1 验证
+
+- 本机（Godot 并发 2）：`xiyou_xmas_mount_battle` 81/81、`xiyou_xmas_gear_battle` 65/65、`xiyou_otb` 34/34、`xiyou_battle_state_batch` 54/54、`xiyou_xmas_trial` 70/70。
+- `语法检查.py` 1467 个 .gd 0 问题；`发行空壳.py check` 116 脚本／1284 函数都有。
+- 云端选测（`检查.sh --affected f2b441e0d --cloud`，提交 7bee2960f）：结果见下一行。
+
+### R1 提交
+
+- `c1398615f` Merge branch 'luiluu/t801' into luiluu/t802（T801 R2）
+- `f965b4223` T802 R1 P2-1/P2-2
+- `7bee2960f` T802 R1 P3-1～4
