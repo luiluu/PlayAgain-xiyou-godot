@@ -301,7 +301,9 @@ static func create(s, kind: String, base_id: int, opts := {}) -> Dictionary:
 		return {}
 	var forced := []
 	if kind == "armor" and base_id == XXmas.ARMOR_MOUNT_SPIRIT:
-		forced = spirit_chaos(s)
+		# xmas-integ：合成（XXmasShop.craft_spirit_mount）已在同一事务里掷好三条混沌并要回报 chaos_ids，传了就用它的，不另掷
+		var given = opts.get("forced_affixes", [])
+		forced = given if given is Array and not given.is_empty() else spirit_chaos(s)
 	item = XGear.roll_item(item, s, [], forced)
 	if item.is_empty():
 		return {}
@@ -361,7 +363,13 @@ static func finalize(s, item: Dictionary, opts := {}) -> void:
 static func holly_choice(item) -> int:
 	if not item is Dictionary or not item.get("meta") is Dictionary:
 		return -1
-	return int(item.meta.get(META_HOLLY, -1))
+	var m: Dictionary = item.meta
+	var v = m.get(META_HOLLY, m.get("xmas_holly_trait", -1))  # xmas-integ：兼容 T797 旧写法（xmas_holly_trait 英文键）
+	if v is String or v is StringName:
+		return XXmasShop.holly_index(v)
+	if (v is int or v is float) and int(v) >= 0 and int(v) < HOLLY_CHOICES.size() and float(v) == floorf(float(v)):
+		return int(v)
+	return -1
 
 
 # ==== 穿戴 ====

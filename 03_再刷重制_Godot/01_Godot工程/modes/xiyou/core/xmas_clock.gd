@@ -13,12 +13,12 @@ extends Node
 ## 2. 空闲补发、冷读重新生成按实例号幂等恢复与坏标量安全降级（R4 P2-1）：
 ##    - 仅在回到地图空闲（not busy / not _in_battle / not _menu_open / 无传送页与子页面）时落奖，不再重判窗口，
 ##      跨过 00:30 离开长战或菜单、或退出重进本档也能照常补发；
-##    - 发放成功后把内存置 stocking_delivered=true，同时在账本仅记录少数标量（save_id、eligible、delivered、qualified_at、instance_id），
+##    - 发放成功后把内存置 stocking_delivered=true，同时在账本仅记录少数标量（save_id、eligible、delivered、qualified_at、instance_id、gen_seed），
 ##      不再保存也不读取任何装备快照（存了也不读），且绝不因手动或自动存档确认而清除记录；
 ##    - 任何西游档冷读（after_load）时，仅从账本取并严格校验这几个标量（档身份、布尔态、qualified_at 为非负整数、已发实例号为安全范围内正整数 "xg:<N>"，1 <= N <= MAX_INSTANCE_NUM），
 ##      账本里其他字段一概不读；任一标量不合格即整行忽略并记 WARNING，读档照常成功、不补发、不写旗标、不报脚本错误；
 ##    - 校验通过且账本记已发、而本档背包／穿戴／仓库里都没有这件红袜（同实例号或任意红袜）时，
-##      通过与正常发袜子相同的造物入口（XXmasShop._create_and_add_stocking → XXmasGear 定义）重新生成一只全新红袜子并保留原实例号；
+##      通过与正常发袜子相同的造物入口（XXmasShop._create_and_add_stocking → XXmasGear 定义）用账本记的同一生成种子（gen_seed，xmas-integ 加）重新生成一只与原件逐项一致的红袜子并保留原实例号；
 ##      若已有同实例号（或已持有红袜）则不动装备列表（按实例号幂等，旧固定档可补回，任何时点一份档最多一件）；
 ##      发放失败可重试，已发放后重试或重复重进绝不重送；若某次账本落盘瞬时失败，后续心跳或存读档自动补存重试。
 ## 3. 跨档隔离与在图跨段刷新（第五节、R1 P3-1）：
@@ -31,6 +31,8 @@ const FLAG_SOCK_ELIGIBLE := "stocking_eligible"
 const FLAG_SOCK_DELIVERED := "stocking_delivered"
 const FLAG_SOCK_QUALIFIED_AT := "stocking_qualified_at"
 const FLAG_SOCK_INSTANCE_ID := "stocking_instance_id"
+## 红袜生成种子（集成 xmas-integ：补发用同一种子重生成，与原件逐项一致）
+const FLAG_SOCK_GEN_SEED := "stocking_gen_seed"
 
 ## 按档身份绑定的红袜子轻量账本（存放在 XSave.dir()，仅记资格与发奖状态，绝不写战斗／菜单中间态）
 const LEDGER_FILE := "xmas_stocking_v1.json"
@@ -305,6 +307,7 @@ static func has_stocking(s) -> bool:
 ## - eligible / delivered 须为 bool，已发必须已获资格
 ## - qualified_at 须为非负整数
 ## - instance_id：已发时须为安全范围内的 "xg:<正整数>"（1 <= N <= MAX_INSTANCE_NUM），未发时须为空串 ""
+## - gen_seed：已发时须为 0～XXmasShop.MAX_STOCKING_GEN_SEED 的整数（补发用同一种子重生成），未发时不许有
 ## 返回空串表示合法，否则返回具体失败原因（绝不触发脚本类型转换错误）
 static func _validate_ledger_row(row, expected_sid := "") -> String:
 	if not (row is Dictionary):
@@ -333,13 +336,17 @@ static func _validate_ledger_row(row, expected_sid := "") -> String:
 			return "delivered_without_eligible"
 		if _parse_instance_num(iid) <= 0:
 			return "delivered_bad_instance_id"
+		if not d.has("gen_seed") or not XXmasShop.valid_stocking_seed(d["gen_seed"]):
+			return "delivered_bad_gen_seed"
 	else:
 		if iid != "":
 			return "unexpected_instance_id_before_delivery"
+		if d.has("gen_seed"):
+			return "unexpected_gen_seed_before_delivery"
 	return ""
 
 
-## 从通过校验的账本行中只提取这 5 个标量，彻底隔离并丢弃行内任何其他字段（含旧快照 item）
+## 从通过校验的账本行中只提取这 6 个标量，彻底隔离并丢弃行内任何其他字段（含旧快照 item）
 static func _extract_ledger_scalars(row, expected_sid: String) -> Dictionary:
 	if _validate_ledger_row(row, expected_sid) != "":
 		return {}
@@ -352,6 +359,7 @@ static func _extract_ledger_scalars(row, expected_sid: String) -> Dictionary:
 		"delivered": deliv,
 		"qualified_at": int(d["qualified_at"]),
 		"instance_id": ("xg:%d" % inst_num) if deliv else "",
+		"gen_seed": int(d["gen_seed"]) if deliv else -1,
 	}
 
 
@@ -393,7 +401,16 @@ static func _needs_recovery(s, entry: Dictionary) -> bool:
 	return true
 
 
-static func _persist_state(s, eligible: bool, delivered: bool, qualified_at := -1, instance_id := "", _item_snapshot: Dictionary = {}) -> bool:
+## 当前档红袜的生成种子：优先取红袜实例 meta，没找到红袜时取内存旗标；都没有返回 -1
+static func _seed_for(s, sock: Dictionary) -> int:
+	var v := XXmasShop.stocking_seed_of(sock) if not sock.is_empty() else -1
+	if v >= 0:
+		return v
+	var raw = XXmas.flag(s, FLAG_SOCK_GEN_SEED, -1)
+	return int(raw) if XXmasShop.valid_stocking_seed(raw) else -1
+
+
+static func _persist_state(s, eligible: bool, delivered: bool, qualified_at := -1, instance_id := "", gen_seed := -1) -> bool:
 	if not PERSIST_ON_QUALIFY or not XXmas.is_xiyou_save(s):
 		return false
 	var sid := save_identity(s)
@@ -424,8 +441,11 @@ static func _persist_state(s, eligible: bool, delivered: bool, qualified_at := -
 		var parsed_num := _parse_instance_num(instance_id)
 		if parsed_num > 0:
 			next_iid = "xg:%d" % parsed_num
+	var next_seed := int(cur.get("gen_seed", -1))
+	if next_seed < 0 and XXmasShop.valid_stocking_seed(gen_seed):
+		next_seed = gen_seed
 	if next_deliv:
-		if _parse_instance_num(next_iid) <= 0:
+		if _parse_instance_num(next_iid) <= 0 or not XXmasShop.valid_stocking_seed(next_seed):
 			return false
 		next_elig = true
 	else:
@@ -437,6 +457,8 @@ static func _persist_state(s, eligible: bool, delivered: bool, qualified_at := -
 		"qualified_at": next_qat,
 		"instance_id": next_iid,
 	}
+	if next_deliv:
+		row["gen_seed"] = next_seed
 	if _validate_ledger_row(row, sid) != "":
 		return false
 	if not cur.is_empty() and cur_raw.size() == row.size() \
@@ -444,7 +466,8 @@ static func _persist_state(s, eligible: bool, delivered: bool, qualified_at := -
 			and bool(cur.get("eligible", false)) == next_elig \
 			and bool(cur.get("delivered", false)) == next_deliv \
 			and int(cur.get("qualified_at", 0)) == next_qat \
-			and str(cur.get("instance_id", "")) == next_iid:
+			and str(cur.get("instance_id", "")) == next_iid \
+			and int(cur.get("gen_seed", -1)) == int(row.get("gen_seed", -1)):
 		return true
 	var next: Dictionary = l.duplicate(true)
 	next["version"] = LEDGER_VERSION
@@ -466,7 +489,7 @@ static func sync_persistence(s) -> bool:
 	var raw_qat = XXmas.flag(s, FLAG_SOCK_QUALIFIED_AT, 0)
 	var qat := int(raw_qat) if _is_int_value(raw_qat) and int(raw_qat) >= 0 else 0
 	var iid := str(sock.get("instanceId", "")) if not sock.is_empty() else str(XXmas.flag(s, FLAG_SOCK_INSTANCE_ID, ""))
-	return _persist_state(s, mem_elig or mem_deliv or not sock.is_empty(), mem_deliv or not sock.is_empty(), qat, iid)
+	return _persist_state(s, mem_elig or mem_deliv or not sock.is_empty(), mem_deliv or not sock.is_empty(), qat, iid, _seed_for(s, sock))
 
 
 ## 按账本里已校验通过的标量重新生成一只全新红袜子补回当前西游档（走与正常发放相同的造物入口；已有同实例号或已有红袜时绝不补发，一份档最多一件）
@@ -490,10 +513,14 @@ static func _restore_stocking_to_save(s: XState, entry: Dictionary) -> Dictionar
 			XXmas.set_flag(s, FLAG_SOCK_QUALIFIED_AT, eqat)
 		XXmas.set_flag(s, FLAG_SOCK_DELIVERED, true)
 		XXmas.set_flag(s, FLAG_SOCK_INSTANCE_ID, str(existing.get("instanceId", "")))
+		var eseed := _seed_for(s, existing)
+		if eseed >= 0:
+			XXmas.set_flag(s, FLAG_SOCK_GEN_SEED, eseed)
 		XXmas.record_history(s, "special", "stocking")
+		_ensure_vigil(s)
 		return existing
 	var target_iid := "" if _has_instance_id(s, expected_iid) else expected_iid
-	var inst := XXmasShop._create_and_add_stocking(s, target_iid)
+	var inst := XXmasShop._create_and_add_stocking(s, target_iid, int(clean["gen_seed"]))
 	if inst.is_empty():
 		return {}
 	XXmas.record_history(s, "special", "stocking")
@@ -503,7 +530,16 @@ static func _restore_stocking_to_save(s: XState, entry: Dictionary) -> Dictionar
 		XXmas.set_flag(s, FLAG_SOCK_QUALIFIED_AT, qat)
 	XXmas.set_flag(s, FLAG_SOCK_DELIVERED, true)
 	XXmas.set_flag(s, FLAG_SOCK_INSTANCE_ID, iid)
+	XXmas.set_flag(s, FLAG_SOCK_GEN_SEED, int(clean["gen_seed"]))
+	_ensure_vigil(s)
 	return inst
+
+
+## T806 R1：冷读补发／已带袜读回时补登本档「守岁」（与正常入包同一成就入口；本档已达或 ach_paid 已记则不重复发奖，启封档不计）
+static func _ensure_vigil(s) -> void:
+	if XXmasShop.ACH_CLASS == "" or not XXmas.is_xiyou_save(s):
+		return
+	XXmasAchievements.on_stocking_obtained(s)
 
 
 ## XSave._load_data 末尾调用：
@@ -525,13 +561,17 @@ static func after_load(s) -> bool:
 				XXmas.set_flag(s, FLAG_SOCK_QUALIFIED_AT, qat_fix)
 			XXmas.set_flag(s, FLAG_SOCK_DELIVERED, true)
 			XXmas.set_flag(s, FLAG_SOCK_INSTANCE_ID, str(sock.get("instanceId", "")))
+			var fseed := _seed_for(s, sock)
+			if fseed >= 0:
+				XXmas.set_flag(s, FLAG_SOCK_GEN_SEED, fseed)
 			XXmas.record_history(s, "special", "stocking")
 		# 账本完好且尚未记录本档已发／实例号时（如先前写盘失败后读回带袜自动档），自愈补写标量记录
 		if _ledger_error == "" and (entry.is_empty() or not bool(entry.get("delivered", false)) or _parse_instance_num(entry.get("instance_id", "")) <= 0):
 			var raw_qat = XXmas.flag(s, FLAG_SOCK_QUALIFIED_AT, 0)
 			var qat_done := int(raw_qat) if _is_int_value(raw_qat) and int(raw_qat) > 0 else (int(entry.get("qualified_at", 0)) if not entry.is_empty() else 0)
 			var iid_done := str(sock.get("instanceId", ""))
-			_persist_state(s, true, true, qat_done, iid_done)
+			_persist_state(s, true, true, qat_done, iid_done, _seed_for(s, sock))
+		_ensure_vigil(s)
 		return false
 	if not _needs_recovery(s, entry):
 		return false
@@ -548,7 +588,7 @@ static func after_save(s) -> bool:
 		var raw_qat = XXmas.flag(s, FLAG_SOCK_QUALIFIED_AT, 0)
 		var qat := int(raw_qat) if _is_int_value(raw_qat) and int(raw_qat) >= 0 else 0
 		var iid := str(sock.get("instanceId", ""))
-		return _persist_state(s, true, true, qat, iid)
+		return _persist_state(s, true, true, qat, iid, _seed_for(s, sock))
 	if bool(XXmas.flag(s, FLAG_SOCK_ELIGIBLE, false)):
 		return sync_persistence(s)
 	return false
@@ -629,8 +669,12 @@ static func try_deliver(map_host, s = null) -> Dictionary:
 			XXmas.set_flag(target, FLAG_SOCK_QUALIFIED_AT, eqat)
 		XXmas.set_flag(target, FLAG_SOCK_DELIVERED, true)
 		XXmas.set_flag(target, FLAG_SOCK_INSTANCE_ID, str(existing.get("instanceId", "")))
+		var eseed := _seed_for(target, existing)
+		if eseed >= 0:
+			XXmas.set_flag(target, FLAG_SOCK_GEN_SEED, eseed)
 		XXmas.record_history(target, "special", "stocking")
 		sync_persistence(target)
+		_ensure_vigil(target)
 		return {"ok": false, "why": "already_delivered"}
 	if stocking_delivered(target):
 		sync_persistence(target)
@@ -658,7 +702,10 @@ static func try_deliver(map_host, s = null) -> Dictionary:
 		XXmas.set_flag(target, FLAG_SOCK_QUALIFIED_AT, qat)
 	XXmas.set_flag(target, FLAG_SOCK_DELIVERED, true)
 	XXmas.set_flag(target, FLAG_SOCK_INSTANCE_ID, iid)
-	_persist_state(target, true, true, qat, iid)
+	var gseed := XXmasShop.stocking_seed_of(inst)
+	if gseed >= 0:
+		XXmas.set_flag(target, FLAG_SOCK_GEN_SEED, gseed)
+	_persist_state(target, true, true, qat, iid, gseed)
 	if map_host.has_method("toast"):
 		map_host.toast(STOCKING_TOAST)
 	else:

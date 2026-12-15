@@ -23,7 +23,7 @@ static var WELCOME_WINE := 100
 ## 道具／装备美术目录（美术出图后放入 content/xiyou/img/christmas/，与 B 卡大厅图共目录）
 static var ITEM_ART_DIR := "res://content/xiyou/img/christmas/"
 
-## 成就通知与装备构造的可注入／自动发现挂点（与 C 卡 XXmasGear、I 卡 XXmasAchievements 并行解耦）
+## 成就通知与装备构造挂点（xmas-integ：合批后改直调 XXmasGear.create／XXmasAchievements.on_shop_event；置空串＝不委派，测试用）
 static var GEAR_CLASS := "XXmasGear"
 static var ACH_CLASS := "XXmasAchievements"
 ## 测试钩子：覆盖装备实例生成（Callable(s, kind, base_id, opts) -> Dictionary）
@@ -147,21 +147,23 @@ static func holly_choice_info(choice_key: String) -> Dictionary:
 	return {}
 
 
-static func is_valid_holly_choice(choice_key: String) -> bool:
-	return not holly_choice_info(choice_key).is_empty()
+static func is_valid_holly_choice(choice) -> bool:
+	return holly_index(choice) >= 0
 
 
-static func _find_global_script(cls_name: String) -> Variant:
-	if cls_name == "":
-		return null
-	for c in ProjectSettings.get_global_class_list():
-		if str(c.get("class", "")) == cls_name:
-			return load(str(c.get("path", "")))
-	return null
-
-
-static func _has_static_method(scr, method_name: String) -> bool:
-	return scr != null and scr.get_script_method_list().any(func(m): return str(m.name) == method_name)
+## 冬青棘环选项统一成 T798／T801 口径：0～3 整数下标（与 XXmasGear.HOLLY_CHOICES 同序）。
+## 兼容旧口径（T797 原写的英文键 coal_toss…、中文名），其余一律 -1（未选）。xmas-integ 统一。
+static func holly_index(choice) -> int:
+	if choice is int:
+		return choice if choice >= 0 and choice < HOLLY_CHOICES.size() else -1
+	if choice is float:
+		return holly_index(int(choice)) if not is_nan(choice) and floor(choice) == choice else -1
+	if choice is String or choice is StringName:
+		var k := str(choice)
+		for i in range(HOLLY_CHOICES.size()):
+			if str(HOLLY_CHOICES[i].key) == k or str(HOLLY_CHOICES[i].name) == k:
+				return i
+	return -1
 
 
 static func notify_achievement(s, event_key: String, payload: Dictionary = {}) -> void:
@@ -169,9 +171,9 @@ static func notify_achievement(s, event_key: String, payload: Dictionary = {}) -
 		return
 	if _ach_listener_override.is_valid():
 		_ach_listener_override.call(s, event_key, payload)
-	var scr = _find_global_script(ACH_CLASS)
-	if _has_static_method(scr, "on_event"):
-		scr.call("on_event", s, event_key, payload)
+	# xmas-integ：原找 XXmasAchievements.on_event（T804 没有），改直调 T804 的事件分派 on_shop_event（逐事件转到 on_*／check_*）
+	if ACH_CLASS != "":
+		XXmasAchievements.on_shop_event(s, event_key, payload)
 
 
 # ==== 商店库存与阶段查询（全只读，绝不建 flags） ====
@@ -252,7 +254,7 @@ static func roll_chaos_affixes(s: XState, count := 3) -> Array:
 		if rec.is_empty():
 			continue
 		seen[sig] = true
-		pool.append({"table": db, "id": id, "kind": "prefix"})
+		pool.append({"table": db, "id": id, "kind": "suffix"})  # 与 XXmasGear.spirit_chaos 同（xmas-integ）
 	if pool.size() < count:
 		return []
 	var rng := s.equipment_random()
@@ -280,12 +282,10 @@ static func _finalize_xmas_instance(s: XState, inst: Dictionary, kind: String, b
 	var meta: Dictionary = inst["meta"]
 	meta[XXmas.PUSH_DCT] = true
 	if kind == "armor" and base_id == XXmas.ARMOR_HOLLY_RING:
-		var hk := str(opts.get("holly_choice", ""))
-		var hinfo := holly_choice_info(hk)
-		if not hinfo.is_empty():
-			meta["xmas_holly_trait"] = hk
-			meta["xmas_holly_name"] = str(hinfo.name)
-			meta["xmas_holly_state"] = int(hinfo.state_id)
+		# xmas-integ：只写 T798／T801 读的 meta.xmas_holly（0～3 整数），不再写旧的 xmas_holly_trait／name／state
+		var hidx := holly_index(opts.get("holly", -1))
+		if hidx >= 0:
+			meta[XXmasGear.META_HOLLY] = hidx
 	if kind == "armor" and base_id == XXmas.ARMOR_MOUNT_SPIRIT:
 		inst["etypeId"] = 16
 		meta["quality"] = 15
@@ -356,7 +356,7 @@ static func _fallback_template(kind: String, base_id: int) -> Dictionary:
 
 ## 构造一件圣诞装备实例（不自动入包，由调用方在事务检查后入包）：
 ## 1) 测试钩子 _gear_creator_override 优先；
-## 2) 已合入 C 卡 XXmasGear 且提供 create_gear(s, kind, base_id, opts) 时委派给它；
+## 2) 已合入 C 卡 XXmasGear 且提供 create(s, kind, base_id, opts) 时委派给它（xmas-integ：原找 create_gear，T798 实名 create）；
 ## 3) 若 XDB.rec 已有圣诞模板（C 卡已注册表外记录），走 XGear.template + XGear.roll_item；
 ## 4) 否则使用占位模板 + forced_affixes 合并（灵影仍真掷 3 条不重复混沌神话词缀）。
 static func _build_gear_instance(s: XState, kind: String, base_id: int, opts: Dictionary = {}) -> Dictionary:
@@ -368,9 +368,8 @@ static func _build_gear_instance(s: XState, kind: String, base_id: int, opts: Di
 			return {}
 		return _finalize_xmas_instance(s, custom, kind, base_id, opts)
 	var forced: Array = opts.get("forced_affixes", []) if opts.get("forced_affixes") is Array else []
-	var scr = _find_global_script(GEAR_CLASS)
-	if _has_static_method(scr, "create_gear"):
-		var built = scr.call("create_gear", s, kind, base_id, opts)
+	if GEAR_CLASS != "" and XXmasGear.ENABLED:
+		var built = XXmasGear.create(s, kind, base_id, opts)
 		if not (built is Dictionary) or (built as Dictionary).is_empty():
 			return {}
 		return _finalize_xmas_instance(s, built, kind, base_id, opts)
@@ -467,7 +466,7 @@ static func _resolve_welcome_pick(s: XState) -> Dictionary:
 ## - 若抽到冬青棘环（8206）且 require_holly_choice=true 且未传 holly_choice：锁定 welcome_pending_key 并返回 need_holly_choice，
 ##   由界面引导玩家四选一后再调本函数完成发放（取消不重掷）。
 ## - 成功后：发放热红酒＋该件 50 级装备，并同时写入 shop 限购账与 history["shop"]（商店该件立即变为已拥有／剩余 0）。
-static func claim_welcome_gift(s, holly_choice := "", require_holly_choice := false) -> Dictionary:
+static func claim_welcome_gift(s, holly_choice = -1, require_holly_choice := false) -> Dictionary:
 	if not XXmas.is_xiyou_save(s):
 		return {"ok": false, "why": "not_xiyou"}
 	if not XXmas.welcome_gift_open(s):
@@ -476,18 +475,19 @@ static func claim_welcome_gift(s, holly_choice := "", require_holly_choice := fa
 		return {"ok": false, "why": "already_claimed"}
 	var row := _resolve_welcome_pick(s)
 	var picked_key := str(row.get("key", ""))
-	var chosen_holly := holly_choice
+	var chosen_holly := -1
 	if not row.is_empty() and int(row.base) == XXmas.ARMOR_HOLLY_RING:
-		if not is_valid_holly_choice(chosen_holly):
+		chosen_holly = holly_index(holly_choice)
+		if chosen_holly < 0:
 			if require_holly_choice:
 				XXmas.set_flag(s, "welcome_pending_key", picked_key)
 				return {"ok": false, "why": "need_holly_choice", "key": picked_key, "row": row}
-			chosen_holly = str(HOLLY_CHOICES[0].key)
+			chosen_holly = 0
 	var inst := {}
 	if not row.is_empty():
 		var opts := {"source": "xmas_welcome_gift"}
-		if chosen_holly != "":
-			opts["holly_choice"] = chosen_holly
+		if chosen_holly >= 0:
+			opts["holly"] = chosen_holly
 		var tx := _capture_roll_txn(s)
 		inst = _build_gear_instance(s, str(row.kind), int(row.base), opts)
 		if inst.is_empty():
@@ -505,6 +505,7 @@ static func claim_welcome_gift(s, holly_choice := "", require_holly_choice := fa
 		var shop_tbl: Dictionary = XXmas.ensure_section(s, "shop", false)
 		shop_tbl[picked_key] = maxi(1, int(shop_tbl.get(picked_key, 0)))
 		XXmas.record_history(s, "shop", picked_key)
+		notify_achievement(s, "shop_owned", {"source": "welcome_gift", "kind": str(row.kind), "base": int(row.base)})
 		if all_shop_collected(s):
 			notify_achievement(s, "regular", {"source": "welcome_gift", "key": picked_key})
 	return {
@@ -523,7 +524,7 @@ static func claim_welcome_gift(s, holly_choice := "", require_holly_choice := fa
 ## 兑换一件圣诞商店装备：
 ## - 每次成交严格重验：西游档 → shop_open（防旧菜单跨日绕过）→ 合法条目 → 未售罄（含见面礼占限购）→ 冬青棘环四选一 → 热红酒余额。
 ## - 先造实例，失败不扣酒不占限购；扣酒、入包与账本同步提交。
-static func buy(s, key: String, holly_choice := "") -> Dictionary:
+static func buy(s, key: String, holly_choice = -1) -> Dictionary:
 	if not XXmas.is_xiyou_save(s):
 		return {"ok": false, "why": "not_xiyou"}
 	if not XXmas.shop_open(s):
@@ -534,14 +535,15 @@ static func buy(s, key: String, holly_choice := "") -> Dictionary:
 	if left(s, key) <= 0:
 		return {"ok": false, "why": "sold_out"}
 	var is_holly := str(row.kind) == "armor" and int(row.base) == XXmas.ARMOR_HOLLY_RING
-	if is_holly and not is_valid_holly_choice(holly_choice):
+	var hidx := holly_index(holly_choice) if is_holly else -1
+	if is_holly and hidx < 0:
 		return {"ok": false, "why": "need_holly_choice"}
 	var cost := int(row.price)
 	if XXmas.wine(s) < cost:
 		return {"ok": false, "why": "wine"}
 	var opts := {"source": "xmas_shop"}
 	if is_holly:
-		opts["holly_choice"] = holly_choice
+		opts["holly"] = hidx
 	var tx := _capture_roll_txn(s)
 	var inst := _build_gear_instance(s, str(row.kind), int(row.base), opts)
 	if inst.is_empty():
@@ -557,6 +559,7 @@ static func buy(s, key: String, holly_choice := "") -> Dictionary:
 	var shop_tbl: Dictionary = XXmas.ensure_section(s, "shop", false)
 	shop_tbl[key] = int(shop_tbl.get(key, 0)) + 1
 	XXmas.record_history(s, "shop", key)
+	notify_achievement(s, "shop_owned", {"source": "shop", "kind": str(row.kind), "base": int(row.base)})
 	if all_shop_collected(s):
 		notify_achievement(s, "regular", {"source": "shop", "key": key})
 	return {
@@ -566,7 +569,7 @@ static func buy(s, key: String, holly_choice := "") -> Dictionary:
 		"item": inst,
 		"cost": cost,
 		"wine_left": XXmas.wine(s),
-		"holly_choice": holly_choice if is_holly else "",
+		"holly_choice": hidx,
 	}
 
 
@@ -595,8 +598,46 @@ static func _parse_safe_instance_num(v) -> int:
 	return n
 
 
-## 统一红袜子造物与入包内核（走同一 XXmasGear／模板造物入口；forced_instance_id 非空时须落在安全实例号范围内，绝不把分配器抬过上限）
-static func _create_and_add_stocking(s: XState, forced_instance_id := "") -> Dictionary:
+## 红袜子生成种子（集成 xmas-integ）：T798 起红袜子走真实底件（带随机词缀），冷读补发要与原件逐项一致，
+## 所以每只红袜子用自己的种子派生一条独立装备随机流生成，种子记在实例 meta 与按档账本里（纯标量，0～MAX_STOCKING_GEN_SEED 的整数）。
+const MAX_STOCKING_GEN_SEED := 2147483647
+const META_STOCKING_SEED := "xmas_stocking_seed"
+
+
+## 严格校验红袜生成种子：int，或 JSON 读回的整值 float；范围 0～MAX_STOCKING_GEN_SEED（拒绝负数、超上限、小数、NaN、字符串、布尔）
+static func valid_stocking_seed(v) -> bool:
+	if v is int:
+		return v >= 0 and v <= MAX_STOCKING_GEN_SEED
+	if v is float:
+		return not is_nan(v) and not is_inf(v) and floor(v) == v and v >= 0.0 and v <= float(MAX_STOCKING_GEN_SEED)
+	return false
+
+
+## 实例上记的生成种子（没有或不合格返回 -1）
+static func stocking_seed_of(inst) -> int:
+	if not (inst is Dictionary) or not (inst.get("meta") is Dictionary):
+		return -1
+	var v = (inst.meta as Dictionary).get(META_STOCKING_SEED)
+	return int(v) if valid_stocking_seed(v) else -1
+
+
+## 用种子派生的独立装备随机流与全新预掷池生成红袜子；生成完换回存档原来的流与预掷池（不推进存档装备流，补发与原件逐项一致）
+static func _build_stocking_with_seed(s: XState, gen_seed: int) -> Dictionary:
+	var saved_stream: XRandomStream = s._equipment_random
+	var saved_rom: Dictionary = s.rom
+	s._equipment_random = XRandomStream.create(XRandomStream.derive("%d" % gen_seed, "xmas_stocking"), "equipment")
+	s.rom = {"x": [], "xn": 0, "xs": [], "xsn": 0, "g": [], "gn": 0, "m": []}
+	var inst := _build_gear_instance(s, "armor", XXmas.ARMOR_STOCKING, {"source": "xmas_stocking"})
+	s._equipment_random = saved_stream
+	s.rom = saved_rom
+	if not inst.is_empty():
+		(inst["meta"] as Dictionary)[META_STOCKING_SEED] = gen_seed
+	return inst
+
+
+## 统一红袜子造物与入包内核（走同一 XXmasGear／模板造物入口；forced_instance_id 非空时须落在安全实例号范围内，绝不把分配器抬过上限）。
+## gen_seed < 0＝正常发放：从存档装备随机（XGear.roll）掷一个新种子；gen_seed >= 0＝冷读补发：用账本记的同一种子重生成，须在安全范围内。
+static func _create_and_add_stocking(s: XState, forced_instance_id := "", gen_seed := -1) -> Dictionary:
 	if not XXmas.is_xiyou_save(s):
 		return {}
 	var safe_forced_iid := ""
@@ -605,9 +646,14 @@ static func _create_and_add_stocking(s: XState, forced_instance_id := "") -> Dic
 		if forced_num <= 0 or forced_num > MAX_STOCKING_INSTANCE_NUM or forced_num + 1 > MAX_NEXT_GEAR_ID:
 			return {}
 		safe_forced_iid = "xg:%d" % forced_num
+	if gen_seed >= 0 and not valid_stocking_seed(gen_seed):
+		return {}
 	var prev_next_id := s.next_gear_id
 	var tx := _capture_roll_txn(s)
-	var inst := _build_gear_instance(s, "armor", XXmas.ARMOR_STOCKING, {"source": "xmas_stocking"})
+	var use_seed := gen_seed
+	if use_seed < 0:
+		use_seed = clampi(floori(XGear.roll(s) * (float(MAX_STOCKING_GEN_SEED) + 1.0)), 0, MAX_STOCKING_GEN_SEED)
+	var inst := _build_stocking_with_seed(s, use_seed)
 	if inst.is_empty():
 		_rollback_roll_txn(s, tx)
 		return {}
