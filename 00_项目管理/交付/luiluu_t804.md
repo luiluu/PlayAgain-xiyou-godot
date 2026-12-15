@@ -64,3 +64,19 @@
 
 本机（均 `--audio-driver Dummy`）：`xiyou_xmas_achievements` 41/41；`xiyou_achievement` 56/56；`xiyou_designation` 24/24；`xiyou_designation_plate` 2/2；`xiyou_xmas_core` 50/50；`xiyou_fest_reward` 56/56；语法检查 0 问题；发行空壳通过。
 无截图。云端选测：通过，19 个场景分 4 片，提交 6cbd6c7cf（运行 49515076842，`云端选测.py wait` 前台等到结束）。
+
+## R1 返修（小A 复核退回，cc Sonnet＋medium）
+
+已先合 `luiluu/t796`（R1 版）。号段一律取 T796 表外号段：坐骑 `XXmas.MOUNT_DROP_IDS`、套装 `SUIT_WEAPON_ID`＋`SUIT_ARMOR_IDS`、商店 `SHOP_EQUIP_BASES`；删掉本卡自己的 `MOUNT_IDS`／`SUIT_PIECES`。
+
+| 条 | 处理 |
+| --- | --- |
+| P2-1 奖励行错填 | 奖励改填 `AcEvalRewardText`，`AcShowText` 留空；去掉「奖励：」前缀；满袜精魂整万写「N 万精魂」、否则「N 精魂」。专项断言九条 `evalText` 非空、无「奖励」二字、`show` 为空，及 156 全文 |
+| P2-2 裸底号撞号 | `check_all_red(s, worn)` 改收单角色实穿记录 `[{kind, base}]`，武器礼物袋与防具五件分表比对（防具 4102 不算）；`on_shop_gear_owned(s, kind, base_id, shop_entries = XXmas.SHOP_EQUIP_BASES)`，历史账键 `kind:base`，清单外忽略。专项补：防具 4102＋五件不触发 153、12 件全拿才触发 154、清单外不入账 |
+| P2-3 _ensure／count | `achievement_defs()` 无条件注册；`XAchievement.ids(s = null)` 按实参档与总开关过滤，`count(s)` 透传 `s`。专项补：当前档为西游时 `count(tq)` 分母不含圣诞、反之含 9 条，开关 false→true 后 148 恢复 |
+| P2-4 称号 `???` | 未解锁称号只在 `XXmas.active` 或 `in_grace`（01-06 前）列出；结束后只列已解锁。专项补：启封档不见未解锁圣诞称号、2027-01-08 无 `???`、解锁 63 后只列 63 |
+| P3-1 | `on_top_clear` 参数改名 `disaster_or_honghuang` |
+| P3-2 | `on_mount_obtained`／`on_shop_gear_owned` 补守 `XXmas.ENABLED`；删未用的 `visible_now`；重复常量改引 T796 |
+| 文字 | 九条说明与奖励行按复核报告定稿 |
+
+验证（本机，Godot 同时 2 个，Dummy 音频）：`xiyou_xmas_achievements`、`xiyou_achievement`、`xiyou_designation`、`xiyou_achievement_badge`、`xiyou_xmas_core`、`xiyou_fest_reward`、`xiyou_tianqi_pet_hide`、`xiyou_tianqi_title_flow` 共 8 个全部通过。`选测.py --affected` 因改了 `achievement.gd` 选出约 700 个场景，未全跑，只跑了直接引用成就／称号的这 8 个；全量交总装按三级检查处理。不等云端。

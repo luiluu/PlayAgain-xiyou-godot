@@ -76,16 +76,26 @@ func _run() -> void:
 	# 5 圣夜驭者
 	_c("holy_rider", XXmasAchievements.on_holy_rider(s) and XDesignation.unlocked(63))
 
-	# 6 满身红装
-	_c("all_red_5", not XXmasAchievements.check_all_red(s, [4102, 8201, 8202, 8203, 8204]))
-	_c("all_red_6", XXmasAchievements.check_all_red(s, [4102, 8201, 8202, 8203, 8204, 8205]))
+	# 6 满身红装：武器／防具分表比对，防具 4102 霸王腕不算礼物袋
+	var armor5 := [{"kind": "armor", "base": 8201}, {"kind": "armor", "base": 8202}, {"kind": "armor", "base": 8203}, {"kind": "armor", "base": 8204}, {"kind": "armor", "base": 8205}]
+	_c("all_red_no_weapon", not XXmasAchievements.check_all_red(s, armor5))
+	_c("all_red_armor4102_no", not XXmasAchievements.check_all_red(s, armor5 + [{"kind": "armor", "base": 4102}]))
+	_c("all_red_5", not XXmasAchievements.check_all_red(s, [{"kind": "weapon", "base": 4102}] + armor5.slice(0, 4)))
+	_c("all_red_6", XXmasAchievements.check_all_red(s, [{"kind": "weapon", "base": 4102}] + armor5))
 
-	# 7 熟客
-	var shop := [4102, 8206, 8207]
-	XXmasAchievements.on_shop_gear_owned(s, 4102, shop)
-	XXmasAchievements.on_shop_gear_owned(s, 8206, shop)
-	_c("regular_partial", not XAchievement.party_has(s, 154))
-	_c("regular_done", XXmasAchievements.on_shop_gear_owned(s, 8207, shop) and XDesignation.unlocked(64))
+	# 7 熟客：12 件（含武器 4101／4102 与防具），kind 区分；清单外忽略
+	_c("regular_unlisted", not XXmasAchievements.on_shop_gear_owned(s, "armor", 4102) and not XXmas.has_history(s, "shop_owned", "armor:4102"))
+	var done := false
+	for e in XXmas.SHOP_EQUIP_BASES:
+		_c("regular_partial_" + str(e.base), not XAchievement.party_has(s, 154))
+		done = XXmasAchievements.on_shop_gear_owned(s, str(e.kind), int(e.base))
+	_c("regular_done", done and XDesignation.unlocked(64) and XAchievement.party_has(s, 154))
+
+	# 奖励行在 evalText（成就页读它），不重复「奖励：」，满袜精魂整万格式
+	for key in XXmasAchievements.ROWS:
+		var d := XAchievement.def(int(XXmas.ACHIEVEMENT_IDS[key]))
+		_c("evalText_" + key, str(d.evalText) != "" and not str(d.evalText).contains("奖励") and str(d.show) == "", d.evalText)
+	_c("evalText_full", XAchievement.def(156).evalText == "热红酒 ×30（商店关闭后改为 10 万精魂）", XAchievement.def(156).evalText)
 
 	# 8 守岁
 	_c("vigil", XXmasAchievements.on_stocking_obtained(s) and XDesignation.unlocked(61))
@@ -136,6 +146,29 @@ func _run() -> void:
 	XXmas.ENABLED = false
 	_c("disabled_hides", not XAchievement.ids().has(148) and XXmasAchievements.title_rows().is_empty())
 	XXmas.ENABLED = true
+	_c("enabled_back", XAchievement.ids().has(148) and XAchievement.def(148).name == "树下来客")
+
+	# count(s) 按实参档：当前档是西游档时查启封档分母不含圣诞成就，反之亦然
+	XState.current = s
+	var cnt_tq: Array = XAchievement.count(tq)
+	_c("count_arg_tq", cnt_tq[1] == before_ids, cnt_tq)
+	XState.current = tq
+	_c("count_arg_xiyou", XAchievement.count(s)[1] == before_ids + 9, XAchievement.count(s))
+
+	# 启封档活动期内看不到未解锁的圣诞称号
+	XConfig.designations().clear()
+	XState.current = tq
+	_c("tq_titles_locked_hidden", XXmasAchievements.title_rows().is_empty())
+
+	# 01-06 之后未解锁的称号不再列 ???，已解锁的照列
+	XState.current = s
+	XXmas.TODAY_OVERRIDE = "2026-12-24"
+	_c("titles_during_all4", XXmasAchievements.title_rows().size() == 4)
+	XXmas.TODAY_OVERRIDE = "2027-01-08"
+	_c("titles_ended_none", XXmasAchievements.title_rows().is_empty())
+	XDesignation.unlock(63)
+	_c("titles_ended_unlocked_only", XXmasAchievements.title_rows().size() == 1 and int(XXmasAchievements.title_rows()[0].id) == 63)
+	XXmas.TODAY_OVERRIDE = "2026-12-24"
 
 	XXmas.reset_clock_overrides()
 	XAchievement.time_override = ""

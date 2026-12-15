@@ -11,8 +11,8 @@ extends RefCounted
 
 const TYPE := "节日"
 const LUMBERJACK_GOAL := 1000
-const MOUNT_IDS := [8211, 8212, 8213, 8214]   # 四只坐骑（驯鹿成群，不含合成产物 8215）
-const SUIT_PIECES := [4102, 8201, 8202, 8203, 8204, 8205]   # 圣诞老人套装六件
+## 号段取 T796 表外号段（XXmas）：坐骑 XXmas.MOUNT_DROP_IDS（不含合成产物），套装 SUIT_WEAPON_ID＋SUIT_ARMOR_IDS，商店 SHOP_EQUIP_BASES。
+## 武器表与防具表各自编号，所以一律带 kind（weapon／armor）比对，不收裸底号。
 
 const WINE_FEW := 10      # 暂定：少量
 const WINE_NORMAL := 30   # 暂定：一般
@@ -21,15 +21,15 @@ const SOUL_FULL_STOCKING := 100000  # 暂定：满袜在商店关后改给精魂
 
 ## 键 → 说明、奖励（wine 数额；title 称号号；soul 活动外的精魂）
 const ROWS := {
-	"enter_tree": {"name": "树下来客", "desc": "第一次进入诡异圣诞树", "icon": 350071, "wine": WINE_FEW},
-	"lumberjack": {"name": "雪林伐木工", "desc": "树根副本累计通关 1000 次（哪档都算）", "icon": 350072, "wine": WINE_NORMAL},
-	"winter_lord": {"name": "凛冬之主", "desc": "天灾或洪荒难度下通关树顶特殊挑战第三档", "icon": 350073, "title": 62},
-	"reindeer_herd": {"name": "驯鹿成群", "desc": "四只坐骑都拿到过（合成用掉的也算）", "icon": 350074, "wine": WINE_MANY},
-	"holy_rider": {"name": "圣夜驭者", "desc": "合成圣冬雪夜灵影", "icon": 350075, "title": 63},
-	"all_red": {"name": "满身红装", "desc": "同时穿上圣诞老人套装六件", "icon": 350076, "wine": WINE_NORMAL},
-	"regular": {"name": "熟客", "desc": "圣诞商店的装备都有过（见面礼送的也算）", "icon": 350077, "title": 64},
-	"vigil": {"name": "守岁", "desc": "拿到圣诞老人的红袜子", "icon": 350078, "title": 61},
-	"full_stocking": {"name": "满袜", "desc": "红袜子三格都吸满特效", "icon": 350079, "wine": WINE_NORMAL, "soul": SOUL_FULL_STOCKING},
+	"enter_tree": {"name": "树下来客", "desc": "首次踏入诡异圣诞树", "icon": 350071, "wine": WINE_FEW},
+	"lumberjack": {"name": "雪林伐木工", "desc": "累计通关树根副本 1000 次（任意档位）", "icon": 350072, "wine": WINE_NORMAL},
+	"winter_lord": {"name": "凛冬之主", "desc": "在天灾或洪荒难度下通关树顶特殊挑战第三档", "icon": 350073, "title": 62},
+	"reindeer_herd": {"name": "驯鹿成群", "desc": "曾获得全部四只圣诞坐骑（已合成亦计入）", "icon": 350074, "wine": WINE_MANY},
+	"holy_rider": {"name": "圣夜驭者", "desc": "合成坐骑「圣冬雪夜灵影」", "icon": 350075, "title": 63},
+	"all_red": {"name": "满身红装", "desc": "同时装备圣诞老人套装全部六件", "icon": 350076, "wine": WINE_NORMAL},
+	"regular": {"name": "熟客", "desc": "曾拥有圣诞商店的全部装备（含见面礼）", "icon": 350077, "title": 64},
+	"vigil": {"name": "守岁", "desc": "获得「圣诞老人的红袜子」", "icon": 350078, "title": 61},
+	"full_stocking": {"name": "满袜", "desc": "将红袜子三个特效槽全部吸满", "icon": 350079, "wine": WINE_NORMAL, "soul": SOUL_FULL_STOCKING},
 }
 
 
@@ -37,30 +37,25 @@ static func is_xmas_ach(id: int) -> bool:
 	return id >= int(XXmas.ACHIEVEMENT_RANGE[0]) and id <= int(XXmas.ACHIEVEMENT_RANGE[1])
 
 
-## 当前档能不能看到圣诞成就（总开关开、西游档）
-static func visible_now() -> bool:
-	return XXmas.ENABLED and XXmas.current_is_xiyou()
-
-
-## XAchievement._ensure 并进来的定义（原版插件同格式）；总开关关着整件不存在
+## XAchievement._ensure 并进来的定义（原版插件同格式）；固定编号、无条件注册（开关与档身份由 XAchievement.ids()／reward() 按调用时过滤）
 static func achievement_defs() -> Dictionary:
 	var out := {}
-	if not XXmas.ENABLED:
-		return out
 	for key in ROWS:
 		var r: Dictionary = ROWS[key]
 		out[int(XXmas.ACHIEVEMENT_IDS[key])] = {"AcName": str(r.name), "AcType": TYPE, "AcIconId": int(r.icon),
-			"AcTriggerT": str(r.desc), "AcShowText": reward_text(str(key))}
+			"AcTriggerT": str(r.desc), "AcShowText": "", "AcEvalRewardText": reward_text(str(key))}
 	return out
 
 
+## 成就页「特殊奖励」栏的文字（页面自带「特殊奖励: 」前缀，这里不再加）
 static func reward_text(key: String) -> String:
 	var r: Dictionary = ROWS.get(key, {})
 	if r.has("title"):
-		return "奖励：称号「%s」" % str(XXmas.title_def(int(r.title)).get("name", ""))
-	var t := "奖励：热红酒 ×%d" % int(r.get("wine", 0))
+		return "称号「%s」" % str(XXmas.title_def(int(r.title)).get("name", ""))
+	var t := "热红酒 ×%d" % int(r.get("wine", 0))
 	if r.has("soul"):
-		t += "（商店关闭后改给 %d 万精魂）" % (int(r.soul) / 10000)
+		var soul := int(r.soul)
+		t += "（商店关闭后改为 %s）" % (("%d 万精魂" % (soul / 10000)) if soul % 10000 == 0 else ("%d 精魂" % soul))
 	return t
 
 
@@ -69,7 +64,9 @@ static func title_rows() -> Array:
 	var out := []
 	if not XXmas.ENABLED:
 		return out
-	var during: bool = XXmas.current_is_xiyou() and XXmas.current_lobby_visible()
+	# 只在活动进行中与收尾期列出未解锁的；01-06 结束后没拿到的不再列 ???
+	var cur = XState.current
+	var during: bool = XXmas.current_is_xiyou() and (XXmas.active(cur) or XXmas.in_grace(cur))
 	for t in XXmas.TITLES:
 		if during or XDesignation.unlocked(int(t.id)):
 			out.append({"id": int(t.id), "name": str(t.name), "icon": int(t.icon), "color": str(t.color)})
@@ -124,19 +121,19 @@ static func on_root_clear(s) -> int:
 
 
 ## 凛冬之主：树顶第三档（tier 2）在天灾或洪荒难度下通关
-static func on_top_clear(s, tier: int, hard_or_honghuang: bool) -> bool:
-	if tier == 2 and hard_or_honghuang:
+static func on_top_clear(s, tier: int, disaster_or_honghuang: bool) -> bool:
+	if tier == 2 and disaster_or_honghuang:
 		return grant(s, "winter_lord")
 	return false
 
 
-## 驯鹿成群：每得到一只活动坐骑调一次（含合成产物也可传，只记 MOUNT_IDS 内的）；合成用掉的不影响
+## 驯鹿成群：每得到一只活动坐骑（防具表号）调一次（含合成产物也可传，只记 XXmas.MOUNT_DROP_IDS 内的）；合成用掉的不影响
 static func on_mount_obtained(s, base_id: int) -> bool:
-	if not XXmas.is_xiyou_save(s):
+	if not XXmas.ENABLED or not XXmas.is_xiyou_save(s):
 		return false
-	if MOUNT_IDS.has(base_id):
+	if XXmas.MOUNT_DROP_IDS.has(base_id):
 		XXmas.record_history(s, "mounts", base_id)
-	for m in MOUNT_IDS:
+	for m in XXmas.MOUNT_DROP_IDS:
 		if not XXmas.has_history(s, "mounts", m):
 			return false
 	return grant(s, "reindeer_herd")
@@ -147,23 +144,42 @@ static func on_holy_rider(s) -> bool:
 	return grant(s, "holy_rider")
 
 
-## 满身红装：传入当前实际穿戴的各件底号（武器 4102 与防具 8201～8205）；六个不同套件齐才算
-static func check_all_red(s, worn_bases: Array) -> bool:
-	for b in SUIT_PIECES:
-		if not worn_bases.has(b):
+## 满身红装：传入**同一名角色**当前实穿的装备记录 [{kind, base}]（kind 为 weapon／armor）；
+## 要同时有武器礼物袋（XXmas.SUIT_WEAPON_ID）与防具五件（XXmas.SUIT_ARMOR_IDS）。武器表与防具表分开比对，不会和防具 4101／4102 撞号。
+static func check_all_red(s, worn: Array) -> bool:
+	if not _worn_has(worn, "weapon", int(XXmas.SUIT_WEAPON_ID)):
+		return false
+	for b in XXmas.SUIT_ARMOR_IDS:
+		if not _worn_has(worn, "armor", int(b)):
 			return false
 	return grant(s, "all_red")
 
 
-## 熟客：商店装备（含见面礼）每有一件调一次；shop_bases 为商店全部装备底号
-static func on_shop_gear_owned(s, base_id: int, shop_bases: Array) -> bool:
-	if not XXmas.is_xiyou_save(s):
+static func _worn_has(worn: Array, kind: String, base: int) -> bool:
+	for w in worn:
+		if w is Dictionary and str(w.get("kind", "")) == kind and int(w.get("base", -1)) == base:
+			return true
+	return false
+
+
+static func _shop_key(kind: String, base: int) -> String:
+	return "%s:%d" % [kind, base]
+
+
+## 熟客：商店装备（含见面礼）每有一件调一次；kind 为 weapon／armor；shop_entries 默认取 T796 的 XXmas.SHOP_EQUIP_BASES（12 件）。
+## 不在清单内的 (kind, base) 一律忽略，不落历史账。
+static func on_shop_gear_owned(s, kind: String, base_id: int, shop_entries: Array = XXmas.SHOP_EQUIP_BASES) -> bool:
+	if not XXmas.ENABLED or not XXmas.is_xiyou_save(s):
 		return false
-	XXmas.record_history(s, "shop_owned", base_id)
-	if shop_bases.is_empty():
+	var listed := false
+	for e in shop_entries:
+		if str(e.kind) == kind and int(e.base) == base_id:
+			listed = true
+	if not listed:
 		return false
-	for b in shop_bases:
-		if not XXmas.has_history(s, "shop_owned", int(b)):
+	XXmas.record_history(s, "shop_owned", _shop_key(kind, base_id))
+	for e in shop_entries:
+		if not XXmas.has_history(s, "shop_owned", _shop_key(str(e.kind), int(e.base))):
 			return false
 	return grant(s, "regular")
 

@@ -83,9 +83,12 @@ static func _def(id: int, raw: Dictionary) -> Dictionary:
 		"show": str(raw.get("AcShowText", ""))}
 
 
-static func ids() -> Array:
+## s 缺省取当前档；给了就按实参档判（效果查询从实参读档）
+static func ids(s: XState = null) -> Array:
 	_ensure()
-	if XXmas.ENABLED and XXmas.current_is_xiyou():
+	if s == null:
+		s = XState.current
+	if XXmas.ENABLED and XXmas.is_xiyou_save(s):
 		return _ids
 	return _ids.filter(func(id): return not XXmasAchievements.is_xmas_ach(int(id)))  # 空档／启封档看不到圣诞成就，计数不变
 
@@ -125,7 +128,8 @@ static func party_has(s: XState, id: int) -> bool:
 
 ## Window_AchievementSystemNumOc：[全局和本局都有的条数, 定义总数]
 static func count(s: XState) -> Array:
-	return [ids().filter(func(id): return global_has(id) and party_has(s, id)).size(), ids().size()]
+	var all := ids(s)
+	return [all.filter(func(id): return global_has(id) and party_has(s, id)).size(), all.size()]
 
 
 static func now_text() -> String:
