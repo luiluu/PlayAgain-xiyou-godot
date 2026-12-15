@@ -903,6 +903,90 @@ func _run() -> void:
 		and _near(m_phys_calc, 1.06) and _near(m_3574_calc, 1.06),
 		[m_mag_direct, m_mag_calc, m_override_mag, m_phys_calc, m_3574_calc])
 
+	# 21. R2 返修回归（P1-2 四骑士机制追加段与主技能区分）：
+	# ① 反例：死亡骑士·勇者本体战经正式 act 施放红宝石触发追加普攻（follow），打蓝染 3 件＋蚩尤 6 件佩戴者 → 有真实 HP 伤，但蓝染计数 0、代扣 MP 0、蚩尤反伤 0；
+	# ② 正例：同一死亡骑士经正式 act 施放主伤害技能「现在一切结束了」（finale）→ 蓝染正常代伤（计数增加、MP 实扣、账本 > 0）；
+	# ③ 同动作分离：同一死亡骑士经正式 act 施放 1 段「神圣剑」（holy_sword，主伤 + follow 追加普攻）→ 仅主伤段触发蓝染（+1 而非 +2）。
+	var hm_w := _ids()
+	var hm_lineup := [hm_w[0], hm_w[1], hm_w[2], hm_w[3], hm_w[4]]
+	var hm_s := XTianqi.start_new_game(3, "jianxian", hm_lineup)
+	XTianqi.take_pending()
+	for id in hm_lineup:
+		XTianqi._joining = true
+		hm_s.add_actor(int(id))
+		XTianqi._joining = false
+	hm_s.map_id = 4
+	XState.current = hm_s
+	for id in hm_lineup:
+		var ha := hm_s.actor(int(id))
+		ha.level = 70
+		ha.add_param(0, 20000000.0)
+		ha.add_param(3, 10000.0)
+		ha.add_param(5, 10000.0)
+		_wear(ha, [[200, 3], [187, 6]])
+		ha.recover_all()
+	XTianqiHorsemen.prepare("death", hm_s)
+	var hm_lg := XBattleLogic.new()
+	hm_lg.setup(0, hm_s)
+	var kn: XEnemy = hm_lg.enemies[0]
+	var kn_hp0 := kn.hp
+	for ha in hm_lg.actors:
+		ha.hp = ha.mhp
+		ha.mp = 500.0
+		ha.shield = 0.0
+	# ① 反例：勇者正式 act 放红宝石（只加攻并触发 _follow_up 追加普攻）
+	var sk_hm_red := XTianqiHorsemen._skill("red", "红宝石", 11, 0, 0.0, false)
+	var red_logs := hm_lg.act(kn, sk_hm_red, null)
+	var follow_hits := red_logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and str((x.get("skill", {}) as Dictionary).get("tianqi_horseman", "")) == "follow")
+	var follow_hit_hp := float(follow_hits[0].get("hp", 0.0)) if not follow_hits.is_empty() else 0.0
+	var follow_all_mp_500 := true
+	for ha in hm_lg.actors:
+		if not _near(ha.mp, 500.0, 0.5):
+			follow_all_mp_500 = false
+	var st_after_red := XTianqiSuits.sig_stats(hm_lg)
+	var red_follow_blocked := follow_hits.size() == 1 and follow_hit_hp > 0.0 and follow_all_mp_500 \
+		and int(st_after_red.get("aizen_triggers", 0)) == 0 \
+		and _near(float(st_after_red.get("aizen_mp_paid", 0.0)), 0.0, 0.5) \
+		and int(st_after_red.get("chiyou_reflect_hits", 0)) == 0 \
+		and _near(kn.hp, kn_hp0, 0.5)
+	# ② 正例：勇者正式 act 放主伤害技能「现在一切结束了」（finale，全体物理主伤）
+	for ha in hm_lg.actors:
+		ha.hp = ha.mhp
+		ha.mp = 500.0
+		ha.shield = 0.0
+	var k_death := XTianqiHorsemen.knight("death")
+	var sk_hm_finale := XTianqiHorsemen._skill("finale", "现在一切结束了", 2, 1, float(k_death.finale.coef), false, int(k_death.finale.get("element", 0)))
+	var fin_logs := hm_lg.act(kn, sk_hm_finale, null)
+	var fin_hits := fin_logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and str((x.get("skill", {}) as Dictionary).get("tianqi_horseman", "")) == "finale")
+	var st_after_fin := XTianqiSuits.sig_stats(hm_lg)
+	var fin_aizen_cnt := int(st_after_fin.get("aizen_triggers", 0))
+	var fin_aizen_paid := float(st_after_fin.get("aizen_mp_paid", 0.0))
+	var fin_all_mp_spent := true
+	for ha in hm_lg.actors:
+		if ha.mp >= 500.0:
+			fin_all_mp_spent = false
+	var main_skill_aizen_ok := fin_hits.size() == hm_lg.actors.size() and fin_aizen_cnt == hm_lg.actors.size() and fin_aizen_paid > 0.0 and fin_all_mp_spent
+	# ③ 同动作分离：勇者正式 act 放 1 段「神圣剑」（holy_sword，主伤 1 段 + _follow_up 追加 1 段）→ 蓝染仅因主伤触发 +1，不为追加普攻触发
+	for ha in hm_lg.actors:
+		ha.hp = ha.mhp
+		ha.mp = 500.0
+		ha.shield = 0.0
+	var hm_target: XActor = hm_lg.actors[0]
+	var sk_hm_sword := XTianqiHorsemen._skill("holy_sword", "神圣剑", 1, 1, float(k_death.holy_sword.coef), false, int(k_death.holy_sword.get("element", 0)))
+	var sw_logs := hm_lg.act(kn, sk_hm_sword, hm_target)
+	var sw_main_hits := sw_logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and str((x.get("skill", {}) as Dictionary).get("tianqi_horseman", "")) == "holy_sword")
+	var sw_follow_hits := sw_logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and str((x.get("skill", {}) as Dictionary).get("tianqi_horseman", "")) == "follow")
+	var st_after_sw := XTianqiSuits.sig_stats(hm_lg)
+	var sw_aizen_delta := int(st_after_sw.get("aizen_triggers", 0)) - fin_aizen_cnt
+	var sw_main_only_ok := sw_main_hits.size() == 1 and float(sw_main_hits[0].get("hp", 0.0)) > 0.0 \
+		and sw_follow_hits.size() == 1 and float(sw_follow_hits[0].get("hp", 0.0)) > 0.0 \
+		and sw_aizen_delta == 1 and hm_target.mp < 500.0
+	hm_lg.end_battle(0)
+	XState.current = lg.state
+	_check("r2_p1_2_horseman_follow_vs_main",
+		red_follow_blocked and main_skill_aizen_ok and sw_main_only_ok,
+		[red_follow_blocked, follow_hit_hp, follow_all_mp_500, st_after_red, main_skill_aizen_ok, fin_aizen_cnt, fin_aizen_paid, sw_main_only_ok, sw_aizen_delta])
+
 	# 15. 总开关 SIGNATURES 独立回退与西游档零改动
 	_wear(a, [[201, 3]])
 	XTianqiSuits.SIGNATURES = false

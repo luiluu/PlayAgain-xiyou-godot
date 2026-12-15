@@ -1711,7 +1711,10 @@ func _act_body(u: XBattler, skill, target) -> Array:
 		started = false
 	elif skill is Dictionary and skill.has("tianqi_horseman"):
 		started = false  # 天启四骑士的合成技能：不走原版行动流程，由 XTianqiHorsemen 直接结算
+		var prev_hm_root := _horseman_root_kind
+		_horseman_root_kind = str(skill.get("tianqi_horseman", ""))
 		logs.append_array(XTianqiHorsemen.perform(self, u, skill, target))
+		_horseman_root_kind = prev_hm_root
 	elif int(skill.id) == GUARD_SKILL and not is_item(skill):
 		XBinding.start_action(u)  # 绑定 startAction 包装：validate、记行动者、回归扣充能
 		XAlienBattle.start_action(self, u, skill)  # 异化蚀术 startAction 包装：防御也算原有合法行动窗口
@@ -3038,9 +3041,25 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 	return logs
 
 
-## T778 R1（P1-2）：区分敌人直接攻击与机制直扣（供蓝染 MP 代伤识别直接伤害）
+## T778 R1／R2（P1-2）：区分敌人直接攻击与机制直扣／四骑士机制追加段（供蓝染 MP 代伤识别直接伤害）
+const _HORSEMAN_DERIVED_KINDS := ["follow"]
+var _horseman_root_kind := ""
 var _horseman_direct := false
 var _aizen_direct := false
+
+
+func _is_horseman_direct(u: XBattler, skill: Dictionary) -> bool:
+	if not (u is XEnemy) or not (skill is Dictionary) or not skill.has("tianqi_horseman"):
+		return false
+	if bool(skill.get("tianqi_horseman_derived", false)):
+		return false
+	var kind := str(skill.get("tianqi_horseman", ""))
+	if kind.is_empty() or _HORSEMAN_DERIVED_KINDS.has(kind):
+		return false
+	if not _horseman_root_kind.is_empty() and kind != _horseman_root_kind:
+		return false
+	return true
+
 
 ## 天启四骑士（XTianqiHorsemen.perform）的一段伤害：照一株莲的做法直接走 executeHpDamage（过护盾、护盾账本），记一条命中
 func horseman_strike(u: XBattler, t: XBattler, skill: Dictionary, value: float, critical: bool) -> Dictionary:
@@ -3054,7 +3073,7 @@ func horseman_strike(u: XBattler, t: XBattler, skill: Dictionary, value: float, 
 		"success": true, "hp": 0.0, "mp": 0.0, "tp": 0.0, "record_hp": 0.0, "added": [], "removed": [], "died": false}
 	_action_resources.result(t).critical = critical
 	var prev_hm := _horseman_direct
-	_horseman_direct = skill.has("tianqi_horseman")
+	_horseman_direct = _is_horseman_direct(u, skill)
 	execute_hp_damage(u, t, value, false)
 	_horseman_direct = prev_hm
 	var result := _action_resources.result(t)
