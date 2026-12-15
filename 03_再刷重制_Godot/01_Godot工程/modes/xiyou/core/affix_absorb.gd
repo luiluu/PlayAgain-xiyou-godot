@@ -10,6 +10,18 @@ extends RefCounted
 ##   「Mod特效／神话特效」行的那些特效（按 params、traits、note 去重）。
 ## - 吸取：材料须在背包、没装备、名字不带 [锁定]；扣掉材料，选定槽位写入（替换只影响该槽）。出错照原版文字，失败不扣材料。
 ## 与原版的差别：原版视图合并后再跑一遍 processYanflyTags（备注重新解析）；重制的词缀合并已经合并解析好的 meta／yep，不再重解析。
+##
+## 【cc·未经审查】圣诞 H 卡（T803，D373／D374；依据私密设计仓 重制设定/圣诞活动_v0.6_整理稿.md 第三节、接口审 3.3 与第六节 H 行）：
+## - 袜中藏珍：圣诞老人的红袜子（XXmas.ARMOR_STOCKING，神武栏）也是吸取目标，只在西游档。槽位按「当前穿戴者」等级开（1／35／60 → 1／2／3 格）；
+##   没穿的袜子开 0 格（只展示已存内容、不能吸）。换成低级穿戴者时高格只停用不清，换回恢复。XActor.equip_list 把自己作为穿戴者传进 view()，
+##   说明卡等不带穿戴者的调用按实例引用在本档全部角色身上反查。入口：穿着红袜子的角色技能表里列出 10455（XActor._skill_ids_now），技能页照旧打开本页。
+## - 红袜子三格不能存同一条特效（db＋id）；圣冬雪夜灵影不能当吸取材料（对所有目标，不受 STOCKING 开关影响）。
+## - 穿戴者含替补（不在出战位）：wearer／capacity／targets／absorb 同一口径，替补穿着也能吸，吸后刷新替补被动（R1 P2-1）。
+## - D373 混沌限一：要写入的特效是混沌神话（XAbyssMerchant 配置 affixes.chaos，按 db＋id 认）时，除目标格以外的已存槽（含未开放的格）里
+##   不能再有混沌神话；1→1 替换可以，原槽同条照常。专武和红袜子都管。
+## - D374 老档：已吸多条混沌的旧专武照旧全生效、照常读档存档（view 不截、读档不清），只拦新吸；非混沌照常换格。
+## - 规则都在写入前判（slot_error），被拒时不扣材料、不改槽。成功后通知 listeners（I 卡成就用）。
+## 回退：STOCKING＝false（红袜子不当目标、不给入口）；CHAOS_LIMIT＝false（不限混沌，回到改前）。
 
 const KEY := "_codexAbsorbed29"
 const VIEW_FLAG := "_codexAbsorbView29"
@@ -19,6 +31,14 @@ const EXTRA_KEY := "_codexExtraAffix29"
 ## XState.from_dict 用 row.skills 覆盖 skill_ids 后会缺 10455；仅西游档补学，天启篇零变化。
 ## 回退（T779 R1 P2-2 总回退）：SYNC_ON_LOAD = false（回到改前：仅 setup 时学 10455、读档／入队不补，且 XActor.absorb_owners 退回仅按 Weapons 表引用缓存）。
 static var SYNC_ON_LOAD := true
+
+## 圣诞 H（T803）回退开关，见文件头
+static var STOCKING := true
+static var CHAOS_LIMIT := true
+## 吸取成功后依次调用 Callable(s: XState, target: Dictionary, slot: int, d: Dictionary)（I 卡成就「满袜」等）
+static var listeners: Array = []
+static var _chaos_src = null
+static var _chaos := {}
 
 ## 吸取后加一（让视图缓存全部重建）
 static var revision := 0
@@ -45,12 +65,58 @@ static func owners(e: Dictionary) -> Array:
 	return XActor.absorb_owners(int(e.get("base", e.get("id", 0))))
 
 
-static func can_absorb(e: Dictionary) -> bool:
+## 红袜子（T803）：只看底号；开关关了一律不是
+static func is_stocking(e) -> bool:
+	return STOCKING and e is Dictionary and XXmas.is_stocking(real(e))
+
+
+## 红袜子能不能在这个档用：显式给了档就看它，否则看数据库边界（读档期按目标档）
+static func _stocking_mode_ok(s) -> bool:
+	return XXmas.is_xiyou_save(s) if s != null else XXmas.db_xiyou_allowed()
+
+
+## 红袜子当前穿戴者：按实例引用在本档全部角色身上找（不止队员）；没穿返回 null
+static func wearer(e: Dictionary, s: XState = null) -> XActor:
+	e = real(e)
+	if s == null:
+		s = XState.current
+	if s == null:
+		return null
+	for a in s.actors.values():
+		if a is XActor and (a as XActor).raw_equip_list().any(func(x): return is_same(x, e)):
+			return a
+	return null
+
+
+## 角色身上穿着红袜子（西游档）：技能表列出 10455 当入口
+static func wears_stocking(a: XActor) -> bool:
+	if not STOCKING or a == null or not XXmas.db_xiyou_allowed():
+		return false
+	for e in a.raw_equip_list():
+		if XXmas.is_stocking(e):
+			return true
+	return false
+
+
+static func can_absorb(e: Dictionary, s: XState = null) -> bool:
+	if is_stocking(e):
+		return _stocking_mode_ok(s if s != null else XState.current)
 	return not owners(e).is_empty()
 
 
-## M.absorbCapacity：所属角色（已建档的）里最高等级 ≥60 三条、≥35 两条，否则一条
-static func capacity(e: Dictionary, s: XState = null) -> int:
+static func _cap_of(lv: int) -> int:
+	return 3 if lv >= 60 else (2 if lv >= 35 else 1)
+
+
+## M.absorbCapacity：所属角色（已建档的）里最高等级 ≥60 三条、≥35 两条，否则一条。
+## 红袜子（T803）：按当前穿戴者（who，缺省反查）等级；没穿或不是西游档为 0
+static func capacity(e: Dictionary, s: XState = null, who: XActor = null) -> int:
+	if is_stocking(e):
+		if not _stocking_mode_ok(s):
+			return 0
+		if who == null:
+			who = wearer(e, s)
+		return _cap_of(int(who.level)) if who != null else 0
 	if s == null:
 		s = XState.current
 	var lv := 1
@@ -59,7 +125,42 @@ static func capacity(e: Dictionary, s: XState = null) -> int:
 			var a = s.actors.get(int(id))
 			if a != null:
 				lv = maxi(lv, int(a.level))
-	return 3 if lv >= 60 else (2 if lv >= 35 else 1)
+	return _cap_of(lv)
+
+
+## 混沌神话（深渊商人配置 affixes.chaos，按 db＋id 认；不看底件品质和显示文字）
+static func is_chaos(d) -> bool:
+	if not (d is Dictionary) or not d.has("id"):
+		return false
+	var cfg = XAbyssMerchant.config()
+	if not is_same(cfg, _chaos_src):
+		_chaos_src = cfg
+		_chaos = {}
+		var aff = cfg.get("affixes", {}) if cfg is Dictionary else {}
+		for a in (aff.get("chaos", []) if aff is Dictionary else []):
+			if a is Dictionary:
+				_chaos["%s:%d" % [str(a.get("db", "Armors")), int(a.get("id", 0))]] = true
+	return _chaos.has("%s:%d" % [str(d.get("db", "Armors")), int(d.id)])
+
+
+static func _same(a, b) -> bool:
+	return a is Dictionary and b is Dictionary and str(a.get("db", "")) == str(b.get("db", "")) and int(a.get("id", 0)) == int(b.get("id", 0))
+
+
+## 写入 d 到 slot 前的槽规则（T803）：红袜子不能重复、混沌限一（D373）。可以返回 ""
+static func slot_error(target: Dictionary, d: Dictionary, slot: int) -> String:
+	target = real(target)
+	var stored := absorptions(target)
+	var same_slot := slot >= 0 and slot < stored.size() and _same(stored[slot], d)
+	if is_stocking(target):
+		for i in stored.size():
+			if i != slot and _same(stored[i], d):
+				return "红袜子的吸取槽不能存同一条特效。"
+	if CHAOS_LIMIT and not same_slot and is_chaos(d):
+		for i in stored.size():
+			if i != slot and stored[i] != null and is_chaos(stored[i]):
+				return "混沌神话特效最多吸取一条，请先把已有的混沌神话换成别的特效。"
+	return ""
 
 
 ## M.absorptions：每格描述或 null；旧单条（字典）当一格
@@ -80,11 +181,12 @@ static func record(d) -> Dictionary:
 
 
 ## M.absorbView：有吸取就返回合并了开放槽位特效的复制品（缓存，按本体的会变字段判断过期）；没有或解析不了返回本体
-static func view(e: Dictionary, s: XState = null) -> Dictionary:
+## who：穿戴者（XActor.equip_list 传自己；红袜子按他开格，专武不看）
+static func view(e: Dictionary, s: XState = null, who: XActor = null) -> Dictionary:
 	if not e.has(KEY) or e.has(VIEW_FLAG):
 		return e
 	var id := str(e.get("instanceId", ""))
-	var cap := capacity(e, s)
+	var cap := capacity(e, s, who)
 	var c = _views.get(id) if id != "" else null
 	if c != null and _fresh(c, e, cap):
 		return c.view
@@ -193,7 +295,11 @@ static func _worn(s: XState, e: Dictionary) -> bool:
 	return s.members().any(func(a): return a.raw_equip_list().any(func(x): return is_same(x, e)))
 
 
-## absorbHome29 的目标：背包武器＋队员身上装备里的开放专武（去重）；
+static func _target_kind(e) -> bool:
+	return e is Dictionary and (str(e.get("kind", "")) == "weapon" or is_stocking(e))
+
+
+## absorbHome29 的目标：背包武器＋队员身上装备里的开放专武（去重）；红袜子（T803，西游档）背包里的、队员身上的也列；
 ## XGearQuery.WORN_FIRST 开着时当前角色(actor_id)穿着的排最前，其次队里其他人穿着的，最后背包。
 static func targets(s: XState, actor_id := 0) -> Array:
 	var all: Array = []
@@ -203,40 +309,58 @@ static func targets(s: XState, actor_id := 0) -> Array:
 		for a in s.members():
 			if a.actor_id != actor_id:
 				all.append_array(a.raw_equip_list())
-		all.append_array(s.gear.filter(func(e): return str(e.get("kind", "")) == "weapon"))
+		all.append_array(s.gear.filter(func(e): return _target_kind(e)))
 	else:
-		all = s.gear.filter(func(e): return str(e.get("kind", "")) == "weapon")
+		all = s.gear.filter(func(e): return _target_kind(e))
 		for a in s.members():
 			all.append_array(a.raw_equip_list())
 	var out := []
 	for e in all:
-		if can_absorb(e) and not out.any(func(x): return is_same(x, e)):
+		if can_absorb(e, s) and not out.any(func(x): return is_same(x, e)):
 			out.append(e)
 	return out
 
 
-## materials29：背包武器、防具里不是目标、没锁定、有额外特效的
+## materials29：背包武器、防具里不是目标、没锁定、有额外特效的；圣冬雪夜灵影不能当材料（T803）
 static func materials(s: XState, target: Dictionary) -> Array:
 	target = real(target)
 	var list: Array = s.gear.filter(func(e): return str(e.get("kind", "")) == "weapon") + s.gear.filter(func(e): return str(e.get("kind", "")) == "armor")
-	return list.filter(func(e): return not is_same(e, target) and not locked(e) and not extra_affixes(e).is_empty())
+	return list.filter(func(e): return not is_same(e, target) and not locked(e) and not _spirit_blocked(e) and not extra_affixes(e).is_empty())
+
+
+## 灵影禁当材料与红袜子开关无关（T803 R1 P2-2）：STOCKING 只回退红袜子目标与入口，不放开灵影
+static func _spirit_blocked(e) -> bool:
+	return XXmas.is_spirit_mount(real(e))
 
 
 ## M.absorb：成功返回 ""，否则返回原版的错误文字（不扣材料、不改专武）
 static func absorb(s: XState, target: Dictionary, material: Dictionary, d: Dictionary, slot := 0) -> String:
 	target = real(target)
 	material = real(material)
-	if target.is_empty() or str(target.get("kind", "")) != "weapon" or not can_absorb(target) or not (_in_bag(s, target) or _worn(s, target)):
+	var sock := is_stocking(target)
+	if sock and not XXmas.is_xiyou_save(s):
+		return "红袜子只能在西游档吸取特效。"  # 启封／空档旁路（第五节）
+	# 红袜子按 wearer() 认持有（含替补穿着，T803 R1 P2-1），与 capacity／targets／slot_rows 同一口径
+	if target.is_empty() or not (sock or str(target.get("kind", "")) == "weapon") or not can_absorb(target, s) \
+			or not (_in_bag(s, target) or _worn(s, target) or (sock and wearer(target, s) != null)):
 		return "请先持有当前开放的专武。"
 	if material.is_empty() or is_same(material, target) or not _in_bag(s, material) or locked(material):
 		return "请选择背包中未锁定、未装备的材料。"
 	if _worn(s, material):
 		return "材料正在装备中，请先卸下。"
+	if _spirit_blocked(material):
+		return "圣冬雪夜灵影不能被吸取。"
 	if not extra_affixes(material).any(func(x): return str(x.db) == str(d.get("db", "")) and int(x.id) == int(d.get("id", 0))):
 		return "材料不包含所选额外特效。"
-	var cap := capacity(target, s)
+	var who := wearer(target, s) if sock else null
+	if sock and who == null:
+		return "请先穿上红袜子。"
+	var cap := capacity(target, s, who)
 	if slot < 0 or slot >= cap:
 		return "所选吸取槽位尚未开放。"
+	var rule := slot_error(target, d, slot)
+	if rule != "":
+		return rule
 	var had := target.has(KEY)
 	var old = target.get(KEY)
 	var next := absorptions(target).duplicate(true)
@@ -261,6 +385,11 @@ static func absorb(s: XState, target: Dictionary, material: Dictionary, d: Dicti
 		return err
 	for a in s.members():
 		a.refresh_passive()  # CodexV029.refresh
+	if who != null and not s.members().has(who):
+		who.refresh_passive()  # 红袜子穿在替补身上
+	for f in listeners:
+		if f is Callable and (f as Callable).is_valid():
+			(f as Callable).call(s, target, slot, {"db": str(d.db), "id": int(d.id)})
 	return ""
 
 
