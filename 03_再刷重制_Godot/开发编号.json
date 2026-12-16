@@ -1,13 +1,13 @@
 {
   "projectId": "kyo.godot_remake",
   "scope": "独立 Godot 工程开发修订；不替代现有西游 MOD 更新编号",
-  "current": "dev.1082",
-  "sequence": 1082,
-  "next": "dev.1083",
-  "nextSequence": 1083,
+  "current": "dev.1083",
+  "sequence": 1083,
+  "next": "dev.1084",
+  "nextSequence": 1084,
   "releaseVersion": null,
   "publicReleaseCreated": false,
-  "currentChange": "batch/xmas-1216a（圣诞活动全套 T796～T814＋T607＋星级仓库 T810＋卡顿优化 T811／T813）",
+  "currentChange": "batch/qifeng-1216b（T685 深渊附加掉落入包＋T815 苍龙移出启封池＋T818 四骑士定稿美术过渡＋T610 首领机制影子模式）",
   "runtimeVersionFile": "01_Godot工程/content/build_info.json",
   "legacyModVersionUnchanged": "v0.04"
 }
