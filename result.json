@@ -1,0 +1,32 @@
+{
+ "sha": "7e33c23f99190a7bb38c918aeadc3bba3571e2c8",
+ "branch": "ci/luiluu/t610",
+ "mode": "affected",
+ "base": "9c665476222575178b1a6be3a398cb3a3badff19",
+ "passed": true,
+ "scenes": 11,
+ "failed": [],
+ "flaky": [],
+ "lostShards": [],
+ "jobStatus": "success",
+ "shards": 1,
+ "longestShardSeconds": 657.1,
+ "testSeconds": 1171,
+ "generatedRef": "refs/ci/generated/luiluu/t610",
+ "generatedCommit": "5901e2c91a08a966c501cb8d191c958cdd95da16",
+ "runUrl": "https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/49790703230",
+ "sceneNames": [
+  "xiyou_event_compare.tscn",
+  "xiyou_event_compare_b.tscn",
+  "xiyou_event_compare_c.tscn",
+  "xiyou_event_compare_d.tscn",
+  "xiyou_json_cache.tscn",
+  "xiyou_t607_enemy_line.tscn",
+  "xiyou_t610_boss_mechanics.tscn",
+  "xiyou_text_batch23.tscn",
+  "xiyou_tianqi_affix_text.tscn",
+  "xiyou_tianqi_balance.tscn",
+  "xiyou_tianqi_skills.tscn"
+ ],
+ "time": "2026-12-16T12:11:41+00:00"
+}
