@@ -214,6 +214,8 @@ func _run() -> void:
 
 	if mode.contains("long_summon"):
 		_run_logic_long("summon_many_8e_t357_long", PARTY_COMPLEX, [0, 1, 2], 0, false, 357, 1e13, max_turn, float(OS.get_environment("T811_CAP")))
+	if mode.contains("long_stacks"):
+		_run_logic_long("high_stacks_500k_8e_t357_long", PARTY_COMPLEX, [0, 1, 2], 500000, true, 357, 1e16, max_turn, float(OS.get_environment("T811_CAP")))
 	if mode == "all" or mode.contains("scene_fg"):
 		await _run_scene_fg("scene_1e_pace", PARTY_COMPLEX, [0, 1, 2], 545, 1e13, 12, true, false, 1)
 		await _run_scene_fg("scene_8e_nopace", PARTY_COMPLEX, [0, 1, 2], 357, 1e13, 20, false, false, 4)
@@ -409,6 +411,10 @@ func _run_logic_long(label: String, party_ids: Array, hs_idx: Array, stacks: int
 		var ths := Time.get_ticks_usec()
 		XHangUpHeartsteel.on_turn_end(logic)
 		var hs_end_ms := _ms(ths)
+		if OS.get_environment("T811_KEEP") == "1":  # 长挂量数专用：回合末补满血，免得打到两百多回合就全灭
+			for k0 in logic.actors:
+				if k0.hp > 0:
+					k0.hp = k0.mhp
 
 		var turn_ms := _ms(t0)
 		var ref_delta := XResourceContext.refresh_total - ref_before
@@ -546,7 +552,7 @@ func _run_scene_fg(label: String, party_ids: Array, hs_idx: Array, troop: int, h
 				})
 				ref_prev = XResourceContext.refresh_total
 				_reset_frame_stats()
-		if (Time.get_ticks_usec() - start_us) / 1e6 > 25.0:
+		if (Time.get_ticks_usec() - start_us) / 1e6 > maxf(25.0, float(OS.get_environment("T811_CAP"))):
 			_emit({"kind": "scene_fg_cap", "case": label, "turn": scene.logic.turn})
 			break
 
@@ -596,9 +602,10 @@ func _run_bg_catchup() -> void:
 		_reset_frame_stats()
 		_tracking_frames = true
 		var wall0 := Time.get_ticks_usec()
-		for _f in 30:
+		var cap := maxf(15.0, float(OS.get_environment("T811_CAP")))
+		while plat.is_catching_up() and not scene.logic.is_over():
 			await get_tree().process_frame
-			if (Time.get_ticks_usec() - wall0) / 1e6 > 15.0:
+			if (Time.get_ticks_usec() - wall0) / 1e6 > cap:
 				break
 		var wall_ms := _ms(wall0)
 		_tracking_frames = false
@@ -619,6 +626,8 @@ func _run_bg_catchup() -> void:
 			"gt33": _frame_gt33,
 			"gt100": _frame_gt100,
 			"turns_gained": scene.logic.turn - t0_turn,
+			"still_catching": plat.is_catching_up(),
+			"catch_left_s": snappedf(plat.catch_up_left(), 0.1),
 			"rule_j": scene.logic.random.rule.journal.size(),
 			"mem_mb": m.mem_mb,
 			"objs": m.objs,
@@ -637,6 +646,9 @@ func _run_bg_catchup() -> void:
 
 func _run_save_resume() -> void:
 	var s := _build_state(PARTY_COMPLEX, [0, 1, 2], 50000, true, 94)
+	for i in s.battle_slots.size():  # 166 进不了队（add_actor 不收），存档校验不许出战栏有队外的人
+		if not s.party.has(s.battle_slots[i]):
+			s.battle_slots[i] = 0
 	# 模拟连续 20 场挂机遇敌走步 + 20 场胜利结算（不建 MapScene 避免自动遇敌撞车）
 	for _b in 20:
 		for _step in 30:
@@ -644,6 +656,10 @@ func _run_save_resume() -> void:
 		s.world_random().next_int_inclusive(0, 24, "heartsteel_encounter_troop")
 	var world_j_before := s.world_random().journal.size()
 
+	var dd = JSON.parse_string(JSON.stringify(s.to_dict()))
+	_emit({"kind": "save_check", "valid": XSave.valid_data(dd), "slots": dd.get("battleSlots"), "party": dd.party, "max": XState.MAX_BATTLE_MEMBERS, "top": XSaveCheck.top(dd),
+		"bad_gear": dd.gear.filter(func(g): return not XSave._valid_gear(g)).map(func(g): return [g.get("base"), g.get("name")]),
+		"bad_actor": dd.actors.keys().filter(func(k): return not XSaveCheck.actor_row(dd.actors[k]) or not XSave.equips_size_ok(int(k), dd.actors[k].equips.size()) or not dd.actors[k].equips.all(func(e): return e == null or XSave._valid_gear(e)))})
 	var t_save1 := Time.get_ticks_usec()
 	var ok_slot := XSave.save(1)
 	var save_slot_ms := _ms(t_save1)
