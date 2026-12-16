@@ -11,6 +11,8 @@ extends RefCounted
 ## 复制问题照原版不防（存放后不存档读旧档，旧档里那件还在；用户默认甲）。
 
 const PUSH_DCT := "PushDct"
+const WELCOME_GIFT_BLOCKED := "见面礼装备不可存入星级仓库"
+const STOCKING_LEDGER_BLOCKED := "红袜子账本异常，暂时不可存放"
 
 ## O-124（优化登记）：原版仓库画面不写配置，要等下一次配置写盘（关设置页等）东西才落盘，期间退出就丢。
 ## true＝每次存取立即写盘；false＝照原版，只改内存，等 XConfig 下一次写盘时一起写（flush_pending）
@@ -93,7 +95,7 @@ static func gear() -> Array:
 ## T784 R1 P2-1：当前是西游档时，列表里的装备按底子与全部词条最高档就地升品质（只升不降，同读档迁移；天启篇档不动），下次写盘随仓库落盘
 static func withdrawable_gear() -> Array:
 	var list := XAlienHide.filter_gear(gear().duplicate())
-	list = list.filter(func(e): return not _retired_gear(XState.current, e))  # T771 R1 P2-1：启封档不列停产专武，原物留仓库，西游档照常
+	list = list.filter(func(e): return not _retired_gear(XState.current, e) and not _xmas_blocked(XState.current, e))  # T771／T809：启封档不列停产专武与西游圣诞装备，原物留仓库
 	for e in list:
 		XGear.upgrade_for_state(XState.current, e)
 	return list
@@ -102,6 +104,11 @@ static func withdrawable_gear() -> Array:
 ## T771 R1 P2-1：这件是不是启封档停产的专武（星级仓库跨档共用，西游档存入的专武启封档不能取出）
 static func _retired_gear(s: XState, rec: Dictionary) -> bool:
 	return XTianqiWeaponRework.blocks_gear(s, str(rec.get("kind", "")), int(rec.get("base", 0)))
+
+
+## T809：圣诞活动装备只在西游档存取（启封档、空档不列、不取、不存，天启篇零影响）
+static func _xmas_blocked(s: XState, rec: Dictionary) -> bool:
+	return XXmasGear.blocks_gain(s, str(rec.get("kind", "")), int(rec.get("base", 0)))
 
 
 static func pets() -> Array:
@@ -123,18 +130,53 @@ static func carried_gear() -> Array:
 	return list
 
 
+static func _carried_gear_for(s: XState) -> Array:
+	if s == null:
+		return []
+	var list: Array = s.gear.filter(func(e): return str(e.get("kind", "")) == "armor") \
+		+ s.gear.filter(func(e): return str(e.get("kind", "")) == "weapon")
+	if XTianqiJinran.on(s):
+		return list.filter(func(e): return not XTianqiJinran.is_benming(s, e))
+	return list
+
+
 static func push_dct(rec: Dictionary) -> bool:
+	if XXmasGear.ENABLED and XXmas.is_xmas_gear(rec):
+		return false  # T809：圣诞活动装备放开存星级仓库（兼容旧档实例上残留的 PushDct；见面礼由 deposit_block_reason 另拦）
 	return rec.get("meta", {}).has(PUSH_DCT) if rec.get("meta") is Dictionary else str(rec.get("note", "")).contains("<" + PUSH_DCT + ">")
 
 
-## 存入一件；返回 "" 成功，否则返回提示文字（「不可存放」），东西不动
+## 装备能否存入星级仓库的共用判定：空串＝可存，非空＝不可存提示文字（单存、可存列表、界面与批量存取共用）
+static func deposit_block_reason(s: XState, rec: Dictionary) -> String:
+	if s == null or not (rec is Dictionary) or rec.is_empty():
+		return "不可存放"
+	if XXmasGear.is_welcome_gift(rec):
+		return WELCOME_GIFT_BLOCKED
+	if _xmas_blocked(s, rec):
+		return "不可存放"
+	if push_dct(rec) or XTianqiJinran.is_benming(s, rec) or (o_block_bound and (XAlienation.reserved(s, rec) or XAlienation.is_pending(s, rec))):
+		return "不可存放"
+	return ""
+
+
+## 当前背包里真正可存入星级仓库的装备列表（走 deposit_block_reason 共用判定，供界面筛选与批量存取复用）
+static func depositable_gear(s: XState = null) -> Array:
+	var st := s if s != null else XState.current
+	if st == null:
+		return []
+	var list: Array = carried_gear() if is_same(st, XState.current) else _carried_gear_for(st)
+	return list.filter(func(e): return deposit_block_reason(st, e) == "")
+
+
+## 存入一件；返回 "" 成功，否则返回提示文字（「不可存放」等），东西不动
 static func deposit_gear(s: XState, rec: Dictionary) -> String:
 	last_error = ""
 	var i := s.gear.find_custom(func(e): return is_same(e, rec))
 	if i < 0:
 		return "不可存放"
-	if push_dct(rec) or XTianqiJinran.is_benming(s, rec) or o_block_bound and (XAlienation.reserved(s, rec) or XAlienation.is_pending(s, rec)):
-		return "不可存放"
+	var block := deposit_block_reason(s, rec)
+	if block != "":
+		return block
 	ensure_loaded()
 	# Codex 审查第 4 项：先写盘、写好了才从背包拿掉；写盘失败什么都不动（异化配置也还原），把原因交给画面
 	var config = XAlienation.mark(rec).get("config") if not XAlienation.mark(rec).is_empty() else null
@@ -150,9 +192,22 @@ static func deposit_gear(s: XState, rec: Dictionary) -> String:
 	XRimuru.sync_gear_for_state(s, rec)  # 西游档利姆露重做（T708）：存入星级仓库前同步 Weapon 93 / Armor 127（已纳入 pre_sync 失败回滚快照）
 	var jinran_wh := XTianqiJinran.before_star_deposit(s, rec, undo)  # 天启篇法宝浸染（T598／T640）：关开关存本档本命时签发一次性存仓凭条，取消未存档取出时从事务快照恢复原凭条（西游档／干净档空操作）
 	var crown_wh := XDemonCrown.before_star_deposit(s, rec, undo)  # T745（D326 方案 B，仅西游档）：存入星级仓库前记来源档 profile；取消未存档的跨档取出时按快照放回原 UID、层数与来源（R1 P2-1）
+	var xmas_wh := XXmasClock.before_star_deposit(s, rec, undo)  # T809 防复制（仅西游档红袜子）：离档前在账本记下已离档，写盘失败回滚
+	if not bool(xmas_wh.get("ok", true)):
+		XDemonCrown.rollback_star_deposit(rec, crown_wh)
+		XTianqiJinran.rollback_star_deposit(rec, jinran_wh)
+		if pre_sync != null:
+			rec.clear()
+			rec.merge(pre_sync, true)
+		_restore_pending(undo, rec, token)
+		if config != null:
+			XAlienation.mark(rec).config = config
+		last_error = str(xmas_wh.get("error", STOCKING_LEDGER_BLOCKED))
+		return last_error
 	_gear.append(rec)
 	if not _changed():
 		_gear.pop_back()
+		XXmasClock.rollback_star_deposit(s, xmas_wh)
 		XDemonCrown.rollback_star_deposit(rec, crown_wh)
 		XTianqiJinran.rollback_star_deposit(rec, jinran_wh)
 		if pre_sync != null:
@@ -173,8 +228,8 @@ static func withdraw_gear(s: XState, rec: Dictionary) -> bool:
 	last_error = ""
 	ensure_loaded()
 	var i := _gear.find_custom(func(e): return is_same(e, rec))
-	if i < 0 or XAlienHide.blocks_gear(rec) or _retired_gear(s, rec):
-		return false  # T771 R1 P2-1：停产专武启封档不能取，原物仍在仓库
+	if i < 0 or XAlienHide.blocks_gear(rec) or _retired_gear(s, rec) or _xmas_blocked(s, rec):
+		return false  # T771／T809：停产专武与西游圣诞装备启封档不能取，原物仍在仓库
 	var crown_block := XDemonCrown.star_withdraw_blocked(s, rec)  # T745 R1（P1-3）：头顶账本读不了时分不清本档跨档，原件先留在仓库
 	if crown_block != "":
 		last_error = crown_block
@@ -566,15 +621,13 @@ static func filter_and_sort_pets(list: Array, label_fn: Callable, query := "", s
 	return keyed.map(func(x): return x[0])
 
 
-## 预判装备能否存入（与 deposit_gear 规则一致；锁定照旧可存，已穿戴/PushDct/本命/供体/待选不可存）
+## 预判装备能否存入（与 deposit_gear 规则一致；锁定照旧可存，已穿戴/见面礼/PushDct/本命/供体/待选不可存）
 static func can_deposit_gear(s: XState, rec: Dictionary) -> bool:
 	if s == null or rec.is_empty():
 		return false
 	if s.gear.find_custom(func(e): return is_same(e, rec)) < 0:
 		return false
-	if push_dct(rec) or XTianqiJinran.is_benming(s, rec) or o_block_bound and (XAlienation.reserved(s, rec) or XAlienation.is_pending(s, rec)):
-		return false
-	return true
+	return deposit_block_reason(s, rec) == ""
 
 
 ## 预判装备能否取出（与 withdraw_gear 规则一致）
@@ -584,7 +637,7 @@ static func can_withdraw_gear(s: XState, rec: Dictionary) -> bool:
 	ensure_loaded()
 	if _gear.find_custom(func(e): return is_same(e, rec)) < 0:
 		return false
-	if XAlienHide.blocks_gear(rec) or _retired_gear(s, rec):
+	if XAlienHide.blocks_gear(rec) or _retired_gear(s, rec) or _xmas_blocked(s, rec):
 		return false
 	if XDemonCrown.star_withdraw_blocked(s, rec) != "":
 		return false

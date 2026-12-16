@@ -873,7 +873,11 @@ func toggle_select_item(rec: Dictionary) -> bool:
 	if not _can_select(rec):
 		XSound.system(3)
 		if _is_equip():
-			XToast.show_text("不可存放" if save_mode else T_CANNOT_WITHDRAW, true)
+			if save_mode:
+				var reason := XStarWarehouse.deposit_block_reason(XState.current, rec)
+				XToast.show_text(reason if reason != "" else "不可存放", true)
+			else:
+				XToast.show_text(T_CANNOT_WITHDRAW, true)
 		elif save_mode:
 			XToast.show_text(XStarWarehouse.REASON_WAR_PET, true)
 		return false
