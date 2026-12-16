@@ -11,6 +11,8 @@ extends RefCounted
 ## 复制问题照原版不防（存放后不存档读旧档，旧档里那件还在；用户默认甲）。
 
 const PUSH_DCT := "PushDct"
+const WELCOME_GIFT_BLOCKED := "见面礼装备不可存入星级仓库"
+const STOCKING_LEDGER_BLOCKED := "红袜子账本异常，暂时不可存放"
 
 ## O-124（优化登记）：原版仓库画面不写配置，要等下一次配置写盘（关设置页等）东西才落盘，期间退出就丢。
 ## true＝每次存取立即写盘；false＝照原版，只改内存，等 XConfig 下一次写盘时一起写（flush_pending）
@@ -93,11 +95,15 @@ static func gear() -> Array:
 ## T784 R1 P2-1：当前是西游档时，列表里的装备按底子与全部词条最高档就地升品质（只升不降，同读档迁移；天启篇档不动），下次写盘随仓库落盘
 static func withdrawable_gear() -> Array:
 	var list := XAlienHide.filter_gear(gear().duplicate())
+	list = list.filter(func(e): return not _xmas_blocked(XState.current, e))  # T809：启封档不列西游圣诞装备，原物留仓库
 	for e in list:
 		XGear.upgrade_for_state(XState.current, e)
 	return list
 
 
+## T809：圣诞活动装备只在西游档存取（启封档、空档不列、不取、不存，天启篇零影响）
+static func _xmas_blocked(s: XState, rec: Dictionary) -> bool:
+	return XXmasGear.blocks_gain(s, str(rec.get("kind", "")), int(rec.get("base", 0)))
 static func pets() -> Array:
 	ensure_loaded()
 	return _pets
@@ -114,18 +120,51 @@ static func carried_gear() -> Array:
 	return XItemScene.bag_gear("armor") + XItemScene.bag_gear("weapon")
 
 
+static func _carried_gear_for(s: XState) -> Array:
+	if s == null:
+		return []
+	var list: Array = s.gear.filter(func(e): return str(e.get("kind", "")) == "armor") \
+		+ s.gear.filter(func(e): return str(e.get("kind", "")) == "weapon")
+	return list
+
+
 static func push_dct(rec: Dictionary) -> bool:
+	if XXmasGear.ENABLED and XXmas.is_xmas_gear(rec):
+		return false  # T809：圣诞活动装备放开存星级仓库（兼容旧档实例上残留的 PushDct；见面礼由 deposit_block_reason 另拦）
 	return rec.get("meta", {}).has(PUSH_DCT) if rec.get("meta") is Dictionary else str(rec.get("note", "")).contains("<" + PUSH_DCT + ">")
 
 
-## 存入一件；返回 "" 成功，否则返回提示文字（「不可存放」），东西不动
+## 装备能否存入星级仓库的共用判定：空串＝可存，非空＝不可存提示文字（单存、可存列表、界面与批量存取共用）
+static func deposit_block_reason(s: XState, rec: Dictionary) -> String:
+	if s == null or not (rec is Dictionary) or rec.is_empty():
+		return "不可存放"
+	if XXmasGear.is_welcome_gift(rec):
+		return WELCOME_GIFT_BLOCKED
+	if _xmas_blocked(s, rec):
+		return "不可存放"
+	if push_dct(rec) or (o_block_bound and (XAlienation.reserved(s, rec) or XAlienation.is_pending(s, rec))):
+		return "不可存放"
+	return ""
+
+
+## 当前背包里真正可存入星级仓库的装备列表（走 deposit_block_reason 共用判定，供界面筛选与批量存取复用）
+static func depositable_gear(s: XState = null) -> Array:
+	var st := s if s != null else XState.current
+	if st == null:
+		return []
+	var list: Array = carried_gear() if is_same(st, XState.current) else _carried_gear_for(st)
+	return list.filter(func(e): return deposit_block_reason(st, e) == "")
+
+
+## 存入一件；返回 "" 成功，否则返回提示文字（「不可存放」等），东西不动
 static func deposit_gear(s: XState, rec: Dictionary) -> String:
 	last_error = ""
 	var i := s.gear.find_custom(func(e): return is_same(e, rec))
 	if i < 0:
 		return "不可存放"
-	if push_dct(rec) or o_block_bound and (XAlienation.reserved(s, rec) or XAlienation.is_pending(s, rec)):
-		return "不可存放"
+	var block := deposit_block_reason(s, rec)
+	if block != "":
+		return block
 	ensure_loaded()
 	# Codex 审查第 4 项：先写盘、写好了才从背包拿掉；写盘失败什么都不动（异化配置也还原），把原因交给画面
 	var config = XAlienation.mark(rec).get("config") if not XAlienation.mark(rec).is_empty() else null
@@ -140,9 +179,22 @@ static func deposit_gear(s: XState, rec: Dictionary) -> String:
 	XQilinxing.sync_gear_for_state(s, rec)  # 西游档 142 天海麒麟星（T702）：存入星级仓库前同步专武 73/74/75 与战甲 133/134/135/7989
 	XRimuru.sync_gear_for_state(s, rec)  # 西游档利姆露重做（T708）：存入星级仓库前同步 Weapon 93 / Armor 127（已纳入 pre_sync 失败回滚快照）
 	var crown_wh := XDemonCrown.before_star_deposit(s, rec, undo)  # T745（D326 方案 B，仅西游档）：存入星级仓库前记来源档 profile；取消未存档的跨档取出时按快照放回原 UID、层数与来源（R1 P2-1）
+	var xmas_wh := XXmasClock.before_star_deposit(s, rec, undo)  # T809 防复制（仅西游档红袜子）：离档前在账本记下已离档，写盘失败回滚
+	if not bool(xmas_wh.get("ok", true)):
+		XDemonCrown.rollback_star_deposit(rec, crown_wh)
+		XTianqiJinran.rollback_star_deposit(rec, jinran_wh)
+		if pre_sync != null:
+			rec.clear()
+			rec.merge(pre_sync, true)
+		_restore_pending(undo, rec, token)
+		if config != null:
+			XAlienation.mark(rec).config = config
+		last_error = str(xmas_wh.get("error", STOCKING_LEDGER_BLOCKED))
+		return last_error
 	_gear.append(rec)
 	if not _changed():
 		_gear.pop_back()
+		XXmasClock.rollback_star_deposit(s, xmas_wh)
 		XDemonCrown.rollback_star_deposit(rec, crown_wh)
 		if pre_sync != null:
 			rec.clear()
@@ -161,8 +213,8 @@ static func withdraw_gear(s: XState, rec: Dictionary) -> bool:
 	last_error = ""
 	ensure_loaded()
 	var i := _gear.find_custom(func(e): return is_same(e, rec))
-	if i < 0 or XAlienHide.blocks_gear(rec):
-		return false
+	if i < 0 or XAlienHide.blocks_gear(rec) or _xmas_blocked(s, rec):
+		return false  # T809：西游圣诞装备启封档不能取，原物仍在仓库
 	var crown_block := XDemonCrown.star_withdraw_blocked(s, rec)  # T745 R1（P1-3）：头顶账本读不了时分不清本档跨档，原件先留在仓库
 	if crown_block != "":
 		last_error = crown_block
@@ -356,6 +408,14 @@ static func _save() -> bool:
 		return false
 	if DirAccess.make_dir_recursive_absolute(p.get_base_dir()) != OK:
 		return false
+	if BATCH_SAVE_JSON_CACHE and _batch_save_depth > 0 and _can_use_batch_json_cache(p):
+		var cached_text := _batch_json_text(p)
+		if not XSaveSeal.write_file(p, cached_text):  # 仍逐件先写临时文件 → 读回核对 → 改名，绝不减写盘次数或改落盘顺序
+			return false
+		if XSaveSlim.STAR_WAREHOUSE:
+			XSaveSlim._slim_files[p] = XSaveSlim._stamp(p) + [1]
+		_dirty = false
+		return true
 	var full := {"version": 1, "mode": "xiyou", "gear": _gear, "pets": _pets}
 	if not _pending.is_empty():
 		full["pending"] = _pending
@@ -367,3 +427,546 @@ static func _save() -> bool:
 	XSaveSlim.written(full, p, text)
 	_dirty = false
 	return true
+
+
+# ---- T810：西游档星级仓库筛选、排序、搜索与批量存取（纯追加，不改上方已有函数行为）----
+
+const SORT_MODES := ["order", "quality", "level", "name"]
+const PET_SORT_MODES := ["order", "name"]
+const SORT_LABELS := {
+	"order": "存入先后",
+	"quality": "品质",
+	"level": "需求等级",
+	"name": "名称",
+}
+const BAG_FULL := "背包已满"
+const WRITE_FAILED_BATCH := "仓库保存失败"
+const REASON_CANNOT_WITHDRAW := "不可取出"
+const REASON_WAR_PET := "出战宠物不可存放"
+
+## 装备背包容量上限（0＝不限；测试模拟「中途背包满」或后续设上限时生效）
+static var bag_gear_limit := 0
+## T810 批量写盘 JSON 片段复用开关（默认开；false 回退至每件全量 XSaveSlim + JSON.stringify；不减少写盘次数、不改先落盘顺序）
+static var BATCH_SAVE_JSON_CACHE := true
+static var _batch_save_depth := 0
+static var _batch_save_path := ""
+static var _batch_gear_cache: Array = []   # [[Dictionary ref, json_str], ...]
+static var _batch_pet_cache: Array = []    # [[Dictionary ref, json_str], ...]
+static var _batch_pending_cache := {}      # token -> json_str
+static var _req_lv_re: RegEx = null
+
+
+## 批量存取期间开启单件 JSON 片段缓存（可嵌套，成对调用）
+static func begin_batch_save_cache() -> void:
+	_batch_save_depth += 1
+	if _batch_save_depth == 1:
+		_clear_batch_save_cache()
+
+
+static func end_batch_save_cache() -> void:
+	_batch_save_depth = maxi(0, _batch_save_depth - 1)
+	if _batch_save_depth == 0:
+		_clear_batch_save_cache()
+
+
+static func _clear_batch_save_cache() -> void:
+	_batch_save_path = ""
+	_batch_gear_cache = []
+	_batch_pet_cache = []
+	_batch_pending_cache = {}
+
+
+static func _can_use_batch_json_cache(p: String) -> bool:
+	if not XSaveSlim.STAR_WAREHOUSE:
+		return true
+	return FileAccess.file_exists(p) and XSaveSlim._file_level(p) >= 1
+
+
+static func _slim_gear_for_json(rec: Dictionary) -> Dictionary:
+	if not XSaveSlim.STAR_WAREHOUSE or not XSaveSlim.is_gear(rec):
+		return rec
+	var eq = rec.get("equipment")
+	if not (eq is Dictionary) or not (eq as Dictionary).has("affixes"):
+		return rec
+	var item := rec.duplicate(false)
+	var eq_copy := (eq as Dictionary).duplicate(false)
+	eq_copy.erase("affixes")
+	item["equipment"] = eq_copy
+	return item
+
+
+static func _encode_gear_json(rec: Dictionary) -> String:
+	return JSON.stringify(_slim_gear_for_json(rec))
+
+
+static func _encode_pet_json(pet: Dictionary) -> String:
+	return JSON.stringify(pet)
+
+
+static func _encode_pending_json(entry: Dictionary) -> String:
+	var rec = entry.get("rec")
+	if rec is Dictionary:
+		var slim_rec := _slim_gear_for_json(rec)
+		if not is_same(slim_rec, rec):
+			var e_copy := entry.duplicate(false)
+			e_copy["rec"] = slim_rec
+			return JSON.stringify(e_copy)
+	return JSON.stringify(entry)
+
+
+## 双指针引用同步数组 JSON 缓存：未改动元素零拷贝复用，增删任意位置均精确同步
+static func _sync_array_json_cache(arr: Array, cache: Array, encoder: Callable) -> Array:
+	var new_cache := []
+	var parts := PackedStringArray()
+	parts.resize(arr.size())
+	var j := 0
+	var c_len := cache.size()
+	for k in range(arr.size()):
+		var item = arr[k]
+		var hit := ""
+		if j < c_len and is_same(cache[j][0], item):
+			hit = str(cache[j][1])
+			j += 1
+		elif j + 1 < c_len and is_same(cache[j + 1][0], item):
+			hit = str(cache[j + 1][1])
+			j += 2
+		else:
+			var scan := j
+			var limit := mini(c_len, j + 16)
+			while scan < limit:
+				if is_same(cache[scan][0], item):
+					hit = str(cache[scan][1])
+					j = scan + 1
+					break
+				scan += 1
+		if hit == "":
+			hit = str(encoder.call(item))
+		parts[k] = hit
+		new_cache.append([item, hit])
+	return [new_cache, ",".join(parts)]
+
+
+static func _batch_json_text(p: String) -> String:
+	if _batch_save_path != p:
+		_clear_batch_save_cache()
+		_batch_save_path = p
+	var g_res := _sync_array_json_cache(_gear, _batch_gear_cache, _encode_gear_json)
+	_batch_gear_cache = g_res[0]
+	var gear_json: String = g_res[1]
+
+	var p_res := _sync_array_json_cache(_pets, _batch_pet_cache, _encode_pet_json)
+	_batch_pet_cache = p_res[0]
+	var pet_json: String = p_res[1]
+
+	var fields := PackedStringArray([
+		"\"gear\":[" + gear_json + "]",
+		"\"mode\":\"xiyou\"",
+	])
+	if not _pending.is_empty():
+		var pend_parts := PackedStringArray()
+		pend_parts.resize(_pending.size())
+		var next_pend := {}
+		for i in range(_pending.size()):
+			var entry: Dictionary = _pending[i]
+			var tok := str(entry.get("token", ""))
+			var pj: String = str(_batch_pending_cache.get(tok, ""))
+			if pj == "":
+				pj = _encode_pending_json(entry)
+			pend_parts[i] = pj
+			if tok != "":
+				next_pend[tok] = pj
+		_batch_pending_cache = next_pend
+		fields.append("\"pending\":[" + ",".join(pend_parts) + "]")
+	else:
+		_batch_pending_cache = {}
+	fields.append("\"pets\":[" + pet_json + "]")
+	if XSaveSlim.STAR_WAREHOUSE:
+		fields.append("\"saveSlim\":1")
+	fields.append("\"version\":1")
+	return "{" + ",".join(fields) + "}"
+
+
+## 装备部位编号：武器固定 1，防具取 etypeId
+static func slot_id(rec: Dictionary) -> int:
+	if str(rec.get("kind", "")) == "weapon":
+		return 1
+	return int(rec.get("etypeId", 0))
+
+
+## 装备部位名称
+static func slot_name(etype_id: int) -> String:
+	if etype_id <= 0:
+		return "全部部位"
+	var sys := XDB.system()
+	var types = sys.get("equipTypes", [])
+	if types is Array and etype_id < types.size() and str(types[etype_id]) != "":
+		return str(types[etype_id])
+	return "武器" if etype_id == 1 else "装备"
+
+
+## 部位筛选选项：[[0, "全部部位"], [etypeId, 部位名], ...]（仅列当前列表中存在的部位及已选部位）
+static func slot_options(list: Array, current_slot := 0) -> Array:
+	var seen := {}
+	if current_slot > 0:
+		seen[current_slot] = true
+	for e in list:
+		if e is Dictionary:
+			var sid := slot_id(e)
+			if sid > 0:
+				seen[sid] = true
+	var ids: Array = seen.keys()
+	ids.sort()
+	var out := [[0, "全部部位"]]
+	for sid in ids:
+		out.append([int(sid), slot_name(int(sid))])
+	return out
+
+
+## 七档品质筛选选项：[[-1, "全部品质"], [0, "普通"], ..., [6, "神话"]]
+static func quality_options() -> Array:
+	var out := [[-1, "全部品质"]]
+	var names: Array = XQuality.config().get("names", [])
+	for i in range(names.size()):
+		out.append([i, str(names[i])])
+	return out
+
+
+## 装备需求等级（读 meta.req_level，兜底解析 note 中的 <req_level:N>；无则 0）
+static func req_level(rec: Dictionary) -> int:
+	var meta = rec.get("meta")
+	if meta is Dictionary and meta.has("req_level"):
+		var s := str(meta.get("req_level", "")).strip_edges()
+		if s.is_valid_int():
+			return maxi(0, int(s))
+	var note := str(rec.get("note", ""))
+	if note != "":
+		if _req_lv_re == null:
+			_req_lv_re = RegEx.create_from_string("(?i)<req_level\\s*:\\s*(\\d+)>")
+		var m := _req_lv_re.search(note)
+		if m != null:
+			return maxi(0, int(m.get_string(1)))
+	return 0
+
+
+## 用于排序和搜索的纯装备名（去转义与 [锁定] 标记）
+static func gear_sort_name(rec: Dictionary) -> String:
+	return XGearQuery.text(str(rec.get("name", "")).replace(XItemMarks.LOCK, ""))
+
+
+static func _search_tokens(query: String) -> Array:
+	var cleaned := query.strip_edges().to_lower()
+	if cleaned == "":
+		return []
+	var parts := cleaned.replace("　", " ").split(" ", false)
+	var out := []
+	for p in parts:
+		var t := str(p).strip_edges()
+		if t != "":
+			out.append(t)
+	return out
+
+
+## 装备是否匹配部位、品质与名称搜索条件（可叠加）
+static func matches_gear(rec: Dictionary, slot := 0, quality_grade := -1, query := "") -> bool:
+	if slot > 0 and slot_id(rec) != slot:
+		return false
+	if quality_grade >= 0 and XQuality.grade(rec) != quality_grade:
+		return false
+	var tokens := _search_tokens(query)
+	if not tokens.is_empty():
+		var hay := (XQuality.list_name(rec) + " " + gear_sort_name(rec)).to_lower()
+		for tok in tokens:
+			if not hay.contains(tok):
+				return false
+	return true
+
+
+## 宠物是否匹配名称搜索条件
+static func matches_pet(label: String, query := "") -> bool:
+	var tokens := _search_tokens(query)
+	if tokens.is_empty():
+		return true
+	var hay := (label + " " + XGearQuery.text(label)).to_lower()
+	for tok in tokens:
+		if not hay.contains(tok):
+			return false
+	return true
+
+
+## 装备筛选与稳定排序（保留原实例引用，不复制元素）
+static func filter_and_sort_gear(list: Array, slot := 0, quality_grade := -1, query := "", sort_mode := "order") -> Array:
+	var keyed := []
+	for i in range(list.size()):
+		var rec: Dictionary = list[i]
+		if matches_gear(rec, slot, quality_grade, query):
+			keyed.append([rec, i, XGearQuery.rank(XGearQuery.quality(rec)), req_level(rec), gear_sort_name(rec)])
+	if sort_mode == "order" or sort_mode not in SORT_MODES:
+		return keyed.map(func(x): return x[0])
+	keyed.sort_custom(func(a, b):
+		match sort_mode:
+			"quality":
+				if a[2] != b[2]:
+					return a[2] > b[2]
+				if a[3] != b[3]:
+					return a[3] > b[3]
+				var nc := XZhCollation.compare(str(a[4]), str(b[4]))
+				if nc != 0:
+					return nc < 0
+				return a[1] < b[1]
+			"level":
+				if a[3] != b[3]:
+					return a[3] > b[3]
+				if a[2] != b[2]:
+					return a[2] > b[2]
+				var nc := XZhCollation.compare(str(a[4]), str(b[4]))
+				if nc != 0:
+					return nc < 0
+				return a[1] < b[1]
+			"name":
+				var nc := XZhCollation.compare(str(a[4]), str(b[4]))
+				if nc != 0:
+					return nc < 0
+				if a[2] != b[2]:
+					return a[2] > b[2]
+				return a[1] < b[1]
+		return a[1] < b[1]
+	)
+	return keyed.map(func(x): return x[0])
+
+
+## 宠物搜索与稳定排序（支持存入先后、名称）
+static func filter_and_sort_pets(list: Array, label_fn: Callable, query := "", sort_mode := "order") -> Array:
+	var keyed := []
+	for i in range(list.size()):
+		var pet: Dictionary = list[i]
+		var lbl := str(label_fn.call(pet))
+		if matches_pet(lbl, query):
+			keyed.append([pet, i, XGearQuery.text(lbl)])
+	if sort_mode != "name":
+		return keyed.map(func(x): return x[0])
+	keyed.sort_custom(func(a, b):
+		var nc := XZhCollation.compare(str(a[2]), str(b[2]))
+		return nc < 0 if nc != 0 else a[1] < b[1]
+	)
+	return keyed.map(func(x): return x[0])
+
+
+## 预判装备能否存入（与 deposit_gear 规则一致；锁定照旧可存，已穿戴/见面礼/PushDct/本命/供体/待选不可存）
+static func can_deposit_gear(s: XState, rec: Dictionary) -> bool:
+	if s == null or rec.is_empty():
+		return false
+	if s.gear.find_custom(func(e): return is_same(e, rec)) < 0:
+		return false
+	return deposit_block_reason(s, rec) == ""
+
+
+## 预判装备能否取出（与 withdraw_gear 规则一致）
+static func can_withdraw_gear(s: XState, rec: Dictionary) -> bool:
+	if s == null or rec.is_empty():
+		return false
+	ensure_loaded()
+	if _gear.find_custom(func(e): return is_same(e, rec)) < 0:
+		return false
+	if XAlienHide.blocks_gear(rec) or _retired_gear(s, rec) or _xmas_blocked(s, rec):
+		return false
+	if XDemonCrown.star_withdraw_blocked(s, rec) != "":
+		return false
+	return true
+
+
+## 预判宠物能否存入（必须在队中且非出战宠物）
+static func can_deposit_pet(s: XState, pet: Dictionary) -> bool:
+	if s == null or pet.is_empty():
+		return false
+	var list := XPets.list(s)
+	var idx := list.find_custom(func(p): return is_same(p, pet))
+	return idx >= 0 and idx != XPets.war_index(s)
+
+
+## 预判宠物能否取出（必须在仓库中）
+static func can_withdraw_pet(pet: Dictionary) -> bool:
+	if pet.is_empty():
+		return false
+	ensure_loaded()
+	return _pets.find_custom(func(p): return is_same(p, pet)) >= 0
+
+
+## 按实例引用去重，保持顺序
+static func _dedup_instances(items: Array) -> Array:
+	var out := []
+	for item in items:
+		if not (item is Dictionary):
+			continue
+		if not out.any(func(e): return is_same(e, item)):
+			out.append(item)
+	return out
+
+
+## 批量结果提示语
+static func batch_summary(save_mode: bool, is_pet: bool, ok_count: int, fail_count: int, reason := "") -> String:
+	var verb := "存入" if save_mode else "取出"
+	var unit := "只" if is_pet else "件"
+	var noun := "宠物" if is_pet else "装备"
+	if fail_count <= 0:
+		return "已%s %d %s%s" % [verb, ok_count, unit, noun]
+	var shown_reason := WRITE_FAILED_BATCH if (ok_count > 0 and reason == WRITE_FAILED) else reason
+	var detail := "（%s）" % shown_reason if shown_reason != "" else ""
+	if ok_count <= 0:
+		return "未能%s，%d %s未成功%s" % [verb, fail_count, unit, detail]
+	return "已%s %d %s，%d %s未成功%s" % [verb, ok_count, unit, fail_count, unit, detail]
+
+
+## 批量存入装备：逐件走 deposit_gear，沿用现有写盘与回滚机制；
+## 中途单件不可存放跳过继续，写盘/校验失败立即停止后续并将剩余件留在原处
+static func deposit_gear_batch(s: XState, items: Array) -> Dictionary:
+	var unique := _dedup_instances(items)
+	var succeeded := []
+	var failed := []
+	var first_reason := ""
+	var abort_reason := ""
+	begin_batch_save_cache()
+	for i in range(unique.size()):
+		var rec: Dictionary = unique[i]
+		if abort_reason != "":
+			failed.append({"item": rec, "reason": abort_reason})
+			continue
+		var err := deposit_gear(s, rec)
+		if err == "":
+			succeeded.append(rec)
+		else:
+			if first_reason == "":
+				first_reason = err
+			failed.append({"item": rec, "reason": err})
+			if seal_failed or err == WRITE_FAILED or err == SEAL_FAILED:
+				abort_reason = err
+	end_batch_save_cache()
+	var summary := batch_summary(true, false, succeeded.size(), failed.size(), first_reason)
+	return {
+		"ok": succeeded.size(),
+		"fail": failed.size(),
+		"succeeded": succeeded,
+		"failed": failed,
+		"reason": first_reason,
+		"summary": summary,
+	}
+
+
+## 批量取出装备：逐件走 withdraw_gear，沿用现有 pending 令牌与写盘机制；
+## 中途背包满、写盘失败或校验失败时停止后续并将剩余件留在仓库原处
+static func withdraw_gear_batch(s: XState, items: Array) -> Dictionary:
+	var unique := _dedup_instances(items)
+	var succeeded := []
+	var failed := []
+	var first_reason := ""
+	var abort_reason := ""
+	begin_batch_save_cache()
+	for i in range(unique.size()):
+		var rec: Dictionary = unique[i]
+		if abort_reason != "":
+			failed.append({"item": rec, "reason": abort_reason})
+			continue
+		if bag_gear_limit > 0 and s.gear.size() >= bag_gear_limit:
+			abort_reason = BAG_FULL
+			if first_reason == "":
+				first_reason = BAG_FULL
+			failed.append({"item": rec, "reason": BAG_FULL})
+			continue
+		if withdraw_gear(s, rec):
+			succeeded.append(rec)
+		else:
+			var err := last_error if last_error != "" else REASON_CANNOT_WITHDRAW
+			if first_reason == "":
+				first_reason = err
+			failed.append({"item": rec, "reason": err})
+			if seal_failed or err == WRITE_FAILED or err == SEAL_FAILED:
+				abort_reason = err
+	end_batch_save_cache()
+	var summary := batch_summary(false, false, succeeded.size(), failed.size(), first_reason)
+	return {
+		"ok": succeeded.size(),
+		"fail": failed.size(),
+		"succeeded": succeeded,
+		"failed": failed,
+		"reason": first_reason,
+		"summary": summary,
+	}
+
+
+## 批量存入宠物：按实例引用实时定位索引并逐只走 deposit_pet（跳过出战宠物）
+static func deposit_pet_batch(s: XState, items: Array) -> Dictionary:
+	var unique := _dedup_instances(items)
+	var succeeded := []
+	var failed := []
+	var first_reason := ""
+	var abort_reason := ""
+	begin_batch_save_cache()
+	for i in range(unique.size()):
+		var pet: Dictionary = unique[i]
+		if abort_reason != "":
+			failed.append({"item": pet, "reason": abort_reason})
+			continue
+		var idx := XPets.list(s).find_custom(func(p): return is_same(p, pet))
+		if idx < 0:
+			var r := "不可存放"
+			if first_reason == "":
+				first_reason = r
+			failed.append({"item": pet, "reason": r})
+			continue
+		if idx == XPets.war_index(s):
+			if first_reason == "":
+				first_reason = REASON_WAR_PET
+			failed.append({"item": pet, "reason": REASON_WAR_PET})
+			continue
+		if deposit_pet(s, idx):
+			succeeded.append(pet)
+		else:
+			var err := last_error if last_error != "" else "不可存放"
+			if first_reason == "":
+				first_reason = err
+			failed.append({"item": pet, "reason": err})
+			if seal_failed or err == WRITE_FAILED or err == SEAL_FAILED:
+				abort_reason = err
+	end_batch_save_cache()
+	var summary := batch_summary(true, true, succeeded.size(), failed.size(), first_reason)
+	return {
+		"ok": succeeded.size(),
+		"fail": failed.size(),
+		"succeeded": succeeded,
+		"failed": failed,
+		"reason": first_reason,
+		"summary": summary,
+	}
+
+
+## 批量取出宠物：按实例引用逐只走 withdraw_pet，沿用现有 pending 令牌与写盘机制
+static func withdraw_pet_batch(s: XState, items: Array) -> Dictionary:
+	var unique := _dedup_instances(items)
+	var succeeded := []
+	var failed := []
+	var first_reason := ""
+	var abort_reason := ""
+	begin_batch_save_cache()
+	for i in range(unique.size()):
+		var pet: Dictionary = unique[i]
+		if abort_reason != "":
+			failed.append({"item": pet, "reason": abort_reason})
+			continue
+		if withdraw_pet(s, pet):
+			succeeded.append(pet)
+		else:
+			var err := last_error if last_error != "" else REASON_CANNOT_WITHDRAW
+			if first_reason == "":
+				first_reason = err
+			failed.append({"item": pet, "reason": err})
+			if seal_failed or err == WRITE_FAILED or err == SEAL_FAILED:
+				abort_reason = err
+	end_batch_save_cache()
+	var summary := batch_summary(false, true, succeeded.size(), failed.size(), first_reason)
+	return {
+		"ok": succeeded.size(),
+		"fail": failed.size(),
+		"succeeded": succeeded,
+		"failed": failed,
+		"reason": first_reason,
+		"summary": summary,
+	}
