@@ -29,6 +29,10 @@ var last_overlay := []
 
 func _run() -> void:
 	XMessageBox.auto = true
+	CT.JOIN_ALL = true
+	XGojo.unlock_override = 1  # 没解锁的三人也量（只在本进程，同 k_calibrate）
+	for id in [181, 182]:
+		XTianqiPlaceholders.unlock_override[id] = true
 	rb = RB.new()
 	XTianqiBrandRealm.ENABLED = true
 	XTianqiBrandRealm.DAOFA_ENABLED = true
@@ -45,7 +49,10 @@ func _run() -> void:
 	XTianqiLedger.SPLIT_CAPS = true
 	var rows := []
 	for id in ids:
-		var gear: Dictionary = CT.floor_gears([id], [30], 3, 6, 20261210, func(_f): return 75, "zhengdao")[30]
+		var gear: Dictionary = CT.floor_gears([id], [30], 3, 6, 20261210, func(_f): return 75, "zhengdao").get(30, {})
+		if not gear.has(id):
+			print("T687FULL_SKIP|%d" % id)
+			continue
 		for r in gear[id]:
 			r.slot = int(r.slot)
 		var row := {"actor": id, "uncap": [], "cap": [], "acts": []}

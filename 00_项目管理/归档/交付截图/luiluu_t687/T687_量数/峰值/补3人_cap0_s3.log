@@ -1,0 +1,12 @@
+等槽：T687 raw3_c0_s3 已等 60 秒（占 1 槽，共用上限 4）
+等槽：T687 raw3_c0_s3 已等 120 秒（占 1 槽，共用上限 4）
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+T687_PEAK|cap_nine=false
+VP_TEST_MODE|entry=t445_book_probe|real=false|isolated=false
+VP_TEST_MODE|entry=k_calibrate|real=false|isolated=false
+T687_RAW|93|1 攻击|31190
+K_ROW {"actor":93,"atk":13360.0,"cond_fac":1.0,"input_name":"攻击","input_skill":1,"ledger_violations":0,"lottery_count":0,"mat":4081.0,"mhp":903452.0,"peak":31190,"peak_base":31190,"peak_single":31190,"raw_fallback":true,"segments":[31190.0],"segs_base":1,"skill":1,"skill_name":"攻击","tier":"强者","variance":0}
+T687_RAW|117|1 攻击|33156
+K_ROW {"actor":117,"atk":13967.0,"cond_fac":1.0,"input_name":"攻击","input_skill":1,"ledger_violations":0,"lottery_count":0,"mat":4573.0,"mhp":913026.0,"peak":33156,"peak_base":33156,"peak_single":33156,"raw_fallback":true,"segments":[33156.0],"segs_base":1,"skill":1,"skill_name":"攻击","tier":"强者","variance":0}
+T687_RAW|146|10092 雷霆天罚*诛灭|97213590824796

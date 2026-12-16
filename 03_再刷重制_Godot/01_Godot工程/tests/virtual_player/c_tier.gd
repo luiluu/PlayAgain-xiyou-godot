@@ -219,6 +219,10 @@ func _state(team: Array, gear: Dictionary) -> XState:
 
 
 ## 建一队的档：第 floor 层、等级 level、本人专属法宝（没有就破攻／尊魔）fabao_level 级、输出职责刻印烙印 brand_pct%、天平酒
+## T687：new_game 时天启标记还没写，原版「地狱以下不能入队」的超强者会被挡掉；打开后写完标记再补入队、坐回出战栏（同 t438 _build_d271_state）。默认关，旧调用不变
+static var JOIN_ALL := false
+
+
 static func build_state(team: Array, gear: Dictionary, floor_no: int, level: int, fabao_level: int, seed_val: int, brand: float, drink: bool, difficulty := DIFFICULTY) -> XState:
 	# T347：difficulty 参数化（缺省艰险，旧调用不变）；证道队含超强者，艰险档 super_cap=0 会把超强者踢出 battle_members
 	var s := XState.new_game(XTianqi.legacy_of(difficulty), int(team[0]), team.slice(1))
@@ -229,6 +233,17 @@ static func build_state(team: Array, gear: Dictionary, floor_no: int, level: int
 	s.set_variable(20, floor_no)
 	s.actor_max_level = level
 	XState.current = s
+	if JOIN_ALL:
+		XState._become_current(s)  # 180～182 的记录要当前档是启封档才有
+		if team.has(95):
+			s.set_variable(1490, 10)  # 三笠按成长完成的超强者算（同 t445 _lianyu_state）
+		s._ensure_slots()
+		for i in team.size():
+			if not s.party.has(int(team[i])):
+				XTianqi._joining = true
+				s.add_actor(int(team[i]))
+				XTianqi._joining = false
+			s.set_battle_slot(i, int(team[i]))
 	for id in team:
 		var a := s.actor(int(id))
 		a.change_level_mv(level)

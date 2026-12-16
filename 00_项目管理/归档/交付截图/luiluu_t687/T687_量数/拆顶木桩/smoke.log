@@ -1,14 +1,7 @@
 Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 
 VP_TEST_MODE|entry=t773_breaker_bench|real=false|isolated=false
-T687FULL|92|uncap=[121292.916666667]|cap=[112306.833333333]|acts=[12]
-T687FULL|93|uncap=[38738.25]|cap=[34587.5]|acts=[12]
-SCRIPT ERROR: Assertion failed: floor_gears：第 30 层队员 162 不在 battle_members（难度 zhengdao 放不下？）
-          at: floor_gears (res://tests/virtual_player/c_tier.gd:292)
-          GDScript backtrace (most recent call first):
-              [0] floor_gears (res://tests/virtual_player/c_tier.gd:292)
-              [1] _run (res://tests/virtual_player/t687_full_dummy.gd:48)
-SCRIPT ERROR: Out of bounds get index '30' (on base: 'Dictionary')
-          at: _run (res://tests/virtual_player/t687_full_dummy.gd:48)
-          GDScript backtrace (most recent call first):
-              [0] _run (res://tests/virtual_player/t687_full_dummy.gd:48)
+T687FULL|180|uncap=[82125.25]|cap=[82125.25]|acts=[12]
+T687FULL|181|uncap=[77345.0]|cap=[77345.0]|acts=[12]
+T687FULL|182|uncap=[78773.8333333333]|cap=[78773.8333333333]|acts=[12]
+T687FULL_DONE
