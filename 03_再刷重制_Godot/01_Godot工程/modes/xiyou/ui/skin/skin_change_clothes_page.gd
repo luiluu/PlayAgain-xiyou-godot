@@ -36,7 +36,7 @@ var _ref := 0
 var _tick := 0
 static var _thumbs := {}
 static var _tot: Array = []
-static var _tot_key := -1
+static var _tot_key: Array = []
 
 
 func _init(s: XChangeClothesScene) -> void:
@@ -146,19 +146,19 @@ func row_for(e: Dictionary) -> Dictionary:
 	return row
 
 
-## 整个衣橱已解锁／总数（环心）
+## 整个衣橱已解锁／总数（环心）；缓存键带模式与天启品质开关，防止西游↔天启切档串数
 static func totals() -> Array:
-	var lite := XConfig.clothes_unlocked().size()
-	if _tot_key == lite and not _tot.is_empty():
+	var key := [XConfig.clothes_unlocked().size(), XTianqi.active(XState.current), XTianqiActorQuality.on(), XChangeClothes.FIX_TABS]
+	if _tot_key == key and not _tot.is_empty():
 		return _tot
 	var have := 0
 	var all := 0
-	for k in XChangeClothes.CATEGORIES.size():
+	for k in XChangeClothes.categories().size():
 		for e in XChangeClothes.list(k):
 			all += 1
 			if XChangeClothes.unlocked(int(e.id)):
 				have += 1
-	_tot_key = lite
+	_tot_key = key
 	_tot = [have, all]
 	return _tot
 
@@ -170,7 +170,8 @@ func card_data() -> Dictionary:
 	if e == null:
 		return {"title": "", "sections": [], "buttons": []}
 	var open := XChangeClothes.unlocked(int(e.id))
-	var tier := str(XChangeClothes.CATEGORIES[sc.shown_category])
+	var cats := XChangeClothes.categories()
+	var tier := str(cats[clampi(sc.shown_category, 0, cats.size() - 1)]) if not cats.is_empty() else ""
 	var how := XChangeClothes.source_text(e).trim_prefix("获得途径：")
 	var can_wear := open and sc.mode == "list"
 	return {"icon": null, "title": str(e.name) if open else T_UNKNOWN, "title_color": XUiSkin.TEXT_HI if open else XUiSkin.TEXT_3,
@@ -189,22 +190,26 @@ func sync() -> void:
 	var sc := scene
 	for w in [sc.cat_win, sc.list_win, sc.status_win, sc.bottom_win]:
 		w.visible = false
+	var cat_names := XChangeClothes.categories()
 	var cats := []
-	for t in XChangeClothes.CATEGORIES:
+	for t in cat_names:
 		cats.append({"key": str(t), "name": str(t), "icon": 0, "glyph": "朽" if str(t) == "不朽" else str(t).left(1)})
-	if ring.items.size() != cats.size():
-		set_categories(cats, maxi(sc.category, 0))
+	var cur_names := ring.items.map(func(c): return str(c.get("name", "")))
+	var cat_idx := clampi(maxi(sc.category, 0), 0, maxi(cats.size() - 1, 0))
+	if cur_names != cat_names:
+		set_categories(cats, cat_idx)
 		for k in cats.size():   # set_categories 只带 key／name／icon，球里的字这里补（同设置页 R5）
 			ring.items[k]["glyph"] = str(cats[k].glyph)
-	elif ring.index != maxi(sc.category, 0):
-		ring.select(maxi(sc.category, 0), false)
+	elif ring.index != cat_idx:
+		ring.select(cat_idx, false)
 	var tot := totals()
 	ring_center = ["%d / %d" % tot, T_UNLOCKED]
 	var have := 0
 	for e in sc.data:
 		if XChangeClothes.unlocked(int(e.id)):
 			have += 1
-	list_title = str(XChangeClothes.CATEGORIES[sc.shown_category])
+	var shown_idx := clampi(sc.shown_category, 0, maxi(cat_names.size() - 1, 0))
+	list_title = str(cat_names[shown_idx]) if not cat_names.is_empty() else ""
 	list_right = "%d / %d" % [have, sc.data.size()]
 	var rows := []
 	for e in sc.data:

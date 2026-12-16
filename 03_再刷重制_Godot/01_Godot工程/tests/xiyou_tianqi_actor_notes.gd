@@ -40,8 +40,8 @@ func _run() -> void:
 	XTianqiActorNotes.reload_table()
 	_check("tq_active", XTianqiActorNotes.active())
 
-	var ids := XActorBook.index_ids().filter(func(i): return int(i) > 0 and not XTianqiPlaceholders.is_placeholder(int(i)))   # T706：启封占位角色（剪影态）另算，不在这 163 名里
-	_check("visible_actor_count_163", ids.size() == 163, ids.size())
+	var ids := XActorBook.index_ids().filter(func(i): return int(i) > 0 and not XTianqiPlaceholders.is_placeholder(int(i)))   # T706：启封占位角色（剪影态）另算；T825（D455）：隐藏 9 名不开放／停用角色（110～114、121、143～145），余 154 名
+	_check("visible_actor_count_154", ids.size() == 154, ids.size())
 
 	var forbidden := RegEx.create_from_string("[0-9%×*]|测试角色|定制角色|特殊角色|图像已接入|繁星版|高爆版|候选池|暂未|编入|图鉴|收藏|模板|玩法")
 	var missing := []

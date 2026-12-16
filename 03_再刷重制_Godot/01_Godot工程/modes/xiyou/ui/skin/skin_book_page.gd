@@ -576,12 +576,8 @@ static func actor_info(id: int) -> Dictionary:
 	var pv := []
 	for k in 8:
 		pv.append([XActorBook.PARAM_LABELS[k], str(int(params[k][1])) if k < params.size() and params[k].size() > 1 else "0"])
-	var q = d.get("meta", {}).get("Actorquality", 0)
-	var raw := int(float(str(q).strip_edges())) if str(q).strip_edges().is_valid_float() else 0
-	if raw == 12:
-		raw = 10
-	var g := XActorBook.quality_grade(raw)
-	var qname := str(XQuality.config().names[g]) if raw != 0 else "无"
+	var g := XQuality.actor_grade(id)
+	var qname := str(XQuality.config().names[g]) if g >= 0 else "无"
 	var probe := XActor.new()
 	probe.actor_id = id
 	var parts := XPowerStrip.attribute_parts(probe)
@@ -642,7 +638,7 @@ static func actor_info(id: int) -> Dictionary:
 		head.append(str(cls.get("name", "")))
 	head.append(qname)
 	head.append(T_ADVANCE % XActorBook.advance_max(id))
-	return {"id": id, "known": true, "name": XActorBook.actor_name(id), "name_color": XUiSkin.quality_color(clampi(g, 0, 6)) if raw != 0 else XUiSkin.TEXT,
+	return {"id": id, "known": true, "name": XActorBook.actor_name(id), "name_color": XUiSkin.quality_color(clampi(g, 0, 6)) if g >= 0 else XUiSkin.TEXT,
 		"quality": qname, "advance": XActorBook.advance_max(id), "line": " · ".join(head), "attrs": attrs,
 		"weapons": masteries[0], "armors": masteries[1], "params": pv, "cols": cols, "note": note,
 		"six": XTianqiSixDim.of_actor(id) if XTianqiSixDim.active() else {},

@@ -129,3 +129,66 @@ static func parse_rgba(text: String) -> Color:
 	if m == null:
 		return Color.WHITE
 	return Color(float(m.get_string(1)) / 255, float(m.get_string(2)) / 255, float(m.get_string(3)) / 255, float(m.get_string(4)))
+
+
+# ---- 角色品质单一查询层（T825，合并原 XActorBook／XChangeClothes 两份 ACTOR_GRADES；天启篇走 XTianqiActorQuality 守卫） ----
+
+## installUnifiedQualityRuntime actorGrades：人物原生品质 → 七档（12 按 10 处理，未列出的为 0）
+const ACTOR_GRADES := {0: 0, 1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 7: 4, 8: 5, 9: 5, 10: 6, 12: 6}
+
+
+## 角色原生 <Actorquality: N>（缺省或非整数为 0）
+static func actor_raw(d: Dictionary) -> int:
+	var q := str(d.get("meta", {}).get("Actorquality", "")).strip_edges()
+	if not q.is_valid_float():
+		return 0
+	var f := float(q)
+	return int(f) if f == floorf(f) else 0
+
+
+## 原生数字 → 七档编号（0..6）
+static func actor_legacy_grade_of(raw: int) -> int:
+	if raw == 12:
+		raw = 10
+	return int(ACTOR_GRADES.get(raw, 0))
+
+
+## 原生角色记录 → 七档编号（raw == 0 返回 -1，表示无品质标记）
+static func actor_legacy_grade(d: Dictionary) -> int:
+	var raw := actor_raw(d)
+	if raw == 0:
+		return -1
+	return actor_legacy_grade_of(raw)
+
+
+## 角色当前生效的七档品质编号（0..6；无品质为 -1）：
+## 西游档读原 <Actorquality: N>；天启篇（XTianqiActorQuality.on）按 XTianqiSkills 名单档派生（弱史诗 3／强不朽 5／超神话 6）。
+static func actor_grade(actor_or_id, s: XState = null, force := false) -> int:
+	var id := 0
+	var d := {}
+	if actor_or_id is Dictionary:
+		d = actor_or_id
+		id = int(d.get("id", 0))
+	elif actor_or_id is Object:
+		id = int(actor_or_id.actor_id)
+		d = XDB.rec("Actors", id)
+	else:
+		id = int(actor_or_id)
+		d = XDB.rec("Actors", id)
+	var legacy := actor_legacy_grade(d)
+	return XTianqiActorQuality.grade_override(id, legacy, s, force)
+
+
+static func actor_grade_name(actor_or_id, s: XState = null, force := false) -> String:
+	var g := actor_grade(actor_or_id, s, force)
+	return str(config().names[g]) if g >= 0 else "无"
+
+
+static func actor_color(actor_or_id, s: XState = null, force := false) -> Color:
+	var g := actor_grade(actor_or_id, s, force)
+	return parse_rgba(str(config().colors[maxi(0, g)]))
+
+
+static func actor_skin_color(actor_or_id, s: XState = null, force := false) -> Color:
+	var g := actor_grade(actor_or_id, s, force)
+	return XUiSkin.quality_color(clampi(g, 0, 6)) if g >= 0 else XUiSkin.TEXT

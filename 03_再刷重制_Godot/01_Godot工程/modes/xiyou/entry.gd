@@ -779,12 +779,27 @@ func _tq_actor_row(id: int, first: bool) -> Control:
 		face.texture = XUI.face_texture(str(rec.faceName), int(rec.get("faceIndex", 0)))
 	row.add_child(face)
 	var tier := XTianqiSkills.tier_of(id, true)  # 天启篇档位名单
-	var color := XUI.text_color(17) if tier == XTier.SUPER else XUI.text_color(23) if tier == XTier.STRONG else XUI.TEXT
+	var fallback_color := XUI.text_color(17) if tier == XTier.SUPER else XUI.text_color(23) if tier == XTier.STRONG else XUI.TEXT
+	var color := XTianqiActorQuality.legacy_color_for_tier(tier, fallback_color, true)
 	var lbl := XUI.label("%s%s" % [XTextFix.actor_rec_name(id, true), "　（1 号位）" if first else ""])
 	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(lbl)
 	row.add_child(XUI.label(tier, XUI.FONT_SIZE, color))
-	return row
+	if not XTianqiActorQuality.on(null, true):
+		return row
+	var card := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.08, 0.09, 0.12, 0.72)
+	sb.border_color = Color(color, 0.78)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(6)
+	sb.content_margin_left = 8
+	sb.content_margin_right = 10
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
+	card.add_theme_stylebox_override("panel", sb)
+	card.add_child(row)
+	return card
 
 
 func _tq_start(slot: int, key: String, lineup: Array) -> void:

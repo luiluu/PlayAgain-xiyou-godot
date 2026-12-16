@@ -246,15 +246,11 @@ func _actor() -> void:
 		old_skills.sort()
 		check("actor.skills_all.%d" % id, new_skills == old_skills, [new_skills.size(), old_skills.size()])
 		check("actor.advance.%d" % id, str(info.line).contains(XActorBook.advance_max(id)))
-	# R1 P1-1：名字品质色走 XUiSkin.quality_color（不过 legacy_color）
+	# R1 P1-1：名字品质色走 XUiSkin.quality_color（不过 legacy_color）；T825 天启篇经单一查询层 XQuality.actor_skin_color
 	var col_ok := true
 	for id in probe_ids:
 		var inf := XSkinBookPage.actor_info(id)
-		var q = XDB.rec("Actors", id).get("meta", {}).get("Actorquality", 0)
-		var raw := int(float(str(q).strip_edges())) if str(q).strip_edges().is_valid_float() else 0
-		if raw == 12:
-			raw = 10
-		var want := XUiSkin.quality_color(clampi(XActorBook.quality_grade(raw), 0, 6)) if raw != 0 else XUiSkin.TEXT
+		var want := XQuality.actor_skin_color(id)
 		if inf.name_color != want:
 			col_ok = false
 	check("actor.name_quality_color", col_ok)

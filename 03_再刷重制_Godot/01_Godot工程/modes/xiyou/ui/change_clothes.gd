@@ -150,8 +150,9 @@ func _physics_process(_delta: float) -> void:
 func _paint_category(c: XMVCanvas) -> void:
 	if category >= 0:
 		c.cursor(Rect2(0, category * LH, c.size.x, LH), mode == "category")
-	for i in XChangeClothes.CATEGORIES.size():
-		c.text(XChangeClothes.CATEGORIES[i], 6, i * LH, c.size.x - 12)
+	var cats := XChangeClothes.categories()
+	for i in cats.size():
+		c.text(str(cats[i]), 6, i * LH, c.size.x - 12)
 
 
 func _paint_list(c: XMVCanvas) -> void:
@@ -274,7 +275,7 @@ func _move(d: int, wrap: bool) -> void:
 				bottom = i
 				_refresh()
 		"category":
-			var i := XMenu._move(category, d, XChangeClothes.CATEGORIES.size(), wrap)
+			var i := XMenu._move(category, d, XChangeClothes.categories().size(), wrap)
 			if i != category:
 				XSound.system(0)
 				_select_category(i)
@@ -330,7 +331,7 @@ func _gui_input(event: InputEvent) -> void:
 							bottom = row
 							_refresh()
 				"category":
-					if row >= 0 and row < XChangeClothes.CATEGORIES.size():
+					if row >= 0 and row < XChangeClothes.categories().size():
 						if row == category:
 							ok()
 						else:
