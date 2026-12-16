@@ -2128,6 +2128,55 @@ class EnemyLineT607Tests(unittest.TestCase):
         self.assertEqual(chk.enemy_line_rules(ok), [])
 
 
+class BossMechanicsT610Tests(unittest.TestCase):
+    """T610（E4）：首领机制改写校验——8111 cast_target、成长招、D299 吸血、4.4 生命%封顶、54/372 与 129/903 守卫。"""
+
+    def setUp(self):
+        self.el = json.loads((chk.DATA_DIR / 'enemy_line.json').read_text(encoding='utf-8'))
+        self.ovr = json.loads((chk.DATA_DIR / 'skill_overrides.json').read_text(encoding='utf-8'))
+
+    def test_real_tables_pass_and_e4_entries_present(self):
+        self.assertEqual(chk.enemy_line_rules(self.el), [])
+        self.assertEqual(chk.skill_overrides_rules(self.ovr), [])
+        self.assertEqual(self.el['mechanics']['addon_states']['1460']['per'], 'cast_target')
+        self.assertIsNone(self.el['mechanics']['lifesteal']['pct'])
+        self.assertEqual(self.ovr['default']['857']['kind'], 'mechanic_hp')
+        self.assertEqual(self.ovr['default']['8203']['hp']['cap_per_target_cast_pct'], 20)
+        self.assertEqual(self.ovr['default']['5557']['hp']['cap_per_target_cast_pct'], 50)
+        self.assertEqual(self.ovr['default']['6106']['reason'], 'growth_account')
+        self.assertEqual(self.ovr['default']['6056']['reason'], 'growth_account')
+
+    def test_enemy_line_mechanics_bad_cases_blocked(self):
+        t1 = copy.deepcopy(self.el)
+        t1['mechanics']['addon_states']['1460']['per'] = 'per_turn'
+        self.assertTrue(any('addon_states.1460' in x for x in chk.enemy_line_rules(t1)))
+
+        t2 = copy.deepcopy(self.el)
+        t2['mechanics']['growth_skills']['6104']['heal_pct'] = 150
+        self.assertTrue(any('growth_skills.6104' in x for x in chk.enemy_line_rules(t2)))
+
+        t3 = copy.deepcopy(self.el)
+        t3['mechanics']['lifesteal']['basis'] = 'damage_dealt'
+        self.assertTrue(any('mechanics.lifesteal' in x for x in chk.enemy_line_rules(t3)))
+
+        t4 = copy.deepcopy(self.el)
+        t4['mechanics']['target_hp_caps_pct']['max_hp_by_tier']['guardian'] = 30
+        self.assertTrue(any('target_hp_caps_pct' in x for x in chk.enemy_line_rules(t4)))
+
+    def test_skill_overrides_e4_guards_blocked(self):
+        o1 = copy.deepcopy(self.ovr)
+        o1['by_enemy']['54']['372']['segments']['count'] = 7
+        self.assertTrue(any('by_enemy.54.372' in x for x in chk.skill_overrides_rules(o1)))
+
+        o2 = copy.deepcopy(self.ovr)
+        o2['by_enemy']['129']['903']['segments']['count'] = 2
+        self.assertTrue(any('by_enemy.129.903' in x for x in chk.skill_overrides_rules(o2)))
+
+        o3 = copy.deepcopy(self.ovr)
+        o3['default']['8207']['removed_formula_inputs'] = []
+        self.assertTrue(any('removed_formula_inputs' in x for x in chk.skill_overrides_rules(o3)))
+
+
 class RunewordsCheckTest(unittest.TestCase):
     """T675（2K）：runewords.json 36 条配方表校验与防碰撞守卫。"""
 

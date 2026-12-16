@@ -328,18 +328,32 @@ static func _first_use(traj: Dictionary, skill: String) -> int:
 	return first
 
 
-## 一次选中（整招对这一人，所有段）的期望实扣：招直伤 ＋ 每段附伤（t＝第几回合，0 起；附伤按那回合已上身概率，t<0 按已上身）
+## 一次选中（整招对这一人，所有段）的期望实扣：招直伤 ＋ 附伤（t＝第几回合，0 起；附伤按那回合已上身概率，t<0 按已上身）
+## E4（T610）：addon.per == "cast_target" 时每招对同一目标只触发 1 次附伤（多段平分，消除 29 层 3798 七段等倍乘越线）；
+## 缺省或 "segment" 照原版按段触发（保持 T607 手算例 4 兼容）。双攻 stat=="atk_mat" 按物魔比拆成两部分各过对应防。
 static func hit_damage(traj: Dictionary, sk: Dictionary, x: int, tgt: Dictionary, power_override := -1, t := -1) -> float:
 	var st := stats_of(x, int(traj.get("phi_atk", 50)))
-	var a := float(st.get(str(sk.get("stat", "atk")), 0))
+	var stat_name := str(sk.get("stat", "atk"))
 	var hit := str(sk.get("hit", "phys"))
-	var dkey := "mdf" if str(sk.get("stat", "atk")) == "mat" else "def"
 	var take := float(tgt.get({"phys": "take_phys", "mag": "take_mag", "certain": "take_certain"}.get(hit, "take_certain"), 100)) / 100.0
-	var pr := 1.0 if hit == "true" else pass_rate(a, float(tgt.get(dkey, 0)))
 	var power := float(power_override if power_override >= 0 else int(sk.get("power", 0)))
 	var hitp := float(tgt.get("hit", 100)) / 100.0
-	var main := power / 100.0 * a * pr * take
-	return (main + float(sk.get("segments", 1)) * _addon(traj, st, t)) * hitp
+	var main := 0.0
+	if stat_name == "atk_mat":
+		var phi := float(traj.get("phi_atk", 50)) / 100.0
+		var a1 := float(st.get("atk", 0))
+		var a2 := float(st.get("mat", 0))
+		var pr1 := 1.0 if hit == "true" else pass_rate(a1, float(tgt.get("def", 0)))
+		var pr2 := 1.0 if hit == "true" else pass_rate(a2, float(tgt.get("mdf", 0)))
+		main = power / 100.0 * (phi * a1 * pr1 + (1.0 - phi) * a2 * pr2) * take
+	else:
+		var a := float(st.get(stat_name, 0))
+		var dkey := "mdf" if stat_name == "mat" else "def"
+		var pr := 1.0 if hit == "true" else pass_rate(a, float(tgt.get(dkey, 0)))
+		main = power / 100.0 * a * pr * take
+	var ad_per := str(traj.get("addon", {}).get("per", "segment"))
+	var seg_mult := 1.0 if ad_per == "cast_target" else float(sk.get("segments", 1))
+	return (main + seg_mult * _addon(traj, st, t)) * hitp
 
 
 static func _mult(u: Dictionary, t: int) -> float:
@@ -476,6 +490,33 @@ static func mech_dot_turns(pct: int, team: Array, p_turn: Array, turns: int) -> 
 static func mech_focus_reserve(target_mhp: float, casts: float, turns: int, pct := -1) -> float:
 	var p := float(pct if pct >= 0 else int(rule("focus_pct", 40)))
 	return p / 100.0 * target_mhp * casts / float(maxi(1, turns))
+
+
+## E4（D299）：吸血按施放者每回合最大生命百分比封顶（纯函数；具体比例未定时返回 -1 表示待定）
+static func lifesteal_turn_cap(caster_mhp: float, cap_pct) -> float:
+	if cap_pct == null or not (cap_pct is int or cap_pct is float):
+		return -1.0
+	return floorf(maxf(0.0, caster_mhp) * clampf(float(cap_pct), 0.0, 100.0) / 100.0)
+
+
+## E4（§4.4）：生命% 机制招单次施放对全队期望实扣占单人生命的等效系数（一次施放对同一目标封顶 cap_pct%）
+## 返回按每名目标的期望实扣百分比（小数，如 0.20）；随机多目标可重复点名时严格不超过「至少被选中一次概率 × cap_pct%」。
+static func mech_hp_target_pct(rate_pct: int, cap_pct: int, scope: int, nt: int) -> float:
+	if nt <= 0 or rate_pct <= 0 or cap_pct <= 0:
+		return 0.0
+	var r := float(mini(rate_pct, cap_pct)) / 100.0
+	var c := float(cap_pct) / 100.0
+	match scope:
+		1:
+			return r / float(nt)
+		2:
+			return r
+		3, 4, 5, 6:
+			var k := scope - 2
+			var p_hit_once := 1.0 - pow(1.0 - 1.0 / float(nt), float(k))
+			return minf(float(k) / float(nt) * r, p_hit_once * c)
+		_:
+			return 0.0
 
 
 ## D248 集火系数 m（2.6.5 第 4 步）：x 定了以后，最小整数% m 使「招直伤(m, x)＋同招附伤(x)」对目标实扣 ≥ 40% 最大生命；附伤已够取 1 标超额
@@ -986,6 +1027,7 @@ static func _solve_group(logic, g: Dictionary, rows: Array, f: int, dkey: String
 		row["pool"] = sp.hp[j]
 		row["out"] = sp.out[j]
 		row["e_total"] = e_tot
+		row["mech_compare"] = tb.get("mech_compare", [])
 		var block: Array = tb.get("block", [])
 		if alien_block.has(i):
 			block = block + ["异化成员修饰未认出"]
@@ -1363,12 +1405,57 @@ static func build_traj(logic, e: XEnemy, idx: int, tier: String, f: int, dkey: S
 				casts[k2][t - 1] += float(wk.casts[sid])
 	# 招 → 轨迹技能
 	var mech_state: Dictionary = table().get("mechanics", {})
+	var growth_tab: Dictionary = mech_state.get("growth_skills", {})
+	var ls_cfg: Dictionary = mech_state.get("lifesteal", {})
+	var ls_tier_caps: Dictionary = ls_cfg.get("tier_heal_cap_pct", {})
+	var mech_compare: Array = []
+	# E4（§2.8）：先算成长招（6104／6106／6056）的逐回合期望倍率与回血耐久
+	var growth_mult: Array = []
+	var has_growth := false
+	for t in n:
+		growth_mult.append(100.0)
+	var growth_cum := 0.0
+	for t in n:
+		var t_add := 0.0
+		var layer_pct := 12.0
+		var max_layers := 3.0
+		for gk in growth_tab:
+			if casts.has(str(gk)):
+				var c_t := float(casts[str(gk)][t])
+				if c_t > 0.0:
+					has_growth = true
+					var ginfo: Dictionary = growth_tab[gk]
+					layer_pct = float(ginfo.get("layer_pct", 12))
+					max_layers = float(ginfo.get("max_layers", 3))
+					t_add += c_t
+		# 施放后的下一回合起生效，与设计稿 §2.6.7 例 4 [100,100,100,103,103,103,106,106] 一致
+		growth_mult[t] = 100.0 + minf(max_layers, growth_cum) * layer_pct
+		growth_cum += t_add
+	if has_growth:
+		for gk in growth_tab:
+			if casts.has(str(gk)):
+				var tot_g := 0.0
+				for c_t in casts[str(gk)]:
+					tot_g += float(c_t)
+				if tot_g > 0.0:
+					var ginfo: Dictionary = growth_tab[gk]
+					var hp_add := tot_g * float(ginfo.get("heal_pct", 10))
+					lin.pool_add.append(hp_add)
+					mech_compare.append({
+						"skill": int(gk), "name": str(XDB.rec("Skills", int(gk)).get("name", "")),
+						"old": "原成长每层+25%/封顶4层/回血35%~40%",
+						"new": "GROWTH_NERF 逐回合记账：每层+%d%%(上限%d层)、期望回血+%.1f%%进耐久账" % [int(ginfo.get("layer_pct", 12)), int(ginfo.get("max_layers", 3)), hp_add],
+						"status": "已按2.8记账"
+					})
 	var n_atk := 0.0
 	var n_mat := 0.0
 	var gp4 = XTianqiBalance.data().get("guardian_phase4", {})
 	var dot_tab = gp4.get("dot_pct", {}).get(str(f), {}) if tier == "guardian" and gp4 is Dictionary else {}
 	var p_dot := {}  # 状态号 → [人][回合] 被挂上概率
 	var dot_policy := {}
+	var mech_hp_entries: Array = []  # E4：mechanic_hp 逐招进机制额度 M 与逐回合明细
+	var ls_turn_cap_sum: Array = _zeros(n)  # E4（D299）：每回合吸血按施放者最大生命%封顶的期望回血%（同回合多招合并封顶）
+	var ls_turn_max_pct := 0.0
 	for k in casts:
 		var sid := int(k)
 		var pt: Array = casts[k]
@@ -1380,19 +1467,34 @@ static func build_traj(logic, e: XEnemy, idx: int, tier: String, f: int, dkey: S
 		for st in mech_state.get("addon_states", {}):
 			var ad: Dictionary = mech_state.addon_states[st]
 			if int(ad.get("skill", 0)) == sid:
-				traj.addon = {"atk": int(ad.get("atk", 0)), "mat": int(ad.get("mat", 0))}
+				var ad_per := str(ad.get("per", "segment"))
+				var old_per := str(ad.get("old_per", ad_per))
+				traj.addon = {"atk": int(ad.get("atk", 0)), "mat": int(ad.get("mat", 0)), "per": ad_per}
 				# R2：附伤状态由这招自身附加，按它真实施放的回合入账（842＝1 时首回合不放 8111，第 3 回合周期页才上身）
 				var aw: Array = []
 				var miss := 1.0
+				var sum_w := 0.0
 				for c in pt:
 					miss *= 1.0 - clampf(float(c), 0.0, 1.0)
-					aw.append(1.0 - miss)
+					var w_t := 1.0 - miss
+					aw.append(w_t)
+					sum_w += w_t
 				traj.addon_w = aw
+				var avg_w := sum_w / float(maxi(1, n))
 				var dr = mech_state.get("dr_states", {}).get(str(st), null)
-				if dr != null and not (int(dr) in lin.dr):
-					lin.dr.append(int(dr))
-		if sid in XGuardianRework.GROWTH_SKILLS:
-			flags.append("成长招 %d 的层数与回血没进轨迹和耐久修正（2.8，按轨迹逐回合记账待 E4／试点）" % sid)
+				if dr != null:
+					# E4：1460 免伤按真实上身回合权重折算（842＝0 首回合上身 avg_w＝1.0 仍为 50%；842＝1 第 3 回合上身折算）
+					var eff_dr := float(dr) * avg_w
+					if eff_dr > 0.0:
+						lin.dr.append(eff_dr)
+				mech_compare.append({
+					"skill": sid, "name": str(XDB.rec("Skills", sid).get("name", "")),
+					"old": "ST%s 每段附伤(atk+mat)（%s），免伤%s%%" % [str(st), old_per, str(dr)],
+					"new": "ST%s 每招单目标1次附伤（%s），有效免伤%.1f%%（上身权重%.2f）" % [str(st), ad_per, float(dr) * avg_w if dr != null else 0.0, avg_w],
+					"status": "已按E4改写" if ad_per == "cast_target" else "沿用按段"
+				})
+		if sid in XGuardianRework.GROWTH_SKILLS and not growth_tab.has(str(sid)):
+			flags.append("成长招 %d 未登记在 mechanics.growth_skills，不进轨迹" % sid)
 		var ov := override_of(e.enemy_id, tier, sid)
 		var row: Dictionary = ov.row
 		var kind := str(row.get("kind", ""))
@@ -1401,10 +1503,40 @@ static func build_traj(logic, e: XEnemy, idx: int, tier: String, f: int, dkey: S
 			continue
 		if kind == "pending":
 			flags.append("招 %d 覆盖表待判（%s），不进轨迹" % [sid, str(row.get("reason", ""))])
+			mech_compare.append({
+				"skill": sid, "name": str(XDB.rec("Skills", sid).get("name", "")),
+				"old": str(XDB.rec("Skills", sid).get("damage", {}).get("formula", "")).left(60),
+				"new": "待定（%s）" % str(row.get("reason", "")),
+				"status": "待定"
+			})
+			continue
+		var sk_rec := XDB.rec("Skills", sid)
+		if kind == "mechanic_hp":
+			var hp_d: Dictionary = row.get("hp", {})
+			var basis := str(hp_d.get("basis", "target_max_hp"))
+			var rate_pct := int(hp_d.get("rate_pct", 0))
+			var cap_pct := int(hp_d.get("cap_per_target_cast_pct", rate_pct))
+			var mscope := int(row.get("target", {}).get("scope", sk_rec.get("scope", 1)))
+			mech_hp_entries.append({"sid": sid, "basis": basis, "rate_pct": rate_pct, "cap_pct": cap_pct, "scope": mscope, "pt": pt})
+			var b_label := "当前生命" if basis == "target_current_hp" else "最大生命"
+			var nl_label := "不致死" if bool(hp_d.get("nonlethal", false)) else "可致死"
+			mech_compare.append({
+				"skill": sid, "name": str(sk_rec.get("name", "")),
+				"old": str(sk_rec.get("damage", {}).get("formula", "")).left(60),
+				"new": "生命%%%s %d%%（单目标整招封顶%d%%，%s）" % [b_label, rate_pct, cap_pct, nl_label],
+				"status": "已按4.4改写"
+			})
+			if basis == "target_current_hp":
+				flags.append("招 %d 当前生命%%机制按满血上界计入机制额度（不致死，封顶 %d%%）" % [sid, cap_pct])
+			var rdr = row.get("side_effects", {}).get("resource_drain_review", null)
+			if rdr != null:
+				flags.append("招 %d %s" % [sid, str(rdr)])
+			var idr = row.get("side_effects", {}).get("instant_death_review", null)
+			if idr != null:
+				flags.append("招 %d %s" % [sid, str(idr)])
 			continue
 		if kind != "direct":
 			continue
-		var sk_rec := XDB.rec("Skills", sid)
 		var scope := int(row.get("target", {}).get("scope", sk_rec.get("scope", 1)))
 		var gp := int(row.get("target", {}).get("group_pct", 100))
 		var rep_ok := bool(row.get("target", {}).get("random_can_repeat", false))
@@ -1423,18 +1555,31 @@ static func build_traj(logic, e: XEnemy, idx: int, tier: String, f: int, dkey: S
 		var power := 0 if focus else roundi(float(row.get("power_pct", 0) if row.get("power_pct") != null else 0) * float(gp) / 100.0)
 		var hit_type := int(sk_rec.get("hitType", 1))
 		var stat := str(row.get("stat", "atk"))
-		if stat != "atk" and stat != "mat":
+		if stat != "atk" and stat != "mat" and stat != "atk_mat":
 			flags.append("招 %d 主属性 %s 不是攻／魔攻，按攻" % [sid, stat])
 			stat = "atk"
 		var seg = row.get("segments", {}).get("count", null)
 		traj.skills[k] = {"power": power, "stat": stat, "hit": ["certain", "phys", "mag"][clampi(hit_type, 0, 2)], "segments": int(seg) if seg != null else 1, "focus": focus, "conc": conc}
 		if seg == null:
 			flags.append("招 %d 段数按原序列未定，按 1 段" % sid)
-		traj.uses.append({"skill": k, "per_turn": pt, "sel": sel})
+		var use_row := {"skill": k, "per_turn": pt, "sel": sel}
+		if has_growth:
+			use_row["mult"] = growth_mult
+		traj.uses.append(use_row)
 		if stat == "atk":
 			n_atk += total
-		else:
+		elif stat == "mat":
 			n_mat += total
+		else:
+			n_atk += total * 0.5
+			n_mat += total * 0.5
+		if row.has("removed_formula_inputs") or focus:
+			mech_compare.append({
+				"skill": sid, "name": str(sk_rec.get("name", "")),
+				"old": str(sk_rec.get("damage", {}).get("formula", "")).left(60),
+				"new": "集火D248(%d段)" % int(seg) if focus else "直伤%s %d%%(%s/%d段，移去%s)" % [str(row.get("role", "")), power, stat, int(seg) if seg != null else 1, str(row.get("removed_formula_inputs", []))],
+				"status": "已按4.4改写"
+			})
 		if focus:
 			mech_items.append({"kind": "focus", "casts": total})
 		var dot = row.get("side_effects", {}).get("dot", null)
@@ -1454,7 +1599,35 @@ static func build_traj(logic, e: XEnemy, idx: int, tier: String, f: int, dkey: S
 						p_dot[stid][i][t] = 1.0 - (1.0 - float(p_dot[stid][i][t])) * (1.0 - clampf(pp, 0.0, 1.0))
 				dot_policy[stid] = [int(pct), str(dot.get("policy", ""))]
 		if row.get("side_effects", {}).has("lifesteal_cap"):
-			flags.append("招 %d 吸血按每回合最大生命%%（D299）数未定，影子不计" % sid)
+			var ls_row: Dictionary = row.side_effects.lifesteal_cap
+			var eff_ls_pct = ls_row.get("pct", null)
+			if eff_ls_pct == null:
+				eff_ls_pct = ls_cfg.get("pct", null)
+			var tier_cap := int(ls_tier_caps.get(tier, 0))
+			if eff_ls_pct != null and (eff_ls_pct is int or eff_ls_pct is float):
+				var p_ls := float(eff_ls_pct)
+				ls_turn_max_pct = maxf(ls_turn_max_pct, p_ls)
+				for t in mini(n, pt.size()):
+					ls_turn_cap_sum[t] = minf(ls_turn_max_pct, float(ls_turn_cap_sum[t]) + float(pt[t]) * p_ls)
+				mech_compare.append({
+					"skill": sid, "name": str(sk_rec.get("name", "")),
+					"old": "原吸血按实扣单击比例",
+					"new": "D299 每回合最大生命%d%%封顶" % int(eff_ls_pct),
+					"status": "已按D299记账"
+				})
+			else:
+				flags.append("招 %d 吸血按每回合最大生命%%（D299）数未定，影子不计（3.2 档位回血上限参考 ≤%d%%/回合）" % [sid, tier_cap])
+				mech_compare.append({
+					"skill": sid, "name": str(sk_rec.get("name", "")),
+					"old": "原吸血按实扣单击比例",
+					"new": "D299 每回合最大生命%%封顶（具体%%待定，3.2 档位上限参考 ≤%d%%/回合）" % tier_cap,
+					"status": "待定(D299)"
+				})
+	var ls_pool_tot := 0.0
+	for v in ls_turn_cap_sum:
+		ls_pool_tot += float(v)
+	if ls_pool_tot > 0.0:
+		lin.pool_add.append(ls_pool_tot)
 	var phi := 50
 	if n_atk + n_mat > 0.0:
 		phi = roundi(n_atk / (n_atk + n_mat) * 100.0)
@@ -1471,6 +1644,19 @@ static func build_traj(logic, e: XEnemy, idx: int, tier: String, f: int, dkey: S
 		mech += mech_dot(int(pv[0]), team, p_dot[stid], n)
 		if str(pv[1]) == "d298_test_lower":
 			flags.append("持续伤害 %s 现行 %d%%（D298 调低数待测）按现值计" % [stid, int(pv[0])])
+	for mh_it in mech_hp_entries:
+		var per_target_pct := mech_hp_target_pct(int(mh_it.rate_pct), int(mh_it.cap_pct), int(mh_it.scope), nt)
+		var sum_hp_dmg := 0.0
+		for m in team:
+			var hitp := float(m.get("hit", 100)) / 100.0
+			sum_hp_dmg += float(m.mhp) * per_target_pct * hitp
+		var pt_m: Array = mh_it.pt
+		var tot_mh := 0.0
+		for t in mini(n, pt_m.size()):
+			var turn_dmg := float(pt_m[t]) * sum_hp_dmg
+			mech_turn[t] += turn_dmg
+			tot_mh += turn_dmg
+		mech += tot_mh / float(maxi(1, n))
 	for it in mech_items:
 		if str(it.kind) == "focus":
 			mech += mech_focus_reserve(float(team[focus_idx].mhp), float(it.casts), n)
@@ -1481,7 +1667,7 @@ static func build_traj(logic, e: XEnemy, idx: int, tier: String, f: int, dkey: S
 		for c in casts[k]:
 			tot_c += float(c)
 		mp_need += tot_c * float(XDB.rec("Skills", int(k)).get("mpCost", 0))
-	return {"traj": traj, "lin": lin, "mech": mech, "mech_turn": mech_turn, "flags": flags, "block": block, "k_prop": 0.0, "mp_need": mp_need}
+	return {"traj": traj, "lin": lin, "mech": mech, "mech_turn": mech_turn, "flags": flags, "block": block, "k_prop": 0.0, "mp_need": mp_need, "mech_compare": mech_compare}
 
 
 static func _zeros(n: int) -> Array:
@@ -1493,7 +1679,41 @@ static func _zeros(n: int) -> Array:
 
 # ======================= 报告 =======================
 
-## 新旧对照表（Markdown）＋待判清单
+## E4（T610）只读静态机制新旧对照：查覆盖表与原始 Skills 记录，返回原式与新机制口径对照（不改任何状态）
+static func shadow_mech_compare(enemy_id: int, tier: String, skill_id: int) -> Dictionary:
+	var sk := XDB.rec("Skills", skill_id)
+	var ov := override_of(enemy_id, tier, skill_id)
+	var row: Dictionary = ov.row
+	var old_f := str(sk.get("damage", {}).get("formula", ""))
+	var kind := str(row.get("kind", "miss"))
+	var out := {
+		"enemy_id": enemy_id, "tier": tier, "skill_id": skill_id,
+		"name": str(sk.get("name", "")), "level": int(ov.level),
+		"old_formula": old_f, "kind": kind, "role": row.get("role", null),
+		"side_effects_preserved": bool(row.get("side_effects", {}).get("preserve_original", false)),
+	}
+	if kind == "direct":
+		out["power_pct"] = row.get("power_pct", null)
+		out["stat"] = str(row.get("stat", ""))
+		out["segments"] = row.get("segments", {}).get("count", null)
+		if row.has("modifier"):
+			out["modifier"] = row.modifier
+		if row.has("removed_formula_inputs"):
+			out["removed_formula_inputs"] = row.removed_formula_inputs
+	elif kind == "mechanic_hp":
+		out["hp"] = row.get("hp", {})
+		if row.has("removed_formula_inputs"):
+			out["removed_formula_inputs"] = row.removed_formula_inputs
+	elif kind == "pending":
+		out["reason"] = str(row.get("reason", ""))
+	elif kind == "keep":
+		out["reason"] = str(row.get("reason", ""))
+	if row.get("side_effects", {}).has("lifesteal_cap"):
+		out["lifesteal_cap"] = row.side_effects.lifesteal_cap
+	return out
+
+
+## 新旧对照表（Markdown）＋待判清单＋机制覆写新旧对照
 static func report_markdown(reps: Array) -> String:
 	var lines: Array = []
 	for rep in reps:
@@ -1532,6 +1752,16 @@ static func report_markdown(reps: Array) -> String:
 			lines.append("整回合（组、全场按回合相加；直伤用封招后倍率，集火用解出的 m，持续伤害逐回合）：")
 			lines.append_array(gl)
 		lines.append("")
+		var mcs: Array = []
+		for row in rep.enemies:
+			for mc in row.get("mech_compare", []):
+				mcs.append("| #%d | S%d %s | %s | %s | %s |" % [int(row.idx), int(mc.skill), str(mc.name), str(mc.old).replace("|", "\\|"), str(mc.new).replace("|", "\\|"), str(mc.status)])
+		if not mcs.is_empty():
+			lines.append("机制覆写新旧对照（E4 影子）：")
+			lines.append("| # | 招式 | 旧机制／原式 | 新机制／覆盖 | 状态 |")
+			lines.append("|---|---|---|---|---|")
+			lines.append_array(mcs)
+			lines.append("")
 		lines.append("待判（%d 条）：" % rep.pending.size())
 		for p in rep.pending:
 			lines.append("- [%s] %s" % ["全场" if int(p.idx) < 0 else "#%d" % int(p.idx), str(p.what)])

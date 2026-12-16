@@ -6341,6 +6341,11 @@ def skill_overrides_rules(table: dict) -> list:
                           and _int_pct(hp['rate_pct'], 1, hp['cap_per_target_cast_pct'])
                           and hp['nonlethal'] is current and hp['route'] == 'original',
                           '生命机制须记录单目标整招封顶和原结算路径')
+                if 'removed_formula_inputs' in row:
+                    rem = row['removed_formula_inputs']
+                    check(loc + '.removed_formula_inputs', isinstance(rem, list) and len(rem) >= 1
+                          and all(isinstance(x, str) and x.strip() for x in rem),
+                          '移除的公式输入须为非空字符串数组')
 
     queue = table['review_queue']
     check('review_queue', {k: sorted(v) for k, v in queue.items()} ==
@@ -6374,6 +6379,17 @@ def skill_overrides_rules(table: dict) -> list:
             and seg.get('mode') == expect_seg_mode
             and seg.get('count') == expect_seg_count,
             f'守层者变身二阶段 {fl} 层集火缺失或口径不符',
+        )
+    # T610（E4）：已按 yepSeq 核定无条件段数的 7 层 54/372（5 段）与 16 层 129/903（1 段）须保持直伤集火
+    for eid, sid, fl, seg_cnt in (('54', '372', 7, 5), ('129', '903', 16, 1)):
+        row = (by_enemy.get(eid) or {}).get(sid) or {}
+        seg = row.get('segments') or {}
+        check(
+            f'by_enemy.{eid}.{sid}',
+            row.get('guardian_floor') == fl and row.get('focus_ref') == 'D248'
+            and row.get('kind') == 'direct' and row.get('role') == 'focus'
+            and seg.get('mode') == 'equal' and seg.get('count') == seg_cnt,
+            f'E4 守层者 {fl} 层集火（{eid}/{sid}）须为 direct/focus/{seg_cnt}段',
         )
     return bad
 
@@ -6627,8 +6643,43 @@ def enemy_line_rules(table: dict) -> list:
                 g = b['G']
                 check(loc + '.G', isinstance(g, dict) and set(g) <= {'2', '3', '4', '5'} and all(_el_pos(v) for v in g.values()),
                       '群效率 {"2"～"5": 正整数%}')
-    for st, v in table['mechanics'].get('dr_states', {}).items():
+    mech = table['mechanics']
+    for st, v in mech.get('dr_states', {}).items():
         check('mechanics.dr_states.' + st, type(v) is int and 0 < v < 100, '免伤%在 1～99')
+    for st, ad in mech.get('addon_states', {}).items():
+        if str(st).startswith('_'):
+            continue
+        loc = 'mechanics.addon_states.' + str(st)
+        check(loc, isinstance(ad, dict) and _el_nonneg(ad.get('atk', 0)) and _el_nonneg(ad.get('mat', 0))
+              and ad.get('per', 'segment') in ('segment', 'cast_target'),
+              'addon_states 须为非负整数%且 per 仅限 segment／cast_target')
+    if 'growth_skills' in mech:
+        for sid, g in mech['growth_skills'].items():
+            if str(sid).startswith('_'):
+                continue
+            loc = 'mechanics.growth_skills.' + str(sid)
+            check(loc, re.fullmatch(r'[1-9][0-9]*', str(sid)) and isinstance(g, dict)
+                  and _el_pos(g.get('layer_pct')) and _el_pos(g.get('max_layers'))
+                  and _el_pos(g.get('heal_pct')) and g['heal_pct'] <= 100,
+                  '成长招须有正整数 layer_pct／max_layers／heal_pct(≤100)')
+    if 'lifesteal' in mech:
+        ls = mech['lifesteal']
+        check('mechanics.lifesteal', isinstance(ls, dict) and ls.get('basis') == 'max_hp_per_turn'
+              and ls.get('ref') == 'D299'
+              and (ls.get('pct') is None or (_el_nonneg(ls['pct']) and ls['pct'] <= 100)),
+              'D299 吸血须为 max_hp_per_turn 且 pct 为 null 或 0～100 整数%')
+        thc = ls.get('tier_heal_cap_pct') if isinstance(ls, dict) else None
+        if thc is not None:
+            check('mechanics.lifesteal.tier_heal_cap_pct', isinstance(thc, dict)
+                  and all(k in ENEMY_LINE_TIERS and _el_nonneg(v) and v <= 100 for k, v in thc.items()),
+                  '档位回血上限参考须为已知档位与 0～100 整数%')
+    if 'target_hp_caps_pct' in mech:
+        thp = mech['target_hp_caps_pct']
+        mbt = thp.get('max_hp_by_tier') if isinstance(thp, dict) else None
+        check('mechanics.target_hp_caps_pct', isinstance(thp, dict) and isinstance(mbt, dict)
+              and all(k in ENEMY_LINE_TIERS and _el_nonneg(v) and v <= 25 for k, v in mbt.items())
+              and thp.get('current_hp_max') == 50 and thp.get('current_hp_nonlethal') is True,
+              '4.4 生命%封顶须为各档 ≤25%、当前生命 ≤50% 且不致死')
     return bad
 
 
