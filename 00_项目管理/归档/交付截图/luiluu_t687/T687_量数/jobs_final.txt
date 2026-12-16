@@ -1,0 +1,27 @@
+chk_full_uncap_C	复核_正式码/full_uncap_C	res://tests/virtual_player/t687_recount_bench.tscn	--templates=C	--floors=31,32,33,34,35,36	--teams=3	--seeds=1,2,3	--max-turns=25	--modes=full_uncap	--out-dir={DIR}	--tag=C
+chk_full_uncap_X	复核_正式码/full_uncap_X	res://tests/virtual_player/t687_recount_bench.tscn	--templates=X	--floors=31,32,33,34,35,36	--teams=1	--seeds=1,2,3	--max-turns=25	--modes=full_uncap	--out-dir={DIR}	--tag=X
+chk_full_uncap_A	复核_正式码/full_uncap_A	res://tests/virtual_player/t687_recount_bench.tscn	--templates=A	--floors=31,32,33,34,35,36	--teams=1	--seeds=1,2,3	--max-turns=35	--modes=full_uncap	--out-dir={DIR}	--tag=A
+chk_full_uncap_B	复核_正式码/full_uncap_B	res://tests/virtual_player/t687_recount_bench.tscn	--templates=B	--floors=31,32,33,34,35,36	--teams=1	--seeds=1,2,3	--max-turns=25	--modes=full_uncap	--out-dir={DIR}	--tag=B
+chk_full_uncap_D	复核_正式码/full_uncap_D	res://tests/virtual_player/t687_recount_bench.tscn	--templates=D	--floors=31,32,33,34,35,36	--teams=1	--seeds=1,2,3	--max-turns=25	--modes=full_uncap	--out-dir={DIR}	--tag=D
+weap_zhanfeng	武器_逐种子/zhanfeng	res://tests/virtual_player/t687_weapon_bench.tscn	--key=zhanfeng	--seeds=10
+weap_dunfeng	武器_逐种子/dunfeng	res://tests/virtual_player/t687_weapon_bench.tscn	--key=dunfeng	--seeds=10
+weap_zhihu	武器_逐种子/zhihu	res://tests/virtual_player/t687_weapon_bench.tscn	--key=zhihu	--seeds=10
+liu170_s4	峰值/补170_cap0_s4	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=170	--book-build=lianyu	--noisy	--seed=4	--cap-nine=0	--force-all-tiers	--out={OUT}.json
+liu170_s5	峰值/补170_cap0_s5	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=170	--book-build=lianyu	--noisy	--seed=5	--cap-nine=0	--force-all-tiers	--out={OUT}.json
+liu170_s6	峰值/补170_cap0_s6	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=170	--book-build=lianyu	--noisy	--seed=6	--cap-nine=0	--force-all-tiers	--out={OUT}.json
+liu170_s7	峰值/补170_cap0_s7	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=170	--book-build=lianyu	--noisy	--seed=7	--cap-nine=0	--force-all-tiers	--out={OUT}.json
+liu170_s8	峰值/补170_cap0_s8	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=170	--book-build=lianyu	--noisy	--seed=8	--cap-nine=0	--force-all-tiers	--out={OUT}.json
+liu170_s9	峰值/补170_cap0_s9	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=170	--book-build=lianyu	--noisy	--seed=9	--cap-nine=0	--force-all-tiers	--out={OUT}.json
+liu170_s10	峰值/补170_cap0_s10	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=170	--book-build=lianyu	--noisy	--seed=10	--cap-nine=0	--force-all-tiers	--out={OUT}.json
+raw3_c0_s1	峰值/补3人_cap0_s1	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=93,117,146	--book-build=lianyu	--noisy	--seed=1	--cap-nine=0	--force-all-tiers	--raw-fallback	--out={OUT}.json
+raw3_c0_s2	峰值/补3人_cap0_s2	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=93,117,146	--book-build=lianyu	--noisy	--seed=2	--cap-nine=0	--force-all-tiers	--raw-fallback	--out={OUT}.json
+raw3_c0_s3	峰值/补3人_cap0_s3	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=93,117,146	--book-build=lianyu	--noisy	--seed=3	--cap-nine=0	--force-all-tiers	--raw-fallback	--out={OUT}.json
+raw3_c1_s1	峰值/补3人_cap1_s1	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=93,117,146	--book-build=lianyu	--noisy	--seed=1	--cap-nine=1	--force-all-tiers	--raw-fallback	--out={OUT}.json
+raw3_c1_s2	峰值/补3人_cap1_s2	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=93,117,146	--book-build=lianyu	--noisy	--seed=2	--cap-nine=1	--force-all-tiers	--raw-fallback	--out={OUT}.json
+raw3_c1_s3	峰值/补3人_cap1_s3	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=93,117,146	--book-build=lianyu	--noisy	--seed=3	--cap-nine=1	--force-all-tiers	--raw-fallback	--out={OUT}.json
+trade_s1_p1	换伤全选/s1_p1	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=1,3,18,95,108,152,167,169,172,175,177,180	--book-build=lianyu	--noisy	--seed=1	--cap-nine=0	--trade=all	--out={OUT}.json
+trade_s1_p2	换伤全选/s1_p2	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=2,12,22,107,122,163,168,171,173,176,179	--book-build=lianyu	--noisy	--seed=1	--cap-nine=0	--trade=all	--out={OUT}.json
+trade_s2_p1	换伤全选/s2_p1	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=1,3,18,95,108,152,167,169,172,175,177,180	--book-build=lianyu	--noisy	--seed=2	--cap-nine=0	--trade=all	--out={OUT}.json
+trade_s2_p2	换伤全选/s2_p2	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=2,12,22,107,122,163,168,171,173,176,179	--book-build=lianyu	--noisy	--seed=2	--cap-nine=0	--trade=all	--out={OUT}.json
+trade_s3_p1	换伤全选/s3_p1	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=1,3,18,95,108,152,167,169,172,175,177,180	--book-build=lianyu	--noisy	--seed=3	--cap-nine=0	--trade=all	--out={OUT}.json
+trade_s3_p2	换伤全选/s3_p2	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=2,12,22,107,122,163,168,171,173,176,179	--book-build=lianyu	--noisy	--seed=3	--cap-nine=0	--trade=all	--out={OUT}.json
