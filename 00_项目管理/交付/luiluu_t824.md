@@ -9,13 +9,13 @@
 - **配合方案（可选省流量）：大贴图有损 WebP 瘦身**——解剖 `patch_894_903.pck`（10,938,268 字节）发现 59 张无损贴图占 5.04 MB，`cwebp -q 85` 可立省约 3.13 MB（补丁降到 ~7.81 MB），让所有玩家少下约 30% 流量；但同一底包继续累积仍会再破 10 MB，只宜作配合优化（本单未改美术 `.import`，免未经视觉确认改动画面）。
 - **改动量**：小且安全。本分支已完成发布工具（含 R1 返修）与客户端防御改动（4 个文件）：
   - `03_再刷重制_Godot/07_开发环境/发布补丁.py`：
-    - 新增 `--gitee-release-tag <tag|auto>` / `--gitee-patch-url <https://gitee.com/<发版仓库>/releases/download/<tag>/<本次补丁名>>`（严格校验路径与文件名，拒绝 `@`、查询串、`#` 及跳转后的 `foruda.gitee.com` 地址）与 `--reuse-patch <已导出.pck>`（支持「先导出 → Kyo 传附件 → 核对 → 签名」两步流程，不重新导出）；
+    - 新增 `--gitee-release-tag <tag|auto>` / `--gitee-patch-url <https://gitee.com/<发版仓库>/releases/download/<tag>/<本次补丁名>>`（严格校验路径与文件名，拒绝 `@`、查询串、`#` 及跳转后的 `foruda.gitee.com` 地址）与 `--reuse-patch <已导出.pck>`（支持「先导出 → Kyo 传附件 → 核对 → 签名」两步流程且不重新导出；强制文件名必须为 `patch_<底包>_<本次>.pck`，并在复用前重跑删除条目检查、发行内容审计、资源加密扫描，任何一道不过即中止不签名）；
     - **签名前硬核对（R1 必改 1）**：传了 Gitee Release 参数时，在任何 git 提交和签名之前先匿名下载附件（同客户端请求头、最多 4 跳且拒绝非绝对 `https://` 重定向），逐字节核对大小与 SHA-256；404、HTML 页、大小不对、校验和不对或超时一律报错退出，绝不签出新 `channel.sig`、不动任何发版仓库；
     - **同号重跑保护（R1 必改 2）**：动任何发版仓库前只读预检两仓状态，消除 `KeyError` 与半截提交；不传新参数同号重跑保持旧版行为（干净报错返回 1、不签名、两仓 HEAD 不变）；传新参数从 raw 同号切走 Release 且附件核对通过时，复用 GitHub 现有包提交（先确认 HEAD 里 `.pck` 字节与 SHA-256 一致）并同步提交两仓；
     - **不加 `--stage` 留占位（R1 必改 3）**：未传 `--stage` 时即使带新参数也保留 `https://example.invalid/...` 占位地址；
     - 超 10 MB 未切 Release 时打 `⚠` 预警并提示两步命令；超 20 MB（jsDelivr 上限）打 `⚠` 预警；`--verify-online` 统一带与游戏客户端一致的 `User-Agent: xiyou-godot-update`；不传新参数时与 `main` 旧版 6 步实测逐字节一致。
   - `03_再刷重制_Godot/01_Godot工程/core/update_install.gd`：`_fetch_to()` 收到非 200/206（非 3xx，如 403/404/5xx）直接关闭连接返回状态码，不再把 403 错误正文写进 `.chunk` 也不再发虚假非零进度（仅 +4 行，R1 未再改动）。
-  - 对应单测：`03_再刷重制_Godot/07_开发环境/测试发布补丁.py` 扩展 `T824GiteeReleaseTests`（覆盖 404／200 HTML／同长度 HTML／大小不对／SHA 不对／超时／重定向守卫、`--reuse-patch` 不重导、同号重跑与原子性、不加 `--stage` 留占位、严格 URL 校验，全套 45/45 通过）；`03_再刷重制_Godot/01_Godot工程/tests/xiyou_update_install.gd` 5 项断言（全套 69/69 通过）。
+  - 对应单测：`03_再刷重制_Godot/07_开发环境/测试发布补丁.py` 扩展 `T824GiteeReleaseTests`（覆盖 404／200 HTML／同长度 HTML／大小不对／SHA 不对／超时／重定向守卫、`--reuse-patch` 不重导＋传错文件＋文件名强校验＋删除条目／发行内容审计／加密扫描三道检查、同号重跑与原子性、不加 `--stage` 留占位、严格 URL 校验，全套 48/48 通过）；`03_再刷重制_Godot/01_Godot工程/tests/xiyou_update_install.gd` 5 项断言（全套 69/69 通过）。
 - **对旧客户端（底包 894～code 902）是否有效**：**下载协议兼容，已实测；自家仓库待首传验证**（主机仍是 `gitee.com`，旧客户端 `XUpdateCheck.url_rank()` 自动判为 Rank 0；2 跳 302 全为绝对 `https://`、无需登录／Cookie／Referer，已用真 Godot 4.7.2 未改代码实跑公开仓通过，待 Kyo 首次往发版仓上传附件实测）。
 - **要不要 Kyo 动手**：
   - **不花钱、不注册新账号、不碰发版私钥**。
@@ -93,11 +93,11 @@
 - 排查底包 894～code 902 已装旧客户端的更新协议约束：确认 `XUpdateCheck.url_rank()` 仅将 `gitee.com`/`*.gitee.com` 排 Rank 0（其余非 GitHub 域名全落 Rank 4），旧客户端不支持分片，遇到 403 时会在读完 55 字节错误正文后立即（1 ms）切下一个镜像且单源失败对玩家静默。
 - 荷兰阿姆斯特丹出口实测（国内真实速度未测）：Gitee Release 附件直链 8/8 公开仓（含 92.5 MB、67.5 MB 个人非 GVP 仓）免登录、无 Cookie、无 Referer/外域 Referer 均 2 跳 302 返回 200，真 Godot 4.7.2 `XUpdateInstall` 实跑下载与校验通过；拆解 `patch_894_903.pck`（10.94 MB）确认 59 张无损 `.ctex` 占 5.04 MB，`cwebp -q 85` 可省约 3.13 MB；GitCode 与腾讯云 CNB 实测支持 200/206 匿名下载，但在旧客户端排 Rank 4 不适用。
 - 落地改动（含 R1 复核返修）：
-  - `03_再刷重制_Godot/07_开发环境/发布补丁.py`：新增 `--gitee-release-tag <tag|auto>`、`--gitee-patch-url <https://gitee.com/<发版仓库>/releases/download/<tag>/<本次补丁名>>`（严格校验仓库、路径、tag 与补丁名，拒绝 `@`、查询串、`#` 及跳转后的 `foruda.gitee.com`）与 `--reuse-patch <已导出.pck>`（支持先导出 → 上传 → 核对 → 签名两步流程且不重新导出）；签名前先匿名下载附件逐字节核对大小与 SHA-256（404、HTML 页、大小/SHA 不一致、超时或非绝对 `https://` 重定向一律中止不签名不提交）；动仓库前只读预检两仓避免同号重跑 `KeyError` 与半截提交（不传新参数同号重跑干净报错返回 1，传新参数同号改走 Release 时核验并复用 GitHub 包提交）；不加 `--stage` 时保留 `example.invalid` 占位地址；保留 10 MB／20 MB 预警与 `--verify-online` 同口径请求头。
+  - `03_再刷重制_Godot/07_开发环境/发布补丁.py`：新增 `--gitee-release-tag <tag|auto>`、`--gitee-patch-url <https://gitee.com/<发版仓库>/releases/download/<tag>/<本次补丁名>>`（严格校验仓库、路径、tag 与补丁名，拒绝 `@`、查询串、`#` 及跳转后的 `foruda.gitee.com`）与 `--reuse-patch <已导出.pck>`（支持先导出 → 上传 → 核对 → 签名两步流程且不重新导出，强制文件名必须为 `patch_<底包>_<本次>.pck`，并重跑删除条目／发行内容审计／加密扫描）；签名前先匿名下载附件逐字节核对大小与 SHA-256（404、HTML 页、大小/SHA 不一致、超时或非绝对 `https://` 重定向一律中止不签名不提交）；动仓库前只读预检两仓避免同号重跑 `KeyError` 与半截提交（不传新参数同号重跑干净报错返回 1，传新参数同号改走 Release 时核验并复用 GitHub 包提交）；不加 `--stage` 时保留 `example.invalid` 占位地址；保留 10 MB／20 MB 预警与 `--verify-online` 同口径请求头。
   - `03_再刷重制_Godot/01_Godot工程/core/update_install.gd`：`_fetch_to()` 遇到非 200/206（非 3xx）状态码立刻关闭连接并返回，不再写错误页到 `.chunk`、不再触发虚假非零进度闪烁（R1 未改动）。
-  - 补专项：`测试发布补丁.py` 扩展 `T824GiteeReleaseTests`（覆盖 404／HTML／大小不对／SHA 不对／超时、两步 `--reuse-patch`、同号重跑、不加 `--stage` 留占位、严格 URL 校验，全套 45/45 通过）；`tests/xiyou_update_install.gd` 新增 5 项断言（全套 69/69 通过）。
+  - 补专项：`测试发布补丁.py` 扩展 `T824GiteeReleaseTests`（覆盖 404／HTML／大小不对／SHA 不对／超时、两步 `--reuse-patch` 及传错文件／文件名不对／三道导出审计不过、同号重跑、不加 `--stage` 留占位、严格 URL 校验，全套 48/48 通过）；`tests/xiyou_update_install.gd` 新增 5 项断言（全套 69/69 通过）。
 - 验证（没跑云端：本单要求不推线上仓库、不合并，已在本机跑齐全部专项、工具回归与旧版逐字节对照）：
-  - `python3 03_再刷重制_Godot/07_开发环境/测试发布补丁.py`：45/45 OK（全用临时密钥与临时仓库，未碰发版私钥）
+  - `python3 03_再刷重制_Godot/07_开发环境/测试发布补丁.py`：48/48 OK（全用临时密钥与临时仓库，未碰发版私钥）
   - 与 `main` 旧版 `发布补丁.py` 不传新参数 6 步对照（只导出、dry-run、stage、同号重跑、11 MB stage、full-only）：退出码、产物与两仓提交号全部逐字节一致
   - `python3 03_再刷重制_Godot/07_开发环境/工具回归.py`：25/25 全部通过
   - `python3 03_再刷重制_Godot/07_开发环境/语法检查.py`：1481 个 `.gd`，0 个问题（R1 未改 `.gd`）
@@ -134,4 +134,6 @@
 - `b9ba3c80d` T824：发布补丁支持 Gitee Release 附件直链与超 10 MB 预警；客户端 403/非 200 响应直切不发虚假进度
 - `e2b1522c3` T824 交付单：超 10 MB 补丁方案实测、旧客户端兼容性与推荐方案
 - `3f839c811` T824 R1：发布补丁签名前匿名核对附件、支持 `--reuse-patch`、修同号重跑 KeyError 与严格 URL 校验
-- （本交付单 R1 更新提交待补号）
+- `b194eb3e6` T824 R1 交付单：补充 Kyo 5 步操作说明与返修验证记录
+- `96051fa22` T824 R1 P2：`--reuse-patch` 强制文件名与重跑导出三道审计（删除条目／发行内容／加密扫描）
+- （本交付单更新提交待补号）
