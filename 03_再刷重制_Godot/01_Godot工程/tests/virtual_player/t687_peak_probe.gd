@@ -26,3 +26,29 @@ func _run() -> void:
 		var f := FileAccess.open(out_path, FileAccess.WRITE)
 		if f != null:
 			f.store_string(JSON.stringify(report, " "))
+
+
+## 补量：没有任何改写伤害招的人（93 炭治郎、117 绯红蔷薇、146 苍龙破晓）T527 口径直接跳过（K_SKIP no_damage_row）。
+## --raw-fallback 时，按他们战斗里真能放的敌方招（含普攻，原公式）各量一遍取最大；别的人不受影响。
+func _measure_lianyu(s: XState, a: XActor, tier: String) -> Dictionary:
+	var best := super._measure_lianyu(s, a, tier)
+	if not best.is_empty() or not OS.get_cmdline_user_args().has("--raw-fallback"):
+		return best
+	var id := int(a.actor_id)
+	var snapshot := s.to_dict().duplicate(true)
+	var battle_seed := 20261117 + id + seed_off
+	var logic := _lianyu_battle(s, a, battle_seed)
+	var skills: Array = logic.battle_skills(a).duplicate()
+	logic.end_battle()
+	if not skills.any(func(x): return int(x.id) == 1):
+		skills.append(XDB.rec("Skills", 1))
+	for sk in skills:
+		if not XSmartAI.for_opponent(sk) or not int(sk.get("damage", {}).get("type", 0)) in [1, 2, 5, 6]:
+			continue
+		for row in _lianyu_cast_peaks(snapshot, id, sk, battle_seed, false).values():
+			print("T687_RAW|%d|%d %s|%d" % [id, int(sk.id), str(sk.get("name", "")), int(row.peak)])
+			if best.is_empty() or int(row.peak) > int(best.peak):
+				best = row
+	if not best.is_empty():
+		best["raw_fallback"] = true
+	return best

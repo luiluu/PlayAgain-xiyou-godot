@@ -73,7 +73,6 @@ func _run() -> void:
 	_state_confirm()
 	XTianqiLedger.CAP_NINE = false  # 期二的归池断言按「不封顶」写（套装 ＋1 进③超过九线 ＋35%）；封顶见 xiyou_tianqi_ledger_p3
 	_p2_items()
-	XTianqiLedger.CAP_NINE = true
 	_enemy_chains()
 	XTianqiLedger.set_all_p2(true)
 	XTianqiSkills.CARDS = false

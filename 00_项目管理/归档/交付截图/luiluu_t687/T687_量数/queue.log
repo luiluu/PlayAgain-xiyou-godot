@@ -113,7 +113,36 @@
 02:01:41 START peak_c1_s2_p4
 02:04:19 DONE peak_c1_s2_p2 exit 1
 02:04:20 START peak_c0_s3_p1
-=== restart 02:11:33 (launchd)
 02:11:33 START peak_c1_s2_p3
 02:11:41 START peak_c1_s2_p4
 02:11:49 START peak_c0_s3_p1
+02:32:46 DONE peak_c0_s3_p1 exit 1
+02:33:01 DONE peak_c1_s2_p3 exit 1
+02:34:01 START peak_c0_s3_p2
+02:35:10 DONE peak_c1_s2_p4 exit 0
+03:06:53 DONE peak_c0_s3_p2 exit 1
+03:35:50 START peak_c0_s3_p3
+03:35:58 START peak_c0_s3_p4
+03:44:54 START peak_c1_s3_p1
+04:09:44 DONE peak_c0_s3_p3 exit 1
+04:12:45 DONE peak_c0_s3_p4 exit 0
+04:18:17 DONE peak_c1_s3_p1 exit 1
+04:21:33 START peak_c1_s3_p2
+04:43:05 DONE peak_c1_s3_p2 exit 1
+05:01:28 START peak_c1_s3_p3
+05:25:46 DONE peak_c1_s3_p3 exit 1
+05:34:04 START peak_c1_s3_p4
+06:03:13 DONE peak_c1_s3_p4 exit 0
+06:41:50 START inner_full_uncap_A
+06:46:30 DONE inner_full_uncap_A exit 0
+06:53:33 START inner_full_uncap_C
+06:54:57 START inner_full_uncap_D
+06:58:06 DONE inner_full_uncap_C exit 0
+06:58:06 START inner_bare_cap_A
+06:59:00 DONE inner_full_uncap_D exit 0
+06:59:00 START inner_bare_cap_C
+07:01:54 DONE inner_bare_cap_A exit 0
+07:01:54 DONE inner_bare_cap_C exit 0
+07:01:54 START inner_bare_cap_D
+07:04:18 DONE inner_bare_cap_D exit 0
+ALL_DONE

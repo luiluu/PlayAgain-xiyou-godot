@@ -277,7 +277,9 @@ func _run() -> void:
 	ma.refresh_passive()
 	ma.param_mark_dirty()
 	var pcap_base := 1.35
+	XTianqiLedger.CAP_NINE = true  # T687 起合用顶默认关，这条守回退路径的宝珠计额
 	var pcap_f := XTianqiLedger.param_cap(ma, 0, pcap_base, 1.0)
+	XTianqiLedger.CAP_NINE = false
 	var pcap_expect := (pcap_base - 0.05) / pcap_base
 	var hrg_capped := XTianqiLedger.cap_actor_hrg(ma, 0.35, 0.0, 0.0, 0.0)
 	_check("t550_p35_param_cap_filters_mount",

@@ -1,6 +1,6 @@
 extends Node
 ## 【小A·T530】天启篇总账改造核心（预算稿 v0.16 五／六.2～4／九.1·7甲·8·9甲·19·21②／附表一二四＋D290＋T529 核 P2-1）：
-## 1. 九线分池（旧顶 CAP_NINE 留给 T536 拆）＋老装备按来源重建（宝珠／符文之语／强化／法宝／固定残余）＋系别法宝拆记
+## 1. 九线分池（旧顶 CAP_NINE 由 T687 拆，默认关）＋老装备按来源重建（宝珠／符文之语／强化／法宝／固定残余）＋系别法宝拆记
 ## 2. 词条减伤 −25%／回复 15%／抗性 −40%／再释 20% 先封再并套、回复套只算一套（5%）、守套 −15%（两套 −19%）不折、
 ##    自带回 ≤10%、吸血单次施放 20%、随机词条进攻面例外不封（九.8）
 ## 3. 4 件整系免疫武器（94/2021/2022/2023）折 −30%、固定抗性每系 −30%、限时无敌保留、双系抗并各自一系取大
@@ -150,12 +150,12 @@ func _test_1_split_rebuild_fabao() -> void:
 	var eq_hi := {"kind": "armor", "id": 99001, "etypeId": 3, "params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [],
 		"note": "<passiveHarmRi:25%><passiveCrHarmRi:35%><SkillTypesDvupA:25%>", "meta": {}, "yep": {}}
 	_put_equips(a, [eq_hi])
+	XTianqiLedger.CAP_NINE = true  # T687 起默认关
 	var res_both := XDamage.calculate(sk, a, e, {"critical": true, "variance": false, "rawValue": 10000.0})
 	XTianqiLedger.CAP_NINE = false
 	var res_split_only := XDamage.calculate(sk, a, e, {"critical": true, "variance": false, "rawValue": 10000.0})
 	XTianqiLedger.SPLIT_CAPS = false
 	var res_none := XDamage.calculate(sk, a, e, {"critical": true, "variance": false, "rawValue": 10000.0})
-	XTianqiLedger.CAP_NINE = true
 	XTianqiLedger.SPLIT_CAPS = true
 	_check("t1_split_caps_equip_quotas",
 		_near(float(res_split_only.breakdown.row.pools.skill), 1.12)
@@ -931,6 +931,7 @@ func _test_11_all_off_fabao_old_cap() -> void:
 	XTianqiLedger.ELEM_RESIST_CAP = false
 	XTianqiLedger.NO_ENEMY_FLAT_MIT = false
 	XTianqiLedger.SELF_CAP = false
+	XTianqiLedger.CAP_NINE = true  # T687 起默认关；「全关回到旧总账」要把旧合用顶开回来
 	XTianqiAffixBattle.CAPS_V16 = false
 	XTianqiAffixBattle.RESIST_PER_ELEMENT = false
 	_put_equips(a, [w_fire, fabao])
@@ -940,6 +941,7 @@ func _test_11_all_off_fabao_old_cap() -> void:
 	XTianqiLedger.ELEM_RESIST_CAP = true
 	XTianqiLedger.NO_ENEMY_FLAT_MIT = true
 	XTianqiLedger.SELF_CAP = true
+	XTianqiLedger.CAP_NINE = false
 	XTianqiAffixBattle.CAPS_V16 = true
 	XTianqiAffixBattle.RESIST_PER_ELEMENT = true
 	_put_equips(a, [w_fire, fabao])

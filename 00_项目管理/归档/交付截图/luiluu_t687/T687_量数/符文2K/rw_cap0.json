@@ -1,0 +1,569 @@
+{
+ "actors_arg": "105,158",
+ "count": 2,
+ "grad_fail": [
+  {
+   "actor_id": 105,
+   "best": "冻血",
+   "kind": "single",
+   "med": 7.94,
+   "moves": 5,
+   "name": "唐三",
+   "role": "辅助"
+  },
+  {
+   "actor_id": 158,
+   "best": "祭礼",
+   "kind": "normal",
+   "med": 7.93,
+   "moves": 3,
+   "name": "炮姐",
+   "role": "输出"
+  }
+ ],
+ "grad_fail_count": 2,
+ "grad_pass": 0,
+ "rows": [
+  {
+   "actor_id": 105,
+   "form": "",
+   "name": "唐三",
+   "role": "辅助",
+   "segments": {
+    "grad": {
+     "best_id": 119,
+     "best_name": "冻血",
+     "legacy_control_pct": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "max_tier": 3,
+     "median_gain_pct": 7.94,
+     "mode": "damage",
+     "moves": 5,
+     "pct": 15,
+     "seeds": [
+      {
+       "base": 15683.5,
+       "gain_pct": 8.31,
+       "mode": "damage",
+       "pct": 15,
+       "recipe_id": 119,
+       "recipe_name": "冻血",
+       "seed": 1,
+       "stat_kind": "single",
+       "with_rw": 16986.9
+      },
+      {
+       "base": 14833.5,
+       "gain_pct": 7.94,
+       "mode": "damage",
+       "pct": 15,
+       "recipe_id": 119,
+       "recipe_name": "冻血",
+       "seed": 2,
+       "stat_kind": "single",
+       "with_rw": 16011.9
+      },
+      {
+       "base": 14858.5,
+       "gain_pct": 7.93,
+       "mode": "damage",
+       "pct": 15,
+       "recipe_id": 119,
+       "recipe_name": "冻血",
+       "seed": 3,
+       "stat_kind": "single",
+       "with_rw": 16036.9
+      }
+     ],
+     "stat_kind": "single",
+     "status": "无合格配法"
+    },
+    "seg1": {
+     "max_tier": 0,
+     "status": "未开放"
+    },
+    "seg2": {
+     "best_id": 3,
+     "best_name": "致密",
+     "legacy_control_pct": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "max_tier": 1,
+     "median_gain_pct": 3.36,
+     "mode": "damage",
+     "moves": 5,
+     "pct": 6,
+     "seeds": [
+      {
+       "base": 4023.8,
+       "gain_pct": 3.36,
+       "mode": "damage",
+       "pct": 6,
+       "recipe_id": 3,
+       "recipe_name": "致密",
+       "seed": 1,
+       "stat_kind": "single",
+       "with_rw": 4159.0
+      },
+      {
+       "base": 3678.8,
+       "gain_pct": 3.13,
+       "mode": "damage",
+       "pct": 6,
+       "recipe_id": 3,
+       "recipe_name": "致密",
+       "seed": 2,
+       "stat_kind": "single",
+       "with_rw": 3794.0
+      },
+      {
+       "base": 4318.8,
+       "gain_pct": 3.59,
+       "mode": "damage",
+       "pct": 6,
+       "recipe_id": 3,
+       "recipe_name": "致密",
+       "seed": 3,
+       "stat_kind": "single",
+       "with_rw": 4474.0
+      }
+     ],
+     "stat_kind": "single",
+     "status": "过渡档"
+    },
+    "seg3": {
+     "best_id": 65,
+     "best_name": "破碎",
+     "legacy_control_pct": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "max_tier": 2,
+     "median_gain_pct": 5.51,
+     "mode": "damage",
+     "moves": 5,
+     "pct": 10,
+     "seeds": [
+      {
+       "base": 8166.2,
+       "gain_pct": 5.85,
+       "mode": "damage",
+       "pct": 10,
+       "recipe_id": 65,
+       "recipe_name": "破碎",
+       "seed": 1,
+       "stat_kind": "single",
+       "with_rw": 8643.8
+      },
+      {
+       "base": 7576.2,
+       "gain_pct": 5.51,
+       "mode": "damage",
+       "pct": 10,
+       "recipe_id": 65,
+       "recipe_name": "破碎",
+       "seed": 2,
+       "stat_kind": "single",
+       "with_rw": 7993.8
+      },
+      {
+       "base": 6706.2,
+       "gain_pct": 4.96,
+       "mode": "damage",
+       "pct": 10,
+       "recipe_id": 65,
+       "recipe_name": "破碎",
+       "seed": 3,
+       "stat_kind": "single",
+       "with_rw": 7038.8
+      }
+     ],
+     "stat_kind": "single",
+     "status": "过渡档"
+    },
+    "seg4": {
+     "best_id": 65,
+     "best_name": "破碎",
+     "legacy_control_pct": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "max_tier": 2,
+     "median_gain_pct": 5.64,
+     "mode": "damage",
+     "moves": 5,
+     "pct": 10,
+     "seeds": [
+      {
+       "base": 11943.9,
+       "gain_pct": 5.68,
+       "mode": "damage",
+       "pct": 10,
+       "recipe_id": 65,
+       "recipe_name": "破碎",
+       "seed": 1,
+       "stat_kind": "single",
+       "with_rw": 12622.3
+      },
+      {
+       "base": 11373.9,
+       "gain_pct": 5.48,
+       "mode": "damage",
+       "pct": 10,
+       "recipe_id": 65,
+       "recipe_name": "破碎",
+       "seed": 2,
+       "stat_kind": "single",
+       "with_rw": 11997.3
+      },
+      {
+       "base": 11843.9,
+       "gain_pct": 5.64,
+       "mode": "damage",
+       "pct": 10,
+       "recipe_id": 65,
+       "recipe_name": "破碎",
+       "seed": 3,
+       "stat_kind": "single",
+       "with_rw": 12512.3
+      }
+     ],
+     "stat_kind": "single",
+     "status": "过渡档"
+    },
+    "seg5": {
+     "best_id": 119,
+     "best_name": "冻血",
+     "legacy_control_pct": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "max_tier": 3,
+     "median_gain_pct": 7.75,
+     "mode": "damage",
+     "moves": 5,
+     "pct": 15,
+     "seeds": [
+      {
+       "base": 13155.7,
+       "gain_pct": 7.87,
+       "mode": "damage",
+       "pct": 15,
+       "recipe_id": 119,
+       "recipe_name": "冻血",
+       "seed": 1,
+       "stat_kind": "single",
+       "with_rw": 14190.9
+      },
+      {
+       "base": 13030.7,
+       "gain_pct": 7.75,
+       "mode": "damage",
+       "pct": 15,
+       "recipe_id": 119,
+       "recipe_name": "冻血",
+       "seed": 2,
+       "stat_kind": "single",
+       "with_rw": 14040.9
+      },
+      {
+       "base": 12025.7,
+       "gain_pct": 7.15,
+       "mode": "damage",
+       "pct": 15,
+       "recipe_id": 119,
+       "recipe_name": "冻血",
+       "seed": 3,
+       "stat_kind": "single",
+       "with_rw": 12885.9
+      }
+     ],
+     "stat_kind": "single",
+     "status": "无合格配法"
+    }
+   },
+   "tier": "weak"
+  },
+  {
+   "actor_id": 158,
+   "form": "",
+   "name": "炮姐",
+   "role": "输出",
+   "segments": {
+    "grad": {
+     "best_id": 163,
+     "best_name": "祭礼",
+     "legacy_control_pct": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "max_tier": 3,
+     "median_gain_pct": 7.93,
+     "mode": "damage",
+     "moves": 3,
+     "pct": 15,
+     "seeds": [
+      {
+       "base": 24383.6,
+       "gain_pct": 7.93,
+       "mode": "damage",
+       "pct": 15,
+       "recipe_id": 163,
+       "recipe_name": "祭礼",
+       "seed": 1,
+       "stat_kind": "normal",
+       "with_rw": 26318.2
+      },
+      {
+       "base": 23791.6,
+       "gain_pct": 7.92,
+       "mode": "damage",
+       "pct": 15,
+       "recipe_id": 163,
+       "recipe_name": "祭礼",
+       "seed": 2,
+       "stat_kind": "normal",
+       "with_rw": 25676.2
+      },
+      {
+       "base": 16659.6,
+       "gain_pct": 9.69,
+       "mode": "damage",
+       "pct": 15,
+       "recipe_id": 163,
+       "recipe_name": "祭礼",
+       "seed": 3,
+       "stat_kind": "normal",
+       "with_rw": 18273.2
+      }
+     ],
+     "stat_kind": "normal",
+     "status": "无合格配法"
+    },
+    "seg1": {
+     "max_tier": 0,
+     "status": "未开放"
+    },
+    "seg2": {
+     "best_id": 3,
+     "best_name": "致密",
+     "legacy_control_pct": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "max_tier": 1,
+     "median_gain_pct": 3.01,
+     "mode": "damage",
+     "moves": 3,
+     "pct": 6,
+     "seeds": [
+      {
+       "base": 4943.6,
+       "gain_pct": 3.0,
+       "mode": "damage",
+       "pct": 6,
+       "recipe_id": 3,
+       "recipe_name": "致密",
+       "seed": 1,
+       "stat_kind": "single",
+       "with_rw": 5091.9
+      },
+      {
+       "base": 4798.6,
+       "gain_pct": 3.09,
+       "mode": "damage",
+       "pct": 6,
+       "recipe_id": 3,
+       "recipe_name": "致密",
+       "seed": 2,
+       "stat_kind": "single",
+       "with_rw": 4946.9
+      },
+      {
+       "base": 4928.6,
+       "gain_pct": 3.01,
+       "mode": "damage",
+       "pct": 6,
+       "recipe_id": 3,
+       "recipe_name": "致密",
+       "seed": 3,
+       "stat_kind": "single",
+       "with_rw": 5076.9
+      }
+     ],
+     "stat_kind": "single",
+     "status": "过渡档"
+    },
+    "seg3": {
+     "best_id": 83,
+     "best_name": "十字军",
+     "legacy_control_pct": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "max_tier": 2,
+     "median_gain_pct": 4.99,
+     "mode": "damage",
+     "moves": 3,
+     "pct": 10,
+     "seeds": [
+      {
+       "base": 8103.6,
+       "gain_pct": 7.26,
+       "mode": "damage",
+       "pct": 10,
+       "recipe_id": 83,
+       "recipe_name": "十字军",
+       "seed": 1,
+       "stat_kind": "normal",
+       "with_rw": 8691.7
+      },
+      {
+       "base": 10762.6,
+       "gain_pct": 4.91,
+       "mode": "damage",
+       "pct": 10,
+       "recipe_id": 83,
+       "recipe_name": "十字军",
+       "seed": 2,
+       "stat_kind": "normal",
+       "with_rw": 11290.7
+      },
+      {
+       "base": 10843.6,
+       "gain_pct": 4.99,
+       "mode": "damage",
+       "pct": 10,
+       "recipe_id": 83,
+       "recipe_name": "十字军",
+       "seed": 3,
+       "stat_kind": "normal",
+       "with_rw": 11384.7
+      }
+     ],
+     "stat_kind": "normal",
+     "status": "过渡档"
+    },
+    "seg4": {
+     "best_id": 83,
+     "best_name": "十字军",
+     "legacy_control_pct": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "max_tier": 2,
+     "median_gain_pct": 6.51,
+     "mode": "damage",
+     "moves": 3,
+     "pct": 10,
+     "seeds": [
+      {
+       "base": 16254.3,
+       "gain_pct": 5.21,
+       "mode": "damage",
+       "pct": 10,
+       "recipe_id": 83,
+       "recipe_name": "十字军",
+       "seed": 1,
+       "stat_kind": "normal",
+       "with_rw": 17101.0
+      },
+      {
+       "base": 10402.3,
+       "gain_pct": 8.9,
+       "mode": "damage",
+       "pct": 10,
+       "recipe_id": 83,
+       "recipe_name": "十字军",
+       "seed": 2,
+       "stat_kind": "normal",
+       "with_rw": 11328.0
+      },
+      {
+       "base": 15382.3,
+       "gain_pct": 6.51,
+       "mode": "damage",
+       "pct": 10,
+       "recipe_id": 83,
+       "recipe_name": "十字军",
+       "seed": 3,
+       "stat_kind": "normal",
+       "with_rw": 16384.0
+      }
+     ],
+     "stat_kind": "normal",
+     "status": "过渡档"
+    },
+    "seg5": {
+     "best_id": 163,
+     "best_name": "祭礼",
+     "legacy_control_pct": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "max_tier": 3,
+     "median_gain_pct": 10.32,
+     "mode": "damage",
+     "moves": 3,
+     "pct": 15,
+     "seeds": [
+      {
+       "base": 13854.0,
+       "gain_pct": 12.76,
+       "mode": "damage",
+       "pct": 15,
+       "recipe_id": 163,
+       "recipe_name": "祭礼",
+       "seed": 1,
+       "stat_kind": "normal",
+       "with_rw": 15622.2
+      },
+      {
+       "base": 17568.0,
+       "gain_pct": 8.31,
+       "mode": "damage",
+       "pct": 15,
+       "recipe_id": 163,
+       "recipe_name": "祭礼",
+       "seed": 2,
+       "stat_kind": "normal",
+       "with_rw": 19028.2
+      },
+      {
+       "base": 16239.0,
+       "gain_pct": 10.32,
+       "mode": "damage",
+       "pct": 15,
+       "recipe_id": 163,
+       "recipe_name": "祭礼",
+       "seed": 3,
+       "stat_kind": "normal",
+       "with_rw": 17914.2
+      }
+     ],
+     "stat_kind": "normal",
+     "status": "过线"
+    }
+   },
+   "tier": "strong"
+  }
+ ],
+ "seeds": [
+  1,
+  2,
+  3
+ ]
+}

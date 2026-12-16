@@ -41,7 +41,8 @@ for cap in (0, 1):
             peak[cap][r['actor']][s] = (pk(r), r['tier'], r.get('skill_name', ''))
 p('# T687 二次复量汇总（脚本输出）\n')
 p('## A 全角色峰值（T527 炼狱探针口径，显示值；等效＝显示÷0.4）\n')
-p(f"种子（4 片齐的）：CAP_NINE=0 {seeds_have[0]}；CAP_NINE=1 {seeds_have[1]}；离群补种子（49 人）：{sorted(int(re.search(r'_s(\\d+)_x', f).group(1)) for f in glob.glob(os.path.join(HERE, '峰值/cap0_s*_x.json')))}\n")
+XSEEDS = sorted(int(re.search(r'_s([0-9]+)_x', os.path.basename(f)).group(1)) for f in glob.glob(os.path.join(HERE, '峰值/cap0_s*_x.json')))
+p(f"种子（4 片齐的）：CAP_NINE=0 {seeds_have[0]}；CAP_NINE=1 {seeds_have[1]}；离群补种子（49 人）：{XSEEDS}\n")
 actors = sorted(set(peak[0]) | set(peak[1]))
 t527 = {}
 for s in (1, 2, 3):
@@ -160,6 +161,8 @@ def paired(modes, a, b, label):
             per[aid][2] += v; per[aid][3] += y.get('acts', {}).get(aid, 0)
     p(f"\n### {label}（{a} 对 {b}，同队同种子配对 {len(ks)} 场）\n")
     p('三态转移：' + '，'.join(f'{k} {v}' for k, v in sorted(flips.items())))
+    same = sum(1 for k in ks if modes[a][k]['state'] == modes[b][k]['state'] and modes[a][k]['turns'] == modes[b][k]['turns'] and modes[a][k].get('dealt') == modes[b][k].get('dealt'))
+    p(f"\n逐场完全相同（三态、回合、每人打掉的血都一样）：{same}/{len(ks)} 场")
     if dt: p(f"\n两边都赢的 {len(dt)} 场回合差（{a}−{b}）：中位 {med(dt)}，均值 {statistics.mean(dt):.2f}，范围 {min(dt)}～{max(dt)}")
     rows = []
     for aid, (d1, n1, d0, n0) in per.items():
@@ -177,6 +180,9 @@ abl = load_modes('消融')
 both = dict(abl); both.update({('main_' + k): v for k, v in main.items()})
 table(main, 'B1 五档基准队主网格（31～36 层，35／36 四线全打）', ['full_uncap', 'bare_cap'])
 paired(main, 'full_uncap', 'bare_cap', 'B2 养成线叠满（拆顶后）对 D271 原配装（现网旧顶）')
+if 'bare_uncap' in main:
+    table(main, 'B2b D271 原配装旧顶关（bare_uncap）', ['bare_uncap'])
+    paired(main, 'bare_uncap', 'bare_cap', 'B2c D271 原配装：拆顶 对 旧顶（同 T675／T692 量数配装）')
 table(abl, 'B3 消融网格（35／36 层轮线）', ['full_cap', 'no_lianji', 'no_yingyuan', 'yingyuan_multi', 'jinran', 'armor_final'])
 # 消融对照用主网格 full_uncap 里同键的场（35/36 轮线那一条在主网格里也有）
 ref = main.get('full_uncap', {})

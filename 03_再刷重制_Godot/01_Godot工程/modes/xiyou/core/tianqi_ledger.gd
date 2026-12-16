@@ -153,6 +153,7 @@ static func switch_on(name: String) -> bool:
 		"COMBAT_RULES": return COMBAT_RULES
 		"NO_PILLS": return NO_PILLS
 		"CAP_NINE": return CAP_NINE
+		"SECRET_CAP": return SECRET_CAP
 		"SPLIT_CAPS": return SPLIT_CAPS
 		"REBUILD_SOURCES": return REBUILD_SOURCES
 		"ELEM_RESIST_CAP": return ELEM_RESIST_CAP
@@ -1350,8 +1351,12 @@ static func nine_aplus_values(a) -> Array:
 ##     ③伤害加成池 ＋35%（含种族祝福、宝珠共鸣、套装确认阶段 ＋(k−1) 这三条钩子来的量）；④暴击只封秘籍（稿子没给其余九线的数）。
 ## （3）属性 ＋30%：原版套装的属性倍率 × 符文之语、成长装备上的属性倍率特性（param_cap）；宝珠镶进装备的、原版装备本身的分不出来源，不封。
 ## 白印「持续伤害 ＋20%」（疫，不过伤害帧）不封（期二补记 3）。超出的量记在伤害详情 nineCap（「九线封顶」）。
-static var CAP_NINE := true
-## T530（v0.16 六.2～4 / 九.1·7甲·8·9甲·19·21②）：九线分池各线独立额度＋自动回复分线封顶（与 CAP_NINE 并存、各自独立可开关；拆旧顶归 T536）
+## 【cc·未经审查】T687（N07 拆旧顶，D290／D332／D334／D337）：九条养成线各有自己的额度（SPLIT_CAPS）且矩阵都过了线或有 Kyo 批的例外，
+## 上面（2）（3）的九线合用顶（含九线爆伤合计 ＋30%）默认关；true 回到合用顶。（1）秘籍格不是九线，拆出来由 SECRET_CAP 单独管，照留。
+static var CAP_NINE := false
+## 【cc·未经审查】T687：上面（1）秘籍格每本每池封顶（D203／D274①：＋15%）。原先捆在 CAP_NINE 里，拆旧顶时分开；false 不封（只作对照）
+static var SECRET_CAP := true
+## T530（v0.16 六.2～4 / 九.1·7甲·8·9甲·19·21②）：九线分池各线独立额度＋自动回复分线封顶（与 CAP_NINE 并存、各自独立可开关；旧顶 T687 已拆）
 static var SPLIT_CAPS := true
 ## T530（v0.16 六.4 / 九.19 甲）：4 件整系免疫武器折 −30% 抗性＋固定词条元素抗性每系封 −30%（角色主动限时无敌保留）
 static var ELEM_RESIST_CAP := true
@@ -1569,7 +1574,8 @@ static func _max_nested(d: Dictionary, b: String) -> float:
 static func apply_nine_cap(item: Dictionary, a, frame: Dictionary, cache: Dictionary, hooks: Dictionary) -> Dictionary:
 	var use_split := split_caps_on()
 	var use_nine := CAP_NINE and active()
-	if not (use_split or use_nine) or not a is XActor or not cache.has("bySource"):
+	var use_secret := SECRET_CAP and active()
+	if not (use_split or use_nine or use_secret) or not a is XActor or not cache.has("bySource"):
 		return {}
 	var by: Dictionary = _with_live_books(cache.bySource, hooks.get("live_books", {}))
 	var types := []
@@ -1582,8 +1588,8 @@ static func apply_nine_cap(item: Dictionary, a, frame: Dictionary, cache: Dictio
 			wtypes.append(wt)
 	var hit := {"types": types, "wtypes": wtypes, "skill": int(item.get("id", 0)), "pass_pooled": pool_on("POOL_SKILL_PASS")}
 	var cut := {"skill": 0.0, "bonus": 0.0, "crit": 0.0, "element": {}}
-	# （1）秘籍格（随 CAP_NINE；新秘籍格系统由 XTianqiSecrets 管）
-	if use_nine:
+	# （1）秘籍格每本每池封顶（SECRET_CAP；T687 起和九线旧顶分开）；占格、封存由 XTianqiSecrets 管
+	if use_secret:
 		var raw_secret := _hit_share(by, "secret", hit)
 		var kept := {"skill": 0.0, "bonus": 0.0, "crit": 0.0, "element": {}}
 		var per := XTianqiBase.secret_slot(nine_cap("secret_slot"))  # 期四开着读 phase4.secret_slot
@@ -1651,7 +1657,7 @@ static func apply_nine_cap(item: Dictionary, a, frame: Dictionary, cache: Dictio
 		var sc := _self_cap(by, hit, cut)
 		if not sc.is_empty():
 			split_cut["self"] = sc
-	# （3）旧九线合用封顶（留给 T536/N13 拆；汇总各线分池后的余量，避免重复扣减）
+	# （3）旧九线合用封顶（T687 起默认关；开着时汇总各线分池后的余量，避免重复扣减）
 	if use_nine:
 		var nine := {"skill": 0.0, "bonus": 0.0, "crit": 0.0, "element": {}}
 		# T530 R2（核查 P2-1）：分池关着时 fabao／enhance 没有自己的额度，照合并前同记在装备里、吃旧合用顶
