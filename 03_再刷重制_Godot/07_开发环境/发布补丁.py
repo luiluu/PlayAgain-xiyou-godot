@@ -26,6 +26,14 @@
                                --stage 出补丁时必须给；确实没有底包目录时加 --no-files-manifest 跳过
       --repos <gitee副本> <github副本>   发版仓库副本的位置（默认 ~/Documents/DSH/小小鱼/发版/zaishuayiba-updates-{gitee,github}）
       --key <私钥.pem>         签名私钥（默认 ~/Library/Application Support/KYO/发版密钥/godot_update_private_20261125.pem；也认环境变量 XIYOU_UPDATE_KEY）
+      --gitee-release-tag <tag|auto>  使用 Gitee Release 附件直链替代 Gitee raw（T824：补丁超 10 MB 时 Gitee raw 匿名返回 403；
+                                      auto＝patch-<底包>-<新号>；签名前先匿名下载核对字节数与 SHA-256，不一致立即中止不签名不提交；
+                                      --stage 时不再把 .pck 塞进 Gitee Git 历史）
+      --gitee-patch-url <https地址>   显式指定 Gitee Release 附件直链，限定为
+                                      https://gitee.com/<发版仓库>/releases/download/<tag>/<本次补丁名>（不许带 @、查询串、#），
+                                      与 --gitee-release-tag 二选一；签名前同样先匿名下载核对字节数与 SHA-256
+      --reuse-patch <已导出.pck>      复用第一步已导出的补丁文件（不重新导出，供「先导出 → 传附件 → 核对 → 签名」两步流程使用；
+                                      文件名须为 patch_<底包>_<本次>.pck，复用前重跑删除条目／发行内容审计／加密扫描）
       --dry-run                只打印会做什么
       --no-player-pack         --verify-online 通过后不出小小鱼的玩家资料包（默认出，见 PLAYER_PACK_AFTER_VERIFY）
 
@@ -66,9 +74,12 @@ import os
 from pathlib import Path
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
+import urllib.error
+import urllib.parse
 import urllib.request
 import importlib.util
 
@@ -85,6 +96,9 @@ SUBDIR = 'godot2'
 GH_PROXY = 'https://gh-proxy.com/'
 DEFAULT_DOWNLOAD_URL = 'https://gitee.com/kyoluu/play-again_-xiyou_-kyo/releases'
 MAX_PATCH = 30 * 1024 * 1024
+GITEE_RAW_MAX = 10_000_000  # T824：Gitee raw 单文件超 10 MB 匿名返回 403（保守按十进制 10 MB 提示改用 Gitee Release）
+JSDELIVR_MAX = 20 * 1024 * 1024  # jsDelivr /gh/ 单文件 20 MB 上限
+GITEE_TAG_RE = re.compile(r'^[A-Za-z0-9._-]+$')
 SCHEMA = 1
 DIR_RE = re.compile(r'^dev(\d+)_三平台发行$')
 NEW_TREE = PROJECT  # 补丁文件清单的新版本目录（测试换成假目录）
@@ -481,24 +495,35 @@ def _export_presets(base: Path, tmp: Path, dry: bool, shas: dict, src: Path) -> 
         shas[preset] = sha256(dst)
 
 
-def _check_patch(tmp: Path, dry: bool, shas: dict) -> Path:
-    if dry:
-        return tmp / 'Windows.pck'
-    if len(set(shas.values())) != 1:
-        raise Fail('三个预设导出的补丁不一样，不能当通用补丁发：' + json.dumps(shas, ensure_ascii=False))
-    gone = removal_problems(tmp / 'Windows.pck', ALLOW_REMOVAL)  # T489：先查删除条目（存档密钥被删就是这里该拦）
+def _audit_patch_file(patch: Path) -> None:
+    """对补丁 .pck 做导出检查：删除条目（T489）、发行内容审计、资源加密扫描（T452）；任何一道不过或不是合法 pck 一律抛 Fail。"""
+    try:
+        gone = removal_problems(patch, ALLOW_REMOVAL)  # T489：先查删除条目（存档密钥被删就是这里该拦）
+    except (ValueError, OSError, struct.error) as e:
+        raise Fail(f'补丁文件 {patch.name} 不是合法的 Godot pck（{e}），不能发') from e
     if gone:
         raise Fail(f'补丁有 {len(gone)} 个删除条目，不能发：' + '；'.join(gone[:10]))
     # 发行内容审计（11-13 漩涡异化设计稿随 0.475 补丁外泄后加）：补丁里不许有没发行的内容
     spec = importlib.util.spec_from_file_location('发行内容审计', HERE / '发行内容审计.py')
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
-    bad = m.audit(tmp / 'Windows.pck', [] if REAL_SCRIPTS else None)  # 回退带真脚本时只查没发行的文件（11-14）
+    bad = m.audit(patch, [] if REAL_SCRIPTS else None)  # 回退带真脚本时只查没发行的文件（11-14）
     enc = _enc_mod()
     if enc.ENCRYPT:
-        bad += enc.scan(tmp / 'Windows.pck')  # T452：补丁里该加密的都加密了
+        try:
+            bad += enc.scan(patch)  # T452：补丁里该加密的都加密了
+        except (ValueError, OSError, struct.error) as e:
+            bad.append(f'{patch.name}：加密扫描读不了（{e}）')
     if bad:
         raise Fail(f'补丁有 {len(bad)} 个问题，不能发：' + '、'.join(bad[:10]) + '（没发行的文件看 export_presets.cfg 发行预设的 exclude_filter，天启篇真脚本看 发行空壳.py 的 EXTRA）')
+
+
+def _check_patch(tmp: Path, dry: bool, shas: dict) -> Path:
+    if dry:
+        return tmp / 'Windows.pck'
+    if len(set(shas.values())) != 1:
+        raise Fail('三个预设导出的补丁不一样，不能当通用补丁发：' + json.dumps(shas, ensure_ascii=False))
+    _audit_patch_file(tmp / 'Windows.pck')
     return tmp / 'Windows.pck'
 
 
@@ -598,29 +623,198 @@ def remote_slug(repo: Path):
     return m.group(1), m.group(2)
 
 
-def package_urls(repos: list, commits: dict, name: str) -> list:
-    """照 MOD 的顺序：Gitee raw 为主，再是 GitHub raw 经 gh-proxy（T153，第三方代理，GH_PROXY 置空就不写）、
-    GitHub 仓库经 jsDelivr 各域名、raw；全部固定到包提交。
+def _gitee_repo_slug(repos: list) -> str:
+    for repo in repos:
+        site, slug = remote_slug(repo)
+        if site == 'gitee.com':
+            return slug
+    raise Fail('--repos 里没有 gitee.com 发版仓库，无法使用 Gitee Release 附件地址')
+
+
+def resolve_gitee_patch_url(repos: list, tag_arg, url_arg, base_code, code, name: str):
+    """解析并严格校验 Gitee Release 附件直链（--gitee-release-tag 或 --gitee-patch-url）；都没传返回 None。
+    限定为 https://gitee.com/<发版仓库>/releases/download/<tag>/<本次补丁名>，不许带 @、查询串或 #。"""
+    if tag_arg and url_arg:
+        raise Fail('--gitee-release-tag 与 --gitee-patch-url 只能二选一')
+    if url_arg:
+        u = str(url_arg).strip()
+        if any(ch.isspace() for ch in u) or '@' in u or '?' in u or '#' in u:
+            raise Fail(f'--gitee-patch-url 不合法（不能含空白、@、查询串或 #）：{url_arg!r}')
+        parsed = urllib.parse.urlsplit(u)
+        slug = _gitee_repo_slug(repos)
+        expected_prefix = f'/{slug}/releases/download/'
+        if parsed.scheme != 'https' or parsed.netloc != 'gitee.com' or parsed.query or parsed.fragment:
+            raise Fail(f'--gitee-patch-url 必须是 https://gitee.com/{slug}/releases/download/<tag>/{name}，收到：{url_arg!r}')
+        if not parsed.path.startswith(expected_prefix):
+            raise Fail(f'--gitee-patch-url 必须指向本发版仓库的 Release 附件（https://gitee.com/{slug}/releases/download/<tag>/{name}），收到：{url_arg!r}')
+        parts = parsed.path[len(expected_prefix):].split('/')
+        if len(parts) != 2:
+            raise Fail(f'--gitee-patch-url 路径格式须为 /releases/download/<tag>/{name}，收到：{url_arg!r}')
+        tag, fname = parts
+        if not tag or '..' in tag or not GITEE_TAG_RE.fullmatch(tag):
+            raise Fail(f'--gitee-patch-url 中的 tag 不合法：{tag!r}（仅允许字母、数字、._-，不能含 / 或 ..）')
+        if fname != name:
+            raise Fail(f'--gitee-patch-url 中的文件名必须是本次补丁 {name}，收到：{fname!r}')
+        return u
+    if tag_arg:
+        raw_tag = str(tag_arg).strip()
+        tag = f'patch-{base_code}-{code}' if raw_tag.lower() == 'auto' else raw_tag
+        if not tag or '..' in tag or not GITEE_TAG_RE.fullmatch(tag):
+            raise Fail(f'--gitee-release-tag 格式不合法：{tag!r}（仅允许字母、数字、._-，不能含 / 或 ..）')
+        slug = _gitee_repo_slug(repos)
+        return f'https://gitee.com/{slug}/releases/download/{tag}/{name}'
+    return None
+
+
+def package_urls(repos: list, commits: dict, name: str, gitee_url=None) -> list:
+    """照 MOD 的顺序：Gitee（Release 附件直链优先，否则 raw）为主，再是 GitHub raw 经 gh-proxy（T153，第三方代理，GH_PROXY 置空就不写）、
+    GitHub 仓库经 jsDelivr 各域名、raw；全部固定到包提交（或指定 Release 标签）。
     githack 已去掉（Kyo 2026-11-13「删掉备用源」：0.01.09 上线时返回 403）。"""
     urls = []
+    if gitee_url:
+        urls.append(gitee_url)
+    else:
+        for repo in repos:
+            site, slug = remote_slug(repo)
+            c = commits[repo]
+            if site == 'gitee.com':
+                urls.append(f'https://gitee.com/{slug}/raw/{c}/{SUBDIR}/{name}')
     for repo in repos:
         site, slug = remote_slug(repo)
-        c = commits[repo]
-        if site == 'gitee.com':
-            urls.append(f'https://gitee.com/{slug}/raw/{c}/{SUBDIR}/{name}')
-    for repo in repos:
-        site, slug = remote_slug(repo)
-        c = commits[repo]
         if site == 'github.com' and GH_PROXY:
+            c = commits[repo]
             urls.append(f'{GH_PROXY}https://raw.githubusercontent.com/{slug}/{c}/{SUBDIR}/{name}')
     for repo in repos:
         site, slug = remote_slug(repo)
-        c = commits[repo]
         if site == 'github.com':
+            c = commits[repo]
             for host in ('cdn', 'gcore', 'fastly', 'testingcf'):
                 urls.append(f'https://{host}.jsdelivr.net/gh/{slug}@{c}/{SUBDIR}/{name}')
             urls.append(f'https://raw.githubusercontent.com/{slug}/{c}/{SUBDIR}/{name}')
     return urls
+
+
+class _StrictHttpsRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """与旧客户端 XUpdateInstall 同口径：最多 4 跳重定向，且拒绝非绝对 https:// 跳转。"""
+    max_redirections = 4
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        loc = headers.get('location') or headers.get('Location') or ''
+        if req.full_url.startswith('https://') and not loc.startswith('https://'):
+            raise Fail(f'附件重定向地址不是绝对 https://（旧客户端会拒绝）：{loc!r}')
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _open_url(url: str, timeout: int):
+    """与游戏客户端 XUpdateInstall 同口径的匿名请求（免登录、无 Cookie、无 Referer）。"""
+    opener = urllib.request.build_opener(_StrictHttpsRedirectHandler())
+    req = urllib.request.Request(url, headers={'Accept': '*/*', 'User-Agent': 'xiyou-godot-update'})
+    return opener.open(req, timeout=timeout)
+
+
+def _fetch_url(url: str, timeout: int) -> bytes:
+    """与游戏客户端 XUpdateInstall 同口径的请求头（免登录、无 Cookie、无 Referer）。"""
+    with _open_url(url, timeout=timeout) as resp:
+        return resp.read()
+
+
+def verify_gitee_attachment(url: str, expected_size: int, expected_sha256: str, timeout: int = 120) -> None:
+    """签名前匿名下载 Gitee Release 附件，逐字节核对大小与 SHA-256；没传、写错、返回 HTML、超时或不一致一律抛 Fail。"""
+    print(f'· 核对 Gitee Release 附件（匿名下载）：{url}')
+    try:
+        with _open_url(url, timeout=timeout) as resp:
+            status = getattr(resp, 'status', None)
+            if status is None and hasattr(resp, 'getcode'):
+                status = resp.getcode()
+            if status != 200:
+                raise Fail(f'Gitee 附件地址返回 HTTP {status}（不是 200），已中止签名与提交：{url}')
+            ctype = ''
+            if getattr(resp, 'headers', None) is not None:
+                ctype = str(resp.headers.get('Content-Type') or '').lower()
+            h = hashlib.sha256()
+            got_size = 0
+            head_sample = b''
+            max_read = expected_size + 65536
+            exceeded = False
+            while True:
+                chunk = resp.read(1 << 20)
+                if not chunk:
+                    break
+                if len(head_sample) < 512:
+                    head_sample += chunk[:512 - len(head_sample)]
+                got_size += len(chunk)
+                if got_size > max_read:
+                    exceeded = True
+                    break
+                h.update(chunk)
+    except Fail:
+        raise
+    except urllib.error.HTTPError as e:
+        code_num = e.code
+        e.close()
+        raise Fail(f'Gitee 附件匿名下载失败（HTTP {code_num}），可能尚未上传或地址写错，已中止签名与提交：{url}') from e
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        raise Fail(f'Gitee 附件匿名下载失败（{e}），已中止签名与提交：{url}') from e
+
+    head_l = head_sample.lstrip()[:64].lower()
+    if 'text/html' in ctype or head_l.startswith((b'<!doctype html', b'<html')):
+        raise Fail(f'Gitee 附件地址返回的是 HTML 页面（不是补丁文件，可能未公开、需登录或地址写错），已中止签名与提交：{url}')
+    if exceeded:
+        raise Fail(f'Gitee 附件大小超过本地补丁（期望 {expected_size} 字节，已超过 {got_size} 字节），已中止签名与提交：{url}')
+    if got_size != expected_size:
+        raise Fail(f'Gitee 附件大小与本地补丁不一致（期望 {expected_size} 字节，实际 {got_size} 字节），已中止签名与提交：{url}')
+    got_sha = h.hexdigest()
+    if got_sha != expected_sha256:
+        raise Fail(f'Gitee 附件 SHA-256 与本地补丁不一致（期望 {expected_sha256}，实际 {got_sha}），已中止签名与提交：{url}')
+    print(f'· Gitee 附件核对通过：{got_size} 字节，SHA-256 一致（{got_sha[:12]}…）')
+
+
+def _same_file(a: Path, b: Path) -> bool:
+    return a.is_file() and b.is_file() and a.stat().st_size == b.stat().st_size and sha256(a) == sha256(b)
+
+
+def _plan_stage_repos(repos: list, base_code: int, patch_file: Path, entry: dict, files_pair, gitee_url, old: dict, code: int, date: str, notes: list, a) -> tuple:
+    """动任何发版仓库之前，只读预检两个仓库的包改动、可复用包提交与清单改动，避免写到一半才失败或 KeyError。"""
+    has_pkg_change = {}
+    reused_commits = {}
+    stem = patch_file.name[:-len('.pck')]
+    for r in repos:
+        site, _slug = remote_slug(r)
+        sub = r / SUBDIR
+        existing = {}
+        if sub.is_dir():
+            for pat in (f'patch_{base_code}_*.pck', f'patch_{base_code}_*.files.json', f'patch_{base_code}_*.files.sig'):
+                for p in sub.glob(pat):
+                    existing[p.name] = p
+        desired = {}
+        if not (gitee_url and site == 'gitee.com'):
+            desired[patch_file.name] = patch_file
+        if files_pair:
+            desired[f'{stem}.files.json'] = files_pair[0]
+            desired[f'{stem}.files.sig'] = files_pair[1]
+        changed = set(existing) != set(desired) or any(not _same_file(existing[k], desired[k]) for k in desired)
+        has_pkg_change[r] = changed
+        if not changed:
+            if not gitee_url:
+                raise Fail(f'{r.name} 已经包含相同的补丁 {patch_file.name}（无新改动可提交），已中止；未修改任何仓库')
+            if site != 'gitee.com':
+                cur_pck = sub / patch_file.name
+                if not cur_pck.is_file() or cur_pck.stat().st_size != entry['size'] or sha256(cur_pck) != entry['sha256']:
+                    raise Fail(f'{r.name} 当前 HEAD 里的 {patch_file.name} 与本次补丁不一致，无法复用，已中止')
+                pkg_commit = git(r, 'log', '-n', '1', '--format=%H', '--', f'{SUBDIR}/{patch_file.name}') or git(r, 'rev-parse', 'HEAD')
+                if git(r, 'rev-parse', f'{pkg_commit}:{SUBDIR}/{patch_file.name}') != git(r, 'rev-parse', f'HEAD:{SUBDIR}/{patch_file.name}'):
+                    pkg_commit = git(r, 'rev-parse', 'HEAD')
+                reused_commits[r] = pkg_commit
+    # 若需要进 URL 的仓库（非 Gitee 仓）都没有新包提交，提前校验清单是否真有变化，免得提交完半边后在清单提交时失败
+    if gitee_url and all(r in reused_commits for r in repos if remote_slug(r)[0] != 'gitee.com'):
+        preview_entry = dict(entry, urls=package_urls(repos, reused_commits, patch_file.name, gitee_url=gitee_url))
+        preview_manifest = build_manifest(old, code, date, notes, base_code, preview_entry, a)
+        preview_bytes = (json.dumps(preview_manifest, ensure_ascii=False, indent=1) + '\n').encode('utf-8')
+        for r in repos:
+            cur_ch = r / SUBDIR / 'channel.json'
+            if cur_ch.is_file() and cur_ch.read_bytes() == preview_bytes:
+                raise Fail(f'{r.name} 的补丁与清单均无新改动可提交，已中止；未修改任何仓库')
+    return has_pkg_change, reused_commits
 
 
 def check_repo_ready(repo: Path) -> None:
@@ -643,8 +837,8 @@ def verify_online(repos: list, pub: str) -> int:
             for b in bases:
                 try:
                     cj, cs = td / 'c.json', td / 'c.sig'
-                    cj.write_bytes(urllib.request.urlopen(b + '/channel.json', timeout=20).read())
-                    cs.write_bytes(urllib.request.urlopen(b + '/channel.sig', timeout=20).read())
+                    cj.write_bytes(_fetch_url(b + '/channel.json', timeout=20))
+                    cs.write_bytes(_fetch_url(b + '/channel.sig', timeout=20))
                     ok = verify(pub, cj, cs)
                     m = json.loads(cj.read_text(encoding='utf-8')) if ok else {}
                     print(f'  {"✓" if ok else "✗"} 清单 {b}：{"验签通过，最新 " + m["latest"]["version"] if ok else "验签不过或不是清单"}')
@@ -660,7 +854,7 @@ def verify_online(repos: list, pub: str) -> int:
                 p = ent['patch']
                 for u in p['urls']:
                     try:
-                        data = urllib.request.urlopen(u, timeout=120).read()
+                        data = _fetch_url(u, timeout=120)
                         ok = len(data) == p['size'] and hashlib.sha256(data).hexdigest() == p['sha256']
                         print(f'  {"✓" if ok else "✗"} 补丁（底包 {base}）{u[:70]}…：{"字节数与 SHA 一致" if ok else f"不一致（{len(data)} 字节）"}')
                         bad += 0 if ok else 1
@@ -713,6 +907,9 @@ def main(argv=None) -> int:
     ap.add_argument('--no-player-pack', action='store_true')
     ap.add_argument('--allow-removal', action='append', help='放行补丁里删掉底包的这个文件（res:// 之后的路径，可多次；T489）')
     ap.add_argument('--skip-save-gate', help='不跑补丁存档门禁，写明理由（T489；默认在 Mac 上用真底包 mac 包跑）')
+    ap.add_argument('--gitee-release-tag', help='使用 Gitee Release 附件直链替代 Gitee raw（如 patch-894-903，或 auto＝patch-<底包>-<新号>；签名前匿名下载核对；T824）')
+    ap.add_argument('--gitee-patch-url', help='显式指定 Gitee Release 附件直链（限定 https://gitee.com/<发版仓库>/releases/download/<tag>/<本次补丁名>），与 --gitee-release-tag 二选一（T824）')
+    ap.add_argument('--reuse-patch', help='复用第一步已导出的 .pck 补丁文件（不重新导出；文件名须为 patch_<底包>_<本次>.pck，并重跑删除条目／发行内容审计／加密扫描，T824）')
     a = ap.parse_args(argv)
     global NO_STUB_SMOKE
     NO_STUB_SMOKE = NO_STUB_SMOKE or a.no_stub_smoke
@@ -730,8 +927,12 @@ def main(argv=None) -> int:
                 if r.returncode:
                     print('⚠ 玩家资料包没出成（上面有原因；「当前」没动）。补跑：python3 玩家资料包.py；不影响本次线上核对结果')
             return rc
-        if not a.base and not a.full_only:
-            ap.error('要给 --base，或用 --full-only')
+        if not a.base and not a.full_only and not a.reuse_patch:
+            ap.error('要给 --base，或用 --full-only（复用已导出补丁可用 --reuse-patch 搭配 --base 或 --base-code）')
+        if a.full_only and a.reuse_patch:
+            raise Fail('--full-only 不出补丁，不能搭配 --reuse-patch')
+        if a.reuse_patch and a.release_base is not None:
+            raise Fail('--reuse-patch 复用已导出补丁（不会重新导出），不能搭配 --release-base；请在第一步导出时传入 --release-base')
         key = Path(a.key or os.environ.get('XIYOU_UPDATE_KEY') or DEFAULT_KEY).expanduser()
         pub = public_of(key)
         if ''.join(pub.split()) != ''.join(embedded.split()):
@@ -747,14 +948,33 @@ def main(argv=None) -> int:
 
         base_code, patch_file, entry = None, None, None
         base = None
+        reuse_pck = None
+        gitee_url = None
         if not a.full_only:
-            base, base_code = resolve_base(a.base, a.base_code)
+            if a.base:
+                base, base_code = resolve_base(a.base, a.base_code)
+            else:
+                base_code = a.base_code
             if not base_code:
                 raise Fail('不知道底包的开发编号：给 --base-code，或把 --base 指到 devNNN_三平台发行 目录')
             if base_code >= code:
                 raise Fail(f'底包编号 {base_code} 不比当前 {code} 小，没有可发的补丁')
+            if a.reuse_patch:
+                raw_reuse = Path(a.reuse_patch).expanduser()
+                reuse_pck = raw_reuse.resolve()
+                if not reuse_pck.is_file() or reuse_pck.stat().st_size <= 0:
+                    raise Fail(f'--reuse-patch 指定的补丁文件不存在或为空：{reuse_pck}')
+                expected_name = f'patch_{base_code}_{code}.pck'
+                if raw_reuse.name != expected_name or reuse_pck.name != expected_name:
+                    raise Fail(f'--reuse-patch 文件名必须是 {expected_name}，收到 {raw_reuse.name}（防止传错文件）')
+                if base is None and not SKIP_SAVE_GATE:
+                    raise Fail('使用 --reuse-patch 且未提供 --base 时无法运行存档门禁：请同时给 --base <底包目录>，或明确传 --skip-save-gate "<理由>"')
             if a.stage and not a.old_tree and not a.no_files_manifest:
                 raise Fail('--stage 出补丁要给 --old-tree <底包对应的工程目录>，好写补丁文件清单（没有就加 --no-files-manifest）')
+            if a.gitee_release_tag or a.gitee_patch_url:
+                gitee_url = resolve_gitee_patch_url(repos, a.gitee_release_tag, a.gitee_patch_url, base_code, code, f'patch_{base_code}_{code}.pck')
+        elif a.gitee_release_tag or a.gitee_patch_url:
+            raise Fail('--full-only 不出补丁，不能搭配 --gitee-release-tag 或 --gitee-patch-url')
         if a.stage and not a.dry_run:
             for r in repos:
                 check_repo_ready(r)
@@ -767,17 +987,34 @@ def main(argv=None) -> int:
                 print(f'· 已更新工作区 content/build_info.json：releaseVersion={rel_ver!r}、releaseBase={rb}')
                 print(f'· 这个补丁装上后显示 v{shown}（未自动提交，导出确认后请把 content/build_info.json 提交到补丁分支）')
         if not a.full_only:
-            print(f'· 底包 {base}（dev.{base_code}，{base.stat().st_size / 1e6:.1f} MB）')
-            exported = export_patch(base, out, a.dry_run)
             name = f'patch_{base_code}_{code}.pck'
+            if reuse_pck is not None:
+                if a.dry_run:
+                    print(f'  [dry-run] 复用已有补丁 {reuse_pck}（不重新导出，实际运行时会重跑删除条目／发行内容审计／加密扫描）')
+                else:
+                    _audit_patch_file(reuse_pck)
+                    patch_file = out / name
+                    if reuse_pck != patch_file.resolve(strict=False):
+                        shutil.copy2(reuse_pck, patch_file)
+                    size = patch_file.stat().st_size
+                    print(f'· 复用已导出补丁 {name}：{size / 1e6:.2f} MB（来源 {reuse_pck}，未重新导出；删除条目／发行内容审计／加密扫描通过）')
+            else:
+                print(f'· 底包 {base}（dev.{base_code}，{base.stat().st_size / 1e6:.1f} MB）')
+                exported = export_patch(base, out, a.dry_run)
+                if not a.dry_run:
+                    patch_file = out / name
+                    shutil.copy2(exported, patch_file)
+                    shutil.rmtree(out / '_export', ignore_errors=True)
+                    size = patch_file.stat().st_size
+                    print(f'· 补丁 {name}：{size / 1e6:.2f} MB，三个预设导出一致')
             if not a.dry_run:
-                patch_file = out / name
-                shutil.copy2(exported, patch_file)
-                shutil.rmtree(out / '_export', ignore_errors=True)
                 size = patch_file.stat().st_size
-                print(f'· 补丁 {name}：{size / 1e6:.2f} MB，三个预设导出一致')
                 if size > MAX_PATCH and not a.allow_big:
                     raise Fail(f'补丁 {size / 1e6:.1f} MB 超过 30 MB：该发新底包了（硬要发加 --allow-big）')
+                if size > GITEE_RAW_MAX and not gitee_url:
+                    print(f'⚠ 补丁 {size / 1e6:.2f} MB 超过 Gitee raw 匿名上限（10 MB），Gitee raw 会返回 403、失去国内直连；建议先上传 {patch_file} 到 Gitee Release，再用 --reuse-patch "{patch_file}" --gitee-patch-url "<附件直链>" --stage 核对并签名（T824）')
+                if size > JSDELIVR_MAX:
+                    print(f'⚠ 补丁 {size / 1e6:.2f} MB 超过 jsDelivr 单文件上限（20 MB），4 个 jsDelivr 镜像会失败，建议尽快发新底包')
                 entry = {'code': code, 'size': size, 'sha256': sha256(patch_file), 'urls': []}
                 if SKIP_SAVE_GATE:
                     print(f'⚠ 跳过补丁存档门禁：{SKIP_SAVE_GATE}')
@@ -797,20 +1034,34 @@ def main(argv=None) -> int:
             old = json.loads(old_path.read_text(encoding='utf-8'))
         build_manifest(old, code, date, notes, base_code, entry, a)  # 先按清单规则试一遍（如强制更新缺下载页），不过就在提交任何东西之前停下
         if a.dry_run:
+            if gitee_url:
+                print(f'  [dry-run] 签名前将匿名下载核对 Gitee Release 附件：{gitee_url}')
             print('  [dry-run] ' + ('比对 --old-tree 写补丁文件清单、' if a.old_tree and not a.no_files_manifest and not a.full_only else '')
                   + '写清单、签名' + ('、提交到两个发版仓库副本（不推送）' if a.stage else ''))
             return 0
 
+        if gitee_url and entry is not None:
+            verify_gitee_attachment(gitee_url, entry['size'], entry['sha256'])
+
         commits = {}
         if a.stage and entry is not None:
+            has_pkg_change, reused_commits = _plan_stage_repos(
+                repos, base_code, patch_file, entry, files_pair, gitee_url, old, code, date, notes, a
+            )
             for r in repos:
+                site, _slug = remote_slug(r)
+                if not has_pkg_change[r]:
+                    if r in reused_commits:
+                        commits[r] = reused_commits[r]
+                    continue
                 (r / SUBDIR).mkdir(exist_ok=True)
                 for pat in (f'patch_{base_code}_*.pck', f'patch_{base_code}_*.files.json', f'patch_{base_code}_*.files.sig'):
                     for stale in (r / SUBDIR).glob(pat):
                         git(r, 'rm', '-q', '--ignore-unmatch', str(stale.relative_to(r)))  # 同一底包的旧补丁从 main 上拿掉（历史里还在，旧清单的地址固定到提交仍可读）
                         stale.unlink(missing_ok=True)
-                shutil.copy2(patch_file, r / SUBDIR / patch_file.name)
-                git(r, 'add', f'{SUBDIR}/{patch_file.name}')
+                if not (gitee_url and site == 'gitee.com'):
+                    shutil.copy2(patch_file, r / SUBDIR / patch_file.name)
+                    git(r, 'add', f'{SUBDIR}/{patch_file.name}')
                 if files_pair:
                     stem = patch_file.name[:-len('.pck')]
                     for src, ext in zip(files_pair, ('.files.json', '.files.sig')):
@@ -818,7 +1069,7 @@ def main(argv=None) -> int:
                         git(r, 'add', f'{SUBDIR}/{stem}{ext}')
                 git(r, 'commit', '-q', '-m', f'重制版 0.{code} 补丁（底包 0.{base_code}）')
                 commits[r] = git(r, 'rev-parse', 'HEAD')
-            entry['urls'] = package_urls(repos, commits, patch_file.name)
+            entry['urls'] = package_urls(repos, commits, patch_file.name, gitee_url=gitee_url)
         elif entry is not None:
             entry['urls'] = [f'https://example.invalid/{SUBDIR}/{patch_file.name}']
             print('  （没加 --stage：清单里的补丁地址是占位的，只能本地看，不能发）')
@@ -837,6 +1088,8 @@ def main(argv=None) -> int:
                 git(r, 'commit', '-q', '-m', f'重制版清单指向 0.{code}')
                 print(f'· {r.name}：已在本机提交（包 {commits.get(r, "无")[:8]}、清单 {git(r, "rev-parse", "HEAD")[:8]}），没有推送')
             print('下一步（等 Kyo 回「推」）：')
+            if gitee_url:
+                print(f'  （Gitee Release 附件已核对通过：{gitee_url}）')
             for r in repos:
                 print(f'  git -C "{r}" push origin main')
             print(f'  然后等一两分钟：python3 {Path(__file__).name} --verify-online')
