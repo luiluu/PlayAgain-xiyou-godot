@@ -6303,7 +6303,7 @@ def skill_overrides_rules(table: dict) -> list:
                 count = segments['count']
                 kind = row['kind']
                 role = row.get('role')
-                check(loc, kind in ('direct', 'mechanic_hp', 'keep', 'pending'), '未知行类型')
+                check(loc, kind in ('direct', 'mechanic_hp', 'mechanic_heal', 'mechanic_resource', 'keep', 'pending'), '未知行类型')
                 check(loc, segments['mode'] in ('original', 'equal')
                       and (count is None or _is_int(count) and count >= 1), '段数须为正整数或待核')
                 if 'guardian_floor' in row:
@@ -6341,6 +6341,49 @@ def skill_overrides_rules(table: dict) -> list:
                           and _int_pct(hp['rate_pct'], 1, hp['cap_per_target_cast_pct'])
                           and hp['nonlethal'] is current and hp['route'] == 'original',
                           '生命机制须记录单目标整招封顶和原结算路径')
+                if kind == 'mechanic_heal':
+                    hl = row.get('heal')
+                    check(loc + '.heal', isinstance(hl, dict) and hl.get('basis') == 'caster_max_hp'
+                          and (hl.get('pct') is None or _int_pct(hl.get('pct'), 0, 100))
+                          and hl.get('tier_cap_ref') == '3.2',
+                          '4.4 回复机制须按施放者最大生命%、pct 为 null 或 0～100 整数%并标 3.2 上限参考')
+                if kind == 'mechanic_resource':
+                    res = row.get('resource')
+                    check(loc + '.resource', isinstance(res, dict) and res.get('basis') == 'target_max_resource'
+                          and _int_pct(res.get('mp_max_pct'), 0, 100) and _int_pct(res.get('tp_max_pct'), 0, 100)
+                          and (res.get('mp_max_pct', 0) > 0 or res.get('tp_max_pct', 0) > 0)
+                          and res.get('route') == 'original',
+                          'D439 资源扣除机制须按目标最大资源整数%且至少一项 >0')
+                if 'resource_drain' in side:
+                    rd = side['resource_drain']
+                    check(loc + '.side_effects.resource_drain', isinstance(rd, dict) and rd.get('basis') == 'target_max_resource'
+                          and _int_pct(rd.get('mp_max_pct'), 0, 100) and _int_pct(rd.get('tp_max_pct'), 0, 100),
+                          'D439 副作用资源扣除须按目标最大资源整数%')
+                if 'enrage_warning' in row:
+                    ew = row['enrage_warning']
+                    ew_mode = ew.get('mode') if isinstance(ew, dict) else None
+                    ok_ew = isinstance(ew, dict) and ew_mode in ('shadow_config', 'original_opening_hint')
+                    if ok_ew and ew_mode == 'shadow_config':
+                        ok_ew = (_is_int(ew.get('trigger_turn')) and ew['trigger_turn'] >= 2
+                                 and _is_int(ew.get('lead_turns')) and ew['lead_turns'] >= 1
+                                 and _is_int(ew.get('warn_turn')) and ew['warn_turn'] == ew['trigger_turn'] - ew['lead_turns']
+                                 and ('repeat_every' not in ew or (_is_int(ew['repeat_every']) and ew['repeat_every'] >= 1)))
+                    check(loc + '.enrage_warning', ok_ew, 'D436 到点秒杀警告配置无效')
+                if 'tuning_status' in row:
+                    check(loc + '.tuning_status', isinstance(row['tuning_status'], str) and bool(row['tuning_status'].strip()),
+                          'tuning_status 须为非空字符串')
+                if 'design_change' in row:
+                    check(loc + '.design_change', type(row['design_change']) is bool
+                          and (not row['design_change'] or (isinstance(row.get('live_tianqi_ref'), str) and row['live_tianqi_ref'].strip())),
+                          'design_change 须为布尔且为真时须附带启封现行实扣说明 live_tianqi_ref')
+                if 'live_tianqi_ref' in row:
+                    check(loc + '.live_tianqi_ref', isinstance(row['live_tianqi_ref'], str) and bool(row['live_tianqi_ref'].strip()),
+                          'live_tianqi_ref 须为非空字符串')
+                if 'removed_formula_inputs' in row:
+                    rem = row['removed_formula_inputs']
+                    check(loc + '.removed_formula_inputs', isinstance(rem, list) and len(rem) >= 1
+                          and all(isinstance(x, str) and x.strip() for x in rem),
+                          '移除的公式输入须为非空字符串数组')
 
     queue = table['review_queue']
     check('review_queue', {k: sorted(v) for k, v in queue.items()} ==
@@ -6354,11 +6397,11 @@ def skill_overrides_rules(table: dict) -> list:
     check('summon_samples', war['guard'] == 'XTianqi.active' and war['spawn']['damage'] is False
           and war['spawn']['book'] == 'member_and_arrival_turn' and war['action']['kind'] == 'pending'
           and war['action']['skill_key'] == 'add_attack', '召唤和无号招须独立记账')
-    # 30～33 层守层者变身二阶段（XGuardianRework.transform_after 保留原层集火身份）须各有 D248 行且口径完整
+    # 30～33 层守层者变身二阶段（XGuardianRework.transform_after 保留原层身份）：
+    # F30/F32/F33 集火 3798 保持 D248 7 段；F31 929/3801 依 D438 改全体大招 4 段（不再作单体集火）
     by_enemy = table['by_enemy']
     for eid, sid, fl, expect_kind, expect_role, expect_reason, expect_seg_mode, expect_seg_count in (
         ('538', '3798', 30, 'direct', 'focus', None, 'equal', 7),
-        ('929', '3801', 31, 'pending', None, 'focus_sequence', 'original', None),
         ('929', '3798', 32, 'direct', 'focus', None, 'equal', 7),
         ('930', '3798', 33, 'direct', 'focus', None, 'equal', 7),
     ):
@@ -6374,6 +6417,40 @@ def skill_overrides_rules(table: dict) -> list:
             and seg.get('mode') == expect_seg_mode
             and seg.get('count') == expect_seg_count,
             f'守层者变身二阶段 {fl} 层集火缺失或口径不符',
+        )
+    # D438：F31 变身二阶段 929/3801（以及 530/532/535）照旧打全队，按全体大招 4 段
+    for eid, fl in (('530', 26), ('532', 28), ('535', 31), ('929', 31)):
+        row = (by_enemy.get(eid) or {}).get('3801') or {}
+        seg = row.get('segments') or {}
+        tgt = row.get('target') or {}
+        check(
+            f'by_enemy.{eid}.3801',
+            row.get('guardian_floor') == fl
+            and row.get('kind') == 'direct' and row.get('role') == 'major'
+            and row.get('decision_ref') == 'D438'
+            and tgt.get('scope') == 2 and seg.get('mode') == 'equal' and seg.get('count') == 4,
+            f'D438 守层者 {fl} 层轮回绝境（{eid}/3801）须为全体大招 4 段',
+        )
+    # T610（E4）：已按 yepSeq 核定无条件段数的 7 层 54/372（5 段）与 16 层 129/903（1 段）须保持直伤集火
+    for eid, sid, fl, seg_cnt in (('54', '372', 7, 5), ('129', '903', 16, 1)):
+        row = (by_enemy.get(eid) or {}).get(sid) or {}
+        seg = row.get('segments') or {}
+        check(
+            f'by_enemy.{eid}.{sid}',
+            row.get('guardian_floor') == fl and row.get('focus_ref') == 'D248'
+            and row.get('kind') == 'direct' and row.get('role') == 'focus'
+            and seg.get('mode') == 'equal' and seg.get('count') == seg_cnt,
+            f'E4 守层者 {fl} 层集火（{eid}/{sid}）须为 direct/focus/{seg_cnt}段',
+        )
+    # T610 R2（P2-5，D437）：守层者多段大招 6101/771/2353/2654 保持 major 250 并标「待复量定」（不得无测算估数）
+    g_grade = (table.get('by_battle_grade') or {}).get('guardian') or {}
+    for sid in ('6101', '771', '2353', '2654'):
+        row = g_grade.get(sid) or {}
+        check(
+            f'by_battle_grade.guardian.{sid}',
+            row.get('kind') == 'direct' and row.get('role') == 'major' and row.get('power_pct') == 250
+            and row.get('decision_ref') == 'D437' and row.get('tuning_status') == '待复量定',
+            f'D437 守层者多段招 {sid} 须保持 major 250 并标 tuning_status=待复量定（等 T687 复量和定 K 后量出）',
         )
     return bad
 
@@ -6627,8 +6704,70 @@ def enemy_line_rules(table: dict) -> list:
                 g = b['G']
                 check(loc + '.G', isinstance(g, dict) and set(g) <= {'2', '3', '4', '5'} and all(_el_pos(v) for v in g.values()),
                       '群效率 {"2"～"5": 正整数%}')
-    for st, v in table['mechanics'].get('dr_states', {}).items():
+    mech = table['mechanics']
+    for st, v in mech.get('dr_states', {}).items():
         check('mechanics.dr_states.' + st, type(v) is int and 0 < v < 100, '免伤%在 1～99')
+    for st, ad in mech.get('addon_states', {}).items():
+        if str(st).startswith('_'):
+            continue
+        loc = 'mechanics.addon_states.' + str(st)
+        check(loc, isinstance(ad, dict) and _el_nonneg(ad.get('atk', 0)) and _el_nonneg(ad.get('mat', 0))
+              and ad.get('per', 'segment') == 'segment',
+              'addon_states 须为非负整数%且依 D437 维持按段触发（不得使用已撤回的 cast_target）')
+    if 'easter_egg_excluded' in mech:
+        for eid, ee in mech['easter_egg_excluded'].items():
+            if str(eid).startswith('_'):
+                continue
+            loc = 'mechanics.easter_egg_excluded.' + str(eid)
+            check(loc, re.fullmatch(r'[1-9][0-9]*', str(eid)) and isinstance(ee, dict)
+                  and isinstance(ee.get('ref'), str) and bool(ee['ref'].strip())
+                  and isinstance(ee.get('reason'), str) and bool(ee['reason'].strip()),
+                  'D436 彩蛋排除须为正整数敌人号并写明 ref 与 reason')
+    if 'enrage_warnings' in mech:
+        for sid, ew in mech['enrage_warnings'].items():
+            if str(sid).startswith('_'):
+                continue
+            loc = 'mechanics.enrage_warnings.' + str(sid)
+            ew_mode = ew.get('mode') if isinstance(ew, dict) else None
+            ok_ew = re.fullmatch(r'[1-9][0-9]*', str(sid)) is not None and isinstance(ew, dict) and ew_mode in ('shadow_config', 'original_opening_hint')
+            if ok_ew and ew_mode == 'shadow_config':
+                ok_ew = (_el_pos(ew.get('trigger_turn')) and _el_pos(ew.get('warn_turn'))
+                         and _el_pos(ew.get('lead_turns')) and ew['warn_turn'] == ew['trigger_turn'] - ew['lead_turns']
+                         and ('repeat_every' not in ew or _el_pos(ew['repeat_every']))
+                         and isinstance(ew.get('warning_text'), str) and bool(ew['warning_text'].strip()))
+            check(loc, ok_ew, 'D436 到点秒杀影子警告配置须合法')
+    valid_affects = {'mhp', 'mmp', 'atk', 'def', 'mat', 'mdf', 'agi', 'luk'}
+    if 'growth_skills' in mech:
+        for sid, g in mech['growth_skills'].items():
+            if str(sid).startswith('_'):
+                continue
+            loc = 'mechanics.growth_skills.' + str(sid)
+            aff = g.get('affects') if isinstance(g, dict) else None
+            check(loc, re.fullmatch(r'[1-9][0-9]*', str(sid)) and isinstance(g, dict)
+                  and _el_pos(g.get('layer_pct')) and _el_pos(g.get('max_layers'))
+                  and _el_pos(g.get('heal_pct')) and g['heal_pct'] <= 100
+                  and isinstance(aff, list) and len(aff) >= 1 and all(x in valid_affects for x in aff),
+                  '成长招须有正整数 layer_pct／max_layers／heal_pct(≤100) 与非空 affects 能力项列表')
+            if str(sid) == '6104' and isinstance(aff, list):
+                check(loc + '.affects', aff == ['mhp'], '6104 只加最大生命（mhp），不得乘到攻魔出伤（P2-1）')
+    if 'lifesteal' in mech:
+        ls = mech['lifesteal']
+        check('mechanics.lifesteal', isinstance(ls, dict) and ls.get('basis') == 'max_hp_per_turn'
+              and ls.get('ref') == 'D299'
+              and (ls.get('pct') is None or (_el_nonneg(ls['pct']) and ls['pct'] <= 100)),
+              'D299 吸血须为 max_hp_per_turn 且 pct 为 null 或 0～100 整数%')
+        thc = ls.get('tier_heal_cap_pct') if isinstance(ls, dict) else None
+        if thc is not None:
+            check('mechanics.lifesteal.tier_heal_cap_pct', isinstance(thc, dict)
+                  and all(k in ENEMY_LINE_TIERS and _el_nonneg(v) and v <= 100 for k, v in thc.items()),
+                  '档位回血上限参考须为已知档位与 0～100 整数%')
+    if 'target_hp_caps_pct' in mech:
+        thp = mech['target_hp_caps_pct']
+        mbt = thp.get('max_hp_by_tier') if isinstance(thp, dict) else None
+        check('mechanics.target_hp_caps_pct', isinstance(thp, dict) and isinstance(mbt, dict)
+              and all(k in ENEMY_LINE_TIERS and _el_nonneg(v) and v <= 25 for k, v in mbt.items())
+              and thp.get('current_hp_max') == 50 and thp.get('current_hp_nonlethal') is True,
+              '4.4 生命%封顶须为各档 ≤25%、当前生命 ≤50% 且不致死')
     return bad
 
 
