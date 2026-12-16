@@ -304,6 +304,8 @@ static func pool(key: String) -> Dictionary:
 
 ## 候选池里停用的角色；五条悟只看最强之名解锁没有（开新局时当前存档还不是天启篇，XGojo.hidden 不作数）
 static func _disabled(id: int) -> bool:
+	if id == XImportedBalance.CANGLONG and not XImportedBalance.CANGLONG_TIANQI:
+		return true  # T815（D428）：苍龙破晓招式未改写，暂移出启封抽取池与随机阵容；放回只改 XImportedBalance.CANGLONG_TIANQI = true
 	if id == XImportedBalance.XUFENG and not XImportedBalance.XUFENG_TIANQI:
 		return true  # T411：徐凤年天启篇技能卡未接线前不进候选池
 	if id == XImportedBalance.RIMURU and not XImportedBalance.RIMURU_TIANQI:
