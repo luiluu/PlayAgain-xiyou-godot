@@ -184,6 +184,8 @@ static func rec(name: String, id: int) -> Dictionary:
 		return XTianqiSect.enemy_rec(id, t)  # 天启篇教派连带内容（包丙）：老钱／小钱及打手
 	if name == "Armors" and XTianqiGear.touches_element_fabao(id):
 		return XTianqiGear.element_fabao_rec(id, t)  # 天启篇系别法宝（T442）：4543～4552 改写＋表外水/风 8101/8102
+	if id >= t.size() and XXmasRecords.has_out_rec(name, id, t):
+		return XXmasRecords.out_rec(name, id, t)  # 西游档圣诞活动表外记录（T796）：仅西游档可读，不动共享原表
 	if id <= 0 or id >= t.size() or t[id] == null:
 		return {}
 	var out: Dictionary = t[id]
@@ -301,6 +303,8 @@ static func map(map_id: int) -> Dictionary:
 		_tables.erase(key)  # 冠军庆典：活动状态变了（跨日期、开关）大厅补丁要重做
 	if map_id == XHonghuangMonument.MAP_ID and XHonghuangMonument.cache_stale():
 		_tables.erase(key)  # 洪荒碑：回退开关切换时大厅补丁要重做
+	if map_id == XXmas.LOBBY_MAP_ID and XXmasRecords.lobby_cache_stale():
+		_tables.erase(key)  # 圣诞活动大厅覆盖层：档模式、开关或活动阶段变了重做补丁（T796）
 	if not _tables.has(key):
 		_tables[key] = load_json("maps/Map%03d.json" % map_id)
 		XTextFix.patch_map(map_id, _tables[key])  # 原版文字错（名字框、挑战符文等；开关见 XTextFix）
@@ -312,6 +316,7 @@ static func map(map_id: int) -> Dictionary:
 		XHonghuangMonument.patch_map(map_id, _tables[key])  # T460：西游大厅洪荒碑（EV82，开关 XHonghuangMonument.ENABLED）
 		XTianqiGuardianGift.patch_map(map_id, _tables[key])  # 天启篇守层者去见面礼、首胜必给宝珠必开压箱底店（T236）
 		XAbyssMerchant.patch_map(map_id, _tables[key])  # T621：53/107/110/113/175 首领事件补深渊商人 complete（开关 XAbyssMerchant.EXTRA_ROUTES）
+		XXmasRecords.patch_lobby_map(map_id, _tables[key])  # 圣诞活动大厅覆盖层路由（T796，仅西游档且在活动可见阶段）
 	return _tables[key] if _tables[key] != null else {}
 
 
