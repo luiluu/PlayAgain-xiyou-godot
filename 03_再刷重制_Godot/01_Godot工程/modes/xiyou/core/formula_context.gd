@@ -63,12 +63,21 @@ static func capture(a: XBattler, b: XBattler, variables, switches := {}, skill_i
 		second = first
 	return {"a": first, "b": second, "v": variables, "s": switches}
 
+## T811（挂机叠钢卡顿，O-待定）：影子不抄状态表记忆键 XBattler._states_key。键里第 5 项是数据库整张 States 表的引用
+## （判表换没换用 is_same），深拷贝要把整张表抄一遍并逐层查 _detached，一次约 70 毫秒；抄出来的副本跟原表不是同一个对象，
+## 影子第一次读状态表照样重算，所以抄了也白抄。不抄后影子从空键起算，读到的状态表与原来逐项相同。
+## 叠钢 AI 每回合给每个佩戴者对每个敌人估伤（预览走影子），带「附加伤害」一类确认阶段小程序的状态时每次估伤要克隆两个影子。
+## 回退：CLONE_SKIP_STATES_KEY = false（照旧整份深拷贝）。
+static var CLONE_SKIP_STATES_KEY := true
+
 static func clone_battler(b: XBattler) -> XBattler:
 	# GDScript variables have SCRIPT_VARIABLE but no STORAGE bit. Derived parameter
 	# getters share that flag, so exclude the read-only parameter facade explicitly.
 	var out: XBattler = b.get_script().new()
 	for property in b.get_property_list():
 		if int(property.usage) & PROPERTY_USAGE_SCRIPT_VARIABLE and (not str(property.name) in PROPERTIES.split(" ") or str(property.name) in ["hp", "mp", "tp", "shield"]):
+			if CLONE_SKIP_STATES_KEY and str(property.name) == "_states_key":
+				continue
 			if str(property.name) in ["state_origins", "lifecycle_context"]:
 				# Runtime capabilities belong to the live operation. A shadow starts
 				# without origins/resources/party/RNG; never deep-copy their references
