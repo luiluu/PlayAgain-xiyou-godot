@@ -359,7 +359,18 @@ static func _before_cache_key(item: Dictionary, a: XBattler, b: XBattler, option
 	if a is XActor:
 		for e in (a as XActor).equips:
 			eq_sig += "," + (str(e.get("instanceId", e.get("id", 0))) if e is Dictionary else "0")
-	return "%d|%d|%d|%d|%d|%d|%d|%s|%s|%s" % [
+	var save_ctx: XState = XState.current
+	if options is Dictionary:
+		var lg = options.get("tianqi_logic")
+		if lg != null:
+			var st = lg.get("state")
+			if st is XState:
+				save_ctx = st
+			elif lg is Object and "state" in lg:
+				save_ctx = null
+	var save_sig := "null" if save_ctx == null else "%d:%d" % [save_ctx.get_instance_id(), 1 if XTianqi.active(save_ctx) else 0]
+	return "%s|%d|%d|%d|%d|%d|%d|%d|%s|%s|%s" % [
+		save_sig,
 		b.get_instance_id(),
 		int(item.get("id", 0)),
 		1 if bool(options.get("critical", false)) else 0,

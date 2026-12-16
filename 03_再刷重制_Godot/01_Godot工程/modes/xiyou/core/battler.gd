@@ -948,9 +948,21 @@ func sparam(i: int) -> float:
 func passive_element_values(_e: int) -> Array:
 	return []
 
+static var _element_rate_save_stack: Array = []
+
+## 在显式战斗档上下文中读取目标元素有效度（保留 element_rate(e) 单参签名与子类覆写兼容）
+static func element_rate_in(b: XBattler, e: int, save_ctx) -> float:
+	if b == null:
+		return 1.0
+	_element_rate_save_stack.append(save_ctx)
+	var r := b.element_rate(e)
+	_element_rate_save_stack.pop_back()
+	return r
+
 func element_rate(e: int) -> float:
-	if self is XEnemy and XTianqiElements.deck_on():
-		return XTianqiElements.static_enemy_rate(self as XEnemy, e)
+	var ctx_save = _element_rate_save_stack[-1] if not _element_rate_save_stack.is_empty() else XState.current
+	if self is XEnemy and ctx_save != null and XTianqiElements.deck_on(ctx_save):
+		return XTianqiElements.static_enemy_rate(self as XEnemy, e, ctx_save)
 	# 原生链（MV 连乘＋dsPassiveSkill 再乘被动）得到 current，再交给加算池
 	var passive := passive_element_values(e)
 	var current := traits_pi(TRAIT_ELEMENT_RATE, e)
