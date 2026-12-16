@@ -1,13 +1,13 @@
 {
   "projectId": "kyo.godot_remake",
   "scope": "独立 Godot 工程开发修订；不替代现有西游 MOD 更新编号",
-  "current": "dev.1084",
-  "sequence": 1084,
-  "next": "dev.1085",
-  "nextSequence": 1085,
+  "current": "dev.1085",
+  "sequence": 1085,
+  "next": "dev.1086",
+  "nextSequence": 1086,
   "releaseVersion": null,
   "publicReleaseCreated": false,
-  "currentChange": "T824：发布补丁 Gitee Release 附件直链与客户端 403 直切",
+  "currentChange": "batch/qifeng-1216c（T825 天启角色品质按强度重排＋T827 云裳天衣接入装备随机词条 R1）",
   "runtimeVersionFile": "01_Godot工程/content/build_info.json",
   "legacyModVersionUnchanged": "v0.04"
 }
