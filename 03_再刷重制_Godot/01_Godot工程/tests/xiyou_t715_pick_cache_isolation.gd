@@ -84,15 +84,22 @@ func _run() -> void:
 	var bench := T438.new()
 	bench.teams_n = 1
 	bench.max_turns = 6
-	var teams: Array = bench._pick_template_teams("B")
-	check("team_picked", teams.size() == 1, teams.size())
-	var tinfo: Dictionary = teams[0]
+	# 显式构造含小明 99 的 B 模板队伍，不靠随机抽队碰巧抽中 99（如 T815 移出 146 导致强者池变化）
+	var tinfo := {
+		"shape": "A",
+		"field": [99, 109, 102, 130],
+		"roles": ["输出", "输出", "坦克", "辅助"],
+		"helper": 59,
+	}
 	check("team_has_xiaoming_99", (tinfo.field as Array).has(99), tinfo.field)
 
 	# 1. 缓存键纯逻辑：线路、主攻倾向、权重键序、清空
 	T438._reset_crown_file(tmp_crown)
 	var b_war1: Dictionary = bench._build_state("B", "jiusi", tinfo, 36, 81, "war", _build_seed("B", 36, "war", 0, 1))
 	var xm: XActor = b_war1.state.actor(99)
+	if xm.level != 81:
+		xm.change_level_mv(81)
+	check("xm_level_81", xm.level == 81, xm.level)
 	XState._become_current(b_war1.state)
 	var k_war_atk := T438._pick_cache_key(xm, 2, "输出", {"atk": 1.0}, 70, 75, 5, 6, false)
 	var k_war_mat := T438._pick_cache_key(xm, 2, "输出", {"mat": 1.0}, 70, 75, 5, 6, false)

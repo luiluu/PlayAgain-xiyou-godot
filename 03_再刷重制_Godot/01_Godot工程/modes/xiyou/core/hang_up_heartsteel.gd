@@ -563,9 +563,19 @@ static func has_recoverable_wearer(logic) -> bool:
 	return false
 
 
+## T811（挂机叠钢卡顿，O-待定）：叠钢一场不限回合，战斗规则随机流的抽取日志 rule.journal 每次抽数记一条、整场不清，
+## 每回合约一百条、内存约 90 KB（量数见 04_验证/T811_叠钢卡顿），挂几千回合会多占几百 MB。这份日志只给回放导出和测试看，
+## 不参与抽数（抽到第几个看 draws 和随机数发生器本身）；回合末清空，随机数顺序、叠层与结算都不变。
+## 回退：TRIM_RULE_JOURNAL = false（整场照旧累积）。
+static var TRIM_RULE_JOURNAL := true
+
 ## 回合末评估实际击杀进度与佩戴者可恢复资格（在正式回合末敌群事件 troop_events(null, true) 完成后调用）
 static func on_turn_end(logic) -> void:
-	if not active_battle(logic) or logic.is_won() or logic.is_lost() or logic.aborted or logic.heartsteel_exit:
+	if not active_battle(logic):
+		return
+	if TRIM_RULE_JOURNAL and logic.random != null and logic.random.rule != null:
+		logic.random.rule.journal.clear()
+	if logic.is_won() or logic.is_lost() or logic.aborted or logic.heartsteel_exit:
 		return
 	if not logic.has_meta("hs_progress"):
 		init_battle(logic)

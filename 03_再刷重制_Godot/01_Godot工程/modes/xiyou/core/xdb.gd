@@ -223,6 +223,8 @@ static func rec(name: String, id: int) -> Dictionary:
 		return XTianqiJinran.new_rec(id, t)  # 天启篇法宝浸染（T602 J4）：表外材料物品「异源」（3401，仅启封档）
 	if id >= t.size() and XTianqiBreaker.has_new(name, id):
 		return XTianqiBreaker.new_rec(name, id, t)  # 天启篇破印兵器（T773 C2）：表外材料「破印铁」（3411）与状态「冻伤」（10961），仅启封档
+	if id >= t.size() and XXmasRecords.has_out_rec(name, id, t):
+		return XXmasRecords.out_rec(name, id, t)  # 西游档圣诞活动表外记录（T796）：仅西游档可读，不动共享原表
 	if id <= 0 or id >= t.size() or t[id] == null:
 		return {}
 	var out: Dictionary = t[id]
@@ -354,6 +356,8 @@ static func map(map_id: int) -> Dictionary:
 		_tables.erase(key)  # 洪荒碑：回退开关切换时大厅补丁要重做
 	if map_id == XTianqiJinranPool.MAP and XTianqiJinranPool.cache_stale():
 		_tables.erase(key)  # 法宝浸染黑池：存档或开关变了大厅补丁要重做（T603）
+	if map_id == XXmas.LOBBY_MAP_ID and XXmasRecords.lobby_cache_stale():
+		_tables.erase(key)  # 圣诞活动大厅覆盖层：档模式、开关或活动阶段变了重做补丁（T796）
 	if not _tables.has(key):
 		_tables[key] = load_json("maps/Map%03d.json" % map_id)
 		XTextFix.patch_map(map_id, _tables[key])  # 原版文字错（名字框、挑战符文等；开关见 XTextFix）
@@ -367,12 +371,17 @@ static func map(map_id: int) -> Dictionary:
 		XAbyssMerchant.patch_map(map_id, _tables[key])  # T621：53/107/110/113/175 首领事件补深渊商人 complete（开关 XAbyssMerchant.EXTRA_ROUTES）
 		XTianqiOrbs.patch_map(map_id, _tables[key])  # 天启篇原作旧宝珠不再给：事件里给的换成同值宝珠残片（T518）
 		XTianqiJinranPool.patch_map(map_id, _tables[key])  # 启封大厅黑池 EV83（T603，开关 XTianqiJinran.ENABLED）
+		XXmasRecords.patch_lobby_map(map_id, _tables[key])  # 圣诞活动大厅覆盖层路由（T796，仅西游档且在活动可见阶段）
 	return _tables[key] if _tables[key] != null else {}
 
 
 static func img_path(folder: String, name: String) -> String:
 	if folder == "characters" and name == XTianqiJinranPool.SPRITE[0] and ResourceLoader.exists(XTianqiJinranPool.SPRITE_PATH):
 		return XTianqiJinranPool.SPRITE_PATH
+	if folder == "characters":
+		var xm_char := XXmasLobby.character_path(name)
+		if xm_char != "":
+			return xm_char
 	var guyu_art := XGuyu.art_path(folder, name)
 	if guyu_art != "":
 		return guyu_art
@@ -418,6 +427,12 @@ static func img_path(folder: String, name: String) -> String:
 		var fs := XFleeSpirit.battler_path(name)
 		if fs != "":
 			return fs
+		var xm := XXmasTrial.battler_path(name)
+		if xm != "":
+			return xm
+		var hm := XTianqiHorsemenArt.battler_path(name)
+		if hm != "":
+			return hm
 		return XTianqiQiyinArt.battler_path(name)
 	return ""
 

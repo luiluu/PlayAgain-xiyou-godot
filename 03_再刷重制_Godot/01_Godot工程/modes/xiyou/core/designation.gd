@@ -34,6 +34,9 @@ static func table() -> Array:
 		for t in XFest.TITLES:
 			if not out.any(func(d): return int(d.id) == int(t.id)) and (during or unlocked(int(t.id))):
 				out.append((t as Dictionary).duplicate())
+	for t in XXmasAchievements.title_rows():  # 圣诞 61～64：纯展示、全档共用（已解锁的永久可选；没解锁的只在西游档活动可见期列）
+		if not out.any(func(d): return int(d.id) == int(t.id)):
+			out.append(t)
 	for t in XHonghuangTitles.table_rows():  # T493 洪荒三款称号（西游档、开关开着才列；见 XHonghuangTitles）
 		if not out.any(func(d): return int(d.id) == int(t.id)):
 			out.append(t)

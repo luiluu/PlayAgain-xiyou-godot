@@ -302,7 +302,10 @@ func can_equip(item: Dictionary) -> bool:
 		return false
 	if XAlienHide.blocks_gear(item):
 		return false  # installAlienationHide 包 canEquip：隐藏生效时残响装不上（O-283）
-	if traits_set(54).has(int(item.etypeId)) and not XTianqiGear.seal_ignored(int(item.etypeId)):
+	if not XXmasGear.wear_allowed(item):
+		return false  # 圣诞活动件（T798）：只在西游档能穿（启封、空档不能；读档期按目标档）
+	if traits_set(54).has(int(item.etypeId)) and not XTianqiGear.seal_ignored(int(item.etypeId)) \
+			and not XXmasGear.seal_ok(self, int(item.etypeId), item):  # D370：之影、五坐骑只豁免 1691 难度适应的封印
 		return false
 	if not XTianqiGear.allows(item):  # 天启篇：删除的栏位、神器白名单
 		return false
@@ -311,6 +314,8 @@ func can_equip(item: Dictionary) -> bool:
 		return false
 	var required: Array = item.get("equipment",{}).get("requirements",{}).get("actors",[]).map(func(v):return int(v))
 	if not required.is_empty() and not required.has(actor_id):return false
+	if XXmasGear.any_class(item):
+		return true  # 圣诞活动件全职业（T798）：只绕特性 51／52 类型门槛，等级、槽型、双持照旧
 	if item.kind == "weapon":
 		var wt := int(item.wtypeId)
 		return traits_set(51).has(wt) or not passive_values("passiveEWPN%02d" % wt).is_empty()
@@ -358,6 +363,7 @@ func release_unequippable() -> Array:
 	if window:
 		read_end()
 	removed.append_array(XEquipment.release_dual_exclusive(self))  # 双持专武只留一把（installDualExclusiveRuntime）
+	removed.append_array(XXmasGear.release_conflict(self))  # 圣诞两把活动武器互斥（T798）：双持也只留前一把
 	if slot != null and removed.is_empty() and is_same(slot, _carry_slot()):
 		slot.tr[rel_key] = [CARRY_EQUIP_CODES, true]
 	return removed
@@ -461,7 +467,7 @@ func equip_list() -> Array:
 		if e != null and not e.is_empty():
 			if w93 and XRimuru.is_suppressed_w93(self, e):
 				continue  # T708（R2 P2-4）：旧档 <75 级未合法卸下的 W93 在战斗有效装备视图排除全部贡献，保留实例与异化账本
-			out.append(XAffixAbsorb.view(e) if e.has(XAffixAbsorb.KEY) else e)
+			out.append(XAffixAbsorb.view(e, null, self) if e.has(XAffixAbsorb.KEY) else e)  # 传自己：红袜子按穿戴者等级开格（T803）
 	return out
 
 
@@ -480,7 +486,7 @@ var _cat_bare := false
 func stat_equips() -> Array:
 	var list := equip_list()
 	if XCat.enabled_sword(self):
-		list[0] = XCat.sword_view(XAffixAbsorb.view(equips[0]))
+		list[0] = XCat.sword_view(XAffixAbsorb.view(equips[0], null, self))
 	return XTianqiGear.stat_list(list)  # 天启篇：普通坐骑原来的特性不算（只给表里的敏捷、先制）
 
 
@@ -759,6 +765,8 @@ func _skill_ids_now() -> Array[int]:
 		ids.append(XAlienBattle.devour_id())
 	if ids.has(AFFIX_ABSORB_SKILL) and not has_absorb_weapon():
 		ids.erase(AFFIX_ABSORB_SKILL)  # installBalanceShopV041Runtime skills 包装：背包和全体角色身上都没有本人开放专武时不列
+	if not ids.has(AFFIX_ABSORB_SKILL) and XAffixAbsorb.wears_stocking(self):
+		ids.append(AFFIX_ABSORB_SKILL)  # 圣诞 H（T803）：穿着红袜子（西游档）就列「专武·特效吸取」当袜中藏珍入口，没学 10455 也行
 	return ids
 
 

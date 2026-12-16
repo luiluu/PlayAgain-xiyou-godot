@@ -35,6 +35,10 @@ static func is_hidden_actor(id: int, s: XState = null, tq_override = null) -> bo
 static var RELEASE_CANGLONG := true
 const CANGLONG := 146
 const CANGLONG_HORN := 274
+## 【小A·T815·未经审查】天启篇候选池（开局阵容／自选／通关抽角色／七首之龙招募）放不放 146（D428）：
+## 招式未按天启篇改写，暂移出启封抽取池（false）；等招式改好后再改成 true 即一处放回。
+## 只管启封档抽取与随机阵容（XTianqi._disabled），西游档（RELEASE_CANGLONG）与已有存档里的 146 均不受影响。
+static var CANGLONG_TIANQI := false
 
 ## 【小A·未经审查】西游档解放利姆露（T708，Kyo 12-05 事项 130）：仅西游档解封 166 与号角 494；天启篇由 RIMURU_TIANQI=false 严格隔离。
 ## 名单常量不动（参照测试按原版比）；RELEASE_RIMURU = false 回原版。

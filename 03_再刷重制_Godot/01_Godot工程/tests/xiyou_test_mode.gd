@@ -270,6 +270,34 @@ func _run() -> void:
 		var ign := FileAccess.get_file_as_string(gi_path)
 		check("gitignore_has_unlock", ign.contains("test_mode_unlock") and ign.contains("test_mode_state"))
 
+	# ---- T812：发行构建恒关（解锁文件＋开启状态＋日期覆盖都在，仍关、走真实时间；开发构建不变）----
+	_reset_files()
+	_touch("unlock", "")
+	_touch("state", "1")
+	_touch("test_mode_state_xmas_date", "santa")
+	XTestMode.xmas_date_override = DIR.path_join("test_mode_state_xmas_date")
+	XTestMode._on_loaded_from = "<unloaded>"
+	XTestMode.reset_xmas_date_cache()
+	XXmas.NOW_OVERRIDE = ""
+	XTestMode.sync_xmas_date()
+	check("t812.dev_unchanged", XTestMode.unlocked() and XTestMode.enabled() and XTestMode.exp_rate() == 10 and XTestMode.xmas_date_key() == "santa" and XXmas.NOW_OVERRIDE == "2026-12-24 12:00")
+	ReleaseEntry.simulate_release = true
+	XTestMode._on_loaded_from = "<unloaded>"
+	XTestMode.reset_xmas_date_cache()
+	XTestMode.sync_xmas_date()
+	check("t812.release_locked", not XTestMode.unlocked() and not XTestMode.enabled() and not XTestMode.book_all() and XTestMode.exp_rate() == 1)
+	check("t812.release_real_time", XTestMode.xmas_date_key() == "real" and XXmas.NOW_OVERRIDE == "")
+	XTestMode.set_enabled(true)
+	check("t812.release_set_enabled_noop", FileAccess.get_file_as_string(DIR.path_join("state")).strip_edges() == "1" and not XTestMode.enabled())
+	check("t812.release_gm_refused", not XTestMode.can_open(XState.current) and XTestMode.used_skills(null).is_empty())
+	ReleaseEntry.simulate_release = false
+	XTestMode._on_loaded_from = "<unloaded>"
+	XTestMode.reset_xmas_date_cache()
+	XTestMode.sync_xmas_date()
+	XTestMode.set_enabled(false)
+	XTestMode.xmas_date_override = ""
+	XXmas.NOW_OVERRIDE = ""
+
 	XTestMode.unlock_override = ""
 	XTestMode.state_override = ""
 	finish()

@@ -8,7 +8,8 @@ static func can_change(a: XActor, slot: int) -> bool:
 	if slot < 0 or slot >= slots.size() or not XTianqiGear.open_type(int(slots[slot])):
 		return false
 	var t := int(slots[slot])
-	return not a.traits_set(53).has(t) and not (a.traits_set(54).has(t) and not XTianqiGear.seal_ignored(t))
+	return not a.traits_set(53).has(t) and not (a.traits_set(54).has(t) and not XTianqiGear.seal_ignored(t) \
+		and not XXmasGear.seal_ok(a, t))  # D370（T798）：形态、坐骑格只被 1691 封时对圣诞豁免件开放，fits 再只放豁免件
 
 ## Window_EquipItem.includes／bestEquipItem：装备类型等于该槽当前的槽位类型（双持时第 2 格是武器）且能装备
 static func fits(a: XActor, slot: int, item: Dictionary) -> bool:
@@ -43,6 +44,8 @@ static func _other_has_exclusive(a: XActor, slot: int) -> bool:
 
 ## KyoDualExclusive.blocked：这一栏不能装这把专武
 static func dual_blocked(a: XActor, slot: int, item) -> bool:
+	if XXmasGear.weapon_conflict(a, slot, item):
+		return true  # 圣诞两把活动武器互斥（T798）：另一武器栏已穿着天灾圣诞树／礼物袋
 	if DUAL_EXCLUSIVE_EXEMPT.has(a.actor_id) or not is_exclusive(item):
 		return false
 	var slots := a.equip_slots()
@@ -125,6 +128,7 @@ static func change(s: XState, a: XActor, slot: int, item) -> bool:
 	XActorModules.equip_changed(a)  # 专属角色模块的 changeEquip 包装（饿狼同步、法宝进化）
 	XDemonCrown.equip_changed(a)  # 魔冠 changeEquip 包装：战斗中换掉开战穿的那件，这一场不算成长
 	XTianqiJinran.on_equip_changed(s, a, slot)  # 法宝浸染（T598 J2）：四组强化件成功换上当场整份搬本命
+	XXmasAchievements.on_equip_changed(s, a)  # 圣诞 I 卡「满身红装」（xmas-integ 接线；只西游档、只认实穿圣诞件）
 	a.hp = minf(a.hp, a.mhp)
 	a.mp = minf(a.mp, a.mmp)
 	return true

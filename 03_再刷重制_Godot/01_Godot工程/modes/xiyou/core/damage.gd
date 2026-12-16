@@ -73,8 +73,22 @@ static func affinity(b: XBattler) -> Array:
 			out.append(int(e))
 	return out.slice(0, 2)
 
-static func matchup(element: int, body: Array) -> float:
-	if XTianqiElements.deck_on():
+## 解析本次计算使用的战斗档：options.tianqi_logic 显式带 state 属性时严格认它（含 null），否则回落 XState.current
+static func _context_save(options := {}):
+	if options is Dictionary:
+		var lg = options.get("tianqi_logic")
+		if lg != null:
+			var st = lg.get("state")
+			if st is XState:
+				return st
+			if lg is Object and "state" in lg:
+				return null
+	return XState.current
+
+
+static func matchup(element: int, body: Array, save_ctx = null, has_save_ctx := false) -> float:
+	var ctx_save = save_ctx if has_save_ctx else XState.current
+	if ctx_save != null and XTianqiElements.deck_on(ctx_save):
 		return 1.0
 	if not ACTIVE.has(element) or body.is_empty():
 		return 1.0
@@ -86,7 +100,10 @@ static func matchup(element: int, body: Array) -> float:
 		product *= 1.5 if forward else (0.75 if backward else 1.0)
 	return pow(product, 1.0 / body.size())
 
-static func action_elements(item: Dictionary, a: XBattler) -> Array:
+static func action_elements(item: Dictionary, a: XBattler, options := {}) -> Array:
+	var xmas_es := XXmasGearBattle.override_action_elements(item, a, options)
+	if not xmas_es.is_empty():
+		return xmas_es
 	# installDamageElementRuntime：先取被动缓存的属性覆盖（dsPassiveSkill <DamageElements>），没有才用技能自带属性
 	var id := int(a.passive_cache().get("damageElement", 0))
 	if id == 0:
@@ -103,23 +120,28 @@ static func action_elements(item: Dictionary, a: XBattler) -> Array:
 			king_zero = true
 		es.append(king_e)
 	var out := []
-	var keep_zero := (XTianqiElements.deck_on() and multi.has(0)) or king_zero
+	var ctx_save = _context_save(options)
+	var tq_deck := ctx_save != null and XTianqiElements.deck_on(ctx_save)
+	var keep_zero := (tq_deck and multi.has(0)) or king_zero
 	for e in es:
-		var ei := XTianqiElements.map_element_id(int(e))
+		var ei := XTianqiElements.map_element_id(int(e), ctx_save) if tq_deck else int(e)
 		if ((ei >= 1 and ei <= 15) or (keep_zero and ei == 0)) and not out.has(ei):
 			out.append(ei)
 	return out
 
 ## v0.62 conversionId：被动缓存的属性转换（<DamageElements>）只改目标承伤；宿傩 172 终式与 10234／10235 不算转换。
-static func conversion_id(item: Dictionary, a: XBattler) -> int:
+static func conversion_id(item: Dictionary, a: XBattler, options := {}) -> int:
 	if a is XActor and a.actor_id == 172 and int(item.get("id", 0)) in [10234, 10235]:
 		return 0
-	var id := XTianqiElements.map_element_id(int(a.passive_cache().get("damageElement", 0)))
+	var ctx_save = _context_save(options)
+	var tq_deck := ctx_save != null and XTianqiElements.deck_on(ctx_save)
+	var raw_id := int(a.passive_cache().get("damageElement", 0))
+	var id := XTianqiElements.map_element_id(raw_id, ctx_save) if tq_deck else raw_id
 	return id if id >= 1 and id <= 15 else 0
 
 
 ## v0.62 originalElements：技能自身 damage.elementId（-1 取普攻属性）＋附加属性，不看属性转换。
-static func original_elements(item: Dictionary, a: XBattler) -> Array:
+static func original_elements(item: Dictionary, a: XBattler, options := {}) -> Array:
 	if a is XActor and a.actor_id == 172 and int(item.get("id", 0)) in [10234, 10235]:
 		return [13]
 	var id := int(item.damage.elementId)
@@ -135,17 +157,20 @@ static func original_elements(item: Dictionary, a: XBattler) -> Array:
 			king_zero = true
 		es.append(king_e)
 	var out := []
-	var keep_zero := (XTianqiElements.deck_on() and multi.has(0)) or king_zero
+	var ctx_save = _context_save(options)
+	var tq_deck := ctx_save != null and XTianqiElements.deck_on(ctx_save)
+	var keep_zero := (tq_deck and multi.has(0)) or king_zero
 	for e in es:
-		var ei := XTianqiElements.map_element_id(int(e))
+		var ei := XTianqiElements.map_element_id(int(e), ctx_save) if tq_deck else int(e)
 		if ((ei >= 1 and ei <= 15) or (keep_zero and ei == 0)) and not out.has(ei):
 			out.append(ei)
 	return out
 
 ## T449（D280）：DECK 把物理 1 转成无属性 0 后，攻击方增伤（elementAmplify、passiveELUP01、固定附加、独立乘区）改读物理那份。
 ## 只认映射前的原始属性里有 1 的招（原物理）；原本就是 0 的真无属性招不吃物理增伤。original=true 时照 original_elements 只看技能自身属性（不看被动属性覆盖）
-static func deck_physical(item: Dictionary, a: XBattler, original := false) -> bool:
-	if not PHYS_AMP_ON_DECK or not XTianqiElements.deck_on():
+static func deck_physical(item: Dictionary, a: XBattler, original := false, options := {}) -> bool:
+	var ctx_save = _context_save(options)
+	if not PHYS_AMP_ON_DECK or ctx_save == null or not XTianqiElements.deck_on(ctx_save):
 		return false
 	var id := 0 if original else int(a.passive_cache().get("damageElement", 0))
 	if id == 0:
@@ -179,10 +204,10 @@ static func _sum_yep(b: XBattler, field: String, e: int, objs: Array) -> float:
 
 ## YEP_ElementCore Game_Action.itemMrf 的属性反弹（<Element Reflect x: +y%>，全游戏只有防具 4998）：行动的每个属性都加目标的反弹率，
 ## 不看命中类型（物理、必中也反弹，实测 mv_oracle/multi_element_probe）。数据里没有 <Bypass Element Reflect>。
-static func element_reflect_rate(item: Dictionary, a: XBattler, t: XBattler) -> float:
+static func element_reflect_rate(item: Dictionary, a: XBattler, t: XBattler, options := {}) -> float:
 	var objs := _yep_objects(t)
 	var rate := 0.0
-	for e in action_elements(item, a):
+	for e in action_elements(item, a, options):
 		rate += _sum_yep(t, "elementReflect", int(e), objs)
 	return rate
 
@@ -256,8 +281,9 @@ static func _calc_defense(a: XBattler, b: XBattler, mode: String, kind: String, 
 ## T533：这一招算防御通过率用的攻击值 [物理侧, 魔法侧]；不改的返回 []（照旧 a.atk／a.mat）。
 ## 只管走角色卡公式的招（damage.formulaProgram＝XTianqiSkills 模块，或 T553 我方 1 号普攻），天启篇档、MAIN_STAT_PASS 开；原版公式、西游档一律 []。
 ## 两侧同一个主属性值：物理招对物防、魔法招对魔防仍由 mode 的权重决定（魔法 mode 只吃物攻的招＝物攻对魔防，协调 11-27 确认）。
-static func pass_attack(item: Dictionary, a: XBattler) -> Array:
-	if not MAIN_STAT_PASS or not XTianqi.active(XState.current):
+static func pass_attack(item: Dictionary, a: XBattler, save_ctx = null, has_save_ctx := false) -> Array:
+	var ctx_save = save_ctx if has_save_ctx else XState.current
+	if not MAIN_STAT_PASS or ctx_save == null or not XTianqi.active(ctx_save):
 		return []
 	var d := card_damage_spec(item, a)
 	if d.is_empty():
@@ -322,8 +348,8 @@ static func main_stat_value(d: Dictionary, a: XBattler, method := "A") -> float:
 
 ## 承伤率（T530 抽成独立接口，供后续 T534 必中招承伤率直接接）
 ## certain（T534）：这一招是必中且结算没传 mode（_calculate 判好传进来），只在天启篇我方挨打时起作用
-static func _calc_incoming(b: XBattler, physical: bool, magical: bool, kind: String, frame: Dictionary, certain := false) -> float:
-	if certain and kind != "true" and not physical and not magical and certain_incoming_applies(b):
+static func _calc_incoming(b: XBattler, physical: bool, magical: bool, kind: String, frame: Dictionary, certain := false, save_ctx = null, has_save_ctx := false) -> float:
+	if certain and kind != "true" and not physical and not magical and certain_incoming_applies(b, save_ctx, has_save_ctx):
 		return minf(1.0, maxf(0.0, maxf(b.pdr, b.mdr))) * maxf(0.0, frame.incomingMultiplier)  # 穿透按 0
 	var incoming := 1.0
 	if kind != "true":
@@ -335,8 +361,9 @@ static func _calc_incoming(b: XBattler, physical: bool, magical: bool, kind: Str
 
 
 ## T534：必中招吃老承伤率的守卫（开关开、天启篇档、挨打方是我方角色）
-static func certain_incoming_applies(b: XBattler) -> bool:
-	return CERTAIN_INCOMING and b != null and b.is_actor() and XTianqi.active(XState.current)
+static func certain_incoming_applies(b: XBattler, save_ctx = null, has_save_ctx := false) -> bool:
+	var ctx_save = save_ctx if has_save_ctx else XState.current
+	return CERTAIN_INCOMING and b != null and b.is_actor() and ctx_save != null and XTianqi.active(ctx_save)
 
 
 static func critical_multiplier_bonus(b: XBattler) -> float:
@@ -347,12 +374,16 @@ static func critical_multiplier_bonus(b: XBattler) -> float:
 
 
 # ---- 主流程 ----
+## T813：没带 rawValue 的计算（预估、AI 估值、妖族挑猎物的逐个预演）里公式是 status＝pure 的（只读 VM，读不写）时也整段开只读窗口，
+## 公式与乘区读同一份技能表、特性表（窗口里有已知写入照样当场作废，同 O-348）。回退：CALC_PURE_WINDOW = false（公式在窗口外求值，同原来）。
+static var CALC_PURE_WINDOW := true
+
 ## 返回 {value, critical, breakdown}。options: critical(bool)、variance(bool，默认 true)、vars(Array)
 ## 异化逆骨：伤害钩子 enter 压的公式帧（physical 为否）覆盖整次计算
 static func calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}) -> Dictionary:
 	XAlienBattle.push_formula(item, a, b, false)
 	XActor.read_begin()  # 只读窗口缓存（O-348）：乘区只读双方的能力值、被动、特性；公式值已由 rawValue 传入或西游档利姆露纯只读公式（T780）时开窗口
-	var windowed := options.has("rawValue") or XRimuru.use_read_window(item, a)
+	var windowed := options.has("rawValue") or XRimuru.use_read_window(item, a) or (CALC_PURE_WINDOW and str(item.get("damage", {}).get("formulaProgram", {}).get("status", "")) == "pure")
 	if not windowed:
 		XActor.read_end()
 	var out := _calculate(item, a, b, options)
@@ -388,9 +419,12 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 		for t in (parsed if parsed is Array else []):
 			normal_add += float(cache.get("skillTypeDvup", {}).get(str(t), 0.0))
 
+	var ctx_save = _context_save(options)
+	var ctx_tq := ctx_save != null and XTianqi.active(ctx_save)
+	var tq_deck := ctx_save != null and XTianqiElements.deck_on(ctx_save)
 	var dmg_type := int(item.damage.type)
 	var pass_rate := float(skill_pass.get("rate", 0.0))
-	if pass_rate != 0.0 and XTianqiLedger.pool_on("POOL_SKILL_PASS"):  # 伤害加成总账期二：技能专属被动 rate 进①（normalAdd），不再当 skillMultiplier 起点
+	if ctx_tq and pass_rate != 0.0 and XTianqiLedger.pool_on("POOL_SKILL_PASS"):  # 伤害加成总账期二：技能专属被动 rate 进①（normalAdd），不再当 skillMultiplier 起点
 		normal_add += pass_rate
 		pass_rate = 0.0
 	var initial := {"mode": mode, "kind": kind, "skillMultiplier": maxf(0.0, 1.0 + pass_rate),
@@ -400,7 +434,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 		"physicalDefenseRate": 1.0, "magicalDefenseRate": 1.0, "physicalDamageMultiplier": 1.0, "magicalDamageMultiplier": 1.0,
 		"flatMitigationRate": 1.0, "healingMultiplier": 1.0, "physicalIncomingPierce": 0.0, "magicalIncomingPierce": 0.0,
 		"resistancePierce": 0.0, "incomingMultiplier": 1.0, "elements": null, "noElement": false, "categoryMax": false,
-		"resistancePierceByElement": XLiuying.pierce_by_element(item, a, _resistance_pierce_by_element(a))}  # 流萤赤染之茧：火穿透取 max(原值, 33)
+		"resistancePierceByElement": XXmasGearBattle.pierce_by_element(item, a, XLiuying.pierce_by_element(item, a, _resistance_pierce_by_element(a)), options)}  # T801 天灾圣诞树自然／寒冰 +30% 穿透；流萤赤染之茧：火穿透取 max(原值, 33)
 	var registry: XModuleRegistry = options.get("moduleRegistry", XModuleRegistry.standard())
 	var rm_cached: Dictionary = {} if options.has("_batch_report") else XRimuru.cached_before(item, a, b, options)
 	var facts: Dictionary
@@ -411,7 +445,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 		report = {"available": true, "frame": (br.frame as Dictionary).duplicate(true), "trace": br.trace}
 	else:
 		facts = {"orbMultiplier": orb_set_multiplier(item, a) if not dmg_type in [3, 4] else 1.0}
-		if XTianqiLedger.pool_on("POOL_ORB"):
+		if ctx_tq and XTianqiLedger.pool_on("POOL_ORB"):
 			facts.orbPooled = true  # 伤害加成总账期二：宝珠共鸣 ＋g 进③（finalAdd），不再乘 finalMultiplier；原版档不带这个键
 		# Extra module facts are explicitly supplied value snapshots. The registered
 		# orb fact belongs to this boundary and cannot be replaced by an option.
@@ -420,7 +454,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 			return _module_failure({"trace": [], "diagnostics": ["invalid_module_facts"]})
 		facts.merge(extras)
 		facts.merge(registry.capture_facts(item, a, b, options, facts))
-		if facts.get("race") is Dictionary and int(facts.race.get("race", -1)) >= 0 and XTianqiLedger.pool_on("POOL_RACE"):
+		if ctx_tq and facts.get("race") is Dictionary and int(facts.race.get("race", -1)) >= 0 and XTianqiLedger.pool_on("POOL_RACE"):
 			facts.race = facts.race.duplicate()
 			facts.race.pooled = true  # 伤害加成总账期二：种族祝福 ＋q 进③（XRaceBattle.build 读它）；原版档不带
 		var context := {"item": item, "subject": _module_snapshot(a), "target": _module_snapshot(b),
@@ -438,7 +472,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 		cached_self_rates = rm_cached.self_rates
 	var batch_snap: Dictionary = {}
 	if want_cap or want_rm_store:
-		cached_self_rates = _self_rates(a)
+		cached_self_rates = _self_rates(a, ctx_tq)
 		batch_snap = {"frame": (report.frame as Dictionary).duplicate(true), "trace": report.trace, "facts": facts, "self_rates": cached_self_rates}
 	if want_rm_store and not batch_snap.is_empty():
 		XRimuru.store_before(item, a, b, options, batch_snap)
@@ -462,74 +496,84 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 	var weights := [0.0, 1.0] if mode == "magical" else [1.0, 0.0]
 	if mode == "mixed":
 		weights = _mixed_weights(item, a, b, vars)
-	var pass_att := pass_attack(item, a)  # T533：卡公式招按主属性算通过率（空＝照旧物攻／魔攻）
+	var pass_att := pass_attack(item, a, ctx_save, true)  # T533：卡公式招按主属性算通过率（空＝照旧物攻／魔攻）
 	var defense := _calc_defense(a, b, mode, kind, weights, frame, float(frame.physicalDefenseRate), float(frame.magicalDefenseRate), pass_att)
 
 	var race := _race_factors(a, b)
-	if race.multiplier != 1.0 and XTianqiLedger.pool_on("POOL_ENEMY_RACE"):  # 伤害加成总账期二：<EnemyRaceBo> 进③
+	if ctx_tq and race.multiplier != 1.0 and XTianqiLedger.pool_on("POOL_ENEMY_RACE"):  # 伤害加成总账期二：<EnemyRaceBo> 进③
 		frame.finalAdd = float(frame.finalAdd) + race.multiplier - 1.0
 		race.multiplier = 1.0
-	var suit_add := XTianqiLedger.suit_confirm_add(a, b, dmg_type) if dmg_type in [1, 2, 5, 6] else 0.0
+	var suit_add := XTianqiLedger.suit_confirm_add(a, b, dmg_type) if ctx_tq and dmg_type in [1, 2, 5, 6] else 0.0
 	if suit_add != 0.0:  # 伤害加成总账期二：原版套装状态确认阶段「结果 ×k」改成 ＋(k−1) 进③（确认阶段那一步对敌人的伤害不再乘）
 		frame.finalAdd = float(frame.finalAdd) + suit_add
-	var live: Dictionary = XTianqiLedger.live_confirm_add(a, b, dmg_type, item, bool(options.get("critical", false)), vars) if dmg_type in [1, 2, 5, 6] else {"add": 0.0, "nine": 0.0}
+	var live: Dictionary = XTianqiLedger.live_confirm_add(a, b, dmg_type, item, bool(options.get("critical", false)), vars) if ctx_tq and dmg_type in [1, 2, 5, 6] else {"add": 0.0, "nine": 0.0}
 	if live.add != 0.0:  # 期四 live 增伤归池（T185 样板、T187 铺开，POOL_LIVE）：确认阶段「结果 ×k」归池改成 ＋add% 进③
 		frame.finalAdd = float(frame.finalAdd) + float(live.add)
 	frame.criticalAdd = float(frame.criticalAdd) + float(live.get("crit", 0.0))  # T205：live 暴击专属段进④（爆伤池）
-	if (XTianqiLedger.CAP_NINE or XTianqiLedger.SPLIT_CAPS or XTianqiLedger.SECRET_CAP) and b is XEnemy:  # 伤害加成总账：九线分池（T530 SPLIT_CAPS）＋秘籍格每本封顶（SECRET_CAP）＋旧九线合用封顶（CAP_NINE，T687 起默认关）
+	if ctx_tq and (XTianqiLedger.CAP_NINE or XTianqiLedger.SPLIT_CAPS or XTianqiLedger.SECRET_CAP) and b is XEnemy:  # 伤害加成总账：九线分池（T530 SPLIT_CAPS）＋秘籍格每本封顶（SECRET_CAP）＋旧九线合用封顶（CAP_NINE，T687 起默认关）
 		XTianqiLedger.apply_nine_cap(item, a, frame, cache, {"race": XTianqiLedger.hook_bonus(report.trace, "race-blessings"), "orb": XTianqiLedger.hook_bonus(report.trace, "orb-sets"), "suit": suit_add, "live": live.nine, "live_books": live.get("books", {})})
-	frame.finalAdd = float(frame.finalAdd) + XTianqiBrandRealm.final_add(a, b, dmg_type)  # T676（3B 劫火）：HP<30% 伤害 +10% 进终伤池，增量记境支（西游档／关开关恒 0）
-	frame.normalAdd = float(frame.normalAdd) + XTianqiBrandRealm.daofa_skill_add(a, b, dmg_type)  # T681（3C 道法本命兵）：指定武器技能伤 +10%（锋骨×1.5、问天+30%）进技能伤池（西游档／关开关恒 0）
-	XTianqiBrandRealm.apply_daofa_element_add(a, b, dmg_type, frame)  # T681（3C 道法灵根）：指定元素伤 +10%（问天+30%）进元素池（西游档／关开关无操作）
-	frame.normalAdd = float(frame.normalAdd) + XTianqiRunewordSigs.normal_add(a, b, item, options)  # T680（2L～2O 符文之语招牌条件增伤）：全部进全伤池，不新开乘区（西游档／关开关恒 0）
-	frame.criticalAdd = float(frame.criticalAdd) + XTianqiOrbSets.crit_dmg_add(a, item, options)  # T764（剑魄）：受敌攻击后下次物理攻击暴击伤害进④池，不新开乘区（西游档／关开关恒 0）
-	frame.criticalAdd = float(frame.criticalAdd) + XTianqiBreaker.target_crit_dmg_add(a, b, options)  # T773 C2（点星铳星标）：全队暴伤 +15% 进④池（西游档／关开关恒 0）
-	var xd_pouxu := XTianqiGear.xiandao_pouxu_damage(a, options)  # T790（D347）：仙道模式 5198 破虚（State 1223 前 3 回合全伤 +20%/爆伤 +25%，第 4 回合起常驻全伤 +8%；西游档／关开关空）
-	if not xd_pouxu.is_empty():
-		frame.finalAdd = float(frame.finalAdd) + float(xd_pouxu.final)
-		frame.criticalAdd = float(frame.criticalAdd) + float(xd_pouxu.crit)
+	if ctx_tq:
+		frame.finalAdd = float(frame.finalAdd) + XTianqiBrandRealm.final_add(a, b, dmg_type)  # T676（3B 劫火）：HP<30% 伤害 +10% 进终伤池，增量记境支（西游档／关开关恒 0）
+		frame.normalAdd = float(frame.normalAdd) + XTianqiBrandRealm.daofa_skill_add(a, b, dmg_type)  # T681（3C 道法本命兵）：指定武器技能伤 +10%（锋骨×1.5、问天+30%）进技能伤池（西游档／关开关恒 0）
+		XTianqiBrandRealm.apply_daofa_element_add(a, b, dmg_type, frame)  # T681（3C 道法灵根）：指定元素伤 +10%（问天+30%）进元素池（西游档／关开关无操作）
+		frame.normalAdd = float(frame.normalAdd) + XTianqiRunewordSigs.normal_add(a, b, item, options)  # T680（2L～2O 符文之语招牌条件增伤）：全部进全伤池，不新开乘区（西游档／关开关恒 0）
+		frame.criticalAdd = float(frame.criticalAdd) + XTianqiOrbSets.crit_dmg_add(a, item, options)  # T764（剑魄）：受敌攻击后下次物理攻击暴击伤害进④池，不新开乘区（西游档／关开关恒 0）
+		frame.criticalAdd = float(frame.criticalAdd) + XTianqiBreaker.target_crit_dmg_add(a, b, options)  # T773 C2（点星铳星标）：全队暴伤 +15% 进④池（西游档／关开关恒 0）
+		var xd_pouxu := XTianqiGear.xiandao_pouxu_damage(a, options)  # T790（D347）：仙道模式 5198 破虚（State 1223 前 3 回合全伤 +20%/爆伤 +25%，第 4 回合起常驻全伤 +8%；西游档／关开关空）
+		if not xd_pouxu.is_empty():
+			frame.finalAdd = float(frame.finalAdd) + float(xd_pouxu.final)
+			frame.criticalAdd = float(frame.criticalAdd) + float(xd_pouxu.crit)
 	var critical: bool = options.get("critical", false)
 	var critical_base := 1.5 + critical_multiplier_bonus(a)
 	var critical_mult := maxf(1.0, critical_base + float(frame.criticalAdd)) if critical else 1.0
-	critical_mult = XTianqiElementEffects.crit_mult(a, critical_mult)  # 天启篇元素效果（T480）遮蔽锋芒：暴击多出的部分 −33%（没挂恒原值）
+	if ctx_tq:
+		critical_mult = XTianqiElementEffects.crit_mult(a, critical_mult)  # 天启篇元素效果（T480）遮蔽锋芒：暴击多出的部分 −33%（没挂恒原值）
 	var final_mult := maxf(0.0, 1.0 + float(frame.finalAdd)) * maxf(0.0, float(frame.finalMultiplier))
 	var normal_mult := maxf(0.0, 1.0 + float(frame.normalAdd))
+	var xmas_locked := XXmasGearBattle.locked_elements(item, options)
+	var xmas_assim := XXmasGearBattle.assimilation_on(item, a, options)
+	var eff_no_element: bool = frame.noElement and not xmas_assim
 	var explicit = options.get("elements", frame.elements)
-	var es: Array = explicit if explicit != null else action_elements(item, a)
-	if frame.noElement: es = [0]
+	if explicit == null and not xmas_locked.is_empty():
+		explicit = xmas_locked
+	var es: Array = explicit if explicit != null else action_elements(item, a, options)
+	if eff_no_element: es = [0]
 	if es.is_empty():
 		es = [0]
-	es = XTianqiBreaker.extra_elements(a, b, item, es, frame.noElement)  # T773 C2（燃霜）：尊重 frame.noElement，仅允许属性的直击追加火／冰候选（西游档原样）
+	if ctx_tq:
+		es = XTianqiBreaker.extra_elements(a, b, item, es, eff_no_element)  # T773 C2（燃霜）：尊重 frame.noElement，仅允许属性的直击追加火／冰候选（西游档原样）
 	# v0.62：属性转换时攻击方增伤、固定附加与独立乘区逐项按原属性，目标侧（抗性、克制、固定减伤）按转换后属性；多候选取最高
 	var originals := []
-	if explicit == null and not frame.noElement and conversion_id(item, a) != 0:
-		originals = original_elements(item, a)
+	if xmas_assim:
+		es = [XXmasGearBattle.choose_assimilation_element(b, frame, kind, options)]  # T801 霜木同化：覆盖原元素与普通单系转换，按目标两系有效抗性低者择定自然(6)／寒冰(3)
+	elif explicit == null and not frame.noElement and conversion_id(item, a, options) != 0:
+		originals = original_elements(item, a, options)
 		if originals.is_empty():
 			originals = [0]
 	var physical := mode == "physical" if options.has("mode") else is_physical(item)
 	var magical := mode == "magical" if options.has("mode") else is_magical(item)
-	var incoming := _calc_incoming(b, physical, magical, kind, frame, int(item.get("hitType", 0)) == 0 and not options.has("mode"))  # T534：必中招（没传 mode）
+	var incoming := _calc_incoming(b, physical, magical, kind, frame, int(item.get("hitType", 0)) == 0 and not options.has("mode"), ctx_save, true)  # T534：必中招（没传 mode）
 	var guard := 1.0 if kind == "true" else (1.0 / (2.0 * b.grd) if b.is_guard() else 1.0)
 	var growth := maxf(0.0, frame.growthMultiplier) * XZhenqi.damage_mult(a, b, options)
-	var tianqi := XTianqiCombat.damage_mult(a, b)  # 天启篇档位出伤／承伤、弱者协力、助力位光环（独立乘区，只乘一次；原版档恒 1）
-	if dmg_type in [1, 5]:
+	var tianqi := XTianqiCombat.damage_mult(a, b) if ctx_tq else 1.0  # 天启篇档位出伤／承伤、弱者协力、助力位光环（独立乘区，只乘一次；原版档恒 1）
+	if ctx_tq and dmg_type in [1, 5]:
 		tianqi *= XTianqiElementEffects.out_mult(a)  # 天启篇元素效果（T480）浸湿：造成的伤害 −11%（没挂恒 1）
 		tianqi *= XTianqiBrand.taken_mult(b, a)  # 天启篇烙印破防＋境底承伤＋3B 迎锋／定形／不移（只生命伤害、吸取；开关关着恒 1）
 		tianqi *= XTianqiRunewordSigs.out_mult(a, item, options) * XTianqiRunewordSigs.taken_mult(b, kind, options)  # T680（2L～2O 石心／破晓缩减与守护之魂／庇护阵／石心／盾碎承伤减免；西游档／关开关恒 1）
 		tianqi *= XTianqiSuits.taken_mult(b)  # T778（2D 招牌套红魔 3 件自身受伤害 +15%；西游档／关开关恒 1）
-	var tq_elem := XTianqiElements.deck_on() and b is XEnemy
-	var conv_e := 0 if (explicit != null or frame.noElement) else conversion_id(item, a)
-	var orig_list := originals if not originals.is_empty() else ([] if explicit != null or frame.noElement else original_elements(item, a))
+	var tq_elem := tq_deck and b is XEnemy
+	var conv_e := 0 if (explicit != null or frame.noElement) else conversion_id(item, a, options)
+	var orig_list := originals if not originals.is_empty() else ([] if explicit != null or frame.noElement else original_elements(item, a, options))
 	# 多属性取最有利的一个候选（installDamageElementRuntime）。<Multi-Element Rule: …> 被它接管，原版改五种规则数值都不变（multi_element_probe）。
 	var best := {}
 	var best_idx := -1
 	var best_ctx := {}
 	var cands := []
 	var hp_type := int(item.get("damage", {}).get("type", 0)) in [1, 5]  # 去全队 ×6 只动 HP 伤害、HP 吸取（XTianqiNoX6）
-	var deck_phys: bool = not frame.noElement and explicit == null and deck_physical(item, a, not originals.is_empty())  # T449：DECK 下原物理招的无属性候选读物理增伤
-	var no_enemy_flat := b is XEnemy and XTianqiLedger.no_enemy_flat_mit_on()
+	var deck_phys: bool = not eff_no_element and not xmas_assim and explicit == null and deck_physical(item, a, not originals.is_empty(), options)  # T449：DECK 下原物理招的无属性候选读物理增伤
+	var no_enemy_flat := ctx_tq and b is XEnemy and XTianqiLedger.no_enemy_flat_mit_on()
 	for raw_e in es:
-		var e := XTianqiElements.map_element_id(int(raw_e))
+		var e := XTianqiElements.map_element_id(int(raw_e), ctx_save) if tq_deck else int(raw_e)
 		for oe0 in (originals if not originals.is_empty() else [e]):
 			var oe: int = 1 if deck_phys and int(oe0) == 0 else int(oe0)  # 攻击方侧（增伤、固定附加、独立乘区、明细）用的属性
 			var resistance := 1.0
@@ -538,22 +582,25 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 			if kind != "true" and e != 0:
 				if tq_elem:
 					var is_conv := conv_e != 0 and conv_e == e and not orig_list.has(e)
-					var er := XTianqiElements.element_rate_for(b, e, is_conv, options.get("tianqi_logic"), options)
+					var er := XTianqiElements.element_rate_for(b, e, is_conv, options.get("tianqi_logic"), options, ctx_save)
 					resistance = XTianqiRunewordSigs.apply_ritual(a, float(er.rate), str(er.kind), options)  # T680（2N 祭礼）：无视目标 10% 元素抗性，不穿免疫（西游档／关开关原样）
 					resistance = XTianqiBreaker.apply_elem_res_down(b, e, resistance, options)  # T773 C2（余烬枝）：对应系元素抗性 −10%，不穿免疫
 					if resistance > 0.0:
 						resistance *= XTianqiSuits.dark_vuln_mult(b, e, options)  # T778（2D 云压套装）：目标受黑暗伤 +10%（首领减半，不穿免疫）
 					tq_kind = str(er.kind)
 				else:
-					resistance = 1.0 if XGuardianRework.neutral(b) else XGuardianRework.resistance(b, b.element_rate(e))  # 守层者一刀切抗性折进血量（O-402 ELEM）
+					var raw_res := XBattler.element_rate_in(b, e, ctx_save)
+					resistance = (1.0 if XGuardianRework.neutral(b) else XGuardianRework.resistance(b, raw_res)) if ctx_tq else raw_res  # 守层者一刀切抗性折进血量（O-402 ELEM）
 					absorb = resistance < 0.0
 					resistance = apply_resistance_pierce(resistance, frame, e)
-					if not absorb and b is XEnemy:
+					if not absorb and resistance > 0.0:
+						resistance *= XXmasGearBattle.incoming_element_mult(b, e, options)  # T801 雪绒护手：受到寒冰(3)伤害降低（西游档、非吸收）
+					if ctx_tq and not absorb and b is XEnemy:
 						resistance = XTianqiRunewordSigs.apply_ritual(a, resistance, "", options)
 						resistance = XTianqiBreaker.apply_elem_res_down(b, e, resistance, options)  # T773 C2（余烬枝）
 						if resistance > 0.0:
 							resistance *= XTianqiSuits.dark_vuln_mult(b, e, options)  # T778（2D 云压套装）：目标受黑暗伤 +10%（首领减半，不穿免疫）
-					if not absorb and b is XActor and XTianqiAffixBattle.RESIST_PER_ELEMENT and XTianqi.active(XState.current):
+					if ctx_tq and not absorb and b is XActor and XTianqiAffixBattle.RESIST_PER_ELEMENT:
 						resistance *= XTianqiAffixBattle.element_resist_mult(b, e)  # T530（九.19 甲）：随机词条元素抗性并入各自一系，双系招取伤害大的候选
 			var def_info := {}
 			var cand_defense := defense
@@ -561,35 +608,35 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 				def_info = XTianqiLedger.def_ignore_summary(a, b, oe if oe > 0 else e, frame, report.trace, facts, item, options)
 				if bool(def_info.get("active", false)):
 					cand_defense = _calc_defense(a, b, mode, kind, weights, frame, float(def_info.eff_p_rate), float(def_info.eff_m_rate), pass_att)
-			var match_rate: float = 1.0 if kind == "true" or tq_elem else matchup(e, affinity(b))
-			var bonus: float = 1.0 if frame.noElement or (not originals.is_empty() and oe <= 0) else _module_element_bonus(a, oe, frame)
-			var flat_element := 0.0 if frame.noElement or (not originals.is_empty() and oe <= 0) else _sum_yep(a, "elementAmplifyN", oe, _yep_objects(a))
-			var cand_normal_mult: float = maxf(0.0, normal_mult + XTianqiRunewordSigs.open_card_add(a, b, tq_kind, resistance, options) + XTianqiBreaker.weak_hit_add(a, b, e, tq_kind, resistance, options, item))  # T680（2O 扉页）／T773 C2（燃霜火冰弱点增伤进①池）
+			var match_rate: float = 1.0 if kind == "true" or tq_elem else matchup(e, affinity(b), ctx_save, true)
+			var bonus: float = 1.0 if eff_no_element or (not originals.is_empty() and oe <= 0) else _module_element_bonus(a, oe, frame)
+			var flat_element := 0.0 if eff_no_element or (not originals.is_empty() and oe <= 0) else _sum_yep(a, "elementAmplifyN", oe, _yep_objects(a))
+			var cand_normal_mult: float = maxf(0.0, normal_mult + (XTianqiRunewordSigs.open_card_add(a, b, tq_kind, resistance, options) + XTianqiBreaker.weak_hit_add(a, b, e, tq_kind, resistance, options, item) if ctx_tq else 0.0))  # T680（2O 扉页）／T773 C2（燃霜火冰弱点增伤进①池）
 			var multiplied: float = (basis + flat_element * mastery_rate * float(frame.skillMultiplier)) * cand_normal_mult * bonus * race.multiplier * final_mult * (1.0 if absorb else growth)
 			var crit: float = 1.0 if absorb else critical_mult
 			var before_fixed: float = multiplied * cand_defense * match_rate * absf(resistance) * incoming * crit
 			var race_flat: float = 0.0 if no_enemy_flat else race.flat
-			var flat: float = 0.0 if kind == "true" else _flat_mitigation(a, b, e, frame) + race_flat
-			if not absorb and hp_type:
+			var flat: float = 0.0 if kind == "true" else _flat_mitigation(a, b, e, frame, ctx_tq) + race_flat
+			if ctx_tq and not absorb and hp_type:
 				flat *= XTianqiNoX6.flat_unit(a, b)  # 去全队 ×6：HP 伤害、吸取的固定减伤在确认阶段之后扣，跟着缩 1/6 才和原来等价（O-470）；MP 照旧 ×6、不缩
-			var independent: float = 1.0 if absorb else _independent(a, item, oe, frame, cached_self_rates)
-			var suit_mult: float = 1.0 if absorb or not hp_type else XTianqiSuits.attack_mult(a, b, oe, item, options, mode)  # T529／T778：攻类模板套与 2D 招牌套单独乘、同区相加、混穿逐招（西游档／开关关恒 1）
-			var rw_mult: float = 1.0 if absorb or not hp_type else XTianqiRunewords.attack_mult(a, b, item)  # T675（2K，九.6 甲）：符文之语对口招单独乘（西游档／开关关恒 1）
-			var rw_guard: float = 1.0 if absorb or not hp_type else XTianqiRunewords.guard_mult(b, options)  # T675（2K，核查 P3-1）：符文之语掩护（防御／替队友挡）承伤降低（西游档／开关关恒 1）
+			var independent: float = 1.0 if absorb else _independent(a, item, oe, frame, cached_self_rates, ctx_tq)
+			var suit_mult: float = 1.0 if not ctx_tq or absorb or not hp_type else XTianqiSuits.attack_mult(a, b, oe, item, options, mode)  # T529／T778：攻类模板套与 2D 招牌套单独乘、同区相加、混穿逐招（西游档／开关关恒 1）
+			var rw_mult: float = 1.0 if not ctx_tq or absorb or not hp_type else XTianqiRunewords.attack_mult(a, b, item)  # T675（2K，九.6 甲）：符文之语对口招单独乘（西游档／开关关恒 1）
+			var rw_guard: float = 1.0 if not ctx_tq or absorb or not hp_type else XTianqiRunewords.guard_mult(b, options)  # T675（2K，核查 P3-1）：符文之语掩护（防御／替队友挡）承伤降低（西游档／开关关恒 1）
 			var gross: float = 0.0 if resistance == 0.0 else maxf(0.0, before_fixed) * independent * suit_mult * rw_mult * rw_guard * guard * tianqi
 			# 固定减伤（harmRe、种族减免）在 Confirm 之后、React 之前扣（apply_fixed_mitigation），这里只算扣之前的；吸收时照原版先扣
-			var value: float = -maxf(0.0, before_fixed - flat) * guard * (XTianqiNoX6.heal_scale(b) if hp_type else 1.0) if absorb else gross  # 天启篇：敌人被元素吸收的 HP 回血跟血量同缩（MP 不缩）
+			var value: float = -maxf(0.0, before_fixed - flat) * guard * (XTianqiNoX6.heal_scale(b) if ctx_tq and hp_type else 1.0) if absorb else gross  # 天启篇：敌人被元素吸收的 HP 回血跟血量同缩（MP 不缩）
 			var cand_rec := {"gross": value, "flat": flat, "resistance": resistance}
 			cands.append(cand_rec)
 			var row := {"element": e, "bonus": bonus, "defense": cand_defense, "matchup": match_rate, "resistance": resistance, "tianqiKind": tq_kind,
 				"incoming": incoming, "terminal": final_mult, "normal": cand_normal_mult, "race": race.multiplier, "growth": 1.0 if absorb else growth,
 				"critical": crit, "independent": independent, "guard": guard, "fixedMitigation": flat, "beforeFixed": gross, "value": value}
-			if XTianqi.active(XState.current):
+			if ctx_tq:
 				row["origElement"] = oe  # T764：保留攻击侧原始元素号（DECK 下物理为 1）供宝珠共鸣按实际结算元素判定
 				row["suit"] = suit_mult  # T530 R2（核查 P2-4）：套装模板乘区只在天启篇明细里出（西游档明细键不变）
 				row["runeword"] = rw_mult  # T675（2K）：符文之语独立乘区只在天启篇明细里出（西游档明细键不变）
 				row["runewordGuard"] = rw_guard  # T675（核查 P3-3）：符文之语掩护承伤乘区只在天启篇明细里出
-			if XTianqiLedger.detail_on():  # 伤害加成总账：五池明细（只加明细，天启篇档才有）
+			if ctx_tq and XTianqiLedger.detail_on():  # 伤害加成总账：五池明细（只加明细，天启篇档才有）
 				var em := float(frame.elementMultiplier.get(str(oe), 1.0))
 				row.merge(XTianqiLedger.pools(frame, oe, bonus / em if em != 0.0 else 0.0, normal_mult, crit, tianqi, race.multiplier, independent, suit_mult, rw_mult, rw_guard))
 				if bool(def_info.get("active", false)):
@@ -598,12 +645,12 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 					row["gaze"] = {"name": XTianqiBase.GAZE_NAME, "k": XTianqiBase.k_base(), "desc": XTianqiBase.GAZE_DESC}
 			if best.is_empty() or value > best.value:
 				best = row
-				if XTianqiBreaker.on():
+				if ctx_tq and XTianqiBreaker.on():
 					best_idx = cands.size() - 1
 					best_ctx = {"fe": flat_element, "bonus": bonus, "def": cand_defense, "mr": match_rate,
 						"res": resistance, "inc": incoming, "crit": crit, "flat": flat, "ind": independent,
 						"suit": suit_mult, "rw": rw_mult, "rwg": rw_guard, "absorb": absorb, "oe": oe}
-	if XTianqiBreaker.on() and not best.is_empty():
+	if ctx_tq and XTianqiBreaker.on() and not best.is_empty():
 		var sw_add := XTianqiBreaker.elem_switch_add(a, b, item, int(best.element), options)  # T773 R2（P1-3 万象残页）：与实际伤害赢家共用元素口径，进①池
 		if sw_add > 0.0:
 			var new_norm := maxf(0.0, float(best.normal) + sw_add)
@@ -628,8 +675,8 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 			var eff_v := float(bdi.get("orb_eff_p", 0.0)) if mode == "physical" else (float(bdi.get("orb_eff_m", 0.0)) if mode == "magical" else float(weights[0]) * float(bdi.get("orb_eff_p", 0.0)) + float(weights[1]) * float(bdi.get("orb_eff_m", 0.0)))
 			var cap_v := bool(bdi.get("orb_capped_p", false)) if mode == "physical" else (bool(bdi.get("orb_capped_m", false)) if mode == "magical" else (bool(bdi.get("orb_capped_p", false)) and float(weights[0]) > 0.0) or (bool(bdi.get("orb_capped_m", false)) and float(weights[1]) > 0.0))
 			XTianqiOrbSets.note_mifeng_ignore(a, float(bdi.get("orb_p", 0.0)), eff_v, cap_v, options)
-	if XTianqiLedger.auditing(a):  # 伤害加成总账守卫：单独相乘的口子都要能认出来源（只记、不改数）
-		var self_rates := _self_rates(a)
+	if ctx_tq and XTianqiLedger.auditing(a):  # 伤害加成总账守卫：单独相乘的口子都要能认出来源（只记、不改数）
+		var self_rates := _self_rates(a, ctx_tq)
 		XTianqiLedger.audit(item, a, report.trace, facts, {"skill_pass": maxf(0.0, 1.0 + pass_rate), "race": race.multiplier, "independent": float(self_rates[0]) * float(self_rates[1]), "suit": float(best.get("suit", 1.0))})
 	var settled: float = best.value
 	if options.get("variance", true) and not options.get("preview", false):
@@ -834,8 +881,8 @@ static func apply_resistance_pierce(resistance: float, frame: Dictionary, e: int
 	return resistance
 
 
-static func _flat_mitigation(a: XBattler, b: XBattler, e: int, frame: Dictionary) -> float:
-	if b is XEnemy and XTianqiLedger.no_enemy_flat_mit_on():
+static func _flat_mitigation(a: XBattler, b: XBattler, e: int, frame: Dictionary, ctx_tq := true) -> float:
+	if ctx_tq and b is XEnemy and XTianqiLedger.no_enemy_flat_mit_on():
 		# T530（v0.16 九.9 甲 / 附表二）：天启篇清敌人固定减伤（读时跳过不删数据），首领机制免伤（flatMitigationAdd＋名单内机制状态）不吃穿透
 		return maxf(0.0, float(frame.flatMitigationAdd.get(str(e), 0.0)) + XTianqiLedger.boss_mech_state_flat(b, e))
 	var target: Dictionary = b.passive_cache()
@@ -845,8 +892,8 @@ static func _flat_mitigation(a: XBattler, b: XBattler, e: int, frame: Dictionary
 	return value * (1.0 - clampf(float(source.get("penetratePercent", {}).get(e, 0.0)), 0.0, 100.0) / 100.0) * maxf(0.0, frame.flatMitigationRate)
 
 
-static func _independent(a: XBattler, item: Dictionary, e: int, frame: Dictionary, pre_rates: Array = []) -> float:
-	var rates := pre_rates if pre_rates.size() == 2 else _self_rates(a)
+static func _independent(a: XBattler, item: Dictionary, e: int, frame: Dictionary, pre_rates: Array = [], ctx_tq := true) -> float:
+	var rates := pre_rates if pre_rates.size() == 2 else _self_rates(a, ctx_tq)
 	var pr: float = rates[0]
 	var er: float = rates[1]
 	var physical: bool = frame.mode == "physical" if frame.noElement else e == 1
@@ -860,15 +907,43 @@ static var SELF_RATE_FAST := true
 static var _self_phys_re := RegEx.create_from_string("(?i)<SelfPhysRate:\\s*([\\d.]+)>")
 static var _self_elem_re := RegEx.create_from_string("(?i)<SelfElemRate:\\s*([\\d.]+)>")
 
-static func _self_rates(a: XBattler) -> Array:
+## T813：同一段备注解析出的倍率按备注原文记下（备注是数据表里的定值），一次行动多段时不再每段对二三十条长备注各做两次不分大小写查找。
+## 记的是这条备注各自的 [物理, 元素] 倍率（没写＝null），连乘次序、取第一处匹配都同原写法。回退：SELF_RATE_MEMO = false。
+static var SELF_RATE_MEMO := true
+static var _self_rate_memo := {}
+
+static func _self_rate_note(note: String) -> Array:
+	var out := [null, null]
+	if note.findn("SelfPhysRate") >= 0:
+		var p := _self_phys_re.search(note)
+		if p:
+			out[0] = float(p.get_string(1))
+	if note.findn("SelfElemRate") >= 0:
+		var q := _self_elem_re.search(note)
+		if q:
+			out[1] = float(q.get_string(1))
+	return out
+
+static func _self_rates(a: XBattler, ctx_tq := true) -> Array:
 	var pr := 1.0
 	var er := 1.0
-	if XTianqiLedger.pool_on("NO_SELF_RATE"):  # 伤害加成总账期二：天启篇不读原版独立乘区
+	if ctx_tq and XTianqiLedger.pool_on("NO_SELF_RATE"):  # 伤害加成总账期二：天启篇不读原版独立乘区
 		return [pr, er]
-	var fast := SELF_RATE_FAST and not XTianqi.active(XState.current)
+	var fast := SELF_RATE_FAST and not (ctx_tq and XTianqi.active(XState.current))
 	for o in objects(a):
 		var note := str(o.get("note", ""))
-		if fast:
+		if fast and SELF_RATE_MEMO:
+			var hit = _self_rate_memo.get(note)
+			if hit == null:
+				hit = _self_rate_note(note)
+				if _self_rate_memo.size() >= 4096:
+					_self_rate_memo.clear()
+				_self_rate_memo[note] = hit
+			if hit[0] != null:
+				pr *= float(hit[0])
+			if hit[1] != null:
+				er *= float(hit[1])
+		elif fast:
 			if note.findn("SelfPhysRate") >= 0:
 				var p := _self_phys_re.search(note)
 				if p:
