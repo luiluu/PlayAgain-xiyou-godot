@@ -6303,7 +6303,7 @@ def skill_overrides_rules(table: dict) -> list:
                 count = segments['count']
                 kind = row['kind']
                 role = row.get('role')
-                check(loc, kind in ('direct', 'mechanic_hp', 'keep', 'pending'), '未知行类型')
+                check(loc, kind in ('direct', 'mechanic_hp', 'mechanic_heal', 'keep', 'pending'), '未知行类型')
                 check(loc, segments['mode'] in ('original', 'equal')
                       and (count is None or _is_int(count) and count >= 1), '段数须为正整数或待核')
                 if 'guardian_floor' in row:
@@ -6341,6 +6341,19 @@ def skill_overrides_rules(table: dict) -> list:
                           and _int_pct(hp['rate_pct'], 1, hp['cap_per_target_cast_pct'])
                           and hp['nonlethal'] is current and hp['route'] == 'original',
                           '生命机制须记录单目标整招封顶和原结算路径')
+                if kind == 'mechanic_heal':
+                    hl = row.get('heal')
+                    check(loc + '.heal', isinstance(hl, dict) and hl.get('basis') == 'caster_max_hp'
+                          and (hl.get('pct') is None or _int_pct(hl.get('pct'), 0, 100))
+                          and hl.get('tier_cap_ref') == '3.2',
+                          '4.4 回复机制须按施放者最大生命%、pct 为 null 或 0～100 整数%并标 3.2 上限参考')
+                if 'design_change' in row:
+                    check(loc + '.design_change', type(row['design_change']) is bool
+                          and (not row['design_change'] or (isinstance(row.get('live_tianqi_ref'), str) and row['live_tianqi_ref'].strip())),
+                          'design_change 须为布尔且为真时须附带启封现行实扣说明 live_tianqi_ref')
+                if 'live_tianqi_ref' in row:
+                    check(loc + '.live_tianqi_ref', isinstance(row['live_tianqi_ref'], str) and bool(row['live_tianqi_ref'].strip()),
+                          'live_tianqi_ref 须为非空字符串')
                 if 'removed_formula_inputs' in row:
                     rem = row['removed_formula_inputs']
                     check(loc + '.removed_formula_inputs', isinstance(rem, list) and len(rem) >= 1
@@ -6653,15 +6666,23 @@ def enemy_line_rules(table: dict) -> list:
         check(loc, isinstance(ad, dict) and _el_nonneg(ad.get('atk', 0)) and _el_nonneg(ad.get('mat', 0))
               and ad.get('per', 'segment') in ('segment', 'cast_target'),
               'addon_states 须为非负整数%且 per 仅限 segment／cast_target')
+        if isinstance(ad, dict) and ad.get('per') == 'cast_target':
+            check(loc + '.status', isinstance(ad.get('status'), str) and '待Kyo' in ad['status'],
+                  'per=cast_target 属新机制提案，须在 status 标明待Kyo拍板')
+    valid_affects = {'mhp', 'mmp', 'atk', 'def', 'mat', 'mdf', 'agi', 'luk'}
     if 'growth_skills' in mech:
         for sid, g in mech['growth_skills'].items():
             if str(sid).startswith('_'):
                 continue
             loc = 'mechanics.growth_skills.' + str(sid)
+            aff = g.get('affects') if isinstance(g, dict) else None
             check(loc, re.fullmatch(r'[1-9][0-9]*', str(sid)) and isinstance(g, dict)
                   and _el_pos(g.get('layer_pct')) and _el_pos(g.get('max_layers'))
-                  and _el_pos(g.get('heal_pct')) and g['heal_pct'] <= 100,
-                  '成长招须有正整数 layer_pct／max_layers／heal_pct(≤100)')
+                  and _el_pos(g.get('heal_pct')) and g['heal_pct'] <= 100
+                  and isinstance(aff, list) and len(aff) >= 1 and all(x in valid_affects for x in aff),
+                  '成长招须有正整数 layer_pct／max_layers／heal_pct(≤100) 与非空 affects 能力项列表')
+            if str(sid) == '6104' and isinstance(aff, list):
+                check(loc + '.affects', aff == ['mhp'], '6104 只加最大生命（mhp），不得乘到攻魔出伤（P2-1）')
     if 'lifesteal' in mech:
         ls = mech['lifesteal']
         check('mechanics.lifesteal', isinstance(ls, dict) and ls.get('basis') == 'max_hp_per_turn'

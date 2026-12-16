@@ -1409,44 +1409,64 @@ static func build_traj(logic, e: XEnemy, idx: int, tier: String, f: int, dkey: S
 	var ls_cfg: Dictionary = mech_state.get("lifesteal", {})
 	var ls_tier_caps: Dictionary = ls_cfg.get("tier_heal_cap_pct", {})
 	var mech_compare: Array = []
-	# E4（§2.8）：先算成长招（6104／6106／6056）的逐回合期望倍率与回血耐久
+	# E4 R1（P2-1，§2.8）：按 affects 分项记成长招——
+	# - 含 atk／mat 的成长招（6106／6056）才进逐回合出伤倍率 growth_mult；6104 只加最大生命，不乘出伤
+	# - 含 mhp 的三招（6104／6106／6056）最大生命层数（封顶 max_layers）与回血一并进耐久账 lin.pool_add
 	var growth_mult: Array = []
-	var has_growth := false
+	var has_off_growth := false
 	for t in n:
 		growth_mult.append(100.0)
-	var growth_cum := 0.0
+	var off_cum := 0.0
+	var off_layer_pct := 12.0
+	var off_max_layers := 3.0
+	var mhp_cum_tot := 0.0
+	var mhp_layer_pct := 12.0
+	var mhp_max_layers := 3.0
 	for t in n:
-		var t_add := 0.0
-		var layer_pct := 12.0
-		var max_layers := 3.0
+		var t_off_add := 0.0
 		for gk in growth_tab:
 			if casts.has(str(gk)):
 				var c_t := float(casts[str(gk)][t])
 				if c_t > 0.0:
-					has_growth = true
 					var ginfo: Dictionary = growth_tab[gk]
-					layer_pct = float(ginfo.get("layer_pct", 12))
-					max_layers = float(ginfo.get("max_layers", 3))
-					t_add += c_t
-		# 施放后的下一回合起生效，与设计稿 §2.6.7 例 4 [100,100,100,103,103,103,106,106] 一致
-		growth_mult[t] = 100.0 + minf(max_layers, growth_cum) * layer_pct
-		growth_cum += t_add
-	if has_growth:
-		for gk in growth_tab:
-			if casts.has(str(gk)):
-				var tot_g := 0.0
-				for c_t in casts[str(gk)]:
-					tot_g += float(c_t)
-				if tot_g > 0.0:
-					var ginfo: Dictionary = growth_tab[gk]
-					var hp_add := tot_g * float(ginfo.get("heal_pct", 10))
-					lin.pool_add.append(hp_add)
-					mech_compare.append({
-						"skill": int(gk), "name": str(XDB.rec("Skills", int(gk)).get("name", "")),
-						"old": "原成长每层+25%/封顶4层/回血35%~40%",
-						"new": "GROWTH_NERF 逐回合记账：每层+%d%%(上限%d层)、期望回血+%.1f%%进耐久账" % [int(ginfo.get("layer_pct", 12)), int(ginfo.get("max_layers", 3)), hp_add],
-						"status": "已按2.8记账"
-					})
+					var aff: Array = ginfo.get("affects", [])
+					var lp := float(ginfo.get("layer_pct", 12))
+					var ml := float(ginfo.get("max_layers", 3))
+					if aff.has("atk") or aff.has("mat"):
+						has_off_growth = true
+						off_layer_pct = lp
+						off_max_layers = ml
+						t_off_add += c_t
+					if aff.has("mhp"):
+						mhp_layer_pct = lp
+						mhp_max_layers = ml
+						mhp_cum_tot += c_t
+		# 施放后的下一回合起生效
+		growth_mult[t] = 100.0 + minf(off_max_layers, off_cum) * off_layer_pct
+		off_cum += t_off_add
+	if mhp_cum_tot > 0.0:
+		var mhp_layer_add := minf(mhp_max_layers, mhp_cum_tot) * mhp_layer_pct
+		lin.pool_add.append(mhp_layer_add)
+	for gk in growth_tab:
+		if casts.has(str(gk)):
+			var tot_g := 0.0
+			for c_t in casts[str(gk)]:
+				tot_g += float(c_t)
+			if tot_g > 0.0:
+				var ginfo: Dictionary = growth_tab[gk]
+				var aff: Array = ginfo.get("affects", [])
+				var lp_i := int(ginfo.get("layer_pct", 12))
+				var ml_i := int(ginfo.get("max_layers", 3))
+				var hp_add := tot_g * float(ginfo.get("heal_pct", 10))
+				lin.pool_add.append(hp_add)
+				var own_mhp_add := minf(float(ml_i), tot_g) * float(lp_i) if aff.has("mhp") else 0.0
+				var boosts_off: bool = aff.has("atk") or aff.has("mat")
+				mech_compare.append({
+					"skill": int(gk), "name": str(XDB.rec("Skills", int(gk)).get("name", "")),
+					"old": "原成长每层+25%%/封顶4层/回血35%%~40%%",
+					"new": ("GROWTH_NERF 逐回合记账：攻魔每层+%d%%(上限%d层)进出伤，最大生命层+%.1f%%与回血+%.1f%%进耐久账" % [lp_i, ml_i, own_mhp_add, hp_add]) if boosts_off else ("GROWTH_NERF 耐久记账：仅加最大生命每层+%d%%(上限%d层，出伤不乘)，最大生命层+%.1f%%与回血+%.1f%%进耐久账" % [lp_i, ml_i, own_mhp_add, hp_add]),
+					"status": "已按2.8记账(出伤+耐久)" if boosts_off else "已按2.8记账(仅耐久)"
+				})
 	var n_atk := 0.0
 	var n_mat := 0.0
 	var gp4 = XTianqiBalance.data().get("guardian_phase4", {})
@@ -1487,11 +1507,15 @@ static func build_traj(logic, e: XEnemy, idx: int, tier: String, f: int, dkey: S
 					var eff_dr := float(dr) * avg_w
 					if eff_dr > 0.0:
 						lin.dr.append(eff_dr)
+				var ad_status := str(ad.get("status", ""))
+				var mc_status := ("%s（新机制提案）" % ad_status) if (ad_per == "cast_target" and not ad_status.is_empty()) else ("待Kyo拍板（新机制提案）" if ad_per == "cast_target" else "沿用按段")
+				if ad_per == "cast_target":
+					flags.append("ST%s（招 %d）per=cast_target 为新机制提案（%s，现行引擎仍按段触发，生效需改战斗代码）" % [str(st), sid, ad_status if not ad_status.is_empty() else "待Kyo拍板"])
 				mech_compare.append({
 					"skill": sid, "name": str(XDB.rec("Skills", sid).get("name", "")),
 					"old": "ST%s 每段附伤(atk+mat)（%s），免伤%s%%" % [str(st), old_per, str(dr)],
-					"new": "ST%s 每招单目标1次附伤（%s），有效免伤%.1f%%（上身权重%.2f）" % [str(st), ad_per, float(dr) * avg_w if dr != null else 0.0, avg_w],
-					"status": "已按E4改写" if ad_per == "cast_target" else "沿用按段"
+					"new": ("ST%s 提案改每招单目标1次附伤（%s，生效需改引擎），有效免伤%.1f%%（上身权重%.2f）" if ad_per == "cast_target" else "ST%s 按段附伤（%s），有效免伤%.1f%%（上身权重%.2f）") % [str(st), ad_per, float(dr) * avg_w if dr != null else 0.0, avg_w],
+					"status": mc_status
 				})
 		if sid in XGuardianRework.GROWTH_SKILLS and not growth_tab.has(str(sid)):
 			flags.append("成长招 %d 未登记在 mechanics.growth_skills，不进轨迹" % sid)
@@ -1535,6 +1559,28 @@ static func build_traj(logic, e: XEnemy, idx: int, tier: String, f: int, dkey: S
 			if idr != null:
 				flags.append("招 %d %s" % [sid, str(idr)])
 			continue
+		if kind == "mechanic_heal":
+			var h_d: Dictionary = row.get("heal", {})
+			var h_pct = h_d.get("pct", null)
+			var tier_cap := int(ls_tier_caps.get(tier, 0))
+			if h_pct != null and (h_pct is int or h_pct is float):
+				var h_add := total * float(h_pct)
+				lin.pool_add.append(h_add)
+				mech_compare.append({
+					"skill": sid, "name": str(sk_rec.get("name", "")),
+					"old": str(sk_rec.get("damage", {}).get("formula", "")).left(60),
+					"new": "§4.4 回复→自身最大生命%d%%（期望回血+%.1f%%进耐久账）" % [int(h_pct), h_add],
+					"status": "已按4.4回复记账"
+				})
+			else:
+				flags.append("招 %d 回复按自身最大生命%%（§4.4）数未定，影子不计（3.2 档位回血上限参考 ≤%d%%/回合）" % [sid, tier_cap])
+				mech_compare.append({
+					"skill": sid, "name": str(sk_rec.get("name", "")),
+					"old": str(sk_rec.get("damage", {}).get("formula", "")).left(60),
+					"new": "§4.4 回复→自身最大生命%%（具体%%待定，3.2 档位上限参考 ≤%d%%/回合）" % tier_cap,
+					"status": "待定(4.4回复)"
+				})
+			continue
 		if kind != "direct":
 			continue
 		var scope := int(row.get("target", {}).get("scope", sk_rec.get("scope", 1)))
@@ -1563,7 +1609,7 @@ static func build_traj(logic, e: XEnemy, idx: int, tier: String, f: int, dkey: S
 		if seg == null:
 			flags.append("招 %d 段数按原序列未定，按 1 段" % sid)
 		var use_row := {"skill": k, "per_turn": pt, "sel": sel}
-		if has_growth:
+		if has_off_growth:
 			use_row["mult"] = growth_mult
 		traj.uses.append(use_row)
 		if stat == "atk":
@@ -1573,12 +1619,15 @@ static func build_traj(logic, e: XEnemy, idx: int, tier: String, f: int, dkey: S
 		else:
 			n_atk += total * 0.5
 			n_mat += total * 0.5
-		if row.has("removed_formula_inputs") or focus:
+		if row.has("removed_formula_inputs") or focus or bool(row.get("design_change", false)):
+			var is_dc := bool(row.get("design_change", false))
+			if is_dc:
+				flags.append("招 %d 属设计改动（%s），非削弱封顶" % [sid, str(row.get("live_tianqi_ref", "启封现行实扣 0→直伤"))])
 			mech_compare.append({
 				"skill": sid, "name": str(sk_rec.get("name", "")),
 				"old": str(sk_rec.get("damage", {}).get("formula", "")).left(60),
 				"new": "集火D248(%d段)" % int(seg) if focus else "直伤%s %d%%(%s/%d段，移去%s)" % [str(row.get("role", "")), power, stat, int(seg) if seg != null else 1, str(row.get("removed_formula_inputs", []))],
-				"status": "已按4.4改写"
+				"status": "设计改动（现行实扣0→直伤）" if is_dc else "已按4.4改写"
 			})
 		if focus:
 			mech_items.append({"kind": "focus", "casts": total})
@@ -1704,10 +1753,16 @@ static func shadow_mech_compare(enemy_id: int, tier: String, skill_id: int) -> D
 		out["hp"] = row.get("hp", {})
 		if row.has("removed_formula_inputs"):
 			out["removed_formula_inputs"] = row.removed_formula_inputs
+	elif kind == "mechanic_heal":
+		out["heal"] = row.get("heal", {})
 	elif kind == "pending":
 		out["reason"] = str(row.get("reason", ""))
 	elif kind == "keep":
 		out["reason"] = str(row.get("reason", ""))
+	if row.has("design_change"):
+		out["design_change"] = bool(row.get("design_change", false))
+	if row.has("live_tianqi_ref"):
+		out["live_tianqi_ref"] = str(row.get("live_tianqi_ref", ""))
 	if row.get("side_effects", {}).has("lifesteal_cap"):
 		out["lifesteal_cap"] = row.side_effects.lifesteal_cap
 	return out

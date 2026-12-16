@@ -2129,7 +2129,7 @@ class EnemyLineT607Tests(unittest.TestCase):
 
 
 class BossMechanicsT610Tests(unittest.TestCase):
-    """T610（E4）：首领机制改写校验——8111 cast_target、成长招、D299 吸血、4.4 生命%封顶、54/372 与 129/903 守卫。"""
+    """T610（E4＋R1 返修）：8111 cast_target 待拍板、成长招分项记账、D299 吸血、现行实扣对齐、mechanic_heal 与 P3 已定项守卫。"""
 
     def setUp(self):
         self.el = json.loads((chk.DATA_DIR / 'enemy_line.json').read_text(encoding='utf-8'))
@@ -2138,11 +2138,35 @@ class BossMechanicsT610Tests(unittest.TestCase):
     def test_real_tables_pass_and_e4_entries_present(self):
         self.assertEqual(chk.enemy_line_rules(self.el), [])
         self.assertEqual(chk.skill_overrides_rules(self.ovr), [])
+        # P2-4：8111/1460 cast_target 标为待Kyo拍板的新机制提案
         self.assertEqual(self.el['mechanics']['addon_states']['1460']['per'], 'cast_target')
+        self.assertIn('待Kyo', self.el['mechanics']['addon_states']['1460']['status'])
+        # P2-1：6104 仅加 mhp，6106/6056 含 mhp 与 atk/mat
+        self.assertEqual(self.el['mechanics']['growth_skills']['6104']['affects'], ['mhp'])
+        self.assertIn('atk', self.el['mechanics']['growth_skills']['6106']['affects'])
+        self.assertIn('mhp', self.el['mechanics']['growth_skills']['6056']['affects'])
+        # D299 吸血留待定
         self.assertIsNone(self.el['mechanics']['lifesteal']['pct'])
+        # P2-2：对照启封现行实扣——5557 降到 15%，8202/8203/8208 撤回待定，10527 改直伤，10503/10504/8206/8207 标设计改动
         self.assertEqual(self.ovr['default']['857']['kind'], 'mechanic_hp')
-        self.assertEqual(self.ovr['default']['8203']['hp']['cap_per_target_cast_pct'], 20)
-        self.assertEqual(self.ovr['default']['5557']['hp']['cap_per_target_cast_pct'], 50)
+        self.assertEqual(self.ovr['default']['5557']['hp']['cap_per_target_cast_pct'], 15)
+        self.assertEqual(self.ovr['default']['8203']['kind'], 'pending')
+        self.assertEqual(self.ovr['default']['8208']['kind'], 'pending')
+        self.assertEqual(self.ovr['by_enemy']['960']['8202']['kind'], 'pending')
+        self.assertEqual(self.ovr['default']['10527']['kind'], 'direct')
+        for sid in ('10503', '10504', '8207'):
+            self.assertTrue(self.ovr['default'][sid].get('design_change'))
+            self.assertTrue(self.ovr['default'][sid].get('live_tianqi_ref'))
+        self.assertTrue(self.ovr['by_enemy']['961']['8206'].get('design_change'))
+        # P3：已定掉的敌人恒假条件序列、纯 actors 全体、4.4 回复与成长
+        self.assertEqual(self.ovr['default']['372']['kind'], 'direct')
+        self.assertEqual(self.ovr['default']['372']['segments']['count'], 5)
+        self.assertEqual(self.ovr['default']['454']['kind'], 'direct')
+        self.assertEqual(self.ovr['default']['2662']['kind'], 'direct')
+        self.assertEqual(self.ovr['default']['2662']['target']['scope'], 2)
+        self.assertEqual(self.ovr['default']['771']['segments']['count'], 5)
+        self.assertEqual(self.ovr['default']['3570']['kind'], 'mechanic_heal')
+        self.assertIsNone(self.ovr['default']['3570']['heal']['pct'])
         self.assertEqual(self.ovr['default']['6106']['reason'], 'growth_account')
         self.assertEqual(self.ovr['default']['6056']['reason'], 'growth_account')
 
@@ -2151,9 +2175,17 @@ class BossMechanicsT610Tests(unittest.TestCase):
         t1['mechanics']['addon_states']['1460']['per'] = 'per_turn'
         self.assertTrue(any('addon_states.1460' in x for x in chk.enemy_line_rules(t1)))
 
+        t1b = copy.deepcopy(self.el)
+        t1b['mechanics']['addon_states']['1460']['status'] = '已改'
+        self.assertTrue(any('addon_states.1460.status' in x for x in chk.enemy_line_rules(t1b)))
+
         t2 = copy.deepcopy(self.el)
         t2['mechanics']['growth_skills']['6104']['heal_pct'] = 150
         self.assertTrue(any('growth_skills.6104' in x for x in chk.enemy_line_rules(t2)))
+
+        t2b = copy.deepcopy(self.el)
+        t2b['mechanics']['growth_skills']['6104']['affects'] = ['mhp', 'atk']
+        self.assertTrue(any('growth_skills.6104.affects' in x for x in chk.enemy_line_rules(t2b)))
 
         t3 = copy.deepcopy(self.el)
         t3['mechanics']['lifesteal']['basis'] = 'damage_dealt'
@@ -2175,6 +2207,14 @@ class BossMechanicsT610Tests(unittest.TestCase):
         o3 = copy.deepcopy(self.ovr)
         o3['default']['8207']['removed_formula_inputs'] = []
         self.assertTrue(any('removed_formula_inputs' in x for x in chk.skill_overrides_rules(o3)))
+
+        o4 = copy.deepcopy(self.ovr)
+        o4['default']['3570']['heal']['basis'] = 'fixed'
+        self.assertTrue(any('default.3570.heal' in x for x in chk.skill_overrides_rules(o4)))
+
+        o5 = copy.deepcopy(self.ovr)
+        o5['default']['10503'].pop('live_tianqi_ref', None)
+        self.assertTrue(any('default.10503.design_change' in x for x in chk.skill_overrides_rules(o5)))
 
 
 class RunewordsCheckTest(unittest.TestCase):

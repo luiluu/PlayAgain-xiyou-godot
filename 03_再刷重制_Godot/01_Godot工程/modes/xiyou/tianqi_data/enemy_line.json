@@ -354,7 +354,8 @@
         "per": "cast_target",
         "old_per": "segment",
         "skill": 8111,
-        "note": "E4（T610）：8111 轮回模式·平衡伤害上的 1460 轮回困难；原按段触发（old_per=segment）导致 29 层 3798 七段集火与多段集中附伤倍乘越线，统一线影子改按每招对同一目标计一次（cast_target）"
+        "status": "待Kyo拍板",
+        "note": "E4（T610）新机制提案（待 Kyo 拍板，非 §4.4 已定改写）：8111 轮回模式·平衡伤害上的 1460 轮回困难；现行战斗引擎（state_effects.gd user_param_damage）与设计稿 §2.6.5 均为每命中一段触发（old_per=segment），导致 29 层 3798 七段集火附伤倍乘越线。本提案建议改按每招对同一目标计一次（cast_target），生效需改战斗引擎，影子保留 segment／cast_target 双口径对照。"
       }
     },
     "dr_states": {
@@ -380,22 +381,43 @@
     },
     "growth_skills": {
       "6104": {
+        "affects": [
+          "mhp"
+        ],
         "layer_pct": 12,
         "max_layers": 3,
         "heal_pct": 10,
-        "note": "13～30 层伤痕淬体（GROWTH_NERF，2.8 逐回合记账）"
+        "note": "13～30 层伤痕淬体（仅加最大生命＋回血 10%，不加攻魔；GROWTH_NERF，§2.8 出伤不乘，最大生命层数与回血并进耐久账）"
       },
       "6106": {
+        "affects": [
+          "mhp",
+          "atk",
+          "mat",
+          "def",
+          "mdf",
+          "agi",
+          "luk"
+        ],
         "layer_pct": 12,
         "max_layers": 3,
         "heal_pct": 12,
-        "note": "30 层裂隙共鸣（GROWTH_NERF，2.8 逐回合记账）"
+        "note": "30 层裂隙共鸣（最大生命＋六项能力＋回血 12%；GROWTH_NERF，§2.8 攻魔层数进出伤倍率，最大生命层数与回血并进耐久账）"
       },
       "6056": {
+        "affects": [
+          "mhp",
+          "atk",
+          "mat",
+          "def",
+          "mdf",
+          "agi",
+          "luk"
+        ],
         "layer_pct": 12,
         "max_layers": 3,
         "heal_pct": 12,
-        "note": "31～33 层灾厄淬炼（GROWTH_NERF，2.8 逐回合记账）"
+        "note": "31～33 层灾厄淬炼（最大生命＋六项能力＋回血 12%；GROWTH_NERF，§2.8 攻魔层数进出伤倍率，最大生命层数与回血并进耐久账）"
       }
     },
     "target_hp_caps_pct": {
