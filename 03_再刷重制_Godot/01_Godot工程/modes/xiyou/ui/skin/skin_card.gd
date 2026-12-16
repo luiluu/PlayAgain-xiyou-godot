@@ -470,13 +470,24 @@ func _body(t: Control, x0: float, y: float, w: float, bottom: float, dry: bool) 
 					sx += 7.0
 				XUiSkin.ds(t, body, Vector2(sx, y + XUiSkin.FS_AUX_MAX * 1.1), str(sec.get("title", "")), HORIZONTAL_ALIGNMENT_LEFT, w - (sx - x0), XUiSkin.FS_AUX_MAX, _fa(XUiSkin.GOLD, va))
 			y += SECTION_H - 10
-		for row in sec.get("rows", []):
+		var sec_rows: Array = sec.get("rows", [])
+		var ov_fmt := str(sec.get("overflow_hint", ""))
+		for ri in sec_rows.size():
+			var row: Dictionary = sec_rows[ri]
 			var col: Color = XUiSkin.TEXT_3 if bool(row.get("dim", false)) else row.get("color", XUiSkin.TEXT_2)
 			var line := str(row.get("text", ""))
 			var row_fs := fs
 			if bool(row.get("fit_width", false)):
 				while row_fs > 1 and body.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, row_fs).x > w:
 					row_fs -= 1
+			if not dry and ov_fmt != "":
+				var row_lh := lh if lh >= 0.0 else roundf(float(row_fs) * (1.56 if XUiSkin.polish_on() and XUiSkin.font_mult() <= 1.05 else 1.5))
+				var row_h := float(XSkinText.wrap_ranges(line, body, row_fs, w).size()) * row_lh
+				var rem := sec_rows.size() - ri
+				if (rem > 1 and y + row_h + row_lh > bottom) or (rem == 1 and y + row_h > bottom):
+					if y + row_lh <= bottom:
+						y = _paragraph(t, body, ov_fmt % rem, y, x0, w, row_fs, XUiSkin.TEXT_3, bottom, [], false, lh)
+					break
 			y = _paragraph(t, body, line, y, x0, w, row_fs, col, bottom, row.get("spans", []), dry, lh)
 		if sec.has("cells"):
 			y = _cells(t, body, sec.cells, y, x0, w, fs, roundf(fs * 1.6), bottom, dry)

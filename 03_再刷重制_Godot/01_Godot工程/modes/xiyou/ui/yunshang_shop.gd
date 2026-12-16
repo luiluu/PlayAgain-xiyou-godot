@@ -37,6 +37,7 @@ func choose(rows: Array, ok: Callable, cancel: Callable, info := []) -> void:
 func home() -> void:
 	var s := XState.current
 	var a := s.actor(XYunshang.ACTOR)
+	XYunshangOrders.migrate_tianqi_ledger(s)  # T827 R1（P2-1）：确保未迁移旧订单在展示前已锁定进账本，铺面与领取一致
 	var p = XYunshangOrders.profile(s)
 	if p == null:
 		choose([{"text": "制作记录暂不可用，请恢复配套记录后重试", "enabled": false}, {"text": "返回"}], func(_r): _close(), _close)

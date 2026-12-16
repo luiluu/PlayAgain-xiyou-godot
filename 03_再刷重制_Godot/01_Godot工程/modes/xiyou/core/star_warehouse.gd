@@ -192,10 +192,10 @@ static func deposit_gear(s: XState, rec: Dictionary) -> String:
 	XRimuru.sync_gear_for_state(s, rec)  # 西游档利姆露重做（T708）：存入星级仓库前同步 Weapon 93 / Armor 127（已纳入 pre_sync 失败回滚快照）
 	var jinran_wh := XTianqiJinran.before_star_deposit(s, rec, undo)  # 天启篇法宝浸染（T598／T640）：关开关存本档本命时签发一次性存仓凭条，取消未存档取出时从事务快照恢复原凭条（西游档／干净档空操作）
 	var crown_wh := XDemonCrown.before_star_deposit(s, rec, undo)  # T745（D326 方案 B，仅西游档）：存入星级仓库前记来源档 profile；取消未存档的跨档取出时按快照放回原 UID、层数与来源（R1 P2-1）
-	var robe_star_marked := XTianqiAffixRoll.on_star_deposit(s, rec)  # T827（D460）：天启档存天衣打模式标记防西游档误取（西游档零改动）
+	var robe_star_state := XTianqiAffixRoll.on_star_deposit(s, rec)  # T827（D460）& R1（P2-3）：天启档打模式标记、西游档清理互穿残留天启词条（普通西游天衣零改动），写盘失败完整回滚
 	var xmas_wh := XXmasClock.before_star_deposit(s, rec, undo)  # T809 防复制（仅西游档红袜子）：离档前在账本记下已离档，写盘失败回滚
 	if not bool(xmas_wh.get("ok", true)):
-		XTianqiAffixRoll.rollback_star_deposit(rec, robe_star_marked)
+		XTianqiAffixRoll.rollback_star_deposit(rec, robe_star_state)
 		XDemonCrown.rollback_star_deposit(rec, crown_wh)
 		XTianqiJinran.rollback_star_deposit(rec, jinran_wh)
 		if pre_sync != null:
@@ -210,7 +210,7 @@ static func deposit_gear(s: XState, rec: Dictionary) -> String:
 	if not _changed():
 		_gear.pop_back()
 		XXmasClock.rollback_star_deposit(s, xmas_wh)
-		XTianqiAffixRoll.rollback_star_deposit(rec, robe_star_marked)
+		XTianqiAffixRoll.rollback_star_deposit(rec, robe_star_state)
 		XDemonCrown.rollback_star_deposit(rec, crown_wh)
 		XTianqiJinran.rollback_star_deposit(rec, jinran_wh)
 		if pre_sync != null:
@@ -787,7 +787,7 @@ static func can_withdraw_gear(s: XState, rec: Dictionary) -> bool:
 	ensure_loaded()
 	if _gear.find_custom(func(e): return is_same(e, rec)) < 0:
 		return false
-	if XAlienHide.blocks_gear(rec) or _retired_gear(s, rec) or _xmas_blocked(s, rec):
+	if XAlienHide.blocks_gear(rec) or _retired_gear(s, rec) or _xmas_blocked(s, rec) or XTianqiAffixRoll.star_robe_blocked(s, rec):
 		return false
 	if XDemonCrown.star_withdraw_blocked(s, rec) != "":
 		return false

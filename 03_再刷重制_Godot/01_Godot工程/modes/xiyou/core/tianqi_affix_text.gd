@@ -245,7 +245,7 @@ static func item_badge(item: Dictionary) -> String:
 static func shop_rule_line(s: XState) -> String:
 	if not XTianqiAffixRoll.YUNSHANG_ROBE_V1 or not XTianqiAffixRoll.on(s):
 		return ""
-	return "裁成附带同品质防具随机词条，开工按云裳等级定阶，领取或读档不重抽"
+	return "天衣自带随机词条，云裳等级越高，词条越强"
 
 
 ## 天衣铺制作中订单尾缀：天启篇显示阶位如 "（四阶）"，西游档返回 ""
@@ -255,7 +255,9 @@ static func order_tier_suffix(order: Dictionary, s: XState) -> String:
 	var spec = order.get("spec")
 	if not (spec is Dictionary):
 		return ""
-	var tier := item_tier(spec)
+	var tier := 0
+	if int(spec.get(XTianqiAffixRoll.ROBE_VER_KEY, 0)) >= XTianqiAffixRoll.ROBE_AFFIX_VER:
+		tier = item_tier(spec)
 	if tier <= 0:
 		tier = XTianqiAffixRoll.robe_tier_of(spec, s)
 	var tn := tier_name(tier)

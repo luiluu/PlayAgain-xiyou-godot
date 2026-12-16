@@ -66,7 +66,7 @@ static func dress_detail_rows(rec: Dictionary, rows: Array) -> void:
 ## T827（D460）：装备对比——比较 cur_item（当前槽装备）与 cand_item（候选装备）的神纹与随机词条变化，返回 XSkinCard 分节（无变化返回 {}）
 static func compare_affix_section(cur_item: Dictionary, cand_item: Dictionary) -> Dictionary:
 	var rows := compare_affix_lines(cur_item, cand_item)
-	return {"title": "词条与神纹变化", "rows": rows} if not rows.is_empty() else {}
+	return {"title": "词条与神纹变化", "rows": rows, "overflow_hint": "还有 %d 条（Y 查看全部）"} if not rows.is_empty() else {}
 
 
 ## 词条与神纹变化行 [{text, color}]（XSkinEquipPage 右牌与 XSkinGearDetail tab 1 共用）
