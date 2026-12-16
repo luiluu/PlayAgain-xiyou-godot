@@ -1,13 +1,13 @@
 {
   "projectId": "kyo.godot_remake",
   "scope": "独立 Godot 工程开发修订；不替代现有西游 MOD 更新编号",
-  "current": "dev.1085",
-  "sequence": 1085,
-  "next": "dev.1086",
-  "nextSequence": 1086,
+  "current": "dev.1086",
+  "sequence": 1086,
+  "next": "dev.1087",
+  "nextSequence": 1087,
   "releaseVersion": null,
   "publicReleaseCreated": false,
-  "currentChange": "batch/qifeng-1216c（T825 天启角色品质按强度重排＋T827 云裳天衣接入装备随机词条 R1）",
+  "currentChange": "batch/qifeng-1216d（T823 稀有掉落像素特效全游接入与 R1/R2/R3 返修）",
   "runtimeVersionFile": "01_Godot工程/content/build_info.json",
   "legacyModVersionUnchanged": "v0.04"
 }
