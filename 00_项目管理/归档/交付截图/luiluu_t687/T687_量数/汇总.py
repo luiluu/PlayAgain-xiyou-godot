@@ -231,5 +231,31 @@ for f in sorted(glob.glob(os.path.join(HERE, '武器_t773bench/*.log'))):
     for line in open(f, encoding='utf-8', errors='replace'):
         if line.startswith('T773|'):
             p('- `' + line.strip() + '`')
+p('\n## D2 武器逐种子（÷ 同级普通不朽，同种子配对；T687W）\n')
+KN = {'seal': '破印阶', 'seal_off': '破印阶，关固有', 'qiyin': '七印武器', 'qiyin_same': '七印武器，同词条', 'qiyin_b0': '七印，补段 5→0', 'qiyin_b1': '七印，补段 5→1', 'qiyin_b2': '七印，补段 5→2'}
+p('| 武器 | 角色 | 规则 | 哪一种 | 中位 | 最低～最高 | 10 个种子 |')
+p('|---|---|---|---|---|---|---|')
+for k, w in (('zhanfeng', '斩风／止戈'), ('dunfeng', '钝锋／同印太刀'), ('zhihu', '赤铜指虎／同印拳套')):
+    f = os.path.join(HERE, f'武器_逐种子/{k}.log')
+    if not os.path.exists(f): continue
+    for line in open(f, encoding='utf-8', errors='replace'):
+        if line.startswith('T687W|'):
+            c = line.strip().split('|'); kv = dict(x.split('=', 1) for x in c[5:])
+            p(f"| {w} | {nm(int(c[2].split()[0]))} | {dict(hui='灰印', mo='默印').get(c[3], '无')} | {KN[c[4]]} | {float(kv['med']):.2f} | {float(kv['min']):.2f}～{float(kv['max']):.2f} | {kv['seeds']} |")
+p('\n## E 换伤支全选（T527 同 23 人，--trade=all，等效万）\n')
+TR = defaultdict(dict); TT = {}
+for s in (1, 2, 3):
+    for f in glob.glob(os.path.join(HERE, f'换伤全选/s{s}_p*.json')):
+        for r in json.load(open(f))['rows']: TR[s][r['actor']] = pk(r); TT[r['actor']] = r['tier']
+p('| 种子 | 超强者顶 | 强者顶 | 弱者顶 | 超÷弱 | 去四名辅助的超强者顶 | 超÷弱 |')
+p('|---|---|---|---|---|---|---|')
+for s in sorted(TR):
+    def top(t, ex=()):
+        a = max((x for x in TR[s] if TT[x] == t and x not in ex), key=lambda x: TR[s][x]); return a, TR[s][a]
+    a, b, c, e = top('超强者'), top('强者'), top('弱者'), top('超强者', SUP_EXIT)
+    g = lambda x: f"{nm(x[0])} {x[1]/4000:.0f}"
+    p(f"| {s} | {g(a)} | {g(b)} | {g(c)} | {a[1]/c[1]:.2f}× | {g(e)} | {e[1]/c[1]:.2f}× |")
+rt = [TR[s][a] / peak[0][a][s][0] for s in TR for a in TR[s] if s in peak[0].get(a, {})]
+if rt: p(f"\n全选 ÷ 不选（同种子配对 {len(rt)} 对）：中位 {med(rt):.3f}，最低 {min(rt):.3f}，最高 {max(rt):.3f}")
 open(os.path.join(HERE, '汇总_输出.md'), 'w').write('\n'.join(OUT) + '\n')
 print('\n'.join(OUT[:12]))

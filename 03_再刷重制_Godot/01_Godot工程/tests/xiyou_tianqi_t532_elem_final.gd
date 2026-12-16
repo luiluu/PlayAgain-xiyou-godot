@@ -285,6 +285,7 @@ func _run() -> void:
 	var cut_of := func() -> float:
 		var r := XDamage.calculate(probe, b, foe, {"critical": false, "variance": false})
 		return float(r.breakdown.row.get("nineCap", {}).get("element", {}).get(2, 0.0))
+	XTianqiLedger.CAP_NINE = true  # T687 起合用顶默认关；这一段拿它的裁切量当尺子
 	var on1: float = eq_of.call()
 	var cut_on1: float = cut_of.call()
 	XTianqiGear.ARMOR_ELEM_CAP = false
@@ -295,6 +296,7 @@ func _run() -> void:
 	b.refresh_passive()
 	var on2: float = eq_of.call()
 	var cut_on2: float = cut_of.call()
+	XTianqiLedger.CAP_NINE = false
 	_check("t532_switch_live_cache",
 		absf(on1 - 0.20) < 1e-6 and absf(off1 - raw) < 1e-6 and absf(on2 - 0.20) < 1e-6
 		and cut_off > cut_on1 + 0.1 and absf(cut_on1 - cut_on2) < 1e-9,
