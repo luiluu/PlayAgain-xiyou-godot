@@ -6,11 +6,11 @@ extends Node
 ## 右缘与字号；YEP Gold Overlap：金额宽过（金额区宽 − 图标 32）时整段换成「A lotta」，9999 亿在这些窗里都不超宽。
 
 const ORACLE := "res://modes/xiyou/generated/oracle/gold.json"
-## 正式版读数：[窗口, 画布宽（contents）, 文字, 文字右缘 x＋maxWidth, y]；文字宽 161.25（字号 20）
+## 采用正式版画布宽和右缘，金额用西游档当前默认的大数格式。
 const UI_REF := {
-	"menu": [212.0, "999,999,999,999", 170.0, 0.0],   # Scene_Menu Window_Gold (0,656,240,64)：drawText(6,0,164,'right')
-	"crafting": [212.0, "999,999,999,999", 170.0, 0.0],   # hc.js Window_Gold 内容层按初始宽 240 建（同主菜单）
-	"shop": [484.0, "999,999,999,999", 442.0, 0.0],   # Scene_Shop Window_Gold (768,656,512,64)：drawText(6,0,436,'right')
+	"menu": [212.0, "1.00×10¹²", 170.0, 0.0],   # Scene_Menu Window_Gold (0,656,240,64)：drawText(6,0,164,'right')
+	"crafting": [212.0, "1.00×10¹²", 170.0, 0.0],   # hc.js Window_Gold 内容层按初始宽 240 建（同主菜单）
+	"shop": [484.0, "1.00×10¹²", 442.0, 0.0],   # Scene_Shop Window_Gold (768,656,512,64)：drawText(6,0,436,'right')
 }
 const MAX_TEXT_W := 161.25
 
@@ -99,9 +99,9 @@ func _check_ui() -> void:
 	var rc := RecCanvas.new()
 	add_child(rc)
 	check("text_width_max", absf(rc.text_width("999,999,999,999", 20) - MAX_TEXT_W) <= 3.0, rc.text_width("999,999,999,999", 20))
-	# A lotta：金额区 168（主菜单）放得下 9999 亿；宽度不够时整段换掉，字符串照原样判断
-	check("overlap_fits", XMenu.currency_text(rc, XState.GOLD_MAX, 168.0) == "999,999,999,999")
-	check("overlap_lotta", XMenu.currency_text(rc, XState.GOLD_MAX, 120.0) == "极多" and XMenu.currency_text(rc, "-1,500,000,000", 100.0) == "极多")
+	# 西游档金额先按显示选项缩写；过窄时仍用重叠提示，传入成文的字符串照原样判断。
+	check("overlap_fits", XMenu.currency_text(rc, XState.GOLD_MAX, 168.0) == "1.00×10¹²")
+	check("overlap_lotta", XMenu.currency_text(rc, XState.GOLD_MAX, 60.0) == "极多" and XMenu.currency_text(rc, "-1,500,000,000", 100.0) == "极多")
 	rc.queue_free()
 	var menu := XMenu.new()
 	var craft := XCraftingScene.new()

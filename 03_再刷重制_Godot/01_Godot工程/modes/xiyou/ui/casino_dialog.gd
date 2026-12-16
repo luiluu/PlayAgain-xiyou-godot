@@ -174,7 +174,7 @@ func preview() -> void:
 		return
 	var n := number(input.text)
 	var cost := int(session.rules.cost)
-	status.text = "共 %d 抽，消耗 %d 张券；积分门槛 %d。" % [n * cost, n * cost, int(session.rules.threshold)] if n > 0 else ""
+	status.text = "共 %d 抽，消耗 %d 张券；积分门槛 %s。" % [n * cost, n * cost, XXiyouNumber.integer(int(session.rules.threshold))] if n > 0 else ""
 
 
 func confirm() -> void:

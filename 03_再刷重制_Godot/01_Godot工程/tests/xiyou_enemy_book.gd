@@ -78,13 +78,19 @@ static func _color(text: String) -> Color:
 
 
 ## 参照操作 → 比较形：文字 [文字,x,y,宽,对齐,字号,颜色hex]（颜色按 EnemyNameColorByDifficulty 改）、图标 [图标号,x,y]
-static func want_form(ops: Array, difficulty: int) -> Array:
+static func want_form(ops: Array, difficulty: int, format_params := false) -> Array:
 	var out := []
 	for o in ops:
 		if o[0] == "i":
 			out.append([int(o[1]), float(o[2]), float(o[3])])
 		else:
-			out.append([str(o[1]), float(o[2]), float(o[3]), float(o[4]), str(o[5]), float(o[6]),
+			var text := str(o[1])
+			# 原版参照右栏的八项能力使用原始数值，西游档只在这里套用大数显示。
+			if format_params and float(o[2]) == 605.5 and float(o[3]) >= 78.0 and float(o[3]) <= 330.0 and text.is_valid_float():
+				var large := XXiyouNumber.large(float(text), false)
+				if large != "":
+					text = large
+			out.append([text, float(o[2]), float(o[3]), float(o[4]), str(o[5]), float(o[6]),
 				XEnemy.name_color(str(o[1]), difficulty, _color(str(o[7]))).to_html(false)])
 	return _sorted(out)
 
@@ -170,7 +176,7 @@ func _run() -> void:
 	for key in ref.status:
 		var i := int(key)
 		var e := page.enemy(ids[i])
-		d = diff(got_form(XEnemyBookPage.status_ops(e)), want_form(ref.status[key][1], diff_id))
+		d = diff(got_form(XEnemyBookPage.status_ops(e)), want_form(ref.status[key][1], diff_id, true))
 		if d != "":
 			bad.append("%d(敌人%d) %s" % [i, ids[i], d])
 	check("oracle_status", bad.is_empty(), {"count": bad.size(), "first": bad.slice(0, 6)})
@@ -193,7 +199,7 @@ func _run() -> void:
 	for key in ref.elite:
 		var id := int(ref.elite[key][0])
 		var e := XEnemy.new().setup(id, diff_id, 0.0)
-		d = diff(got_form(XEnemyBookPage.status_ops(e)), want_form(ref.elite[key][2], diff_id))
+		d = diff(got_form(XEnemyBookPage.status_ops(e)), want_form(ref.elite[key][2], diff_id, true))
 		var names: Array = XEnemyBookPage.drop_rows(e).map(func(r): return [int(r.id), str(r.item.name)])
 		var want_names: Array = ref.elite[key][3].map(func(r): return [int(r[0]), str(r[1])])
 		if d != "" or names != want_names or not e.elite:

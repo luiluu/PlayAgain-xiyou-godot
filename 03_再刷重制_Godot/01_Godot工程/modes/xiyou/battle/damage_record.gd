@@ -58,6 +58,9 @@ func record(user: XBattler, target: XBattler, hp_damage: float) -> void:
 
 
 static func format_damage(d: float) -> String:
+	var large := XXiyouNumber.scientific_override(d)
+	if large != "":
+		return large
 	if d < 1e4:
 		return _js_number(d)
 	for u in UNITS:

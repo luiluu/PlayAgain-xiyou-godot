@@ -47,6 +47,9 @@ static func ui_enabled() -> bool:
 
 ## format：≥1 万用「万／亿／万亿」两位小数，其余取整
 static func format(v: float) -> String:
+	var large := XXiyouNumber.scientific_override(v)
+	if large != "":
+		return large
 	v = js_round(v)
 	var a := absf(v)
 	if a >= 1e12:

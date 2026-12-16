@@ -79,8 +79,8 @@ static func _equip_info(c: XMVCanvas, item: Dictionary, col_w: float) -> void:
 		var dx := r.position.x + 6
 		var dw := r.size.x - 12
 		c.text(param_name(i), dx, r.position.y, dw, "left", XUI.SYSTEM, FONT, LH)
-		var v := int(params[i])
-		var s := ("+" if v >= 0 else "") + XMenu._group(v)
+		var v := XXiyouNumber.display_int(float(params[i]))
+		var s := ("+" if v >= 0 else "") + XXiyouNumber.grouped(v)
 		c.text(s, dx, r.position.y, dw, "right", change_color(v), FONT, LH, XUI.DIM.a if s == "+0" else 1.0)
 
 
@@ -122,7 +122,7 @@ static func _item_info(c: XMVCanvas, item: Dictionary, col_w: float) -> void:
 		if value == null or is_zero_approx(value):
 			c.text("---", dx, r.position.y, dw, "right", XUI.TEXT, FONT, LH, XUI.DIM.a)
 		else:
-			var s := ("+" if value > 0 else "") + XMenu._group(int(value)) + ("%" if i % 2 == 0 else "")
+			var s := ("+" if value > 0 else "") + (XMenu._group(int(value)) + "%" if i % 2 == 0 else XXiyouNumber.grouped(value))
 			c.text(s, dx, r.position.y, dw, "right", XUI.TEXT, FONT, LH)
 
 

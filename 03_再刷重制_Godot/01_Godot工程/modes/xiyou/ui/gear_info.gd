@@ -26,7 +26,9 @@ static func details(parent: Control, item: Dictionary, a: XActor = null) -> void
 	if req>0:text(parent,"需求等级：%d"%req)
 	var eff := XTianqiGear.effective_params(item)  # 期四装备八项（T104）：关着同 item.params
 	for i in range(8):
-		if int(eff[i])!=0:text(parent,"%s  %+d"%[XMenu.PARAM_NAMES[i],int(eff[i])])
+		var value := XXiyouNumber.display_int(float(eff[i]))
+		if value != 0.0:
+			text(parent, "%s  %s%s" % [XMenu.PARAM_NAMES[i], "+" if value >= 0.0 else "", XXiyouNumber.integer(value)])
 	for suit_id in item.get("equipment",{}).get("suits",[]):
 		var suit := XDB.rec("EquipSuits",int(suit_id))
 		if suit.is_empty():continue
@@ -42,7 +44,7 @@ static func bonus_text(b: Dictionary) -> String:
 		var labels: Array={"param":XMenu.PARAM_NAMES,"xparam":XNAMES,"sparam":SNAMES,"bResult":["队伍经验","队伍精魂","队伍掉率"]}[group]
 		for i in range(labels.size()):
 			var plus := float(b[group+"Plus"][i]);var rate := float(b[group+"Rate"][i])
-			if plus!=0:parts.append("%s %s%s%s"%[labels[i],"+" if plus>0 else "",number(plus),"" if group=="param" else "%"])
+			if plus!=0:parts.append("%s %s%s%s"%[labels[i],"+" if plus>0 else "",flat_bonus(plus) if group == "param" else number(plus),"" if group=="param" else "%"])
 			if rate!=1:parts.append("%s ×%s"%[labels[i],number(rate)])
 	for id in b.skills:
 		var skill := XDB.rec("Skills",int(id))
@@ -52,6 +54,11 @@ static func bonus_text(b: Dictionary) -> String:
 	for id in b.statesResist:
 		parts.append("免疫 "+str(XDB.rec("States",int(id)).get("name",id)))
 	return "、".join(parts) if not parts.is_empty() else "无额外加成"
+
+static func flat_bonus(value: float) -> String:
+	var large := XXiyouNumber.large(value)
+	return large if large != "" else number(value)
+
 
 static func number(value: float) -> String:
 	return str(roundi(value)) if is_equal_approx(value,float(roundi(value))) else str(value)

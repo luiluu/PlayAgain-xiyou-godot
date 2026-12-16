@@ -243,8 +243,12 @@ func _paint_info(c: XMVCanvas) -> void:
 	# 数据两列：左列地点等，右列存档容量
 	var cw := floorf(w / 2.0)
 	var left := ["location", "save count", "playtime", "gold count", "variable 20", "variable 206"]
+	var canvas_font := c.font
+	if not XSave._is_tianqi_data(d):
+		c.font = GameFont.xiyou()
 	for i in range(left.size()):
 		_data_row(c, d, str(left[i]), 0, DATA_Y + i * LH, cw - 6)
+	c.font = canvas_font
 	_data_row(c, d, "file size", cw, DATA_Y, cw - 6)
 	var line := save_line(d)
 	if line != "":
@@ -297,14 +301,16 @@ func _data_row(c: XMVCanvas, d: Dictionary, kind: String, dx: float, dy: float, 
 			c.text(playtime(float(d.playSeconds)), x, dy, tw, "right", XUI.TEXT, 20, LH)
 		"gold count":
 			c.text(plugin("Gold Count", "%1:").replace("%1", str(XDB.system().get("currencyUnit", ""))), x, dy, tw, "left", XUI.SYSTEM, 20, LH)
-			c.text(XMenu._group(int(d.gold)), x, dy, tw, "right", XUI.TEXT, 20, LH)
+			c.text(XXiyouNumber.grouped(int(d.gold), XSave._is_tianqi_data(d)), x, dy, tw, "right", XUI.TEXT, 20, LH)
 		"variable 20", "variable 206":
 			var id := int(kind.get_slice(" ", 1))
 			var vname := RegEx.create_from_string("<<(.*?)>>").sub(str(XDB.system().variables[id]), "")
 			var t := XMVText.new(XMVText.convert_escapes("\\c[16]" + vname), x, dy + 3, tw, 20)
 			t.run()
 			XMVText.paint(c, t.glyphs)
-			c.text(XMenu._group(int(d.variables.get(str(id), 0))), x, dy, tw, "right", XUI.TEXT, 20, LH)
+			var value := int(d.variables.get(str(id), 0))
+			var number := XXiyouNumber.grouped(value, XSave._is_tianqi_data(d)) if id == XState.ECO_SCORE_VAR else XMenu._group(value)
+			c.text(number, x, dy, tw, "right", XUI.TEXT, 20, LH)
 		"file size":
 			c.text(plugin("File Size", "存档容量：%1KB").get_slice("：", 0) + "：" + file_size(slot()), x, dy, tw, "center", XUI.TEXT, 20, LH)
 

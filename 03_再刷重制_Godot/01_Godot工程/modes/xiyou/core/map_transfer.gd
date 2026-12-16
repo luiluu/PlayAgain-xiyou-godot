@@ -185,6 +185,9 @@ static func quality(item: Dictionary) -> int:
 
 ## formatHp：万/亿/兆/京，保留两位小数后去掉多余的 0
 static func format_hp(hp: float) -> String:
+	var large := XXiyouNumber.scientific_override(hp)
+	if large != "":
+		return large
 	var units := ["", "万", "亿", "兆", "京"]
 	var i := 0
 	while hp >= 10000 and i < units.size() - 1:

@@ -296,10 +296,10 @@ func _costs(a: XActor, s: Dictionary) -> Array:
 	if c.tp > 0:
 		out.append({"text": "%sTP" % XMenu._group(c.tp), "color": XUI.text_color(29), "icon": 1268})
 	if c.mp > 0:
-		out.append({"text": "%sMP" % XMenu._group(c.mp), "color": XUI.text_color(23), "icon": 1269})
+		out.append({"text": "%sMP" % XXiyouNumber.grouped(c.mp), "color": XUI.text_color(23), "icon": 1269})
 	var hp := XBattleLogic.skill_hp_cost(a, s)
 	if hp > 0:
-		out.append({"text": "%sHP" % XMenu._group(hp), "color": XUI.text_color(18), "icon": 1266})
+		out.append({"text": "%sHP" % XXiyouNumber.grouped(hp), "color": XUI.text_color(18), "icon": 1266})
 	var custom := custom_cost_row(s, XUI.FONT_SIZE)
 	if not custom.is_empty():
 		out.append(custom)

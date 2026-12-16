@@ -55,6 +55,8 @@ var hp_number := 0.0      # _hp_data[6]
 var shake := 0            # _hp_data[7]
 var flow := 0.0           # 蓝红条的流动偏移（_hp_meter_*Flow[3]）
 var ended_flag := false   # $gameTemp._battler_bhp_temp[2]
+var _large_text := ""
+var _number_option := true
 var digits: Array = []    # 当前数字字符串拆成的字符
 var first_frame := true
 var _temp_target = null
@@ -358,6 +360,8 @@ func step() -> void:
 		else:
 			hp_number = maxf(hp_number - n, hp)
 		_refresh_number()
+	elif not XTianqi.active(XState.current) and _number_option != XConfig.flag(XXiyouNumber.KEY):
+		_refresh_number()
 	if str(params().get("受伤是否震动头像", "true")) == "true" and shake > 0:
 		shake -= 1
 		position.y = -3.0 + _base_y + floorf(_rng.randf() * 6.0)
@@ -523,6 +527,9 @@ func _refresh_identity() -> void:
 
 ## 数字字符串（单位、小数位规则同原版）
 static func format_number(value: float) -> String:
+	var large := XXiyouNumber.scientific_override(value)
+	if large != "":
+		return large
 	var unit := 0
 	var shown := value
 	for i in range(UNIT_THRESHOLDS.size() - 1, -1, -1):
@@ -556,12 +563,17 @@ static func _to_fixed(x: float, places: int) -> String:
 
 
 func _refresh_number() -> void:
+	_large_text = ""
+	_number_option = XConfig.flag(XXiyouNumber.KEY)
 	if str(params().get("是否显示生命数值", "true")) != "true":
 		digits = []
 		return
 	var limit := int(_num("生命数值最大显示位", 6.0))
-	var text := format_number(hp_number)
+	_large_text = XXiyouNumber.scientific_override(hp_number)
 	digits = []
+	if _large_text != "":
+		return
+	var text := format_number(hp_number)
 	for i in range(mini(text.length(), limit)):
 		digits.append(text[i])
 
@@ -616,7 +628,18 @@ func _draw() -> void:
 	if _face_tex != null:
 		draw_texture(_face_tex, Vector2(_num("平移-头像 X", -50.0), _num("平移-头像 Y", 10.0)), col)
 	var n := _tex("bosshp", str(params().get("资源-生命数值", "")))
-	if n != null:
+	if _large_text != "":
+		var font := XUI.font()
+		var nx := _num("平移-生命数值 X", 460.0)
+		var frame_width := float(a.get_width()) if a != null else 507.0
+		var width := clampf(frame_width - nx - 10.0, 1.0, 20.0 * _num("生命数值最大显示位", 6.0))
+		var fs := 22
+		var measured := font.get_string_size(_large_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		fs = maxi(1, floori(fs * minf(1.0, width / maxf(measured, 1.0))))
+		var pos := Vector2(nx, _num("平移-生命数值 Y", 32.0) + font.get_ascent(fs))
+		draw_string_outline(font, pos, _large_text, HORIZONTAL_ALIGNMENT_RIGHT, int(width), fs, 2, Color(0, 0, 0, col.a))
+		draw_string(font, pos, _large_text, HORIZONTAL_ALIGNMENT_RIGHT, int(width), fs, col)
+	elif n != null:
 		var w := float(n.get_width()) / DIGIT_FRAMES
 		var h := float(n.get_height())
 		var nx := _num("平移-生命数值 X", 460.0)

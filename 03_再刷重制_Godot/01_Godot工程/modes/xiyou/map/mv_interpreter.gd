@@ -124,9 +124,21 @@ func run() -> void:
 		return
 	if _depth == 0 and not parallel:
 		if receipt != null and not receipt.rows.is_empty():
-			host.toast("宝箱收获：<br>" + "<br>".join(PackedStringArray(receipt.rows.map(func(r): return "%s ×%d" % [str(r.name).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;"), int(r.amount)]))))
+			var tianqi := XTianqi.active(state())
+			var lines: Array = receipt.rows.map(func(row): return _receipt_line(row, tianqi))
+			host.toast("宝箱收获：<br>" + "<br>".join(PackedStringArray(lines)))
 		XDungeon.event_finished(state())
 	finished.emit()
+
+
+static func _receipt_line(row: Dictionary, tianqi: bool) -> String:
+	var name := str(row.name).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;")
+	var amount := int(row.amount)
+	if str(row.key).begins_with("gold:"):
+		var large := XXiyouNumber.large(amount, tianqi)
+		if large != "":
+			return "%s %s" % [name, large]
+	return "%s ×%d" % [name, amount]
 
 
 ## 推进到下一个请求并等它处理完；本列表执行完返回 false。

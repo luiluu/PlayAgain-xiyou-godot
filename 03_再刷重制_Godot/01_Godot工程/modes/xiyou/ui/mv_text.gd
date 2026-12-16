@@ -49,7 +49,7 @@ static func convert_escapes(raw: String) -> String:
 	s = s.replace(ESC + ESC, "\\")
 	var st := XState.current
 	for _i in range(2):
-		s = _sub(s, "(?i)\u001bV\\[(\\d+)\\]", func(g): return str(int(st.variable(int(g)))) if st else "0")
+		s = _sub(s, "(?i)\u001bV\\[(\\d+)\\]", func(g): return XXiyouNumber.message_variable(st, int(g)))
 	s = _sub(s, "(?i)\u001bN\\[(\\d+)\\]", func(g): return _actor_name(int(g)))
 	s = _sub(s, "(?i)\u001bP\\[(\\d+)\\]", func(g):
 		if st and int(g) >= 1 and int(g) <= st.party.size():

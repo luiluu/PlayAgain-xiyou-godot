@@ -35,6 +35,7 @@ const DEFAULTS := {"MapXy": false, "codexSmartAI": true, "alwaysDash": true, "co
 	"codexRecordCollapsed": false,  # 新界面伤害统计收成一行（T267 起，T273 并进设置；XDamageRecord）：默认展开
 	"codexUiMotion": -1,  # 新界面「界面动效」：-1 没选过（省电模式按简化，否则全部）、0 全部、1 简化、2 关（XUiSkin.motion()）
 	"codexEncounterTarget": 0,  # 重制新增「定向遇怪」（O-384，XEncounterTarget）：0 关、1 罕见……5 亘古未有  # 重制新增「进战斗默认自动」（O-383，XBattleScene.AUTO_DEFAULT）：开了每场战斗开局自动按钮就是开
+	XXiyouNumber.KEY: true,  # 西游档「大数显示」默认科学计数法
 	"codexPartyFormation": 0}  # 重制新增「战斗站位」（O-473，XPartyFormation）：0 两排错开（默认）、1 菱形、2 原版竖排
 const VOLUMES := ["bgmVolume", "bgsVolume", "meVolume", "seVolume"]
 ## 消息提醒（installV019UsabilityRuntime NOTICE 顺序＋技能升级通告）：[键, 名字, 说明]
@@ -134,7 +135,7 @@ static func ensure_loaded() -> void:
 					_values[key] = XScreenScale.saved_value(data)
 					if data.get(XScreenScale.CHOSEN_KEY) == true:
 						_values[XScreenScale.CHOSEN_KEY] = true
-				elif key == "codexSkillLevelNotice" or key == "codexPowerEnabled" or key == "codexBossStatusPanel" or key == "codexRingStyle":
+				elif key == "codexSkillLevelNotice" or key == "codexPowerEnabled" or key == "codexBossStatusPanel" or key == "codexRingStyle" or key == XXiyouNumber.KEY:
 					# installCombatPowerRuntime applyData：只有存成 false 才关
 					_values[key] = not (data.get(key) is bool and data[key] == false)
 				else:
