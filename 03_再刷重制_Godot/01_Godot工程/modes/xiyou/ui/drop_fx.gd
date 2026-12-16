@@ -77,6 +77,9 @@ var _debug_frozen := false
 var _pending_t4_queue: Array = []       # 第 4 档停住期间新来的第 4 档排队，按掉后顺播
 var _pending_low_entries: Array = []    # 演出期间新来的低档合并排队，按掉后转顶部小条
 var _dismiss_swallow_until_ms := 0      # 点掉第 4 档后短时吞掉残余触摸抬起／模拟鼠标事件
+var _swallow_t23_touch_index := -1      # 第 2/3 档被触屏模拟鼠标收掉后，等待吃掉同一次按压的配对触屏按下（index 0）
+var _swallow_t23_emu_mouse := false     # 防御：若触屏按下先于模拟鼠标左键到达，吃掉同帧配对模拟鼠标左键按下
+var _swallow_t23_frame := -1            # 配对吞吐发起帧号，跨帧未等到自动清零，绝不残留
 var _last_scene_id := 0                 # 记录当前场景实例 ID，切场景时兜底立刻恢复 BGM
 
 ## 顶部挂机/仅横幅小条独立队列（绝不阻塞主流程，逐条顺滑展示，积压自动合并）
@@ -118,6 +121,7 @@ static func reset_runtime() -> void:
 			node._pending_t4_queue.clear()
 			node._pending_low_entries.clear()
 			node._dismiss_swallow_until_ms = 0
+			node._clear_t23_pair_swallow()
 			node.debug_clear()
 
 
@@ -1009,6 +1013,7 @@ func _start_presentation(tier: int, item: Dictionary, extras: Array, mode: int, 
 	_active = true
 	_debug_frozen = false
 	_dismiss_swallow_until_ms = 0
+	_clear_t23_pair_swallow()
 	_tier = tier
 	_mode = mode
 	_is_hangup = false
@@ -1043,8 +1048,15 @@ func _start_presentation(tier: int, item: Dictionary, extras: Array, mode: int, 
 	stage.prepare_item(item, extras, _can_flash_now(mode))
 	visible = true
 	stage.mouse_filter = Control.MOUSE_FILTER_STOP if tier == 4 else Control.MOUSE_FILTER_IGNORE
+	# R3（P2-R2-1）：第 2、3 档只在手动战斗胜利结算（battle_victory）才拦输入支持跳过；
+	# 地图、菜单、仓库、开箱、合成等其它来源一律不拦任何输入，让它自己播完；第 4 档行为不变。
+	var needs_input := (tier == 4) or ((tier == 2 or tier == 3) and source == "battle_victory")
+	if needs_input:
+		var parent := get_parent()
+		if parent != null and parent.is_node_ready() and get_index() != parent.get_child_count() - 1:
+			parent.move_child(self, -1)
 	set_process(true)
-	set_process_input(tier >= 2)
+	set_process_input(needs_input)
 	_step_audio_cues()
 	stage.queue_redraw()
 
@@ -1081,20 +1093,42 @@ func _pop_next_ticker() -> void:
 	_play_ticker_audio(_ticker_tier)
 
 
+func _can_t23_skip_source() -> bool:
+	return (_tier == 2 or _tier == 3) and _source == "battle_victory"
+
+
+func _has_t23_pair_swallow() -> bool:
+	return _swallow_t23_touch_index >= 0 or _swallow_t23_emu_mouse
+
+
+func _clear_t23_pair_swallow() -> void:
+	_swallow_t23_touch_index = -1
+	_swallow_t23_emu_mouse = false
+	_swallow_t23_frame = -1
+
+
 func _is_skip_input_t23(event: InputEvent) -> bool:
 	if event is InputEventKey:
 		var ke := event as InputEventKey
 		if not ke.pressed or ke.echo:
 			return false
+		# R3：ESC 永远归下层，即使 InputMap 把 ESC 绑在 ui_cancel 上也绝不拦截
+		if ke.keycode == KEY_ESCAPE or ke.physical_keycode == KEY_ESCAPE:
+			return false
 		# 编辑框有输入焦点时，不把普通打字键（如 X／K／Z／J／空格）当跳过键吃掉
-		if ke.unicode != 0 and ke.keycode != KEY_ENTER and ke.keycode != KEY_KP_ENTER and ke.keycode != KEY_ESCAPE:
+		if ke.unicode != 0 and ke.keycode != KEY_ENTER and ke.keycode != KEY_KP_ENTER:
 			var vp := get_viewport()
 			var focus := vp.gui_get_focus_owner() if vp != null else null
 			if (focus is LineEdit and (focus as LineEdit).editable) or (focus is TextEdit and (focus as TextEdit).editable):
 				return false
 		if event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_cancel") or event.is_action_pressed("ui_page_down"):
 			return true
-		return ke.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_Z, KEY_J, KEY_ESCAPE, KEY_X, KEY_K, KEY_INSERT, KEY_KP_0, KEY_PAGEDOWN]
+		return ke.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_Z, KEY_J, KEY_X, KEY_K, KEY_INSERT, KEY_KP_0, KEY_PAGEDOWN]
+	if event is InputEventAction:
+		var act := event as InputEventAction
+		if not act.pressed:
+			return false
+		return act.action == "ui_accept" or act.action == "ui_cancel" or act.action == "ui_page_down"
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		return mb.pressed and (mb.button_index == MOUSE_BUTTON_LEFT or mb.button_index == MOUSE_BUTTON_RIGHT)
@@ -1111,8 +1145,44 @@ func _is_skip_input_t23(event: InputEvent) -> bool:
 func _input(event: InputEvent) -> void:
 	if _debug_frozen:
 		return
-	# P3-1：点掉第 4 档后短时吞掉同一次点按的释放与模拟鼠标事件，避免漏给下层 _unhandled_input（仅第 4 档生效）
 	if not _active:
+		# R3（P2-R2-2）：第 2/3 档跳过若由触屏模拟鼠标触发，把同一次按压的配对事件吃干净，不能漏给下层虚拟按键；不开 180ms 窗口
+		if _has_t23_pair_swallow():
+			var cur_frame := Engine.get_process_frames()
+			if cur_frame > _swallow_t23_frame:
+				_clear_t23_pair_swallow()
+				if _dismiss_swallow_until_ms == 0:
+					set_process_input(false)
+			elif _swallow_t23_touch_index >= 0 and event is InputEventScreenTouch:
+				var st := event as InputEventScreenTouch
+				if st.pressed and st.index == _swallow_t23_touch_index:
+					XKeyMap.handled(self)
+					_clear_t23_pair_swallow()
+					if _dismiss_swallow_until_ms == 0:
+						set_process_input(false)
+						if not _ticker_active and _direct_items.is_empty():
+							visible = false
+							if not _bgm_restoring:
+								set_process(false)
+					return
+			elif _swallow_t23_emu_mouse and event is InputEventMouseButton:
+				var mb := event as InputEventMouseButton
+				if mb.pressed and mb.device == InputEvent.DEVICE_ID_EMULATION and mb.button_index == MOUSE_BUTTON_LEFT:
+					XKeyMap.handled(self)
+					_clear_t23_pair_swallow()
+					if _dismiss_swallow_until_ms == 0:
+						set_process_input(false)
+						if not _ticker_active and _direct_items.is_empty():
+							visible = false
+							if not _bgm_restoring:
+								set_process(false)
+					return
+			elif (event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).device != InputEvent.DEVICE_ID_EMULATION) \
+				or (event is InputEventKey and (event as InputEventKey).pressed):
+				_clear_t23_pair_swallow()
+				if _dismiss_swallow_until_ms == 0:
+					set_process_input(false)
+		# P3-1：点掉第 4 档后短时吞掉同一次点按的释放与模拟鼠标事件，避免漏给下层 _unhandled_input（仅第 4 档生效）
 		if _dismiss_swallow_until_ms > 0 and Time.get_ticks_msec() <= _dismiss_swallow_until_ms:
 			if event is InputEventScreenTouch or event is InputEventMouseButton or event is InputEventKey or event is InputEventJoypadButton:
 				XKeyMap.handled(self)
@@ -1138,14 +1208,24 @@ func _input(event: InputEvent) -> void:
 		if _t >= _can_skip_at or fast_key:
 			confirm_dismiss()
 		return
-	if _tier == 2 or _tier == 3:
-		# P2-R1-2：第 2、3 档未到可跳时刻不拦截任何输入（护住 922 等场景的 ESC／ENTER）；
-		# 到可跳时刻后只认确定／取消／快进／点屏按下，吃掉这一次并快收，不开尾事件吞吐（仅第 4 档吞吐）
+	if _can_t23_skip_source():
+		# R3（P2-R2-1／P2-R2-2）：第 2、3 档只在手动战斗胜利结算且到可跳时刻后跳过；
+		# ESC 永远归下层；触屏模拟鼠标产生的那一对按下事件都吃干净，不开 180ms 尾事件吞吐。
 		if _t < _can_skip_at:
 			return
 		if not _is_skip_input_t23(event):
 			return
 		XKeyMap.handled(self)
+		if event is InputEventMouseButton:
+			var mb := event as InputEventMouseButton
+			if mb.device == InputEvent.DEVICE_ID_EMULATION and mb.button_index == MOUSE_BUTTON_LEFT:
+				_swallow_t23_touch_index = 0
+				_swallow_t23_frame = Engine.get_process_frames()
+		elif event is InputEventScreenTouch:
+			var st := event as InputEventScreenTouch
+			if st.index == 0 and bool(ProjectSettings.get_setting("input_devices/pointing/emulate_mouse_from_touch", true)):
+				_swallow_t23_emu_mouse = true
+				_swallow_t23_frame = Engine.get_process_frames()
 		confirm_dismiss()
 
 
@@ -1178,9 +1258,15 @@ func _finish_presentation(suppress_queue := false) -> void:
 			_pending_low_entries.clear()
 			lows.sort_custom(func(a, b): return int(a.tier) > int(b.tier))
 			_enqueue_ticker(int(lows[0].tier), lows[0].item, maxi(0, lows.size() - 1))
-	var swallowing := was_t4 and _dismiss_swallow_until_ms > Time.get_ticks_msec()
-	if swallowing:
+	var swallowing_t4 := was_t4 and _dismiss_swallow_until_ms > Time.get_ticks_msec()
+	var swallowing_t23_pair := (not was_t4) and _has_t23_pair_swallow()
+	if swallowing_t4:
 		stage.mouse_filter = Control.MOUSE_FILTER_STOP
+		set_process_input(true)
+		set_process(true)
+		stage.queue_redraw()
+	elif swallowing_t23_pair:
+		stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		set_process_input(true)
 		set_process(true)
 		stage.queue_redraw()
@@ -1209,9 +1295,16 @@ func _process(_delta: float) -> void:
 			if _active:
 				_pending_t4_queue.clear()
 				_pending_low_entries.clear()
+				_clear_t23_pair_swallow()
 				_finish_presentation(true)
 		elif _last_scene_id == 0 and cur_sid != 0:
 			_last_scene_id = cur_sid
+
+	# R3：第 2/3 档触屏模拟鼠标配对事件跨帧兜底清理，绝不残留拦截
+	if _has_t23_pair_swallow() and not _active and Engine.get_process_frames() > _swallow_t23_frame:
+		_clear_t23_pair_swallow()
+		if _dismiss_swallow_until_ms == 0:
+			set_process_input(false)
 
 	# P3-1：吞触摸窗口到期后还原输入透传
 	if _dismiss_swallow_until_ms > 0 and not _active and Time.get_ticks_msec() > _dismiss_swallow_until_ms:
@@ -1238,7 +1331,7 @@ func _process(_delta: float) -> void:
 		_step_audio_cues()
 		if _tier == 4 and _is_fast_forward(XState.current):
 			confirm_dismiss()
-		elif (_tier == 2 or _tier == 3) and _t >= _can_skip_at and _is_fast_forward(XState.current):
+		elif _can_t23_skip_source() and _t >= _can_skip_at and _is_fast_forward(XState.current):
 			confirm_dismiss()
 		elif _tier == 4 and _t >= 1.72:
 			_waiting_input = true
@@ -1269,7 +1362,7 @@ func _process(_delta: float) -> void:
 
 	if _active or _ticker_active:
 		stage.queue_redraw()
-	elif _direct_items.is_empty() and _dismiss_swallow_until_ms == 0:
+	elif _direct_items.is_empty() and _dismiss_swallow_until_ms == 0 and not _has_t23_pair_swallow():
 		visible = false
 		if not _bgm_restoring:
 			set_process(false)
@@ -1278,6 +1371,7 @@ func _process(_delta: float) -> void:
 ## 供截图与专项测试确定性定位到任意时刻与模式
 func debug_seek(tier: int, item: Dictionary, t_sec: float, extras := [], is_hangup := false, forced_mode := 0) -> void:
 	_debug_frozen = true
+	_clear_t23_pair_swallow()
 	visible = true
 	set_process(false)
 	set_process_input(false)
@@ -1311,6 +1405,7 @@ func debug_clear() -> void:
 	_pending_t4_queue.clear()
 	_pending_low_entries.clear()
 	_dismiss_swallow_until_ms = 0
+	_clear_t23_pair_swallow()
 	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
 	set_process(false)

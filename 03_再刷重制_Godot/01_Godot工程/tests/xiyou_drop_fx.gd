@@ -447,12 +447,17 @@ func _run() -> void:
 	await _frames(1)
 	check("p3_1_touch_swallow_window_active_after_t4_dismiss", fx._dismiss_swallow_until_ms > 0)
 
-	# 11b. R2-2（P2-R1-2）：第 2、3 档未到可跳时刻不拦截 ESC／ENTER／点屏；到可跳时刻后认确定／取消／点击跳过并吃掉这一次；触摸尾事件吞吐只在第 4 档生效
+	# 11b. R2／R3（P2-R1-2／P2-R2-1／P2-R2-2）：
+	# - 第 2、3 档跳过仅在手动战斗胜利（battle_victory）且到可跳时刻后生效；
+	# - 地图、菜单、仓库、开箱、合成等非 battle_victory 来源一律不拦任何输入，让它自己播完；
+	# - ESC 永远归下层（即使在 battle_victory 第 2、3 档到可跳时刻也不拦 ESC）；
+	# - 触屏模拟鼠标下第 2、3 档吃净模拟鼠标左键＋同指触屏按下那一对事件，不开 180ms 窗口，后续新按压正常透传；
+	# - 第 4 档行为不变（含 180ms 尾事件吞吐）。
 	var probe := _InputProbe.new()
 	add_child(probe)
 	await _frames(1)
 
-	# 第 2 档：未到 0.25s 时，ESC 和 ENTER 透传给下层，不跳过
+	# 11b-1) 第 2 档（battle_victory）：未到 0.25s 时，ESC 和 ENTER 均透传给下层，不跳过
 	XDropFx.reset_runtime()
 	probe.reset()
 	fx._start_presentation(2, tree, [], 0, "battle_victory")
@@ -469,26 +474,30 @@ func _run() -> void:
 	check("r2_2_t2_before_skip_time_no_intercept", fx._active and fx._tier == 2 and probe.keys.has(KEY_ESCAPE) and probe.keys.has(KEY_ENTER),
 		[fx._active, fx._tier, probe.keys])
 
-	# 第 2 档：到 0.25s 后，非确认/取消键（如右方向键）不拦截不跳过；按确定键（ENTER）立刻跳过并吃掉这一次，且不开尾事件吞吐
+	# 11b-2) 第 2 档（battle_victory）：到 0.25s 后，方向键与 ESC 永远归下层（不跳过、不拦截）；按 ENTER 立刻跳过并只吃掉这一次
 	probe.reset()
 	fx._t = 0.30
 	var ev_right := InputEventKey.new()
 	ev_right.keycode = KEY_RIGHT
 	ev_right.pressed = true
 	vp.push_input(ev_right)
+	var ev_esc_late := InputEventKey.new()
+	ev_esc_late.keycode = KEY_ESCAPE
+	ev_esc_late.pressed = true
+	Input.parse_input_event(ev_esc_late)
 	await _frames(1)
-	var right_passed := fx._active and probe.keys.has(KEY_RIGHT)
+	var non_skip_passed := fx._active and probe.keys.has(KEY_RIGHT) and probe.input_keys.has(KEY_ESCAPE) and probe.keys.has(KEY_ESCAPE)
 	probe.reset()
 	var ev_enter2 := InputEventKey.new()
 	ev_enter2.keycode = KEY_ENTER
 	ev_enter2.pressed = true
 	vp.push_input(ev_enter2)
 	await _frames(1)
-	check("r2_2_t2_after_skip_time_skips_accept_only_no_tail_swallow",
-		right_passed and not fx._active and not probe.keys.has(KEY_ENTER) and fx._dismiss_swallow_until_ms == 0,
-		[right_passed, fx._active, probe.keys, fx._dismiss_swallow_until_ms])
+	check("r3_t2_victory_esc_passes_and_accept_skips_once",
+		non_skip_passed and not fx._active and not probe.keys.has(KEY_ENTER) and fx._dismiss_swallow_until_ms == 0,
+		[non_skip_passed, fx._active, probe.input_keys, probe.keys, fx._dismiss_swallow_until_ms])
 
-	# 第 3 档：未到 0.40s 不拦截点屏；到 0.40s 后点屏按下立即跳过并吃掉，紧随的触摸抬起尾事件不吞（正常透传给下层）
+	# 11b-3) 第 3 档（battle_victory）：到 0.40s 后 ESC 依然归下层；未到 0.40s 不拦点屏
 	XDropFx.reset_runtime()
 	probe.reset()
 	fx._start_presentation(3, elem_king, [], 0, "battle_victory")
@@ -499,42 +508,241 @@ func _run() -> void:
 	vp.push_input(t3_early)
 	await _frames(1)
 	var t3_early_ok := fx._active and probe.touch_downs == 1
-
 	probe.reset()
-	fx._t = 0.45
-	var t3_down := InputEventScreenTouch.new()
-	t3_down.pressed = true
-	t3_down.position = Vector2(200, 200)
-	vp.push_input(t3_down)
+	fx._t = 0.50
+	var ev_esc_t3 := InputEventKey.new()
+	ev_esc_t3.keycode = KEY_ESCAPE
+	ev_esc_t3.pressed = true
+	Input.parse_input_event(ev_esc_t3)
 	await _frames(1)
-	var t3_dismissed_ok := not fx._active and probe.touch_downs == 0 and fx._dismiss_swallow_until_ms == 0
-	var t3_up := InputEventScreenTouch.new()
-	t3_up.pressed = false
-	t3_up.position = Vector2(200, 200)
-	vp.push_input(t3_up)
-	await _frames(1)
-	check("r2_2_t3_touch_skip_and_no_tail_swallow",
-		t3_early_ok and t3_dismissed_ok and probe.touch_ups == 1,
-		[t3_early_ok, t3_dismissed_ok, probe.touch_downs, probe.touch_ups, fx._dismiss_swallow_until_ms])
+	check("r3_t3_victory_early_touch_and_late_esc_pass_through",
+		t3_early_ok and fx._active and probe.input_keys.has(KEY_ESCAPE) and probe.keys.has(KEY_ESCAPE),
+		[t3_early_ok, fx._active, probe.input_keys, probe.keys])
+	fx.debug_clear()
 
-	# 第 4 档：按掉后触摸尾事件吞吐照旧生效（下层收不到抬起）
+	# 11b-4) R3（P2-R2-1）：非 battle_victory 来源（direct／treasure／craft）拿到第 2、3 档，一律不拦任何输入，自己播完
+	var non_victory_ok := true
+	var non_victory_detail := []
+	for nv_case in [[2, tree, "direct"], [3, elem_king, "direct"], [2, tree, "treasure"], [3, elem_king, "craft"]]:
+		XDropFx.reset_runtime()
+		probe.reset()
+		fx._start_presentation(int(nv_case[0]), nv_case[1], [], 0, str(nv_case[2]))
+		fx._t = 0.60  # 超过 0.25s／0.40s
+		var nv_esc := InputEventKey.new()
+		nv_esc.keycode = KEY_ESCAPE
+		nv_esc.pressed = true
+		Input.parse_input_event(nv_esc)
+		var nv_ent := InputEventKey.new()
+		nv_ent.keycode = KEY_ENTER
+		nv_ent.pressed = true
+		Input.parse_input_event(nv_ent)
+		var nv_mb := InputEventMouseButton.new()
+		nv_mb.button_index = MOUSE_BUTTON_LEFT
+		nv_mb.pressed = true
+		nv_mb.position = Vector2(240, 240)
+		Input.parse_input_event(nv_mb)
+		var nv_st := InputEventScreenTouch.new()
+		nv_st.index = 0
+		nv_st.pressed = true
+		nv_st.position = Vector2(240, 240)
+		Input.parse_input_event(nv_st)
+		var nv_st_up := InputEventScreenTouch.new()
+		nv_st_up.index = 0
+		nv_st_up.pressed = false
+		nv_st_up.position = Vector2(240, 240)
+		Input.parse_input_event(nv_st_up)
+		await _frames(1)
+		var case_ok := fx._active and not fx.is_processing_input() \
+			and probe.input_keys.has(KEY_ESCAPE) and probe.input_keys.has(KEY_ENTER) \
+			and probe.input_real_mouse_downs >= 1 and probe.input_touch_downs >= 1
+		if not case_ok:
+			non_victory_ok = false
+			non_victory_detail.append([nv_case[0], nv_case[2], fx._active, fx.is_processing_input(), probe.input_keys, probe.input_real_mouse_downs, probe.input_touch_downs])
+	check("r3_t23_non_victory_never_intercepts_any_input", non_victory_ok, non_victory_detail)
+	fx.debug_clear()
+
+	# 11b-5) R3（P2-R2-1）：真实复现 xiyou_gear_search 的 escape_closes 场景（先 gain_gear 拿到神话装备触发第 3 档，超过 0.40s 后按 ESC 关检索面板）
+	XDropFx.reset_runtime()
+	XGearSearch.reset_session()
+	var gs_state := XState.new_game(3, 1, [8, 9, 10])
+	gs_state.gear.clear()
+	gs_state.gain_gear("armor", 8013, 1)  # 第 3 档元素之王的赐福 → _queue_direct → direct 演出
+	var gs_page := XItemScene.new()
+	add_child(gs_page)
+	await _frames(2)
+	# 推进直接入包合并窗口，确保第 3 档演出已经启动并超过 0.40s
+	if not XDropFx._direct_items.is_empty():
+		XDropFx._direct_timer = 0.0
+		fx._process(0.016)
+	fx._t = 0.65
+	var gs_fx_running := fx._active and fx._tier == 3 and fx._source == "direct"
+	gs_page.open_search()
+	await _frames(2)
+	var gs_opened := gs_page.search_panel != null
+	var gs_esc := InputEventKey.new()
+	gs_esc.keycode = KEY_ESCAPE
+	gs_esc.pressed = true
+	Input.parse_input_event(gs_esc)
+	await _frames(2)
+	check("r3_escape_closes_gear_search_during_direct_t3",
+		gs_fx_running and gs_opened and gs_page.search_panel == null and fx._active,
+		[gs_fx_running, gs_opened, gs_page.search_panel == null, fx._active])
+	gs_page.queue_free()
+	await _frames(2)
+	fx.debug_clear()
+	XState.current = s
+
+	# 11b-6) R3（P2-R2-2）：开启触屏模拟鼠标下，通过 Input.parse_input_event 发送真实点按，逐档检测第 2、3、4 档漏事件探针
+	var prev_emu := bool(ProjectSettings.get_setting("input_devices/pointing/emulate_mouse_from_touch", true))
+	ProjectSettings.set_setting("input_devices/pointing/emulate_mouse_from_touch", true)
+	Input.set_emulate_mouse_from_touch(true)
+
+	# 第 2 档（battle_victory）：真实点按跳过时，模拟鼠标左键＋index 0 触屏按下这一对都吃干净（下层 _input 均收 0），不开 180ms 窗口，后续第二次新点按正常透传
+	XDropFx.reset_runtime()
+	probe.reset()
+	fx._start_presentation(2, tree, [], 0, "battle_victory")
+	fx._t = 0.35
+	var emu_t2_down := InputEventScreenTouch.new()
+	emu_t2_down.index = 0
+	emu_t2_down.pressed = true
+	emu_t2_down.position = Vector2(260, 260)
+	Input.parse_input_event(emu_t2_down)
+	Input.flush_buffered_events()
+	var t2_pair_detail := [fx._active, fx._dismiss_swallow_until_ms, fx._has_t23_pair_swallow(), probe.input_emu_mouse_downs, probe.input_touch_downs, probe.emu_mouse_downs, probe.touch_downs]
+	var t2_pair_clean := (not fx._active) and fx._dismiss_swallow_until_ms == 0 and (not fx._has_t23_pair_swallow()) \
+		and probe.input_emu_mouse_downs == 0 and probe.input_touch_downs == 0 \
+		and probe.emu_mouse_downs == 0 and probe.touch_downs == 0
+	var emu_t2_up := InputEventScreenTouch.new()
+	emu_t2_up.index = 0
+	emu_t2_up.pressed = false
+	emu_t2_up.position = Vector2(260, 260)
+	Input.parse_input_event(emu_t2_up)
+	Input.flush_buffered_events()
+	await _frames(1)
+	# 第二次新点按必须 100% 透传给下层（验证没开 180ms 吞吐也没有残留拦截）
+	probe.reset()
+	var emu_t2_next := InputEventScreenTouch.new()
+	emu_t2_next.index = 0
+	emu_t2_next.pressed = true
+	emu_t2_next.position = Vector2(260, 260)
+	Input.parse_input_event(emu_t2_next)
+	var emu_t2_next_up := InputEventScreenTouch.new()
+	emu_t2_next_up.index = 0
+	emu_t2_next_up.pressed = false
+	emu_t2_next_up.position = Vector2(260, 260)
+	Input.parse_input_event(emu_t2_next_up)
+	Input.flush_buffered_events()
+	await _frames(1)
+	check("r3_emulated_touch_t2_eats_pair_cleanly_and_passes_next_tap",
+		t2_pair_clean and probe.input_emu_mouse_downs == 1 and probe.input_touch_downs == 1,
+		[t2_pair_clean, t2_pair_detail, probe.input_emu_mouse_downs, probe.input_touch_downs, fx._dismiss_swallow_until_ms])
+
+	# 第 3 档（battle_victory）：同上，真实点按跳过吃净模拟鼠标左键＋index 0 触屏按下，不开 180ms 窗口，后续第二次新点按正常透传
+	XDropFx.reset_runtime()
+	probe.reset()
+	fx._start_presentation(3, elem_king, [], 0, "battle_victory")
+	fx._t = 0.50
+	var emu_t3_down := InputEventScreenTouch.new()
+	emu_t3_down.index = 0
+	emu_t3_down.pressed = true
+	emu_t3_down.position = Vector2(280, 280)
+	Input.parse_input_event(emu_t3_down)
+	Input.flush_buffered_events()
+	var t3_pair_detail := [fx._active, fx._dismiss_swallow_until_ms, fx._has_t23_pair_swallow(), probe.input_emu_mouse_downs, probe.input_touch_downs, probe.emu_mouse_downs, probe.touch_downs]
+	var t3_pair_clean := (not fx._active) and fx._dismiss_swallow_until_ms == 0 and (not fx._has_t23_pair_swallow()) \
+		and probe.input_emu_mouse_downs == 0 and probe.input_touch_downs == 0 \
+		and probe.emu_mouse_downs == 0 and probe.touch_downs == 0
+	var emu_t3_up := InputEventScreenTouch.new()
+	emu_t3_up.index = 0
+	emu_t3_up.pressed = false
+	emu_t3_up.position = Vector2(280, 280)
+	Input.parse_input_event(emu_t3_up)
+	Input.flush_buffered_events()
+	await _frames(1)
+	probe.reset()
+	var emu_t3_next := InputEventScreenTouch.new()
+	emu_t3_next.index = 0
+	emu_t3_next.pressed = true
+	emu_t3_next.position = Vector2(280, 280)
+	Input.parse_input_event(emu_t3_next)
+	var emu_t3_next_up := InputEventScreenTouch.new()
+	emu_t3_next_up.index = 0
+	emu_t3_next_up.pressed = false
+	emu_t3_next_up.position = Vector2(280, 280)
+	Input.parse_input_event(emu_t3_next_up)
+	Input.flush_buffered_events()
+	await _frames(1)
+	check("r3_emulated_touch_t3_eats_pair_cleanly_and_passes_next_tap",
+		t3_pair_clean and probe.input_emu_mouse_downs == 1 and probe.input_touch_downs == 1,
+		[t3_pair_clean, t3_pair_detail, probe.input_emu_mouse_downs, probe.input_touch_downs, fx._dismiss_swallow_until_ms])
+
+	# 第 4 档（行为不变）：开启触屏模拟鼠标下，点按与抬起均被 180ms 吞吐吃净，下层 _input 和 _unhandled_input 全 0
 	XDropFx.reset_runtime()
 	probe.reset()
 	fx._start_presentation(4, spirit, [], 0, "craft")
 	fx._t = 1.85
-	var t4_down := InputEventScreenTouch.new()
-	t4_down.pressed = true
-	t4_down.position = Vector2(220, 220)
-	vp.push_input(t4_down)
+	var emu_t4_down := InputEventScreenTouch.new()
+	emu_t4_down.index = 0
+	emu_t4_down.pressed = true
+	emu_t4_down.position = Vector2(300, 300)
+	Input.parse_input_event(emu_t4_down)
 	await _frames(1)
-	var t4_up := InputEventScreenTouch.new()
-	t4_up.pressed = false
-	t4_up.position = Vector2(220, 220)
-	vp.push_input(t4_up)
+	var emu_t4_up := InputEventScreenTouch.new()
+	emu_t4_up.index = 0
+	emu_t4_up.pressed = false
+	emu_t4_up.position = Vector2(300, 300)
+	Input.parse_input_event(emu_t4_up)
 	await _frames(1)
-	check("r2_2_t4_tail_swallow_blocks_lower_touch_up",
-		not fx._active and fx._dismiss_swallow_until_ms > 0 and probe.touch_downs == 0 and probe.touch_ups == 0,
-		[fx._active, fx._dismiss_swallow_until_ms, probe.touch_downs, probe.touch_ups])
+	check("r3_emulated_touch_t4_unchanged_swallows_down_and_up",
+		not fx._active and fx._dismiss_swallow_until_ms > 0 \
+		and probe.input_emu_mouse_downs == 0 and probe.input_touch_downs == 0 and probe.input_touch_ups == 0 \
+		and probe.emu_mouse_downs == 0 and probe.touch_downs == 0 and probe.touch_ups == 0,
+		[fx._active, fx._dismiss_swallow_until_ms, probe.input_emu_mouse_downs, probe.input_touch_downs, probe.input_touch_ups])
+
+	# 11b-7) R3（P2-R2-2）：挂载真实 XTouchControls，开启触屏模拟鼠标，点在虚拟确定键上跳过第 2／3／4 档，确认虚拟键不误触（_touches 恒空、不发 ui_accept）
+	var prev_tc_path := XTouchControls.SETTINGS_PATH
+	var prev_tc_inst := XTouchControls.instance
+	var tmp_tc_path := "user://test_drop_fx_touch_%d.json" % Time.get_ticks_usec()
+	XTouchControls.SETTINGS_PATH = tmp_tc_path
+	var tc := XTouchControls.new()
+	add_child(tc)
+	await _frames(1)
+	var ok_pos: Vector2 = (tc.rects.get("ok", Rect2(1030, 520, 120, 120)) as Rect2).get_center()
+	var tc_ok := tc.hit(ok_pos) == "ok"
+	var tc_detail := [tc_ok, ok_pos, tc.hit(ok_pos)]
+	for tc_case in [[2, tree, 0.35, "battle_victory"], [3, elem_king, 0.50, "battle_victory"], [4, spirit, 1.85, "battle_victory"]]:
+		XDropFx.reset_runtime()
+		tc.release_all()
+		probe.reset()
+		fx._start_presentation(int(tc_case[0]), tc_case[1], [], 0, str(tc_case[3]))
+		fx._t = float(tc_case[2])
+		var tap_down := InputEventScreenTouch.new()
+		tap_down.index = 0
+		tap_down.pressed = true
+		tap_down.position = ok_pos
+		Input.parse_input_event(tap_down)
+		Input.flush_buffered_events()
+		var after_down_ok := (not fx._active) and tc._touches.is_empty() and probe.input_actions.is_empty()
+		var tap_up := InputEventScreenTouch.new()
+		tap_up.index = 0
+		tap_up.pressed = false
+		tap_up.position = ok_pos
+		Input.parse_input_event(tap_up)
+		Input.flush_buffered_events()
+		await _frames(1)
+		if not (after_down_ok and tc._touches.is_empty() and probe.input_actions.is_empty()):
+			tc_ok = false
+			tc_detail.append([tc_case[0], fx._active, tc._touches.duplicate(), probe.input_actions.duplicate()])
+	check("r3_emulated_touch_never_leaks_to_virtual_ok_button_t234", tc_ok, tc_detail)
+	tc.release_all()
+	tc.queue_free()
+	await _frames(1)
+	XTouchControls.SETTINGS_PATH = prev_tc_path
+	XTouchControls.instance = prev_tc_inst
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp_tc_path))
+
+	ProjectSettings.set_setting("input_devices/pointing/emulate_mouse_from_touch", prev_emu)
+	Input.set_emulate_mouse_from_touch(prev_emu)
 	probe.queue_free()
 
 	# 12. P2-3 BGM 压低后必须恢复专项（单次／连续两次／回升半路再来／中途退出／切场景）
@@ -713,14 +921,46 @@ func _finish() -> void:
 
 
 class _InputProbe extends Node:
+	var input_keys: Array = []
+	var input_actions: Array = []
+	var input_touch_downs := 0
+	var input_touch_ups := 0
+	var input_emu_mouse_downs := 0
+	var input_real_mouse_downs := 0
 	var keys: Array = []
 	var touch_downs := 0
 	var touch_ups := 0
+	var emu_mouse_downs := 0
+	var real_mouse_downs := 0
 
 	func reset() -> void:
+		input_keys.clear()
+		input_actions.clear()
+		input_touch_downs = 0
+		input_touch_ups = 0
+		input_emu_mouse_downs = 0
+		input_real_mouse_downs = 0
 		keys.clear()
 		touch_downs = 0
 		touch_ups = 0
+		emu_mouse_downs = 0
+		real_mouse_downs = 0
+
+	func _input(event: InputEvent) -> void:
+		if event is InputEventAction and (event as InputEventAction).pressed:
+			input_actions.append((event as InputEventAction).action)
+		elif event is InputEventKey and (event as InputEventKey).pressed:
+			input_keys.append((event as InputEventKey).keycode)
+		elif event is InputEventScreenTouch:
+			if (event as InputEventScreenTouch).pressed:
+				input_touch_downs += 1
+			else:
+				input_touch_ups += 1
+		elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
+			if event.device == InputEvent.DEVICE_ID_EMULATION:
+				input_emu_mouse_downs += 1
+			else:
+				input_real_mouse_downs += 1
 
 	func _unhandled_input(event: InputEvent) -> void:
 		if event is InputEventKey and (event as InputEventKey).pressed:
@@ -730,3 +970,8 @@ class _InputProbe extends Node:
 				touch_downs += 1
 			else:
 				touch_ups += 1
+		elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
+			if event.device == InputEvent.DEVICE_ID_EMULATION:
+				emu_mouse_downs += 1
+			else:
+				real_mouse_downs += 1
