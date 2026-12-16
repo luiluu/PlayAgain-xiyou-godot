@@ -211,6 +211,8 @@ func _gain(b: XBattler, resource: String, amount: float) -> Dictionary:
 	if mirror_hp >= 0.0:
 		XAlienBattle.frame_record(b, mirror_hp - b.hp)
 	XAlienBattle.after_gain(b, resource)  # 异化 hpChange 末尾：同步生命池与嫁祸者
+	if resource == "hp" and not preview and in_battle:
+		XXmasStockingBattle.after_guard()  # T808 平安夜：扣血收尾后立即全队回 50% 并记 99 级先手
 	return entry
 
 ## O-282（并入原「O-282（原「流萤遮住角色 setHp」）」，rules-newsrc4）：角色身上更早的自有重写遮住后装在基类上的 HP 包装（原版代码错误，装载次序副作用）。
@@ -252,6 +254,8 @@ func set_resource(b: XBattler, resource: String, value: float) -> Dictionary:
 	var entry := {"receiver": labels.get(b, "b"), "resource": resource, "requestedValue": value,
 		"actualDelta": float(b.get(resource)) - old, "before": before, "after": snapshot(b)}
 	journal.append(entry)
+	if resource == "hp" and not preview and in_battle:
+		XXmasStockingBattle.after_guard()  # T808 平安夜：setHp 扣血收尾后立即全队回 50% 并记 99 级先手
 	return entry
 
 func _set_resource(b: XBattler, resource: String, value: float) -> void:
@@ -264,6 +268,7 @@ func _set_resource(b: XBattler, resource: String, value: float) -> void:
 	if resource == "hp" and value < old:
 		value = old - XTianqiGojoTrial.final_loss(b, old - value, not preview)  # 天启篇五条悟试炼怀玉：Boss 输出、护盾吸收之后，只截落到生命上的那部分：觉醒前致命留 1 点、甚尔影子只有茈能打倒（不在试炼原样）
 		value = old - XFleeSpirit.final_loss(b, old - value, not preview)  # T787：逃跑之灵任何致命扣血截断留 1 点并触发当场逃跑
+		value = old - XXmasStockingBattle.final_loss(null, b, old - value, not preview and in_battle)  # T808 平安夜：持续伤害与资源上下文扣血统一拦截，致命留 1 点（机制即死不走此处）
 	# YEP compares the requested input before refresh/clamp; an equal input does no refresh.
 	if value != old:
 		b.set(resource, value)

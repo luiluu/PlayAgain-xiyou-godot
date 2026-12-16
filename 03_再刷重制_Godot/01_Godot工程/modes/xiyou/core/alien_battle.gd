@@ -425,12 +425,17 @@ static func tick_corrosion(logic, t, r: int, logs: Array) -> void:
 ## gainHp(-n) 的伤害（ShieldSystem 护盾先吸收），弹字、倒下
 static func _lose_hp(logic, t, n: float, logs: Array) -> void:
 	var before: float = t.hp
+	var lost := 0.0
 	if not gain_hp_outside(t, -n):  # 期二②：生命池、嫁祸的角色照 gainHp 包装结算
-		var v: float = t.absorb_shield(n)
+		var v: float = XXmasStockingBattle.lethal_guard(logic, t, t.absorb_shield(n))  # T808 平安夜：异化腐蚀致死也挡
 		t.hp = maxf(0.0, t.hp - v)
 		t.refresh_resources()
 		after_outside_hp(t)
-	logs.append({"type": "regen", "target": t, "hp": before - t.hp, "views": logic.views([t])})
+		lost = before - t.hp
+		XXmasStockingBattle.after_guard(logic)
+	else:
+		lost = before - t.hp
+	logs.append({"type": "regen", "target": t, "hp": lost, "views": logic.views([t])})
 	if t.is_dead():
 		logs.append({"type": "collapse", "target": t, "views": logic.views([t])})
 

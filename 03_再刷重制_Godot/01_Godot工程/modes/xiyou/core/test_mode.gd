@@ -14,21 +14,28 @@ extends RefCounted
 ##   词缀只来自装备原配置的可选行；已有 13 档以上品质的词缀不会被后面的普通词缀盖掉。
 ## GM 工具（设置里「GM 工具」，要先开测试模式并已进入游戏）：加物品／装备、加金币、加经验、全队恢复、
 ## 肝帝积分／人道碎片／天道币（天启篇显示晨星币）／逆天币的增加或设为。会直接写进存档，和原版一样。
+## - 圣诞活动日期（T808，仅西游档）：经由 XXmas.NOW_OVERRIDE 注入预设阶段时间点，方便本机测试各阶段与红袜窗口；
+##   选择存在同目录 test_mode_state_xmas_date（user://，不进存档、不进 Git、不进导出包）；测试模式一关即恢复真实时间。
 ## 没移植：主菜单上的「GM 工具」入口、战斗外菜单用技能的熟练度训练、「待提交反馈」（要原版服务器）。
 
 const UNLOCK_PATH := "user://modes/xiyou/test_mode_unlock"
 const STATE_PATH := "user://modes/xiyou/test_mode_state"
+const XMAS_DATE_PATH := "user://modes/xiyou/test_mode_state_xmas_date"
 const EXP_RATE := 10
 const MAX_AFFIXES := 4
 const AFFIX_RATE := 35.0
 
-## 测试用：非空时替代上面两个路径
+## 测试用：非空时替代上面路径（xmas_date_override 为空且 state_override 非空时自动跟随 state_override 同目录）
 static var unlock_override := ""
 static var state_override := ""
+static var xmas_date_override := ""
 ## 掉落装备词缀加速的作用深度（> 0 时 XGear.roll_item 走加速分支）
 static var boost_depth := 0
 static var _on := false
 static var _on_loaded_from := "<unloaded>"
+static var _xmas_date_key := "real"
+static var _xmas_date_loaded_from := "<unloaded>"
+static var _xmas_now_injected := ""
 
 
 static func unlock_path() -> String:
@@ -39,7 +46,24 @@ static func state_path() -> String:
 	return state_override if state_override != "" else STATE_PATH
 
 
+static func xmas_date_path() -> String:
+	if xmas_date_override != "":
+		return xmas_date_override
+	if state_override != "":
+		return state_override.get_base_dir().path_join("test_mode_state_xmas_date")
+	return XMAS_DATE_PATH
+
+
+static func reset_xmas_date_cache() -> void:
+	_xmas_date_loaded_from = "<unloaded>"
+	_xmas_date_key = "real"
+
+
+## 发行构建恒为 false（沿用 ReleaseEntry.is_release()，T812）：正式包里玩家自建解锁文件也开不了测试模式／GM／日期覆盖；
+## enabled()、set_enabled()、GM 各函数、xmas_date_key() 都经过它，所以一并关；已开过的玩家状态文件留在磁盘上不读不删，存档不涉及。
 static func unlocked() -> bool:
+	if ReleaseEntry.is_release():
+		return false
 	return FileAccess.file_exists(unlock_path())
 
 
@@ -68,6 +92,7 @@ static func set_enabled(v: bool) -> void:
 	if f != null:
 		f.store_string("1" if v else "0")
 		f.close()
+	sync_xmas_date()
 
 
 ## T.canOpen：已开测试模式、有存档在手
@@ -347,3 +372,108 @@ static func change_resource(s: XState, key: String, n: float, mode: String) -> D
 	var label := resource_name(s, r)
 	return {"ok": true, "before": before, "after": after, "change": after - before,
 		"text": "%s：%d → %d（变化 %s%d）。" % [label, before, after, "+" if after - before >= 0 else "", after - before]}
+
+
+# ---- 圣诞活动日期开关（T808，仅西游档，经由 XXmas.NOW_OVERRIDE 注入）----
+
+static func _offset_date(date_str: String, days: int) -> String:
+	var dn := XXmas.day_number(date_str)
+	if dn < 0:
+		return ""
+	var dt := Time.get_datetime_dict_from_unix_time((dn + days) * 86400 + 43200)
+	return "%04d-%02d-%02d" % [int(dt.year), int(dt.month), int(dt.day)]
+
+
+static func _offset_datetime(dt_str: String, seconds: int) -> String:
+	var u := XXmas.datetime_unix(dt_str)
+	if u < 0:
+		return ""
+	var dt := Time.get_datetime_dict_from_unix_time(u + seconds)
+	return "%04d-%02d-%02d %02d:%02d" % [int(dt.year), int(dt.month), int(dt.day), int(dt.hour), int(dt.minute)]
+
+
+## 预设列表：所有日期时间点均按 XXmas 阶段常量派生，不手写死日期
+static func xmas_date_presets() -> Array:
+	var dec26 := _offset_date(XXmas.SANTA_START, 2)
+	var ended_day := _offset_date(XXmas.END_DATE, maxi(0, XXmas.GRACE_DAYS))
+	var sock_now := _offset_datetime(XXmas.SOCK_WINDOW_START, 600)  # 红袜窗口起点 +10 分钟（23:40）
+	return [
+		{"key": "real", "label": "真实时间（默认）", "now": ""},
+		{"key": "start", "label": "12-20（树出现）", "now": XXmas.START + " 12:00"},
+		{"key": "santa", "label": "12-24 白天（圣诞老人到、商店开）", "now": XXmas.SANTA_START + " 12:00"},
+		{"key": "sock", "label": "12-24 23:40（红袜子窗口内）", "now": sock_now},
+		{"key": "dec26", "label": "12-26（活动中）", "now": (dec26 + " 12:00") if dec26 != "" else ""},
+		{"key": "grace", "label": "1-3 之后（残树、只兑换）", "now": XXmas.END_DATE + " 12:00"},
+		{"key": "ended", "label": "1-6 之后（全部结束）", "now": (ended_day + " 12:00") if ended_day != "" else ""},
+	]
+
+
+static func _find_xmas_preset(key: String) -> Dictionary:
+	for row in xmas_date_presets():
+		if str(row.key) == key:
+			return row
+	return {}
+
+
+static func _load_xmas_date() -> void:
+	var p := xmas_date_path()
+	if p == _xmas_date_loaded_from:
+		return
+	_xmas_date_loaded_from = p
+	_xmas_date_key = "real"
+	if FileAccess.file_exists(p):
+		var raw := FileAccess.get_file_as_string(p).strip_edges()
+		if not _find_xmas_preset(raw).is_empty():
+			_xmas_date_key = raw
+
+
+## 当前生效的圣诞日期预设键（未解锁或测试模式关闭时恒返回 "real"）
+static func xmas_date_key() -> String:
+	if not enabled():
+		return "real"
+	_load_xmas_date()
+	return _xmas_date_key
+
+
+## 解析预设键对应的 NOW_OVERRIDE 字符串（"real" 或关闭测试模式返回 ""）
+static func xmas_date_now(key := "") -> String:
+	var k := key if key != "" else xmas_date_key()
+	var row := _find_xmas_preset(k)
+	return str(row.get("now", "")) if not row.is_empty() else ""
+
+
+## 将本机测试模式的圣诞日期选择同步到 XXmas.NOW_OVERRIDE（仅在未覆盖测试手动注入的前提下同步；测试模式关闭时清除自身注入）
+static func sync_xmas_date() -> void:
+	var want := xmas_date_now() if enabled() else ""
+	if want != "":
+		if XXmas.NOW_OVERRIDE == "" or XXmas.NOW_OVERRIDE == _xmas_now_injected:
+			XXmas.NOW_OVERRIDE = want
+			_xmas_now_injected = want
+	elif _xmas_now_injected != "":
+		if XXmas.NOW_OVERRIDE == _xmas_now_injected:
+			XXmas.NOW_OVERRIDE = ""
+		_xmas_now_injected = ""
+
+
+## GM 工具切换圣诞活动日期：仅测试模式解锁并开启、且为西游档时生效；只写 user:// 同目录文件，绝不写存档
+static func set_xmas_date(s: XState, key: String) -> Dictionary:
+	var g := _guard(s)
+	if g != "":
+		return {"ok": false, "text": g}
+	if not XXmas.is_xiyou_save(s):
+		return {"ok": false, "text": "仅西游存档可切换圣诞活动日期。"}
+	var row := _find_xmas_preset(key)
+	if row.is_empty():
+		return {"ok": false, "text": "请选择有效的圣诞活动日期。"}
+	_xmas_date_key = key
+	_xmas_date_loaded_from = xmas_date_path()
+	DirAccess.make_dir_recursive_absolute(_xmas_date_loaded_from.get_base_dir())
+	var f := FileAccess.open(_xmas_date_loaded_from, FileAccess.WRITE)
+	if f != null:
+		f.store_string(key)
+		f.close()
+	var want := str(row.now)
+	XXmas.NOW_OVERRIDE = want
+	_xmas_now_injected = want
+	var text := "圣诞活动日期已恢复为真实时间。" if want == "" else "圣诞活动日期已切换为：%s（%s）。" % [str(row.label), want]
+	return {"ok": true, "key": key, "now": want, "text": text}
