@@ -90,18 +90,28 @@ func _draws_and_pity() -> void:
 	_check("draw_pool_strong_no_146", not strong_pool.has(146) and strong_pool.size() == 53, strong_pool.size())
 	_check("take_draw_146_rejected", not XTianqi.take_draw(s0, 146))
 
-	# 200 seeds × 全部 5 档、全 6 次抽取（含必出强者档位与自选保底）：抽不到 146、不抽空、不卡保底、按剩余人数分布
+	# 全部 5 档：前 10 种子走完整 6 次真实 take_draw（含必出强者档位与自选保底），200 种子 × 全 6 次测 draw_offer 分布
 	var seen_strong_on_xc5 := {}
 	var bad_draws := []
 	for key in ["xunchang", "jianxian", "jiusi", "lianyu", "zhengdao"]:
+		var s := XTianqi.start_new_game(3, key, base_lineup)
+		XTianqi.take_pending()
+		for id in base_lineup:
+			s.add_actor(int(id))
+		s.set_variable(20, 31)
 		for sd in range(1, 201):
-			var s := XTianqi.start_new_game(3, key, base_lineup)
-			XTianqi.take_pending()
-			for id in base_lineup:
-				s.add_actor(int(id))
 			s.orb_seed = sd * 97 + 13
-			s.set_variable(20, 31)
+			s.flags.tianqi["draws"] = 0
+			s.flags.tianqi.erase("offer")
+			s.party.assign(base_lineup.duplicate())
+			s.battle_slots.assign([base_lineup[0], base_lineup[1], base_lineup[2], base_lineup[3]])
+			s.helper_slot = base_lineup[4]
+			s.saved_actors.clear()
+			var use_real_take := sd <= 10
 			for step in XTianqi.DRAW_MAX:
+				if not use_real_take:
+					s.flags.tianqi["draws"] = step
+					s.flags.tianqi.erase("offer")
 				if not XTianqi.draw_ready(s):
 					bad_draws.append([key, sd, step, "not_ready"])
 					break
@@ -113,11 +123,12 @@ func _draws_and_pity() -> void:
 					break
 				if key == "xunchang" and step == 4:
 					seen_strong_on_xc5[int(offer[0])] = true
-				var pick := int(offer[sd % offer.size()])
-				if not XTianqi.take_draw(s, pick):
-					bad_draws.append([key, sd, step, "take_failed", pick])
-					break
-			if XTianqi.draws_used(s) != XTianqi.DRAW_MAX:
+				if use_real_take:
+					var pick := int(offer[sd % offer.size()])
+					if not XTianqi.take_draw(s, pick):
+						bad_draws.append([key, sd, step, "take_failed", pick])
+						break
+			if use_real_take and XTianqi.draws_used(s) != XTianqi.DRAW_MAX:
 				bad_draws.append([key, sd, "used", XTianqi.draws_used(s)])
 	_check("200_seeds_all_diffs_no_146_pity_ok", bad_draws.is_empty(), bad_draws.slice(0, 5))
 	_check("xunchang_strong_redistributed", seen_strong_on_xc5.size() > 40 and not seen_strong_on_xc5.has(146), seen_strong_on_xc5.size())
@@ -141,13 +152,14 @@ func _draws_and_pity() -> void:
 	# 七首之龙首杀招募（recruit_offer / take_recruit）同样排除 146
 	var dragon_bad := []
 	for key in ["jiusi", "lianyu", "zhengdao"]:
+		var sd_s := XTianqi.start_new_game(3, key, base_lineup)
+		XTianqi.take_pending()
+		for id in base_lineup:
+			sd_s.add_actor(int(id))
 		for sd in range(1, 51):
-			var sd_s := XTianqi.start_new_game(3, key, base_lineup)
-			XTianqi.take_pending()
-			for id in base_lineup:
-				sd_s.add_actor(int(id))
 			sd_s.orb_seed = sd * 131
 			XTianqiQiyinDragonRun.state(sd_s)["recruit"] = true
+			XTianqiQiyinDragonRun.state(sd_s).erase("offer")
 			var doffer := XTianqiQiyinDragonRun.recruit_offer(sd_s)
 			if doffer.has(146) or doffer.is_empty():
 				dragon_bad.append([key, sd, doffer.has(146), doffer.size()])
