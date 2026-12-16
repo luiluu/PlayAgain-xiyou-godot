@@ -321,6 +321,10 @@ static func map(map_id: int) -> Dictionary:
 
 
 static func img_path(folder: String, name: String) -> String:
+	if folder == "characters":
+		var xm_char := XXmasLobby.character_path(name)
+		if xm_char != "":
+			return xm_char
 	var guyu_art := XGuyu.art_path(folder, name)
 	if guyu_art != "":
 		return guyu_art
@@ -366,6 +370,9 @@ static func img_path(folder: String, name: String) -> String:
 		var fs := XFleeSpirit.battler_path(name)
 		if fs != "":
 			return fs
+		var xm := XXmasTrial.battler_path(name)
+		if xm != "":
+			return xm
 		return XTianqiQiyinArt.battler_path(name)
 	return ""
 
