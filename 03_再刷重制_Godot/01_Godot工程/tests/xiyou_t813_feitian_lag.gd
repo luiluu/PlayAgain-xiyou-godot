@@ -370,7 +370,44 @@ func _test_detached() -> void:
 	for i in 63:
 		wrap = [wrap]
 	check("detached.deep_big", XFormulaProgram._detached(wrap) == XFormulaProgram._detached_slow(wrap), [XFormulaProgram._detached(wrap), XFormulaProgram._detached_slow(wrap)])
+	# 纯标量大数组：记一份、下次命中；塞对象当场判出来
+	var flat_big := []
+	flat_big.resize(5000)
+	flat_big.fill(0)
+	XFormulaProgram._clean_big = []
+	XFormulaProgram._clean_depth = -1
+	check("detached.flat_memo", XFormulaProgram._detached(flat_big) and XFormulaProgram._clean_big.size() == 5000 and XFormulaProgram._detached(flat_big), true)
+	flat_big[4000] = node
+	check("detached.flat_dirty", not XFormulaProgram._detached(flat_big), true)
+	# 真实变量表必须是纯标量，记忆才用得上（提速不丢）
+	var table: Array = _state(true, true).variable_array()
+	XFormulaProgram._clean_big = []
+	XFormulaProgram._clean_depth = -1
+	check("detached.variable_table_memo", XFormulaProgram._detached(table) and XFormulaProgram._clean_big.size() == table.size() and table.size() >= XFormulaProgram.CLEAN_MEMO_MIN, table.size())
+	# 复核 P2-1：先放行一个嵌套 55 层的干净大数组，再换成第 55 层含对象／嵌套 66 层的，引擎比较会到递归上限，不能误放行
+	var clean55 := _nested_big(55, 5)
+	for row in [["deep55_object", _nested_big(55, node)], ["deep66", _nested_big(66, 5)]]:
+		XFormulaProgram._clean_big = []
+		XFormulaProgram._clean_depth = -1
+		check("detached.%s_clean_first" % row[0], XFormulaProgram._detached(clean55) and XFormulaProgram._detached_slow(clean55), true)
+		var fast := XFormulaProgram._detached(row[1])
+		var slow := XFormulaProgram._detached_slow(row[1])
+		check("detached.%s" % row[0], not fast and not slow, [fast, slow])
 	node.free()
+
+
+## 300 格大数组，最后一格往下嵌套 levels 层子数组，最里面放 leaf。
+func _nested_big(levels: int, leaf) -> Array:
+	var out := []
+	out.resize(300)
+	out.fill(0)
+	var cur := out
+	for i in levels:
+		var nxt := []
+		cur.append(nxt)
+		cur = nxt
+	cur.append(leaf)
+	return out
 
 
 func _test_self_rates() -> void:

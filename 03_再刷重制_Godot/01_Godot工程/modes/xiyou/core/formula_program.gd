@@ -40,7 +40,8 @@ func _run(program: Dictionary, context: Dictionary, damage_type: int, options: D
 
 ## T813：上下文里的变量表是 5000 格的数组（XState.variable_array），原写法每格递归调用一次本函数，
 ## 每次公式求值光这一步就要 1 毫秒（多段招每段要求值 1～4 次）。快写法对数组里的标量直接按类型判，
-## 只有子数组、子字典才递归；256 格以上的数组先和上次查过的干净深拷贝比较，相等直接放行（变量表在一次行动里通常不变）。
+## 只有子数组、子字典才递归；256 格以上、里面全是标量的数组记一份干净拷贝，下次相等直接放行（变量表在一次行动里通常不变）。
+## 含子数组／子字典的不记：引擎比较嵌套约 50 层以上会到递归上限并当成相等，会误放行（T813 复核 P2-1）。
 ## 判定结果与原写法逐项相同（深度上限、对象／Callable／Signal 一律不放行）。
 ## 回退：FAST_DETACHED = false（回原逐格递归）。
 static var FAST_DETACHED := true
@@ -64,18 +65,20 @@ static func _detached(value, depth := 0) -> bool:
 		if depth >= 64:
 			return (value as Array).is_empty()  # 原写法：子项深度超限一律 false
 		var big := (value as Array).size() >= CLEAN_MEMO_MIN
-		# 大数组（变量表）：和上次查过、确认不含对象的深拷贝逐项相等（引擎内比较），就不用再扫——相等即同构、同样不含对象
+		# 大数组（变量表）：和上次查过的纯标量拷贝逐项相等（引擎内比较），就不用再扫；拷贝只有一层，遇到子数组当场不等
 		if big and depth <= _clean_depth and value == _clean_big:
 			return true
+		var flat := true
 		for child in value:
 			var ct := typeof(child)
 			if ct == TYPE_ARRAY or ct == TYPE_DICTIONARY:
+				flat = false
 				if not _detached(child, depth + 1):
 					return false
 			elif ct == TYPE_OBJECT or ct == TYPE_CALLABLE or ct == TYPE_SIGNAL:
 				return false
-		if big:
-			_clean_big = (value as Array).duplicate(true)  # 必须深拷贝：留引用的话原数组之后被改，自比永远相等
+		if big and flat:
+			_clean_big = (value as Array).duplicate()  # 必须拷贝：留引用的话原数组之后被改，自比永远相等
 			_clean_depth = depth
 	return true
 
