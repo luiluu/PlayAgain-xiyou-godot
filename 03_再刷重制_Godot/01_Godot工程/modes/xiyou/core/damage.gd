@@ -374,12 +374,16 @@ static func critical_multiplier_bonus(b: XBattler) -> float:
 
 
 # ---- 主流程 ----
+## T813：没带 rawValue 的计算（预估、AI 估值、妖族挑猎物的逐个预演）里公式是 status＝pure 的（只读 VM，读不写）时也整段开只读窗口，
+## 公式与乘区读同一份技能表、特性表（窗口里有已知写入照样当场作废，同 O-348）。回退：CALC_PURE_WINDOW = false（公式在窗口外求值，同原来）。
+static var CALC_PURE_WINDOW := true
+
 ## 返回 {value, critical, breakdown}。options: critical(bool)、variance(bool，默认 true)、vars(Array)
 ## 异化逆骨：伤害钩子 enter 压的公式帧（physical 为否）覆盖整次计算
 static func calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}) -> Dictionary:
 	XAlienBattle.push_formula(item, a, b, false)
 	XActor.read_begin()  # 只读窗口缓存（O-348）：乘区只读双方的能力值、被动、特性；公式值已由 rawValue 传入或西游档利姆露纯只读公式（T780）时开窗口
-	var windowed := options.has("rawValue") or XRimuru.use_read_window(item, a)
+	var windowed := options.has("rawValue") or XRimuru.use_read_window(item, a) or (CALC_PURE_WINDOW and str(item.get("damage", {}).get("formulaProgram", {}).get("status", "")) == "pure")
 	if not windowed:
 		XActor.read_end()
 	var out := _calculate(item, a, b, options)
@@ -903,6 +907,23 @@ static var SELF_RATE_FAST := true
 static var _self_phys_re := RegEx.create_from_string("(?i)<SelfPhysRate:\\s*([\\d.]+)>")
 static var _self_elem_re := RegEx.create_from_string("(?i)<SelfElemRate:\\s*([\\d.]+)>")
 
+## T813：同一段备注解析出的倍率按备注原文记下（备注是数据表里的定值），一次行动多段时不再每段对二三十条长备注各做两次不分大小写查找。
+## 记的是这条备注各自的 [物理, 元素] 倍率（没写＝null），连乘次序、取第一处匹配都同原写法。回退：SELF_RATE_MEMO = false。
+static var SELF_RATE_MEMO := true
+static var _self_rate_memo := {}
+
+static func _self_rate_note(note: String) -> Array:
+	var out := [null, null]
+	if note.findn("SelfPhysRate") >= 0:
+		var p := _self_phys_re.search(note)
+		if p:
+			out[0] = float(p.get_string(1))
+	if note.findn("SelfElemRate") >= 0:
+		var q := _self_elem_re.search(note)
+		if q:
+			out[1] = float(q.get_string(1))
+	return out
+
 static func _self_rates(a: XBattler, ctx_tq := true) -> Array:
 	var pr := 1.0
 	var er := 1.0
@@ -911,7 +932,18 @@ static func _self_rates(a: XBattler, ctx_tq := true) -> Array:
 	var fast := SELF_RATE_FAST and not (ctx_tq and XTianqi.active(XState.current))
 	for o in objects(a):
 		var note := str(o.get("note", ""))
-		if fast:
+		if fast and SELF_RATE_MEMO:
+			var hit = _self_rate_memo.get(note)
+			if hit == null:
+				hit = _self_rate_note(note)
+				if _self_rate_memo.size() >= 4096:
+					_self_rate_memo.clear()
+				_self_rate_memo[note] = hit
+			if hit[0] != null:
+				pr *= float(hit[0])
+			if hit[1] != null:
+				er *= float(hit[1])
+		elif fast:
 			if note.findn("SelfPhysRate") >= 0:
 				var p := _self_phys_re.search(note)
 				if p:

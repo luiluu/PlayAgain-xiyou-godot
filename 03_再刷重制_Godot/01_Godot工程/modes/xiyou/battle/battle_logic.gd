@@ -3680,9 +3680,13 @@ func _calculate_damage(u: XBattler, skill: Dictionary, t: XBattler, critical: bo
 	return res
 
 
+## T813：实战求公式时不拍 XFormulaExecution 结果里的 after（双方事后快照，每段约 0.4 毫秒）；_formula_outcome 只用 value 与 diagnostic。
+## 回退：FORMULA_NO_AFTER = false（照旧拍）。
+static var FORMULA_NO_AFTER := true
+
 ## evalDamageFormula(target)：执行公式（实战路径），再经黑闪包装（觉醒 ×1.2、判黑闪）
 func _formula_raw(u: XBattler, skill: Dictionary, t: XBattler) -> float:
-	_formula_outcome = XFormulaExecution.run_item(skill, u, t, vars(), state.switches if state != null else {}, true, _rule(), _action_resources)
+	_formula_outcome = XFormulaExecution.run_item(skill, u, t, vars(), state.switches if state != null else {}, true, _rule(), _action_resources, not FORMULA_NO_AFTER)  # T813：after 快照战斗不读
 	_formula_outcome.value = XBlackFlash.formula(self, u, skill, t, float(_formula_outcome.value))
 	return float(_formula_outcome.value)
 
