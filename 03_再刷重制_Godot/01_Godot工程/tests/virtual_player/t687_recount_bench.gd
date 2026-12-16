@@ -49,6 +49,8 @@ func _ready() -> void:
 			_inner = true
 		elif a == "--rotate-lines":
 			_rotate = true
+		elif a == "--canglong-pool":  # 把苍龙破晓放回抽取池（T815 前的池子），只为复现合并前的队伍
+			XImportedBalance.CANGLONG_TIANQI = true
 		elif a.begins_with("--inner-floor="):
 			_inner_floor = int(a.substr(14))
 	XTianqiRunewords.ENABLED = true

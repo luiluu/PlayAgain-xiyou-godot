@@ -1,0 +1,7 @@
+mg_old_X	复核_旧池/jinran_X	res://tests/virtual_player/t687_recount_bench.tscn	--canglong-pool	--templates=X	--floors=31,32,33,34,35,36	--teams=1	--seeds=1	--max-turns=25	--modes=jinran	--out-dir={DIR}	--tag=X
+mg_old_A	复核_旧池/jinran_A	res://tests/virtual_player/t687_recount_bench.tscn	--canglong-pool	--templates=A	--floors=31,32,33,34,35,36	--teams=1	--seeds=1	--max-turns=35	--modes=jinran	--out-dir={DIR}	--tag=A
+mg_old_B	复核_旧池/jinran_B	res://tests/virtual_player/t687_recount_bench.tscn	--canglong-pool	--templates=B	--floors=31,32,33,34,35,36	--teams=1	--seeds=1	--max-turns=25	--modes=jinran	--out-dir={DIR}	--tag=B
+mg_old_C	复核_旧池/jinran_C	res://tests/virtual_player/t687_recount_bench.tscn	--canglong-pool	--templates=C	--floors=31,32,33,34,35,36	--teams=3	--seeds=1	--max-turns=25	--modes=jinran	--out-dir={DIR}	--tag=C
+new3_X	五档_新池/jinran_X	res://tests/virtual_player/t687_recount_bench.tscn	--templates=X	--floors=31,32,33,34,35,36	--teams=3	--seeds=1,2,3	--max-turns=25	--modes=jinran	--out-dir={DIR}	--tag=X
+new3_A	五档_新池/jinran_A	res://tests/virtual_player/t687_recount_bench.tscn	--templates=A	--floors=31,32,33,34,35,36	--teams=3	--seeds=1,2,3	--max-turns=35	--modes=jinran	--out-dir={DIR}	--tag=A
+new3_B	五档_新池/jinran_B	res://tests/virtual_player/t687_recount_bench.tscn	--templates=B	--floors=31,32,33,34,35,36	--teams=3	--seeds=1,2,3	--max-turns=25	--modes=jinran	--out-dir={DIR}	--tag=B
