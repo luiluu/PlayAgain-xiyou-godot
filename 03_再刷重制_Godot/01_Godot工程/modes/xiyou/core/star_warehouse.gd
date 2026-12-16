@@ -380,3 +380,401 @@ static func _save() -> bool:
 	XSaveSlim.written(full, p, text)
 	_dirty = false
 	return true
+
+
+# ---- T810：西游档星级仓库筛选、排序、搜索与批量存取（纯追加，不改上方已有函数行为）----
+
+const SORT_MODES := ["order", "quality", "level", "name"]
+const PET_SORT_MODES := ["order", "name"]
+const SORT_LABELS := {
+	"order": "存入先后",
+	"quality": "品质",
+	"level": "需求等级",
+	"name": "名称",
+}
+const BAG_FULL := "背包已满"
+const REASON_CANNOT_WITHDRAW := "不可取出"
+const REASON_WAR_PET := "出战宠物不可存放"
+
+## 装备背包容量上限（0＝不限；测试模拟「中途背包满」或后续设上限时生效）
+static var bag_gear_limit := 0
+static var _req_lv_re: RegEx = null
+
+
+## 装备部位编号：武器固定 1，防具取 etypeId
+static func slot_id(rec: Dictionary) -> int:
+	if str(rec.get("kind", "")) == "weapon":
+		return 1
+	return int(rec.get("etypeId", 0))
+
+
+## 装备部位名称
+static func slot_name(etype_id: int) -> String:
+	if etype_id <= 0:
+		return "全部部位"
+	var sys := XDB.system()
+	var types = sys.get("equipTypes", [])
+	if types is Array and etype_id < types.size() and str(types[etype_id]) != "":
+		return str(types[etype_id])
+	return "武器" if etype_id == 1 else "装备"
+
+
+## 部位筛选选项：[[0, "全部部位"], [etypeId, 部位名], ...]（仅列当前列表中存在的部位及已选部位）
+static func slot_options(list: Array, current_slot := 0) -> Array:
+	var seen := {}
+	if current_slot > 0:
+		seen[current_slot] = true
+	for e in list:
+		if e is Dictionary:
+			var sid := slot_id(e)
+			if sid > 0:
+				seen[sid] = true
+	var ids: Array = seen.keys()
+	ids.sort()
+	var out := [[0, "全部部位"]]
+	for sid in ids:
+		out.append([int(sid), slot_name(int(sid))])
+	return out
+
+
+## 七档品质筛选选项：[[-1, "全部品质"], [0, "普通"], ..., [6, "神话"]]
+static func quality_options() -> Array:
+	var out := [[-1, "全部品质"]]
+	var names: Array = XQuality.config().get("names", [])
+	for i in range(names.size()):
+		out.append([i, str(names[i])])
+	return out
+
+
+## 装备需求等级（读 meta.req_level，兜底解析 note 中的 <req_level:N>；无则 0）
+static func req_level(rec: Dictionary) -> int:
+	var meta = rec.get("meta")
+	if meta is Dictionary and meta.has("req_level"):
+		var s := str(meta.get("req_level", "")).strip_edges()
+		if s.is_valid_int():
+			return maxi(0, int(s))
+	var note := str(rec.get("note", ""))
+	if note != "":
+		if _req_lv_re == null:
+			_req_lv_re = RegEx.create_from_string("(?i)<req_level\\s*:\\s*(\\d+)>")
+		var m := _req_lv_re.search(note)
+		if m != null:
+			return maxi(0, int(m.get_string(1)))
+	return 0
+
+
+## 用于排序和搜索的纯装备名（去转义与 [锁定] 标记）
+static func gear_sort_name(rec: Dictionary) -> String:
+	return XGearQuery.text(str(rec.get("name", "")).replace(XItemMarks.LOCK, ""))
+
+
+static func _search_tokens(query: String) -> Array:
+	var cleaned := query.strip_edges().to_lower()
+	if cleaned == "":
+		return []
+	var parts := cleaned.replace("　", " ").split(" ", false)
+	var out := []
+	for p in parts:
+		var t := str(p).strip_edges()
+		if t != "":
+			out.append(t)
+	return out
+
+
+## 装备是否匹配部位、品质与名称搜索条件（可叠加）
+static func matches_gear(rec: Dictionary, slot := 0, quality_grade := -1, query := "") -> bool:
+	if slot > 0 and slot_id(rec) != slot:
+		return false
+	if quality_grade >= 0 and XQuality.grade(rec) != quality_grade:
+		return false
+	var tokens := _search_tokens(query)
+	if not tokens.is_empty():
+		var hay := (XQuality.list_name(rec) + " " + gear_sort_name(rec)).to_lower()
+		for tok in tokens:
+			if not hay.contains(tok):
+				return false
+	return true
+
+
+## 宠物是否匹配名称搜索条件
+static func matches_pet(label: String, query := "") -> bool:
+	var tokens := _search_tokens(query)
+	if tokens.is_empty():
+		return true
+	var hay := (label + " " + XGearQuery.text(label)).to_lower()
+	for tok in tokens:
+		if not hay.contains(tok):
+			return false
+	return true
+
+
+## 装备筛选与稳定排序（保留原实例引用，不复制元素）
+static func filter_and_sort_gear(list: Array, slot := 0, quality_grade := -1, query := "", sort_mode := "order") -> Array:
+	var keyed := []
+	for i in range(list.size()):
+		var rec: Dictionary = list[i]
+		if matches_gear(rec, slot, quality_grade, query):
+			keyed.append([rec, i, XGearQuery.rank(XGearQuery.quality(rec)), req_level(rec), gear_sort_name(rec)])
+	if sort_mode == "order" or sort_mode not in SORT_MODES:
+		return keyed.map(func(x): return x[0])
+	keyed.sort_custom(func(a, b):
+		match sort_mode:
+			"quality":
+				if a[2] != b[2]:
+					return a[2] > b[2]
+				if a[3] != b[3]:
+					return a[3] > b[3]
+				var nc := XZhCollation.compare(str(a[4]), str(b[4]))
+				if nc != 0:
+					return nc < 0
+				return a[1] < b[1]
+			"level":
+				if a[3] != b[3]:
+					return a[3] > b[3]
+				if a[2] != b[2]:
+					return a[2] > b[2]
+				var nc := XZhCollation.compare(str(a[4]), str(b[4]))
+				if nc != 0:
+					return nc < 0
+				return a[1] < b[1]
+			"name":
+				var nc := XZhCollation.compare(str(a[4]), str(b[4]))
+				if nc != 0:
+					return nc < 0
+				if a[2] != b[2]:
+					return a[2] > b[2]
+				return a[1] < b[1]
+		return a[1] < b[1]
+	)
+	return keyed.map(func(x): return x[0])
+
+
+## 宠物搜索与稳定排序（支持存入先后、名称）
+static func filter_and_sort_pets(list: Array, label_fn: Callable, query := "", sort_mode := "order") -> Array:
+	var keyed := []
+	for i in range(list.size()):
+		var pet: Dictionary = list[i]
+		var lbl := str(label_fn.call(pet))
+		if matches_pet(lbl, query):
+			keyed.append([pet, i, XGearQuery.text(lbl)])
+	if sort_mode != "name":
+		return keyed.map(func(x): return x[0])
+	keyed.sort_custom(func(a, b):
+		var nc := XZhCollation.compare(str(a[2]), str(b[2]))
+		return nc < 0 if nc != 0 else a[1] < b[1]
+	)
+	return keyed.map(func(x): return x[0])
+
+
+## 预判装备能否存入（与 deposit_gear 规则一致；锁定照旧可存，已穿戴/PushDct/本命/供体/待选不可存）
+static func can_deposit_gear(s: XState, rec: Dictionary) -> bool:
+	if s == null or rec.is_empty():
+		return false
+	if s.gear.find_custom(func(e): return is_same(e, rec)) < 0:
+		return false
+	if push_dct(rec) or XTianqiJinran.is_benming(s, rec) or o_block_bound and (XAlienation.reserved(s, rec) or XAlienation.is_pending(s, rec)):
+		return false
+	return true
+
+
+## 预判装备能否取出（与 withdraw_gear 规则一致）
+static func can_withdraw_gear(s: XState, rec: Dictionary) -> bool:
+	if s == null or rec.is_empty():
+		return false
+	ensure_loaded()
+	if _gear.find_custom(func(e): return is_same(e, rec)) < 0:
+		return false
+	if XAlienHide.blocks_gear(rec) or _retired_gear(s, rec):
+		return false
+	if XDemonCrown.star_withdraw_blocked(s, rec) != "":
+		return false
+	return true
+
+
+## 预判宠物能否存入（必须在队中且非出战宠物）
+static func can_deposit_pet(s: XState, pet: Dictionary) -> bool:
+	if s == null or pet.is_empty():
+		return false
+	var list := XPets.list(s)
+	var idx := list.find_custom(func(p): return is_same(p, pet))
+	return idx >= 0 and idx != XPets.war_index(s)
+
+
+## 预判宠物能否取出（必须在仓库中）
+static func can_withdraw_pet(pet: Dictionary) -> bool:
+	if pet.is_empty():
+		return false
+	ensure_loaded()
+	return _pets.find_custom(func(p): return is_same(p, pet)) >= 0
+
+
+## 按实例引用去重，保持顺序
+static func _dedup_instances(items: Array) -> Array:
+	var out := []
+	for item in items:
+		if not (item is Dictionary):
+			continue
+		if not out.any(func(e): return is_same(e, item)):
+			out.append(item)
+	return out
+
+
+## 批量结果提示语
+static func batch_summary(save_mode: bool, is_pet: bool, ok_count: int, fail_count: int, reason := "") -> String:
+	var verb := "存入" if save_mode else "取出"
+	var unit := "只" if is_pet else "件"
+	var noun := "宠物" if is_pet else "装备"
+	if fail_count <= 0:
+		return "已%s %d %s%s" % [verb, ok_count, unit, noun]
+	var detail := "（%s）" % reason if reason != "" else ""
+	if ok_count <= 0:
+		return "未能%s，%d %s未成功%s" % [verb, fail_count, unit, detail]
+	return "已%s %d %s，%d %s未成功%s" % [verb, ok_count, unit, fail_count, unit, detail]
+
+
+## 批量存入装备：逐件走 deposit_gear，沿用现有写盘与回滚机制；
+## 中途单件不可存放跳过继续，写盘/校验失败立即停止后续并将剩余件留在原处
+static func deposit_gear_batch(s: XState, items: Array) -> Dictionary:
+	var unique := _dedup_instances(items)
+	var succeeded := []
+	var failed := []
+	var first_reason := ""
+	var abort_reason := ""
+	for i in range(unique.size()):
+		var rec: Dictionary = unique[i]
+		if abort_reason != "":
+			failed.append({"item": rec, "reason": abort_reason})
+			continue
+		var err := deposit_gear(s, rec)
+		if err == "":
+			succeeded.append(rec)
+		else:
+			if first_reason == "":
+				first_reason = err
+			failed.append({"item": rec, "reason": err})
+			if seal_failed or err == WRITE_FAILED or err == SEAL_FAILED:
+				abort_reason = err
+	var summary := batch_summary(true, false, succeeded.size(), failed.size(), first_reason)
+	return {
+		"ok": succeeded.size(),
+		"fail": failed.size(),
+		"succeeded": succeeded,
+		"failed": failed,
+		"reason": first_reason,
+		"summary": summary,
+	}
+
+
+## 批量取出装备：逐件走 withdraw_gear，沿用现有 pending 令牌与写盘机制；
+## 中途背包满、写盘失败或校验失败时停止后续并将剩余件留在仓库原处
+static func withdraw_gear_batch(s: XState, items: Array) -> Dictionary:
+	var unique := _dedup_instances(items)
+	var succeeded := []
+	var failed := []
+	var first_reason := ""
+	var abort_reason := ""
+	for i in range(unique.size()):
+		var rec: Dictionary = unique[i]
+		if abort_reason != "":
+			failed.append({"item": rec, "reason": abort_reason})
+			continue
+		if bag_gear_limit > 0 and s.gear.size() >= bag_gear_limit:
+			abort_reason = BAG_FULL
+			if first_reason == "":
+				first_reason = BAG_FULL
+			failed.append({"item": rec, "reason": BAG_FULL})
+			continue
+		if withdraw_gear(s, rec):
+			succeeded.append(rec)
+		else:
+			var err := last_error if last_error != "" else REASON_CANNOT_WITHDRAW
+			if first_reason == "":
+				first_reason = err
+			failed.append({"item": rec, "reason": err})
+			if seal_failed or err == WRITE_FAILED or err == SEAL_FAILED:
+				abort_reason = err
+	var summary := batch_summary(false, false, succeeded.size(), failed.size(), first_reason)
+	return {
+		"ok": succeeded.size(),
+		"fail": failed.size(),
+		"succeeded": succeeded,
+		"failed": failed,
+		"reason": first_reason,
+		"summary": summary,
+	}
+
+
+## 批量存入宠物：按实例引用实时定位索引并逐只走 deposit_pet（跳过出战宠物）
+static func deposit_pet_batch(s: XState, items: Array) -> Dictionary:
+	var unique := _dedup_instances(items)
+	var succeeded := []
+	var failed := []
+	var first_reason := ""
+	var abort_reason := ""
+	for i in range(unique.size()):
+		var pet: Dictionary = unique[i]
+		if abort_reason != "":
+			failed.append({"item": pet, "reason": abort_reason})
+			continue
+		var idx := XPets.list(s).find_custom(func(p): return is_same(p, pet))
+		if idx < 0:
+			var r := "不可存放"
+			if first_reason == "":
+				first_reason = r
+			failed.append({"item": pet, "reason": r})
+			continue
+		if idx == XPets.war_index(s):
+			if first_reason == "":
+				first_reason = REASON_WAR_PET
+			failed.append({"item": pet, "reason": REASON_WAR_PET})
+			continue
+		if deposit_pet(s, idx):
+			succeeded.append(pet)
+		else:
+			var err := last_error if last_error != "" else "不可存放"
+			if first_reason == "":
+				first_reason = err
+			failed.append({"item": pet, "reason": err})
+			if seal_failed or err == WRITE_FAILED or err == SEAL_FAILED:
+				abort_reason = err
+	var summary := batch_summary(true, true, succeeded.size(), failed.size(), first_reason)
+	return {
+		"ok": succeeded.size(),
+		"fail": failed.size(),
+		"succeeded": succeeded,
+		"failed": failed,
+		"reason": first_reason,
+		"summary": summary,
+	}
+
+
+## 批量取出宠物：按实例引用逐只走 withdraw_pet，沿用现有 pending 令牌与写盘机制
+static func withdraw_pet_batch(s: XState, items: Array) -> Dictionary:
+	var unique := _dedup_instances(items)
+	var succeeded := []
+	var failed := []
+	var first_reason := ""
+	var abort_reason := ""
+	for i in range(unique.size()):
+		var pet: Dictionary = unique[i]
+		if abort_reason != "":
+			failed.append({"item": pet, "reason": abort_reason})
+			continue
+		if withdraw_pet(s, pet):
+			succeeded.append(pet)
+		else:
+			var err := last_error if last_error != "" else REASON_CANNOT_WITHDRAW
+			if first_reason == "":
+				first_reason = err
+			failed.append({"item": pet, "reason": err})
+			if seal_failed or err == WRITE_FAILED or err == SEAL_FAILED:
+				abort_reason = err
+	var summary := batch_summary(false, true, succeeded.size(), failed.size(), first_reason)
+	return {
+		"ok": succeeded.size(),
+		"fail": failed.size(),
+		"succeeded": succeeded,
+		"failed": failed,
+		"reason": first_reason,
+		"summary": summary,
+	}
