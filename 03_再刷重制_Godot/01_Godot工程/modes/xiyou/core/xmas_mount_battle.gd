@@ -50,14 +50,14 @@ static func xmas_register_records() -> void:
 		return
 	XXmasRecords.register_rec("Skills", XXmas.SKILL_SLED_CHARGE, XXmasGearBattle._base_skill(XXmas.SKILL_SLED_CHARGE, "雪原冲撞", XXmasGearBattle.ELEM_ICE, 1), true)
 	XXmasRecords.register_rec("Skills", XXmas.SKILL_ANTLER_COUNTER, XXmasGearBattle._base_skill(XXmas.SKILL_ANTLER_COUNTER, "鹿角回击", 0, 1), true)
-	XXmasRecords.register_rec("States", STATE_DOG_STUN, XXmasGearBattle._base_state(STATE_DOG_STUN, "雪原冲撞", [], 1, 1, 2, 4), true)
+	XXmasRecords.register_rec("States", STATE_DOG_STUN, XXmasGearBattle._base_state(STATE_DOG_STUN, "雪原震晕", [], 1, 1, 2, 4), true)
 	XXmasRecords.register_rec("States", XXmas.STATE_ANTLER_HEAL_DOWN, XXmasGearBattle._base_state(XXmas.STATE_ANTLER_HEAL_DOWN, "鹿角创伤",
 		[{"code": 23, "dataId": 2, "value": ELK_HEAL_DOWN}], ELK_HEAL_DOWN_TURNS, ELK_HEAL_DOWN_TURNS, 2, 0), true)
 	for i in range(PRESSURE_STATES.size()):
 		var rate := 1.0 - PRESSURE_STEP * float(i + 1)
-		XXmasRecords.register_rec("States", int(PRESSURE_STATES[i]), XXmasGearBattle._base_state(int(PRESSURE_STATES[i]), "冬王威压%d" % (i + 1),
+		XXmasRecords.register_rec("States", int(PRESSURE_STATES[i]), XXmasGearBattle._base_state(int(PRESSURE_STATES[i]), "冬王威压·%s" % ["一", "二", "三"][i],
 			[{"code": 21, "dataId": 2, "value": rate}, {"code": 21, "dataId": 4, "value": rate}], 1, 1, 0, 0), true)
-	XXmasRecords.register_rec("States", XXmas.STATE_GIFT_RAIN_DR, XXmasGearBattle._base_state(XXmas.STATE_GIFT_RAIN_DR, "礼物雨",
+	XXmasRecords.register_rec("States", XXmas.STATE_GIFT_RAIN_DR, XXmasGearBattle._base_state(XXmas.STATE_GIFT_RAIN_DR, "礼物祝福",
 		[{"code": 23, "dataId": 6, "value": GIFT_DR}, {"code": 23, "dataId": 7, "value": GIFT_DR}], GIFT_TURNS, GIFT_TURNS, 2, 0), true)
 
 
@@ -168,11 +168,11 @@ static func turn_begin(logic) -> Array:
 		if foes.is_empty():
 			break
 		var foe: XBattler = XXmasGearBattle._pick_one(logic, foes, "dog_target")
-		logs.append({"type": "battle_text", "text": "【雪原冲撞】%s 的雪橇犬扑向 %s！" % [dog.display_name(), foe.display_name()]})
+		logs.append({"type": "battle_text", "text": "【雪原冲撞】%s 的雪橇犬飞扑向 %s！" % [dog.display_name(), foe.display_name()]})
 		var res := XXmasGearBattle._deal_extra_damage(logic, dog, XXmas.SKILL_SLED_CHARGE, foe, maxf(dog.atk, dog.mat) * DOG_RATE)
 		logs.append_array(_hit_logs(logic, res))
 		if foe.is_alive() and XXmasGearBattle._try_add_state(foe, STATE_DOG_STUN, logic, 1.0, "dog_stun"):
-			logs.append({"type": "battle_text", "text": "%s 被撞晕了！" % foe.display_name()})
+			logs.append({"type": "battle_text", "text": "%s 陷入眩晕！" % foe.display_name()})
 	if not _wearers(logic, XXmas.ARMOR_MOUNT_ELK_KING).is_empty():
 		var hit := []
 		for e in XXmasGearBattle._alive_enemies(logic):
@@ -258,7 +258,7 @@ static func after_apply(logic, u: XBattler, skill: Dictionary, t: XBattler, r: D
 	if (st.elk_done as Dictionary).has(t):
 		return
 	st.elk_done[t] = true
-	var logs := [{"type": "battle_text", "text": "【鹿角回击】%s 的麋鹿顶向 %s！" % [t.display_name(), u.display_name()]}]
+	var logs := [{"type": "battle_text", "text": "【鹿角回击】%s 的圣冬麋鹿昂角反击 %s！" % [t.display_name(), u.display_name()]}]
 	var res := XXmasGearBattle._deal_extra_damage(logic, t, XXmas.SKILL_ANTLER_COUNTER, u, maxf(t.atk, t.mat) * ELK_RATE)
 	logs.append_array(_hit_logs(logic, res))
 	if u.is_alive() and XXmasGearBattle._try_add_state(u, XXmas.STATE_ANTLER_HEAL_DOWN, logic, 1.0, "elk_heal_down"):
@@ -282,7 +282,7 @@ static func turn_end(logic) -> Array:
 		picked.append(one)
 	if picked.is_empty():
 		return logs
-	logs.append({"type": "battle_text", "text": "【礼物雨】雪橇上洒下礼物：%s 获得祝福！" % "、".join(PackedStringArray(picked.map(func(a): return a.display_name())))})
+	logs.append({"type": "battle_text", "text": "【礼物雨】雪橇洒下礼雨，%s 获得祝福！" % "、".join(PackedStringArray(picked.map(func(a): return a.display_name())))})
 	for a in picked:
 		var before: float = a.hp
 		var rc: XResourceContext = logic._operation_resources(a)
