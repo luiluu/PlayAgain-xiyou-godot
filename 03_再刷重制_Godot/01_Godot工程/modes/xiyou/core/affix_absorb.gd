@@ -15,7 +15,7 @@ extends RefCounted
 ## - 袜中藏珍：圣诞老人的红袜子（XXmas.ARMOR_STOCKING，神武栏）也是吸取目标，只在西游档。槽位按「当前穿戴者」等级开（1／35／60 → 1／2／3 格）；
 ##   没穿的袜子开 0 格（只展示已存内容、不能吸）。换成低级穿戴者时高格只停用不清，换回恢复。XActor.equip_list 把自己作为穿戴者传进 view()，
 ##   说明卡等不带穿戴者的调用按实例引用在本档全部角色身上反查。入口：穿着红袜子的角色技能表里列出 10455（XActor._skill_ids_now），技能页照旧打开本页。
-## - 红袜子三格不能存同一条特效（db＋id）；圣冬雪夜灵影不能当吸取材料（对所有目标，不受 STOCKING 开关影响）。
+## - 红袜子三格不能存同一条特效（db＋id）；圣冬雪夜灵影（T803）与圣诞老人的红袜子（T808）均不能当吸取材料（对所有目标，不受 STOCKING 开关影响）。
 ## - 穿戴者含替补（不在出战位）：wearer／capacity／targets／absorb 同一口径，替补穿着也能吸，吸后刷新替补被动（R1 P2-1）。
 ## - D373 混沌限一：要写入的特效是混沌神话（XAbyssMerchant 配置 affixes.chaos，按 db＋id 认）时，除目标格以外的已存槽（含未开放的格）里
 ##   不能再有混沌神话；1→1 替换可以，原槽同条照常。专武和红袜子都管。
@@ -321,16 +321,21 @@ static func targets(s: XState, actor_id := 0) -> Array:
 	return out
 
 
-## materials29：背包武器、防具里不是目标、没锁定、有额外特效的；圣冬雪夜灵影不能当材料（T803）
+## materials29：背包武器、防具里不是目标、没锁定、有额外特效的；圣冬雪夜灵影（T803）与红袜子（T808）不能当材料
 static func materials(s: XState, target: Dictionary) -> Array:
 	target = real(target)
 	var list: Array = s.gear.filter(func(e): return str(e.get("kind", "")) == "weapon") + s.gear.filter(func(e): return str(e.get("kind", "")) == "armor")
-	return list.filter(func(e): return not is_same(e, target) and not locked(e) and not _spirit_blocked(e) and not extra_affixes(e).is_empty())
+	return list.filter(func(e): return not is_same(e, target) and not locked(e) and not _spirit_blocked(e) and not _stocking_material_blocked(e) and not extra_affixes(e).is_empty())
 
 
 ## 灵影禁当材料与红袜子开关无关（T803 R1 P2-2）：STOCKING 只回退红袜子目标与入口，不放开灵影
 static func _spirit_blocked(e) -> bool:
 	return XXmas.is_spirit_mount(real(e))
+
+
+## 红袜子禁当吸取材料（T808）：防止被别的专武吃掉，与 STOCKING 回退开关无关
+static func _stocking_material_blocked(e) -> bool:
+	return XXmas.is_stocking(real(e))
 
 
 ## M.absorb：成功返回 ""，否则返回原版的错误文字（不扣材料、不改专武）
@@ -350,6 +355,8 @@ static func absorb(s: XState, target: Dictionary, material: Dictionary, d: Dicti
 		return "材料正在装备中，请先卸下。"
 	if _spirit_blocked(material):
 		return "「圣冬雪夜灵影」不可作为吸取材料。"
+	if _stocking_material_blocked(material):
+		return "此物不可作为材料。"
 	if not extra_affixes(material).any(func(x): return str(x.db) == str(d.get("db", "")) and int(x.id) == int(d.get("id", 0))):
 		return "材料不包含所选额外特效。"
 	var who := wearer(target, s) if sock else null

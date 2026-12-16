@@ -62,6 +62,7 @@ var host: XMapScene = null
 var _bound_state: XState = null
 var _last_lobby_phase := ""
 var _pending_lobby_refresh := false
+var _last_override_key := "|"
 var _sample_accum := 0.0
 var _delivering := false
 
@@ -82,6 +83,7 @@ func _exit_tree() -> void:
 	_bound_state = null
 	_last_lobby_phase = ""
 	_pending_lobby_refresh = false
+	_last_override_key = "|"
 	_sample_accum = 0.0
 	_delivering = false
 
@@ -719,8 +721,13 @@ func _process(delta: float) -> void:
 	var s := XState.current
 	if s != _bound_state:
 		_bind_state(s, true)
-	var override_on := XXmas.NOW_OVERRIDE != "" or XXmas.TODAY_OVERRIDE != ""
-	if not override_on:
+	var override_key := XXmas.NOW_OVERRIDE + "|" + XXmas.TODAY_OVERRIDE
+	var override_changed := override_key != _last_override_key
+	if override_changed:
+		_last_override_key = override_key
+		_sample_accum = 0.0
+	var override_on := override_key != "|"
+	if not override_on and not override_changed and not _pending_lobby_refresh:
 		_sample_accum += XSpeedGear.real_seconds(delta)
 		if _sample_accum < SAMPLE_INTERVAL:
 			return
@@ -738,6 +745,11 @@ func tick_now() -> void:
 	# 1. 在线取样与持久化补存（战斗、菜单、事件、子页期间均照常执行；非西游档直接返回，零建键）
 	if XXmas.ENABLED and XXmas.is_xiyou_save(s):
 		sample(s, host)
+	# 忙态（如在 GM 工具／设置菜单中切换圣诞日期或关闭测试模式）先记下待刷新标记，回地图空闲首帧立即重折大厅
+	if host.map_id == XXmas.LOBBY_MAP_ID and _last_lobby_phase != "":
+		var phase_now := XXmas.phase(s)
+		if _last_lobby_phase != phase_now or (host.xmas_fx != null and not XXmas.lobby_visible(s)):
+			_pending_lobby_refresh = true
 	# 2. 地图空闲时：红袜子落奖 + 大厅跨段／切档刷新（含总开关切关或忙态切启封档后撤下叠加层）
 	if not is_idle_for_delivery(host):
 		return

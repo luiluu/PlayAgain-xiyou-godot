@@ -453,9 +453,12 @@ static func end_turn(logic) -> Array:
 			var lose := floorf(float(a.mhp) * rate * list.size())
 			if lose > 0.0:
 				var before: float = a.hp
-				a.hp = maxf(0.0, a.hp - lose)
+				var actual := XXmasStockingBattle.lethal_guard(logic, a, lose)  # T808 平安夜：漩涡毒腺中毒致死也挡
+				a.hp = maxf(0.0, a.hp - actual)
 				a.refresh_resources()
-				f.queue.append({"type": "regen", "target": a, "hp": before - a.hp, "views": logic.views([a])})
+				var lost: float = before - a.hp
+				f.queue.append({"type": "regen", "target": a, "hp": lost, "views": logic.views([a])})
+				XXmasStockingBattle.after_guard(logic)
 				if a.is_dead():
 					logic._die(a)
 					f.queue.append({"type": "collapse", "target": a, "views": logic.views([a])})

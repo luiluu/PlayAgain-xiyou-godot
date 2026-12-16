@@ -382,6 +382,8 @@ static func datetime_unix(text: String) -> int:
 
 ## 当前本地日期时间字典（优先 NOW_OVERRIDE，其次 TODAY_OVERRIDE@12:00:00，否则系统时钟）；注入非法时返回 {}
 static func now_dict() -> Dictionary:
+	if NOW_OVERRIDE == "" and TODAY_OVERRIDE == "":
+		XTestMode.sync_xmas_date()  # T808：仅本机测试模式解锁并开启时自动注入 GM 圣诞日期预设
 	if NOW_OVERRIDE != "":
 		return parse_datetime(NOW_OVERRIDE)
 	if TODAY_OVERRIDE != "":
