@@ -1,7 +1,7 @@
 extends "res://tests/virtual_player/t773_breaker_bench.gd"
 ## 【cc·T687】T773 武器对比台的逐种子版：同一口径、同一种子，另打每个种子「这把 ÷ 同级普通不朽」的比值（T687W 行），好看分布。
 ## 止戈的假设改法（--kinds 里写 qiyin_b<补段>r<每段增伤%>）：固有「每 10 段对敌方全体各补 5 段」的补段数、红印流派「同一次行动每多打一段后面 +5%」的百分比，
-## 临时改成给的数，量完改回；看倍数各占多少、改到多少才回到正常。只在测试进程里改内存里的表，不动游戏。
+## 再加 h<次数> 就是红印「攻击次数 +1」改成加几次（h0＝不加）。临时改成给的数，量完改回；看倍数各占多少、改到多少才回到正常。只在测试进程里改内存里的表，不动游戏。
 ## 跑法同 t773_breaker_bench，另加：--actors-only=<号,…>、--rules=none,hui,mo、--kinds=<逗号分隔，默认五种>、
 ## --caps（只量普通不朽武器：旧合用顶 CAP_NINE 关 ÷ 开，T687CAP 行，看拆顶让它涨多少）。
 var actors_only := []
@@ -39,14 +39,19 @@ func _one(id: int, gear: Dictionary, key: String, which: String, rule: String, s
 		if str(w.key) == "zhige":
 			burst = _fx_row(w.effects, "hit_count_burst")
 	var ramp := _fx_row(d.schools.hong.mark, "combo_hit_ramp_pct")
-	var keep := [burst.bonus_hits, ramp.value]
-	var v := which.substr(7).split("r")
+	var more := _fx_row(d.schools.hong.mark, "extra_hits")
+	var keep := [burst.bonus_hits, ramp.value, more.value]
+	var hs := which.substr(7).split("h")
+	var v := hs[0].split("r")
+	if hs.size() > 1:
+		more.value = int(hs[1])
 	burst.bonus_hits = int(v[0])
 	if v.size() > 1:
 		ramp.value = int(v[1])
 	var out := super(id, gear, key, "qiyin", rule, sd)
 	burst.bonus_hits = keep[0]
 	ramp.value = keep[1]
+	more.value = keep[2]
 	return out
 
 

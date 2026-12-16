@@ -1,3 +1,51 @@
 09:43:58 START weap_fix150
 10:01:36 DONE weap_fix150 exit 0
 10:01:36 START weap_fix70
+10:07:30 DONE weap_fix70 exit 0
+10:07:30 START weap_caps
+10:20:38 DONE weap_caps exit 0
+10:20:38 START weap_z150_hui
+10:32:46 DONE weap_z150_hui exit 0
+10:32:46 START weap_z150_mo
+10:42:24 DONE weap_z150_mo exit 0
+10:42:24 START weap_z150_none
+10:53:47 DONE weap_z150_none exit 0
+10:53:47 START weap_z70_hui
+10:57:41 DONE weap_z70_hui exit 0
+10:57:41 START weap_z70_mo
+11:02:04 DONE weap_z70_mo exit 0
+11:02:04 START weap_z70_none
+11:06:12 DONE weap_z70_none exit 0
+11:06:12 START chk_full_uncap_X
+11:09:20 DONE chk_full_uncap_X exit 0
+11:09:20 START chk_full_uncap_A
+11:12:28 DONE chk_full_uncap_A exit 0
+11:12:28 START chk_full_uncap_B
+11:14:06 DONE chk_full_uncap_B exit 0
+11:14:06 START chk_full_uncap_D
+11:14:59 DONE chk_full_uncap_D exit 0
+11:14:59 START liu170_s4
+11:15:52 DONE liu170_s4 exit 0
+11:15:52 START liu170_s5
+11:16:45 DONE liu170_s5 exit 0
+11:16:45 START liu170_s6
+11:17:38 DONE liu170_s6 exit 0
+11:17:38 START liu170_s7
+11:18:31 DONE liu170_s7 exit 0
+11:18:31 START liu170_s8
+11:19:24 DONE liu170_s8 exit 0
+11:19:24 START liu170_s9
+11:20:17 DONE liu170_s9 exit 0
+11:20:17 START liu170_s10
+11:21:10 DONE liu170_s10 exit 0
+11:21:10 START trade_s1_p1
+11:26:49 DONE trade_s1_p1 exit 0
+11:26:49 START trade_s1_p2
+11:33:12 DONE trade_s1_p2 exit 0
+11:33:12 START trade_s2_p1
+11:39:05 DONE trade_s2_p1 exit 0
+11:39:05 START trade_s2_p2
+11:45:28 DONE trade_s2_p2 exit 0
+11:45:28 START trade_s3_p1
+11:51:21 DONE trade_s3_p1 exit 0
+11:51:21 START trade_s3_p2

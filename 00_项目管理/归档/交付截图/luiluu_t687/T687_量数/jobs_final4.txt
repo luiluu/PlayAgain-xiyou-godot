@@ -1,0 +1,17 @@
+jinran_main_A	五档_浸染/jinran_A	res://tests/virtual_player/t687_recount_bench.tscn	--templates=A	--floors=31,32,33,34,35,36	--teams=1	--seeds=1,2,3	--max-turns=35	--modes=jinran	--out-dir={DIR}	--tag=A
+jinran_main_B	五档_浸染/jinran_B	res://tests/virtual_player/t687_recount_bench.tscn	--templates=B	--floors=31,32,33,34,35,36	--teams=1	--seeds=1,2,3	--max-turns=25	--modes=jinran	--out-dir={DIR}	--tag=B
+jinran_main_C	五档_浸染/jinran_C	res://tests/virtual_player/t687_recount_bench.tscn	--templates=C	--floors=31,32,33,34,35,36	--teams=3	--seeds=1,2,3	--max-turns=25	--modes=jinran	--out-dir={DIR}	--tag=C
+jinran_main_D	五档_浸染/jinran_D	res://tests/virtual_player/t687_recount_bench.tscn	--templates=D	--floors=31,32,33,34,35,36	--teams=1	--seeds=1,2,3	--max-turns=25	--modes=jinran	--out-dir={DIR}	--tag=D
+jinran_main_X	五档_浸染/jinran_X	res://tests/virtual_player/t687_recount_bench.tscn	--templates=X	--floors=31,32,33,34,35,36	--teams=1	--seeds=1,2,3	--max-turns=25	--modes=jinran	--out-dir={DIR}	--tag=X
+weap_hits150	武器_逐种子/zhanfeng_150_攻次	res://tests/virtual_player/t687_weapon_bench.tscn	--key=zhanfeng	--seeds=10	--actors-only=150	--rules=none	--kinds=qiyin_b5r5h0,qiyin_b0r0h0,qiyin_b1r1h0
+weap_hits70	武器_逐种子/zhanfeng_70_攻次	res://tests/virtual_player/t687_weapon_bench.tscn	--key=zhanfeng	--seeds=10	--actors-only=70	--rules=none	--kinds=qiyin_b5r5h0,qiyin_b0r0h0,qiyin_b1r1h0
+raw3_c0_s1	峰值/补3人_cap0_s1	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=93,117,146	--book-build=lianyu	--noisy	--seed=1	--cap-nine=0	--force-all-tiers	--raw-fallback	--out={OUT}.json
+raw3_c0_s2	峰值/补3人_cap0_s2	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=93,117,146	--book-build=lianyu	--noisy	--seed=2	--cap-nine=0	--force-all-tiers	--raw-fallback	--out={OUT}.json
+raw3_c0_s3	峰值/补3人_cap0_s3	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=93,117,146	--book-build=lianyu	--noisy	--seed=3	--cap-nine=0	--force-all-tiers	--raw-fallback	--out={OUT}.json
+raw3_c1_s1	峰值/补3人_cap1_s1	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=93,117,146	--book-build=lianyu	--noisy	--seed=1	--cap-nine=1	--force-all-tiers	--raw-fallback	--out={OUT}.json
+raw3_c1_s2	峰值/补3人_cap1_s2	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=93,117,146	--book-build=lianyu	--noisy	--seed=2	--cap-nine=1	--force-all-tiers	--raw-fallback	--out={OUT}.json
+raw3_c1_s3	峰值/补3人_cap1_s3	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=93,117,146	--book-build=lianyu	--noisy	--seed=3	--cap-nine=1	--force-all-tiers	--raw-fallback	--out={OUT}.json
+full_p1	拆顶木桩/p1	res://tests/virtual_player/t687_full_dummy.tscn	--ids=1,5,9,13,17,21,25,29,33,37,41,45,49,53,57,61,65,69,73,77,81,85,89,93,97,101,105,109,119,124,130,148,152,156,163,168,172,176,180	--seeds=3	--out={OUT}.json
+full_p2	拆顶木桩/p2	res://tests/virtual_player/t687_full_dummy.tscn	--ids=2,6,10,14,18,22,26,30,34,38,42,46,50,54,58,62,66,70,74,78,82,86,90,94,98,102,106,115,120,127,131,149,153,158,164,169,173,177,181	--seeds=3	--out={OUT}.json
+full_p3	拆顶木桩/p3	res://tests/virtual_player/t687_full_dummy.tscn	--ids=3,7,11,15,19,23,27,31,35,39,43,47,51,55,59,63,67,71,75,79,83,87,91,95,99,103,107,117,122,128,142,150,154,159,165,170,174,178,182	--seeds=3	--out={OUT}.json
+full_p4	拆顶木桩/p4	res://tests/virtual_player/t687_full_dummy.tscn	--ids=4,8,12,16,20,24,28,32,36,40,44,48,52,56,60,64,68,72,76,80,84,88,92,96,100,104,108,118,123,129,147,151,155,162,167,171,175,179	--seeds=3	--out={OUT}.json

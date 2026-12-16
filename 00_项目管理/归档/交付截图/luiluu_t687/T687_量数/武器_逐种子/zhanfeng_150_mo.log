@@ -1,0 +1,9 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+VP_TEST_MODE|entry=t773_breaker_bench|real=false|isolated=false
+T687W|zhanfeng|150 封弊剑士|mo|seal|med=1.438|min=1.233|max=1.602|acts=24/24/24/24/24/24/24/24/24/24|seeds=1.506/1.602/1.442/1.5/1.434/1.411/1.233/1.442/1.421/1.383
+T687W|zhanfeng|150 封弊剑士|mo|seal_off|med=1.089|min=0.935|max=1.252|acts=24/24/24/24/24/24/24/24/24/24|seeds=1.161/1.229/1.081/1.252/0.935/1.125/0.954/1.097/1.06/1.056
+T687W|zhanfeng|150 封弊剑士|mo|qiyin|med=5.886|min=4.412|max=6.378|acts=24/24/24/24/24/24/24/24/24/24|seeds=5.373/6.139/4.412/6.378/5.732/6.198/5.393/5.782/6.014/5.989
+T687W|zhanfeng|150 封弊剑士|mo|qiyin_same|med=5.850|min=4.784|max=6.486|acts=24/24/24/24/24/24/24/24/24/24|seeds=6.06/6.486/4.784/6.375/5.85/6.198/5.802/5.849/5.768/5.593
+T687W_DPT|zhanfeng|150|mo|normal=100409/87353/93891/91819/93874/87047/93768/93658/90446/90123
+T687W_DONE

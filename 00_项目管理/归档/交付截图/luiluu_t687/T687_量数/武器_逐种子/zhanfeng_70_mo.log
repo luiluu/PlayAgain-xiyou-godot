@@ -1,0 +1,9 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+VP_TEST_MODE|entry=t773_breaker_bench|real=false|isolated=false
+T687W|zhanfeng|70 日月灯芯|mo|seal|med=1.814|min=1.550|max=1.834|acts=12/12/12/12/12/12/12/12/12/12|seeds=1.758/1.55/1.83/1.747/1.81/1.82/1.805/1.834/1.827/1.818
+T687W|zhanfeng|70 日月灯芯|mo|seal_off|med=1.111|min=0.990|max=1.127|acts=12/12/12/12/12/12/12/12/12/12|seeds=1.115/1.039/1.114/1.127/0.99/1.108/1.094/0.992/1.122/1.114
+T687W|zhanfeng|70 日月灯芯|mo|qiyin|med=4.365|min=3.692|max=4.945|acts=12/12/12/12/12/12/12/12/12/12|seeds=3.692/4.433/4.122/4.167/4.298/4.816/4.079/4.945/4.827/4.944
+T687W|zhanfeng|70 日月灯芯|mo|qiyin_same|med=4.595|min=4.377|max=5.022|acts=12/12/12/12/12/12/12/12/12/12|seeds=4.592/4.588/4.476/4.434/4.643/4.816/4.377/5.022/4.598/4.614
+T687W_DPT|zhanfeng|70|mo|normal=40389/33628/32562/39464/34963/30116/32973/32870/30987/30205
+T687W_DONE
