@@ -450,7 +450,9 @@ func _body(t: Control, x0: float, y: float, w: float, bottom: float, dry: bool) 
 		for part in (desc.split("\n", false) if fold else PackedStringArray([desc])):
 			y = _paragraph(t, body, part, y, x0, w, XUiSkin.FS_AUX_MAX, XUiSkin.TEXT_2 if fold else XUiSkin.TEXT, bottom, [], dry)
 	for sec in sections:
-		if y + SECTION_H > bottom:
+		var has_title := str(sec.get("title", "")) != ""
+		var min_sec_h := SECTION_H + (roundf(float(int(sec.get("size", XUiSkin.FS_AUX))) * 1.5) if (not dry and has_title) else 0.0)
+		if y + min_sec_h > bottom:
 			break
 		var big: bool = sec.has("size")
 		var fs := int(sec.get("size", XUiSkin.FS_AUX))

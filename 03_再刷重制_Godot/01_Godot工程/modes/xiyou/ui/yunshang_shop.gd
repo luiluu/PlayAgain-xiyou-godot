@@ -43,9 +43,12 @@ func home() -> void:
 		return
 	var order = p.order
 	var st := XYunshang.stage(a)
+	var rule_line := XTianqiAffixText.shop_rule_line(s)
+	var tier_suffix := XTianqiAffixText.order_tier_suffix(order, s) if order != null else ""
 	var info := ["天衣铺　云裳 %d级　进阶%d/2　不朽天丝 %d" % [int(a.level), st, s.item_count(XYunshangOrders.SILK)],
-		"制作中：%s　%d/10回合" % [str(order.spec.name), int(order.progress)] if order != null else "当前没有制作订单",
-		"制作池按等级与进阶开放（35级起可制作）", "属性与词条开工时确定，领取或读档不重抽"]
+		"制作中：%s　%d/10回合%s" % [str(order.spec.name), int(order.progress), tier_suffix] if order != null else "当前没有制作订单",
+		"制作池按等级与进阶开放（35级起可制作）",
+		rule_line if rule_line != "" else "属性与词条开工时确定，领取或读档不重抽"]
 	var rows := [{"text": "制作天衣　不朽天丝×15", "run": func(): return XYunshangOrders.submit(s), "enabled": a.level >= 35 and order == null},
 		{"text": "领取已完成的天衣", "run": func(): return XYunshangOrders.claim(s), "enabled": order != null and int(order.progress) >= XYunshangOrders.PROGRESS},
 		{"text": "角色进阶", "run": advance, "enabled": st < 2 and a.level >= int(XYunshangOrders.ADVANCE[mini(st, 1)].level)},

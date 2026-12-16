@@ -18,6 +18,7 @@ const ROW_H := 36.0
 
 var tab := 0
 var item: Dictionary = {}
+var cur_item: Dictionary = {}
 var actor: XActor
 var temp: XActor
 var compare := false
@@ -25,6 +26,7 @@ var scroll := 0.0
 var _key := []
 var _rows: Array = []        # [{text, color}]（装备详情、插槽）
 var _cmp: Array = []         # [[名, 当前, 换上后（-1＝不写）]]
+var _cmp_extra: Array = []   # [{text, color}]（T827：属性对比下的天衣神纹与随机词条变化）
 var body: Control
 ## D1c 测试用：最近一次 _draw_body 每行 [行号, 当前值右缘, 箭头中, 新值右缘, 差值右缘]（四列锚点每行都记（没箭头的行只画当前值））
 var last_cols: Array = []
@@ -57,13 +59,14 @@ func reset() -> void:
 	scroll = 0.0
 
 
-## rec：要看的装备（{}＝卸下）；a：角色；t：换上后的角色（null＝不比）；cmp：是不是在选候选
-func set_data(rec: Dictionary, a: XActor, t: XActor, cmp: bool) -> void:
-	var key := [rec.get("instanceId", rec.get("id", -1)), rec.hash(), a.get_instance_id() if a != null else 0, t.get_instance_id() if t != null else 0, cmp, tab]
+## rec：要看的装备（{}＝卸下）；a：角色；t：换上后的角色（null＝不比）；cmp：是不是在选候选；cur：当前该槽装备（可选）
+func set_data(rec: Dictionary, a: XActor, t: XActor, cmp: bool, cur: Dictionary = {}) -> void:
+	var key := [rec.get("instanceId", rec.get("id", -1)), rec.hash(), cur.get("instanceId", cur.get("id", -1)), cur.hash(), a.get_instance_id() if a != null else 0, t.get_instance_id() if t != null else 0, cmp, tab]
 	if key == _key:
 		return
 	_key = key
 	item = rec
+	cur_item = cur
 	actor = a
 	temp = t
 	compare = cmp
@@ -73,10 +76,12 @@ func set_data(rec: Dictionary, a: XActor, t: XActor, cmp: bool) -> void:
 func _build() -> void:
 	_rows = []
 	_cmp = []
+	_cmp_extra = []
 	match tab:
 		0:
 			if not item.is_empty():
 				_rows = XSkinTemplatePage.help_rows(XHelpCard.detail_rows(absorb_view(item), 300.0))
+				XTianqiSkinShow.dress_detail_rows(item, _rows)  # T827（D460）：天衣随机词条着色行
 				var crowd := "" if compare else XTianqiSuits.note(actor, item)  # 天启篇一人最多两套（T513）
 				if crowd != "":
 					_rows.push_front({"text": crowd, "color": XUiSkin.GOLD})
@@ -89,6 +94,8 @@ func _build() -> void:
 					_cmp.append([str(names[i]) if i < names.size() else XMenu.PARAM_NAMES[i], int(actor.param(i)), int(temp.param(i)) if temp != null else -1])
 				if XEquipScene.CACHE_CANDIDATES:
 					XActor.read_end()
+			if compare:
+				_cmp_extra = XTianqiSkinShow.compare_affix_lines(cur_item, item)
 		2:
 			if not item.is_empty():
 				_rows = XSkinTemplatePage.help_rows(XGearDetail.socket_rows(item, temp if compare and temp != null else actor), false)
@@ -234,7 +241,14 @@ func _para(text: String, w: float, fs: int) -> Array[Vector2i]:
 func _measure() -> float:
 	var w := maxf(body.size.x - 12.0, 10.0)
 	if tab == 1:
-		return _cmp.size() * ROW_H
+		var h1 := _cmp.size() * ROW_H
+		if not _cmp_extra.is_empty():
+			var efs := XUiSkin.FS_AUX_MAX
+			var elh := roundf(efs * 1.6)
+			h1 += 12.0 + elh
+			for er in _cmp_extra:
+				h1 += _para(str(er.text), w, efs).size() * elh
+		return h1
 	var h := 0.0
 	for r in _rows:
 		h += _para(str(r.text), w, XUiSkin.FS_AUX_MAX).size() * roundf(XUiSkin.FS_AUX_MAX * 1.6)
@@ -312,6 +326,21 @@ func _draw_body() -> void:
 					var tw := num.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
 					XUiSkin.ds(body, num, Vector2(w - 12 - tw, base + 21 * 0.36), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, col)
 			y += ROW_H
+		if not _cmp_extra.is_empty():
+			y += 12.0
+			var efs := XUiSkin.FS_AUX_MAX
+			var elh := roundf(efs * 1.6)
+			if y + elh >= 0 and y <= body.size.y:
+				XUiSkin.ds(body, font, Vector2(0, y + efs * 1.15), "词条与神纹变化", HORIZONTAL_ALIGNMENT_LEFT, -1, efs, XUiSkin.GOLD)
+			y += elh
+			for er in _cmp_extra:
+				var etext := str(er.text)
+				var ep := _para(etext, w, efs)
+				for li in ep.size():
+					if y + elh >= 0 and y <= body.size.y:
+						var erg := ep[li]
+						XUiSkin.ds(body, font, Vector2(0, y + efs * 1.15), etext.substr(erg.x, erg.y - erg.x), HORIZONTAL_ALIGNMENT_LEFT, -1, efs, er.get("color", XUiSkin.TEXT_2))
+					y += elh
 	else:
 		var fs := XUiSkin.FS_AUX_MAX
 		var lh := roundf(fs * 1.6)

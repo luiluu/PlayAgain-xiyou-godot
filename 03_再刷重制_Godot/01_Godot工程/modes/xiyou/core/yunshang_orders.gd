@@ -253,6 +253,10 @@ static func grant_spec(s: XState, spec: Dictionary) -> void:
 	n.erase("instanceId")
 	XTianqiSave.strip_on_copy(n)  # 天启篇随机身份、随机计数等不随复制品走（GEAR_KEYS copy=false）
 	s.register_gear(n)
+	if XTianqiAffixRoll.YUNSHANG_ROBE_V1 and XTianqiAffixRoll.on(s) and XYunshang.is_robe(n) \
+			and int(n.get(XTianqiAffixRoll.ROBE_VER_KEY, 0)) < XTianqiAffixRoll.ROBE_AFFIX_VER:
+		n.erase("tq_reforges")
+		XTianqiAffixRoll.roll_yunshang_robe(n, s)  # T827（D460）：旧未领订单发货时按 _yunUid 确定性重出一次
 	s.gear.append(n)
 
 
@@ -366,6 +370,7 @@ static func after_load(s: XState, identity: String) -> void:
 	storage_error = "" if ok else error
 	if storage_error != "" and s.actors.has(XYunshang.ACTOR):
 		XYunshang.sync(s.actor(XYunshang.ACTOR))
+	XTianqiAffixRoll.backfill_yunshang_robes(s)  # T827（D460）：账本重放可能刚发出旧天衣，重放后补扫一次（幂等，西游档空操作）
 
 
 static func identity(slot: int, text: String) -> String:
@@ -422,32 +427,42 @@ static func submit(s: XState) -> String:
 	if s.item_count(SILK) < COST:
 		return "需要15份不朽天丝"
 	var r: Array = list[mini(floori(XGear.roll(s) * list.size()), list.size() - 1)]
-	var tpl := XGear.template("armor", model())
+	var uid := uuid()
+	var tq_robe := XTianqiAffixRoll.YUNSHANG_ROBE_V1 and XTianqiAffixRoll.on(s)
 	var locked := XGear.template("armor", int(r[0]))
-	locked.params = (tpl.params as Array).duplicate()
-	locked.traits = []
-	var variance = tpl.get("meta", {}).get("Random Variance")
-	if variance != null:
-		locked.meta["Random Variance"] = variance
+	var spec: Dictionary
+	if tq_robe:
+		# T827（D460）：天启篇不借 4282 模板前缀与浮动；先写 _yunUid，由 XGear.roll_item → XTianqiAffixRoll.roll_yunshang_robe 按 max(req_level, 云裳等级) 确定性掷随机词条
+		model()  # 保证 _cap 已初始化
+		locked.traits = []
+		locked._yunUid = uid
+		spec = XGear.roll_item(locked, s)
 	else:
-		locked.meta.erase("Random Variance")
-	var keep := {"quality": locked.get("meta", {}).get("quality"), "ici": locked.get("meta", {}).get("ici")}
-	if FIX_TEMPLATE_PREFIXES:
-		var eq: Dictionary = (locked.get("equipment", {}) as Dictionary).duplicate(true)
-		var rows: Array = (eq.get("affixes", []) as Array).duplicate(true)
-		rows.append_array(((tpl.get("equipment", {}) as Dictionary).get("affixes", []) as Array).filter(func(row): return str(row.kind) == "prefix").duplicate(true))
-		eq.affixes = rows
-		locked.equipment = eq
-	var spec := XGear.roll_item(locked, s)
-	if FIX_TEMPLATE_PREFIXES:
-		for k in keep:  # normalizeRobe：普通词缀的品质不顶掉天衣自己的品质
-			if keep[k] == null:
-				spec.meta.erase(k)
-			else:
-				spec.meta[k] = keep[k]
+		var tpl := XGear.template("armor", model())
+		locked.params = (tpl.params as Array).duplicate()
+		locked.traits = []
+		var variance = tpl.get("meta", {}).get("Random Variance")
+		if variance != null:
+			locked.meta["Random Variance"] = variance
+		else:
+			locked.meta.erase("Random Variance")
+		var keep := {"quality": locked.get("meta", {}).get("quality"), "ici": locked.get("meta", {}).get("ici")}
+		if FIX_TEMPLATE_PREFIXES:
+			var eq: Dictionary = (locked.get("equipment", {}) as Dictionary).duplicate(true)
+			var rows: Array = (eq.get("affixes", []) as Array).duplicate(true)
+			rows.append_array(((tpl.get("equipment", {}) as Dictionary).get("affixes", []) as Array).filter(func(row): return str(row.kind) == "prefix").duplicate(true))
+			eq.affixes = rows
+			locked.equipment = eq
+		spec = XGear.roll_item(locked, s)
+		if FIX_TEMPLATE_PREFIXES:
+			for k in keep:  # normalizeRobe：普通词缀的品质不顶掉天衣自己的品质
+				if keep[k] == null:
+					spec.meta.erase(k)
+				else:
+					spec.meta[k] = keep[k]
 	spec.name = str(r[1])
 	spec.baseName = str(r[1])
-	spec._yunUid = uuid()
+	spec._yunUid = uid
 	spec._yunRobeKey = int(r[0]) - XYunshang.ROBE_FIRST
 	spec._yunEquipmentCap = _cap
 	spec.instanceId = "xg:%d" % s.next_gear_id
@@ -467,10 +482,18 @@ static func claim(s: XState) -> String:
 	if p.order == null or int(p.order.progress) < PROGRESS:
 		return "订单尚未完成"
 	var result: Dictionary = p.order.spec.duplicate(true)
+	var uid := str(result.get("_yunUid", ""))
 	var ok := transaction(s, func(n):
 		n.journal.append({"grant": result, "order": n.order.id})
 		n.order = null)
-	return "" if ok else error
+	if not ok:
+		return error
+	var got := find_uid(s, uid)
+	if not got.is_empty():
+		var toast := XTianqiAffixText.claim_robe_toast(got, s)
+		if toast != "":
+			XToast.show_text(toast, true)
+	return ""
 
 
 ## Y.progress：记一格（已满、同一个 token、没订单返回 false）；账本不可用返回 null
@@ -574,6 +597,14 @@ static func robe_label(s: XState, item: Dictionary) -> String:
 	return "%s　编号%d" % [str(item.get("name", "")), list.find_custom(func(e): return is_same(e, item)) + 1]
 
 
+## 可用于云裳进阶的背包天衣：天启篇排除已锁定天衣（T827 防误吞），西游档照原版同 owned(s)
+static func advanceable_owned(s: XState) -> Array:
+	var list := owned(s)
+	if XTianqiAffixRoll.YUNSHANG_ROBE_V1 and XTianqiAffixRoll.on(s):
+		return list.filter(func(e): return not XAlienation.locked(e))
+	return list
+
+
 ## Y.advanceRequirements：够了返回 ""
 static func requirements(s: XState, a: XActor) -> String:
 	var st := XYunshang.stage(a)
@@ -584,7 +615,9 @@ static func requirements(s: XState, a: XActor) -> String:
 		return "等级不足：需要%d级" % int(req.level)
 	if s.item_count(SHARD) < int(req.shards):
 		return "人道意志碎片不足：需要%d份" % int(req.shards)
-	if owned(s).size() < int(req.robes):
+	if advanceable_owned(s).size() < int(req.robes):
+		if XTianqiAffixRoll.YUNSHANG_ROBE_V1 and XTianqiAffixRoll.on(s) and owned(s).size() >= int(req.robes):
+			return "可用天衣不足：需要%d件（已锁定天衣须先解锁）" % int(req.robes)
 		return "背包天衣不足：需要%d件（已装备天衣须先卸下）" % int(req.robes)
 	return ""
 
@@ -606,9 +639,11 @@ static func advance(s: XState, selected: Array) -> String:
 	var req: Dictionary = ADVANCE[st]
 	if selected.size() != int(req.robes):
 		return "天衣数量不符"
-	var allowed := owned(s)
+	var allowed := advanceable_owned(s)
 	var seen := []
 	for i in selected:
+		if XTianqiAffixRoll.YUNSHANG_ROBE_V1 and XTianqiAffixRoll.on(s) and XAlienation.locked(i):
+			return "已锁定的天衣不能用于进阶，请先解锁"
 		if not allowed.any(func(e): return is_same(e, i)) or seen.any(func(e): return is_same(e, i)):
 			return "请选择背包中的不同天衣，已装备天衣须先卸下"
 		seen.append(i)

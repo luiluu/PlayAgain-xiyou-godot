@@ -95,7 +95,7 @@ static func gear() -> Array:
 ## T784 R1 P2-1：当前是西游档时，列表里的装备按底子与全部词条最高档就地升品质（只升不降，同读档迁移；天启篇档不动），下次写盘随仓库落盘
 static func withdrawable_gear() -> Array:
 	var list := XAlienHide.filter_gear(gear().duplicate())
-	list = list.filter(func(e): return not _retired_gear(XState.current, e) and not _xmas_blocked(XState.current, e))  # T771／T809：启封档不列停产专武与西游圣诞装备，原物留仓库
+	list = list.filter(func(e): return not _retired_gear(XState.current, e) and not _xmas_blocked(XState.current, e) and not XTianqiAffixRoll.star_robe_blocked(XState.current, e))  # T771／T809／T827：启封停产专武、西游圣诞装备、跨模式天衣不列出，原物留仓库
 	for e in list:
 		XGear.upgrade_for_state(XState.current, e)
 	return list
@@ -192,8 +192,10 @@ static func deposit_gear(s: XState, rec: Dictionary) -> String:
 	XRimuru.sync_gear_for_state(s, rec)  # 西游档利姆露重做（T708）：存入星级仓库前同步 Weapon 93 / Armor 127（已纳入 pre_sync 失败回滚快照）
 	var jinran_wh := XTianqiJinran.before_star_deposit(s, rec, undo)  # 天启篇法宝浸染（T598／T640）：关开关存本档本命时签发一次性存仓凭条，取消未存档取出时从事务快照恢复原凭条（西游档／干净档空操作）
 	var crown_wh := XDemonCrown.before_star_deposit(s, rec, undo)  # T745（D326 方案 B，仅西游档）：存入星级仓库前记来源档 profile；取消未存档的跨档取出时按快照放回原 UID、层数与来源（R1 P2-1）
+	var robe_star_marked := XTianqiAffixRoll.on_star_deposit(s, rec)  # T827（D460）：天启档存天衣打模式标记防西游档误取（西游档零改动）
 	var xmas_wh := XXmasClock.before_star_deposit(s, rec, undo)  # T809 防复制（仅西游档红袜子）：离档前在账本记下已离档，写盘失败回滚
 	if not bool(xmas_wh.get("ok", true)):
+		XTianqiAffixRoll.rollback_star_deposit(rec, robe_star_marked)
 		XDemonCrown.rollback_star_deposit(rec, crown_wh)
 		XTianqiJinran.rollback_star_deposit(rec, jinran_wh)
 		if pre_sync != null:
@@ -208,6 +210,7 @@ static func deposit_gear(s: XState, rec: Dictionary) -> String:
 	if not _changed():
 		_gear.pop_back()
 		XXmasClock.rollback_star_deposit(s, xmas_wh)
+		XTianqiAffixRoll.rollback_star_deposit(rec, robe_star_marked)
 		XDemonCrown.rollback_star_deposit(rec, crown_wh)
 		XTianqiJinran.rollback_star_deposit(rec, jinran_wh)
 		if pre_sync != null:
@@ -228,8 +231,8 @@ static func withdraw_gear(s: XState, rec: Dictionary) -> bool:
 	last_error = ""
 	ensure_loaded()
 	var i := _gear.find_custom(func(e): return is_same(e, rec))
-	if i < 0 or XAlienHide.blocks_gear(rec) or _retired_gear(s, rec) or _xmas_blocked(s, rec):
-		return false  # T771／T809：停产专武与西游圣诞装备启封档不能取，原物仍在仓库
+	if i < 0 or XAlienHide.blocks_gear(rec) or _retired_gear(s, rec) or _xmas_blocked(s, rec) or XTianqiAffixRoll.star_robe_blocked(s, rec):
+		return false  # T771／T809／T827：停产专武、西游圣诞装备、跨模式天衣不能取，原物仍在仓库
 	var crown_block := XDemonCrown.star_withdraw_blocked(s, rec)  # T745 R1（P1-3）：头顶账本读不了时分不清本档跨档，原件先留在仓库
 	if crown_block != "":
 		last_error = crown_block
@@ -244,6 +247,7 @@ static func withdraw_gear(s: XState, rec: Dictionary) -> bool:
 	XTianqiRandom.before_renumber(s, rec)  # 天启篇装备随机身份：没号的老件趁旧 instanceId 还在补号，与取出顺序无关
 	rec.erase("instanceId")
 	s.register_gear(rec)
+	XTianqiAffixRoll.on_star_withdraw(s, rec)  # T827（D460）：天启档取出旧天启天衣时若还没走新规则重出，按 _yunUid 确定性补全
 	XTianqiJinran.after_star_withdraw(s, rec)  # 天启篇法宝浸染（T598）：核验一次性存仓凭条，仅本档亲手存入的原件记新实例号，外档件只清凭条不认领
 	XDemonCrown.after_star_withdraw(s, rec)  # T745（D326 方案 B，仅西游档）：本档取回保留原 UID 与层数，跨档取出层数归 0 并清旧 UID（后续重签本档 UID）
 	if XAlienHide.active():

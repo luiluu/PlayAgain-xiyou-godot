@@ -283,8 +283,8 @@ static func view(obj: Dictionary, rows: Array, list_costs := false) -> Array:
 	var has_cost := texts.any(func(t): return resource_cost(t))
 	var actual_segments := texts.any(func(t): return _re("^实际段数[：:]", t))
 	var name := str(obj.get("name", ""))
-	var desc := str(obj.get("description", ""))
 	var skill := obj.has("stypeId")   # 物品、法宝（小猫一族）的说明行留在抬头，不像技能那样去掉
+	var desc := str(obj.get("description", "")) if skill else XTianqiAffixText.desc_base_of(obj)
 	for row in rows:
 		var text := XHelpCard.plain(str(row[0]))
 		if extra.has(text):

@@ -568,6 +568,9 @@ static func candidate_row(a: XActor, slot: int, rec: Dictionary, cur, seen_new :
 		var tex := XItemRow.new_icon()
 		if tex != null:
 			row.badge = tex
+	var rtags := XTianqiAffixText.item_summary_tags(rec)
+	if not rtags.is_empty():
+		row["tags"] = rtags
 	return row
 
 
@@ -652,7 +655,8 @@ func _sync_card(a: XActor) -> void:
 		var lines: Array = ch.lines.duplicate()
 		lines.append({"left": "能力值不变" if ch.lines.is_empty() else "其余 %d 项不变" % int(ch.same), "color": XUiSkin.TEXT_3})
 		var sec := {"title": "换上后", "lines": lines}
-		d.sections = [sec] + d.get("sections", [])
+		var cmp_sec := XTianqiSkinShow.compare_affix_section(sc._slot_item(), rec)
+		d.sections = ([sec, cmp_sec] if not cmp_sec.is_empty() else [sec]) + d.get("sections", [])
 		if XTianqiOrbSets.on():  # T764：装备页显示换装后的宝珠共鸣（西游档／关开关不显示）
 			var orb_after := XTianqiOrbSets.active_of(temp if temp != null else a)
 			var orb_now := XTianqiOrbSets.active_of(a)
@@ -697,7 +701,7 @@ func _cache_compare(a: XActor, temp: XActor) -> void:
 
 func _sync_detail(a: XActor) -> void:
 	var rec := scene._shown_item()
-	detail.set_data(rec, a, preview_actor(a), scene._mode == "item")
+	detail.set_data(rec, a, preview_actor(a), scene._mode == "item", scene._slot_item())
 
 
 # ---- 画 ----

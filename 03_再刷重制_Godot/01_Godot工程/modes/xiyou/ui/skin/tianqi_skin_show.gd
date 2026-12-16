@@ -18,8 +18,104 @@ static func dress_card(rec: Dictionary, d: Dictionary) -> void:
 		return
 	if XTianqiQiyinEquip.is_qiyin(rec):
 		_qiyin_card(rec, d)
+	elif XTianqiAffixText.robe_split_affixes(rec):
+		_robe_card(rec, d)
 	elif trumpet_no(rec) > 0:
 		_trumpet_card(rec, d)
+
+
+## T827（D460）：天启篇天衣详情牌——四节清晰排布：自带 → 神纹 → 随机词条（N 条 · X阶，多色 spans） → 说明
+static func _robe_card(rec: Dictionary, d: Dictionary) -> void:
+	var arows := XTianqiAffixText.skin_affix_rows(rec)
+	if arows.is_empty():
+		return
+	var tn := XTianqiAffixText.tier_name(XTianqiAffixText.item_tier(rec))
+	var affix_title := "随机词条（%d 条%s）" % [arows.size(), " · " + tn if tn != "" else ""]
+	var affix_sec := {"title": affix_title, "rows": arows}
+	var out := []
+	var inserted := false
+	for sec in d.get("sections", []):
+		if not (sec is Dictionary):
+			continue
+		var s2: Dictionary = sec.duplicate()
+		if str(s2.get("title", "")) == "词条":
+			s2["title"] = "神纹"
+			out.append(s2)
+			out.append(affix_sec)
+			inserted = true
+		else:
+			out.append(s2)
+	if not inserted:
+		out.append(affix_sec)
+	d.sections = out
+
+
+## T827（D460）：装备详情弹窗（XSkinGearDetail tab 0）补上天衣随机词条着色行
+static func dress_detail_rows(rec: Dictionary, rows: Array) -> void:
+	if not XUiSkin.on() or not XTianqiAffixText.robe_split_affixes(rec):
+		return
+	var arows := XTianqiAffixText.skin_affix_rows(rec)
+	if arows.is_empty():
+		return
+	var tn := XTianqiAffixText.tier_name(XTianqiAffixText.item_tier(rec))
+	rows.append({"text": "—— 随机词条（%d 条%s） ——" % [arows.size(), " · " + tn if tn != "" else ""], "color": XUiSkin.GOLD})
+	for r in arows:
+		rows.append({"text": str(r.text), "color": r.color})
+
+
+## T827（D460）：装备对比——比较 cur_item（当前槽装备）与 cand_item（候选装备）的神纹与随机词条变化，返回 XSkinCard 分节（无变化返回 {}）
+static func compare_affix_section(cur_item: Dictionary, cand_item: Dictionary) -> Dictionary:
+	var rows := compare_affix_lines(cur_item, cand_item)
+	return {"title": "词条与神纹变化", "rows": rows} if not rows.is_empty() else {}
+
+
+## 词条与神纹变化行 [{text, color}]（XSkinEquipPage 右牌与 XSkinGearDetail tab 1 共用）
+static func compare_affix_lines(cur_item: Dictionary, cand_item: Dictionary) -> Array:
+	if not XUiSkin.on() or not XTianqiAffixRoll.YUNSHANG_ROBE_V1 or not XTianqiAffixRoll.on():
+		return []
+	var cur_robe := XYunshang.is_robe(cur_item)
+	var cand_robe := XYunshang.is_robe(cand_item)
+	var cur_aff: Array = cur_item.get("tianqi_affixes", []) if cur_item.get("tianqi_affixes") is Array else []
+	var cand_aff: Array = cand_item.get("tianqi_affixes", []) if cand_item.get("tianqi_affixes") is Array else []
+	if not cur_robe and not cand_robe:
+		return []
+	if is_same(cur_item, cand_item):
+		return []
+	var rows := []
+	if cand_robe and (not cur_robe or int(cur_item.get("base", 0)) != int(cand_item.get("base", 0))):
+		rows.append({"text": "+ 神纹：%s（常驻＋唤醒）" % str(cand_item.get("baseName", cand_item.get("name", ""))), "color": XUiSkin.UP})
+	if cur_robe and (not cand_robe or int(cur_item.get("base", 0)) != int(cand_item.get("base", 0))):
+		rows.append({"text": "- 神纹：%s" % str(cur_item.get("baseName", cur_item.get("name", ""))), "color": XUiSkin.DOWN})
+	var cur_map := _affix_text_map(cur_aff)
+	var cand_map := _affix_text_map(cand_aff)
+	for k in cand_map.keys():
+		var nv: Dictionary = cand_map[k]
+		if not cur_map.has(k):
+			rows.append({"text": "+ " + str(nv.line), "color": XUiSkin.UP})
+		elif str(cur_map[k].line) != str(nv.line):
+			rows.append({"text": "~ %s（原：%s）" % [str(nv.line), str(cur_map[k].line)], "color": XUiSkin.GOLD_LIGHT})
+	for k in cur_map.keys():
+		if not cand_map.has(k):
+			rows.append({"text": "- " + str(cur_map[k].line), "color": XUiSkin.DOWN})
+	return rows
+
+
+static func _affix_text_map(list: Array) -> Dictionary:
+	var out := {}
+	for a in list:
+		if not (a is Dictionary):
+			continue
+		var key := str(a.get("key", ""))
+		var extra: Dictionary = a.get("extra", {}) if a.get("extra") is Dictionary else {}
+		var sig := key
+		if extra.has("element"):
+			sig += ":" + str(extra.element)
+		if extra.has("variant"):
+			sig += ":" + str(extra.variant)
+		var line := XTianqiAffixText.entry_line(a, int(a.get("tier", 1)))
+		if line != "":
+			out[sig] = {"line": line, "key": key}
+	return out
 
 
 static func _qiyin_card(rec: Dictionary, d: Dictionary) -> void:
