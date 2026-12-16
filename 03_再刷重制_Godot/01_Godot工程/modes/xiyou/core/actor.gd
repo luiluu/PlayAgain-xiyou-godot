@@ -437,7 +437,7 @@ func equip_list() -> Array:
 		if e != null and not e.is_empty():
 			if w93 and XRimuru.is_suppressed_w93(self, e):
 				continue  # T708（R2 P2-4）：旧档 <75 级未合法卸下的 W93 在战斗有效装备视图排除全部贡献，保留实例与异化账本
-			out.append(XAffixAbsorb.view(e) if e.has(XAffixAbsorb.KEY) else e)
+			out.append(XAffixAbsorb.view(e, null, self) if e.has(XAffixAbsorb.KEY) else e)  # 传自己：红袜子按穿戴者等级开格（T803）
 	return out
 
 
@@ -456,7 +456,7 @@ var _cat_bare := false
 func stat_equips() -> Array:
 	var list := equip_list()
 	if XCat.enabled_sword(self):
-		list[0] = XCat.sword_view(XAffixAbsorb.view(equips[0]))
+		list[0] = XCat.sword_view(XAffixAbsorb.view(equips[0], null, self))
 	return XTianqiGear.stat_list(list)  # 天启篇：普通坐骑原来的特性不算（只给表里的敏捷、先制）
 
 
@@ -729,6 +729,8 @@ func _skill_ids_now() -> Array[int]:
 		ids.append(XAlienBattle.devour_id())
 	if ids.has(AFFIX_ABSORB_SKILL) and not has_absorb_weapon():
 		ids.erase(AFFIX_ABSORB_SKILL)  # installBalanceShopV041Runtime skills 包装：背包和全体角色身上都没有本人开放专武时不列
+	if not ids.has(AFFIX_ABSORB_SKILL) and XAffixAbsorb.wears_stocking(self):
+		ids.append(AFFIX_ABSORB_SKILL)  # 圣诞 H（T803）：穿着红袜子（西游档）就列「专武·特效吸取」当袜中藏珍入口，没学 10455 也行
 	return ids
 
 
