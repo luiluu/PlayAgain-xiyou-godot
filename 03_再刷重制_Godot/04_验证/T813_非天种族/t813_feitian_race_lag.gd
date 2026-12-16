@@ -55,11 +55,14 @@ func _count_logs(logs: Array) -> Dictionary:
 	var wait_sum := 0
 	var popups := 0
 	var per_target := {}
+	var compact := 0
 	for l in logs:
 		if not l is Dictionary:
 			continue
 		var ty := str(l.get("type", ""))
 		if ty == "hit":
+			if bool(l.get("compact_hit", false)):
+				compact += 1
 			var ch := int(l.get("combo_hits", 1))
 			hits += ch
 			var tid := (l.target as Object).get_instance_id()
@@ -81,7 +84,7 @@ func _count_logs(logs: Array) -> Dictionary:
 	var max_per_target := 0
 	for v in per_target.values():
 		max_per_target = maxi(max_per_target, int(v))
-	return {"log_rows": logs.size(), "hits": hits, "hits_per_target": max_per_target, "seq_entries": seqs, "anim_cmds": anims, "wait_cmds": waits, "wait_sum": wait_sum, "est_popups": popups}
+	return {"log_rows": logs.size(), "hits": hits, "hits_per_target": max_per_target, "seq_entries": seqs, "anim_cmds": anims, "wait_cmds": waits, "wait_sum": wait_sum, "est_popups": popups, "compact": compact}
 
 ## lv：0＝刚拿到（不学 7143～7145，4 段），1＝学满 13 段，2＝学满＋攻击次数 +extra
 func _state(full: bool, learned: bool, extra := 0, races := {}, blood := true, states := 0, feitian := true) -> XState:
