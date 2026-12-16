@@ -27,7 +27,9 @@ def load_peak(cap, s):
     rows = []
     fs = sorted(glob.glob(os.path.join(HERE, f'峰值/cap{cap}_s{s}_p*.json')))
     xs = sorted(glob.glob(os.path.join(HERE, f'峰值/cap{cap}_s{s}_x.json')))  # 种子 4～10：只补离群／待定的 49 人
-    for f in fs + xs:
+    r3 = sorted(glob.glob(os.path.join(HERE, f'峰值/补3人_cap{cap}_s{s}.json')))  # 93／117／146：没有改写伤害招，按实战能放的原招与普攻补量（--raw-fallback）
+    r3 += sorted(glob.glob(os.path.join(HERE, f'峰值/补170_cap{cap}_s{s}.json')))  # 镜流贴在上沿，补到 10 种子
+    for f in fs + xs + r3:
         rows += json.load(open(f))['rows']
     return rows, len(fs)
 peak = defaultdict(lambda: defaultdict(dict))  # peak[cap][actor][seed] = (value, tier, skill)
@@ -61,40 +63,45 @@ for a in actors:
     r_cap = med([peak[0][a][s_][0] / peak[1][a][s_][0] for s_ in both]) if both else None  # 同种子配对比的中位
     old = med(list(t527.get(a, {}).values())) if a in t527 else None
     rowsA.append(dict(a=a, tier=tier, cls=cls(a), role=role(a), m0=m0, m1=m1, r_cap=r_cap, old=old, v0=v0, skill=skill))
+CANG = 146  # 苍龙破晓：五招没改写，统计按不含／含各出一版；离群倍数一律对「不含」的中位
 # 档内中位与离群
 tier_med = {}
 for t in D148:
     for c in ('输出', '辅助'):
-        xs = [x['m0'] for x in rowsA if x['tier'] == t and x['cls'] == c and x['m0']]
+        xs = [x['m0'] for x in rowsA if x['tier'] == t and x['cls'] == c and x['m0'] and x['a'] != CANG]
         tier_med[(t, c)] = med(xs)
-p('### A1 档 × 定位分布（CAP_NINE=0，全部种子中位，等效万）\n')
-p('| 档 | 定位 | 人数 | 最低 | 中位 | 最高 | 最高的人 | D148 区间 |')
-p('|---|---|---|---|---|---|---|---|')
-for t, (lo, hi) in D148.items():
-    for c in ('输出', '辅助'):
-        xs = sorted([x for x in rowsA if x['tier'] == t and x['cls'] == c and x['m0']], key=lambda x: x['m0'])
-        if not xs: continue
-        p(f"| {t} | {c} | {len(xs)} | {xs[0]['m0']/HP/1e4:.0f} | {med([x['m0'] for x in xs])/HP/1e4:.0f} | {xs[-1]['m0']/HP/1e4:.0f} | {nm(xs[-1]['a'])} | {lo/1e4:.0f}～{hi/1e4:.0f} |")
-p('\n### A2 超÷弱（各档顶，等效）\n')
-p('| 口径 | 种子 | 超强者顶 | 弱者顶 | 超÷弱 |')
-p('|---|---|---|---|---|')
-for cap in (0, 1):
-    for s in seeds_have[cap]:
-        for lab, flt in (('全角色', lambda a: True), ('全角色去 D304⑨辅助超强者', lambda a: a not in SUP_EXIT), ('T527 23 人', lambda a: a in t527), ('T527 23 人去 D304⑨', lambda a: a in t527 and a not in SUP_EXIT)):
-            sup = [(peak[cap][a][s][0], a) for a in peak[cap] if s in peak[cap][a] and peak[cap][a][s][1] == '超强者' and flt(a)]
-            wk = [(peak[cap][a][s][0], a) for a in peak[cap] if s in peak[cap][a] and peak[cap][a][s][1] == '弱者' and flt(a)]
-            if sup and wk:
-                S, W = max(sup), max(wk)
-                p(f"| CAP_NINE={cap} {lab} | {s} | {nm(S[1])} {S[0]/HP/1e4:.0f} 万 | {nm(W[1])} {W[0]/HP/1e4:.0f} 万 | **{S[0]/W[0]:.2f}×** |")
-p('\n全部种子中位口径（每人取全部种子中位后比档顶）：\n')
-p('| 口径 | 超强者顶 | 弱者顶 | 超÷弱 |')
-p('|---|---|---|---|')
-for lab, flt in (('全角色', lambda a: True), ('全角色去 D304⑨辅助超强者', lambda a: a not in SUP_EXIT), ('T527 23 人', lambda a: a in t527), ('T527 23 人去 D304⑨', lambda a: a in t527 and a not in SUP_EXIT)):
-    sup = [(x['m0'], x['a']) for x in rowsA if x['tier'] == '超强者' and x['m0'] and flt(x['a'])]
-    wk = [(x['m0'], x['a']) for x in rowsA if x['tier'] == '弱者' and x['m0'] and flt(x['a'])]
-    if sup and wk:
-        S, W = max(sup), max(wk)
-        p(f"| {lab} | {nm(S[1])} {S[0]/HP/1e4:.0f} 万 | {nm(W[1])} {W[0]/HP/1e4:.0f} 万 | **{S[0]/W[0]:.2f}×** |")
+for VER, LAB in ((0, '不含 146 苍龙破晓'), (1, '含 146 苍龙破晓')):
+    ROWS = [x for x in rowsA if VER or x['a'] != CANG]
+    p(f'### A1 档 × 定位分布（{LAB}；CAP_NINE=0，全部种子中位，等效万）\n')
+    p('| 档 | 定位 | 人数 | 最低 | 中位 | 最高 | 最高的人 | D148 区间 |')
+    p('|---|---|---|---|---|---|---|---|')
+    for t, (lo, hi) in D148.items():
+        for c in ('输出', '辅助'):
+            xs = sorted([x for x in ROWS if x['tier'] == t and x['cls'] == c and x['m0']], key=lambda x: x['m0'])
+            if not xs: continue
+            p(f"| {t} | {c} | {len(xs)} | {xs[0]['m0']/HP/1e4:.0f} | {med([x['m0'] for x in xs])/HP/1e4:.0f} | {xs[-1]['m0']/HP/1e4:.0f} | {nm(xs[-1]['a'])} | {lo/1e4:.0f}～{hi/1e4:.0f} |")
+    p(f'\n### A2 超÷弱（{LAB}；各档顶，等效）\n')
+    p('| 口径 | 种子 | 超强者顶 | 弱者顶 | 超÷弱 |')
+    p('|---|---|---|---|---|')
+    for cap in (0, 1):
+        for s in seeds_have[cap]:
+            for lab, flt in (('全角色', lambda a: True), ('全角色去 D304⑨辅助超强者', lambda a: a not in SUP_EXIT), ('T527 23 人', lambda a: a in t527), ('T527 23 人去 D304⑨', lambda a: a in t527 and a not in SUP_EXIT)):
+                sup = [(peak[cap][a][s][0], a) for a in peak[cap] if (VER or a != CANG) and s in peak[cap][a] and peak[cap][a][s][1] == '超强者' and flt(a)]
+                wk = [(peak[cap][a][s][0], a) for a in peak[cap] if (VER or a != CANG) and s in peak[cap][a] and peak[cap][a][s][1] == '弱者' and flt(a)]
+                if sup and wk:
+                    S, W = max(sup), max(wk)
+                    p(f"| CAP_NINE={cap} {lab} | {s} | {nm(S[1])} {S[0]/HP/1e4:.0f} 万 | {nm(W[1])} {W[0]/HP/1e4:.0f} 万 | **{S[0]/W[0]:.2f}×** |")
+    p('\n全部种子中位口径（每人取全部种子中位后比档顶）：\n')
+    _st = max((x['m0'], x['a']) for x in ROWS if x['tier'] == '强者' and x['m0']); _wk = max((x['m0'], x['a']) for x in ROWS if x['tier'] == '弱者' and x['m0']); _su = max((x['m0'], x['a']) for x in ROWS if x['tier'] == '超强者' and x['m0'])
+    p(f"强者顶 {nm(_st[1])} {_st[0]/HP/1e4:,.0f} 万；强÷弱 {_st[0]/_wk[0]:,.2f}×；超÷强 {_su[0]/_st[0]:.3g}×\n")
+    p('| 口径 | 超强者顶 | 弱者顶 | 超÷弱 |')
+    p('|---|---|---|---|')
+    for lab, flt in (('全角色', lambda a: True), ('全角色去 D304⑨辅助超强者', lambda a: a not in SUP_EXIT), ('T527 23 人', lambda a: a in t527), ('T527 23 人去 D304⑨', lambda a: a in t527 and a not in SUP_EXIT)):
+        sup = [(x['m0'], x['a']) for x in ROWS if x['tier'] == '超强者' and x['m0'] and flt(x['a'])]
+        wk = [(x['m0'], x['a']) for x in ROWS if x['tier'] == '弱者' and x['m0'] and flt(x['a'])]
+        if sup and wk:
+            S, W = max(sup), max(wk)
+            p(f"| {lab} | {nm(S[1])} {S[0]/HP/1e4:.0f} 万 | {nm(W[1])} {W[0]/HP/1e4:.0f} 万 | **{S[0]/W[0]:.2f}×** |")
 p('\n### A4 常规招总涨幅 r（二次复量 ÷ T527 一轮，同 23 人、各自全部种子中位）\n')
 p('| 档 | 定位 | 人数 | r 最低 | r 中位 | r 最高 | 逐人 |')
 p('|---|---|---|---|---|---|---|')

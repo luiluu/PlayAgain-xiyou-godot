@@ -1,0 +1,10 @@
+weap_zhanfeng	武器_逐种子/zhanfeng	res://tests/virtual_player/t687_weapon_bench.tscn	--key=zhanfeng	--seeds=10
+weap_dunfeng	武器_逐种子/dunfeng	res://tests/virtual_player/t687_weapon_bench.tscn	--key=dunfeng	--seeds=10
+weap_zhihu	武器_逐种子/zhihu	res://tests/virtual_player/t687_weapon_bench.tscn	--key=zhihu	--seeds=10
+liu170_s4	峰值/补170_cap0_s4	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=170	--book-build=lianyu	--noisy	--seed=4	--cap-nine=0	--force-all-tiers	--out={OUT}.json
+liu170_s5	峰值/补170_cap0_s5	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=170	--book-build=lianyu	--noisy	--seed=5	--cap-nine=0	--force-all-tiers	--out={OUT}.json
+liu170_s6	峰值/补170_cap0_s6	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=170	--book-build=lianyu	--noisy	--seed=6	--cap-nine=0	--force-all-tiers	--out={OUT}.json
+liu170_s7	峰值/补170_cap0_s7	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=170	--book-build=lianyu	--noisy	--seed=7	--cap-nine=0	--force-all-tiers	--out={OUT}.json
+liu170_s8	峰值/补170_cap0_s8	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=170	--book-build=lianyu	--noisy	--seed=8	--cap-nine=0	--force-all-tiers	--out={OUT}.json
+liu170_s9	峰值/补170_cap0_s9	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=170	--book-build=lianyu	--noisy	--seed=9	--cap-nine=0	--force-all-tiers	--out={OUT}.json
+liu170_s10	峰值/补170_cap0_s10	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=170	--book-build=lianyu	--noisy	--seed=10	--cap-nine=0	--force-all-tiers	--out={OUT}.json
