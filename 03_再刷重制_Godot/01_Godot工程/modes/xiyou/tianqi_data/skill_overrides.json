@@ -1062,7 +1062,8 @@
         },
         "guardian_floor": 29,
         "focus_ref": "D248",
-        "decision_ref": "D437"
+        "decision_ref": "D437",
+        "tuning_status": "待复量定"
       },
       "3799": {
         "kind": "direct",
@@ -1182,7 +1183,8 @@
         },
         "guardian_floor": 30,
         "focus_ref": "D248",
-        "decision_ref": "D437"
+        "decision_ref": "D437",
+        "tuning_status": "待复量定"
       }
     },
     "535": {
@@ -1231,7 +1233,8 @@
         },
         "guardian_floor": 32,
         "focus_ref": "D248",
-        "decision_ref": "D437"
+        "decision_ref": "D437",
+        "tuning_status": "待复量定"
       }
     },
     "537": {
@@ -1256,7 +1259,8 @@
         },
         "guardian_floor": 33,
         "focus_ref": "D248",
-        "decision_ref": "D437"
+        "decision_ref": "D437",
+        "tuning_status": "待复量定"
       }
     },
     "538": {
@@ -1281,7 +1285,8 @@
         },
         "guardian_floor": 30,
         "focus_ref": "D248",
-        "decision_ref": "D437"
+        "decision_ref": "D437",
+        "tuning_status": "待复量定"
       }
     },
     "556": {
@@ -1565,7 +1570,8 @@
         },
         "guardian_floor": 32,
         "focus_ref": "D248",
-        "decision_ref": "D437"
+        "decision_ref": "D437",
+        "tuning_status": "待复量定"
       },
       "3801": {
         "kind": "direct",
@@ -1612,7 +1618,8 @@
         },
         "guardian_floor": 33,
         "focus_ref": "D248",
-        "decision_ref": "D437"
+        "decision_ref": "D437",
+        "tuning_status": "待复量定"
       }
     },
     "960": {
@@ -1828,9 +1835,9 @@
       },
       "6101": {
         "kind": "direct",
-        "role": "minor",
+        "role": "major",
         "stat": "atk",
-        "power_pct": 150,
+        "power_pct": 250,
         "target": {
           "scope": 4,
           "mode": "original",
@@ -1845,7 +1852,9 @@
           "mode": "equal",
           "count": 3
         },
-        "decision_ref": "D437"
+        "decision_ref": "D437",
+        "tuning_status": "待复量定",
+        "tuning_note": "D437 多段招自己调低，具体数等 T687 复量和定 K 后量出来（只降倍率压不住按段附伤，E5 须连段数或攻击强度一起看；若动段数属设计改动先问 Kyo）"
       },
       "6102": {
         "kind": "direct",
@@ -1909,9 +1918,9 @@
       },
       "771": {
         "kind": "direct",
-        "role": "minor",
+        "role": "major",
         "stat": "atk",
-        "power_pct": 150,
+        "power_pct": 250,
         "target": {
           "scope": 2,
           "mode": "override",
@@ -1929,13 +1938,15 @@
         "decision_ref": "D437",
         "removed_formula_inputs": [
           "fixed_const_15000"
-        ]
+        ],
+        "tuning_status": "待复量定",
+        "tuning_note": "D437 多段招自己调低，具体数等 T687 复量和定 K 后量出来（只降倍率压不住按段附伤，E5 须连段数或攻击强度一起看；若动段数属设计改动先问 Kyo）"
       },
       "2353": {
         "kind": "direct",
-        "role": "minor",
+        "role": "major",
         "stat": "mat",
-        "power_pct": 150,
+        "power_pct": 250,
         "target": {
           "scope": 4,
           "mode": "original",
@@ -1950,13 +1961,15 @@
           "mode": "equal",
           "count": 3
         },
-        "decision_ref": "D437"
+        "decision_ref": "D437",
+        "tuning_status": "待复量定",
+        "tuning_note": "D437 多段招自己调低，具体数等 T687 复量和定 K 后量出来（只降倍率压不住按段附伤，E5 须连段数或攻击强度一起看；若动段数属设计改动先问 Kyo）"
       },
       "2654": {
         "kind": "direct",
-        "role": "minor",
+        "role": "major",
         "stat": "mat",
-        "power_pct": 150,
+        "power_pct": 250,
         "target": {
           "scope": 2,
           "mode": "override",
@@ -1974,7 +1987,9 @@
         "decision_ref": "D437",
         "removed_formula_inputs": [
           "fixed_const_8000"
-        ]
+        ],
+        "tuning_status": "待复量定",
+        "tuning_note": "D437 多段招自己调低，具体数等 T687 复量和定 K 后量出来（只降倍率压不住按段附伤，E5 须连段数或攻击强度一起看；若动段数属设计改动先问 Kyo）"
       }
     },
     "minion": {
@@ -8023,7 +8038,8 @@
         "trigger_turn": 10,
         "warn_turn": 9,
         "lead_turns": 1,
-        "mode": "shadow_config"
+        "mode": "shadow_config",
+        "repeat_every": 10
       }
     },
     "984": {
@@ -20279,7 +20295,8 @@
         "trigger_turn": 20,
         "warn_turn": 19,
         "lead_turns": 1,
-        "mode": "shadow_config"
+        "mode": "shadow_config",
+        "repeat_every": 20
       },
       "live_tianqi_ref": "31F out_scale=0.000247 实测 HP 实扣≈0（约 0.1%），仅 60% 即死生效；第 20 回合起充能超时狂暴（P4 有已完成充能台词），不可写成 20% 封顶（0→20% 是加强），待 Kyo 问 1 拍板"
     },

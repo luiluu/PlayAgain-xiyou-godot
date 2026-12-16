@@ -1655,15 +1655,21 @@ static func build_traj(logic, e: XEnemy, idx: int, tier: String, f: int, dkey: S
 		else:
 			n_atk += total * 0.5
 			n_mat += total * 0.5
-		if row.has("removed_formula_inputs") or focus or bool(row.get("design_change", false)):
+		var ts := str(row.get("tuning_status", ""))
+		if not ts.is_empty():
+			var dref_t := str(row.get("decision_ref", "D437"))
+			flags.append("招 %d（%s）倍率%s（只降倍率压不住按段附伤，具体数等 T687 复量和定 K 后 E5 连段数或攻击强度一起量；动段数先问 Kyo）" % [sid, dref_t, ts])
+		if row.has("removed_formula_inputs") or focus or bool(row.get("design_change", false)) or not ts.is_empty():
 			var is_dc := bool(row.get("design_change", false))
 			if is_dc:
 				flags.append("招 %d 属设计改动（%s），非削弱封顶" % [sid, str(row.get("live_tianqi_ref", "启封现行实扣 0→直伤"))])
+			var mc_st := "设计改动（现行实扣0→直伤）" if is_dc else ("%s(%s)" % [ts, str(row.get("decision_ref", "D437"))] if not ts.is_empty() else "已按4.4改写")
+			var mc_new := "集火D248(%d段，%s)" % [int(seg), ts] if (focus and not ts.is_empty()) else ("集火D248(%d段)" % int(seg) if focus else "直伤%s %d%%(%s/%d段，%s)" % [str(row.get("role", "")), power, stat, int(seg) if seg != null else 1, ts if not ts.is_empty() else "移去%s" % str(row.get("removed_formula_inputs", []))])
 			mech_compare.append({
 				"skill": sid, "name": str(sk_rec.get("name", "")),
 				"old": str(sk_rec.get("damage", {}).get("formula", "")).left(60),
-				"new": "集火D248(%d段)" % int(seg) if focus else "直伤%s %d%%(%s/%d段，移去%s)" % [str(row.get("role", "")), power, stat, int(seg) if seg != null else 1, str(row.get("removed_formula_inputs", []))],
-				"status": "设计改动（现行实扣0→直伤）" if is_dc else "已按4.4改写"
+				"new": mc_new,
+				"status": mc_st
 			})
 		if focus:
 			mech_items.append({"kind": "focus", "casts": total})
@@ -1801,6 +1807,8 @@ static func shadow_mech_compare(enemy_id: int, tier: String, skill_id: int) -> D
 			out["enrage_warning"] = row.enrage_warning
 	if row.has("decision_ref"):
 		out["decision_ref"] = str(row.get("decision_ref", ""))
+	if row.has("tuning_status"):
+		out["tuning_status"] = str(row.get("tuning_status", ""))
 	if row.get("side_effects", {}).has("resource_drain"):
 		out["resource_drain"] = row.side_effects.resource_drain
 	if row.has("design_change"):

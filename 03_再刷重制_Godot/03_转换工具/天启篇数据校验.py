@@ -6366,8 +6366,12 @@ def skill_overrides_rules(table: dict) -> list:
                     if ok_ew and ew_mode == 'shadow_config':
                         ok_ew = (_is_int(ew.get('trigger_turn')) and ew['trigger_turn'] >= 2
                                  and _is_int(ew.get('lead_turns')) and ew['lead_turns'] >= 1
-                                 and _is_int(ew.get('warn_turn')) and ew['warn_turn'] == ew['trigger_turn'] - ew['lead_turns'])
+                                 and _is_int(ew.get('warn_turn')) and ew['warn_turn'] == ew['trigger_turn'] - ew['lead_turns']
+                                 and ('repeat_every' not in ew or (_is_int(ew['repeat_every']) and ew['repeat_every'] >= 1)))
                     check(loc + '.enrage_warning', ok_ew, 'D436 到点秒杀警告配置无效')
+                if 'tuning_status' in row:
+                    check(loc + '.tuning_status', isinstance(row['tuning_status'], str) and bool(row['tuning_status'].strip()),
+                          'tuning_status 须为非空字符串')
                 if 'design_change' in row:
                     check(loc + '.design_change', type(row['design_change']) is bool
                           and (not row['design_change'] or (isinstance(row.get('live_tianqi_ref'), str) and row['live_tianqi_ref'].strip())),
@@ -6437,6 +6441,16 @@ def skill_overrides_rules(table: dict) -> list:
             and row.get('kind') == 'direct' and row.get('role') == 'focus'
             and seg.get('mode') == 'equal' and seg.get('count') == seg_cnt,
             f'E4 守层者 {fl} 层集火（{eid}/{sid}）须为 direct/focus/{seg_cnt}段',
+        )
+    # T610 R2（P2-5，D437）：守层者多段大招 6101/771/2353/2654 保持 major 250 并标「待复量定」（不得无测算估数）
+    g_grade = (table.get('by_battle_grade') or {}).get('guardian') or {}
+    for sid in ('6101', '771', '2353', '2654'):
+        row = g_grade.get(sid) or {}
+        check(
+            f'by_battle_grade.guardian.{sid}',
+            row.get('kind') == 'direct' and row.get('role') == 'major' and row.get('power_pct') == 250
+            and row.get('decision_ref') == 'D437' and row.get('tuning_status') == '待复量定',
+            f'D437 守层者多段招 {sid} 须保持 major 250 并标 tuning_status=待复量定（等 T687 复量和定 K 后量出）',
         )
     return bad
 
@@ -6719,6 +6733,7 @@ def enemy_line_rules(table: dict) -> list:
             if ok_ew and ew_mode == 'shadow_config':
                 ok_ew = (_el_pos(ew.get('trigger_turn')) and _el_pos(ew.get('warn_turn'))
                          and _el_pos(ew.get('lead_turns')) and ew['warn_turn'] == ew['trigger_turn'] - ew['lead_turns']
+                         and ('repeat_every' not in ew or _el_pos(ew['repeat_every']))
                          and isinstance(ew.get('warning_text'), str) and bool(ew['warning_text'].strip()))
             check(loc, ok_ew, 'D436 到点秒杀影子警告配置须合法')
     valid_affects = {'mhp', 'mmp', 'atk', 'def', 'mat', 'mdf', 'agi', 'luk'}

@@ -2135,16 +2135,21 @@ class BossMechanicsT610Tests(unittest.TestCase):
     def test_real_tables_pass_and_e4_entries_present(self):
         self.assertEqual(chk.enemy_line_rules(self.el), [])
         self.assertEqual(chk.skill_overrides_rules(self.ovr), [])
-        # D437：8111/1460 撤掉 cast_target 恢复按段，守层者多段大招调低至 minor 150
+        # D437（R2 P2-5）：8111/1460 撤掉 cast_target 恢复按段，守层者多段大招保持 major 250 并标「待复量定」
         self.assertNotIn('per', self.el['mechanics']['addon_states']['1460'])
         self.assertEqual(self.el['mechanics']['addon_states']['1460'].get('decision_ref'), 'D437')
         for sid in ('6101', '771', '2353', '2654'):
-            self.assertEqual(self.ovr['by_battle_grade']['guardian'][sid]['role'], 'minor')
-            self.assertEqual(self.ovr['by_battle_grade']['guardian'][sid]['power_pct'], 150)
-        # D436：303 秃头男彩蛋排除、983/8203 警告配置、8208 照原版开场提示
+            row_g = self.ovr['by_battle_grade']['guardian'][sid]
+            self.assertEqual(row_g['role'], 'major')
+            self.assertEqual(row_g['power_pct'], 250)
+            self.assertEqual(row_g.get('decision_ref'), 'D437')
+            self.assertEqual(row_g.get('tuning_status'), '待复量定')
+        # D436：303 秃头男彩蛋排除、983/8203 警告配置（含 repeat_every）、8208 照原版开场提示
         self.assertIn('303', self.el['mechanics']['easter_egg_excluded'])
         self.assertEqual(self.el['mechanics']['enrage_warnings']['983']['warn_turn'], 9)
+        self.assertEqual(self.el['mechanics']['enrage_warnings']['983']['repeat_every'], 10)
         self.assertEqual(self.el['mechanics']['enrage_warnings']['8203']['warn_turn'], 19)
+        self.assertEqual(self.el['mechanics']['enrage_warnings']['8203']['repeat_every'], 20)
         self.assertEqual(self.el['mechanics']['enrage_warnings']['8208']['mode'], 'original_opening_hint')
         for sid in ('983', '1692', '8203', '8208'):
             self.assertEqual(self.ovr['default'][sid]['kind'], 'keep')
@@ -2234,6 +2239,16 @@ class BossMechanicsT610Tests(unittest.TestCase):
         o6 = copy.deepcopy(self.ovr)
         o6['default']['500']['resource']['mp_max_pct'] = 0
         self.assertTrue(any('default.500.resource' in x for x in chk.skill_overrides_rules(o6)))
+
+        # R2 P2-5 反例：去掉 6101 待复量定标记或无测算改回 150 必须拦
+        o7 = copy.deepcopy(self.ovr)
+        o7['by_battle_grade']['guardian']['6101'].pop('tuning_status', None)
+        self.assertTrue(any('by_battle_grade.guardian.6101' in x for x in chk.skill_overrides_rules(o7)))
+
+        o8 = copy.deepcopy(self.ovr)
+        o8['by_battle_grade']['guardian']['6101']['role'] = 'minor'
+        o8['by_battle_grade']['guardian']['6101']['power_pct'] = 150
+        self.assertTrue(any('by_battle_grade.guardian.6101' in x for x in chk.skill_overrides_rules(o8)))
 
 
 class RunewordsCheckTest(unittest.TestCase):

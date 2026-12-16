@@ -2,7 +2,7 @@ extends Node
 ## 【小A·T610（E4＋R1＋D436～D439 拍板）】敌人统一线 E4 首领机制改写（启封，影子模式）。
 ## 验收覆盖：
 ## 1. D436：31F 超级首领（8203/8208）与恶魔城主（983）保留到点秒人＋前一回合影子警告配置（983 第 9 回合、8203 第 19 回合；8208 照原版开场提示；界面提示另记待办），秃头男（E303/S1692）彩蛋排除统一线。
-## 2. D437：8111/1460 撤掉 cast_target 新机制提案恢复原按段触发；多段招在覆盖表 by_battle_grade.guardian（6101/771/2353/2654）调低至 minor 150%。
+## 2. D437（R2 P2-5）：8111/1460 撤掉 cast_target 恢复原按段触发；守层者多段大招 6101/771/2353/2654 保持 major 250 并标「待复量定」（具体数等 T687 复量和定 K 后量出来，影子显式报待复量定）。
 ## 3. D438：轮回绝境全系（3801/4082/4100/4118/4357 及守层者 530/532/535/929）照旧打全队，按全体大招 4 段（major 250%、scope=2）。
 ## 4. D439：灵狼祭祀等 6 招抽蓝（500/550/853/977/4012/4152）改扣目标最大 MP 20%（mechanic_resource），净化之雷（857/4013）改扣目标最大 MP/TP 各 20%。
 ## 5. P2-1 成长招分项记账（6104 不乘出伤，三招 mhp 层＋回血进耐久）＋P2-2 实扣对齐＋D299 吸血 93 招＋P3 已定项。
@@ -166,30 +166,32 @@ func _verify_overrides() -> void:
 			and (not expect_dc or not str(r.get("live_tianqi_ref", "")).is_empty())
 			and r.side_effects_preserved, r)
 
-	# 4b. P3 已定掉项 ＋ D437 守层者多段调低（by_battle_grade.guardian）＋ D438 轮回绝境全体大招 ＋ D436 到点秒杀/彩蛋 ＋ D439 扣最大蓝TP 20%
+	# 4b. P3 已定掉项 ＋ D437 守层者多段保持 major 250 标「待复量定」＋ D438 轮回绝境全体大招 ＋ D436 到点秒杀/彩蛋 ＋ D439 扣最大蓝TP 20%
 	var r_d372 := L.shadow_mech_compare(1, "boss", 372)
 	var r_d454 := L.shadow_mech_compare(1, "boss", 454)
 	var r_d2662 := L.shadow_mech_compare(1, "boss", 2662)
 	var r_d771_g := L.shadow_mech_compare(121, "guardian", 771)
 	var r_d6101_g := L.shadow_mech_compare(533, "guardian", 6101)
+	var r_d2353_g := L.shadow_mech_compare(128, "guardian", 2353)
 	var r_d2654_g := L.shadow_mech_compare(535, "guardian", 2654)
 	var r_d3570 := L.shadow_mech_compare(529, "guardian", 3570)
 	_check("p3.default_372_5seg_direct", r_d372.kind == "direct" and int(r_d372.segments) == 5 and str(r_d372.role) == "minor", r_d372)
 	_check("p3.default_454_1seg_direct", r_d454.kind == "direct" and int(r_d454.segments) == 1, r_d454)
 	_check("p3.default_2662_aoe_1seg", r_d2662.kind == "direct" and int(r_d2662.segments) == 1 and int(ovr.default["2662"].target.scope) == 2, r_d2662)
-	_check("d437.guardian_771_lowered_minor_150", r_d771_g.kind == "direct" and str(r_d771_g.role) == "minor" and int(r_d771_g.power_pct) == 150 and int(r_d771_g.segments) == 5 and str(r_d771_g.get("decision_ref", "")) == "D437", r_d771_g)
-	_check("d437.guardian_6101_lowered_minor_150", r_d6101_g.kind == "direct" and str(r_d6101_g.role) == "minor" and int(r_d6101_g.power_pct) == 150 and int(r_d6101_g.segments) == 3 and str(r_d6101_g.get("decision_ref", "")) == "D437", r_d6101_g)
-	_check("d437.guardian_2654_lowered_minor_150", r_d2654_g.kind == "direct" and str(r_d2654_g.role) == "minor" and int(r_d2654_g.power_pct) == 150 and int(r_d2654_g.segments) == 5 and str(r_d2654_g.get("decision_ref", "")) == "D437", r_d2654_g)
+	_check("d437.guardian_771_250_pending_recount", r_d771_g.kind == "direct" and str(r_d771_g.role) == "major" and int(r_d771_g.power_pct) == 250 and int(r_d771_g.segments) == 5 and str(r_d771_g.get("decision_ref", "")) == "D437" and str(r_d771_g.get("tuning_status", "")) == "待复量定", r_d771_g)
+	_check("d437.guardian_6101_250_pending_recount", r_d6101_g.kind == "direct" and str(r_d6101_g.role) == "major" and int(r_d6101_g.power_pct) == 250 and int(r_d6101_g.segments) == 3 and str(r_d6101_g.get("decision_ref", "")) == "D437" and str(r_d6101_g.get("tuning_status", "")) == "待复量定", r_d6101_g)
+	_check("d437.guardian_2353_250_pending_recount", r_d2353_g.kind == "direct" and str(r_d2353_g.role) == "major" and int(r_d2353_g.power_pct) == 250 and int(r_d2353_g.segments) == 3 and str(r_d2353_g.get("decision_ref", "")) == "D437" and str(r_d2353_g.get("tuning_status", "")) == "待复量定", r_d2353_g)
+	_check("d437.guardian_2654_250_pending_recount", r_d2654_g.kind == "direct" and str(r_d2654_g.role) == "major" and int(r_d2654_g.power_pct) == 250 and int(r_d2654_g.segments) == 5 and str(r_d2654_g.get("decision_ref", "")) == "D437" and str(r_d2654_g.get("tuning_status", "")) == "待复量定", r_d2654_g)
 	_check("p3.default_3570_mechanic_heal", r_d3570.kind == "mechanic_heal" and r_d3570.get("heal", {}).get("pct") == null and str(r_d3570.get("heal", {}).get("tier_cap_ref", "")) == "3.2", r_d3570)
 
-	# D436：983/8203/8208/1692 保留＋警告配置＋彩蛋排除
+	# D436：983/8203/8208/1692 保留＋警告配置（含 repeat_every）＋彩蛋排除
 	var r983 := L.shadow_mech_compare(218, "boss", 983)
 	var r1692 := L.shadow_mech_compare(303, "boss", 1692)
 	var r8203 := L.shadow_mech_compare(960, "boss", 8203)
 	var r8208 := L.shadow_mech_compare(961, "boss", 8208)
-	_check("d436.983_keep_warn_turn9", r983.kind == "keep" and str(r983.get("decision_ref", "")) == "D436" and int(r983.get("enrage_warning", {}).get("warn_turn", 0)) == 9, r983)
+	_check("d436.983_keep_warn_turn9", r983.kind == "keep" and str(r983.get("decision_ref", "")) == "D436" and int(r983.get("enrage_warning", {}).get("warn_turn", 0)) == 9 and int(r983.get("enrage_warning", {}).get("repeat_every", 0)) == 10, r983)
 	_check("d436.1692_keep_easter_egg", r1692.kind == "keep" and str(r1692.get("decision_ref", "")) == "D436" and str(r1692.get("reason", "")) == "easter_egg_d436", r1692)
-	_check("d436.8203_keep_warn_turn19", r8203.kind == "keep" and str(r8203.get("decision_ref", "")) == "D436" and int(r8203.get("enrage_warning", {}).get("warn_turn", 0)) == 19, r8203)
+	_check("d436.8203_keep_warn_turn19", r8203.kind == "keep" and str(r8203.get("decision_ref", "")) == "D436" and int(r8203.get("enrage_warning", {}).get("warn_turn", 0)) == 19 and int(r8203.get("enrage_warning", {}).get("repeat_every", 0)) == 20, r8203)
 	_check("d436.8208_keep_opening_hint", r8208.kind == "keep" and str(r8208.get("decision_ref", "")) == "D436" and str(r8208.get("enrage_warning", {}).get("mode", "")) == "original_opening_hint", r8208)
 	_check("d436.enrage_warnings_ui_todo_recorded", str(el.mechanics.enrage_warnings["983"].get("ui_todo", "")).find("待办") >= 0 and str(el.mechanics.enrage_warnings["8203"].get("ui_todo", "")).find("待办") >= 0, el.mechanics.enrage_warnings)
 
@@ -258,6 +260,7 @@ func _verify_floor29_8111() -> void:
 	var fm29 := int(g29.get("focus", {}).get("3798", 0))
 	_check("f29.d437_no_pending_kyo_proposal", not _pend_has(rep29, "待Kyo拍板") and not _pend_has(rep29, "cast_target"), rep29.get("pending"))
 	_check("f29.d437_restored_segment_addon_on_7hit", fm29 == 1 and _pend_has(rep29, "同招附伤一项已 ≥40%"), [fm29, rep29.get("pending")])
+	_check("f29.d437_shadow_reports_pending_recount", _pend_has(rep29, "招 6101（D437）倍率待复量定") and _pend_has(rep29, "招 3798（D437）倍率待复量定"), rep29.get("pending"))
 	var mc8111_ok := false
 	for mc in g29.get("mech_compare", []):
 		if int(mc.get("skill", 0)) == 8111 and str(mc.get("status", "")).find("D437") >= 0:

@@ -87,7 +87,8 @@
       "D437",
       "D438",
       "D439"
-    ]
+    ],
+    "d437_e5_limit_note": "D437 方向已定、具体数待 T687 复量和定 K 后量出（6101/771/2353/2654 保持 major 250 标待复量定；3798 倍率未动，影子仍解 m=1 标超额）。给 E5 限制：只降倍率压不住按段附伤，E5 须连段数或攻击强度一起看；若动段数属设计改动须先问 Kyo。"
   },
   "enemies": [
     {
@@ -2934,10 +2935,11 @@
           "formula": "v[364] + 3000+a.atk * 30 - (0 * 2)",
           "settlement": "XFormulaProgram(pure)→XDamage(HP伤害/必中(T534))；序列target:3段(default)",
           "side_effects": "必中/元素-1；攻击附带状态",
-          "override_status": "已改:直伤minor(150%/atk/3段)[D437]",
+          "override_status": "已改:直伤major(250%/atk/3段)[D437·待复量定]",
           "override_kind": "direct",
           "override_reason": null,
-          "decision_ref": "D437"
+          "decision_ref": "D437",
+          "tuning_status": "待复量定"
         },
         {
           "skill_id": 6102,
@@ -3153,10 +3155,11 @@
           "formula": "15000",
           "settlement": "XFormulaProgram(pure)→XDamage(HP伤害/必中(T534))；序列target:5段(actors)",
           "side_effects": "必中/元素1；攻击附带状态",
-          "override_status": "已改:直伤minor(150%/atk/5段全体)[D437]",
+          "override_status": "已改:直伤major(250%/atk/5段全体)[D437·待复量定]",
           "override_kind": "direct",
           "override_reason": null,
-          "decision_ref": "D437"
+          "decision_ref": "D437",
+          "tuning_status": "待复量定"
         },
         {
           "skill_id": 2751,
@@ -3187,10 +3190,11 @@
           "formula": "v[364] + 3000+a.atk * 30 - (0 * 2)",
           "settlement": "XFormulaProgram(pure)→XDamage(HP伤害/必中(T534))；序列target:3段(default)",
           "side_effects": "必中/元素-1；攻击附带状态",
-          "override_status": "已改:直伤minor(150%/atk/3段)[D437]",
+          "override_status": "已改:直伤major(250%/atk/3段)[D437·待复量定]",
           "override_kind": "direct",
           "override_reason": null,
-          "decision_ref": "D437"
+          "decision_ref": "D437",
+          "tuning_status": "待复量定"
         },
         {
           "skill_id": 6102,
@@ -3382,10 +3386,11 @@
           "formula": "1375 + a.mat * 10 - (0 * 2)",
           "settlement": "XFormulaProgram(pure)→XDamage(HP伤害/魔法命中)；序列target:3段(default)",
           "side_effects": "魔法/元素8",
-          "override_status": "已改:直伤minor(150%/mat/3段)[D437]",
+          "override_status": "已改:直伤major(250%/mat/3段)[D437·待复量定]",
           "override_kind": "direct",
           "override_reason": null,
-          "decision_ref": "D437"
+          "decision_ref": "D437",
+          "tuning_status": "待复量定"
         },
         {
           "skill_id": 6101,
@@ -3400,10 +3405,11 @@
           "formula": "v[364] + 3000+a.atk * 30 - (0 * 2)",
           "settlement": "XFormulaProgram(pure)→XDamage(HP伤害/必中(T534))；序列target:3段(default)",
           "side_effects": "必中/元素-1；攻击附带状态",
-          "override_status": "已改:直伤minor(150%/atk/3段)[D437]",
+          "override_status": "已改:直伤major(250%/atk/3段)[D437·待复量定]",
           "override_kind": "direct",
           "override_reason": null,
-          "decision_ref": "D437"
+          "decision_ref": "D437",
+          "tuning_status": "待复量定"
         },
         {
           "skill_id": 6102,
@@ -3538,10 +3544,11 @@
           "formula": "v[364] + 3000+a.atk * 30 - (0 * 2)",
           "settlement": "XFormulaProgram(pure)→XDamage(HP伤害/必中(T534))；序列target:3段(default)",
           "side_effects": "必中/元素-1；攻击附带状态",
-          "override_status": "已改:直伤minor(150%/atk/3段)[D437]",
+          "override_status": "已改:直伤major(250%/atk/3段)[D437·待复量定]",
           "override_kind": "direct",
           "override_reason": null,
-          "decision_ref": "D437"
+          "decision_ref": "D437",
+          "tuning_status": "待复量定"
         },
         {
           "skill_id": 6102,
@@ -5808,10 +5815,11 @@
           "formula": "v[364] + 3000+a.atk * 30 - (0 * 2)",
           "settlement": "XFormulaProgram(pure)→XDamage(HP伤害/必中(T534))；序列target:3段(default)",
           "side_effects": "必中/元素-1；攻击附带状态",
-          "override_status": "已改:直伤minor(150%/atk/3段)[D437]",
+          "override_status": "已改:直伤major(250%/atk/3段)[D437·待复量定]",
           "override_kind": "direct",
           "override_reason": null,
-          "decision_ref": "D437"
+          "decision_ref": "D437",
+          "tuning_status": "待复量定"
         },
         {
           "skill_id": 6102,
@@ -6036,10 +6044,11 @@
           "formula": "v[364] + 3000+a.atk * 30 - (0 * 2)",
           "settlement": "XFormulaProgram(pure)→XDamage(HP伤害/必中(T534))；序列target:3段(default)",
           "side_effects": "必中/元素-1；攻击附带状态",
-          "override_status": "已改:直伤minor(150%/atk/3段)[D437]",
+          "override_status": "已改:直伤major(250%/atk/3段)[D437·待复量定]",
           "override_kind": "direct",
           "override_reason": null,
-          "decision_ref": "D437"
+          "decision_ref": "D437",
+          "tuning_status": "待复量定"
         },
         {
           "skill_id": 6102,
@@ -6271,10 +6280,11 @@
           "formula": "v[364] + 3000+a.atk * 30 - (0 * 2)",
           "settlement": "XFormulaProgram(pure)→XDamage(HP伤害/必中(T534))；序列target:3段(default)",
           "side_effects": "必中/元素-1；攻击附带状态",
-          "override_status": "已改:直伤minor(150%/atk/3段)[D437]",
+          "override_status": "已改:直伤major(250%/atk/3段)[D437·待复量定]",
           "override_kind": "direct",
           "override_reason": null,
-          "decision_ref": "D437"
+          "decision_ref": "D437",
+          "tuning_status": "待复量定"
         },
         {
           "skill_id": 6102,
@@ -15498,10 +15508,11 @@
           "formula": "v[364] + 3000+a.atk * 30 - (0 * 2)",
           "settlement": "XFormulaProgram(pure)→XDamage(HP伤害/必中(T534))；序列target:3段(default)",
           "side_effects": "必中/元素-1；攻击附带状态",
-          "override_status": "已改:直伤minor(150%/atk/3段)[D437]",
+          "override_status": "已改:直伤major(250%/atk/3段)[D437·待复量定]",
           "override_kind": "direct",
           "override_reason": null,
-          "decision_ref": "D437"
+          "decision_ref": "D437",
+          "tuning_status": "待复量定"
         },
         {
           "skill_id": 6102,
@@ -15639,10 +15650,11 @@
           "formula": "v[364] + 3000+a.atk * 30 - (0 * 2)",
           "settlement": "XFormulaProgram(pure)→XDamage(HP伤害/必中(T534))；序列target:3段(default)",
           "side_effects": "必中/元素-1；攻击附带状态",
-          "override_status": "已改:直伤minor(150%/atk/3段)[D437]",
+          "override_status": "已改:直伤major(250%/atk/3段)[D437·待复量定]",
           "override_kind": "direct",
           "override_reason": null,
-          "decision_ref": "D437"
+          "decision_ref": "D437",
+          "tuning_status": "待复量定"
         },
         {
           "skill_id": 6102,
@@ -15778,10 +15790,11 @@
           "formula": "v[364] + 3000+a.atk * 30 - (0 * 2)",
           "settlement": "XFormulaProgram(pure)→XDamage(HP伤害/必中(T534))；序列target:3段(default)",
           "side_effects": "必中/元素-1；攻击附带状态",
-          "override_status": "已改:直伤minor(150%/atk/3段)[D437]",
+          "override_status": "已改:直伤major(250%/atk/3段)[D437·待复量定]",
           "override_kind": "direct",
           "override_reason": null,
-          "decision_ref": "D437"
+          "decision_ref": "D437",
+          "tuning_status": "待复量定"
         },
         {
           "skill_id": 6102,
@@ -15916,10 +15929,11 @@
           "formula": "v[364] + 3000+a.atk * 30 - (0 * 2)",
           "settlement": "XFormulaProgram(pure)→XDamage(HP伤害/必中(T534))；序列target:3段(default)",
           "side_effects": "必中/元素-1；攻击附带状态",
-          "override_status": "已改:直伤minor(150%/atk/3段)[D437]",
+          "override_status": "已改:直伤major(250%/atk/3段)[D437·待复量定]",
           "override_kind": "direct",
           "override_reason": null,
-          "decision_ref": "D437"
+          "decision_ref": "D437",
+          "tuning_status": "待复量定"
         },
         {
           "skill_id": 6102,
@@ -16038,10 +16052,11 @@
           "formula": "8000",
           "settlement": "XFormulaProgram(pure)→XDamage(HP伤害/必中(T534))；序列target:5段(actors)",
           "side_effects": "必中/元素9",
-          "override_status": "已改:直伤minor(150%/mat/5段全体)[D437]",
+          "override_status": "已改:直伤major(250%/mat/5段全体)[D437·待复量定]",
           "override_kind": "direct",
           "override_reason": null,
-          "decision_ref": "D437"
+          "decision_ref": "D437",
+          "tuning_status": "待复量定"
         },
         {
           "skill_id": 3562,
@@ -16072,10 +16087,11 @@
           "formula": "v[364] + 3000+a.atk * 30 - (0 * 2)",
           "settlement": "XFormulaProgram(pure)→XDamage(HP伤害/必中(T534))；序列target:3段(default)",
           "side_effects": "必中/元素-1；攻击附带状态",
-          "override_status": "已改:直伤minor(150%/atk/3段)[D437]",
+          "override_status": "已改:直伤major(250%/atk/3段)[D437·待复量定]",
           "override_kind": "direct",
           "override_reason": null,
-          "decision_ref": "D437"
+          "decision_ref": "D437",
+          "tuning_status": "待复量定"
         },
         {
           "skill_id": 6102,
@@ -16227,10 +16243,11 @@
           "formula": "v[364] + 3000+a.atk * 30 - (0 * 2)",
           "settlement": "XFormulaProgram(pure)→XDamage(HP伤害/必中(T534))；序列target:3段(default)",
           "side_effects": "必中/元素-1；攻击附带状态",
-          "override_status": "已改:直伤minor(150%/atk/3段)[D437]",
+          "override_status": "已改:直伤major(250%/atk/3段)[D437·待复量定]",
           "override_kind": "direct",
           "override_reason": null,
-          "decision_ref": "D437"
+          "decision_ref": "D437",
+          "tuning_status": "待复量定"
         },
         {
           "skill_id": 6102,
@@ -16397,10 +16414,11 @@
           "formula": "v[364] + 3000+a.atk * 30 - (0 * 2)",
           "settlement": "XFormulaProgram(pure)→XDamage(HP伤害/必中(T534))；序列target:3段(default)",
           "side_effects": "必中/元素-1；攻击附带状态",
-          "override_status": "已改:直伤minor(150%/atk/3段)[D437]",
+          "override_status": "已改:直伤major(250%/atk/3段)[D437·待复量定]",
           "override_kind": "direct",
           "override_reason": null,
-          "decision_ref": "D437"
+          "decision_ref": "D437",
+          "tuning_status": "待复量定"
         },
         {
           "skill_id": 6102,
@@ -16657,10 +16675,11 @@
           "formula": "v[364] + 3000+a.atk * 30 - (0 * 2)",
           "settlement": "XFormulaProgram(pure)→XDamage(HP伤害/必中(T534))；序列target:3段(default)",
           "side_effects": "必中/元素-1；攻击附带状态",
-          "override_status": "已改:直伤minor(150%/atk/3段)[D437]",
+          "override_status": "已改:直伤major(250%/atk/3段)[D437·待复量定]",
           "override_kind": "direct",
           "override_reason": null,
-          "decision_ref": "D437"
+          "decision_ref": "D437",
+          "tuning_status": "待复量定"
         },
         {
           "skill_id": 6102,
@@ -16876,10 +16895,11 @@
           "formula": "v[364] + 3000+a.atk * 30 - (0 * 2)",
           "settlement": "XFormulaProgram(pure)→XDamage(HP伤害/必中(T534))；序列target:3段(default)",
           "side_effects": "必中/元素-1；攻击附带状态",
-          "override_status": "已改:直伤minor(150%/atk/3段)[D437]",
+          "override_status": "已改:直伤major(250%/atk/3段)[D437·待复量定]",
           "override_kind": "direct",
           "override_reason": null,
-          "decision_ref": "D437"
+          "decision_ref": "D437",
+          "tuning_status": "待复量定"
         },
         {
           "skill_id": 6102,
@@ -17013,10 +17033,11 @@
           "formula": "3000+a.atk * 25 - (0 * 2)",
           "settlement": "XFormulaProgram(pure)→XDamage(HP伤害/必中(T534))；序列target:7段(default)",
           "side_effects": "必中/元素1；攻击附带状态",
-          "override_status": "已改:集火D248(7段,F29)[D437]",
+          "override_status": "已改:集火D248(7段,F29)[D437·待复量定]",
           "override_kind": "direct",
           "override_reason": null,
-          "decision_ref": "D437"
+          "decision_ref": "D437",
+          "tuning_status": "待复量定"
         },
         {
           "skill_id": 3799,
@@ -17098,10 +17119,11 @@
           "formula": "v[364] + 3000+a.atk * 30 - (0 * 2)",
           "settlement": "XFormulaProgram(pure)→XDamage(HP伤害/必中(T534))；序列target:3段(default)",
           "side_effects": "必中/元素-1；攻击附带状态",
-          "override_status": "已改:直伤minor(150%/atk/3段)[D437]",
+          "override_status": "已改:直伤major(250%/atk/3段)[D437·待复量定]",
           "override_kind": "direct",
           "override_reason": null,
-          "decision_ref": "D437"
+          "decision_ref": "D437",
+          "tuning_status": "待复量定"
         },
         {
           "skill_id": 6102,
@@ -17235,10 +17257,11 @@
           "formula": "3000+a.atk * 25 - (0 * 2)",
           "settlement": "XFormulaProgram(pure)→XDamage(HP伤害/必中(T534))；序列target:7段(default)",
           "side_effects": "必中/元素1；攻击附带状态",
-          "override_status": "已改:集火D248(7段,F30)[D437]",
+          "override_status": "已改:集火D248(7段,F30)[D437·待复量定]",
           "override_kind": "direct",
           "override_reason": null,
-          "decision_ref": "D437"
+          "decision_ref": "D437",
+          "tuning_status": "待复量定"
         },
         {
           "skill_id": 3799,
@@ -17320,10 +17343,11 @@
           "formula": "v[364] + 3000+a.atk * 30 - (0 * 2)",
           "settlement": "XFormulaProgram(pure)→XDamage(HP伤害/必中(T534))；序列target:3段(default)",
           "side_effects": "必中/元素-1；攻击附带状态",
-          "override_status": "已改:直伤minor(150%/atk/3段)[D437]",
+          "override_status": "已改:直伤major(250%/atk/3段)[D437·待复量定]",
           "override_kind": "direct",
           "override_reason": null,
-          "decision_ref": "D437"
+          "decision_ref": "D437",
+          "tuning_status": "待复量定"
         },
         {
           "skill_id": 6102,
@@ -17489,10 +17513,11 @@
           "formula": "8000",
           "settlement": "XFormulaProgram(pure)→XDamage(HP伤害/必中(T534))；序列target:5段(actors)",
           "side_effects": "必中/元素9",
-          "override_status": "已改:直伤minor(150%/mat/5段全体)[D437]",
+          "override_status": "已改:直伤major(250%/mat/5段全体)[D437·待复量定]",
           "override_kind": "direct",
           "override_reason": null,
-          "decision_ref": "D437"
+          "decision_ref": "D437",
+          "tuning_status": "待复量定"
         },
         {
           "skill_id": 2723,
@@ -17660,10 +17685,11 @@
           "formula": "8000",
           "settlement": "XFormulaProgram(pure)→XDamage(HP伤害/必中(T534))；序列target:5段(actors)",
           "side_effects": "必中/元素9",
-          "override_status": "已改:直伤minor(150%/mat/5段全体)[D437]",
+          "override_status": "已改:直伤major(250%/mat/5段全体)[D437·待复量定]",
           "override_kind": "direct",
           "override_reason": null,
-          "decision_ref": "D437"
+          "decision_ref": "D437",
+          "tuning_status": "待复量定"
         },
         {
           "skill_id": 2723,
@@ -17693,10 +17719,11 @@
           "formula": "3000+a.atk * 25 - (0 * 2)",
           "settlement": "XFormulaProgram(pure)→XDamage(HP伤害/必中(T534))；序列target:7段(default)",
           "side_effects": "必中/元素1；攻击附带状态",
-          "override_status": "已改:集火D248(7段,F32)[D437]",
+          "override_status": "已改:集火D248(7段,F32)[D437·待复量定]",
           "override_kind": "direct",
           "override_reason": null,
-          "decision_ref": "D437"
+          "decision_ref": "D437",
+          "tuning_status": "待复量定"
         },
         {
           "skill_id": 3802,
@@ -17881,10 +17908,11 @@
           "formula": "8000",
           "settlement": "XFormulaProgram(pure)→XDamage(HP伤害/必中(T534))；序列target:5段(actors)",
           "side_effects": "必中/元素9",
-          "override_status": "已改:直伤minor(150%/mat/5段全体)[D437]",
+          "override_status": "已改:直伤major(250%/mat/5段全体)[D437·待复量定]",
           "override_kind": "direct",
           "override_reason": null,
-          "decision_ref": "D437"
+          "decision_ref": "D437",
+          "tuning_status": "待复量定"
         },
         {
           "skill_id": 2723,
@@ -17914,10 +17942,11 @@
           "formula": "3000+a.atk * 25 - (0 * 2)",
           "settlement": "XFormulaProgram(pure)→XDamage(HP伤害/必中(T534))；序列target:7段(default)",
           "side_effects": "必中/元素1；攻击附带状态",
-          "override_status": "已改:集火D248(7段,F33)[D437]",
+          "override_status": "已改:集火D248(7段,F33)[D437·待复量定]",
           "override_kind": "direct",
           "override_reason": null,
-          "decision_ref": "D437"
+          "decision_ref": "D437",
+          "tuning_status": "待复量定"
         },
         {
           "skill_id": 3802,
@@ -18086,10 +18115,11 @@
           "formula": "3000+a.atk * 25 - (0 * 2)",
           "settlement": "XFormulaProgram(pure)→XDamage(HP伤害/必中(T534))；序列target:7段(default)",
           "side_effects": "必中/元素1；攻击附带状态",
-          "override_status": "已改:集火D248(7段,F30)[D437]",
+          "override_status": "已改:集火D248(7段,F30)[D437·待复量定]",
           "override_kind": "direct",
           "override_reason": null,
-          "decision_ref": "D437"
+          "decision_ref": "D437",
+          "tuning_status": "待复量定"
         },
         {
           "skill_id": 3801,
@@ -37737,10 +37767,11 @@
           "formula": "3000+a.atk * 25 - (0 * 2)",
           "settlement": "XFormulaProgram(pure)→XDamage(HP伤害/必中(T534))；序列target:7段(default)",
           "side_effects": "必中/元素1；攻击附带状态",
-          "override_status": "已改:集火D248(7段,F32)[D437]",
+          "override_status": "已改:集火D248(7段,F32)[D437·待复量定]",
           "override_kind": "direct",
           "override_reason": null,
-          "decision_ref": "D437"
+          "decision_ref": "D437",
+          "tuning_status": "待复量定"
         },
         {
           "skill_id": 3801,
@@ -37862,10 +37893,11 @@
           "formula": "3000+a.atk * 25 - (0 * 2)",
           "settlement": "XFormulaProgram(pure)→XDamage(HP伤害/必中(T534))；序列target:7段(default)",
           "side_effects": "必中/元素1；攻击附带状态",
-          "override_status": "已改:集火D248(7段,F33)[D437]",
+          "override_status": "已改:集火D248(7段,F33)[D437·待复量定]",
           "override_kind": "direct",
           "override_reason": null,
-          "decision_ref": "D437"
+          "decision_ref": "D437",
+          "tuning_status": "待复量定"
         },
         {
           "skill_id": 3801,

@@ -353,7 +353,7 @@
         "mat": 100,
         "skill": 8111,
         "decision_ref": "D437",
-        "note": "D437（Kyo 12-16 事项 73）：轮回困难附伤不改，撤掉 cast_target 新机制提案，恢复原样按每命中一段触发；多段招在覆盖表 skill_overrides.json 里自行调低"
+        "note": "D437（Kyo 12-16 事项 73）：轮回困难附伤不改，撤掉 cast_target 新机制提案，恢复原样按每命中一段触发；多段招在覆盖表标「待复量定」，具体数等 T687 复量和定 K 后量出来（只降倍率压不住按段附伤，E5 须连段数或攻击强度一起看）"
       }
     },
     "easter_egg_excluded": {
@@ -372,6 +372,7 @@
         "trigger_turn": 10,
         "warn_turn": 9,
         "lead_turns": 1,
+        "repeat_every": 10,
         "ref": "D436",
         "mode": "shadow_config",
         "warning_text": "恶魔城主正在蓄力「魔星降世」，下回合将释放灭团攻击！",
@@ -385,6 +386,7 @@
         "trigger_turn": 20,
         "warn_turn": 19,
         "lead_turns": 1,
+        "repeat_every": 20,
         "ref": "D436",
         "mode": "shadow_config",
         "warning_text": "神·金之巨人即将完成充能，下回合将释放「神·金之陨」！",
