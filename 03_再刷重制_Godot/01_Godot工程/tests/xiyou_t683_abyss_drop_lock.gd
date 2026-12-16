@@ -156,7 +156,7 @@ func _run() -> void:
 	_check("trial_loot_not_gained", s5.item_count(XMira.ABYSS_STONE) == 0 and s5.item_count(XLiuying.CORE_ITEM) == 0, [s5.item_count(XMira.ABYSS_STONE), s5.item_count(XLiuying.CORE_ITEM)])
 	lg5.end_battle(0)
 
-	# 6. 天启篇不受影响：本次仅放行西游档（not XTianqi.active(state)），天启篇在 drop_lock=true 下不触发本分支，且通用掉落仍照常入包
+	# 6. 天启篇（T685 已同步放行 2903／3062）：drop_lock=true 下显示与入包一致，且通用掉落仍照常入包
 	var kit := Kit.new("xiyou_t683_abyss_drop_lock")
 	var stq := Kit.new_game("xunchang")
 	stq.map_id = 37
@@ -167,9 +167,11 @@ func _run() -> void:
 	_kill_all(lgtq)
 	lgtq.drop_lock = true
 	var rtq := lgtq.rewards()
+	var tq_shown_stone := _grouped_count(rtq.drops, 1, XMira.ABYSS_STONE)
+	var tq_shown_core := _grouped_count(rtq.drops, 1, XLiuying.CORE_ITEM)
 	lgtq.grant(rtq)
-	_check("tianqi_untouched_mira", stq.item_count(XMira.ABYSS_STONE) == tq_stone_before, [stq.item_count(XMira.ABYSS_STONE), tq_stone_before])
-	_check("tianqi_untouched_liuying", stq.item_count(XLiuying.CORE_ITEM) == tq_core_before, [stq.item_count(XLiuying.CORE_ITEM), tq_core_before])
+	_check("tianqi_mira_granted_under_lock", tq_shown_stone == 1 and stq.item_count(XMira.ABYSS_STONE) == tq_stone_before + tq_shown_stone, [stq.item_count(XMira.ABYSS_STONE), tq_stone_before, tq_shown_stone])
+	_check("tianqi_liuying_granted_under_lock", tq_shown_core >= 1 and stq.item_count(XLiuying.CORE_ITEM) == tq_core_before + tq_shown_core, [stq.item_count(XLiuying.CORE_ITEM), tq_core_before, tq_shown_core])
 	lgtq.end_battle(0)
 	# 天启篇通用掉落（第 1 层地图 5）在 drop_lock=true 时仍正常入包
 	stq.map_id = 5
