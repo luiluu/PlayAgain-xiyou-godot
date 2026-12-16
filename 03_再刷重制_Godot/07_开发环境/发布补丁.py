@@ -32,7 +32,8 @@
       --gitee-patch-url <https地址>   显式指定 Gitee Release 附件直链，限定为
                                       https://gitee.com/<发版仓库>/releases/download/<tag>/<本次补丁名>（不许带 @、查询串、#），
                                       与 --gitee-release-tag 二选一；签名前同样先匿名下载核对字节数与 SHA-256
-      --reuse-patch <已导出.pck>      复用第一步已导出的补丁文件（不重新导出，供「先导出 → 传附件 → 核对 → 签名」两步流程使用）
+      --reuse-patch <已导出.pck>      复用第一步已导出的补丁文件（不重新导出，供「先导出 → 传附件 → 核对 → 签名」两步流程使用；
+                                      文件名须为 patch_<底包>_<本次>.pck，复用前重跑删除条目／发行内容审计／加密扫描）
       --dry-run                只打印会做什么
       --no-player-pack         --verify-online 通过后不出小小鱼的玩家资料包（默认出，见 PLAYER_PACK_AFTER_VERIFY）
 
@@ -73,6 +74,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -97,7 +99,6 @@ MAX_PATCH = 30 * 1024 * 1024
 GITEE_RAW_MAX = 10_000_000  # T824：Gitee raw 单文件超 10 MB 匿名返回 403（保守按十进制 10 MB 提示改用 Gitee Release）
 JSDELIVR_MAX = 20 * 1024 * 1024  # jsDelivr /gh/ 单文件 20 MB 上限
 GITEE_TAG_RE = re.compile(r'^[A-Za-z0-9._-]+$')
-PATCH_NAME_RE = re.compile(r'^patch_(\d+)_(\d+)\.pck$')
 SCHEMA = 1
 DIR_RE = re.compile(r'^dev(\d+)_三平台发行$')
 NEW_TREE = PROJECT  # 补丁文件清单的新版本目录（测试换成假目录）
@@ -494,24 +495,35 @@ def _export_presets(base: Path, tmp: Path, dry: bool, shas: dict, src: Path) -> 
         shas[preset] = sha256(dst)
 
 
-def _check_patch(tmp: Path, dry: bool, shas: dict) -> Path:
-    if dry:
-        return tmp / 'Windows.pck'
-    if len(set(shas.values())) != 1:
-        raise Fail('三个预设导出的补丁不一样，不能当通用补丁发：' + json.dumps(shas, ensure_ascii=False))
-    gone = removal_problems(tmp / 'Windows.pck', ALLOW_REMOVAL)  # T489：先查删除条目（存档密钥被删就是这里该拦）
+def _audit_patch_file(patch: Path) -> None:
+    """对补丁 .pck 做导出检查：删除条目（T489）、发行内容审计、资源加密扫描（T452）；任何一道不过或不是合法 pck 一律抛 Fail。"""
+    try:
+        gone = removal_problems(patch, ALLOW_REMOVAL)  # T489：先查删除条目（存档密钥被删就是这里该拦）
+    except (ValueError, OSError, struct.error) as e:
+        raise Fail(f'补丁文件 {patch.name} 不是合法的 Godot pck（{e}），不能发') from e
     if gone:
         raise Fail(f'补丁有 {len(gone)} 个删除条目，不能发：' + '；'.join(gone[:10]))
     # 发行内容审计（11-13 漩涡异化设计稿随 0.475 补丁外泄后加）：补丁里不许有没发行的内容
     spec = importlib.util.spec_from_file_location('发行内容审计', HERE / '发行内容审计.py')
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
-    bad = m.audit(tmp / 'Windows.pck', [] if REAL_SCRIPTS else None)  # 回退带真脚本时只查没发行的文件（11-14）
+    bad = m.audit(patch, [] if REAL_SCRIPTS else None)  # 回退带真脚本时只查没发行的文件（11-14）
     enc = _enc_mod()
     if enc.ENCRYPT:
-        bad += enc.scan(tmp / 'Windows.pck')  # T452：补丁里该加密的都加密了
+        try:
+            bad += enc.scan(patch)  # T452：补丁里该加密的都加密了
+        except (ValueError, OSError, struct.error) as e:
+            bad.append(f'{patch.name}：加密扫描读不了（{e}）')
     if bad:
         raise Fail(f'补丁有 {len(bad)} 个问题，不能发：' + '、'.join(bad[:10]) + '（没发行的文件看 export_presets.cfg 发行预设的 exclude_filter，天启篇真脚本看 发行空壳.py 的 EXTRA）')
+
+
+def _check_patch(tmp: Path, dry: bool, shas: dict) -> Path:
+    if dry:
+        return tmp / 'Windows.pck'
+    if len(set(shas.values())) != 1:
+        raise Fail('三个预设导出的补丁不一样，不能当通用补丁发：' + json.dumps(shas, ensure_ascii=False))
+    _audit_patch_file(tmp / 'Windows.pck')
     return tmp / 'Windows.pck'
 
 
@@ -897,7 +909,7 @@ def main(argv=None) -> int:
     ap.add_argument('--skip-save-gate', help='不跑补丁存档门禁，写明理由（T489；默认在 Mac 上用真底包 mac 包跑）')
     ap.add_argument('--gitee-release-tag', help='使用 Gitee Release 附件直链替代 Gitee raw（如 patch-894-903，或 auto＝patch-<底包>-<新号>；签名前匿名下载核对；T824）')
     ap.add_argument('--gitee-patch-url', help='显式指定 Gitee Release 附件直链（限定 https://gitee.com/<发版仓库>/releases/download/<tag>/<本次补丁名>），与 --gitee-release-tag 二选一（T824）')
-    ap.add_argument('--reuse-patch', help='复用第一步已导出的 .pck 补丁文件（不重新导出；供「先导出 → 传附件 → 核对 → 签名」两步流程，T824）')
+    ap.add_argument('--reuse-patch', help='复用第一步已导出的 .pck 补丁文件（不重新导出；文件名须为 patch_<底包>_<本次>.pck，并重跑删除条目／发行内容审计／加密扫描，T824）')
     a = ap.parse_args(argv)
     global NO_STUB_SMOKE
     NO_STUB_SMOKE = NO_STUB_SMOKE or a.no_stub_smoke
@@ -948,12 +960,13 @@ def main(argv=None) -> int:
             if base_code >= code:
                 raise Fail(f'底包编号 {base_code} 不比当前 {code} 小，没有可发的补丁')
             if a.reuse_patch:
-                reuse_pck = Path(a.reuse_patch).expanduser().resolve()
+                raw_reuse = Path(a.reuse_patch).expanduser()
+                reuse_pck = raw_reuse.resolve()
                 if not reuse_pck.is_file() or reuse_pck.stat().st_size <= 0:
                     raise Fail(f'--reuse-patch 指定的补丁文件不存在或为空：{reuse_pck}')
-                pm = PATCH_NAME_RE.match(reuse_pck.name)
-                if pm and (int(pm.group(1)), int(pm.group(2))) != (base_code, code):
-                    raise Fail(f'--reuse-patch 文件名 {reuse_pck.name} 与本次底包 {base_code}／补丁 {code} 对不上')
+                expected_name = f'patch_{base_code}_{code}.pck'
+                if raw_reuse.name != expected_name or reuse_pck.name != expected_name:
+                    raise Fail(f'--reuse-patch 文件名必须是 {expected_name}，收到 {raw_reuse.name}（防止传错文件）')
                 if base is None and not SKIP_SAVE_GATE:
                     raise Fail('使用 --reuse-patch 且未提供 --base 时无法运行存档门禁：请同时给 --base <底包目录>，或明确传 --skip-save-gate "<理由>"')
             if a.stage and not a.old_tree and not a.no_files_manifest:
@@ -977,13 +990,14 @@ def main(argv=None) -> int:
             name = f'patch_{base_code}_{code}.pck'
             if reuse_pck is not None:
                 if a.dry_run:
-                    print(f'  [dry-run] 复用已有补丁 {reuse_pck}（不重新导出）')
+                    print(f'  [dry-run] 复用已有补丁 {reuse_pck}（不重新导出，实际运行时会重跑删除条目／发行内容审计／加密扫描）')
                 else:
+                    _audit_patch_file(reuse_pck)
                     patch_file = out / name
                     if reuse_pck != patch_file.resolve(strict=False):
                         shutil.copy2(reuse_pck, patch_file)
                     size = patch_file.stat().st_size
-                    print(f'· 复用已导出补丁 {name}：{size / 1e6:.2f} MB（来源 {reuse_pck}，未重新导出）')
+                    print(f'· 复用已导出补丁 {name}：{size / 1e6:.2f} MB（来源 {reuse_pck}，未重新导出；删除条目／发行内容审计／加密扫描通过）')
             else:
                 print(f'· 底包 {base}（dev.{base_code}，{base.stat().st_size / 1e6:.1f} MB）')
                 exported = export_patch(base, out, a.dry_run)

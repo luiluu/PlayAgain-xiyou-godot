@@ -633,7 +633,9 @@ class T824GiteeReleaseTests(Base):
                 handler.redirect_request(req, None, 302, 'Found', {'Location': bad_loc}, bad_loc)
 
     def test_two_step_reuse_patch_never_reexports_and_verifies_before_sign(self):
-        """必改 1 两步流程：先导出 → 上传附件 → --reuse-patch 核对并签名提交（不重新导出）。"""
+        """必改 1 两步流程：先导出 → 上传附件 → --reuse-patch 核对并签名提交（不重新导出，且过导出三道审计）。"""
+        # 用合法最小 Godot pck（非加密资源条目，离线可真实跑通删除条目／发行内容审计／加密扫描）
+        self.patch_bytes = fake_pck(self.t / '_valid_src.pck', [('icons/ok.png', 0)]).read_bytes()
         # 第一步：本地导出（不加 --stage）
         out1 = self.t / 'out_step1'
         rc1 = M.main([
@@ -666,16 +668,98 @@ class T824GiteeReleaseTests(Base):
         self.assertEqual(m['bases']['453']['patch']['urls'][0], ok_u)
         self.assertTrue(M.verify(self.pub, self.repos[0] / 'godot2/channel.json', self.repos[0] / 'godot2/channel.sig'))
 
-        # --reuse-patch 防呆：无 --base 且无 --skip-save-gate、文件名编号不符、配 --full-only / --release-base 均拒绝
-        wrong_name = self.t / 'patch_453_469.pck'
-        wrong_name.write_bytes(self.patch_bytes)
+        # --reuse-patch 防呆：无 --base 且无 --skip-save-gate、配 --full-only / --release-base 均拒绝
         for bad_args in (
             ('--reuse-patch', str(exported_pck), '--base-code', '453'),
-            ('--reuse-patch', str(wrong_name), '--base', str(self.base), '--base-code', '453'),
             ('--full-only', '--reuse-patch', str(exported_pck)),
             ('--reuse-patch', str(exported_pck), '--base', str(self.base), '--base-code', '453', '--version', '0.06.01', '--release-base', 'current'),
         ):
             self.assertEqual(self.run_tool(*bad_args), 1, bad_args)
+
+    def test_reuse_patch_rejects_non_pck_or_corrupted_file(self):
+        """R1 P2 补齐（传错文件）：文件名对但内容不是合法 Godot pck 时中止，不签名、不动仓库。"""
+        ok_u = 'https://gitee.com/someone/some-repo/releases/download/v0.06.01/patch_453_470.pck'
+        for label, payload in (
+            ('plain_text', b'NOT_A_GODOT_PCK_' * 100),
+            ('too_short', b'bad'),
+            ('truncated_gdpc', b'GDPC1234'),
+        ):
+            with self.subTest(case=label):
+                src_dir = self.t / f'bad_content_{label}'
+                src_dir.mkdir()
+                bad_pck = src_dir / 'patch_453_470.pck'
+                bad_pck.write_bytes(payload)
+                self.patch_bytes = payload
+                out_dir = self.t / f'out_bad_content_{label}'
+                before_heads = self._heads()
+                rc = M.main([
+                    '--key', str(self.key), '--repos', str(self.repos[0]), str(self.repos[1]),
+                    '--out', str(out_dir), '--date', '2026-11-20',
+                    '--reuse-patch', str(bad_pck), '--base-code', '453',
+                    '--skip-save-gate', '测试传错文件',
+                    '--old-tree', str(self.old_tree(453)),
+                    '--stage', '--gitee-patch-url', ok_u,
+                ])
+                self.assertEqual(rc, 1, label)
+                self.assertFalse((out_dir / 'channel.sig').exists(), label)
+                self.assertEqual(self._heads(), before_heads, label)
+                for r in self.repos:
+                    self.assertEqual(sh('git', 'status', '--porcelain', cwd=r), '', label)
+
+    def test_reuse_patch_requires_exact_patch_filename(self):
+        """R1 P2 补齐（文件名不对）：即使内容是合法通过审计的 pck，文件名不是 patch_<底包>_<本次>.pck 一律中止。"""
+        ok_u = 'https://gitee.com/someone/some-repo/releases/download/v0.06.01/patch_453_470.pck'
+        valid_bytes = fake_pck(self.t / '_valid_name_src.pck', [('icons/ok.png', 0)]).read_bytes()
+        self.patch_bytes = valid_bytes
+        for bad_name in ('other.pck', 'patch_453_469.pck', 'patch_454_470.pck', 'patch_453_470.pck.bak'):
+            with self.subTest(name=bad_name):
+                p = self.t / bad_name
+                p.write_bytes(valid_bytes)
+                out_dir = self.t / f'out_bad_name_{bad_name}'
+                before_heads = self._heads()
+                rc = M.main([
+                    '--key', str(self.key), '--repos', str(self.repos[0]), str(self.repos[1]),
+                    '--out', str(out_dir), '--date', '2026-11-20',
+                    '--reuse-patch', str(p), '--base-code', '453',
+                    '--skip-save-gate', '测试文件名不对',
+                    '--old-tree', str(self.old_tree(453)),
+                    '--stage', '--gitee-patch-url', ok_u,
+                ])
+                self.assertEqual(rc, 1, bad_name)
+                self.assertFalse((out_dir / 'channel.sig').exists(), bad_name)
+                self.assertEqual(self._heads(), before_heads, bad_name)
+                for r in self.repos:
+                    self.assertEqual(sh('git', 'status', '--porcelain', cwd=r), '', bad_name)
+
+    def test_reuse_patch_runs_removal_audit_and_encryption_checks(self):
+        """R1 P2 补齐（审计不过）：复用补丁重跑删除条目检查、发行内容审计、加密扫描，任意一道不过即中止不签名。"""
+        ok_u = 'https://gitee.com/someone/some-repo/releases/download/v0.06.01/patch_453_470.pck'
+        cases = (
+            ('removal_entry', [('icons/ok.png', 0), ('content/save_seal_key.json', 2)]),
+            ('denied_release_content', [('icons/ok.png', 0), ('content/gojo/secret.png', 0)]),
+            ('unencrypted_script', [('icons/ok.png', 0), ('core/changed.gd', 0)]),
+        )
+        for label, entries in cases:
+            with self.subTest(case=label):
+                src_dir = self.t / f'audit_fail_{label}'
+                src_dir.mkdir()
+                pck = fake_pck(src_dir / 'patch_453_470.pck', entries)
+                self.patch_bytes = pck.read_bytes()
+                out_dir = self.t / f'out_audit_fail_{label}'
+                before_heads = self._heads()
+                rc = M.main([
+                    '--key', str(self.key), '--repos', str(self.repos[0]), str(self.repos[1]),
+                    '--out', str(out_dir), '--date', '2026-11-20',
+                    '--reuse-patch', str(pck), '--base-code', '453',
+                    '--skip-save-gate', '测试审计不过',
+                    '--old-tree', str(self.old_tree(453)),
+                    '--stage', '--gitee-patch-url', ok_u,
+                ])
+                self.assertEqual(rc, 1, label)
+                self.assertFalse((out_dir / 'channel.sig').exists(), label)
+                self.assertEqual(self._heads(), before_heads, label)
+                for r in self.repos:
+                    self.assertEqual(sh('git', 'status', '--porcelain', cwd=r), '', label)
 
     def test_rerun_same_code_without_new_args_fails_cleanly_no_keyerror(self):
         """必改 2：不传新参数，同一编号重跑 --stage 干净报错返回 1（不抛 KeyError、无新签名、两仓 HEAD 不变）。"""
