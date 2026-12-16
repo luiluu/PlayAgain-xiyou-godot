@@ -3,7 +3,7 @@ extends CanvasLayer
 ## 稀有掉落像素特效统一引擎（T823；D450／D451／D453；设计稿 v0.2）。
 ## - 四档阶梯：1 珍稀（小而干脆）、2 秘宝（A 黑金印章重砸）、3 神话（A→B 双印破晶）、4 绝世（B 流星碎晶＋1/3屏巨图标＋停住待按）。
 ## - 全游戏统一入口：战斗倒下／胜利汇总、藏宝图与赌场批量收官、地图拾取／事件、里程碑合成；普通商店买入静默防误触。
-## - 挂机模式永不暂停、不压暗、不等按键，收为顶部紧凑小条并记入挂机战报；多件同出合并为单次主演出＋紧凑附列。
+## - 挂机／自动战斗／快进模式永不暂停、不压暗、不等按键，收为顶部紧凑小条；多件同出合并为单次主演出＋紧凑附列。
 ## - 全程 2px 像素网格＋整数倍率锐利图标；独立视觉 RNG（零触碰逻辑随机流）；真实时间 real_dt 驱动；WCAG 350ms 闪光冷却。
 
 ## ---- 总开关与分轨回退开关（一键无损回退） ----
@@ -26,13 +26,16 @@ const MAX_EXTRAS_SHOWN := 4
 
 ## 测试与诊断钩子
 static var history: Array = []          # 每次实际触发记录（最多 128 条）
-static var hangup_report: Array = []    # 挂机出货战报记录（最多 64 条）
+static var hangup_report: Array = []    # 挂机出货诊断计数（最多 64 条，非玩家界面战报）
 static var audio_log: Array = []        # SE 触发记录（最多 128 条）
 static var force_mobile_particles := false
 static var test_hold_enabled := false   # 默认 headless 不阻塞 await；专项测试可置 true 测停住待按状态机
+static var test_fast_forward := false   # 专项测试用：模拟快进态
 static var _rules_classic: Dictionary = {}
 static var _rules_tianqi: Dictionary = {}
 static var _rules_loaded := false
+static var _icon_img_cache: Dictionary = {}
+static var _atlas_img_cache: Dictionary = {}
 
 ## 状态跟踪（抑制范围、批量缓冲、战斗缓冲、直接入包微合并）
 static var _suppress_depth := 0
@@ -41,12 +44,17 @@ static var _batch_tag := ""
 static var _batch_items: Array = []
 static var _in_battle := false
 static var _battle_items: Array = []
+static var _battle_collapse_snaps: Array = []
 static var _direct_items: Array = []
 static var _direct_timer := 0.0
 static var _last_flash_ms := -10000
 static var _hit_stop_id := 0
 static var _bgm_duck_active := false
-static var _bgm_saved_db := 0.0
+static var _bgm_restoring := false
+static var _bgm_restore_from_db := 0.0
+static var _bgm_restore_elapsed := 0.0
+static var _bgm_last_usec := 0
+const BGM_RESTORE_SEC := 0.60
 
 ## 节点实例状态
 var stage: FxCanvas
@@ -65,6 +73,10 @@ var _dismissed := false
 var _cues_fired := {}
 var _last_usec := 0
 var _debug_frozen := false
+var _pending_t4_queue: Array = []       # 第 4 档停住期间新来的第 4 档排队，按掉后顺播
+var _pending_low_entries: Array = []    # 演出期间新来的低档合并排队，按掉后转顶部小条
+var _dismiss_swallow_until_ms := 0      # 点掉第 4 档后短时吞掉残余触摸抬起／模拟鼠标事件
+var _last_scene_id := 0                 # 记录当前场景实例 ID，切场景时兜底立刻恢复 BGM
 
 ## 顶部挂机/仅横幅小条独立队列（绝不阻塞主流程，逐条顺滑展示，积压自动合并）
 var _ticker_active := false
@@ -86,16 +98,32 @@ static func reset_runtime() -> void:
 	history.clear()
 	hangup_report.clear()
 	audio_log.clear()
+	test_fast_forward = false
 	_suppress_depth = 0
 	_batch_depth = 0
 	_batch_tag = ""
 	_batch_items.clear()
 	_in_battle = false
 	_battle_items.clear()
+	_battle_collapse_snaps.clear()
 	_direct_items.clear()
 	_direct_timer = 0.0
 	_last_flash_ms = -10000
 	_restore_bgm_immediate()
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null and tree.root != null:
+		var node := tree.root.get_node_or_null("XDropFx") as XDropFx
+		if node != null:
+			node._pending_t4_queue.clear()
+			node._pending_low_entries.clear()
+			node._dismiss_swallow_until_ms = 0
+			node.debug_clear()
+
+
+static func reload_rules() -> void:
+	_rules_loaded = false
+	_rules_classic = {}
+	_rules_tianqi = {}
 
 
 static func _ensure_rules() -> void:
@@ -228,7 +256,10 @@ static func _is_gear_like(item: Dictionary) -> bool:
 	return k == "weapon" or k == "armor" or int(item.get("wtypeId", 0)) > 0 or int(item.get("atypeId", 0)) > 0
 
 
-## 四档统一判定：显式白名单优先 → 至臻／异化／破印 → 原版 dh 兜底 → 品质兜底（取最高档）
+## 四档统一判定：
+## - 道具（非装备）：只按明确名单进档，没在名单里一律 0 档（绝不走品质兜底或 dh 抬档，绝不误触货币／普通材料／药水）。
+## - 装备：显式名单优先锁档（可由更高阶异化／破印／至臻上浮）；未入显式表则按异化／破印／至臻／原版 dh／装备品质（传说1／不朽2／神话3）落档。
+## - 一键回退（REPLACE_LEGACY=false）：旧至臻与旧 dh 装备直接早退 0 档，确保绝不与原版特效双闪。
 static func classify(item: Dictionary, s = null, ctx := {}) -> int:
 	if item.is_empty():
 		return 0
@@ -239,52 +270,78 @@ static func classify(item: Dictionary, s = null, ctx := {}) -> int:
 		return 0
 	_ensure_rules()
 
-	var tier := 0
 	var key := _item_key(item)
 	var is_tq := s != null and XTianqi.active(s)
-
-	# 1. 显式规则表优先
 	var classic_tiers: Dictionary = _rules_classic.get("tiers", {})
+	var tq_tiers: Dictionary = _rules_tianqi.get("tiers", {}) if (is_tq and not _rules_tianqi.is_empty()) else {}
+
+	var explicit_tier := -1
 	if classic_tiers.has(key):
-		tier = maxi(tier, int(classic_tiers[key]))
-	if is_tq and not _rules_tianqi.is_empty():
-		var tq_tiers: Dictionary = _rules_tianqi.get("tiers", {})
-		if tq_tiers.has(key):
-			tier = maxi(tier, int(tq_tiers[key]))
-		# 异化装备按阶落档
-		var alien_lvl := int(item.get("tianqiAlienTier", item.get("alienTier", 0)))
-		if alien_lvl > 0:
+		explicit_tier = maxi(explicit_tier, int(classic_tiers[key]))
+	if tq_tiers.has(key):
+		explicit_tier = maxi(explicit_tier, int(tq_tiers[key]))
+
+	# 1. 道具（非装备）：严格只认明确名单，没在名单里的一律不触发
+	if not _is_gear_like(item):
+		return clampi(explicit_tier, 0, 4) if explicit_tier > 0 else 0
+
+	# 2. 装备一键回退防双闪：关掉 REPLACE_LEGACY 时，旧至臻／旧 dh 装备让回原版特效独演
+	var meta = item.get("meta", {})
+	var has_dh: bool = meta is Dictionary and meta.has("dh") and str(meta["dh"]).strip_edges() != ""
+	var is_prestige := XTreasureBatch.is_prestige(item)
+	if not REPLACE_LEGACY and (is_prestige or has_dh):
+		return 0
+
+	# 3. 装备特殊稀有度：天启异化（alien.tq.level）／漩涡异化（alien.rift）／原版异化（alien.origin）／破印兵器（breaker.stage）／至臻
+	var special_tier := 0
+	var al = item.get("alien", null)
+	if al is Dictionary and not al.is_empty():
+		var tq_al = al.get("tq", null)
+		var rift_lvl := str(al.get("rift", "")).strip_edges()
+		if is_tq and tq_al is Dictionary and str(tq_al.get("level", "")).strip_edges() != "":
+			var tq_lvl := str(tq_al.get("level", "")).strip_edges()
 			var amap: Dictionary = _rules_tianqi.get("alien_tiers", {})
-			tier = maxi(tier, int(amap.get(str(alien_lvl), 1)))
-		# 破印兵器按阶落档
-		var brk := str(item.get("breakerStage", ""))
-		if brk != "":
-			var bmap: Dictionary = _rules_tianqi.get("breaker_tiers", {})
-			tier = maxi(tier, int(bmap.get(brk, 1)))
+			special_tier = maxi(special_tier, int(amap.get(tq_lvl, 1)))
+		elif rift_lvl != "":
+			var rmap: Dictionary = _rules_classic.get("rift_alien_tiers", {})
+			special_tier = maxi(special_tier, int(rmap.get(rift_lvl, 1)))
+		else:
+			var orig := str(al.get("origin", "mob")).strip_edges()
+			var cmap: Dictionary = _rules_classic.get("classic_alien_tiers", {})
+			special_tier = maxi(special_tier, int(cmap.get(orig, 1)))
 
-	# 2. 至臻装备判定（is_prestige 已排除借底材的祭坛件）
-	if XTreasureBatch.is_prestige(item):
-		tier = maxi(tier, int(_rules_classic.get("prestige_tier", 3)))
+	var brk = item.get("breaker", null)
+	if is_tq and brk is Dictionary and str(brk.get("stage", "")).strip_edges() != "":
+		var stg := str(brk.get("stage", "")).strip_edges()
+		var bmap: Dictionary = _rules_tianqi.get("breaker_tiers", {})
+		special_tier = maxi(special_tier, int(bmap.get(stg, 1)))
 
-	# 3. 统一替换原版 <dh:N> 标记（D451）
-	if REPLACE_LEGACY:
-		var meta = item.get("meta", {})
-		if meta is Dictionary and meta.has("dh"):
-			var dh_str := str(meta["dh"]).strip_edges()
-			var dh_map: Dictionary = _rules_classic.get("dh_tiers", {})
-			if dh_map.has(dh_str):
-				tier = maxi(tier, int(dh_map[dh_str]))
-			elif dh_str.is_valid_int() and int(dh_str) > 0:
-				tier = maxi(tier, 1)
+	if REPLACE_LEGACY and is_prestige:
+		special_tier = maxi(special_tier, int(_rules_classic.get("prestige_tier", 3)))
 
-	# 4. 品质兜底（常规消耗品不误触；装备／坐骑／神话全覆盖）
+	# 4. 显式名单里已标明的装备以表为准（允许更高档异化／破印／至臻上浮，绝不被品质兜底误抬）
+	if explicit_tier >= 0:
+		return clampi(maxi(explicit_tier, special_tier), 0, 4)
+
+	var tier := special_tier
+
+	# 5. 原版 <dh:N> 装备替换（仅装备且 REPLACE_LEGACY 开启）
+	if REPLACE_LEGACY and has_dh:
+		var dh_str := str(meta["dh"]).strip_edges()
+		var dh_map: Dictionary = _rules_classic.get("dh_tiers", {})
+		if dh_map.has(dh_str):
+			tier = maxi(tier, int(dh_map[dh_str]))
+		elif dh_str.is_valid_int() and int(dh_str) > 0:
+			tier = maxi(tier, 1)
+
+	# 6. 装备品质兜底（仅对装备生效：神话3／不朽2／传说1）
 	if REPLACE_LEGACY or tier > 0 or bool(ctx.get("craft", false)):
 		var grade := XQuality.show_grade(item) if XQuality.has_quality(item) else -1
 		if grade >= 6:
 			tier = maxi(tier, 3)
 		elif grade == 5:
 			tier = maxi(tier, 2)
-		elif grade == 4 and _is_gear_like(item):
+		elif grade == 4:
 			tier = maxi(tier, 1)
 
 	return clampi(tier, 0, 4)
@@ -306,11 +363,36 @@ static func is_suppressed() -> bool:
 	return _suppress_depth > 0
 
 
+static func _is_fast_forward(s = null) -> bool:
+	if test_fast_forward:
+		return true
+	if s != null and XHangUp.fast_fighting(s):
+		return true
+	if Input.is_action_pressed("ui_page_down") or Input.is_key_pressed(KEY_PAGEDOWN):
+		return true
+	return false
+
+
+static func _is_non_manual(s = null, is_hangup := false, is_auto := false) -> bool:
+	return is_hangup or is_auto or (s != null and XHangUp.is_active(s)) or _is_fast_forward(s)
+
+
 static func begin_batch(tag := "batch") -> void:
 	_batch_depth += 1
 	if _batch_depth == 1:
 		_batch_tag = tag
 		_batch_items.clear()
+
+
+## 页面中途释放兜底清理未配对的批量态，防止后续直得被静默攒住（P3-3）
+static func abort_batch(tag := "") -> void:
+	if _batch_depth <= 0:
+		return
+	if tag != "" and _batch_tag != tag:
+		return
+	_batch_depth = 0
+	_batch_tag = ""
+	_batch_items.clear()
 
 
 static func end_batch(s = null) -> void:
@@ -326,24 +408,31 @@ static func end_batch(s = null) -> void:
 	if items.is_empty():
 		return
 	var state = s if s != null else XState.current
-	_play_merged(state, items, tag, false)
+	var is_hangup := state != null and XHangUp.is_active(state)
+	var non_manual := _is_non_manual(state, is_hangup, false)
+	# 批量开完后合并全部出货：只展示最好的那一件，最多停一次（快进／挂机走顶部小条）
+	_play_merged(state, items, tag, is_hangup, null, non_manual)
 
 
 static func battle_begin() -> void:
 	_in_battle = true
 	_battle_items.clear()
+	_battle_collapse_snaps.clear()
 
 
 static func battle_end_cleanup() -> void:
 	_in_battle = false
 	_battle_items.clear()
+	_battle_collapse_snaps.clear()
+	_restore_bgm_immediate()
 
 
 ## 入口 1：战斗内敌人倒下即得（不绑定 MOG_TrPopUpBattle_Key，关闭旧开关照常生效）
-static func on_battle_collapse_drops(s, drops: Array) -> void:
+static func on_battle_collapse_drops(s, drops: Array, is_auto := false) -> void:
 	if not enabled_for(s) or drops.is_empty():
 		return
 	var hangup := s != null and XHangUp.is_active(s)
+	var non_manual := _is_non_manual(s, hangup, is_auto)
 	var t1_best: Dictionary = {}
 	for d in drops:
 		if not (d is Dictionary):
@@ -358,31 +447,82 @@ static func on_battle_collapse_drops(s, drops: Array) -> void:
 			if t1_best.is_empty():
 				t1_best = rec
 		else:
-			_append_unique_entry(_battle_items, rec, tier)
-	if not t1_best.is_empty() and not hangup:
+			# 倒下快照另存，不混入真实入包实例列表，结算时优先以真实入包实例为准（防同一把装备算两件）
+			_battle_collapse_snaps.append({"item": rec, "tier": tier})
+	if not t1_best.is_empty() and not non_manual:
 		var m := effective_mode(s)
 		if m < 3:
-			_play_merged(s, [{"item": t1_best, "tier": 1}], "battle_collapse", false)
+			_play_merged(s, [{"item": t1_best, "tier": 1}], "battle_collapse", false, null, false)
 
 
 ## 入口 2：战斗胜利总发奖（收口 r.drops + 所有 grant() 附加掉落 + XXmasRewards + 异化 + 破印兵器）
 static func on_battle_victory(host: Node, logic, r: Dictionary, is_hangup: bool) -> void:
 	var s = logic.state if logic != null else XState.current
-	var collected: Array = _battle_items.duplicate()
+	var raw_battle_items: Array = _battle_items.duplicate()
+	var collapse_snaps: Array = _battle_collapse_snaps.duplicate()
 	_battle_items.clear()
+	_battle_collapse_snaps.clear()
 	_in_battle = false
 	if not enabled_for(s):
 		return
-	# 合并 logic.rare_fx_drops（grant 阶段实际入包的所有常规与附加稀有件）
+
+	# P2-4 精确去重：装备以真实入包实例（带 instanceId）为准，同一件只算一次，真掉两把不同 instanceId 算两件；
+	# 只有未进入真实入包记录的（如纯逻辑构造的 r.drops）才用快照兜底。
+	var gear_instances: Array = []
+	var seen_iids := {}
+	var inst_gear_keys := {}
+	var item_entries: Array = []
+	var seen_item_keys := {}
+
+	# 1) 真实入包钩子（含 drop_lock 提前倒下入包的装备、gain_item 入包的道具）
+	for e in raw_battle_items:
+		var it: Dictionary = e.item
+		var t := int(e.tier)
+		if _is_gear_like(it):
+			var iid := str(it.get("instanceId", ""))
+			if iid != "":
+				if seen_iids.has(iid):
+					var idx := int(seen_iids[iid])
+					if t > int(gear_instances[idx].tier):
+						gear_instances[idx].tier = t
+				else:
+					seen_iids[iid] = gear_instances.size()
+					gear_instances.append({"item": it, "tier": t})
+					inst_gear_keys[_item_key(it)] = true
+		else:
+			var ik := _item_key(it)
+			if not seen_item_keys.has(ik):
+				seen_item_keys[ik] = item_entries.size()
+				item_entries.append({"item": it, "tier": t})
+			elif t > int(item_entries[int(seen_item_keys[ik])].tier):
+				item_entries[int(seen_item_keys[ik])].tier = t
+
+	# 2) logic.rare_fx_drops（grant 阶段实际入包的全部常规／圣诞／异化／破印装备实例）
 	if logic != null and logic.get("rare_fx_drops") is Array:
 		for raw in logic.rare_fx_drops:
 			if not (raw is Dictionary) or raw.is_empty():
 				continue
 			var tier := classify(raw, s, {"source": "battle_victory"})
-			if tier > 0:
-				_append_unique_entry(collected, raw, tier)
+			if tier <= 0:
+				continue
+			var iid := str(raw.get("instanceId", ""))
+			if iid != "":
+				if seen_iids.has(iid):
+					var idx := int(seen_iids[iid])
+					if tier > int(gear_instances[idx].tier):
+						gear_instances[idx].tier = tier
+				else:
+					seen_iids[iid] = gear_instances.size()
+					gear_instances.append({"item": raw, "tier": tier})
+					inst_gear_keys[_item_key(raw)] = true
+			else:
+				gear_instances.append({"item": raw, "tier": tier})
+				inst_gear_keys[_item_key(raw)] = true
 		logic.rare_fx_drops.clear()
-	# 兜底检查 r.drops 里未进 gear 的道具类稀有掉落
+
+	# 3) r.drops 兜底（道具若未走 on_state_item_gain 则补充；装备仅在没有任何真实入包实例记录时才用快照）
+	var fallback_gear_snaps: Array = []
+	var r_drop_gear_keys := {}
 	for d in r.get("drops", []):
 		if not (d is Dictionary):
 			continue
@@ -390,16 +530,48 @@ static func on_battle_victory(host: Node, logic, r: Dictionary, is_hangup: bool)
 		if rec.is_empty():
 			continue
 		var tier := classify(rec, s, {"source": "battle_victory"})
-		if tier > 0:
-			_append_unique_entry(collected, rec, tier)
+		if tier <= 0:
+			continue
+		var rk := _item_key(rec)
+		if _is_gear_like(rec):
+			r_drop_gear_keys[rk] = true
+			if not inst_gear_keys.has(rk):
+				fallback_gear_snaps.append({"item": rec, "tier": tier})
+		else:
+			if not seen_item_keys.has(rk):
+				seen_item_keys[rk] = item_entries.size()
+				item_entries.append({"item": rec, "tier": tier})
+			elif tier > int(item_entries[int(seen_item_keys[rk])].tier):
+				item_entries[int(seen_item_keys[rk])].tier = tier
 
+	# 4) 倒下快照兜底（仅当既无真实入包实例、又未出现在 r.drops 里时才补）
+	for e in collapse_snaps:
+		var rec: Dictionary = e.item
+		var tier := int(e.tier)
+		var ck := _item_key(rec)
+		if _is_gear_like(rec):
+			if not inst_gear_keys.has(ck) and not r_drop_gear_keys.has(ck):
+				fallback_gear_snaps.append({"item": rec, "tier": tier})
+		else:
+			if not seen_item_keys.has(ck):
+				seen_item_keys[ck] = item_entries.size()
+				item_entries.append({"item": rec, "tier": tier})
+
+	var collected: Array = []
+	collected.append_array(gear_instances)
+	collected.append_array(item_entries)
+	collected.append_array(fallback_gear_snaps)
 	if collected.is_empty():
 		return
-	if is_hangup:
-		# D451：挂机模式绝不暂停、绝不压暗、绝不等按键，只出顶部小条并写挂机战报
-		_play_merged(s, collected, "battle_hangup", true)
+
+	# P2-1：挂机、自动战斗、快进全部绝不停顿、绝不阻塞，改走顶部小条
+	var is_auto := (logic != null and bool(logic.auto)) or XBattleScene.force_auto
+	var non_manual := _is_non_manual(s, is_hangup, is_auto)
+	if non_manual:
+		var src := "battle_hangup" if is_hangup else ("battle_auto" if is_auto else "battle_fast")
+		_play_merged(s, collected, src, is_hangup, host, true)
 		return
-	var node := _play_merged(s, collected, "battle_victory", false, host)
+	var node := _play_merged(s, collected, "battle_victory", false, host, false)
 	if node != null and node._active and not _is_headless_skip():
 		await node.presentation_finished
 
@@ -466,7 +638,8 @@ static func emit_drop(s, item: Dictionary, ctx := {}) -> void:
 	if tier <= 0:
 		return
 	var hangup := s != null and XHangUp.is_active(s)
-	_play_merged(s, [{"item": item, "tier": tier}], str(ctx.get("source", "direct")), hangup)
+	var non_manual := _is_non_manual(s, hangup, false)
+	_play_merged(s, [{"item": item, "tier": tier}], str(ctx.get("source", "direct")), hangup, null, non_manual)
 
 
 static func _queue_direct(s, item: Dictionary, tier: int, source: String) -> void:
@@ -476,7 +649,8 @@ static func _queue_direct(s, item: Dictionary, tier: int, source: String) -> voi
 		# 无场景树（纯逻辑单元测试）：立即落盘记录
 		var items := _direct_items.duplicate()
 		_direct_items.clear()
-		_play_merged(s, items, source, s != null and XHangUp.is_active(s))
+		var hangup := s != null and XHangUp.is_active(s)
+		_play_merged(s, items, source, hangup, null, _is_non_manual(s, hangup, false))
 		return
 	_direct_timer = MERGE_WINDOW_SEC
 	node.set_process(true)
@@ -548,7 +722,7 @@ static func ensure(host: Node = null) -> XDropFx:
 	return node
 
 
-static func _play_merged(s, entries: Array, source: String, is_hangup: bool, host: Node = null) -> XDropFx:
+static func _play_merged(s, entries: Array, source: String, is_hangup: bool, host: Node = null, force_ticker := false) -> XDropFx:
 	if entries.is_empty():
 		return null
 	var mode := effective_mode(s)
@@ -564,9 +738,10 @@ static func _play_merged(s, entries: Array, source: String, is_hangup: bool, hos
 	for i in range(1, sorted.size()):
 		extras.append(sorted[i].item)
 
-	# 挂机模式：1 档静默跳过；2～4 档只出顶部小条＋写入挂机战报，绝不暂停、不等按键
-	var ticker_only := is_hangup or mode == 2
-	if is_hangup and best_tier <= 1:
+	# 挂机／自动战斗／快进：1 档静默跳过；2～4 档只出顶部小条，绝不暂停、绝不等按键
+	var non_manual := is_hangup or force_ticker
+	var ticker_only := non_manual or mode == 2
+	if non_manual and best_tier <= 1:
 		return null
 	if is_hangup:
 		_record_hangup_report(best_tier, primary, extras.size())
@@ -580,6 +755,7 @@ static func _play_merged(s, entries: Array, source: String, is_hangup: bool, hos
 		"count": sorted.size(),
 		"mode": mode,
 		"hangup": is_hangup,
+		"non_manual": non_manual,
 		"ticker_only": ticker_only,
 		"held": (best_tier == 4 and not ticker_only),
 		"source": source,
@@ -594,7 +770,7 @@ static func _play_merged(s, entries: Array, source: String, is_hangup: bool, hos
 		return null
 	if ticker_only:
 		# 新皮肤且非强制自绘条时，2～3 档可同步进提示道；4 档或旧界面走专属像素顶部小条
-		if XSkinNoticeLane.on() and not is_hangup and best_tier < 4:
+		if XSkinNoticeLane.on() and not non_manual and best_tier < 4:
 			XSkinNoticeLane.push({
 				"kind": "drop_fx",
 				"title": "%s · %s" % [tier_name(best_tier), item_display_name(primary)],
@@ -647,42 +823,56 @@ static func _play_se(se_name: String, vol: int, pitch: int) -> void:
 	XSound.play(se_name, vol, pitch)
 
 
+static func _bgm_config_db() -> float:
+	XConfig.ensure_loaded()
+	var percent := clampi(XConfig.volume("bgmVolume"), 0, 100)
+	return linear_to_db(maxi(percent, 1) / 100.0)
+
+
 static func _duck_bgm() -> void:
-	if _bgm_duck_active:
-		return
 	XAudio.ensure_buses()
 	var idx := AudioServer.get_bus_index(XAudio.bus("BGM"))
 	if idx < 0:
 		return
 	_bgm_duck_active = true
-	_bgm_saved_db = AudioServer.get_bus_volume_db(idx)
-	AudioServer.set_bus_volume_db(idx, _bgm_saved_db - 12.0)
+	_bgm_restoring = false
+	_bgm_restore_elapsed = 0.0
+	_bgm_last_usec = 0
+	# P2-3：永远按当前音量设置算目标基准，绝不把半路回升中的小音量当原音量
+	AudioServer.set_bus_volume_db(idx, _bgm_config_db() - 12.0)
 
 
 static func _restore_bgm_immediate() -> void:
-	if not _bgm_duck_active:
+	if not _bgm_duck_active and not _bgm_restoring:
 		return
 	_bgm_duck_active = false
+	_bgm_restoring = false
+	_bgm_restore_elapsed = 0.0
+	_bgm_last_usec = 0
 	var idx := AudioServer.get_bus_index(XAudio.bus("BGM"))
 	if idx >= 0:
-		AudioServer.set_bus_volume_db(idx, _bgm_saved_db)
+		AudioServer.set_bus_volume_db(idx, _bgm_config_db())
 
 
 func _restore_bgm_smooth() -> void:
-	if not _bgm_duck_active:
+	if not _bgm_duck_active and not _bgm_restoring:
 		return
 	_bgm_duck_active = false
 	var idx := AudioServer.get_bus_index(XAudio.bus("BGM"))
 	if idx < 0:
+		_bgm_restoring = false
 		return
-	var from_db := AudioServer.get_bus_volume_db(idx)
-	var to_db := _bgm_saved_db
+	var to_db := _bgm_config_db()
 	if not is_inside_tree():
+		_bgm_restoring = false
 		AudioServer.set_bus_volume_db(idx, to_db)
 		return
-	var tw := create_tween()
-	tw.set_ignore_time_scale(true)
-	tw.tween_method(func(v: float): AudioServer.set_bus_volume_db(idx, v), from_db, to_db, 0.60)
+	_bgm_restore_from_db = AudioServer.get_bus_volume_db(idx)
+	_bgm_restore_elapsed = 0.0
+	_bgm_last_usec = Time.get_ticks_usec()
+	_bgm_restoring = true
+	_last_usec = _bgm_last_usec
+	set_process(true)
 
 
 func _play_ticker_audio(tier: int) -> void:
@@ -758,11 +948,29 @@ func _exit_tree() -> void:
 
 
 func _start_presentation(tier: int, item: Dictionary, extras: Array, mode: int, source: String) -> void:
-	# 若已有旧演出正在播放，先优雅结束它
+	# P2-2：第 4 档停住／播放期间绝不能被新来的低档或新演出顶掉！
+	if _active and _tier == 4:
+		if tier >= 4:
+			_pending_t4_queue.append({"tier": 4, "item": item, "extras": extras, "mode": mode, "source": source})
+		else:
+			_append_unique_entry(_pending_low_entries, item, tier)
+			for ex in extras:
+				if ex is Dictionary and not ex.is_empty():
+					_append_unique_entry(_pending_low_entries, ex, mini(tier, 2))
+		return
+	# 正在播较低档（1～3 档）时，若新来的更低，也排到低档小条不打断高档
+	if _active and tier < _tier:
+		_append_unique_entry(_pending_low_entries, item, tier)
+		for ex in extras:
+			if ex is Dictionary and not ex.is_empty():
+				_append_unique_entry(_pending_low_entries, ex, mini(tier, 2))
+		return
+	# 同档或更高档顶入（且当前不是 4 档）：先收掉旧的非 4 档演出
 	if _active:
-		_finish_presentation()
+		_finish_presentation(true)
 	_active = true
 	_debug_frozen = false
+	_dismiss_swallow_until_ms = 0
 	_tier = tier
 	_mode = mode
 	_is_hangup = false
@@ -775,6 +983,9 @@ func _start_presentation(tier: int, item: Dictionary, extras: Array, mode: int, 
 	_cues_fired.clear()
 	_last_usec = Time.get_ticks_usec()
 	_hit_stop_id += 1
+	var tree := get_tree()
+	if tree != null and tree.current_scene != null:
+		_last_scene_id = tree.current_scene.get_instance_id()
 
 	match tier:
 		1:
@@ -833,8 +1044,20 @@ func _pop_next_ticker() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not _active or _debug_frozen:
+	if _debug_frozen:
 		return
+	# P3-1：点掉第 4 档后短时吞掉同一次点按的释放与模拟鼠标事件，避免漏给下层 _unhandled_input
+	if not _active:
+		if _dismiss_swallow_until_ms > 0 and Time.get_ticks_msec() <= _dismiss_swallow_until_ms:
+			if event is InputEventScreenTouch or event is InputEventMouseButton or event is InputEventKey or event is InputEventJoypadButton:
+				get_viewport().set_input_as_handled()
+		return
+	var is_pointer_or_btn := (event is InputEventKey) or (event is InputEventMouseButton) or (event is InputEventScreenTouch) or (event is InputEventJoypadButton)
+	if not is_pointer_or_btn:
+		return
+	# 第 4 档停住期间：无论按下还是抬起都整次吃掉，不漏出到下层界面
+	if _tier == 4:
+		get_viewport().set_input_as_handled()
 	var pressed := false
 	if event is InputEventKey and event.pressed and not event.echo:
 		pressed = true
@@ -847,37 +1070,83 @@ func _input(event: InputEvent) -> void:
 	if not pressed:
 		return
 	if _tier == 4:
-		get_viewport().set_input_as_handled()
-		if _t >= _can_skip_at:
+		var fast_key: bool = (event is InputEventKey and (event as InputEventKey).keycode == KEY_PAGEDOWN) or event.is_action_pressed("ui_page_down")
+		if _t >= _can_skip_at or fast_key:
 			confirm_dismiss()
 	elif _tier >= 2 and _t >= _can_skip_at:
+		get_viewport().set_input_as_handled()
 		confirm_dismiss()
 
 
 func confirm_dismiss() -> void:
 	if not _active:
 		return
+	if _tier == 4:
+		_dismiss_swallow_until_ms = Time.get_ticks_msec() + 180
 	_dismissed = true
 	_finish_presentation()
 
 
-func _finish_presentation() -> void:
+func _finish_presentation(suppress_queue := false) -> void:
 	if not _active:
 		return
+	var was_t4 := (_tier == 4)
 	_active = false
 	_waiting_input = false
-	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	set_process_input(false)
 	_restore_bgm_smooth()
-	if not _ticker_active and _direct_items.is_empty():
-		visible = false
-		set_process(false)
 	presentation_finished.emit()
+	if not suppress_queue:
+		# 先顺播排队中的第 4 档（如有）
+		if not _pending_t4_queue.is_empty():
+			var nxt: Dictionary = _pending_t4_queue.pop_front()
+			_start_presentation(4, nxt.item, nxt.extras, int(nxt.mode), str(nxt.source))
+			return
+		# 再将停住期间积压的低档合并转为一条顶部小条（绝不连闪堆屏）
+		if not _pending_low_entries.is_empty():
+			var lows := _pending_low_entries.duplicate()
+			_pending_low_entries.clear()
+			lows.sort_custom(func(a, b): return int(a.tier) > int(b.tier))
+			_enqueue_ticker(int(lows[0].tier), lows[0].item, maxi(0, lows.size() - 1))
+	var swallowing := was_t4 and _dismiss_swallow_until_ms > Time.get_ticks_msec()
+	if swallowing:
+		stage.mouse_filter = Control.MOUSE_FILTER_STOP
+		set_process_input(true)
+		set_process(true)
+		stage.queue_redraw()
+	else:
+		stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_process_input(false)
+		if not _ticker_active and _direct_items.is_empty():
+			visible = false
+			if not _bgm_restoring:
+				set_process(false)
+		else:
+			stage.queue_redraw()
 
 
 func _process(_delta: float) -> void:
 	if _debug_frozen:
 		return
+	# P2-3：检测切场景时兜底立刻恢复 BGM（无论正在压低还是半路回升）
+	var tree := get_tree()
+	if tree != null:
+		var cur_sid := tree.current_scene.get_instance_id() if tree.current_scene != null else 0
+		if _last_scene_id != 0 and cur_sid != _last_scene_id:
+			_last_scene_id = cur_sid
+			if _bgm_duck_active or _bgm_restoring:
+				_restore_bgm_immediate()
+			if _active and _tier == 4:
+				_pending_t4_queue.clear()
+				_finish_presentation(true)
+		elif _last_scene_id == 0 and cur_sid != 0:
+			_last_scene_id = cur_sid
+
+	# P3-1：吞触摸窗口到期后还原输入透传
+	if _dismiss_swallow_until_ms > 0 and not _active and Time.get_ticks_msec() > _dismiss_swallow_until_ms:
+		_dismiss_swallow_until_ms = 0
+		stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_process_input(false)
+
 	var now := Time.get_ticks_usec()
 	var real_dt := clampf(float(now - _last_usec) / 1000000.0, 0.0, 0.08) if _last_usec > 0 else 0.016
 	_last_usec = now
@@ -889,14 +1158,17 @@ func _process(_delta: float) -> void:
 			var items := _direct_items.duplicate()
 			_direct_items.clear()
 			var s := XState.current
-			_play_merged(s, items, "direct", s != null and XHangUp.is_active(s))
+			var hangup := s != null and XHangUp.is_active(s)
+			_play_merged(s, items, "direct", hangup, null, _is_non_manual(s, hangup, false))
 
 	if _active:
 		_t += real_dt
 		_step_audio_cues()
-		if _tier == 4 and _t >= 1.72:
+		if _tier == 4 and _is_fast_forward(XState.current):
+			confirm_dismiss()
+		elif _tier == 4 and _t >= 1.72:
 			_waiting_input = true
-		if _tier < 4 and _t >= _dur:
+		if _active and _tier < 4 and _t >= _dur:
 			_finish_presentation()
 
 	if _ticker_active:
@@ -904,11 +1176,29 @@ func _process(_delta: float) -> void:
 		if _ticker_t >= _ticker_dur:
 			_pop_next_ticker()
 
+	# P2-3：按未截断真实秒平滑回升 BGM（切后台／掉帧／headless 睡眠均不卡半路，单状态机零残留补间）
+	if _bgm_restoring:
+		var idx := AudioServer.get_bus_index(XAudio.bus("BGM"))
+		var to_db := _bgm_config_db()
+		var wall_dt := float(now - _bgm_last_usec) / 1000000.0 if _bgm_last_usec > 0 else 0.0
+		_bgm_last_usec = now
+		var unscaled_dt := _delta / maxf(Engine.time_scale, 0.001)
+		_bgm_restore_elapsed += maxf(maxf(wall_dt, unscaled_dt), 0.0)
+		if idx < 0:
+			_bgm_restoring = false
+		elif _bgm_restore_elapsed >= BGM_RESTORE_SEC:
+			_bgm_restoring = false
+			AudioServer.set_bus_volume_db(idx, to_db)
+		else:
+			var u := clampf(_bgm_restore_elapsed / BGM_RESTORE_SEC, 0.0, 1.0)
+			AudioServer.set_bus_volume_db(idx, lerpf(_bgm_restore_from_db, to_db, u))
+
 	if _active or _ticker_active:
 		stage.queue_redraw()
-	elif _direct_items.is_empty():
+	elif _direct_items.is_empty() and _dismiss_swallow_until_ms == 0:
 		visible = false
-		set_process(false)
+		if not _bgm_restoring:
+			set_process(false)
 
 
 ## 供截图与专项测试确定性定位到任意时刻与模式
@@ -944,6 +1234,10 @@ func debug_clear() -> void:
 	_active = false
 	_ticker_active = false
 	_ticker_queue.clear()
+	_pending_t4_queue.clear()
+	_pending_low_entries.clear()
+	_dismiss_swallow_until_ms = 0
+	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
 	set_process(false)
 	set_process_input(false)
@@ -1069,25 +1363,42 @@ class FxCanvas extends Control:
 	func _tex_for(item: Dictionary) -> Texture2D:
 		return XUI.icon_texture(int(item.get("iconIndex", 0)))
 
-	func _extract_32_image(tex: Texture2D) -> Image:
+	func _extract_32_image(tex: Texture2D, icon_idx := -1) -> Image:
 		if tex == null:
 			return null
+		if icon_idx >= 0 and XDropFx._icon_img_cache.has(icon_idx):
+			return XDropFx._icon_img_cache[icon_idx]
+		var out: Image = null
 		if tex is AtlasTexture:
 			var at := tex as AtlasTexture
 			if at.atlas == null:
 				return null
-			var full := at.atlas.get_image()
+			var aid := at.atlas.get_instance_id()
+			var full: Image = XDropFx._atlas_img_cache.get(aid, null)
+			if full == null:
+				full = at.atlas.get_image()
+				if full != null:
+					if XDropFx._atlas_img_cache.size() >= 8:
+						XDropFx._atlas_img_cache.clear()
+					XDropFx._atlas_img_cache[aid] = full
 			if full == null:
 				return null
 			var reg := Rect2i(int(at.region.position.x), int(at.region.position.y), int(at.region.size.x), int(at.region.size.y))
 			if reg.size.x <= 0 or reg.size.y <= 0:
 				return null
-			return full.get_region(reg)
-		return tex.get_image()
+			out = full.get_region(reg)
+		else:
+			out = tex.get_image()
+		if out != null and icon_idx >= 0:
+			if XDropFx._icon_img_cache.size() >= 256:
+				XDropFx._icon_img_cache.clear()
+			XDropFx._icon_img_cache[icon_idx] = out
+		return out
 
 	func prepare_item(item: Dictionary, extras: Array, flash_allowed: bool) -> void:
+		var idx := int(item.get("iconIndex", -1))
 		_icon_tex = _tex_for(item)
-		_icon_img = _extract_32_image(_icon_tex)
+		_icon_img = _extract_32_image(_icon_tex, idx)
 		_extra_texs.clear()
 		for i in range(mini(MAX_EXTRAS_SHOWN, extras.size())):
 			_extra_texs.append(_tex_for(extras[i]))
@@ -1969,11 +2280,9 @@ class FxCanvas extends Control:
 					yy += 4.0
 			_draw_icon_crisp(_ticker_tex, null, Vector2(x0 + 32.0, y + th * 0.5), 1.0, 1.0, a, Color("#ffe88c", 0.9), 2.0, -1.0)
 			var main_txt := "✦ 绝世 · %s%s" % [name_s, extra_s]
-			var fs := 22 if tw >= 520.0 else 18
+			var fs := 22 if tw >= 480.0 else 18
 			_draw_text_outlined(Vector2(x0 + 58.0, y + 37.0), main_txt, fs, Color("#fffdf0", a), Color("#050814", a), 2.0, false)
-			if tw >= 500.0:
-				draw_rect(Rect2(x0 + tw - 170.0, y + 14.0, 2.0, th - 28.0), Color("#6be8ff", 0.55 * a), true)
-				_draw_text_outlined(Vector2(x0 + tw - 156.0, y + 36.0), "已记入挂机战报", 15, Color("#7ceeff", a), Color("#050814", a), 2.0, false)
+			_draw_crimson_stamp(Vector2(x0 + tw - 32.0, y + th * 0.5), 36.0, "绝", 1.0, a)
 		else:
 			var tw := px(minf(vs.x - 28.0, 448.0))
 			var th := 52.0

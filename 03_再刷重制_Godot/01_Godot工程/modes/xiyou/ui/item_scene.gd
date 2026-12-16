@@ -1610,6 +1610,9 @@ func _treasure_begin() -> void:
 	XSound.system(22)   # playSeForItem
 	var host := XTreasureBatch.QuietHost.new()
 	add_child(host)
+	var batch_guard := func(): XDropFx.abort_batch("treasure")
+	if not tree_exiting.is_connected(batch_guard):
+		tree_exiting.connect(batch_guard, CONNECT_ONE_SHOT)
 	XDropFx.begin_batch("treasure")
 	var reason := XTreasureBatch.DONE
 	while true:
@@ -1635,7 +1638,10 @@ func _treasure_begin() -> void:
 		if reason != XTreasureBatch.DONE or int(_treasure.used) >= n or not is_inside_tree():
 			break
 		await get_tree().process_frame
-	host.queue_free()
+	if is_instance_valid(host):
+		host.queue_free()
+	if tree_exiting.is_connected(batch_guard):
+		tree_exiting.disconnect(batch_guard)
 	_treasure_finish(reason)
 	XDropFx.end_batch(s)
 

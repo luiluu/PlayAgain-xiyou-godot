@@ -1,8 +1,12 @@
 extends Node
-## T823 稀有掉落特效专项测试（D450／D451／D453；设计稿 v0.2）。
-## 覆盖：四档定名与文案纯度（零西游/启封/天启篇/概率数字、4档副标题仅类别）、全品类分档、
-## 七印 9 借至臻底材误闪修复、dh 与至臻退场＋一键回退、6 处入口与多件合并、挂机零暂停只出小条、
-## 手动 4 档停住待按状态机、音效验证、设置项与导入导出、手机减半粒子。
+## T823 稀有掉落特效专项测试（D450／D451／D453；设计稿 v0.2；R1 复核全项覆盖）。
+## 覆盖：四档定名与文案纯度、道具纯白名单与 100% 掉落／货币／药水归零（P1-1／P2-5）、
+## 异化装备与破印兵器真字段分档＋甚尔／咒王进阶石＋7997／7998 定档（P2-6）、
+## 七印 9 借至臻底材防误闪、dh 与至臻退场及一键回退零双闪（P2-8）、
+## 真战斗掉落同件去重与双把计数（P2-4）、自动战斗／挂机／快进绝不停顿（P2-1）、
+## 批量开箱过程不停且开完最多停一次、第 4 档停住保护队列（P2-2）、
+## BGM 压低后单次／连发／半路／退出／切场景必恢复（P2-3）、
+## 小条无虚假挂机战报（P2-7）、触摸完整吞事件（P3-1）、图标缓存（P3-2）、批量异常退出兜底（P3-3）。
 ## 窗口模式加 -- --out=<目录>：依次输出 16:9（1280x720）、20:9（1600x720）、手机竖屏（720x1280）四档＋挂机条截图。
 
 var results := []
@@ -44,6 +48,8 @@ func _run() -> void:
 	XDropFx.TIANQI_ENABLED = true
 	XDropFx.force_mobile_particles = false
 	XDropFx.test_hold_enabled = false
+	XDropFx.test_fast_forward = false
+	XDropFx.reload_rules()
 	XDropFx.reset_runtime()
 	XConfig.set_rare_drop_fx_mode(0)
 
@@ -73,8 +79,49 @@ func _run() -> void:
 			all_subs_clean = false
 	check("subtitles_clean_no_forbidden_words", all_subs_clean)
 	check("options_desc_clean", _clean_text(str(XSkinOptionsPage.DESC.get(XDropFx.CONFIG_KEY, ""))))
+	# P2-7：确认源码不再在顶部小条输出「已记入挂机战报」
+	var src_text := FileAccess.get_file_as_string("res://modes/xiyou/ui/drop_fx.gd")
+	check("p2_7_ticker_no_fake_hangup_report_text", not src_text.contains("已记入挂机战报"))
 
-	# 2. 全品类分档验证（圣诞／洪荒／利姆露／元素之王／原版 dh／普通物品 0 档／天启篇双轨）
+	# 2. P1-1 & P2-5：100% 掉落／货币／普通材料／药水不触发，道具纯白名单锁档
+	check("p1_1_rendao_shard_2530_tier0", XDropFx.classify(XDB.rec("Items", 2530), s) == 0, XDropFx.classify(XDB.rec("Items", 2530), s))
+	var zero_items := [7, 179, 195, 214, 590, 591, 1635, 1636, 1637, 1638, 1639, 2530, 2872, 2873]
+	var bad_zero := []
+	for iid in zero_items:
+		var rec := XDB.rec("Items", iid)
+		if not rec.is_empty():
+			var ct := XDropFx.classify(rec, s)
+			if ct != 0:
+				bad_zero.append([iid, str(rec.get("name", "")), ct])
+	check("p1_1_p2_5_currency_potion_100pct_all_tier0", bad_zero.is_empty(), bad_zero)
+
+	# 扫描全 Items 表：任何未列入明确名单的道具必须为 0 档，杜绝品质兜底误抬普通道具
+	XDropFx._ensure_rules()
+	var classic_tiers: Dictionary = XDropFx._rules_classic.get("tiers", {})
+	var items_tbl: Array = XDB.table("Items")
+	var leaked_items := []
+	for it in items_tbl:
+		if not (it is Dictionary) or it.is_empty():
+			continue
+		var iid := int(it.get("id", 0))
+		if iid <= 0 or classic_tiers.has("item:%d" % iid):
+			continue
+		var ct := XDropFx.classify(it, s)
+		if ct != 0:
+			leaked_items.append([iid, str(it.get("name", "")), ct])
+			if leaked_items.size() >= 10:
+				break
+	check("p2_5_non_whitelisted_items_all_tier0", leaked_items.is_empty(), leaked_items)
+
+	# 6 种角色进阶石／残核严格锁在 1 档，不被高 quality 抬成 2 档（含补齐的 2935 甚尔、2937 咒王）
+	var stones_bad := []
+	for sid in [2900, 2903, 2935, 2937, 2944, 3062]:
+		var ct := XDropFx.classify(XDB.rec("Items", sid), s)
+		if ct != 1:
+			stones_bad.append([sid, ct])
+	check("p2_5_p2_6_all_6_advance_stones_locked_tier1", stones_bad.is_empty(), stones_bad)
+
+	# 3. 装备分档（圣诞／洪荒／7997／7998／元素之王／原版 dh 装备／显式锁档）
 	check("tier_xmas_elk_1", XDropFx.classify(elk, s) == 1)
 	check("tier_xmas_tree_2", XDropFx.classify(tree, s) == 2)
 	check("tier_elem_king_3", XDropFx.classify(elem_king, s) == 3)
@@ -82,20 +129,53 @@ func _run() -> void:
 	var white_horse := XDB.rec("Armors", 4483).duplicate()
 	white_horse["kind"] = "armor"; white_horse["base"] = 4483
 	check("tier_honghuang_white_horse_4", XDropFx.classify(white_horse, s) == 4, XDropFx.classify(white_horse, s))
-	check("tier_rimuru_horn_3", XDropFx.classify(XDB.rec("Items", 494), s) == 3)
-	check("tier_common_potion_0", XDropFx.classify(XDB.rec("Items", 7), s) == 0)
-	var dh_item := {"id": 99901, "name": "旧金光样本", "meta": {"dh": "183"}}
-	check("tier_legacy_dh183_2", XDropFx.classify(dh_item, s) == 2)
+	var unicorn := XDB.rec("Armors", 7997).duplicate()
+	unicorn["kind"] = "armor"; unicorn["base"] = 7997
+	var sifeng := XDB.rec("Armors", 7998).duplicate()
+	sifeng["kind"] = "armor"; sifeng["base"] = 7998
+	check("p2_6_mounts_7997_7998_tier2", XDropFx.classify(unicorn, s) == 2 and XDropFx.classify(sifeng, s) == 2,
+		[XDropFx.classify(unicorn, s), XDropFx.classify(sifeng, s)])
+	check("tier_rimuru_horn_2", XDropFx.classify(XDB.rec("Items", 494), s) == 2)
+	var dh_gear := {"kind": "armor", "base": 99901, "id": 99901, "atypeId": 1, "name": "旧金光样本甲", "meta": {"dh": "183"}}
+	check("tier_legacy_dh183_gear_2", XDropFx.classify(dh_gear, s) == 2)
+	# 道具带 <dh:183> 且不在白名单里：绝不触发（例如药水）
+	var dh_potion := {"id": 99902, "name": "旧金光样本药水", "meta": {"dh": "183"}}
+	check("p2_5_dh_non_gear_not_whitelisted_tier0", XDropFx.classify(dh_potion, s) == 0)
 
-	# 天启篇双轨规则表（仅天启篇激活时生效）
+	# 4. P2-6：异化装备（天启／漩涡／原版）与破印兵器真实字段分档＋启封规则表
 	var tq_s := XState.new_game(3, 1, [8, 9, 10])
 	tq_s.flags["tianqi"] = {"rules": XTianqi.RULES_VERSION, "difficulty": "zhengdao", "lineup": [1]}
-	check("tier_tianqi_yiyuan_1", XDropFx.classify({"id": 3401, "name": "异源"}, tq_s) == 1)
-	check("tier_tianqi_poyintie_2", XDropFx.classify({"id": 3411, "name": "破印铁"}, tq_s) == 2)
-	check("tier_tianqi_orb_3", XDropFx.classify({"id": 3031, "name": "太初神秘珠"}, tq_s) == 3)
+	check("tianqi_yiyuan_poyintie_material_tier0",
+		XDropFx.classify({"id": 3401, "name": "异源"}, tq_s) == 0 and XDropFx.classify({"id": 3411, "name": "破印铁"}, tq_s) == 0)
+	check("tianqi_orbs_tier1_tier2",
+		XDropFx.classify({"id": 3030, "name": "神秘珠·天封"}, tq_s) == 1 and XDropFx.classify({"id": 3031, "name": "神秘珠·太初"}, tq_s) == 2)
+	var base_w := {"kind": "weapon", "base": 1, "id": 1, "wtypeId": 1, "name": "测试剑", "meta": {"quality": "1"}}
+	var tq_al_res := []
+	for lv in ["qinran", "shigu", "huaxing", "zhongyan"]:
+		var g := base_w.duplicate(true)
+		g["alien"] = {"uid": "a1", "affix": "bleed", "tq": {"line": "war", "level": lv}}
+		tq_al_res.append(XDropFx.classify(g, tq_s))
+	check("p2_6_tianqi_alien_real_field_tiers", tq_al_res == [1, 2, 2, 3], tq_al_res)
+
+	var rift_al_res := []
+	for lv in ["qinran", "shigu", "huaxing", "zhongyan"]:
+		var g := base_w.duplicate(true)
+		g["alien"] = {"uid": "a2", "affix": "bleed", "rift": lv}
+		rift_al_res.append(XDropFx.classify(g, s))
+	check("p2_6_rift_alien_real_field_tiers", rift_al_res == [1, 2, 2, 3], rift_al_res)
+
+	var mob_al := base_w.duplicate(true); mob_al["alien"] = {"uid": "a3", "affix": "bleed", "origin": "mob"}
+	var boss_al := base_w.duplicate(true); boss_al["alien"] = {"uid": "a4", "affix": "bleed", "origin": "boss"}
+	check("p2_6_classic_alien_origin_tiers", XDropFx.classify(mob_al, s) == 1 and XDropFx.classify(boss_al, s) == 2,
+		[XDropFx.classify(mob_al, s), XDropFx.classify(boss_al, s)])
+
+	var brk_trial := base_w.duplicate(true); brk_trial["breaker"] = {"key": "k1", "stage": "trial"}
+	var brk_seal := base_w.duplicate(true); brk_seal["breaker"] = {"key": "k1", "stage": "seal"}
+	check("p2_6_breaker_real_field_tiers", XDropFx.classify(brk_trial, tq_s) == 1 and XDropFx.classify(brk_seal, tq_s) == 2,
+		[XDropFx.classify(brk_trial, tq_s), XDropFx.classify(brk_seal, tq_s)])
 	XState.current = s
 
-	# 3. 七印 9 借至臻底材误闪彻底修复
+	# 5. 七印 9 借至臻底材误闪彻底修复
 	var qiyin_borrowed := [
 		["armor", 4384], ["weapon", 1889], ["weapon", 1892], ["weapon", 1900],
 		["weapon", 1903], ["weapon", 1904], ["weapon", 1905], ["weapon", 1907], ["weapon", 1908],
@@ -113,8 +193,7 @@ func _run() -> void:
 	check("qiyin_9_borrowed_never_prestige_or_double_fx", qiyin_all_blocked and XTreasureBatch.serial == serial_before and XTreasureBatch.queue.is_empty(),
 		[qiyin_all_blocked, XTreasureBatch.serial - serial_before, XTreasureBatch.queue.size()])
 
-	# 4. 原版 dh 与至臻全屏闪退场 ＋ 一键回退
-	var prestige_w := XDB.rec("Weapons", 1889)
+	# 6. 原版 dh 与至臻退场 ＋ P2-8 一键回退零双闪
 	XDropFx.reset_runtime()
 	XTreasureBatch.queue.clear()
 	var s0 := XTreasureBatch.serial
@@ -122,81 +201,221 @@ func _run() -> void:
 	check("prestige_retired_serial_kept_queue_empty", XTreasureBatch.serial == s0 + 1 and XTreasureBatch.queue.is_empty(),
 		[XTreasureBatch.serial - s0, XTreasureBatch.queue.size()])
 
-	# 回退测试：REPLACE_LEGACY = false 恢复旧至臻队列与旧 dh 动画
+	XDropFx.reset_runtime()
 	XDropFx.REPLACE_LEGACY = false
 	XTreasureBatch.queue.clear()
 	s.gain_gear("weapon", 1889, 1)
-	check("prestige_rollback_restores_queue", not XTreasureBatch.queue.is_empty())
+	var prestige_inst: Dictionary = s.gear.back() if not s.gear.is_empty() else {"kind": "weapon", "base": 1889, "id": 1889}
+	var prestige_cls_off := XDropFx.classify(prestige_inst, s)
+	var dh_cls_off := XDropFx.classify(dh_gear, s)
+	check("p2_8_rollback_no_double_flash",
+		not XTreasureBatch.queue.is_empty() and prestige_cls_off == 0 and dh_cls_off == 0 and XDropFx.history.is_empty() and XDropFx._direct_items.is_empty(),
+		[XTreasureBatch.queue.size(), prestige_cls_off, dh_cls_off, XDropFx.history.size(), XDropFx._direct_items.size()])
+
 	var pop_old := XDropPopup.new()
 	var dummy_t := Node2D.new()
 	add_child(dummy_t)
 	add_child(pop_old)
-	pop_old.setup(dummy_t, 64.0, [dh_item])
+	pop_old.setup(dummy_t, 64.0, [dh_gear])
 	var old_dh_cnt := pop_old.get_children().filter(func(c): return c is XDropPopup.DhAnimation).size()
 	pop_old.queue_free()
 	XDropFx.REPLACE_LEGACY = true
 	var pop_new := XDropPopup.new()
 	add_child(pop_new)
-	pop_new.setup(dummy_t, 64.0, [dh_item])
+	pop_new.setup(dummy_t, 64.0, [dh_gear])
 	var new_dh_cnt := pop_new.get_children().filter(func(c): return c is XDropPopup.DhAnimation).size()
 	pop_new.queue_free()
 	dummy_t.queue_free()
 	check("dh_retired_and_rollback", old_dh_cnt == 1 and new_dh_cnt == 0, [old_dh_cnt, new_dh_cnt])
 
-	# 5. 多件战斗出货合并、解绑旧默认关开关、挂机绝不阻塞且记战报
+	# 7. P2-4 真战斗掉落去重：单把天灾圣诞树（倒下快照＋grant真入包＋r.drops）严格算 1 件；真掉 2 把算 2 件
 	XDropFx.reset_runtime()
 	XConfig.set_flag("MOG_TrPopUpBattle_Key", false)
+	var bl := XBattleLogic.new()
+	bl.setup(1, s)
 	XDropFx.battle_begin()
-	XDropFx.on_battle_collapse_drops(s, [{"kind": 3, "id": XXmas.ARMOR_MOUNT_ELK}])
-	var fake_logic := {"state": s, "rare_fx_drops": [tree, elem_king]}
-	await XDropFx.on_battle_victory(self, fake_logic, {"drops": []}, false)
-	check("battle_merged_single_tier3_even_when_old_toggle_off",
-		XDropFx.history.size() >= 1 and int(XDropFx.history.back().tier) == 3 and int(XDropFx.history.back().count) == 2,
+	XDropFx.on_battle_collapse_drops(s, [{"kind": 2, "id": XXmas.WEAPON_TREE}], false)
+	var r1 := {"exp": 0, "gold": 0, "drops": [{"kind": 2, "id": XXmas.WEAPON_TREE}]}
+	bl.grant(r1)
+	await XDropFx.on_battle_victory(self, bl, r1, false)
+	check("p2_4_real_battle_single_tree_counts_1",
+		XDropFx.history.size() == 1 and int(XDropFx.history[0].tier) == 2 and int(XDropFx.history[0].count) == 1,
 		XDropFx.history)
 
-	# 挂机模式 + 第 4 档：绝不等按键、只出顶部小条、写入挂机战报
 	XDropFx.reset_runtime()
+	var bl2 := XBattleLogic.new()
+	bl2.setup(1, s)
 	XDropFx.battle_begin()
-	var fake_hu_logic := {"state": s, "rare_fx_drops": [spirit, tree]}
-	await XDropFx.on_battle_victory(self, fake_hu_logic, {"drops": []}, true)
-	var hu_rec: Dictionary = XDropFx.history.back() if not XDropFx.history.is_empty() else {}
-	check("hangup_t4_ticker_only_never_holds_and_logs_report",
-		bool(hu_rec.get("hangup", false)) and bool(hu_rec.get("ticker_only", false)) and not bool(hu_rec.get("held", true)) and XDropFx.hangup_report.size() == 1,
-		[hu_rec, XDropFx.hangup_report])
+	XDropFx.on_battle_collapse_drops(s, [{"kind": 2, "id": XXmas.WEAPON_TREE}, {"kind": 2, "id": XXmas.WEAPON_TREE}], false)
+	var r2 := {"exp": 0, "gold": 0, "drops": [{"kind": 2, "id": XXmas.WEAPON_TREE}, {"kind": 2, "id": XXmas.WEAPON_TREE}]}
+	bl2.grant(r2)
+	await XDropFx.on_battle_victory(self, bl2, r2, false)
+	check("p2_4_real_battle_two_trees_counts_2",
+		XDropFx.history.size() == 1 and int(XDropFx.history[0].count) == 2,
+		XDropFx.history)
 
-	# 6. 批量开箱合并（藏宝图 / 赌场）
+	# 8. P2-1：自动战斗、挂机、快进下第 4 档均不停顿、不阻塞，改走顶部小条
+	XDropFx.reset_runtime()
+	XDropFx.test_hold_enabled = true
+	var fx := XDropFx.ensure()
+
+	# 自动战斗 auto = true + 4 档
+	var bl_auto := XBattleLogic.new()
+	bl_auto.setup(1, s)
+	bl_auto.auto = true
+	XDropFx.battle_begin()
+	bl_auto.rare_fx_drops.append(spirit.duplicate())
+	await XDropFx.on_battle_victory(self, bl_auto, {"drops": []}, false)
+	var auto_rec: Dictionary = XDropFx.history.back() if not XDropFx.history.is_empty() else {}
+	check("p2_1_auto_battle_t4_never_holds_uses_ticker",
+		not fx._active and fx._ticker_active and bool(auto_rec.get("ticker_only", false)) and not bool(auto_rec.get("held", true)),
+		[fx._active, fx._ticker_active, auto_rec])
+
+	# 挂机模式 + 4 档
+	XDropFx.reset_runtime()
+	var bl_hu := XBattleLogic.new()
+	bl_hu.setup(1, s)
+	XDropFx.battle_begin()
+	bl_hu.rare_fx_drops.append(spirit.duplicate())
+	await XDropFx.on_battle_victory(self, bl_hu, {"drops": []}, true)
+	var hu_rec: Dictionary = XDropFx.history.back() if not XDropFx.history.is_empty() else {}
+	check("p2_1_hangup_t4_never_holds_uses_ticker",
+		not fx._active and fx._ticker_active and bool(hu_rec.get("hangup", false)) and bool(hu_rec.get("ticker_only", false)) and not bool(hu_rec.get("held", true)),
+		[fx._active, fx._ticker_active, hu_rec])
+
+	# 快进模式 + 4 档（手动非挂机非自动，但在快进中）
+	XDropFx.reset_runtime()
+	XDropFx.test_fast_forward = true
+	var bl_ff := XBattleLogic.new()
+	bl_ff.setup(1, s)
+	bl_ff.auto = false
+	XDropFx.battle_begin()
+	bl_ff.rare_fx_drops.append(spirit.duplicate())
+	await XDropFx.on_battle_victory(self, bl_ff, {"drops": []}, false)
+	var ff_rec: Dictionary = XDropFx.history.back() if not XDropFx.history.is_empty() else {}
+	XDropFx.test_fast_forward = false
+	check("p2_1_fast_forward_t4_never_holds_uses_ticker",
+		not fx._active and fx._ticker_active and bool(ff_rec.get("ticker_only", false)) and not bool(ff_rec.get("held", true)),
+		[fx._active, fx._ticker_active, ff_rec])
+
+	# 9. 批量开箱过程不停，全部开完后最多停一次且只展最高档（哪怕出了两件 4 档）＋ P3-3 异常退出兜底
 	XDropFx.reset_runtime()
 	XDropFx.begin_batch("treasure")
-	XDropFx.on_state_gear_gain(s, elk)
-	XDropFx.on_state_gear_gain(s, tree)
-	XDropFx.on_state_gear_gain(s, elem_king)
-	check("batch_silent_during_run", XDropFx.history.is_empty())
+	var sp1 := spirit.duplicate(); sp1["instanceId"] = "xg:9001"
+	var wh1 := white_horse.duplicate(); wh1["instanceId"] = "xg:9002"
+	var tr1 := tree.duplicate(); tr1["instanceId"] = "xg:9003"
+	XDropFx.on_state_gear_gain(s, tr1)
+	XDropFx.on_state_gear_gain(s, sp1)
+	XDropFx.on_state_gear_gain(s, wh1)
+	check("batch_silent_during_run", XDropFx.history.is_empty() and not fx._active)
 	XDropFx.end_batch(s)
-	check("batch_single_merged_summary", XDropFx.history.size() == 1 and int(XDropFx.history[0].tier) == 3 and int(XDropFx.history[0].count) == 3, XDropFx.history)
+	check("batch_ends_single_best_hold_once",
+		XDropFx.history.size() == 1 and int(XDropFx.history[0].tier) == 4 and int(XDropFx.history[0].count) == 3 and fx._active and fx._tier == 4 and fx._pending_t4_queue.is_empty(),
+		[XDropFx.history, fx._active, fx._tier, fx._pending_t4_queue.size()])
+	fx.confirm_dismiss()
 
-	# 7. 商店抑制防误触
+	# P3-3：abort_batch 清理残留批量态，后续直得不再被吞
+	XDropFx.reset_runtime()
+	XDropFx.begin_batch("treasure")
+	XDropFx.on_state_gear_gain(s, tr1)
+	XDropFx.abort_batch("treasure")
+	check("p3_3_abort_batch_clears_state", XDropFx._batch_depth == 0 and XDropFx._batch_items.is_empty())
+	XDropFx.on_state_gear_gain(s, tr1)
+	check("p3_3_direct_gain_works_after_abort", XDropFx._direct_items.size() == 1)
+
+	# 10. 商店抑制防误触
 	XDropFx.reset_runtime()
 	XDropFx.suppress_push()
 	XDropFx.on_state_gear_gain(s, tree)
 	XDropFx.suppress_pop()
-	check("shop_suppress_blocks_fx", XDropFx.history.is_empty())
+	check("shop_suppress_blocks_fx", XDropFx.history.is_empty() and XDropFx._direct_items.is_empty())
 
-	# 8. 手动第 4 档停住待按状态机 ＋ 音效播放验证
+	# 11. P2-2 第 4 档停住不能被低档顶掉 ＋ P3-1 触摸整次点按吞掉
 	XDropFx.reset_runtime()
-	XDropFx.test_hold_enabled = true
-	var fx := XDropFx.ensure()
-	fx._start_presentation(4, spirit, [tree], 0, "craft")
+	fx._start_presentation(4, spirit, [], 0, "craft")
 	fx._t = 1.85
 	fx._step_audio_cues()
 	fx._waiting_input = true
 	check("t4_manual_holds_for_input", fx._active and fx._waiting_input)
 	var se_names := XDropFx.audio_log.map(func(r): return str(r.se))
 	check("t4_audio_cues_played", se_names.has("Wind8") and se_names.has("Ice4") and se_names.has("Saint5") and se_names.has("Bell2"), se_names)
+	# 停住期间再来一件 2 档天灾圣诞树：绝不能顶掉第 4 档
+	fx._start_presentation(2, tree, [], 0, "direct")
+	check("p2_2_t4_hold_not_replaced_by_low_tier",
+		fx._active and fx._tier == 4 and XDropFx.item_display_name(fx._item) == "圣冬雪夜灵影" and fx._pending_low_entries.size() == 1,
+		[fx._active, fx._tier, XDropFx.item_display_name(fx._item), fx._pending_low_entries.size()])
+	# 用真实触摸事件按掉第 4 档，并检验抬起与模拟鼠标事件均被吃掉（P3-1）
+	var touch_down := InputEventScreenTouch.new()
+	touch_down.pressed = true
+	touch_down.position = Vector2(320, 320)
+	fx._input(touch_down)
+	check("t4_dismisses_on_touch_and_queues_low_ticker",
+		not fx._active and fx._ticker_active and fx._ticker_tier == 2 and XDropFx.item_display_name(fx._ticker_item) == "天灾圣诞树",
+		[fx._active, fx._ticker_active, fx._ticker_tier, XDropFx.item_display_name(fx._ticker_item)])
+	var touch_up := InputEventScreenTouch.new()
+	touch_up.pressed = false
+	touch_up.position = Vector2(320, 320)
+	var vp := get_viewport()
+	vp.push_input(touch_up)
+	await _frames(1)
+	check("p3_1_touch_swallow_window_active_after_t4_dismiss", fx._dismiss_swallow_until_ms > 0)
+
+	# 12. P2-3 BGM 压低后必须恢复专项（单次／连续两次／回升半路再来／中途退出／切场景）
+	XDropFx.reset_runtime()
+	XConfig.set_volume("bgmVolume", 40)
+	XAudio.ensure_buses()
+	var bgm_idx := AudioServer.get_bus_index(XAudio.bus("BGM"))
+	var base_db := XDropFx._bgm_config_db()
+	AudioServer.set_bus_volume_db(bgm_idx, base_db)
+
+	# 12a) 连续两次第 4 档：压低后仍为 base - 12，不叠减到 base - 24；恢复后精确回到 base
+	fx._start_presentation(4, spirit, [], 0, "craft")
+	var duck1 := AudioServer.get_bus_volume_db(bgm_idx)
 	fx.confirm_dismiss()
-	check("t4_dismisses_on_confirm", not fx._active and not fx._waiting_input)
+	# 模拟 0.2 秒回升半路（-15.8 dB）紧接着又触发第 4 档
+	AudioServer.set_bus_volume_db(bgm_idx, base_db - 7.8)
+	fx._start_presentation(4, white_horse, [], 0, "craft")
+	var duck2 := AudioServer.get_bus_volume_db(bgm_idx)
+	check("p2_3_bgm_duck_never_compounds_on_mid_restore",
+		absf(duck1 - (base_db - 12.0)) < 0.05 and absf(duck2 - (base_db - 12.0)) < 0.05,
+		[base_db, duck1, duck2])
+	# 按掉后等 0.7 秒真实时间，平滑回升应精确回到 base_db
+	fx.confirm_dismiss()
+	await get_tree().create_timer(0.75, true, false, true).timeout
+	var after_smooth := AudioServer.get_bus_volume_db(bgm_idx)
+	check("p2_3_bgm_restores_exact_after_consecutive_t4", absf(after_smooth - base_db) < 0.05, [base_db, after_smooth])
+
+	# 12b) 压低中途直接退出战斗清理（battle_end_cleanup）：立即恢复
+	fx._start_presentation(4, spirit, [], 0, "battle_victory")
+	XDropFx.battle_end_cleanup()
+	var after_battle_exit := AudioServer.get_bus_volume_db(bgm_idx)
+	fx.debug_clear()
+	check("p2_3_bgm_restores_on_battle_exit", absf(after_battle_exit - base_db) < 0.05, [base_db, after_battle_exit])
+
+	# 12c) 回升半路切场景：_process 检测到 current_scene 变化立即恢复
+	fx._start_presentation(4, spirit, [], 0, "direct")
+	fx.confirm_dismiss()
+	AudioServer.set_bus_volume_db(bgm_idx, base_db - 6.0)
+	fx._last_scene_id = -999999  # 模拟切场景
+	fx._process(0.016)
+	var after_scene_switch := AudioServer.get_bus_volume_db(bgm_idx)
+	check("p2_3_bgm_restores_on_scene_switch", absf(after_scene_switch - base_db) < 0.05, [base_db, after_scene_switch])
+
+	# 12d) 节点退出场景树（中途退出）：立即恢复
+	fx._start_presentation(4, spirit, [], 0, "direct")
+	fx._exit_tree()
+	var after_exit_tree := AudioServer.get_bus_volume_db(bgm_idx)
+	fx.debug_clear()
+	check("p2_3_bgm_restores_on_exit_tree", absf(after_exit_tree - base_db) < 0.05, [base_db, after_exit_tree])
 	XDropFx.test_hold_enabled = false
 
-	# 9. 设置项、持久化、导出导入、手机粒子减半
+	# 13. P3-2 图标 32x32 缓存命中检查
+	XDropFx._icon_img_cache.clear()
+	var test_icon_idx := int(tree.get("iconIndex", 1))
+	fx.stage.prepare_item(tree, [], false)
+	check("p3_2_icon_image_cached", XDropFx._icon_img_cache.has(test_icon_idx), test_icon_idx)
+
+	# 14. 设置项、持久化、导出导入、手机粒子减半
 	var opt := XOptionsScene.new()
 	add_child(opt)
 	await _frames(2)

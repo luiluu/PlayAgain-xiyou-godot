@@ -1,19 +1,16 @@
 {
-  "version": 1,
+  "version": 2,
   "tiers": {
     "armor:8215": 4,
     "armor:4483": 4,
     "armor:4484": 4,
     "armor:4485": 4,
-    "item:2530": 4,
 
     "armor:8214": 3,
     "armor:8013": 3,
     "armor:4481": 3,
     "armor:4482": 3,
     "armor:4486": 3,
-    "item:494": 3,
-    "item:1653": 3,
     "weapon:68": 3,
     "weapon:69": 3,
     "weapon:70": 3,
@@ -23,10 +20,10 @@
     "weapon:4101": 2,
     "armor:8213": 2,
     "armor:8216": 2,
+    "armor:7997": 2,
+    "armor:7998": 2,
     "weapon:93": 2,
     "armor:127": 2,
-    "item:151": 2,
-    "item:752": 2,
     "weapon:4004": 2,
     "weapon:79": 2,
     "weapon:52": 2,
@@ -75,14 +72,12 @@
     "armor:8010": 2,
     "armor:8011": 2,
     "armor:8012": 2,
-    "weapon:3980": 2,
-    "weapon:3981": 2,
-    "armor:7980": 2,
-    "armor:7981": 2,
-    "item:446": 2,
     "armor:1578": 2,
-    "item:1639": 2,
+    "item:494": 2,
+    "item:446": 2,
+    "item:752": 2,
     "item:1641": 2,
+    "item:1653": 2,
 
     "weapon:4102": 1,
     "armor:8201": 1,
@@ -97,24 +92,21 @@
     "armor:8210": 1,
     "armor:8211": 1,
     "armor:8212": 1,
+    "weapon:3980": 1,
+    "weapon:3981": 1,
+    "armor:7980": 1,
+    "armor:7981": 1,
     "item:2900": 1,
     "item:2903": 1,
+    "item:2935": 1,
+    "item:2937": 1,
     "item:2944": 1,
     "item:3062": 1,
-    "item:155": 1,
-    "item:2930": 1,
     "item:3501": 1,
     "item:3502": 1,
-    "item:3511": 1,
-    "item:2872": 1,
-    "item:2873": 1,
-    "item:179": 1,
-    "item:195": 1,
+    "item:151": 1,
     "item:2461": 1,
-    "item:1635": 1,
-    "item:1636": 1,
-    "item:1637": 1,
-    "item:1638": 1
+    "item:2930": 1
   },
   "dh_tiers": {
     "183": 2,
@@ -125,5 +117,15 @@
     "135": 1,
     "143": 1
   },
-  "prestige_tier": 3
+  "prestige_tier": 3,
+  "rift_alien_tiers": {
+    "qinran": 1,
+    "shigu": 2,
+    "huaxing": 2,
+    "zhongyan": 3
+  },
+  "classic_alien_tiers": {
+    "mob": 1,
+    "boss": 2
+  }
 }

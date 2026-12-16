@@ -3582,7 +3582,7 @@ func _enemy_collapsed(e: XEnemy) -> void:
 	var drops := logic.drop_snapshot(e)
 	if drops.is_empty():
 		return
-	XDropFx.on_battle_collapse_drops(XState.current, drops)  # T823：不绑旧默认关开关；1档原地轻闪，2～4档入胜场缓冲
+	XDropFx.on_battle_collapse_drops(XState.current, drops, logic.auto)  # T823：不绑旧默认关开关；1档原地轻闪，2～4档入胜场快照兜底
 	if not XConfig.flag("MOG_TrPopUpBattle_Key"):
 		return
 	var p := XDropPopup.new()
