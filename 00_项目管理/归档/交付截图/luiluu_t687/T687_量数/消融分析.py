@@ -13,7 +13,7 @@ def load(sub):
                 for c in fd['cases']:
                     o[d['meta']['mode']][(t, int(fl), c['team_idx'], c['seed'], c['line'])] = c
     return o
-M = load('五档'); A = load('消融'); ref = M['full_uncap']; OUT = []
+M = load('五档'); A = load('消融'); J = load('五档_浸染'); ref = M['full_uncap']; OUT = []
 def p(s): OUT.append(s)
 def dpt(c): return sum(c['dealt'].values()) / max(1, c['turns'])
 def has(c, key):
@@ -46,11 +46,20 @@ row('映元 有 ÷ 没有（只算带映元的队）', ref, A['no_yingyuan'], la
 row('映元 限次 ÷ 不限', ref, A['yingyuan_multi'], lambda c: has(c, 'yingyuan'))
 row('法宝浸染稳档 开 ÷ 关', A['jinran'], ref)
 row('事项 94 防具元素 现行 5～20% ÷ 终态 1～3%', ref, A['armor_final'])
+if J.get('jinran'):
+    row('主网格：浸染开 ÷ 关（叠满拆顶，252 场）', J['jinran'], ref)
+    row('主网格：浸染开叠满 ÷ 原配装旧顶', J['jinran'], M['bare_cap'])
 p('\n## 养成叠满 ÷ 原配装，按档\n')
 p('| 档 | 场 | 配对场 | 逐场全同 | 比值中位 | 一成～九成 | 种子 1／2／3 | 胜场 | 回合差 |')
 p('|---|---|---|---|---|---|---|---|---|')
 for t in 'XABCD':
     row(t, {k: v for k, v in ref.items() if k[0] == t}, M['bare_cap'])
+if J.get('jinran'):
+    p('\n## 浸染开 ÷ 关（主网格），按档\n')
+    p('| 档 | 场 | 配对场 | 逐场全同 | 比值中位 | 一成～九成 | 种子 1／2／3 | 胜场 | 回合差 |')
+    p('|---|---|---|---|---|---|---|---|---|')
+    for t in 'XABCD':
+        row(t, {k: v for k, v in J['jinran'].items() if k[0] == t}, ref)
 p('\n## 打不赢的场卡在哪（养成叠满、拆顶后）\n')
 p('| 档 | 层 | 没赢场 | 超时 | 敌人剩血 ÷ 开场总血 %（逐场；超过 100 是会回血或换阶段补血） |')
 p('|---|---|---|---|---|')

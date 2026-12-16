@@ -300,6 +300,33 @@ if FD:
     for x in sorted(rows, key=lambda x: -x['r']):
         ov = x['ov']
         p(f"| {nm(x['a'])} | {x['tier']} | {role(x['a'])} | {x['u']:,.0f} | {x['c']:,.0f} | {x['r']:.3f} | {ov.get('suits','')} | {ov.get('rw','')} | {'、'.join(ov.get('orb_sets', []))} |")
+
+    EQ = {}
+    for f in sorted(glob.glob(os.path.join(HERE, '拆顶木桩/装备元素30_p*.json'))):
+        for d in json.load(open(f)):
+            EQ[d['actor']] = d['eqcap']
+    if EQ:
+        p('\n### F2 假设给「原版装备」线补元素分线额度 +30%（拆顶后；只在测试进程改内存）\n')
+        p('r_eq ＝ 补额度后 ÷ 旧顶；r_un ＝ 不补（现拆顶）÷ 旧顶。同种子配对取中位。\n')
+        p('| 档 | 定位 | 人数 | r_un 中位 | r_un 最高 | r_eq 中位 | r_eq 最高 | r_eq 最高的人 | r_eq<0.999 的人 |')
+        p('|---|---|---|---|---|---|---|---|---|')
+        for x in rows:
+            e = EQ.get(x['a'])
+            d = next(d for d in FD if d['actor'] == x['a'])
+            x['r_eq'] = med([u / c for u, c in zip(e, d['cap']) if c]) if e else None
+        for t in D148:
+            for c in ('输出', '辅助'):
+                xs = [x for x in rows if x['tier'] == t and x['cls'] == c and x.get('r_eq')]
+                if not xs: continue
+                top = max(xs, key=lambda x: x['r_eq'])
+                p(f"| {t} | {c} | {len(xs)} | {med([x['r'] for x in xs]):.3f} | {max(x['r'] for x in xs):.3f} | {med([x['r_eq'] for x in xs]):.3f} | {top['r_eq']:.3f} | {nm(top['a'])} | {sum(1 for x in xs if x['r_eq'] < 0.999)} |")
+        ys = [x for x in rows if x.get('r_eq')]
+        p(f"\n全员 {len(ys)} 人：r_eq 中位 {med([x['r_eq'] for x in ys]):.3f}、最高 {max(x['r_eq'] for x in ys):.3f}；涨（>0.1%）{sum(1 for x in ys if x['r_eq'] > 1.001)} 人；低于旧顶 {sum(1 for x in ys if x['r_eq'] < 0.999)} 人。\n")
+        p('r_un 前 15 名在补额度后：\n')
+        p('| 角色 | 档 | r_un | r_eq |')
+        p('|---|---|---|---|')
+        for x in sorted(ys, key=lambda x: -x['r'])[:15]:
+            p(f"| {nm(x['a'])} | {x['tier']} | {x['r']:.3f} | {x['r_eq']:.3f} |")
     json.dump(rows, open(os.path.join(HERE, '拆顶木桩_逐人.json'), 'w'), ensure_ascii=False, indent=1)
 open(os.path.join(HERE, '汇总_输出.md'), 'w').write('\n'.join(OUT) + '\n')
 print('\n'.join(OUT[:12]))
