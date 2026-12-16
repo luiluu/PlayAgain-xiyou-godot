@@ -126,6 +126,10 @@ var _s4_transform: XLobbyStage4Transform
 var _s4_transform_running := false
 ## 冠军庆典大厅叠加层（XFestLobby，只在 Map004 且活动期间才建；换图时释放）
 var fest_fx: XFestLobby
+## 圣诞活动大厅叠加层（XXmasLobby，T797；只在 Map004 且西游档大厅可见阶段建；换图时释放）
+var xmas_fx: XXmasLobby
+## 圣诞活动常驻计时器（XXmasClock，T797；PROCESS_MODE_ALWAYS，在线取样红袜资格＋空闲落奖＋在图跨段刷新）
+var xmas_clock: XXmasClock
 ## 西游大厅洪荒碑视觉层（XHonghuangMonumentView，只在 Map004、西游档且开关开着时才建；换图时释放）
 var monument_fx: XHonghuangMonumentView
 ## 天启篇大厅方桌的裂纹（XTianqiTable，只在 Map004、天启篇存档才建；换图时释放）
@@ -209,6 +213,9 @@ func _ready() -> void:
 	XFestReward.map_start()  # 冠军庆典：读档时攒下的提示（剩币换精魂、回大厅看庆典）
 	XItemMarks.deploy_start(XState.current)  # Scene_Map.start 包装：清出战栏里的超强者并提示
 	XStarburstBooks.map_start(XState.current)  # 星爆三本被动书 Scene_Map.start 包装：老存档补发
+	xmas_clock = XXmasClock.new()  # T797 圣诞常驻在线计时器（战斗／菜单中照常取样，回地图空闲落奖与跨段刷新）
+	add_child(xmas_clock)
+	xmas_clock.setup(self)
 
 
 ## 天启篇开局（XTianqi）：新游戏选完存档位、难度、阵容后直接到大厅，先在这里跑完替代原版开局三张图的指令（含引路人问道号），
@@ -541,7 +548,7 @@ func load_map(id: int, x: int, y: int, d: int) -> void:
 	var keep_cfg = slice().get("keepEvents", {}).get(str(id), [])
 	var keep: Array = keep_cfg.map(func(v): return int(v)) if keep_cfg is Array else []
 	for ev in map_data.events:
-		if ev == null or (keep_cfg is Array and not keep.has(int(ev.id)) and not XRift.keep_event(id, int(ev.id), s) and not XLobbyDebugNpc.keep_event(id, int(ev.id)) and not XFestLobby.keep_event(id, int(ev.id)) and not XHonghuangMonument.keep_event(id, int(ev.id))):
+		if ev == null or (keep_cfg is Array and not keep.has(int(ev.id)) and not XRift.keep_event(id, int(ev.id), s) and not XLobbyDebugNpc.keep_event(id, int(ev.id)) and not XFestLobby.keep_event(id, int(ev.id)) and not XXmasRecords.lobby_keep_event(id, int(ev.id), s) and not XHonghuangMonument.keep_event(id, int(ev.id))):
 			continue
 		var e := MVEvent.new()
 		e.tilemap = lower
@@ -566,8 +573,11 @@ func load_map(id: int, x: int, y: int, d: int) -> void:
 	_setup_lobby_fx()
 	_show_current_map_name(true)
 	_setup_fest_fx()
+	_setup_xmas_fx()
 	_setup_monument_fx()
 	_setup_tianqi_look()
+	if xmas_clock != null and is_instance_valid(xmas_clock):
+		xmas_clock.on_map_loaded(id)
 
 
 ## 天启篇画面（庚）：大厅方桌的裂纹（XTianqiTable）、6～30 层的本线色调（XTianqiLook.apply_floor_tint）；换图时重建
@@ -609,6 +619,47 @@ func _setup_fest_fx() -> void:
 		fest_fx = XFestLobby.new()
 		add_child(fest_fx)
 		fest_fx.setup(self)
+
+
+## T797 圣诞活动：换图或跨段时先拆旧的，到了西游大厅且处于可见阶段再建（天启档与活动前不建）
+func _setup_xmas_fx() -> void:
+	if xmas_fx != null and is_instance_valid(xmas_fx):
+		if xmas_fx.get_parent() == self:
+			remove_child(xmas_fx)
+		xmas_fx.queue_free()
+	xmas_fx = null
+	if map_id == XXmas.LOBBY_MAP_ID and XXmasLobby.ENABLED and XXmas.lobby_visible(XState.current):
+		xmas_fx = XXmasLobby.new()
+		add_child(xmas_fx)
+		xmas_fx.setup(self)
+
+
+## T797 在图跨段刷新：停留在 Map004 期间跨过圣诞活动阶段或切档时，仅重折 84～89 圣诞事件与圣诞叠加层，不动原地图事件与玩家位置
+func refresh_xmas_lobby() -> void:
+	if map_id != XXmas.LOBBY_MAP_ID or chars == null or not is_instance_valid(chars):
+		return
+	var s := XState.current
+	XXmasRecords.reload_lobby_map()
+	map_data = XDB.map(map_id)
+	for i in range(events.size() - 1, -1, -1):
+		var ev_node: MVEvent = events[i]
+		if is_instance_valid(ev_node) and XXmas.is_lobby_event_id(ev_node.event_id):
+			if ev_node.get_parent() != null:
+				ev_node.get_parent().remove_child(ev_node)
+			ev_node.queue_free()
+			events.remove_at(i)
+	if map_data is Dictionary and map_data.get("events") is Array:
+		for ev in map_data.events:
+			if ev == null or not XXmas.is_lobby_event_id(int(ev.id)):
+				continue
+			if not XXmasRecords.lobby_keep_event(map_id, int(ev.id), s):
+				continue
+			var e := MVEvent.new()
+			e.tilemap = lower
+			chars.add_child(e)
+			e.setup_event(map_id, ev)
+			events.append(e)
+	_setup_xmas_fx()
 
 
 ## T460 洪荒碑：换图时先拆旧的，到了西游大厅且开关开着时再建（天启档不建）
@@ -1107,6 +1158,13 @@ func run_event(e: MVEvent) -> void:
 	if XTianqiQiyin.intercepts(XState.current, map_id, e.event_id):
 		_set_busy(true)
 		await XTianqiQiyin.run_event(self, XState.current, map_id, e.event_id)
+		_set_busy(false)
+		refresh_events()
+		return
+	# 圣诞活动大厅交互（XXmasLobby，T797）：仅西游档且 Map004 圣诞事件号段（84～89）
+	if XXmasLobby.intercepts(XState.current, map_id, e.event_id):
+		_set_busy(true)
+		await XXmasLobby.run_event(self, XState.current, e.event_id)
 		_set_busy(false)
 		refresh_events()
 		return

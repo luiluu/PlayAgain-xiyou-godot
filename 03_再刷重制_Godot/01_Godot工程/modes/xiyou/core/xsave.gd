@@ -43,6 +43,7 @@ static func save(slot: int) -> bool:
 	if not _write(path(slot), data, true):
 		return false
 	XStarWarehouse.after_save(XState.current)  # 仓库取出事务：存档写好才算取走（O-222·仓库取出事务）
+	XXmasClock.after_save(XState.current)  # 圣诞红袜账本：存档写好确认红袜已落盘（T797 R2 P2-1；非西游档零操作）
 	current_slot = slot
 	XAutosaveNotice.loading = false  # YEP_X_Autosave saveGameWithoutRescue 清 _autosaveLoading
 	remove_auto()  # 手动存过（含挂机定时存、事件 Autosave），切后台那份就旧了
@@ -146,6 +147,7 @@ static func save_auto() -> bool:
 	if not _write(auto_path(), data):
 		return false
 	XStarWarehouse.after_save(XState.current)
+	XXmasClock.after_save(XState.current)  # 圣诞红袜账本：自动存档写好确认红袜已落盘（T797 R2 P2-1；非西游档零操作）
 	return true
 
 static func exists_auto() -> bool:
@@ -364,6 +366,7 @@ static func _load_data(d: Dictionary, slot: int, text: String) -> bool:
 	XFestReward.after_load(XState.current)  # 冠军庆典：称号 45 并进 41、收尾期后剩币自动换精魂、活动期间当天第一次读档的提醒（进地图时弹）
 	XZhenqi.backfill_stand_in(XState.current)  # T466：替身守层者首通真气读档补发（只一次，进地图时提示）
 	XStarWarehouse.after_load(XState.current, text)  # 仓库取出事务：存档里带着的 whToken 记成取走，别的局没存档的取出退回仓库
+	XXmasClock.after_load(XState.current)  # 圣诞红袜账本：未存档退出冷读旧档时恢复「已发待落盘」红袜（T797 R2 P2-1；非西游档零操作）
 	# dev.015 及以前忽略 ConfigManager 脚本，没有配置文件。已完成大厅 EV20 的 Godot 档补其 MapXy=true；
 	# 已有配置（包括显式 false）始终优先，不从存档回滚局外选项，不读取 MV 存档。
 	if not XConfig.has_map_xy() and XState.current.self_switch(4, 20, "A"):
