@@ -274,7 +274,7 @@ static func setup(logic, s: XState) -> void:
 	var agi := _avg_agi(logic.actors)
 	logic.enemies.clear()
 	var kn := XEnemy.new()
-	kn.setup_horseman(int(shell.get("knight", 1)), _knight_rec(int(shell.get("knight", 1)), st, agi), true)
+	kn.setup_horseman(int(shell.get("knight", 1)), _knight_rec(int(shell.get("knight", 1)), st, agi, line), true)
 	kn.set_meta("x", 600.0)
 	kn.set_meta("y", 360.0)
 	logic.enemies.append(kn)
@@ -325,6 +325,7 @@ static func setup(logic, s: XState) -> void:
 				"minion_down": {}, "minion_seen": {}})
 	logic.set_meta(META, f)
 	_logic_ref = weakref(logic)
+	XTianqiHorsemenArt.sync_fight(logic)
 
 
 static func _avg_agi(list: Array) -> float:
@@ -335,7 +336,7 @@ static func _avg_agi(list: Array) -> float:
 
 
 ## 骑士的合成记录：借外观（battlerName 等），名字、能力值换掉，行动、备注、掉落、经验金钱清空
-static func _knight_rec(shell_id: int, st: Dictionary, agi: float) -> Dictionary:
+static func _knight_rec(shell_id: int, st: Dictionary, agi: float, line := "") -> Dictionary:
 	var rec: Dictionary = XDB.rec("Enemies", shell_id).duplicate(true)
 	rec.name = str(st.name)
 	rec.params = [float(st.hp), 1000.0, float(st.atk), float(st.def), float(st.mat), float(st.mdf), roundf(agi * float(st.agi_rate)), 100.0]
@@ -346,6 +347,8 @@ static func _knight_rec(shell_id: int, st: Dictionary, agi: float) -> Dictionary
 	rec.dropItems = []
 	rec.exp = 0
 	rec.gold = 0
+	if line != "":
+		XTianqiHorsemenArt.dress_knight(rec, line)
 	return rec
 
 
@@ -693,6 +696,7 @@ static func _check_phase(logic, f: Dictionary) -> void:
 					_say(f, "混子之盾出现了。")
 				elif int(f.phase) == 3:
 					_say(f, "病入膏肓。")
+	XTianqiHorsemenArt.sync_fight(logic)
 
 
 # ---- 死亡·勇者 ----
@@ -801,6 +805,7 @@ static func _plague_turn_start(logic, f: Dictionary, turn: int) -> void:
 			f.taunt = true
 			f.broken_turn = -1
 			f.shield_acc = 0.0
+	XTianqiHorsemenArt.sync_fight(logic)
 	if int(f.phase) >= 2 and turn - int(f.last_add) >= int(k.adds.every):
 		var e = _next_minion(f, turn)
 		if e != null:
@@ -879,6 +884,7 @@ static func _shield_hit(f: Dictionary, value: float, turn: int) -> void:
 	if float(f.shield_acc) >= need and int(f.broken_turn) < 0:
 		f.shield_acc = 0.0
 		f.broken_turn = turn
+		XTianqiHorsemenArt.sync_enemy(f.knight, "plague", false, false)
 		_say(f, "混子之盾碎了！下一回合他挡不住身后的小弟。")
 
 

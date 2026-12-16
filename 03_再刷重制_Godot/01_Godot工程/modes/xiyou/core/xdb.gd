@@ -430,6 +430,9 @@ static func img_path(folder: String, name: String) -> String:
 		var xm := XXmasTrial.battler_path(name)
 		if xm != "":
 			return xm
+		var hm := XTianqiHorsemenArt.battler_path(name)
+		if hm != "":
+			return hm
 		return XTianqiQiyinArt.battler_path(name)
 	return ""
 
