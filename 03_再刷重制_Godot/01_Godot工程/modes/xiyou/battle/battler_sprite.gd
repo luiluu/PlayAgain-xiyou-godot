@@ -413,6 +413,7 @@ func _process(delta: float) -> void:
 		XRiftAlienParts.sync(self)  # T505 异化三级附加件（先挂件，偏色才知道用 parts_tier_glow）
 		_rift_tint(delta)
 		XTianqiQiyinArt.update_sprite(self)  # 七印祭坛首领新画：七首之龙断首藏头、守默者香炉两态
+		XTianqiHorsemenArt.update_sprite(self)  # 天启四骑士新画：饥荒三阶法宝拆件、瘟疫盾之真身特效
 	if battler is XActor:
 		XTianqiQiyinLook.update_sprite(self)  # 天启篇七印外观：脚下法阵
 		var k := str(view.get("look", _look_key)) if not view.is_empty() else XAppearance.battler_key(battler)
