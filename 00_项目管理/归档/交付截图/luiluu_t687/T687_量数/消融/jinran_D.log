@@ -1,0 +1,29 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+VP_TEST_MODE|entry=t438_d271_benchmark|real=false|isolated=false
+T687_MODE|mode=jinran|cap_nine=false|overlay=true|yingyuan_once=true
+T687_CASE|mode=jinran|tpl=D|f=31|s=1|line=war|state=won|turns=3|deaths=0|left=0.000
+T687_CASE|mode=jinran|tpl=D|f=31|s=2|line=famine|state=won|turns=4|deaths=0|left=0.000
+T687_CASE|mode=jinran|tpl=D|f=31|s=3|line=death|state=won|turns=3|deaths=0|left=0.000
+T687_ROW|mode=jinran|tpl=D|floor=31|win=3/3|aborted=0|turns_med=3
+T687_CASE|mode=jinran|tpl=D|f=32|s=1|line=war|state=won|turns=2|deaths=0|left=0.000
+T687_CASE|mode=jinran|tpl=D|f=32|s=2|line=famine|state=won|turns=1|deaths=0|left=0.000
+T687_CASE|mode=jinran|tpl=D|f=32|s=3|line=death|state=won|turns=2|deaths=0|left=0.000
+T687_ROW|mode=jinran|tpl=D|floor=32|win=3/3|aborted=0|turns_med=2
+T687_CASE|mode=jinran|tpl=D|f=33|s=1|line=war|state=won|turns=1|deaths=0|left=0.000
+T687_CASE|mode=jinran|tpl=D|f=33|s=2|line=famine|state=won|turns=4|deaths=0|left=0.000
+T687_CASE|mode=jinran|tpl=D|f=33|s=3|line=death|state=won|turns=1|deaths=0|left=0.000
+T687_ROW|mode=jinran|tpl=D|floor=33|win=3/3|aborted=0|turns_med=1
+T687_CASE|mode=jinran|tpl=D|f=34|s=1|line=war|state=won|turns=13|deaths=1|left=0.000
+T687_CASE|mode=jinran|tpl=D|f=34|s=2|line=famine|state=won|turns=22|deaths=0|left=0.000
+T687_CASE|mode=jinran|tpl=D|f=34|s=3|line=death|state=won|turns=20|deaths=0|left=0.000
+T687_ROW|mode=jinran|tpl=D|floor=34|win=3/3|aborted=0|turns_med=20
+T687_CASE|mode=jinran|tpl=D|f=35|s=1|line=war|state=won|turns=1|deaths=0|left=0.000
+T687_CASE|mode=jinran|tpl=D|f=35|s=2|line=famine|state=won|turns=1|deaths=0|left=0.000
+T687_CASE|mode=jinran|tpl=D|f=35|s=3|line=death|state=won|turns=1|deaths=0|left=0.000
+T687_ROW|mode=jinran|tpl=D|floor=35|win=3/3|aborted=0|turns_med=1
+T687_CASE|mode=jinran|tpl=D|f=36|s=1|line=war|state=won|turns=1|deaths=0|left=0.000
+T687_CASE|mode=jinran|tpl=D|f=36|s=2|line=famine|state=won|turns=1|deaths=0|left=0.000
+T687_CASE|mode=jinran|tpl=D|f=36|s=3|line=death|state=won|turns=1|deaths=0|left=0.000
+T687_ROW|mode=jinran|tpl=D|floor=36|win=3/3|aborted=0|turns_med=1
+WROTE /Users/kyo/orca/workspaces/再刷项目资料库/t687/00_项目管理/归档/交付截图/luiluu_t687/T687_量数/消融/jinran_D.json

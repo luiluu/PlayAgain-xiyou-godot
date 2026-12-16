@@ -8,6 +8,7 @@ ROOT = os.path.abspath(os.path.join(HERE, '../../../../..'))
 DB = os.path.join(ROOT, '03_再刷重制_Godot/01_Godot工程/modes/xiyou')
 T527 = os.path.join(ROOT, '00_项目管理/归档/交付截图/luiluu_t527/T527_量数/探针')
 HP = 0.4
+SUP_EXIT = {107, 175, 176, 177}  # D304⑨ 辅助超强者（钟离、谷雨、屠苏、璇）按辅助降档退出单人梯子
 D148 = {'超强者': (2520000, 3480000), '强者': (1490000, 2250000), '弱者': (750000, 1250000)}
 BL = json.load(open(os.path.join(DB, 'tianqi_data/base_line.json')))['actors']
 ACT = {x['id']: x['name'] for x in json.load(open(os.path.join(DB, 'generated/db/Actors.json'))) if x}
@@ -18,14 +19,15 @@ def role(aid): return str(BL.get(str(aid), {}).get('role', '输出' if aid in (1
 def cls(aid):
     r = role(aid)
     return '输出' if r in ('输出', '均衡') else '辅助'  # 坦克并进辅助一栏（非输出位）
-def nm(aid): return f"{aid} {ACT.get(aid, '')}"
+def nm(aid): return f"{aid} {ACT.get(aid) or {180: '五条悟', 181: '芙空', 182: '咩咩子'}.get(aid, '')}"
 def pk(r): return r['peak_base'] if r.get('actor') == 179 else r['peak']
 
 # ---------- A 峰值 ----------
 def load_peak(cap, s):
     rows = []
     fs = sorted(glob.glob(os.path.join(HERE, f'峰值/cap{cap}_s{s}_p*.json')))
-    for f in fs:
+    xs = sorted(glob.glob(os.path.join(HERE, f'峰值/cap{cap}_s{s}_x.json')))  # 种子 4～10：只补离群／待定的 49 人
+    for f in fs + xs:
         rows += json.load(open(f))['rows']
     return rows, len(fs)
 peak = defaultdict(lambda: defaultdict(dict))  # peak[cap][actor][seed] = (value, tier, skill)
@@ -39,7 +41,7 @@ for cap in (0, 1):
             peak[cap][r['actor']][s] = (pk(r), r['tier'], r.get('skill_name', ''))
 p('# T687 二次复量汇总（脚本输出）\n')
 p('## A 全角色峰值（T527 炼狱探针口径，显示值；等效＝显示÷0.4）\n')
-p(f"种子（4 片齐的）：CAP_NINE=0 {seeds_have[0]}；CAP_NINE=1 {seeds_have[1]}\n")
+p(f"种子（4 片齐的）：CAP_NINE=0 {seeds_have[0]}；CAP_NINE=1 {seeds_have[1]}；离群补种子（49 人）：{sorted(int(re.search(r'_s(\\d+)_x', f).group(1)) for f in glob.glob(os.path.join(HERE, '峰值/cap0_s*_x.json')))}\n")
 actors = sorted(set(peak[0]) | set(peak[1]))
 t527 = {}
 for s in (1, 2, 3):
@@ -54,7 +56,8 @@ for a in actors:
     tier = (list(peak[0][a].values()) or list(peak[1][a].values()))[0][1]
     skill = (list(peak[0][a].values()) or list(peak[1][a].values()))[0][2]
     m0, m1 = med(v0), med(v1)
-    r_cap = (m0 / m1) if (m0 and m1) else None
+    both = [s_ for s_ in peak[0][a] if s_ in peak[1][a] and peak[1][a][s_][0]]
+    r_cap = med([peak[0][a][s_][0] / peak[1][a][s_][0] for s_ in both]) if both else None  # 同种子配对比的中位
     old = med(list(t527.get(a, {}).values())) if a in t527 else None
     rowsA.append(dict(a=a, tier=tier, cls=cls(a), role=role(a), m0=m0, m1=m1, r_cap=r_cap, old=old, v0=v0, skill=skill))
 # 档内中位与离群
@@ -63,7 +66,7 @@ for t in D148:
     for c in ('输出', '辅助'):
         xs = [x['m0'] for x in rowsA if x['tier'] == t and x['cls'] == c and x['m0']]
         tier_med[(t, c)] = med(xs)
-p('### A1 档 × 定位分布（CAP_NINE=0，三种子中位，等效万）\n')
+p('### A1 档 × 定位分布（CAP_NINE=0，全部种子中位，等效万）\n')
 p('| 档 | 定位 | 人数 | 最低 | 中位 | 最高 | 最高的人 | D148 区间 |')
 p('|---|---|---|---|---|---|---|---|')
 for t, (lo, hi) in D148.items():
@@ -76,13 +79,31 @@ p('| 口径 | 种子 | 超强者顶 | 弱者顶 | 超÷弱 |')
 p('|---|---|---|---|---|')
 for cap in (0, 1):
     for s in seeds_have[cap]:
-        for lab, flt in (('全角色', lambda a: True), ('T527 23 人', lambda a: a in t527)):
+        for lab, flt in (('全角色', lambda a: True), ('全角色去 D304⑨辅助超强者', lambda a: a not in SUP_EXIT), ('T527 23 人', lambda a: a in t527), ('T527 23 人去 D304⑨', lambda a: a in t527 and a not in SUP_EXIT)):
             sup = [(peak[cap][a][s][0], a) for a in peak[cap] if s in peak[cap][a] and peak[cap][a][s][1] == '超强者' and flt(a)]
             wk = [(peak[cap][a][s][0], a) for a in peak[cap] if s in peak[cap][a] and peak[cap][a][s][1] == '弱者' and flt(a)]
             if sup and wk:
                 S, W = max(sup), max(wk)
                 p(f"| CAP_NINE={cap} {lab} | {s} | {nm(S[1])} {S[0]/HP/1e4:.0f} 万 | {nm(W[1])} {W[0]/HP/1e4:.0f} 万 | **{S[0]/W[0]:.2f}×** |")
-p('\n### A3 逐人（CAP_NINE=0／1 三种子中位、r_cap＝0÷1、比 T527、档内倍数）\n')
+p('\n全部种子中位口径（每人取全部种子中位后比档顶）：\n')
+p('| 口径 | 超强者顶 | 弱者顶 | 超÷弱 |')
+p('|---|---|---|---|')
+for lab, flt in (('全角色', lambda a: True), ('全角色去 D304⑨辅助超强者', lambda a: a not in SUP_EXIT), ('T527 23 人', lambda a: a in t527), ('T527 23 人去 D304⑨', lambda a: a in t527 and a not in SUP_EXIT)):
+    sup = [(x['m0'], x['a']) for x in rowsA if x['tier'] == '超强者' and x['m0'] and flt(x['a'])]
+    wk = [(x['m0'], x['a']) for x in rowsA if x['tier'] == '弱者' and x['m0'] and flt(x['a'])]
+    if sup and wk:
+        S, W = max(sup), max(wk)
+        p(f"| {lab} | {nm(S[1])} {S[0]/HP/1e4:.0f} 万 | {nm(W[1])} {W[0]/HP/1e4:.0f} 万 | **{S[0]/W[0]:.2f}×** |")
+p('\n### A4 常规招总涨幅 r（二次复量 ÷ T527 一轮，同 23 人、各自全部种子中位）\n')
+p('| 档 | 定位 | 人数 | r 最低 | r 中位 | r 最高 | 逐人 |')
+p('|---|---|---|---|---|---|---|')
+for t in D148:
+    for c in ('输出', '辅助'):
+        xs = sorted([x for x in rowsA if x['tier'] == t and x['cls'] == c and x['m0'] and x['old']], key=lambda x: x['m0'] / x['old'])
+        if not xs: continue
+        rs = [x['m0'] / x['old'] for x in xs]
+        p(f"| {t} | {c} | {len(xs)} | {min(rs):.2f} | {med(rs):.2f} | {max(rs):.2f} | {'、'.join(nm(x['a']) + ' ' + format(x['m0'] / x['old'], '.2f') for x in xs)} |")
+p('\n### A3 逐人（CAP_NINE=0 全部种子中位／CAP_NINE=1 种子 1～3 中位、r_cap＝同种子 0÷1 配对比的中位、比 T527、档内倍数）\n')
 p('| 角色 | 档 | 定位 | 峰值招 | 拆顶后（等效万） | 旧顶（等效万） | r_cap | 比 T527 | ÷档内中位 | D148 | 逐种子（拆顶后，显示） |')
 p('|---|---|---|---|---|---|---|---|---|---|---|')
 for x in sorted(rowsA, key=lambda x: ({'超强者': 0, '强者': 1, '弱者': 2}.get(x['tier'], 3), -(x['m0'] or 0))):
@@ -149,7 +170,7 @@ def paired(modes, a, b, label):
         p('| 角色 | 档 | 定位 | ' + a + ' | ' + b + ' | 比 |')
         p('|---|---|---|---|---|---|')
         for aid, x1, x0, r in sorted(rows, key=lambda t: -t[3]):
-            tier = BL.get(str(aid), {}).get('tier', '')
+            tier = BL.get(str(aid), {}).get('tier', '') or {x['a']: x['tier'] for x in rowsA}.get(aid, '')
             p(f"| {nm(aid)} | {tier} | {role(aid)} | {x1:,.0f} | {x0:,.0f} | {r:.3f} |")
 main = load_modes('五档')
 abl = load_modes('消融')

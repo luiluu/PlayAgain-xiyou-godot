@@ -1,0 +1,2 @@
+rw_c0	符文2K/rw_cap0	res://tests/virtual_player/t687_rw_matrix.tscn	--actors=105,158	--seeds=1,2,3	--cap-nine=0	--out={OUT}.json
+rw_c1	符文2K/rw_cap1	res://tests/virtual_player/t687_rw_matrix.tscn	--actors=105,158	--seeds=1,2,3	--cap-nine=1	--out={OUT}.json

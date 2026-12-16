@@ -26,3 +26,94 @@
 === restart 21:01:22
 21:01:22 START peak_c0_s1_p2
 21:01:45 START peak_c0_s1_p3
+21:01:53 START peak_c0_s1_p4
+21:20:16 DONE peak_c0_s1_p3 exit 1
+21:21:47 DONE peak_c0_s1_p2 exit 1
+21:22:32 DONE peak_c0_s1_p4 exit 0
+21:22:32 START peak_c1_s1_p1
+21:25:25 START peak_c1_s1_p2
+21:25:33 START peak_c1_s1_p3
+21:40:41 DONE peak_c1_s1_p1 exit 1
+21:43:57 START peak_c1_s1_p4
+21:44:05 DONE peak_c1_s1_p3 exit 1
+21:44:05 START full_cap_X
+21:45:58 DONE peak_c1_s1_p2 exit 1
+21:45:58 START full_cap_A
+22:04:22 DONE peak_c1_s1_p4 exit 0
+22:04:22 START full_cap_B
+22:08:30 DONE full_cap_X exit 0
+22:08:30 START full_cap_C
+22:16:08 DONE full_cap_A exit 0
+22:16:08 START full_cap_D
+22:25:32 DONE full_cap_C exit 0
+22:25:32 DONE full_cap_D exit 0
+22:25:32 START no_lianji_X
+22:25:40 START no_lianji_A
+22:32:33 DONE full_cap_B exit 0
+22:32:33 START no_lianji_B
+22:48:56 DONE no_lianji_X exit 0
+22:48:56 START no_lianji_C
+22:53:35 DONE no_lianji_A exit 0
+22:53:35 START no_lianji_D
+23:00:28 DONE no_lianji_B exit 0
+23:00:28 START no_yingyuan_X
+23:03:21 DONE no_lianji_D exit 0
+23:03:21 START no_yingyuan_A
+23:05:59 DONE no_lianji_C exit 0
+23:05:59 START no_yingyuan_B
+23:23:53 DONE no_yingyuan_X exit 0
+23:23:53 START no_yingyuan_C
+23:32:01 DONE no_yingyuan_A exit 0
+23:32:01 START no_yingyuan_D
+23:33:24 DONE no_yingyuan_B exit 0
+23:33:24 START yingyuan_multi_X
+23:40:03 DONE no_yingyuan_C exit 0
+23:40:03 START yingyuan_multi_A
+23:42:11 DONE no_yingyuan_D exit 0
+23:42:11 START yingyuan_multi_B
+23:56:49 DONE yingyuan_multi_X exit 0
+23:56:49 START yingyuan_multi_C
+00:07:43 DONE yingyuan_multi_A exit 0
+00:07:43 START yingyuan_multi_D
+00:09:51 DONE yingyuan_multi_B exit 0
+00:09:51 START jinran_X
+00:13:29 DONE yingyuan_multi_C exit 0
+00:13:29 START jinran_A
+00:17:07 DONE yingyuan_multi_D exit 0
+00:17:07 START jinran_B
+00:32:01 DONE jinran_X exit 0
+00:32:01 START jinran_C
+00:41:39 DONE jinran_A exit 0
+00:41:39 START jinran_D
+00:46:17 DONE jinran_B exit 0
+00:46:17 START armor_final_X
+00:47:55 DONE jinran_C exit 0
+00:47:55 START armor_final_A
+00:53:34 DONE jinran_D exit 0
+00:53:34 START armor_final_B
+01:09:12 DONE armor_final_X exit 0
+01:09:12 START armor_final_C
+01:14:50 DONE armor_final_A exit 0
+01:14:50 START armor_final_D
+01:20:59 DONE armor_final_B exit 0
+01:20:59 START peak_c0_s2_p1
+01:24:07 DONE armor_final_D exit 0
+01:24:07 START peak_c0_s2_p2
+01:25:30 DONE armor_final_C exit 0
+01:25:30 START peak_c0_s2_p3
+01:38:38 DONE peak_c0_s2_p1 exit 1
+01:38:38 START peak_c0_s2_p4
+01:44:02 DONE peak_c0_s2_p3 exit 1
+01:44:02 START peak_c1_s2_p1
+01:44:10 DONE peak_c0_s2_p2 exit 1
+01:44:10 START peak_c1_s2_p2
+01:59:03 DONE peak_c0_s2_p4 exit 0
+01:59:03 START peak_c1_s2_p3
+02:01:41 DONE peak_c1_s2_p1 exit 1
+02:01:41 START peak_c1_s2_p4
+02:04:19 DONE peak_c1_s2_p2 exit 1
+02:04:20 START peak_c0_s3_p1
+=== restart 02:11:33 (launchd)
+02:11:33 START peak_c1_s2_p3
+02:11:41 START peak_c1_s2_p4
+02:11:49 START peak_c0_s3_p1
