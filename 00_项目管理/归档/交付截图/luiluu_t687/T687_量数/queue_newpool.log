@@ -1,1 +1,10 @@
 18:15:52 START mg_old_X
+18:16:00 START mg_old_A
+18:27:57 DONE mg_old_X exit 0
+18:27:57 START mg_old_B
+18:30:52 DONE mg_old_A exit 0
+18:30:52 START mg_old_C
+18:44:51 DONE mg_old_B exit 0
+18:44:51 START new3_X
+18:56:18 DONE mg_old_C exit 0
+18:56:18 START new3_A
