@@ -1,13 +1,13 @@
 {
   "projectId": "kyo.godot_remake",
   "scope": "独立 Godot 工程开发修订；不替代现有西游 MOD 更新编号",
-  "current": "dev.1083",
-  "sequence": 1083,
-  "next": "dev.1084",
-  "nextSequence": 1084,
+  "current": "dev.1084",
+  "sequence": 1084,
+  "next": "dev.1085",
+  "nextSequence": 1085,
   "releaseVersion": null,
   "publicReleaseCreated": false,
-  "currentChange": "batch/qifeng-1216b（T685 深渊附加掉落入包＋T815 苍龙移出启封池＋T818 四骑士定稿美术过渡＋T610 首领机制影子模式）",
+  "currentChange": "T824：发布补丁 Gitee Release 附件直链与客户端 403 直切",
   "runtimeVersionFile": "01_Godot工程/content/build_info.json",
   "legacyModVersionUnchanged": "v0.04"
 }
