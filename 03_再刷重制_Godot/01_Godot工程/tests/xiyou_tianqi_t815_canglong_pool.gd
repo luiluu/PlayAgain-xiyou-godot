@@ -104,8 +104,7 @@ func _draws_and_pity() -> void:
 			s.flags.tianqi["draws"] = 0
 			s.flags.tianqi.erase("offer")
 			s.party.assign(base_lineup.duplicate())
-			s.battle_slots.assign([base_lineup[0], base_lineup[1], base_lineup[2], base_lineup[3]])
-			s.helper_slot = base_lineup[4]
+			s.battle_slots.assign(base_lineup.duplicate())
 			s.saved_actors.clear()
 			var use_real_take := sd <= 10
 			for step in XTianqi.DRAW_MAX:
