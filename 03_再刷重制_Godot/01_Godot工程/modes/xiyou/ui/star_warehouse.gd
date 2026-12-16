@@ -24,6 +24,7 @@ extends Control
 ## - 一次存取多件（按实例引用勾选、可全选当前筛选结果且跳过不可存放/出战宠物、执行前弹件数确认窗；未勾选时保留原有单件存取习惯）。
 
 signal closed
+signal batch_finished(result: Dictionary)
 
 static var STAR_HELP_DRIFT := false
 ## T810 西游档星级仓库增强开关（默认开；false 回退至原版无工具栏画面与行为）
@@ -72,13 +73,18 @@ const T_EMPTY_TAKE_EQUIP := "仓库里没有存放装备"
 const T_EMPTY_TAKE_PET := "仓库里没有存放宠物"
 const T_CONFIRM_SAVE_TITLE := "批量存放确认"
 const T_CONFIRM_TAKE_TITLE := "批量取出确认"
+const T_BUSY_SAVE_TITLE := "正在存放…"
+const T_BUSY_TAKE_TITLE := "正在取出…"
+const T_BUSY_HINT := "每件独立保存，请稍候"
 const T_BTN_CANCEL := "取消"
 const T_BTN_OK_SAVE := "确认存放"
 const T_BTN_OK_TAKE := "确认取出"
-const T_HINT_SAVE_DESKTOP := "确定:单存  C/□:多选  F:筛选  /:搜索"
-const T_HINT_TAKE_DESKTOP := "确定:单取  C/□:多选  F:筛选  /:搜索"
+const T_HINT_SAVE_DESKTOP := "确定:存放  C/手柄X:勾选  F:筛选  /:搜索"
+const T_HINT_TAKE_DESKTOP := "确定:取出  C/手柄X:勾选  F:筛选  /:搜索"
 const T_HINT_SAVE_TOUCH := "点□多选 · 点行存放"
 const T_HINT_TAKE_TOUCH := "点□多选 · 点行取出"
+const BATCH_FRAME_BUDGET_USEC := 25000
+const BATCH_POST_GUARD_MS := 250
 const T_NO_SELECTABLE_SAVE_EQUIP := "当前没有可存放的装备"
 const T_NO_SELECTABLE_TAKE_EQUIP := "当前没有可取出的装备"
 const T_NO_SELECTABLE_SAVE_PET := "当前没有可存放的宠物"
@@ -127,6 +133,14 @@ var _drag_active := false
 var _drag_moved := false
 var _drag_start_y := 0.0
 var _drag_start_top := 0
+var _batch_state: Dictionary = {}
+var _batch_finish_block_until := 0
+var _can_select_cache: Array = []          # 与 data 等长，O(1) 可选状态缓存
+var _selected_flags: Array = []            # 与 data 等长，O(1) 已选状态缓存
+var _cached_selectable_count := 0
+var _cached_selected_in_data := 0
+var _cached_live_selected_count := 0
+var _sel_cache_dirty := true
 
 var tool_box: Control
 var slot_btn: Button
@@ -152,6 +166,7 @@ var confirm_panel: PanelContainer
 var confirm_title: Label
 var confirm_body: Label
 var confirm_preview: Label
+var confirm_btn_row: HBoxContainer
 var confirm_cancel_btn: Button
 var confirm_clear_btn: Button
 var confirm_ok_btn: Button
@@ -219,7 +234,9 @@ func _reload(reanchor := false) -> void:
 			if sort_mode not in XStarWarehouse.PET_SORT_MODES:
 				sort_mode = "order"
 			data = XStarWarehouse.filter_and_sort_pets(raw_data, Callable(self, "pet_label"), search_query, sort_mode)
-		if reanchor and mode == "list":
+		_rebuild_can_select_cache()
+		_sel_cache_dirty = true
+		if reanchor and (mode == "list" or index >= 0):
 			if data.is_empty():
 				index = -1
 				top = 0
@@ -238,6 +255,73 @@ func _reload(reanchor := false) -> void:
 	else:
 		data = raw_data
 	_refresh()
+
+
+func _clamp_list_cursor() -> void:
+	if data.is_empty():
+		index = -1
+		top = 0
+		return
+	if index < 0 or index >= data.size():
+		index = clampi(index, 0, data.size() - 1)
+	var max_top := maxi(0, ceili(data.size() / 2.0) - list_rows())
+	top = clampi(XMenu._scroll_to(floori(index / 2.0), top, list_rows()), 0, max_top)
+
+
+func _rebuild_can_select_cache() -> void:
+	var n := data.size()
+	_can_select_cache.resize(n)
+	_cached_selectable_count = 0
+	var s := XState.current
+	if _is_equip():
+		if save_mode:
+			XAlienation.begin_batch(s)
+			for i in range(n):
+				var ok_flag := s != null and XStarWarehouse.deposit_block_reason(s, data[i]) == ""
+				_can_select_cache[i] = ok_flag
+				if ok_flag:
+					_cached_selectable_count += 1
+			XAlienation.end_batch()
+		else:
+			for i in range(n):
+				var rec: Dictionary = data[i]
+				var ok_flag := s != null and not XAlienHide.blocks_gear(rec) and not XStarWarehouse._retired_gear(s, rec) and not XStarWarehouse._xmas_blocked(s, rec) and XDemonCrown.star_withdraw_blocked(s, rec) == ""
+				_can_select_cache[i] = ok_flag
+				if ok_flag:
+					_cached_selectable_count += 1
+	else:
+		var war_pet = XPets.war_pet(s) if (save_mode and s != null) else null
+		for i in range(n):
+			var ok_flag := true if not save_mode else (war_pet == null or not is_same(war_pet, data[i]))
+			_can_select_cache[i] = ok_flag
+			if ok_flag:
+				_cached_selectable_count += 1
+
+
+func _ensure_selection_cache() -> void:
+	if not _sel_cache_dirty and _selected_flags.size() == data.size():
+		return
+	var n := data.size()
+	_selected_flags.resize(n)
+	_cached_selected_in_data = 0
+	if _selected.is_empty():
+		for i in range(n):
+			_selected_flags[i] = false
+		_cached_live_selected_count = 0
+		_sel_cache_dirty = false
+		return
+	for i in range(n):
+		var rec: Dictionary = data[i]
+		var hit := false
+		for sel in _selected:
+			if is_same(sel, rec):
+				hit = true
+				break
+		_selected_flags[i] = hit
+		if hit and i < _can_select_cache.size() and bool(_can_select_cache[i]):
+			_cached_selected_in_data += 1
+	_cached_live_selected_count = _selected.size()
+	_sel_cache_dirty = false
 
 
 # ---- T810 增强工具栏、选择弹层、确认弹窗 ----
@@ -472,12 +556,13 @@ func _update_toolbar_ui() -> void:
 	multi_btn.text = T_MULTI_ON if multi_mode else T_MULTI_OFF
 	_style_btn(multi_btn, focus_key == "multi", multi_mode)
 
-	var sel_all_on := _all_filtered_selected()
-	var can_any := not _selectable_filtered().is_empty()
+	_ensure_selection_cache()
+	var can_any := _cached_selectable_count > 0
+	var sel_all_on := can_any and _cached_selected_in_data >= _cached_selectable_count
 	select_all_btn.text = T_UNSELECT_ALL if sel_all_on else T_SELECT_ALL
 	_style_btn(select_all_btn, focus_key == "select_all", sel_all_on, false, not can_any)
 
-	var sel_n := selected_count()
+	var sel_n := _cached_live_selected_count
 	_style_btn(clear_sel_btn, focus_key == "clear_sel", false, false, sel_n <= 0)
 
 	var batch_base := T_BATCH_SAVE if save_mode else T_BATCH_TAKE
@@ -658,7 +743,8 @@ func _build_confirm_overlay() -> void:
 	dim.gui_input.connect(func(ev: InputEvent):
 		if ev is InputEventMouseButton and ev.pressed:
 			XKeyMap.handled(self)
-			_close_confirm())
+			if not is_batch_busy():
+				_close_confirm())
 	confirm_overlay.add_child(dim)
 
 	confirm_panel = PanelContainer.new()
@@ -697,19 +783,21 @@ func _build_confirm_overlay() -> void:
 	confirm_preview.add_theme_color_override("font_color", Color(0.80, 0.85, 0.94, 0.9))
 	col.add_child(confirm_preview)
 
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_END
-	row.add_theme_constant_override("separation", 12)
-	col.add_child(row)
+	confirm_btn_row = HBoxContainer.new()
+	confirm_btn_row.alignment = BoxContainer.ALIGNMENT_END
+	confirm_btn_row.add_theme_constant_override("separation", 12)
+	col.add_child(confirm_btn_row)
 
 	confirm_cancel_btn = _make_confirm_btn("ConfirmCancelBtn", T_BTN_CANCEL, _close_confirm)
 	confirm_clear_btn = _make_confirm_btn("ConfirmClearBtn", T_CLEAR_SEL, func():
+		if is_batch_busy():
+			return
 		clear_selection()
 		_close_confirm(false))
-	confirm_ok_btn = _make_confirm_btn("ConfirmOkBtn", T_BTN_OK_SAVE if save_mode else T_BTN_OK_TAKE, execute_batch)
-	row.add_child(confirm_cancel_btn)
-	row.add_child(confirm_clear_btn)
-	row.add_child(confirm_ok_btn)
+	confirm_ok_btn = _make_confirm_btn("ConfirmOkBtn", T_BTN_OK_SAVE if save_mode else T_BTN_OK_TAKE, start_batch_execution)
+	confirm_btn_row.add_child(confirm_cancel_btn)
+	confirm_btn_row.add_child(confirm_clear_btn)
+	confirm_btn_row.add_child(confirm_ok_btn)
 
 	confirm_panel.resized.connect(_center_confirm)
 
@@ -748,8 +836,143 @@ func _refresh_confirm_buttons() -> void:
 	_style_btn(confirm_ok_btn, _confirm_index == 2, true, true, false, Color("#fff3c4"))
 
 
+func is_batch_busy() -> bool:
+	return not _batch_state.is_empty()
+
+
+func _exit_tree() -> void:
+	if is_batch_busy():
+		_batch_state.clear()
+		XStarWarehouse.end_batch_save_cache()
+
+
+func _process(_delta: float) -> void:
+	if _batch_state.is_empty():
+		return
+	var s := XState.current
+	var items: Array = _batch_state.items
+	var is_equip: bool = bool(_batch_state.is_equip)
+	var is_save: bool = bool(_batch_state.save_mode)
+	var start_us := Time.get_ticks_usec()
+	var processed_this_frame := 0
+	while int(_batch_state.cursor) < items.size():
+		if processed_this_frame > 0 and Time.get_ticks_usec() - start_us >= BATCH_FRAME_BUDGET_USEC:
+			break
+		var rec: Dictionary = items[int(_batch_state.cursor)]
+		_batch_state.cursor = int(_batch_state.cursor) + 1
+		processed_this_frame += 1
+		var abort_reason := str(_batch_state.abort_reason)
+		if abort_reason != "":
+			_batch_state.fail = int(_batch_state.fail) + 1
+			continue
+		if is_equip:
+			if is_save:
+				var err := XStarWarehouse.deposit_gear(s, rec)
+				if err == "":
+					_batch_state.ok = int(_batch_state.ok) + 1
+				else:
+					if str(_batch_state.first_reason) == "":
+						_batch_state.first_reason = err
+					_batch_state.fail = int(_batch_state.fail) + 1
+					if XStarWarehouse.seal_failed or err == XStarWarehouse.WRITE_FAILED or err == XStarWarehouse.SEAL_FAILED:
+						_batch_state.abort_reason = err
+			else:
+				if XStarWarehouse.bag_gear_limit > 0 and s.gear.size() >= XStarWarehouse.bag_gear_limit:
+					_batch_state.abort_reason = XStarWarehouse.BAG_FULL
+					if str(_batch_state.first_reason) == "":
+						_batch_state.first_reason = XStarWarehouse.BAG_FULL
+					_batch_state.fail = int(_batch_state.fail) + 1
+				elif XStarWarehouse.withdraw_gear(s, rec):
+					_batch_state.ok = int(_batch_state.ok) + 1
+				else:
+					var err := XStarWarehouse.last_error if XStarWarehouse.last_error != "" else XStarWarehouse.REASON_CANNOT_WITHDRAW
+					if str(_batch_state.first_reason) == "":
+						_batch_state.first_reason = err
+					_batch_state.fail = int(_batch_state.fail) + 1
+					if XStarWarehouse.seal_failed or err == XStarWarehouse.WRITE_FAILED or err == XStarWarehouse.SEAL_FAILED:
+						_batch_state.abort_reason = err
+		else:
+			if is_save:
+				var idx := XPets.list(s).find_custom(func(p): return is_same(p, rec))
+				if idx < 0:
+					if str(_batch_state.first_reason) == "":
+						_batch_state.first_reason = "不可存放"
+					_batch_state.fail = int(_batch_state.fail) + 1
+				elif idx == XPets.war_index(s):
+					if str(_batch_state.first_reason) == "":
+						_batch_state.first_reason = XStarWarehouse.REASON_WAR_PET
+					_batch_state.fail = int(_batch_state.fail) + 1
+				elif XStarWarehouse.deposit_pet(s, idx):
+					_batch_state.ok = int(_batch_state.ok) + 1
+				else:
+					var err := XStarWarehouse.last_error if XStarWarehouse.last_error != "" else "不可存放"
+					if str(_batch_state.first_reason) == "":
+						_batch_state.first_reason = err
+					_batch_state.fail = int(_batch_state.fail) + 1
+					if XStarWarehouse.seal_failed or err == XStarWarehouse.WRITE_FAILED or err == XStarWarehouse.SEAL_FAILED:
+						_batch_state.abort_reason = err
+			else:
+				if XStarWarehouse.withdraw_pet(s, rec):
+					_batch_state.ok = int(_batch_state.ok) + 1
+				else:
+					var err := XStarWarehouse.last_error if XStarWarehouse.last_error != "" else XStarWarehouse.REASON_CANNOT_WITHDRAW
+					if str(_batch_state.first_reason) == "":
+						_batch_state.first_reason = err
+					_batch_state.fail = int(_batch_state.fail) + 1
+					if XStarWarehouse.seal_failed or err == XStarWarehouse.WRITE_FAILED or err == XStarWarehouse.SEAL_FAILED:
+						_batch_state.abort_reason = err
+	_update_batch_busy_ui()
+	if int(_batch_state.cursor) >= items.size():
+		_finish_batch_execution()
+
+
+func _update_batch_busy_ui() -> void:
+	if _batch_state.is_empty() or confirm_overlay == null:
+		return
+	var is_save: bool = bool(_batch_state.save_mode)
+	var is_equip: bool = bool(_batch_state.is_equip)
+	var unit := "件" if is_equip else "只"
+	var done := int(_batch_state.cursor)
+	var total := (_batch_state.items as Array).size()
+	confirm_title.text = T_BUSY_SAVE_TITLE if is_save else T_BUSY_TAKE_TITLE
+	confirm_body.text = "处理中：%d / %d %s" % [done, total, unit]
+	confirm_preview.text = T_BUSY_HINT
+	if confirm_btn_row != null:
+		confirm_btn_row.visible = false
+	confirm_overlay.visible = true
+	_center_confirm()
+
+
+func _finish_batch_execution() -> void:
+	var ok_n := int(_batch_state.ok)
+	var fail_n := int(_batch_state.fail)
+	var first_reason := str(_batch_state.first_reason)
+	var is_save: bool = bool(_batch_state.save_mode)
+	var is_pet := not bool(_batch_state.is_equip)
+	_batch_state.clear()
+	XStarWarehouse.end_batch_save_cache()
+	var summary := XStarWarehouse.batch_summary(is_save, is_pet, ok_n, fail_n, first_reason)
+	var res := {"ok": ok_n, "fail": fail_n, "reason": first_reason, "summary": summary}
+	_selected.clear()
+	_sel_cache_dirty = true
+	if confirm_btn_row != null:
+		confirm_btn_row.visible = true
+	if confirm_overlay != null:
+		confirm_overlay.visible = false
+	_batch_finish_block_until = Time.get_ticks_msec() + BATCH_POST_GUARD_MS
+	XSound.system(1 if ok_n > 0 else 3)
+	if summary != "":
+		XToast.show_text(summary, fail_n > 0)
+	mode = "list"
+	_reload(true)
+	if data.is_empty():
+		index = -1
+		_refresh()
+	batch_finished.emit(res)
+
+
 func open_batch_confirm() -> void:
-	if not _enhanced():
+	if not _enhanced() or is_batch_busy():
 		return
 	if mode == "search":
 		_exit_search(false)
@@ -762,11 +985,16 @@ func open_batch_confirm() -> void:
 	var n := live.size()
 	var unit := "件" if _is_equip() else "只"
 	var noun := "装备" if _is_equip() else "宠物"
+	var hidden_n := 0
+	for item in live:
+		if not data.any(func(d): return is_same(d, item)):
+			hidden_n += 1
 	confirm_title.text = T_CONFIRM_SAVE_TITLE if save_mode else T_CONFIRM_TAKE_TITLE
+	var hidden_tip := "（其中 %d %s不在当前筛选中）" % [hidden_n, unit] if hidden_n > 0 else ""
 	if save_mode:
-		confirm_body.text = "确定将已选的 %d %s%s存入星级仓库？" % [n, unit, noun]
+		confirm_body.text = "确定将已选的 %d %s%s存入星级仓库？%s" % [n, unit, noun, hidden_tip]
 	else:
-		confirm_body.text = "确定从星级仓库取出已选的 %d %s%s？" % [n, unit, noun]
+		confirm_body.text = "确定从星级仓库取出已选的 %d %s%s？%s" % [n, unit, noun, hidden_tip]
 	var preview_names := []
 	for i in range(mini(3, n)):
 		var item: Dictionary = live[i]
@@ -774,6 +1002,8 @@ func open_batch_confirm() -> void:
 	var suffix := " 等 %d %s" % [n, unit] if n > 3 else ""
 	confirm_preview.text = "包含：" + "、".join(preview_names) + suffix
 	confirm_ok_btn.text = T_BTN_OK_SAVE if save_mode else T_BTN_OK_TAKE
+	if confirm_btn_row != null:
+		confirm_btn_row.visible = true
 	_confirm_index = 2
 	mode = "confirm"
 	confirm_overlay.visible = true
@@ -785,21 +1015,58 @@ func open_batch_confirm() -> void:
 
 
 func _close_confirm(play_cancel := true) -> void:
+	if is_batch_busy():
+		return
 	if confirm_overlay != null:
 		confirm_overlay.visible = false
 	if mode == "confirm":
 		mode = "list" if not data.is_empty() else "toolbar"
+		if mode == "list":
+			_clamp_list_cursor()
 	if play_cancel:
 		XSound.system(2)
 	_refresh()
 
 
+## UI 触发的分帧批量执行：显示「处理中」进度并锁定全部输入防连点，逐件走原有落盘与 pending 事务
+func start_batch_execution() -> void:
+	if not _enhanced() or is_batch_busy():
+		return
+	var live := _live_selected()
+	if live.is_empty():
+		if confirm_overlay != null:
+			confirm_overlay.visible = false
+		mode = "list" if not data.is_empty() else "toolbar"
+		if mode == "list":
+			_clamp_list_cursor()
+		_refresh()
+		return
+	XStarWarehouse.begin_batch_save_cache()
+	_batch_state = {
+		"items": live,
+		"cursor": 0,
+		"is_equip": _is_equip(),
+		"save_mode": save_mode,
+		"ok": 0,
+		"fail": 0,
+		"first_reason": "",
+		"abort_reason": "",
+	}
+	mode = "confirm"
+	_update_batch_busy_ui()
+	_update_help()
+
+
 func execute_batch() -> Dictionary:
+	if is_batch_busy():
+		return {"ok": 0, "fail": 0, "summary": ""}
 	var live := _live_selected()
 	if confirm_overlay != null:
 		confirm_overlay.visible = false
 	if live.is_empty():
 		mode = "list" if not data.is_empty() else "toolbar"
+		if mode == "list":
+			_clamp_list_cursor()
 		_refresh()
 		return {"ok": 0, "fail": 0, "summary": ""}
 	var s := XState.current
@@ -809,6 +1076,8 @@ func execute_batch() -> Dictionary:
 	else:
 		res = XStarWarehouse.deposit_pet_batch(s, live) if save_mode else XStarWarehouse.withdraw_pet_batch(s, live)
 	_selected.clear()
+	_sel_cache_dirty = true
+	_batch_finish_block_until = Time.get_ticks_msec() + BATCH_POST_GUARD_MS
 	XSound.system(1 if int(res.get("ok", 0)) > 0 else 3)
 	var msg := str(res.get("summary", ""))
 	if msg != "":
@@ -843,30 +1112,46 @@ func _can_select(rec: Dictionary) -> bool:
 
 
 func _prune_selection() -> void:
+	if _selected.is_empty():
+		return
+	var before := _selected.size()
 	_selected = _selected.filter(func(sel): return raw_data.any(func(e): return is_same(e, sel)))
+	if _selected.size() != before:
+		_sel_cache_dirty = true
 
 
 func _live_selected() -> Array:
 	_prune_selection()
+	var s := XState.current
+	if _is_equip() and save_mode:
+		XAlienation.begin_batch(s)
+		var out := _selected.filter(func(e): return _can_select(e))
+		XAlienation.end_batch()
+		return out
 	return _selected.filter(func(e): return _can_select(e))
 
 
 func _selectable_filtered() -> Array:
+	var out := []
+	if _can_select_cache.size() == data.size():
+		for i in range(data.size()):
+			if bool(_can_select_cache[i]):
+				out.append(data[i])
+		return out
 	return data.filter(func(e): return _can_select(e))
 
 
 func _all_filtered_selected() -> bool:
-	var items := _selectable_filtered()
-	if items.is_empty():
-		return false
-	return items.all(func(e): return is_selected(e))
+	_ensure_selection_cache()
+	return _cached_selectable_count > 0 and _cached_selected_in_data >= _cached_selectable_count
 
 
 func toggle_select_item(rec: Dictionary) -> bool:
-	if rec.is_empty():
+	if rec.is_empty() or is_batch_busy():
 		return false
 	if is_selected(rec):
 		_selected = _selected.filter(func(e): return not is_same(e, rec))
+		_sel_cache_dirty = true
 		XSound.system(0)
 		_refresh()
 		return false
@@ -882,13 +1167,14 @@ func toggle_select_item(rec: Dictionary) -> bool:
 			XToast.show_text(XStarWarehouse.REASON_WAR_PET, true)
 		return false
 	_selected.append(rec)
+	_sel_cache_dirty = true
 	XSound.system(0)
 	_refresh()
 	return true
 
 
 func toggle_multi_mode() -> void:
-	if not _enhanced():
+	if not _enhanced() or is_batch_busy():
 		return
 	multi_mode = not multi_mode
 	XSound.system(1)
@@ -900,7 +1186,7 @@ func toggle_multi_mode() -> void:
 
 
 func toggle_select_all_filtered() -> void:
-	if not _enhanced():
+	if not _enhanced() or is_batch_busy():
 		return
 	var items := _selectable_filtered()
 	if items.is_empty():
@@ -916,14 +1202,16 @@ func toggle_select_all_filtered() -> void:
 		for e in items:
 			if not is_selected(e):
 				_selected.append(e)
+	_sel_cache_dirty = true
 	XSound.system(1)
 	_refresh()
 
 
 func clear_selection() -> void:
-	if _selected.is_empty():
+	if _selected.is_empty() or is_batch_busy():
 		return
 	_selected.clear()
+	_sel_cache_dirty = true
 	XSound.system(2)
 	_refresh()
 
@@ -983,6 +1271,8 @@ func _exit_search(restore_mode := true) -> void:
 		DisplayServer.virtual_keyboard_hide()
 	if restore_mode and mode == "search":
 		mode = _search_return_mode if _search_return_mode in ["toolbar", "list", "category"] else "toolbar"
+		if mode == "list":
+			_clamp_list_cursor()
 	_refresh()
 
 
@@ -1148,12 +1438,13 @@ func _paint_list(c: XMVCanvas) -> void:
 		var cp := cell(index, top)
 		c.cursor(Rect2(cp.x, cp.y, COL_W, LH), mode == "list")
 
+	_ensure_selection_cache()
 	var equip := _is_equip()
 	for i in range(top * 2, mini((top + list_rows()) * 2, data.size())):
 		var rec: Dictionary = data[i]
 		var p := cell(i, top)
-		var sel := is_selected(rec)
-		var can := _can_select(rec)
+		var sel := bool(_selected_flags[i]) if i < _selected_flags.size() else is_selected(rec)
+		var can := bool(_can_select_cache[i]) if i < _can_select_cache.size() else _can_select(rec)
 		if sel:
 			c.draw_rect(Rect2(p.x, p.y + 1.0, COL_W, LH - 2.0), Color(0.24, 0.56, 0.78, 0.22), true)
 		_paint_checkbox(c, p, sel, can)
@@ -1246,6 +1537,8 @@ static func drift_step(p: Vector2, card: Vector2) -> Vector2:
 # ---- 操作 ----
 func ok() -> void:
 	if _enhanced():
+		if is_batch_busy():
+			return
 		match mode:
 			"picker":
 				_choose_picker(_picker_index)
@@ -1258,7 +1551,7 @@ func ok() -> void:
 						clear_selection()
 						_close_confirm(false)
 					2:
-						execute_batch()
+						start_batch_execution()
 				return
 			"toolbar":
 				_activate_toolbar_control()
@@ -1304,6 +1597,8 @@ func _move_item() -> void:
 
 func cancel() -> void:
 	if _enhanced():
+		if is_batch_busy():
+			return
 		match mode:
 			"confirm":
 				_close_confirm()
@@ -1318,9 +1613,12 @@ func cancel() -> void:
 			"toolbar":
 				XSound.system(2)
 				mode = _tool_return_mode if _tool_return_mode in ["category", "list"] else "category"
-				if mode == "list" and data.is_empty():
-					mode = "category"
-					index = -1
+				if mode == "list":
+					if data.is_empty():
+						mode = "category"
+						index = -1
+					else:
+						_clamp_list_cursor()
 				_refresh()
 				return
 			"list":
@@ -1460,6 +1758,9 @@ func _list_cell_at(p: Vector2) -> Dictionary:
 func _input(event: InputEvent) -> void:
 	if not _enhanced():
 		return
+	if is_batch_busy():
+		XKeyMap.handled(self)
+		return
 	if _is_typing():
 		if event is InputEventMouseButton and event.pressed:
 			var mb := event as InputEventMouseButton
@@ -1470,6 +1771,21 @@ func _input(event: InputEvent) -> void:
 				XSound.system(2)
 				_exit_search(true)
 			return
+		# T810 P3-2：XKeyMap 把 x／k／小键盘 0 绑进了 ui_cancel，LineEdit 收到 ui_cancel 会自动退出编辑；
+		# 编辑中拦截带可打印字符的 ui_cancel 键并代为插入，保持输入不中断（Esc／手柄 B 等 unicode=0 照常退出搜索）
+		if event is InputEventKey and event.pressed:
+			var k := event as InputEventKey
+			if k.unicode != 0 and not k.ctrl_pressed and not k.meta_pressed and not k.alt_pressed and event.is_action_pressed("ui_cancel"):
+				XKeyMap.handled(self)
+				if search_edit != null and search_edit.editable:
+					if search_edit.has_selection():
+						search_edit.delete_text(search_edit.get_selection_from_column(), search_edit.get_selection_to_column())
+					search_edit.insert_text_at_caret(String.chr(k.unicode))
+					if not search_edit.is_editing():
+						search_edit.edit()
+					if search_query != search_edit.text:
+						_on_search_text_changed(search_edit.text)
+				return
 		if XKeyMap.popup_cancel(event, self):
 			XKeyMap.handled(self)
 			XSound.system(2)
@@ -1480,6 +1796,8 @@ func _input(event: InputEvent) -> void:
 func _gui_input(event: InputEvent) -> void:
 	if skin != null:
 		return   # 新布局的点击由各组件自己接（XSkinStarWarehousePage）
+	if _enhanced() and is_batch_busy():
+		return
 	var lr := _list_rect()
 	if _enhanced() and event is InputEventMouseMotion and _drag_active:
 		var dy := (event as InputEventMouseMotion).position.y - _drag_start_y
@@ -1560,6 +1878,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if skin != null and skin.input(event):
 		XKeyMap.handled(self)
 		return
+	if _enhanced() and is_batch_busy():
+		XKeyMap.handled(self)
+		return
 	if _is_typing():
 		if XKeyMap.popup_cancel(event, self):
 			XKeyMap.handled(self)
@@ -1567,6 +1888,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_exit_search(true)
 		return
 	if _enhanced():
+		if _batch_finish_block_until > 0 and Time.get_ticks_msec() < _batch_finish_block_until and event.is_action_pressed("ui_accept"):
+			XKeyMap.handled(self)
+			return
 		if mode == "confirm":
 			if event.is_action_pressed("ui_cancel"):
 				XKeyMap.handled(self)
@@ -1592,7 +1916,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		var key := event as InputEventKey
 		if key != null and key.pressed and not key.echo:
 			var code := key.physical_keycode if key.physical_keycode != 0 else key.keycode
-			if code == MARK_KEY and mode == "list" and index >= 0 and index < data.size():
+			# T810 P3-1：XKeyRepeat 会把手柄 X（JOY_BUTTON_X）换成 KEY_SHIFT，同时认 C 与 KEY_SHIFT
+			if (code == MARK_KEY or code == KEY_SHIFT) and mode == "list" and index >= 0 and index < data.size():
 				XKeyMap.handled(self)
 				toggle_select_item(data[index])
 				return

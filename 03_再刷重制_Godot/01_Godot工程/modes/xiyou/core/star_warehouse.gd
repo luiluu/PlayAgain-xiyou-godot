@@ -424,6 +424,14 @@ static func _save() -> bool:
 		return false
 	if DirAccess.make_dir_recursive_absolute(p.get_base_dir()) != OK:
 		return false
+	if BATCH_SAVE_JSON_CACHE and _batch_save_depth > 0 and _can_use_batch_json_cache(p):
+		var cached_text := _batch_json_text(p)
+		if not XSaveSeal.write_file(p, cached_text):  # 仍逐件先写临时文件 → 读回核对 → 改名，绝不减写盘次数或改落盘顺序
+			return false
+		if XSaveSlim.STAR_WAREHOUSE:
+			XSaveSlim._slim_files[p] = XSaveSlim._stamp(p) + [1]
+		_dirty = false
+		return true
 	var full := {"version": 1, "mode": "xiyou", "gear": _gear, "pets": _pets}
 	if not _pending.is_empty():
 		full["pending"] = _pending
@@ -448,12 +456,150 @@ const SORT_LABELS := {
 	"name": "名称",
 }
 const BAG_FULL := "背包已满"
+const WRITE_FAILED_BATCH := "仓库保存失败"
 const REASON_CANNOT_WITHDRAW := "不可取出"
 const REASON_WAR_PET := "出战宠物不可存放"
 
 ## 装备背包容量上限（0＝不限；测试模拟「中途背包满」或后续设上限时生效）
 static var bag_gear_limit := 0
+## T810 批量写盘 JSON 片段复用开关（默认开；false 回退至每件全量 XSaveSlim + JSON.stringify；不减少写盘次数、不改先落盘顺序）
+static var BATCH_SAVE_JSON_CACHE := true
+static var _batch_save_depth := 0
+static var _batch_save_path := ""
+static var _batch_gear_cache: Array = []   # [[Dictionary ref, json_str], ...]
+static var _batch_pet_cache: Array = []    # [[Dictionary ref, json_str], ...]
+static var _batch_pending_cache := {}      # token -> json_str
 static var _req_lv_re: RegEx = null
+
+
+## 批量存取期间开启单件 JSON 片段缓存（可嵌套，成对调用）
+static func begin_batch_save_cache() -> void:
+	_batch_save_depth += 1
+	if _batch_save_depth == 1:
+		_clear_batch_save_cache()
+
+
+static func end_batch_save_cache() -> void:
+	_batch_save_depth = maxi(0, _batch_save_depth - 1)
+	if _batch_save_depth == 0:
+		_clear_batch_save_cache()
+
+
+static func _clear_batch_save_cache() -> void:
+	_batch_save_path = ""
+	_batch_gear_cache = []
+	_batch_pet_cache = []
+	_batch_pending_cache = {}
+
+
+static func _can_use_batch_json_cache(p: String) -> bool:
+	if not XSaveSlim.STAR_WAREHOUSE:
+		return true
+	return FileAccess.file_exists(p) and XSaveSlim._file_level(p) >= 1
+
+
+static func _slim_gear_for_json(rec: Dictionary) -> Dictionary:
+	if not XSaveSlim.STAR_WAREHOUSE or not XSaveSlim.is_gear(rec):
+		return rec
+	var eq = rec.get("equipment")
+	if not (eq is Dictionary) or not (eq as Dictionary).has("affixes"):
+		return rec
+	var item := rec.duplicate(false)
+	var eq_copy := (eq as Dictionary).duplicate(false)
+	eq_copy.erase("affixes")
+	item["equipment"] = eq_copy
+	return item
+
+
+static func _encode_gear_json(rec: Dictionary) -> String:
+	return JSON.stringify(_slim_gear_for_json(rec))
+
+
+static func _encode_pet_json(pet: Dictionary) -> String:
+	return JSON.stringify(pet)
+
+
+static func _encode_pending_json(entry: Dictionary) -> String:
+	var rec = entry.get("rec")
+	if rec is Dictionary:
+		var slim_rec := _slim_gear_for_json(rec)
+		if not is_same(slim_rec, rec):
+			var e_copy := entry.duplicate(false)
+			e_copy["rec"] = slim_rec
+			return JSON.stringify(e_copy)
+	return JSON.stringify(entry)
+
+
+## 双指针引用同步数组 JSON 缓存：未改动元素零拷贝复用，增删任意位置均精确同步
+static func _sync_array_json_cache(arr: Array, cache: Array, encoder: Callable) -> Array:
+	var new_cache := []
+	var parts := PackedStringArray()
+	parts.resize(arr.size())
+	var j := 0
+	var c_len := cache.size()
+	for k in range(arr.size()):
+		var item = arr[k]
+		var hit := ""
+		if j < c_len and is_same(cache[j][0], item):
+			hit = str(cache[j][1])
+			j += 1
+		elif j + 1 < c_len and is_same(cache[j + 1][0], item):
+			hit = str(cache[j + 1][1])
+			j += 2
+		else:
+			var scan := j
+			var limit := mini(c_len, j + 16)
+			while scan < limit:
+				if is_same(cache[scan][0], item):
+					hit = str(cache[scan][1])
+					j = scan + 1
+					break
+				scan += 1
+		if hit == "":
+			hit = str(encoder.call(item))
+		parts[k] = hit
+		new_cache.append([item, hit])
+	return [new_cache, ",".join(parts)]
+
+
+static func _batch_json_text(p: String) -> String:
+	if _batch_save_path != p:
+		_clear_batch_save_cache()
+		_batch_save_path = p
+	var g_res := _sync_array_json_cache(_gear, _batch_gear_cache, _encode_gear_json)
+	_batch_gear_cache = g_res[0]
+	var gear_json: String = g_res[1]
+
+	var p_res := _sync_array_json_cache(_pets, _batch_pet_cache, _encode_pet_json)
+	_batch_pet_cache = p_res[0]
+	var pet_json: String = p_res[1]
+
+	var fields := PackedStringArray([
+		"\"gear\":[" + gear_json + "]",
+		"\"mode\":\"xiyou\"",
+	])
+	if not _pending.is_empty():
+		var pend_parts := PackedStringArray()
+		pend_parts.resize(_pending.size())
+		var next_pend := {}
+		for i in range(_pending.size()):
+			var entry: Dictionary = _pending[i]
+			var tok := str(entry.get("token", ""))
+			var pj: String = str(_batch_pending_cache.get(tok, ""))
+			if pj == "":
+				pj = _encode_pending_json(entry)
+			pend_parts[i] = pj
+			if tok != "":
+				next_pend[tok] = pj
+		_batch_pending_cache = next_pend
+		fields.append("\"pending\":[" + ",".join(pend_parts) + "]")
+	else:
+		_batch_pending_cache = {}
+	fields.append("\"pets\":[" + pet_json + "]")
+	if XSaveSlim.STAR_WAREHOUSE:
+		fields.append("\"saveSlim\":1")
+	fields.append("\"version\":1")
+	return "{" + ",".join(fields) + "}"
 
 
 ## 装备部位编号：武器固定 1，防具取 etypeId
@@ -679,7 +825,8 @@ static func batch_summary(save_mode: bool, is_pet: bool, ok_count: int, fail_cou
 	var noun := "宠物" if is_pet else "装备"
 	if fail_count <= 0:
 		return "已%s %d %s%s" % [verb, ok_count, unit, noun]
-	var detail := "（%s）" % reason if reason != "" else ""
+	var shown_reason := WRITE_FAILED_BATCH if (ok_count > 0 and reason == WRITE_FAILED) else reason
+	var detail := "（%s）" % shown_reason if shown_reason != "" else ""
 	if ok_count <= 0:
 		return "未能%s，%d %s未成功%s" % [verb, fail_count, unit, detail]
 	return "已%s %d %s，%d %s未成功%s" % [verb, ok_count, unit, fail_count, unit, detail]
@@ -693,6 +840,7 @@ static func deposit_gear_batch(s: XState, items: Array) -> Dictionary:
 	var failed := []
 	var first_reason := ""
 	var abort_reason := ""
+	begin_batch_save_cache()
 	for i in range(unique.size()):
 		var rec: Dictionary = unique[i]
 		if abort_reason != "":
@@ -707,6 +855,7 @@ static func deposit_gear_batch(s: XState, items: Array) -> Dictionary:
 			failed.append({"item": rec, "reason": err})
 			if seal_failed or err == WRITE_FAILED or err == SEAL_FAILED:
 				abort_reason = err
+	end_batch_save_cache()
 	var summary := batch_summary(true, false, succeeded.size(), failed.size(), first_reason)
 	return {
 		"ok": succeeded.size(),
@@ -726,6 +875,7 @@ static func withdraw_gear_batch(s: XState, items: Array) -> Dictionary:
 	var failed := []
 	var first_reason := ""
 	var abort_reason := ""
+	begin_batch_save_cache()
 	for i in range(unique.size()):
 		var rec: Dictionary = unique[i]
 		if abort_reason != "":
@@ -746,6 +896,7 @@ static func withdraw_gear_batch(s: XState, items: Array) -> Dictionary:
 			failed.append({"item": rec, "reason": err})
 			if seal_failed or err == WRITE_FAILED or err == SEAL_FAILED:
 				abort_reason = err
+	end_batch_save_cache()
 	var summary := batch_summary(false, false, succeeded.size(), failed.size(), first_reason)
 	return {
 		"ok": succeeded.size(),
@@ -764,6 +915,7 @@ static func deposit_pet_batch(s: XState, items: Array) -> Dictionary:
 	var failed := []
 	var first_reason := ""
 	var abort_reason := ""
+	begin_batch_save_cache()
 	for i in range(unique.size()):
 		var pet: Dictionary = unique[i]
 		if abort_reason != "":
@@ -790,6 +942,7 @@ static func deposit_pet_batch(s: XState, items: Array) -> Dictionary:
 			failed.append({"item": pet, "reason": err})
 			if seal_failed or err == WRITE_FAILED or err == SEAL_FAILED:
 				abort_reason = err
+	end_batch_save_cache()
 	var summary := batch_summary(true, true, succeeded.size(), failed.size(), first_reason)
 	return {
 		"ok": succeeded.size(),
@@ -808,6 +961,7 @@ static func withdraw_pet_batch(s: XState, items: Array) -> Dictionary:
 	var failed := []
 	var first_reason := ""
 	var abort_reason := ""
+	begin_batch_save_cache()
 	for i in range(unique.size()):
 		var pet: Dictionary = unique[i]
 		if abort_reason != "":
@@ -822,6 +976,7 @@ static func withdraw_pet_batch(s: XState, items: Array) -> Dictionary:
 			failed.append({"item": pet, "reason": err})
 			if seal_failed or err == WRITE_FAILED or err == SEAL_FAILED:
 				abort_reason = err
+	end_batch_save_cache()
 	var summary := batch_summary(false, true, succeeded.size(), failed.size(), first_reason)
 	return {
 		"ok": succeeded.size(),

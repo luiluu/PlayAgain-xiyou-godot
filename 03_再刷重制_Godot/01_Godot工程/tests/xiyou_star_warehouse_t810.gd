@@ -127,6 +127,9 @@ func _run() -> void:
 	await _test_input_isolation_and_cancel_chain()
 	await _test_pet_category_and_single_compat()
 	await _test_tianqi_and_rollback_unchanged()
+	await _test_t809_seam_integration()
+	await _test_gamepad_x_and_xk_typing_and_cursor_clamp()
+	await _test_async_batch_busy_and_double_accept_guard()
 	if windowed():
 		await _capture_screenshots()
 	_fresh_store()
@@ -455,9 +458,10 @@ func _test_input_isolation_and_cancel_chain() -> void:
 	check("typing.no_shortcuts_fired", page.mode == "search" and page.selected_count() == 0 and s.gear.size() == bag_before and closed_count[0] == 0,
 		[page.mode, page.selected_count(), s.gear.size(), closed_count[0]])
 
-	# Esc 退出搜索框回到 list，不关闭页面
+	# Esc 退出搜索框回到 list，不关闭页面（刚才打进来的 x/k 清空后再测后续导航链）
 	page._input(_key_ev(KEY_ESCAPE))
 	check("cancel.search_to_list", page.mode == "list" and closed_count[0] == 0, [page.mode, closed_count[0]])
+	page.clear_filters()
 
 	# F 进工具栏 → 打开部位选择弹层 → 取消退回工具栏 → 再取消退回列表
 	page._unhandled_input(_key_ev(KEY_F))
@@ -546,6 +550,231 @@ func _test_tianqi_and_rollback_unchanged() -> void:
 	check("tianqi.skin_unchanged", tq.skin != null and not tq._enhanced() and tq.tool_win == null and not tq.list_win.visible)
 	tq.queue_free()
 	await frames()
+
+
+## 7B. T809 接缝融合：见面礼拒存与原因提示、商店圣诞件可存、启封档拒取圣诞件
+func _test_t809_seam_integration() -> void:
+	_fresh_store()
+	var s := _new_xiyou_state()
+	var normal := _make_gear(s, "weapon", 2, "普通铁剑", 2, 10)
+	var shop_hat := XXmasGear.create(s, "armor", 8201)
+	s.gear.append(shop_hat)
+	var gift_hat := XXmasGear.create(s, "armor", 8201)
+	XXmasGear.mark_welcome_gift(gift_hat)
+	s.gear.append(gift_hat)
+	var worn_xmas := XXmasGear.create(s, "armor", 8201)
+	s.actors[1].equips[2] = worn_xmas
+
+	check("seam.can_deposit_rules",
+		XStarWarehouse.can_deposit_gear(s, normal)
+		and XStarWarehouse.can_deposit_gear(s, shop_hat)
+		and not XStarWarehouse.can_deposit_gear(s, gift_hat)
+		and not XStarWarehouse.can_deposit_gear(s, worn_xmas))
+
+	var page := XStarWarehouseScene.new()
+	page.save_mode = true
+	add_child(page)
+	await frames(2)
+
+	# 单独勾选见面礼：被拒并给出 deposit_block_reason 的明确提示
+	var toast_before := XToast.shown.size()
+	check("seam.select_welcome_gift_blocked", not page.toggle_select_item(gift_hat) and not page.is_selected(gift_hat))
+	var toasts := XToast.shown.slice(toast_before)
+	check("seam.select_welcome_gift_reason", toasts.has(XStarWarehouse.WELCOME_GIFT_BLOCKED), toasts)
+
+	# 全选当前：跳过见面礼，选中商店圣诞帽与普通铁剑
+	page.toggle_select_all_filtered()
+	check("seam.select_all_skips_gift_keeps_shop_xmas",
+		page.is_selected(normal) and page.is_selected(shop_hat) and not page.is_selected(gift_hat))
+	var dep := page.execute_batch()
+	check("seam.batch_deposit_ok", int(dep.ok) == 2 and int(dep.fail) == 0 and s.gear.has(gift_hat)
+		and XStarWarehouse.gear().any(func(e): return is_same(e, shop_hat)))
+	page.queue_free()
+	await frames()
+
+	# 启封档：can_withdraw_gear 对仓库里的圣诞装备必须返回 false
+	var tq := XState.new_game_blank()
+	tq.flags["tianqi"] = {"rules": 1, "difficulty": "jianxian"}
+	XState.current = tq
+	check("seam.tianqi_cannot_withdraw_xmas",
+		not XStarWarehouse.can_withdraw_gear(tq, shop_hat) and XStarWarehouse.can_withdraw_gear(tq, normal))
+
+
+func _parse_key(code: Key, unicode := 0) -> void:
+	var down := InputEventKey.new()
+	down.keycode = code
+	down.physical_keycode = code
+	down.unicode = unicode
+	down.pressed = true
+	Input.parse_input_event(down)
+	await frames(2)
+	var up := InputEventKey.new()
+	up.keycode = code
+	up.physical_keycode = code
+	up.unicode = unicode
+	up.pressed = false
+	Input.parse_input_event(up)
+	await frames(2)
+
+
+func _parse_joy_btn(btn: JoyButton) -> void:
+	var down := InputEventJoypadButton.new()
+	down.button_index = btn
+	down.pressed = true
+	Input.parse_input_event(down)
+	await frames(2)
+	var up := InputEventJoypadButton.new()
+	up.button_index = btn
+	up.pressed = false
+	Input.parse_input_event(up)
+	await frames(2)
+
+
+## 7C. 真实事件测试：P3-1 手柄 X 勾选、P3-2 搜索框打 x/k 不中断、P3-3 搜索后取消光标不落出列表
+func _test_gamepad_x_and_xk_typing_and_cursor_clamp() -> void:
+	_fresh_store()
+	XKeyMap.apply()
+	var s := _new_xiyou_state()
+	for i in range(60):
+		var nm := "孤品青锋剑" if i == 2 else ("普通铁剑%02d" % i)
+		_make_gear(s, "weapon", 2, nm, 2, 10)
+
+	# 挂载真实 XKeyRepeat（复现手柄 X → KEY_SHIFT 转换链路）
+	var rep := XKeyRepeat.new()
+	add_child(rep)
+	var page := XStarWarehouseScene.new()
+	page.save_mode = true
+	add_child(page)
+	await frames(3)
+
+	# P3-1：真实手柄 X 勾选与取消勾选
+	page.ok()
+	check("pad_x.in_list", page.mode == "list" and page.index == 0)
+	await _parse_joy_btn(JOY_BUTTON_X)
+	check("pad_x.selects_item", page.selected_count() == 1 and page.is_selected(page.data[0]), [page.selected_count(), page.index])
+	await _parse_joy_btn(JOY_BUTTON_X)
+	check("pad_x.unselects_item", page.selected_count() == 0, page.selected_count())
+
+	# P3-3 + P3-2 联合：先停在第 51 件 → 进搜索框 → 走真实按键输入 k、x、a（不中断编辑）→ 再搜孤品青锋 → Esc 回列表
+	page._select(51)
+	check("clamp.cursor_at_51", page.index == 51 and page.top > 0, [page.index, page.top])
+	page._enter_search("list")
+	await frames(2)
+	check("xk.editing_start", page.mode == "search" and page.search_edit.has_focus() and page.search_edit.is_editing())
+	await _parse_key(KEY_K, ord("k"))
+	await _parse_key(KEY_X, ord("x"))
+	await _parse_key(KEY_A, ord("a"))
+	check("xk.typing_uninterrupted",
+		page.search_edit.text == "kxa" and page.search_query == "kxa"
+		and page.mode == "search" and page.search_edit.has_focus() and page.search_edit.is_editing(),
+		[page.search_edit.text, page.search_query, page.mode, page.search_edit.has_focus(), page.search_edit.is_editing()])
+
+	# 改成搜「孤品青锋」（只剩 1 件）再按真实 Esc 取消回列表
+	page.search_edit.text = "孤品青锋"
+	page._on_search_text_changed("孤品青锋")
+	await frames(2)
+	check("clamp.filtered_to_1", page.data.size() == 1, page.data.size())
+	await _parse_key(KEY_ESCAPE, 0)
+	check("clamp.escape_back_in_bounds", page.mode == "list" and page.index == 0 and page.top == 0, [page.mode, page.index, page.top])
+	await _parse_key(KEY_UP, 0)
+	check("clamp.up_key_stays_valid", page.mode == "list" and page.index == 0 and page.top == 0, [page.mode, page.index, page.top])
+
+	page.queue_free()
+	rep.queue_free()
+	await frames(2)
+
+
+## 7D. P3-4 / P3-5：UI 分帧批量处理中提示＋输入锁定防连点＋连按确定不多存＋JSON 片段缓存等价性
+func _test_async_batch_busy_and_double_accept_guard() -> void:
+	_fresh_store()
+	var s := _new_xiyou_state()
+	var all_items := []
+	for i in range(25):
+		all_items.append(_make_gear(s, "weapon" if i % 2 == 0 else "armor", 2 if i % 2 == 0 else 4, "批量测试件%02d" % i, 4, 30))
+	var dep := XStarWarehouse.deposit_gear_batch(s, all_items)
+	check("async.setup_deposit_25", int(dep.ok) == 25 and XStarWarehouse.gear().size() == 25)
+
+	# 校验缓存模式与关闭缓存模式写出的仓库文件结构等价
+	var cached_parsed = JSON.parse_string(XSaveSeal.read_text(XStarWarehouse.path()))
+	XStarWarehouse.BATCH_SAVE_JSON_CACHE = false
+	XStarWarehouse._save()
+	var plain_parsed = JSON.parse_string(XSaveSeal.read_text(XStarWarehouse.path()))
+	XStarWarehouse.BATCH_SAVE_JSON_CACHE = true
+	check("async.json_cache_equivalent", cached_parsed == plain_parsed)
+
+	# 打开取出画面全选 → 打开确认窗 → 按确定启动分帧批量取出
+	var load := XStarWarehouseScene.new()
+	load.save_mode = false
+	add_child(load)
+	await frames(2)
+	load.ok()
+	load.toggle_select_all_filtered()
+	load.open_batch_confirm()
+	check("async.confirm_visible", load.mode == "confirm" and load.confirm_overlay.visible and load.confirm_btn_row.visible)
+
+	var done_res := []
+	load.batch_finished.connect(func(r): done_res.append(r))
+	load.ok()
+	check("async.busy_state_and_prompt",
+		load.is_batch_busy()
+		and load.confirm_overlay.visible
+		and not load.confirm_btn_row.visible
+		and load.confirm_title.text == XStarWarehouseScene.T_BUSY_TAKE_TITLE
+		and load.confirm_body.text.contains("处理中"),
+		[load.is_batch_busy(), load.confirm_title.text, load.confirm_body.text])
+
+	# 忙碌期间连发确定/取消：全部被拦截，不关闭确认窗也不误操作
+	load._input(_action_ev("ui_accept"))
+	load._unhandled_input(_action_ev("ui_accept"))
+	load._input(_action_ev("ui_cancel"))
+	load._unhandled_input(_action_ev("ui_cancel"))
+	check("async.busy_blocks_inputs", load.is_batch_busy() and load.confirm_overlay.visible)
+
+	for _step in range(180):
+		if not load.is_batch_busy():
+			break
+		await frames(1)
+	check("async.withdraw_25_finished",
+		not load.is_batch_busy()
+		and done_res.size() == 1
+		and int(done_res[0].ok) == 25
+		and int(done_res[0].fail) == 0
+		and s.gear.size() == 25
+		and XStarWarehouse.gear().is_empty()
+		and XStarWarehouse._pending.size() == 25
+		and not load.confirm_overlay.visible
+		and load.confirm_btn_row.visible,
+		[load.is_batch_busy(), done_res, s.gear.size(), XStarWarehouse._pending.size()])
+	load.queue_free()
+	await frames(2)
+
+	# P3-5：确认时连按两下确定，不能多存一件没选的装备
+	_fresh_store()
+	var s2 := _new_xiyou_state()
+	var five := []
+	for i in range(5):
+		five.append(_make_gear(s2, "weapon", 2, "连按件%d" % i, 2, 10))
+	var page := XStarWarehouseScene.new()
+	page.save_mode = true
+	add_child(page)
+	await frames(2)
+	page.ok()
+	for i in range(3):
+		page.toggle_select_item(five[i])
+	page.open_batch_confirm()
+	page.ok()
+	for _step in range(60):
+		if not page.is_batch_busy():
+			break
+		await frames(1)
+	# 刚结束立刻再发一次 ui_accept（模拟连按两下确定）
+	page._unhandled_input(_action_ev("ui_accept"))
+	await frames(2)
+	check("guard.double_accept_no_extra_deposit",
+		XStarWarehouse.gear().size() == 3 and s2.gear.size() == 2,
+		[XStarWarehouse.gear().size(), s2.gear.size()])
+	page.queue_free()
+	await frames(2)
 
 
 ## 8. 实机截图（5 张：存放、取出、筛选中、多选确认、空结果）
