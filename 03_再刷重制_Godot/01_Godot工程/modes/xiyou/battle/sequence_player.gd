@@ -554,7 +554,9 @@ func _play_results(list: Array) -> void:
 				# 倒下也算状态变化（MV 结算时附加了无法战斗状态，addedStateObjects 里有它）
 				# T766／T780 共用：紧凑多段中间段标 compact_hit 且无状态变化、不涉反击外层配对时，跳过冗余 7 帧空日志等待
 				var has_status: bool = not (l.added.is_empty() and l.removed.is_empty()) or bool(l.died)
-				if not (bool(l.get("compact_hit", false)) and not has_status and not counter_next and not after_hit_counter):
+				# T813：非天剑*唯一的紧凑段另带 quiet_status（加减的状态都没有提示文字，结果日志只空转），状态变化不挡紧凑（倒下仍挡）
+				var quiet: bool = XActionSequence.FEITIAN_COMPACT and bool(l.get("quiet_status", false)) and not bool(l.died)
+				if not (bool(l.get("compact_hit", false)) and (not has_status or quiet) and not counter_next and not after_hit_counter):
 					_push_results(has_status, not after_hit_counter, not counter_next)
 				if l.has("wait_after"):
 					methods.append(["wait", l.wait_after])  # 小猫剑圣段间 WAIT 6（XCat.cast）

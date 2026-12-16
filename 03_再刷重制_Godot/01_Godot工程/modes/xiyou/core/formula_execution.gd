@@ -3,6 +3,10 @@ extends XFormulaProgram
 ## The only privileged formula entry. Preview uses private battler copies and no real stream.
 ## Bounded debug diagnostics contain values only, never live battler references.
 static var diagnostics: Array = []
+## T813：status＝pure 的公式（读不写：没有 gain／addShield 等作用）求值时开 XActor 只读窗口（O-348 同一套，窗口里有写入照样当场作废），
+## 一条公式里读的几项能力值共用同一份技能表、特性表，不再每读一项各开各关重算一遍。效果型（effectful）公式不开。
+## 回退：PURE_READ_WINDOW = false（每读一项能力值各开各关窗口，同原来）。
+static var PURE_READ_WINDOW := true
 const DIAGNOSTIC_LIMIT := 128
 
 static func _unavailable(item: Dictionary, execute: bool, reason: String) -> Dictionary:
@@ -23,19 +27,20 @@ var resources: XResourceContext
 var _random: XRandomStream
 
 ## evalDamageFormula 的异化包装（逆骨）：公式求值期间压公式帧
-static func run_item(item: Dictionary, a: XBattler, b: XBattler, variables, switches := {}, execute := false, random: XRandomStream = null, resource_context: XResourceContext = null) -> Dictionary:
+## want_after（T813）：false＝不拍结果里的 after（双方事后快照）；战斗结算 XBattleLogic._formula_raw 只读 value／diagnostic，不要它
+static func run_item(item: Dictionary, a: XBattler, b: XBattler, variables, switches := {}, execute := false, random: XRandomStream = null, resource_context: XResourceContext = null, want_after := true) -> Dictionary:
 	var guyu = XGuyu.formula(item, a, b, true)  # 谷雨 evalDamageFormula 包装（异化之外）：治疗按最大生命比例、绽放与终结按威力
 	if guyu != null:
 		return {"available": true, "value": float(guyu), "diagnostic": "", "effectJournal": [], "results": {}, "executed": execute}
 	XAlienBattle.push_formula(item, a, b, true)
 	XHubris.push_formula(item, a, b)  # 狂妄 evalDamageFormula 包装：物理（类型 1／5）公式里目标物防打折
-	var out := _run_item(item, a, b, variables, switches, execute, random, resource_context)
+	var out := _run_item(item, a, b, variables, switches, execute, random, resource_context, want_after)
 	XHubris.pop_formula()
 	XAlienBattle.pop_formula()
 	return out
 
 
-static func _run_item(item: Dictionary, a: XBattler, b: XBattler, variables, switches := {}, execute := false, random: XRandomStream = null, resource_context: XResourceContext = null) -> Dictionary:
+static func _run_item(item: Dictionary, a: XBattler, b: XBattler, variables, switches := {}, execute := false, random: XRandomStream = null, resource_context: XResourceContext = null, want_after := true) -> Dictionary:
 	var program: Dictionary = item.get("damage", {}).get("formulaProgram", {})
 	var status := str(program.get("status", "unsupported"))
 	if str(item.get("damage", {}).get("formula", "")).begins_with("CodexHeartsteel.damage("):  # 巨人吞噬 10227／10228（XHeartsteel.formula）
@@ -104,10 +109,16 @@ static func _run_item(item: Dictionary, a: XBattler, b: XBattler, variables, swi
 	if second != first:
 		vm.resources.labels[second] = "b"
 	var context := {"v": variables, "s": switches}
+	var windowed := PURE_READ_WINDOW and status == "pure"
+	if windowed:
+		XActor.read_begin()  # T813：纯公式只读双方，整条公式共用一个只读窗口（物攻、魔攻、暴击不再各自重算技能表、特性表）
 	var out := vm._run(program, context, int(item.damage.type), {})
+	if windowed:
+		XActor.read_end()
 	out.effectJournal = vm.resources.journal
 	out.results = {"a": vm.resources.result(first).duplicate(true), "b": vm.resources.result(second).duplicate(true)}
-	out.after = {"a": vm.resources.snapshot(first), "b": vm.resources.snapshot(second)}
+	if want_after:
+		out.after = {"a": vm.resources.snapshot(first), "b": vm.resources.snapshot(second)}
 	out.executed = execute
 	if bool(out.get("available", true)):  # R1 P3-1：公式求值失败（不可用）的不换
 		out.value = XTianqiBase.skill_formula(item, a, b, float(out.value))  # 天启篇期四（ABS_SKILL）：技能固定回复／吸取的底数换成对象上限的整数百分比（abs_rescale.json；关着、西游档原样）
