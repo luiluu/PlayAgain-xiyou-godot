@@ -360,6 +360,7 @@ func _run_logic_long(label: String, party_ids: Array, hs_idx: Array, stacks: int
 	var turn_sum := 0.0
 	var turn_cnt := 0
 	var max_turn_ms := 0.0
+	var recent := []  # 最近 10 回合耗时；取最小值，机器上有别的车道抢 CPU 时也能看出是否越挂越慢
 	var last_turn := 0
 	var exit_reason := "max_turn"
 
@@ -420,6 +421,9 @@ func _run_logic_long(label: String, party_ids: Array, hs_idx: Array, stacks: int
 		var ref_delta := XResourceContext.refresh_total - ref_before
 		last_turn = logic.turn
 		turn_sum += turn_ms
+		recent.append(turn_ms)
+		if recent.size() > 10:
+			recent.pop_front()
 		turn_cnt += 1
 		if turn_ms > max_turn_ms:
 			max_turn_ms = turn_ms
@@ -445,6 +449,7 @@ func _run_logic_long(label: String, party_ids: Array, hs_idx: Array, stacks: int
 				"turn": logic.turn,
 				"setup_ms": setup_ms if logic.turn == 1 else -1.0,
 				"turn_ms": turn_ms,
+				"min10_ms": recent.min(),
 				"start_ms": start_ms,
 				"decide_ms": snappedf(dec_us / 1000.0, 0.02),
 				"act_ms": snappedf(act_us / 1000.0, 0.02),
