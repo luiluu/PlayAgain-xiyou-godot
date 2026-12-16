@@ -2006,29 +2006,26 @@ class SkillOverridesPhase2GuardT646Tests(unittest.TestCase):
     def test_real_table_passes(self):
         self.assertEqual(chk.skill_overrides_rules(self.t), [])
 
-    def test_f31_pending_reason_keep_and_segments_guarded(self):
-        # F31 (929/3801) 改待判原因 → 必须拦
+    def test_f31_d438_aoe_major_and_segments_guarded(self):
+        # F31 (929/3801) 按 D438 改全体大招 4 段：改单目标 scope=1 → 必须拦
         t1 = copy.deepcopy(self.t)
-        t1['by_enemy']['929']['3801']['reason'] = 'role_condition'
-        t1['review_queue']['focus_sequence'].remove(['by_enemy', '929', 3801])
-        t1['review_queue'].setdefault('role_condition', []).append(['by_enemy', '929', 3801])
+        t1['by_enemy']['929']['3801']['target'] = {'scope': 1, 'mode': 'original', 'group_pct': 100, 'random_can_repeat': False}
         bad1 = chk.skill_overrides_rules(t1)
-        self.assertTrue(any('by_enemy.929.3801' in x and '31 层集火' in x for x in bad1), bad1)
+        self.assertTrue(any('by_enemy.929.3801' in x and '31 层轮回绝境' in x for x in bad1), bad1)
 
-        # F31 (929/3801) 改 kind=keep（仍保留 guardian_floor/focus_ref）→ 必须拦
+        # F31 (929/3801) 改 kind=keep → 必须拦
         t2 = copy.deepcopy(self.t)
         row2 = t2['by_enemy']['929']['3801']
         row2['kind'] = 'keep'
-        row2.pop('reason', None)
-        t2['review_queue']['focus_sequence'].remove(['by_enemy', '929', 3801])
+        row2.pop('role', None)
         bad2 = chk.skill_overrides_rules(t2)
-        self.assertTrue(any('by_enemy.929.3801' in x and '31 层集火' in x for x in bad2), bad2)
+        self.assertTrue(any('by_enemy.929.3801' in x and '31 层轮回绝境' in x for x in bad2), bad2)
 
         # F31 (929/3801) 改段数为 7 → 必须拦
         t3 = copy.deepcopy(self.t)
-        t3['by_enemy']['929']['3801']['segments'] = {'mode': 'original', 'count': 7}
+        t3['by_enemy']['929']['3801']['segments'] = {'mode': 'equal', 'count': 7}
         bad3 = chk.skill_overrides_rules(t3)
-        self.assertTrue(any('by_enemy.929.3801' in x and '31 层集火' in x for x in bad3), bad3)
+        self.assertTrue(any('by_enemy.929.3801' in x and '31 层轮回绝境' in x for x in bad3), bad3)
 
     def test_f30_f32_f33_focus_kind_role_and_segments_guarded(self):
         for eid, sid, fl in (('538', '3798', 30), ('929', '3798', 32), ('930', '3798', 33)):
@@ -2129,7 +2126,7 @@ class EnemyLineT607Tests(unittest.TestCase):
 
 
 class BossMechanicsT610Tests(unittest.TestCase):
-    """T610（E4＋R1 返修）：8111 cast_target 待拍板、成长招分项记账、D299 吸血、现行实扣对齐、mechanic_heal 与 P3 已定项守卫。"""
+    """T610（E4＋R1＋D436～D439 拍板）：到点秒杀警告与彩蛋、D437 撤 cast_target 调低多段、D438 轮回绝境全体大招、D439 扣最大蓝TP 20% 守卫。"""
 
     def setUp(self):
         self.el = json.loads((chk.DATA_DIR / 'enemy_line.json').read_text(encoding='utf-8'))
@@ -2138,46 +2135,64 @@ class BossMechanicsT610Tests(unittest.TestCase):
     def test_real_tables_pass_and_e4_entries_present(self):
         self.assertEqual(chk.enemy_line_rules(self.el), [])
         self.assertEqual(chk.skill_overrides_rules(self.ovr), [])
-        # P2-4：8111/1460 cast_target 标为待Kyo拍板的新机制提案
-        self.assertEqual(self.el['mechanics']['addon_states']['1460']['per'], 'cast_target')
-        self.assertIn('待Kyo', self.el['mechanics']['addon_states']['1460']['status'])
+        # D437：8111/1460 撤掉 cast_target 恢复按段，守层者多段大招调低至 minor 150
+        self.assertNotIn('per', self.el['mechanics']['addon_states']['1460'])
+        self.assertEqual(self.el['mechanics']['addon_states']['1460'].get('decision_ref'), 'D437')
+        for sid in ('6101', '771', '2353', '2654'):
+            self.assertEqual(self.ovr['by_battle_grade']['guardian'][sid]['role'], 'minor')
+            self.assertEqual(self.ovr['by_battle_grade']['guardian'][sid]['power_pct'], 150)
+        # D436：303 秃头男彩蛋排除、983/8203 警告配置、8208 照原版开场提示
+        self.assertIn('303', self.el['mechanics']['easter_egg_excluded'])
+        self.assertEqual(self.el['mechanics']['enrage_warnings']['983']['warn_turn'], 9)
+        self.assertEqual(self.el['mechanics']['enrage_warnings']['8203']['warn_turn'], 19)
+        self.assertEqual(self.el['mechanics']['enrage_warnings']['8208']['mode'], 'original_opening_hint')
+        for sid in ('983', '1692', '8203', '8208'):
+            self.assertEqual(self.ovr['default'][sid]['kind'], 'keep')
+            self.assertEqual(self.ovr['default'][sid]['decision_ref'], 'D436')
+        # D438：轮回绝境照旧打全队，按全体大招 4 段
+        for sid in ('3801', '4082', '4100', '4118', '4357'):
+            r = self.ovr['default'][sid]
+            self.assertEqual((r['kind'], r['role'], r['target']['scope'], r['segments']['count']), ('direct', 'major', 2, 4))
+        for eid in ('530', '532', '535', '929'):
+            r = self.ovr['by_enemy'][eid]['3801']
+            self.assertEqual((r['kind'], r['role'], r['target']['scope'], r['segments']['count']), ('direct', 'major', 2, 4))
+        # D439：6 招抽蓝改扣目标最大蓝 20%，净化之雷 857/4013 改扣目标最大蓝/TP 各 20%
+        for sid in ('500', '550', '853', '977', '4012', '4152'):
+            r = self.ovr['default'][sid]
+            self.assertEqual(r['kind'], 'mechanic_resource')
+            self.assertEqual(r['resource']['mp_max_pct'], 20)
+        for sid in ('857', '4013'):
+            rd = self.ovr['default'][sid]['side_effects']['resource_drain']
+            self.assertEqual((rd['mp_max_pct'], rd['tp_max_pct']), (20, 20))
         # P2-1：6104 仅加 mhp，6106/6056 含 mhp 与 atk/mat
         self.assertEqual(self.el['mechanics']['growth_skills']['6104']['affects'], ['mhp'])
         self.assertIn('atk', self.el['mechanics']['growth_skills']['6106']['affects'])
         self.assertIn('mhp', self.el['mechanics']['growth_skills']['6056']['affects'])
         # D299 吸血留待定
         self.assertIsNone(self.el['mechanics']['lifesteal']['pct'])
-        # P2-2：对照启封现行实扣——5557 降到 15%，8202/8203/8208 撤回待定，10527 改直伤，10503/10504/8206/8207 标设计改动
-        self.assertEqual(self.ovr['default']['857']['kind'], 'mechanic_hp')
+        # P2-2：5557=15%，8202 仍待定，10527 改直伤，10503/10504/8206/8207 标设计改动
         self.assertEqual(self.ovr['default']['5557']['hp']['cap_per_target_cast_pct'], 15)
-        self.assertEqual(self.ovr['default']['8203']['kind'], 'pending')
-        self.assertEqual(self.ovr['default']['8208']['kind'], 'pending')
         self.assertEqual(self.ovr['by_enemy']['960']['8202']['kind'], 'pending')
         self.assertEqual(self.ovr['default']['10527']['kind'], 'direct')
         for sid in ('10503', '10504', '8207'):
             self.assertTrue(self.ovr['default'][sid].get('design_change'))
             self.assertTrue(self.ovr['default'][sid].get('live_tianqi_ref'))
         self.assertTrue(self.ovr['by_enemy']['961']['8206'].get('design_change'))
-        # P3：已定掉的敌人恒假条件序列、纯 actors 全体、4.4 回复与成长
-        self.assertEqual(self.ovr['default']['372']['kind'], 'direct')
+        # P3：已定掉项
         self.assertEqual(self.ovr['default']['372']['segments']['count'], 5)
-        self.assertEqual(self.ovr['default']['454']['kind'], 'direct')
-        self.assertEqual(self.ovr['default']['2662']['kind'], 'direct')
         self.assertEqual(self.ovr['default']['2662']['target']['scope'], 2)
-        self.assertEqual(self.ovr['default']['771']['segments']['count'], 5)
         self.assertEqual(self.ovr['default']['3570']['kind'], 'mechanic_heal')
-        self.assertIsNone(self.ovr['default']['3570']['heal']['pct'])
-        self.assertEqual(self.ovr['default']['6106']['reason'], 'growth_account')
-        self.assertEqual(self.ovr['default']['6056']['reason'], 'growth_account')
 
     def test_enemy_line_mechanics_bad_cases_blocked(self):
+        # D437：再写回 cast_target 必须拦
         t1 = copy.deepcopy(self.el)
-        t1['mechanics']['addon_states']['1460']['per'] = 'per_turn'
+        t1['mechanics']['addon_states']['1460']['per'] = 'cast_target'
         self.assertTrue(any('addon_states.1460' in x for x in chk.enemy_line_rules(t1)))
 
+        # D436：警告回合算错必须拦
         t1b = copy.deepcopy(self.el)
-        t1b['mechanics']['addon_states']['1460']['status'] = '已改'
-        self.assertTrue(any('addon_states.1460.status' in x for x in chk.enemy_line_rules(t1b)))
+        t1b['mechanics']['enrage_warnings']['983']['warn_turn'] = 8
+        self.assertTrue(any('enrage_warnings.983' in x for x in chk.enemy_line_rules(t1b)))
 
         t2 = copy.deepcopy(self.el)
         t2['mechanics']['growth_skills']['6104']['heal_pct'] = 150
@@ -2215,6 +2230,10 @@ class BossMechanicsT610Tests(unittest.TestCase):
         o5 = copy.deepcopy(self.ovr)
         o5['default']['10503'].pop('live_tianqi_ref', None)
         self.assertTrue(any('default.10503.design_change' in x for x in chk.skill_overrides_rules(o5)))
+
+        o6 = copy.deepcopy(self.ovr)
+        o6['default']['500']['resource']['mp_max_pct'] = 0
+        self.assertTrue(any('default.500.resource' in x for x in chk.skill_overrides_rules(o6)))
 
 
 class RunewordsCheckTest(unittest.TestCase):

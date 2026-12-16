@@ -329,8 +329,7 @@ static func _first_use(traj: Dictionary, skill: String) -> int:
 
 
 ## 一次选中（整招对这一人，所有段）的期望实扣：招直伤 ＋ 附伤（t＝第几回合，0 起；附伤按那回合已上身概率，t<0 按已上身）
-## E4（T610）：addon.per == "cast_target" 时每招对同一目标只触发 1 次附伤（多段平分，消除 29 层 3798 七段等倍乘越线）；
-## 缺省或 "segment" 照原版按段触发（保持 T607 手算例 4 兼容）。双攻 stat=="atk_mat" 按物魔比拆成两部分各过对应防。
+## D437（Kyo 12-16）：轮回困难附伤不改，维持按每命中一段触发（撤掉 cast_target 新机制提案）；双攻 stat=="atk_mat" 按物魔比拆成两部分各过对应防。
 static func hit_damage(traj: Dictionary, sk: Dictionary, x: int, tgt: Dictionary, power_override := -1, t := -1) -> float:
 	var st := stats_of(x, int(traj.get("phi_atk", 50)))
 	var stat_name := str(sk.get("stat", "atk"))
@@ -351,9 +350,7 @@ static func hit_damage(traj: Dictionary, sk: Dictionary, x: int, tgt: Dictionary
 		var dkey := "mdf" if stat_name == "mat" else "def"
 		var pr := 1.0 if hit == "true" else pass_rate(a, float(tgt.get(dkey, 0)))
 		main = power / 100.0 * a * pr * take
-	var ad_per := str(traj.get("addon", {}).get("per", "segment"))
-	var seg_mult := 1.0 if ad_per == "cast_target" else float(sk.get("segments", 1))
-	return (main + seg_mult * _addon(traj, st, t)) * hitp
+	return (main + float(sk.get("segments", 1)) * _addon(traj, st, t)) * hitp
 
 
 static func _mult(u: Dictionary, t: int) -> float:
@@ -754,7 +751,11 @@ static func shadow_report(logic, s: XState) -> Dictionary:
 			old[PARAM_KEYS[p]] = roundi(e.param(p))
 		var nm := str(e.data().get("name", ""))
 		var td := tier_of_name(nm, XEnemy.boss_id(e.enemy_id))
-		if not e.horseman.is_empty():
+		var ee_tab: Dictionary = table().get("mechanics", {}).get("easter_egg_excluded", {})
+		if ee_tab.has(str(e.enemy_id)):
+			var ee_info: Dictionary = ee_tab[str(e.enemy_id)]
+			td = {"tier": "horseman", "mods": [], "flags": ["彩蛋首领排除统一线（%s：%s）" % [str(ee_info.get("ref", "D436")), str(ee_info.get("reason", "彩蛋不改"))]]}
+		elif not e.horseman.is_empty():
 			td = {"tier": "horseman", "mods": [], "flags": ["特殊战（骑士／鸿钧／影子等）第一轮不进线"]}
 		var row := {"idx": i, "id": e.enemy_id, "name": nm, "hidden": e.hidden, "tier": td.tier, "mods": td.mods, "old": old, "new": null, "flags": td.flags.duplicate()}
 		for fl in td.flags:
@@ -1487,9 +1488,7 @@ static func build_traj(logic, e: XEnemy, idx: int, tier: String, f: int, dkey: S
 		for st in mech_state.get("addon_states", {}):
 			var ad: Dictionary = mech_state.addon_states[st]
 			if int(ad.get("skill", 0)) == sid:
-				var ad_per := str(ad.get("per", "segment"))
-				var old_per := str(ad.get("old_per", ad_per))
-				traj.addon = {"atk": int(ad.get("atk", 0)), "mat": int(ad.get("mat", 0)), "per": ad_per}
+				traj.addon = {"atk": int(ad.get("atk", 0)), "mat": int(ad.get("mat", 0))}
 				# R2：附伤状态由这招自身附加，按它真实施放的回合入账（842＝1 时首回合不放 8111，第 3 回合周期页才上身）
 				var aw: Array = []
 				var miss := 1.0
@@ -1507,15 +1506,11 @@ static func build_traj(logic, e: XEnemy, idx: int, tier: String, f: int, dkey: S
 					var eff_dr := float(dr) * avg_w
 					if eff_dr > 0.0:
 						lin.dr.append(eff_dr)
-				var ad_status := str(ad.get("status", ""))
-				var mc_status := ("%s（新机制提案）" % ad_status) if (ad_per == "cast_target" and not ad_status.is_empty()) else ("待Kyo拍板（新机制提案）" if ad_per == "cast_target" else "沿用按段")
-				if ad_per == "cast_target":
-					flags.append("ST%s（招 %d）per=cast_target 为新机制提案（%s，现行引擎仍按段触发，生效需改战斗代码）" % [str(st), sid, ad_status if not ad_status.is_empty() else "待Kyo拍板"])
 				mech_compare.append({
 					"skill": sid, "name": str(XDB.rec("Skills", sid).get("name", "")),
-					"old": "ST%s 每段附伤(atk+mat)（%s），免伤%s%%" % [str(st), old_per, str(dr)],
-					"new": ("ST%s 提案改每招单目标1次附伤（%s，生效需改引擎），有效免伤%.1f%%（上身权重%.2f）" if ad_per == "cast_target" else "ST%s 按段附伤（%s），有效免伤%.1f%%（上身权重%.2f）") % [str(st), ad_per, float(dr) * avg_w if dr != null else 0.0, avg_w],
-					"status": mc_status
+					"old": "ST%s 每段附伤(atk+mat)，免伤%s%%" % [str(st), str(dr)],
+					"new": "ST%s 维持按段附伤(D437不改引擎，多段招在覆盖表调低)，有效免伤%.1f%%（上身权重%.2f）" % [str(st), float(dr) * avg_w if dr != null else 0.0, avg_w],
+					"status": "已定(D437维持按段)"
 				})
 		if sid in XGuardianRework.GROWTH_SKILLS and not growth_tab.has(str(sid)):
 			flags.append("成长招 %d 未登记在 mechanics.growth_skills，不进轨迹" % sid)
@@ -1555,9 +1550,50 @@ static func build_traj(logic, e: XEnemy, idx: int, tier: String, f: int, dkey: S
 			var rdr = row.get("side_effects", {}).get("resource_drain_review", null)
 			if rdr != null:
 				flags.append("招 %d %s" % [sid, str(rdr)])
+			var rd = row.get("side_effects", {}).get("resource_drain", null)
+			if rd is Dictionary:
+				flags.append("招 %d 资源扣除已按 %s 改写：目标最大MP -%d%%、最大TP -%d%%" % [sid, str(rd.get("decision_ref", "D439")), int(rd.get("mp_max_pct", 0)), int(rd.get("tp_max_pct", 0))])
 			var idr = row.get("side_effects", {}).get("instant_death_review", null)
 			if idr != null:
 				flags.append("招 %d %s" % [sid, str(idr)])
+			continue
+		if kind == "mechanic_resource":
+			var res_d: Dictionary = row.get("resource", {})
+			var mp_p := int(res_d.get("mp_max_pct", 0))
+			var tp_p := int(res_d.get("tp_max_pct", 0))
+			var dref := str(row.get("decision_ref", "D439"))
+			flags.append("招 %d 资源扣除已按 %s 改写：扣目标最大MP %d%%（TP %d%%）" % [sid, dref, mp_p, tp_p])
+			mech_compare.append({
+				"skill": sid, "name": str(sk_rec.get("name", "")),
+				"old": str(sk_rec.get("damage", {}).get("formula", "")).left(60),
+				"new": "%s 资源扣除：扣目标最大MP %d%%、最大TP %d%%" % [dref, mp_p, tp_p],
+				"status": "已按%s改写" % dref
+			})
+			continue
+		if kind == "keep":
+			var ew_tab: Dictionary = mech_state.get("enrage_warnings", {})
+			if ew_tab.has(str(sid)) or row.has("enrage_warning"):
+				var ew: Dictionary = ew_tab.get(str(sid), row.get("enrage_warning", {}))
+				var ew_mode := str(ew.get("mode", ""))
+				var dref := str(ew.get("ref", row.get("decision_ref", "D436")))
+				if ew_mode == "shadow_config":
+					var wt := int(ew.get("warn_turn", 0))
+					var tt := int(ew.get("trigger_turn", 0))
+					flags.append("招 %d（%s）保留到点秒杀：第 %d 回合影子醒目警告（第 %d 回合触发；界面提示另记待办）" % [sid, dref, wt, tt])
+					mech_compare.append({
+						"skill": sid, "name": str(sk_rec.get("name", "")),
+						"old": "原到点秒杀无警告（第%d回合触发）" % tt,
+						"new": "%s 保留到点秒杀＋第%d回合警告配置（%s；界面提示另记待办）" % [dref, wt, str(ew.get("warning_text", ""))],
+						"status": "已定(%s保留+影子警告)" % dref
+					})
+				elif ew_mode == "original_opening_hint":
+					flags.append("招 %d（%s）照原版保留（已有开场三段削蓝提示）" % [sid, dref])
+					mech_compare.append({
+						"skill": sid, "name": str(sk_rec.get("name", "")),
+						"old": "原即死机制（MP>=80%+开场三段提示）",
+						"new": "%s 照原版保留开场提示与机制" % dref,
+						"status": "已定(%s照原版保留)" % dref
+					})
 			continue
 		if kind == "mechanic_heal":
 			var h_d: Dictionary = row.get("heal", {})
@@ -1755,10 +1791,18 @@ static func shadow_mech_compare(enemy_id: int, tier: String, skill_id: int) -> D
 			out["removed_formula_inputs"] = row.removed_formula_inputs
 	elif kind == "mechanic_heal":
 		out["heal"] = row.get("heal", {})
+	elif kind == "mechanic_resource":
+		out["resource"] = row.get("resource", {})
 	elif kind == "pending":
 		out["reason"] = str(row.get("reason", ""))
 	elif kind == "keep":
 		out["reason"] = str(row.get("reason", ""))
+		if row.has("enrage_warning"):
+			out["enrage_warning"] = row.enrage_warning
+	if row.has("decision_ref"):
+		out["decision_ref"] = str(row.get("decision_ref", ""))
+	if row.get("side_effects", {}).has("resource_drain"):
+		out["resource_drain"] = row.side_effects.resource_drain
 	if row.has("design_change"):
 		out["design_change"] = bool(row.get("design_change", false))
 	if row.has("live_tianqi_ref"):

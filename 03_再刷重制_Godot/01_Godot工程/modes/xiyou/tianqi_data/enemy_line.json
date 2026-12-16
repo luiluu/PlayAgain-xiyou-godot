@@ -2,7 +2,7 @@
   "version": 1,
   "mode": "shadow",
   "_note": "T607（E1）敌人数值统一线基建：XTianqiEnemyLine 读这张表，只在启封档（XTianqi.active）且 XTianqiEnemyLine.ENABLED 为真时跑影子估算，结果只进日志／报告，不改任何敌人数值。依据：设计稿 天启篇_敌人数值统一线_v0.2.2 第二、三节，D297（第十节一致项照推荐）、D298（22 层 D257 调低数待测）、D299（吸血按每回合最大生命%）。所有系数都是整数%（附则 E）；起点数，没量（E2 量基准、E5 试点）。",
-  "source": "T607／T610（E1＋E4），敌人数值统一线 v0.2.2 §2.2～2.9、§3.2～3.4、§4.4、§6.3；D297～D299、D337",
+  "source": "T607／T610（E1＋E4），敌人数值统一线 v0.2.2 §2.2～2.9、§3.2～3.4、§4.4、§6.3；D297～D299、D337、D436～D439",
   "pilot_floors": [
     22,
     29
@@ -351,11 +351,55 @@
       "1460": {
         "atk": 100,
         "mat": 100,
-        "per": "cast_target",
-        "old_per": "segment",
         "skill": 8111,
-        "status": "待Kyo拍板",
-        "note": "E4（T610）新机制提案（待 Kyo 拍板，非 §4.4 已定改写）：8111 轮回模式·平衡伤害上的 1460 轮回困难；现行战斗引擎（state_effects.gd user_param_damage）与设计稿 §2.6.5 均为每命中一段触发（old_per=segment），导致 29 层 3798 七段集火附伤倍乘越线。本提案建议改按每招对同一目标计一次（cast_target），生效需改战斗引擎，影子保留 segment／cast_target 双口径对照。"
+        "decision_ref": "D437",
+        "note": "D437（Kyo 12-16 事项 73）：轮回困难附伤不改，撤掉 cast_target 新机制提案，恢复原样按每命中一段触发；多段招在覆盖表 skill_overrides.json 里自行调低"
+      }
+    },
+    "easter_egg_excluded": {
+      "303": {
+        "name": "秃头男",
+        "ref": "D436",
+        "reason": "彩蛋首领不进统一线（一拳超人梗，原样保留不改）"
+      }
+    },
+    "enrage_warnings": {
+      "983": {
+        "enemy_ids": [
+          218
+        ],
+        "name": "魔星降世",
+        "trigger_turn": 10,
+        "warn_turn": 9,
+        "lead_turns": 1,
+        "ref": "D436",
+        "mode": "shadow_config",
+        "warning_text": "恶魔城主正在蓄力「魔星降世」，下回合将释放灭团攻击！",
+        "ui_todo": "界面醒目警告弹窗另记待办，本单仅做影子输出与配置"
+      },
+      "8203": {
+        "enemy_ids": [
+          960
+        ],
+        "name": "神·金之陨",
+        "trigger_turn": 20,
+        "warn_turn": 19,
+        "lead_turns": 1,
+        "ref": "D436",
+        "mode": "shadow_config",
+        "warning_text": "神·金之巨人即将完成充能，下回合将释放「神·金之陨」！",
+        "ui_todo": "界面醒目警告弹窗另记待办，本单仅做影子输出与配置"
+      },
+      "8208": {
+        "enemy_ids": [
+          961
+        ],
+        "name": "魇眼之魔眼的终视",
+        "trigger_condition": "MP>=80%",
+        "lead_turns": 0,
+        "ref": "D436",
+        "mode": "original_opening_hint",
+        "note": "照原版保留开场 troop P2 三段削蓝提示，不改原机制"
       }
     },
     "dr_states": {

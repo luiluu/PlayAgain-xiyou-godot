@@ -1,12 +1,11 @@
 extends Node
-## 【小A·T610（E4＋R1 返修）】敌人统一线 E4 首领机制改写（启封，影子模式）。
+## 【小A·T610（E4＋R1＋D436～D439 拍板）】敌人统一线 E4 首领机制改写（启封，影子模式）。
 ## 验收覆盖：
-## 1. 逐只核对全部 E4/R1 覆盖行＋93 招 D299 吸血口径＋P2-2 实扣对齐（5557→15%、8202/8203/8208 撤回待定、10527→直伤、10503/10504/8206/8207 标设计改动）＋P3 已定项（372/454/2662/771/3570 等）。
-## 2. 29 层太白金星 8111/1460 附伤 × 3798 最后通牒 7 段：旧 per="segment" 超 40% 集火线（m=1 标超额），
-##    提案 per="cast_target" 每招对同一目标只计 1 次附伤，集火系数 m 正常反解，且显式标「待Kyo拍板（新机制提案）」（P2-4）。
-## 3. P2-1 成长招分项记账：6104 仅加最大生命（不乘出伤，最大生命层数＋回血并进耐久账）；6106/6056 攻魔进出伤倍率、最大生命层数＋回血进耐久账；1460 免伤按真实上身回合折算。
-## 4. D299 吸血与 §4.4 mechanic_heal 回复：默认 pct=null（按 D337 不估强度，输出待定＋3.2 上限参考）；给定 pct 时计入耐久与新旧对照。
-## 5. §4.4 mechanic_hp 生命% 招单目标整招封顶与影子入账对照（含 857 30%、5557 15%、10542/10543/10550）。
+## 1. D436：31F 超级首领（8203/8208）与恶魔城主（983）保留到点秒人＋前一回合影子警告配置（983 第 9 回合、8203 第 19 回合；8208 照原版开场提示；界面提示另记待办），秃头男（E303/S1692）彩蛋排除统一线。
+## 2. D437：8111/1460 撤掉 cast_target 新机制提案恢复原按段触发；多段招在覆盖表 by_battle_grade.guardian（6101/771/2353/2654）调低至 minor 150%。
+## 3. D438：轮回绝境全系（3801/4082/4100/4118/4357 及守层者 530/532/535/929）照旧打全队，按全体大招 4 段（major 250%、scope=2）。
+## 4. D439：灵狼祭祀等 6 招抽蓝（500/550/853/977/4012/4152）改扣目标最大 MP 20%（mechanic_resource），净化之雷（857/4013）改扣目标最大 MP/TP 各 20%。
+## 5. P2-1 成长招分项记账（6104 不乘出伤，三招 mhp 层＋回血进耐久）＋P2-2 实扣对齐＋D299 吸血 93 招＋P3 已定项。
 ## 6. 开关关时启封零变化（八维＋当前血逐只相等、last_report 为空）＆西游档零改动（开开关也不跑、八维逐只相等）。
 
 const L := preload("res://modes/xiyou/core/tianqi_enemy_line.gd")
@@ -167,31 +166,56 @@ func _verify_overrides() -> void:
 			and (not expect_dc or not str(r.get("live_tianqi_ref", "")).is_empty())
 			and r.side_effects_preserved, r)
 
-	# 4b. P3 已定掉的敌人恒假条件序列、纯 actors 全体序列、4.4 回复（mechanic_heal）
+	# 4b. P3 已定掉项 ＋ D437 守层者多段调低（by_battle_grade.guardian）＋ D438 轮回绝境全体大招 ＋ D436 到点秒杀/彩蛋 ＋ D439 扣最大蓝TP 20%
 	var r_d372 := L.shadow_mech_compare(1, "boss", 372)
 	var r_d454 := L.shadow_mech_compare(1, "boss", 454)
 	var r_d2662 := L.shadow_mech_compare(1, "boss", 2662)
-	var r_d771 := L.shadow_mech_compare(121, "guardian", 771)
+	var r_d771_g := L.shadow_mech_compare(121, "guardian", 771)
+	var r_d6101_g := L.shadow_mech_compare(533, "guardian", 6101)
+	var r_d2654_g := L.shadow_mech_compare(535, "guardian", 2654)
 	var r_d3570 := L.shadow_mech_compare(529, "guardian", 3570)
 	_check("p3.default_372_5seg_direct", r_d372.kind == "direct" and int(r_d372.segments) == 5 and str(r_d372.role) == "minor", r_d372)
 	_check("p3.default_454_1seg_direct", r_d454.kind == "direct" and int(r_d454.segments) == 1, r_d454)
 	_check("p3.default_2662_aoe_1seg", r_d2662.kind == "direct" and int(r_d2662.segments) == 1 and int(ovr.default["2662"].target.scope) == 2, r_d2662)
-	_check("p3.default_771_aoe_5seg", r_d771.kind == "direct" and int(r_d771.segments) == 5 and int(ovr.default["771"].target.scope) == 2, r_d771)
+	_check("d437.guardian_771_lowered_minor_150", r_d771_g.kind == "direct" and str(r_d771_g.role) == "minor" and int(r_d771_g.power_pct) == 150 and int(r_d771_g.segments) == 5 and str(r_d771_g.get("decision_ref", "")) == "D437", r_d771_g)
+	_check("d437.guardian_6101_lowered_minor_150", r_d6101_g.kind == "direct" and str(r_d6101_g.role) == "minor" and int(r_d6101_g.power_pct) == 150 and int(r_d6101_g.segments) == 3 and str(r_d6101_g.get("decision_ref", "")) == "D437", r_d6101_g)
+	_check("d437.guardian_2654_lowered_minor_150", r_d2654_g.kind == "direct" and str(r_d2654_g.role) == "minor" and int(r_d2654_g.power_pct) == 150 and int(r_d2654_g.segments) == 5 and str(r_d2654_g.get("decision_ref", "")) == "D437", r_d2654_g)
 	_check("p3.default_3570_mechanic_heal", r_d3570.kind == "mechanic_heal" and r_d3570.get("heal", {}).get("pct") == null and str(r_d3570.get("heal", {}).get("tier_cap_ref", "")) == "3.2", r_d3570)
 
-	# 5. 仍留待定的高危项（含 P2-2 撤回的 8202/8203/8208、实测误打己方 2428/3967/4332、不虚构预告、不擅改全体集火）
+	# D436：983/8203/8208/1692 保留＋警告配置＋彩蛋排除
+	var r983 := L.shadow_mech_compare(218, "boss", 983)
+	var r1692 := L.shadow_mech_compare(303, "boss", 1692)
+	var r8203 := L.shadow_mech_compare(960, "boss", 8203)
+	var r8208 := L.shadow_mech_compare(961, "boss", 8208)
+	_check("d436.983_keep_warn_turn9", r983.kind == "keep" and str(r983.get("decision_ref", "")) == "D436" and int(r983.get("enrage_warning", {}).get("warn_turn", 0)) == 9, r983)
+	_check("d436.1692_keep_easter_egg", r1692.kind == "keep" and str(r1692.get("decision_ref", "")) == "D436" and str(r1692.get("reason", "")) == "easter_egg_d436", r1692)
+	_check("d436.8203_keep_warn_turn19", r8203.kind == "keep" and str(r8203.get("decision_ref", "")) == "D436" and int(r8203.get("enrage_warning", {}).get("warn_turn", 0)) == 19, r8203)
+	_check("d436.8208_keep_opening_hint", r8208.kind == "keep" and str(r8208.get("decision_ref", "")) == "D436" and str(r8208.get("enrage_warning", {}).get("mode", "")) == "original_opening_hint", r8208)
+	_check("d436.enrage_warnings_ui_todo_recorded", str(el.mechanics.enrage_warnings["983"].get("ui_todo", "")).find("待办") >= 0 and str(el.mechanics.enrage_warnings["8203"].get("ui_todo", "")).find("待办") >= 0, el.mechanics.enrage_warnings)
+
+	# D438：轮回绝境全系（default 5 招＋守层者 530/532/535/929）照旧打全队，全体大招 4 段
+	for sid_38 in [3801, 4082, 4100, 4118, 4357]:
+		var rd38 := L.shadow_mech_compare(1, "boss", sid_38)
+		_check("d438.default_%d_aoe_major_4seg" % sid_38, rd38.kind == "direct" and str(rd38.role) == "major" and int(rd38.power_pct) == 250 and int(rd38.segments) == 4 and int(ovr.default[str(sid_38)].target.scope) == 2 and str(rd38.get("decision_ref", "")) == "D438", rd38)
+	for eid_38 in [530, 532, 535, 929]:
+		var rg38 := L.shadow_mech_compare(eid_38, "guardian", 3801)
+		_check("d438.guardian_E%d_3801_aoe_major_4seg" % eid_38, rg38.kind == "direct" and str(rg38.role) == "major" and int(rg38.power_pct) == 250 and int(rg38.segments) == 4 and int(ovr.by_enemy[str(eid_38)]["3801"].target.scope) == 2 and str(rg38.get("decision_ref", "")) == "D438", rg38)
+
+	# D439：6 招抽蓝改为扣目标最大 MP 20%，净化之雷 857/4013 改为扣目标最大 MP/TP 各 20%
+	for sid_mp in [500, 550, 853, 977, 4012, 4152]:
+		var rmp := L.shadow_mech_compare(72, "guardian", sid_mp)
+		_check("d439.mp_drain_%d_max20pct" % sid_mp, rmp.kind == "mechanic_resource" and int(rmp.get("resource", {}).get("mp_max_pct", 0)) == 20 and str(rmp.get("decision_ref", "")) == "D439", rmp)
+	for sid_pur in [857, 4013]:
+		var rpur := L.shadow_mech_compare(160, "boss", sid_pur)
+		var rdr: Dictionary = rpur.get("resource_drain", {})
+		_check("d439.purify_%d_mp_tp_max20pct" % sid_pur, int(rdr.get("mp_max_pct", 0)) == 20 and int(rdr.get("tp_max_pct", 0)) == 20 and str(rdr.get("decision_ref", "")) == "D439", rpur)
+
+	# 5. 仍留待定的高危项（8202 崩解、瑞丁 5746、3562/3802、实测误打己方 2428/3967/4332、10505）
 	var pending_cases := [
 		[960, "boss", 8202, "target_hp_formula"],
-		[960, "boss", 8203, "target_hp_formula"],
-		[961, "boss", 8208, "target_hp_formula"],
-		[218, "boss", 983, "missing_telegraph"],
-		[303, "boss", 1692, "missing_telegraph"],
 		[850, "boss", 5746, "missing_telegraph"],
-		[530, "guardian", 3801, "focus_sequence"],
-		[929, "guardian", 3801, "focus_sequence"],
 		[527, "guardian", 3562, "focus_sequence"],
 		[531, "guardian", 3802, "focus_sequence"],
-		[72, "guardian", 500, "resource_formula"],
 		[2020, "boss", 10505, "sequence_targets"],
 		[1, "boss", 2428, "sequence_targets"],
 		[1, "boss", 3967, "sequence_targets"],
@@ -225,30 +249,20 @@ func _verify_floor29_8111() -> void:
 	st.set_variable(842, 0)
 	L.BASE_OVERRIDE = fx
 
-	# 1. 新口径提案（enemy_line.json 默认 per="cast_target"，标 status="待Kyo拍板"）：
-	#    29 层太白金星 3798 七段集火附伤不再超 40% 集火线，同时必须显式报出「新机制提案／待Kyo拍板」（P2-4）
+	# 1. D437 拍板：撤掉 cast_target，8111/1460 恢复原样按每命中一段触发；多段招（如 6101）在覆盖表调低至 minor 150
+	var ad1460: Dictionary = L.table().mechanics.addon_states["1460"]
+	_check("f29.d437_cast_target_removed", not ad1460.has("per") and str(ad1460.get("decision_ref", "")) == "D437", ad1460)
 	var on29 := _battle(st, 465, true)
 	var rep29: Dictionary = on29[1]
 	var g29: Dictionary = rep29.enemies[0]
 	var fm29 := int(g29.get("focus", {}).get("3798", 0))
-	_check("f29.cast_target_no_addon_over40", not _pend_has(rep29, "同招附伤一项已 ≥40%"), rep29.get("pending"))
-	_check("f29.cast_target_focus_m_normal", fm29 > 1 and fm29 < 5000, [fm29, g29.get("x"), g29.get("focus")])
-	_check("f29.cast_target_no_6101_burst_over", not _pend_has(rep29, "6101"), rep29.get("pending"))
-	_check("f29.p24_cast_target_marked_pending_kyo", _pend_has(rep29, "新机制提案") and _pend_has(rep29, "待Kyo拍板"), rep29.get("pending"))
+	_check("f29.d437_no_pending_kyo_proposal", not _pend_has(rep29, "待Kyo拍板") and not _pend_has(rep29, "cast_target"), rep29.get("pending"))
+	_check("f29.d437_restored_segment_addon_on_7hit", fm29 == 1 and _pend_has(rep29, "同招附伤一项已 ≥40%"), [fm29, rep29.get("pending")])
 	var mc8111_ok := false
 	for mc in g29.get("mech_compare", []):
-		if int(mc.get("skill", 0)) == 8111 and str(mc.get("status", "")).find("待Kyo拍板") >= 0:
+		if int(mc.get("skill", 0)) == 8111 and str(mc.get("status", "")).find("D437") >= 0:
 			mc8111_ok = true
-	_check("f29.p24_mech_compare_8111_pending_kyo", mc8111_ok, g29.get("mech_compare"))
-
-	# 2. 对照旧口径（临时切回 per="segment"）：立即复现 T607 判定的 7 段附伤超 40% 线（m=1 标超额）
-	var ad1460: Dictionary = L.table().mechanics.addon_states["1460"]
-	ad1460["per"] = "segment"
-	var old29 := _battle(st, 465, true)
-	ad1460["per"] = "cast_target"
-	var rep_old: Dictionary = old29[1]
-	var fm_old := int(rep_old.enemies[0].get("focus", {}).get("3798", 0))
-	_check("f29.old_segment_reproduces_over40", fm_old == 1 and _pend_has(rep_old, "同招附伤一项已 ≥40%"), [fm_old, rep_old.get("pending")])
+	_check("f29.d437_mech_compare_8111_segment", mc8111_ok, g29.get("mech_compare"))
 
 	# 3. P2-1 成长招分项记账＋1460 免伤按真实上身回合折算：
 	#    6104 只加 mhp 不乘出伤！29 层 8 回合 6104 期望 0.5 次：mhp 层 +6% ＋ 回血 +5% = +11% 进耐久账；
@@ -293,7 +307,7 @@ func _verify_floor29_8111() -> void:
 
 	# 5. D299 吸血：默认 pct=null 不计入耐久；临时给 pct=5 立即进入耐久账
 	var md29 := L.report_markdown([rep29])
-	_check("f29.markdown_has_mech_compare", md29.find("机制覆写新旧对照（E4 影子）") >= 0 and md29.find("cast_target") >= 0 and md29.find("待Kyo拍板") >= 0 and md29.find("D299") >= 0, md29.right(600))
+	_check("f29.markdown_has_mech_compare", md29.find("机制覆写新旧对照（E4 影子）") >= 0 and md29.find("D437") >= 0 and md29.find("D299") >= 0, md29.right(600))
 	var ls_cfg: Dictionary = L.table().mechanics.lifesteal
 	ls_cfg["pct"] = 5
 	var on29_ls := _battle(st, 465, true)
@@ -312,9 +326,11 @@ func _verify_mech_hp() -> void:
 	# 全体 20% → 精确 0.20；单体 30%（4人均值）→ 0.075
 	_check("mech_hp.all_and_single", _near(L.mech_hp_target_pct(20, 20, 2, 4), 0.20, 1e-6) and _near(L.mech_hp_target_pct(30, 30, 1, 4), 0.075, 1e-6))
 
-	# 真实敌群影子跑 T157（戈摩尔之子 E160，857 30%）、T847（外界之影 E981，5557 15%）、
-	# T830（神·金之巨人 E960，8202/8203 撤回待定）、T831（怨之脑 E961，8208 待定）、
-	# T2022（天虎令 E2020，10503/10504 标设计改动）及 T28（幽灵公主 E28，135 mechanic_heal）
+	# 真实敌群影子跑：
+	# T157（14F 戈摩尔之子 857：30% 当前血＋D439 扣最大 MP/TP 20%）、T69（10F 灵狼祭祀 500：D439 扣最大 MP 20%）、
+	# T847（24F 外界之影 5557：15%）、T830（31F 神·金之巨人 8202 待定）、T831（31F 怨之脑 8208：D436 照原版保留）、
+	# T270（4F 秃头男 E303：D436 彩蛋排除）、T462（26F 银角 3801：D438 改全体大招不再待判）、
+	# T2022（22F 天虎令 10503/10504 标设计改动）及 T28（5F 幽灵公主 135 mechanic_heal）
 	var fx := {}
 	for f in range(1, 37):
 		fx[str(f)] = {"jianxian": _fixture()}
@@ -324,15 +340,22 @@ func _verify_mech_hp() -> void:
 	L.PILOT_ONLY = false
 	var r157: Dictionary = _battle(st, 157, true)[1]
 	var e160: Dictionary = r157.enemies[0]
-	_check("mech_hp.troop157_857_in_mech", float(e160.get("mech", 0.0)) > 0.0 and _pend_has(r157, "招 857") and _pend_has(r157, "扣50%当前MP与TP"), [e160.get("mech"), r157.get("pending")])
+	_check("mech_hp.troop157_857_d439_in_mech", float(e160.get("mech", 0.0)) > 0.0 and _pend_has(r157, "招 857") and _pend_has(r157, "D439") and not _pend_has(r157, "扣50%当前MP与TP"), [e160.get("mech"), r157.get("pending")])
+	var r69: Dictionary = _battle(st, 69, true)[1]
+	_check("d439.troop69_500_mp_drain_20pct", _pend_has(r69, "招 500") and _pend_has(r69, "D439") and not _pend_has(r69, "resource_formula"), r69.get("pending"))
 	var r847: Dictionary = _battle(st, 847, true)[1]
 	_check("mech_hp.p22_troop847_5557_capped_15pct", _pend_has(r847, "招 5557") and _pend_has(r847, "封顶 15%"), r847.get("pending"))
 	var r830: Dictionary = _battle(st, 830, true)[1]
 	var e960: Dictionary = r830.enemies[0]
-	_check("mech_hp.p22_troop830_8202_8203_pending", _near(float(e960.get("mech", 0.0)), 0.0, 1e-6) and _pend_has(r830, "招 8202") and _pend_has(r830, "target_hp_formula"), [e960.get("mech"), r830.get("pending")])
+	_check("mech_hp.p22_troop830_8202_pending", _near(float(e960.get("mech", 0.0)), 0.0, 1e-6) and _pend_has(r830, "招 8202") and _pend_has(r830, "target_hp_formula"), [e960.get("mech"), r830.get("pending")])
 	var r831: Dictionary = _battle(st, 831, true)[1]
 	var e961: Dictionary = r831.enemies[0]
-	_check("mech_hp.p22_troop831_8208_pending_no_buff", _near(float(e961.get("mech", 0.0)), 0.0, 1e-6) and e961.get("new") is Dictionary and _pend_has(r831, "招 8208") and _pend_has(r831, "target_hp_formula"), [e961.get("mech"), e961.get("new"), r831.get("pending")])
+	_check("d436.troop831_8208_keep_original_hint", _near(float(e961.get("mech", 0.0)), 0.0, 1e-6) and e961.get("new") is Dictionary and _pend_has(r831, "招 8208") and _pend_has(r831, "D436") and not _pend_has(r831, "target_hp_formula"), [e961.get("mech"), r831.get("pending")])
+	var r270: Dictionary = _battle(st, 270, true)[1]
+	var e303: Dictionary = r270.enemies[0]
+	_check("d436.troop270_bald_easter_egg_excluded", str(e303.get("tier", "")) == "horseman" and e303.get("new") == null and _pend_has(r270, "彩蛋首领排除统一线") and _pend_has(r270, "D436"), [e303.get("tier"), e303.get("new"), r270.get("pending")])
+	var r462: Dictionary = _battle(st, 462, true)[1]
+	_check("d438.troop462_3801_resolved_no_focus_pending", not _pend_has(r462, "招 3801 覆盖表待判"), r462.get("pending"))
 	var r2022: Dictionary = _battle(st, 2022, true)[1]
 	_check("mech_hp.p22_troop2022_10503_10504_design_change", _pend_has(r2022, "招 10503") and _pend_has(r2022, "设计改动"), r2022.get("pending"))
 	var r28: Dictionary = _battle(st, 28, true)[1]
@@ -349,7 +372,7 @@ func _verify_isolation() -> void:
 	var st := _state(true)
 	st.set_variable(20, 23)
 	L.PILOT_ONLY = false
-	for troop in [458, 465, 157, 830, 831]:
+	for troop in [458, 465, 157, 69, 270, 462, 830, 831]:
 		var off1 := _battle(st, troop, false)
 		L.BASE_OVERRIDE = fx
 		var on1 := _battle(st, troop, true)

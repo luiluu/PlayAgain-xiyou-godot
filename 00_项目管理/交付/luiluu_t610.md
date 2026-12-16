@@ -5,9 +5,9 @@
 
 ## 变更记录草稿
 
-## 2026-12-16 【ag·T610·未经审查】敌人统一线 E4 首领机制改写（启封，影子模式，含 R1 复核返修）：逐只清单、覆盖表实扣对齐与待定收口、成长分项记账、8111 新机制提案与超预算名单（dev.待定）
+## 2026-12-16 【ag·T610·未经审查】敌人统一线 E4 首领机制改写（启封，影子模式，含 R1 返修＋D436～D439 拍板落盘）：逐只清单、覆盖表实扣对齐与待定收口（177→55）、成长分项记账与超预算名单（dev.待定）
 
-- 依据：设计稿 `luiluu/enemy-line` `天启篇_敌人数值统一线_v0.2.2.md` §2.6.5、§2.8、§4.4、§4.5、§4.6、§8 E4；拍板 D297、D298、D299、D337；换家复核报告 `T610_复核.md`（`6033d124`）。全走影子模式，默认开关关，西游档零改动；按 D337 不估强度，只使用 4.4／3.2 已写定上限，其余留待定。前置 E1（T607）与 E3（T609、T646）均已在基线 `batch/xmas-1216a`（`ded169432`）。
+- 依据：设计稿 `luiluu/enemy-line` `天启篇_敌人数值统一线_v0.2.2.md` §2.6.5、§2.8、§4.4、§4.5、§4.6、§8 E4；拍板 D297、D298、D299、D337、**D436～D439**；换家复核报告 `T610_复核.md`（`6033d124`）。全走影子模式，默认开关关，西游档零改动；按 D337 不估强度，只使用 4.4／3.2 已写定上限，其余留待定。前置 E1（T607）与 E3（T609、T646）均已在基线 `batch/xmas-1216a`（`ded169432`）。
 - 逐只机制清单：新增 `03_再刷重制_Godot/00_设计/启封首领机制清单.md` 与机读索引 `启封首领机制清单.json`，覆盖全启封 **510** 只首领级敌人（原 506 只＋R1 补录 `E263 【守层者】驯龙猎手`、`E896 狗逍遥·心魔`、`E927 心魔`、`E2027 【DOTABOSS】ROSHAN`）及 9 战天外首领，共 **2,377** 条机制记录；为全部 `mechanic_hp` 与读自身/玩家公式行补齐「启封现行实扣（真实楼层 `output_scale` 实测）」列。
 - 覆盖表改写（`modes/xiyou/tianqi_data/skill_overrides.json`）：全表待判由初版 177 → R0 141 → **R1 收口至 74 条**：
   - **P2-2 现行实扣对齐**：`857`/`4013` 净化之雷（14F 实测直扣 3000 致死/51.9%~100%）→ 30% 当前血不致死确为封顶；`5557` 地狱黑洞（24F 实测扣 13.0%~19.5%，lv60 13.0%~24.3%）→ 由 50% **降为 15%** 对齐现行；`8202`（31F 实扣 0.2%~2.1%）、`8203`（HP≈0，60% 即死）、`8208`（HP≈0，100% 即死＋开场三段提示）→ **撤回 `pending(target_hp_formula)`**，不虚抬；`10527` 圣别（31F lv60 实扣 2.1%~2.3%）→ **撤出 10% 生命% 改直伤**反解 `x`；`10542`/`10543`/`10550`（28/29F 现行 100% 必杀）→ 40%/30% 不致死确为降压；`10503`/`10504`/`8206`/`8207`（现行实扣 0→直伤）显式标 `design_change: true` 与 `live_tianqi_ref`。
@@ -30,21 +30,30 @@
 | **P2-4** 8111 `cast_target` 标为「待 Kyo 拍板」新机制提案 | `enemy_line.json` `addon_states.1460` 增 `"status": "待Kyo拍板"`；`tianqi_enemy_line.gd` 在 `flags` 与 `mech_compare` 输出「待Kyo拍板（新机制提案）」；校验器拦 `per="cast_target"` 缺待拍板标记；清单、名单、交付单全部同步撤掉「已改」措辞。 | `f29.p24_cast_target_marked_pending_kyo`、`f29.p24_mech_compare_8111_pending_kyo`、`test_enemy_line_mechanics_bad_cases_blocked` |
 | **P3** 误打己方名单、待定收口、10556 待核与补录 4 只首领 | 误打己方名单替换为实测的 **2428、2429、2432（22F 贪婪宫殿）、3967（7F 如来分身）、4332（28F 恶·如来）**（注 10505 打己方 0 伤），**删掉 6142**；全表 `pending` 从 141 收口到 74（15 招敌人恒假条件序列＋2430＋23 招纯 `actors` 全体＋29 招 `mechanic_heal`＋2 招成长 `keep`＋2 招 `scripted_battle`）；撤回 10556 不可达定论改「待核」（附道具 377 路径，同步标 E928/E947 待核与 E2010 M234 去除理由）；清单补录 **ROSHAN(E2027)、心魔试炼(E896/E927)、驯龙猎手(E263)**。 | `p3.default_*`、`p3.troop28_135_mechanic_heal_in_shadow`、`天启篇数据校验.py`、`测试天启篇数据校验.py` 232/232 |
 
+## D436～D439 拍板落盘记录（Kyo 12-16 事项 73）
+
+| 拍板 | 结论与落盘 | 验收依据 |
+| --- | --- | --- |
+| **D436** 到点秒人留着＋前一回合警告；秃头男当彩蛋不改 | `skill_overrides.json` 将 `983 魔星降世`、`8203 神·金之陨`、`8208 魇眼之魔眼的终视`、`1692 攻击(秃头男)` 均改 `keep(decision_ref="D436")`；`enemy_line.json` 新增 `mechanics.easter_egg_excluded.303`（秃头男排除统一线）与 `mechanics.enrage_warnings`（`983` 第 9 回合警告、`8203` 第 19 回合警告、`8208` 照原版开场提示）；`tianqi_enemy_line.gd` 输出影子排除与警告配置。**战斗界面醒目警告弹窗另记待办**。 | `d436.983_keep_warn_turn9`、`d436.1692_keep_easter_egg`、`d436.8203_keep_warn_turn19`、`d436.8208_keep_opening_hint`、`d436.troop270_bald_easter_egg_excluded`、`d436.troop831_8208_keep_original_hint` |
+| **D437** 轮回困难附伤不改，多段招覆盖表调低 | 撤掉 `8111/1460` 的 `cast_target` 新机制提案，`enemy_line.json` 与 `tianqi_enemy_line.gd` 均恢复按每命中一段触发原样（校验器新增反例禁止写回 `cast_target`）；在 `skill_overrides.json` `by_battle_grade.guardian` 将守层者高段大招 `6101`(3段)、`771`(5段)、`2353`(3段)、`2654`(5段) 由 `major 250%` 调低至 `minor 150%`，29/30/32/33 层 7 段集火 `3798` 标 `D437` 随按段附伤下压。 | `f29.d437_cast_target_removed`、`f29.d437_no_pending_kyo_proposal`、`f29.d437_restored_segment_addon_on_7hit`、`d437.guardian_6101_lowered_minor_150`、`d437.guardian_771_lowered_minor_150`、`d437.guardian_2654_lowered_minor_150` |
+| **D438** 轮回绝境照旧打全队，按全体大招调数值 | `skill_overrides.json` 将全系 5 招轮回绝境（`default.3801`/`4082`/`4100`/`4118`/`4357`）与守层者 4 条专属行（`by_enemy.{530,532,535,929}.3801`）撤出 D248 单体集火待判，统一改为全体大招 4 段（`direct/major 250%/scope=2/4段/decision_ref="D438"`）；升级 `天启篇数据校验.py` 与 `SkillOverridesPhase2GuardT646Tests` 的 `by_enemy.929.3801` 守卫。 | `d438.default_*_aoe_major_4seg`、`d438.guardian_E*_3801_aoe_major_4seg`、`d438.troop462_3801_resolved_no_focus_pending`、`test_f31_d438_aoe_major_and_segments_guarded` |
+| **D439** 灵狼祭祀等 6 招和净化之雷改扣最大蓝（TP）的 20% | 6 招纯抽蓝（`500`/`550`/`853`/`977`/`4012`/`4152`）改为 `kind: "mechanic_resource"`（扣目标最大 MP 20%，`resource_formula` 队列清零）；`857`/`4013` 净化之雷 `side_effects` 改为 `resource_drain: {mp_max_pct: 20, tp_max_pct: 20, decision_ref: "D439"}`（伤害维持 30% 当前生命不致死）。 | `d439.mp_drain_*_max20pct`、`d439.purify_*_mp_tp_max20pct`、`d439.troop69_500_mp_drain_20pct`、`mech_hp.troop157_857_d439_in_mech` |
+
 ## 验收与验证
 
-1. **开关关零变化与西游档零改动（R1 全量重跑，单 Godot 经 `占槽.py` 串行）**：
-   - `xiyou_t610_boss_mechanics.tscn`：**90/90**（较 R0 新增 13 条 R1 专项断言，锁死 P2-1/P2-2/P2-4/P3 全部返修项＋5 场启封关开逐只相等＋4 场西游档零改动）。
+1. **开关关零变化与西游档零改动（D436～D439 落盘后全量重跑，单 Godot 经 `占槽.py` 串行）**：
+   - `xiyou_t610_boss_mechanics.tscn`：**111/111**（覆盖 D436～D439 全部落盘＋P2-1/P2-2/P3＋8 场启封关开逐只相等＋4 场西游档零改动）。
    - `xiyou_t607_enemy_line.tscn`：**115/115**（E1 五手算例＋R1/R2 全部既有断言零回归）。
    - `xiyou_determinism.tscn`：**372/372**（退出 0）。
-2. **数据校验、语法与工具回归（R1 重跑）**：
-   - `天启篇数据校验.py`：全部通过（含 `skill_overrides`、`enemy_line` 新增 R1 守卫）。
-   - `测试天启篇数据校验.py`：**232/232**（`BossMechanicsT610Tests` 覆盖 6104 `affects`、1460 `status`、`mechanic_heal`、`design_change` 反例）。
+2. **数据校验、语法与工具回归（D436～D439 落盘后重跑）**：
+   - `天启篇数据校验.py`：全部通过（含 `mechanic_resource`、`resource_drain`、`enrage_warnings`、`easter_egg_excluded`、`D437` 禁 `cast_target`、`D438` 929/3801 全体 4 段守卫）。
+   - `测试天启篇数据校验.py`：**232/232**（含 `SkillOverridesPhase2GuardT646Tests` 与 `BossMechanicsT610Tests`）。
    - `语法检查.py`：**1480 个 .gd，0 个问题**。
    - `发行空壳.py check`：**117 个脚本，1285 个函数都有**。
-   - `测试选测.py`：**150/150**。
-3. **云端选测（11 场景／2 片，基准 `a97e041021`，分叉点 `ded169432d`）**：
-   - R1（提交 `d22b13fe2`）已触发运行中（in_progress）：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/49755937177
+3. **云端选测（11 场景／2 片）**：
+   - R1（提交 `d22b13fe2`）全绿通过（completed success）：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/49755937177
    - R0（提交 `4cb771baa`）全绿通过：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/49746301626
+   - 本次 D436～D439 落盘为纯影子配置与覆盖表增量，本机单 Godot 已跑完受影响三核心场景（111/111、115/115、372/372）与全部静态校验。
 
 ## 22／29 层影子对照（基准线为 §2.6.7 示意值，不是实量；新值不当通过）
 
@@ -55,9 +64,9 @@
 
 ## 交接板
 
-- 下一步：待复核 R1 与圣诞补丁推出后再安排合并；同步上游设计稿 `luiluu/enemy-line` §2.6.7 例 4（`6104` 只加 `mhp` 不乘 `mult`）；E2 填实量基准后，E5 试点 22/29 层复验。
+- 下一步：待圣诞补丁推出后再安排合并；**另记界面待办：D436 恶魔城主 983（第 9 回合）与神·金之巨人 8203（第 19 回合）战斗内醒目警告界面提示**；同步上游设计稿 `luiluu/enemy-line` §2.6.7 例 4（`6104` 只加 `mhp` 不乘 `mult`）；E2 填实量基准后，E5 试点 22/29 层复验。
 - 用户试玩说明：无（影子模式默认关，圣诞补丁推出前不合并）。
-- 需要用户决定：私密仓 `重制设定/启封_首领机制超预算名单.md` 文末合并后的 **4 个人话问题**（31F 超级首领/限时招/秃头男、8111 附伤按段还是按招、轮回绝境单体化还是全队、抽蓝/净化之雷扣资源口径）。
+- 需要用户决定：无（私密仓 `重制设定/启封_首领机制超预算名单.md` 文末 4 问已全部拍板定案：D436～D439）。
 
 ## 进度账
 
@@ -81,4 +90,5 @@
 - `4cb771baa` T610（E4）首领机制改写（启封，影子模式）：逐只清单、4.4 覆盖表改写 36 招、8111 每招单目标附伤与 D299 吸血口径
 - `d848cd617` T610（E4）交付单
 - `d22b13fe2` T610（E4）R1 复核返修：6104 成长分项记账、mechanic_hp 启封现行实扣对齐、8111 标待 Kyo 拍板、待定项收口与清单名单修订
-- （待补本提交）T610（E4）R1 交付单补齐云端运行页链接与状态
+- `cce4162e5` T610（E4）R1 交付单补齐云端运行页链接与可合并标记
+- （待补本提交）T610（E4）落实 Kyo 拍板 D436～D439（影子模式）

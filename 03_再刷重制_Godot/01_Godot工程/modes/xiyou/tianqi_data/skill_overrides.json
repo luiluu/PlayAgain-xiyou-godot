@@ -932,11 +932,14 @@
     },
     "530": {
       "3801": {
-        "kind": "pending",
+        "kind": "direct",
+        "role": "major",
+        "stat": "atk",
+        "power_pct": 250,
         "target": {
-          "scope": 1,
-          "mode": "original",
-          "group_pct": 100,
+          "scope": 2,
+          "mode": "override",
+          "group_pct": 60,
           "random_can_repeat": false
         },
         "side_effects": {
@@ -944,12 +947,11 @@
         },
         "telegraph": null,
         "segments": {
-          "mode": "original",
-          "count": null
+          "mode": "equal",
+          "count": 4
         },
-        "reason": "focus_sequence",
         "guardian_floor": 26,
-        "focus_ref": "D248"
+        "decision_ref": "D438"
       }
     },
     "531": {
@@ -976,11 +978,14 @@
     },
     "532": {
       "3801": {
-        "kind": "pending",
+        "kind": "direct",
+        "role": "major",
+        "stat": "atk",
+        "power_pct": 250,
         "target": {
-          "scope": 1,
-          "mode": "original",
-          "group_pct": 100,
+          "scope": 2,
+          "mode": "override",
+          "group_pct": 60,
           "random_can_repeat": false
         },
         "side_effects": {
@@ -988,12 +993,11 @@
         },
         "telegraph": null,
         "segments": {
-          "mode": "original",
-          "count": null
+          "mode": "equal",
+          "count": 4
         },
-        "reason": "focus_sequence",
         "guardian_floor": 28,
-        "focus_ref": "D248"
+        "decision_ref": "D438"
       }
     },
     "533": {
@@ -1057,7 +1061,8 @@
           "count": 7
         },
         "guardian_floor": 29,
-        "focus_ref": "D248"
+        "focus_ref": "D248",
+        "decision_ref": "D437"
       },
       "3799": {
         "kind": "direct",
@@ -1176,16 +1181,20 @@
           "count": 7
         },
         "guardian_floor": 30,
-        "focus_ref": "D248"
+        "focus_ref": "D248",
+        "decision_ref": "D437"
       }
     },
     "535": {
       "3801": {
-        "kind": "pending",
+        "kind": "direct",
+        "role": "major",
+        "stat": "atk",
+        "power_pct": 250,
         "target": {
-          "scope": 1,
-          "mode": "original",
-          "group_pct": 100,
+          "scope": 2,
+          "mode": "override",
+          "group_pct": 60,
           "random_can_repeat": false
         },
         "side_effects": {
@@ -1193,12 +1202,11 @@
         },
         "telegraph": null,
         "segments": {
-          "mode": "original",
-          "count": null
+          "mode": "equal",
+          "count": 4
         },
-        "reason": "focus_sequence",
         "guardian_floor": 31,
-        "focus_ref": "D248"
+        "decision_ref": "D438"
       }
     },
     "536": {
@@ -1222,7 +1230,8 @@
           "count": 7
         },
         "guardian_floor": 32,
-        "focus_ref": "D248"
+        "focus_ref": "D248",
+        "decision_ref": "D437"
       }
     },
     "537": {
@@ -1246,7 +1255,8 @@
           "count": 7
         },
         "guardian_floor": 33,
-        "focus_ref": "D248"
+        "focus_ref": "D248",
+        "decision_ref": "D437"
       }
     },
     "538": {
@@ -1270,7 +1280,8 @@
           "count": 7
         },
         "guardian_floor": 30,
-        "focus_ref": "D248"
+        "focus_ref": "D248",
+        "decision_ref": "D437"
       }
     },
     "556": {
@@ -1553,14 +1564,18 @@
           "count": 7
         },
         "guardian_floor": 32,
-        "focus_ref": "D248"
+        "focus_ref": "D248",
+        "decision_ref": "D437"
       },
       "3801": {
-        "kind": "pending",
+        "kind": "direct",
+        "role": "major",
+        "stat": "atk",
+        "power_pct": 250,
         "target": {
-          "scope": 1,
-          "mode": "original",
-          "group_pct": 100,
+          "scope": 2,
+          "mode": "override",
+          "group_pct": 60,
           "random_can_repeat": false
         },
         "side_effects": {
@@ -1568,12 +1583,11 @@
         },
         "telegraph": null,
         "segments": {
-          "mode": "original",
-          "count": null
+          "mode": "equal",
+          "count": 4
         },
-        "reason": "focus_sequence",
         "guardian_floor": 31,
-        "focus_ref": "D248"
+        "decision_ref": "D438"
       }
     },
     "930": {
@@ -1597,7 +1611,8 @@
           "count": 7
         },
         "guardian_floor": 33,
-        "focus_ref": "D248"
+        "focus_ref": "D248",
+        "decision_ref": "D437"
       }
     },
     "960": {
@@ -1813,9 +1828,9 @@
       },
       "6101": {
         "kind": "direct",
-        "role": "major",
+        "role": "minor",
         "stat": "atk",
-        "power_pct": 250,
+        "power_pct": 150,
         "target": {
           "scope": 4,
           "mode": "original",
@@ -1829,7 +1844,8 @@
         "segments": {
           "mode": "equal",
           "count": 3
-        }
+        },
+        "decision_ref": "D437"
       },
       "6102": {
         "kind": "direct",
@@ -1890,6 +1906,75 @@
           "mode": "equal",
           "count": 1
         }
+      },
+      "771": {
+        "kind": "direct",
+        "role": "minor",
+        "stat": "atk",
+        "power_pct": 150,
+        "target": {
+          "scope": 2,
+          "mode": "override",
+          "group_pct": 60,
+          "random_can_repeat": false
+        },
+        "side_effects": {
+          "preserve_original": true
+        },
+        "telegraph": null,
+        "segments": {
+          "mode": "equal",
+          "count": 5
+        },
+        "decision_ref": "D437",
+        "removed_formula_inputs": [
+          "fixed_const_15000"
+        ]
+      },
+      "2353": {
+        "kind": "direct",
+        "role": "minor",
+        "stat": "mat",
+        "power_pct": 150,
+        "target": {
+          "scope": 4,
+          "mode": "original",
+          "group_pct": 60,
+          "random_can_repeat": true
+        },
+        "side_effects": {
+          "preserve_original": true
+        },
+        "telegraph": null,
+        "segments": {
+          "mode": "equal",
+          "count": 3
+        },
+        "decision_ref": "D437"
+      },
+      "2654": {
+        "kind": "direct",
+        "role": "minor",
+        "stat": "mat",
+        "power_pct": 150,
+        "target": {
+          "scope": 2,
+          "mode": "override",
+          "group_pct": 60,
+          "random_can_repeat": false
+        },
+        "side_effects": {
+          "preserve_original": true
+        },
+        "telegraph": null,
+        "segments": {
+          "mode": "equal",
+          "count": 5
+        },
+        "decision_ref": "D437",
+        "removed_formula_inputs": [
+          "fixed_const_8000"
+        ]
       }
     },
     "minion": {
@@ -4559,7 +4644,7 @@
       }
     },
     "500": {
-      "kind": "pending",
+      "kind": "mechanic_resource",
       "target": {
         "scope": 2,
         "mode": "original",
@@ -4572,9 +4657,18 @@
       "telegraph": null,
       "segments": {
         "mode": "original",
-        "count": null
+        "count": 1
       },
-      "reason": "resource_formula"
+      "resource": {
+        "basis": "target_max_resource",
+        "mp_max_pct": 20,
+        "tp_max_pct": 0,
+        "route": "original"
+      },
+      "removed_formula_inputs": [
+        "fixed_mp_drain_10000"
+      ],
+      "decision_ref": "D439"
     },
     "501": {
       "kind": "direct",
@@ -4679,7 +4773,7 @@
       }
     },
     "550": {
-      "kind": "pending",
+      "kind": "mechanic_resource",
       "target": {
         "scope": 1,
         "mode": "original",
@@ -4692,9 +4786,18 @@
       "telegraph": null,
       "segments": {
         "mode": "original",
-        "count": null
+        "count": 1
       },
-      "reason": "resource_formula"
+      "resource": {
+        "basis": "target_max_resource",
+        "mp_max_pct": 20,
+        "tp_max_pct": 0,
+        "route": "original"
+      },
+      "removed_formula_inputs": [
+        "fixed_mp_drain_10000"
+      ],
+      "decision_ref": "D439"
     },
     "551": {
       "kind": "direct",
@@ -6449,7 +6552,7 @@
       }
     },
     "853": {
-      "kind": "pending",
+      "kind": "mechanic_resource",
       "target": {
         "scope": 1,
         "mode": "original",
@@ -6462,9 +6565,18 @@
       "telegraph": null,
       "segments": {
         "mode": "original",
-        "count": null
+        "count": 1
       },
-      "reason": "resource_formula"
+      "resource": {
+        "basis": "target_max_resource",
+        "mp_max_pct": 20,
+        "tp_max_pct": 0,
+        "route": "original"
+      },
+      "removed_formula_inputs": [
+        "fixed_mp_drain_10000"
+      ],
+      "decision_ref": "D439"
     },
     "854": {
       "kind": "direct",
@@ -6514,7 +6626,12 @@
       },
       "side_effects": {
         "preserve_original": true,
-        "resource_drain_review": "待定：原扣50%当前MP与TP是否保留交Kyo"
+        "resource_drain": {
+          "basis": "target_max_resource",
+          "mp_max_pct": 20,
+          "tp_max_pct": 20,
+          "decision_ref": "D439"
+        }
       },
       "telegraph": null,
       "segments": {
@@ -6533,7 +6650,8 @@
         "caster_max_hp_cap",
         "tp_half_return_value"
       ],
-      "live_tianqi_ref": "14F out_scale=0.0948 下 b.gainHp(-3000) 不受缩放，实测 lv1 100%必杀、lv60 扣 51.9%~100%（另抽 50% MP/TP）；改 30% 当前血不致死确为封顶"
+      "live_tianqi_ref": "14F out_scale=0.0948 下 b.gainHp(-3000) 不受缩放，实测 lv1 100%必杀、lv60 扣 51.9%~100%（另抽 50% MP/TP）；改 30% 当前血不致死确为封顶",
+      "decision_ref": "D439"
     },
     "862": {
       "kind": "direct",
@@ -7857,7 +7975,7 @@
       }
     },
     "977": {
-      "kind": "pending",
+      "kind": "mechanic_resource",
       "target": {
         "scope": 2,
         "mode": "original",
@@ -7870,12 +7988,21 @@
       "telegraph": null,
       "segments": {
         "mode": "original",
-        "count": null
+        "count": 1
       },
-      "reason": "resource_formula"
+      "resource": {
+        "basis": "target_max_resource",
+        "mp_max_pct": 20,
+        "tp_max_pct": 0,
+        "route": "original"
+      },
+      "removed_formula_inputs": [
+        "fixed_mp_drain_10000"
+      ],
+      "decision_ref": "D439"
     },
     "983": {
-      "kind": "pending",
+      "kind": "keep",
       "target": {
         "scope": 2,
         "mode": "original",
@@ -7888,10 +8015,16 @@
       "telegraph": null,
       "segments": {
         "mode": "original",
-        "count": null
+        "count": 1
       },
-      "reason": "missing_telegraph",
-      "proposed_role": "finisher"
+      "reason": "timed_enrage_d436",
+      "decision_ref": "D436",
+      "enrage_warning": {
+        "trigger_turn": 10,
+        "warn_turn": 9,
+        "lead_turns": 1,
+        "mode": "shadow_config"
+      }
     },
     "984": {
       "kind": "direct",
@@ -8812,7 +8945,7 @@
       }
     },
     "1692": {
-      "kind": "pending",
+      "kind": "keep",
       "target": {
         "scope": 1,
         "mode": "original",
@@ -8825,10 +8958,10 @@
       "telegraph": null,
       "segments": {
         "mode": "original",
-        "count": null
+        "count": 1
       },
-      "reason": "missing_telegraph",
-      "proposed_role": "finisher"
+      "reason": "easter_egg_d436",
+      "decision_ref": "D436"
     },
     "1703": {
       "kind": "direct",
@@ -11990,11 +12123,14 @@
       }
     },
     "3801": {
-      "kind": "pending",
+      "kind": "direct",
+      "role": "major",
+      "stat": "atk",
+      "power_pct": 250,
       "target": {
-        "scope": 1,
-        "mode": "original",
-        "group_pct": 100,
+        "scope": 2,
+        "mode": "override",
+        "group_pct": 60,
         "random_can_repeat": false
       },
       "side_effects": {
@@ -12002,10 +12138,10 @@
       },
       "telegraph": null,
       "segments": {
-        "mode": "original",
-        "count": null
+        "mode": "equal",
+        "count": 4
       },
-      "reason": "sequence_targets"
+      "decision_ref": "D438"
     },
     "3802": {
       "kind": "pending",
@@ -13500,7 +13636,7 @@
       "reason": "role_condition"
     },
     "4012": {
-      "kind": "pending",
+      "kind": "mechanic_resource",
       "target": {
         "scope": 5,
         "mode": "original",
@@ -13513,9 +13649,19 @@
       "telegraph": null,
       "segments": {
         "mode": "original",
-        "count": null
+        "count": 1
       },
-      "reason": "resource_formula"
+      "resource": {
+        "basis": "target_max_resource",
+        "mp_max_pct": 20,
+        "tp_max_pct": 0,
+        "route": "original"
+      },
+      "removed_formula_inputs": [
+        "game_var_364",
+        "mp_drain_formula"
+      ],
+      "decision_ref": "D439"
     },
     "4013": {
       "kind": "mechanic_hp",
@@ -13527,7 +13673,12 @@
       },
       "side_effects": {
         "preserve_original": true,
-        "resource_drain_review": "待定：原扣50%当前MP与TP是否保留交Kyo"
+        "resource_drain": {
+          "basis": "target_max_resource",
+          "mp_max_pct": 20,
+          "tp_max_pct": 20,
+          "decision_ref": "D439"
+        }
       },
       "telegraph": null,
       "segments": {
@@ -13546,7 +13697,8 @@
         "caster_max_hp_cap",
         "tp_half_return_value"
       ],
-      "live_tianqi_ref": "14F out_scale=0.0948 下 b.gainHp(-3000) 不受缩放，实测 lv1 100%必杀、lv60 扣 51.9%~100%（另抽 50% MP/TP）；改 30% 当前血不致死确为封顶"
+      "live_tianqi_ref": "14F out_scale=0.0948 下 b.gainHp(-3000) 不受缩放，实测 lv1 100%必杀、lv60 扣 51.9%~100%（另抽 50% MP/TP）；改 30% 当前血不致死确为封顶",
+      "decision_ref": "D439"
     },
     "4014": {
       "kind": "direct",
@@ -14519,11 +14671,14 @@
       }
     },
     "4082": {
-      "kind": "pending",
+      "kind": "direct",
+      "role": "major",
+      "stat": "atk",
+      "power_pct": 250,
       "target": {
-        "scope": 1,
-        "mode": "original",
-        "group_pct": 100,
+        "scope": 2,
+        "mode": "override",
+        "group_pct": 60,
         "random_can_repeat": false
       },
       "side_effects": {
@@ -14531,10 +14686,13 @@
       },
       "telegraph": null,
       "segments": {
-        "mode": "original",
-        "count": null
+        "mode": "equal",
+        "count": 4
       },
-      "reason": "sequence_targets"
+      "decision_ref": "D438",
+      "removed_formula_inputs": [
+        "game_var_364"
+      ]
     },
     "4083": {
       "kind": "direct",
@@ -14850,11 +15008,14 @@
       }
     },
     "4100": {
-      "kind": "pending",
+      "kind": "direct",
+      "role": "major",
+      "stat": "atk",
+      "power_pct": 250,
       "target": {
-        "scope": 1,
-        "mode": "original",
-        "group_pct": 100,
+        "scope": 2,
+        "mode": "override",
+        "group_pct": 60,
         "random_can_repeat": false
       },
       "side_effects": {
@@ -14862,10 +15023,13 @@
       },
       "telegraph": null,
       "segments": {
-        "mode": "original",
-        "count": null
+        "mode": "equal",
+        "count": 4
       },
-      "reason": "sequence_targets"
+      "decision_ref": "D438",
+      "removed_formula_inputs": [
+        "game_var_364"
+      ]
     },
     "4101": {
       "kind": "direct",
@@ -15161,11 +15325,14 @@
       }
     },
     "4118": {
-      "kind": "pending",
+      "kind": "direct",
+      "role": "major",
+      "stat": "atk",
+      "power_pct": 250,
       "target": {
-        "scope": 1,
-        "mode": "original",
-        "group_pct": 100,
+        "scope": 2,
+        "mode": "override",
+        "group_pct": 60,
         "random_can_repeat": false
       },
       "side_effects": {
@@ -15173,10 +15340,13 @@
       },
       "telegraph": null,
       "segments": {
-        "mode": "original",
-        "count": null
+        "mode": "equal",
+        "count": 4
       },
-      "reason": "sequence_targets"
+      "decision_ref": "D438",
+      "removed_formula_inputs": [
+        "game_var_364"
+      ]
     },
     "4119": {
       "kind": "direct",
@@ -15695,7 +15865,7 @@
       }
     },
     "4152": {
-      "kind": "pending",
+      "kind": "mechanic_resource",
       "target": {
         "scope": 1,
         "mode": "original",
@@ -15708,9 +15878,19 @@
       "telegraph": null,
       "segments": {
         "mode": "original",
-        "count": null
+        "count": 1
       },
-      "reason": "resource_formula"
+      "resource": {
+        "basis": "target_max_resource",
+        "mp_max_pct": 20,
+        "tp_max_pct": 0,
+        "route": "original"
+      },
+      "removed_formula_inputs": [
+        "game_var_364",
+        "fixed_mp_drain_10000"
+      ],
+      "decision_ref": "D439"
     },
     "4153": {
       "kind": "direct",
@@ -18848,11 +19028,14 @@
       }
     },
     "4357": {
-      "kind": "pending",
+      "kind": "direct",
+      "role": "major",
+      "stat": "atk",
+      "power_pct": 250,
       "target": {
-        "scope": 1,
-        "mode": "original",
-        "group_pct": 100,
+        "scope": 2,
+        "mode": "override",
+        "group_pct": 60,
         "random_can_repeat": false
       },
       "side_effects": {
@@ -18860,10 +19043,13 @@
       },
       "telegraph": null,
       "segments": {
-        "mode": "original",
-        "count": null
+        "mode": "equal",
+        "count": 4
       },
-      "reason": "sequence_targets"
+      "decision_ref": "D438",
+      "removed_formula_inputs": [
+        "game_var_364"
+      ]
     },
     "4359": {
       "kind": "direct",
@@ -20072,7 +20258,7 @@
       "reason": "sample_caster"
     },
     "8203": {
-      "kind": "pending",
+      "kind": "keep",
       "target": {
         "scope": 2,
         "mode": "original",
@@ -20080,15 +20266,21 @@
         "random_can_repeat": false
       },
       "side_effects": {
-        "preserve_original": true,
-        "instant_death_review": "待定：原附加60%ST1即死是否保留交Kyo"
+        "preserve_original": true
       },
       "telegraph": null,
       "segments": {
         "mode": "original",
-        "count": null
+        "count": 3
       },
-      "reason": "target_hp_formula",
+      "reason": "timed_enrage_d436",
+      "decision_ref": "D436",
+      "enrage_warning": {
+        "trigger_turn": 20,
+        "warn_turn": 19,
+        "lead_turns": 1,
+        "mode": "shadow_config"
+      },
       "live_tianqi_ref": "31F out_scale=0.000247 实测 HP 实扣≈0（约 0.1%），仅 60% 即死生效；第 20 回合起充能超时狂暴（P4 有已完成充能台词），不可写成 20% 封顶（0→20% 是加强），待 Kyo 问 1 拍板"
     },
     "8205": {
@@ -20154,7 +20346,7 @@
       "live_tianqi_ref": "31F out_scale=0.000247 且缩血后 a.mhp<=a.mp 实测实扣 0；改为直伤 major 250% 属设计改动（0→有效大招），非削弱封顶"
     },
     "8208": {
-      "kind": "pending",
+      "kind": "keep",
       "target": {
         "scope": 1,
         "mode": "original",
@@ -20162,15 +20354,18 @@
         "random_can_repeat": false
       },
       "side_effects": {
-        "preserve_original": true,
-        "instant_death_review": "待定：原附加100%ST1即死与ST1705伪死亡是否保留交Kyo"
+        "preserve_original": true
       },
       "telegraph": null,
       "segments": {
         "mode": "original",
-        "count": null
+        "count": 1
       },
-      "reason": "target_hp_formula",
+      "reason": "super_boss_mechanic_d436",
+      "decision_ref": "D436",
+      "enrage_warning": {
+        "mode": "original_opening_hint"
+      },
       "live_tianqi_ref": "31F out_scale=0.000247 实测 HP 实扣≈0，危险全在 100% 即死+ST1705 伪死亡；开场 troop P2 有三段提示（MP≥80% 触发、削蓝可防），不可写成 20% 封顶，待 Kyo 问 1 拍板保留原机制"
     },
     "10472": {
@@ -21018,41 +21213,11 @@
       ],
       [
         "by_enemy",
-        "530",
-        3801
-      ],
-      [
-        "by_enemy",
         "531",
         3802
-      ],
-      [
-        "by_enemy",
-        "532",
-        3801
-      ],
-      [
-        "by_enemy",
-        "535",
-        3801
-      ],
-      [
-        "by_enemy",
-        "929",
-        3801
       ]
     ],
     "missing_telegraph": [
-      [
-        "default",
-        "",
-        983
-      ],
-      [
-        "default",
-        "",
-        1692
-      ],
       [
         "default",
         "",
@@ -21114,38 +21279,6 @@
         "default",
         "",
         10514
-      ]
-    ],
-    "resource_formula": [
-      [
-        "default",
-        "",
-        500
-      ],
-      [
-        "default",
-        "",
-        550
-      ],
-      [
-        "default",
-        "",
-        853
-      ],
-      [
-        "default",
-        "",
-        977
-      ],
-      [
-        "default",
-        "",
-        4012
-      ],
-      [
-        "default",
-        "",
-        4152
       ]
     ],
     "role_condition": [
@@ -21277,11 +21410,6 @@
       [
         "default",
         "",
-        3801
-      ],
-      [
-        "default",
-        "",
         3802
       ],
       [
@@ -21297,21 +21425,6 @@
       [
         "default",
         "",
-        4082
-      ],
-      [
-        "default",
-        "",
-        4100
-      ],
-      [
-        "default",
-        "",
-        4118
-      ],
-      [
-        "default",
-        "",
         4179
       ],
       [
@@ -21323,11 +21436,6 @@
         "default",
         "",
         4332
-      ],
-      [
-        "default",
-        "",
-        4357
       ],
       [
         "default",
@@ -21355,16 +21463,6 @@
         "by_enemy",
         "960",
         8202
-      ],
-      [
-        "default",
-        "",
-        8203
-      ],
-      [
-        "default",
-        "",
-        8208
       ]
     ]
   },
