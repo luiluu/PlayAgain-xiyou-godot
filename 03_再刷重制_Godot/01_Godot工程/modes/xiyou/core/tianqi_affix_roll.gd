@@ -26,6 +26,17 @@ static var SEED_FROM_SAVE := true
 ## 正在生成的装备的来源键（XState.gain_gear 生成前设、生成后清；见 XTianqiRandom.on_register）：有来源键时词条流按「来源键＋本档该来源第几件」
 ## 派生（计数 flags.tianqi.affix_src_n），先拿别的来源的装备不影响它；没有时照 affix_roll_n 全档计数
 static var source_hint := ""
+## T827（D460）：云裳天衣（7920～7934）接入随机词条——沿用品质表（神话 7 槽、特≤3、传≤2），开工按 max(req_level, 云裳等级) 定阶并锁定，
+## 按 _yunUid 确定性派生防 SL；天启老档所有旧天衣按 _yunUid 统一重出一次并记 tq_robe_affix_v；星级仓库按模式隔离。false＝回退旧行为
+static var YUNSHANG_ROBE_V1 := true
+const ROBE_AFFIX_VER := 1
+const ROBE_VER_KEY := "tq_robe_affix_v"
+const ROBE_STAR_TQ_KEY := "tq_robe_star_tq"
+const ROBE_STAR_DOMAIN := "yunshang_star_robe"
+const ROBE_STAR_SEED := "tianqi_star_robe_v1"
+const ROBE_STAR_DIFFICULTY := "jianxian"
+## 西游档存含天启残留的天衣进星级仓库时一并剥离的天启键（普通西游天衣不含这些键，零改动）
+const ROBE_STRIP_KEYS := ["tianqi_affixes", "tianqi_desc_base", "tianqi_prefix", "tq_robe_affix_v", "tq_robe_star_tq", "tq_seed_id", "tq_rng_n", "tq_reforges"]
 
 const T := preload("res://modes/xiyou/core/tianqi_affix_table.gd")
 const QUALITY_KEYS := ["putong", "youxiu", "jingliang", "shishi", "chuanshuo", "buxiu", "shenhua"]
@@ -62,7 +73,204 @@ static func quality_key(item: Dictionary) -> String:
 
 
 static func tier_of(item: Dictionary) -> int:
+	if YUNSHANG_ROBE_V1 and XYunshang.is_robe(item):
+		var list = item.get("tianqi_affixes", null)
+		if list is Array and not (list as Array).is_empty() and list[0] is Dictionary:
+			var t := int(list[0].get("tier", 0))
+			if t >= 1 and t <= T.MAX_TIER:
+				return t
 	return T.tier_of_level(maxi(1, int(str(item.get("meta", {}).get("req_level", "1")))))
+
+
+## T827（D460）：天衣开工／重出时的定阶——按 max(天衣需求等级, 云裳当前等级) 走 tier_of_level，裁成锁定不随升级涨
+static func robe_tier_of(item: Dictionary, s: XState = null) -> int:
+	var req := maxi(1, int(str(item.get("meta", {}).get("req_level", "1"))))
+	if s == null:
+		s = XState.current
+	var lv := req
+	if s != null and s.actors.has(XYunshang.ACTOR):
+		lv = maxi(req, int(s.actors[XYunshang.ACTOR].level))
+	return T.tier_of_level(lv)
+
+
+## T827（D460）：给单件天衣按确定性种子流（_yunUid 优先，退回 tq_seed_id）掷随机词条并记版本号
+static func roll_yunshang_robe(item: Dictionary, s: XState, rng := Callable(), domain := "yunshang_robe_roll") -> bool:
+	if item.is_empty() or not YUNSHANG_ROBE_V1 or not on(s) or not XYunshang.is_robe(item):
+		return false
+	var slot := slot_key(item)
+	if slot == "":
+		return false
+	if not rng.is_valid():
+		if not XGear.roll_seq.is_empty() or XGear.force_roll >= 0 or s == null or not s.flags.get("tianqi") is Dictionary:
+			rng = func(): return XGear.roll(s)
+		else:
+			var uid := str(item.get("_yunUid", ""))
+			if uid == "":
+				uid = XTianqiRandom.seed_id(s, item)
+			var key := "%s|%s" % [domain, uid]
+			var st := XTianqiRandom.save_stream(s, key)
+			rng = func(): return st.next_float(key)
+	var list := roll(item, slot, _difficulty(s), rng, robe_tier_of(item, s))
+	if list.is_empty():
+		return false
+	set_affixes(item, list)
+	item[ROBE_VER_KEY] = ROBE_AFFIX_VER
+	return true
+
+
+## T827（D460）：天启档老天衣统一重出一次（背包、全员身上、全方桌仓库）；按 _yunUid 确定性派生、幂等，不动锁定与重铸之外的字段
+static func backfill_yunshang_robes(s: XState) -> Dictionary:
+	var stat := {"total": 0, "migrated": 0, "skipped": 0, "uids": []}
+	if s == null or not YUNSHANG_ROBE_V1 or not on(s):
+		return stat
+	var worn_actors := []
+	var seen := []
+	for e in XTianqiRandom.all_gear(s):
+		if not XYunshang.is_robe(e) or seen.any(func(x): return is_same(x, e)):
+			continue
+		seen.append(e)
+		stat.total += 1
+		if int(e.get(ROBE_VER_KEY, 0)) >= ROBE_AFFIX_VER:
+			stat.skipped += 1
+			continue
+		e.erase("tq_reforges")  # 统一重出新词条后重置重铸涨价次数，锁定、镶嵌、宝珠、_yunUid、instanceId、alien 等均不动
+		if roll_yunshang_robe(e, s):
+			stat.migrated += 1
+			stat.uids.append(str(e.get("_yunUid", e.get("instanceId", ""))))
+			for a in s.actors.values():
+				if a.raw_equip_list().any(func(eq): return is_same(eq, e)) and not worn_actors.has(a):
+					worn_actors.append(a)
+	for a in worn_actors:
+		a.refresh_passive()
+	return stat
+
+
+## T827 R1（P2-2）：星级仓库旧天衣的跨存档稳定标识（优先 _yunUid，缺时按装备固有标量哈希，绝不依赖取件档的 orb_seed／instanceId／tq_seed_id／现排孔位）
+static func _star_robe_key(item: Dictionary) -> String:
+	var uid := str(item.get("_yunUid", ""))
+	if uid != "":
+		return "uid|" + uid
+	var iparams := []
+	for p in (item.get("params", []) if item.get("params") is Array else []):
+		iparams.append(int(p))
+	var req := int(str(item.get("meta", {}).get("req_level", "1"))) if item.get("meta") is Dictionary else 1
+	var stable := [
+		int(item.get("base", 0)),
+		str(item.get("baseName", item.get("name", ""))),
+		iparams,
+		req,
+		int(item.get("_yunRobeKey", -1)),
+	]
+	return "anon|" + JSON.stringify(stable).sha256_text().substr(0, 16)
+
+
+## T827 R1（P2-2）：星级仓库旧天衣按装备自身确定性重出——种子、阶位、难度均只看装备自身，换任意存档取出词条完全一致，挑档无利可图
+static func roll_star_yunshang_robe(item: Dictionary, s: XState = null, rng := Callable()) -> bool:
+	if item.is_empty() or not YUNSHANG_ROBE_V1 or not on(s) or not XYunshang.is_robe(item):
+		return false
+	var slot := slot_key(item)
+	if slot == "":
+		return false
+	var tier := tier_of(item)  # 只看装备自身（旧词条阶或 meta.req_level），不看取件档云裳等级
+	if not rng.is_valid():
+		if not XGear.roll_seq.is_empty() or XGear.force_roll >= 0:
+			rng = func(): return XGear.roll(s)
+		else:
+			var key := "%s|%s" % [ROBE_STAR_DOMAIN, _star_robe_key(item)]
+			var st := XRandomStream.create(XRandomStream.derive(ROBE_STAR_SEED, key), "tianqi_star_robe")
+			rng = func(): return st.next_float(key)
+	var list := roll(item, slot, ROBE_STAR_DIFFICULTY, rng, tier)
+	if list.is_empty():
+		return false
+	set_affixes(item, list)
+	item[ROBE_VER_KEY] = ROBE_AFFIX_VER
+	return true
+
+
+## T827（D460）& R1（P2-3）：这件天衣是否属于天启篇（星级仓库跨模式隔离用）
+## - 有显式 ROBE_STAR_TQ_KEY 时直接认它；
+## - 没有归属标记的老件：带 tianqi_affixes／tq_robe_affix_v／tq_seed_id／tq_rng_n／tq_reforges 算天启件（天启旧版无词条天衣登记时必带 tq_seed_id），其余算西游件，确定唯一归属
+static func is_tianqi_robe(rec) -> bool:
+	if not (rec is Dictionary) or not XYunshang.is_robe(rec):
+		return false
+	if rec.has(ROBE_STAR_TQ_KEY):
+		return bool(rec.get(ROBE_STAR_TQ_KEY, false))
+	return rec.has("tianqi_affixes") or int(rec.get(ROBE_VER_KEY, 0)) > 0 \
+		or XTianqiRandom.has_seed_id(rec) or rec.has("tq_rng_n") or rec.has("tq_reforges")
+
+
+## T827（D460）：星级仓库是否屏蔽这件天衣（西游档不列不取天启天衣，天启档不列不取西游天衣；非天衣／关开关恒 false）
+static func star_robe_blocked(s: XState, rec) -> bool:
+	if not YUNSHANG_ROBE_V1 or not (rec is Dictionary) or not XYunshang.is_robe(rec):
+		return false
+	var is_tq_save := s != null and XTianqi.active(s)
+	return is_tq_save != is_tianqi_robe(rec)
+
+
+## 剥离残留天启词条行（兜底：连 tianqi_desc_base 也没有时按条目原文剔除行）
+static func _strip_affix_lines(desc: String, list: Array) -> String:
+	if desc == "" or list.is_empty():
+		return desc
+	var bad := {}
+	for a in list:
+		if a is Dictionary:
+			var ln := XTianqiAffixText.entry_line(a, int(a.get("tier", 1)))
+			if ln != "":
+				bad[ln] = true
+	if bad.is_empty():
+		return desc
+	var kept := PackedStringArray()
+	for part in desc.split("\n"):
+		if not bad.has(part):
+			kept.append(part)
+	return "\n".join(kept)
+
+
+## T827（D460）& R1（P2-3）：存天衣进星级仓库前记清归属；返回回滚状态字典（写盘失败由 rollback_star_deposit 完整还原）
+## - 天启档：打 tq_robe_star_tq = true；
+## - 西游档：普通西游天衣零改动（返回 {}）；若带历史互穿残留的天启词条／天启键，顺手剥离干净并还原原说明，西游档可正常取回且不带天启词条
+static func on_star_deposit(s: XState, rec: Dictionary) -> Dictionary:
+	if not YUNSHANG_ROBE_V1 or s == null or not XYunshang.is_robe(rec):
+		return {}
+	if XTianqi.active(s):
+		if rec.has(ROBE_STAR_TQ_KEY) and bool(rec.get(ROBE_STAR_TQ_KEY, false)):
+			return {}
+		var st := {"mode": "mark", "had": rec.has(ROBE_STAR_TQ_KEY), "prev": rec.get(ROBE_STAR_TQ_KEY)}
+		rec[ROBE_STAR_TQ_KEY] = true
+		return st
+	if not ROBE_STRIP_KEYS.any(func(k): return rec.has(k)):
+		return {}
+	var snap := rec.duplicate(true)
+	if rec.has("tianqi_desc_base"):
+		rec["description"] = str(rec.get("tianqi_desc_base", ""))
+	elif rec.get("tianqi_affixes") is Array:
+		rec["description"] = _strip_affix_lines(str(rec.get("description", "")), rec.get("tianqi_affixes", []))
+	for k in ROBE_STRIP_KEYS:
+		rec.erase(k)
+	return {"mode": "strip", "snap": snap}
+
+
+static func rollback_star_deposit(rec: Dictionary, state: Dictionary) -> void:
+	if state.is_empty():
+		return
+	var mode := str(state.get("mode", ""))
+	if mode == "mark":
+		if bool(state.get("had", false)):
+			rec[ROBE_STAR_TQ_KEY] = state.get("prev")
+		else:
+			rec.erase(ROBE_STAR_TQ_KEY)
+	elif mode == "strip" and state.get("snap") is Dictionary:
+		rec.clear()
+		rec.merge(state.snap, true)
+
+
+## T827（D460）& R1（P2-2）：天启档从星级仓库取出天衣后，若还没走新规则重出（旧天启件）按装备自身确定性重出一次（不依赖取件档）
+static func on_star_withdraw(s: XState, rec: Dictionary) -> void:
+	if not YUNSHANG_ROBE_V1 or not on(s) or not XYunshang.is_robe(rec):
+		return
+	if int(rec.get(ROBE_VER_KEY, 0)) < ROBE_AFFIX_VER:
+		rec.erase("tq_reforges")
+		roll_star_yunshang_robe(rec, s)
 
 
 ## apply 没给 rng 时用的流（见 SEED_FROM_SAVE）
@@ -88,7 +296,16 @@ static func _default_rng(s: XState) -> Callable:
 
 ## XGear.roll_item 末尾：天启篇存档的新装备掷天启篇词条（rng 返回 [0,1)，缺省 XGear.roll）
 static func apply(item: Dictionary, s: XState, rng := Callable()) -> void:
-	if item.is_empty() or not on(s) or item.has("tianqi_affixes") or item.has("qiyin") or item.has("tq_reward"):
+	if item.is_empty() or not on(s) or item.has("qiyin") or item.has("tq_reward"):
+		return
+	if YUNSHANG_ROBE_V1 and XYunshang.is_robe(item):
+		if int(item.get(ROBE_VER_KEY, 0)) < ROBE_AFFIX_VER:
+			var robe_rng := rng
+			if not robe_rng.is_valid() and str(item.get("_yunUid", "")) == "":
+				robe_rng = _default_rng(s)  # T827 R1（P3-1）：不经天衣铺直接发的天衣无 _yunUid，走 _default_rng，不在登记前偷写 tq_seed_id
+			roll_yunshang_robe(item, s, robe_rng)
+		return
+	if item.has("tianqi_affixes"):
 		return
 	if not rng.is_valid():
 		rng = _default_rng(s)
@@ -208,12 +425,12 @@ static func _difficulty(s: XState) -> String:
 	return str(t.get("difficulty", "jianxian")) if t is Dictionary else "jianxian"
 
 
-## 掷一件的词条（纯逻辑）：[{key, tier, grade, extra}]
-static func roll(item: Dictionary, slot: String, difficulty: String, rng: Callable) -> Array:
+## 掷一件的词条（纯逻辑）：[{key, tier, grade, extra}]；tier_override > 0 时按指定阶位（天衣开工按 max(req_level, 云裳等级) 定阶）
+static func roll(item: Dictionary, slot: String, difficulty: String, rng: Callable, tier_override := 0) -> Array:
 	var group := T.slot_group(slot)
 	var q := quality_key(item)
 	var n := T.slot_count(q)
-	var tier := tier_of(item)
+	var tier := tier_override if tier_override > 0 else tier_of(item)
 	var allowed: Array = T.quality_layers(q)
 	if group == "" or n <= 0 or group == "fabao" or group == "zuoqi":
 		return []

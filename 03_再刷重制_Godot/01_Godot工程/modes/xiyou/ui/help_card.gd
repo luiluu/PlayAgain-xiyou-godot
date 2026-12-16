@@ -132,7 +132,7 @@ static func detail_rows(obj: Dictionary, width: float) -> Array:
 	obj = XTianqiGear.xiandao_view(obj)  # 天启篇仙道模式 5198 破虚（T790）
 	obj = XTianqiGear.elem_amp_view(obj)  # T451：通用武器与普通防具元素/物理增幅分档重调视图
 	obj = XTianqiOrbs.card_view(obj)  # T518：宝珠新表（元素增伤行、战力按新表读）
-	var rows := _content(obj, "", false, false, false)
+	var rows := _content(obj, "", false, false, false, true)
 	if rows.is_empty():
 		return rows
 	rows[0][0] = XGearSearch.star_name(obj)
@@ -156,7 +156,7 @@ static func gear_note_views(obj: Dictionary) -> Dictionary:
 	return obj
 
 
-static func _content(obj: Dictionary, kind := "", skill_copy := false, power := true, elements := true) -> Array:
+static func _content(obj: Dictionary, kind := "", skill_copy := false, power := true, elements := true, for_detail := false) -> Array:
 	if obj.is_empty():
 		return []
 	obj = XTianqiCardVariance.view(obj)  # T590：天启篇改写过的招，伤害浮动幅度写成「浮动±N%」（只改显示）
@@ -217,6 +217,14 @@ static func _content(obj: Dictionary, kind := "", skill_copy := false, power := 
 	var star := XQuality.stars(obj, kind)
 	if star != "" and not rows.is_empty() and int(rows[0][1]) == NAME_SIZE and not str(rows[0][0]).begins_with(star):
 		rows[0][0] = star + str(rows[0][0])
+	if not for_detail and (type == 1 or type == 2) and XTianqiAffixText.robe_split_affixes(obj):
+		var arows := XTianqiAffixText.help_card_affix_rows(obj)
+		if not arows.is_empty():
+			if not rows.is_empty():
+				var last: Array = rows[rows.size() - 1].duplicate()
+				last[3] = true
+				rows[rows.size() - 1] = last
+			rows.append_array(arows)
 	return rows
 
 
@@ -253,7 +261,7 @@ static func _num(v) -> String:
 static func desc_params(obj: Dictionary, type: int) -> Array:
 	var normal := quality_color_text(obj)
 	var name := str(obj.get("name", ""))
-	var desc := str(obj.get("description", ""))
+	var desc := XTianqiAffixText.desc_base_of(obj) if (type == 1 or type == 2) else str(obj.get("description", ""))
 	var rows := []
 	var pos := [1, 2, 2, 2, 2]
 	rows.append([name, NAME_SIZE, normal, name != "", 1])
@@ -424,7 +432,7 @@ static func panel_view(obj: Dictionary, rows: Array, width: float) -> Array:
 	var cond := []
 	var flavor := []
 	var price := []
-	var desc := str(obj.get("description", ""))
+	var desc := XTianqiAffixText.desc_base_of(obj) if gear else str(obj.get("description", ""))
 	var esc_re := RegEx.create_from_string(P43_ESC)
 	for index in rows.size():
 		var src = rows[index]

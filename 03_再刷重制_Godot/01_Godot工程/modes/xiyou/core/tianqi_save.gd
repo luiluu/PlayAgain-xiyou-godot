@@ -79,6 +79,8 @@ const GEAR_KEYS := {
 	"tq_rng_n": {"owner": "XTianqi", "copy": false},  # 装备上的随机计数：复制品从 0 起
 	"jinran": {"owner": "XTianqiJinran", "copy": false},  # 法宝浸染（T597 J1）：本命一人一件，复制品不带品阶和词条
 	"tq_jinran_wh": {"owner": "XTianqiJinran", "copy": false},  # 法宝浸染（T598 R4）：关开关星级仓库一次性存仓凭条，取出即删、复制不带走
+	"tq_robe_affix_v": {"owner": "XTianqiAffixRoll", "copy": true},  # T827（D460）：云裳天衣随机词条迁移版本号（只重出一次，复制／发货带走）
+	"tq_robe_star_tq": {"owner": "XTianqiAffixRoll", "copy": true},  # T827（D460）：天启篇天衣存入星级仓库的模式隔离标记（西游档不可见）
 }
 
 
@@ -192,6 +194,7 @@ static func after_load(s: XState) -> void:
 	XTianqiGear.sync_element_fabaos(s)
 	XTianqiSecrets.migrate_after_load(s)
 	XTianqiJinran.after_load(s)  # 法宝浸染（T598 J2）：旧档、开关关→开，队里每人补绑本命（只激活不换装），幂等；开关关着不动
+	XTianqiAffixRoll.backfill_yunshang_robes(s)  # T827（D460）：天启档老天衣按 _yunUid 确定性重出词条一次（西游档／关开关不动）
 	_raven_clamp(s)
 
 

@@ -174,3 +174,177 @@ static func detail(key: String, tier: int, grade: String, extra := {}) -> String
 	if st != "":
 		lines.append(st)
 	return "\n".join(PackedStringArray(lines))
+
+
+# ---- T827（D460）：天衣随机词条展示辅助（只读；发行空壳自动返回安全默认值） ----
+
+static func tier_name(tier: int) -> String:
+	var names: Array = data().get("tier_names", [])
+	return str(names[tier - 1]) if tier >= 1 and tier <= names.size() else ""
+
+
+## 装备上随机词条的阶位（首条的 tier；没有返回 0）
+static func item_tier(item: Dictionary) -> int:
+	var list = item.get("tianqi_affixes", null)
+	if list is Array and not (list as Array).is_empty() and list[0] is Dictionary:
+		return int(list[0].get("tier", 0))
+	return 0
+
+
+## 天衣是否启用独立随机词条展示（与 description 抬头拆分）：只认天启篇＋开关＋带随机词条的 15 件天衣
+static func robe_split_affixes(obj) -> bool:
+	if not (obj is Dictionary) or not XTianqiAffixRoll.YUNSHANG_ROBE_V1 or not XTianqiAffixRoll.on():
+		return false
+	if not XYunshang.is_robe(obj):
+		return false
+	var list = obj.get("tianqi_affixes", null)
+	return list is Array and not (list as Array).is_empty()
+
+
+## 说明卡／详情牌取装备简述原文：天启篇带随机词条的天衣只取 tianqi_desc_base，避免词条混进粉色抬头或最底说明桶
+static func desc_base_of(obj: Dictionary) -> String:
+	if robe_split_affixes(obj):
+		return str(obj.get("tianqi_desc_base", obj.get("description", "")))
+	return str(obj.get("description", ""))
+
+
+## 列表短标签数组（给仓库、装备候选、进阶选材用）：如 ["四阶", "极"]／["四阶", "稀有"]；非天启或无词条返回 []
+static func item_summary_tags(item: Dictionary) -> Array:
+	if not XTianqiAffixRoll.YUNSHANG_ROBE_V1 or not XTianqiAffixRoll.on() or not XYunshang.is_robe(item):
+		return []
+	var list = item.get("tianqi_affixes", null)
+	if not (list is Array) or (list as Array).is_empty():
+		return []
+	var out := []
+	var tn := tier_name(item_tier(item))
+	if tn != "":
+		out.append(tn)
+	var perfect_n := 0
+	var rare_n := 0
+	for a in list:
+		if not (a is Dictionary):
+			continue
+		if str(a.get("grade", "")) == "perfect":
+			perfect_n += 1
+		if bool(T.affix(str(a.get("key", ""))).get("rare", false)):
+			rare_n += 1
+	if rare_n > 0:
+		out.append("稀有")
+	if perfect_n > 0:
+		out.append("极×%d" % perfect_n if perfect_n > 1 else "极")
+	return out
+
+
+## 单行紧凑摘要（给旧选择窗／文本列表用）：如 "[四阶 · 极×1]"；无词条返回 ""
+static func item_badge(item: Dictionary) -> String:
+	var tags := item_summary_tags(item)
+	return "[%s]" % " · ".join(PackedStringArray(tags)) if not tags.is_empty() else ""
+
+
+## 天衣铺首页第 4 行规则提示：天启篇用随机词条口径，西游档返回 ""（沿用原句）
+static func shop_rule_line(s: XState) -> String:
+	if not XTianqiAffixRoll.YUNSHANG_ROBE_V1 or not XTianqiAffixRoll.on(s):
+		return ""
+	return "天衣自带随机词条，云裳等级越高，词条越强"
+
+
+## 天衣铺制作中订单尾缀：天启篇显示阶位如 "（四阶）"，西游档返回 ""
+static func order_tier_suffix(order: Dictionary, s: XState) -> String:
+	if not XTianqiAffixRoll.YUNSHANG_ROBE_V1 or not XTianqiAffixRoll.on(s) or order.is_empty():
+		return ""
+	var spec = order.get("spec")
+	if not (spec is Dictionary):
+		return ""
+	var tier := 0
+	if int(spec.get(XTianqiAffixRoll.ROBE_VER_KEY, 0)) >= XTianqiAffixRoll.ROBE_AFFIX_VER:
+		tier = item_tier(spec)
+	if tier <= 0:
+		tier = XTianqiAffixRoll.robe_tier_of(spec, s)
+	var tn := tier_name(tier)
+	return "（%s）" % tn if tn != "" else ""
+
+
+## 天启篇领取天衣后的提示语（含件名、阶位、条数与极/稀有亮点）；西游档返回 ""
+static func claim_robe_toast(item: Dictionary, s: XState) -> String:
+	if not XTianqiAffixRoll.YUNSHANG_ROBE_V1 or not XTianqiAffixRoll.on(s) or not XYunshang.is_robe(item):
+		return ""
+	var list = item.get("tianqi_affixes", null)
+	if not (list is Array) or (list as Array).is_empty():
+		return ""
+	var tn := tier_name(item_tier(item))
+	var hi := []
+	var perfect_n := 0
+	var rare_n := 0
+	for a in list:
+		if not (a is Dictionary):
+			continue
+		if str(a.get("grade", "")) == "perfect":
+			perfect_n += 1
+		if bool(T.affix(str(a.get("key", ""))).get("rare", false)):
+			rare_n += 1
+	if rare_n > 0:
+		hi.append("含稀有词条")
+	if perfect_n > 0:
+		hi.append("含%d条极" % perfect_n)
+	var tail := "，" + "、".join(PackedStringArray(hi)) if not hi.is_empty() else ""
+	return "获得 %s（%s·%d条随机词条%s）" % [str(item.get("name", "")), tn, (list as Array).size(), tail]
+
+
+static func _ici_color_css(code: int) -> String:
+	return "#" + str(XQuality.ICI_COLORS.get(code, "ffffff"))
+
+
+static func _ici_color_skin(code: int) -> Color:
+	return XUiSkin.legacy_color(Color("#" + str(XQuality.ICI_COLORS.get(code, "ffffff"))))
+
+
+## 旧说明卡（XHelpCard）天衣随机词条着色行
+static func help_card_affix_rows(obj: Dictionary) -> Array:
+	if not robe_split_affixes(obj):
+		return []
+	var list: Array = obj.get("tianqi_affixes", [])
+	var tn := tier_name(item_tier(obj))
+	var out := [["随机词条（%d条%s）" % [list.size(), "·" + tn if tn != "" else ""], 16, "#ffd65a", false, 0]]
+	for a in list:
+		if not (a is Dictionary):
+			continue
+		var k := str(a.get("key", ""))
+		var t := int(a.get("tier", 1))
+		var g := str(a.get("grade", "normal"))
+		var text := entry_line(a, t)
+		if text == "":
+			continue
+		out.append([text, 16, _ici_color_css(line_color(k, g)), false, 0])
+	return out
+
+
+## 新皮肤详情牌（XSkinCard）天衣随机词条彩色行 [{text, color, spans}]
+static func skin_affix_rows(obj: Dictionary) -> Array:
+	if not (obj is Dictionary):
+		return []
+	var list = obj.get("tianqi_affixes", null)
+	if not (list is Array) or (list as Array).is_empty():
+		return []
+	var out := []
+	for a in list:
+		if not (a is Dictionary):
+			continue
+		var k := str(a.get("key", ""))
+		var t := int(a.get("tier", 1))
+		var g := str(a.get("grade", "normal"))
+		var extra: Dictionary = a.get("extra", {}) if a.get("extra") is Dictionary else {}
+		var segs := segments(k, t, g, extra)
+		if segs.is_empty():
+			continue
+		var spans := []
+		var full := ""
+		if bool(a.get("absorbed", false)):
+			spans.append(["〔吸〕", XUiSkin.GOLD])
+			full += "〔吸〕"
+		for sg in segs:
+			var tx := str(sg.get("text", ""))
+			var col := _ici_color_skin(int(sg.get("color", 1)))
+			spans.append([tx, col])
+			full += tx
+		out.append({"text": full, "color": _ici_color_skin(line_color(k, g)), "spans": spans})
+	return out

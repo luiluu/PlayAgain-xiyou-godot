@@ -550,19 +550,39 @@ func _draw() -> void:
 		if i == index and active:
 			col = XUiSkin.sel_text(col)
 		var tags: Array = it.get("tags", [])
-		var tags_w := XSkinTag.row_width(tags) + XSkinTag.GAP * 2.0 if not tags.is_empty() else 0.0
 		var badge_w := 14.0 if (T366_V1 and it.get("badge") is Texture2D) else 0.0   # R16 旧金小点留宽，长名字先省略
-		var fit := fit_text(body, str(it.get("text", "")), max_w - tags_w - badge_w, XSkinSelScale.fs(font_size, sk, sel_font_cap()), min_font_size)
-		var text: String = fit[0]
-		var fs: int = fit[1]
-		XUiSkin.ds(self, body, Vector2(x, base + fs * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, dis_color(i) if dis else col)
-		var after := 0.0   # 小标占掉的宽（sub 接在小标后面）
+		var shown_tags := []
+		var tags_w := 0.0
 		if not tags.is_empty():
-			var tx := x + body.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + XSkinTag.GAP * 2.0
+			var min_name_w := minf(max_w * 0.45, 76.0)
+			var tag_budget := maxf(0.0, max_w - badge_w - min_name_w)
+			var used := 0.0
 			for t in tags:
 				var p := XSkinTag.parse(t)
 				if str(p[0]) == "":
 					continue
+				var tw0 := XSkinTag.width(str(p[0]))
+				var add := (XSkinTag.GAP * 2.0 if shown_tags.is_empty() else XSkinTag.GAP) + tw0
+				if used + add <= tag_budget:
+					shown_tags.append(t)
+					used += add
+				else:
+					break
+			tags_w = used
+		var fit := fit_text(body, str(it.get("text", "")), maxf(16.0, max_w - tags_w - badge_w), XSkinSelScale.fs(font_size, sk, sel_font_cap()), min_font_size)
+		var text: String = fit[0]
+		var fs: int = fit[1]
+		XUiSkin.ds(self, body, Vector2(x, base + fs * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, dis_color(i) if dis else col)
+		var after := 0.0   # 小标占掉的宽（sub 接在小标后面）
+		if not shown_tags.is_empty():
+			var tx := x + body.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + XSkinTag.GAP * 2.0
+			for t in shown_tags:
+				var p := XSkinTag.parse(t)
+				if str(p[0]) == "":
+					continue
+				var tw_need := XSkinTag.width(str(p[0]))
+				if tx + tw_need > x + max_w + 1.0:
+					break
 				var tw2 := XSkinTag.draw(self, Vector2(tx, base), str(p[0]), dis_color(i) if dis else p[1])
 				tx += tw2 + XSkinTag.GAP
 				after += tw2 + XSkinTag.GAP
