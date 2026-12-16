@@ -5,9 +5,9 @@
 
 ## 变更记录草稿
 
-## 2026-12-16 【ag·T610·未经审查】敌人统一线 E4 首领机制改写（启封，影子模式，含 R1 返修＋D436～D439 拍板落盘）：逐只清单、覆盖表实扣对齐与待定收口（177→55）、成长分项记账与超预算名单（dev.待定）
+## 2026-12-16 【ag·T610·未经审查】敌人统一线 E4 首领机制改写（启封，影子模式，含 R1 返修＋D436～D439 拍板落盘＋R2 P2-5 修正）：逐只清单、覆盖表实扣对齐与待定收口（177→55）、成长分项记账与超预算名单（dev.待定）
 
-- 依据：设计稿 `luiluu/enemy-line` `天启篇_敌人数值统一线_v0.2.2.md` §2.6.5、§2.8、§4.4、§4.5、§4.6、§8 E4；拍板 D297、D298、D299、D337、**D436～D439**；换家复核报告 `T610_复核.md`（`6033d124`）。全走影子模式，默认开关关，西游档零改动；按 D337 不估强度，只使用 4.4／3.2 已写定上限，其余留待定。前置 E1（T607）与 E3（T609、T646）均已在基线 `batch/xmas-1216a`（`ded169432`）。
+- 依据：设计稿 `luiluu/enemy-line` `天启篇_敌人数值统一线_v0.2.2.md` §2.6.5、§2.8、§4.4、§4.5、§4.6、§8 E4；拍板 D297、D298、D299、D337、**D436～D439**；换家复核报告 `T610_复核.md`（R1 `6033d124`、R2 `cd71c710`）。全走影子模式，默认开关关，西游档零改动；按 D337 不估强度，只使用 4.4／3.2 已写定上限，其余留待定（R2 修正后 `6101`/`771`/`2353`/`2654` 保持 `major 250` 并标 `待复量定`）。已合入最新 `main`（`9c6654762`）。
 - 逐只机制清单：新增 `03_再刷重制_Godot/00_设计/启封首领机制清单.md` 与机读索引 `启封首领机制清单.json`，覆盖全启封 **510** 只首领级敌人（原 506 只＋R1 补录 `E263 【守层者】驯龙猎手`、`E896 狗逍遥·心魔`、`E927 心魔`、`E2027 【DOTABOSS】ROSHAN`）及 9 战天外首领，共 **2,377** 条机制记录；为全部 `mechanic_hp` 与读自身/玩家公式行补齐「启封现行实扣（真实楼层 `output_scale` 实测）」列。
 - 覆盖表改写（`modes/xiyou/tianqi_data/skill_overrides.json`）：全表待判由初版 177 → R0 141 → **R1 收口至 74 条**：
   - **P2-2 现行实扣对齐**：`857`/`4013` 净化之雷（14F 实测直扣 3000 致死/51.9%~100%）→ 30% 当前血不致死确为封顶；`5557` 地狱黑洞（24F 实测扣 13.0%~19.5%，lv60 13.0%~24.3%）→ 由 50% **降为 15%** 对齐现行；`8202`（31F 实扣 0.2%~2.1%）、`8203`（HP≈0，60% 即死）、`8208`（HP≈0，100% 即死＋开场三段提示）→ **撤回 `pending(target_hp_formula)`**，不虚抬；`10527` 圣别（31F lv60 实扣 2.1%~2.3%）→ **撤出 10% 生命% 改直伤**反解 `x`；`10542`/`10543`/`10550`（28/29F 现行 100% 必杀）→ 40%/30% 不致死确为降压；`10503`/`10504`/`8206`/`8207`（现行实扣 0→直伤）显式标 `design_change: true` 与 `live_tianqi_ref`。
@@ -15,7 +15,7 @@
   - **D299 吸血**：全部 93 招（114 行）统一 `basis=caster_max_hp, window=turn, pct=null`（按 D337 不估强度，留待复量）。
 - 影子引擎与数据表（`modes/xiyou/tianqi_data/enemy_line.json`、`modes/xiyou/core/tianqi_enemy_line.gd`）：
   - **P2-1 成长招分项记账**：`mechanics.growth_skills` 新增 `affects` 字段——`6104` 仅含 `["mhp"]`（不乘出伤，最大生命层数与回血并进耐久账）；`6106`/`6056` 含 `mhp` 与六项能力（攻魔进出伤倍率，最大生命层数与回血并进耐久账）。（注：上游设计稿 `luiluu/enemy-line` §2.6.7 例 4 `mult` 源头同错，需同步修正。）
-  - **P2-4 8111/1460 `cast_target` 标明待拍板**：`addon_states.1460` 增 `"status": "待Kyo拍板"`，明确标为**新机制提案**（非 §4.4 已定改写，现行引擎与设计稿 §2.6.5 仍按段触发，生效需改战斗代码），影子报告与 `mech_compare` 均显式输出「待Kyo拍板（新机制提案）」，同时保留 `segment`／`cast_target` 双口径对照。
+  - **D437 撤回 `8111/1460` `cast_target` 提案并透出待复量定提示**：按 D437 完全撤回 `cast_target` 新机制（`enemy_line.json` 与 `tianqi_enemy_line.gd` 恢复按每命中一段触发附伤原样，校验器反例禁写回）；`build_traj` 与 `shadow_mech_compare` 识别覆盖行 `tuning_status`（`待复量定`），在 `flags`/`pending` 与 `mech_compare` 中显式输出待复量提示及 E5 限制说明（单降倍率压不住按段附伤，E5 须连段数或攻击强度一起看；若动段数须先问 Kyo）。
   - 接入 `mechanic_heal`（`pct=null` 输出待定＋3.2 档位回血上限参考）与 `design_change` 提示标注。
 - 超预算名单：重写私密仓 `/Users/kyo/Documents/xiyou-design-docs/重制设定/启封_首领机制超预算名单.md`（修正第 2、3、5、10 条事实，第 5 条保留 31 层超级首领特色与开场提示，文末仅留复核合并后的 4 个人话问题）。
 - 玩家可见：无（开关 `XTianqiEnemyLine.ENABLED` 默认关，表与模块不进发行包）。
@@ -41,26 +41,26 @@
 
 ## 验收与验证
 
-1. **开关关零变化与西游档零改动（D436～D439 落盘后全量重跑，单 Godot 经 `占槽.py` 串行）**：
-   - `xiyou_t610_boss_mechanics.tscn`：**111/111**（覆盖 D436～D439 全部落盘＋P2-1/P2-2/P3＋8 场启封关开逐只相等＋4 场西游档零改动）。
+1. **开关关零变化与西游档零改动（R2 P2-5 修正＋合入 `main` `9c6654762` 后全量重跑，单 Godot 经 `占槽.py` 串行）**：
+   - `xiyou_t610_boss_mechanics.tscn`：**113/113**（覆盖 R2 P2-5/D436～D439 全部落盘＋P2-1/P2-2/P3＋8 场启封关开逐只相等＋4 场西游档零改动）。
    - `xiyou_t607_enemy_line.tscn`：**115/115**（E1 五手算例＋R1/R2 全部既有断言零回归）。
    - `xiyou_determinism.tscn`：**372/372**（退出 0）。
-2. **数据校验、语法与工具回归（D436～D439 落盘后重跑）**：
-   - `天启篇数据校验.py`：全部通过（含 `mechanic_resource`、`resource_drain`、`enrage_warnings`、`easter_egg_excluded`、`D437` 禁 `cast_target`、`D438` 929/3801 全体 4 段守卫）。
+2. **数据校验、语法与工具回归（R2 修正后重跑）**：
+   - `天启篇数据校验.py`：全部通过（含 `tuning_status`、`repeat_every`、`6101/771/2353/2654` 守卫 `major 250 + D437 + 待复量定`、`mechanic_resource`、`resource_drain`、`enrage_warnings`、`easter_egg_excluded`、`D437` 禁 `cast_target`、`D438` 929/3801 全体 4 段守卫）。
    - `测试天启篇数据校验.py`：**232/232**（含 `SkillOverridesPhase2GuardT646Tests` 与 `BossMechanicsT610Tests`）。
-   - `语法检查.py`：**1480 个 .gd，0 个问题**。
+   - `语法检查.py`：**1482 个 .gd，0 个问题**。
    - `发行空壳.py check`：**117 个脚本，1285 个函数都有**。
-3. **云端选测（11 场景／2 片）**：
+3. **云端选测（`--affected`，11 场景）**：
+   - R2（提交 `7e33c23f9`，已合入 `main` `9c6654762`）全绿通过（completed success）：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/49790703230
    - R1（提交 `d22b13fe2`）全绿通过（completed success）：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/49755937177
    - R0（提交 `4cb771baa`）全绿通过：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/49746301626
-   - 本次 D436～D439 落盘为纯影子配置与覆盖表增量，本机单 Godot 已跑完受影响三核心场景（111/111、115/115、372/372）与全部静态校验。
 
 ## 22／29 层影子对照（基准线为 §2.6.7 示意值，不是实量；新值不当通过）
 
 - **22 层三眼娃（T458）**：P2-1 修正后 `6104` 不乘出伤，仅最大生命层数（+6.0%）与回血（+5.0%）并进耐久账：
   - `853=0`：耐久修正由 200 → **222.0**；
   - `853=1`（含血线回满 +80%）：耐久修正 **382.0**（mhp=**2094**）；机制额度 ΣM 仍超 80%（D257/D298 待测）。
-- **29 层太白金星（T465）**：`6104` 不乘出伤，耐久修正 `842=0` 为 **222.0**、`842=1` 为 **177.6**；`8111/1460` 提案按 `cast_target` 时 `3798` 七段附伤不超 40% 集火线（显式标「待Kyo拍板（新机制提案）」），切回 `segment` 立即复现 7 段附伤超 40% 线。
+- **29 层太白金星（T465）**：`6104` 不乘出伤，耐久修正 `842=0` 为 **222.0**、`842=1` 为 **177.6**；按 D437 恢复 `8111/1460` 每段附伤原样后，7 段集火 `3798` 仍解 `m=1` 标超额，`6101` 保持 `major 250`，两者在影子输出中均显式标 `待复量定(D437)`（具体数等 T687 复量和定 K 后量出来，E5 须连段数或 `x` 一并评估）。
 
 ## 交接板
 
@@ -70,7 +70,7 @@
 
 ## 进度账
 
-- 天启篇敌人统一线：E4 首领机制改写（影子模式）R1 返修完成，待复核与圣诞补丁推出后合并。
+- 天启篇敌人统一线：E4 首领机制改写（影子模式）R2 复验返修完成、已合入最新 `main`（`9c6654762`）并通过本机三核心场景与云端 `--affected` 选测，待安排合并。
 
 ## 可优化（流程／工具／效率）
 
@@ -81,9 +81,9 @@
 
 | 函数／开关 | 调用方 N 处（附 grep 命令） | 逐处结论 |
 | --- | --- | --- |
-| `XTianqiEnemyLine.hit_damage` | 10 处（`git grep -nE '[^[:alnum:]_]hit_damage[[:space:]]*\(' -- '*.gd'`） | 调用方 10 处（本模块内 8 处＋`xiyou_t607_enemy_line.gd` 2 处）逐处结论：仅在 `traj.addon.per == "cast_target"` 时按单目标每招 1 次附伤，缺省仍按段计；新增 `stat == "atk_mat"` 双攻拆分，不改函数签名，T607 115/115 全过。 |
-| `XTianqiEnemyLine.build_traj` | 5 处（`git grep -nE '[^[:alnum:]_]build_traj[[:space:]]*\(' -- '*.gd'`） | 调用方 5 处（本模块内 1 处＋`xiyou_t607_enemy_line.gd` 4 处）逐处结论：签名不变，返回值仅增 `mech_compare` 键；R1 按 `affects` 拆分成长招出伤与耐久、接入 `mechanic_heal` 与 `design_change` 及 1460 待拍板标记，T607 115/115 全过。 |
-| `XTianqiEnemyLine.report_markdown` | 3 处（`git grep -nE '[^[:alnum:]_]report_markdown[[:space:]]*\(' -- '*.gd'`） | 调用方 3 处（`xiyou_t607_enemy_line.gd` 2 处＋`xiyou_t610_boss_mechanics.gd` 1 处）逐处结论：签名与原表头不变，仅在有 `mech_compare` 时追加机制覆写新旧对照小节，原 `r1.p31.columns` 断言通过。 |
+| `XTianqiEnemyLine.hit_damage` | 11 处（含定义 1 处，`git grep -nE '[^[:alnum:]_]hit_damage[[:space:]]*\(' -- '*.gd'`） | 调用方 10 处（本模块内 8 处＋`xiyou_t607_enemy_line.gd` 2 处）逐处结论：D437 已撤回 `cast_target` 分支、恢复按每段计附伤；新增 `stat == "atk_mat"` 双攻拆分，不改函数签名，T607 115/115 全过。 |
+| `XTianqiEnemyLine.build_traj` | 8 处（含定义 1 处，`git grep -nE '[^[:alnum:]_]build_traj[[:space:]]*\(' -- '*.gd'`） | 调用方 7 处（本模块内 1 处＋`xiyou_t607_enemy_line.gd` 4 处＋`xiyou_t610_boss_mechanics.gd` 2 处）逐处结论：签名不变，返回值仅增 `mech_compare` 键；按 `affects` 拆分成长招出伤与耐久、接入 `mechanic_heal`/`mechanic_resource`/`enrage_warnings`/`design_change` 与 `tuning_status`（待复量定）标记，T607 115/115 与 T610 113/113 全过。 |
+| `XTianqiEnemyLine.report_markdown` | 4 处（含定义 1 处，`git grep -nE '[^[:alnum:]_]report_markdown[[:space:]]*\(' -- '*.gd'`） | 调用方 3 处（`xiyou_t607_enemy_line.gd` 2 处＋`xiyou_t610_boss_mechanics.gd` 1 处）逐处结论：签名与原表头不变，仅在有 `mech_compare` 时追加机制覆写新旧对照小节，原 `r1.p31.columns` 断言通过。 |
 
 ## 本分支提交
 
@@ -92,4 +92,6 @@
 - `d22b13fe2` T610（E4）R1 复核返修：6104 成长分项记账、mechanic_hp 启封现行实扣对齐、8111 标待 Kyo 拍板、待定项收口与清单名单修订
 - `cce4162e5` T610（E4）R1 交付单补齐云端运行页链接与可合并标记
 - `8dd279d23` T610（E4）落实 Kyo 拍板 D436～D439（影子模式）
-- （待补本提交）T610（E4）R2 复验 P2-5 修正（6101/771/2353/2654 改回 250 标待复量定＋983/8203 repeat_every）＋合入最新 main（`9c6654762`）
+- `d4d6de8fc` 合入最新 `main`（`9c6654762`）以对齐基线
+- `7e33c23f9` T610（E4）R2 复验 P2-5 修正：6101/771/2353/2654 改回 250 标「待复量定」（D437），983/8203 补 `repeat_every`
+- （本提交）T610（E4）R2 交付单回填本机三核心场景与云端 `--affected` 运行页链接
