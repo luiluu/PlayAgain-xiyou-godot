@@ -263,7 +263,7 @@ func _test_stocking_boundaries_and_long_states() -> void:
 	check("sock.2330.delivered", XXmasClock.stocking_eligible(s1) and XXmasClock.stocking_delivered(s1) and _stocking_count(s1) == 1,
 		[XXmasClock.stocking_eligible(s1), XXmasClock.stocking_delivered(s1), _stocking_count(s1)])
 	var sock_item: Dictionary = s1.gear.filter(func(g): return XXmas.is_stocking(g))[0]
-	check("sock.2330.binding_and_lock", bool(sock_item.get("meta", {}).get(XXmas.PUSH_DCT, false)) and int(sock_item.get("price", -1)) == 0 and XItemMarks.is_locked(s1, sock_item))
+	check("sock.2330.binding_and_lock", XXmasGear.is_bound(sock_item) and not XStarWarehouse.push_dct(sock_item) and int(sock_item.get("price", -1)) == 0 and XItemMarks.is_locked(s1, sock_item))
 	check("sock.2330.vigil_ach_and_history", XXmas.has_history(s1, "special", "stocking") and ach_events.any(func(e): return str(e.key) == "vigil"))
 	check("sock.2330.toast_shown", m.toasts.any(func(t): return str(t).contains("红袜子")), m.toasts)
 	await _close_map(m)
@@ -442,7 +442,7 @@ func _test_stocking_reload_persistence_and_isolation() -> void:
 		and XState.current.gold == 1234
 		and recovered_socks.size() == 1
 		and str(recovered_socks[0].get("instanceId", "")) == orig_sock_iid
-		and bool(recovered_socks[0].get("meta", {}).get(XXmas.PUSH_DCT, false))
+		and XXmasGear.is_bound(recovered_socks[0]) and not XStarWarehouse.push_dct(recovered_socks[0])
 		and int(recovered_socks[0].get("price", -1)) == 0
 		and XItemMarks.is_locked(XState.current, recovered_socks[0])
 		and XXmasClock.stocking_delivered(XState.current)
@@ -935,6 +935,15 @@ func _test_stocking_ledger_auto_order_and_corruption() -> void:
 		["undelivered_with_gen_seed", func(d):
 			d.entries[identity]["delivered"] = false
 			d.entries[identity]["instance_id"] = "", "bad_row:unexpected_gen_seed_before_delivery"],
+		# T809：departed 字段严格校验（旧版缺 departed、非布尔、未发带 departed 均安全降级为不补发）
+		["departed_missing_legacy", func(d): d.entries[identity].erase("departed"), "bad_row:delivered_bad_departed"],
+		["departed_string", func(d): d.entries[identity]["departed"] = "false", "bad_row:delivered_bad_departed"],
+		["departed_int", func(d): d.entries[identity]["departed"] = 0, "bad_row:delivered_bad_departed"],
+		["undelivered_with_departed", func(d):
+			d.entries[identity]["delivered"] = false
+			d.entries[identity]["instance_id"] = ""
+			d.entries[identity].erase("gen_seed")
+			d.entries[identity]["departed"] = true, "bad_row:unexpected_departed_before_delivery"],
 		["top_version_dict", func(d): d["version"] = {}, "bad_schema"],
 		["top_entries_array", func(d): d["entries"] = [], "bad_schema"],
 	]
@@ -1053,11 +1062,195 @@ func _test_stocking_ledger_auto_order_and_corruption() -> void:
 	check("r5_instance_range.direct_create_guards_allocator", direct_guard_ok and direct_max_ok,
 		[direct_detail, r_max.get("instanceId", ""), XState.current.next_gear_id])
 
+	# 7. T809 红袜子星级仓库防复制与其它离档路径验证
+	await _test_stocking_star_warehouse_anti_dup(probe_dir)
+
 	# 还原测试目录与全局钩子
 	_r3_clean_dir(probe_dir)
 	XSave.dir_override = prev_dir
 	XXmasClock.reset_test_hooks()
 	XXmas.reset_clock_overrides()
+
+
+## T809 红袜子防复制专项：
+## 1) 存入星级仓库（不存本档）→ 窗外与窗内重进本档 → 均不会多出一只；
+## 2) 换档取出 → 原档重进 → 也不会多出一只，且新档不误建补发账本；
+## 3) 原档取回再存回 → departed 永久单调锁仍不补发；
+## 4) 其它离档方式（lose_gear／重置本档方桌仓库）同样记 departed 永不补发；
+## 5) 旧版缺 departed 账本冷读不补发、原档存仓可平滑升级；账本损坏／写失败拒存；仓库写失败回滚账本。
+func _test_stocking_star_warehouse_anti_dup(probe_dir: String) -> void:
+	var old_wh_path := XStarWarehouse.path_override
+	var old_wh_txn := XStarWarehouse.o_withdraw_txn
+	XStarWarehouse.path_override = probe_dir.path_join("t809_anti_dup_wh.json")
+	XStarWarehouse.o_withdraw_txn = true
+	XStarWarehouse._loaded_path = "<unloaded>"
+	DirAccess.remove_absolute(XStarWarehouse.path())
+	DirAccess.remove_absolute(XXmasClock.ledger_path())
+	XXmasClock.reload_ledger()
+
+	# 准备 A 档（slot 11）与 B 档（slot 12），均为窗口前干净西游档
+	XXmas.reset_clock_overrides()
+	XXmas.NOW_OVERRIDE = "2026-12-24 23:20:00"
+	var sa := _new_xiyou_save()
+	sa.orb_seed = 710001
+	sa.gold = 701
+	sa.set_switch(161, true)
+	XState.current = sa
+	var save_a0 := XSave.save(11)
+	var sid_a := XXmasClock.save_identity(sa)
+
+	var sb := _new_xiyou_save()
+	sb.orb_seed = 720002
+	sb.gold = 702
+	sb.set_switch(162, true)
+	XState.current = sb
+	var save_b0 := XSave.save(12)
+	var sid_b := XXmasClock.save_identity(sb)
+	check("t809_antidup.setup", save_a0 and save_b0 and sid_a != sid_b)
+
+	# A 档在平安夜窗口拿到红袜子（不保存 slot 11，直接存入星级仓库）
+	var ma := await _open_loaded_lobby(11, "2026-12-24 23:35:00")
+	var sa_socks := XState.current.gear.filter(func(g): return XXmas.is_stocking(g))
+	var sock_a: Dictionary = sa_socks[0] if sa_socks.size() == 1 else {}
+	var sock_a_seed := XXmasShop.stocking_seed_of(sock_a)
+	var ledger_before_dep: Dictionary = _r3_read_ledger().get("entries", {}).get(sid_a, {})
+	check("t809_antidup.a_delivered", sa_socks.size() == 1 and sock_a_seed >= 0
+		and bool(ledger_before_dep.get("delivered", false)) and not bool(ledger_before_dep.get("departed", true)),
+		[sa_socks.size(), ledger_before_dep])
+
+	# 模拟仓库写盘失败：账本 departed 应回滚为 false，红袜仍留在背包
+	XStarWarehouse.seal_failed = true
+	var dep_wh_fail := XStarWarehouse.deposit_gear(XState.current, sock_a)
+	XStarWarehouse.seal_failed = false
+	var ledger_after_rollback: Dictionary = _r3_read_ledger().get("entries", {}).get(sid_a, {})
+	check("t809_antidup.wh_write_fail_rolls_back_ledger", dep_wh_fail != ""
+		and _stocking_count(XState.current) == 1
+		and not bool(ledger_after_rollback.get("departed", true))
+		and not bool(XXmas.flag(XState.current, XXmasClock.FLAG_SOCK_DEPARTED, false)),
+		[dep_wh_fail, ledger_after_rollback])
+
+	# 模拟账本写盘失败：必须拒绝存入星级仓库，防出现「仓里有袜、账本未记离档」的复制窗口
+	XXmasClock._ledger_write_override = func(_p, _t): return false
+	var dep_ledger_fail := XStarWarehouse.deposit_gear(XState.current, sock_a)
+	XXmasClock._ledger_write_override = Callable()
+	check("t809_antidup.ledger_write_fail_blocks_deposit", dep_ledger_fail == XStarWarehouse.STOCKING_LEDGER_BLOCKED
+		and _stocking_count(XState.current) == 1 and XStarWarehouse.gear().is_empty(), [dep_ledger_fail])
+
+	# 正式存入星级仓库（不存 A 档！）→ 账本立即落盘 departed=true
+	var dep_ok := XStarWarehouse.deposit_gear(XState.current, sock_a)
+	var ledger_after_dep: Dictionary = _r3_read_ledger().get("entries", {}).get(sid_a, {})
+	check("t809_antidup.deposit_marks_departed", dep_ok == "" and _stocking_count(XState.current) == 0
+		and XStarWarehouse.gear().size() == 1 and bool(ledger_after_dep.get("departed", false)),
+		[dep_ok, ledger_after_dep])
+	await _close_map(ma)
+
+	# 必测 1：存入 → 重进本档（窗外与窗内均测）→ 不会多出一只
+	XXmas.NOW_OVERRIDE = "2026-12-25 00:40:00"
+	var reload_a_out := _r3_cold(11)
+	check("t809_antidup.deposit_reload_outside_window_no_dup", reload_a_out
+		and _stocking_count(XState.current) == 0
+		and XXmasClock.stocking_delivered(XState.current)
+		and not XXmasClock.stocking_pending(XState.current)
+		and XStarWarehouse.gear().size() == 1,
+		[reload_a_out, _stocking_count(XState.current), XXmasClock.stocking_delivered(XState.current)])
+
+	var ma_in := await _open_loaded_lobby(11, "2026-12-24 23:45:00")
+	var retry_in := XXmasClock.try_deliver(ma_in, XState.current)
+	check("t809_antidup.deposit_reload_inside_window_no_dup", _stocking_count(XState.current) == 0
+		and not bool(retry_in.get("ok", true)) and XStarWarehouse.gear().size() == 1,
+		[_stocking_count(XState.current), retry_in])
+	await _close_map(ma_in)
+
+	# 必测 2：换档（B 档）取出 → B 档存盘 → 原档（A 档）重进 → 也不会多出一只；且 B 档不误建补发账本
+	XXmas.NOW_OVERRIDE = "2026-12-25 00:50:00"
+	var load_b := _r3_cold(12)
+	XStarWarehouse._loaded_path = "<unloaded>"
+	var b_list := XStarWarehouse.withdrawable_gear()
+	var b_wd := load_b and b_list.size() == 1 and XStarWarehouse.withdraw_gear(XState.current, b_list[0])
+	var b_saved := b_wd and XSave.save(12)
+	var b_socks := XState.current.gear.filter(func(g): return XXmas.is_stocking(g))
+	var ledger_b_entries: Dictionary = _r3_read_ledger().get("entries", {})
+	check("t809_antidup.b_withdraw_and_no_spurious_ledger", b_saved and b_socks.size() == 1
+		and XXmasShop.stocking_seed_of(b_socks[0]) == sock_a_seed
+		and XStarWarehouse.gear().is_empty() and not ledger_b_entries.has(sid_b),
+		[b_saved, b_socks.size(), ledger_b_entries.keys()])
+
+	var reload_a_after_b := _r3_cold(11)
+	var ma_after_b := await _open_loaded_lobby(11, "2026-12-24 23:50:00")
+	check("t809_antidup.other_save_withdraw_then_orig_reload_no_dup", reload_a_after_b
+		and _stocking_count(XState.current) == 0 and XXmasClock.stocking_delivered(XState.current),
+		[reload_a_after_b, _stocking_count(XState.current)])
+	await _close_map(ma_after_b)
+
+	# B 档把红袜存回星级仓库 → A 档取回存盘 → 再存走重进：departed 永久单调，绝不恢复补发
+	_r3_cold(12)
+	var b_sock_now: Dictionary = XState.current.gear.filter(func(g): return XXmas.is_stocking(g))[0]
+	var b_dep_back := XStarWarehouse.deposit_gear(XState.current, b_sock_now)
+	var a_re := _r3_cold(11)
+	XStarWarehouse._loaded_path = "<unloaded>"
+	var a_back := a_re and XStarWarehouse.gear().size() == 1 and XStarWarehouse.withdraw_gear(XState.current, XStarWarehouse.gear()[0]) and XSave.save(13)
+	var a_sock_again: Dictionary = XState.current.gear.filter(func(g): return XXmas.is_stocking(g))[0]
+	var a_dep_again := XStarWarehouse.deposit_gear(XState.current, a_sock_again)
+	var a_re2 := _r3_cold(11)
+	check("t809_antidup.roundtrip_stays_permanently_departed", b_dep_back == "" and a_back and a_dep_again == ""
+		and a_re2 and _stocking_count(XState.current) == 0
+		and bool(_r3_read_ledger().get("entries", {}).get(sid_a, {}).get("departed", false)))
+
+	# 其它离档方式：lose_gear(record=true) 离档 → 重进不补发；本档方桌仓库存入不离档，重置方桌仓库视为离档 → 重进不补发
+	var sc := _new_xiyou_save()
+	sc.orb_seed = 730003
+	sc.set_switch(163, true)
+	XState.current = sc
+	XSave.save(14)
+	var mc := await _open_loaded_lobby(14, "2026-12-24 23:36:00")
+	var sc_sock: Dictionary = XState.current.gear.filter(func(g): return XXmas.is_stocking(g))[0]
+	XState.current.lose_gear(sc_sock, true)
+	await frames(2)
+	await _close_map(mc)
+	var reload_c := _r3_cold(14)
+	check("t809_antidup.lose_gear_marks_departed", reload_c and _stocking_count(XState.current) == 0)
+
+	var sd := _new_xiyou_save()
+	sd.orb_seed = 740004
+	sd.set_switch(164, true)
+	XState.current = sd
+	XSave.save(15)
+	var md := await _open_loaded_lobby(15, "2026-12-24 23:37:00")
+	var sd_sock: Dictionary = XState.current.gear.filter(func(g): return XXmas.is_stocking(g))[0]
+	XWarehouse.create(XState.current, "<仓库:50>")
+	var in_local_wh := XWarehouse.deposit(XState.current, "armor", sd_sock)
+	var not_dep_in_local := not bool(_r3_read_ledger().get("entries", {}).get(XXmasClock.save_identity(XState.current), {}).get("departed", true))
+	XWarehouse.remove(XState.current, "<仓库>")
+	await _close_map(md)
+	var reload_d := _r3_cold(15)
+	check("t809_antidup.local_wh_keep_and_remove_marks_departed", in_local_wh and not_dep_in_local
+		and reload_d and _stocking_count(XState.current) == 0)
+
+	# 旧版缺 departed 账本行：冷读安全降级不补发；但原档仍拿着红袜子时可正常存入星级仓库并平滑升级为 departed=true
+	var se := _new_xiyou_save()
+	se.orb_seed = 750005
+	se.set_switch(165, true)
+	XState.current = se
+	var sid_e := XXmasClock.save_identity(se)
+	XSave.save(16)
+	var legacy_l := _r3_read_ledger()
+	legacy_l["entries"][sid_e] = {
+		"save_id": sid_e, "eligible": true, "delivered": true,
+		"qualified_at": 1798155000, "instance_id": "xg:99", "gen_seed": 12345,
+	}
+	_r3_put_ledger(JSON.stringify(legacy_l))
+	var legacy_cold := _r3_cold(16)
+	check("t809_antidup.legacy_row_cold_load_no_recovery", legacy_cold and _stocking_count(XState.current) == 0)
+	var se_sock := XXmasShop._create_and_add_stocking(XState.current, "xg:99", 12345)
+	var legacy_dep := XStarWarehouse.deposit_gear(XState.current, se_sock)
+	var upgraded_row: Dictionary = _r3_read_ledger().get("entries", {}).get(sid_e, {})
+	check("t809_antidup.legacy_row_upgrades_on_deposit", legacy_dep == "" and bool(upgraded_row.get("departed", false)),
+		[legacy_dep, upgraded_row])
+
+	DirAccess.remove_absolute(XStarWarehouse.path())
+	XStarWarehouse.path_override = old_wh_path
+	XStarWarehouse.o_withdraw_txn = old_wh_txn
+	XStarWarehouse._loaded_path = "<unloaded>"
 
 
 # ==== 2. 大厅五阶段显隐、碰撞、互动与在图跨段自动刷新 ====
@@ -1443,7 +1636,7 @@ func _test_welcome_gift_and_shop() -> void:
 		and bh_ok.item.meta.get(XXmasGear.META_HOLLY) is int and int(bh_ok.item.meta.get(XXmasGear.META_HOLLY)) == 3
 		and XXmasGear.holly_choice(bh_ok.item) == 3 and not bh_ok.item.meta.has("xmas_holly_trait")
 		and int(bh_ok.holly_choice) == 3
-		and bool(bh_ok.item.meta.get(XXmas.PUSH_DCT, false)) and int(bh_ok.item.price) == 0, bh_ok)
+		and XXmasGear.is_bound(bh_ok.item) and not XStarWarehouse.push_dct(bh_ok.item) and int(bh_ok.item.price) == 0, bh_ok)
 	# 旧口径兼容：英文键／中文名入参与旧 meta 字符串都映射到同一下标；坏值不算选定
 	check("shop.holly.legacy_string_compat", XXmasShop.holly_index("vortex_tentacle") == 3 and XXmasShop.holly_index("暖炉余温") == 1
 		and XXmasShop.holly_index(4) == -1 and XXmasShop.holly_index(-1) == -1 and XXmasShop.holly_index("bogus") == -1
@@ -1592,7 +1785,7 @@ func _test_atomic_mount_craft_and_rollback() -> void:
 		and not spirit.has("parent_gift_rain") and not spirit.has("parent_winter_pressure")
 		and not (spirit.get("meta", {}) as Dictionary).has("parent_secret")
 		and int(spirit.get("meta", {}).get("quality", 0)) == 15
-		and bool(spirit.get("meta", {}).get(XXmas.PUSH_DCT, false))
+		and XXmasGear.is_bound(spirit) and not XStarWarehouse.push_dct(spirit)
 		and int(spirit.get("price", -1)) == 0)
 	check("craft.ok.history_and_ach", XXmas.has_history(s, "mounts", XXmas.ARMOR_MOUNT_SPIRIT) and ach_events.has("holy_rider"))
 

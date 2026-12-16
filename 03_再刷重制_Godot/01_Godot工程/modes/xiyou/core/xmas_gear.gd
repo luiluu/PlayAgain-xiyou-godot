@@ -9,9 +9,9 @@ extends RefCounted
 ##   并在注册时剔掉会改坏活动件身份的词缀：带 <req_actors>／专属、换武器或防具类型、带别的套装标签、改等级需求（pool_ok）。
 ## - 生成：create() → XGear.roll_item 照常掷随机行；灵影（8215）另强加三条不重复的随机混沌神话（Kyo 定，v0.6 第三节）；
 ##   冬青棘环领时四选一（opts.holly，记实例 meta xmas_holly；特效实装在 F 卡）。生成后 finalize() 再兜一层：
-##   写死 PushDct、恢复设计等级需求、清专属角色、去掉词缀带进来的别家套装、默认锁定。
-## - 绑定（P1-9）：实例 meta PushDct（星级仓库、法宝喂养原本就认）＋ is_bound()：出售各口（XItemMarks.can_sell／sell／sellable_gear、
-##   XSafeSell.reason）统一拒收，卖价按 0 报；解锁后照样不能卖。
+##   恢复设计等级需求、清专属角色、去掉词缀带进来的别家套装、默认锁定（见面礼件另打 meta.xmas_welcome_gift 禁存星级仓库）。
+## - 绑定（P1-9／T809）：is_bound() 拦出售各口（XItemMarks.can_sell／sell／sellable_gear、XSafeSell.reason，卖价按 0 报）与法宝喂养（XFabaoFeed.reason）；
+##   解锁后照样不能卖、不能喂法宝。普通商店／掉落／合成／红袜子可存星级仓库；见面礼件因 meta.xmas_welcome_gift 不可存星级仓库。
 ## - 全职业：any_class() 只绕活动件的特性 51／52 类型门槛，等级需求、槽型、双持规则照旧（P1-3）。
 ## - D370：seal_ok() 只豁免状态 1691「难度适应」给的特性 54，其他来源的同槽封印、特性 53 照旧；神武不受 1691 封印本就无事。
 ## - 两武器互斥：天灾圣诞树与礼物袋双持也不能同穿（weapon_conflict，接在 XEquipment.dual_blocked／release_dual_exclusive）。
@@ -36,6 +36,11 @@ const GROWTH_CAP := 99
 ## 冬青棘环四选一（v0.6 第三节；沿用旧稿四条，效果实装在 F 卡，状态号段 XXmas.STATE_HOLLY_BASE 起）
 const HOLLY_CHOICES := ["煤块投掷", "暖炉余温", "偷塞糖果", "漩涡触角"]
 const META_HOLLY := "xmas_holly"
+## 见面礼来源标记（Kyo 12-16／T809：见面礼装备只留本档，不可存入星级仓库；解锁、改词条、镶嵌、存读档后保留）
+const META_WELCOME_GIFT := "xmas_welcome_gift"
+## 说明卡绑定提示文案
+const BIND_LINE := "圣诞限定：不可出售、不可喂养法宝"
+const WELCOME_BIND_LINE := "圣诞见面礼：不可出售、不可存入星级仓库、不可喂养法宝"
 
 ## 灵影必带的随机混沌神话条数（不重复）
 const SPIRIT_CHAOS := 3
@@ -150,9 +155,34 @@ static func is_xmas(rec) -> bool:
 	return XXmas.is_xmas_gear(rec)
 
 
-## 绑定件：不能卖、不能存星级仓库、不能喂法宝（v0.6 第一节「绑定」）。解了锁也算。
+## 绑定件：不能卖、不能喂法宝（Kyo 12-16／T809 起放开存星级仓库，见面礼件另由 is_welcome_gift 拦）。解了锁也算。
 static func is_bound(rec) -> bool:
 	return ENABLED and rec is Dictionary and XXmas.is_xmas_gear(rec)
+
+
+## 见面礼送出的装备：带专用 meta 标记，只留本档，不可存入星级仓库（解锁、改词条、镶嵌、冷读后仍在）
+static func is_welcome_gift(rec) -> bool:
+	if not ENABLED or not (rec is Dictionary) or not XXmas.is_xmas_gear(rec):
+		return false
+	var meta = rec.get("meta")
+	return meta is Dictionary and bool((meta as Dictionary).get(META_WELCOME_GIFT, false))
+
+
+## 给见面礼装备打上专用绑定标记并更新说明卡文案（注明不可存入星级仓库）
+static func mark_welcome_gift(item: Dictionary) -> void:
+	if item.is_empty():
+		return
+	var meta: Dictionary = item.get("meta") if item.get("meta") is Dictionary else {}
+	meta[META_WELCOME_GIFT] = true
+	item["meta"] = meta
+	var note := str(item.get("note", ""))
+	if note.contains(WELCOME_BIND_LINE):
+		return
+	if note.contains(BIND_LINE):
+		item["note"] = note.replace(BIND_LINE, WELCOME_BIND_LINE)
+	else:
+		var line := "<pos=APs text=\\c[2]%s size=18 color=rgba(255,255,255,1) line=false align=0>" % WELCOME_BIND_LINE
+		item["note"] = (note + "\n" + line) if note != "" else line
 
 
 static func _kind_of(rec: Dictionary) -> String:
@@ -209,7 +239,6 @@ static func build(kind: String, id: int, template: Dictionary, affix_table: Arra
 	out.erase("customParams")
 	out["note"] = note_of(kind, id)
 	var meta := XTianqiSkills.parse_meta(str(out.note))
-	meta[XXmas.PUSH_DCT] = true
 	out["meta"] = meta
 	out["customParams"] = custom_params(kind, id)
 	var eq: Dictionary = (template.get("equipment", {}) as Dictionary).duplicate(true)
@@ -295,7 +324,7 @@ static func note_of(kind: String, id: int) -> String:
 	var d := def_of(kind, id)
 	var q := int(d.q)
 	var req := int(d.req)
-	var lines := ["<req_level:%d>" % req, "<ici:%d>" % q, "<quality:%d>" % q, "<" + XXmas.PUSH_DCT + ">", "<xmas_gear>"]
+	var lines := ["<req_level:%d>" % req, "<ici:%d>" % q, "<quality:%d>" % q, "<xmas_gear>"]
 	var line := func(text: String) -> String:
 		return "<pos=APs text=%s size=18 color=rgba(255,255,255,1) line=false align=0>" % text
 	lines.append(line.call("等级需求：%s" % ("无" if req <= 0 else str(req))))
@@ -303,7 +332,7 @@ static func note_of(kind: String, id: int) -> String:
 		lines.append(line.call("\\c[1]特效：" + str(fx)))
 	lines.append(line.call("\\c[1]成长：属性随等级提升（%d级封顶）" % GROWTH_CAP))
 	lines.append(line.call("全职业可装备"))
-	lines.append(line.call("\\c[2]圣诞限定：不可出售、不可存入星级仓库、不可喂给法宝"))
+	lines.append(line.call("\\c[2]" + BIND_LINE))
 	return "\n".join(lines)
 
 
@@ -425,7 +454,7 @@ static func finalize(s, item: Dictionary, opts := {}) -> void:
 		# 词缀若带 prefixSuffixReplaceIcon 会把圣诞图标改回旧 IconSet，落定前恢复圣诞专图号
 		item["iconIndex"] = icon_of(kind, base, int(item.get("iconIndex", 0)))
 	var meta: Dictionary = item.get("meta") if item.get("meta") is Dictionary else {}
-	meta[XXmas.PUSH_DCT] = true
+	meta.erase(XXmas.PUSH_DCT)
 	meta["req_level"] = str(int(d.req))
 	meta.erase("req_actors")
 	if kind == "armor" and base == XXmas.ARMOR_HOLLY_RING:
@@ -434,6 +463,8 @@ static func finalize(s, item: Dictionary, opts := {}) -> void:
 		if h >= 0 and h < HOLLY_CHOICES.size():
 			item["description"] = str(item.get("description", "")) + "\n领取时选定：" + str(HOLLY_CHOICES[h]) + "——" + str(XXmasShop.HOLLY_CHOICES[h].get("desc", ""))
 	item["meta"] = meta
+	if str(opts.get("source", "")) == "xmas_welcome_gift" or bool(opts.get("welcome_gift", false)):
+		mark_welcome_gift(item)
 	var eq: Dictionary = item.get("equipment") if item.get("equipment") is Dictionary else {}
 	eq["requirements"] = {"actors": []}
 	eq["suits"] = [XXmas.SUIT_ID] if bool(d.get("suit", false)) else []

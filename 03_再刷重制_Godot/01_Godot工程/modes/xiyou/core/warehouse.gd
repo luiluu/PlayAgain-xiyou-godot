@@ -55,7 +55,13 @@ static func open(s: XState, text: String) -> bool:
 
 
 static func remove(s: XState, text: String) -> void:
-	s.warehouses.erase(sentence(text))
+	var title := sentence(text)
+	var w = s.warehouses.get(title)
+	if w is Dictionary and w.get("items") is Dictionary and (w.items as Dictionary).get("armor") is Array:
+		for g in (w.items as Dictionary)["armor"]:
+			if XXmas.is_stocking(g):
+				XXmasClock.on_stocking_lost(s, g)  # T809 防复制：重置仓库清空红袜子视为离档，永不再补发
+	s.warehouses.erase(title)
 
 
 ## 插件指令 PHWarehouse …（show 由宿主打开画面，见 MVInterpreter）
@@ -150,7 +156,8 @@ static func deposit(s: XState, cat: String, rec: Dictionary) -> bool:
 		# 原版 $gameParty.loseItem(item, 1)：魔冠、云裳天衣记进各自账本（当成失去）。O-696（T616）：存仓库不是失去，
 		# 开关开着的那一种不记账本（XDemonCrown.WAREHOUSE_KEEP／XYunshangOrders.WAREHOUSE_KEEP，取出后不再被重放删掉）
 		var keep := (XDemonCrown.WAREHOUSE_KEEP and str(rec.get(XDemonCrown.UID, "")) != "") \
-			or (XYunshangOrders.WAREHOUSE_KEEP and str(rec.get("_yunUid", "")) != "")
+			or (XYunshangOrders.WAREHOUSE_KEEP and str(rec.get("_yunUid", "")) != "") \
+			or XXmas.is_stocking(rec)  # 存入本档方桌仓库未离档，不触发红袜离档防复制标记
 		s.lose_gear(rec, not keep)
 		w.items[cat].append(rec)
 	else:
