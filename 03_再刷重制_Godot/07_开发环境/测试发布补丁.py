@@ -491,5 +491,84 @@ class T763ReleaseBaseTests(Base):
         self.assertEqual(self.bi.read_bytes(), before)
 
 
+class T824GiteeReleaseTests(Base):
+    """T824：Gitee Release 附件直链（--gitee-release-tag / --gitee-patch-url）与超 10 MB 预警。"""
+    def test_gitee_release_tag_auto_stage_skips_gitee_pck_and_sets_release_url(self):
+        rc = self.run_tool('--base', str(self.base), '--base-code', '453', '--note', '修了一处',
+                           '--stage', '--gitee-release-tag', 'auto')
+        self.assertEqual(rc, 0)
+        gitee_repo, github_repo = self.repos
+        # Gitee 仓不提交 .pck，保留 .files.* 与 channel.*；GitHub 仓照常提交 .pck
+        self.assertFalse((gitee_repo / 'godot2/patch_453_470.pck').exists())
+        self.assertTrue((gitee_repo / 'godot2/patch_453_470.files.json').exists())
+        self.assertTrue((github_repo / 'godot2/patch_453_470.pck').exists())
+        m = json.loads((gitee_repo / 'godot2/channel.json').read_text(encoding='utf-8'))
+        p = m['bases']['453']['patch']
+        self.assertEqual(p['urls'][0], 'https://gitee.com/someone/some-repo/releases/download/patch-453-470/patch_453_470.pck')
+        github_pkg = sh('git', 'rev-parse', 'HEAD~1', cwd=github_repo)
+        self.assertEqual(p['urls'][1], f'https://gh-proxy.com/https://raw.githubusercontent.com/someone/updates/{github_pkg}/godot2/patch_453_470.pck')
+        self.assertIn(f'https://cdn.jsdelivr.net/gh/someone/updates@{github_pkg}/godot2/patch_453_470.pck', p['urls'])
+        self.assertEqual((gitee_repo / 'godot2/channel.json').read_bytes(), (github_repo / 'godot2/channel.json').read_bytes())
+        self.assertTrue(M.verify(self.pub, gitee_repo / 'godot2/channel.json', gitee_repo / 'godot2/channel.sig'))
+
+    def test_gitee_release_explicit_tag_and_no_files_manifest_no_empty_commit(self):
+        rc = self.run_tool('--base', str(self.base), '--base-code', '453', '--stage',
+                           '--no-files-manifest', '--gitee-release-tag', 'v0.06.01')
+        self.assertEqual(rc, 0)
+        gitee_repo = self.repos[0]
+        self.assertFalse((gitee_repo / 'godot2/patch_453_470.pck').exists())
+        log = sh('git', 'log', '--format=%s', cwd=gitee_repo).splitlines()
+        self.assertEqual(log[0], '重制版清单指向 0.470')
+        m = json.loads((gitee_repo / 'godot2/channel.json').read_text(encoding='utf-8'))
+        self.assertEqual(m['bases']['453']['patch']['urls'][0],
+                         'https://gitee.com/someone/some-repo/releases/download/v0.06.01/patch_453_470.pck')
+
+    def test_gitee_release_cleans_previous_raw_pck_in_gitee(self):
+        self.assertEqual(self.run_tool('--base', str(self.base), '--base-code', '453', '--stage'), 0)
+        self.assertTrue((self.repos[0] / 'godot2/patch_453_470.pck').exists())
+        M.current_code = lambda: 475
+        self.patch_bytes = b'BIG' * 600
+        self.assertEqual(self.run_tool('--base', str(self.base), '--base-code', '453', '--stage',
+                                       '--gitee-release-tag', 'auto'), 0)
+        self.assertFalse((self.repos[0] / 'godot2/patch_453_470.pck').exists())
+        self.assertFalse((self.repos[0] / 'godot2/patch_453_475.pck').exists())
+        self.assertTrue((self.repos[1] / 'godot2/patch_453_475.pck').exists())
+
+    def test_gitee_patch_url_and_arg_validation(self):
+        ok_u = 'https://gitee.com/someone/some-repo/releases/download/r1/patch_453_470.pck'
+        self.assertEqual(self.run_tool('--base', str(self.base), '--base-code', '453', '--stage',
+                                       '--gitee-patch-url', ok_u), 0)
+        m = json.loads((self.repos[0] / 'godot2/channel.json').read_text(encoding='utf-8'))
+        self.assertEqual(m['bases']['453']['patch']['urls'][0], ok_u)
+        # 校验拒绝：非 gitee 域、仿冒域名、http、非法 tag、两参数同时传、配 --full-only
+        for bad_args in (
+            ('--base', str(self.base), '--base-code', '453', '--gitee-patch-url', 'https://gitcode.com/a/b/p.pck'),
+            ('--base', str(self.base), '--base-code', '453', '--gitee-patch-url', 'https://gitee.com.evil.io/p.pck'),
+            ('--base', str(self.base), '--base-code', '453', '--gitee-patch-url', 'http://gitee.com/a/b/p.pck'),
+            ('--base', str(self.base), '--base-code', '453', '--gitee-release-tag', 'bad/tag'),
+            ('--base', str(self.base), '--base-code', '453', '--gitee-release-tag', 'a..b'),
+            ('--base', str(self.base), '--base-code', '453', '--gitee-release-tag', 'auto', '--gitee-patch-url', ok_u),
+            ('--full-only', '--gitee-release-tag', 'auto'),
+        ):
+            self.assertEqual(self.run_tool(*bad_args), 1, bad_args)
+
+    def test_over_gitee_raw_max_warns_only_when_using_raw(self):
+        import contextlib, io
+        old_lim = M.GITEE_RAW_MAX
+        M.GITEE_RAW_MAX = 1000
+        try:
+            buf1 = io.StringIO()
+            with contextlib.redirect_stdout(buf1):
+                self.assertEqual(self.run_tool('--base', str(self.base), '--base-code', '453'), 0)
+            self.assertIn('超过 Gitee raw 匿名上限', buf1.getvalue())
+            buf2 = io.StringIO()
+            with contextlib.redirect_stdout(buf2):
+                self.assertEqual(self.run_tool('--base', str(self.base), '--base-code', '453',
+                                               '--gitee-release-tag', 'auto'), 0)
+            self.assertNotIn('超过 Gitee raw 匿名上限', buf2.getvalue())
+        finally:
+            M.GITEE_RAW_MAX = old_lim
+
+
 if __name__ == '__main__':
     unittest.main(argv=[sys.argv[0], *sys.argv[1:]])
