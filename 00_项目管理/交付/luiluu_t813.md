@@ -1,7 +1,7 @@
 # 交付：luiluu/t813
 
 - 车道／工作者：T813 非天剑唯一与妖族／魔族队伍战斗卡顿／cc（claude-opus-5-5＋medium，808d 号撞额度后换号接手）
-- 状态：进行中
+- 状态：可合并
 
 ## 变更记录草稿
 
@@ -78,9 +78,12 @@
 - 新专项 `tests/xiyou_t813_feitian_lag.tscn` 146/146（另在 `XIYOU_READ_VERIFY=1` 下 146/146）：六开关全开对全关，10485／10075 单敌 4 段／13 段、满编 8 敌 104 段、双方各挂 10 状态、妖／魔／混编、带 SelfPhysRate，其他角色 1:160／2:161／3:312／4:163——逐段目标、伤害、记账、暴击、状态增减、倒下、整份日志（去画面键）、全部随机数流水、行动后读数全等，段数、弹字条数相等；妖族队伍自动选招三回合全等；天启篇（454 敌群、角色普攻＋敌人纯公式技）全等且不记紧凑；`_detached` 18 例同判；真实战斗画面 13 段单敌流式零失配、帧数 173→101。
 - 本机相关专项 28/28（`并行测试.py --jobs 2`，618 秒）：xiyou_t813_feitian_lag、xiyou_determinism、xiyou_rimuru_perf、xiyou_xiaoyao_batch、t766_xiaoyao_lag、t780_rimuru_lag、t730_nanoha_lag、xiyou_race_battle、xiyou_t677_race_3d、xiyou_formula_program／rest／effects／equipment、xiyou_formulas、xiyou_action_sequence、xiyou_sequence_visual、xiyou_popup_multi、xiyou_battle_stream、xiyou_cat、xiyou_param_cache、xiyou_t785_hot_gate、xiyou_alien_formula_window、xiyou_custom_damage、xiyou_t707_seq_ce、xiyou_battle_log、xiyou_nanoha_batch、xiyou_vegeta_tune、xiyou_all_scope_repeat。
 - `语法检查.py` 1478 个 .gd 0 问题；`发行空壳.py check` 117 脚本 1285 函数齐。
-- 云端选测（--affected，基准 c708075a2，484 场景）：待写
+- 云端选测（--affected，基准 c708075a2，483 场景、16 片）：通过，提交 a3a252bf9，运行页 https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/49715442359
 - 没在手机／PC 真机上验证；手机耗时全部按桌面 ×5～8 估。
 
 ## 本分支提交
 
-- 待写
+- 1b5154878 WIP: 战斗热路径（变量表、纯公式只读窗口、免 after 快照、独立乘区记忆）
+- e592f7c12 WIP: 非天剑*唯一紧凑节奏、预估纯公式只读窗口、新专项
+- a3a252bf9 交付单草稿与改前改后同表
+- （本提交）交付单定稿
