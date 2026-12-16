@@ -106,7 +106,7 @@ func setup(target: Node2D, sprite_h: float, items: Array) -> void:
 		g.node = node
 		add_child(node)
 		var meta: Dictionary = item.get("meta", {})
-		if meta.has("dh") and str(meta.dh).strip_edges().is_valid_int():
+		if meta.has("dh") and str(meta.dh).strip_edges().is_valid_int() and not XDropFx.replaces_legacy_dh(XState.current):
 			var a := _start_animation(int(str(meta.dh)))
 			if a:
 				a.icon = g
@@ -248,9 +248,9 @@ static func _ellipse(ci: CanvasItem, c: Vector2, r: Vector2, col: Color, filled:
 		ci.draw_polyline(pts, col, width, true)
 
 
-## 落地那一帧闪白（传说以上，全部档才有）
+## 落地那一帧闪白（传说以上，全部档才有；T823 新掉落特效接管时退下避免重影）
 static func white_flash(n: DropIcon) -> bool:
-	return n.grade >= 4 and XUiSkin.motion() == XUiSkin.Motion.FULL and _landed(n) and _since(n) < 1.0 / 30.0
+	return not XDropFx.replaces_legacy_dh(XState.current) and n.grade >= 4 and XUiSkin.motion() == XUiSkin.Motion.FULL and _landed(n) and _since(n) < 1.0 / 30.0
 
 
 static func draw_skin_under(n: DropIcon, a: float) -> void:
@@ -278,7 +278,7 @@ static func draw_skin_under(n: DropIcon, a: float) -> void:
 		else:
 			n.draw_circle(p, 1.8, Color(0.12, 0.12, 0.14, a))
 			n.draw_arc(p, 1.8, 0, TAU, 10, Color(qc, 0.6 * a), 0.8, true)
-	if n.grade < 4 or not full_m:
+	if n.grade < 4 or not full_m or XDropFx.replaces_legacy_dh(XState.current):
 		return
 	# 光柱：实芯宽 6、高 96，下实上虚，1.5px 深色描边＋2px 白芯
 	var top := ground - Vector2(0, PILLAR_H)

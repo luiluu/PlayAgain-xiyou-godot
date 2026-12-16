@@ -1,0 +1,1988 @@
+class_name XDropFx
+extends CanvasLayer
+## 稀有掉落像素特效统一引擎（T823；D450／D451／D453；设计稿 v0.2）。
+## - 四档阶梯：1 珍稀（小而干脆）、2 秘宝（A 黑金印章重砸）、3 神话（A→B 双印破晶）、4 绝世（B 流星碎晶＋1/3屏巨图标＋停住待按）。
+## - 全游戏统一入口：战斗倒下／胜利汇总、藏宝图与赌场批量收官、地图拾取／事件、里程碑合成；普通商店买入静默防误触。
+## - 挂机模式永不暂停、不压暗、不等按键，收为顶部紧凑小条并记入挂机战报；多件同出合并为单次主演出＋紧凑附列。
+## - 全程 2px 像素网格＋整数倍率锐利图标；独立视觉 RNG（零触碰逻辑随机流）；真实时间 real_dt 驱动；WCAG 350ms 闪光冷却。
+
+## ---- 总开关与分轨回退开关（一键无损回退） ----
+static var ENABLED := true
+static var REPLACE_LEGACY := true
+static var CLASSIC_ENABLED := true
+static var TIANQI_ENABLED := true
+
+const CONFIG_KEY := "rareDropFxMode"
+const MODE_NAMES := ["完整", "柔和去闪", "仅横幅", "关"]
+const TIER_NAMES := ["", "珍稀", "秘宝", "神话", "绝世"]
+const TIER_STAMPS := ["", "珍", "秘", "神", "绝"]
+
+const RULES_PATH := "res://modes/xiyou/drop_fx_rules.json"
+const TIANQI_RULES_PATH := "res://modes/xiyou/tianqi_data/drop_fx.json"
+const LAYER := 95
+const FLASH_COOLDOWN_MS := 350
+const MERGE_WINDOW_SEC := 0.15
+const MAX_EXTRAS_SHOWN := 4
+
+## 测试与诊断钩子
+static var history: Array = []          # 每次实际触发记录（最多 128 条）
+static var hangup_report: Array = []    # 挂机出货战报记录（最多 64 条）
+static var audio_log: Array = []        # SE 触发记录（最多 128 条）
+static var force_mobile_particles := false
+static var test_hold_enabled := false   # 默认 headless 不阻塞 await；专项测试可置 true 测停住待按状态机
+static var _rules_classic: Dictionary = {}
+static var _rules_tianqi: Dictionary = {}
+static var _rules_loaded := false
+
+## 状态跟踪（抑制范围、批量缓冲、战斗缓冲、直接入包微合并）
+static var _suppress_depth := 0
+static var _batch_depth := 0
+static var _batch_tag := ""
+static var _batch_items: Array = []
+static var _in_battle := false
+static var _battle_items: Array = []
+static var _direct_items: Array = []
+static var _direct_timer := 0.0
+static var _last_flash_ms := -10000
+static var _hit_stop_id := 0
+static var _bgm_duck_active := false
+static var _bgm_saved_db := 0.0
+
+## 节点实例状态
+var stage: FxCanvas
+var _active := false
+var _tier := 0
+var _mode := 0
+var _is_hangup := false
+var _item: Dictionary = {}
+var _extras: Array = []
+var _source := ""
+var _t := 0.0
+var _dur := 0.0
+var _waiting_input := false
+var _can_skip_at := 0.0
+var _dismissed := false
+var _cues_fired := {}
+var _last_usec := 0
+var _debug_frozen := false
+
+## 顶部挂机/仅横幅小条独立队列（绝不阻塞主流程，逐条顺滑展示，积压自动合并）
+var _ticker_active := false
+var _ticker_tier := 0
+var _ticker_item: Dictionary = {}
+var _ticker_extras_count := 0
+var _ticker_t := 0.0
+var _ticker_dur := 1.5
+var _ticker_queue: Array = []
+
+signal presentation_finished
+
+
+# =========================================================================
+# 一、规则加载、开关判定与档位分类
+# =========================================================================
+
+static func reset_runtime() -> void:
+	history.clear()
+	hangup_report.clear()
+	audio_log.clear()
+	_suppress_depth = 0
+	_batch_depth = 0
+	_batch_tag = ""
+	_batch_items.clear()
+	_in_battle = false
+	_battle_items.clear()
+	_direct_items.clear()
+	_direct_timer = 0.0
+	_last_flash_ms = -10000
+	_restore_bgm_immediate()
+
+
+static func _ensure_rules() -> void:
+	if _rules_loaded:
+		return
+	_rules_loaded = true
+	_rules_classic = _read_json(RULES_PATH)
+	if not XDataFile.missing(TIANQI_RULES_PATH):
+		_rules_tianqi = _read_json(TIANQI_RULES_PATH)
+	else:
+		_rules_tianqi = {}
+
+
+static func _read_json(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return {}
+	var parsed = JSON.parse_string(f.get_as_text())
+	return parsed if parsed is Dictionary else {}
+
+
+static func enabled_for(s) -> bool:
+	if not ENABLED:
+		return false
+	if s != null and XTianqi.active(s):
+		return TIANQI_ENABLED
+	return CLASSIC_ENABLED
+
+
+static func effective_mode(s = null) -> int:
+	if not enabled_for(s):
+		return 3
+	var m := XConfig.rare_drop_fx_mode()
+	if m >= 3:
+		return 3
+	if XUiSkin.on():
+		var mot := XUiSkin.motion()
+		if mot == XUiSkin.Motion.OFF:
+			return maxi(m, 2)
+		if mot == XUiSkin.Motion.SIMPLE:
+			return maxi(m, 1)
+	return clampi(m, 0, 3)
+
+
+static func mode_text(v := -1) -> String:
+	var idx := XConfig.rare_drop_fx_mode() if v < 0 else clampi(v, 0, MODE_NAMES.size() - 1)
+	return MODE_NAMES[idx]
+
+
+static func replaces_legacy_dh(s = null) -> bool:
+	return REPLACE_LEGACY and enabled_for(s)
+
+
+static func replaces_prestige(s = null) -> bool:
+	return REPLACE_LEGACY and enabled_for(s)
+
+
+static func reduced_particles() -> bool:
+	if force_mobile_particles:
+		return true
+	if XConfig.low_quality():
+		return true
+	return OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios")
+
+
+static func tier_name(tier: int) -> String:
+	return TIER_NAMES[clampi(tier, 0, 4)]
+
+
+static func tier_stamp(tier: int) -> String:
+	return TIER_STAMPS[clampi(tier, 0, 4)]
+
+
+## 物品纯净类别名（严禁拼品质词如「神话坐骑」，避免与档名打架）
+static func item_category(item: Dictionary) -> String:
+	if item.is_empty():
+		return "物品"
+	var etype := int(item.get("etypeId", 0))
+	match etype:
+		16: return "坐骑"
+		17: return "神武"
+		18: return "灵兽"
+		19: return "形态"
+		9, 10, 11: return "饰品"
+		8: return "法宝"
+	var kind := str(item.get("kind", ""))
+	if kind == "weapon" or int(item.get("wtypeId", 0)) > 0:
+		return "武器"
+	if kind == "armor" or int(item.get("atypeId", 0)) > 0:
+		return "防具"
+	return "道具"
+
+
+## 玩家可见副标题（零概率数字、零版本代称；第 4 档只写物品类别）
+static func item_subtitle(tier: int, item: Dictionary) -> String:
+	var cat := item_category(item)
+	match tier:
+		1: return "珍稀 · " + cat
+		2: return "秘宝现世 · " + cat
+		3: return "破印现世 · " + cat
+		4: return cat
+	return cat
+
+
+static var _mv_code_re := RegEx.create_from_string("\\\\[A-Za-z]+\\[[^\\]]*\\]")
+
+
+static func item_display_name(item: Dictionary) -> String:
+	var raw := str(item.get("name", ""))
+	if raw == "":
+		raw = str(item.get("baseName", ""))
+	if raw == "":
+		return "稀有物品"
+	return _mv_code_re.sub(raw, "", true).strip_edges()
+
+
+static func _item_key(item: Dictionary) -> String:
+	var kind := str(item.get("kind", ""))
+	if kind == "weapon" or (kind == "" and int(item.get("wtypeId", 0)) > 0):
+		return "weapon:%d" % int(item.get("base", item.get("id", 0)))
+	if kind == "armor" or (kind == "" and int(item.get("atypeId", 0)) > 0):
+		return "armor:%d" % int(item.get("base", item.get("id", 0)))
+	return "item:%d" % int(item.get("id", 0))
+
+
+static func _is_gear_like(item: Dictionary) -> bool:
+	var k := str(item.get("kind", ""))
+	return k == "weapon" or k == "armor" or int(item.get("wtypeId", 0)) > 0 or int(item.get("atypeId", 0)) > 0
+
+
+## 四档统一判定：显式白名单优先 → 至臻／异化／破印 → 原版 dh 兜底 → 品质兜底（取最高档）
+static func classify(item: Dictionary, s = null, ctx := {}) -> int:
+	if item.is_empty():
+		return 0
+	if not enabled_for(s):
+		return 0
+	# 专属祭坛装备交由其独立演出，绝不叠加双闪
+	if XTianqiQiyinEquip.is_qiyin(item) and XTianqiQiyinShow.ENABLED:
+		return 0
+	_ensure_rules()
+
+	var tier := 0
+	var key := _item_key(item)
+	var is_tq := s != null and XTianqi.active(s)
+
+	# 1. 显式规则表优先
+	var classic_tiers: Dictionary = _rules_classic.get("tiers", {})
+	if classic_tiers.has(key):
+		tier = maxi(tier, int(classic_tiers[key]))
+	if is_tq and not _rules_tianqi.is_empty():
+		var tq_tiers: Dictionary = _rules_tianqi.get("tiers", {})
+		if tq_tiers.has(key):
+			tier = maxi(tier, int(tq_tiers[key]))
+		# 异化装备按阶落档
+		var alien_lvl := int(item.get("tianqiAlienTier", item.get("alienTier", 0)))
+		if alien_lvl > 0:
+			var amap: Dictionary = _rules_tianqi.get("alien_tiers", {})
+			tier = maxi(tier, int(amap.get(str(alien_lvl), 1)))
+		# 破印兵器按阶落档
+		var brk := str(item.get("breakerStage", ""))
+		if brk != "":
+			var bmap: Dictionary = _rules_tianqi.get("breaker_tiers", {})
+			tier = maxi(tier, int(bmap.get(brk, 1)))
+
+	# 2. 至臻装备判定（is_prestige 已排除借底材的祭坛件）
+	if XTreasureBatch.is_prestige(item):
+		tier = maxi(tier, int(_rules_classic.get("prestige_tier", 3)))
+
+	# 3. 统一替换原版 <dh:N> 标记（D451）
+	if REPLACE_LEGACY:
+		var meta = item.get("meta", {})
+		if meta is Dictionary and meta.has("dh"):
+			var dh_str := str(meta["dh"]).strip_edges()
+			var dh_map: Dictionary = _rules_classic.get("dh_tiers", {})
+			if dh_map.has(dh_str):
+				tier = maxi(tier, int(dh_map[dh_str]))
+			elif dh_str.is_valid_int() and int(dh_str) > 0:
+				tier = maxi(tier, 1)
+
+	# 4. 品质兜底（常规消耗品不误触；装备／坐骑／神话全覆盖）
+	if REPLACE_LEGACY or tier > 0 or bool(ctx.get("craft", false)):
+		var grade := XQuality.show_grade(item) if XQuality.has_quality(item) else -1
+		if grade >= 6:
+			tier = maxi(tier, 3)
+		elif grade == 5:
+			tier = maxi(tier, 2)
+		elif grade == 4 and _is_gear_like(item):
+			tier = maxi(tier, 1)
+
+	return clampi(tier, 0, 4)
+
+
+# =========================================================================
+# 二、六处统一接入 API（战斗／批量／地图／合成／商店抑制）
+# =========================================================================
+
+static func suppress_push() -> void:
+	_suppress_depth += 1
+
+
+static func suppress_pop() -> void:
+	_suppress_depth = maxi(0, _suppress_depth - 1)
+
+
+static func is_suppressed() -> bool:
+	return _suppress_depth > 0
+
+
+static func begin_batch(tag := "batch") -> void:
+	_batch_depth += 1
+	if _batch_depth == 1:
+		_batch_tag = tag
+		_batch_items.clear()
+
+
+static func end_batch(s = null) -> void:
+	if _batch_depth <= 0:
+		return
+	_batch_depth -= 1
+	if _batch_depth > 0:
+		return
+	var items := _batch_items.duplicate()
+	var tag := _batch_tag
+	_batch_items.clear()
+	_batch_tag = ""
+	if items.is_empty():
+		return
+	var state = s if s != null else XState.current
+	_play_merged(state, items, tag, false)
+
+
+static func battle_begin() -> void:
+	_in_battle = true
+	_battle_items.clear()
+
+
+static func battle_end_cleanup() -> void:
+	_in_battle = false
+	_battle_items.clear()
+
+
+## 入口 1：战斗内敌人倒下即得（不绑定 MOG_TrPopUpBattle_Key，关闭旧开关照常生效）
+static func on_battle_collapse_drops(s, drops: Array) -> void:
+	if not enabled_for(s) or drops.is_empty():
+		return
+	var hangup := s != null and XHangUp.is_active(s)
+	var t1_best: Dictionary = {}
+	for d in drops:
+		if not (d is Dictionary):
+			continue
+		var rec := _resolve_drop_record(d)
+		if rec.is_empty():
+			continue
+		var tier := classify(rec, s, {"source": "battle_collapse"})
+		if tier <= 0:
+			continue
+		if tier == 1:
+			if t1_best.is_empty():
+				t1_best = rec
+		else:
+			_append_unique_entry(_battle_items, rec, tier)
+	if not t1_best.is_empty() and not hangup:
+		var m := effective_mode(s)
+		if m < 3:
+			_play_merged(s, [{"item": t1_best, "tier": 1}], "battle_collapse", false)
+
+
+## 入口 2：战斗胜利总发奖（收口 r.drops + 所有 grant() 附加掉落 + XXmasRewards + 异化 + 破印兵器）
+static func on_battle_victory(host: Node, logic, r: Dictionary, is_hangup: bool) -> void:
+	var s = logic.state if logic != null else XState.current
+	var collected: Array = _battle_items.duplicate()
+	_battle_items.clear()
+	_in_battle = false
+	if not enabled_for(s):
+		return
+	# 合并 logic.rare_fx_drops（grant 阶段实际入包的所有常规与附加稀有件）
+	if logic != null and logic.get("rare_fx_drops") is Array:
+		for raw in logic.rare_fx_drops:
+			if not (raw is Dictionary) or raw.is_empty():
+				continue
+			var tier := classify(raw, s, {"source": "battle_victory"})
+			if tier > 0:
+				_append_unique_entry(collected, raw, tier)
+		logic.rare_fx_drops.clear()
+	# 兜底检查 r.drops 里未进 gear 的道具类稀有掉落
+	for d in r.get("drops", []):
+		if not (d is Dictionary):
+			continue
+		var rec := _resolve_drop_record(d)
+		if rec.is_empty():
+			continue
+		var tier := classify(rec, s, {"source": "battle_victory"})
+		if tier > 0:
+			_append_unique_entry(collected, rec, tier)
+
+	if collected.is_empty():
+		return
+	if is_hangup:
+		# D451：挂机模式绝不暂停、绝不压暗、绝不等按键，只出顶部小条并写挂机战报
+		_play_merged(s, collected, "battle_hangup", true)
+		return
+	var node := _play_merged(s, collected, "battle_victory", false, host)
+	if node != null and node._active and not _is_headless_skip():
+		await node.presentation_finished
+
+
+## 入口 3/4：状态层物品与装备入包钩子（地图宝箱、事件、藏宝图/赌场批量、至臻退场分流）
+static func on_state_item_gain(s, item_id: int, amount: int) -> void:
+	if amount <= 0 or s != XState.current or is_suppressed() or not enabled_for(s):
+		return
+	var rec := XDB.rec("Items", item_id)
+	if rec.is_empty():
+		return
+	var tier := classify(rec, s, {"source": "gain_item"})
+	if tier <= 0:
+		return
+	if _in_battle:
+		_append_unique_entry(_battle_items, rec, tier)
+		return
+	if _batch_depth > 0:
+		_append_unique_entry(_batch_items, rec, tier)
+		return
+	# 地图/事件直得：仅 2～4 档自动弹窗，避免高频普通道具打扰
+	if tier >= 2:
+		_queue_direct(s, rec, tier, "gain_item")
+
+
+static func on_state_gear_gain(s, inst: Dictionary) -> void:
+	if inst.is_empty() or s != XState.current or is_suppressed() or not enabled_for(s):
+		return
+	var tier := classify(inst, s, {"source": "gain_gear"})
+	if tier <= 0:
+		return
+	if _in_battle:
+		_append_unique_entry(_battle_items, inst, tier)
+		return
+	if _batch_depth > 0:
+		_append_unique_entry(_batch_items, inst, tier)
+		return
+	if tier >= 2:
+		_queue_direct(s, inst, tier, "gain_gear")
+
+
+## 至臻退场转交口（XTreasureBatch.note_gain 保留 serial 计数后调用）
+static func note_prestige_gain(s, inst: Dictionary, kind: String, base_id: int, name_s: String, icon_i: int) -> void:
+	if s != XState.current or is_suppressed() or not enabled_for(s):
+		return
+	var item := inst if not inst.is_empty() else {"kind": kind, "base": base_id, "id": base_id, "name": name_s, "iconIndex": icon_i}
+	if XTianqiQiyinEquip.is_qiyin(item):
+		return
+	var tier := maxi(3, classify(item, s, {"source": "prestige"}))
+	if _in_battle:
+		_append_unique_entry(_battle_items, item, tier)
+		return
+	if _batch_depth > 0:
+		_append_unique_entry(_batch_items, item, tier)
+		return
+	_queue_direct(s, item, tier, "prestige")
+
+
+## 入口 5：里程碑合成／打造／显式发射（如合成圣冬雪夜灵影）
+static func emit_drop(s, item: Dictionary, ctx := {}) -> void:
+	if item.is_empty() or not enabled_for(s):
+		return
+	var tier := classify(item, s, ctx)
+	if tier <= 0:
+		return
+	var hangup := s != null and XHangUp.is_active(s)
+	_play_merged(s, [{"item": item, "tier": tier}], str(ctx.get("source", "direct")), hangup)
+
+
+static func _queue_direct(s, item: Dictionary, tier: int, source: String) -> void:
+	_append_unique_entry(_direct_items, item, tier)
+	var node := ensure()
+	if node == null:
+		# 无场景树（纯逻辑单元测试）：立即落盘记录
+		var items := _direct_items.duplicate()
+		_direct_items.clear()
+		_play_merged(s, items, source, s != null and XHangUp.is_active(s))
+		return
+	_direct_timer = MERGE_WINDOW_SEC
+	node.set_process(true)
+
+
+static func _resolve_drop_record(d: Dictionary) -> Dictionary:
+	if d.has("name") and (d.has("iconIndex") or d.has("id")):
+		return d
+	var k := int(d.get("kind", 0))
+	var id := int(d.get("id", 0))
+	if id <= 0:
+		return {}
+	match k:
+		1: return XDB.rec("Items", id)
+		2:
+			var w := XDB.rec("Weapons", id)
+			if not w.is_empty():
+				var out := w.duplicate()
+				out["kind"] = "weapon"
+				out["base"] = id
+				return out
+		3:
+			var a := XDB.rec("Armors", id)
+			if not a.is_empty():
+				var out := a.duplicate()
+				out["kind"] = "armor"
+				out["base"] = id
+				return out
+	return {}
+
+
+static func _append_unique_entry(list: Array, item: Dictionary, tier: int) -> void:
+	var iid := str(item.get("instanceId", ""))
+	if iid != "":
+		for e in list:
+			if str((e.item as Dictionary).get("instanceId", "")) == iid:
+				if tier > int(e.tier):
+					e.tier = tier
+				return
+	else:
+		var k := _item_key(item)
+		for e in list:
+			if str((e.item as Dictionary).get("instanceId", "")) == "" and _item_key(e.item) == k:
+				if tier > int(e.tier):
+					e.tier = tier
+				return
+	list.append({"item": item, "tier": tier})
+
+
+static func _is_headless_skip() -> bool:
+	return not test_hold_enabled and DisplayServer.get_name() == "headless"
+
+
+# =========================================================================
+# 三、核心合并调度、挂机战报与单例管理
+# =========================================================================
+
+static func ensure(host: Node = null) -> XDropFx:
+	if XMainThread.defer(XDropFx.ensure.bind(host)):
+		return null
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or tree.root == null:
+		return null
+	var node := tree.root.get_node_or_null("XDropFx") as XDropFx
+	if node == null:
+		node = XDropFx.new()
+		node.name = "XDropFx"
+		tree.root.add_child(node)
+	return node
+
+
+static func _play_merged(s, entries: Array, source: String, is_hangup: bool, host: Node = null) -> XDropFx:
+	if entries.is_empty():
+		return null
+	var mode := effective_mode(s)
+	if mode >= 3:
+		return null
+
+	# 按档位从高到低排序，取最高档为主演出，其余并入紧凑附列（绝不连闪堆屏）
+	var sorted := entries.duplicate()
+	sorted.sort_custom(func(a, b): return int(a.tier) > int(b.tier))
+	var best_tier := int(sorted[0].tier)
+	var primary: Dictionary = sorted[0].item
+	var extras: Array = []
+	for i in range(1, sorted.size()):
+		extras.append(sorted[i].item)
+
+	# 挂机模式：1 档静默跳过；2～4 档只出顶部小条＋写入挂机战报，绝不暂停、不等按键
+	var ticker_only := is_hangup or mode == 2
+	if is_hangup and best_tier <= 1:
+		return null
+	if is_hangup:
+		_record_hangup_report(best_tier, primary, extras.size())
+
+	var rec := {
+		"tier": best_tier,
+		"tier_name": tier_name(best_tier),
+		"name": item_display_name(primary),
+		"category": item_category(primary),
+		"subtitle": item_subtitle(best_tier, primary),
+		"count": sorted.size(),
+		"mode": mode,
+		"hangup": is_hangup,
+		"ticker_only": ticker_only,
+		"held": (best_tier == 4 and not ticker_only),
+		"source": source,
+		"mobile_half": reduced_particles(),
+	}
+	history.append(rec)
+	if history.size() > 128:
+		history.pop_front()
+
+	var node := ensure(host)
+	if node == null:
+		return null
+	if ticker_only:
+		# 新皮肤且非强制自绘条时，2～3 档可同步进提示道；4 档或旧界面走专属像素顶部小条
+		if XSkinNoticeLane.on() and not is_hangup and best_tier < 4:
+			XSkinNoticeLane.push({
+				"kind": "drop_fx",
+				"title": "%s · %s" % [tier_name(best_tier), item_display_name(primary)],
+				"sub": item_subtitle(best_tier, primary) + ("（共 %d 件）" % sorted.size() if sorted.size() > 1 else ""),
+				"icon": int(primary.get("iconIndex", 0)),
+				"sub_color": XUiSkin.GOLD_LIGHT,
+			})
+			node._play_ticker_audio(best_tier)
+		else:
+			node._enqueue_ticker(best_tier, primary, extras.size())
+		return node
+
+	node._start_presentation(best_tier, primary, extras, mode, source)
+	return node
+
+
+static func _record_hangup_report(tier: int, item: Dictionary, extra_count: int) -> void:
+	hangup_report.append({
+		"tier": tier,
+		"tier_name": tier_name(tier),
+		"name": item_display_name(item),
+		"category": item_category(item),
+		"extra_count": extra_count,
+		"ticks_ms": Time.get_ticks_msec(),
+	})
+	if hangup_report.size() > 64:
+		hangup_report.pop_front()
+
+
+static func _can_flash_now(mode: int) -> bool:
+	if mode >= 1:
+		return false
+	var now := Time.get_ticks_msec()
+	if now - _last_flash_ms < FLASH_COOLDOWN_MS:
+		return false
+	_last_flash_ms = now
+	return true
+
+
+# =========================================================================
+# 四、音效与 BGM 压低／恢复
+# =========================================================================
+
+static func _play_se(se_name: String, vol: int, pitch: int) -> void:
+	if se_name == "":
+		return
+	audio_log.append({"se": se_name, "volume": vol, "pitch": pitch})
+	if audio_log.size() > 128:
+		audio_log.pop_front()
+	XSound.play(se_name, vol, pitch)
+
+
+static func _duck_bgm() -> void:
+	if _bgm_duck_active:
+		return
+	XAudio.ensure_buses()
+	var idx := AudioServer.get_bus_index(XAudio.bus("BGM"))
+	if idx < 0:
+		return
+	_bgm_duck_active = true
+	_bgm_saved_db = AudioServer.get_bus_volume_db(idx)
+	AudioServer.set_bus_volume_db(idx, _bgm_saved_db - 12.0)
+
+
+static func _restore_bgm_immediate() -> void:
+	if not _bgm_duck_active:
+		return
+	_bgm_duck_active = false
+	var idx := AudioServer.get_bus_index(XAudio.bus("BGM"))
+	if idx >= 0:
+		AudioServer.set_bus_volume_db(idx, _bgm_saved_db)
+
+
+func _restore_bgm_smooth() -> void:
+	if not _bgm_duck_active:
+		return
+	_bgm_duck_active = false
+	var idx := AudioServer.get_bus_index(XAudio.bus("BGM"))
+	if idx < 0:
+		return
+	var from_db := AudioServer.get_bus_volume_db(idx)
+	var to_db := _bgm_saved_db
+	if not is_inside_tree():
+		AudioServer.set_bus_volume_db(idx, to_db)
+		return
+	var tw := create_tween()
+	tw.set_ignore_time_scale(true)
+	tw.tween_method(func(v: float): AudioServer.set_bus_volume_db(idx, v), from_db, to_db, 0.60)
+
+
+func _play_ticker_audio(tier: int) -> void:
+	if tier >= 4:
+		_play_se("Bell2", 72, 118)
+		_play_se("Starlight", 55, 110)
+	elif tier >= 2:
+		_play_se("PICKUP01", 55, 110)
+
+
+func _step_audio_cues() -> void:
+	var cues: Array = []
+	match _tier:
+		1:
+			cues = [[0.02, "PICKUP04", 70, 112], [0.06, "Coin", 38, 125]]
+		2:
+			cues = [
+				[0.18, "Wind7", 45, 118],
+				[0.30, "Earth3", 80, 92],
+				[0.30, "Blow3", 55, 85],
+				[0.38, "Starlight", 82, 105],
+				[0.58, "Switch2", 65, 88],
+			]
+		3:
+			cues = [
+				[0.06, "Absorb2", 62, 105],
+				[0.50, "Earth4", 85, 88],
+				[0.50, "Break", 75, 105],
+				[0.52, "Flash2", 58, 110],
+				[0.62, "Saint3", 88, 102],
+				[0.66, "Bell2", 62, 115],
+				[0.86, "Equip1", 65, 90],
+			]
+		4:
+			cues = [
+				[0.00, "Silence", 28, 95],
+				[0.54, "Wind8", 68, 122],
+				[0.58, "Magic4", 50, 118],
+				[1.02, "Explosion2", 72, 90],
+				[1.02, "Ice4", 82, 112],
+				[1.04, "Flash2", 65, 105],
+				[1.18, "Saint5", 92, 100],
+				[1.22, "Starlight", 76, 96],
+				[1.28, "Bell2", 58, 122],
+			]
+	for i in range(cues.size()):
+		if _cues_fired.has(i):
+			continue
+		if _t >= float(cues[i][0]):
+			_cues_fired[i] = true
+			_play_se(str(cues[i][1]), int(cues[i][2]), int(cues[i][3]))
+
+
+# =========================================================================
+# 五、生命周期、实时驱动、顿挫与按键交互
+# =========================================================================
+
+func _init() -> void:
+	layer = LAYER
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	stage = FxCanvas.new()
+	stage.fx = self
+	stage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(stage)
+	visible = false
+	set_process(false)
+	set_process_input(false)
+
+
+func _exit_tree() -> void:
+	_restore_bgm_immediate()
+
+
+func _start_presentation(tier: int, item: Dictionary, extras: Array, mode: int, source: String) -> void:
+	# 若已有旧演出正在播放，先优雅结束它
+	if _active:
+		_finish_presentation()
+	_active = true
+	_debug_frozen = false
+	_tier = tier
+	_mode = mode
+	_is_hangup = false
+	_item = item
+	_extras = extras
+	_source = source
+	_t = 0.0
+	_dismissed = false
+	_waiting_input = false
+	_cues_fired.clear()
+	_last_usec = Time.get_ticks_usec()
+	_hit_stop_id += 1
+
+	match tier:
+		1:
+			_dur = 1.15
+			_can_skip_at = 0.20
+		2:
+			_dur = 2.10
+			_can_skip_at = 0.25
+		3:
+			_dur = 2.65
+			_can_skip_at = 0.40
+		4:
+			_dur = 99999.0  # 停住等玩家按键／点击（D451）
+			_can_skip_at = 0.65
+			_duck_bgm()
+
+	stage.prepare_item(item, extras, _can_flash_now(mode))
+	visible = true
+	stage.mouse_filter = Control.MOUSE_FILTER_STOP if tier == 4 else Control.MOUSE_FILTER_IGNORE
+	set_process(true)
+	set_process_input(tier >= 2)
+	_step_audio_cues()
+	stage.queue_redraw()
+
+
+func _enqueue_ticker(tier: int, item: Dictionary, extras_count: int) -> void:
+	# 同屏防堆叠：队列最多留 2 条，超出合并进末条计数
+	if _ticker_queue.size() >= 2:
+		var last: Dictionary = _ticker_queue[_ticker_queue.size() - 1]
+		if tier > int(last.tier):
+			last.tier = tier
+			last.item = item
+		last.extras = int(last.extras) + 1 + extras_count
+	else:
+		_ticker_queue.append({"tier": tier, "item": item, "extras": extras_count})
+	if not _ticker_active:
+		_pop_next_ticker()
+	visible = true
+	set_process(true)
+
+
+func _pop_next_ticker() -> void:
+	if _ticker_queue.is_empty():
+		_ticker_active = false
+		return
+	var row: Dictionary = _ticker_queue.pop_front()
+	_ticker_active = true
+	_ticker_tier = int(row.tier)
+	_ticker_item = row.item
+	_ticker_extras_count = int(row.extras)
+	_ticker_t = 0.0
+	_ticker_dur = 4.0 if _ticker_tier >= 4 else 1.45
+	_last_usec = Time.get_ticks_usec()
+	stage.prepare_ticker_icon(_ticker_item)
+	_play_ticker_audio(_ticker_tier)
+
+
+func _input(event: InputEvent) -> void:
+	if not _active or _debug_frozen:
+		return
+	var pressed := false
+	if event is InputEventKey and event.pressed and not event.echo:
+		pressed = true
+	elif event is InputEventMouseButton and event.pressed:
+		pressed = true
+	elif event is InputEventScreenTouch and event.pressed:
+		pressed = true
+	elif event is InputEventJoypadButton and event.pressed:
+		pressed = true
+	if not pressed:
+		return
+	if _tier == 4:
+		get_viewport().set_input_as_handled()
+		if _t >= _can_skip_at:
+			confirm_dismiss()
+	elif _tier >= 2 and _t >= _can_skip_at:
+		confirm_dismiss()
+
+
+func confirm_dismiss() -> void:
+	if not _active:
+		return
+	_dismissed = true
+	_finish_presentation()
+
+
+func _finish_presentation() -> void:
+	if not _active:
+		return
+	_active = false
+	_waiting_input = false
+	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_process_input(false)
+	_restore_bgm_smooth()
+	if not _ticker_active and _direct_items.is_empty():
+		visible = false
+		set_process(false)
+	presentation_finished.emit()
+
+
+func _process(_delta: float) -> void:
+	if _debug_frozen:
+		return
+	var now := Time.get_ticks_usec()
+	var real_dt := clampf(float(now - _last_usec) / 1000000.0, 0.0, 0.08) if _last_usec > 0 else 0.016
+	_last_usec = now
+
+	# 地图/事件直得微合并窗口
+	if not _direct_items.is_empty():
+		_direct_timer -= real_dt
+		if _direct_timer <= 0.0:
+			var items := _direct_items.duplicate()
+			_direct_items.clear()
+			var s := XState.current
+			_play_merged(s, items, "direct", s != null and XHangUp.is_active(s))
+
+	if _active:
+		_t += real_dt
+		_step_audio_cues()
+		if _tier == 4 and _t >= 1.72:
+			_waiting_input = true
+		if _tier < 4 and _t >= _dur:
+			_finish_presentation()
+
+	if _ticker_active:
+		_ticker_t += real_dt
+		if _ticker_t >= _ticker_dur:
+			_pop_next_ticker()
+
+	if _active or _ticker_active:
+		stage.queue_redraw()
+	elif _direct_items.is_empty():
+		visible = false
+		set_process(false)
+
+
+## 供截图与专项测试确定性定位到任意时刻与模式
+func debug_seek(tier: int, item: Dictionary, t_sec: float, extras := [], is_hangup := false, forced_mode := 0) -> void:
+	_debug_frozen = true
+	visible = true
+	set_process(false)
+	set_process_input(false)
+	if is_hangup:
+		_active = false
+		_ticker_active = true
+		_ticker_tier = tier
+		_ticker_item = item
+		_ticker_extras_count = extras.size()
+		_ticker_t = t_sec
+		_ticker_dur = 4.0 if tier >= 4 else 1.45
+		stage.prepare_ticker_icon(item)
+	else:
+		_ticker_active = false
+		_active = true
+		_tier = tier
+		_mode = forced_mode
+		_item = item
+		_extras = extras
+		_t = t_sec
+		_waiting_input = (tier == 4 and t_sec >= 1.72)
+		stage.prepare_item(item, extras, forced_mode == 0)
+	stage.queue_redraw()
+
+
+func debug_clear() -> void:
+	_debug_frozen = false
+	_active = false
+	_ticker_active = false
+	_ticker_queue.clear()
+	visible = false
+	set_process(false)
+	set_process_input(false)
+	_restore_bgm_immediate()
+	stage.queue_redraw()
+
+
+# =========================================================================
+# 六、像素网格自绘渲染层（完整还原第二轮四档＋挂机条＋自适应 16:9 / 20:9 / 手机竖屏）
+# =========================================================================
+
+class FxCanvas extends Control:
+	var fx: XDropFx
+	var _font: Font
+	var _icon_tex: Texture2D
+	var _icon_img: Image
+	var _extra_texs: Array = []
+	var _ticker_tex: Texture2D
+	var _flash_allowed := true
+	var _rng := RandomNumberGenerator.new()
+
+	var t1_sparks := []
+	var t2_debris := []
+	var t2_risers := []
+	var t3_shards := []
+	var t3_risers := []
+	var t4_stars := []
+	var t4_trail_sparks := []
+	var t4_shards := []
+
+	func _init() -> void:
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_build_particles()
+
+	func _build_particles() -> void:
+		_rng.seed = 20261216
+		for i in range(8):
+			var ang := -PI * 0.14 - PI * 0.72 * (float(i) / 7.0) + _rng.randf_range(-0.07, 0.07)
+			t1_sparks.append({
+				"ang": ang, "spd": _rng.randf_range(95.0, 170.0),
+				"sz": 6.0 if i % 2 == 0 else 4.0,
+				"col": Color("#ffe27a") if i % 2 == 0 else Color("#d9a8ff"),
+				"delay": _rng.randf_range(0.0, 0.06),
+			})
+		for i in range(16):
+			var side := -1.0 if i % 2 == 0 else 1.0
+			var kind := i % 3
+			t2_debris.append({
+				"x0": _rng.randf_range(-62.0, 62.0),
+				"vx": side * _rng.randf_range(105.0, 360.0),
+				"vy": -_rng.randf_range(210.0, 460.0),
+				"w": 12.0 if kind == 0 else (8.0 if kind == 1 else 6.0),
+				"h": 8.0 if kind == 0 else (8.0 if kind == 1 else 6.0),
+				"kind": kind, "bounce_y": _rng.randf_range(-10.0, 26.0),
+			})
+		for i in range(12):
+			t2_risers.append({
+				"x": _rng.randf_range(-60.0, 60.0), "spd": _rng.randf_range(270.0, 490.0),
+				"len": _rng.randf_range(18.0, 44.0), "w": 4.0 if i % 2 == 0 else 6.0,
+				"phase": _rng.randf_range(0.0, 1.0),
+			})
+		# 相对画布比例的归一化锚点，保证 16:9 / 20:9 / 竖屏全铺满
+		var t3_norm := [
+			Vector2(0.12, 0.23), Vector2(0.22, 0.31), Vector2(0.14, 0.48), Vector2(0.23, 0.57), Vector2(0.11, 0.69), Vector2(0.20, 0.83),
+			Vector2(0.88, 0.23), Vector2(0.78, 0.31), Vector2(0.86, 0.48), Vector2(0.77, 0.57), Vector2(0.89, 0.69), Vector2(0.80, 0.83),
+			Vector2(0.30, 0.19), Vector2(0.70, 0.19), Vector2(0.32, 0.40), Vector2(0.68, 0.40),
+			Vector2(0.17, 0.15), Vector2(0.83, 0.15), Vector2(0.08, 0.38), Vector2(0.92, 0.38), Vector2(0.32, 0.88), Vector2(0.68, 0.88),
+		]
+		for i in range(t3_norm.size()):
+			var a: Vector2 = t3_norm[i]
+			t3_shards.append({
+				"nx": a.x, "ny": a.y,
+				"sz": 20.0 if i < 11 else 12.0,
+				"pal": i % 3,
+				"rot": atan2(a.y - 0.40, a.x - 0.50) + _rng.randf_range(-0.3, 0.3),
+				"phase": _rng.randf_range(0.0, TAU),
+				"twinkle": _rng.randf_range(2.2, 4.4),
+			})
+		for i in range(16):
+			t3_risers.append({
+				"x": _rng.randf_range(-96.0, 96.0), "spd": _rng.randf_range(300.0, 560.0),
+				"len": _rng.randf_range(22.0, 56.0), "w": 6.0 if i % 3 == 0 else 4.0,
+				"phase": _rng.randf_range(0.0, 1.0), "red": i % 2 == 0,
+			})
+		for i in range(40):
+			t4_stars.append({
+				"nx": _rng.randf_range(0.02, 0.98), "ny": _rng.randf_range(0.03, 0.97),
+				"sz": 4.0 if i % 6 == 0 else 2.0, "phase": _rng.randf_range(0.0, TAU), "cyan": i % 3 == 0,
+			})
+		for i in range(28):
+			t4_trail_sparks.append({
+				"u": float(i) / 27.0,
+				"off_x": _rng.randf_range(-26.0, 26.0), "off_y": _rng.randf_range(-26.0, 26.0),
+				"drift_x": _rng.randf_range(-46.0, 46.0), "drift_y": _rng.randf_range(-30.0, 56.0),
+				"sz": 6.0 if i % 3 == 0 else 4.0, "cyan": i % 2 == 0,
+			})
+		# 前 18 颗为四角与两侧主构图大中碎晶（手机减半仍铺满全屏），后 18 颗补密
+		var t4_norm := [
+			Vector2(0.09, 0.16), Vector2(0.19, 0.24), Vector2(0.11, 0.41), Vector2(0.21, 0.49), Vector2(0.08, 0.66), Vector2(0.18, 0.80),
+			Vector2(0.91, 0.16), Vector2(0.81, 0.24), Vector2(0.89, 0.41), Vector2(0.79, 0.49), Vector2(0.92, 0.66), Vector2(0.82, 0.80),
+			Vector2(0.29, 0.14), Vector2(0.71, 0.14), Vector2(0.27, 0.33), Vector2(0.73, 0.33), Vector2(0.25, 0.88), Vector2(0.75, 0.88),
+			Vector2(0.05, 0.28), Vector2(0.16, 0.11), Vector2(0.06, 0.54), Vector2(0.14, 0.61), Vector2(0.06, 0.84), Vector2(0.24, 0.69),
+			Vector2(0.95, 0.28), Vector2(0.84, 0.11), Vector2(0.94, 0.54), Vector2(0.86, 0.61), Vector2(0.94, 0.84), Vector2(0.76, 0.69),
+			Vector2(0.36, 0.16), Vector2(0.64, 0.16), Vector2(0.31, 0.51), Vector2(0.69, 0.51), Vector2(0.13, 0.91), Vector2(0.87, 0.91),
+		]
+		for i in range(t4_norm.size()):
+			var a: Vector2 = t4_norm[i]
+			var sz := _rng.randf_range(24.0, 34.0) if i < 12 else (_rng.randf_range(14.0, 20.0) if i < 24 else _rng.randf_range(8.0, 13.0))
+			t4_shards.append({
+				"nx": a.x, "ny": a.y, "sz": snappedf(sz, 2.0),
+				"aspect": _rng.randf_range(1.50, 2.20), "pal": i % 4,
+				"angle": atan2(a.y - 0.37, a.x - 0.50) + _rng.randf_range(-0.32, 0.32),
+				"phase": _rng.randf_range(0.0, TAU),
+				"bob_amp": _rng.randf_range(4.0, 8.0), "bob_spd": _rng.randf_range(1.6, 2.6),
+				"glint_spd": _rng.randf_range(2.2, 4.2),
+			})
+
+	func _ensure_font() -> Font:
+		if _font == null:
+			_font = XUI.font()
+		return _font
+
+	func _tex_for(item: Dictionary) -> Texture2D:
+		return XUI.icon_texture(int(item.get("iconIndex", 0)))
+
+	func _extract_32_image(tex: Texture2D) -> Image:
+		if tex == null:
+			return null
+		if tex is AtlasTexture:
+			var at := tex as AtlasTexture
+			if at.atlas == null:
+				return null
+			var full := at.atlas.get_image()
+			if full == null:
+				return null
+			var reg := Rect2i(int(at.region.position.x), int(at.region.position.y), int(at.region.size.x), int(at.region.size.y))
+			if reg.size.x <= 0 or reg.size.y <= 0:
+				return null
+			return full.get_region(reg)
+		return tex.get_image()
+
+	func prepare_item(item: Dictionary, extras: Array, flash_allowed: bool) -> void:
+		_icon_tex = _tex_for(item)
+		_icon_img = _extract_32_image(_icon_tex)
+		_extra_texs.clear()
+		for i in range(mini(MAX_EXTRAS_SHOWN, extras.size())):
+			_extra_texs.append(_tex_for(extras[i]))
+		_flash_allowed = flash_allowed
+
+	func prepare_ticker_icon(item: Dictionary) -> void:
+		_ticker_tex = _tex_for(item)
+
+	func px(v: float) -> float:
+		return floorf(v * 0.5) * 2.0
+
+	func pxv(v: Vector2) -> Vector2:
+		return Vector2(floorf(v.x * 0.5) * 2.0, floorf(v.y * 0.5) * 2.0)
+
+	func ease_out_cubic(u: float) -> float:
+		var c := clampf(u, 0.0, 1.0)
+		return 1.0 - pow(1.0 - c, 3.0)
+
+	func ease_in_cubic(u: float) -> float:
+		var c := clampf(u, 0.0, 1.0)
+		return c * c * c
+
+	func ease_out_back(u: float, overshoot := 1.70158) -> float:
+		var c := clampf(u, 0.0, 1.0)
+		var c3 := overshoot + 1.0
+		return 1.0 + c3 * pow(c - 1.0, 3.0) + overshoot * pow(c - 1.0, 2.0)
+
+	func _trauma_offset(trauma: float, time_s: float, max_px: float) -> Vector2:
+		if fx._mode >= 1 or trauma <= 0.001:
+			return Vector2.ZERO
+		var tr2 := trauma * trauma
+		var ox := (sin(time_s * 57.0) * 0.6 + sin(time_s * 91.0) * 0.4) * max_px * tr2
+		var oy := (cos(time_s * 63.0) * 0.65 + sin(time_s * 107.0) * 0.35) * max_px * tr2
+		return Vector2(px(ox), px(oy))
+
+	func _draw_text_outlined(pos: Vector2, txt: String, fs: int, col: Color, outline_col := Color("#080608"), thick := 2.0, align_center := false) -> void:
+		var f := _ensure_font()
+		if f == null or txt == "" or col.a <= 0.01:
+			return
+		var sz := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+		var p := Vector2(px(pos.x - (sz.x * 0.5 if align_center else 0.0)), px(pos.y))
+		var oc := Color(outline_col.r, outline_col.g, outline_col.b, col.a * outline_col.a)
+		for o: Vector2 in [Vector2(-thick, 0), Vector2(thick, 0), Vector2(0, -thick), Vector2(0, thick),
+				Vector2(-thick, -thick), Vector2(thick, -thick), Vector2(-thick, thick), Vector2(thick, thick), Vector2(0, thick + 2.0)]:
+			draw_string(f, p + o, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, oc)
+		draw_string(f, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+
+	func _draw_pixel_rect_border(rect: Rect2, fill: Color, border: Color, bw := 2.0) -> void:
+		var r := Rect2(px(rect.position.x), px(rect.position.y), px(rect.size.x), px(rect.size.y))
+		if fill.a > 0.001:
+			draw_rect(r, fill, true)
+		if border.a > 0.001 and bw > 0.0:
+			draw_rect(Rect2(r.position.x, r.position.y, r.size.x, bw), border, true)
+			draw_rect(Rect2(r.position.x, r.position.y + r.size.y - bw, r.size.x, bw), border, true)
+			draw_rect(Rect2(r.position.x, r.position.y, bw, r.size.y), border, true)
+			draw_rect(Rect2(r.position.x + r.size.x - bw, r.position.y, bw, r.size.y), border, true)
+
+	func _draw_tapered_slash(center: Vector2, half_len: float, half_thick: float, horizontal: bool, col: Color) -> void:
+		if half_len < 4.0 or half_thick < 1.0 or col.a <= 0.01:
+			return
+		var c := pxv(center)
+		var l := px(half_len)
+		var th := maxf(2.0, px(half_thick))
+		var pts: PackedVector2Array
+		if horizontal:
+			pts = PackedVector2Array([
+				Vector2(c.x - l, c.y), Vector2(c.x - l * 0.45, c.y - th * 0.65), Vector2(c.x, c.y - th),
+				Vector2(c.x + l * 0.45, c.y - th * 0.65), Vector2(c.x + l, c.y), Vector2(c.x + l * 0.45, c.y + th * 0.65),
+				Vector2(c.x, c.y + th), Vector2(c.x - l * 0.45, c.y + th * 0.65),
+			])
+		else:
+			pts = PackedVector2Array([
+				Vector2(c.x, c.y - l), Vector2(c.x + th * 0.65, c.y - l * 0.45), Vector2(c.x + th, c.y),
+				Vector2(c.x + th * 0.65, c.y + l * 0.45), Vector2(c.x, c.y + l), Vector2(c.x - th * 0.65, c.y + l * 0.45),
+				Vector2(c.x - th, c.y), Vector2(c.x - th * 0.65, c.y - l * 0.45),
+			])
+		draw_colored_polygon(pts, col)
+
+	func _draw_cross_star(center: Vector2, rx: float, ry: float, thick: float, col: Color, core_col := Color("#fffef4")) -> void:
+		if rx < 2.0 or ry < 2.0 or col.a <= 0.01:
+			return
+		var c := pxv(center)
+		var th := maxf(2.0, px(thick))
+		_draw_tapered_slash(c, px(rx), th, true, col)
+		_draw_tapered_slash(c, px(ry), th, false, col)
+		draw_rect(Rect2(c.x - th, c.y - th, th * 2.0, th * 2.0), Color(core_col.r, core_col.g, core_col.b, col.a), true)
+
+	func _octagon_pts(center: Vector2, rx: float, ry: float, rot := 0.0) -> PackedVector2Array:
+		var pts := PackedVector2Array()
+		for i in range(8):
+			var a := rot + PI / 8.0 + TAU * float(i) / 8.0
+			pts.append(pxv(center + Vector2(cos(a) * rx, sin(a) * ry)))
+		return pts
+
+	func _draw_poly_outline(pts: PackedVector2Array, col: Color, width := 2.0) -> void:
+		if pts.size() < 2 or col.a <= 0.01:
+			return
+		var closed := PackedVector2Array(pts)
+		closed.append(pts[0])
+		draw_polyline(closed, col, width, false)
+
+	func _draw_pixel_ellipse_ring(center: Vector2, rx: float, ry: float, col: Color, width := 4.0, segs := 24) -> void:
+		if rx <= 2.0 or ry <= 2.0 or col.a <= 0.01:
+			return
+		var pts := PackedVector2Array()
+		for i in range(segs + 1):
+			var a := TAU * float(i) / float(segs)
+			pts.append(pxv(center + Vector2(cos(a) * rx, sin(a) * ry)))
+		draw_polyline(pts, col, width, false)
+
+	func _draw_faceted_crystal(center: Vector2, sz: float, aspect: float, angle: float, pal: int, alpha: float, glint := 0.0) -> void:
+		if alpha <= 0.01 or sz < 2.0:
+			return
+		var c := pxv(center)
+		var hl := sz * aspect * 0.55
+		var hw := sz * 0.45
+		var dir := Vector2(cos(angle), sin(angle))
+		var perp := Vector2(-dir.y, dir.x)
+		var p_top := pxv(c + dir * hl)
+		var p_bot := pxv(c - dir * hl)
+		var p_left := pxv(c + perp * hw - dir * (hl * 0.12))
+		var p_right := pxv(c - perp * hw + dir * (hl * 0.12))
+		var col_dark: Color
+		var col_mid: Color
+		var col_hi: Color
+		match pal:
+			0:
+				col_dark = Color("#b5731a", alpha); col_mid = Color("#ffd65a", alpha); col_hi = Color("#fff8d6", alpha)
+			1:
+				col_dark = Color("#1f6fa8", alpha); col_mid = Color("#6ce8ff", alpha); col_hi = Color("#ecfbff", alpha)
+			2:
+				col_dark = Color("#7a8eb8", alpha); col_mid = Color("#d8ebff", alpha); col_hi = Color("#ffffff", alpha)
+			_:
+				col_dark = Color("#8f1d45", alpha); col_mid = Color("#ff5c8a", alpha); col_hi = Color("#ffe0ec", alpha)
+		var rim := PackedVector2Array([
+			pxv(c + dir * (hl + 2.0)), pxv(c + perp * (hw + 2.0) - dir * (hl * 0.12)),
+			pxv(c - dir * (hl + 2.0)), pxv(c - perp * (hw + 2.0) + dir * (hl * 0.12)),
+		])
+		draw_colored_polygon(rim, Color(0.04, 0.04, 0.09, alpha * 0.92))
+		draw_colored_polygon(PackedVector2Array([p_top, p_left, p_bot, c]), col_dark)
+		draw_colored_polygon(PackedVector2Array([p_top, c, p_bot, p_right]), col_mid)
+		draw_colored_polygon(PackedVector2Array([p_top, c, pxv(c.lerp(p_right, 0.55))]), col_hi)
+		draw_line(p_top, p_bot, Color(1, 1, 1, alpha * 0.55), 2.0, false)
+		if glint > 0.35 and fx._mode == 0:
+			var ga := (glint - 0.35) / 0.65 * alpha
+			_draw_cross_star(p_top, sz * 0.55, sz * 0.55, 2.0, Color(col_hi.r, col_hi.g, col_hi.b, ga), Color(1, 1, 1, ga))
+
+	func _draw_icon_crisp(tex: Texture2D, img: Image, center: Vector2, scale_x: float, scale_y: float, alpha := 1.0, rim_col := Color(0, 0, 0, 0), rim_px := 2.0, sweep_u := -1.0) -> void:
+		if tex == null or alpha <= 0.01:
+			return
+		var w := px(32.0 * scale_x)
+		var h := px(32.0 * scale_y)
+		if w < 2.0 or h < 2.0:
+			return
+		var pos := Vector2(px(center.x - w * 0.5), px(center.y - h * 0.5))
+		if rim_col.a > 0.01:
+			var rc := Color(rim_col.r, rim_col.g, rim_col.b, rim_col.a * alpha)
+			for o: Vector2 in [Vector2(-rim_px, 0), Vector2(rim_px, 0), Vector2(0, -rim_px), Vector2(0, rim_px),
+					Vector2(-rim_px, -rim_px), Vector2(rim_px, -rim_px), Vector2(-rim_px, rim_px), Vector2(rim_px, rim_px)]:
+				draw_texture_rect(tex, Rect2(pos + o, Vector2(w, h)), false, rc)
+		draw_texture_rect(tex, Rect2(pos, Vector2(w, h)), false, Color(1, 1, 1, alpha))
+		if sweep_u >= 0.0 and sweep_u <= 1.0 and img != null and fx._mode == 0:
+			var iw := img.get_width()
+			var ih := img.get_height()
+			if iw > 0 and ih > 0:
+				var cell_w := w / float(iw)
+				var cell_h := h / float(ih)
+				var band_pos := lerpf(-10.0, float(iw) + float(ih) * 0.72 + 4.0, sweep_u)
+				for iy in range(ih):
+					for ix in range(iw):
+						if img.get_pixel(ix, iy).a > 0.25:
+							var d := (float(ix) + float(iy) * 0.72) - band_pos
+							if d >= 0.0 and d <= 5.5:
+								var sa := (1.0 - absf(d - 2.75) / 2.75) * 0.62 * alpha
+								draw_rect(Rect2(pos.x + float(ix) * cell_w, pos.y + float(iy) * cell_h, ceilf(cell_w), ceilf(cell_h)), Color(1.0, 0.99, 0.90, sa), true)
+
+	func _draw_falling_seal(cx: float, cy: float, bw: float, bh: float, sx: float, sy: float, glyph: String, is_myth: bool, alpha: float, impact_flash := 0.0) -> void:
+		if alpha <= 0.01:
+			return
+		var w := px(bw * sx)
+		var h := px(bh * sy)
+		var x0 := px(cx - w * 0.5)
+		var y0 := px(cy - h)
+		var gold := Color("#ffd65a", alpha)
+		var gold_dark := Color("#9e6b22", alpha)
+		var body_col := Color("#160e14" if is_myth else "#121010", alpha)
+		var accent := Color("#e62e45" if is_myth else "#d93829", alpha)
+		var kw := px(w * 0.36)
+		var kh := px(h * 0.24)
+		_draw_pixel_rect_border(Rect2(px(cx - kw * 0.5), y0 - kh + 2.0, kw, kh), body_col, gold, 4.0)
+		draw_rect(Rect2(px(cx - kw * 0.5) + 6.0, y0 - kh + 6.0, kw - 12.0, 4.0), Color("#fff5cf", alpha * 0.85), true)
+		_draw_pixel_rect_border(Rect2(x0, y0, w, h), body_col, gold, 4.0)
+		_draw_pixel_rect_border(Rect2(x0 + 10.0, y0 + 10.0, w - 20.0, h - 24.0), Color(0.05, 0.03, 0.05, alpha), accent if is_myth else gold_dark, 2.0)
+		var foot_h := maxf(12.0, px(h * 0.19))
+		_draw_pixel_rect_border(Rect2(x0 - 8.0, y0 + h - foot_h, w + 16.0, foot_h), gold_dark, gold, 2.0)
+		draw_rect(Rect2(x0 - 6.0, y0 + h - foot_h + 2.0, w + 12.0, 4.0), Color("#fff8dd", alpha * 0.92), true)
+		for rx_o in [x0 + 4.0, x0 + w - 10.0]:
+			for ry_o in [y0 + 4.0, y0 + h - foot_h - 10.0]:
+				draw_rect(Rect2(rx_o, ry_o, 6.0, 6.0), gold, true)
+		var gcol := Color("#ff6b7a" if is_myth else "#ffd65a", alpha)
+		_draw_text_outlined(Vector2(cx, y0 + h * 0.56), glyph, int(clampf(h * 0.48, 22.0, 46.0)), gcol, Color("#050304", alpha), 2.0, true)
+		if impact_flash > 0.01 and _flash_allowed and fx._mode == 0:
+			draw_rect(Rect2(x0 - 12.0, y0 + h - 6.0, w + 24.0, 8.0), Color(1.0, 0.98, 0.86, impact_flash * alpha), true)
+
+	func _draw_crimson_stamp(center: Vector2, sz: float, glyph: String, sc: float, alpha: float) -> void:
+		if alpha <= 0.01:
+			return
+		var s := px(sz * sc)
+		var r := Rect2(px(center.x - s * 0.5), px(center.y - s * 0.5), s, s)
+		_draw_pixel_rect_border(r, Color("#b81d18", alpha), Color("#ff594d", alpha), 2.0)
+		_draw_pixel_rect_border(Rect2(r.position.x + 4.0, r.position.y + 4.0, r.size.x - 8.0, r.size.y - 8.0), Color(0, 0, 0, 0), Color("#ffd8a8", alpha * 0.85), 2.0)
+		var fs := int(clampf(s * 0.58, 14.0, 42.0))
+		_draw_text_outlined(Vector2(center.x, center.y + fs * 0.36), glyph, fs, Color("#fff3db", alpha), Color("#590b08", alpha), 2.0, true)
+
+	func _draw_ground_seal_A(center: Vector2, rx: float, ry: float, alpha: float, rot: float, myth_mode := false) -> void:
+		if alpha <= 0.01:
+			return
+		var c := pxv(center)
+		var outer_pts := _octagon_pts(c, rx, ry, rot)
+		draw_colored_polygon(outer_pts, Color(0.05, 0.04, 0.05, alpha * 0.88))
+		var gold := Color("#ffd65a", alpha)
+		var gold_hi := Color("#fff5cf", alpha * 0.92)
+		var crim := Color("#e62e45", alpha * 0.94)
+		_draw_poly_outline(outer_pts, gold, 6.0)
+		_draw_poly_outline(_octagon_pts(c, rx - 8.0, ry - 3.0, rot), Color("#9e6b22", alpha), 2.0)
+		_draw_poly_outline(_octagon_pts(c, rx * 0.72, ry * 0.72, -rot * 1.4), crim if myth_mode else gold_hi, 4.0)
+		_draw_pixel_ellipse_ring(c, rx * 0.42, ry * 0.42, gold, 4.0, 20)
+		draw_colored_polygon(_octagon_pts(c, rx * 0.34, ry * 0.34, 0.0), Color(1.0, 0.82, 0.32, alpha * 0.36))
+		for p in outer_pts:
+			draw_rect(Rect2(p.x - 4.0, p.y - 4.0, 8.0, 8.0), gold_hi, true)
+			draw_rect(Rect2(p.x - 2.0, p.y - 2.0, 4.0, 4.0), crim if myth_mode else Color("#140d0a", alpha), true)
+		for i in range(4):
+			var a := rot + float(i) * PI * 0.5
+			draw_line(pxv(c + Vector2(cos(a) * rx * 0.44, sin(a) * ry * 0.44)), pxv(c + Vector2(cos(a) * rx * 0.94, sin(a) * ry * 0.94)), gold, 4.0, false)
+
+	## 多件同出时的紧凑小图标附列（绝不排队连闪堆屏）
+	func _draw_extras_strip(cx: float, y: float, alpha: float, max_w: float) -> void:
+		if _extra_texs.is_empty() or alpha <= 0.01:
+			return
+		var n := _extra_texs.size()
+		var more := maxi(0, fx._extras.size() - n)
+		var more_txt := "另有 %d 件" % more if more > 0 else ""
+		var item_w := 38.0
+		var more_w := 88.0 if more > 0 else 0.0
+		var total_w := minf(max_w, px(float(n) * item_w + more_w + 26.0))
+		var x0 := px(cx - total_w * 0.5)
+		_draw_pixel_rect_border(Rect2(x0, px(y), total_w, 42.0), Color(0.05, 0.05, 0.09, 0.88 * alpha), Color("#ffd65a", 0.72 * alpha), 2.0)
+		var cur_x := x0 + 12.0
+		for i in range(n):
+			var et: Texture2D = _extra_texs[i]
+			if et != null:
+				draw_texture_rect(et, Rect2(px(cur_x), px(y + 5.0), 32.0, 32.0), false, Color(1, 1, 1, alpha))
+			cur_x += item_w
+		if more > 0:
+			_draw_text_outlined(Vector2(cur_x + 4.0, y + 27.0), more_txt, 16, Color("#ffe89e", alpha), Color("#08060c", alpha), 2.0, false)
+
+	func _draw() -> void:
+		var vs := get_viewport_rect().size
+		if vs.x < 100.0 or vs.y < 100.0:
+			vs = Vector2(1280.0, 720.0)
+		if fx._active:
+			match fx._tier:
+				1: _draw_t1(vs)
+				2: _draw_t2(vs)
+				3: _draw_t3(vs)
+				4: _draw_t4(vs)
+		if fx._ticker_active:
+			_draw_ticker(vs)
+
+	# ---- 第 1 档：珍稀（小而干脆，不挡画面） ----
+	func _draw_t1(vs: Vector2) -> void:
+		var t := fx._t
+		var cx := vs.x * 0.5
+		var portrait := vs.y > vs.x
+		var gy := vs.y * (0.62 if portrait else 0.66)
+		var u_s := clampf(minf(vs.x / 1280.0, vs.y / 720.0), 0.72, 1.15)
+		var fade_out := 1.0 - clampf((t - 0.82) / 0.30, 0.0, 1.0)
+		var half_p := XDropFx.reduced_particles()
+
+		var ring_u := ease_out_cubic(t / 0.14)
+		var rx := 58.0 * u_s * ring_u
+		var ry := 20.0 * u_s * ring_u
+		if fade_out > 0.01:
+			draw_colored_polygon(_octagon_pts(Vector2(cx, gy), rx, ry, 0.0), Color(0.12, 0.08, 0.18, 0.55 * fade_out))
+			_draw_poly_outline(_octagon_pts(Vector2(cx, gy), rx, ry, 0.0), Color("#d9a8ff", fade_out), 4.0)
+			_draw_poly_outline(_octagon_pts(Vector2(cx, gy), rx * 0.62, ry * 0.62, 0.2), Color("#ffe27a", fade_out * 0.9), 2.0)
+
+		if fx._mode == 0 and _flash_allowed and t >= 0.02 and t <= 0.22:
+			var su := 1.0 - absf(t - 0.08) / 0.14
+			_draw_cross_star(Vector2(cx, gy - 8.0), 42.0 * su * u_s, 18.0 * su * u_s, 2.0, Color("#ffe89e", clampf(su, 0.0, 1.0)))
+
+		var beam_in := ease_out_cubic(t / 0.12)
+		var beam_fade := (1.0 - clampf((t - 0.38) / 0.36, 0.0, 1.0)) * fade_out
+		if beam_fade > 0.01 and fx._mode == 0:
+			var bh := px(156.0 * u_s * beam_in)
+			var bw_scale := 0.5 + 0.5 * beam_fade
+			draw_rect(Rect2(px(cx - 14.0 * bw_scale * u_s), px(gy - bh), px(28.0 * bw_scale * u_s), bh), Color("#b88cff", 0.30 * beam_fade), true)
+			draw_rect(Rect2(px(cx - 8.0 * bw_scale * u_s), px(gy - bh), px(16.0 * bw_scale * u_s), bh), Color("#ffd86b", 0.68 * beam_fade), true)
+			draw_rect(Rect2(px(cx - 2.0), px(gy - bh), 4.0, bh), Color("#fffbe8", 0.92 * beam_fade), true)
+
+		var sp_cnt := 4 if half_p else t1_sparks.size()
+		for i in range(sp_cnt):
+			var sp: Dictionary = t1_sparks[i]
+			var lt := t - float(sp.delay)
+			if lt > 0.0 and lt < 0.65:
+				var u := lt / 0.65
+				var pos := Vector2(cx, gy - 12.0) + Vector2(cos(sp.ang), sin(sp.ang)) * float(sp.spd) * u_s * ease_out_cubic(u) + Vector2(0, 70.0 * u * u)
+				var sa := (1.0 - u) * fade_out
+				draw_rect(Rect2(px(pos.x - sp.sz * 0.5), px(pos.y - sp.sz * 0.5), sp.sz, sp.sz), Color(sp.col.r, sp.col.g, sp.col.b, sa), true)
+
+		var icon_y := gy - 64.0 * u_s
+		if t >= 0.04 and fade_out > 0.01:
+			var bu := clampf((t - 0.04) / 0.26, 0.0, 1.0)
+			var iy := lerpf(gy - 12.0, icon_y, ease_out_back(bu, 1.3))
+			var sx := 2.0
+			var sy := 2.0
+			if bu < 0.35 and fx._mode == 0:
+				var sq := bu / 0.35
+				sx = lerpf(1.3, 2.35, sq); sy = lerpf(2.5, 1.80, sq)
+			elif bu < 0.75 and fx._mode == 0:
+				var sq2 := (bu - 0.35) / 0.40
+				sx = lerpf(2.35, 2.0, ease_out_cubic(sq2)); sy = lerpf(1.80, 2.0, ease_out_cubic(sq2))
+			var rim := Color("#fff3c4", 0.95) if (t < 0.22 and fx._mode == 0) else Color("#d9a8ff", 0.65)
+			var sweep := (t - 0.24) / 0.24 if (t >= 0.24 and t <= 0.48) else -1.0
+			_draw_icon_crisp(_icon_tex, _icon_img, Vector2(cx, iy), sx, sy, fade_out, rim, 2.0, sweep)
+
+		if t >= 0.14 and fade_out > 0.01:
+			var label := "珍稀 · " + XDropFx.item_display_name(fx._item)
+			var f := _ensure_font()
+			var fs := int(roundf(22.0 * clampf(u_s, 0.85, 1.0)))
+			var need_w := (f.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 48.0) if f != null else 260.0
+			var pu := ease_out_back(clampf((t - 0.14) / 0.20, 0.0, 1.0), 1.2)
+			var pw := px(minf(vs.x - 40.0, maxf(240.0, need_w)) * clampf(pu, 0.2, 1.0))
+			var ph := 44.0
+			var py := px(icon_y - 100.0 * u_s)
+			_draw_pixel_rect_border(Rect2(px(cx - pw * 0.5), py, pw, ph), Color(0.08, 0.06, 0.12, 0.92 * fade_out), Color("#d9a8ff", fade_out), 2.0)
+			draw_rect(Rect2(cx - 4.0, py + ph, 8.0, 4.0), Color("#d9a8ff", fade_out), true)
+			if pu > 0.65:
+				draw_rect(Rect2(px(cx - pw * 0.5) + 12.0, py + 17.0, 10.0, 10.0), Color("#ffe27a", fade_out), true)
+				_draw_text_outlined(Vector2(cx + 8.0, py + 30.0), label, fs, Color("#fff5dc", fade_out), Color("#08060c", fade_out), 2.0, true)
+
+	# ---- 第 2 档：秘宝（A · 黑金印章重砸） ----
+	func _draw_t2(vs: Vector2) -> void:
+		var t := fx._t
+		var cx := vs.x * 0.5
+		var portrait := vs.y > vs.x
+		var u_s := clampf(minf(vs.x / 1280.0, vs.y / 720.0), 0.70, 1.15)
+		var gy := vs.y * (0.64 if portrait else 0.71)
+		var half_p := XDropFx.reduced_particles()
+		var trauma := 0.0
+		if t >= 0.30:
+			trauma = clampf(0.48 * exp(-(t - 0.30) * 5.0), 0.0, 0.52)
+		if t >= 0.60 and t < 0.78:
+			trauma = maxf(trauma, 0.22 * exp(-(t - 0.60) * 14.0))
+		var shake := _trauma_offset(trauma, t, 14.0 * u_s)
+
+		var fade_out := 1.0 - clampf((t - 1.82) / 0.28, 0.0, 1.0)
+		var dim_in := ease_out_cubic(t / 0.16)
+		var dim_a := 0.28 * dim_in * fade_out
+		draw_rect(Rect2(0, 0, vs.x, vs.y), Color(0.04, 0.03, 0.03, dim_a), true)
+		draw_rect(Rect2(0, 0, vs.x, 36.0), Color(0.02, 0.01, 0.02, dim_a * 0.8), true)
+		draw_rect(Rect2(0, vs.y - 36.0, vs.x, 36.0), Color(0.02, 0.01, 0.02, dim_a * 0.8), true)
+
+		if t < 0.32:
+			var lu := ease_out_cubic(t / 0.16)
+			var drop_p := clampf((t - 0.16) / 0.14, 0.0, 1.0)
+			draw_colored_polygon(_octagon_pts(Vector2(cx, gy) + shake, lerpf(62.0, 118.0, drop_p) * u_s, lerpf(18.0, 36.0, drop_p) * u_s, 0.0), Color(0.02, 0.01, 0.01, lerpf(0.32, 0.78, drop_p) * lu))
+			_draw_pixel_ellipse_ring(Vector2(cx, gy) + shake, 122.0 * u_s * (1.25 - 0.25 * lu), 38.0 * u_s * (1.25 - 0.25 * lu), Color("#ffd65a", 0.62 * lu), 2.0, 20)
+
+		if t >= 0.30 and fade_out > 0.01:
+			var su := ease_out_back(clampf((t - 0.30) / 0.16, 0.0, 1.0), 0.9)
+			_draw_ground_seal_A(Vector2(cx, gy) + shake, 168.0 * u_s * su, 56.0 * u_s * su, fade_out, (t - 0.30) * 0.22, false)
+
+		if t >= 0.30 and t <= 0.78 and fx._mode == 0:
+			var wu := (t - 0.30) / 0.48
+			var ew := ease_out_cubic(wu)
+			var wa := (1.0 - wu) * fade_out
+			_draw_pixel_ellipse_ring(Vector2(cx, gy) + shake, lerpf(96.0, 310.0, ew) * u_s, lerpf(32.0, 102.0, ew) * u_s, Color("#fff6d1", wa * 0.95), maxf(2.0, px(8.0 * (1.0 - wu))), 28)
+			_draw_pixel_ellipse_ring(Vector2(cx, gy) + shake, lerpf(74.0, 250.0, ew) * u_s, lerpf(24.0, 82.0, ew) * u_s, Color("#ffd65a", wa * 0.88), maxf(2.0, px(6.0 * (1.0 - wu))), 24)
+			for side in [-1.0, 1.0]:
+				var dsz := px(lerpf(18.0, 6.0, wu))
+				draw_rect(Rect2(px(cx + side * lerpf(64.0, 186.0, ew) * u_s) - dsz * 0.5, px(gy - lerpf(4.0, 26.0, ew)) - dsz * 0.5, dsz, dsz), Color("#d4b483", wa * 0.65), true)
+
+		if t >= 0.36 and fade_out > 0.01:
+			var pu := ease_out_cubic(clampf((t - 0.36) / 0.18, 0.0, 1.0))
+			var p_hold := clampf(1.0 - maxf(0.0, t - 1.55) / 0.35, 0.0, 1.0)
+			var p_w := (0.65 + 0.35 * sin(minf(pu, 1.0) * PI * 0.5)) * (0.35 + 0.65 * p_hold) * u_s
+			var beam_top := px(gy - (gy + 16.0) * pu)
+			var beam_h := px(gy - beam_top)
+			var bx := cx + shake.x
+			var alpha_m := 0.7 if fx._mode == 1 else 1.0
+			draw_rect(Rect2(px(bx - 74.0 * p_w), beam_top, px(148.0 * p_w), beam_h), Color("#d98b24", 0.25 * p_hold * fade_out * alpha_m), true)
+			draw_rect(Rect2(px(bx - 48.0 * p_w), beam_top, px(96.0 * p_w), beam_h), Color("#ffd04d", 0.45 * p_hold * fade_out * alpha_m), true)
+			draw_rect(Rect2(px(bx - 26.0 * p_w), beam_top, px(52.0 * p_w), beam_h), Color("#ffe98c", 0.72 * p_hold * fade_out * alpha_m), true)
+			draw_rect(Rect2(px(bx - 9.0 * p_w), beam_top, px(18.0 * p_w), beam_h), Color("#fffdf0", 0.94 * p_hold * fade_out * alpha_m), true)
+			for s_i in range(4):
+				var fw := px((116.0 + s_i * 28.0) * p_w)
+				draw_rect(Rect2(px(bx - fw * 0.5), px(gy - 44.0 + s_i * 10.0), fw, 12.0), Color("#ffe57d", (0.55 - s_i * 0.10) * p_hold * fade_out * alpha_m), true)
+			if fx._mode == 0:
+				var r_cnt := 6 if half_p else t2_risers.size()
+				for i in range(r_cnt):
+					var rs: Dictionary = t2_risers[i]
+					var prog := fposmod((t - 0.36) * float(rs.spd) / 520.0 + float(rs.phase), 1.0)
+					var ry_pos := px(gy - prog * gy)
+					draw_rect(Rect2(px(bx + float(rs.x) * p_w), ry_pos, rs.w, rs.len), Color("#fff5cc", sin(prog * PI) * 0.85 * p_hold * fade_out), true)
+
+		if t < 0.48 and fx._mode == 0:
+			var seal_y := gy - 260.0 * u_s
+			var sx := 1.0; var sy := 1.0; var seal_a := 1.0; var iflash := 0.0
+			if t < 0.16:
+				seal_y = lerpf(gy - 250.0 * u_s, gy - 290.0 * u_s, ease_out_cubic(t / 0.16))
+				seal_a = clampf(t / 0.07, 0.0, 1.0)
+			elif t < 0.30:
+				var du := ease_in_cubic((t - 0.16) / 0.14)
+				seal_y = lerpf(gy - 290.0 * u_s, gy, du)
+				sx = lerpf(1.0, 0.92, du); sy = lerpf(1.0, 1.15, du)
+				for vi in range(-3, 4):
+					draw_rect(Rect2(px(cx + vi * 24.0 * u_s), px(seal_y - 210.0 * u_s), 4.0, 130.0 * u_s), Color("#ffe694", 0.58 * du), true)
+			elif t < 0.38:
+				seal_y = gy; sx = 1.28; sy = 0.70; iflash = 1.0 - (t - 0.30) / 0.08
+			else:
+				var fu := (t - 0.38) / 0.10
+				seal_y = gy; sx = lerpf(1.28, 1.40, fu); sy = lerpf(0.70, 0.40, fu); seal_a = 1.0 - fu
+			_draw_falling_seal(cx + shake.x, seal_y + shake.y, 136.0 * u_s, 100.0 * u_s, sx, sy, "秘", false, seal_a, iflash)
+
+		if t >= 0.30 and fx._mode == 0:
+			var dt := t - 0.30
+			var d_cnt := 8 if half_p else t2_debris.size()
+			for i in range(d_cnt):
+				var d: Dictionary = t2_debris[i]
+				if dt < 0.90:
+					var dx := cx + float(d.x0) * u_s + float(d.vx) * u_s * dt
+					var dy := (gy - 8.0) + float(d.vy) * u_s * dt + 0.5 * 1020.0 * u_s * dt * dt
+					var floor_y := gy + float(d.bounce_y)
+					if dy > floor_y:
+						dy = floor_y - absf(dy - floor_y) * 0.42
+					var da := (1.0 - clampf((dt - 0.46) / 0.44, 0.0, 1.0)) * fade_out
+					if da > 0.02:
+						var rx_d := px(dx - d.w * 0.5); var ry_d := px(dy - d.h * 0.5)
+						draw_rect(Rect2(rx_d - 2.0, ry_d - 2.0, d.w + 4.0, d.h + 4.0), Color(0.04, 0.03, 0.03, da * 0.85), true)
+						var dc := Color("#211b19", da) if d.kind == 0 else (Color("#ffd65a", da) if d.kind == 1 else Color("#fff8d6", da))
+						draw_rect(Rect2(rx_d, ry_d, d.w, d.h), dc, true)
+						if d.kind == 0:
+							draw_rect(Rect2(rx_d, ry_d, d.w, 2.0), Color("#ffd65a", da), true)
+
+		var icon_y := gy - 142.0 * u_s
+		var icon_int := 3.0 if u_s >= 0.85 else 2.0
+		if t >= 0.38 and fade_out > 0.01:
+			var iu := clampf((t - 0.38) / 0.30, 0.0, 1.0)
+			var iy := lerpf(gy - 16.0, icon_y, ease_out_back(iu, 1.45)) + sin((t - 0.68) * 3.2) * (3.0 if t > 0.68 else 0.0)
+			var sc := icon_int if iu >= 1.0 else lerpf(0.6, icon_int, ease_out_back(iu, 1.55))
+			var halo_a := clampf((t - 0.42) / 0.18, 0.0, 1.0) * fade_out
+			var ic_c := Vector2(cx, iy) + shake
+			if halo_a > 0.01:
+				var hpts := _octagon_pts(ic_c, 70.0 * u_s, 70.0 * u_s, (t - 0.42) * 0.55)
+				draw_colored_polygon(hpts, Color(0.08, 0.06, 0.06, 0.80 * halo_a))
+				_draw_poly_outline(hpts, Color("#ffd65a", 0.94 * halo_a), 4.0)
+				_draw_cross_star(ic_c, 102.0 * u_s, 102.0 * u_s, 4.0, Color("#ffe06e", 0.46 * halo_a))
+			var sweep := (t - 0.66) / 0.34 if (t >= 0.66 and t <= 1.00) else -1.0
+			_draw_icon_crisp(_icon_tex, _icon_img, ic_c, sc, sc, fade_out, Color("#ffe89e", 0.90), 2.0, sweep)
+
+		if t >= 0.46 and fade_out > 0.01:
+			var bu := ease_out_back(clampf((t - 0.46) / 0.20, 0.0, 1.0), 1.1)
+			var max_bw := minf(vs.x - 40.0, 524.0 * clampf(u_s, 0.85, 1.1))
+			var bw := px(max_bw * clampf(bu, 0.12, 1.0))
+			var bh := px(94.0 * clampf(u_s, 0.85, 1.05))
+			var by := px(maxf(44.0, icon_y - 224.0 * u_s))
+			var bx0 := px(cx - bw * 0.5)
+			var b_shake := shake * 0.45
+
+			_draw_pixel_rect_border(Rect2(bx0 + b_shake.x, by + b_shake.y, bw, bh), Color(0.06, 0.05, 0.05, 0.95 * fade_out), Color("#ffd65a", fade_out), 4.0)
+			_draw_pixel_rect_border(Rect2(bx0 + 6.0 + b_shake.x, by + 6.0 + b_shake.y, bw - 12.0, bh - 12.0), Color(0, 0, 0, 0), Color("#a87424", 0.85 * fade_out), 2.0)
+			if bw > 200.0:
+				for rx_c in [bx0 + 8.0, bx0 + bw - 16.0]:
+					for ry_c in [by + 8.0, by + bh - 16.0]:
+						draw_rect(Rect2(rx_c + b_shake.x, ry_c + b_shake.y, 8.0, 8.0), Color("#ffd65a", fade_out), true)
+				draw_rect(Rect2(cx - 14.0 + b_shake.x, by + bh + b_shake.y, 28.0, 6.0), Color("#ffd65a", fade_out), true)
+				draw_rect(Rect2(cx - 6.0 + b_shake.x, by + bh + 6.0 + b_shake.y, 12.0, 6.0), Color("#fff5cf", fade_out), true)
+			if bu > 0.62:
+				var ta := clampf((bu - 0.62) / 0.38, 0.0, 1.0) * fade_out
+				var title_fs := int(clampf(34.0 * u_s, 22.0, 34.0))
+				var sub_fs := int(clampf(18.0 * u_s, 14.0, 18.0))
+				_draw_text_outlined(Vector2(cx - 26.0 * u_s + b_shake.x, by + bh * 0.51 + b_shake.y), XDropFx.item_display_name(fx._item), title_fs, Color("#fff5d1", ta), Color("#080504", ta), 2.0, true)
+				_draw_text_outlined(Vector2(cx - 26.0 * u_s + b_shake.x, by + bh * 0.81 + b_shake.y), XDropFx.item_subtitle(2, fx._item), sub_fs, Color("#e8be6b", ta), Color("#080504", ta), 2.0, true)
+			if t >= 0.56:
+				var stu := clampf((t - 0.56) / 0.08, 0.0, 1.0)
+				var st_sc := 1.0 if fx._mode >= 1 else lerpf(2.1, 1.0, ease_out_cubic(stu))
+				if fx._mode == 0 and t >= 0.64 and t < 0.72:
+					st_sc = 1.0 + 0.12 * sin((t - 0.64) / 0.08 * PI)
+				_draw_crimson_stamp(Vector2(bx0 + bw - 48.0 * u_s + b_shake.x, by + bh * 0.5 + b_shake.y), 56.0 * u_s, "秘", st_sc, clampf(stu * 2.0, 0.0, 1.0) * fade_out)
+			if not _extra_texs.is_empty():
+				_draw_extras_strip(cx, gy + 72.0 * u_s, fade_out, vs.x - 40.0)
+
+	# ---- 第 3 档：神话（A→B · 双印破晶） ----
+	func _draw_t3(vs: Vector2) -> void:
+		var t := fx._t
+		var cx := vs.x * 0.5
+		var portrait := vs.y > vs.x
+		var u_s := clampf(minf(vs.x / 1280.0, vs.y / 720.0), 0.70, 1.15)
+		var gy := vs.y * (0.58 if portrait else 0.62)
+		var half_p := XDropFx.reduced_particles()
+		var trauma := clampf(0.64 * exp(-(t - 0.50) * 4.2), 0.0, 0.7) if t >= 0.50 else 0.0
+		var shake := _trauma_offset(trauma, t, 18.0 * u_s)
+
+		var fade_out := 1.0 - clampf((t - 2.34) / 0.30, 0.0, 1.0)
+		var dim_in := ease_out_cubic(t / 0.22)
+		draw_rect(Rect2(0, 0, vs.x, vs.y), Color(0.05, 0.02, 0.04, 0.54 * dim_in * fade_out), true)
+
+		var g_in := ease_out_cubic(t / 0.24)
+		if fade_out > 0.01:
+			var sc_g := g_in if t < 0.50 else (1.0 + 0.08 * exp(-(t - 0.50) * 8.0))
+			var outer_rx := minf(vs.x * 0.44, 222.0 * u_s) * sc_g
+			var outer_ry := 66.0 * u_s * sc_g
+			_draw_pixel_ellipse_ring(Vector2(cx, gy) + shake, outer_rx, outer_ry, Color("#e62e45", 0.85 * fade_out), 4.0, 32)
+			for ri in range(12):
+				var ra := t * 0.55 + TAU * float(ri) / 12.0
+				var rp := pxv(Vector2(cx, gy) + shake + Vector2(cos(ra) * outer_rx, sin(ra) * outer_ry))
+				draw_rect(Rect2(rp.x - 5.0, rp.y - 5.0, 10.0, 10.0), Color("#ffd65a", 0.92 * fade_out), true)
+				draw_rect(Rect2(rp.x - 2.0, rp.y - 2.0, 4.0, 4.0), Color("#e62e45", 0.95 * fade_out), true)
+			_draw_ground_seal_A(Vector2(cx, gy) + shake, outer_rx * 0.75, outer_ry * 0.76, fade_out, -t * 0.28, true)
+
+		if t >= 0.04 and t < 0.42 and fx._mode == 0:
+			var tu := clampf((t - 0.04) / 0.34, 0.0, 1.0)
+			var ta := sin(tu * PI) * 0.90
+			var target := Vector2(cx, gy - 260.0 * u_s)
+			var corners: Array[Vector2] = [Vector2(vs.x * 0.06, vs.y * 0.12), Vector2(vs.x * 0.94, vs.y * 0.12), Vector2(vs.x * 0.09, vs.y * 0.75), Vector2(vs.x * 0.91, vs.y * 0.75)]
+			for corner: Vector2 in corners:
+				var cur: Vector2 = corner.lerp(target, ease_out_cubic(tu))
+				draw_line(pxv(corner), pxv(cur), Color("#e62e45", ta * 0.65), 6.0, false)
+				draw_line(pxv(corner), pxv(cur), Color("#ffe488", ta), 2.0, false)
+				_draw_cross_star(cur, 16.0, 16.0, 2.0, Color("#fff5cc", ta))
+
+		if t >= 0.50 and t <= 1.06 and fx._mode == 0:
+			var wu := (t - 0.50) / 0.56
+			var ew := ease_out_cubic(wu)
+			var wa := (1.0 - wu) * fade_out
+			_draw_pixel_ellipse_ring(Vector2(cx, gy) + shake, lerpf(110.0, 420.0, ew) * u_s, lerpf(34.0, 126.0, ew) * u_s, Color("#ff5c7c", wa * 0.92), maxf(2.0, px(10.0 * (1.0 - wu))), 32)
+			_draw_pixel_ellipse_ring(Vector2(cx, gy) + shake, lerpf(80.0, 340.0, ew) * u_s, lerpf(24.0, 102.0, ew) * u_s, Color("#ffe894", wa * 0.95), maxf(2.0, px(6.0 * (1.0 - wu))), 28)
+
+		if t >= 0.56 and fade_out > 0.01:
+			var pu := ease_out_cubic(clampf((t - 0.56) / 0.20, 0.0, 1.0))
+			var p_hold := clampf(1.0 - maxf(0.0, t - 2.08) / 0.34, 0.0, 1.0)
+			var pw := (0.6 + 0.4 * pu) * (0.35 + 0.65 * p_hold) * u_s
+			var top_y := px(gy - (gy + 20.0) * pu)
+			var bh := px(gy - top_y)
+			var bx := cx + shake.x
+			var am := 0.72 if fx._mode == 1 else 1.0
+			draw_rect(Rect2(px(bx - 114.0 * pw), top_y, px(228.0 * pw), bh), Color("#b81838", 0.24 * p_hold * fade_out * am), true)
+			draw_rect(Rect2(px(bx - 82.0 * pw), top_y, px(164.0 * pw), bh), Color("#e63850", 0.34 * p_hold * fade_out * am), true)
+			draw_rect(Rect2(px(bx - 54.0 * pw), top_y, px(108.0 * pw), bh), Color("#ffd24d", 0.52 * p_hold * fade_out * am), true)
+			draw_rect(Rect2(px(bx - 26.0 * pw), top_y, px(52.0 * pw), bh), Color("#ffef9e", 0.78 * p_hold * fade_out * am), true)
+			draw_rect(Rect2(px(bx - 10.0 * pw), top_y, px(20.0 * pw), bh), Color("#fffef4", 0.94 * p_hold * fade_out * am), true)
+			for side in [-1.0, 1.0]:
+				var rx_rail := px(bx + side * 124.0 * pw)
+				draw_rect(Rect2(rx_rail - 2.0, top_y, 4.0, bh), Color("#ffd65a", 0.55 * p_hold * fade_out * am), true)
+			if fx._mode == 0:
+				var r_cnt := 8 if half_p else t3_risers.size()
+				for i in range(r_cnt):
+					var rs: Dictionary = t3_risers[i]
+					var prog := fposmod((t - 0.56) * float(rs.spd) / 500.0 + float(rs.phase), 1.0)
+					var rcol := Color("#ff6e88", sin(prog * PI) * 0.9 * p_hold * fade_out) if rs.red else Color("#fff4c4", sin(prog * PI) * 0.9 * p_hold * fade_out)
+					draw_rect(Rect2(px(bx + float(rs.x) * pw), px(gy - prog * gy), rs.w, rs.len), rcol, true)
+
+		if t >= 0.14 and t < 0.66 and fx._mode == 0:
+			var seal_y := gy - 260.0 * u_s
+			var sx := 1.0; var sy := 1.0; var sa := 1.0; var iflash := 0.0
+			if t < 0.36:
+				seal_y = lerpf(gy - 250.0 * u_s, gy - 290.0 * u_s, ease_out_cubic((t - 0.14) / 0.22))
+				sa = clampf((t - 0.14) / 0.10, 0.0, 1.0)
+			elif t < 0.50:
+				var du := ease_in_cubic((t - 0.36) / 0.14)
+				seal_y = lerpf(gy - 290.0 * u_s, gy, du); sx = lerpf(1.0, 0.90, du); sy = lerpf(1.0, 1.18, du)
+				for vi in range(-4, 5):
+					draw_rect(Rect2(px(cx + vi * 24.0 * u_s), px(seal_y - 230.0 * u_s), 4.0, 150.0 * u_s), Color("#ff6884" if vi % 2 == 0 else "#ffe694", 0.65 * du), true)
+			elif t < 0.58:
+				seal_y = gy; sx = 1.32; sy = 0.68; iflash = 1.0 - (t - 0.50) / 0.08
+			else:
+				var fu := (t - 0.58) / 0.08
+				seal_y = gy; sx = lerpf(1.32, 1.48, fu); sy = lerpf(0.68, 0.34, fu); sa = 1.0 - fu
+			_draw_falling_seal(cx + shake.x, seal_y + shake.y, 164.0 * u_s, 112.0 * u_s, sx, sy, "神", true, sa, iflash)
+
+		var icon_y := gy - 178.0 * u_s
+		if t >= 0.52 and t <= 0.96 and fx._mode == 0 and _flash_allowed:
+			var su := (t - 0.52) / 0.44
+			var half_w := px(lerpf(80.0, vs.x * 0.46, ease_out_cubic(minf(su * 2.4, 1.0))))
+			var sl_h := maxf(2.0, px(22.0 * (1.0 - su)))
+			var sl_a := (1.0 - su) * fade_out
+			_draw_tapered_slash(Vector2(cx, icon_y + shake.y), half_w, sl_h, true, Color("#ff4d73", 0.55 * sl_a))
+			_draw_tapered_slash(Vector2(cx, icon_y + shake.y), half_w * 0.88, sl_h * 0.55, true, Color("#ffe47a", 0.90 * sl_a))
+			_draw_tapered_slash(Vector2(cx, icon_y + shake.y), half_w * 0.72, maxf(2.0, sl_h * 0.22), true, Color("#ffffff", sl_a))
+
+		if t >= 0.54 and fade_out > 0.01:
+			var dt := t - 0.54
+			var fly := 1.0 - exp(-5.6 * dt)
+			var sh_cnt := 11 if half_p else t3_shards.size()
+			for i in range(sh_cnt):
+				var sh: Dictionary = t3_shards[i]
+				var target_p := Vector2(vs.x * float(sh.nx), vs.y * float(sh.ny))
+				var sp := Vector2(cx, icon_y).lerp(target_p, fly)
+				sp.y += sin(dt * 2.3 + float(sh.phase)) * 5.0 * fly
+				var glint := 0.5 + 0.5 * sin(dt * float(sh.twinkle) + float(sh.phase))
+				var pal_map := 0 if sh.pal == 0 else (3 if sh.pal == 1 else 2)
+				_draw_faceted_crystal(sp + shake * 0.4, sh.sz * u_s, 1.65, sh.rot + dt * 0.15, pal_map, fade_out * 0.96, glint)
+
+		var icon_int := 4.0 if u_s >= 0.85 else 3.0
+		if t >= 0.58 and fade_out > 0.01:
+			var iu := clampf((t - 0.58) / 0.30, 0.0, 1.0)
+			var iy := lerpf(gy - 28.0, icon_y, ease_out_back(iu, 1.4)) + sin((t - 0.88) * 2.8) * (4.0 if t > 0.88 else 0.0)
+			var sc := icon_int if iu >= 1.0 else lerpf(0.7, icon_int, ease_out_back(iu, 1.55))
+			var center_ic := Vector2(cx, iy) + shake * 0.5
+			var wa := clampf((t - 0.62) / 0.18, 0.0, 1.0) * fade_out
+			if wa > 0.01:
+				var r_out := 116.0 * u_s * ease_out_cubic(wa)
+				var pts1 := _octagon_pts(center_ic, r_out, r_out, (t - 0.62) * 0.45)
+				draw_colored_polygon(pts1, Color(0.08, 0.03, 0.06, 0.82 * wa))
+				_draw_poly_outline(pts1, Color("#ffd65a", wa), 4.0)
+				_draw_poly_outline(_octagon_pts(center_ic, r_out * 0.84, r_out * 0.84, -(t - 0.62) * 0.65), Color("#ff4d73", 0.92 * wa), 4.0)
+				_draw_cross_star(center_ic, 180.0 * u_s * wa, 156.0 * u_s * wa, 5.0, Color("#ffd86b", 0.55 * wa))
+			var sweep := (t - 0.96) / 0.38 if (t >= 0.96 and t <= 1.34) else -1.0
+			_draw_icon_crisp(_icon_tex, _icon_img, center_ic, sc, sc, fade_out, Color("#ffdf82", 0.92), 4.0, sweep)
+
+		if t >= 0.72 and fade_out > 0.01:
+			var bu := ease_out_back(clampf((t - 0.72) / 0.22, 0.0, 1.0), 1.05)
+			var ba := clampf((t - 0.72) / 0.16, 0.0, 1.0) * fade_out
+			var eye_y := maxf(54.0, icon_y - 186.0 * u_s)
+			var ew := px(minf(vs.x - 60.0, 380.0 * u_s) * clampf(bu, 0.2, 1.0))
+			draw_rect(Rect2(cx - ew * 0.5, eye_y + 8.0, ew, 2.0), Color("#ffd65a", ba * 0.88), true)
+			draw_rect(Rect2(cx - ew * 0.42, eye_y + 14.0, ew * 0.84, 2.0), Color("#e62e45", ba * 0.78), true)
+			_draw_text_outlined(Vector2(cx, eye_y), "✦   神 话 降 临   ✦", int(clampf(26.0 * u_s, 20.0, 26.0)), Color("#ffe894", ba), Color("#140408", ba), 2.0, true)
+
+			var pw := px(minf(vs.x - 36.0, 592.0 * clampf(u_s, 0.82, 1.1)) * clampf(bu, 0.15, 1.0))
+			var ph := px(104.0 * clampf(u_s, 0.85, 1.05))
+			var py := px(minf(vs.y - ph - (68.0 if not _extra_texs.is_empty() else 28.0), gy + 72.0 * u_s))
+			var px0 := px(cx - pw * 0.5)
+			_draw_pixel_rect_border(Rect2(px0, py, pw, ph), Color(0.06, 0.02, 0.04, 0.95 * ba), Color("#ffd65a", ba), 4.0)
+			_draw_pixel_rect_border(Rect2(px0 + 6.0, py + 6.0, pw - 12.0, ph - 12.0), Color(0, 0, 0, 0), Color("#e62e45", 0.9 * ba), 2.0)
+			if bu > 0.65:
+				var ta := clampf((bu - 0.65) / 0.35, 0.0, 1.0) * fade_out
+				_draw_text_outlined(Vector2(cx, py + ph * 0.50), XDropFx.item_display_name(fx._item), int(clampf(40.0 * u_s, 24.0, 40.0)), Color("#fff6d6", ta), Color("#140408", ta), 3.0, true)
+				_draw_text_outlined(Vector2(cx, py + ph * 0.83), XDropFx.item_subtitle(3, fx._item), int(clampf(20.0 * u_s, 14.0, 20.0)), Color("#ff8da6", ta), Color("#140408", ta), 2.0, true)
+			if t >= 0.86:
+				var stu := clampf((t - 0.86) / 0.08, 0.0, 1.0)
+				var st_sc := 1.0 if fx._mode >= 1 else lerpf(2.0, 1.0, ease_out_cubic(stu))
+				var st_off := minf(48.0 * u_s, pw * 0.12)
+				_draw_crimson_stamp(Vector2(px0 + st_off, py + ph * 0.5), 50.0 * u_s, "神", st_sc, clampf(stu * 2.0, 0.0, 1.0) * fade_out)
+				_draw_crimson_stamp(Vector2(px0 + pw - st_off, py + ph * 0.5), 50.0 * u_s, "神", st_sc, clampf(stu * 2.0, 0.0, 1.0) * fade_out)
+			if not _extra_texs.is_empty():
+				_draw_extras_strip(cx, py + ph + 10.0, fade_out, vs.x - 40.0)
+
+	# ---- 第 4 档：绝世（B · 流星碎晶＋1/3 屏高巨图标＋纯净类别副标题＋停住待按） ----
+	func _draw_t4(vs: Vector2) -> void:
+		var t := fx._t
+		var cx := vs.x * 0.5
+		var portrait := vs.y > vs.x
+		var u_s := clampf(minf(vs.x / 1280.0, vs.y / 720.0), 0.72, 1.25)
+		var impact_y := vs.y * (0.37 if portrait else 0.365)
+		var half_p := XDropFx.reduced_particles()
+
+		# 主图标目标约占画面高度 1/3（横屏 720p→7x=224px=31.1%；竖屏受宽度约束取 7x～8x 保持不裁边）
+		var target_h := minf(vs.y * 0.315, vs.x * 0.42)
+		var icon_int := float(clampi(int(floorf(target_h / 32.0)), 5, 9))
+
+		var trauma := clampf(0.84 * exp(-(t - 1.02) * 3.8), 0.0, 0.88) if t >= 1.02 else 0.0
+		var shake := _trauma_offset(trauma, t, 20.0 * u_s)
+
+		var dim_in := ease_out_cubic(t / 0.16)
+		draw_rect(Rect2(0, 0, vs.x, vs.y), Color(0.022, 0.032, 0.082, 0.85 * dim_in), true)
+		draw_rect(Rect2(0, 0, vs.x, 26.0), Color(0.01, 0.015, 0.04, 0.72 * dim_in), true)
+		draw_rect(Rect2(0, vs.y - 26.0, vs.x, 26.0), Color(0.01, 0.015, 0.04, 0.72 * dim_in), true)
+
+		var st_cnt := 20 if half_p else t4_stars.size()
+		for i in range(st_cnt):
+			var st: Dictionary = t4_stars[i]
+			var tw := 0.35 + 0.65 * (0.5 + 0.5 * sin(t * 2.6 + float(st.phase)))
+			var sa := dim_in * tw * (0.45 if t < 0.54 else 0.82)
+			draw_rect(Rect2(px(vs.x * float(st.nx)), px(vs.y * float(st.ny)), st.sz, st.sz), Color("#88ebff", sa) if st.cyan else Color("#ffe8a3", sa), true)
+
+		if t >= 0.24 and t < 0.58 and fx._mode == 0:
+			var au := clampf((t - 0.24) / 0.30, 0.0, 1.0)
+			var rad := lerpf(168.0, 22.0, ease_in_cubic(au)) * u_s
+			_draw_pixel_ellipse_ring(Vector2(cx, impact_y), rad, rad, Color("#7ceeff", 0.38 * sin(au * PI)), 2.0, 24)
+
+		# 阶段 2：长尾流星从右上角划向正中 (0.54..1.02s)
+		var m_start := Vector2(vs.x * 0.96, vs.y * 0.05)
+		var m_end := Vector2(cx, impact_y)
+		var meteor_pos_at := func(u: float) -> Vector2:
+			var cu := clampf(u, 0.0, 1.0)
+			var p := 0.28 * cu + 0.72 * cu * cu
+			var base := m_start.lerp(m_end, p)
+			base.y -= sin(p * PI) * (44.0 * u_s)
+			return base
+
+		if t >= 0.54 and t <= 1.24 and fx._mode == 0:
+			var mu := (t - 0.54) / 0.48
+			var head_u := clampf(mu, 0.0, 1.0)
+			var tail_u := clampf(mu - 0.62, 0.0, 1.0)
+			var tail_fade := 1.0 if t <= 1.02 else clampf(1.0 - (t - 1.02) / 0.22, 0.0, 1.0)
+			for si in range(32):
+				var frac := float(si) / 31.0
+				var sp: Vector2 = meteor_pos_at.call(lerpf(tail_u, head_u, frac))
+				var w_o := px(lerpf(6.0, 44.0, frac) * u_s)
+				var w_m := px(lerpf(4.0, 26.0, frac) * u_s)
+				var w_c := px(lerpf(2.0, 14.0, frac) * u_s)
+				var a_s := frac * tail_fade
+				draw_rect(Rect2(px(sp.x - w_o * 0.5), px(sp.y - w_o * 0.5), w_o, w_o), Color("#38c8ff", 0.38 * a_s), true)
+				draw_rect(Rect2(px(sp.x - w_m * 0.5), px(sp.y - w_m * 0.5), w_m, w_m), Color("#ffd64d", 0.74 * a_s), true)
+				draw_rect(Rect2(px(sp.x - w_c * 0.5), px(sp.y - w_c * 0.5), w_c, w_c), Color("#fffef4", 0.96 * a_s), true)
+			var tsp_cnt := 14 if half_p else t4_trail_sparks.size()
+			for i in range(tsp_cnt):
+				var spk: Dictionary = t4_trail_sparks[i]
+				if float(spk.u) <= head_u:
+					var age := (mu - float(spk.u)) * 0.48
+					if age >= 0.0 and age < 0.55:
+						var base_p: Vector2 = meteor_pos_at.call(float(spk.u))
+						var pos := base_p + Vector2(spk.off_x, spk.off_y) * u_s + Vector2(spk.drift_x, spk.drift_y) * age * u_s
+						var ea := (1.0 - age / 0.55) * 0.94
+						draw_rect(Rect2(px(pos.x), px(pos.y), spk.sz, spk.sz), Color("#7ceeff", ea) if spk.cyan else Color("#ffe066", ea), true)
+			if t <= 1.05:
+				var hp: Vector2 = meteor_pos_at.call(head_u)
+				_draw_cross_star(hp, 92.0 * u_s, 62.0 * u_s, 6.0, Color("#7ceeff", 0.80))
+				_draw_cross_star(hp, 64.0 * u_s, 44.0 * u_s, 4.0, Color("#ffe066", 0.96))
+				draw_colored_polygon(_octagon_pts(hp, 18.0 * u_s, 18.0 * u_s, mu * 3.0), Color("#ffffff", 1.0))
+
+		# 阶段 3：撞击中央菱锥星刃炸裂（零全屏纯白）
+		if t >= 1.02 and t < 1.12 and fx._mode == 0 and _flash_allowed:
+			var hu := (t - 1.02) / 0.10
+			_draw_cross_star(Vector2(cx, impact_y) + shake, 340.0 * u_s, 200.0 * u_s, 12.0, Color("#7ceeff", 0.88))
+			_draw_cross_star(Vector2(cx, impact_y) + shake, 230.0 * u_s, 130.0 * u_s, 7.0, Color("#ffe47a", 0.96))
+			_draw_pixel_ellipse_ring(Vector2(cx, impact_y) + shake, lerpf(64.0, 134.0, hu) * u_s, lerpf(64.0, 134.0, hu) * u_s, Color("#ffffff", 0.96), 6.0, 28)
+
+		if t >= 1.10 and t <= 1.78 and fx._mode == 0:
+			var bu := (t - 1.10) / 0.68
+			var eb := ease_out_cubic(bu)
+			var ba := 1.0 - bu
+			if bu < 0.68 and _flash_allowed:
+				var sl_u := bu / 0.68
+				var sl_w := px(lerpf(vs.x * 0.18, vs.x * 0.50, ease_out_cubic(minf(sl_u * 2.5, 1.0))))
+				var sl_h := maxf(2.0, px(28.0 * (1.0 - sl_u)))
+				var sl_a := 1.0 - sl_u
+				var ic_p := Vector2(cx, impact_y) + shake
+				_draw_tapered_slash(ic_p, sl_w, sl_h, true, Color("#48d4ff", 0.48 * sl_a))
+				_draw_tapered_slash(ic_p, sl_w * 0.92, sl_h * 0.58, true, Color("#ffe26a", 0.90 * sl_a))
+				_draw_tapered_slash(ic_p, sl_w * 0.80, maxf(2.0, sl_h * 0.22), true, Color("#ffffff", sl_a))
+				var vh := px(lerpf(vs.y * 0.16, vs.y * 0.48, ease_out_cubic(minf(sl_u * 2.2, 1.0))))
+				var vw := maxf(2.0, px(18.0 * (1.0 - sl_u)))
+				_draw_tapered_slash(ic_p, vh, vw, false, Color("#48d4ff", 0.36 * sl_a))
+				_draw_tapered_slash(ic_p, vh * 0.90, vw * 0.58, false, Color("#ffe26a", 0.72 * sl_a))
+			_draw_pixel_ellipse_ring(Vector2(cx, impact_y) + shake, lerpf(60.0, vs.x * 0.44, eb), lerpf(60.0, vs.y * 0.48, eb), Color("#5ee3ff", ba * 0.88), maxf(2.0, px(8.0 * ba)), 36)
+			_draw_pixel_ellipse_ring(Vector2(cx, impact_y) + shake, lerpf(40.0, vs.x * 0.35, eb), lerpf(40.0, vs.y * 0.39, eb), Color("#ffe066", ba * 0.94), maxf(2.0, px(6.0 * ba)), 32)
+
+		# 阶段 4a：36 颗（手机减半 18 颗主构图）棱面碎晶铺满画面并减速浮住
+		if t >= 1.10 or fx._mode >= 1:
+			var dt := maxf(0.0, t - (0.20 if fx._mode >= 1 else 1.10))
+			var fly := 1.0 - exp(-5.2 * dt)
+			var sh_cnt := 18 if half_p else t4_shards.size()
+			for i in range(sh_cnt):
+				var sh: Dictionary = t4_shards[i]
+				var target_p := Vector2(vs.x * float(sh.nx), vs.y * float(sh.ny))
+				var p := Vector2(cx, impact_y).lerp(target_p, fly)
+				var bob_fade := clampf((dt - 0.30) / 0.40, 0.0, 1.0)
+				p.y += sin(dt * float(sh.bob_spd) + float(sh.phase)) * float(sh.bob_amp) * bob_fade
+				p.x += cos(dt * float(sh.bob_spd) * 0.7 + float(sh.phase)) * 2.0 * bob_fade
+				var glint := 0.5 + 0.5 * sin(dt * float(sh.glint_spd) + float(sh.phase))
+				_draw_faceted_crystal(p + shake * 0.35, sh.sz * u_s, sh.aspect, float(sh.angle), sh.pal, 0.96, glint)
+
+		# 阶段 4b：双层星轨圣环 ＋ 1/3 屏高巨型主图标
+		var icon_px := icon_int * 32.0
+		var halo_r_in := maxf(icon_px * 0.65, 118.0 * u_s)
+		var halo_r_out := halo_r_in * 1.22
+		if t >= (0.18 if fx._mode >= 1 else 1.16):
+			var start_i := 0.18 if fx._mode >= 1 else 1.16
+			var iu := clampf((t - start_i) / 0.38, 0.0, 1.0)
+			var hold_t := maxf(0.0, t - (start_i + 0.38))
+			var float_y := sin(hold_t * 2.2) * 4.0
+			var icon_c := Vector2(cx, impact_y - 8.0 * u_s + float_y) + shake * 0.35
+			var hu := ease_out_cubic(clampf((t - start_i) / 0.32, 0.0, 1.0))
+
+			draw_colored_polygon(_octagon_pts(icon_c, halo_r_out * 1.16 * hu, halo_r_out * 1.16 * hu, 0.0), Color("#1b4f8c", 0.16 * hu))
+			draw_colored_polygon(_octagon_pts(icon_c, halo_r_in * 1.14 * hu, halo_r_in * 1.14 * hu, 0.2), Color("#38a8e8", 0.16 * hu))
+			draw_colored_polygon(_octagon_pts(icon_c, halo_r_in * 0.90 * hu, halo_r_in * 0.90 * hu, 0.0), Color("#ffd65a", 0.14 * hu))
+
+			_draw_cross_star(icon_c, halo_r_out * 1.72 * hu, halo_r_out * 1.32 * hu, 8.0, Color("#4ad4ff", 0.42 * hu))
+			_draw_cross_star(icon_c, halo_r_out * 1.40 * hu, halo_r_out * 1.10 * hu, 4.0, Color("#ffe066", 0.62 * hu))
+			for di in range(4):
+				var da := PI * 0.25 + float(di) * PI * 0.5
+				var p_tip := pxv(icon_c + Vector2(cos(da), sin(da)) * (halo_r_out * 1.18 * hu))
+				draw_line(pxv(icon_c), p_tip, Color("#7ceeff", 0.46 * hu), 6.0, false)
+				draw_line(pxv(icon_c), p_tip, Color("#fff7d6", 0.78 * hu), 2.0, false)
+
+			draw_colored_polygon(_octagon_pts(icon_c, halo_r_in * 0.98 * hu, halo_r_in * 0.98 * hu, -hold_t * 0.32), Color(0.02, 0.04, 0.10, 0.78 * hu))
+			var outer_oct := _octagon_pts(icon_c, halo_r_out * hu, halo_r_out * hu, hold_t * 0.22)
+			_draw_poly_outline(outer_oct, Color("#ffd95a", 0.92 * hu), 4.0)
+			for op in outer_oct:
+				draw_rect(Rect2(op.x - 4.0, op.y - 4.0, 8.0, 8.0), Color("#fff8d6", hu), true)
+			_draw_poly_outline(_octagon_pts(icon_c, halo_r_in * hu, halo_r_in * hu, -hold_t * 0.32), Color("#6be8ff", 0.94 * hu), 4.0)
+
+			var sc := icon_int if iu >= 1.0 else lerpf(0.5, icon_int, ease_out_back(iu, 1.35))
+			var sweep_cycle := fposmod(hold_t, 1.50)
+			var sweep := (sweep_cycle - 0.18) / 0.44 if (hold_t > 0.05 and sweep_cycle >= 0.18 and sweep_cycle <= 0.62) else -1.0
+			_draw_icon_crisp(_icon_tex, _icon_img, icon_c, sc, sc, 1.0, Color("#ffe88c", 0.95), 4.0, sweep)
+
+		# 阶段 4c：星冠铭文 ＋ 大号清楚名字 ＋ 纯类别副标题 ＋ 停住待按提示
+		var txt_start := 0.28 if fx._mode >= 1 else 1.32
+		if t >= txt_start:
+			var tu := ease_out_cubic(clampf((t - txt_start) / 0.28, 0.0, 1.0))
+			var crown_y := px(maxf(52.0, impact_y - halo_r_out - 36.0))
+			var cw := px(minf(vs.x - 64.0, 540.0 * clampf(u_s, 0.85, 1.15)) * tu)
+			draw_rect(Rect2(cx - cw * 0.5, crown_y + 10.0, cw, 2.0), Color("#ffe066", 0.88 * tu), true)
+			draw_rect(Rect2(cx - cw * 0.36, crown_y + 16.0, cw * 0.72, 2.0), Color("#6be8ff", 0.78 * tu), true)
+			_draw_cross_star(Vector2(cx - cw * 0.5, crown_y + 10.0), 10.0, 10.0, 2.0, Color("#fff8d6", tu))
+			_draw_cross_star(Vector2(cx + cw * 0.5, crown_y + 10.0), 10.0, 10.0, 2.0, Color("#fff8d6", tu))
+			_draw_text_outlined(Vector2(cx, crown_y), "✦   绝 世 现 世   ✦", int(clampf(28.0 * u_s, 22.0, 32.0)), Color("#ffe88c", tu), Color("#050814", tu), 3.0, true)
+
+			var band_w := px(minf(vs.x - 36.0, 660.0 * clampf(u_s, 0.85, 1.15)) * tu)
+			var band_h := px(152.0 * clampf(u_s, 0.85, 1.1))
+			var band_y := px(minf(vs.y - band_h - 104.0, impact_y + halo_r_out + 16.0))
+			draw_rect(Rect2(cx - band_w * 0.5, band_y, band_w, band_h), Color(0.03, 0.05, 0.12, 0.84 * tu), true)
+			draw_rect(Rect2(cx - band_w * 0.5, band_y, band_w, 4.0), Color("#ffd95a", tu), true)
+			draw_rect(Rect2(cx - band_w * 0.42, band_y + 6.0, band_w * 0.84, 2.0), Color("#6be8ff", 0.85 * tu), true)
+			draw_rect(Rect2(cx - band_w * 0.5, band_y + band_h - 4.0, band_w, 4.0), Color("#ffd95a", tu), true)
+			draw_rect(Rect2(cx - band_w * 0.42, band_y + band_h - 8.0, band_w * 0.84, 2.0), Color("#6be8ff", 0.85 * tu), true)
+			_draw_cross_star(Vector2(cx - band_w * 0.5, band_y + 2.0), 14.0, 14.0, 2.0, Color("#fff8d6", tu))
+			_draw_cross_star(Vector2(cx + band_w * 0.5, band_y + 2.0), 14.0, 14.0, 2.0, Color("#fff8d6", tu))
+			for si in [-1, 0, 1]:
+				var sz_s := 14.0 if si == 0 else 10.0
+				_draw_cross_star(Vector2(cx + float(si) * 44.0, band_y + band_h * 0.18), sz_s, sz_s, 2.0, Color("#ffe26a", tu))
+			var title_fs := int(clampf(52.0 * u_s, 32.0, 56.0))
+			var sub_fs := int(clampf(22.0 * u_s, 16.0, 26.0))
+			_draw_text_outlined(Vector2(cx, band_y + band_h * 0.63), XDropFx.item_display_name(fx._item), title_fs, Color("#fffdf0", tu), Color("#050814", tu), 4.0, true)
+			# 严守要求：第 4 档副标题只写物品类别（如「坐骑」），不写「神话坐骑」
+			_draw_text_outlined(Vector2(cx, band_y + band_h * 0.89), XDropFx.item_subtitle(4, fx._item), sub_fs, Color("#8ceeff", tu), Color("#050814", tu), 2.0, true)
+
+			if not _extra_texs.is_empty():
+				_draw_extras_strip(cx, band_y + band_h + 8.0, tu, vs.x - 40.0)
+
+		var prompt_start := 0.50 if fx._mode >= 1 else 1.72
+		if t >= prompt_start:
+			var pu := clampf((t - prompt_start) / 0.25, 0.0, 1.0)
+			var pulse := 0.62 + 0.38 * (0.5 + 0.5 * sin((t - prompt_start) * 4.0))
+			var pa := pu * pulse
+			var prompt_w := minf(vs.x - 48.0, 360.0)
+			var py := px(vs.y - 68.0)
+			_draw_pixel_rect_border(Rect2(cx - prompt_w * 0.5, py, prompt_w, 40.0), Color(0.04, 0.06, 0.14, 0.88 * pu), Color("#ffe066", 0.76 * pa), 2.0)
+			_draw_text_outlined(Vector2(cx, py + 28.0), "✦  按任意键 / 点击画面继续  ✦", 20, Color("#fff3c4", pa), Color("#050814", pa), 2.0, true)
+
+	# ---- 挂机／仅横幅顶部紧凑出货小条（零压暗、零暂停、适配 16:9 / 20:9 / 竖屏） ----
+	func _draw_ticker(vs: Vector2) -> void:
+		var t := fx._ticker_t
+		var dur := fx._ticker_dur
+		var slide := 1.0
+		if t < 0.18:
+			slide = ease_out_back(t / 0.18, 0.85)
+		elif t > dur - 0.20:
+			slide = 1.0 - ease_in_cubic((t - (dur - 0.20)) / 0.20)
+		var a := clampf(slide * 1.4, 0.0, 1.0)
+		var cx := vs.x * 0.5
+		var tier := fx._ticker_tier
+		var name_s := XDropFx.item_display_name(fx._ticker_item)
+		var extra_s := (" 等 %d 件" % (fx._ticker_extras_count + 1)) if fx._ticker_extras_count > 0 else ""
+
+		if tier >= 4:
+			var tw := px(minf(vs.x - 28.0, 604.0))
+			var th := 60.0
+			var y := px(lerpf(-68.0, 14.0, slide))
+			var x0 := px(cx - tw * 0.5)
+			_draw_pixel_rect_border(Rect2(x0, y, tw, th), Color(0.04, 0.06, 0.14, 0.95 * a), Color("#ffe066", a), 4.0)
+			_draw_pixel_rect_border(Rect2(x0 + 4.0, y + 4.0, tw - 8.0, th - 8.0), Color(0, 0, 0, 0), Color("#6be8ff", 0.85 * a), 2.0)
+			_draw_cross_star(Vector2(x0, y + th * 0.5), 12.0, 12.0, 2.0, Color("#fff6cc", a))
+			_draw_cross_star(Vector2(x0 + tw, y + th * 0.5), 12.0, 12.0, 2.0, Color("#fff6cc", a))
+			if t >= 0.24 and t <= 0.76 and fx._mode == 0:
+				var sw_u := (t - 0.24) / 0.52
+				var base_sx := lerpf(-40.0, tw + 40.0, sw_u)
+				var yy := 8.0
+				while yy < th - 8.0:
+					var lx := clampf(base_sx - yy * 0.7, 8.0, tw - 8.0)
+					var rx_s := clampf(base_sx - yy * 0.7 + 34.0, 8.0, tw - 8.0)
+					if rx_s > lx + 2.0:
+						draw_rect(Rect2(x0 + px(lx), y + yy, px(rx_s - lx), 4.0), Color("#fffbe6", 0.24 * sin(sw_u * PI) * a), true)
+					yy += 4.0
+			_draw_icon_crisp(_ticker_tex, null, Vector2(x0 + 32.0, y + th * 0.5), 1.0, 1.0, a, Color("#ffe88c", 0.9), 2.0, -1.0)
+			var main_txt := "✦ 绝世 · %s%s" % [name_s, extra_s]
+			var fs := 22 if tw >= 520.0 else 18
+			_draw_text_outlined(Vector2(x0 + 58.0, y + 37.0), main_txt, fs, Color("#fffdf0", a), Color("#050814", a), 2.0, false)
+			if tw >= 500.0:
+				draw_rect(Rect2(x0 + tw - 170.0, y + 14.0, 2.0, th - 28.0), Color("#6be8ff", 0.55 * a), true)
+				_draw_text_outlined(Vector2(x0 + tw - 156.0, y + 36.0), "已记入挂机战报", 15, Color("#7ceeff", a), Color("#050814", a), 2.0, false)
+		else:
+			var tw := px(minf(vs.x - 28.0, 448.0))
+			var th := 52.0
+			var y := px(lerpf(-60.0, 16.0, slide))
+			var x0 := px(cx - tw * 0.5)
+			var border_c := Color("#ff6884", a) if tier == 3 else Color("#ffd65a", a)
+			_draw_pixel_rect_border(Rect2(x0, y, tw, th), Color(0.06, 0.05, 0.05, 0.94 * a), border_c, 2.0)
+			draw_rect(Rect2(x0 + 4.0, y + 4.0, tw - 8.0, 2.0), Color("#a87424", 0.7 * a), true)
+			_draw_icon_crisp(_ticker_tex, null, Vector2(x0 + 30.0, y + th * 0.5), 1.0, 1.0, a, Color("#ffd65a", 0.7), 2.0, -1.0)
+			var main_txt := "%s · %s%s" % [XDropFx.tier_name(tier), name_s, extra_s]
+			_draw_text_outlined(Vector2(x0 + 56.0, y + 34.0), main_txt, 20 if tw >= 380.0 else 17, Color("#fff5d1", a), Color("#080504", a), 2.0, false)
+			_draw_crimson_stamp(Vector2(x0 + tw - 28.0, y + th * 0.5), 32.0, XDropFx.tier_stamp(tier), 1.0, a)

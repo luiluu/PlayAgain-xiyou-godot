@@ -12,7 +12,7 @@ extends XSkinTemplatePage
 ## 分类：[键, 名字, 占位图标号（美术出了分类图标再换）, 包含的设置符号]
 const CATS := [
 	["general", "常规", 688, ["MapXy", "alwaysDash", "commandRemember", "dhtg", "codexFollow", "cq", "codexCostumes", "pingbiDrop", "codexNotices"]],
-	["battle", "战斗", 160, ["battleCamera", "MOG_TrPopUpBattle_Key", "CombatDamageRecordKey", "CombatDamageShow", "CombatSkillAnimation",
+	["battle", "战斗", 160, ["battleCamera", "MOG_TrPopUpBattle_Key", "rareDropFxMode", "CombatDamageRecordKey", "CombatDamageShow", "CombatSkillAnimation",
 		"codexSmartAI", "battleAniSpeed", "codexBattleAutoDefault", "codexPartyFormation", "codexBossStatusPanel", "codexPowerEnabled"]],
 	["encounter", "遇敌", 193, ["Boss", "BOSS", "boss", "codexEncounterTarget", "ydgb", "yd100"]],
 	["screen", "画面", 100, ["codexScreenFx", "codexScreenSmooth", "codexQuality", "codexUiSkin", "codexUiMotion", "codexRingStyle", "codexBattleDim"]],
@@ -39,6 +39,7 @@ const DESC := {
 	"codexNotices": "选择哪些类别的消息要弹出提醒。",
 	"battleCamera": "战斗中的镜头移动和特写演出。",
 	"MOG_TrPopUpBattle_Key": "战斗中掉落物品时弹出的动画。",
+	"rareDropFxMode": "获得稀有装备与物品时的像素掉落演出。可选完整、柔和去闪、仅横幅或关。",
 	"CombatDamageRecordKey": "战斗中在右下角实时统计出战角色的伤害与占比。",
 	"CombatDamageShow": "战斗中在敌我双方身上显示伤害与恢复数字。",
 	"CombatSkillAnimation": "战斗中播放技能动画。关闭后战斗更快。",

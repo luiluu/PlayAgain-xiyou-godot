@@ -125,7 +125,9 @@ func _run() -> void:
 	page.queue_free()
 	await frames()
 
-	# ---- 至臻通知 ----
+	# ---- 至臻通知（T823 D451 默认接管后，此处测原版至臻闪光回退路径 REPLACE_LEGACY=false）----
+	var orig_replace := XDropFx.REPLACE_LEGACY
+	XDropFx.REPLACE_LEGACY = false
 	XTreasureBatch.queue = {}
 	s.gain_gear("weapon", 1885, 1)
 	s.gain_gear("weapon", 1886, 1)
@@ -152,6 +154,7 @@ func _run() -> void:
 	var n_before := XTreasureBatch.queue.size()
 	s.gain_gear("weapon", 2, 1)
 	check("plain_not_prestige", XTreasureBatch.queue.size() == n_before)
+	XDropFx.REPLACE_LEGACY = orig_replace
 
 	# ---- 发行包没有 generated/manifest.json（导出预设排除）：照样能在背包里直接用（玩家反馈 v0.01.10）----
 	var real_manifest := XTreasureMap.manifest_path

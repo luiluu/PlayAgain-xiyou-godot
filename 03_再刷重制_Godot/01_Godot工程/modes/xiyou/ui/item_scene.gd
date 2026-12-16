@@ -1610,6 +1610,7 @@ func _treasure_begin() -> void:
 	XSound.system(22)   # playSeForItem
 	var host := XTreasureBatch.QuietHost.new()
 	add_child(host)
+	XDropFx.begin_batch("treasure")
 	var reason := XTreasureBatch.DONE
 	while true:
 		var budget := 0
@@ -1636,6 +1637,7 @@ func _treasure_begin() -> void:
 		await get_tree().process_frame
 	host.queue_free()
 	_treasure_finish(reason)
+	XDropFx.end_batch(s)
 
 
 ## finish：记结果、关窗，回列表（光标夹在列表内），说明卡写结果

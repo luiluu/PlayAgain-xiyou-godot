@@ -28,6 +28,8 @@ var _rewards_granted := false
 var _garou = null
 var _garou_boss := false
 var victory_texts: Array = []
+## T823：本场胜利 grant 阶段实际入包的全部装备实例与附加掉落记录（纯显示缓冲，不碰逻辑随机流与存档）
+var rare_fx_drops: Array = []
 ## Rule parameter captured at battle start; icon visibility is presentation only.
 var advance_loot_on_collapse := false
 var auto := false
@@ -4871,6 +4873,7 @@ func grant(r: Dictionary) -> Array:
 	XZhenqi.on_victory(state, _trial_actors(), XZhenqi.troop_members(troop_id, enemies, state.difficulty))  # 真气胜利结算（含没出场的隐藏成员）（BattleManager.endBattle(0)；每场一次）
 	XTianqiBrand.settle(self)  # 天启篇烙印（开关关着不动）：首领战打赢后首通、再打、烙实，记首胜
 	state.gain_gold(r.gold)
+	var fx_gear_before := state.gear.size()
 	if not drop_lock:
 		gain_drops(r.drops)
 	else:
@@ -4886,6 +4889,9 @@ func grant(r: Dictionary) -> Array:
 	XTianqiDrop.grant_sold(self)  # 天启篇通用掉落：挂机屏蔽掉落时低于门槛的折成钱
 	XTianqiBreaker.grant_battle(self)  # T773 C2（破印兵器）：22～31 层试锋胚／破印阶与 30/31 层破印铁掉落
 	victory_texts.append_array(XTianqiElements.grant_higher_books(self))  # 天启篇元素重做：炼狱/证道掉落高阶转换书（单档每本限一次）
+	if state.gear.size() > fx_gear_before:
+		for fi in range(fx_gear_before, state.gear.size()):
+			rare_fx_drops.append(state.gear[fi])
 	# MV BattleManager.gainExp：全队（含阵亡与后备）都得经验；后备按 System「后备成员获得经验」（optExtraExp）
 	var ups := []
 	var bench_rate := 1.0 if bool(XDB.system().get("optExtraExp", false)) else 0.0

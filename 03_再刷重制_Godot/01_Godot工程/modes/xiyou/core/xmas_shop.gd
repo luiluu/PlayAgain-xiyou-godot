@@ -786,6 +786,7 @@ static func craft_spirit_mount(s, elk_king_inst, sleigh_inst, allow_locked := fa
 		"instance_id": str(spirit.get("instanceId", "")),
 		"chaos_ids": chaos_ids,
 	})
+	XDropFx.emit_drop(s, spirit, {"source": "craft", "craft": true})
 	return {
 		"ok": true,
 		"why": "",
