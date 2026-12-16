@@ -143,6 +143,7 @@ static func _content(obj: Dictionary, kind := "", skill_copy := false, power := 
 	obj = XStateEffects.mystery_armor_view(obj)  # T714：西游档 4977 神秘的构史模板与实例按开关在显示层取诡秘说明
 	obj = XTianqiSkills.gear_view(obj)  # 天启篇技能重构：专属法宝、武器的说明按改写后的备注
 	obj = XTianqiGear.element_fabao_view(obj)  # 天启篇系别法宝（T442）：老档实例说明卡按改写视图显示
+	obj = XXmasRewards.suit_note_view(obj)  # T800 R1：圣诞老人套装 2／4／6 件效果（掉落效果不在套装表里；启封档、非套装件原样）
 	obj = XThreeGrowth.view(obj)  # 三法宝成长 R.syncItem：法宝说明条目（relicLines）、名字、说明
 	obj = XLiuyingHelp.view(obj)  # 流萤 Sprite_ItemHelp.setItem 包装：10622／10623 说明按流萤当前进阶重写（L.refreshText）
 	if kind == "":

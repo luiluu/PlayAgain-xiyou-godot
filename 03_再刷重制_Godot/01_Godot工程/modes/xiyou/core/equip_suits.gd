@@ -28,8 +28,9 @@ static func _active_now(a: XActor) -> Array:
 	var defs: Array = XDB.table("EquipSuits")
 	var pieces := counts(a)
 	for id in pieces:
-		if id <= 0 or id >= defs.size() or defs[id] == null:continue
-		for b in defs[id].bonuses:
+		var def = defs[id] if id > 0 and id < defs.size() else (XDB.rec("EquipSuits", id) if id >= defs.size() else null)  # 表外套装（T800 圣诞老人套装 351，XXmasRecords 按档过滤）
+		if def == null or (def is Dictionary and def.is_empty()):continue
+		for b in def.bonuses:
 			if int(pieces[id]) >= int(b.requirePieces):out.append(b)
 	return out
 

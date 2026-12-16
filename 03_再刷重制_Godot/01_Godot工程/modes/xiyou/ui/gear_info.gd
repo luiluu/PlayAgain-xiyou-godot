@@ -33,6 +33,13 @@ static func details(parent: Control, item: Dictionary, a: XActor = null) -> void
 		var suit := XDB.rec("EquipSuits",int(suit_id))
 		if suit.is_empty():continue
 		var count := int(XEquipSuits.counts(a).get(int(suit_id),0)) if a!=null else 0
+		var sig_lines := XXmasRewards.suit_lines(int(suit_id))  # T800 圣诞老人套装：掉落效果不在套装表里，照招牌套写实际效果
+		if not sig_lines.is_empty():
+			var sig_name := str(sig_lines[0].get("name", suit.name))
+			text(parent,"%s（已装备 %d 件）"%[sig_name,count] if a!=null else sig_name,XUI.SYSTEM)
+			for row in sig_lines:
+				text(parent,"%d 件：%s"%[int(row.req),str(row.text)],XUI.POWER_UP if count>=int(row.req) else XUI.DIM,20)
+			continue
 		text(parent,"%s（已装备 %d 件）"%[suit.name,count] if a!=null else str(suit.name),XUI.SYSTEM)
 		for bonus in suit.bonuses:
 			text(parent,"%d 件：%s"%[int(bonus.requirePieces),bonus_text(bonus)],XUI.POWER_UP if count>=int(bonus.requirePieces) else XUI.DIM,20)

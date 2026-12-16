@@ -4068,6 +4068,8 @@ func rewards() -> Dictionary:
 		drops.append_array(rolled)
 	drops.append_array(XMira.abyss_bonus(self))  # 米拉 makeRewards 包装：深渊地图 1/30 黑龙进阶石
 	drops.append_array(_liuying_core())  # 流萤 makeRewards 包装（第 34 个，奖励最后）：萨姆残核
+	drops.append_array(XXmasRewards.battle_drops(self))  # T800 圣诞树顶坐骑（固定率＋按档保底，不吃掉率）；只算不写，grant 时 commit
+	drops.append_array(XXmasRewards.extra_drops(self))  # T800 圣诞老人套装 4 件：打败的首领普通概率行再掷一次（只算出战者）
 	drops.append_array(_elemental_king_drops())  # 西游档：未知存在图＋第二层深渊全部敌人固定 1/888 掉落「元素之王的赐福」＋888 只保底（T622；不吃掉率、不被屏蔽）
 	drops.append_array(_tag_src(XTianqiDrop.battle_drops(self), "generic"))  # 天启篇通用掉落：每场掷一次（带 generic 标记，倒下即发的锁不拦它，见 grant）
 	var gold_total := floorf(gold * (2.0 if state.party_ability(4) else 1.0))
@@ -4158,10 +4160,16 @@ func drop_chances(e: XEnemy, all_rows := false) -> Array:
 	var out := []
 	var di: Array = e.data().get("dropItems", [])
 	var sig := tq_drop and XTianqiDrop.signature_on(state)  # 天启篇招牌掉落：按品质定范围、递增概率（_roll_drops 认 sig 键）
+	var xm := XXmasRewards.drop_mult(self) if not tq_drop else 1.0  # T800 圣诞老人套装 2／4 件：只放大单独掷概率的行（分母 > 1／低于 100%），只看出战者
 	var sig_mult := XTianqiDrop.party_mult(state, XTianqiDrop._members(self)) * XTianqiDrop.difficulty_mult(state) * XTianqiFamineAlien.drop_mult(self) if sig else 1.0
 	for drop: Dictionary in di:
 		if int(drop.kind) > 0 and float(drop.denominator) > 0 and (all_rows or XTianqiDrop.keeps_row(state, int(drop.kind), int(drop.dataId))):  # 天启篇：精良及以下的装备交给通用掉落
 			var row := {"kind": int(drop.kind), "id": int(drop.dataId), "chance": rate / float(drop.denominator), "extra": false}
+			if xm != 1.0:
+				if XXmasRewards.row_rolls(float(drop.denominator)):
+					row["chance"] = float(row.chance) * xm
+				else:
+					row["xmas_sure"] = true  # 数据上的必掉：不放大、4 件多掷不掷它
 			if sig:
 				row.chance = minf(1.0, XTianqiDrop.signature_base(int(drop.kind), int(drop.dataId), 1.0 / float(drop.denominator), e.enemy_id) * sig_mult)
 				row["sig"] = "%d:%d:%d" % [e.enemy_id, int(drop.kind), int(drop.dataId)]
@@ -4169,6 +4177,11 @@ func drop_chances(e: XEnemy, all_rows := false) -> Array:
 	for extra in _extra_drops(e.data()):
 		if all_rows or XTianqiDrop.keeps_row(state, int(extra.kind), int(extra.id)):
 			var row := {"kind": extra.kind, "id": extra.id, "chance": extra.rate * rate, "extra": true}
+			if xm != 1.0:
+				if float(extra.rate) < 1.0:
+					row["chance"] = float(row.chance) * xm
+				else:
+					row["xmas_sure"] = true
 			if sig:
 				row.chance = minf(1.0, XTianqiDrop.signature_base(int(extra.kind), int(extra.id), float(extra.rate), e.enemy_id) * sig_mult)
 				row["sig"] = "%d:%d:%d" % [e.enemy_id, int(extra.kind), int(extra.id)]
@@ -4178,13 +4191,19 @@ func drop_chances(e: XEnemy, all_rows := false) -> Array:
 
 ## 把掉落放进背包（BattleManager.gainDropItems / SpriteEnemyTrP.gainDropItems）
 func gain_drops(drops: Array) -> void:
+	var uplift := XXmasRewards.uplift_on(self)  # T800 圣诞老人套装 6 件：入包的非活动装备有几率品质上浮一档
 	for d in drops:
+		if d.get("xmas_mount", false):
+			continue  # T800 圣诞树顶坐骑由 XXmasRewards.commit 发（真入包才写保底）
 		if d.get("boost", false):
 			XTestMode.boost_depth += 1
+		var gear_before: int = state.gear.size()
 		match int(d.kind):
 			1: state.gain_item(d.id, int(d.get("count", 1)))  # count：XTianqiSect 掉落行一次掉几个
 			2: state.gain_gear("weapon", d.id, 1, _gear_src(d))  # 招牌掉落走掉落账，来源键稳定；天启篇钉住的本场带战斗来源键；其余照 instanceId
 			3: state.gain_gear("armor", d.id, 1, _gear_src(d))
+		if uplift and [2, 3].has(int(d.kind)) and not d.get("elem_king", false):
+			XXmasRewards.uplift_new(self, gear_before)
 		if d.get("boost", false):
 			XTestMode.boost_depth -= 1
 
@@ -4240,9 +4259,10 @@ func grant(r: Dictionary) -> Array:
 	if not drop_lock:
 		gain_drops(r.drops)
 	else:
-		gain_drops((r.drops as Array).filter(func(d): return d.get("generic", false) or d.get("elem_king", false)))  # 天启篇通用掉落与西游档元素之王的赐福不是哪只怪倒下时发的，锁着也要发
+		gain_drops((r.drops as Array).filter(func(d): return d.get("generic", false) or d.get("elem_king", false) or d.get("xmas_extra", false)))  # 天启篇通用掉落、西游档元素之王的赐福、圣诞额外掉落不是哪只怪倒下时发的，锁着也要发
 		if not XTianqi.active(state):
 			gain_drops((r.drops as Array).filter(func(d): return d.get("mira_abyss", false) or d.get("liuying_core", false)))  # T683 西游档：黑龙进阶石／萨姆残核属胜利结算附加掉落，drop_lock 时照发（不动天启篇）
+	XXmasRewards.commit(self, r)  # T800 圣诞：树顶坐骑入包＋保底、树根热红酒（不受倒下即发的锁影响）
 	XElementalKing.commit(self, r)  # T622 西游档：元素之王的赐福 888 只保底计数写进存档（本场掉了就重算）
 	XAlienBattle.grant(self)  # 异化 gainDropItems 包装：异化敌人倒下就发奖励装备
 	XRiftAlien.grant(self)  # 漩涡阶段异化：倒下的异化怪点亮图鉴、按级掷一件原版异化装备（自己的随机流）
