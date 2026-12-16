@@ -1,25 +1,52 @@
 extends "res://tests/virtual_player/t773_breaker_bench.gd"
 ## 【cc·T687】T773 武器对比台的逐种子版：同一口径、同一种子，另打每个种子「这把 ÷ 同级普通不朽」的比值（T687W 行），好看分布。
-## 止戈另加三行假设：qiyin_b0／b1／b2＝同 qiyin，固有「每 10 段对敌方全体各补 5 段」的补段数临时改成 0／1／2，量完改回；
-## 看止戈＋红印的倍数里它占多少、改小到几段才回到正常。只在测试进程里改内存里的表，不动游戏。跑法同 t773_breaker_bench。
+## 止戈的假设改法（--kinds 里写 qiyin_b<补段>r<每段增伤%>）：固有「每 10 段对敌方全体各补 5 段」的补段数、红印流派「同一次行动每多打一段后面 +5%」的百分比，
+## 临时改成给的数，量完改回；看倍数各占多少、改到多少才回到正常。只在测试进程里改内存里的表，不动游戏。
+## 跑法同 t773_breaker_bench，另加：--actors-only=<号,…>、--rules=none,hui,mo、--kinds=<逗号分隔，默认五种>、
+## --caps（只量普通不朽武器：旧合用顶 CAP_NINE 关 ÷ 开，T687CAP 行，看拆顶让它涨多少）。
+var actors_only := []
+var rules := ["", "hui", "mo"]
+var kinds := ["seal", "seal_off", "qiyin", "qiyin_same"]
+var caps := false
 
 
-func _burst_row() -> Dictionary:
-	for w in XTianqiQiyinGear.data().weapons:  # weapons() 给的是副本，改它没用
-		for fx in w.effects:
-			if str(fx.get("code", "")) == "hit_count_burst":
-				return fx
+func _ready() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--actors-only="):
+			actors_only = Array(a.substr(14).split(",")).map(func(x): return int(x))
+		elif a.begins_with("--rules="):
+			rules = Array(a.substr(8).split(",")).map(func(x): return "" if x == "none" else x)
+		elif a.begins_with("--kinds="):
+			kinds = Array(a.substr(8).split(","))
+		elif a == "--caps":
+			caps = true
+	super()
+
+
+func _fx_row(list: Array, code: String) -> Dictionary:
+	for fx in list:
+		if str(fx.get("code", "")) == code:
+			return fx
 	return {}
 
 
 func _one(id: int, gear: Dictionary, key: String, which: String, rule: String, sd: int) -> Dictionary:
 	if not which.begins_with("qiyin_b"):
 		return super(id, gear, key, which, rule, sd)
-	var row := _burst_row()
-	var keep = row.bonus_hits
-	row.bonus_hits = int(which.substr(7))
+	var d: Dictionary = XTianqiQiyinGear.data()  # weapons()／school() 给的是副本，改它没用，要改原表
+	var burst := {}
+	for w in d.weapons:
+		if str(w.key) == "zhige":
+			burst = _fx_row(w.effects, "hit_count_burst")
+	var ramp := _fx_row(d.schools.hong.mark, "combo_hit_ramp_pct")
+	var keep := [burst.bonus_hits, ramp.value]
+	var v := which.substr(7).split("r")
+	burst.bonus_hits = int(v[0])
+	if v.size() > 1:
+		ramp.value = int(v[1])
 	var out := super(id, gear, key, "qiyin", rule, sd)
-	row.bonus_hits = keep
+	burst.bonus_hits = keep[0]
+	ramp.value = keep[1]
 	return out
 
 
@@ -29,15 +56,24 @@ func _run() -> void:
 		if only != "" and only != key:
 			continue
 		for id in CASES[key].actors:
+			if not actors_only.is_empty() and not actors_only.has(int(id)):
+				continue
 			var gear: Dictionary = CT.floor_gears([id], [30], 3, 6, 20261210, func(_f): return 75, "zhengdao")[30]
 			for r in gear[id]:
 				r.slot = int(r.slot)
 			gear[id] = gear[id].filter(func(r): return int(r.slot) != 0)
-			for rule in ["", "hui", "mo"]:
+			for rule in rules:
 				var m := {}
-				var kinds := ["seal", "seal_off", "qiyin", "qiyin_same"]
-				if key == "zhanfeng":
-					kinds.append_array(["qiyin_b0", "qiyin_b1", "qiyin_b2"])
+				if caps:
+					var rc := []
+					for i in seeds:
+						var two := []
+						for on in [true, false]:
+							XTianqiLedger.CAP_NINE = on
+							two.append(float(_one(int(id), gear, key, "normal", rule, 7730 + i * 101).dpt))
+						rc.append(snappedf(two[1] / maxf(1.0, two[0]), 0.001))
+					print("T687CAP|%s|%d %s|%s|off/on=%s" % [key, id, XDB.rec("Actors", id).name, rule if rule != "" else "无规则", "/".join(rc.map(func(x): return str(x)))])
+					continue
 				for which in ["normal"] + kinds:
 					var v := []
 					for i in seeds:

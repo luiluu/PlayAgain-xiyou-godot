@@ -232,16 +232,26 @@ for f in sorted(glob.glob(os.path.join(HERE, '武器_t773bench/*.log'))):
         if line.startswith('T773|'):
             p('- `' + line.strip() + '`')
 p('\n## D2 武器逐种子（÷ 同级普通不朽，同种子配对；T687W）\n')
-KN = {'seal': '破印阶', 'seal_off': '破印阶，关固有', 'qiyin': '七印武器', 'qiyin_same': '七印武器，同词条', 'qiyin_b0': '七印，补段 5→0', 'qiyin_b1': '七印，补段 5→1', 'qiyin_b2': '七印，补段 5→2'}
+KN = {'seal': '破印阶', 'seal_off': '破印阶，关固有', 'qiyin': '七印武器', 'qiyin_same': '七印武器，同词条', }
+def kn(k):
+    m = re.match(r'qiyin_b(\d+)(?:r(\d+))?$', k)
+    return KN.get(k) or f"改法：补段 5→{m[1]}，每段 5%→{m[2] or 5}%"
+
 p('| 武器 | 角色 | 规则 | 哪一种 | 中位 | 最低～最高 | 10 个种子 |')
 p('|---|---|---|---|---|---|---|')
 for k, w in (('zhanfeng', '斩风／止戈'), ('dunfeng', '钝锋／同印太刀'), ('zhihu', '赤铜指虎／同印拳套')):
-    f = os.path.join(HERE, f'武器_逐种子/{k}.log')
-    if not os.path.exists(f): continue
-    for line in open(f, encoding='utf-8', errors='replace'):
+    lines = [l for f in sorted(glob.glob(os.path.join(HERE, f'武器_逐种子/{k}*.log'))) if '首跑部分' not in f for l in open(f, encoding='utf-8', errors='replace')]
+    for line in lines:
         if line.startswith('T687W|'):
             c = line.strip().split('|'); kv = dict(x.split('=', 1) for x in c[5:])
-            p(f"| {w} | {nm(int(c[2].split()[0]))} | {dict(hui='灰印', mo='默印').get(c[3], '无')} | {KN[c[4]]} | {float(kv['med']):.2f} | {float(kv['min']):.2f}～{float(kv['max']):.2f} | {kv['seeds']} |")
+            p(f"| {w} | {nm(int(c[2].split()[0]))} | {dict(hui='灰印', mo='默印').get(c[3], '无')} | {kn(c[4])} | {float(kv['med']):.2f} | {float(kv['min']):.2f}～{float(kv['max']):.2f} | {kv['seeds']} |")
+f = os.path.join(HERE, '武器_逐种子/拆顶_普通武器.log')
+if os.path.exists(f):
+    p('\n普通不朽武器：拆顶 ÷ 旧顶（同种子，无规则）\n')
+    for line in open(f, encoding='utf-8', errors='replace'):
+        if line.startswith('T687CAP|'):
+            c = line.strip().split('|'); v = [float(x) for x in c[4].split('=')[1].split('/')]
+            p(f"- {nm(int(c[2].split()[0]))}：中位 {med(v):.3f}（{min(v)}～{max(v)}）；逐种子 {'/'.join(map(str, v))}")
 p('\n## E 换伤支全选（T527 同 23 人，--trade=all，等效万）\n')
 TR = defaultdict(dict); TT = {}
 for s in (1, 2, 3):

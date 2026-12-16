@@ -1,11 +1,16 @@
-chk_full_uncap_C	复核_正式码/full_uncap_C	res://tests/virtual_player/t687_recount_bench.tscn	--templates=C	--floors=31,32,33,34,35,36	--teams=3	--seeds=1,2,3	--max-turns=25	--modes=full_uncap	--out-dir={DIR}	--tag=C
-chk_full_uncap_X	复核_正式码/full_uncap_X	res://tests/virtual_player/t687_recount_bench.tscn	--templates=X	--floors=31,32,33,34,35,36	--teams=1	--seeds=1,2,3	--max-turns=25	--modes=full_uncap	--out-dir={DIR}	--tag=X
-chk_full_uncap_A	复核_正式码/full_uncap_A	res://tests/virtual_player/t687_recount_bench.tscn	--templates=A	--floors=31,32,33,34,35,36	--teams=1	--seeds=1,2,3	--max-turns=35	--modes=full_uncap	--out-dir={DIR}	--tag=A
-chk_full_uncap_B	复核_正式码/full_uncap_B	res://tests/virtual_player/t687_recount_bench.tscn	--templates=B	--floors=31,32,33,34,35,36	--teams=1	--seeds=1,2,3	--max-turns=25	--modes=full_uncap	--out-dir={DIR}	--tag=B
-chk_full_uncap_D	复核_正式码/full_uncap_D	res://tests/virtual_player/t687_recount_bench.tscn	--templates=D	--floors=31,32,33,34,35,36	--teams=1	--seeds=1,2,3	--max-turns=25	--modes=full_uncap	--out-dir={DIR}	--tag=D
-weap_zhanfeng	武器_逐种子/zhanfeng	res://tests/virtual_player/t687_weapon_bench.tscn	--key=zhanfeng	--seeds=10
-weap_dunfeng	武器_逐种子/dunfeng	res://tests/virtual_player/t687_weapon_bench.tscn	--key=dunfeng	--seeds=10
-weap_zhihu	武器_逐种子/zhihu	res://tests/virtual_player/t687_weapon_bench.tscn	--key=zhihu	--seeds=10
+weap_caps	武器_逐种子/拆顶_普通武器	res://tests/virtual_player/t687_weapon_bench.tscn	--seeds=10	--rules=none	--caps
+weap_z150_none	武器_逐种子/zhanfeng_150_none	res://tests/virtual_player/t687_weapon_bench.tscn	--key=zhanfeng	--seeds=10	--actors-only=150	--rules=none
+weap_z150_hui	武器_逐种子/zhanfeng_150_hui	res://tests/virtual_player/t687_weapon_bench.tscn	--key=zhanfeng	--seeds=10	--actors-only=150	--rules=hui
+weap_z150_mo	武器_逐种子/zhanfeng_150_mo	res://tests/virtual_player/t687_weapon_bench.tscn	--key=zhanfeng	--seeds=10	--actors-only=150	--rules=mo
+weap_fix150	武器_逐种子/zhanfeng_150_改法	res://tests/virtual_player/t687_weapon_bench.tscn	--key=zhanfeng	--seeds=10	--actors-only=150	--rules=none	--kinds=qiyin_b0,qiyin_b1,qiyin_b2,qiyin_b0r0,qiyin_b1r1,qiyin_b2r1
+weap_z70_none	武器_逐种子/zhanfeng_70_none	res://tests/virtual_player/t687_weapon_bench.tscn	--key=zhanfeng	--seeds=10	--actors-only=70	--rules=none
+weap_z70_hui	武器_逐种子/zhanfeng_70_hui	res://tests/virtual_player/t687_weapon_bench.tscn	--key=zhanfeng	--seeds=10	--actors-only=70	--rules=hui
+weap_z70_mo	武器_逐种子/zhanfeng_70_mo	res://tests/virtual_player/t687_weapon_bench.tscn	--key=zhanfeng	--seeds=10	--actors-only=70	--rules=mo
+weap_fix70	武器_逐种子/zhanfeng_70_改法	res://tests/virtual_player/t687_weapon_bench.tscn	--key=zhanfeng	--seeds=10	--actors-only=70	--rules=none	--kinds=qiyin_b0,qiyin_b1,qiyin_b2,qiyin_b0r0,qiyin_b1r1,qiyin_b2r1
+chk_full_uncap_X	复核_正式码/full_uncap_X	res://tests/virtual_player/t687_recount_bench.tscn	--templates=X	--floors=33,35	--teams=1	--seeds=1	--max-turns=25	--modes=full_uncap	--out-dir={DIR}	--tag=X
+chk_full_uncap_A	复核_正式码/full_uncap_A	res://tests/virtual_player/t687_recount_bench.tscn	--templates=A	--floors=33,35	--teams=1	--seeds=1	--max-turns=35	--modes=full_uncap	--out-dir={DIR}	--tag=A
+chk_full_uncap_B	复核_正式码/full_uncap_B	res://tests/virtual_player/t687_recount_bench.tscn	--templates=B	--floors=33,35	--teams=1	--seeds=1	--max-turns=25	--modes=full_uncap	--out-dir={DIR}	--tag=B
+chk_full_uncap_D	复核_正式码/full_uncap_D	res://tests/virtual_player/t687_recount_bench.tscn	--templates=D	--floors=33,35	--teams=1	--seeds=1	--max-turns=25	--modes=full_uncap	--out-dir={DIR}	--tag=D
 liu170_s4	峰值/补170_cap0_s4	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=170	--book-build=lianyu	--noisy	--seed=4	--cap-nine=0	--force-all-tiers	--out={OUT}.json
 liu170_s5	峰值/补170_cap0_s5	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=170	--book-build=lianyu	--noisy	--seed=5	--cap-nine=0	--force-all-tiers	--out={OUT}.json
 liu170_s6	峰值/补170_cap0_s6	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=170	--book-build=lianyu	--noisy	--seed=6	--cap-nine=0	--force-all-tiers	--out={OUT}.json
