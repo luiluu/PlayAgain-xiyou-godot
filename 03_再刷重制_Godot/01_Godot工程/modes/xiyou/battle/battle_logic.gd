@@ -313,6 +313,9 @@ func setup(troop: int, s: XState, random_context: XBattleRandom = null) -> void:
 	turn_start_logs.append_array(XTianqiQiyinRule.take_logs(self))  # 七印祭坛：开场报本印规则
 	turn_start_logs.append_array(XTianqiXinmoTraits.take_logs(self))  # 天启篇心魔特点（T318）：开场报本段特点
 	turn_start_logs.append_array(XFleeSpirit.start_battle(self))  # T787：逃跑之灵登记已遇并播开战台词
+	XXmasMountBattle.battle_setup(self)  # T802 圣诞G：清本场坐骑账（西游档才建）
+	XXmasStockingBattle.battle_setup(self)  # T802 圣诞G：清本场平安夜账
+	turn_start_logs.append_array(XXmasMountBattle.present(self, XXmasGearBattle.battle_setup(self)))  # T802 接 F 挂点 1：冻铃开场降敏、偷塞糖果护盾
 	random.phase = ""  # 布阵结束：之后（先手偷袭、回合内）取 rule
 
 func _new_lifecycle_resources() -> XResourceContext:
@@ -1492,8 +1495,14 @@ func start_turn() -> void:
 		b.param_refresh()
 	XRimuru.turn_start(self)  # 西游档利姆露大贤者：每回合开始回复 15 TP 与 10% 最大魔法（T708）
 	XTianqiTrumpet.turn_begin(self)  # 天启篇号卷五号：阵亡的人下一回合开始时站起来（排顺序之前）
+	var xmas_down := _xmas_unable_actors()  # T802 R2（P2-2）：圣诞回合初挂点之前，记下现在动不了的我方
+	turn_start_logs.append_array(XXmasMountBattle.present(self, XXmasGearBattle.turn_begin(self)))  # T802 接 F 挂点 2：姜饼人下回合复活（R1 P2-2：跟号卷五号、丹书铁券同层，早于古树挂人）
 	turn_start_logs.append_array(XXmasTreeBattle.start_turn(self))  # T799 噬冬古树：排顺序之前挂一名队员上冻枝
+	turn_start_logs.append_array(XXmasMountBattle.turn_begin(self))  # T802 圣诞G：雪原冲撞（撞晕的这回合排不进）、冬王威压叠层
+	turn_start_logs.append_array(XXmasMountBattle.take_logs(self))  # 上面雪原冲撞触发的鹿角／平安夜记录
+	turn_start_logs.append_array(XXmasTreeBattle.after_action(self))  # T802 R1（P2-2）：雪原冲撞打断冻枝／打倒古树就当场放人，排顺序前解冻（非树顶战直接空）
 	_make_action_orders()
+	_xmas_reinsert(xmas_down)  # T802 R2（P2-2）：姜饼人复活、断枝解冻的人补进本回合顺序（上回合已被剔出 next_order）
 	XTianqiTrumpet.start_turn(self)  # 天启篇号卷六号：第 1 回合排到所有人前面
 	XTianqiQiyinEffects.start_turn(self)  # 天启篇七印装备：砝码、震印 5 件计数、一力降十会少动一次
 	XYunshang.start_turn(self)  # 云裳 startTurn 包装：resetRound（储行加份、神纹自鸣随机唤醒）
@@ -1515,7 +1524,7 @@ func start_turn() -> void:
 ## 取出下一位行动者；本回合结束时返回 null。
 func next_subject() -> XBattler:
 	while not current_order.is_empty():
-		var b: XBattler = current_order.pop_front()
+		var b: XBattler = current_order.pop_at(XXmasMountBattle.pick_index(self, current_order))  # T802 圣诞G：灵影骑手／平安夜先手按优先层取（不改队列本身，没有优先效果＝取第 0 个）
 		if b.is_alive() and (actors.has(b) or enemies.has(b)):
 			XYunshang.took(b)  # 云裳 getNextSubject 包装：这次行动的来源（原有／赠行／储行）
 			return b
@@ -1580,6 +1589,8 @@ func act(u: XBattler, skill, target) -> Array:
 	logs.append_array(XTianqiEnemyAI.take_logs(u))  # 天启篇六维（T277）：低韧性慌乱战报
 	XTianqiBrand.act_begin(self)  # 天启篇烙印灼痕：开一次新的行动（一次行动对同一个人最多涨一次）
 	XTianqiXinmoTraits.act_begin(self, u, skill)  # 天启篇心魔特点（T318／T319）：一次行动对同一个人最多判一次；发作替换之前记是不是发作行动
+	XXmasGearBattle.begin_action(self)  # T802 接 F 挂点 3：一次行动对同一目标之影至多一段
+	XXmasMountBattle.begin_action(self)  # T802 圣诞G：一次敌方行动对同一麋鹿穿戴者只顶一次
 	if XTianqiBrand.is_fit_command(skill):  # 天启篇烙印发作：哑火换成普攻敌人；发呆、断片、抽自己、六亲不认按放弃行动走（那一下在 perform 里结算）
 		var fx := XTianqiBrand.perform(self, u, skill, target)
 		logs.append_array(fx.logs)
@@ -1706,6 +1717,7 @@ func act(u: XBattler, skill, target) -> Array:
 	XFleeSpirit.check_after_step(self)
 	logs.append_array(XFleeSpirit.take_logs(self))  # T787：逃跑之灵半血「手滑炼化」或致死逃跑记录
 	logs.append_array(XXmasTreeBattle.after_action(self))  # T799 噬冬古树：断枝放人、古树倒下冻枝全断、被驱散的挂树补回
+	logs.append_array(XXmasMountBattle.take_logs(self))  # T802 圣诞G：本次行动里的挂灯、之影、护手、漩涡、鹿角回击、平安夜记录
 	_sync_orders(before, true)
 	resolve_collapses()
 	logs.append_array(XTianqiBrand.after_act(self, u))  # T086-a 发作真换人／自动换回：行动收尾全部跑完、人还活着才和助力位对调
@@ -1763,6 +1775,10 @@ func end_turn() -> Array:
 	logs.append_array(XTianqiXinmoTraits.end_turn(self))  # 天启篇心魔特点（T318）：骨裂倒计时、逆流冲刷
 	XFleeSpirit.check_after_step(self)
 	logs.append_array(XFleeSpirit.take_logs(self))  # T787：回合末持续伤害触发半血炼化或致死逃跑
+	logs.append_array(XXmasMountBattle.present(self, XXmasGearBattle.turn_end(self)))  # T802 接 F 挂点 6：姜饼人回血、冬青棘环周期
+	logs.append_array(XXmasMountBattle.turn_end(self))  # T802 圣诞G：礼物雨（排在回合末各人状态递减之后，两回合是整两回合）
+	XXmasStockingBattle.turn_end(self)  # T802：平安夜先手只管标记的那一回合
+	logs.append_array(XXmasMountBattle.take_logs(self))
 	_sync_orders(before, false)
 	resolve_collapses()
 	return logs
@@ -2190,6 +2206,7 @@ func _forced_run(u: XBattler, skill: Dictionary, target: XBattler, first_subject
 	var before := _movable_snapshot()
 	XTianqiBrand.act_begin(self)  # 天启篇烙印灼痕：强制行动也算一次行动
 	XTianqiXinmoTraits.act_begin(self, u, skill)  # 天启篇心魔特点（T318／T319）：强制行动也算一次行动
+	var xmas_frame := XXmasMountBattle.forced_begin(self)  # T802 R1（P2-1）：强制行动也开新行动帧（之影同目标至多一段、鹿角每次敌方行动顶一次），收尾还原
 	XTianqiXinmoTraits.mirror_note(self, u, skill)  # 影劫（T323）：强制行动不看能不能动，照记
 	skill = XTianqiWeakAffix.skill_view(skill, u)  # 天启篇弱者专属词条批 1：本人投影（范围）
 	XTianqiWeakAffix.root_begin(self, u, skill)  # 天启篇弱者专属词条：强制行动也是一根（不重置每回合次数）
@@ -2225,6 +2242,7 @@ func _forced_run(u: XBattler, skill: Dictionary, target: XBattler, first_subject
 	logs.append_array(XTianqiWeakAffix.root_end(self, u))  # 天启篇弱者专属词条：强制行动这一根收尾
 	logs.append_array(XTianqiBrand.take_logs(self))  # 天启篇烙印灼痕：满了的那一行、当场开始的发作
 	logs.append_array(XTianqiXinmoTraits.take_logs(self))  # 天启篇心魔特点（T318）：骨裂叠层／震散；排在烙印之后，「印纹发亮」先于「借势同堕」（T323）
+	logs.append_array(XXmasMountBattle.forced_end(self, xmas_frame))  # T802 R1（P2-1）：本次强制行动的之影、鹿角、平安夜记录随它出，不滞留
 	_sync_orders(before, true)
 	return logs
 
@@ -2305,6 +2323,21 @@ func roll_encounter() -> void:
 
 ## OTB makeActionOrdersOTB：当前回合 = 上回合排好的「下个回合」；再排新的「下个回合」。
 ## 首回合另排一次当前回合（速度重新随机）。排序稳定，同速时我方在前（JS sort 稳定）。
+## T802 R2（P2-2）：第 2 回合起本回合顺序沿用上回合的 next_order，倒下／挂冻枝的人早被剔掉了。
+## 只在西游档、已排过顺序时记下圣诞挂点（姜饼人复活、古树挂人、雪原冲撞、断枝放人）之前动不了的我方；
+## 挂点之间只有圣诞机制，所以挂点后恢复的就是圣诞机制救起来的。原版其他复活／解冻的出手时机不动，天启篇恒空。
+func _xmas_unable_actors() -> Array:
+	if not _orders_made or not XXmas.is_xiyou_save(state):
+		return []
+	return actors.filter(func(a): return not can_move(a))
+
+
+func _xmas_reinsert(down: Array) -> void:
+	for a in down:
+		if actors.has(a) and can_move(a) and not current_order.has(a):
+			_insert_orders(a, current_order)
+
+
 func _make_action_orders() -> void:
 	if _orders_made:
 		current_order = next_order
@@ -2778,6 +2811,22 @@ func _lotus_hp(skill: Dictionary, targets: Array) -> Dictionary:
 	return out
 
 
+## 一株莲伤害段对一个敌人的属性倍率。原版＝技能属性（6）的有效度；
+## T802（T801 复核 P2-2）：施放者穿天灾圣诞树（西游档）时这一段照霜木同化的属性口径——自然／寒冰两系按目标有效抗性取低者、
+## 两系各 +30% 穿透（保吸收、低于 100% 不破免疫）、雪绒护手寒冰减伤，跟 XDamage 同一套函数（XXmasGearBattle.choose_assimilation_element／effective_target_resistance）。
+## 一株莲这一段原本就不吃增伤（只按回复量折算），霜木的 +50% 自身增伤与按件转入的增伤也不加。
+func _lotus_rate(u: XBattler, skill: Dictionary, e: XBattler, element: int) -> float:
+	var strike := skill.duplicate()
+	strike["damage"] = (skill.get("damage", {}) as Dictionary).duplicate()
+	strike.damage["type"] = 1  # 一株莲本身是回复技，伤害段按伤害行动问霜木
+	var opts := {"tianqi_logic": self}
+	if XXmasGearBattle.assimilation_on(strike, u, opts):
+		var frame := {"resistancePierce": 0.0, "resistancePierceByElement": XXmasGearBattle.pierce_by_element(strike, u, {}, opts)}
+		var elem := XXmasGearBattle.choose_assimilation_element(e, frame, "normal", opts)
+		return XXmasGearBattle.effective_target_resistance(e, elem, frame, opts)
+	return e.element_rate(element) if element > 0 else 1.0
+
+
 ## 回复总量（各队友实际回复的生命之和，含拉起倒下的）× 50% × 各敌人的属性有效度（技能属性 6），不暴击；
 ## 走 executeHpDamage（护盾、真气减伤、Boss 输出照常），每个敌人一行命中记录
 func _lotus_strike(u: XBattler, skill: Dictionary, targets: Array, before: Dictionary) -> Array:
@@ -2798,7 +2847,7 @@ func _lotus_strike(u: XBattler, skill: Dictionary, targets: Array, before: Dicti
 			_action_resources.boss_output = previous.boss_output
 		_action_resources.boss_output.enter_action(u, e)
 		_action_resources.labels = {u: "a", e: "b"}
-		var value := floorf(base * (e.element_rate(element) if element > 0 else 1.0))
+		var value := floorf(base * _lotus_rate(u, skill, e, element))
 		var r := {"type": "hit", "user": u, "target": e, "skill": skill, "missed": false, "evaded": false, "critical": false,
 			"success": true, "hp": 0.0, "mp": 0.0, "tp": 0.0, "record_hp": 0.0, "added": [], "removed": [], "died": false, "lotus": true}
 		execute_hp_damage(u, e, value, false)
@@ -3268,6 +3317,8 @@ func apply(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 	XTianqiElements.after_apply(self, u, skill, t, r, r.get("best_row", {}))  # 天启篇元素重做：免疫弹字、虚空吞没、弱点暴露
 	XTianqiSkills.after_apply(self, u, skill, t, r)  # 天启篇技能重构：追加释放的目标、反弹（reflect）
 	XTianqiWeakAffix.note_hit(self, u, skill, t, r)  # 天启篇弱者专属词条：主动根的直接有效命中
+	XXmasMountBattle.push_gear_logs(self, XXmasGearBattle.after_apply(self, u, skill, t, r))  # T802 接 F 挂点 4：挂灯、之影、护手、漩涡（记录存到行动收尾出）
+	XXmasMountBattle.after_apply(self, u, skill, t, r)  # T802 圣诞G：鹿角回击
 	return r
 
 
@@ -3577,7 +3628,8 @@ func _execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool) -> 
 		value = minf(value, t.hp)
 	# 种族蛮骨（YEP setHp 里的 CodexRaces.limitHp）只限扣血量；受伤充 TP 仍按原值（onDamage(value)）
 	var hp_was: float = t.hp
-	_action_resources.gain(t, "hp", -XRaceBattle.limit_loss(self, t, value))
+	_action_resources.gain(t, "hp", -XXmasStockingBattle.lethal_guard(self, t, XRaceBattle.limit_loss(self, t, value)))  # T802 圣诞G 平安夜：护盾、真气、蛮骨之后真要打到 0 才挡（留 1 点）
+	XXmasStockingBattle.after_guard(self)  # T802：挡下后全队回 50%、99 级记下回合先手
 	if (value != 0.0) if STALE_REFRESH_POINTS else (t.hp != hp_was):
 		stale_refreshed(t)  # setHp 请求值与当前不同就 refresh（蛮骨限额在比较之后）：之前陈旧的状态从这一击之后生效（本击伤害已算完）
 	if value > 0.0:
@@ -3858,6 +3910,7 @@ func _die(b: XBattler) -> void:
 	# redraw the death duration when another gain/action observes the same corpse.
 	if not b.state_ids.has(DEATH_STATE):
 		_state_add(b, DEATH_STATE)
+	XXmasGearBattle.on_actor_died(self, b)  # T802 接 F 挂点 5：姜饼人记倒下回合
 
 
 ## timing 1 = 行动结束，2 = 回合结束（MV autoRemovalTiming）
@@ -4325,6 +4378,9 @@ func end_battle(result := -1) -> void:
 	XTianqiRewards.end(self)  # 天启篇奖励：清遗物的本场记录
 	XXmasTrial.battle_end(self)  # T799 圣诞树根／树顶：留本场上下文给原地再战结算
 	XXmasTreeBattle.end(self)  # T799 噬冬古树：放下所有人、清本场挂树账
+	XXmasGearBattle.end_battle(self)  # T802 接 F 挂点 7：清挂灯、姜饼人等本场账
+	XXmasMountBattle.end_battle(self)  # T802 圣诞G：清本场坐骑账
+	XXmasStockingBattle.end_battle(self)  # T802 圣诞G：清平安夜账、摘先手标记
 	XTianqiQiyinRule.end(self, result)  # 七印祭坛：清本场规则；31～35 层野外打赢掉印钥
 	XTianqiQiyinEffects.finish(self)  # 天启篇七印装备：清本场数据
 	XTianqiAffixBattle.finish(self)  # 天启篇词条：清本场数据
