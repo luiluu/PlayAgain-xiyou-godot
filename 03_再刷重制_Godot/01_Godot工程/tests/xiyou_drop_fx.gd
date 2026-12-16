@@ -1,10 +1,13 @@
 extends Node
-## T823 稀有掉落特效专项测试（D450／D451／D453；设计稿 v0.2；R1 复核全项覆盖）。
-## 覆盖：四档定名与文案纯度、道具纯白名单与 100% 掉落／货币／药水归零（P1-1／P2-5）、
+## T823 稀有掉落特效专项测试（D450／D451／D453；设计稿 v0.2；R1／R2 复核全项覆盖）。
+## 覆盖：四档定名与文案纯度、标题状态前缀／后缀清洗（R2-1）、
+## 道具纯白名单与 100% 掉落／货币／药水归零（P1-1／P2-5）、全表 100% 必掉装备不进 3/4 档（R2-3）、
+## 天启表外归真宝珠 3305/3310 清理（R2-4）、
 ## 异化装备与破印兵器真字段分档＋甚尔／咒王进阶石＋7997／7998 定档（P2-6）、
 ## 七印 9 借至臻底材防误闪、dh 与至臻退场及一键回退零双闪（P2-8）、
 ## 真战斗掉落同件去重与双把计数（P2-4）、自动战斗／挂机／快进绝不停顿（P2-1）、
 ## 批量开箱过程不停且开完最多停一次、第 4 档停住保护队列（P2-2）、
+## 第 2/3 档到时可跳＋未到时不拦＋尾事件吞吐仅第 4 档生效（R2-2）、
 ## BGM 压低后单次／连发／半路／退出／切场景必恢复（P2-3）、
 ## 小条无虚假挂机战报（P2-7）、触摸完整吞事件（P3-1）、图标缓存（P3-2）、批量异常退出兜底（P3-3）。
 ## 窗口模式加 -- --out=<目录>：依次输出 16:9（1280x720）、20:9（1600x720）、手机竖屏（720x1280）四档＋挂机条截图。
@@ -83,6 +86,37 @@ func _run() -> void:
 	var src_text := FileAccess.get_file_as_string("res://modes/xiyou/ui/drop_fx.gd")
 	check("p2_7_ticker_no_fake_hangup_report_text", not src_text.contains("已记入挂机战报"))
 
+	# R2-1：特效标题只显示纯净游戏名，去掉「[锁定]」等任何状态标记／转义码／开头星级，且不误伤游戏名内合法括号
+	var locked_spirit: Dictionary = XXmasGear.create(s, "armor", XXmas.ARMOR_MOUNT_SPIRIT)
+	var locked_elk: Dictionary = XXmasGear.create(s, "armor", XXmas.ARMOR_MOUNT_ELK)
+	var raw_has_lock := str(locked_spirit.get("name", "")).contains(XItemMarks.LOCK) and str(locked_elk.get("name", "")).contains(XItemMarks.LOCK)
+	var clean_locked_ok := XDropFx.item_display_name(locked_spirit) == "圣冬雪夜灵影" and XDropFx.item_display_name(locked_elk) == "圣冬麋鹿"
+	check("r2_1_xmas_default_locked_title_clean", raw_has_lock and clean_locked_ok,
+		[locked_spirit.get("name", ""), XDropFx.item_display_name(locked_spirit), locked_elk.get("name", ""), XDropFx.item_display_name(locked_elk)])
+	var mark_cases := [
+		["[锁定]圣冬雪夜灵影", "圣冬雪夜灵影"],
+		["圣冬雪夜灵影[锁定]", "圣冬雪夜灵影"],
+		["　【锁定】圣冬雪夜灵影[置顶]　", "圣冬雪夜灵影"],
+		["★★★\\C[14]白马·洪荒[锁定][已装备]", "白马·洪荒"],
+		["\u001bC[6]麒麟啸风甲[锁定]", "麒麟啸风甲"],
+		["\\{元素之王的赐福\\}[绑定]", "元素之王的赐福"],
+		["天道研究日志[典藏版]", "天道研究日志[典藏版]"],
+		["特殊[变大]", "特殊[变大]"],
+		["抽奖★", "抽奖★"],
+		["终焉·夺舍·灭辰", "终焉·夺舍·灭辰"],
+	]
+	var bad_marks := []
+	for mc in mark_cases:
+		var got := XDropFx.item_display_name({"name": mc[0]})
+		if got != mc[1]:
+			bad_marks.append([mc[0], mc[1], got])
+	check("r2_1_status_marks_and_codes_stripped_legit_kept", bad_marks.is_empty(), bad_marks)
+	XDropFx.reset_runtime()
+	XDropFx.emit_drop(s, locked_spirit, {"source": "craft"})
+	var locked_hist_name := str(XDropFx.history.back().get("name", "")) if not XDropFx.history.is_empty() else ""
+	check("r2_1_history_records_clean_title", locked_hist_name == "圣冬雪夜灵影", locked_hist_name)
+	XDropFx.reset_runtime()
+
 	# 2. P1-1 & P2-5：100% 掉落／货币／普通材料／药水不触发，道具纯白名单锁档
 	check("p1_1_rendao_shard_2530_tier0", XDropFx.classify(XDB.rec("Items", 2530), s) == 0, XDropFx.classify(XDB.rec("Items", 2530), s))
 	var zero_items := [7, 179, 195, 214, 590, 591, 1635, 1636, 1637, 1638, 1639, 2530, 2872, 2873]
@@ -149,6 +183,59 @@ func _run() -> void:
 		XDropFx.classify({"id": 3401, "name": "异源"}, tq_s) == 0 and XDropFx.classify({"id": 3411, "name": "破印铁"}, tq_s) == 0)
 	check("tianqi_orbs_tier1_tier2",
 		XDropFx.classify({"id": 3030, "name": "神秘珠·天封"}, tq_s) == 1 and XDropFx.classify({"id": 3031, "name": "神秘珠·太初"}, tq_s) == 2)
+	# R2-4：3305／3310 是天启篇表外动态物品（XTianqiOrbs 水／风归真宝珠），已从 drop_fx.json 移除以免与前 16 族不一致及拆孔误触
+	XState.current = tq_s
+	var orb_3305 := XDB.rec("Items", 3305)
+	var orb_3310 := XDB.rec("Items", 3310)
+	check("r2_4_out_of_table_orbs_3305_3310_exist_and_tier0",
+		not orb_3305.is_empty() and not orb_3310.is_empty() and XDropFx.classify(orb_3305, tq_s) == 0 and XDropFx.classify(orb_3310, tq_s) == 0,
+		[orb_3305.get("name", ""), orb_3310.get("name", ""), XDropFx.classify(orb_3305, tq_s), XDropFx.classify(orb_3310, tq_s)])
+	XState.current = s
+
+	# R2-3：天道制裁·混沌至高（weapon:2011）、麒麟啸风甲（armor:7989）及全表所有 100% 必掉装备一律不进第 3、4 档
+	var w2011 := XDB.rec("Weapons", 2011).duplicate()
+	w2011["kind"] = "weapon"; w2011["base"] = 2011
+	var a7989 := XDB.rec("Armors", 7989).duplicate()
+	a7989["kind"] = "armor"; a7989["base"] = 7989
+	check("r2_3_guaranteed_mythic_w2011_a7989_downgraded_tier2",
+		XDropFx.classify(w2011, s) == 2 and XDropFx.classify(a7989, s) == 2 and XDropFx.classify(w2011, tq_s) == 2 and XDropFx.classify(a7989, tq_s) == 2,
+		[XDropFx.classify(w2011, s), XDropFx.classify(a7989, s), XDropFx.classify(w2011, tq_s), XDropFx.classify(a7989, tq_s)])
+	var bad_guaranteed := []
+	var seen_g := {}
+	for e_rec in XDB.table("Enemies"):
+		if not (e_rec is Dictionary) or e_rec.is_empty():
+			continue
+		for d in e_rec.get("dropItems", []):
+			if not (d is Dictionary):
+				continue
+			var dk := int(d.get("kind", 0))
+			var did := int(d.get("dataId", 0))
+			var den := float(d.get("denominator", 0))
+			if (dk == 2 or dk == 3) and did > 0 and den > 0.0 and den <= 1.0:
+				var gk := "%d:%d" % [dk, did]
+				if not seen_g.has(gk):
+					seen_g[gk] = true
+					var rec := XDropFx._resolve_drop_record({"kind": dk, "id": did})
+					if not rec.is_empty():
+						var tc := XDropFx.classify(rec, s)
+						var tt := XDropFx.classify(rec, tq_s)
+						if tc >= 3 or tt >= 3:
+							bad_guaranteed.append([gk, str(rec.get("name", "")), tc, tt])
+		for ex in XBattleLogic._extra_drops(e_rec):
+			var ek := int(ex.get("kind", 0))
+			var eid := int(ex.get("id", 0))
+			var rate := float(ex.get("rate", 0.0))
+			if (ek == 2 or ek == 3) and eid > 0 and rate >= 1.0:
+				var gk2 := "%d:%d" % [ek, eid]
+				if not seen_g.has(gk2):
+					seen_g[gk2] = true
+					var rec2 := XDropFx._resolve_drop_record({"kind": ek, "id": eid})
+					if not rec2.is_empty():
+						var tc2 := XDropFx.classify(rec2, s)
+						var tt2 := XDropFx.classify(rec2, tq_s)
+						if tc2 >= 3 or tt2 >= 3:
+							bad_guaranteed.append([gk2, str(rec2.get("name", "")), tc2, tt2])
+	check("r2_3_full_table_100pct_drop_gears_never_t3_or_t4", bad_guaranteed.is_empty(), bad_guaranteed)
 	var base_w := {"kind": "weapon", "base": 1, "id": 1, "wtypeId": 1, "name": "测试剑", "meta": {"quality": "1"}}
 	var tq_al_res := []
 	for lv in ["qinran", "shigu", "huaxing", "zhongyan"]:
@@ -360,6 +447,96 @@ func _run() -> void:
 	await _frames(1)
 	check("p3_1_touch_swallow_window_active_after_t4_dismiss", fx._dismiss_swallow_until_ms > 0)
 
+	# 11b. R2-2（P2-R1-2）：第 2、3 档未到可跳时刻不拦截 ESC／ENTER／点屏；到可跳时刻后认确定／取消／点击跳过并吃掉这一次；触摸尾事件吞吐只在第 4 档生效
+	var probe := _InputProbe.new()
+	add_child(probe)
+	await _frames(1)
+
+	# 第 2 档：未到 0.25s 时，ESC 和 ENTER 透传给下层，不跳过
+	XDropFx.reset_runtime()
+	probe.reset()
+	fx._start_presentation(2, tree, [], 0, "battle_victory")
+	fx._t = 0.05
+	var ev_esc := InputEventKey.new()
+	ev_esc.keycode = KEY_ESCAPE
+	ev_esc.pressed = true
+	vp.push_input(ev_esc)
+	var ev_enter := InputEventKey.new()
+	ev_enter.keycode = KEY_ENTER
+	ev_enter.pressed = true
+	vp.push_input(ev_enter)
+	await _frames(1)
+	check("r2_2_t2_before_skip_time_no_intercept", fx._active and fx._tier == 2 and probe.keys.has(KEY_ESCAPE) and probe.keys.has(KEY_ENTER),
+		[fx._active, fx._tier, probe.keys])
+
+	# 第 2 档：到 0.25s 后，非确认/取消键（如右方向键）不拦截不跳过；按确定键（ENTER）立刻跳过并吃掉这一次，且不开尾事件吞吐
+	probe.reset()
+	fx._t = 0.30
+	var ev_right := InputEventKey.new()
+	ev_right.keycode = KEY_RIGHT
+	ev_right.pressed = true
+	vp.push_input(ev_right)
+	await _frames(1)
+	var right_passed := fx._active and probe.keys.has(KEY_RIGHT)
+	probe.reset()
+	var ev_enter2 := InputEventKey.new()
+	ev_enter2.keycode = KEY_ENTER
+	ev_enter2.pressed = true
+	vp.push_input(ev_enter2)
+	await _frames(1)
+	check("r2_2_t2_after_skip_time_skips_accept_only_no_tail_swallow",
+		right_passed and not fx._active and not probe.keys.has(KEY_ENTER) and fx._dismiss_swallow_until_ms == 0,
+		[right_passed, fx._active, probe.keys, fx._dismiss_swallow_until_ms])
+
+	# 第 3 档：未到 0.40s 不拦截点屏；到 0.40s 后点屏按下立即跳过并吃掉，紧随的触摸抬起尾事件不吞（正常透传给下层）
+	XDropFx.reset_runtime()
+	probe.reset()
+	fx._start_presentation(3, elem_king, [], 0, "battle_victory")
+	fx._t = 0.10
+	var t3_early := InputEventScreenTouch.new()
+	t3_early.pressed = true
+	t3_early.position = Vector2(200, 200)
+	vp.push_input(t3_early)
+	await _frames(1)
+	var t3_early_ok := fx._active and probe.touch_downs == 1
+
+	probe.reset()
+	fx._t = 0.45
+	var t3_down := InputEventScreenTouch.new()
+	t3_down.pressed = true
+	t3_down.position = Vector2(200, 200)
+	vp.push_input(t3_down)
+	await _frames(1)
+	var t3_dismissed_ok := not fx._active and probe.touch_downs == 0 and fx._dismiss_swallow_until_ms == 0
+	var t3_up := InputEventScreenTouch.new()
+	t3_up.pressed = false
+	t3_up.position = Vector2(200, 200)
+	vp.push_input(t3_up)
+	await _frames(1)
+	check("r2_2_t3_touch_skip_and_no_tail_swallow",
+		t3_early_ok and t3_dismissed_ok and probe.touch_ups == 1,
+		[t3_early_ok, t3_dismissed_ok, probe.touch_downs, probe.touch_ups, fx._dismiss_swallow_until_ms])
+
+	# 第 4 档：按掉后触摸尾事件吞吐照旧生效（下层收不到抬起）
+	XDropFx.reset_runtime()
+	probe.reset()
+	fx._start_presentation(4, spirit, [], 0, "craft")
+	fx._t = 1.85
+	var t4_down := InputEventScreenTouch.new()
+	t4_down.pressed = true
+	t4_down.position = Vector2(220, 220)
+	vp.push_input(t4_down)
+	await _frames(1)
+	var t4_up := InputEventScreenTouch.new()
+	t4_up.pressed = false
+	t4_up.position = Vector2(220, 220)
+	vp.push_input(t4_up)
+	await _frames(1)
+	check("r2_2_t4_tail_swallow_blocks_lower_touch_up",
+		not fx._active and fx._dismiss_swallow_until_ms > 0 and probe.touch_downs == 0 and probe.touch_ups == 0,
+		[fx._active, fx._dismiss_swallow_until_ms, probe.touch_downs, probe.touch_ups])
+	probe.queue_free()
+
 	# 12. P2-3 BGM 压低后必须恢复专项（单次／连续两次／回升半路再来／中途退出／切场景）
 	await _frames(2)  # 避开前段全表扫描的大帧 delta 提前扣掉计时器
 	XDropFx.reset_runtime()
@@ -533,3 +710,23 @@ func _finish() -> void:
 			passed += 1
 	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": results.size()}))
 	get_tree().quit.call_deferred(0 if passed == results.size() else 1)
+
+
+class _InputProbe extends Node:
+	var keys: Array = []
+	var touch_downs := 0
+	var touch_ups := 0
+
+	func reset() -> void:
+		keys.clear()
+		touch_downs = 0
+		touch_ups = 0
+
+	func _unhandled_input(event: InputEvent) -> void:
+		if event is InputEventKey and (event as InputEventKey).pressed:
+			keys.append((event as InputEventKey).keycode)
+		elif event is InputEventScreenTouch:
+			if (event as InputEventScreenTouch).pressed:
+				touch_downs += 1
+			else:
+				touch_ups += 1

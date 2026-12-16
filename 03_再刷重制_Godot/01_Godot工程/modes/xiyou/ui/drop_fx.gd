@@ -231,7 +231,18 @@ static func item_subtitle(tier: int, item: Dictionary) -> String:
 	return cat
 
 
-static var _mv_code_re := RegEx.create_from_string("\\\\[A-Za-z]+\\[[^\\]]*\\]")
+static var _mv_code_re := RegEx.create_from_string("(?i)(?:\\\\|\\x1b)[a-z]+\\[[^\\]]*\\]|\\\\[{}.!|><^]|<[^>]*>")
+static var _status_mark_re := RegEx.create_from_string("(?:\\[锁定\\]|【锁定】|\\[置顶\\]|【置顶】|\\[已装备\\]|【已装备】|\\[装备中\\]|【装备中】|\\[绑定\\]|【绑定】|\\[已配\\]|【已配】|\\[已封\\]|【已封】)")
+static var _lead_star_re := RegEx.create_from_string("^[\\s　]*★+[\\s　]*")
+static var _trim_edge_re := RegEx.create_from_string("^[\\s　]+|[\\s　]+$")
+
+
+static func _strip_display_name(raw: String) -> String:
+	var cleaned := _mv_code_re.sub(raw, "", true)
+	cleaned = cleaned.replace(XItemMarks.LOCK, "").replace(XItemMarks.TOP, "")
+	cleaned = _status_mark_re.sub(cleaned, "", true)
+	cleaned = _lead_star_re.sub(cleaned, "", false)
+	return _trim_edge_re.sub(cleaned, "", true)
 
 
 static func item_display_name(item: Dictionary) -> String:
@@ -240,7 +251,10 @@ static func item_display_name(item: Dictionary) -> String:
 		raw = str(item.get("baseName", ""))
 	if raw == "":
 		return "稀有物品"
-	return _mv_code_re.sub(raw, "", true).strip_edges()
+	var cleaned := _strip_display_name(raw)
+	if cleaned == "":
+		cleaned = _strip_display_name(str(item.get("baseName", "")))
+	return cleaned if cleaned != "" else "稀有物品"
 
 
 static func _item_key(item: Dictionary) -> String:
@@ -1030,7 +1044,7 @@ func _start_presentation(tier: int, item: Dictionary, extras: Array, mode: int, 
 	visible = true
 	stage.mouse_filter = Control.MOUSE_FILTER_STOP if tier == 4 else Control.MOUSE_FILTER_IGNORE
 	set_process(true)
-	set_process_input(tier == 4)
+	set_process_input(tier >= 2)
 	_step_audio_cues()
 	stage.queue_redraw()
 
@@ -1067,35 +1081,71 @@ func _pop_next_ticker() -> void:
 	_play_ticker_audio(_ticker_tier)
 
 
+func _is_skip_input_t23(event: InputEvent) -> bool:
+	if event is InputEventKey:
+		var ke := event as InputEventKey
+		if not ke.pressed or ke.echo:
+			return false
+		# 编辑框有输入焦点时，不把普通打字键（如 X／K／Z／J／空格）当跳过键吃掉
+		if ke.unicode != 0 and ke.keycode != KEY_ENTER and ke.keycode != KEY_KP_ENTER and ke.keycode != KEY_ESCAPE:
+			var vp := get_viewport()
+			var focus := vp.gui_get_focus_owner() if vp != null else null
+			if (focus is LineEdit and (focus as LineEdit).editable) or (focus is TextEdit and (focus as TextEdit).editable):
+				return false
+		if event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_cancel") or event.is_action_pressed("ui_page_down"):
+			return true
+		return ke.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_Z, KEY_J, KEY_ESCAPE, KEY_X, KEY_K, KEY_INSERT, KEY_KP_0, KEY_PAGEDOWN]
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		return mb.pressed and (mb.button_index == MOUSE_BUTTON_LEFT or mb.button_index == MOUSE_BUTTON_RIGHT)
+	if event is InputEventScreenTouch:
+		return (event as InputEventScreenTouch).pressed
+	if event is InputEventJoypadButton:
+		var jb := event as InputEventJoypadButton
+		if not jb.pressed:
+			return false
+		return event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_cancel") or event.is_action_pressed("ui_page_down") or jb.button_index in [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_RIGHT_SHOULDER]
+	return false
+
+
 func _input(event: InputEvent) -> void:
 	if _debug_frozen:
 		return
-	# P3-1：点掉第 4 档后短时吞掉同一次点按的释放与模拟鼠标事件，避免漏给下层 _unhandled_input
+	# P3-1：点掉第 4 档后短时吞掉同一次点按的释放与模拟鼠标事件，避免漏给下层 _unhandled_input（仅第 4 档生效）
 	if not _active:
 		if _dismiss_swallow_until_ms > 0 and Time.get_ticks_msec() <= _dismiss_swallow_until_ms:
 			if event is InputEventScreenTouch or event is InputEventMouseButton or event is InputEventKey or event is InputEventJoypadButton:
 				XKeyMap.handled(self)
 		return
-	if _tier != 4:
+	if _tier == 4:
+		var is_pointer_or_btn := (event is InputEventKey) or (event is InputEventMouseButton) or (event is InputEventScreenTouch) or (event is InputEventJoypadButton)
+		if not is_pointer_or_btn:
+			return
+		# 第 4 档停住期间：无论按下还是抬起都整次吃掉，不漏出到下层界面（走 XKeyMap.handled 防空视口）
+		XKeyMap.handled(self)
+		var pressed := false
+		if event is InputEventKey and event.pressed and not event.echo:
+			pressed = true
+		elif event is InputEventMouseButton and event.pressed:
+			pressed = true
+		elif event is InputEventScreenTouch and event.pressed:
+			pressed = true
+		elif event is InputEventJoypadButton and event.pressed:
+			pressed = true
+		if not pressed:
+			return
+		var fast_key: bool = (event is InputEventKey and (event as InputEventKey).keycode == KEY_PAGEDOWN) or event.is_action_pressed("ui_page_down")
+		if _t >= _can_skip_at or fast_key:
+			confirm_dismiss()
 		return
-	var is_pointer_or_btn := (event is InputEventKey) or (event is InputEventMouseButton) or (event is InputEventScreenTouch) or (event is InputEventJoypadButton)
-	if not is_pointer_or_btn:
-		return
-	# 第 4 档停住期间：无论按下还是抬起都整次吃掉，不漏出到下层界面（走 XKeyMap.handled 防空视口）
-	XKeyMap.handled(self)
-	var pressed := false
-	if event is InputEventKey and event.pressed and not event.echo:
-		pressed = true
-	elif event is InputEventMouseButton and event.pressed:
-		pressed = true
-	elif event is InputEventScreenTouch and event.pressed:
-		pressed = true
-	elif event is InputEventJoypadButton and event.pressed:
-		pressed = true
-	if not pressed:
-		return
-	var fast_key: bool = (event is InputEventKey and (event as InputEventKey).keycode == KEY_PAGEDOWN) or event.is_action_pressed("ui_page_down")
-	if _t >= _can_skip_at or fast_key:
+	if _tier == 2 or _tier == 3:
+		# P2-R1-2：第 2、3 档未到可跳时刻不拦截任何输入（护住 922 等场景的 ESC／ENTER）；
+		# 到可跳时刻后只认确定／取消／快进／点屏按下，吃掉这一次并快收，不开尾事件吞吐（仅第 4 档吞吐）
+		if _t < _can_skip_at:
+			return
+		if not _is_skip_input_t23(event):
+			return
+		XKeyMap.handled(self)
 		confirm_dismiss()
 
 
@@ -1187,6 +1237,8 @@ func _process(_delta: float) -> void:
 		_t += real_dt
 		_step_audio_cues()
 		if _tier == 4 and _is_fast_forward(XState.current):
+			confirm_dismiss()
+		elif (_tier == 2 or _tier == 3) and _t >= _can_skip_at and _is_fast_forward(XState.current):
 			confirm_dismiss()
 		elif _tier == 4 and _t >= 1.72:
 			_waiting_input = true
