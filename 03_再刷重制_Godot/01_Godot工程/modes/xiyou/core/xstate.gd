@@ -832,6 +832,8 @@ func gain_gear(kind: String, base_id: int, amount: int, source := "") -> void:
 		source = XTianqi.gift_source(kind, base_id)  # 天启篇入队赠品期间（T398）：模块 recruit() 发的专属装备也按来源键；别处为空
 	if amount > 0 and XAlienHide.blocks_base(kind, base_id):
 		return  # installAlienationHide：隐藏生效时深渊残刃／残杖／残甲／残环得不到（O-283）
+	if amount > 0 and XXmasGear.blocks_gain(self, kind, base_id):
+		return  # 圣诞活动件（T798）：只发给西游档（启封、空档的通用发放一律拒收）
 	if amount > 0:
 		if kind == "armor" and base_id == XDemonCrown.ARMOR and not XDemonCrown.mutating():
 			XDemonCrown.grant(self, amount)  # 魔冠 gainItem 包装：得到数据库那件改由成长账本发
@@ -840,7 +842,8 @@ func gain_gear(kind: String, base_id: int, amount: int, source := "") -> void:
 		for i in range(amount):
 			# 西游档统一补至臻空候选，含战斗、挖宝和事件发奖。天启篇按来源键生成（R3）。
 			var inst := XTianqiRandom.create_gear(self, kind, base_id, source) if tianqi \
-				else XGear.create_prestige_drop(kind, base_id, self)
+				else (XXmasGear.create(self, kind, base_id) if XXmas.is_xmas_gear_base(kind, base_id) \
+				else XGear.create_prestige_drop(kind, base_id, self))  # 圣诞活动件（T798）：绑定、全职业、灵影三条混沌在 XXmasGear.create
 			if not inst.is_empty():
 				register_gear(inst, source)
 				gear.append(inst)
@@ -1146,6 +1149,7 @@ static func from_dict(d: Dictionary) -> XState:
 	XGlobalVars.apply(s)  # extractSaveContents 之后：跨存档变量盖掉档里的值
 	s.sync_difficulty_after_load()
 	_become_current(s)
+	XXmasGear.after_load(s)  # 圣诞活动件（T798 R1）：西游档两把活动武器只留前一把、启封／空档穿戴栏的活动件退回背包；只动活动件
 	# 谷雨 extractSaveContents 包装：syncAll。原版包装在原函数之后，读的是新档的进阶次数；
 	# XGuyu.stage 查 XState.current，所以要等换成新档后再同步（沙僧二审 S2-2-01）
 	XGuyu.after_load(s)

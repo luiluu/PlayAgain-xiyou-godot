@@ -183,12 +183,15 @@ static func draws_gold(rec: Dictionary) -> bool:
 ## installAlienationRuntime：异化装备不能在商店出售（Window_ShopSell.isEnabled）；installAlienationAdvanced 90：吞器占用的供体也不能
 static func can_sell(rec: Dictionary) -> bool:
 	return not rec.is_empty() and (int(rec.get("price", 0)) > 0 or has_sell_rewards(rec)) and XAlienation.mark(rec).is_empty() and not XFestRing.is_ring(rec) \
+		and not XXmasGear.is_bound(rec) \
 		and not (XState.current != null and XAlienation.reserved(XState.current, rec))
 
 
 ## Scene_Shop.doSell(number)／XdRsData.hangUp.doSell：金币 sellingPrice×数量，报酬变量与物品各加 值×数量，再失去物品。
 ## 物品按 ID 减数量；装备移除该实例（身上的不经过这里）。
 static func sell(s: XState, rec: Dictionary, number := 1) -> void:
+	if XXmasGear.is_bound(rec):
+		return  # 圣诞活动件绑定存档（T798）：写入端兜底，任何出售路都不给钱、不拿走（报价见 selling_price 恒 0）
 	s.gain_gold(selling_price(rec) * number)
 	var r := sell_rewards(rec)
 	for v in r.vars:
@@ -204,6 +207,8 @@ static func sell(s: XState, rec: Dictionary, number := 1) -> void:
 
 ## Scene_Shop.sellingPrice（YEP_ShopMenuCore：<Sell Price> 优先，否则 MV 半价向下取整）
 static func selling_price(rec: Dictionary) -> int:
+	if XXmasGear.is_bound(rec):
+		return 0  # 圣诞活动件卖不掉（T798）：报价也按 0，多选出售合计不虚报
 	var tq := XTianqiMoney.sell_price(rec)  # 天启篇金钱重构：装备卖价按品质（场钱），不看原价
 	if tq >= 0:
 		return tq
@@ -833,6 +838,7 @@ static func sellable_gear(s: XState, legacy: Array, onekey := false) -> Array:
 		var q := str(e.get("meta", {}).get("quality", "")).strip_edges()
 		# 异化装备跳过：原版挂机卖出（XdRsData.hangUp.doSell）挡了；一键出售原版没挡，这里一并跳过（O-081）
 		if q.is_valid_int() and legacy.has(int(q)) and not is_locked(s, e) and XAlienation.mark(e).is_empty() and not XFestRing.is_ring(e) \
+				and not XXmasGear.is_bound(e) \
 				and (onekey and not XAlienation.o_reserved_onekey or not XAlienation.reserved(s, e)):
 			out.append(e)
 	XAlienation.end_batch()

@@ -157,6 +157,8 @@ static func _grown(e: Dictionary, b: Dictionary) -> bool:
 
 ## S.reason：背包里一件装备的保留原因，空串＝可以卖（已装备的不在背包里，不经过这里）
 static func reason(s: XState, e: Dictionary) -> String:
+	if XXmasGear.is_bound(e):
+		return "圣诞限定"  # T798：活动件绑定存档，解了锁也不卖（排在锁定前，解锁后仍留下）
 	if str(e.get("name", "")).contains(XItemMarks.LOCK):
 		return "锁定"
 	var b := template(e)
