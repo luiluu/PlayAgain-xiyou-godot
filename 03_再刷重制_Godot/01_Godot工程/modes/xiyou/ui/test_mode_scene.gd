@@ -18,6 +18,8 @@ var exp_box: SpinBox
 var resource: OptionButton
 var resource_label: Label
 var resource_count: SpinBox
+var xmas_date: OptionButton
+var xmas_date_label: Label
 var status: Label
 var _rows: Array = []
 var _selected := -1
@@ -128,6 +130,25 @@ func _ready() -> void:
 	right.add_child(rr)
 	rr.add_child(_button("增加", func(): _do_resource("add")))
 	rr.add_child(_button("设为此数量", func(): _do_resource("set")))
+	if XTestMode.enabled() and XXmas.is_xiyou_save(XState.current):
+		right.add_child(_title("圣诞活动日期"))
+		xmas_date = OptionButton.new()
+		var presets := XTestMode.xmas_date_presets()
+		var cur_key := XTestMode.xmas_date_key()
+		var cur_idx := 0
+		for i in presets.size():
+			var preset: Dictionary = presets[i]
+			xmas_date.add_item(str(preset.label))
+			xmas_date.set_item_metadata(i, str(preset.key))
+			if str(preset.key) == cur_key:
+				cur_idx = i
+		xmas_date.select(cur_idx)
+		xmas_date.item_selected.connect(_do_xmas_date)
+		right.add_child(xmas_date)
+		xmas_date_label = Label.new()
+		xmas_date_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		right.add_child(xmas_date_label)
+		_refresh_xmas_date()
 	status = Label.new()
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(status)
@@ -217,6 +238,32 @@ func _refresh_resource() -> void:
 func _do_resource(mode: String) -> void:
 	_report(XTestMode.change_resource(XState.current, str(resource.get_item_metadata(resource.selected)), resource_count.value, mode))
 	_refresh_resource()
+
+
+func _refresh_xmas_date() -> void:
+	if xmas_date == null or xmas_date_label == null:
+		return
+	var key := XTestMode.xmas_date_key()
+	var now_str := XTestMode.xmas_date_now(key)
+	var label := ""
+	for i in xmas_date.item_count:
+		if str(xmas_date.get_item_metadata(i)) == key:
+			if xmas_date.selected != i:
+				xmas_date.select(i)
+			label = xmas_date.get_item_text(i)
+			break
+	if now_str == "":
+		xmas_date_label.text = "当前：真实时间（关闭测试模式自动恢复）"
+	else:
+		xmas_date_label.text = "当前：%s（%s，关闭测试模式自动恢复）" % [label, now_str]
+
+
+func _do_xmas_date(i: int) -> void:
+	if xmas_date == null or i < 0 or i >= xmas_date.item_count:
+		return
+	var key := str(xmas_date.get_item_metadata(i))
+	_report(XTestMode.set_xmas_date(XState.current, key))
+	_refresh_xmas_date()
 
 
 func close() -> void:

@@ -240,6 +240,8 @@ func _drift() -> void:
 
 
 func _flow(ref: Dictionary) -> void:
+	var prev_enhanced := XStarWarehouseScene.ENHANCED
+	XStarWarehouseScene.ENHANCED = false   # 冻结 v0.28 原版画面参照（T810 增强回退态验证）
 	_fresh_store()
 	var s := _setup_ui()
 	var page := XStarWarehouseScene.new()
@@ -294,6 +296,7 @@ func _flow(ref: Dictionary) -> void:
 	check("empty_ok_only", XSound.system_log == [1, 1], XSound.system_log)
 	load.queue_free()
 	await frames()
+	XStarWarehouseScene.ENHANCED = prev_enhanced
 
 
 ## 原版探针的摆法：背包普通武器（2）、PushDct（52）、防具（2）、锁定（3）、供体（2）、吞器异化（swallowBase），宠物 1／2／3 第 2 只出战

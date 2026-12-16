@@ -367,7 +367,7 @@ func _mount_pity() -> void:
 	lg2.grant(r2)
 	var dogs := s.gear.filter(func(g): return int(g.base) == XXmas.ARMOR_MOUNT_DOG)
 	_check("pity_granted_under_lock", dogs.size() == n_before + 1 and XXmasRewards.pity_of(s, "dog") == 0 and XXmasRewards.pity_of(s, "king_6") == 0, [dogs.size(), n_before])
-	_check("mount_bound", bool(dogs[-1].meta.get(XXmas.PUSH_DCT, false)) and XXmasGear.is_xmas(dogs[-1]))
+	_check("mount_bound", XXmasGear.is_bound(dogs[-1]) and not XStarWarehouse.push_dct(dogs[-1]) and XXmasGear.is_xmas(dogs[-1]))
 	_check("history_mounts", XXmas.has_history(s, XXmasRewards.HISTORY_MOUNTS, XXmas.ARMOR_MOUNT_DOG) and XXmas.has_history(s, XXmasRewards.HISTORY_MOUNTS, XXmas.ARMOR_MOUNT_ELK_KING))
 	_check("hh_pity_untouched_on_calamity", XXmasRewards.pity_of(s, "sleigh_hh") == 665)
 	# 只写一次
