@@ -61,7 +61,11 @@ static func reset_xmas_date_cache() -> void:
 	_xmas_date_key = "real"
 
 
+## 发行构建恒为 false（沿用 ReleaseEntry.is_release()，T812）：正式包里玩家自建解锁文件也开不了测试模式／GM／日期覆盖；
+## enabled()、set_enabled()、GM 各函数、xmas_date_key() 都经过它，所以一并关；已开过的玩家状态文件留在磁盘上不读不删，存档不涉及。
 static func unlocked() -> bool:
+	if ReleaseEntry.is_release():
+		return false
 	return FileAccess.file_exists(unlock_path())
 
 
