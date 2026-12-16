@@ -1,0 +1,61 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+VP_TEST_MODE|entry=t773_breaker_bench|real=false|isolated=false
+T687DIAG|cap=false|atk=13248|mat=3226|cri=3.500
+T687DIAG_SK|10437 小猫斩|settled=281941|nine={"bonus":0.1,"crit":1.2,"element":{},"skill":2.76}|split={"equip":{"bonus":0.1,"crit":1.2,"skill":2.76}}|pools={"bonus":1.1,"crit":1.0,"element":3.62,"skill":1.61,"tier":1.093125}
+T687DIAG_SK|10438 十字斩|settled=144144|nine={"bonus":0.1,"crit":1.2,"element":{},"skill":2.76}|split={"equip":{"bonus":0.1,"crit":1.2,"skill":2.76}}|pools={"bonus":1.1,"crit":1.0,"element":3.62,"skill":1.61,"tier":1.093125}
+T687DIAG_SK|10439 连斩|settled=140970|nine={"bonus":0.1,"crit":1.2,"element":{},"skill":2.76}|split={"equip":{"bonus":0.1,"crit":1.2,"skill":2.76}}|pools={"bonus":1.1,"crit":1.0,"element":3.62,"skill":1.61,"tier":1.093125}
+T687DIAG_SK|10440 哈基米至圣斩|settled=216961|nine={"bonus":0.1,"crit":1.2,"element":{},"skill":2.76}|split={"equip":{"bonus":0.1,"crit":1.2,"skill":2.76}}|pools={"bonus":1.1,"crit":1.0,"element":1.17,"skill":1.61,"tier":1.093125}
+T687DIAG_ELEM_AMP|{"1":{"equip":2.42,"orb":0.2},"2":{"equip":0.2},"3":{"equip":0.17},"4":{"equip":0.17},"5":{"equip":0.17},"6":{"equip":0.2},"7":{"equip":0.17},"8":{"equip":0.17},"9":{"equip":0.2}}
+T687DIAG_ELEM_ELUP|{}
+T687DIAG_EQUIPS|[["weapon","绝世好剑",1577.0,[]],["armor","狮子之冠",3777.0,[]],["armor","如来的袈裟",4282.0,[]],["armor","雾影环月",4320.0,[]],["armor","北斗神拳护腕",3767.0,[]],["armor","炎炎之鞋",3978.0,[]],["armor","树界风灵腰带",3972.0,[]],["armor","食人魔的黄金项链",1743.0,[]],["armor","断愁指环",4316.0,[]],["armor","抱剑喵铃",7999.0,[]]]
+T687DIAG_USE|cap=false|dpt=342342|{"哈基米至圣斩":[204860,204860],"小猫斩":[432792,679107,515884,515884,518768,561406],"攻击":[121089,111271,121089,121089]}
+T687DIAG|cap=true|atk=13248|mat=3226|cri=3.500
+T687DIAG_SK|10437 小猫斩|settled=101249|nine={"bonus":0.1,"crit":1.2,"element":{"1":2.32},"skill":2.76}|split={"equip":{"bonus":0.1,"crit":1.2,"skill":2.76}}|pools={"bonus":1.1,"crit":1.0,"element":1.3,"skill":1.61,"tier":1.093125}
+T687DIAG_SK|10438 十字斩|settled=51764|nine={"bonus":0.1,"crit":1.2,"element":{"1":2.32},"skill":2.76}|split={"equip":{"bonus":0.1,"crit":1.2,"skill":2.76}}|pools={"bonus":1.1,"crit":1.0,"element":1.3,"skill":1.61,"tier":1.093125}
+T687DIAG_SK|10439 连斩|settled=50625|nine={"bonus":0.1,"crit":1.2,"element":{"1":2.32},"skill":2.76}|split={"equip":{"bonus":0.1,"crit":1.2,"skill":2.76}}|pools={"bonus":1.1,"crit":1.0,"element":1.3,"skill":1.61,"tier":1.093125}
+T687DIAG_SK|10440 哈基米至圣斩|settled=216961|nine={"bonus":0.1,"crit":1.2,"element":{"1":2.32},"skill":2.76}|split={"equip":{"bonus":0.1,"crit":1.2,"skill":2.76}}|pools={"bonus":1.1,"crit":1.0,"element":1.17,"skill":1.61,"tier":1.093125}
+T687DIAG_ELEM_AMP|{"1":{"equip":2.42,"orb":0.2},"2":{"equip":0.2},"3":{"equip":0.17},"4":{"equip":0.17},"5":{"equip":0.17},"6":{"equip":0.2},"7":{"equip":0.17},"8":{"equip":0.17},"9":{"equip":0.2}}
+T687DIAG_ELEM_ELUP|{}
+T687DIAG_EQUIPS|[["weapon","绝世好剑",1577.0,[]],["armor","狮子之冠",3777.0,[]],["armor","如来的袈裟",4282.0,[]],["armor","雾影环月",4320.0,[]],["armor","北斗神拳护腕",3767.0,[]],["armor","炎炎之鞋",3978.0,[]],["armor","树界风灵腰带",3972.0,[]],["armor","食人魔的黄金项链",1743.0,[]],["armor","断愁指环",4316.0,[]],["armor","抱剑喵铃",7999.0,[]]]
+T687DIAG_USE|cap=true|dpt=144822|{"哈基米至圣斩":[204860,204860],"小猫斩":[155422,243879,185264,185264,186296,201608],"攻击":[43485,39959,43485,43485]}
+T687FULL|178|uncap=[342341.583333333]|cap=[144822.25]|acts=[0]
+T687DIAG|cap=false|atk=10900|mat=2401|cri=3.250
+T687DIAG_SK|378 飞身刺杀|settled=118800|nine={"bonus":0.8,"crit":1.05,"element":{},"skill":0.58}|split={"equip":{"bonus":0.8,"crit":1.05,"skill":0.58}}|pools={"bonus":1.1,"crit":1.0,"element":1.87,"skill":1.31,"tier":0.7506125}
+T687DIAG_SK|379 利刃风暴|settled=29700|nine={"bonus":0.8,"crit":1.05,"element":{},"skill":0.58}|split={"equip":{"bonus":0.8,"crit":1.05,"skill":0.58}}|pools={"bonus":1.1,"crit":1.0,"element":1.87,"skill":1.31,"tier":0.7506125}
+T687DIAG_SK|377 连环斩|settled=59400|nine={"bonus":0.8,"crit":1.05,"element":{},"skill":0.58}|split={"equip":{"bonus":0.8,"crit":1.05,"skill":0.58}}|pools={"bonus":1.1,"crit":1.0,"element":1.87,"skill":1.31,"tier":0.7506125}
+T687DIAG_SK|3647 汲血连环斩|settled=14850|nine={"bonus":0.8,"crit":1.05,"element":{},"skill":0.78}|split={"equip":{"bonus":0.8,"crit":1.05,"skill":0.78}}|pools={"bonus":1.1,"crit":1.0,"element":1.87,"skill":1.31,"tier":0.7506125}
+T687DIAG_ELEM_AMP|{"1":{"equip":0.57,"orb":0.1},"2":{"equip":0.2},"3":{"equip":0.2},"4":{"equip":0.16},"5":{"equip":0.16},"6":{"equip":0.16},"7":{"equip":0.16},"8":{"equip":0.2},"9":{"equip":0.2}}
+T687DIAG_ELEM_ELUP|{"1":{"actor":0.2},"2":{"actor":0.2},"3":{"actor":0.2},"4":{"actor":0.2},"5":{"actor":0.2},"6":{"actor":0.2},"7":{"actor":0.2},"8":{"actor":0.2},"9":{"actor":0.2}}
+T687DIAG_EQUIPS|[["weapon","圣锋",1422.0,[]],["weapon","猫爪",1609.0,[]],["armor","黑金宝冠",4083.0,[]],["armor","神圣信仰布杉",3963.0,[]],["armor","紫羽裙",3763.0,[]],["armor","比蒙之祸",2976.0,[]],["armor","辉金皮靴",3628.0,[]],["armor","极寒冰川腰带",3944.0,[]],["armor","畸变项链",1562.0,[]],["armor","侍从戒指",1557.0,[]],["armor","夜晓",3802.0,[]]]
+T687DIAG_USE|cap=false|dpt=235765|{"?":[0],"利刃风暴":[436860,237702,218430,218430,218430,456132],"连环斩":[272324,158470,291240,162690,158470]}
+T687DIAG|cap=true|atk=10900|mat=2401|cri=3.250
+T687DIAG_SK|378 飞身刺杀|settled=95294|nine={"bonus":0.8,"crit":1.05,"element":{"1":0.37},"skill":0.58}|split={"equip":{"bonus":0.8,"crit":1.05,"skill":0.58}}|pools={"bonus":1.1,"crit":1.0,"element":1.5,"skill":1.31,"tier":0.7506125}
+T687DIAG_SK|379 利刃风暴|settled=23823|nine={"bonus":0.8,"crit":1.05,"element":{"1":0.37},"skill":0.58}|split={"equip":{"bonus":0.8,"crit":1.05,"skill":0.58}}|pools={"bonus":1.1,"crit":1.0,"element":1.5,"skill":1.31,"tier":0.7506125}
+T687DIAG_SK|377 连环斩|settled=47647|nine={"bonus":0.8,"crit":1.05,"element":{"1":0.37},"skill":0.58}|split={"equip":{"bonus":0.8,"crit":1.05,"skill":0.58}}|pools={"bonus":1.1,"crit":1.0,"element":1.5,"skill":1.31,"tier":0.7506125}
+T687DIAG_SK|3647 汲血连环斩|settled=11912|nine={"bonus":0.8,"crit":1.05,"element":{"1":0.37},"skill":0.78}|split={"equip":{"bonus":0.8,"crit":1.05,"skill":0.78}}|pools={"bonus":1.1,"crit":1.0,"element":1.5,"skill":1.31,"tier":0.7506125}
+T687DIAG_ELEM_AMP|{"1":{"equip":0.57,"orb":0.1},"2":{"equip":0.2},"3":{"equip":0.2},"4":{"equip":0.16},"5":{"equip":0.16},"6":{"equip":0.16},"7":{"equip":0.16},"8":{"equip":0.2},"9":{"equip":0.2}}
+T687DIAG_ELEM_ELUP|{"1":{"actor":0.2},"2":{"actor":0.2},"3":{"actor":0.2},"4":{"actor":0.2},"5":{"actor":0.2},"6":{"actor":0.2},"7":{"actor":0.2},"8":{"actor":0.2},"9":{"actor":0.2}}
+T687DIAG_EQUIPS|[["weapon","圣锋",1422.0,[]],["weapon","猫爪",1609.0,[]],["armor","黑金宝冠",4083.0,[]],["armor","神圣信仰布杉",3963.0,[]],["armor","紫羽裙",3763.0,[]],["armor","比蒙之祸",2976.0,[]],["armor","辉金皮靴",3628.0,[]],["armor","极寒冰川腰带",3944.0,[]],["armor","畸变项链",1562.0,[]],["armor","侍从戒指",1557.0,[]],["armor","夜晓",3802.0,[]]]
+T687DIAG_USE|cap=true|dpt=189117|{"?":[0],"利刃风暴":[350424,190674,175212,175212,175212,365886],"连环斩":[218441,127114,233616,130500,127114]}
+T687FULL|26|uncap=[235764.833333333]|cap=[189117.083333333]|acts=[0]
+T687DIAG|cap=false|atk=10663|mat=3801|cri=2.680
+T687DIAG_SK|163 无产阶级连环腿|settled=39478|nine={"bonus":0.5,"crit":0.8,"element":{},"skill":0.43}|split={"equip":{"bonus":0.5,"crit":0.8,"skill":0.43}}|pools={"bonus":1.1,"crit":1.0,"element":1.55,"skill":1.31,"tier":0.7506125}
+T687DIAG_SK|314 胡言乱语|settled=15846|nine={"bonus":0.5,"crit":0.8,"element":{},"skill":0.43}|split={"equip":{"bonus":0.5,"crit":0.8,"skill":0.43}}|pools={"bonus":1.1,"crit":1.0,"element":1.2,"skill":1.31,"tier":0.7506125}
+T687DIAG_SK|508 伏杀|settled=144489|nine={"bonus":0.5,"crit":0.8,"element":{},"skill":0.43}|split={"equip":{"bonus":0.5,"crit":0.8,"skill":0.43}}|pools={"bonus":1.1,"crit":1.0,"element":1.55,"skill":1.31,"tier":0.7506125}
+T687DIAG_SK|104 无产阶级之腿|settled=96326|nine={"bonus":0.5,"crit":0.8,"element":{},"skill":0.43}|split={"equip":{"bonus":0.5,"crit":0.8,"skill":0.43}}|pools={"bonus":1.1,"crit":1.0,"element":1.55,"skill":1.31,"tier":0.7506125}
+T687DIAG_ELEM_AMP|{"1":{"equip":0.45,"orb":0.1},"2":{"equip":0.2},"3":{"equip":0.2},"4":{"equip":0.2},"5":{"equip":0.2},"6":{"equip":0.2},"7":{"equip":0.2},"8":{"equip":0.2},"9":{"equip":0.2},"11":{"equip":0.16},"12":{"equip":0.16},"13":{"equip":0.16},"14":{"equip":0.16},"15":{"equip":0.16}}
+T687DIAG_ELEM_ELUP|{}
+T687DIAG_EQUIPS|[["weapon","伏虎拳",1685.0,[]],["armor","攒心利刃",1189.0,[]],["armor","蔑视头罩",3625.0,[]],["armor","圣贤外衣",3621.0,[]],["armor","炎炎护腿",3976.0,[]],["armor","大剑师之腕",2541.0,[]],["armor","风之律动",2942.0,[]],["armor","北斗神拳腰带",3770.0,[]],["armor","颜如玉",4125.0,[]],["armor","侍从戒指",1557.0,[]],["armor","梦烈",3675.0,[]]]
+T687DIAG_USE|cap=false|dpt=82535|{"冷血":[0,0],"无产阶级之腿":[103604,111783,111783,111783,90109,90109,92818,92812,92812,92812]}
+T687DIAG|cap=true|atk=10663|mat=3801|cri=2.680
+T687DIAG_SK|163 无产阶级连环腿|settled=33110|nine={"bonus":0.5,"crit":0.8,"element":{"1":0.25},"skill":0.43}|split={"equip":{"bonus":0.5,"crit":0.8,"skill":0.43}}|pools={"bonus":1.1,"crit":1.0,"element":1.3,"skill":1.31,"tier":0.7506125}
+T687DIAG_SK|314 胡言乱语|settled=15846|nine={"bonus":0.5,"crit":0.8,"element":{"1":0.25},"skill":0.43}|split={"equip":{"bonus":0.5,"crit":0.8,"skill":0.43}}|pools={"bonus":1.1,"crit":1.0,"element":1.2,"skill":1.31,"tier":0.7506125}
+T687DIAG_SK|508 伏杀|settled=121184|nine={"bonus":0.5,"crit":0.8,"element":{"1":0.25},"skill":0.43}|split={"equip":{"bonus":0.5,"crit":0.8,"skill":0.43}}|pools={"bonus":1.1,"crit":1.0,"element":1.3,"skill":1.31,"tier":0.7506125}
+T687DIAG_SK|104 无产阶级之腿|settled=80789|nine={"bonus":0.5,"crit":0.8,"element":{"1":0.25},"skill":0.43}|split={"equip":{"bonus":0.5,"crit":0.8,"skill":0.43}}|pools={"bonus":1.1,"crit":1.0,"element":1.3,"skill":1.31,"tier":0.7506125}
+T687DIAG_ELEM_AMP|{"1":{"equip":0.45,"orb":0.1},"2":{"equip":0.2},"3":{"equip":0.2},"4":{"equip":0.2},"5":{"equip":0.2},"6":{"equip":0.2},"7":{"equip":0.2},"8":{"equip":0.2},"9":{"equip":0.2},"11":{"equip":0.16},"12":{"equip":0.16},"13":{"equip":0.16},"14":{"equip":0.16},"15":{"equip":0.16}}
+T687DIAG_ELEM_ELUP|{}
+T687DIAG_EQUIPS|[["weapon","伏虎拳",1685.0,[]],["armor","攒心利刃",1189.0,[]],["armor","蔑视头罩",3625.0,[]],["armor","圣贤外衣",3621.0,[]],["armor","炎炎护腿",3976.0,[]],["armor","大剑师之腕",2541.0,[]],["armor","风之律动",2942.0,[]],["armor","北斗神拳腰带",3770.0,[]],["armor","颜如玉",4125.0,[]],["armor","侍从戒指",1557.0,[]],["armor","梦烈",3675.0,[]]]
+T687DIAG_USE|cap=true|dpt=69224|{"冷血":[0,0],"无产阶级之腿":[86894,93754,93754,93754,75575,75575,77847,77843,77843,77843]}
+T687FULL|4|uncap=[82535.4166666667]|cap=[69223.5]|acts=[0]
+T687FULL_DONE

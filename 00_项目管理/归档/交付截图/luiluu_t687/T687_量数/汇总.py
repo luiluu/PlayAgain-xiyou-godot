@@ -239,8 +239,9 @@ for f in sorted(glob.glob(os.path.join(HERE, '武器_t773bench/*.log'))):
 p('\n## D2 武器逐种子（÷ 同级普通不朽，同种子配对；T687W）\n')
 KN = {'seal': '破印阶', 'seal_off': '破印阶，关固有', 'qiyin': '七印武器', 'qiyin_same': '七印武器，同词条', }
 def kn(k):
-    m = re.match(r'qiyin_b(\d+)(?:r(\d+))?$', k)
-    return KN.get(k) or f"改法：补段 5→{m[1]}，每段 5%→{m[2] or 5}%"
+    m = re.match(r'qiyin_b(\d+)(?:r(\d+))?(?:h(\d+))?$', k)
+    if KN.get(k) or not m: return KN.get(k, k)
+    return f"改法：补段 5→{m[1]}，每段 5%→{m[2] or 5}%" + (f"，红印攻次 +1→+{m[3]}" if m[3] is not None else "")
 
 p('| 武器 | 角色 | 规则 | 哪一种 | 中位 | 最低～最高 | 10 个种子 |')
 p('|---|---|---|---|---|---|---|')
@@ -272,5 +273,33 @@ for s in sorted(TR):
     p(f"| {s} | {g(a)} | {g(b)} | {g(c)} | {a[1]/c[1]:.2f}× | {g(e)} | {e[1]/c[1]:.2f}× |")
 rt = [TR[s][a] / peak[0][a][s][0] for s in TR for a in TR[s] if s in peak[0].get(a, {})]
 if rt: p(f"\n全选 ÷ 不选（同种子配对 {len(rt)} 对）：中位 {med(rt):.3f}，最低 {min(rt):.3f}，最高 {max(rt):.3f}")
+
+# ---------- F 全角色叠满木桩（拆顶 ÷ 旧顶） ----------
+FD = []
+for f in sorted(glob.glob(os.path.join(HERE, '拆顶木桩/p*.json'))):
+    FD += json.load(open(f))
+if FD:
+    TIER = {x['a']: x['tier'] for x in rowsA}
+    p('\n## F 全角色单人木桩·养成叠满（套装＋符文之语＋宝珠＋3C；证道 75 级 31 层 12 回合；同种子只切 CAP_NINE）\n')
+    p('每次出手平均伤害（显示值）。r ＝ 拆顶 ÷ 旧顶，同种子配对后取中位。\n')
+    rows = []
+    for d in FD:
+        rr = [u / c for u, c in zip(d['uncap'], d['cap']) if c]
+        if rr: rows.append(dict(a=d['actor'], r=med(rr), u=med(d['uncap']), c=med(d['cap']), tier=TIER.get(d['actor'], BL.get(str(d['actor']), {}).get('tier', '?')), cls=cls(d['actor']), ov=d.get('overlay', [{}])[0]))
+    p('| 档 | 定位 | 人数 | 涨的人数（>0.1%） | r 中位 | r 最高 | 最高的人 |')
+    p('|---|---|---|---|---|---|---|')
+    for t in D148:
+        for c in ('输出', '辅助'):
+            xs = sorted([x for x in rows if x['tier'] == t and x['cls'] == c], key=lambda x: x['r'])
+            if not xs: continue
+            p(f"| {t} | {c} | {len(xs)} | {sum(1 for x in xs if x['r'] > 1.001)} | {med([x['r'] for x in xs]):.3f} | {xs[-1]['r']:.3f} | {nm(xs[-1]['a'])} |")
+    allr = [x['r'] for x in rows]
+    p(f"\n全员 {len(rows)} 人：涨的 {sum(1 for v in allr if v > 1.001)} 人，r 中位 {med(allr):.3f}，最高 {max(allr):.3f}；降的 {sum(1 for v in allr if v < 0.999)} 人。\n")
+    p('| 角色 | 档 | 定位 | 拆顶 | 旧顶 | r | 套装 | 符文之语 | 宝珠 |')
+    p('|---|---|---|---|---|---|---|---|---|')
+    for x in sorted(rows, key=lambda x: -x['r']):
+        ov = x['ov']
+        p(f"| {nm(x['a'])} | {x['tier']} | {role(x['a'])} | {x['u']:,.0f} | {x['c']:,.0f} | {x['r']:.3f} | {ov.get('suits','')} | {ov.get('rw','')} | {'、'.join(ov.get('orb_sets', []))} |")
+    json.dump(rows, open(os.path.join(HERE, '拆顶木桩_逐人.json'), 'w'), ensure_ascii=False, indent=1)
 open(os.path.join(HERE, '汇总_输出.md'), 'w').write('\n'.join(OUT) + '\n')
 print('\n'.join(OUT[:12]))
