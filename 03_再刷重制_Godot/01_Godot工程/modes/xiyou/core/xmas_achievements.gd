@@ -21,15 +21,15 @@ const SOUL_FULL_STOCKING := 100000  # 暂定：满袜在商店关后改给精魂
 
 ## 键 → 说明、奖励（wine 数额；title 称号号；soul 活动外的精魂）
 const ROWS := {
-	"enter_tree": {"name": "树下来客", "desc": "首次踏入诡异圣诞树", "icon": 350071, "wine": WINE_FEW},
-	"lumberjack": {"name": "雪林伐木工", "desc": "累计通关树根副本 1000 次（任意档位）", "icon": 350072, "wine": WINE_NORMAL},
+	"enter_tree": {"name": "树下来客", "desc": "首次探访诡异圣诞树", "icon": 350071, "wine": WINE_FEW},
+	"lumberjack": {"name": "雪林伐木工", "desc": "累计通关树根活动副本 1000 次（任意档位）", "icon": 350072, "wine": WINE_NORMAL},
 	"winter_lord": {"name": "凛冬之主", "desc": "在天灾或洪荒难度下通关树顶特殊挑战第三档", "icon": 350073, "title": 62},
-	"reindeer_herd": {"name": "驯鹿成群", "desc": "曾获得全部四只圣诞坐骑（已合成亦计入）", "icon": 350074, "wine": WINE_MANY},
+	"reindeer_herd": {"name": "驯鹿成群", "desc": "曾获得树顶掉落的全部四只圣诞坐骑（已用于合成亦计入）", "icon": 350074, "wine": WINE_MANY},
 	"holy_rider": {"name": "圣夜驭者", "desc": "合成坐骑「圣冬雪夜灵影」", "icon": 350075, "title": 63},
-	"all_red": {"name": "满身红装", "desc": "同时装备圣诞老人套装全部六件", "icon": 350076, "wine": WINE_NORMAL},
+	"all_red": {"name": "满身红装", "desc": "由同一名角色同时装备圣诞老人套装全部六件", "icon": 350076, "wine": WINE_NORMAL},
 	"regular": {"name": "熟客", "desc": "曾拥有圣诞商店的全部装备（含见面礼）", "icon": 350077, "title": 64},
 	"vigil": {"name": "守岁", "desc": "获得「圣诞老人的红袜子」", "icon": 350078, "title": 61},
-	"full_stocking": {"name": "满袜", "desc": "将红袜子三个特效槽全部吸满", "icon": 350079, "wine": WINE_NORMAL, "soul": SOUL_FULL_STOCKING},
+	"full_stocking": {"name": "满袜", "desc": "将「圣诞老人的红袜子」三个特效槽全部吸满", "icon": 350079, "wine": WINE_NORMAL, "soul": SOUL_FULL_STOCKING},
 }
 
 
@@ -52,10 +52,10 @@ static func reward_text(key: String) -> String:
 	var r: Dictionary = ROWS.get(key, {})
 	if r.has("title"):
 		return "称号「%s」" % str(XXmas.title_def(int(r.title)).get("name", ""))
-	var t := "热红酒 ×%d" % int(r.get("wine", 0))
+	var t := "热红酒×%d" % int(r.get("wine", 0))
 	if r.has("soul"):
 		var soul := int(r.soul)
-		t += "（商店关闭后改为 %s）" % (("%d 万精魂" % (soul / 10000)) if soul % 10000 == 0 else ("%d 精魂" % soul))
+		t += "（商店关闭后改为%s）" % (("%d万精魂" % (soul / 10000)) if soul % 10000 == 0 else ("%d精魂" % soul))
 	return t
 
 

@@ -95,7 +95,7 @@ func _run() -> void:
 	for key in XXmasAchievements.ROWS:
 		var d := XAchievement.def(int(XXmas.ACHIEVEMENT_IDS[key]))
 		_c("evalText_" + key, str(d.evalText) != "" and not str(d.evalText).contains("奖励") and str(d.show) == "", d.evalText)
-	_c("evalText_full", XAchievement.def(156).evalText == "热红酒 ×30（商店关闭后改为 10 万精魂）", XAchievement.def(156).evalText)
+	_c("evalText_full", XAchievement.def(156).evalText == "热红酒×30（商店关闭后改为10万精魂）", XAchievement.def(156).evalText)
 
 	# 8 守岁
 	_c("vigil", XXmasAchievements.on_stocking_obtained(s) and XDesignation.unlocked(61))

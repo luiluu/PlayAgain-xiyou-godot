@@ -257,8 +257,8 @@ static func _talk_tree(map_host, s) -> void:
 				await say(map_host, [["诡异圣诞树", "寒气已经散去，古树正在枯萎。"]])
 				return
 			var pick := await choose(map_host, [
-				"深入树根（活动副本 · 掉落热红酒）",
-				"攀登树顶（特殊挑战 · 掉落坐骑）",
+				"深入树根（活动副本·掉热红酒）",
+				"攀登树顶（特殊挑战·掉活动坐骑）",
 				"离开",
 			])
 			if pick == 0:
@@ -278,7 +278,7 @@ static func _talk_tree(map_host, s) -> void:
 			if not XXmas.craft_open(s):
 				return
 			var pick := await choose(map_host, [
-				"合成「圣冬雪夜灵影」（需雪橇＋麋鹿王）",
+				"合成「圣冬雪夜灵影」（需圣冬麋鹿王、圣诞老人的雪橇）",
 				"离开",
 			])
 			if pick == 0:
@@ -293,8 +293,7 @@ static func _enter_trial(map_host, s, branch: String) -> void:
 		return
 	var scr = _trial_script()
 	if scr == null:
-		var label := "树根活动副本" if branch == "root" else "树顶特殊挑战"
-		await say(map_host, [["诡异圣诞树", "%s正在布置中，敬请期待。" % label]])
+		await say(map_host, [["诡异圣诞树", "古树根须尚在沉睡，%s暂未开启。" % ("通道" if branch == "root" else "树顶路径")]])
 		return
 	var methods: Array = scr.get_script_method_list().map(func(m): return str(m.name))
 	if branch == "root" and methods.has(TRIAL_ROOT_METHOD):
@@ -311,7 +310,7 @@ static func _talk_santa(map_host, s) -> void:
 		return
 	if XXmas.in_grace(s):
 		await say(map_host, [
-			["圣诞老人", "嚯嚯，那棵古树已经枯萎啦。我还在这儿多留几天，手里的热红酒抓紧来换掉吧！想合成坐骑的话，去旁边的枯萎残树就行。"],
+			["圣诞老人", "嚯嚯，古树已枯，我再多留几日，手里的热红酒趁早换了吧！要合成坐骑，去旁边的枯萎残树便可。"],
 		])
 		await _santa_menu(map_host, s)
 		return
@@ -346,7 +345,7 @@ static func _run_welcome_gift(map_host, s) -> void:
 		return
 	var item: Dictionary = res.get("item", {})
 	var item_name := str(item.get("baseName", item.get("name", ""))).replace(XItemMarks.LOCK, "")
-	var msg := "获得见面礼：热红酒 ×%d" % int(res.get("wine", 0))
+	var msg := "获得见面礼：热红酒×%d" % int(res.get("wine", 0))
 	if item_name != "":
 		msg += "、「%s」" % item_name
 	map_host.toast(msg)
@@ -366,7 +365,7 @@ static func _santa_menu(map_host, s) -> void:
 			opts.append("合成「圣冬雪夜灵影」")
 			acts.append("craft")
 		if XXmas.welcome_gift_open(s):
-			opts.append("平安夜红袜提醒")
+			opts.append("平安夜红袜子提醒")
 			acts.append("remind")
 		opts.append("离开")
 		var pick := await choose(map_host, opts)
@@ -383,7 +382,7 @@ static func _santa_menu(map_host, s) -> void:
 				await _craft_flow(map_host, s, "圣诞老人", true)
 			"remind":
 				await say(map_host, [
-					["圣诞老人", "12 月 24 日 23:30 到 12 月 25 日 00:30 之间只要开着游戏（在地图、战斗或菜单里都算），记下资格后回到地图空闲时就会收到「圣诞老人的红袜子」哦！"],
+					["圣诞老人", "12 月 24 日 23:30 至 12 月 25 日 00:30 期间，只要保持游戏开启（地图、战斗或菜单中皆算），回到地图后便能收到「圣诞老人的红袜子」！"],
 				])
 
 
@@ -396,7 +395,7 @@ static func _pick_holly_trait(map_host, speaker: String, allow_cancel: bool) -> 
 	if allow_cancel:
 		opts.append("取消")
 		cancel_idx = opts.size() - 1
-	var pick := await choose(map_host, opts, ["\\n<%s>为「冬青棘环」选定一条永久特效（选后定死）：" % speaker], cancel_idx)
+	var pick := await choose(map_host, opts, ["\\n<%s>为「冬青棘环」择定一条永久特效（选定后不可更改）：" % speaker], cancel_idx)
 	if pick < 0 or pick >= XXmasShop.HOLLY_CHOICES.size():
 		return -1 if allow_cancel else 0
 	return pick
@@ -413,13 +412,13 @@ static func _shop_flow(map_host, s) -> void:
 			var status := "已拥有" if rem <= 0 else "%d 热红酒" % int(row.price)
 			opts.append("%s（%s）[%s]" % [str(row.name), str(row.slot), status])
 		opts.append("返回")
-		var pick := await choose(map_host, opts, ["\\n<圣诞老人>圣诞商店（当前热红酒：%d，每件限购 1）：" % XXmas.wine(s)])
+		var pick := await choose(map_host, opts, ["\\n<圣诞老人>圣诞商店（当前热红酒：%d，每件限购 1 件）：" % XXmas.wine(s)])
 		if pick < 0 or pick >= XXmasShop.SHOP_ITEMS.size():
 			return
 		var row: Dictionary = XXmasShop.SHOP_ITEMS[pick]
 		var key := str(row.key)
 		if XXmasShop.left(s, key) <= 0:
-			await say(map_host, [["圣诞老人", "「%s」你已经拿过啦，每件只能换一次。" % str(row.name)]])
+			await say(map_host, [["圣诞老人", "「%s」你已经换过了，每件只限兑换一次。" % str(row.name)]])
 			continue
 		await say(map_host, [["圣诞老人", "【%s】（%s）\n%s\n需要热红酒：%d" % [str(row.name), str(row.slot), str(row.desc), int(row.price)]]])
 		if not _host_ok(map_host):
@@ -444,17 +443,16 @@ static func _shop_flow(map_host, s) -> void:
 				"sold_out":
 					await say(map_host, [["圣诞老人", "这件装备已经换过了。"]])
 				"wine":
-					await say(map_host, [["圣诞老人", "热红酒还不够呢，去诡异圣诞树的树根多刷点再来吧！"]])
+					await say(map_host, [["圣诞老人", "热红酒还不够呢，去诡异圣诞树的树根多寻些再来吧！"]])
 				_:
 					await say(map_host, [["圣诞老人", "兑换未能完成，没有扣除热红酒。"]])
 
 
 static func _mount_label(s: XState, inst: Dictionary, idx: int) -> String:
 	var raw_name := str(inst.get("name", ""))
-	var iid := str(inst.get("instanceId", "#%d" % (idx + 1)))
 	var lock_tag := " [已锁定]" if XItemMarks.is_locked(s, inst) else ""
 	var aff_cnt := (inst.get("affixIds", []) as Array).size() if inst.get("affixIds") is Array else 0
-	return "%d. %s（%s，%d 词条）%s" % [idx + 1, raw_name.replace(XItemMarks.LOCK, ""), iid, aff_cnt, lock_tag]
+	return "%d. %s（%d 条词条）%s" % [idx + 1, raw_name.replace(XItemMarks.LOCK, ""), aff_cnt, lock_tag]
 
 
 ## 按来源重验当前阶段是否允许合成（R2 P3-2）：
@@ -470,7 +468,7 @@ static func _craft_open_for_source(s, is_santa: bool) -> bool:
 
 static func _say_santa_craft_closed(map_host, s) -> void:
 	if XXmas.in_grace(s):
-		await say(map_host, [["圣诞老人", "嚯嚯，古树已经枯萎啦，合成坐骑请去旁边的枯萎残树吧！"]])
+		await say(map_host, [["圣诞老人", "嚯嚯，古树已枯，合成坐骑请去旁边的枯萎残树！"]])
 	else:
 		await say(map_host, [["圣诞老人", "现在不能在我这儿合成「圣冬雪夜灵影」啦，去旁边的枯萎残树吧。"]])
 
@@ -499,7 +497,7 @@ static func _craft_flow(map_host, s, speaker: String, is_santa := false) -> void
 		for i in range(elks.size()):
 			opts.append(_mount_label(s, elks[i], i))
 		opts.append("取消")
-		var pick := await choose(map_host, opts, ["\\n<%s>请选择要消耗的「圣冬麋鹿王」具体实例：" % speaker])
+		var pick := await choose(map_host, opts, ["\\n<%s>请选择要消耗的「圣冬麋鹿王」：" % speaker])
 		if pick < 0 or pick >= elks.size() or not _host_ok(map_host):
 			return
 		if not _craft_open_for_source(s, santa_src):
@@ -515,7 +513,7 @@ static func _craft_flow(map_host, s, speaker: String, is_santa := false) -> void
 		for i in range(sleighs.size()):
 			opts.append(_mount_label(s, sleighs[i], i))
 		opts.append("取消")
-		var pick := await choose(map_host, opts, ["\\n<%s>请选择要消耗的「圣诞老人的雪橇」具体实例：" % speaker])
+		var pick := await choose(map_host, opts, ["\\n<%s>请选择要消耗的「圣诞老人的雪橇」：" % speaker])
 		if pick < 0 or pick >= sleighs.size() or not _host_ok(map_host):
 			return
 		if not _craft_open_for_source(s, santa_src):
@@ -526,7 +524,7 @@ static func _craft_flow(map_host, s, speaker: String, is_santa := false) -> void
 			return
 		chosen_sleigh = sleighs[pick]
 	var any_locked := XItemMarks.is_locked(s, chosen_elk) or XItemMarks.is_locked(s, chosen_sleigh)
-	var warn := "将消耗所选的「圣冬麋鹿王」与「圣诞老人的雪橇」，合成全新神话坐骑「圣冬雪夜灵影」（必带 3 条不重复随机混沌神话词缀；原词条、礼物雨与冬王威压不继承）。"
+	var warn := "将消耗所选的「圣冬麋鹿王」与「圣诞老人的雪橇」，合成为神话坐骑「圣冬雪夜灵影」（必带 3 条不重复随机混沌神话特效，不继承原词条及礼物雨、冬王威压）。"
 	if any_locked:
 		warn += "\n注意：所选坐骑当前处于锁定状态，确认合成将一并消耗。"
 	var confirm := await choose(map_host, ["确认合成", "取消"], ["\\n<%s>%s" % [speaker, warn]])
@@ -541,7 +539,7 @@ static func _craft_flow(map_host, s, speaker: String, is_santa := false) -> void
 		return
 	var res := XXmasShop.craft_spirit_mount(s, chosen_elk, chosen_sleigh, true)
 	if bool(res.get("ok", false)):
-		map_host.toast("合成成功：获得神话坐骑「圣冬雪夜灵影」！（已放入背包）")
+		map_host.toast("合成成功！获得神话坐骑「圣冬雪夜灵影」，已放入背包。")
 		await say(map_host, [[speaker, "星夜之影凝聚成型！「圣冬雪夜灵影」已收入背包。"]])
 	else:
 		await say(map_host, [[speaker, "合成未能完成，两只坐骑均已原样保留。"]])

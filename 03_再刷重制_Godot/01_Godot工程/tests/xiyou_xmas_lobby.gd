@@ -1098,7 +1098,7 @@ func _test_lobby_phases_and_in_map_rollover() -> void:
 	# 诡异圣诞树对话：首次记 tree_entered ＋ 触发 enter_tree 成就，选树根无 D 卡时给占位提示
 	var tree_txt := _join(await _talk(m1, XXmasLobby.TREE_EV, [0]))
 	check("lobby.tree.first_visit_and_placeholder", bool(XXmas.flag(XState.current, "tree_entered", false))
-		and ach_events.has("enter_tree") and tree_txt.contains("敬请期待"), tree_txt)
+		and ach_events.has("enter_tree") and tree_txt.contains("暂未开启"), tree_txt)
 
 	# 2.3 在图跨段自动刷新：不换图，直接跨到 12-24 → 木牌 86 消失、圣诞老人 85 出现
 	XXmas.TODAY_OVERRIDE = "2026-12-24"

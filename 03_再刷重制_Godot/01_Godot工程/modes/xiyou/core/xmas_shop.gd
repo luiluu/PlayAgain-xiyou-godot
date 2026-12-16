@@ -38,13 +38,13 @@ static var _ach_listener_override: Callable = Callable()
 ## 冬青棘环（8206）领时四选一定死（v0.6 第三节、接口审 §3.2）
 const HOLLY_CHOICES := [
 	{"key": "coal_toss", "name": "煤块投掷", "state_id": XXmas.STATE_HOLLY_BASE + 0,
-		"desc": "攻击时有几率掷出滚烫煤块，追加一段火焰伤害。"},
+		"desc": "每 3 回合末向随机敌人掷出煤块，造成穿戴者最大生命 15% 的固定伤害。"},
 	{"key": "hearth_warmth", "name": "暖炉余温", "state_id": XXmas.STATE_HOLLY_BASE + 1,
-		"desc": "每回合沐浴炉火余温，回复一定生命与魔法。"},
+		"desc": "每 3 回合末为生命比例最低的存活队员回复 15% 最大生命。"},
 	{"key": "candy_stash", "name": "偷塞糖果", "state_id": XXmas.STATE_HOLLY_BASE + 2,
-		"desc": "战斗中随机为队友塞进糖果，赋予随机增益。"},
+		"desc": "开战时我方全体获得 10% 最大生命护盾。"},
 	{"key": "vortex_tentacle", "name": "漩涡触角", "state_id": XXmas.STATE_HOLLY_BASE + 3,
-		"desc": "借来异化之力换取强效增幅，但物理防御降低 20%。"},
+		"desc": "普攻命中时有 12% 几率使目标本回合物防降低 20%。"},
 ]
 
 ## 圣诞商店 12 件装备目录（每件限购 1；价格为暂定默认，待终表可单处微调；quality 为旧 0～15 档：6=传说、8=不朽、15=神话）
@@ -52,11 +52,11 @@ const SHOP_ITEMS := [
 	{"key": "weapon:4101", "kind": "weapon", "base": XXmas.WEAPON_TREE, "name": "天灾圣诞树",
 		"slot": "武器", "etype": 1, "req_level": 70, "quality": 8, "price": 300, "limit": 1,
 		"art": "item_weapon_tree.png",
-		"desc": "70 级不朽武器。挂灯满三盏引爆全体自然／寒冰伤害，并将穿戴者伤害与身上装备属性增伤同化为自然／寒冰（与圣诞老人的礼物袋互斥）。"},
+		"desc": "70 级不朽武器。挂灯满三盏引爆全体自然／寒冰伤害，并将穿戴者伤害与身上装备属性增伤同化为自然／寒冰（不可与圣诞老人的礼物袋同时装备）。"},
 	{"key": "weapon:4102", "kind": "weapon", "base": XXmas.WEAPON_GIFT_BAG, "name": "圣诞老人的礼物袋",
 		"slot": "武器", "etype": 1, "req_level": 50, "quality": 6, "price": 120, "limit": 1,
 		"art": "item_weapon_gift_bag.png",
-		"desc": "50 级传说武器（圣诞老人套装件）。装满沉甸甸的节礼，与天灾圣诞树互斥。"},
+		"desc": "50 级传说武器（圣诞老人套装件）。装满沉甸甸的节礼，不可与天灾圣诞树同时装备。"},
 	{"key": "armor:8201", "kind": "armor", "base": XXmas.ARMOR_HAT, "name": "圣诞老人的帽子",
 		"slot": "头部", "etype": 3, "req_level": 50, "quality": 6, "price": 100, "limit": 1,
 		"art": "item_armor_hat.png",
@@ -80,7 +80,7 @@ const SHOP_ITEMS := [
 	{"key": "armor:8206", "kind": "armor", "base": XXmas.ARMOR_HOLLY_RING, "name": "冬青棘环",
 		"slot": "项链", "etype": 9, "req_level": 50, "quality": 6, "price": 100, "limit": 1,
 		"art": "item_armor_holly_ring.png",
-		"desc": "50 级传说项链。领取时从煤块投掷／暖炉余温／偷塞糖果／漩涡触角四条特效中择一定死。"},
+		"desc": "50 级传说项链。领取时从煤块投掷、暖炉余温、偷塞糖果、漩涡触角中择定一条，选后不可更改。"},
 	{"key": "armor:8207", "kind": "armor", "base": XXmas.ARMOR_FROST_BELL, "name": "冻铃",
 		"slot": "戒指", "etype": 10, "req_level": 50, "quality": 6, "price": 100, "limit": 1,
 		"art": "item_armor_frost_bell.png",
@@ -108,7 +108,7 @@ const SPECIAL_GEAR_META := {
 	"armor:8216": {"kind": "armor", "base": XXmas.ARMOR_STOCKING, "name": "圣诞老人的红袜子",
 		"slot": "神武", "etype": 17, "atype": 12, "req_level": 0, "quality": 8,
 		"art": "item_armor_stocking.png",
-		"desc": "不朽神武。袜中藏珍（随穿戴者 1／35／60 级开启 1～3 格吸取装备特效）；平安夜（每场全队一次替致命伤留 1 血并全队回半血）。"},
+		"desc": "不朽神武。袜中藏珍：按穿戴者 1／35／60 级开启 1～3 格吸取装备特效；平安夜：每场战斗全队一次，抵挡致命伤（留 1 点生命）并使全队回复 50% 生命。"},
 }
 
 

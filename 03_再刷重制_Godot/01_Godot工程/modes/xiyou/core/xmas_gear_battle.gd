@@ -690,7 +690,7 @@ static func battle_setup(logic) -> Array:
 				affected.append(e)
 		if not affected.is_empty():
 			logs.append({"type": "xmas_bell_slow", "user": bell_holder, "targets": affected, "state": XXmas.STATE_BELL_SLOW})
-			logs.append({"type": "battle_text", "text": "【冻铃】%s 摇响冻铃，敌方全体敏捷降低！" % bell_holder.display_name()})
+			logs.append({"type": "battle_text", "text": "【冻铃】%s 轻摇寒铃，敌方全体敏捷降低！" % bell_holder.display_name()})
 	if candy_holder != null:
 		var shielded: Array = []
 		for a in alive_party:
@@ -740,7 +740,7 @@ static func turn_begin(logic) -> Array:
 		ax.param_refresh()
 		st.ginger_used[ax] = true
 		logs.append({"type": "xmas_ginger_revive", "target": ax, "hp": ax.hp})
-		logs.append({"type": "battle_text", "text": "【姜饼人】%s 化作饼干复原，以 %d 生命重返战场！" % [ax.display_name(), int(ax.hp)]})
+		logs.append({"type": "battle_text", "text": "【姜饼人】甜香弥散，%s 以 %d 点生命重返战场！" % [ax.display_name(), int(ax.hp)]})
 	return logs
 
 
@@ -789,7 +789,7 @@ static func after_apply(logic, u: XBattler, skill: Dictionary, t: XBattler, r: D
 			st.extra_depth = maxi(0, int(st.get("extra_depth", 1)) - 1)
 			var entry := {"type": "xmas_lantern_burst", "user": ax, "origin": enemy, "hits": hits}
 			logs.append(entry)
-			logs.append({"type": "battle_text", "text": "【挂灯】三盏挂灯轰然炸裂，霜木寒光席卷敌阵！"})
+			logs.append({"type": "battle_text", "text": "【挂灯】三盏寒灯轰然炸裂，霜木寒光席卷敌阵！"})
 		else:
 			if enemy.is_alive():
 				st.lanterns[enemy] = cur
@@ -819,13 +819,13 @@ static func after_apply(logic, u: XBattler, skill: Dictionary, t: XBattler, r: D
 	if has_gear(ax, "armor", XXmas.ARMOR_SNOW_GLOVES) and enemy.is_alive():
 		if _try_add_state(enemy, STATE_SNOW_FREEZE, logic, SNOW_GLOVES_FREEZE_CHANCE, "snow_freeze"):
 			logs.append({"type": "xmas_snow_freeze", "user": ax, "target": enemy, "state": STATE_SNOW_FREEZE})
-			logs.append({"type": "battle_text", "text": "【雪绒护手】%s 被寒霜冻住了！" % enemy.display_name()})
+			logs.append({"type": "battle_text", "text": "【雪绒护手】%s 陷入寒霜冰冻！" % enemy.display_name()})
 
 	# 4. 冬青棘环·漩涡触角（holly=3）：普攻 12% 几率让目标本回合物防 -20%
 	if enemy.is_alive() and ax.is_attack(skill) and holly_choices_of(ax).has(3):
 		if _try_add_state(enemy, STATE_HOLLY_VORTEX_DEF, logic, HOLLY_VORTEX_CHANCE, "holly_vortex"):
 			logs.append({"type": "xmas_holly_vortex", "user": ax, "target": enemy, "state": STATE_HOLLY_VORTEX_DEF})
-			logs.append({"type": "battle_text", "text": "【漩涡触角】%s 物防下降！" % enemy.display_name()})
+			logs.append({"type": "battle_text", "text": "【漩涡触角】触角缠绕，%s 物防降低！" % enemy.display_name()})
 
 	if not logs.is_empty():
 		var prev: Array = r.get("xmas_logs", [])
@@ -885,7 +885,7 @@ static func turn_end(logic) -> Array:
 		var gained := target.hp - before
 		if gained > 0.0:
 			logs.append({"type": "xmas_ginger_heal", "user": a, "target": target, "heal": gained})
-			logs.append({"type": "battle_text", "text": "【姜饼人】为 %s 回复了 %d 点生命！" % [target.display_name(), int(gained)]})
+			logs.append({"type": "battle_text", "text": "【姜饼人】%s 受到姜饼人照料，回复了 %d 点生命！" % [target.display_name(), int(gained)]})
 
 	# 2. 冬青棘环每 3 回合周期效果：煤块投掷(0)／暖炉余温(1)
 	var cur_turn := int(logic.turn)
@@ -904,7 +904,7 @@ static func turn_end(logic) -> Array:
 					st.extra_depth = maxi(0, int(st.get("extra_depth", 1)) - 1)
 					if not res.is_empty():
 						logs.append({"type": "xmas_holly_coal", "user": a, "hit": res})
-						logs.append({"type": "battle_text", "text": "【煤块投掷】%s 向 %s 砸出滚烫煤块！" % [a.display_name(), foe.display_name()]})
+						logs.append({"type": "battle_text", "text": "【煤块投掷】%s 朝 %s 掷出滚烫炭块！" % [a.display_name(), foe.display_name()]})
 			if choices.has(1):
 				var healable := alive_party.filter(func(m): return not _is_heal_blocked(m))
 				if not healable.is_empty():
