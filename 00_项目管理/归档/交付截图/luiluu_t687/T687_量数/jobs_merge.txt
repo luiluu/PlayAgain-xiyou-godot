@@ -1,0 +1,8 @@
+mg_jinran_X	复核_合并后/jinran_X	res://tests/virtual_player/t687_recount_bench.tscn	--templates=X	--floors=31,32,33,34,35,36	--teams=1	--seeds=1	--max-turns=25	--modes=jinran	--out-dir={DIR}	--tag=X
+mg_jinran_A	复核_合并后/jinran_A	res://tests/virtual_player/t687_recount_bench.tscn	--templates=A	--floors=31,32,33,34,35,36	--teams=1	--seeds=1	--max-turns=35	--modes=jinran	--out-dir={DIR}	--tag=A
+mg_jinran_B	复核_合并后/jinran_B	res://tests/virtual_player/t687_recount_bench.tscn	--templates=B	--floors=31,32,33,34,35,36	--teams=1	--seeds=1	--max-turns=25	--modes=jinran	--out-dir={DIR}	--tag=B
+mg_jinran_C	复核_合并后/jinran_C	res://tests/virtual_player/t687_recount_bench.tscn	--templates=C	--floors=31,32,33,34,35,36	--teams=3	--seeds=1	--max-turns=25	--modes=jinran	--out-dir={DIR}	--tag=C
+mg_jinran_D	复核_合并后/jinran_D	res://tests/virtual_player/t687_recount_bench.tscn	--templates=D	--floors=31,32,33,34,35,36	--teams=1	--seeds=1	--max-turns=25	--modes=jinran	--out-dir={DIR}	--tag=D
+mg_dummy	复核_合并后/dummy	res://tests/virtual_player/t687_full_dummy.tscn	--ids=178,13,26,12,163,176,162,70,28,180	--seeds=3	--out={OUT}.json
+mg_peak0	复核_合并后/peak_cap0	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=107,162,182,180,28,120,175,123,18	--book-build=lianyu	--noisy	--seed=1	--cap-nine=0	--force-all-tiers	--out={OUT}.json
+mg_peak1	复核_合并后/peak_cap1	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=107,162,182,180,28,120,175,123,18	--book-build=lianyu	--noisy	--seed=1	--cap-nine=1	--force-all-tiers	--out={OUT}.json
