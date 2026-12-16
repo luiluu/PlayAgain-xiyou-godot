@@ -326,6 +326,7 @@ static func commit(logic, r: Dictionary) -> void:
 			continue
 		pity[key] = 0
 		XXmas.record_history(s, HISTORY_MOUNTS, int(p.id))
+		XXmasAchievements.on_mount_obtained(s, int(p.id))  # xmas-integ：I 卡驯鹿成群（真入包才算）
 		(m.granted as Array).append(int(p.id))
 		if XTestMode.enabled():
 			print("[XTestMode] T800 圣诞坐骑：%s 掉落（%s，保底计数 %d → 0）" % [str(inst.get("name", "")), "保底" if bool(p.pity) else "自然", int(p.before)])
