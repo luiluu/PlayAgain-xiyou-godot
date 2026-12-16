@@ -55,9 +55,9 @@
   - 圣诞活动（7 项）：`xiyou_xmas_core`（59/59）、`xiyou_xmas_gear`（88/88）、`xiyou_xmas_rewards`（86/86）、`xiyou_xmas_lobby`（172/172）、`xiyou_xmas_achievements`（81/81）、`xiyou_xmas_gear_battle`（65/65）、`xiyou_xmas_mount_battle`（90/90）
   - 存档／新界面／数据校验（9 项）：`xiyou_autosave`（10/10）、`xiyou_save_events`（31/31）、`xiyou_save_slim`（126/126）、`xiyou_tianqi_save`（82/82）、`xiyou_ui_skin_2c`（181/181）、`xiyou_ui_skin_5c`（88/88）、`xiyou_ui_skin_shop`（124/124）、`xiyou_json_cache`（106/106）、`xiyou_tianqi_balance`（99/99）
 - **三屏真机渲染截图（均已逐张目视复核，零裁切零重叠）**：
-  - 16:9（1280×720）：[16x9_t1.png](../归档/交付截图/luiluu_t823/16x9_t1.png)、[16x9_t2.png](../归档/交付截图/luiluu_t823/16x9_t2.png)、[16x9_t3.png](../归档/交付截图/luiluu_t823/16x9_t3.png)（含多件同出紧凑附列）、[16x9_t4.png](../归档/交付截图/luiluu_t823/16x9_t4.png)（副标题仅「坐骑」）、[16x9_hangup.png](../归档/交付截图/luiluu_t823/16x9_hangup.png)
-  - 20:9（1600×720）：[20x9_t1.png](../归档/交付截图/luiluu_t823/20x9_t1.png)、[20x9_t2.png](../归档/交付截图/luiluu_t823/20x9_t2.png)、[20x9_t3.png](../归档/交付截图/luiluu_t823/20x9_t3.png)、[20x9_t4.png](../归档/交付截图/luiluu_t823/20x9_t4.png)、[20x9_hangup.png](../归档/交付截图/luiluu_t823/20x9_hangup.png)
-  - 手机竖屏（720×1280，移动端 50% 半粒子）：[portrait_t1.png](../归档/交付截图/luiluu_t823/portrait_t1.png)、[portrait_t2.png](../归档/交付截图/luiluu_t823/portrait_t2.png)、[portrait_t3.png](../归档/交付截图/luiluu_t823/portrait_t3.png)、[portrait_t4.png](../归档/交付截图/luiluu_t823/portrait_t4.png)、[portrait_hangup.png](../归档/交付截图/luiluu_t823/portrait_hangup.png)
+  - 16:9（1280×720）：`00_项目管理/归档/交付截图/luiluu_t823/16x9_t1.png`、`00_项目管理/归档/交付截图/luiluu_t823/16x9_t2.png`、`00_项目管理/归档/交付截图/luiluu_t823/16x9_t3.png`（含多件同出紧凑附列）、`00_项目管理/归档/交付截图/luiluu_t823/16x9_t4.png`（副标题仅「坐骑」）、`00_项目管理/归档/交付截图/luiluu_t823/16x9_hangup.png`
+  - 20:9（1600×720）：`00_项目管理/归档/交付截图/luiluu_t823/20x9_t1.png`、`00_项目管理/归档/交付截图/luiluu_t823/20x9_t2.png`、`00_项目管理/归档/交付截图/luiluu_t823/20x9_t3.png`、`00_项目管理/归档/交付截图/luiluu_t823/20x9_t4.png`、`00_项目管理/归档/交付截图/luiluu_t823/20x9_hangup.png`
+  - 手机竖屏（720×1280，移动端 50% 半粒子）：`00_项目管理/归档/交付截图/luiluu_t823/portrait_t1.png`、`00_项目管理/归档/交付截图/luiluu_t823/portrait_t2.png`、`00_项目管理/归档/交付截图/luiluu_t823/portrait_t3.png`、`00_项目管理/归档/交付截图/luiluu_t823/portrait_t4.png`、`00_项目管理/归档/交付截图/luiluu_t823/portrait_hangup.png`
 
 ## 待交叉核查
 
@@ -65,4 +65,4 @@
 
 ## 本分支提交
 
-- 见本分支最新提交（T823 稀有掉落像素特效全游接入、三屏截图与交付单）。
+- `373560564`：T823 稀有掉落像素特效全游接入、三屏截图与交付单初稿；随附本提交修正交付单截图路径格式。
