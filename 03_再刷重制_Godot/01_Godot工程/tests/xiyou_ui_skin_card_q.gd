@@ -336,14 +336,15 @@ func _clothes() -> void:
 	var sk := p.skin
 	check("cl.gate.tianqi_builds", sk != null and not p.cat_win.visible and not p.list_win.visible and not p.status_win.visible and not p.bottom_win.visible)
 	check("cl.enter_on_category", p.mode == "category" and p.category == 0 and sk.focus == "ring")
-	# 分类 8 档 → 环上 8 个球；环心「N / M 已解锁」
-	check("cl.ring_8", sk.ring.items.size() == 8 and sk.ring.items.map(func(c): return c.name) == Array(XChangeClothes.CATEGORIES), sk.ring.items.size())
+	# 分类（T825 天启篇收为 4 球：史诗／不朽／神话／典藏）；环心「N / M 已解锁」
+	var cats := XChangeClothes.categories()
+	check("cl.ring_4", sk.ring.items.size() == cats.size() and sk.ring.items.size() == 4 and sk.ring.items.map(func(c): return c.name) == cats, sk.ring.items.size())
 	check("cl.ring_orb_52", is_equal_approx(sk.ring.orb_radius * 2.0, 52.0))
 	check("cl.ring_glyphs", sk.ring.items.all(func(c): return str(c.get("glyph", "")) == ("朽" if str(c.name) == "不朽" else str(c.name).left(1))), sk.ring.items)
 	var tot := XSkinChangeClothesPage.totals()
 	var have := 0
 	var all := 0
-	for k in 8:
+	for k in cats.size():
 		for e in XChangeClothes.list(k):
 			all += 1
 			have += 1 if XChangeClothes.unlocked(int(e.id)) else 0
@@ -365,7 +366,7 @@ func _clothes() -> void:
 	var cd := sk.card_data()
 	var e0: Dictionary = p.data[0]
 	var how := XChangeClothes.source_text(e0).trim_prefix("获得途径：")
-	check("cl.card_fields", cd.subtitle == "%s · %s" % [XChangeClothes.CATEGORIES[0], "已解锁" if XChangeClothes.unlocked(int(e0.id)) else "未解锁"]
+	check("cl.card_fields", cd.subtitle == "%s · %s" % [cats[0], "已解锁" if XChangeClothes.unlocked(int(e0.id)) else "未解锁"]
 		and str(cd.sections).contains("获取方式") and str(cd.sections).contains(how) and cd.buttons.size() == 2 and cd.buttons[0].text == "换上" and cd.buttons[1].text == "还原形象", cd)
 	check("cl.wear_grey_in_category", cd.buttons[0].disabled)
 	await shots("clothes")
@@ -428,7 +429,7 @@ func _clothes() -> void:
 		# 本档全解锁了：换一档找未解锁项（不再静默跳过）
 		act(p, "ui_cancel")
 		var other := -1
-		for k in 8:
+		for k in cats.size():
 			for e in XChangeClothes.list(k):
 				if not XChangeClothes.unlocked(int(e.id)):
 					other = k
@@ -461,7 +462,7 @@ func _clothes() -> void:
 	check("cl.button_restore", s.player_costume.is_empty())
 	# 满：条目最多的一档（一屏放不下、翻页件），多解锁几个
 	var big := 0
-	for k in 8:
+	for k in cats.size():
 		if XChangeClothes.list(k).size() > XChangeClothes.list(big).size():
 			big = k
 	act(p, "ui_cancel")
@@ -487,7 +488,7 @@ func _clothes() -> void:
 	act(p, "ui_cancel")
 	check("cl.cancel_to_category", p.mode == "category" and p.index == -1 and closed[0] == 0, [p.mode, p.index, closed[0]])
 	act(p, "ui_down")
-	check("cl.category_moves", p.category == 1 and sk.ring.index == 1 and sk.list_title == XChangeClothes.CATEGORIES[1] and p.shown_category == 1, [p.category, sk.list_title])
+	check("cl.category_moves", p.category == 1 and sk.ring.index == 1 and sk.list_title == cats[1] and p.shown_category == 1, [p.category, sk.list_title])
 	act(p, "ui_cancel")
 	check("cl.cancel_closes", closed[0] == 1)
 	p.queue_free()

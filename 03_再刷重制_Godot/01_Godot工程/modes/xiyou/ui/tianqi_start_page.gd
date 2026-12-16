@@ -861,7 +861,11 @@ func _group_head(title: String, sub: String, pos: Vector2) -> void:
 func _actor_card(id: int, i: int) -> Panel:
 	var rec := XDB.rec("Actors", id)
 	var tier := XTianqiSkills.tier_of(id, true)
-	var p := _panel(Rect2(0, 0, ACTOR_W, ACTOR_H), XUiSkin.GOLD if tier == XTier.SUPER else Color(0, 0, 0, 0))
+	var old_tc := XUiSkin.TEXT_2 if tier == XTier.WEAK else XUiSkin.MP if tier == XTier.STRONG else XUiSkin.GOLD
+	var tc := XTianqiActorQuality.skin_color_for_tier(tier, old_tc, true)
+	var border := Color(tc, 1.0 if tier == XTier.SUPER else (0.82 if tier == XTier.STRONG else 0.65)) if XTianqiActorQuality.on(null, true) \
+		else (XUiSkin.GOLD if tier == XTier.SUPER else Color(0, 0, 0, 0))
+	var p := _panel(Rect2(0, 0, ACTOR_W, ACTOR_H), border)
 	p.name = "TianqiActor%d" % i
 	var nm := XTextFix.actor_name_in(id, true, str(rec.get("name", "")))  # 标题态也按天启篇取名（T562 P2-1）
 	p.set_meta("actor_id", id)
@@ -884,7 +888,6 @@ func _actor_card(id: int, i: int) -> Panel:
 		kl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		kl.clip_text = true
 		p.add_child(_at(kl, Vector2(12, 188), Vector2(w - 24, 24)))
-	var tc := XUiSkin.TEXT_2 if tier == XTier.WEAK else XUiSkin.MP if tier == XTier.STRONG else XUiSkin.GOLD
 	var chip := _chip(tier, tc, XUiSkin.fs(15))
 	p.add_child(chip)
 	chip.position = Vector2((w - chip.get_combined_minimum_size().x) / 2.0, 220)
