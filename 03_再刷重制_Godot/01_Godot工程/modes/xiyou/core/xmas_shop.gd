@@ -268,7 +268,7 @@ static func roll_chaos_affixes(s: XState, count := 3) -> Array:
 	return picked
 
 
-## 校验并加固圣诞装备实例的共同约束：零卖价、PushDct 绑定、默认锁定、冬青棘环固定词条键
+## 校验并加固圣诞装备实例的共同约束：零卖价、去掉旧 PushDct、默认锁定、冬青棘环固定词条键、见面礼专用标记
 static func _finalize_xmas_instance(s: XState, inst: Dictionary, kind: String, base_id: int, opts: Dictionary = {}) -> Dictionary:
 	if inst.is_empty():
 		return {}
@@ -280,7 +280,7 @@ static func _finalize_xmas_instance(s: XState, inst: Dictionary, kind: String, b
 	if not (inst.get("meta") is Dictionary):
 		inst["meta"] = {}
 	var meta: Dictionary = inst["meta"]
-	meta[XXmas.PUSH_DCT] = true
+	meta.erase(XXmas.PUSH_DCT)
 	if kind == "armor" and base_id == XXmas.ARMOR_HOLLY_RING:
 		# xmas-integ：只写 T798／T801 读的 meta.xmas_holly（0～3 整数），不再写旧的 xmas_holly_trait／name／state
 		var hidx := holly_index(opts.get("holly", -1))
@@ -290,6 +290,8 @@ static func _finalize_xmas_instance(s: XState, inst: Dictionary, kind: String, b
 		inst["etypeId"] = 16
 		meta["quality"] = 15
 		meta["ici"] = 15
+	if str(opts.get("source", "")) == "xmas_welcome_gift" or bool(opts.get("welcome_gift", false)):
+		XXmasGear.mark_welcome_gift(inst)
 	if not XItemMarks.is_locked(s, inst):
 		XItemMarks.toggle_lock(s, inst)
 	return inst
@@ -309,14 +311,12 @@ static func _fallback_template(kind: String, base_id: int) -> Dictionary:
 	var note_lines := [
 		"<quality:%d>" % q,
 		"<ici:%d>" % q,
-		"<%s>" % XXmas.PUSH_DCT,
 	]
 	if req_lv > 0:
 		note_lines.append("<req_level:%d>" % req_lv)
 	var meta := {
 		"quality": q,
 		"ici": q,
-		XXmas.PUSH_DCT: true,
 	}
 	if req_lv > 0:
 		meta["req_level"] = str(req_lv)

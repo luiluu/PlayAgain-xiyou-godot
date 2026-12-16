@@ -455,7 +455,9 @@ func _pages50() -> void:
 			check("wh_skin_off_unchanged", wh.list_pager == null and wh.list_rows() == XWarehouseScene.ROWS, wh.list_rows())
 		wh.queue_free()
 		await frames(2)
-		# --- 星耀仓库（两列；注入 40 件装备）
+		# --- 星耀仓库（两列；注入 40 件装备；测旧窗 T050 翻页件，关 T810 增强）
+		var prev_sw_enh := XStarWarehouseScene.ENHANCED
+		XStarWarehouseScene.ENHANCED = false
 		var sw := XStarWarehouseScene.new()
 		add_child(sw)
 		await frames(3)
@@ -472,6 +474,7 @@ func _pages50() -> void:
 		else:
 			check("sw_skin_off_unchanged", sw.list_pager == null and sw.list_rows() == XStarWarehouseScene.ROWS, sw.list_rows())
 		sw.queue_free()
+		XStarWarehouseScene.ENHANCED = prev_sw_enh
 		await frames(2)
 		# --- 制作
 		var cr := XCraftingScene.new()
