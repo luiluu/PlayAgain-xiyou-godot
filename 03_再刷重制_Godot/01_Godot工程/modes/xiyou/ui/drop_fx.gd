@@ -36,6 +36,7 @@ static var _rules_tianqi: Dictionary = {}
 static var _rules_loaded := false
 static var _icon_img_cache: Dictionary = {}
 static var _atlas_img_cache: Dictionary = {}
+static var _pending_mount: XDropFx = null
 
 ## 状态跟踪（抑制范围、批量缓冲、战斗缓冲、直接入包微合并）
 static var _suppress_depth := 0
@@ -637,12 +638,16 @@ static func emit_drop(s, item: Dictionary, ctx := {}) -> void:
 	var tier := classify(item, s, ctx)
 	if tier <= 0:
 		return
+	if XMainThread.defer(XDropFx.emit_drop.bind(s, item, ctx)):
+		return
 	var hangup := s != null and XHangUp.is_active(s)
 	var non_manual := _is_non_manual(s, hangup, false)
 	_play_merged(s, [{"item": item, "tier": tier}], str(ctx.get("source", "direct")), hangup, null, non_manual)
 
 
 static func _queue_direct(s, item: Dictionary, tier: int, source: String) -> void:
+	if XMainThread.defer(XDropFx._queue_direct.bind(s, item, tier, source)):
+		return
 	_append_unique_entry(_direct_items, item, tier)
 	var node := ensure()
 	if node == null:
@@ -715,10 +720,22 @@ static func ensure(host: Node = null) -> XDropFx:
 	if tree == null or tree.root == null:
 		return null
 	var node := tree.root.get_node_or_null("XDropFx") as XDropFx
-	if node == null:
-		node = XDropFx.new()
-		node.name = "XDropFx"
+	if node != null:
+		_pending_mount = null
+		return node
+	if _pending_mount != null and is_instance_valid(_pending_mount):
+		if not _pending_mount.is_inside_tree() and tree.root.is_node_ready():
+			tree.root.add_child(_pending_mount)
+			_pending_mount = null
+		return tree.root.get_node_or_null("XDropFx") as XDropFx if _pending_mount == null else _pending_mount
+	node = XDropFx.new()
+	node.name = "XDropFx"
+	if tree.root.is_node_ready():
 		tree.root.add_child(node)
+	else:
+		# _ready 建树期延迟挂载，避免 Parent node is busy setting up children 报错与孤儿节点
+		_pending_mount = node
+		tree.root.add_child.call_deferred(node)
 	return node
 
 
@@ -943,7 +960,14 @@ func _init() -> void:
 	set_process_input(false)
 
 
+func _enter_tree() -> void:
+	if _pending_mount == self:
+		_pending_mount = null
+
+
 func _exit_tree() -> void:
+	if _pending_mount == self:
+		_pending_mount = null
 	_restore_bgm_immediate()
 
 
@@ -1006,7 +1030,7 @@ func _start_presentation(tier: int, item: Dictionary, extras: Array, mode: int, 
 	visible = true
 	stage.mouse_filter = Control.MOUSE_FILTER_STOP if tier == 4 else Control.MOUSE_FILTER_IGNORE
 	set_process(true)
-	set_process_input(tier >= 2)
+	set_process_input(tier == 4)
 	_step_audio_cues()
 	stage.queue_redraw()
 
@@ -1050,14 +1074,15 @@ func _input(event: InputEvent) -> void:
 	if not _active:
 		if _dismiss_swallow_until_ms > 0 and Time.get_ticks_msec() <= _dismiss_swallow_until_ms:
 			if event is InputEventScreenTouch or event is InputEventMouseButton or event is InputEventKey or event is InputEventJoypadButton:
-				get_viewport().set_input_as_handled()
+				XKeyMap.handled(self)
+		return
+	if _tier != 4:
 		return
 	var is_pointer_or_btn := (event is InputEventKey) or (event is InputEventMouseButton) or (event is InputEventScreenTouch) or (event is InputEventJoypadButton)
 	if not is_pointer_or_btn:
 		return
-	# 第 4 档停住期间：无论按下还是抬起都整次吃掉，不漏出到下层界面
-	if _tier == 4:
-		get_viewport().set_input_as_handled()
+	# 第 4 档停住期间：无论按下还是抬起都整次吃掉，不漏出到下层界面（走 XKeyMap.handled 防空视口）
+	XKeyMap.handled(self)
 	var pressed := false
 	if event is InputEventKey and event.pressed and not event.echo:
 		pressed = true
@@ -1069,12 +1094,8 @@ func _input(event: InputEvent) -> void:
 		pressed = true
 	if not pressed:
 		return
-	if _tier == 4:
-		var fast_key: bool = (event is InputEventKey and (event as InputEventKey).keycode == KEY_PAGEDOWN) or event.is_action_pressed("ui_page_down")
-		if _t >= _can_skip_at or fast_key:
-			confirm_dismiss()
-	elif _tier >= 2 and _t >= _can_skip_at:
-		get_viewport().set_input_as_handled()
+	var fast_key: bool = (event is InputEventKey and (event as InputEventKey).keycode == KEY_PAGEDOWN) or event.is_action_pressed("ui_page_down")
+	if _t >= _can_skip_at or fast_key:
 		confirm_dismiss()
 
 
@@ -1127,7 +1148,7 @@ func _finish_presentation(suppress_queue := false) -> void:
 func _process(_delta: float) -> void:
 	if _debug_frozen:
 		return
-	# P2-3：检测切场景时兜底立刻恢复 BGM（无论正在压低还是半路回升）
+	# P2-3：检测切场景时兜底立刻恢复 BGM，并清掉上一个场景残留的演出避免带进新场景／标题页
 	var tree := get_tree()
 	if tree != null:
 		var cur_sid := tree.current_scene.get_instance_id() if tree.current_scene != null else 0
@@ -1135,8 +1156,9 @@ func _process(_delta: float) -> void:
 			_last_scene_id = cur_sid
 			if _bgm_duck_active or _bgm_restoring:
 				_restore_bgm_immediate()
-			if _active and _tier == 4:
+			if _active:
 				_pending_t4_queue.clear()
+				_pending_low_entries.clear()
 				_finish_presentation(true)
 		elif _last_scene_id == 0 and cur_sid != 0:
 			_last_scene_id = cur_sid
@@ -1443,8 +1465,8 @@ class FxCanvas extends Control:
 		var oc := Color(outline_col.r, outline_col.g, outline_col.b, col.a * outline_col.a)
 		for o: Vector2 in [Vector2(-thick, 0), Vector2(thick, 0), Vector2(0, -thick), Vector2(0, thick),
 				Vector2(-thick, -thick), Vector2(thick, -thick), Vector2(-thick, thick), Vector2(thick, thick), Vector2(0, thick + 2.0)]:
-			draw_string(f, p + o, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, oc)
-		draw_string(f, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+			XUiSkin.ds(self, f, p + o, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, oc)
+		XUiSkin.ds(self, f, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 
 	func _draw_pixel_rect_border(rect: Rect2, fill: Color, border: Color, bw := 2.0) -> void:
 		var r := Rect2(px(rect.position.x), px(rect.position.y), px(rect.size.x), px(rect.size.y))
