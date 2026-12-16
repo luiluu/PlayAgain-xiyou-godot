@@ -5,19 +5,19 @@
 
 ## 盘点表（进度账 v1.6 缺口表 #1、#3、#4，部件 15）
 
-查重结论：`git log` 与 `content/` 核实，此前仅 `dev.480` 接过四骑士 4 张全身立绘（`content/tianqi/knight_*.png`，选线竖卡）与 `dev.445`/标题接入过启动动画 `tianqi_intro_v8.ogv` 和标题睁眼程序占位帧 `content/title/eye_0..6.png`；四骑士战斗图与拆件、天启之眼五层拆分、羔羊正式图均无人接过。
+查重结论：`git log` 与 `content/` 核实，此前仅 `dev.480` 接过四骑士 4 张全身立绘（`content/tianqi/knight_*.png`，选线竖卡）与 `dev.445`/标题接入过启动动画 `tianqi_intro_v8.ogv` 和标题睁眼程序占位帧（`content/title/` 下 `eye_0.png`～`eye_6.png`）；四骑士战斗图与拆件、天启之眼五层拆分、羔羊正式图均无人接过。
 
 | 缺口项 | 子项 | 源目录现状（`新美术/Tianqi*_v1` 或私密仓） | 游戏 `content/` 现状（本单前 → 本单后） | 定稿状态与去向 |
 | --- | --- | --- | --- | --- |
 | 1. 四骑士立绘 | T13 勇者／T14 饥荒三阶／T15 莉co 洛丽塔／T16 混子大盾 v2 | 4 张透明母版 1024×1536 均在源目录（最新造型，含莉co 粉紫洛丽塔 T15 v1） | 已进 `content/tianqi/knight_{death,famine,war,plague}.png`（512×768），`XTianqiLineCards` 通关露立绘、未通关显剪影 → 本单实机复核正常，未改动 | 源索引记「待看稿」，需 Kyo 确认立绘是否定稿（注：旧账「缺莉co定稿」已过时） |
-| 1. 四骑士战斗图与拆件 | 战争骑士·莉co（T11） | `TianqiWar_v1/source/T11_war_knight_battle_v3_1024.png`（1024×1024 绿底），**Kyo 已确认定稿** | 原借 `shell_enemy.knight=71` 占位 → **本单已抠底导出并接入** `content/tianqi/horsemen/Tianqi_Horsemen_War.png`（512×472，`scale: 0.5`） | **已定稿并接入**；若要人形骨骼拆件另需补画 |
-| 1. 四骑士战斗图与拆件 | 饥荒骑士·小镇做题家 三阶悟道（T10 v4） | `TianqiFamine_v1/source/T10_famine_stage3_boss_v4_1024.png`（1024×1024 品红底），**Kyo 已确认定稿**，本体与三法宝留空待拆件 | 原借 71 占位 → **本单已抠底并按七首之龙同画布原位格式拆 4 层接入**：`Tianqi_Horsemen_Famine.png`＋`_sword`＋`_dagger`＋`_book`（均 512×472，`scale: 0.5, hideShadow: true`），36 层三阶悟道浮现并独立悬浮 | **已定稿并拆件接入**；1～2 阶待定稿前暂复用本体 |
-| 1. 四骑士战斗图与拆件 | 饥荒骑士 一阶绿衣／二阶黑衣（T10） | `TianqiFamine_v1/source/T10_famine_stage{1,2}_battle_v1_source.png`（1254×1254 品红底） | 无 → 未接入（暂复用三阶本体、藏三法宝） | **待看稿**，列入清单交问 Kyo |
-| 1. 四骑士战斗图与拆件 | 死亡骑士·勇者（T9） | `TianqiDeath_v1/source/T9_death_knight_battle_v1_1024.png`（1024×1024 绿底） | 借 71 占位 → 维持占位 | **待看稿**（仅 T5 三视图定稿），列入清单交问 Kyo |
-| 1. 四骑士战斗图与拆件 | 瘟疫骑士·混子 常态本体（T12） | `TianqiPlague_v1/source/T12_plague_knight_battle_v2_1024.png`（1024×1024 品红底） | 借 71 占位 → 本体维持占位 | **待看稿**，列入清单交问 Kyo |
-| 1. 四骑士战斗图与拆件 | 瘟疫骑士·混子「盾之真身」（T16 特效） | 概念 v2 **Kyo 已确认**；`TianqiPlague_v1/source/T16_plague_shield_vfx_v1_1024.png`（1024×1024 透明）已产出 | 无 → **本单已导出并接入** `content/tianqi/horsemen/Tianqi_Horsemen_Plague_shield.png`（512×512），36 层 2 阶起开盾显、碎盾隐、恢复重现 | **已确认概念并接入特效层** |
+| 1. 四骑士战斗图与拆件 | 战争骑士·莉co（T11） | `TianqiWar_v1/source/` 内 `T11_war_knight_battle_v3_1024.png`（1024×1024 绿底），**Kyo 已确认定稿** | 原借 `shell_enemy.knight=71` 占位 → **本单已抠底导出并接入** `content/tianqi/horsemen/Tianqi_Horsemen_War.png`（512×472，`scale: 0.5`） | **已定稿并接入**；若要人形骨骼拆件另需补画 |
+| 1. 四骑士战斗图与拆件 | 饥荒骑士·小镇做题家 三阶悟道（T10 v4） | `TianqiFamine_v1/source/` 内 `T10_famine_stage3_boss_v4_1024.png`（1024×1024 品红底），**Kyo 已确认定稿**，本体与三法宝留空待拆件 | 原借 71 占位 → **本单已抠底并按七首之龙同画布原位格式拆 4 层接入**：`Tianqi_Horsemen_Famine.png`＋`_sword`＋`_dagger`＋`_book`（均 512×472，`scale: 0.5, hideShadow: true`），36 层三阶悟道浮现并独立悬浮 | **已定稿并拆件接入**；1～2 阶待定稿前暂复用本体 |
+| 1. 四骑士战斗图与拆件 | 饥荒骑士 一阶绿衣／二阶黑衣（T10） | `TianqiFamine_v1/source/` 内 `T10_famine_stage1_battle_v1_source.png`、`T10_famine_stage2_battle_v1_source.png`（1254×1254 品红底） | 无 → 未接入（暂复用三阶本体、藏三法宝） | **待看稿**，列入清单交问 Kyo |
+| 1. 四骑士战斗图与拆件 | 死亡骑士·勇者（T9） | `TianqiDeath_v1/source/` 内 `T9_death_knight_battle_v1_1024.png`（1024×1024 绿底） | 借 71 占位 → 维持占位 | **待看稿**（仅 T5 三视图定稿），列入清单交问 Kyo |
+| 1. 四骑士战斗图与拆件 | 瘟疫骑士·混子 常态本体（T12） | `TianqiPlague_v1/source/` 内 `T12_plague_knight_battle_v2_1024.png`（1024×1024 品红底） | 借 71 占位 → 本体维持占位 | **待看稿**，列入清单交问 Kyo |
+| 1. 四骑士战斗图与拆件 | 瘟疫骑士·混子「盾之真身」（T16 特效） | 概念 v2 **Kyo 已确认**；`TianqiPlague_v1/source/` 内 `T16_plague_shield_vfx_v1_1024.png`（1024×1024 透明）已产出 | 无 → **本单已导出并接入** `content/tianqi/horsemen/Tianqi_Horsemen_Plague_shield.png`（512×512），36 层 2 阶起开盾显、碎盾隐、恢复重现 | **已确认概念并接入特效层** |
 | 1. 四骑士战斗图与拆件 | 混子小弟 A／B／C（`horsemen.json` `minions`） | `新美术/` 中完全无图 | 借 `shell_enemy.add=2` 占位 → 维持占位 | **缺图**，列入清单交问 Kyo |
-| 3. 天启之眼拆分 | O8 五层拆分（巩膜／虹膜／竖瞳／上眼睑／下眼睑） | `TianqiIntro_v1/source/O8_apocalypse_eye_option_A_1024.png`（仅黑底静态合图，总索引列「待制作五层」） | `content/intro/tianqi_intro_v8.ogv`（定稿）；`content/title/eye_0..6.png`（307×297 程序算法占位；`XTianqiTitle` 发行共用，西游零改动未动） | **无拆分定稿，未自画**，列入清单交问 Kyo |
+| 3. 天启之眼拆分 | O8 五层拆分（巩膜／虹膜／竖瞳／上眼睑／下眼睑） | `TianqiIntro_v1/source/` 内 `O8_apocalypse_eye_option_A_1024.png`（仅黑底静态合图，总索引列「待制作五层」） | `content/intro/tianqi_intro_v8.ogv`（定稿）；`content/title/` 下 `eye_0.png`～`eye_6.png`（307×297 程序算法占位；`XTianqiTitle` 发行共用，西游零改动未动） | **无拆分定稿，未自画**，列入清单交问 Kyo |
 | 4. 羔羊正式图 | T031 羔羊正式图 | 私密仓 `重制设定/美术概念/羔羊_v0/` 仅 3 张暗紫底概念图（1024×1536），Kyo 11-16「先存下、先不管；用途与方向未定」 | 无资源、代码中无实体与接入位 | **未定稿，未自画**，列入清单交问 Kyo |
 
 ## 缺图／待确认清单（转交问 Kyo，本单未自画）
@@ -26,11 +26,11 @@
 | --- | --- | --- | --- | --- |
 | 1 | 死亡骑士·勇者 战斗站姿（T9 v1） | 1024×1024 绿底母版 → 512×472 透明 2× 图 | 36 层／35 层／生存战死亡骑士 Boss | 已有 `T9_death_knight_battle_v1_1024.png` 待看稿，请确认定稿或给修改意见 |
 | 2 | 瘟疫骑士·混子 常态战斗站姿（T12 v2） | 1024×1024 品红底母版 → 512×472 透明 2× 图 | 36 层／35 层／生存战瘟疫骑士 Boss | 已有 `T12_plague_knight_battle_v2_1024.png` 待看稿，请确认定稿或给修改意见 |
-| 3 | 饥荒骑士 一阶绿衣／二阶黑衣战斗站姿（T10） | 1024×1024 品红底母版 → 512×472 透明 2× 图 | 36 层饥荒 1～2 阶外观切换 | 已有 `stage1/stage2_battle_v1_source.png` 待看稿，请确认定稿或明确直接沿用三阶本体 |
+| 3 | 饥荒骑士 一阶绿衣／二阶黑衣战斗站姿（T10） | 1024×1024 品红底母版 → 512×472 透明 2× 图 | 36 层饥荒 1～2 阶外观切换 | 已有 `T10_famine_stage1_battle_v1_source.png` 与 `T10_famine_stage2_battle_v1_source.png` 待看稿，请确认定稿或明确直接沿用三阶本体 |
 | 4 | 四骑士全身立绘（T13～T16） | 1024×1536 透明母版 → 512×768（已在游戏） | 选线竖卡（`XTianqiLineCards`） | 请确认现入仓 4 张立绘定稿状态（莉co 已是粉紫洛丽塔 T15 v1、混子已是大盾 T16 v2） |
 | 5 | 四骑士人形骨骼动作拆件（可选） | 按规格 v0.7 12～16 件＋5 五官＋`pivots.json` | 若四骑士要做骨骼动画（而非单图＋呼吸／法宝分层） | 确认四骑士战斗表现是否走「单图＋法宝／特效分层」即可，还是要另派做完整人形骨骼拆件 |
 | 6 | 混子小弟 A·板砖／B·喷嚏／C·喇叭 | 512×512 纯色底母版 → 256×256（逻辑约 96～128） | 36 层瘟疫本体战身后三只小弟 | 完全无图，确认是否排小o 补画 |
-| 7 | O8 天启之眼五层拆分 | 1024×1024 同画布透明 5 层（巩膜、虹膜、竖瞳、上眼睑、下眼睑） | 标题页睁眼（替换 `content/title/eye_0..6.png` 程序占位）与／或启动动画 | 源目录仅黑底合图；确认是否仍需小o 拆 5 层（且注意标题页属发行共用资源，换图另开独立卡） |
+| 7 | O8 天启之眼五层拆分 | 1024×1024 同画布透明 5 层（巩膜、虹膜、竖瞳、上眼睑、下眼睑） | 标题页睁眼（替换 `content/title/` 下 `eye_0.png`～`eye_6.png` 程序占位）与／或启动动画 | 源目录仅黑底合图；确认是否仍需小o 拆 5 层（且注意标题页属发行共用资源，换图另开独立卡） |
 | 8 | 羔羊正式图（T031） | 立绘 1024×1536 透明，及／或战斗图 1024×1024 透明（视用途） | 用途未定（七印祭坛揭印者／Boss／剧情立绘） | 请从 `羔羊_v0/` 三方向（01 受难羔羊／02 狮羊王权／03 启示异象）选方向并定游戏内用途与接入位 |
 
 ## 变更记录草稿
