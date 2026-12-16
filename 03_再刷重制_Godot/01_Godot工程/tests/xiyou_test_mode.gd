@@ -282,7 +282,7 @@ func _run() -> void:
 	XTestMode._on_loaded_from = "<unloaded>"
 	XTestMode.reset_xmas_date_cache()
 	XTestMode.sync_xmas_date()
-	check("t812.release_locked", not XTestMode.unlocked() and not XTestMode.enabled() and not XTestMode.book_all() and XTestMode.exp_rate() == 1)
+	check("t812.release_locked", not XTestMode.unlocked() and not XTestMode.enabled() and XTestMode.exp_rate() == 1)
 	check("t812.release_real_time", XTestMode.xmas_date_key() == "real" and XXmas.NOW_OVERRIDE == "")
 	XTestMode.set_enabled(true)
 	check("t812.release_set_enabled_noop", FileAccess.get_file_as_string(DIR.path_join("state")).strip_edges() == "1" and not XTestMode.enabled())

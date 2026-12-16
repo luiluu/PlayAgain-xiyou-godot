@@ -101,6 +101,11 @@ static func withdrawable_gear() -> Array:
 	return list
 
 
+## 补丁线占位（patch/v0.04 不含启封 T771 停产专武逻辑）
+static func _retired_gear(_s: XState, _rec: Dictionary) -> bool:
+	return false
+
+
 ## T809：圣诞活动装备只在西游档存取（启封档、空档不列、不取、不存，天启篇零影响）
 static func _xmas_blocked(s: XState, rec: Dictionary) -> bool:
 	return XXmasGear.blocks_gain(s, str(rec.get("kind", "")), int(rec.get("base", 0)))
@@ -182,7 +187,6 @@ static func deposit_gear(s: XState, rec: Dictionary) -> String:
 	var xmas_wh := XXmasClock.before_star_deposit(s, rec, undo)  # T809 防复制（仅西游档红袜子）：离档前在账本记下已离档，写盘失败回滚
 	if not bool(xmas_wh.get("ok", true)):
 		XDemonCrown.rollback_star_deposit(rec, crown_wh)
-		XTianqiJinran.rollback_star_deposit(rec, jinran_wh)
 		if pre_sync != null:
 			rec.clear()
 			rec.merge(pre_sync, true)

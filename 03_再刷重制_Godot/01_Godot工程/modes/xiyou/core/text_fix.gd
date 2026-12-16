@@ -66,8 +66,22 @@ static func set_all(on: bool) -> void:
 	clear_cache()
 
 
+## 读档期间（XState.from_dict 到 _become_current）按目标存档的档位取表（补丁线兼容供 XXmas／XXmasRecords 判档位）
+static var _loading_tq = null
+
+static func begin_load(tq: bool) -> void:
+	_loading_tq = tq
+	sync_mode()
+
+
+static func end_load() -> void:
+	_loading_tq = null
+
+
 ## 现在是不是天启篇存档（D126 去西游化词典 tianqi_dict 只在天启篇套用；西游档 1:1 原貌）
 static func tq_on() -> bool:
+	if _loading_tq != null:
+		return bool(_loading_tq)
 	return XState.current != null and XTianqi.active(XState.current)
 
 

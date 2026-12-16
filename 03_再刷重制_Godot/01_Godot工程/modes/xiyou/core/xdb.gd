@@ -159,6 +159,11 @@ static func source_size(name: String) -> int:
 	return int(_source_sizes[name])
 
 
+## 敌方视角取技能（补丁线不含 T549 天启篇装备招改写，直接返回 rec("Skills", id)）
+static func foe_skill(id: int) -> Dictionary:
+	return rec("Skills", id)
+
+
 ## 取一条记录；不存在或为空时返回 {}。
 static func rec(name: String, id: int) -> Dictionary:
 	var t: Array = table(name)

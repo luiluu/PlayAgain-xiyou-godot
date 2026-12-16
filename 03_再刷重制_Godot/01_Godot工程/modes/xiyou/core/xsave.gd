@@ -341,6 +341,11 @@ static func summary_dict(slot: int) -> Dictionary:
 	return out
 
 
+static func _is_tianqi_data(d: Dictionary) -> bool:
+	var tq = d.get("flags", {}).get("tianqi") if d.get("flags") is Dictionary else null
+	return tq is Dictionary and int(tq.get("rules", 0)) >= 1
+
+
 static func load_slot(slot: int) -> bool:
 	if not exists(slot):
 		return false
