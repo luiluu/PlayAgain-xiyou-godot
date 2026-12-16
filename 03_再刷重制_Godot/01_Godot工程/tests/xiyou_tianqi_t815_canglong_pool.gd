@@ -180,8 +180,9 @@ func _events_shops_exchange() -> void:
 	var horn := XDB.rec("Items", 274)
 	_check("horn_274_blocked_in_tq", XTianqi.horn_blocked(s, horn) and not XItemMarks.can_acquire_item(s, horn)
 		and not XItemMarks.can_buy(s, horn, 0) and s.gain_item(274, 1) == 0 and s.item_count(274) == 0)
-	var sect_goods := XTianqiSect.shop_goods(s, 132, 16, [[0, 274, 0, 0], [0, 1, 0, 0]])
-	_check("shop_and_exchange_blocked", XTianqiTrim.hides(4, 66) and not sect_goods.any(func(g): return int(g[1]) == 274), sect_goods)
+	var adv_items := XAdvance._tianqi_items(s, [[274, 1], [1, 1]])
+	_check("shop_and_exchange_blocked", XTianqiTrim.hides(4, 66) and XTianqi.horn_blocked(s, horn)
+		and not adv_items.any(func(p): return int(p[0]) == 274) and adv_items.size() == 1, adv_items)
 
 
 func _legacy_tq_save_with_146(kit: Kit) -> void:
@@ -242,12 +243,13 @@ func _xiyou_untouched_and_rollback(kit: Kit) -> void:
 	var horn := XDB.rec("Items", 274)
 	var goods := XItemMarks.shop_goods([[0, 274, 0, 0]], 132)
 	xy.set_switch(2494, true)
+	var can_buy_before := XItemMarks.can_buy(xy, horn, 0)
 	var gained := xy.gain_item(274, 1)
 	xy.add_actor(146)
 	_check("xiyou_untouched", XImportedBalance.RELEASE_CANGLONG and not XImportedBalance.is_disabled_actor(146, xy)
 		and not XImportedBalance.is_hidden_actor(146, xy) and not XImportedBalance.horn_id_disabled(274, xy)
-		and goods.any(func(g): return int(g[1]) == 274) and XItemMarks.can_buy(xy, horn, 0)
-		and gained == 1 and xy.party.has(146), [goods, gained, xy.party])
+		and goods.any(func(g): return int(g[1]) == 274) and can_buy_before
+		and gained == 1 and xy.party.has(146), [goods, can_buy_before, gained, xy.party])
 	(XConfig._values.codexWhisperSeen as Array).erase("rift2")
 
 	# 以后放回只改一处（XImportedBalance.CANGLONG_TIANQI = true）
