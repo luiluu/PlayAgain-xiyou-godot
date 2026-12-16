@@ -190,6 +190,11 @@ paired(main, 'full_uncap', 'bare_cap', 'B2 养成线叠满（拆顶后）对 D27
 if 'bare_uncap' in main:
     table(main, 'B2b D271 原配装旧顶关（bare_uncap）', ['bare_uncap'])
     paired(main, 'bare_uncap', 'bare_cap', 'B2c D271 原配装：拆顶 对 旧顶（同 T675／T692 量数配装）')
+jmain = load_modes('五档_浸染')  # 协调 12-16：调怪以浸染开着的主网格为准，关着的 full_uncap 留作对照
+if jmain:
+    table(jmain, 'B1j 五档基准队主网格·法宝浸染开（稳档器灵，31～36 层，调怪以此为准）', ['jinran'])
+    paired({'jinran': jmain['jinran'], 'full_uncap': main.get('full_uncap', {})}, 'jinran', 'full_uncap', 'B2j 主网格浸染开 对 关（都是叠满拆顶）')
+    paired({'jinran': jmain['jinran'], 'bare_cap': main.get('bare_cap', {})}, 'jinran', 'bare_cap', 'B2k 主网格浸染开叠满 对 D271 原配装旧顶')
 table(abl, 'B3 消融网格（35／36 层轮线）', ['full_cap', 'no_lianji', 'no_yingyuan', 'yingyuan_multi', 'jinran', 'armor_final'])
 # 消融对照用主网格 full_uncap 里同键的场（35/36 轮线那一条在主网格里也有）
 ref = main.get('full_uncap', {})
