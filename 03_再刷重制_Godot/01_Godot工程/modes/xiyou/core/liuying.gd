@@ -703,7 +703,7 @@ static func after_refresh(b) -> void:
 	if not (own(b) and b.state_ids.has(IMMUNE)):
 		return
 	for id in b.state_ids.duplicate():
-		if id != IMMUNE and is_negative(id):
+		if id != IMMUNE and is_negative(id) and not XXmasTreeBattle.forced(b, id):  # T799 R1：圣诞树顶挂树是机制来源，免疫刷新不抹
 			b.state_ids.erase(id)
 			b.state_turns.erase(id)
 			XActor.read_touch()  # 直接抹了状态：只读窗口与跨步保留的表作废
