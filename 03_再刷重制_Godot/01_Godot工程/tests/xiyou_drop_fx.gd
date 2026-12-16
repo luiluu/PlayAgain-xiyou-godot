@@ -361,6 +361,7 @@ func _run() -> void:
 	check("p3_1_touch_swallow_window_active_after_t4_dismiss", fx._dismiss_swallow_until_ms > 0)
 
 	# 12. P2-3 BGM 压低后必须恢复专项（单次／连续两次／回升半路再来／中途退出／切场景）
+	await _frames(2)  # 避开前段全表扫描的大帧 delta 提前扣掉计时器
 	XDropFx.reset_runtime()
 	XConfig.set_volume("bgmVolume", 40)
 	XAudio.ensure_buses()
@@ -379,11 +380,13 @@ func _run() -> void:
 	check("p2_3_bgm_duck_never_compounds_on_mid_restore",
 		absf(duck1 - (base_db - 12.0)) < 0.05 and absf(duck2 - (base_db - 12.0)) < 0.05,
 		[base_db, duck1, duck2])
-	# 按掉后等 0.7 秒真实时间，平滑回升应精确回到 base_db
+	# 按掉后等待完整 0.60s 平滑回升结束，应精确回到 base_db（不卡在半路）
 	fx.confirm_dismiss()
-	await get_tree().create_timer(0.75, true, false, true).timeout
+	var restore_wait_t0 := Time.get_ticks_msec()
+	while XDropFx._bgm_restoring and Time.get_ticks_msec() - restore_wait_t0 < 1500:
+		await get_tree().process_frame
 	var after_smooth := AudioServer.get_bus_volume_db(bgm_idx)
-	check("p2_3_bgm_restores_exact_after_consecutive_t4", absf(after_smooth - base_db) < 0.05, [base_db, after_smooth])
+	check("p2_3_bgm_restores_exact_after_consecutive_t4", not XDropFx._bgm_restoring and absf(after_smooth - base_db) < 0.05, [base_db, after_smooth, XDropFx._bgm_restoring])
 
 	# 12b) 压低中途直接退出战斗清理（battle_end_cleanup）：立即恢复
 	fx._start_presentation(4, spirit, [], 0, "battle_victory")
