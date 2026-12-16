@@ -7,3 +7,5 @@ T687_CASE|mode=jinran|tpl=A|f=35|s=1|line=famine|state=won|turns=2|deaths=0|left
 T687_CASE|mode=jinran|tpl=A|f=35|s=1|line=death|state=won|turns=4|deaths=0|left=0.000
 T687_CASE|mode=jinran|tpl=A|f=35|s=1|line=plague|state=lost|turns=9|deaths=4|left=0.362
 T687_CASE|mode=jinran|tpl=A|f=35|s=2|line=war|state=won|turns=4|deaths=0|left=0.000
+T687_CASE|mode=jinran|tpl=A|f=35|s=2|line=famine|state=won|turns=3|deaths=0|left=0.000
+T687_CASE|mode=jinran|tpl=A|f=35|s=2|line=death|state=won|turns=3|deaths=0|left=0.000
