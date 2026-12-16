@@ -212,6 +212,8 @@ func _run() -> void:
 		_run_logic_long("summon_many_8e_t357", PARTY_COMPLEX, [0, 1, 2], 0, false, 357, 1e13, max_turn, 25.0)
 		_run_logic_long("high_stacks_500k_t545", PARTY_STD, [0, 1, 2], 500000, true, 545, 1e14, max_turn, 25.0)
 
+	if mode.contains("long_summon"):
+		_run_logic_long("summon_many_8e_t357_long", PARTY_COMPLEX, [0, 1, 2], 0, false, 357, 1e13, max_turn, float(OS.get_environment("T811_CAP")))
 	if mode == "all" or mode.contains("scene_fg"):
 		await _run_scene_fg("scene_1e_pace", PARTY_COMPLEX, [0, 1, 2], 545, 1e13, 12, true, false, 1)
 		await _run_scene_fg("scene_8e_nopace", PARTY_COMPLEX, [0, 1, 2], 357, 1e13, 20, false, false, 4)
@@ -351,7 +353,7 @@ func _run_logic_long(label: String, party_ids: Array, hs_idx: Array, stacks: int
 	var setup_ms := _ms(t_setup)
 	logic.troop_events()
 
-	var checkpoints := [1, 2, 10, 50, 100, 250, 500, 1000]
+	var checkpoints := [1, 2, 10, 50, 100, 250, 500, 1000, 1500, 2000, 3000, 5000]
 	var total_t0 := Time.get_ticks_usec()
 	var turn_sum := 0.0
 	var turn_cnt := 0
@@ -447,6 +449,7 @@ func _run_logic_long(label: String, party_ids: Array, hs_idx: Array, stacks: int
 				"turn_logs": act_log_cnt,
 				"refresh_delta": ref_delta,
 				"rule_j": logic.random.rule.journal.size(),
+				"rule_j_kb": snappedf(var_to_bytes(logic.random.rule.journal).size() / 1024.0, 0.1),
 				"a_states": a_states,
 				"e_states": e_states,
 				"hs_pending": hs_pend,
