@@ -28,6 +28,15 @@ static var FIX_ALL_SCOPE_REPEAT := true
 ## ACTION COMMON EVENT（写 1219）前交给解释器执行并清空单槽；同一检查点内多次写入仍按单槽后写覆盖。
 ## 仅西游档（not XTianqi.active）生效，天启篇零改动；false＝回退到修前（状态预约拖到行动后覆写单槽）。
 static var SEQ_CE_CHECKPOINT := true
+## T813：西游档天剑·非天（147）「剑*唯一」（10075／10485，每个目标 4 组共 13 段，满编 8 敌 104 段、原节奏单体 2.9 秒、8 敌 18 秒）
+## 画面节奏：同一组里后面紧跟着下一条 ACTION EFFECT 的中间段，若只有一条本人的普通命中（状态增减只限没有提示文字的、无倒下、无反击反射、
+## 这一段后没有待放行的公共事件），记 compact_hit（XSequencePlayer 跳过约 7 帧的结果日志方法）并改等 FEITIAN_COMPACT_WAIT 帧
+## （wait_after，同小猫剑圣段间 WAIT 的接法），每组最后一段与动画、移动照旧。只动画面：结算、随机数、日志条目与弹字数量不变。
+## 回退：FEITIAN_COMPACT = false（每段照旧走完整的结果日志方法）。
+static var FEITIAN_COMPACT := true
+const FEITIAN_COMPACT_WAIT := 2
+const FEITIAN_ACTOR := 147
+const FEITIAN_COMPACT_SKILLS := [10075, 10485]
 const ALL_SCOPES := [2, 8, 10]
 const PHASES :=["setup", "whole", "target", "follow", "finish"]
 const PARAMS := {"MAXHP": 0, "MHP": 0, "MAX HP": 0, "HP": 0, "MAXMP": 1, "MMP": 1, "MAX MP": 1, "MP": 1, "ATK": 2, "STR": 2,
@@ -164,6 +173,7 @@ func _run_list(list: Array) -> void:
 		if upper == "PERFORM FINISH":
 			_performed_finish = true
 		_gains = []
+		var log_start := logs.size()
 		_command(upper, args)
 		if XTianqiQiling.on(logic):
 			logs.append_array(XTianqiQiling.take_loose(logic))  # 法宝浸染器灵（T599 R1）：这条指令引出的（解除暂缓倒下、挂状态等）
@@ -171,6 +181,8 @@ func _run_list(list: Array) -> void:
 		if XFleeSpirit.has_fled(logic):
 			_break = true
 		_sync_state_reserves()
+		if upper == "ACTION EFFECT" and not _break and not _pending_ce and _feitian_compact_on() and li + 1 < list.size() and str(list[li + 1][0]).to_upper() == "ACTION EFFECT":
+			_feitian_compact_mark(logs.slice(log_start))
 		if not _gains.is_empty():
 			mark.gains = _gains
 		if STATE_CMD.search(mark.name):
@@ -184,6 +196,32 @@ func _run_list(list: Array) -> void:
 			if logic.aborted or logic.game_over or (logic.is_over() and user.is_dead()):
 				_break = true
 				return
+
+
+## T813：本次行动是不是西游档非天的剑*唯一（见 FEITIAN_COMPACT）
+func _feitian_compact_on() -> bool:
+	return FEITIAN_COMPACT and user is XActor and int((user as XActor).actor_id) == FEITIAN_ACTOR and FEITIAN_COMPACT_SKILLS.has(int(skill.get("id", 0))) \
+		and logic != null and logic.state != null and not XTianqi.active(logic.state)
+
+
+## T813：这一条 ACTION EFFECT 只出了一条本人的普通命中（加减的状态都没有提示文字、无倒下、无反击反射）才记紧凑
+func _feitian_compact_mark(got: Array) -> void:
+	if got.size() != 1:
+		return
+	var x = got[0]
+	if not (x is Dictionary) or str(x.get("type", "")) != "hit" or not is_same(x.get("user"), user) or bool(x.get("counter", false)):
+		return
+	if bool(x.get("died", false)) or bool(x.get("user_died", false)):
+		return
+	var changed: Array = (x.get("added", []) as Array) + (x.get("removed", []) as Array)
+	for id in changed:
+		var st := XDB.rec("States", int(id))
+		if st.is_empty() or str(st.get("message1", "")) != "" or str(st.get("message2", "")) != "" or str(st.get("message3", "")) != "" or str(st.get("message4", "")) != "":
+			return  # 有提示文字的状态变化照旧走完整结果日志（要显示那行字）
+	x["compact_hit"] = true
+	if not changed.is_empty():
+		x["quiet_status"] = true  # 每段重挂的剑*人问／乱／坏（2726／2730／2732）都没有提示文字，结果日志里只有空转的方法
+	x["wait_after"] = FEITIAN_COMPACT_WAIT
 
 
 ## BattleManager.actionConditionsMet

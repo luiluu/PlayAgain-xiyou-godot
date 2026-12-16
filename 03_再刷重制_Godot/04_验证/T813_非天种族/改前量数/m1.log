@@ -1,0 +1,9 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+T813 {"big":357,"kind":"env","only":"micro"}
+T813 {"apply":6082.0,"calc":2316.3,"calc_outer":4152.2,"cmp_item":11.4,"copy_facts":13.3,"copy_subj":6.7,"effects":249.0,"f_actor":74.7,"f_alien":4.2,"f_cat":3.3,"f_race":22.0,"facts":112.2,"finish":471044.4,"formula":1604.9,"invoke":6126.7,"kind":"micro","preview":4934.2,"refreeze_item":117.8,"snap":1.2,"states":3,"tag":"147:10485","views2":734.0}
+T813 {"apply":9722.1,"calc":5693.9,"calc_outer":7176.1,"cmp_item":4.2,"copy_facts":13.2,"copy_subj":6.6,"effects":247.0,"f_actor":64.2,"f_alien":4.0,"f_cat":3.3,"f_race":21.1,"facts":104.7,"finish":469545.5,"formula":1398.0,"invoke":9798.0,"kind":"micro","preview":10534.9,"refreeze_item":52.9,"snap":1.1,"states":3,"tag":"147:10075","views2":624.4}
+T813 {"apply":10662.6,"calc":6049.4,"calc_outer":7724.6,"cmp_item":10.1,"copy_facts":13.0,"copy_subj":6.6,"effects":0.3,"f_actor":66.0,"f_alien":4.0,"f_cat":3.2,"f_race":21.8,"facts":107.4,"finish":468714.1,"formula":1554.8,"invoke":11315.1,"kind":"micro","preview":10920.9,"refreeze_item":95.5,"snap":1.1,"states":0,"tag":"147:10072","views2":657.3}
+T813 {"apply":4934.4,"calc":1837.0,"calc_outer":2755.1,"cmp_item":3.0,"copy_facts":13.5,"copy_subj":4.5,"effects":0.3,"f_actor":70.3,"f_alien":4.5,"f_cat":3.3,"f_race":242.4,"facts":335.8,"finish":16.3,"formula":832.7,"invoke":5288.0,"kind":"micro","preview":3754.9,"refreeze_item":36.5,"snap":1.1,"states":0,"tag":"1:160","views2":559.6}
+T813 {"apply":4334.8,"calc":1452.7,"calc_outer":2151.8,"cmp_item":2.7,"copy_facts":9.3,"copy_subj":4.5,"effects":283.1,"f_actor":62.6,"f_alien":3.9,"f_cat":3.3,"f_race":1.9,"facts":80.9,"finish":15.8,"formula":647.6,"invoke":4506.3,"kind":"micro","preview":3188.8,"refreeze_item":27.6,"snap":1.1,"states":1,"tag":"2:161","views2":445.6}
+TEST_RESULT={"passed":1,"total":1}

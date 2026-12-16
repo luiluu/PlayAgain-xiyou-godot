@@ -1,0 +1,7 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+T813 {"big":357,"kind":"env","only":"fmicro"}
+T813 {"atk1":0.4,"balance":0.3,"capture":834.7,"detached_ctx":37.3,"detached_vars":14.6,"eval":1084.5,"evaluate":173.9,"get_atk":300.7,"get_cri":194.0,"get_level":0.3,"get_mat":295.0,"guyu":1.8,"has_state":0.3,"hash_vars":15.2,"kind":"fmicro","mastery":4.9,"mixed":3639.4,"push":9.7,"row_a":855.9,"row_b":3.9,"tag":"147:10485","vars_n":5000,"vars_nested":0}
+T813 {"atk1":0.4,"balance":0.2,"capture":803.7,"detached_ctx":35.8,"detached_vars":14.6,"eval":1050.3,"evaluate":66.3,"get_atk":294.3,"get_cri":190.3,"get_level":0.3,"get_mat":292.8,"guyu":1.7,"has_state":0.3,"hash_vars":15.1,"kind":"fmicro","mastery":4.6,"mixed":2733.3,"push":9.6,"row_a":790.3,"row_b":3.8,"tag":"147:10075","vars_n":5000,"vars_nested":0}
+T813 {"atk1":0.4,"balance":0.2,"capture":294.5,"detached_ctx":33.9,"detached_vars":14.9,"eval":385.0,"evaluate":51.5,"get_atk":281.9,"get_cri":220.7,"get_level":0.3,"get_mat":459.4,"guyu":1.7,"has_state":0.3,"hash_vars":15.2,"kind":"fmicro","mastery":5.3,"mixed":1349.7,"push":10.3,"row_a":342.8,"row_b":3.9,"tag":"1:160","vars_n":5000,"vars_nested":0}
+TEST_RESULT={"passed":1,"total":1}
