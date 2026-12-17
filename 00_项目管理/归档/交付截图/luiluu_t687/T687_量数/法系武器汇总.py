@@ -42,7 +42,7 @@ for a in sorted(new):
 miss=[a for a in map(int,"4,13,18,25,35,39,43,52,65,73,75,78,82,84,86,89,94,97,99,101,106,115,122,124,128,149,156,159,163,165,12,16,20,34,38,40,46,63,71,74,77,81,83,85,87,90,96,98,100,102,107,118,123,127,129,153,158,162,164".split(',')) if len(set(new.get(a,{}))&{1,2,3})<3]
 print(f'量到 {len(new)} 人；种子 1～3 没齐的：{miss or "无"}\n')
 LAB={'atk':'物攻','mat':'魔攻','mhp':'生命','mmp':'蓝','def':'物防','mdf':'魔防','agi':'敏','luk':'运'}
-fm=lambda w:'＋'.join(LAB[k]+format(v,'g') for k,v in w.items()) or '表里没写'
+fm=lambda w:'＋'.join(LAB[k]+format(v,'g') for k,v in w.items()) or '物攻、魔攻取高的'
 for flag,title in ((True,'按规则改用法杖／书的人（主招吃魔攻）'),(False,'按规则仍用原武器的人（换法杖只作对照，不采用）')):
     L=sorted([r for r in rows if r[0]==flag],key=lambda r:-r[1])
     print(f'## {title}：{len(L)} 人\n\n| 角色 | 档 | 主招 | 主招吃什么 | 原武器 | 法杖／书 | 比 | 配对种子 | 法杖下峰值招 | 采用值 | 采用的种子数 | 不含再释放 |\n|---|---|---|---|---|---|---|---|---|---|---|---|')
