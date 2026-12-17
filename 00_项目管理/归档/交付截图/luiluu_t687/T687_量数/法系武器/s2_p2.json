@@ -1,0 +1,6275 @@
+{
+ "brand_max_bonus": 0.5,
+ "brand_pct": 75.0,
+ "build": "full",
+ "cap_nine": false,
+ "caps": {
+  "弱者": 8.0,
+  "强者": 11.0,
+  "超强者": 4.4
+ },
+ "def": 8200.0,
+ "fabao_level": 99,
+ "gear_level": 80,
+ "hits": 20,
+ "k": 0.5,
+ "level": 81,
+ "mastery_max_level_seen": 8,
+ "metric": "cast_total",
+ "missing": [],
+ "rows": [
+  {
+   "actor": 107,
+   "atk": 7349.0,
+   "battle_tier": "超强者",
+   "brand_mult": 1.375,
+   "build": {
+    "equips": [
+     "【真印】危楼",
+     "双鱼念气瓶",
+     "【真印】天卷·头",
+     "【真印】天卷·甲",
+     "【真印】天卷·裤",
+     "天卷·手",
+     "天卷·鞋",
+     "天卷·腰",
+     "砗磲项链",
+     "赤珠指环",
+     "",
+     "",
+     "贯虹之槊",
+     "",
+     "",
+     "嘶风逐日驹",
+     "",
+     "",
+     ""
+    ],
+    "secrets": [
+     488,
+     2471,
+     2480,
+     6139,
+     6159
+    ],
+    "trumpet": [
+     2
+    ]
+   },
+   "cond_fac": 1.0,
+   "forced": true,
+   "input_name": "爆发:天星·陨",
+   "input_skill": 5673,
+   "ledger_violations": 0,
+   "lianyu": {
+    "cast_peaks": [
+     {
+      "actor": 107,
+      "atk": 7349.0,
+      "cond_fac": 1.0,
+      "input_name": "普攻:岩雨·轻击",
+      "input_skill": 5668,
+      "mat": 10964.0,
+      "mhp": 979717.0,
+      "peak": 117875,
+      "peak_base": 117875,
+      "peak_single": 23575,
+      "segments": [
+       23575.0,
+       23575.0,
+       23575.0,
+       23575.0,
+       23575.0
+      ],
+      "segs_base": 5,
+      "skill": 5668,
+      "skill_name": "普攻:岩雨·轻击",
+      "variance": 0
+     },
+     {
+      "actor": 107,
+      "atk": 7349.0,
+      "cond_fac": 1.0,
+      "input_name": "普攻:岩雨·重击",
+      "input_skill": 5669,
+      "mat": 10964.0,
+      "mhp": 979717.0,
+      "peak": 236691,
+      "peak_base": 236691,
+      "peak_single": 236691,
+      "segments": [
+       236691.0
+      ],
+      "segs_base": 1,
+      "skill": 5669,
+      "skill_name": "普攻:岩雨·重击",
+      "variance": 0
+     },
+     {
+      "actor": 107,
+      "atk": 7349.0,
+      "cond_fac": 1.0,
+      "input_name": "战技:地心·岩脊",
+      "input_skill": 5670,
+      "mat": 10964.0,
+      "mhp": 979717.0,
+      "peak": 746902,
+      "peak_base": 746902,
+      "peak_single": 373451,
+      "segments": [
+       373451.0,
+       373451.0
+      ],
+      "segs_base": 2,
+      "skill": 5670,
+      "skill_name": "战技:地心·岩脊",
+      "variance": 0
+     }
+    ],
+    "forced_diagnostics": [],
+    "forced_main": [
+     {
+      "actor": 107,
+      "atk": 7349.0,
+      "cond_fac": 1.0,
+      "forced": true,
+      "input_name": "爆发:天星·陨",
+      "input_skill": 5673,
+      "mat": 10964.0,
+      "mhp": 979717.0,
+      "peak": 3076712,
+      "peak_base": 3076712,
+      "peak_single": 1538356,
+      "segments": [
+       1538356.0,
+       1538356.0
+      ],
+      "segs_base": 2,
+      "skill": 5673,
+      "skill_name": "爆发:天星·陨",
+      "variance": 0
+     }
+    ],
+    "gear": [
+     {
+      "actor": 107,
+      "etype": 1,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】危楼",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 107,
+      "etype": 2,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "双鱼念气瓶",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     },
+     {
+      "actor": 107,
+      "etype": 3,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】天卷·头",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 107,
+      "etype": 4,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】天卷·甲",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 107,
+      "etype": 5,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】天卷·裤",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 107,
+      "etype": 6,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "天卷·手",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 107,
+      "etype": 7,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "天卷·鞋",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 107,
+      "etype": 8,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "天卷·腰",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 107,
+      "etype": 9,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "砗磲项链",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     },
+     {
+      "actor": 107,
+      "etype": 10,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "赤珠指环",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     }
+    ],
+    "mastery": 8,
+    "mastery_cap": 10,
+    "race_rank": 5,
+    "secret_limit": 5,
+    "skill_learned": true
+   },
+   "lottery_count": 0,
+   "mat": 10964.0,
+   "mhp": 979717.0,
+   "peak": 3076712,
+   "peak_base": 3076712,
+   "peak_single": 1538356,
+   "segments": [
+    1538356.0,
+    1538356.0
+   ],
+   "segs_base": 2,
+   "skill": 5673,
+   "skill_name": "爆发:天星·陨",
+   "tier": "超强者",
+   "variance": 0
+  },
+  {
+   "actor": 38,
+   "atk": 8048.0,
+   "battle_tier": "强者",
+   "brand_mult": 1.375,
+   "build": {
+    "equips": [
+     "【真印】危楼",
+     "三环剑",
+     "【真印】阴府随行·头",
+     "【真印】阴府随行·甲",
+     "【真印】阴府随行·裤",
+     "阴府随行·手",
+     "阴府随行·鞋",
+     "阴府随行·腰",
+     "邪龙饰物",
+     "苍苍白骨",
+     "",
+     "",
+     "暗涌",
+     "",
+     "",
+     "嘶风逐日驹",
+     "",
+     "",
+     ""
+    ],
+    "secrets": [
+     488,
+     489,
+     2479,
+     2480,
+     6139,
+     6159
+    ],
+    "trumpet": [
+     2
+    ]
+   },
+   "cond_fac": 1.0,
+   "input_name": "霸者狂击",
+   "input_skill": 1070,
+   "ledger_violations": 0,
+   "lianyu": {
+    "cast_peaks": [
+     {
+      "actor": 38,
+      "atk": 8048.0,
+      "cond_fac": 1.0,
+      "input_name": "枭雄霸气",
+      "input_skill": 1067,
+      "mat": 9265.0,
+      "mhp": 615301.0,
+      "peak": 47572,
+      "peak_base": 47572,
+      "peak_single": 23786,
+      "segments": [
+       23786.0,
+       23786.0
+      ],
+      "segs_base": 2,
+      "skill": 1067,
+      "skill_name": "枭雄霸气",
+      "variance": 0
+     },
+     {
+      "actor": 38,
+      "atk": 8048.0,
+      "cond_fac": 1.0,
+      "input_name": "霸道连环击",
+      "input_skill": 1068,
+      "mat": 9265.0,
+      "mhp": 615301.0,
+      "peak": 115755,
+      "peak_base": 115755,
+      "peak_single": 38585,
+      "segments": [
+       38585.0,
+       38585.0,
+       38585.0
+      ],
+      "segs_base": 3,
+      "skill": 1068,
+      "skill_name": "霸道连环击",
+      "variance": 0
+     },
+     {
+      "actor": 38,
+      "atk": 8048.0,
+      "cond_fac": 1.0,
+      "input_name": "霸者狂击",
+      "input_skill": 1070,
+      "mat": 9265.0,
+      "mhp": 615301.0,
+      "peak": 231512,
+      "peak_base": 231512,
+      "peak_single": 115756,
+      "segments": [
+       115756.0,
+       115756.0
+      ],
+      "segs_base": 2,
+      "skill": 1070,
+      "skill_name": "霸者狂击",
+      "variance": 0
+     },
+     {
+      "actor": 38,
+      "atk": 8048.0,
+      "cond_fac": 1.0,
+      "input_name": "霸道之刃",
+      "input_skill": 1065,
+      "mat": 9265.0,
+      "mhp": 615301.0,
+      "peak": 124469,
+      "peak_base": 124469,
+      "peak_single": 124469,
+      "segments": [
+       124469.0
+      ],
+      "segs_base": 1,
+      "skill": 1065,
+      "skill_name": "霸道之刃",
+      "variance": 0
+     }
+    ],
+    "forced_diagnostics": [],
+    "forced_main": [],
+    "gear": [
+     {
+      "actor": 38,
+      "etype": 1,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】危楼",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 38,
+      "etype": 2,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "三环剑",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     },
+     {
+      "actor": 38,
+      "etype": 3,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·头",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 38,
+      "etype": 4,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·甲",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 38,
+      "etype": 5,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·裤",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 38,
+      "etype": 6,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·手",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 38,
+      "etype": 7,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·鞋",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 38,
+      "etype": 8,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·腰",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 38,
+      "etype": 9,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "邪龙饰物",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     },
+     {
+      "actor": 38,
+      "etype": 10,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "苍苍白骨",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     }
+    ],
+    "mastery": 8,
+    "mastery_cap": 10,
+    "race_rank": 5,
+    "secret_limit": 6,
+    "skill_learned": true
+   },
+   "lottery_count": 0,
+   "mat": 9265.0,
+   "mhp": 615301.0,
+   "peak": 231512,
+   "peak_base": 231512,
+   "peak_single": 115756,
+   "segments": [
+    115756.0,
+    115756.0
+   ],
+   "segs_base": 2,
+   "skill": 1070,
+   "skill_name": "霸者狂击",
+   "tier": "强者",
+   "variance": 0
+  },
+  {
+   "actor": 85,
+   "atk": 5691.0,
+   "battle_tier": "强者",
+   "brand_mult": 1.375,
+   "build": {
+    "equips": [
+     "【真印】危楼",
+     "双鱼念气瓶",
+     "【真印】天卷·头",
+     "【真印】天卷·甲",
+     "【真印】天卷·裤",
+     "天卷·手",
+     "天卷·鞋",
+     "天卷·腰",
+     "砗磲项链",
+     "和煦",
+     "",
+     "",
+     "水晶花",
+     "",
+     "",
+     "嘶风逐日驹",
+     "",
+     "",
+     ""
+    ],
+    "secrets": [
+     488,
+     489,
+     2473,
+     2480,
+     6139,
+     6159
+    ],
+    "trumpet": [
+     2
+    ]
+   },
+   "cond_fac": 1.0,
+   "input_name": "一与无限之约",
+   "input_skill": 7327,
+   "ledger_violations": 0,
+   "lianyu": {
+    "cast_peaks": [
+     {
+      "actor": 85,
+      "atk": 5691.0,
+      "cond_fac": 1.0,
+      "input_name": "魔法射击",
+      "input_skill": 7313,
+      "mat": 12431.0,
+      "mhp": 902807.0,
+      "peak": 234756,
+      "peak_base": 234756,
+      "peak_single": 58689,
+      "segments": [
+       58689.0,
+       58689.0,
+       58689.0,
+       58689.0
+      ],
+      "segs_base": 4,
+      "skill": 7313,
+      "skill_name": "魔法射击",
+      "variance": 0
+     },
+     {
+      "actor": 85,
+      "atk": 5691.0,
+      "cond_fac": 1.0,
+      "input_name": "一与无限之约",
+      "input_skill": 7327,
+      "mat": 12431.0,
+      "mhp": 902807.0,
+      "peak": 473601,
+      "peak_base": 473601,
+      "peak_single": 473601,
+      "segments": [
+       473601.0
+      ],
+      "segs_base": 1,
+      "skill": 7327,
+      "skill_name": "一与无限之约",
+      "variance": 0
+     },
+     {
+      "actor": 85,
+      "atk": 5691.0,
+      "cond_fac": 1.0,
+      "input_name": "星海圆舞曲",
+      "input_skill": 7317,
+      "mat": 12431.0,
+      "mhp": 902807.0,
+      "peak": 141990,
+      "peak_base": 141990,
+      "peak_single": 47330,
+      "segments": [
+       47330.0,
+       47330.0,
+       47330.0
+      ],
+      "segs_base": 3,
+      "skill": 7317,
+      "skill_name": "星海圆舞曲",
+      "variance": 0
+     },
+     {
+      "actor": 85,
+      "atk": 5691.0,
+      "cond_fac": 1.0,
+      "input_name": "以此身，诀别世间",
+      "input_skill": 7318,
+      "mat": 12431.0,
+      "mhp": 902807.0,
+      "peak": 188265,
+      "peak_base": 188265,
+      "peak_single": 188265,
+      "segments": [
+       188265.0
+      ],
+      "segs_base": 1,
+      "skill": 7318,
+      "skill_name": "以此身，诀别世间",
+      "variance": 0
+     },
+     {
+      "actor": 85,
+      "atk": 5691.0,
+      "cond_fac": 1.0,
+      "input_name": "妖精的魔法",
+      "input_skill": 7320,
+      "mat": 12431.0,
+      "mhp": 902807.0,
+      "peak": 97564,
+      "peak_base": 97564,
+      "peak_single": 24391,
+      "segments": [
+       24391.0,
+       24391.0,
+       24391.0,
+       24391.0
+      ],
+      "segs_base": 4,
+      "skill": 7320,
+      "skill_name": "妖精的魔法",
+      "variance": 0
+     }
+    ],
+    "forced_diagnostics": [],
+    "forced_main": [],
+    "gear": [
+     {
+      "actor": 85,
+      "etype": 1,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】危楼",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 85,
+      "etype": 2,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "双鱼念气瓶",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     },
+     {
+      "actor": 85,
+      "etype": 3,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】天卷·头",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 85,
+      "etype": 4,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】天卷·甲",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 85,
+      "etype": 5,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】天卷·裤",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 85,
+      "etype": 6,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "天卷·手",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 85,
+      "etype": 7,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "天卷·鞋",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 85,
+      "etype": 8,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "天卷·腰",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 85,
+      "etype": 9,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "砗磲项链",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     },
+     {
+      "actor": 85,
+      "etype": 10,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "和煦",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     }
+    ],
+    "mastery": 8,
+    "mastery_cap": 10,
+    "race_rank": 5,
+    "secret_limit": 6,
+    "skill_learned": true
+   },
+   "lottery_count": 0,
+   "mat": 12431.0,
+   "mhp": 902807.0,
+   "peak": 473601,
+   "peak_base": 473601,
+   "peak_single": 473601,
+   "segments": [
+    473601.0
+   ],
+   "segs_base": 1,
+   "skill": 7327,
+   "skill_name": "一与无限之约",
+   "tier": "强者",
+   "variance": 0
+  },
+  {
+   "actor": 96,
+   "atk": 5532.0,
+   "battle_tier": "强者",
+   "brand_mult": 1.375,
+   "build": {
+    "equips": [
+     "【真印】危楼",
+     "尘影盾",
+     "【真印】阴府随行·头",
+     "【真印】阴府随行·甲",
+     "【真印】阴府随行·裤",
+     "阴府随行·手",
+     "阴府随行·鞋",
+     "阴府随行·腰",
+     "砗磲项链",
+     "和煦",
+     "",
+     "",
+     "般若",
+     "",
+     "",
+     "嘶风逐日驹",
+     "",
+     "",
+     ""
+    ],
+    "secrets": [
+     488,
+     489,
+     2473,
+     2480,
+     6139,
+     6159
+    ],
+    "trumpet": [
+     2
+    ]
+   },
+   "cond_fac": 1.0,
+   "input_name": "欢歌",
+   "input_skill": 8150,
+   "ledger_violations": 0,
+   "lianyu": {
+    "cast_peaks": [
+     {
+      "actor": 96,
+      "atk": 5532.0,
+      "cond_fac": 1.0,
+      "input_name": "欢歌",
+      "input_skill": 8150,
+      "mat": 12207.0,
+      "mhp": 803665.0,
+      "peak": 50560,
+      "peak_base": 50560,
+      "peak_single": 12640,
+      "segments": [
+       12640.0,
+       12640.0,
+       12640.0,
+       12640.0
+      ],
+      "segs_base": 4,
+      "skill": 8150,
+      "skill_name": "欢歌",
+      "variance": 0
+     },
+     {
+      "actor": 96,
+      "atk": 5532.0,
+      "cond_fac": 1.0,
+      "input_name": "欢歌·再释放",
+      "input_skill": 8151,
+      "mat": 12207.0,
+      "mhp": 803665.0,
+      "peak": 17029,
+      "peak_base": 17029,
+      "peak_single": 17029,
+      "segments": [
+       17029.0
+      ],
+      "segs_base": 1,
+      "skill": 8151,
+      "skill_name": "欢歌·再释放",
+      "variance": 0
+     }
+    ],
+    "forced_diagnostics": [],
+    "forced_main": [],
+    "gear": [
+     {
+      "actor": 96,
+      "etype": 1,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】危楼",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 96,
+      "etype": 2,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "尘影盾",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     },
+     {
+      "actor": 96,
+      "etype": 3,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·头",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 96,
+      "etype": 4,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·甲",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 96,
+      "etype": 5,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·裤",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 96,
+      "etype": 6,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·手",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 96,
+      "etype": 7,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·鞋",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 96,
+      "etype": 8,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·腰",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 96,
+      "etype": 9,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "砗磲项链",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     },
+     {
+      "actor": 96,
+      "etype": 10,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "和煦",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     }
+    ],
+    "mastery": 8,
+    "mastery_cap": 10,
+    "race_rank": 5,
+    "secret_limit": 6,
+    "skill_learned": true
+   },
+   "lottery_count": 0,
+   "mat": 12207.0,
+   "mhp": 803665.0,
+   "peak": 50560,
+   "peak_base": 50560,
+   "peak_single": 12640,
+   "segments": [
+    12640.0,
+    12640.0,
+    12640.0,
+    12640.0
+   ],
+   "segs_base": 4,
+   "skill": 8150,
+   "skill_name": "欢歌",
+   "tier": "强者",
+   "variance": 0
+  },
+  {
+   "actor": 100,
+   "atk": 5532.0,
+   "battle_tier": "强者",
+   "brand_mult": 1.375,
+   "build": {
+    "equips": [
+     "【真印】危楼",
+     "双鱼念气瓶",
+     "【真印】阴府随行·头",
+     "【真印】阴府随行·甲",
+     "【真印】阴府随行·裤",
+     "阴府随行·手",
+     "阴府随行·鞋",
+     "阴府随行·腰",
+     "砗磲项链",
+     "和煦",
+     "",
+     "",
+     "混元金斗",
+     "",
+     "",
+     "嘶风逐日驹",
+     "",
+     "",
+     ""
+    ],
+    "secrets": [
+     488,
+     489,
+     2471,
+     2480,
+     6139,
+     6159
+    ],
+    "trumpet": [
+     2
+    ]
+   },
+   "cond_fac": 1.0,
+   "input_name": "九曲黄河阵·生门",
+   "input_skill": 5572,
+   "ledger_violations": 0,
+   "lianyu": {
+    "cast_peaks": [
+     {
+      "actor": 100,
+      "atk": 5532.0,
+      "cond_fac": 1.0,
+      "input_name": "九曲黄河阵·生门",
+      "input_skill": 5572,
+      "mat": 12207.0,
+      "mhp": 688856.0,
+      "peak": 108332,
+      "peak_base": 108332,
+      "peak_single": 54166,
+      "segments": [
+       54166.0,
+       54166.0
+      ],
+      "segs_base": 2,
+      "skill": 5572,
+      "skill_name": "九曲黄河阵·生门",
+      "variance": 0
+     }
+    ],
+    "forced_diagnostics": [],
+    "forced_main": [],
+    "gear": [
+     {
+      "actor": 100,
+      "etype": 1,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】危楼",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 100,
+      "etype": 2,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "双鱼念气瓶",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     },
+     {
+      "actor": 100,
+      "etype": 3,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·头",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 100,
+      "etype": 4,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·甲",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 100,
+      "etype": 5,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·裤",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 100,
+      "etype": 6,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·手",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 100,
+      "etype": 7,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·鞋",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 100,
+      "etype": 8,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·腰",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 100,
+      "etype": 9,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "砗磲项链",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     },
+     {
+      "actor": 100,
+      "etype": 10,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "和煦",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     }
+    ],
+    "mastery": 8,
+    "mastery_cap": 10,
+    "race_rank": 5,
+    "secret_limit": 6,
+    "skill_learned": true
+   },
+   "lottery_count": 0,
+   "mat": 12207.0,
+   "mhp": 688856.0,
+   "peak": 108332,
+   "peak_base": 108332,
+   "peak_single": 54166,
+   "segments": [
+    54166.0,
+    54166.0
+   ],
+   "segs_base": 2,
+   "skill": 5572,
+   "skill_name": "九曲黄河阵·生门",
+   "tier": "强者",
+   "variance": 0
+  },
+  {
+   "actor": 102,
+   "atk": 6368.0,
+   "battle_tier": "强者",
+   "brand_mult": 1.375,
+   "build": {
+    "equips": [
+     "【真印】危楼",
+     "双鱼念气瓶",
+     "【真印】阴府随行·头",
+     "【真印】阴府随行·甲",
+     "【真印】阴府随行·裤",
+     "阴府随行·手",
+     "阴府随行·鞋",
+     "阴府随行·腰",
+     "砗磲项链",
+     "赤珠指环",
+     "",
+     "",
+     "缚龙索",
+     "",
+     "",
+     "嘶风逐日驹",
+     "",
+     "",
+     ""
+    ],
+    "secrets": [
+     488,
+     489,
+     2472,
+     2480,
+     6139,
+     6159
+    ],
+    "trumpet": [
+     2
+    ]
+   },
+   "cond_fac": 1.0,
+   "input_name": "伏龙击",
+   "input_skill": 5592,
+   "ledger_violations": 0,
+   "lianyu": {
+    "cast_peaks": [
+     {
+      "actor": 102,
+      "atk": 6368.0,
+      "cond_fac": 1.0,
+      "input_name": "缚龙击",
+      "input_skill": 5586,
+      "mat": 10964.0,
+      "mhp": 821373.0,
+      "peak": 70244,
+      "peak_base": 70244,
+      "peak_single": 35122,
+      "segments": [
+       35122.0,
+       35122.0
+      ],
+      "segs_base": 2,
+      "skill": 5586,
+      "skill_name": "缚龙击",
+      "variance": 0
+     },
+     {
+      "actor": 102,
+      "atk": 6368.0,
+      "cond_fac": 1.0,
+      "input_name": "缚龙索",
+      "input_skill": 5588,
+      "mat": 10964.0,
+      "mhp": 821373.0,
+      "peak": 161010,
+      "peak_base": 161010,
+      "peak_single": 161010,
+      "segments": [
+       161010.0
+      ],
+      "segs_base": 1,
+      "skill": 5588,
+      "skill_name": "缚龙索",
+      "variance": 50
+     },
+     {
+      "actor": 102,
+      "atk": 6368.0,
+      "cond_fac": 1.0,
+      "input_name": "伏龙击",
+      "input_skill": 5592,
+      "mat": 10964.0,
+      "mhp": 821373.0,
+      "peak": 460827,
+      "peak_base": 460827,
+      "peak_single": 460827,
+      "segments": [
+       460827.0
+      ],
+      "segs_base": 1,
+      "skill": 5592,
+      "skill_name": "伏龙击",
+      "variance": 55
+     }
+    ],
+    "forced_diagnostics": [],
+    "forced_main": [],
+    "gear": [
+     {
+      "actor": 102,
+      "etype": 1,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】危楼",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 102,
+      "etype": 2,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "双鱼念气瓶",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     },
+     {
+      "actor": 102,
+      "etype": 3,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·头",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 102,
+      "etype": 4,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·甲",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 102,
+      "etype": 5,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·裤",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 102,
+      "etype": 6,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·手",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 102,
+      "etype": 7,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·鞋",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 102,
+      "etype": 8,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·腰",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 102,
+      "etype": 9,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "砗磲项链",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     },
+     {
+      "actor": 102,
+      "etype": 10,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "赤珠指环",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     }
+    ],
+    "mastery": 8,
+    "mastery_cap": 10,
+    "race_rank": 5,
+    "secret_limit": 6,
+    "skill_learned": true
+   },
+   "lottery_count": 0,
+   "mat": 10964.0,
+   "mhp": 821373.0,
+   "peak": 460827,
+   "peak_base": 460827,
+   "peak_single": 460827,
+   "segments": [
+    460827.0
+   ],
+   "segs_base": 1,
+   "skill": 5592,
+   "skill_name": "伏龙击",
+   "tier": "强者",
+   "variance": 55
+  },
+  {
+   "actor": 118,
+   "atk": 3718.0,
+   "battle_tier": "强者",
+   "brand_mult": 1.375,
+   "build": {
+    "equips": [
+     "【真印】危楼",
+     "尘影盾",
+     "【真印】阴府随行·头",
+     "【真印】阴府随行·甲",
+     "【真印】阴府随行·裤",
+     "阴府随行·手",
+     "阴府随行·鞋",
+     "阴府随行·腰",
+     "砗磲项链",
+     "和煦",
+     "",
+     "",
+     "星笺吟",
+     "",
+     "",
+     "嘶风逐日驹",
+     "",
+     "",
+     ""
+    ],
+    "secrets": [
+     488,
+     489,
+     2480,
+     2782,
+     6139,
+     6159
+    ],
+    "trumpet": [
+     2
+    ]
+   },
+   "cond_fac": 1.0,
+   "input_name": "一辈子的乐队",
+   "input_skill": 5601,
+   "ledger_violations": 0,
+   "lianyu": {
+    "cast_peaks": [
+     {
+      "actor": 118,
+      "atk": 3718.0,
+      "cond_fac": 1.0,
+      "input_name": "无字歌",
+      "input_skill": 5598,
+      "mat": 13871.0,
+      "mhp": 771094.0,
+      "peak": 394653,
+      "peak_base": 394653,
+      "peak_single": 394653,
+      "segments": [
+       394653.0
+      ],
+      "segs_base": 1,
+      "skill": 5598,
+      "skill_name": "无字歌",
+      "variance": 0
+     },
+     {
+      "actor": 118,
+      "atk": 3718.0,
+      "cond_fac": 1.0,
+      "input_name": "笔记本的歌词",
+      "input_skill": 5599,
+      "mat": 13871.0,
+      "mhp": 771094.0,
+      "peak": 492563,
+      "peak_base": 492563,
+      "peak_single": 492563,
+      "segments": [
+       492563.0
+      ],
+      "segs_base": 1,
+      "skill": 5599,
+      "skill_name": "笔记本的歌词",
+      "variance": 0
+     },
+     {
+      "actor": 118,
+      "atk": 3718.0,
+      "cond_fac": 1.0,
+      "input_name": "碧天独行",
+      "input_skill": 5600,
+      "mat": 13871.0,
+      "mhp": 771094.0,
+      "peak": 295989,
+      "peak_base": 295989,
+      "peak_single": 98663,
+      "segments": [
+       98663.0,
+       98663.0,
+       98663.0
+      ],
+      "segs_base": 3,
+      "skill": 5600,
+      "skill_name": "碧天独行",
+      "variance": 0
+     },
+     {
+      "actor": 118,
+      "atk": 3718.0,
+      "cond_fac": 1.0,
+      "input_name": "一辈子的乐队",
+      "input_skill": 5601,
+      "mat": 13871.0,
+      "mhp": 771094.0,
+      "peak": 698591,
+      "peak_base": 698591,
+      "peak_single": 129641,
+      "segments": [
+       122641.0,
+       106913.0,
+       125162.0,
+       96009.0,
+       129641.0,
+       118225.0
+      ],
+      "segs_base": 6,
+      "skill": 5601,
+      "skill_name": "一辈子的乐队",
+      "variance": 50
+     }
+    ],
+    "forced_diagnostics": [],
+    "forced_main": [],
+    "gear": [
+     {
+      "actor": 118,
+      "etype": 1,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】危楼",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 118,
+      "etype": 2,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "尘影盾",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     },
+     {
+      "actor": 118,
+      "etype": 3,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·头",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 118,
+      "etype": 4,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·甲",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 118,
+      "etype": 5,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·裤",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 118,
+      "etype": 6,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·手",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 118,
+      "etype": 7,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·鞋",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 118,
+      "etype": 8,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·腰",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 118,
+      "etype": 9,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "砗磲项链",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     },
+     {
+      "actor": 118,
+      "etype": 10,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "和煦",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     }
+    ],
+    "mastery": 8,
+    "mastery_cap": 10,
+    "race_rank": 5,
+    "secret_limit": 6,
+    "skill_learned": true
+   },
+   "lottery_count": 0,
+   "mat": 13871.0,
+   "mhp": 771094.0,
+   "peak": 698591,
+   "peak_base": 698591,
+   "peak_single": 129641,
+   "segments": [
+    122641.0,
+    106913.0,
+    125162.0,
+    96009.0,
+    129641.0,
+    118225.0
+   ],
+   "segs_base": 6,
+   "skill": 5601,
+   "skill_name": "一辈子的乐队",
+   "tier": "强者",
+   "variance": 50
+  },
+  {
+   "actor": 123,
+   "atk": 9374.0,
+   "battle_tier": "强者",
+   "brand_mult": 1.375,
+   "build": {
+    "equips": [
+     "【真印】危楼",
+     "三环剑",
+     "【真印】天卷·头",
+     "【真印】天卷·甲",
+     "【真印】天卷·裤",
+     "天卷·手",
+     "天卷·鞋",
+     "天卷·腰",
+     "邪龙饰物",
+     "苍苍白骨",
+     "",
+     "",
+     "阴阳扇·武道",
+     "",
+     "",
+     "嘶风逐日驹",
+     "",
+     "",
+     ""
+    ],
+    "secrets": [
+     488,
+     489,
+     2471,
+     2480,
+     6139,
+     6159
+    ],
+    "trumpet": [
+     2
+    ]
+   },
+   "cond_fac": 1.0,
+   "input_name": "鬼神之叹",
+   "input_skill": 6038,
+   "ledger_violations": 0,
+   "lianyu": {
+    "cast_peaks": [
+     {
+      "actor": 123,
+      "atk": 9374.0,
+      "cond_fac": 1.0,
+      "input_name": "一爪破风",
+      "input_skill": 6021,
+      "mat": 11199.0,
+      "mhp": 801920.0,
+      "peak": 105978,
+      "peak_base": 105978,
+      "peak_single": 35326,
+      "segments": [
+       35326.0,
+       35326.0,
+       35326.0
+      ],
+      "segs_base": 3,
+      "skill": 6021,
+      "skill_name": "一爪破风",
+      "variance": 0
+     },
+     {
+      "actor": 123,
+      "atk": 9374.0,
+      "cond_fac": 1.0,
+      "input_name": "收化运发",
+      "input_skill": 6029,
+      "mat": 11199.0,
+      "mhp": 801920.0,
+      "peak": 105978,
+      "peak_base": 105978,
+      "peak_single": 105978,
+      "segments": [
+       105978.0
+      ],
+      "segs_base": 1,
+      "skill": 6029,
+      "skill_name": "收化运发",
+      "variance": 0
+     },
+     {
+      "actor": 123,
+      "atk": 9374.0,
+      "cond_fac": 1.0,
+      "input_name": "一气化三千",
+      "input_skill": 6031,
+      "mat": 11199.0,
+      "mhp": 801920.0,
+      "peak": 141304,
+      "peak_base": 141304,
+      "peak_single": 141304,
+      "segments": [
+       141304.0
+      ],
+      "segs_base": 1,
+      "skill": 6031,
+      "skill_name": "一气化三千",
+      "variance": 0
+     },
+     {
+      "actor": 123,
+      "atk": 9374.0,
+      "cond_fac": 1.0,
+      "input_name": "绵指扣穴",
+      "input_skill": 6034,
+      "mat": 11199.0,
+      "mhp": 801920.0,
+      "peak": 117485,
+      "peak_base": 117485,
+      "peak_single": 117485,
+      "segments": [
+       117485.0
+      ],
+      "segs_base": 1,
+      "skill": 6034,
+      "skill_name": "绵指扣穴",
+      "variance": 0
+     },
+     {
+      "actor": 123,
+      "atk": 9374.0,
+      "cond_fac": 1.0,
+      "input_name": "离魂术",
+      "input_skill": 6035,
+      "mat": 11199.0,
+      "mhp": 801920.0,
+      "peak": 117485,
+      "peak_base": 117485,
+      "peak_single": 117485,
+      "segments": [
+       117485.0
+      ],
+      "segs_base": 1,
+      "skill": 6035,
+      "skill_name": "离魂术",
+      "variance": 0
+     },
+     {
+      "actor": 123,
+      "atk": 9374.0,
+      "cond_fac": 1.0,
+      "input_name": "鬼神之叹",
+      "input_skill": 6038,
+      "mat": 11199.0,
+      "mhp": 801920.0,
+      "peak": 225336,
+      "peak_base": 225336,
+      "peak_single": 75112,
+      "segments": [
+       75112.0,
+       75112.0,
+       75112.0
+      ],
+      "segs_base": 3,
+      "skill": 6038,
+      "skill_name": "鬼神之叹",
+      "variance": 0
+     }
+    ],
+    "forced_diagnostics": [],
+    "forced_main": [],
+    "gear": [
+     {
+      "actor": 123,
+      "etype": 1,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】危楼",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 123,
+      "etype": 2,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "三环剑",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     },
+     {
+      "actor": 123,
+      "etype": 3,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】天卷·头",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 123,
+      "etype": 4,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】天卷·甲",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 123,
+      "etype": 5,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】天卷·裤",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 123,
+      "etype": 6,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "天卷·手",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 123,
+      "etype": 7,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "天卷·鞋",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 123,
+      "etype": 8,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "天卷·腰",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 123,
+      "etype": 9,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "邪龙饰物",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     },
+     {
+      "actor": 123,
+      "etype": 10,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "苍苍白骨",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     }
+    ],
+    "mastery": 8,
+    "mastery_cap": 10,
+    "race_rank": 5,
+    "secret_limit": 6,
+    "skill_learned": true
+   },
+   "lottery_count": 0,
+   "mat": 11199.0,
+   "mhp": 801920.0,
+   "peak": 225336,
+   "peak_base": 225336,
+   "peak_single": 75112,
+   "segments": [
+    75112.0,
+    75112.0,
+    75112.0
+   ],
+   "segs_base": 3,
+   "skill": 6038,
+   "skill_name": "鬼神之叹",
+   "tier": "强者",
+   "variance": 0
+  },
+  {
+   "actor": 127,
+   "atk": 4984.0,
+   "battle_tier": "强者",
+   "brand_mult": 1.375,
+   "build": {
+    "equips": [
+     "【真印】危楼",
+     "双鱼念气瓶",
+     "【真印】天卷·头",
+     "【真印】天卷·甲",
+     "【真印】天卷·裤",
+     "天卷·手",
+     "天卷·鞋",
+     "天卷·腰",
+     "砗磲项链",
+     "和煦",
+     "",
+     "",
+     "我们的光的玩偶",
+     "",
+     "",
+     "嘶风逐日驹",
+     "",
+     "",
+     ""
+    ],
+    "secrets": [
+     488,
+     489,
+     2472,
+     2480,
+     6139,
+     6159
+    ],
+    "trumpet": [
+     2
+    ]
+   },
+   "cond_fac": 1.0,
+   "input_name": "光！！！",
+   "input_skill": 5735,
+   "ledger_violations": 0,
+   "lianyu": {
+    "cast_peaks": [
+     {
+      "actor": 127,
+      "atk": 4984.0,
+      "cond_fac": 1.0,
+      "input_name": "狐火",
+      "input_skill": 5724,
+      "mat": 12207.0,
+      "mhp": 752639.0,
+      "peak": 110595,
+      "peak_base": 110595,
+      "peak_single": 37461,
+      "segments": [
+       35673.0,
+       37461.0,
+       37461.0
+      ],
+      "segs_base": 3,
+      "skill": 5724,
+      "skill_name": "狐火",
+      "variance": 0
+     },
+     {
+      "actor": 127,
+      "atk": 4984.0,
+      "cond_fac": 1.0,
+      "input_name": "全力以赴",
+      "input_skill": 5725,
+      "mat": 12207.0,
+      "mhp": 752639.0,
+      "peak": 87700,
+      "peak_base": 87700,
+      "peak_single": 17709,
+      "segments": [
+       16864.0,
+       17709.0,
+       17709.0,
+       17709.0,
+       17709.0
+      ],
+      "segs_base": 5,
+      "skill": 5725,
+      "skill_name": "全力以赴",
+      "variance": 0
+     },
+     {
+      "actor": 127,
+      "atk": 4984.0,
+      "cond_fac": 1.0,
+      "input_name": "光！！！",
+      "input_skill": 5735,
+      "mat": 12207.0,
+      "mhp": 752639.0,
+      "peak": 126604,
+      "peak_base": 126604,
+      "peak_single": 33640,
+      "segments": [
+       29959.0,
+       32852.0,
+       33640.0,
+       30153.0
+      ],
+      "segs_base": 4,
+      "skill": 5735,
+      "skill_name": "光！！！",
+      "variance": 15
+     }
+    ],
+    "forced_diagnostics": [],
+    "forced_main": [],
+    "gear": [
+     {
+      "actor": 127,
+      "etype": 1,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】危楼",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 127,
+      "etype": 2,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "双鱼念气瓶",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     },
+     {
+      "actor": 127,
+      "etype": 3,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】天卷·头",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 127,
+      "etype": 4,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】天卷·甲",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 127,
+      "etype": 5,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】天卷·裤",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 127,
+      "etype": 6,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "天卷·手",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 127,
+      "etype": 7,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "天卷·鞋",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 127,
+      "etype": 8,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "天卷·腰",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 127,
+      "etype": 9,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "砗磲项链",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     },
+     {
+      "actor": 127,
+      "etype": 10,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "和煦",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     }
+    ],
+    "mastery": 8,
+    "mastery_cap": 10,
+    "race_rank": 5,
+    "secret_limit": 6,
+    "skill_learned": true
+   },
+   "lottery_count": 0,
+   "mat": 12207.0,
+   "mhp": 752639.0,
+   "peak": 126604,
+   "peak_base": 126604,
+   "peak_single": 33640,
+   "segments": [
+    29959.0,
+    32852.0,
+    33640.0,
+    30153.0
+   ],
+   "segs_base": 4,
+   "skill": 5735,
+   "skill_name": "光！！！",
+   "tier": "强者",
+   "variance": 15
+  },
+  {
+   "actor": 129,
+   "atk": 8184.0,
+   "battle_tier": "强者",
+   "brand_mult": 1.375,
+   "build": {
+    "equips": [
+     "【真印】危楼",
+     "三环剑",
+     "【真印】天卷·头",
+     "【真印】天卷·甲",
+     "【真印】天卷·裤",
+     "天卷·手",
+     "天卷·鞋",
+     "天卷·腰",
+     "邪龙饰物",
+     "苍苍白骨",
+     "",
+     "",
+     "碎音冷瑶",
+     "",
+     "",
+     "嘶风逐日驹",
+     "",
+     "",
+     ""
+    ],
+    "secrets": [
+     488,
+     489,
+     2471,
+     2480,
+     6139,
+     6159
+    ],
+    "trumpet": [
+     2
+    ]
+   },
+   "cond_fac": 1.0,
+   "input_name": "野调终章",
+   "input_skill": 5636,
+   "ledger_violations": 0,
+   "lianyu": {
+    "cast_peaks": [
+     {
+      "actor": 129,
+      "atk": 8184.0,
+      "cond_fac": 1.0,
+      "input_name": "即兴碎拨",
+      "input_skill": 5633,
+      "mat": 7981.0,
+      "mhp": 881537.0,
+      "peak": 136204,
+      "peak_base": 136204,
+      "peak_single": 136204,
+      "segments": [
+       136204.0
+      ],
+      "segs_base": 1,
+      "skill": 5633,
+      "skill_name": "即兴碎拨",
+      "variance": 0
+     },
+     {
+      "actor": 129,
+      "atk": 8184.0,
+      "cond_fac": 1.0,
+      "input_name": "无谱狂奏",
+      "input_skill": 5634,
+      "mat": 7981.0,
+      "mhp": 881537.0,
+      "peak": 86600,
+      "peak_base": 86600,
+      "peak_single": 29332,
+      "segments": [
+       27936.0,
+       29332.0,
+       29332.0
+      ],
+      "segs_base": 3,
+      "skill": 5634,
+      "skill_name": "无谱狂奏",
+      "variance": 0
+     },
+     {
+      "actor": 129,
+      "atk": 8184.0,
+      "cond_fac": 1.0,
+      "input_name": "独奏风暴",
+      "input_skill": 5635,
+      "mat": 7981.0,
+      "mhp": 881537.0,
+      "peak": 121450,
+      "peak_base": 121450,
+      "peak_single": 41170,
+      "segments": [
+       39110.0,
+       41170.0,
+       41170.0
+      ],
+      "segs_base": 3,
+      "skill": 5635,
+      "skill_name": "独奏风暴",
+      "variance": 0
+     },
+     {
+      "actor": 129,
+      "atk": 8184.0,
+      "cond_fac": 1.0,
+      "input_name": "野调终章",
+      "input_skill": 5636,
+      "mat": 7981.0,
+      "mhp": 881537.0,
+      "peak": 243142,
+      "peak_base": 243142,
+      "peak_single": 48864,
+      "segments": [
+       47907.0,
+       42160.0,
+       48864.0,
+       37861.0,
+       35309.0,
+       31041.0
+      ],
+      "segs_base": 6,
+      "skill": 5636,
+      "skill_name": "野调终章",
+      "variance": 50
+     }
+    ],
+    "forced_diagnostics": [],
+    "forced_main": [],
+    "gear": [
+     {
+      "actor": 129,
+      "etype": 1,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】危楼",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 129,
+      "etype": 2,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "三环剑",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     },
+     {
+      "actor": 129,
+      "etype": 3,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】天卷·头",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 129,
+      "etype": 4,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】天卷·甲",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 129,
+      "etype": 5,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】天卷·裤",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 129,
+      "etype": 6,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "天卷·手",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 129,
+      "etype": 7,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "天卷·鞋",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 129,
+      "etype": 8,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "天卷·腰",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 129,
+      "etype": 9,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "邪龙饰物",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     },
+     {
+      "actor": 129,
+      "etype": 10,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "苍苍白骨",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     }
+    ],
+    "mastery": 8,
+    "mastery_cap": 10,
+    "race_rank": 5,
+    "secret_limit": 6,
+    "skill_learned": true
+   },
+   "lottery_count": 0,
+   "mat": 7981.0,
+   "mhp": 881537.0,
+   "peak": 243142,
+   "peak_base": 243142,
+   "peak_single": 48864,
+   "segments": [
+    47907.0,
+    42160.0,
+    48864.0,
+    37861.0,
+    35309.0,
+    31041.0
+   ],
+   "segs_base": 6,
+   "skill": 5636,
+   "skill_name": "野调终章",
+   "tier": "强者",
+   "variance": 50
+  },
+  {
+   "actor": 153,
+   "atk": 5881.0,
+   "battle_tier": "强者",
+   "brand_mult": 1.375,
+   "build": {
+    "equips": [
+     "【真印】危楼",
+     "双鱼念气瓶",
+     "【真印】天卷·头",
+     "【真印】天卷·甲",
+     "【真印】天卷·裤",
+     "天卷·手",
+     "天卷·鞋",
+     "天卷·腰",
+     "砗磲项链",
+     "和煦",
+     "",
+     "",
+     "爆裂魔杖",
+     "",
+     "",
+     "嘶风逐日驹",
+     "",
+     "",
+     ""
+    ],
+    "secrets": [
+     488,
+     489,
+     2472,
+     2480,
+     6139,
+     6159
+    ],
+    "trumpet": [
+     2
+    ]
+   },
+   "cond_fac": 1.0,
+   "input_name": "终极爆裂·爆裂火球",
+   "input_skill": 10008,
+   "ledger_violations": 0,
+   "lianyu": {
+    "cast_peaks": [
+     {
+      "actor": 153,
+      "atk": 5881.0,
+      "cond_fac": 1.0,
+      "input_name": "爆裂火球",
+      "input_skill": 10006,
+      "mat": 13316.0,
+      "mhp": 791698.0,
+      "peak": 1063035,
+      "peak_base": 1063035,
+      "peak_single": 564485,
+      "segments": [
+       498550.0,
+       564485.0
+      ],
+      "segs_base": 2,
+      "skill": 10006,
+      "skill_name": "爆裂火球",
+      "variance": 20
+     },
+     {
+      "actor": 153,
+      "atk": 5881.0,
+      "cond_fac": 1.0,
+      "input_name": "真·爆裂魔法",
+      "input_skill": 10007,
+      "mat": 13316.0,
+      "mhp": 791698.0,
+      "peak": 962836,
+      "peak_base": 962836,
+      "peak_single": 520218,
+      "segments": [
+       520218.0,
+       442618.0
+      ],
+      "segs_base": 2,
+      "skill": 10007,
+      "skill_name": "真·爆裂魔法",
+      "variance": 20
+     },
+     {
+      "actor": 153,
+      "atk": 5881.0,
+      "cond_fac": 1.0,
+      "input_name": "终极爆裂·爆裂火球",
+      "input_skill": 10008,
+      "mat": 13316.0,
+      "mhp": 791698.0,
+      "peak": 1843102,
+      "peak_base": 1843102,
+      "peak_single": 649533,
+      "segments": [
+       649533.0,
+       614231.0,
+       579338.0
+      ],
+      "segs_base": 3,
+      "skill": 10008,
+      "skill_name": "终极爆裂·爆裂火球",
+      "variance": 20
+     }
+    ],
+    "forced_diagnostics": [],
+    "forced_main": [],
+    "gear": [
+     {
+      "actor": 153,
+      "etype": 1,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】危楼",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 153,
+      "etype": 2,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "双鱼念气瓶",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     },
+     {
+      "actor": 153,
+      "etype": 3,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】天卷·头",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 153,
+      "etype": 4,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】天卷·甲",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 153,
+      "etype": 5,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】天卷·裤",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 153,
+      "etype": 6,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "天卷·手",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 153,
+      "etype": 7,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "天卷·鞋",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 153,
+      "etype": 8,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "天卷·腰",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 153,
+      "etype": 9,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "砗磲项链",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     },
+     {
+      "actor": 153,
+      "etype": 10,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "和煦",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     }
+    ],
+    "mastery": 8,
+    "mastery_cap": 10,
+    "race_rank": 5,
+    "secret_limit": 6,
+    "skill_learned": true
+   },
+   "lottery_count": 0,
+   "mat": 13316.0,
+   "mhp": 791698.0,
+   "peak": 1843102,
+   "peak_base": 1843102,
+   "peak_single": 649533,
+   "segments": [
+    649533.0,
+    614231.0,
+    579338.0
+   ],
+   "segs_base": 3,
+   "skill": 10008,
+   "skill_name": "终极爆裂·爆裂火球",
+   "tier": "强者",
+   "variance": 20
+  },
+  {
+   "actor": 158,
+   "atk": 4443.0,
+   "battle_tier": "强者",
+   "brand_mult": 1.375,
+   "build": {
+    "equips": [
+     "【真印】危楼",
+     "危楼",
+     "【真印】阴府随行·头",
+     "【真印】阴府随行·甲",
+     "【真印】阴府随行·裤",
+     "阴府随行·手",
+     "阴府随行·鞋",
+     "阴府随行·腰",
+     "砗磲项链",
+     "和煦",
+     "",
+     "",
+     "电磁炮",
+     "",
+     "",
+     "嘶风逐日驹",
+     "",
+     "",
+     ""
+    ],
+    "secrets": [
+     488,
+     489,
+     2475,
+     2480,
+     6139,
+     6159
+    ],
+    "trumpet": [
+     2
+    ]
+   },
+   "cond_fac": 1.0,
+   "input_name": "电磁冲击",
+   "input_skill": 10048,
+   "ledger_violations": 0,
+   "lianyu": {
+    "cast_peaks": [
+     {
+      "actor": 158,
+      "atk": 4443.0,
+      "cond_fac": 1.0,
+      "input_name": "电磁冲击",
+      "input_skill": 10048,
+      "mat": 13331.0,
+      "mhp": 759608.0,
+      "peak": 552273,
+      "peak_base": 552273,
+      "peak_single": 75089,
+      "segments": [
+       31623.0,
+       57239.0,
+       75089.0,
+       29639.0,
+       45647.0,
+       13057.0,
+       41888.0,
+       39648.0,
+       63754.0,
+       70861.0,
+       33713.0,
+       50115.0
+      ],
+      "segs_base": 12,
+      "skill": 10048,
+      "skill_name": "电磁冲击",
+      "variance": 100
+     },
+     {
+      "actor": 158,
+      "atk": 4443.0,
+      "cond_fac": 1.0,
+      "input_name": "电磁炮",
+      "input_skill": 10049,
+      "mat": 13331.0,
+      "mhp": 759608.0,
+      "peak": 176501,
+      "peak_base": 176501,
+      "peak_single": 24732,
+      "segments": [
+       23326.0,
+       6505.0,
+       24732.0,
+       23401.0,
+       16072.0,
+       6403.0,
+       22348.0,
+       16078.0,
+       18651.0,
+       18985.0
+      ],
+      "segs_base": 10,
+      "skill": 10049,
+      "skill_name": "电磁炮",
+      "variance": 100
+     },
+     {
+      "actor": 158,
+      "atk": 4443.0,
+      "cond_fac": 1.0,
+      "input_name": "超电磁炮·硬币",
+      "input_skill": 10750,
+      "mat": 13331.0,
+      "mhp": 759608.0,
+      "peak": 552265,
+      "peak_base": 552265,
+      "peak_single": 552265,
+      "segments": [
+       552265.0
+      ],
+      "segs_base": 1,
+      "skill": 10750,
+      "skill_name": "超电磁炮·硬币",
+      "variance": 1
+     }
+    ],
+    "forced_diagnostics": [],
+    "forced_main": [],
+    "gear": [
+     {
+      "actor": 158,
+      "etype": 1,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】危楼",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 158,
+      "etype": 1,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "危楼",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 158,
+      "etype": 3,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·头",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 158,
+      "etype": 4,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·甲",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 158,
+      "etype": 5,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·裤",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 158,
+      "etype": 6,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·手",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 158,
+      "etype": 7,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·鞋",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 158,
+      "etype": 8,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·腰",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 158,
+      "etype": 9,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "砗磲项链",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     },
+     {
+      "actor": 158,
+      "etype": 10,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "和煦",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     }
+    ],
+    "mastery": 8,
+    "mastery_cap": 10,
+    "race_rank": 5,
+    "secret_limit": 6,
+    "skill_learned": true
+   },
+   "lottery_count": 0,
+   "mat": 13331.0,
+   "mhp": 759608.0,
+   "peak": 552273,
+   "peak_base": 552273,
+   "peak_single": 75089,
+   "segments": [
+    31623.0,
+    57239.0,
+    75089.0,
+    29639.0,
+    45647.0,
+    13057.0,
+    41888.0,
+    39648.0,
+    63754.0,
+    70861.0,
+    33713.0,
+    50115.0
+   ],
+   "segs_base": 12,
+   "skill": 10048,
+   "skill_name": "电磁冲击",
+   "tier": "强者",
+   "variance": 100
+  },
+  {
+   "actor": 162,
+   "atk": 23436.0,
+   "battle_tier": "强者",
+   "brand_mult": 1.375,
+   "build": {
+    "equips": [
+     "【真印】危楼",
+     "三环剑",
+     "【真印】阴府随行·头",
+     "【真印】阴府随行·甲",
+     "【真印】阴府随行·裤",
+     "阴府随行·手",
+     "阴府随行·鞋",
+     "阴府随行·腰",
+     "邪龙饰物",
+     "苍苍白骨",
+     "",
+     "",
+     "诛仙剑",
+     "",
+     "",
+     "嘶风逐日驹",
+     "",
+     "",
+     ""
+    ],
+    "secrets": [
+     488,
+     489,
+     2471,
+     2480,
+     6139,
+     6159
+    ],
+    "trumpet": [
+     2
+    ]
+   },
+   "cond_fac": 1.0,
+   "input_name": "舍身剑·燃血",
+   "input_skill": 10458,
+   "ledger_violations": 0,
+   "lianyu": {
+    "cast_peaks": [
+     {
+      "actor": 162,
+      "atk": 23436.0,
+      "cond_fac": 1.0,
+      "input_name": "舍身剑",
+      "input_skill": 10456,
+      "mat": 8908.0,
+      "mhp": 880386.0,
+      "peak": 614686,
+      "peak_base": 614686,
+      "peak_single": 68541,
+      "segments": [
+       68398.0,
+       68247.0,
+       67908.0,
+       68332.0,
+       68530.0,
+       68028.0,
+       68217.0,
+       68485.0,
+       68541.0
+      ],
+      "segs_base": 9,
+      "skill": 10456,
+      "skill_name": "舍身剑",
+      "variance": 1
+     },
+     {
+      "actor": 162,
+      "atk": 23436.0,
+      "cond_fac": 1.0,
+      "input_name": "舍身剑·燃血",
+      "input_skill": 10458,
+      "mat": 8908.0,
+      "mhp": 880386.0,
+      "peak": 1016092,
+      "peak_base": 1016092,
+      "peak_single": 155553,
+      "segments": [
+       154536.0,
+       155553.0,
+       155157.0,
+       92417.0,
+       91740.0,
+       91820.0,
+       92498.0,
+       91168.0,
+       91203.0
+      ],
+      "segs_base": 9,
+      "skill": 10458,
+      "skill_name": "舍身剑·燃血",
+      "variance": 1
+     },
+     {
+      "actor": 162,
+      "atk": 23436.0,
+      "cond_fac": 1.0,
+      "input_name": "御剑飞天决",
+      "input_skill": 10459,
+      "mat": 8908.0,
+      "mhp": 880386.0,
+      "peak": 622150,
+      "peak_base": 622150,
+      "peak_single": 622150,
+      "segments": [
+       622150.0
+      ],
+      "segs_base": 1,
+      "skill": 10459,
+      "skill_name": "御剑飞天决",
+      "variance": 1
+     },
+     {
+      "actor": 162,
+      "atk": 23436.0,
+      "cond_fac": 1.0,
+      "input_name": "以气化剑",
+      "input_skill": 10460,
+      "mat": 8908.0,
+      "mhp": 880386.0,
+      "peak": 311340,
+      "peak_base": 311340,
+      "peak_single": 311340,
+      "segments": [
+       311340.0
+      ],
+      "segs_base": 1,
+      "skill": 10460,
+      "skill_name": "以气化剑",
+      "variance": 1
+     }
+    ],
+    "forced_diagnostics": [],
+    "forced_main": [],
+    "gear": [
+     {
+      "actor": 162,
+      "etype": 1,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】危楼",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 162,
+      "etype": 2,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "三环剑",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     },
+     {
+      "actor": 162,
+      "etype": 3,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·头",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 162,
+      "etype": 4,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·甲",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 162,
+      "etype": 5,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·裤",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 162,
+      "etype": 6,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·手",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 162,
+      "etype": 7,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·鞋",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 162,
+      "etype": 8,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·腰",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 162,
+      "etype": 9,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "邪龙饰物",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     },
+     {
+      "actor": 162,
+      "etype": 10,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "苍苍白骨",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     }
+    ],
+    "mastery": 0,
+    "mastery_cap": 10,
+    "race_rank": 5,
+    "secret_limit": 6,
+    "skill_learned": false
+   },
+   "lottery_count": 0,
+   "mat": 8908.0,
+   "mhp": 880386.0,
+   "peak": 1016092,
+   "peak_base": 1016092,
+   "peak_single": 155553,
+   "segments": [
+    154536.0,
+    155553.0,
+    155157.0,
+    92417.0,
+    91740.0,
+    91820.0,
+    92498.0,
+    91168.0,
+    91203.0
+   ],
+   "segs_base": 9,
+   "skill": 10458,
+   "skill_name": "舍身剑·燃血",
+   "tier": "强者",
+   "variance": 1
+  },
+  {
+   "actor": 164,
+   "atk": 8184.0,
+   "battle_tier": "强者",
+   "brand_mult": 1.375,
+   "build": {
+    "equips": [
+     "【真印】危楼",
+     "三环剑",
+     "【真印】阴府随行·头",
+     "【真印】阴府随行·甲",
+     "【真印】阴府随行·裤",
+     "阴府随行·手",
+     "阴府随行·鞋",
+     "阴府随行·腰",
+     "邪龙饰物",
+     "苍苍白骨",
+     "",
+     "",
+     "超级赛亚人",
+     "",
+     "",
+     "嘶风逐日驹",
+     "",
+     "",
+     ""
+    ],
+    "secrets": [
+     488,
+     489,
+     2471,
+     2480,
+     6139,
+     6159
+    ],
+    "trumpet": [
+     2
+    ]
+   },
+   "cond_fac": 1.0,
+   "input_name": "终极龟派气功",
+   "input_skill": 9949,
+   "ledger_violations": 0,
+   "lianyu": {
+    "cast_peaks": [
+     {
+      "actor": 164,
+      "atk": 8184.0,
+      "cond_fac": 1.0,
+      "input_name": "龟派气功",
+      "input_skill": 9945,
+      "mat": 9332.0,
+      "mhp": 852167.0,
+      "peak": 127669,
+      "peak_base": 127669,
+      "peak_single": 44878,
+      "segments": [
+       40436.0,
+       42355.0,
+       44878.0
+      ],
+      "segs_base": 3,
+      "skill": 9945,
+      "skill_name": "龟派气功",
+      "variance": 20
+     },
+     {
+      "actor": 164,
+      "atk": 8184.0,
+      "cond_fac": 1.0,
+      "input_name": "终极闪光",
+      "input_skill": 9948,
+      "mat": 9332.0,
+      "mhp": 852167.0,
+      "peak": 79789,
+      "peak_base": 79789,
+      "peak_single": 17332,
+      "segments": [
+       14217.0,
+       16433.0,
+       15826.0,
+       17332.0,
+       15981.0
+      ],
+      "segs_base": 5,
+      "skill": 9948,
+      "skill_name": "终极闪光",
+      "variance": 20
+     },
+     {
+      "actor": 164,
+      "atk": 8184.0,
+      "cond_fac": 1.0,
+      "input_name": "终极龟派气功",
+      "input_skill": 9949,
+      "mat": 9332.0,
+      "mhp": 852167.0,
+      "peak": 262528,
+      "peak_base": 262528,
+      "peak_single": 92234,
+      "segments": [
+       89945.0,
+       92234.0,
+       80349.0
+      ],
+      "segs_base": 3,
+      "skill": 9949,
+      "skill_name": "终极龟派气功",
+      "variance": 20
+     }
+    ],
+    "forced_diagnostics": [],
+    "forced_main": [],
+    "gear": [
+     {
+      "actor": 164,
+      "etype": 1,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】危楼",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 164,
+      "etype": 2,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "三环剑",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     },
+     {
+      "actor": 164,
+      "etype": 3,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·头",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 164,
+      "etype": 4,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·甲",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 164,
+      "etype": 5,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·裤",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 164,
+      "etype": 6,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·手",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 164,
+      "etype": 7,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·鞋",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 164,
+      "etype": 8,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·腰",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 164,
+      "etype": 9,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "邪龙饰物",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     },
+     {
+      "actor": 164,
+      "etype": 10,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "苍苍白骨",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     }
+    ],
+    "mastery": 8,
+    "mastery_cap": 10,
+    "race_rank": 5,
+    "secret_limit": 6,
+    "skill_learned": true
+   },
+   "lottery_count": 0,
+   "mat": 9332.0,
+   "mhp": 852167.0,
+   "peak": 262528,
+   "peak_base": 262528,
+   "peak_single": 92234,
+   "segments": [
+    89945.0,
+    92234.0,
+    80349.0
+   ],
+   "segs_base": 3,
+   "skill": 9949,
+   "skill_name": "终极龟派气功",
+   "tier": "强者",
+   "variance": 20
+  },
+  {
+   "actor": 12,
+   "atk": 6711.0,
+   "battle_tier": "弱者",
+   "brand_mult": 1.375,
+   "build": {
+    "equips": [
+     "【真印】危楼",
+     "三环剑",
+     "【真印】阴府随行·头",
+     "【真印】阴府随行·甲",
+     "【真印】阴府随行·裤",
+     "阴府随行·手",
+     "阴府随行·鞋",
+     "阴府随行·腰",
+     "邪龙饰物",
+     "苍苍白骨",
+     "",
+     "",
+     "求道",
+     "",
+     "",
+     "嘶风逐日驹",
+     "",
+     "",
+     ""
+    ],
+    "secrets": [
+     488,
+     489,
+     490,
+     2471,
+     2472,
+     2480,
+     6139,
+     6159
+    ],
+    "trumpet": [
+     2
+    ]
+   },
+   "cond_fac": 1.0,
+   "input_name": "龙魂强击",
+   "input_skill": 318,
+   "ledger_violations": 0,
+   "lianyu": {
+    "cast_peaks": [
+     {
+      "actor": 12,
+      "atk": 6711.0,
+      "cond_fac": 1.0,
+      "input_name": "龙之魔法:龙炎",
+      "input_skill": 66,
+      "mat": 7949.0,
+      "mhp": 738362.0,
+      "peak": 49023,
+      "peak_base": 49023,
+      "peak_single": 49023,
+      "segments": [
+       49023.0
+      ],
+      "segs_base": 1,
+      "skill": 66,
+      "skill_name": "龙之魔法:龙炎",
+      "variance": 0
+     },
+     {
+      "actor": 12,
+      "atk": 6711.0,
+      "cond_fac": 1.0,
+      "input_name": "龙魂强击",
+      "input_skill": 318,
+      "mat": 7949.0,
+      "mhp": 738362.0,
+      "peak": 164132,
+      "peak_base": 164132,
+      "peak_single": 41033,
+      "segments": [
+       41033.0,
+       41033.0,
+       41033.0,
+       41033.0
+      ],
+      "segs_base": 4,
+      "skill": 318,
+      "skill_name": "龙魂强击",
+      "variance": 0
+     },
+     {
+      "actor": 12,
+      "atk": 6711.0,
+      "cond_fac": 1.0,
+      "input_name": "幻化龙爪",
+      "input_skill": 65,
+      "mat": 7949.0,
+      "mhp": 738362.0,
+      "peak": 49637,
+      "peak_base": 49637,
+      "peak_single": 49637,
+      "segments": [
+       49637.0
+      ],
+      "segs_base": 1,
+      "skill": 65,
+      "skill_name": "幻化龙爪",
+      "variance": 0
+     }
+    ],
+    "forced_diagnostics": [],
+    "forced_main": [],
+    "gear": [
+     {
+      "actor": 12,
+      "etype": 1,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】危楼",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 12,
+      "etype": 2,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "三环剑",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     },
+     {
+      "actor": 12,
+      "etype": 3,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·头",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 12,
+      "etype": 4,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·甲",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 12,
+      "etype": 5,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·裤",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 12,
+      "etype": 6,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·手",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 12,
+      "etype": 7,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·鞋",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 12,
+      "etype": 8,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·腰",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 12,
+      "etype": 9,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "邪龙饰物",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     },
+     {
+      "actor": 12,
+      "etype": 10,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "苍苍白骨",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     }
+    ],
+    "mastery": 8,
+    "mastery_cap": 10,
+    "race_rank": 5,
+    "secret_limit": 8,
+    "skill_learned": true
+   },
+   "lottery_count": 0,
+   "mat": 7949.0,
+   "mhp": 738362.0,
+   "peak": 164132,
+   "peak_base": 164132,
+   "peak_single": 41033,
+   "segments": [
+    41033.0,
+    41033.0,
+    41033.0,
+    41033.0
+   ],
+   "segs_base": 4,
+   "skill": 318,
+   "skill_name": "龙魂强击",
+   "tier": "弱者",
+   "variance": 0
+  },
+  {
+   "actor": 20,
+   "atk": 8010.0,
+   "battle_tier": "弱者",
+   "brand_mult": 1.375,
+   "build": {
+    "equips": [
+     "【真印】危楼",
+     "三环剑",
+     "【真印】阴府随行·头",
+     "【真印】阴府随行·甲",
+     "【真印】阴府随行·裤",
+     "阴府随行·手",
+     "阴府随行·鞋",
+     "阴府随行·腰",
+     "邪龙饰物",
+     "苍苍白骨",
+     "",
+     "",
+     "武心",
+     "",
+     "",
+     "嘶风逐日驹",
+     "",
+     "",
+     ""
+    ],
+    "secrets": [
+     488,
+     489,
+     490,
+     2471,
+     2472,
+     2480,
+     6139,
+     6159
+    ],
+    "trumpet": [
+     2
+    ]
+   },
+   "cond_fac": 1.0,
+   "input_name": "武神强踢",
+   "input_skill": 530,
+   "ledger_violations": 0,
+   "lianyu": {
+    "cast_peaks": [
+     {
+      "actor": 20,
+      "atk": 8010.0,
+      "cond_fac": 1.0,
+      "input_name": "武神强踢",
+      "input_skill": 530,
+      "mat": 7843.0,
+      "mhp": 664525.0,
+      "peak": 165300,
+      "peak_base": 165300,
+      "peak_single": 27550,
+      "segments": [
+       27550.0,
+       27550.0,
+       27550.0,
+       27550.0,
+       27550.0,
+       27550.0
+      ],
+      "segs_base": 6,
+      "skill": 4852,
+      "skill_name": "武神强踢*惊魂",
+      "variance": 0
+     },
+     {
+      "actor": 20,
+      "atk": 8010.0,
+      "cond_fac": 1.0,
+      "input_name": "武神强踢",
+      "input_skill": 530,
+      "mat": 7843.0,
+      "mhp": 664525.0,
+      "peak": 165300,
+      "peak_base": 165300,
+      "peak_single": 27550,
+      "segments": [
+       27550.0,
+       27550.0,
+       27550.0,
+       27550.0,
+       27550.0,
+       27550.0
+      ],
+      "segs_base": 6,
+      "skill": 4853,
+      "skill_name": "武神强踢*乱世",
+      "variance": 0
+     },
+     {
+      "actor": 20,
+      "atk": 8010.0,
+      "cond_fac": 1.0,
+      "input_name": "武神强踢",
+      "input_skill": 530,
+      "mat": 7843.0,
+      "mhp": 664525.0,
+      "peak": 204972,
+      "peak_base": 204972,
+      "peak_single": 34162,
+      "segments": [
+       34162.0,
+       34162.0,
+       34162.0,
+       34162.0,
+       34162.0,
+       34162.0
+      ],
+      "segs_base": 6,
+      "skill": 530,
+      "skill_name": "武神强踢",
+      "variance": 0
+     },
+     {
+      "actor": 20,
+      "atk": 8010.0,
+      "cond_fac": 1.0,
+      "input_name": "武神狂攻",
+      "input_skill": 200,
+      "mat": 7843.0,
+      "mhp": 664525.0,
+      "peak": 78712,
+      "peak_base": 78712,
+      "peak_single": 39356,
+      "segments": [
+       39356.0,
+       39356.0
+      ],
+      "segs_base": 2,
+      "skill": 200,
+      "skill_name": "武神狂攻",
+      "variance": 0
+     }
+    ],
+    "forced_diagnostics": [],
+    "forced_main": [],
+    "gear": [
+     {
+      "actor": 20,
+      "etype": 1,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】危楼",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 20,
+      "etype": 2,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "三环剑",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     },
+     {
+      "actor": 20,
+      "etype": 3,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·头",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 20,
+      "etype": 4,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·甲",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 20,
+      "etype": 5,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·裤",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 20,
+      "etype": 6,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·手",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 20,
+      "etype": 7,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·鞋",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 20,
+      "etype": 8,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·腰",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 20,
+      "etype": 9,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "邪龙饰物",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     },
+     {
+      "actor": 20,
+      "etype": 10,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "苍苍白骨",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     }
+    ],
+    "mastery": 8,
+    "mastery_cap": 10,
+    "race_rank": 5,
+    "secret_limit": 8,
+    "skill_learned": true
+   },
+   "lottery_count": 0,
+   "mat": 7843.0,
+   "mhp": 664525.0,
+   "peak": 204972,
+   "peak_base": 204972,
+   "peak_single": 34162,
+   "segments": [
+    34162.0,
+    34162.0,
+    34162.0,
+    34162.0,
+    34162.0,
+    34162.0
+   ],
+   "segs_base": 6,
+   "skill": 530,
+   "skill_name": "武神强踢",
+   "tier": "弱者",
+   "variance": 0
+  },
+  {
+   "actor": 34,
+   "atk": 3718.0,
+   "battle_tier": "弱者",
+   "brand_mult": 1.375,
+   "build": {
+    "equips": [
+     "【真印】天书",
+     "双鱼念气瓶",
+     "【真印】阴府随行·头",
+     "【真印】阴府随行·甲",
+     "【真印】阴府随行·裤",
+     "阴府随行·手",
+     "阴府随行·鞋",
+     "阴府随行·腰",
+     "砗磲项链",
+     "和煦",
+     "",
+     "",
+     "弦鸣",
+     "",
+     "",
+     "嘶风逐日驹",
+     "",
+     "",
+     ""
+    ],
+    "secrets": [
+     488,
+     489,
+     490,
+     2471,
+     2475,
+     2480,
+     6139,
+     6159
+    ],
+    "trumpet": [
+     2
+    ]
+   },
+   "cond_fac": 1.0,
+   "input_name": "《我的赎罪》",
+   "input_skill": 1017,
+   "ledger_violations": 0,
+   "lianyu": {
+    "cast_peaks": [
+     {
+      "actor": 34,
+      "atk": 3718.0,
+      "cond_fac": 1.0,
+      "input_name": "《我的赎罪》",
+      "input_skill": 1017,
+      "mat": 11618.0,
+      "mhp": 802155.0,
+      "peak": 339743,
+      "peak_base": 168575,
+      "peak_single": 28528,
+      "segments": [
+       25935.0,
+       28528.0,
+       28528.0,
+       28528.0,
+       28528.0,
+       28528.0,
+       28528.0,
+       28528.0,
+       28528.0,
+       28528.0,
+       28528.0,
+       28528.0
+      ],
+      "segs_base": 6,
+      "skill": 1017,
+      "skill_name": "《我的赎罪》",
+      "variance": 0
+     }
+    ],
+    "forced_diagnostics": [],
+    "forced_main": [],
+    "gear": [
+     {
+      "actor": 34,
+      "etype": 1,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】天书",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 34,
+      "etype": 2,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "双鱼念气瓶",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     },
+     {
+      "actor": 34,
+      "etype": 3,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·头",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 34,
+      "etype": 4,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·甲",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 34,
+      "etype": 5,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·裤",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 34,
+      "etype": 6,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·手",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 34,
+      "etype": 7,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·鞋",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 34,
+      "etype": 8,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·腰",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 34,
+      "etype": 9,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "砗磲项链",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     },
+     {
+      "actor": 34,
+      "etype": 10,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "和煦",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     }
+    ],
+    "mastery": 0,
+    "mastery_cap": 10,
+    "race_rank": 5,
+    "secret_limit": 8,
+    "skill_learned": false
+   },
+   "lottery_count": 0,
+   "mat": 11618.0,
+   "mhp": 802155.0,
+   "peak": 339743,
+   "peak_base": 168575,
+   "peak_single": 28528,
+   "segments": [
+    25935.0,
+    28528.0,
+    28528.0,
+    28528.0,
+    28528.0,
+    28528.0,
+    28528.0,
+    28528.0,
+    28528.0,
+    28528.0,
+    28528.0,
+    28528.0
+   ],
+   "segs_base": 6,
+   "skill": 1017,
+   "skill_name": "《我的赎罪》",
+   "tier": "弱者",
+   "variance": 0
+  },
+  {
+   "actor": 40,
+   "atk": 6420.0,
+   "battle_tier": "弱者",
+   "brand_mult": 1.375,
+   "build": {
+    "equips": [
+     "【真印】危楼",
+     "三环剑",
+     "【真印】阴府随行·头",
+     "【真印】阴府随行·甲",
+     "【真印】阴府随行·裤",
+     "阴府随行·手",
+     "阴府随行·鞋",
+     "阴府随行·腰",
+     "邪龙饰物",
+     "苍苍白骨",
+     "",
+     "",
+     "鸣贝",
+     "",
+     "",
+     "嘶风逐日驹",
+     "",
+     "",
+     ""
+    ],
+    "secrets": [
+     488,
+     489,
+     490,
+     2471,
+     2474,
+     2480,
+     6139,
+     6159
+    ],
+    "trumpet": [
+     2
+    ]
+   },
+   "cond_fac": 1.0,
+   "input_name": "水球爆破",
+   "input_skill": 1117,
+   "ledger_violations": 0,
+   "lianyu": {
+    "cast_peaks": [
+     {
+      "actor": 40,
+      "atk": 6420.0,
+      "cond_fac": 1.0,
+      "input_name": "水球爆破",
+      "input_skill": 1117,
+      "mat": 8346.0,
+      "mhp": 792832.0,
+      "peak": 46844,
+      "peak_base": 46844,
+      "peak_single": 11711,
+      "segments": [
+       11711.0,
+       11711.0,
+       11711.0,
+       11711.0
+      ],
+      "segs_base": 4,
+      "skill": 1117,
+      "skill_name": "水球爆破",
+      "variance": 0
+     }
+    ],
+    "forced_diagnostics": [],
+    "forced_main": [],
+    "gear": [
+     {
+      "actor": 40,
+      "etype": 1,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】危楼",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 40,
+      "etype": 2,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "三环剑",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     },
+     {
+      "actor": 40,
+      "etype": 3,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·头",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 40,
+      "etype": 4,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·甲",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 40,
+      "etype": 5,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·裤",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 40,
+      "etype": 6,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·手",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 40,
+      "etype": 7,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·鞋",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 40,
+      "etype": 8,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·腰",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 40,
+      "etype": 9,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "邪龙饰物",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     },
+     {
+      "actor": 40,
+      "etype": 10,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "苍苍白骨",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     }
+    ],
+    "mastery": 0,
+    "mastery_cap": 10,
+    "race_rank": 5,
+    "secret_limit": 8,
+    "skill_learned": false
+   },
+   "lottery_count": 0,
+   "mat": 8346.0,
+   "mhp": 792832.0,
+   "peak": 46844,
+   "peak_base": 46844,
+   "peak_single": 11711,
+   "segments": [
+    11711.0,
+    11711.0,
+    11711.0,
+    11711.0
+   ],
+   "segs_base": 4,
+   "skill": 1117,
+   "skill_name": "水球爆破",
+   "tier": "弱者",
+   "variance": 0
+  },
+  {
+   "actor": 46,
+   "atk": 3718.0,
+   "battle_tier": "弱者",
+   "brand_mult": 1.375,
+   "build": {
+    "equips": [
+     "【真印】危楼",
+     "双鱼念气瓶",
+     "【真印】阴府随行·头",
+     "【真印】阴府随行·甲",
+     "【真印】阴府随行·裤",
+     "阴府随行·手",
+     "阴府随行·鞋",
+     "阴府随行·腰",
+     "砗磲项链",
+     "和煦",
+     "",
+     "",
+     "觅荒",
+     "",
+     "",
+     "嘶风逐日驹",
+     "",
+     "",
+     ""
+    ],
+    "secrets": [
+     488,
+     489,
+     490,
+     2471,
+     2479,
+     2480,
+     6139,
+     6159
+    ],
+    "trumpet": [
+     2
+    ]
+   },
+   "cond_fac": 1.0,
+   "input_name": "湮灭",
+   "input_skill": 2034,
+   "ledger_violations": 0,
+   "lianyu": {
+    "cast_peaks": [
+     {
+      "actor": 46,
+      "atk": 3718.0,
+      "cond_fac": 1.0,
+      "input_name": "邪恶凋零",
+      "input_skill": 2033,
+      "mat": 13203.0,
+      "mhp": 739487.0,
+      "peak": 352716,
+      "peak_base": 176358,
+      "peak_single": 58786,
+      "segments": [
+       58786.0,
+       58786.0,
+       58786.0,
+       58786.0,
+       58786.0,
+       58786.0
+      ],
+      "segs_base": 3,
+      "skill": 2033,
+      "skill_name": "邪恶凋零",
+      "variance": 0
+     },
+     {
+      "actor": 46,
+      "atk": 3718.0,
+      "cond_fac": 1.0,
+      "input_name": "湮灭",
+      "input_skill": 2034,
+      "mat": 13203.0,
+      "mhp": 739487.0,
+      "peak": 705434,
+      "peak_base": 352717,
+      "peak_single": 352717,
+      "segments": [
+       352717.0,
+       352717.0
+      ],
+      "segs_base": 1,
+      "skill": 2034,
+      "skill_name": "湮灭",
+      "variance": 0
+     },
+     {
+      "actor": 46,
+      "atk": 3718.0,
+      "cond_fac": 1.0,
+      "input_name": "凋零",
+      "input_skill": 2029,
+      "mat": 13203.0,
+      "mhp": 739487.0,
+      "peak": 284448,
+      "peak_base": 142224,
+      "peak_single": 142224,
+      "segments": [
+       142224.0,
+       142224.0
+      ],
+      "segs_base": 1,
+      "skill": 2029,
+      "skill_name": "凋零",
+      "variance": 0
+     }
+    ],
+    "forced_diagnostics": [],
+    "forced_main": [],
+    "gear": [
+     {
+      "actor": 46,
+      "etype": 1,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】危楼",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 46,
+      "etype": 2,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "双鱼念气瓶",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     },
+     {
+      "actor": 46,
+      "etype": 3,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·头",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 46,
+      "etype": 4,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·甲",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 46,
+      "etype": 5,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·裤",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 46,
+      "etype": 6,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·手",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 46,
+      "etype": 7,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·鞋",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 46,
+      "etype": 8,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·腰",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 46,
+      "etype": 9,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "砗磲项链",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     },
+     {
+      "actor": 46,
+      "etype": 10,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "和煦",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     }
+    ],
+    "mastery": 8,
+    "mastery_cap": 10,
+    "race_rank": 5,
+    "secret_limit": 8,
+    "skill_learned": true
+   },
+   "lottery_count": 0,
+   "mat": 13203.0,
+   "mhp": 739487.0,
+   "peak": 705434,
+   "peak_base": 352717,
+   "peak_single": 352717,
+   "segments": [
+    352717.0,
+    352717.0
+   ],
+   "segs_base": 1,
+   "skill": 2034,
+   "skill_name": "湮灭",
+   "tier": "弱者",
+   "variance": 0
+  },
+  {
+   "actor": 63,
+   "atk": 6008.0,
+   "battle_tier": "弱者",
+   "brand_mult": 1.375,
+   "build": {
+    "equips": [
+     "【真印】危楼",
+     "双鱼念气瓶",
+     "【真印】天卷·头",
+     "【真印】天卷·甲",
+     "【真印】天卷·裤",
+     "天卷·手",
+     "天卷·鞋",
+     "天卷·腰",
+     "砗磲项链",
+     "赤珠指环",
+     "",
+     "",
+     "垂恤",
+     "",
+     "",
+     "嘶风逐日驹",
+     "",
+     "",
+     ""
+    ],
+    "secrets": [
+     488,
+     489,
+     490,
+     2471,
+     2478,
+     2480,
+     6139,
+     6159
+    ],
+    "trumpet": [
+     2
+    ]
+   },
+   "cond_fac": 1.0,
+   "input_name": "圣化矛术*极",
+   "input_skill": 5455,
+   "ledger_violations": 0,
+   "lianyu": {
+    "cast_peaks": [
+     {
+      "actor": 63,
+      "atk": 6008.0,
+      "cond_fac": 1.0,
+      "input_name": "双生圣光",
+      "input_skill": 2314,
+      "mat": 10922.0,
+      "mhp": 790575.0,
+      "peak": 73064,
+      "peak_base": 73064,
+      "peak_single": 36532,
+      "segments": [
+       36532.0,
+       36532.0
+      ],
+      "segs_base": 2,
+      "skill": 2314,
+      "skill_name": "双生圣光",
+      "variance": 0
+     },
+     {
+      "actor": 63,
+      "atk": 6008.0,
+      "cond_fac": 1.0,
+      "input_name": "圣化矛术*极",
+      "input_skill": 5455,
+      "mat": 10922.0,
+      "mhp": 790575.0,
+      "peak": 185154,
+      "peak_base": 185154,
+      "peak_single": 23369,
+      "segments": [
+       21571.0,
+       23369.0,
+       23369.0,
+       23369.0,
+       23369.0,
+       23369.0,
+       23369.0,
+       23369.0
+      ],
+      "segs_base": 8,
+      "skill": 5455,
+      "skill_name": "圣化矛术*极",
+      "variance": 0
+     },
+     {
+      "actor": 63,
+      "atk": 6008.0,
+      "cond_fac": 1.0,
+      "input_name": "圣光照耀",
+      "input_skill": 2324,
+      "mat": 10922.0,
+      "mhp": 790575.0,
+      "peak": 46763,
+      "peak_base": 46763,
+      "peak_single": 46763,
+      "segments": [
+       46763.0
+      ],
+      "segs_base": 1,
+      "skill": 2324,
+      "skill_name": "圣光照耀",
+      "variance": 0
+     }
+    ],
+    "forced_diagnostics": [],
+    "forced_main": [],
+    "gear": [
+     {
+      "actor": 63,
+      "etype": 1,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】危楼",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 63,
+      "etype": 2,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "双鱼念气瓶",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     },
+     {
+      "actor": 63,
+      "etype": 3,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】天卷·头",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 63,
+      "etype": 4,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】天卷·甲",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 63,
+      "etype": 5,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】天卷·裤",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 63,
+      "etype": 6,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "天卷·手",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 63,
+      "etype": 7,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "天卷·鞋",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 63,
+      "etype": 8,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "天卷·腰",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 63,
+      "etype": 9,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "砗磲项链",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     },
+     {
+      "actor": 63,
+      "etype": 10,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "赤珠指环",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     }
+    ],
+    "mastery": 8,
+    "mastery_cap": 10,
+    "race_rank": 5,
+    "secret_limit": 8,
+    "skill_learned": true
+   },
+   "lottery_count": 0,
+   "mat": 10922.0,
+   "mhp": 790575.0,
+   "peak": 185154,
+   "peak_base": 185154,
+   "peak_single": 23369,
+   "segments": [
+    21571.0,
+    23369.0,
+    23369.0,
+    23369.0,
+    23369.0,
+    23369.0,
+    23369.0,
+    23369.0
+   ],
+   "segs_base": 8,
+   "skill": 5455,
+   "skill_name": "圣化矛术*极",
+   "tier": "弱者",
+   "variance": 0
+  },
+  {
+   "actor": 74,
+   "atk": 8010.0,
+   "battle_tier": "弱者",
+   "brand_mult": 1.375,
+   "build": {
+    "equips": [
+     "【真印】危楼",
+     "三环剑",
+     "【真印】阴府随行·头",
+     "【真印】阴府随行·甲",
+     "【真印】阴府随行·裤",
+     "阴府随行·手",
+     "阴府随行·鞋",
+     "阴府随行·腰",
+     "邪龙饰物",
+     "苍苍白骨",
+     "",
+     "",
+     "铸池",
+     "",
+     "",
+     "嘶风逐日驹",
+     "",
+     "",
+     ""
+    ],
+    "secrets": [
+     488,
+     489,
+     490,
+     2471,
+     2472,
+     2480,
+     6139,
+     6159
+    ],
+    "trumpet": [
+     2
+    ]
+   },
+   "cond_fac": 1.0,
+   "input_name": "醉拳",
+   "input_skill": 2612,
+   "ledger_violations": 0,
+   "lianyu": {
+    "cast_peaks": [
+     {
+      "actor": 74,
+      "atk": 8010.0,
+      "cond_fac": 1.0,
+      "input_name": "神鹤引顶踢",
+      "input_skill": 2611,
+      "mat": 7949.0,
+      "mhp": 804002.0,
+      "peak": 31190,
+      "peak_base": 31190,
+      "peak_single": 15595,
+      "segments": [
+       15595.0,
+       15595.0
+      ],
+      "segs_base": 2,
+      "skill": 2611,
+      "skill_name": "神鹤引顶踢",
+      "variance": 0
+     },
+     {
+      "actor": 74,
+      "atk": 8010.0,
+      "cond_fac": 1.0,
+      "input_name": "醉拳",
+      "input_skill": 2612,
+      "mat": 7949.0,
+      "mhp": 804002.0,
+      "peak": 424560,
+      "peak_base": 424560,
+      "peak_single": 26535,
+      "segments": [
+       26535.0,
+       26535.0,
+       26535.0,
+       26535.0,
+       26535.0,
+       26535.0,
+       26535.0,
+       26535.0,
+       26535.0,
+       26535.0,
+       26535.0,
+       26535.0,
+       26535.0,
+       26535.0,
+       26535.0,
+       26535.0
+      ],
+      "segs_base": 16,
+      "skill": 2612,
+      "skill_name": "醉拳",
+      "variance": 0
+     },
+     {
+      "actor": 74,
+      "atk": 8010.0,
+      "cond_fac": 1.0,
+      "input_name": "升龙霸",
+      "input_skill": 2613,
+      "mat": 7949.0,
+      "mhp": 804002.0,
+      "peak": 124926,
+      "peak_base": 124926,
+      "peak_single": 41642,
+      "segments": [
+       41642.0,
+       41642.0,
+       41642.0
+      ],
+      "segs_base": 3,
+      "skill": 2613,
+      "skill_name": "升龙霸",
+      "variance": 0
+     },
+     {
+      "actor": 74,
+      "atk": 8010.0,
+      "cond_fac": 1.0,
+      "input_name": "喷火",
+      "input_skill": 2609,
+      "mat": 7949.0,
+      "mhp": 804002.0,
+      "peak": 27668,
+      "peak_base": 27668,
+      "peak_single": 13834,
+      "segments": [
+       13834.0,
+       13834.0
+      ],
+      "segs_base": 2,
+      "skill": 2609,
+      "skill_name": "喷火",
+      "variance": 0
+     }
+    ],
+    "forced_diagnostics": [],
+    "forced_main": [],
+    "gear": [
+     {
+      "actor": 74,
+      "etype": 1,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】危楼",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 74,
+      "etype": 2,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "三环剑",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     },
+     {
+      "actor": 74,
+      "etype": 3,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·头",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 74,
+      "etype": 4,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·甲",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 74,
+      "etype": 5,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·裤",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 74,
+      "etype": 6,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·手",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 74,
+      "etype": 7,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·鞋",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 74,
+      "etype": 8,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·腰",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 74,
+      "etype": 9,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "邪龙饰物",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     },
+     {
+      "actor": 74,
+      "etype": 10,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "苍苍白骨",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     }
+    ],
+    "mastery": 8,
+    "mastery_cap": 10,
+    "race_rank": 5,
+    "secret_limit": 8,
+    "skill_learned": true
+   },
+   "lottery_count": 0,
+   "mat": 7949.0,
+   "mhp": 804002.0,
+   "peak": 424560,
+   "peak_base": 424560,
+   "peak_single": 26535,
+   "segments": [
+    26535.0,
+    26535.0,
+    26535.0,
+    26535.0,
+    26535.0,
+    26535.0,
+    26535.0,
+    26535.0,
+    26535.0,
+    26535.0,
+    26535.0,
+    26535.0,
+    26535.0,
+    26535.0,
+    26535.0,
+    26535.0
+   ],
+   "segs_base": 16,
+   "skill": 2612,
+   "skill_name": "醉拳",
+   "tier": "弱者",
+   "variance": 0
+  },
+  {
+   "actor": 77,
+   "atk": 3752.0,
+   "battle_tier": "弱者",
+   "brand_mult": 1.375,
+   "build": {
+    "equips": [
+     "【真印】危楼",
+     "双鱼念气瓶",
+     "【真印】天卷·头",
+     "【真印】天卷·甲",
+     "【真印】天卷·裤",
+     "天卷·手",
+     "天卷·鞋",
+     "天卷·腰",
+     "砗磲项链",
+     "和煦",
+     "",
+     "",
+     "萝繁",
+     "",
+     "",
+     "嘶风逐日驹",
+     "",
+     "",
+     ""
+    ],
+    "secrets": [
+     488,
+     489,
+     490,
+     2471,
+     2480,
+     2782,
+     6139,
+     6159
+    ],
+    "trumpet": [
+     2
+    ]
+   },
+   "cond_fac": 1.0,
+   "input_name": "萝卜一击",
+   "input_skill": 3758,
+   "ledger_violations": 0,
+   "lianyu": {
+    "cast_peaks": [
+     {
+      "actor": 77,
+      "atk": 3752.0,
+      "cond_fac": 1.0,
+      "input_name": "萝卜一击",
+      "input_skill": 3758,
+      "mat": 11618.0,
+      "mhp": 777088.0,
+      "peak": 249245,
+      "peak_base": 122705,
+      "peak_single": 42180,
+      "segments": [
+       38345.0,
+       42180.0,
+       42180.0,
+       42180.0,
+       42180.0,
+       42180.0
+      ],
+      "segs_base": 3,
+      "skill": 3758,
+      "skill_name": "萝卜一击",
+      "variance": 0
+     }
+    ],
+    "forced_diagnostics": [],
+    "forced_main": [],
+    "gear": [
+     {
+      "actor": 77,
+      "etype": 1,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】危楼",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 77,
+      "etype": 2,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "双鱼念气瓶",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     },
+     {
+      "actor": 77,
+      "etype": 3,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】天卷·头",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 77,
+      "etype": 4,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】天卷·甲",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 77,
+      "etype": 5,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】天卷·裤",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 77,
+      "etype": 6,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "天卷·手",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 77,
+      "etype": 7,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "天卷·鞋",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 77,
+      "etype": 8,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "天卷·腰",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 77,
+      "etype": 9,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "砗磲项链",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     },
+     {
+      "actor": 77,
+      "etype": 10,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "和煦",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     }
+    ],
+    "mastery": 0,
+    "mastery_cap": 10,
+    "race_rank": 5,
+    "secret_limit": 8,
+    "skill_learned": false
+   },
+   "lottery_count": 0,
+   "mat": 11618.0,
+   "mhp": 777088.0,
+   "peak": 249245,
+   "peak_base": 122705,
+   "peak_single": 42180,
+   "segments": [
+    38345.0,
+    42180.0,
+    42180.0,
+    42180.0,
+    42180.0,
+    42180.0
+   ],
+   "segs_base": 3,
+   "skill": 3758,
+   "skill_name": "萝卜一击",
+   "tier": "弱者",
+   "variance": 0
+  },
+  {
+   "actor": 83,
+   "atk": 6311.0,
+   "battle_tier": "弱者",
+   "brand_mult": 1.375,
+   "build": {
+    "equips": [
+     "【真印】危楼",
+     "双鱼念气瓶",
+     "【真印】天卷·头",
+     "【真印】天卷·甲",
+     "【真印】天卷·裤",
+     "天卷·手",
+     "天卷·鞋",
+     "天卷·腰",
+     "砗磲项链",
+     "赤珠指环",
+     "",
+     "",
+     "大罗剑胎",
+     "",
+     "",
+     "嘶风逐日驹",
+     "",
+     "",
+     ""
+    ],
+    "secrets": [
+     488,
+     489,
+     490,
+     2471,
+     2472,
+     2480,
+     6139,
+     6159
+    ],
+    "trumpet": [
+     2
+    ]
+   },
+   "cond_fac": 1.0,
+   "input_name": "猛兽战法",
+   "input_skill": 5987,
+   "ledger_violations": 0,
+   "lianyu": {
+    "cast_peaks": [
+     {
+      "actor": 83,
+      "atk": 6311.0,
+      "cond_fac": 1.0,
+      "input_name": "猛兽战法",
+      "input_skill": 5987,
+      "mat": 10442.0,
+      "mhp": 1566148.0,
+      "peak": 28110,
+      "peak_base": 28110,
+      "peak_single": 9607,
+      "segments": [
+       8896.0,
+       9607.0,
+       9607.0
+      ],
+      "segs_base": 3,
+      "skill": 5987,
+      "skill_name": "猛兽战法",
+      "variance": 0
+     }
+    ],
+    "forced_diagnostics": [],
+    "forced_main": [],
+    "gear": [
+     {
+      "actor": 83,
+      "etype": 1,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】危楼",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 83,
+      "etype": 2,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "双鱼念气瓶",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     },
+     {
+      "actor": 83,
+      "etype": 3,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】天卷·头",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 83,
+      "etype": 4,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】天卷·甲",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 83,
+      "etype": 5,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】天卷·裤",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 83,
+      "etype": 6,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "天卷·手",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 83,
+      "etype": 7,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "天卷·鞋",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 83,
+      "etype": 8,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "天卷·腰",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 83,
+      "etype": 9,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "砗磲项链",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     },
+     {
+      "actor": 83,
+      "etype": 10,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "赤珠指环",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     }
+    ],
+    "mastery": 8,
+    "mastery_cap": 10,
+    "race_rank": 5,
+    "secret_limit": 8,
+    "skill_learned": true
+   },
+   "lottery_count": 0,
+   "mat": 10442.0,
+   "mhp": 1566148.0,
+   "peak": 28110,
+   "peak_base": 28110,
+   "peak_single": 9607,
+   "segments": [
+    8896.0,
+    9607.0,
+    9607.0
+   ],
+   "segs_base": 3,
+   "skill": 5987,
+   "skill_name": "猛兽战法",
+   "tier": "弱者",
+   "variance": 0
+  },
+  {
+   "actor": 87,
+   "atk": 6034.0,
+   "battle_tier": "弱者",
+   "brand_mult": 1.375,
+   "build": {
+    "equips": [
+     "【真印】危楼",
+     "双鱼念气瓶",
+     "【真印】天卷·头",
+     "【真印】天卷·甲",
+     "【真印】天卷·裤",
+     "天卷·手",
+     "天卷·鞋",
+     "天卷·腰",
+     "砗磲项链",
+     "赤珠指环",
+     "",
+     "",
+     "圣火令",
+     "",
+     "",
+     "嘶风逐日驹",
+     "",
+     "",
+     ""
+    ],
+    "secrets": [
+     488,
+     489,
+     490,
+     2471,
+     2472,
+     2480,
+     6139,
+     6159
+    ],
+    "trumpet": [
+     2
+    ]
+   },
+   "cond_fac": 1.0,
+   "input_name": "九阴之力*太极",
+   "input_skill": 5852,
+   "ledger_violations": 0,
+   "lianyu": {
+    "cast_peaks": [
+     {
+      "actor": 87,
+      "atk": 6034.0,
+      "cond_fac": 1.0,
+      "input_name": "九阴之力*太极",
+      "input_skill": 5852,
+      "mat": 10501.0,
+      "mhp": 775670.0,
+      "peak": 198198,
+      "peak_base": 198198,
+      "peak_single": 33033,
+      "segments": [
+       33033.0,
+       33033.0,
+       33033.0,
+       33033.0,
+       33033.0,
+       33033.0
+      ],
+      "segs_base": 6,
+      "skill": 5852,
+      "skill_name": "九阴之力*太极",
+      "variance": 0
+     },
+     {
+      "actor": 87,
+      "atk": 6034.0,
+      "cond_fac": 1.0,
+      "input_name": "九阳之力*太极",
+      "input_skill": 5853,
+      "mat": 10501.0,
+      "mhp": 775670.0,
+      "peak": 98804,
+      "peak_base": 98804,
+      "peak_single": 24701,
+      "segments": [
+       24701.0,
+       24701.0,
+       24701.0,
+       24701.0
+      ],
+      "segs_base": 4,
+      "skill": 5853,
+      "skill_name": "九阳之力*太极",
+      "variance": 0
+     }
+    ],
+    "forced_diagnostics": [],
+    "forced_main": [],
+    "gear": [
+     {
+      "actor": 87,
+      "etype": 1,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】危楼",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 87,
+      "etype": 2,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "双鱼念气瓶",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     },
+     {
+      "actor": 87,
+      "etype": 3,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】天卷·头",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 87,
+      "etype": 4,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】天卷·甲",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 87,
+      "etype": 5,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】天卷·裤",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 87,
+      "etype": 6,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "天卷·手",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 87,
+      "etype": 7,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "天卷·鞋",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 87,
+      "etype": 8,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "天卷·腰",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 87,
+      "etype": 9,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "砗磲项链",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     },
+     {
+      "actor": 87,
+      "etype": 10,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "赤珠指环",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     }
+    ],
+    "mastery": 8,
+    "mastery_cap": 10,
+    "race_rank": 5,
+    "secret_limit": 8,
+    "skill_learned": true
+   },
+   "lottery_count": 0,
+   "mat": 10501.0,
+   "mhp": 775670.0,
+   "peak": 198198,
+   "peak_base": 198198,
+   "peak_single": 33033,
+   "segments": [
+    33033.0,
+    33033.0,
+    33033.0,
+    33033.0,
+    33033.0,
+    33033.0
+   ],
+   "segs_base": 6,
+   "skill": 5852,
+   "skill_name": "九阴之力*太极",
+   "tier": "弱者",
+   "variance": 0
+  },
+  {
+   "actor": 90,
+   "atk": 6334.0,
+   "battle_tier": "弱者",
+   "brand_mult": 1.375,
+   "build": {
+    "equips": [
+     "【真印】危楼",
+     "",
+     "【真印】阴府随行·头",
+     "【真印】阴府随行·甲",
+     "【真印】阴府随行·裤",
+     "阴府随行·手",
+     "阴府随行·鞋",
+     "阴府随行·腰",
+     "邪龙饰物",
+     "苍苍白骨",
+     "",
+     "",
+     "幽璇",
+     "",
+     "",
+     "嘶风逐日驹",
+     "",
+     "",
+     ""
+    ],
+    "secrets": [
+     488,
+     489,
+     490,
+     2471,
+     2478,
+     2480,
+     6139,
+     6159
+    ],
+    "trumpet": [
+     2
+    ]
+   },
+   "cond_fac": 1.0,
+   "input_name": "光暗交织",
+   "input_skill": 10726,
+   "ledger_violations": 0,
+   "lianyu": {
+    "cast_peaks": [
+     {
+      "actor": 90,
+      "atk": 6334.0,
+      "cond_fac": 1.0,
+      "input_name": "光暗交织",
+      "input_skill": 10726,
+      "mat": 8484.0,
+      "mhp": 1739622.0,
+      "peak": 103600,
+      "peak_base": 103600,
+      "peak_single": 51800,
+      "segments": [
+       51800.0,
+       51800.0
+      ],
+      "segs_base": 2,
+      "skill": 10726,
+      "skill_name": "光暗交织",
+      "variance": 0
+     },
+     {
+      "actor": 90,
+      "atk": 6334.0,
+      "cond_fac": 1.0,
+      "input_name": "剑影重重",
+      "input_skill": 10727,
+      "mat": 8484.0,
+      "mhp": 1739622.0,
+      "peak": 76523,
+      "peak_base": 76523,
+      "peak_single": 76523,
+      "segments": [
+       76523.0
+      ],
+      "segs_base": 1,
+      "skill": 10727,
+      "skill_name": "剑影重重",
+      "variance": 0
+     },
+     {
+      "actor": 90,
+      "atk": 6334.0,
+      "cond_fac": 1.0,
+      "input_name": "莫名剑法",
+      "input_skill": 7451,
+      "mat": 8484.0,
+      "mhp": 1739622.0,
+      "peak": 24300,
+      "peak_base": 24300,
+      "peak_single": 8100,
+      "segments": [
+       8100.0,
+       8100.0,
+       8100.0
+      ],
+      "segs_base": 3,
+      "skill": 7451,
+      "skill_name": "莫名剑法",
+      "variance": 0
+     }
+    ],
+    "forced_diagnostics": [],
+    "forced_main": [],
+    "gear": [
+     {
+      "actor": 90,
+      "etype": 1,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】危楼",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 90,
+      "etype": 2,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "三环剑",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     },
+     {
+      "actor": 90,
+      "etype": 3,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·头",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 90,
+      "etype": 4,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·甲",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 90,
+      "etype": 5,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·裤",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 90,
+      "etype": 6,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·手",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 90,
+      "etype": 7,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·鞋",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 90,
+      "etype": 8,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·腰",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 90,
+      "etype": 9,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "邪龙饰物",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     },
+     {
+      "actor": 90,
+      "etype": 10,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "苍苍白骨",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     }
+    ],
+    "mastery": 8,
+    "mastery_cap": 10,
+    "race_rank": 5,
+    "secret_limit": 8,
+    "skill_learned": true
+   },
+   "lottery_count": 0,
+   "mat": 8484.0,
+   "mhp": 1739622.0,
+   "peak": 103600,
+   "peak_base": 103600,
+   "peak_single": 51800,
+   "segments": [
+    51800.0,
+    51800.0
+   ],
+   "segs_base": 2,
+   "skill": 10726,
+   "skill_name": "光暗交织",
+   "tier": "弱者",
+   "variance": 0
+  },
+  {
+   "actor": 98,
+   "atk": 4671.0,
+   "battle_tier": "弱者",
+   "brand_mult": 1.375,
+   "build": {
+    "equips": [
+     "【真印】危楼",
+     "双鱼念气瓶",
+     "【真印】阴府随行·头",
+     "【真印】阴府随行·甲",
+     "【真印】阴府随行·裤",
+     "阴府随行·手",
+     "阴府随行·鞋",
+     "阴府随行·腰",
+     "砗磲项链",
+     "和煦",
+     "",
+     "",
+     "蓝宝石",
+     "",
+     "",
+     "嘶风逐日驹",
+     "",
+     "",
+     ""
+    ],
+    "secrets": [
+     488,
+     489,
+     490,
+     2471,
+     2472,
+     2480,
+     6139,
+     6159
+    ],
+    "trumpet": [
+     2
+    ]
+   },
+   "cond_fac": 1.0,
+   "input_name": "狐火",
+   "input_skill": 10732,
+   "ledger_violations": 0,
+   "lianyu": {
+    "cast_peaks": [
+     {
+      "actor": 98,
+      "atk": 4671.0,
+      "cond_fac": 1.0,
+      "input_name": "灵狐之箭",
+      "input_skill": 7074,
+      "mat": 10537.0,
+      "mhp": 802155.0,
+      "peak": 139696,
+      "peak_base": 69848,
+      "peak_single": 34924,
+      "segments": [
+       34924.0,
+       34924.0,
+       34924.0,
+       34924.0
+      ],
+      "segs_base": 2,
+      "skill": 7074,
+      "skill_name": "灵狐之箭",
+      "variance": 0
+     },
+     {
+      "actor": 98,
+      "atk": 4671.0,
+      "cond_fac": 1.0,
+      "input_name": "狐火",
+      "input_skill": 10732,
+      "mat": 10537.0,
+      "mhp": 802155.0,
+      "peak": 211782,
+      "peak_base": 105891,
+      "peak_single": 105891,
+      "segments": [
+       105891.0,
+       105891.0
+      ],
+      "segs_base": 1,
+      "skill": 10732,
+      "skill_name": "狐火",
+      "variance": 0
+     }
+    ],
+    "forced_diagnostics": [],
+    "forced_main": [],
+    "gear": [
+     {
+      "actor": 98,
+      "etype": 1,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】危楼",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 98,
+      "etype": 2,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "双鱼念气瓶",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     },
+     {
+      "actor": 98,
+      "etype": 3,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·头",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 98,
+      "etype": 4,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·甲",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 98,
+      "etype": 5,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·裤",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 98,
+      "etype": 6,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·手",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 98,
+      "etype": 7,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·鞋",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 98,
+      "etype": 8,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·腰",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 98,
+      "etype": 9,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "砗磲项链",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     },
+     {
+      "actor": 98,
+      "etype": 10,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "和煦",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     }
+    ],
+    "mastery": 8,
+    "mastery_cap": 10,
+    "race_rank": 5,
+    "secret_limit": 8,
+    "skill_learned": true
+   },
+   "lottery_count": 0,
+   "mat": 10537.0,
+   "mhp": 802155.0,
+   "peak": 211782,
+   "peak_base": 105891,
+   "peak_single": 105891,
+   "segments": [
+    105891.0,
+    105891.0
+   ],
+   "segs_base": 1,
+   "skill": 10732,
+   "skill_name": "狐火",
+   "tier": "弱者",
+   "variance": 0
+  }
+ ],
+ "t488_proposal": false,
+ "tiers": {
+  "弱者": {
+   "max": 705434.0,
+   "max_brand": 705434.0,
+   "median": 204972.0,
+   "n": 12
+  },
+  "强者": {
+   "max": 1843102.0,
+   "max_brand": 1843102.0,
+   "median": 262528.0,
+   "n": 13
+  },
+  "超强者": {
+   "max": 3076712.0,
+   "max_brand": 3076712.0,
+   "median": 3076712.0,
+   "n": 1
+  }
+ },
+ "trade_all": false,
+ "tune_d189": true,
+ "tune_d198": true,
+ "tune_d208": true,
+ "tune_d209": true
+}

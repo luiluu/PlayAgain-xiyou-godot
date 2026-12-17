@@ -22,15 +22,15 @@ for a in sorted(new):
     if not ss: continue
     o=st.median(val(old[a][s],a) for s in ss); n=st.median(val(new[a][s],a) for s in ss); m=st.median(max(val(new[a][s],a),val(old[a][s],a)) for s in ss)
     r=new[a][ss[0]]; q=old[a][ss[0]]; best[a]=max(best[a],n)
-    rows.append((n/o if o else 0,a,r['battle_tier'],o,n,q['build']['equips'][0],r['build']['equips'][0],q['skill_name'],r['skill_name'],len(ss)))
+    rows.append((n/o if o else 0,a,r.get('battle_tier') or r.get('tier'),o,n,q['build']['equips'][0],r['build']['equips'][0],q['skill_name'],r['skill_name'],len(ss)))
 rows.sort(reverse=True)
 print(f'## 换法杖／书后 ÷ 原武器（{len(rows)} 人，种子 1～3 中位）\n\n| 角色 | 档 | 原武器（万） | 法杖／书（万） | 比 | 原武器名 → 换成 | 主招 | 种子数 |\n|---|---|---|---|---|---|---|---|')
-for x,a,t,o,n,w,w2,k,k2,c in rows: print(f"| {a} {ACT[a]} | {t} | {o:.0f} | {n:.0f} | {x:.2f} | {w} → {w2} | {k if k==k2 else k+' → '+k2} | {c} |")
+for x,a,t,o,n,w,w2,k,k2,c in rows: print(f"| {a} {ACT.get(a,a)} | {t} | {o:.0f} | {n:.0f} | {x:.2f} | {w} → {w2} | {k if k==k2 else k+' → '+k2} | {c} |")
 print(f'\n变高 5% 以上 {sum(x[0]>1.05 for x in rows)} 人；变低 5% 以上 {sum(x[0]<.95 for x in rows)} 人。')
-tier={a:next(iter(s.values()))['battle_tier'] for a,s in old.items()}
+tier={a:(lambda r:r.get('battle_tier') or r.get('tier'))(next(iter(s.values()))) for a,s in old.items()}
 print('\n## 每人取两把武器里高的：各档最高和超上沿的人（不含 146）\n')
 orig={a:st.median(val(r,a) for r in s.values()) for a,s in old.items()}
 for t,(lo,hi) in LIM.items():
     L=[a for a in best if tier[a]==t and a!=146]
     for nm,d in (('原',orig),('取高',best)):
-        z=sorted(L,key=lambda a:-d[a]); print(f"- {t}（{nm}）：中位 {st.median(d[a] for a in L):.0f}；超 {hi} 的 "+'、'.join(f'{ACT[a]} {d[a]:.0f}' for a in z if d[a]>hi))
+        z=sorted(L,key=lambda a:-d[a]); print(f"- {t}（{nm}）：中位 {st.median(d[a] for a in L):.0f}；超 {hi} 的 "+'、'.join(f'{ACT.get(a,a)} {d[a]:.0f}' for a in z if d[a]>hi))
