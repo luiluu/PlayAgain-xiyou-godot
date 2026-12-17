@@ -18,6 +18,7 @@ const OLD_RANGE := {3: [0.03, 0.1], 4: [0.02, 0.06], 5: [0.01, 0.03], 6: [0.005,
 var results: Array = []
 var kit: Kit
 var rows: Array = []      # [敌人号, 种类, 编号, 原表概率]
+var _tiers: Array = []
 var enemies: Array = []   # 每种敌人一只，接真实入口用
 
 
@@ -38,7 +39,7 @@ func _check(name: String, ok: bool, detail = null) -> void:
 func _run() -> void:
 	kit = Kit.new("xiyou_t830_c1_base")
 	var old_roll := XEnemy.force_roll
-	var hunter = XTianqiDrop.table().bonus.treasure_hunter
+	_tiers = XTianqiDrop.table().bonus.tiers
 	XEnemy.force_roll = 100.0  # 神话怪会改西游档掉率，固定成不出
 	_collect()
 	_curve()
@@ -49,7 +50,7 @@ func _run() -> void:
 	_switches()
 	_xiyou()
 	XEnemy.force_roll = old_roll
-	XTianqiDrop.table().bonus["treasure_hunter"] = hunter
+	XTianqiDrop.table().bonus["tiers"] = _tiers
 	kit.teardown()
 	var passed := results.filter(func(r): return r.passed).size()
 	for r in results:
@@ -111,18 +112,16 @@ func _collect() -> void:
 	_check("row_counts", mats.size() == 2359 and mats.filter(_low).size() == 249, [mats.size(), mats.filter(_low).size(), rows.size()])
 
 
-## 出战第一人带寻宝猎人状态（45），用它的定值把全队加成合计拨到 b（真实来源照算，再补差额）
+## 出战第一人学寻宝猎人被动（509，没被技能重构定过，走落档表）：把落档表改成一档，全队加成合计就正好是 b。真实来源照常走 party_bonus
 func _set_bonus(s: XState, b: float) -> void:
-	var cfg: Dictionary = XTianqiDrop.table().bonus
-	cfg["treasure_hunter"] = 0.0
-	cfg["treasure_hunter"] = b - XTianqiDrop.party_bonus(s)
+	XTianqiDrop.table().bonus["tiers"] = [[1000, b]]
 	if not _near(XTianqiDrop.party_bonus(s), b):
 		_check("bonus_knob_%d" % int(b), false, XTianqiDrop.party_bonus(s))
 
 
 func _state(diff: String, b := 0.0) -> XState:
 	var s := Kit.new_game(diff)
-	s.battle_members()[0].add_state(45)
+	s.battle_members()[0].learn_skill(509)
 	_set_bonus(s, b)
 	return s
 
@@ -373,6 +372,7 @@ func _switches() -> void:
 
 
 func _xiyou() -> void:
+	XTianqiDrop.table().bonus["tiers"] = _tiers
 	var x := XState.new_game_blank()
 	XState.current = x
 	x.add_actor(1)
