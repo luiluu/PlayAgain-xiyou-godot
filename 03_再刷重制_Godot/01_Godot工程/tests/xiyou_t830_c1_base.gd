@@ -399,7 +399,8 @@ func _xiyou() -> void:
 	var rate := {}
 	for e in enemies:
 		rate[e.enemy_id] = XAlienBattle.drop_item_rate(x, e)
-	var bad := (on[0] as Array).filter(func(g): return not (want.get(g[0], []) as Array).any(func(w): return absf(float(w) * float(rate[int(str(g[0]).split(":")[0])]) - float(g[1])) < 1e-9))
+	# 不在 Enemies 表里的行（别的模块补进来的，如 584／601 身上的 3501、3502）上面 on＝off 已经管住，这里只核表里的
+	var bad := (on[0] as Array).filter(func(g): return want.has(g[0]) and not (want[g[0]] as Array).any(func(w): return absf(float(w) * float(rate[int(str(g[0]).split(":")[0])]) - float(g[1])) < 1e-9))
 	_check("xiyou_rows_original_formula", bad.is_empty(), [bad.size(), bad.slice(0, 5)])
 	_check("xiyou_mults_one", XTianqiBalance.reward_mult(x) == 1.0 and XTianqiDrop.drop_diff_mult(x) == 1.0)
 	lg.end_battle(1)
