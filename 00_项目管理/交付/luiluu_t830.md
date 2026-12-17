@@ -39,7 +39,7 @@
 - 旧专项分开关两套数：`xiyou_tianqi_drop`（曲线、件数难度）、`xiyou_tianqi_qiyin_endgame`（七印递减）。
 - 本机（占槽，最多 2 个 Godot）：`xiyou_t830_c1_base`、`xiyou_tianqi_drop`、`xiyou_tianqi_medal_sure`、`xiyou_tianqi_qiyin_endgame`、`xiyou_tianqi_trumpet`、`xiyou_t762_suit_end`、`xiyou_tianqi_no_diff_passive`、`xiyou_tianqi_suit_fixed`、`xiyou_tianqi_battle_seed`、`xiyou_tianqi_money`、`xiyou_xmas_rewards`、`xiyou_tianqi_save`、`xiyou_tianqi_random`、`xiyou_determinism` 全过。
 - 云端选测（`选测.py main` 的 471 个场景，16 片）全过：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/49980100449 （提交 4b9ccea60）。没跑全量。
-- `天启篇数据校验.py` 通过；`测试天启篇数据校验.py` 233 条过；`语法检查.py` 0 问题；`发行空壳.py check` 通过（登记 `row_mult`、`row_mults`）；`工具回归.py`、`交付自检.py` 见提交后结果。
+- `天启篇数据校验.py` 通过；`测试天启篇数据校验.py` 233 条过；`语法检查.py` 0 问题；`发行空壳.py check` 通过（登记 `row_mult`、`row_mults`）；`工具回归.py` 全过；`交付自检.py` 退出 0。交付单按合并工具要求叫 `luiluu_t830.md`（派单写的 `luiluu_t830_c1.md` 合并工具不认）。
 
 ## 没核
 
