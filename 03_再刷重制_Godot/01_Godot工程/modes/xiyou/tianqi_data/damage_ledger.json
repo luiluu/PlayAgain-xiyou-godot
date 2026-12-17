@@ -22,6 +22,7 @@
    "equip": {
     "name": "固定词条（原版装备残余）",
     "skill_pct": 12,
+    "element_pct": 30,
     "bonus_pct": 10,
     "crit_pct": 20,
     "param_pct": 10,

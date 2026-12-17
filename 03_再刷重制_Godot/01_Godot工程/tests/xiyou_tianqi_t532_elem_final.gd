@@ -2,7 +2,7 @@ extends Node
 ## T532（预算稿 v0.16 九.2／附表四，D290）：固定词条元素伤终态。
 ## 一、过渡：武器全额；普通防具（副手～戒指）本体那份全身合计每一系 ≤ +20%，超了等比缩；宝珠等增量不缩；法宝／神器栏不进。
 ## 二、晶石（每孔 +5%）、神文（每孔 +1%）在账本强化桶里按孔拆单记（enhanceSplit），enhance 合计不变。
-## 三、终态：ARMOR_FINAL 开时防具单件读 final（默认关，待 Kyo 定），卡面同步；合计上限仍兜底。
+## 三、终态：ARMOR_FINAL 开时防具单件读 final（T838 起默认开，D468），卡面同步；合计上限仍兜底。
 ## 四、开关回退；西游档零改动。
 
 var results: Array = []
@@ -88,6 +88,10 @@ func _touch(a: XActor) -> void:
 
 
 func _run() -> void:
+	# T838（D468）：终态默认开；一、二节验过渡态（合计封 20），先关掉，末尾恢复默认
+	var final_default := XTianqiGear.ARMOR_FINAL
+	_check("t838_armor_final_default_on", final_default == true, final_default)
+	XTianqiGear.ARMOR_FINAL = false
 	var s := _tq_state()
 	var arm := _armors(3)
 	var w := XGear.template("weapon", 1826)  # 通用武器（T451：物理 +30%）
@@ -351,6 +355,14 @@ func _run() -> void:
 	for i in west_list.size():
 		same = same and is_same(west_list[i], ([w] + arm)[i])
 	_check("t532_west_unchanged", same and absf(_armor_sum(west_list) - _armor_sum(arm)) < 1e-9 and ws != null, _armor_sum(west_list))
+	# T838：终态开着时西游档同样零改动
+	XTianqiGear.ARMOR_FINAL = true
+	var west_fin := XTianqiGear.stat_list([w] + arm)
+	var same_fin := west_fin.size() == 4
+	for i in west_fin.size():
+		same_fin = same_fin and is_same(west_fin[i], ([w] + arm)[i])
+	_check("t838_west_unchanged_final_on", same_fin and is_same(XTianqiGear.elem_amp_view(arm[0]), arm[0]), _armor_sum(west_fin))
+	XTianqiGear.ARMOR_FINAL = final_default
 
 	XState.current = null
 	var passed := results.filter(func(x): return x.passed).size()

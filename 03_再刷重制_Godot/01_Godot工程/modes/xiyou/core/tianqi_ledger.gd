@@ -1356,6 +1356,9 @@ static func nine_aplus_values(a) -> Array:
 static var CAP_NINE := false
 ## 【cc·未经审查】T687：上面（1）秘籍格每本每池封顶（D203／D274①：＋15%）。原先捆在 CAP_NINE 里，拆旧顶时分开；false 不封（只作对照）
 static var SECRET_CAP := true
+## T838（D468，Kyo 12-17）：「原版装备」线（split_caps.lines.equip）补元素上限 element_pct（+30%，每一系），和宝珠、角色自带同额；
+## 拆旧顶后旧装高元素武器（如绝世好剑物理 +200%）不再全额生效。false＝不封这一项（回到拆顶后、补顶前）
+static var EQUIP_ELEM_CAP := true
 ## T530（v0.16 六.2～4 / 九.1·7甲·8·9甲·19·21②）：九线分池各线独立额度＋自动回复分线封顶（与 CAP_NINE 并存、各自独立可开关；旧顶 T687 已拆）
 static var SPLIT_CAPS := true
 ## T530（v0.16 六.4 / 九.19 甲）：4 件整系免疫武器折 −30% 抗性＋固定词条元素抗性每系封 −30%（角色主动限时无敌保留）
@@ -1637,7 +1640,7 @@ static func apply_nine_cap(item: Dictionary, a, frame: Dictionary, cache: Dictio
 				cut.crit += ex
 				sh.crit = cc
 				bc["crit"] = ex
-			var ce := split_cap_line(b, "element_pct")
+			var ce := split_cap_line(b, "element_pct") if (b != "equip" or EQUIP_ELEM_CAP) else -1.0
 			if ce >= 0.0:
 				var ecut := {}
 				for e in sh.element:
