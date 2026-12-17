@@ -276,7 +276,7 @@ static func action_plus_set(a, rates: Array) -> void:
 	if not own(a):
 		return
 	if _tq():
-		if learned(a, GUO_ZAI): rates.append(0.1)
+		if learned(a, GUO_ZAI): rates.append(0.05 if XTianqiLedger.uncap_actions_on() else 0.1)  # T826：再动降到 5%
 		return
 	if learned(a, GUO_ZAI): rates.append(0.3)
 	if a.has_base_equip("armor", ARMOR): rates.append(1.0)

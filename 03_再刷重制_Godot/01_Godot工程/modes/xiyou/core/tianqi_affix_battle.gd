@@ -156,7 +156,7 @@ static func personal_parts(a) -> Dictionary:
 			p[k] = maxf(1.0 - er_cap / 100.0, float(p[k]))
 	if p.has("hrg"):
 		p["hrg"] = minf(hrg_cap, float(p["hrg"]))
-	if p.has("recast"):
+	if p.has("recast") and not XTianqiLedger.uncap_actions_on():
 		p["recast"] = minf(rc_cap, float(p["recast"]))
 	var affix_hrg := float(p.get("hrg", 0.0))
 	# 并入模板套：回复套全身只算一套（取高、上限 5%）；守套减伤单独累乘封两套 −19% 后再乘到词条减伤上（单套 −15% 不折）
@@ -409,10 +409,21 @@ static func attack_times(a) -> float:
 	return 1.0 if _pv(a, "combo") > 0.0 else 0.0
 
 
-## 再动：追加一项行动几率（同名只取最高；追加出来的行动不会再掷，MV makeActionTimes 本来就只掷一轮）
+## 再动：追加一项行动几率。T826（D463 方案乙）：多件再动词条各自独立掷一次（不再同名取高）；回退关时照旧只取最高一条。
 static func action_plus_set(a, rates: Array) -> void:
 	XTianqiAlienAffix.action_plus_set(a, rates)  # 新异化词条「再动」
 	if not ENABLED or not (a is XActor):
+		return
+	if XTianqiLedger.uncap_actions_on():
+		for e in _equips(a):
+			for x in item_affixes(e):
+				if str(x.get("key", "")) != "reaction":
+					continue
+				var tier := int(x.get("tier", DEFAULT_TIER))
+				var grade := str(x.get("grade", "normal"))
+				var v = x.value if x.has("value") else XTianqiAffixTable.value("reaction", tier, grade)
+				if v != null and float(v) > 0.0:
+					rates.append(float(v) / 100.0)
 		return
 	var r := _pv(a, "reaction")
 	if r > 0.0:
@@ -570,7 +581,7 @@ static func begin_action(logic, u, skill: Dictionary) -> void:
 	var st := _store(logic)
 	if int(st.depth) > 0:
 		return
-	var f := {"u": u, "skill": skill, "first": false, "harvested": false, "targets": [], "before": {}, "lifesteal_used": 0.0}
+	var f := {"u": u, "skill": skill, "first": false, "harvested": false, "targets": [], "before": {}, "lifesteal_used": 0.0, "exec_hits": 0, "exec_targets": [], "is_seq": false}
 	st.act = f
 	st.last = {}  # T240 R1：上一动的斩获记录不带进来
 	if not XTianqiQiyinEffects._active(logic):
@@ -580,6 +591,20 @@ static func begin_action(logic, u, skill: Dictionary) -> void:
 		if int(un.first_turn) != int(logic.turn):
 			un.first_turn = int(logic.turn)
 			f.first = true
+
+
+## T826：主施法 execute 计算出真实段数与是否走行动序列时记入行动帧，供再释放完整重放整招（含段数）
+static func note_exec(logic, u, skill: Dictionary, hits: int, targets: Array, is_seq: bool) -> void:
+	if not _active(logic):
+		return
+	var st := _store(logic)
+	if int(st.depth) > 0:
+		return
+	var f: Dictionary = st.act
+	if not f.is_empty() and is_same(f.u, u) and int(f.skill.get("id", 0)) == int(skill.get("id", 0)):
+		f["exec_hits"] = maxi(1, hits)
+		f["exec_targets"] = targets.duplicate()
+		f["is_seq"] = is_seq
 
 
 static func before_apply(logic, u, _skill: Dictionary, t) -> void:
@@ -666,7 +691,119 @@ static func _extra_cast_key(logic, u, skill: Dictionary) -> String:
 	return "%d|%d|%d|%d|%d" % [u.get_instance_id(), int(logic.turn), n, int(skill.get("id", 0)), fdepth]
 
 
-## 行动结束：再释放（技能放完有几率对还活着的目标再放一次，不付费；再放出来的那次不会再触发）
+## T826（D463）：这招能不能触发再释放——大招可触发；普攻、物品、防御、每场一次、变身、召唤类除外
+static func can_recast_skill(logic, u, skill) -> bool:
+	if not (u is XActor) or not (skill is Dictionary) or skill.is_empty():
+		return false
+	if u.is_attack(skill) or logic.is_item(skill) or skill.has("tianqi_horseman"):
+		return false
+	var id := int(skill.get("id", 0))
+	if id <= 0 or id == XBattleLogic.GUARD_SKILL:
+		return false
+	var sp := XTianqiSkills.spec(id)
+	if bool(sp.get("once_per_battle", false)) or bool(sp.get("free_action", false)) or int(sp.get("cooldown", 0)) >= 99:
+		return false
+	var hdr = sp.get("header", {})
+	if hdr is Dictionary and str(hdr.get("冷却时间", "")).contains("每场"):
+		return false
+	var meta: Dictionary = skill.get("meta", {}) if skill.get("meta") is Dictionary else {}
+	var cd_raw = meta.get("Cooldown")
+	if cd_raw != null and int(str(cd_raw).strip_edges()) >= 99:
+		return false
+	var note := str(skill.get("note", ""))
+	if note.contains("<OncePerBattle>") or note.contains("<once_per_battle>"):
+		return false
+	var desc_parts := [str(skill.get("name", "")), str(skill.get("description", ""))]
+	var sp_desc = sp.get("desc", [])
+	if sp_desc is Array:
+		for line in sp_desc:
+			desc_parts.append(str(line))
+	var full_text := "\n".join(PackedStringArray(desc_parts))
+	if full_text.contains("每场一次") or full_text.contains("每场战斗只能") or full_text.contains("每场限"):
+		return false
+	if full_text.contains("变身") or full_text.contains("召唤") or full_text.contains("Summon"):
+		return false
+	var dmg_type := int(skill.get("damage", {}).get("type", 0))
+	if dmg_type == 0:
+		for kw in ["领域", "形态", "真身", "觉醒", "解放", "切换"]:
+			if full_text.contains(kw):
+				return false
+	return true
+
+
+## T826：解析再释放时的有效目标列表（目标阵亡自动改指随机存活敌人；全体取全部存活）
+static func _recast_targets(logic, u, skill: Dictionary, orig_targets: Array) -> Array:
+	var scope := int(skill.get("scope", 1))
+	if scope == 2:
+		return logic.alive(logic.enemies)
+	if scope == 8:
+		return logic.alive(logic.actors)
+	if scope == 11:
+		return [u] if u.is_alive() else []
+	if scope in [9, 10]:
+		return orig_targets.duplicate()
+	var alive_foes: Array = logic.alive(logic.enemies)
+	var alive_allies: Array = logic.alive(logic.actors)
+	var out := []
+	for t in orig_targets:
+		if t == null:
+			continue
+		if t.is_alive():
+			out.append(t)
+		elif scope in [1, 3, 4, 5, 6] and not alive_foes.is_empty():
+			var idx: int = int(logic._int(0, alive_foes.size() - 1, "recast_retarget")) if alive_foes.size() > 1 else 0
+			out.append(alive_foes[idx])
+		elif scope == 7 and not alive_allies.is_empty():
+			var idx2: int = int(logic._int(0, alive_allies.size() - 1, "recast_retarget")) if alive_allies.size() > 1 else 0
+			out.append(alive_allies[idx2])
+	return out
+
+
+## T826（D463）：完整重放整招（含段数与行动序列），不耗蓝／TP、不动冷却、层数类不二次扣层；
+## 区间内 XTianqiLedger.is_recast(logic) 为真，禁止触发再动、再释放、冷却推进、九曲回针计次与击杀再动。
+static func replay_skill(logic, u, skill: Dictionary, f: Dictionary) -> Array:
+	var logs := []
+	var orig: Array = f.get("exec_targets", [])
+	if orig.is_empty():
+		orig = f.get("targets", [])
+	var tgts := _recast_targets(logic, u, skill, orig)
+	if tgts.is_empty() or not u.is_alive():
+		return logs
+	var is_seq := bool(f.get("is_seq", false)) and XActionSequence.has_sequence(skill)
+	var hits := maxi(1, int(f.get("exec_hits", maxi(1, int(skill.get("repeats", 1))))))
+	XTianqiLedger.push_recast(logic)
+	if is_seq:
+		var list := []
+		for t in tgts:
+			for _i in hits:
+				list.append(t)
+		logs.append({"type": "action", "user": u, "skill": skill, "views": logic.views()})
+		var seq := XActionSequence.create(logic, u, skill, list)
+		seq.forcing = true
+		logs.append_array(seq.run())
+	else:
+		var scope := int(skill.get("scope", 1))
+		var enemy_scope := scope in [1, 2, 3, 4, 5, 6]
+		logs.append({"type": "action", "user": u, "skill": skill, "views": logic.views()})
+		for t0 in tgts:
+			var t = t0
+			for _i in hits:
+				if not u.is_alive():
+					break
+				if t.is_dead() and enemy_scope:
+					var left: Array = logic.alive(logic.enemies)
+					if left.is_empty():
+						break
+					t = left[logic._int(0, left.size() - 1, "recast_retarget") if left.size() > 1 else 0]
+				elif t.is_dead() and not (scope in [9, 10]):
+					break
+				logs.append_array(logic.mark_views([logic.apply(u, skill, t)]))
+	XTianqiLedger.pop_recast(logic)
+	return logs
+
+
+## 行动结束：再释放。T826（D463）：天启篇所有按概率触发的来源（词条 recast＋角色被动 again_use）概率相加，
+## 一次出手只掷一次、最多多放一次，完整重放整招（含段数），不耗蓝／TP、不动冷却、不触发再动／再释放／九曲回针。
 static func end_action(logic, u, skill) -> Array:
 	var logs := []
 	if not _active(logic):
@@ -682,21 +819,30 @@ static func end_action(logic, u, skill) -> Array:
 		return logs
 	if u.is_attack(skill) or not u.is_alive():
 		return logs
+	var uncap := XTianqiLedger.uncap_actions_on()
+	if uncap and not can_recast_skill(logic, u, skill):
+		return logs
 	var rc := _pv(u, "recast")
-	if rc <= 0.0 or f.targets.is_empty():
+	if uncap:
+		rc += float(XTianqiSkills.again_use(u, skill))
+	var has_tgts := not (f.get("exec_targets", []) as Array).is_empty() or not (f.targets as Array).is_empty()
+	if rc <= 0.0 or not has_tgts:
 		return logs
 	if logic._float("tianqi_affix_recast") >= rc / 100.0:
 		return logs
 	if not XTianqiLedger.take_extra(logic, u, "affix.recast", true):
-		return logs  # 回合预算（期三）：再释放和追加行动共用每回合多 1 次；先掷几率再问预算，随机数次序不变
+		return logs
 	st.depth = int(st.depth) + 1
 	st["recast_ls"] = 0.0
-	for t in f.targets:
-		if t.is_alive():
-			logs.append({"type": "action", "user": u, "skill": skill, "views": logic.views()})
-			var before := XTianqiQiyinEffects.fu_snap(logic, u)  # T240：再释放打倒的记进七印的追加击倒窗口
-			logs.append_array(logic.mark_views([logic.apply(u, skill, t)]))  # 打完当场取画面快照（评审 v0.1 第 8 条）
-			XTianqiQiyinEffects.fu_note(logic, u, before)
+	if uncap:
+		logs.append_array(replay_skill(logic, u, skill, f))
+	else:
+		for t in f.targets:
+			if t.is_alive():
+				logs.append({"type": "action", "user": u, "skill": skill, "views": logic.views()})
+				var before := XTianqiQiyinEffects.fu_snap(logic, u)  # T240：再释放打倒的记进七印的追加击倒窗口
+				logs.append_array(logic.mark_views([logic.apply(u, skill, t)]))  # 打完当场取画面快照（评审 v0.1 第 8 条）
+				XTianqiQiyinEffects.fu_note(logic, u, before)
 	st.depth = int(st.depth) - 1
 	st.erase("recast_ls")
 	return logs

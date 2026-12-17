@@ -1407,6 +1407,13 @@ func _auto_battle_action(a: XActor) -> Array:
 const OTB_MAX_ACTIONS := 5
 const AGI_PARAM := 6
 
+
+## 单人本回合 OTB 行动上限：T826 天启篇我方放开至技术熔断阈值（20），西游档与敌方保持 5 零改动
+func _otb_max_actions(b: XBattler) -> int:
+	if XTianqiLedger.uncap_actions_on() and b is XActor and actors.has(b):
+		return XTianqiLedger.ACTION_CB_ACTOR
+	return OTB_MAX_ACTIONS
+
 var current_order: Array = []   # 本回合尚未行动的顺序（XBattler，可重复）
 var next_order: Array = []      # 下个回合的顺序
 var _orders_made := false
@@ -1606,6 +1613,15 @@ func next_subject() -> XBattler:
 	while not current_order.is_empty():
 		var b: XBattler = current_order.pop_at(XXmasMountBattle.pick_index(self, current_order))  # T802 圣诞G：灵影骑手／平安夜先手按优先层取（不改队列本身，没有优先效果＝取第 0 个）
 		if b.is_alive() and (actors.has(b) or enemies.has(b)):
+			if XTianqiLedger.uncap_actions_on() and b is XActor and actors.has(b):
+				var acted_b := int(_acted.get(b, 0))
+				if acted_b >= XTianqiLedger.ACTION_CB_ACTOR:
+					XTianqiLedger.note_cb(self, b, "actor_turn", "otb.next_subject", acted_b, XTianqiLedger.ACTION_CB_ACTOR)
+					continue
+				var party_acted := XTianqiLedger.party_acted_total(self)
+				if party_acted >= XTianqiLedger.ACTION_CB_PARTY:
+					XTianqiLedger.note_cb(self, b, "party_turn", "otb.next_subject", party_acted, XTianqiLedger.ACTION_CB_PARTY)
+					continue
 			XTianqiQiling.turn_ready(self, b)  # 法宝浸染器灵（T601）：自然回合开始，在选招之前
 			XYunshang.took(b)  # 云裳 getNextSubject 包装：这次行动的来源（原有／赠行／储行）
 			return b
@@ -1679,6 +1695,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 	var before := _movable_snapshot()
 	if is_over() or u.is_dead():
 		return logs
+	XTianqiLedger.begin_action(self, u)  # T826：新主行动清零单次出手内再释放熔断计数
 	logs.append_array(XTianqiEnemyAI.take_logs(u))  # 天启篇六维（T277）：低韧性慌乱战报
 	XTianqiBrand.act_begin(self)  # 天启篇烙印灼痕：开一次新的行动（一次行动对同一个人最多涨一次）
 	XTianqiXinmoTraits.act_begin(self, u, skill)  # 天启篇心魔特点（T318／T319）：一次行动对同一个人最多判一次；发作替换之前记是不是发作行动
@@ -2642,19 +2659,31 @@ func _sorted_by_speed(list: Array) -> Array:
 	return keyed.map(func(k): return k[2])
 
 
-## 追加行动：按 MV makeActionTimes 掷骰，在此人第一次出现的位置连续插入；每回合总数不超过 5。
+## 追加行动：按 MV makeActionTimes 掷骰，在此人第一次出现的位置连续插入；西游档与敌方每回合最多 5 次，T826 天启篇我方放开至技术熔断（单人 20／全队 60）。
 ## 首回合的当前顺序（first_current）里，追加次数超过 4 的部分记作真气溢出（XZhenqi.note_overflow，原 _actionDMG）。
 func _action_times_modification(order: Array, first_current := false) -> void:
+	var uncap := XTianqiLedger.uncap_actions_on()
 	for b in actors + enemies:
 		if not order.has(b):
 			continue
 		var existing := order.count(b)
-		var max_extra := OTB_MAX_ACTIONS - existing
+		var max_extra := _otb_max_actions(b) - existing
 		if max_extra <= 0:
 			continue
 		var extra := make_action_times(b) - 1
 		if first_current and b is XActor:
 			XZhenqi.note_overflow(b, extra)
+		if uncap and b is XActor and actors.has(b):
+			var party_in_order := 0
+			for x in order:
+				if x is XActor and actors.has(x):
+					party_in_order += 1
+			var party_room := maxi(0, XTianqiLedger.ACTION_CB_PARTY - party_in_order)
+			if extra > max_extra:
+				XTianqiLedger.note_cb(self, b, "actor_turn", "otb.action_times", existing + extra, XTianqiLedger.ACTION_CB_ACTOR)
+			if mini(extra, max_extra) > party_room:
+				XTianqiLedger.note_cb(self, b, "party_turn", "otb.action_times", party_in_order + mini(extra, max_extra), XTianqiLedger.ACTION_CB_PARTY)
+			max_extra = mini(max_extra, party_room)
 		var n := mini(extra, max_extra)
 		var at := order.find(b)
 		for i in range(n):
@@ -2717,20 +2746,21 @@ func _sync_orders(before: Dictionary, allow_current: bool) -> void:
 			lost = true
 		elif not before[b] and now:
 			var wake := XTianqiLedger.wake_times(self, b)  # 天启篇回合预算（期三）：醒来补排当前回合不重掷；-1＝不归预算管
-			if allow_current and (wake > 0 if wake >= 0 else mini(make_action_times(b), OTB_MAX_ACTIONS) > int(_acted.get(b, 0))):
+			if allow_current and (wake > 0 if wake >= 0 else mini(make_action_times(b), _otb_max_actions(b)) > int(_acted.get(b, 0))):
 				_insert_orders(b, current_order)
 			_insert_orders(b, next_order)
 	if lost:
 		_clear_unable()
 
 
-## otbInsertActionOrders＋v0.62.11 installOtbRestoreCap：插回「行动次数－本回合已行动」次（至少 1），当前回合最多补到 5 次（含已行动），
-## 下个回合最多 5 次（已行动照原插件也扣，按本回合的数；otb_probe restore_cap）
+## otbInsertActionOrders＋v0.62.11 installOtbRestoreCap：插回「行动次数－本回合已行动」次（至少 1），当前回合最多补到上限（含已行动），
+## 下个回合最多到上限（已行动照原插件也扣，按本回合的数；otb_probe restore_cap）
 func _insert_orders(b: XBattler, order: Array) -> void:
 	if order.has(b):
 		return
 	var acted := int(_acted.get(b, 0))
-	var room := OTB_MAX_ACTIONS - acted if is_same(order, current_order) else OTB_MAX_ACTIONS  # 按引用比：两个空数组 == 也相等
+	var lim := _otb_max_actions(b)
+	var room := lim - acted if is_same(order, current_order) else lim  # 按引用比：两个空数组 == 也相等
 	if room <= 0:
 		return
 	var wake := XTianqiLedger.wake_times(self, b) if is_same(order, current_order) else -1  # 天启篇回合预算（期三）：当前回合补排用「1＋多动上限 − 已行动 − 已用预算」，不重掷
@@ -2834,7 +2864,8 @@ func passive_repeats(u: XBattler, skill: Dictionary, n: int) -> int:
 		return n
 	var p: Dictionary
 	if XTianqiLedger.active():
-		if not TIANQI_AGAIN:
+		if not TIANQI_AGAIN or XTianqiLedger.uncap_actions_on():
+			# T826（D463）：天启篇所有按概率触发的再释放来源（词条＋角色被动）概率相加，统一在 XTianqiAffixBattle.end_action 只掷一次、完整重放整招
 			return n
 		p = {"atkk": 0, "again": XTianqiSkills.again_use(u, skill)}
 	else:
@@ -3031,6 +3062,7 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 		XRimuru.begin_action(u, skill)  # 西游档利姆露：首段前锁定捕食层数与面板魔攻（T708）
 		logs.append_array(XTianqiFukong.begin(self, u, skill))  # 天启篇芙空／咩咩子（T647）：咆哮解控
 		XTianqiBreaker.note_exec(self, u, skill, times, guided, true)  # T773 R1：同步真实直接段数（贯岳）、出手目标（连珠弩）与首次攻击穿防消费（开膛斧）
+		XTianqiAffixBattle.note_exec(self, u, skill, times, guided, true)  # T826：记主施法序列与段数，再释放完整重放整招
 		var lotus_seq := _lotus_hp(skill, list)
 		var seq := XActionSequence.create(self, u, skill, list)
 		seq.forcing = forcing
@@ -3056,6 +3088,7 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 	XRimuru.begin_action(u, skill)  # 西游档利姆露：首段前锁定捕食层数与面板魔攻（T708）
 	logs.append_array(XTianqiFukong.begin(self, u, skill))  # 天启篇芙空／咩咩子（T647）：咆哮解控
 	XTianqiBreaker.note_exec(self, u, skill, repeats, targets, false)  # T773 R1：同步真实直接段数（贯岳）、出手目标（连珠弩）与首次攻击穿防消费（开膛斧）
+	XTianqiAffixBattle.note_exec(self, u, skill, repeats, targets, false)  # T826：记主施法段数，再释放完整重放整招
 	var lotus_before := _lotus_hp(skill, targets)
 	for t0 in targets:
 		var t: XBattler = t0

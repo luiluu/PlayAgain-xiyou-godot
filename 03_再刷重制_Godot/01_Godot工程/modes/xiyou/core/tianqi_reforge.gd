@@ -105,8 +105,11 @@ static func choices(item: Dictionary, index: int) -> Array:
 		if i != index:
 			others.append(str(list[i].key))
 	var tier := int(list[index].get("tier", 1))
-	var group := "fabao" if XTianqiAffixRoll.general_artifact(item) else T.slot_group(XTianqiAffixRoll.slot_key(item))
-	return T.candidates(layer, group).filter(func(k): return not others.has(k) and T.available(k, tier) \
+	var slot := XTianqiAffixRoll.slot_key(item)
+	var q := "shenhua" if is_qiyin(item) else XTianqiAffixRoll.quality_key(item)
+	var group := "fabao" if XTianqiAffixRoll.general_artifact(item) else T.slot_group(slot)
+	return T.candidates(layer, group).filter(func(k): return not others.has(k) and T.available_for(k, tier, slot, q) \
+		and not T.is_action_rare(k) \
 		and (bool(data().get("allow_rare", false)) or not bool(T.affix(k).get("rare", false))))
 
 

@@ -1647,10 +1647,12 @@ static func mastery_damage(initial: float, level: int) -> float:
 
 # ---- 再动、追加行动 ----
 
-## 角色每回合的行动次数封顶：本来 1 次＋最多多 max_extra_actions 次
+## 角色每回合的行动次数封顶：T826 拆全局上限后仅夹在单人技术熔断阈值（20）；回退关时回到 1＋max_extra_actions
 static func cap_actions(b, n: int) -> int:
 	if not ACTION_CAP or not b is XActor or not on():
 		return n
+	if XTianqiLedger.uncap_actions_on():
+		return mini(n, XTianqiLedger.ACTION_CB_ACTOR)
 	return mini(n, 1 + int(rules().get("max_extra_actions", 1)))
 
 

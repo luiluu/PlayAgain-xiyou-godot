@@ -698,11 +698,16 @@ static func end_action(logic, u, skill) -> Array:
 			var t = f.targets[0] if f.targets[0].is_alive() else _random_enemy(logic)
 			if t != null and XTianqiLedger.take_derived(logic, u, "qiyin.single_skill_repeat"):
 				logs.append_array(_derived(logic, u, skill, t, float(rep.dmg_pct) / 100.0))  # derived:qiyin.single_skill_repeat
-	# 震印 5 件：这个技能再放一次（不付费）。属「再释放」：占回合预算（和击倒再动、词条再释放共用每回合多 1 次，期三）
+	# 震印 5 件：这个技能再放一次（不付费；T826 保留每 3 回合本身不动，走再释放保护：不触发再动／再释放／冷却推进）
 	if bool(f.double) and u.is_alive() and XTianqiLedger.take_extra(logic, u, "qiyin.double", true):
-		for t in f.targets:
-			if t.is_alive():
-				logs.append_array(_derived(logic, u, skill, t, 1.0))  # recast:qiyin.double
+		if XTianqiLedger.uncap_actions_on():
+			var af_act: Dictionary = XTianqiAffixBattle._store(logic).get("act", {})
+			var rf := af_act if (not af_act.is_empty() and is_same(af_act.get("u"), u)) else {"targets": f.targets}
+			logs.append_array(XTianqiAffixBattle.replay_skill(logic, u, skill, rf))
+		else:
+			for t in f.targets:
+				if t.is_alive():
+					logs.append_array(_derived(logic, u, skill, t, 1.0))  # recast:qiyin.double
 	st.depth = int(st.depth) - 1
 	# 击倒后再行动一次（红印 5 件、灰真印、夺和大刀；同名只算一条，每回合 per_turn 次）
 	if not f.killed.is_empty():
@@ -792,6 +797,8 @@ static func fu_clear(logic) -> void:
 
 ## 追加出手前：窗口开着且出手的是这次行动者，返回此刻还活着的敌人，并开始记这次出手的致命一击（fu_mark）；否则空。只读，不取随机数
 static func fu_snap(logic, u) -> Array:
+	if XTianqiLedger.is_recast(logic):
+		return []
 	var fu := _fu(logic)
 	if fu.is_empty() or not is_same(fu.u, u):
 		return []
@@ -813,6 +820,8 @@ static func fu_mark(logic, u, t, r: Dictionary) -> void:
 
 ## 追加出手后：fu_snap 时活着、这次出手里挨过行动者的致命一击、现在真倒下的，记给行动者（序列追加招在序列跑完后调，IMMORTAL 已解除）
 static func fu_note(logic, u, before: Array) -> void:
+	if XTianqiLedger.is_recast(logic):
+		return
 	var fu := _fu(logic)
 	if fu.is_empty() or not is_same(fu.u, u):
 		return

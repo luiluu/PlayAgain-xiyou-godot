@@ -14,6 +14,22 @@ const MOVE_TIME := 20.0 / 60.0
 const FADE_TIME := 16.0 / 60.0
 const CURRENT_TEXT := "当前回合"
 const NEXT_TEXT := "下个回合"
+## T826（D463）：天启篇行动条同一人连续图标折叠成 ×N（西游档恒不折叠）
+static var FOLD_CONSECUTIVE := true
+
+
+static func fold_consecutive(order: Array) -> Array:
+	var out := []
+	for b in order:
+		if not out.is_empty() and is_same(out[-1].battler, b):
+			out[-1].count = int(out[-1].count) + 1
+		else:
+			out.append({"battler": b, "count": 1})
+	return out
+
+
+func _fold_on() -> bool:
+	return FOLD_CONSECUTIVE and XTianqiLedger.uncap_actions_on()
 
 var bar_width := 830.0
 var x1 := LH * 2
@@ -29,6 +45,7 @@ class Icon extends Node2D:
 	var battler: XBattler
 	var big := false
 	var selected := false
+	var stack_count := 1
 	var base_scale := 1.0
 	var face: Sprite2D
 	var _t := 0.0
@@ -99,6 +116,16 @@ class Icon extends Node2D:
 		draw_colored_polygon(pts, fill)
 		pts.append(pts[0])
 		draw_polyline(pts, Color.WHITE, 1.0)
+		if stack_count > 1 and not big and not has_meta("preview"):
+			var f := ThemeDB.fallback_font
+			if f != null:
+				var txt := "×%d" % stack_count
+				var fs := 12
+				var sz := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+				var bx := h - sz.x + 2.0
+				var by := h - 1.0
+				draw_rect(Rect2(bx - 3.0, by - fs, sz.x + 6.0, fs + 3.0), Color(0.08, 0.06, 0.08, 0.88), true)
+				draw_string(f, Vector2(bx, by), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.88, 0.55, 1.0))
 
 
 func _init() -> void:
@@ -179,6 +206,7 @@ func on_subject(b: XBattler) -> void:
 		_nodes.erase("c|%d|%d" % [id, k])
 		if k == 0:
 			node.big = true
+			node.stack_count = 1
 			_nodes["s"] = node
 			_move(node, Vector2(LH, LH))
 		else:
@@ -195,21 +223,25 @@ func clear_subject() -> void:
 ## 按两条顺序摆放图标；新出现的从右端淡入（下个回合）或从轨道末端回来（复活/醒来）。
 func show_orders(current: Array, next: Array, instant := false) -> void:
 	var want := {}
+	var fold := _fold_on()
 	for row in ["c", "n"]:
 		var order: Array = current if row == "c" else next
+		var entries: Array = fold_consecutive(order) if fold else order.map(func(b): return {"battler": b, "count": 1})
 		var count := {}
-		for i in range(order.size()):
-			var b: XBattler = order[i]
+		for i in range(entries.size()):
+			var b: XBattler = entries[i].battler
+			var sc: int = int(entries[i].count)
 			var id := b.get_instance_id()
 			var k: int = count.get(id, 0)
 			count[id] = k + 1
-			want["%s|%d|%d" % [row, id, k]] = [b, Vector2(_slot_x(row, i, order.size()), LH)]
+			want["%s|%d|%d" % [row, id, k]] = [b, Vector2(_slot_x(row, i, entries.size()), LH), sc]
 	for k in _nodes.keys():
 		if k != "s" and not want.has(k):
 			_dispose(k)
 	for k in want:
 		var b: XBattler = want[k][0]
 		var pos: Vector2 = want[k][1]
+		var sc: int = int(want[k][2])
 		var node: Icon = _nodes.get(k)
 		if node == null:
 			node = _icon(b)
@@ -218,7 +250,9 @@ func show_orders(current: Array, next: Array, instant := false) -> void:
 			node.position = pos if instant else Vector2(bar_width if k.begins_with("n|") else x1 + width1, LH)
 			node.modulate.a = 1.0 if instant else 0.0
 			create_tween().tween_property(node, "modulate:a", 1.0, FADE_TIME * 2.0)
+		node.stack_count = sc
 		node.selected = _selected.has(b)
+		node.queue_redraw()
 		if instant:
 			node.position = pos
 		else:

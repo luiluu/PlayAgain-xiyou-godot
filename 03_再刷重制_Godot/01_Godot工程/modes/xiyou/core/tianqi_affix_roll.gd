@@ -36,7 +36,12 @@ const ROBE_STAR_DOMAIN := "yunshang_star_robe"
 const ROBE_STAR_SEED := "tianqi_star_robe_v1"
 const ROBE_STAR_DIFFICULTY := "jianxian"
 ## 西游档存含天启残留的天衣进星级仓库时一并剥离的天启键（普通西游天衣不含这些键，零改动）
-const ROBE_STRIP_KEYS := ["tianqi_affixes", "tianqi_desc_base", "tianqi_prefix", "tq_robe_affix_v", "tq_robe_star_tq", "tq_seed_id", "tq_rng_n", "tq_reforges"]
+const ROBE_STRIP_KEYS := ["tianqi_affixes", "tianqi_desc_base", "tianqi_prefix", "tq_robe_affix_v", "tq_robe_star_tq", "tq_seed_id", "tq_rng_n", "tq_reforges", "tq_affix_v"]
+## T826（D463）：深渊商人抽装期间置 true，屏蔽再动／再释放词条（用完立刻还原）
+static var forbid_action_rare := false
+## T826（D463）：旧存档再动／再释放词条一次性迁移版本号
+const ACTION_AFFIX_VER := 1
+const ACTION_AFFIX_VER_KEY := "tq_affix_v"
 
 const T := preload("res://modes/xiyou/core/tianqi_affix_table.gd")
 const QUALITY_KEYS := ["putong", "youxiu", "jingliang", "shishi", "chuanshuo", "buxiu", "shenhua"]
@@ -382,13 +387,15 @@ static func set_affixes(item: Dictionary, list: Array) -> void:
 	item.description = d if lines.is_empty() else (d + "\n" if d != "" else "") + "\n".join(lines)
 
 
-## 这件能出的某层词条（本组标签、这一阶能出、品质够格）
+## 这件能出的某层词条（本组标签、这一阶能出、品质与栏位够格）
 static func layer_candidates(item: Dictionary, layer: String) -> Array:
 	var slot := slot_key(item)
-	if slot == "" or not T.quality_layers(quality_key(item)).has(layer):
+	var q := quality_key(item)
+	if slot == "" or not T.quality_layers(q).has(layer):
 		return []
 	var tier := tier_of(item)
-	return T.candidates(layer, T.slot_group(slot)).filter(func(a): return T.available(a, tier))
+	return T.candidates(layer, T.slot_group(slot)).filter(func(a):
+		return T.available_for(a, tier, slot, q) and (not forbid_action_rare or not T.is_action_rare(a)))
 
 
 ## 保证这件带一条 key（已带就不动）：同层到每件上限的换掉那一层最后一条，否则有空槽就加，没有就换掉最后一条基础词条
@@ -463,7 +470,8 @@ static func roll(item: Dictionary, slot: String, difficulty: String, rng: Callab
 			var cap := T.per_item_max(k, q)
 			if cap >= 0 and int(count.get(k, 0)) >= cap:
 				continue
-			key = _pick(T.candidates(k, group).filter(func(a): return not picked.has(a) and T.available(a, tier)), rng)
+			key = _pick(T.candidates(k, group).filter(func(a):
+				return not picked.has(a) and T.available_for(a, tier, slot, q) and (not forbid_action_rare or not T.is_action_rare(a))), rng)
 			if key != "":
 				count[k] = int(count.get(k, 0)) + 1
 				break
@@ -477,7 +485,8 @@ static func roll(item: Dictionary, slot: String, difficulty: String, rng: Callab
 ## 把一件已有的词条 list 补到这个品质的条数（T773 破印兵器升阶）：按难度的层几率掷层，不和已有的同名，不超每件层上限。就地改 list，返回新补的
 static func fill(item: Dictionary, list: Array, difficulty: String, rng: Callable) -> Array:
 	var q := quality_key(item)
-	var group := T.slot_group(slot_key(item))
+	var slot := slot_key(item)
+	var group := T.slot_group(slot)
 	var tier := tier_of(item)
 	var odds := T.layer_odds(difficulty)
 	if odds.is_empty():
@@ -497,7 +506,8 @@ static func fill(item: Dictionary, list: Array, difficulty: String, rng: Callabl
 			var cap := T.per_item_max(k, q)
 			if not T.quality_layers(q).has(k) or cap >= 0 and list.filter(func(a): return str(T.affix(str(a.key)).get("layer", "")) == k).size() >= cap:
 				continue
-			key = _pick(T.candidates(k, group).filter(func(a): return T.available(a, tier) and not list.any(func(x): return str(x.key) == a)), rng)
+			key = _pick(T.candidates(k, group).filter(func(a):
+				return T.available_for(a, tier, slot, q) and (not forbid_action_rare or not T.is_action_rare(a)) and not list.any(func(x): return str(x.key) == a)), rng)
 			if key != "":
 				break
 		if key == "":
@@ -539,3 +549,113 @@ static func _entry(key: String, tier: int, q: String, rng: Callable) -> Dictiona
 	if not variants.is_empty():
 		extra.variant = str(variants[mini(floori(float(rng.call()) * variants.size()), variants.size() - 1)].key)
 	return {"key": key, "tier": tier, "grade": grade, "extra": extra}
+
+
+## T826（D463）：旧存档已有再动（reaction）／再释放（recast）词条一次性迁移（不丢装备、不报错、幂等、西游档零改动）：
+## - 合规部位＋神话品质（reaction 在项链／戒指、recast 在武器／副手）：保留词条与原成色，阶位不足 4 阶的升到 4 阶（按新表取 5/10/15%）；
+## - 不合规部位或非神话品质：换成同层（或品质允许的同层／降一层，不含稀有与已有词条）其它词条，以装备实例编号＋槽位定种子，只换一次。
+static func migrate_legacy_action_affixes(s: XState) -> Dictionary:
+	var stat := {"checked": 0, "kept": 0, "replaced": 0, "skipped": 0}
+	if s == null or not XTianqi.active(s) or not ENABLED:
+		return stat
+	var worn_actors := []
+	var seen := []
+	for e in XTianqiRandom.all_gear(s):
+		if not (e is Dictionary) or seen.any(func(x): return is_same(x, e)):
+			continue
+		seen.append(e)
+		var is_qy := e.get("qiyin", null) is Dictionary
+		var raw_list = e.qiyin.get("affixes", null) if is_qy else e.get("tianqi_affixes", null)
+		if not (raw_list is Array) or (raw_list as Array).is_empty():
+			continue
+		if int(e.get(ACTION_AFFIX_VER_KEY, 0)) >= ACTION_AFFIX_VER:
+			stat.skipped += 1
+			continue
+		var has_target := false
+		for x in raw_list:
+			if x is Dictionary and T.is_action_rare(str(x.get("key", ""))):
+				has_target = true
+				break
+		if not has_target:
+			continue
+		stat.checked += 1
+		var slot := slot_key(e)
+		var q := "shenhua" if is_qy else quality_key(e)
+		var group := T.slot_group(slot)
+		var item_tier := 4 if is_qy else tier_of(e)
+		var list: Array = (raw_list as Array).duplicate(true)
+		var changed := false
+		var inst_id := str(e.get("instanceId", e.get("_yunUid", e.get("tq_seed_id", str(e.get("base", 0))))))
+		for i in list.size():
+			if not (list[i] is Dictionary):
+				continue
+			var entry: Dictionary = list[i]
+			var k := str(entry.get("key", ""))
+			if not T.is_action_rare(k):
+				continue
+			var grade := str(entry.get("grade", "normal"))
+			if T.available_for(k, 4, slot, q):
+				# 合规部位＋神话品质：保留词条与成色，阶位按新表定到 4 阶（数值自动取 5/10/15%）
+				if int(entry.get("tier", 4)) != 4:
+					entry["tier"] = 4
+					changed = true
+				elif not is_qy:
+					changed = true  # 重写装备说明以同步新表数值（如旧 20% → 新 15%）
+				else:
+					changed = true
+				stat.kept += 1
+				continue
+			# 不合规部位或非神话品质：换成同层其它非稀有词条，用实例编号定种子、只换一次
+			var old_tier := clampi(int(entry.get("tier", item_tier)), 1, T.MAX_TIER)
+			var orig_layer := "legendary" if k == "reaction" else ("legendary" if T.quality_layers(q).has("legendary") else "special")
+			var others := []
+			for j in list.size():
+				if j != i and list[j] is Dictionary:
+					others.append(str(list[j].get("key", "")))
+			var try_layers := [orig_layer, "special", "base"] if orig_layer == "legendary" else ["special", "base"]
+			var chosen_key := ""
+			var chosen_tier := old_tier
+			var seed_key := "t826_affix_mig|%s|%d|%s" % [inst_id, i, k]
+			var st := XRandomStream.create(XRandomStream.derive("t826_affix_mig_v1", seed_key), "t826_affix_mig")
+			var rng := func(): return st.next_float(seed_key)
+			for lay in try_layers:
+				if not T.quality_layers(q).has(lay):
+					continue
+				var t_use := maxi(old_tier, int(T.layer(lay).get("tier_start", 1)))
+				if t_use > item_tier and not is_qy:
+					t_use = item_tier
+				var cands := T.candidates(lay, group).filter(func(ck):
+					return not others.has(ck) and not bool(T.affix(ck).get("rare", false)) and T.available_for(ck, t_use, slot, q))
+				if not cands.is_empty():
+					chosen_key = _pick(cands, rng)
+					chosen_tier = t_use
+					break
+			if chosen_key != "":
+				var extra := {}
+				var adef := T.affix(chosen_key)
+				if bool(adef.get("random_element", false)):
+					var els: Array = T.data().get("elements", []).filter(func(el): return str(el.key) != "physical")
+					if not els.is_empty():
+						extra["element"] = str(els[mini(floori(float(rng.call()) * els.size()), els.size() - 1)].key)
+				var variants: Array = adef.get("variants", [])
+				if not variants.is_empty():
+					extra["variant"] = str(variants[mini(floori(float(rng.call()) * variants.size()), variants.size() - 1)].key)
+				var repl := {"key": chosen_key, "tier": chosen_tier, "grade": grade, "extra": extra}
+				if bool(entry.get("absorbed", false)):
+					repl["absorbed"] = true
+				list[i] = repl
+				changed = true
+				stat.replaced += 1
+		e[ACTION_AFFIX_VER_KEY] = ACTION_AFFIX_VER
+		if changed:
+			if is_qy:
+				e.qiyin.affixes = list
+				XTianqiQiyinEquip.describe(e)
+			else:
+				set_affixes(e, list)
+			for a in s.actors.values():
+				if a.raw_equip_list().any(func(eq): return is_same(eq, e)) and not worn_actors.has(a):
+					worn_actors.append(a)
+	for a in worn_actors:
+		a.refresh_passive()
+	return stat

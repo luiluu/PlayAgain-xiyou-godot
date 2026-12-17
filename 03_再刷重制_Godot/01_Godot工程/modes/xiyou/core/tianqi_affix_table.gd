@@ -53,7 +53,11 @@ static func layer(key: String) -> Dictionary:
 
 static func tier_start(affix_key: String) -> int:
 	var a := affix(affix_key)
-	return int(layer(str(a.get("layer", ""))).get("tier_start", 0)) if not a.is_empty() else 0
+	if a.is_empty():
+		return 0
+	if a.has("min_tier"):
+		return int(a.min_tier)
+	return int(layer(str(a.get("layer", ""))).get("tier_start", 0))
 
 
 ## 第 tier 阶（1～4）、成色 grade（normal／fine／perfect）的数值；不能出的阶、不认识的键返回 null。
@@ -83,6 +87,31 @@ static func secondary_value(affix_key: String, tier: int, grade: String) -> Vari
 ## 能不能出：value 不是 null
 static func available(affix_key: String, tier: int) -> bool:
 	return value(affix_key, tier, "normal") != null
+
+
+## T826（D463）：这一条在给定阶位、栏位与品质下能不能出（校验 min_tier／slots／min_quality）
+static func available_for(affix_key: String, tier: int, slot_key := "", quality_key := "") -> bool:
+	if not available(affix_key, tier):
+		return false
+	var a := affix(affix_key)
+	if slot_key != "" and a.has("slots"):
+		var slots = a.get("slots", [])
+		if slots is Array and not (slots as Array).is_empty() and not (slots as Array).has(slot_key):
+			return false
+	if quality_key != "" and a.has("min_quality"):
+		var req := str(a.get("min_quality", ""))
+		if req != "":
+			var qs: Array = data().get("qualities", []).map(func(x): return str(x.get("key", "")))
+			var have_i := qs.find(quality_key)
+			var req_i := qs.find(req)
+			if req_i >= 0 and (have_i < 0 or have_i < req_i):
+				return false
+	return true
+
+
+## T826（D463）：是否是再动／再释放两种极端稀有词条（重铸、武器吸取、深渊商人禁用）
+static func is_action_rare(key: String) -> bool:
+	return key == "reaction" or key == "recast"
 
 
 static func tier_of_level(level: int) -> int:

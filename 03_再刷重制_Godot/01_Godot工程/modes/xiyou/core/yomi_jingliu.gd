@@ -227,7 +227,7 @@ static func xparam(a, i: int, v: float) -> float:
 
 static func action_plus_set(a, rates: Array) -> void:
 	if yomi(a) and a.skill_ids.has(10175):
-		rates.append(0.1 if _tq() else 1.0)  # 天启篇：再动 10%
+		rates.append((0.05 if XTianqiLedger.uncap_actions_on() else 0.1) if _tq() else 1.0)  # 天启篇 T826：再动降到 5%
 
 
 ## CodexYomi.damage(a,b,id)：不是黄泉或不在表里为 0
@@ -671,12 +671,13 @@ static func j_finish(logic, u, skill) -> Array:
 	return logs
 
 
-## queueJingliu（原 endAction 之后）：活着且本回合行动不到 5 次时插到行动队首
+## queueJingliu（原 endAction 之后）：活着且本回合行动未达上限时插到行动队首（T826 天启篇拆 _acted<5 至熔断阈值 20，西游档保持 <5）
 static func queue_extra(logic, u) -> void:
 	if _queued == null or not is_same(_queued, u):
 		return
 	_queued = null
-	if u.is_alive() and int(logic._acted.get(u, 0)) < 5 and XTianqiLedger.take_extra(logic, u, "jingliu.extra"):  # 回合预算（期三，天启篇才管）
+	var lim := XTianqiLedger.ACTION_CB_ACTOR if XTianqiLedger.uncap_actions_on() else 5
+	if u.is_alive() and int(logic._acted.get(u, 0)) < lim and XTianqiLedger.take_extra(logic, u, "jingliu.extra"):
 		logic.current_order.push_front(u)
 
 
