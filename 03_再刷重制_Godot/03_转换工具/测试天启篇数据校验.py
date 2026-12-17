@@ -1416,6 +1416,24 @@ class K5SixTables(unittest.TestCase):
         t['orb_drop']['bands'][0]['ranks'] = [1, 3]   # 与 weights 非零区间不符
         self.has(chk.drop_table_rules(t), 'ranks对weights')
 
+    def test_drop_v10(self):
+        """T830-C1：v10 段的曲线、难度倍率、托底分界、精细取整。"""
+        def bad(word, fn):
+            t = self.load('drop_table.json')
+            fn(t['v10'])
+            self.has(chk.drop_table_rules(t), word)
+        bad('v10.bonus.k', lambda v: v['bonus'].update(k=0))
+        bad('v10.bonus.eff_cap', lambda v: v['bonus'].update(eff_cap=155))
+        bad('不比旧曲线高', lambda v: v['bonus'].update(k=201))
+        bad('v10.diff_mult', lambda v: v['diff_mult'].pop('jiusi'))
+        bad('v10.diff_mult 顺序', lambda v: v['diff_mult'].update(zhengdao=1.2))
+        bad('v10.item_no_floor_max', lambda v: v.update(item_no_floor_max=0.01))
+        bad('v10.prd_fine_snap', lambda v: v.update(prd_fine_snap=0))
+        bad('v10 的键', lambda v: v.update(nope=1))
+        t = self.load('drop_table.json')
+        del t['v10']
+        self.has(chk.drop_table_rules(t), 'v10')
+
     def test_drop_refs(self):
         t = self.load('drop_table.json')
         with tempfile.TemporaryDirectory() as d:

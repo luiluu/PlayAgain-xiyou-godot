@@ -4298,6 +4298,27 @@ def drop_table_rules(t: dict, db_dir: Path = None) -> list:
           '键要是 0～%d 的品质档，值 [下限, 上限] 在 0～1 且下限≤上限：%r' % (K5_GRADE_MAX, gr))
     for k in ('item_base', 'item_floor', 'prd_exact_from'):
         check('signature.' + k, _in(s.get(k), 0, 1), '要在 0～1：%r' % s.get(k))
+    # 掉率重设计 v1.0（T830）；C2～C5 往这一段加键时在这里补规则，不认识的键报错
+    v = t.get('v10')
+    check('v10', isinstance(v, dict), '要是对象')
+    if isinstance(v, dict):
+        known = {'_note', 'bonus', 'diff_mult', 'item_no_floor_max', 'prd_fine_snap'}
+        check('v10 的键', set(v) <= known, '不认识：%r' % sorted(set(v) - known))
+        vb = v.get('bonus', {})
+        vb = vb if isinstance(vb, dict) else {}
+        check('v10.bonus.k', _in(vb.get('k'), 1, 100000), '要是正数：%r' % vb.get('k'))
+        check('v10.bonus.eff_cap', _in(vb.get('eff_cap'), 1, 1000) and _num(vb.get('k')) and vb['eff_cap'] < vb['k'],
+              '要是正数且小于 k（不然永远到不了顶）：%r' % vb.get('eff_cap'))
+        check('v10.bonus 不比旧曲线高', _num(vb.get('k')) and _num(b.get('k')) and vb['k'] <= b['k'], 'v10 %r，bonus.k %r' % (vb.get('k'), b.get('k')))
+        dm = v.get('diff_mult')
+        dm_ok = isinstance(dm, dict) and set(dm) == set(K5_DIFFS) and all(_in(x, 1, 100) for x in dm.values())
+        check('v10.diff_mult', dm_ok, '要五档都有、都 ≥1：%r' % (dm,))
+        if dm_ok:
+            seq = [dm[d] for d in K5_DIFFS]
+            check('v10.diff_mult 顺序', seq == sorted(seq), '难度越高不能越低：%r' % (seq,))
+        nf = v.get('item_no_floor_max')
+        check('v10.item_no_floor_max', _in(nf, 0, 1) and nf > 0 and _num(s.get('item_floor')) and nf <= s['item_floor'], '要在 (0, signature.item_floor]：%r' % (nf,))
+        check('v10.prd_fine_snap', _in(v.get('prd_fine_snap'), 0, 0.001) and v.get('prd_fine_snap') > 0, '要在 (0, 0.001]：%r' % v.get('prd_fine_snap'))
     od = t.get('orb_drop', {})
     check('orb_drop', isinstance(od, dict), '要是对象')
     if isinstance(od, dict):
