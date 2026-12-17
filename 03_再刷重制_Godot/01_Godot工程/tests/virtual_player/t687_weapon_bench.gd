@@ -20,6 +20,7 @@ func _ready() -> void:
 			kinds = Array(a.substr(8).split(","))
 		elif a == "--caps":
 			caps = true
+	preload("res://tests/virtual_player/t687_peak_probe.gd").t838_off_from_args()  # T838：--t838=0 改前对照（木桩台继承这里）
 	super()
 
 

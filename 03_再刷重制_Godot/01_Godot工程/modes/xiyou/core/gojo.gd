@@ -85,6 +85,10 @@ const UNLOCK_TEXT := "{180}：「你们打得不错嘛。」\n最强之名已解
 static var unlock_override := -1
 
 static var ENABLED := true
+## T838（D471，Kyo 12-17）：职业 178 加「能装备武器类 6 法杖」，原来的匕首、太刀照旧，技能系数不动。
+## 五条悟只在天启篇出现（hidden），西游档没有这名角色，零改动。false＝回退（改完要重开数据库表：XDB 缓存清掉后重读）
+static var STAFF := true
+const STAFF_WTYPE := 6
 
 
 static func own(a) -> bool:
@@ -156,6 +160,8 @@ static func patch_classes(t: Array) -> void:
 	p[2] = p[4]
 	p[4] = atk
 	p[0] = (p[0] as Array).map(func(v): return roundi(float(v) * 0.9))
+	if STAFF and not (r.traits as Array).any(func(x): return int(x.code) == 51 and int(x.dataId) == STAFF_WTYPE):
+		r.traits.append({"code": 51, "dataId": STAFF_WTYPE, "value": 0})  # T838：能拿法杖
 	r.learnings = []
 	for row in [[1, STRIKE], [1, BLUE], [10, RED], [20, REVERSE], [30, BLUE_MAX], [30, RED_MAX], [50, PURPLE_IN], [50, PURPLE_OUT], [60, DOMAIN],
 			[1, SIX_EYES], [1, INFINITY], [1, STRONGEST], [1, XBlackFlash.SKILL], [15, AWAKENING]]:

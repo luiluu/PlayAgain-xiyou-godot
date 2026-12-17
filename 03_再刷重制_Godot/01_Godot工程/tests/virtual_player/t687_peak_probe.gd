@@ -9,12 +9,29 @@ extends "res://tests/virtual_player/t527_trade_probe.gd"
 var cap_nine_arg := -1
 
 
+## T838 改前对照：--t838=0 时在本进程内存里关掉 T838 全部开关（装备元素顶、防具终态、收高、生命算伤、止戈、斩风钝锋、五条悟法杖），代码默认值不动
+static func t838_off_from_args() -> void:
+	if not OS.get_cmdline_user_args().has("--t838=0"):
+		return
+	XTianqiBase.TUNE_T838A = false
+	XTianqiBase.TUNE_T838B = false
+	XTianqiLedger.EQUIP_ELEM_CAP = false
+	XTianqiGear.ARMOR_FINAL = false
+	XTianqiBreaker.T838_TUNE = false
+	XTianqiQiyinEffects.ZHIGE_T838 = false
+	XGojo.STAFF = false
+	XDB._tables.erase("Classes")
+	XTianqiSkills.reload_table()
+	print("T838|off")
+
+
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--cap-nine="):
 			cap_nine_arg = int(a.substr(11))
 	if cap_nine_arg >= 0:
 		XTianqiLedger.CAP_NINE = cap_nine_arg != 0
+	t838_off_from_args()
 	print("T687_PEAK|cap_nine=%s" % str(XTianqiLedger.CAP_NINE))
 	super._ready()
 
