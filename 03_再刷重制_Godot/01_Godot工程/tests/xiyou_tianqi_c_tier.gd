@@ -160,8 +160,9 @@ func _state_and_fight(team: Array) -> void:
 	c2.wine = false
 	var s2: XState = c2._state(team, {})
 	_check("state.no_wine_flag", not XTianqiMoney.money(s2).get("scale", {}).get("goods", []).has("wine"))
-	var normal: Dictionary = c._fight(c._state(team, {}), 1, false)
-	var immune: Dictionary = c._fight(c._state(team, {}), 1, true)
+	# T826 清掉 150 桐人本体 100% 再动漏网后，单回合里 1 敌标尺会被同群另两只非木桩分走目标；改用 3 木桩敌群使首回合全部出手打在木桩上
+	var normal: Dictionary = c._fight(c._state(team, {}), 3, false)
+	var immune: Dictionary = c._fight(c._state(team, {}), 3, true)
 	_check("fight.has_damage", (normal.per_turn as Array).size() == 1 and float(normal.per_turn[0]) > 0.0, normal.per_turn)
 	_check("fight.no_crit_dummy_lower", float(immune.per_turn[0]) < float(normal.per_turn[0]), [immune.per_turn, normal.per_turn])
 	_check("fight.hits_recorded", not (normal.hits as Array).is_empty())

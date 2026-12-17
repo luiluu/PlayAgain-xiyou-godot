@@ -92,7 +92,9 @@ func _run() -> void:
 	var aplus_sum := 0.0
 	for p in a.action_plus_set():
 		aplus_sum += float(p)
-	check("tq.strip.action_plus", is_equal_approx(aplus_sum, 0.10), a.action_plus_set())
+	# T826（D463）：9985 大黄庭再动 10% 已移除并换成等价终伤 +15%
+	check("tq.strip.action_plus", is_equal_approx(aplus_sum, 0.0) and float(a.passive_cache().get("globalHarmRi", 0.0)) >= 0.15 - 1e-6,
+		[a.action_plus_set(), a.passive_cache().get("globalHarmRi", 0.0)])
 	check("tq.strip.phys_rate", is_equal_approx(a.element_rate(1), 1.0), a.element_rate(1))
 	# 回退开关 ACTOR_TRAITS_STRIP = false
 	XTianqiSkills.ACTOR_TRAITS_STRIP = false

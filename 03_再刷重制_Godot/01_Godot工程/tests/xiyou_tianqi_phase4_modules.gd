@@ -538,9 +538,12 @@ func _full_again() -> void:
 		var q: int = logic.current_order.size()
 		s.set_variable(int(ch["var"]), int(ch.cap) - 1)
 		var gain_id := int((ch.gain as Dictionary).keys()[0])
-		# 本回合已经多动过一次：预算用完，攒满也不再动
+		# 本回合已经多动过一次：旧预算封顶（UNCAP_ACTIONS=false）时攒满不再动；T826 放开时仍允许再动
+		var prev_u := XTianqiLedger.UNCAP_ACTIONS
+		XTianqiLedger.UNCAP_ACTIONS = false
 		XTianqiLedger.take_extra(logic, u, "test", true)
 		XTianqiSkills._charge(logic, u, {"skill": XDB.rec("Skills", gain_id), "crit": false, "targets": []})
+		XTianqiLedger.UNCAP_ACTIONS = prev_u
 		got.append({"p4": p4, "cards": XTianqiSkills.cards_on(), "var": int(s.variable(int(ch["var"]))), "queued": logic.current_order.size() - q,
 			"used": bool(u.get_meta("xtq_charge_again", false))})
 	XTianqiBase.PHASE4 = false
