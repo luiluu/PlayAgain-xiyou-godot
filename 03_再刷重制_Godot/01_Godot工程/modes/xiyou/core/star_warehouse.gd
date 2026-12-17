@@ -248,6 +248,7 @@ static func withdraw_gear(s: XState, rec: Dictionary) -> bool:
 	rec.erase("instanceId")
 	s.register_gear(rec)
 	XTianqiAffixRoll.on_star_withdraw(s, rec)  # T827（D460）：天启档取出旧天启天衣时若还没走新规则重出，按 _yunUid 确定性补全
+	XYunshangOrders.ensure_unique_uid(s, rec)  # T829：若本档已有同 _yunUid 的天衣，刚取出的这件自动分派独立新 _yunUid，防后续卖一件少两件
 	XTianqiJinran.after_star_withdraw(s, rec)  # 天启篇法宝浸染（T598）：核验一次性存仓凭条，仅本档亲手存入的原件记新实例号，外档件只清凭条不认领
 	XDemonCrown.after_star_withdraw(s, rec)  # T745（D326 方案 B，仅西游档）：本档取回保留原 UID 与层数，跨档取出层数归 0 并清旧 UID（后续重签本档 UID）
 	if XAlienHide.active():
