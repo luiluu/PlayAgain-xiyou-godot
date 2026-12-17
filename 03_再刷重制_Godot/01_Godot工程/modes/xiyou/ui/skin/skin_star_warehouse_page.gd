@@ -116,7 +116,11 @@ func sync() -> void:
 ## 一行：装备＝图标＋名字（品质色）；宠物＝只写名字
 func row_for(e: Dictionary) -> Dictionary:
 	if is_equip():
-		return {"text": XQuality.list_name(e), "icon": int(e.get("iconIndex", 0)), "color": XGear.color(e)}
+		var row := {"text": XQuality.list_name(e), "icon": int(e.get("iconIndex", 0)), "color": XGear.color(e)}
+		var tags := XTianqiAffixText.item_summary_tags(e)
+		if not tags.is_empty():
+			row["tags"] = tags
+		return row
 	return {"text": scene.pet_label(e)}
 
 

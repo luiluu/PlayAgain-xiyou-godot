@@ -1,13 +1,13 @@
 {
   "projectId": "kyo.godot_remake",
   "scope": "独立 Godot 工程开发修订；不替代现有西游 MOD 更新编号",
-  "current": "dev.1084",
-  "sequence": 1084,
-  "next": "dev.1085",
-  "nextSequence": 1085,
+  "current": "dev.1086",
+  "sequence": 1086,
+  "next": "dev.1087",
+  "nextSequence": 1087,
   "releaseVersion": null,
   "publicReleaseCreated": false,
-  "currentChange": "T824：发布补丁 Gitee Release 附件直链与客户端 403 直切",
+  "currentChange": "batch/qifeng-1216d（T823 稀有掉落像素特效全游接入与 R1/R2/R3 返修）",
   "runtimeVersionFile": "01_Godot工程/content/build_info.json",
   "legacyModVersionUnchanged": "v0.04"
 }

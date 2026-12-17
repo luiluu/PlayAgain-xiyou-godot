@@ -50,6 +50,8 @@ const TARGET_OPTION := ["定向遇怪", XEncounterTarget.KEY, true]
 const AUTO_OPTION := ["进战斗默认自动", "codexBattleAutoDefault", true]
 ## 重制新增：战斗站位（O-473，XPartyFormation）：两排错开／菱形／原版竖排，左右与确定切换，存配置，下一场战斗生效
 const FORMATION_OPTION := ["战斗站位", XPartyFormation.KEY, true]
+## 重制新增：稀有掉落特效（T823，XDropFx）：完整／柔和去闪／仅横幅／关，左右与确定切换，存配置
+const RARE_DROP_FX_OPTION := ["稀有掉落特效", XDropFx.CONFIG_KEY, true]
 ## 西游档大数显示随设置即时切换。
 const NUMBER_OPTION := ["大数显示", XXiyouNumber.KEY, true]
 ## 重制新增：画质设置（XGraphics）：状态「调整」，确定音后打开 XGraphicsOptionsScene，左右无作用
@@ -143,6 +145,8 @@ func _build_list() -> void:
 		_list.append(AUTO_OPTION)
 	if XPartyFormation.ENABLED:  # 战斗站位排在进战斗默认自动后、手机按键设置前；开关关掉时不列
 		_list.append(FORMATION_OPTION)
+	if XDropFx.ENABLED:  # 稀有掉落特效（T823）排在战斗站位后；总开关关掉时不列
+		_list.append(RARE_DROP_FX_OPTION)
 	if XWhatsNew.ENABLED and not XWhatsNew.current(XUpdateClient.current_code()).is_empty():  # 本次更新内容排在手机按键设置前；没有说明或开关关掉时不列
 		_list.append(WHATS_NEW_OPTION)
 	if XPlatform.is_touch():  # 原版二合一包 Codex_AndroidTouchSettings：安卓在列表末尾加「手机按键设置」（平台三期 BP）
@@ -206,6 +210,8 @@ func status_text(i: int) -> String:
 			return XEncounterTarget.text()
 		XPartyFormation.KEY:
 			return XPartyFormation.text()
+		XDropFx.CONFIG_KEY:
+			return XDropFx.mode_text()
 		"codexNotices":
 			return XConfig.notices_text()
 		"codexFollow":
@@ -320,6 +326,8 @@ func ok() -> void:
 			_set_target((XConfig.encounter_target() + 1) % XEncounterTarget.NAMES.size())
 		XPartyFormation.KEY:
 			_set_formation((XConfig.party_formation() + 1) % XPartyFormation.NAMES.size())
+		XDropFx.CONFIG_KEY:
+			_set_rare_drop_fx_mode((XConfig.rare_drop_fx_mode() + 1) % XDropFx.MODE_NAMES.size())
 		"HangUp":
 			XSound.system(1)
 			_open_hang_up()
@@ -398,6 +406,8 @@ func _side(right: bool) -> void:
 					_set_target(clampi(XConfig.encounter_target() + (1 if right else -1), 0, XEncounterTarget.NAMES.size() - 1))
 				XPartyFormation.KEY:
 					_set_formation(clampi(XConfig.party_formation() + (1 if right else -1), 0, XPartyFormation.NAMES.size() - 1))
+				XDropFx.CONFIG_KEY:
+					_set_rare_drop_fx_mode(clampi(XConfig.rare_drop_fx_mode() + (1 if right else -1), 0, XDropFx.MODE_NAMES.size() - 1))
 
 
 func _set_map_xy(v: bool) -> void:
@@ -458,6 +468,14 @@ func _set_target(v: int) -> void:
 	if XConfig.encounter_target() == v:
 		return
 	XConfig.set_encounter_target(v)
+	XSound.system(0)
+	_refresh()
+
+
+func _set_rare_drop_fx_mode(v: int) -> void:
+	if XConfig.rare_drop_fx_mode() == v:
+		return
+	XConfig.set_rare_drop_fx_mode(v)
 	XSound.system(0)
 	_refresh()
 

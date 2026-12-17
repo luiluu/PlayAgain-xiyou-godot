@@ -241,6 +241,8 @@ func _run_f() -> void:
 	XConfig.set_battle_speed(4)
 	XConfig.set_flag("MOG_TrPopUpBattle_Key", true)  # 掉落动画开：倒下的敌人在行动收尾 resolve_collapses 里当场入包（结算线程上）
 	# 1. 单测：结算线程上入包至臻装备（核查复现的那条链 gain_gear → note_gain → XPrestigeNotice.ensure），转回主线程挂树、没有孤儿节点
+	var prev_fx_replace := XDropFx.REPLACE_LEGACY
+	XDropFx.REPLACE_LEGACY = false  # 本段测旧至臻弹窗（XPrestigeNotice）在结算线程的回退路径
 	var old := get_tree().current_scene.get_node_or_null("XPrestigeNotice")
 	if old != null:
 		old.free()
@@ -277,6 +279,7 @@ func _run_f() -> void:
 	check("prestige_battle_no_errors", log.errors.is_empty(), log.errors.slice(0, 5))
 	if node != null:
 		node.free()
+	XDropFx.REPLACE_LEGACY = prev_fx_replace
 	XConfig.set_flag("MOG_TrPopUpBattle_Key", false)
 	# 3. P2-1：交接线程启动失败 → 同步一次算完，结果与关着相同、不死锁
 	var off: Dictionary = await _battle(GROUPS.a[1], 9939, false, 20261120)

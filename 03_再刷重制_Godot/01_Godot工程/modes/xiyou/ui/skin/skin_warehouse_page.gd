@@ -153,8 +153,12 @@ func row_for(e: Dictionary, withdraw: bool) -> Dictionary:
 	var rec: Dictionary = e.rec
 	var right := "×" + XMenu._group(int(e.qty)) if withdraw else XItemRow.right_text(e)
 	var r := {"text": XQuality.list_name(rec), "icon": int(rec.get("iconIndex", 0)), "color": XGear.color(rec), "right": right}
+	var tags := []
 	if XItemRow.shows_new(XState.current, rec):
-		r["tags"] = ["新"]
+		tags.append("新")
+	tags.append_array(XTianqiAffixText.item_summary_tags(rec))
+	if not tags.is_empty():
+		r["tags"] = tags
 	return r
 
 

@@ -416,9 +416,18 @@ func _yun_pick(a: XActor, chosen: Array) -> void:
 		_refresh()
 		return
 	var rows := [{"text": "选择进阶所需天衣 %d/%d" % [chosen.size(), need], "enabled": false}]
+	var tq_robe := XTianqiAffixRoll.YUNSHANG_ROBE_V1 and XTianqiAffixRoll.on(s)
 	for e in XYunshangOrders.owned(s):
 		if not chosen.any(func(x): return is_same(x, e)):
-			rows.append({"text": XYunshangOrders.robe_label(s, e), "item": e})
+			var locked := tq_robe and XAlienation.locked(e)
+			var lbl := XYunshangOrders.robe_label(s, e)
+			if tq_robe:
+				var badge := XTianqiAffixText.item_badge(e)
+				if badge != "":
+					lbl += "　" + badge
+				if locked:
+					lbl += "（已锁定）"
+			rows.append({"text": lbl, "item": e, "enabled": not locked, "locked": locked})
 	_yun_close_win()
 	mode = "yun"
 	if skin != null:   # T307：不开旧选择窗，中间列表换成天衣（同一份行）
@@ -426,11 +435,13 @@ func _yun_pick(a: XActor, chosen: Array) -> void:
 		_yun_chosen = chosen
 		_refresh()
 		skin.list.select(0, false)
+		if tq_robe:
+			skin.set_card(skin_card())
 		return
 	_refresh()
 	yun_win = XYunChoicesWindow.for_rows(self, rows)
 	var w := yun_win
-	w.chosen.connect(func(i): if w == yun_win: _yun_pick(a, chosen + [w.entries[i].item]))
+	w.chosen.connect(func(i): if w == yun_win and bool(w.entries[i].get("enabled", true)): _yun_pick(a, chosen + [w.entries[i].item]))
 	w.cancelled.connect(func(): if w == yun_win:
 		_yun_close_win()
 		yun_selection = null
@@ -602,12 +613,19 @@ func _skin_build() -> void:
 		if i == index and mode in ["list", "bottom"]:
 			ok())
 	skin.card_button.connect(func(_i): _skin_card_ok())
-	skin.list.index_changed.connect(func(_i): if mode == "yun": skin.queue_redraw())
+	skin.list.index_changed.connect(func(_i):
+		if mode == "yun":
+			if XTianqiAffixRoll.YUNSHANG_ROBE_V1 and XTianqiAffixRoll.on():
+				skin.set_card(skin_card())
+			skin.queue_redraw())
 	skin.list.activated.connect(func(i): if mode == "yun": _skin_yun_choose(i))
 
 
-## 主按钮：名单上点＝先到底部（旧确定）再按；底部上点＝按
+## 主按钮：名单上点＝先到底部（旧确定）再按；底部上点＝按；选天衣时点＝选当前高亮那件
 func _skin_card_ok() -> void:
+	if mode == "yun":
+		_skin_yun_choose(skin.list.index)
+		return
 	if mode == "list":
 		var a := current_actor()
 		if a == null or XAdvance.row(XState.current, a.actor_id) == null:
@@ -628,6 +646,10 @@ func _skin_cancel() -> void:
 func _skin_yun_choose(i: int) -> void:
 	var r := i + 1   # 第 0 行是「选择进阶所需天衣 n/N」，列表里不放
 	if r <= 0 or r >= yun_rows.size():
+		return
+	if not bool(yun_rows[r].get("enabled", true)):
+		XSound.system(3)
+		XToast.show_text("已锁定的天衣不能用于进阶，请先解锁", true)
 		return
 	XSound.system(1)
 	_yun_pick(current_actor(), _yun_chosen + [yun_rows[r].item])
@@ -675,10 +697,22 @@ func _skin_sync() -> void:
 	skin.set_crumb([T_TITLE, T_CRUMB_YUN] if yun else [])
 	if yun:
 		skin.list_title = str(yun_rows[0].text) if not yun_rows.is_empty() else ""
+		var tq_robe := XTianqiAffixRoll.YUNSHANG_ROBE_V1 and XTianqiAffixRoll.on(s)
 		var items := []
 		for k in range(1, yun_rows.size()):
 			var it: Dictionary = yun_rows[k].item
-			items.append({"text": str(yun_rows[k].text), "icon": int(it.get("iconIndex", XDB.rec("Armors", int(it.get("base", 0))).get("iconIndex", 0)))})
+			var locked := bool(yun_rows[k].get("locked", false))
+			var row := {"text": XYunshangOrders.robe_label(s, it) if tq_robe else str(yun_rows[k].text),
+				"icon": int(it.get("iconIndex", XDB.rec("Armors", int(it.get("base", 0))).get("iconIndex", 0))),
+				"color": XGear.color(it) if tq_robe else XUiSkin.TEXT,
+				"disabled": locked}
+			if tq_robe:
+				var rtags := XTianqiAffixText.item_summary_tags(it)
+				if locked:
+					rtags.append("已锁定")
+				if not rtags.is_empty():
+					row["tags"] = rtags
+			items.append(row)
 		var keep := clampi(skin.list.index, 0, maxi(items.size() - 1, 0))
 		skin.set_items(items, keep)
 	else:
@@ -760,12 +794,21 @@ func skin_confirm_body() -> String:
 	return T_COST + "、".join(parts) if not parts.is_empty() else ""
 
 
-## 右牌（测试按 T254 3.10 对应表逐行核）：要求清单＋还差＋主按钮；已满只写「已达最大进阶次数」
+## 右牌（测试按 T254 3.10 对应表逐行核）：要求清单＋还差＋主按钮；已满只写「已达最大进阶次数」；选天衣态（天启）显示当前高亮天衣完整词条
 func skin_card() -> Dictionary:
+	var s := XState.current
+	if mode == "yun" and skin != null and XTianqiAffixRoll.YUNSHANG_ROBE_V1 and XTianqiAffixRoll.on(s):
+		var r_idx := skin.list.index + 1
+		if r_idx >= 1 and r_idx < yun_rows.size():
+			var rec: Dictionary = yun_rows[r_idx].item
+			var locked := bool(yun_rows[r_idx].get("locked", false))
+			var rd := XSkinItemPage.card_data(rec)
+			var need := XYunshangOrders.needed(current_actor()) if current_actor() != null else 0
+			rd.buttons = [{"text": "已锁定，不可消耗" if locked else "选这件（%d/%d）" % [_yun_chosen.size(), need], "primary": true, "disabled": locked}]
+			return rd
 	var a := current_actor()
 	if a == null:
 		return {"title": "", "sections": [], "buttons": []}
-	var s := XState.current
 	var cls := str(XDB.rec("Classes", a.class_id).get("name", ""))
 	var d := {"title": a.display_name(), "subtitle": "Lv %s%s" % [XMenu._group(a.level), " · " + cls if cls != "" else ""], "sections": [], "buttons": []}
 	var r = XAdvance.row(s, a.actor_id)
@@ -805,9 +848,13 @@ func skin_card() -> Dictionary:
 	if yun:
 		if XYunshang.stage(a) < XYunshangOrders.ADVANCE.size():
 			var need := XYunshangOrders.needed(a)
-			var own := XYunshangOrders.owned(s).size()
+			var tq_robe := XTianqiAffixRoll.YUNSHANG_ROBE_V1 and XTianqiAffixRoll.on(s)
+			var own := XYunshangOrders.advanceable_owned(s).size()
 			lines.append(_req_line("天衣", own, need))
-			secs.append({"title": "", "rows": [{"text": "背包天衣×%d（确认时选择）" % need, "color": XUiSkin.TEXT_2}, {"text": "已装备的天衣须先卸下", "color": XUiSkin.TEXT_2}]})
+			var yrows := [{"text": "背包天衣×%d（确认时选择）" % need, "color": XUiSkin.TEXT_2}, {"text": "已装备的天衣须先卸下", "color": XUiSkin.TEXT_2}]
+			if tq_robe:
+				yrows.append({"text": "已锁定的天衣须先解锁", "color": XUiSkin.TEXT_2})
+			secs.append({"title": "", "rows": yrows})
 		var why := XYunshangOrders.requirements(s, a)
 		if why != "":
 			lack = [why]

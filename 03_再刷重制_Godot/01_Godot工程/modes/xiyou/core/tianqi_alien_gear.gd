@@ -28,6 +28,8 @@ const MODULES := [["xwar_alien", "war"], ["xfamine_alien", "famine"], ["xplague_
 
 ## 开关：false＝天启篇的怪不掉异化装备，工坊没有取核、刻印、净化
 static var ENABLED := true
+## T827（D460）：天衣禁止刻印异化（已刻印的旧件不销毁，仍可净化）；false＝回退允许刻印
+static var BLOCK_YUNSHANG_ROBE := true
 ## 测试用：≥0 时选词条、选本体固定取它
 static var force_roll := -1.0
 
@@ -159,9 +161,11 @@ static func _db_rec(i: Dictionary) -> Dictionary:
 	return XDB.rec("Weapons" if str(i.get("kind", "")) == "weapon" else "Armors", int(i.get("base", 0)))
 
 
-## 能做异化本体／能刻印：武器或这几类防具，不是专属武器，不是七印装备、净印、遗物、神器
+## 能做异化本体／能刻印：武器或这几类防具，不是专属武器，不是七印装备、净印、遗物、神器、云裳天衣（T827）
 static func body_ok(i) -> bool:
 	if not i is Dictionary or i.is_empty() or not ["weapon", "armor"].has(str(i.get("kind", ""))):
+		return false
+	if BLOCK_YUNSHANG_ROBE and XYunshang.is_robe(i):
 		return false
 	if not XTianqiQiyinEffects.mark_of(i).is_empty() or i.has("tq_reward") or XEquipment.is_exclusive(i):
 		return false

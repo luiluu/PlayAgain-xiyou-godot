@@ -144,21 +144,29 @@ static func series_key(kind: String, base_id: int) -> String:
 
 
 static func is_prestige(item: Dictionary) -> bool:
+	if XTianqiQiyinEquip.is_qiyin(item):
+		return false  # T823：排除 9 个借用至臻底材的祭坛装备误判
 	return item.has("kind") and series_key(str(item.kind), int(item.get("base", item.get("id", 0)))) != ""
 
 
 ## rare：队伍新得到至臻装备（gain_gear 调）；新开局／读档换了状态就清掉旧队列
-static func note_gain(s: XState, kind: String, base_id: int, name: String, icon: int, count: int) -> void:
+static func note_gain(s: XState, kind: String, base_id: int, name: String, icon: int, count: int, inst := {}) -> void:
 	if not ENABLED or count < 1 or s != XState.current:
 		return
+	if not inst.is_empty() and XTianqiQiyinEquip.is_qiyin(inst):
+		return  # T823：借用至臻底材的祭坛装备不进至臻闪光与计数
 	var key := series_key(kind, base_id)
 	if key == "":
 		return
 	_sync_owner(s)
+	serial += count
+	if XDropFx.replaces_prestige(s):
+		# D451：统一退下原版至臻糊金全屏闪，保留 serial 计数，演出交由 XDropFx 统一接管
+		XDropFx.note_prestige_gain(s, inst, kind, base_id, name, icon)
+		return
 	if not queue.has(key):
 		queue[key] = {"name": name, "icon": icon, "count": 0}
 	queue[key].count += count
-	serial += count
 	XPrestigeNotice.ensure()
 
 

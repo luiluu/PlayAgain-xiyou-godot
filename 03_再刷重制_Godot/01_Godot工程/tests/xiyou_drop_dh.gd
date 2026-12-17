@@ -26,6 +26,8 @@ func check(name: String, ok: bool, detail = null) -> void:
 func _run() -> void:
 	XSave.dir_override = "user://test_xiyou_drop_dh"
 	XConfig.path_override = XSave.dir().path_join("options.json")
+	var orig_replace := XDropFx.REPLACE_LEGACY
+	XDropFx.REPLACE_LEGACY = false  # T823 D451 默认接管后，本参照用例测原版 <dh> 回退路径
 	oracle = _load_oracle()
 	check("oracle_present", oracle.has("A") and oracle.has("B"))
 	if oracle.has("A"):
@@ -38,6 +40,7 @@ func _run() -> void:
 		if out_dir != "" and DisplayServer.get_name() != "headless":
 			await _shader_pixels()
 			await _battle_shot()
+	XDropFx.REPLACE_LEGACY = orig_replace
 	DirAccess.remove_absolute(XConfig.path_override)
 	DirAccess.remove_absolute(XSave.dir())
 	# 停掉整棵树里的播放器（含 XSound 挂在根节点下的系统音效）并清 stream，按真实时间等 0.5 秒（AGENTS.md 测试规则；

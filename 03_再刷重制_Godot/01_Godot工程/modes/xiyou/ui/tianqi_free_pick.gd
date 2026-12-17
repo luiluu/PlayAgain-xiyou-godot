@@ -245,9 +245,10 @@ func _refresh_slots() -> void:
 		var aid := int(_picked[i])
 		b.set_meta("actor_id", aid)
 		var active := i == _active_slot
+		var slot_tier := XTianqiSkills.tier_of(aid, true) if aid > 0 else ""
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(0.22, 0.18, 0.14, 0.96) if active else Color(0.14, 0.135, 0.17, 0.92)
-		sb.border_color = XUiSkin.GOLD if active else Color(XUiSkin.LINE, 0.55)
+		sb.border_color = XUiSkin.GOLD if active else (Color(_tier_color(slot_tier), 0.65) if aid > 0 and XTianqiActorQuality.on(null, true) else Color(XUiSkin.LINE, 0.55))
 		sb.set_border_width_all(2 if active else 1)
 		sb.set_corner_radius_all(8)
 		for st in ["normal", "hover", "pressed", "focus"]:
@@ -448,7 +449,7 @@ func _actor_button(aid: int) -> Button:
 	var tc := _tier_color(tier)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.22, 0.20, 0.13, 0.96) if at >= 0 else Color(0.14, 0.14, 0.18, 0.92)
-	sb.border_color = XUiSkin.GOLD if at >= 0 else Color(tc, 0.45)
+	sb.border_color = XUiSkin.GOLD if at >= 0 else Color(tc, 0.62 if XTianqiActorQuality.on(null, true) else 0.45)
 	sb.set_border_width_all(2 if at >= 0 else 1)
 	sb.set_corner_radius_all(8)
 	var sb_hover := sb.duplicate() as StyleBoxFlat
@@ -571,7 +572,8 @@ func cancel() -> void:
 
 
 static func _tier_color(tier: String) -> Color:
-	return XUiSkin.GOLD if tier == XTier.SUPER else (XUiSkin.MP if tier == XTier.STRONG else XUiSkin.TEXT_2)
+	var fallback := XUiSkin.GOLD if tier == XTier.SUPER else (XUiSkin.MP if tier == XTier.STRONG else XUiSkin.TEXT_2)
+	return XTianqiActorQuality.skin_color_for_tier(tier, fallback, true)
 
 
 static func _lbl(text: String, kind := "body", fs := 16, color := XUiSkin.TEXT) -> Label:

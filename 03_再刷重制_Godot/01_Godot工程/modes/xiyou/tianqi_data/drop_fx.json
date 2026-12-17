@@ -1,0 +1,32 @@
+{
+  "version": 2,
+  "tiers": {
+    "armor:4543": 3,
+    "armor:4544": 3,
+    "armor:4545": 3,
+    "armor:4546": 3,
+    "armor:4547": 3,
+    "armor:4548": 3,
+    "armor:4549": 3,
+    "armor:4550": 3,
+    "armor:4551": 3,
+    "armor:4552": 3,
+    "armor:8101": 3,
+    "armor:8102": 3,
+    "armor:5198": 3,
+
+    "item:3031": 2,
+
+    "item:3030": 1
+  },
+  "alien_tiers": {
+    "qinran": 1,
+    "shigu": 2,
+    "huaxing": 2,
+    "zhongyan": 3
+  },
+  "breaker_tiers": {
+    "trial": 1,
+    "seal": 2
+  }
+}

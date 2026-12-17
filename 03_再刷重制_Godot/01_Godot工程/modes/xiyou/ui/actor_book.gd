@@ -36,8 +36,8 @@ const BOX_W := 1280.0
 const CONTENT_W := 932.0                   # 状态窗内容宽
 const SPRITE_CENTER := Vector2(93.2, 932.0 / 13.0)   # 窗口坐标（精灵是窗口子节点，不含内边距）
 const PARAM_LABELS := ["生命", "魔法", "物理攻击", "物理防御", "魔法攻击", "魔法防御", "敏捷", "幸运"]
-## installUnifiedQualityRuntime actorGrades：人物原生品质 → 七档（12 按 10 处理，未列出的为 0）
-const ACTOR_GRADES := {0: 0, 1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 7: 4, 8: 5, 9: 5, 10: 6, 12: 6}
+## installUnifiedQualityRuntime actorGrades：已统一收归 XQuality.ACTOR_GRADES（保留同名常量兼容）
+const ACTOR_GRADES := XQuality.ACTOR_GRADES
 const SYSTEM_BOOK_SKILLS := [5968, 5969, 5970, 5971, 5972, 5973, 5980, 6216, 6235]
 const EXTERNAL_NAME := "^(?:轮回模式(?:·|$)|灭世挑战|(?:宝宝|简单|普通|困难|地狱|天灾)难度$|难度适应$|天道诅咒$)"
 const RAVEN_SKILLS := [10122, 10123, 10124, 10125, 10126, 10127, 10129, 10130, 10131, 10132, 10133, 10134,
@@ -135,7 +135,7 @@ static func index_ids() -> Array:
 	var out := []
 	for i in (XDB.table("Actors") as Array).size():
 		var nm := i > 0 and named(i)
-		if nm and XImportedBalance.is_hidden_actor(i) and not XTianqiPlaceholders.in_book(i):   # T706：启封占位角色进目录（未开放只露名字＋剪影）
+		if nm and (XImportedBalance.is_hidden_actor(i) or XTianqiActorQuality.hide_in_book(i)) and not XTianqiPlaceholders.in_book(i):   # T706：启封占位角色进目录（未开放只露名字＋剪影）；T825：天启篇隐藏不开放／停用角色
 			continue
 		out.append(i if nm else 0)
 	return out
@@ -167,7 +167,7 @@ static func class_id(id: int) -> int:
 
 
 static func quality_grade(raw: int) -> int:
-	return int(ACTOR_GRADES.get(raw, 0))
+	return XQuality.actor_legacy_grade_of(raw)
 
 
 ## Star_ActorAdvanced 进阶表：本角色当前进阶次数（XAdvance.rank）那一行的 AdvancedActNumMaX；没有行（已满）显示当前次数
@@ -335,13 +335,9 @@ static func status_ops(id: int, measure: Callable) -> Array:
 			ops.append(_t("初始值", cols[2] + sp7, y, cw, XUI.TEXT))
 	y += LH
 	ops.append(_t("品质 ", c2 / 3.0, y, cw, XUI.SYSTEM))
-	var q = d.get("meta", {}).get("Actorquality", 0)
-	var raw := int(float(str(q).strip_edges())) if str(q).strip_edges().is_valid_float() else 0  # Number(meta.Actorquality) || 0（值带前导空格）
-	if raw == 12:
-		raw = 10
-	var g := quality_grade(raw)
-	var label := str(XQuality.config().names[g]) if raw != 0 else "无"
-	ops.append(_t(label, c2 / 3.0 + tw.call("品质:"), y, cw, XQuality.parse_rgba(str(XQuality.config().colors[g]))))
+	var g := XQuality.actor_grade(id)
+	var label := str(XQuality.config().names[g]) if g >= 0 else "无"
+	ops.append(_t(label, c2 / 3.0 + tw.call("品质:"), y, cw, XQuality.parse_rgba(str(XQuality.config().colors[maxi(0, g)]))))
 	y += LH
 	# CodexElements.drawAttributes：各段宽 = 字宽 + 1，接着画；总宽超过列宽时字号按比例缩
 	var probe := XActor.new()  # XDamage.affinity 只看角色 ID

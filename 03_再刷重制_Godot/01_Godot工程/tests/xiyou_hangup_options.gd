@@ -143,10 +143,10 @@ func _run() -> void:
 	# 重制新增「画面特效」排在最后（大厅初步异化，XLobbyCorruption.ENABLED 关掉时不列）
 	# 再后面是「画面平滑」（XScreenScale.ENABLED 关掉时不列，玩家反馈 v0.01）
 	# 最后是「画质设置」（XGraphics.ENABLED 关掉时不列）
-	# 再后面是「进战斗默认自动」（XBattleScene.AUTO_DEFAULT 关掉时不列）、「战斗站位」（XPartyFormation.ENABLED 关掉时不列）
-	var fx := (1 if XLobbyCorruption.ENABLED else 0) + (1 if XScreenScale.ENABLED else 0) + (1 if XGraphics.ENABLED else 0) + (1 if XBattleScene.AUTO_DEFAULT else 0) + (1 if XPartyFormation.ENABLED else 0)
+	# 再后面是「进战斗默认自动」（XBattleScene.AUTO_DEFAULT 关掉时不列）、「战斗站位」（XPartyFormation.ENABLED 关掉时不列）、「稀有掉落特效」（XDropFx.ENABLED 关掉时不列）
+	var fx := (1 if XLobbyCorruption.ENABLED else 0) + (1 if XScreenScale.ENABLED else 0) + (1 if XGraphics.ENABLED else 0) + (1 if XBattleScene.AUTO_DEFAULT else 0) + (1 if XPartyFormation.ENABLED else 0) + (1 if XDropFx.ENABLED else 0)
 	fx += 1  # 西游档「大数显示」排在画质之后。
-	var tail := XPartyFormation.KEY if XPartyFormation.ENABLED else "codexBattleAutoDefault" if XBattleScene.AUTO_DEFAULT else XXiyouNumber.KEY
+	var tail := XDropFx.CONFIG_KEY if XDropFx.ENABLED else XPartyFormation.KEY if XPartyFormation.ENABLED else "codexBattleAutoDefault" if XBattleScene.AUTO_DEFAULT else XXiyouNumber.KEY
 	# 「定向遇怪」（XEncounterTarget.ENABLED）把原版三行合成一行，少两行
 	var merged := 2 if XEncounterTarget.ENABLED else 0
 	fx += 1 if XConfigTransfer.ENABLED else 0  # T154「导入／导出配置」排在原版各项之后、画面类各项之前（不在最后，tail 不变）

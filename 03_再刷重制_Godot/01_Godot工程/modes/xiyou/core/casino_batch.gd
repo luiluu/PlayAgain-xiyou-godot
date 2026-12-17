@@ -83,6 +83,7 @@ static func begin(count: int) -> bool:
 		return false
 	se.requested = count
 	se.state = "drawing"
+	XDropFx.begin_batch("casino")
 	if is_instance_valid(se.get("dialog")):
 		se.dialog.drawing_started()
 	return true
@@ -172,7 +173,10 @@ static func finish(reason: String) -> void:
 		"samples": se.samples}
 	if is_instance_valid(se.get("dialog")):
 		se.dialog.queue_free()
+	var was_drawing := str(se.get("state", "")) == "drawing"
 	session = {}
+	if was_drawing:
+		XDropFx.end_batch(s)
 	var title: String = se.rules.title
 	if se.used > 0:
 		var change := points - int(se.points)

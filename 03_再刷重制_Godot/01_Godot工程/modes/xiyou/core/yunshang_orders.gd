@@ -253,6 +253,10 @@ static func grant_spec(s: XState, spec: Dictionary) -> void:
 	n.erase("instanceId")
 	XTianqiSave.strip_on_copy(n)  # 天启篇随机身份、随机计数等不随复制品走（GEAR_KEYS copy=false）
 	s.register_gear(n)
+	if XTianqiAffixRoll.YUNSHANG_ROBE_V1 and XTianqiAffixRoll.on(s) and XYunshang.is_robe(n) \
+			and int(n.get(XTianqiAffixRoll.ROBE_VER_KEY, 0)) < XTianqiAffixRoll.ROBE_AFFIX_VER:
+		n.erase("tq_reforges")
+		XTianqiAffixRoll.roll_yunshang_robe(n, s)  # T827（D460）：旧未领订单发货时按 _yunUid 确定性重出一次
 	s.gear.append(n)
 
 
@@ -344,6 +348,86 @@ static func backup_once() -> void:
 			push_warning("云裳订单记录备份失败：%s" % error_string(err))
 
 
+static func _needs_robe_migration(spec) -> bool:
+	return spec is Dictionary and XYunshang.is_robe(spec) \
+		and int(spec.get(XTianqiAffixRoll.ROBE_VER_KEY, 0)) < XTianqiAffixRoll.ROBE_AFFIX_VER
+
+
+## 把账本里单件旧天衣 spec（order.spec 或 journal.grant）迁移到新随机词条版本并锁定；若存档里同 _yunUid 已迁移过则直接对齐其词条
+static func _migrate_ledger_robe(spec: Dictionary, s: XState, by_uid: Dictionary) -> void:
+	var uid := str(spec.get("_yunUid", ""))
+	if uid != "" and by_uid.has(uid):
+		var src: Dictionary = by_uid[uid]
+		spec.erase("tq_reforges")
+		if src.has("tianqi_desc_base"):
+			spec["tianqi_desc_base"] = str(src.tianqi_desc_base)
+		if src.get("tianqi_affixes") is Array:
+			XTianqiAffixRoll.set_affixes(spec, (src.tianqi_affixes as Array).duplicate(true))
+		spec[XTianqiAffixRoll.ROBE_VER_KEY] = int(src.get(XTianqiAffixRoll.ROBE_VER_KEY, XTianqiAffixRoll.ROBE_AFFIX_VER))
+		return
+	spec.erase("tq_reforges")
+	XTianqiAffixRoll.roll_yunshang_robe(spec, s)
+
+
+static func _collect_migrated_robes(s: XState) -> Dictionary:
+	var by_uid := {}
+	var add := func(e):
+		if e is Dictionary and XYunshang.is_robe(e) and int(e.get(XTianqiAffixRoll.ROBE_VER_KEY, 0)) >= XTianqiAffixRoll.ROBE_AFFIX_VER:
+			var u := str(e.get("_yunUid", ""))
+			if u != "" and not by_uid.has(u):
+				by_uid[u] = e
+	for e in s.gear:
+		add.call(e)
+	var ids := s.actors.keys()
+	ids.sort()
+	for id in ids:
+		for e in s.actors[id].raw_equip_list():
+			add.call(e)
+	var titles := s.warehouses.keys()
+	titles.sort()
+	for title in titles:
+		var items = s.warehouses[title].get("items", {})
+		for cat in XWarehouse.CATEGORIES:
+			for e in (items.get(cat, []) if items is Dictionary else []):
+				add.call(e)
+	return by_uid
+
+
+## T827 R1（P2-1）：天启档读档重放后／进铺／领取前，把本档账本里未迁移的旧未领订单 order.spec 与旧 journal.grant 重出一次并 transaction 写回账本锁死；
+## 写盘失败不动账本、不污染 storage_error，下次再试。西游档／关开关／已全部迁移时零写盘空转
+static func migrate_tianqi_ledger(s: XState) -> bool:
+	if s == null or not XTianqiAffixRoll.YUNSHANG_ROBE_V1 or not XTianqiAffixRoll.on(s):
+		return false
+	_for(s)
+	var pid := str(s.flags.get(PROFILE_FLAG, ""))
+	if pid == "":
+		return false
+	var l = load_ledger()
+	if l == null or not (l.profiles as Dictionary).has(pid):
+		return false
+	var p: Dictionary = l.profiles[pid]
+	var need := p.get("order") is Dictionary and _needs_robe_migration((p.order as Dictionary).get("spec"))
+	if not need and p.get("journal") is Array:
+		for op in p.journal:
+			if op is Dictionary and _needs_robe_migration(op.get("grant")):
+				need = true
+				break
+	if not need:
+		return true
+	var by_uid := _collect_migrated_robes(s)
+	var saved_err := error
+	var ok := transaction(s, func(np):
+		if np.get("order") is Dictionary and _needs_robe_migration((np.order as Dictionary).get("spec")):
+			_migrate_ledger_robe(np.order.spec, s, by_uid)
+		if np.get("journal") is Array:
+			for op in np.journal:
+				if op is Dictionary and _needs_robe_migration(op.get("grant")):
+					_migrate_ledger_robe(op.grant, s, by_uid))
+	if not ok:
+		error = saved_err
+	return ok
+
+
 # ---- 读档 ----
 ## extractSaveContents 包装：记下旧档身份（第几格＋文件的 sha256），重放；出错只记下、普通读档照常。
 ## 存档里没有编号、账本里也没有这个旧档身份时不新建（原版这里会建一条并写进 $gameSystem；重制的新局要到第一次用账本才建，
@@ -366,6 +450,9 @@ static func after_load(s: XState, identity: String) -> void:
 	storage_error = "" if ok else error
 	if storage_error != "" and s.actors.has(XYunshang.ACTOR):
 		XYunshang.sync(s.actor(XYunshang.ACTOR))
+	if ok:
+		migrate_tianqi_ledger(s)  # T827 R1（P2-1）：天启档重放成功后锁定旧未领订单 order.spec 与旧 grant 词条进账本（写盘失败不动，下次再试）
+	XTianqiAffixRoll.backfill_yunshang_robes(s)  # T827（D460）：账本重放可能刚发出旧天衣，重放后补扫一次（幂等，西游档空操作）
 
 
 static func identity(slot: int, text: String) -> String:
@@ -422,32 +509,42 @@ static func submit(s: XState) -> String:
 	if s.item_count(SILK) < COST:
 		return "需要15份不朽天丝"
 	var r: Array = list[mini(floori(XGear.roll(s) * list.size()), list.size() - 1)]
-	var tpl := XGear.template("armor", model())
+	var uid := uuid()
+	var tq_robe := XTianqiAffixRoll.YUNSHANG_ROBE_V1 and XTianqiAffixRoll.on(s)
 	var locked := XGear.template("armor", int(r[0]))
-	locked.params = (tpl.params as Array).duplicate()
-	locked.traits = []
-	var variance = tpl.get("meta", {}).get("Random Variance")
-	if variance != null:
-		locked.meta["Random Variance"] = variance
+	var spec: Dictionary
+	if tq_robe:
+		# T827（D460）：天启篇不借 4282 模板前缀与浮动；先写 _yunUid，由 XGear.roll_item → XTianqiAffixRoll.roll_yunshang_robe 按 max(req_level, 云裳等级) 确定性掷随机词条
+		model()  # 保证 _cap 已初始化
+		locked.traits = []
+		locked._yunUid = uid
+		spec = XGear.roll_item(locked, s)
 	else:
-		locked.meta.erase("Random Variance")
-	var keep := {"quality": locked.get("meta", {}).get("quality"), "ici": locked.get("meta", {}).get("ici")}
-	if FIX_TEMPLATE_PREFIXES:
-		var eq: Dictionary = (locked.get("equipment", {}) as Dictionary).duplicate(true)
-		var rows: Array = (eq.get("affixes", []) as Array).duplicate(true)
-		rows.append_array(((tpl.get("equipment", {}) as Dictionary).get("affixes", []) as Array).filter(func(row): return str(row.kind) == "prefix").duplicate(true))
-		eq.affixes = rows
-		locked.equipment = eq
-	var spec := XGear.roll_item(locked, s)
-	if FIX_TEMPLATE_PREFIXES:
-		for k in keep:  # normalizeRobe：普通词缀的品质不顶掉天衣自己的品质
-			if keep[k] == null:
-				spec.meta.erase(k)
-			else:
-				spec.meta[k] = keep[k]
+		var tpl := XGear.template("armor", model())
+		locked.params = (tpl.params as Array).duplicate()
+		locked.traits = []
+		var variance = tpl.get("meta", {}).get("Random Variance")
+		if variance != null:
+			locked.meta["Random Variance"] = variance
+		else:
+			locked.meta.erase("Random Variance")
+		var keep := {"quality": locked.get("meta", {}).get("quality"), "ici": locked.get("meta", {}).get("ici")}
+		if FIX_TEMPLATE_PREFIXES:
+			var eq: Dictionary = (locked.get("equipment", {}) as Dictionary).duplicate(true)
+			var rows: Array = (eq.get("affixes", []) as Array).duplicate(true)
+			rows.append_array(((tpl.get("equipment", {}) as Dictionary).get("affixes", []) as Array).filter(func(row): return str(row.kind) == "prefix").duplicate(true))
+			eq.affixes = rows
+			locked.equipment = eq
+		spec = XGear.roll_item(locked, s)
+		if FIX_TEMPLATE_PREFIXES:
+			for k in keep:  # normalizeRobe：普通词缀的品质不顶掉天衣自己的品质
+				if keep[k] == null:
+					spec.meta.erase(k)
+				else:
+					spec.meta[k] = keep[k]
 	spec.name = str(r[1])
 	spec.baseName = str(r[1])
-	spec._yunUid = uuid()
+	spec._yunUid = uid
 	spec._yunRobeKey = int(r[0]) - XYunshang.ROBE_FIRST
 	spec._yunEquipmentCap = _cap
 	spec.instanceId = "xg:%d" % s.next_gear_id
@@ -463,14 +560,26 @@ static func claim(s: XState) -> String:
 	error = ""
 	if not replay(s):
 		return error
+	migrate_tianqi_ledger(s)  # T827 R1（P2-1）：若旧订单尚未迁移落盘，先锁死进账本再领取
 	var p = profile(s)
 	if p.order == null or int(p.order.progress) < PROGRESS:
 		return "订单尚未完成"
 	var result: Dictionary = p.order.spec.duplicate(true)
+	if XTianqiAffixRoll.YUNSHANG_ROBE_V1 and XTianqiAffixRoll.on(s) and _needs_robe_migration(result):
+		result.erase("tq_reforges")
+		XTianqiAffixRoll.roll_yunshang_robe(result, s)  # 兜底：确保写进 journal.grant 的天衣必带锁定词条与版本标记
+	var uid := str(result.get("_yunUid", ""))
 	var ok := transaction(s, func(n):
 		n.journal.append({"grant": result, "order": n.order.id})
 		n.order = null)
-	return "" if ok else error
+	if not ok:
+		return error
+	var got := find_uid(s, uid)
+	if not got.is_empty():
+		var toast := XTianqiAffixText.claim_robe_toast(got, s)
+		if toast != "":
+			XToast.show_text(toast, true)
+	return ""
 
 
 ## Y.progress：记一格（已满、同一个 token、没订单返回 false）；账本不可用返回 null
@@ -574,6 +683,14 @@ static func robe_label(s: XState, item: Dictionary) -> String:
 	return "%s　编号%d" % [str(item.get("name", "")), list.find_custom(func(e): return is_same(e, item)) + 1]
 
 
+## 可用于云裳进阶的背包天衣：天启篇排除已锁定天衣（T827 防误吞），西游档照原版同 owned(s)
+static func advanceable_owned(s: XState) -> Array:
+	var list := owned(s)
+	if XTianqiAffixRoll.YUNSHANG_ROBE_V1 and XTianqiAffixRoll.on(s):
+		return list.filter(func(e): return not XAlienation.locked(e))
+	return list
+
+
 ## Y.advanceRequirements：够了返回 ""
 static func requirements(s: XState, a: XActor) -> String:
 	var st := XYunshang.stage(a)
@@ -584,7 +701,9 @@ static func requirements(s: XState, a: XActor) -> String:
 		return "等级不足：需要%d级" % int(req.level)
 	if s.item_count(SHARD) < int(req.shards):
 		return "人道意志碎片不足：需要%d份" % int(req.shards)
-	if owned(s).size() < int(req.robes):
+	if advanceable_owned(s).size() < int(req.robes):
+		if XTianqiAffixRoll.YUNSHANG_ROBE_V1 and XTianqiAffixRoll.on(s) and owned(s).size() >= int(req.robes):
+			return "可用天衣不足：需要%d件（已锁定天衣须先解锁）" % int(req.robes)
 		return "背包天衣不足：需要%d件（已装备天衣须先卸下）" % int(req.robes)
 	return ""
 
@@ -606,9 +725,11 @@ static func advance(s: XState, selected: Array) -> String:
 	var req: Dictionary = ADVANCE[st]
 	if selected.size() != int(req.robes):
 		return "天衣数量不符"
-	var allowed := owned(s)
+	var allowed := advanceable_owned(s)
 	var seen := []
 	for i in selected:
+		if XTianqiAffixRoll.YUNSHANG_ROBE_V1 and XTianqiAffixRoll.on(s) and XAlienation.locked(i):
+			return "已锁定的天衣不能用于进阶，请先解锁"
 		if not allowed.any(func(e): return is_same(e, i)) or seen.any(func(e): return is_same(e, i)):
 			return "请选择背包中的不同天衣，已装备天衣须先卸下"
 		seen.append(i)

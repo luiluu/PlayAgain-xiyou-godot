@@ -14,7 +14,7 @@ extends RefCounted
 ##   另外典藏空表上按确定原版抛 TypeError，重制蜂鸣（界面）；解锁表原版要等别处存配置才落盘，重制解锁时就存。
 
 const CATEGORIES := ["普通", "优秀", "精良", "史诗", "传说", "不朽", "神话", "典藏"]
-const ACTOR_GRADES := {0: 0, 1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 7: 4, 8: 5, 9: 5, 10: 6, 12: 6}
+const ACTOR_GRADES := XQuality.ACTOR_GRADES
 const MAX_ENTRIES := 150
 const DONE_TEXT := "替换完成"
 const LOCKED_TEXT := "未解锁"
@@ -51,30 +51,34 @@ static func entries() -> Array:
 	return out
 
 
-## CodexQuality.actorGrade：Number(meta.Actorquality)（非数为 0）查表，表外为 0
+## 当前生效的衣橱分类列表：西游档 8 档（CATEGORIES），天启篇 4 档（史诗／不朽／神话／典藏）
+static func categories() -> Array:
+	return XTianqiActorQuality.wardrobe_categories(Array(CATEGORIES))
+
+
+## 角色当前归属品质档（0..6）：经单一查询层 XQuality.actor_grade（西游走原生 Actorquality，天启走方案 A）
 static func actor_grade(d: Dictionary) -> int:
-	var q := str(d.get("meta", {}).get("Actorquality", "")).strip_edges()
-	if not q.is_valid_float() or float(q) != floorf(float(q)):
-		return 0
-	return int(ACTOR_GRADES.get(int(float(q)), 0))
+	return maxi(0, XQuality.actor_grade(d))
 
 
 ## Window_ChangeClothesIndex.refresh：分类序号 → 条目（数据库角色记录或换装表项）
 static func list(category: int) -> Array:
-	var grade := category
-	var with_entries := false
-	if FIX_TABS:
-		with_entries = category == 7
-		grade = -1 if category == 7 else category
-	else:
-		# 原版：第 6 档 refresh(0) → actorGrade == −1 ＋换装表；第 7 档 refresh(8) → actorGrade == 7
-		with_entries = category == 6
-		grade = -1 if category == 6 else category
+	var legacy_with_entries := category == 7 if FIX_TABS else category == 6
+	var legacy_grade := (-1 if category == 7 else category) if FIX_TABS else (-1 if category == 6 else category)
+	var with_entries := XTianqiActorQuality.wardrobe_has_entries(category, legacy_with_entries)
+	var grade := XTianqiActorQuality.wardrobe_grade_of(category, legacy_grade)
+	var tq_active := XTianqi.active(XState.current)
 	var out := []
 	var actors: Array = XDB.table("Actors")
 	for i in range(1, actors.size()):
-		var d = actors[i]
-		if d is Dictionary and str(d.get("name", "")) != "" and actor_grade(d) == grade and not XGojo.hidden(i) and not XTianqiPlaceholders.hidden(i):  # 五条悟只在天启篇；启封占位角色没开放
+		var raw = actors[i]
+		if not (raw is Dictionary) or str(raw.get("name", "")) == "":
+			continue
+		if XGojo.hidden(i) or XTianqiPlaceholders.hidden(i) or XTianqiActorQuality.hide_in_wardrobe(i):  # 五条悟只在天启篇；启封占位角色没开放；T825 天启篇隐藏不开放／停用角色
+			continue
+		# T825：天启篇走 XDB.rec("Actors", i)，避免 181 芙空／182 咩咩子解锁后绕过 XTianqiFukong.actor_rec
+		var d: Dictionary = XDB.rec("Actors", i) if tq_active else raw
+		if actor_grade(d) == grade:
 			out.append(d)
 	if with_entries:
 		out.append_array(entries())
