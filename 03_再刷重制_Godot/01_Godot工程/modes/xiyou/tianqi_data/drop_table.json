@@ -44,6 +44,13 @@
     "item_floor": 0.005,
     "prd_exact_from": 0.05
   },
+  "v10": {
+    "_note": "掉率重设计 v1.0（T830，D464～D467），XTianqiDrop.REDESIGN_V10 管。C1 概率底座（BASE_CURVE_V10）：bonus＝装备的全队加成曲线，有效＝min(eff_cap, 合计×k÷(合计＋k))；diff_mult＝装备的难度掉落倍率，和金钱的 scaling.reward 脱钩；材料和道具仍走上面 bonus.k 与 scaling.reward。item_no_floor_max＝原表概率不高于它的材料不垫 item_floor；prd_fine_snap＝精细取整的步子。",
+    "bonus": {"k": 155, "eff_cap": 95},
+    "diff_mult": {"xunchang": 1.0, "jianxian": 1.1, "jiusi": 1.18, "lianyu": 1.26, "zhengdao": 1.35},
+    "item_no_floor_max": 0.0005,
+    "prd_fine_snap": 0.00001
+  },
   "orb_drop": {
     "_note": "天启篇神秘珠来源与各层阶表（T673 / T013 2I，D331 2026-12-08；无数值改动）。1～30 层守层者（含替身）每层只能打一次，首胜必给 guardian_first（1）颗本层段未鉴定神秘珠（同一层只给一次，13～30 层与 T236 原有残片奖励并发，旧档已过层不补发）；副本首领仍走 XOrbs.drop_boss_pearl 每场 10%（boss_rate=0.1，同 CodexOrbs.dropRate）。bands 沿用 CodexOrbs.bands 1～30 层边界（6、12 层与 N03 五段差一档，留交付单待议不改数），每段标明神秘珠物品号与鉴定可达阶位范围 [最低阶, 最高阶] 供 N03 进度标尺读取。",
     "guardian_first": 1,

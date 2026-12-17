@@ -150,7 +150,7 @@ static func drop_item_rate(s: XState, enemy: Dictionary) -> float:
 static func drops(s: XState, enemy: Dictionary, rate_base := -1.0) -> Array:
 	var base := drop_item_rate(s, enemy) if rate_base < 0.0 else rate_base
 	var tq_sig := XTianqiDrop.signature_on(s) and XTianqiDrop.bonus_on(s)
-	var tq_mult := XTianqiDrop.party_mult(s) * XTianqiDrop.difficulty_mult(s) if tq_sig else 1.0
+	var tq_mults: Array = XTianqiDrop.row_mults(s) if tq_sig else []  # T830-C1：按行取倍率，同实战 drop_chances
 	var xm := XXmasRewards.preview_mult(s) if not tq_sig else 1.0  # T800 圣诞老人套装 2／4 件（只算出战成员、只放大分母 > 1 的行），同实战 drop_chances
 	var out := []
 	# YEP_ExtraEnemyDrops 在读数据库时把 <Enemy Drops> 的「Armor N: x%」追加进 dropItems（分母 = 1/几率）
@@ -169,7 +169,7 @@ static func drops(s: XState, enemy: Dictionary, rate_base := -1.0) -> Array:
 		if tq_sig:  # 天启篇招牌掉落：面板概率（递增概率的长期平均）、连着没出几次；交给通用掉落的行不列
 			if not XTianqiDrop.keeps_row(s, kind, int(d.dataId)):
 				continue
-			rate = minf(XPower.js_round(XTianqiDrop.signature_base(kind, int(d.dataId), 1.0 / float(d.denominator), int(enemy.get("id", -1))) * tq_mult * 100000.0) / 1000.0, 100.0)
+			rate = minf(XPower.js_round(XTianqiDrop.signature_base(kind, int(d.dataId), 1.0 / float(d.denominator), int(enemy.get("id", -1))) * XTianqiDrop.row_mult(tq_mults, kind) * 100000.0) / 1000.0, 100.0)
 			if float(d.denominator) <= 1.0 and XTianqiDrop.sure_medal(kind, int(d.dataId), int(enemy.get("id", -1))):
 				rate = 100.0  # T395：必掉的奖碑等，掉率加成为负时也显示 100%（实战 roll_signature 照给）
 			fails = XTianqiDrop.signature_fails(s, "%d:%d:%d" % [int(enemy.get("id", 0)), kind, int(d.dataId)])

@@ -7,10 +7,10 @@ extends RefCounted
 ##   品质以这一层法宝上限的喂养门槛档（XFabaoFeed.min_grade）为中心：低一档 30%、门槛 55%、高一档 12%、高两档 3%，最高到不朽；
 ##   装备从「敌人掉落表里出现过、不是专属、保留栏位」的池里按等级段挑，六成偏向当前队伍能穿的。只管 1～30 层（31 层起归七印祭坛）。
 ##   同时怪物表里精良及以下的装备不再掷（都交给通用掉落）。
-## - 掉率加成（BONUS）：上场＋助力位的全部来源相加，再按 有效＝合计×k÷(合计＋k) 递减（k＝200，最高逼近 3 倍）。
+## - 掉率加成（BONUS）：上场＋助力位的全部来源相加，再按 有效＝合计×k÷(合计＋k) 递减（k＝200，最高逼近 3 倍；T830-C1 起装备改 k＝155、最高 1.95 倍，材料仍是这条）。
 ##   来源：被动 passiveIRUP（技能重构改过的照它的值，别的按原值落五档 5／10／15／20／30）、套装物品掉率（同样落档）、
 ##   寻宝猎人状态 +30（原版是把 0.2 底率变成 1）、亡魂汲取 +20、词条「物品掉落」。原版是全部连乘。
-## - 难度倍率（DIFFICULTY）：寻常 1、艰险 1.1、九死 1.3、炼狱 1.5、证道 1.8，和全队倍率相乘；读 balance_table.json 每档 scaling.reward（XTianqiBalance.reward_mult，和金钱共用）。
+## - 难度倍率（DIFFICULTY）：寻常 1、艰险 1.1、九死 1.3、炼狱 1.5、证道 1.8，和全队倍率相乘；读 balance_table.json 每档 scaling.reward（XTianqiBalance.reward_mult，和金钱共用；T830-C1 起只有材料走它，装备读 v10.diff_mult）。
 ## - 招牌掉落（SIGNATURE，第二期）：怪物表里留下的行。史诗及以上的装备不再乘 0.2，按品质夹在范围里
 ##   （史诗 3%～10%、传说 2%～6%、不朽 1%～3%、神话 0.5%～2%，原来必掉的还是必掉）；材料和道具实际概率不变（原表 × 0.2），最低 0.5%。
 ##   乘全队倍率和难度倍率后按递增概率掷（Dota 2 的伪随机分布）：同一只怪的同一件东西每次没出，下一次概率涨一截，出了归零，
@@ -42,6 +42,21 @@ extends RefCounted
 ##
 ## 回退（O-403）：`SEED_FROM_SAVE`／`PITY_RESET_ON_SURE`（O-429，返修）关掉回旧写法；`AUTO_SELL = false` 屏蔽掉落照原版丢；`NO_FEED_BOUGHT = false` 商店货也能喂；`GUARDIAN_ORB = false` 关守层者神秘珠；`XTianqiDrop.ENABLED = false` 整个关；`GENERIC`／`BONUS`／`DIFFICULTY`／`SIGNATURE` 各关一项。
 
+##
+## T830-C1 概率底座（掉率重设计 v1.0，D464～D467；优化号 O-待定）：只对启封档。
+## - 全队加成改 v10.bonus（k＝155、有效加成封顶 95%），难度掉落倍率改 v10.diff_mult，和金钱的 scaling.reward 脱钩；
+## - 倍率按行取（row_mults）：材料和道具（kind 1）整条走旧曲线 × 旧难度倍率，装备走新曲线 × 新难度倍率；
+## - 原表 ≤ v10.item_no_floor_max（0.05%）的材料不再垫到 item_floor；
+## - 递增概率的步长可按 v10.prd_fine_snap 精细取整（prd_step 的 fine）。
+## 回退：`BASE_CURVE_V10 = false` 只关这一张卡；`REDESIGN_V10 = false` 五张卡一起关。
+## `PRD_FINE_GEAR_V10` 先关着：普通招牌装备现在按 0.1% 取整，有些行被舍掉零头，换精细取整会比现在略容易；等 C3 的招牌新区间、硬顶一起上再开。
+
+## 掉率重设计 v1.0 总开关（C1～C5 都受它管）
+static var REDESIGN_V10 := true
+## C1：新加成曲线、难度掉落倍率、按行倍率、极低概率材料不托底、精细取整
+static var BASE_CURVE_V10 := true
+## C1 备好、C3 打开：装备招牌行也用精细取整
+static var PRD_FINE_GEAR_V10 := false
 static var ENABLED := true
 static var GENERIC := true
 static var BONUS := true
@@ -184,8 +199,26 @@ static func party_bonus(s: XState, members = null) -> float:
 	return total
 
 
-## 递减后的有效加成（百分数）
+## T830-C1 的规则开着没有（不看存档；s 版见 base_curve_on）
+static func _base_v10() -> bool:
+	return REDESIGN_V10 and BASE_CURVE_V10 and table().get("v10") is Dictionary
+
+
+static func base_curve_on(s = null) -> bool:
+	return _base_v10() and on(s)
+
+
+## 递减后的有效加成（百分数）：新曲线 k＝155、封顶 95%；C1 关着回旧曲线
 static func effective(total: float) -> float:
+	if total <= 0.0 or not _base_v10():
+		return legacy_effective(total)
+	var b: Dictionary = table().v10.get("bonus", {})
+	var k := float(b.get("k", 155))
+	return minf(float(b.get("eff_cap", 95)), total * k / (total + k))
+
+
+## 旧曲线（k＝200、不封顶）：材料和道具一直走它
+static func legacy_effective(total: float) -> float:
 	var b: Dictionary = table().get("bonus", {})
 	if total <= 0.0:
 		return maxf(total, float(b.get("negative_floor", -90)))
@@ -194,7 +227,12 @@ static func effective(total: float) -> float:
 
 
 static func party_mult(s: XState, members = null) -> float:
-	return 1.0 + effective(party_bonus(s, members)) / 100.0
+	var total := party_bonus(s, members)
+	return 1.0 + (effective(total) if base_curve_on(s) else legacy_effective(total)) / 100.0
+
+
+static func legacy_party_mult(s: XState, members = null) -> float:
+	return 1.0 + legacy_effective(party_bonus(s, members)) / 100.0
 
 
 static func difficulty_mult(s: XState) -> float:
@@ -203,10 +241,34 @@ static func difficulty_mult(s: XState) -> float:
 	return XTianqiBalance.reward_mult(s)  # 难度奖励倍率：balance_table.json scaling.reward，和金钱共用（金钱重构 v0.2）
 
 
-## 怪物表掉落的倍率（XBattleLogic.drop_chances；本期仍带 0.2 底率，不再有寻宝猎人的 ×5 和神话怪）
-static func table_rate(logic) -> float:
+## 装备的难度掉落倍率（v10.diff_mult，和金钱脱钩）；C1 关着同 difficulty_mult
+static func drop_diff_mult(s: XState) -> float:
+	var old := difficulty_mult(s)
+	if not DIFFICULTY or not base_curve_on(s):
+		return old
+	return float(table().v10.get("diff_mult", {}).get(str(s.flags.tianqi.get("difficulty", "")), old))
+
+
+## 一只怪的掉落行按种类取的倍率 [材料和道具, 装备]（全队 × 难度，没含荒年）；C1 关着两个一样
+static func row_mults(s: XState, members = null) -> Array:
+	var total := party_bonus(s, members)
+	var item := (1.0 + legacy_effective(total) / 100.0) * difficulty_mult(s)
+	if not base_curve_on(s):
+		return [item, item]
+	return [item, (1.0 + effective(total) / 100.0) * drop_diff_mult(s)]
+
+
+## 这一行用哪个倍率（mults＝row_mults 的结果）
+static func row_mult(mults: Array, kind: int) -> float:
+	return float(mults[0 if kind < 2 else 1])
+
+
+## 怪物表掉落的倍率（XBattleLogic.drop_chances，招牌关着时用；仍带 0.2 底率，不再有寻宝猎人的 ×5 和神话怪）。kind：行的种类，材料走旧倍率
+static func table_rate(logic, kind := 2) -> float:
 	var s: XState = logic.state
-	return BASE_RATE * party_mult(s, _members(logic)) * difficulty_mult(s)
+	if kind < 2:
+		return BASE_RATE * legacy_party_mult(s, _members(logic)) * difficulty_mult(s)
+	return BASE_RATE * party_mult(s, _members(logic)) * drop_diff_mult(s)
 
 
 static func _members(logic) -> Array:
@@ -238,7 +300,7 @@ static func signature_base(kind: int, id: int, raw: float, enemy_id := -1) -> fl
 	if raw >= 1.0 and sure_medal(kind, id, enemy_id):
 		return 1.0
 	if kind < 2:
-		return item_p
+		return raw * float(g.get("item_base", BASE_RATE)) if low_item(kind, raw) else item_p
 	if raw >= 1.0:
 		return 1.0
 	if rare_gear(kind, id):
@@ -247,6 +309,16 @@ static func signature_base(kind: int, id: int, raw: float, enemy_id := -1) -> fl
 	if not range_ is Array:
 		return item_p  # 精良及以下（通用掉落关着或异化装备挑本体时才会问到）
 	return clampf(raw, float(range_[0]), float(range_[1]))
+
+
+## T830-C1：原表概率极低（≤0.05%）的材料和道具，不垫到 item_floor。留一点浮点余量：图鉴那边的 raw 是两次倒数算回来的
+static func low_item(kind: int, raw: float) -> bool:
+	return kind == 1 and _base_v10() and raw <= float(table().v10.get("item_no_floor_max", 0.0005)) + 1e-12
+
+
+## 这一行的递增步长用不用精细取整
+static func fine_row(kind: int, raw: float) -> bool:
+	return low_item(kind, raw) or (kind >= 2 and PRD_FINE_GEAR_V10 and _base_v10())
 
 
 ## T395：原表必掉时一定给的奖碑和 SURE_EXTRA 八样（MEDAL_SURE 关掉不认；SURE_EXCLUDE_ENEMIES 身上的不算）
@@ -274,11 +346,16 @@ static func _sure_medal_key(key: String) -> bool:
 
 ## 递增概率的步长 C：第 n 次（从 1 数）掷中的几率是 min(1, C×n)，长期平均是 p
 static var _prd: Dictionary = {}
-static func prd_step(p: float) -> float:
+## fine：低于 prd_exact_from 的按 v10.prd_fine_snap（0.001%）取整，再低到它的 100 倍以下就不取整（取了误差反而超过 1%）；否则按 0.1% 取整
+static func prd_step(p: float, fine := false) -> float:
 	if p <= 0.0:
 		return 0.0
 	if p >= 1.0:
 		return 1.0
+	if fine and _base_v10() and p < float(table().get("signature", {}).get("prd_exact_from", 0.05)):
+		var snap := float(table().v10.get("prd_fine_snap", 0.00001))
+		var q := p if p < snap * 100.0 else snappedf(p, snap)
+		return PI * q * q / 2.0
 	var key := snappedf(p, 0.001)
 	if key <= 0.0:
 		return PI * p * p / 2.0
@@ -330,12 +407,12 @@ static func fill(s: XState, d: Dictionary, made: bool) -> void:
 
 
 ## 这一次掷中的几率（已经连着没出 n 次）
-static func signature_chance(p: float, fails: int) -> float:
-	return minf(1.0, prd_step(p) * float(fails + 1)) if p < 1.0 else 1.0
+static func signature_chance(p: float, fails: int, fine := false) -> float:
+	return minf(1.0, prd_step(p, fine) * float(fails + 1)) if p < 1.0 else 1.0
 
 
-## 掷一次招牌掉落：key＝「敌人号:种类:编号」，p＝乘完倍率的面板概率。结果由存档里的种子和次数算出，记账后返回中没中
-static func roll_signature(s: XState, key: String, p: float) -> bool:
+## 掷一次招牌掉落：key＝「敌人号:种类:编号」，p＝乘完倍率的面板概率。结果由存档里的种子和次数算出，记账后返回中没中；fine 见 fine_row
+static func roll_signature(s: XState, key: String, p: float, fine := false) -> bool:
 	if p > 0.0 and p < 1.0 and _sure_medal_key(key):
 		p = 1.0  # T395：奖碑必掉，荒年等倍率压到 1 以下也照给
 	if p <= 0.0:
@@ -355,7 +432,7 @@ static func roll_signature(s: XState, key: String, p: float) -> bool:
 	var total := int(row[1]) if row is Array and row.size() >= 2 else 0
 	# 字符串自带的 hash 对相邻的次数不够散（实测命中率偏低），用 sha256 的前 32 位（R2 收进 XTianqiRandom.drop_hash，公式不变）
 	var r := XTianqiRandom.drop_hash(int(d.get("seed", 0)), key, total)
-	var hit := r < signature_chance(p, fails)
+	var hit := r < signature_chance(p, fails, fine)
 	d.pity[key] = [0 if hit else fails + 1, total + 1]
 	return hit
 
@@ -403,7 +480,7 @@ static func level_of(floor_no: int) -> int:
 static func pieces(s: XState, floor_no: int, members = null) -> float:
 	var g: Dictionary = table().get("generic", {})
 	var n := float(g.get("pieces", 0.9)) * float(g.get("floor_mult", {}).get(str(floor_no), 1.0))
-	return maxf(0.0, n * party_mult(s, members) * difficulty_mult(s))
+	return maxf(0.0, n * party_mult(s, members) * drop_diff_mult(s))
 
 
 ## 副本里高一档、高两档权重的倍数（不在副本里是 1）

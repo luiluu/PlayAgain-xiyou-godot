@@ -61,8 +61,13 @@ func _bonus() -> void:
 	_check("tier_steps", [3.0, 15.0, 18.0, 45.0, 50.0, 100.0, 150.0, 300.0, 1000.0].map(XTianqiDrop.tier) == [5.0, 5.0, 10.0, 10.0, 15.0, 15.0, 20.0, 20.0, 30.0],
 		[3.0, 15.0, 18.0, 45.0, 50.0, 100.0, 150.0, 300.0, 1000.0].map(XTianqiDrop.tier))
 	_check("tier_negative", XTianqiDrop.tier(-28.0) == -10.0 and XTianqiDrop.tier(0.0) == 0.0, XTianqiDrop.tier(-28.0))
+	# T830-C1 起分两套数：开着 k＝155 封顶 95，关着回旧曲线 k＝200
+	_check("effective_curve_v10", _near(XTianqiDrop.effective(100.0), 60.784, 0.01) and _near(XTianqiDrop.effective(200.0), 87.324, 0.01) and XTianqiDrop.effective(300.0) == 95.0
+		and _near(XTianqiDrop.effective(0.0), 0.0) and XTianqiDrop.effective(100000.0) == 95.0, XTianqiDrop.effective(100.0))
+	XTianqiDrop.BASE_CURVE_V10 = false
 	_check("effective_curve", _near(XTianqiDrop.effective(100.0), 66.667, 0.01) and _near(XTianqiDrop.effective(200.0), 100.0) and _near(XTianqiDrop.effective(300.0), 120.0)
 		and _near(XTianqiDrop.effective(0.0), 0.0) and XTianqiDrop.effective(100000.0) < 200.0, XTianqiDrop.effective(100.0))
+	XTianqiDrop.BASE_CURVE_V10 = true
 	_check("effective_negative", _near(XTianqiDrop.effective(-20.0), -20.0) and _near(XTianqiDrop.effective(-500.0), -90.0), XTianqiDrop.effective(-500.0))
 	var a := s.actor(1)
 	var base := XTianqiDrop.party_bonus(s, [a])
@@ -95,6 +100,8 @@ func _bonus() -> void:
 func _difficulty() -> void:
 	var got := ["xunchang", "jianxian", "jiusi", "lianyu", "zhengdao"].map(func(k): return XTianqiDrop.difficulty_mult(_tianqi_state(k)))
 	_check("difficulty_mults", got == [1.0, 1.1, 1.3, 1.5, 1.8], got)
+	var gear := ["xunchang", "jianxian", "jiusi", "lianyu", "zhengdao"].map(func(k): return XTianqiDrop.drop_diff_mult(_tianqi_state(k)))
+	_check("difficulty_mults_v10", gear == [1.0, 1.1, 1.18, 1.26, 1.35], gear)
 
 
 func _generic() -> void:
@@ -106,7 +113,10 @@ func _generic() -> void:
 	_check("grade_floor_clamped", XTianqiDrop.roll_grade(1, 0.0) == 0 and XTianqiDrop.roll_grade(1, 0.999) == 2, XTianqiDrop.roll_grade(1, 0.999))
 	_check("grade_top_clamped", XTianqiDrop.roll_grade(30, 0.999) == 5 and XTianqiDrop.roll_grade(30, 0.9) == 5, XTianqiDrop.roll_grade(30, 0.999))
 	_check("pieces", _near(XTianqiDrop.pieces(s, 2, []), 0.9) and _near(XTianqiDrop.pieces(s, 1, []), 1.8), [XTianqiDrop.pieces(s, 2, []), XTianqiDrop.pieces(s, 1, [])])
+	_check("pieces_difficulty_v10", _near(XTianqiDrop.pieces(_tianqi_state("lianyu"), 2, []), 1.134), XTianqiDrop.pieces(XState.current, 2, []))
+	XTianqiDrop.BASE_CURVE_V10 = false
 	_check("pieces_difficulty", _near(XTianqiDrop.pieces(_tianqi_state("lianyu"), 2, []), 1.35), XTianqiDrop.pieces(XState.current, 2, []))
+	XTianqiDrop.BASE_CURVE_V10 = true
 	s = _tianqi_state()
 	_check("level_by_floor", [1, 5, 7, 10, 29, 30].map(XTianqiDrop.level_of) == [10, 15, 23, 30, 75, 75], [1, 5, 7, 10, 29, 30].map(XTianqiDrop.level_of))
 	for g in range(6):
@@ -686,7 +696,7 @@ func _filter_and_book() -> void:
 		if int(d.kind) == 1 and int(d.dataId) == int(item_row.id):
 			raw = 1.0 / float(d.denominator)
 			break
-	_check("book_rate_signature", absf(float(item_row.rate) - minf(100.0, XTianqiDrop.signature_base(1, int(item_row.id), raw) * XTianqiDrop.party_mult(s) * 100.0)) < 0.002, [item_row.rate, raw])
+	_check("book_rate_signature", absf(float(item_row.rate) - minf(100.0, XTianqiDrop.signature_base(1, int(item_row.id), raw) * XTianqiDrop.legacy_party_mult(s) * 100.0)) < 0.002, [item_row.rate, raw])
 	XTianqiDrop.roll_signature(s, "%d:1:%d" % [int(enemy.id), int(item_row.id)], 0.0001)
 	_check("book_fails_shown", int(XMapTransfer.drops(s, enemy).filter(func(r): return int(r.kind) == 1 and int(r.id) == int(item_row.id))[0].fails) >= 0)
 
@@ -694,7 +704,7 @@ func _filter_and_book() -> void:
 func _switches() -> void:
 	var s := _tianqi_state("lianyu")
 	XTianqiDrop.DIFFICULTY = false
-	_check("switch_difficulty", XTianqiDrop.difficulty_mult(s) == 1.0)
+	_check("switch_difficulty", XTianqiDrop.difficulty_mult(s) == 1.0 and XTianqiDrop.drop_diff_mult(s) == 1.0)
 	XTianqiDrop.DIFFICULTY = true
 	XTianqiDrop.GENERIC = false
 	s.map_id = 3
