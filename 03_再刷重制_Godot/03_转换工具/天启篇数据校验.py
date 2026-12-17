@@ -2529,6 +2529,36 @@ def jinran_rules(t: dict) -> list:
         if not (isinstance(tr, list) and len(tr) == 2 and all(is_int(x) and x >= 1 for x in tr) and tr[0] <= tr[1]):
             bad.append('sources.treasure_range 要两个正整数 [lo, hi] 且 lo<=hi：%r' % (tr,))
     bad += jinran_benming_rules(t.get('benming'))
+    bad += jinran_forge_rules(t.get('forge'), t.get('benming'))
+    return bad
+
+
+# T839 铁匠升阶 forge：角色号 → {from 本命基础件, to 强化件（要在 up 里）, floor 1～36, cost ≥1}
+def jinran_forge_rules(fg, bm) -> list:
+    if fg is None:
+        return []
+    if not isinstance(fg, dict):
+        return ['forge 要是表（角色号 → 升阶行）']
+    bad = []
+    bm = bm if isinstance(bm, dict) else {}
+    for k, r in fg.items():
+        if k.startswith('_'):
+            continue
+        if not isinstance(r, dict) or set(r) != {'from', 'to', 'floor', 'cost'}:
+            bad.append('forge.%s 要正好有 from、to、floor、cost' % k)
+            continue
+        row = bm.get(k) if isinstance(bm.get(k), dict) else {}
+        if not all(_is_int(r[f]) for f in ('from', 'to', 'floor', 'cost')):
+            bad.append('forge.%s 的字段都要是整数' % k)
+            continue
+        if row.get('base') != r['from']:
+            bad.append('forge.%s.from 要是本命表这个人的 base' % k)
+        if r['to'] not in row.get('up', []):
+            bad.append('forge.%s.to 要在本命表这个人的 up 里' % k)
+        if not 1 <= r['floor'] <= 36:
+            bad.append('forge.%s.floor 要在 1～36' % k)
+        if r['cost'] < 1:
+            bad.append('forge.%s.cost 要是正整数' % k)
     return bad
 
 

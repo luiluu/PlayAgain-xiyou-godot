@@ -1,0 +1,129 @@
+class_name XTianqiJinranForge
+extends RefCounted
+## 【cc·天启篇·未经审查】本命铁匠升阶（T839，D472；启封掉率 v0.3：奈叶 30 层后铁匠升阶，材料走养成线）。表 jinran.json 的 forge 段。
+## 奈叶入队只给基础件 旭日之心 4572，强化件 4574 全库没有来源；这里在兑换大厅 Map132 铁匠（EV12）开口时多一层选单：
+## 「看看法宝」（铁匠原来的店）／「旭日之心升阶」／「离开」。强化件不上架。
+## 升阶＝一次提交：查条件（启封且浸染开着、打过 floor 层、本命是 from 底本且在身上或背包、异源够）→ 扣异源 → 按来源键生成 to →
+## 法宝等级与经验照抄 → XTianqiJinran.move_to 整份搬本命（品阶、残留、词条、待选、洗痕都在 jinran 里一起搬）→ 原来穿着就换上新件 →
+## 旧件拿掉。西游档、开关关时 intercepts 为假，铁匠照原样。
+
+const MAP := 132
+const EVENT_ID := 12
+const FACE := ["Package2", 1]
+const WHO := "炼器师"
+const SHOP := "看看法宝"
+const LEAVE := "离开"
+
+
+static func rows() -> Dictionary:
+	var f = XTianqiJinran.data().get("forge", {})
+	return f if f is Dictionary else {}
+
+
+static func row(actor_id: int) -> Dictionary:
+	var r = rows().get(str(actor_id))
+	return r if r is Dictionary else {}
+
+
+## 这个人能不能在铁匠这儿看到升阶项（本命是基础件就列；能不能做由 check 说）
+static func offers(s: XState) -> Array:
+	var out := []
+	if not XTianqiJinran.on(s):
+		return out
+	var ids := rows().keys().filter(func(k): return not str(k).begins_with("_"))
+	ids.sort_custom(func(a, b): return int(a) < int(b))
+	for k in ids:
+		var it = XTianqiJinran._bound_source(s, int(k))
+		if it is Dictionary and int(it.get("base", 0)) == int(row(int(k)).get("from", 0)):
+			out.append(int(k))
+	return out
+
+
+static func intercepts(s, map_id: int, event_id: int) -> bool:
+	return map_id == MAP and event_id == EVENT_ID and s is XState and not offers(s).is_empty()
+
+
+static func label(actor_id: int) -> String:
+	var a := XDB.rec("Armors", int(row(actor_id).get("from", 0)))
+	return "%s升阶" % str(a.get("name", "本命法宝"))
+
+
+## 能做返回 {}；不能做返回 {error}
+static func check(s: XState, actor_id: int) -> Dictionary:
+	var r := row(actor_id)
+	if not XTianqiJinran.on(s) or r.is_empty():
+		return {"error": "现在不能升阶"}
+	var it = XTianqiJinran._bound_source(s, actor_id)
+	if not it is Dictionary or int(it.get("base", 0)) != int(r.from):
+		return {"error": "没有可升阶的本命法宝"}
+	if XTianqiJinran.bound_item(s, actor_id) == null:
+		return {"error": "先把法宝从仓库取出来"}
+	if XTianqi.cleared_floors(s) < int(r.floor):
+		return {"error": "打过 %d 层再来" % int(r.floor)}
+	if XTianqiJinran.material_id() <= 0 or XTianqiJinran.material_count(s) < int(r.cost):
+		return {"error": "异源不足（要 %d）" % int(r.cost)}
+	return {}
+
+
+## 升阶（一次提交）。返回 {ok: 新件} 或 {error}
+static func upgrade(s: XState, actor_id: int) -> Dictionary:
+	var bad := check(s, actor_id)
+	if not bad.is_empty():
+		return bad
+	var r := row(actor_id)
+	var old: Dictionary = XTianqiJinran.bound_item(s, actor_id)
+	var neu := XTianqiJinran.make_for(s, actor_id, int(r.to), "jinran|%d|forge" % actor_id)
+	if neu.is_empty():
+		return {"error": "打造失败"}
+	s.gain_item(XTianqiJinran.material_id(), -int(r.cost))
+	for k in ["level", "exp"]:
+		if old.has(k):
+			neu[k] = old[k]
+	var a := s.actor(actor_id)
+	var slot := -1
+	for i in a.equips.size():
+		if is_same(a.equips[i], old):
+			slot = i
+			break
+	var moved := XTianqiJinran.move_to(s, actor_id, neu)
+	if moved.has("error"):  # 前面查过，不该到这里；退还材料、拿掉新件
+		s.gain_item(XTianqiJinran.material_id(), int(r.cost))
+		s.lose_gear(neu, false)
+		return moved
+	if slot >= 0:
+		if not XEquipment.change(s, a, slot, neu):
+			XEquipment.change(s, a, slot, null)  # 穿不上（等级不够等）：新件留背包，旧件卸下再拿掉
+			XTianqiJinran._wear(s, actor_id, neu)  # 登记重试，下回整队穿戴时再试
+	s.lose_gear(old, false)
+	XActor.read_touch()
+	a.refresh_passive()
+	return {"ok": neu}
+
+
+## 铁匠开口：先选；选店照原页跑
+static func run(host, s: XState, e) -> void:
+	var ids := offers(s)
+	var labels: Array = [SHOP]
+	for id in ids:
+		labels.append(label(id))
+	labels.append(LEAVE)
+	var i: int = await host.show_text_with_choices(str(FACE[0]), int(FACE[1]), ["\\n<%s>要买法宝，还是给本命法宝升阶？" % WHO], labels, labels.size() - 1)
+	if i == 0:
+		await XTianqiHall._run_list(host, EVENT_ID, e.command_list())
+		return
+	if i < 1 or i > ids.size():
+		return
+	var id: int = ids[i - 1]
+	var r := row(id)
+	var to_name := str(XDB.rec("Armors", int(r.to)).get("name", ""))
+	var bad := check(s, id)
+	if not bad.is_empty():
+		await host.show_text(str(FACE[0]), int(FACE[1]), ["\\n<%s>%s。" % [WHO, str(bad.error)]])
+		return
+	var ask := "\\n<%s>花 %d 个异源，升成%s。\\n品阶、词条和法宝等级都留着。" % [WHO, int(r.cost), to_name]
+	var yes: int = await host.show_text_with_choices(str(FACE[0]), int(FACE[1]), [ask], ["升阶", "算了"], 1)
+	if yes != 0:
+		return
+	var res := upgrade(s, id)
+	var line := "\\n<%s>%s" % [WHO, ("成了，拿好。" if res.has("ok") else str(res.get("error", "")) + "。")]
+	await host.show_text(str(FACE[0]), int(FACE[1]), [line])

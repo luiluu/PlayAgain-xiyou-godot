@@ -1168,6 +1168,13 @@ func run_event(e: MVEvent) -> void:
 		_set_busy(false)
 		refresh_events()
 		return
+	# 启封本命铁匠升阶（XTianqiJinranForge，T839）：兑换大厅 Map132 铁匠 EV12 多一层选单（看看法宝／升阶／离开）
+	if XTianqiJinranForge.intercepts(XState.current, map_id, e.event_id):
+		_set_busy(true)
+		await XTianqiJinranForge.run(self, XState.current, e)
+		_set_busy(false)
+		refresh_events()
+		return
 	# 圣诞活动大厅交互（XXmasLobby，T797）：仅西游档且 Map004 圣诞事件号段（84～89）
 	if XXmasLobby.intercepts(XState.current, map_id, e.event_id):
 		_set_busy(true)
