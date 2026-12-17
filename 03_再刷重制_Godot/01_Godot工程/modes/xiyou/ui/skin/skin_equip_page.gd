@@ -554,25 +554,33 @@ static func signed(v: int) -> String:
 	return ("+" if v >= 0 else "") + XXiyouNumber.integer(v)
 
 
-## T828：按当前候选列表所有行的 right2 实际像素宽动态留宽（全空返 0 不白占宽；非空保底 RIGHT2_MIN_W 并留出 RIGHT2_GAP 间距）
-static func right2_width_for(rows: Array, r2_font_size: int = 18) -> float:
+## T828：按当前候选列表所有行的 right2 实际像素宽动态留宽（全空返 0 不白占宽；非空保底 RIGHT2_MIN_W 并留出 RIGHT2_GAP 间距；给定上限时不挤爆短名与右对齐）
+static func right2_width_for(rows: Array, r2_font_size: int = 18, max_w: float = INF) -> float:
 	var body := XUiSkin.font("body")
-	var max_w := 0.0
+	var best := 0.0
 	for r in rows:
 		if not (r is Dictionary):
 			continue
 		var txt := str(r.get("right2", ""))
 		if txt != "":
-			max_w = maxf(max_w, body.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, r2_font_size).x)
-	if max_w <= 0.0:
+			best = maxf(best, body.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, r2_font_size).x)
+	if best <= 0.0:
 		return 0.0
-	return maxf(RIGHT2_MIN_W, ceilf(max_w) + RIGHT2_GAP)
+	var w := maxf(RIGHT2_MIN_W, ceilf(best) + RIGHT2_GAP)
+	return minf(w, maxf(RIGHT2_MIN_W, max_w)) if max_w < INF else w
 
 
 func _update_right2_w() -> void:
 	if list == null:
 		return
-	list.right2_w = right2_width_for(list.items, maxi(list.right_size - 3, 12))
+	var cap := INF
+	if list.size.x > 0.0:
+		# 预留图标与左右内边距及正常 4 字名＋新标记＋5 位主属性（约 165px），避免单行大数挤缩短名或错开右对齐
+		var avail := list.content_width() - (28.0 + float(list.icon_size) + 10.0)
+		if avail > 0.0:
+			cap = maxf(RIGHT2_MIN_W, avail - 165.0)
+	list.right2_w = right2_width_for(list.items, maxi(list.right_size - 3, 12), cap)
+	list.queue_redraw()
 
 
 ## 一行候选 → 列表项（cur：身上这一栏现在的那件，可能是 null）

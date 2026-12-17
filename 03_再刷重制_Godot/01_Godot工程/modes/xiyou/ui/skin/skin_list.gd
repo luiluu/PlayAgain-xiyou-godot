@@ -490,32 +490,37 @@ static func compute_right_columns(avail_w: float, right_text: String, right2_tex
 	var has_r2_txt := has_right2 and right2_text != ""
 	var has_r1_txt := right_text != ""
 	var r2_w := body_font.get_string_size(right2_text, HORIZONTAL_ALIGNMENT_LEFT, -1, r2_fs).x if has_r2_txt else 0.0
+	# T828 R1（P3-3/P3-4）：equip 页等可变右列先微缩过宽 right2 字号贴合列宽 r2_col_w，保持各行右对齐基准一致
+	if has_r2_txt and r2_flexible and r2_col_w > 0.0:
+		while r2_fs > RIGHT_MIN_FS - 1 and ceilf(r2_w) + (6.0 if r2_fs < base_r2_fs else RIGHT2_MIN_GAP) > r2_col_w:
+			r2_fs -= 1
+			r2_w = body_font.get_string_size(right2_text, HORIZONTAL_ALIGNMENT_LEFT, -1, r2_fs).x
+	var r2_gap := 6.0 if (has_r2_txt and r2_fs < base_r2_fs) else RIGHT2_MIN_GAP
 	var r2_slot := 0.0
 	if has_right2:
-		r2_slot = maxf(r2_col_w, ceilf(r2_w) + RIGHT2_MIN_GAP) if has_r2_txt else r2_col_w
+		r2_slot = maxf(r2_col_w, ceilf(r2_w) + r2_gap) if has_r2_txt else r2_col_w
 	var r1_w := num_font.get_string_size(right_text, HORIZONTAL_ALIGNMENT_LEFT, -1, r1_fs).x if has_r1_txt else 0.0
-	var name_gap := RIGHT_GAP if has_r1_txt else (RIGHT2_MIN_GAP if has_r2_txt else 0.0)
+	# T828 R1（P3-5）：非 flexible 页（法宝浸染／角色名册等）在 right 为空时保持 name_gap = 0，与改前逐像素一致
+	var name_gap := RIGHT_GAP if has_r1_txt else (RIGHT2_MIN_GAP if (has_r2_txt and r2_flexible) else 0.0)
 	if (has_r1_txt or has_r2_txt) and avail_w > 0.0:
 		var min_name_w := clampf(avail_w * 0.28, 44.0, 72.0)
 		var budget := maxf(0.0, avail_w - min_name_w)
-		# 先收回整表 r2_col_w 超过本行实际内容的多余留白（严守最小间距；非 flexible 时空 right2 占位不动）
-		if has_r2_txt and r2_slot + r1_w + name_gap > budget:
-			r2_slot = minf(r2_slot, maxf(ceilf(r2_w) + RIGHT2_MIN_GAP, budget - r1_w - name_gap))
-			r2_slot = maxf(r2_slot, ceilf(r2_w) + RIGHT2_MIN_GAP)
-		elif has_right2 and not has_r2_txt and r2_flexible and r2_slot + r1_w + name_gap > budget:
-			r2_slot = maxf(0.0, budget - r1_w - name_gap)
-		# 仍挤占左侧名字时（例如窄屏／竖屏同时出现五位数以上或科学计数法大数），同比缩小右列字号，绝不叠字、绝不裁字；
-		# 空 right2 占位（如队伍血蓝条，r2_flexible=false）始终保持 r2_col_w 不动，避免挤压自绘量条。
+		# 先在保持 r2_col_w 右对齐基准的前提下缩小 right 字号；仍放不下时才回收 r2_slot 多余留白并继续缩字
 		while r2_slot + r1_w + name_gap > budget and r1_fs > RIGHT_MIN_FS:
 			r1_fs -= 1
-			r2_fs = maxi(RIGHT_MIN_FS - 1, r1_fs - 2)
-			r2_w = body_font.get_string_size(right2_text, HORIZONTAL_ALIGNMENT_LEFT, -1, r2_fs).x if has_r2_txt else 0.0
 			r1_w = num_font.get_string_size(right_text, HORIZONTAL_ALIGNMENT_LEFT, -1, r1_fs).x if has_r1_txt else 0.0
+			name_gap = (8.0 if has_r1_txt else (6.0 if (has_r2_txt and r2_flexible) else 0.0))
+		if r2_slot + r1_w + name_gap > budget:
 			if has_r2_txt:
-				r2_slot = ceilf(r2_w) + 6.0
+				while r2_slot + r1_w + name_gap > budget and r2_fs > RIGHT_MIN_FS - 1:
+					r2_fs -= 1
+					r2_w = body_font.get_string_size(right2_text, HORIZONTAL_ALIGNMENT_LEFT, -1, r2_fs).x
+					r2_slot = maxf(ceilf(r2_w) + 6.0, budget - r1_w - name_gap)
+					r2_slot = minf(r2_slot, maxf(r2_col_w, ceilf(r2_w) + 6.0))
+				if r2_slot + r1_w + name_gap > budget:
+					r2_slot = maxf(ceilf(r2_w) + 6.0, budget - r1_w - name_gap)
 			elif has_right2 and r2_flexible:
 				r2_slot = maxf(0.0, budget - r1_w - name_gap)
-			name_gap = (8.0 if has_r1_txt else (6.0 if has_r2_txt else 0.0))
 	var max_w := maxf(0.0, avail_w - r2_slot - r1_w - name_gap)
 	return {
 		"r1_fs": r1_fs,

@@ -12,18 +12,18 @@
   - 实读 `modes/xiyou/generated/db/Armors.json` 及代码表核对编号：`armor:8215`（圣冬雪夜灵影）、`armor:8013`（元素之王的赐福）、`armor:4486`（嘶风逐日驹·洪荒）、`armor:4484`（小天使·洪荒）、`armor:4483`（白马·洪荒）、`armor:4485`（星辰耀光·洪荒）。
   - `modes/xiyou/drop_fx_rules.json` 最高档（4）只留上述 4 件，`armor:4483` 与 `armor:4485` 降至 3 档；掉率一字未动。
   - 同步更新 `tests/xiyou_drop_fx.gd` 分档断言（增加 4 档精确白名单四件不变量与四件洪荒防具逐件核验，调整第 3／4 档测试样本），77/77 通过。
-- T828 装备候选列表数字叠字修复：
-  - `modes/xiyou/ui/skin/skin_equip_page.gd`：新增 `right2_width_for` 按当前候选列表实际差值字符串像素宽动态计算 `list.right2_w`（全空返 0 不白占宽，非空保底 `58.0` 并留出 `12.0` 像素列间距），`_sync_list` 与 `relayout` 同步刷新；`signed` 与 `candidate_row` 差值接入 `XXiyouNumber.integer`（启封档与西游档 `< 1e6` 逐字符不变，西游档大数自动支持科学计数法与中文单位）。
-  - `modes/xiyou/ui/skin/skin_list.gd`：新增纯几何函数 `compute_right_columns` 统一测算 `right2`／`right` 占位与最小间隙，超长数字或窄屏／竖屏下优先回收多余留白、再同比微缩右列字号（最低 12／11 号），硬保不叠字、不裁字、左侧名字留出可读宽；同时引入 `right2_flexible`（默认 `false`，仅 `XSkinEquipPage` 置 `true`），确保队伍页／角色仓库等用空 `right2` 给自绘血蓝条留白的页面逐像素零改动。
-  - 新增专项 `tests/xiyou_t828_equip_list_width`（18/18 像素几何断言通过）并产出修复前后实机对比截图 7 张（16:9 横屏、20:9 宽屏、西游科学计数法、720×1280 竖屏）。
-- T829 重复 `_yunUid` 天衣卖一件少两件修复与老存档自然恢复（甲档）：
+- T828 装备候选列表数字叠字修复（含 R1 三条 P3 顺手修）：
+  - `modes/xiyou/ui/skin/skin_equip_page.gd`：新增 `right2_width_for` 按当前候选列表实际差值字符串像素宽动态计算 `list.right2_w`（全空返 0 不白占宽，非空保底 `58.0` 并留出 `12.0` 像素列间距；在窄/常规屏上以可用宽预留 4 字短名与 5 位主属性空间为上限，避免单行大数挤压他行短名或破坏主属性右对齐），`_sync_list` 与 `relayout` 同步刷新；`signed` 与 `candidate_row` 差值接入 `XXiyouNumber.integer`（启封档与西游档 `< 1e6` 逐字符不变，西游档大数自动支持科学计数法与中文单位）。
+  - `modes/xiyou/ui/skin/skin_list.gd`：新增纯几何函数 `compute_right_columns` 统一测算 `right2`／`right` 占位与最小间隙；`r2_flexible`（仅 `XSkinEquipPage` 置 `true`）下先微缩过宽 `right2` 字号贴合列宽 `r2_col_w` 保持主属性右对齐，超长数字或窄屏／竖屏再缩 `right` 字号与余白，硬保不叠字、不裁字；非 `r2_flexible` 页面（含无主属性、只有右侧文字的法宝浸染页与角色名册页及空 `right2` 血蓝条占位页）`name_gap = 0`，实现真正的逐像素零改动。
+  - 更新专项 `tests/xiyou_t828_equip_list_width`（33/33 像素几何与 P3 回归断言通过）并更新修复后实机对比截图 4 张（16:9 横屏、20:9 宽屏、西游科学计数法、720×1280 竖屏；共 7 张）。
+- T829 重复 `_yunUid` 天衣卖一件少两件修复与老存档自然恢复（甲档，含 R1 复核修完）：
   - 根因：`XState.lose_gear` 调 `XYunshangOrders.lost` 记入账本并立即 `replay → remove_uid`，但 `remove_uid` 忽略记下的 `instanceId`，调 `find_uid(s, uid)` 删掉了同 `_yunUid` 的第一件；回到 `lose_gear` 时选中的第二件仍在背包，紧接着又被 `gear.remove_at` 删掉，造成「卖一件少两件」。
   - `modes/xiyou/core/yunshang_orders.gd`：
-    - `remove_uid` 改为 `_find_remove_target`：优先按本次事务显式目标引用（`is_same`）命中，其次按记下的 `instanceId`（背包与身上均查，先匹配同 `_yunUid`，再兼容无 `_yunUid` 按底子补号）精准定位，仅找不到对应实例时才退回 `find_uid`。
+    - `remove_uid` 改为 `_find_remove_target`：优先按本次事务显式目标引用（`is_same`）命中，其次按记下的 `instanceId`＋`_yunUid` 精准定位；找不到实例号时退回按 `_yunUid` 查找改走 `_all_uid_gear(s, false)` 次序（先身上、再背包、排除方桌仓库，与 `dedup_uids` 保留原号的次序一致，防星级仓库往返后卖掉穿戴件不存档重读误删背包未动件）；再后才兼容无 `_yunUid` 旧记录按「实例号＋底子」补号；读档重放进阶消耗（`consumed`）时若该件属重放前本档重复编号件，允许在重放前记录的重复件中按「实例号＋底子」找回，保证进阶 3 件消耗不存档重读旧档后件数与进阶次数一致（卖出不适用，钱随旧档回滚、件留着更稳妥）。
     - `lost` 与 `advance` 写账本前若发现本档（身上／背包／方桌仓库）仍有另一件同 `_yunUid` 天衣，先为离档件分派独立新 `_yunUid` 再写 `remove`，既保证本次只动选中件，也防止账本记录在后续读旧档重放时误伤留下的另一件。
-    - 新增 `dedup_uids` 在 `after_load`（包含无 `_yunProfile` 的档及有账本档 `replay` 之后）按「穿着优先 → 背包实例先后 → 方桌仓库」保留首件原 `_yunUid`，将其余重复件拆为全新独立 `_yunUid`（避开存档与账本已有编号）；两件都保住、不删不吞，且原样保留各自属性、词条、宝珠、强化与锁定。
+    - 新增 `dedup_uids` 在 `after_load`（包含无 `_yunProfile` 的档及有账本档 `replay` 之后）按「穿着优先 → 背包实例先后 → 方桌仓库」保留首件原 `_yunUid`，将其余重复件拆为全新独立 `_yunUid`（避开存档与账本已有编号）；两件都保住、不删不吞，且原样保留各自属性、词条、宝珠、强化与锁定（内存拆号后玩家再存一次档即写死固定；未存前每次重读按同优先序拆出独立号）。
     - 新增 `ensure_unique_uid`，在 `modes/xiyou/core/star_warehouse.gd` `withdraw_gear` 取出天衣（`on_star_withdraw` 补全词条之后、入包之前）检测若本档已有同 `_yunUid` 天衣则自动给刚取出的那件分派独立新 `_yunUid`（正常存取无冲突时原样保留原号）。
-  - 新增专项 `tests/xiyou_t829_yunshang_dup_uid`（改前实测 49/69 复现必挂，改后 70/70 全绿），全程使用 `user://` 隔离测试目录（绝不碰玩家真实存档），覆盖西游与启封双档的星级仓库复现、卖第 1／2 件、穿 1 卖 1、方桌仓库（`WAREHOUSE_KEEP` 开／关）、穿脱、强化、进阶及多种老存档冷读恢复与幂等性。
+  - 更新专项 `tests/xiyou_t829_yunshang_dup_uid`（R1 前新增 P2-1／P2-2 不存档重读旧档用例实测 116/124 复现必挂，修后 124/124 全绿），全程使用 `user://` 隔离测试目录（绝不碰玩家真实存档），覆盖西游与启封双档的星级仓库复现、卖第 1／2 件、穿 1 卖 1、方桌仓库（`WAREHOUSE_KEEP` 开／关与排除方桌仓库回退）、穿脱、强化、进阶及多种老存档冷读／不存档重读恢复与幂等性。
 
 ## 交接板
 
@@ -50,31 +50,30 @@
 
 | 函数／开关 | 调用方 N 处（附 grep 命令） | 逐处结论 |
 | --- | --- | --- |
-| `XYunshangOrders.remove_uid` | 调用方 1 处逐处结论（`git grep -nE '[^[:alnum:]_]remove_uid[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/*.gd'`） | 仅 `yunshang_orders.gd:replay` 1 处调用；签名不变，改为 `_find_remove_target` 优先命中当前事务目标与 `instanceId`，旧记录 `instance == ""` 时退回 `find_uid`，既有 148/148 `xiyou_yunshang_gear_load` 全过 |
+| `XYunshangOrders.remove_uid` | 调用方 1 处逐处结论（`git grep -nE '[^[:alnum:]_]remove_uid[[:space:]]*\(' -- '03_再刷重制_Godot/01_Godot工程/*.gd'`） | 仅 `yunshang_orders.gd:replay` 1 处调用；签名不变，改为 `_find_remove_target` 优先命中当前事务目标与 `instanceId`，退回 `_yunUid` 时改用 `_all_uid_gear(s, false)`（先身上再背包、排除方桌仓库），无编号旧记录按底子补号放回按编号找之后，进阶消耗允许在重放前重复件中按实例号＋底子找回，既有 148/148 `xiyou_yunshang_gear_load` 全过 |
 | `XYunshangOrders.after_load` | 调用方 2 处逐处结论（`git grep -n 'XYunshangOrders\.after_load' -- '03_再刷重制_Godot/01_Godot工程/*.gd'`） | `core/xsave.gd:371` 与 `tests/xiyou_review20_fix.gd:29` 共 2 处；仅追加幂等 `dedup_uids(s)`（无重复时直接返 0 零改动），兼容无账本档与有账本档，不改写存档其他字段 |
 | `XYunshangOrders.lost` | 调用方 1 处逐处结论（`git grep -n 'XYunshangOrders\.lost' -- '03_再刷重制_Godot/01_Godot工程/*.gd'`） | 仅 `core/xstate.gd:895`（`lose_gear`）1 处调用；单件无冲突时走完全相同事务与日志，仅在本档存在另一件同 `_yunUid` 兄弟件时为离档件换独立新号并绑定目标引用防误删 |
-| `XYunshangOrders.advance` | 调用方 6 处逐处结论（`git grep -n 'XYunshangOrders\.advance(' -- '03_再刷重制_Godot/01_Godot工程/*.gd'`） | 生产仅 `ui/actor_advanced.gd:463` 1 处，其余 5 处为测试（`xiyou_yunshang_shop`、`xiyou_yunshang_gear_load`、`xiyou_tianqi_yunshang_affix`、`xiyou_t829_yunshang_dup_uid`）；签名与返回值不变，仅在选中件与他件同号时拆号并绑定精确移除目标，458/458＋148/148＋146/146＋70/70 全过 |
+| `XYunshangOrders.advance` | 调用方 6 处逐处结论（`git grep -n 'XYunshangOrders\.advance(' -- '03_再刷重制_Godot/01_Godot工程/*.gd'`） | 生产仅 `ui/actor_advanced.gd:463` 1 处，其余 5 处为测试（`xiyou_yunshang_shop`、`xiyou_yunshang_gear_load`、`xiyou_tianqi_yunshang_affix`、`xiyou_t829_yunshang_dup_uid`）；签名与返回值不变，仅在选中件与他件同号时拆号并绑定精确移除目标，458/458＋148/148＋146/146＋124/124 全过 |
 | `XStarWarehouse.withdraw_gear` | 调用方 3 处生产＋40 处测试逐处结论（`git grep -n 'XStarWarehouse\.withdraw_gear(' -- '03_再刷重制_Godot/01_Godot工程/*.gd'`） | 生产为 `ui/star_warehouse.gd:885/1587` 与 `core/star_warehouse.gd:894`（`withdraw_gear_batch`）；仅在 `on_star_withdraw` 之后追加 `XYunshangOrders.ensure_unique_uid(s, rec)`，非天衣或本档无同 `_yunUid` 时零改动，99/99 `xiyou_star_warehouse` 与 146/146 `xiyou_tianqi_yunshang_affix` 全过 |
-| `XSkinEquipPage.signed`／`candidate_row`／`_sync_list`／`relayout` | 调用方 2 处测试＋内部调用逐处结论（`git grep -n 'XSkinEquipPage\.\(signed\|candidate_row\)' -- '03_再刷重制_Godot/01_Godot工程/*.gd'`） | 外部仅 `tests/xiyou_ui_skin_1c.gd:146,200`；启封档与西游档 `< 1e6` 输出逐字符不变，西游档大数自动走 `XXiyouNumber.integer`，`list.right2_w` 改按内容动态留宽，84/84 `xiyou_ui_skin_1c` 与 18/18 `xiyou_t828_equip_list_width` 全过 |
-| `XSkinList._draw`／新增 `right2_flexible` | 列表绘制共 1 处（含全部 `XSkinList` 宿主页）逐处结论（`git grep -n 'right2_w' -- '03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/*.gd'` 共 14 处页面配置） | 新增 `right2_flexible` 默认 `false`，队伍／角色仓库／子页等空 `right2` 血蓝条占位（`right2 == ""`）严格保持 `right2_w` 不动，仅 `XSkinEquipPage` 置 `true`；云端 69 场景含全部 `xiyou_ui_skin*` 回归全绿 |
+| `XSkinEquipPage.signed`／`candidate_row`／`_sync_list`／`relayout` | 调用方 2 处测试＋内部调用逐处结论（`git grep -n 'XSkinEquipPage\.\(signed\|candidate_row\)' -- '03_再刷重制_Godot/01_Godot工程/*.gd'`） | 外部仅 `tests/xiyou_ui_skin_1c.gd:146,200`；启封档与西游档 `< 1e6` 输出逐字符不变，西游档大数自动走 `XXiyouNumber.integer`，`list.right2_w` 改按内容动态留宽，84/84 `xiyou_ui_skin_1c` 与 33/33 `xiyou_t828_equip_list_width` 全过 |
+| `XSkinList._draw`／新增 `right2_flexible` | 列表绘制共 1 处（含全部 `XSkinList` 宿主页）逐处结论（`git grep -n 'right2_w' -- '03_再刷重制_Godot/01_Godot工程/modes/xiyou/ui/*.gd'` 共 14 处页面配置） | 新增 `right2_flexible` 默认 `false`，队伍／角色仓库／法宝浸染／角色名册等非 `r2_flexible` 页面（含无 `right` 与空 `right2` 血蓝条占位）严格保持 `name_gap = 0` 与 `right2_w` 不动，仅 `XSkinEquipPage` 置 `true` |
 
 ## 验证与证据
 
-### 1. 本机专项与静态检查
+### 1. 本机专项与静态检查（含 R1 复核修后重跑）
 - `python3 03_再刷重制_Godot/07_开发环境/语法检查.py`：1494 个 `.gd`，0 问题。
 - `python3 03_再刷重制_Godot/07_开发环境/发行空壳.py check`：通过（119 个脚本，1315 个函数全齐）。
-- `python3 03_再刷重制_Godot/07_开发环境/工具回归.py`：25/25 项全部通过（200 秒）。
 - 本机专项（均经 `占槽.py`，最多 1 个 Godot）：
-  - `xiyou_drop_fx`：77/77 通过（T831）
-  - `xiyou_t828_equip_list_width`：18/18 通过（T828 无头像素几何断言）
-  - `xiyou_ui_skin_1c`：84/84 通过
-  - `xiyou_t829_yunshang_dup_uid`：改前复现 49/69 必挂（西游／启封均复现卖一件剩 0 件），改后 70/70 全绿
-  - `xiyou_yunshang_gear_load`：148/148 通过
-  - `xiyou_yunshang_shop`：458/458 通过
-  - `xiyou_tianqi_yunshang_affix`：146/146 通过
-  - `xiyou_star_warehouse`：99/99 通过
+  - `xiyou_t829_yunshang_dup_uid`：R1 补入 P2-1／P2-2 必挂用例后修前 116/124 必挂，修后 **124/124** 全绿
+  - `xiyou_yunshang_gear_load`：**148/148** 通过
+  - `xiyou_star_warehouse`：**99/99** 通过
+  - `xiyou_t828_equip_list_width`：补入 P3-3／P3-4／P3-5 断言后 **33/33** 通过
+  - `xiyou_yunshang_shop`：**458/458** 通过
+  - `xiyou_tianqi_yunshang_affix`：**146/146** 通过
+  - `xiyou_ui_skin_1c`：**84/84** 通过
+  - `xiyou_drop_fx`（首轮，T831 未改）：77/77 通过；`工具回归.py`（首轮）：25/25 通过
 
-### 2. 云端选测（基准 `main` `aa4bc9a87`，受影响 69 个场景）
+### 2. 云端选测（首轮基准 `main` `aa4bc9a87`，受影响 69 个场景）
 - 命令：`03_再刷重制_Godot/07_开发环境/检查.sh --affected main --cloud`（因本机 4 槽被两条量数车道占满，按协调指示改走云端选测）
 - 结果：**69/69 场景全部通过**（13 片，最长一片 5.4 分钟；偶发重跑通过 1 项：`xiyou_ui_detail_d3.tscn`；文档与登记、天启篇存档字段登记、随机守卫、MV 文件守卫 16/16、界面参照服务守卫 12/12、导出排除、发行空壳、切场景后调用扫描 0 处均通过）
 - 云端运行页：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/49972437970

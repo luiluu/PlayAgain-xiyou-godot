@@ -207,10 +207,12 @@ static var _loading := false
 static var kept_on_load: Array = []
 ## T829：当前事务显式要移除的实例引用（优先按引用定位，防同 _yunUid 时误删他件）
 static var _remove_targets: Array = []
+## T829 R1（P2-1）：读档重放前记录档内原已重复 _yunUid 的件，供进阶消耗回放时按实例号＋底子找回
+static var _load_dup_items: Array = []
 
 
 ## T829：按「身上穿着 → 背包（instanceId 升序）→ 方桌仓库（仓库名升序）」收集当前存档全部带 _yunUid 的装备实例（同引用去重）
-static func _all_uid_gear(s: XState) -> Array:
+static func _all_uid_gear(s: XState, include_warehouse := true) -> Array:
 	var out := []
 	if s == null:
 		return out
@@ -226,6 +228,8 @@ static func _all_uid_gear(s: XState) -> Array:
 	bag.sort_custom(func(a, b): return XItemScene.instance_no(a) < XItemScene.instance_no(b))
 	for e in bag:
 		add.call(e)
+	if not include_warehouse:
+		return out
 	var wh_names := s.warehouses.keys()
 	wh_names.sort()
 	for title in wh_names:
@@ -316,7 +320,16 @@ static func ensure_unique_uid(s: XState, item: Dictionary) -> bool:
 	return true
 
 
-static func _find_remove_target(s: XState, uid: String, instance: String, base_id: int) -> Dictionary:
+static func _collect_dup_uid_items(s: XState) -> Array:
+	var all := _all_uid_gear(s)
+	var counts := {}
+	for e in all:
+		var u := str(e.get("_yunUid", ""))
+		counts[u] = int(counts.get(u, 0)) + 1
+	return all.filter(func(e): return int(counts.get(str(e.get("_yunUid", "")), 0)) >= 2)
+
+
+static func _find_remove_target(s: XState, uid: String, instance: String, base_id: int, consumed := false) -> Dictionary:
 	# 1) 本次事务显式选中的目标实例（is_same 精准命中，绝不误伤同 _yunUid 的其他件）
 	for k in range(_remove_targets.size()):
 		var t = _remove_targets[k]
@@ -325,7 +338,7 @@ static func _find_remove_target(s: XState, uid: String, instance: String, base_i
 		if str(t.get("_yunUid", "")) == uid and (instance == "" or str(t.get("instanceId", "")) == instance):
 			_remove_targets.remove_at(k)
 			return t
-	# 2) 按记下的 instanceId 精准匹配（背包与身上均查，先匹配同 _yunUid，再兼容旧记录无 _yunUid 按底子补号）
+	# 2) 按记下的 instanceId 与 _yunUid 精准匹配（背包与身上均查）
 	if instance != "":
 		for e in s.gear:
 			if str(e.get("instanceId", "")) == instance and str(e.get("_yunUid", "")) == uid:
@@ -334,12 +347,22 @@ static func _find_remove_target(s: XState, uid: String, instance: String, base_i
 			for e in a.raw_equip_list():
 				if str(e.get("instanceId", "")) == instance and str(e.get("_yunUid", "")) == uid:
 					return e
+	# 3) T829 R1（P2-2）：退回按 _yunUid 查找时用「先身上、再背包」次序（排除方桌仓库），与 dedup_uids 保留原号的次序一致
+	for e in _all_uid_gear(s, false):
+		if str(e.get("_yunUid", "")) == uid:
+			return e
+	# 4) 兼容旧记录无 _yunUid 按实例号＋底子补号（P3-1：放回按编号找之后）
+	if instance != "":
 		for e in s.gear:
 			if str(e.get("instanceId", "")) == instance and int(e.get("base", 0)) == base_id and str(e.get("_yunUid", "")) == "":
 				e._yunUid = uid
 				return e
-	# 3) 找不到对应实例号（如旧档重编号或无 instance 的旧记录）时退回按 _yunUid 查找
-	return find_uid(s, uid)
+		# 5) T829 R1（P2-1）：读档重放进阶消耗时，若该件在重放前属重复编号（因读档拆号写入了新 _yunUid），按实例号＋底子在重放前重复件中找回
+		if _loading and consumed:
+			for e in _load_dup_items:
+				if s.owns_gear(e) and str(e.get("instanceId", "")) == instance and int(e.get("base", 0)) == base_id:
+					return e
+	return {}
 
 
 static func _worn(s: XState, item: Dictionary) -> bool:
@@ -352,7 +375,7 @@ static func _worn(s: XState, item: Dictionary) -> bool:
 
 ## removeUid：优先按本次目标引用／记下的实例号精准定位，找不到再按 _yunUid 移除；穿着的先卸下
 static func remove_uid(s: XState, uid: String, instance: String, base_id: int, consumed := false, legacy := false) -> void:
-	var item := _find_remove_target(s, uid, instance, base_id)
+	var item := _find_remove_target(s, uid, instance, base_id, consumed)
 	if item.is_empty():
 		return
 	if _loading and KEEP_WORN_ON_LOAD and not consumed and _worn(s, item):
@@ -575,7 +598,9 @@ static func after_load(s: XState, identity: String) -> void:
 	if WAREHOUSE_KEEP:
 		backup_once()  # O-696 T616：修复版第一次读档重放之前留一份原样（只备一次）
 	_loading = true
+	_load_dup_items = _collect_dup_uid_items(s)
 	var ok := replay(s)
+	_load_dup_items = []
 	_loading = false
 	storage_error = "" if ok else error
 	if storage_error != "" and s.actors.has(XYunshang.ACTOR):

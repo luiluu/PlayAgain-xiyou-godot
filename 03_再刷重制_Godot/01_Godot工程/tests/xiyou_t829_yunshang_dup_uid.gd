@@ -376,6 +376,136 @@ func _test_legacy_save_recovery() -> void:
 		[probes.size(), probes.map(func(e): return [e.get("instanceId"), e.get("_yunUid")])])
 
 
+## T829 R1（P2-1）：老存档含 3 件（及 4 件留 1 件）重复 _yunUid 天衣，读档拆号后拿去进阶、不存档重读旧档，件数与进阶次数必须一致
+func _test_p2_1_advance_dup_reload_unsaved(tianqi: bool) -> void:
+	var tag := "p2_1_tq" if tianqi else "p2_1_xy"
+	_use_env(tag)
+	var s := _make_state(tianqi)
+	var r1 := _craft_robe(s, tag + "_1")
+	var dup_uid := str(r1._yunUid)
+	var r2: Dictionary = r1.duplicate(true)
+	r2.erase("instanceId")
+	s.register_gear(r2)
+	r2["_yunUid"] = dup_uid
+	s.gear.append(r2)
+	var r3: Dictionary = r1.duplicate(true)
+	r3.erase("instanceId")
+	s.register_gear(r3)
+	r3["_yunUid"] = dup_uid
+	s.gear.append(r3)
+	s.gain_item(SHARD, 60)
+	check(tag + ".save", XSave.save(1))
+
+	# 读档（内存里已拆成 3 个不同 _yunUid）→ 全拿去进阶 → 不存档，重读旧档
+	var s1 := _cold_load(1)
+	check(tag + ".loaded1", s1 != null and XYunshangOrders.owned(s1).size() == 3)
+	var err := XYunshangOrders.advance(s1, XYunshangOrders.owned(s1))
+	check(tag + ".advance_ok", err == "" and XAdvance.rank(s1, XYunshang.ACTOR) == 1 and XYunshangOrders.owned(s1).is_empty(), err)
+	var s2 := _cold_load(1)
+	check(tag + ".reload_consistent_0_left",
+		s2 != null and XAdvance.rank(s2, XYunshang.ACTOR) == 1 and XYunshangOrders.owned(s2).is_empty(),
+		[XAdvance.rank(s2, XYunshang.ACTOR) if s2 != null else -1, XYunshangOrders.owned(s2).size() if s2 != null else -1])
+
+	# 4 件同号（留第 1 件 A，只用 B/C/D 进阶）→ 不存档重读旧档：只剩 A 且进阶 1 次
+	_use_env(tag + "_keep1")
+	var sa := _make_state(tianqi)
+	var a1 := _craft_robe(sa, tag + "_k1")
+	var u4 := str(a1._yunUid)
+	var a_list := [a1]
+	for k in range(3):
+		var ak: Dictionary = a1.duplicate(true)
+		ak.erase("instanceId")
+		sa.register_gear(ak)
+		ak["_yunUid"] = u4
+		sa.gear.append(ak)
+		a_list.append(ak)
+	sa.gain_item(SHARD, 60)
+	var keep_id := str(a1.instanceId)
+	check(tag + "_k1.save", XSave.save(1))
+	var sa1 := _cold_load(1)
+	var pick := XYunshangOrders.owned(sa1).filter(func(e): return str(e.get("instanceId", "")) != keep_id)
+	check(tag + "_k1.pick3", pick.size() == 3, pick.size())
+	var err4 := XYunshangOrders.advance(sa1, pick)
+	check(tag + "_k1.advance_ok", err4 == "" and XYunshangOrders.owned(sa1).size() == 1, err4)
+	var sa2 := _cold_load(1)
+	var rem4 := XYunshangOrders.owned(sa2)
+	check(tag + "_k1.reload_keeps_only_unselected",
+		sa2 != null and XAdvance.rank(sa2, XYunshang.ACTOR) == 1 and rem4.size() == 1 and str(rem4[0].get("instanceId", "")) == keep_id,
+		[XAdvance.rank(sa2, XYunshang.ACTOR) if sa2 != null else -1, rem4.size() if sa2 != null else -1])
+
+
+## T829 R1（P2-2）：A 穿在身上、B 在背包（以及方桌仓库另有一件 C），同 _yunUid → 读档 → A 脱下进星级仓库再取出 → 卖 A → 不存档重读旧档：B 不能被删，方桌仓库 C 也不受影响
+func _test_p2_2_star_roundtrip_sell_worn_reload_unsaved(tianqi: bool) -> void:
+	var tag := "p2_2_tq" if tianqi else "p2_2_xy"
+	_use_env(tag)
+	var s := _make_state(tianqi)
+	var rA := _craft_robe(s, tag + "_A")
+	rA["price"] = 1000
+	var dup_uid := str(rA._yunUid)
+	var ys: XActor = s.actor(XYunshang.ACTOR)
+	var body_slot := ys.equip_slots().find(int(rA.etypeId))
+	check(tag + ".equip_A", XEquipment.change(s, ys, body_slot, rA))
+
+	var rB: Dictionary = rA.duplicate(true)
+	rB.erase("instanceId")
+	s.register_gear(rB)
+	rB["_yunUid"] = dup_uid
+	s.gear.append(rB)
+	var idB := str(rB.instanceId)
+
+	var rWh: Dictionary = rA.duplicate(true)
+	rWh.erase("instanceId")
+	s.register_gear(rWh)
+	rWh["_yunUid"] = dup_uid
+	XWarehouse.create(s, "<星仓对照:50>")
+	XWarehouse.current(s).items["armor"].append(rWh)
+	XWarehouse.current(s).currentCapacity = 1
+	check(tag + ".save", XSave.save(1))
+
+	# 读档 → 脱下 A → 存入星级仓库再取出（instanceId 改变）→ 卖掉取出的 A → 不存档
+	var s1 := _cold_load(1)
+	var ys1: XActor = s1.actor(XYunshang.ACTOR)
+	var worn_a = ys1.equips[body_slot]
+	check(tag + ".unequip_A", worn_a is Dictionary and XEquipment.change(s1, ys1, body_slot, null))
+	var dep_err := XStarWarehouse.deposit_gear(s1, worn_a)
+	check(tag + ".star_deposit_A", dep_err == "", dep_err)
+	var wh_list := XStarWarehouse.withdrawable_gear()
+	check(tag + ".star_withdraw_A", wh_list.size() == 1 and XStarWarehouse.withdraw_gear(s1, wh_list[0]))
+	var sold_candidates := XYunshangOrders.owned(s1).filter(func(e): return str(e.get("instanceId", "")) != idB)
+	check(tag + ".found_withdrawn_A", sold_candidates.size() == 1, sold_candidates.size())
+	XItemMarks.sell(s1, sold_candidates[0])
+	check(tag + ".after_sell_only_B", XYunshangOrders.owned(s1).size() == 1 and str(XYunshangOrders.owned(s1)[0].get("instanceId", "")) == idB)
+
+	# 连续两次不存档重读旧档：身上 A、背包 B、方桌仓库 C 全在，B 与 C 编号独立且都不被删
+	for round_idx in [1, 2]:
+		var sr := _cold_load(1)
+		var ysr: XActor = sr.actor(XYunshang.ACTOR)
+		var bag_r := XYunshangOrders.owned(sr)
+		var wh_r: Array = sr.warehouses["星仓对照"].items["armor"]
+		var wa = ysr.equips[body_slot]
+		check(tag + ".reload%d_keeps_A_B_Wh" % round_idx,
+			wa is Dictionary and bag_r.size() == 1 and str(bag_r[0].get("instanceId", "")) == idB and wh_r.size() == 1
+			and str(wa.get("_yunUid", "")) != str(bag_r[0].get("_yunUid", ""))
+			and str(wa.get("_yunUid", "")) != str(wh_r[0].get("_yunUid", ""))
+			and str(bag_r[0].get("_yunUid", "")) != str(wh_r[0].get("_yunUid", "")),
+			[wa is Dictionary, bag_r.size(), wh_r.size()])
+
+	# 额外验证：退回按 _yunUid 查找时排除方桌仓库（仅方桌仓库有同号件、未重放的 remove 不误伤仓库）
+	_use_env(tag + "_wh_only")
+	var sw := _make_state(tianqi)
+	var rw := _craft_robe(sw, tag + "_wh")
+	var wuid := str(rw._yunUid)
+	XWarehouse.create(sw, "<纯仓:50>")
+	XWarehouse.deposit(sw, "armor", rw)
+	check(tag + "_wh.save", XSave.save(1))
+	var raw_led: Dictionary = JSON.parse_string(XSaveSeal.read_text(XYunshangOrders.path()))
+	var pid := str(sw.flags[XYunshangOrders.PROFILE_FLAG])
+	(raw_led.profiles[pid].journal as Array).append({"remove": wuid, "instance": "xg:999999", "baseId": int(rw.base), "src": "lose"})
+	XSaveSeal.store(XYunshangOrders.path(), JSON.stringify(raw_led))
+	var sw2 := _cold_load(1)
+	check(tag + "_wh.wh_intact", sw2 != null and sw2.warehouses["纯仓"].items["armor"].size() == 1)
+
+
 static func _affix_sig(arr) -> Array:
 	var out := []
 	if not (arr is Array):
@@ -399,6 +529,10 @@ func _run() -> void:
 	_test_same_uid_ops()
 	_test_advance_with_dup_uid()
 	_test_legacy_save_recovery()
+	_test_p2_1_advance_dup_reload_unsaved(false)
+	_test_p2_1_advance_dup_reload_unsaved(true)
+	_test_p2_2_star_roundtrip_sell_worn_reload_unsaved(false)
+	_test_p2_2_star_roundtrip_sell_worn_reload_unsaved(true)
 
 	XSave.dir_override = prev_dir
 	XYunshangOrders.path_override = prev_yun

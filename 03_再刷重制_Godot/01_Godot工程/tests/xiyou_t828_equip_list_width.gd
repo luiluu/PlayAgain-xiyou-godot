@@ -153,9 +153,11 @@ func _run_unit_and_layout_checks() -> void:
 	check("unit.empty_right2_zero", XSkinEquipPage.right2_width_for([{"right2": ""}, {"right2": ""}], 18) == 0.0)
 	check("unit.short_right2_min_w", XSkinEquipPage.right2_width_for([{"right2": "▲5"}], 18) == XSkinEquipPage.RIGHT2_MIN_W)
 
-	# 2. 血蓝条空 right2 占位保护（如 XSkinPartyPage / XSkinActorWarehousePage）
+	# 2. 血蓝条空 right2 占位保护（如 XSkinPartyPage / XSkinActorWarehousePage）与非 flexible 页无 right 时逐像素不变（P3-5）
 	var bar_lay := XSkinList.compute_right_columns(280.0, "Lv 99", "", true, 180.0, num, body, 21, 18)
 	check("unit.bar_placeholder_preserved", is_equal_approx(float(bar_lay.r2_slot), 180.0), bar_lay)
+	var other_lay := XSkinList.compute_right_columns(280.0, "", "周三 · 窃格瓦拉", true, 144.0, num, body, 21, 18, false)
+	check("unit.non_flexible_no_right_zero_gap", is_equal_approx(float(other_lay.name_gap), 0.0) and is_equal_approx(float(other_lay.max_w), 136.0), other_lay)
 
 	# 3. 启封档：16:9 横屏、20:9 宽屏、竖屏（720×1280 → KEEP 1280×720）实装装备页逐行几何断言
 	var eq_tq := await _setup_scene(self, true, true, Vector2i(1280, 720))
@@ -166,11 +168,13 @@ func _run_unit_and_layout_checks() -> void:
 		[row_35189, row_1250w])
 	check("tq.right2_w_expanded", sk_tq.list.right2_w > 58.0, sk_tq.list.right2_w)
 	_verify_list_geometry("tq_16x9", sk_tq.list)
+	_verify_p3_3_and_p3_4("tq_16x9", sk_tq.list)
 
 	sk_tq.layout.view_override = Vector2(1600, 720)
 	sk_tq.relayout()
 	await _frames(2)
 	_verify_list_geometry("tq_20x9", sk_tq.list, 120.0)
+	_verify_p3_3_and_p3_4("tq_20x9", sk_tq.list)
 
 	# 竖屏 720×1280 下 XSkinLayout.view_for 为 1280×720（KEEP）；再额外测一次极端窄视口/窄列表宽度 256px
 	var portrait_view := XSkinLayout.view_for(Vector2(720, 1280))
@@ -178,6 +182,7 @@ func _run_unit_and_layout_checks() -> void:
 	sk_tq.relayout()
 	await _frames(2)
 	_verify_list_geometry("tq_portrait_keep", sk_tq.list)
+	_verify_p3_3_and_p3_4("tq_portrait_keep", sk_tq.list)
 	sk_tq.list.size = Vector2(256.0, sk_tq.list.size.y)
 	_verify_list_geometry("tq_narrow_256", sk_tq.list, 36.0)
 	eq_tq.queue_free()
@@ -193,14 +198,17 @@ func _run_unit_and_layout_checks() -> void:
 	check("xy_sci.five_digits_exact", str(xy_35189.get("right", "")) == "+14811" and str(xy_35189.get("right2", "")) == "▼35189",
 		[xy_35189.get("right", ""), xy_35189.get("right2", "")])
 	_verify_list_geometry("xy_sci_16x9", sk_xy.list)
+	_verify_p3_3_and_p3_4("xy_sci_16x9", sk_xy.list)
 	sk_xy.layout.view_override = Vector2(1600, 720)
 	sk_xy.relayout()
 	await _frames(2)
 	_verify_list_geometry("xy_sci_20x9", sk_xy.list, 120.0)
+	_verify_p3_3_and_p3_4("xy_sci_20x9", sk_xy.list)
 	sk_xy.layout.view_override = XSkinLayout.view_for(Vector2(720, 1280))
 	sk_xy.relayout()
 	await _frames(2)
 	_verify_list_geometry("xy_sci_portrait", sk_xy.list)
+	_verify_p3_3_and_p3_4("xy_sci_portrait", sk_xy.list)
 
 	# 切到中文大数并刷新，验证同样不叠不裁
 	XConfig.set_flag(XXiyouNumber.KEY, false)
@@ -210,8 +218,43 @@ func _run_unit_and_layout_checks() -> void:
 	check("xy_cn.format_chinese", str(xy_cn_1250w.get("right", "")).contains("万") and str(xy_cn_1250w.get("right2", "")).contains("万"),
 		[xy_cn_1250w.get("right", ""), xy_cn_1250w.get("right2", "")])
 	_verify_list_geometry("xy_cn_16x9", sk_xy.list)
+	_verify_p3_3_and_p3_4("xy_cn_16x9", sk_xy.list)
 	eq_xy.queue_free()
 	await _frames(2)
+
+
+func _verify_p3_3_and_p3_4(tag: String, list: XSkinList) -> void:
+	var body := XUiSkin.font("body")
+	var num := XUiSkin.font("num")
+	var r1_rights := []
+	var short_bad := []
+	var min_r1_fs := 99
+	for i in range(list.items.size()):
+		var it: Dictionary = list.items[i]
+		var right := str(it.get("right", ""))
+		if right == "":
+			continue
+		var r := list.cell_rect(i)
+		var x := r.position.x + 14.0 + (float(list.icon_size) + 10.0 if int(it.get("icon", 0)) > 0 else 0.0)
+		var end_x0 := r.end.x - 14.0
+		var has_r2 := it.has("right2")
+		var r2 := str(it.right2) if has_r2 else ""
+		var lay := XSkinList.compute_right_columns(end_x0 - x, right, r2, has_r2, list.right2_w, num, body, list.right_size, list.right_size - 3, list.right2_flexible)
+		r1_rights.append(end_x0 - float(lay.r2_slot))
+		min_r1_fs = mini(min_r1_fs, int(lay.r1_fs))
+		var title := str(it.get("text", ""))
+		if title in ["微光残剑", "玄铁短刃", "归元短剑"]:
+			var badge_w := 14.0 if (XSkinList.T366_V1 and it.get("badge") is Texture2D) else 0.0
+			var fit := XSkinList.fit_text(body, title, maxf(16.0, float(lay.max_w) - badge_w), list.font_size, list.min_font_size)
+			if str(fit[0]) != title:
+				short_bad.append([title, fit, lay.max_w, badge_w, lay.r2_slot, lay.r1_w, end_x0 - x, body.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x])
+	var aligned := true
+	if r1_rights.size() >= 2:
+		var mn := float(r1_rights.min())
+		var mx := float(r1_rights.max())
+		aligned = (mx - mn) <= 1.0
+	check(tag + ".p3_3_short_names_untruncated", short_bad.is_empty(), short_bad)
+	check(tag + ".p3_4_right_col_aligned", aligned and min_r1_fs >= 16, [r1_rights, min_r1_fs])
 
 
 func _find_row_by_name(rows: Array, key: String) -> Dictionary:
