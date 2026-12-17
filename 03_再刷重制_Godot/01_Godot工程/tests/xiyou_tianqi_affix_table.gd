@@ -47,8 +47,8 @@ func _run() -> void:
 	var aff: Array = d.get("affixes", [])
 	_check("表头 source", str(d.get("source", "")) == "天启篇词条重构设计稿 v0.3", d.get("source"))
 
-	# 一、条数与键
-	for pair in [["base", 12], ["special", 18], ["legendary", 12], ["aura", 9]]:
+	# 一、条数与键（T826 D463：recast 升传奇稀有，special 17、legendary 13）
+	for pair in [["base", 12], ["special", 17], ["legendary", 13], ["aura", 9]]:
 		_check("条数 %s=%d" % pair, T.affixes(pair[0]).size() == pair[1], T.affixes(pair[0]).size())
 	var seen := {}
 	var dup := []
@@ -72,7 +72,8 @@ func _run() -> void:
 		var inc := true
 		for i in range(1, v.size()):
 			inc = inc and float(v[i - 1]) < float(v[i])
-		if not inc or v.size() != lens[a.layer]:
+		var want_len: int = (4 - int(a.min_tier) + 3) if a.has("min_tier") else int(lens[a.layer])
+		if not inc or v.size() != want_len:
 			bad_rows.append(a.key)
 	_check("一排数值严格递增、长度对层", bad_rows.is_empty(), bad_rows)
 	_check("连击固定 +1、三阶起、走攻击次数",
@@ -109,7 +110,7 @@ func _run() -> void:
 	var nums := []
 	_numbers(d, d.get("digit_check_exempt", []), "", nums)
 	var fours := nums.filter(func(p): return "4" in _num(p[1]))
-	_check("不出现数字 4（共 %d 个数）" % nums.size(), fours.is_empty() and nums.size() > 300, fours)
+	_check("不出现数字 4（共 %d 个数）" % nums.size(), fours.is_empty() and nums.size() > 280, fours)
 
 	# 六、难度表
 	var keys := XTianqi.DIFFICULTIES.map(func(x): return str(x.key))
@@ -137,7 +138,7 @@ func _run() -> void:
 			var want := T.affixes(l).filter(func(a): return str(a.tag) in pair[1]).map(func(a): return str(a.key))
 			_check("%s %s 候选只出 %s" % [pair[0], l, "＋".join(pair[1])], got == want and not got.is_empty(), got)
 	var atk_keys := ["atk", "mat", "hit", "cri", "crit_damage", "final_damage", "skill_damage", "element_damage", "lifesteal",
-		"first_strike", "last_stand", "headhunter", "expose", "suppress", "combo"]
+		"recast", "first_strike", "last_stand", "headhunter", "expose", "suppress", "combo"]
 	var def_keys := ["mhp", "def", "mdf", "eva", "hrg", "damage_reduction", "element_resist", "state_resist", "heal_received",
 		"opening_shield", "target_rate", "bulwark", "unyielding", "tenacity"]
 	var non_aura := aff.filter(func(a): return str(a.layer) != "aura")
@@ -161,7 +162,8 @@ func _run() -> void:
 	# 八、抽查设计稿
 	_check("物攻四阶 5/6/8", _row("atk") == [5.0, 6.0, 8.0], _row("atk"))
 	_check("终伤四阶 9/12/15", _row("final_damage") == [9.0, 12.0, 15.0], _row("final_damage"))
-	_check("再动四阶 10/15/20", _row("reaction") == [10.0, 15.0, 20.0], _row("reaction"))
+	_check("再动四阶 5/10/15、三阶不出（T826 方案乙）", _row("reaction") == [5.0, 10.0, 15.0] and T.value("reaction", 3, "normal") == null, _row("reaction"))
+	_check("再释放四阶 5/10/15、三阶不出（T826 方案乙）", _row("recast") == [5.0, 10.0, 15.0] and T.value("recast", 3, "normal") == null, _row("recast"))
 	_check("全能光环四阶 3/5/6", _row("aura_versatile") == [3.0, 5.0, 6.0], _row("aura_versatile"))
 	_check("暴怒四阶暴击 3/5/6、爆伤 6/10/12", _row("aura_fury") == [3.0, 5.0, 6.0]
 		and T.GRADES.map(func(g): return T.secondary_value("aura_fury", 4, g)) == [6.0, 10.0, 12.0])
@@ -172,8 +174,8 @@ func _run() -> void:
 				nonint.append([a.key, x])
 	_check("词条数值全是整数", nonint.is_empty(), nonint)
 	_check("技能消耗全身上限 −50%", int(T.affix("skill_cost").get("cap_total", 0)) == 50, T.affix("skill_cost"))
-	_check("稀有词条连击、再动权重 0.3", aff.filter(func(a): return bool(a.get("rare", false))).map(func(a): return str(a.key)) == ["combo", "reaction"]
-		and is_equal_approx(float(T.affix("reaction").weight), 0.3) and is_equal_approx(float(T.affix("combo").weight), 0.3))
+	_check("稀有词条连击 0.3、再动 0.03、再释放 0.04（T826 方案乙）", aff.filter(func(a): return bool(a.get("rare", false))).map(func(a): return str(a.key)) == ["recast", "combo", "reaction"]
+		and is_equal_approx(float(T.affix("reaction").weight), 0.03) and is_equal_approx(float(T.affix("recast").weight), 0.04) and is_equal_approx(float(T.affix("combo").weight), 0.3))
 	_check("不能出的阶返回空", T.value("first_strike", 2, "perfect") == null and T.value("final_damage", 1, "normal") == null
 		and T.value("nope", 4, "normal") == null and T.value("atk", 5, "normal") == null and T.value("atk", 4, "bad") == null)
 

@@ -166,7 +166,7 @@ func _panel() -> void:
 	_check("combo_once", _near(base_add - a.attack_times_add(), 1.0), [base_add, a.attack_times_add()])
 	_wear(a, [_x("reaction", 4, "perfect")])
 	_fresh(lg)
-	_check("reaction_rate", a.action_plus_set().has(0.2), a.action_plus_set())
+	_check("reaction_rate", a.action_plus_set().has(0.15), a.action_plus_set())
 	# 光环：别人戴的、助力位戴的，同名取最高
 	_strip(a)
 	var b: XActor = lg.actors[1]
@@ -341,16 +341,19 @@ func _actions() -> void:
 	_check("state_resist_death", _near(XTianqiAffixBattle.state_rate(a, 1), 1.0))
 	_check("state_rate_in_logic", bad > 0 and _near(lg.state_rate(a, bad), a.traits_pi(XBattler.TRAIT_STATE_RATE, bad) * 0.88))
 	lg.end_battle(0)
-	# 再释放：T530 CAPS_V16 开着时全身封顶 20%；测必触发链路时切 CAPS_V16=false 堆 102% 验单次不连发与画面快照
+	# 再释放：T826 UNCAP_ACTIONS 开着时不封顶 20%；关开关回退旧 T530 封顶 20%
 	var lg2 := _logic()
 	var u: XActor = lg2.actors[0]
 	var rc := []
-	for i in 17:
-		rc.append(_x("recast", 4, "perfect"))  # 17×6＝102%
+	for i in 7:
+		rc.append(_x("recast", 4, "perfect"))  # 7×15＝105%
 	_wear(u, rc)
 	_fresh(lg2)
+	_check("recast_uncapped", _near(float(XTianqiAffixBattle.personal(u).get("recast", 0.0)), 105.0), XTianqiAffixBattle.personal(u).get("recast"))
+	XTianqiLedger.UNCAP_ACTIONS = false
+	_fresh(lg2)
 	_check("recast_capped_20", _near(float(XTianqiAffixBattle.personal(u).get("recast", 0.0)), 20.0), XTianqiAffixBattle.personal(u).get("recast"))
-	XTianqiAffixBattle.CAPS_V16 = false
+	XTianqiLedger.UNCAP_ACTIONS = true
 	_fresh(lg2)
 	var real := _damage_skill()
 	_check("found_damage_skill", not real.is_empty())
@@ -368,12 +371,11 @@ func _actions() -> void:
 		tgt.hp = tgt.mhp
 		lg2.current_order.clear()
 		if lg2.has_meta(XTianqiLedger.BUDGET_META):
-			lg2.remove_meta(XTianqiLedger.BUDGET_META)  # 回合预算（总账期三）：上面同一回合已再释放过一次、预算用掉了；这里当新的一回合
+			lg2.remove_meta(XTianqiLedger.BUDGET_META)
 		var acted := lg2.act(u, real, tgt)
 		var hits := acted.filter(func(l): return l is Dictionary and l.get("type") == "hit")
 		var acts := acted.filter(func(l): return l is Dictionary and l.get("type") == "action" and is_same(l.get("user"), u))
 		_check("review8_recast_hits_have_views", acts.size() >= 2 and hits.size() >= 2 and hits.all(func(l): return l.has("views")), [acts.size(), hits.size(), hits.map(func(l): return l.has("views"))])
-	XTianqiAffixBattle.CAPS_V16 = true
 	lg2.end_battle(0)
 
 

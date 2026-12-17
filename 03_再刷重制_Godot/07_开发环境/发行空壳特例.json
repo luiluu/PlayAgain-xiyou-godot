@@ -123,6 +123,7 @@
   "XTianqiLedger.take_module_derived": "true",
   "XTianqiLedger.actor_element_rate": "1.0",
   "XTianqiLedger.boss_mech_state_flat": "0.0",
+  "XTianqiLedger.party_acted_total": "0",
   "XTianqiAffixBattle.element_resist_mult": "1.0",
   "XTianqiHallIntro.pending_slot": "0",
   "XTianqiRandom.battle_random": "s.reserve_battle_random()",

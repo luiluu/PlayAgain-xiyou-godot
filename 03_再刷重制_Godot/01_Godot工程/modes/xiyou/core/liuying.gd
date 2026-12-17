@@ -148,6 +148,8 @@ static func tq_ops(item: Dictionary, a, b) -> Array:
 		m *= 1.0 + float(_frame.get("burn", 0.0))
 	if not _tq_explode and float(_frame.get("single", 0.0)) > 0.0:
 		m *= float(_frame.single)
+	if not _tq_explode and not TIANQI_RERELEASE:
+		m *= 1.10  # T826（D463）：移除天启篇过载 10% 再释放，换成等价独立伤害 ×1.10
 	m *= 1.0 + 0.03 * mini(10, mark_count(b))
 	if not growth_on() and a.has_base_equip("weapon", WEAPON) and float(a.state_data.get("_codexLbEmber", 0.0)) >= TQ_EMBER_CAP:
 		m *= 1.2  # Q5 甲（Kyo D216）：无限成长开着时去掉「余烬满伤害 +20%」，4004 在天启篇当纪念品
@@ -640,7 +642,8 @@ static func apply(logic, u, skill: Dictionary, t) -> Array:
 				if logic._float("liuying_cooldown") < 0.33:
 					cd = 0
 			u.state_data["_codexLbRsReady"] = turn_now() + cd if cd > 0 else 0
-		_frame.rerelease = logic._float("liuying_rerelease") < (0.1 if _tq() else RE_RELEASE)  # 天启篇：10% 再放
+		var rr_rate := (0.0 if not TIANQI_RERELEASE else 0.1) if _tq() else RE_RELEASE
+		_frame.rerelease = rr_rate > 0.0 and logic._float("liuying_rerelease") < rr_rate  # 天启篇：T826 校准／移除过载再释放
 		if bool(_frame.rerelease) and not XTianqiLedger.take_extra(logic, u, "liuying.rerelease", true, true):
 			_frame.rerelease = false  # 回合预算（期三）：再释放占每回合多 1 次（这次行动还没记进已行动）
 	var out := _segment(logic, u, skill, t, false)
@@ -651,6 +654,10 @@ static func apply(logic, u, skill: Dictionary, t) -> Array:
 
 ## T773 R1：此刻的 apply 是再释放、扩散、印记引爆（不是主动那一下）。XTianqiBreaker.hit_direct 读
 static var sub := false
+
+
+## T826（D463）：流萤天启篇过载再释放开关（false＝移除过载再释放，换等价独立伤害 ×1.10；西游档恒走 RE_RELEASE）
+static var TIANQI_RERELEASE := false
 
 
 static func _segment(logic, u, skill: Dictionary, t, replay: bool) -> Array:

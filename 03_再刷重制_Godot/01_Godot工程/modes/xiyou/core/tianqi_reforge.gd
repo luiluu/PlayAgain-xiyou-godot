@@ -104,7 +104,7 @@ static func choices(item: Dictionary, index: int) -> Array:
 	for i in list.size():
 		if i != index:
 			others.append(str(list[i].key))
-	var tier := int(list[index].get("tier", 1))
+	var tier := int(list[index].get("tier", T.MAX_TIER if is_qiyin(item) else 1))
 	var slot := XTianqiAffixRoll.slot_key(item)
 	var q := "shenhua" if is_qiyin(item) else XTianqiAffixRoll.quality_key(item)
 	var group := "fabao" if XTianqiAffixRoll.general_artifact(item) else T.slot_group(slot)

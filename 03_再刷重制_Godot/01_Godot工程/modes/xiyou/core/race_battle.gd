@@ -618,8 +618,14 @@ static func on_death(t) -> void:
 			s.counter = null
 
 
+## T826（D463）：天启篇移除人族九九六再动并换成等价伤害（false＝天启篇人族不再触发九九六，改为独立主动伤害 +human_rate_of；西游档恒不受影响）
+static var TIANQI_HUMAN_996 := false
+
+
 ## 人族九九六（OTB makeActionOrders 包装）：每回合每名出战角色掷一次，中了就在本回合顺序里它最后一次之后再插一次
 static func human_extra(logic, a) -> bool:
+	if not TIANQI_HUMAN_996 and tianqi_3d_on():
+		return false
 	var s := state(logic, a)
 	var r := turn(logic)
 	if int(s.humanTurn) != r:
@@ -696,6 +702,8 @@ static func capture(item: Dictionary, a: XBattler, b: XBattler, options: Diction
 		out.tianqi3d = true
 		out.demonBase = demon_base_rate_of(a)
 		out.demonBlood = demon_blood_rate_of(a)
+		if int(d.race) == 2 and not TIANQI_HUMAN_996:
+			out.humanDmg = human_rate_of(a)
 	out.divine = bool(r.divine) if r != null else (s == null or int(s.godTurn) != turn(logic))
 	out.blood = r != null and bool(r.blood)
 	out.weapon = weapon_matches(a, item)
@@ -718,6 +726,8 @@ static func _capture_power(item: Dictionary, a, b, options: Dictionary, p: Dicti
 		out.tianqi3d = true
 		out.demonBase = demon_base_rate_of(a)
 		out.demonBlood = demon_blood_rate_of(a)
+		if int(d.race) == 2 and not TIANQI_HUMAN_996:
+			out.humanDmg = human_rate_of(a)
 	return out
 
 
@@ -817,6 +827,8 @@ static func build(context: Dictionary, frame: Dictionary) -> Dictionary:
 				ops.append(_op("magicalDefenseRate", 1.0 - q / 2.0))
 	if heal:
 		return {"ops": ops}
+	if race == 2 and t3d and float(f.get("humanDmg", 0.0)) > 0.0:
+		ops.append(_op("finalMultiplier", 1.0 + float(f.humanDmg)))
 	if race == 3:
 		if t3d:
 			var base_p := float(f.get("demonBase", q * 2.0 / 3.0))

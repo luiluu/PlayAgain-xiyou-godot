@@ -1505,7 +1505,10 @@ static func ai_profile(a, rec: Dictionary) -> Dictionary:
 		var logic = XAlienBattle.active_logic()
 		var active: bool = _ai_awake(a) and not (id == GATHER and logic != null and _ai_gather(logic, a) == a)
 		if int(d.key) == 12:
-			mult *= 3.0 if active else (1.0 if int(d.clone_round) == round else 2.0)
+			if XTianqiLedger.uncap_actions_on():
+				mult *= 1.0 if int(d.clone_round) == round else (2.0 if active else 1.5)
+			else:
+				mult *= 3.0 if active else (1.0 if int(d.clone_round) == round else 2.0)
 		if int(d.key) == 13 and active:
 			mult *= 2.0
 	p.multiplier = mult

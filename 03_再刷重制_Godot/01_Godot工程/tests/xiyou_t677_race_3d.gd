@@ -293,13 +293,18 @@ func _test_3_seven_races_exact_values() -> void:
 		and _near(yao_hi_mul, 1.075) and _near(yao_lo_mul, 1.15),
 		{"defIgnore": yao_di, "hi": yao_hi_mul, "lo": yao_lo_mul})
 
-	# [2] 人族 7 阶：八项 ×1.03、毒鸡汤整数 7%、九九六概率整数 7%（连乘期望 1.07×1.07=1.1449 ≤ 1.15）
+	# [2] 人族 7 阶：八项 ×1.03、毒鸡汤整数 7%、T826 去九九六改主动伤害独立 +7%（连乘期望 1.07×1.07=1.1449 ≤ 1.15）
 	_set_race(s, a, -1, 1)
 	var base_atk := a.param(2)
 	_set_race(s, a, 2, 7)
 	var human_atk := a.param(2)
 	var hq := XRaceBattle.human_rate_of(a)
 	XRaceBattle.start(lg)
+	var h_no996 := not XRaceBattle.human_extra(lg, a)
+	var hf := XRaceBattle.capture(sk_phys, a, e, {})
+	var hops: Array = XRaceBattle.build({"facts": {"race": hf}, "item": sk_phys}, {"kind": "normal", "mode": "physical"}).ops
+	var h_mul_list := hops.filter(func(o): return o.field == "finalMultiplier")
+	var h_mul := float(h_mul_list[0].value) if not h_mul_list.is_empty() else 0.0
 	e.hp = e.mhp
 	XRaceBattle.begin(lg, a, sk_phys, [e], [])
 	var h_mark := XRaceBattle.before_hp(lg, a, sk_phys, e)
@@ -313,8 +318,9 @@ func _test_3_seven_races_exact_values() -> void:
 	_check("t3_human_param_103_and_rate_7",
 		_near(human_atk, XRaceBattle.js_round(base_atk * 1.03))
 		and _near(hq, 0.07) and (1.0 + hq) * (1.0 + hq) <= 1.15 + 1e-9
+		and h_no996 and _near(h_mul, 1.07)
 		and h_dealt > 0.0 and _near(h_poison_amt, h_dealt * 0.07, 1e-3),
-		{"base_atk": base_atk, "human_atk": human_atk, "hq": hq, "dealt": h_dealt, "poison_amt": h_poison_amt})
+		{"base_atk": base_atk, "human_atk": human_atk, "hq": hq, "no996": h_no996, "h_mul": h_mul, "dealt": h_dealt, "poison_amt": h_poison_amt})
 
 	# [3] 魔族 1～7 阶：常驻+血契每阶单次 ≤1.15，爆伤 +q/2（7 阶 +0.075）
 	var demon_all_ok := true
@@ -484,7 +490,7 @@ func _test_5_menu_effects_text() -> void:
 		not all_txt.contains("独立乘区") and not all_txt.contains("同乘区")
 		and god7.contains("+15%") and god7.contains("7.5%")
 		and yao7.contains("15%") and yao7.contains("+7.5%") and yao7.contains("猎物生命不高于30%")
-		and hum7.contains("+3%") and hum7.contains("每回合7%概率") and hum7.contains("有效主动伤害的7%")
+		and hum7.contains("+3%") and hum7.contains("主动伤害+7%") and hum7.contains("有效主动伤害的7%")
 		and dem7.contains("+10%") and dem7.contains("物理伤害再+5%（合计+15%）") and dem7.contains("暴击伤害+7.5%")
 		and gho7.contains("最大魔法值+20%") and gho7.contains("-10%") and gho7.contains("15%残响")
 		and lin7.contains("武器本体正向属性+10%") and lin7.contains("+15%")

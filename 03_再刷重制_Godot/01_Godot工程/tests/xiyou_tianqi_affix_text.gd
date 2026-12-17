@@ -129,7 +129,8 @@ func _run() -> void:
 	for c in [
 		["物攻四阶极", X.line("atk", 4, "perfect"), "极·物攻 +8%"],
 		["终伤四阶上品", X.line("final_damage", 4, "fine"), "上品·伤害加成 +12%"],
-		["再动四阶极", X.line("reaction", 4, "perfect"), "极·〔稀有〕每回合有 20% 概率多行动一次"],
+		["再动四阶极", X.line("reaction", 4, "perfect"), "极·〔稀有〕每回合有 15% 概率多行动一次"],
+		["再释放四阶极", X.line("recast", 4, "perfect"), "极·〔稀有〕技能放完后 15% 概率再放一次"],
 		["全能光环四阶极", X.line("aura_versatile", 4, "perfect"), "极·全队·八项属性 +6%"],
 		["连击", X.line("combo", 4, "perfect"), "〔稀有〕攻击次数 +1"],
 		["暴怒四阶普通", X.line("aura_fury", 4, "normal"), "全队·暴击率 +3%，爆伤 +6%"],
