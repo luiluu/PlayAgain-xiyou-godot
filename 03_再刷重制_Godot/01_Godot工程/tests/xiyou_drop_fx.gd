@@ -155,14 +155,29 @@ func _run() -> void:
 			stones_bad.append([sid, ct])
 	check("p2_5_p2_6_all_6_advance_stones_locked_tier1", stones_bad.is_empty(), stones_bad)
 
-	# 3. 装备分档（圣诞／洪荒／7997／7998／元素之王／原版 dh 装备／显式锁档）
+	# 3. 装备分档（圣诞／洪荒／7997／7998／元素之王／原版 dh 装备／显式锁档；T831 D462 最高档只留 4 件）
 	check("tier_xmas_elk_1", XDropFx.classify(elk, s) == 1)
 	check("tier_xmas_tree_2", XDropFx.classify(tree, s) == 2)
-	check("tier_elem_king_3", XDropFx.classify(elem_king, s) == 3)
+	check("tier_elem_king_4", XDropFx.classify(elem_king, s) == 4, XDropFx.classify(elem_king, s))
 	check("tier_xmas_spirit_4", XDropFx.classify(spirit, s) == 4)
 	var white_horse := XDB.rec("Armors", 4483).duplicate()
 	white_horse["kind"] = "armor"; white_horse["base"] = 4483
-	check("tier_honghuang_white_horse_4", XDropFx.classify(white_horse, s) == 4, XDropFx.classify(white_horse, s))
+	var angel_hh := XDB.rec("Armors", 4484).duplicate()
+	angel_hh["kind"] = "armor"; angel_hh["base"] = 4484
+	var starlight_hh := XDB.rec("Armors", 4485).duplicate()
+	starlight_hh["kind"] = "armor"; starlight_hh["base"] = 4485
+	var sifeng_hh := XDB.rec("Armors", 4486).duplicate()
+	sifeng_hh["kind"] = "armor"; sifeng_hh["base"] = 4486
+	check("tier_honghuang_white_horse_3", XDropFx.classify(white_horse, s) == 3, XDropFx.classify(white_horse, s))
+	check("tier_honghuang_starlight_3", XDropFx.classify(starlight_hh, s) == 3, XDropFx.classify(starlight_hh, s))
+	check("tier_honghuang_angel_4", XDropFx.classify(angel_hh, s) == 4, XDropFx.classify(angel_hh, s))
+	check("tier_honghuang_sifeng_4", XDropFx.classify(sifeng_hh, s) == 4, XDropFx.classify(sifeng_hh, s))
+	var t4_keys := []
+	for k in classic_tiers:
+		if int(classic_tiers[k]) >= 4:
+			t4_keys.append(str(k))
+	t4_keys.sort()
+	check("t831_tier4_exact_four", t4_keys == ["armor:4484", "armor:4486", "armor:8013", "armor:8215"], t4_keys)
 	var unicorn := XDB.rec("Armors", 7997).duplicate()
 	unicorn["kind"] = "armor"; unicorn["base"] = 7997
 	var sifeng := XDB.rec("Armors", 7998).duplicate()
@@ -389,11 +404,11 @@ func _run() -> void:
 	XDropFx.reset_runtime()
 	XDropFx.begin_batch("treasure")
 	var sp1 := spirit.duplicate(); sp1["instanceId"] = "xg:9001"
-	var wh1 := white_horse.duplicate(); wh1["instanceId"] = "xg:9002"
+	var sf1 := sifeng_hh.duplicate(); sf1["instanceId"] = "xg:9002"
 	var tr1 := tree.duplicate(); tr1["instanceId"] = "xg:9003"
 	XDropFx.on_state_gear_gain(s, tr1)
 	XDropFx.on_state_gear_gain(s, sp1)
-	XDropFx.on_state_gear_gain(s, wh1)
+	XDropFx.on_state_gear_gain(s, sf1)
 	check("batch_silent_during_run", XDropFx.history.is_empty() and not fx._active)
 	XDropFx.end_batch(s)
 	check("batch_ends_single_best_hold_once",
@@ -500,7 +515,7 @@ func _run() -> void:
 	# 11b-3) 第 3 档（battle_victory）：到 0.40s 后 ESC 依然归下层；未到 0.40s 不拦点屏
 	XDropFx.reset_runtime()
 	probe.reset()
-	fx._start_presentation(3, elem_king, [], 0, "battle_victory")
+	fx._start_presentation(3, white_horse, [], 0, "battle_victory")
 	fx._t = 0.10
 	var t3_early := InputEventScreenTouch.new()
 	t3_early.pressed = true
@@ -523,7 +538,7 @@ func _run() -> void:
 	# 11b-4) R3（P2-R2-1）：非 battle_victory 来源（direct／treasure／craft）拿到第 2、3 档，一律不拦任何输入，自己播完
 	var non_victory_ok := true
 	var non_victory_detail := []
-	for nv_case in [[2, tree, "direct"], [3, elem_king, "direct"], [2, tree, "treasure"], [3, elem_king, "craft"]]:
+	for nv_case in [[2, tree, "direct"], [3, white_horse, "direct"], [2, tree, "treasure"], [3, white_horse, "craft"]]:
 		XDropFx.reset_runtime()
 		probe.reset()
 		fx._start_presentation(int(nv_case[0]), nv_case[1], [], 0, str(nv_case[2]))
@@ -566,7 +581,7 @@ func _run() -> void:
 	XGearSearch.reset_session()
 	var gs_state := XState.new_game(3, 1, [8, 9, 10])
 	gs_state.gear.clear()
-	gs_state.gain_gear("armor", 8013, 1)  # 第 3 档元素之王的赐福 → _queue_direct → direct 演出
+	gs_state.gain_gear("armor", 4483, 1)  # 第 3 档白马·洪荒 → _queue_direct → direct 演出
 	var gs_page := XItemScene.new()
 	add_child(gs_page)
 	await _frames(2)
@@ -640,7 +655,7 @@ func _run() -> void:
 	# 第 3 档（battle_victory）：同上，真实点按跳过吃净模拟鼠标左键＋index 0 触屏按下，不开 180ms 窗口，后续第二次新点按正常透传
 	XDropFx.reset_runtime()
 	probe.reset()
-	fx._start_presentation(3, elem_king, [], 0, "battle_victory")
+	fx._start_presentation(3, white_horse, [], 0, "battle_victory")
 	fx._t = 0.50
 	var emu_t3_down := InputEventScreenTouch.new()
 	emu_t3_down.index = 0
@@ -710,7 +725,7 @@ func _run() -> void:
 	var ok_pos: Vector2 = (tc.rects.get("ok", Rect2(1030, 520, 120, 120)) as Rect2).get_center()
 	var tc_ok := tc.hit(ok_pos) == "ok"
 	var tc_detail := [tc_ok, ok_pos, tc.hit(ok_pos)]
-	for tc_case in [[2, tree, 0.35, "battle_victory"], [3, elem_king, 0.50, "battle_victory"], [4, spirit, 1.85, "battle_victory"]]:
+	for tc_case in [[2, tree, 0.35, "battle_victory"], [3, white_horse, 0.50, "battle_victory"], [4, spirit, 1.85, "battle_victory"]]:
 		XDropFx.reset_runtime()
 		tc.release_all()
 		probe.reset()
@@ -760,7 +775,7 @@ func _run() -> void:
 	fx.confirm_dismiss()
 	# 模拟 0.2 秒回升半路（-15.8 dB）紧接着又触发第 4 档
 	AudioServer.set_bus_volume_db(bgm_idx, base_db - 7.8)
-	fx._start_presentation(4, white_horse, [], 0, "craft")
+	fx._start_presentation(4, elem_king, [], 0, "craft")
 	var duck2 := AudioServer.get_bus_volume_db(bgm_idx)
 	check("p2_3_bgm_duck_never_compounds_on_mid_restore",
 		absf(duck1 - (base_db - 12.0)) < 0.05 and absf(duck2 - (base_db - 12.0)) < 0.05,
@@ -864,7 +879,7 @@ func _run_screenshots() -> void:
 	var items := {
 		1: {"kind": "armor", "base": XXmas.ARMOR_MOUNT_ELK, "id": XXmas.ARMOR_MOUNT_ELK, "etypeId": 16, "name": "圣冬麋鹿", "iconIndex": XXmasGear.ICON_BASE + 32},
 		2: {"kind": "weapon", "base": XXmas.WEAPON_TREE, "id": XXmas.WEAPON_TREE, "etypeId": 1, "wtypeId": 3, "name": "天灾圣诞树", "iconIndex": XXmasGear.ICON_BASE + 1},
-		3: {"kind": "armor", "base": 8013, "id": 8013, "etypeId": 9, "name": "元素之王的赐福", "iconIndex": XElementalKing.ICON},
+		3: {"kind": "armor", "base": 4483, "id": 4483, "etypeId": 16, "name": "白马·洪荒", "iconIndex": int(XDB.rec("Armors", 4483).get("iconIndex", 1))},
 		4: {"kind": "armor", "base": XXmas.ARMOR_MOUNT_SPIRIT, "id": XXmas.ARMOR_MOUNT_SPIRIT, "etypeId": 16, "name": "圣冬雪夜灵影", "iconIndex": XXmasGear.ICON_BASE + 35},
 	}
 
