@@ -198,8 +198,70 @@ static func fx_all(a, code: String) -> Array:
 			seen_keys[k] = true
 			for f in weapon(k).get("effects", []):
 				if str(f.code) == code:
-					out.append(f)
+					out.append(_t838_fx(k, f))
 	return out
+
+
+## T838（D469，Kyo 12-17 事项 73；T687 二次复量第 7 件）：斩风「攻击次数 +1」多打的那一下只打一半（damage_ops 2b）；
+## 钝锋暴击率转增伤上限 +25% → +15%（灰印里不再压过七印太刀）。其余破印兵器不动（沉铁剑同名效果照旧 25）。
+## false＝回退（说明读档时按开关重写，refresh_desc）
+static var T838_TUNE := true
+const T838_FX := {"dunfeng": {"crit_to_dmg": {"max": 15}}}
+const T838_HALF := 0.5
+const T838_DESC := {
+	"zhanfeng": ["攻击次数 +1（装备攻次合计上限 +1）", "攻击次数 +1，多打的这一下伤害减半（装备攻次合计上限 +1）"],
+	"dunfeng": ["每 10% 暴击率转为 3% 伤害，上限 +25%", "每 10% 暴击率转为 3% 伤害，上限 +15%"],
+}
+
+
+static func _t838_fx(k: String, f: Dictionary) -> Dictionary:
+	if not T838_TUNE or not T838_FX.has(k) or not (T838_FX[k] as Dictionary).has(str(f.code)):
+		return f
+	var d := f.duplicate(true)
+	d.merge(T838_FX[k][str(f.code)], true)
+	return d
+
+
+## 兵器说明（固有特效那几行）：按 T838 开关换掉斩风、钝锋那一句
+static func desc_of(w: Dictionary) -> String:
+	var d := str(w.get("desc", ""))
+	var row = T838_DESC.get(str(w.get("key", "")))
+	return d.replace(str(row[0]), str(row[1])) if T838_TUNE and row is Array else d
+
+
+## T838：读档后（XTianqiSave.after_load）把背包里、身上的斩风、钝锋说明里那一句按开关换成当前的（词条行不动）；只启封档，幂等。返回改了几件
+static func refresh_desc(s: XState) -> int:
+	if s == null or not on(s):
+		return 0
+	var items: Array = s.gear.duplicate()
+	for id in s.actors:
+		items.append_array(s.actors[id].raw_equip_list())
+	var n := 0
+	for e in items:
+		if not e is Dictionary or not e.has(FIELD):
+			continue
+		var row = T838_DESC.get(str(mark_of(e).get("key", "")))
+		if not row is Array:
+			continue
+		var from := str(row[0]) if T838_TUNE else str(row[1])
+		var to := str(row[1]) if T838_TUNE else str(row[0])
+		var hit := false
+		for k in ["description", "tianqi_desc_base"]:
+			if e.has(k) and str(e[k]).contains(from):
+				e[k] = str(e[k]).replace(from, to)
+				hit = true
+		if hit:
+			n += 1
+	return n
+
+
+## 斩风的「攻击次数 +1」这会儿真加上了（装备攻次合计上限没被别的占满）
+static func _zhanfeng_adds(a) -> bool:
+	if not XTianqiLedger.equip_hits_on() or int(fx(a, "attack_times").get("value", 0)) <= 0:
+		return false
+	var gear := float(XTianqiLedger._attack_times_split(a)[0])
+	var without := clampi(floori(gear + XTianqiAffixBattle.attack_times(a)), 0, XTianqiLedger.EQUIP_EXTRA_HITS_CAP)
+	return XTianqiLedger._cap_equip_hits(a, gear) > without
 
 
 static func has(a, code: String) -> bool:
@@ -246,7 +308,7 @@ static func _dress(item: Dictionary, w: Dictionary, stage: String) -> void:
 	item.meta["req_level"] = str(int(st.level))
 	item.meta["quality"] = str(int(st.quality))
 	item.name = _stage_name(w, stage)
-	item.description = str(w.get("desc", ""))
+	item.description = desc_of(w)
 	if item.has("tianqi_desc_base"):
 		item["tianqi_desc_base"] = item.description
 
@@ -1451,6 +1513,10 @@ static func damage_ops(item: Dictionary, a, b) -> Array:
 	var combo := fx(a, "turn_hits_skill_dmg")
 	if not combo.is_empty() and _boosts(a, item):
 		ops.append({"op": "add", "field": "normalAdd", "value": float(combo.value) / 100.0})
+	# 2b) T838：斩风攻击次数 +1 多打的那一下（主动普攻的末段）只打一半
+	if T838_TUNE and own and not f.is_empty() and a.is_attack(item) and int(f.planned_hits) > 1 \
+			and int(f.hit_count) == int(f.planned_hits) - 1 and _zhanfeng_adds(a):
+		ops.append({"op": "mul", "field": "finalMultiplier", "value": T838_HALF})
 	# 3) 掠影刃：急影层数 → ③池
 	var sf := fx(a, "shadow_stack")
 	if not sf.is_empty() and logic != null and logic.has_meta(META) and _store(logic).units.has(a):

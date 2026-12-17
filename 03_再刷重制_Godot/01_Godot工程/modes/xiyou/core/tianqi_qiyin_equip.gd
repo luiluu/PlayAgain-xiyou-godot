@@ -281,17 +281,21 @@ static func describe(item: Dictionary) -> void:
 	else:
 		var sc := XTianqiQiyinGear.school(seal)
 		lines.append("%s「%s」" % [str(n.kind_weapon), str(sc.get("name", ""))])
+		var zg_mark := seal == "hong" and str(m.get("key", "")) == XTianqiQiyinEffects.ZHIGE_KEY  # T838：止戈卡面按改过的效果写
 		for fx in sc.get("mark", []):
-			lines.append(str(n.school_mark) % XTianqiQiyinArt.fx_text(fx))
+			var f2: Dictionary = XTianqiQiyinEffects.zhige_fx(fx) if zg_mark else fx
+			if not f2.is_empty():
+				lines.append(str(n.school_mark) % XTianqiQiyinArt.fx_text(f2))
 		if bool(m.get("true_seal", false)):
 			for fx in sc.get("true_extra", []):
 				lines.append(str(n.true_extra) % XTianqiQiyinArt.fx_text(fx))
-		for fx in XTianqiQiyinGear.weapon(str(m.get("key", ""))).get("effects", []):
+		var wkey := str(m.get("key", ""))
+		for fx in XTianqiQiyinGear.weapon(wkey).get("effects", []):
 			if str(fx.get("code", "")) != "random_unique":
-				lines.append(str(n.unique) % XTianqiQiyinArt.fx_text(fx))
+				lines.append(str(n.unique) % XTianqiQiyinArt.fx_text(XTianqiQiyinEffects.zhige_fx(fx) if wkey == XTianqiQiyinEffects.ZHIGE_KEY else fx))
 		if str(m.get("unique", "")) != "":
 			for fx in XTianqiQiyinGear.weapon(str(m.unique)).get("effects", []):
-				lines.append(str(n.engraved) % XTianqiQiyinArt.fx_text(fx))
+				lines.append(str(n.engraved) % XTianqiQiyinArt.fx_text(XTianqiQiyinEffects.zhige_fx(fx) if str(m.unique) == XTianqiQiyinEffects.ZHIGE_KEY else fx))
 	for a in m.get("affixes", []):
 		lines.append(affix_line(a))
 	item.description = "\n".join(PackedStringArray(lines))
@@ -299,6 +303,29 @@ static func describe(item: Dictionary) -> void:
 
 static func affix_line(a: Dictionary) -> String:
 	return XTianqiAffixText.entry_line(a, 4)
+
+
+## T838：读档后（XTianqiSave.after_load）把背包里、身上的止戈（含不立文字刻了止戈的）按当前开关重写说明；只启封档，幂等。返回重写了几件
+static func refresh_zhige(s: XState) -> int:
+	if s == null or not XTianqi.active(s):
+		return 0
+	var items: Array = s.gear.duplicate()
+	for id in s.actors:
+		items.append_array(s.actors[id].raw_equip_list())
+	var n := 0
+	for e in items:
+		if not e is Dictionary:
+			continue
+		var m := XTianqiQiyinEffects.mark_of(e)
+		if str(m.get("kind", "")) != "weapon":
+			continue
+		if str(m.get("key", "")) != XTianqiQiyinEffects.ZHIGE_KEY and str(m.get("unique", "")) != XTianqiQiyinEffects.ZHIGE_KEY:
+			continue
+		var before := str(e.get("description", ""))
+		describe(e)
+		if str(e.description) != before:
+			n += 1
+	return n
 
 
 # ---- 背包 ----
