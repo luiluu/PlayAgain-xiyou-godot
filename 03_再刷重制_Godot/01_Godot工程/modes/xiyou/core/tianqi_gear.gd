@@ -1489,7 +1489,7 @@ static func elem_amp_view(item):
 	var src_note := str(item.get("note", ""))
 	var fin := armor_final_on() and kind == "armor" and sp.get("final") is Dictionary and plain_armor(item)
 	if fin:
-		sp = sp.final  # T532 终态：防具单件重排（ARMOR_FINAL，默认关，待 Kyo 定）
+		sp = sp.final  # T532 终态：防具单件重排（ARMOR_FINAL；T838 D468 起默认开，单件 1%～3%）
 	var amp: Dictionary = sp.get("amp", {})
 	var ckey := "%s:%d%s" % [kind, base_id, ":f" if fin else ""]
 	var c = _elem_amp_views.get(ckey)

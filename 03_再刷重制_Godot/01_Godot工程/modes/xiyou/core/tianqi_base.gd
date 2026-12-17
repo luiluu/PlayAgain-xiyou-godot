@@ -63,10 +63,10 @@ static var TUNE_T645 := true
 ## T783（D344，Kyo 12-09）：启封必中稀有化覆盖层（skill_rework.json 的 tune.T783：对敌主动技归位物/魔 hit_type=1/2、
 ## 按档白名单 certain_hit=true 走 XBattleLogic.certain_hit、21 个必中被动改命中 +15%～25%、卡面同步）。false＋XTianqiSkills.reload_table() 回退。
 static var TUNE_T783 := true
-## T838（D469，Kyo 12-17 事项 73）：启封复量收高覆盖层（skill_rework.json 的 tune.T838A：诛仙本体物攻倍率 ×3→×1.25（traits_set）、
-## 惠惠、希格雯、桑克莱、涅斐莉、窃格瓦拉主招系数；咩咩子破棘灭尽旋 ×0.7 在 XTianqiMiemiezi 读同一开关）。false＋XTianqiSkills.reload_table() 回退
+## T838（D469，Kyo 12-17 事项 73）：启封复量收高覆盖层（skill_rework.json 的 tune.T838A：诛仙本体物攻倍率 ×3→×1.5（traits_set）、
+## 惠惠三招、希格雯、桑克莱、涅斐莉、窃格瓦拉主招系数；咩咩子破棘灭尽旋 ×0.7 在 XTianqiMiemiezi 读同一开关）。false＋XTianqiSkills.reload_table() 回退
 static var TUNE_T838A := true
-## T838（D470）：钟离、谷雨按生命算的伤害压到 225 万以下的覆盖层（tune.T838B；护盾、治疗、储备上限不动）。false＋reload_table() 回退
+## T838（D470）：钟离（天星·陨、地心·岩脊）、谷雨按生命算的伤害压到 225 万以下的覆盖层（tune.T838B；护盾、治疗、储备上限不动）。false＋reload_table() 回退
 static var TUNE_T838B := true
 ## T783（D344，Kyo 12-09）：8 名角色代码常驻 sure()（拳一、渡鸦、米拉、黄泉、镜流、云裳、谷雨对敌招、流萤）在启封按配额收紧，
 ## 保留谷雨治疗必中与不暴击、米拉/渡鸦暴击与伤钩、五条悟领域、哈基米必中剑段；false＝回退到原版代码常驻必中。
