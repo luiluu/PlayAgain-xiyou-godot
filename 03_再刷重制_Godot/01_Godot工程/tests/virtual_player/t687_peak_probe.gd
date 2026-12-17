@@ -52,3 +52,23 @@ func _measure_lianyu(s: XState, a: XActor, tier: String) -> Dictionary:
 	if not best.is_empty():
 		best["raw_fallback"] = true
 	return best
+
+
+
+## T687 R1 两个补量参数（缺省都不生效，原量数逐字不变）：
+## --mat-weapon：能拿法杖／书的人一律发法杖（没有法杖发书）。原来的挑法按「穿装备前物攻、魔攻哪个高」选，有些人主招吃魔攻却被发了物攻武器。
+## --staff-180：只在本进程内存里让 180 五条悟的职业能拿法杖（职业照 172 宿傩复制，武器类只有匕首、太刀）。
+func _weapon_for(a: XActor) -> String:
+	var args := OS.get_cmdline_user_args()
+	if int(a.actor_id) == XGojo.ACTOR and args.has("--staff-180"):
+		var c: Dictionary = XDB.rec("Classes", XGojo.CLASS)
+		if not c.traits.any(func(x): return int(x.code) == 51 and int(x.dataId) == 6):
+			c.traits.append({"code": 51, "dataId": 6, "value": 0})
+			a.param_mark_dirty()
+	if args.has("--mat-weapon"):
+		var wt := a.traits_set(51)
+		for k in ["staff", "book"]:
+			for x in XTianqiQiyinGear.weapon_types():
+				if str(x.get("key", "")) == k and wt.has(int(x.get("wtype_id", -1))):
+					return k
+	return super._weapon_for(a)

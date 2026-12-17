@@ -281,7 +281,7 @@ for f in sorted(glob.glob(os.path.join(HERE, '拆顶木桩/p*.json'))):
 if FD:
     TIER = {x['a']: x['tier'] for x in rowsA}
     p('\n## F 全角色单人木桩·养成叠满（套装＋符文之语＋宝珠＋3C；证道 75 级 31 层 12 回合；同种子只切 CAP_NINE）\n')
-    p('每次出手平均伤害（显示值）。r ＝ 拆顶 ÷ 旧顶，同种子配对后取中位。\n')
+    p('每回合平均伤害（显示值，总伤 ÷ 回合数，没除以出手次数；同一人同种子出手次数不变，所以 r 就是单次伤害的增幅）。r ＝ 拆顶 ÷ 旧顶，同种子配对后取中位。\n')
     rows = []
     for d in FD:
         rr = [u / c for u, c in zip(d['uncap'], d['cap']) if c]

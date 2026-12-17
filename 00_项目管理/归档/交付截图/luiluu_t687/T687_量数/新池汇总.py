@@ -16,7 +16,7 @@ def logcases(f):
         k=(l['f']); seen.setdefault(k,[]).append(l)
     for fl,ls in seen.items():
         per=3 if fl in('31','32','33','34') else 12
-        for i,l in enumerate(ls): out.append(dict(f=fl,team=i//per,s=int(l['s']),line=l['line'],state=l['state'],turns=int(l['turns']),aborted=False))
+        for i,l in enumerate(ls): out.append(dict(f=fl,team=i//per,s=int(l['s']),line=l['line'],state=l['state'],turns=int(l['turns']),aborted=l['state']=='aborted'))
     return out
 data={}; teams={}
 for t in 'XB':
