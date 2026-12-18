@@ -26,7 +26,7 @@ const KIND_BRANCH := "branch"
 const ROOT_PHASE2 := 9710
 const TOP_PHASE2 := 9711
 # 非洪荒的生命面板系数。保留双攻、双防、敏捷和幸运的原倍率。
-const NON_HONGHUANG_HP_RATE := [120.0, 39.0, 3.8]
+const NON_HONGHUANG_HP_RATE := [4.0, 1.3, 1.05]
 
 ## 树顶冻枝：每只的最大生命＝本档古树最大生命×此比例（数值待实测，交付单列「要 Kyo 过目」）。
 ## 表里的面板按原守层者基础值×比例；开战时（battle_setup）再按古树实战最大生命（含难度倍率、人数增益等）补到同一比例（R1 P2-3）
