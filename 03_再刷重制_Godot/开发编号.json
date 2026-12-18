@@ -1,13 +1,13 @@
 {
   "projectId": "kyo.godot_remake",
   "scope": "独立 Godot 工程开发修订；不替代现有西游 MOD 更新编号",
-  "current": "dev.1087",
-  "sequence": 1087,
-  "next": "dev.1088",
-  "nextSequence": 1088,
+  "current": "dev.1088",
+  "sequence": 1088,
+  "next": "dev.1089",
+  "nextSequence": 1089,
   "releaseVersion": null,
   "publicReleaseCreated": false,
-  "currentChange": "batch/qifeng-1217a（T831 稀有掉落特效分档微调＋T828 装备候选列表列宽自适应＋T829 重复编号天衣防吞件 R1）",
+  "currentChange": "batch/xmas-1218（T843 圣诞树六场首领补回守关机制与天灾加厚，D475）",
   "runtimeVersionFile": "01_Godot工程/content/build_info.json",
   "legacyModVersionUnchanged": "v0.04"
 }
