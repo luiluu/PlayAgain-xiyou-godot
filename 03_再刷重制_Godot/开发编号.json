@@ -1,13 +1,13 @@
 {
   "projectId": "kyo.godot_remake",
   "scope": "独立 Godot 工程开发修订；不替代现有西游 MOD 更新编号",
-  "current": "dev.903",
-  "sequence": 903,
-  "next": "dev.904",
-  "nextSequence": 904,
+  "current": "dev.904",
+  "sequence": 904,
+  "next": "dev.905",
+  "nextSequence": 905,
   "releaseVersion": null,
   "publicReleaseCreated": false,
-  "currentChange": "v0.06.01 圣诞活动补丁（T795 科学计数法＋圣诞活动全套 T796～T814＋星级仓库 T810＋卡顿优化 T811／T813）",
+  "currentChange": "v0.06.02 补丁（T823 稀有掉落像素特效＋T831 分档微调＋T828 装备列表列宽自适应＋T829 云裳天衣防误删＋T843 圣诞首领加强＋T824 403 快切）",
   "runtimeVersionFile": "01_Godot工程/content/build_info.json",
   "legacyModVersionUnchanged": "v0.04"
 }
