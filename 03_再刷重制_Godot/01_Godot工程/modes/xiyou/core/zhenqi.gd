@@ -394,7 +394,7 @@ static func battle_setup(s: XState, troop_id: int) -> void:
 	battle = {"troopId": troop_id, "trial": trial, "scaled": scaled, "route": r, "guardianFloor": 0 if not trial.is_empty() else gf, "standInFloor": sf, "floor": f, "comp": comp_for(r.key, f), "ovf": {}}
 	var xmas_floor := XXmasTrial.compensation_floor(s, troop_id)
 	if xmas_floor > 0:
-		battle["reward_floor"] = f  # 活动普通胜场的真气奖励仍按原来的进度层结算
+		battle["xmas_reward_floor"] = f  # 活动普通胜场的真气奖励仍按原来的进度层结算
 		battle["floor"] = xmas_floor
 		battle["comp"] = comp_for(r.key, xmas_floor)
 	for a in s.members():
@@ -476,9 +476,11 @@ static func on_victory(s: XState, actors: Array, enemies: Array) -> Array:
 		return []  # 天启篇烙印开着：真气不再涨，打赢后的烙印由 XTianqiBrand.settle 结算（BattleLogic.grant）
 	# 替身守层者（STAND_IN_FIRSTS）与正牌同口径：首通＋每胜，不再算 Boss 奖励
 	var gfl := int(b.guardianFloor) if int(b.guardianFloor) else int(b.get("standInFloor", 0))
-	var boss := gfl == 0 and enemies.any(func(e): return is_boss_enemy(e))
+	# 圣诞入魔形态照原记录失去战斗用 Boss 标记，仍是同一场圣诞首领胜场。
+	var xmas_boss := b.has("xmas_reward_floor")
+	var boss := gfl == 0 and (xmas_boss or enemies.any(func(e): return is_boss_enemy(e)))
 	var c := int(b.route.coef)
-	var f := gfl if gfl else int(b.get("reward_floor", b.floor))
+	var f := gfl if gfl else int(b.get("xmas_reward_floor", b.floor))
 	var lines := []
 	var out := []
 	for a in actors:
