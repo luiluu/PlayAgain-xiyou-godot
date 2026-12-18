@@ -27,9 +27,9 @@ const GIFT_VAR := 842
 const ROOT_PHASE2 := 9710
 const TOP_PHASE2 := 9711
 # 非洪荒的生命面板系数（只乘一阶段）。保留双攻、双防、敏捷和幸运的原倍率；洪荒存档不乘。
-const NON_HONGHUANG_HP_RATE := [24.0, 4.0, 1.05]
+const NON_HONGHUANG_HP_RATE := [130.0, 36.0, 8.0]
 # 第三档入魔（538 镜像）后的生命系数，单独调（协调 12-18 定）：目标是普通天灾毕业队入魔后能打完。洪荒存档按原 30 层口径为 1。
-const NON_HONGHUANG_PHASE2_HP_RATE := 1.0
+const NON_HONGHUANG_PHASE2_HP_RATE := 0.22
 # 见面礼口径（协调 12-18 定）：大厅里变量 842 是玩家早年在 30 层交没交礼的陈旧值，圣诞场不读它，固定当作已交礼，开场只走天道领域*伪。
 
 ## 树顶冻枝：每只的最大生命＝本档古树最大生命×此比例（数值待实测，交付单列「要 Kyo 过目」）。
