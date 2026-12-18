@@ -1,6 +1,6 @@
 extends Node
 ## T838（D468～D471，Kyo 12-17 事项 73／94）：启封复量调整专项。
-## 一、收高 T838A：诛仙物攻倍率 ×3→×1.5、惠惠／希格雯／桑克莱／涅斐莉／窃格瓦拉主招系数、咩咩子破棘灭尽旋 ×0.7；
+## 一、收高 T838A：诛仙物攻倍率 ×3→×1.6、惠惠／希格雯／桑克莱／涅斐莉／窃格瓦拉主招系数、咩咩子破棘灭尽旋 ×0.7；
 ##     开关只改这几招，技能表里别的招一个不动。
 ## 二、生命算伤 T838B：钟离天星·陨、谷雨储备终结；钟离、谷雨的护盾、治疗、储备等其余招与参数不动。
 ## 三、原版装备元素上限 +30%（EQUIP_ELEM_CAP）。
@@ -116,7 +116,7 @@ func _skills() -> void:
 	XTianqiBase.TUNE_T838A = true
 	XTianqiBase.TUNE_T838B = true
 	XTianqiSkills.reload_table()
-	_check("a.values_on", on_vals.slice(0, 5) == [2.0, 0.07, 0.7, 2.5, 2.25] and _coef(10006) == 3.0 and _coef(10007) == 2.5, on_vals)
+	_check("a.values_on", on_vals.slice(0, 5) == [2.0, 0.07, 0.7, 2.5, 2.4] and _coef(10006) == 3.0 and _coef(10007) == 2.5, on_vals)
 	_check("a.values_off", off_a_vals == [4.0, 0.1, 0.9, 3.0, 3.0], off_a_vals)
 	_check("a.only_five_skills", _diff(on, off_a) == _sorted(A_SKILLS), _diff(on, off_a))  # 五条悟等别的招系数不动
 	_check("b.values_on", is_equal_approx(on_vals[5], 0.02) and is_equal_approx(on_vals[6], 0.03), on_vals)
@@ -146,7 +146,7 @@ func _skills() -> void:
 	# 卡面跟真实值
 	_check("a.cards_follow", str(XTianqiSkills.spec(10008).desc).contains("魔法攻击×2") and str(XTianqiSkills.spec(5625).desc).contains("生命上限×7%")
 		and str(XTianqiSkills.spec(5421).desc).contains("物理攻击×70%") and str(XTianqiSkills.spec(6913).desc).contains("物理攻击×2.5")
-		and str(XTianqiSkills.spec(3517).desc).contains("物理攻击×2.25") and str(XTianqiSkills.spec(10006).desc).contains("魔法攻击×3")
+		and str(XTianqiSkills.spec(3517).desc).contains("物理攻击×2.4") and str(XTianqiSkills.spec(10006).desc).contains("魔法攻击×3")
 		and str(XTianqiSkills.spec(10007).desc).contains("魔法攻击×2.5") and str(XTianqiSkills.spec(5670).desc).contains("生命上限1%") and str(XTianqiSkills.spec(10292).desc).contains("×3%"), [XTianqiSkills.spec(10008).desc, XTianqiSkills.spec(10292).desc])
 
 
@@ -170,7 +170,7 @@ func _traits() -> void:
 	for t in XDB.rec("Actors", ZHUXIAN).get("traits", []):
 		if int(t.code) == 21 and int(t.dataId) == 2:
 			raw = float(t.value)
-	_check("zhuxian_atk_trait", is_equal_approx(on, 1.5) and is_equal_approx(off, raw) and raw > 1.5, [on, off, raw])
+	_check("zhuxian_atk_trait", is_equal_approx(on, 1.6) and is_equal_approx(off, raw) and raw > 1.6, [on, off, raw])
 	_check("zhuxian_db_untouched", is_equal_approx(raw, 3.0), raw)  # 原表不改，只在启封视图里换
 
 
