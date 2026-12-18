@@ -187,7 +187,9 @@ func _difficulty() -> void:
 	s = _state(6)
 	s = _state(6)
 	s.set_switch(2483, true)
-	_check("honghuang_uses_8", _rates_of(s) == XEnemy.difficulty_rates(8))
+	for kind in ["root", "top"]:
+		for tier in 3:
+			_check("t843_%s_%d_honghuang_rates" % [kind, tier], _rates_of(s, kind, tier) == XEnemy.difficulty_rates(8))
 	var lg := XBattleLogic.new()
 	lg.setup(XXmasTrial.troop_id("top", 2), s)
 	var ctx := XXmasTrial.context(lg)
@@ -250,6 +252,10 @@ func _t843_guardian_events() -> void:
 						lg.start_turn()
 						_check(tag + "_hang_after_transform", XXmasTreeBattle.bindings(lg).size() == bound_before + 1)
 					_check(tag + "_phase2_only_once", not lg.run_events().any(func(l): return l.get("kind") == "transform"))
+					var b := XZhenqi.battle
+					var want_qi := XZhenqi.boss_reward(int(b.get("reward_floor", 0)), int(b.route.coef))
+					var awards := XZhenqi.on_victory(s, lg.alive(lg.actors), lg.enemies)
+					_check(tag + "_ordinary_boss_qi_after_transform", want_qi > 0 and not awards.is_empty() and awards.all(func(row): return row[1] == want_qi and not row[2]), awards)
 				_check(tag + "_no_skipped_commands", lg.troop_event_skipped.is_empty(), lg.troop_event_skipped)
 				lg.end_battle(1)
 
@@ -258,7 +264,7 @@ func _t843_zhenqi() -> void:
 	for kind in ["root", "top"]:
 		for tier in 3:
 			var s := _state()
-			s.set_variable(20, 33)
+			s.set_variable(20, 34)
 			var lg := XBattleLogic.new()
 			lg.setup(XXmasTrial.troop_id(kind, tier), s)
 			var b := XZhenqi.battle
