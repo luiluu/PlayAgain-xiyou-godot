@@ -205,6 +205,164 @@ const BACKUP_SUFFIX := ".t616bak"
 static var _loading := false
 ## 读档重放时放过的穿着天衣（_yunUid），给专项与日志看
 static var kept_on_load: Array = []
+## T829：当前事务显式要移除的实例引用（优先按引用定位，防同 _yunUid 时误删他件）
+static var _remove_targets: Array = []
+## T829 R1（P2-1）：读档重放前记录档内原已重复 _yunUid 的件，供进阶消耗回放时按实例号＋底子找回
+static var _load_dup_items: Array = []
+
+
+## T829：按「身上穿着 → 背包（instanceId 升序）→ 方桌仓库（仓库名升序）」收集当前存档全部带 _yunUid 的装备实例（同引用去重）
+static func _all_uid_gear(s: XState, include_warehouse := true) -> Array:
+	var out := []
+	if s == null:
+		return out
+	var add := func(e):
+		if e is Dictionary and str(e.get("_yunUid", "")) != "" and not out.any(func(x): return is_same(x, e)):
+			out.append(e)
+	var actor_ids := s.actors.keys()
+	actor_ids.sort()
+	for id in actor_ids:
+		for e in s.actors[id].raw_equip_list():
+			add.call(e)
+	var bag := s.gear.filter(func(e): return e is Dictionary and str(e.get("_yunUid", "")) != "")
+	bag.sort_custom(func(a, b): return XItemScene.instance_no(a) < XItemScene.instance_no(b))
+	for e in bag:
+		add.call(e)
+	if not include_warehouse:
+		return out
+	var wh_names := s.warehouses.keys()
+	wh_names.sort()
+	for title in wh_names:
+		var items = s.warehouses[title].get("items", {})
+		if not (items is Dictionary):
+			continue
+		for cat in XWarehouse.CATEGORIES:
+			var arr = items.get(cat, [])
+			if arr is Array:
+				for e in arr:
+					add.call(e)
+	return out
+
+
+static func _used_uids(s: XState) -> Dictionary:
+	var used := {}
+	for e in _all_uid_gear(s):
+		used[str(e.get("_yunUid", ""))] = true
+	var pid := str(s.flags.get(PROFILE_FLAG, ""))
+	if pid != "" and _ledger is Dictionary and _ledger.get("profiles") is Dictionary and (_ledger.profiles as Dictionary).has(pid):
+		var p: Dictionary = _ledger.profiles[pid]
+		var ord = p.get("order")
+		if ord is Dictionary and ord.get("spec") is Dictionary:
+			var ou := str((ord.spec as Dictionary).get("_yunUid", ""))
+			if ou != "":
+				used[ou] = true
+		var journal = p.get("journal", [])
+		if journal is Array:
+			for op in journal:
+				if op is Dictionary:
+					if op.get("grant") is Dictionary:
+						var gu := str((op.grant as Dictionary).get("_yunUid", ""))
+						if gu != "":
+							used[gu] = true
+					var ru := str(op.get("remove", ""))
+					if ru != "":
+						used[ru] = true
+	return used
+
+
+static func _fresh_uid(used: Dictionary) -> String:
+	var u := uuid()
+	while u == "" or used.has(u):
+		u = uuid()
+	used[u] = true
+	return u
+
+
+## T829：已有重复 _yunUid 的老存档读入后，保留首件（穿着优先、再背包实例先后、再方桌仓库）的原 _yunUid，
+## 其余重复件各分派一个全新独立 _yunUid；绝不删、不吞任何一件，也不改动其属性／词条／镶嵌／强化／锁定。
+static func dedup_uids(s: XState) -> int:
+	if s == null:
+		return 0
+	var all := _all_uid_gear(s)
+	var seen := {}
+	var dups := []
+	for e in all:
+		var u := str(e.get("_yunUid", ""))
+		if seen.has(u):
+			dups.append(e)
+		else:
+			seen[u] = true
+	if dups.is_empty():
+		return 0
+	var used := _used_uids(s)
+	for e in dups:
+		e._yunUid = _fresh_uid(used)
+	return dups.size()
+
+
+## T829：从星级仓库等外部容器取出天衣放进本档前，若本档（身上／背包／方桌仓库）已有同 _yunUid 的另一件，
+## 为刚取出的这件分派独立新 _yunUid；无冲突时原样保留原 _yunUid。
+static func ensure_unique_uid(s: XState, item: Dictionary) -> bool:
+	if s == null or item.is_empty():
+		return false
+	var uid := str(item.get("_yunUid", ""))
+	if uid == "":
+		return false
+	var conflict := false
+	for e in _all_uid_gear(s):
+		if not is_same(e, item) and str(e.get("_yunUid", "")) == uid:
+			conflict = true
+			break
+	if not conflict:
+		return false
+	var used := _used_uids(s)
+	item._yunUid = _fresh_uid(used)
+	return true
+
+
+static func _collect_dup_uid_items(s: XState) -> Array:
+	var all := _all_uid_gear(s)
+	var counts := {}
+	for e in all:
+		var u := str(e.get("_yunUid", ""))
+		counts[u] = int(counts.get(u, 0)) + 1
+	return all.filter(func(e): return int(counts.get(str(e.get("_yunUid", "")), 0)) >= 2)
+
+
+static func _find_remove_target(s: XState, uid: String, instance: String, base_id: int, consumed := false) -> Dictionary:
+	# 1) 本次事务显式选中的目标实例（is_same 精准命中，绝不误伤同 _yunUid 的其他件）
+	for k in range(_remove_targets.size()):
+		var t = _remove_targets[k]
+		if not (t is Dictionary) or not s.owns_gear(t):
+			continue
+		if str(t.get("_yunUid", "")) == uid and (instance == "" or str(t.get("instanceId", "")) == instance):
+			_remove_targets.remove_at(k)
+			return t
+	# 2) 按记下的 instanceId 与 _yunUid 精准匹配（背包与身上均查）
+	if instance != "":
+		for e in s.gear:
+			if str(e.get("instanceId", "")) == instance and str(e.get("_yunUid", "")) == uid:
+				return e
+		for a in s.actors.values():
+			for e in a.raw_equip_list():
+				if str(e.get("instanceId", "")) == instance and str(e.get("_yunUid", "")) == uid:
+					return e
+	# 3) T829 R1（P2-2）：退回按 _yunUid 查找时用「先身上、再背包」次序（排除方桌仓库），与 dedup_uids 保留原号的次序一致
+	for e in _all_uid_gear(s, false):
+		if str(e.get("_yunUid", "")) == uid:
+			return e
+	# 4) 兼容旧记录无 _yunUid 按实例号＋底子补号（P3-1：放回按编号找之后）
+	if instance != "":
+		for e in s.gear:
+			if str(e.get("instanceId", "")) == instance and int(e.get("base", 0)) == base_id and str(e.get("_yunUid", "")) == "":
+				e._yunUid = uid
+				return e
+		# 5) T829 R1（P2-1）：读档重放进阶消耗时，若该件在重放前属重复编号（因读档拆号写入了新 _yunUid），按实例号＋底子在重放前重复件中找回
+		if _loading and consumed:
+			for e in _load_dup_items:
+				if s.owns_gear(e) and str(e.get("instanceId", "")) == instance and int(e.get("base", 0)) == base_id:
+					return e
+	return {}
 
 
 static func _worn(s: XState, item: Dictionary) -> bool:
@@ -215,15 +373,9 @@ static func _worn(s: XState, item: Dictionary) -> bool:
 	return false
 
 
-## removeUid：按 _yunUid（找不到再按记下的实例号且底子相同）移除；穿着的先卸下
+## removeUid：优先按本次目标引用／记下的实例号精准定位，找不到再按 _yunUid 移除；穿着的先卸下
 static func remove_uid(s: XState, uid: String, instance: String, base_id: int, consumed := false, legacy := false) -> void:
-	var item := find_uid(s, uid)
-	if item.is_empty() and instance != "":
-		for e in s.gear:
-			if str(e.get("instanceId", "")) == instance and int(e.get("base", 0)) == base_id:
-				item = e
-				e._yunUid = uid
-				break
+	var item := _find_remove_target(s, uid, instance, base_id, consumed)
 	if item.is_empty():
 		return
 	if _loading and KEEP_WORN_ON_LOAD and not consumed and _worn(s, item):
@@ -356,16 +508,20 @@ static func after_load(s: XState, identity: String) -> void:
 		var l = load_ledger()
 		if l == null or not (l.legacyProfiles as Dictionary).has(identity):
 			storage_error = "" if l != null else error
+			dedup_uids(s)  # T829：无账本档里带重复 _yunUid 的老天衣同样自然拆成各自独立，不删不吞
 			return
 	kept_on_load = []
 	if WAREHOUSE_KEEP:
 		backup_once()  # O-696 T616：修复版第一次读档重放之前留一份原样（只备一次）
 	_loading = true
+	_load_dup_items = _collect_dup_uid_items(s)
 	var ok := replay(s)
+	_load_dup_items = []
 	_loading = false
 	storage_error = "" if ok else error
 	if storage_error != "" and s.actors.has(XYunshang.ACTOR):
 		XYunshang.sync(s.actor(XYunshang.ACTOR))
+	dedup_uids(s)  # T829：重放之后，老存档里仍并存的重复 _yunUid 天衣全部保住并拆成各自独立
 
 
 static func identity(slot: int, text: String) -> String:
@@ -553,11 +709,27 @@ static func end_battle(logic, result: int) -> void:
 static func lost(s: XState, item: Dictionary) -> bool:
 	error = ""
 	var uid := str(item.get("_yunUid", ""))
-	return uid != "" and transaction(s, func(p):
+	if uid == "":
+		return false
+	# T829：若本档（身上／背包／方桌仓库）还有另一件相同 _yunUid 的天衣，先给被失去的这件分派独立新 _yunUid，
+	# 既防止本次重放删错另一件，也防止账本写入原 _yunUid 的 remove 在后续读旧档时误伤留下的另一件。
+	var has_sibling := false
+	for e in _all_uid_gear(s):
+		if not is_same(e, item) and str(e.get("_yunUid", "")) == uid:
+			has_sibling = true
+			break
+	if has_sibling:
+		var used := _used_uids(s)
+		uid = _fresh_uid(used)
+		item._yunUid = uid
+	_remove_targets = [item]
+	var ok := transaction(s, func(p):
 		var op := {"remove": uid, "instance": str(item.get("instanceId", "")), "baseId": int(item.get("base", 0))}
 		if WAREHOUSE_KEEP:
 			op.src = "lose"  # O-696 T616：修复后的真失去，读更早的档照旧移除
 		p.journal.append(op))
+	_remove_targets = []
+	return ok
 
 
 # ---- 进阶 ----
@@ -614,14 +786,28 @@ static func advance(s: XState, selected: Array) -> String:
 		seen.append(i)
 	if s.item_count(SHARD) < int(req.shards):
 		return "人道意志碎片不足"
+	var used := _used_uids(s)
+	var all_uid_items := _all_uid_gear(s)
+	var claimed_uids := {}
 	for i in selected:
-		if str(i.get("_yunUid", "")) == "":
-			i._yunUid = uuid()
+		var u := str(i.get("_yunUid", ""))
+		var clash := u == "" or claimed_uids.has(u)
+		if not clash:
+			for e in all_uid_items:
+				if not is_same(e, i) and str(e.get("_yunUid", "")) == u:
+					clash = true
+					break
+		if clash:
+			u = _fresh_uid(used)
+			i._yunUid = u
+		claimed_uids[u] = true
+	_remove_targets = selected.duplicate()
 	var ok := transaction(s, func(p):
 		p.journal.append({"item": SHARD, "delta": -int(req.shards)})
 		for i in selected:
 			p.journal.append({"remove": str(i._yunUid), "instance": str(i.get("instanceId", "")), "baseId": int(i.base), "src": "advance"})
 		p.stage = st + 1)
+	_remove_targets = []
 	if not ok:
 		return error
 	XToast.show_text("云裳完成第%d次进阶" % (st + 1), true)

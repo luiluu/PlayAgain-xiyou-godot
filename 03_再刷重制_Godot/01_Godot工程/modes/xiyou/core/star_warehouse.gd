@@ -233,6 +233,7 @@ static func withdraw_gear(s: XState, rec: Dictionary) -> bool:
 	XTianqiRandom.before_renumber(s, rec)  # 天启篇装备随机身份：没号的老件趁旧 instanceId 还在补号，与取出顺序无关
 	rec.erase("instanceId")
 	s.register_gear(rec)
+	XYunshangOrders.ensure_unique_uid(s, rec)  # T829：若本档已有同 _yunUid 的天衣，刚取出的这件自动分派独立新 _yunUid，防后续卖一件少两件
 	XDemonCrown.after_star_withdraw(s, rec)  # T745（D326 方案 B，仅西游档）：本档取回保留原 UID 与层数，跨档取出层数归 0 并清旧 UID（后续重签本档 UID）
 	if XAlienHide.active():
 		XAlienHide.restore(rec)  # 异化隐藏生效：取出的异化装备还原成普通装备（同读档迁移）

@@ -154,6 +154,9 @@ static func ring_plan(view: Array, layout_id: int = -1, types: Array = []) -> Di
 const STRIP_H := 72.0
 const CAPTION_H := 28.0
 const COUNT_W := 96.0
+## T828：候选列表第二右列（差值列 ▲/▼）按实际内容留宽的保底宽与列间距
+const RIGHT2_MIN_W := 58.0
+const RIGHT2_GAP := 12.0
 
 
 func _init(s: XEquipScene) -> void:
@@ -194,7 +197,8 @@ func _ready() -> void:
 		ring.label_sel_boost = 3 if branched() else 1   # 分支摆法：选中的名字跟球一起放大（Kyo 11-16 v7）
 	ring.changed.connect(_on_ring_changed)
 	ring.activated.connect(_equip_ring_activated)
-	list.right2_w = 58.0
+	list.right2_w = RIGHT2_MIN_W
+	list.right2_flexible = true
 	list.empty_text = ""
 	list.index_changed.connect(_on_list_index)
 	list.activated.connect(_equip_list_activated)
@@ -235,6 +239,7 @@ func relayout() -> void:
 		var r := layout.right.position + layout.right.size
 		detail.position = c
 		detail.size = r - c
+	_update_right2_w()
 
 
 static func slot_hints() -> Array:
@@ -546,7 +551,36 @@ static func param_of(rec, i: int) -> int:
 
 
 static func signed(v: int) -> String:
-	return ("+" if v >= 0 else "") + str(v)
+	return ("+" if v >= 0 else "") + XXiyouNumber.integer(v)
+
+
+## T828：按当前候选列表所有行的 right2 实际像素宽动态留宽（全空返 0 不白占宽；非空保底 RIGHT2_MIN_W 并留出 RIGHT2_GAP 间距；给定上限时不挤爆短名与右对齐）
+static func right2_width_for(rows: Array, r2_font_size: int = 18, max_w: float = INF) -> float:
+	var body := XUiSkin.font("body")
+	var best := 0.0
+	for r in rows:
+		if not (r is Dictionary):
+			continue
+		var txt := str(r.get("right2", ""))
+		if txt != "":
+			best = maxf(best, body.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, r2_font_size).x)
+	if best <= 0.0:
+		return 0.0
+	var w := maxf(RIGHT2_MIN_W, ceilf(best) + RIGHT2_GAP)
+	return minf(w, maxf(RIGHT2_MIN_W, max_w)) if max_w < INF else w
+
+
+func _update_right2_w() -> void:
+	if list == null:
+		return
+	var cap := INF
+	if list.size.x > 0.0:
+		# 预留图标与左右内边距及正常 4 字名＋新标记＋5 位主属性（约 165px），避免单行大数挤缩短名或错开右对齐
+		var avail := list.content_width() - (28.0 + float(list.icon_size) + 10.0)
+		if avail > 0.0:
+			cap = maxf(RIGHT2_MIN_W, avail - 165.0)
+	list.right2_w = right2_width_for(list.items, maxi(list.right_size - 3, 12), cap)
+	list.queue_redraw()
 
 
 ## 一行候选 → 列表项（cur：身上这一栏现在的那件，可能是 null）
@@ -559,10 +593,10 @@ static func candidate_row(a: XActor, slot: int, rec: Dictionary, cur, seen_new :
 		row.right = signed(v)
 		var diff := v - param_of(cur, mp)
 		if diff > 0:
-			row.right2 = "▲%d" % diff
+			row.right2 = "▲" + XXiyouNumber.integer(diff)
 			row.right2_color = XUiSkin.UP
 		elif diff < 0:
-			row.right2 = "▼%d" % -diff
+			row.right2 = "▼" + XXiyouNumber.integer(-diff)
 			row.right2_color = XUiSkin.DOWN
 	if seen_new:
 		var tex := XItemRow.new_icon()
@@ -575,7 +609,7 @@ func _sync_list(a: XActor) -> void:
 	var sc := scene
 	var cands := sc.candidates()
 	var n := cands.size()
-	var key := [a.actor_id, sc._slot, sc._cand_rev, sc.gear_filter.hash(), sc._pending_seen.get("instanceId", -1)]
+	var key := [a.actor_id, sc._slot, sc._cand_rev, sc.gear_filter.hash(), sc._pending_seen.get("instanceId", -1), XConfig.flag(XXiyouNumber.KEY)]
 	if not is_same(cands, _rows_src) or key != _rows_key:
 		_rows_src = cands
 		_rows_key = key
@@ -586,6 +620,7 @@ func _sync_list(a: XActor) -> void:
 			rows.append(candidate_row(a, sc._slot, rec, cur if not cur.is_empty() else null,
 				XItemRow.shows_new(XState.current, rec) and not is_same(rec, sc._pending_seen)))
 		set_items(rows, to_display(sc._item_index, n) if sc._mode == "item" else 1 if n > 1 else 0)
+		_update_right2_w()
 	var want := to_display(sc._item_index, n) if sc._mode == "item" else (1 if n > 1 else 0)
 	if list.index != want and want < list.items.size():
 		list.select(want, sc._mode == "item")
