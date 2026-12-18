@@ -1152,6 +1152,9 @@ func _targets_for(a: XBattler, skill: Dictionary, chosen: XBattler = null) -> Ar
 			low.sort_custom(func(x, y): return x.hp_rate() < y.hp_rate())
 			return low.slice(0, 1)
 		8:
+			# 树顶借来的守关招只给古树自己加增益，避免疗伤或抬高已出现的冻枝血量。
+			if int(skill.get("id", 0)) in [6070, 6071, 6104, 6106, 8111] and XXmasTrial.is_top_boss(a):
+				return [a]
 			if _lotus_all(skill):
 				return friends.duplicate()  # 说明「回复所有队友（包括死亡）」
 			return alive(friends)
@@ -2327,6 +2330,7 @@ func enemy_transform(index: int, enemy_id: int) -> Array:
 	var anchor := XGuardianRework.transform_before(e)  # T317：天启篇守层者变身按本层出伤、能力值不跳（变身前原数据 ÷ 新记录）
 	e.enemy_id = enemy_id
 	XGuardianRework.transform_after(e, anchor)
+	XXmasTrial.after_transform(self, e)  # T843：圣诞第三档入魔的生命系数（非洪荒）
 	if not e.boss_difficulty_boss and XGuardianRework.transform_floor(e) > 0:
 		e.boss_difficulty_boss = true  # T323（T322 核查 P2-1）：天启篇守层者变身成不在首领表的号（30 层→538）仍按首领（首领规则、减益减半、击晕豁免、首领状态栏）；西游档、开关关时 transform_floor 为 0，照原版
 	if e.original_name() != old_name:
@@ -2387,6 +2391,8 @@ func _change_actor_state(p: Array) -> void:
 
 
 func _page_meets(page: Dictionary, turn_end: bool) -> bool:
+	if page.get("xmas_live_boss", false) and not enemies[0].is_alive():
+		return false
 	var c: Dictionary = page.get("conditions", {})
 	if not (c.get("turnEnding", false) or c.get("turnValid", false) or c.get("enemyValid", false) or c.get("actorValid", false) or c.get("switchValid", false)):
 		return false

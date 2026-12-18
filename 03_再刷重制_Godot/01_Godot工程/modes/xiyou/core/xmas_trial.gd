@@ -3,11 +3,9 @@ extends RefCounted
 ## 【cc·T799·未经审查】圣诞活动 D 卡：诡异圣诞树「树根」（活动副本）／「树顶」（特殊挑战）三档六场（D353～D374，西游档，天启篇零影响）。
 ## 依据：私密设计仓 重制设定/圣诞活动_v0.6_整理稿.md 第一、二节；协作交接/核查报告/圣诞_接口审_小o.md 3.1 节、第五节、第六节 D 行。
 ##
-## - 三档首领固定照原守层者（不跟教派换替身）：第一档 24 层黑熊精 527、第二档 27 层多宝 531、第三档 30 层玉皇大帝 534（开场基准，
-##   不带原战 25% 变身成 538：圣诞敌群自己没有敌群事件）。只复制能力值、属性抗性、行动表；名字去掉【守层者】标签（漩涡异化、
-##   守层识别都不认），不掉东西、不给经验金钱，不开原敌群 460／463／466（原楼层强制技能、变身、首通、真气都不触发）。
-## - 难度（接口审 3.1）：开战快照存档难度与洪荒标志。真洪荒（XHonghuang.is_honghuang）固定按 8 号倍率；否则按存档难度夹在 2～6
-##   （简单～天灾）。只换一次倍率（替换 XEnemy.setup 已取的那份，不是再乘一遍）；仓库难度倍率照常吃（同原守层战）。
+## - 三档固定采用 24／27／30 层守关者的面板、抗性、行动表及三类战斗事件（开场、循环、残血变身）。
+##   一阶段与入魔都使用圣诞记录，保留活动外观、零常规战利品和无守层者标签；不运行塔内地图结算。
+## - 开战快照难度：真洪荒固定按 8 号倍率；其余按存档难度夹在 2～6，生命再乘本档系数。仓库难度倍率照常。
 ## - 刷法（v0.6 补）：12-20 起树根、树顶同时开、不限次数；打完原地再战（不用回大厅点对话）。每次开打前重验活动阶段、档身份。
 ##   已开打的场次按开战快照结算（跨日、跨 01-03 也不丢已赢的）。
 ## - 噬冬古树（树顶）机制见 XXmasTreeBattle。
@@ -23,6 +21,16 @@ const SECTION := "trial"          # 存档 flags.xmas_2026.trial
 const KIND_ROOT := "root"
 const KIND_TOP := "top"
 const KIND_BRANCH := "branch"
+const GIFT_VAR := 842
+
+# 第三档 538 的圣诞镜像，两个路线分开保留树根／树顶身份。
+const ROOT_PHASE2 := 9710
+const TOP_PHASE2 := 9711
+# 非洪荒的生命面板系数（只乘一阶段）。保留双攻、双防、敏捷和幸运的原倍率；洪荒存档不乘。
+const NON_HONGHUANG_HP_RATE := [130.0, 36.0, 8.0]
+# 第三档入魔（538 镜像）后的生命系数，单独调（协调 12-18 定）：目标是普通天灾毕业队入魔后能打完。洪荒存档按原 30 层口径为 1。
+const NON_HONGHUANG_PHASE2_HP_RATE := 0.22
+# 见面礼口径（协调 12-18 定）：大厅里变量 842 是玩家早年在 30 层交没交礼的陈旧值，圣诞场不读它，固定当作已交礼，开场只走天道领域*伪。
 
 ## 树顶冻枝：每只的最大生命＝本档古树最大生命×此比例（数值待实测，交付单列「要 Kyo 过目」）。
 ## 表里的面板按原守层者基础值×比例；开战时（battle_setup）再按古树实战最大生命（含难度倍率、人数增益等）补到同一比例（R1 P2-3）
@@ -58,6 +66,10 @@ static func on() -> bool:
 
 ## 敌人号 → [档, 类]；不是本卡的返回 []
 static func decode_enemy(id: int) -> Array:
+	if id == ROOT_PHASE2:
+		return [2, KIND_ROOT]
+	if id == TOP_PHASE2:
+		return [2, KIND_TOP]
 	var i := XXmas.ROOT_ENEMY_IDS.find(id)
 	if i >= 0:
 		return [i, KIND_ROOT]
@@ -93,7 +105,7 @@ static func is_branch(e) -> bool:
 
 
 static func is_top_boss(e) -> bool:
-	return e is XEnemy and XXmas.TOP_BOSS_IDS.has(int(e.enemy_id))
+	return e is XEnemy and (e.enemy_id == TOP_PHASE2 or XXmas.TOP_BOSS_IDS.has(e.enemy_id))
 
 
 # ==== 表外记录（XXmasRecords 自动发现） ====
@@ -120,25 +132,18 @@ static func battler_path(name: String) -> String:
 	return p if ResourceLoader.exists(p) else ""
 
 
-static func _ref_enemy(tier: int, table: Array) -> Dictionary:
-	var t := XXmas.tier_info(tier)
-	if t.is_empty():
-		return {}
-	var ref_id := int(t.ref_enemy)
-	if ref_id <= 0 or ref_id >= table.size() or not table[ref_id] is Dictionary:
-		return {}
-	return table[ref_id]
-
-
 static func enemy_rec(id: int, table: Array) -> Dictionary:
 	var d := decode_enemy(id)
 	if d.is_empty():
 		return {}
 	var tier: int = d[0]
 	var kind: String = d[1]
-	var ref := _ref_enemy(tier, table)
-	if ref.is_empty():
+	var phase2 := id == ROOT_PHASE2 or id == TOP_PHASE2
+	var t := XXmas.tier_info(tier)
+	var ref_id := int(t.ref_enemy_phase2) if phase2 else int(t.ref_enemy)
+	if ref_id <= 0 or ref_id >= table.size() or not table[ref_id] is Dictionary:
 		return {}
+	var ref: Dictionary = table[ref_id]
 	var out: Dictionary = ref.duplicate(true)
 	out["id"] = id
 	out["name"] = str(NAMES[kind])
@@ -151,7 +156,7 @@ static func enemy_rec(id: int, table: Array) -> Dictionary:
 	for i in 8:
 		var rp: Array = ref.get("params", [])
 		p.append(float(rp[i]) if i < rp.size() else 0.0)
-	var boss := XEnemy.boss_id(int(XXmas.tier_info(tier).ref_enemy))
+	var boss := XEnemy.boss_id(ref_id)
 	var absorb := ""
 	var ref_meta: Dictionary = ref.get("meta", {}) if ref.get("meta") is Dictionary else {}
 	if ref_meta.has("Element Absorb"):
@@ -200,7 +205,74 @@ static func troop_rec(id: int) -> Dictionary:
 		members.append({"enemyId": int(t.top_boss), "x": BOSS_POS[0], "y": BOSS_POS[1], "hidden": false})
 		for i in BRANCH_SLOTS:
 			members.append({"enemyId": int(t.top_branch), "x": int(BRANCH_POS[i][0]), "y": int(BRANCH_POS[i][1]), "hidden": true})
-	return {"id": id, "name": "圣诞活动·%s·第%d档" % [NAMES[kind], tier + 1], "members": members, "pages": []}
+	return {"id": id, "name": "圣诞活动·%s·第%d档" % [NAMES[kind], tier + 1], "members": members, "pages": _battle_pages(t, kind)}
+
+
+## 只借原敌群的战斗页。塔层入口和胜利事件仍由各自地图负责。
+static func _battle_pages(t: Dictionary, kind: String) -> Array:
+	var src: Array = XDB.rec("Troops", int(t.ref_troop)).get("pages", [])
+	var pages := src.slice(0, 2).duplicate(true)  # 依原顺序：循环、开场
+	for pg in pages:
+		pg.list = _gift_paid(pg.list)
+	if int(t.ref_enemy_phase2) == 0 or src.size() < 3:
+		return pages
+	var phase2: Dictionary = src[2].duplicate(true)
+	phase2["xmas_live_boss"] = true
+	# 去掉塔内玉帝肖像和自报身份，保留变身与随后的领域、回归。
+	phase2.list = (phase2.list as Array).filter(func(c): return int(c.code) not in [101, 401])
+	for c in phase2.list:
+		if int(c.code) == 336:
+			c.parameters[1] = ROOT_PHASE2 if kind == KIND_ROOT else TOP_PHASE2
+	pages.append(phase2)
+	return pages
+
+
+## 把「如果 842＝0（没交见面礼）……否则……」换成否则分支（已交礼：公共事件 1400、天道领域*伪）。
+static func _gift_paid(list: Array) -> Array:
+	var out := []
+	var i := 0
+	while i < list.size():
+		var c: Dictionary = list[i]
+		var p: Array = c.get("parameters", [])
+		if int(c.code) != 111 or p.size() < 5 or int(p[0]) != 1 or int(p[1]) != GIFT_VAR:
+			out.append(c)
+			i += 1
+			continue
+		var ind := int(c.indent)
+		var in_else := false
+		i += 1
+		while i < list.size():
+			var d: Dictionary = list[i]
+			if int(d.indent) == ind and int(d.code) == 411:
+				in_else = true
+			elif int(d.indent) == ind and int(d.code) == 412:
+				i += 1
+				break
+			elif in_else and int(d.indent) > ind and int(d.code) != 0:
+				var e := d.duplicate(true)
+				e.indent = int(d.indent) - 1
+				out.append(e)
+			i += 1
+	return out
+
+
+## 第三档入魔：生命按本档难度倍率×入魔系数重算（非洪荒）；只认 538 镜像。
+static func after_transform(logic, e) -> void:
+	if not (e is XEnemy) or not (e.enemy_id == ROOT_PHASE2 or e.enemy_id == TOP_PHASE2):
+		return
+	var ctx := context(logic)
+	if ctx.is_empty() or bool(ctx.honghuang):
+		return
+	var rates: Array = XEnemy.difficulty_rates(int(ctx.difficulty))
+	rates[0] = float(rates[0]) * NON_HONGHUANG_PHASE2_HP_RATE
+	e._rates = rates
+
+
+static func compensation_floor(s, id: int) -> int:
+	if not on() or not XXmas.is_xiyou_save(s):
+		return 0
+	var d := decode_troop(id)
+	return 0 if d.is_empty() else int(XXmas.tier_info(d[0]).floor)
 
 
 ## 挂树冻住（19702）：不能行动、受治疗为 0、不随受伤／行动／回合解除；只有冻枝被打断才放（XXmasTreeBattle 维持）。
@@ -264,6 +336,8 @@ static func battle_setup(logic) -> void:
 	_armed = {}
 	logic.set_meta(META, ctx)
 	var rates := XEnemy.difficulty_rates(diff)
+	if not bool(ctx.honghuang):
+		rates[0] = float(rates[0]) * float(NON_HONGHUANG_HP_RATE[int(ctx.tier)])
 	var boss = null
 	for e in logic.enemies:
 		if decode_enemy(int(e.enemy_id)).is_empty():
