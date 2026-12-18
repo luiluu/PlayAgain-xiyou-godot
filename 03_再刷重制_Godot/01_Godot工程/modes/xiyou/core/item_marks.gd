@@ -200,14 +200,18 @@ static func sell(s: XState, rec: Dictionary, number := 1) -> void:
 	if XXmasGear.blocks_sell(rec, s):
 		return  # 圣诞活动件（T798／T844）：非西游档或关闭出售开关时写入端兜底不给钱、不拿走
 	if is_gear(rec) and XXmasGear.is_xmas(rec):
-		# T844（D476）：圣诞装备按实例扣包后再发锻造锤（防止不在背包的件重复刷锤）；红袜子卖出记已离档防冷读重发
-		if number <= 0 or not s.lose_gear(rec):
+		# T844（D476／R1 P1-1／P2-1／P2-4）：先校验锻造锤容量能完整收下标示数量（上限 9999），收不下保留装备；
+		# 确认扣包后再发锻造锤（防重复刷锤）；红袜子卖出仅在内存记离档，待存档写盘后由 after_save 落盘账本（借入件不记）
+		if number <= 0:
+			return
+		var hammers := XXmasGear.sell_hammers(rec) * number
+		if hammers <= 0 or not XXmasGear.can_receive_sell_hammers(s, rec, number):
+			return
+		if not s.lose_gear(rec):
 			return
 		if XXmas.is_stocking(rec):
-			XXmasClock.on_stocking_lost(s, rec)
-		var hammers := XXmasGear.sell_hammers(rec) * number
-		if hammers > 0:
-			s.gain_item(XXmasGear.SELL_HAMMER_ID, hammers)
+			XXmasClock.on_stocking_sold(s, rec)
+		s.gain_item(XXmasGear.SELL_HAMMER_ID, hammers)
 		return
 	s.gain_gold(selling_price(rec) * number)
 	var r := sell_rewards(rec)

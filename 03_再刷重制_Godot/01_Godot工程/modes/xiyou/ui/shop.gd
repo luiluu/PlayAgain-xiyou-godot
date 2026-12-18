@@ -183,7 +183,7 @@ func _refresh() -> void:
 		_gold_buy = false
 	elif _mode == "command" and _gold_buy:
 		_gold_item = {}
-	var cats := _mode in ["category", "sell"] or (_mode == "number" and _number_from == "sell") or (_mode == "confirm" and _confirm_kind in ["multi", "xmas_sell"])
+	var cats := _mode in ["category", "sell"] or (_mode == "number" and _number_from == "sell") or (_mode == "confirm" and _confirm_kind == "xmas_sell")
 	cmd_win.down_arrow = cats and _cat_top < CATEGORIES.size() - 4
 	cmd_win.up_arrow = cats and _cat_top > 0
 	var n := _sell_data().size() if _mode == "sell" else 0   # 只有出售列表要它（原先买入时也整背包筛一遍）
@@ -355,7 +355,7 @@ func _list_rows() -> int:
 
 # ---- 绘制 ----
 func _paint_cmd(c: XMVCanvas) -> void:
-	if _mode in ["category", "sell"] or (_mode == "number" and _number_from == "sell") or (_mode == "confirm" and _confirm_kind in ["multi", "xmas_sell"]):
+	if _mode in ["category", "sell"] or (_mode == "number" and _number_from == "sell") or (_mode == "confirm" and _confirm_kind == "xmas_sell"):
 		for i in range(CATEGORIES.size()):
 			var y := (i - _cat_top) * LH
 			if y < 0 or y >= c.size.y:
@@ -1304,12 +1304,19 @@ func _ok_inner() -> void:
 				mark_number()
 			else:
 				var ne := _number_entry()
-				if _number_from == "sell" and not ne.is_empty() and int(ne.kind) != 0 and XXmasGear.needs_sell_confirm(ne.rec, s):
-					XSound.system(1)
-					_xmas_sell_item = ne.rec
-					_confirm_kind = "xmas_sell"
-					_confirm = 3
-					_mode = "confirm"
+				if _number_from == "sell" and not ne.is_empty() and int(ne.kind) != 0 and XXmasGear.is_xmas(ne.rec) and XXmasGear.sell_allowed(ne.rec, s):
+					if not XXmasGear.can_receive_sell_hammers(s, ne.rec, _number):
+						XSound.system(3)
+						XToast.show_text(XXmasGear.sell_hammer_cap_notice(ne.rec, _number), true)
+						_mode = "sell"
+					elif XXmasGear.needs_sell_confirm(ne.rec, s):
+						XSound.system(1)
+						_xmas_sell_item = ne.rec
+						_confirm_kind = "xmas_sell"
+						_confirm = 3
+						_mode = "confirm"
+					else:
+						_trade()
 				else:
 					_trade()
 		"onekey":
@@ -1382,9 +1389,13 @@ func _xmas_sell_confirm() -> void:
 	_xmas_sell_item = {}
 	if _confirm == 2 and not item.is_empty() and s != null and s.gear.any(func(e): return is_same(e, item)) \
 			and XItemMarks.can_sell(item) and not str(item.get("name", "")).contains(XItemMarks.LOCK):
-		XSound.system(21)
-		XItemMarks.sell(s, item, 1)
-		XShopStock.record_sale(s, stock_group, 1 if str(item.get("kind", "")) == "weapon" else 2, int(item.get("base", item.get("id", 0))), 1)
+		if not XXmasGear.can_receive_sell_hammers(s, item, 1):
+			XSound.system(3)
+			XToast.show_text(XXmasGear.sell_hammer_cap_notice(item, 1), true)
+		else:
+			XSound.system(21)
+			XItemMarks.sell(s, item, 1)
+			XShopStock.record_sale(s, stock_group, 1 if str(item.get("kind", "")) == "weapon" else 2, int(item.get("base", item.get("id", 0))), 1)
 	_mode = "sell"
 	var n := _sell_data().size()
 	_sell_index = clampi(_sell_index, 0, maxi(0, n - 1))
@@ -1398,6 +1409,12 @@ func _trade() -> void:
 	if _number_from == "buy":
 		if _number < 1 or _number > _max_buy(e):
 			return
+	elif not e.is_empty() and int(e.kind) != 0 and XXmasGear.is_xmas(e.rec) and XXmasGear.sell_allowed(e.rec, s) \
+			and not XXmasGear.can_receive_sell_hammers(s, e.rec, _number):
+		XSound.system(3)
+		XToast.show_text(XXmasGear.sell_hammer_cap_notice(e.rec, _number), true)
+		_mode = "sell"
+		return
 	XSound.system(21)   # Scene_Shop.onNumberOk：SoundManager.playShop（数量窗本身不响确定音）
 	if _number_from == "buy":
 		# Scene_Shop.doBuy：先付款得物（XItemMarks.buy），再扣库存、登记补货（KMS）

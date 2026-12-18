@@ -98,7 +98,7 @@ static func withdrawable_gear() -> Array:
 	list = list.filter(func(e): return not _retired_gear(XState.current, e) and not _xmas_blocked(XState.current, e) and not XTianqiAffixRoll.star_robe_blocked(XState.current, e))  # T771／T809／T827：启封停产专武、西游圣诞装备、跨模式天衣不列出，原物留仓库
 	for e in list:
 		XGear.upgrade_for_state(XState.current, e)
-		XXmasGear.sync_gear_for_state(XState.current, e)  # T844（D477）：西游档圣诞装备进出星级仓库同步最新面板
+		XXmasGear.sync_gear_for_state(XState.current, e, false)  # T844 R1（P2-3）：列表预览只同步展示面板，不写当前档级备份；确认取出分配新号后再记备份
 	return list
 
 

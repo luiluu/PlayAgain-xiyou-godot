@@ -17,6 +17,21 @@ var results: Array = []
 var kit: Kit
 
 
+class _IdleMapHost:
+	extends Node
+	var player := true
+	var busy := false
+	var _in_battle := false
+	var _menu_open := false
+	var _s4_transform_running := false
+	var transfer_page = null
+	var toasts: Array = []
+	func scene_page_open() -> bool:
+		return false
+	func toast(msg: String) -> void:
+		toasts.append(msg)
+
+
 func _ready() -> void:
 	_run.call_deferred()
 
@@ -269,10 +284,73 @@ func _test_shop_confirm_and_batch_exclusion() -> void:
 	var has_cannot_sell := card_rows.any(func(r): return str(r[0]).contains("无法出售"))
 	_check("help_card_shows_hammer_price", has_hammer_price and not has_cannot_sell, card_rows.slice(maxi(0, card_rows.size() - 5)))
 
+	# 3g2. P3-1：经典商店左栏分类重绘仅给 xmas_sell，普通多选 multi 保持原样（不画分类栏与分类滚动箭头）
+	shop._cat_top = 1
+	shop._mode = "confirm"
+	shop._confirm_kind = "multi"
+	shop._refresh()
+	var multi_not_cats := not shop.cmd_win.up_arrow and not shop.cmd_win.down_arrow
+	shop._confirm_kind = "xmas_sell"
+	shop._refresh()
+	var xmas_is_cats := shop.cmd_win.up_arrow
+	_check("p3_1_classic_shop_cats_only_for_xmas_sell", multi_not_cats and xmas_is_cats,
+		[multi_not_cats, xmas_is_cats])
+
+	# 3g3. P2-4：锻造锤堆叠上限 9999——扣装备前先校验能否完整收下标示数量，收不下保留装备并弹游戏提示
+	var cap_max := XState.item_max(HAMMER)
+	var cur_h := xy.item_count(HAMMER)
+	if cur_h > 0:
+		xy.gain_item(HAMMER, -cur_h)
+	xy.gain_item(HAMMER, cap_max - 1)  # 现有 9998 把
+	var cap_spirit := XXmasGear.grant(xy, "armor", XXmas.ARMOR_MOUNT_SPIRIT)
+	var cap_dog := XXmasGear.grant(xy, "armor", XXmas.ARMOR_MOUNT_DOG)
+	var cap_hat := XXmasGear.grant(xy, "armor", XXmas.ARMOR_HAT)
+	for it in [cap_spirit, cap_dog, cap_hat]:
+		XItemMarks.toggle_lock(xy, it)
+	cap_spirit["meta"]["quality"] = str(XXmasGear.Q_MYTH)
+	cap_dog["meta"]["quality"] = str(XXmasGear.Q_EPIC)
+	cap_hat["meta"]["quality"] = str(XXmasGear.Q_LEGEND)
+
+	# 底层 XItemMarks.sell：9998 把时卖神话(5)必须拒绝，保留装备、锤数不动
+	XItemMarks.sell(xy, cap_spirit, 1)
+	var direct_blocked := xy.gear.has(cap_spirit) and xy.item_count(HAMMER) == cap_max - 1
+
+	# 商店 UI（经典页）：9998 把时尝试卖神话(5)与传说(2)均被拒、保留装备、弹提示，卖史诗(1)刚好到 9999 成功
+	XToast.shown.clear()
+	sell_try.call(3, cap_spirit)
+	var ui_myth_blocked := shop._mode == "sell" and xy.gear.has(cap_spirit) and xy.item_count(HAMMER) == cap_max - 1 \
+		and XToast.shown.any(func(t): return str(t).contains("锻造锤") and str(t).contains("×5"))
+	XToast.shown.clear()
+	sell_try.call(3, cap_hat)
+	var ui_legend_blocked := shop._mode == "sell" and xy.gear.has(cap_hat) and xy.item_count(HAMMER) == cap_max - 1 \
+		and XToast.shown.any(func(t): return str(t).contains("锻造锤") and str(t).contains("×2"))
+	# 确认窗打开后中途锤子数变满，点「确认出售」也必须二次兜底拦截并保留装备
+	xy.gain_item(HAMMER, -10)  # 9988 把，允许弹确认框
+	sell_try.call(3, cap_spirit)
+	var opened_confirm := shop._mode == "confirm" and shop._confirm_kind == "xmas_sell"
+	xy.gain_item(HAMMER, 10)  # 回到 9998 把
+	XToast.shown.clear()
+	shop._confirm = 2
+	shop._ok()
+	var confirm_mid_blocked := opened_confirm and shop._mode == "sell" and xy.gear.has(cap_spirit) \
+		and xy.item_count(HAMMER) == cap_max - 1 and XToast.shown.any(func(t): return str(t).contains("锻造锤"))
+	# 9998 + 1 = 9999 刚好装得下 → 史诗允许卖出
+	sell_try.call(3, cap_dog)
+	var exact_fit_epic := not xy.gear.has(cap_dog) and xy.item_count(HAMMER) == cap_max
+	# 9994 + 5 = 9999 刚好装得下 → 神话允许卖出
+	xy.gain_item(HAMMER, -5)
+	XItemMarks.sell(xy, cap_spirit, 1)
+	var exact_fit_myth := not xy.gear.has(cap_spirit) and xy.item_count(HAMMER) == cap_max
+	_check("p2_4_hammer_cap_9999_guard_and_notice",
+		direct_blocked and ui_myth_blocked and ui_legend_blocked and confirm_mid_blocked and exact_fit_epic and exact_fit_myth,
+		[direct_blocked, ui_myth_blocked, ui_legend_blocked, confirm_mid_blocked, exact_fit_epic, exact_fit_myth])
+	# 清理 9999 满锤状态，免得影响后续新版皮肤商店测试
+	xy.gain_item(HAMMER, -xy.item_count(HAMMER))
+
 	remove_child(shop)
 	shop.free()
 
-	# 3h. 新版皮肤商店（XSkinShopPage）确认弹窗也完整走通
+	# 3h. 新版皮肤商店（XSkinShopPage）确认弹窗也完整走通，且锻造锤 9998 上限拦截同样生效
 	XUiSkin.FORCE = true
 	var sk_tree := XXmasGear.grant(xy, "weapon", XXmas.WEAPON_TREE)
 	XItemMarks.toggle_lock(xy, sk_tree)
@@ -295,8 +373,28 @@ func _test_shop_confirm_and_batch_exclusion() -> void:
 		and sshop.skin.dialog != null and str(sshop.skin.confirm_data().body) == "出售后可得锻造锤×3，确定出售？"
 	sshop._confirm = 2
 	sshop._ok()
-	_check("skin_shop_confirm_works", sk_dlg_ok and sshop._mode == "sell" and not xy.gear.has(sk_tree) and xy.item_count(HAMMER) == h_sk + 3,
-		[sk_dlg_ok, sshop._mode, xy.item_count(HAMMER) - h_sk])
+	var sk_sold_ok := sk_dlg_ok and sshop._mode == "sell" and not xy.gear.has(sk_tree) and xy.item_count(HAMMER) == h_sk + 3
+	# 新版皮肤商店下锻造锤 9998 把尝试卖神话灵影 → 拦截保留并弹提示
+	var sk_spirit := XXmasGear.grant(xy, "armor", XXmas.ARMOR_MOUNT_SPIRIT)
+	XItemMarks.toggle_lock(xy, sk_spirit)
+	sk_spirit["meta"]["quality"] = str(XXmasGear.Q_MYTH)
+	xy.gain_item(HAMMER, (XState.item_max(HAMMER) - 1) - xy.item_count(HAMMER))
+	sshop._mode = "sell"
+	sshop._cat = 3
+	sshop._drop_cache()
+	var sdata2 := sshop._sell_data()
+	for i in sdata2.size():
+		if is_same(sdata2[i].rec, sk_spirit):
+			sshop._sell_index = i
+			break
+	XToast.shown.clear()
+	sshop._ok()
+	sshop._ok()
+	var sk_cap_ok := sshop._mode == "sell" and xy.gear.has(sk_spirit) \
+		and xy.item_count(HAMMER) == XState.item_max(HAMMER) - 1 \
+		and XToast.shown.any(func(t): return str(t).contains("锻造锤") and str(t).contains("×5"))
+	_check("skin_shop_confirm_works", sk_sold_ok and sk_cap_ok,
+		[sk_sold_ok, sk_cap_ok, sshop._mode, xy.item_count(HAMMER)])
 	remove_child(sshop)
 	sshop.free()
 	XUiSkin.FORCE = old_force
@@ -348,37 +446,191 @@ func _test_spirit_achievements_and_stocking_sell() -> void:
 	_check("regular_ach_kept_after_selling_all_shop", has_reg_before and XAchievement.party_has(xy, XXmas.ACH_REGULAR)
 		and XDesignation.unlocked(XXmas.TITLE_REGULAR) and not any_rebuy, [has_reg_before, any_rebuy])
 
-	# 红袜子卖出后记离档，冷读绝不再补发
+	# P1-1 + P2-1：红袜子卖出存档边界（「卖出不存档重读仍有原袜无锤」「卖出并存档重读有锤无袜」）＋借入件与本档待发资格并存
 	var old_lp := XXmasClock.ledger_path_override
+	var old_wh_path := XStarWarehouse.path_override
+	var old_wh_txn := XStarWarehouse.o_withdraw_txn
 	XXmasClock.ledger_path_override = XSave.dir().path_join("t844_stocking_ledger.json")
+	XStarWarehouse.path_override = XSave.dir().path_join("t844_stocking_wh.json")
+	XStarWarehouse.o_withdraw_txn = false
+	XStarWarehouse._loaded_path = "<unloaded>"
 	XXmasClock.reload_ledger()
 	DirAccess.remove_absolute(XXmasClock.ledger_path())
+	DirAccess.remove_absolute(XStarWarehouse.path())
+	var idle_host := _IdleMapHost.new()
+	add_child(idle_host)
+
+	# --- P1-1 场景 A：初发未存 → 冷读补回原袜 → 卖出未存（含心跳同步）→ 再冷读：仍有原袜（同种子）且无锤 ---
+	XXmas.NOW_OVERRIDE = "2026-12-24 23:20"
+	var sa := XState.new_game(3, 1, [8])
+	sa.orb_seed = 445566
+	XState.current = sa
+	var saved_a0 := XSave.save(8)  # 窗口前未领袜子落盘
+
 	XXmas.NOW_OVERRIDE = "2026-12-24 23:45"
-	XXmasClock.sample(xy)
-	var grant_sock := XXmasShop.grant_stocking(xy)
-	var sock: Dictionary = grant_sock.get("item", {})
-	var got_sock := bool(grant_sock.get("ok", false)) and not sock.is_empty()
-	if got_sock:
-		XXmas.set_flag(xy, XXmasClock.FLAG_SOCK_DELIVERED, true)
-		XXmas.set_flag(xy, XXmasClock.FLAG_SOCK_INSTANCE_ID, str(sock.get("instanceId", "")))
-		XXmas.set_flag(xy, XXmasClock.FLAG_SOCK_GEN_SEED, XXmasShop.stocking_seed_of(sock))
-		XXmasClock.sync_persistence(xy)
-	if not sock.is_empty():
-		XItemMarks.toggle_lock(xy, sock)
-		var hs0 := xy.item_count(HAMMER)
-		XItemMarks.sell(xy, sock, 1)
-		var sock_hammers := xy.item_count(HAMMER) - hs0
-		var saved := XSave.save(8)
-		XState.current = null
-		var loaded := saved and XSave.load_slot(8)
-		var after_socks := XState.current.gear.filter(func(e): return XXmas.is_stocking(e)) if loaded else []
-		_check("stocking_sell_departed_no_regrant", got_sock and sock_hammers >= 3 and saved and loaded
-			and after_socks.is_empty() and bool(XXmas.flag(XState.current, XXmasClock.FLAG_SOCK_DEPARTED, false)),
-			[got_sock, sock_hammers, after_socks.size()])
-	else:
-		_check("stocking_sell_departed_no_regrant", false, "no_stocking_granted")
+	XXmasClock.sample(sa)
+	var deliv_a := XXmasClock.try_deliver(idle_host, sa)
+	var orig_sock: Dictionary = deliv_a.get("item", {})
+	var orig_seed := XXmasShop.stocking_seed_of(orig_sock)
+	var orig_iid := str(orig_sock.get("instanceId", ""))
+	# 不存盘冷读 slot 8 → 应补回同种子原袜、无锤
+	XState.current = null
+	XXmasClock.reload_ledger()
+	var load_rec1 := XSave.load_slot(8)
+	var rec1_socks := XState.current.gear.filter(func(e): return XXmas.is_stocking(e)) if load_rec1 else []
+	var rec1_ok := saved_a0 and bool(deliv_a.get("ok", false)) and load_rec1 and rec1_socks.size() == 1 \
+		and XXmasShop.stocking_seed_of(rec1_socks[0]) == orig_seed and XState.current.item_count(HAMMER) == 0
+
+	# 卖掉这只补回的袜子（当场拿锤），再故意跑心跳 sample + sync_persistence，仍不存盘！
+	var sell_h0 := XState.current.item_count(HAMMER)
+	XItemMarks.toggle_lock(XState.current, rec1_socks[0])
+	XItemMarks.sell(XState.current, rec1_socks[0], 1)
+	var sold_in_mem := XState.current.item_count(HAMMER) - sell_h0 >= 3 and not XXmasClock.has_stocking(XState.current)
+	XXmasClock.sample(XState.current)
+	XXmasClock.sync_persistence(XState.current)
+
+	# 仍不存档再冷读 slot 8 → 必须仍有原袜（同种子同实例号）、没有锤子！
+	XState.current = null
+	XXmasClock.reload_ledger()
+	var load_unsaved := XSave.load_slot(8)
+	var unsaved_socks := XState.current.gear.filter(func(e): return XXmas.is_stocking(e)) if load_unsaved else []
+	var unsaved_ok := rec1_ok and sold_in_mem and load_unsaved and unsaved_socks.size() == 1 \
+		and XXmasShop.stocking_seed_of(unsaved_socks[0]) == orig_seed \
+		and str(unsaved_socks[0].get("instanceId", "")) == orig_iid \
+		and XState.current.item_count(HAMMER) == 0 \
+		and not bool(XXmas.flag(XState.current, XXmasClock.FLAG_SOCK_DEPARTED, false))
+	_check("p1_1_stocking_sell_unsaved_cold_load_keeps_sock_no_hammer", unsaved_ok,
+		[rec1_ok, sold_in_mem, load_unsaved, unsaved_socks.size(), XState.current.item_count(HAMMER)])
+
+	# --- P1-1 场景 B：已存盘带袜 → 卖出未存冷读仍有原袜无锤 → 卖出并存档冷读有锤无袜、重回地图不补发 ---
+	var saved_with_sock := XSave.save(9)
+	XState.current = null
+	XXmasClock.reload_ledger()
+	XSave.load_slot(9)
+	var s9_sock: Dictionary = XState.current.gear.filter(func(e): return XXmas.is_stocking(e))[0]
+	XItemMarks.toggle_lock(XState.current, s9_sock)
+	XItemMarks.sell(XState.current, s9_sock, 1)
+	XXmasClock.sample(XState.current)
+	# 未存再冷读 slot 9：仍有原袜、无锤
+	XState.current = null
+	XXmasClock.reload_ledger()
+	XSave.load_slot(9)
+	var s9_unsaved_socks := XState.current.gear.filter(func(e): return XXmas.is_stocking(e))
+	var s9_unsaved_ok := saved_with_sock and s9_unsaved_socks.size() == 1 and XState.current.item_count(HAMMER) == 0
+	# 再次卖出并正式存档到 slot 8（先测锻造锤满仓时卖红袜被拦且绝不记离档）
+	var s9_sock2: Dictionary = s9_unsaved_socks[0]
+	XItemMarks.toggle_lock(XState.current, s9_sock2)
+	var full_cap := XState.item_max(HAMMER)
+	XState.current.gain_item(HAMMER, full_cap - 1)
+	XItemMarks.sell(XState.current, s9_sock2, 1)
+	var sock_cap_safe := XState.current.gear.has(s9_sock2) and XState.current.item_count(HAMMER) == full_cap - 1 \
+		and not bool(XXmas.flag(XState.current, XXmasClock.FLAG_SOCK_DEPARTED, false))
+	XState.current.gain_item(HAMMER, -(full_cap - 1))
+	var hs_before := XState.current.item_count(HAMMER)
+	var want_sock_h := XXmasGear.sell_hammers(s9_sock2)
+	XItemMarks.sell(XState.current, s9_sock2, 1)
+	var saved_after_sell := XSave.save(12)  # 存到新槽位 12，slot 8 仍保留早期未发旧档
+	XState.current = null
+	XXmasClock.reload_ledger()
+	var loaded_after_sell := saved_after_sell and XSave.load_slot(12)
+	var after_socks := XState.current.gear.filter(func(e): return XXmas.is_stocking(e)) if loaded_after_sell else []
+	var retry_after_sell := XXmasClock.try_deliver(idle_host, XState.current)
+	# 回读早期未发旧档 slot 8：账本已记 departed=true，绝不补发第二只刷锤
+	XState.current = null
+	XXmasClock.reload_ledger()
+	var loaded_old8 := XSave.load_slot(8)
+	var old8_no_regrant := loaded_old8 and XState.current.gear.filter(func(e): return XXmas.is_stocking(e)).is_empty() \
+		and not XXmasClock.stocking_pending(XState.current)
+	_check("p1_1_stocking_sell_saved_cold_load_has_hammer_no_sock", s9_unsaved_ok and sock_cap_safe and loaded_after_sell
+		and after_socks.is_empty() and not bool(retry_after_sell.get("ok", true))
+		and str(retry_after_sell.get("why", "")) == "already_delivered" and old8_no_regrant,
+		[s9_unsaved_ok, sock_cap_safe, loaded_after_sell, after_socks.size(), retry_after_sell, old8_no_regrant])
+	# 单独确认新槽位 12 锤子准确落盘且 FLAG_SOCK_DEPARTED=true
+	XState.current = null
+	XXmasClock.reload_ledger()
+	var reload12 := XSave.load_slot(12)
+	_check("p1_1_stocking_sell_saved_hammer_and_departed_persisted", reload12
+		and XState.current.item_count(HAMMER) == hs_before + want_sock_h
+		and bool(XXmas.flag(XState.current, XXmasClock.FLAG_SOCK_DEPARTED, false)),
+		[reload12, XState.current.item_count(HAMMER), hs_before + want_sock_h])
+
+	# --- P2-1：借入件＋本档待发资格并存（含带 origin_save 件、旧版无 origin_save 件、存回仓库、以及已有本档件后卖借入件）---
+	var src_a := XState.new_game(3, 1, [8])
+	src_a.orb_seed = 551101
+	XState.current = src_a
+	XXmasClock.sample(src_a)
+	var grant_a := XXmasClock.try_deliver(idle_host, src_a)
+	var sock_from_a: Dictionary = grant_a.get("item", {})
+	var dep_a := XStarWarehouse.deposit_gear(src_a, sock_from_a)
+
+	# 再准备一只旧版无 origin_save 的外档红袜 C 存入仓库
+	var src_c := XState.new_game(3, 1, [8])
+	src_c.orb_seed = 553303
+	XState.current = src_c
+	XXmasClock.sample(src_c)
+	var grant_c := XXmasClock.try_deliver(idle_host, src_c)
+	var sock_from_c: Dictionary = grant_c.get("item", {})
+	var dep_c := XStarWarehouse.deposit_gear(src_c, sock_from_c)
+
+	# B 档先取得资格并处于待发状态（尚未发奖）
+	var sb := XState.new_game(3, 1, [8])
+	sb.orb_seed = 552202
+	XState.current = sb
+	var sb_sampled := XXmasClock.sample(sb)
+	var wh_socks := XStarWarehouse.withdrawable_gear()
+	var sb_borrowed := wh_socks.size() == 2 and XStarWarehouse.withdraw_gear(sb, wh_socks[0])
+	var borrowed_sock: Dictionary = sb.gear.back() if sb_borrowed else {}
+	var sb_pending_with_borrowed := XXmasClock.stocking_pending(sb) and not XXmasClock.stocking_delivered(sb)
+
+	# 先验证把借入件存回仓库再取出，B 档待发资格照旧洁净
+	var re_dep_b := XStarWarehouse.deposit_gear(sb, borrowed_sock)
+	var re_wh := XStarWarehouse.withdrawable_gear()
+	var re_wd_b := re_dep_b == "" and XStarWarehouse.withdraw_gear(sb, re_wh.back())
+	borrowed_sock = sb.gear.back() if re_wd_b else {}
+
+	# B 档在空闲发奖前解锁并卖掉借入的 A 档红袜（故意测试去掉 origin_save 模拟老版本借入件同样不误伤待发资格）
+	(borrowed_sock["meta"] as Dictionary).erase(XXmasShop.META_STOCKING_ORIGIN_SAVE)
+	XItemMarks.toggle_lock(sb, borrowed_sock)
+	var sb_h0 := sb.item_count(HAMMER)
+	var want_borrowed_h := XXmasGear.sell_hammers(borrowed_sock)
+	XItemMarks.sell(sb, borrowed_sock, 1)
+	var sb_sold_borrowed := sb.item_count(HAMMER) == sb_h0 + want_borrowed_h and not sb.gear.has(borrowed_sock)
+	var sb_still_pending := XXmasClock.stocking_pending(sb) and not XXmasClock.stocking_delivered(sb) \
+		and not bool(XXmas.flag(sb, XXmasClock.FLAG_SOCK_DEPARTED, false))
+	# 检查磁盘账本中 B 档行未被写成 delivered=true / departed=true
+	var ledger_raw = JSON.parse_string(XSaveSeal.read(XXmasClock.ledger_path()).text)
+	var sb_row: Dictionary = ledger_raw.get("entries", {}).get(XXmasClock.save_identity(sb), {}) if ledger_raw is Dictionary else {}
+	var sb_ledger_clean := bool(sb_row.get("eligible", false)) and not bool(sb_row.get("delivered", true)) and not sb_row.has("departed")
+
+	# 随后 B 档回到空闲地图正常发放属于 B 档自己的红袜子
+	var deliv_b := XXmasClock.try_deliver(idle_host, sb)
+	var sock_b: Dictionary = deliv_b.get("item", {})
+	var deliv_b_ok := bool(deliv_b.get("ok", false)) and XXmas.is_stocking(sock_b) \
+		and XXmasShop.stocking_origin_save_of(sock_b) == XXmasClock.save_identity(sb) \
+		and XXmasClock.stocking_delivered(sb)
+
+	# B 档已拥有自己的 sock_b 后，再取出 C 档红袜卖掉 → B 档自己的 sock_b 仍在、且未记 departed！
+	var wh_c := XStarWarehouse.withdrawable_gear()
+	var wd_c_ok := wh_c.size() == 1 and XStarWarehouse.withdraw_gear(sb, wh_c[0])
+	var borrowed_c: Dictionary = sb.gear.back() if wd_c_ok else {}
+	XItemMarks.toggle_lock(sb, borrowed_c)
+	XItemMarks.sell(sb, borrowed_c, 1)
+	var own_b_unharmed := wd_c_ok and sb.gear.has(sock_b) and not sb.gear.has(borrowed_c) \
+		and not bool(XXmas.flag(sb, XXmasClock.FLAG_SOCK_DEPARTED, false))
+	_check("p2_1_borrowed_stocking_sell_preserves_own_pending_delivery",
+		bool(grant_a.get("ok", false)) and dep_a == "" and bool(grant_c.get("ok", false)) and dep_c == ""
+		and sb_sampled and sb_borrowed and sb_pending_with_borrowed and re_wd_b
+		and sb_sold_borrowed and sb_still_pending and sb_ledger_clean and deliv_b_ok and own_b_unharmed,
+		[dep_a, dep_c, sb_pending_with_borrowed, sb_sold_borrowed, sb_still_pending, sb_ledger_clean, deliv_b, own_b_unharmed])
+
+	remove_child(idle_host)
+	idle_host.free()
 	DirAccess.remove_absolute(XXmasClock.ledger_path())
+	DirAccess.remove_absolute(XStarWarehouse.path())
 	XXmasClock.ledger_path_override = old_lp
+	XStarWarehouse.path_override = old_wh_path
+	XStarWarehouse.o_withdraw_txn = old_wh_txn
+	XStarWarehouse._loaded_path = "<unloaded>"
 	XXmasClock.reload_ledger()
 	XXmas.reset_clock_overrides()
 
@@ -434,7 +686,11 @@ func _test_warehouse_withdraw_sell_fabao_and_tq_isolation() -> void:
 		[tq_can, tq_rw, tq.item_count(HAMMER) - tq_h0])
 
 
-## 6. D477 面板上调：18 件在 50/60/70/80/99 级实测面板 ≥ 对标游戏装备且 ≥ 改前面板；西游档其他装备零变化
+## 6. D477 面板上调（T844 R1 P2-2）：
+## - 一律用游戏实际造出来的面板（XGear.template 含备注属性覆盖 ＋ XActor.custom_param 人物等级成长），不用原始 params；
+## - 逐件校验对标件元数据（同部位、同品质或无同品质时同部位最接近的更高品质／无更高时最高、固定等级件 req>=活动req+10 且无更近同品质件）；
+## - 不限等级件（req==0）在人物 L 级活动件面板 ≥ 对标件在 min(L+10, 99) 级面板（覆盖 50/60/70/80/99 及 L=1）；
+## - 18 件全部 ≥ 改前且 ≥ 对标；西游档其他装备零变化。
 func _test_d477_panel_vs_benchmarks_and_other_gear_untouched() -> void:
 	var xy := XState.new_game(3, 1, [8])
 	XState.current = xy
@@ -453,51 +709,130 @@ func _test_d477_panel_vs_benchmarks_and_other_gear_untouched() -> void:
 		if not other_refs.has(bk):
 			other_refs[bk] = JSON.stringify(XDB.rec("Weapons" if str(b.kind) == "weapon" else "Armors", int(b.id)))
 
+	# 实时扫描全库真实装备（用于校验对标件元数据：同部位、同品质／最近更高品质、最近更高需求等级）
+	var scan_db := func(tbl_name: String, etype: int) -> Array:
+		var out := []
+		var arr: Array = XDB.table(tbl_name)
+		for i in range(1, arr.size()):
+			var r = arr[i]
+			if not (r is Dictionary) or int(r.get("etypeId", 0)) != etype:
+				continue
+			var nm := str(r.get("name", "")).strip_edges()
+			if nm == "" or nm.begins_with("-") or nm.begins_with("=") or int(r.get("iconIndex", 0)) == 0:
+				continue
+			var nt := str(r.get("note", "")).to_lower()
+			if nt.contains("<prefix>") or nt.contains("<suffix>") or nt.contains("<prefix:") or nt.contains("<suffix:"):
+				continue
+			out.append({"id": i, "grade": XQuality.grade(r), "req": XStarWarehouse.req_level(r)})
+		return out
+
+	var meta_fail := []
 	var bench_fail := []
 	var old_fail := []
 	var actor_fail := []
+	var note_override_checked := false
 
 	for kb in _all_bases():
 		var kind := str(kb[0])
 		var id := int(kb[1])
-		# 用干净无词条模板构造实穿验证件（测基础 params ＋ XActor.custom_param 实际穿戴面板）
-		var rec := XDB.rec("Weapons" if kind == "weapon" else "Armors", id)
-		var clean_item: Dictionary = rec.duplicate(true)
-		clean_item["kind"] = kind
-		clean_item["base"] = id
-		clean_item["instanceId"] = "xg:test_%s_%d" % [kind, id]
-		var slot := _slot_of(a, int(rec.etypeId))
-		for lv in levels:
+		var d := XXmasGear.def_of(kind, id)
+		var b := XXmasGear.benchmark_of(kind, id)
+		var xmas_tpl := XGear.template(kind, id)
+		var bench_tpl := XGear.template(str(b.kind), int(b.id))
+		var xmas_etype := int(d.etype)
+		var xmas_grade := XQuality.grade_of(int(d.q))
+		var xmas_req := int(d.req)
+		var bench_etype := int(bench_tpl.get("etypeId", 0))
+		var bench_grade := XQuality.grade(bench_tpl)
+		var bench_req := XStarWarehouse.req_level(bench_tpl)
+
+		# 确认红袜子对标件 A4279 经 XGear.template 后确实套上了备注覆盖（6000/6000/340/640/340/740/300/300）
+		if kind == "armor" and id == XXmas.ARMOR_STOCKING:
+			var bp_raw := (bench_tpl.get("params", []) as Array).map(func(v): return int(roundf(float(v))))
+			note_override_checked = bp_raw == [6000, 6000, 340, 640, 340, 740, 300, 300]
+
+		# 元数据校验 1：必须同部位
+		if bench_etype != xmas_etype:
+			meta_fail.append([kb, "etype", xmas_etype, bench_etype])
+		# 元数据校验 2：品质与需求等级口径
+		var pool: Array = scan_db.call("Weapons" if str(b.kind) == "weapon" else "Armors", xmas_etype)
+		var same_grade_pool := pool.filter(func(x): return int(x.grade) == xmas_grade)
+		if not same_grade_pool.is_empty():
+			if bench_grade != xmas_grade:
+				meta_fail.append([kb, "grade_should_match", xmas_grade, bench_grade])
+		else:
+			# 无同品质：取同部位里最接近的更高品质；若全库无更高品质（如神话坐骑），取同部位最高已有品质
+			var higher := pool.filter(func(x): return int(x.grade) > xmas_grade)
+			if not higher.is_empty():
+				var min_hg := 999
+				for x in higher:
+					min_hg = mini(min_hg, int(x.grade))
+				if bench_grade != min_hg:
+					meta_fail.append([kb, "nearest_higher_grade", min_hg, bench_grade])
+			else:
+				var max_g := -1
+				for x in pool:
+					max_g = maxi(max_g, int(x.grade))
+				if bench_grade != max_g:
+					meta_fail.append([kb, "highest_avail_grade", max_g, bench_grade])
+		if xmas_req > 0:
+			var target_req := xmas_req + 10
+			if bench_req < target_req:
+				meta_fail.append([kb, "req_too_low", target_req, bench_req])
+			var closer := same_grade_pool.filter(func(x): return int(x.req) >= target_req and int(x.req) < bench_req)
+			if not closer.is_empty():
+				meta_fail.append([kb, "closer_req_exists", bench_req, closer[0]])
+
+		# 用真实 XGear.template 构造实穿验证件，逐级用真实 XActor 比较实际造装面板
+		xmas_tpl["instanceId"] = "xg:test_%s_%d" % [kind, id]
+		bench_tpl["instanceId"] = "xg:bench_%s_%d" % [str(b.kind), int(b.id)]
+		var slot := _slot_of(a, xmas_etype)
+		var check_levels := levels.duplicate()
+		if xmas_req == 0:
+			check_levels.push_front(1)  # 不限等级件顺手也验证 1 级 ≥ 对标件 11 级
+		for lv in check_levels:
+			var bench_lv := XXmasGear.benchmark_level_for(kind, id, lv)
 			var old_p := XXmasGear.panel_at(kind, id, lv, false)
 			var new_p := XXmasGear.panel_at(kind, id, lv, true)
-			var bench_p := XXmasGear.benchmark_panel_at(kind, id, lv)
+			var bench_api := XXmasGear.benchmark_panel_at(kind, id, lv)
 			a.change_level(lv)
+			var live_xmas := []
 			for i in 8:
-				if int(new_p[i]) < int(bench_p[i]):
-					bench_fail.append([kb, lv, i, new_p[i], bench_p[i]])
-				if int(new_p[i]) < int(old_p[i]):
-					old_fail.append([kb, lv, i, new_p[i], old_p[i]])
-				var live := int(roundf(float(clean_item.params[i]) + a.custom_param(clean_item, i)))
-				if live != int(new_p[i]):
-					actor_fail.append([kb, lv, i, live, new_p[i]])
-			# 顺手校验在 99 级真实穿戴进装备槽后的 param_plus 差值也等于 new_p（不依赖手算）
+				live_xmas.append(int(roundf(float(xmas_tpl.params[i]) + a.custom_param(xmas_tpl, i))))
+			a.change_level(bench_lv)
+			var live_bench := []
+			for i in 8:
+				live_bench.append(int(roundf(float(bench_tpl.params[i]) + a.custom_param(bench_tpl, i))))
+			for i in 8:
+				if int(live_xmas[i]) != int(new_p[i]):
+					actor_fail.append(["xmas_live", kb, lv, i, live_xmas[i], new_p[i]])
+				if int(live_bench[i]) != int(bench_api[i]):
+					actor_fail.append(["bench_live", kb, bench_lv, i, live_bench[i], bench_api[i]])
+				if int(live_xmas[i]) < int(live_bench[i]):
+					bench_fail.append([kb, lv, bench_lv, i, live_xmas[i], live_bench[i]])
+				if lv >= 50 and int(live_xmas[i]) < int(old_p[i]):
+					old_fail.append([kb, lv, i, live_xmas[i], old_p[i]])
+			# 99 级真实穿戴进装备槽验证 param_plus 差值 ≥ 实测对标件面板
 			if lv == 99 and slot >= 0:
+				a.change_level(99)
 				var prev = a.equips[slot]
 				a.equips[slot] = null
 				a.param_mark_dirty()
 				var bare := []
 				for i in 8:
 					bare.append(a.param_plus(i))
-				a.equips[slot] = clean_item
+				a.equips[slot] = xmas_tpl
 				a.param_mark_dirty()
 				for i in 8:
 					var diff := int(roundf(a.param_plus(i) - float(bare[i])))
-					if diff < int(bench_p[i]):
-						actor_fail.append(["worn", kb, i, diff, bench_p[i]])
+					if diff < int(live_bench[i]):
+						actor_fail.append(["worn", kb, i, diff, live_bench[i]])
 				a.equips[slot] = prev
 				a.param_mark_dirty()
 
-	_check("d477_all_18_ge_benchmark_at_5_levels", bench_fail.is_empty(), bench_fail.slice(0, 8))
+	_check("d477_benchmark_metadata_and_note_override_valid", meta_fail.is_empty() and note_override_checked,
+		[note_override_checked, meta_fail.slice(0, 8)])
+	_check("d477_all_18_ge_real_benchmark_at_5_levels", bench_fail.is_empty(), bench_fail.slice(0, 8))
 	_check("d477_all_18_ge_old_at_5_levels", old_fail.is_empty(), old_fail.slice(0, 8))
 	_check("d477_actor_custom_param_matches_panel", actor_fail.is_empty(), actor_fail.slice(0, 8))
 
@@ -594,6 +929,97 @@ func _test_d477_old_save_migration_and_rollback() -> void:
 
 	XXmasGear.set_stat_buff(true)
 	XXmasGear.SELL_ENABLED = true
+
+	# --- P2-3：星级仓库「先预览再取出、按新号查档级备份」与「来源号重名不覆盖本档旧备份」---
+	var old_wh_path := XStarWarehouse.path_override
+	var old_wh_txn := XStarWarehouse.o_withdraw_txn
+	XStarWarehouse.path_override = XSave.dir().path_join("t844_p2_3_wh.json")
+	XStarWarehouse.o_withdraw_txn = false
+	XStarWarehouse._loaded_path = "<unloaded>"
+	DirAccess.remove_absolute(XStarWarehouse.path())
+
+	# 构造一件外档老件（v0，来源实例号故意重名为 "xg:1"）写入星级仓库磁盘
+	XXmasGear.set_stat_buff(false)
+	var foreign_save := XState.new_game(3, 1, [8])
+	XState.current = foreign_save
+	var foreign_spirit := XXmasGear.grant(foreign_save, "armor", XXmas.ARMOR_MOUNT_SPIRIT)
+	foreign_spirit.erase(XXmasGear.META_STAT_VER)
+	foreign_spirit["instanceId"] = "xg:1"
+	foreign_spirit.params[2] = int(foreign_spirit.params[2]) + 333  # 外档独特词条标记
+	var foreign_old_params: Array = (foreign_spirit.params as Array).map(func(v): return int(roundf(float(v))))
+	var dep_f := XStarWarehouse.deposit_gear(foreign_save, foreign_spirit)
+
+	# 准备干净西游档先预览：绝不给当前档建 flags 或写 stat_v844_backup
+	XXmasGear.set_stat_buff(true)
+	var clean_xy := XState.new_game(3, 1, [8])
+	XState.current = clean_xy
+	XStarWarehouse._loaded_path = "<unloaded>"
+	var preview_clean := XStarWarehouse.withdrawable_gear()
+	var preview_clean_ok := dep_f == "" and preview_clean.size() == 1 and not XXmas.has_data(clean_xy)
+
+	# 准备已有本档旧件 "xg:1"（帽子）的西游档，验证：
+	# 1) 预览外档重名 "xg:1"（灵影）不写也不覆盖本档 "xg:1" 备份；
+	# 2) 确认取出、分配新号后，按新号在 stat_v844_backup[new_iid] 查到外档原备份，本档 "xg:1" 备份仍完好！
+	XXmasGear.set_stat_buff(false)
+	var host_xy := XState.new_game(3, 1, [8])
+	XState.current = host_xy
+	var own_hat := XXmasGear.grant(host_xy, "armor", XXmas.ARMOR_HAT)
+	own_hat.erase(XXmasGear.META_STAT_VER)
+	own_hat["instanceId"] = "xg:1"
+	own_hat.params[0] = int(own_hat.params[0]) + 111
+	var own_old_params: Array = (own_hat.params as Array).map(func(v): return int(roundf(float(v))))
+	host_xy.next_gear_id = 10
+	var raw_host := JSON.stringify(host_xy.to_dict())
+	XXmasGear.set_stat_buff(true)
+	var host_loaded := XState.from_dict(JSON.parse_string(raw_host))
+	XState.current = host_loaded
+	var bak_before: Dictionary = (XXmas.peek_section(host_loaded, XXmasGear.FLAG_STAT_BAK, {}) as Dictionary).duplicate(true)
+
+	# 重新载入仓库为干净磁盘状态（模拟从磁盘首次打开星级仓库列表预览）
+	XStarWarehouse._loaded_path = "<unloaded>"
+	var listed_host := XStarWarehouse.withdrawable_gear()
+	var bak_after_preview: Dictionary = (XXmas.peek_section(host_loaded, XXmasGear.FLAG_STAT_BAK, {}) as Dictionary).duplicate(true)
+	var bak_xg1_prev := (bak_after_preview.get("xg:1", {}).get("params", []) as Array).map(func(v): return int(roundf(float(v))))
+	var preview_no_overwrite := listed_host.size() == 1 and bak_after_preview == bak_before \
+		and int(bak_after_preview["xg:1"]["base"]) == XXmas.ARMOR_HAT \
+		and bak_xg1_prev == own_old_params
+
+	# 确认取出并分配新号
+	var wd_ok := XStarWarehouse.withdraw_gear(host_loaded, listed_host[0])
+	var taken: Dictionary = host_loaded.gear.back() if wd_ok else {}
+	var new_iid := str(taken.get("instanceId", ""))
+	var bak_after_wd: Dictionary = XXmas.peek_section(host_loaded, XXmasGear.FLAG_STAT_BAK, {})
+	var d_spirit := XXmasGear.stat_delta("armor", XXmas.ARMOR_MOUNT_SPIRIT)
+	var expected_spirit := []
+	for i in 8:
+		expected_spirit.append(int(foreign_old_params[i]) + int(d_spirit[i]))
+	var taken_params := (taken.get("params", []) as Array).map(func(v): return int(roundf(float(v))))
+	var bak_new_ints := (bak_after_wd.get(new_iid, {}).get("params", []) as Array).map(func(v): return int(roundf(float(v))))
+	var bak_xg1_ints := (bak_after_wd.get("xg:1", {}).get("params", []) as Array).map(func(v): return int(roundf(float(v))))
+	var new_id_bak_ok := wd_ok and new_iid != "" and new_iid != "xg:1" \
+		and taken_params == expected_spirit \
+		and bak_after_wd.has(new_iid) and int(bak_after_wd[new_iid]["base"]) == XXmas.ARMOR_MOUNT_SPIRIT \
+		and bak_new_ints == foreign_old_params \
+		and bak_after_wd.has("xg:1") and int(bak_after_wd["xg:1"]["base"]) == XXmas.ARMOR_HAT \
+		and bak_xg1_ints == own_old_params
+	# 关闭 STAT_BUFF_V844 再读档：两件（原 xg:1 帽子与新号灵影）均精确恢复各自原面板
+	XXmasGear.set_stat_buff(false)
+	var host_rb := XState.from_dict(JSON.parse_string(JSON.stringify(host_loaded.to_dict())))
+	XState.current = host_rb
+	var rb_hat := host_rb.gear.filter(func(e): return str(e.get("instanceId", "")) == "xg:1")
+	var rb_spirit := host_rb.gear.filter(func(e): return str(e.get("instanceId", "")) == new_iid)
+	var rb_hat_p := (rb_hat[0].params as Array).map(func(v): return int(roundf(float(v)))) if rb_hat.size() == 1 else []
+	var rb_sp_p := (rb_spirit[0].params as Array).map(func(v): return int(roundf(float(v)))) if rb_spirit.size() == 1 else []
+	var both_rb_ok := rb_hat_p == own_old_params and rb_sp_p == foreign_old_params
+	XXmasGear.set_stat_buff(true)
+	_check("p2_3_star_warehouse_preview_no_backup_and_withdraw_new_id_collision_safe",
+		preview_clean_ok and preview_no_overwrite and new_id_bak_ok and both_rb_ok,
+		[preview_clean_ok, preview_no_overwrite, new_id_bak_ok, both_rb_ok, new_iid, bak_after_wd.keys()])
+
+	DirAccess.remove_absolute(XStarWarehouse.path())
+	XStarWarehouse.path_override = old_wh_path
+	XStarWarehouse.o_withdraw_txn = old_wh_txn
+	XStarWarehouse._loaded_path = "<unloaded>"
 
 
 func _run() -> void:

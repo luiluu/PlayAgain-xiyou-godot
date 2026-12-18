@@ -154,35 +154,35 @@ const DEFS := {
 		"bench": {"kind": "armor", "id": 3008},
 		"icon_off": 25, "art": "icon_withered_holly_crown", "fx": ["生命越低，攻击越高"], "desc": "护符\n叶子早枯了，刺还在。"},
 	"armor:8211": {"name": "凛冬巨型雪橇犬", "etype": 16, "tpl": 4472, "q": Q_EPIC, "req": 0, "focus": [0, 1, 2, 3, 4, 5, 6, 7],
-		"base_params": [900, 400, 180, 180, 180, 180, 50, 50], "growth": [85.0, 40.0, 18.0, 18.0, 18.0, 18.0, 4.0, 4.0],
-		"bench": {"kind": "armor", "id": 4472},
+		"base_params": [1800, 1300, 2500, 800, 2500, 800, 150, 200], "growth": [150.0, 100.0, 50.0, 50.0, 50.0, 50.0, 4.0, 4.0],
+		"bench": {"kind": "armor", "id": 4486},
 		"icon_off": 31, "art": "icon_winter_sled_dog",
 		"fx": ["雪原冲撞：每回合开始有几率扑向敌方一人，造成伤害并眩晕一回合", "不受「难度适应」封印"], "desc": "坐骑\n比人高，尾巴一甩能扫倒一排。"},
 	"armor:8212": {"name": "圣冬麋鹿", "etype": 16, "tpl": 4472, "q": Q_LEGEND, "req": 0, "focus": [0, 1, 2, 3, 4, 5, 6, 7],
-		"base_params": [1200, 700, 350, 350, 350, 350, 80, 100], "growth": [115.0, 70.0, 32.0, 32.0, 32.0, 32.0, 6.0, 6.0],
-		"bench": {"kind": "armor", "id": 4472},
+		"base_params": [2000, 1500, 2700, 1000, 2700, 1000, 200, 250], "growth": [160.0, 105.0, 55.0, 55.0, 55.0, 55.0, 6.0, 6.0],
+		"bench": {"kind": "armor", "id": 4486},
 		"icon_off": 32, "art": "icon_holy_winter_elk",
 		"fx": ["鹿角回击：受到攻击时以鹿角反击，被顶中的敌人受治疗大幅降低", "不受「难度适应」封印"], "desc": "坐骑\n角上挂着冰凌。"},
 	"armor:8213": {"name": "圣冬麋鹿王", "etype": 16, "tpl": 4472, "q": Q_IMMORTAL, "req": 0, "focus": [0, 1, 2, 3, 4, 5, 6, 7],
-		"base_params": [1800, 1300, 800, 800, 800, 800, 150, 200], "growth": [150.0, 100.0, 50.0, 50.0, 50.0, 50.0, 8.0, 8.0],
+		"base_params": [2400, 1800, 3000, 1300, 3000, 1300, 250, 300], "growth": [170.0, 110.0, 60.0, 60.0, 60.0, 60.0, 8.0, 8.0],
 		"bench": {"kind": "armor", "id": 4486},
 		"icon_off": 33, "art": "icon_holy_winter_elk_king",
 		"fx": ["冬王威压：敌方全体每回合攻击、魔攻降低，最多叠三层", "不受「难度适应」封印"], "desc": "坐骑\n鹿群跟着它走。"},
 	"armor:8214": {"name": "圣诞老人的雪橇", "etype": 16, "tpl": 4472, "q": Q_IMMORTAL, "req": 0, "focus": [0, 1, 2, 3, 4, 5, 6, 7],
-		"base_params": [1800, 1300, 800, 800, 800, 800, 150, 200], "growth": [150.0, 100.0, 50.0, 50.0, 50.0, 50.0, 8.0, 8.0],
+		"base_params": [2400, 1800, 3000, 1300, 3000, 1300, 250, 300], "growth": [170.0, 110.0, 60.0, 60.0, 60.0, 60.0, 8.0, 8.0],
 		"bench": {"kind": "armor", "id": 4473},
 		"icon_off": 34, "art": "icon_santa_sleigh",
 		"fx": ["礼物雨：每回合结束随机祝福我方两名存活队员，生命、魔法、TP回满，承伤减半两回合", "不受「难度适应」封印"],
 		"desc": "坐骑\n后座还堆着没送完的礼物。"},
 	"armor:8215": {"name": "圣冬雪夜灵影", "etype": 16, "tpl": 4472, "q": Q_MYTH, "req": 0, "focus": [0, 1, 2, 3, 4, 5, 6, 7],
-		"base_params": [2400, 1800, 1100, 1100, 1100, 1100, 250, 300], "growth": [180.0, 120.0, 65.0, 65.0, 65.0, 65.0, 12.0, 12.0],
+		"base_params": [3000, 2400, 3600, 1800, 3600, 1800, 350, 400], "growth": [200.0, 130.0, 75.0, 75.0, 75.0, 75.0, 12.0, 12.0],
 		"bench": {"kind": "armor", "id": 4473},
 		"icon_off": 35, "art": "icon_winter_night_spirit",
 		"fx": ["必带三条不重复随机混沌神话特效", "穿戴者必定先手，每回合我方全队先于敌方行动（穿戴者阵亡或不能行动时失效）",
 			"不可被红袜子吸取", "不受「难度适应」封印"],
 		"desc": "坐骑\n雪夜里只看得见它的眼睛。"},
 	"armor:8216": {"name": "圣诞老人的红袜子", "etype": 17, "tpl": 4536, "q": Q_IMMORTAL, "req": 0, "focus": [0, 1, 2, 3, 4, 5, 6, 7],
-		"base_params": [600, 300, 150, 150, 150, 150, 150, 150], "growth": [60.0, 20.0, 6.0, 6.0, 6.0, 6.0, 6.0, 6.0],
+		"base_params": [6000, 6000, 340, 640, 340, 740, 300, 300], "growth": [50.0, 30.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0],
 		"bench": {"kind": "armor", "id": 4279},
 		"icon_off": 41, "art": "icon_santa_stocking",
 		"fx": ["袜中藏珍：可吸取装备特效（穿戴者1／35／60级开放1／2／3格，三格不可重复，混沌神话最多1条；装备后于技能页「专武·特效吸取」打开）",
@@ -269,6 +269,22 @@ static func needs_sell_confirm(rec, s = null) -> bool:
 ## T844（D476）：不朽／神话活动装备卖前确认文案
 static func sell_confirm_text(rec) -> String:
 	return "出售后可得锻造锤×%d，确定出售？" % sell_hammers(rec)
+
+
+## T844 R1（P2-4）：校验当前档能否完整收下标示的锻造锤数量（不超过 9999 上限）；收不下返回 false
+static func can_receive_sell_hammers(s, rec, number := 1) -> bool:
+	if not (s is XState) or number <= 0:
+		return false
+	var hammers := sell_hammers(rec) * number
+	if hammers <= 0:
+		return false
+	return s.item_count(SELL_HAMMER_ID) + hammers <= XState.item_max(SELL_HAMMER_ID)
+
+
+## T844 R1（P2-4）：锻造锤容量不足时的游戏提示文案
+static func sell_hammer_cap_notice(rec, number := 1) -> String:
+	var hammers := maxi(1, sell_hammers(rec) * maxi(1, number))
+	return "锻造锤快满了，装不下出售所得的锻造锤×%d，装备已保留" % hammers
 
 
 ## 见面礼送出的装备：带专用 meta 标记，只留本档，不可存入星级仓库（解锁、改词条、镶嵌、冷读后仍在）
@@ -527,18 +543,28 @@ static func benchmark_of(kind: String, id: int) -> Dictionary:
 	return b if b is Dictionary else {}
 
 
-## 对标原版装备在人物等级 lv 时的 8 维面板（基础 params ＋ 其自带 customParams）
+## D477（T844 R1 P2-2）：对标件计算时采用的人物等级（固定等级件同 lv；不限等级件取 min(lv + 10, GROWTH_CAP)）
+static func benchmark_level_for(kind: String, id: int, lv: int) -> int:
+	var d := def_of(kind, id)
+	if int(d.get("req", 0)) <= 0:
+		return mini(lv + 10, GROWTH_CAP)
+	return lv
+
+
+## 对标原版装备在人物等级 lv 时的实际造装 8 维面板（经 XGear.template 含备注属性覆盖 ＋ customParams 等级成长）
 static func benchmark_panel_at(kind: String, id: int, lv: int) -> Array:
 	var b := benchmark_of(kind, id)
 	if b.is_empty():
 		return [0, 0, 0, 0, 0, 0, 0, 0]
-	var tbl := "Weapons" if str(b.kind) == "weapon" else "Armors"
-	var rec := XDB.rec(tbl, int(b.id))
-	var ps: Array = rec.get("params", [0, 0, 0, 0, 0, 0, 0, 0])
-	var cp = rec.get("customParams", {})
+	var tpl := XGear.template(str(b.kind), int(b.id))
+	if tpl.is_empty():
+		return [0, 0, 0, 0, 0, 0, 0, 0]
+	var bench_lv := benchmark_level_for(kind, id, lv)
+	var ps: Array = tpl.get("params", [0, 0, 0, 0, 0, 0, 0, 0])
+	var cp = tpl.get("customParams", {})
 	var terms: Array = cp.get("params", []) if cp is Dictionary else []
 	var cap := float(cp.get("levelCap", 0)) if cp is Dictionary else 0.0
-	var eff := minf(float(lv), cap) if cap > 0.0 else float(lv)
+	var eff := minf(float(bench_lv), cap) if cap > 0.0 else float(bench_lv)
 	var out := []
 	for i in 8:
 		var v := float(ps[i]) if i < ps.size() else 0.0
@@ -571,11 +597,23 @@ static func _sync_bind_note(item: Dictionary) -> bool:
 	return false
 
 
+static func _record_save_backup(s, item: Dictionary, kind: String, base: int, bak: Array) -> void:
+	if not (s is XState) or not XXmas.is_xiyou_save(s) or bak.size() != 8:
+		return
+	var iid := str(item.get("instanceId", ""))
+	if iid == "":
+		return
+	var bmap: Dictionary = XXmas.ensure_section(s, FLAG_STAT_BAK, false)
+	if not bmap.has(iid):
+		bmap[iid] = {"kind": kind, "base": base, "params": bak.duplicate()}
+
+
 ## T844（D477）单件实例面板双向同步（v0 ↔ v1）：
-## - 升到 v1 前先把旧 params 备份到实例 _xmas_stat_v0_bak 与存档 flags["xmas_2026"]["stat_v844_backup"][instanceId]；
+## - 升到 v1 前先把旧 params 备份到实例 _xmas_stat_v0_bak；record_save_backup=true 时按当前 instanceId 记入存档
+##   flags["xmas_2026"]["stat_v844_backup"][instanceId]（星级仓库列表预览传 false 不污染当前档，确认取出分配新号后再按新号补记）；
 ## - 用新旧基础面板差值 delta 叠加到实例 params，完整保留既有随机词条、强化与宝珠增量；
 ## - 关 STAT_BUFF_V844 时减去同一差值并恢复旧 customParams，实现无损回滚；重复调用幂等。
-static func sync_stat_item(item: Dictionary, s = null) -> bool:
+static func sync_stat_item(item: Dictionary, s = null, record_save_backup := true) -> bool:
 	if not ENABLED or item.is_empty() or not XXmas.is_xmas_gear(item):
 		return false
 	var kind := _kind_of(item)
@@ -586,6 +624,10 @@ static func sync_stat_item(item: Dictionary, s = null) -> bool:
 	var cur_v := int(item.get(META_STAT_VER, 0))
 	var want_v := STAT_V844 if STAT_BUFF_V844 else 0
 	if cur_v == want_v:
+		if want_v == STAT_V844 and record_save_backup:
+			var existing_bak = item.get(META_STAT_BAK)
+			if existing_bak is Array and (existing_bak as Array).size() == 8:
+				_record_save_backup(s, item, kind, base, existing_bak)
 		return changed
 	var delta := stat_delta(kind, base)
 	var raw_ps = item.get("params", [])
@@ -595,12 +637,8 @@ static func sync_stat_item(item: Dictionary, s = null) -> bool:
 	if want_v == STAT_V844 and cur_v < STAT_V844:
 		var bak := ps.duplicate()
 		item[META_STAT_BAK] = bak
-		if s is XState and XXmas.is_xiyou_save(s):
-			var iid := str(item.get("instanceId", ""))
-			if iid != "":
-				var bmap: Dictionary = XXmas.ensure_section(s, FLAG_STAT_BAK, false)
-				if not bmap.has(iid):
-					bmap[iid] = {"kind": kind, "base": base, "params": bak.duplicate()}
+		if record_save_backup:
+			_record_save_backup(s, item, kind, base, bak)
 		for i in 8:
 			ps[i] = int(ps[i]) + int(delta[i])
 		item["params"] = ps
@@ -618,11 +656,11 @@ static func sync_stat_item(item: Dictionary, s = null) -> bool:
 	return changed
 
 
-## 供星级仓库存取等外围入口调用（严格守西游档；天启篇与空档恒为空操作）
-static func sync_gear_for_state(s, item: Dictionary) -> bool:
+## 供星级仓库存取等外围入口调用（严格守西游档；天启篇与空档恒为空操作；预览传 record_save_backup=false 不写当前档备份）
+static func sync_gear_for_state(s, item: Dictionary, record_save_backup := true) -> bool:
 	if not XXmas.is_xiyou_save(s):
 		return false
-	return sync_stat_item(item, s)
+	return sync_stat_item(item, s, record_save_backup)
 
 
 ## 随机词缀行只留不改坏活动件身份的词缀；整行空了就去掉
