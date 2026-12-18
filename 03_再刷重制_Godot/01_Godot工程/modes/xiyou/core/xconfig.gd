@@ -36,7 +36,8 @@ const DEFAULTS := {"MapXy": false, "codexSmartAI": true, "alwaysDash": true, "co
 	"codexUiMotion": -1,  # 新界面「界面动效」：-1 没选过（省电模式按简化，否则全部）、0 全部、1 简化、2 关（XUiSkin.motion()）
 	"codexEncounterTarget": 0,  # 重制新增「定向遇怪」（O-384，XEncounterTarget）：0 关、1 罕见……5 亘古未有  # 重制新增「进战斗默认自动」（O-383，XBattleScene.AUTO_DEFAULT）：开了每场战斗开局自动按钮就是开
 	XXiyouNumber.KEY: true,  # 西游档「大数显示」默认科学计数法
-	"codexPartyFormation": 0}  # 重制新增「战斗站位」（O-473，XPartyFormation）：0 两排错开（默认）、1 菱形、2 原版竖排
+	"codexPartyFormation": 0,  # 重制新增「战斗站位」（O-473，XPartyFormation）：0 两排错开（默认）、1 菱形、2 原版竖排
+	"rareDropFxMode": 0}  # 稀有掉落特效（T823，XDropFx）：0 完整（默认）、1 柔和去闪、2 仅横幅、3 关
 const VOLUMES := ["bgmVolume", "bgsVolume", "meVolume", "seVolume"]
 ## 消息提醒（installV019UsabilityRuntime NOTICE 顺序＋技能升级通告）：[键, 名字, 说明]
 const NOTICES := [["race", "种族消息", "种族祝福、猎物、血契、反攻等"], ["chest", "宝箱消息", "开宝箱后的收获汇总"],
@@ -86,6 +87,9 @@ static func ensure_loaded() -> void:
 					_values[key] = clampi(int(saved), 0, XEncounterTarget.NAMES.size() - 1) if (saved is float or saved is int) else 0
 				elif key == XPartyFormation.KEY:
 					_values[key] = XPartyFormation.sanitize(data.get(key))
+				elif key == XDropFx.CONFIG_KEY:
+					var saved_fx = data.get(key)
+					_values[key] = clampi(int(saved_fx), 0, 3) if (saved_fx is float or saved_fx is int) else 0
 				elif key == XGraphics.KEY:
 					_values[key] = XGraphics.sanitize(data.get(key))
 				elif key == XFontScale.KEY:
@@ -213,6 +217,22 @@ static func set_party_formation(value: int) -> bool:
 	ensure_loaded()
 	_values[XPartyFormation.KEY] = clampi(value, 0, XPartyFormation.NAMES.size() - 1)
 	return _write()
+
+
+## 稀有掉落特效（T823，XDropFx）：0 完整（默认）、1 柔和去闪、2 仅横幅、3 关
+static func rare_drop_fx_mode() -> int:
+	ensure_loaded()
+	return clampi(int(_values.get(XDropFx.CONFIG_KEY, 0)), 0, 3)
+
+
+static func set_rare_drop_fx_mode(value: int) -> bool:
+	ensure_loaded()
+	_values[XDropFx.CONFIG_KEY] = clampi(value, 0, 3)
+	return _write()
+
+
+static func low_quality() -> bool:
+	return bool(quality().get("low", false))
 
 
 ## 定向遇怪档位（XEncounterTarget）：0 关、1 罕见、2 十分罕见、3 稀有、4 前所未见、5 亘古未有

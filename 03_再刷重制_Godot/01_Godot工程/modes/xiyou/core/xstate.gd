@@ -810,9 +810,13 @@ func gain_item(id: int, amount: int) -> void:
 				_gain_raw(int(t[0]), n)
 				XAchievement.on_item_gain(self, int(t[0]), n, before)
 			return
+	var had := item_count(id)
 	_gain_raw(id, amount)
 	# Star_AchievementSystem 包在 Game_Party.gainItem 里层：判定的是改记之后的物品（O-076 另看改记前的）
 	XAchievement.on_item_gain(self, id, amount, before)
+	var gained := item_count(id) - had
+	if gained > 0:
+		XDropFx.on_state_item_gain(self, id, gained)
 
 ## Game_Party.maxItems：正式版运行时默认 9999；物品备注 <Max Item: x> 改成 max(1, x)（YEP_CoreEngine；练型者雷枝 2933、苦寒晶壳 2934 封顶 130，scan2_probe max_item）
 static func item_max(id: int) -> int:
@@ -848,7 +852,8 @@ func gain_gear(kind: String, base_id: int, amount: int, source := "") -> void:
 				register_gear(inst, source)
 				gear.append(inst)
 				# 至臻装备入包闪光（installTreasureBatchRuntime 包 gainIndependentItem，XTreasureBatch／XPrestigeNotice）
-				XTreasureBatch.note_gain(self, kind, base_id, str(inst.get("name", "")), int(inst.get("iconIndex", 0)), 1)
+				XTreasureBatch.note_gain(self, kind, base_id, str(inst.get("name", "")), int(inst.get("iconIndex", 0)), 1, inst)
+				XDropFx.on_state_gear_gain(self, inst)
 		XGrowthForge.on_gain(self, kind, base_id)  # 利维坦锻造／狂妄 gainItem 包装：第一次拥有心钢／狂妄一族时解锁锻造配方
 	else:
 		for i in range(-amount):

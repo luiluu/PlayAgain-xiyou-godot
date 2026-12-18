@@ -171,6 +171,8 @@ func _ready() -> void:
 		tree_exiting.connect(XBattlePerf.finish)  # T785：收场写记录
 	XSkinBattle.reset_help()  # T107：旧说明卡「详情」展开状态每场重置（开战、收场各清一次）
 	tree_exiting.connect(XSkinBattle.reset_help)
+	XDropFx.battle_begin()
+	tree_exiting.connect(XDropFx.battle_end_cleanup)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = XUI.theme()
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -3490,7 +3492,10 @@ func _enemy_collapsed(e: XEnemy) -> void:
 			_stream_collapsed.append(e)  # T225：还在逐段结算，掉落要等行动结束（resolve_collapses）才定
 		return
 	var drops := logic.drop_snapshot(e)
-	if drops.is_empty() or not XConfig.flag("MOG_TrPopUpBattle_Key"):
+	if drops.is_empty():
+		return
+	XDropFx.on_battle_collapse_drops(XState.current, drops, logic.auto)  # T823：不绑旧默认关开关；1档原地轻闪，2～4档入胜场快照兜底
+	if not XConfig.flag("MOG_TrPopUpBattle_Key"):
 		return
 	var p := XDropPopup.new()
 	p.setup(sprites[e], sprites[e].height(), drops.map(func(d): return XDB.rec(["", "Items", "Weapons", "Armors"][int(d.kind)], int(d.id))))
@@ -3587,6 +3592,8 @@ func _victory() -> void:
 	low_ui.hide()
 	_hide_field_ui_for_result()
 	await get_tree().create_timer(maxf(0, float(params.get("Victory Screen Display Delay", 1000)) / 1000 - float(params.get("Victory Screen Hide Window Delay", 500)) / 1000)).timeout
+	# T823：胜利后统一播一次合并稀有掉落演出（挂机只走顶部小条绝不阻塞；非挂机 4 档停住待按后再进结算）
+	await XDropFx.on_battle_victory(self, logic, r, XHangUp.is_active(XState.current))
 	# 挂机中：Window_BattleVictoryActorSub 一建出就把 _victoryPhase 设回 false，结算画面不出现、直接回地图
 	if XHangUp.is_active(XState.current):
 		if handoff != null and is_instance_valid(handoff):
