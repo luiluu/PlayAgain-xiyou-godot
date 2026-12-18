@@ -170,7 +170,7 @@ func _page_of(mode: String) -> int:
 		"number":
 			return 0 if scene._number_from == "buy" else 1
 		"confirm":
-			return 1 if scene._confirm_kind == "multi" else 2
+			return 1 if scene._confirm_kind in ["multi", "xmas_sell"] else 2
 	return clampi(scene._cmd, 0, 2)
 
 
@@ -720,6 +720,9 @@ func confirm_data() -> Dictionary:
 		# 正文不借 XShop.multi_rows 的「金币」（西游旧页的字，旧专项按它核）：天启篇货币叫精魂（小A核 P2-3）
 		var body := "已选%s，共得 %s 精魂" % [sc.marked_label(), XSkinTemplatePage._group(sc.marked_gold())]
 		return {"title": "出售已选物品？", "body": body, "buttons": buttons, "danger": true}
+	if sc._confirm_kind == "xmas_sell":
+		var nm := XQuality.list_name(sc._xmas_sell_item).replace(XItemMarks.LOCK, "").strip_edges()
+		return {"title": ("出售「%s」？" % nm) if nm != "" else "确认出售", "body": XXmasGear.sell_confirm_text(sc._xmas_sell_item), "buttons": buttons, "danger": true}
 	return {"title": "卖掉这一档？", "body": "%s。%s" % [str(rows[0][0]), str(rows[1][0])], "buttons": buttons, "danger": true}
 
 

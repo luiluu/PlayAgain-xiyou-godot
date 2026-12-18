@@ -602,6 +602,8 @@ static func _parse_safe_instance_num(v) -> int:
 ## 所以每只红袜子用自己的种子派生一条独立装备随机流生成，种子记在实例 meta 与按档账本里（纯标量，0～MAX_STOCKING_GEN_SEED 的整数）。
 const MAX_STOCKING_GEN_SEED := 2147483647
 const META_STOCKING_SEED := "xmas_stocking_seed"
+## 红袜子发放归属档身份（T844 R1 P2-1）：区分本档发放件与星级仓库借入的外档件，避免卖借入件误记本档离档
+const META_STOCKING_ORIGIN_SAVE := "xmas_stocking_origin_save"
 
 
 ## 严格校验红袜生成种子：int，或 JSON 读回的整值 float；范围 0～MAX_STOCKING_GEN_SEED（拒绝负数、超上限、小数、NaN、字符串、布尔）
@@ -621,6 +623,14 @@ static func stocking_seed_of(inst) -> int:
 	return int(v) if valid_stocking_seed(v) else -1
 
 
+## 实例上记的发放归属档身份（无则返回 ""）
+static func stocking_origin_save_of(inst) -> String:
+	if not (inst is Dictionary) or not (inst.get("meta") is Dictionary):
+		return ""
+	var v = (inst.meta as Dictionary).get(META_STOCKING_ORIGIN_SAVE, "")
+	return str(v) if v is String else ""
+
+
 ## 用种子派生的独立装备随机流与全新预掷池生成红袜子；生成完换回存档原来的流与预掷池（不推进存档装备流，补发与原件逐项一致）
 static func _build_stocking_with_seed(s: XState, gen_seed: int) -> Dictionary:
 	var saved_stream: XRandomStream = s._equipment_random
@@ -631,7 +641,12 @@ static func _build_stocking_with_seed(s: XState, gen_seed: int) -> Dictionary:
 	s._equipment_random = saved_stream
 	s.rom = saved_rom
 	if not inst.is_empty():
-		(inst["meta"] as Dictionary)[META_STOCKING_SEED] = gen_seed
+		var meta: Dictionary = inst.get("meta") if inst.get("meta") is Dictionary else {}
+		meta[META_STOCKING_SEED] = gen_seed
+		var sid := XXmasClock.save_identity(s)
+		if sid != "":
+			meta[META_STOCKING_ORIGIN_SAVE] = sid
+		inst["meta"] = meta
 	return inst
 
 

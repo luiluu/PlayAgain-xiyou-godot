@@ -98,6 +98,7 @@ static func withdrawable_gear() -> Array:
 	list = list.filter(func(e): return not _xmas_blocked(XState.current, e))  # T809：启封档不列西游圣诞装备，原物留仓库
 	for e in list:
 		XGear.upgrade_for_state(XState.current, e)
+		XXmasGear.sync_gear_for_state(XState.current, e, false)  # T844 R1（P2-3）：列表预览只同步展示面板，不写当前档级备份；确认取出分配新号后再记备份
 	return list
 
 
@@ -178,11 +179,12 @@ static func deposit_gear(s: XState, rec: Dictionary) -> String:
 	var token := str(rec.get("whToken", ""))
 	var undo := _take_pending(token)   # 取出还没存档又存回来：取消那笔取出
 	rec.erase("whToken")
-	var pre_sync = rec.duplicate(true) if (XXufeng.is_tracked_gear(rec) or XXiyouNerf.is_tracked_gear(rec) or XQilinxing.is_tracked_gear(rec) or XRimuru.is_tracked_gear(rec)) else null
+	var pre_sync = rec.duplicate(true) if (XXufeng.is_tracked_gear(rec) or XXiyouNerf.is_tracked_gear(rec) or XQilinxing.is_tracked_gear(rec) or XRimuru.is_tracked_gear(rec) or XXmasGear.is_xmas(rec)) else null
 	XXufeng.sync_gear_for_state(s, rec)  # 西游档徐凤年重做（T440）：存入星级仓库前按当前开关与存档模式同步 76/129/143
 	XXiyouNerf.sync_gear_for_state(s, rec)  # 西游档离群削弱（T465）：存入星级仓库前同步 Weapon 87
 	XQilinxing.sync_gear_for_state(s, rec)  # 西游档 142 天海麒麟星（T702）：存入星级仓库前同步专武 73/74/75 与战甲 133/134/135/7989
 	XRimuru.sync_gear_for_state(s, rec)  # 西游档利姆露重做（T708）：存入星级仓库前同步 Weapon 93 / Armor 127（已纳入 pre_sync 失败回滚快照）
+	XXmasGear.sync_gear_for_state(s, rec)  # T844（D477）：西游档圣诞装备存入前同步面板（已纳入 pre_sync 失败回滚快照）
 	var crown_wh := XDemonCrown.before_star_deposit(s, rec, undo)  # T745（D326 方案 B，仅西游档）：存入星级仓库前记来源档 profile；取消未存档的跨档取出时按快照放回原 UID、层数与来源（R1 P2-1）
 	var xmas_wh := XXmasClock.before_star_deposit(s, rec, undo)  # T809 防复制（仅西游档红袜子）：离档前在账本记下已离档，写盘失败回滚
 	if not bool(xmas_wh.get("ok", true)):
@@ -233,6 +235,7 @@ static func withdraw_gear(s: XState, rec: Dictionary) -> bool:
 	XTianqiRandom.before_renumber(s, rec)  # 天启篇装备随机身份：没号的老件趁旧 instanceId 还在补号，与取出顺序无关
 	rec.erase("instanceId")
 	s.register_gear(rec)
+	XXmasGear.sync_gear_for_state(s, rec)  # T844（D477）：西游档圣诞装备从星级仓库取出时同步面板
 	XYunshangOrders.ensure_unique_uid(s, rec)  # T829：若本档已有同 _yunUid 的天衣，刚取出的这件自动分派独立新 _yunUid，防后续卖一件少两件
 	XDemonCrown.after_star_withdraw(s, rec)  # T745（D326 方案 B，仅西游档）：本档取回保留原 UID 与层数，跨档取出层数归 0 并清旧 UID（后续重签本档 UID）
 	if XAlienHide.active():

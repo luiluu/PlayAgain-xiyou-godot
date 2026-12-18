@@ -7,7 +7,7 @@
   "nextSequence": 905,
   "releaseVersion": null,
   "publicReleaseCreated": false,
-  "currentChange": "v0.06.02 补丁（T823 稀有掉落像素特效＋T831 分档微调＋T828 装备列表列宽自适应＋T829 云裳天衣防误删＋T843 圣诞首领加强＋T824 403 快切）",
+  "currentChange": "v0.06.02 补丁（T823 稀有掉落像素特效＋T831 分档微调＋T828 装备列表列宽自适应＋T829 云裳天衣防误删＋T843 圣诞首领加强＋T844 圣诞装备出售换锻造锤与面板上调＋T824 403 快切）",
   "runtimeVersionFile": "01_Godot工程/content/build_info.json",
   "legacyModVersionUnchanged": "v0.04"
 }
