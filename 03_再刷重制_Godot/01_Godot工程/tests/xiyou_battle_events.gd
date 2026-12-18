@@ -9,6 +9,7 @@ extends Node
 ## 另按冻结源代码（无参照数据）：makeUniqueNames 按 originalName（神话带前缀）计数；强制行动的 smoothTarget 不选隐藏成员；
 ##   画面上隐藏成员 335 出现、倒下的成员 334 复活都 16 帧淡入（Sprite_Enemy.startAppear）。
 var results := []
+var _prev_rift_alien := true
 const BOSS_GUARD := 2651
 
 
@@ -136,6 +137,8 @@ func command_case(name: String, troop: int, observed: Dictionary, command: Dicti
 
 
 func _run() -> void:
+	_prev_rift_alien = XRiftAlien.ENABLED
+	XRiftAlien.ENABLED = false  # 逐项对照 mv_oracle 须关漩涡异化，避免宿主机开发配置 whisper_seen("rift2") 激活 XRiftAlien 污染海拉幻影
 	var ref = XDB.load_json("oracle/battle_events.json")
 	if not (ref is Dictionary and ref.has("cases")):
 		check("oracle_present", false)
@@ -460,6 +463,7 @@ func _unit_checks() -> void:
 
 
 func finish() -> void:
+	XRiftAlien.ENABLED = _prev_rift_alien
 	var passed := results.filter(func(r): return r.passed).size()
 	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": results.size()}))
 	get_tree().quit.call_deferred(0 if passed == results.size() else 1)

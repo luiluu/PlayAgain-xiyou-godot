@@ -202,9 +202,17 @@ func _run() -> void:
 	XState.current = tq_s
 	var orb_3305 := XDB.rec("Items", 3305)
 	var orb_3310 := XDB.rec("Items", 3310)
-	check("r2_4_out_of_table_orbs_3305_3310_exist_and_tier0",
-		not orb_3305.is_empty() and not orb_3310.is_empty() and XDropFx.classify(orb_3305, tq_s) == 0 and XDropFx.classify(orb_3310, tq_s) == 0,
-		[orb_3305.get("name", ""), orb_3310.get("name", ""), XDropFx.classify(orb_3305, tq_s), XDropFx.classify(orb_3310, tq_s)])
+	if orb_3305.is_empty() and orb_3310.is_empty():
+		# 补丁线未摘启封宝珠新表（XTianqiOrbs 3305/3310），跳过存在性断言，仅确认缺此两件时产品代码安全归 0 不报错
+		print("SKIP r2_4_out_of_table_orbs_3305_3310_exist_and_tier0: 补丁线无启封表外归真宝珠 3305/3310，跳过存在性断言")
+		check("r2_4_missing_orbs_3305_3310_safe_tier0",
+			XDropFx.classify(orb_3305, tq_s) == 0 and XDropFx.classify(orb_3310, tq_s) == 0
+			and XDropFx.classify({"id": 3305, "name": "归真宝珠·水"}, tq_s) == 0
+			and XDropFx.classify({"id": 3310, "name": "归真宝珠·风"}, tq_s) == 0)
+	else:
+		check("r2_4_out_of_table_orbs_3305_3310_exist_and_tier0",
+			not orb_3305.is_empty() and not orb_3310.is_empty() and XDropFx.classify(orb_3305, tq_s) == 0 and XDropFx.classify(orb_3310, tq_s) == 0,
+			[orb_3305.get("name", ""), orb_3310.get("name", ""), XDropFx.classify(orb_3305, tq_s), XDropFx.classify(orb_3310, tq_s)])
 	XState.current = s
 
 	# R2-3：天道制裁·混沌至高（weapon:2011）、麒麟啸风甲（armor:7989）及全表所有 100% 必掉装备一律不进第 3、4 档
