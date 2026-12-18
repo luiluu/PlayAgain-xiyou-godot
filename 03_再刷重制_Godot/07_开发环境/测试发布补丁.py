@@ -491,5 +491,422 @@ class T763ReleaseBaseTests(Base):
         self.assertEqual(self.bi.read_bytes(), before)
 
 
+class _FakeResp:
+    """离线测试用 HTTP 响应替身（支持流式 read、status 与 headers）。"""
+    def __init__(self, body: bytes, status: int = 200, content_type: str = 'application/octet-stream'):
+        self._body = body
+        self._pos = 0
+        self.status = status
+        self.headers = {'Content-Type': content_type}
+
+    def read(self, n: int = -1) -> bytes:
+        if self._pos >= len(self._body):
+            return b''
+        if n is None or n < 0:
+            chunk = self._body[self._pos:]
+            self._pos = len(self._body)
+            return chunk
+        chunk = self._body[self._pos:self._pos + n]
+        self._pos += len(chunk)
+        return chunk
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_a):
+        return False
+
+
+class T824GiteeReleaseTests(Base):
+    """T824：Gitee Release 附件直链（签名前匿名核对、--reuse-patch、同号重跑、严格 URL 校验、不加 --stage 留占位）与超 10 MB 预警。"""
+    def setUp(self):
+        super().setUp()
+        self._saved_open = M._open_url
+        self.fetched_urls = []
+        self.open_handler = lambda url, timeout: _FakeResp(self.patch_bytes)
+
+        def fake_open(url, timeout):
+            self.fetched_urls.append((url, timeout))
+            return self.open_handler(url, timeout)
+
+        M._open_url = fake_open
+
+    def tearDown(self):
+        M._open_url = self._saved_open
+        super().tearDown()
+
+    def _heads(self):
+        return [sh('git', 'rev-parse', 'HEAD', cwd=r) for r in self.repos]
+
+    def test_gitee_release_tag_auto_stage_skips_gitee_pck_and_sets_release_url(self):
+        rc = self.run_tool('--base', str(self.base), '--base-code', '453', '--note', '修了一处',
+                           '--stage', '--gitee-release-tag', 'auto')
+        self.assertEqual(rc, 0)
+        gitee_repo, github_repo = self.repos
+        expected_url = 'https://gitee.com/someone/some-repo/releases/download/patch-453-470/patch_453_470.pck'
+        self.assertEqual([u for u, _ in self.fetched_urls], [expected_url])
+        # Gitee 仓不提交 .pck，保留 .files.* 与 channel.*；GitHub 仓照常提交 .pck
+        self.assertFalse((gitee_repo / 'godot2/patch_453_470.pck').exists())
+        self.assertTrue((gitee_repo / 'godot2/patch_453_470.files.json').exists())
+        self.assertTrue((github_repo / 'godot2/patch_453_470.pck').exists())
+        m = json.loads((gitee_repo / 'godot2/channel.json').read_text(encoding='utf-8'))
+        p = m['bases']['453']['patch']
+        self.assertEqual(p['urls'][0], expected_url)
+        github_pkg = sh('git', 'rev-parse', 'HEAD~1', cwd=github_repo)
+        self.assertEqual(p['urls'][1], f'https://gh-proxy.com/https://raw.githubusercontent.com/someone/updates/{github_pkg}/godot2/patch_453_470.pck')
+        self.assertIn(f'https://cdn.jsdelivr.net/gh/someone/updates@{github_pkg}/godot2/patch_453_470.pck', p['urls'])
+        self.assertEqual((gitee_repo / 'godot2/channel.json').read_bytes(), (github_repo / 'godot2/channel.json').read_bytes())
+        self.assertTrue(M.verify(self.pub, gitee_repo / 'godot2/channel.json', gitee_repo / 'godot2/channel.sig'))
+
+    def test_gitee_release_explicit_tag_and_no_files_manifest_no_empty_commit(self):
+        rc = self.run_tool('--base', str(self.base), '--base-code', '453', '--stage',
+                           '--no-files-manifest', '--gitee-release-tag', 'v0.06.01')
+        self.assertEqual(rc, 0)
+        gitee_repo = self.repos[0]
+        self.assertFalse((gitee_repo / 'godot2/patch_453_470.pck').exists())
+        log = sh('git', 'log', '--format=%s', cwd=gitee_repo).splitlines()
+        self.assertEqual(log[0], '重制版清单指向 0.470')
+        m = json.loads((gitee_repo / 'godot2/channel.json').read_text(encoding='utf-8'))
+        self.assertEqual(m['bases']['453']['patch']['urls'][0],
+                         'https://gitee.com/someone/some-repo/releases/download/v0.06.01/patch_453_470.pck')
+
+    def test_gitee_release_cleans_previous_raw_pck_in_gitee(self):
+        self.assertEqual(self.run_tool('--base', str(self.base), '--base-code', '453', '--stage'), 0)
+        self.assertTrue((self.repos[0] / 'godot2/patch_453_470.pck').exists())
+        M.current_code = lambda: 475
+        self.patch_bytes = b'BIG' * 600
+        self.assertEqual(self.run_tool('--base', str(self.base), '--base-code', '453', '--stage',
+                                       '--gitee-release-tag', 'auto'), 0)
+        self.assertFalse((self.repos[0] / 'godot2/patch_453_470.pck').exists())
+        self.assertFalse((self.repos[0] / 'godot2/patch_453_475.pck').exists())
+        self.assertTrue((self.repos[1] / 'godot2/patch_453_475.pck').exists())
+
+    def test_attachment_verification_failures_block_sign_and_stage(self):
+        """必改 1：附件 404、200 HTML 页、大小不对、大小对但校验和不对、超时，均返回 1、无新 channel.sig、两仓 HEAD 不变。"""
+        import urllib.error
+        bad_sha_bytes = bytearray(self.patch_bytes)
+        bad_sha_bytes[0] ^= 0xFF
+        html_prefix, html_suffix = b'<!DOCTYPE html><html><body>', b'</body></html>'
+        same_size_html = html_prefix + b'x' * (len(self.patch_bytes) - len(html_prefix) - len(html_suffix)) + html_suffix
+        self.assertEqual(len(same_size_html), len(self.patch_bytes))
+
+        def raise_404(url, _timeout):
+            raise urllib.error.HTTPError(url, 404, 'Not Found', {}, None)
+
+        def raise_timeout(_url, _timeout):
+            raise TimeoutError('timed out')
+
+        cases = [
+            ('404', raise_404),
+            ('html_content_type', lambda _u, _t: _FakeResp(b'<html>login</html>', 200, 'text/html; charset=utf-8')),
+            ('html_same_size', lambda _u, _t: _FakeResp(same_size_html, 200, 'application/octet-stream')),
+            ('wrong_size_short', lambda _u, _t: _FakeResp(self.patch_bytes[:-5], 200)),
+            ('wrong_size_long', lambda _u, _t: _FakeResp(self.patch_bytes + b'extra', 200)),
+            ('wrong_size_huge', lambda _u, _t: _FakeResp(self.patch_bytes + b'x' * 70000, 200)),
+            ('wrong_sha256', lambda _u, _t: _FakeResp(bytes(bad_sha_bytes), 200)),
+            ('timeout', raise_timeout),
+        ]
+        for label, handler in cases:
+            with self.subTest(case=label):
+                out_dir = self.t / f'out_{label}'
+                before_heads = self._heads()
+                self.open_handler = handler
+                rc = M.main([
+                    '--key', str(self.key),
+                    '--repos', str(self.repos[0]), str(self.repos[1]),
+                    '--out', str(out_dir), '--date', '2026-11-20',
+                    '--base', str(self.base), '--base-code', '453',
+                    '--old-tree', str(self.old_tree(453)),
+                    '--stage', '--gitee-release-tag', 'auto',
+                ])
+                self.assertEqual(rc, 1, label)
+                self.assertFalse((out_dir / 'channel.sig').exists(), label)
+                self.assertEqual(self._heads(), before_heads, label)
+                for r in self.repos:
+                    self.assertEqual(sh('git', 'status', '--porcelain', cwd=r), '', label)
+        # 重定向安全守卫：拒绝 https 降级 http 或相对路径跳转
+        import urllib.request
+        handler = M._StrictHttpsRedirectHandler()
+        req = urllib.request.Request('https://gitee.com/someone/some-repo/releases/download/r1/patch_453_470.pck')
+        for bad_loc in ('http://foruda.gitee.com/p.pck', '/login'):
+            with self.assertRaises(M.Fail):
+                handler.redirect_request(req, None, 302, 'Found', {'Location': bad_loc}, bad_loc)
+
+    def test_two_step_reuse_patch_never_reexports_and_verifies_before_sign(self):
+        """必改 1 两步流程：先导出 → 上传附件 → --reuse-patch 核对并签名提交（不重新导出，且过导出三道审计）。"""
+        # 用合法最小 Godot pck（非加密资源条目，离线可真实跑通删除条目／发行内容审计／加密扫描）
+        self.patch_bytes = fake_pck(self.t / '_valid_src.pck', [('icons/ok.png', 0)]).read_bytes()
+        # 第一步：本地导出（不加 --stage）
+        out1 = self.t / 'out_step1'
+        rc1 = M.main([
+            '--key', str(self.key), '--repos', str(self.repos[0]), str(self.repos[1]),
+            '--out', str(out1), '--date', '2026-11-20',
+            '--base', str(self.base), '--base-code', '453', '--note', '两步发布',
+        ])
+        self.assertEqual(rc1, 0)
+        exported_pck = out1 / 'patch_453_470.pck'
+        self.assertEqual(exported_pck.read_bytes(), self.patch_bytes)
+        self.assertTrue(json.loads((out1 / 'channel.json').read_text(encoding='utf-8'))['bases']['453']['patch']['urls'][0].startswith('https://example.invalid/'))
+
+        # 第二步：禁止 export_patch 再被调用，用同一份 --reuse-patch（且 --out 同目录不报 SameFileError）
+        def forbid_export(*_a, **_kw):
+            raise AssertionError('使用 --reuse-patch 时不得重新导出补丁')
+        M.export_patch = forbid_export
+
+        ok_u = 'https://gitee.com/someone/some-repo/releases/download/v0.06.01/patch_453_470.pck'
+        rc2 = M.main([
+            '--key', str(self.key), '--repos', str(self.repos[0]), str(self.repos[1]),
+            '--out', str(out1), '--date', '2026-11-20',
+            '--reuse-patch', str(exported_pck), '--base-code', '453',
+            '--skip-save-gate', '第一步导出时已通过存档门禁',
+            '--old-tree', str(self.old_tree(453)),
+            '--note', '两步发布', '--stage', '--gitee-patch-url', ok_u,
+        ])
+        self.assertEqual(rc2, 0)
+        self.assertEqual((self.repos[1] / 'godot2/patch_453_470.pck').read_bytes(), self.patch_bytes)
+        m = json.loads((self.repos[0] / 'godot2/channel.json').read_text(encoding='utf-8'))
+        self.assertEqual(m['bases']['453']['patch']['urls'][0], ok_u)
+        self.assertTrue(M.verify(self.pub, self.repos[0] / 'godot2/channel.json', self.repos[0] / 'godot2/channel.sig'))
+
+        # --reuse-patch 防呆：无 --base 且无 --skip-save-gate、配 --full-only / --release-base 均拒绝
+        for bad_args in (
+            ('--reuse-patch', str(exported_pck), '--base-code', '453'),
+            ('--full-only', '--reuse-patch', str(exported_pck)),
+            ('--reuse-patch', str(exported_pck), '--base', str(self.base), '--base-code', '453', '--version', '0.06.01', '--release-base', 'current'),
+        ):
+            self.assertEqual(self.run_tool(*bad_args), 1, bad_args)
+
+    def test_reuse_patch_rejects_non_pck_or_corrupted_file(self):
+        """R1 P2 补齐（传错文件）：文件名对但内容不是合法 Godot pck 时中止，不签名、不动仓库。"""
+        ok_u = 'https://gitee.com/someone/some-repo/releases/download/v0.06.01/patch_453_470.pck'
+        for label, payload in (
+            ('plain_text', b'NOT_A_GODOT_PCK_' * 100),
+            ('too_short', b'bad'),
+            ('truncated_gdpc', b'GDPC1234'),
+        ):
+            with self.subTest(case=label):
+                src_dir = self.t / f'bad_content_{label}'
+                src_dir.mkdir()
+                bad_pck = src_dir / 'patch_453_470.pck'
+                bad_pck.write_bytes(payload)
+                self.patch_bytes = payload
+                out_dir = self.t / f'out_bad_content_{label}'
+                before_heads = self._heads()
+                rc = M.main([
+                    '--key', str(self.key), '--repos', str(self.repos[0]), str(self.repos[1]),
+                    '--out', str(out_dir), '--date', '2026-11-20',
+                    '--reuse-patch', str(bad_pck), '--base-code', '453',
+                    '--skip-save-gate', '测试传错文件',
+                    '--old-tree', str(self.old_tree(453)),
+                    '--stage', '--gitee-patch-url', ok_u,
+                ])
+                self.assertEqual(rc, 1, label)
+                self.assertFalse((out_dir / 'channel.sig').exists(), label)
+                self.assertEqual(self._heads(), before_heads, label)
+                for r in self.repos:
+                    self.assertEqual(sh('git', 'status', '--porcelain', cwd=r), '', label)
+
+    def test_reuse_patch_requires_exact_patch_filename(self):
+        """R1 P2 补齐（文件名不对）：即使内容是合法通过审计的 pck，文件名不是 patch_<底包>_<本次>.pck 一律中止。"""
+        ok_u = 'https://gitee.com/someone/some-repo/releases/download/v0.06.01/patch_453_470.pck'
+        valid_bytes = fake_pck(self.t / '_valid_name_src.pck', [('icons/ok.png', 0)]).read_bytes()
+        self.patch_bytes = valid_bytes
+        for bad_name in ('other.pck', 'patch_453_469.pck', 'patch_454_470.pck', 'patch_453_470.pck.bak'):
+            with self.subTest(name=bad_name):
+                p = self.t / bad_name
+                p.write_bytes(valid_bytes)
+                out_dir = self.t / f'out_bad_name_{bad_name}'
+                before_heads = self._heads()
+                rc = M.main([
+                    '--key', str(self.key), '--repos', str(self.repos[0]), str(self.repos[1]),
+                    '--out', str(out_dir), '--date', '2026-11-20',
+                    '--reuse-patch', str(p), '--base-code', '453',
+                    '--skip-save-gate', '测试文件名不对',
+                    '--old-tree', str(self.old_tree(453)),
+                    '--stage', '--gitee-patch-url', ok_u,
+                ])
+                self.assertEqual(rc, 1, bad_name)
+                self.assertFalse((out_dir / 'channel.sig').exists(), bad_name)
+                self.assertEqual(self._heads(), before_heads, bad_name)
+                for r in self.repos:
+                    self.assertEqual(sh('git', 'status', '--porcelain', cwd=r), '', bad_name)
+
+    def test_reuse_patch_runs_removal_audit_and_encryption_checks(self):
+        """R1 P2 补齐（审计不过）：复用补丁重跑删除条目检查、发行内容审计、加密扫描，任意一道不过即中止不签名。"""
+        ok_u = 'https://gitee.com/someone/some-repo/releases/download/v0.06.01/patch_453_470.pck'
+        cases = (
+            ('removal_entry', [('icons/ok.png', 0), ('content/save_seal_key.json', 2)]),
+            ('denied_release_content', [('icons/ok.png', 0), ('content/gojo/secret.png', 0)]),
+            ('unencrypted_script', [('icons/ok.png', 0), ('core/changed.gd', 0)]),
+        )
+        for label, entries in cases:
+            with self.subTest(case=label):
+                src_dir = self.t / f'audit_fail_{label}'
+                src_dir.mkdir()
+                pck = fake_pck(src_dir / 'patch_453_470.pck', entries)
+                self.patch_bytes = pck.read_bytes()
+                out_dir = self.t / f'out_audit_fail_{label}'
+                before_heads = self._heads()
+                rc = M.main([
+                    '--key', str(self.key), '--repos', str(self.repos[0]), str(self.repos[1]),
+                    '--out', str(out_dir), '--date', '2026-11-20',
+                    '--reuse-patch', str(pck), '--base-code', '453',
+                    '--skip-save-gate', '测试审计不过',
+                    '--old-tree', str(self.old_tree(453)),
+                    '--stage', '--gitee-patch-url', ok_u,
+                ])
+                self.assertEqual(rc, 1, label)
+                self.assertFalse((out_dir / 'channel.sig').exists(), label)
+                self.assertEqual(self._heads(), before_heads, label)
+                for r in self.repos:
+                    self.assertEqual(sh('git', 'status', '--porcelain', cwd=r), '', label)
+
+    def test_rerun_same_code_without_new_args_fails_cleanly_no_keyerror(self):
+        """必改 2：不传新参数，同一编号重跑 --stage 干净报错返回 1（不抛 KeyError、无新签名、两仓 HEAD 不变）。"""
+        self.assertEqual(self.run_tool('--base', str(self.base), '--base-code', '453', '--stage'), 0)
+        before_heads = self._heads()
+        out2 = self.t / 'out_rerun_plain'
+        rc = M.main([
+            '--key', str(self.key), '--repos', str(self.repos[0]), str(self.repos[1]),
+            '--out', str(out2), '--date', '2026-11-20',
+            '--base', str(self.base), '--base-code', '453',
+            '--old-tree', str(self.old_tree(453)), '--stage',
+        ])
+        self.assertEqual(rc, 1)
+        self.assertFalse((out2 / 'channel.sig').exists())
+        self.assertEqual(self._heads(), before_heads)
+        for r in self.repos:
+            self.assertEqual(sh('git', 'status', '--porcelain', cwd=r), '')
+
+    def test_rerun_same_code_switch_to_gitee_release_atomic_on_fail_and_succeeds_when_verified(self):
+        """必改 2：同号已用 raw 发过，改走 Gitee Release：附件未传时两仓不动（不删半截），附件核对通过时复用 GitHub 包提交并同步完成。"""
+        import urllib.error
+        self.assertEqual(self.run_tool('--base', str(self.base), '--base-code', '453', '--stage'), 0)
+        orig_heads = self._heads()
+        orig_github_pkg = sh('git', 'rev-parse', 'HEAD~1', cwd=self.repos[1])
+        self.assertTrue((self.repos[0] / 'godot2/patch_453_470.pck').exists())
+
+        # 1) 附件 404 时：必须拦下，Gitee 仓的旧 pck 不能被删、两仓 HEAD 不变、无新签名
+        self.open_handler = lambda u, _t: (_ for _ in ()).throw(urllib.error.HTTPError(u, 404, 'Not Found', {}, None))
+        out_bad = self.t / 'out_switch_404'
+        rc_bad = M.main([
+            '--key', str(self.key), '--repos', str(self.repos[0]), str(self.repos[1]),
+            '--out', str(out_bad), '--date', '2026-11-20',
+            '--base', str(self.base), '--base-code', '453',
+            '--old-tree', str(self.old_tree(453)),
+            '--stage', '--gitee-release-tag', 'auto',
+        ])
+        self.assertEqual(rc_bad, 1)
+        self.assertFalse((out_bad / 'channel.sig').exists())
+        self.assertEqual(self._heads(), orig_heads)
+        self.assertTrue((self.repos[0] / 'godot2/patch_453_470.pck').exists())
+
+        # 2) 附件核对通过后：同号切换成功，Gitee 删旧 pck，GitHub 复用原包提交，两仓清单一致验签通过
+        self.open_handler = lambda _u, _t: _FakeResp(self.patch_bytes)
+        out_ok = self.t / 'out_switch_ok'
+        rc_ok = M.main([
+            '--key', str(self.key), '--repos', str(self.repos[0]), str(self.repos[1]),
+            '--out', str(out_ok), '--date', '2026-11-20',
+            '--base', str(self.base), '--base-code', '453',
+            '--old-tree', str(self.old_tree(453)),
+            '--stage', '--gitee-release-tag', 'auto',
+        ])
+        self.assertEqual(rc_ok, 0)
+        self.assertFalse((self.repos[0] / 'godot2/patch_453_470.pck').exists())
+        self.assertTrue((self.repos[1] / 'godot2/patch_453_470.pck').exists())
+        m = json.loads((self.repos[0] / 'godot2/channel.json').read_text(encoding='utf-8'))
+        p = m['bases']['453']['patch']
+        self.assertEqual(p['urls'][0], 'https://gitee.com/someone/some-repo/releases/download/patch-453-470/patch_453_470.pck')
+        self.assertIn(f'/{orig_github_pkg}/godot2/patch_453_470.pck', p['urls'][1])
+        self.assertEqual((self.repos[0] / 'godot2/channel.json').read_bytes(), (self.repos[1] / 'godot2/channel.json').read_bytes())
+        self.assertTrue(M.verify(self.pub, self.repos[0] / 'godot2/channel.json', self.repos[0] / 'godot2/channel.sig'))
+
+        # 3) 完全相同参数再重跑一次（包和清单均无改动）：干净返回 1、不抛 KeyError、两仓 HEAD 不变
+        heads_after_ok = self._heads()
+        out_dup = self.t / 'out_switch_dup'
+        rc_dup = M.main([
+            '--key', str(self.key), '--repos', str(self.repos[0]), str(self.repos[1]),
+            '--out', str(out_dup), '--date', '2026-11-20',
+            '--base', str(self.base), '--base-code', '453',
+            '--old-tree', str(self.old_tree(453)),
+            '--stage', '--gitee-release-tag', 'auto',
+        ])
+        self.assertEqual(rc_dup, 1)
+        self.assertFalse((out_dup / 'channel.sig').exists())
+        self.assertEqual(self._heads(), heads_after_ok)
+
+    def test_without_stage_keeps_placeholder_url_even_with_gitee_args(self):
+        """必改 3：不加 --stage 但传了 --gitee-release-tag / --gitee-patch-url 时，清单仍保留 example.invalid 占位地址。"""
+        import urllib.error
+        # 附件核对失败时仍拦下不签名
+        self.open_handler = lambda u, _t: (_ for _ in ()).throw(urllib.error.HTTPError(u, 404, 'Not Found', {}, None))
+        out_fail = self.t / 'out_nostage_404'
+        rc_fail = M.main([
+            '--key', str(self.key), '--repos', str(self.repos[0]), str(self.repos[1]),
+            '--out', str(out_fail), '--date', '2026-11-20',
+            '--base', str(self.base), '--base-code', '453',
+            '--gitee-release-tag', 'auto',
+        ])
+        self.assertEqual(rc_fail, 1)
+        self.assertFalse((out_fail / 'channel.sig').exists())
+
+        # 附件核对通过时，不加 --stage 仍保留 example.invalid 占位地址
+        self.open_handler = lambda _u, _t: _FakeResp(self.patch_bytes)
+        out_ok = self.t / 'out_nostage_ok'
+        rc_ok = M.main([
+            '--key', str(self.key), '--repos', str(self.repos[0]), str(self.repos[1]),
+            '--out', str(out_ok), '--date', '2026-11-20',
+            '--base', str(self.base), '--base-code', '453',
+            '--gitee-release-tag', 'auto',
+        ])
+        self.assertEqual(rc_ok, 0)
+        m = json.loads((out_ok / 'channel.json').read_text(encoding='utf-8'))
+        self.assertEqual(m['bases']['453']['patch']['urls'], ['https://example.invalid/godot2/patch_453_470.pck'])
+
+    def test_gitee_patch_url_and_arg_validation(self):
+        """必改 4：--gitee-patch-url 严格限定为 https://gitee.com/<发版仓库>/releases/download/<tag>/<本次补丁名>，不许带 @、查询串、#。"""
+        ok_u = 'https://gitee.com/someone/some-repo/releases/download/r1/patch_453_470.pck'
+        self.assertEqual(self.run_tool('--base', str(self.base), '--base-code', '453', '--stage',
+                                       '--gitee-patch-url', ok_u), 0)
+        m = json.loads((self.repos[0] / 'godot2/channel.json').read_text(encoding='utf-8'))
+        self.assertEqual(m['bases']['453']['patch']['urls'][0], ok_u)
+        # 校验拒绝：首页、别的仓库、别的补丁名、userinfo @、跳转后 foruda 地址、查询串、片段、多段 tag、非 gitee 域、仿冒域名、http、非法 tag、两参数同时传、配 --full-only
+        for bad_args in (
+            ('--base', str(self.base), '--base-code', '453', '--gitee-patch-url', 'https://gitee.com/'),
+            ('--base', str(self.base), '--base-code', '453', '--gitee-patch-url', 'https://gitee.com/someone/some-repo/releases/download/r1/patch_453_469.pck'),
+            ('--base', str(self.base), '--base-code', '453', '--gitee-patch-url', 'https://gitee.com/other/some-repo/releases/download/r1/patch_453_470.pck'),
+            ('--base', str(self.base), '--base-code', '453', '--gitee-patch-url', 'https://gitee.com:443@evil.io/someone/some-repo/releases/download/r1/patch_453_470.pck'),
+            ('--base', str(self.base), '--base-code', '453', '--gitee-patch-url', 'https://foruda.gitee.com/attach_file/123/patch_453_470.pck?token=abc'),
+            ('--base', str(self.base), '--base-code', '453', '--gitee-patch-url', ok_u + '?token=1'),
+            ('--base', str(self.base), '--base-code', '453', '--gitee-patch-url', ok_u + '#frag'),
+            ('--base', str(self.base), '--base-code', '453', '--gitee-patch-url', 'https://gitee.com/someone/some-repo/releases/download/a/b/patch_453_470.pck'),
+            ('--base', str(self.base), '--base-code', '453', '--gitee-patch-url', 'https://gitcode.com/a/b/p.pck'),
+            ('--base', str(self.base), '--base-code', '453', '--gitee-patch-url', 'https://gitee.com.evil.io/p.pck'),
+            ('--base', str(self.base), '--base-code', '453', '--gitee-patch-url', 'http://gitee.com/someone/some-repo/releases/download/r1/patch_453_470.pck'),
+            ('--base', str(self.base), '--base-code', '453', '--gitee-release-tag', 'bad/tag'),
+            ('--base', str(self.base), '--base-code', '453', '--gitee-release-tag', 'a..b'),
+            ('--base', str(self.base), '--base-code', '453', '--gitee-release-tag', 'auto', '--gitee-patch-url', ok_u),
+            ('--full-only', '--gitee-release-tag', 'auto'),
+        ):
+            self.assertEqual(self.run_tool(*bad_args), 1, bad_args)
+
+    def test_over_gitee_raw_max_warns_only_when_using_raw(self):
+        import contextlib, io
+        old_lim = M.GITEE_RAW_MAX
+        M.GITEE_RAW_MAX = 1000
+        try:
+            buf1 = io.StringIO()
+            with contextlib.redirect_stdout(buf1):
+                self.assertEqual(self.run_tool('--base', str(self.base), '--base-code', '453'), 0)
+            self.assertIn('超过 Gitee raw 匿名上限', buf1.getvalue())
+            buf2 = io.StringIO()
+            with contextlib.redirect_stdout(buf2):
+                self.assertEqual(self.run_tool('--base', str(self.base), '--base-code', '453',
+                                               '--gitee-release-tag', 'auto'), 0)
+            self.assertNotIn('超过 Gitee raw 匿名上限', buf2.getvalue())
+        finally:
+            M.GITEE_RAW_MAX = old_lim
+
+
 if __name__ == '__main__':
     unittest.main(argv=[sys.argv[0], *sys.argv[1:]])

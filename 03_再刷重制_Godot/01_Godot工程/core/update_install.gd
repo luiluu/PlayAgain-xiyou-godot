@@ -185,6 +185,10 @@ func _fetch_to(url: String, to: String, have: int, total: int) -> int:
 			url = loc
 			redirects += 1
 			continue
+		if code != 200 and code != 206:
+			hc.close()
+			_cut_code = code
+			return code  # T824：403/404/5xx 等错误响应直接切下一个源，不写 .chunk、不发虚假进度
 		var f := FileAccess.open(to, FileAccess.WRITE)
 		if f == null:
 			hc.close()

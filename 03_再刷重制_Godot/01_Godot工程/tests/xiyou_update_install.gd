@@ -54,6 +54,15 @@ func _serve(c: StreamPeerTCP) -> void:
 	if mode == "redirect":
 		head = "HTTP/1.1 302 Found\r\nLocation: %s\r\nContent-Length: 0\r\nConnection: close\r\n\r\n" % _url("/c.pck?signature=abc%3D")
 		body = PackedByteArray()
+	elif mode == "redirect_hop1":
+		head = "HTTP/1.1 302 Found\r\nLocation: %s\r\nContent-Length: 0\r\nConnection: close\r\n\r\n" % _url("/r2.pck")
+		body = PackedByteArray()
+	elif mode == "redirect_hop2":
+		head = "HTTP/1.1 302 Found\r\nLocation: %s\r\nContent-Length: 0\r\nConnection: close\r\n\r\n" % _url("/c.pck?token=xyz&ts=123")
+		body = PackedByteArray()
+	elif mode == "403":
+		body = "[session-test] large file require login for access.\n".to_utf8_buffer()
+		head = "HTTP/1.1 403 Forbidden\r\nContent-Type: text/plain\r\nContent-Length: %d\r\nConnection: keep-alive\r\n\r\n" % body.size()
 	elif mode == "404" or not _files.has(path.split("?")[0]):
 		head = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
 		body = PackedByteArray()
@@ -185,6 +194,31 @@ func _run() -> void:
 	_hits.clear()
 	got = await inst.download(_patch([_url("/a.pck")], data), base)
 	_check("跟着 302 跳转下载", got == final and _hits.size() == 2 and _hits[1][0] == "/c.pck?signature=abc%3D" and FileAccess.get_file_as_bytes(final) == data)
+
+	# 5c T824：首个地址回 403（Gitee raw 超 10 MB）立刻切下一个地址，不发虚假进度、不等 30s 超时
+	DirAccess.remove_absolute(final)
+	_mode = {"/a.pck": "403"}
+	_hits.clear()
+	seen.clear()
+	var t403 := Time.get_ticks_msec()
+	got = await inst.download(_patch([_url("/a.pck"), _url("/b.pck")], data), base)
+	var dt403 := Time.get_ticks_msec() - t403
+	_check("T824 403 立刻切下一个地址完成下载（不卡超时）", got == final and _hits.size() == 2 and _hits[0][0] == "/a.pck" and _hits[1][0] == "/b.pck" and dt403 < 5000 and FileAccess.get_file_as_bytes(final) == data)
+	_check("T824 403 不发虚假非零进度（首条进度为切源后的 0）", not seen.is_empty() and seen[0] == [0, data.size()])
+
+	# 5d T824：Gitee Release 风格 2 跳 302（含 token 参数）＋末端不认 Range 返回 200
+	DirAccess.remove_absolute(final)
+	_mode = {"/a.pck": "redirect_hop1", "/r2.pck": "redirect_hop2", "/c.pck?token=xyz&ts=123": "norange"}
+	_hits.clear()
+	got = await inst.download(_patch([_url("/a.pck")], data), base)
+	_check("T824 两跳 302 下载成功（Gitee Release 跳转链）", got == final and _hits.size() == 3 and _hits[2][0] == "/c.pck?token=xyz&ts=123" and FileAccess.get_file_as_bytes(final) == data)
+	DirAccess.remove_absolute(final)
+	var half_rel := FileAccess.open(final + ".part", FileAccess.WRITE)
+	half_rel.store_buffer(data.slice(0, 1000))
+	half_rel.close()
+	got = await inst.download(_patch([_url("/a.pck")], data), base)
+	_check("T824 两跳 302 且末端不认 Range 时续传重试整份换上成功", got == final and FileAccess.get_file_as_bytes(final) == data)
+	_check("T824 Gitee Release 地址在旧客户端 url_rank 排第 0 位", XUpdateCheck.url_rank("https://gitee.com/kyoluu/play-again_-xiyou_-kyo/releases/download/patch-894-903/patch_894_903.pck") == 0)
 
 	# 6 .part 里是坏内容：SHA 不符，删掉整份重来
 	DirAccess.remove_absolute(final)
