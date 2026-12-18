@@ -207,6 +207,7 @@ func _t843_guardian_events() -> void:
 		for tier in 3:
 			for paid in [true, false]:
 				var s := _state()
+				s.set_variable(20, 34)
 				s.set_variable(842, int(paid))
 				for a in s.battle_members():
 					a.add_param(0, 1.0e15)
@@ -253,7 +254,7 @@ func _t843_guardian_events() -> void:
 						_check(tag + "_hang_after_transform", XXmasTreeBattle.bindings(lg).size() == bound_before + 1)
 					_check(tag + "_phase2_only_once", not lg.run_events().any(func(l): return l.get("kind") == "transform"))
 					var b := XZhenqi.battle
-					var want_qi := XZhenqi.boss_reward(int(b.get("reward_floor", 0)), int(b.route.coef))
+					var want_qi := XZhenqi.boss_reward(33, int(b.route.coef))
 					var awards := XZhenqi.on_victory(s, lg.alive(lg.actors), lg.enemies)
 					_check(tag + "_ordinary_boss_qi_after_transform", want_qi > 0 and not awards.is_empty() and awards.all(func(row): return row[1] == want_qi and not row[2]), awards)
 				_check(tag + "_no_skipped_commands", lg.troop_event_skipped.is_empty(), lg.troop_event_skipped)
