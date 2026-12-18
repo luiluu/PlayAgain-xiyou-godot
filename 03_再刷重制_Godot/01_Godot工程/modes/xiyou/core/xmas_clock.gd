@@ -56,6 +56,9 @@ static var _ledger_loaded_path := "<unloaded>"
 static var _ledger = null
 static var _ledger_error := ""
 static var _logged_bad_rows: Dictionary = {}
+## T844 R1 P1-1：进程内存态记录「已在本会话卖出本档红袜、尚未随存档落盘」的 XState（instance_id -> WeakRef），
+## 防止心跳 sample()/sync_persistence 在玩家存档前提前把 departed=true 写进磁盘账本；不进存档。
+static var _sold_pending_save: Dictionary = {}
 
 ## 红袜子到账提示语（草稿，待小A 文字审）
 static var STOCKING_TOAST := "收到平安夜礼物「圣诞老人的红袜子」，已放入背包！"
@@ -127,6 +130,7 @@ func _bind_state(s, sync_overlay := true) -> void:
 static func reset_test_hooks() -> void:
 	_ledger_write_override = Callable()
 	ledger_path_override = ""
+	_sold_pending_save.clear()
 	reload_ledger()
 
 
@@ -306,6 +310,131 @@ static func has_stocking(s) -> bool:
 	return not _find_stocking(s).is_empty()
 
 
+static func _mark_sold_pending_save(s) -> void:
+	if s is XState:
+		_sold_pending_save[s.get_instance_id()] = weakref(s)
+
+
+static func _is_sold_pending_save(s) -> bool:
+	if not (s is XState):
+		return false
+	var key: int = (s as XState).get_instance_id()
+	if not _sold_pending_save.has(key):
+		return false
+	var wr = _sold_pending_save.get(key)
+	var obj = wr.get_ref() if wr is WeakRef else null
+	if obj == null or not is_same(obj, s):
+		_sold_pending_save.erase(key)
+		return false
+	return true
+
+
+static func _clear_sold_pending_save(s) -> void:
+	if s is XState:
+		_sold_pending_save.erase((s as XState).get_instance_id())
+
+
+## 判断这只红袜子是否明确标记为别的档发放的外档借入件
+static func _is_foreign_stocking(s, rec: Dictionary) -> bool:
+	if not XXmas.is_stocking(rec) or not XXmas.is_xiyou_save(s):
+		return false
+	var origin := XXmasShop.stocking_origin_save_of(rec)
+	if origin == "":
+		return false
+	var sid := save_identity(s)
+	return sid != "" and origin != sid
+
+
+## 查询磁盘账本中本档是否已经发过红袜（含 T809 之前的旧版缺 departed 已发行）
+static func _ledger_is_delivered(s) -> bool:
+	if not PERSIST_ON_QUALIFY or not XXmas.is_xiyou_save(s):
+		return false
+	var sid := save_identity(s)
+	if sid == "":
+		return false
+	var l = _load_ledger()
+	if not (l is Dictionary):
+		return false
+	var entries: Dictionary = l.get("entries", {})
+	if not entries.has(sid):
+		return false
+	var raw_row = entries.get(sid)
+	var err := _validate_ledger_row(raw_row, sid)
+	if err == "":
+		return bool((raw_row as Dictionary).get("delivered", false))
+	return _is_legacy_row_missing_departed(raw_row, sid)
+
+
+## 判断这只红袜子是否归属本档已发放的红袜子（T844 R1 P2-1）：
+## - 本档尚未发放过红袜（即便已有待发资格 eligible=true）时恒返回 false，借入的外档件绝不冒充本档发放件；
+## - 实例带 xmas_stocking_origin_save 时严格按归属档身份核对；
+## - 旧实例未带 origin_save 时，按本档记录的实例号与生成种子核对（排除明确不同种子／不同实例号的外档件）。
+static func _is_own_stocking(s, rec: Dictionary) -> bool:
+	if not XXmas.is_stocking(rec) or not XXmas.is_xiyou_save(s):
+		return false
+	if _is_foreign_stocking(s, rec):
+		return false
+	var mem_deliv := bool(XXmas.flag(s, FLAG_SOCK_DELIVERED, false))
+	var mem_dep := bool(XXmas.flag(s, FLAG_SOCK_DEPARTED, false))
+	var has_hist := XXmas.has_history(s, "special", "stocking")
+	var ledger_deliv := _ledger_is_delivered(s)
+	if not (mem_deliv or mem_dep or has_hist or ledger_deliv):
+		return false
+	var sid := save_identity(s)
+	var origin := XXmasShop.stocking_origin_save_of(rec)
+	if origin != "":
+		return sid != "" and origin == sid
+	var entry := _ledger_entry(s)
+	var own_iid := str(XXmas.flag(s, FLAG_SOCK_INSTANCE_ID, ""))
+	if own_iid == "" and not entry.is_empty():
+		own_iid = str(entry.get("instance_id", ""))
+	var own_seed := -1
+	var raw_seed = XXmas.flag(s, FLAG_SOCK_GEN_SEED, -1)
+	if XXmasShop.valid_stocking_seed(raw_seed):
+		own_seed = int(raw_seed)
+	elif not entry.is_empty() and XXmasShop.valid_stocking_seed(entry.get("gen_seed", -1)):
+		own_seed = int(entry.get("gen_seed", -1))
+	var rec_iid := str(rec.get("instanceId", ""))
+	var rec_seed := XXmasShop.stocking_seed_of(rec)
+	if own_iid != "" and rec_iid == own_iid:
+		return true
+	if own_seed >= 0 and rec_seed >= 0:
+		return rec_seed == own_seed
+	if own_iid != "" and rec_iid != "" and rec_iid != own_iid:
+		return false
+	return true
+
+
+## 查找本档内的非外档红袜子（优先返回归属本档的那只，跳过明确归属外档的借入红袜子）
+static func _find_own_stocking(s) -> Dictionary:
+	if not XXmas.is_xiyou_save(s):
+		return {}
+	var candidates := []
+	for g in s.gear:
+		if XXmas.is_stocking(g):
+			candidates.append(g)
+	for a in s.actors.values():
+		for e in a.raw_equip_list():
+			if XXmas.is_stocking(e):
+				candidates.append(e)
+	for w in s.warehouses.values():
+		if w is Dictionary:
+			var items = w.get("items")
+			if items is Dictionary:
+				var armors = items.get("armor")
+				if armors is Array:
+					for g in armors:
+						if XXmas.is_stocking(g):
+							candidates.append(g)
+	for g in candidates:
+		if _is_own_stocking(s, g):
+			return g
+	for g in candidates:
+		if not _is_foreign_stocking(s, g):
+			return g
+	return {}
+
+
 ## 严格校验账本单行（只读并校验少数标量，行内 item 等其他字段一概不读）：
 ## - 档身份 save_id（若存在）与 expected_sid 须合法且一致
 ## - eligible / delivered 须为 bool，已发必须已获资格
@@ -431,7 +560,7 @@ static func _needs_recovery(s, entry: Dictionary) -> bool:
 	var expected_iid := str(entry["instance_id"])
 	if not _find_stocking_by_id(s, expected_iid).is_empty():
 		return false
-	if has_stocking(s):
+	if not _find_own_stocking(s).is_empty():
 		return false
 	return true
 
@@ -574,14 +703,11 @@ static func before_star_deposit(s, rec: Dictionary, undo := {}) -> Dictionary:
 		return {"ok": true, "touched": false}
 	if not undo.is_empty() and _has_other_stocking(s, rec):
 		return {"ok": true, "touched": false}
-	var mem_elig := bool(XXmas.flag(s, FLAG_SOCK_ELIGIBLE, false))
-	var mem_deliv := bool(XXmas.flag(s, FLAG_SOCK_DELIVERED, false))
-	var mem_dep := bool(XXmas.flag(s, FLAG_SOCK_DEPARTED, false))
-	var has_hist := XXmas.has_history(s, "special", "stocking")
+	if not _is_own_stocking(s, rec):
+		return {"ok": true, "touched": false}
 	var sid := save_identity(s)
 	var prev_has_row := false
 	var prev_row = null
-	var has_own := mem_elig or mem_deliv or mem_dep or has_hist
 	if PERSIST_ON_QUALIFY:
 		var l = _load_ledger()
 		if not (l is Dictionary):
@@ -589,13 +715,17 @@ static func before_star_deposit(s, rec: Dictionary, undo := {}) -> Dictionary:
 		var entries: Dictionary = l.get("entries", {})
 		prev_has_row = entries.has(sid)
 		if prev_has_row:
-			has_own = true
 			prev_row = (entries[sid] as Dictionary).duplicate(true) if entries[sid] is Dictionary else entries[sid]
-	if not has_own:
-		return {"ok": true, "touched": false}
 	var prev_had_data := XXmas.has_data(s)
 	var prev_flag_exists := prev_had_data and (s.flags[XXmas.FLAG_KEY] as Dictionary).has(FLAG_SOCK_DEPARTED)
 	var prev_flag_val = (s.flags[XXmas.FLAG_KEY] as Dictionary).get(FLAG_SOCK_DEPARTED) if prev_flag_exists else null
+	var prev_origin := XXmasShop.stocking_origin_save_of(rec)
+	var added_origin := false
+	if prev_origin == "" and sid != "":
+		var rmeta: Dictionary = rec.get("meta") if rec.get("meta") is Dictionary else {}
+		rmeta[XXmasShop.META_STOCKING_ORIGIN_SAVE] = sid
+		rec["meta"] = rmeta
+		added_origin = true
 	if PERSIST_ON_QUALIFY:
 		var raw_qat = XXmas.flag(s, FLAG_SOCK_QUALIFIED_AT, 0)
 		var qat := int(raw_qat) if _is_int_value(raw_qat) and int(raw_qat) >= 0 else 0
@@ -603,6 +733,8 @@ static func before_star_deposit(s, rec: Dictionary, undo := {}) -> Dictionary:
 		if _parse_instance_num(iid) <= 0:
 			iid = str(XXmas.flag(s, FLAG_SOCK_INSTANCE_ID, ""))
 		if not _persist_state(s, true, true, qat, iid, _seed_for(s, rec), true):
+			if added_origin and rec.get("meta") is Dictionary:
+				(rec["meta"] as Dictionary).erase(XXmasShop.META_STOCKING_ORIGIN_SAVE)
 			return {"ok": false, "touched": false, "error": XStarWarehouse.STOCKING_LEDGER_BLOCKED}
 	XXmas.set_flag(s, FLAG_SOCK_DEPARTED, true)
 	return {
@@ -614,6 +746,8 @@ static func before_star_deposit(s, rec: Dictionary, undo := {}) -> Dictionary:
 		"prev_had_data": prev_had_data,
 		"prev_flag_exists": prev_flag_exists,
 		"prev_flag_val": prev_flag_val,
+		"rec": rec,
+		"added_origin": added_origin,
 	}
 
 
@@ -621,6 +755,10 @@ static func before_star_deposit(s, rec: Dictionary, undo := {}) -> Dictionary:
 static func rollback_star_deposit(s, token: Dictionary) -> void:
 	if not bool(token.get("touched", false)):
 		return
+	if bool(token.get("added_origin", false)):
+		var r = token.get("rec")
+		if r is Dictionary and r.get("meta") is Dictionary:
+			(r["meta"] as Dictionary).erase(XXmasShop.META_STOCKING_ORIGIN_SAVE)
 	if XXmas.is_xiyou_save(s):
 		if not bool(token.get("prev_had_data", false)):
 			s.flags.erase(XXmas.FLAG_KEY)
@@ -648,21 +786,10 @@ static func rollback_star_deposit(s, token: Dictionary) -> void:
 	_write_ledger(next)
 
 
-## 红袜子以星级仓库以外的方式离开本档（如 lose_gear／gain_gear 扣减／重置仓库）：在账本记下已离档，永不再补发
+## 红袜子以星级仓库／商店出售以外的方式离开本档（如重置本档方桌仓库）：
+## 仅在本件确属本档发放的红袜子时记已离档并落盘账本，外档借入件绝不污染本档待发资格或账本（T844 R1 P2-1）
 static func on_stocking_lost(s, rec: Dictionary) -> void:
-	if not XXmas.is_stocking(rec) or not XXmas.is_xiyou_save(s):
-		return
-	var mem_elig := bool(XXmas.flag(s, FLAG_SOCK_ELIGIBLE, false))
-	var mem_deliv := bool(XXmas.flag(s, FLAG_SOCK_DELIVERED, false))
-	var mem_dep := bool(XXmas.flag(s, FLAG_SOCK_DEPARTED, false))
-	var has_hist := XXmas.has_history(s, "special", "stocking")
-	var sid := save_identity(s)
-	var has_row := false
-	if PERSIST_ON_QUALIFY:
-		var l = _load_ledger()
-		if l is Dictionary and (l.get("entries", {}) as Dictionary).has(sid):
-			has_row = true
-	if not (mem_elig or mem_deliv or mem_dep or has_hist or has_row):
+	if not _is_own_stocking(s, rec):
 		return
 	XXmas.set_flag(s, FLAG_SOCK_DEPARTED, true)
 	if PERSIST_ON_QUALIFY:
@@ -674,14 +801,28 @@ static func on_stocking_lost(s, rec: Dictionary) -> void:
 		_persist_state(s, true, true, qat, iid, _seed_for(s, rec), true)
 
 
+## 商店卖出红袜子（T844 R1 P1-1／P2-1）：
+## - 仅在本件确属本档发放的红袜子时生效；外档借入件卖出零影响本档待发资格与账本；
+## - 离档位先只记入当前档内存 flags（随存档一起写盘），绝不先于存档落盘到外部账本；
+##   若玩家不存档退出／重读旧档，账本仍未记 departed，原袜可保留／补回且无锤；
+##   若玩家保存存档，after_save 成功写盘后再将 departed=true 落盘到账本，重读有锤无袜永不补发。
+static func on_stocking_sold(s, rec: Dictionary) -> void:
+	if not _is_own_stocking(s, rec):
+		return
+	XXmas.set_flag(s, FLAG_SOCK_DEPARTED, true)
+	_mark_sold_pending_save(s)
+
+
 ## 补存内存中的红袜资格／已领／离档状态到按档账本（用于瞬时写盘失败后的重试；绝不写战斗／菜单中间态）
 static func sync_persistence(s) -> bool:
 	if not PERSIST_ON_QUALIFY or not XXmas.is_xiyou_save(s):
 		return false
+	if _is_sold_pending_save(s):
+		return false  # T844 R1 P1-1：卖出红袜尚未随存档落盘，禁止心跳提前把 departed 写进磁盘账本
 	var mem_elig := bool(XXmas.flag(s, FLAG_SOCK_ELIGIBLE, false))
 	var mem_deliv := bool(XXmas.flag(s, FLAG_SOCK_DELIVERED, false))
 	var mem_dep := bool(XXmas.flag(s, FLAG_SOCK_DEPARTED, false))
-	var sock := _find_stocking(s)
+	var sock := _find_own_stocking(s)
 	if not mem_elig and not mem_deliv and not mem_dep:
 		return false
 	# T809 防复制：本档本次会话已发过红袜，但背包／穿戴／方桌仓库里都已没有它 → 说明以别的方式离开了本档，记 departed 永不再补发
@@ -705,7 +846,7 @@ static func _restore_stocking_to_save(s: XState, entry: Dictionary) -> Dictionar
 	var expected_iid := str(clean["instance_id"])
 	var existing := _find_stocking_by_id(s, expected_iid)
 	if existing.is_empty():
-		existing = _find_stocking(s)
+		existing = _find_own_stocking(s)
 	var qat := int(clean["qualified_at"])
 	if not existing.is_empty():
 		var raw_eqat = XXmas.flag(s, FLAG_SOCK_QUALIFIED_AT, 0)
@@ -753,7 +894,7 @@ static func after_load(s) -> bool:
 	if not PERSIST_ON_QUALIFY or not XXmas.is_xiyou_save(s):
 		return false
 	var entry := _ledger_entry(s)
-	var sock := _find_stocking(s)
+	var sock := _find_own_stocking(s)
 	if not sock.is_empty():
 		var mem_elig := bool(XXmas.flag(s, FLAG_SOCK_ELIGIBLE, false))
 		var mem_deliv := bool(XXmas.flag(s, FLAG_SOCK_DELIVERED, false))
@@ -779,6 +920,11 @@ static func after_load(s) -> bool:
 				_persist_state(s, true, true, qat_done, iid_done, _seed_for(s, sock), mem_dep or bool(entry.get("departed", false)))
 			_ensure_vigil(s)
 		return false
+	# 已落盘的离档存档冷读：若当年存档写成功但账本瞬时写失败，这里自愈补写 departed=true
+	if bool(XXmas.flag(s, FLAG_SOCK_DEPARTED, false)):
+		if _ledger_error == "" and (entry.is_empty() or not bool(entry.get("departed", false))):
+			sync_persistence(s)
+		return false
 	if not _needs_recovery(s, entry):
 		return false
 	return not _restore_stocking_to_save(s, entry).is_empty()
@@ -789,13 +935,14 @@ static func after_load(s) -> bool:
 static func after_save(s) -> bool:
 	if not PERSIST_ON_QUALIFY or not XXmas.is_xiyou_save(s):
 		return false
+	_clear_sold_pending_save(s)
 	var mem_elig := bool(XXmas.flag(s, FLAG_SOCK_ELIGIBLE, false))
 	var mem_deliv := bool(XXmas.flag(s, FLAG_SOCK_DELIVERED, false))
 	var mem_dep := bool(XXmas.flag(s, FLAG_SOCK_DEPARTED, false))
 	var entry := _ledger_entry(s)
 	if not mem_elig and not mem_deliv and not mem_dep and entry.is_empty():
 		return false
-	var sock := _find_stocking(s)
+	var sock := _find_own_stocking(s)
 	if not sock.is_empty():
 		var raw_qat = XXmas.flag(s, FLAG_SOCK_QUALIFIED_AT, 0)
 		var qat := int(raw_qat) if _is_int_value(raw_qat) and int(raw_qat) >= 0 else 0
@@ -811,7 +958,7 @@ static func after_save(s) -> bool:
 static func stocking_eligible(s) -> bool:
 	if not XXmas.is_xiyou_save(s):
 		return false
-	if bool(XXmas.flag(s, FLAG_SOCK_ELIGIBLE, false)) or has_stocking(s):
+	if bool(XXmas.flag(s, FLAG_SOCK_ELIGIBLE, false)) or not _find_own_stocking(s).is_empty():
 		return true
 	return bool(_ledger_entry(s).get("eligible", false))
 
@@ -819,7 +966,7 @@ static func stocking_eligible(s) -> bool:
 static func stocking_delivered(s) -> bool:
 	if not XXmas.is_xiyou_save(s):
 		return false
-	if bool(XXmas.flag(s, FLAG_SOCK_DELIVERED, false)) or bool(XXmas.flag(s, FLAG_SOCK_DEPARTED, false)) or has_stocking(s):
+	if bool(XXmas.flag(s, FLAG_SOCK_DELIVERED, false)) or bool(XXmas.flag(s, FLAG_SOCK_DEPARTED, false)) or not _find_own_stocking(s).is_empty():
 		return true
 	return bool(_ledger_entry(s).get("departed", false))
 
@@ -875,8 +1022,9 @@ static func try_deliver(map_host, s = null) -> Dictionary:
 		return {"ok": false, "why": "disabled"}
 	if not XXmas.is_xiyou_save(target):
 		return {"ok": false, "why": "not_xiyou"}
-	if has_stocking(target):
-		var existing := _find_stocking(target)
+	var own_existing := _find_own_stocking(target)
+	if not own_existing.is_empty():
+		var existing := own_existing
 		var ledger_row := _ledger_entry(target)
 		var raw_eqat = XXmas.flag(target, FLAG_SOCK_QUALIFIED_AT, 0)
 		var eqat := int(raw_eqat) if _is_int_value(raw_eqat) and int(raw_eqat) > 0 else int(ledger_row.get("qualified_at", 0))
