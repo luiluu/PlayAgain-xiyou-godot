@@ -183,8 +183,7 @@ func _difficulty() -> void:
 		var base := XEnemy.difficulty_rates(mini(diff, 6))
 		for tier in 3:
 			var rates := _rates_of(_state(diff), "root", tier)
-			var ratio := float(rates[0]) / float(base[0])
-			_check("t843_%d_tier%d_panel_multiplier" % [diff, tier], ratio > 1.0 and rates == base.map(func(r): return float(r) * ratio), rates)
+			_check("t843_%d_tier%d_hp_multiplier" % [diff, tier], float(rates[0]) > float(base[0]) and rates.slice(1) == base.slice(1), rates)
 	s = _state(6)
 	s = _state(6)
 	s.set_switch(2483, true)

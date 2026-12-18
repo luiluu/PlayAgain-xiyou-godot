@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## - 三档固定采用 24／27／30 层守关者的面板、抗性、行动表及三类战斗事件（开场、循环、残血变身）。
 ##   一阶段与入魔都使用圣诞记录，保留活动外观、零常规战利品和无守层者标签；不运行塔内地图结算。
-## - 开战快照难度：真洪荒固定按 8 号倍率；其余按存档难度夹在 2～6，再乘本档面板系数。仓库难度倍率照常。
+## - 开战快照难度：真洪荒固定按 8 号倍率；其余按存档难度夹在 2～6，生命再乘本档系数。仓库难度倍率照常。
 ## - 刷法（v0.6 补）：12-20 起树根、树顶同时开、不限次数；打完原地再战（不用回大厅点对话）。每次开打前重验活动阶段、档身份。
 ##   已开打的场次按开战快照结算（跨日、跨 01-03 也不丢已赢的）。
 ## - 噬冬古树（树顶）机制见 XXmasTreeBattle。
@@ -25,7 +25,8 @@ const KIND_BRANCH := "branch"
 # 第三档 538 的圣诞镜像，两个路线分开保留树根／树顶身份。
 const ROOT_PHASE2 := 9710
 const TOP_PHASE2 := 9711
-const NON_HONGHUANG_PANEL_RATE := [1.0, 1.0, 1.0]
+# 非洪荒的生命面板系数。保留双攻、双防、敏捷和幸运的原倍率。
+const NON_HONGHUANG_HP_RATE := [120.0, 39.0, 3.8]
 
 ## 树顶冻枝：每只的最大生命＝本档古树最大生命×此比例（数值待实测，交付单列「要 Kyo 过目」）。
 ## 表里的面板按原守层者基础值×比例；开战时（battle_setup）再按古树实战最大生命（含难度倍率、人数增益等）补到同一比例（R1 P2-3）
@@ -127,11 +128,6 @@ static func battler_path(name: String) -> String:
 	return p if ResourceLoader.exists(p) else ""
 
 
-static func _ref_enemy_id(tier: int, phase2: bool) -> int:
-	var t := XXmas.tier_info(tier)
-	return int(t.ref_enemy_phase2) if phase2 else int(t.ref_enemy)
-
-
 static func enemy_rec(id: int, table: Array) -> Dictionary:
 	var d := decode_enemy(id)
 	if d.is_empty():
@@ -139,7 +135,8 @@ static func enemy_rec(id: int, table: Array) -> Dictionary:
 	var tier: int = d[0]
 	var kind: String = d[1]
 	var phase2 := id == ROOT_PHASE2 or id == TOP_PHASE2
-	var ref_id := _ref_enemy_id(tier, phase2)
+	var t := XXmas.tier_info(tier)
+	var ref_id := int(t.ref_enemy_phase2) if phase2 else int(t.ref_enemy)
 	if ref_id <= 0 or ref_id >= table.size() or not table[ref_id] is Dictionary:
 		return {}
 	var ref: Dictionary = table[ref_id]
@@ -293,8 +290,7 @@ static func battle_setup(logic) -> void:
 	logic.set_meta(META, ctx)
 	var rates := XEnemy.difficulty_rates(diff)
 	if not bool(ctx.honghuang):
-		var panel_rate: float = NON_HONGHUANG_PANEL_RATE[int(ctx.tier)]
-		rates = rates.map(func(rate): return float(rate) * panel_rate)
+		rates[0] = float(rates[0]) * float(NON_HONGHUANG_HP_RATE[int(ctx.tier)])
 	var boss = null
 	for e in logic.enemies:
 		if decode_enemy(int(e.enemy_id)).is_empty():
