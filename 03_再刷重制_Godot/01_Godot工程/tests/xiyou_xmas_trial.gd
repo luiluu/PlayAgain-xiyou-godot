@@ -104,6 +104,8 @@ func _run() -> void:
 	XXmasRecords.clear_cache()
 	_records()
 	_difficulty()
+	_t843_guardian_events()
+	_t843_zhenqi()
 	_hang_basic()
 	_hang_wipe()
 	_boss_down()
@@ -143,7 +145,6 @@ func _records() -> void:
 		for kind in ["root", "top"]:
 			var tr := XDB.rec("Troops", XXmasTrial.troop_id(kind, tier))
 			var ms: Array = tr.get("members", [])
-			ok = ok and (tr.get("pages", [1]) as Array).is_empty()
 			ok = ok and ms.size() == (1 if kind == "root" else 1 + XXmasTrial.BRANCH_SLOTS)
 			if ms.is_empty():
 				detail.append([kind, tier, "no troop"])
@@ -178,11 +179,13 @@ func _rates_of(s: XState, kind := "root", tier := 0) -> Array:
 
 func _difficulty() -> void:
 	var s := _state(6)
-	_check("disaster_rates", _rates_of(s) == XEnemy.difficulty_rates(6))
-	s = _state(2)
-	_check("easy_rates", _rates_of(s) == XEnemy.difficulty_rates(2))
-	s = _state(9)
-	_check("odd_difficulty_clamped", _rates_of(s) == XEnemy.difficulty_rates(6))
+	for diff in [2, 3, 4, 5, 6, 9]:
+		var base := XEnemy.difficulty_rates(mini(diff, 6))
+		for tier in 3:
+			var rates := _rates_of(_state(diff), "root", tier)
+			var ratio := float(rates[0]) / float(base[0])
+			_check("t843_%d_tier%d_panel_multiplier" % [diff, tier], ratio > 1.0 and rates == base.map(func(r): return float(r) * ratio), rates)
+	s = _state(6)
 	s = _state(6)
 	s.set_switch(2483, true)
 	_check("honghuang_uses_8", _rates_of(s) == XEnemy.difficulty_rates(8))
@@ -192,6 +195,77 @@ func _difficulty() -> void:
 	_check("context_snapshot", str(ctx.get("kind")) == "top" and int(ctx.get("tier")) == 2 and int(ctx.get("difficulty")) == 8 and bool(ctx.get("honghuang")), ctx)
 	lg.end_battle(1)
 	_check("last_context_kept", int(XXmasTrial.last_context.get("tier", -1)) == 2)
+
+
+func _t843_skill_ids(logs: Array, boss: XEnemy) -> Array:
+	return logs.filter(func(l): return l.get("type") == "action" and l.get("user") == boss).map(func(l): return int(l.skill.id))
+
+
+func _t843_guardian_events() -> void:
+	for kind in ["root", "top"]:
+		for tier in 3:
+			for paid in [true, false]:
+				var s := _state()
+				s.set_variable(842, int(paid))
+				for a in s.battle_members():
+					a.add_param(0, 1.0e15)
+					a.recover_all()
+				var lg := XBattleLogic.new()
+				lg.setup(XXmasTrial.troop_id(kind, tier), s)
+				var boss: XEnemy = lg.enemies[0]
+				var tag := "t843_%s_%d_%s" % [kind, tier, paid]
+				var opening := [6071] if paid else ([6070, 6105, 6107, 6101, 8111] if tier == 2 else [6070, 6105, 6107, 8111])
+				_check(tag + "_no_turn_zero_domain", _t843_skill_ids(lg.run_events(), boss).is_empty())
+				lg.start_turn()
+				var skills := _t843_skill_ids(lg.run_events(), boss)
+				_check(tag + "_opening_domain", skills == opening, skills)
+				if not paid:
+					lg.end_battle(1)
+					continue
+				lg.turn = 2
+				_check(tag + "_quiet_round_two", _t843_skill_ids(lg.run_events(), boss).is_empty())
+				for turn in [3, 6]:
+					lg.turn = turn - 1
+					lg.start_turn()
+					skills = _t843_skill_ids(lg.run_events(), boss)
+					var want_size := 3 if tier == 2 else 2
+					var grows: bool = tier != 2 or (not skills.is_empty() and skills[0] == 6106)
+					_check(tag + "_cycle%d" % turn, skills.size() == want_size and grows and skills[-2] in [6101, 6102, 6103, 6104] and skills[-1] == 8111, skills)
+					_check(tag + "_cycle%d_once" % turn, _t843_skill_ids(lg.run_events(null, true), boss).is_empty())
+				if tier == 2:
+					boss.hp = boss.mhp * 0.26
+					_check(tag + "_above_threshold", _t843_skill_ids(lg.run_events(), boss).is_empty())
+					var br = lg.enemies[1] if kind == "top" else null
+					var branch_hp: float = br.mhp if br != null else 0.0
+					if br != null:
+						br.hp = floorf(branch_hp * 0.5)
+					boss.hp = boss.mhp * 0.25
+					var logs := lg.run_events()
+					skills = _t843_skill_ids(logs, boss)
+					var phase2 := XDB.rec("Enemies", boss.enemy_id)
+					_check(tag + "_phase2", logs.any(func(l): return l.get("kind") == "transform") and float(phase2.params[0]) == 1.0e15 and skills == [6070, 6105], [boss.enemy_id, skills])
+					_check(tag + "_phase2_no_guardian_rewards", int(phase2.exp) == 0 and int(phase2.gold) == 0 and phase2.dropItems.is_empty() and not str(phase2.name).contains("守层者"))
+					if br != null:
+						_check(tag + "_branch_unchanged", is_equal_approx(br.mhp, branch_hp) and is_equal_approx(br.hp, floorf(branch_hp * 0.5)), [br.hp, br.mhp, branch_hp])
+						var bound_before := XXmasTreeBattle.bindings(lg).size()
+						lg.start_turn()
+						_check(tag + "_hang_after_transform", XXmasTreeBattle.bindings(lg).size() == bound_before + 1)
+					_check(tag + "_phase2_only_once", not lg.run_events().any(func(l): return l.get("kind") == "transform"))
+				_check(tag + "_no_skipped_commands", lg.troop_event_skipped.is_empty(), lg.troop_event_skipped)
+				lg.end_battle(1)
+
+
+func _t843_zhenqi() -> void:
+	for kind in ["root", "top"]:
+		for tier in 3:
+			var s := _state()
+			s.set_variable(20, 33)
+			var lg := XBattleLogic.new()
+			lg.setup(XXmasTrial.troop_id(kind, tier), s)
+			var b := XZhenqi.battle
+			var floor_n: int = [24, 27, 30][tier]
+			_check("t843_%s_%d_zhenqi" % [kind, tier], int(b.floor) == floor_n and int(b.guardianFloor) == 0 and int(b.standInFloor) == 0 and is_equal_approx(float(b.comp), XZhenqi.comp_for(b.route.key, floor_n)), b)
+			lg.end_battle(1)
 
 
 func _top(s: XState) -> XBattleLogic:
