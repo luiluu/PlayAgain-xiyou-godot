@@ -1,13 +1,13 @@
 {
   "projectId": "kyo.godot_remake",
   "scope": "独立 Godot 工程开发修订；不替代现有西游 MOD 更新编号",
-  "current": "dev.1088",
-  "sequence": 1088,
-  "next": "dev.1089",
-  "nextSequence": 1089,
+  "current": "dev.1089",
+  "sequence": 1089,
+  "next": "dev.1090",
+  "nextSequence": 1090,
   "releaseVersion": null,
   "publicReleaseCreated": false,
-  "currentChange": "batch/xmas-1218（T843 圣诞树六场首领补回守关机制与天灾加厚，D475）",
+  "currentChange": "batch/xmas-1218b（T844 圣诞活动装备可出售换锻造锤与面板上调，D476／D477／D479）",
   "runtimeVersionFile": "01_Godot工程/content/build_info.json",
   "legacyModVersionUnchanged": "v0.04"
 }
