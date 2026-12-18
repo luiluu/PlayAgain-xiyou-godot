@@ -54,7 +54,7 @@ B 天灾 24／27／30 层各 3 种子（842001～842003），本分支与改动�
 
 - 必挂（`xiyou_xmas_trial`，173 项）：开场只出伪领域（842 设 0、设 1 都一样）、第 3／6 回合强制招各一次、玉帝 25% 入魔且入魔后生命倍率等于难度倍率×0.22、入魔后冻枝不变且继续挂人、真气补偿按 24／27／30 层、天灾系数只作用非洪荒（难度 2～6 与 9 夹到 6 都乘，洪荒六场倍率等于 8 号原表，洪荒入魔倍率不变）。
 - 本机：语法检查 1494 个 .gd 0 问题；16 个场景 1768 项全过（`xiyou_xmas*` 13 个、`xiyou_determinism`、`xiyou_battle_events`、`xiyou_battle_common_events`、`xiyou_troop_condition`、`xiyou_zhenqi`）；发行空壳 check 通过（119 个脚本 1315 个函数）。
-- 云端 `检查.sh --affected main --cloud`：见下方「云端结果」。
+- 云端 `检查.sh --affected main --cloud`：cead9fcce 选测通过，461 个场景 16 片，另 13 个沿用本机结果（Actions run 50280704205）。本机那一步的 wait 两次被网络重置打断，手动重跑 `云端选测.py wait` 拿到结果；其余本机项全过。
 
 ## 交接板
 
