@@ -1152,6 +1152,9 @@ func _targets_for(a: XBattler, skill: Dictionary, chosen: XBattler = null) -> Ar
 			low.sort_custom(func(x, y): return x.hp_rate() < y.hp_rate())
 			return low.slice(0, 1)
 		8:
+			# 树顶借来的守关招只给古树自己加增益，避免疗伤或抬高已出现的冻枝血量。
+			if int(skill.get("id", 0)) in [6070, 6071, 6104, 6106, 8111] and XXmasTrial.is_top_boss(a):
+				return [a]
 			if _lotus_all(skill):
 				return friends.duplicate()  # 说明「回复所有队友（包括死亡）」
 			return alive(friends)
@@ -2387,6 +2390,8 @@ func _change_actor_state(p: Array) -> void:
 
 
 func _page_meets(page: Dictionary, turn_end: bool) -> bool:
+	if page.get("xmas_live_boss", false) and not enemies[0].is_alive():
+		return false
 	var c: Dictionary = page.get("conditions", {})
 	if not (c.get("turnEnding", false) or c.get("turnValid", false) or c.get("enemyValid", false) or c.get("actorValid", false) or c.get("switchValid", false)):
 		return false

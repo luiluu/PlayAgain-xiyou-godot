@@ -484,6 +484,12 @@ func _play_movie(name: String):
 
 func _execute_env(c: Dictionary):
 	var p: Array = c.get("parameters", [])
+	# 塔层的领域和补血公共事件原来只有一个敌人。树顶有冻枝，保留其独立血量与绑定。
+	if int(c.code) in [331, 333, 334] and int(p[0]) < 0 and XXmasTrial.is_top_boss(logic.enemy_at(0)):
+		var ce := int(get_meta("common_event", common_id))
+		if ce in [1399, 1400, 1401]:
+			p = p.duplicate()
+			p[0] = 0
 	match int(c.code):
 		333:
 			logic._change_enemy_state(p)

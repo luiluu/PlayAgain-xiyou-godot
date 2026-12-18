@@ -392,6 +392,11 @@ static func battle_setup(s: XState, troop_id: int) -> void:
 			f = sf
 			s.flags[STAND_IN_MARK] = 1  # 首通从此实时记：以后读这份档不再补发
 	battle = {"troopId": troop_id, "trial": trial, "scaled": scaled, "route": r, "guardianFloor": 0 if not trial.is_empty() else gf, "standInFloor": sf, "floor": f, "comp": comp_for(r.key, f), "ovf": {}}
+	var xmas_floor := XXmasTrial.compensation_floor(s, troop_id)
+	if xmas_floor > 0:
+		battle["reward_floor"] = f  # 活动普通胜场的真气奖励仍按原来的进度层结算
+		battle["floor"] = xmas_floor
+		battle["comp"] = comp_for(r.key, xmas_floor)
 	for a in s.members():
 		data(a)
 		a.zq_guard = false  # 元婴护体每场一次
@@ -473,7 +478,7 @@ static func on_victory(s: XState, actors: Array, enemies: Array) -> Array:
 	var gfl := int(b.guardianFloor) if int(b.guardianFloor) else int(b.get("standInFloor", 0))
 	var boss := gfl == 0 and enemies.any(func(e): return is_boss_enemy(e))
 	var c := int(b.route.coef)
-	var f := gfl if gfl else int(b.floor)
+	var f := gfl if gfl else int(b.get("reward_floor", b.floor))
 	var lines := []
 	var out := []
 	for a in actors:
