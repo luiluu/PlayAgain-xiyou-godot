@@ -120,6 +120,9 @@ static var _mc_res: Array = []
 ## 各表按备注行的先后；插件 unshift 进 xxxSellPrices／xxxBuyPrices，画价格时从右往左是倒序。
 ## 按名字的 <Item 名字 Buy Price> 正式数据里解析不到物品，不算；<Weapon/Armor x Buy Price> 的目标是独立装备，插件跳过。
 static func sell_rewards(rec: Dictionary) -> Dictionary:
+	if XXmasGear.sell_allowed(rec):
+		# T844（D476）：西游档圣诞活动装备单件出售换锻造锤（2867），按实例实际品质计算，不走底件缓存
+		return {"vars": {}, "items": {XXmasGear.SELL_HAMMER_ID: XXmasGear.sell_hammers(rec)}, "buy_vars": {}, "buy_items": {}, "buy": false}
 	var base := _base_rec(rec)
 	if XBabyAllActors.free_open and XBabyAllActors.is_horn(base):
 		# 宝宝免费号角店开着：号角的额外货币买入价清空（installBabyAllActorsRuntime makeFree），卖出那部分不变
@@ -184,7 +187,7 @@ static func draws_gold(rec: Dictionary) -> bool:
 ## installAlienationRuntime：异化装备不能在商店出售（Window_ShopSell.isEnabled）；installAlienationAdvanced 90：吞器占用的供体也不能
 static func can_sell(rec: Dictionary) -> bool:
 	return not rec.is_empty() and (int(rec.get("price", 0)) > 0 or has_sell_rewards(rec)) and XAlienation.mark(rec).is_empty() and not XFestRing.is_ring(rec) \
-		and not XXmasGear.is_bound(rec) \
+		and not XXmasGear.blocks_sell(rec) \
 		and not (XState.current != null and XAlienation.reserved(XState.current, rec)) \
 		and not (XState.current != null and XTianqiJinran.is_benming(XState.current, rec))  # 法宝浸染本命锁（T598 J2，开关关着＝不锁）
 
@@ -194,8 +197,18 @@ static func can_sell(rec: Dictionary) -> bool:
 static func sell(s: XState, rec: Dictionary, number := 1) -> void:
 	if XTianqiJinran.is_benming(s, rec):
 		return  # 法宝浸染本命锁（T598 J2）：兜底，哪条出售路漏查都卖不掉、也不给钱
-	if XXmasGear.is_bound(rec):
-		return  # 圣诞活动件绑定存档（T798）：写入端兜底，任何出售路都不给钱、不拿走（报价见 selling_price 恒 0）
+	if XXmasGear.blocks_sell(rec, s):
+		return  # 圣诞活动件（T798／T844）：非西游档或关闭出售开关时写入端兜底不给钱、不拿走
+	if is_gear(rec) and XXmasGear.is_xmas(rec):
+		# T844（D476）：圣诞装备按实例扣包后再发锻造锤（防止不在背包的件重复刷锤）；红袜子卖出记已离档防冷读重发
+		if number <= 0 or not s.lose_gear(rec):
+			return
+		if XXmas.is_stocking(rec):
+			XXmasClock.on_stocking_lost(s, rec)
+		var hammers := XXmasGear.sell_hammers(rec) * number
+		if hammers > 0:
+			s.gain_item(XXmasGear.SELL_HAMMER_ID, hammers)
+		return
 	s.gain_gold(selling_price(rec) * number)
 	var r := sell_rewards(rec)
 	for v in r.vars:

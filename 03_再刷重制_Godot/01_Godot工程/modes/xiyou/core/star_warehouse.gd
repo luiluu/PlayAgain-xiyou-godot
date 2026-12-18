@@ -98,6 +98,7 @@ static func withdrawable_gear() -> Array:
 	list = list.filter(func(e): return not _retired_gear(XState.current, e) and not _xmas_blocked(XState.current, e) and not XTianqiAffixRoll.star_robe_blocked(XState.current, e))  # T771／T809／T827：启封停产专武、西游圣诞装备、跨模式天衣不列出，原物留仓库
 	for e in list:
 		XGear.upgrade_for_state(XState.current, e)
+		XXmasGear.sync_gear_for_state(XState.current, e)  # T844（D477）：西游档圣诞装备进出星级仓库同步最新面板
 	return list
 
 
@@ -185,11 +186,12 @@ static func deposit_gear(s: XState, rec: Dictionary) -> String:
 	var token := str(rec.get("whToken", ""))
 	var undo := _take_pending(token)   # 取出还没存档又存回来：取消那笔取出
 	rec.erase("whToken")
-	var pre_sync = rec.duplicate(true) if (XXufeng.is_tracked_gear(rec) or XXiyouNerf.is_tracked_gear(rec) or XQilinxing.is_tracked_gear(rec) or XRimuru.is_tracked_gear(rec)) else null
+	var pre_sync = rec.duplicate(true) if (XXufeng.is_tracked_gear(rec) or XXiyouNerf.is_tracked_gear(rec) or XQilinxing.is_tracked_gear(rec) or XRimuru.is_tracked_gear(rec) or XXmasGear.is_xmas(rec)) else null
 	XXufeng.sync_gear_for_state(s, rec)  # 西游档徐凤年重做（T440）：存入星级仓库前按当前开关与存档模式同步 76/129/143
 	XXiyouNerf.sync_gear_for_state(s, rec)  # 西游档离群削弱（T465）：存入星级仓库前同步 Weapon 87
 	XQilinxing.sync_gear_for_state(s, rec)  # 西游档 142 天海麒麟星（T702）：存入星级仓库前同步专武 73/74/75 与战甲 133/134/135/7989
 	XRimuru.sync_gear_for_state(s, rec)  # 西游档利姆露重做（T708）：存入星级仓库前同步 Weapon 93 / Armor 127（已纳入 pre_sync 失败回滚快照）
+	XXmasGear.sync_gear_for_state(s, rec)  # T844（D477）：西游档圣诞装备存入前同步面板（已纳入 pre_sync 失败回滚快照）
 	var jinran_wh := XTianqiJinran.before_star_deposit(s, rec, undo)  # 天启篇法宝浸染（T598／T640）：关开关存本档本命时签发一次性存仓凭条，取消未存档取出时从事务快照恢复原凭条（西游档／干净档空操作）
 	var crown_wh := XDemonCrown.before_star_deposit(s, rec, undo)  # T745（D326 方案 B，仅西游档）：存入星级仓库前记来源档 profile；取消未存档的跨档取出时按快照放回原 UID、层数与来源（R1 P2-1）
 	var robe_star_state := XTianqiAffixRoll.on_star_deposit(s, rec)  # T827（D460）& R1（P2-3）：天启档打模式标记、西游档清理互穿残留天启词条（普通西游天衣零改动），写盘失败完整回滚
@@ -247,6 +249,7 @@ static func withdraw_gear(s: XState, rec: Dictionary) -> bool:
 	XTianqiRandom.before_renumber(s, rec)  # 天启篇装备随机身份：没号的老件趁旧 instanceId 还在补号，与取出顺序无关
 	rec.erase("instanceId")
 	s.register_gear(rec)
+	XXmasGear.sync_gear_for_state(s, rec)  # T844（D477）：西游档圣诞装备从星级仓库取出时同步面板
 	XTianqiAffixRoll.on_star_withdraw(s, rec)  # T827（D460）：天启档取出旧天启天衣时若还没走新规则重出，按 _yunUid 确定性补全
 	XYunshangOrders.ensure_unique_uid(s, rec)  # T829：若本档已有同 _yunUid 的天衣，刚取出的这件自动分派独立新 _yunUid，防后续卖一件少两件
 	XTianqiJinran.after_star_withdraw(s, rec)  # 天启篇法宝浸染（T598）：核验一次性存仓凭条，仅本档亲手存入的原件记新实例号，外档件只清凭条不认领
