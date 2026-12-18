@@ -190,6 +190,13 @@ func _difficulty() -> void:
 	for kind in ["root", "top"]:
 		for tier in 3:
 			_check("t843_%s_%d_honghuang_rates" % [kind, tier], _rates_of(s, kind, tier) == XEnemy.difficulty_rates(8))
+	var hh := XBattleLogic.new()
+	hh.setup(XXmasTrial.troop_id("root", 2), s)
+	var hb: XEnemy = hh.enemies[0]
+	hb.hp = hb.mhp * 0.25
+	var hlogs := hh.run_events()
+	_check("t843_honghuang_phase2_rates_unchanged", hlogs.any(func(l): return l.get("kind") == "transform") and hb._rates == XEnemy.difficulty_rates(8), hb._rates)
+	hh.end_battle(1)
 	var lg := XBattleLogic.new()
 	lg.setup(XXmasTrial.troop_id("top", 2), s)
 	var ctx := XXmasTrial.context(lg)
@@ -216,7 +223,7 @@ func _t843_guardian_events() -> void:
 				lg.setup(XXmasTrial.troop_id(kind, tier), s)
 				var boss: XEnemy = lg.enemies[0]
 				var tag := "t843_%s_%d_%s" % [kind, tier, paid]
-				var opening := [6071] if paid else ([6070, 6105, 6107, 6101, 8111] if tier == 2 else [6070, 6105, 6107, 8111])
+				var opening := [6071]  # 协调 12-18：圣诞场固定当作已交见面礼，不读 842
 				_check(tag + "_no_turn_zero_domain", _t843_skill_ids(lg.run_events(), boss).is_empty())
 				lg.start_turn()
 				var skills := _t843_skill_ids(lg.run_events(), boss)
@@ -246,6 +253,8 @@ func _t843_guardian_events() -> void:
 					skills = _t843_skill_ids(logs, boss)
 					var phase2 := XDB.rec("Enemies", boss.enemy_id)
 					_check(tag + "_phase2", logs.any(func(l): return l.get("kind") == "transform") and float(phase2.params[0]) == 1.0e15 and skills == [6070, 6105], [boss.enemy_id, skills])
+					var want_rate := float(XEnemy.difficulty_rates(XXmasTrial.difficulty_of(s))[0]) * XXmasTrial.NON_HONGHUANG_PHASE2_HP_RATE
+					_check(tag + "_phase2_hp_rate", is_equal_approx(float(boss._rates[0]), want_rate), [boss._rates, want_rate])
 					_check(tag + "_phase2_no_guardian_rewards", int(phase2.exp) == 0 and int(phase2.gold) == 0 and phase2.dropItems.is_empty() and not str(phase2.name).contains("守层者"))
 					if br != null:
 						_check(tag + "_branch_unchanged", is_equal_approx(br.mhp, branch_hp) and is_equal_approx(br.hp, floorf(branch_hp * 0.5)), [br.hp, br.mhp, branch_hp])

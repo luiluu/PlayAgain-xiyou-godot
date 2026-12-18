@@ -21,12 +21,16 @@ const SECTION := "trial"          # 存档 flags.xmas_2026.trial
 const KIND_ROOT := "root"
 const KIND_TOP := "top"
 const KIND_BRANCH := "branch"
+const GIFT_VAR := 842
 
 # 第三档 538 的圣诞镜像，两个路线分开保留树根／树顶身份。
 const ROOT_PHASE2 := 9710
 const TOP_PHASE2 := 9711
-# 非洪荒的生命面板系数。保留双攻、双防、敏捷和幸运的原倍率。
-const NON_HONGHUANG_HP_RATE := [4.0, 1.3, 1.05]
+# 非洪荒的生命面板系数（只乘一阶段）。保留双攻、双防、敏捷和幸运的原倍率；洪荒存档不乘。
+const NON_HONGHUANG_HP_RATE := [24.0, 4.0, 1.05]
+# 第三档入魔（538 镜像）后的生命系数，单独调（协调 12-18 定）：目标是普通天灾毕业队入魔后能打完。洪荒存档按原 30 层口径为 1。
+const NON_HONGHUANG_PHASE2_HP_RATE := 1.0
+# 见面礼口径（协调 12-18 定）：大厅里变量 842 是玩家早年在 30 层交没交礼的陈旧值，圣诞场不读它，固定当作已交礼，开场只走天道领域*伪。
 
 ## 树顶冻枝：每只的最大生命＝本档古树最大生命×此比例（数值待实测，交付单列「要 Kyo 过目」）。
 ## 表里的面板按原守层者基础值×比例；开战时（battle_setup）再按古树实战最大生命（含难度倍率、人数增益等）补到同一比例（R1 P2-3）
@@ -208,6 +212,8 @@ static func troop_rec(id: int) -> Dictionary:
 static func _battle_pages(t: Dictionary, kind: String) -> Array:
 	var src: Array = XDB.rec("Troops", int(t.ref_troop)).get("pages", [])
 	var pages := src.slice(0, 2).duplicate(true)  # 依原顺序：循环、开场
+	for pg in pages:
+		pg.list = _gift_paid(pg.list)
 	if int(t.ref_enemy_phase2) == 0 or src.size() < 3:
 		return pages
 	var phase2: Dictionary = src[2].duplicate(true)
@@ -219,6 +225,47 @@ static func _battle_pages(t: Dictionary, kind: String) -> Array:
 			c.parameters[1] = ROOT_PHASE2 if kind == KIND_ROOT else TOP_PHASE2
 	pages.append(phase2)
 	return pages
+
+
+## 把「如果 842＝0（没交见面礼）……否则……」换成否则分支（已交礼：公共事件 1400、天道领域*伪）。
+static func _gift_paid(list: Array) -> Array:
+	var out := []
+	var i := 0
+	while i < list.size():
+		var c: Dictionary = list[i]
+		var p: Array = c.get("parameters", [])
+		if int(c.code) != 111 or p.size() < 5 or int(p[0]) != 1 or int(p[1]) != GIFT_VAR:
+			out.append(c)
+			i += 1
+			continue
+		var ind := int(c.indent)
+		var in_else := false
+		i += 1
+		while i < list.size():
+			var d: Dictionary = list[i]
+			if int(d.indent) == ind and int(d.code) == 411:
+				in_else = true
+			elif int(d.indent) == ind and int(d.code) == 412:
+				i += 1
+				break
+			elif in_else and int(d.indent) > ind and int(d.code) != 0:
+				var e := d.duplicate(true)
+				e.indent = int(d.indent) - 1
+				out.append(e)
+			i += 1
+	return out
+
+
+## 第三档入魔：生命按本档难度倍率×入魔系数重算（非洪荒）；只认 538 镜像。
+static func after_transform(logic, e) -> void:
+	if not (e is XEnemy) or not (e.enemy_id == ROOT_PHASE2 or e.enemy_id == TOP_PHASE2):
+		return
+	var ctx := context(logic)
+	if ctx.is_empty() or bool(ctx.honghuang):
+		return
+	var rates: Array = XEnemy.difficulty_rates(int(ctx.difficulty))
+	rates[0] = float(rates[0]) * NON_HONGHUANG_PHASE2_HP_RATE
+	e._rates = rates
 
 
 static func compensation_floor(s, id: int) -> int:

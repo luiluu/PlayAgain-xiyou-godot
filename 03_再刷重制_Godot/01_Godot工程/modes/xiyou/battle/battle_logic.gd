@@ -2330,6 +2330,7 @@ func enemy_transform(index: int, enemy_id: int) -> Array:
 	var anchor := XGuardianRework.transform_before(e)  # T317：天启篇守层者变身按本层出伤、能力值不跳（变身前原数据 ÷ 新记录）
 	e.enemy_id = enemy_id
 	XGuardianRework.transform_after(e, anchor)
+	XXmasTrial.after_transform(self, e)  # T843：圣诞第三档入魔的生命系数（非洪荒）
 	if not e.boss_difficulty_boss and XGuardianRework.transform_floor(e) > 0:
 		e.boss_difficulty_boss = true  # T323（T322 核查 P2-1）：天启篇守层者变身成不在首领表的号（30 层→538）仍按首领（首领规则、减益减半、击晕豁免、首领状态栏）；西游档、开关关时 transform_floor 为 0，照原版
 	if e.original_name() != old_name:
