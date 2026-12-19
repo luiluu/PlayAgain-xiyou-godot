@@ -1022,6 +1022,31 @@ func _test_d477_old_save_migration_and_rollback() -> void:
 	XStarWarehouse._loaded_path = "<unloaded>"
 
 
+func _test_skin_card_groups_rolled_affixes() -> void:
+	var xy := XState.new_game(3, 1, [8])
+	XState.current = xy
+	var saved_roll := XGear.force_roll
+	var saved_skin := XUiSkin.CORE_V2
+	XUiSkin.CORE_V2 = true
+	XGear.force_roll = 0.0
+	for fixture in [["weapon", XXmas.WEAPON_TREE, "太古特效"], ["armor", XXmas.ARMOR_SHADOW, "碎空霸体"]]:
+		XGear.reset_pool()
+		var item := XXmasGear.grant(xy, str(fixture[0]), int(fixture[1]))
+		var before := item.duplicate(true)
+		var sections: Array = XSkinItemPage.card_data(item).sections
+		var titles := []
+		var has_base := false
+		for section in sections:
+			if section.title == "自带" and not section.rows.is_empty():
+				has_base = true
+			for row in section.rows:
+				if str(row.text).begins_with(str(fixture[2])):
+					titles.append(section.title)
+		_check("xmas_skin_card_affix_%d" % int(fixture[1]), titles == ["词条"] and has_base and item == before, [titles, has_base])
+	XGear.force_roll = saved_roll
+	XUiSkin.CORE_V2 = saved_skin
+
+
 func _run() -> void:
 	kit = Kit.new("xiyou_xmas_t844")
 	XXmas.ENABLED = true
@@ -1037,6 +1062,7 @@ func _run() -> void:
 	_test_warehouse_withdraw_sell_fabao_and_tq_isolation()
 	_test_d477_panel_vs_benchmarks_and_other_gear_untouched()
 	_test_d477_old_save_migration_and_rollback()
+	_test_skin_card_groups_rolled_affixes()
 
 	XXmas.ENABLED = true
 	XXmasGear.ENABLED = true
