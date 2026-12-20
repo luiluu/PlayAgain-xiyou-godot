@@ -40,7 +40,7 @@ def old_project(rev, tmp):
     script = dest / (SCENE + ".gd")
     src = script.read_text()
     start = src.index("func _apply_mode_patch(")
-    stop = src.index("func _run_one_battle(", start)
+    stop = src.index("## 固定施招优先级", start)
     script.write_text(src[:start] + (
         "func _apply_mode_patch(_cfg: Dictionary) -> Dictionary:\n\treturn {}\n\n"
         "func _restore_mode_patch(_restore: Dictionary) -> void:\n\tpass\n\n"
