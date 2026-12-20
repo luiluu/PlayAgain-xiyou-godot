@@ -1,3 +1,7 @@
+dummy_aft	续战/改后	res://tests/virtual_player/t687_full_dummy.tscn	--ids=162,153,107,175,180,178	--seeds=2	--turns=6	--force-all-tiers	--out={OUT}.json
+dummy_bef	续战/改前	res://tests/virtual_player/t687_full_dummy.tscn	--ids=162,153,107,175,180,178	--seeds=2	--turns=6	--force-all-tiers	--t838=0	--out={OUT}.json
+weap_zhige	武器/止戈	res://tests/virtual_player/t687_weapon_bench.tscn	--key=zhanfeng	--rules=none	--kinds=qiyin	--seeds=3	--force-all-tiers
+weap_zhige_bef	武器/止戈改前	res://tests/virtual_player/t687_weapon_bench.tscn	--key=zhanfeng	--rules=none	--kinds=qiyin	--seeds=3	--force-all-tiers	--t838=0
 aft2_s1	改后2/s1_o	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--book-build=lianyu	--noisy	--cap-nine=0	--force-all-tiers	--actors=162,4	--seed=1	--out={OUT}.json
 aft2_s2	改后2/s2_o	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--book-build=lianyu	--noisy	--cap-nine=0	--force-all-tiers	--actors=162,4	--seed=2	--out={OUT}.json
 aft2_s3	改后2/s3_o	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--book-build=lianyu	--noisy	--cap-nine=0	--force-all-tiers	--actors=162,4	--seed=3	--out={OUT}.json
@@ -8,4 +12,3 @@ aft2_s7	改后2/s7_o	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	
 aft2_s8	改后2/s8_o	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--book-build=lianyu	--noisy	--cap-nine=0	--force-all-tiers	--actors=162,4	--seed=8	--out={OUT}.json
 aft2_s9	改后2/s9_o	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--book-build=lianyu	--noisy	--cap-nine=0	--force-all-tiers	--actors=162,4	--seed=9	--out={OUT}.json
 aft2_s10	改后2/s10_o	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--book-build=lianyu	--noisy	--cap-nine=0	--force-all-tiers	--actors=162,4	--seed=10	--out={OUT}.json
-dummy_aft	木桩/改后	res://tests/virtual_player/t687_full_dummy.tscn	--ids=162,153,120,182,28,32,4,107,175,180	--seeds=3	--out={OUT}.json

@@ -24,7 +24,7 @@ bef_s2_o	改前/s2_o	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	
 bef_s2_m	改前/s2_m	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--book-build=lianyu	--noisy	--cap-nine=0	--force-all-tiers	--actors=153,180	--seed=2	--mat-weapon	--t838=0	--out={OUT}.json
 bef_s3_o	改前/s3_o	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--book-build=lianyu	--noisy	--cap-nine=0	--force-all-tiers	--actors=162,120,182,28,32,4,107,175	--seed=3	--t838=0	--out={OUT}.json
 bef_s3_m	改前/s3_m	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--book-build=lianyu	--noisy	--cap-nine=0	--force-all-tiers	--actors=153,180	--seed=3	--mat-weapon	--t838=0	--out={OUT}.json
-weap_zhanfeng	武器/zhanfeng	res://tests/virtual_player/t687_weapon_bench.tscn	--key=zhanfeng	--seeds=10
-weap_dunfeng	武器/dunfeng	res://tests/virtual_player/t687_weapon_bench.tscn	--key=dunfeng	--seeds=10
-dummy_aft	木桩/改后	res://tests/virtual_player/t687_full_dummy.tscn	--ids=162,153,120,182,28,32,4,107,175,180	--seeds=3	--out={OUT}.json
-dummy_bef	木桩/改前	res://tests/virtual_player/t687_full_dummy.tscn	--ids=162,153,120,182,28,32,4,107,175,180	--seeds=3	--t838=0	--out={OUT}.json
+weap_zhanfeng	武器/zhanfeng	res://tests/virtual_player/t687_weapon_bench.tscn	--key=zhanfeng	--seeds=10	--force-all-tiers
+weap_dunfeng	武器/dunfeng	res://tests/virtual_player/t687_weapon_bench.tscn	--key=dunfeng	--seeds=10	--force-all-tiers
+dummy_aft	木桩/改后	res://tests/virtual_player/t687_full_dummy.tscn	--ids=162,153,120,182,28,32,4,107,175,180	--seeds=3	--out={OUT}.json	--force-all-tiers
+dummy_bef	木桩/改前	res://tests/virtual_player/t687_full_dummy.tscn	--ids=162,153,120,182,28,32,4,107,175,180	--seeds=3	--t838=0	--out={OUT}.json	--force-all-tiers

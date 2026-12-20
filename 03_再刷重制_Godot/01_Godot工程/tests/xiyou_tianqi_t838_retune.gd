@@ -84,7 +84,7 @@ func _run() -> void:
 	seed(20261217)
 	XGojo.unlock_override = 1
 	_check("defaults_on", XTianqiBase.TUNE_T838A and XTianqiBase.TUNE_T838B and XTianqiLedger.EQUIP_ELEM_CAP and XTianqiGear.ARMOR_FINAL
-		and XTianqiBreaker.T838_TUNE and XTianqiQiyinEffects.ZHIGE_T838 and XGojo.STAFF)
+		and XTianqiBreaker.ZHANFENG_HALF_HIT and XTianqiBreaker.DUNFENG_CRIT_CAP and XTianqiQiyinEffects.ZHIGE_T838 and XGojo.STAFF)
 	_skills()
 	_traits()
 	_ledger()
@@ -232,18 +232,20 @@ func _breaker() -> void:
 				break
 	a.equips[0] = dun
 	var on := int(XTianqiBreaker.fx(a, "crit_to_dmg").get("max", -1))
-	XTianqiBreaker.T838_TUNE = false
+	XTianqiBreaker.DUNFENG_CRIT_CAP = false
 	var off := int(XTianqiBreaker.fx(a, "crit_to_dmg").get("max", -1))
-	XTianqiBreaker.T838_TUNE = true
+	XTianqiBreaker.DUNFENG_CRIT_CAP = true
 	_check("dunfeng.cap", on == 15 and off == 25, [on, off])
 	_check("dunfeng.card", str(dun.get("description", "")).contains("上限 +15%"), dun.get("description"))
 	var zf := XTianqiBreaker.make("zhanfeng", str(XTianqiBreaker.stage_of(dun)), s)
 	_check("zhanfeng.card", str(zf.get("description", "")).contains("多打的这一下伤害减半"), zf.get("description"))
 	s.gear.append(zf)
-	XTianqiBreaker.T838_TUNE = false
+	XTianqiBreaker.ZHANFENG_HALF_HIT = false
+	XTianqiBreaker.DUNFENG_CRIT_CAP = false
 	var n_off := XTianqiBreaker.refresh_desc(s)
 	var old_desc := str(zf.description)
-	XTianqiBreaker.T838_TUNE = true
+	XTianqiBreaker.ZHANFENG_HALF_HIT = true
+	XTianqiBreaker.DUNFENG_CRIT_CAP = true
 	var n_on := XTianqiBreaker.refresh_desc(s)
 	var n_again := XTianqiBreaker.refresh_desc(s)
 	_check("breaker.refresh", n_off >= 2 and n_on >= 2 and n_again == 0 and not old_desc.contains("减半") and str(zf.description).contains("减半"), [n_off, n_on, n_again])
@@ -259,11 +261,11 @@ func _breaker() -> void:
 
 
 func _gojo() -> void:
-	XDB._tables.erase("Classes")
 	var s := _tq_state([XGojo.ACTOR])
 	var a: XActor = s.actor(XGojo.ACTOR)
 	a.change_level(99)
 	var wt := a.traits_set(51)
+	var looks := a.data().duplicate(true)
 	var staff := {}
 	for w in XDB.table("Weapons"):
 		if w is Dictionary and int(w.get("wtypeId", 0)) == XGojo.STAFF_WTYPE and str(w.get("name", "")) != "":
@@ -276,13 +278,16 @@ func _gojo() -> void:
 	_check("gojo.staff_on", wt.has(XGojo.STAFF_WTYPE) and wt.has(keys.get("dagger", -1)) and wt.has(keys.get("katana", -1)) and not staff.is_empty() and a.can_equip(staff), wt)
 	var w142: Array = XDB.rec("Classes", int(XDB.rec("Actors", 142).classId)).get("traits", []).filter(func(t): return int(t.code) == 51).map(func(t): return int(t.dataId))
 	XGojo.STAFF = false
-	XDB._tables.erase("Classes")
 	a.param_mark_dirty()
 	var wt_off := a.traits_set(51)
 	var w142_off: Array = XDB.rec("Classes", int(XDB.rec("Actors", 142).classId)).get("traits", []).filter(func(t): return int(t.code) == 51).map(func(t): return int(t.dataId))
 	XGojo.STAFF = true
-	XDB._tables.erase("Classes")
 	a.param_mark_dirty()
+	_check("gojo.equipment_filter", XEquipment.fits(a, 0, staff))
+	_check("gojo.random_gear_filter", XTianqiDrop._wearable(s, [2, int(staff.base)], [a]))
+	_check("gojo.looks_unchanged", looks == a.data()
+		and str(looks.battlerName) == "Codex_Gojo_SV" and str(looks.faceName) == "Codex_Gojo_Face"
+		and str(looks.characterName) == "$Codex_Gojo_Walk")
 	_check("gojo.staff_off", not wt_off.has(XGojo.STAFF_WTYPE) and wt_off.has(keys.get("dagger", -1)), wt_off)
 	_check("gojo.142_untouched", w142 == w142_off and not w142.has(XGojo.STAFF_WTYPE), w142)
 
@@ -310,3 +315,6 @@ func _west() -> void:
 	_check("west.zhuxian_unchanged", is_equal_approx(tv_on, 3.0) and tv_on == tv_off and atk_on == atk_off, [tv_on, tv_off, atk_on, atk_off])
 	_check("west.refresh_noop", XTianqiQiyinEquip.refresh_zhige(s) == 0 and XTianqiBreaker.refresh_desc(s) == 0)
 	_check("west.no_gojo", XGojo.hidden(XGojo.ACTOR))
+	var g := XActor.new().setup(XGojo.ACTOR)
+	_check("west.no_staff_trait", not g.traits_set(51).has(XGojo.STAFF_WTYPE))
+	_check("west.miemiezi_untouched", XTianqiMiemiezi.dive_mult() == 1.0)

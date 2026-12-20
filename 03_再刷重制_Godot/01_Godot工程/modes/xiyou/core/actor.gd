@@ -1284,6 +1284,8 @@ var stale_state_ids: Array = []
 
 func trait_objects() -> Array:
 	var out := [XTianqiSkills.actor_trait_obj(self, data()), class_data()]
+	if actor_id == XGojo.ACTOR and class_id == XGojo.CLASS and XGojo.ENABLED and XGojo.STAFF and XTextFix.tq_on():
+		out.append(XGojo.STAFF_TRAITS)  # D471：装备、商店预览、发装统一读武器类型特性
 	out.append_array(stat_equips())
 	if not stale_state_ids.is_empty():
 		for st in states():

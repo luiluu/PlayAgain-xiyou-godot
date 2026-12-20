@@ -128,7 +128,7 @@ const DIVE_T838 := 0.7
 
 
 static func dive_mult() -> float:
-	return DIVE_T838 if XTianqiBase.TUNE_T838A else 1.0
+	return DIVE_T838 if XTianqiBase.TUNE_T838A and XTianqi.active(XState.current) else 1.0
 
 ## T662 咩咩子定值清单（已收口）
 const NUMBERS_T662 := {

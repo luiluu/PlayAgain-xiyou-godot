@@ -17,10 +17,10 @@ static func t838_off_from_args() -> void:
 	XTianqiBase.TUNE_T838B = false
 	XTianqiLedger.EQUIP_ELEM_CAP = false
 	XTianqiGear.ARMOR_FINAL = false
-	XTianqiBreaker.T838_TUNE = false
+	XTianqiBreaker.ZHANFENG_HALF_HIT = false
+	XTianqiBreaker.DUNFENG_CRIT_CAP = false
 	XTianqiQiyinEffects.ZHIGE_T838 = false
 	XGojo.STAFF = false
-	XDB._tables.erase("Classes")
 	XTianqiSkills.reload_table()
 	print("T838|off")
 

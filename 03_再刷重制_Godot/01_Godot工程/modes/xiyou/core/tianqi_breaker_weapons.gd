@@ -203,9 +203,10 @@ static func fx_all(a, code: String) -> Array:
 
 
 ## T838（D469，Kyo 12-17 事项 73；T687 二次复量第 7 件）：斩风「攻击次数 +1」多打的那一下只打一半（damage_ops 2b）；
-## 钝锋暴击率转增伤上限 +25% → +15%（灰印里不再压过七印太刀）。其余破印兵器不动（沉铁剑同名效果照旧 25）。
+## 钝锋暴击率转增伤上限 +25% → +15%（灰印下压低输出）。其余破印兵器不动（沉铁剑同名效果照旧 25）。
 ## false＝回退（说明读档时按开关重写，refresh_desc）
-static var T838_TUNE := true
+static var ZHANFENG_HALF_HIT := true
+static var DUNFENG_CRIT_CAP := true
 const T838_FX := {"dunfeng": {"crit_to_dmg": {"max": 15}}}
 const T838_HALF := 0.5
 const T838_DESC := {
@@ -215,7 +216,7 @@ const T838_DESC := {
 
 
 static func _t838_fx(k: String, f: Dictionary) -> Dictionary:
-	if not T838_TUNE or not T838_FX.has(k) or not (T838_FX[k] as Dictionary).has(str(f.code)):
+	if not DUNFENG_CRIT_CAP or not T838_FX.has(k) or not (T838_FX[k] as Dictionary).has(str(f.code)):
 		return f
 	var d := f.duplicate(true)
 	d.merge(T838_FX[k][str(f.code)], true)
@@ -226,7 +227,11 @@ static func _t838_fx(k: String, f: Dictionary) -> Dictionary:
 static func desc_of(w: Dictionary) -> String:
 	var d := str(w.get("desc", ""))
 	var row = T838_DESC.get(str(w.get("key", "")))
-	return d.replace(str(row[0]), str(row[1])) if T838_TUNE and row is Array else d
+	return d.replace(str(row[0]), str(row[1])) if row is Array and _retuned(str(w.key)) else d
+
+
+static func _retuned(k: String) -> bool:
+	return ZHANFENG_HALF_HIT if k == "zhanfeng" else DUNFENG_CRIT_CAP
 
 
 ## T838：读档后（XTianqiSave.after_load）把背包里、身上的斩风、钝锋说明里那一句按开关换成当前的（词条行不动）；只启封档，幂等。返回改了几件
@@ -240,11 +245,12 @@ static func refresh_desc(s: XState) -> int:
 	for e in items:
 		if not e is Dictionary or not e.has(FIELD):
 			continue
-		var row = T838_DESC.get(str(mark_of(e).get("key", "")))
+		var key := str(mark_of(e).get("key", ""))
+		var row = T838_DESC.get(key)
 		if not row is Array:
 			continue
-		var from := str(row[0]) if T838_TUNE else str(row[1])
-		var to := str(row[1]) if T838_TUNE else str(row[0])
+		var from := str(row[0]) if _retuned(key) else str(row[1])
+		var to := str(row[1]) if _retuned(key) else str(row[0])
 		var hit := false
 		for k in ["description", "tianqi_desc_base"]:
 			if e.has(k) and str(e[k]).contains(from):
@@ -803,7 +809,7 @@ static func act_begin(logic, u, skill) -> void:
 		"direct_dmg": 0.0, "direct_elem": sk_elem, "settled_elem": 0, "has_settled_elem": false,
 		"last_elem_snap": last_elem_snap, "direct_targets": [], "resolved_targets": [], "cast_targets": [], "pending_kills": [],
 		"enemy_hit_actors": [], "enemy_direct_actors": [], "extra_logs": [],
-		"planned_hits": planned, "hit_count": 0, "shield_bonus_done": false,
+		"planned_hits": planned, "hit_count": 0, "miss_count": 0, "shield_bonus_done": false,
 		"cleanse_done": false, "ranshuang_done": false, "mp_restored": false,
 		"poise_armed": poise, "poise_done": false, "heavy_cost": false,
 		"paid_mp": 0.0, "paid_tp": 0.0, "thunder": thunder,
@@ -1514,8 +1520,8 @@ static func damage_ops(item: Dictionary, a, b) -> Array:
 	if not combo.is_empty() and _boosts(a, item):
 		ops.append({"op": "add", "field": "normalAdd", "value": float(combo.value) / 100.0})
 	# 2b) T838：斩风攻击次数 +1 多打的那一下（主动普攻的末段）只打一半
-	if T838_TUNE and own and not f.is_empty() and a.is_attack(item) and int(f.planned_hits) > 1 \
-			and int(f.hit_count) == int(f.planned_hits) - 1 and _zhanfeng_adds(a):
+	if ZHANFENG_HALF_HIT and own and not f.is_empty() and XTianqiLedger._counts_attack_times(a, item) and int(f.planned_hits) > 1 \
+			and int(f.hit_count) + int(f.miss_count) == int(f.planned_hits) - 1 and _zhanfeng_adds(a):
 		ops.append({"op": "mul", "field": "finalMultiplier", "value": T838_HALF})
 	# 3) 掠影刃：急影层数 → ③池
 	var sf := fx(a, "shadow_stack")
@@ -1612,14 +1618,16 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 	var is_dmg := int(skill.get("damage", {}).get("type", 0)) in [1, 5]
 	if not is_dmg:
 		return
+	var direct := u is XActor and t is XEnemy and logic._hit_direct != false
+	var f := _main_frame(logic, u, skill) if direct else {}
 	# 连珠弩（P1-2）／万象残页（P1-3）：未命中／被闪避前按实际结算顺序记录非普攻伤害技的实际承接者（掩护生效时为掩护者，仅跳过连续重复，优先于原指令目标 cast_targets）
-	if u is XActor and t is XEnemy and logic._hit_direct != false and not XBattleLogic.is_item(skill) and not u.is_attack(skill):
-		var cf := _main_frame(logic, u, skill)
-		if not cf.is_empty():
-			var rtgts: Array = cf.resolved_targets
-			if rtgts.is_empty() or not is_same(rtgts[-1], t):
-				rtgts.append(t)
+	if not f.is_empty() and not XBattleLogic.is_item(skill) and not u.is_attack(skill):
+		var rtgts: Array = f.resolved_targets
+		if rtgts.is_empty() or not is_same(rtgts[-1], t):
+			rtgts.append(t)
 	if bool(r.get("missed", false)) or bool(r.get("evaded", false)):
+		if not f.is_empty():
+			f.miss_count = int(f.miss_count) + 1
 		return
 	# 敌方打我方：记录镇海杵群体实际掉血（hp_loss > 0）与铁壁护腕直接受击
 	if u is XEnemy and t is XActor:
@@ -1631,9 +1639,6 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 			if logic._hit_direct != false and not (ef.enemy_direct_actors as Array).any(func(x): return is_same(x, t)):
 				(ef.enemy_direct_actors as Array).append(t)
 		return
-	if not (u is XActor) or not (t is XEnemy) or logic._hit_direct == false:
-		return
-	var f := _main_frame(logic, u, skill)
 	if f.is_empty():
 		return
 	f.hit_count = int(f.hit_count) + 1

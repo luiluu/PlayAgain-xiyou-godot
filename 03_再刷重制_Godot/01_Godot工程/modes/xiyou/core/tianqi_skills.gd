@@ -886,7 +886,7 @@ static func actor_trait_obj(a, base: Dictionary) -> Dictionary:
 	var id := int(a.actor_id)
 	var row = data().get("actors", {}).get(str(id), {})
 	var rem = row.get("traits_remove", []) if row is Dictionary else []
-	var tset = row.get("traits_set", []) if row is Dictionary else []  # T838：[[code, dataId, 新值]]，把本体这一条特性的值换掉（诛仙物攻 ×3→×1.25）
+	var tset = row.get("traits_set", []) if row is Dictionary else []  # T838：[[code, dataId, 新值]]，把本体这一条特性的值换掉（诛仙物攻 ×3→×1.6）
 	if (not rem is Array or (rem as Array).is_empty()) and (not tset is Array or (tset as Array).is_empty()):
 		return base
 	var hit = _actor_trait_cache.get(id)
