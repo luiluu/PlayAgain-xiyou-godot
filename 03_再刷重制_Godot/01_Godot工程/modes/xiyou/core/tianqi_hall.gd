@@ -136,11 +136,14 @@ static func menu(host, s, event_id: int) -> Array:
 
 
 static func intercepts(host, s, map_id: int, event_id: int) -> bool:
-	return map_id == MAP and on(s) and not menu(host, s, event_id).is_empty()
+	return XTianqiJinranForge.intercepts(s, map_id, event_id) or (map_id == MAP and on(s) and not menu(host, s, event_id).is_empty())
 
 
 ## 宿主开口：先选，再跑宿主原页／源页／名单
 static func run_host(host, s, e: MVEvent) -> void:
+	if XTianqiJinranForge.intercepts(s, e.map_id, e.event_id):
+		await XTianqiJinranForge.run(host, s, e)
+		return
 	var opts := menu(host, s, e.event_id)
 	if opts.is_empty():
 		return

@@ -107,6 +107,7 @@ static func hides(map_id: int, event_id: int) -> bool:
 
 ## 指令 302 的货单：天启篇去掉洪荒女皇独有的三件，人族首领神武页加上仙道模式
 static func shop_goods(s, map_id: int, event_id: int, goods: Array) -> Array:
+	goods = XTianqiJinranForge.shop_goods(s, map_id, event_id, goods)
 	if not no_honghuang(s):
 		return goods
 	var out := goods.filter(func(g): return not NO_SALE.any(func(n): return int(g[0]) == int(n[0]) and int(g[1]) == int(n[1])))

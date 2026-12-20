@@ -108,7 +108,7 @@ func _keys(a: Array) -> Array:
 
 func _run() -> void:
 	XMessageBox.auto = true
-	J.ENABLED = true
+	_check("default_enabled", J.ENABLED)
 	var probe := _state()
 	mat = _find_material(probe)
 	J.material_override = mat
