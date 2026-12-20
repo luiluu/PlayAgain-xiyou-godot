@@ -128,12 +128,16 @@ func _test_sell_warehouse_feed() -> void:
 	XState.current = xy
 	var hat := XXmasGear.grant(xy, "armor", XXmas.ARMOR_HAT)
 	var gold0 := xy.gold
-	_check("sell_locked_blocked", not XItemMarks.can_sell(hat) and XItemMarks.selling_price(hat) == 0 and XSafeSell.reason(xy, hat) == "圣诞限定")
+	# T844（D476）：西游档圣诞件正常入口可单件出售换锻造锤（不给金币），但一键／安全出售／多选仍按「圣诞限定」留住、法宝仍不可喂
+	_check("sell_allowed_no_gold_safe_keeps", XItemMarks.can_sell(hat) and XItemMarks.selling_price(hat) == 0
+		and XXmasGear.sell_hammers(hat) >= 2 and XSafeSell.reason(xy, hat) == "圣诞限定")
 	XItemMarks.toggle_lock(xy, hat)
-	_check("unlocked_still_bound", not XItemMarks.is_locked(xy, hat) and not XItemMarks.can_sell(hat) and XSafeSell.reason(xy, hat) == "圣诞限定")
-	hat["price"] = 99999  # 词缀合进来的价格也不让卖
+	_check("unlocked_still_safe_keeps", not XItemMarks.is_locked(xy, hat) and XItemMarks.can_sell(hat) and XSafeSell.reason(xy, hat) == "圣诞限定")
+	hat["price"] = 99999  # 词缀合进来的价格也不给金币，关 SELL_ENABLED 回退仍完全禁售
+	XXmasGear.SELL_ENABLED = false
 	XItemMarks.sell(xy, hat, 1)
-	_check("sell_writer_blocked", xy.gear.has(hat) and xy.gold == gold0 and XItemMarks.selling_price(hat) == 0)
+	_check("sell_rollback_blocked", xy.gear.has(hat) and xy.gold == gold0 and XItemMarks.selling_price(hat) == 0 and not XItemMarks.can_sell(hat))
+	XXmasGear.SELL_ENABLED = true
 	var all_legacy := []
 	for q in 16:
 		all_legacy.append(q)
@@ -157,13 +161,13 @@ func _test_sell_warehouse_feed() -> void:
 	var why := XFabaoFeed.reason(xy, fabao, hat)
 	_check("fabao_feed_rejects", not fabao.is_empty() and why == "限定装备无法喂入", why)
 	_check("warehouse_accepts_xmas", XStarWarehouse.deposit_gear(xy, hat) == "" and not xy.gear.has(hat) and XStarWarehouse.gear().size() == 1)
-	# 兼容 T809 前旧档实例：即使实例 meta/note 上仍残存 PushDct，圣诞装备也能存进星级仓库，但依旧不能卖、不能喂法宝
+	# 兼容 T809 前旧档实例：即使实例 meta/note 上仍残存 PushDct，圣诞装备也能存进星级仓库、能单件出售换锻造锤，但依旧不能喂法宝
 	var legacy_hat := XXmasGear.grant(xy, "armor", XXmas.ARMOR_HAT)
 	XItemMarks.toggle_lock(xy, legacy_hat)
 	(legacy_hat.meta as Dictionary)[XXmas.PUSH_DCT] = true
 	legacy_hat["note"] = str(legacy_hat.get("note", "")) + "\n<PushDct>"
 	_check("legacy_push_dct_xmas_still_depositable_and_cannot_feed", XStarWarehouse.deposit_gear(xy, legacy_hat) == ""
-		and not XItemMarks.can_sell(legacy_hat) and XFabaoFeed.reason(xy, fabao, legacy_hat) != "")
+		and XItemMarks.can_sell(legacy_hat) and XFabaoFeed.reason(xy, fabao, legacy_hat) != "")
 	DirAccess.remove_absolute(XStarWarehouse.path())
 	XStarWarehouse.path_override = old_wh_path
 	XStarWarehouse.o_withdraw_txn = old_wh_txn
@@ -269,7 +273,7 @@ func _test_save_roundtrip() -> void:
 		if int(e.base) == XXmas.ARMOR_MOUNT_SPIRIT and str(e.kind) == "armor":
 			bag_spirit = e
 	_check("load_equipped_kept", ok_eq and worn is Dictionary and int(worn.base) == XXmas.ARMOR_HAT and b.can_equip(worn) and XXmasGear.is_bound(worn))
-	_check("load_bag_bound", bag_spirit != null and XXmasGear.is_bound(bag_spirit) and not XStarWarehouse.push_dct(bag_spirit) and not XItemMarks.can_sell(bag_spirit)
+	_check("load_bag_bound", bag_spirit != null and XXmasGear.is_bound(bag_spirit) and not XStarWarehouse.push_dct(bag_spirit) and XItemMarks.can_sell(bag_spirit) and XXmasGear.sell_hammers(bag_spirit) == 5
 		and (bag_spirit.affixIds as Array).size() == (spirit.affixIds as Array).size())
 	b.release_unequippable()
 	_check("load_release_noop", b.equips[hs] is Dictionary and int(b.equips[hs].base) == XXmas.ARMOR_HAT)

@@ -37,6 +37,12 @@ var right_size := 21
 var icon_size := 32
 ## 第二右列（right2）的宽：整表一样宽，各行的 right 才对齐成一列
 var right2_w := 64.0
+## T828：第二右列是否为纯文本可回收留白（false＝保留空 right2 占位，保护队伍／角色仓库自绘量条；true＝窄屏放不下时允许回收空 right2 留白）
+var right2_flexible := false
+## T828：右两列最小间距与极端大数／窄屏下的最低保护字号（正常短数字行完全不变）
+const RIGHT_GAP := 10.0
+const RIGHT2_MIN_GAP := 8.0
+const RIGHT_MIN_FS := 12
 var wrap := true
 var empty_text := "空"
 ## T283：空列表一句居中（XSkinTag.draw_empty）；false＝照旧左上一行
@@ -475,6 +481,58 @@ func _relayout(instant := false) -> void:
 	queue_redraw()
 
 
+## T828：按本行可用宽度与内容宽度计算右两列（right2、right）的实际字号与占位，保证不叠字、不裁字、左侧名字保留可读宽。
+## 当 right2 为空串（例如血蓝条占位或差值为 0）时完整保留 r2_col_w，不破坏既有页面布局。
+static func compute_right_columns(avail_w: float, right_text: String, right2_text: String, has_right2: bool,
+		r2_col_w: float, num_font: Font, body_font: Font, base_r1_fs: int, base_r2_fs: int, r2_flexible := false) -> Dictionary:
+	var r1_fs := base_r1_fs
+	var r2_fs := maxi(base_r2_fs, 11)
+	var has_r2_txt := has_right2 and right2_text != ""
+	var has_r1_txt := right_text != ""
+	var r2_w := body_font.get_string_size(right2_text, HORIZONTAL_ALIGNMENT_LEFT, -1, r2_fs).x if has_r2_txt else 0.0
+	# T828 R1（P3-3/P3-4）：equip 页等可变右列先微缩过宽 right2 字号贴合列宽 r2_col_w，保持各行右对齐基准一致
+	if has_r2_txt and r2_flexible and r2_col_w > 0.0:
+		while r2_fs > RIGHT_MIN_FS - 1 and ceilf(r2_w) + (6.0 if r2_fs < base_r2_fs else RIGHT2_MIN_GAP) > r2_col_w:
+			r2_fs -= 1
+			r2_w = body_font.get_string_size(right2_text, HORIZONTAL_ALIGNMENT_LEFT, -1, r2_fs).x
+	var r2_gap := 6.0 if (has_r2_txt and r2_fs < base_r2_fs) else RIGHT2_MIN_GAP
+	var r2_slot := 0.0
+	if has_right2:
+		r2_slot = maxf(r2_col_w, ceilf(r2_w) + r2_gap) if has_r2_txt else r2_col_w
+	var r1_w := num_font.get_string_size(right_text, HORIZONTAL_ALIGNMENT_LEFT, -1, r1_fs).x if has_r1_txt else 0.0
+	# T828 R1（P3-5）：非 flexible 页（法宝浸染／角色名册等）在 right 为空时保持 name_gap = 0，与改前逐像素一致
+	var name_gap := RIGHT_GAP if has_r1_txt else (RIGHT2_MIN_GAP if (has_r2_txt and r2_flexible) else 0.0)
+	if (has_r1_txt or has_r2_txt) and avail_w > 0.0:
+		var min_name_w := clampf(avail_w * 0.28, 44.0, 72.0)
+		var budget := maxf(0.0, avail_w - min_name_w)
+		# 先在保持 r2_col_w 右对齐基准的前提下缩小 right 字号；仍放不下时才回收 r2_slot 多余留白并继续缩字
+		while r2_slot + r1_w + name_gap > budget and r1_fs > RIGHT_MIN_FS:
+			r1_fs -= 1
+			r1_w = num_font.get_string_size(right_text, HORIZONTAL_ALIGNMENT_LEFT, -1, r1_fs).x if has_r1_txt else 0.0
+			name_gap = (8.0 if has_r1_txt else (6.0 if (has_r2_txt and r2_flexible) else 0.0))
+		if r2_slot + r1_w + name_gap > budget:
+			if has_r2_txt:
+				while r2_slot + r1_w + name_gap > budget and r2_fs > RIGHT_MIN_FS - 1:
+					r2_fs -= 1
+					r2_w = body_font.get_string_size(right2_text, HORIZONTAL_ALIGNMENT_LEFT, -1, r2_fs).x
+					r2_slot = maxf(ceilf(r2_w) + 6.0, budget - r1_w - name_gap)
+					r2_slot = minf(r2_slot, maxf(r2_col_w, ceilf(r2_w) + 6.0))
+				if r2_slot + r1_w + name_gap > budget:
+					r2_slot = maxf(ceilf(r2_w) + 6.0, budget - r1_w - name_gap)
+			elif has_right2 and r2_flexible:
+				r2_slot = maxf(0.0, budget - r1_w - name_gap)
+	var max_w := maxf(0.0, avail_w - r2_slot - r1_w - name_gap)
+	return {
+		"r1_fs": r1_fs,
+		"r2_fs": r2_fs,
+		"r1_w": r1_w,
+		"r2_w": r2_w,
+		"r2_slot": r2_slot,
+		"name_gap": name_gap,
+		"max_w": max_w,
+	}
+
+
 func _draw() -> void:
 	var body := XUiSkin.font("body")
 	var num := XUiSkin.font("num")
@@ -522,30 +580,35 @@ func _draw() -> void:
 				draw_texture_rect(badge, Rect2(ir.position.x - 4, ir.position.y - 4, bs.x * bk, bs.y * bk), false)
 			x = ir.end.x + 10.0
 		var right := str(it.get("right", ""))
-		var right_w := 0.0
+		var has_r2 := it.has("right2")
+		var r2 := str(it.right2) if has_r2 else ""
 		var end_x := r.end.x - 14.0
-		if it.has("right2"):
-			var r2 := str(it.right2)
-			var r2w := body.get_string_size(r2, HORIZONTAL_ALIGNMENT_LEFT, -1, right_size - 3).x
-			XUiSkin.ds(self, body, Vector2(end_x - r2w, base + (right_size - 3) * 0.36), r2, HORIZONTAL_ALIGNMENT_LEFT, -1, right_size - 3,
-				dis_color(i) if dis else it.get("right2_color", XUiSkin.TEXT_2))
-			end_x -= right2_w
 		# T366 R12：用不了的行被选中时行尾（right 左边）写一句原因小字（行键 reason）；名字让出这段宽。窄格（两列表）放不下名字＋原因＋数值时，原因顶掉数值
 		var why := str(it.get("reason", "")) if (T366_V1 and dis and i == index and active) else ""
 		var why_w := 0.0
+		var col_lay := compute_right_columns(end_x - x, right, r2, has_r2, right2_w, num, body, right_size, right_size - 3, right2_flexible)
 		if why != "":
 			why_w = body.get_string_size(why, HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size).x
-			if right != "" and body.get_string_size(str(it.get("text", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + why_w + 24.0 + num.get_string_size(right, HORIZONTAL_ALIGNMENT_LEFT, -1, right_size).x + 10.0 > end_x - x:
+			if right != "" and body.get_string_size(str(it.get("text", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + why_w + 24.0 + float(col_lay.r1_w) + float(col_lay.name_gap) > end_x - float(col_lay.r2_slot) - x:
 				right = ""
+				col_lay = compute_right_columns(end_x - x, right, r2, has_r2, right2_w, num, body, right_size, right_size - 3, right2_flexible)
+		if has_r2:
+			if r2 != "":
+				var r2_fs: int = int(col_lay.r2_fs)
+				var r2w: float = float(col_lay.r2_w)
+				XUiSkin.ds(self, body, Vector2(end_x - r2w, base + r2_fs * 0.36), r2, HORIZONTAL_ALIGNMENT_LEFT, -1, r2_fs,
+					dis_color(i) if dis else it.get("right2_color", XUiSkin.TEXT_2))
+			end_x -= float(col_lay.r2_slot)
+		var right_w: float = float(col_lay.r1_w)
 		if right != "":
-			right_w = num.get_string_size(right, HORIZONTAL_ALIGNMENT_LEFT, -1, right_size).x
+			var r1_fs: int = int(col_lay.r1_fs)
 			var rc: Color = it.get("right_color", XUiSkin.TEXT)
-			XUiSkin.ds(self, num, Vector2(end_x - right_w, base + right_size * 0.36), right, HORIZONTAL_ALIGNMENT_LEFT, -1, right_size,
+			XUiSkin.ds(self, num, Vector2(end_x - right_w, base + r1_fs * 0.36), right, HORIZONTAL_ALIGNMENT_LEFT, -1, r1_fs,
 				dis_color(i) if dis else rc)
 		if why != "":
-			XUiSkin.ds(self, body, Vector2(end_x - right_w - (10.0 if right_w > 0 else 0.0) - why_w, base + sub_size * 0.36), why, HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size, DIS_SEL)
+			XUiSkin.ds(self, body, Vector2(end_x - right_w - (float(col_lay.name_gap) if right_w > 0 else 0.0) - why_w, base + sub_size * 0.36), why, HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size, DIS_SEL)
 			why_w += 12.0
-		var max_w := end_x - right_w - (10.0 if right_w > 0 else 0.0) - why_w - x
+		var max_w := maxf(0.0, float(col_lay.max_w) - why_w)
 		var col: Color = it.get("color", XUiSkin.TEXT)
 		if i == index and active:
 			col = XUiSkin.sel_text(col)

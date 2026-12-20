@@ -975,6 +975,9 @@ static func _apply_fabao_scale_rows(obj: Dictionary, rows: Array) -> void:
 
 
 static func _prices(obj: Dictionary, rows: Array) -> void:
+	if XXmasGear.sell_allowed(obj):
+		rows.append(["出售价格：锻造锤×%d" % XXmasGear.sell_hammers(obj), OTHER_SIZE, PRICE_COLOR, false, null])
+		return
 	var price := float(obj.get("price", 0))
 	if price > 0:
 		if XFleeSpirit.hide_buy_price(obj):
