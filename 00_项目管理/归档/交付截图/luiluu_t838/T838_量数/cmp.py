@@ -1,19 +1,31 @@
-import json,glob,re,statistics
-exec(open('r2base.py').read())
-def load2(pat):
-    o={}
-    for g in glob.glob(pat):
-        s=int(re.search(r's(\d+)_',g.split('/')[-1]).group(1))
-        for r in json.load(open(g))['rows']:
-            if 'peak' in r: o.setdefault(r['actor'],{})[s]=r
-    return o
-aft=load2('改后/s*_*.json'); bef=load2('改前/s*_*.json')
-names={162:'诛仙',153:'惠惠',120:'希格雯',182:'咩咩子',28:'桑克莱',32:'涅斐莉',4:'窃格瓦拉',107:'钟离',175:'谷雨',180:'五条悟'}
-med=statistics.median
-for a in names:
-    v=[aft[a][s]['peak']/4e3 for s in sorted(aft.get(a,{}))]
-    b=base(a); bv=[b[s]['peak']/4e3 for s in sorted(b)]
-    bb=[bef[a][s]['peak']/4e3 for s in sorted(bef.get(a,{}))]
-    sk={}
-    for s in aft.get(a,{}): k=aft[a][s].get('skill_name'); sk[k]=sk.get(k,0)+1
-    print(names[a],a,'n',len(v),'改后中位',round(med(v),1),'范围',round(min(v)),round(max(v)),'R2改前中位',round(med(bv),1),'改前复跑s1-3',[round(x) for x in bb],'R2 s1-3',[round(x) for x in bv[:3]],sk)
+"""汇总启封十种子峰值。请从 T838_量数 目录运行。"""
+from pathlib import Path
+from statistics import median, mean, pstdev
+
+from r2base import base, load, old
+
+NAMES = {
+    162: "诛仙", 153: "惠惠", 120: "希格雯", 182: "咩咩子", 28: "桑克莱",
+    32: "涅斐莉", 4: "窃格瓦拉", 107: "钟离", 175: "谷雨", 180: "五条悟",
+}
+after = load(Path("改后").glob("s*_*.json"))
+last = load(Path("改后2").glob("s*_*.json"))
+before = load(Path("改前").glob("s*_*.json"))
+print("| 角色 | 改前中位 | 改后中位 | 改后均值 | 改后范围 | 改后标准差 | 改后逐种子（1～10） |")
+print("| --- | ---: | ---: | ---: | ---: | ---: | --- |")
+for actor, name in NAMES.items():
+    baseline = old[actor] if actor == 180 else base(actor)
+    final = last.get(actor, {}) if actor in (162, 4) else after[actor]
+    prev = [baseline[s]["peak"] / 4000 for s in range(1, 11)]
+    if not all(s in final for s in range(1, 11)):
+        print(f"| {name} | {median(prev):.1f} | 补跑中 | | | | {len(final)}/10 |")
+        continue
+    values = [final[s]["peak"] / 4000 for s in range(1, 11)]
+    print(f"| {name} | {median(prev):.1f} | {median(values):.1f} | {mean(values):.1f} | "
+          f"{min(values):.1f}～{max(values):.1f} | {pstdev(values):.1f} | "
+          + " / ".join(f"{p:.1f}" for p in values) + " |")
+
+print("\n改前三种子对照（实测 − R2，对应单次伤害）：")
+for actor, name in NAMES.items():
+    baseline = old[actor] if actor == 180 else base(actor)
+    print(name, [before[actor][s]["peak"] - baseline[s]["peak"] for s in range(1, 4)])

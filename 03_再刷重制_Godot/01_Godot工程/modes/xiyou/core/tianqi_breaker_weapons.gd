@@ -1618,7 +1618,7 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 	var is_dmg := int(skill.get("damage", {}).get("type", 0)) in [1, 5]
 	if not is_dmg:
 		return
-	var direct := u is XActor and t is XEnemy and logic._hit_direct != false
+	var direct: bool = u is XActor and t is XEnemy and logic._hit_direct != false
 	var f := _main_frame(logic, u, skill) if direct else {}
 	# 连珠弩（P1-2）／万象残页（P1-3）：未命中／被闪避前按实际结算顺序记录非普攻伤害技的实际承接者（掩护生效时为掩护者，仅跳过连续重复，优先于原指令目标 cast_targets）
 	if not f.is_empty() and not XBattleLogic.is_item(skill) and not u.is_attack(skill):
