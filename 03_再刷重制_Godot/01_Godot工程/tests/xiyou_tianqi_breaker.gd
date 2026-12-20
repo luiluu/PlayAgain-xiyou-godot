@@ -103,6 +103,7 @@ func _sum(ops: Array, field: String) -> float:
 
 
 func _run() -> void:
+	XTianqiJinran.ENABLED = false  # 破印专项单数普攻斩锋命中，隔离器灵随击
 	XMessageBox.auto = true
 	seed(773)
 	TestEnv.isolate("xiyou_tianqi_breaker")
