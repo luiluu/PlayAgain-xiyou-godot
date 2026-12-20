@@ -361,6 +361,7 @@ func _actions() -> void:
 		var tgt: XEnemy = lg2.enemies[0]
 		tgt.hp = tgt.mhp
 		XTianqiAffixBattle.begin_action(lg2, u, real)
+		XTianqiAffixBattle.note_exec(lg2, u, real, 1, [tgt], false)
 		lg2.apply(u, real, tgt)
 		var logs := XTianqiAffixBattle.end_action(lg2, u, real)
 		_check("recast_fires_once", logs.size() == 2 and str(logs[0].get("type", "")) == "action", logs.size())

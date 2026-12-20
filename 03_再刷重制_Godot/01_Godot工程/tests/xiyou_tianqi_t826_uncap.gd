@@ -601,7 +601,7 @@ func _test_r1_p1_recast_full_invoke() -> void:
 	L4.fixed_roll = 0.01
 	L4.setup(2, s4)
 	var es4 := _make_three_enemies(L4)
-	var sk_toji := _find_skill(toji, XToji.MAIN[0])
+	var sk_toji := _find_skill(toji, XToji.MAIN[2])  # 游云是初始形态的普攻，不参与再释放
 	var casts := [0, 0]
 	var sequences := 0
 	var replay := 0
@@ -613,8 +613,8 @@ func _test_r1_p1_recast_full_invoke() -> void:
 		elif lg.get("type") == "hit" and is_same(lg.get("user"), toji) and is_same(lg.get("target"), es4[0]):
 			casts[replay] += 1
 	_check("r1_p1_1_toji_sequence_keeps_planned_segments",
-		XActionSequence.has_sequence(sk_toji) and sequences == 2 and casts[0] >= 5 and casts[1] == casts[0],
-		{"hits": casts, "sequences": sequences})
+		XActionSequence.has_sequence(sk_toji) and sequences == 2 and casts[0] >= 2 and casts[1] == casts[0],
+		{"hits": casts, "sequences": sequences, "recastable": XTianqiAffixBattle.can_recast_skill(L4, toji, sk_toji)})
 	L4.end_battle(0)
 
 
@@ -757,10 +757,17 @@ func _test_r1_p1_migration_rollback_and_empty() -> void:
 	XTianqiAffixRoll.MIGRATE_ACTION_AFFIXES = false
 	var from_disk := kit.reload() if did_save else null
 	XTianqiAffixRoll.MIGRATE_ACTION_AFFIXES = true
+	var restored_gear := {}
+	if from_disk != null:
+		for gear in from_disk.gear:
+			restored_gear[str(gear.get("instanceId", ""))] = gear
+	var restored_neck: Dictionary = restored_gear.get("r1_mig_nk", {})
+	var restored_head: Dictionary = restored_gear.get("r1_mig_hd", {})
 	_check("r1_p1_4_saved_backup_restores_from_disk",
-		from_disk != null and from_disk.gear[0].tianqi_affixes == good_nk.tianqi_affixes
-		and from_disk.gear[1].tianqi_affixes == bad_head.tianqi_affixes
-		and not from_disk.gear[0].has("tq_affix_bak") and not from_disk.gear[1].has("tq_affix_v"))
+		from_disk != null and restored_neck.get("tianqi_affixes") == JSON.parse_string(JSON.stringify(good_nk.tianqi_affixes))
+		and restored_head.get("tianqi_affixes") == JSON.parse_string(JSON.stringify(bad_head.tianqi_affixes))
+		and not restored_neck.has("tq_affix_bak") and not restored_head.has("tq_affix_v"),
+		{"saved": did_save, "loaded": from_disk != null, "neck": restored_neck.get("tianqi_affixes"), "head": restored_head.get("tianqi_affixes")})
 	kit.teardown()
 
 	# P1-4c: 独立迁移开关 MIGRATE_ACTION_AFFIXES=false（UNCAP_ACTIONS=true）同样阻断首次迁移并支持已迁移档回退
