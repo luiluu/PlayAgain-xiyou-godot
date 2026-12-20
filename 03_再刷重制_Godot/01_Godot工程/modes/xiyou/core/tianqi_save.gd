@@ -82,6 +82,7 @@ const GEAR_KEYS := {
 	"tq_robe_affix_v": {"owner": "XTianqiAffixRoll", "copy": true},  # T827（D460）：云裳天衣随机词条迁移版本号（只重出一次，复制／发货带走）
 	"tq_robe_star_tq": {"owner": "XTianqiAffixRoll", "copy": true},  # T827（D460）：天启篇天衣存入星级仓库的模式隔离标记（西游档不可见）
 	"tq_affix_v": {"owner": "XTianqiAffixRoll", "copy": true},  # T826（D463）：旧存档再动／再释放词条一次性迁移版本号（只换一次，复制带走）
+	"tq_affix_bak": {"owner": "XTianqiAffixRoll", "copy": true},  # T826 R1：旧存档再动／再释放词条迁移前原始条目与阶位备份（关开关可完整回退还原）
 }
 
 

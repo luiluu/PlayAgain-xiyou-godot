@@ -626,6 +626,8 @@ static func begin_action(logic, u: XBattler, skill: Dictionary) -> void:
 static func after_apply(logic, u: XBattler, skill: Dictionary, t: XBattler, r: Dictionary) -> void:
 	if not _active(logic) or u == null or t == null or skill.is_empty():
 		return
+	if XTianqiLedger.is_recast(logic):
+		return  # T826 R1：再释放窗口不触发宝珠套装额外命中钩子
 	var st := _store(logic)
 	if int(st.get("extra_depth", 0)) > 0:
 		return

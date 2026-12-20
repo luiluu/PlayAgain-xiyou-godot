@@ -763,7 +763,20 @@ static func power_cost(a, item: Dictionary, cost: Dictionary, p: Dictionary) -> 
 	return cost
 
 
-## powerAdjust：人族 ×(1+q/2)；鬼族上回合同组技能 ×(1+q)（每回合一次，普攻不算）；
+## 战力预演（XPower）人族九九六期望追加行动数：
+## - 天启 3D 且人族换伤开（not TIANQI_HUMAN_996）：九九六已改为独立伤害乘区进入 _capture_power，不再另加行动数（0.0）
+## - 天启 3D 且 TIANQI_HUMAN_996=true（回退九九六）：按 3D 人族表 human_rate_of(a)（1%～7%）
+## - 西游档或 TIANQI_3D=false：按原版 rate_of(a) / 2.0（2.5%～10%，与 human_rate_of 一致）
+static func power_human_extra_actions(a) -> float:
+	if race_of(a) != 2:
+		return 0.0
+	if tianqi_3d_on() and not TIANQI_HUMAN_996:
+		return 0.0
+	return human_rate_of(a)
+
+
+## powerAdjust：人族毒鸡汤 ×(1+human_rate_of)（换伤开启时单招伤害已由 _capture_power 乘独立增伤，毒鸡汤按实伤累计故再乘 1+h）；
+## 鬼族上回合同组技能 ×(1+q)（每回合一次，普攻不算）；
 ## 妖族群攻（scope 2）：参照把一体按 60%、三体按 40% 计（×1.8），猎物加成只给一体——value/1.8×(1+0.8×无种族/有种族)
 ## calc.call(suppress) 返回不含期望处理的预演伤害（suppress 时不算种族钩子）
 static func power_adjust(a, item: Dictionary, value: float, p: Dictionary, calc: Callable) -> float:

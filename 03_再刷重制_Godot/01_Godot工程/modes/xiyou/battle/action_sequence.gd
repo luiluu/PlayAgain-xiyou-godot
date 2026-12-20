@@ -323,6 +323,8 @@ func _command(name: String, args: Array) -> void:
 	m = RegEx.create_from_string("^(?:REMOVE_STATE|REMOVE STATE)[ ](\\d+(?:\\s*,\\s*\\d+)*)").search(name)
 	if m:
 		for t in make_targets(str(args[0]) if not args.is_empty() else ""):
+			if XTianqiLedger.is_recast(logic) and is_same(t, user):
+				continue  # T826 R1：再释放不二次扣除施法者自身状态层数
 			for id in _ids(m.get_string(1)):
 				if t.is_state_affected(id):
 					t.remove_state(id)
@@ -404,7 +406,7 @@ func _action_effect(args: Array) -> void:
 				t = rt
 			if t.is_dead():
 				continue
-		var got: Array = logic.mark_views([logic.apply(user, sk, t)]) if XTianqiLedger.is_recast(logic) else logic.mark_views(logic._invoke(user, sk, t))
+		var got: Array = logic.mark_views(logic._invoke(user, sk, t))
 		for x in got:
 			if x is Dictionary and x.get("type") == "hit" and is_same(x.get("user"), user) and not bool(x.get("missed", false)) and not bool(x.get("evaded", false)):
 				_last_hit = true

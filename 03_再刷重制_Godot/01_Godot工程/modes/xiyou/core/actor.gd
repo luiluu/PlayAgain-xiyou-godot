@@ -2159,7 +2159,5 @@ func battle_start_state_tags() -> Array:
 				var key := str(k)
 				if key.begins_with(prefix) and key.substr(prefix.length()).is_valid_int():
 					var sid := int(key.substr(prefix.length()))
-					if XTianqiLedger.uncap_actions_on() and not o.has("stypeId") and XTianqiLedger.LEGACY_APLUS_STATES.has(sid):
-						continue  # T826（D463）：清原版 4 件旧装（W1410/1713/1834、A4304）开局再动状态残留（西游档不动）
 					out.append([prefix, sid, _num(o.meta[k])])
 	return out

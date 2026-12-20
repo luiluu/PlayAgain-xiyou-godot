@@ -1696,6 +1696,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 	if is_over() or u.is_dead():
 		return logs
 	XTianqiLedger.begin_action(self, u)  # T826：新主行动清零单次出手内再释放熔断计数
+	XTianqiAffixBattle.reset_recast_plan(self)
 	logs.append_array(XTianqiEnemyAI.take_logs(u))  # 天启篇六维（T277）：低韧性慌乱战报
 	XTianqiBrand.act_begin(self)  # 天启篇烙印灼痕：开一次新的行动（一次行动对同一个人最多涨一次）
 	XTianqiXinmoTraits.act_begin(self, u, skill)  # 天启篇心魔特点（T318／T319）：一次行动对同一个人最多判一次；发作替换之前记是不是发作行动
@@ -2970,6 +2971,7 @@ func execute(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := false,
 
 func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := false, stream_root := false) -> Array:
 	var logs := []
+	var primary := not forcing and is_same(_burn_armed, u)
 	if stream_root:
 		_stream.parts.append(logs)  # T225：主行动这一层的记录也登记进前缀
 	# 行动无效（原版没有退回攻击）：敌人走核心 processTurn，isValid 为假整次跳过（不 startAction、不付费）；
@@ -3062,15 +3064,10 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 		XRimuru.begin_action(u, skill)  # 西游档利姆露：首段前锁定捕食层数与面板魔攻（T708）
 		logs.append_array(XTianqiFukong.begin(self, u, skill))  # 天启篇芙空／咩咩子（T647）：咆哮解控
 		XTianqiBreaker.note_exec(self, u, skill, times, guided, true)  # T773 R1：同步真实直接段数（贯岳）、出手目标（连珠弩）与首次攻击穿防消费（开膛斧）
-		XTianqiAffixBattle.note_exec(self, u, skill, times, guided, true)  # T826：记主施法序列与段数，再释放完整重放整招
-		var lotus_seq := _lotus_hp(skill, list)
-		var seq := XActionSequence.create(self, u, skill, list)
-		seq.forcing = forcing
-		if stream_root:
-			seq.stream = _stream  # T225：根序列每条 ACTION EFFECT 前停下，画面演到再算
-			_stream.parts.append(seq.logs)
-		logs.append_array(seq.run())
-		logs.append_array(mark_views(_lotus_strike(u, skill, lotus_seq.keys(), lotus_seq)))
+		var plan := XTianqiAffixBattle.note_exec(self, u, skill, times, list, true, primary)
+		cast_sequence(u, skill, list, logs, forcing, stream_root)
+		if not plan.is_empty() and XLiuying._action(u, skill):
+			plan["liuying"] = XLiuying._frame.duplicate()
 		return logs
 	var repeats := XLiuying.repeats(u, skill, XYunshang.repeats(u, skill, XYomiJingliu.begin_action(u, skill, XRaven.repeats(u, skill, passive_repeats(u, skill, attack_repeats(u, skill, int(skill.get("repeats", 1))))))))
 	repeats = XTianqiQiyinEffects.repeats(self, u, skill, repeats)  # 天启篇战流派攻击次数 +1。黄泉 numRepeats 包装；渡鸦冥羽连葬在里层；流萤（新源第 34 个）在云裳外层
@@ -3088,7 +3085,25 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 	XRimuru.begin_action(u, skill)  # 西游档利姆露：首段前锁定捕食层数与面板魔攻（T708）
 	logs.append_array(XTianqiFukong.begin(self, u, skill))  # 天启篇芙空／咩咩子（T647）：咆哮解控
 	XTianqiBreaker.note_exec(self, u, skill, repeats, targets, false)  # T773 R1：同步真实直接段数（贯岳）、出手目标（连珠弩）与首次攻击穿防消费（开膛斧）
-	XTianqiAffixBattle.note_exec(self, u, skill, repeats, targets, false)  # T826：记主施法段数，再释放完整重放整招
+	var plan := XTianqiAffixBattle.note_exec(self, u, skill, repeats, targets, false, primary)
+	cast_segments(u, skill, targets, repeats, logs)
+	if not plan.is_empty() and XLiuying._action(u, skill):
+		plan["liuying"] = XLiuying._frame.duplicate()
+	return logs
+
+
+func cast_sequence(u: XBattler, skill: Dictionary, targets: Array, logs: Array, forcing := false, stream_root := false) -> void:
+	var lotus_before := _lotus_hp(skill, targets)
+	var seq := XActionSequence.create(self, u, skill, targets)
+	seq.forcing = forcing
+	if stream_root:
+		seq.stream = _stream  # T225：根序列每条 ACTION EFFECT 前停下，画面演到再算
+		_stream.parts.append(seq.logs)
+	logs.append_array(seq.run())
+	logs.append_array(mark_views(_lotus_strike(u, skill, lotus_before.keys(), lotus_before)))
+
+
+func cast_segments(u: XBattler, skill: Dictionary, targets: Array, repeats: int, logs: Array) -> void:
 	var lotus_before := _lotus_hp(skill, targets)
 	for t0 in targets:
 		var t: XBattler = t0
@@ -3118,7 +3133,6 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 		t.param_refresh()
 		stale_refreshed(t)
 	logs.append_array(mark_views(_lotus_strike(u, skill, targets, lotus_before)))
-	return logs
 
 
 ## T778 R1／R2／R3（P1-2）：区分敌人直接攻击与机制直扣／四骑士机制追加段（供蓝染 MP 代伤与不死蚩尤反伤识别直接伤害）
@@ -3435,8 +3449,9 @@ func _invoke_core(u: XBattler, skill: Dictionary, t: XBattler) -> Array:
 		_reflecting = false
 		for r in rs:
 			r.reflected = true
-			XGarou.applied(u, skill, u, r, true)  # 饿狼 apply 包装：反射回饿狼自己照样记帧，行动结束对自己加解析、进化 +1（DV，审查 42 P3-2，参照 raven_reflect_probe refg.*）
-			XRaven.applied(self, u, skill, u, r, true)  # 渡鸦 Game_Action.apply 包装：反射回渡鸦自己时同一个 Game_Action 照样记帧（鸦啄回 MP、黑暗侵蚀、狩猎／回响追加伤害落在渡鸦身上），原版实测 raven_reflect_probe
+			if not XTianqiLedger.is_recast(self):
+				XGarou.applied(u, skill, u, r, true)  # 饿狼 apply 包装：反射回饿狼自己照样记帧，行动结束对自己加解析、进化 +1（DV，审查 42 P3-2，参照 raven_reflect_probe refg.*）
+				XRaven.applied(self, u, skill, u, r, true)  # 渡鸦 Game_Action.apply 包装：反射回渡鸦自己时同一个 Game_Action 照样记帧（鸦啄回 MP、黑暗侵蚀、狩猎／回响追加伤害落在渡鸦身上），原版实测 raven_reflect_probe
 		return [{"type": "reflect", "user": u, "target": t}] + rs
 	var cnt := t.cnt if XDamage.is_physical(skill) and t.is_alive() and not _restricted(t) and not sure and not XGarou.no_counter(t) and not XTianqiFukong.uncounterable(u) and not yomi_no_cnt else 0.0  # 饿狼 itemCnt 包装：不被原生反击；T648 芙空红光路滞空不被反击（5.3 挂点 6）；T775 西游档黄泉 4 专属技免反击
 	if XHangUpHeartsteel.suppress_party_offense(self) and t.is_actor() and not u.is_actor():
@@ -3511,7 +3526,8 @@ func _invoke_normal(u: XBattler, skill: Dictionary, t: XBattler) -> Array:
 	_substituting = tt if not is_same(tt, t) else null
 	var prev_direct := _direct_target
 	_direct_target = tt
-	XXuanBattle.note_target(tt)  # 璇 Game_Action.apply 包装：记主行动打到的敌人（棱光跟打）。记在这里不进 apply：子行动是新 Game_Action，黄泉扩散、镜流补段 oldApply 绕过（审查 35b P3-1）
+	if not XTianqiLedger.is_recast(self):
+		XXuanBattle.note_target(tt)  # 璇 Game_Action.apply 包装：记主行动打到的敌人（棱光跟打）。记在这里不进 apply：子行动是新 Game_Action，黄泉扩散、镜流补段 oldApply 绕过（审查 35b P3-1）
 	u = XTusu.apply_subject(u, skill)  # 屠苏 subject 包装：apply 里面各层（饿狼、云裳、渡鸦等）看到的出手者是屠苏
 	var used := _lotus_all(skill) or (int(skill.get("scope", 0)) in [9, 10]) == tt.is_dead()
 	# 黄泉（modules.json 第 9 个）、甚尔（10）、宿傩（18）的 Game_Action.apply 包装在饿狼（19）、云裳（31）之内：
@@ -3533,23 +3549,28 @@ func _invoke_normal(u: XBattler, skill: Dictionary, t: XBattler) -> Array:
 	else:
 		wrapped = [null]
 	if wrapped != [null]:
-		var last := {}  # 外层看到的 target.result()：对主目标的最后一段
-		for x in wrapped:
-			if x is Dictionary and x.get("type") == "hit" and is_same(x.get("target"), tt) and is_same(x.get("user"), u):
-				last = x
-		if not last.is_empty():
-			XGarou.applied(u, skill, tt, last, used)
-		var w_out := wrapped + XYunshang.after_wrapped(self, u, skill, tt, wrapped, used)
+		var w_out := wrapped
+		if not XTianqiLedger.is_recast(self):
+			var last := {}  # 外层看到的 target.result()：对主目标的最后一段
+			for x in wrapped:
+				if x is Dictionary and x.get("type") == "hit" and is_same(x.get("target"), tt) and is_same(x.get("user"), u):
+					last = x
+			if not last.is_empty():
+				XGarou.applied(u, skill, tt, last, used)
+			w_out = wrapped + XYunshang.after_wrapped(self, u, skill, tt, wrapped, used)
 		_substituting = prev_sub
 		_direct_target = prev_direct
 		return w_out
 	XYomiJingliu.j_before(self, u, skill, tt)  # 镜流 apply 包装（原 apply 之前）：主目标、绽放、放血、记印记
 	var r := apply(u, skill, tt)
-	XGarou.applied(u, skill, tt, r, used)  # 饿狼 Game_Action.apply 包装：本帧命中与伤害、琦玉模式
-	XRimuru.on_hit(u, skill, tt, r)  # 西游档利姆露：记录本招敌方实际命中与目标（T708）
-	XYomiJingliu.j_applied(u, skill, tt, r, used)  # （j_before 在 apply 之前）  # 镜流 Game_Action.apply 包装：主目标、命中
-	XRaven.applied(self, u, skill, tt, r, used)  # 渡鸦 Game_Action.apply 包装：神话形态、鸦啄回 MP、黑暗侵蚀、按目标累计伤害
-	var n_out := [r] + XToji.reflect(self, tt) + XYunshang.applied(self, u, skill, tt, r, used)  # Game_Action.apply 包装：甚尔术师杀手反弹给出手者；云裳指令、种针、拆神驱散、觉醒引爆
+	if not XTianqiLedger.is_recast(self):
+		XGarou.applied(u, skill, tt, r, used)  # 饿狼 Game_Action.apply 包装：本帧命中与伤害、琦玉模式
+		XRimuru.on_hit(u, skill, tt, r)  # 西游档利姆露：记录本招敌方实际命中与目标（T708）
+		XYomiJingliu.j_applied(u, skill, tt, r, used)  # （j_before 在 apply 之前）  # 镜流 Game_Action.apply 包装：主目标、命中
+		XRaven.applied(self, u, skill, tt, r, used)  # 渡鸦 Game_Action.apply 包装：神话形态、鸦啄回 MP、黑暗侵蚀、按目标累计伤害
+	var n_out := [r] + XToji.reflect(self, tt)
+	if not XTianqiLedger.is_recast(self):
+		n_out.append_array(XYunshang.applied(self, u, skill, tt, r, used))  # Game_Action.apply 包装：云裳指令、种针、拆神驱散、觉醒引爆
 	_substituting = prev_sub
 	_direct_target = prev_direct
 	return n_out
@@ -3794,10 +3815,11 @@ func apply(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 	if blocked[0]:
 		_hit_direct = prev_hit
 		return r  # 心钢拦下：里层的奈叶、心钢记账都不跑
-	_after_eval_force(u, skill)  # YEP_SkillCore Game_Action.apply 末尾的 <After Eval>（六耳猕猴「模仿」856）
-	XNanoha.applied(self, u, t, live, r)  # 奈叶 Game_Action.apply 包装（谷雨、屠苏、绑定在外层）：队友打中活着的敌人记目标
-	XHeartsteel.after_apply(self, u, skill, t, hp_before, r)  # 心钢：命中按权重记本场层数（原版装在奈叶之后，包在奈叶外层）
-	XZhenhuo.apply_end(self, u, skill, t, zhenhuo, r)  # 至尊宝真火印记 apply 包装后半：火伤打中带印记的目标，来源追加横扫千军 1090
+	if not XTianqiLedger.is_recast(self):
+		_after_eval_force(u, skill)  # YEP_SkillCore Game_Action.apply 末尾的 <After Eval>（六耳猕猴「模仿」856）
+		XNanoha.applied(self, u, t, live, r)  # 奈叶 Game_Action.apply 包装（谷雨、屠苏、绑定在外层）：队友打中活着的敌人记目标
+		XHeartsteel.after_apply(self, u, skill, t, hp_before, r)  # 心钢：命中按权重记本场层数（原版装在奈叶之后，包在奈叶外层）
+		XZhenhuo.apply_end(self, u, skill, t, zhenhuo, r)  # 至尊宝真火印记 apply 包装后半：火伤打中带印记的目标，来源追加横扫千军 1090
 	if t is XActor and t.rv_tp_refreshed:
 		_mark_stale(t, states_before)
 	XTianqiOrbSets.after_apply(self, u, skill, t, r)  # T764 R1（P3-2）：宝珠十套共鸣先于击杀类钩子结算（焚雷／影猎附伤计入 record_hp 且击杀可见，寒渊／雷鸣／曜岳／剑魄触发）
@@ -4479,6 +4501,8 @@ func _die(b: XBattler) -> void:
 	# redraw the death duration when another gain/action observes the same corpse.
 	if not b.state_ids.has(DEATH_STATE):
 		_state_add(b, DEATH_STATE)
+	if XTianqiLedger.is_recast(self) and not nanoha_frame.is_empty():
+		(nanoha_frame.get("targets", []) as Array).erase(b)  # T826 R1：再放击倒不触发奈叶队友击杀永久属性奖励
 	XTianqiQiling.on_die(self, b)  # 法宝浸染器灵（T599）：倒下
 	XXmasGearBattle.on_actor_died(self, b)  # T802 接 F 挂点 5：姜饼人记倒下回合
 

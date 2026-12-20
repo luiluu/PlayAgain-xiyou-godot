@@ -530,6 +530,8 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 	fu_mark(logic, u, t, r)
 	if not _active(logic) or u == null or t == null:
 		return
+	if XTianqiLedger.is_recast(logic):
+		return  # T826 R1：再释放窗口不触发七印击杀记录、疫／判决／落星／处决等追加钩子
 	var st := _store(logic)
 	var f: Dictionary = st.act
 	var hit := not bool(r.get("missed", false)) and not bool(r.get("evaded", false))
@@ -809,6 +811,8 @@ static func fu_snap(logic, u) -> Array:
 ## 每次 apply 之后（after_apply 开头，七印没开也跑）：窗口在记、出手的是行动者本人、打的是敌人，这一击之后目标倒了或 0 血挂 IMMORTAL，记成致命一击。
 ## 反击阶段（敌人出手、反伤打敌人）出手的不是行动者，不记；连命同步倒下的没挨这一击，不记
 static func fu_mark(logic, u, t, r: Dictionary) -> void:
+	if XTianqiLedger.is_recast(logic):
+		return
 	var fu := _fu(logic)
 	if fu.is_empty() or not bool(fu.watch) or not is_same(fu.u, u) or not (t is XEnemy):
 		return

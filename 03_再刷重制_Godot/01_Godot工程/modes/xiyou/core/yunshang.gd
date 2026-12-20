@@ -1273,6 +1273,10 @@ static func after_hp(logic, u, t, value: float, item: Dictionary, hp_before := I
 		pending.append_array(derived(logic, t, u, MOUNTAIN, {"rate": 0.5}))
 
 
+## T826（D463）／R1：一身两世每回合限复演 1 次（未觉醒 50%、觉醒 100%）独立可回退开关（false＝回到旧版觉醒每动 2×100%）
+static var T826_YISHEN_ONCE := true
+
+
 ## finishAction（endAction 包装，原 endAction 之前）：赊月偿星 2 用伤害还债 33%；一身两世 12 复演（每回合一次，醒着每次 2 遍）；衣魂计次（赠行、收存余光不算）
 static func finish(logic, u, skill) -> Array:
 	var logs := []
@@ -1304,7 +1308,7 @@ static func finish(logic, u, skill) -> Array:
 	if int(d.key) == 2 and dmg:
 		repay(d, float(frame.total) * 0.33)
 	if int(d.key) == 12 and dmg:
-		var tq_clone := XTianqiLedger.uncap_actions_on()
+		var tq_clone := XTianqiLedger.uncap_actions_on() and T826_YISHEN_ONCE
 		if (int(d.clone_round) != round) if tq_clone else (awake(u) or int(d.clone_round) != round):
 			var clones := 1 if tq_clone else (2 if awake(u) else 1)
 			var mult := (1.0 if awake(u) else 0.5) if tq_clone else 1.0

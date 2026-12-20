@@ -57,6 +57,11 @@ func _run() -> void:
 	_test_otb_fold()
 	_test_legacy_save_migration()
 	_test_xiyou_zero_diff()
+	_test_r1_p1_recast_full_invoke()
+	_test_r1_p1_recast_kill_hooks()
+	_test_r1_p1_qiyin_reforge_tier()
+	_test_r1_p1_migration_rollback_and_empty()
+	_test_r1_p2_human_power_and_liuying_overload()
 
 	var passed := 0
 	for r in results:
@@ -241,12 +246,22 @@ func _test_legacy_cleanup() -> void:
 		a1.add_state(st_id)
 	a1.refresh_passive()
 	_check("legacy_states_no_aplus", a1.action_plus_set().is_empty(), a1.action_plus_set())
-	# 4 旧装开战不挂再动状态
+	# 4 旧装与精神酒：只去掉再动，保留幽魂状态互斥、桃郎大斧暴伤备注、精神酒其余效果（T826 R1 P2-1）
 	var w1410 := XGear.template("weapon", 1410)
 	if not w1410.is_empty():
 		a1.equips[0] = w1410
 		var tags := a1.battle_start_state_tags()
-		_check("legacy_w1410_no_start_244", not tags.any(func(t): return int(t[1]) == 244), tags)
+		var has_244 := tags.any(func(t): return int(t[1]) == 244)
+		var st244 := XDB.rec("States", 244)
+		var st690 := XDB.rec("States", 690)
+		var st652 := XDB.rec("States", 652)
+		var kept_244_mutex := (st244.get("traits", []) as Array).any(func(tr): return int(tr.code) == 14 and int(tr.dataId) == 245) \
+			and (st244.get("traits", []) as Array).any(func(tr): return int(tr.code) == 14 and int(tr.dataId) == 246)
+		var kept_690_crit := int(str(st690.get("meta", {}).get("passiveCrHarmRi", "0"))) == 150
+		var kept_652_other := (st652.get("traits", []) as Array).any(func(tr): return int(tr.code) == 22 and int(tr.dataId) == 0 and float(tr.value) < 0.0) \
+			and (st652.get("traits", []) as Array).any(func(tr): return int(tr.code) == 14 and int(tr.dataId) == 649)
+		_check("legacy_gears_only_strip_aplus", has_244 and kept_244_mutex and kept_690_crit and kept_652_other,
+			{"has_244": has_244, "mutex244": kept_244_mutex, "crit690": kept_690_crit, "other652": kept_652_other})
 
 
 func _test_block_channels() -> void:
@@ -463,3 +478,365 @@ func _test_xiyou_zero_diff() -> void:
 	var s_back := XState.from_dict(s.to_dict())
 	_check("xy_save_no_mig", not s_back.gear[-1].has("tq_affix_v") and str(s_back.gear[-1].tianqi_affixes[0].key) == "reaction")
 	L.end_battle(0)
+
+
+func _make_three_enemies(L: XBattleLogic) -> Array:
+	var es := []
+	for i in 3:
+		var e := XEnemy.new().setup(1, 50, 1.0)
+		_boost_hp(e)
+		es.append(e)
+	L.enemies = es
+	return es
+
+
+func _find_skill(a: XActor, id: int) -> Dictionary:
+	for sk in a.skills():
+		if int(sk.get("id", 0)) == id:
+			return sk
+	return XDB.rec("Skills", id)
+
+
+func _test_r1_p1_recast_full_invoke() -> void:
+	# P1-1a: 天启流萤戴再释放武器打三敌，强制再释放，天火轰击首放 5+5+5、再放同样 5+5+5（副目标必须吃到扩散，且不二次扣血）
+	var s := _tq_state([179, 2, 3, 4])
+	var ly := s.actor(179)
+	ly.change_level(60)
+	XLiuying.sync(ly, s)
+	ly.keep_unequippable = true
+	var w := _make_gear("weapon", 1, 12, 75, [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {}}], "r1_ly_w")
+	ly.equips[0] = w
+	ly.recover_all()
+	ly.refresh_passive()
+	var L := FixedRollLogic.new()
+	L.fixed_roll = 0.01
+	L.setup(2, s)
+	var es := _make_three_enemies(L)
+	var hp_before := ly.hp
+	var sk_th := _find_skill(ly, XLiuying.TIANHUO)
+	var logs := L.act(ly, sk_th, es[0])
+	var c0 := 0
+	var c1 := 0
+	var c2 := 0
+	for lg in logs:
+		if lg is Dictionary and str(lg.get("type", "")) == "hit" and is_same(lg.get("user"), ly):
+			if is_same(lg.get("target"), es[0]):
+				c0 += 1
+			elif is_same(lg.get("target"), es[1]):
+				c1 += 1
+			elif is_same(lg.get("target"), es[2]):
+				c2 += 1
+	var hp_loss := hp_before - ly.hp
+	var expected_hp_loss := floorf(hp_before * XLiuying.HP_COST_RATE)
+	_check("r1_p1_1_liuying_tianhuo_spread_recast",
+		c0 == 10 and c1 == 10 and c2 == 10 and is_equal_approx(hp_loss, expected_hp_loss),
+		{"hits": [c0, c1, c2], "hp_loss": hp_loss, "want_hp_loss": expected_hp_loss})
+	L.end_battle(0)
+
+	# P1-1b: 魔反目标——首放反射，再放同样走 _invoke 触发反射而非直中敌人
+	var s2 := _tq_state([71, 2, 3, 4])
+	var u2 := s2.actor(71)
+	u2.change_level(60)
+	u2.keep_unequippable = true
+	u2.equips[0] = _make_gear("weapon", 1, 12, 75, [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {}}], "r1_mrf_w")
+	u2.add_param(0, 5000000)
+	u2.recover_all()
+	u2.refresh_passive()
+	var L2 := FixedRollLogic.new()
+	L2.fixed_roll = 0.01
+	L2.setup(2, s2)
+	var e_ref := XEnemy.new().setup(1, 50, 1.0)
+	_boost_hp(e_ref)
+	# 给敌人挂 100% 魔反特性（code 22 dataId 5 = mrf）
+	var e_data: Dictionary = e_ref.data()
+	var old_traits: Array = (e_data.get("traits", []) as Array).duplicate(true)
+	e_data["traits"] = old_traits + [{"code": 22, "dataId": 5, "value": 1.0}]
+	e_ref.param_mark_dirty()
+	e_ref.param_refresh()
+	L2.enemies = [e_ref]
+	var sk_mag := XDB.rec("Skills", 51).duplicate(true)
+	sk_mag.merge({"stypeId": 2, "scope": 1, "repeats": 1, "hitType": 2}, true)
+	sk_mag.erase("yepSeq")
+	var e_hp0 := e_ref.hp
+	var logs_ref := L2.act(u2, sk_mag, e_ref)
+	e_data["traits"] = old_traits
+	var ref_cnt := logs_ref.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "reflect").size()
+	var direct_to_enemy := logs_ref.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("target"), e_ref) and not bool(x.get("reflected", false))).size()
+	_check("r1_p1_1_magic_reflect_recast", ref_cnt == 2 and direct_to_enemy == 0 and is_equal_approx(e_ref.hp, e_hp0),
+		{"ref_cnt": ref_cnt, "direct_to_enemy": direct_to_enemy, "e_hp_diff": e_hp0 - e_ref.hp})
+	L2.end_battle(0)
+
+	# P1-1c: 完全燃烧重放九段全体伤害，不二次耗盾、不二次改冷却
+	var s3 := _tq_state([179, 2, 3, 4])
+	var ly3 := s3.actor(179)
+	ly3.change_level(60)
+	s3.actor_advance[179] = 2
+	XLiuying.sync(ly3, s3)
+	ly3.keep_unequippable = true
+	ly3.equips[0] = _make_gear("weapon", 1, 12, 75, [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {}}], "r1_ult_w")
+	ly3.recover_all()
+	ly3.shield = floorf(ly3.mhp * 0.2)
+	ly3.refresh_passive()
+	var L3 := FixedRollLogic.new()
+	L3.fixed_roll = 0.01
+	L3.setup(2, s3)
+	var es3 := _make_three_enemies(L3)
+	var sk_rs := _find_skill(ly3, XLiuying.RANSHAO)
+	var logs_ult := L3.act(ly3, sk_rs, es3[0])
+	var ult_hits := logs_ult.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("user"), ly3)).size()
+	var rs_ready := int(ly3.state_data.get("_codexLbRsReady", 0))
+	_check("r1_p1_1_liuying_ult_recast", ult_hits == 54 and rs_ready == L3.turn + 6 and ly3.shield == 0.0,
+		{"ult_hits": ult_hits, "rs_ready": rs_ready, "turn": L3.turn, "shield": ly3.shield})
+	L3.end_battle(0)
+
+	# 甚尔的行动序列由施招帧接管 ACTION EFFECT，收招时会清空帧。
+	var s4 := _tq_state([XToji.ACTOR, 2, 3, 4])
+	var toji := s4.actor(XToji.ACTOR)
+	toji.change_level(60)
+	toji.keep_unequippable = true
+	toji.equips[0] = _make_gear("weapon", 1, 12, 75, [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {}}], "r1_toji_w")
+	toji.forget_skill(XToji.ARMORY)
+	toji.refresh_passive()
+	var L4 := FixedRollLogic.new()
+	L4.fixed_roll = 0.01
+	L4.setup(2, s4)
+	var es4 := _make_three_enemies(L4)
+	var sk_toji := _find_skill(toji, XToji.MAIN[0])
+	var casts := [0, 0]
+	var sequences := 0
+	var replay := 0
+	for lg in L4.act(toji, sk_toji, es4[0]):
+		if lg.get("type") == "action" and is_same(lg.get("user"), toji):
+			replay = int(bool(lg.get("recast", false)))
+		elif lg.get("type") == "seq_end":
+			sequences += 1
+		elif lg.get("type") == "hit" and is_same(lg.get("user"), toji) and is_same(lg.get("target"), es4[0]):
+			casts[replay] += 1
+	_check("r1_p1_1_toji_sequence_keeps_planned_segments",
+		XActionSequence.has_sequence(sk_toji) and sequences == 2 and casts[0] >= 5 and casts[1] == casts[0],
+		{"hits": casts, "sequences": sequences})
+	L4.end_battle(0)
+
+
+func _test_r1_p1_recast_kill_hooks() -> void:
+	# P1-2: 再放击倒不得触发入殓师下葬／套装／七印等击杀追加效果，保留正常倒地与胜利收益／掉落快照
+	var s := _tq_state([1, 2, 3, 4])
+	s.set_variable(20, 30)
+	var a := s.actor(1)
+	a.change_level(60)
+	a.add_param(2, 500000)
+	a.add_param(4, 500000)
+	a.keep_unequippable = true
+	# 装带入殓师符文之语(13 burial) + recast 词条的武器（确保 XTianqiRunewords.active_of 识别）
+	var rec := XTianqiRunewords.recipe_by_id(13)
+	var w := XGear.create("weapon", 1200, s)
+	w["instanceId"] = "r1_burial_w"
+	w["tianqi_affixes"] = [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {}}]
+	w["runewords"] = [13]
+	w["runewordName"] = str(rec.name)
+	w["_rw_clean"] = true
+	a.equips[0] = w
+	a.recover_all()
+	a.refresh_passive()
+	var L := FixedRollLogic.new()
+	L.fixed_roll = 0.01
+	L.setup(2, s)
+	var e0 := XEnemy.new().setup(1, 50, 1.0)
+	var e1 := XEnemy.new().setup(1, 50, 1.0)
+	_boost_hp(e0)
+	_boost_hp(e1)
+	e0.hp = 1.0
+	L.enemies = [e0, e1]
+	var e1_atk0 := e1.atk
+	var sk := XDB.rec("Skills", 51).duplicate(true)
+	sk["hitType"] = 0
+	sk["repeats"] = 1
+	sk["scope"] = 1
+	var f := {"u": a, "skill": sk, "targets": [e0], "exec_targets": [e0], "exec_hits": 1, "is_seq": false}
+	var gold_before := s.gold
+	XTianqiAffixBattle.replay_skill(L, a, sk, f)
+	XTianqiRunewordSigs.end_action(L, a, sk)
+	var rw_st: Dictionary = L.get_meta(XTianqiRunewordSigs.META_KEY, {})
+	var burial_empty := (rw_st.get("burial", {}) as Dictionary).is_empty()
+	var counted_e0 := (rw_st.get("burial_counted", {}) as Dictionary).has(e0)
+	var e1_atk_after_rc := e1.atk
+	var snap1 := L.drop_snapshot(e0)
+	var snap2 := L.drop_snapshot(e0)
+	var no_early_grant := s.gold == gold_before and not L._rewards_granted
+	# 对照：同一敌人结构，正常非再放击杀会触发入殓师下葬（反证断言有效）
+	var e2 := XEnemy.new().setup(1, 50, 1.0)
+	_boost_hp(e2)
+	e2.hp = 1.0
+	L.enemies.append(e2)
+	L.apply(a, sk, e2)
+	var normal_triggered := bool((L.get_meta(XTianqiRunewordSigs.META_KEY, {}).get("burial", {}) as Dictionary).has(e1)) and e1.atk < e1_atk0 * 0.98
+	_check("r1_p1_2_recast_kill_no_burial_keeps_death_and_drop",
+		e0.is_dead() and burial_empty and not counted_e0
+		and is_equal_approx(e1_atk_after_rc, e1_atk0) and snap1 == snap2 and normal_triggered,
+		{"dead": e0.is_dead(), "burial_empty": burial_empty, "counted": counted_e0, "atk_diff": e1_atk_after_rc - e1_atk0, "normal_triggered": normal_triggered, "e1_atk_after_norm": e1.atk, "e1_atk0": e1_atk0})
+	L._die(e1)
+	var reward := L.rewards()
+	L.grant(reward)
+	var awarded_gold := s.gold
+	var awarded_gear := s.gear.size()
+	var awarded_items := s.items.duplicate(true)
+	L.grant(reward)
+	_check("r1_p1_2_victory_grants_once",
+		no_early_grant and L.is_won() and int(reward.exp) > 0 and awarded_gold > gold_before
+		and s.gold == awarded_gold and s.gear.size() == awarded_gear and s.items == awarded_items)
+	L.end_battle(0)
+
+
+func _test_r1_p1_qiyin_reforge_tier() -> void:
+	# P1-3: 真印武器：缺 tier 旧吸取条、有 tier 吸取条、原生不可重铸槽
+	var s := _tq_state([1, 2, 3, 4])
+	s.gold = 9999999
+	var rng := XRandomStream.create("8268268268268268", "t826_qy")
+	var qy := XTianqiQiyinEquip.make({"kind": "weapon", "seal": "zhan", "wtype": "剑", "true_seal": true, "grades": ["ji", "ji", "ji"], "affixes": []}, "zhengdao", rng)
+	qy["instanceId"] = "r1_qy_w1"
+	# 槽 0: 原生不可重铸；槽 1: 缺 tier 的旧吸取条；槽 2: 显式 tier=3 的吸取条
+	var affs: Array = qy.qiyin.affixes
+	if affs.size() < 3:
+		while affs.size() < 3:
+			affs.append({"key": "atk", "tier": 4, "grade": "perfect", "extra": {}})
+	affs[0] = {"key": "atk", "tier": 4, "grade": "perfect", "extra": {}}
+	affs[1] = {"key": "mat", "grade": "normal", "extra": {}, "absorbed": true}  # 故意缺 tier
+	affs[2] = {"key": "agi", "tier": 3, "grade": "fine", "extra": {}, "absorbed": true}
+	qy.qiyin.affixes = affs
+	s.gear.append(qy)
+	# 原生槽拒绝重铸
+	var err_native := XTianqiReforge.reforge(s, qy, 0, func(): return 0.5, true)
+	# 缺 tier 槽费用应与显式 4 阶一致
+	var price_missing := XTianqiReforge.price_of(s, qy, 1)
+	var price_t4 := XTianqiMoney.reforge_price(s, qy, {"key": "mat", "tier": 4, "grade": "normal"}) if XTianqiMoney.reforge_on(s) else XTianqiReforge.cost({"tier": 4})
+	# 重铸缺 tier 槽：写回 tier 必须是 4，且产出词条在 4 阶表内可用
+	var res_miss := XTianqiReforge.reforge(s, qy, 1, func(): return 0.5, true)
+	var ok_miss: bool = res_miss.has("ok")
+	var e_miss: Dictionary = res_miss.get("ok", {})
+	var slot := XTianqiAffixRoll.slot_key(qy)
+	var avail_miss: bool = ok_miss and int(e_miss.get("tier", 0)) == T.MAX_TIER and T.available_for(str(e_miss.get("key", "")), int(e_miss.get("tier", 0)), slot, "shenhua")
+	# 重铸显式 tier=3 槽：写回 tier 必须是 3 且在 3 阶表内可用
+	var res_t3 := XTianqiReforge.reforge(s, qy, 2, func(): return 0.5, true)
+	var ok_t3: bool = res_t3.has("ok")
+	var e_t3: Dictionary = res_t3.get("ok", {})
+	var avail_t3: bool = ok_t3 and int(e_t3.get("tier", 0)) == 3 and T.available_for(str(e_t3.get("key", "")), 3, slot, "shenhua")
+	_check("r1_p1_3_qiyin_reforge_unified_tier",
+		err_native.has("error") and price_missing == price_t4 and avail_miss and avail_t3,
+		{"err_native": err_native, "price": [price_missing, price_t4], "e_miss": e_miss, "e_t3": e_t3})
+
+
+func _test_r1_p1_migration_rollback_and_empty() -> void:
+	# P1-4a: 关 UNCAP_ACTIONS 首次载入不得迁移旧词条，也不写 tq_affix_v
+	var s := _tq_state([1, 2, 3, 4])
+	var good_nk := _make_gear("armor", 9, 12, 65, [{"key": "reaction", "tier": 3, "grade": "perfect", "extra": {}}], "r1_mig_nk")
+	var bad_head := _make_gear("armor", 3, 12, 75, [{"key": "reaction", "tier": 4, "grade": "perfect", "extra": {}}], "r1_mig_hd")
+	s.gear = [good_nk, bad_head]
+	var snap := s.to_dict()
+	XTianqiLedger.UNCAP_ACTIONS = false
+	var s_off := XState.from_dict(snap.duplicate(true))
+	var off_untouched: bool = str(s_off.gear[0].tianqi_affixes[0].key) == "reaction" and int(s_off.gear[0].tianqi_affixes[0].tier) == 3 \
+		and str(s_off.gear[1].tianqi_affixes[0].key) == "reaction" \
+		and not s_off.gear[0].has("tq_affix_v") and not s_off.gear[1].has("tq_affix_v")
+	_check("r1_p1_4_off_first_load_no_mig", off_untouched, [s_off.gear[0].tianqi_affixes, s_off.gear[1].tianqi_affixes, s_off.gear[1].get("tq_affix_v")])
+
+	# P1-4b: 开开关迁移并保存后，再关开关读档必须完整还原原条与原阶位
+	XTianqiLedger.UNCAP_ACTIONS = true
+	var s_on := XState.from_dict(snap.duplicate(true))
+	var saved_after_mig := s_on.to_dict()
+	XTianqiLedger.UNCAP_ACTIONS = false
+	var s_back := XState.from_dict(saved_after_mig.duplicate(true))
+	XTianqiLedger.UNCAP_ACTIONS = true
+	var rolled_back: bool = str(s_back.gear[0].tianqi_affixes[0].key) == "reaction" and int(s_back.gear[0].tianqi_affixes[0].tier) == 3 \
+		and str(s_back.gear[1].tianqi_affixes[0].key) == "reaction" and int(s_back.gear[1].tianqi_affixes[0].tier) == 4 \
+		and not s_back.gear[0].has("tq_affix_v") and not s_back.gear[1].has("tq_affix_v")
+	_check("r1_p1_4_rollback_after_save", rolled_back, [s_back.gear[0].tianqi_affixes, s_back.gear[1].tianqi_affixes, s_back.gear[1].get("tq_affix_v")])
+
+	var kit := preload("res://tests/lib/tq_save_kit.gd").new("t826_r1_migration")
+	XState._become_current(XState.from_dict(snap.duplicate(true)))
+	var did_save := kit.save()
+	XTianqiAffixRoll.MIGRATE_ACTION_AFFIXES = false
+	var from_disk := kit.reload() if did_save else null
+	XTianqiAffixRoll.MIGRATE_ACTION_AFFIXES = true
+	_check("r1_p1_4_saved_backup_restores_from_disk",
+		from_disk != null and from_disk.gear[0].tianqi_affixes == good_nk.tianqi_affixes
+		and from_disk.gear[1].tianqi_affixes == bad_head.tianqi_affixes
+		and not from_disk.gear[0].has("tq_affix_bak") and not from_disk.gear[1].has("tq_affix_v"))
+	kit.teardown()
+
+	# P1-4c: 独立迁移开关 MIGRATE_ACTION_AFFIXES=false（UNCAP_ACTIONS=true）同样阻断首次迁移并支持已迁移档回退
+	XTianqiLedger.UNCAP_ACTIONS = true
+	XTianqiAffixRoll.MIGRATE_ACTION_AFFIXES = false
+	var s_ind_off := XState.from_dict(snap.duplicate(true))
+	var s_ind_rb := XState.from_dict(saved_after_mig.duplicate(true))
+	XTianqiAffixRoll.MIGRATE_ACTION_AFFIXES = true
+	var ind_ok: bool = str(s_ind_off.gear[1].tianqi_affixes[0].key) == "reaction" and not s_ind_off.gear[1].has("tq_affix_v") \
+		and str(s_ind_rb.gear[0].tianqi_affixes[0].key) == "reaction" and int(s_ind_rb.gear[0].tianqi_affixes[0].tier) == 3 \
+		and str(s_ind_rb.gear[1].tianqi_affixes[0].key) == "reaction" and not s_ind_rb.gear[1].has("tq_affix_bak")
+	_check("r1_p1_4_independent_migration_switch", ind_ok, [s_ind_off.gear[1].tianqi_affixes, s_ind_rb.gear[0].tianqi_affixes, s_ind_rb.gear[1].tianqi_affixes])
+
+	# P1-4d: 无候选时不丢装备、不报错、保留原条且不写完成版本号 tq_affix_v=1
+	var s_full := _tq_state([1, 2, 3, 4])
+	var all_cands := []
+	for lay in ["legendary", "special", "base"]:
+		for ck in T.candidates(lay, T.slot_group("head")):
+			if not all_cands.has(ck) and not bool(T.affix(ck).get("rare", false)):
+				all_cands.append({"key": ck, "tier": 4, "grade": "normal", "extra": {}})
+	all_cands.append({"key": "reaction", "tier": 4, "grade": "perfect", "extra": {}})
+	var crowded_head := _make_gear("armor", 3, 12, 75, all_cands, "r1_mig_empty")
+	s_full.gear = [crowded_head]
+	var s_full_loaded := XState.from_dict(s_full.to_dict())
+	var g_full: Dictionary = s_full_loaded.gear[0]
+	_check("r1_p1_4_no_candidates_keeps_and_unversioned",
+		str(g_full.tianqi_affixes[-1].key) == "reaction" and int(g_full.get("tq_affix_v", 0)) < 1,
+		{"last": g_full.tianqi_affixes[-1], "ver": g_full.get("tq_affix_v", 0)})
+
+
+func _test_r1_p2_human_power_and_liuying_overload() -> void:
+	# P2-2: 人族战力预估与 XPower 口径对齐（开关开不重复加旧九九六行动数；回退按 3D 7% 加）
+	var prev_pow := XConfig.flag("codexPowerEnabled")
+	XConfig.set_flag("codexPowerEnabled", true)
+	var s := _tq_state([1, 2, 3, 4])
+	var a := s.actor(1)
+	a.change_level(50)
+	var rd := XRace.data(s, a)
+	rd["race"] = 2
+	rd["rank"] = 7
+	XRace.sync(s, a)
+	XRaceBattle.TIANQI_HUMAN_996 = false
+	var extra_on := XRaceBattle.power_human_extra_actions(a)
+	var p_on := float(XPower.actor(a, true).get("parts", [0.0])[0])
+	XRaceBattle.TIANQI_HUMAN_996 = true
+	var extra_off := XRaceBattle.power_human_extra_actions(a)
+	var p_off := float(XPower.actor(a, true).get("parts", [0.0])[0])
+	XRaceBattle.TIANQI_HUMAN_996 = false
+	XConfig.set_flag("codexPowerEnabled", prev_pow)
+	_check("r1_p2_2_human_power_aligned",
+		is_equal_approx(extra_on, 0.0) and is_equal_approx(extra_off, 0.07) and p_on > 0.0 and absf(p_on / maxf(1.0, p_off) - 1.0) < 0.05,
+		{"extra_on": extra_on, "extra_off": extra_off, "p_on": p_on, "p_off": p_off})
+
+	# P2-4: 流萤未学过载（<20级）天火／完全燃烧不吃 +10%，已学过载吃 +10%；卡面描述与大厅来源文案准确
+	var s2 := _tq_state([179, 2, 3, 4])
+	var ly := s2.actor(179)
+	ly.change_level(10)
+	XLiuying.sync(ly, s2)
+	ly.forget_skill(XLiuying.GUO_ZAI)
+	var e := XEnemy.new().setup(1, 30, 1.0)
+	var sk_th := _find_skill(ly, XLiuying.TIANHUO)
+	var ops_no := XLiuying.tq_ops(sk_th, ly, e)
+	var m_no := 1.0
+	for op in ops_no:
+		if str(op.get("field", "")) == "finalMultiplier":
+			m_no *= float(op.get("value", 1.0))
+	ly.learn_skill(XLiuying.GUO_ZAI)
+	var ops_yes := XLiuying.tq_ops(sk_th, ly, e)
+	var m_yes := 1.0
+	for op in ops_yes:
+		if str(op.get("field", "")) == "finalMultiplier":
+			m_yes *= float(op.get("value", 1.0))
+	var d_th := "\n".join(PackedStringArray(XTianqiSkills.spec(XLiuying.TIANHUO).get("desc", [])))
+	var d_rs := "\n".join(PackedStringArray(XTianqiSkills.spec(XLiuying.RANSHAO).get("desc", [])))
+	_check("r1_p2_4_liuying_overload_check_and_desc",
+		absf(m_yes / maxf(1e-6, m_no) - 1.10) < 1e-4
+		and d_th.contains("习得过载") and not d_th.contains("10%再放")
+		and d_rs.contains("习得过载"),
+		{"ratio": m_yes / maxf(1e-6, m_no), "d_th": d_th, "d_rs": d_rs})

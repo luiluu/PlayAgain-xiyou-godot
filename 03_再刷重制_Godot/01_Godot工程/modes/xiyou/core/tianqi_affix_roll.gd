@@ -36,12 +36,19 @@ const ROBE_STAR_DOMAIN := "yunshang_star_robe"
 const ROBE_STAR_SEED := "tianqi_star_robe_v1"
 const ROBE_STAR_DIFFICULTY := "jianxian"
 ## 西游档存含天启残留的天衣进星级仓库时一并剥离的天启键（普通西游天衣不含这些键，零改动）
-const ROBE_STRIP_KEYS := ["tianqi_affixes", "tianqi_desc_base", "tianqi_prefix", "tq_robe_affix_v", "tq_robe_star_tq", "tq_seed_id", "tq_rng_n", "tq_reforges", "tq_affix_v"]
+const ROBE_STRIP_KEYS := ["tianqi_affixes", "tianqi_desc_base", "tianqi_prefix", "tq_robe_affix_v", "tq_robe_star_tq", "tq_seed_id", "tq_rng_n", "tq_reforges", "tq_affix_v", "tq_affix_bak"]
 ## T826（D463）：深渊商人抽装期间置 true，屏蔽再动／再释放词条（用完立刻还原）
 static var forbid_action_rare := false
-## T826（D463）：旧存档再动／再释放词条一次性迁移版本号
+## T826 R1：独立旧档再动／再释放词条迁移开关（与 XTianqiLedger.UNCAP_ACTIONS 任一关闭时均不迁移，且自动按备份回退已迁移装备）
+static var MIGRATE_ACTION_AFFIXES := true
+## T826（D463）：旧存档再动／再释放词条一次性迁移版本号与可恢复原条备份键
 const ACTION_AFFIX_VER := 1
 const ACTION_AFFIX_VER_KEY := "tq_affix_v"
+const ACTION_AFFIX_BAK_KEY := "tq_affix_bak"
+
+
+static func action_affix_migration_on() -> bool:
+	return ENABLED and MIGRATE_ACTION_AFFIXES and XTianqiLedger.UNCAP_ACTIONS
 
 const T := preload("res://modes/xiyou/core/tianqi_affix_table.gd")
 const QUALITY_KEYS := ["putong", "youxiu", "jingliang", "shishi", "chuanshuo", "buxiu", "shenhua"]
@@ -551,13 +558,19 @@ static func _entry(key: String, tier: int, q: String, rng: Callable) -> Dictiona
 	return {"key": key, "tier": tier, "grade": grade, "extra": extra}
 
 
-## T826（D463）：旧存档已有再动（reaction）／再释放（recast）词条一次性迁移（不丢装备、不报错、幂等、西游档零改动）：
-## - 合规部位＋神话品质（reaction 在项链／戒指、recast 在武器／副手）：保留词条与原成色，阶位不足 4 阶的升到 4 阶（按新表取 5/10/15%）；
-## - 不合规部位或非神话品质：换成同层（或品质允许的同层／降一层，不含稀有与已有词条）其它词条，以装备实例编号＋槽位定种子，只换一次。
+## T826（D463）／R1：旧存档已有再动（reaction）／再释放（recast）词条一次性可回退迁移（不丢装备、不报错、幂等、西游档零改动）：
+## - 仅在 action_affix_migration_on()（ENABLED & MIGRATE_ACTION_AFFIXES & UNCAP_ACTIONS）为真时迁移：
+##   - 迁移前将受影响槽位的原始条目（含原 key、原 tier、原 grade、原 extra 等）深拷贝备份进 tq_affix_bak；
+##   - 合规部位＋神话品质（reaction 在项链／戒指、recast 在武器／副手）：保留词条与原成色，阶位不足 4 阶的升到 4 阶（按新表取 5/10/15%）；
+##   - 不合规部位或非神话品质：换成同层（或品质允许的同层／降一层，不含稀有与已有词条）其它词条，以装备实例编号＋槽位定种子，只换一次；
+##   - 若某个非法条目找不到可用候选，原样保留该条目且不推进 tq_affix_v 完成版本（待词条池可用后重试，不丢装备不报错）。
+## - 任一开关关闭时：首次载入零改动；对已迁移并保存过的装备按 tq_affix_bak 原样还原原条与原阶位，并清掉 tq_affix_v／tq_affix_bak。
 static func migrate_legacy_action_affixes(s: XState) -> Dictionary:
-	var stat := {"checked": 0, "kept": 0, "replaced": 0, "skipped": 0}
-	if s == null or not XTianqi.active(s) or not ENABLED:
+	var stat := {"checked": 0, "kept": 0, "replaced": 0, "skipped": 0, "unresolved": 0, "restored": 0}
+	if s == null or not XTianqi.active(s):
 		return stat
+	if not action_affix_migration_on():
+		return _rollback_legacy_action_affixes(s, stat)
 	var worn_actors := []
 	var seen := []
 	for e in XTianqiRandom.all_gear(s):
@@ -584,7 +597,9 @@ static func migrate_legacy_action_affixes(s: XState) -> Dictionary:
 		var group := T.slot_group(slot)
 		var item_tier := 4 if is_qy else tier_of(e)
 		var list: Array = (raw_list as Array).duplicate(true)
+		var bak: Dictionary = (e.get(ACTION_AFFIX_BAK_KEY, {}) as Dictionary).duplicate(true) if e.get(ACTION_AFFIX_BAK_KEY) is Dictionary else {}
 		var changed := false
+		var unresolved := 0
 		var inst_id := str(e.get("instanceId", e.get("_yunUid", e.get("tq_seed_id", str(e.get("base", 0))))))
 		for i in list.size():
 			if not (list[i] is Dictionary):
@@ -593,16 +608,15 @@ static func migrate_legacy_action_affixes(s: XState) -> Dictionary:
 			var k := str(entry.get("key", ""))
 			if not T.is_action_rare(k):
 				continue
+			var slot_k := str(i)
 			var grade := str(entry.get("grade", "normal"))
 			if T.available_for(k, 4, slot, q):
-				# 合规部位＋神话品质：保留词条与成色，阶位按新表定到 4 阶（数值自动取 5/10/15%）
-				if int(entry.get("tier", 4)) != 4:
+				# 合规部位＋神话品质：备份原条目后保留词条与成色，阶位按新表定到 4 阶（数值自动取 5/10/15%）
+				if not bak.has(slot_k):
+					bak[slot_k] = entry.duplicate(true)
+				if int(entry.get("tier", 0)) != 4:
 					entry["tier"] = 4
-					changed = true
-				elif not is_qy:
-					changed = true  # 重写装备说明以同步新表数值（如旧 20% → 新 15%）
-				else:
-					changed = true
+				changed = true  # 同步重写装备说明以对齐新表数值（如旧 20% → 新 15%）
 				stat.kept += 1
 				continue
 			# 不合规部位或非神话品质：换成同层其它非稀有词条，用实例编号定种子、只换一次
@@ -631,6 +645,8 @@ static func migrate_legacy_action_affixes(s: XState) -> Dictionary:
 					chosen_tier = t_use
 					break
 			if chosen_key != "":
+				if not bak.has(slot_k):
+					bak[slot_k] = entry.duplicate(true)
 				var extra := {}
 				var adef := T.affix(chosen_key)
 				if bool(adef.get("random_element", false)):
@@ -646,8 +662,12 @@ static func migrate_legacy_action_affixes(s: XState) -> Dictionary:
 				list[i] = repl
 				changed = true
 				stat.replaced += 1
-		e[ACTION_AFFIX_VER_KEY] = ACTION_AFFIX_VER
+			else:
+				unresolved += 1
+				stat.unresolved += 1
 		if changed:
+			if not bak.is_empty():
+				e[ACTION_AFFIX_BAK_KEY] = bak
 			if is_qy:
 				e.qiyin.affixes = list
 				XTianqiQiyinEquip.describe(e)
@@ -656,6 +676,45 @@ static func migrate_legacy_action_affixes(s: XState) -> Dictionary:
 			for a in s.actors.values():
 				if a.raw_equip_list().any(func(eq): return is_same(eq, e)) and not worn_actors.has(a):
 					worn_actors.append(a)
+		if unresolved == 0:
+			e[ACTION_AFFIX_VER_KEY] = ACTION_AFFIX_VER
+	for a in worn_actors:
+		a.refresh_passive()
+	return stat
+
+
+static func _rollback_legacy_action_affixes(s: XState, stat: Dictionary) -> Dictionary:
+	var worn_actors := []
+	var seen := []
+	for e in XTianqiRandom.all_gear(s):
+		if not (e is Dictionary) or seen.any(func(x): return is_same(x, e)):
+			continue
+		seen.append(e)
+		if not e.get(ACTION_AFFIX_BAK_KEY) is Dictionary:
+			continue
+		var is_qy := e.get("qiyin", null) is Dictionary
+		var raw_list = e.qiyin.get("affixes", null) if is_qy else e.get("tianqi_affixes", null)
+		var changed := false
+		if raw_list is Array:
+			var list: Array = (raw_list as Array).duplicate(true)
+			var bak: Dictionary = e[ACTION_AFFIX_BAK_KEY]
+			for slot_k in bak:
+				var idx := int(str(slot_k))
+				if idx >= 0 and idx < list.size() and bak[slot_k] is Dictionary:
+					list[idx] = (bak[slot_k] as Dictionary).duplicate(true)
+					changed = true
+					stat.restored += 1
+			if changed:
+				if is_qy:
+					e.qiyin.affixes = list
+					XTianqiQiyinEquip.describe(e)
+				else:
+					set_affixes(e, list)
+				for a in s.actors.values():
+					if a.raw_equip_list().any(func(eq): return is_same(eq, e)) and not worn_actors.has(a):
+						worn_actors.append(a)
+		e.erase(ACTION_AFFIX_BAK_KEY)
+		e.erase(ACTION_AFFIX_VER_KEY)
 	for a in worn_actors:
 		a.refresh_passive()
 	return stat

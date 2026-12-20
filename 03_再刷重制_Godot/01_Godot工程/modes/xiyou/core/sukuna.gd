@@ -465,9 +465,10 @@ static func wraps(a, skill: Dictionary) -> bool:
 
 static func apply(logic, a, skill: Dictionary, t) -> Array:
 	var id := int(skill.id)
+	var is_rc := XTianqiLedger.is_recast(logic)
 	if id == 10233 and not internal:
 		return []
-	if id == 10232 and not bool(target_data(t).charged):
+	if id == 10232 and not is_rc and not bool(target_data(t).charged):
 		return []
 	if not internal and cast.is_empty():
 		cast = _new_cast(a, id, t)
@@ -483,9 +484,10 @@ static func apply(logic, a, skill: Dictionary, t) -> Array:
 	# T643：主招拆成多条 ACTION EFFECT（如 10230 捌 split_effects:2）时，终式一次行动只打一遍，不重复触发
 	var segs := 1
 	if _tq() and not internal and not cast.is_empty() and int(cast.terminal) != 0:
-		if bool(cast.get("term_done", false)):
+		var done_key := "recast_term_done" if is_rc else "term_done"
+		if bool(cast.get(done_key, false)):
 			return logs
-		cast["term_done"] = true
+		cast[done_key] = true
 		segs = tq_terminal_hits(int(cast.terminal)).size()
 	part = "slash"
 	var landed := false
@@ -499,6 +501,8 @@ static func apply(logic, a, skill: Dictionary, t) -> Array:
 			break
 	term_seg = 0
 	part = ""
+	if is_rc:
+		return logs
 	var hit: bool = used and landed
 	var layers := int(cast.layers) if not cast.is_empty() else int(target_data(t).layers)
 	if hit and slash(id) and layers >= 2:

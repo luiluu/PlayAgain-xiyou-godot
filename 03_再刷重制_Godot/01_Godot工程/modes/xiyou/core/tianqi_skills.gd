@@ -1770,7 +1770,7 @@ static var MAIN_TARGETS_ONLY := true
 
 static func after_apply(logic, u, skill, t, r := {}) -> void:
 	_reflect(u, t, r)
-	if t == null or not logic.has_meta("xtqs"):
+	if t == null or not logic.has_meta("xtqs") or XTianqiLedger.is_recast(logic):
 		return
 	if GUARD and counter_depth == 0 and t is XActor and not (u is XActor) and float(r.get("hp", 0.0)) > 0.0 and not bool(r.get("missed", false)) and not bool(r.get("evaded", false)) \
 			and int(_fstore(logic).depth) == 0 and not bool(r.get("counter", false)):

@@ -148,8 +148,8 @@ static func tq_ops(item: Dictionary, a, b) -> Array:
 		m *= 1.0 + float(_frame.get("burn", 0.0))
 	if not _tq_explode and float(_frame.get("single", 0.0)) > 0.0:
 		m *= float(_frame.single)
-	if not _tq_explode and not TIANQI_RERELEASE:
-		m *= 1.10  # T826（D463）：移除天启篇过载 10% 再释放，换成等价独立伤害 ×1.10
+	if not _tq_explode and not TIANQI_RERELEASE and learned(a, GUO_ZAI):
+		m *= 1.10  # T826（D463）／R1：移除天启篇过载 10% 再释放，已习得过载（10625）时换成等价独立伤害 ×1.10
 	m *= 1.0 + 0.03 * mini(10, mark_count(b))
 	if not growth_on() and a.has_base_equip("weapon", WEAPON) and float(a.state_data.get("_codexLbEmber", 0.0)) >= TQ_EMBER_CAP:
 		m *= 1.2  # Q5 甲（Kyo D216）：无限成长开着时去掉「余烬满伤害 +20%」，4004 在天启篇当纪念品
@@ -600,54 +600,63 @@ static func _pay_hp(a) -> float:
 
 static func apply(logic, u, skill: Dictionary, t) -> Array:
 	var id := int(skill.id)
+	var is_rc := XTianqiLedger.is_recast(logic)
 	if not bool(_frame.get("started", false)):
 		_frame.started = true
-		u.set_meta("liuying_cast_shield", XShieldLedger.total(u))
 		var singles: bool = _alive_enemies(logic).size() == 1
-		if id == TIANHUO:
-			var paid := _pay_hp(u)
-			if paid > 0.0:
-				u.shield = maxf(0.0, u.shield + floorf(paid * (1.0 + maxf(0.0, u.shield_effect_bonus()))))
-			if singles:
+		if is_rc:
+			# T826 R1：再释放窗口隔离付费（不扣血、不耗盾、不回满血）、冷却与额外再释放
+			if id == TIANHUO and singles:
 				_frame.single = 1.2
-		elif _tq():  # 天启篇完全燃烧：消耗自己全部护盾，每生命上限 10% +10%（最多 +30%）；三阶放完得 20% 护盾；冷却 6（三阶 5）
-			var own_shield := maxf(0.0, float(u.shield))
-			_frame.burn = minf(0.3, floorf(own_shield / maxf(1.0, u.mhp * 0.1)) * 0.1)
-			if own_shield > 0.0:
-				u.add_shield(-own_shield)
-			if rank(u) >= 3:
-				u.shield = maxf(0.0, u.shield + floorf(u.mhp * 0.2))
-			var res2: XResourceContext = logic._operation_resources(u)
-			res2.set_resource(u, "hp", u.mhp)
-			logic._finish_lifecycle_operation(res2, u)
-			if singles:
+			elif id == RANSHAO and singles:
 				_frame.single = 1.5
-			u.state_data["_codexLbRsReady"] = turn_now() + (5 if rank(u) >= 3 else 6)
+			_frame.rerelease = false
 		else:
-			var snapshot := float(u.get_meta("liuying_cast_shield"))
-			if rank(u) >= 3:
-				var add := minf(floorf(snapshot), floorf(u.mhp * SHIELD_CAP))  # 不吃加成
-				if add > 0.0:
-					u.shield = maxf(0.0, u.shield + add)
-			elif snapshot > 0.0:
-				u.add_shield(-snapshot)  # 只消耗自身原生护盾；队友给的期限护盾（护盾账本）保留
-			var res: XResourceContext = logic._operation_resources(u)
-			res.set_resource(u, "hp", u.mhp)
-			logic._finish_lifecycle_operation(res, u)
-			if singles:
-				_frame.single = 1.5
-			var cd := RS_COOLDOWN
-			if rank(u) >= 3:
-				cd = maxi(0, cd - 1)
-				if logic._float("liuying_cooldown") < 0.33:
-					cd = 0
-			u.state_data["_codexLbRsReady"] = turn_now() + cd if cd > 0 else 0
-		var rr_rate := (0.0 if not TIANQI_RERELEASE else 0.1) if _tq() else RE_RELEASE
-		_frame.rerelease = rr_rate > 0.0 and logic._float("liuying_rerelease") < rr_rate  # 天启篇：T826 校准／移除过载再释放
-		if bool(_frame.rerelease) and not XTianqiLedger.take_extra(logic, u, "liuying.rerelease", true, true):
-			_frame.rerelease = false  # 回合预算（期三）：再释放占每回合多 1 次（这次行动还没记进已行动）
+			u.set_meta("liuying_cast_shield", XShieldLedger.total(u))
+			if id == TIANHUO:
+				var paid := _pay_hp(u)
+				if paid > 0.0:
+					u.shield = maxf(0.0, u.shield + floorf(paid * (1.0 + maxf(0.0, u.shield_effect_bonus()))))
+				if singles:
+					_frame.single = 1.2
+			elif _tq():  # 天启篇完全燃烧：消耗自己全部护盾，每生命上限 10% +10%（最多 +30%）；三阶放完得 20% 护盾；冷却 6（三阶 5）
+				var own_shield := maxf(0.0, float(u.shield))
+				_frame.burn = minf(0.3, floorf(own_shield / maxf(1.0, u.mhp * 0.1)) * 0.1)
+				if own_shield > 0.0:
+					u.add_shield(-own_shield)
+				if rank(u) >= 3:
+					u.shield = maxf(0.0, u.shield + floorf(u.mhp * 0.2))
+				var res2: XResourceContext = logic._operation_resources(u)
+				res2.set_resource(u, "hp", u.mhp)
+				logic._finish_lifecycle_operation(res2, u)
+				if singles:
+					_frame.single = 1.5
+				u.state_data["_codexLbRsReady"] = turn_now() + (5 if rank(u) >= 3 else 6)
+			else:
+				var snapshot := float(u.get_meta("liuying_cast_shield"))
+				if rank(u) >= 3:
+					var add := minf(floorf(snapshot), floorf(u.mhp * SHIELD_CAP))  # 不吃加成
+					if add > 0.0:
+						u.shield = maxf(0.0, u.shield + add)
+				elif snapshot > 0.0:
+					u.add_shield(-snapshot)  # 只消耗自身原生护盾；队友给的期限护盾（护盾账本）保留
+				var res: XResourceContext = logic._operation_resources(u)
+				res.set_resource(u, "hp", u.mhp)
+				logic._finish_lifecycle_operation(res, u)
+				if singles:
+					_frame.single = 1.5
+				var cd := RS_COOLDOWN
+				if rank(u) >= 3:
+					cd = maxi(0, cd - 1)
+					if logic._float("liuying_cooldown") < 0.33:
+						cd = 0
+				u.state_data["_codexLbRsReady"] = turn_now() + cd if cd > 0 else 0
+			var rr_rate := (0.0 if not TIANQI_RERELEASE else 0.1) if _tq() else RE_RELEASE
+			_frame.rerelease = rr_rate > 0.0 and logic._float("liuying_rerelease") < rr_rate  # 天启篇：T826 校准／移除过载再释放
+			if bool(_frame.rerelease) and not XTianqiLedger.take_extra(logic, u, "liuying.rerelease", true, true):
+				_frame.rerelease = false  # 回合预算（期三）：再释放占每回合多 1 次（这次行动还没记进已行动）
 	var out := _segment(logic, u, skill, t, false)
-	if bool(_frame.get("rerelease", false)):
+	if bool(_frame.get("rerelease", false)) and not is_rc:
 		out.append_array(_segment(logic, u, skill, t, true))
 	return out
 
@@ -666,7 +675,7 @@ static func _segment(logic, u, skill: Dictionary, t, replay: bool) -> Array:
 	var r: Dictionary = logic.apply(u, skill, t)
 	sub = true
 	var out := [r]
-	if _hit(r) and not replay and not bool(_frame.get("marked", false)):
+	if _hit(r) and not replay and not XTianqiLedger.is_recast(logic) and not bool(_frame.get("marked", false)):
 		_frame.marked = true
 		add_mark(logic, u, t, 1 if id == TIANHUO else (3 if _tq() else 5))
 		if not _tq_explode_logs.is_empty():

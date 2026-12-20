@@ -211,9 +211,9 @@ static func _line_units(tier: int) -> float:
 	return float(r.get("base", 3)) * float(coef[clampi(tier - 1, 0, coef.size() - 1)])
 
 
-## 重铸一条的价钱
+## 重铸一条的价钱（与 XTianqiReforge.choices／写回共用同一有效阶位）
 static func reforge_price(s: XState, item: Dictionary, entry: Dictionary) -> int:
-	return price(s, _line_units(int(entry.get("tier", 1))) * reforge_escalation(item))
+	return price(s, _line_units(XTianqiReforge.effective_tier(item, entry)) * reforge_escalation(item))
 
 
 ## 锁住第 keep 条、洗其余各条的价钱：其余各条起步价之和 × 涨价倍数 × lock_mult
@@ -221,7 +221,7 @@ static func lock_price(s: XState, item: Dictionary, keep: int) -> int:
 	var list: Array = item.get("tianqi_affixes", [])
 	var units := 0.0
 	for i in XTianqiReforge.washable(item, keep):  # 吸取来的条不洗、不收钱（T772）
-		units += _line_units(int(list[i].get("tier", 1)))
+		units += _line_units(XTianqiReforge.effective_tier(item, list[i]))
 	return price(s, units * reforge_escalation(item) * float(_sec("reforge").get("lock_mult", 3)))
 
 

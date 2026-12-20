@@ -346,6 +346,8 @@ static func _mark(logic, t) -> void:
 
 
 static func before_apply(logic, u, skill: Dictionary, t) -> void:
+	if XTianqiLedger.is_recast(logic):
+		return
 	var id := int(skill.id)
 	if id != DREAM_SKILL and not _marked:
 		_mark(logic, t)
@@ -362,7 +364,8 @@ static func _charge(u, t, r: Dictionary) -> void:
 ## 主目标结算之后：充残梦、扩散；返回扩散各次的结算记录（追加进行动日志）
 static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> Array:
 	var id := int(skill.id)
-	if id != DREAM_SKILL:
+	var is_rc := XTianqiLedger.is_recast(logic)
+	if id != DREAM_SKILL and not is_rc:
 		_charge(u, t, r)
 	var out := []
 	if not SPREAD.has(id):
@@ -372,7 +375,7 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> Array:
 		if other == t:
 			continue
 		var r2: Dictionary = logic.apply(u, skill, other)
-		if id != DREAM_SKILL:
+		if id != DREAM_SKILL and not is_rc:
 			_charge(u, other, r2)
 		out.append(r2)
 	spread_rate = 0.0
@@ -554,7 +557,7 @@ static func _j_mine(u, skill: Dictionary) -> bool:
 
 ## Game_Action.apply 包装（原 apply 之前）：第一次打到活着的敌人时准备——主目标、昙华绽放、放血、记下印记
 static func j_before(logic, u, skill: Dictionary, t) -> void:
-	if not _j_mine(u, skill) or not (t is XEnemy and t.is_alive()) or _j_frame.has("main"):
+	if XTianqiLedger.is_recast(logic) or not _j_mine(u, skill) or not (t is XEnemy and t.is_alive()) or _j_frame.has("main"):
 		return
 	var id := int(skill.id)
 	_j_frame["main"] = t
