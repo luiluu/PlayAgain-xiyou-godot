@@ -389,12 +389,13 @@ static func _resist_ops(a: XActor) -> Array:
 	ops.append(_t("其他加成", col7 + 65, y, 100, "left", XUI.SYSTEM))
 	y += LH
 	var cache := a.passive_cache()
+	var equip_cut := XTianqiLedger.equip_element_panel_cut(a, cache)
 	for e in range(1, elements.size()):
 		var x := left + 120
 		var el_label := "无属性" if (e == 1 and XTianqiElements.deck_on()) else (str(elements[e]) if str(elements[e]) != "" else "元素%d" % e)
 		ops.append(_t(el_label, x, y, name_w, "left", _element_color(0 if (e == 1 and XTianqiElements.deck_on()) else e)))
 		x += name_w + gap
-		ops.append(_t(_pct2(XDamage.element_bonus(a, e)), x, y, passive_w, "center"))
+		ops.append(_t(_pct2(XDamage.element_bonus(a, e) - float(equip_cut.get(e, 0.0))), x, y, passive_w, "center"))
 		x += passive_w + gap
 		ops.append(_t(_num(float(cache.get("penetratePercent", {}).get(e, 0.0))) + "%", x, y, pen_w, "center"))
 		x += pen_w + gap

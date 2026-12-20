@@ -1520,6 +1520,23 @@ static func _hit_share(by: Dictionary, b: String, hit: Dictionary) -> Dictionary
 	return {"skill": skill, "bonus": float(by.globalHarmRi.get(b, 0.0)), "crit": float(by.critHarmRi.get(b, 0.0)), "element": elem}
 
 
+## 状态页常驻元素加成扣除装备分线的超额，口径和战斗一致。
+static func equip_element_panel_cut(a, cache: Dictionary) -> Dictionary:
+	if not EQUIP_ELEM_CAP or not split_caps_on() or not cache.has("bySource"):
+		return {}
+	var cap := split_cap_line("equip", "element_pct")
+	if cap < 0.0:
+		return {}
+	var hit := {"wtypes": [], "types": [], "pass_pooled": false}
+	var elem: Dictionary = _hit_share(cache.bySource, "equip", hit).element
+	var cut := {}
+	for e in elem:
+		if float(elem[e]) > cap:
+			cut[e] = float(elem[e]) - cap
+	_cap_derived_elements(a, cut)
+	return cut
+
+
 ## 一本书各池封到 ＋8% 后的量
 static func _book_capped(share: Dictionary, per: float) -> Dictionary:
 	var elem := {}

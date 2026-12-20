@@ -1522,7 +1522,7 @@ static func damage_ops(item: Dictionary, a, b) -> Array:
 	# 2b) T838：斩风攻击次数 +1 多打的那一下（计入装备攻次的主动出手末段）只打一半
 	if ZHANFENG_HALF_HIT and own and not f.is_empty() and XTianqiLedger._counts_attack_times(a, item) and int(f.planned_hits) > 1 \
 			and int(f.hit_count) + int(f.miss_count) == int(f.planned_hits) - 1 and _zhanfeng_adds(a):
-		ops.append({"op": "mul", "field": "finalMultiplier", "value": T838_HALF})
+		ops.append({"op": "mul", "field": "finalMultiplier", "value": T838_HALF, "src": "breaker.zhanfeng"})
 	# 3) 掠影刃：急影层数 → ③池
 	var sf := fx(a, "shadow_stack")
 	if not sf.is_empty() and logic != null and logic.has_meta(META) and _store(logic).units.has(a):

@@ -446,6 +446,15 @@
    "phase2": "天启篇不挂这 4 个被动的开战状态（XActor.battle_start_state_tags 跳过）；物品下架是期三"
   },
   {
+   "id": "breaker.zhanfeng",
+   "name": "斩风新增攻击段的伤害比例",
+   "ref": "D469",
+   "fields": ["finalMultiplier"],
+   "status": "allowed",
+   "pool": "底数",
+   "note": "装备攻次确实增加时，仅新增一段乘 0.5"
+  },
+  {
    "id": "qiyin_derived",
    "name": "七印派生一击的伤害系数（弓与冠再射 50%、连斩 dmg_pct 等，XTianqiQiyinEffects._derived 的 scale）",
    "ref": "D10、D13",

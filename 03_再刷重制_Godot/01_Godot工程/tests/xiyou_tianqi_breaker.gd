@@ -198,7 +198,7 @@ func _cap() -> void:
 	# 红印：普攻、技能都最多 +1
 	_wear(s, a, "zhanfeng")
 	var helm := {"kind": "weapon", "name": "t", "params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [], "etypeId": 1, "wtypeId": 2, "base": 1, "id": 1, "note": "", "meta": {}}
-	XTianqiQiyinEffects.mark(helm, {"kind": "weapon", "seal": "hong", "wtype": "剑"})
+	XTianqiQiyinEffects.mark(helm, {"kind": "weapon", "seal": "hong", "key": "fixture_red_school"})
 	_put(a, 1, helm)
 	var lg := _fight(s)
 	_check("seal_present", int(XTianqiQiyinEffects._p(lg, a, "extra_hits").get("value", 0)) == 1)
@@ -242,7 +242,7 @@ func _cap_actors() -> void:
 		s.register_gear(sw)
 		XTianqiAffixRoll.set_affixes(sw, [_e("combo")])
 		var red := {"kind": "weapon", "name": "t", "params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [], "etypeId": 1, "wtypeId": 2, "base": 1, "id": 1, "note": "", "meta": {}}
-		XTianqiQiyinEffects.mark(red, {"kind": "weapon", "seal": "hong", "wtype": "剑"})
+		XTianqiQiyinEffects.mark(red, {"kind": "weapon", "seal": "hong", "key": "fixture_red_school"})
 		_put(a, 0, sw)
 		_check(spec[1] + ".add_one", a.attack_times_add() == own + 1.0, [own, a.attack_times_add()])
 		_put(a, 1, red)
@@ -328,8 +328,9 @@ func _zhanfeng() -> void:
 	B.ZHANFENG_HALF_HIT = false
 	_check("zf_last_full_with_switch_off", not _half_hit(B.damage_ops(atk, a, t)))
 	B.ZHANFENG_HALF_HIT = true
-	XTianqiAffixRoll.set_affixes(a.equips[0], [_e("combo")])
-	a.param_mark_dirty()
+	var with_combo: Dictionary = a.equips[0].duplicate(true)
+	XTianqiAffixRoll.set_affixes(with_combo, [_e("combo")])
+	_put(a, 0, with_combo)
 	_check("zf_last_full_when_combo_already_adds_hit", not _half_hit(B.damage_ops(atk, a, t)))
 	B.main_end(lg)
 	B.act_end(lg)
@@ -555,7 +556,7 @@ func _qiling() -> void:
 
 func _red() -> Dictionary:
 	var red := {"kind": "weapon", "name": "t", "params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [], "etypeId": 1, "wtypeId": 2, "base": 1, "id": 1, "note": "", "meta": {}}
-	XTianqiQiyinEffects.mark(red, {"kind": "weapon", "seal": "hong", "wtype": "剑"})
+	XTianqiQiyinEffects.mark(red, {"kind": "weapon", "seal": "hong", "key": "fixture_red_school"})
 	return red
 
 
