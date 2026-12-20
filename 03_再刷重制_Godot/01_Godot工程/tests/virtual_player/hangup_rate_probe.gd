@@ -143,7 +143,7 @@ func _starting_team() -> XState:
 	if bool(args.trained):
 		var bench := T606.new()
 		bench.gear_floor = 35
-		bench.keep_seals = false
+		bench.keep_seals = bool(args.jinran)
 		var team: Dictionary = bench._teams("D")[0]
 		var state: XState = bench._build_state("D", str(args.diff), team, 35, int(args.level), "war", int(args.seed)).state
 		if bool(args.jinran):
