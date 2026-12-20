@@ -18,7 +18,8 @@ class DungeonProbeMap:
 		print("DUNGEON_PROBE: 队伍全灭")
 
 var args := {"map": 117, "x": 24, "y": 22, "floor": 21, "diff": "zhengdao", "level": 80, "secs": 480,
-	"fast": false, "trained": false, "jinran": false, "tier": "强者", "boost": 1, "seed": 20261212, "event_repeats": 0, "dungeon_tier": 0, "out": ""}
+	"fast": false, "trained": false, "jinran": false, "tier": "强者", "boost": 1, "seed": 20261212,
+	"event_repeats": 0, "event_limit": 180, "dungeon_tier": 0, "out": ""}
 
 
 func _ready() -> void:
@@ -172,14 +173,25 @@ func _measure_28_event(map: XMapScene, kit: Kit) -> void:
 		push_error("仅支持 28 层乌尔奇奥拉的重复开战页")
 		get_tree().quit(2)
 		return
-	XConfig.set_flag("codexBattleAutoDefault", true)
+	XBattleScene.force_auto = true
 	var attempts := []
-	for _i in range(int(args.event_repeats)):
+	for i in range(int(args.event_repeats)):
 		var before := Engine.get_physics_frames()
 		var tick := Time.get_ticks_msec()
+		print("EVENT_BATTLE start=%d troop=%d" % [i + 1, int(battle[0].parameters[1])])
+		var deadline := get_tree().create_timer(float(args.event_limit), true, false, true)
+		var stop := func():
+			for child in map.ui.get_children():
+				if child is XBattleScene:
+					print("EVENT_BATTLE timeout turn=%d over=%s enemies=%s" % [child.logic.turn, child.logic.is_over(),
+						child.logic.enemies.map(func(e): return [e.hp, e.mhp])])
+			_abort("重复事件战 %d 秒内未完成" % int(args.event_limit), kit)
+		deadline.timeout.connect(stop)
 		var result := await map.start_battle(int(battle[0].parameters[1]), false, true)
+		deadline.timeout.disconnect(stop)
 		attempts.append({"won": result == 0, "game_secs": (Engine.get_physics_frames() - before) / 60.0,
 			"wall_secs": (Time.get_ticks_msec() - tick) / 1000.0})
+		print("EVENT_BATTLE result=", attempts[-1])
 		if result != 0:
 			break
 	_write({"floor": 28, "diff": args.diff, "level": args.level, "tier": args.tier, "boost": args.boost, "trained": args.trained,
