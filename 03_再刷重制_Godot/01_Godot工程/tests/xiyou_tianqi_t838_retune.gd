@@ -175,9 +175,21 @@ func _traits() -> void:
 
 
 func _ledger() -> void:
-	_tq_state()
+	var s := _tq_state()
+	var a := s.actor(s.battle_slots[0])
 	var cap := XTianqiLedger.split_cap_line("equip", "element_pct")
-	_check("equip_elem_cap_30", is_equal_approx(cap, 0.3) or is_equal_approx(cap, 30.0), cap)
+	_check("equip_elem_cap_30", is_equal_approx(cap, 0.3), cap)
+	var cache: Dictionary = a.passive_cache().duplicate(true)
+	cache.bySource.elementAmplify[1] = {"equip": 2.0, "orb": 0.2}
+	var frame := {"normalAdd": 0.0, "finalAdd": 0.0, "criticalAdd": 0.0, "elementAdd": {}}
+	XTianqiLedger.apply_nine_cap({}, a, frame, cache, {})
+	var panel := XTianqiLedger.equip_element_panel_cut(a, cache)
+	_check("equip_elem_panel_matches_damage", is_equal_approx(float(panel.get(1, 0.0)), 1.7)
+		and is_equal_approx(float(frame.splitCap.equip.element[1]), 1.7), [panel, frame.splitCap])
+	XTianqiLedger.EQUIP_ELEM_CAP = false
+	var off := XTianqiLedger.equip_element_panel_cut(a, cache)
+	XTianqiLedger.EQUIP_ELEM_CAP = true
+	_check("equip_elem_panel_rollback", off.is_empty(), off)
 
 
 func _zhige() -> void:
@@ -313,6 +325,7 @@ func _west() -> void:
 	XTianqiSkills.reload_table()
 	_check("west.skills_unchanged", on == off, "")
 	_check("west.zhuxian_unchanged", is_equal_approx(tv_on, 3.0) and tv_on == tv_off and atk_on == atk_off, [tv_on, tv_off, atk_on, atk_off])
+	_check("west.equip_elem_panel_unchanged", XTianqiLedger.equip_element_panel_cut(a, a.passive_cache()).is_empty())
 	_check("west.refresh_noop", XTianqiQiyinEquip.refresh_zhige(s) == 0 and XTianqiBreaker.refresh_desc(s) == 0)
 	_check("west.no_gojo", XGojo.hidden(XGojo.ACTOR))
 	var g := XActor.new().setup(XGojo.ACTOR)
