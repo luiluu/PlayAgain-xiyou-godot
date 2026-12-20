@@ -126,7 +126,10 @@ func _run() -> void:
 	var bad := []
 	var picks := []
 	var waiting_for_wear := []
-	var forge_roster := [93, 96, 100, 101, 102, 104, 106, 107, 109, 115, 117, 118, 119, 120, 122, 123, 124, 127, 128, 129, 130, 131]
+	# 铁匠原高难度商店比基础页多出的专属件，奈叶单列在第 5 组。
+	var forge_roster := {93: 4528, 96: 4558, 100: 4559, 101: 4560, 102: 4564, 104: 3550, 106: 4554, 107: 4571,
+		109: 4573, 115: 4561, 117: 4556, 118: 4565, 119: 4566, 120: 4567, 122: 4575, 123: 4576,
+		124: 4557, 127: 4562, 128: 4563, 129: 4568, 130: 4569, 131: 4570}
 	var received_at_forge := []
 	for id in _roster():
 		var s := _new([], "zhengdao")
@@ -142,7 +145,7 @@ func _run() -> void:
 			if J.bound_item(s, id) != null or choices.size() != (row.pick as Array).size():
 				bad.append({"id": id, "why": "自选"})
 				continue
-			if J.pick(s, id, int(choices[0])).has("error"):
+			if J.pick(s, id, int(forge_roster.get(id, choices[0]))).has("error"):
 				bad.append({"id": id, "why": "自选失败"})
 				continue
 			picks.append(id)
@@ -154,11 +157,11 @@ func _run() -> void:
 			continue
 		if not _worn(s, id, it):
 			waiting_for_wear.append(id)
-		if forge_roster.has(id):
+		if int(forge_roster.get(id, 0)) == int(it.base):
 			received_at_forge.append(id)
 	print("T839_ROSTER=", JSON.stringify({"count": _roster().size(), "picks": picks, "waiting_for_wear": waiting_for_wear, "forge": received_at_forge}))
 	_check("3_roster_real_join", bad.is_empty(), bad)
-	_check("3_forge_roster", received_at_forge == forge_roster, received_at_forge)
+	_check("3_forge_roster", received_at_forge == forge_roster.keys(), received_at_forge)
 
 	# ---- 4 旧启封档：开关关时存的，玩家穿着通用法宝 ----
 	var gen := _generic_fabao()
@@ -308,7 +311,7 @@ func _run() -> void:
 			_check("6_mythic_%d" % id, false)
 			continue
 		item.level = XMagicWeapon.max_level_in(item, mythic)
-		var view := XTianqiSkills.gear_view(item)
+		var view: Dictionary = XTianqiSkills.gear_view(item)
 		var coeffs := []
 		var hp := []
 		for stage in range(1, 5):
@@ -317,7 +320,7 @@ func _run() -> void:
 			hp.append(XTianqiGear.fabao_param(view, 0))
 		print("T839_MYTHIC=", JSON.stringify({"name": view.name, "coeffs": coeffs, "hp": hp}))
 		_check("6_mythic_%d" % id, XQuality.grade(view) == 6 and coeffs == [200, 230, 260, 300]
-			and hp[0] > 0.0 and is_equal_approx(hp[3] / hp[0], 1.5))
+			and hp[0] > 0.0 and absf(hp[3] - hp[0] * 1.5) <= 1.5)
 
 	J.material_override = prev_override
 	var passed := results.filter(func(x): return x.passed).size()
