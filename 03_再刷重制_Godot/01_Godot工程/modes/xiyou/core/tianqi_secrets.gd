@@ -1794,7 +1794,7 @@ static func _run_ev54_breaker_upgrade(host, s: XState, face: String, face_idx: i
 			return
 		var it: Dictionary = cands[pick].item
 		var w := XTianqiBreaker.weapon(str(XTianqiBreaker.mark_of(it).get("key", "")))
-		var preview := "\\n<%s>【%s】→【%s】（75级·不朽｜6词条／2槽吸取）\n%s\n消耗：%s" % [speaker, str(it.name), str(w.get("name", "")), str(w.get("desc", "")), _breaker_cost_text(s, price)]
+		var preview := "\\n<%s>【%s】→【%s】（75级·不朽｜6词条／2槽吸取）\n%s\n消耗：%s" % [speaker, str(it.name), str(w.get("name", "")), XTianqiBreaker.desc_of(w), _breaker_cost_text(s, price)]
 		var cf: int = await host.show_text_with_choices(face, face_idx, [preview], ["确认破印升阶", "返回"], 1)
 		if cf == 0:
 			var res := XTianqiBreaker.upgrade(s, it)

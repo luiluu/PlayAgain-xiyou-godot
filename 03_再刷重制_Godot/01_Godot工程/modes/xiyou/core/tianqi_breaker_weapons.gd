@@ -1519,7 +1519,7 @@ static func damage_ops(item: Dictionary, a, b) -> Array:
 	var combo := fx(a, "turn_hits_skill_dmg")
 	if not combo.is_empty() and _boosts(a, item):
 		ops.append({"op": "add", "field": "normalAdd", "value": float(combo.value) / 100.0})
-	# 2b) T838：斩风攻击次数 +1 多打的那一下（主动普攻的末段）只打一半
+	# 2b) T838：斩风攻击次数 +1 多打的那一下（计入装备攻次的主动出手末段）只打一半
 	if ZHANFENG_HALF_HIT and own and not f.is_empty() and XTianqiLedger._counts_attack_times(a, item) and int(f.planned_hits) > 1 \
 			and int(f.hit_count) + int(f.miss_count) == int(f.planned_hits) - 1 and _zhanfeng_adds(a):
 		ops.append({"op": "mul", "field": "finalMultiplier", "value": T838_HALF})

@@ -1512,7 +1512,7 @@ static func elem_amp_view(item):
 ## false＝回退到 T451（各件全额相加）。西游档恒不生效（elem_amp_on 守 XTianqi.active）。
 static var ARMOR_ELEM_CAP := true
 ## 开关（T532 终态）：true＝防具单件改读 armors.<id>.final（重排后单件数，满穿合计入额）；false＝照 T451 单件 5～20%。
-## 改的是 Kyo 事项 50 亲定的数；T838（D468，Kyo 12-17 事项 73／94）点头翻成 true：单件 1%～3%。
+## T838（D468，事项 73／94）：候选值默认开启，单件 1%～3%。
 ## 视图层换算，存档里不存这个数：旧档读档即按新表，不删词条；合计上限 armor_cap 照旧兜底。
 static var ARMOR_FINAL := true
 ## 进合计上限的防具栏（副手～戒指，etype 2～10）；法宝（13，系别法宝线）、坐骑（16）、神器（17，成长神器线）不进
