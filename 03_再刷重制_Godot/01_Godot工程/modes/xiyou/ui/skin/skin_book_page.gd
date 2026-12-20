@@ -643,6 +643,7 @@ static func actor_info(id: int) -> Dictionary:
 		"weapons": masteries[0], "armors": masteries[1], "params": pv, "cols": cols, "note": note,
 		"six": XTianqiSixDim.of_actor(id) if XTianqiSixDim.active() else {},
 		"nature": XTianqiNature.line_of_actor_id(id),
+		"fabao": XActorBook.jinran_summary(id),
 		"head_rows": tq_head, "weapons_all": all_types[0], "armors_all": all_types[1],
 		"nature_parts": nature_parts(XTianqiNature.natures_of_actor_id(id)) if tq_head else []}
 
@@ -1254,6 +1255,8 @@ func _draw_actor(a: Rect2) -> void:
 	if str(info.get("nature", "")) != "":   # T482 返修 R2（小A P2-1）：「角色属性」单独一行，灰字标签＋白字值，不拼在防具列表后
 		var np := XTianqiNature.split_line(str(info.nature))
 		span_end = draw_spans(ci, [[str(np[0]) + "  ", XUiSkin.TEXT_2], [str(np[1]), XUiSkin.TEXT]], tx, span_end, tw, XUiSkin.FS_AUX, XUiSkin.FS_AUX * 1.55)
+	if str(info.get("fabao", "")) != "":
+		span_end = draw_spans(ci, [["本命法宝  ", XUiSkin.TEXT_2], [str(info.fabao), XUiSkin.TEXT]], tx, span_end, tw, fa, fa * 1.55)
 	y = maxf(y + HEAD_H, span_end + 8.0)
 	mastery_end = span_end
 	head_bottom = y
@@ -1352,6 +1355,8 @@ static func head_rows(inf: Dictionary) -> Array:
 		else:
 			toks = _joined(names.map(func(n): return [str(n), XUiSkin.TEXT]))
 		rows.append([pair[0], toks])
+	if str(inf.get("fabao", "")) != "":
+		rows.append(["本命法宝", [[str(inf.fabao), XUiSkin.TEXT]]])
 	return rows
 
 

@@ -254,6 +254,7 @@ func _run() -> void:
 		and dialog.text.any(func(line): return line.contains("词条")), dialog.text)
 	_check("5_upgrade_keeps_progress", nw != null and _snapshot(nw[J.FIELD]) == jr0 and XMagicWeapon.level_of(nw) == lv0 and XMagicWeapon.exp_of(nw) == exp0,
 		[lv0, XMagicWeapon.level_of(nw) if nw != null else -1])
+	_check("5_upgrade_book", XActorBook.jinran_summary(108) == "%s · 异态" % XDB.rec("Armors", 4574).name)
 	_check("5_upgrade_worn_old_gone", nw != null and _worn(sn, 108, nw) and _count_legal(sn, 108) == 1 and _marked(sn, 108).size() == 1
 		and sn.item_count(mid) == 0 and J.is_benming(sn, nw))
 	_check("5_no_more_offer", F.offers(sn).is_empty() and not F.intercepts(sn, F.MAP, F.EVENT_ID))

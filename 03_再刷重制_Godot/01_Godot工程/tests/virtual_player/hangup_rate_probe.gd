@@ -18,7 +18,7 @@ class DungeonProbeMap:
 		print("DUNGEON_PROBE: 队伍全灭")
 
 var args := {"map": 117, "x": 24, "y": 22, "floor": 21, "diff": "zhengdao", "level": 80, "secs": 480,
-	"fast": false, "trained": false, "tier": "强者", "boost": 1, "seed": 20261212, "event_repeats": 0, "dungeon_tier": 0, "out": ""}
+	"fast": false, "trained": false, "jinran": false, "tier": "强者", "boost": 1, "seed": 20261212, "event_repeats": 0, "dungeon_tier": 0, "out": ""}
 
 
 func _ready() -> void:
@@ -33,7 +33,7 @@ func _ready() -> void:
 
 func _parse() -> void:
 	for a in OS.get_cmdline_user_args():
-		if a in ["--fast", "--trained"]:
+		if a in ["--fast", "--trained", "--jinran"]:
 			args[a.substr(2)] = true
 			continue
 		if not a.begins_with("--") or not a.contains("="):
@@ -56,6 +56,9 @@ func _run() -> void:
 		return
 	seed(int(args.seed))
 	var s := _starting_team()
+	if s == null:
+		_abort("毕业队浸染夹具未能装备本命", kit)
+		return
 	if bool(args.trained):
 		s.map_id = int(args.map)
 		s.x = int(args.x)
@@ -128,7 +131,8 @@ func _run() -> void:
 	var frames := Engine.get_physics_frames() - f0
 	var done := won
 	var out := {"map": args.map, "floor": args.floor, "diff": args.diff, "level": args.level, "tier": args.tier, "boost": args.boost, "trained": args.trained,
-		"fast": args.fast, "seed": args.seed, "start_msg": why, "game_secs": frames / 60.0, "wall_secs": (Time.get_ticks_msec() - t0) / 1000.0,
+		"fast": args.fast, "jinran": args.jinran, "team": s.battle_members().map(func(a): return a.display_name()),
+		"seed": args.seed, "start_msg": why, "game_secs": frames / 60.0, "wall_secs": (Time.get_ticks_msec() - t0) / 1000.0,
 		"battles_started": battles, "battles_done": done, "battle_secs_avg": (b_frames / 60.0 / maxi(done, 1)),
 		"per_hour": done * 3600.0 / maxf(frames / 60.0, 1.0), "stopped": stopped, "test_mode": XTestMode.enabled(),
 		"visited_cells": visited.size(), "dead": s.members().filter(func(a): return a.is_dead()).map(func(a): return a.display_name())}
@@ -142,6 +146,11 @@ func _starting_team() -> XState:
 		bench.keep_seals = false
 		var team: Dictionary = bench._teams("D")[0]
 		var state: XState = bench._build_state("D", str(args.diff), team, 35, int(args.level), "war", int(args.seed)).state
+		if bool(args.jinran):
+			bench._install(state, "installed", 4)
+			if bench.failed:
+				bench.free()
+				return null
 		bench.free()
 		return state
 	var lineup := XTier.ids(str(args.tier)).filter(func(id): return not XImportedBalance.is_disabled_actor(id) and not XActorModules.IDS.has(id)).slice(0, 5)
@@ -174,6 +183,7 @@ func _measure_28_event(map: XMapScene, kit: Kit) -> void:
 		if result != 0:
 			break
 	_write({"floor": 28, "diff": args.diff, "level": args.level, "tier": args.tier, "boost": args.boost, "trained": args.trained,
+		"jinran": args.jinran, "team": XState.current.battle_members().map(func(a): return a.display_name()),
 		"seed": args.seed, "event": event.name, "attempts": attempts, "test_mode": XTestMode.enabled()}, kit)
 
 
