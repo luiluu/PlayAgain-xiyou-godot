@@ -881,16 +881,17 @@ static func _floor_hp_gain(node) -> void:
 
 ## T411：角色本体（Actors.json）特性清理——actors.<id>.traits_remove [[code, dataId]…] 只在天启篇卡开着时生效，西游档原样返回 base（首句 return base 供发行空壳规则 2 照搬）
 static func actor_trait_obj(a, base: Dictionary) -> Dictionary:
-	if not ACTOR_TRAITS_STRIP or not cards_flag() or not (a is XActor) or base.is_empty() or not cards_on():
+	if not (a is XActor) or base.is_empty():
 		return base
 	var id := int(a.actor_id)
-	var row = data().get("actors", {}).get(str(id), {})
+	var staff: bool = id == XGojo.ACTOR and a.class_id == XGojo.CLASS and XGojo.ENABLED and XGojo.STAFF and XTextFix.tq_on()
+	var row = data().get("actors", {}).get(str(id), {}) if ACTOR_TRAITS_STRIP and cards_on() else {}
 	var rem = row.get("traits_remove", []) if row is Dictionary else []
 	var tset = row.get("traits_set", []) if row is Dictionary else []  # T838：[[code, dataId, 新值]]，把本体这一条特性的值换掉（诛仙物攻 ×3→×1.6）
-	if (not rem is Array or (rem as Array).is_empty()) and (not tset is Array or (tset as Array).is_empty()):
+	if not staff and (not rem is Array or (rem as Array).is_empty()) and (not tset is Array or (tset as Array).is_empty()):
 		return base
 	var hit = _actor_trait_cache.get(id)
-	if hit is Array and is_same(hit[0], base):
+	if hit is Array and is_same(hit[0], base) and bool(hit[2]) == staff:
 		return hit[1]
 	var out: Dictionary = base.duplicate(false)
 	var traits: Array = (base.get("traits", []) as Array).duplicate(true) if base.get("traits") is Array else []
@@ -900,8 +901,10 @@ static func actor_trait_obj(a, base: Dictionary) -> Dictionary:
 		for t in traits:
 			if int(t.get("code", -1)) == int(e[0]) and int(t.get("dataId", -1)) == int(e[1]):
 				t.value = float(e[2])
+	if staff:
+		traits.append(XGojo.STAFF_TRAIT)  # D471：装备、商店预览、发装统一读武器类型特性
 	out.traits = traits
-	_actor_trait_cache[id] = [base, out]
+	_actor_trait_cache[id] = [base, out, staff]
 	return out
 
 
