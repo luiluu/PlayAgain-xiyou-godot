@@ -158,6 +158,7 @@ func slot_row(slot_no: int) -> Dictionary:
 	if dg_tag != "":
 		var tcol: Color = Color("#ffd447") if bool(dg.get("zhengdao", false)) else (dg.color as Color)
 		r.tags = [{"text": dg_tag, "color": tcol}]
+		r.sub = ""  # T845：有称号小标就不接地名（右牌大标题照旧是地点）
 	elif line != "":
 		r.tags = [{"text": str(XTianqi.line_info(line).get("name", "")), "color": XTianqiLook.main_color(line)}]
 	return r

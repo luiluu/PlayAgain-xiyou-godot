@@ -56,6 +56,7 @@ func _clear_global() -> void:
 	XConfig._values["codexTianqiBadges"] = []
 	XConfig._values["codexTianqiQiyinParts"] = []
 	XConfig._values["codexTianqiArtifacts"] = []
+	XTianqiTitles.clear_pending()
 
 
 func _run() -> void:
@@ -81,6 +82,8 @@ func _run() -> void:
 	_test_qiyin_all_artifacts()
 	_test_knight_no_damage()
 	_test_idle_catchup_and_legacy_preserved()
+	_test_pending_notice()
+	await _test_map_notice()
 	_test_xiyou_zero_impact()
 	await _test_three_ui_views()
 
@@ -290,7 +293,7 @@ func _test_qiyin_all_artifacts() -> void:
 	var r4 := XTianqiTitles.on_artifact_gained(s2, str(keys[3]))
 	_check("qiyin_art.4th_not_yet", r4 == "" and not XDesignation.unlocked(XTianqiTitles.TITLE_QIYIN_ALL_ARTIFACTS))
 	var r5 := XTianqiTitles.on_artifact_gained(s2, str(keys[4]))
-	_check("qiyin_art.5th_unlocked", r5 == "五器同执" and XDesignation.unlocked(XTianqiTitles.TITLE_QIYIN_ALL_ARTIFACTS))
+	_check("qiyin_art.5th_unlocked", r5 == "神兵归" and XDesignation.unlocked(XTianqiTitles.TITLE_QIYIN_ALL_ARTIFACTS))
 	_check("qiyin_art.idempotent", XTianqiTitles.on_artifact_gained(s2, str(keys[4])) == "")
 
 
@@ -372,6 +375,41 @@ func _test_idle_catchup_and_legacy_preserved() -> void:
 	_check("legacy.pick_original_works", str(s.designation.get("name", "")) == "征服者")
 
 
+func _test_pending_notice() -> void:
+	_clear_global()
+	var names := XTianqiTitles.all_defs().filter(func(d): return int(d.id) >= 91).map(func(d): return str(d.name))
+	_check("names.d483", names == ["负归无名", "七卷之主", "印灵", "神兵归", "小小骑士，可笑可笑"], names)
+	var s := _new_tq("war", "lianyu")
+	XTianqiTitles.on_trumpet_chorus(s)
+	XTianqiTitles.on_knight_no_damage(s)
+	XTianqiTitles.on_knight_no_damage(s)
+	var xy := XState.new_game(3, 1, [8, 9, 10])
+	_check("pending.xiyou_empty", XTianqiTitles.take_pending(xy).is_empty())
+	var got := XTianqiTitles.take_pending(s)
+	_check("pending.once", got == ["七卷之主", "小小骑士，可笑可笑"] and XTianqiTitles.take_pending(s).is_empty(), got)
+
+
+## 真地图：待弹的称号在地图空闲时弹对话框，只弹一次
+func _test_map_notice() -> void:
+	_clear_global()
+	for k in ["rift1", "rift2", "rift3"]:
+		XConfig.whisper_mark(k)  # 大厅漩涡过场当作播过，不占住地图
+	var s := _new_tq("war", "lianyu")
+	var at: Vector2i = Vector2i(8, 8)
+	s.x = at.x
+	s.y = at.y
+	var map := XMapScene.new()
+	add_child(map)
+	await _frames(90)
+	XMessageBox.transcript.clear()
+	XTianqiTitles.on_knight_no_damage(s)
+	await _frames(90)
+	var hits := JSON.stringify(XMessageBox.transcript).count("获得称号：小小骑士，可笑可笑")
+	_check("map.notice_once", hits == 1 and not map.busy, [hits, map.busy, XMessageBox.transcript])
+	map.queue_free()
+	await _frames(3)
+
+
 func _test_xiyou_zero_impact() -> void:
 	_clear_global()
 	XFest.ENABLED = false
@@ -417,6 +455,12 @@ func _test_three_ui_views() -> void:
 	s2.play_seconds = 1234.0
 	XSave.save(2)
 
+	var s4 := _new_tq("plague", "lianyu", [8, 9, 10, 11])
+	var kn_def := XTianqiTitles.title_def(XTianqiTitles.TITLE_KNIGHT_NO_DAMAGE)
+	s4.designation = {"name": kn_def.name, "icon": kn_def.icon, "color": kn_def.color}
+	s4.play_seconds = 36000.0
+	XSave.save(4)
+
 	var s3 := XState.new_game(3, 1, [8, 9, 10])
 	s3.map_id = 4
 	s3.designation = {"name": "征服者", "icon": 1468, "color": "#7b68ee"}
@@ -438,11 +482,19 @@ func _test_three_ui_views() -> void:
 	var row3: Dictionary = sp.skin.slot_row(3)
 	var ci1: Dictionary = sp.skin.card_info()
 	_check("ui.save_skin_row1_title", (row1.get("tags", []) as Array).any(func(t): return str(t.get("text", "")) == "战·证道"), row1)
-	_check("ui.save_skin_row1_loc_kept", str(row1.get("sub", "")) == "方桌大厅", row1)
+	_check("ui.save_skin_row1_no_loc", str(row1.get("sub", "x")) == "" and str(ci1.get("title", "")) == "方桌大厅", [row1, ci1.get("title")])
+	var row4: Dictionary = sp.skin.slot_row(4)
+	var tag4 := str(((row4.get("tags", [{}]) as Array)[0] as Dictionary).get("text", ""))
+	_check("ui.save_skin_row4_knight_tag", tag4 == "可笑可笑", row4)
 	_check("ui.save_skin_card1_dg", str(ci1.get("designation", {}).get("name", "")) == str(zd_def.name) and bool(ci1.get("designation", {}).get("zhengdao", false)), ci1.get("designation"))
-	_check("ui.save_skin_row2_title", (row2.get("tags", []) as Array).any(func(t): return str(t.get("text", "")) == "凡躯破劫"), row2)
+	_check("ui.save_skin_row2_title", (row2.get("tags", []) as Array).any(func(t): return str(t.get("text", "")) == "负归无名"), row2)
 	_check("ui.save_skin_row3_xiyou_clean", not str(row3.get("sub", "")).contains("征服者") and not row3.has("tags"), row3)
 	await _shot("01_save_list_titles")
+	sp.index = 3
+	sp._refresh()
+	await _frames(2)
+	_check("ui.save_skin_card4_full_name", str(sp.skin.card_info().get("designation", {}).get("name", "")) == "小小骑士，可笑可笑", sp.skin.card_info())
+	await _shot("05_save_card_knight")
 	sp.queue_free()
 	await _frames(2)
 
@@ -453,6 +505,7 @@ func _test_three_ui_views() -> void:
 	add_child(sp_old)
 	await _frames(2)
 	sp_old.index = 0
+	sp_old.top = 0
 	var rc_list := _RecCanvas.new()
 	rc_list.size = sp_old.list_win.canvas.size
 	sp_old._paint_list(rc_list)
@@ -482,7 +535,7 @@ func _test_three_ui_views() -> void:
 	bg.color = Color(0.11, 0.10, 0.14, 1.0)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	stage.add_child(bg)
-	var cap := XUI.label("大厅头顶名牌对照：证道专属流光（左） · 炼狱通关（中） · 全弱者挑战（右）", 20, Color(0.85, 0.82, 0.78))
+	var cap := XUI.label("大厅头顶名牌对照：证道专属流光（左） · 炼狱通关（中） · 骑士无伤（右）", 20, Color(0.85, 0.82, 0.78))
 	cap.position = Vector2(0, 120)
 	cap.size = Vector2(1280, 32)
 	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -490,7 +543,7 @@ func _test_three_ui_views() -> void:
 	var s_ly := _new_tq("famine", "lianyu", [8, 9, 10, 11])
 	var ly_def := XTianqiTitles.title_def(XTianqiTitles.clear_title_id("famine", "lianyu"))
 	s_ly.designation = {"name": ly_def.name, "icon": ly_def.icon, "color": ly_def.color}
-	var samples := [[s1, 240.0], [s_ly, 550.0], [s2, 860.0]]
+	var samples := [[s1, 240.0], [s_ly, 550.0], [s4, 860.0]]
 	for row in samples:
 		var st_i: XState = row[0]
 		XState.current = st_i
@@ -528,6 +581,17 @@ func _test_three_ui_views() -> void:
 		[cards._title_badge.position, cards._title_badge.size, cards._title.position])
 	await _shot("03_line_cards_title")
 	cards.queue_free()
+	await _frames(2)
+	s1.designation = {"name": kn_def.name, "icon": kn_def.icon, "color": kn_def.color}
+	var cards2 := XTianqiLineCards.new()
+	cards2.lines = XTianqi.LINES
+	cards2.playable = [true, true, true, true]
+	add_child(cards2)
+	await _frames(3)
+	_check("ui.line_cards_knight_fits", cards2.worn_title_name() == str(kn_def.name) and cards2._title_badge.position.x > 640.0 and cards2._title_badge.position.x + cards2._title_badge.size.x <= get_viewport().get_visible_rect().size.x,
+		[cards2._title_badge.position, cards2._title_badge.size])
+	await _shot("04_line_cards_knight")
+	cards2.queue_free()
 	await _frames(2)
 
 

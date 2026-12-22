@@ -7,11 +7,13 @@ extends RefCounted
 ## - 编号 71～95（避开原版 1～30、kyo 专属 31、庆典 41～47、洪荒 51～53、圣诞 61～64）：
 ##   - 71～90：四条线 × 五档难度通关称号（共 20 个，草案叫法「已清除异化·<线名>线〔<档名>〕」）；
 ##     四条线证道通关（75／80／85／90）带专属「天启证道」圣金炽辉流光与暖金呼吸光晕，最显眼。
-##   - 91：全弱者通关（凡躯破劫，草案）——36 层决战全弱者通关解锁（原 XTianqiWeakClear.reward 空位）。
-##   - 92：七号齐鸣（七号齐鸣，草案）——战斗开战出战位凑齐七卷号卷（XTianqiTrumpet.chorus）解锁。
-##   - 93：七印集齐（七印归一，草案）——七印套装全部七套（42 件，XConfig.tianqi_qiyin_parts）揭齐解锁。
-##   - 94：五件七印神器集齐（五器同执，草案）——五件七印神器全部入手（单档或跨存档累计 XConfig.tianqi_artifacts）解锁。
-##   - 95：骑士无伤（片尘不染，草案）——36 层四骑士本体战获胜且全程我方无实际生命损失／阵亡解锁。
+##   - 91：全弱者通关（负归无名，Kyo 12-22 定名 D483）——36 层决战全弱者通关解锁（原 XTianqiWeakClear.reward 空位）。
+##   - 92：七卷之主——出战的 4 人学齐七卷号卷（开战时的 XTianqiTrumpet.chorus，或地图补发）解锁。
+##   - 93：七印集齐（印灵）——七印套装全部七套（42 件，XConfig.tianqi_qiyin_parts）揭齐解锁。
+##   - 94：五件七印神器集齐（神兵归）——五件七印神器全部入手（单档或跨存档累计 XConfig.tianqi_artifacts）解锁。
+##   - 95：骑士无伤（小小骑士，可笑可笑）——36 层四骑士本体战获胜且全程没被骑士打掉血、无人阵亡解锁
+##     （中毒、灼烧这类持续掉血算受伤；自己技能扣的血不算，D484）。
+## - 91～95 达成时进 _pending，回到地图空闲时弹对话框（XMapScene._show_pending_titles），只弹一次。
 ## - 回退开关 ENABLED＝false：启封称号不列、不解锁、不流光，存档列表与选线画面不额外显示佩戴称号（全局已解锁记录留着不删）。
 
 static var ENABLED := true
@@ -49,14 +51,17 @@ const ICON_QIYIN_ALL_SETS := 310300
 const ICON_QIYIN_ALL_ARTIFACTS := 310200
 const ICON_KNIGHT_NO_DAMAGE := 310701
 
-## 玩家可见文字（草案，交付单单列待 Kyo 审）
+## 玩家可见文字（91～95 名字 Kyo 12-22 定，D483）
 const CHALLENGE_DEFS := [
-	{"id": TITLE_WEAK_CLEAR, "name": "凡躯破劫", "icon": ICON_WEAK_CLEAR, "color": "#7ae6c4", "cond": "以全弱者阵容通关 36 层骑士决战"},
-	{"id": TITLE_TRUMPET_CHORUS, "name": "七号齐鸣", "icon": ICON_TRUMPET_CHORUS, "color": "#ffd269", "cond": "出战角色凑齐全部七卷号卷触发七号齐鸣"},
-	{"id": TITLE_QIYIN_ALL_SETS, "name": "七印归一", "icon": ICON_QIYIN_ALL_SETS, "color": "#d29aff", "cond": "七印七套套装全部揭齐"},
-	{"id": TITLE_QIYIN_ALL_ARTIFACTS, "name": "五器同执", "icon": ICON_QIYIN_ALL_ARTIFACTS, "color": "#ff785a", "cond": "集齐全部五件七印神器"},
-	{"id": TITLE_KNIGHT_NO_DAMAGE, "name": "片尘不染", "icon": ICON_KNIGHT_NO_DAMAGE, "color": "#6ee7ff", "cond": "无伤击败 36 层四骑士本体"},
+	{"id": TITLE_WEAK_CLEAR, "name": "负归无名", "icon": ICON_WEAK_CLEAR, "color": "#7ae6c4", "cond": "以全弱者阵容通关 36 层骑士决战"},
+	{"id": TITLE_TRUMPET_CHORUS, "name": "七卷之主", "icon": ICON_TRUMPET_CHORUS, "color": "#ffd269", "cond": "出战的 4 人学齐全部七卷号卷"},
+	{"id": TITLE_QIYIN_ALL_SETS, "name": "印灵", "icon": ICON_QIYIN_ALL_SETS, "color": "#d29aff", "cond": "七印七套套装全部揭齐"},
+	{"id": TITLE_QIYIN_ALL_ARTIFACTS, "name": "神兵归", "icon": ICON_QIYIN_ALL_ARTIFACTS, "color": "#ff785a", "cond": "集齐全部五件七印神器"},
+	{"id": TITLE_KNIGHT_NO_DAMAGE, "name": "小小骑士，可笑可笑", "icon": ICON_KNIGHT_NO_DAMAGE, "color": "#6ee7ff",
+		"cond": "击败 36 层四骑士本体，全程没被骑士打掉血（中毒、灼烧等持续掉血也算；自己技能扣血不算）"},
 ]
+## 95 号名字长，左列表小标放不下（超宽的小标整枚不画），用短写；右牌照旧显示全名
+const LIST_TAG_SHORT := {"小小骑士，可笑可笑": "可笑可笑"}
 
 const TOAST_PREFIX := "获得称号："
 const SAVE_LABEL := "称号"
@@ -65,7 +70,7 @@ const SAVE_TAG_ZHENGDAO := "证道"
 
 ## 存档左列表的紧凑称号小标（确保在 392 宽列表中完整显示、不被截断）：
 ## - 通关称号返回「<线简字>·<档名>」（如「战·证道」「饥·炼狱」）；
-## - 5 字及以内称号原样返回（如「凡躯破劫」「七号齐鸣」「片尘不染」）；更长称号取前 4 字＋「…」。
+## - 挑战称号原样返回；95 号用短写「可笑可笑」；其他长称号取前 4 字＋「…」。
 static func list_tag_text(dg: Dictionary) -> String:
 	var n := str(dg.get("name", "")).strip_edges()
 	if n == "":
@@ -77,10 +82,14 @@ static func list_tag_text(dg: Dictionary) -> String:
 			var dname := str(DIFF_NAMES[diff])
 			if n == "已清除异化·%s线〔%s〕" % [lname, dname]:
 				return "%s·%s" % [short_l, dname]
+	if LIST_TAG_SHORT.has(n):
+		return str(LIST_TAG_SHORT[n])
 	return n if n.length() <= 5 else (n.substr(0, 4) + "…")
 
 static var _cache_all: Array = []
 static var _zhengdao_names: Dictionary = {}
+## 91～95 刚达成、还没弹提示的称号名（战斗里达成的回地图再弹）
+static var _pending: Array = []
 
 
 ## 是否启用：开关开着、是天启篇存档，且开发版或发行已开放（西游档恒 false）
@@ -168,6 +177,34 @@ static func unlock(id: int, s = null) -> bool:
 	return true
 
 
+# ---- 达成提示（91～95） ----
+
+static func pending(d_name: String) -> bool:
+	return _pending.has(d_name)
+
+
+static func clear_pending() -> void:
+	_pending.clear()
+
+
+## 取走待弹的称号名（只在天启篇存档给，西游档拿不到、也不清）
+static func take_pending(s: XState) -> Array:
+	if _pending.is_empty() or not on(s):
+		return []
+	var out := _pending.duplicate()
+	_pending.clear()
+	return out
+
+
+## 解锁一条挑战称号：新解锁才返回称号名并排进待弹提示
+static func _grant(id: int, s) -> String:
+	if not unlock(id, s):
+		return ""
+	var n := str(title_def(id).get("name", ""))
+	_pending.append(n)
+	return n
+
+
 # ---- 条件触发入口（达成即得、不重复发） ----
 
 ## 1. 四线 × 五档通关（XTianqiLine.run_final 赢下 36 层骑士时调用）；返回新解锁称号名（没新解为空串）
@@ -186,14 +223,14 @@ static func on_line_clear(s: XState, line := "", diff := "") -> String:
 static func on_weak_clear(s: XState) -> String:
 	if not on(s):
 		return ""
-	return str(title_def(TITLE_WEAK_CLEAR).get("name", "")) if unlock(TITLE_WEAK_CLEAR, s) else ""
+	return _grant(TITLE_WEAK_CLEAR, s)
 
 
 ## 3. 七号齐鸣（XTianqiTrumpet.start 触发 chorus 时调用）；返回新解锁称号名
 static func on_trumpet_chorus(s: XState) -> String:
 	if not on(s):
 		return ""
-	return str(title_def(TITLE_TRUMPET_CHORUS).get("name", "")) if unlock(TITLE_TRUMPET_CHORUS, s) else ""
+	return _grant(TITLE_TRUMPET_CHORUS, s)
 
 
 ## 4. 七印集齐（七印七套全部揭齐，XTianqiQiyinLook.note 调用）；返回新解锁称号名
@@ -203,7 +240,7 @@ static func on_qiyin_look_updated(s = null) -> String:
 		return ""
 	if XTianqiQiyinLook.unlocked_list().size() < XTianqiQiyinArt.SEALS.size():
 		return ""
-	return str(title_def(TITLE_QIYIN_ALL_SETS).get("name", "")) if unlock(TITLE_QIYIN_ALL_SETS, st) else ""
+	return _grant(TITLE_QIYIN_ALL_SETS, st)
 
 
 ## 5. 五件七印神器集齐（记入全局神器图鉴，单档或跨档累计满五件即得）；返回新解锁称号名
@@ -222,14 +259,14 @@ static func on_artifact_gained(s: XState, key := "") -> String:
 	for req in valid_keys:
 		if not global_owned.has(str(req)):
 			return ""
-	return str(title_def(TITLE_QIYIN_ALL_ARTIFACTS).get("name", "")) if unlock(TITLE_QIYIN_ALL_ARTIFACTS, s) else ""
+	return _grant(TITLE_QIYIN_ALL_ARTIFACTS, s)
 
 
 ## 6. 骑士无伤（36 层四骑士本体战胜利且全程无实际生命损失／阵亡）；返回新解锁称号名
 static func on_knight_no_damage(s: XState) -> String:
 	if not on(s):
 		return ""
-	return str(title_def(TITLE_KNIGHT_NO_DAMAGE).get("name", "")) if unlock(TITLE_KNIGHT_NO_DAMAGE, s) else ""
+	return _grant(TITLE_KNIGHT_NO_DAMAGE, s)
 
 
 ## 地图空闲补发（XMapScene 每 30 帧一次，兼容已通关／已凑齐的老天启档）：返回本次新解锁的称号名数组

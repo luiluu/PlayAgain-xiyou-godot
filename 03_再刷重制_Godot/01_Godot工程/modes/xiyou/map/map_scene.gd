@@ -1068,7 +1068,25 @@ func _check_honghuang_clear() -> void:
 	if XHonghuangTitles.check_clear(XState.current):
 		toast(XHonghuangTitles.TOAST_ZHENGDAO)
 	for title_name in XTianqiTitles.check_idle(XState.current):
-		toast(XTianqiTitles.TOAST_PREFIX + str(title_name))
+		if not XTianqiTitles.pending(str(title_name)):  # 91～95 走下面的对话框，别弹两遍
+			toast(XTianqiTitles.TOAST_PREFIX + str(title_name))
+	_show_pending_titles()
+
+
+## T845：91～95 达成提示，弹法同通关称号（对话框）；战斗里达成的回到地图空闲时才弹，挂机、菜单开着时先留着
+func _show_pending_titles() -> void:
+	if busy or _menu_open or _in_battle or XHangUp.is_active(XState.current):
+		return
+	var names := XTianqiTitles.take_pending(XState.current)
+	if names.is_empty():
+		return
+	_set_busy(true)
+	for title_name in names:
+		await show_text("", 0, ["\\c[2]%s%s\\c[0]" % [XTianqiTitles.TOAST_PREFIX, str(title_name)]])
+		if not is_inside_tree():
+			return
+	_set_busy(false)
+	refresh_events()
 
 
 ## 修行指引区段里程碑（installNativeGuidanceRuntime 的 Scene_Map.update）：没有事件在跑时每 30 帧查一次，
