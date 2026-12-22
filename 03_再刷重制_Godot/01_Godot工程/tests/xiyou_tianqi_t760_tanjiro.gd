@@ -57,6 +57,53 @@ func _equip_sword(a: XActor) -> void:
 		a.keep_unequippable = true
 
 
+## 潮压时长：管到首领下一次行动之后，最长到下回合末；再挂只刷新不叠
+func _tide(lg: XBattleLogic, a: XActor, e: XEnemy) -> void:
+	var put := func(sid: int) -> void:
+		XTianqiSkills._act_skill = sid
+		e.add_state(29)
+		XTianqiSkills._act_skill = 0
+	var on := func() -> bool: return e.is_state_affected(10837)
+	var left := func() -> int: return int(e.state_turns.get(10837, 0))
+	var hit := XDB.rec("Skills", 1)
+	var swing := func() -> void:
+		a.recover_all()
+		lg.act(e, hit, a)
+	for sid in [7119, 7128]:
+		e.clear_states()
+		put.call(sid)
+		var t0: int = left.call()
+		lg._tick_states(e, 2)  # 首领先出手的回合挂上：过了这回合末还在
+		var t1: int = left.call()
+		var held: bool = on.call()
+		swing.call()
+		_check("4.5_tide_%d_covers_next_action" % sid, t0 == 2 and held and t1 == 1 and not on.call() and not e.is_state_affected(29), [t0, t1, held, on.call()])
+	# 首领后出手：当回合行动完就解除
+	put.call(7119)
+	swing.call()
+	_check("4.5_tide_same_turn_action_ends_it", not on.call())
+	# 一直没行动：下回合末解除
+	put.call(7119)
+	lg._tick_states(e, 2)
+	var mid: bool = on.call()
+	lg._tick_states(e, 2)
+	_check("4.5_tide_cap_next_turn_end", mid and not on.call())
+	# 再挂：回合数回到 2，状态只有一份，减伤还是 −20%
+	e.add_param(2, 1e6)  # 攻击抬高，伤害不被取整盖住
+	var base_v := float(XDamage.calculate(hit, e, a, {"preview": true, "tianqi_logic": lg}).get("value", 0.0))
+	put.call(7119)
+	var v1 := float(XDamage.calculate(hit, e, a, {"preview": true, "tianqi_logic": lg}).get("value", 0.0))
+	lg._tick_states(e, 2)
+	put.call(7128)
+	var v2 := float(XDamage.calculate(hit, e, a, {"preview": true, "tianqi_logic": lg}).get("value", 0.0))
+	_check("4.5_tide_refresh_no_stack", left.call() == 2 and e.state_ids.count(10837) == 1 and base_v > 1000.0 and absf(v1 / base_v - 0.8) < 0.01 and is_equal_approx(v1, v2), [left.call(), base_v, v1, v2])
+	# 强制放的招（反击一类）不算行动
+	lg._forced_run(e, hit, a, e)
+	_check("4.5_tide_forced_action_keeps_it", on.call())
+	e.clear_states()
+	a.recover_all()
+
+
 func _make_tanky(e: XEnemy) -> void:
 	e.param_cache_on = false
 	e.add_param(0, 1e9)
@@ -435,8 +482,10 @@ func _test_4b_r1_survival_boss_and_text_fix() -> void:
 		has_10836_7116 and has_10836_7124 and int(st10836.maxTurns) == 2 and is_equal_approx(float(st10836.traits[0].value), 0.85)
 		and heal_7120 >= 0.09 and heal_7120 <= 0.11 and heal_7129 >= 0.14 and heal_7129 <= 0.16
 		and no_742 and has_29 and b7119 == 10837 and b7128 == 10837
-		and str(st10837.name) == "潮压" and int(st10837.maxTurns) == 1 and str(st10837.note).contains("<passiveHarmRi:-20>"),
+		and str(st10837.name) == "潮压" and int(st10837.maxTurns) == 2 and str(st10837.note).contains("<passiveHarmRi:-20>"),
 		{"10836": [has_10836_7116, has_10836_7124], "heals": [heal_7120, heal_7129], "boss": [no_742, has_29, b7119, b7128], "10837": st10837.name})
+
+	_tide(lg, a, e)
 
 	# EV049 文案与 7107 招式名修正（天启档限定）
 	var r7107 := XDB.rec("Skills", 7107)
