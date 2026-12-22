@@ -92,7 +92,7 @@ func _run() -> void:
 						logic.pol = pol
 						var r := _fight_d271_floor(built.state, fl, "war", 20261222 + fl * 100 + sd, logic)
 						var row := {"floor": fl, "actor": aid, "on": on, "pol": pol, "seed": sd, "won": bool(r.won), "turns": int(r.turns), "deaths": int(r.deaths),
-							"dpt": roundi(logic.focus_dmg / float(maxi(1, int(r.turns)))), "casts": logic.st.casts}
+							"dpt": roundi(logic.focus_dmg / float(maxi(1, int(r.turns)))), "casts": logic.st.casts, "lines": logic.st.get("lines", [])}
 						rows.append(row)
 						print("T856B " + JSON.stringify(row))
 	_cleanup_crown(tmp_crown, prev_crown)

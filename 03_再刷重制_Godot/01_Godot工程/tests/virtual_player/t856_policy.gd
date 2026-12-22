@@ -14,9 +14,16 @@ const KITS := {
 static func order(lg, a, pol: String, main, st: Dictionary) -> Array:
 	match int(a.actor_id):
 		14:
-			if pol == "guard" and int(XTianqiWeakAffix.stock(lg, a, "w14").get("left", 0)) <= 0 and st.get("guard_turn", -1) != st.turn:
+			var r := float(main.hp) / maxf(1.0, float(main.mhp))
+			st.lines = st.get("lines", []) + [snappedf(r, 0.01)]
+			var left := int(XTianqiWeakAffix.stock(lg, a, "w14").get("left", 0))
+			# 会打的人：血线本来就满足、或下回合没刀可出（青龙斩在冷却、TP 又不够出海）就不防御，拖刀不会喂给普攻
+			var ready_next: bool = a.cooldown_left(322) <= 1 or a.tp + 10.0 >= float(lg.skill_cost(a, XDB.rec("Skills", 86)).tp)
+			if pol == "guard" and left <= 0 and st.get("guard_turn", -1) != st.turn and r <= 0.8 and r >= 0.25 and ready_next:
 				st.guard_turn = st.turn
 				return [XBattleLogic.GUARD_SKILL]
+			if r < 0.25:
+				return [86, 322]
 			return [322, 86]
 		18:
 			if pol == "snow":
