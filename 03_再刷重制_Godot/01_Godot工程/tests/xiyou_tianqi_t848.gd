@@ -1,0 +1,289 @@
+extends Node
+## T848：小明（99 号）九派改写。
+## 一、学习路径：公共事件 1551～1556 解锁、1560 读记忆，逐派逐段走一遍（只留选中的那一派、换派、混搭、阶数不够的提示），别的奖励照给；
+## 二、学到的都是改写版（旧档已学到的老招读档后也是），属性锁不再加属性；
+## 三、实战：蜀山连放、佛门涅槃（带／不带法宝）、复活与免死、8037／8044 有伤害、斧头反击、开场状态、每派六招都放得出来；
+## 四、西游档零改动：改到的技能、状态、装备记录原样。
+const Kit := preload("res://tests/lib/tq_save_kit.gd")
+const EC := preload("res://tests/xiyou_event_compare.gd")
+const Table := "res://modes/xiyou/tianqi_data/skill_rework.json"
+const NAMES := ["佛门", "蜀山", "绿帽", "唐门", "斧头", "玄心", "混元", "圣光", "龙虎"]
+const ID := 99
+
+var results: Array = []
+var host
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _check(name: String, ok: bool, detail = null) -> void:
+	results.append({"name": name, "passed": ok})
+	if not ok:
+		print("FAIL ", name, " ", JSON.stringify(detail))
+
+
+func _run() -> void:
+	GameApp.fast_headless_frames()
+	var kit := Kit.new("xiyou_tianqi_t848")
+	seed(848)
+	host = EC.EventHost.new()
+	add_child(host)
+	await _unlock()
+	await _memory()
+	_old_save()
+	_records()
+	_locks()
+	_battle()
+	_xiyou()
+	kit.teardown()
+	var passed := results.filter(func(r): return r.passed).size()
+	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": results.size()}))
+	get_tree().quit.call_deferred(0 if passed == results.size() else 1)
+
+
+func _state(tianqi := true, level := 81) -> XState:
+	var s := XState.new_game(XTianqi.legacy_of("lianyu"), ID, [])
+	if tianqi:
+		s.flags["tianqi"] = {"rules": XTianqi.RULES_VERSION, "difficulty": "lianyu", "lineup": [ID]}
+	s.set_variable(20, 36)
+	s.actor_max_level = 81
+	XState._become_current(s)
+	if not s.party.has(ID):
+		XTianqi._joining = true
+		s.add_actor(ID)
+		XTianqi._joining = false
+	for i in 5:
+		s.set_battle_slot(i, ID if i == 0 else 0)
+	s.actor(ID).change_level_mv(level)
+	return s
+
+
+func _event(ce: int, answers: Array) -> Array:
+	host.trace = []
+	host.seen = {}
+	host.answers = answers.duplicate()
+	MVInterpreter.max_steps = 20000
+	MVInterpreter.steps = 0
+	MVInterpreter.aborted = false
+	await MVInterpreter.new(host, XState.current.map_id, 0, XDB.rec("CommonEvents", ce).get("list", []).duplicate(true)).run()
+	return host.trace
+
+
+func _has(id: int) -> bool:
+	return XState.current.actor(ID).skill_ids.has(id)
+
+
+func _said(text: String) -> bool:
+	return host.trace.any(func(e): return str(e.get("text", "")).contains(text) or str(e.get("lines", "")).contains(text))
+
+
+# ---- 一、学习路径 ----
+
+func _unlock() -> void:
+	var s := _state()
+	var a := s.actor(ID)
+	_check("start.menu", _has(8082) and _has(8061), a.skill_ids)
+	await _event(1560, [0])
+	_check("gate.need_second", _said("需要先解开二阶基因锁") and not range(8011, 8020).any(_has), host.trace)
+	await _event(1551, [0])
+	_check("lock1", _has(8071) and _has(8067) and not _has(8061) and s.variable(1178) == 1 and s.switch_on(2283), [a.skill_ids, s.variable(1178)])
+	await _event(1558, [])
+	_check("cure1", not _has(8067))
+	await _event(1552, [0])
+	_check("lock2", _has(8073) and _has(8068) and s.variable(1178) == 2 and s.switch_on(2284))
+	await _event(1559, [])
+	_check("cure2", not _has(8068))
+	await _event(1553, [0])
+	_check("lock3", _has(8074) and _has(8069) and s.variable(1178) == 3 and s.switch_on(2285))
+	a.forget_skill(8069)
+	await _event(1554, [0])
+	_check("lock4", _has(8075) and s.variable(1178) == 4 and host.trace.any(func(e): return e.t == "battle" and e.troop == 823), host.trace)
+	await _event(1555, [0])
+	await _event(1556, [0])
+	_check("lock6", _has(8076) and _has(8077) and s.variable(1178) == 6 and host.trace.any(func(e): return e.t == "battle" and e.troop == 824), host.trace)
+
+
+func _memory() -> void:
+	var s := XState.current
+	var a := s.actor(ID)
+	for g in 9:
+		for t in 5:
+			await _event(1560, [t, g])
+			var row := range(8011 + t * 10, 8020 + t * 10).filter(_has)
+			_check("read.%s.%d" % [NAMES[g], t + 2], row == [8011 + t * 10 + g] and not _has(8073 + t) and _has(8001 + g), [row, host.trace])
+			_check("read.rework.%s.%d" % [NAMES[g], t + 2], XTianqiSkills.has(row[0]) and XDB.rec("Skills", row[0]).note != XDB.table("Skills")[row[0]].note)
+		_check("pure." + NAMES[g], range(8001, 8010).filter(_has) == [8001 + g] and _has(8085) == (g == 1), range(8001, 8010).filter(_has))
+	# 换派、混搭：四阶换佛门，其余还是龙虎
+	await _event(1560, [2, 0])
+	_check("mix", _has(8031) and not _has(8039) and _has(8029) and _has(8001) and _has(8009), a.skill_ids)
+	await _event(1560, [2, 1])
+	_check("mix.sword", _has(8032) and _has(8085) and _has(8002) and not _has(8001) and not _has(8031))
+
+
+# ---- 二、记录 ----
+
+func _old_save() -> void:
+	var s := XState.current
+	var d := s.to_dict().duplicate(true)
+	var t := XState.from_dict(d)
+	XState._become_current(t)
+	_check("old_save.skills", t.actor(ID).skill_ids.has(8085) and t.actor(ID).skill_ids.has(8029))
+	_check("old_save.rework", str(XDB.rec("Skills", 8085).damage.formula).begins_with("XTianqiSkills.formula") and str(XDB.rec("Skills", 8029).damage.formula).begins_with("XTianqiSkills.formula"))
+	_check("old_save.no_ce1562", not XDB.rec("Skills", 8085).effects.any(func(e): return int(e.code) == 44))
+
+
+func _records() -> void:
+	_state()
+	for t in 6:
+		for g in range(1, 10):
+			var id := 8000 + t * 10 + g
+			var r := XDB.rec("Skills", id)
+			var note := str(r.note)
+			_check("rec.%d" % id, XTianqiSkills.has(id) and r.name == XDB.table("Skills")[id].name, id)
+			var active := int(r.occasion) == 1
+			_check("rec.menu.%d" % id, active != note.contains("<Hide in Battle>") and (int(r.stypeId) in [1, 2]) == active, [active, r.stypeId])
+			if active and int(r.damage.type) == 1:
+				_check("rec.hit.%d" % id, int(r.hitType) in [1, 2] and note.contains("按%s结算" % ("物防" if int(r.hitType) == 1 else "魔防")), r.hitType)
+
+
+func _locks() -> void:
+	var s := _state()
+	var a := s.actor(ID)
+	var before := range(8).map(func(i): return a.param(i))
+	for i in range(8073, 8078):
+		a.learn_skill(i)
+	a.param_mark_dirty()
+	a.refresh_passive()
+	_check("locks.no_param", range(8).map(func(i): return a.param(i)) == before, before)
+
+
+# ---- 三、实战 ----
+
+func _learn(a: XActor, g: int) -> void:
+	for sid in [8071] + range(6).map(func(t): return 8000 + t * 10 + g) + ([8085] if g == 2 else []):
+		a.learn_skill(int(sid))
+	a.param_mark_dirty()
+	a.refresh_passive()
+	a.recover_all()
+
+
+func _logic(g: int, fabao := 0, n := 1) -> XBattleLogic:
+	var s := _state()
+	var a := s.actor(ID)
+	_learn(a, g)
+	if fabao > 0:
+		var fb := XGear.template("armor", fabao)
+		fb["instanceId"] = "t848_fb"
+		for i in a.equip_slots().size():
+			if int(a.equip_slots()[i]) == int(fb.etypeId):
+				a.equips[i] = fb
+				break
+		a.param_mark_dirty()
+		a.refresh_passive()
+	var lg := XBattleLogic.new()
+	seed(n)
+	lg.setup(4, s, XBattleRandom.create(XRandomStream.hex64(n)))
+	for e in lg.enemies:
+		e.add_param(0, 1.0e9)
+		e.param_mark_dirty()
+		e.hp = e.mhp
+	lg.start_turn()
+	a.hp = a.mhp
+	a.mp = a.mmp
+	a.tp = a.max_tp()
+	return lg
+
+
+func _hits(logs: Array, u) -> Array:
+	return logs.filter(func(l): return l is Dictionary and l.get("type") == "hit" and is_same(l.get("user"), u))
+
+
+func _battle() -> void:
+	for g in range(1, 10):
+		var lg := _logic(g)
+		var a: XActor = lg.actors[0]
+		var list := lg.battle_skills(a).map(func(x): return int(x.id))
+		for t in range(1, 6):
+			var id := 8000 + t * 10 + g
+			var r := XDB.rec("Skills", id)
+			if int(r.occasion) != 1:
+				continue
+			_check("menu.%d" % id, list.has(id), list)
+			var l2 := _logic(g)
+			var u: XActor = l2.actors[0]
+			_check("can_use.%d" % id, l2.can_use(u, r))
+			var e = l2.alive(l2.enemies)[0]
+			var hp := 0.0
+			for x in l2.enemies:
+				hp += x.hp
+			var logs := l2.act(u, r, e if XSmartAI.for_opponent(r) else u)
+			var left := 0.0
+			for x in l2.enemies:
+				left += x.hp
+			if int(r.damage.type) == 1:
+				_check("damage.%d" % id, left < hp - 100.0, [hp - left, _hits(logs, u).size()])
+				var want := int(r.get("yepEffects", 1)) * (l2.enemies.size() if int(r.scope) == 2 else (4 if int(r.scope) == 6 else 1))
+				var got := _hits(logs, u).filter(func(h): return int(h.get("skill", {}).get("id", id) if h.get("skill") is Dictionary else id) == id).size()
+				_check("hits.%d" % id, got == want, [got, want])
+			l2.end_battle()
+		lg.end_battle()
+	_sword()
+	_buddha()
+
+
+func _sword() -> void:
+	var lg := _logic(2)
+	var a: XActor = lg.actors[0]
+	a.tp = 0.0
+	var logs := lg.act(a, XDB.rec("Skills", 8085), lg.enemies[0])
+	var casts := logs.filter(func(l): return l is Dictionary and l.get("type") == "action" and int(l.skill.id) in [8085, 8088]).map(func(l): return int(l.skill.id))
+	_check("sword.twice", casts == [8085, 8088] and _hits(logs, a).size() == 8, [casts, _hits(logs, a).size()])
+	print("T848 蜀山天下第一！一次行动攒 TP ", a.tp)
+	_check("sword.tp", a.tp >= 20.0 and a.tp <= 40.0, a.tp)
+	_check("sword.no_states", not a.state_ids.any(func(x): return x in [1410, 1411, 1412, 1413, 1414]), a.state_ids)
+	lg.end_battle()
+
+
+func _buddha() -> void:
+	for fb in [0, 4991]:
+		var lg := _logic(1, fb)
+		var a: XActor = lg.actors[0]
+		_check("buddha.start.%d" % fb, a.state_ids.has(10850) and a.state_ids.has(1360) and a.state_ids.has(1375), a.state_ids)
+		var e = lg.enemies[0]
+		a.hp = 1.0
+		for i in 20:  # 会闪避，打到倒下为止
+			lg.apply(e, XDB.rec("Skills", 1), a)
+			if a.hp != 1.0:
+				break
+		_check("buddha.revive.%d" % fb, a.is_alive() and absf(a.hp - floorf(a.mhp * 0.3)) <= 2.0 and not a.state_ids.has(10850), [a.hp, a.mhp, a.state_ids])
+		_check("buddha.gear.%d" % fb, a.state_ids.has(1404) == (fb == 4991), a.state_ids)
+		a.hp = 1.0
+		for i in 20:
+			lg.apply(e, XDB.rec("Skills", 1), a)
+			if a.hp != 1.0:
+				break
+		_check("buddha.once.%d" % fb, not a.is_alive() or a.hp <= 0.0, a.hp)
+		lg.end_battle()
+
+
+# ---- 四、西游档 ----
+
+func _xiyou() -> void:
+	_state(false)
+	var bad := []
+	for id in range(8001, 8089):
+		if not is_same(XDB.rec("Skills", id), XDB.table("Skills")[id]) and XDB.rec("Skills", id) != XDB.table("Skills")[id]:
+			bad.append(id)
+	for id in range(1351, 1415):
+		if XDB.rec("States", id) != XDB.table("States")[id]:
+			bad.append("st%d" % id)
+	_check("xiyou.records", bad.is_empty(), bad)
+	var s := XState.current
+	var a := s.actor(ID)
+	var atk := a.param(2)
+	a.learn_skill(8077)
+	a.param_mark_dirty()
+	a.refresh_passive()
+	_check("xiyou.lock_param", a.param(2) > atk * 1.5, [atk, a.param(2)])

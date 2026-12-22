@@ -31,6 +31,8 @@ func _weapon_for(a: XActor) -> String:
 	if int(a.actor_id) != 99:
 		return super._weapon_for(a)
 	learn_sect(a, sect)
+	_own_fabao(99)
+	_own[99] = 4990 + sect  # 九件专属法宝都写着小明，默认只会取到佛门那件；这里换成本门的
 	return WEAPON[sect]
 
 
@@ -45,6 +47,14 @@ func _auto_loadout(a: XActor) -> Array:
 		if list.size() < XTianqiSecrets.limit(a) and not list.has(x):
 			list.append(x)
 	return list.slice(0, XTianqiSecrets.limit(a))
+
+
+## 强制量只量这一派学到的招（全表里还有另外八派的，配装不对、量了也没意义）
+func _lianyu_cast_peaks(snapshot: Dictionary, id: int, sk: Dictionary, battle_seed: int, forced: bool) -> Dictionary:
+	var sid := int(sk.id)
+	if id == 99 and forced and sid / 10 >= 800 and sid / 10 <= 805 and sid % 10 != sect:
+		return {}
+	return super._lianyu_cast_peaks(snapshot, id, sk, battle_seed, forced)
 
 
 func _measure(id: int, tier: String) -> Dictionary:

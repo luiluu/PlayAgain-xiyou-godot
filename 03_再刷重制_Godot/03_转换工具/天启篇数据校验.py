@@ -1634,6 +1634,16 @@ INNATE_MUTEX_GROUPS = (
     frozenset(('sk:10113', 'sk:10579', 'sk:10580', 'sk:10581', 'sk:10582', 'sk:10583',
                'sk:10585', 'sk:10586', 'sk:10587', 'sk:10588', 'sk:10589', 'sk:10591')),
 )
+# T848：99 小明九个门派的同一段记忆只能留一派（公共事件 1560 先忘再学），自带加成按「一个门派学满六阶」逐派合计，不把九派相加；
+# 混搭几派时由运行时 SELF_CAP 封顶。8000～8059 个位数是门派号（1 佛门…9 龙虎）。
+INNATE_BRANCH_ACTOR = '99'
+INNATE_BRANCHES = tuple(range(1, 10))
+
+
+def _other_branch(sid: str, branch: int) -> bool:
+    return sid.isdigit() and 8000 < int(sid) < 8060 and int(sid) % 10 not in (0, branch)
+
+
 # T528 R2（核查 P1-1）：贝吉特界王拳／超赛形态不再静态假定互斥——施放招要真的带「移除其余形态」（效果 22）才按互斥取最大，
 # 否则按叠加求和（会越线报错）。超蓝 2774 是终形：移除会触发倒下，其余招不移除它；低阶招在学超蓝前已被公共事件 1716～1720 遗忘。
 VEGETA_FORM_SKILLS = {'9943': '2567', '10562': '2770', '10563': '2771', '10564': '2772', '10565': '2773', '10566': '2774'}
@@ -1786,14 +1796,14 @@ def actor_innate_cap_rules(table: dict, db_dir=None) -> list:
         if isinstance(sp, dict) and sp.get('actor') is not None:
             actor_skills.setdefault(str(sp['actor']), set()).add(str(sid))
 
-    for aid in sorted(base_actors, key=int):
+    for aid, branch in ((x, g) for x in sorted(base_actors, key=int) for g in (INNATE_BRANCHES if x == INNATE_BRANCH_ACTOR else (0,))):
         if aid in INNATE_DISABLED_ACTORS:
             continue
         harm_src, crit_src = [], []
         elem_src, skill_src = {}, {}
         states_added = set()
         for sid in sorted(actor_skills.get(aid, ()), key=lambda x: int(x) if x.isdigit() else 0):
-            if sid in INNATE_REALM_IDS or sid in INNATE_SHARED_ADV:
+            if sid in INNATE_REALM_IDS or sid in INNATE_SHARED_ADV or (branch and _other_branch(sid, branch)):
                 continue
             base = db_skills.get(sid, {})
             sp = skills_sr.get(sid)
