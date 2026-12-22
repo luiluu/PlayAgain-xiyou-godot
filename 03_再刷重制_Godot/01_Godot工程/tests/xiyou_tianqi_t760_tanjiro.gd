@@ -51,6 +51,12 @@ func _equip_sword(a: XActor) -> void:
 		a.keep_unequippable = true
 
 
+func _make_tanky(e: XEnemy) -> void:
+	e.param_cache_on = false
+	e.add_param(0, 1e9)
+	e.hp = e.mhp
+
+
 func _hit_count(logs: Array, skill_id: int, target = null) -> int:
 	var n := 0
 	for x in logs:
@@ -69,6 +75,7 @@ func _run() -> void:
 
 	_test_1_all_33_and_t528()
 	_test_2_ultimates_7110_and_7129()
+	_test_2b_all_multihit_counts()
 	_test_3_chains_and_variants()
 	_test_4_five_states_and_isolation()
 	_test_5_empty_nature_combat_and_ui()
@@ -105,28 +112,28 @@ func _test_1_all_33_and_t528() -> void:
 
 	# T528 运行期核对：日支全学 + 10835 状态
 	var a := lg.state.actor(93)
-	a.equips = []
-	a.skill_ids = [7094, 7095, 7096, 7109, 7133, 7134, 6701] + SUN_14
+	a.equips.clear()
+	a.skill_ids.assign([7094, 7095, 7096, 7109, 7133, 7134, 6701] + SUN_14)
 	a.clear_states()
 	a.add_state(10835)
-	a.read_touch()
+	XActor.read_touch()
 	a._pm_base = {}
 	a.refresh_passive()
 	var sun_fire := XDamage.own_bonus(a, 2)
-	var sun_harm := float(a._passive_cache.get("harmRi", 0.0))
+	var sun_harm := float(a._passive_cache.get("globalHarmRi", 0.0))
 	var sun_crit := float(a._passive_cache.get("critHarmRi", 0.0))
 	_check("1.3_sun_branch_t528_caps",
 		is_equal_approx(sun_fire, 0.20) and is_equal_approx(sun_harm, 0.20) and is_equal_approx(sun_crit, 0.20),
 		[sun_fire, sun_harm, sun_crit])
 
 	# T528 运行期核对：水支全学（无 50% 再释、无 +5000 敏捷、冰伤 20%、终伤 5%、爆伤 0%）
-	a.skill_ids = [7094, 7095, 7096, 7109, 7133, 7134, 6701] + WATER_16
+	a.skill_ids.assign([7094, 7095, 7096, 7109, 7133, 7134, 6701] + WATER_16)
 	a.clear_states()
-	a.read_touch()
+	XActor.read_touch()
 	a._pm_base = {}
 	a.refresh_passive()
 	var wat_ice := XDamage.own_bonus(a, 3)
-	var wat_harm := float(a._passive_cache.get("harmRi", 0.0))
+	var wat_harm := float(a._passive_cache.get("globalHarmRi", 0.0))
 	var wat_crit := float(a._passive_cache.get("critHarmRi", 0.0))
 	var wat_again := XTianqiSkills.again_use(a, XDB.rec("Skills", 7115))
 	_check("1.4_water_branch_t528_caps_and_strip",
@@ -144,8 +151,7 @@ func _test_2_ultimates_7110_and_7129() -> void:
 	a.recover_all()
 	a.tp = 200.0
 	var e: XEnemy = lg.enemies[0]
-	e.hp = 99999999
-	e.mhp = 99999999
+	_make_tanky(e)
 	var r7110 := XDB.rec("Skills", 7110)
 	var has_ce2496: bool = (r7110.get("effects", []) as Array).any(func(x): return int(x.get("code", 0)) == 44 and int(x.get("dataId", 0)) == 2496)
 	var logs7110 := lg.execute(a, r7110, e)
@@ -158,8 +164,7 @@ func _test_2_ultimates_7110_and_7129() -> void:
 	# 7129 生生不息的激荡：15 段全体主副分算（主 12.0 > 副 6.0）、去 CE2497、不复活不挂免死、卡面含「水之呼吸诸型相连」
 	var lg2 := _new_tianqi_logic([93, 13], 2, 80)  # troop 2 含 3 名相同敌人，正好校验主副分算
 	for en in lg2.enemies:
-		en.hp = 99999999
-		en.mhp = 99999999
+		_make_tanky(en)
 	var a2 := lg2.state.actor(93)
 	var mate := lg2.state.actor(13)
 	mate.hp = 0
@@ -173,14 +178,52 @@ func _test_2_ultimates_7110_and_7129() -> void:
 	var has_ce2497: bool = (r7129.get("effects", []) as Array).any(func(x): return int(x.get("code", 0)) == 44 and int(x.get("dataId", 0)) == 2497)
 	var main_e: XEnemy = lg2.enemies[0]
 	var sub_e: XEnemy = lg2.enemies[1]
+	var hp_main0 := float(main_e.hp)
+	var hp_sub0 := float(sub_e.hp)
 	var logs7129 := lg2.execute(a2, r7129, main_e)
 	var hits_main := _hit_count(logs7129, 7129, main_e)
 	var hits_sub := _hit_count(logs7129, 7129, sub_e)
-	var dmg_main := 99999999.0 - float(main_e.hp)
-	var dmg_sub := 99999999.0 - float(sub_e.hp)
+	var dmg_main := hp_main0 - float(main_e.hp)
+	var dmg_sub := hp_sub0 - float(sub_e.hp)
 	_check("2.2_7129_15hits_main_sub_no_ce2497_no_revive",
 		not has_ce2497 and hits_main == 15 and hits_sub == 15 and dmg_main > dmg_sub * 1.4 and not mate.is_alive() and not a2.is_state_affected(1621) and str(r7129.note).contains("水之呼吸诸型相连"),
 		{"has_ce2497": has_ce2497, "hits_main": hits_main, "hits_sub": hits_sub, "dmg_main": dmg_main, "dmg_sub": dmg_sub, "mate_alive": mate.is_alive()})
+
+
+func _test_2b_all_multihit_counts() -> void:
+	# 逐招核验多段技能实际命中段数与卡面 desc 一致（单目标段数 / 全体每名敌人段数）
+	var lg := _new_tianqi_logic([93, 13], 2, 80)
+	for en in lg.enemies:
+		_make_tanky(en)
+	var a := lg.state.actor(93)
+	_equip_sword(a)
+	for sid in SUN_14 + WATER_16:
+		a.learn_skill(int(sid))
+	var e: XEnemy = lg.enemies[0]
+	var expected := {
+		7101: 2, 7103: 5, 7104: 2, 7106: 5, 7107: 2, 7108: 6, 7110: 12,
+		7119: 2, 7122: 8, 7123: 3, 7124: 3, 7125: 2, 7127: 3, 7128: 2, 7129: 15,
+	}
+	var bad := {}
+	for sid in expected:
+		a.recover_all()
+		a.tp = 200.0
+		a.cooldowns.clear()
+		e.hp = e.mhp
+		var logs := lg.execute(a, XDB.rec("Skills", int(sid)), e)
+		var got := _hit_count(logs, int(sid), e)
+		if got != int(expected[sid]):
+			bad[sid] = [got, expected[sid]]
+	# 随机 2 体：7098 总 2 击，7116 总 4 击
+	a.recover_all()
+	a.tp = 200.0
+	var h7098 := _hit_count(lg.execute(a, XDB.rec("Skills", 7098), e), 7098)
+	var h7116 := _hit_count(lg.execute(a, XDB.rec("Skills", 7116), e), 7116)
+	if h7098 != 2:
+		bad[7098] = [h7098, 2]
+	if h7116 != 4:
+		bad[7116] = [h7116, 4]
+	_check("2.3_all_multihit_skills_match_desc", bad.is_empty(), bad)
 
 
 func _test_3_chains_and_variants() -> void:
@@ -195,9 +238,9 @@ func _test_3_chains_and_variants() -> void:
 	for sid in WATER_16:
 		a.learn_skill(int(sid))
 	a.recover_all()
+	for en in lg.enemies:
+		_make_tanky(en)
 	var e: XEnemy = lg.enemies[0]
-	e.hp = 99999999
-	e.mhp = 99999999
 	var got_7118 := false
 	for _i in 30:
 		a.mp = a.mmp

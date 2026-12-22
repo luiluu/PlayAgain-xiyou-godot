@@ -19,6 +19,10 @@ const FIXED_HELPER := 71
 
 var _branch_to_teach: Array = []
 var only_keys: Array = []
+var bench_seeds: Array = BENCH_SEEDS.duplicate()
+var bench_floors: Array = BENCH_FLOORS.duplicate()
+var bench_max_turns := BENCH_MAX_TURNS
+var trace_steps := false
 
 
 class BenchLogic extends VPLogic:
@@ -28,6 +32,7 @@ class BenchLogic extends VPLogic:
 	var turn_dmgs: Array = []
 	var casts: Dictionary = {}
 	var hits_by_skill: Dictionary = {}
+	var trace_hits := false
 
 	func start_turn() -> void:
 		super()
@@ -38,10 +43,20 @@ class BenchLogic extends VPLogic:
 		return super()
 
 	func execute(u: XBattler, skill: Dictionary, target: XBattler = null, forcing := false, streaming := false) -> Array:
-		if u is XActor and int((u as XActor).actor_id) == focus_aid and not skill.is_empty():
+		var is_focus := u is XActor and int((u as XActor).actor_id) == focus_aid and not skill.is_empty()
+		if is_focus:
 			var sid := str(int(skill.get("id", 0)))
 			casts[sid] = int(casts.get(sid, 0)) + 1
-		return super(u, skill, target, forcing, streaming)
+		var logs := super(u, skill, target, forcing, streaming)
+		if is_focus and trace_hits:
+			for x in logs:
+				if x is Dictionary and str(x.get("type", "")) in ["hit", "miss", "evade"]:
+					var tt = x.get("target")
+					print("    [hit] t=%d sid=%d type=%s hp=%s res=%s sh=%s hp_after=%s" % [turn, int(skill.get("id", 0)), str(x.get("type", "")), str(x.get("hp", "?")), str(x.get("result", {})), str(tt.shield if tt != null else -1), str(tt.hp if tt != null else -1)])
+					if tt is XEnemy and float(x.get("hp", 0)) == 0.0:
+						var dbg := XDamage.calculate(skill, u, tt, {"preview": true, "tianqi_logic": self})
+						print("      [calc_dbg] sid=%d val=%s row=%s" % [int(skill.get("id", 0)), str(dbg.get("value")), JSON.stringify(dbg.get("breakdown", {}).get("row", {}))])
+		return logs
 
 	func _execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool) -> float:
 		var before := float(t.hp)
@@ -80,6 +95,14 @@ func _ready() -> void:
 			out_path = a.substr(6)
 		elif a.begins_with("--only="):
 			only_keys = Array(a.substr(7).split(","))
+		elif a.begins_with("--seeds="):
+			bench_seeds = Array(a.substr(8).split(",")).map(func(x): return int(x))
+		elif a.begins_with("--floors="):
+			bench_floors = Array(a.substr(9).split(",")).map(func(x): return int(x))
+		elif a == "--trace":
+			trace_steps = true
+		elif a.begins_with("--max-turns="):
+			bench_max_turns = maxi(1, int(a.substr(12)))
 	_run.call_deferred()
 
 
@@ -116,7 +139,7 @@ func _run() -> void:
 	var tmp_crown := OS.get_cache_dir().path_join("t760_crown_%d.json" % OS.get_process_id())
 	var prev_crown := XDemonCrown.path_override
 	XDemonCrown.path_override = tmp_crown
-	max_turns = BENCH_MAX_TURNS
+	max_turns = bench_max_turns
 
 	var candidates := [
 		{"key": "93_sun_after", "aid": 93, "branch": SUN_SKILLS, "before": false},
@@ -131,9 +154,9 @@ func _run() -> void:
 	]
 
 	var summary := {}
-	for fl in BENCH_FLOORS:
+	for fl in bench_floors:
 		summary[str(fl)] = {}
-		print("\n=== FLOOR %d (jiusi / template B / Lv75 / 5 seeds) ===" % fl)
+		print("\n=== FLOOR %d (jiusi / template B / Lv75 / %d seeds) ===" % [fl, bench_seeds.size()])
 		for cand in candidates:
 			if not only_keys.is_empty() and not only_keys.has(str(cand.key)):
 				continue
@@ -143,16 +166,24 @@ func _run() -> void:
 				XTianqiSkills.reload_table()
 			_branch_to_teach = cand.branch
 			var rows := []
-			for sd in BENCH_SEEDS:
+			for sd in bench_seeds:
+				var t0 := Time.get_ticks_msec()
 				_reset_crown_file(tmp_crown)
 				var tinfo := {"field": [int(cand.aid)] + FIXED_MATES, "roles": FIXED_ROLES, "helper": FIXED_HELPER}
 				var built := _build_state("B", "jiusi", tinfo, fl, 75, "war", 20261222 + fl * 100 + sd)
+				var t1 := Time.get_ticks_msec()
+				if trace_steps:
+					print("  [trace] fl=%d %s s=%d build=%dms" % [fl, str(cand.key), sd, t1 - t0])
 				var s: XState = built.state
 				var a0 := s.actor(int(cand.aid))
 				var stats_snap := {"atk": roundi(a0.param(2)), "mat": roundi(a0.param(4)), "agi": roundi(a0.param(6)), "mhp": roundi(a0.mhp)}
 				var logic := BenchLogic.new()
 				logic.focus_aid = int(cand.aid)
+				logic.trace_hits = trace_steps
 				var r := _fight_d271_floor(s, fl, "war", 20261222 + fl * 100 + sd, logic)
+				var t2 := Time.get_ticks_msec()
+				if trace_steps:
+					print("  [trace] fl=%d %s s=%d fight=%dms turns=%d won=%s casts=%s" % [fl, str(cand.key), sd, t2 - t1, int(r.turns), str(r.won), JSON.stringify(logic.casts)])
 				if logic.cur_turn_dmg > 0.0 and logic.turn_dmgs.size() < int(r.turns):
 					logic.turn_dmgs.append(logic.cur_turn_dmg)
 				var t_played := maxi(1, int(r.turns))
