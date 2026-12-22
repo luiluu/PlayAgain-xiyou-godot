@@ -92,14 +92,16 @@
 
 ## 验证
 
-本机共跑 33 个场景，全经 `占槽.py`，每个带 600 秒时限，静音。**31 个全过（5665 条断言），2 个首跑各红 1 条，都不是本单引起的。**
+本机共跑 33 个场景，全经 `占槽.py`，每个带 600 秒时限，静音。**31 个全过（5665 条断言），另有 2 个各红 1 条，对照过都不是本单引起的。**
 
 - 全过：`xiyou_t830_c1_base` 70/70、`xiyou_t830_c2_pool` 46/46、`xiyou_t830_c3_signature` 82/82、`xiyou_t830_c3_sim` 26/26、`xiyou_tianqi_drop` 120/120、`xiyou_tianqi_gear2` 52/52、`xiyou_t762_suit_end` 34/34、`xiyou_tianqi_medal_sure` 56/56、`xiyou_tianqi_battle_seed` 76/76、`xiyou_tianqi_money` 82/82、`xiyou_xmas_rewards` 86/86、`xiyou_tianqi_t685_abyss_drop_lock` 58/58、`xiyou_t683_abyss_drop_lock` 23/23、`xiyou_tianqi_summit` 78/78、`xiyou_tianqi_seg_alien` 69/69、`xiyou_battle_drop` 19/19、`xiyou_tianqi_rewards` 81/81、`xiyou_transfer` 53/53、`xiyou_tianqi_random` 75/75、`xiyou_tianqi_famine_reaper` 13/13、`xiyou_tianqi_no_x6` 39/39、`xiyou_t771_weapon_rework` 137/137、`xiyou_tianqi_suit_fixed` 40/40、`xiyou_tianqi_alien_gear` 56/56、`xiyou_tianqi_guardian_strip` 22/22、`xiyou_tianqi_trim` 44/44、`xiyou_difficulty_enemy` 3889/3889、`xiyou_tianqi_suit_cap` 42/42、`xiyou_fabao_rework` 113/113、`xiyou_tianqi_qiyin_endgame` 63/63、`tianqi_jinran_material` 21/21。
 - `xiyou_tianqi_c_tier` **39/40，还红着**：`zhengdao.every_member_rolled_gear`（固定种子掷 3 层装备，每人至少一件）。
   - 用 60 个种子对着比：C3 开和关逐个种子相同；C1、C2、C3 每场件数都是 5.22，掉落没有变少。
   - C1 时 60 个种子里也有 14 个会让某人空手，C2 是 18 个。C2 改了部位均衡，这个种子恰好轮空，是断言依赖种子运气。
   - 断言没改：协调已让另一条线处理同样的红，免得两边撞。
-- `xiyou_tianqi_guardian_params` 首跑 40/41，重跑三次结果：['0', '1', '1']。红的是西游档女娲物防两次开档差 1.5 倍，原因应是漩涡随机异化（战狂 ×1.5，测试注释里写过这个问题），我没有深查。
+- `xiyou_tianqi_guardian_params` **时红时绿，原来就这样**：`xiyou.same`（西游档女娲物防两次开档要相同）。
+  - 本单代码跑 4 次红 3 次；把工程代码换回 C2（`6127b42ce`）跑 4 次也红 1 次，两边红的数值一样（49425 和 74138，差 1.5 倍）。
+  - 样子像西游档怪物随机异化（战狂 ×1.5），具体从哪条路漏进来没有查。建议另开小卡，合批时遇到这条红先重跑。
 
 工具：
 
@@ -147,6 +149,7 @@ T826 和 T838 之间的冲突与本单无关，接法见 `T833_复核.md` 第 7 
 
 ## 可优化（流程／工具／效率）
 
+- `xiyou_tianqi_guardian_params` 的 `xiyou.same` 不稳定，见「验证」。
 - 图鉴有 43 行实战不掷（T833 复核 P3-5，原有问题），本单没动，建议另开小卡。
 - `测试天启篇数据校验.py -k drop` 单跑 8 条也要 7 分半，每条反例都整表重查一遍；可以改成只查被改的那一段。
 
@@ -171,3 +174,7 @@ T826 和 T838 之间的冲突与本单无关，接法见 `T833_复核.md` 第 7 
   2. `row_chance` 几条分支的先后：稀有款、照原表 × 底率、普通招牌、其余回 `signature_base`。
   3. D492 四处敌群是否都能反复打；剑道首领那两行是否没变。我只核了敌群、地图和事件对得上，没逐个进游戏打。
   4. `SIGNATURE_V10 = false` 逐行回 C2，西游档零改动。
+
+## 本分支提交
+
+- `6127b42ce` 之后到分支头的全部提交（`git log 6127b42ce..luiluu/t834`）；前面是 T830、T833 的。
