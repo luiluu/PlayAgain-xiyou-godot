@@ -57,6 +57,10 @@ static var REDESIGN_V10 := true
 static var BASE_CURVE_V10 := true
 ## C1 备好、C3 打开：装备招牌行也用精细取整
 static var PRD_FINE_GEAR_V10 := false
+## C2：稀有件移出通用池（132 件）、10 栏部位均衡与两步防重复、五档不朽占比、删栏重抽堵漏（方案 3.2、6.3 卡 2）
+static var POOL_AND_SLOT_V10 := true
+## D482（Kyo 12-22）：11 种无其他来源的 ≤0.05% 材料白名单恢复 0.5% 托底
+static var ITEM_FLOOR_KEEP_V10 := true
 static var ENABLED := true
 static var GENERIC := true
 static var BONUS := true
@@ -86,6 +90,17 @@ static var _pool: Dictionary = {}
 static var _pool_common: Dictionary = {}
 ## "种类:编号" → 全部敌人掉落表里的最高概率（dropItems 1÷分母、<Enemy Drops> 百分数）
 static var _best_rate: Dictionary = {}
+## "种类:编号" → 全部敌人掉落表里的非必掉（raw < 1.0）最高概率（仅含必掉行或未出现为 0）
+static var _best_non_sure_rate: Dictionary = {}
+## "RARE_KEEP:品质档" → C2 过滤后的通用池（切换开关自动分桶，无残留）
+static var _pool_v10: Dictionary = {}
+## "POOL_V10:RARE_KEEP:层号:品质档" → C2 10 栏候选与有效权重缓存
+static var _slot_cache: Dictionary = {}
+## D482 恢复 0.5% 托底的物品 ID 集合缓存（由 drop_table.json v10.item_floor_keep_ids 构建）
+static var _floor_keep_set: Dictionary = {}
+static var _floor_keep_loaded := false
+## 10 个常规装备栏位（武器、副手、头、甲、手、腰、裤、鞋、项链、戒指）
+const REG_SLOTS_10 := [1, 2, 3, 4, 6, 8, 5, 7, 9, 10]
 ## 35 种奖碑的道具编号（Items.json 名字以「奖碑」开头的全部；原版只靠敌人掉落拿到，见 T393 交付单）
 const MEDALS := [9, 11, 13, 30, 54, 60, 63, 65, 78, 99, 102, 143, 145, 148, 153, 176, 190, 193, 195, 246, 438,
 	1543, 1544, 1545, 1546, 1547, 1548, 1549, 1550, 1551, 1552, 1553, 1554, 1555, 1556]
@@ -208,6 +223,34 @@ static func base_curve_on(s = null) -> bool:
 	return _base_v10() and on(s)
 
 
+## T830-C2 的通用池与部位均衡规则开着没有（不看存档；s 版见 pool_slot_on）
+static func _pool_slot_v10() -> bool:
+	return REDESIGN_V10 and POOL_AND_SLOT_V10 and table().get("v10", {}).get("generic") is Dictionary
+
+
+static func pool_slot_on(s = null) -> bool:
+	return _pool_slot_v10() and on(s)
+
+
+## D482：白名单里的 11 种无其他来源材料恢复 0.5% 托底（ID 从 drop_table.json 读）
+static func _item_floor_kept(id: int) -> bool:
+	if not ITEM_FLOOR_KEEP_V10 or id <= 0 or not _base_v10():
+		return false
+	if not _floor_keep_loaded:
+		_floor_keep_set = {}
+		for x in table().v10.get("item_floor_keep_ids", []):
+			_floor_keep_set[int(x)] = true
+		_floor_keep_loaded = true
+	return _floor_keep_set.has(id)
+
+
+## T830-C2：删除栏位防具直接过滤不掉的概率截断线（raw < 0.003）；开关关着返回 0
+static func reroll_cut_raw() -> float:
+	if not _pool_slot_v10():
+		return 0.0
+	return float(table().v10.generic.get("reroll_cut_raw", 0.003))
+
+
 ## 递减后的有效加成（百分数）：新曲线 k＝155、封顶 95%；C1 关着回旧曲线
 static func effective(total: float) -> float:
 	if total <= 0.0 or not _base_v10():
@@ -244,7 +287,7 @@ static func difficulty_mult(s: XState) -> float:
 ## 装备的难度掉落倍率（v10.diff_mult，和金钱脱钩）；C1 关着同 difficulty_mult
 static func drop_diff_mult(s: XState) -> float:
 	var old := difficulty_mult(s)
-	if not DIFFICULTY or not base_curve_on(s):
+	if not DIFFICULTY or s == null or not s.flags.get("tianqi") is Dictionary or not base_curve_on(s):
 		return old
 	return float(table().v10.get("diff_mult", {}).get(str(s.flags.tianqi.get("difficulty", "")), old))
 
@@ -276,10 +319,13 @@ static func _members(logic) -> Array:
 	return ms if not ms.is_empty() else XTianqiAffixBattle.members(logic.state)
 
 
-## 怪物表里这一条在天启篇还掷不掷：通用掉落开着时，精良及以下的装备不掷
-static func keeps_row(s: XState, kind: int, id: int) -> bool:
+## 怪物表里这一条在天启篇还掷不掷：通用掉落开着时，精良及以下的装备不掷；C2 开着时 raw < 0.003 的删除栏位防具也直接过滤不掉
+static func keeps_row(s: XState, kind: int, id: int, raw := -1.0) -> bool:
 	if not generic_on(s) or kind < 2:
 		return true
+	if kind == 3 and pool_slot_on(s) and XTianqiGear.CLEAN_DELETED and XTianqiGear.deleted_armor(id):
+		if raw >= 0.0 and raw < reroll_cut_raw() - 1e-12:
+			return false  # T830-C2：堵死删栏重抽漏洞，raw < 0.003 直接不掉
 	if rare_gear(kind, id):
 		return true  # 低档稀有装备不进通用池，照原表掉
 	var rec := XDB.rec("Weapons" if kind == 2 else "Armors", id)
@@ -300,9 +346,13 @@ static func signature_base(kind: int, id: int, raw: float, enemy_id := -1) -> fl
 	if raw >= 1.0 and sure_medal(kind, id, enemy_id):
 		return 1.0
 	if kind < 2:
-		return raw * float(g.get("item_base", BASE_RATE)) if low_item(kind, raw) else item_p
+		return raw * float(g.get("item_base", BASE_RATE)) if low_item(kind, raw, id) else item_p
 	if raw >= 1.0:
 		return 1.0
+	if kind == 3 and _pool_slot_v10() and XTianqiGear.CLEAN_DELETED and XTianqiGear.deleted_armor(id):
+		if raw < reroll_cut_raw() - 1e-12:
+			return 0.0  # T830-C2：raw < 0.003 的删除栏位防具不掉
+		return minf(1.0, raw * float(g.get("item_base", BASE_RATE)))  # T830-C2：其余删栏防具按 raw × 0.2 掷，不垫 1%～3% 托底
 	if rare_gear(kind, id):
 		return minf(1.0, raw * float(g.get("item_base", BASE_RATE)))  # 低档稀有装备：原表 × 底率，不垫底
 	var range_ = g.get("gear_range", {}).get(str(XQuality.grade(XDB.rec("Weapons" if kind == 2 else "Armors", id))))
@@ -311,14 +361,18 @@ static func signature_base(kind: int, id: int, raw: float, enemy_id := -1) -> fl
 	return clampf(raw, float(range_[0]), float(range_[1]))
 
 
-## T830-C1：原表概率极低（≤0.05%）的材料和道具，不垫到 item_floor。留一点浮点余量：图鉴那边的 raw 是两次倒数算回来的
-static func low_item(kind: int, raw: float) -> bool:
-	return kind == 1 and _base_v10() and raw <= float(table().v10.get("item_no_floor_max", 0.0005)) + 1e-12
+## T830-C1：原表概率极低（≤0.05%）的材料和道具，不垫到 item_floor（D482 白名单 11 种除外）。留一点浮点余量：图鉴那边的 raw 是两次倒数算回来的
+static func low_item(kind: int, raw: float, id := -1) -> bool:
+	if kind != 1 or not _base_v10():
+		return false
+	if raw > float(table().v10.get("item_no_floor_max", 0.0005)) + 1e-12:
+		return false
+	return not _item_floor_kept(id)
 
 
 ## 这一行的递增步长用不用精细取整
-static func fine_row(kind: int, raw: float) -> bool:
-	return low_item(kind, raw) or (kind >= 2 and PRD_FINE_GEAR_V10 and _base_v10())
+static func fine_row(kind: int, raw: float, id := -1) -> bool:
+	return low_item(kind, raw, id) or (kind >= 2 and PRD_FINE_GEAR_V10 and _base_v10())
 
 
 ## T395：原表必掉时一定给的奖碑和 SURE_EXTRA 八样（MEDAL_SURE 关掉不认；SURE_EXCLUDE_ENEMIES 身上的不算）
@@ -491,9 +545,67 @@ static func dungeon_up(s: XState) -> float:
 	return float(tiers[clampi(int(s.variable(XDungeon.VAR_TIER)) - 1, 0, tiers.size() - 1)])
 
 
-## 品质档：r 是 0～1 随机数；up 是高一档、高两档权重的倍数
-static func roll_grade(floor_no: int, r: float, up := 1.0) -> int:
+## 26～30 层副本四档插值系数（野外/普通 0、冒险 0.33、勇士 0.67、王者 1.0）
+static func _dungeon_tier_t(s: XState, up := 1.0) -> float:
+	var ts: Array = table().v10.generic.get("f26_30_tier_t", [0.0, 0.33, 0.67, 1.0])
+	if s != null and int(s.variable(XDungeon.VAR_INSIDE)) > 0:
+		return float(ts[clampi(int(s.variable(XDungeon.VAR_TIER)) - 1, 0, ts.size() - 1)])
+	if up <= 1.0:
+		return float(ts[0])
+	var by_tier: Array = table().get("dungeon_up", {}).get("by_tier", [1.0, 1.3, 1.6, 2.0])
+	for i in by_tier.size():
+		if is_equal_approx(up, float(by_tier[i])) and i < ts.size():
+			return float(ts[i])
+	var top_up := float(by_tier.back()) if not by_tier.is_empty() else 2.0
+	return clampf((up - 1.0) / maxf(0.001, top_up - 1.0), 0.0, 1.0)
+
+
+## T830-C2：26～30 层品质概率 [史诗, 传说, 不朽]（按难度与副本档位线性插值）
+static func f26_30_probs(s: XState, up := 1.0) -> Array:
+	var vg: Dictionary = table().v10.generic
+	var diff := "xunchang"
+	if s != null and s.flags.get("tianqi") is Dictionary:
+		diff = str(s.flags.tianqi.get("difficulty", "xunchang"))
+	var t := _dungeon_tier_t(s, up)
+	var wild_epic := float(vg.get("f26_30_wild_epic", 0.28))
+	var king_epic := float(vg.get("f26_30_king_epic", 0.26))
+	var wild_imm := float(vg.get("f26_30_wild_imm", {}).get(diff, vg.get("f26_30_wild_imm", {}).get("xunchang", 0.13)))
+	var king_imm := float(vg.get("f26_30_king_imm", {}).get(diff, vg.get("f26_30_king_imm", {}).get("xunchang", 0.193)))
+	var epic := lerpf(wild_epic, king_epic, t)
+	var imm := lerpf(wild_imm, king_imm, t)
+	var leg := maxf(0.0, 1.0 - epic - imm)
+	return [epic, leg, imm]
+
+
+## 品质档：r 是 0～1 随机数；up 是高一档、高两档权重的倍数（C2：1～25 层走 f1_25_weights 仍乘 up，26～30 层按五档不朽占比与副本四档插值）
+static func roll_grade(floor_no: int, r: float, up := 1.0, s: XState = null) -> int:
+	var st: XState = s if s != null else XState.current
 	var g: Dictionary = table().get("generic", {})
+	if pool_slot_on(st):
+		var vg: Dictionary = table().v10.generic
+		var gate_v10 := gate_grade(floor_no)
+		var top_v10 := int(g.get("top_grade", 5))
+		if floor_no >= int(vg.get("f26_30_from", 26)):
+			var probs := f26_30_probs(st, up)
+			if r < float(probs[0]):
+				return clampi(gate_v10 - 1, 0, top_v10)
+			if r < float(probs[0]) + float(probs[1]):
+				return clampi(gate_v10, 0, top_v10)
+			return clampi(gate_v10 + 1, 0, top_v10)
+		var w1: Array = (vg.get("f1_25_weights", [28, 57, 12, 3]) as Array).duplicate()
+		for i in range(2, w1.size()):
+			w1[i] = float(w1[i]) * up
+		var total1 := 0.0
+		for x in w1:
+			total1 += float(x)
+		var acc1 := 0.0
+		var pick1 := w1.size() - 1
+		for i in w1.size():
+			acc1 += float(w1[i])
+			if r * total1 < acc1:
+				pick1 = i
+				break
+		return clampi(gate_v10 - 1 + pick1, 0, top_v10)
 	var w: Array = (g.get("quality_weights", [30, 55, 12, 3]) as Array).duplicate()
 	for i in range(2, w.size()):
 		w[i] = float(w[i]) * up
@@ -523,6 +635,11 @@ static func pool(grade: int) -> Array:
 			if not _pool.has(gr):
 				_pool[gr] = []
 			_pool[gr].append([int(r[0]), int(r[1]), int(rec.get("meta", {}).get("req_level", 0))])
+	if _pool_slot_v10():
+		var key := "%d:%d" % [1 if RARE_KEEP else 0, grade]
+		if not _pool_v10.has(key):
+			_pool_v10[key] = (_pool.get(grade, []) as Array).filter(func(x): return not is_pool_rare(int(x[0]), int(x[1])))
+		return _pool_v10[key]
 	if not RARE_KEEP:
 		return _pool.get(grade, [])
 	if not _pool_common.has(grade):
@@ -550,6 +667,42 @@ static func _note_rate(key: String, p: float) -> void:
 	_best_rate[key] = maxf(float(_best_rate.get(key, 0.0)), p)
 
 
+## T830-C2：这件装备在全部敌人掉落表里的非必掉（raw < 1.0）最高概率（仅含必掉行或未出现返回 0）
+static func best_non_sure_rate(kind: int, id: int) -> float:
+	if _best_non_sure_rate.is_empty():
+		var enemies = XDB.table("Enemies")
+		for e in (enemies if enemies is Array else []):
+			if not e is Dictionary:
+				continue
+			for d in e.get("dropItems", []):
+				if int(d.get("kind", 0)) in [2, 3] and float(d.get("denominator", 0)) > 0:
+					var p := 1.0 / float(d.denominator)
+					if p < 1.0:
+						var k := "%d:%d" % [int(d.kind), int(d.dataId)]
+						_best_non_sure_rate[k] = maxf(float(_best_non_sure_rate.get(k, 0.0)), p)
+			for x in XBattleLogic._extra_drops(e):
+				if int(x.kind) in [2, 3]:
+					var p := float(x.rate)
+					if p < 1.0:
+						var k := "%d:%d" % [int(x.kind), int(x.id)]
+						_best_non_sure_rate[k] = maxf(float(_best_non_sure_rate.get(k, 0.0)), p)
+	return float(_best_non_sure_rate.get("%d:%d" % [kind, id], 0.0))
+
+
+## T830-C2：是否移出通用池与删栏重抽池（保持 rare_gear 原样不动）。开关关着时回退为 rare_gear
+static func is_pool_rare(kind: int, id: int) -> bool:
+	if kind < 2:
+		return false
+	if not _pool_slot_v10():
+		return rare_gear(kind, id)
+	if kind == 2 and XTianqiWeaponRework.retired("weapon", id):
+		return true
+	if rare_gear(kind, id):
+		return true
+	var cut := float(table().v10.generic.get("pool_rare_below", 0.002))
+	return best_non_sure_rate(kind, id) < cut - 1e-12
+
+
 ## 低档稀有装备：精良及以下、原版最高掉率低于 generic.rare_below（RARE_KEEP 关着时都不算）
 static func rare_gear(kind: int, id: int) -> bool:
 	if not RARE_KEEP or kind < 2:
@@ -559,6 +712,79 @@ static func rare_gear(kind: int, id: int) -> bool:
 	if p <= 0.0 or p >= float(g.get("rare_below", 0.0)):
 		return false
 	return XQuality.grade(XDB.rec("Weapons" if kind == 2 else "Armors", id)) <= int(g.get("table_cut_grade", 2))
+
+
+static func _slot_of(row: Array) -> int:
+	if int(row[0]) == 2:
+		return 1
+	return int(XDB.rec("Armors", int(row[1])).get("etypeId", 0))
+
+
+## T830-C2：10 栏部位均衡与两步防重复规则（返回 {slots, weights, cands, total}，带开关态缓存）
+static func slot_candidates(floor_no: int, grade: int) -> Dictionary:
+	var key := "%d:%d:%d:%d" % [1 if _pool_slot_v10() else 0, 1 if RARE_KEEP else 0, floor_no, grade]
+	if _slot_cache.has(key):
+		return _slot_cache[key]
+	var g: Dictionary = table().get("generic", {})
+	var vg: Dictionary = table().get("v10", {}).get("generic", {})
+	var lv := level_of(floor_no)
+	var window := int(g.get("level_window", 15))
+	var min_cands := maxi(1, int(vg.get("min_slot_cands", 3)))
+	var w_map: Dictionary = vg.get("slot_weights_10", {})
+	var all: Array = pool(grade)
+	var by_slot_in := {}
+	var by_slot_below := {}
+	for s_id in REG_SLOTS_10:
+		by_slot_in[s_id] = []
+		by_slot_below[s_id] = []
+	for x in all:
+		var et := _slot_of(x)
+		if not by_slot_in.has(et):
+			continue
+		var rlv := int(x[2])
+		if rlv > lv:
+			continue
+		if rlv >= lv - window:
+			(by_slot_in[et] as Array).append(x)
+		else:
+			(by_slot_below[et] as Array).append(x)
+	var slots := []
+	var weights := []
+	var cands := {}
+	var total := 0.0
+	for s_id in REG_SLOTS_10:
+		var list: Array = (by_slot_in[s_id] as Array).duplicate()
+		if list.size() < min_cands:
+			var below: Array = by_slot_below[s_id]
+			if not below.is_empty():
+				below.sort_custom(func(a, b):
+					if int(a[2]) != int(b[2]):
+						return int(a[2]) > int(b[2])
+					if int(a[0]) != int(b[0]):
+						return int(a[0]) < int(b[0])
+					return int(a[1]) < int(b[1]))
+				var need := min_cands - list.size()
+				if below.size() <= need:
+					list.append_array(below)
+				else:
+					var cut_lv := int(below[need - 1][2])
+					for item_row in below:
+						if int(item_row[2]) >= cut_lv:
+							list.append(item_row)
+						else:
+							break
+		cands[s_id] = list
+		var c_eff := list.size()
+		if c_eff > 0:
+			var w_base := float(w_map.get(str(s_id), 0))
+			var w_eff := w_base * (float(mini(c_eff, min_cands)) / float(min_cands))
+			if w_eff > 0.0:
+				slots.append(s_id)
+				weights.append(w_eff)
+				total += w_eff
+	var res := {"slots": slots, "weights": weights, "cands": cands, "total": total}
+	_slot_cache[key] = res
+	return res
 
 
 ## 有人能穿这一件（按栏位、类型、专属判，等级也算）
@@ -574,9 +800,44 @@ static func _wearable(s: XState, row: Array, members: Array) -> bool:
 	return false
 
 
-## 挑一件：品质档 grade（池空就往下一档），等级不超过这一层、尽量贴近。r1 决定要不要偏向能穿的，r2 挑哪一件。没得挑返回 {}
-static func pick(s: XState, floor_no: int, grade: int, members: Array, r1: float, r2: float) -> Dictionary:
+## 挑一件：品质档 grade（池空就往下一档），等级不超过这一层、尽量贴近。r1 决定要不要偏向能穿的，r2 挑哪一件；C2 开着时先按 r_slot 抽 10 栏部位，再在部位内做能穿偏向。没得挑返回 {}
+static func pick(s: XState, floor_no: int, grade: int, members: Array, r1: float, r2: float, r_slot := -1.0) -> Dictionary:
 	var g: Dictionary = table().get("generic", {})
+	if pool_slot_on(s):
+		var gr_v10 := grade
+		while gr_v10 >= 0:
+			var sc := slot_candidates(floor_no, gr_v10)
+			var total := float(sc.total)
+			if total > 0.0:
+				var slots: Array = sc.slots
+				var weights: Array = sc.weights
+				var rs := r_slot if r_slot >= 0.0 else r2
+				var target := clampf(rs, 0.0, 0.9999999) * total
+				var acc := 0.0
+				var pick_idx := slots.size() - 1
+				var prev_acc := 0.0
+				for i in slots.size():
+					var w := float(weights[i])
+					if target < acc + w:
+						pick_idx = i
+						prev_acc = acc
+						break
+					acc += w
+					prev_acc = acc - w
+				var chosen_slot := int(slots[pick_idx])
+				var local_r2 := r2
+				if r_slot < 0.0:
+					var w_chosen := maxf(1e-9, float(weights[pick_idx]))
+					local_r2 = clampf((target - prev_acc) / w_chosen, 0.0, 0.9999999)
+				var cands_v10: Array = sc.cands[chosen_slot]
+				if r1 < float(g.get("smart_share", 0.6)) and not members.is_empty():
+					var smart_v10: Array = cands_v10.filter(func(x): return _wearable(s, x, members))
+					if not smart_v10.is_empty():
+						cands_v10 = smart_v10
+				var row_v10: Array = cands_v10[clampi(floori(local_r2 * cands_v10.size()), 0, cands_v10.size() - 1)]
+				return {"kind": int(row_v10[0]), "id": int(row_v10[1]), "generic": true}
+			gr_v10 -= 1
+		return {}
 	var lv := level_of(floor_no)
 	var window := int(g.get("level_window", 15))
 	var gr := grade
@@ -623,10 +884,11 @@ static func roll(s: XState, members: Array, roll_fn: Callable, troop_id := 0) ->
 	var out := []
 	if not generic_on(s):
 		return out
+	var use_v10 := pool_slot_on(s)
 	var fixed = guardian_grades(s, troop_id) if troop_id > 0 else null
 	if fixed is Array:
 		for gr in fixed[1]:
-			var d := pick(s, int(fixed[0]), int(gr), members, float(roll_fn.call()), float(roll_fn.call()))
+			var d := pick(s, int(fixed[0]), int(gr), members, float(roll_fn.call()), float(roll_fn.call()), float(roll_fn.call()) if use_v10 else -1.0)
 			if not d.is_empty():
 				out.append(d)
 		return out
@@ -639,7 +901,7 @@ static func roll(s: XState, members: Array, roll_fn: Callable, troop_id := 0) ->
 		count += 1
 	var up := dungeon_up(s)
 	for i in count:
-		var d := pick(s, floor_no, roll_grade(floor_no, float(roll_fn.call()), up), members, float(roll_fn.call()), float(roll_fn.call()))
+		var d := pick(s, floor_no, roll_grade(floor_no, float(roll_fn.call()), up, s), members, float(roll_fn.call()), float(roll_fn.call()), float(roll_fn.call()) if use_v10 else -1.0)
 		if not d.is_empty():
 			out.append(d)
 	return out

@@ -4777,7 +4777,7 @@ func drop_chances(e: XEnemy, all_rows := false) -> Array:
 	var tq_mults: Array = XTianqiDrop.row_mults(state, XTianqiDrop._members(self)) if sig else []  # T830-C1：材料、装备各用各的倍率
 	var tq_rates: Array = [XTianqiDrop.table_rate(self, 1) * famine, XTianqiDrop.table_rate(self, 2) * famine] if tq_drop and not sig else []
 	for drop: Dictionary in di:
-		if int(drop.kind) > 0 and float(drop.denominator) > 0 and (all_rows or XTianqiDrop.keeps_row(state, int(drop.kind), int(drop.dataId))):  # 天启篇：精良及以下的装备交给通用掉落
+		if int(drop.kind) > 0 and float(drop.denominator) > 0 and (all_rows or XTianqiDrop.keeps_row(state, int(drop.kind), int(drop.dataId), 1.0 / float(drop.denominator))):  # 天启篇：精良及以下的装备交给通用掉落；C2 过滤 <0.003 删栏防具
 			if not tq_rates.is_empty():
 				rate = XTianqiDrop.row_mult(tq_rates, int(drop.kind))
 			var row := {"kind": int(drop.kind), "id": int(drop.dataId), "chance": rate / float(drop.denominator), "extra": false}
@@ -4788,14 +4788,14 @@ func drop_chances(e: XEnemy, all_rows := false) -> Array:
 					row["xmas_sure"] = true  # 数据上的必掉：不放大、4 件多掷不掷它
 			if sig:
 				row.chance = minf(1.0, XTianqiDrop.signature_base(int(drop.kind), int(drop.dataId), 1.0 / float(drop.denominator), e.enemy_id) * (XTianqiDrop.row_mult(tq_mults, int(drop.kind)) * famine))
-				if XTianqiDrop.fine_row(int(drop.kind), 1.0 / float(drop.denominator)):
+				if XTianqiDrop.fine_row(int(drop.kind), 1.0 / float(drop.denominator), int(drop.dataId)):
 					row["fine"] = true
 				row["sig"] = "%d:%d:%d" % [e.enemy_id, int(drop.kind), int(drop.dataId)]
 			out.append(row)
 	var extras := _extra_drops(e.data())
 	extras.append_array(XTianqiSuitEnd.drop_rows(state, e.enemy_id).map(func(x): return {"kind": x.kind, "id": x.id, "rate": x.rate}))  # T762：火语套装挂 20 层火系怪（天启篇）
 	for extra in extras:
-		if all_rows or XTianqiDrop.keeps_row(state, int(extra.kind), int(extra.id)):
+		if all_rows or XTianqiDrop.keeps_row(state, int(extra.kind), int(extra.id), float(extra.rate)):
 			if not tq_rates.is_empty():
 				rate = XTianqiDrop.row_mult(tq_rates, int(extra.kind))
 			var row := {"kind": extra.kind, "id": extra.id, "chance": extra.rate * rate, "extra": true}
@@ -4806,7 +4806,7 @@ func drop_chances(e: XEnemy, all_rows := false) -> Array:
 					row["xmas_sure"] = true
 			if sig:
 				row.chance = minf(1.0, XTianqiDrop.signature_base(int(extra.kind), int(extra.id), float(extra.rate), e.enemy_id) * (XTianqiDrop.row_mult(tq_mults, int(extra.kind)) * famine))
-				if XTianqiDrop.fine_row(int(extra.kind), float(extra.rate)):
+				if XTianqiDrop.fine_row(int(extra.kind), float(extra.rate), int(extra.id)):
 					row["fine"] = true
 				row["sig"] = "%d:%d:%d" % [e.enemy_id, int(extra.kind), int(extra.id)]
 			out.append(row)

@@ -107,9 +107,13 @@ func _difficulty() -> void:
 func _generic() -> void:
 	var s := _tianqi_state()
 	_check("gate_by_floor", [1, 5, 6, 11, 12, 18, 19, 25, 26, 30].map(XTianqiDrop.gate_grade) == [0, 0, 1, 1, 2, 2, 3, 3, 4, 4], [1, 5, 6, 11, 12, 18, 19, 25, 26, 30].map(XTianqiDrop.gate_grade))
-	# 品质权重 30／55／12／3：门槛 2（12 层）时 → 1、2、3、4
+	# 品质权重：T830-C2 起 1～25 层为 [28, 57, 12, 3]，关掉回旧 [30, 55, 12, 3]；门槛 2（12 层）时 → 1、2、3、4
+	_check("grade_weights_v10", [0.0, 0.27, 0.29, 0.84, 0.86, 0.96, 0.98, 0.999].map(func(r): return XTianqiDrop.roll_grade(12, r)) == [1, 1, 2, 2, 3, 3, 4, 4],
+		[0.0, 0.27, 0.29, 0.84, 0.86, 0.96, 0.98, 0.999].map(func(r): return XTianqiDrop.roll_grade(12, r)))
+	XTianqiDrop.POOL_AND_SLOT_V10 = false
 	_check("grade_weights", [0.0, 0.29, 0.31, 0.84, 0.86, 0.96, 0.98, 0.999].map(func(r): return XTianqiDrop.roll_grade(12, r)) == [1, 1, 2, 2, 3, 3, 4, 4],
 		[0.0, 0.29, 0.31, 0.84, 0.86, 0.96, 0.98, 0.999].map(func(r): return XTianqiDrop.roll_grade(12, r)))
+	XTianqiDrop.POOL_AND_SLOT_V10 = true
 	_check("grade_floor_clamped", XTianqiDrop.roll_grade(1, 0.0) == 0 and XTianqiDrop.roll_grade(1, 0.999) == 2, XTianqiDrop.roll_grade(1, 0.999))
 	_check("grade_top_clamped", XTianqiDrop.roll_grade(30, 0.999) == 5 and XTianqiDrop.roll_grade(30, 0.9) == 5, XTianqiDrop.roll_grade(30, 0.999))
 	_check("pieces", _near(XTianqiDrop.pieces(s, 2, []), 0.9) and _near(XTianqiDrop.pieces(s, 1, []), 1.8), [XTianqiDrop.pieces(s, 2, []), XTianqiDrop.pieces(s, 1, [])])
@@ -190,11 +194,14 @@ func _rare_gear() -> void:
 	_check("rare_not_reroll_sub", subs.is_empty() and not XTianqiGear.reroll_pool(XDB.rec("Armors", 7997)).is_empty(), subs)
 	# 品质显示（T112，D160）：天启篇的低档稀有坐骑显示不朽，数据与逻辑品质不动
 	_rare_show(s)
-	# 回退：RARE_KEEP 关掉回旧池
+	# 回退：RARE_KEEP 关掉回旧池（C2 开着时 is_pool_rare 仍拦 <0.002，关掉 C2 后回到旧池）
 	XTianqiDrop.RARE_KEEP = false
+	var c2_still_out: bool = not XTianqiDrop.pool(0).any(func(r): return int(r[0]) == 3 and int(r[1]) == 7997)
+	XTianqiDrop.POOL_AND_SLOT_V10 = false
 	var back: bool = XTianqiDrop.pool(0).any(func(r): return int(r[0]) == 3 and int(r[1]) == 7997) and not XTianqiDrop.keeps_row(s, 3, 7997)
+	XTianqiDrop.POOL_AND_SLOT_V10 = true
 	XTianqiDrop.RARE_KEEP = true
-	_check("rare_switch_off_restores", back)
+	_check("rare_switch_off_restores", back and c2_still_out, [back, c2_still_out])
 
 
 ## T112：光明独角兽、嘶风逐日驹、白马·洪荒（rare_gear 且坐骑栏）在天启篇显示「不朽」；西游档、别的坐骑、属性、逻辑品质都不变

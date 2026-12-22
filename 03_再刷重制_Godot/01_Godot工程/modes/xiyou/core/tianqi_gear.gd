@@ -270,7 +270,7 @@ static func reroll_pool(rec: Dictionary, pool = null) -> Array:
 	var out := []
 	for r in (pool if pool is Array else drop_pool()):
 		var other := XDB.rec("Weapons" if int(r[0]) == 2 else "Armors", int(r[1]))
-		if _reroll_ok(int(r[0]), other) and drop_group(other) == want and not XTianqiDrop.rare_gear(int(r[0]), int(r[1])):  # T099：低档稀有装备不当替补
+		if _reroll_ok(int(r[0]), other) and drop_group(other) == want and not XTianqiDrop.is_pool_rare(int(r[0]), int(r[1])):  # T099／T830-C2：稀有件不当替补
 			out.append(r)
 	return out
 
@@ -279,11 +279,14 @@ static func reroll_pool(rec: Dictionary, pool = null) -> Array:
 static func reroll_drops(drops: Array, roll: Callable, pool = null) -> Array:
 	if not CLEAN_DELETED or not on():
 		return drops
+	var cut := XTianqiDrop.reroll_cut_raw()
 	var out := []
 	for d in drops:
 		if int(d.get("kind", 0)) != 3 or not deleted_armor(int(d.id)):
 			out.append(d)
 			continue
+		if cut > 0.0 and d.has("raw") and float(d.raw) < cut - 1e-12:
+			continue  # T830-C2：raw < 0.003 的删除栏位防具直接过滤不掉
 		var cands := reroll_pool(XDB.rec("Armors", int(d.id)), pool)
 		if cands.is_empty():
 			continue

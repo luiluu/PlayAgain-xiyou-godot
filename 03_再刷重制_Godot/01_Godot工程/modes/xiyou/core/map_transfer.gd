@@ -167,7 +167,7 @@ static func drops(s: XState, enemy: Dictionary, rate_base := -1.0) -> Array:
 		var rate := minf(XPower.js_round((1.0 / float(d.denominator)) * base * (xm if XXmasRewards.row_rolls(float(d.denominator)) else 1.0) * 100000.0) / 1000.0, 100.0)
 		var fails := 0
 		if tq_sig:  # 天启篇招牌掉落：面板概率（递增概率的长期平均）、连着没出几次；交给通用掉落的行不列
-			if not XTianqiDrop.keeps_row(s, kind, int(d.dataId)):
+			if not XTianqiDrop.keeps_row(s, kind, int(d.dataId), 1.0 / float(d.denominator)):
 				continue
 			rate = minf(XPower.js_round(XTianqiDrop.signature_base(kind, int(d.dataId), 1.0 / float(d.denominator), int(enemy.get("id", -1))) * XTianqiDrop.row_mult(tq_mults, kind) * 100000.0) / 1000.0, 100.0)
 			if float(d.denominator) <= 1.0 and XTianqiDrop.sure_medal(kind, int(d.dataId), int(enemy.get("id", -1))):

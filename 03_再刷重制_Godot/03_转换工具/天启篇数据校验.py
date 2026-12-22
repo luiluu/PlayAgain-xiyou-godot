@@ -4302,10 +4302,11 @@ def drop_table_rules(t: dict, db_dir: Path = None) -> list:
     v = t.get('v10')
     check('v10', isinstance(v, dict), '要是对象')
     if isinstance(v, dict):
-        known = {'_note', 'bonus', 'diff_mult', 'item_no_floor_max', 'prd_fine_snap'}
+        known = {'_note', 'bonus', 'diff_mult', 'item_no_floor_max', 'item_floor_keep_ids', 'prd_fine_snap', 'generic'}
         check('v10 的键', set(v) <= known, '不认识：%r' % sorted(set(v) - known))
         vb = v.get('bonus', {})
         vb = vb if isinstance(vb, dict) else {}
+        check('v10.bonus 的键', set(vb) <= {'k', 'eff_cap'}, '不认识：%r' % sorted(set(vb) - {'k', 'eff_cap'}))
         check('v10.bonus.k', _in(vb.get('k'), 1, 100000), '要是正数：%r' % vb.get('k'))
         check('v10.bonus.eff_cap', _in(vb.get('eff_cap'), 1, 1000) and _num(vb.get('k')) and vb['eff_cap'] < vb['k'],
               '要是正数且小于 k（不然永远到不了顶）：%r' % vb.get('eff_cap'))
@@ -4318,7 +4319,58 @@ def drop_table_rules(t: dict, db_dir: Path = None) -> list:
             check('v10.diff_mult 顺序', seq == sorted(seq), '难度越高不能越低：%r' % (seq,))
         nf = v.get('item_no_floor_max')
         check('v10.item_no_floor_max', _in(nf, 0, 1) and nf > 0 and _num(s.get('item_floor')) and nf <= s['item_floor'], '要在 (0, signature.item_floor]：%r' % (nf,))
+        fk = v.get('item_floor_keep_ids')
+        fk_ok = isinstance(fk, list) and all(_is_int(x) and x > 0 for x in fk) and len(set(fk)) == len(fk)
+        check('v10.item_floor_keep_ids', fk_ok, '要是不重复的正整数道具号列表：%r' % (fk,))
+        if fk_ok:
+            item_ids_v10 = _db_ids('Items.json', db_dir)
+            for iid in fk:
+                _need_ref(bad, 'v10.item_floor_keep_ids', item_ids_v10, iid)
         check('v10.prd_fine_snap', _in(v.get('prd_fine_snap'), 0, 0.001) and v.get('prd_fine_snap') > 0, '要在 (0, 0.001]：%r' % v.get('prd_fine_snap'))
+        vg = v.get('generic')
+        check('v10.generic', isinstance(vg, dict), '要是对象')
+        if isinstance(vg, dict):
+            g_known = {
+                'pool_rare_below', 'f1_25_weights', 'f26_30_from',
+                'f26_30_wild_epic', 'f26_30_king_epic',
+                'f26_30_wild_imm', 'f26_30_king_imm', 'f26_30_tier_t',
+                'slot_weights_10', 'min_slot_cands', 'reroll_cut_raw',
+            }
+            check('v10.generic 的键', set(vg) <= g_known, '不认识：%r' % sorted(set(vg) - g_known))
+            check('v10.generic.pool_rare_below', _in(vg.get('pool_rare_below'), 0, 1) and vg.get('pool_rare_below') > 0,
+                  '要在 (0,1]：%r' % vg.get('pool_rare_below'))
+            fw = vg.get('f1_25_weights')
+            check('v10.generic.f1_25_weights', isinstance(fw, list) and len(fw) == 4 and all(_is_int(x) and x >= 0 for x in fw) and sum(fw) == 100,
+                  '要是 4 个非负整数且和为 100：%r' % (fw,))
+            check('v10.generic.f26_30_from', _is_int(vg.get('f26_30_from')) and 1 <= vg.get('f26_30_from') <= K5_FLOOR_MAX,
+                  '要是 1～%d 的整数：%r' % (K5_FLOOR_MAX, vg.get('f26_30_from')))
+            we = vg.get('f26_30_wild_epic')
+            ke = vg.get('f26_30_king_epic')
+            check('v10.generic.f26_30_wild_epic', _in(we, 0, 1), '要在 0～1：%r' % (we,))
+            check('v10.generic.f26_30_king_epic', _in(ke, 0, 1), '要在 0～1：%r' % (ke,))
+            wi = vg.get('f26_30_wild_imm')
+            ki = vg.get('f26_30_king_imm')
+            wi_ok = isinstance(wi, dict) and set(wi) == set(K5_DIFFS) and all(_in(x, 0, 1) and x > 0 for x in wi.values())
+            ki_ok = isinstance(ki, dict) and set(ki) == set(K5_DIFFS) and all(_in(x, 0, 1) and x > 0 for x in ki.values())
+            check('v10.generic.f26_30_wild_imm', wi_ok, '要五档都有且在 (0,1]：%r' % (wi,))
+            check('v10.generic.f26_30_king_imm', ki_ok, '要五档都有且在 (0,1]：%r' % (ki,))
+            if wi_ok and _in(we, 0, 1):
+                check('v10.generic.f26_30_wild_imm 上界', all(we + wi[d] < 1.0 for d in K5_DIFFS), '史诗＋不朽不能 ≥1')
+            if ki_ok and _in(ke, 0, 1):
+                check('v10.generic.f26_30_king_imm 上界', all(ke + ki[d] < 1.0 for d in K5_DIFFS), '史诗＋不朽不能 ≥1')
+            if wi_ok and ki_ok:
+                check('v10.generic 王者不朽不低于野外', all(ki[d] >= wi[d] for d in K5_DIFFS), '王者不朽占比不能低于野外')
+            tt = vg.get('f26_30_tier_t')
+            check('v10.generic.f26_30_tier_t', isinstance(tt, list) and len(tt) == 4 and all(_in(x, 0, 1) for x in tt)
+                  and tt == sorted(tt) and tt[0] == 0 and tt[-1] == 1, '要是四档递增插值 [0,…,1]：%r' % (tt,))
+            sw = vg.get('slot_weights_10')
+            reg10 = {'1', '2', '3', '4', '5', '6', '7', '8', '9', '10'}
+            sw_ok = isinstance(sw, dict) and set(sw) == reg10 and all(_is_int(x) and x > 0 for x in sw.values()) and sum(sw.values()) == 100
+            check('v10.generic.slot_weights_10', sw_ok, '要是 10 个常规栏位（1～10）的正整数权重且和为 100：%r' % (sw,))
+            check('v10.generic.min_slot_cands', _is_int(vg.get('min_slot_cands')) and 1 <= vg.get('min_slot_cands') <= 20,
+                  '要是 1～20 的整数：%r' % vg.get('min_slot_cands'))
+            check('v10.generic.reroll_cut_raw', _in(vg.get('reroll_cut_raw'), 0, 1) and vg.get('reroll_cut_raw') > 0,
+                  '要在 (0,1]：%r' % vg.get('reroll_cut_raw'))
     od = t.get('orb_drop', {})
     check('orb_drop', isinstance(od, dict), '要是对象')
     if isinstance(od, dict):

@@ -1417,19 +1417,31 @@ class K5SixTables(unittest.TestCase):
         self.has(chk.drop_table_rules(t), 'ranks对weights')
 
     def test_drop_v10(self):
-        """T830-C1：v10 段的曲线、难度倍率、托底分界、精细取整。"""
+        """T830-C1/C2 + D482：v10 段的曲线、难度倍率、托底分界、白名单、精细取整、C2 通用池与部位权重。"""
         def bad(word, fn):
             t = self.load('drop_table.json')
             fn(t['v10'])
             self.has(chk.drop_table_rules(t), word)
+        bad('v10.bonus 的键', lambda v: v['bonus'].update(extra=1))
         bad('v10.bonus.k', lambda v: v['bonus'].update(k=0))
         bad('v10.bonus.eff_cap', lambda v: v['bonus'].update(eff_cap=155))
         bad('不比旧曲线高', lambda v: v['bonus'].update(k=201))
         bad('v10.diff_mult', lambda v: v['diff_mult'].pop('jiusi'))
         bad('v10.diff_mult 顺序', lambda v: v['diff_mult'].update(zhengdao=1.2))
         bad('v10.item_no_floor_max', lambda v: v.update(item_no_floor_max=0.01))
+        bad('v10.item_floor_keep_ids', lambda v: v.update(item_floor_keep_ids=[661, 661]))
         bad('v10.prd_fine_snap', lambda v: v.update(prd_fine_snap=0))
         bad('v10 的键', lambda v: v.update(nope=1))
+        bad('v10.generic', lambda v: v.pop('generic'))
+        bad('v10.generic 的键', lambda v: v['generic'].update(nope=1))
+        bad('v10.generic.pool_rare_below', lambda v: v['generic'].update(pool_rare_below=0))
+        bad('v10.generic.f1_25_weights', lambda v: v['generic'].update(f1_25_weights=[30, 50, 10, 5]))
+        bad('v10.generic.f26_30_wild_imm', lambda v: v['generic']['f26_30_wild_imm'].pop('jiusi'))
+        bad('王者不朽不低于野外', lambda v: v['generic']['f26_30_king_imm'].update(xunchang=0.10))
+        bad('v10.generic.f26_30_tier_t', lambda v: v['generic'].update(f26_30_tier_t=[0.0, 0.5, 0.3, 1.0]))
+        bad('v10.generic.slot_weights_10', lambda v: v['generic']['slot_weights_10'].update({'1': 20}))
+        bad('v10.generic.min_slot_cands', lambda v: v['generic'].update(min_slot_cands=0))
+        bad('v10.generic.reroll_cut_raw', lambda v: v['generic'].update(reroll_cut_raw=0))
         t = self.load('drop_table.json')
         del t['v10']
         self.has(chk.drop_table_rules(t), 'v10')

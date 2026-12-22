@@ -14,6 +14,8 @@ const BONUSES := [0.0, 75.0, 100.0, 133.0, 206.0, 300.0]
 const OLD_DIFF := {"xunchang": 1.0, "jianxian": 1.1, "jiusi": 1.3, "lianyu": 1.5, "zhengdao": 1.8}
 const NEW_DIFF := {"xunchang": 1.0, "jianxian": 1.1, "jiusi": 1.18, "lianyu": 1.26, "zhengdao": 1.35}
 const OLD_RANGE := {3: [0.03, 0.1], 4: [0.02, 0.06], 5: [0.01, 0.03], 6: [0.005, 0.02]}
+## D482（Kyo 12-22）：11 种无其他来源的 ≤0.05% 材料恢复 0.5% 托底
+const D482_KEEP := [661, 736, 737, 738, 739, 743, 1766, 1767, 1768, 1769, 1770]
 
 var results: Array = []
 var kit: Kit
@@ -90,12 +92,22 @@ func _old_base(r: Array) -> float:
 	return clampf(raw, OLD_RANGE[g][0], OLD_RANGE[g][1])
 
 
-func _low(r: Array) -> bool:
+func _low_raw(r: Array) -> bool:
 	return int(r[1]) == 1 and float(r[3]) <= 0.0005 + 1e-12
 
 
+func _low(r: Array) -> bool:
+	if not _low_raw(r):
+		return false
+	return not (XTianqiDrop.ITEM_FLOOR_KEEP_V10 and D482_KEEP.has(int(r[2])))
+
+
 func _new_base(r: Array) -> float:
-	return float(r[3]) * 0.2 if _low(r) else _old_base(r)
+	if _low(r):
+		return float(r[3]) * 0.2
+	if int(r[1]) == 3 and float(r[3]) < 1.0 and XTianqiDrop.POOL_AND_SLOT_V10 and XTianqiDrop.REDESIGN_V10 and XTianqiGear.CLEAN_DELETED and XTianqiGear.deleted_armor(int(r[2])):
+		return 0.0 if float(r[3]) < 0.003 - 1e-12 else minf(1.0, float(r[3]) * 0.2)
+	return _old_base(r)
 
 
 func _collect() -> void:
@@ -109,7 +121,8 @@ func _collect() -> void:
 		for x in XBattleLogic._extra_drops(e):
 			rows.append([int(e.id), int(x.kind), int(x.id), float(x.rate)])
 	var mats := rows.filter(func(r): return int(r[1]) == 1)
-	_check("row_counts", mats.size() == 2359 and mats.filter(_low).size() == 249, [mats.size(), mats.filter(_low).size(), rows.size()])
+	_check("row_counts", mats.size() == 2359 and mats.filter(_low_raw).size() == 249 and mats.filter(_low).size() == 222,
+		[mats.size(), mats.filter(_low_raw).size(), mats.filter(_low).size(), rows.size()])
 
 
 ## 出战第一人学寻宝猎人被动（509，没被技能重构定过，走落档表）：把落档表改成一档，全队加成合计就正好是 b。真实来源照常走 party_bonus
@@ -172,7 +185,8 @@ func _all_rows() -> void:
 					seen.gear += 1
 					if p > was + 1e-12:
 						bad.easier.append([r, d, b, p, was])
-					if b == 0.0 and d in ["xunchang", "jianxian"] and absf(p - was) > 1e-12:
+					var is_del_plug := int(r[1]) == 3 and float(r[3]) < 1.0 and XTianqiDrop.POOL_AND_SLOT_V10 and XTianqiGear.deleted_armor(int(r[2]))
+					if not is_del_plug and b == 0.0 and d in ["xunchang", "jianxian"] and absf(p - was) > 1e-12:
 						bad.slower0.append([r, d, p, was])
 				if d == DIFFS[0]:
 					prev.append(p)
@@ -180,8 +194,8 @@ func _all_rows() -> void:
 					if p < float(prev[i]) - 1e-12:
 						bad.invert.append([r, d, b, p, prev[i]])
 					prev[i] = p
-	_check("materials_2110_same", seen.same == 2110 * 30 and bad.same.is_empty(), [seen.same, bad.same.slice(0, 5)])
-	_check("materials_249_no_floor", seen.low == 249 * 30 and bad.low.is_empty(), [seen.low, bad.low.slice(0, 5)])
+	_check("materials_2110_same", seen.same == (2110 + 27) * 30 and bad.same.is_empty(), [seen.same, bad.same.slice(0, 5)])
+	_check("materials_249_no_floor", seen.low == 222 * 30 and bad.low.is_empty(), [seen.low, bad.low.slice(0, 5)])
 	_check("gear_never_easier", seen.gear > 0 and bad.easier.is_empty(), [seen.gear, bad.easier.size(), bad.easier.slice(0, 5)])
 	_check("gear_low_diff_zero_bonus_same", bad.slower0.is_empty(), bad.slower0.slice(0, 5))
 	_check("no_difficulty_inversion", bad.invert.is_empty(), [bad.invert.size(), bad.invert.slice(0, 5)])
@@ -364,9 +378,11 @@ func _switches() -> void:
 	_check("redesign_off_mults", XTianqiDrop.drop_diff_mult(s) == 1.8 and _near(XTianqiDrop.effective(133.0), 133.0 * 200.0 / 333.0) and XTianqiDrop.row_mults(s)[0] == XTianqiDrop.row_mults(s)[1])
 	XTianqiDrop.REDESIGN_V10 = true
 	XTianqiDrop.BASE_CURVE_V10 = false
+	XTianqiDrop.POOL_AND_SLOT_V10 = false
 	var r2 := _compare(_entry_rows(lg), old)
 	_check("base_off_all_rows_old", r2[0] > 5000 and r2[1] == 0, r2)
 	XTianqiDrop.BASE_CURVE_V10 = true
+	XTianqiDrop.POOL_AND_SLOT_V10 = true
 	_check("switch_back_same", _entry_rows(lg) == on1 and XTianqiDrop.base_curve_on(s))
 	lg.end_battle(1)
 
