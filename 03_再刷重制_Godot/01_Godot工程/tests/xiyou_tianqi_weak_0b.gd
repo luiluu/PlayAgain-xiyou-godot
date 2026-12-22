@@ -476,6 +476,7 @@ func _permit() -> void:
 			miss.append(m.get_string(1))
 	_check("source_keys_registered", miss.is_empty() and H.SKILL_PERMIT.size() == 22, miss)
 	# 故意漏一个键：报出来，当「否」
+	XTianqiHorsemen.permit_mute = ["t858_missing"]
 	H._skill("t858_missing", "x", 1, 1, 1.0, false)
 	_check("missing_reported", H.permit_missing == ["t858_missing"] and not XTianqiWeakAffix.horsemen_permit("t858_missing", "guide"), H.permit_missing)
 	H.permit_missing.clear()

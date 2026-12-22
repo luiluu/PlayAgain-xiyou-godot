@@ -743,6 +743,7 @@ func _elements() -> void:
 	var lg_b := _logic("war")
 	var kn_b: XEnemy = lg_b.enemies[0]
 	var t_b: XActor = lg_b.actors[0]
+	XTianqiHorsemen.permit_mute = ["probe_f", "probe_t"]  # T858：测试造的假技能，不在登记表里
 	var sk_fire := XTianqiHorsemen._skill("probe_f", "火测试", 1, 1, 1.0, true, 2)
 	var sk_th := XTianqiHorsemen._skill("probe_t", "雷测试", 1, 1, 1.0, true, 5)
 	# 佛祖金身 1375（限时元素免疫状态）：火段应为 0

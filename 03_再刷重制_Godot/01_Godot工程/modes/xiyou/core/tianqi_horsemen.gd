@@ -551,6 +551,7 @@ const MARK_PERMIT := {
 	"sparks": [], "cmd_buff": [], "cmd_down": [],  # 战争线异化
 }
 static var permit_missing := []
+static var permit_mute := []  # 测试用：故意造的假键照记漏登记、不打 ERROR（测试工具见 ERROR 就判红）
 
 
 static func _permit_known(key: String, table: Dictionary) -> bool:
@@ -558,7 +559,8 @@ static func _permit_known(key: String, table: Dictionary) -> bool:
 		return true
 	if not permit_missing.has(key):
 		permit_missing.append(key)
-		push_error("四骑士登记表漏了「%s」（XTianqiHorsemen.SKILL_PERMIT／MARK_PERMIT）" % key)
+		if not permit_mute.has(key):
+			push_error("四骑士登记表漏了「%s」（XTianqiHorsemen.SKILL_PERMIT／MARK_PERMIT）" % key)
 	return false
 
 
