@@ -423,8 +423,12 @@ static func _resist_ops(a: XActor) -> Array:
 	for row in global_bonuses(a):
 		ops.append(_t(row[0], col7, qy, 100, "center", XUI.SYSTEM))
 		# T501 R2 小A 核 P3-4：「伤害压制 50%」比数字长，按 T095 写法放不下时以原中线往两边溢出，不压窄字
-		var vw := maxf(80.0, _tw(str(row[1])) + PAD) if str(row[0]) == XTianqiBase.GAZE_NAME or (str(row[0]) == "全队掉率" and XTianqi.active(XState.current)) else 80.0  # 只动这一行，其余（含西游档）照原版宽度
-		ops.append(_t(row[1], col8 + 40.0 - vw / 2.0, qy, vw, "center", _element_color(_element_index(row[1]))))
+		var vw := maxf(80.0, _tw(str(row[1])) + PAD) if str(row[0]) == XTianqiBase.GAZE_NAME else 80.0  # 只动这一行，其余（含西游档）照原版宽度
+		var vx := col8 + 40.0 - vw / 2.0
+		if str(row[0]) == "全队掉率" and XTianqi.active(XState.current):  # T830-C5：「当前/封顶」比一个百分数长，左沿不动、往右放宽，不压到左边的名字
+			vw = maxf(80.0, _tw(str(row[1])) + PAD)
+			vx = col8
+		ops.append(_t(row[1], vx, qy, vw, "center", _element_color(_element_index(row[1]))))
 		qy += LH
 	return ops
 
