@@ -511,7 +511,7 @@ static func _mastery_ops(a: XActor, window_h: float) -> Array:
 	var weapons := []
 	var armors := []
 	var sys := XDB.system()
-	for t in XTianqiSkills.mastery_traits(a):
+	for t in XTianqiSkills.mastery_traits(a, a.class_data().get("traits", [])):
 		if int(t.code) == 51:
 			weapons.append(str(sys.weaponTypes[int(t.dataId)]))
 		elif int(t.code) == 52:

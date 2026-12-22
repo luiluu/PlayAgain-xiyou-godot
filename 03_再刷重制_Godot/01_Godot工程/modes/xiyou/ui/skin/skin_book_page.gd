@@ -588,7 +588,7 @@ static func actor_info(id: int) -> Dictionary:
 	var tq_head := head_rows_on()
 	var masteries := [[], []]
 	var all_types := [false, false]
-	var type_traits := XTianqiSkills.book_mastery_traits(id, cid)
+	var type_traits := XTianqiSkills.book_mastery_traits(id, cid, cls.get("traits", []))
 	for kk in 2:
 		var ids := []
 		for t in type_traits:

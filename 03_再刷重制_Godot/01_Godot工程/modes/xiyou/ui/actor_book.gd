@@ -404,7 +404,7 @@ static func status_ops(id: int, measure: Callable) -> Array:
 	var mx: float = offsets[2] if raven and not aura_book else 0.0
 	var mw: float = CONTENT_W - mx - 4 if raven else BOX_W
 	var sys: Dictionary = XDB.system()
-	var traits: Array = XTianqiSkills.book_mastery_traits(id, class_id(id))
+	var traits: Array = XTianqiSkills.book_mastery_traits(id, class_id(id), XDB.rec("Classes", class_id(id)).get("traits", []))
 	for kind in [[51, "武器掌握", "weaponTypes"], [52, "防具掌握", "armorTypes"]]:
 		ops.append(_t(kind[1], mx, y, mw, XUI.SYSTEM))
 		y += LH

@@ -881,12 +881,11 @@ static func _floor_hp_gain(node) -> void:
 
 
 ## T838 R1（P2-1）：状态页「掌握」、新旧人物图鉴列的武器／防具类型。启封档在职业特性后面并上角色本体视图里职业没有的（五条悟的法杖），
-## 跟 XActor.can_equip 看的来源一致；西游档原样返回职业特性
-static func mastery_traits(a) -> Array:
-	var out: Array = a.class_data().get("traits", [])
+## 跟 XActor.can_equip 看的来源一致；base＝职业特性，西游档原样返回（首句 return base 供发行空壳规则 2 照搬）
+static func mastery_traits(a, base: Array) -> Array:
 	if not XTextFix.tq_on():
-		return out
-	out = out.duplicate()
+		return base
+	var out := base.duplicate()
 	for t in actor_trait_obj(a, a.data()).get("traits", []):
 		if int(t.code) in [51, 52] and not out.any(func(x): return int(x.code) == int(t.code) and int(x.dataId) == int(t.dataId)):
 			out.append(t)
@@ -894,11 +893,13 @@ static func mastery_traits(a) -> Array:
 
 
 ## 图鉴没有现成角色对象，按号拿一个只用来看特性的
-static func book_mastery_traits(id: int, class_id: int) -> Array:
+static func book_mastery_traits(id: int, class_id: int, base: Array) -> Array:
+	if not XTextFix.tq_on():
+		return base
 	var probe := XActor.new()
 	probe.actor_id = id
 	probe.class_id = class_id
-	return mastery_traits(probe)
+	return mastery_traits(probe, base)
 
 
 ## T411：角色本体（Actors.json）特性清理——actors.<id>.traits_remove [[code, dataId]…] 只在天启篇卡开着时生效，西游档原样返回 base（首句 return base 供发行空壳规则 2 照搬）
