@@ -194,11 +194,11 @@ static func gear_effects(a) -> Array:
 				var key := str(m.get("unique", "")) if str(m.seal) == "mo" else str(m.get("key", ""))
 				for fx in XTianqiQiyinGear.weapon(key).get("effects", []):
 					if str(fx.get("code", "")) != "random_unique":
-						out.append(_tag(zhige_fx(fx) if key == ZHIGE_KEY else fx, "unique:" + key))
+						out.append(_tag(zhige_fx(fx) if zg_mark else fx, "unique:" + key))
 			"engrave":
 				for fx in XTianqiQiyinGear.weapon(str(m.get("key", ""))).get("effects", []):
 					if str(fx.get("code", "")) != "random_unique":
-						out.append(_tag(zhige_fx(fx) if str(m.get("key", "")) == ZHIGE_KEY else fx, "engrave:" + str(m.key)))
+						out.append(_tag(fx, "engrave:" + str(m.key)))
 	return out
 
 

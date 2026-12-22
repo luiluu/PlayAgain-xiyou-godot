@@ -292,10 +292,10 @@ static func describe(item: Dictionary) -> void:
 		var wkey := str(m.get("key", ""))
 		for fx in XTianqiQiyinGear.weapon(wkey).get("effects", []):
 			if str(fx.get("code", "")) != "random_unique":
-				lines.append(str(n.unique) % XTianqiQiyinArt.fx_text(XTianqiQiyinEffects.zhige_fx(fx) if wkey == XTianqiQiyinEffects.ZHIGE_KEY else fx))
+				lines.append(str(n.unique) % XTianqiQiyinArt.fx_text(XTianqiQiyinEffects.zhige_fx(fx) if zg_mark else fx))
 		if str(m.get("unique", "")) != "":
 			for fx in XTianqiQiyinGear.weapon(str(m.unique)).get("effects", []):
-				lines.append(str(n.engraved) % XTianqiQiyinArt.fx_text(XTianqiQiyinEffects.zhige_fx(fx) if str(m.unique) == XTianqiQiyinEffects.ZHIGE_KEY else fx))
+				lines.append(str(n.engraved) % XTianqiQiyinArt.fx_text(fx))
 	for a in m.get("affixes", []):
 		lines.append(affix_line(a))
 	item.description = "\n".join(PackedStringArray(lines))
@@ -305,7 +305,7 @@ static func affix_line(a: Dictionary) -> String:
 	return XTianqiAffixText.entry_line(a, 4)
 
 
-## T838：读档后（XTianqiSave.after_load）把背包里、身上的止戈（含不立文字刻了止戈的）按当前开关重写说明；只启封档，幂等。返回重写了几件
+## T838：读档后（XTianqiSave.after_load）把背包里、身上的止戈按当前开关重写说明；只启封档，幂等。返回重写了几件
 static func refresh_zhige(s: XState) -> int:
 	if s == null or not XTianqi.active(s):
 		return 0
@@ -317,9 +317,7 @@ static func refresh_zhige(s: XState) -> int:
 		if not e is Dictionary:
 			continue
 		var m := XTianqiQiyinEffects.mark_of(e)
-		if str(m.get("kind", "")) != "weapon":
-			continue
-		if str(m.get("key", "")) != XTianqiQiyinEffects.ZHIGE_KEY and str(m.get("unique", "")) != XTianqiQiyinEffects.ZHIGE_KEY:
+		if str(m.get("kind", "")) != "weapon" or str(m.get("seal", "")) != "hong" or str(m.get("key", "")) != XTianqiQiyinEffects.ZHIGE_KEY:
 			continue
 		var before := str(e.get("description", ""))
 		describe(e)

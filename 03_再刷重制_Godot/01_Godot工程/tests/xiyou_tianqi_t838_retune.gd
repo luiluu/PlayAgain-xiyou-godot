@@ -203,6 +203,9 @@ func _zhige() -> void:
 	_check("zhige.on", int(fa.get("hit_count_burst", {}).get("bonus_hits", -1)) == 1 and not fa.has("extra_hits")
 		and int(fa.get("combo_hit_ramp_pct", {}).get("value", -1)) == 1, fa.keys())
 	_check("zhige.other_hong_untouched", int(fb.get("extra_hits", {}).get("value", 0)) == 1 and int(fb.get("combo_hit_ramp_pct", {}).get("value", 0)) == 5, fb.keys())
+	_wear(b, {"kind": "weapon", "seal": "mo", "key": "buliwenzi", "unique": "zhige"})
+	var borrowed := XTianqiQiyinEffects.fold(XTianqiQiyinEffects.gear_effects(b))
+	_check("zhige.borrowed_by_other_weapon_unchanged", int(borrowed.get("hit_count_burst", {}).get("bonus_hits", -1)) == 5)
 	XTianqiQiyinEquip.describe(a.equips[0])
 	var d_on := str(a.equips[0].description)
 	XTianqiQiyinEffects.ZHIGE_T838 = false
