@@ -11,6 +11,8 @@ static var ENABLED := true
 static var REPLACE_LEGACY := true
 static var CLASSIC_ENABLED := true
 static var TIANQI_ENABLED := true
+## T830-C5（D462）：启封档只看 tianqi_data/drop_fx.json 的 v10 段，不和西游表合并取高；false（或掉率重设计总开关关）＝回到两表取高
+static var TIANQI_SEPARATE_RULES := true
 
 const CONFIG_KEY := "rareDropFxMode"
 const MODE_NAMES := ["完整", "柔和去闪", "仅横幅", "关"]
@@ -291,8 +293,11 @@ static func classify(item: Dictionary, s = null, ctx := {}) -> int:
 
 	var key := _item_key(item)
 	var is_tq := s != null and XTianqi.active(s)
-	var classic_tiers: Dictionary = _rules_classic.get("tiers", {})
-	var tq_tiers: Dictionary = _rules_tianqi.get("tiers", {}) if (is_tq and not _rules_tianqi.is_empty()) else {}
+	# 启封独立分档：base 换成启封自己那一段，西游表一个字都不看
+	var separate := is_tq and TIANQI_SEPARATE_RULES and XTianqiDrop.REDESIGN_V10 and _rules_tianqi.get("v10") is Dictionary
+	var base: Dictionary = _rules_tianqi.v10 if separate else _rules_classic
+	var classic_tiers: Dictionary = base.get("tiers", {})
+	var tq_tiers: Dictionary = _rules_tianqi.get("tiers", {}) if (is_tq and not separate and not _rules_tianqi.is_empty()) else {}
 
 	var explicit_tier := -1
 	if classic_tiers.has(key):
@@ -322,11 +327,11 @@ static func classify(item: Dictionary, s = null, ctx := {}) -> int:
 			var amap: Dictionary = _rules_tianqi.get("alien_tiers", {})
 			special_tier = maxi(special_tier, int(amap.get(tq_lvl, 1)))
 		elif rift_lvl != "":
-			var rmap: Dictionary = _rules_classic.get("rift_alien_tiers", {})
+			var rmap: Dictionary = base.get("rift_alien_tiers", {})
 			special_tier = maxi(special_tier, int(rmap.get(rift_lvl, 1)))
 		else:
 			var orig := str(al.get("origin", "mob")).strip_edges()
-			var cmap: Dictionary = _rules_classic.get("classic_alien_tiers", {})
+			var cmap: Dictionary = base.get("classic_alien_tiers", {})
 			special_tier = maxi(special_tier, int(cmap.get(orig, 1)))
 
 	var brk = item.get("breaker", null)
@@ -336,7 +341,7 @@ static func classify(item: Dictionary, s = null, ctx := {}) -> int:
 		special_tier = maxi(special_tier, int(bmap.get(stg, 1)))
 
 	if REPLACE_LEGACY and is_prestige:
-		special_tier = maxi(special_tier, int(_rules_classic.get("prestige_tier", 3)))
+		special_tier = maxi(special_tier, int(base.get("prestige_tier", 3)))
 
 	# 4. 显式名单里已标明的装备以表为准（允许更高档异化／破印／至臻上浮，绝不被品质兜底误抬）
 	if explicit_tier >= 0:
@@ -347,7 +352,7 @@ static func classify(item: Dictionary, s = null, ctx := {}) -> int:
 	# 5. 原版 <dh:N> 装备替换（仅装备且 REPLACE_LEGACY 开启）
 	if REPLACE_LEGACY and has_dh:
 		var dh_str := str(meta["dh"]).strip_edges()
-		var dh_map: Dictionary = _rules_classic.get("dh_tiers", {})
+		var dh_map: Dictionary = base.get("dh_tiers", {})
 		if dh_map.has(dh_str):
 			tier = maxi(tier, int(dh_map[dh_str]))
 		elif dh_str.is_valid_int() and int(dh_str) > 0:
@@ -359,7 +364,7 @@ static func classify(item: Dictionary, s = null, ctx := {}) -> int:
 		if grade >= 6:
 			tier = maxi(tier, 3)
 		elif grade == 5:
-			tier = maxi(tier, 2)
+			tier = maxi(tier, int(base.get("immortal_tier", 2)))  # 启封：普通不朽招牌归第 1 档
 		elif grade == 4:
 			tier = maxi(tier, 1)
 

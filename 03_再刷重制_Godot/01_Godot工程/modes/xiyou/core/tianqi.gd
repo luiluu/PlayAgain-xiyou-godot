@@ -154,6 +154,16 @@ const DRAW_TABLE := {
 	"lianyu": [[_W, 3], [_WS, 3], [_S, 3], [_SU, 5], [_U, 5], [_ALL, 0]],
 	"zhengdao": [[_W, 5], [_WS, 5], [_S, 5], [_U, 5], [_ALL, 0], [_ALL, 0]],
 }
+## T830-C5（D467）：开局 5 人与第 20 层混合通关抽先按权重抽档位、再在档内均匀抽人（高难度更容易见到超强者）；
+## false（或掉率重设计总开关 XTianqiDrop.REDESIGN_V10 关）＝按人头均匀抽
+static var CHAR_WEIGHTED_V10 := true
+## 开局每一格的档位权重 [弱者, 强者, 超强者]；超强者到上限后，剩下的格子按弱、强的比例抽
+const LINEUP_WEIGHTS := {
+	"xunchang": [60, 40, 0], "jianxian": [52, 48, 0], "jiusi": [46, 42, 12], "lianyu": [38, 44, 18], "zhengdao": [30, 46, 24],
+}
+## 第 20 层（第 4 次，从 0 数是 3）混合档位的权重：弱＋强、强＋超强；其余各次照旧按人头均匀
+const MIX_DRAW_INDEX := 3
+const MIX_WEIGHTS := {"弱者": {"弱者": 55, "强者": 45}, "强者": {"强者": 65, "超强者": 35}}
 ## 抽角色、开局阵容入队时为真（NO_RECRUIT 下只有这两处能让新角色入队）
 static var _joining := false
 
@@ -313,15 +323,19 @@ static func _disabled(id: int) -> bool:
 	return XGojo.locked(id) if id == XGojo.ACTOR else XImportedBalance.is_disabled_actor(id)
 
 
-## 抽一次阵容（D265：不再设弱者人数下限）：从本档候选池均匀抽满 5 人（超强者不超过本难度上限），最后打乱顺序（第一个是 1 号位）。
+## 抽一次阵容（D265：不再设弱者人数下限）：从本档候选池抽满 5 人（超强者不超过本难度上限；CHAR_WEIGHTED_V10 开着先抽档位，关着按人头均匀），最后打乱顺序（第一个是 1 号位）。
 static func roll_lineup(key: String, rng: RandomNumberGenerator) -> Array:
 	var d := difficulty(key)
 	var p := pool(key)
-	var rest: Array = p[XTier.WEAK] + p[XTier.STRONG] + p[XTier.SUPER]
-	_shuffle(rest, rng)
 	var picked := []
 	var supers := 0
 	var max_supers := lineup_super_max(key)
+	var rest: Array = []
+	if char_weighted() and LINEUP_WEIGHTS.has(key):
+		picked = _weighted_lineup(p, LINEUP_WEIGHTS[key], max_supers, rng)
+	else:
+		rest = p[XTier.WEAK] + p[XTier.STRONG] + p[XTier.SUPER]
+		_shuffle(rest, rng)
 	for id in rest:
 		if picked.size() >= LINEUP_SIZE:
 			break
@@ -334,6 +348,45 @@ static func roll_lineup(key: String, rng: RandomNumberGenerator) -> Array:
 	if HELPER_RULES:
 		_seat_lineup(picked, int(d.get("super_cap", 0)), helper_super_key(key), rng)
 	return picked
+
+
+static func char_weighted() -> bool:
+	return CHAR_WEIGHTED_V10 and XTianqiDrop.REDESIGN_V10
+
+
+static func _weighted_lineup(p: Dictionary, w: Array, max_supers: int, rng: RandomNumberGenerator) -> Array:
+	var by := {XTier.WEAK: p[XTier.WEAK].duplicate(), XTier.STRONG: p[XTier.STRONG].duplicate(), XTier.SUPER: p[XTier.SUPER].duplicate()}
+	var weights := {XTier.WEAK: int(w[0]), XTier.STRONG: int(w[1]), XTier.SUPER: int(w[2])}
+	var out := []
+	while out.size() < LINEUP_SIZE:
+		if out.filter(func(id): return XTianqiSkills.is_super(id, true)).size() >= max_supers:
+			weights[XTier.SUPER] = 0
+		var id := _weighted_take(by, weights, rng)
+		if id <= 0:
+			break
+		out.append(id)
+	return out
+
+
+## 先按权重抽一个还有人的档位，再从里面均匀拿走一个；都没人了返回 0
+static func _weighted_take(by: Dictionary, weights: Dictionary, rng: RandomNumberGenerator) -> int:
+	var have := by.keys().filter(func(t): return int(weights.get(t, 0)) > 0 and not by[t].is_empty())
+	if have.is_empty():
+		return 0
+	var r := rng.randi_range(1, have.reduce(func(sum, t): return sum + int(weights[t]), 0))
+	for t in have:
+		r -= int(weights[t])
+		if r <= 0:
+			return int(by[t].pop_at(rng.randi_range(0, by[t].size() - 1)))
+	return 0
+
+
+## 第 n 次（从 0 数）通关抽、档位 tiers 用的混合权重；不是第 20 层的混合抽返回 {}（均匀）
+static func mix_weights(n: int, tiers: Array) -> Dictionary:
+	if not char_weighted() or n != MIX_DRAW_INDEX or tiers.size() != 2:
+		return {}
+	var w: Dictionary = MIX_WEIGHTS.get(tiers[0], {})
+	return w if w.has(tiers[1]) else {}
 
 
 ## 打乱后再排一次位（D57／D76）：第 5 个（助力位）是超强者而本档不许 → 和前 4 个里随机一个非超强者对调；
@@ -648,8 +701,17 @@ static func draw_offer(s: XState, rng: RandomNumberGenerator = null) -> Array:
 			rng.seed = XRandomStream.parse64(XRandomStream.derive(XRandomStream.hex64(int(s.orb_seed)), "tianqi|offer|%d" % draws_used(s)))
 		else:
 			rng.randomize()  # 随机守卫：开关关时的旧路
-	_shuffle(pool, rng)
-	var offer := pool.slice(0, int(r.count))
+	var mix := mix_weights(draws_used(s), r.tiers)
+	var offer := []
+	if mix.is_empty():
+		_shuffle(pool, rng)
+		offer = pool.slice(0, int(r.count))
+	else:
+		var by := {}
+		for t in r.tiers:
+			by[t] = draw_pool(s, [t])
+		while offer.size() < mini(int(r.count), pool.size()):
+			offer.append(_weighted_take(by, mix, rng))
 	s.flags.tianqi["offer"] = offer
 	return offer
 
