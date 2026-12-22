@@ -719,7 +719,7 @@ static func _extra_cast_key(logic, u, skill: Dictionary) -> String:
 	return "%d|%d|%d|%d|%d" % [u.get_instance_id(), int(logic.turn), n, int(skill.get("id", 0)), fdepth]
 
 
-## T826（D463）：这招能不能触发再释放——大招可触发；普攻、物品、防御、每场一次、变身、召唤类除外
+## T826（D463）：这招能不能触发再释放——大招可触发；普攻、物品、防御、每场一次、变身、召唤类除外；数据行写了 no_recast 的招也除外（申公豹三招）
 static func can_recast_skill(logic, u, skill) -> bool:
 	if not (u is XActor) or not (skill is Dictionary) or skill.is_empty():
 		return false
