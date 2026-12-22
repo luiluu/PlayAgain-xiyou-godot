@@ -742,3 +742,48 @@ static func roll_drop(item: Dictionary, s: XState) -> String:
 	var k: String = pool[mini(pool.size() - 1, int(float(r.call()) * pool.size()))]
 	item[ITEM_KEY] = {"key": k}
 	return k
+
+
+# ---- 批 0B 公共签名（T858，v0.6 第四节）：先落签名和「等于没有」的默认返回，三张小卡再各自填实 ----
+
+## 0B-1 额外费用。false＝表里带 extra_cost 的条目整条不生效（不许变成免费）
+static var WEAK_EXTRA_COST := true
+## 0B-2 状态的跳、续、转。false＝一律不搬、不抄、不续
+static var WEAK_STATE_MOVE := true
+## 0B-3 骑士登记表。false＝全部当「否」
+static var WEAK_HORSEMEN_PERMIT := true
+
+
+## 只读：这个人此刻放这招要付的额外费用；{}＝没有
+static func extra_cost_of(_logic, _a, _skill, _target = null) -> Dictionary:
+	return {}
+
+
+## 出手付费前调一次："paid" 已付／"normal" 照常规费用／"skip" 这次行动跳过
+static func pay_extra(_logic, _a, _skill, _target = null) -> String:
+	return "normal"
+
+
+## 身上状态的快照：[{id, turns, stacks, origin, …}]
+static func snapshot_states(_b) -> Array:
+	return []
+
+
+## 搬走（原件去掉）；返回 {ok, reason}
+static func move_state(_logic, _from, _to, _id: int, _opts := {}) -> Dictionary:
+	return {"ok": false, "reason": "off"}
+
+
+## 抄一份（原件留着）
+static func copy_state(_logic, _from, _to, _id: int, _opts := {}) -> Dictionary:
+	return {"ok": false, "reason": "off"}
+
+
+## 续 n 回合
+static func extend_state(_logic, _b, _id: int, _n: int) -> Dictionary:
+	return {"ok": false, "reason": "off"}
+
+
+## 骑士的技能、标记准不准 action（guide 引导、move 转移、bear 代受、purge 净化）；没登记、不是字符串＝否
+static func horsemen_permit(_kind, _action: String) -> bool:
+	return false
