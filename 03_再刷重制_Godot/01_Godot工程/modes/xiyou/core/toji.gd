@@ -528,6 +528,7 @@ static func begin(logic, u, skill: Dictionary, targets: Array) -> Array:
 		return out
 	targets.append(target)
 	action.extra = extra
+	action.half = index != 2 and XTianqiBreaker.zhanfeng_half(u)  # T838 R1：斩风多打的一段（释魂刀段数固定，不吃攻次）
 	action.count = 5 + extra if index == 0 else (shihun_hits() if index == 2 else 1 + extra)
 	return out
 
@@ -551,11 +552,14 @@ static func effects(seq, args: Array) -> bool:
 	if bool(action.done):
 		return true
 	action.done = true
-	for i in _count(seq.user, int(seq.skill.id)):
+	var total := _count(seq.user, int(seq.skill.id))
+	for i in total:
 		var list: Array = seq.make_targets(str(args[0])) if not args.is_empty() and str(args[0]) != "" else seq.targets
 		if not list.any(func(t): return t != null and t.is_alive()):
 			break
+		seq.force_extra = 1 if bool(action.get("half", false)) and i == total - 1 else 0
 		seq._action_effect(args)
+	seq.force_extra = -1
 	return true
 
 

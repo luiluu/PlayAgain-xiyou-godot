@@ -194,7 +194,7 @@ static func gear_effects(a) -> Array:
 				var key := str(m.get("unique", "")) if str(m.seal) == "mo" else str(m.get("key", ""))
 				for fx in XTianqiQiyinGear.weapon(key).get("effects", []):
 					if str(fx.get("code", "")) != "random_unique":
-						out.append(_tag(zhige_fx(fx) if zg_mark else fx, "unique:" + key))
+						out.append(_tag(zhige_fx(fx) if key == ZHIGE_KEY else fx, "unique:" + key))  # D481：不立文字刻的止戈也按改过的补 1 段
 			"engrave":
 				for fx in XTianqiQiyinGear.weapon(str(m.get("key", ""))).get("effects", []):
 					if str(fx.get("code", "")) != "random_unique":
@@ -203,7 +203,7 @@ static func gear_effects(a) -> Array:
 
 
 ## T838（D469，Kyo 12-17 事项 73；T687 二次复量第 2 件）：止戈收回。固有「每 10 段补全体 5 段」改补 1 段；红印「攻击次数 +1」止戈不吃；
-## 红印「同一次行动每多一段 +5%」在止戈上 +1%。红印其余武器（开山斧等）不动。false＝回退（说明读档时按开关重写，XTianqiQiyinEquip.refresh_zhige）
+## 红印「同一次行动每多一段 +5%」在止戈上 +1%。红印其余武器（开山斧等）不动；不立文字刻入的止戈同样补 1 段（D481，Kyo 12-22）。false＝回退（说明读档时按开关重写，XTianqiQiyinEquip.refresh_zhige）
 static var ZHIGE_T838 := true
 const ZHIGE_KEY := "zhige"
 const ZHIGE_T838_FX := {

@@ -91,6 +91,10 @@ func _run() -> void:
 	_zhige()
 	_breaker()
 	_gojo()
+	_gojo_pages()
+	_craft_preview()
+	_warehouses()
+	_half_real()
 	_west()
 	XState.current = null
 	var passed := results.filter(func(x): return x.passed).size()
@@ -205,7 +209,24 @@ func _zhige() -> void:
 	_check("zhige.other_hong_untouched", int(fb.get("extra_hits", {}).get("value", 0)) == 1 and int(fb.get("combo_hit_ramp_pct", {}).get("value", 0)) == 5, fb.keys())
 	_wear(b, {"kind": "weapon", "seal": "mo", "key": "buliwenzi", "unique": "zhige"})
 	var borrowed := XTianqiQiyinEffects.fold(XTianqiQiyinEffects.gear_effects(b))
-	_check("zhige.borrowed_by_other_weapon_unchanged", int(borrowed.get("hit_count_burst", {}).get("bonus_hits", -1)) == 5)
+	# D481：不立文字刻入的止戈同样补 1 段，跟同一个开关回退；卡面、旧档说明一起
+	XTianqiQiyinEquip.describe(b.equips[0])
+	var e_on := str(b.equips[0].description)
+	XTianqiQiyinEffects.ZHIGE_T838 = false
+	var borrowed_off := XTianqiQiyinEffects.fold(XTianqiQiyinEffects.gear_effects(b))
+	var ref_off := XTianqiQiyinEquip.refresh_zhige(s)
+	var e_off := str(b.equips[0].description)
+	XTianqiQiyinEffects.ZHIGE_T838 = true
+	var ref_on := XTianqiQiyinEquip.refresh_zhige(s)
+	_check("zhige.engraved", int(borrowed.get("hit_count_burst", {}).get("bonus_hits", -1)) == 1 and int(borrowed_off.get("hit_count_burst", {}).get("bonus_hits", -1)) == 5)
+	_check("zhige.engraved_card", e_on.contains("各补 1 段") and e_off.contains("各补 5 段") and ref_off >= 1 and ref_on >= 1 and str(b.equips[0].description) == e_on, [e_on, e_off])
+	_wear(b, {"kind": "weapon", "seal": "mo", "key": "buliwenzi", "unique": "dadaokuofu"})
+	XTianqiQiyinEquip.describe(b.equips[0])
+	var other_on := [XTianqiQiyinEffects.gear_effects(b), str(b.equips[0].description)]
+	XTianqiQiyinEffects.ZHIGE_T838 = false
+	XTianqiQiyinEquip.describe(b.equips[0])
+	_check("zhige.engraved_other_untouched", other_on == [XTianqiQiyinEffects.gear_effects(b), str(b.equips[0].description)])
+	XTianqiQiyinEffects.ZHIGE_T838 = true
 	XTianqiQiyinEquip.describe(a.equips[0])
 	var d_on := str(a.equips[0].description)
 	XTianqiQiyinEffects.ZHIGE_T838 = false
@@ -305,6 +326,255 @@ func _gojo() -> void:
 		and str(looks.characterName) == "$Codex_Gojo_Walk")
 	_check("gojo.staff_off", not wt_off.has(XGojo.STAFF_WTYPE) and wt_off.has(keys.get("dagger", -1)), wt_off)
 	_check("gojo.142_untouched", w142 == w142_off and not w142.has(XGojo.STAFF_WTYPE), w142)
+
+
+## P2-1：状态页「掌握」、旧图鉴、新图鉴都列法杖；关开关、西游档不列
+func _gojo_pages() -> void:
+	var staff := str(XDB.system().weaponTypes[XGojo.STAFF_WTYPE])
+	var seen := func(a: XActor) -> Array:
+		var st := JSON.stringify(XStatusPage._mastery_ops(a, 700.0)).contains(staff)
+		var bk: Dictionary = XSkinBookPage.actor_info(XGojo.ACTOR)
+		return [st, JSON.stringify(XActorBook.status_ops(XGojo.ACTOR, func(_t, _s = 28): return 100.0)).contains(staff), bk.get("weapons", []).has(staff)]
+	var s := _tq_state([XGojo.ACTOR])
+	var a: XActor = s.actor(XGojo.ACTOR)
+	var on: Array = seen.call(a)
+	XGojo.STAFF = false
+	var off: Array = seen.call(a)
+	XGojo.STAFF = true
+	_check("gojo.pages_on", on == [true, true, true], on)
+	_check("gojo.pages_off", off == [false, false, false], off)
+	_west_state()
+	var g := XActor.new().setup(XGojo.ACTOR)
+	_check("gojo.pages_west", XTianqiSkills.mastery_traits(g) == g.class_data().get("traits", []) and not JSON.stringify(XStatusPage._mastery_ops(g, 700.0)).contains(staff))
+	var body := []
+	for id in [117, 156]:  # 本体带武器类型的两人：西游档页面照旧只列职业特性
+		var w := XActor.new().setup(id)
+		body.append(XTianqiSkills.mastery_traits(w) == w.class_data().get("traits", []))
+	_check("west.mastery_unchanged", body == [true, true], body)
+
+
+class _Host:
+	var asked := []
+	var picks := []
+	func show_text_with_choices(_f, _i, lines, _labels, _cancel) -> int:
+		asked.append(str(lines[0]))
+		return picks.pop_front() if not picks.is_empty() else -1
+	func show_text(_f, _i, lines) -> void:
+		asked.append(str(lines[0]))
+
+
+## P2-2：试锋胚铸造预览写改过的说明
+func _craft_preview() -> void:
+	var got := {}
+	for key in ["zhanfeng", "dunfeng"]:
+		var s := _tq_state()
+		var w := XTianqiBreaker.weapon(key)
+		var d := int(w.direction)
+		var h := _Host.new()
+		h.picks = [d - 1, XTianqiBreaker.weapons_by_direction(d).find_custom(func(x): return str(x.key) == key), 1, -1, -1, -1]
+		XTianqiSecrets._run_ev54_breaker_craft(h, s, "", 0, "测试")
+		got[key] = "".join(h.asked)
+	_check("craft.preview", str(got.zhanfeng).contains("减半") and str(got.dunfeng).contains("上限 +15%") and not str(got.dunfeng).contains("上限 +25%"), got)
+
+
+## P3-1：普通仓库、星级仓库里的旧说明也刷新；P3-3：切档清芙空／咩咩子缓存
+func _warehouses() -> void:
+	var s := _tq_state()
+	var mk := func() -> Array:
+		XTianqiBreaker.ZHANFENG_HALF_HIT = false
+		XTianqiBreaker.DUNFENG_CRIT_CAP = false
+		XTianqiQiyinEffects.ZHIGE_T838 = false
+		var out := [XTianqiBreaker.make("zhanfeng", "seal", s), XTianqiBreaker.make("dunfeng", "seal", s)]
+		for m in [{"kind": "weapon", "seal": "hong", "key": "zhige"}, {"kind": "weapon", "seal": "mo", "key": "buliwenzi", "unique": "zhige"}]:
+			var it := XGear.create("weapon", 1826, s)
+			XTianqiQiyinEffects.mark(it, m)
+			XTianqiQiyinEquip.describe(it)
+			out.append(it)
+		XTianqiBreaker.ZHANFENG_HALF_HIT = true
+		XTianqiBreaker.DUNFENG_CRIT_CAP = true
+		XTianqiQiyinEffects.ZHIGE_T838 = true
+		return out
+	var fresh := func(l: Array) -> Array:
+		return [str(l[0].description).contains("减半"), str(l[1].description).contains("上限 +15%"), str(l[2].description).contains("各补 1 段"), str(l[3].description).contains("各补 1 段")]
+	var old: Array = mk.call()
+	_check("wh.old_text", fresh.call(old) == [false, false, false, false], old.map(func(x): return x.description))
+	XWarehouse.create(s, "<仓库:999>")
+	s.warehouses["仓库"].items.weapon = old
+	XTianqiSave.after_load(s)
+	_check("wh.normal", fresh.call(old) == [true, true, true, true], fresh.call(old))
+	_check("wh.idempotent", XTianqiBreaker.refresh_desc(s) + XTianqiQiyinEquip.refresh_zhige(s) == 0)
+	var keep := XStarWarehouse.path_override
+	XStarWarehouse.path_override = OS.get_cache_dir().path_join("t838_star_%d.json" % OS.get_process_id())
+	XStarWarehouse._loaded_path = "<unloaded>"
+	XStarWarehouse.ensure_loaded()
+	var star: Array = mk.call()
+	XStarWarehouse._gear = star
+	XStarWarehouse.after_load(s, "")
+	_check("wh.star", fresh.call(star) == [true, true, true, true], fresh.call(star))
+	var star2: Array = mk.call()
+	XStarWarehouse._gear = star2
+	_west_state()
+	XStarWarehouse.withdrawable_gear()
+	_check("wh.star_west_untouched", fresh.call(star2) == [false, false, false, false])
+	XState.current = s
+	XStarWarehouse.withdrawable_gear()
+	_check("wh.star_list", fresh.call(star2) == [true, true, true, true], fresh.call(star2))
+	XStarWarehouse._gear = []
+	XStarWarehouse.path_override = keep
+	XStarWarehouse._loaded_path = "<unloaded>"
+	XTianqiFukong._skill_cache[-838] = {}
+	XTianqiFukong._actor_cache[-838] = []
+	XState._become_current(_tq_state())
+	_check("switch.fukong_cache_cleared", not XTianqiFukong._skill_cache.has(-838) and not XTianqiFukong._actor_cache.has(-838))
+
+
+# ---- P2-3 斩风半伤：真打，开关两边同一个随机种子逐段比 ----
+
+func _arm(s: XState, a: XActor, key: String, affixes: Array) -> void:
+	a.keep_unequippable = true
+	var it := XTianqiBreaker.make(key, "seal", s)
+	s.register_gear(it)
+	XTianqiAffixRoll.set_affixes(it, affixes)
+	a.equips[0] = it
+	a.equips[1] = null
+	a.param_mark_dirty()
+	a.refresh_passive()
+	a.read_touch()
+
+
+func _e(key: String) -> Dictionary:
+	return {"key": key, "tier": 4, "grade": "perfect", "extra": {}}
+
+
+## 打一次，返回 [[技能号, 敌人序号, 伤害, 没中], …] 与随机流收尾状态；half＝开关
+func _shot(id: int, key: String, affixes: Array, half: bool, sd: int, run: Callable, weak_first := false) -> Array:
+	XTianqiBreaker.ZHANFENG_HALF_HIT = half
+	seed(838)
+	var s := _tq_state([id])
+	var a: XActor = s.actor(id)
+	if not s.party.slice(0, 5).has(id) and not s.battle_slots.has(id):
+		s.battle_slots[0] = id
+	a.change_level_mv(80)
+	a.add_param(0, 1000000.0)
+	a.add_param(2, 5000.0)
+	a.add_param(4, 5000.0)
+	_arm(s, a, key, affixes)
+	a.recover_all()
+	var lg: XBattleLogic = null
+	for troop in range(2, 60):
+		lg = XBattleLogic.new()
+		lg.setup(troop, s)
+		if lg.alive(lg.enemies).size() == 2:
+			break
+	for i in 2:
+		lg.enemies[i].add_param(0, 1e12)
+		lg.enemies[i].recover_all()
+	if weak_first:
+		lg.enemies[0].hp = 1.0
+	lg.turn = 1
+	XAlienBattle.start(lg)
+	XBlackFlash.clear(lg, a)
+	seed(sd)
+	lg._rule()._rng.seed = sd
+	var logs: Array = run.call(lg, a)
+	var hits := logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("user"), a) and x.get("target") is XEnemy) \
+		.map(func(h): return [int(h.skill.get("id", 0)), lg.enemies.find(h.target), float(h.hp), bool(h.missed) or bool(h.evaded)])
+	XTianqiBreaker.ZHANFENG_HALF_HIT = true
+	return [hits, lg._rule()._rng.state]
+
+
+## 开、关各打一次：每段「开÷关」的比值（没中记 -1）；段数、命中、随机流有一处不同返回空
+func _ratio(id: int, key: String, affixes: Array, sd: int, run: Callable, weak_first := false) -> Array:
+	var x := _shot(id, key, affixes, true, sd, run, weak_first)
+	var y := _shot(id, key, affixes, false, sd, run, weak_first)
+	if x[1] != y[1] or x[0].size() != y[0].size() or x[0].is_empty():
+		return []
+	var out := []
+	for i in x[0].size():
+		var p: Array = x[0][i]
+		var q: Array = y[0][i]
+		if p[0] != q[0] or p[1] != q[1] or p[3] != q[3]:
+			return []
+		out.append([p[0], p[1], -1.0 if p[3] or q[2] <= 0.0 else snappedf(p[2] / q[2], 0.01)])
+	return out
+
+
+static func _on(rows: Array, foe: int, id := 0) -> Array:
+	return rows.filter(func(r): return r[1] == foe and (id == 0 or r[0] == id)).map(func(r): return r[2])
+
+
+func _atk(a: XActor, scope: int, seq: bool, repeats := 1) -> Dictionary:
+	var sk: Dictionary = a.attack_skill().duplicate(true)
+	sk.scope = scope
+	sk.repeats = repeats
+	if not seq:
+		sk.erase("yepSeq")
+	return sk
+
+
+func _half_real() -> void:
+	XTianqiBalance.data()["combat_rules"]["enemy_hp_pct"] = 100
+	var w: int = XTianqiSkills.ids(XTier.WEAK, true).filter(func(id): return not XImportedBalance.is_disabled_actor(id) and not XActorModules.IDS.has(id))[0]
+	for seq in [false, true]:
+		var tag := "seq" if seq else "plain"
+		var one := _ratio(w, "zhanfeng", [], 11, func(lg, a): return lg.act(a, _atk(a, 1, seq), lg.enemies[0]))
+		_check("half.%s.single" % tag, _on(one, 0) == [1.0, 0.5], one)
+		var all := _ratio(w, "zhanfeng", [], 12, func(lg, a): return lg.act(a, _atk(a, 2, seq), lg.enemies[0]))
+		_check("half.%s.two_foes" % tag, _on(all, 0) == [1.0, 0.5] and _on(all, 1) == [1.0, 0.5], all)
+		var early := _ratio(w, "zhanfeng", [], 13, func(lg, a): return lg.act(a, _atk(a, 2, seq), lg.enemies[0]), true)
+		_check("half.%s.first_foe_falls" % tag, not early.is_empty() and _on(early, 1) == [1.0, 0.5], early)
+		var miss_first := []
+		var miss_bad := []
+		for sd in range(20, 44):
+			var m := _ratio(w, "zhanfeng", [], sd, func(lg, a):
+				var sk := _atk(a, 2, seq)
+				sk.successRate = 50
+				return lg.act(a, sk, lg.enemies[0]))
+			for foe in 2:
+				var v := _on(m, foe)
+				if v.size() != 2 or not v[0] in [1.0, -1.0] or not v[1] in [0.5, -1.0]:
+					miss_bad.append([sd, m])
+				elif v[0] == -1.0 and v[1] == 0.5:
+					miss_first.append(sd)
+		_check("half.%s.after_miss" % tag, miss_bad.is_empty() and not miss_first.is_empty(), [miss_bad.slice(0, 2), miss_first])
+		var combo := _ratio(w, "zhanfeng", [_e("combo")], 14, func(lg, a): return lg.act(a, _atk(a, 2, seq), lg.enemies[0]))
+		_check("half.%s.combo_already_adds" % tag, combo.size() == 4 and combo.all(func(r): return r[2] == 1.0), combo)
+		var other := _ratio(w, "dunfeng", [_e("combo")], 15, func(lg, a): return lg.act(a, _atk(a, 2, seq), lg.enemies[0]))
+		_check("half.%s.other_weapon" % tag, other.size() == 4 and other.all(func(r): return r[2] == 1.0), other)
+		# 再释放：整招重放一遍，多打的那段照样半伤、本来就有的那段全伤；直接补一下（词条再释放）没有多打的段，全伤
+		var replay := _ratio(w, "zhanfeng", [], 16, func(lg, a): return lg.act(a, _atk(a, 2, seq), lg.enemies[0]) + lg.execute(a, _atk(a, 2, seq), lg.enemies[0], true) + [lg.apply(a, _atk(a, 1, seq), lg.enemies[0])])
+		_check("half.%s.replay" % tag, _on(replay, 0) == [1.0, 0.5, 1.0, 0.5, 1.0] and _on(replay, 1) == [1.0, 0.5, 1.0, 0.5], replay)
+	# 招式自己多一段（再释放加在同一串里）：只有斩风那一段半伤
+	var three := _ratio(w, "zhanfeng", [], 17, func(lg, a): return lg.act(a, _atk(a, 2, false, 2), lg.enemies[0]))
+	_check("half.three_segments", _on(three, 0) == [1.0, 1.0, 0.5] and _on(three, 1) == [1.0, 1.0, 0.5], three)
+	# 不算攻击次数的技能不减
+	var skill := _ratio(w, "zhanfeng", [], 18, func(lg, a):
+		var sk := _atk(a, 2, false, 2)
+		sk.id = 98838
+		return lg.act(a, sk, lg.enemies[0]))
+	_check("half.skill_untouched", skill.size() == 4 and skill.all(func(r): return r[2] == 1.0), skill)
+	# 甚尔四把咒具：多打的末段半伤（不管是不是当前形态的普攻）；释魂刀段数固定不减；万里锁溅射、武器库追击不减
+	for i in 4:
+		var id: int = XToji.MAIN[i]
+		var seen := 0
+		var bad := []
+		for sd in range(30, 36):
+			var rows := _ratio(XToji.ACTOR, "zhanfeng", [], sd, func(lg, a): return lg.act(a, XDB.rec("Skills", id), lg.enemies[0]))
+			var v := _on(rows, 0, id)
+			var rest := rows.filter(func(r): return r[1] != 0 or r[0] != id)
+			var want := []
+			for k in v.size():
+				want.append(0.5 if i != 2 and k == v.size() - 1 else 1.0)
+			seen += v.size()
+			if v.size() < 2 or v != want or not rest.all(func(r): return r[2] in [1.0, -1.0]):
+				bad.append([sd, rows])
+		_check("half.toji.%d" % id, bad.is_empty() and seen > 0, bad.slice(0, 2))
+		var tc := _ratio(XToji.ACTOR, "zhanfeng", [_e("combo")], 37, func(lg, a): return lg.act(a, XDB.rec("Skills", id), lg.enemies[0]))
+		_check("half.toji_combo.%d" % id, not tc.is_empty() and tc.all(func(r): return r[2] in [1.0, -1.0]), tc)
+	# 渡鸦冥羽吃攻次；云裳双针并行整串翻倍，多打的是后两段
+	var feather := _ratio(XRaven.ACTOR, "zhanfeng", [], 40, func(lg, a): return lg.act(a, XDB.rec("Skills", XRaven.FEATHER), lg.enemies[0]))
+	var fv := _on(feather, 0, XRaven.FEATHER)
+	_check("half.raven_feather", fv.size() >= 2 and fv[-1] == 0.5 and fv.slice(0, -1).all(func(x): return x == 1.0), feather)
 
 
 func _west() -> void:

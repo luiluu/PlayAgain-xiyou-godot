@@ -319,21 +319,25 @@ func _zhanfeng() -> void:
 	_wear(s, a, "zhanfeng")
 	var now := _hits(lg.act(a, a.attack_skill(), t), a).size()
 	_check("zf_real_two", own > 0 and now == own * 2, [own, now])
+	# T838：斩风多打的那一段半伤。每目标哪几段是多打的看 extra_segs，结算里只认 apply 标的那一下（真打逐段比在 t838_retune）
 	var atk := _plain(a)
-	B.act_begin(lg, a, atk)
-	B.note_exec(lg, a, atk, 2, [t], false)
+	_check("zf_extra_segs", [B.extra_segs(a, atk, 1), B.extra_segs(a, atk, 2), B.extra_segs(a, atk, 3), B.extra_segs(a, sk, 2)] == [0, 1, 1, 0])
 	_check("zf_first_full", not _half_hit(B.damage_ops(atk, a, t)))
-	B.after_apply(lg, a, atk, t, miss)
-	_check("zf_last_half_even_after_miss", _half_hit(B.damage_ops(atk, a, t)))
+	lg._extra_seg = int(atk.id)
+	lg._direct_target = t
+	lg._extra_hit = B.extra_hit(lg, a, atk, t, null)
+	_check("zf_last_half", _half_hit(B.damage_ops(atk, a, t)) and not _half_hit(B.damage_ops(sk, a, t)))
+	_check("zf_nested_or_other_full", B.extra_hit(lg, a, atk, t, true).is_empty() and B.extra_hit(lg, a, atk, lg.enemies[-1] if lg.enemies.size() > 1 else a, null).is_empty() and B.extra_hit(lg, a, sk, t, null).is_empty())
+	lg._extra_seg = 0
+	lg._direct_target = null
+	lg._extra_hit = {}
 	B.ZHANFENG_HALF_HIT = false
-	_check("zf_last_full_with_switch_off", not _half_hit(B.damage_ops(atk, a, t)))
+	_check("zf_last_full_with_switch_off", B.extra_segs(a, atk, 2) == 0)
 	B.ZHANFENG_HALF_HIT = true
 	var with_combo: Dictionary = a.equips[0].duplicate(true)
 	XTianqiAffixRoll.set_affixes(with_combo, [_e("combo")])
 	_put(a, 0, with_combo)
-	_check("zf_last_full_when_combo_already_adds_hit", not _half_hit(B.damage_ops(atk, a, t)))
-	B.main_end(lg)
-	B.act_end(lg)
+	_check("zf_last_full_when_combo_already_adds_hit", B.extra_segs(a, atk, 2) == 0)
 	B.finish(lg)
 	_check("zf_finish", not lg.has_meta(B.META))
 

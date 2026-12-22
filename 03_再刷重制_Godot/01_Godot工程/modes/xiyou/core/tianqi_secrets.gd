@@ -1764,7 +1764,7 @@ static func _run_ev54_breaker_craft(host, s: XState, face: String, face_idx: int
 			if wp < 0 or wp >= ws.size():
 				break
 			var w: Dictionary = ws[wp]
-			var info := "\\n<%s>试锋·%s（%s｜65级·传说｜5词条／1槽吸取）\n%s\n消耗：%s" % [speaker, str(w.name), _breaker_wtype_name(int(w.wtype)), str(w.desc), _breaker_cost_text(s, price)]
+			var info := "\\n<%s>试锋·%s（%s｜65级·传说｜5词条／1槽吸取）\n%s\n消耗：%s" % [speaker, str(w.name), _breaker_wtype_name(int(w.wtype)), XTianqiBreaker.desc_of(w), _breaker_cost_text(s, price)]
 			var cf: int = await host.show_text_with_choices(face, face_idx, [info], ["确认铸造", "返回"], 1)
 			if cf == 0:
 				var res := XTianqiBreaker.craft_trial(s, str(w.key))

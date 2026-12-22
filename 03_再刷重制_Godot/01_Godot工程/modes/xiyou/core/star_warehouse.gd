@@ -91,11 +91,21 @@ static func gear() -> Array:
 	return _gear
 
 
+## T838：启封档里，仓库中的止戈、斩风、钝锋说明按当前开关就地重写（西游档不动），下次写盘随仓库落盘
+static func _refresh_text(s: XState, list: Array) -> void:
+	if s == null or not XTianqi.active(s):
+		return
+	for e in list:
+		XTianqiQiyinEquip.refresh_item(e)
+		XTianqiBreaker.refresh_item(e)
+
+
 ## 取出画面列的装备：异化隐藏生效时不列残响（O-283；仓库跨存档，读档迁移管不到，原版没管，重制补）。
 ## T784 R1 P2-1：当前是西游档时，列表里的装备按底子与全部词条最高档就地升品质（只升不降，同读档迁移；天启篇档不动），下次写盘随仓库落盘
 static func withdrawable_gear() -> Array:
 	var list := XAlienHide.filter_gear(gear().duplicate())
 	list = list.filter(func(e): return not _retired_gear(XState.current, e) and not _xmas_blocked(XState.current, e) and not XTianqiAffixRoll.star_robe_blocked(XState.current, e))  # T771／T809／T827：启封停产专武、西游圣诞装备、跨模式天衣不列出，原物留仓库
+	_refresh_text(XState.current, list)
 	for e in list:
 		XGear.upgrade_for_state(XState.current, e)
 		XXmasGear.sync_gear_for_state(XState.current, e, false)  # T844 R1（P2-3）：列表预览只同步展示面板，不写当前档级备份；确认取出分配新号后再记备份
@@ -382,6 +392,7 @@ static func after_load(s: XState, text: String) -> void:
 	var changed := _pending.size() != before
 	if resolve_pending(false) or changed:
 		_changed()
+	_refresh_text(s, _gear)
 
 
 ## 取出中、又不属于当前这一局的：哪个存档文件里有这个 whToken 就算取走，都没有就退回仓库原位。返回有没有变化（write 真时顺手写盘）

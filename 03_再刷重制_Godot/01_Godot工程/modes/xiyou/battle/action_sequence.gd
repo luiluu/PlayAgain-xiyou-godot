@@ -63,6 +63,12 @@ var _group_hit := {}
 var _last_hit := false
 ## 当前在跑的那一段指令表（T268：算本条 ACTION EFFECT 是第几段）
 var _list: Array = []
+## T838 R1 斩风半伤：all_targets 里每个目标连着 per_target 份，最后 extra_segs 份是武器多打的；_ti＝target 段正轮到第几份；
+## force_extra＝甚尔主技能自己排段时由 XToji.effects 逐段指定（-1 不指定）
+var per_target := 1
+var extra_segs := 0
+var _ti := -1
+var force_extra := -1
 ## 数值序列持有独立结果槽；嵌套时只共享当前战斗的Boss域。
 var _resources: XResourceContext
 ## T225 逐段结算：主行动的根序列才有（XBattleStream），每条 ACTION EFFECT 前停下等画面演到
@@ -131,10 +137,12 @@ func run() -> Array:
 				continue
 			# createTargetActions：没有目标时仍以空目标跑一遍（setTargets([undefined])）
 			var first := true
+			_ti = -1
 			for t in (all_targets if not all_targets.is_empty() else [null]):
 				if not first and _seq_open:
 					logs.append({"type": "seq_target"})
 				first = false
+				_ti += 1
 				targets = [t] if t != null else []
 				_run_list(list)
 				if _break:
@@ -388,7 +396,10 @@ func _action_effect(args: Array) -> void:
 	# T268 天启篇命运编织者：终极命运逐段换属性、副属性抬下限收窄浮动（XTianqiSkills.seg_view；别的招 seg_on 为假，原记录照用）
 	var sk := XTianqiSkills.seg_view(user, skill, _seg_index()) if XTianqiSkills.seg_on(user, skill) else skill
 	_last_hit = false
+	var whole := _phase != "target" and extra_segs > 0 and list == all_targets
+	var li := -1
 	for t0 in list:
+		li += 1
 		var t = XTianqiWeakAffix.segment_target(logic, user, skill, t0) if t0 != null else null  # 天启篇弱者专属词条：引导者这一段前不合法回原目标、都不合法跳过
 		if t == null:
 			continue
@@ -398,11 +409,21 @@ func _action_effect(args: Array) -> void:
 				t = rt
 			if t.is_dead():
 				continue
+		var prev_seg := logic._extra_seg
+		logic._extra_seg = int(sk.get("id", 0)) if _is_extra(li if whole else _ti if _phase == "target" else -1) else 0
 		var got: Array = logic.mark_views(logic._invoke(user, sk, t))
+		logic._extra_seg = prev_seg
 		for x in got:
 			if x is Dictionary and x.get("type") == "hit" and is_same(x.get("user"), user) and not bool(x.get("missed", false)) and not bool(x.get("evaded", false)):
 				_last_hit = true
 		logs.append_array(got)
+
+
+## all_targets 的第 at 份是不是斩风多打的那一段
+func _is_extra(at: int) -> bool:
+	if force_extra >= 0:
+		return force_extra == 1
+	return extra_segs > 0 and at >= 0 and at % per_target >= per_target - extra_segs
 
 
 ## 本条 ACTION EFFECT 在这一段指令表里是第几条（0 起，条件块里的也算）

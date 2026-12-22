@@ -3,8 +3,10 @@ extends "res://tests/virtual_player/t773_breaker_bench.gd"
 ## 止戈的假设改法（--kinds 里写 qiyin_b<补段>r<每段增伤%>）：固有「每 10 段对敌方全体各补 5 段」的补段数、红印流派「同一次行动每多打一段后面 +5%」的百分比，
 ## 再加 h<次数> 就是红印「攻击次数 +1」改成加几次（h0＝不加）。临时改成给的数，量完改回；看倍数各占多少、改到多少才回到正常。只在测试进程里改内存里的表，不动游戏。
 ## 跑法同 t773_breaker_bench，另加：--actors-only=<号,…>、--rules=none,hui,mo、--kinds=<逗号分隔，默认五种>、
+## --add-actors=<号,…>（CASES 之外另加的人，如 171 甚尔）、--foes=2（两只木桩，伤害合计）、
 ## --caps（只量普通不朽武器：旧合用顶 CAP_NINE 关 ÷ 开，T687CAP 行，看拆顶让它涨多少）。
 var actors_only := []
+var add_actors := []
 var rules := ["", "hui", "mo"]
 var kinds := ["seal", "seal_off", "qiyin", "qiyin_same"]
 var caps := false
@@ -14,6 +16,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--actors-only="):
 			actors_only = Array(a.substr(14).split(",")).map(func(x): return int(x))
+		elif a.begins_with("--add-actors="):
+			add_actors = Array(a.substr(13).split(",")).map(func(x): return int(x))
 		elif a.begins_with("--rules="):
 			rules = Array(a.substr(8).split(",")).map(func(x): return "" if x == "none" else x)
 		elif a.begins_with("--kinds="):
@@ -61,7 +65,7 @@ func _run() -> void:
 	for key in CASES:
 		if only != "" and only != key:
 			continue
-		for id in CASES[key].actors:
+		for id in CASES[key].actors + add_actors:
 			if not actors_only.is_empty() and not actors_only.has(int(id)):
 				continue
 			var gear: Dictionary = CT.floor_gears([id], [30], 3, 6, 20261210, func(_f): return 75, "zhengdao")[30]

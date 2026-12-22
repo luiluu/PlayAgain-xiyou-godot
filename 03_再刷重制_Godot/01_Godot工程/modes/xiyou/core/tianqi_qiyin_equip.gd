@@ -295,7 +295,7 @@ static func describe(item: Dictionary) -> void:
 				lines.append(str(n.unique) % XTianqiQiyinArt.fx_text(XTianqiQiyinEffects.zhige_fx(fx) if zg_mark else fx))
 		if str(m.get("unique", "")) != "":
 			for fx in XTianqiQiyinGear.weapon(str(m.unique)).get("effects", []):
-				lines.append(str(n.engraved) % XTianqiQiyinArt.fx_text(fx))
+				lines.append(str(n.engraved) % XTianqiQiyinArt.fx_text(XTianqiQiyinEffects.zhige_fx(fx) if str(m.unique) == XTianqiQiyinEffects.ZHIGE_KEY else fx))  # D481：不立文字刻的止戈同本体
 	for a in m.get("affixes", []):
 		lines.append(affix_line(a))
 	item.description = "\n".join(PackedStringArray(lines))
@@ -305,25 +305,21 @@ static func affix_line(a: Dictionary) -> String:
 	return XTianqiAffixText.entry_line(a, 4)
 
 
-## T838：读档后（XTianqiSave.after_load）把背包里、身上的止戈按当前开关重写说明；只启封档，幂等。返回重写了几件
+## T838：读档后（XTianqiSave.after_load）把背包里、身上、普通仓库里的止戈（含不立文字刻的，D481）按当前开关重写说明；只启封档，幂等。返回重写了几件
 static func refresh_zhige(s: XState) -> int:
 	if s == null or not XTianqi.active(s):
 		return 0
-	var items: Array = s.gear.duplicate()
-	for id in s.actors:
-		items.append_array(s.actors[id].raw_equip_list())
-	var n := 0
-	for e in items:
-		if not e is Dictionary:
-			continue
-		var m := XTianqiQiyinEffects.mark_of(e)
-		if str(m.get("kind", "")) != "weapon" or str(m.get("seal", "")) != "hong" or str(m.get("key", "")) != XTianqiQiyinEffects.ZHIGE_KEY:
-			continue
-		var before := str(e.get("description", ""))
-		describe(e)
-		if str(e.description) != before:
-			n += 1
-	return n
+	return XTianqiSave.held_gear(s).filter(func(e): return refresh_item(e)).size()
+
+
+## 一件的说明按开关重写（星级仓库也用），改了返回 true
+static func refresh_item(e: Dictionary) -> bool:
+	var m := XTianqiQiyinEffects.mark_of(e)
+	if str(m.get("kind", "")) != "weapon" or not XTianqiQiyinEffects.ZHIGE_KEY in [str(m.get("key", "")), str(m.get("unique", ""))]:
+		return false
+	var before := str(e.get("description", ""))
+	describe(e)
+	return str(e.description) != before
 
 
 # ---- 背包 ----

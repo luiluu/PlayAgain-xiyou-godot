@@ -200,6 +200,20 @@ static func after_load(s: XState) -> void:
 	_raven_clamp(s)
 
 
+## 本档手上的全部装备：背包、各人身上、普通仓库（PH_Warehouse）。T838 刷新说明用
+static func held_gear(s: XState) -> Array:
+	var out: Array = s.gear.duplicate()
+	for id in s.actors:
+		out.append_array(s.actors[id].raw_equip_list())
+	for w in s.warehouses.values():
+		var items = w.get("items") if w is Dictionary else null
+		if items is Dictionary:
+			for list in items.values():
+				if list is Array:
+					out.append_array(list)
+	return out.filter(func(e): return e is Dictionary)
+
+
 ## growth_clamp 读写的是 XState.current（from_dict 在 _become_current 之后才调这里），不是当前档就不动
 static func _raven_clamp(s: XState) -> void:
 	if s != null and s == XState.current and s.actors.has(XRaven.ACTOR):
