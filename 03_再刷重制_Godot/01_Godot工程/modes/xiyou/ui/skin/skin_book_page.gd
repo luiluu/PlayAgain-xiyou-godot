@@ -1304,7 +1304,7 @@ func _draw_actor_body(ci: CanvasItem, a: Rect2, x: float, y: float, w: float) ->
 	# 备注先量（排在牌底），技能占中间
 	var note_spans := []
 	for i in (info.note as Array).size():
-		note_spans.append([str(info.note[i]) + ("\n" if i < (info.note as Array).size() - 1 else ""), XUiSkin.GOLD if str(info.note[i]).begins_with(XTianqiWeakCard.HEAD) else XUiSkin.TEXT])
+		note_spans.append([str(info.note[i]) + ("\n" if i < (info.note as Array).size() - 1 else ""), XUiSkin.GOLD if XTianqiWeakCard.is_head(str(info.note[i])) else XUiSkin.TEXT])
 	var nfs := XUiSkin.FS_AUX_MAX
 	var nlh := nfs * 1.6
 	var note_h := 0.0

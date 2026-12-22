@@ -631,7 +631,7 @@ static func help_sections(rows: Array, item := {}) -> Array:
 	var buckets := {"自带": [], "词条": [], "套装": [], "说明": [], "专属": []}
 	for r in rows:
 		var t := str(r.get("text", ""))
-		if not (buckets["专属"] as Array).is_empty() or t.begins_with(XTianqiWeakCard.HEAD):   # T855：弱者专属词条是末尾连着的几行，单列一节
+		if not (buckets["专属"] as Array).is_empty() or XTianqiWeakCard.is_head(t):   # T855：弱者专属词条是末尾连着的几行，单列一节
 			buckets["专属"].append(r)
 		elif set_re.search(t) != null:
 			buckets["套装"].append(r)

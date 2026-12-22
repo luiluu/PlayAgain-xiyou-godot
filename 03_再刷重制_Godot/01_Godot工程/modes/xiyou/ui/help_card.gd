@@ -1895,7 +1895,7 @@ static func section_tags(rows: Array, obj := {}) -> Array:
 	for i in rows.size():
 		var r: Array = rows[i]
 		var raw := str(r[0])
-		weak = weak or (gear and i > 0 and raw.begins_with(XTianqiWeakCard.HEAD))
+		weak = weak or (gear and i > 0 and XTianqiWeakCard.is_head(raw))
 		if weak:   # T855：弱者专属词条是卡尾连着的几行，整段进「词条」，不逐句猜
 			out.append("affix")
 			continue

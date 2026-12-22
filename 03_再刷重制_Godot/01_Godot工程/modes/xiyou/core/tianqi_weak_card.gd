@@ -12,7 +12,7 @@ const GREY := Color("8a8a8a")
 const GREY_CSS := "#8a8a8a"
 const TITLE_CSS := "#ffd65a"
 const TEXT_CSS := "#ffe9b0"
-const HEAD := "专属·"   # 说明卡、详情牌靠这个行首认出这一节（section_tags、help_sections）
+const HEAD := "专属·"
 
 ## 装备页正在给谁看（候选还在背包里时要知道拿谁比）：出卡前设、出完就还原，别处恒为 null（XHelpCard.scene_actor 离开场景不清，不能用）
 static var viewer = null
@@ -21,6 +21,12 @@ static var viewer = null
 ## 这一条能不能给玩家看：开着、天启篇档、填了卡面
 static func shown(key: String, s = null) -> bool:
 	return key != "" and XTianqiWeakAffix.on(s) and XTianqiWeakAffix.enabled(key) and str(XTianqiWeakAffix.entry(key).get("card", "")) != ""
+
+
+## 说明卡、详情牌靠行首认出这一节（section_tags、help_sections、图鉴标题色）。外面只用这个函数、别直接读 HEAD：
+## 发行空壳把字符串常量清成 ""，begins_with("") 恒真，西游档的说明行会全被认成专属
+static func is_head(line: String) -> bool:
+	return line.begins_with(HEAD)
 
 
 ## 这件装备上的专属卡面：{}＝不显示；否则 {key, name, owner, gray, title, card, tips}。a：给谁看（null＝没有人，不变灰）
