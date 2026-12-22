@@ -4458,6 +4458,10 @@ def drop_fx_rules(t: dict, db_dir: Path = None) -> list:
         check('v10.' + sec, isinstance(m, dict) and bool(m) and all(tier(n) for n in m.values()), '%r' % (m,))
     for sec in ('prestige_tier', 'immortal_tier'):
         check('v10.' + sec, tier(v.get(sec)), '%r' % (v.get(sec),))
+    dh = v.get('dh_tiers')
+    if isinstance(dh, dict) and tier(v.get('immortal_tier')):  # classify 先看 dh 再看品质、取高的：dh 档高了，没点名的不朽就落不到 immortal_tier
+        over = {k: n for k, n in dh.items() if tier(n) and n > v['immortal_tier']}
+        check('v10.dh_tiers 不高过 immortal_tier', not over, '%r' % over)
     if isinstance(v.get('tiers'), dict):
         four = {k for k, n in v['tiers'].items() if n == 4}
         check('v10.tiers 第 4 档', four == DROP_FX_LEGEND, '只能是三件绝世：%r' % sorted(four ^ DROP_FX_LEGEND))

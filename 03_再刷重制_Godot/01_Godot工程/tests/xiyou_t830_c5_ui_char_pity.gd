@@ -469,12 +469,31 @@ func _status() -> void:
 		_set_switch(sw, false)
 		_check("status_off_%s" % sw, XStatusPage.drop_rate_text() == _old_rate(s), [XStatusPage.drop_rate_text(), _old_rate(s)])
 		_set_switch(sw, true)
+	# 摆放：放宽的两格左沿都在数值列左沿、不压名字；关开关回到原来的框（掉率 80 宽、天启注视以原中线两边溢出）
+	var gaze_on := _cell(a, XTianqiBase.GAZE_NAME)
+	var drop_on := _cell(a, "全队掉率")
+	_check("status_cells_on", not gaze_on.is_empty() and gaze_on[1].x == drop_on[1].x and gaze_on[1].x >= gaze_on[0].x + gaze_on[0].w and gaze_on[1].x + gaze_on[1].w <= 1252.0, [gaze_on, drop_on])
+	for sw in ["STATUS", "MASTER"]:
+		_set_switch(sw, false)
+		var g0 := _cell(a, XTianqiBase.GAZE_NAME)
+		var d0 := _cell(a, "全队掉率")
+		_check("status_cells_off_%s" % sw, d0[1].w == 80.0 and d0[1].x == drop_on[1].x and g0[1].x + g0[1].w / 2.0 == d0[1].x + 40.0 and g0[1].w == gaze_on[1].w, [g0, d0])
+		_set_switch(sw, true)
 	var x := XState.new_game_blank()
 	XState.current = x
 	x.add_actor(1)
 	x.actor(1).add_state(45)
 	x.actor(1).learn_skill(509)
 	_check("status_xiyou", XStatusPage.drop_rate_text() == _old_rate(x) and not XStatusPage.drop_rate_text().contains("/"), XStatusPage.drop_rate_text())
+
+
+## 「加成与抗性」页里名字是 label 的那一格：[名字的框, 数值的框]
+func _cell(a: XActor, label: String) -> Array:
+	var ops := XStatusPage._resist_ops(a)
+	for i in ops.size() - 1:
+		if str(ops[i][0]) == "text" and str(ops[i][1]) == label:
+			return [{"x": float(ops[i][2]), "w": float(ops[i][4])}, {"x": float(ops[i + 1][2]), "w": float(ops[i + 1][4])}]
+	return []
 
 
 # ---- 六、特效分档 ----
@@ -509,6 +528,28 @@ func _fx() -> void:
 	_check("fx_tier3_myth", [on["weapon:2003"], on["armor:4279"]] == [3, 3], [on["weapon:2003"], on["armor:4279"]])
 	_check("fx_tier2_rare", ["armor:4483", "armor:7997", "armor:7998", "weapon:4002", "armor:4521", "weapon:467", "weapon:1819", "item:2903", "item:2935", "item:2937", "item:2944"].all(func(k): return on[k] == 2))
 	_check("fx_tier1_random_boss", ["weapon:1829", "armor:4285", "weapon:1856", "armor:4332"].all(func(k): return on[k] == 1))
+	# 全部不朽逐件：点名的按名单，没点名的一律第 1 档（带 <dh:N> 的也是）
+	var off := []
+	var plain := 0
+	var with_dh := 0
+	var named := 0
+	for kind in ["weapon", "armor"]:
+		for r in XDB.table("Weapons" if kind == "weapon" else "Armors"):
+			if not r is Dictionary or str(r.get("name", "")) == "":
+				continue
+			var k := "%s:%d" % [kind, int(r.id)]
+			var g := _gear(kind, int(r.id))
+			if XQuality.show_grade(g) != 5 or XTianqiQiyinEquip.is_qiyin(g):
+				continue
+			var listed: bool = v10.tiers.has(k)
+			named += 1 if listed else 0
+			plain += 0 if listed else 1
+			with_dh += 1 if not listed and (g.get("meta", {}) as Dictionary).has("dh") else 0
+			if on[k] != (int(v10.tiers[k]) if listed else 1):
+				off.append([k, on[k]])
+	print("FX 不朽 点名 ", named, " 没点名 ", plain, " 其中带 dh ", with_dh)
+	_check("fx_immortal_each", off.is_empty() and plain > 600 and with_dh > 500, [off.size(), off.slice(0, 8), plain, with_dh])
+	_check("fx_immortal_sure_drops", ["weapon:1867", "weapon:1868", "weapon:1869", "weapon:1913", "armor:4331"].all(func(k): return on[k] == 1 and not v10.tiers.has(k)))
 	_check("fx_books_scrolls", [1654, 1655, 1657, 1659, 1667, 1674, 1718].all(func(i): return on["item:%d" % i] == 1))
 	_check("fx_dynamic_books", [3103, 3104, 3105].all(func(i): return not XDB.rec("Items", i).is_empty() and XDropFx.classify(XDB.rec("Items", i), tq) == 1))
 	var missing := (v10.tiers as Dictionary).keys().filter(func(k): return not on.has(k))

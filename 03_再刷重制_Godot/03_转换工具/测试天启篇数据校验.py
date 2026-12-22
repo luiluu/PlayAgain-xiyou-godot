@@ -1449,6 +1449,7 @@ class K5SixTables(unittest.TestCase):
         bad('第 4 档', lambda t: t['v10']['tiers'].update({'armor:4483': 4}))
         bad('第 4 档', lambda t: t['v10']['tiers'].pop('armor:4486'))
         bad('v10.immortal_tier', lambda t: t['v10'].update(immortal_tier=0))
+        bad('不高过 immortal_tier', lambda t: t['v10']['dh_tiers'].update({'183': 2}))
         bad('顶层键', lambda t: t.update(nope=1))
 
     def test_drop_refs(self):
