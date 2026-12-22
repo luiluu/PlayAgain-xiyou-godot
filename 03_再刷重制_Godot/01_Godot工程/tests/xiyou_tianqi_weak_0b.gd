@@ -44,6 +44,15 @@ func _run() -> void:
 	get_tree().quit.call_deferred(0 if passed == results.size() else 1)
 
 
+func _logic(lineup: Array) -> XBattleLogic:
+	var lg := super(lineup)
+	for e in lg.enemies:
+		e.param_mark_dirty()  # 加的生命上限当场生效，免得一下打死
+		e.param_refresh()
+		e.hp = e.mhp
+	return lg
+
+
 func _entry(key: String, actor: int, cost := {}) -> void:
 	var e := {"no": actor, "actor": actor, "enabled": true, "name": "测试"}
 	if not cost.is_empty():
@@ -218,7 +227,6 @@ func _cost_soul() -> void:
 	_next_turn(lg)
 	_reset(a)
 	var logs := _cast(lg, a, FIRE, x[2])
-	print("DBG ", logs.map(func(l): return [l.get("type"), l.get("text")]), lg.enemies.map(func(e): return [e.hp, e.is_dead(), e.hidden]), lg.is_over())
 	_check("soul_short_casts_plain", lg.state.gold == 30 and _hurt(logs, a), lg.state.gold)
 
 
