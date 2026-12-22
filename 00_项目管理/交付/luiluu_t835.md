@@ -80,6 +80,7 @@
 - 旧专项 `xiyou_tianqi_breaker_c2` 117/117，**前提没变，文件一字未改**。
 - 相关：`xiyou_tianqi_save` 82、`xiyou_tianqi_drop` 120、`xiyou_t830_c1_base` 70、`xiyou_t830_c2_pool` 47、`xiyou_tianqi_battle_seed` 76、`xiyou_tianqi_random` 79、`xiyou_tianqi_t838_retune` 55、`xiyou_tianqi_breaker` 440、`xiyou_tianqi_balance` 99、`xiyou_tianqi_medal_sure` 56，全过。
 - `xiyou_json_cache`：直接起 Godot 时红 4 条（缓存目录没隔离），用 `并行测试.py` 跑 106/106。
+- 合进含 T836 的合批分支（`2165a49c0`）后复跑：`xiyou_t830_c4_breaker` 62、`xiyou_t830_c4_sim` 40、`xiyou_t830_c5_ui_char_pity` 184、`xiyou_tianqi_save` 82、`xiyou_tianqi_breaker_c2` 117、`xiyou_tianqi_battle_seed` 79，全过；数据校验测试、语法检查、发行空壳也重跑通过。上面其余场景是合并前的结果。唯一冲突在 `测试天启篇数据校验.py` 的同一插入点，两边测试都留。和 `luiluu/t834` 试合并无冲突。
 - 工具回归全过；语法检查 1,517 个 0 问题；`测试天启篇数据校验.py` 234 条全过；`发行空壳.py check` 0；存档登记已齐。
 - **没跑云端**：派单写明全量云端留合批。选测名单 39 个场景里，上面没列的本机没跑（事件对照 4 份、器灵、套装、号卷、技能、`xiyou_tianqi_c_tier`、`xiyou_tianqi_t826_r2` 等）。
 
