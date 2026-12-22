@@ -1,6 +1,6 @@
 extends "res://tests/virtual_player/t773_breaker_bench.gd"
 ## 【cc·T855】弱者专属词条批 1A 六人：戴和不戴的单人输出比（目标 95%～110%，最多 115%）。不是专项；单独跑：
-##   07_开发环境/godot --headless --audio-driver Dummy --path 01_Godot工程 -s res://tests/test_main_loop.gd res://tests/virtual_player/t855_weak_bench.tscn -- --keys=w34,w57 [--seeds=10] [--turns=12] [--ai] [--set=w34.main_mpct:130]
+##   07_开发环境/godot --headless --audio-driver Dummy --path 01_Godot工程 -s res://tests/test_main_loop.gd res://tests/virtual_player/t855_weak_bench.tscn -- --keys=w34,w57 [--n=10] [--turns=12] [--ai] [--trace] [--set=w34.main_mpct:130]
 ## 口径同 T687 武器台／T773（证道、75 级、31 层、12 回合、装备逐层掷到 30 层的中位一套、本人法宝）；同一个人、同一套装备、同一种子只切条目开关。
 ## 场景：dummy 单木桩；three 三木桩（敌方防御钉住、攻击压到 1）；guard 31 层守层者原样（防御、抗性、出手都是真的，只把血补满）。
 ## 选招：缺省按固定轮转（v0.6 逐人重算用的那套打法，戴和不戴同一套）；--ai 走智能选招。法力每回合补满，TP、冷却照真的。
@@ -8,7 +8,7 @@ const GD := preload("res://tests/virtual_player/baseline_dps.gd")
 const HEROES := {
 	"w34": {"id": 34, "learn": [1016, 1017, 5485], "rot": [1016, 1017, 1017, 1017]},
 	"w57": {"id": 57, "learn": [2118, 2121, 2124, 2125, 5311, 5313], "rot": [2118, 2118, [2125, 2124]]},
-	"w57b": {"key": "w57", "id": 57, "learn": [2118, 2121, 2124, 2125, 5311, 5313], "rot": [2118, 2118, 2118, 2118, 2118, [2125, 2124]]},
+	"w57b": {"key": "w57", "id": 57, "learn": [2118, 2121, 2124, 2125, 5311, 5313], "rot": [2118, 2118, 2118, 2118, [2125, 2124]]},
 	"w61": {"id": 61, "learn": [5525, 5526, 5522], "rot": [[5525, 5526], 5526, 5526]},
 	"w62": {"id": 62, "learn": [4506, 10713, 10715, 5448], "rot": [4506, 4506, 10715]},
 	"w73": {"id": 73, "learn": [2726, 2729, 2731, 2735, 5120, 5122], "rot": [2726, 2731, 2731, 2731, 2731, 2731]},
@@ -17,6 +17,8 @@ const HEROES := {
 }
 var keys := []
 var ai := false
+var trace := false
+var n_seeds := 10
 var scenes := ["dummy", "three", "guard"]
 
 
@@ -26,6 +28,10 @@ func _ready() -> void:
 			keys = Array(a.substr(7).split(","))
 		elif a.begins_with("--scenes="):
 			scenes = Array(a.substr(9).split(","))
+		elif a == "--trace":
+			trace = true
+		elif a.begins_with("--n="):
+			n_seeds = int(a.substr(4))
 		elif a == "--ai":
 			ai = true
 		elif a.begins_with("--set="):
@@ -35,8 +41,8 @@ func _ready() -> void:
 				XTianqiWeakAffix.data().entries[q[0]].stock[q[1]] = int(p[1])
 	if keys.is_empty():
 		keys = HEROES.keys()
-	seeds = 10
 	super()
+	seeds = n_seeds
 
 
 func _run() -> void:
@@ -136,7 +142,9 @@ func _pair(h: Dictionary, hk: String, gear: Dictionary, sc: String, on: bool, sd
 						break
 				n += 1
 			var before: Array = ds.map(func(d): return float(d.hp))
-			lg.act(u, cmd[0], cmd[1])
+			var logs := lg.act(u, cmd[0], cmd[1])
+			if trace:
+				print("TRACE ", _r, " ", u.display_name(), " ", cmd[0].get("name", "") if cmd[0] is Dictionary else cmd[0], " tp ", a.tp, " hp ", a.hp, "/", a.mhp, " d ", before[0] - float(ds[0].hp), " | ", logs.filter(func(l): return l is Dictionary and l.get("type") in ["action", "battle_text"]).map(func(l): return str(l.get("text", l.get("skill", {}).get("name", "")))))
 			if u is XActor:
 				for i in ds.size():
 					total += maxf(0.0, before[i] - float(ds[i].hp))

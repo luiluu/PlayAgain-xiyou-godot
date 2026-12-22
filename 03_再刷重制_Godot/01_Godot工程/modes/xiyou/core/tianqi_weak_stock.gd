@@ -240,7 +240,7 @@ class Breath extends Keeper:
 			return 0
 		var s := XTianqiWeakAffix.stock(logic, a, key)  # 斩千：每 more_every 次出招多得一层
 		s.casts = int(s.get("casts", 0)) + 1
-		return 1 if int(s.casts) % maxi(1, int(sp.get("more_every", 5))) == 0 else 0
+		return 1 if int(s.casts) % maxi(1, int(sp.get("more_every", 4))) == 0 else 0
 
 	func release(logic, a, f: Dictionary, n: int) -> Array:
 		var sp := XTianqiWeakStock.spec(key)
