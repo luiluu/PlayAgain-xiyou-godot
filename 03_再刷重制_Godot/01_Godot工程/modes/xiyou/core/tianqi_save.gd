@@ -195,6 +195,7 @@ static func after_load(s: XState) -> void:
 	XTianqiSecrets.migrate_after_load(s)
 	XTianqiJinran.after_load(s)  # 法宝浸染（T598 J2）：旧档、开关关→开，队里每人补绑本命（只激活不换装），幂等；开关关着不动
 	XTianqiAffixRoll.backfill_yunshang_robes(s)  # T827（D460）：天启档老天衣按 _yunUid 确定性重出词条一次（西游档／关开关不动）
+	XTianqiOldSkills.after_load(s)  # T850：已觉醒的鼬补回被原事件忘掉的两招，幂等
 	_raven_clamp(s)
 
 

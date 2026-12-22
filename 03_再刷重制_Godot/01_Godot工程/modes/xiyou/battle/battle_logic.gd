@@ -1068,7 +1068,7 @@ func usable_skills(a: XActor) -> Array:
 func battle_skills(a: XActor) -> Array:
 	var out := []
 	for s in a.skills():
-		if int(s.id) > GUARD_SKILL and int(s.stypeId) != 4 and not s.get("meta", {}).has("Hide in Battle") and XSukuna.listed(a, s) and XToji.listed(a, s) and XGojo.listed(a, s):
+		if int(s.id) > GUARD_SKILL and int(s.stypeId) != 4 and not s.get("meta", {}).has("Hide in Battle") and XSukuna.listed(a, s) and XToji.listed(a, s) and XGojo.listed(a, s) and XTianqiOldSkills.listed(a, s):
 			out.append(s)
 	out.append_array(XTianqiSkills.battle_extra(a))  # 天启篇技能重构：专属物给的战斗招（诸葛命星：五行移位）
 	out.append_array(XTianqiQiyinEffects.battle_skills(a))  # 天启篇默印 5 件：附带技能「万籁俱寂」
@@ -2442,7 +2442,7 @@ func _force_action(p: Array, first_subject: XBattler) -> Array:
 			return logs
 		tq_copy_uses[int(p[2])] = used + 1
 	for u in users:
-		if u.is_dead() or skill.is_empty():
+		if u.is_dead() or skill.is_empty() or not XTianqiOldSkills.force_ok(self, u, int(p[2])):
 			continue
 		logs.append_array(_forced_run(u, skill, _forced_target(u, skill, int(p[3])), first_subject))
 	return logs
