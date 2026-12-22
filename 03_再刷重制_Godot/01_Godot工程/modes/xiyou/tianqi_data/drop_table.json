@@ -111,6 +111,18 @@
         "467": [1, 2, 3, 4, 5, 6]
       }
     },
+    "v10": {
+      "_note": "T835（掉率重设计 v1.0 卡 4，方案 4.1）：XTianqiBreaker.DROP_V10 管，开着时上面的 guardian_rate／elite_rate／boss_rate／floor31_rate 不用。entries＝四个可反复入口（f31 31 层强敌与牢妲 30 层再挑战、trial_boss 试锋首领、abyss_elite 深渊精英、trial_elite 试锋精英）五档基础率 rate 与硬顶 cap，只吃全队加成不乘难度倍率；pity＝每个入口各自连空几次内必出；guardian_first_sure＝28～30 层守层者首杀必给；rechallenge_troops＝首杀领过后改走 f31 的敌群。",
+      "pity": 20,
+      "guardian_first_sure": true,
+      "rechallenge_troops": [466],
+      "entries": {
+        "f31": {"rate": {"xunchang": 0.3, "jianxian": 0.33, "jiusi": 0.34, "lianyu": 0.35, "zhengdao": 0.36}, "cap": {"xunchang": 0.58, "jianxian": 0.63, "jiusi": 0.66, "lianyu": 0.68, "zhengdao": 0.7}},
+        "trial_boss": {"rate": {"xunchang": 0.25, "jianxian": 0.275, "jiusi": 0.285, "lianyu": 0.295, "zhengdao": 0.305}, "cap": {"xunchang": 0.48, "jianxian": 0.53, "jiusi": 0.55, "lianyu": 0.58, "zhengdao": 0.6}},
+        "abyss_elite": {"rate": {"xunchang": 0.22, "jianxian": 0.242, "jiusi": 0.25, "lianyu": 0.26, "zhengdao": 0.27}, "cap": {"xunchang": 0.43, "jianxian": 0.48, "jiusi": 0.5, "lianyu": 0.52, "zhengdao": 0.55}},
+        "trial_elite": {"rate": {"xunchang": 0.18, "jianxian": 0.198, "jiusi": 0.205, "lianyu": 0.215, "zhengdao": 0.225}, "cap": {"xunchang": 0.35, "jianxian": 0.39, "jiusi": 0.41, "lianyu": 0.43, "zhengdao": 0.45}}
+      }
+    },
     "iron": {
       "item_id": 3411,
       "floors": [30, 31],

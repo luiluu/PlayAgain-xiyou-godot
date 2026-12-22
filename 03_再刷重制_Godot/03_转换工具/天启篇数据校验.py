@@ -4496,12 +4496,45 @@ def drop_table_rules(t: dict, db_dir: Path = None) -> list:
                 f31_dirs.update(ds if isinstance(ds, list) else [])
             check('breaker_drop.floor31_troops 覆盖 6 方向', f31_dirs == {1, 2, 3, 4, 5, 6}, str(sorted(f31_dirs)))
             check('breaker_drop.iron.rate 在 (0,1]', _in(ir.get('rate'), 0, 1) and ir.get('rate') > 0, str(ir.get('rate')))
+            breaker_v10_rules(bd.get('v10'), check)
             bw_path = DATA_DIR / 'breaker_weapons.json'
             if bw_path.is_file():
                 bw = json.loads(bw_path.read_text(encoding='utf-8'))
                 check('breaker_drop.iron.item_id 同 breaker_weapons.iron_item',
                       ir.get('item_id') == bw.get('iron_item'), '%r vs %r' % (ir.get('item_id'), bw.get('iron_item')))
     return bad
+
+
+BREAKER_ENTRIES = ('f31', 'trial_boss', 'abyss_elite', 'trial_elite')
+
+
+def breaker_v10_rules(v, check) -> None:
+    """T835（掉率重设计 v1.0 卡 4）：破印兵器四个可反复入口的五档基础率、硬顶和保底。"""
+    check('breaker_drop.v10', isinstance(v, dict), '要是对象')
+    if not isinstance(v, dict):
+        return
+    known = {'_note', 'pity', 'guardian_first_sure', 'rechallenge_troops', 'entries'}
+    check('breaker_drop.v10 的键', set(v) <= known, '不认识：%r' % sorted(set(v) - known))
+    check('breaker_drop.v10.pity', _is_int(v.get('pity')) and v['pity'] >= 2, '要是 ≥2 的整数：%r' % v.get('pity'))
+    check('breaker_drop.v10.guardian_first_sure', isinstance(v.get('guardian_first_sure'), bool), '要是真假值')
+    rt = v.get('rechallenge_troops')
+    check('breaker_drop.v10.rechallenge_troops', isinstance(rt, list) and bool(rt) and all(_is_int(x) and x > 0 for x in rt), '要是敌群号列表：%r' % (rt,))
+    en = v.get('entries')
+    ok = isinstance(en, dict) and set(en) == set(BREAKER_ENTRIES)
+    check('breaker_drop.v10.entries', ok, '要正好四个入口')
+    if not ok:
+        return
+    for name in BREAKER_ENTRIES:
+        row = en[name]
+        shaped = isinstance(row, dict) and set(row) == {'rate', 'cap'} and all(
+            isinstance(row[k], dict) and set(row[k]) == set(K5_DIFFS) and all(_in(x, 0, 1) and 0 < x < 1 for x in row[k].values()) for k in ('rate', 'cap'))
+        check('breaker_drop.v10.%s' % name, shaped, 'rate、cap 要五档都有、都在 (0,1)')
+        if not shaped:
+            continue
+        for k in ('rate', 'cap'):
+            seq = [row[k][d] for d in K5_DIFFS]
+            check('breaker_drop.v10.%s.%s 不倒挂' % (name, k), seq == sorted(seq), '难度越高不能越低：%r' % seq)
+        check('breaker_drop.v10.%s 硬顶高于基础' % name, all(row['cap'][d] > row['rate'][d] for d in K5_DIFFS), '硬顶要高于基础率')
 
 
 def check_drop_table(_args) -> bool:

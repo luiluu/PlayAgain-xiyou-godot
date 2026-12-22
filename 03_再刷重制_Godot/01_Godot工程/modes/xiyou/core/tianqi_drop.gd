@@ -458,6 +458,10 @@ static func fill(s: XState, d: Dictionary, made: bool) -> void:
 		d["seed"] = XOrbs.hash32("tianqi-drop|%d" % int(s.orb_seed if s != null else 0)) if SEED_FROM_SAVE else randi()  # 随机守卫：开关关时的旧路
 	if not d.get("pity") is Dictionary:
 		d["pity"] = {}
+	if not d.get("breaker_pity") is Dictionary:
+		d["breaker_pity"] = {}  # T835 破印兵器四个入口的保底账（XTianqiBreaker.v10_roll）
+	if not d.get("breaker_guardian_got") is Array:
+		d["breaker_guardian_got"] = []  # T835 首杀破印兵器已领的守层者层号
 
 
 ## 这一次掷中的几率（已经连着没出 n 次）

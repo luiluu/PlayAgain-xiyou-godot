@@ -69,6 +69,11 @@ static var _frost_rec: Dictionary = {}
 static var deriving := 0
 ## 测试用：掉落掷数磁带（[0.0, 1.0)）；空时走本场确定性随机流
 static var drop_roll_tape: Array = []
+## T835（掉率重设计 v1.0 卡 4，D464～D467；优化号 O-待定）：四个可反复入口不乘难度倍率、只吃全队加成，五档各有基础率和硬顶，
+## 递增概率＋每个入口连空 19 次后第 20 次必出（存档 flags.tianqi.drop.breaker_pity：{入口: [连空次数, 掷过次数]}）；
+## 28～30 层守层者（含替身）首杀必给一把，每层只一次（breaker_guardian_got 层号数组），旧档已过的层算领过。
+## 关掉回到 基础率 × 全队 × 难度倍率、不保底、守层者 35%。XTianqiDrop.REDESIGN_V10 关掉时一起关
+static var DROP_V10 := true
 
 
 static func data() -> Dictionary:
@@ -553,7 +558,7 @@ static func _next_drop_f(sub) -> float:
 	return sub.next_float("tianqi_breaker_drop", "0") if sub != null else randf()  # 随机守卫：无战斗随机流（sub 为空）时的兜底，仅试算调用
 
 
-## 试算一场战斗的破印兵器掉落规格：{stage, rate, pool_keys}（空字典＝无资格）
+## 试算一场战斗的破印兵器掉落规格：{stage, rate, dirs, floor, entry}（空字典＝无资格）；entry 是 v10.entries 的键，守层者是 "guardian"
 static func drop_spec(logic) -> Dictionary:
 	if logic == null or not on(logic.state):
 		return {}
@@ -571,7 +576,7 @@ static func drop_spec(logic) -> Dictionary:
 	var f31: Dictionary = seal_cfg.get("floor31_troops", {})
 	if f31.has(str(tid)):
 		var dirs := (f31[str(tid)] as Array).map(func(x): return int(x))
-		return {"stage": SEAL, "rate": float(seal_cfg.get("floor31_rate", 0.30)), "dirs": dirs, "floor": 31}
+		return {"stage": SEAL, "rate": float(seal_cfg.get("floor31_rate", 0.30)), "dirs": dirs, "floor": 31, "entry": "f31"}
 	if sfl.size() >= 2 and fl >= int(sfl[0]) and fl <= int(sfl[1]):
 		var is_g := int(XZhenqi.GUARDIANS.get(tid, 0)) == fl or int(XZhenqi.STAND_IN_GUARDIANS.get(tid, 0)) == fl
 		if is_g or _is_abyss_or_elite(logic, s):
@@ -580,7 +585,7 @@ static func drop_spec(logic) -> Dictionary:
 				dirs = [1, 2, 3, 4, 5, 6]
 			if not dirs.is_empty():
 				var rate := float(seal_cfg.get("guardian_rate", 0.35)) if is_g else float(seal_cfg.get("elite_rate", 0.22))
-				return {"stage": SEAL, "rate": rate, "dirs": dirs, "floor": fl}
+				return {"stage": SEAL, "rate": rate, "dirs": dirs, "floor": fl, "entry": "guardian" if is_g else "abyss_elite"}
 	# 2) 22～27 层试锋胚
 	var tr_cfg: Dictionary = cfg.get("trial", {})
 	var tfl: Array = tr_cfg.get("floors", [22, 27])
@@ -591,8 +596,68 @@ static func drop_spec(logic) -> Dictionary:
 			var dirs := _dirs_for_band(tr_cfg.get("bands", []), fl)
 			if not dirs.is_empty():
 				var rate := float(tr_cfg.get("boss_rate", 0.25)) if is_boss else float(tr_cfg.get("elite_rate", 0.18))
-				return {"stage": TRIAL, "rate": rate, "dirs": dirs, "floor": fl}
+				return {"stage": TRIAL, "rate": rate, "dirs": dirs, "floor": fl, "entry": "trial_boss" if is_boss else "trial_elite"}
 	return {}
+
+
+static func _v10_cfg() -> Dictionary:
+	var v = _drop_cfg().get("v10")
+	return v if v is Dictionary else {}
+
+
+## T835 新规则开着没有
+static func drop_v10_on(s = null) -> bool:
+	return DROP_V10 and XTianqiDrop.REDESIGN_V10 and on(s) and not _v10_cfg().is_empty()
+
+
+## 这一层守层者的首杀破印兵器领过没有：有记录，或旧档已经过了这一层（变量 20 大于层号，口径同守层者首杀装备和神秘珠）。只读，不建分区
+static func guardian_claimed(s: XState, floor_no: int) -> bool:
+	if s == null or int(s.variable(20)) > floor_no:
+		return true
+	var acct = XTianqiSave.peek(s, "drop")
+	var got = acct.get("breaker_guardian_got") if acct is Dictionary else null
+	return got is Array and (got as Array).any(func(v): return int(v) == floor_no)  # 读档回来是小数，按整数比
+
+
+## 这一场归哪个入口："guardian_first"＝守层者首杀必给；守层者领过之后，牢妲再挑战走 f31，其余走深渊精英
+static func v10_entry(s: XState, sp: Dictionary, troop_id: int) -> String:
+	var entry := str(sp.get("entry", ""))
+	if entry != "guardian":
+		return entry
+	var cfg := _v10_cfg()
+	if bool(cfg.get("guardian_first_sure", true)) and not guardian_claimed(s, int(sp.floor)):
+		return "guardian_first"
+	return "f31" if (cfg.get("rechallenge_troops", []) as Array).any(func(v): return int(v) == troop_id) else "abyss_elite"
+
+
+## 可反复入口的面板概率：基础率 × mult（全队加成 × 荒年），再夹硬顶；不乘难度倍率
+static func v10_rate(s: XState, entry: String, mult: float) -> float:
+	var row: Dictionary = _v10_cfg().get("entries", {}).get(entry, {})
+	var diff := str(s.flags.tianqi.get("difficulty", ""))
+	var rates: Dictionary = row.get("rate", {})
+	if not rates.has(diff):
+		diff = "xunchang"
+	return clampf(float(rates.get(diff, 0.0)) * mult, 0.0, float(row.get("cap", {}).get(diff, 1.0)))
+
+
+## 掷一次可反复入口并记账。随机数由存档种子和这个入口掷过的次数算出（同招牌掉落），读档重打结果一样
+static func v10_roll(s: XState, entry: String, p: float) -> bool:
+	if p <= 0.0:
+		return false
+	var d := XTianqiDrop.store(s)
+	var row = d.breaker_pity.get(entry)
+	var fails := int(row[0]) if row is Array and row.size() >= 2 else 0
+	var total := int(row[1]) if row is Array and row.size() >= 2 else 0
+	var r := float(drop_roll_tape.pop_front()) if not drop_roll_tape.is_empty() else XTianqiRandom.drop_hash(int(d.get("seed", 0)), "breaker:" + entry, total)
+	var hit := fails + 1 >= int(_v10_cfg().get("pity", 20)) or r < XTianqiDrop.signature_chance(p, fails)
+	d.breaker_pity[entry] = [0 if hit else fails + 1, total + 1]
+	return hit
+
+
+static func _mark_guardian(s: XState, floor_no: int) -> void:
+	var got: Array = XTianqiDrop.store(s).breaker_guardian_got
+	if not got.any(func(v): return int(v) == floor_no):
+		got.append(floor_no)
 
 
 ## XBattleLogic.grant 调：胜利后结算 22～31 层破印兵器与 30/31 层破印铁掉落
@@ -610,9 +675,17 @@ static func grant_battle(logic) -> Array:
 	# 1) 破印兵器（试锋胚／破印阶）
 	var sp := drop_spec(logic)
 	if not sp.is_empty():
-		var mult := XTianqiDrop.party_mult(s, XTianqiDrop._members(logic)) * XTianqiDrop.difficulty_mult(s) * XTianqiFamineAlien.drop_mult(logic)
-		var p := minf(1.0, float(sp.rate) * mult)
-		if float(rng.call()) < p:
+		var party := XTianqiDrop.party_mult(s, XTianqiDrop._members(logic))
+		var famine := XTianqiFamineAlien.drop_mult(logic)
+		var entry := v10_entry(s, sp, int(logic.troop_id)) if drop_v10_on(s) else ""
+		var hit := false
+		if entry == "guardian_first":
+			hit = true
+		elif entry != "":
+			hit = v10_roll(s, entry, v10_rate(s, entry, party * famine))
+		else:
+			hit = float(rng.call()) < minf(1.0, float(sp.rate) * (party * XTianqiDrop.difficulty_mult(s) * famine))
+		if hit:
 			var pool := _pool_for_dirs(sp.dirs)
 			if not pool.is_empty():
 				var w: Dictionary = pool[clampi(floori(float(rng.call()) * pool.size()), 0, pool.size() - 1)]
@@ -620,6 +693,8 @@ static func grant_battle(logic) -> Array:
 				if not item.is_empty():
 					s.register_gear(item)
 					s.gear.append(item)
+					if entry == "guardian_first":
+						_mark_guardian(s, int(sp.floor))
 					got.append({"type": "weapon", "item": item})
 					logic.victory_texts.append("获得 " + str(item.name))
 	# 2) 30/31 层精英与强敌掉落破印铁
