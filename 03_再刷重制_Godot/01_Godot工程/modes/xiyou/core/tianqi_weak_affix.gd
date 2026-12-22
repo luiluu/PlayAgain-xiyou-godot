@@ -176,11 +176,14 @@ static func start(logic) -> void:
 	XTianqiWeakB2.install()  # 批 2 前四人（T230）的处理对象
 	if _active(logic):
 		_store(logic)
+	XTianqiWeakB1C.install()  # 卡 1C 四人（T857）的处理对象；至尊宝开战定持印人
+	XTianqiWeakB1C.battle_start(logic)
 
 
 ## BattleLogic.end_battle：库存、格数、标签全清（战斗结束、逃跑都走这里）
 static func finish(logic) -> void:
 	cut = {}
+	XTianqiWeakB1C.battle_end()  # T857
 	if logic != null and logic.has_meta(META):
 		logic.remove_meta(META)
 
@@ -197,6 +200,10 @@ static func unit(logic, a) -> Dictionary:
 			sig += "|%d" % (hash(a.equips[slot]) if slot < a.equips.size() and a.equips[slot] is Dictionary else 0)  # 换了别的一件也算换装
 	var u = units.get(a)
 	if not (u is Dictionary) or str(u.sig) != sig:
+		for k in (u.stock.keys() if u is Dictionary else []):  # T857：旧库存作废前告诉处理对象（白起倒下，杀气一起清）
+			var h = _handlers.get(k)
+			if h != null and h.has_method("dropped"):
+				h.dropped(logic, a)
 		u = {"sig": sig, "stock": {}}
 		units[a] = u
 	return u

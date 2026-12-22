@@ -977,6 +977,8 @@ func can_use(a: XBattler, skill: Dictionary) -> bool:
 		return false
 	if not XTianqiSkills.meets(a, skill):  # 天启篇技能重构：点数不够不能放（白起断天休要 3 点杀气）
 		return false
+	if XTianqiWeakB1C.blocks(self, a, skill):  # 弱者专属词条 白起「长平先赊刀」（T857）：债没还清不能放断天休
+		return false
 	if not XTianqiQiyinRule.can_use(self, a, skill):  # 七印祭坛：寂静双数回合、限时用满时只能普攻、防御、用物品
 		return false
 	if XTianqiRunewordSigs.blocks_use(self, a, skill):  # T680（2N 捆仙绳）：每场限 1 次（西游档恒 false）
@@ -1073,6 +1075,8 @@ func battle_skills(a: XActor) -> Array:
 	out.append_array(XTianqiSkills.battle_extra(a))  # 天启篇技能重构：专属物给的战斗招（诸葛命星：五行移位）
 	out.append_array(XTianqiQiyinEffects.battle_skills(a))  # 天启篇默印 5 件：附带技能「万籁俱寂」
 	out.append_array(XTianqiRunewordSigs.battle_skills(a))  # T680（2N 捆仙绳）：附带技能「捆仙绳」（西游档为空）
+	if XTianqiWeakAffix.on(state):  # 弱者专属词条卡 1C（T857）：此刻换了形态的招（十三娘满层独穹单体、白起赊刀）
+		out = out.map(func(s): return XTianqiWeakB1C.view(self, a, s))
 	return out
 
 ## 战斗中可用的物品（MV Window_BattleItem：场合为「总是」或「战斗中」且持有）
@@ -1625,6 +1629,7 @@ func next_subject() -> XBattler:
 				if party_acted >= XTianqiLedger.ACTION_CB_PARTY:
 					XTianqiLedger.note_cb(self, b, "party_turn", "otb.next_subject", party_acted, XTianqiLedger.ACTION_CB_PARTY)
 					continue
+			XTianqiWeakB1C.turn_ready(self, b)  # 弱者专属词条 天蓬（T857）：余气在选招之前给到这位队友
 			XTianqiQiling.turn_ready(self, b)  # 法宝浸染器灵（T601）：自然回合开始，在选招之前
 			XYunshang.took(b)  # 云裳 getNextSubject 包装：这次行动的来源（原有／赠行／储行）
 			return b
@@ -1716,6 +1721,8 @@ func _act_body(u: XBattler, skill, target) -> Array:
 		target = fx.target
 	if skill is Dictionary and u is XActor:
 		skill = XTianqiWeakAffix.skill_view(skill, u)  # 天启篇弱者专属词条批 1：命令里存的是共享记录时也换成本人投影（范围）
+		skill = XTianqiWeakB1C.view(self, u, skill)  # 卡 1C（T857）：此刻的形态（赊刀、收网）
+	logs.append_array(XTianqiWeakB1C.take_logs(self))
 	XTianqiWeakAffix.root_begin(self, u, skill)  # 天启篇弱者专属词条：开一根（act 末尾 root_end 收）
 	XTianqiQiyinRule.on_act(self, u, skill)  # 七印祭坛限时：记我方本回合放了几个技能
 	XWeakChallenge.start_action(state, u)  # 弱者挑战 startAction 包装：强者行动则最终战作废
@@ -1859,6 +1866,7 @@ func _act_body(u: XBattler, skill, target) -> Array:
 		logs.append_array(XTianqiBrandRealm.lianji_followup(self, u, skill, target))  # T681（3C 道法连击）：普攻几率追加 1 击，独立判定不占多动次数（西游档／关开关为空）
 		logs.append_array(mark_views(XTianqiRewards.after_action(self, u, skill)))  # 天启篇奖励：钥匙串追加普攻、雷火弹
 	logs.append_array(XTianqiWeakAffix.root_end(self, u))  # 天启篇弱者专属词条：这一根全部结算完，各条专属出派生（反击、追击），收根
+	logs.append_array(XTianqiWeakB1C.take_logs(self))  # T857
 	logs.append_array(XTianqiBrand.take_logs(self))  # 天启篇烙印灼痕：满了的那一行、当场开始的发作
 	logs.append_array(XTianqiXinmoTraits.take_logs(self))  # 天启篇心魔特点（T318）：骨裂叠层／震散；排在烙印之后，「印纹发亮」先于「借势同堕」（T323）
 	logs.append_array(XTianqiElementEffects.act_end(self, u, not skipped))  # 天启篇元素效果（T480）：零散段补掷、记完成的行动
@@ -2502,7 +2510,7 @@ func _forced_run_body(u: XBattler, skill: Dictionary, target: XBattler, first_su
 	XTianqiSuits.begin_action(self, u, skill, true)  # T778 R1（P1-1）：强制行动建招牌套外层帧，与末尾 end_action 成对收尾
 	var xmas_frame := XXmasMountBattle.forced_begin(self)  # T802 R1（P2-1）：强制行动也开新行动帧（之影同目标至多一段、鹿角每次敌方行动顶一次），收尾还原
 	XTianqiXinmoTraits.mirror_note(self, u, skill)  # 影劫（T323）：强制行动不看能不能动，照记
-	skill = XTianqiWeakAffix.skill_view(skill, u)  # 天启篇弱者专属词条批 1：本人投影（范围）
+	skill = XTianqiWeakB1C.view(self, u, XTianqiWeakAffix.skill_view(skill, u))  # 天启篇弱者专属词条批 1：本人投影（范围）；卡 1C（T857）此刻的形态
 	XTianqiWeakAffix.root_begin(self, u, skill)  # 天启篇弱者专属词条：强制行动也是一根（不重置每回合次数）
 	XNanoha.begin(self)
 	var chain_step: int = 1 if XStateEffects.CHAIN_SKILLS.has(int(skill.get("id", 0))) else 0  # rules9 审查 39 P3-6：只有 5576／5577 自己打出的这一击算防连锁，别的强制行动不算
