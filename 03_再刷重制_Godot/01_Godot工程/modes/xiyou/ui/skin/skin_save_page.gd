@@ -153,7 +153,13 @@ func slot_row(slot_no: int) -> Dictionary:
 	r.right = XSaveScene.playtime(float(d.playSeconds))
 	r.right_color = XUiSkin.TEXT_2
 	var line := XSaveScene.save_line(d)
-	if line != "":
+	var dg := XTianqiTitles.save_designation(d)  # T845：天启档列表行展示佩戴称号（西游档返空，零改动）
+	var dg_tag := XTianqiTitles.list_tag_text(dg) if not dg.is_empty() else ""
+	if dg_tag != "":
+		var tcol: Color = Color("#ffd447") if bool(dg.get("zhengdao", false)) else (dg.color as Color)
+		r.tags = [{"text": dg_tag, "color": tcol}]
+		r.sub = ""  # T845：有称号小标就不接地名（右牌大标题照旧是地点）
+	elif line != "":
 		r.tags = [{"text": str(XTianqi.line_info(line).get("name", "")), "color": XTianqiLook.main_color(line)}]
 	return r
 
@@ -217,6 +223,9 @@ func card_info() -> Dictionary:
 	if line != "":
 		var l := XTianqi.line_info(line)
 		out.line = [T_LINE, "%s·%s%s" % [str(l.get("name", "")), str(l.get("knight", "")), XSaveScene.clear_mark(d, line) + XTianqiWeakClear.save_mark(d)], XTianqiLook.main_color(line)]
+	var dg := XTianqiTitles.save_designation(d)
+	if not dg.is_empty():
+		out.designation = dg
 	return out
 
 
@@ -510,6 +519,13 @@ func _draw_body() -> void:
 		var ln: Array = info.line
 		body.draw_rect(Rect2(pad, y + 6, 4, lh - 12), ln[2])
 		_pair(pad + 12, y, w - pad * 2 - 12, str(ln[0]), str(ln[1]), ln[2])
+		y += lh
+	if info.has("designation") and y + lh <= bottom:
+		var dg: Dictionary = info.designation
+		var is_zd := bool(dg.get("zhengdao", false))
+		var bar_col: Color = Color("#ffd447") if is_zd else (dg.color as Color)
+		body.draw_rect(Rect2(pad, y + 6, 4, lh - 12), bar_col)
+		_draw_designation_row(pad + 12, y, w - pad * 2 - 12, lh, dg)
 
 
 func _section(t: String, y: float, w: float, pad: float) -> float:
@@ -529,6 +545,43 @@ func _pair(x: float, y: float, w: float, left: String, right: String, rc: Color)
 	var rw := minf(num.get_string_size(right, HORIZONTAL_ALIGNMENT_LEFT, -1, rfs).x, w * 0.62)
 	XUiSkin.ds(body, f, Vector2(x, base + fs * 0.36), left, HORIZONTAL_ALIGNMENT_LEFT, w - rw - 10, fs, XUiSkin.TEXT_2)
 	XUiSkin.ds(body, num, Vector2(x + w - rw, base + rfs * 0.36), right, HORIZONTAL_ALIGNMENT_LEFT, w * 0.62, rfs, rc)
+
+
+## 右牌「称号」行（T845，天启档佩戴称号才画）：左标签，右图标＋称号全名（证道称号带暖金高亮描边）
+func _draw_designation_row(x: float, y: float, w: float, lh: float, dg: Dictionary) -> void:
+	var f := XUiSkin.font("body")
+	var ft := XUiSkin.font("title")
+	var fs := XUiSkin.FS_AUX
+	var base := y + lh / 2.0
+	XUiSkin.ds(body, f, Vector2(x, base + fs * 0.36), XTianqiTitles.SAVE_LABEL, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, XUiSkin.TEXT_2)
+	var name := str(dg.get("name", ""))
+	var is_zd := bool(dg.get("zhengdao", false))
+	var icon_id := int(dg.get("icon", 0))
+	var tex: Texture2D = XUI.icon_texture(icon_id) if icon_id > 0 else null
+	var icon_w := 22.0 if tex != null else 0.0
+	var icon_gap := 6.0 if tex != null else 0.0
+	var avail := maxf(40.0, w * 0.78 - icon_w - icon_gap)
+	var use_font := ft if is_zd else f
+	var fit := XSkinList.fit_text(use_font, name, avail, XUiSkin.fs(19), 13)
+	var shown := str(fit[0])
+	var rfs := int(fit[1])
+	var tw := use_font.get_string_size(shown, HORIZONTAL_ALIGNMENT_LEFT, -1, rfs).x
+	var tx := x + w - tw
+	if tex != null:
+		body.draw_texture_rect(tex, Rect2(tx - icon_w - icon_gap, roundf(base - icon_w / 2.0), icon_w, icon_w), false)
+	if is_zd:
+		var t := XDesignationPlate.flow_time()
+		var ol = XTianqiTitles.flow_outline(XTianqiTitles.FLOW_ZHENGDAO, t)
+		var outline: Color = ol if ol is Color else Color(0.68, 0.36, 0.04, 0.9)
+		body.draw_string_outline(use_font, Vector2(tx, base + rfs * 0.36), shown, HORIZONTAL_ALIGNMENT_LEFT, -1, rfs, 3, outline)
+		var cx := tx
+		var n := shown.length()
+		for i in range(n):
+			var ch := shown.substr(i, 1)
+			XUiSkin.ds(body, use_font, Vector2(cx, base + rfs * 0.36), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, rfs, XTianqiTitles.flow_color(XTianqiTitles.FLOW_ZHENGDAO, i, n, t))
+			cx += use_font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, rfs).x
+	else:
+		XUiSkin.ds(body, use_font, Vector2(tx, base + rfs * 0.36), shown, HORIZONTAL_ALIGNMENT_LEFT, -1, rfs, dg.color as Color)
 
 
 ## 头像裁成圆（AtlasTexture 按 region 算 UV，画在大图上）

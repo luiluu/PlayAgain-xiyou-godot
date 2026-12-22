@@ -23,7 +23,7 @@ const DEFAULTS := {"MapXy": false, "codexSmartAI": true, "alwaysDash": true, "co
 	"codexNotices": {"race": true, "chest": true, "zhenqi": true, "points": true, "drop": true, "learn": true, "dungeon": true, "share": true},
 	"codexSkillLevelNotice": true, "cq": false, "codexPowerEnabled": true, "codexBossStatusPanel": true,
 	"codexEquipmentSort": {"sort": "quality", "term": ""}, "SAchievementS": {}, "ChangeClothesLite": [], "DesignationN": {},
-	"codexWeakFiveClearV2": false, "codexWhisperSeen": [], "codexTianqiBadges": [], "codexTianqiAliens": [], "codexTianqiQiyinParts": [], "codexTianqiGojo": false,
+	"codexWeakFiveClearV2": false, "codexWhisperSeen": [], "codexTianqiBadges": [], "codexTianqiAliens": [], "codexTianqiQiyinParts": [], "codexTianqiArtifacts": [], "codexTianqiGojo": false,
 	"codexScreenFx": true,  # 重制新增「画面特效」（大厅初步异化的光尘与小字，XLobbyCorruption）
 	"codexScreenSmooth": false,  # 重制新增「画面平滑」（XScreenScale）；没亲手选过时按 XScreenScale.default_on()（默认都关，ensure_loaded）
 	"codexBattleAutoDefault": false,  # 重制新增「进战斗默认自动」
@@ -125,6 +125,10 @@ static func ensure_loaded() -> void:
 					_values[key] = Array(saved).map(func(v): return str(v)) if saved is Array else []
 				elif key == "codexTianqiQiyinParts":
 					# 天启篇七印外观（重制新加，XTianqiQiyinLook）：揭到过的套装件「印:部位」，数组才认，每项转字符串
+					var saved = data.get(key)
+					_values[key] = Array(saved).map(func(v): return str(v)) if saved is Array else []
+				elif key == "codexTianqiArtifacts":
+					# 天启篇七印神器图鉴（T845，XTianqiTitles）：入手过的神器键，跨存档累计只作外观称号判定
 					var saved = data.get(key)
 					_values[key] = Array(saved).map(func(v): return str(v)) if saved is Array else []
 				elif key == "codexTianqiBadges":
@@ -443,6 +447,22 @@ static func tianqi_qiyin_part_mark(key: String) -> bool:
 	if (_values.codexTianqiQiyinParts as Array).has(key):
 		return false
 	_values.codexTianqiQiyinParts.append(key)
+	_write()
+	return true
+
+
+## 天启篇七印神器图鉴（T845，XTianqiTitles）：入手过的神器键，跨存档只作称号外观判定
+static func tianqi_artifacts() -> Array:
+	ensure_loaded()
+	return (_values.codexTianqiArtifacts as Array).duplicate()
+
+
+## 记一件神器；返回这次是不是新记的
+static func tianqi_artifact_mark(key: String) -> bool:
+	ensure_loaded()
+	if (_values.codexTianqiArtifacts as Array).has(key):
+		return false
+	_values.codexTianqiArtifacts.append(key)
 	_write()
 	return true
 
