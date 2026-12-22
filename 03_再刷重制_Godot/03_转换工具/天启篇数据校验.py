@@ -1325,6 +1325,8 @@ def skill_rework_rules(table: dict) -> list:
             bad.append('skills/%s 治疗比例要在 0～1' % sid)
         if 'mp_pct' in row and not 0 < float(row['mp_pct']) <= 100:
             bad.append('skills/%s 魔法比例要在 0～100' % sid)
+        if 'mode' in row and row['mode'] not in ('physical', 'magical', 'mixed'):
+            bad.append('skills/%s mode（伤害防御口径覆写，T760）要是 physical／magical／mixed：%r' % (sid, row['mode']))
         for f in row.get('follow', []):
             rates = [f.get('rate', 0)] + list(f.get('rate_with', {}).values())
             if not all(0 <= float(r) <= 1 for r in rates):

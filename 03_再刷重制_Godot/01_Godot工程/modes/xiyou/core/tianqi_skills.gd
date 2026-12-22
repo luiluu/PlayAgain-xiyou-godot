@@ -2103,6 +2103,9 @@ static func damage_ops(item: Dictionary, a, b) -> Array:
 	var ops := []
 	var id := int(item.get("id", 0))
 	if has(id):
+		var dm := str(spec(id).get("mode", ""))
+		if dm in ["physical", "magical", "mixed"]:
+			ops.append({"op": "set", "field": "mode", "value": dm})
 		var p: Dictionary = spec(id).get("pierce", {})
 		var prev := _cur_skill  # _when→_cond 读「正在算的技能号」：formula 算完已复原（T282），这里自己设、判完复原（T282 核查 P3-3）
 		_cur_skill = id

@@ -905,8 +905,18 @@ static var QISHI_RENAME := true
 
 
 static func _qishi_text(text: String) -> String:
-	if QISHI_RENAME and text.contains("天道眷顾者") and XState.current != null and XTianqi.active(XState.current):
-		return text.replace("天道眷顾者", "启示眷属")
+	if XState.current == null or not XTianqi.active(XState.current):
+		return text
+	if QISHI_RENAME and text.contains("天道眷顾者"):
+		text = text.replace("天道眷顾者", "启示眷属")
+	if text.contains("辉煌恩光"):
+		text = text.replace("辉煌恩光", "辉辉恩光")
+	if text.contains("扭转旋涡"):
+		text = text.replace("扭转旋涡", "扭转漩涡")
+	if text.contains("日晕之舞 头舞"):
+		text = text.replace("日晕之舞 头舞", "日晕之龙·头舞")
+	if text.contains("之形 ") and (text.contains("水面斩击") or text.contains("水车") or text.contains("流流舞动") or text.contains("击打潮") or text.contains("乾天的慈雨") or text.contains("扭转漩涡") or text.contains("雫波纹击刺") or text.contains("泷壶") or text.contains("水流飞沫") or text.contains("生生流转")):
+		text = text.replace("之形 ", "之型 ")
 	return text
 
 
