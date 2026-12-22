@@ -4244,6 +4244,80 @@ def _need_ref(bad, where, ids, v):
         bad.append('%s＝%r 在数据库里不存在' % (where, v))
 
 
+def _drop_signature_v10(bad, check, g, old_range, db_dir):
+    """v10.signature（T834，C3）：普通招牌区间与硬顶、二档稀有款名单、绝世和按敌群挂的稀有坐骑。"""
+    check('v10.signature', isinstance(g, dict), '要是对象')
+    if not isinstance(g, dict):
+        return
+    known = {'_note', 'gear_range_by_diff', 'caps_by_diff', 'rare2', 'raw_only', 'removed', 'epic', 'troop_rare'}
+    check('v10.signature 的键', set(g) == known, '多或缺：%r' % sorted(set(g) ^ known))
+    rng, caps = g.get('gear_range_by_diff'), g.get('caps_by_diff')
+    grades = {'3', '4', '5', '6'}
+    shape = all(isinstance(x, dict) and set(x) == grades and all(isinstance(d, dict) and set(d) == set(K5_DIFFS) for d in x.values()) for x in (rng, caps))
+    check('v10.signature 区间和硬顶', shape, '要 3～6 品质、五档都有')
+    if shape:
+        for q in sorted(grades):
+            for d in K5_DIFFS:
+                r, c = rng[q][d], caps[q][d]
+                ok = isinstance(r, list) and len(r) == 2 and all(_in(x, 0, 1) and x > 0 for x in r) and r[0] <= r[1] and _in(c, 0, 1) and r[1] <= c
+                check('v10.signature 区间 %s/%s' % (q, d), ok, '要 0<下限≤上限≤硬顶≤1：%r 顶 %r' % (r, c))
+                old = old_range.get(q) if isinstance(old_range, dict) else None
+                if ok and isinstance(old, list) and len(old) == 2:
+                    check('v10.signature 区间不比旧的高 %s/%s' % (q, d), r[0] <= old[0] and r[1] <= old[1], '%r 旧 %r' % (r, old))
+    seen = {}
+
+    def gear(where, x):
+        ok = isinstance(x, list) and len(x) == 2 and x[0] in (2, 3) and _is_int(x[1]) and x[1] > 0
+        check(where, ok, '要是 [2 或 3, 编号]：%r' % (x,))
+        if ok:
+            check('v10.signature 不重复', tuple(x) not in seen, '%r 同时在 %s 和 %s' % (x, seen.get(tuple(x)), where))
+            seen[tuple(x)] = where
+            _need_ref(bad, where, _db_ids('Weapons.json' if x[0] == 2 else 'Armors.json', db_dir), x[1])
+
+    def base_cap(where, r):
+        check(where, _in(r.get('base'), 0, 1) and _in(r.get('cap'), 0, 1) and 0 < r['base'] <= r['cap'], '要 0<base≤cap≤1：%r' % ([r.get('base'), r.get('cap')],))
+
+    def troops(where, x):
+        ok = _pos_ints(x) and bool(x) and len(set(x)) == len(x)
+        check(where, ok, '要是不重复的敌群号')
+        for tid in (x if ok else []):
+            _need_ref(bad, where, _db_ids('Troops.json', db_dir), tid)
+
+    rare = g.get('rare2')
+    check('v10.signature.rare2', isinstance(rare, dict) and bool(rare) and all(isinstance(r, dict) and set(r) == {'base', 'cap', 'gear'} and isinstance(r['gear'], list)
+                                                                              for r in rare.values()), '每档要有 base、cap、gear')
+    for k, r in (rare.items() if isinstance(rare, dict) else []):
+        if isinstance(r, dict) and isinstance(r.get('gear'), list):
+            base_cap('v10.signature.rare2.%s' % k, r)
+            for x in r['gear']:
+                gear('v10.signature.rare2.%s.gear' % k, x)
+    for k in ('raw_only', 'removed'):
+        check('v10.signature.' + k, isinstance(g.get(k), list), '要是列表')
+        for x in (g.get(k) if isinstance(g.get(k), list) else []):
+            gear('v10.signature.' + k, x)
+    for k, need, more in (('epic', {'gear', 'p', 'troops'}, {'diffs', 'hall_troops', 'summit'}), ('troop_rare', {'gear', 'base', 'cap', 'troops'}, set())):
+        rows = g.get(k)
+        check('v10.signature.' + k, isinstance(rows, list) and bool(rows), '要是非空列表')
+        for i, r in enumerate(rows if isinstance(rows, list) else []):
+            w = 'v10.signature.%s[%d]' % (k, i)
+            ok = isinstance(r, dict) and need <= set(r) <= need | more
+            check(w + ' 的键', ok, '%r' % (sorted(r) if isinstance(r, dict) else r,))
+            if not ok:
+                continue
+            gear(w + '.gear', r['gear'])
+            troops(w + '.troops', r['troops'])
+            if k == 'epic':
+                check(w + '.p', _in(r['p'], 0, 0.01) and r['p'] > 0, '绝世要在 (0, 1%%]：%r' % (r['p'],))
+                if 'diffs' in r:
+                    check(w + '.diffs', isinstance(r['diffs'], list) and bool(r['diffs']) and set(r['diffs']) <= set(K5_DIFFS), '%r' % (r['diffs'],))
+                if 'hall_troops' in r:
+                    troops(w + '.hall_troops', r['hall_troops'])
+                if 'summit' in r:
+                    check(w + '.summit', isinstance(r['summit'], bool), '要是真假值')
+            else:
+                base_cap(w, r)
+
+
 def drop_table_rules(t: dict, db_dir: Path = None) -> list:
     bad, check = _checker()
     check('version', _is_int(t.get('version')), '要是整数')
@@ -4302,7 +4376,7 @@ def drop_table_rules(t: dict, db_dir: Path = None) -> list:
     v = t.get('v10')
     check('v10', isinstance(v, dict), '要是对象')
     if isinstance(v, dict):
-        known = {'_note', 'bonus', 'diff_mult', 'item_no_floor_max', 'item_floor_keep_ids', 'prd_fine_snap', 'generic'}
+        known = {'_note', 'bonus', 'diff_mult', 'item_no_floor_max', 'item_floor_keep_ids', 'prd_fine_snap', 'generic', 'signature'}
         check('v10 的键', set(v) <= known, '不认识：%r' % sorted(set(v) - known))
         vb = v.get('bonus', {})
         vb = vb if isinstance(vb, dict) else {}
@@ -4371,6 +4445,7 @@ def drop_table_rules(t: dict, db_dir: Path = None) -> list:
                   '要是 1～20 的整数：%r' % vg.get('min_slot_cands'))
             check('v10.generic.reroll_cut_raw', _in(vg.get('reroll_cut_raw'), 0, 1) and vg.get('reroll_cut_raw') > 0,
                   '要在 (0,1]：%r' % vg.get('reroll_cut_raw'))
+        _drop_signature_v10(bad, check, v.get('signature'), gr, db_dir)
     od = t.get('orb_drop', {})
     check('orb_drop', isinstance(od, dict), '要是对象')
     if isinstance(od, dict):

@@ -49,14 +49,22 @@ extends RefCounted
 ## - 原表 ≤ v10.item_no_floor_max（0.05%）的材料不再垫到 item_floor；
 ## - 递增概率的步长可按 v10.prd_fine_snap 精细取整（prd_step 的 fine）。
 ## 回退：`BASE_CURVE_V10 = false` 只关这一张卡；`REDESIGN_V10 = false` 五张卡一起关。
-## `PRD_FINE_GEAR_V10` 先关着：普通招牌装备现在按 0.1% 取整，有些行被舍掉零头，换精细取整会比现在略容易；等 C3 的招牌新区间、硬顶一起上再开。
+##
+## T834（T830-C3）招牌装、稀有款、绝世（v10.signature，方案 3.3～3.5 节）：只对启封档，要 C1 开着。
+## - 普通招牌装按品质、难度夹在新区间里，乘完倍率再夹硬顶（row_chance）；28 层 18 只随机头目身上的 47 件不朽也走这条；
+## - 72 件二档稀有款＋命运骰子＋牛马王的嘶风逐日驹：固定基础率，只吃一半全队加成、不吃难度，步长按 0.001% 精细取整；
+## - 绝世和神话收藏、按敌群挂的稀有坐骑和极光剑一：每场每件只掷一次（battle_troop_drops），掉落带 tq_troop 标记，倒下即发的锁不拦；
+##   前者不吃加成、不吃难度、不累计；后者吃一半全队加成、照招牌累计。它们原来在怪物表里的低概率行不再掷（moved_row）。
+## 回退：`SIGNATURE_V10 = false` 逐行回到 C2。
 
 ## 掉率重设计 v1.0 总开关（C1～C5 都受它管）
 static var REDESIGN_V10 := true
 ## C1：新加成曲线、难度掉落倍率、按行倍率、极低概率材料不托底、精细取整
 static var BASE_CURVE_V10 := true
-## C1 备好、C3 打开：装备招牌行也用精细取整
-static var PRD_FINE_GEAR_V10 := false
+## 装备招牌行也用精细取整（跟着 C3 一起生效，SIGNATURE_V10 关着不认）
+static var PRD_FINE_GEAR_V10 := true
+## C3：普通招牌新区间和硬顶、二档稀有款、绝世每场一次、按敌群挂的稀有坐骑
+static var SIGNATURE_V10 := true
 ## C2：稀有件移出通用池（132 件）、10 栏部位均衡与两步防重复、五档不朽占比、删栏重抽堵漏（方案 3.2、6.3 卡 2）
 static var POOL_AND_SLOT_V10 := true
 ## D482（Kyo 12-22）：11 种无其他来源的 ≤0.05% 材料白名单恢复 0.5% 托底
@@ -99,6 +107,9 @@ static var _slot_cache: Dictionary = {}
 ## D482 恢复 0.5% 托底的物品 ID 集合缓存（由 drop_table.json v10.item_floor_keep_ids 构建）
 static var _floor_keep_set: Dictionary = {}
 static var _floor_keep_loaded := false
+## C3 逐件规则索引 {rare: {"种类:编号": 档}, raw_only: {…}, moved: {…}}，和敌人 → 挂在它所在敌群上的行
+static var _sig_index: Dictionary = {}
+static var _troop_rows_by_enemy: Dictionary = {}
 ## 10 个常规装备栏位（武器、副手、头、甲、手、腰、裤、鞋、项链、戒指）
 const REG_SLOTS_10 := [1, 2, 3, 4, 6, 8, 5, 7, 9, 10]
 ## 35 种奖碑的道具编号（Items.json 名字以「奖碑」开头的全部；原版只靠敌人掉落拿到，见 T393 交付单）
@@ -301,6 +312,11 @@ static func row_mults(s: XState, members = null) -> Array:
 	return [item, (1.0 + effective(total) / 100.0) * drop_diff_mult(s)]
 
 
+## 只吃一半全队加成、不吃难度的倍率（二档稀有款、按敌群挂的稀有坐骑）
+static func half_mult(s: XState, members = null) -> float:
+	return 1.0 + (party_mult(s, members) - 1.0) * 0.5
+
+
 ## 这一行用哪个倍率（mults＝row_mults 的结果）
 static func row_mult(mults: Array, kind: int) -> float:
 	return float(mults[0 if kind < 2 else 1])
@@ -372,7 +388,149 @@ static func low_item(kind: int, raw: float, id := -1) -> bool:
 
 ## 这一行的递增步长用不用精细取整
 static func fine_row(kind: int, raw: float, id := -1) -> bool:
-	return low_item(kind, raw, id) or (kind >= 2 and PRD_FINE_GEAR_V10 and _base_v10())
+	return low_item(kind, raw, id) or (kind >= 2 and PRD_FINE_GEAR_V10 and _sig_v10())
+
+
+# ---- C3：招牌新区间、二档稀有款、绝世 ----
+
+## C3 的规则开着没有（不看存档；s 版见 signature_v10_on）。要 C1 开着：新区间和硬顶是按新曲线定的
+static func _sig_v10() -> bool:
+	return SIGNATURE_V10 and _base_v10() and table().v10.get("signature") is Dictionary
+
+
+static func signature_v10_on(s = null) -> bool:
+	return _sig_v10() and bonus_on(s) and signature_on(s)
+
+
+static func _index() -> Dictionary:
+	if _sig_index.is_empty():
+		var g: Dictionary = table().v10.signature
+		var out := {"rare": {}, "raw_only": {}, "moved": {}}
+		for t in g.get("rare2", {}).values():
+			for x in t.gear:
+				out.rare["%d:%d" % [int(x[0]), int(x[1])]] = t
+		for x in g.get("raw_only", []):
+			out.raw_only["%d:%d" % [int(x[0]), int(x[1])]] = true
+		for x in g.get("removed", []):
+			out.moved["%d:%d" % [int(x[0]), int(x[1])]] = true
+		for row in (g.get("epic", []) as Array) + (g.get("troop_rare", []) as Array):
+			out.moved["%d:%d" % [int(row.gear[0]), int(row.gear[1])]] = true
+		_sig_index = out
+	return _sig_index
+
+
+## 改成按敌群每场掷的装备（和麒麟啸风甲）：怪物表里原来的低概率行不掷，必掉行照旧
+static func moved_row(s: XState, kind: int, id: int, raw: float) -> bool:
+	return kind >= 2 and raw < 1.0 and signature_v10_on(s) and _index().moved.has("%d:%d" % [kind, id])
+
+
+## 怪物表这一行掷不掷。all_rows：连交给通用掉落的行也算（异化装备挑本体用），但搬走的绝世行一样不算
+static func row_open(s: XState, kind: int, id: int, raw: float, all_rows := false) -> bool:
+	return not moved_row(s, kind, id, raw) and (all_rows or keeps_row(s, kind, id, raw))
+
+
+## 怪物表一行最后的面板概率：mults＝row_mults，half＝half_mult，famine＝荒年。实战和图鉴都走这里。
+## C3 关着、材料、必掉行、删除栏位的防具：signature_base × 倍率
+static func row_chance(s: XState, kind: int, id: int, raw: float, enemy_id: int, mults: Array, half: float, famine := 1.0) -> float:
+	var mult := row_mult(mults, kind) * famine
+	if kind >= 2 and raw < 1.0 and signature_v10_on(s) and not (kind == 3 and XTianqiGear.CLEAN_DELETED and XTianqiGear.deleted_armor(id)):
+		var key := "%d:%d" % [kind, id]
+		var g: Dictionary = table().v10.signature
+		var rare = _index().rare.get(key)
+		if rare is Dictionary:
+			return minf(float(rare.cap), float(rare.base) * half * famine)
+		if _index().raw_only.has(key):
+			return minf(1.0, raw * float(table().get("signature", {}).get("item_base", BASE_RATE)) * mult)
+		var gr := str(XQuality.grade(XDB.rec("Weapons" if kind == 2 else "Armors", id)))
+		if g.gear_range_by_diff.has(gr):
+			var diff := str(s.flags.tianqi.get("difficulty", ""))
+			var by_diff: Dictionary = g.gear_range_by_diff[gr]
+			var range_: Array = by_diff.get(diff, by_diff.xunchang)
+			var caps: Dictionary = g.caps_by_diff[gr]
+			return minf(float(caps.get(diff, caps.xunchang)), clampf(raw, float(range_[0]), float(range_[1])) * mult)
+	return minf(1.0, signature_base(kind, id, raw, enemy_id) * mult)
+
+
+## 绝世这一行在这一场算不算：敌群在名单里；hall_troops 只认大厅的再挑战（首次通关那场不算）；summit 认 34～36 层再挑战的标记，不看借来的敌群号
+static func epic_here(s: XState, row: Dictionary, troop_id: int, rechallenge := 0) -> bool:
+	var diffs: Array = row.get("diffs", [])
+	if not diffs.is_empty() and not diffs.has(str(s.flags.tianqi.get("difficulty", ""))):
+		return false
+	if rechallenge > 0:
+		return bool(row.get("summit", false))
+	return _has_troop(row.troops, troop_id) or (s.map_id == XTianqi.HALL_MAP and _has_troop(row.get("hall_troops", []), troop_id))
+
+
+static func _has_troop(list: Array, troop_id: int) -> bool:
+	return list.any(func(t): return int(t) == troop_id)
+
+
+## 按敌群挂的稀有坐骑等：整张名单共用一份累计（flags.tianqi.drop.pity），换着敌群打也接着数
+static func troop_key(row: Dictionary) -> String:
+	return "troop:%d:%d" % [int(row.gear[0]), int(row.gear[1])]
+
+
+static func troop_rare_chance(row: Dictionary, half: float, famine := 1.0) -> float:
+	return minf(float(row.cap), float(row.base) * half * famine)
+
+
+## 这一场按敌群挂的掉落 [{kind, id, tq_troop}]：每件只掷一次，和敌群里有几只怪无关。roll_fn 每次给一个 0～1 随机数，只有绝世用
+static func troop_drops(s: XState, troop_id: int, rechallenge: int, half: float, famine: float, roll_fn: Callable) -> Array:
+	var out := []
+	if not signature_v10_on(s):
+		return out
+	var g: Dictionary = table().v10.signature
+	for row in g.epic:
+		if epic_here(s, row, troop_id, rechallenge) and float(roll_fn.call()) < float(row.p):
+			out.append({"kind": int(row.gear[0]), "id": int(row.gear[1]), "tq_troop": true})
+	if rechallenge > 0:
+		return out  # 34～36 层再挑战借用别的敌群号，不按敌群号给稀有坐骑
+	for row in g.troop_rare:
+		if _has_troop(row.troops, troop_id) and roll_signature(s, troop_key(row), troop_rare_chance(row, half, famine), true):
+			out.append({"kind": int(row.gear[0]), "id": int(row.gear[1]), "tq_troop": true, "sig": troop_key(row)})
+	return out
+
+
+## XBattleLogic.rewards 调：一场只掷一次（rewards 会被多处调用）。不受挂机屏蔽掉落、品质屏蔽影响（白马·洪荒等数据品质是普通，会被误丢）
+static func battle_troop_drops(logic) -> Array:
+	if not signature_v10_on(logic.state):
+		return []
+	if not logic.has_meta("tianqi_troop_drops"):
+		var drops := []
+		if not logic.enemies.any(func(e): return e.zq_trial_loot) and logic.enemies.any(func(e): return not e.hidden):
+			drops = troop_drops(logic.state, int(logic.troop_id), int(logic.get_meta("tianqi_rechallenge", 0)),
+				half_mult(logic.state, _members(logic)), XTianqiFamineAlien.drop_mult(logic),
+				func(): return logic.random.reward_for("tianqi_epic").next_float("tianqi_epic", "battle"))
+		logic.set_meta("tianqi_troop_drops", drops)
+	return (logic.get_meta("tianqi_troop_drops") as Array).duplicate(true)
+
+
+## 图鉴、地图预览：这只敌人所在敌群上挂的行 [{kind, id, chance, fails}]（概率按场算）
+static func troop_rows(s: XState, enemy_id: int) -> Array:
+	if not signature_v10_on(s):
+		return []
+	var g: Dictionary = table().v10.signature
+	if _troop_rows_by_enemy.is_empty():
+		for part in ["epic", "troop_rare"]:
+			for i in (g[part] as Array).size():
+				var seen := {}
+				for t in (g[part][i].troops as Array) + (g[part][i].get("hall_troops", []) as Array):
+					for m in XDB.rec("Troops", int(t)).get("members", []):
+						seen[int(m.enemyId)] = true
+				for eid in seen:
+					if not _troop_rows_by_enemy.has(eid):
+						_troop_rows_by_enemy[eid] = []
+					_troop_rows_by_enemy[eid].append([part, i])
+	var out := []
+	for ref in _troop_rows_by_enemy.get(enemy_id, []):
+		var row: Dictionary = g[ref[0]][ref[1]]
+		if ref[0] == "epic":
+			var diffs: Array = row.get("diffs", [])
+			if diffs.is_empty() or diffs.has(str(s.flags.tianqi.get("difficulty", ""))):
+				out.append({"kind": int(row.gear[0]), "id": int(row.gear[1]), "chance": float(row.p), "fails": 0})
+		else:
+			out.append({"kind": int(row.gear[0]), "id": int(row.gear[1]), "chance": troop_rare_chance(row, half_mult(s)), "fails": signature_fails(s, troop_key(row))})
+	return out
 
 
 ## T395：原表必掉时一定给的奖碑和 SURE_EXTRA 八样（MEDAL_SURE 关掉不认；SURE_EXCLUDE_ENEMIES 身上的不算）

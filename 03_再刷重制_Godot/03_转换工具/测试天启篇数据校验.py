@@ -1442,6 +1442,18 @@ class K5SixTables(unittest.TestCase):
         bad('v10.generic.slot_weights_10', lambda v: v['generic']['slot_weights_10'].update({'1': 20}))
         bad('v10.generic.min_slot_cands', lambda v: v['generic'].update(min_slot_cands=0))
         bad('v10.generic.reroll_cut_raw', lambda v: v['generic'].update(reroll_cut_raw=0))
+        # T834（C3）：招牌区间、稀有款名单、绝世与敌群
+        bad('v10.signature', lambda v: v.pop('signature'))
+        bad('v10.signature 的键', lambda v: v['signature'].update(nope=1))
+        bad('v10.signature 区间和硬顶', lambda v: v['signature']['caps_by_diff']['5'].pop('jiusi'))
+        bad('v10.signature 区间 5/xunchang', lambda v: v['signature']['caps_by_diff']['5'].update(xunchang=0.02))
+        bad('区间不比旧的高 5/xunchang', lambda v: v['signature']['gear_range_by_diff']['5'].update(xunchang=[0.02, 0.03]))
+        bad('v10.signature.rare2.2A', lambda v: v['signature']['rare2']['2A'].update(cap=0.001))
+        bad('v10.signature 不重复', lambda v: v['signature']['raw_only'].append([3, 4486]))
+        bad('epic[0].p', lambda v: v['signature']['epic'][0].update(p=0.5))
+        bad('epic[0] 的键', lambda v: v['signature']['epic'][0].update(cap=0.1))
+        bad('epic[0].diffs', lambda v: v['signature']['epic'][0].update(diffs=['nope']))
+        bad('troop_rare[0].troops', lambda v: v['signature']['troop_rare'][0]['troops'].append(163))
         t = self.load('drop_table.json')
         del t['v10']
         self.has(chk.drop_table_rules(t), 'v10')

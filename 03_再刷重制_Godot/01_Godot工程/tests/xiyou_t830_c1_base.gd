@@ -3,7 +3,7 @@ extends Node
 ## 一、新加成曲线、封顶、难度掉落倍率；金钱倍率不跟着变。
 ## 二、全部敌人的掉落行 × 五档 × 六种加成：2,110 行材料和旧规则逐行相同；249 行只少了托底；装备没有一行比旧的容易，寻常、艰险零加成持平，五档不倒挂。
 ## 三、真实入口 drop_chances：开、关、荒年都照上面算的；图鉴预览同一套数。
-## 四、递增概率精细取整：三档场数、+133%／+206%／+300% 仍在变快；关着时照旧取整。装备行先不用精细取整。
+## 四、递增概率精细取整：三档场数、+133%／+206%／+300% 仍在变快；关着时照旧取整。装备行跟着 C3 才用精细取整。
 ## 五、其它吃全队加成的入口（通用件数、七印、号卷）只降不升。
 ## 六、开关：REDESIGN_V10、BASE_CURVE_V10 任关一个，全表回旧规则；来回切没有残留。
 ## 七、西游档：开关怎么拨，掉落行和图鉴一个数都不变，也不多出精细取整标记。
@@ -43,6 +43,7 @@ func _run() -> void:
 	var old_roll := XEnemy.force_roll
 	_tiers = XTianqiDrop.table().bonus.tiers
 	XEnemy.force_roll = 100.0  # 神话怪会改西游档掉率，固定成不出
+	XTianqiDrop.SIGNATURE_V10 = false  # 这里只核 C1 这一层；C3 的招牌另有 xiyou_t830_c3_signature
 	_collect()
 	_curve()
 	_all_rows()
@@ -52,6 +53,7 @@ func _run() -> void:
 	_switches()
 	_xiyou()
 	XEnemy.force_roll = old_roll
+	XTianqiDrop.SIGNATURE_V10 = true
 	XTianqiDrop.table().bonus["tiers"] = _tiers
 	kit.teardown()
 	var passed := results.filter(func(r): return r.passed).size()
@@ -317,13 +319,13 @@ func _prd() -> void:
 	XTianqiDrop.BASE_CURVE_V10 = false
 	_check("prd_off", XTianqiDrop.prd_step(0.0015, true) == XTianqiDrop.prd_step(0.0015))
 	XTianqiDrop.BASE_CURVE_V10 = true
-	# 装备行先不用精细取整：同一存档下实际步长没有一行比旧的大；打开就会有
-	_check("gear_fine_default_off", not XTianqiDrop.PRD_FINE_GEAR_V10 and not XTianqiDrop.fine_row(2, 0.01) and XTianqiDrop.fine_row(1, 0.0005) and not XTianqiDrop.fine_row(1, 0.001))
+	# 装备行：C3 关着不用精细取整，实际步长没有一行比旧的大；只开精细取整、不换新区间就会有
+	_check("gear_fine_off_without_c3", XTianqiDrop.PRD_FINE_GEAR_V10 and not XTianqiDrop.fine_row(2, 0.01) and XTianqiDrop.fine_row(1, 0.0005) and not XTianqiDrop.fine_row(1, 0.001))
 	var off := _gear_steps()
-	XTianqiDrop.PRD_FINE_GEAR_V10 = true
+	XTianqiDrop.SIGNATURE_V10 = true
 	var fine := XTianqiDrop.fine_row(3, 0.01)
 	var on := _gear_steps()
-	XTianqiDrop.PRD_FINE_GEAR_V10 = false
+	XTianqiDrop.SIGNATURE_V10 = false
 	_check("gear_step_never_easier", off[0] == 0, off)
 	_check("gear_fine_would_ease", fine and on[0] > 0, on)
 	print("装备行精细取整若现在打开：变容易的行×档×加成 ", on)
@@ -400,9 +402,9 @@ func _xiyou() -> void:
 	XTianqiDrop.REDESIGN_V10 = false
 	var off: Array = snap.call()
 	XTianqiDrop.REDESIGN_V10 = true
-	XTianqiDrop.PRD_FINE_GEAR_V10 = true
+	XTianqiDrop.SIGNATURE_V10 = true
 	var fine: Array = snap.call()
-	XTianqiDrop.PRD_FINE_GEAR_V10 = false
+	XTianqiDrop.SIGNATURE_V10 = false
 	_check("xiyou_rows_same", (on[0] as Array).size() > 5000 and on == off and on == fine, (on[0] as Array).size())
 	_check("xiyou_no_flag", (on[0] as Array).all(func(r): return not r[2]) and not XTianqiDrop.base_curve_on(x))
 	# 照原版式子：原表概率 × 这只怪的掉落率
