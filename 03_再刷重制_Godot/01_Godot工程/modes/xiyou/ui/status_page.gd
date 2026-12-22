@@ -34,6 +34,8 @@ const PAGE_NAMES_V062 := ["状态", "加成与抗性", "掌握", "修行", "修�
 ## installEquipmentDetailV041Runtime 包 JAH_Window_Status_Resistances.calcWeaponBonus：武器类型加成后缀「 生效」（isWtypeEquipped）／「 未持有」。
 ## O-295（跟新源的显示改动，关＝v0.28 只写百分比）
 static var WTYPE_HOLD_V041 := true
+## T830-C5：启封档「全队掉率」显示递减后的有效倍率与封顶；false＝照西游的连乘写法
+static var STATUS_SHOW_TQ := true
 ## 修行页四列（drawPageBlock：availableWidth＝contents 宽 1252）
 const GUIDE_COLS := [200.0, 350.0, 325.0, 325.0]
 ## 4 页时的项宽、间距（Window_HorzCommand：itemWidth＝floor((宽−2×14＋12)/maxCols−12)，项距＝项宽＋12）
@@ -421,9 +423,13 @@ static func _resist_ops(a: XActor) -> Array:
 	var qy := LH * (HEADER_LINES + 1)
 	for row in global_bonuses(a):
 		ops.append(_t(row[0], col7, qy, 100, "center", XUI.SYSTEM))
-		# T501 R2 小A 核 P3-4：「伤害压制 50%」比数字长，按 T095 写法放不下时以原中线往两边溢出，不压窄字
-		var vw := maxf(80.0, _tw(str(row[1])) + PAD) if str(row[0]) == XTianqiBase.GAZE_NAME else 80.0  # 只动这一行，其余（含西游档）照原版宽度
-		ops.append(_t(row[1], col8 + 40.0 - vw / 2.0, qy, vw, "center", _element_color(_element_index(row[1]))))
+		# T501 R2 小A 核 P3-4：「伤害压制 50%」比数字长，放不下时放宽这一格，不压窄字；只动启封档这两行，其余（含西游档）照原版宽度
+		var gaze := str(row[0]) == XTianqiBase.GAZE_NAME
+		var wide := gaze or (str(row[0]) == "全队掉率" and _show_tq(XState.current))
+		var vw := maxf(80.0, _tw(str(row[1])) + PAD) if wide else 80.0
+		# T830-C5：放宽的格左沿不动、往右伸，不压到左边的名字；关开关＝照旧以原中线往两边溢出
+		var vx := col8 if wide and STATUS_SHOW_TQ and XTianqiDrop.REDESIGN_V10 else col8 + 40.0 - vw / 2.0
+		ops.append(_t(row[1], vx, qy, vw, "center", _element_color(_element_index(row[1]))))
 		qy += LH
 	return ops
 
@@ -485,9 +491,17 @@ static func global_bonuses(a: XActor) -> Array:
 		["元素转换", str(XDB.system().elements[element]) if element > 0 and element < XDB.system().elements.size() else "无"]]
 
 
+## 「全队掉率」是不是按启封的倍率与封顶写
+static func _show_tq(s) -> bool:
+	return STATUS_SHOW_TQ and XTianqiDrop.REDESIGN_V10 and XTianqiDrop.bonus_on(s)
+
+
 ## calcDropBonus：(1＋套装加成) × 套装倍率 × 出战成员每个 passiveIRUP 依次 ×(1＋v%)
+## 启封档（STATUS_SHOW_TQ）：递减后的有效倍率／封顶，和实际掉落同一个数；到顶后标「满」
 static func drop_rate_text() -> String:
 	var s := XState.current
+	if _show_tq(s):
+		return XTianqiDrop.party_mult_text(s)
 	var gt := XEquipSuits.reward(s.members(), 1, 2)
 	var ds := 1.0
 	for m in s.battle_members():

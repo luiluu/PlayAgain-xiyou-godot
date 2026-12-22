@@ -1465,6 +1465,24 @@ class K5SixTables(unittest.TestCase):
         del t['breaker_drop']['v10']
         self.has(chk.drop_table_rules(t), 'breaker_drop.v10')
 
+    def test_drop_fx(self):
+        """T830-C5：启封独立分档 v10 段。"""
+        self.assertEqual(chk.drop_fx_rules(self.load('drop_fx.json')), [])
+
+        def bad(word, fn):
+            t = self.load('drop_fx.json')
+            fn(t)
+            self.has(chk.drop_fx_rules(t), word)
+        bad('v10 要是对象', lambda t: t.pop('v10'))
+        bad('v10 的键', lambda t: t['v10'].pop('dh_tiers'))
+        bad('v10.tiers', lambda t: t['v10']['tiers'].update({'armor:0': 1}))
+        bad('v10.tiers', lambda t: t['v10']['tiers'].update({'armor:9': 5}))
+        bad('第 4 档', lambda t: t['v10']['tiers'].update({'armor:4483': 4}))
+        bad('第 4 档', lambda t: t['v10']['tiers'].pop('armor:4486'))
+        bad('v10.immortal_tier', lambda t: t['v10'].update(immortal_tier=0))
+        bad('不高过 immortal_tier', lambda t: t['v10']['dh_tiers'].update({'183': 2}))
+        bad('顶层键', lambda t: t.update(nope=1))
+
     def test_drop_refs(self):
         t = self.load('drop_table.json')
         with tempfile.TemporaryDirectory() as d:

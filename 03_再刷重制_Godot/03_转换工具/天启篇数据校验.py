@@ -4541,6 +4541,52 @@ def check_drop_table(_args) -> bool:
     return _run_table('drop_table.json', drop_table_rules)
 
 
+DROP_FX_TOP = {'version', 'tiers', 'alien_tiers', 'breaker_tiers', 'v10'}
+DROP_FX_V10 = {'_note', 'tiers', 'dh_tiers', 'prestige_tier', 'immortal_tier', 'rift_alien_tiers', 'classic_alien_tiers'}
+DROP_FX_LEGEND = {'armor:4486', 'armor:4538', 'armor:4536'}
+
+
+def drop_fx_rules(t: dict, db_dir: Path = None) -> list:
+    """稀有掉落特效分档（drop_fx.json）：T830-C5 的 v10 段是启封档独立分档，第 4 档只有三件绝世。"""
+    bad = []
+
+    def check(name, ok, detail=''):
+        if not ok:
+            bad.append('%s %s' % (name, detail))
+
+    def tier(v):
+        return isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= 4
+
+    check('顶层键', set(t) <= DROP_FX_TOP, '不认识：%r' % sorted(set(t) - DROP_FX_TOP))
+    v = t.get('v10')
+    check('v10', isinstance(v, dict), '要是对象')
+    if not isinstance(v, dict):
+        return bad
+    check('v10 的键', set(v) == DROP_FX_V10, '多或缺：%r' % sorted(set(v) ^ DROP_FX_V10))
+    for sec, tiers in (('tiers', t.get('tiers')), ('v10.tiers', v.get('tiers'))):
+        ok = isinstance(tiers, dict) and bool(tiers)
+        check(sec, ok, '要是非空对象')
+        for k, n in (tiers.items() if ok else ()):
+            check(sec, bool(re.fullmatch(r'(weapon|armor|item):[1-9][0-9]*', k)) and tier(n), '%s: %r' % (k, n))
+    for sec in ('dh_tiers', 'rift_alien_tiers', 'classic_alien_tiers'):
+        m = v.get(sec)
+        check('v10.' + sec, isinstance(m, dict) and bool(m) and all(tier(n) for n in m.values()), '%r' % (m,))
+    for sec in ('prestige_tier', 'immortal_tier'):
+        check('v10.' + sec, tier(v.get(sec)), '%r' % (v.get(sec),))
+    dh = v.get('dh_tiers')
+    if isinstance(dh, dict) and tier(v.get('immortal_tier')):  # classify 先看 dh 再看品质、取高的：dh 档高了，没点名的不朽就落不到 immortal_tier
+        over = {k: n for k, n in dh.items() if tier(n) and n > v['immortal_tier']}
+        check('v10.dh_tiers 不高过 immortal_tier', not over, '%r' % over)
+    if isinstance(v.get('tiers'), dict):
+        four = {k for k, n in v['tiers'].items() if n == 4}
+        check('v10.tiers 第 4 档', four == DROP_FX_LEGEND, '只能是三件绝世：%r' % sorted(four ^ DROP_FX_LEGEND))
+    return bad
+
+
+def check_drop_fx(_args) -> bool:
+    return _run_table('drop_fx.json', drop_fx_rules)
+
+
 def gojo_trials_rules(t: dict, six: dict = None, db_dir: Path = None) -> list:
     bad, check = _checker()
     for k in ('troop', 'shell_enemy', 'settle'):
@@ -6958,6 +7004,7 @@ CHECKS = [
     ('six_dim', check_six_dim),
     ('xinmo_traits', check_xinmo_traits),
     ('drop_table', check_drop_table),
+    ('drop_fx', check_drop_fx),
     ('gojo_trials', check_gojo_trials),
     ('money_table', check_money_table),
     ('ring_styles', check_ring_styles),
