@@ -4932,6 +4932,35 @@ def check_trumpet(_args) -> bool:
 WEAK_SUB_SKILL_KEYS = {'settle': ('skill',), 'mark': ('skill',), 'pass': ('cast',), 'invite': ('throw', 'cast', 'cnt_skill'), 'ward': ('cast', 'guard_skill')}
 WEAK_SUB_PCT_KEYS = {'mark': ('cut_pct',), 'pass': ('pct',), 'invite': ('pct', 'cnt_pct'), 'ward': ('pct',)}
 WEAK_PROJ_KEYS = {'stat_swap', 'mult', 'scope', 'header', 'text', 'line'}
+WEAK_PROJ_KEYS |= {'pct', 'drop_if', 'drop_need'}  # T855：整数百分比倍率、拿走的条件加成（按条件名／按条件要的技能号）
+WEAK_STOCK_IDS = ('gain', 'release', 'mask', 'single', 'forms')  # T855 攒放表 stock：技能号列表
+WEAK_STOCK_INTS = ('per', 'cap', 'cast', 'cast_from', 'cost', 'pct', 'full_pct', 'main_mpct', 'side_mpct', 'mpct', 'all_mpct', 'one_mpct', 'more_every', 'base', 'key_state', 'mute_state')
+
+
+def _weak_stock_rules(w, e, skills, bad, check):
+    for f in ('need', 'ban'):
+        if f in e:
+            check('%s.%s' % (w, f), _pos_ints(e[f]), '要是技能号列表：%r' % e[f])
+            for x in e[f] if _pos_ints(e[f]) else []:
+                _need_ref(bad, '%s.%s' % (w, f), skills, x)
+    if 'stock' not in e:
+        return
+    s = e['stock']
+    if not isinstance(s, dict):
+        check(w + '.stock', False, '要是字典')
+        return
+    check(w + '.stock.label', _text(s.get('label')), '要有角标名')
+    check(w + '.stock.cap', _is_int(s.get('cap')) and s['cap'] > 0, '要有正整数上限：%r' % s.get('cap'))
+    for f in WEAK_STOCK_IDS:
+        if f in s:
+            check('%s.stock.%s' % (w, f), _pos_ints(s[f]), '要是技能号列表：%r' % s[f])
+            for x in s[f] if _pos_ints(s[f]) else []:
+                _need_ref(bad, '%s.stock.%s' % (w, f), skills, x)
+    for f in WEAK_STOCK_INTS:
+        if f in s:
+            check('%s.stock.%s' % (w, f), _is_int(s[f]) and s[f] > 0, '要是正整数：%r' % s[f])
+    known = set(WEAK_STOCK_IDS) | set(WEAK_STOCK_INTS) | {'label', 'cap_with', 'once_turn', 'gain_first', 'more_with'}
+    check(w + '.stock 字段', set(s) <= known, '不认识：%s' % sorted(set(s) - known))
 
 
 def weak_affix_rules(t: dict, six: dict = None, db_dir: Path = None) -> list:
@@ -4966,6 +4995,7 @@ def weak_affix_rules(t: dict, six: dict = None, db_dir: Path = None) -> list:
             check(w + '.actor 在六维表', str(e['actor']) in actors, '角色 %r 不在 six_dim.json 的 actors 里' % e['actor'])
         check(w + '.enabled', isinstance(e.get('enabled'), bool), '要是布尔')
         check(w + '.name', _text(e.get('name')), '要有显示名')
+        _weak_stock_rules(w, e, skills, bad, check)
         pj = e.get('proj', {})
         check(w + '.proj', isinstance(pj, dict) and all(str(a).isdigit() and isinstance(v, dict) and v and set(v) <= WEAK_PROJ_KEYS for a, v in pj.items()),
               '键要是技能号、值只用 %s' % sorted(WEAK_PROJ_KEYS))
@@ -4973,6 +5003,12 @@ def weak_affix_rules(t: dict, six: dict = None, db_dir: Path = None) -> list:
             if str(sid).isdigit():
                 _need_ref(bad, '%s.proj' % w, skills, int(sid))
             v = pj[sid] if isinstance(pj[sid], dict) else {}
+            if 'pct' in v:
+                check('%s.proj.%s.pct' % (w, sid), _is_int(v['pct']) and v['pct'] > 0, '要是正整数百分比：%r' % v['pct'])
+            if 'drop_need' in v:
+                check('%s.proj.%s.drop_need' % (w, sid), _pos_ints(v['drop_need']), '要是技能号列表：%r' % v['drop_need'])
+            if 'drop_if' in v:
+                check('%s.proj.%s.drop_if' % (w, sid), isinstance(v['drop_if'], list) and v['drop_if'] and all(_text(x) for x in v['drop_if']), '要是条件名列表：%r' % v['drop_if'])
             if 'mult' in v:
                 check('%s.proj.%s.mult' % (w, sid), _is_int(v['mult']) and v['mult'] > 0, '要是正整数倍率：%r' % v['mult'])
             if 'scope' in v:
