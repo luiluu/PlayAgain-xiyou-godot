@@ -2,17 +2,21 @@ extends "res://tests/virtual_player/t438_d271_benchmark.gd"
 ## T848：小明九派各打一场守层者。阵容、养成、出手全用 T438 D271 脚手架（C 炼狱模板第一队），第 4 人换成小明，学好 --sect= 里的那一派；
 ## 记胜负、回合、倒下次数和小明每一招放了几次、最大一次行动打了多少，看实战有没有离谱。
 ##   godot --headless --audio-driver Dummy --path <工程> -s res://tests/test_main_loop.gd res://tests/virtual_player/t848_boss_bench.tscn -- \
-##     [--sect=0,1,…,9]（0＝原队不换人，当对照） [--floors=32] [--seeds=1]
+##     [--sect=0,1,…,9]（0＝原队不换人，当对照） [--floors=32] [--seeds=1] [--lv=45] [--troop=823|824]（解锁四阶打雷劫使、五六阶打神劫使：撑满 15／30 回合算赢）
 const Sect := preload("res://tests/virtual_player/t848_sect_probe.gd")
 
 var sects: Array = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
 var sect := 1
+var force_lv := 0
 
 
 class Rec extends "res://tests/virtual_player/vp_battle_logic.gd":
 	var casts := {}
 	var dealt := {}
 	var top := {}
+	static var force_troop := 0
+	func setup(troop_id: int, state: XState, rng: XBattleRandom = null) -> void:
+		super.setup(force_troop if force_troop > 0 else troop_id, state, rng)
 	func act(u: XBattler, skill, target) -> Array:
 		var logs := super.act(u, skill, target)
 		if not u is XActor or not skill is Dictionary:
@@ -47,6 +51,10 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--sect="):
 			sects = Array(arg.trim_prefix("--sect=").split(",")).map(func(x): return int(x))
+		elif arg.begins_with("--troop="):
+			Rec.force_troop = int(arg.trim_prefix("--troop="))
+		elif arg.begins_with("--lv="):
+			force_lv = int(arg.trim_prefix("--lv="))
 	XMessageBox.auto = true
 	XEnemy.force_roll = 100.0
 	var tmp_crown := OS.get_cache_dir().path_join("t848_crown_%d.json" % OS.get_process_id())  # 魔冠账本定向到临时文件
@@ -54,7 +62,7 @@ func _run() -> void:
 	XDemonCrown.path_override = tmp_crown
 	var base: Dictionary = _pick_template_teams("C")[0]
 	var f := int(floors[0])
-	var lv := floor_level_cap(f)
+	var lv := force_lv if force_lv > 0 else floor_level_cap(f)
 	for g in sects:
 		sect = int(g)
 		for sd in seeds:
