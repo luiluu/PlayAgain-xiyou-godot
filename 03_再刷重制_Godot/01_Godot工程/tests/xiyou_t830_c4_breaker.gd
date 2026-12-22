@@ -113,19 +113,15 @@ func _rates() -> void:
 
 func _pity() -> void:
 	var s := C4.state("zhengdao", 0.0)
-	var lgs := {}
-	for entry in C4.ENTRIES:
-		lgs[entry] = C4.entry_logic(s, entry)
-	# 交替打四个入口，每次都掷最差的数；各自第 20 次出，别的入口不受影响
-	# （递增概率：证道 31 层强敌连空几次后就到 100%，所以掷 0.999999 时早于 20 次；下面单独验硬保底）
+	# 交替打四个入口，每次都掷最差的数：各自都在 20 场内出（递增概率先涨满，所以比 20 早；硬保底下面单独验）
 	var first := {}
 	for n in range(1, 21):
 		for entry in C4.ENTRIES:
 			C4.set_bonus(0.0)
-			if _win(lgs[entry]).size() == 1 and not first.has(entry):
+			if _win(C4.entry_logic(s, entry)).size() == 1 and not first.has(entry):  # 每次重新开场：所在地图决定入口
 				first[entry] = n
-	_check("each_entry_within_20", first.size() == 4 and first.values().all(func(v): return int(v) <= 20), first)
-	# 硬保底：荒年把概率压低，步长小到 20 次还不满，第 20 次照样出
+	_check("each_entry_within_20", first.size() == 4 and first.values().all(func(v): return int(v) <= 20 and int(v) > 1), first)
+	# 硬保底：概率压到 5%，递增 20 次也远没满，第 20 次照样出
 	for entry in C4.ENTRIES:
 		XTianqiDrop.store(s).breaker_pity.clear()
 		var hits := []
