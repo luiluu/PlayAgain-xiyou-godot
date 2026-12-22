@@ -1,8 +1,7 @@
 # T854 交付 · luiluu/t854
 
 - 工作者：cc（Opus 5.6＋medium），2026-12-22。分支从 `luiluu/t839` 的 7974da981 切出，要在 T839 之后合。
-- 状态：未交单，2026-12-22 按通知停工。
-- **停在哪**：只剩 6 个场景在跑（`tianqi_jinran_bind`、`tianqi_jinran_t839`、`xiyou_item_marks`、`xiyou_troop_events`、`xiyou_tianqi_join_gifts`、`xiyou_tianqi_random`）。**下一步**：填结果，worker_done。
+- 状态：已交，待小A 复核（代码和玩家可见文字）。
 
 ## 变更记录草稿
 
@@ -65,7 +64,7 @@
 ## 验证
 
 - 已过 13 个：`xiyou_tianqi_t854_gear_spend` 44、`xiyou_crafting` 49、`xiyou_cond111` 8、`xiyou_growth_forge` 544、`xiyou_tianqi_qiyin_equip` 105、`xiyou_tianqi_qiyin_altar` 172、`xiyou_tianqi_qiyin_endgame` 62、`xiyou_affix_absorb` 82、`xiyou_xmas_absorb` 66、`xiyou_tianqi_weapon_absorb` 81、`xiyou_tianqi_alien_gear` 57、`xiyou_t702_qilinxing` 148、`xiyou_t757_forge_books` 53。
-- @@REST@@
+- 又过 6 个：`tianqi_jinran_bind` 65、`tianqi_jinran_t839` 42、`xiyou_item_marks` 136、`xiyou_troop_events` 7381、`xiyou_tianqi_join_gifts` 209、`xiyou_tianqi_random` 79。
 - `xiyou_t771_weapon_rework` 138/138。停工前红过两条（溅射次数），查明不是本单引起，是 T839 默认开浸染带来的**偶发红**：本命的「器灵」随击按几率多打一下，专项把它数成了溅射。同一段连跑，浸染开着 39 遍红 17 遍，关着 40 遍全过；紫霞自己的溅射一直只有一次，游戏没错。专项改成整场关着浸染，另加一条验浸染开着时剑气仍只溅射一次，原断言没动。这处单独提交 56cb7a398，**T839 单独合的话要把它一起带上**，不然全量会偶尔红。
 
 - `发行空壳.py check`（120 脚本、1319 函数）和 `语法检查.py`（1496 个 .gd，0 个问题）通过。
