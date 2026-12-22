@@ -61,6 +61,7 @@ func _state(tianqi := true, tough := 0.0) -> XState:
 	var s: XState
 	if tianqi:
 		s = XTianqi.start_new_game(3, "jianxian", lineup)
+		s.orb_seed = 1222  # T839 浸染默认开：入队按存档种子掷本命词条，先固定再入队
 		XTianqi.take_pending()
 	else:
 		s = XState.new()
@@ -710,6 +711,7 @@ func _gojo() -> void:
 	var w := XTianqiSkills.ids(XTier.WEAK, true).filter(func(id): return not XImportedBalance.is_disabled_actor(id) and not XActorModules.IDS.has(id))
 	var lineup := [w[0], w[1], w[2]]
 	var s := XTianqi.start_new_game(3, "lianyu", lineup)
+	s.orb_seed = 1222  # T839 浸染默认开：入队按存档种子掷本命词条，先固定再入队
 	XTianqi.take_pending()
 	XState.current = s
 	for id in lineup + [XGojo.ACTOR]:
@@ -745,6 +747,7 @@ func _xuan_auto() -> void:
 	var w := _ids()
 	var lineup := [w[0], w[1], w[2], XXuanBattle.XUAN]
 	var s := XTianqi.start_new_game(3, "lianyu", lineup)  # 炼狱：可带一名超强者（璇）
+	s.orb_seed = 1222  # T839 浸染默认开：入队按存档种子掷本命词条，先固定再入队
 	XTianqi.take_pending()
 	for id in lineup:
 		XTianqi._joining = true

@@ -162,6 +162,7 @@ func _make_battle(tq: bool, troop: int, weapon_id: int, target_times: int, enemy
 	var s: XState
 	if tq:
 		s = XTianqi.start_new_game(3, "jiusi", [ACTOR_ID])
+		s.orb_seed = 1222  # T839 浸染默认开：入队按存档种子掷本命词条，先固定再入队
 		XTianqi.take_pending()
 		XTianqi._joining = true
 		s.add_actor(ACTOR_ID)
@@ -455,6 +456,7 @@ func _run() -> void:
 
 	# 白晶晶穿肠 1620
 	var sbj := XTianqi.start_new_game(3, "jiusi", [76])
+	sbj.orb_seed = 1222  # T839 浸染默认开：入队按存档种子掷本命词条，先固定再入队
 	XTianqi.take_pending()
 	XTianqi._joining = true
 	sbj.add_actor(76)
