@@ -19,6 +19,7 @@ func _check(name: String, ok: bool, detail = null) -> void:
 
 func _state(lineup: Array) -> XState:
 	var s := XTianqi.start_new_game(3, "jianxian", lineup)
+	s.orb_seed = 1222  # T839 浸染默认开：入队按存档种子掷本命词条，先固定再入队，两局才可比
 	XTianqi.take_pending()
 	for id in lineup:
 		XTianqi._joining = true
