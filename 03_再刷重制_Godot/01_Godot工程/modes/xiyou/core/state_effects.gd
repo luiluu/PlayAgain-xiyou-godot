@@ -755,7 +755,8 @@ static func _revive(e: Dictionary, holder: XBattler, state_id: int, c: Dictionar
 			"remove_state":
 				resources.remove_state(t, int(step.id))
 			"add_state":
-				_add_state(t, int(step.id), c)
+				if not step.has("need") or XTianqiSkills.owns(t, step.need):  # T848：改写表 revive.add_state 的 need（复活后带着这件专属物才挂）
+					_add_state(t, int(step.id), c)
 			"gain":
 				resources.gain(t, str(step.resource), _revive_amount(step, t))
 			"popup":

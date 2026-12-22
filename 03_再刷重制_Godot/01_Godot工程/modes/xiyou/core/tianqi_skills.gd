@@ -803,6 +803,8 @@ static func rec_state(id: int, base: Dictionary) -> Dictionary:
 				steps.append(st)
 			if bool(rv.get("once", false)) and not removed:
 				steps.push_front({"do": "remove_self"})
+			if rv.has("add_state"):  # T848：复活后再给自己挂状态 {state, need}（小明佛门法宝：涅槃后 2 回合伤害 +20%）
+				steps.append({"do": "add_state", "id": int(rv.add_state.state), "need": rv.add_state.need})
 			e.steps = steps
 			if rv.has("chance"):
 				if str(e.cond.get("kind", "")) == "down_each" and REVIVE_SINGLE_ROLL:  # T570：原版倒下时 hp≤0、isDead 各掷一次，30% 实为约 51%；天启篇改成每次倒下掷一次
