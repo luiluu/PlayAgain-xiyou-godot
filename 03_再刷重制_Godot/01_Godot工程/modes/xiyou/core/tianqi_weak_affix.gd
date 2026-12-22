@@ -251,19 +251,18 @@ const SHAPE := "_tq_weak"
 ## execute 选完目标后（主动根的那一招）：出手者的专属可以换形态、换目标（T856）。处理对象 reshape(logic, frame, u, skill, targets)
 ## → {} 不改，或 {skill, targets, logs}。返回同样三项。再次释放重放的是换过的这一份
 static func reshape(logic, u, skill, targets: Array) -> Dictionary:
-	var out := {"skill": skill, "targets": targets, "logs": []}
 	if not _active(logic) or not (u is XActor) or not (skill is Dictionary) or not XTianqiSkills.cards_on(logic.state):
-		return out
+		return {}
 	var f := _frame(logic)
 	if f.is_empty() or _kind(f) != ROOT or not is_same(u, f.user) or _skill_key(skill) != str(f.skill):
-		return out
+		return {}
 	for k in active_keys(logic, u):
 		var h = _handlers.get(k)
 		if h != null and h.has_method("reshape"):
 			var r: Dictionary = h.reshape(logic, f, u, skill, targets)
 			if not r.is_empty():
 				return r
-	return out
+	return {}
 
 
 ## 改写过的招里一条卡上条件的倍率

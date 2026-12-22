@@ -1,6 +1,7 @@
 extends RefCounted
 ## 【cc·T856】弱者专属卡 1B 量数用的固定出招顺序。戴／不戴各列几种打法，汇总时两边都取中位最高的一种比（各自会打的玩家）。
 ## 按「眼下能不能放」一条条往下找，都放不了就普攻；同一回合多行动也照这个走。
+const BOSS := {14: ["plain", "guard"], 18: ["snow", "mark"], 28: ["cycle", "cycle"], 49: ["alt", "alt"], 53: ["cycle", "cycle"]}  # 守层者那场各跑一种：[不戴, 戴]
 const KITS := {
 	14: {"key": "w14", "learn": [322, 86], "off": ["plain"], "on": ["plain", "guard"]},
 	18: {"key": "w18", "learn": [689, 194, 324, 814], "off": ["snow", "sword"], "on": ["mark", "sword"]},

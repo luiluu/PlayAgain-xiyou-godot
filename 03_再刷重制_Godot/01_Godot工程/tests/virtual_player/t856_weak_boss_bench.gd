@@ -1,6 +1,6 @@
 extends "res://tests/virtual_player/t438_d271_benchmark.gd"
 ## 【cc·T856】弱者专属卡 1B 的守层者实战（28 层、九死档 B 模板、75 级；台子照 T850／T760）：本人照 t856_policy 固定出招，三名队友和敌人照常自动。
-## --only=14,… --seeds=1,2,3 [--floors=28] [--pols=<各人都试全部，缺省只试木桩台里最好的>] --out=<json>
+## --only=14,… --seeds=1,2,3 [--floors=28] --out=<json>
 const P := preload("res://tests/virtual_player/t856_policy.gd")
 const MATES := [13, 127, 96]
 const ROLES := ["输出", "坦克", "辅助", "辅助"]
@@ -80,7 +80,7 @@ func _run() -> void:
 	for fl in bench_floors:
 		for aid in only:
 			for on in [false, true]:
-				for pol in P.KITS[aid]["on" if on else "off"]:
+				for pol in [P.BOSS[aid][1 if on else 0]]:
 					for sd in bench_seeds:
 						_reset_crown_file(tmp_crown)
 						var built := _build_state("B", "jiusi", {"field": [aid] + MATES, "roles": ROLES, "helper": 71}, fl, 75, "war", 20261222 + fl * 100 + sd)

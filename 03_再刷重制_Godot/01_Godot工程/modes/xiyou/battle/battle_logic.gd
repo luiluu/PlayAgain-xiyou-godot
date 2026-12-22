@@ -3057,9 +3057,10 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 		var list := []
 		var guided := _guided_targets(u, skill, chosen, forcing)
 		var shaped := XTianqiWeakAffix.reshape(self, u, skill, guided)  # 天启篇弱者专属词条（T856）：选完目标后换形态、换目标
-		skill = shaped.skill
-		guided = shaped.targets
-		logs.append_array(shaped.logs)
+		if not shaped.is_empty():  # 没改写＝空（发行空壳也是空）
+			skill = shaped.skill
+			guided = shaped.targets
+			logs.append_array(shaped.logs)
 		XTianqiSkills.set_main(self, u, skill, chosen, guided)  # T642 天启篇全体招主副分算：定主目标（不分主副的招不做事）
 		for t in guided:
 			for i in range(maxi(1, times)):
@@ -3088,9 +3089,10 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 	var extra_n := XTianqiBreaker.extra_segs(u, skill, repeats)  # T838 R1：每个目标最后几段是斩风多打的
 	var targets := _guided_targets(u, skill, chosen, forcing)
 	var shaped := XTianqiWeakAffix.reshape(self, u, skill, targets)  # 天启篇弱者专属词条（T856）：同上
-	skill = shaped.skill
-	targets = shaped.targets
-	logs.append_array(shaped.logs)
+	if not shaped.is_empty():
+		skill = shaped.skill
+		targets = shaped.targets
+		logs.append_array(shaped.logs)
 	XTianqiSkills.set_main(self, u, skill, chosen, targets)  # T642：同上
 	XSmartAI.note_revive(self, u, skill, targets)  # O-628（T331）：同上
 	XAlienBattle.set_heal_targets(skill, targets.size() * maxi(1, repeats))  # 逆祷治疗按目标数（含重复）分摊

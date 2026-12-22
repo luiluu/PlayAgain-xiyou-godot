@@ -1,24 +1,22 @@
 extends "res://tests/virtual_player/t687_full_dummy.gd"
 ## 【cc·T856】弱者专属卡 1B 戴／不戴的单人木桩（T687 满养成木桩口径：证道、75 级、31 层、套装＋符文之语＋宝珠＋3C 叠满），出招顺序固定（t856_policy）。
 ## 与 T687 台不同两处：敌人不出手（两边都不受随机控制影响）；木桩每回合补到指定血线。
-## --ids=14,18,28,49,53 --seeds=10 --turns=12 --out=<json> [--foes-list=1,2,3] [--set=…] [--tp=full]
+## --ids=14,18,28,49,53 --seeds=10 --turns=12 --out=<json> [--foes-list=1,2,3] [--set=…] [--tp=10]
 const P := preload("res://tests/virtual_player/t856_policy.gd")
 var foe_list := [1, 2, 3]
 var _pol := ""
 var _on := false
 var _scene := ""
-var cached: XState
-var cached_id := 0
 var probe := false
-var tp_full := false
+var tp_add := 10  # 每回合给的 TP：守层者实战里 12 回合花掉 80～112 点，约每回合 7～9；木桩不还手，不补就一点没有
 
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--foes-list="):
 			foe_list = Array(a.substr(12).split(",")).map(func(x): return int(x))
-		elif a == "--tp=full":
-			tp_full = true  # 每回合补满 TP：单看系数，不受 TP 够不够影响
+		elif a.begins_with("--tp="):
+			tp_add = int(a.substr(5))
 		elif a.begins_with("--set="):
 			P.apply_set(a.substr(6))
 	super()
@@ -32,16 +30,13 @@ func _scenes(id: int) -> Array:
 
 
 func _one(id: int, gear: Dictionary, _key: String, which: String, _rule: String, sd: int) -> Dictionary:
-	if cached_id != id:  # 养成一人只搭一次，每场回满再打（搭一次要两三秒，一场不到半秒）
-		cached_id = id
-		cached = CT.build_state([id], gear, 31, 75, 99, 20261210, 75.0, false, "zhengdao")
-		cached.flags.tianqi["line"] = "war"
-		var a0: XActor = cached.actor(id)
-		a0.keep_unequippable = true
-		var w := _weapon(which, "zhanfeng", cached, sd)
-		cached.register_gear(w)
-		a0.equips[0] = w
-	var s: XState = cached
+	# 每场重新搭人：共用一个角色会把击杀成长之类一场场累上去，后跑的「戴」白占便宜（实测差 14%）
+	var s: XState = CT.build_state([id], gear, 31, 75, 99, 20261210, 75.0, false, "zhengdao")
+	s.flags.tianqi["line"] = "war"
+	s.actor(id).keep_unequippable = true
+	var w := _weapon(which, "zhanfeng", s, sd)
+	s.register_gear(w)
+	s.actor(id).equips[0] = w
 	XState._become_current(s)
 	var a: XActor = s.actor(id)
 	P.dress(a, _on)
@@ -77,8 +72,7 @@ func _one(id: int, gear: Dictionary, _key: String, which: String, _rule: String,
 			K._pin_def(d)
 			d.hp = floorf(d.mhp * (0.6 if _scene == "mid" else 1.0))
 		a.hp = a.mhp
-		if tp_full:
-			a.tp = a.max_tp()
+		a.tp = minf(a.max_tp(), a.tp + tp_add)
 		st.tps = st.get("tps", []) + [int(a.tp)]
 		lg.start_turn()
 		lg.take_turn_start_logs()
