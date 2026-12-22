@@ -175,7 +175,7 @@ static func drops(s: XState, enemy: Dictionary, rate_base := -1.0) -> Array:
 				rate = 100.0  # T395：必掉的奖碑等，掉率加成为负时也显示 100%（实战 roll_signature 照给）
 			fails = XTianqiDrop.signature_fails(s, "%d:%d:%d" % [int(enemy.get("id", 0)), kind, int(d.dataId)])
 		out.append({"type": TYPES[kind], "kind": kind, "id": int(d.dataId), "rate": rate, "item": item, "order": out.size(), "fails": fails})
-	for r in XTianqiDrop.troop_rows(s, int(enemy.get("id", -1))):  # T834：按敌群每场掷一次的绝世、稀有坐骑
+	for r in XTianqiDrop.troop_rows(s, int(enemy.get("id", -1))):  # T834：按敌群每场掷一次的绝世、神话收藏、极光剑一
 		out.append({"type": TYPES[r.kind], "kind": r.kind, "id": r.id, "rate": XPower.js_round(float(r.chance) * 100000.0) / 1000.0, "item": XDB.rec(TABLES[r.kind], r.id), "order": out.size(), "fails": r.fails})
 	out.sort_custom(func(a, b):
 		var qa := quality(a.item)

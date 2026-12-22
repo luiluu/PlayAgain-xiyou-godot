@@ -4674,7 +4674,7 @@ func rewards() -> Dictionary:
 	drops.append_array(XXmasRewards.extra_drops(self))  # T800 圣诞老人套装 4 件：打败的首领普通概率行再掷一次（只算出战者）
 	drops.append_array(_elemental_king_drops())  # 西游档：未知存在图＋第二层深渊全部敌人固定 1/888 掉落「元素之王的赐福」＋888 只保底（T622；不吃掉率、不被屏蔽）
 	drops.append_array(_tag_src(XTianqiDrop.battle_drops(self), "generic"))  # 天启篇通用掉落：每场掷一次（带 generic 标记，倒下即发的锁不拦它，见 grant）
-	drops.append_array(_tag_src(XTianqiDrop.battle_troop_drops(self), "troop"))  # T834 启封绝世、稀有坐骑：按敌群每场掷一次（带 tq_troop 标记，倒下即发的锁不拦它，见 grant）
+	drops.append_array(_tag_src(XTianqiDrop.battle_troop_drops(self), "troop"))  # T834 启封绝世、神话收藏、极光剑一：按敌群每场掷一次（带 tq_troop 标记，倒下即发的锁不拦它，见 grant）
 	drops.append_array(XTianqiJinran.battle_drops(self))  # 天启篇法宝浸染（T602 J4）：启封普通战斗三档与 1～30 守层者（含替身）首胜异源（不吃难度／掉率、不被屏蔽）
 	drops = _tianqi_gainable(drops)  # T688：附加掉落里被背包入口挡下的也拿掉（敌人掉落在 drops_of 里已滤）
 	var gold_total := floorf(gold * (2.0 if state.party_ability(4) else 1.0))

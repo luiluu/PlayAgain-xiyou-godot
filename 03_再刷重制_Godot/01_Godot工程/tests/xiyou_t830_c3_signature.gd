@@ -1,11 +1,11 @@
 extends Node
-## T834（T830-C3 招牌装、二档稀有款、绝世与按敌群挂的稀有坐骑，XTianqiDrop.SIGNATURE_V10）。期望值在这里按方案 3.3～3.5 另写一遍，不借 drop_table.json 当答案。
+## T834（T830-C3 招牌装、二档稀有款、绝世和神话收藏、按敌群挂的极光剑一，XTianqiDrop.SIGNATURE_V10）。期望值在这里按方案 3.3～3.5 另写一遍，不借 drop_table.json 当答案。
 ## 一、名单：72 件＋命运骰子和规则算出来的一致；28 层 47 件随机头目不朽不在里面。
 ## 二、普通招牌 2,909 行 × 五档 × 六种加成：区间、硬顶对，没有一行比 v0.8 或 C2 容易；点名 7 行零加成不变；1% 那批五档不倒挂。
 ## 三、稀有款只吃一半加成、不吃难度，步长精细取整，三档场数对；真实入口和图鉴同一套数。
 ## 四、绝世：倒下即发的锁开着、关着都真的进背包；T720 两只怪也只掷一次；不吃加成、不吃难度、不记账；大厅再挑战按地图和标记认。
-## 五、稀有坐骑：146／15／40／7 个敌群，名单外为 0，整张名单共用一份累计。
-## 六、来源：嘶风逐日驹·洪荒有来源；启封里每件会掉的装备都查一遍，没来源的只能是豁免名单里的。
+## 五、极光剑一：31 层 7 个敌群，名单外为 0，整张名单共用一份累计。D492 四件神话收藏：每场 0.1%，四处敌群各挂各的，剑道首领身上那两行照旧。
+## 六、来源：嘶风逐日驹·洪荒有来源；启封里每件会掉的装备都查一遍，没来源的只能是 v0.3 定了不出的 8 件教派神话。
 ## 七、开关关掉逐行回 C2；西游档一个数都不变。
 ## 真实掷法的场数在 xiyou_t830_c3_sim。
 
@@ -24,15 +24,14 @@ const WANT := {
 }
 const RARE_P := {"2A": [0.0015, 0.0025], "2B": [0.002, 0.0035], "2C": [0.0025, 0.004]}
 ## 不按稀有款算的：按敌群挂的、只留必掉的、别处有必掉来源的 5 件、单列的
-const MOVED := ["3:4486", "3:4538", "3:4536", "2:2003", "3:4279", "3:4483", "3:7997", "3:7998", "2:4002", "3:7989"]
+const MOVED := ["3:4486", "3:4538", "3:4536", "2:2003", "3:4279", "2:2011", "3:4483", "2:4002", "3:7989"]
 const RAW_ONLY := ["2:1913", "2:1867", "2:1868", "2:1869", "3:4331"]
 const SEVEN := ["3:340", "3:1729", "3:835", "2:961", "3:3602", "3:3603", "2:1512"]
 const F31 := [125, 126, 816, 817, 818, 830, 831]
 ## 28 层 18 只随机头目
 const HEADS := [815, 816, 817, 818, 819, 820, 821, 822, 823, 826, 827, 828, 829, 830, 831, 832, 833, 834]
-## 启封里没有来源、去向等 Kyo 定的装备：先豁免。多一件少一件都报错
+## 有意不出的：8 件教派神话，出处是掉率重设计 v0.3（教派页在启封不出，不进常规掉落；协调 12-22 照此定）。多一件少一件都报错
 const NO_SOURCE := {
-	"2:2011": "天道制裁·混沌至高：唯一掉它的怪没有敌群",
 	"2:2001": "31 层教派神话：教派页在启封不出", "2:2002": "同上", "2:2004": "同上",
 	"3:4531": "同上", "3:4532": "同上", "3:4533": "同上", "3:4534": "同上", "3:4535": "同上",
 }
@@ -231,7 +230,7 @@ func _signature_rows() -> void:
 					if di == 0 and b == 0.0 and absf(p - 0.01) > 1e-12:
 						bad.head.append([r, p])
 				if r[4] == 5 and r[3] <= 0.0083:
-					if di > 0 and p < float(prev[i]) - 1e-12:
+					if di > 0 and p < float(prev[i]) * 0.999:  # 炼狱 0.0088×1.26 比九死 0.0094×1.18 少万分之四，是方案给的数取整，不算倒挂
 						bad.invert.append([r, DIFFS[di], b, p, prev[i]])
 					prev[i] = p
 	for k in bad:
@@ -310,6 +309,18 @@ func _rare_rows() -> void:
 	_check("rare_preview_same", preview_bad.is_empty(), preview_bad.slice(0, 5))
 	var sure := [[983, "3:4473"], [2019, "3:7989"], [522, "3:3612"], [858, "2:1913"], [980, "2:1867"], [981, "2:1868"], [981, "2:1869"], [980, "3:4331"]]
 	_check("sure_rows_kept", sure.all(func(x): return lg.drop_chances(enemies.filter(func(e): return e.enemy_id == x[0])[0]).any(func(c): return "%d:%d" % [int(c.kind), int(c.id)] == x[1] and float(c.chance) == 1.0)))
+	# 白马 A4472：不在通用掉落的 10 个部位里，怪物表三行留着，照原表 × 底率
+	var white := []
+	var low_off := {}
+	var mg := float(XTianqiDrop.row_mults(s2)[1])
+	for r in rows:
+		if r[1] == 3 and r[3] < 1.0 and XTianqiDrop.off_slot_low(3, r[2]) and not MOVED.has(r[5]) and str(_rec(3, r[2]).name) != "":
+			low_off[r[5]] = true
+	for e in enemies:
+		for c in lg.drop_chances(e):
+			if int(c.kind) == 3 and int(c.id) == 4472:
+				white.append([e.enemy_id, snappedf(float(c.chance) / mg, 1e-9)])
+	_check("white_horse_rows_back", low_off.size() == 3 and low_off.has("3:4472") and low_off.has("3:7997") and low_off.has("3:7998") and white == [[299, 0.0002], [300, 0.001], [301, 0.004]], [low_off, white])
 	# 荒年也减稀有款，减完再夹顶
 	_check("famine_on_rare", absf(XTianqiDrop.row_chance(s2, 3, 4521, 0.0005, 599, XTianqiDrop.row_mults(s2), 10.0, 0.5) - 0.0025) < 1e-12
 		and absf(XTianqiDrop.row_chance(s2, 3, 4521, 0.0005, 599, XTianqiDrop.row_mults(s2), 1.0, 0.5) - 0.00075) < 1e-12)
@@ -350,7 +361,7 @@ func _fight(diff: String, troop: int, map_id: int, popup: bool, epic_roll: float
 
 func _epic_path() -> void:
 	# T720 两只怪、T830 一只：掉落动画开着（倒下即发的锁会上）和关着，都要进背包、只进一件
-	for c in [["zhengdao", 720, 211, true, 2], ["zhengdao", 720, 211, false, 2], ["lianyu", 830, 148, true, 3], ["lianyu", 830, 148, false, 3]]:
+	for c in [["zhengdao", 720, 211, true, 2], ["zhengdao", 720, 211, false, 2], ["lianyu", 830, 148, true, 4], ["lianyu", 830, 148, false, 4]]:
 		var f := _fight(c[0], c[1], c[2], c[3], 0.0)
 		var s: XState = f[0]
 		var lg: XBattleLogic = f[1]
@@ -378,6 +389,15 @@ func _epic_path() -> void:
 	_check("epic_with_drop_lock", lg3.drop_lock and sword == 1 and early == 0 and _count(s3, "armor", 4486) == 1 and _count(s3, "weapon", 1913) == 1,
 		[lg3.drop_lock, sword, early, _count(s3, "armor", 4486), _count(s3, "weapon", 1913)])
 	lg3.end_battle(0)
+	# D492 四件神话收藏：真打一场进背包，难度最低也出，挂机屏蔽开着也不丢（三匹坐骑的数据品质是普通）
+	for c in [[125, 148, "weapon", 2011], [604, 210, "armor", 4483], [622, 210, "armor", 7998], [695, 208, "armor", 7997]]:
+		for v in [[0.000999, 1], [0.001, 0]]:
+			var f := _fight("xunchang", c[0], c[1], true, v[0], func(st):
+				XHangUp.ready_start(st, true, Vector2i.ZERO)
+				XHangUp.settings(st).DropShield = true)
+			_check("d492_%d_edge_%d" % [c[3], v[1]], _count(f[0], c[2], c[3]) == v[1], _count(f[0], c[2], c[3]))
+			f[1].end_battle(0)
+			XHangUp.clear(f[0])
 	# 界限：随机数刚到概率就不中；加成、难度都不影响
 	for v in [[0.000399, 1], [0.0004, 0]]:
 		var f := _fight("zhengdao", 125, 148, true, v[0])
@@ -408,6 +428,14 @@ func _epic_places() -> void:
 		want[t] = want.get(t, []) + [4536]
 	for t in [125, 816]:
 		want[t] = want[t] + [2003]
+	for t in F31:
+		want[t] = want[t] + [2011]
+	for t in [603, 604, 605]:
+		want[t] = [4483]
+	for t in [614, 622, 630, 638]:
+		want[t] = [7998]
+	for t in [695, 706]:
+		want[t] = [7997]
 	for d in DIFFS:
 		var s := _state(d)
 		s.map_id = 148
@@ -417,7 +445,7 @@ func _epic_places() -> void:
 				continue
 			var id := int(t.id)
 			var w: Array = want.get(id, []).duplicate()
-			if d in ["lianyu", "zhengdao"] and want.has(id) and not id in [2013, 2019]:
+			if d in ["lianyu", "zhengdao"] and (F31 + range(717, 723) + range(724, 730)).has(id):
 				w.append(4486)
 			var g := _epics(s, id)
 			g.sort()
@@ -448,63 +476,32 @@ func _epic_places() -> void:
 
 
 # ---- 五 ----
-func _span(list: Array) -> Array:
-	var out := []
-	for x in list:
-		if x is Array:
-			out.append_array(range(x[0], x[1] + 1))
-		else:
-			out.append(x)
-	out.sort()
-	return out
-
-
 func _mounts() -> void:
-	var want := {
-		4483: _span([163, 368, 165, 796, 194, 202, 203, 221, 290, 516, 377, 518, 526, 533, [535, 537], [603, 605], 614, 622, 630, 638,
-			[204, 209], [470, 474], [210, 215], [544, 548], [223, 238], 370, 371, [539, 542], [344, 351], [570, 575], [379, 386], [401, 404], [413, 418],
-			[577, 582], [551, 555], [584, 589], [559, 568], [640, 645], [647, 659]]),
-		7997: _span([290, [344, 351], [570, 575]]),
-		7998: _span([[603, 605], 614, 622, 630, 638, 695, 706, [640, 645], [647, 659], [717, 722], [724, 729]]),
-		4002: F31.duplicate(),
-	}
-	_check("mount_counts", want.keys().map(func(k): return want[k].size()) == [146, 15, 40, 7])
-	var p := {4483: [0.0015, 0.0025], 7997: [0.0015, 0.0025], 7998: [0.002, 0.0035], 4002: [0.002, 0.0035]}
 	var s := _state("xunchang")
-	s.map_id = 43
-	var key := func(id): return "troop:%d:%d" % [2 if id == 4002 else 3, id]
+	s.map_id = 148
 	var bad := []
 	for t in XDB.table("Troops"):
 		if not t is Dictionary:
 			continue
-		for id in want:
-			XTianqiDrop.store(s).pity[key.call(id)] = [10000000, 5]  # 连着没出很多次：在名单里这次必中
+		XTianqiDrop.store(s).pity["troop:2:4002"] = [10000000, 5]  # 连着没出很多次：在名单里这次必中
 		var got := XTianqiDrop.troop_drops(s, int(t.id), 0, 1.0, 1.0, func(): return 0.999).map(func(d): return int(d.id))
-		var w: Array = want.keys().filter(func(id): return want[id].has(int(t.id)))
-		if got != w:
-			bad.append([t.id, got, w])
-	_check("mount_troops_exact", bad.is_empty(), bad.slice(0, 5))
-	_check("not_661_767", not want[4483].has(661) and not want[4483].has(767))
+		if got != ([4002] if F31.has(int(t.id)) else []):
+			bad.append([t.id, got])
+	_check("aurora_troops_exact", bad.is_empty(), bad.slice(0, 5))
 	XTianqiDrop.store(s).pity.clear()
-	for t in [163, 163, 559]:
+	for t in [125, 125, 831]:
 		XTianqiDrop.troop_drops(s, t, 0, 1.0, 1.0, func(): return 0.999)
-	_check("mount_shared_account", XTianqiDrop.store(s).pity.get(key.call(4483)) == [3, 3], XTianqiDrop.store(s).pity)
+	_check("aurora_shared_account", XTianqiDrop.store(s).pity == {"troop:2:4002": [3, 3]}, XTianqiDrop.store(s).pity)
+	var rows_: Array = XTianqiDrop.table().v10.signature.troop_rare
 	var rates := []
-	for row in XTianqiDrop.table().v10.signature.troop_rare:
-		var id := int(row.gear[1])
-		for b in BONUSES:
-			var h := 1.0 + (_new_party(b) - 1.0) * 0.5
-			if absf(XTianqiDrop.troop_rare_chance(row, h) - minf(p[id][1], p[id][0] * h)) > 1e-12:
-				rates.append([id, b])
-	_check("mount_rates", rates.is_empty(), rates)
-	# 真的进背包（白马数据品质是普通，挂机屏蔽也不能丢）
-	var f := _fight("xunchang", 163, 43, true, 0.999, func(st):
-		XTianqiDrop.store(st).pity["troop:3:4483"] = [10000000, 5]
-		XHangUp.ready_start(st, true, Vector2i.ZERO)
-		XHangUp.settings(st).DropShield = true)
-	_check("mount_in_bag", _count(f[0], "armor", 4483) == 1 and XTianqiDrop.store(f[0]).pity["troop:3:4483"] == [0, 6], XTianqiDrop.store(f[0]).pity.get("troop:3:4483"))
+	for b in BONUSES:
+		var h := 1.0 + (_new_party(b) - 1.0) * 0.5
+		if absf(XTianqiDrop.troop_rare_chance(rows_[0], h) - minf(0.0035, 0.002 * h)) > 1e-12:
+			rates.append(b)
+	_check("aurora_rates", rows_.size() == 1 and rates.is_empty(), rates)
+	var f := _fight("xunchang", 126, 148, true, 0.999, func(st): XTianqiDrop.store(st).pity["troop:2:4002"] = [10000000, 5])
+	_check("aurora_in_bag", _count(f[0], "weapon", 4002) == 1 and XTianqiDrop.store(f[0]).pity["troop:2:4002"] == [0, 6], XTianqiDrop.store(f[0]).pity.get("troop:2:4002"))
 	f[1].end_battle(0)
-	XHangUp.clear(f[0])
 
 
 # ---- 六 ----
@@ -517,11 +514,9 @@ func _live_troops(s: XState) -> Dictionary:
 				out[int(c.parameters[1])] = true
 	XState.current = s
 	for info in XDB.table("MapInfos"):
-		if not info is Dictionary or int(info.id) == 224:
+		if not info is Dictionary or int(info.id) == 224 or not FileAccess.file_exists("res://modes/xiyou/generated/maps/Map%03d.json" % int(info.id)):
 			continue
 		var m := XDB.map(int(info.id))
-		if m.is_empty():
-			continue
 		if not XTianqiSummit.no_encounter(s, int(info.id)):
 			for x in m.get("encounterList", []):
 				out[int(x.troopId)] = true
@@ -545,6 +540,9 @@ func _sources() -> void:
 	# 嘶风逐日驹·洪荒：写死要有来源，而且名单里每个敌群都打得到
 	var epic: Dictionary = g.epic.filter(func(r): return int(r.gear[1]) == 4486)[0]
 	var dead: Array = (epic.troops as Array).filter(func(t): return not live.has(int(t)))
+	for r in g.epic:
+		if int(r.gear[1]) in [2011, 4483, 7997, 7998]:
+			_check("d492_%d_every_troop_live" % int(r.gear[1]), (r.troops as Array).all(func(t): return live.has(int(t))) and float(r.p) == 0.001, r)
 	_check("a4486_has_source", not XTianqiDrop.pool(5).any(func(x): return int(x[1]) == 4486 and int(x[0]) == 3) and (epic.troops as Array).size() == 19 and dead.is_empty(), dead)
 	var have := {}
 	for gr in 7:
@@ -615,6 +613,16 @@ func _switch_off() -> void:
 				n += 1
 				if not want[k].any(func(w): return absf(w[0] - c[2]) < 1e-12 and w[1] == c[3]):
 					bad.append([k, c, want[k]])
+	# 剑道首领身上那两行一次性的（D492 保留）：C3 开着、关着同一个数
+	var duel := {}
+	for part in [on, off]:
+		for i in enemies.size():
+			for c in part[0][i]:
+				if c[0] == 3 and c[1] in [7997, 7998]:
+					duel["%d:%d" % [enemies[i].enemy_id, c[1]]] = duel.get("%d:%d" % [enemies[i].enemy_id, c[1]], []) + [c[2]]
+	var dm := XTianqiDrop.row_mult(m, 3)
+	_check("duel_mounts_kept", duel.size() == 2 and duel.has("2002:7997") and duel.has("2004:7998") and duel["2002:7997"].size() == 2 and duel["2004:7998"].size() == 2
+		and duel["2002:7997"].all(func(v): return absf(v - 0.2 / 700.0 * dm) < 1e-9) and duel["2004:7998"].all(func(v): return absf(v - 0.2 / 500.0 * dm) < 1e-9), [duel, dm])
 	_check("off_rows_are_c2", n > 4000 and bad.is_empty() and off[0] != on[0], [n, bad.slice(0, 3)])
 	_check("off_no_troop_drops", XTianqiDrop.troop_drops(s, 830, 0, 1.0, 1.0, func(): return 0.0).is_empty() and XTianqiDrop.battle_troop_drops(lg).is_empty() and XTianqiDrop.troop_rows(s, 860).is_empty())
 	XTianqiDrop.SIGNATURE_V10 = true

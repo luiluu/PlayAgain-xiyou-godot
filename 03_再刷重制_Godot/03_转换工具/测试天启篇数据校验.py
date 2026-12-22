@@ -1453,7 +1453,8 @@ class K5SixTables(unittest.TestCase):
         bad('epic[0].p', lambda v: v['signature']['epic'][0].update(p=0.5))
         bad('epic[0] 的键', lambda v: v['signature']['epic'][0].update(cap=0.1))
         bad('epic[0].diffs', lambda v: v['signature']['epic'][0].update(diffs=['nope']))
-        bad('troop_rare[0].troops', lambda v: v['signature']['troop_rare'][0]['troops'].append(163))
+        bad('epic[8].keep_rows', lambda v: v['signature']['epic'][8].update(keep_rows=1))
+        bad('troop_rare[0].troops', lambda v: v['signature']['troop_rare'][0]['troops'].append(125))
         t = self.load('drop_table.json')
         del t['v10']
         self.has(chk.drop_table_rules(t), 'v10')

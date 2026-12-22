@@ -4245,7 +4245,7 @@ def _need_ref(bad, where, ids, v):
 
 
 def _drop_signature_v10(bad, check, g, old_range, db_dir):
-    """v10.signature（T834，C3）：普通招牌区间与硬顶、二档稀有款名单、绝世和按敌群挂的稀有坐骑。"""
+    """v10.signature（T834，C3）：普通招牌区间与硬顶、二档稀有款名单、绝世和神话收藏、按敌群挂的极光剑一。"""
     check('v10.signature', isinstance(g, dict), '要是对象')
     if not isinstance(g, dict):
         return
@@ -4295,7 +4295,7 @@ def _drop_signature_v10(bad, check, g, old_range, db_dir):
         check('v10.signature.' + k, isinstance(g.get(k), list), '要是列表')
         for x in (g.get(k) if isinstance(g.get(k), list) else []):
             gear('v10.signature.' + k, x)
-    for k, need, more in (('epic', {'gear', 'p', 'troops'}, {'diffs', 'hall_troops', 'summit'}), ('troop_rare', {'gear', 'base', 'cap', 'troops'}, set())):
+    for k, need, more in (('epic', {'gear', 'p', 'troops'}, {'diffs', 'hall_troops', 'summit', 'keep_rows'}), ('troop_rare', {'gear', 'base', 'cap', 'troops'}, set())):
         rows = g.get(k)
         check('v10.signature.' + k, isinstance(rows, list) and bool(rows), '要是非空列表')
         for i, r in enumerate(rows if isinstance(rows, list) else []):
@@ -4312,8 +4312,9 @@ def _drop_signature_v10(bad, check, g, old_range, db_dir):
                     check(w + '.diffs', isinstance(r['diffs'], list) and bool(r['diffs']) and set(r['diffs']) <= set(K5_DIFFS), '%r' % (r['diffs'],))
                 if 'hall_troops' in r:
                     troops(w + '.hall_troops', r['hall_troops'])
-                if 'summit' in r:
-                    check(w + '.summit', isinstance(r['summit'], bool), '要是真假值')
+                for f in ('summit', 'keep_rows'):
+                    if f in r:
+                        check(w + '.' + f, isinstance(r[f], bool), '要是真假值')
             else:
                 base_cap(w, r)
 

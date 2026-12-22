@@ -53,8 +53,9 @@ extends RefCounted
 ## T834（T830-C3）招牌装、稀有款、绝世（v10.signature，方案 3.3～3.5 节）：只对启封档，要 C1 开着。
 ## - 普通招牌装按品质、难度夹在新区间里，乘完倍率再夹硬顶（row_chance）；28 层 18 只随机头目身上的 47 件不朽也走这条；
 ## - 72 件二档稀有款＋命运骰子＋牛马王的嘶风逐日驹：固定基础率，只吃一半全队加成、不吃难度，步长按 0.001% 精细取整；
-## - 绝世和神话收藏、按敌群挂的稀有坐骑和极光剑一：每场每件只掷一次（battle_troop_drops），掉落带 tq_troop 标记，倒下即发的锁不拦；
-##   前者不吃加成、不吃难度、不累计；后者吃一半全队加成、照招牌累计。它们原来在怪物表里的低概率行不再掷（moved_row）。
+## - 绝世和神话收藏、按敌群挂的极光剑一：每场每件只掷一次（battle_troop_drops），掉落带 tq_troop 标记，倒下即发的锁不拦；
+##   前者不吃加成、不吃难度、不累计；后者吃一半全队加成、照招牌累计。它们原来在怪物表里的低概率行不再掷（moved_row）；
+##   光明独角兽、嘶风逐日驹（D492）例外：剑道首领身上那行一次性的照旧（keep_rows）。
 ## 回退：`SIGNATURE_V10 = false` 逐行回到 C2。
 
 ## 掉率重设计 v1.0 总开关（C1～C5 都受它管）
@@ -63,7 +64,7 @@ static var REDESIGN_V10 := true
 static var BASE_CURVE_V10 := true
 ## 装备招牌行也用精细取整（跟着 C3 一起生效，SIGNATURE_V10 关着不认）
 static var PRD_FINE_GEAR_V10 := true
-## C3：普通招牌新区间和硬顶、二档稀有款、绝世每场一次、按敌群挂的稀有坐骑
+## C3：普通招牌新区间和硬顶、二档稀有款、绝世和神话收藏每场一次、按敌群挂的极光剑一
 static var SIGNATURE_V10 := true
 ## C2：稀有件移出通用池（132 件）、10 栏部位均衡与两步防重复、五档不朽占比、删栏重抽堵漏（方案 3.2、6.3 卡 2）
 static var POOL_AND_SLOT_V10 := true
@@ -312,7 +313,7 @@ static func row_mults(s: XState, members = null) -> Array:
 	return [item, (1.0 + effective(total) / 100.0) * drop_diff_mult(s)]
 
 
-## 只吃一半全队加成、不吃难度的倍率（二档稀有款、按敌群挂的稀有坐骑）
+## 只吃一半全队加成、不吃难度的倍率（二档稀有款、按敌群挂的极光剑一）
 static func half_mult(s: XState, members = null) -> float:
 	return 1.0 + (party_mult(s, members) - 1.0) * 0.5
 
@@ -414,7 +415,8 @@ static func _index() -> Dictionary:
 		for x in g.get("removed", []):
 			out.moved["%d:%d" % [int(x[0]), int(x[1])]] = true
 		for row in (g.get("epic", []) as Array) + (g.get("troop_rare", []) as Array):
-			out.moved["%d:%d" % [int(row.gear[0]), int(row.gear[1])]] = true
+			if not row.get("keep_rows", false):
+				out.moved["%d:%d" % [int(row.gear[0]), int(row.gear[1])]] = true
 		_sig_index = out
 	return _sig_index
 
@@ -424,9 +426,19 @@ static func moved_row(s: XState, kind: int, id: int, raw: float) -> bool:
 	return kind >= 2 and raw < 1.0 and signature_v10_on(s) and _index().moved.has("%d:%d" % [kind, id])
 
 
+## 品质低、又不在通用掉落 10 个部位里的（白马 A4472、剑道首领身上的两匹）：C2 起通用掉落抽不到它，怪物表那一行要照原表 × 底率留着，不然没有来源
+static func off_slot_low(kind: int, id: int) -> bool:
+	if kind != 3 or XTianqiGear.deleted_armor(id):
+		return false
+	var rec := XDB.rec("Armors", id)
+	return not REG_SLOTS_10.has(int(rec.get("etypeId", 0))) and XQuality.grade(rec) <= int(table().get("generic", {}).get("table_cut_grade", 2))
+
+
 ## 怪物表这一行掷不掷。all_rows：连交给通用掉落的行也算（异化装备挑本体用），但搬走的绝世行一样不算
 static func row_open(s: XState, kind: int, id: int, raw: float, all_rows := false) -> bool:
-	return not moved_row(s, kind, id, raw) and (all_rows or keeps_row(s, kind, id, raw))
+	if moved_row(s, kind, id, raw):
+		return false
+	return all_rows or keeps_row(s, kind, id, raw) or (signature_v10_on(s) and pool_slot_on(s) and off_slot_low(kind, id))
 
 
 ## 怪物表一行最后的面板概率：mults＝row_mults，half＝half_mult，famine＝荒年。实战和图鉴都走这里。
@@ -439,7 +451,7 @@ static func row_chance(s: XState, kind: int, id: int, raw: float, enemy_id: int,
 		var rare = _index().rare.get(key)
 		if rare is Dictionary:
 			return minf(float(rare.cap), float(rare.base) * half * famine)
-		if _index().raw_only.has(key):
+		if _index().raw_only.has(key) or off_slot_low(kind, id):
 			return minf(1.0, raw * float(table().get("signature", {}).get("item_base", BASE_RATE)) * mult)
 		var gr := str(XQuality.grade(XDB.rec("Weapons" if kind == 2 else "Armors", id)))
 		if g.gear_range_by_diff.has(gr):
@@ -465,7 +477,7 @@ static func _has_troop(list: Array, troop_id: int) -> bool:
 	return list.any(func(t): return int(t) == troop_id)
 
 
-## 按敌群挂的稀有坐骑等：整张名单共用一份累计（flags.tianqi.drop.pity），换着敌群打也接着数
+## 按敌群挂的极光剑一：整张名单共用一份累计（flags.tianqi.drop.pity），换着敌群打也接着数
 static func troop_key(row: Dictionary) -> String:
 	return "troop:%d:%d" % [int(row.gear[0]), int(row.gear[1])]
 
@@ -484,7 +496,7 @@ static func troop_drops(s: XState, troop_id: int, rechallenge: int, half: float,
 		if epic_here(s, row, troop_id, rechallenge) and float(roll_fn.call()) < float(row.p):
 			out.append({"kind": int(row.gear[0]), "id": int(row.gear[1]), "tq_troop": true})
 	if rechallenge > 0:
-		return out  # 34～36 层再挑战借用别的敌群号，不按敌群号给稀有坐骑
+		return out  # 34～36 层再挑战借用别的敌群号，不按敌群号给极光剑一
 	for row in g.troop_rare:
 		if _has_troop(row.troops, troop_id) and roll_signature(s, troop_key(row), troop_rare_chance(row, half, famine), true):
 			out.append({"kind": int(row.gear[0]), "id": int(row.gear[1]), "tq_troop": true, "sig": troop_key(row)})
