@@ -4755,7 +4755,7 @@ func _roll_drops(e: XEnemy) -> Array:
 	var drops := []
 	for c in drop_chances(e):
 		if c.has("sig"):  # 天启篇招牌掉落：递增概率，结果由存档里的种子和次数定（读档重打一样）
-			if XTianqiDrop.roll_signature(state, str(c.sig), float(c.chance)):
+			if XTianqiDrop.roll_signature(state, str(c.sig), float(c.chance), bool(c.get("fine", false))):
 				var sd := _drop_entry(c)
 				sd["sig"] = str(c.sig)  # sig 带到 gain_drops 当装备随机身份的来源键
 				drops.append(sd)
@@ -4774,14 +4774,18 @@ func drop_chances(e: XEnemy, all_rows := false) -> Array:
 	var rate := XAlienBattle.drop_item_rate(state, e) * XTianqiAffixBattle.drop_mult(self) * XTianqiFamineAlien.drop_mult(self)  # 天启篇饥荒线「荒年」：掉落减少  # 天启篇词条「物品掉落」（全队相加，助力位也算）
 	var tq_drop := XTianqiDrop.bonus_on(state)
 	if tq_drop:  # 天启篇掉落重构：全队加成相加后递减、难度倍率；没有寻宝猎人 ×5、神话怪 ×5（XTianqiDrop）
-		rate = XTianqiDrop.table_rate(self) * XTianqiFamineAlien.drop_mult(self)
+		rate = 0.0  # 按行取（T830-C1）：招牌开着用 tq_mults，关着用 tq_rates
 	var out := []
 	var di: Array = e.data().get("dropItems", [])
 	var sig := tq_drop and XTianqiDrop.signature_on(state)  # 天启篇招牌掉落：按品质定范围、递增概率（_roll_drops 认 sig 键）
 	var xm := XXmasRewards.drop_mult(self) if not tq_drop else 1.0  # T800 圣诞老人套装 2／4 件：只放大单独掷概率的行（分母 > 1／低于 100%），只看出战者
-	var sig_mult := XTianqiDrop.party_mult(state, XTianqiDrop._members(self)) * XTianqiDrop.difficulty_mult(state) * XTianqiFamineAlien.drop_mult(self) if sig else 1.0
+	var famine := XTianqiFamineAlien.drop_mult(self) if tq_drop else 1.0  # 荒年乘在加成之后，封顶在它之后夹
+	var tq_mults: Array = XTianqiDrop.row_mults(state, XTianqiDrop._members(self)) if sig else []  # T830-C1：材料、装备各用各的倍率
+	var tq_rates: Array = [XTianqiDrop.table_rate(self, 1) * famine, XTianqiDrop.table_rate(self, 2) * famine] if tq_drop and not sig else []
 	for drop: Dictionary in di:
-		if int(drop.kind) > 0 and float(drop.denominator) > 0 and (all_rows or XTianqiDrop.keeps_row(state, int(drop.kind), int(drop.dataId))):  # 天启篇：精良及以下的装备交给通用掉落
+		if int(drop.kind) > 0 and float(drop.denominator) > 0 and (all_rows or XTianqiDrop.keeps_row(state, int(drop.kind), int(drop.dataId), 1.0 / float(drop.denominator))):  # 天启篇：精良及以下的装备交给通用掉落；C2 过滤 <0.003 删栏防具
+			if not tq_rates.is_empty():
+				rate = XTianqiDrop.row_mult(tq_rates, int(drop.kind))
 			var row := {"kind": int(drop.kind), "id": int(drop.dataId), "chance": rate / float(drop.denominator), "extra": false}
 			if xm != 1.0:
 				if XXmasRewards.row_rolls(float(drop.denominator)):
@@ -4789,13 +4793,17 @@ func drop_chances(e: XEnemy, all_rows := false) -> Array:
 				else:
 					row["xmas_sure"] = true  # 数据上的必掉：不放大、4 件多掷不掷它
 			if sig:
-				row.chance = minf(1.0, XTianqiDrop.signature_base(int(drop.kind), int(drop.dataId), 1.0 / float(drop.denominator), e.enemy_id) * sig_mult)
+				row.chance = minf(1.0, XTianqiDrop.signature_base(int(drop.kind), int(drop.dataId), 1.0 / float(drop.denominator), e.enemy_id) * (XTianqiDrop.row_mult(tq_mults, int(drop.kind)) * famine))
+				if XTianqiDrop.fine_row(int(drop.kind), 1.0 / float(drop.denominator), int(drop.dataId)):
+					row["fine"] = true
 				row["sig"] = "%d:%d:%d" % [e.enemy_id, int(drop.kind), int(drop.dataId)]
 			out.append(row)
 	var extras := _extra_drops(e.data())
 	extras.append_array(XTianqiSuitEnd.drop_rows(state, e.enemy_id).map(func(x): return {"kind": x.kind, "id": x.id, "rate": x.rate}))  # T762：火语套装挂 20 层火系怪（天启篇）
 	for extra in extras:
-		if all_rows or XTianqiDrop.keeps_row(state, int(extra.kind), int(extra.id)):
+		if all_rows or XTianqiDrop.keeps_row(state, int(extra.kind), int(extra.id), float(extra.rate)):
+			if not tq_rates.is_empty():
+				rate = XTianqiDrop.row_mult(tq_rates, int(extra.kind))
 			var row := {"kind": extra.kind, "id": extra.id, "chance": extra.rate * rate, "extra": true}
 			if xm != 1.0:
 				if float(extra.rate) < 1.0:
@@ -4803,7 +4811,9 @@ func drop_chances(e: XEnemy, all_rows := false) -> Array:
 				else:
 					row["xmas_sure"] = true
 			if sig:
-				row.chance = minf(1.0, XTianqiDrop.signature_base(int(extra.kind), int(extra.id), float(extra.rate), e.enemy_id) * sig_mult)
+				row.chance = minf(1.0, XTianqiDrop.signature_base(int(extra.kind), int(extra.id), float(extra.rate), e.enemy_id) * (XTianqiDrop.row_mult(tq_mults, int(extra.kind)) * famine))
+				if XTianqiDrop.fine_row(int(extra.kind), float(extra.rate), int(extra.id)):
+					row["fine"] = true
 				row["sig"] = "%d:%d:%d" % [e.enemy_id, int(extra.kind), int(extra.id)]
 			out.append(row)
 	out = XTianqiSect.drop_rows(state, e.enemy_id, out)  # 天启篇教派连带内容：研究日志去掉、夏娜心魔换碎片（XTianqiSect）

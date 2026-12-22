@@ -61,8 +61,13 @@ func _bonus() -> void:
 	_check("tier_steps", [3.0, 15.0, 18.0, 45.0, 50.0, 100.0, 150.0, 300.0, 1000.0].map(XTianqiDrop.tier) == [5.0, 5.0, 10.0, 10.0, 15.0, 15.0, 20.0, 20.0, 30.0],
 		[3.0, 15.0, 18.0, 45.0, 50.0, 100.0, 150.0, 300.0, 1000.0].map(XTianqiDrop.tier))
 	_check("tier_negative", XTianqiDrop.tier(-28.0) == -10.0 and XTianqiDrop.tier(0.0) == 0.0, XTianqiDrop.tier(-28.0))
+	# T830-C1 起分两套数：开着 k＝155 封顶 95，关着回旧曲线 k＝200
+	_check("effective_curve_v10", _near(XTianqiDrop.effective(100.0), 60.784, 0.01) and _near(XTianqiDrop.effective(200.0), 87.324, 0.01) and XTianqiDrop.effective(300.0) == 95.0
+		and _near(XTianqiDrop.effective(0.0), 0.0) and XTianqiDrop.effective(100000.0) == 95.0, XTianqiDrop.effective(100.0))
+	XTianqiDrop.BASE_CURVE_V10 = false
 	_check("effective_curve", _near(XTianqiDrop.effective(100.0), 66.667, 0.01) and _near(XTianqiDrop.effective(200.0), 100.0) and _near(XTianqiDrop.effective(300.0), 120.0)
 		and _near(XTianqiDrop.effective(0.0), 0.0) and XTianqiDrop.effective(100000.0) < 200.0, XTianqiDrop.effective(100.0))
+	XTianqiDrop.BASE_CURVE_V10 = true
 	_check("effective_negative", _near(XTianqiDrop.effective(-20.0), -20.0) and _near(XTianqiDrop.effective(-500.0), -90.0), XTianqiDrop.effective(-500.0))
 	var a := s.actor(1)
 	var base := XTianqiDrop.party_bonus(s, [a])
@@ -95,18 +100,27 @@ func _bonus() -> void:
 func _difficulty() -> void:
 	var got := ["xunchang", "jianxian", "jiusi", "lianyu", "zhengdao"].map(func(k): return XTianqiDrop.difficulty_mult(_tianqi_state(k)))
 	_check("difficulty_mults", got == [1.0, 1.1, 1.3, 1.5, 1.8], got)
+	var gear := ["xunchang", "jianxian", "jiusi", "lianyu", "zhengdao"].map(func(k): return XTianqiDrop.drop_diff_mult(_tianqi_state(k)))
+	_check("difficulty_mults_v10", gear == [1.0, 1.1, 1.18, 1.26, 1.35], gear)
 
 
 func _generic() -> void:
 	var s := _tianqi_state()
 	_check("gate_by_floor", [1, 5, 6, 11, 12, 18, 19, 25, 26, 30].map(XTianqiDrop.gate_grade) == [0, 0, 1, 1, 2, 2, 3, 3, 4, 4], [1, 5, 6, 11, 12, 18, 19, 25, 26, 30].map(XTianqiDrop.gate_grade))
-	# 品质权重 30／55／12／3：门槛 2（12 层）时 → 1、2、3、4
+	# 品质权重：T830-C2 起 1～25 层为 [28, 57, 12, 3]，关掉回旧 [30, 55, 12, 3]；门槛 2（12 层）时 → 1、2、3、4
+	_check("grade_weights_v10", [0.0, 0.27, 0.29, 0.84, 0.86, 0.96, 0.98, 0.999].map(func(r): return XTianqiDrop.roll_grade(12, r)) == [1, 1, 2, 2, 3, 3, 4, 4],
+		[0.0, 0.27, 0.29, 0.84, 0.86, 0.96, 0.98, 0.999].map(func(r): return XTianqiDrop.roll_grade(12, r)))
+	XTianqiDrop.POOL_AND_SLOT_V10 = false
 	_check("grade_weights", [0.0, 0.29, 0.31, 0.84, 0.86, 0.96, 0.98, 0.999].map(func(r): return XTianqiDrop.roll_grade(12, r)) == [1, 1, 2, 2, 3, 3, 4, 4],
 		[0.0, 0.29, 0.31, 0.84, 0.86, 0.96, 0.98, 0.999].map(func(r): return XTianqiDrop.roll_grade(12, r)))
+	XTianqiDrop.POOL_AND_SLOT_V10 = true
 	_check("grade_floor_clamped", XTianqiDrop.roll_grade(1, 0.0) == 0 and XTianqiDrop.roll_grade(1, 0.999) == 2, XTianqiDrop.roll_grade(1, 0.999))
 	_check("grade_top_clamped", XTianqiDrop.roll_grade(30, 0.999) == 5 and XTianqiDrop.roll_grade(30, 0.9) == 5, XTianqiDrop.roll_grade(30, 0.999))
 	_check("pieces", _near(XTianqiDrop.pieces(s, 2, []), 0.9) and _near(XTianqiDrop.pieces(s, 1, []), 1.8), [XTianqiDrop.pieces(s, 2, []), XTianqiDrop.pieces(s, 1, [])])
+	_check("pieces_difficulty_v10", _near(XTianqiDrop.pieces(_tianqi_state("lianyu"), 2, []), 1.134), XTianqiDrop.pieces(XState.current, 2, []))
+	XTianqiDrop.BASE_CURVE_V10 = false
 	_check("pieces_difficulty", _near(XTianqiDrop.pieces(_tianqi_state("lianyu"), 2, []), 1.35), XTianqiDrop.pieces(XState.current, 2, []))
+	XTianqiDrop.BASE_CURVE_V10 = true
 	s = _tianqi_state()
 	_check("level_by_floor", [1, 5, 7, 10, 29, 30].map(XTianqiDrop.level_of) == [10, 15, 23, 30, 75, 75], [1, 5, 7, 10, 29, 30].map(XTianqiDrop.level_of))
 	for g in range(6):
@@ -180,11 +194,14 @@ func _rare_gear() -> void:
 	_check("rare_not_reroll_sub", subs.is_empty() and not XTianqiGear.reroll_pool(XDB.rec("Armors", 7997)).is_empty(), subs)
 	# 品质显示（T112，D160）：天启篇的低档稀有坐骑显示不朽，数据与逻辑品质不动
 	_rare_show(s)
-	# 回退：RARE_KEEP 关掉回旧池
+	# 回退：RARE_KEEP 关掉回旧池（C2 开着时 is_pool_rare 仍拦 <0.002，关掉 C2 后回到旧池）
 	XTianqiDrop.RARE_KEEP = false
+	var c2_still_out: bool = not XTianqiDrop.pool(0).any(func(r): return int(r[0]) == 3 and int(r[1]) == 7997)
+	XTianqiDrop.POOL_AND_SLOT_V10 = false
 	var back: bool = XTianqiDrop.pool(0).any(func(r): return int(r[0]) == 3 and int(r[1]) == 7997) and not XTianqiDrop.keeps_row(s, 3, 7997)
+	XTianqiDrop.POOL_AND_SLOT_V10 = true
 	XTianqiDrop.RARE_KEEP = true
-	_check("rare_switch_off_restores", back)
+	_check("rare_switch_off_restores", back and c2_still_out, [back, c2_still_out])
 
 
 ## T112：光明独角兽、嘶风逐日驹、白马·洪荒（rare_gear 且坐骑栏）在天启篇显示「不朽」；西游档、别的坐骑、属性、逻辑品质都不变
@@ -686,7 +703,7 @@ func _filter_and_book() -> void:
 		if int(d.kind) == 1 and int(d.dataId) == int(item_row.id):
 			raw = 1.0 / float(d.denominator)
 			break
-	_check("book_rate_signature", absf(float(item_row.rate) - minf(100.0, XTianqiDrop.signature_base(1, int(item_row.id), raw) * XTianqiDrop.party_mult(s) * 100.0)) < 0.002, [item_row.rate, raw])
+	_check("book_rate_signature", absf(float(item_row.rate) - minf(100.0, XTianqiDrop.signature_base(1, int(item_row.id), raw) * XTianqiDrop.legacy_party_mult(s) * 100.0)) < 0.002, [item_row.rate, raw])
 	XTianqiDrop.roll_signature(s, "%d:1:%d" % [int(enemy.id), int(item_row.id)], 0.0001)
 	_check("book_fails_shown", int(XMapTransfer.drops(s, enemy).filter(func(r): return int(r.kind) == 1 and int(r.id) == int(item_row.id))[0].fails) >= 0)
 
@@ -694,7 +711,7 @@ func _filter_and_book() -> void:
 func _switches() -> void:
 	var s := _tianqi_state("lianyu")
 	XTianqiDrop.DIFFICULTY = false
-	_check("switch_difficulty", XTianqiDrop.difficulty_mult(s) == 1.0)
+	_check("switch_difficulty", XTianqiDrop.difficulty_mult(s) == 1.0 and XTianqiDrop.drop_diff_mult(s) == 1.0)
 	XTianqiDrop.DIFFICULTY = true
 	XTianqiDrop.GENERIC = false
 	s.map_id = 3

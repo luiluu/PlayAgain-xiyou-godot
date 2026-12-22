@@ -214,7 +214,12 @@ func _drop_mult() -> void:
 	var m := XTianqiQiyin.drop_mult(s)
 	_check("drop_mult_affix_up", add > 0.0 and m > base and is_equal_approx(m, XTianqiDrop.party_mult(s)), [add, base, m])
 	var total := XTianqiDrop.party_bonus(s)
-	_check("drop_mult_diminish", is_equal_approx(m, 1.0 + total * 200.0 / (total + 200.0) / 100.0) and m < 3.0, [total, m])
+	# T830-C1：开着走新曲线（k＝155、封顶 95），关着回旧曲线（k＝200）；七印照用 party_mult 的口径（O-423 不动）
+	_check("drop_mult_diminish", is_equal_approx(m, 1.0 + minf(95.0, total * 155.0 / (total + 155.0)) / 100.0) and m <= 1.95, [total, m])
+	XTianqiDrop.BASE_CURVE_V10 = false
+	var m_old := XTianqiQiyin.drop_mult(s)
+	XTianqiDrop.BASE_CURVE_V10 = true
+	_check("drop_mult_diminish_old", is_equal_approx(m_old, 1.0 + total * 200.0 / (total + 200.0) / 100.0) and m_old < 3.0, [total, m_old])
 	# 结算真用上：Boss 套装件当次几率 5%（没空过），喂 base 和 base×m 之间的值
 	var p := XTianqiQiyin.progress(s)
 	p.drop.first_clear["bai"] = true
