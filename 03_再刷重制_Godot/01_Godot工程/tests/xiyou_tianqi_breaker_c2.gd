@@ -668,7 +668,7 @@ func _help_card_probe() -> void:
 			var it := B.make(str(w.key), st, s, _rng(100 + int(w.wtype)))
 			var rows := XHelpCard.detail_rows(it, 600.0)
 			var joined := JSON.stringify(rows)
-			if rows.is_empty() or joined.contains("<req_actors") or joined.contains("Element Amplify") or joined.contains("特效:") or not joined.contains(str(w.name)) or not joined.contains(str(w.desc).split("\n")[0]):
+			if rows.is_empty() or joined.contains("<req_actors") or joined.contains("Element Amplify") or joined.contains("特效:") or not joined.contains(str(w.name)) or not joined.contains(B.desc_of(w).split("\n")[0]):
 				bad.append([w.key, st, rows.size(), joined.substr(0, 160)])
 	_check("help_card_48_clean", bad.is_empty(), bad.slice(0, 5))
 
