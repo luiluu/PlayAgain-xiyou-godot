@@ -398,7 +398,10 @@ func _test_legacy_save_migration() -> void:
 	var s1 := XState.from_dict(snap1.duplicate(true))
 	var s2 := XState.from_dict(snap1.duplicate(true))
 	# 1) 不丢装备
-	_check("mig_no_gear_loss", s1.gear.size() == 4, s1.gear.size())
+	# 合批 qifeng-1222a：T839 打开浸染后读旧档会给队员补绑本命法宝（排在旧件后面），所以按原来 4 件的实例号逐件认，多出来的只许是本命
+	var gear_ids := func(list: Array) -> Array: return list.map(func(g): return str(g.get("instanceId", "")))
+	_check("mig_no_gear_loss", gear_ids.call(s1.gear.slice(0, 4)) == gear_ids.call(s.gear) and not gear_ids.call(s.gear).has("")
+		and s1.gear.slice(4).all(func(g): return XTianqiJinran.is_benming(s1, g)), [gear_ids.call(s1.gear), gear_ids.call(s.gear)])
 	# 2) 合规部位保留词条＋升 4 阶取新值
 	var g0: Dictionary = s1.gear[0]
 	var g1: Dictionary = s1.gear[1]
