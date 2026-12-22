@@ -742,7 +742,9 @@ func _hit_cap_t641() -> void:
 		pend_dict["10140"] = keep_10140
 	var mira_cap := mira_base * cap44 / XTianqiSkills.hit_weight(d_mira)
 	var t645_was := XTianqiBase.TUNE_T645
+	var t838_was := XTianqiBase.TUNE_T838B
 	XTianqiBase.TUNE_T645 = false  # 钟离用 T641 当时的权重，验证原有条件确实会触发上限
+	XTianqiBase.TUNE_T838B = false  # T838 又收了岩脊的生命项，不关权重偏低、压不到上限
 	XTianqiSkills.reload_table()
 	var zl: XActor = s.actor(107)
 	zl.learn_skill(5675)
@@ -763,6 +765,7 @@ func _hit_cap_t641() -> void:
 	else:
 		d_zl.erase("conds")
 	XTianqiBase.TUNE_T645 = t645_was
+	XTianqiBase.TUNE_T838B = t838_was
 	XTianqiSkills.reload_table()
 	_check("t641.skills_filtered_still_capped",
 		is_equal_approx(mira_pend_cap, 11.0) and is_equal_approx(mira_got, mira_cap) and is_equal_approx(zl_got, zl_cap),

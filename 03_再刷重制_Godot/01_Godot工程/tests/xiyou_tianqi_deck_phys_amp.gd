@@ -377,6 +377,8 @@ func _run() -> void:
 	var a4282 := XGear.template("armor", 4282)   # 全+160% -> +17%
 	var a4313 := XGear.template("armor", 4313)   # 物/暗+160% -> +17%
 	var a4541 := XGear.template("armor", 4541)   # 全+1000% -> +20%
+	var final_was := XTianqiGear.ARMOR_FINAL
+	XTianqiGear.ARMOR_FINAL = false  # 这段核 T451 的防具数；T838 起默认的 1%～3% 由 xiyou_tianqi_t532_elem_final 核
 	var vw2011: Dictionary = XTianqiGear.elem_amp_view(w2011)
 	var vw2025: Dictionary = XTianqiGear.elem_amp_view(w2025)
 	var vw1826: Dictionary = XTianqiGear.elem_amp_view(w1826)
@@ -408,6 +410,7 @@ func _run() -> void:
 	var card_w1674 := "\n".join(XHelpCard._content(XGear.template("weapon", 1674)).map(func(r): return str(r[0])))
 	var card_w1748 := "\n".join(XHelpCard._content(XGear.template("weapon", 1748)).map(func(r): return str(r[0])))
 	var card_a4107 := "\n".join(XHelpCard._content(XGear.template("armor", 4107)).map(func(r): return str(r[0])))
+	XTianqiGear.ARMOR_FINAL = final_was
 	_check("t451_help_card_text_synced",
 		card_w1826.contains("物伤+30%") and not card_w1826.contains("物伤+300%")
 		and card_a4535.contains("所有伤害+20%") and not card_a4535.contains("所有伤害+250%")

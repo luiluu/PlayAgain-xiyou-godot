@@ -1,0 +1,9 @@
+斩风R1_1桩改后	武器/R1斩风_1桩改后	res://tests/virtual_player/t687_weapon_bench.tscn	--key=zhanfeng	--rules=none	--kinds=seal	--seeds=3	--force-all-tiers	--add-actors=171	--foes=1
+斩风R1_1桩改前	武器/R1斩风_1桩改前	res://tests/virtual_player/t687_weapon_bench.tscn	--key=zhanfeng	--rules=none	--kinds=seal	--seeds=3	--force-all-tiers	--add-actors=171	--foes=1	--t838=0
+斩风R1_2桩改后	武器/R1斩风_2桩改后	res://tests/virtual_player/t687_weapon_bench.tscn	--key=zhanfeng	--rules=none	--kinds=seal	--seeds=3	--force-all-tiers	--add-actors=171	--foes=2
+斩风R1_2桩改前	武器/R1斩风_2桩改前	res://tests/virtual_player/t687_weapon_bench.tscn	--key=zhanfeng	--rules=none	--kinds=seal	--seeds=3	--force-all-tiers	--add-actors=171	--foes=2	--t838=0
+# 上面四条里 171 甚尔建档被入队限制挡掉、没出数（日志末尾有断言）；下面四条补上
+斩风R1甚尔_1桩改后	武器/R1斩风甚尔_1桩改后	res://tests/virtual_player/t687_weapon_bench.tscn	--key=zhanfeng	--rules=none	--kinds=seal	--seeds=3	--force-all-tiers	--add-actors=171	--actors-only=171	--foes=1
+斩风R1甚尔_1桩改前	武器/R1斩风甚尔_1桩改前	res://tests/virtual_player/t687_weapon_bench.tscn	--key=zhanfeng	--rules=none	--kinds=seal	--seeds=3	--force-all-tiers	--add-actors=171	--actors-only=171	--foes=1	--t838=0
+斩风R1甚尔_2桩改后	武器/R1斩风甚尔_2桩改后	res://tests/virtual_player/t687_weapon_bench.tscn	--key=zhanfeng	--rules=none	--kinds=seal	--seeds=3	--force-all-tiers	--add-actors=171	--actors-only=171	--foes=2
+斩风R1甚尔_2桩改前	武器/R1斩风甚尔_2桩改前	res://tests/virtual_player/t687_weapon_bench.tscn	--key=zhanfeng	--rules=none	--kinds=seal	--seeds=3	--force-all-tiers	--add-actors=171	--actors-only=171	--foes=2	--t838=0

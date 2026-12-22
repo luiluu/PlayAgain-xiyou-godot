@@ -68,6 +68,7 @@ func _run() -> void:
 		for id in CASES[key].actors + add_actors:
 			if not actors_only.is_empty() and not actors_only.has(int(id)):
 				continue
+			CT.JOIN_ALL = add_actors.has(id)  # 超强者（171 甚尔）建档时会被原版入队限制挡掉；CASES 里的人不动，口径同前
 			var gear: Dictionary = CT.floor_gears([id], [30], 3, 6, 20261210, func(_f): return 75, "zhengdao")[30]
 			for r in gear[id]:
 				r.slot = int(r.slot)

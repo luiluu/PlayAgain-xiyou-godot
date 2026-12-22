@@ -338,6 +338,8 @@ func _test_3_t527_outliers() -> void:
 	var d167: Dictionary = XTianqiSkills.spec(10125).damage.stats
 	var d171: Dictionary = XTianqiSkills.spec(10218).damage.stats
 	var t645_was := XTianqiBase.TUNE_T645
+	var t838b_was := XTianqiBase.TUNE_T838B
+	XTianqiBase.TUNE_T838B = false  # T838 又把天星·陨、谷雨终结收了一次，这里核 T528 当时的数
 	XTianqiBase.TUNE_T645 = false  # 仍核 T528 当时天星·陨的 6% 生命上限权重
 	XTianqiSkills.reload_table()
 	var d107: Dictionary = XTianqiSkills.spec(5673).damage.stats
@@ -345,6 +347,8 @@ func _test_3_t527_outliers() -> void:
 	XTianqiSkills.reload_table()
 	var f175 := XGuyu.tq_pct("finish_pct", 100.0)
 	var desc175 := " ".join(XTianqiSkills.spec(10292).get("desc", []))
+	XTianqiBase.TUNE_T838B = t838b_was
+	XTianqiSkills.reload_table()
 	var ok167 := (is_equal_approx(float(d167.get("mat", 0.0)), 0.80) if XTianqiBase.TUNE_T643 else is_equal_approx(float(d167.get("mat", 0.0)), 0.85)) and is_equal_approx(float(d167.get("mhp", 0.0)), 0.01)
 	var ok171 := (is_equal_approx(float(d171.get("atk", 0.0)), 0.95) and is_equal_approx(float(d171.get("mhp", 0.0)), 0.0) if XTianqiBase.TUNE_T643  # T643（D305）：释魂刀两段×物攻0.95
 		else (is_equal_approx(float(d171.get("atk", 0.0)), 3.0) and is_equal_approx(float(d171.get("mhp", 0.0)), 0.01) if XTianqiBase.TUNE_T644  # T644：释魂刀归爆发，每段物攻3＋生命1%（两段）
