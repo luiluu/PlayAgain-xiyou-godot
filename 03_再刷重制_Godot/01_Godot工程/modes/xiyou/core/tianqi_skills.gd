@@ -2027,6 +2027,21 @@ static func dot_value(a, b, d: Dictionary) -> float:
 	return float(a.param(stat)) * float(d.get("per", 0.0)) * float(maxi(1, n)) * level_scale(a)
 
 
+## 角色行 start_main {tiers [技能号十位段，高段在前], states {状态: 门派号}}：这些开场光环只有主派的才挂（T848 R1 小明混搭九派）。
+## 主派＝学到的最高一段里那一派（技能号个位）；一段都没学时照旧不拦。XActor.battle_start_state_tags 用
+static func start_off(a, state_id: int) -> bool:
+	if not (a is XActor) or not cards_on():
+		return false
+	var m: Dictionary = data().get("actors", {}).get(str(int(a.actor_id)), {}).get("start_main", {})
+	if not m.get("states", {}).has(str(state_id)):
+		return false
+	for t in m.tiers:
+		for g in range(1, 10):
+			if a.skill_ids.has(int(t) * 10 + g):
+				return g != int(m.states[str(state_id)])
+	return false
+
+
 ## 开战状态挂完之后（XBattleLogic._battle_start_states）：角色行 start_turns [{need, state, turns}] 改这件专属物开局状态的回合数，
 ## start_tp [{need, tp}] 开场 TP 至少这么多，foe_turns [{need, state, turns}] 改开局挂给敌人的状态的回合数
 ## （状态本身还被技能用，不改状态记录）
@@ -2464,6 +2479,12 @@ static func end_action(logic, u, skill) -> Array:
 				logic.current_order.push_front(u)  # 技能行 free_action：不占行动，放完马上再动一次（诸葛命星：战斗中切五行）
 		_hp_equalize(logic, u, f.skill)
 		_self_heal(u, f.skill)
+		var tp_act := float(spec(int(f.skill.get("id", 0))).get("tp_act", 0))
+		for k in spec(int(f.skill.get("id", 0))).get("tp_act_with", {}):  # {要有: 多回的 TP}
+			if owns(u, k):
+				tp_act += float(spec(int(f.skill.id)).tp_act_with[k])
+		if tp_act > 0.0 and u.is_alive():  # T848 R1：技能行 tp_act：放完一次回一次 TP，不随段数、目标数翻倍，打空也回（小明常规招）
+			u.tp = float(u.tp) + XTianqiFamineAlien.tp_gain(logic, u, tp_act)
 		if u.is_alive() and not bool(spec(int(f.skill.get("id", 0))).get("self_states_on_hit", false)):  # T268：带 self_states_on_hit 的已在命中时挂过
 			for sid in spec(int(f.skill.get("id", 0))).get("self_states", []):  # 技能行 self_states：放完给自己挂状态（高松灯碧天独行：之后 2 回合暴击 +20%、承伤 +20%）
 				u.add_state(int(sid))

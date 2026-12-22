@@ -36,6 +36,7 @@ func _run() -> void:
 	_records()
 	_locks()
 	_battle()
+	_review1()
 	_xiyou()
 	kit.teardown()
 	var passed := results.filter(func(r): return r.passed).size()
@@ -319,7 +320,7 @@ func _sword() -> void:
 	var casts := logs.filter(func(l): return l is Dictionary and l.get("type") == "action" and int(l.skill.id) in [8085, 8088]).map(func(l): return int(l.skill.id))
 	_check("sword.twice", casts == [8085, 8088] and _hits(logs, a).size() == 8, [casts, _hits(logs, a).size()])
 	print("T848 蜀山天下第一！一次行动攒 TP ", a.tp)
-	_check("sword.tp", a.tp >= 20.0 and a.tp <= 40.0, a.tp)
+	_check("sword.tp", a.tp >= 45.0 and a.tp <= 50.0, a.tp)
 	_check("sword.no_states", not a.state_ids.any(func(x): return x in [1410, 1411, 1412, 1413, 1414]), a.state_ids)
 	lg.end_battle()
 
@@ -344,6 +345,45 @@ func _buddha() -> void:
 				break
 		_check("buddha.once.%d" % fb, not a.is_alive() or a.hp <= 0.0, a.hp)
 		lg.end_battle()
+
+
+## T848 R1：放完回 40TP、爆发返还 20TP（不随段数、敌人数翻倍），蜀山仍最快；爆发冷却 4 回合；开场光环只认主派；限时状态不带永久标记
+func _review1() -> void:
+	for id in [8011, 8021, 8012, 8019, 8029, 8013, 8033, 8014, 8024, 8015, 8025, 8016, 8026, 8046, 8017, 8037, 8018, 8028, 8038]:
+		var g: int = id % 10
+		var lg := _logic(g)
+		var a: XActor = lg.actors[0]
+		var r := XDB.rec("Skills", id)
+		a.tp = 0.0
+		lg.act(a, r, lg.enemies[0] if XSmartAI.for_opponent(r) else a)
+		_check("tp_act.%d" % id, a.tp == 40.0, a.tp)
+		_check("tp_act.card.%d" % id, str(r.note).contains("回复40TP"), r.note)
+		lg.end_battle()
+	for id in [8041, 8042, 8043, 8044, 8045, 8036, 8047, 8048, 8049]:
+		_check("burst.%d" % id, int(XDB.rec("Skills", id).tpCost) == 50 and str(XDB.rec("Skills", id).note).contains("冷却时间:4回合") and str(XDB.rec("Skills", id).note).contains("回复20TP"), XDB.rec("Skills", id).tpCost)
+	# 混搭：九派前世今生全会，主派取最高一段
+	var halo := [1360, 1375, 1356, 1370, 1358, 1359, 1365, 1368, 1355, 1357, 1389]
+	for row in [[[8011, 8029, 8038, 8047, 8056], [1356, 1370]], [[8019, 8022, 8031, 8045, 8059], [1359, 1365]], [[8016, 8027, 8039, 8048], [1358]], [[8011, 8021, 8031, 8049, 8052], []]]:
+		var a := _state().actor(ID)
+		for sid in range(8001, 8010) + row[0]:
+			a.learn_skill(int(sid))
+		a.refresh_passive()
+		var got := a.battle_start_state_tags().map(func(t): return int(t[1])).filter(func(x): return halo.has(x))
+		got.sort()
+		_check("halo.%s" % str(row[0]), got == row[1], got)
+	var one := _state().actor(ID)
+	_learn(one, 1)
+	_check("halo.pure", [1360, 1375].all(func(x): return one.battle_start_state_tags().any(func(t): return int(t[1]) == x)))
+	var bad := []
+	for k in XTianqiSkills.data().states.keys() + ["10850", "10851", "10852", "10853"]:
+		var id := int(k)
+		if (id >= 1351 and id <= 1414) or id >= 10850 and id <= 10853:
+			var r := XDB.rec("States", id)
+			if int(r.autoRemovalTiming) != 0 and str(r.note).to_lower().contains("<permanent>"):
+				bad.append(id)
+	_check("states.no_permanent", bad.is_empty(), bad)
+	_check("text.8007", str(XDB.rec("Skills", 8007).note).contains("魔法反射率 −50%"))
+	_check("text.8087", str(XDB.rec("Skills", 8087).note).contains("合计150%"))
 
 
 # ---- 四、西游档 ----

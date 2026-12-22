@@ -11,6 +11,8 @@ const ELEM := [1, 8, 1, 6, 9, 1, 7, 1, 8, 5]
 var sect := 1
 var sects: Array = [1, 2, 3, 4, 5, 6, 7, 8, 9]
 var seeds := 10
+var fabao := 0  # --fabao=4992：换一件专属法宝（混搭量数），0＝本门那件
+static var mix := ""  # --mix=99577：二～六阶各读哪一派（混搭量数）；武器、秘籍、法宝按 --sect=
 
 
 func _ready() -> void:
@@ -19,10 +21,20 @@ func _ready() -> void:
 			sects = Array(arg.trim_prefix("--sect=").split(",")).map(func(x): return int(x))
 		elif arg.begins_with("--seeds="):
 			seeds = int(arg.trim_prefix("--seeds="))
+		elif arg.begins_with("--mix="):
+			mix = arg.trim_prefix("--mix=")
+		elif arg.begins_with("--fabao="):
+			fabao = int(arg.trim_prefix("--fabao="))
 	super._ready()
 
 
 static func learn_sect(a: XActor, g: int) -> void:
+	if mix.length() == 5:
+		a.learn_skill(8071)
+		for t in 5:
+			for sid in [8000 + int(mix[t]), 8011 + t * 10 + int(mix[t]) - 1] + ([8085] if mix[t] == "2" else []):
+				a.learn_skill(int(sid))
+		return
 	for sid in [8071, 8000 + g, 8010 + g, 8020 + g, 8030 + g, 8040 + g, 8050 + g] + ([8085] if g == 2 else []):
 		a.learn_skill(int(sid))
 
@@ -32,7 +44,7 @@ func _weapon_for(a: XActor) -> String:
 		return super._weapon_for(a)
 	learn_sect(a, sect)
 	_own_fabao(99)
-	_own[99] = 4990 + sect  # 九件专属法宝都写着小明，默认只会取到佛门那件；这里换成本门的
+	_own[99] = fabao if fabao > 0 else 4990 + sect  # 九件专属法宝都写着小明，默认只会取到佛门那件；这里换成本门的
 	return WEAPON[sect]
 
 
@@ -52,7 +64,7 @@ func _auto_loadout(a: XActor) -> Array:
 ## 强制量只量这一派学到的招（全表里还有另外八派的，配装不对、量了也没意义）
 func _lianyu_cast_peaks(snapshot: Dictionary, id: int, sk: Dictionary, battle_seed: int, forced: bool) -> Dictionary:
 	var sid := int(sk.id)
-	if id == 99 and forced and sid / 10 >= 800 and sid / 10 <= 805 and sid % 10 != sect:
+	if id == 99 and forced and sid / 10 >= 800 and sid / 10 <= 805 and sid % 10 != sect and mix == "":
 		return {}
 	return super._lianyu_cast_peaks(snapshot, id, sk, battle_seed, forced)
 

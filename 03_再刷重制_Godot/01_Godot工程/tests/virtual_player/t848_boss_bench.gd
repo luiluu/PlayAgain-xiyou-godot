@@ -14,14 +14,24 @@ class Rec extends "res://tests/virtual_player/vp_battle_logic.gd":
 	var casts := {}
 	var dealt := {}
 	var top := {}
+	var line: Array = []  # 小明逐次行动：回合:招 出手前TP→后TP
+	var first := {}  # 本门爆发、大招第一次放是第几回合
 	static var force_troop := 0
 	func setup(troop_id: int, state: XState, rng: XBattleRandom = null) -> void:
 		super.setup(force_troop if force_troop > 0 else troop_id, state, rng)
 	func act(u: XBattler, skill, target) -> Array:
+		var tp0: float = u.tp
 		var logs := super.act(u, skill, target)
+		if u is XActor and int(u.actor_id) == 99:
+			line.append("%d:%s %d→%d" % [turn, str(skill.get("name", "空")) if skill is Dictionary else "空", int(tp0), int(u.tp)])
 		if not u is XActor or not skill is Dictionary:
 			return logs
 		var id := int(u.actor_id)
+		var no := int(skill.get("id", 0))
+		if id == 99 and ([8036, 8041, 8042, 8043, 8044, 8045, 8047, 8048, 8049].has(no) or no / 10 == 805):
+			var w := "大招" if no / 10 == 805 else "爆发"
+			if not first.has(w):
+				first[w] = int(turn)
 		var sum := 0.0
 		for l in logs:
 			if l is Dictionary and l.get("type") == "hit" and is_same(l.get("user"), u) and l.get("target") is XEnemy:
@@ -81,8 +91,8 @@ func _run() -> void:
 			var all := 0.0
 			for k in lg.dealt:
 				all += lg.dealt[k]
-			print("T848_BOSS %s 种子%d 队 %s：%s %d 回合，倒下 %d 次；%d 占全队出伤 %.0f%%，最大一次 %s %.0f 万（等效），出招 %s" % [Sect.NAMES[sect] if sect > 0 else "原队", sd, t.field,
+			print("T848_BOSS %s 种子%d 队 %s：%s %d 回合，倒下 %d 次；%d 占全队出伤 %.0f%%，最大一次 %s %.0f 万（等效），首次 %s，出招 %s，逐回合 %s" % [Sect.NAMES[sect] if sect > 0 else "原队", sd, t.field,
 				"胜" if r.won else ("负" if r.get("lost", false) else "超时"), r.turns, r.falls_total, who, 100.0 * lg.dealt.get(who, 0.0) / maxf(1.0, all),
-				lg.top.get(who, ["", 0])[0], float(lg.top.get(who, ["", 0])[1]) / 4000.0, lg.casts.get(who, {})])
+				lg.top.get(who, ["", 0])[0], float(lg.top.get(who, ["", 0])[1]) / 4000.0, lg.first, lg.casts.get(who, {}), " ".join(lg.line)])
 	_cleanup_crown(tmp_crown, prev_crown)
 	get_tree().quit.call_deferred(0)
