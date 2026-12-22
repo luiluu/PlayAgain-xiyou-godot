@@ -551,7 +551,7 @@ func animated() -> bool:
 ## 行走图格式：{"cell": Vector2, "origin": Vector2（该角色在图上的左上角）, "sequence": [列…], "stand": 停步时的序号, "rows": {方向: 行}}
 ## 默认 MV（Sprite_Character：3 列 4 行，序列 0,1,2,1，停步 1，行＝(方向−2)/2）。
 static func walk(name: String, index: int, tex: Texture2D) -> Dictionary:
-	if name == XTianqiJinranPool.SPRITE[0]:
+	if XTianqiJinranPool.is_sprite(name):
 		return {"cell": Vector2(144, 96), "origin": Vector2.ZERO, "sequence": [0], "stand": 0, "rows": {2: 0, 4: 0, 6: 0, 8: 0}}
 	var o = config().get("characters", {}).get(name)
 	var rows := {2: 0, 4: 1, 6: 2, 8: 3}

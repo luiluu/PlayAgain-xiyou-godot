@@ -9,7 +9,8 @@
   python3 发行空壳.py tree --src <工程目录> <输出目录>
                                             同上，但克隆的是指定的工程目录（如发行提交的临时 git worktree 里的 01_Godot工程）；
                                             空壳规则（特例表、手写空壳、DENY）仍用本脚本旁边的。玩家资料包.py 用（T008，cc 11-16）
-  python3 发行空壳.py check                 只生成空壳、不落盘：查西游代码用到的每个成员都有，没有就报（检查.sh 用）
+  python3 发行空壳.py check                 只生成空壳、不落盘：查西游代码用到的每个成员都有，没有就报（检查.sh 用）；
+                                            另查两种编译不过的写法（T846）：别名调用（var W := XTianqiFoo 再 W.bar()）、给被清空的常量取下标（XTianqiFoo.SPRITE[0]）
   python3 发行空壳.py smoke <空壳树目录>   在 tree 建好的空壳树里前台开战冒烟（xiyou_battle＋xiyou_battle_ui，T150；发行出包.py、发布补丁.py 导出前自动跑）
   python3 发行空壳.py show <类名>           打印某个类的空壳（核对用）
 
@@ -316,6 +317,7 @@ def _empty_of(t: str) -> str:
     return EMPTY.get(t, 'null')
 
 
+CONST_EMPTY = ('[]', '{}', '""', '&""', 'null')  # 空壳里被清空的常量／变量值（T846）
 CONTAINER_EMPTY = ('[]', '{}', '""', '&""', 'null')  # 「空容器」：西游代码拿到它会当成「没有」，而真脚本在西游档可能给的是西游自己的结果
 LITERAL = re.compile(r'^(-?\d+(\.\d+)?|true|false|null|\[\]|\{\}|""|-?INF)$')
 
@@ -543,6 +545,117 @@ def suspects(root: Path = PROJECT, tg: dict = None) -> list:
     return out
 
 
+# ---- T846：空壳里有名字、但西游代码的写法照样编译不过（或漏生成）的两类 ----
+_ANY_STR = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'')
+# 类名前面是这些＝类型标注／判断／转换，不是把类当值用
+_TYPE_BEFORE = re.compile(r'(?:->|\bis|\bis\s+not|\bas|\bextends|\b(?:var|const|for)\s+\w+\s*:|[(,]\s*\w+\s*:|^\s*\w+\s*:|\b(?:Array|Dictionary)\[(?:\s*\w+\s*,)?)\s*$')
+NODE_FREE = ('RefCounted', 'Object', 'Resource')  # 这些基类的空壳只留被「类名.成员」点到的成员
+
+
+def _code_lines(root: Path, tg: dict):
+    """不换空壳的 .gd 逐行：(相对路径, 行号, 去注释的代码)。tests 不算。"""
+    skip = {str(p) for p in tg.values()}
+    for d in SCAN_DIRS:
+        base = root / d
+        if not base.exists():
+            continue
+        for p in sorted(base.rglob('*.gd')):
+            rel = str(p.relative_to(root))
+            if rel in skip or rel.startswith(('tests/', '.godot/')):
+                continue
+            for i, line in enumerate(p.read_text(encoding='utf-8', errors='replace').splitlines(), 1):
+                if not line.lstrip().startswith('#'):
+                    yield rel, i, _strip_comment(line)
+
+
+def alias_uses(root: Path, tg: dict) -> list:
+    """西游代码把天启篇类当值用（var W := XTianqiFoo 再 W.bar()、preload 它的脚本、当参数传），或拿着非节点类的实例：
+    external_refs 只认「类名.成员」，这样用到的成员不会进空壳，发行包编译不过。返回 [(路径, 行号, 代码)]。"""
+    if not tg:
+        return []
+    pat = re.compile(r'\b(' + '|'.join(sorted(tg, key=len, reverse=True)) + r')\b(?!\s*\.\s*\w)')
+    new = re.compile(r'\b(' + '|'.join(sorted(tg, key=len, reverse=True)) + r')\s*\.\s*new\s*\(')
+    plain = {c for c, p in tg.items() if parse((root / p).read_text(encoding='utf-8'))['extends'] in NODE_FREE}
+    paths = {'res://' + p.as_posix() for p in tg.values()}
+    out = []
+    for rel, i, code in _code_lines(root, tg):
+        bare = _ANY_STR.sub('""', code)
+        hit = any(x in code for x in paths) or any(m.group(1) in plain for m in new.finditer(bare))
+        for m in pat.finditer(bare):
+            before = bare[:m.start()]
+            if re.search(r'\bclass_name\s+$', before):
+                continue
+            typed = bool(_TYPE_BEFORE.search(before))
+            hit = hit or not typed or (m.group(1) in plain and not re.search(r'\bis(\s+not)?\s*$', before))
+        if hit:
+            out.append((rel, i, code.strip()))
+    return out
+
+
+def emptied_index_uses(root: Path, tg: dict, stubs: dict) -> list:
+    """西游代码直接给空壳里被清空的常量／变量取下标或取键（XTianqiFoo.SPRITE[0]、XTianqiFoo.SPEC.damage；先存进本文件的名字再取也算）：
+    常量是编译错，变量是运行时错。返回 [(路径, 行号, 代码)]。"""
+    if not tg:
+        return []
+    empty = {}
+    for c, p in tg.items():
+        for n, v in parse(stubs[p])['vars'].items():
+            if v['expr'] in CONST_EMPTY:
+                empty[(c, n)] = v['expr']
+    names = '|'.join(sorted(tg, key=len, reverse=True))
+    use = re.compile(r'\b(' + names + r')\s*\.\s*(\w+)\b(.*)$')
+    keep = re.compile(r'\b(?:var|const)\s+(\w+)\s*(?::[^=]*)?=\s*(' + names + r')\s*\.\s*(\w+)\s*$')
+
+    def bad(val: str, rest: str) -> bool:
+        if re.match(r'\s*\[', rest):
+            return True
+        if val == 'null':
+            return bool(re.match(r'\s*\.', rest))
+        return val == '{}' and bool(re.match(r'\s*\.\s*\w+\b(?!\s*\()', rest))
+
+    out, held, last = [], {}, None
+    for rel, i, code in _code_lines(root, tg):
+        if rel != last:
+            held, last = {}, rel
+        bare = _ANY_STR.sub('""', code)
+        if re.match(r'(static\s+)?func\b', bare):
+            held = {n: v for n, v in held.items() if v[1]}  # 出了函数，局部名字作废
+        pos, hit = 0, False
+        while (m := use.search(bare, pos)):
+            val = empty.get((m.group(1), m.group(2)))
+            hit = hit or (val is not None and bad(val, m.group(3)))
+            pos = m.start(3)
+        for n, (val, _) in held.items():
+            hit = hit or any(bad(val, bare[m.end():]) for m in re.finditer(r'(?<![\w.])' + n + r'\b', bare))
+        d = re.search(r'\b(?:var|const)\s+(\w+)', bare)
+        if d:
+            held.pop(d.group(1), None)
+        k = keep.search(bare)
+        if k and (k.group(2), k.group(3)) in empty:
+            held[k.group(1)] = (empty[(k.group(2), k.group(3))], not bare[:1].isspace())
+        if hit:
+            out.append((rel, i, code.strip()))
+    return out
+
+
+def usage_errors(root: Path, stubs: dict) -> list:
+    """T846：别名调用、给被清空的常量取下标（check 和 make_tree 都查）。"""
+    tg = targets(root)
+
+    def show(rows):
+        return '；'.join(f'{p}:{i} {code[:80]}' for p, i, code in rows)
+    errs = []
+    rows = alias_uses(root, tg)
+    if rows:
+        errs.append('发行空壳：这些地方把天启篇类当值用（别名、preload、传参、非节点类的实例），用到的成员不会进空壳、发行包编译不过；'
+                    '改成写全名「类名.成员」调用：' + show(rows))
+    rows = emptied_index_uses(root, tg, stubs)
+    if rows:
+        errs.append('发行空壳：这些地方给空壳里被清空的常量／变量直接取下标或取键，发行包编译不过；'
+                    '改成调天启篇类的函数（空壳有返回值），或在 发行空壳特例.json 写一个不透露内容的占位值：' + show(rows))
+    return errs
+
+
 def check_errors(missing: list, how: dict, sus: list = None) -> list:
     errs = []
     if sus:
@@ -635,7 +748,7 @@ def make_tree(out: Path, src: Path = None) -> Path:
         raise SystemExit(f'{src} 不是 Godot 工程（没有 project.godot）')
     src = Path(src).resolve() if src is not None else PROJECT
     stubs, missing, how = build_all(src)
-    errs = check_errors(missing, how, suspects(src)) + string_errors(tianqi_string_hits(src))
+    errs = check_errors(missing, how, suspects(src)) + usage_errors(src, stubs) + string_errors(tianqi_string_hits(src))
     if errs:
         raise SystemExit('\n'.join(errs))
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -773,7 +886,7 @@ def main(argv) -> int:
     if COPIED_TRUE:
         print('警告：以下函数由规则 2 照搬出 return true：' + '、'.join(sorted(COPIED_TRUE)))
     hits = tianqi_string_hits(PROJECT)
-    errs = check_errors(missing, how, suspects(PROJECT)) + string_errors(hits)
+    errs = check_errors(missing, how, suspects(PROJECT)) + usage_errors(PROJECT, stubs) + string_errors(hits)
     if errs:
         print('\n'.join(errs))
         return 1

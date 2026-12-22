@@ -372,7 +372,8 @@ class T(unittest.TestCase):
         }
         pat = re.compile(r'^(intercept\w*|handle\w*|override\w*|\w+_override|run_\w+|blocks_\w+|\w+_blocked|hide_\w+|skips_\w+)$')
         falsy_bodies = {'pass', 'return false', 'return null', 'return []', 'return {}', 'return ""', 'return 0', 'return 0.0'}
-        sentinels = {'XTianqiGojoTrial.run_request': 'return -1'}  # -1 表示无试炼请求
+        sentinels = {'XTianqiGojoTrial.run_request': 'return -1',  # -1 表示无试炼请求
+                     'XTianqiActorQuality.grade_override': 'return fallback'}  # T825：原样返回西游自己的品质，就是没接管
         over_saved = K.OVERRIDES
         K.OVERRIDES = self._over
         try:
@@ -619,6 +620,96 @@ class ScrubRiftAlienTests(unittest.TestCase):
             self.assertEqual(K.is_stub_tree(root), [])
             got = __import__('json').loads(f.read_text(encoding='utf-8'))
             self.assertEqual(got, {'difficulty': {}, 'stages': {}})
+
+
+class UsageErrorTests(unittest.TestCase):
+    """T846：别名调用、给被清空的常量取下标——空壳里会编译不过，check 要报。"""
+    ALIAS = 'var W := XTianqiWeaponAbsorb'
+
+    def _probe(self, user: str, extra: dict = None) -> list:
+        with tempfile.TemporaryDirectory() as td:
+            r = Path(td)
+            (r / 'modes/xiyou/core').mkdir(parents=True)
+            (r / 'modes/xiyou/core/tianqi_foo.gd').write_text(
+                TQ + 'const SPEC := {"damage": {"x": 1}}\nstatic var REF = load("x")\n', encoding='utf-8')
+            (r / 'modes/xiyou/core/tianqi_page.gd').write_text('class_name XTianqiPage\nextends Node\nvar n := 1\n', encoding='utf-8')
+            (r / 'modes/xiyou/core/user.gd').write_text(user, encoding='utf-8')
+            over, K.OVERRIDES = K.OVERRIDES, r / 'none.json'
+            if extra:
+                K.OVERRIDES.write_text(__import__('json').dumps(extra), encoding='utf-8')
+            try:
+                stubs, _, _ = K.build_all(r)
+                return K.usage_errors(r, stubs)
+            finally:
+                K.OVERRIDES = over
+
+    def test_alias_reported(self):
+        for line in ('\tvar F := XTianqiFoo\n\tF.gain(null, 1.0)', '\tvar F = XTianqiFoo', '\tuse(XTianqiFoo)', '\tvar d := {"k": XTianqiFoo}',
+                     '\tvar F = preload("res://modes/xiyou/core/tianqi_foo.gd")', '\tvar o := XTianqiFoo.new()', '\tvar o: XTianqiFoo = null'):
+            errs = self._probe('extends Node\nfunc f():\n' + line + '\n')
+            self.assertEqual(len(errs), 1, line)
+            self.assertIn('user.gd:3', errs[0])
+            self.assertIn('当值用', errs[0])
+        self.assertEqual(len(self._probe('extends Node\nconst F := XTianqiFoo\n')), 1)
+
+    def test_types_and_direct_calls_ok(self):
+        self.assertEqual(self._probe('extends Node\nvar p: XTianqiPage = null\nvar l: Array[XTianqiPage] = []\n'
+                                     'func f(a: XTianqiPage, b: XTianqiPage) -> XTianqiPage:\n\tXTianqiFoo.gain(null, 1.0)  # var F := XTianqiFoo\n'
+                                     '\tif a is XTianqiFoo or a is not XTianqiPage:\n\t\tprint("XTianqiFoo")\n\tvar o := XTianqiPage.new()\n\treturn a as XTianqiPage\n'), [])
+
+    def test_emptied_index_reported(self):
+        for line in ('XTianqiFoo.ROWS[0]', 'XTianqiFoo.SPEC["damage"]', 'XTianqiFoo.SPEC.damage', 'XTianqiFoo.NAME[0]', 'XTianqiFoo.REF.x',
+                     'XTianqiFoo.is_on(XTianqiFoo.ROWS[0])', 'XTianqiFoo.KEY + str(XTianqiFoo.ROWS [0])'):
+            errs = self._probe(f'extends Node\nfunc f():\n\tprint({line})\n')
+            self.assertEqual(len(errs), 1, line)
+            self.assertIn('被清空', errs[0])
+        self.assertEqual(len(self._probe('extends Node\nconst R := XTianqiFoo.ROWS\nfunc f():\n\tprint(R[0])\n')), 1)
+        self.assertEqual(len(self._probe('extends Node\nfunc f():\n\tvar r = XTianqiFoo.SPEC\n\tprint(r.damage)\n')), 1)
+
+    def test_safe_uses_ok(self):
+        self.assertEqual(self._probe('extends Node\nfunc f():\n\tprint(XTianqiFoo.ROWS.size(), XTianqiFoo.ROWS.has(1), XTianqiFoo.SPEC.get("damage"), XTianqiFoo.KEY[0])\n'
+                                     '\tvar r = XTianqiFoo.ROWS\nfunc g(r):\n\tprint(r[0])\n'), [])
+        self.assertEqual(self._probe('extends Node\nfunc f():\n\tprint(XTianqiFoo.SPEC.damage)\n', {'XTianqiFoo.SPEC': '{"damage": {}}'}), [])
+
+    def test_real_project_old_code_is_caught(self):
+        """真工程现在干净；把 T846 修的两处改回旧样，check 必须报错。"""
+        tg = K.targets(K.PROJECT)
+        stubs, _, _ = K.build_all(K.PROJECT)
+        self.assertEqual(K.usage_errors(K.PROJECT, stubs), [])
+        cases = [('modes/xiyou/ui/alien_workshop.gd', 'var targets := XTianqiWeaponAbsorb.targets(st)', self.ALIAS + '\n\tvar targets := W.targets(st)', '当值用'),
+                 ('modes/xiyou/core/appearance.gd', 'if XTianqiJinranPool.is_sprite(name):', 'if name == XTianqiJinranPool.SPRITE[0]:', '被清空'),
+                 ('modes/xiyou/core/xdb.gd', 'var pool_char := XTianqiJinranPool.sprite_path(name)', 'var pool_char := str(XTianqiJinranPool.SPRITE[0])', '被清空')]
+        import contextlib as c, io, shutil
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / 'p'
+            for d in K.SCAN_DIRS:  # 只要脚本，不拷素材
+                for p in (K.PROJECT / d).rglob('*.gd'):
+                    q = root / p.relative_to(K.PROJECT)
+                    q.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(p, q)
+            proj, K.PROJECT = K.PROJECT, root
+            susp, K.suspects = K.suspects, lambda *a: []
+            try:
+                self.assertEqual(self._check(c, io)[0], 0)
+                for rel, new, old, word in cases:
+                    f = root / rel
+                    src = f.read_text(encoding='utf-8')
+                    self.assertEqual(src.count(new), 1, rel)
+                    f.write_text(src.replace(new, old), encoding='utf-8')
+                    rc, out = self._check(c, io)
+                    self.assertEqual(rc, 1, rel)
+                    self.assertIn(word, out)
+                    self.assertIn(rel, out)
+                    f.write_text(src, encoding='utf-8')
+            finally:
+                K.PROJECT, K.suspects = proj, susp
+
+    @staticmethod
+    def _check(c, io):
+        buf = io.StringIO()
+        with c.redirect_stdout(buf):
+            rc = K.main(['check'])
+        return rc, buf.getvalue()
 
 
 if __name__ == '__main__':

@@ -15,6 +15,18 @@ const SPRITE_PATH := "res://content/tianqi/jinran/!$Codex_Jinran_Pool.png"
 static var _stamp := ""
 
 
+## 西游代码（XDB.img_path、XAppearance.walk）只问下面两个函数，不直接取 SPRITE：发行空壳把数组常量清成 []，外面写 SPRITE[0] 会整片编译不过（T846）
+static func is_sprite(name: String) -> bool:
+	return name == str(SPRITE[0])
+
+
+## 黑池行走图的路径；不是黑池、或图不在包里＝""
+static func sprite_path(name: String) -> String:
+	if not is_sprite(name) or not ResourceLoader.exists(SPRITE_PATH):
+		return ""
+	return SPRITE_PATH
+
+
 static func on(s = null) -> bool:
 	return XTianqiJinran.on(s if s != null else XState.current)
 

@@ -376,9 +376,10 @@ static func map(map_id: int) -> Dictionary:
 
 
 static func img_path(folder: String, name: String) -> String:
-	if folder == "characters" and name == XTianqiJinranPool.SPRITE[0] and ResourceLoader.exists(XTianqiJinranPool.SPRITE_PATH):
-		return XTianqiJinranPool.SPRITE_PATH
 	if folder == "characters":
+		var pool_char := XTianqiJinranPool.sprite_path(name)
+		if pool_char != "":
+			return pool_char
 		var xm_char := XXmasLobby.character_path(name)
 		if xm_char != "":
 			return xm_char
