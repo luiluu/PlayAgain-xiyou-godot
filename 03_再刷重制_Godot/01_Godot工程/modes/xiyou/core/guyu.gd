@@ -596,7 +596,10 @@ static func roll_stone(logic) -> bool:
 	if not s.party.has(ACTOR):
 		return false
 	var need := 5 - clampi(XAdvance.rank(s, ACTOR), 0, 5)
-	if need <= 0 or s.item_count(STONE) >= need or floori(logic._float("guyu_stone") * STONE_ONE_IN) != 0:
+	if need <= 0 or s.item_count(STONE) >= need:
+		return false
+	var pity := XTianqiDrop.stone_counts(s, STONE)  # T830-C5：启封档走保底
+	if (not XTianqiDrop.roll_stone(s, STONE)) if pity else (floori(logic._float("guyu_stone") * STONE_ONE_IN) != 0):
 		return false
 	s.gain_item(STONE, 1)
 	XToast.show_text(STONE_TEXT % str(XDB.rec("Items", STONE).get("name", "")), false, "guyu")

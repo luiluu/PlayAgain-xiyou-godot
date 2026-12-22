@@ -77,6 +77,10 @@ static var RARE_KEEP := true
 static var MEDAL_SURE := true
 ## T673（2I，D331）：1～30 层守层者（含替身）首胜必给 1 颗本层段神秘珠（13～30 层与 T236 并发，同层只给一次，旧档已过层不补）
 static var GUARDIAN_ORB := true
+## T830-C5（D467）：角色进阶石、命座石递增概率＋硬保底（STONES），计数记 flags.tianqi.drop.stone_pity；false＝照原来每次独立掷
+static var STONE_PITY_V10 := true
+## T830-C5：副本首领奖励（公共事件 1439）按难度给抽奖券、不再掷天顶剑·封印；false＝照原事件
+static var BOSS_EXTRA_V10 := true
 
 const PATH := "res://modes/xiyou/tianqi_data/drop_table.json"
 const BASE_RATE := 0.2
@@ -272,6 +276,15 @@ static func legacy_effective(total: float) -> float:
 static func party_mult(s: XState, members = null) -> float:
 	var total := party_bonus(s, members)
 	return 1.0 + (effective(total) if base_curve_on(s) else legacy_effective(total)) / 100.0
+
+
+## 状态页「全队掉率」：有封顶时写「当前/封顶」，到顶只写封顶和「满」；没有封顶（C1 关着）只写当前
+static func party_mult_text(s: XState) -> String:
+	var now := roundi(party_mult(s) * 100.0)
+	if not base_curve_on(s):
+		return "%d%%" % now
+	var cap := 100 + int(table().v10.get("bonus", {}).get("eff_cap", 95))
+	return "%d%% 满" % cap if now >= cap else "%d/%d%%" % [now, cap]
 
 
 static func legacy_party_mult(s: XState, members = null) -> float:
@@ -1096,3 +1109,108 @@ static func grant_sold(logic) -> int:
 		logic.state.gain_gold(gold)
 		logic.set_meta("tianqi_generic_gold", 0)
 	return gold
+
+
+# ---- 角色进阶石／命座石保底、副本首领附加（T830-C5，方案 v1.0 第 4.2 节） ----
+
+## 道具号 → 哪个角色用、满几阶、平均几场一颗、最多几场必出；都不吃全队掉率和难度
+const STONES := {
+	2903: {"actor": 168, "max": 3, "one_in": 30, "cap": 75},   # 黑龙进阶石（米拉，深渊胜利）
+	2894: {"actor": 107, "max": 6, "one_in": 35, "cap": 88},   # 岩晶命座石（公共事件 1439）
+	2895: {"actor": 120, "max": 6, "one_in": 35, "cap": 88},   # 冰晶命座石（公共事件 1439）
+	2935: {"actor": 171, "max": 1, "one_in": 50, "cap": 125},  # 甚尔进阶石
+	2937: {"actor": 172, "max": 3, "one_in": 50, "cap": 125},  # 咒王进阶石（宿傩）
+	2944: {"actor": 175, "max": 5, "one_in": 50, "cap": 125},  # 谷种金缮石（谷雨）
+}
+const BOSS_EVENT := 1439
+const BOSS_TICKET := 1639
+const BOSS_TICKET_BASE := 8  # 原事件每次必给的张数，按难度换成下面的数；事件里别的加发不动
+const BOSS_TICKETS := {"xunchang": 6, "jianxian": 8, "jiusi": 10, "lianyu": 12, "zhengdao": 15}
+const VAR_SWORD_ROLL := 1463  # 天顶剑·封印那一段掷的变量
+## 命座石那两段掷的变量 → 道具
+const STONE_ROLL_VARS := {1465: 2895, 1459: 2894}
+## 换进事件里的脚本行：XTianqiDrop.stone(道具,变量)，由 MVScript 交给 stone_script
+const STONE_JS := "XTianqiDrop.stone("
+
+
+static func stone_on(s = null) -> bool:
+	return STONE_PITY_V10 and REDESIGN_V10 and on(s)
+
+
+static func boss_extra_on(s = null) -> bool:
+	return BOSS_EXTRA_V10 and REDESIGN_V10 and on(s)
+
+
+## 这一次算不算保底：角色在队、还差进阶、背包里没拿够才算。不算的照原来的规矩（该独立掷的独立掷、该不掷的不掷），计数不动
+static func stone_counts(s: XState, id: int) -> bool:
+	if not stone_on(s) or not STONES.has(id):
+		return false
+	var row: Dictionary = STONES[id]
+	return s.party.has(int(row.actor)) and s.item_count(id) < int(row.max) - XAdvance.rank(s, int(row.actor))
+
+
+## 已经连着几次没出（只看，不建账）
+static func stone_fails(s: XState, id: int) -> int:
+	var acct = XTianqiSave.peek(s, "drop")
+	var book = acct.get("stone_pity") if acct is Dictionary else null
+	var row = book.get(str(id)) if book is Dictionary else null
+	return int(row[0]) if row is Array and row.size() >= 2 else 0
+
+
+## 连着没出 fails 次后，这一次的几率；第 cap 次必出
+static func stone_chance(id: int, fails: int) -> float:
+	var row: Dictionary = STONES[id]
+	return 1.0 if fails + 1 >= int(row.cap) else signature_chance(1.0 / float(row.one_in), fails, true)
+
+
+## 掷一次并记账（调用前先问 stone_counts）。同招牌掉落：由存档种子和次数算出，读档重来结果一样，不取别处的随机数
+static func roll_stone(s: XState, id: int) -> bool:
+	if not stone_on(s) or not STONES.has(id):
+		return false
+	var d := store(s)
+	if not d.get("stone_pity") is Dictionary:
+		d["stone_pity"] = {}  # 旧档没有这一项：从 0 数起
+	var row = d.stone_pity.get(str(id))
+	var fails := int(row[0]) if row is Array and row.size() >= 2 else 0
+	var total := int(row[1]) if row is Array and row.size() >= 2 else 0
+	var hit := XTianqiRandom.drop_hash(int(d.get("seed", 0)), "stone:%d" % id, total) < stone_chance(id, fails)
+	d.stone_pity[str(id)] = [0 if hit else fails + 1, total + 1]
+	return hit
+
+
+## 公共事件 1439 在启封档跑哪份指令（MVEventCore 117）。不改原数据，每次给一份改过的副本：
+## 必给的抽奖券按难度换数；天顶剑·封印整段拿掉；命座石「掷 1～35」换成 STONE_JS（外层「没拿满 6 颗」的条件照旧）
+static func boss_event_list(s: XState, ce_id: int, list: Array) -> Array:
+	if ce_id != BOSS_EVENT or not (boss_extra_on(s) or stone_on(s)):
+		return list
+	var out := []
+	var skip_indent := -1
+	for c in list:
+		var code := int(c.code)
+		var p: Array = c.parameters
+		if skip_indent >= 0:
+			if code == 412 and int(c.indent) == skip_indent:
+				skip_indent = -1
+			continue
+		if boss_extra_on(s):
+			if code == 122 and int(p[0]) == VAR_SWORD_ROLL:
+				skip_indent = int(c.indent)
+				continue
+			if code == 126 and int(p[0]) == BOSS_TICKET and int(p[1]) == 0 and int(p[2]) == 0 and int(p[3]) == BOSS_TICKET_BASE:
+				out.append({"code": code, "indent": c.indent, "parameters": [p[0], p[1], p[2],
+					int(BOSS_TICKETS.get(str(s.flags.tianqi.get("difficulty", "")), BOSS_TICKET_BASE))]})
+				continue
+		if stone_on(s) and code == 122 and STONE_ROLL_VARS.has(int(p[0])) and int(p[3]) == 2:
+			var id := int(STONE_ROLL_VARS[int(p[0])])
+			if stone_counts(s, id):  # 角色不在队、已拿够：留着原来的 1/35
+				out.append({"code": 355, "indent": c.indent, "parameters": ["%s%d,%d);" % [STONE_JS, id, int(p[0])]]})
+				continue
+		out.append(c)
+	return out
+
+
+## STONE_JS 那一行：掷中把变量置 1（后面原指令照常给石头、记颗数、弹提示），没中置 0
+static func stone_script(s: XState, js: String) -> void:
+	var a := js.trim_prefix(STONE_JS).trim_suffix(";").trim_suffix(")").split(",")
+	if a.size() == 2:
+		s.set_variable(int(a[1]), 1 if roll_stone(s, int(a[0])) else 0)
