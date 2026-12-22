@@ -490,6 +490,18 @@ func _end_phase() -> void:
 	var T := XHeartsteel.REWARD_TROOPS[0]
 	var M := XHeartsteel.REWARD_MAP
 	var O := XHeartsteel.REWARD_ORIGIN
+	# T830-C5：谷种金缮石走保底时由存档种子和次数算，不进结算子流；读档再打，保底账和物品都一样
+	var pity0 := XTianqiDrop.STONE_PITY_V10
+	XTianqiDrop.STONE_PITY_V10 = true
+	var ps1 := _at(T, 0)
+	var p1 := _win(ps1, M, O, T)
+	var ps2 := _at(T, 0)
+	var p2 := _win(ps2, M, O, T)
+	_check("end_guyu_pity_not_in_sub", _reasons(p1.subs.get("end|guyu", [])).is_empty() and (p1.rule_end as Array).is_empty(), [p1.subs, p1.rule_end])
+	_check("end_guyu_pity_counted", XTianqiDrop.stone_fails(ps1, XGuyu.STONE) == 1 or int(p1.items[0]) == 1, [XTianqiDrop.stone_fails(ps1, XGuyu.STONE), p1.items])
+	_check("end_guyu_pity_reload_same", XTianqiDrop.stone_fails(ps1, XGuyu.STONE) == XTianqiDrop.stone_fails(ps2, XGuyu.STONE) and p1.items == p2.items \
+		and JSON.stringify(p1.subs) == JSON.stringify(p2.subs), [p1.items, p2.items])
+	XTianqiDrop.STONE_PITY_V10 = false  # 下面照旧规则（独立掷）验结算子流
 	# 触发：各项落在自己的结算子流；回合流在结算期间一次不取
 	var a := _win(_at(T, 0), M, O, T)
 	_check("end_pinned", a.pinned)
@@ -540,6 +552,7 @@ func _end_phase() -> void:
 		_check("end_%s_dropped" % who, (h1.gear as Dictionary).has(armor), h1.gear.keys())
 		_check("end_%s_whole_same" % who, h1.gear.get(armor, "a") == h2.gear.get(armor, "b"), [h1.gear.get(armor), h2.gear.get(armor)])
 		_check("end_%s_after_other_same" % who, h1.gear.get(armor, "a") == h3.gear.get(armor, "c"), [h1.gear.get(armor), h3.gear.get(armor)])
+	XTianqiDrop.STONE_PITY_V10 = pity0
 	XStarburstBooks.IMMORTAL_CLEAR_TEST = -1
 	# 分项统计：钉住的各段第一个数（=该项掷的数）在 2000 个战斗键上的命中率，对名义几率 4 个标准误之内；运行时同样 2000 次
 	var n := 2000
