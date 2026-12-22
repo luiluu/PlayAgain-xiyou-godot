@@ -4998,6 +4998,9 @@ def weak_affix_rules(t: dict, six: dict = None, db_dir: Path = None) -> list:
                 _need_ref(bad, w + '.mark.state', states, m['state'])
             check(w + '.mark.turns', _is_int(m.get('turns')) and m['turns'] > 0, '要是正整数')
             check(w + '.mark.shift', _is_int(m.get('shift')), '要是整数')
+        if 'b1c' in e:  # 卡 1C（T857）：XTianqiWeakB1C._p 读，全是正整数
+            bd = e['b1c']
+            check(w + '.b1c', isinstance(bd, dict) and bd and all(_is_int(x) and x > 0 for x in bd.values()), '要是 {名字: 正整数}：%r' % (bd,))
         if 'thunder' in e:
             th = e['thunder'] if isinstance(e['thunder'], dict) else {}
             cs = th.get('casts')
