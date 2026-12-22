@@ -183,20 +183,47 @@ static func gear_effects(a) -> Array:
 		match str(m.get("kind", "")):
 			"weapon":
 				var sc := XTianqiQiyinGear.school(str(m.seal))
+				var zg_mark := str(m.seal) == "hong" and str(m.get("key", "")) == ZHIGE_KEY  # T838：止戈不吃红印攻次、每段增伤 1%
 				for fx in sc.get("mark", []):
-					out.append(_tag(fx, "mark:" + str(m.seal)))
+					var f2: Dictionary = zhige_fx(fx) if zg_mark else fx
+					if not f2.is_empty():
+						out.append(_tag(f2, "mark:" + str(m.seal)))
 				if bool(m.get("true_seal", false)):
 					for fx in sc.get("true_extra", []):
 						out.append(_tag(fx, "true:" + str(m.seal)))
 				var key := str(m.get("unique", "")) if str(m.seal) == "mo" else str(m.get("key", ""))
 				for fx in XTianqiQiyinGear.weapon(key).get("effects", []):
 					if str(fx.get("code", "")) != "random_unique":
-						out.append(_tag(fx, "unique:" + key))
+						out.append(_tag(zhige_fx(fx) if key == ZHIGE_KEY else fx, "unique:" + key))  # D481：不立文字刻的止戈也按改过的补 1 段
 			"engrave":
 				for fx in XTianqiQiyinGear.weapon(str(m.get("key", ""))).get("effects", []):
 					if str(fx.get("code", "")) != "random_unique":
 						out.append(_tag(fx, "engrave:" + str(m.key)))
 	return out
+
+
+## T838（D469，Kyo 12-17 事项 73；T687 二次复量第 2 件）：止戈收回。固有「每 10 段补全体 5 段」改补 1 段；红印「攻击次数 +1」止戈不吃；
+## 红印「同一次行动每多一段 +5%」在止戈上 +1%。红印其余武器（开山斧等）不动；不立文字刻入的止戈同样补 1 段（D481，Kyo 12-22）。false＝回退（说明读档时按开关重写，XTianqiQiyinEquip.refresh_zhige）
+static var ZHIGE_T838 := true
+const ZHIGE_KEY := "zhige"
+const ZHIGE_T838_FX := {
+	"hit_count_burst": {"bonus_hits": 1, "text": "本场每累计打出 10 段，下一次行动对敌方全体各补 1 段"},
+	"extra_hits": null,
+	"combo_hit_ramp_pct": {"value": 1, "text": "同一次行动里每多打一段，后面的段伤害 +1%"},
+}
+
+
+## 止戈身上的一条效果（红印印记或固有）按 T838 改过的副本；{} ＝这一条不算。开关关着、不在表里的原样返回
+static func zhige_fx(fx: Dictionary) -> Dictionary:
+	var code := str(fx.get("code", ""))
+	if not ZHIGE_T838 or not ZHIGE_T838_FX.has(code):
+		return fx
+	var o = ZHIGE_T838_FX[code]
+	if o == null:
+		return {}
+	var d := fx.duplicate(true)
+	d.merge(o, true)
+	return d
 
 
 static func artifact_key(a) -> String:

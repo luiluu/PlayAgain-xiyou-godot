@@ -102,6 +102,10 @@ func _sum(ops: Array, field: String) -> float:
 	return v
 
 
+func _half_hit(ops: Array) -> bool:
+	return ops.any(func(op): return op.op == "mul" and op.field == "finalMultiplier" and op.value == 0.5)
+
+
 func _run() -> void:
 	XMessageBox.auto = true
 	seed(773)
@@ -150,7 +154,7 @@ func _make() -> void:
 			_check(n + ".below_god", main_v < XTianqiGear.param_of(god, 2), [main_v, XTianqiGear.param_of(god, 2)])
 			var seen: Dictionary = XTianqiGear.stat_list([it])[0]
 			_check(n + ".stat_view", XTianqiGear.param_of(seen, main_i) == main_v and not str(seen.note).contains("Element Amplify"), [XTianqiGear.effective_params(seen), seen.note])
-			_check(n + ".clean", not it.has("yep") and str(it.note) == "" and (it.traits as Array).size() == 1 and str(it.description).begins_with(str(w.desc)), it.traits)
+			_check(n + ".clean", not it.has("yep") and str(it.note) == "" and (it.traits as Array).size() == 1 and str(it.description).begins_with(B.desc_of(w)), it.traits)
 	# 存读档、球框
 	var a: XActor = s.members()[0]
 	var worn := _wear(s, a, "zhanfeng")
@@ -194,7 +198,7 @@ func _cap() -> void:
 	# 红印：普攻、技能都最多 +1
 	_wear(s, a, "zhanfeng")
 	var helm := {"kind": "weapon", "name": "t", "params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [], "etypeId": 1, "wtypeId": 2, "base": 1, "id": 1, "note": "", "meta": {}}
-	XTianqiQiyinEffects.mark(helm, {"kind": "weapon", "seal": "hong", "wtype": "剑"})
+	XTianqiQiyinEffects.mark(helm, {"kind": "weapon", "seal": "hong", "key": "fixture_red_school"})
 	_put(a, 1, helm)
 	var lg := _fight(s)
 	_check("seal_present", int(XTianqiQiyinEffects._p(lg, a, "extra_hits").get("value", 0)) == 1)
@@ -238,7 +242,7 @@ func _cap_actors() -> void:
 		s.register_gear(sw)
 		XTianqiAffixRoll.set_affixes(sw, [_e("combo")])
 		var red := {"kind": "weapon", "name": "t", "params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [], "etypeId": 1, "wtypeId": 2, "base": 1, "id": 1, "note": "", "meta": {}}
-		XTianqiQiyinEffects.mark(red, {"kind": "weapon", "seal": "hong", "wtype": "剑"})
+		XTianqiQiyinEffects.mark(red, {"kind": "weapon", "seal": "hong", "key": "fixture_red_school"})
 		_put(a, 0, sw)
 		_check(spec[1] + ".add_one", a.attack_times_add() == own + 1.0, [own, a.attack_times_add()])
 		_put(a, 1, red)
@@ -315,6 +319,25 @@ func _zhanfeng() -> void:
 	_wear(s, a, "zhanfeng")
 	var now := _hits(lg.act(a, a.attack_skill(), t), a).size()
 	_check("zf_real_two", own > 0 and now == own * 2, [own, now])
+	# T838：斩风多打的那一段半伤。每目标哪几段是多打的看 extra_segs，结算里只认 apply 标的那一下（真打逐段比在 t838_retune）
+	var atk := _plain(a)
+	_check("zf_extra_segs", [B.extra_segs(a, atk, 1), B.extra_segs(a, atk, 2), B.extra_segs(a, atk, 3), B.extra_segs(a, sk, 2)] == [0, 1, 1, 0])
+	_check("zf_first_full", not _half_hit(B.damage_ops(atk, a, t)))
+	lg._extra_seg = int(atk.id)
+	lg._direct_target = t
+	lg._extra_hit = B.extra_hit(lg, a, atk, t, null)
+	_check("zf_last_half", _half_hit(B.damage_ops(atk, a, t)) and not _half_hit(B.damage_ops(sk, a, t)))
+	_check("zf_nested_or_other_full", B.extra_hit(lg, a, atk, t, true).is_empty() and B.extra_hit(lg, a, atk, lg.enemies[-1] if lg.enemies.size() > 1 else a, null).is_empty() and B.extra_hit(lg, a, sk, t, null).is_empty())
+	lg._extra_seg = 0
+	lg._direct_target = null
+	lg._extra_hit = {}
+	B.ZHANFENG_HALF_HIT = false
+	_check("zf_last_full_with_switch_off", B.extra_segs(a, atk, 2) == 0)
+	B.ZHANFENG_HALF_HIT = true
+	var with_combo: Dictionary = a.equips[0].duplicate(true)
+	XTianqiAffixRoll.set_affixes(with_combo, [_e("combo")])
+	_put(a, 0, with_combo)
+	_check("zf_last_full_when_combo_already_adds_hit", B.extra_segs(a, atk, 2) == 0)
 	B.finish(lg)
 	_check("zf_finish", not lg.has_meta(B.META))
 
@@ -333,13 +356,13 @@ func _dunfeng() -> void:
 	_put(a, 0, it)
 	_check("df_cri_panel", a.cri >= cri0, [cri0, a.cri, pre])
 	_check("df_no_crit", lg.item_cri(a, sk, t) == 0.0 and lg.item_cri_raw(a, sk, t) == 0.0)
-	_check("df_bonus", absf(B.crit_bonus(a) - minf(0.25, a.cri * 0.3)) < 1e-9 and absf(_sum(B.damage_ops(sk, a, t), "finalAdd") - B.crit_bonus(a)) < 1e-9, [a.cri, B.crit_bonus(a)])
+	_check("df_bonus", absf(B.crit_bonus(a) - minf(0.15, a.cri * 0.3)) < 1e-9 and absf(_sum(B.damage_ops(sk, a, t), "finalAdd") - B.crit_bonus(a)) < 1e-9, [a.cri, B.crit_bonus(a)])
 	var probe := {"cri": 0.5}
 	for p in [[0.5, 0.15], [0.8, 0.24], [0.9, 0.25], [3.0, 0.25]]:
 		var d := it.duplicate(true)
 		d.traits = [{"code": 22, "dataId": 2, "value": float(p[0]) * 4.0}]
 		_put(a, 0, d)
-		_check("df_curve_%s" % p[0], absf(B.crit_bonus(a) - minf(0.25, a.cri * 0.3)) < 1e-9 and B.crit_bonus(a) <= 0.25, [a.cri, B.crit_bonus(a), probe])
+		_check("df_curve_%s" % p[0], absf(B.crit_bonus(a) - minf(0.15, a.cri * 0.3)) < 1e-9 and B.crit_bonus(a) <= 0.15, [a.cri, B.crit_bonus(a), probe])
 	_put(a, 0, it)
 	# 必中：物理、魔法、闪避 100% 的敌人；回能类（不打人）不管
 	_check("df_sure", lg.item_hit(a, sk, t) == 1.0 and lg.item_eva(a, sk, t) == 0.0)
@@ -457,7 +480,7 @@ func _upgrade() -> void:
 	for x in it.tianqi_affixes:
 		keys[x.key] = true
 	_check("up_six_unique", it.tianqi_affixes.size() == 6 and keys.size() == 6 and int(it.tianqi_affixes[5].tier) == 4)
-	_check("up_desc", str(it.description).begins_with(str(B.weapon("zhanfeng").desc)) and str(it.description).split("\n").size() == str(B.weapon("zhanfeng").desc).split("\n").size() + 6, it.description)
+	_check("up_desc", str(it.description).begins_with(B.desc_of(B.weapon("zhanfeng"))) and str(it.description).split("\n").size() == str(B.weapon("zhanfeng").desc).split("\n").size() + 6, it.description)
 	var fresh := B.make("zhanfeng", "seal", s, _rng())
 	_check("up_base", XTianqiGear.param_of(it, 2) == XTianqiGear.param_of(fresh, 2))
 	_check("up_twice", B.upgrade_error(s, it) != "")
@@ -537,7 +560,7 @@ func _qiling() -> void:
 
 func _red() -> Dictionary:
 	var red := {"kind": "weapon", "name": "t", "params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [], "etypeId": 1, "wtypeId": 2, "base": 1, "id": 1, "note": "", "meta": {}}
-	XTianqiQiyinEffects.mark(red, {"kind": "weapon", "seal": "hong", "wtype": "剑"})
+	XTianqiQiyinEffects.mark(red, {"kind": "weapon", "seal": "hong", "key": "fixture_red_school"})
 	return red
 
 

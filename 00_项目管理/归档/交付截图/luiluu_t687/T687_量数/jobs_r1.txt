@@ -1,0 +1,1 @@
+trade_s3_p2	换伤全选/s3_p2	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=2,12,22,107,122,163,168,171,173,176,179	--book-build=lianyu	--noisy	--seed=3	--cap-nine=0	--trade=all	--out={OUT}.json

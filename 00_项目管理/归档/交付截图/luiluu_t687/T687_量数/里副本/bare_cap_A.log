@@ -1,0 +1,27 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+VP_TEST_MODE|entry=t438_d271_benchmark|real=false|isolated=false
+T687_MODE|mode=bare_cap|cap_nine=true|overlay=false|yingyuan_once=true
+T687_INNER|mode=bare_cap|tpl=A|seal=bai|s=1|state=won|turns=4|legs=w1,w1,w2
+T687_INNER|mode=bare_cap|tpl=A|seal=hong|s=1|state=won|turns=6|legs=w1,w1,w4
+T687_INNER|mode=bare_cap|tpl=A|seal=hei|s=1|state=won|turns=5|legs=w2,w1,w2
+T687_INNER|mode=bare_cap|tpl=A|seal=hui|s=1|state=won|turns=6|legs=w2,w1,w3
+T687_INNER|mode=bare_cap|tpl=A|seal=xun|s=1|state=won|turns=4|legs=w1,w1,w2
+T687_INNER|mode=bare_cap|tpl=A|seal=zhen|s=1|state=won|turns=4|legs=w2,w1,w1
+T687_INNER|mode=bare_cap|tpl=A|seal=mo|s=1|state=won|turns=5|legs=w1,w1,w3
+T687_INNER|mode=bare_cap|tpl=A|seal=bai|s=2|state=won|turns=5|legs=w1,w1,w3
+T687_INNER|mode=bare_cap|tpl=A|seal=hong|s=2|state=won|turns=7|legs=w2,w2,w3
+T687_INNER|mode=bare_cap|tpl=A|seal=hei|s=2|state=won|turns=6|legs=w2,w1,w3
+T687_INNER|mode=bare_cap|tpl=A|seal=hui|s=2|state=won|turns=7|legs=w2,w1,w4
+T687_INNER|mode=bare_cap|tpl=A|seal=xun|s=2|state=won|turns=5|legs=w1,w2,w2
+T687_INNER|mode=bare_cap|tpl=A|seal=zhen|s=2|state=won|turns=5|legs=w2,w1,w2
+T687_INNER|mode=bare_cap|tpl=A|seal=mo|s=2|state=won|turns=6|legs=w2,w1,w3
+T687_INNER|mode=bare_cap|tpl=A|seal=bai|s=3|state=won|turns=5|legs=w1,w1,w3
+T687_INNER|mode=bare_cap|tpl=A|seal=hong|s=3|state=won|turns=6|legs=w2,w1,w3
+T687_INNER|mode=bare_cap|tpl=A|seal=hei|s=3|state=won|turns=4|legs=w1,w2,w1
+T687_INNER|mode=bare_cap|tpl=A|seal=hui|s=3|state=won|turns=6|legs=w2,w1,w3
+T687_INNER|mode=bare_cap|tpl=A|seal=xun|s=3|state=won|turns=5|legs=w1,w2,w2
+T687_INNER|mode=bare_cap|tpl=A|seal=zhen|s=3|state=won|turns=6|legs=w2,w1,w3
+T687_INNER|mode=bare_cap|tpl=A|seal=mo|s=3|state=won|turns=6|legs=w2,w1,w3
+T687_ROW|mode=bare_cap|tpl=A|floor=33|win=21/21|aborted=0|turns_med=5
+WROTE /Users/kyo/orca/workspaces/再刷项目资料库/t687/00_项目管理/归档/交付截图/luiluu_t687/T687_量数/里副本/inner_bare_cap_A.json

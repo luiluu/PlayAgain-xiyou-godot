@@ -1,0 +1,5 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+T687_RW|cap_nine=false
+VP_TEST_MODE|entry=t675_runeword_matrix_probe|real=false|isolated=false
+MATRIX_SUMMARY={"count":2,"grad_fail":[{"actor_id":105,"best":"冻血","kind":"single","med":7.94,"moves":5,"name":"唐三","role":"辅助"},{"actor_id":158,"best":"祭礼","kind":"normal","med":7.93,"moves":3,"name":"炮姐","role":"输出"}],"grad_fail_count":2,"grad_pass":0}

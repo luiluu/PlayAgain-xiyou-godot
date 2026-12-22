@@ -742,7 +742,9 @@ func _hit_cap_t641() -> void:
 		pend_dict["10140"] = keep_10140
 	var mira_cap := mira_base * cap44 / XTianqiSkills.hit_weight(d_mira)
 	var t645_was := XTianqiBase.TUNE_T645
+	var t838_was := XTianqiBase.TUNE_T838B
 	XTianqiBase.TUNE_T645 = false  # 钟离用 T641 当时的权重，验证原有条件确实会触发上限
+	XTianqiBase.TUNE_T838B = false  # T838 又收了岩脊的生命项，不关权重偏低、压不到上限
 	XTianqiSkills.reload_table()
 	var zl: XActor = s.actor(107)
 	zl.learn_skill(5675)
@@ -763,6 +765,7 @@ func _hit_cap_t641() -> void:
 	else:
 		d_zl.erase("conds")
 	XTianqiBase.TUNE_T645 = t645_was
+	XTianqiBase.TUNE_T838B = t838_was
 	XTianqiSkills.reload_table()
 	_check("t641.skills_filtered_still_capped",
 		is_equal_approx(mira_pend_cap, 11.0) and is_equal_approx(mira_got, mira_cap) and is_equal_approx(zl_got, zl_cap),
@@ -935,7 +938,9 @@ func _e2e(on: bool) -> void:
 	var by := {"SkETypeHarmRi": {}, "skillTypeDvup": {}, "skillPass": {}, "elementAmplify": {}, "passiveELUP": {}, "globalHarmRi": {},
 		"critHarmRi": {"equip": 0.5, "orb": 0.2}, "books": {"globalHarmRi": {}, "critHarmRi": {}, "skillTypeDvup": {}, "SkETypeHarmRi": {}, "skillPass": {}, "elementAmplify": {}, "passiveELUP": {}}}
 	var frame := {"normalAdd": 0.0, "finalAdd": 0.0, "criticalAdd": 0.7, "elementAdd": {}}
+	XTianqiLedger.CAP_NINE = true  # T687 起合用顶（含九线爆伤）默认关，这里守回退路径
 	var cut := XTianqiLedger.apply_nine_cap(XDB.rec("Skills", 1), a, frame, {"bySource": by}, {})
+	XTianqiLedger.CAP_NINE = false
 	var crit_cut := float(cut.get("crit", 0.0))
 	_check(tag + "nine_crit_cap", is_equal_approx(crit_cut, 0.4) if on else crit_cut == 0.0, [cut, frame])
 	_check(tag + "nine_crit_frame", is_equal_approx(float(frame.criticalAdd), 0.3 if on else 0.7), frame)

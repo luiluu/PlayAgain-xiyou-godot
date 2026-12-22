@@ -453,6 +453,7 @@ func _switches() -> void:
 
 ## 评审 v0.1 第 8 条（gpt 核查返修）：攒段横扫多段打同一目标，走整次行动时每段命中的画面快照是那一段打完的血量
 func _burst_views() -> void:
+	XTianqiQiyinEffects.ZHIGE_T838 = false  # D481 后一次只补 1 段；这里验连着几段各自取快照，用回退的 5 段
 	var lg := _logic()
 	var u: XActor = lg.actors[0]
 	_wear(u, [{"kind": "weapon", "seal": "mo", "key": "buliwenzi", "unique": "zhige"}])
@@ -469,6 +470,7 @@ func _burst_views() -> void:
 	var down := hps.size() >= 3 and not hps.has(-1.0)
 	for i in range(1, hps.size()):
 		down = down and hps[i] < hps[i - 1]
+	XTianqiQiyinEffects.ZHIGE_T838 = true
 	_check("review8_burst_views_each_hit", down, hps)
 	_check("review8_burst_first_not_final", hps.size() >= 2 and hps[0] > e.hp, [hps, e.hp])
 	lg.end_battle(0)

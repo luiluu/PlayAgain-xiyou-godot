@@ -60,7 +60,7 @@ func _run() -> void:
 	_runtime()
 	XTianqiLedger.POOL_LIVE = false
 	XTianqiBase.PHASE4 = false
-	XTianqiLedger.CAP_NINE = true
+	XTianqiLedger.CAP_NINE = false
 	XTianqiLedger.QUIET = false
 	XTianqiLedger.reload_table()
 	kit.teardown()

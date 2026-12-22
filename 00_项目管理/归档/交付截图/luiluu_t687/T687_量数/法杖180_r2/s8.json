@@ -1,0 +1,370 @@
+{
+ "brand_max_bonus": 0.5,
+ "brand_pct": 75.0,
+ "build": "full",
+ "cap_nine": false,
+ "caps": {
+  "弱者": 8.0,
+  "强者": 11.0,
+  "超强者": 4.4
+ },
+ "def": 8200.0,
+ "fabao_level": 99,
+ "gear_level": 80,
+ "hits": 20,
+ "k": 0.5,
+ "level": 81,
+ "mastery_max_level_seen": 8,
+ "metric": "cast_total",
+ "missing": [],
+ "rows": [
+  {
+   "actor": 180,
+   "atk": 3380.0,
+   "battle_tier": "超强者",
+   "brand_mult": 1.375,
+   "build": {
+    "equips": [
+     "【真印】危楼",
+     "双鱼念气瓶",
+     "【真印】阴府随行·头",
+     "【真印】阴府随行·甲",
+     "【真印】阴府随行·裤",
+     "阴府随行·手",
+     "阴府随行·鞋",
+     "阴府随行·腰",
+     "砗磲项链",
+     "和煦",
+     "",
+     "",
+     "尊魔",
+     "",
+     "",
+     "嘶风逐日驹",
+     "",
+     "",
+     ""
+    ],
+    "secrets": [
+     489,
+     2471,
+     2480,
+     6139,
+     6159
+    ],
+    "trumpet": [
+     2
+    ]
+   },
+   "cond_fac": 1.0,
+   "forced": true,
+   "input_name": "虚式「茈」·放",
+   "input_skill": 10641,
+   "ledger_violations": 0,
+   "lianyu": {
+    "cast_peaks": [
+     {
+      "actor": 180,
+      "atk": 3380.0,
+      "cond_fac": 1.0,
+      "input_name": "咒力打击",
+      "input_skill": 10634,
+      "mat": 12896.0,
+      "mhp": 710801.0,
+      "peak": 84910,
+      "peak_base": 84910,
+      "peak_single": 84910,
+      "segments": [
+       84910.0
+      ],
+      "segs_base": 1,
+      "skill": 10634,
+      "skill_name": "咒力打击",
+      "variance": 0
+     },
+     {
+      "actor": 180,
+      "atk": 3380.0,
+      "cond_fac": 1.0,
+      "input_name": "术式顺转「苍」",
+      "input_skill": 10635,
+      "mat": 12896.0,
+      "mhp": 710801.0,
+      "peak": 190504,
+      "peak_base": 190504,
+      "peak_single": 190504,
+      "segments": [
+       190504.0
+      ],
+      "segs_base": 1,
+      "skill": 10635,
+      "skill_name": "术式顺转「苍」",
+      "variance": 0
+     },
+     {
+      "actor": 180,
+      "atk": 3380.0,
+      "cond_fac": 1.0,
+      "input_name": "术式反转「赫」",
+      "input_skill": 10636,
+      "mat": 12896.0,
+      "mhp": 710801.0,
+      "peak": 381008,
+      "peak_base": 381008,
+      "peak_single": 381008,
+      "segments": [
+       381008.0
+      ],
+      "segs_base": 1,
+      "skill": 10636,
+      "skill_name": "术式反转「赫」",
+      "variance": 0
+     },
+     {
+      "actor": 180,
+      "atk": 3380.0,
+      "cond_fac": 1.0,
+      "input_name": "苍·最大出力",
+      "input_skill": 10638,
+      "mat": 12896.0,
+      "mhp": 710801.0,
+      "peak": 381008,
+      "peak_base": 381008,
+      "peak_single": 381008,
+      "segments": [
+       381008.0
+      ],
+      "segs_base": 1,
+      "skill": 10638,
+      "skill_name": "苍·最大出力",
+      "variance": 0
+     },
+     {
+      "actor": 180,
+      "atk": 3380.0,
+      "cond_fac": 1.0,
+      "input_name": "赫·最大出力",
+      "input_skill": 10639,
+      "mat": 12896.0,
+      "mhp": 710801.0,
+      "peak": 566508,
+      "peak_base": 566508,
+      "peak_single": 283254,
+      "segments": [
+       283254.0,
+       283254.0
+      ],
+      "segs_base": 2,
+      "skill": 10639,
+      "skill_name": "赫·最大出力",
+      "variance": 0
+     },
+     {
+      "actor": 180,
+      "atk": 3380.0,
+      "cond_fac": 1.0,
+      "input_name": "领域展开「无量空处」",
+      "input_skill": 10642,
+      "mat": 12896.0,
+      "mhp": 710801.0,
+      "peak": 285756,
+      "peak_base": 285756,
+      "peak_single": 285756,
+      "segments": [
+       285756.0
+      ],
+      "segs_base": 1,
+      "skill": 10642,
+      "skill_name": "领域展开「无量空处」",
+      "variance": 0
+     }
+    ],
+    "forced_diagnostics": [],
+    "forced_main": [
+     {
+      "actor": 180,
+      "atk": 3380.0,
+      "cond_fac": 1.0,
+      "forced": true,
+      "input_name": "虚式「茈」·收",
+      "input_skill": 10640,
+      "mat": 12896.0,
+      "mhp": 710801.0,
+      "peak": 654054,
+      "peak_base": 654054,
+      "peak_single": 327027,
+      "segments": [
+       327027.0,
+       327027.0
+      ],
+      "segs_base": 2,
+      "skill": 10640,
+      "skill_name": "虚式「茈」·收",
+      "variance": 0
+     },
+     {
+      "actor": 180,
+      "atk": 3380.0,
+      "cond_fac": 1.0,
+      "forced": true,
+      "input_name": "虚式「茈」·放",
+      "input_skill": 10641,
+      "mat": 12896.0,
+      "mhp": 710801.0,
+      "peak": 1208660,
+      "peak_base": 1208660,
+      "peak_single": 302165,
+      "segments": [
+       302165.0,
+       302165.0,
+       302165.0,
+       302165.0
+      ],
+      "segs_base": 4,
+      "skill": 10641,
+      "skill_name": "虚式「茈」·放",
+      "variance": 0
+     }
+    ],
+    "gear": [
+     {
+      "actor": 180,
+      "etype": 1,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】危楼",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 180,
+      "etype": 2,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "双鱼念气瓶",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     },
+     {
+      "actor": 180,
+      "etype": 3,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·头",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 180,
+      "etype": 4,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·甲",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 180,
+      "etype": 5,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·裤",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 180,
+      "etype": 6,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·手",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 180,
+      "etype": 7,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·鞋",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 180,
+      "etype": 8,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·腰",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 180,
+      "etype": 9,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "砗磲项链",
+      "qiyin": false,
+      "req_level": 75,
+      "true_seal": false
+     },
+     {
+      "actor": 180,
+      "etype": 10,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "和煦",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     }
+    ],
+    "mastery": 8,
+    "mastery_cap": 10,
+    "race_rank": 5,
+    "secret_limit": 5,
+    "skill_learned": true
+   },
+   "lottery_count": 0,
+   "mat": 12896.0,
+   "mhp": 710801.0,
+   "peak": 1208660,
+   "peak_base": 1208660,
+   "peak_single": 302165,
+   "segments": [
+    302165.0,
+    302165.0,
+    302165.0,
+    302165.0
+   ],
+   "segs_base": 4,
+   "skill": 10641,
+   "skill_name": "虚式「茈」·放",
+   "tier": "超强者",
+   "variance": 0
+  }
+ ],
+ "t488_proposal": false,
+ "tiers": {
+  "超强者": {
+   "max": 1208660.0,
+   "max_brand": 1208660.0,
+   "median": 1208660.0,
+   "n": 1
+  }
+ },
+ "trade_all": false,
+ "tune_d189": true,
+ "tune_d198": true,
+ "tune_d208": true,
+ "tune_d209": true
+}

@@ -1,0 +1,3 @@
+full_smoke	拆顶木桩/smoke	res://tests/virtual_player/t687_full_dummy.tscn	--ids=92,93,162	--seeds=1	--out={OUT}.json
+weap_hits150	武器_逐种子/zhanfeng_150_攻次	res://tests/virtual_player/t687_weapon_bench.tscn	--key=zhanfeng	--seeds=10	--actors-only=150	--rules=none	--kinds=qiyin_b5r5h0,qiyin_b0r0h0,qiyin_b1r1h0
+weap_hits70	武器_逐种子/zhanfeng_70_攻次	res://tests/virtual_player/t687_weapon_bench.tscn	--key=zhanfeng	--seeds=10	--actors-only=70	--rules=none	--kinds=qiyin_b5r5h0,qiyin_b0r0h0,qiyin_b1r1h0

@@ -85,7 +85,10 @@ const UNLOCK_TEXT := "{180}：「你们打得不错嘛。」\n最强之名已解
 static var unlock_override := -1
 
 static var ENABLED := true
-
+## T838（D471）：启封五条悟可装备法杖。沿用原职业的匕首、太刀。
+static var STAFF := true
+const STAFF_WTYPE := 6
+const STAFF_TRAIT := {"code": 51, "dataId": STAFF_WTYPE, "value": 0}
 
 static func own(a) -> bool:
 	return a is XActor and int(a.actor_id) == ACTOR

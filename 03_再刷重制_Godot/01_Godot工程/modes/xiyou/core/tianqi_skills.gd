@@ -82,8 +82,8 @@ static func data() -> Dictionary:
 			return {}
 		XTextFix.expand_actor_refs(parsed)  # T568：{角色号} → actor_names.json 的名字；只在首次读表时做一次
 		_data = parsed
-		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645", "T783", "T771"]:  # T191：D200 叠在 D189 之后；T192：D198；T204：D208、D209；T496：D287；T644：K-D 四处改型；T643：K-C 13 人落表；T645：K-E 辅助出伤档；T783：必中稀有化；T771：启封撤专武，各自开关
-			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644, "T643": XTianqiBase.TUNE_T643, "T645": XTianqiBase.TUNE_T645, "T783": XTianqiBase.TUNE_T783, "T771": XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS}[key]:
+		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645", "T783", "T771", "T838A", "T838B"]:  # T191：D200 叠在 D189 之后；T192：D198；T204：D208、D209；T496：D287；T644：K-D 四处改型；T643：K-C 13 人落表；T645：K-E 辅助出伤档；T783：必中稀有化；T771：启封撤专武；T838A／B：复量收高／生命算伤，各自开关
+			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644, "T643": XTianqiBase.TUNE_T643, "T645": XTianqiBase.TUNE_T645, "T783": XTianqiBase.TUNE_T783, "T771": XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS, "T838A": XTianqiBase.TUNE_T838A, "T838B": XTianqiBase.TUNE_T838B}[key]:
 				continue
 			var tune: Dictionary = _data.get("tune", {}).get(key, {})
 			for sec in ["skills", "actors", "gear"]:  # gear：T209＋D213 改百谷生卡面
@@ -150,6 +150,7 @@ static func tune_merge(base: Dictionary, patch: Dictionary) -> Dictionary:
 ## 测试用：清掉缓存，下次重新读文件
 static func reload_table() -> void:
 	XActor.skills_touch()  # T546 R1 P3-1：技能记录读这张表，重载后角色技能表缓存作废
+	XTianqiFukong.clear_cache()  # D469：咩咩子破棘灭尽旋的倍率卡随开关回读
 	_data = {}
 	_skills = {}
 	_states = {}
@@ -879,23 +880,54 @@ static func _floor_hp_gain(node) -> void:
 			_floor_hp_gain(x)
 
 
+## T838 R1（P2-1）：状态页「掌握」、新旧人物图鉴列的武器／防具类型。启封档在职业特性后面并上角色本体视图里职业没有的（五条悟的法杖），
+## 跟 XActor.can_equip 看的来源一致；base＝职业特性，西游档原样返回（首句 return base 供发行空壳规则 2 照搬）
+static func mastery_traits(a, base: Array) -> Array:
+	if not XTextFix.tq_on():
+		return base
+	var out := base.duplicate()
+	for t in actor_trait_obj(a, a.data()).get("traits", []):
+		if int(t.code) in [51, 52] and not out.any(func(x): return int(x.code) == int(t.code) and int(x.dataId) == int(t.dataId)):
+			out.append(t)
+	return out
+
+
+## 图鉴没有现成角色对象，按号拿一个只用来看特性的
+static func book_mastery_traits(id: int, class_id: int, base: Array) -> Array:
+	if not XTextFix.tq_on():
+		return base
+	var probe := XActor.new()
+	probe.actor_id = id
+	probe.class_id = class_id
+	return mastery_traits(probe, base)
+
+
 ## T411：角色本体（Actors.json）特性清理——actors.<id>.traits_remove [[code, dataId]…] 只在天启篇卡开着时生效，西游档原样返回 base（首句 return base 供发行空壳规则 2 照搬）
 static func actor_trait_obj(a, base: Dictionary) -> Dictionary:
-	if not ACTOR_TRAITS_STRIP or not cards_flag() or not (a is XActor) or base.is_empty() or not cards_on():
+	if not (a is XActor) or base.is_empty():
 		return base
 	var id := int(a.actor_id)
-	var rem = data().get("actors", {}).get(str(id), {}).get("traits_remove", [])
-	if not rem is Array or (rem as Array).is_empty():
+	var staff: bool = id == XGojo.ACTOR and a.class_id == XGojo.CLASS and XGojo.ENABLED and XGojo.STAFF and XTextFix.tq_on()
+	var row = data().get("actors", {}).get(str(id), {}) if ACTOR_TRAITS_STRIP and cards_on() else {}
+	var rem = row.get("traits_remove", []) if row is Dictionary else []
+	var tset = row.get("traits_set", []) if row is Dictionary else []  # T838：[[code, dataId, 新值]]，把本体这一条特性的值换掉（诛仙物攻 ×3→×1.6）
+	if not staff and (not rem is Array or (rem as Array).is_empty()) and (not tset is Array or (tset as Array).is_empty()):
 		return base
 	var hit = _actor_trait_cache.get(id)
-	if hit is Array and is_same(hit[0], base):
+	if hit is Array and is_same(hit[0], base) and bool(hit[2]) == staff:
 		return hit[1]
 	var out: Dictionary = base.duplicate(false)
 	var traits: Array = (base.get("traits", []) as Array).duplicate(true) if base.get("traits") is Array else []
-	for e in rem:
+	for e in (rem if rem is Array else []):
 		traits = traits.filter(func(t): return not (int(t.get("code", -1)) == int(e[0]) and int(t.get("dataId", -1)) == int(e[1])))
+	for e in (tset if tset is Array else []):
+		for t in traits:
+			if int(t.get("code", -1)) == int(e[0]) and int(t.get("dataId", -1)) == int(e[1]):
+				t.value = float(e[2])
+	if staff:
+		traits.append(XGojo.STAFF_TRAIT)  # D471：装备、商店预览、发装统一读武器类型特性
 	out.traits = traits
-	_actor_trait_cache[id] = [base, out]
+	_actor_trait_cache[id] = [base, out, staff]
 	return out
 
 

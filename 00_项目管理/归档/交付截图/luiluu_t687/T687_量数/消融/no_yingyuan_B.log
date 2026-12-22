@@ -1,0 +1,29 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+VP_TEST_MODE|entry=t438_d271_benchmark|real=false|isolated=false
+T687_MODE|mode=no_yingyuan|cap_nine=false|overlay=true|yingyuan_once=true
+T687_CASE|mode=no_yingyuan|tpl=B|f=31|s=1|line=war|state=timeout|turns=25|deaths=0|left=1.240
+T687_CASE|mode=no_yingyuan|tpl=B|f=31|s=2|line=famine|state=timeout|turns=25|deaths=0|left=1.332
+T687_CASE|mode=no_yingyuan|tpl=B|f=31|s=3|line=death|state=lost|turns=24|deaths=4|left=1.357
+T687_ROW|mode=no_yingyuan|tpl=B|floor=31|win=0/3|aborted=0|turns_med=25
+T687_CASE|mode=no_yingyuan|tpl=B|f=32|s=1|line=war|state=timeout|turns=25|deaths=0|left=0.813
+T687_CASE|mode=no_yingyuan|tpl=B|f=32|s=2|line=famine|state=timeout|turns=25|deaths=0|left=0.504
+T687_CASE|mode=no_yingyuan|tpl=B|f=32|s=3|line=death|state=timeout|turns=25|deaths=0|left=1.958
+T687_ROW|mode=no_yingyuan|tpl=B|floor=32|win=0/3|aborted=0|turns_med=25
+T687_CASE|mode=no_yingyuan|tpl=B|f=33|s=1|line=war|state=won|turns=4|deaths=0|left=0.000
+T687_CASE|mode=no_yingyuan|tpl=B|f=33|s=2|line=famine|state=won|turns=3|deaths=0|left=0.000
+T687_CASE|mode=no_yingyuan|tpl=B|f=33|s=3|line=death|state=won|turns=4|deaths=1|left=0.000
+T687_ROW|mode=no_yingyuan|tpl=B|floor=33|win=3/3|aborted=0|turns_med=4
+T687_CASE|mode=no_yingyuan|tpl=B|f=34|s=1|line=war|state=timeout|turns=25|deaths=0|left=1.311
+T687_CASE|mode=no_yingyuan|tpl=B|f=34|s=2|line=famine|state=timeout|turns=25|deaths=0|left=1.357
+T687_CASE|mode=no_yingyuan|tpl=B|f=34|s=3|line=death|state=timeout|turns=25|deaths=2|left=1.350
+T687_ROW|mode=no_yingyuan|tpl=B|floor=34|win=0/3|aborted=0|turns_med=25
+T687_CASE|mode=no_yingyuan|tpl=B|f=35|s=1|line=war|state=won|turns=1|deaths=0|left=0.000
+T687_CASE|mode=no_yingyuan|tpl=B|f=35|s=2|line=famine|state=won|turns=3|deaths=0|left=0.000
+T687_CASE|mode=no_yingyuan|tpl=B|f=35|s=3|line=death|state=won|turns=4|deaths=0|left=0.000
+T687_ROW|mode=no_yingyuan|tpl=B|floor=35|win=3/3|aborted=0|turns_med=3
+T687_CASE|mode=no_yingyuan|tpl=B|f=36|s=1|line=war|state=won|turns=7|deaths=0|left=0.000
+T687_CASE|mode=no_yingyuan|tpl=B|f=36|s=2|line=famine|state=won|turns=3|deaths=0|left=0.000
+T687_CASE|mode=no_yingyuan|tpl=B|f=36|s=3|line=death|state=won|turns=3|deaths=0|left=0.000
+T687_ROW|mode=no_yingyuan|tpl=B|floor=36|win=3/3|aborted=0|turns_med=3
+WROTE /Users/kyo/orca/workspaces/再刷项目资料库/t687/00_项目管理/归档/交付截图/luiluu_t687/T687_量数/消融/no_yingyuan_B.json

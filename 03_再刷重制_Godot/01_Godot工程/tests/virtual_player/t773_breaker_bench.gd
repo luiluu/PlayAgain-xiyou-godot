@@ -18,6 +18,7 @@ const CASES := {
 var seeds := 4
 var turns := 12
 var only := ""
+var foes := 1  # --foes=2：留两只木桩（T838 R1 量多目标），伤害合计；缺省一只，口径同前
 
 
 func _ready() -> void:
@@ -30,6 +31,8 @@ func _ready() -> void:
 			seeds = int(a.substr(8))
 		elif a.begins_with("--turns="):
 			turns = int(a.substr(8))
+		elif a.begins_with("--foes="):
+			foes = int(a.substr(7))
 	_run.call_deferred()
 
 
@@ -84,25 +87,22 @@ func _one(id: int, gear: Dictionary, key: String, which: String, rule: String, s
 	lg.auto = true
 	if lg.actors.size() != 1 or int(lg.actors[0].actor_id) != id:
 		print("T773_WARN party ", lg.actors.map(func(x): return x.actor_id))
-	var d = lg.alive(lg.enemies)[0]
-	d._rates = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
-	d.horseman = {}  # 规则场会把敌人重标成七印精英（XTianqiQiyinRule.rebase）：摘掉，三种规则打同一只木桩
-	d.param_mark_dirty()
-	d.refresh_passive()
-	for e in lg.enemies.filter(func(x): return x != d):  # 这个敌群不止一只：另外几只开场就倒，只留一只木桩
+	var ds: Array = lg.alive(lg.enemies).slice(0, foes)
+	if ds.size() != foes:
+		print("T773_WARN foes ", ds.size())
+	for d in ds:
+		_pin(d)
+	for e in lg.enemies.filter(func(x): return not ds.has(x)):  # 这个敌群不止一只：另外几只开场就倒，只留木桩
 		e.hp = 0.0
 		e.add_state(1)
-	d.add_param(0, 1.0e10)
-	d.add_param(2, 1.0 - float(d.param(2)))
-	d.add_param(4, 1.0 - float(d.param(4)))
-	d.param_mark_dirty()
 	var total := 0.0
 	var acts := 0
 	var normals := 0
 	a.tp = 0.0
 	for _r in turns:
-		K._pin_def(d)
-		d.hp = d.mhp
+		for d in ds:
+			K._pin_def(d)
+			d.hp = d.mhp
 		a.hp = a.mhp
 		lg.start_turn()
 		lg.take_turn_start_logs()
@@ -111,21 +111,33 @@ func _one(id: int, gear: Dictionary, key: String, which: String, rule: String, s
 			if u == null:
 				break
 			var cmd := lg.decide(u)
-			var before := float(d.hp)
+			var before: Array = ds.map(func(d): return float(d.hp))
 			lg.act(u, cmd[0], cmd[1])
 			if u is XActor:
-				total += maxf(0.0, before - float(d.hp))
+				for i in ds.size():
+					total += maxf(0.0, before[i] - float(ds[i].hp))
 				acts += 1
 				if cmd[0] is Dictionary and a.is_attack(cmd[0]):
 					normals += 1
 		if lg.is_over():
-			print("T773_WARN over ", id, which, rule, " r", _r, " d.hp ", d.hp, " a.hp ", a.hp)
+			print("T773_WARN over ", id, which, rule, " r", _r, " d.hp ", ds[0].hp, " a.hp ", a.hp)
 			break
 		lg.end_turn()
 	var out := {"dpt": total / turns, "atk": a.atk, "mat": a.mat, "cri": a.cri, "acts": acts, "normals": normals, "rule": XTianqiQiyinRule.rule_of(lg)}
 	lg.end_battle(0)
 	B.ENABLED = true
 	return out
+
+
+func _pin(d) -> void:
+	d._rates = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+	d.horseman = {}  # 规则场会把敌人重标成七印精英（XTianqiQiyinRule.rebase）：摘掉，三种规则打同一只木桩
+	d.param_mark_dirty()
+	d.refresh_passive()
+	d.add_param(0, 1.0e10)
+	d.add_param(2, 1.0 - float(d.param(2)))
+	d.add_param(4, 1.0 - float(d.param(4)))
+	d.param_mark_dirty()
 
 
 func _run() -> void:

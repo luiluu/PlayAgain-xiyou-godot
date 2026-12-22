@@ -22,6 +22,7 @@
    "equip": {
     "name": "固定词条（原版装备残余）",
     "skill_pct": 12,
+    "element_pct": 30,
     "bonus_pct": 10,
     "crit_pct": 20,
     "param_pct": 10,
@@ -443,6 +444,15 @@
    "status": "pooled",
    "switch": "NO_PILL_PASSIVES",
    "phase2": "天启篇不挂这 4 个被动的开战状态（XActor.battle_start_state_tags 跳过）；物品下架是期三"
+  },
+  {
+   "id": "breaker.zhanfeng",
+   "name": "斩风新增攻击段的伤害比例",
+   "ref": "D469",
+   "fields": ["finalMultiplier"],
+   "status": "allowed",
+   "pool": "底数",
+   "note": "装备攻次确实增加时，仅新增一段乘 0.5"
   },
   {
    "id": "qiyin_derived",

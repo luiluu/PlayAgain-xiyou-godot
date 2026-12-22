@@ -1,0 +1,12 @@
+等槽：T838 斩风R1甚尔_2桩改前 已等 60 秒（占 1 槽，共用上限 4）
+等槽：T838 斩风R1甚尔_2桩改前 已等 120 秒（占 1 槽，共用上限 4）
+等槽：T838 斩风R1甚尔_2桩改前 已等 180 秒（占 1 槽，共用上限 4）
+等槽：T838 斩风R1甚尔_2桩改前 已等 241 秒（占 1 槽，共用上限 4）
+等槽：T838 斩风R1甚尔_2桩改前 已等 301 秒（占 1 槽，共用上限 4）
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+T838|off
+VP_TEST_MODE|entry=t773_breaker_bench|real=false|isolated=false
+T687W|zhanfeng|171 爹咪|无规则|seal|med=0.874|min=0.792|max=0.889|acts=15/13/14|seeds=0.889/0.874/0.792
+T687W_DPT|zhanfeng|171||normal=232647/216066/237955
+T687W_DONE

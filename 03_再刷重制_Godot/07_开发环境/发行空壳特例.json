@@ -137,6 +137,7 @@
     "XTianqiWeaponAbsorb.slot_error": "T846：alien_workshop.gd 的 _absorb_section／_absorb 才调，两处都只在 XTianqiWeaponAbsorb.on 为真时才有入口，空壳 on() 恒 false，走不到；真脚本能动时本来就返回 \"\"",
     "XTianqiWeaponAbsorb.error_of": "T846：alien_workshop.gd 的 _absorb_section／_absorb 才调，两处都只在 XTianqiWeaponAbsorb.on 为真时才有入口，空壳 on() 恒 false，走不到；真脚本能换时本来就返回 \"\"",
     "XTianqiWeaponAbsorb.absorb": "T846：alien_workshop.gd 的 _absorb_section／_absorb 才调，两处都只在 XTianqiWeaponAbsorb.on 为真时才有入口，空壳 on() 恒 false，走不到；返回值只看有没有 error，空表＝没报错、也没动任何装备",
+    "XTianqiBreaker.extra_hit": "T838 R1：XBattleLogic.apply 开头认「斩风多打的那一段」，空字典＝不是；真脚本在西游档也恒返回 {}（_extra_seg 恒 0），只有天启篇 is_extra_hit 读它",
     "XTianqiBrand.cost_names": "T121：只在 guide.detail_rows 的天启篇分支（_tianqi_status_on 为真）且 XTianqiBrand.status_rows 非空时调；发行里天启篇关着、status_rows 空壳返回 []，走不到；即便走到，空表只显示「无」",
     "XTianqiNature.line_of": "T482：只给图鉴、状态页画「角色属性」一行用；真脚本在西游档本身也返回 \"\"（ui_on 为假），空壳返回 \"\" 与它一致，界面见空串就不画",
     "XTianqiNature.split_line": "T482 返修 R2：只在 line_of／line_of_actor_id 返回非空串（天启篇）时才调去拆标签和值；空壳这两个恒返回 \"\"，调用处先判 != \"\"，走不到",

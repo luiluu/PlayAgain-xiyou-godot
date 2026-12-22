@@ -1,0 +1,2 @@
+new3_A3536	五档_新池/jinran_A3536	res://tests/virtual_player/t687_recount_bench.tscn	--templates=A	--floors=35,36	--teams=3	--seeds=1,2,3	--max-turns=35	--modes=jinran	--out-dir={DIR}	--tag=A
+new3_B	五档_新池/jinran_B	res://tests/virtual_player/t687_recount_bench.tscn	--templates=B	--floors=31,32,33,34,35,36	--teams=3	--seeds=1,2,3	--max-turns=25	--modes=jinran	--out-dir={DIR}	--tag=B

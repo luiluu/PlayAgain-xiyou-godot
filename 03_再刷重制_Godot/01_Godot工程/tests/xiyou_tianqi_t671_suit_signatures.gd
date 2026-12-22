@@ -229,7 +229,6 @@ func _run() -> void:
 	b.read_touch()
 	_check("xiyou_zero_change", xy_pass and is_equal_approx(xy_on_dmg, xy_off_dmg), [xy_pass, xy_on_dmg, xy_off_dmg])
 
-	XTianqiLedger.CAP_NINE = true
 	var passed := results.filter(func(r): return r.passed).size()
 	for r in results:
 		if not r.passed:

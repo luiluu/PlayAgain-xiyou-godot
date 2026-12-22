@@ -3020,6 +3020,7 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 		var times := XLiuying.repeats(u, skill, XYunshang.repeats(u, skill, XYomiJingliu.begin_action(u, skill, XRaven.repeats(u, skill, passive_repeats(u, skill, attack_repeats(u, skill, 1))))))
 		times = XTianqiQiyinEffects.repeats(self, u, skill, times)  # dsPassiveSkill 被动 atkk／AgainUse 在渡鸦里层（passive_repeats；天启篇只读改写稿写的再释放）。天启篇战流派攻击次数 +1。黄泉 numRepeats 包装（也开始新行动）；渡鸦包装在里层、云裳双针 ×2 在外层
 		times = XTianqiRunewordSigs.cap_repeats(u, skill, times)  # T680（次段管控）：破晓拔剑全体普攻严格 1 段
+		var extra_segs := XTianqiBreaker.extra_segs(u, skill, times)  # T838 R1：每个目标最后几段是斩风多打的
 		var list := []
 		var guided := _guided_targets(u, skill, chosen, forcing)
 		XTianqiSkills.set_main(self, u, skill, chosen, guided)  # T642 天启篇全体招主副分算：定主目标（不分主副的招不做事）
@@ -3039,6 +3040,9 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 		XTianqiBreaker.note_exec(self, u, skill, times, guided, true)  # T773 R1：同步真实直接段数（贯岳）、出手目标（连珠弩）与首次攻击穿防消费（开膛斧）
 		var lotus_seq := _lotus_hp(skill, list)
 		var seq := XActionSequence.create(self, u, skill, list)
+		if list.size() == guided.size() * maxi(1, times):  # 甚尔主技能把目标收成一个、自己排段，由 XToji.effects 标
+			seq.per_target = maxi(1, times)
+			seq.extra_segs = extra_segs
 		seq.forcing = forcing
 		if stream_root:
 			seq.stream = _stream  # T225：根序列每条 ACTION EFFECT 前停下，画面演到再算
@@ -3050,6 +3054,7 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 	repeats = XTianqiQiyinEffects.repeats(self, u, skill, repeats)  # 天启篇战流派攻击次数 +1。黄泉 numRepeats 包装；渡鸦冥羽连葬在里层；流萤（新源第 34 个）在云裳外层
 	repeats = XTianqiFukong.repeats(u, skill, repeats)  # 天启篇芙空异化路（T649）：脉动中翼刃连刺 5 段
 	repeats = XTianqiRunewordSigs.cap_repeats(u, skill, repeats)  # T680（次段管控）：破晓拔剑全体普攻严格 1 段
+	var extra_n := XTianqiBreaker.extra_segs(u, skill, repeats)  # T838 R1：每个目标最后几段是斩风多打的
 	var targets := _guided_targets(u, skill, chosen, forcing)
 	XTianqiSkills.set_main(self, u, skill, chosen, targets)  # T642：同上
 	XSmartAI.note_revive(self, u, skill, targets)  # O-628（T331）：同上
@@ -3080,7 +3085,10 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 				seg = nt
 			if u.is_dead():
 				break
+			var prev_seg := _extra_seg
+			_extra_seg = int(skill.get("id", 0)) if i >= maxi(1, repeats) - extra_n else 0
 			logs.append_array(mark_views(_invoke(u, skill, seg)))
+			_extra_seg = prev_seg
 			XFleeSpirit.check_after_step(self)
 			if XFleeSpirit.has_fled(self):
 				break
@@ -3372,6 +3380,9 @@ var _substituting: XBattler = null
 ## T773 R1：_invoke_normal 正在打的目标；这一次 apply 是不是主动那一招的直接命中（null＝不在 apply 里，或西游档）。XTianqiBreaker 读
 var _direct_target: XBattler = null
 var _hit_direct = null
+## T838 R1 斩风半伤：出手处正在打的这一段是武器多打的时＝技能号，否则 0；_extra_hit＝这一次 apply 就是那一段（XTianqiBreaker.extra_hit）
+var _extra_seg := 0
+var _extra_hit := {}
 
 
 func is_substituting(b: XBattler) -> bool:
@@ -3755,6 +3766,8 @@ func apply(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 	var blocked := [false]
 	var prev_hit = _hit_direct
 	_hit_direct = XTianqiBreaker.hit_direct(self, u, skill, t)  # T773 R1：直接命中来源（斩风、指虎认它）
+	var prev_extra := _extra_hit
+	_extra_hit = XTianqiBreaker.extra_hit(self, u, skill, t, prev_hit)  # T838 R1：斩风多打的那一段（半伤）
 	var r: Dictionary = XGuyu.apply(self, u, skill, t, func() -> Dictionary:
 		# 心钢 Game_Action.apply 包装（在谷雨之内，谷雨已置行动执行标记）：巨人吞噬没放成或已结算过，整次不生效（审查第 29 期 P3-2）
 		if XHeartsteel.blocks_apply(u, skill):
@@ -3764,6 +3777,7 @@ func apply(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 	if not frame.is_empty():
 		_stale_frames.erase(frame)
 		states_before = frame.before
+	_extra_hit = prev_extra
 	if blocked[0]:
 		_hit_direct = prev_hit
 		return r  # 心钢拦下：里层的奈叶、心钢记账都不跑

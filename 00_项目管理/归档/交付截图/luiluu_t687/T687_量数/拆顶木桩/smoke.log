@@ -1,0 +1,7 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+VP_TEST_MODE|entry=t773_breaker_bench|real=false|isolated=false
+T687FULL|180|uncap=[82125.25]|cap=[82125.25]|acts=[12]
+T687FULL|181|uncap=[77345.0]|cap=[77345.0]|acts=[12]
+T687FULL|182|uncap=[78773.8333333333]|cap=[78773.8333333333]|acts=[12]
+T687FULL_DONE

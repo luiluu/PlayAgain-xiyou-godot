@@ -1143,6 +1143,8 @@ func _p7() -> void:
 	# 二十指宿傩打看破三层的目标：解转次元斩、三段跳数，每段 finalMultiplier＝段倍率÷解卡上 4；TUNE_D209 关掉照 D208 两段，再关 TUNE_D208 照一段 9／11
 	# T496：下面这段查 D208／D209 两层自己的数，先关 D287（三段收拢覆盖层）与 T643，查完再开、另查 p7_d287_table
 	var d287_on := XTianqiBase.TUNE_D287
+	var t838b_was := XTianqiBase.TUNE_T838B
+	XTianqiBase.TUNE_T838B = false  # 下面都是历史调校回归，T838 的钟离生命项、谷雨储备终结 3% 由 xiyou_tianqi_t838_retune 量
 	var t643_on := XTianqiBase.TUNE_T643
 	var t783_on := XTianqiBase.TUNE_T783
 	XTianqiBase.TUNE_D287 = false
@@ -1365,6 +1367,7 @@ func _p7() -> void:
 	tlg.end_battle(0)
 	_t645_zhongli_hits()
 	XTianqiBase.TUNE_T645 = t645_was
+	XTianqiBase.TUNE_T838B = t838b_was
 	XTianqiBase.TUNE_T783 = t783_on
 	XTianqiBase.PHASE4 = p4_was
 	XTianqiSkills.reload_table()

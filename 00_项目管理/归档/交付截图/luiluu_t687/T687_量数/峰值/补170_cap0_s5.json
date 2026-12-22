@@ -1,0 +1,365 @@
+{
+ "brand_max_bonus": 0.5,
+ "brand_pct": 75.0,
+ "build": "full",
+ "cap_nine": false,
+ "caps": {
+  "弱者": 8.0,
+  "强者": 11.0,
+  "超强者": 4.4
+ },
+ "def": 8200.0,
+ "fabao_level": 99,
+ "gear_level": 80,
+ "hits": 20,
+ "k": 0.5,
+ "level": 81,
+ "mastery_max_level_seen": 8,
+ "metric": "cast_total",
+ "missing": [],
+ "rows": [
+  {
+   "actor": 170,
+   "atk": 14474.0,
+   "battle_tier": "强者",
+   "brand_mult": 1.375,
+   "build": {
+    "equips": [
+     "【真印】止戈",
+     "三环剑",
+     "【真印】阴府随行·头",
+     "【真印】阴府随行·甲",
+     "【真印】阴府随行·裤",
+     "阴府随行·手",
+     "阴府随行·鞋",
+     "阴府随行·腰",
+     "邪龙饰物",
+     "苍苍白骨",
+     "",
+     "",
+     "月魄剑匣",
+     "",
+     "",
+     "嘶风逐日驹",
+     "",
+     "",
+     ""
+    ],
+    "secrets": [
+     488,
+     489,
+     2473,
+     2480,
+     6139,
+     6159
+    ],
+    "trumpet": [
+     2
+    ]
+   },
+   "cond_fac": 1.0,
+   "forced": true,
+   "input_name": "寒川映月",
+   "input_skill": 10192,
+   "ledger_violations": 0,
+   "lianyu": {
+    "cast_peaks": [
+     {
+      "actor": 170,
+      "atk": 14474.0,
+      "cond_fac": 1.0,
+      "input_name": "落霜剑",
+      "input_skill": 10187,
+      "mat": 2414.0,
+      "mhp": 915770.0,
+      "peak": 292268,
+      "peak_base": 292268,
+      "peak_single": 292268,
+      "segments": [
+       292268.0
+      ],
+      "segs_base": 1,
+      "skill": 10187,
+      "skill_name": "落霜剑",
+      "variance": 0
+     },
+     {
+      "actor": 170,
+      "atk": 14474.0,
+      "cond_fac": 1.0,
+      "input_name": "断月剑",
+      "input_skill": 10189,
+      "mat": 2414.0,
+      "mhp": 915770.0,
+      "peak": 367306,
+      "peak_base": 367306,
+      "peak_single": 183653,
+      "segments": [
+       183653.0,
+       183653.0
+      ],
+      "segs_base": 2,
+      "skill": 10189,
+      "skill_name": "断月剑",
+      "variance": 0
+     },
+     {
+      "actor": 170,
+      "atk": 14474.0,
+      "cond_fac": 1.0,
+      "input_name": "无罅飞光",
+      "input_skill": 10191,
+      "mat": 2414.0,
+      "mhp": 915770.0,
+      "peak": 367306,
+      "peak_base": 367306,
+      "peak_single": 183653,
+      "segments": [
+       183653.0,
+       183653.0
+      ],
+      "segs_base": 2,
+      "skill": 10191,
+      "skill_name": "无罅飞光",
+      "variance": 0
+     },
+     {
+      "actor": 170,
+      "atk": 14474.0,
+      "cond_fac": 1.0,
+      "input_name": "昙华生灭",
+      "input_skill": 10193,
+      "mat": 2414.0,
+      "mhp": 915770.0,
+      "peak": 618157,
+      "peak_base": 618157,
+      "peak_single": 618157,
+      "segments": [
+       618157.0
+      ],
+      "segs_base": 1,
+      "skill": 10193,
+      "skill_name": "昙华生灭",
+      "variance": 0
+     }
+    ],
+    "forced_diagnostics": [],
+    "forced_main": [
+     {
+      "actor": 170,
+      "atk": 14474.0,
+      "cond_fac": 1.0,
+      "forced": true,
+      "input_name": "霜痕尽裂",
+      "input_skill": 10188,
+      "mat": 2414.0,
+      "mhp": 915770.0,
+      "peak": 651816,
+      "peak_base": 651816,
+      "peak_single": 217272,
+      "segments": [
+       217272.0,
+       217272.0,
+       217272.0
+      ],
+      "segs_base": 3,
+      "skill": 10188,
+      "skill_name": "霜痕尽裂",
+      "variance": 0
+     },
+     {
+      "actor": 170,
+      "atk": 14474.0,
+      "cond_fac": 1.0,
+      "forced": true,
+      "input_name": "碎月穿霜",
+      "input_skill": 10190,
+      "mat": 2414.0,
+      "mhp": 915770.0,
+      "peak": 543180,
+      "peak_base": 543180,
+      "peak_single": 108636,
+      "segments": [
+       108636.0,
+       108636.0,
+       108636.0,
+       108636.0,
+       108636.0
+      ],
+      "segs_base": 5,
+      "skill": 10190,
+      "skill_name": "碎月穿霜",
+      "variance": 0
+     },
+     {
+      "actor": 170,
+      "atk": 14474.0,
+      "cond_fac": 1.0,
+      "forced": true,
+      "input_name": "寒川映月",
+      "input_skill": 10192,
+      "mat": 2414.0,
+      "mhp": 915770.0,
+      "peak": 760452,
+      "peak_base": 760452,
+      "peak_single": 108636,
+      "segments": [
+       108636.0,
+       108636.0,
+       108636.0,
+       108636.0,
+       108636.0,
+       108636.0,
+       108636.0
+      ],
+      "segs_base": 7,
+      "skill": 10192,
+      "skill_name": "寒川映月",
+      "variance": 0
+     }
+    ],
+    "gear": [
+     {
+      "actor": 170,
+      "etype": 1,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】止戈",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 170,
+      "etype": 2,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "三环剑",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     },
+     {
+      "actor": 170,
+      "etype": 3,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·头",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 170,
+      "etype": 4,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·甲",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 170,
+      "etype": 5,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "【真印】阴府随行·裤",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": true
+     },
+     {
+      "actor": 170,
+      "etype": 6,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·手",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 170,
+      "etype": 7,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·鞋",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 170,
+      "etype": 8,
+      "grade": 6,
+      "grade_name": "神话",
+      "name": "阴府随行·腰",
+      "qiyin": true,
+      "req_level": 80,
+      "true_seal": false
+     },
+     {
+      "actor": 170,
+      "etype": 9,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "邪龙饰物",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     },
+     {
+      "actor": 170,
+      "etype": 10,
+      "grade": 5,
+      "grade_name": "不朽",
+      "name": "苍苍白骨",
+      "qiyin": false,
+      "req_level": 70,
+      "true_seal": false
+     }
+    ],
+    "mastery": 8,
+    "mastery_cap": 10,
+    "race_rank": 5,
+    "secret_limit": 6,
+    "skill_learned": true
+   },
+   "lottery_count": 0,
+   "mat": 2414.0,
+   "mhp": 915770.0,
+   "peak": 760452,
+   "peak_base": 760452,
+   "peak_single": 108636,
+   "segments": [
+    108636.0,
+    108636.0,
+    108636.0,
+    108636.0,
+    108636.0,
+    108636.0,
+    108636.0
+   ],
+   "segs_base": 7,
+   "skill": 10192,
+   "skill_name": "寒川映月",
+   "tier": "强者",
+   "variance": 0
+  }
+ ],
+ "t488_proposal": false,
+ "tiers": {
+  "强者": {
+   "max": 760452.0,
+   "max_brand": 760452.0,
+   "median": 760452.0,
+   "n": 1
+  }
+ },
+ "trade_all": false,
+ "tune_d189": true,
+ "tune_d198": true,
+ "tune_d208": true,
+ "tune_d209": true
+}

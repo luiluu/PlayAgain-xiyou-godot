@@ -1,0 +1,2 @@
+斩风	武器/定稿斩风	res://tests/virtual_player/t687_weapon_bench.tscn	--key=zhanfeng	--rules=none	--kinds=seal	--seeds=3	--force-all-tiers
+斩风改前	武器/定稿斩风改前	res://tests/virtual_player/t687_weapon_bench.tscn	--key=zhanfeng	--rules=none	--kinds=seal	--seeds=3	--force-all-tiers	--t838=0

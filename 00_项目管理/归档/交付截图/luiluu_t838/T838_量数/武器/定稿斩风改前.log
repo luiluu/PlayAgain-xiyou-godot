@@ -1,0 +1,9 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+T838|off
+VP_TEST_MODE|entry=t773_breaker_bench|real=false|isolated=false
+T687W|zhanfeng|150 封弊剑士|无规则|seal|med=1.514|min=1.320|max=1.526|acts=24/24/24|seeds=1.514/1.32/1.526
+T687W_DPT|zhanfeng|150||normal=101480/98326/89484
+T687W|zhanfeng|70 日月灯芯|无规则|seal|med=1.624|min=1.503|max=1.874|acts=12/12/12|seeds=1.624/1.503/1.874
+T687W_DPT|zhanfeng|70||normal=45411/40219/31926
+T687W_DONE
