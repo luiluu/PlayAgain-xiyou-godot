@@ -63,9 +63,13 @@
 | 28 层重复事件战第一次复跑 | 170.00 墙钟秒时仍在第 13 回合，首领剩 53.65% 生命。该样本是击杀耗时下界。 |
 | 28 层重复事件战长窗复跑 | 同队同种子完成击杀和结算，用时 420.78 游戏秒、425.86 墙钟秒。一场折算约 8.56 胜场／游戏小时；这支队伍在该样本中没有靠重复事件战提速。 |
 
+击杀计时使用 `hangup_rate_probe`，参数为 `--trained --jinran --diff=zhengdao --map=145 --x=21 --y=12 --floor=28 --level=80 --event_repeats=1 --event_limit=680 --seed=20261212`。
+
 ## 本机验证
 
 - `tianqi_jinran_t839` 33/33，`tianqi_jinran` 52/52，`tianqi_jinran_bind` 65/65，`tianqi_jinran_material` 21/21，`tianqi_jinran_ui` 205/205，`xiyou_tianqi_actor_book_head` 51/51。
 - `发行空壳.py check` 通过，120 脚本、1,319 函数。天启篇数据校验全部通过。
-- `检查.sh --affected main` 在本机按分叉点选测，单 Godot 槽执行。首轮补齐旧专项的裸装和界面前提，并固定受圣诞活动日期影响的旧参照。第二轮 68 个场景中 67 个通过，挖宝专项发现旧提示断言遗漏多件奖励的数量，已按实际入包数量更新并开始末轮复验。
+- `检查.sh --affected main` 在本机按分叉点选测，单 Godot 槽执行。旧专项补齐裸装和界面前提，并固定受圣诞活动日期影响的旧参照。挖宝专项按实际入包数量检查提示，验证了异源多件奖励。末轮 Godot 选测 68/68，沿用 67 个可复用结果，挖宝专项实跑 233/233。
+- 末轮检查命令的日志在工具回归末段中断，按原清单补跑了余项。角色同步提速 27/27，事件探针分段 53/53。选测工具整组 149/150，唯一失败来自单槽环境污染了默认并发夹具，隔离后默认值及显式槽位两个用例复跑 2/2。发行空壳工具的旧断言修为精确要求透传西游品质，整组复跑 29/29。各项通过结果分段记录，末轮命令未取得整条成功退出记录。
+- 本机证据保存在 `/tmp/t839-run/`，选测用 `affected-dec22.log`，补跑用 `selection-completion.log`、`selection-jobs-fixed.log`、`role-sync-completion.log`、`event-split-completion.log`、`stub-regression-fixed.log`，击杀数据用 `t839-event-victory.json`。
 - 按续做边界使用本机选测。五档全量和跨车道合批结果待 T826、T838，独立交叉核查待后续。
