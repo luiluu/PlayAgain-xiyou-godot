@@ -43,7 +43,7 @@ extends RefCounted
 ## 回退（O-403）：`SEED_FROM_SAVE`／`PITY_RESET_ON_SURE`（O-429，返修）关掉回旧写法；`AUTO_SELL = false` 屏蔽掉落照原版丢；`NO_FEED_BOUGHT = false` 商店货也能喂；`GUARDIAN_ORB = false` 关守层者神秘珠；`XTianqiDrop.ENABLED = false` 整个关；`GENERIC`／`BONUS`／`DIFFICULTY`／`SIGNATURE` 各关一项。
 
 ##
-## T830-C1 概率底座（掉率重设计 v1.0，D464～D467；优化号 O-待定）：只对启封档。
+## T830-C1 概率底座（掉率重设计 v1.0，D464～D467；优化号 O-744，通用池与部位 O-745，显示／抽取／保底 O-746）：只对启封档。
 ## - 全队加成改 v10.bonus（k＝155、有效加成封顶 95%），难度掉落倍率改 v10.diff_mult，和金钱的 scaling.reward 脱钩；
 ## - 倍率按行取（row_mults）：材料和道具（kind 1）整条走旧曲线 × 旧难度倍率，装备走新曲线 × 新难度倍率；
 ## - 原表 ≤ v10.item_no_floor_max（0.05%）的材料不再垫到 item_floor；
