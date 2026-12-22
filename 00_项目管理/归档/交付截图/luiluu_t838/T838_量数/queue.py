@@ -19,7 +19,7 @@ bad += [(j[0], "--force-all-tiers") for j in jobs
 if bad:
     sys.exit("参数不齐，不跑：" + "；".join("%s 缺 %s" % b for b in bad))
 def godots():
-    out = subprocess.run(["pgrep", "-f", "MacOS/Godot --headless"], capture_output=True, text=True).stdout.split()
+    out = subprocess.run(["pgrep", "-f", "MacOS/Godot --headless"], capture_output=True, text=True).stdout.split()  # 门禁豁免：pgrep 只数进程，不起 Godot
     return len(out)
 running = {}
 pending = [j for j in jobs if not (here / (j[1] + ".done")).exists()]
