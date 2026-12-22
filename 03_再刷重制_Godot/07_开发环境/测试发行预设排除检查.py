@@ -207,6 +207,15 @@ class ReleaseGateTests(unittest.TestCase):
         self.assertFalse(P.judge_run('x', 0, run_out([TITLE], done=None))[0])
         self.assertFalse(P.judge_run('x', 139, run_out([MAP]))[0])
 
+    def test_judge_t846_stub_compile_failure(self):
+        """T846 实录：空壳编译不过的包，按完键一直停在标题、退出码 0。有错误行要拦；就算一行错误都没打，没进地图也要拦。"""
+        stuck = run_out([TITLE] * 6, done=TITLE)
+        for extra in ('SCRIPT ERROR: Parse Error: Cannot get index "0" from "[]".\n', ''):
+            for load in (False, True):
+                ok, note = P.judge_run('x', 0, extra + stuck, first_not_map=load)
+                self.assertFalse(ok)
+                self.assertIn('没进地图', note)
+
     def test_judge_load_must_not_start_new_game(self):
         ok, note = P.judge_run('读旧档', 0, run_out([MAP, MAP]), first_not_map=True)
         self.assertFalse(ok)
