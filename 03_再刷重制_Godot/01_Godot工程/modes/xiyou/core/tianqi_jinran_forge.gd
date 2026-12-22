@@ -5,7 +5,7 @@ extends RefCounted
 ## 「看看法宝」（铁匠原来的店）／「旭日之心升阶」／「离开」。强化件不上架。
 ## 升阶＝一次提交：查条件（启封且浸染开着、打过 floor 层、本命是 from 底本且在身上或背包、异源够）→ 按来源键生成 to →
 ## 法宝等级与经验照抄、宝珠按原孔位镶到新件、出售锁定照旧 → XTianqiJinran.move_to 整份搬本命（品阶、残留、词条、待选、洗痕都在 jinran 里一起搬）→ 原来穿着就换上新件 →
-## 装不下的宝珠退回背包 → 扣异源并拿掉旧件。新件的孔按自己的来源键定，可能比旧件少或孔型不同，所以会有退回。西游档、开关关时 intercepts 为假，铁匠照原样。
+## 扣异源并拿掉旧件。孔数取旧件和新件里多的那个（不超过部位上限），宝珠正常都跟得过去；旧件孔数超过上限这类异常档，多出来的宝珠退回背包。西游档、开关关时 intercepts 为假，铁匠照原样。
 
 const MAP := 132
 const EVENT_ID := 12
@@ -86,10 +86,18 @@ static func check(s: XState, actor_id: int) -> Dictionary:
 	return {}
 
 
+## 新件的孔比旧件少时照旧件补齐，不超过这个部位的上限
+static func _carry_slots(old: Dictionary, neu: Dictionary) -> void:
+	XOrbs.ensure(neu)
+	var had := XOrbs.slots(old)
+	for i in range(XOrbs.slots(neu).size(), mini(had.size(), XOrbs.max_sockets(neu))):
+		neu.augmentSlots.append(had[i])
+	XOrbs.ensure(neu)
+
+
 ## 旧件的宝珠按原孔位镶到新件（孔还在、孔型相同、能镶），返回装不下的宝珠 {物品号: 件数}。只写新件，旧件和背包都不动，升阶失败时丢掉新件即可
 static func _carry_gems(old: Dictionary, neu: Dictionary) -> Dictionary:
 	var back := {}
-	XOrbs.ensure(neu)
 	for i in (old.get("augmentSlotItems", []) as Array).size():
 		var gem := XOrbs.gem_in_slot(old, i)
 		if gem.is_empty():
@@ -120,6 +128,7 @@ static func upgrade(s: XState, actor_id: int) -> Dictionary:
 		if old.has(k):
 			neu[k] = old[k]
 	# 宝珠先镶好再换装：换上时生命、法力上限不会先掉一截
+	_carry_slots(old, neu)
 	var back := _carry_gems(old, neu)
 	for id in back:
 		if s.item_gain_blocked(id) or XOrbs.free_space(s, id) < int(back[id]):
@@ -174,7 +183,7 @@ static func run(host, s: XState, e) -> void:
 	if not bad.is_empty():
 		await host.show_text(str(FACE[0]), int(FACE[1]), ["\\n<%s>%s。" % [WHO, str(bad.error)]])
 		return
-	var ask := ["\\n<%s>花 %d 个异源，升成%s。" % [WHO, int(r.cost), to_name], "品阶、词条、法宝等级和锁定都留着。", "宝珠跟着换过去，装不下的退回背包。"]
+	var ask := ["\\n<%s>花 %d 个异源，升成%s。" % [WHO, int(r.cost), to_name], "品阶、词条、法宝等级和锁定都留着。", "宝珠孔不会变少，宝珠跟着换过去。"]
 	var yes: int = await host.show_text_with_choices(str(FACE[0]), int(FACE[1]), ask, ["升阶", "算了"], 1)
 	if yes != 0:
 		return

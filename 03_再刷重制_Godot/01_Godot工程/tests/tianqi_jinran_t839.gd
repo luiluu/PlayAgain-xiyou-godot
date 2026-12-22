@@ -2,7 +2,7 @@ extends Node
 ## T839 法宝浸染打开总开关专项（D472，Kyo 12-17 稳档打开）：
 ## 1 默认开；2 西游档零改动；3 证道通关自选覆盖全开放名册，逐人验证本命入队。
 ## 4 旧启封档（开关关时存的）打开后读档不丢、不重复发、不顶掉玩家已穿的法宝，再关回去不坏档；
-## 7 升阶保住宝珠和出售锁定（返修）：逐个种子开档，凑够带孔的旧件，镶满真宝珠再升；新件上的加退回背包的，件数和种类不变；
+## 7 升阶保住宝珠和出售锁定（返修）：逐个种子开档，凑够带孔的旧件，镶满真宝珠再升；孔数取两件里多的，宝珠照原孔位全跟过去；孔数超上限的异常旧件，多的退回背包；
 ## 5 奈叶铁匠升阶 4572→4574（XTianqiJinranForge）：30 层／60 级／异源门槛，升后本命、品阶、词条、法宝等级保住，穿着就换上；强化件不上架。
 
 const J := preload("res://modes/xiyou/core/tianqi_jinran.gd")
@@ -378,6 +378,13 @@ func _fill_gems(s: XState, item: Dictionary) -> Array:
 	return _gems_on(item)
 
 
+func _over_slots(item: Dictionary) -> void:
+	item.augmentSlots = []
+	for i in XOrbs.max_sockets(item) + 1:
+		item.augmentSlots.append(XOrbs.socket_type(item))
+	XOrbs.ensure(item)
+
+
 func _forge_state(sd: int) -> XState:
 	var s := XTianqi.start_new_game(3, "jianxian", [108])
 	XTianqi.take_pending()
@@ -394,12 +401,11 @@ func _forge_state(sd: int) -> XState:
 
 func _forge_keeps_gems() -> void:
 	var seen := 0
-	var all_kept := 0
-	var some_back := 0
+	var padded := 0  # 新件自己的孔比旧件少、靠补齐的
+	var slot_bad := []
 	var lost := []
 	var lock_bad := []
 	var stat_bad := []
-	var back_seed := -1
 	for sd in range(1, 121):
 		var s := _forge_state(sd)
 		var old: Dictionary = J.bound_item(s, 108)
@@ -415,22 +421,21 @@ func _forge_keeps_gems() -> void:
 		var in_bag := {}
 		for id in gems:
 			in_bag[id] = s.item_count(id)
+		var held: Array = old.augmentSlotItems.duplicate()
 		var res := F.upgrade(s, 108)
 		var neu = J.bound_item(s, 108)
 		if not res.has("ok") or neu == null or int(neu.base) != 4574:
 			lost.append([sd, res])
 			continue
-		var on := _gems_on(neu)
-		var back := []
-		for id in in_bag:
-			for n in s.item_count(id) - int(in_bag[id]):
-				back.append(id)
-		var total := on + back
-		total.sort()
-		var want := gems.duplicate()
-		want.sort()
-		if total != want or int(res.gems_back) != back.size():
-			lost.append([sd, want, on, back])
+		if int(res.gems_back) != 0 or (neu.augmentSlotItems as Array).slice(0, held.size()) != held or in_bag.keys().any(func(id): return s.item_count(id) != int(in_bag[id])):
+			lost.append([sd, held, neu.augmentSlotItems, res.gems_back])
+		# 同一个种子新件自己掷出几个孔
+		var own := XOrbs.slots(J.make_for(_forge_state(sd), 108, 4574, "jinran|108|forge")).size()
+		var n := XOrbs.slots(neu).size()
+		if n != maxi(own, held.size()) or n > XOrbs.max_sockets(neu) or not range(n).all(func(i): return XOrbs.valid_slot(neu, i)):
+			slot_bad.append([sd, held.size(), own, n])
+		if own < held.size():
+			padded += 1
 		if XItemMarks.is_locked(s, neu) != locked:
 			lock_bad.append(sd)
 		# 镶上去的宝珠真生效：同一件干净新件照原孔位镶一遍，属性和特性一样
@@ -444,24 +449,19 @@ func _forge_keeps_gems() -> void:
 				XOrbs.install_to_slot(ref, g, i)
 		if [neu.get("params"), neu.get("traits"), neu.get("yep")] != [ref.get("params"), ref.get("traits"), ref.get("yep")]:
 			stat_bad.append(sd)
-		if back.is_empty():
-			all_kept += 1
-		else:
-			some_back += 1
-			if back_seed < 0:
-				back_seed = sd
-		if seen >= GEM_SAMPLES and all_kept > 0 and some_back > 0:
+		if seen >= GEM_SAMPLES and padded > 0:
 			break
-	print("T839_GEMS=", JSON.stringify({"seen": seen, "all_kept": all_kept, "some_back": some_back}))
-	_check("7_gem_samples", seen >= GEM_SAMPLES and all_kept > 0 and some_back > 0, [seen, all_kept, some_back])
+	print("T839_GEMS=", JSON.stringify({"seen": seen, "padded": padded}))
+	_check("7_gem_samples", seen >= GEM_SAMPLES and padded > 0 and padded < seen, [seen, padded])
+	_check("7_slots_not_fewer", slot_bad.is_empty(), slot_bad)
 	_check("7_gems_never_lost", lost.is_empty(), lost)
 	_check("7_lock_follows", lock_bad.is_empty(), lock_bad)
 	_check("7_gems_effective", stat_bad.is_empty(), stat_bad)
-	if back_seed < 0:
-		return
+	# 异常旧件：孔数比部位上限多一个。多出来那颗退回背包
 	# 要退回的宝珠背包放不下：不升，材料、旧件、宝珠、穿着都不动
-	var sf := _forge_state(back_seed)
+	var sf := _forge_state(1)
 	var of: Dictionary = J.bound_item(sf, 108)
+	_over_slots(of)
 	var gf := _fill_gems(sf, of)
 	for id in gf:
 		sf.gain_item(id, XOrbs.free_space(sf, id))
@@ -471,7 +471,8 @@ func _forge_keeps_gems() -> void:
 	_check("7_full_bag_refuses", rf.has("error") and is_same(J.bound_item(sf, 108), of) and _gems_on(of) == gf and _worn(sf, 108, of)
 		and sf.gear.size() == bag and _snapshot(_save(sf).get("items")) == before, rf)
 	# 走铁匠对话：确认话讲清宝珠和锁定，成了以后说退回几颗；存读后宝珠还在
-	var sd2 := _forge_state(back_seed)
+	var sd2 := _forge_state(1)
+	_over_slots(J.bound_item(sd2, 108))
 	var gd := _fill_gems(sd2, J.bound_item(sd2, 108))
 	var talk := ForgeDialog.new()
 	var ev := MVEvent.new()
@@ -480,8 +481,9 @@ func _forge_keeps_gems() -> void:
 	await XTianqiHall.run_host(talk, sd2, ev)
 	ev.free()
 	var says := func(w): return talk.text.any(func(l): return str(l).contains(w))
-	_check("7_dialog_tells", says.call("锁定都留着") and says.call("装不下的退回背包") and says.call("颗宝珠，退回背包了")
+	_check("7_dialog_tells", says.call("锁定都留着") and says.call("宝珠孔不会变少") and says.call("1 颗宝珠，退回背包了")
 		and talk.text.all(func(l): return str(l).count("\\n") <= 1), talk.text)
 	var on2 := _gems_on(J.bound_item(sd2, 108))
+	_check("7_over_cap_refunds_one", gd.size() == XOrbs.max_sockets(J.bound_item(sd2, 108)) + 1 and on2 == gd.slice(0, -1) and sd2.item_count(int(gd[-1])) == 1, [gd, on2])
 	var rl := _reload(_save(sd2))
 	_check("7_gems_after_reload", _gems_on(J.bound_item(rl, 108)) == on2 and gd.all(func(id): return rl.item_count(id) + on2.count(id) >= 1), [gd, on2])
