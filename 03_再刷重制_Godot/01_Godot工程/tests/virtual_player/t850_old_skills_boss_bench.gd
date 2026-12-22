@@ -5,12 +5,16 @@ extends "res://tests/virtual_player/t438_d271_benchmark.gd"
 
 const LEARN := {87: [5844, 5843, 5847, 5848, 5849, 5852, 5853, 5854], 91: [7470, 7480], 103: [7088, 7091], 58: [6140, 6132, 6128, 6129, 6130, 6131],
 	12: [2839, 2840], 88: [5889, 5890, 5882], 41: [3705, 3700, 2843], 42: [2841, 3700], 43: [3704, 3700], 44: [3701, 3700]}
+## --focus：拿掉同类的老主招，逼 AI 用改写的招（平时它多半挑旧招，看不出新招有没有离谱）；鼬直接按已觉醒摆
+const FOCUS_DROP := {12: [318], 41: [1153, 1154, 1155], 42: [1158, 1159], 88: [10725, 5888], 103: [7090, 10735], 91: [7465, 7466, 7467, 7472, 7473], 58: [2108, 2115, 10711]}
+const FOCUS_ADD := {91: [7481, 7471, 7476]}
 const MATES := [13, 127, 96]
 const ROLES := ["输出", "坦克", "辅助", "辅助"]
 var only: Array = []
 var bench_seeds: Array = [1, 2, 3]
 var bench_floors: Array = [28]
 var _teach: Array = []
+var focus := false
 
 
 class BenchLogic extends VPLogic:
@@ -72,6 +76,8 @@ func _ready() -> void:
 			out_path = a.substr(6)
 		elif a.begins_with("--only="):
 			only = Array(a.substr(7).split(",")).map(func(x): return int(x))
+		elif a == "--focus":
+			focus = true
 		elif a.begins_with("--seeds="):
 			bench_seeds = Array(a.substr(8).split(",")).map(func(x): return int(x))
 		elif a.begins_with("--floors="):
@@ -86,6 +92,11 @@ func _equip_actor(s: XState, a: XActor, tpl: String, diff: String, role: String,
 				a.learn_skill(int(sid))
 		if _teach.has(5882):
 			a.forget_skill(5877)
+		if focus:
+			for sid in FOCUS_ADD.get(int(a.actor_id), []):
+				a.learn_skill(sid)
+			for sid in FOCUS_DROP.get(int(a.actor_id), []):
+				a.forget_skill(sid)
 		if int(a.actor_id) == 58:
 			s.set_variable(375, 20)
 		a.param_mark_dirty()
@@ -106,7 +117,9 @@ func _run() -> void:
 		for aid in LEARN:
 			if not only.is_empty() and not only.has(aid):
 				continue
-			for learned in [true, false]:
+			if focus and not FOCUS_DROP.has(aid):
+				continue
+			for learned in ([true] if focus else [true, false]):
 				_teach = LEARN[aid] if learned else []
 				for sd in bench_seeds:
 					_reset_crown_file(tmp_crown)
