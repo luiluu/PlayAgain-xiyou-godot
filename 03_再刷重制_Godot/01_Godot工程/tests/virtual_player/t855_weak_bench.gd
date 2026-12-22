@@ -1,6 +1,6 @@
 extends "res://tests/virtual_player/t773_breaker_bench.gd"
 ## 【cc·T855】弱者专属词条批 1A 六人：戴和不戴的单人输出比（目标 95%～110%，最多 115%）。不是专项；单独跑：
-##   07_开发环境/godot --headless --audio-driver Dummy --path 01_Godot工程 -s res://tests/test_main_loop.gd res://tests/virtual_player/t855_weak_bench.tscn -- --keys=w34,w57 [--n=10] [--turns=12] [--ai] [--trace] [--set=w34.main_mpct:130]
+##   07_开发环境/godot --headless --audio-driver Dummy --path 01_Godot工程 -s res://tests/test_main_loop.gd res://tests/virtual_player/t855_weak_bench.tscn -- --keys=w34,w57 [--n=10] [--turns=12] [--ai] [--trace] [--tp=25] [--set=w34.main_mpct:130]
 ## 口径同 T687 武器台／T773（证道、75 级、31 层、12 回合、装备逐层掷到 30 层的中位一套、本人法宝）；同一个人、同一套装备、同一种子只切条目开关。
 ## 场景：dummy 单木桩；three 三木桩（敌方防御钉住、攻击压到 1）；guard 31 层守层者原样（防御、抗性、出手都是真的，只把血补满）。
 ## 选招：缺省按固定轮转（v0.6 逐人重算用的那套打法，戴和不戴同一套）；--ai 走智能选招。法力每回合补满，TP、冷却照真的。
@@ -9,7 +9,7 @@ const HEROES := {
 	"w34": {"id": 34, "learn": [1016, 1017, 5485], "rot": [1016, 1017, 1017, 1017]},
 	"w57": {"id": 57, "learn": [2118, 2121, 2124, 2125, 5311, 5313], "rot": [2118, 2118, [2125, 2124]]},
 	"w57b": {"key": "w57", "id": 57, "learn": [2118, 2121, 2124, 2125, 5311, 5313], "rot": [2118, 2118, 2118, 2118, [2125, 2124]]},
-	"w61": {"id": 61, "learn": [5525, 5526, 5522], "rot": [[5525, 5526], 5526, 5526]},
+	"w61": {"id": 61, "learn": [5515, 5516, 5517, 5518, 5519, 5520, 5522, 5523, 5524, 5525, 5526], "rot": [[5525, 5526], 5526, 5526]},
 	"w62": {"id": 62, "learn": [4506, 10713, 10715, 5448], "rot": [4506, 4506, 10715]},
 	"w73": {"id": 73, "learn": [2726, 2729, 2731, 2735, 5120, 5122], "rot": [2726, 2731, 2731, 2731, 2731, 2731]},
 	"w73b": {"key": "w73", "id": 73, "learn": [2726, 2729, 2731, 2735, 5120, 5122], "rot": [2726, 2729, [2735, 2729]]},
@@ -18,6 +18,7 @@ const HEROES := {
 var keys := []
 var ai := false
 var trace := false
+var tp_turn := 0.0  # --tp=N：每回合开始另补 N 点 TP（单人木桩不挨打，拿不到挨打和队友给的 TP）
 var n_seeds := 10
 var scenes := ["dummy", "three", "guard"]
 
@@ -28,6 +29,8 @@ func _ready() -> void:
 			keys = Array(a.substr(7).split(","))
 		elif a.begins_with("--scenes="):
 			scenes = Array(a.substr(9).split(","))
+		elif a.begins_with("--tp="):
+			tp_turn = float(a.substr(5))
 		elif a == "--trace":
 			trace = true
 		elif a.begins_with("--n="):
@@ -126,6 +129,7 @@ func _pair(h: Dictionary, hk: String, gear: Dictionary, sc: String, on: bool, sd
 			d.hp = d.mhp
 		a.hp = a.mhp
 		a.mp = a.mmp
+		a.tp = minf(100.0, a.tp + tp_turn)
 		lg.start_turn()
 		lg.take_turn_start_logs()
 		for _i in 40:
