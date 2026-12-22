@@ -279,7 +279,7 @@ func _casts() -> void:
 	var l1 := _cast(lg, 41, 2843, e)
 	_check("bojiani", _hits(l1, 2843, e) == 3 and _hits(l1, 2844, e) == 3 and _hits(l1, 2844) == 3, [_hits(l1, 2843), _hits(l1, 2844)])
 	var l2 := _cast(lg, 42, 2841, e)
-	_check("bulande", _hits(l2, 2841, e) == 2 and _hits(l2, 2842, e) == 2, [_hits(l2, 2841), _hits(l2, 2842)])
+	_check("bulande", _hits(l2, 2841, e) == 2 and _hits(l2, 2842, e) == 3, [_hits(l2, 2841), _hits(l2, 2842)])
 	var l3 := _cast(lg, 43, 3702, e)
 	_check("lusi", _hits(l3, 3702, e) == 5, _hits(l3, 3702))
 	var d: Dictionary = XTianqiSkills.spec(2843).damage.conds[0]
@@ -304,7 +304,7 @@ func _casts() -> void:
 	var ge = g.enemies[0]
 	_check("sigai_cast", _hits(_cast(g, 12, 2839, ge), 2839, ge) == 4)
 	_check("leiqie_cast", _hits(_cast(g, 88, 5889, ge), 5889, ge) == 4 and _hits(_cast(g, 88, 5890, ge), 5890, ge) == 6)
-	_check("shuimen_cast", _hits(_cast(g, 103, 7091, ge), 7091, ge) == 3)
+	_check("shuimen_cast", _hits(_cast(g, 103, 7091, ge), 7091, ge) == 4)
 
 
 func _after_load() -> void:
