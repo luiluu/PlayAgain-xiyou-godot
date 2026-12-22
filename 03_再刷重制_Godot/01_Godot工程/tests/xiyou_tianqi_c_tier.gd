@@ -185,7 +185,9 @@ func _zhengdao_team() -> void:
 	var nw: XState = C.build_state(team, {}, 3, 10, 0, 1, 0.0, false, "zhengdao")
 	_check("zhengdao.state_keeps_team", (ids.call(nw) as Array) == team, ids.call(nw))
 	_check("zhengdao.flag_difficulty", str(nw.flags["tianqi"]["difficulty"]) == "zhengdao")
-	var g: Dictionary = C.floor_gears(team, [3], 3, 1, 20261121, func(_f): return 10, "zhengdao")
+	# 合批 qifeng-1222a：每层 1 场改 8 场。1 场只掷十几件，本来就常有人空手（40 颗种子里旧规则 5 次、T833 后 8 次），
+	# 原断言靠固定种子碰巧成立，T833 改成先抽部位后随机结果换了就红；8 场时 40 颗种子没有人空手、每人至少 2 件
+	var g: Dictionary = C.floor_gears(team, [3], 3, 8, 20261121, func(_f): return 10, "zhengdao")
 	_check("zhengdao.floor_gears_has_floor", g.has(3), g.keys())
 	var all_have := g.has(3)
 	if all_have:
