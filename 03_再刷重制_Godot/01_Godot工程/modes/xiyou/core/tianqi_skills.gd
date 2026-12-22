@@ -551,7 +551,7 @@ static func sync_learn(a) -> void:
 ## 名单外的不读：原版留下的再释放（没改写的 7190、8039、8053 等，状态、原版装备）、改写说明没写的遗留标签（7457 精灵至血 32%，
 ## 设计稿已去掉、改写表漏了 note_remove；3232／4701 Boss 血脉）、atkk。改写稿是天启篇自己定的数，不按九线来源停
 ## （同 XTianqiLedger.nine_off_skill 放过改写技能）。技能卡没开（cards_on）时改写稿整份不生效，返回 0。
-const AGAIN_KEEP := [2071, 2356]
+const AGAIN_KEEP: Array[int] = []  # T826（D463）：2071 战神、2356 强攻战法已移除再释放并换成等价终伤
 
 
 static func again_use(a, item: Dictionary) -> int:
@@ -570,17 +570,22 @@ static func again_use(a, item: Dictionary) -> int:
 	return total
 
 
+static var _again_uncap := false
+
 ## 读再释放的改写来源：技能号（int）／装备键（"armor:底号"）→ true
 static func again_sources() -> Dictionary:
-	if _again.is_empty():
+	var uncap := XTianqiLedger.uncap_actions_on()
+	if _again.is_empty() or _again_uncap != uncap:
 		data()
+		_again_uncap = uncap
 		var out := {}
 		for id in _skills:
 			if _skills[id] is Dictionary and str(_skills[id].get("note_add", "")).contains("AgainUse"):
 				out[int(id)] = true
-		for id in AGAIN_KEEP:
-			if _skills.has(id):
-				out[int(id)] = true
+		if not uncap:
+			for id in AGAIN_KEEP:
+				if _skills.has(id):
+					out[int(id)] = true
 		for key in _gear:
 			if _gear[key] is Dictionary and str(_gear[key].get("note_add", "")).contains("AgainUse"):
 				out[str(key)] = true
@@ -1679,10 +1684,12 @@ static func mastery_damage(initial: float, level: int) -> float:
 
 # ---- 再动、追加行动 ----
 
-## 角色每回合的行动次数封顶：本来 1 次＋最多多 max_extra_actions 次
+## 角色每回合的行动次数封顶：T826 拆全局上限后仅夹在单人技术熔断阈值（20）；回退关时回到 1＋max_extra_actions
 static func cap_actions(b, n: int) -> int:
 	if not ACTION_CAP or not b is XActor or not on():
 		return n
+	if XTianqiLedger.uncap_actions_on():
+		return mini(n, XTianqiLedger.ACTION_CB_ACTOR)
 	return mini(n, 1 + int(rules().get("max_extra_actions", 1)))
 
 
@@ -1795,7 +1802,7 @@ static var MAIN_TARGETS_ONLY := true
 
 static func after_apply(logic, u, skill, t, r := {}) -> void:
 	_reflect(u, t, r)
-	if t == null or not logic.has_meta("xtqs"):
+	if t == null or not logic.has_meta("xtqs") or XTianqiLedger.is_recast(logic):
 		return
 	if GUARD and counter_depth == 0 and t is XActor and not (u is XActor) and float(r.get("hp", 0.0)) > 0.0 and not bool(r.get("missed", false)) and not bool(r.get("evaded", false)) \
 			and int(_fstore(logic).depth) == 0 and not bool(r.get("counter", false)):

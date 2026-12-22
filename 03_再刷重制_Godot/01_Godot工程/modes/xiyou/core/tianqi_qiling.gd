@@ -532,7 +532,7 @@ static func main_end(logic) -> void:
 
 ## apply 收尾：记本人伤害、溢出，发 hit。direct＝T773 的直接命中标记（null＝那边开关关着，不管）。溢出＝这一下最终扣的量（过完护盾、段底锁等）−打之前的血；嫁祸转走的不算
 static func after_apply(logic, u, skill: Dictionary, t, hp_before: float, r: Dictionary, direct = null) -> void:
-	if not on(logic):
+	if not on(logic) or XTianqiLedger.is_recast(logic):
 		return
 	for p in _store(logic).pending:
 		if p[0] == null:
@@ -605,6 +605,10 @@ static func on_die(logic, b) -> void:
 	if int(st.down.get(b, -1)) == life:
 		return
 	st.down[b] = life
+	if XTianqiLedger.is_recast(logic):
+		st.zero.erase(b)
+		st.down_by[b] = false
+		return  # T826 R1：再释放击倒保留倒地，但不触发器灵 down 追加效果（同时记 down 防 _sweep 补发）
 	var by := {}
 	if striking and is_same(_strike.get("t"), b):
 		by = _strike

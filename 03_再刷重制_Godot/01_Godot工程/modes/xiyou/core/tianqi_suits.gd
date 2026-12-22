@@ -797,6 +797,8 @@ static func _is_non_direct_context(logic) -> bool:
 		return true
 	if XTianqiWeaponRework.deriving or XTianqiQiling.striking or XLiuying.sub or XTianqiMiemiezi._in_derived or XToji.internal:
 		return true
+	if XTianqiLedger.is_recast(logic):
+		return true
 	if logic.has_meta("xaffix") and int((logic.get_meta("xaffix") as Dictionary).get("depth", 0)) > 0:
 		return true
 	if logic.has_meta("xtqs") and int((logic.get_meta("xtqs") as Dictionary).get("depth", 0)) > 0:
@@ -1077,6 +1079,8 @@ static func after_horseman_strike(logic, u, skill: Dictionary, t, r: Dictionary,
 static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 	if not _sig_active(logic) or u == null or t == null or skill.is_empty():
 		return
+	if XTianqiLedger.is_recast(logic):
+		return  # T826 R1：再释放窗口不触发套装击杀叠层与额外命中钩子
 	var st := _sig_store(logic)
 	if int(st.extra_depth) > 0:
 		return

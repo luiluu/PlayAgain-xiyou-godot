@@ -160,10 +160,12 @@ func _row(lg, u, tag: String) -> Dictionary:
 		"dead": lg.enemies.filter(func(e): return e.is_dead()).size(), "enemies": lg.enemies.size()}
 
 
-## 一、词条再释放打倒：主招不倒，收尾前把目标压到 1 血，再释放（17 条完美再释放＝102% 必中）打倒
-func _recast(on: bool) -> Dictionary:
+## 一、词条再释放打倒：回退（UNCAP_ACTIONS=false）保留 T240 旧追击计杀／斩获；T826（D463）开启时再释放不再触发再动
+func _recast(on: bool, uncap := false) -> Dictionary:
 	var prev_caps := XTianqiAffixBattle.CAPS_V16
+	var prev_uncap := XTianqiLedger.UNCAP_ACTIONS
 	XTianqiAffixBattle.CAPS_V16 = false
+	XTianqiLedger.UNCAP_ACTIONS = uncap
 	XTianqiQiyinEffects.FOLLOW_KILLS = on
 	var rc := []
 	for i in 17:
@@ -189,6 +191,7 @@ func _recast(on: bool) -> Dictionary:
 	lg.end_battle(0)
 	XTianqiQiyinEffects.FOLLOW_KILLS = true
 	XTianqiAffixBattle.CAPS_V16 = prev_caps
+	XTianqiLedger.UNCAP_ACTIONS = prev_uncap
 	return row
 
 
@@ -359,7 +362,9 @@ func _not_mine() -> Dictionary:
 ## 九、七印 ENABLED 关着：再释放打倒照样回词条斩获（窗口由词条 end_action 开）；词条 begin_action 清上一动的 last
 func _qiyin_off_harvest() -> void:
 	var prev_caps := XTianqiAffixBattle.CAPS_V16
+	var prev_uncap := XTianqiLedger.UNCAP_ACTIONS
 	XTianqiAffixBattle.CAPS_V16 = false
+	XTianqiLedger.UNCAP_ACTIONS = false
 	XTianqiQiyinEffects.ENABLED = false
 	var rc := []
 	for i in 17:
@@ -386,13 +391,16 @@ func _qiyin_off_harvest() -> void:
 	lg.end_battle(0)
 	XTianqiQiyinEffects.ENABLED = true
 	XTianqiAffixBattle.CAPS_V16 = prev_caps
+	XTianqiLedger.UNCAP_ACTIONS = prev_uncap
 
 
 func _run() -> void:
 	XTianqiQiyinEffects.ENABLED = true
-	var r_on := _recast(true)
-	var r_off := _recast(false)
+	var r_on := _recast(true, false)
+	var r_off := _recast(false, false)
+	var r_t826 := _recast(true, true)
 	table.append_array([r_on, r_off])
+	_check("recast_t826_no_extra_action", not bool(r_t826.again), r_t826)
 	_check("recast_fixture_main_not_kill", bool(r_on.main_alive) and bool(r_off.main_alive), [r_on, r_off])
 	_check("recast_kill_counts_on", int(r_on.dead) == 1 and int(r_on.kills) == 1 and int(r_on.rounds) == 1, r_on)
 	_check("recast_harvest_on", float(r_on.want) > 0.0 and is_equal_approx(float(r_on.mp), float(r_on.want)), r_on)

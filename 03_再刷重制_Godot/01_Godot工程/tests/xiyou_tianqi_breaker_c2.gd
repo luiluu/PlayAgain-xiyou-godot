@@ -727,12 +727,14 @@ func _xiyou_zero() -> void:
 # ---- R1 返修专项回归（7 条 P1 ＋ P2-1／P2-6，去掉修复必红） ----
 
 func _r1_p1_regressions() -> void:
-	# P1-1 贯岳：AgainUse 掷中 2 段不吃贯岳加伤/穿防；蓄势首招例外照吃
+	# P1-1 贯岳：AgainUse（passive_repeats 回退通路）掷中 2 段不吃贯岳加伤/穿防；蓄势首招例外照吃（T826 保留 5162 逆天难 5% AgainUse）
+	var prev_u_gy := XTianqiLedger.UNCAP_ACTIONS
+	XTianqiLedger.UNCAP_ACTIONS = false
 	var s := _state()
 	var a: XActor = s.members()[0]
 	var ally: XActor = s.members()[1]
 	_wear(s, a, "guanyue")
-	a.learn_skill(2071)  # 战神：战技 10% AgainUse
+	a.learn_skill(5162)  # T826：保留 5162 逆天难 5% AgainUseAll（原 2071 战神已换伤移除）
 	a.refresh_passive()
 	var lg := _fight(s)
 	lg.start_turn()
@@ -747,7 +749,7 @@ func _r1_p1_regressions() -> void:
 	var two_hit_no_bonus := true
 	var one_hit_has_bonus := false
 	var two_hit_detail := []
-	for _k in 80:
+	for _k in 200:
 		var logs := lg.act(a, single_sk, t)
 		var hits := logs.filter(func(x): return x is Dictionary and str(x.get("type", "")) == "hit" and is_same(x.get("user"), a) and not bool(x.get("breaker_derived", false)))
 		if hits.size() == 1:
@@ -769,7 +771,7 @@ func _r1_p1_regressions() -> void:
 	# 蓄势例外：防御后下回合首招即使 AgainUse 掷中 2 段，仍保留贯岳 +18% / 12% 穿防
 	var saw_poise_2hits := false
 	var poise_2hit_ok := false
-	for _k in 80:
+	for _k in 200:
 		lg.act(a, XDB.rec("Skills", XBattleLogic.GUARD_SKILL), a)
 		lg.end_turn()
 		lg.start_turn()
@@ -783,6 +785,7 @@ func _r1_p1_regressions() -> void:
 			break
 	_check("p1_1_guanyue_poise_2hits_keeps_bonus", saw_poise_2hits and poise_2hit_ok, [saw_poise_2hits, poise_2hit_ok])
 	B.finish(lg)
+	XTianqiLedger.UNCAP_ACTIONS = prev_u_gy
 
 	# P1-2 连珠弩：队友单体技未命中仍补射冷箭；伤害道具不触发
 	s = _state()

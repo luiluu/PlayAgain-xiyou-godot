@@ -1638,7 +1638,7 @@ static func _missing_hp_steps(hp: float, mhp: float, step_pct: int) -> int:
 
 ## XBattleLogic.apply 收尾：一段打完
 static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
-	if not on(logic.state) or deriving > 0:
+	if not on(logic.state) or deriving > 0 or XTianqiLedger.is_recast(logic):
 		return
 	var is_dmg := int(skill.get("damage", {}).get("type", 0)) in [1, 5]
 	if not is_dmg:

@@ -143,7 +143,7 @@ func _absorb() -> void:
 	var b: Array = T.candidates("base", "bingqi")
 	var sp: Array = T.candidates("special", "bingqi")
 	var lg: Array = T.candidates("legendary", "bingqi")
-	_check("pools", b.size() == 7 and sp.size() == 12 and lg.size() == 9, [b.size(), sp.size(), lg.size(), base.size()])
+	_check("pools", b.size() == 7 and sp.size() == 11 and lg.size() == 10, [b.size(), sp.size(), lg.size(), base.size()])
 	# ① 品质 → 次数
 	var got := []
 	for g in 7:

@@ -13,15 +13,9 @@ const Kit := preload("res://tests/lib/tq_save_kit.gd")
 var results: Array = []
 var kit: Kit
 
-## 22 处＋2 处：改写后的几率（armor:3670 是 5%）
+## T826（D463）：保留的 3 处再释放被动（全降到 5%：诸葛孔明 5162、阿语 5506、渡鸦 10137）
 const EXPECT := {
-	198: ["AgainUseAll", 10], 3593: ["AgainUseAll", 10], 826: ["AgainUseAll", 10], 5483: ["AgainUseAll", 10],
-	4924: ["AgainUseAll", 10], 2030: ["AgainUseMf", 10], 5477: ["AgainUseAll", 10], 6011: ["AgainUseAll", 10],
-	5522: ["AgainUseAll", 10], 5162: ["AgainUseAll", 10], 5506: ["AgainUseAll", 10], 2727: ["AgainUseMf", 10],
-	3751: ["AgainUseAll", 10], 3732: ["AgainUseMf", 10], 4948: ["AgainUseAll", 10], 7477: ["AgainUseAll", 10],
-	7054: ["AgainUseAll", 10], 7070: ["AgainUseAll", 10], 7046: ["AgainUseAll", 10], 10137: ["AgainUseMf", 10],
-	"armor:3670": ["AgainUseAll", 5], "weapon:2021": ["AgainUseAll", 10],
-	2071: ["AgainUseZj", 10], 2356: ["AgainUseZj", 10],
+	5162: ["AgainUseAll", 5], 5506: ["AgainUseAll", 5], 10137: ["AgainUseMf", 5],
 }
 const ATTACK := 1
 const WAR := 9  # 战技 stypeId 1
@@ -75,11 +69,15 @@ func _run() -> void:
 	seed(20261116)
 	XTianqiSkills.reload_table()
 	XTianqiSkills.CARDS = true
+	var prev_uncap := XTianqiLedger.UNCAP_ACTIONS
+	XTianqiLedger.UNCAP_ACTIONS = false  # 本专项先测 passive_repeats 回退通路；再切回 true 验 T826 统一收口
 	_table()
 	_each()
 	_scope()
 	_execute()
 	_seeded()
+	XTianqiLedger.UNCAP_ACTIONS = prev_uncap
+	_t826_unified()
 	XTianqiSkills.CARDS = false
 	XBattleLogic.TIANQI_AGAIN = true
 	kit.teardown()
@@ -99,7 +97,7 @@ func _table() -> void:
 	keys.sort()
 	var want := EXPECT.keys().map(func(k): return str(k))
 	want.sort()
-	_check("table_is_the_24", keys == want and keys.size() == 24, [keys.size(), keys])
+	_check("table_is_the_3_kept", keys == want and keys.size() == 3, [keys.size(), keys])
 	var bad := []
 	for k in EXPECT:
 		if k is int:
@@ -143,7 +141,7 @@ func _each() -> void:
 		var atk_n := L.passive_repeats(a, atk, 1)
 		if got != want or hit != 2 or miss != 1 or atk_n != (2 if tag == "AgainUseAll" else 1):
 			bad.append({"k": k, "got": got, "want": want, "hit": hit, "miss": miss, "atk": atk_n})
-	_check("each_of_24_rolls", bad.is_empty(), bad)
+	_check("each_of_3_rolls", bad.is_empty(), bad)
 
 
 # ---- 三、只认改写稿 ----
@@ -157,7 +155,7 @@ func _scope() -> void:
 		a.learn_skill(id)
 	a.refresh_passive()
 	_check("original_tags_not_read", XTianqiSkills.again_use(a, war) == 0 and L.passive_repeats(a, war, 1) == 1, L.passive_repeats(a, war, 1))
-	a.learn_skill(198)
+	a.learn_skill(5162)
 	a.refresh_passive()
 	_check("rework_tag_read", L.passive_repeats(a, war, 1) == 2)
 	_check("heartsteel_skipped", L.passive_repeats(a, XDB.rec("Skills", XHeartsteel.SKILL), 1) == 1 and L.passive_repeats(a, XDB.rec("Skills", XHeartsteel.LEV_SKILL), 1) == 1)
@@ -218,15 +216,15 @@ func _act(id: int, how, roll: float) -> Dictionary:
 func _execute() -> void:
 	var rows := {}
 	var ok := true
-	for c in [[198, "potion"], [826, ATTACK], [2030, MAGIC]]:
-		var on := _act(int(c[0]), c[1], 0.05)
+	for c in [[5162, "potion"], [5506, ATTACK], [10137, MAGIC]]:
+		var on := _act(int(c[0]), c[1], 0.02)
 		var off := _act(int(c[0]), c[1], 0.5)
 		rows[c[0]] = [on, off]
 		ok = ok and int(off.hits) >= 1 and int(on.hits) == 2 * int(off.hits) and on.budget_same and on.budget_on and on.prefilled
 	_check("execute_recasts_free_of_budget", ok, rows)
-	# 怨咒是魔法再释放：普攻不加
-	var war := _act(2030, ATTACK, 0.05)
-	var war_off := _act(2030, ATTACK, 0.5)
+	# 魂海刻度是魔法再释放：普攻不加
+	var war := _act(10137, ATTACK, 0.02)
+	var war_off := _act(10137, ATTACK, 0.5)
 	_check("execute_mf_not_on_attack", int(war.hits) == int(war_off.hits) and int(war.hits) >= 1, [war, war_off])
 
 
@@ -234,7 +232,7 @@ func _execute() -> void:
 func _seeded() -> void:
 	var s := _state()
 	var a := s.actor(int(s.battle_slots[0]))
-	a.learn_skill(198)
+	a.learn_skill(5162)
 	a.refresh_passive()
 	var L := RollLogic.new()
 	L.setup(2, s)
@@ -243,4 +241,17 @@ func _seeded() -> void:
 	for i in 400:
 		n += L.passive_repeats(a, war, 1) - 1
 	L.end_battle()
-	_check("seeded_rate_near_10pct", n >= 20 and n <= 60, n)
+	_check("seeded_rate_near_5pct", n >= 8 and n <= 36, n)
+
+
+# ---- 六、T826 开启时收口进 XTianqiAffixBattle.end_action，passive_repeats 不重复掷骰 ----
+func _t826_unified() -> void:
+	var s := _state()
+	var a := s.actor(int(s.battle_slots[0]))
+	a.learn_skill(5162)
+	a.refresh_passive()
+	var L := RollLogic.new()
+	L.roll = 0.0
+	var war := XDB.rec("Skills", WAR)
+	_check("t826_passive_repeats_no_dup", XTianqiSkills.again_use(a, war) == 5 and L.passive_repeats(a, war, 1) == 1,
+		[XTianqiSkills.again_use(a, war), L.passive_repeats(a, war, 1)])

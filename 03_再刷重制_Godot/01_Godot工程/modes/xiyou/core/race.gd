@@ -248,9 +248,10 @@ static func tianqi_effects(r: int, rank: int) -> Array:
 			]
 		2:  # 人
 			var h_pct := float(TIANQI_HUMAN_PCT[idx])
+			var line2 := ("每回合%s概率增加一次完整行动（计入回合额外行动上限）" % _fmt_pct(h_pct)) if XRaceBattle.TIANQI_HUMAN_996 else ("主动伤害+%s" % _fmt_pct(h_pct))
 			return [
 				"八项基础属性+3%",
-				"每回合%s概率增加一次完整行动（计入回合额外行动上限）" % _fmt_pct(h_pct),
+				line2,
 				"本人有效主动伤害的%s于回合末结算为毒鸡汤" % _fmt_pct(h_pct),
 			]
 		3:  # 魔

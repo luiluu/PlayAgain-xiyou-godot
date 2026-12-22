@@ -243,9 +243,14 @@ func _actions() -> void:
 	var lg := XBattleLogic.new()
 	lg.setup(2, s)
 	var a: XActor = s.actor(XIAOYAO)
-	_check("cap_actor", XTianqiSkills.cap_actions(a, 3) == 2 and XTianqiSkills.cap_actions(a, 1) == 1)
+	# T826（D463）：拆全局行动上限至 20 熔断；回退 UNCAP_ACTIONS=false 恢复 cap=2
+	var prev_u_act := XTianqiLedger.UNCAP_ACTIONS
+	XTianqiLedger.UNCAP_ACTIONS = false
+	var cap_old_ok := XTianqiSkills.cap_actions(a, 3) == 2 and XTianqiSkills.cap_actions(a, 1) == 1
+	XTianqiLedger.UNCAP_ACTIONS = prev_u_act
+	_check("cap_actor", cap_old_ok and XTianqiSkills.cap_actions(a, 3) == 3 and XTianqiSkills.cap_actions(a, 25) == 20)
 	_check("cap_enemy_free", XTianqiSkills.cap_actions(_enemy(lg), 3) == 3)
-	_check("make_action_times_ok", lg.make_action_times(a) <= 2)
+	_check("make_action_times_ok", lg.make_action_times(a) <= (20 if XTianqiLedger.uncap_actions_on() else 2))
 	lg.end_battle(0)
 	_state(false)
 	_check("cap_legacy_free", XTianqiSkills.cap_actions(XState.current.actor(XIAOYAO), 3) == 3)
@@ -1123,19 +1128,20 @@ func _p7() -> void:
 	XCat._build(lg, c, "slash", true)
 	var r2 := float(c.steps[0].rate)
 	_check("p7_cat_rate", c.steps.size() == 2 and is_equal_approx(r1, 3.5 / 6.0) and is_equal_approx(r2, 0.3 * 3.5 / 6.0), [r1, r2])
-	# 流萤：再动只剩过载 10%；天火五段（星河六段）
+	# 流萤：T826 过载再动降到 5%；天火五段（星河六段）
 	var ly: XActor = s.actor(179)
 	ly.learn_skill(10625)
 	var rates := []
 	XLiuying.action_plus_set(ly, rates)
-	_check("p7_liuying", rates == [0.1] and XLiuying.repeats(ly, XDB.rec("Skills", 10622), 1) == 5, rates)
-	# 【cc·T192】天火五段合计读卡（D200 取整 4、D198 调到 6、T496 D287 收到 5，原代码写死 3.6）；宿傩终式倍率读 10245 卡上的 terminal（9／11，原代码 9.0／10.8）
+	_check("p7_liuying", rates == [0.05] and XLiuying.repeats(ly, XDB.rec("Skills", 10622), 1) == 5, rates)
+	# 【cc·T192】天火五段合计读卡；T826 移除过载 10% 再释放后换成独立增伤 ×1.10
 	var tq_per := float(XTianqiSkills.spec(10622).damage.coef)
 	var tq_m := 0.0
 	for op in XLiuying.tq_ops(XDB.rec("Skills", 10622), ly, _enemy(lg)):
 		if str(op.field) == "finalMultiplier":
 			tq_m = float(op.value)
-	_check("p7_liuying_total_card", is_equal_approx(tq_per, 3.0 if XTianqiBase.TUNE_T643 else (5.0 if XTianqiBase.TUNE_D287 else 6.0)) and is_equal_approx(tq_m * tq_per * 5.0, tq_per), [tq_per, tq_m])
+	var ly_mult := 1.0 if XLiuying.TIANQI_RERELEASE else 1.10
+	_check("p7_liuying_total_card", is_equal_approx(tq_per, 3.0 if XTianqiBase.TUNE_T643 else (5.0 if XTianqiBase.TUNE_D287 else 6.0)) and is_equal_approx(tq_m * tq_per * 5.0, tq_per * ly_mult), [tq_per, tq_m])
 	_check("p7_sukuna_terminal_card", is_equal_approx(XSukuna.tq_terminal_coef(10234), 9.0) and is_equal_approx(XSukuna.tq_terminal_coef(10235), 11.0)
 		and str(XTianqiSkills.spec(10245).get("desc", [""])[0]).contains("10.8") == false, [XSukuna.tq_terminal_coef(10234), XSukuna.tq_terminal_coef(10235), XTianqiSkills.spec(10245).get("desc")])
 	# 【cc·T204】D208：终式按段打（10245 terminal_hits 空间斩 4、5，次元斩 5、6，合计同原 9／11；整数、×诅咒之王 1.3 后每段 ≤ 单段上限 11、最后一段最大）；

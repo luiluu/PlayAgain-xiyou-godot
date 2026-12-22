@@ -746,8 +746,7 @@ static func _cycle(logic: XBattleLogic, a: XActor, t: XBattler, skills: Array) -
 	if not fallback.is_empty() and not candidates.has(fallback[0]):
 		candidates.append(fallback[0])
 	var actions := 1.0
-	if XRaceBattle.race_of(a) == 2:
-		actions += XRaceBattle.rate_of(a) / 2.0  # 人族九九六：期望多 q/2 次行动
+	actions += XRaceBattle.power_human_extra_actions(a)  # T826 R1：天启人族换伤开时不再重复加旧九九六行动数；回退／西游档按对应口径加
 	for tr in a.all_traits():
 		if int(tr.code) == 61:
 			actions += _clamp01(float(tr.value))

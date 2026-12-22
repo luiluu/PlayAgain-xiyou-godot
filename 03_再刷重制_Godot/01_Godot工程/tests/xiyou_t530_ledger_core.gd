@@ -247,7 +247,13 @@ func _test_2_affix_caps_and_suits() -> void:
 	_check("t2_affix_dr_cap_25", _near(float(p_only.p.get("damage_reduction", 1.0)), 0.75), p_only.p.get("damage_reduction"))
 	_check("t2_affix_er_cap_40", _near(float(p_only.p.get("element_resist:fire", 1.0)), 0.60), p_only.p.get("element_resist:fire"))
 	_check("t2_affix_hrg_cap_15", _near(float(p_only.affix_hrg), 15.0) and _near(float(p_only.p.get("hrg", 0.0)), 15.0), p_only)
-	_check("t2_affix_recast_cap_20", _near(float(p_only.p.get("recast", 0.0)), 20.0), p_only.p.get("recast"))
+	# T826（D463）：拆再释放 20% 封顶（UNCAP_ACTIONS=true 不封顶，8×15%=120%；回退开关 false 时恢复 20% 封顶）
+	var prev_u_rc := XTianqiLedger.UNCAP_ACTIONS
+	XTianqiLedger.UNCAP_ACTIONS = false
+	var p_rc_cap := XTianqiAffixBattle.personal_parts(a)
+	XTianqiLedger.UNCAP_ACTIONS = prev_u_rc
+	_check("t2_affix_recast_cap_20", _near(float(p_rc_cap.p.get("recast", 0.0)), 20.0) and _near(float(p_only.p.get("recast", 0.0)), 120.0),
+		[p_rc_cap.p.get("recast"), p_only.p.get("recast")])
 	# 进攻面例外（九.8）：8 条四阶极品 skill_damage (8×10=80%) 与 element_damage:fire (8×11=88%) 不封顶
 	var sd_one := float(XTianqiAffixTable.value("skill_damage", 4, "perfect"))
 	var ed_one := float(XTianqiAffixTable.value("element_damage", 4, "perfect"))
@@ -706,9 +712,13 @@ func _test_6_combos_1_3_4_5() -> void:
 		lg.remove_meta(XTianqiLedger.BUDGET_META)
 	lg._acted[a] = 1
 	lg.current_order.clear()
+	# T826（D463）：回退（UNCAP_ACTIONS=false）保留 20% 封顶与每回合 1 次预算；开启时拆封顶并按单次出手 5 次熔断
+	var prev_u_c4 := XTianqiLedger.UNCAP_ACTIONS
+	XTianqiLedger.UNCAP_ACTIONS = false
 	var c4_recast_pct := float(XTianqiAffixBattle.personal(a).get("recast", 0.0))
 	var c4_extra1 := XTianqiLedger.take_extra(lg, a, "affix.recast", true)
 	var c4_extra2 := XTianqiLedger.take_extra(lg, a, "affix.recast", true)
+	XTianqiLedger.UNCAP_ACTIONS = prev_u_c4
 	var c4_combo := XTianqiAffixBattle.attack_times(a)
 	XTianqiLedger.note_free(lg, a)
 	print("T530_COMBO4|recast_cap=%.0f%%|extra1=%s|extra2=%s|combo=+%.0f" % [c4_recast_pct, str(c4_extra1), str(c4_extra2), c4_combo])

@@ -36,6 +36,8 @@ static func shelf(key: String) -> Dictionary:
 
 ## 本组本路线能当这一档本体的装备（d＝路线池里的 {db, id}）
 static func bodies(s: XState, g: String, shelf_key: String, affix := "") -> Array:
+	if affix != "" and XTianqiAffixTable.is_action_rare(affix):
+		return []
 	var sh := shelf(shelf_key)
 	return XAbyssMerchant.pool(s, g).filter(func(d):
 		var kind := "weapon" if str(d.db) == "Weapons" else "armor"
@@ -62,7 +64,7 @@ static func collection_choices(s: XState, g: String) -> Array:
 			keys[k] = true
 	var out := []
 	for a in XTianqiAffixTable.affixes("legendary"):
-		if keys.has(str(a.key)):
+		if keys.has(str(a.key)) and not XTianqiAffixTable.is_action_rare(str(a.key)):
 			var rare := bool(a.get("rare", false))
 			out.append({"key": str(a.key), "name": str(a.name), "rare": rare, "cost": cost("collection", str(a.key))})
 	return out
@@ -82,6 +84,8 @@ static func draw(s: XState, shelf_key: String, g: String, affix := "") -> Varian
 		return "当前没有可交易的商人。"
 	if shelf(shelf_key).is_empty() or (shelf_key == "collection" and affix == ""):
 		return "货架无效。"
+	if affix != "" and XTianqiAffixTable.is_action_rare(affix):
+		return "深渊商人不出再动、再释放词条。"
 	var key := str(cur.identity.key)
 	var price := cost(shelf_key, affix)
 	if int(cur.used) >= int(XAbyssMerchant.config().visitLimit):
@@ -96,8 +100,11 @@ static func draw(s: XState, shelf_key: String, g: String, affix := "") -> Varian
 	if XTianqiWeaponRework.blocks_gear(s, "weapon" if str(d.db) == "Weapons" else "armor", int(d.id)):
 		return "装备生成失败，未扣除点数。"  # T771 R1 P2-2：成交再守一道，停产专武不发
 	var saved_fn := XGear.roll_fn
+	var saved_forbid := XTianqiAffixRoll.forbid_action_rare
 	XGear.roll_fn = random
+	XTianqiAffixRoll.forbid_action_rare = true
 	var made := XGear.create("weapon" if str(d.db) == "Weapons" else "armor", int(d.id), s)
+	XTianqiAffixRoll.forbid_action_rare = saved_forbid
 	XGear.roll_fn = saved_fn
 	if made.is_empty():
 		return "装备生成失败，未扣除点数。"

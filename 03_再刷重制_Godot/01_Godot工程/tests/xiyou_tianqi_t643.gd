@@ -258,14 +258,14 @@ func _test_garou_growth_and_two_actions() -> void:
 		XGarou.sync(g)
 		g.refresh_passive()
 		stage_tiers.append(XTianqiSkills.battle_tier(g, s))
-		stage_plus.append(g.action_plus_set().any(func(p): return is_equal_approx(float(p), 0.1)))
+		stage_plus.append(g.action_plus_set().any(func(p): return is_equal_approx(float(p), 0.05)))
 		stage_raw_actions.append(XGarou.action_times(g))
 	var want_tiers := [XTier.WEAK, XTier.WEAK, XTier.STRONG, XTier.STRONG, XTier.SUPER, XTier.SUPER, XTier.SUPER]
 	var want_plus := [false, false, false, false, false, true, true]
 	var want_raw := [1, 1, 1, 1, 1, 2, 2]
-	# 天启篇四臂／星空改 10% 再动（进 action_plus_set，受 ACTION_CAP 最多 2 动），西游档照 XGarou.action_times 固定 2 动
+	# 天启篇四臂／星空改 5% 再动（T826 D463），西游档照 XGarou.action_times 固定 2 动
 	_check("garou_growth_tiers_and_actions", stage_tiers == want_tiers and stage_plus == want_plus and stage_raw_actions == want_raw,
-		{"tiers": stage_tiers, "plus10": stage_plus, "raw_actions": stage_raw_actions})
+		{"tiers": stage_tiers, "plus05": stage_plus, "raw_actions": stage_raw_actions})
 
 	# 过渡招 10256（翼化）/ 10257（四臂）拆 2 段且单段不超上限
 	var n56 := (XTianqiSkills.spec(10256).get("seq", []) as Array).filter(func(o): return str(o.get("op", "")) == "split_effects").map(func(o): return int(o.n))
@@ -328,7 +328,7 @@ func _test_garou_growth_and_two_actions() -> void:
 	var saitama_after := XGarou.saitama
 	lg.end_turn()
 
-	_check("garou_star_two_actions_live", max_rolled == 2 and capped_extra == 2 and hits_a1 == 3 and hits_a2 == 5 and dmg_a1 > 0.0 and dmg_a2 > 0.0
+	_check("garou_star_two_actions_live", max_rolled == 2 and capped_extra == (4 if XTianqiLedger.uncap_actions_on() else 2) and hits_a1 == 3 and hits_a2 == 5 and dmg_a1 > 0.0 and dmg_a2 > 0.0
 		and saitama_on and can_63 and hits_63 == 4 and dmg_63 > 0.0 and not saitama_after,
 		{"max_rolled": max_rolled, "capped": capped_extra, "hits": [hits_a1, hits_a2, hits_63], "dmg": [dmg_a1, dmg_a2, dmg_63], "saitama": [saitama_on, saitama_after]})
 	print("T643_GAROU_2ACT=", JSON.stringify({"max_rolled": max_rolled, "a1_10261": dmg_a1, "a2_10260": dmg_a2, "sum_combo": dmg_a1 + dmg_a2, "serious_10263": dmg_63, "ratio_combo_to_serious": (dmg_a1 + dmg_a2) / maxf(1.0, dmg_63)}))

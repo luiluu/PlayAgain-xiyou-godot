@@ -59,7 +59,8 @@ const BLUE_SET := [BLUE, BLUE_MAX]
 const RED_SET := [RED, RED_MAX]
 const TECHNIQUES := [BLUE, RED, BLUE_MAX, RED_MAX, PURPLE_IN, PURPLE_OUT, DOMAIN]
 const MARK_CAP := 3
-const AGAIN_RATE := 0.1
+const AGAIN_RATE := 0.05  # T826（D463）：五条悟六眼条件再动降到 5%（旧值 0.1 见 AGAIN_RATE_LEGACY）
+const AGAIN_RATE_LEGACY := 0.1
 const OVERLOAD := 0.3
 const OVERLOAD_BOSS := 0.15
 const DOMAIN_TURNS := 3
@@ -404,6 +405,8 @@ static func formula(a, b, item: Dictionary) -> float:
 	var sp := XTianqiSkills.spec(id)
 	var pairs: Array = sp.get("gojo_pairs", [])
 	var n := int(cast.get("pairs", 0)) if own(a) else MARK_CAP
+	if n < 1 and own(a) and not last_cast.is_empty() and XTianqiLedger.is_recast(XAlienBattle.active_logic()):
+		n = int(last_cast.get("pairs", 0))
 	if ai_preview and own(a) and cast.is_empty():
 		n = pairs(a)  # 智能 AI 选招预览（还没开始放，cast 空）：按当前苍、赫印的对数估，只读
 	if pairs.is_empty() or n < 1:
@@ -416,6 +419,7 @@ static func formula(a, b, item: Dictionary) -> float:
 ## 每人：blue／red 印数、last（"blue"／"red"／""）、guard_round 无下限用过的回合、again_round 六眼再动的回合、domain 剩余回合、reversed 自动反转用过
 static var round := 0
 static var cast := {}  # 本次行动：skill、pairs（茈开始时的对数）、again
+static var last_cast := {}  # T826：本次行动 finish 清 cast 前保留一份，仅给同次行动再释放只读 pairs（不二次扣印）
 static var _temp := {}
 static var _queued = null
 static var _fighters: Array = []  # 最近一场开战时出战的角色号（最强之名看「上场」，中途阵亡也算）
@@ -483,6 +487,7 @@ static func _clear(logic, a) -> void:
 static func start_battle(logic) -> void:
 	round = 0
 	cast = {}
+	last_cast = {}
 	_queued = null
 	_temp.clear()
 	_fighters = logic.actors.filter(func(x): return x is XActor).map(func(x): return int(x.actor_id))
@@ -496,6 +501,7 @@ static func end_battle(logic) -> void:
 		_clear(logic, a)
 	_temp.clear()
 	cast = {}
+	last_cast = {}
 	_queued = null
 
 
@@ -507,6 +513,7 @@ static func on_death(b) -> void:
 static func begin(logic, u, skill: Dictionary) -> Array:
 	XTianqiGojoTrial.check_awaken(logic)  # 专属试炼战怀玉：持续伤害等不经挨打的路掉到 30% 以下，下一个行动开始前补领悟
 	cast = {}
+	last_cast = {}
 	if not own(u) or XBattleLogic.is_item(skill) or skill.is_empty():
 		return XTianqiGojoTrial.begin_action(logic, u, skill) if skill is Dictionary and not skill.is_empty() else []  # 专属试炼战：宿傩影子展开伏魔御厨子
 	var id := int(skill.get("id", 0))
@@ -539,7 +546,8 @@ static func finish(logic, u, skill) -> Array:
 		else:
 			add_marks(logic, u, extra, n)
 		d.last = kind
-		if alternated and knows(u, SIX_EYES) and int(d.again_round) != round and logic._float("gojo_six_eyes") < AGAIN_RATE:
+		var again_rate := AGAIN_RATE if XTianqiLedger.uncap_actions_on() else AGAIN_RATE_LEGACY
+		if alternated and knows(u, SIX_EYES) and int(d.again_round) != round and logic._float("gojo_six_eyes") < again_rate:
 			d.again_round = round
 			_queued = u
 			logs.append(_text(u.display_name() + "的六眼看穿了术式的间隙，再次行动！"))
@@ -557,6 +565,7 @@ static func finish(logic, u, skill) -> Array:
 			d.blue = 1  # 眼罩：茈后返还苍印、赫印各 1
 			d.red = 1
 		_show(logic, u)
+	last_cast = cast.duplicate()
 	cast = {}
 	return logs
 

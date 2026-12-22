@@ -272,12 +272,16 @@ func _command(name: String, args: Array) -> void:
 			_action_effect(args)
 		return
 	if name == "ACTION COMMON EVENT":
+		if XTianqiLedger.is_recast(logic):
+			return
 		var prev := XBattleCommonEvent.direct_reserved(logic)
 		XBattleCommonEvent.reserve_action(logic, user, skill, all_targets)  # actionActionCommonEvent：44 效果依次预约（单槽）
 		if XBattleCommonEvent.direct_reserved(logic) != prev or skill.get("effects", []).any(func(e): return int(e.get("code", 0)) == 44 and int(e.get("dataId", 0)) > 0):
 			_pending_ce = false
 		return
 	if name == "COMMON EVENT":
+		if XTianqiLedger.is_recast(logic):
+			return
 		var cid := int(str(args[0]).to_int()) if not args.is_empty() else 0
 		XBattleCommonEvent.run_or_reserve(logic, cid)  # ActSeqPack1 actionCommonEvent
 		if cid > 0 and logic._runner == null:
@@ -312,6 +316,8 @@ func _command(name: String, args: Array) -> void:
 			_break = true
 		return
 	if CHANGE_VARIABLE and name.begins_with("CHANGE VARIABLE "):
+		if XTianqiLedger.is_recast(logic):
+			return
 		_change_variable(name)
 		return
 	var m :=RegEx.create_from_string("^(?:ADD_STATE|ADD STATE)[ ](\\d+(?:\\s*,\\s*\\d+)*)").search(name)
@@ -325,6 +331,8 @@ func _command(name: String, args: Array) -> void:
 	m = RegEx.create_from_string("^(?:REMOVE_STATE|REMOVE STATE)[ ](\\d+(?:\\s*,\\s*\\d+)*)").search(name)
 	if m:
 		for t in make_targets(str(args[0]) if not args.is_empty() else ""):
+			if XTianqiLedger.is_recast(logic) and is_same(t, user):
+				continue  # T826 R1：再释放不二次扣除施法者自身状态层数
 			for id in _ids(m.get_string(1)):
 				if t.is_state_affected(id):
 					t.remove_state(id)
@@ -540,6 +548,8 @@ func _modify(kind: String, name: String, list: Array) -> void:
 	# actionHp/MpModify 的最内层覆盖 processActionSequence 的 _targets 域。
 	_resources.boss_output.enter_targets(user, list)
 	for t in list:
+		if XTianqiLedger.is_recast(logic) and is_same(t, user) and change < 0.0:
+			continue  # T826：再释放不二次扣除施法者自身 HP／MP／TP
 		if percent and change < 0.0 and kind == "HP" and XTianqiSkills.boss_pct_immune(user, t, int(skill.get("id", 0))):
 			continue  # 天启篇：卡里按目标生命比例扣血的招对首领无效（曹操枭雄霸气、希格雯心意注射）
 		var base: float = t.mhp if kind == "HP" else (t.mmp if kind == "MP" else t.max_tp())

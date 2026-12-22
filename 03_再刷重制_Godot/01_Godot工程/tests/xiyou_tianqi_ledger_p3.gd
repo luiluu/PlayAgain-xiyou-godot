@@ -362,6 +362,8 @@ func _nine_cap() -> void:
 
 # ---- 三、回合预算 ----
 func _budget() -> void:
+	var prev_uncap := XTianqiLedger.UNCAP_ACTIONS
+	XTianqiLedger.UNCAP_ACTIONS = false  # T826：此段验旧期三回退开关（UNCAP_ACTIONS=false）的 max_extra_actions=1 预算
 	var s := _state()
 	var u := s.actor(int(s.battle_slots[0]))
 	var v := s.actor(int(s.battle_slots[1]))
@@ -452,6 +454,7 @@ func _budget() -> void:
 	var self1 := XYunshang.add_actions(L, y, 1, "gift", true)
 	var self2 := XYunshang.add_actions(L, y, 1, "gift", true)
 	_check("budget_yunshang_self_gift", self1 and not self2 and L.current_order.count(y) == 1, L.current_order.count(y))
+	XTianqiLedger.UNCAP_ACTIONS = prev_uncap
 	L.free()
 
 

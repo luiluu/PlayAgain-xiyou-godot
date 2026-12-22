@@ -133,8 +133,8 @@ func _again() -> void:
 		var rates := []
 		XTianqiAffixBattle.action_plus_set(a, rates)
 		by_turn[t] = rates.has(1.0)
-	_check("again_every_three", not by_turn[1] and not by_turn[2] and by_turn[3] and by_turn[6], by_turn)
-	lg.turn = 3
+	_check("again_every_six_huaxing", not by_turn[1] and not by_turn[2] and not by_turn[3] and by_turn[6], by_turn)
+	lg.turn = 6
 	_check("again_action_times", lg.make_action_times(a) >= 2, lg.make_action_times(a))
 	lg.end_battle(1)
 
@@ -194,11 +194,11 @@ func _off() -> void:
 
 ## 四级分档：收益按装备的级取，代价各级一样
 func _tiers() -> void:
-	# 再动间隔四级 6／5／3／2（Kyo 授权优化：原 5／3／3／2 蚀骨和化形一样，升级没变化）
+	# 再动间隔四级 10／8／6／5（T826 D463，原 6／5／3／2，旧回退 5／3／3／2）
 	var every: Array = [0, 1, 2, 3].map(func(i): return int(XTianqiAlienAffix.value("again", "every", i, 0.0)))
-	_check("again_every_tiers", every == [6, 5, 3, 2], every)
+	_check("again_every_tiers", every == [10, 8, 6, 5], every)
 	_check("again_every_strict", every[0] > every[1] and every[1] > every[2] and every[2] > every[3], every)
-	# 侵染第 5 回合：新表（6）不动、开关关掉回到旧表（5）就动
+	# 侵染第 5 回合：新表（10）不动、开关关掉回到旧表（5）就动；第 10 回合新表动
 	var sq := _state()
 	var q := _wear(sq, "war", "again", "qinran")
 	var lq := _logic(sq)
@@ -209,18 +209,18 @@ func _tiers() -> void:
 	var r_old := []
 	XTianqiAlienAffix.action_plus_set(q, r_old)
 	XTianqiAlienAffix.AGAIN_EVERY_V2 = true
-	lq.turn = 6
-	var r_six := []
-	XTianqiAlienAffix.action_plus_set(q, r_six)
-	_check("again_every_qinran_6", not r_new.has(1.0) and r_old.has(1.0) and r_six.has(1.0), [r_new, r_old, r_six])
+	lq.turn = 10
+	var r_ten := []
+	XTianqiAlienAffix.action_plus_set(q, r_ten)
+	_check("again_every_qinran_10", not r_new.has(1.0) and r_old.has(1.0) and r_ten.has(1.0), [r_new, r_old, r_ten])
 	# 文案和实际间隔同一个来源：开关关掉文案跟着回到 5／3／3／2
 	var txt := str(XTianqiAlienGear.affix_view(sq, "again").get("benefit", ""))
 	XTianqiAlienAffix.AGAIN_EVERY_V2 = false
 	var txt_old := str(XTianqiAlienGear.affix_view(sq, "again").get("benefit", ""))
 	XTianqiAlienAffix.AGAIN_EVERY_V2 = true
-	_check("again_text_follows", txt.contains("6／5／3／2") and txt_old.contains("5／3／3／2") and not txt.contains("{"), [txt, txt_old])
+	_check("again_text_follows", txt.contains("10／8／6／5") and txt_old.contains("5／3／3／2") and not txt.contains("{"), [txt, txt_old])
 	lq.end_battle(1)
-	var want := {"qinran": [1.2, 20, 6, 50], "zhongyan": [1.8, 50, 2, 100]}
+	var want := {"qinran": [1.2, 20, 10, 50], "zhongyan": [1.8, 50, 5, 100]}
 	for lv in want:
 		var w: Array = want[lv]
 		var s := _state()

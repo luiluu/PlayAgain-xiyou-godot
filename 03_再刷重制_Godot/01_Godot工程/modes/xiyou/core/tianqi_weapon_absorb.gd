@@ -100,6 +100,8 @@ static func error_of(s: XState, target: Dictionary, slot: int, material: Diction
 		return "材料没有这条词条"
 	var e: Dictionary = theirs[idx]
 	var key := str(e.get("key", ""))
+	if T.is_action_rare(key):
+		return "再动、再释放词条不能被吸取"
 	var layer := str(T.affix(key).get("layer", ""))
 	if layer == "":
 		return "材料没有这条词条"

@@ -40,6 +40,8 @@ const START_EVENT := 1320
 
 
 static func reserve(logic, id: int, user = null) -> void:
+	if XTianqiLedger.is_recast(logic):
+		return
 	if id > 0:
 		logic.set_meta("battle_ce", id)
 		# 预约它的行动者（ACTION COMMON EVENT 才有）；CE1327 再释放按它（O-149）
@@ -52,6 +54,8 @@ static func reserve(logic, id: int, user = null) -> void:
 ## ActSeqPack1 actionCommonEvent：$gameTroop 事件运行中 → $gameTroop._interpreter.setupChild(list, 0)，否则预约。
 ## 参照 tests/fixtures/battle_common_event_child_oracle.json（mv_oracle/battle_common_event_child_probe.cjs）。
 static func run_or_reserve(logic, id: int) -> void:
+	if XTianqiLedger.is_recast(logic):
+		return
 	if logic._runner == null:
 		reserve(logic, id)
 		return

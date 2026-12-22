@@ -227,7 +227,7 @@ static func xparam(a, i: int, v: float) -> float:
 
 static func action_plus_set(a, rates: Array) -> void:
 	if yomi(a) and a.skill_ids.has(10175):
-		rates.append(0.1 if _tq() else 1.0)  # 天启篇：再动 10%
+		rates.append((0.05 if XTianqiLedger.uncap_actions_on() else 0.1) if _tq() else 1.0)  # 天启篇 T826：再动降到 5%
 
 
 ## CodexYomi.damage(a,b,id)：不是黄泉或不在表里为 0
@@ -346,6 +346,8 @@ static func _mark(logic, t) -> void:
 
 
 static func before_apply(logic, u, skill: Dictionary, t) -> void:
+	if XTianqiLedger.is_recast(logic):
+		return
 	var id := int(skill.id)
 	if id != DREAM_SKILL and not _marked:
 		_mark(logic, t)
@@ -362,7 +364,8 @@ static func _charge(u, t, r: Dictionary) -> void:
 ## 主目标结算之后：充残梦、扩散；返回扩散各次的结算记录（追加进行动日志）
 static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> Array:
 	var id := int(skill.id)
-	if id != DREAM_SKILL:
+	var is_rc := XTianqiLedger.is_recast(logic)
+	if id != DREAM_SKILL and not is_rc:
 		_charge(u, t, r)
 	var out := []
 	if not SPREAD.has(id):
@@ -372,7 +375,7 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> Array:
 		if other == t:
 			continue
 		var r2: Dictionary = logic.apply(u, skill, other)
-		if id != DREAM_SKILL:
+		if id != DREAM_SKILL and not is_rc:
 			_charge(u, other, r2)
 		out.append(r2)
 	spread_rate = 0.0
@@ -554,7 +557,7 @@ static func _j_mine(u, skill: Dictionary) -> bool:
 
 ## Game_Action.apply 包装（原 apply 之前）：第一次打到活着的敌人时准备——主目标、昙华绽放、放血、记下印记
 static func j_before(logic, u, skill: Dictionary, t) -> void:
-	if not _j_mine(u, skill) or not (t is XEnemy and t.is_alive()) or _j_frame.has("main"):
+	if XTianqiLedger.is_recast(logic) or not _j_mine(u, skill) or not (t is XEnemy and t.is_alive()) or _j_frame.has("main"):
 		return
 	var id := int(skill.id)
 	_j_frame["main"] = t
@@ -671,12 +674,13 @@ static func j_finish(logic, u, skill) -> Array:
 	return logs
 
 
-## queueJingliu（原 endAction 之后）：活着且本回合行动不到 5 次时插到行动队首
+## queueJingliu（原 endAction 之后）：活着且本回合行动未达上限时插到行动队首（T826 天启篇拆 _acted<5 至熔断阈值 20，西游档保持 <5）
 static func queue_extra(logic, u) -> void:
 	if _queued == null or not is_same(_queued, u):
 		return
 	_queued = null
-	if u.is_alive() and int(logic._acted.get(u, 0)) < 5 and XTianqiLedger.take_extra(logic, u, "jingliu.extra"):  # 回合预算（期三，天启篇才管）
+	var lim := XTianqiLedger.ACTION_CB_ACTOR if XTianqiLedger.uncap_actions_on() else 5
+	if u.is_alive() and int(logic._acted.get(u, 0)) < lim and XTianqiLedger.take_extra(logic, u, "jingliu.extra"):
 		logic.current_order.push_front(u)
 
 

@@ -107,7 +107,7 @@ static func _scaled(params: Array, mult: float) -> Array:
 
 ## 掷七条词条（天启篇词条表：每槽按难度的层几率抽层，每件上限照神话品质，抽不到退到低一层；同名不重复；成色用掉落时掷定的）。
 ## 抽取顺序：每槽 层 → 词条 →（随机系）系 →（有变体）变体
-static func roll_affixes(group: String, grades: Array, difficulty: String, rng: XRandomStream) -> Array:
+static func roll_affixes(group: String, grades: Array, difficulty: String, rng: XRandomStream, slot := "") -> Array:
 	var tier := 4
 	var odds := T.layer_odds(difficulty)
 	if odds.is_empty():
@@ -129,7 +129,7 @@ static func roll_affixes(group: String, grades: Array, difficulty: String, rng: 
 			var cap := T.per_item_max(k, "shenhua")
 			if cap >= 0 and int(count.get(k, 0)) >= cap:
 				continue
-			var cands: Array = T.candidates(k, group).filter(func(a): return not picked.has(a) and T.available(a, tier))
+			var cands: Array = T.candidates(k, group).filter(func(a): return not picked.has(a) and T.available_for(a, tier, slot, "shenhua"))
 			if cands.is_empty():
 				continue
 			var total := 0.0
@@ -262,7 +262,7 @@ static func _finish(item: Dictionary, m: Dictionary, desc: Dictionary, group: St
 	if str(m.kind) == "weapon":
 		m.wtype = str(desc.get("wtype", ""))
 	var given = desc.get("affixes", null)
-	m.affixes = given.duplicate(true) if given is Array else roll_affixes(group, grades, difficulty, rng)
+	m.affixes = given.duplicate(true) if given is Array else roll_affixes(group, grades, difficulty, rng, XTianqiAffixRoll.slot_key(item))
 	describe(item)
 
 

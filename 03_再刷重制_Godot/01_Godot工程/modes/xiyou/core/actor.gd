@@ -2158,5 +2158,6 @@ func battle_start_state_tags() -> Array:
 			for k in o.get("meta", {}):
 				var key := str(k)
 				if key.begins_with(prefix) and key.substr(prefix.length()).is_valid_int():
-					out.append([prefix, int(key.substr(prefix.length())), _num(o.meta[k])])
+					var sid := int(key.substr(prefix.length()))
+					out.append([prefix, sid, _num(o.meta[k])])
 	return out

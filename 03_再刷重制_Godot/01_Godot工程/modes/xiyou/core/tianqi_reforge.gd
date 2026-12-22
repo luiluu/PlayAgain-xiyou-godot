@@ -65,9 +65,24 @@ static func targets(s: XState) -> Array:
 		and range(list_of(i).size()).any(func(n): return slot_open(i, n)))
 
 
-static func cost(entry: Dictionary) -> int:
+## 这条词条的有效阶位（候选、费用、写回共用同一口径）：
+## 有显式有效 tier（>=1）则夹到 [1, T.MAX_TIER]；缺省或非法时七印装备取 T.MAX_TIER（4 阶），其余取 1 阶。
+static func effective_tier(item: Dictionary, entry: Dictionary) -> int:
+	var raw := int(entry.get("tier", 0))
+	if raw >= 1:
+		return clampi(raw, 1, T.MAX_TIER)
+	return T.MAX_TIER if is_qiyin(item) else 1
+
+
+## 这件装备重铸用的有效品质（候选与写回共用）：七印装备恒按神话，其余按装备品质
+static func effective_quality(item: Dictionary) -> String:
+	return "shenhua" if is_qiyin(item) else XTianqiAffixRoll.quality_key(item)
+
+
+static func cost(entry: Dictionary, item: Dictionary = {}) -> int:
 	var c: Array = data().get("costs", [])
-	return int(c[clampi(int(entry.get("tier", 1)) - 1, 0, c.size() - 1)]) if not c.is_empty() else 0
+	var tier := effective_tier(item, entry)
+	return int(c[clampi(tier - 1, 0, c.size() - 1)]) if not c.is_empty() else 0
 
 
 ## 重铸第 index 条的价钱（金钱重构开着按场钱，否则照 reforge.json）
@@ -77,7 +92,7 @@ static func price_of(s: XState, item: Dictionary, index: int) -> int:
 		return 0
 	if XTianqiMoney.reforge_on(s):
 		return XTianqiMoney.reforge_price(s, item, list[index])
-	return cost(list[index])
+	return cost(list[index], item)
 
 
 ## 能不能锁一条洗其余：金钱重构开着、这件至少两条
@@ -104,9 +119,12 @@ static func choices(item: Dictionary, index: int) -> Array:
 	for i in list.size():
 		if i != index:
 			others.append(str(list[i].key))
-	var tier := int(list[index].get("tier", 1))
-	var group := "fabao" if XTianqiAffixRoll.general_artifact(item) else T.slot_group(XTianqiAffixRoll.slot_key(item))
-	return T.candidates(layer, group).filter(func(k): return not others.has(k) and T.available(k, tier) \
+	var tier := effective_tier(item, list[index])
+	var slot := XTianqiAffixRoll.slot_key(item)
+	var q := effective_quality(item)
+	var group := "fabao" if XTianqiAffixRoll.general_artifact(item) else T.slot_group(slot)
+	return T.candidates(layer, group).filter(func(k): return not others.has(k) and T.available_for(k, tier, slot, q) \
+		and not T.is_action_rare(k) \
 		and (bool(data().get("allow_rare", false)) or not bool(T.affix(k).get("rare", false))))
 
 
@@ -133,7 +151,7 @@ static func reforge(s: XState, item: Dictionary, index: int, rng := Callable(), 
 		rng = XTianqiRandom.item_roll(s, item, "reforge")  # 存档派生（装备 instanceId＋tq_rng_n），读档不能重掷（O-449）
 	var key := XTianqiAffixRoll._pick(c, rng)
 	var old: Dictionary = list[index]
-	var e := XTianqiAffixRoll._entry(key, int(old.get("tier", 1)), XTianqiAffixRoll.quality_key(item), rng)
+	var e := XTianqiAffixRoll._entry(key, effective_tier(item, old), effective_quality(item), rng)
 	if not bool(data().get("allow_perfect", true)) and str(e.grade) == "perfect":
 		e.grade = "fine"
 	if is_qiyin(item) and index < 3 and bool(item.qiyin.get("true_seal", false)):
@@ -172,7 +190,7 @@ static func reforge_locked(s: XState, item: Dictionary, keep: int, rng := Callab
 		if c.is_empty():
 			continue
 		var old: Dictionary = work[i]
-		var e := XTianqiAffixRoll._entry(XTianqiAffixRoll._pick(c, rng), int(old.get("tier", 1)), XTianqiAffixRoll.quality_key(item), rng)
+		var e := XTianqiAffixRoll._entry(XTianqiAffixRoll._pick(c, rng), effective_tier(item, old), effective_quality(item), rng)
 		if not bool(data().get("allow_perfect", true)) and str(e.grade) == "perfect":
 			e.grade = "fine"
 		if bool(old.get("growth", false)):

@@ -52,6 +52,23 @@ static func lines(id: int, r: int) -> Array:
 	return []
 
 
+## 天启篇（T826 R2）：表头照原版格式，效果和伤害读改写稿的说明；原版那几行（每段公式、50% 扩散、20% 再释放）天启篇都不成立
+static func tq_lines(id: int, r: int) -> Array:
+	var out := ["伤害属性：火焰·物理", "目标：敌方单体" if id == XLiuying.TIANHUO else "目标：敌方全体"]
+	out.append_array(lines(id, r).filter(func(l): return str(l).begins_with("命中类型：") or str(l).begins_with("能否暴击：")))
+	var s := XState.current
+	if id == XLiuying.TIANHUO:
+		out.append("攻击次数：%d" % (5 + (1 if s != null and s.actors.has(XLiuying.ACTOR) and XLiuying.learned(s.actor(XLiuying.ACTOR), XLiuying.XING_HE) else 0)))
+		out.append_array(["消耗：5%当前生命", "装备限制：剑", "效果：消耗5%当前生命（至少保留1点），按实际扣除量转化为护盾"])
+	else:
+		out.append_array(["攻击次数：9", "冷却时间：%d回合" % (5 if r >= 3 else 6), "消耗：当前全部护盾", "装备限制：剑",
+			"效果：施放后回复全部生命" + ("，并获得最大生命20%的护盾" if r >= 3 else "")])
+	out.append_array(XTianqiSkills.spec(id).get("desc", []))
+	if id == XLiuying.RANSHAO and r < 2:
+		out.append("解锁：进阶2阶")
+	return out
+
+
 ## 流萤的进阶阶数（$gameActors._data[179]._AdvancedNum；没有存档时 0）
 static func rank_now() -> int:
 	var s := XState.current
@@ -69,7 +86,7 @@ static func view(obj: Dictionary, r := -1) -> Dictionary:
 	for t in str(obj.get("note", "")).replace("\r\n", "\n").split("\n"):
 		if not t.begins_with("<pos=APs "):
 			keep.append(t)
-	var ls := lines(id, r)
+	var ls := tq_lines(id, r) if XTianqiSkills.cards_on() else lines(id, r)
 	for i in range(ls.size() - 1, -1, -1):
 		keep.append("<pos=APs text=%s size=18 color=rgba(255,255,255,1) line=false align=0>" % ls[i])
 	var v := obj.duplicate(true)

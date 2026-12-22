@@ -658,6 +658,8 @@ static func begin_action(logic, u: XBattler, skill: Dictionary) -> void:
 static func after_apply(logic, u: XBattler, skill: Dictionary, t: XBattler, r: Dictionary) -> void:
 	if not _active(logic) or u == null or t == null or skill.is_empty():
 		return
+	if XTianqiLedger.is_recast(logic):
+		return  # T826 R1：再释放窗口不触发符文之语击杀追加（入殓师下葬）及额外命中钩子
 	if bool(r.get("missed", false)) or bool(r.get("evaded", false)):
 		return
 	var st := _store(logic)

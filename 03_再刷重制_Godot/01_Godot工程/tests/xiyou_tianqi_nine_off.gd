@@ -128,7 +128,8 @@ func _traits() -> void:
 	# 原版套装给的状态：停
 	var suit_ok := _suit_state_case(a, t0)
 	_check("t34_suit_state_off", suit_ok[0], suit_ok[1])
-	# 小A 核 P1：角色本体号和套装状态同号——赤狐（角色 97，自带追加行动 100%）穿套装 55 狂风护手（1 件给状态 97），本体那份不能被当成套装状态停掉
+	# 小A 核 P1：角色本体号和套装状态同号——赤狐（角色 97）穿套装 55 狂风护手（1 件给状态 97），本体不能被当成套装状态分桶；
+	# T826（D463）清理了 97 本体漏网特性 61（西游档照留），这里另测 bucket 仍为 "actor" 且 _plus 与 NINE_OFF=false 同结果
 	XTianqi._joining = true
 	s.add_actor(97)
 	XTianqi._joining = false
@@ -137,7 +138,7 @@ func _traits() -> void:
 	var fox_suit := XEquipSuits.ids(fox, "states").has(97) or XTianqiSuitFixed.ids(fox, "states").has(97)  # T672 2E：单件套 55 已拆归固定词条
 	var fox_bucket := XTianqiLedger.bucket_of(fox.data(), fox)
 	var fox_plus := _plus(fox)
-	_check("suit_same_id_actor_kept", fox_suit and fox_bucket == "actor" and fox_plus.has(1.0) and fox_plus.size() == _plus(fox, false).size(), [fox_suit, fox_bucket, fox_plus, _plus(fox, false)])
+	_check("suit_same_id_actor_kept", fox_suit and fox_bucket == "actor" and not fox_plus.has(1.0) and fox_plus.size() == _plus(fox, false).size(), [fox_suit, fox_bucket, fox_plus, _plus(fox, false)])
 	# 西游档：照旧
 	var x := _state(false)
 	var xa := x.actor(int(x.battle_slots[0]))
@@ -282,7 +283,10 @@ func _budget_sites() -> void:
 	s.set_variable(int(ch["var"]), int(ch.cap) - 1)
 	XTianqiSkills._charge(L, u, f)
 	var got1 := L.current_order.count(u)
-	# 掷出的再动已占预算（顺序里还排着一次）：攒满不再插
+	# T826：UNCAP_ACTIONS=false 保留旧每回合 1 次预算；开启时允许连插
+	var prev_u_fa := XTianqiLedger.UNCAP_ACTIONS
+	XTianqiLedger.UNCAP_ACTIONS = false
+	# 掷出的再动已占预算（顺序里还排着一次）：旧口径下攒满不再插
 	u.remove_meta("xtq_charge_again")
 	L.turn = 2
 	L._acted = {u: 1}
@@ -291,6 +295,7 @@ func _budget_sites() -> void:
 	XTianqiSkills._charge(L, u, f)
 	var got2 := L.current_order.count(u)
 	var used := bool(u.get_meta("xtq_charge_again", false))
+	XTianqiLedger.UNCAP_ACTIONS = prev_u_fa
 	_check("full_again_budget", got1 == 1 and got2 == 1 and used, [got1, got2, used])
 	u.remove_meta("xtq_charge_again")
 	L.free()
