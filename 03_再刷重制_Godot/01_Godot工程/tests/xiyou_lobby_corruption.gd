@@ -118,6 +118,7 @@ func event_digest(map: XMapScene) -> String:
 
 func _run() -> void:
 	TestEnv.isolate("xiyou_lobby_corruption")
+	XXmas.TODAY_OVERRIDE = "2026-12-19"  # 本场核大厅裂变与冠军庆典；固定在圣诞 NPC 出现前
 	if "--v1b-window" in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless":
 		XRift.STAGE2 = true
 		XRift.STAGE3 = true

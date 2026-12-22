@@ -253,7 +253,7 @@ func _states() -> void:
 	_put(s, {"tier": 2, "slots": [_e("suiji"), null, null], "pending": {"kind": "pick", "slot": 2, "old": _e("dangzai"), "cands": [_e("buzhu", "nong")]}})
 	page.sync()
 	_check("pending_buttons", _ids() == ["resume", "leave"] and _texts().contains("② 尚未选择"), _texts())
-	_check("pending_row", str(page.tpl.list.items[0].right2) == "待选择")
+	_check("pending_row", str(page.tpl.list.items[0].right2) == "• 待选择" and page.tpl.list.items[0].right2_color == XUiSkin.SEL2_RED_TEXT)
 	_check("pending_blocks", J.advance(s, A).has("error") and J.wash(s, A, 1).has("error"))
 	# 满阶
 	_put(s, {"tier": 4, "slots": [_e("suiji"), _e("dangzai"), _e("manying")], "wash_marks": 2})

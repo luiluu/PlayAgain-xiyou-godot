@@ -28,6 +28,7 @@ static func _sd(v: float) -> float:  # 去全队 ×6（XTianqiNoX6，O-470）开
 
 
 func _run() -> void:
+	XTianqiJinran.ENABLED = false  # 与关闭入队赠品同理，保留此角色技能专项的裸装起点
 	XTianqi.JOIN_GIFTS = false  # T398：夹具要不带入队赠品的光身角色（赠品装备另有专项 xiyou_tianqi_join_gifts）
 	XMessageBox.auto = true
 	seed(20261112)

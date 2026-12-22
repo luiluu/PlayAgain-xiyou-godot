@@ -315,6 +315,9 @@ func _encounters(tpl: String, f: int) -> Array:
 		"release":
 			if f == 30 and tpl == "C":
 				return ["guard"]
+		"activation":
+			if f == 36:
+				return ["body"]
 	return []
 
 
@@ -340,6 +343,8 @@ func _arms(_tpl: String, _f: int, _encounter: String) -> Array:
 			return ["epic_yihen", "immortal_yihen", "epic_yigou", "immortal_yigou"]
 		"release":
 			return ["installed"]
+		"activation":
+			return ["yihen", "installed"]
 	return []
 
 
@@ -377,7 +382,8 @@ func _sample(tpl: String, f: int, encounter: String, team: Dictionary, sd: int, 
 	var s: XState
 	if not loadouts.has(key):
 		var gear_seed := base_seed + f * 1000 + _tpl_offset(build_tpl) + team_pos * 100 + lines.find(ln)
-		var built := _build_state(build_tpl, str(DIFFS[tpl]), team, f, lv, ln, gear_seed)
+		var diff := force_diff if suite == "activation" and force_diff != "" else str(DIFFS[tpl])
+		var built := _build_state(build_tpl, diff, team, f, lv, ln, gear_seed)
 		var source_state: XState = built.state
 		loadouts[key] = source_state.to_dict().duplicate(true)
 	s = XState.from_dict(loadouts[key].duplicate(true))

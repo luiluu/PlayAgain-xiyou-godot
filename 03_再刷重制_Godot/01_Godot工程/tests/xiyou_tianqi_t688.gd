@@ -196,7 +196,14 @@ func _run() -> void:
 				dug += 1
 				if d.item_gain_blocked(raw_id):
 					blocked_raw += 1
-				var ok := gained.size() == 1 and toast == "获得物品：" + str(XDB.rec("Items", gained[0]).get("name", "")) and not d.item_gain_blocked(gained[0]) and d.item_count(212) == 0
+				var ok := false
+				if gained.size() == 1:
+					var id := int(gained[0])
+					var count := d.item_count(id) - int(bag0.get(id, 0))
+					var expected := "获得物品：" + str(XDB.rec("Items", id).get("name", ""))
+					if count > 1:
+						expected += " ×%d" % count
+					ok = toast == expected and not d.item_gain_blocked(id) and d.item_count(212) == 0
 				_check("tq_dig_v%d" % v, ok, [toast, gained, d.item_count(212)])
 			else:
 				_check("xy_dig_v%d" % v, gained == [raw_id] and d.item_count(212) == 0, [toast, gained, raw_id])

@@ -189,12 +189,23 @@ func _guards() -> void:
 	s.gain_item(2946, 1)
 	_check("horn_still_blocked", s.item_count(2946) == 0)
 	# 开关关：不给
+	# 本命法宝由浸染（T839 起默认开）另发，和入队赠品是两条线：这里先关浸染，单看赠品开关
+	var jinran_on := XTianqiJinran.ENABLED
+	XTianqiJinran.ENABLED = false
 	XTianqi.JOIN_GIFTS = false
 	var s2 := _state(_w)
 	_join(s2, 177)
 	_join(s2, 150)
 	_check("switch_off_no_gift", s2.party.has(177) and _total(s2, "armor", 4048) == 0 and _total(s2, "weapon", 81) == 0
 		and not s2.actor(150).skill_ids.has(1240) and not s2.flags.tianqi.has(XTianqi.JOIN_GIFTS_KEY))
+	# 赠品关、浸染开：本命恰好一件（浸染发的），专武和技能仍不给
+	XTianqiJinran.ENABLED = true
+	var s4 := _state(_w)
+	_join(s4, 177)
+	_join(s4, 150)
+	_check("switch_off_jinran_only_benming", _total(s4, "armor", 4048) == 1 and _total(s4, "weapon", 81) == 0
+		and not s4.actor(150).skill_ids.has(1240) and not s4.flags.tianqi.has(XTianqi.JOIN_GIFTS_KEY), _total(s4, "armor", 4048))
+	XTianqiJinran.ENABLED = jinran_on
 	XTianqi.JOIN_GIFTS = true
 	# 西游档零变化：同样 add_actor（不是号角），什么都不给、不记
 	var x := XState.new_game_blank()

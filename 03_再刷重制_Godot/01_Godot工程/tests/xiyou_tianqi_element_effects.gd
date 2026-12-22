@@ -113,6 +113,7 @@ func _st(lg, elem: int, what: String) -> int:
 
 
 func _run() -> void:
+	XTianqiJinran.ENABLED = false  # 元素专项使用原有测试配装，不补本命法宝及其特性
 	XTianqiBase.PHASE4 = false
 	XTianqiSkills.MASTERY = false
 	XTianqiSkills.reload_table()
