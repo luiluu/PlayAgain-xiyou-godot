@@ -15,6 +15,7 @@ func _run() -> void:
 	var cap := XTianqiCombat.ENEMY_CNT_MRF_CAP
 	XTianqiCombat.ENEMY_CNT_MRF_CAP = false  # 反击率按 100% 打，不受启封敌人反击封顶影响
 	_test_zhen_full_cast()
+	_test_zhanfeng_half_recast()
 	_test_counter_once()
 	XTianqiCombat.ENEMY_CNT_MRF_CAP = cap
 	_test_kamado()
@@ -31,8 +32,9 @@ func _run() -> void:
 	get_tree().quit.call_deferred(0 if passed == results.size() else 1)
 
 
+## breaker＝改戴这把破印武器（词条照挂），并固定战斗随机种子，好让两场逐段比
 ## 开一场：施招人穿震印 5 件（zhen）或再释放武器（affix），foes 个高血敌人，counter＝敌人反击率 100%
-func _open(id: int, foes: int, entry: String, counter := 0.0, rank := 0) -> Dictionary:
+func _open(id: int, foes: int, entry: String, counter := 0.0, rank := 0, breaker := "") -> Dictionary:
 	var s := _tq_state([id, 2, 3, 4])
 	s.set_switch(2494, true)  # 超强角色可出战
 	if not s.battle_members().has(s.actor(id)):
@@ -51,6 +53,12 @@ func _open(id: int, foes: int, entry: String, counter := 0.0, rank := 0) -> Dict
 	a.keep_unequippable = true
 	if entry in ["affix", "both"]:
 		a.equips[0] = _make_gear("weapon", 1, 12, 75, [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {}}], "r2_w")
+	if breaker != "":
+		var w := XTianqiBreaker.make(breaker, "seal", s)
+		s.register_gear(w)
+		XTianqiAffixRoll.set_affixes(w, [{"key": "recast", "tier": 4, "grade": "perfect", "extra": {}}] if entry in ["affix", "both"] else [])
+		a.equips[0] = w
+		a.equips[1] = null
 	if entry in ["zhen", "both"]:
 		var parts := ["head", "body", "hands", "waist", "legs"]
 		for i in parts.size():
@@ -66,7 +74,7 @@ func _open(id: int, foes: int, entry: String, counter := 0.0, rank := 0) -> Dict
 	a.tp = a.max_tp()
 	var L := TagLogic.new()
 	L.tags = {"counter": 0.0, "tianqi_affix_recast": 0.0 if entry in ["affix", "both"] else 0.99}
-	L.setup(2, s)
+	L.setup(2, s, null if breaker == "" else XBattleRandom.create(XRandomStream.hex64(1222)))
 	_check("fixture_%d_%s_on_field" % [id, entry], L.actors.has(a))
 	var es := []
 	var data: Array = []
@@ -108,6 +116,54 @@ func _tally(logs: Array, a, es: Array, only := 0) -> Dictionary:
 		elif ty == "hit" and is_same(lg.get("user"), a) and es.has(lg.get("target")) and (only == 0 or int(lg.skill.id) == only):
 			hits[-1][es.find(lg.get("target"))] += 1
 	return {"hits": hits, "counters": counters}
+
+
+## 合批 qifeng-1222a（T826＋T838）：戴斩风的多段招，首放和词条／震印再放里「武器多打的那一段」都减半，段数和位置相同。
+## 同一种子半伤开关开、关各打一场，逐段比「开÷关」；招式浮动清零，比值才是正好 0.5。
+## 冥羽走动作序列每轮打两下（多打的一轮两下都减），去掉序列走普通路每段一下
+func _test_zhanfeng_half_recast() -> void:
+	var F := XRaven.FEATHER
+	for c in [[XRaven.ACTOR, F, 1, 0, true, [1.0, 1.0, 0.5, 0.5]], [XRaven.ACTOR, F, 1, 0, false, [1.0, 1.0, 0.5]],
+			[XRaven.ACTOR, F, 2, 2, false, [1.0, 1.0, 0.5]], [XToji.ACTOR, XToji.MAIN[3], 1, 0, true, [1.0, 0.5]],
+			[XToji.ACTOR, XToji.MAIN[2], 1, 0, true, [1.0, 1.0]]]:
+		for entry in ["affix", "zhen", "both"]:
+			var on := _half_casts(c, entry, true)
+			var off := _half_casts(c, entry, false)
+			var casts := 3 if entry == "both" else 2
+			var ok: bool = on.size() == casts and off.size() == casts
+			var got := []
+			for i in mini(on.size(), off.size()):
+				var row := []
+				for f in int(c[2]):
+					var x: Array = on[i][f]
+					var y: Array = off[i][f]
+					row.append(range(mini(x.size(), y.size())).map(func(k): return snappedf(x[k] / maxf(1.0, y[k]), 0.01)))
+					ok = ok and x.size() == y.size() and row[-1] == c[5]
+				got.append(row)
+			_check("zhanfeng_half_%s_%d_%dfoe_%s" % [entry, c[1], c[2], "seq" if c[4] else "plain"], ok, got)
+
+
+## 返回 [每次释放（首放、再放…）][每个敌人][每段伤害]
+func _half_casts(c: Array, entry: String, half: bool) -> Array:
+	XTianqiBreaker.ZHANFENG_HALF_HIT = half
+	var k := _open(int(c[0]), int(c[2]), entry, 0.0, 0, "zhanfeng")
+	var sk: Dictionary = XDB.rec("Skills", int(c[1])).duplicate(true)
+	sk.damage.variance = 0
+	if int(c[3]) > 0:
+		sk.scope = int(c[3])
+	if not c[4]:
+		sk.erase("yepSeq")
+	var out := [k.es.map(func(_e): return [])]
+	for lg in k.L.act(k.a, sk, k.es[0]):
+		if not (lg is Dictionary) or not is_same(lg.get("user"), k.a):
+			continue
+		if str(lg.get("type", "")) == "action" and bool(lg.get("recast", false)):
+			out.append(k.es.map(func(_e): return []))
+		elif str(lg.get("type", "")) == "hit" and int(lg.skill.id) == int(c[1]) and k.es.has(lg.get("target")):
+			out[-1][k.es.find(lg.target)].append(float(lg.hp))
+	_close(k)
+	XTianqiBreaker.ZHANFENG_HALF_HIT = true
+	return out
 
 
 func _test_zhen_full_cast() -> void:
