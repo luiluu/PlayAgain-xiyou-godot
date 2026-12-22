@@ -19,6 +19,12 @@ var results: Array = []
 
 
 func _ready() -> void:
+	var wd := get_tree().create_timer(120.0)
+	wd.timeout.connect(func():
+		push_error("xiyou_tianqi_t760_tanjiro watchdog timeout (>120s)")
+		print("TEST_RESULT=" + JSON.stringify({"name": "xiyou_tianqi_t760_tanjiro", "passed": results.filter(func(r): return r.passed).size(), "total": results.size(), "timeout": true}))
+		get_tree().quit(1)
+	)
 	_run.call_deferred()
 
 
@@ -74,10 +80,12 @@ func _run() -> void:
 	XTianqiNature.reload_table()
 
 	_test_1_all_33_and_t528()
+	_test_1b_r1_physical_mode_and_hide()
 	_test_2_ultimates_7110_and_7129()
 	_test_2b_all_multihit_counts()
 	_test_3_chains_and_variants()
 	_test_4_five_states_and_isolation()
+	_test_4b_r1_survival_boss_and_text_fix()
 	_test_5_empty_nature_combat_and_ui()
 	_test_6_xiyou_zero_change()
 
@@ -141,6 +149,41 @@ func _test_1_all_33_and_t528() -> void:
 		[wat_ice, wat_harm, wat_crit, wat_again])
 
 
+func _test_1b_r1_physical_mode_and_hide() -> void:
+	var lg := _new_tianqi_logic([93, 13], 2, 80)
+	var a := lg.state.actor(93)
+	_equip_sword(a)
+	for sid in SUN_14 + WATER_16 + CE_3:
+		a.learn_skill(int(sid))
+	a.recover_all()
+	var e: XEnemy = lg.enemies[0]
+	var bad_mode := []
+	var bad_text := []
+	var bad_atk := []
+	for sid in OFFENSIVE_24:
+		var r := XDB.rec("Skills", int(sid))
+		var sp := XTianqiSkills.spec(int(sid))
+		var st: Dictionary = sp.get("damage", {}).get("stats", {})
+		if st.size() != 1 or not is_equal_approx(float(st.get("atk", 0)), 1.0):
+			bad_atk.append([sid, st])
+		var calc := XDamage.calculate(r, a, e, {"preview": true, "tianqi_logic": lg})
+		var w: Array = calc.get("breakdown", {}).get("weights", [])
+		if int(r.get("hitType", 0)) != 1 or w.size() != 2 or not is_equal_approx(float(w[0]), 1.0) or not is_equal_approx(float(w[1]), 0.0):
+			bad_mode.append([sid, r.get("hitType"), w])
+		if not str(r.get("note", "")).contains("按物防减伤"):
+			bad_text.append(sid)
+	var hidden_5 := [7118, 7121, 7127, 7128, 7130]
+	var listed_ids := lg.battle_skills(a).map(func(x): return int(x.get("id", 0)))
+	var bad_hide := []
+	for sid in hidden_5:
+		var r := XDB.rec("Skills", int(sid))
+		if not bool(r.get("meta", {}).has("Hide in Battle")) or listed_ids.has(int(sid)):
+			bad_hide.append([sid, r.get("meta", {}).has("Hide in Battle"), listed_ids.has(int(sid))])
+	_check("1.5_r1_25_offensive_all_atk_physical_mode_and_hide",
+		bad_atk.is_empty() and bad_mode.is_empty() and bad_text.is_empty() and bad_hide.is_empty(),
+		{"bad_atk": bad_atk, "bad_mode": bad_mode, "bad_text": bad_text, "bad_hide": bad_hide})
+
+
 func _test_2_ultimates_7110_and_7129() -> void:
 	# 7110 火之神神乐：12 段单体火伤、去 CE2496、挂 19 灼伤III、卡面含「十二型相连」
 	var lg := _new_tianqi_logic([93, 13], 2, 80)
@@ -202,7 +245,7 @@ func _test_2b_all_multihit_counts() -> void:
 	var e: XEnemy = lg.enemies[0]
 	var expected := {
 		7101: 2, 7103: 5, 7104: 2, 7106: 5, 7107: 2, 7108: 6, 7110: 12,
-		7119: 2, 7122: 8, 7123: 3, 7124: 3, 7125: 2, 7127: 3, 7128: 2, 7129: 15,
+		7119: 2, 7122: 6, 7123: 3, 7124: 3, 7125: 2, 7127: 3, 7128: 2, 7129: 15,
 	}
 	var bad := {}
 	for sid in expected:
@@ -336,6 +379,78 @@ func _test_4_five_states_and_isolation() -> void:
 		{"1619": st1619.maxTurns, "1620": st1620.traits, "1621": st1621.note, "2421": st2421.traits})
 
 
+func _test_4b_r1_survival_boss_and_text_fix() -> void:
+	var lg := _new_tianqi_logic([93, 13], 2, 80)
+	for en in lg.enemies:
+		_make_tanky(en)
+	var a := lg.state.actor(93)
+	_equip_sword(a)
+	for sid in WATER_16:
+		a.learn_skill(int(sid))
+	var e: XEnemy = lg.enemies[0]
+
+	# 7116 水车与 7124 泷壶放完经 act()→end_action→self_states 自挂 10836 水车护流（2回合，PDR/MDR ×0.85）
+	a.clear_states()
+	a.recover_all()
+	a.tp = 100.0
+	lg.act(a, XDB.rec("Skills", 7116), e)
+	var has_10836_7116 := a.is_state_affected(10836)
+	var st10836 := XDB.rec("States", 10836)
+	a.clear_states()
+	a.recover_all()
+	a.tp = 100.0
+	a.cooldowns.clear()
+	lg.act(a, XDB.rec("Skills", 7124), e)
+	lg.troop_events()
+	var has_10836_7124 := a.is_state_affected(10836) and a.is_state_affected(1621)
+
+	# 7120 乾天的慈雨与 7129 生生不息的激荡经 act()→end_action→self_heal 回血（10% / 15%，不用 shield）
+	a.recover_all()
+	a.tp = 200.0
+	a.cooldowns.clear()
+	var base_hp := floorf(float(a.mhp) * 0.5)
+	a.hp = base_hp
+	lg.act(a, XDB.rec("Skills", 7120), e)
+	var heal_7120 := (float(a.hp) - base_hp) / maxf(1.0, float(a.mhp))
+	a.hp = base_hp
+	a.mp = a.mmp
+	a.tp = 200.0
+	a.cooldowns.clear()
+	lg.act(a, XDB.rec("Skills", 7129), e)
+	var heal_7129 := (float(a.hp) - base_hp) / maxf(1.0, float(a.mhp))
+
+	# 7119 击打潮去 742 改挂 29 眩晕(1回合)，且 7119 / 7128 对首领替换为 10837 潮压(伤害-20%, 1回合)
+	var r7119 := XDB.rec("Skills", 7119)
+	var eff7119: Array = r7119.get("effects", [])
+	var no_742 := not eff7119.any(func(x): return int(x.get("code", 0)) == 21 and int(x.get("dataId", 0)) == 742)
+	var has_29 := eff7119.any(func(x): return int(x.get("code", 0)) == 21 and int(x.get("dataId", 0)) == 29)
+	e.boss_difficulty_boss = true
+	XTianqiSkills._act_skill = 7119
+	var b7119 := XTianqiSkills.boss_add(e, 29)
+	XTianqiSkills._act_skill = 7128
+	var b7128 := XTianqiSkills.boss_add(e, 29)
+	XTianqiSkills._act_skill = 0
+	var st10837 := XDB.rec("States", 10837)
+	_check("4.3_r1_survival_10836_self_heal_and_boss_10837",
+		has_10836_7116 and has_10836_7124 and int(st10836.maxTurns) == 2 and is_equal_approx(float(st10836.traits[0].value), 0.85)
+		and heal_7120 >= 0.09 and heal_7120 <= 0.11 and heal_7129 >= 0.14 and heal_7129 <= 0.16
+		and no_742 and has_29 and b7119 == 10837 and b7128 == 10837
+		and str(st10837.name) == "潮压" and int(st10837.maxTurns) == 1 and str(st10837.note).contains("<passiveHarmRi:-20>"),
+		{"10836": [has_10836_7116, has_10836_7124], "heals": [heal_7120, heal_7129], "boss": [no_742, has_29, b7119, b7128], "10837": st10837.name})
+
+	# EV049 文案与 7107 招式名修正（天启档限定）
+	var r7107 := XDB.rec("Skills", 7107)
+	var f_branch := XTextFix.fix("选择分支路线", true)
+	var f_typos := XTextFix.fix("辉煌恩光 扭转旋涡 日晕之舞 头舞 壹之形 水面斩击", true)
+	var q_typos := MVScript._qishi_text("辉煌恩光 扭转旋涡 日晕之舞 头舞 贰之形 水车")
+	_check("4.4_r1_ev049_text_fix_and_7107_rename",
+		str(r7107.name) == "日之呼吸·拾壹之形 日晕之龙·头舞"
+		and f_branch == "选择分支路线（选定后不能更改）"
+		and f_typos == "辉辉恩光 扭转漩涡 日晕之龙·头舞 壹之型 水面斩击"
+		and q_typos == "辉辉恩光 扭转漩涡 日晕之龙·头舞 贰之型 水车",
+		{"7107": r7107.name, "branch": f_branch, "fix": f_typos, "qishi": q_typos})
+
+
 func _test_5_empty_nature_combat_and_ui() -> void:
 	var lg := _new_tianqi_logic([93, 13], 2, 80)
 	var a := lg.state.actor(93)
@@ -368,6 +483,8 @@ func _test_6_xiyou_zero_change() -> void:
 	var r7126 := XDB.rec("Skills", 7126)
 	var r7113 := XDB.rec("Skills", 7113)
 	var r7130 := XDB.rec("Skills", 7130)
+	var r7107 := XDB.rec("Skills", 7107)
+	var r7118 := XDB.rec("Skills", 7118)
 	var st1619 := XDB.rec("States", 1619)
 	var st2421 := XDB.rec("States", 2421)
 	var st1599 := XDB.rec("States", 1599)
@@ -378,6 +495,10 @@ func _test_6_xiyou_zero_change() -> void:
 		and str(r7126.note).contains("ChangeTo[7127]") \
 		and str(r7113.note).contains("175%") \
 		and str(r7130.damage.formula) == "1000" \
+		and str(r7107.name) == "日之呼吸·拾壹之形 日晕之舞 头舞" \
+		and not bool(r7118.get("meta", {}).has("Hide in Battle")) \
+		and MVScript._qishi_text("辉煌恩光") == "辉煌恩光" \
+		and XTextFix.fix("选择分支路线", true) == "选择分支路线" \
 		and int(st1619.maxTurns) == 3 \
 		and int(st2421.maxTurns) == 10 \
 		and str(st1599.note).contains("passiveHarmRi:100") \
