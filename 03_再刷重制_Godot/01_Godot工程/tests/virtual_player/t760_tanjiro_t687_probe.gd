@@ -45,6 +45,13 @@ func _branch_ids() -> Array:
 	return SUN_SKILLS if branch_mode == "sun" else (WATER_SKILLS if branch_mode == "water" else SUN_SKILLS + WATER_SKILLS)
 
 
+func _lianyu_cast_peaks(snapshot: Dictionary, id: int, sk: Dictionary, battle_seed: int, forced: bool) -> Dictionary:
+	var sid := int(sk.get("id", 0))
+	if branch_mode in ["sun", "water"] and not _branch_ids().has(sid):
+		return {}
+	return super._lianyu_cast_peaks(snapshot, id, sk, battle_seed, forced)
+
+
 func _run() -> void:
 	XTianqiLedger.violations.clear()
 	_t488_applied = false
@@ -57,7 +64,7 @@ func _run() -> void:
 	var eq_peaks := []
 	print("=== T760 T687 PROBE branch=%s cap_nine=%s seeds=%s ===" % [branch_mode, str(XTianqiLedger.CAP_NINE), str(seed_list)])
 	for sd in seed_list:
-		seed_off = int(sd)
+		seed_off = int(sd) * 1000  # 对齐 k_calibrate.gd --seed=N 的 seed_off = N * 1000 口径
 		var row := _measure(93, XTier.STRONG)
 		var lianyu: Dictionary = row.get("lianyu", {})
 		var cands: Array = []
