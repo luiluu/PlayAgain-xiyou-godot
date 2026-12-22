@@ -1,6 +1,6 @@
 extends "res://tests/xiyou_t771_weapon_rework.gd"
 ## 【cc·T849·未经审查】天剑·非天启封剑招改写：
-## 1) 改写表：11 招＋4 状态的系数、段数、卡面、冷却、消耗；2) 13／20／22／26／28 层剑道争锋真实事件页跑完，学到的是改写版、奖励和胜场计数照给；
+## 1) 改写表：11 招＋4 状态的系数、段数、卡面、冷却、消耗；2) 13／20／22／26／28 层剑道争锋十场（含突破）真实事件页跑完，学到的是改写版、奖励和胜场计数照给；
 ## 3) 技能页用「剑道争锋（胜）」合成，三招换成剑*唯一，主招都在；4) 剑*唯一 → 三尊依次各一剑、每回合一次；共用冷却；剑*坏不带强制普攻；
 ## 5) 存读档后仍是改写版；6) 西游档记录与原表（＋D286 再平衡）一致。
 
@@ -76,12 +76,26 @@ func _events() -> void:
 	a.refresh_passive()
 	var after := XTianqiSkills.formula(a, foe.enemies[0], XDB.rec("Skills", 10072))
 	check("main_wins_plus10", is_equal_approx(after / before, 1.1) and not main_spec.is_empty(), after / before)
-	# 突破页（宝宝难度开关 2496，启封不开）：开关关着不出页
-	for m in [[64, 12], [116, 12], [119, 20], [145, 10], [155, 26]]:
-		check("breakthrough_closed_%d" % m[0], _page(m[0], m[1]) != 0, _page(m[0], m[1]))
+	# 突破页：人在队里、本层守层者没打（变量 20 不到线）就开，启封走得到；过了线换成「看来你还是突破不了」那页
+	var brk := {1585: [64, 12, [10484, 10546], 13], 1581: [116, 12, [10481, 10482], 20], 1587: [119, 20, [10484, 10548], 22], 1583: [145, 10, [7505], 28], 1589: [155, 26, [10489, 7506], 26]}
+	for v in brk:
+		var c: Array = brk[v]
+		s.map_id = int(c[0])
+		s.set_variable(20, 30)
+		check("brk_%d_late" % c[0], _page(int(c[0]), int(c[1])) == 2, _page(int(c[0]), int(c[1])))
+		s.set_variable(20, int(c[3]))
+		var proof := s.item_count(2530)
+		var r := _play(int(c[0]), int(c[1]))
+		check("brk_%d_page" % c[0], r[0] == 0 and r[1].fought.size() == 1, r[0])
+		check("brk_%d_learn" % c[0], c[2].all(func(i): return a.skill_ids.has(i)), a.skill_ids)
+		check("brk_%d_reward" % c[0], int(s.variable(v)) == 1 and s.item_count(2530) > proof, s.item_count(2530))
+	a.refresh_passive()
+	check("main_all_plus30", is_equal_approx(XTianqiSkills.formula(a, foe.enemies[0], XDB.rec("Skills", 10072)) / before, 1.3), before)
 	# 技能页：战斗里不列、菜单里能用
 	var page := XSkillScene.new()
 	page.actor_index = 0
+	page.logic = XBattleLogic.new()
+	page.logic.state = s
 	check("synth_usable", page.usable(XDB.rec("Skills", 10494)))
 	page.free()
 	var it := Ev.new(4, 1, XDB.rec("CommonEvents", 9026).list)
@@ -115,6 +129,7 @@ func _fight(ids: Array) -> Array:
 	for e in lg.enemies:
 		e.add_param(0, 1.0e9)
 		e.param_mark_dirty()
+		e.param_refresh()
 		e.recover_all()
 	return [s, a, lg]
 
