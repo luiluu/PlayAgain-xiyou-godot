@@ -527,7 +527,50 @@ static func is_add(logic, b) -> bool:
 static func _mark(f: Dictionary, a) -> Dictionary:
 	if not f.marks.has(a):
 		f.marks[a] = {}
+	for k in f.marks[a]:
+		_permit_known(str(k), MARK_PERMIT)
 	return f.marks[a]
+
+
+# ---- 登记表（T858，弱者专属词条批 0B-3）：每个技能、标记能不能被弱者专属动 ----
+## 四格：guide 可引导、move 可转移、bear 可代受、purge 可净化。没写的格＝否；影子、小弟和本体同一个键同一个结果。
+## 只有「单体、没有预告、没有计时」的普通技放行引导：盾击、拍板砖。打喷嚏（稿里建议放）实际打全体，引导不了，不放；
+## 援军普攻、上岸剑法也是单体，先不放（要放只改这里）。标记一条都不放。
+## 新加技能或标记要在这里登记，漏了：测试报错（permit_missing），正式环境当「否」。
+const SKILL_PERMIT := {
+	"finale": [], "holy_sword": [], "doom_cast": [], "red": [], "blue": [], "holy": [], "follow": [],
+	"fireworks": [], "bomb": [], "kindle": [], "wave": [], "crackle": [], "add_attack": [],
+	"sword_rain": [], "bankrupt": [], "sea": [], "landing": [],
+	"defy_cry": [], "bash": ["guide"], "minion_brick": ["guide"], "minion_sneeze": [], "minion_cheer": [],
+}
+const MARK_PERMIT := {
+	"doom": [], "no_revive": [], "burn": [], "defiance": [], "shrapnel": [], "mhp_down": [], "seen": [], "plague": [], "bankrupt": [], "frail": [],
+	"poison": [], "defy": [],  # 瘟疫线异化
+	"dead": [], "lock": [], "absorbed": [],  # 死亡线异化（doom、no_revive 同名）
+	"revived": [], "mmp_down": [],  # 饥荒线异化
+	"sparks": [], "cmd_buff": [], "cmd_down": [],  # 战争线异化
+}
+static var permit_missing := []
+
+
+static func _permit_known(key: String, table: Dictionary) -> bool:
+	if table.has(key):
+		return true
+	if not permit_missing.has(key):
+		permit_missing.append(key)
+		push_error("四骑士登记表漏了「%s」（XTianqiHorsemen.SKILL_PERMIT／MARK_PERMIT）" % key)
+	return false
+
+
+static func permits(key: String, action: String) -> bool:
+	if SKILL_PERMIT.has(key):
+		return (SKILL_PERMIT[key] as Array).has(action)
+	return MARK_PERMIT.has(key) and (MARK_PERMIT[key] as Array).has(action)
+
+
+## 单体普通技选完目标：登记表放行的可以被弱者专属引导（chosen 不空＝目标是锁定的，不引导）
+static func _guided(logic, u, skill: Dictionary, chosen, t):
+	return t if t == null else XTianqiWeakAffix.guide_targets(logic, u, skill, [t], chosen != null)[0]
 
 
 static func mark_of(logic, a) -> Dictionary:
@@ -977,6 +1020,7 @@ static func decide(logic, b) -> Array:
 
 ## 合成技能：带 tianqi_horseman 标记，BattleLogic.act 见到它就交给 perform；画面只用名字
 static func _skill(kind: String, name: String, scope: int, hits: int, coef: float, magical: bool, elem := 0) -> Dictionary:
+	_permit_known(kind, SKILL_PERMIT)
 	return {"id": 0, "tianqi_horseman": kind, "name": name, "scope": scope, "hits": hits, "coef": coef, "magical": magical,
 		"animationId": 0, "iconIndex": 0, "message1": "", "message2": "", "note": "", "meta": {}, "effects": [],
 		"damage": {"type": 1, "elementId": elem if SKILL_ELEMENTS else 0, "formula": "0", "variance": 0, "critical": false}, "repeats": 1, "stypeId": 0,
@@ -1138,11 +1182,11 @@ static func perform(logic, u, skill: Dictionary, chosen) -> Array:
 			if t != null:
 				logs.append(_strike(logic, u, t, skill, float(u.atk) * (1.0 - float(knight("plague").self_atk_down)) * float(skill.coef), false))
 		"bash":
-			var t = _pick_target(logic, chosen, u)
+			var t = _guided(logic, u, skill, chosen, _pick_target(logic, chosen, u))
 			if t != null:
 				logs.append(_strike(logic, u, t, skill, float(u.atk) * (1.0 - float(knight("plague").self_atk_down)) * float(skill.coef), false))
 		"minion_brick":
-			var t = _most_defiance(logic, f)
+			var t = _guided(logic, u, skill, chosen, _most_defiance(logic, f))
 			if t != null:
 				_say(f, "%s拍了%s一板砖。" % [u.display_name(), t.display_name()])
 				logs.append_array(take_logs(logic))

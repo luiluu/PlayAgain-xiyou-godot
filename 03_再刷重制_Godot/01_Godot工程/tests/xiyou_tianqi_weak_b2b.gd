@@ -1,6 +1,6 @@
 extends Node
-## 天启篇弱者专属词条批 2B（T231：42 布兰德瓦登「掷矛邀战」、86 张三丰「护犊」）专项。
-## 设计稿 v0.3 第四节 42、86 ＋ v0.3.1 第二节第 2、3 条、第三节 42（整表替换）、86；协调 11-19：可引导只签 1 号普攻、扣 1162 的 30%、受邀只留最近一个、护犊要 GUARD 开着。
+## 天启篇弱者专属词条批 2B（T231：42 布兰德瓦登「半人马竞技场」、86 张三丰「太极宗师」）专项。
+## 设计稿 v0.3 第四节 42、86 ＋ v0.3.1 第二节第 2、3 条、第三节 42（整表替换）、86；协调 11-19：可引导只签 1 号普攻、扣 1162 的 30%、受邀只留最近一个、太极宗师要 GUARD 开着。
 
 var results: Array = []
 const BRAND := 42
@@ -8,7 +8,7 @@ const ZHANG := 86
 const STUN := 29
 const PHYS := 1153  # 物理单体（敌人放；不在可引导名单里）
 const AOE := 636  # 物理全体「攻击」
-const CNT_TXT := " 反击 "  # 「掷矛邀战：他 反击 甲！」（受邀那行没有这几个字）
+const CNT_TXT := " 反击 "  # 「半人马竞技场：他 反击 甲！」（受邀那行没有这几个字）
 const BARRIER := 92  # 屏障术：反击率＋100%（叠加别的反击来源）
 
 
@@ -196,7 +196,7 @@ func _guidable_audit() -> void:
 	_check("guidable_unsigned_group_effect_4101", not XTianqiWeakAffix.guidable({"id": 4101, "scope": 1}))
 
 
-# ---- 42 布兰德瓦登「掷矛邀战」 ----
+# ---- 42 布兰德瓦登「半人马竞技场」 ----
 
 func _brand() -> void:
 	var lg := _logic([BRAND, 1, 2])
@@ -227,7 +227,7 @@ func _brand() -> void:
 	_next_turn(lg)
 	_fresh(lg)
 	var logs := _act(lg, b, 1159, e0)
-	_check("brand_throw_invites", XTianqiWeakAffix.guiders_of(lg, e0).has(b) and _has_text(logs, "掷矛邀战：%s 受邀，本回合攻击将引向 %s" % [e0.display_name(), b.display_name()]), _texts(logs))
+	_check("brand_throw_invites", XTianqiWeakAffix.guiders_of(lg, e0).has(b) and _has_text(logs, "半人马竞技场：%s 受邀，本回合攻击将引向 %s" % [e0.display_name(), b.display_name()]), _texts(logs))
 	_check("brand_badge_invited", XTianqiWeakAffix.badges(lg, e0) == ["受邀"] and XTianqiWeakAffix.badges(lg, b).is_empty(), XTianqiWeakAffix.badges(lg, e0))
 	# 同回合再投另一个：只留最近一个
 	if not is_same(e0, e1):
@@ -244,7 +244,7 @@ func _brand() -> void:
 	_check("brand_counter_arms_next", b.has_meta("xtq_cnext"))
 	var bh := logs.filter(func(l): return l is Dictionary and l.get("type") == "hit" and is_same(l.get("user"), b))
 	_check("brand_counter_views", bh.size() == 1 and bh[0].has("views") and (bh[0].views as Dictionary).has(e0), bh.map(func(l): return l.keys()))
-	_check("brand_counter_text", _has_text(logs, "掷矛邀战：%s 反击 %s！" % [b.display_name(), e0.display_name()]), _texts(logs))  # 进阶 4 牛马之魂认这次反击
+	_check("brand_counter_text", _has_text(logs, "半人马竞技场：%s 反击 %s！" % [b.display_name(), e0.display_name()]), _texts(logs))  # 进阶 4 牛马之魂认这次反击
 	# 同回合甲再打：不再反击（每自然回合 1 次）
 	_fresh(lg)
 	logs = _act(lg, e0, 1, ally)
@@ -381,7 +381,7 @@ func _brand_off() -> void:
 	lg.end_battle(0)
 
 
-# ---- 86 张三丰「护犊」 ----
+# ---- 86 张三丰「太极宗师」 ----
 
 func _zhang_logic() -> XBattleLogic:
 	var lg := _logic([ZHANG, 1, 2])
@@ -419,8 +419,8 @@ func _zhang() -> void:
 	var v1204 := float(lg.state.variable(1204))
 	var logs := _act(lg, e0, PHYS, a2)
 	var chase := logs.filter(func(l): return l is Dictionary and l.get("type") == "action" and l.get("w86", false))
-	_check("zhang_chase_text", _has_text(logs, "护犊：%s 追击 %s！" % [z.display_name(), e0.display_name()]) and _has_text(logs, "护犊：本回合守护 %s" % a2.display_name()), _texts(logs))
-	_check("zhang_chase_on_ward", _has_text(logs, "护犊：") and chase.size() == 1 and _hits(logs, z, e0) >= 4, [_texts(logs), _hits(logs, z, e0)])
+	_check("zhang_chase_text", _has_text(logs, "太极宗师：%s 追击 %s！" % [z.display_name(), e0.display_name()]) and _has_text(logs, "太极宗师：本回合守护 %s" % a2.display_name()), _texts(logs))
+	_check("zhang_chase_on_ward", _has_text(logs, "太极宗师：") and chase.size() == 1 and _hits(logs, z, e0) >= 4, [_texts(logs), _hits(logs, z, e0)])
 	_check("zhang_chase_taiji_only", chase.size() == 1 and int(chase[0].skill.id) == 5860 and not (chase[0].skill.get("effects", []) as Array).any(func(x): return int(x.get("code", 0)) == 44))
 	_check("zhang_no_taiji_power", float(lg.state.variable(1204)) == v1204, [v1204, lg.state.variable(1204)])
 	_check("zhang_announce_ward", _has_text(logs, "本回合守护"), _texts(logs))
@@ -521,7 +521,7 @@ func _zhang() -> void:
 	else:
 		_check("zhang_chase_hunzi_no_mark", false, "混子夹具没起来")
 	lg.remove_meta(XTianqiHorsemen.META)
-	# 没学原生护短 5863：护犊不生效（不遮、不选、不追）
+	# 没学原生护短 5863：太极宗师不生效（不遮、不选、不追）
 	z.forget_skill(5863)
 	_next_turn(lg)
 	XTianqiWeakAffix.stock(lg, z, "w86").ward = a2

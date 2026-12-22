@@ -581,6 +581,7 @@ func add_new_state(id: int) -> void:
 		return
 	var was_dead := state_ids.has(1)
 	if id == 1:
+		XTianqiWeakAffix.note_dying(self)  # 天启篇弱者专属词条（T858）：清状态之前拍快照（没有要用的人不拍）
 		hp = 0.0
 		# die：clearStates／clearBuffs；异化包装保留疫囊（此刻还没有阵亡状态，算活着）、囚厄接收、绝缘的外来保护等
 		XAlienBattle.dying = self
