@@ -16,7 +16,13 @@
 
 ### 返修验证
 
-@@RESULT@@
+- 改到的三个专项：`tianqi_jinran_t839` 40/40，`xiyou_tianqi_join_gifts` 209/209，`xiyou_tianqi_random` 79/79。
+- 相关场景 33 个全过，日志里没有脚本报错：
+  - 浸染：`tianqi_jinran` 52、`_bind` 65、`_material` 21、`_ui` 205。
+  - 宝珠：`xiyou_tianqi_orbs` 60、`xiyou_orbs` 63、`xiyou_orb_ui` 39、`xiyou_tianqi_t674_orb_sets` 24、`xiyou_tianqi_t764_orb_sets` 29、`xiyou_tianqi_gem_power` 59。
+  - 法宝：`xiyou_tianqi_element_fabaos` 32、`xiyou_tianqi_t790_fabao_xiandao` 18、`xiyou_fabao_99_scale` 113、`xiyou_fabao_card_t588` 130、`xiyou_t678_growth_artifacts` 25、`xiyou_tianqi_artifact_aura` 10。
+  - 背包、仓库、装备：`xiyou_item_bag` 160、`xiyou_item_marks` 136、`xiyou_shop_multi_sell` 95、`xiyou_warehouse` 32、`xiyou_star_warehouse` 99、`xiyou_star_warehouse_t810` 86、`xiyou_tianqi_equip_roundtrip` 7、`xiyou_t777_worn_first` 47、`xiyou_tianqi_alien_gear` 57、`xiyou_tianqi_qiyin_equip` 105、`xiyou_tianqi_weapon_absorb` 81、`xiyou_affix_absorb` 82。
+  - 入队：`xiyou_tianqi_sect_ren` 8、`xiyou_tianqi_advance_horn` 9、`xiyou_tianqi_team_builder` 118、`xiyou_tianqi_guardian_gift` 180、`xiyou_floor30_gifts` 30。
 
 - `发行空壳.py check`（120 脚本、1319 函数）和 `语法检查.py`（1494 个 .gd，0 个问题）通过。
 - 没跑：`检查.sh` 整轮、`测试发行空壳.py`、`--oracle`、其余没被选中的启封场景，留给合批全量。
