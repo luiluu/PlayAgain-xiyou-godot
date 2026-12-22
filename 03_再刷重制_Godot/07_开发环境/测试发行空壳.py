@@ -372,7 +372,10 @@ class T(unittest.TestCase):
         }
         pat = re.compile(r'^(intercept\w*|handle\w*|override\w*|\w+_override|run_\w+|blocks_\w+|\w+_blocked|hide_\w+|skips_\w+)$')
         falsy_bodies = {'pass', 'return false', 'return null', 'return []', 'return {}', 'return ""', 'return 0', 'return 0.0'}
-        sentinels = {'XTianqiGojoTrial.run_request': 'return -1'}  # -1 表示无试炼请求
+        sentinels = {
+            'XTianqiGojoTrial.run_request': 'return -1',  # 无试炼请求
+            'XTianqiActorQuality.grade_override': 'return fallback',  # 保留调用方传入的西游品质
+        }
         over_saved = K.OVERRIDES
         K.OVERRIDES = self._over
         try:
@@ -397,7 +400,7 @@ class T(unittest.TestCase):
                         body.append(sub.strip())
                     break
             self.assertTrue(body, f'{k} 未找到空壳函数体')
-            allowed = falsy_bodies | ({sentinels[k]} if k in sentinels else set())
+            allowed = {sentinels[k]} if k in sentinels else falsy_bodies
             self.assertIn(' ; '.join(body), allowed, f'{k} 属于拦截/接管类，空壳返回值必须为 false/空，实际为: {body}')
         for expected in ('XTianqiSect.intercepts', 'XTianqiSect.page_override', 'XTianqiSummit.intercepts',
                          'XTianqiSummit.run_event', 'XTianqiMoney.intercepts', 'XTianqiQiyin.intercepts', 'XTianqiTrim.intercepts'):
