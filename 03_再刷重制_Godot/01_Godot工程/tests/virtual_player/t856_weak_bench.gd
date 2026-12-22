@@ -8,6 +8,7 @@ var _pol := ""
 var _on := false
 var _scene := ""
 var probe := false
+var learn := []
 var tp_add := 10  # 每回合给的 TP：守层者实战里 12 回合花掉 80～112 点，约每回合 7～9；木桩不还手，不补就一点没有
 
 
@@ -15,6 +16,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--foes-list="):
 			foe_list = Array(a.substr(12).split(",")).map(func(x): return int(x))
+		elif a.begins_with("--learn="):  # 额外学会的（如雪清寒 1800 落雪舞）
+			learn = Array(a.substr(8).split(",")).map(func(x): return int(x))
 		elif a.begins_with("--tp="):
 			tp_add = int(a.substr(5))
 		elif a.begins_with("--set="):
@@ -39,6 +42,9 @@ func _one(id: int, gear: Dictionary, _key: String, which: String, _rule: String,
 	s.actor(id).equips[0] = w
 	XState._become_current(s)
 	var a: XActor = s.actor(id)
+	for k in learn:
+		if not a.skill_ids.has(k):
+			a.learn_skill(k)
 	P.dress(a, _on)
 	a.recover_all()
 	seed(sd)
@@ -58,6 +64,7 @@ func _one(id: int, gear: Dictionary, _key: String, which: String, _rule: String,
 		print("T856_WARN setup ", id, " foes ", ds.size(), " wears ", XTianqiWeakAffix.active_keys(lg, a))
 	if probe:
 		probe = false
+		print("T856P|学会 1800=%s 1230=%s" % [a.skill_ids.has(1800), a.skill_ids.has(1230)])
 		for k in P.KITS[id].learn:
 			var rec: Dictionary = XDB.rec("Skills", k)
 			print("T856P|%d|%d %s|use=%s|wt=%s|stype=%s in %s|cost=%s|mp=%.0f|wtype_ok=%s|weapon=%s" % [id, k, rec.name, lg.can_use(a, rec), rec.get("requiredWtypeId1", 0), rec.get("stypeId", 0),

@@ -50,6 +50,7 @@ func _run() -> void:
 	for row in [[GUAN, "w14", 322], [XUE, "w18", 689], [SANG, "w28", 5421], [JI, "w49", 1229], [AI, "w53", 2058]]:
 		_common(row[0], row[1], row[2])
 	XTianqiWeakAffix.test_entries.clear()
+	_check("all_ran", results.size() >= 129, results.size())  # 中途脚本报错会少跑一段，不能当全过
 	var passed := results.filter(func(r): return r.passed).size()
 	for r in results:
 		print(("PASS " if r.passed else "FAIL "), r.name, " ", str(r.detail).left(400))
@@ -85,6 +86,12 @@ func _on(key: String) -> void:
 	var e: Dictionary = XTianqiWeakAffix.data().get("entries", {}).get(key, {}).duplicate(true)
 	e.enabled = true
 	XTianqiWeakAffix.test_entries[key] = e
+
+
+## reshape 没改写返回空：补回原招原目标，断言好写
+func _reshape(lg, u, skill, targets: Array) -> Dictionary:
+	var r := XTianqiWeakAffix.reshape(lg, u, skill, targets)
+	return r if not r.is_empty() else {"skill": skill, "targets": targets, "logs": []}
 
 
 func _off(key: String) -> void:
@@ -173,7 +180,7 @@ func _shape(lg: RollLogic, u: XActor, id: int, targets: Array) -> Dictionary:
 	XTianqiWeakAffix.root_begin(lg, u, sk)
 	XTianqiWeakAffix.root_skill(lg, sk)
 	XTianqiWeakAffix._frame(lg).main = targets[0]
-	var r := XTianqiWeakAffix.reshape(lg, u, sk, targets)
+	var r := _reshape(lg, u, sk, targets)
 	XTianqiWeakAffix.root_end(lg)
 	return r
 
@@ -397,8 +404,8 @@ func _ji() -> void:
 	_check("ji_slow_two", _hits(logs, a, foes[0]) == 2, _hits(logs, a, foes[0]))
 	_exclusive(a, "w49")
 	_on("w49")
-	_check("ji_draw_75pct", _near(_f(a, foes[0], XDB.rec("Skills", 1229)), draw0 * 0.75), [draw0, _f(a, foes[0], XDB.rec("Skills", 1229))])
-	_check("ji_card_text", str(XTianqiWeakAffix.skill_view(XDB.rec("Skills", 1229), a).note).contains("物理攻击×3"))
+	_check("ji_draw_90pct", _near(_f(a, foes[0], XDB.rec("Skills", 1229)), draw0 * 0.9), [draw0, _f(a, foes[0], XDB.rec("Skills", 1229))])
+	_check("ji_card_text", str(XTianqiWeakAffix.skill_view(XDB.rec("Skills", 1229), a).note).contains("物理攻击×3.6"))
 	var agi0: float = foes[0].agi
 	logs = _act(lg, a, 1229, foes[0])
 	_check("ji_cripples_hit", foes.all(func(e): return XTianqiWeakMarks.has(lg, a, "w49", e) == draw_hit.has(e)) and foes[0].is_state_affected(10835) and _near(foes[0].agi, agi0 * 0.9) and XTianqiWeakAffix.badges(lg, foes[0]) == ["致残"], [agi0, foes[0].agi, _texts(logs)])
@@ -468,13 +475,13 @@ func _ai() -> void:
 	foes[0].add_state(189)
 	foes[0].add_state(191)
 	var r := _shape(lg, a, 2058, [foes[0]])
-	_check("ai_all_45pct_20", (r.targets as Array).size() == 4 and _near(_f(a, foes[1], r.skill), base * 0.45 * 1.2) and _near(_f(a, foes[0], r.skill), base * 0.45 * 1.2), [base, _f(a, foes[1], r.skill)])
+	_check("ai_all_50pct_20", (r.targets as Array).size() == 4 and _near(_f(a, foes[1], r.skill), base * 0.5 * 1.2) and _near(_f(a, foes[0], r.skill), base * 0.5 * 1.2), [base, _f(a, foes[1], r.skill)])
 	_check("ai_eaten", not foes[0].is_state_affected(189) and not foes[0].is_state_affected(191))
 	for id in [99, 189, 191, 192]:
 		foes[0].add_state(id)
 	foes[1].add_state(189)
 	r = _shape(lg, a, 2058, [foes[0]])
-	_check("ai_cap_30", _near(_f(a, foes[2], r.skill), base * 0.45 * 1.3), [base, _f(a, foes[2], r.skill)])
+	_check("ai_cap_30", _near(_f(a, foes[2], r.skill), base * 0.5 * 1.3), [base, _f(a, foes[2], r.skill)])
 	_check("ai_others_kept", foes[1].is_state_affected(189) and not foes[0].is_state_affected(99))
 	foes[0].add_state(191)
 	logs = _act(lg, a, 2058, foes[0])
@@ -528,7 +535,7 @@ func _common(aid: int, key: String, skill: int) -> void:
 	XTianqiWeakAffix.root_begin(lg, a, {"id": skill})
 	XTianqiWeakAffix.push_kind(lg, XTianqiWeakAffix.COUNTER)
 	var sk := XDB.rec("Skills", skill)
-	_check(n + "counter_no_reshape", is_same(XTianqiWeakAffix.reshape(lg, a, sk, [e]).skill, sk))
+	_check(n + "counter_no_reshape", is_same(_reshape(lg, a, sk, [e]).skill, sk))
 	XTianqiWeakAffix.note_hit(lg, a, sk, e, {"type": "hit", "hp": 1.0})
 	XTianqiWeakAffix.pop_kind(lg)
 	XTianqiWeakAffix.root_end(lg)
@@ -546,7 +553,7 @@ func _common(aid: int, key: String, skill: int) -> void:
 	# 西游档、总开关、条目关：都不生效
 	var tq = lg.state.flags.get("tianqi")
 	lg.state.flags.erase("tianqi")
-	_check(n + "xiyou_off", XTianqiWeakAffix.active_keys(lg, a).is_empty() and is_same(XTianqiWeakAffix.reshape(lg, a, sk, [e]).skill, sk) and is_same(XTianqiWeakAffix.skill_view(sk, a), sk))
+	_check(n + "xiyou_off", XTianqiWeakAffix.active_keys(lg, a).is_empty() and is_same(_reshape(lg, a, sk, [e]).skill, sk) and is_same(XTianqiWeakAffix.skill_view(sk, a), sk))
 	lg.state.flags["tianqi"] = tq
 	XTianqiWeakAffix.ENABLED = false
 	_check(n + "module_off", XTianqiWeakAffix.active_keys(lg, a).is_empty() and is_same(XTianqiWeakAffix.skill_view(sk, a), sk))
