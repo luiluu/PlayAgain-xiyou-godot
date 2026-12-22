@@ -876,8 +876,7 @@ func gain_gear(kind: String, base_id: int, amount: int, source := "") -> void:
 		XGrowthForge.on_gain(self, kind, base_id)  # 利维坦锻造／狂妄 gainItem 包装：第一次拥有心钢／狂妄一族时解锁锻造配方
 	elif XGearSpend.on(self):  # T854 启封：锁定、本命不当材料，先扣没镶没培养的；不够就能扣几件扣几件，说明原因
 		var line := XGearSpend.hint(self, kind, base_id, -amount)
-		for e in XGearSpend.usable(self, kind, base_id).slice(0, -amount):
-			lose_gear(e, false)
+		XGearSpend.take(self, XGearSpend.usable(self, kind, base_id).slice(0, -amount), false)
 		if line != "":
 			XToast.show_text(line)
 	else:

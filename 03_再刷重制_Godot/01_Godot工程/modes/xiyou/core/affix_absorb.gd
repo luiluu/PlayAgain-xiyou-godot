@@ -349,8 +349,10 @@ static func absorb(s: XState, target: Dictionary, material: Dictionary, d: Dicti
 	if target.is_empty() or not (sock or str(target.get("kind", "")) == "weapon") or not can_absorb(target, s) \
 			or not (_in_bag(s, target) or _worn(s, target) or (sock and wearer(target, s) != null)):
 		return "请先持有当前开放的专武。"
-	if material.is_empty() or is_same(material, target) or not _in_bag(s, material) or locked(material) or XGearSpend.kept(s, material) != "":
+	if material.is_empty() or is_same(material, target) or not _in_bag(s, material) or locked(material):
 		return "请选择背包中未锁定、未装备的材料。"
+	if XGearSpend.refuse(s, material) != "":
+		return XGearSpend.refuse(s, material) + "。"
 	if _worn(s, material):
 		return "材料正在装备中，请先卸下。"
 	if _spirit_blocked(material):
@@ -381,7 +383,7 @@ static func absorb(s: XState, target: Dictionary, material: Dictionary, d: Dicti
 	var err := ""
 	if is_same(view(target, s), target):
 		err = "特效解析失败。"
-	elif not s.lose_gear(material) or _in_bag(s, material):
+	elif not XGearSpend.take(s, [material]) or _in_bag(s, material):
 		err = "材料消耗失败。"
 	if err != "":
 		if had:

@@ -2,6 +2,7 @@ class_name XGearSpend
 extends RefCounted
 ## 【cc·天启篇·未经审查】启封档「装备当材料」的共用判断（T854）：配方、事件按底子扣装备，七印熔／分解／献武器，词条吸取、异化分解／取核都问这里。
 ## - 锁定的、正绑着的本命、被异化吞器借用的，一律不当材料；只剩这些时扣不成，说一句原因。
+## - 扣掉的装备走 take：镶着的宝珠一律退回背包；背包放不下这些宝珠的，这件也不能扣（和铁匠升阶同一套，room_for／give_back）。
 ## - 按底子扣时先扣没镶宝珠、没培养过的，同一类里照背包次序。
 ## 只认启封存档（XTianqi.active）。西游档照原版：按底子拿背包里第一件，不看锁定。
 
@@ -21,7 +22,62 @@ static func kept(s, e) -> String:
 		return "本命"
 	if XAlienation.locked(e):
 		return "锁定"
-	return "借用" if XAlienation.reserved(s, e) else ""
+	if XAlienation.reserved(s, e):
+		return "借用"
+	return "" if room_for(s, gems_of(e)) else "放不下"
+
+
+## 这一件不能当材料的说明；能当返回 ""
+static func refuse(s, e) -> String:
+	return {"": "", "本命": "本命法宝不能当材料", "锁定": "已锁定，先解锁", "借用": "已被异化装备借用", "放不下": "背包放不下上面的宝珠"}[kept(s, e)]
+
+
+# ---- 宝珠退回（铁匠升阶也用） ----
+
+## 镶着的宝珠 {物品号: 颗数}；add 里已有的一起加上
+static func gems_of(e: Dictionary, add := {}) -> Dictionary:
+	var out: Dictionary = add.duplicate()
+	for i in (e.get("augmentSlotItems", []) as Array).size():
+		var id := int(XOrbs.gem_in_slot(e, i).get("id", 0))
+		if id > 0:
+			out[id] = int(out.get(id, 0)) + 1
+	return out
+
+
+static func room_for(s: XState, gems: Dictionary) -> bool:
+	return gems.keys().all(func(id): return not s.item_gain_blocked(id) and XOrbs.free_space(s, id) >= int(gems[id]))
+
+
+## 退回背包，返回颗数
+static func give_back(s: XState, gems: Dictionary) -> int:
+	var n := 0
+	for id in gems:
+		s.gain_item(id, int(gems[id]))
+		n += int(gems[id])
+	return n
+
+
+## 扣掉装备的唯一入口：启封先看能不能扣、宝珠放不放得下，再拿掉装备、退宝珠；一件不能扣就全不动，返回 false。
+## 西游档＝逐件 lose_gear，宝珠随装备消失（原版）。quiet：不弹退宝珠的提示
+static func take(s: XState, items: Array, record := true, quiet := false) -> bool:
+	if not on(s):
+		var ok := true
+		for e in items:
+			ok = s.lose_gear(e, record) and ok
+		return ok
+	var gems := {}
+	for e in items:
+		if kept(s, e) != "" or not s.gear.any(func(g): return is_same(g, e)):
+			return false
+		gems = gems_of(e, gems)
+	if not room_for(s, gems):
+		return false
+	for e in items:
+		s.lose_gear(e, record)
+	var n := give_back(s, gems)
+	if n > 0 and not quiet:
+		XToast.show_text("拆下 %d 颗宝珠，放回背包了。" % n)
+	return true
 
 
 ## 镶了宝珠、升过级、吸取过词条或做过符文之语的：排在后面扣
@@ -35,36 +91,56 @@ static func _of(s: XState, kind: String, base: int) -> Array:
 	return s.gear.filter(func(e): return e.kind == kind and int(e.base) == base)
 
 
-## 背包里这个底子能扣的，按扣的先后
+## 背包里这个底子能扣的，按扣的先后。宝珠要占的位置逐件累计，所以取前 n 件一定放得下
 static func usable(s: XState, kind: String, base: int) -> Array:
 	var all := _of(s, kind, base).filter(func(e): return kept(s, e) == "")
-	return all.filter(func(e): return not invested(e)) + all.filter(func(e): return invested(e))
+	var out := []
+	var gems := {}
+	for e in all.filter(func(e): return not invested(e)) + all.filter(func(e): return invested(e)):
+		var next := gems_of(e, gems)
+		if room_for(s, next):
+			gems = next
+			out.append(e)
+	return out
 
 
 ## 能当材料的件数（西游档＝背包件数）
 static func count(s: XState, kind: String, base: int) -> int:
 	if not on(s):
 		return s.gear_count(kind, base)
-	return _of(s, kind, base).filter(func(e): return kept(s, e) == "").size()
+	return usable(s, kind, base).size()
+
+
+## 配方要的几种装备一起扣时，宝珠放不放得下（每种单看都够、合起来放不下的情形）
+static func fits(s: XState, materials: Array) -> bool:
+	if not on(s):
+		return true
+	var gems := {}
+	for m in materials:
+		if str(m.type) in ["weapon", "armor"]:
+			for e in usable(s, str(m.type), int(m.id)).slice(0, int(m.amount)):
+				gems = gems_of(e, gems)
+	return room_for(s, gems)
 
 
 ## 要 need 件却不够、而背包里有留着不扣的：说明原因；否则 ""
 static func hint(s: XState, kind: String, base: int, need: int) -> String:
 	if not on(s) or count(s, kind, base) >= need:
 		return ""
-	return why_line(_of(s, kind, base).map(func(e): return kept(s, e)), str(XDB.rec("Weapons" if kind == "weapon" else "Armors", base).get("name", "")))
+	var ok := usable(s, kind, base)
+	return why_line(_of(s, kind, base).filter(func(e): return not ok.any(func(x): return is_same(x, e))).map(func(e): return kept(s, e) if kept(s, e) != "" else "放不下"), str(XDB.rec("Weapons" if kind == "weapon" else "Armors", base).get("name", "")))
 
 
 ## 一批保留原因合成一句
 static func why_line(whys: Array, name := "") -> String:
 	var parts := PackedStringArray()
-	for w in ["锁定", "本命", "借用"]:
+	for w in ["锁定", "本命", "借用", "放不下"]:
 		var n := whys.count(w)
 		if n > 0:
-			parts.append("%s %d 件" % [{"锁定": "锁定的", "本命": "本命", "借用": "被借用的"}[w], n])
+			parts.append("%s %d 件" % [{"锁定": "锁定的", "本命": "本命", "借用": "被借用的", "放不下": "宝珠背包放不下的"}[w], n])
 	if parts.is_empty():
 		return ""
-	return "%s%s，不会当材料。%s" % ["「%s」有" % name if name != "" else "背包里有", "、".join(parts), "要用就先解锁。" if whys.has("锁定") else ""]
+	return "%s%s，不会当材料。%s" % ["「%s」有" % name if name != "" else "背包里有", "、".join(parts), ("要用就先解锁。" if whys.has("锁定") else "") + ("先给宝珠腾出位置。" if whys.has("放不下") else "")]
 
 
 ## 列表 list 从 from 往后还会不会扣这个底子的装备：会就返回最多一次扣几件，不会返回 0。

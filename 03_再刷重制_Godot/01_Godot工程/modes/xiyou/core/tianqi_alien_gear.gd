@@ -334,12 +334,14 @@ static func _cost(key: String) -> int:
 
 
 static func dismantle(s: XState, i: Dictionary) -> Dictionary:
-	if not XAlienation.can_operate(s, i) or XGearSpend.kept(s, i) != "":
+	if not XAlienation.can_operate(s, i):
 		return {"error": XAlienation.OPERATE_ERROR}
+	if XGearSpend.refuse(s, i) != "":
+		return {"error": XGearSpend.refuse(s, i)}
 	var n := dismantle_gain(i)
 	if s.item_count(XAlienation.energy_id()) + n > XAlienation.MAX_ITEMS:
 		return {"error": "异化能量已达持有上限"}
-	s.lose_gear(i)
+	XGearSpend.take(s, [i])
 	s.gain_item(XAlienation.energy_id(), n)
 	return {"ok": n}
 
@@ -367,11 +369,13 @@ static func reroll(s: XState, i: Dictionary) -> Dictionary:
 static func extract_core(s: XState, i: Dictionary) -> Dictionary:
 	if not on(s):
 		return {"error": "现在不能取核"}
-	if not XAlienation.can_operate(s, i) or XGearSpend.kept(s, i) != "":
+	if not XAlienation.can_operate(s, i):
 		return {"error": XAlienation.OPERATE_ERROR}
+	if XGearSpend.refuse(s, i) != "":
+		return {"error": XGearSpend.refuse(s, i)}
 	var t := tq(i)
 	var m := XAlienation.mark(i)
-	s.lose_gear(i)
+	XGearSpend.take(s, [i])
 	return {"ok": add_core(s, str(t.line), str(m.affix), str(t.level), "extract")}
 
 

@@ -140,6 +140,7 @@ func _run() -> void:
 		_benming(mode)
 		await _qiyin(mode)
 	_order()
+	await _gems_back()
 	_others()
 	_ui()
 	G.ENABLED = true
@@ -399,7 +400,7 @@ func _order() -> void:
 		G.usable(s, "weapon", TRADE_WEAPON).map(func(e): return e._t))
 	var before := XToast.shown.size()
 	s.gain_gear("weapon", TRADE_WEAPON, -5)
-	_check("short_takes_free_only", _tags(s) == ["lock"] and XToast.shown.size() == before + 1, [_tags(s), XToast.shown.slice(before)])
+	_check("short_takes_free_only", _tags(s) == ["lock"] and XToast.shown.size() == before + 2 and str(XToast.shown[-1]).contains("锁定的 1 件") and s.item_count(GEM) == 2, [_tags(s), XToast.shown.slice(before)])
 	# 没有保留件、纯粹不够：照旧不提示
 	before = XToast.shown.size()
 	XItemMarks.toggle_lock(s, s.gear.filter(func(e): return e.has("_t"))[0])
@@ -408,6 +409,142 @@ func _order() -> void:
 	# 只查不扣的事件：锁着的照样算有
 	_put(s, "weapon", TRADE_WEAPON, "lock")
 	_check("query_only_counts_locked", G.event_count(s, [{"code": 111, "indent": 0, "parameters": [9, TRADE_WEAPON, false]}], 0, "weapon", TRADE_WEAPON) == 1)
+
+
+const GEM := 2997
+
+
+func _gem_room(s: XState, room: int) -> void:
+	s.items[GEM] = XOrbs.MAX_ITEMS - room
+
+
+## 扣掉的装备镶着的宝珠退回背包；放不下就不扣、说原因。每条路径都走一遍
+func _gems_back() -> void:
+	G.ENABLED = true
+	# 配方：三件都镶着；放得下 3 颗就做成退 3 颗，只放得下 2 颗就做不成、什么都不动
+	var r := XCrafting.recipe(PLAIN_RECIPE)
+	var base := int(r.materials.filter(func(m): return str(m.type) == "armor")[0].id)
+	for room in [3, 2]:
+		var s := _qf([108])
+		_materials(s, r)
+		for i in 3:
+			_put(s, "armor", base, "gem")
+		_gem_room(s, room)
+		var mat := s.item_count(180)
+		var done := _craft(s, r)
+		var hint := XCrafting.kept_hint(s, r)
+		_row("启封·退宝珠·配方，背包还能放 %d 颗" % room, ["gem", "gem", "gem"], _taken(["gem", "gem", "gem"], s), done, hint)
+		if room == 3:
+			_check("gems_recipe_back", done and _tags(s).is_empty() and s.item_count(GEM) == XOrbs.MAX_ITEMS, s.item_count(GEM))
+		else:
+			_check("gems_recipe_full", not done and _tags(s).size() == 3 and s.item_count(GEM) == XOrbs.MAX_ITEMS - 2 and s.item_count(180) == mat and hint.contains("宝珠背包放不下的 1 件"), [done, hint])
+	# 连做两件：第一件退的宝珠把位置占满，第二件不做，不会白拿成品
+	var s2 := _qf([108])
+	_materials(s2, r)
+	_materials(s2, r)
+	for i in 6:
+		_put(s2, "armor", base, "gem")
+	_gem_room(s2, 3)
+	var first := not XCrafting.craft(s2, r, 0.0).is_empty()
+	var second := not XCrafting.craft(s2, r, 0.0).is_empty()
+	_check("gems_recipe_twice", first and not second and _tags(s2).size() == 3 and s2.item_count(GEM) == XOrbs.MAX_ITEMS, [first, second, _tags(s2).size()])
+	# 两种材料合起来放不下
+	var s3 := _qf([108])
+	_put(s3, "armor", base, "gem")
+	_put(s3, "weapon", TRADE_WEAPON, "gem")
+	_gem_room(s3, 1)
+	var pair := [{"type": "armor", "id": base, "amount": 1}, {"type": "weapon", "id": TRADE_WEAPON, "amount": 1}]
+	_check("gems_two_materials", not G.fits(s3, pair) and G.count(s3, "armor", base) == 1 and G.count(s3, "weapon", TRADE_WEAPON) == 1)
+	_gem_room(s3, 2)
+	_check("gems_two_materials_ok", G.fits(s3, pair))
+	# 事件
+	for room in [3, 2]:
+		var s := _qf([108])
+		s.map_id = 111
+		for i in 3:
+			_put(s, "weapon", TRADE_WEAPON, "gem")
+		_gem_room(s, room)
+		var n := XToast.shown.size()
+		_event(_page(111, 25, 0))
+		var said: Array = XToast.shown.slice(n)
+		_row("启封·退宝珠·事件，背包还能放 %d 颗" % room, ["gem", "gem", "gem"], _taken(["gem", "gem", "gem"], s), s.item_count(TRADE_REWARD) > 0, " / ".join(said))
+		if room == 3:
+			_check("gems_event_back", _tags(s).is_empty() and s.item_count(TRADE_REWARD) == 1 and s.item_count(GEM) == XOrbs.MAX_ITEMS and said.any(func(t): return str(t).contains("拆下 3 颗宝珠")), said)
+		else:
+			_check("gems_event_full", _tags(s).size() == 3 and s.item_count(TRADE_REWARD) == 0 and s.item_count(GEM) == XOrbs.MAX_ITEMS - 2 and said.any(func(t): return str(t).contains("放不下的 1 件")), said)
+	# 七印三条
+	for room in [1, 0]:
+		var ok: bool = room == 1
+		var s := _seal_state("启封·修后")
+		var main := _set_piece(s, ["atk", "def", "mhp"])
+		var sub := _gem_in(_set_piece(s, ["def", "cri", "mdf"]))
+		_gem_room(s, room)
+		var res := XTianqiQiyinEquip.melt(s, main, sub, 0, 1)
+		_gem_case("melt", s, sub, ok, bool(res.ok), XTianqiQiyin.shards(s) == (6 if ok else 9))
+		s = _seal_state("启封·修后")
+		var one := _gem_in(_set_piece(s, ["atk", "def", "mhp"]))
+		_gem_room(s, room)
+		if not ok:
+			var h := FakeHost.new()
+			h.answers = [1]
+			await XTianqiQiyinEquip.run_forge(h, s)
+			_check("gems_dismantle_menu", h.said.any(func(t): return str(t).contains("放不下的 1 件")), h.said)
+		_gem_case("dismantle", s, one, ok, XTianqiQiyinEquip.dismantle(s, one) > 0, true)
+		s = _seal_state("启封·修后")
+		var w := _gem_in(_blade(s))
+		_gem_room(s, room)
+		_gem_case("offer", s, w, ok, XTianqiQiyinEquip.take_offering(s, XTianqiQiyinEquip.weapon_offering(w)), XTianqiQiyinEquip.offer_weapons(s, "bai").is_empty())
+	# 别的消耗路径：异化分解、取核，法宝喂养，武器吸取
+	for room in [1, 0]:
+		var ok: bool = room == 1
+		for how in ["alien_dismantle", "alien_core"]:
+			var s := _seal_state("启封·修后")
+			var a := _gem_in(XTianqiAlienGear.create(s, "armor", 53, "war", "huaxing", "faceless").ok)
+			s.gear.append(a)
+			_gem_room(s, room)
+			var res: Dictionary = XAlienation.dismantle(s, a) if how == "alien_dismantle" else XTianqiAlienGear.extract_core(s, a)
+			_gem_case(how, s, a, ok, res.has("ok"), ok or str(res.get("error", "")).contains("放不下"))
+		var s := _seal_state("启封·修后")
+		var fabao := XGear.template("armor", 125)
+		fabao.level = 1.0
+		fabao.exp = 0.0
+		var food := _gem_in(_put(s, "weapon", TRADE_WEAPON, "gem"))
+		_gem_room(s, room)
+		var fed := XFabaoFeed.feed(s, fabao, [food])
+		_gem_case("feed", s, food, ok, int(fed.used) == 1, ok or str(fed.skipped[0].reason).contains("放不下"))
+		s = _seal_state("启封·修后")
+		s.gold = 999999999
+		var target := _blade(s)
+		var mat := _gem_in(_blade(s))
+		_gem_room(s, 1)
+		var at := []
+		for slot in 3:
+			for idx in 3:
+				if at.is_empty() and XTianqiWeaponAbsorb.error_of(s, target, slot, mat, idx) == "":
+					at = [slot, idx]
+		_gem_room(s, room)
+		_check("absorb_fixture_%d" % room, at.size() == 2)
+		if at.size() == 2:
+			var ab := XTianqiWeaponAbsorb.absorb(s, target, at[0], mat, at[1])
+			_gem_case("weapon_absorb", s, mat, ok, ab.has("ok"), ok or str(ab.get("error", "")).contains("放不下"))
+	# 西游档：扣掉的装备宝珠照原版随它消失
+	var x := _xy()
+	_put(x, "weapon", TRADE_WEAPON, "gem")
+	x.gain_gear("weapon", TRADE_WEAPON, -1)
+	_check("gems_xiyou_untouched", _tags(x).is_empty() and x.item_count(GEM) == 0)
+
+
+func _gem_in(e: Dictionary) -> Dictionary:
+	e.augmentSlots = [XOrbs.socket_type(e)]
+	e.augmentSlotEnable = [true]
+	e.augmentSlotItems = ["item %d" % GEM]
+	return e
+
+
+func _gem_case(what: String, s: XState, e: Dictionary, want: bool, done: bool, extra: bool) -> void:
+	var gone: bool = not s.gear.any(func(g): return is_same(g, e))
+	_row("启封·退宝珠·%s，背包%s" % [what, "放得下" if want else "放不下"], ["gem"], ["gem"] if gone else [], done)
+	_check("gems_%s_%s" % [what, "back" if want else "full"], done == want and gone == want and s.item_count(GEM) == XOrbs.MAX_ITEMS and extra, [done, gone, s.item_count(GEM), extra])
 
 
 func _others() -> void:

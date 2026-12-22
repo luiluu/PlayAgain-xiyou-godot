@@ -402,7 +402,7 @@ static func melt(s: XState, main: Dictionary, sub: Dictionary, slot: int, sub_id
 	mine[slot] = theirs[sub_idx].duplicate(true)
 	XTianqiQiyinEffects.mark_of(main).affixes = mine
 	describe(main)
-	s.lose_gear(sub)
+	XGearSpend.take(s, [sub])
 	XTianqiQiyin.progress(s).shards = XTianqiQiyin.shards(s) - int(chk.cost)
 	return {"ok": true, "reason": "", "cost": chk.cost}
 
@@ -414,7 +414,7 @@ static func dismantle(s: XState, item: Dictionary) -> int:
 	var v := XTianqiQiyinDrop.dismantle_value(desc_of(item))
 	if v <= 0:
 		return 0
-	s.lose_gear(item)
+	XGearSpend.take(s, [item])
 	XTianqiQiyin.progress(s).shards = XTianqiQiyin.shards(s) + v
 	return v
 
@@ -451,7 +451,7 @@ static func take_offering(s: XState, offering: Dictionary) -> bool:
 	var id := str(offering.get("gear", ""))
 	for e in s.gear:
 		if str(e.get("instanceId", "")) == id and is_qiyin(e) and XGearSpend.kept(s, e) == "":
-			return s.lose_gear(e)
+			return XGearSpend.take(s, [e])
 	return false
 
 
