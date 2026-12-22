@@ -1,0 +1,238 @@
+extends "res://tests/virtual_player/t438_d271_benchmark.gd"
+## 【cc·T858 F4】弱者专属词条量数台：本人戴着词条、条目打开、三名队友照常出手、敌人会还手，同一种子只切「戴／不戴」。
+## 旧台（t773／t687）只有本人一个、敌人攻击压到 1，引导、还手、守护、传球这类词条在那里量不出来。不是专项（不在 tests/ 顶层），单独跑：
+##   占槽.py -- 07_开发环境/godot --headless --audio-driver Dummy --path 01_Godot工程 res://tests/virtual_player/t858_weak_bench.tscn -- \
+##     --keys=w42,w86 --scene=dummy|boss [--seeds=1,…,10] [--diff=jiusi] [--floor=N] [--turns=12] [--mates=13,127,96] [--helper=71] [--selfcheck] [--out=<json>]
+## 木桩场（dummy，缺省 31 层）：--foes 只普通敌人（缺省 2），每回合补满、防御钉住，攻击照原样，会还手；我方每回合补满生命（倒下的扶起来），量满 12 回合。
+## 守层者场（boss，缺省 28 层）：真打，不补血、照跑敌群事件，打到分出胜负或 --max-turns 回合。
+## 每行：本人伤害、全队伤害（含敌人回合里的还手）每回合，戴÷不戴，逐种子和中位；另报本人还手和派生多出的扣血次数：靠还手、追打的条目这里是 0 就等于没触发，不能拿来定数。
+## --selfcheck：另打一遍「戴着但总开关关掉」，必须和不戴逐点相同。
+## 出手用虚拟玩家出手层（有人倒下先复活）；档、装备照 t438 的 B 模板（同 T850 守层者台）。
+const WA := preload("res://modes/xiyou/core/tianqi_weak_affix.gd")
+const CT := preload("res://tests/virtual_player/c_tier.gd")
+var keys: Array = []
+var scene := "dummy"
+var diff := "jiusi"
+var floor_no := 0
+var turns := 12
+var foes := 2
+var mates: Array = [13, 127, 96]
+var helper := 71
+var selfcheck := false
+
+
+class BenchLogic extends VPLogic:
+	var dmg := {}       # 角色号 → 打掉敌人的血
+	var kinds := {}     # 本人每种出手扣了几次血（root／follow／recast／counter／derived）
+	var focus := 0
+	var _in := 0        # 几个扣血入口会互相套，只算最外层
+
+	func _note(u, t, before: float) -> void:
+		if _in == 0 and t is XEnemy and u is XActor:
+			var id := int(u.actor_id)
+			dmg[id] = float(dmg.get(id, 0.0)) + maxf(0.0, before - float(t.hp))
+
+	func _execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool) -> float:
+		var before := float(t.hp)
+		_in += 1
+		var res := super(u, t, value, drain)
+		_in -= 1
+		if t is XEnemy and u is XActor and int(u.actor_id) == focus:
+			var k: String = WA.kind(self)
+			kinds[k] = int(kinds.get(k, 0)) + 1
+		_note(u, t, before)
+		return res
+
+	func gain_hp(b: XBattler, amount: float) -> void:
+		var before := float(b.hp)
+		_in += 1
+		super(b, amount)
+		_in -= 1
+		_note(XImportedBalance.acting_battler(), b, before)
+
+	func sequence_gain(t: XBattler, kind: String, value: float, subject: XBattler = null, resources: XResourceContext = null) -> float:
+		var before := float(t.hp)
+		_in += 1
+		var res := super(t, kind, value, subject, resources)
+		_in -= 1
+		if kind == "HP":
+			_note(subject, t, before)
+		return res
+
+
+func _ready() -> void:
+	if not preload("res://tests/virtual_player/vp_test_mode_guard.gd").ensure_off(self, "t858_weak_bench"):
+		return
+	seeds = range(1, 11)
+	var ints := func(x): return int(x)
+	for a in OS.get_cmdline_user_args():
+		var v: String = a.get_slice("=", 1)
+		match a.get_slice("=", 0):
+			"--keys": keys = Array(v.split(","))
+			"--scene": scene = v
+			"--seeds": seeds = Array(v.split(",")).map(ints)
+			"--diff": diff = v
+			"--floor": floor_no = int(v)
+			"--turns": turns = int(v)
+			"--max-turns": max_turns = int(v)
+			"--foes": foes = int(v)
+			"--mates": mates = Array(v.split(",")).map(ints)
+			"--helper": helper = int(v)
+			"--selfcheck": selfcheck = true
+			"--out": out_path = v
+	if floor_no == 0:
+		floor_no = 28 if scene == "boss" else 31
+	_run.call_deferred()
+
+
+## 一场。arm：off 不戴、on 戴着、dead 戴着但总开关关掉
+func _arm(key: String, arm: String, sd: int) -> Dictionary:
+	var row: Dictionary = WA.data().entries[key]
+	var aid := int(row.actor)
+	var full := 20261222 + floor_no * 100 + sd
+	WA.test_entries.clear()
+	WA.ENABLED = true
+	var team: Array = [aid] + mates
+	var s: XState = _build_state("B", diff, {"field": team, "roles": ["输出", "坦克", "辅助", "辅助"], "helper": helper}, floor_no, 75, "war", full).state
+	var a: XActor = s.actor(aid)
+	if arm != "off":
+		if not (a.equips[0] is Dictionary):
+			return {"error": "主手是空的，戴不上"}
+		a.equips[0][WA.ITEM_KEY] = {"key": key}
+		var e := row.duplicate(true)
+		e.enabled = true
+		WA.test_entries[key] = e
+		WA.ENABLED = arm != "dead"
+	a.param_mark_dirty()
+	a.refresh_passive()
+	a.recover_all()
+	var lg := BenchLogic.new()
+	lg.focus = aid
+	var r := {}
+	if scene == "boss":
+		r = _fight_d271_floor(s, floor_no, "war", full, lg)
+	else:
+		r = _dummy(s, lg, full)
+	if r.has("error"):
+		return r
+	var n := maxf(1.0, float(r.turns))
+	var all := 0.0
+	for x in lg.dmg.values():
+		all += float(x)
+	WA.test_entries.clear()
+	WA.ENABLED = true
+	return {"own": float(lg.dmg.get(aid, 0.0)) / n, "team": all / n, "turns": int(r.turns), "won": bool(r.get("won", false)), "falls": int(r.get("falls_total", 0)), "kinds": lg.kinds}
+
+
+func _dummy(s: XState, lg: BenchLogic, sd: int) -> Dictionary:
+	seed(sd + 55555)
+	lg.setup(CT.dummy_troop(foes), s, XBattleRandom.create(str(s.random_master)))
+	lg.auto = true
+	var ds: Array = lg.alive(lg.enemies).slice(0, foes)
+	if ds.size() != foes:
+		return {"error": "木桩只有 %d 只" % ds.size()}
+	for e in lg.enemies:
+		if not ds.has(e):
+			e.hp = 0.0
+			e.add_state(1)
+	for d in ds:
+		d._rates = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+		d.param_mark_dirty()
+		d.refresh_passive()
+		d.add_param(0, 1.0e10)
+		d.param_mark_dirty()
+	var falls := 0
+	var done := 0
+	for _r in turns:
+		for d in ds:
+			K._pin_def(d)
+			d.hp = d.mhp
+		for a in lg.actors:
+			if a.is_dead():
+				falls += 1
+				a.remove_state(1)
+			a.hp = a.mhp
+		lg.start_turn()
+		lg.take_turn_start_logs()
+		for _i in 80:
+			var u = lg.next_subject()
+			if u == null:
+				break
+			var cmd := lg.decide(u)
+			lg.act(u, cmd[0], cmd[1])
+			if lg.is_over():
+				break
+		if lg.is_over():
+			return {"error": "第 %d 回合就分了胜负（木桩血 %s）" % [done + 1, ds.map(func(d): return d.hp)]}
+		lg.end_turn()
+		done += 1
+	lg.end_battle(0)
+	return {"turns": done, "falls_total": falls}
+
+
+static func _bare(r: Dictionary) -> Dictionary:
+	var x := r.duplicate()
+	x.erase("kinds")
+	return x
+
+
+static func _mid(v: Array) -> float:
+	var x := v.duplicate()
+	x.sort()
+	return (float(x[(x.size() - 1) / 2]) + float(x[x.size() / 2])) / 2.0 if not x.is_empty() else 0.0
+
+
+func _run() -> void:
+	preload("res://tests/xiyou_test_env.gd").isolate("t858_bench_%d" % OS.get_process_id(), false)
+	XMessageBox.auto = true
+	XEnemy.force_roll = 100.0
+	CT.JOIN_ALL = true
+	var crown := OS.get_cache_dir().path_join("t858_crown_%d.json" % OS.get_process_id())
+	var prev := XDemonCrown.path_override
+	XDemonCrown.path_override = crown
+	var bad := 0
+	var out := []
+	for key in keys:
+		if not WA.data().entries.has(key):
+			print("T858_BAD|%s|表里没有这一条" % key)
+			bad += 1
+			continue
+		var rows := []
+		for sd in seeds:
+			var one := {"seed": sd}
+			for arm in ["off", "on"] + (["dead"] if selfcheck else []):
+				_reset_crown_file(crown)
+				one[arm] = _arm(key, arm, sd)
+				if one[arm].has("error"):
+					print("T858_BAD|%s|种子 %d %s|%s" % [key, sd, arm, one[arm].error])
+					bad += 1
+			if one.off.has("error") or one.on.has("error"):
+				continue
+			if selfcheck:
+				one.dead.erase("kinds")  # 总开关关掉就不分出手种类，只比伤害、回合、倒下
+			if selfcheck and JSON.stringify(one.dead) != JSON.stringify(_bare(one.off)):
+				print("T858_BAD|%s|种子 %d 总开关关掉仍和不戴不同|%s|%s" % [key, sd, one.dead, one.off])
+				bad += 1
+			rows.append(one)
+			print("T858_ROW|%s|%s" % [key, JSON.stringify(one)])
+		if rows.is_empty():
+			continue
+		var ratio := func(k: String): return rows.map(func(r): return snappedf(float(r.on[k]) / maxf(1.0, float(r.off[k])), 0.001))
+		var own: Array = ratio.call("own")
+		var team: Array = ratio.call("team")
+		var fired := 0
+		for r in rows:
+			for k in [WA.COUNTER, WA.DERIVED]:
+				fired += int(r.on.kinds.get(k, 0)) - int(r.off.kinds.get(k, 0))
+		var turn_of := func(arm: String): return "/".join(rows.map(func(r): return str(r[arm].turns) + ("胜" if r[arm].won else "")))
+		print("T858|%s|%s|%s|%s %d层|本人 中位=%.3f %s|全队 中位=%.3f %s|多出的还手和派生段数=%d|回合 戴=%s 不戴=%s" % [scene, key, WA.data().entries[key].name, diff, floor_no,
+			_mid(own), str(own), _mid(team), str(team), fired, turn_of.call("on"), turn_of.call("off")])
+		out.append({"key": key, "scene": scene, "diff": diff, "floor": floor_no, "own_mid": _mid(own), "team_mid": _mid(team), "rows": rows})
+	_cleanup_crown(crown, prev)
+	if out_path != "":
+		var fh := FileAccess.open(out_path, FileAccess.WRITE)
+		if fh != null:
+			fh.store_string(JSON.stringify(out, " "))
+			fh.close()
+	print("T858_BENCH_DONE bad=%d" % bad)
+	get_tree().quit.call_deferred(1 if bad > 0 else 0)

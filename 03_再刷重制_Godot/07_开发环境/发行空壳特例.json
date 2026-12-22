@@ -258,6 +258,8 @@
     "XTianqiBrandRealm.set_page": "T514：闭关菜单的「branch／branch_pick／branch_set」三页只从天启篇人物页（XZhenqi._brand_page，XTianqiBrand.on 为真）的「加深分支」进；branches 只在 XTianqiBrandRealm.on(s) 为真之后调（and 短路）。发行里天启篇关着，走不到",
     "XTianqiNature.natures_of_actor_id": "T554：只在 XSkinBookPage.head_rows_on() 为真（天启篇存档且元素效果开着）时调，给人物图鉴「角色属性」上色；发行里天启篇关着走不到；即便走到，空数组只显示「无」",
     "XTianqiBase.line_data": "T533：只在 XDamage.main_stat_value 里读标准线 hp_mult／mp_mult；调用方 pass_attack 先判 XTianqi.active，发行里天启篇关着走不到；即便走到，空表取默认 25",
+    "XTianqiWeakAffix.pay_extra": "T858：只在 battle_logic._execute_body 跟 \"skip\" 比；空壳返回 \"\" 不等于 skip，照常付费出手",
+    "XTianqiWeakAffix.say": "T858：只在 pay_extra 返回 \"skip\" 的分支里调；空壳 pay_extra 恒 \"\"，发行里走不到",
     "XTianqiWeakAffix.swap_stats": "T533：只在 XDamage.card_damage_spec 里 proj_of 有 stat_swap 时调；空壳 proj_of 返回 {} 不进分支，发行里走不到",
     "XTianqiZhengdaoWipe.confirm_title": "T627：只在 confirm_needed 为真时调（entry 旧窗口画法、XTianqiStartPage），空壳 confirm_needed 恒 false，走不到",
     "XTianqiZhengdaoWipe.confirm_body": "T627：同 confirm_title，只在 confirm_needed 为真时调，发行走不到",
