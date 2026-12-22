@@ -1063,10 +1063,12 @@ func _run_honghuang_broadcast(lines: Array[String]) -> void:
 	refresh_events()
 
 
-## T493：西游档通关洪荒（打赢 33 层，含已通关的老存档）自动解锁称号洪荒证道，地图空闲时每 30 帧查一次，新解锁弹提示
+## T493：西游档通关洪荒（打赢 33 层，含已通关的老存档）自动解锁称号洪荒证道；T845：天启档补发已达成的启封称号
 func _check_honghuang_clear() -> void:
 	if XHonghuangTitles.check_clear(XState.current):
 		toast(XHonghuangTitles.TOAST_ZHENGDAO)
+	for title_name in XTianqiTitles.check_idle(XState.current):
+		toast(XTianqiTitles.TOAST_PREFIX + str(title_name))
 
 
 ## 修行指引区段里程碑（installNativeGuidanceRuntime 的 Scene_Map.update）：没有事件在跑时每 30 帧查一次，

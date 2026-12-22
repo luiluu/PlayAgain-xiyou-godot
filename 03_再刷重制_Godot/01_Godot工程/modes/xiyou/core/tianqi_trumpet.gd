@@ -371,6 +371,8 @@ static func start(logic) -> void:
 				fighters[n] = true
 	var chorus := fighters.size() >= scrolls().size() and scrolls().size() > 0
 	logic.set_meta("xtrumpet", {"holders": holders, "units": {}, "chorus": chorus, "members": ms})
+	if chorus:
+		XTianqiTitles.on_trumpet_chorus(logic.state)
 
 
 static func finish(logic) -> void:

@@ -216,6 +216,7 @@ static func settle(host, s: XState, rng: XRandomStream = null) -> Array:
 	var art := str(r.artifact) if r.artifact != null else ""
 	if art != "":
 		XTianqiQiyin.progress(s).artifacts.append(art)
+		XTianqiTitles.on_artifact_gained(s, art)
 	if bool(r.extra_recruit):
 		state(s)["recruit"] = true
 	await say(host, "drop_head")

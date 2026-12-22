@@ -53,6 +53,8 @@ static func note(item: Dictionary) -> void:
 	XConfig.tianqi_qiyin_part_mark("%s:%s" % [seal, part])
 	if not had and unlocked(seal) and not _new.has(seal):
 		_new.append(seal)
+	if unlocked_list().size() >= _seals().size():
+		XTianqiTitles.on_qiyin_look_updated()
 
 
 ## 开祭坛时补记本档印库里已经揭开的（功能上线前揭的）

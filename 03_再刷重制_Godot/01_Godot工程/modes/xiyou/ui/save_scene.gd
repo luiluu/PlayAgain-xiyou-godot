@@ -191,6 +191,10 @@ func _paint_list(c: XMVCanvas) -> void:
 		var line := save_line(data(i + 1))
 		if line != "" and c.is_inside_tree():   # 天启篇选过线的档：这一格右边一道本线颜色（四线设计稿 v0.4 第 2.1 节第 6 步；XTianqiLook.SAVE_COLOR）
 			c.draw_rect(Rect2(c.size.x - 8, y + 6, 4, LH - 12), XTianqiLook.main_color(line))
+		var dg := XTianqiTitles.save_designation(data(i + 1))  # T845：天启档左列表行尾显示佩戴称号（西游档返空，零改动）
+		if not dg.is_empty():
+			var dcol: Color = Color("#ffd447") if bool(dg.get("zhengdao", false)) else (dg.color as Color)
+			c.text(str(dg.name), 102, y, c.size.x - 114, "right", dcol, 14, LH)
 
 
 func action_rect(i: int) -> Rect2:
@@ -261,6 +265,17 @@ func _paint_info(c: XMVCanvas) -> void:
 			c.draw_rect(Rect2(cw + 1, y + 1, 4, LH - 2), XTianqiLook.main_color(line))
 		c.text("天启之路", cw + 12, y, cw - 30, "left", XUI.SYSTEM, 20, LH)
 		c.text("%s·%s%s" % [str(l.get("name", "")), str(l.get("knight", "")), clear_mark(d, line) + XTianqiWeakClear.save_mark(d)], cw, y, cw - 12, "right", XTianqiLook.main_color(line), 20, LH)
+	var dg := XTianqiTitles.save_designation(d)  # T845：天启档右信息窗显示佩戴称号（西游档返空，零改动）
+	if not dg.is_empty():
+		var dy := DATA_Y + (2.0 if line != "" else 1.0) * LH
+		var dcol: Color = Color("#ffd447") if bool(dg.get("zhengdao", false)) else (dg.color as Color)
+		_dark(c, Rect2(cw, dy, cw - 6, LH))
+		if c.is_inside_tree():
+			c.draw_rect(Rect2(cw + 1, dy + 1, 4, LH - 2), dcol)
+		c.text(XTianqiTitles.SAVE_LABEL, cw + 12, dy, cw - 30, "left", XUI.SYSTEM, 20, LH)
+		if int(dg.get("icon", 0)) > 0:
+			c.icon(int(dg.icon), cw + 74, dy + 2)
+		c.text(str(dg.name), cw + 110, dy, cw - 122, "right", dcol, 20, LH)
 
 
 ## 这一档通关过本线（36 层打赢骑士，XTianqiLine.run_final 记 flags.tianqi.reincarnate；字段名沿用旧的「可轮回」）

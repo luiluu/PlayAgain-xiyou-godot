@@ -28,6 +28,7 @@ var skin := false        # 进树时 XUiSkin.on() 定，之后不变
 var _title: Label
 var _sub: Label
 var _hints: XSkinKeyHints
+var _title_badge: _TitleBadge
 const SKIN_GAP_MAX := 48.0
 
 
@@ -76,6 +77,11 @@ func _ready() -> void:
 	add_child(sub)
 	_title = title
 	_sub = sub
+	_title_badge = _TitleBadge.new()
+	_title_badge.name = "WornTitleBadge"
+	_title_badge.setup(XTianqiTitles.worn_designation(XState.current), skin)
+	_title_badge.position = Vector2(roundf(1280.0 - 32.0 - _title_badge.size.x), 14.0)
+	add_child(_title_badge)
 	var n := lines.size()
 	var x0 := (1280.0 - n * CARD.x - (n - 1) * GAP) / 2.0
 	for i in n:
@@ -165,6 +171,8 @@ func _skin_layout() -> void:
 		_cards[i].position.x = x0 + i * (CARD.x + gap)
 	_title.size.x = vw
 	_sub.size.x = vw
+	if _title_badge != null:
+		_title_badge.position = Vector2(roundf(vw - m - _title_badge.size.x), 14.0)
 	_back.position = Vector2(roundf((vw - _back.size.x) / 2.0), vh - XUiSkin.HINT_BOTTOM - _back.size.y)
 	_hints.place(Vector2(vw, vh))
 	if XPlatform.is_touch():
@@ -333,6 +341,13 @@ func _process(dt: float) -> void:
 		c.pulse = 0.5 + 0.5 * sin(_t * 3.0)
 		if c.selected:
 			c.queue_redraw()
+	if _title_badge != null and _title_badge.visible and _title_badge.is_flow() and XGraphics.fx_on():
+		_title_badge.queue_redraw()
+
+
+## 当前选线画面顶部显示的佩戴称号名（无佩戴为空串，测试断言用）
+func worn_title_name() -> String:
+	return _title_badge.title_name if _title_badge != null and _title_badge.visible else ""
 
 
 func _finish(i: int) -> void:
@@ -460,3 +475,75 @@ class _Card extends Control:
 			mark_rect.modulate.a = 1.0 if selected else 0.55
 		if fig != null:
 			fig.modulate = Color(1, 1, 1, 1.0 if selected or not ok else 0.82)
+
+
+## 选线画面顶部居中佩戴称号铭牌（T845）：不压标题与竖卡；证道称号自带流光与暖金边框最显眼
+class _TitleBadge extends Control:
+	var title_name := ""
+	var icon_id := 0
+	var color := Color.WHITE
+	var zhengdao := false
+	var skin := false
+	const H := 30.0
+	const PAD_X := 14.0
+	const ICON_SZ := 20.0
+
+	func setup(dg: Dictionary, use_skin: bool) -> void:
+		skin = use_skin
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if dg.is_empty():
+			title_name = ""
+			visible = false
+			size = Vector2.ZERO
+			return
+		title_name = str(dg.get("name", ""))
+		icon_id = int(dg.get("icon", 0))
+		color = dg.get("color", Color.WHITE) as Color
+		zhengdao = bool(dg.get("zhengdao", false))
+		visible = title_name != ""
+		var f := XUiSkin.font("title") if (skin or zhengdao) else XUI.font()
+		var fs := 17 if zhengdao else 16
+		var tw := f.get_string_size(title_name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var tex := XUI.icon_texture(icon_id) if icon_id > 0 else null
+		var icon_w := (ICON_SZ + 6.0) if tex != null else 0.0
+		size = Vector2(clampf(tw + icon_w + PAD_X * 2.0, 120.0, 480.0), H)
+		queue_redraw()
+
+	func is_flow() -> bool:
+		return zhengdao
+
+	func _draw() -> void:
+		if not visible or title_name == "":
+			return
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.14, 0.10, 0.04, 0.88) if zhengdao else Color(0.06, 0.06, 0.09, 0.82)
+		sb.border_color = Color("#ffd447", 0.92) if zhengdao else Color(color, 0.65)
+		sb.set_border_width_all(2 if zhengdao else 1)
+		sb.set_corner_radius_all(12)
+		sb.draw(get_canvas_item(), Rect2(Vector2.ZERO, size))
+		var f := XUiSkin.font("title") if (skin or zhengdao) else XUI.font()
+		var fs := 17 if zhengdao else 16
+		var tex := XUI.icon_texture(icon_id) if icon_id > 0 else null
+		var icon_w := (ICON_SZ + 6.0) if tex != null else 0.0
+		var fit := XSkinList.fit_text(f, title_name, maxf(40.0, size.x - PAD_X * 2.0 - icon_w), fs, 12)
+		var shown := str(fit[0])
+		var use_fs := int(fit[1])
+		var tw := f.get_string_size(shown, HORIZONTAL_ALIGNMENT_LEFT, -1, use_fs).x
+		var start_x := roundf((size.x - (tw + icon_w)) / 2.0)
+		var base := roundf(size.y / 2.0 + use_fs * 0.36)
+		if tex != null:
+			draw_texture_rect(tex, Rect2(start_x, roundf((size.y - ICON_SZ) / 2.0), ICON_SZ, ICON_SZ), false)
+			start_x += icon_w
+		if zhengdao:
+			var t := XDesignationPlate.flow_time()
+			var ol = XTianqiTitles.flow_outline(XTianqiTitles.FLOW_ZHENGDAO, t)
+			var outline: Color = ol if ol is Color else Color(0.68, 0.36, 0.04, 0.9)
+			draw_string_outline(f, Vector2(start_x, base), shown, HORIZONTAL_ALIGNMENT_LEFT, -1, use_fs, 3, outline)
+			var cx := start_x
+			var n := shown.length()
+			for i in range(n):
+				var ch := shown.substr(i, 1)
+				XUiSkin.ds(self, f, Vector2(cx, base), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, use_fs, XTianqiTitles.flow_color(XTianqiTitles.FLOW_ZHENGDAO, i, n, t))
+				cx += f.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, use_fs).x
+		else:
+			XUiSkin.ds(self, f, Vector2(start_x, base), shown, HORIZONTAL_ALIGNMENT_LEFT, -1, use_fs, color)
