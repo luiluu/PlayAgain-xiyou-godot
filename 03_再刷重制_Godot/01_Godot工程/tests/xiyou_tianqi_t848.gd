@@ -88,15 +88,15 @@ func _unlock() -> void:
 	await _event(1560, [0])
 	_check("gate.need_second", _said("需要先解开二阶基因锁") and not range(8011, 8020).any(_has), host.trace)
 	await _event(1551, [0])
-	_check("lock1", _has(8071) and _has(8067) and not _has(8061) and s.variable(1178) == 1 and s.switch_on(2283), [a.skill_ids, s.variable(1178)])
+	_check("lock1", _has(8071) and _has(8067) and not _has(8061) and s.variable(1178) == 1 and s.switch(2283), [a.skill_ids, s.variable(1178)])
 	await _event(1558, [])
 	_check("cure1", not _has(8067))
 	await _event(1552, [0])
-	_check("lock2", _has(8073) and _has(8068) and s.variable(1178) == 2 and s.switch_on(2284))
+	_check("lock2", _has(8073) and _has(8068) and s.variable(1178) == 2 and s.switch(2284))
 	await _event(1559, [])
 	_check("cure2", not _has(8068))
 	await _event(1553, [0])
-	_check("lock3", _has(8074) and _has(8069) and s.variable(1178) == 3 and s.switch_on(2285))
+	_check("lock3", _has(8074) and _has(8069) and s.variable(1178) == 3 and s.switch(2285))
 	a.forget_skill(8069)
 	await _event(1554, [0])
 	_check("lock4", _has(8075) and s.variable(1178) == 4 and host.trace.any(func(e): return e.t == "battle" and e.troop == 823), host.trace)
@@ -129,7 +129,7 @@ func _old_save() -> void:
 	var d := s.to_dict().duplicate(true)
 	var t := XState.from_dict(d)
 	XState._become_current(t)
-	_check("old_save.skills", t.actor(ID).skill_ids.has(8085) and t.actor(ID).skill_ids.has(8029))
+	_check("old_save.skills", t.actor(ID).skill_ids.has(8085) and t.actor(ID).skill_ids.has(8029), t.actor(ID).skill_ids)
 	_check("old_save.rework", str(XDB.rec("Skills", 8085).damage.formula).begins_with("XTianqiSkills.formula") and str(XDB.rec("Skills", 8029).damage.formula).begins_with("XTianqiSkills.formula"))
 	_check("old_save.no_ce1562", not XDB.rec("Skills", 8085).effects.any(func(e): return int(e.code) == 44))
 
@@ -185,11 +185,11 @@ func _logic(g: int, fabao := 0, n := 1) -> XBattleLogic:
 	var lg := XBattleLogic.new()
 	seed(n)
 	lg.setup(4, s, XBattleRandom.create(XRandomStream.hex64(n)))
+	lg.start_turn()
 	for e in lg.enemies:
 		e.add_param(0, 1.0e9)
 		e.param_mark_dirty()
-		e.hp = e.mhp
-	lg.start_turn()
+		e.hp = 9.0e7
 	a.hp = a.mhp
 	a.mp = a.mmp
 	a.tp = a.max_tp()
@@ -231,6 +231,84 @@ func _battle() -> void:
 		lg.end_battle()
 	_sword()
 	_buddha()
+	_counter()
+	_states()
+
+
+## 蛤蟆神功：挨物理打后用半威力的无恶不作反击；敌人一次行动最多一次
+func _counter() -> void:
+	var n := 0
+	var bad := 0
+	for i in 60:
+		var lg := _logic(5, 0, i + 1)
+		var a: XActor = lg.actors[0]
+		var phys := XDB.rec("Skills", 1153)  # 物理单体（普攻有的敌群是魔法，不吃反击）
+		XTianqiSkills.begin_action(lg, lg.enemies[0], phys)
+		var logs := lg._invoke(lg.enemies[0], phys, a) + lg._invoke(lg.enemies[0], phys, a) + XTianqiSkills.end_action(lg, lg.enemies[0], phys)
+		var c := logs.filter(func(l): return l is Dictionary and l.get("type") == "hit" and is_same(l.get("user"), a))
+		n += mini(1, c.size())
+		bad += int(c.size() > 1)
+		lg.end_battle()
+	_check("counter.rate", n >= 3 and n <= 35 and bad == 0, [n, bad])
+
+
+## 开场状态与放完挂的状态：在身上、数对
+func _states() -> void:
+	for row in [[4, 1378, 1407], [5, 1361, 1368], [6, 1356, 1370], [8, 1358, 1358], [9, 1359, 1365]]:
+		var lg := _logic(row[0])
+		_check("start.%d" % row[0], lg.actors[0].state_ids.has(row[1]) and lg.actors[0].state_ids.has(row[2]), lg.actors[0].state_ids)
+		lg.end_battle()
+	for row in [[5, 1355], [7, 1357], [7, 1389]]:
+		var lg := _logic(row[0])
+		_check("start_foe.%d" % row[1], lg.enemies.all(func(e): return e.state_ids.has(row[1])))
+		lg.end_battle()
+	for row in [[1, 8041, 1382], [3, 8033, 1377], [4, 8044, 1386], [6, 8036, 1379], [7, 8057, 1397], [8, 8058, 1398], [9, 8029, 1372]]:
+		var got := false
+		for i in 8:  # 命中才挂
+			var lg := _logic(row[0], 0, i + 1)
+			var a: XActor = lg.actors[0]
+			lg.act(a, XDB.rec("Skills", row[1]), lg.enemies[0])
+			if i == 0 and lg.enemies[0].is_dead():
+				print("T848 木桩被打死了 ", row, " ", lg.enemies[0].mhp)
+			got = got or lg.enemies.any(func(e): return e.state_ids.has(row[2]))
+			lg.end_battle()
+		_check("foe_state.%d" % row[2], got, row)
+	for row in [[6, 8026, 1369], [6, 8046, 1388], [7, 8037, 1380], [8, 8038, 1381], [8, 8048, 1391]]:
+		var lg := _logic(row[0])
+		var a: XActor = lg.actors[0]
+		var r := XDB.rec("Skills", row[1])
+		if row[1] == 8046:
+			a.mp = 0.0
+			r = r.duplicate()
+		lg.act(a, r, lg.enemies[0] if XSmartAI.for_opponent(r) else a)
+		_check("self_state.%d" % row[2], a.state_ids.has(row[2]), a.state_ids)
+		if row[1] == 8046:
+			_check("mp_heal", absf(a.mp - a.mmp * 0.3) <= a.mmp * 0.11, [a.mp, a.mmp])
+		lg.end_battle()
+	var g := _logic(3, 4993)
+	_check("gear.4993", g.actors[0].state_ids.has(10853), g.actors[0].state_ids)
+	g.end_battle()
+	# 倒下的队友：圣光普照、普度众生复活回三成；神爱世人不复活、全队免死一回合
+	for row in [[1, 8021, true], [8, 8028, true], [8, 8038, false]]:
+		var s := _state()
+		XTianqi._joining = true
+		s.add_actor(1)
+		XTianqi._joining = false
+		s.set_battle_slot(1, 1)
+		var a := s.actor(ID)
+		_learn(a, row[0])
+		var lg := XBattleLogic.new()
+		lg.setup(4, s, XBattleRandom.create(XRandomStream.hex64(7)))
+		lg.start_turn()
+		a.mp = a.mmp
+		var b: XActor = lg.actors[1]
+		b.hp = 0.0
+		b.add_state(1)
+		lg.act(a, XDB.rec("Skills", row[1]), b)
+		_check("revive.%d" % row[1], b.is_alive() == row[2] and (not row[2] or absf(b.hp - b.mhp * 0.3) <= b.mhp * 0.02 + 2.0), [b.hp, b.mhp, b.state_ids])
+		if row[1] == 8021:
+			_check("self_state.1366", b.state_ids.has(1366), b.state_ids)
+		lg.end_battle()
 
 
 func _sword() -> void:
