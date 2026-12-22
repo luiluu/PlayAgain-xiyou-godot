@@ -325,7 +325,7 @@ static func targets(s: XState, actor_id := 0) -> Array:
 static func materials(s: XState, target: Dictionary) -> Array:
 	target = real(target)
 	var list: Array = s.gear.filter(func(e): return str(e.get("kind", "")) == "weapon") + s.gear.filter(func(e): return str(e.get("kind", "")) == "armor")
-	return list.filter(func(e): return not is_same(e, target) and not locked(e) and not _spirit_blocked(e) and not _stocking_material_blocked(e) and not extra_affixes(e).is_empty())
+	return list.filter(func(e): return not is_same(e, target) and not locked(e) and XGearSpend.kept(s, e) == "" and not _spirit_blocked(e) and not _stocking_material_blocked(e) and not extra_affixes(e).is_empty())
 
 
 ## 灵影禁当材料与红袜子开关无关（T803 R1 P2-2）：STOCKING 只回退红袜子目标与入口，不放开灵影
@@ -349,7 +349,7 @@ static func absorb(s: XState, target: Dictionary, material: Dictionary, d: Dicti
 	if target.is_empty() or not (sock or str(target.get("kind", "")) == "weapon") or not can_absorb(target, s) \
 			or not (_in_bag(s, target) or _worn(s, target) or (sock and wearer(target, s) != null)):
 		return "请先持有当前开放的专武。"
-	if material.is_empty() or is_same(material, target) or not _in_bag(s, material) or locked(material):
+	if material.is_empty() or is_same(material, target) or not _in_bag(s, material) or locked(material) or XGearSpend.kept(s, material) != "":
 		return "请选择背包中未锁定、未装备的材料。"
 	if _worn(s, material):
 		return "材料正在装备中，请先卸下。"

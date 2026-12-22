@@ -356,7 +356,7 @@ static func owned_parts(s: XState) -> Dictionary:
 ## 主件能和背包里哪些副件熔（套装件：同印同部位、真印配真印；毕业武器不熔，走武器词条吸取，D339）
 static func melt_partners(s: XState, main: Dictionary) -> Array:
 	var md := desc_of(main)
-	return in_bag(s).filter(func(e): return not is_same(e, main) and bool(XTianqiQiyinDrop.melt_check(md, desc_of(e), 1 << 30).ok))
+	return in_bag(s).filter(func(e): return not is_same(e, main) and XGearSpend.kept(s, e) == "" and bool(XTianqiQiyinDrop.melt_check(md, desc_of(e), 1 << 30).ok))
 
 
 ## 副件里能换过去的词条下标：主件已有的同名词条换过去也只生效一条，不给选（O-332 同一个开关）；换完这一层超过神话每件上限的也不给选
@@ -393,6 +393,8 @@ static func melt(s: XState, main: Dictionary, sub: Dictionary, slot: int, sub_id
 		return {"ok": false, "reason": "sub_not_in_bag", "cost": chk.cost}
 	if not s.owns_gear(main):
 		return {"ok": false, "reason": "main_not_owned", "cost": chk.cost}
+	if XGearSpend.kept(s, sub) != "":
+		return {"ok": false, "reason": "sub_kept", "cost": chk.cost}
 	var mine: Array = XTianqiQiyinEffects.mark_of(main).get("affixes", [])
 	var theirs: Array = XTianqiQiyinEffects.mark_of(sub).get("affixes", [])
 	if slot < 0 or slot >= mine.size() or not melt_choices(main, sub, slot).has(sub_idx):
@@ -407,7 +409,7 @@ static func melt(s: XState, main: Dictionary, sub: Dictionary, slot: int, sub_id
 
 ## 分解（只分背包里的）：给印屑。返回给了几个
 static func dismantle(s: XState, item: Dictionary) -> int:
-	if not s.gear.any(func(e): return is_same(e, item)):
+	if not s.gear.any(func(e): return is_same(e, item)) or XGearSpend.kept(s, item) != "":
 		return 0
 	var v := XTianqiQiyinDrop.dismantle_value(desc_of(item))
 	if v <= 0:
@@ -431,7 +433,12 @@ static func exchange(s: XState, kind: String, seal: String, rng: XRandomStream) 
 
 ## 背包里能献的本印毕业武器
 static func offer_weapons(s: XState, seal: String) -> Array:
-	return in_bag(s, "weapon").filter(func(e): return str(XTianqiQiyinEffects.mark_of(e).seal) == seal)
+	return in_bag(s, "weapon").filter(func(e): return str(XTianqiQiyinEffects.mark_of(e).seal) == seal and XGearSpend.kept(s, e) == "")
+
+
+## 本印毕业武器有锁着没列出来的：说明原因，没有返回 ""
+static func offer_kept_line(s: XState, seal: String) -> String:
+	return XGearSpend.why_line(in_bag(s, "weapon").filter(func(e): return str(XTianqiQiyinEffects.mark_of(e).seal) == seal).map(func(e): return XGearSpend.kept(s, e)))
 
 
 ## 献武器的 offering（XTianqiQiyinDrop 认 {kind, wtype}；gear 记是哪一把，进副本时拿掉）
@@ -443,7 +450,7 @@ static func weapon_offering(item: Dictionary) -> Dictionary:
 static func take_offering(s: XState, offering: Dictionary) -> bool:
 	var id := str(offering.get("gear", ""))
 	for e in s.gear:
-		if str(e.get("instanceId", "")) == id and is_qiyin(e):
+		if str(e.get("instanceId", "")) == id and is_qiyin(e) and XGearSpend.kept(s, e) == "":
 			return s.lose_gear(e)
 	return false
 
@@ -486,7 +493,7 @@ static func _run_melt(host, s: XState) -> void:
 	var n: Dictionary = data().names
 	var mains := melt_mains(s)
 	if mains.is_empty():
-		await _say(host, str(n.melt_none))
+		await _say(host, str(n.melt_none) + _kept_tail(s, "set"))
 		return
 	var labels: Array = mains.map(func(e): return str(e.name))
 	labels.append("返回")
@@ -534,15 +541,21 @@ static func _grade_sum(list: Array) -> String:
 	return "%d 条%s" % [list.size(), ("：" + "、".join(parts)) if not parts.is_empty() else ""]
 
 
+## 接在「没有能熔／能分解的」后面：有锁着的就补一行原因
+static func _kept_tail(s: XState, kind := "") -> String:
+	var line := XGearSpend.why_line(in_bag(s, kind).filter(func(e): return str(XTianqiQiyinEffects.mark_of(e).kind) != "artifact").map(func(e): return XGearSpend.kept(s, e)))
+	return "" if line == "" else "\n" + line
+
+
 static func _run_dismantle(host, s: XState) -> void:
 	var n: Dictionary = data().names
-	var list := in_bag(s).filter(func(e): return str(XTianqiQiyinEffects.mark_of(e).kind) != "artifact")
+	var list := in_bag(s).filter(func(e): return str(XTianqiQiyinEffects.mark_of(e).kind) != "artifact" and XGearSpend.kept(s, e) == "")
 	if list.is_empty():
-		await _say(host, str(n.dismantle_none))
+		await _say(host, str(n.dismantle_none) + _kept_tail(s))
 		return
 	var labels: Array = list.map(func(e): return str(n.dismantle_item) % [str(e.name), XTianqiQiyinDrop.dismantle_value(desc_of(e))])
 	labels.append("返回")
-	var i: int = await _ask(host, str(n.dismantle_head), labels)
+	var i: int = await _ask(host, str(n.dismantle_head) + _kept_tail(s), labels)
 	if i < 0 or i >= list.size():
 		return
 	var ok: int = await _ask(host, str(n.dismantle_confirm) % str(list[i].name), ["分解", "算了"])

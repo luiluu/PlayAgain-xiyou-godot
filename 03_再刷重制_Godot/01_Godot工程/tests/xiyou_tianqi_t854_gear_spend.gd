@@ -1,0 +1,449 @@
+extends Node
+## T854 装备当材料的共用判断（XGearSpend）：配方、事件按底子扣，七印熔／分解／献武器，词条吸取、异化分解／取核。
+## 每条路径都跑三种档：启封开关关（修之前）、启封开关开、西游档，背包里各放锁定、本命、镶宝珠、普通件，看扣走的是哪件，打印 T854_ROW 表。
+## 西游档只记现状：照原版拿背包里第一件，不看锁定。
+
+const G := preload("res://modes/xiyou/core/gear_spend.gd")
+const J := preload("res://modes/xiyou/core/tianqi_jinran.gd")
+const PLAIN_RECIPE := 115    # 兑换大厅图 132 卖它的图纸，吃三件同底子的防具
+const BENMING_RECIPE := 143  # 三合一，材料是 29 号的本命底本
+const BENMING_ACTOR := 29
+const TRADE_WEAPON := 1107   # 图 111：范海辛要三把
+const TRADE_REWARD := 1984
+
+var results: Array = []
+
+
+class FakeHost extends RefCounted:
+	var answers: Array = []
+	var asked: Array = []
+	var said: Array = []
+	func show_text(_f: String, _i: int, lines: Array) -> void:
+		said.append_array(lines)
+	func show_text_with_choices(_f: String, _i: int, lines: Array, options: Array, _cancel: int) -> int:
+		said.append_array(lines)
+		asked.append(options)
+		return int(answers.pop_front()) if not answers.is_empty() else options.size() - 1
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _check(name: String, ok: bool, detail = null) -> void:
+	results.append({"name": name, "passed": ok, "detail": detail})
+
+
+func _qf(ids: Array) -> XState:
+	var s := XTianqi.start_new_game(3, "jianxian", ids)
+	XTianqi.take_pending()
+	for id in ids:
+		XState.current = s
+		s.add_actor(int(id))
+		XTianqi.wear_left(s, int(id))
+	s.map_id = 0
+	XState.current = s
+	return s
+
+
+func _xy() -> XState:
+	var s := XState.new_game_blank()
+	XState.current = s
+	s.add_actor(1)
+	return s
+
+
+## 放一件并打上记号：lock 锁定、gem 镶一颗宝珠、plain 普通
+func _put(s: XState, kind: String, base: int, what: String) -> Dictionary:
+	var n := s.gear.size()
+	s.gain_gear(kind, base, 1)
+	if s.gear.size() == n:
+		return {}
+	var e: Dictionary = s.gear[-1]
+	e["_t"] = what
+	if what == "lock":
+		XItemMarks.toggle_lock(s, e)
+	elif what == "gem":
+		e.augmentSlots = [XOrbs.socket_type(e)]
+		e.augmentSlotEnable = [true]
+		e.augmentSlotItems = ["item 2997"]
+	return e
+
+
+## 背包里剩下的记号；差出来的就是扣走的
+func _tags(s: XState) -> Array:
+	return s.gear.filter(func(e): return e.has("_t")).map(func(e): return str(e._t))
+
+
+func _taken(before: Array, s: XState) -> Array:
+	var left := _tags(s)
+	var out := []
+	for t in before:
+		var i := left.find(t)
+		if i >= 0:
+			left.remove_at(i)
+		else:
+			out.append(t)
+	out.sort()
+	return out
+
+
+func _row(path: String, bag: Array, taken: Array, done, note := "") -> void:
+	print("T854_ROW=", JSON.stringify({"path": path, "bag": bag, "taken": taken, "done": done, "note": note}))
+
+
+func _materials(s: XState, r: Dictionary) -> void:
+	for m in r.materials:
+		if str(m.type) == "item":
+			s.gain_item(int(m.id), int(m.amount))
+	s.gold = 999999
+	XCrafting.learn(s, int(r.id))
+
+
+## 照制作界面走：能做才做
+func _craft(s: XState, r: Dictionary) -> bool:
+	if not XCrafting.craftable(s, r):
+		return false
+	return not XCrafting.craft(s, r, 0.0).is_empty()
+
+
+func _event(list: Array) -> void:
+	var f := MVEventCore.new()
+	f.list = list
+	for i in 400:
+		var r := f.advance()
+		if r.kind == "done":
+			return
+		f.waiting_frame().resume(true if r.kind == "command" else 0)
+
+
+func _page(map_id: int, event_id: int, page: int) -> Array:
+	return XDB.map(map_id).events[event_id].pages[page].list
+
+
+func _state_of(mode: String, ids: Array) -> XState:
+	G.ENABLED = mode != "启封·修前"
+	return _xy() if mode == "西游" else _qf(ids)
+
+
+func _run() -> void:
+	XMessageBox.auto = true
+	seed(20261222)
+	XSave.dir_override = "user://test_t854"
+	XConfig.path_override = XSave.dir().path_join("options.json")
+	DirAccess.make_dir_recursive_absolute(XSave.dir())
+	_reach()
+	for mode in ["启封·修前", "启封·修后", "西游"]:
+		_recipes(mode)
+		_events(mode)
+	for mode in ["启封·修前", "启封·修后"]:
+		_benming(mode)
+		await _qiyin(mode)
+	_order()
+	_others()
+	_ui()
+	G.ENABLED = true
+	var passed := results.filter(func(x): return x.passed).size()
+	for x in results:
+		if not x.passed:
+			print("FAIL ", x.name, " ", JSON.stringify(x.detail))
+	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": results.size()}))
+	get_tree().quit.call_deferred(0 if passed == results.size() else 1)
+
+
+# ---- 配方打不打得开 ----
+
+func _teachers() -> Dictionary:  # 配方号 → [公共事件号]
+	var out := {}
+	for c in XDB.table("CommonEvents"):
+		if c is Dictionary:
+			for x in c.list:
+				var p := str(x.parameters[0]).split(" ") if int(x.code) == 356 else PackedStringArray()
+				if p.size() == 3 and p[0] == "crafting" and p[1] == "learn":
+					out.get_or_add(int(p[2]), []).append(int(c.id))
+	return out
+
+
+func _reach() -> void:
+	var s := _qf([108])
+	var teach := _teachers()
+	var book := {}   # 公共事件 → 图纸
+	for it in XDB.table("Items"):
+		if it is Dictionary:
+			for e in it.get("effects", []):
+				if int(e.code) == 44:
+					book.get_or_add(int(e.dataId), []).append(int(it.id))
+	var bases := {}
+	for id in J.data().benming:
+		if str(id).is_valid_int():
+			for b in J.legal_bases(int(id)):
+				bases[int(b)] = true
+	var sold := {}   # 启封过滤后还在货架上的物品 → 图
+	for m in range(1, 260):
+		if not ResourceLoader.exists("res://modes/xiyou/generated/maps/Map%03d.json" % m) and not FileAccess.file_exists("res://modes/xiyou/generated/maps/Map%03d.json" % m):
+			continue
+		for e in XDB.map(m).get("events", []):
+			if not e is Dictionary:
+				continue
+			for pg in e.pages:
+				var goods: Array = pg.list.filter(func(c): return int(c.code) in [302, 605]).map(func(c): return c.parameters)
+				if goods.is_empty():
+					continue
+				goods = XTianqiWeaponRework.shop_goods(s, XTianqiTrumpet.shop_goods(s, XTianqiSect.shop_goods(s, m, int(e.id), XTianqiTrim.shop_goods(s, m, int(e.id), goods))))
+				for g in goods:
+					if int(g[0]) == 0:
+						sold.get_or_add(int(g[1]), {})[m] = true
+	var gear_n := 0
+	var ben := []
+	var ben_open := []
+	var open := {}
+	for r in XCrafting.recipes():
+		if not r.materials.any(func(m): return str(m.type) in ["weapon", "armor"]):
+			continue
+		gear_n += 1
+		var is_ben: bool = r.materials.any(func(m): return str(m.type) == "armor" and bases.has(int(m.id)))
+		if is_ben:
+			ben.append(int(r.id))
+			if teach.has(int(r.id)):
+				ben_open.append(int(r.id))
+		if XTianqiWeaponRework.blocks_recipe(s, int(r.id)):
+			continue
+		for ce in teach.get(int(r.id), []):
+			for it in book.get(ce, []):
+				for m in sold.get(it, {}):
+					open.get_or_add(m, {})[int(r.id)] = true
+	var per := {}
+	var all := {}
+	for m in open:
+		per[m] = open[m].size()
+		all.merge(open[m])
+	print("T854_REACH=", JSON.stringify({"gear_recipes": gear_n, "benming_recipes": ben.size(), "benming_taught": ben_open, "sold_in_qifeng": all.size(), "per_map": per}))
+	_check("benming_recipes_never_taught", ben.size() > 0 and ben_open.is_empty(), [ben, ben_open])
+	_check("plain_recipe_sold_in_hall", open.get(132, {}).has(PLAIN_RECIPE), per)
+
+
+# ---- 配方 ----
+
+func _recipes(mode: String) -> void:
+	var r := XCrafting.recipe(PLAIN_RECIPE)
+	var mat: Dictionary = r.materials.filter(func(m): return str(m.type) == "armor")[0]
+	for bag in [["lock", "lock", "lock"], ["lock", "gem", "plain", "plain", "plain"], ["lock", "plain", "plain"]]:
+		var s := _state_of(mode, [108])
+		_materials(s, r)
+		for w in bag:
+			_put(s, "armor", int(mat.id), w)
+		var items := s.item_count(180)
+		var done := _craft(s, r)
+		var t := _taken(bag, s)
+		var hint := XCrafting.kept_hint(s, r)
+		_row(mode + "·配方", bag, t, done, hint)
+		var key := "recipe_%s_%s" % [mode, "".join(bag.map(func(x): return x[0]))]
+		if mode == "启封·修后":
+			_check(key, not t.has("lock") and not t.has("gem") and done == (bag.size() == 5) and (done or hint.contains("锁定的 ") and s.item_count(180) == items), [t, done, hint])
+		else:
+			_check(key, done and t.size() == 3 and t.has("lock"), [t, done])
+
+
+# ---- 事件 ----
+
+func _events(mode: String) -> void:
+	for bag in [["lock", "lock", "lock"], ["lock", "gem", "plain", "plain", "plain"]]:
+		var s := _state_of(mode, [108])
+		s.map_id = 111
+		for w in bag:
+			_put(s, "weapon", TRADE_WEAPON, w)
+		if _tags(s).is_empty():
+			_check("event_fixture_" + mode, false, "启封不给 %d" % TRADE_WEAPON)
+			return
+		var toasts := XToast.shown.size()
+		_event(_page(111, 25, 0))
+		var t := _taken(bag, s)
+		var got := s.item_count(TRADE_REWARD)
+		var said: Array = XToast.shown.slice(toasts)
+		_row(mode + "·事件（图 111 三把换书）", bag, t, got > 0, " / ".join(said))
+		var key := "event_%s_%d" % [mode, bag.size()]
+		if mode == "启封·修后":
+			_check(key, (t == ["plain", "plain", "plain"] and got == 1) if bag.size() == 5 else (t.is_empty() and got == 0 and said.any(func(x): return str(x).contains("锁定的 3 件"))), [t, got, said])
+		else:
+			_check(key, t.has("lock") and t.size() == 3 and got == 1, [t, got])
+
+
+# ---- 本命 ----
+
+func _benming(mode: String) -> void:
+	# 配方界面学不到，这里强行学会，只看扣件那一步
+	var r := XCrafting.recipe(BENMING_RECIPE)
+	var base := int(r.materials[0].id)
+	var s := _state_of(mode, [BENMING_ACTOR])
+	var own: Dictionary = J.bound_item(s, BENMING_ACTOR)
+	var a := s.actor(BENMING_ACTOR)
+	var slot := a.equips.find_custom(func(e): return is_same(e, own))
+	if slot >= 0:
+		XEquipment.change(s, a, slot, null)
+	own["_t"] = "本命"
+	_put(s, "armor", base, "plain")
+	_put(s, "armor", base, "plain")
+	_materials(s, r)
+	var bag := _tags(s)
+	var done := _craft(s, r)
+	var t := _taken(bag, s)
+	_row(mode + "·三合一配方（强行学会）", bag, t, done, XCrafting.kept_hint(s, r))
+	_check("benming_fixture_" + mode, bag.count("本命") == 1 and bag.size() == 3 and int(own.base) == base, bag)
+	if mode == "启封·修后":
+		_check("benming_recipe_kept", t.is_empty() and not done and J.bound_item(s, BENMING_ACTOR) != null and XCrafting.kept_hint(s, r).contains("本命 1 件"), [t, done])
+	else:
+		_check("benming_recipe_before", done and t.has("本命") and J.bound_item(s, BENMING_ACTOR) == null, [t, done])
+	# 公共事件 1501（爱莉离队）扣一件水晶花
+	var s2 := _state_of(mode, [85])
+	var crystal: Dictionary = J.bound_item(s2, 85)
+	var a2 := s2.actor(85)
+	var i2 := a2.equips.find_custom(func(e): return is_same(e, crystal))
+	if i2 >= 0:
+		XEquipment.change(s2, a2, i2, null)
+	_event([{"code": 128, "indent": 0, "parameters": [4515, 1, 0, 1, false]}])
+	var still: bool = s2.gear.any(func(e): return is_same(e, crystal))
+	_row(mode + "·公共事件 1501 那条扣件指令", ["本命"], [] if still else ["本命"], not still)
+	_check("benming_event_" + mode, still == (mode == "启封·修后"))
+
+
+# ---- 七印 ----
+
+func _seal_state(mode: String) -> XState:
+	var s := _state_of(mode, [108])
+	s.set_variable(20, 36)
+	s.flags.tianqi["line"] = "war"
+	XTianqiWarLine.progress(s)["stage"] = XTianqiWarLine.STAGE_DONE
+	XTianqiQiyin.rng_override = XRandomStream.create("0123012301230123", "qiyin")
+	XTianqiQiyin.sync(s)
+	XTianqiQiyin.progress(s).shards = 9
+	return s
+
+
+func _set_piece(s: XState, keys: Array, lock := false) -> Dictionary:
+	var e := XTianqiQiyinEquip.give(s, XTianqiQiyinEquip.make({"kind": "set", "seal": "zhen", "part": "hands", "true_seal": false, "grades": ["putong", "putong", "putong"],
+		"affixes": keys.map(func(k): return {"key": k, "grade": "normal", "extra": {}})}, "jianxian", XRandomStream.create("5a5a5a5a5a5a5a5a", "t854")))
+	if lock:
+		XItemMarks.toggle_lock(s, e)
+	return e
+
+
+func _blade(s: XState, lock := false) -> Dictionary:
+	var e := XTianqiQiyinEquip.give(s, XTianqiQiyinEquip.make({"kind": "weapon", "seal": "bai", "wtype": "暗器", "true_seal": false, "grades": ["putong", "putong", "putong"]}, "jianxian", XRandomStream.create("5a5a5a5a5a5a5a5a", "t854")))
+	if lock:
+		XItemMarks.toggle_lock(s, e)
+	return e
+
+
+func _qiyin(mode: String) -> void:
+	var after := mode == "启封·修后"
+	# 熔：主件没锁、副件锁着
+	var s := _seal_state(mode)
+	var main := _set_piece(s, ["atk", "def", "mhp"])
+	var sub := _set_piece(s, ["def", "cri", "mdf"], true)
+	var res := XTianqiQiyinEquip.melt(s, main, sub, 0, 1)
+	var gone: bool = not s.gear.any(func(e): return is_same(e, sub))
+	_row(mode + "·七印熔", ["锁定副件"], ["锁定副件"] if gone else [], res.ok, str(res.reason))
+	_check("melt_" + mode, gone != after and bool(res.ok) != after and (not after or XTianqiQiyin.shards(s) == 9), res)
+	if after:
+		_check("melt_locked_main_ok", XTianqiQiyinEquip.melt_partners(s, sub) == [main] and XTianqiQiyinEquip.melt_partners(s, main).is_empty())
+	# 分解
+	s = _seal_state(mode)
+	var one := _set_piece(s, ["atk", "def", "mhp"], true)
+	var v := XTianqiQiyinEquip.dismantle(s, one)
+	gone = not s.gear.any(func(e): return is_same(e, one))
+	_row(mode + "·七印分解", ["锁定件"], ["锁定件"] if gone else [], v > 0)
+	_check("dismantle_" + mode, gone != after and (v > 0) != after, v)
+	# 献武器
+	s = _seal_state(mode)
+	var w := _blade(s, true)
+	var took := XTianqiQiyinEquip.take_offering(s, XTianqiQiyinEquip.weapon_offering(w))
+	gone = not s.gear.any(func(e): return is_same(e, w))
+	_row(mode + "·七印献武器", ["锁定武器"], ["锁定武器"] if gone else [], took)
+	_check("offer_" + mode, gone != after and took != after)
+	if not after:
+		return
+	# 选单：锁着的不列，只剩锁着的时说原因；没锁的照旧
+	s = _seal_state(mode)
+	_set_piece(s, ["atk", "def", "mhp"], true)
+	_set_piece(s, ["def", "cri", "mdf"], true)
+	var h := FakeHost.new()
+	h.answers = [0]
+	await XTianqiQiyinEquip.run_forge(h, s)
+	_check("menu_melt_hint", h.said.any(func(t): return str(t).contains("没有能熔的") and str(t).contains("锁定的 2 件")), h.said)
+	h = FakeHost.new()
+	h.answers = [1]
+	await XTianqiQiyinEquip.run_forge(h, s)
+	_check("menu_dismantle_hint", h.said.any(func(t): return str(t).contains("锁定的 2 件")) and s.gear.size() >= 2, h.said)
+	s = _seal_state(mode)
+	_blade(s, true)
+	h = FakeHost.new()
+	h.answers = [2]
+	XTianqiQiyin.progress(s).shards = 9
+	var off = await XTianqiQiyin._ask_offering(h, s, "bai")
+	_check("menu_offer_hint", off == null and h.asked[0].any(func(t): return str(t).contains("没有能献的")) and h.said.any(func(t): return str(t).contains("锁定的 1 件")), [off, h.asked, h.said])
+	var free := _blade(s)
+	_check("menu_offer_free", XTianqiQiyinEquip.offer_weapons(s, "bai") == [free])
+
+
+# ---- 次序、别的消耗路径、界面 ----
+
+func _order() -> void:
+	G.ENABLED = true
+	var s := _qf([108])
+	for w in ["gem", "plain", "lock", "gem", "plain"]:
+		_put(s, "weapon", TRADE_WEAPON, w)
+	var worn_like: Dictionary = s.gear.filter(func(e): return e.get("_t") == "plain")[0]
+	worn_like["boostCount"] = 3
+	worn_like["_t"] = "boost"
+	_check("order", G.usable(s, "weapon", TRADE_WEAPON).map(func(e): return e._t) == ["plain", "gem", "boost", "gem"] and G.count(s, "weapon", TRADE_WEAPON) == 4,
+		G.usable(s, "weapon", TRADE_WEAPON).map(func(e): return e._t))
+	var before := XToast.shown.size()
+	s.gain_gear("weapon", TRADE_WEAPON, -5)
+	_check("short_takes_free_only", _tags(s) == ["lock"] and XToast.shown.size() == before + 1, [_tags(s), XToast.shown.slice(before)])
+	# 没有保留件、纯粹不够：照旧不提示
+	before = XToast.shown.size()
+	XItemMarks.toggle_lock(s, s.gear.filter(func(e): return e.has("_t"))[0])
+	s.gain_gear("weapon", TRADE_WEAPON, -2)
+	_check("short_without_kept_silent", _tags(s).is_empty() and XToast.shown.size() == before, XToast.shown.slice(before))
+	# 只查不扣的事件：锁着的照样算有
+	_put(s, "weapon", TRADE_WEAPON, "lock")
+	_check("query_only_counts_locked", G.event_count(s, [{"code": 111, "indent": 0, "parameters": [9, TRADE_WEAPON, false]}], 0, "weapon", TRADE_WEAPON) == 1)
+
+
+func _others() -> void:
+	# 本命进了背包：不能当词条吸取材料，也不能异化分解、取核
+	var s := _qf([BENMING_ACTOR])
+	var own: Dictionary = J.bound_item(s, BENMING_ACTOR)
+	var a := s.actor(BENMING_ACTOR)
+	var slot := a.equips.find_custom(func(e): return is_same(e, own))
+	if slot >= 0:
+		XEquipment.change(s, a, slot, null)
+	_check("kept_benming", G.kept(s, own) == "本命" and not XAffixAbsorb.materials(s, {}).any(func(e): return is_same(e, own)))
+	_check("dismantle_benming_refused", XAlienation.dismantle(s, own).has("error") and s.gear.any(func(e): return is_same(e, own)))
+	# 浸染关着：本命锁也跟着解除（与出售同一口径）
+	J.ENABLED = false
+	_check("benming_free_when_jinran_off", G.kept(s, own) == "")
+	J.ENABLED = true
+	var x := _xy()
+	var e := _put(x, "weapon", TRADE_WEAPON, "lock")
+	_check("xiyou_untouched", not G.on(x) and G.kept(x, e) == "" and G.count(x, "weapon", TRADE_WEAPON) == 1 and G.hint(x, "weapon", TRADE_WEAPON, 3) == "")
+
+
+func _ui() -> void:
+	var s := _qf([108])
+	var r := XCrafting.recipe(PLAIN_RECIPE)
+	_materials(s, r)
+	for i in 3:
+		_put(s, "armor", int(r.materials[0].id), "lock")
+	var sc := XCraftingScene.new()
+	add_child(sc)
+	sc.cat_index = XCrafting.category_id(r)
+	sc._reset_list()
+	sc.mode = "list"
+	sc.index = sc.list.find_custom(func(q): return int(q.id) == PLAIN_RECIPE)
+	var n := XToast.shown.size()
+	sc.ok()
+	_check("ui_buzz_tells", sc.mode == "list" and XToast.shown.slice(n).any(func(t): return str(t).contains("锁定的 3 件")), XToast.shown.slice(n))
+	if sc.skin != null:
+		_check("ui_card_tells", JSON.stringify(sc.skin.recipe_card(r).sections).contains("锁定的 3 件"))
+	sc.queue_free()

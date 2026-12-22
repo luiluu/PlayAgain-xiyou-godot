@@ -66,7 +66,7 @@ static func targets(s: XState) -> Array:
 
 
 static func is_material(s: XState, target: Dictionary, item: Dictionary) -> bool:
-	return not is_same(item, target) and XAlienation._has(s.gear, item) and not XAlienation.locked(item) and not XAlienation.bound(s, item) \
+	return not is_same(item, target) and XAlienation._has(s.gear, item) and not XAlienation.locked(item) and not XAlienation.bound(s, item) and XGearSpend.kept(s, item) == "" \
 		and XTianqiAffixRoll.slot_key(item) in ["weapon", "offhand"] and not entries(item).is_empty()
 
 

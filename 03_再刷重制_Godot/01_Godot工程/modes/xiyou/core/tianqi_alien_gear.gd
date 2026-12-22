@@ -334,7 +334,7 @@ static func _cost(key: String) -> int:
 
 
 static func dismantle(s: XState, i: Dictionary) -> Dictionary:
-	if not XAlienation.can_operate(s, i):
+	if not XAlienation.can_operate(s, i) or XGearSpend.kept(s, i) != "":
 		return {"error": XAlienation.OPERATE_ERROR}
 	var n := dismantle_gain(i)
 	if s.item_count(XAlienation.energy_id()) + n > XAlienation.MAX_ITEMS:
@@ -367,7 +367,7 @@ static func reroll(s: XState, i: Dictionary) -> Dictionary:
 static func extract_core(s: XState, i: Dictionary) -> Dictionary:
 	if not on(s):
 		return {"error": "现在不能取核"}
-	if not XAlienation.can_operate(s, i):
+	if not XAlienation.can_operate(s, i) or XGearSpend.kept(s, i) != "":
 		return {"error": XAlienation.OPERATE_ERROR}
 	var t := tq(i)
 	var m := XAlienation.mark(i)

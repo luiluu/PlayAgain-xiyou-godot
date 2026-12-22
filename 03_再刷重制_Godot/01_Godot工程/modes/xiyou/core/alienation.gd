@@ -291,7 +291,7 @@ static func resolve(s: XState, use_new: bool) -> Dictionary:
 static func dismantle(s: XState, i: Dictionary) -> Dictionary:
 	if XTianqiAlienGear.is_tq(i):  # 天启篇异化装备：按级给能量
 		return XTianqiAlienGear.dismantle(s, i)
-	if not can_operate(s, i):
+	if not can_operate(s, i) or XGearSpend.kept(s, i) != "":
 		return {"error": OPERATE_ERROR}
 	var n := 5 if str(mark(i).origin) == "boss" else 1
 	if XRiftAlien.gear_energy(i) >= 0:
