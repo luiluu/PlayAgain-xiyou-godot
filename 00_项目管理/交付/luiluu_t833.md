@@ -8,10 +8,10 @@
 ## 2026-12-22 【小A·未经审查】T833 启封掉率重设计 C2 通用池与部位均衡＋D482 11 样材料恢复托底（D464～D467、D482）（dev.待定）
 
 - 只对启封档，基于 `luiluu/t830`（C1 `a14858ab1`）开分支，西游档零改动。新增开关 `XTianqiDrop.POOL_AND_SLOT_V10` 与 `XTianqiDrop.ITEM_FLOOR_KEEP_V10`（均默认开，受总开关 `XTianqiDrop.REDESIGN_V10` 统一控制）：
-  - **通用池移出 132 件稀有件**（方案 3.2 节）：保持 `XTianqiDrop.rare_gear()` 原样不动，新增 `best_non_sure_rate()` 与 `is_pool_rare()`（停产专武、低档稀有装备及非必掉最高概率严格低于 `v10.generic.pool_rare_below` 的装备移出，保住 299 件压线主力装，仅含必掉行的 `A3612`／`W2011` 与 47 件随机头目不朽一并移出）。`XTianqiDrop.pool()` 与 `XTianqiGear.reroll_pool()` 同步改调 `is_pool_rare()`；缓存键区分开关态，来回切换零残留。
+  - **通用池移出 132 件稀有件**（方案 3.2 节）：保持 `XTianqiDrop.rare_gear()` 原样不动，新增 `best_non_sure_rate()` 与 `is_pool_rare()`（停产专武、低档稀有装备及非必掉最高概率严格低于 `v10.generic.pool_rare_below` 的装备移出，最高几率正好 0.2% 的 299 件留下 298 件，另一件 `A7998` 按低档稀有坐骑移出，仅含必掉行的 `A3612`／`W2011` 与 47 件随机头目不朽一并移出）。`XTianqiDrop.pool()` 与 `XTianqiGear.reroll_pool()` 同步改调 `is_pool_rare()`；缓存键区分开关态，来回切换零残留。
   - **10 栏部位均衡与两步防重复**（方案 3.2 节、定稿复核第 5～7 条）：`drop_table.json` 新增 `v10.generic` 配置段；`XTianqiDrop.slot_candidates()` 与 `pick()` 按 10 个常规装备栏位基准权重先抽部位、再在部位内做能穿偏向；单栏候选不足 `min_slot_cands` 时按等级降序跨窗补足，仍不足按比例降权。守层者固定装备件数与品质不变，部位分布同步受益；10 件普通法宝与 1 匹普通白马不再由通用池抽到。
   - **品质占比与副本四档插值**：1～25 层采用 `v10.generic.f1_25_weights`，副本档位照旧按 `by_tier` 放大高一档／高两档；26～30 层由 `f26_30_probs()` 按五档难度野外／王者线与副本四档系数线性插值。
-  - **删栏重抽堵漏**：低于 `v10.generic.reroll_cut_raw` 的删除栏位防具在 `keeps_row()`、`signature_base()`、`reroll_drops()` 三处直接过滤不掉；其余非必掉删栏防具按原表乘基础底率掷，不再套装备托底；原表必掉行照旧。`battle_logic.gd` 与 `map_transfer.gd` 同步把原表概率传给 `keeps_row()`，实战与图鉴预览一致。
+  - **删栏重抽堵漏**：低于 `v10.generic.reroll_cut_raw` 的删除栏位防具在 `keeps_row()`、`signature_base()` 两处直接过滤不掉（`reroll_drops()` 里那一处走不到，T834 已删）；其余非必掉删栏防具按原表乘基础底率掷，不再套装备托底；原表必掉行照旧。`battle_logic.gd` 与 `map_transfer.gd` 同步把原表概率传给 `keeps_row()`，实战与图鉴预览一致。
   - **D482 11 种无其他来源材料恢复托底**：`drop_table.json` 新增 `v10.item_floor_keep_ids` 白名单（`661, 736, 737, 738, 739, 743, 1766, 1767, 1768, 1769, 1770`，数据驱动不写死代码），在 `low_item()`／`fine_row()`／`signature_base()` 中按物品 ID 恢复托底并继续走 C1 材料旧曲线与旧难度倍率；其余 21 种低概率材料（222 行）维持 C1 取消托底。
   - **顺手闭环 C1 复核小项**：`XTianqiDrop.drop_diff_mult(null)` 补防空判断（T832 P3-1）；`天启篇数据校验.py` 新增 `v10.item_floor_keep_ids`、`v10.generic` 整段规则及 `v10.bonus` 键白名单（T832 P3-4），`测试天启篇数据校验.py` 补齐 13 条反例。
 - 玩家可见：启封档刷怪和打副本的通用装备掉落部位更均匀，少数原版特定首领才出的稀有装备不再混进普通掉落，几样没有其他获取途径的稀有道具恢复了原本的保底掉落机制。
@@ -32,7 +32,7 @@
 ## 验证
 
 - **本机专项与直接相关场景**（全经 `占槽.py --label T833`＋`perl -e 'alarm 600; exec @ARGV'`＋`--audio-driver Dummy` 前台顺序跑，合计 **9 场景 623/623 全过**）：
-  - `xiyou_t830_c2_pool`（新专项）：**47/47**（覆盖 132 件精确移出、299 件压线保留、47 件随机头目移出、停产专武移出、`rare_gear` 不动、`reroll_pool` 同步移出；删栏防具 209 过滤／125 按底率／6 必掉及实战预览零泄漏；1～30F×0～5 全部非空、30F 史诗/传说/不朽单件占比过线、两步降权分支、先抽部位再 60% 能穿偏向、无普通法宝/白马、守层者件数品质不变；1～25F 权重与副本放大、26～30F 五档野外/王者与四档插值；D482 白名单 11 个物品 ID 逐个断言恢复托底与 C1 曲线、其余 21 种 222 行不变；AC-1 通用部分容斥解析＋3 固定种子真实 `XTianqiDrop` 对照＋400 场端到端 `roll()`；开关全关逐行 2,028 怪回到 C1、来回切缓存零残留、总开关回 v0.8、`drop_diff_mult(null)` 防空；西游档全表零改动）
+  - `xiyou_t830_c2_pool`（新专项）：**47/47**（覆盖 132 件精确移出、298 件压线保留、47 件随机头目移出、停产专武移出、`rare_gear` 不动、`reroll_pool` 同步移出；删栏防具 209 过滤／125 按底率／6 必掉及实战预览零泄漏；1～30F×0～5 全部非空、30F 史诗/传说/不朽单件占比过线、两步降权分支、先抽部位再 60% 能穿偏向、无普通法宝/白马、守层者件数品质不变；1～25F 权重与副本放大、26～30F 五档野外/王者与四档插值；D482 白名单 11 个物品 ID 逐个断言恢复托底与 C1 曲线、其余 21 种 222 行不变；AC-1 通用部分容斥解析＋3 固定种子真实 `XTianqiDrop` 对照＋400 场端到端 `roll()`；开关全关逐行 2,028 怪回到 C1、来回切缓存零残留、总开关回 v0.8、`drop_diff_mult(null)` 防空；西游档全表零改动）
   - `xiyou_t830_c1_base`：**70/70**（已同步适配 D482 与删栏堵漏）
   - `xiyou_tianqi_drop`：**120/120**（已同步补测 C2 1～25F 权重与开关回退）
   - `xiyou_tianqi_gear2`：**52/52**
@@ -109,7 +109,7 @@
 ## 待交叉核查
 
 - 改动核心文件：`modes/xiyou/core/tianqi_drop.gd`、`modes/xiyou/core/tianqi_gear.gd`、`modes/xiyou/battle/battle_logic.gd`、`modes/xiyou/core/map_transfer.gd`、`modes/xiyou/tianqi_data/drop_table.json`；工具：`03_再刷重制_Godot/03_转换工具/天启篇数据校验.py`、`测试天启篇数据校验.py`；测试：`tests/xiyou_t830_c2_pool.gd`（新）、`tests/xiyou_t830_c1_base.gd`、`tests/xiyou_tianqi_drop.gd`。
-- 请核查方重点看：`is_pool_rare` 严守 `< 0.002` 与 `best_non_sure_rate` 口径、`slot_candidates` 两步降权与先抽部位再 60% 能穿偏向顺序、删栏重抽三处防线、D482 11 种白名单走 C1 曲线且不伤其余 21 种、开关全关逐行回 C1 及西游档零改动。
+- 请核查方重点看：`is_pool_rare` 严守 `< 0.002` 与 `best_non_sure_rate` 口径、`slot_candidates` 两步降权与先抽部位再 60% 能穿偏向顺序、删栏重抽两处防线、D482 11 种白名单走 C1 曲线且不伤其余 21 种、开关全关逐行回 C1 及西游档零改动。
 
 ## 本分支提交
 
