@@ -10,6 +10,7 @@ extends Node
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
 const C4 := preload("res://tests/lib/breaker_c4_kit.gd")
 const B := preload("res://modes/xiyou/core/tianqi_breaker_weapons.gd")
+const HOME := {28: 145, 29: 144, 30: 146}  # 正式守层者所在的图；4 是大厅（牢妲再挑战）
 const BONUSES := [0.0, 75.0, 133.0, 206.0, 300.0, 1200.0]
 
 var results: Array = []
@@ -31,6 +32,7 @@ func _run() -> void:
 	_rates()
 	_pity()
 	_guardian_first()
+	_laoda_early()
 	_real_grant()
 	_save()
 	_switch_off()
@@ -153,7 +155,7 @@ func _guardian_first() -> void:
 			var s := C4.state(diff)
 			var fl := int(row[1])
 			s.set_variable(20, fl)
-			var lg := C4.logic(s, 4, int(row[0]))
+			var lg := C4.logic(s, HOME[fl], int(row[0]))
 			var one := _win(lg)
 			var item: Dictionary = one[0].item if one.size() == 1 else {}
 			var ok: bool = one.size() == 1 and B.stage_of(item) == "seal" and dirs[fl].has(int(B.weapon(str(item.breaker.key)).direction))
@@ -166,7 +168,7 @@ func _guardian_first() -> void:
 	# 同一层正身、替身只给一次
 	var s2 := C4.state("jiusi")
 	s2.set_variable(20, 30)
-	var a := _win(C4.logic(s2, 4, 765)).size()
+	var a := _win(C4.logic(s2, HOME[30], 765)).size()
 	var b := _win(C4.logic(s2, 4, 466)).size()
 	_check("stand_in_shares_floor", a == 1 and b == 0 and _acct(s2, "f31") == [1, 1], [a, b])
 	# 牢妲 30 层和 31 层强敌共用一个计数
@@ -177,12 +179,29 @@ func _guardian_first() -> void:
 	s3.set_variable(20, 31)
 	_check("old_passed_30", _win(C4.logic(s3, 4, 466)).is_empty() and _acct(s3, "f31") == [1, 1] and XTianqiDrop.store(s3).breaker_guardian_got.is_empty())
 	s3.set_variable(20, 29)
-	_check("old_passed_28_not_29", _win(C4.logic(s3, 4, 464)).is_empty() and _win(C4.logic(s3, 4, 465)).size() == 1)
+	_check("old_passed_28_not_29", _win(C4.logic(s3, HOME[28], 464)).is_empty() and _win(C4.logic(s3, HOME[29], 465)).size() == 1)
 	# 荒年不影响首杀必给
 	s3.set_variable(20, 30)
-	var lf := C4.logic(s3, 4, 466)
+	var lf := C4.logic(s3, HOME[30], 466)
 	lf.set_meta(XTianqiFamineAlien.META, {"units": {1: 1}})
 	_check("first_sure_in_famine", _win(lf).size() == 1)
+
+
+## 没到 30 层先在大厅牢妲打赢 30 层守层者：只按 31 层强敌档掷，不动首杀；正式打通 30 层（本体、两个替身）仍必给一把
+func _laoda_early() -> void:
+	for troop in [466, 765, 814]:
+		var s := C4.state("jiusi")
+		s.set_variable(20, 25)
+		var hall := C4.logic(s, 4, 466)
+		var miss := _win(hall).size()
+		var hit := _win(hall, 0.0).size()  # 掷中也只是普通掉落，不记首杀
+		var acct := XTianqiDrop.store(s)
+		_check("laoda_early_f31_t%d" % troop, miss == 0 and hit == 1 and _acct(s, "f31") == [0, 2] and acct.breaker_pity.size() == 1 and acct.breaker_guardian_got.is_empty(), [miss, hit, acct])
+		s.set_variable(20, 30)
+		var first := _win(C4.logic(s, HOME[30], troop))
+		_check("laoda_early_then_first_t%d" % troop, first.size() == 1 and B.stage_of(first[0].item) == "seal" and acct.breaker_guardian_got == [30] and _acct(s, "f31") == [0, 2], [first.size(), acct])
+		# 领过之后牢妲照旧 31 层强敌档
+		_check("laoda_after_first_t%d" % troop, _win(C4.logic(s, 4, 466)).is_empty() and _acct(s, "f31") == [1, 3], acct)
 
 
 ## 走整套结算 rewards → grant（不只调 grant_battle）
@@ -190,7 +209,7 @@ func _real_grant() -> void:
 	var s := C4.state("zhengdao")
 	s.set_variable(20, 30)
 	var n := func(): return s.gear.filter(func(g): return B.stage_of(g) == "seal").size()
-	var lg := C4.logic(s, 4, 466)
+	var lg := C4.logic(s, HOME[30], 466)
 	for e in lg.enemies:
 		e.hp = 0
 	var before: int = n.call()
@@ -201,7 +220,7 @@ func _real_grant() -> void:
 func _save() -> void:
 	var s := C4.state("lianyu")
 	s.set_variable(20, 30)
-	_win(C4.logic(s, 4, 466))
+	_win(C4.logic(s, HOME[30], 466))
 	XTianqiDrop.store(s).breaker_pity["f31"] = [19, 40]
 	XTianqiDrop.store(s).breaker_pity["trial_elite"] = [4, 9]
 	var b := kit.roundtrip()

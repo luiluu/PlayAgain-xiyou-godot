@@ -619,15 +619,16 @@ static func guardian_claimed(s: XState, floor_no: int) -> bool:
 	return got is Array and (got as Array).any(func(v): return int(v) == floor_no)  # 读档回来是小数，按整数比
 
 
-## 这一场归哪个入口："guardian_first"＝守层者首杀必给；守层者领过之后，牢妲再挑战走 f31，其余走深渊精英
+## 这一场归哪个入口："guardian_first"＝守层者首杀必给；领过之后 T466 走 f31，其余走深渊精英。大厅牢妲的再挑战不看领没领过，一律 f31：首杀那把留给正式的 30 层
 static func v10_entry(s: XState, sp: Dictionary, troop_id: int) -> String:
 	var entry := str(sp.get("entry", ""))
 	if entry != "guardian":
 		return entry
 	var cfg := _v10_cfg()
-	if bool(cfg.get("guardian_first_sure", true)) and not guardian_claimed(s, int(sp.floor)):
+	var again := (cfg.get("rechallenge_troops", []) as Array).any(func(v): return int(v) == troop_id)
+	if bool(cfg.get("guardian_first_sure", true)) and not guardian_claimed(s, int(sp.floor)) and not (again and int(s.map_id) == XTianqiTrim.HALL_MAP):
 		return "guardian_first"
-	return "f31" if (cfg.get("rechallenge_troops", []) as Array).any(func(v): return int(v) == troop_id) else "abyss_elite"
+	return "f31" if again else "abyss_elite"
 
 
 ## 可反复入口的面板概率：基础率 × mult（全队加成 × 荒年），再夹硬顶；不乘难度倍率
