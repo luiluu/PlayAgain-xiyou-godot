@@ -175,7 +175,7 @@ func _epics() -> void:
 			s.map_id = 148
 			XTianqiDrop.store(s)["seed"] = sd
 			var rng := RandomNumberGenerator.new()
-			rng.seed = sd
+			rng.seed = sd * 1000 + int(c[0])  # 每组敌群一串不同的随机数
 			var roll := func(): return rng.randf()
 			var one := {}
 			for _i in int(c[1]):

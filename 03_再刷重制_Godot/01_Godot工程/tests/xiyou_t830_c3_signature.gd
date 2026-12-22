@@ -178,6 +178,8 @@ func _lists() -> void:
 	for r in rows:
 		if r[1] < 2 or _deleted(r) or heads.has(r[5]) or MOVED.has(r[5]) or RAW_ONLY.has(r[5]) or want.has(r[5]):
 			continue
+		if r[5] in ["3:7997", "3:7998"]:
+			continue  # D492 神话收藏：剑道首领身上那行照原表 × 底率，不算稀有款
 		var best := XTianqiDrop.best_non_sure_rate(r[1], r[2])
 		var rec := _rec(r[1], r[2])
 		if best <= 0.0 or best >= 0.002 - 1e-12 or str(rec.name) == "" or XEquipment._req_actors_re.search(str(rec.get("note", ""))) != null:
@@ -309,7 +311,7 @@ func _rare_rows() -> void:
 	_check("rare_preview_same", preview_bad.is_empty(), preview_bad.slice(0, 5))
 	var sure := [[983, "3:4473"], [2019, "3:7989"], [522, "3:3612"], [858, "2:1913"], [980, "2:1867"], [981, "2:1868"], [981, "2:1869"], [980, "3:4331"]]
 	_check("sure_rows_kept", sure.all(func(x): return lg.drop_chances(enemies.filter(func(e): return e.enemy_id == x[0])[0]).any(func(c): return "%d:%d" % [int(c.kind), int(c.id)] == x[1] and float(c.chance) == 1.0)))
-	# 白马 A4472：不在通用掉落的 10 个部位里，怪物表三行留着，照原表 × 底率
+	# 白马 A4472：不在通用掉落的 10 个部位里，怪物表四行留着，照原表 × 底率
 	var white := []
 	var low_off := {}
 	var mg := float(XTianqiDrop.row_mults(s2)[1])
@@ -320,7 +322,7 @@ func _rare_rows() -> void:
 		for c in lg.drop_chances(e):
 			if int(c.kind) == 3 and int(c.id) == 4472:
 				white.append([e.enemy_id, snappedf(float(c.chance) / mg, 1e-9)])
-	_check("white_horse_rows_back", low_off.size() == 3 and low_off.has("3:4472") and low_off.has("3:7997") and low_off.has("3:7998") and white == [[299, 0.0002], [300, 0.001], [301, 0.004]], [low_off, white])
+	_check("white_horse_rows_back", low_off.size() == 3 and low_off.has("3:4472") and low_off.has("3:7997") and low_off.has("3:7998") and white == [[299, 0.0002], [300, 0.001], [301, 0.004], [302, 0.02]], [low_off, white])
 	# 荒年也减稀有款，减完再夹顶
 	_check("famine_on_rare", absf(XTianqiDrop.row_chance(s2, 3, 4521, 0.0005, 599, XTianqiDrop.row_mults(s2), 10.0, 0.5) - 0.0025) < 1e-12
 		and absf(XTianqiDrop.row_chance(s2, 3, 4521, 0.0005, 599, XTianqiDrop.row_mults(s2), 1.0, 0.5) - 0.00075) < 1e-12)
