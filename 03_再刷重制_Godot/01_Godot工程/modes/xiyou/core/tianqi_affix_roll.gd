@@ -560,11 +560,11 @@ static func _entry(key: String, tier: int, q: String, rng: Callable) -> Dictiona
 
 ## T826（D463）／R1：旧存档已有再动（reaction）／再释放（recast）词条一次性可回退迁移（不丢装备、不报错、幂等、西游档零改动）：
 ## - 仅在 action_affix_migration_on()（ENABLED & MIGRATE_ACTION_AFFIXES & UNCAP_ACTIONS）为真时迁移：
-##   - 迁移前将受影响槽位的原始条目（含原 key、原 tier、原 grade、原 extra 等）深拷贝备份进 tq_affix_bak；
+##   - 迁移时把受影响槽位的原条目和迁移后的条目一起记进 tq_affix_bak（{old, new}）；
 ##   - 合规部位＋神话品质（reaction 在项链／戒指、recast 在武器／副手）：保留词条与原成色，阶位不足 4 阶的升到 4 阶（按新表取 5/10/15%）；
 ##   - 不合规部位或非神话品质：换成同层（或品质允许的同层／降一层，不含稀有与已有词条）其它词条，以装备实例编号＋槽位定种子，只换一次；
 ##   - 若某个非法条目找不到可用候选，原样保留该条目且不推进 tq_affix_v 完成版本（待词条池可用后重试，不丢装备不报错）。
-## - 任一开关关闭时：首次载入零改动；对已迁移并保存过的装备按 tq_affix_bak 原样还原原条与原阶位，并清掉 tq_affix_v／tq_affix_bak。
+## - 任一开关关闭时：首次载入零改动；对已迁移并保存过的装备，现在仍等于迁移产物的格子按 tq_affix_bak 还原原条与原阶位，重铸过的不动，并清掉 tq_affix_v／tq_affix_bak。
 static func migrate_legacy_action_affixes(s: XState) -> Dictionary:
 	var stat := {"checked": 0, "kept": 0, "replaced": 0, "skipped": 0, "unresolved": 0, "restored": 0}
 	if s == null or not XTianqi.active(s):
@@ -612,10 +612,11 @@ static func migrate_legacy_action_affixes(s: XState) -> Dictionary:
 			var grade := str(entry.get("grade", "normal"))
 			if T.available_for(k, 4, slot, q):
 				# 合规部位＋神话品质：备份原条目后保留词条与成色，阶位按新表定到 4 阶（数值自动取 5/10/15%）
-				if not bak.has(slot_k):
-					bak[slot_k] = entry.duplicate(true)
+				var old := entry.duplicate(true)
 				if int(entry.get("tier", 0)) != 4:
 					entry["tier"] = 4
+				if not bak.has(slot_k):
+					bak[slot_k] = {"old": old, "new": entry.duplicate(true)}
 				changed = true  # 同步重写装备说明以对齐新表数值（如旧 20% → 新 15%）
 				stat.kept += 1
 				continue
@@ -645,8 +646,6 @@ static func migrate_legacy_action_affixes(s: XState) -> Dictionary:
 					chosen_tier = t_use
 					break
 			if chosen_key != "":
-				if not bak.has(slot_k):
-					bak[slot_k] = entry.duplicate(true)
 				var extra := {}
 				var adef := T.affix(chosen_key)
 				if bool(adef.get("random_element", false)):
@@ -659,6 +658,8 @@ static func migrate_legacy_action_affixes(s: XState) -> Dictionary:
 				var repl := {"key": chosen_key, "tier": chosen_tier, "grade": grade, "extra": extra}
 				if bool(entry.get("absorbed", false)):
 					repl["absorbed"] = true
+				if not bak.has(slot_k):
+					bak[slot_k] = {"old": entry.duplicate(true), "new": repl.duplicate(true)}
 				list[i] = repl
 				changed = true
 				stat.replaced += 1
@@ -683,6 +684,16 @@ static func migrate_legacy_action_affixes(s: XState) -> Dictionary:
 	return stat
 
 
+## T826 R2：这一格现在是不是还等于迁移产物（玩家重铸过就不等）。读档后数字都是浮点，过一遍 JSON 再比
+static func _same_entry(now, made) -> bool:
+	if not (now is Dictionary) or not (made is Dictionary):
+		return false
+	var norm := func(e: Dictionary): return JSON.stringify(JSON.parse_string(JSON.stringify(
+		[str(e.get("key", "")), float(e.get("tier", 0)), str(e.get("grade", "normal")), e.get("extra", {})], "", true)), "", true)
+	return norm.call(now) == norm.call(made)
+
+
+## 关开关回退：只还原现在仍等于迁移产物的格子，玩家后来重铸过的不动（T826 R2）
 static func _rollback_legacy_action_affixes(s: XState, stat: Dictionary) -> Dictionary:
 	var worn_actors := []
 	var seen := []
@@ -700,8 +711,9 @@ static func _rollback_legacy_action_affixes(s: XState, stat: Dictionary) -> Dict
 			var bak: Dictionary = e[ACTION_AFFIX_BAK_KEY]
 			for slot_k in bak:
 				var idx := int(str(slot_k))
-				if idx >= 0 and idx < list.size() and bak[slot_k] is Dictionary:
-					list[idx] = (bak[slot_k] as Dictionary).duplicate(true)
+				var row = bak[slot_k]
+				if idx >= 0 and idx < list.size() and row is Dictionary and row.get("old") is Dictionary and _same_entry(list[idx], row.get("new")):
+					list[idx] = (row.old as Dictionary).duplicate(true)
 					changed = true
 					stat.restored += 1
 			if changed:

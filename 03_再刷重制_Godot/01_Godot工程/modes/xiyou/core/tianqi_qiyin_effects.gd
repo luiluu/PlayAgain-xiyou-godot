@@ -459,7 +459,7 @@ static func begin_action(logic, u, skill: Dictionary) -> void:
 			var low = _lowest(logic.actors)
 			if low != null:
 				low.add_shield(cost)
-	if bool(un.double_armed) and not u.is_attack(skill):
+	if bool(un.double_armed) and not u.is_attack(skill) and not (XTianqiLedger.uncap_actions_on() and bool(XTianqiSkills.spec(int(skill.get("id", 0))).get("no_recast", false))):  # T826 R2：不参与再释放的招不用掉这次机会
 		un.double_armed = false
 		f.double = true
 
@@ -701,11 +701,12 @@ static func end_action(logic, u, skill) -> Array:
 			if t != null and XTianqiLedger.take_derived(logic, u, "qiyin.single_skill_repeat"):
 				logs.append_array(_derived(logic, u, skill, t, float(rep.dmg_pct) / 100.0))  # derived:qiyin.single_skill_repeat
 	# 震印 5 件：这个技能再放一次（不付费；T826 保留每 3 回合本身不动，走再释放保护：不触发再动／再释放／冷却推进）
-	if bool(f.double) and u.is_alive() and XTianqiLedger.take_extra(logic, u, "qiyin.double", true):
-		if XTianqiLedger.uncap_actions_on():
-			var af_act: Dictionary = XTianqiAffixBattle._store(logic).get("act", {})
-			var rf := af_act if (not af_act.is_empty() and is_same(af_act.get("u"), u)) else {"targets": f.targets}
-			logs.append_array(XTianqiAffixBattle.replay_skill(logic, u, skill, rf))
+	# T826 R2：照首放计划重放（段数、目标、序列、变招后的 skill 都和首放一致）；词条模块关着没有计划时退回逐个目标打一下
+	var plan := XTianqiAffixBattle.recast_plan(logic, u) if bool(f.double) and XTianqiLedger.uncap_actions_on() else {}
+	var empty_cast: bool = plan.has("kamado") and (plan.kamado as Dictionary).is_empty()
+	if bool(f.double) and u.is_alive() and not empty_cast and XTianqiLedger.take_extra(logic, u, "qiyin.double", true):
+		if not plan.is_empty():
+			logs.append_array(XTianqiAffixBattle.replay_skill(logic, u, plan.skill, plan))
 		else:
 			for t in f.targets:
 				if t.is_alive():

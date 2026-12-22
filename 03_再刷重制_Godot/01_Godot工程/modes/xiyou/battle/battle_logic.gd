@@ -3047,6 +3047,7 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 		var times := XLiuying.repeats(u, skill, XYunshang.repeats(u, skill, XYomiJingliu.begin_action(u, skill, XRaven.repeats(u, skill, passive_repeats(u, skill, attack_repeats(u, skill, 1))))))
 		times = XTianqiQiyinEffects.repeats(self, u, skill, times)  # dsPassiveSkill 被动 atkk／AgainUse 在渡鸦里层（passive_repeats；天启篇只读改写稿写的再释放）。天启篇战流派攻击次数 +1。黄泉 numRepeats 包装（也开始新行动）；渡鸦包装在里层、云裳双针 ×2 在外层
 		times = XTianqiRunewordSigs.cap_repeats(u, skill, times)  # T680（次段管控）：破晓拔剑全体普攻严格 1 段
+		var extra_n := 0  # T838 合入时换成 XTianqiBreaker.extra_segs(u, skill, times)：每个目标最后几段是斩风多打的
 		var list := []
 		var guided := _guided_targets(u, skill, chosen, forcing)
 		XTianqiSkills.set_main(self, u, skill, chosen, guided)  # T642 天启篇全体招主副分算：定主目标（不分主副的招不做事）
@@ -3064,15 +3065,15 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 		XRimuru.begin_action(u, skill)  # 西游档利姆露：首段前锁定捕食层数与面板魔攻（T708）
 		logs.append_array(XTianqiFukong.begin(self, u, skill))  # 天启篇芙空／咩咩子（T647）：咆哮解控
 		XTianqiBreaker.note_exec(self, u, skill, times, guided, true)  # T773 R1：同步真实直接段数（贯岳）、出手目标（连珠弩）与首次攻击穿防消费（开膛斧）
-		var plan := XTianqiAffixBattle.note_exec(self, u, skill, times, list, true, primary)
-		cast_sequence(u, skill, list, logs, forcing, stream_root)
-		if not plan.is_empty() and XLiuying._action(u, skill):
-			plan["liuying"] = XLiuying._frame.duplicate()
+		var plan := XTianqiAffixBattle.note_exec(self, u, skill, times, list, true, primary, extra_n)
+		cast_sequence(u, skill, list, logs, forcing, stream_root, extra_n, maxi(1, times))
+		XTianqiAffixBattle.note_cast_done(self, plan)
 		return logs
 	var repeats := XLiuying.repeats(u, skill, XYunshang.repeats(u, skill, XYomiJingliu.begin_action(u, skill, XRaven.repeats(u, skill, passive_repeats(u, skill, attack_repeats(u, skill, int(skill.get("repeats", 1))))))))
 	repeats = XTianqiQiyinEffects.repeats(self, u, skill, repeats)  # 天启篇战流派攻击次数 +1。黄泉 numRepeats 包装；渡鸦冥羽连葬在里层；流萤（新源第 34 个）在云裳外层
 	repeats = XTianqiFukong.repeats(u, skill, repeats)  # 天启篇芙空异化路（T649）：脉动中翼刃连刺 5 段
 	repeats = XTianqiRunewordSigs.cap_repeats(u, skill, repeats)  # T680（次段管控）：破晓拔剑全体普攻严格 1 段
+	var extra_n := 0  # T838 合入时换成 XTianqiBreaker.extra_segs(u, skill, repeats)
 	var targets := _guided_targets(u, skill, chosen, forcing)
 	XTianqiSkills.set_main(self, u, skill, chosen, targets)  # T642：同上
 	XSmartAI.note_revive(self, u, skill, targets)  # O-628（T331）：同上
@@ -3085,14 +3086,15 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 	XRimuru.begin_action(u, skill)  # 西游档利姆露：首段前锁定捕食层数与面板魔攻（T708）
 	logs.append_array(XTianqiFukong.begin(self, u, skill))  # 天启篇芙空／咩咩子（T647）：咆哮解控
 	XTianqiBreaker.note_exec(self, u, skill, repeats, targets, false)  # T773 R1：同步真实直接段数（贯岳）、出手目标（连珠弩）与首次攻击穿防消费（开膛斧）
-	var plan := XTianqiAffixBattle.note_exec(self, u, skill, repeats, targets, false, primary)
-	cast_segments(u, skill, targets, repeats, logs)
-	if not plan.is_empty() and XLiuying._action(u, skill):
-		plan["liuying"] = XLiuying._frame.duplicate()
+	var plan := XTianqiAffixBattle.note_exec(self, u, skill, repeats, targets, false, primary, extra_n)
+	cast_segments(u, skill, targets, repeats, logs, extra_n)
+	XTianqiAffixBattle.note_cast_done(self, plan)
 	return logs
 
 
-func cast_sequence(u: XBattler, skill: Dictionary, targets: Array, logs: Array, forcing := false, stream_root := false) -> void:
+## 首放和再放共用的出手段（T826 R1）。_extra_n＝每个目标最后几段是斩风多打的（半伤）、_per_target＝targets 里每个目标连着几份；
+## 本分支恒传 0，T838 合入时在这里接上（seq.per_target／seq.extra_segs），再放从首放计划取同一个数
+func cast_sequence(u: XBattler, skill: Dictionary, targets: Array, logs: Array, forcing := false, stream_root := false, _extra_n := 0, _per_target := 1) -> void:
 	var lotus_before := _lotus_hp(skill, targets)
 	var seq := XActionSequence.create(self, u, skill, targets)
 	seq.forcing = forcing
@@ -3103,7 +3105,8 @@ func cast_sequence(u: XBattler, skill: Dictionary, targets: Array, logs: Array, 
 	logs.append_array(mark_views(_lotus_strike(u, skill, lotus_before.keys(), lotus_before)))
 
 
-func cast_segments(u: XBattler, skill: Dictionary, targets: Array, repeats: int, logs: Array) -> void:
+## _extra_n 同上：T838 合入时在段循环里按 i >= maxi(1, repeats) - _extra_n 标半伤段
+func cast_segments(u: XBattler, skill: Dictionary, targets: Array, repeats: int, logs: Array, _extra_n := 0) -> void:
 	var lotus_before := _lotus_hp(skill, targets)
 	for t0 in targets:
 		var t: XBattler = t0

@@ -1072,7 +1072,7 @@
    ],
    "min_tier": 4,
    "min_quality": "shenhua",
-   "effect": "技能放完后 % 概率再放一次",
+   "effect": "技能放完后 % 概率再次释放",
    "values": [
     5,
     10,

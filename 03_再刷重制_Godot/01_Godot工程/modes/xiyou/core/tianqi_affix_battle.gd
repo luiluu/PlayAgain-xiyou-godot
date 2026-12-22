@@ -599,14 +599,14 @@ static func reset_recast_plan(logic) -> void:
 
 
 ## 在变招和定目标完成后锁定主施法计划，独立于命中帧，避免被序列内的强制行动覆盖。
-static func note_exec(logic, u, skill: Dictionary, hits: int, targets: Array, is_seq: bool, primary := true) -> Dictionary:
+static func note_exec(logic, u, skill: Dictionary, hits: int, targets: Array, is_seq: bool, primary := true, extra_n := 0) -> Dictionary:
 	if not primary or not _active(logic) or not XTianqiLedger.uncap_actions_on():
 		return {}
 	var st := _store(logic)
 	if int(st.depth) > 0:
 		return {}
 	var plan := {
-		"u": u, "skill": skill, "exec_hits": maxi(1, hits), "exec_targets": targets.duplicate(), "is_seq": is_seq,
+		"u": u, "skill": skill, "exec_hits": maxi(1, hits), "exec_targets": targets.duplicate(), "is_seq": is_seq, "extra_n": extra_n,
 		"toji": XToji.action.duplicate() if XToji.own(u) else {},
 		"sukuna": XSukuna.cast.duplicate() if XSukuna.own(u) else {},
 		"black_flash": XBlackFlash.cast.duplicate(),
@@ -614,6 +614,25 @@ static func note_exec(logic, u, skill: Dictionary, hits: int, targets: Array, is
 	}
 	st["recast_plan"] = plan
 	return plan
+
+
+## T826 R2：首放打完补记计划——流萤的施招帧、宿傩神灶实际打中的目标、这次行动被敌人反击过没有（D344）
+static func note_cast_done(logic, plan: Dictionary) -> void:
+	if plan.is_empty():
+		return
+	if XLiuying._action(plan.u, plan.skill):
+		plan["liuying"] = XLiuying._frame.duplicate()
+	if XSukuna.own(plan.u) and int(plan.skill.get("id", 0)) == 10232:
+		plan["kamado"] = XSukuna.kamado_hits()
+	plan["countered"] = XTianqiCombat.was_countered(logic)
+
+
+## 这次主行动的首放计划（震印「再次释放」用）；没有返回 {}
+static func recast_plan(logic, u) -> Dictionary:
+	if not _active(logic):
+		return {}
+	var plan: Dictionary = _store(logic).get("recast_plan", {})
+	return plan if not plan.is_empty() and is_same(plan.u, u) else {}
 
 
 static func before_apply(logic, u, _skill: Dictionary, t) -> void:
@@ -710,7 +729,7 @@ static func can_recast_skill(logic, u, skill) -> bool:
 	if id <= 0 or id == XBattleLogic.GUARD_SKILL:
 		return false
 	var sp := XTianqiSkills.spec(id)
-	if bool(sp.get("once_per_battle", false)) or bool(sp.get("free_action", false)) or int(sp.get("cooldown", 0)) >= 99:
+	if bool(sp.get("no_recast", false)) or bool(sp.get("once_per_battle", false)) or bool(sp.get("free_action", false)) or int(sp.get("cooldown", 0)) >= 99:
 		return false
 	var hdr = sp.get("header", {})
 	if hdr is Dictionary and str(hdr.get("冷却时间", "")).contains("每场"):
@@ -741,12 +760,14 @@ static func can_recast_skill(logic, u, skill) -> bool:
 
 
 ## T826：解析再释放时的有效目标列表（按首放计划，单体目标阵亡时自动改指存活目标）
-static func _recast_targets(logic, u, skill: Dictionary, orig_targets: Array) -> Array:
+static func _recast_targets(logic, u, skill: Dictionary, orig_targets: Array, f := {}) -> Array:
 	var scope := int(skill.get("scope", 1))
 	if scope == 11:
 		return [u] if u.is_alive() else []
 	if scope in [9, 10]:
 		return orig_targets.duplicate()
+	if f.has("kamado"):  # T826 R2：神灶只打首放打中的；打空了、打中的都倒了就不再放，也不改指别人
+		return orig_targets.filter(func(t): return t != null and t.is_alive()) if (f.kamado as Dictionary).keys().any(func(t): return t.is_alive()) else []
 	var alive_foes: Array = logic.alive(logic.enemies)
 	var alive_allies: Array = logic.alive(logic.actors)
 	var out := []
@@ -777,7 +798,7 @@ static func replay_skill(logic, u, skill: Dictionary, f: Dictionary) -> Array:
 	var orig: Array = f.get("exec_targets", [])
 	if orig.is_empty():
 		orig = f.get("targets", [])
-	var tgts := _recast_targets(logic, u, skill, orig)
+	var tgts := _recast_targets(logic, u, skill, orig, f)
 	if tgts.is_empty() or not u.is_alive():
 		return logs
 	var is_seq := bool(f.get("is_seq", false)) and XActionSequence.has_sequence(skill)
@@ -788,17 +809,23 @@ static func replay_skill(logic, u, skill: Dictionary, f: Dictionary) -> Array:
 	var saved_liuying := XLiuying._frame
 	XToji.action = f.get("toji", {}).duplicate()
 	XSukuna.cast = f.get("sukuna", {}).duplicate()
+	if f.has("kamado"):
+		XSukuna.cast["kamado_left"] = (f.kamado as Dictionary).duplicate()
 	XBlackFlash.cast = f.get("black_flash", {}).duplicate()
 	if not XBlackFlash.cast.is_empty():
 		XBlackFlash.cast.eligible = false  # 保留觉醒伤害与段数，不掷新黑闪
 	XLiuying._frame = f.get("liuying", {}).duplicate()
 	XTianqiSkills.set_main(logic, u, skill, f.get("main"), tgts)
 	XTianqiLedger.push_recast(logic)
+	XTianqiCombat.begin_recast(logic, u, bool(f.get("countered", false)))  # D344：再放和首放合起来最多被反击 1 次
+	var extra_n := int(f.get("extra_n", 0))
 	logs.append({"type": "action", "user": u, "skill": skill, "views": logic.views(), "recast": true})
 	if is_seq:
-		logic.cast_sequence(u, skill, tgts, logs, true)  # 再放不运行序列内的公共事件检查点
+		logic.cast_sequence(u, skill, tgts, logs, true, false, extra_n, hits)  # 再放不运行序列内的公共事件检查点
 	else:
-		logic.cast_segments(u, skill, tgts, hits, logs)
+		logic.cast_segments(u, skill, tgts, hits, logs, extra_n)
+	f["countered"] = XTianqiCombat.was_countered(logic)
+	XTianqiCombat.end_action(logic)
 	XTianqiLedger.pop_recast(logic)
 	XLiuying._frame = saved_liuying
 	XBlackFlash.cast = saved_flash
@@ -833,7 +860,7 @@ static func end_action(logic, u, skill) -> Array:
 	var rc := _pv(u, "recast")
 	if uncap:
 		rc += float(XTianqiSkills.again_use(u, cast_skill))
-	var has_tgts := not (cast.exec_targets as Array).is_empty() if uncap else not (cast.targets as Array).is_empty()
+	var has_tgts := not (cast.exec_targets as Array).is_empty() and not (cast.has("kamado") and (cast.kamado as Dictionary).is_empty()) if uncap else not (cast.targets as Array).is_empty()
 	if rc <= 0.0 or not has_tgts:
 		return logs
 	if logic._float("tianqi_affix_recast") >= rc / 100.0:
