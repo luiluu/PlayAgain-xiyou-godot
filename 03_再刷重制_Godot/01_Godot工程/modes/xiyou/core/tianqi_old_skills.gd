@@ -1,0 +1,170 @@
+class_name XTianqiOldSkills
+extends RefCounted
+## 天启篇「老招改写」的事件侧收口（T850，D488；依据 重制设定/启封_未改写招式收口方案_v0.1.md 第四节）。
+## 招式本身的数在 tianqi_data/skill_rework.json；这里只管表里写不了的几件事，全部只在天启篇存档、改写卡开着时生效，西游档原样：
+## - edit：公共事件的改写副本（XBattleCommonEvent.command_list 与 XMapScene.run_common_event 共用一个入口，不改数据库）
+##   CE1514 鼬觉醒：不再忘 7470、7480，不去状态 1317、1318；觉醒后每倒下一名队友叠一层「万花筒」（伤害 +10%，最多两层）
+##   CE1314 小青六灭秘本：满 20 层后只提示，不再扣积分
+##   CE1598／1599 张无忌：去掉击杀永久加生命（没有上限，卡面一直写着暂未实装）
+## - force_ok：张无忌乾坤倒置（挨打反击 5850、出招追加 5838）合起来每回合最多一次
+## - listed：西西卡学会须佐能乎*神威雷切后，战斗里不再列神威雷切（单体的雷切留着）
+## - after_load：旧档里已经觉醒、被原事件忘掉两招的鼬补回来
+
+## false＝回到只改表、不改事件的样子
+static var ENABLED := true
+
+const CE_ITACHI := 1514
+const CE_XIAOQING := 1314
+const CE_WUJI := [1598, 1599]
+
+const ITACHI := 91
+const ITACHI_KEEP := [7470, 7480]  # 原事件觉醒时忘掉的两招
+const ITACHI_EYES := [7481, 7482]  # 万花筒血轮眼（带动画／不带动画），会一个就算觉醒过
+const ITACHI_VAR := 1163  # 觉醒的掷点；状态 1318 每回合开头只在它为 0 时放「亲朋好友」
+const ITACHI_STACK := [10861, 10862]
+
+const XIAOQING_LV_VAR := 375
+const XIAOQING_LV_MAX := 20
+
+const WUJI := 87
+const WUJI_FLIP := [5838, 5850]
+const META_FLIP := "tq_wuji_flip"
+
+const XIXIKA_OLD := 5889
+const XIXIKA_NEW := 5890
+
+
+static func on() -> bool:
+	return ENABLED and XTianqi.active(XState.current) and XTianqiSkills.cards_on()
+
+
+static func _cmd(code: int, indent: int, params: Array = []) -> Dictionary:
+	return {"code": code, "indent": indent, "parameters": params}
+
+
+## 公共事件实际要跑的指令表；没有改写的原样返回
+static func edit(id: int, list: Array) -> Array:
+	if not on():
+		return list
+	if id == CE_ITACHI:
+		return _itachi(list)
+	if id == CE_XIAOQING:
+		return _xiaoqing(list)
+	if CE_WUJI.has(id):
+		return _without_kill_growth(list)
+	return list
+
+
+## 鼬：没觉醒照原事件掷 1/3（学 7481、7471、7476、7478，提示音效照旧），去掉忘招和去状态的几条，学完挂第一层万花筒；
+## 觉醒过的这一次只叠层。最后把掷点清 0，下回合开头照样放「亲朋好友」
+static func _itachi(list: Array) -> Array:
+	var body := []
+	for c in list:
+		var code := int(c.code)
+		var p: Array = c.get("parameters", [])
+		if code == 318 and int(p[2]) == 1 and ITACHI_KEEP.has(int(p[3])):
+			continue
+		if code == 313 and int(p[2]) == 1:
+			continue
+		if code == 0 and int(c.indent) == 0:
+			continue
+		var row: Dictionary = c.duplicate(true)
+		row.indent = int(c.indent) + 2
+		if code == 318 and int(p[2]) == 0 and int(p[3]) == ITACHI_EYES[0]:
+			body.append(_cmd(313, int(row.indent), [0, ITACHI, 0, ITACHI_STACK[0]]))
+		body.append(row)
+	var out := []
+	for i in ITACHI_EYES.size():
+		out.append(_cmd(111, i, [4, ITACHI, 3, ITACHI_EYES[i]]))
+		out.append_array(_itachi_stack(i + 1))
+		out.append(_cmd(0, i + 1))
+		out.append(_cmd(411, i))
+	out.append_array(body)
+	out.append(_cmd(0, 2))
+	out.append(_cmd(412, 1))
+	out.append(_cmd(0, 1))
+	out.append(_cmd(412, 0))
+	out.append(_cmd(122, 0, [ITACHI_VAR, ITACHI_VAR, 0, 0, 0]))
+	out.append(_cmd(0, 0))
+	return out
+
+
+## 叠一层：没有 → 第一层；第一层 → 第二层；第二层不动
+static func _itachi_stack(ind: int) -> Array:
+	return [
+		_cmd(111, ind, [4, ITACHI, 6, ITACHI_STACK[0]]),
+		_cmd(313, ind + 1, [0, ITACHI, 1, ITACHI_STACK[0]]),
+		_cmd(313, ind + 1, [0, ITACHI, 0, ITACHI_STACK[1]]),
+		_cmd(0, ind + 1),
+		_cmd(411, ind),
+		_cmd(111, ind + 1, [4, ITACHI, 6, ITACHI_STACK[1]]),
+		_cmd(0, ind + 2),
+		_cmd(411, ind + 1),
+		_cmd(313, ind + 2, [0, ITACHI, 0, ITACHI_STACK[0]]),
+		_cmd(0, ind + 2),
+		_cmd(412, ind + 1),
+		_cmd(0, ind + 1),
+		_cmd(412, ind),
+	]
+
+
+## 小青：满层先提示、结束事件，后面的扣积分和升层都走不到
+static func _xiaoqing(list: Array) -> Array:
+	return [
+		_cmd(111, 0, [1, XIAOQING_LV_VAR, 0, XIAOQING_LV_MAX, 1]),
+		_cmd(101, 1, ["", 0, 0, 2, ""]),
+		_cmd(401, 1, ["六灭秘本心法已至第二十层，无可再进。"]),
+		_cmd(115, 1),
+		_cmd(0, 1),
+		_cmd(412, 0),
+	] + list
+
+
+## 张无忌：最外层里装着 317（增减能力值）的条件分支整段去掉，其余照旧
+static func _without_kill_growth(list: Array) -> Array:
+	var out := []
+	var i := 0
+	while i < list.size():
+		if int(list[i].code) == 111 and int(list[i].indent) == 0:
+			var j := i
+			var grow := false
+			while j < list.size() and not (int(list[j].code) == 412 and int(list[j].indent) == 0):
+				grow = grow or int(list[j].code) == 317
+				j += 1
+			if not grow:
+				out.append_array(list.slice(i, j + 1))
+			i = j + 1
+			continue
+		out.append(list[i])
+		i += 1
+	return out
+
+
+## 强制行动放行（XBattleLogic._force_action 在行动者没倒下时问一次，放行就记下）：乾坤倒置每回合一次
+static func force_ok(logic, u, skill_id: int) -> bool:
+	if not WUJI_FLIP.has(skill_id) or not (u is XActor) or int(u.actor_id) != WUJI or not on():
+		return true
+	if int(logic.get_meta(META_FLIP, -1)) == int(logic.turn):
+		return false
+	logic.set_meta(META_FLIP, int(logic.turn))
+	return true
+
+
+## 战斗技能列表里列不列（XBattleLogic.battle_skills、XSmartAI 候选共用）
+static func listed(a, s: Dictionary) -> bool:
+	if int(s.get("id", 0)) != XIXIKA_OLD or not (a is XActor) or not on():
+		return true
+	return not a.skill_ids.has(XIXIKA_NEW)
+
+
+## 读档补正（XTianqiSave.after_load）：幂等；没觉醒过的、西游档不动
+static func after_load(s: XState) -> void:
+	if not ENABLED or s == null or not XTianqi.active(s) or not s.actors.has(ITACHI):
+		return
+	var a: XActor = s.actors[ITACHI]
+	if not ITACHI_EYES.any(func(id): return a.skill_ids.has(id)):
+		return
+	for id in ITACHI_KEEP:
+		if not a.skill_ids.has(id):
+			a.learn_skill(id)
+	s.set_variable(ITACHI_VAR, 0)
