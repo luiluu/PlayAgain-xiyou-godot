@@ -3,7 +3,7 @@ extends RefCounted
 ## 【cc·天启篇·未经审查】启封档「装备当材料」的共用判断（T854）：配方、事件按底子扣装备，七印熔／分解／献武器，词条吸取、异化分解／取核都问这里。
 ## - 锁定的、正绑着的本命、被异化吞器借用的，一律不当材料；只剩这些时扣不成，说一句原因。
 ## - 扣掉的装备走 take：镶着的宝珠一律退回背包；背包放不下这些宝珠的，这件也不能扣（和铁匠升阶同一套，room_for／give_back）。
-## - 按底子扣时先扣没镶宝珠、没培养过的，同一类里照背包次序。
+## - 按底子扣时分三档：没镶没培养的 → 只镶了宝珠的（宝珠会退回来）→ 培养过的（强化、词条重铸等，扣了回不来）；同一档里照背包次序。
 ## 只认启封存档（XTianqi.active）。西游档照原版：按底子拿背包里第一件，不看锁定。
 
 ## 回退开关：false＝启封档也照原版
@@ -80,9 +80,18 @@ static func take(s: XState, items: Array, record := true, quiet := false) -> boo
 	return true
 
 
-## 镶了宝珠、升过级、吸取过词条或做过符文之语的：排在后面扣
+## 扣的先后：0 没镶没培养；1 只镶了宝珠；2 培养过
+static func tier(e: Dictionary) -> int:
+	if invested(e):
+		return 2
+	return 0 if gems_of(e).is_empty() else 1
+
+
+## 培养过（镶宝珠不算）：升过级、强化过、异化过、重铸过词条、吸取过词条、做过符文之语
 static func invested(e: Dictionary) -> bool:
-	if XSafeSell._grown(e, XSafeSell.template(e)) or not (e.get("runewords", []) as Array).is_empty():
+	var bare := e.duplicate()
+	bare.erase("augmentSlotItems")
+	if XSafeSell._grown(bare, XSafeSell.template(e)) or not (e.get("runewords", []) as Array).is_empty() or int(e.get("tq_reforges", 0)) > 0:
 		return true
 	return not XAffixAbsorb.absorptions(e).is_empty() or (e.get("tianqi_affixes", []) as Array).any(func(a): return a is Dictionary and bool(a.get("absorbed", false)))
 
@@ -96,7 +105,10 @@ static func usable(s: XState, kind: String, base: int) -> Array:
 	var all := _of(s, kind, base).filter(func(e): return kept(s, e) == "")
 	var out := []
 	var gems := {}
-	for e in all.filter(func(e): return not invested(e)) + all.filter(func(e): return invested(e)):
+	var tiers := [[], [], []]
+	for e in all:
+		tiers[tier(e)].append(e)
+	for e in tiers[0] + tiers[1] + tiers[2]:
 		var next := gems_of(e, gems)
 		if room_for(s, next):
 			gems = next
@@ -137,10 +149,17 @@ static func why_line(whys: Array, name := "") -> String:
 	for w in ["锁定", "本命", "借用", "放不下"]:
 		var n := whys.count(w)
 		if n > 0:
-			parts.append("%s %d 件" % [{"锁定": "锁定的", "本命": "本命", "借用": "被借用的", "放不下": "宝珠背包放不下的"}[w], n])
+			parts.append("%s %d 件" % [{"锁定": "锁定的", "本命": "本命", "借用": "被借用的", "放不下": "上面宝珠放不下的"}[w], n])
 	if parts.is_empty():
 		return ""
-	return "%s%s，不会当材料。%s" % ["「%s」有" % name if name != "" else "背包里有", "、".join(parts), ("要用就先解锁。" if whys.has("锁定") else "") + ("先给宝珠腾出位置。" if whys.has("放不下") else "")]
+	var tip := ""
+	if whys.has("锁定") and whys.has("放不下"):
+		tip = "请先解锁，并给宝珠腾出背包位置。"
+	elif whys.has("锁定"):
+		tip = "要用就先解锁。"
+	elif whys.has("放不下"):
+		tip = "先给宝珠腾出位置。"
+	return "%s%s，不会当材料。%s" % ["「%s」有" % name if name != "" else "背包里有", "、".join(parts), tip]
 
 
 ## 列表 list 从 from 往后还会不会扣这个底子的装备：会就返回最多一次扣几件，不会返回 0。

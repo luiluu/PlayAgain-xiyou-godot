@@ -396,11 +396,12 @@ func _order() -> void:
 	var worn_like: Dictionary = s.gear.filter(func(e): return e.get("_t") == "plain")[0]
 	worn_like["boostCount"] = 3
 	worn_like["_t"] = "boost"
-	_check("order", G.usable(s, "weapon", TRADE_WEAPON).map(func(e): return e._t) == ["plain", "gem", "boost", "gem"] and G.count(s, "weapon", TRADE_WEAPON) == 4,
+	_check("order", G.usable(s, "weapon", TRADE_WEAPON).map(func(e): return e._t) == ["plain", "gem", "gem", "boost"] and G.count(s, "weapon", TRADE_WEAPON) == 4,
 		G.usable(s, "weapon", TRADE_WEAPON).map(func(e): return e._t))
 	var before := XToast.shown.size()
 	s.gain_gear("weapon", TRADE_WEAPON, -5)
 	_check("short_takes_free_only", _tags(s) == ["lock"] and XToast.shown.size() == before + 2 and str(XToast.shown[-1]).contains("锁定的 1 件") and s.item_count(GEM) == 2, [_tags(s), XToast.shown.slice(before)])
+	_tiers()
 	# 没有保留件、纯粹不够：照旧不提示
 	before = XToast.shown.size()
 	XItemMarks.toggle_lock(s, s.gear.filter(func(e): return e.has("_t"))[0])
@@ -409,6 +410,30 @@ func _order() -> void:
 	# 只查不扣的事件：锁着的照样算有
 	_put(s, "weapon", TRADE_WEAPON, "lock")
 	_check("query_only_counts_locked", G.event_count(s, [{"code": 111, "indent": 0, "parameters": [9, TRADE_WEAPON, false]}], 0, "weapon", TRADE_WEAPON) == 1)
+
+
+## 三档：没动过 → 只镶宝珠 → 培养过（重铸、强化、符文之语、吸过词条）；背包里故意把培养过的放最前
+func _tiers() -> void:
+	var s := _qf([108])
+	for w in ["reforge", "boost", "rune", "absorb", "gem_reforge", "gem", "plain", "plain"]:
+		var e := _put(s, "weapon", TRADE_WEAPON, "gem" if w.begins_with("gem") else "plain")
+		e["_t"] = w
+		match w:
+			"reforge", "gem_reforge":
+				e["tq_reforges"] = 1
+			"boost":
+				e["boostCount"] = 3
+			"rune":
+				e["runewords"] = [1]
+			"absorb":
+				e["tianqi_affixes"] = [{"absorbed": true}]
+	var got := G.usable(s, "weapon", TRADE_WEAPON).map(func(e): return e._t)
+	_check("tiers_order", got == ["plain", "plain", "gem", "reforge", "boost", "rune", "absorb", "gem_reforge"], got)
+	s.gain_gear("weapon", TRADE_WEAPON, -3)
+	_check("tiers_take_three", _tags(s) == ["reforge", "boost", "rune", "absorb", "gem_reforge"] and s.item_count(GEM) == 1, [_tags(s), s.item_count(GEM)])
+	_check("tier_plain_zero", G.tier(XGear.template("weapon", TRADE_WEAPON)) == 0)
+	_check("why_lines", G.why_line(["锁定", "放不下"]) == "背包里有锁定的 1 件、上面宝珠放不下的 1 件，不会当材料。请先解锁，并给宝珠腾出背包位置。"
+		and G.why_line(["锁定"]).ends_with("不会当材料。要用就先解锁。") and G.why_line(["放不下"]).ends_with("不会当材料。先给宝珠腾出位置。"), G.why_line(["锁定", "放不下"]))
 
 
 const GEM := 2997
@@ -437,7 +462,7 @@ func _gems_back() -> void:
 		if room == 3:
 			_check("gems_recipe_back", done and _tags(s).is_empty() and s.item_count(GEM) == XOrbs.MAX_ITEMS, s.item_count(GEM))
 		else:
-			_check("gems_recipe_full", not done and _tags(s).size() == 3 and s.item_count(GEM) == XOrbs.MAX_ITEMS - 2 and s.item_count(180) == mat and hint.contains("宝珠背包放不下的 1 件"), [done, hint])
+			_check("gems_recipe_full", not done and _tags(s).size() == 3 and s.item_count(GEM) == XOrbs.MAX_ITEMS - 2 and s.item_count(180) == mat and hint.contains("上面宝珠放不下的 1 件"), [done, hint])
 	# 连做两件：第一件退的宝珠把位置占满，第二件不做，不会白拿成品
 	var s2 := _qf([108])
 	_materials(s2, r)
