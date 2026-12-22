@@ -4931,7 +4931,7 @@ def check_trumpet(_args) -> bool:
 
 WEAK_SUB_SKILL_KEYS = {'settle': ('skill',), 'mark': ('skill',), 'pass': ('cast',), 'invite': ('throw', 'cast', 'cnt_skill'), 'ward': ('cast', 'guard_skill')}
 WEAK_SUB_PCT_KEYS = {'mark': ('cut_pct',), 'pass': ('pct',), 'invite': ('pct', 'cnt_pct'), 'ward': ('pct',)}
-WEAK_PROJ_KEYS = {'stat_swap', 'mult', 'scope', 'header', 'text', 'line'}
+WEAK_PROJ_KEYS = {'stat_swap', 'mult', 'scope', 'header', 'text', 'line', 'pct', 'sub'}  # T856：pct 整数百分比、sub 说明整句换掉
 
 
 def weak_affix_rules(t: dict, six: dict = None, db_dir: Path = None) -> list:

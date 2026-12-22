@@ -174,6 +174,7 @@ static func start(logic) -> void:
 		logic.remove_meta(META)
 	cut = {}
 	XTianqiWeakB2.install()  # 批 2 前四人（T230）的处理对象
+	XTianqiWeakB1B.install()  # 卡 1B 五人（T856）的处理对象
 	if _active(logic):
 		_store(logic)
 
@@ -241,6 +242,38 @@ static func root_skill(logic, skill) -> void:
 			var h = _handlers.get(k)
 			if h != null and h.has_method("root_skill"):
 				h.root_skill(logic, f, skill)
+
+
+## 招式拷贝里记专属改写的键（T856）：{pct 整数百分比, mult 倍率, stats 换掉属性权重和系数, skip／force [条件名]：这些条件不算／一律当满足}
+const SHAPE := "_tq_weak"
+
+
+## execute 选完目标后（主动根的那一招）：出手者的专属可以换形态、换目标（T856）。处理对象 reshape(logic, frame, u, skill, targets)
+## → {} 不改，或 {skill, targets, logs}。返回同样三项。再次释放重放的是换过的这一份
+static func reshape(logic, u, skill, targets: Array) -> Dictionary:
+	var out := {"skill": skill, "targets": targets, "logs": []}
+	if not _active(logic) or not (u is XActor) or not (skill is Dictionary) or not XTianqiSkills.cards_on(logic.state):
+		return out
+	var f := _frame(logic)
+	if f.is_empty() or _kind(f) != ROOT or not is_same(u, f.user) or _skill_key(skill) != str(f.skill):
+		return out
+	for k in active_keys(logic, u):
+		var h = _handlers.get(k)
+		if h != null and h.has_method("reshape"):
+			var r: Dictionary = h.reshape(logic, f, u, skill, targets)
+			if not r.is_empty():
+				return r
+	return out
+
+
+## 改写过的招里一条卡上条件的倍率
+static func shaped_cond(sh: Dictionary, c: Dictionary, a, b) -> float:
+	var name := str(c.get("if", ""))
+	if (sh.get("skip", []) as Array).has(name):
+		return 1.0
+	if (sh.get("force", []) as Array).has(name):
+		return float(c.get("mult", 1.0))
+	return XTianqiSkills._cond(c, a, b)
 
 
 ## 这一根定的主目标（execute 选目标、专属引导之后的第一个；全体技取它排第一的那个）。没有＝null
@@ -662,6 +695,8 @@ static func skill_view(sk: Dictionary, a) -> Dictionary:
 	if p.has("scope"):
 		v.scope = int(p.scope)
 	v.note = _proj_note(str(v.get("note", "")), p)
+	for w in p.get("sub", {}):  # T856：说明里整句换掉（冰锥雨那句「之后追加……」）
+		v.note = str(v.note).replace(str(w), str(p.sub[w]))
 	v.meta = XTianqiSkills.parse_meta(v.note)
 	_views[id] = [sk, sig, v]
 	return v
