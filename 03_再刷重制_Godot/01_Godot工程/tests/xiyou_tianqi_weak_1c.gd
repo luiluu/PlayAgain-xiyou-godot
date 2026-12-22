@@ -56,7 +56,7 @@ func _hero(key: String, on := true, mates := [1, 2]) -> Array:
 
 ## 夹具的「测试兵器」本人装不上，开战整理和读档会被摘掉：主手空着的先给一把他真能装的
 func _exclusive(a: XActor, key: String, slot := 0) -> void:
-	if slot == 0 and key != "" and not (a.equips.size() > 0 and a.equips[0] is Dictionary and a.can_equip(a.equips[0])):
+	if slot == 0 and not (a.equips.size() > 0 and a.equips[0] is Dictionary and a.can_equip(a.equips[0])):
 		for id in range(1, 400):
 			if XDB.rec("Weapons", id).is_empty():
 				continue
@@ -152,6 +152,9 @@ func _table() -> void:
 # ---- 四人都要过的：关着和没戴逐位相同、别人戴、总开关、西游档、存读档 ----
 
 ## 固定随机跑几根，记下每个人的血、TP、变量
+var _casts := []  # 这一趟本人每次放了什么、身上生效的词条，失败时打出来
+
+
 func _trace(key: String, setup: Callable) -> String:
 	XTianqiWeakAffix.test_entries.clear()
 	var id := int(WHO[key].id)
@@ -168,6 +171,7 @@ func _trace(key: String, setup: Callable) -> String:
 		e.add_param(0, 1e9)
 		e.hp = e.mhp
 	var out := []
+	_casts.clear()
 	for r in 9:
 		lg.start_turn()
 		for i in 12:
@@ -176,18 +180,23 @@ func _trace(key: String, setup: Callable) -> String:
 				break
 			var cmd := lg.decide(u)
 			if u is XActor and int(u.actor_id) == id:
+				u.mp = u.mmp  # 蓝不够就只会普攻，走不到词条
+				u.tp = maxf(u.tp, 60.0)
 				var ids: Array = (WHO[key].learn as Array).filter(func(k): return lg.can_use(u, XDB.rec("Skills", k)) and int(XDB.rec("Skills", k).get("damage", {}).get("type", 0)) > 0)
 				if not ids.is_empty():
 					cmd = [XDB.rec("Skills", ids.back()), lg.alive(lg.enemies)[0]]
 			for x in lg.actors + lg.enemies:
 				x.hp = x.mhp
 			lg.act(u, cmd[0], cmd[1])
+			if u is XActor and int(u.actor_id) == id:
+				_casts.append("%s:%s" % [cmd[0].get("id") if cmd[0] is Dictionary else "-", XTianqiWeakAffix.active_keys(lg, u)])
 			out.append([snappedf(u.hp, 0.01), snappedf(u.tp, 0.01), lg.enemies.map(func(e): return snappedf(e.hp, 0.01)), s.variable(369)])
 			if lg.is_over():
 				break
 		if lg.is_over():
 			break
 		lg.end_turn()
+	_casts.append("回合%d 敌血%s" % [lg.turn, str(lg.enemies.map(func(e): return e.mhp))])
 	lg.end_battle(0)
 	return JSON.stringify(out)
 
@@ -202,7 +211,7 @@ func _common(key: String) -> void:
 	XTianqiWeakAffix.ENABLED = true
 	_check(key + "_on_differs", bare != _trace(key, func(_s, a):
 		_exclusive(a, key)
-		_on(key)))
+		_on(key)), _casts.duplicate())
 	var h := _hero(key)
 	var lg: XBattleLogic = h[0]
 	var a: XActor = h[1]
@@ -238,6 +247,9 @@ func _w36() -> void:
 	var ally: XActor = lg.state.actor(1)
 	var other: XActor = lg.state.actor(2)
 	var e: Array = lg.enemies
+	for x in e:  # 血撑大：打倒了就不追、也不好数
+		x.add_param(0, 1e9)
+		x.hp = x.mhp
 	_check("w36_bearer", is_same(W.bearer(lg, a), ally) and XTianqiWeakAffix.badges(lg, ally) == ["真火"] and XTianqiWeakAffix.badges(lg, a).is_empty(), XTianqiWeakAffix.badges(lg, ally))
 	# 他自己的火招：不挂印记、不带横扫
 	var logs := _go(lg, a, 1086)
@@ -247,7 +259,7 @@ func _w36() -> void:
 	var targets := logs.filter(func(l): return l is Dictionary and l.get("type") == "hit" and is_same(l.get("user"), ally) and not l.get("missed", false) and not l.get("evaded", false)).map(func(l): return l.target)
 	var uniq := []
 	for t in targets:
-		if not uniq.has(t) and t.is_alive():  # 被火招打倒的不追
+		if not uniq.has(t):
 			uniq.append(t)
 	_check("w36_chase", not uniq.is_empty() and _seg(logs, a, 1090) == 3 * mini(2, uniq.size()) and uniq.slice(0, 2).all(func(t): return _seg(logs, a, 1090, t) == 3) and _has_text(logs, "横扫而至"), logs.filter(func(l): return l is Dictionary and l.get("type") == "hit").map(func(l): return [l.user.display_name(), l.skill.get("id", 0), e.find(l.target), l.get("hp"), l.get("missed", false), l.get("evaded", false)]))
 	# 每回合 1 次；下回合又有

@@ -14,6 +14,7 @@ const HEROES := {
 var keys := []
 var scenes := ["dummy", "three", "guard"]
 var long_turns := 0
+var why := false  # 放不出招时打出原因
 
 
 func _ready() -> void:
@@ -24,6 +25,8 @@ func _ready() -> void:
 			scenes = Array(a.substr(9).split(","))
 		elif a.begins_with("--turns="):
 			long_turns = int(a.substr(8))
+		elif a == "--why":
+			why = true
 		elif a.begins_with("--set="):
 			for kv in a.substr(6).split(","):
 				var p := kv.split(":")
@@ -158,6 +161,11 @@ func _duel(h: Dictionary, key: String, gear: Dictionary, sc: String, on: bool, s
 					if lg.can_use(u, sk):
 						cmd = [sk, ds[0]]
 						break
+			if why and u is XActor and on:
+				for sid in _pick(lg, u, h, key, on, many, n_turns - r):
+					var sk: Dictionary = XDB.rec("Skills", int(sid))
+					var c: Dictionary = lg.skill_cost(u, sk)
+					print("WHY r%d %d skill %d use %s wtype %s(need %s/%s) stype %s/%s seal %s cd %s meets %s mp %d/%d tp %d/%d hp %s item %s qi %s blocks %s" % [r, u.actor_id, sid, lg.can_use(u, sk), XBattleLogic.wtype_ok(u, sk), sk.get("requiredWtypeId1"), sk.get("requiredWtypeId2"), sk.stypeId, u.traits_set(XBattler.TRAIT_STYPE_ADD), u.traits_set(XBattler.TRAIT_STYPE_SEAL), u.cooldown_left(int(sid)), XTianqiSkills.meets(u, sk), u.mp, c.mp, u.tp, c.tp, lg.can_pay_hp(u, sk), lg.can_pay_items(u, sk), XTianqiWeakB1C.qi(lg), XTianqiWeakB1C.blocks(lg, u, sk)])
 			var before: Array = ds.map(func(d): return float(d.hp))
 			lg.act(u, cmd[0], cmd[1])
 			if u is XActor:
