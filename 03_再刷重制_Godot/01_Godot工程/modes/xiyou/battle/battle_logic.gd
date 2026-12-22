@@ -4068,6 +4068,8 @@ func _push_rows(u: XBattler, t: XBattler, sign: float) -> void:
 			_push_row_state(t, int(row.stateId))
 	if sign > 0.0:
 		for row in cache.get("pushSelfStates", []):
+			if XTianqiWeakStock.mutes(int(row.stateId)):
+				continue  # 天启篇弱者专属词条 町甄（T855）：放出存着的雪豹时不再获得「雾蕴杀意」
 			if _float("push_self_state") * 100.0 < float(row.probability):
 				_push_row_state(u, int(row.stateId))
 

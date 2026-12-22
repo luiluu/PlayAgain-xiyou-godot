@@ -174,6 +174,7 @@ static func start(logic) -> void:
 		logic.remove_meta(META)
 	cut = {}
 	XTianqiWeakB2.install()  # 批 2 前四人（T230）的处理对象
+	XTianqiWeakStock.install()  # 批 1A 攒放六人（T855）的处理对象
 	if _active(logic):
 		_store(logic)
 
@@ -229,6 +230,7 @@ static func root_begin(logic, u, skill) -> void:
 		unit(logic, a)  # 根与根之间换过装、离过场、倒下过的：在这里对签名，变了从零起
 	st.roots = int(st.roots) + 1
 	st.frames.append({"id": int(st.roots), "user": u, "skill": _skill_key(skill), "forced": false,
+		"scope": int(skill.get("scope", 0)) if skill is Dictionary else 0,  # 这一根是单体还是全体（T855 龙马：只认单体招打中）
 		"kinds": [ROOT], "used": {}, "hits": [], "guide": {}, "finish": []})
 
 
@@ -237,6 +239,7 @@ static func root_skill(logic, skill) -> void:
 	var f := _frame(logic)
 	if not f.is_empty() and _kind(f) == ROOT:
 		f.skill = _skill_key(skill)
+		f.scope = int(skill.get("scope", 0)) if skill is Dictionary else 0
 		for k in _live_keys(logic):
 			var h = _handlers.get(k)
 			if h != null and h.has_method("root_skill"):
@@ -576,7 +579,7 @@ static func say(text: String) -> Dictionary:
 
 
 # ---- 本人投影（批 1：纯数据样板，v0.3 第三节＋v0.3.1 第三节 21、17） ----
-## 表 entries[键].proj：{技能号: {stat_swap {原属性: 新属性}, mult 整数倍率, scope 新范围, header {表头: 值}, text {原词: 新词}}}。
+## 表 entries[键].proj：{技能号: {stat_swap {原属性: 新属性}, mult 整数倍率, pct 整数百分比、drop_if／drop_need 拿走的条件加成（T855）, scope 新范围, header {表头: 值}, text {原词: 新词}}}。
 ## 只改本人看到的那一份技能（skill_view 复制一份改，不碰共享的改写表、XDB 记录）：技能页、帮助卡、战斗技能表、自动战斗、追加招都读这一份；
 ## 伤害（stat_swap、mult）在 XTianqiSkills.formula 里按出手者 proj_of 算。要角色卡开着（cards_on）：卡关着时技能不走模块公式，投影整个不做。
 
@@ -615,13 +618,37 @@ static func proj_of(a, skill_id: int, s = null) -> Dictionary:
 		return {}
 	for k in keys_of(a):
 		var e := entry(k)
-		if enabled(k) and int(e.get("actor", 0)) == int(a.actor_id):
+		if enabled(k) and int(e.get("actor", 0)) == int(a.actor_id) and prereq(a, e):
 			var p = e.get("proj", {}).get(str(skill_id), null)
 			if p is Dictionary:
 				var out: Dictionary = p.duplicate()
 				out["key"] = k
 				return out
 	return {}
+
+
+## 条目的前置（T855）：need 列的技能都要学了、ban 列的一个都不能有；不满足整条不生效。没写＝满足
+static func prereq(a, e: Dictionary) -> bool:
+	for id in e.get("need", []):
+		if not XTianqiSkills.owns(a, int(id)):
+			return false
+	for id in e.get("ban", []):
+		if XTianqiSkills.owns(a, int(id)):
+			return false
+	return true
+
+
+## 投影的伤害倍率（T855）：mult 整数倍 × pct 整数百分比；没写＝1
+static func proj_mult(p: Dictionary) -> float:
+	return float(p.get("mult", 1)) * (int(p.get("pct", 100)) / 100.0)
+
+
+## 投影拿走这条条件加成吗（T855）：drop_if 按条件名、drop_need 按条件要的技能号
+static func drops_cond(p: Dictionary, c: Dictionary) -> bool:
+	if p.is_empty():
+		return false
+	var need = c.get("need_skill", 0)
+	return (p.get("drop_if", []) as Array).has(str(c.get("if", ""))) or ((p.get("drop_need", []) as Array).has(float(need)) or (p.get("drop_need", []) as Array).has(int(need)))
 
 
 ## 属性换算：stats {属性: 权重} 按 swap {原: 新} 换键，系数不变
@@ -641,7 +668,7 @@ static func view_sig(a) -> Array:
 	for k in keys_of(a):
 		var e := entry(k)
 		if enabled(k) and int(e.get("actor", 0)) == int(a.actor_id):
-			out.append([k, (e.get("proj", {}) as Dictionary).duplicate(true) if e.get("proj", {}) is Dictionary else e.get("proj")])
+			out.append([k, prereq(a, e), (e.get("proj", {}) as Dictionary).duplicate(true) if e.get("proj", {}) is Dictionary else e.get("proj")])
 	return out
 
 

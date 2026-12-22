@@ -628,10 +628,12 @@ static func help_sections(rows: Array, item := {}) -> Array:
 	var affix_re := RegEx.create_from_string("^(?:特效|效果|词条|成长|异化|吸取|专武|被动|◆|●|★|【)")
 	var set_re := RegEx.create_from_string("套装|^\\d\\s*件[：:]|\\(\\d/\\d\\)|（\\d/\\d）")
 	var xmas_affixes := _xmas_affix_texts(item)
-	var buckets := {"自带": [], "词条": [], "套装": [], "说明": []}
+	var buckets := {"自带": [], "词条": [], "套装": [], "说明": [], "专属": []}
 	for r in rows:
 		var t := str(r.get("text", ""))
-		if set_re.search(t) != null:
+		if not (buckets["专属"] as Array).is_empty() or t.begins_with(XTianqiWeakCard.HEAD):   # T855：弱者专属词条是末尾连着的几行，单列一节
+			buckets["专属"].append(r)
+		elif set_re.search(t) != null:
 			buckets["套装"].append(r)
 		elif affix_re.search(t) != null or (not xmas_affixes.is_empty() and xmas_affixes.has(_xmas_affix_text_key(t))):
 			buckets["词条"].append(r)
@@ -642,7 +644,7 @@ static func help_sections(rows: Array, item := {}) -> Array:
 		else:
 			buckets["说明"].append(r)
 	var out := []
-	for k in ["自带", "词条", "套装", "说明"]:
+	for k in ["自带", "词条", "专属", "套装", "说明"]:
 		if not (buckets[k] as Array).is_empty():
 			out.append({"title": k, "rows": buckets[k]})
 	return out

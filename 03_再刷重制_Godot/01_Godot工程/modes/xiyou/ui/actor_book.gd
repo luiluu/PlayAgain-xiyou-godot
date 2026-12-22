@@ -448,6 +448,11 @@ static func status_ops(id: int, measure: Callable) -> Array:
 				if names[i] != "":
 					ops.append(_t(names[i], gap * i, y, BOX_W, XUI.TEXT))
 		y += LH
+	for line in XTianqiWeakCard.book_lines(id):  # T855：弱者专属词条（西游档／条目关着为空）
+		var wline := str(line)
+		for a in range(ceili(wline.length() / 32.0)):
+			ops.append(_t(wline.substr(a * 32, 32), 0, y, BOX_W, XUI.SYSTEM if a == 0 and wline.begins_with(XTianqiWeakCard.HEAD) else XUI.TEXT))
+			y += LH
 	# <ActorNote>…</ActorNote>：每 32 字一行，0..ceil(长/32) 共多画一行；T556 天启篇优先读统一备注（西游档返回空，零改动）
 	var tq_note := XTianqiActorNotes.lines_of(id)
 	if not tq_note.is_empty():

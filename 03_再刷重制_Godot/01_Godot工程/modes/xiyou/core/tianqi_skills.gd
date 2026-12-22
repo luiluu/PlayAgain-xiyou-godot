@@ -1201,17 +1201,21 @@ static func _formula(a, b, item: Dictionary, sp_override: Dictionary = {}) -> fl
 	var coef := float(d.get("coef", 0.0))
 	if d.has("sub_coef") and _is_sub(a, b, item):
 		coef = float(d.sub_coef)  # T642：全体招主副分算，这一位不是主目标，吃副系数（单段上限按副系数算）
-	var v := base * coef * level_scale(a) * follow_scale * float(wp.get("mult", 1))
+	var v := base * coef * level_scale(a) * follow_scale * XTianqiWeakAffix.proj_mult(wp)
 	if NATIVE_COUNTER and a is XActor and a.has_meta("xtq_cnext_on") and follow_scale == 1.0:
 		v *= float(a.get_meta("xtq_cnext_on"))  # 牛马之魂：反击后下一招（不含追加、反击本身）
 	var hit_cap := XTianqiBase.single_hit_cap(a, _cur_skill)  # 期四：单段有效系数上限（总开关关着 0，不封；T641 传 _cur_skill 过渡识别待拆名单）
-	var eff := coef * (hit_weight(d) if hit_cap > 0.0 else 1.0) * float(wp.get("mult", 1))  # 口径同 天启篇数据校验.py single_hit_effective（专属倍率也算进单段上限）
+	var eff := coef * (hit_weight(d) if hit_cap > 0.0 else 1.0) * XTianqiWeakAffix.proj_mult(wp)  # 口径同 天启篇数据校验.py single_hit_effective（专属倍率也算进单段上限）
 	for c in d.get("conds", []):
+		if XTianqiWeakAffix.drops_cond(wp, c):
+			continue  # 弱者专属词条（T855）拿走的加成：签弟的忏悔次数
 		var m := _cond(c, a, b)
 		v *= m
 		eff *= m
 	if a is XActor:
 		for c in data().get("actors", {}).get(str(int(a.actor_id)), {}).get("conds", []):
+			if XTianqiWeakAffix.drops_cond(wp, c):
+				continue  # 同上：布兰博的群山崩殒
 			var m2 := _cond(c, a, b)
 			v *= m2
 			if not CAP_DECOUPLE_POOL or c.has("skills"):  # T641（T628 K-A）：伤池（无 skills 过滤）只乘伤害 v、不乘 eff
@@ -2513,7 +2517,7 @@ static func end_action(logic, u, skill) -> Array:
 	# 天启篇弱者专属词条批 2 魔雷老人「蓄雷」：五雷不再掷，按格落（落雷仍是原生追加，占本回合的追加次数）
 	var wb := XTianqiWeakB2.thunder(logic, u, cands, used)
 	logs.append_array(wb.logs)
-	cands = wb.cands
+	cands = XTianqiWeakStock.mask(logic, u, wb.cands)  # 弱者专属词条批 1A（T855）：改成攒着放的那一份原生追加不掷
 	if not (wb.fall as Array).is_empty():
 		st.used[u] = int(logic.turn)
 		st.depth = int(st.depth) + 1
@@ -2782,5 +2786,5 @@ static func change_to(logic, u, skill):
 		if rate > 0.0 and logic._float("tianqi_skill_variant") < rate:
 			var cast := XDB.rec("Skills", int(r.cast))
 			if not cast.is_empty():
-				return cast
-	return skill
+				return XTianqiWeakStock.star_form(logic, u, skill, cast)  # 弱者专属词条 智甚（T855）：多出的星先存着
+	return XTianqiWeakStock.star_form(logic, u, skill, skill)
