@@ -32,6 +32,7 @@ func _check(name: String, ok: bool, detail = null) -> void:
 
 
 func _run() -> void:
+	XTianqiJinran.ENABLED = false  # 合批 qifeng-1222a：T839 起浸染默认开，入队自带的本命法宝会加属性、器灵会多打几下；本专项比职业倍率原值
 	XTianqi.JOIN_GIFTS = false  # T398：夹具要不带入队赠品的光身角色（赠品装备另有专项 xiyou_tianqi_join_gifts）
 	XMessageBox.auto = true
 	seed(20261117)

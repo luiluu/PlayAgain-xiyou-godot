@@ -106,6 +106,7 @@ func _skill(element := 1, dmg_type := 1, id := 99992) -> Dictionary:
 
 
 func _run() -> void:
+	XTianqiGear.ARMOR_FINAL = false  # 合批 qifeng-1222a：T838（D468）起防具固定元素伤默认按终态 1%～3%；本专项核备注文字与原数值，照原口径跑（终态另在 shoe_det_fin 验）
 	XMessageBox.auto = true
 	seed(20261205)
 	XTianqiSuits.ENABLED = true
