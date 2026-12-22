@@ -8,7 +8,8 @@ extends "res://tests/virtual_player/t438_d271_benchmark.gd"
 ##     --out=00_项目管理/归档/T826_R1_复量/recheck_results.json \
 ##     --log=00_项目管理/归档/T826_R1_复量/boss_logs.jsonl
 
-const SEEDS := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+var SEEDS := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  # --seeds=11-20 可换
+var final_only := false  # --final：只跑现行规则那一组，不跑拆账
 const MAX_TURNS := 8
 const TROOP_28F := 464  # 【守层者】镇元子
 const TROOP_31F := 467  # 【守层者】女娲
@@ -34,6 +35,11 @@ func _ready() -> void:
 			reference = a.substr(12)
 		elif a.begins_with("--fixture="):
 			fixture_path = a.substr(10)
+		elif a.begins_with("--seeds="):
+			var ab := a.substr(8).split("-")
+			SEEDS = range(int(ab[0]), int(ab[1]) + 1)
+		elif a == "--final":
+			final_only = true
 	_run.call_deferred()
 
 
@@ -331,6 +337,9 @@ func _run() -> void:
 	if reference != "":
 		out.cases["redfox_bare_28f"] = {reference: _run_group("redfox_bare_28f", reference, {}, rf, TROOP_28F, 97)}
 		out.cases["ex1_kirito_31f"] = {reference: _run_group("ex1_kirito_31f", reference, {}, ex1, TROOP_31F, 150)}
+	elif final_only:
+		out.cases["redfox_bare_28f"] = {"now": _run_group("redfox_bare_28f", "now", {}, rf, TROOP_28F, 97)}
+		out.cases["ex1_kirito_31f"] = {"now": _run_group("ex1_kirito_31f", "now", {}, ex1, TROOP_31F, 150)}
 	else:
 		var rf_old := {"7054": {"note_add": "<AgainUseAll: 10%>"}}
 		var ex1_old := {"9970": {"note_add": "<passiveAPLUS: 10%><passiveIRUP:10>"}}

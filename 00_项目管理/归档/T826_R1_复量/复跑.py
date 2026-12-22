@@ -52,30 +52,32 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True, help="复量结果目录")
     parser.add_argument("--fixture", type=Path, required=True, help="合成存档夹具的路径")
-    parser.add_argument("refs", nargs="*", default=["r1", *OLD], choices=["r1", *OLD])
+    parser.add_argument("refs", nargs="*", default=["r1", *OLD], choices=["r1", "now", *OLD],
+                        help="r1＝当前工作树全部拆账组；now＝当前工作树只跑现行规则")
+    parser.add_argument("--seeds", default="1-10", help="种子范围，如 1-20")
     args = parser.parse_args()
     out = args.out.resolve()
     fixture = args.fixture.resolve()
     out.mkdir(parents=True, exist_ok=True)
     fixture.parent.mkdir(parents=True, exist_ok=True)
     for ref in args.refs:
-        if ref != "r1" and not fixture.is_file():
+        if ref not in ("r1", "now") and not fixture.is_file():
             parser.error("先运行 r1 生成共用夹具")
         with tempfile.TemporaryDirectory(prefix="t826-replay-") as work:
             tmp = Path(work)
-            project = ROOT / PROJECT if ref == "r1" else old_project(ref, tmp)
+            project = ROOT / PROJECT if ref in ("r1", "now") else old_project(ref, tmp)
             home = tmp / "home"
             home.mkdir()
-            options = [] if ref == "r1" else [f"--reference={ref}"]
+            options = [] if ref == "r1" else ["--final"] if ref == "now" else [f"--reference={ref}"]
             command = [
                 sys.executable, str(ENV / "占槽.py"), "--label", f"T826 {ref}", "--",
                 "perl", "-e", "alarm 3300; exec @ARGV", str(ENV / "godot"),
                 "--headless", "--audio-driver", "Dummy", "--path", str(project),
                 "-s", "res://tests/test_main_loop.gd", f"res://{SCENE}.tscn", "--",
                 f"--fixture={fixture}", f"--out={out / (ref + '_results.json')}",
-                f"--log={out / (ref + '_boss.jsonl')}", *options,
+                f"--log={out / (ref + '_boss.jsonl')}", f"--seeds={args.seeds}", *options,
             ]
-            subprocess.run(command, cwd=ROOT, check=True, env=dict(os.environ, HOME=str(home), CHECK_GLOBAL_JOBS="2"))
+            subprocess.run(command, cwd=ROOT, check=True, env=dict(os.environ, HOME=str(home)))
 
 
 if __name__ == "__main__":
