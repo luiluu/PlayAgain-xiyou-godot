@@ -4,8 +4,8 @@ extends RefCounted
 ## 奈叶入队只给基础件 旭日之心 4572，强化件 4574 全库没有来源；这里在兑换大厅 Map132 铁匠（EV12）开口时多一层选单：
 ## 「看看法宝」（铁匠原来的店）／「旭日之心升阶」／「离开」。强化件不上架。
 ## 升阶＝一次提交：查条件（启封且浸染开着、打过 floor 层、本命是 from 底本且在身上或背包、异源够）→ 按来源键生成 to →
-## 法宝等级与经验照抄 → XTianqiJinran.move_to 整份搬本命（品阶、残留、词条、待选、洗痕都在 jinran 里一起搬）→ 原来穿着就换上新件 →
-## 扣异源并拿掉旧件。西游档、开关关时 intercepts 为假，铁匠照原样。
+## 法宝等级与经验照抄、宝珠按原孔位镶到新件、出售锁定照旧 → XTianqiJinran.move_to 整份搬本命（品阶、残留、词条、待选、洗痕都在 jinran 里一起搬）→ 原来穿着就换上新件 →
+## 装不下的宝珠退回背包 → 扣异源并拿掉旧件。新件的孔按自己的来源键定，可能比旧件少或孔型不同，所以会有退回。西游档、开关关时 intercepts 为假，铁匠照原样。
 
 const MAP := 132
 const EVENT_ID := 12
@@ -86,7 +86,27 @@ static func check(s: XState, actor_id: int) -> Dictionary:
 	return {}
 
 
-## 升阶（一次提交）。返回 {ok: 新件} 或 {error}
+## 旧件的宝珠按原孔位镶到新件（孔还在、孔型相同、能镶），返回装不下的宝珠 {物品号: 件数}。只写新件，旧件和背包都不动，升阶失败时丢掉新件即可
+static func _carry_gems(old: Dictionary, neu: Dictionary) -> Dictionary:
+	var back := {}
+	XOrbs.ensure(neu)
+	for i in (old.get("augmentSlotItems", []) as Array).size():
+		var gem := XOrbs.gem_in_slot(old, i)
+		if gem.is_empty():
+			continue
+		if XOrbs.valid_slot(neu, i) and _slot_type(neu, i) == _slot_type(old, i) and XOrbs.can_attach(neu, gem, i):
+			XOrbs.install_to_slot(neu, gem, i)
+		else:
+			back[int(gem.id)] = int(back.get(int(gem.id), 0)) + 1
+	return back
+
+
+static func _slot_type(item: Dictionary, i: int) -> String:
+	var list := XOrbs.slots(item)
+	return str(list[i]).to_upper().strip_edges() if i < list.size() else ""
+
+
+## 升阶（一次提交）。返回 {ok: 新件, gems_back: 退回背包的宝珠件数} 或 {error}；失败时材料、旧件、宝珠都不动
 static func upgrade(s: XState, actor_id: int) -> Dictionary:
 	var bad := check(s, actor_id)
 	if not bad.is_empty():
@@ -99,6 +119,14 @@ static func upgrade(s: XState, actor_id: int) -> Dictionary:
 	for k in ["level", "exp"]:
 		if old.has(k):
 			neu[k] = old[k]
+	# 宝珠先镶好再换装：换上时生命、法力上限不会先掉一截
+	var back := _carry_gems(old, neu)
+	for id in back:
+		if s.item_gain_blocked(id) or XOrbs.free_space(s, id) < int(back[id]):
+			s.lose_gear(neu, false)
+			return {"error": "背包放不下拆下来的宝珠"}
+	if XItemMarks.is_locked(s, old) and not XItemMarks.is_locked(s, neu):
+		XItemMarks.toggle_lock(s, neu)
 	var a := s.actor(actor_id)
 	var slot := a.equips.find_custom(func(e): return is_same(e, old))
 	# 身上换装走现有强化换件钩子。背包件直接搬本命，不更改穿着。
@@ -111,13 +139,19 @@ static func upgrade(s: XState, actor_id: int) -> Dictionary:
 	else:
 		moved = XTianqiJinran.move_to(s, actor_id, neu)
 	if moved.has("error"):
+		if slot >= 0:
+			XEquipment.change(s, a, slot, old)
 		s.lose_gear(neu, false)
 		return moved
+	var gems_back := 0
+	for id in back:
+		s.gain_item(id, int(back[id]))
+		gems_back += int(back[id])
 	s.gain_item(XTianqiJinran.material_id(), -int(r.cost))
 	s.lose_gear(old, false)
 	XActor.read_touch()
 	a.refresh_passive()
-	return {"ok": neu}
+	return {"ok": neu, "gems_back": gems_back}
 
 
 ## 铁匠开口：先选；选店照原页跑
@@ -140,10 +174,12 @@ static func run(host, s: XState, e) -> void:
 	if not bad.is_empty():
 		await host.show_text(str(FACE[0]), int(FACE[1]), ["\\n<%s>%s。" % [WHO, str(bad.error)]])
 		return
-	var ask := "\\n<%s>花 %d 个异源，升成%s。\\n品阶、词条和法宝等级都留着。" % [WHO, int(r.cost), to_name]
-	var yes: int = await host.show_text_with_choices(str(FACE[0]), int(FACE[1]), [ask], ["升阶", "算了"], 1)
+	var ask := ["\\n<%s>花 %d 个异源，升成%s。" % [WHO, int(r.cost), to_name], "品阶、词条、法宝等级和锁定都留着。", "宝珠跟着换过去，装不下的退回背包。"]
+	var yes: int = await host.show_text_with_choices(str(FACE[0]), int(FACE[1]), ask, ["升阶", "算了"], 1)
 	if yes != 0:
 		return
 	var res := upgrade(s, id)
-	var line := "\\n<%s>%s" % [WHO, ("成了，拿好。" if res.has("ok") else str(res.get("error", "")) + "。")]
-	await host.show_text(str(FACE[0]), int(FACE[1]), [line])
+	var said := ["\\n<%s>%s" % [WHO, ("成了，拿好。" if res.has("ok") else str(res.get("error", "")) + "。")]]
+	if int(res.get("gems_back", 0)) > 0:
+		said.append("新法宝装不下的 %d 颗宝珠，退回背包了。" % int(res.gems_back))
+	await host.show_text(str(FACE[0]), int(FACE[1]), said)
