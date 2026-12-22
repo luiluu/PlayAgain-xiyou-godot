@@ -37,6 +37,9 @@
 ## 动了的共用函数和开关
 
 - `03_再刷重制_Godot/01_Godot工程/modes/xiyou/core/tianqi_skills.gd`：`damage_ops()` 增加 3 行，读取技能行可选 `"mode"`（`physical`/`magical`/`mixed`）并追加 `{"op": "set", "field": "mode", "value": dm}`（仅在 `XTianqiSkills.has(id)` 即天启档角色卡启用时生效，西游档不进；无 `mode` 字段的技能零影响）。
+  - **调用方 2 处逐处结论**（按全工程 `XTianqiSkills.damage_ops` 精搜；`交付自检.py` 粗数 169 处含其他模块同名函数）：
+    1. `modes/xiyou/core/actor_damage_hooks.gd:62`（正式代码唯一调用处）：收集各模块 `damage_ops` 进 `damage.before` 管线；仅 93 号水呼带 `mode` 字段的 12 招追加 `set mode=physical`，其余技能返回数组零改动，已过 `xiyou_tianqi_t760_tanjiro`（21/21）、`xiyou_tianqi_skills`（257/257）、`xiyou_determinism`（310/310）。
+    2. `tests/xiyou_tianqi_skills.gd:418,420,464,466,789,791`（单测 6 次调用）：所测技能均不带 `mode` 字段，返回值不变，已实跑 257/257 全部通过。
 - `03_再刷重制_Godot/01_Godot工程/modes/xiyou/map/mv_script.gd`：`_qishi_text()` 增加天启档守卫及 93 号 4 处错字替换（西游档直接原样返回）。
 - `03_再刷重制_Godot/01_Godot工程/modes/xiyou/text_fix/rules.json`：`tianqi_rules` 追加 5 条 93 号 EV049 文案与错字修正（天启档限定）。
 - `03_再刷重制_Godot/03_转换工具/天启篇数据校验.py`：`skill_rework_rules()` 追加 2 行校验可选 `mode` 枚举值。
