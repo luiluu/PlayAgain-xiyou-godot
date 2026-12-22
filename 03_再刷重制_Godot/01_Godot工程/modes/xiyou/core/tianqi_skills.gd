@@ -2439,6 +2439,16 @@ static var follow_scale := 1.0
 ## 霸者连环斩随机三段）；表里追加招的系数都是按「每段」填的。false 回到只 apply 一次（每个目标一段，只打出三分之一到五分之一）
 static var FOLLOW_FULL := true
 
+## 给己方放的招后面接的单体攻击打敌人（T855，O-待定）：目标原来一律取「这次行动碰过的第一个人」，主招是给自己、队友放的时就打到自己人身上
+## （町甄 瑞克五代三招→半伤芝士雪豹、沙和尚 流沙护体→流沙乱舞）。81 号的口含先天序列自己打全体敌人，改不改都一样。主招本来打敌人的（含混乱打到队友）不动。false 回到旧选法
+static var FOLLOW_FOE := true
+
+
+## 先用这次行动里打过、还活着的敌人；没有就照正常行动挑一名（嘲讽、挑衅照认）
+static func _follow_foes(logic, u, cast: Dictionary, touched: Array) -> Array:
+	var foes := touched.filter(func(t): return t.is_actor() != u.is_actor())
+	return [foes[0]] if not foes.is_empty() else logic.targets_for(u, cast)
+
 
 ## 放一次追加（或 then 接的招）：画面一条 action，再按 FOLLOW_FULL 打满或只打一段
 static func _cast(logic, u, cast: Dictionary, targets: Array) -> Array:
@@ -2546,6 +2556,8 @@ static func end_action(logic, u, skill) -> Array:
 			targets = logic.alive(logic.actors)
 	if FOLLOW_FULL and int(cast.get("scope", 1)) in [3, 4, 5, 6]:
 		targets = logic.targets_for(u, cast, alive[0] if not alive.is_empty() else null)  # 随机几段（霸者连环斩、一石三鸟）照正常行动随机挑敌人
+	if FOLLOW_FOE and int(cast.get("scope", 1)) == 1 and int(f.skill.get("scope", 1)) in [7, 8, 9, 10, 11]:
+		targets = _follow_foes(logic, u, cast, alive)
 	if targets.is_empty():
 		return logs
 	st.used[u] = int(logic.turn)
