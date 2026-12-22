@@ -8,6 +8,7 @@ extends RefCounted
 ##   CE1598／1599 张无忌：去掉击杀永久加生命（没有上限，卡面一直写着暂未实装）
 ## - force_ok：张无忌乾坤倒置（挨打反击 5850、出招追加 5838）合起来每回合最多一次
 ## - listed：西西卡学会须佐能乎*神威雷切后，战斗里不再列神威雷切（单体的雷切留着）
+## - learned：斯盖拿龙魂强击换来天龙帝爪时，熟练度跟过来（两招同数，从零练起就是越学越弱）
 ## - after_load：旧档里已经觉醒、被原事件忘掉两招的鼬补回来
 
 ## false＝回到只改表、不改事件的样子
@@ -157,9 +158,30 @@ static func listed(a, s: Dictionary) -> bool:
 	return not a.skill_ids.has(XIXIKA_NEW)
 
 
+const SIGAI := 12
+const SIGAI_OLD := 318
+const SIGAI_NEW := 2839
+
+
+## 学会技能之后（XActor.learn_skill）：天龙帝爪接过龙魂强击的熟练度，已经练得更高的不动
+static func learned(a, id: int) -> void:
+	if id == SIGAI_NEW and a is XActor and int(a.actor_id) == SIGAI and on():
+		_carry_mastery(a)
+
+
+static func _carry_mastery(a) -> void:
+	var lv := mini(XSkillMastery.level(a, SIGAI_OLD), XSkillMastery.max_level(SIGAI_NEW))
+	if lv > XSkillMastery.level(a, SIGAI_NEW):
+		XSkillMastery.set_level(a, SIGAI_NEW, lv)
+
+
 ## 读档补正（XTianqiSave.after_load）：幂等；没觉醒过的、西游档不动
 static func after_load(s: XState) -> void:
-	if not ENABLED or s == null or not XTianqi.active(s) or not s.actors.has(ITACHI):
+	if not ENABLED or s == null or not XTianqi.active(s):
+		return
+	if s.actors.has(SIGAI) and s.actors[SIGAI].skill_ids.has(SIGAI_NEW):
+		_carry_mastery(s.actors[SIGAI])
+	if not s.actors.has(ITACHI):
 		return
 	var a: XActor = s.actors[ITACHI]
 	if not ITACHI_EYES.any(func(id): return a.skill_ids.has(id)):

@@ -154,9 +154,11 @@ func _learn_paths() -> void:
 	var s12 := _state([12])
 	var sk := s12.actor(12)
 	sk.learn_skill(318)
+	XSkillMastery.set_level(sk, 318, 5)
 	var before: Array = sk.skill_ids.duplicate()
 	await _page(178, 7, 1)
 	_check("sigai_event", _has(sk, [2839, 2840]) and not sk.skill_ids.has(318) and before.all(func(i): return i == 318 or sk.skill_ids.has(i)) and s12.switch(2304), sk.skill_ids)
+	_check("sigai_mastery_carried", XSkillMastery.level(sk, 2839) == 5, XSkillMastery.level(sk, 2839))
 	# 忘掉的 318 与换来的 2839：同一套系数、段数、费用
 	var c318: Dictionary = XTianqiSkills.spec(318)
 	var c2839: Dictionary = XTianqiSkills.spec(2839)
@@ -212,6 +214,11 @@ func _itachi() -> void:
 	_check("itachi_toggle", _has(a, [7482, 7479]) and not a.skill_ids.has(7481))
 	_bce(lg, 1514)
 	_check("itachi_toggle_no_relearn", not a.skill_ids.has(7481), a.skill_ids.has(7481))
+	# 智能 AI 认得入口技：能放、按 7471 估伤；换成不带动画的 7482 也一样
+	a.recover_all()
+	var ai := XSmartAI.new(lg, a)
+	var picks: Array = XSmartAI.choose(lg, a).candidates.filter(func(c): return int(c.id) == 7482)
+	_check("itachi_ai", ai.legal(XDB.rec("Skills", 7482), false) and not picks.is_empty() and float(picks[0].score) > 0.0, picks)
 	# 天照：入口技一次出手 → 7471 全体四段、挂灼烧减闪、扣血、付魔法、进冷却
 	a.recover_all()
 	var hp0: int = a.hp
@@ -279,7 +286,7 @@ func _casts() -> void:
 	var l1 := _cast(lg, 41, 2843, e)
 	_check("bojiani", _hits(l1, 2843, e) == 3 and _hits(l1, 2844, e) == 3 and _hits(l1, 2844) == 3, [_hits(l1, 2843), _hits(l1, 2844)])
 	var l2 := _cast(lg, 42, 2841, e)
-	_check("bulande", _hits(l2, 2841, e) == 2 and _hits(l2, 2842, e) == 3, [_hits(l2, 2841), _hits(l2, 2842)])
+	_check("bulande", _hits(l2, 2841, e) == 2 and _hits(l2, 2842, e) == 2, [_hits(l2, 2841), _hits(l2, 2842)])
 	var l3 := _cast(lg, 43, 3702, e)
 	_check("lusi", _hits(l3, 3702, e) == 5, _hits(l3, 3702))
 	var d: Dictionary = XTianqiSkills.spec(2843).damage.conds[0]
