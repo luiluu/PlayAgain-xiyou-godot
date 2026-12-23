@@ -407,7 +407,7 @@ static var _mag := {}  # 系别 → [1 号记录, 法术副本]
 ## 1 号普攻：魔攻比物攻高的人改成法术招，扣魔防，带本人主系别。有自己普攻规格的（徐凤年）不改
 static func typed(a, skill: Dictionary) -> Dictionary:
 	if not LEVEL or _typing or not (a is XActor) or int(skill.get("id", 0)) != XBattler.ATTACK_SKILL_ID or skill.has(MAG_KEY) or not level_on() \
-			or not XTianqiSkills.attack1_applies(skill, a) or not is_same(XTianqiSkills.attack1_spec(a), XTianqiSkills.ATTACK1_SPEC):
+			or not XTianqiSkills.attack1_applies(skill, a) or XTianqiSkills.attack1_spec(a) != XTianqiSkills.ATTACK1_SPEC:
 		return skill
 	_typing = true
 	var e := main_element(a) if a.mat > a.atk else -1
