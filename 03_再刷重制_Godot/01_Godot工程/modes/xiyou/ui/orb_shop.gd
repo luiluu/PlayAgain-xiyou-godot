@@ -175,7 +175,7 @@ func identify_menu() -> void:
 			home()
 		else:
 			identify_detail(int(row.id)),
-		home, ["鉴定神秘珠", ("副本首领每场胜利%s掉落；鉴定必得新宝珠（%d类等概率，楼层决定阶位）" % [pct(float(cfg().dropRate)), cfg().families.size()]) if no_legacy()
+		home, ["鉴定神秘珠", ("副本首领胜利后概率掉落；鉴定必得新宝珠（%d 类等概率，楼层决定阶位）" % cfg().families.size()) if no_legacy()
 			else "副本首领每场胜利" + pct(float(cfg().dropRate)) + "掉落；一半鉴定为原作宝珠，一半为新宝珠（楼层决定阶位）"], crumb(["鉴定神秘珠"]))
 
 
@@ -203,7 +203,7 @@ func identify_detail(id: int) -> void:
 		if not check.ok:
 			result_page(check, identify_menu, ["鉴定神秘珠", name_of(id)])
 			return
-		var lines := [name_of(id), "消耗神秘珠，随机获得等量宝珠；不另收鉴定费用"]
+		var lines := [name_of(id), "消耗神秘珠，随机获得等量宝珠" if no_legacy() else "消耗神秘珠，随机获得等量宝珠；不另收鉴定费用"]
 		lines.append_array(XOrbs.probabilities(id))
 		choose([{"label": "确认鉴定 %d 枚" % int(row.quantity), "confirm": true}, {"label": "取消"}], func(r):
 			if r.get("confirm", false):
@@ -289,7 +289,7 @@ func guide() -> void:
 			lines.append_array(["新宝珠16类等概率；另有%s%%鉴定为原作宝珠（%s档 %d种）" % [_num(XOrbs.legacy_share()), XOrbs.LEGACY_TIER_NAME.get(str(b.get("legacy", "")), ""), XOrbs.legacy_pool(b).size()],
 				"原作宝珠：1～12层弱档，13～18层中档，19层起强档"])
 		choose([{"label": "返回分布表"}], func(_r): guide(), guide, lines, crumb(["楼层与品质分布", name_of(int(row.id))])),
-		home, ["神秘珠掉落与鉴定", "副本首领胜利后每场独立" + pct(float(cfg().dropRate)) + "，最多1枚", "不受掉率、熟练度或洪荒诅咒倍率影响", "高层封印保留到鉴定时；未鉴定不能镶嵌"],
+		home, ["神秘珠掉落与鉴定", "副本首领胜利后概率掉落（每场最多 1 枚）" if no_legacy() else "副本首领胜利后每场独立" + pct(float(cfg().dropRate)) + "，最多1枚", "不受掉宝率、熟练度或洪荒诅咒影响" if no_legacy() else "不受掉率、熟练度或洪荒诅咒倍率影响", "高层封印保留到鉴定时；未鉴定不能镶嵌"],
 		crumb(["楼层与品质分布"]))
 
 

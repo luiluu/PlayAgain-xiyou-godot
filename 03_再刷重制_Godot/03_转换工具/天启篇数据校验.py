@@ -913,7 +913,7 @@ def affix_text_rules(text: dict, table_data: dict, ici: set) -> list:
     # 3. 抽查（设计稿 v0.3 与 Kyo 11-11 01:21 整数版）
     spot = [
         ('物攻四阶极', x.line('atk', 4, 'perfect'), '极·物攻 +8%'),
-        ('终伤四阶上品', x.line('final_damage', 4, 'fine'), '上品·伤害加成 +12%'),
+        ('终伤四阶上品', x.line('final_damage', 4, 'fine'), '上品·伤害 +12%'),
         ('再动四阶极', x.line('reaction', 4, 'perfect'), '极·〔稀有〕每回合有 15% 概率多行动一次'),
         ('全能光环四阶极', x.line('aura_versatile', 4, 'perfect'), '极·全队·八项属性 +6%'),
         ('连击', x.line('combo', 4, 'perfect'), '〔稀有〕攻击次数 +1'),
@@ -927,7 +927,7 @@ def affix_text_rules(text: dict, table_data: dict, ici: set) -> list:
     check('技能消耗写出 −50% 上限', '−50%' in x.detail('skill_cost', 4, 'perfect'), x.detail('skill_cost', 4, 'perfect'))
     check('吸血写出单次不超过最大生命 10%', '不超过自己最大生命的 10%' in x.detail('lifesteal', 4, 'perfect'))
     check('破绽写出持续 2 回合、同一目标只有一层', '持续 2 回合' in x.detail('expose', 4, 'normal') and '只有一层' in x.detail('expose', 4, 'normal'))
-    check('光环说明写出同名全队只生效最高', '同名光环全队只生效数值最高的一条' in x.detail('aura_guard', 2, 'normal'))
+    check('光环说明写出同名全队只生效最高', '同名光环全队只生效最高一条' in x.detail('aura_guard', 2, 'normal'))
     check('元素说明写全九系', all(e['name'] in x.detail('element_resist', 3, 'fine') for e in table_data['elements']))
     check('连击说明不写阶和成色', (x.detail('combo', 4, 'perfect').splitlines() or [''])[0] == '传说词条', x.detail('combo', 4, 'perfect'))
     return bad

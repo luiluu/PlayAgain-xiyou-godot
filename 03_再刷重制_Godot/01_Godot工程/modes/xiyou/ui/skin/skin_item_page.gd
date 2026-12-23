@@ -297,6 +297,9 @@ static func card_data(rec: Dictionary, show_count := true) -> Dictionary:
 			d.icon_overlay = overlay
 		d.sections = XSkinTemplatePage.help_sections(XSkinTemplatePage.help_rows(XHelpCard.detail_rows(rec, 300.0)), rec)
 		XTianqiSkinShow.dress_card(rec, d)   # 天启篇七印装备（3A，#82）：印、类别、真印、成色
+		var extra_rules := XTianqiAffixText.detail_rule_rows(rec) + XTianqiQiyinGear.detail_rule_rows(rec)
+		if not extra_rules.is_empty():
+			d["detail_sections"] = [{"title": "完整规则", "rows": extra_rules.map(func(t): return {"text": str(t), "color": XUiSkin.TEXT_2})}]
 		return d
 	var fx := effect_lines(rec)
 	var lines := []

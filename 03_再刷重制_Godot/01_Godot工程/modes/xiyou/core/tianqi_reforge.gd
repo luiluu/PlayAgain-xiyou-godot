@@ -148,10 +148,10 @@ static func reforge(s: XState, item: Dictionary, index: int, rng := Callable(), 
 	if c.is_empty():
 		return {"error": "这条没有别的词条可重铸"}
 	if XTianqiSkillAffix.is_entry(list[index]) and not XTianqiSkillAffix.can_swap(s, list[index]):
-		return {"error": "没有别的招可换"}
+		return {"error": "无可替换技能"}
 	var price := price_of(s, item, index)
 	if int(s.gold) < price:
-		return {"error": "%s不足（要 %d）" % [str(XDB.system().get("currencyUnit", "精魂")), price]}
+		return {"error": "%s不足（需 %d）" % [str(XDB.system().get("currencyUnit", "精魂")), price]}
 	if not rng.is_valid():
 		rng = XTianqiRandom.item_roll(s, item, "reforge")  # 存档派生（装备 instanceId＋tq_rng_n），读档不能重掷（O-449）
 	var key := XTianqiAffixRoll._pick(c, rng)
@@ -186,7 +186,7 @@ static func reforge_locked(s: XState, item: Dictionary, keep: int, rng := Callab
 		return {"error": "没有能洗的词条"}
 	var price := XTianqiMoney.lock_price(s, item, keep)
 	if int(s.gold) < price:
-		return {"error": "%s不足（要 %d）" % [str(XDB.system().get("currencyUnit", "精魂")), price]}
+		return {"error": "%s不足（需 %d）" % [str(XDB.system().get("currencyUnit", "精魂")), price]}
 	if not rng.is_valid():
 		rng = XTianqiRandom.item_roll(s, item, "reforge_lock")  # 同上
 	var work: Array = list.duplicate(true)

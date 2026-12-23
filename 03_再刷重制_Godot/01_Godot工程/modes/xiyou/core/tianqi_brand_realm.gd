@@ -1283,7 +1283,7 @@ static func daofa_pick_page(s: XState, a: XActor, slot_r: int) -> Dictionary:
 		opts.append({"label": "%s：%s" % [str(def.get("name", ks)), XTianqiAttackLine.LIANJI_DESC if ks == "lianji" and XTianqiAttackLine.LIANJI else str(def.get("desc", ""))], "next": nxt})
 	opts.append({"label": "稍后再选", "next": {"page": "actor", "id": a.actor_id}})
 	return {"lines": ["\\C[6]%s\\C[0]「%s」悟道法（%d 选 1，选定后不可重选）" % [a.display_name(), XTianqiBrand.stage_name(slot_r), (roll.get("choices", []) as Array).size()],
-		"本次候选已钉住，返回或读档不变。"], "options": opts}
+		"本次候选已锁定，返回或读档不变。"], "options": opts}
 
 
 static func daofa_spec_page(s: XState, a: XActor, slot_r: int, key: String, page_idx: int = 0) -> Dictionary:

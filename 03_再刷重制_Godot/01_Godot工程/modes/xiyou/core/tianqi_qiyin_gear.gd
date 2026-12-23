@@ -34,6 +34,16 @@ static func reload_table() -> void:
 	_data = {}
 
 
+## 装备 Y 展开「完整说明」时追加的七印武器完整规则（承接短句，T892 D514 例 5）
+static func detail_rule_rows(obj: Dictionary) -> Array:
+	if not XTianqi.active(XState.current) or obj.is_empty():
+		return []
+	var q = obj.get("qiyin", null)
+	if q is Dictionary and str((q as Dictionary).get("weapon", "")) == "yifaruhun":
+		return ["· 一发入魂：消耗全部剩余魔法，按最大魔法每 10% 计，伤害 +5%。"]
+	return []
+
+
 # ---- 七印与部位 ----
 
 ## 七印的键，按揭开顺序

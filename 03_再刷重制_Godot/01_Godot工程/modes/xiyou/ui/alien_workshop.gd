@@ -224,8 +224,9 @@ func build() -> Array:
 			if not info.is_empty() and str(info.get("name", "")) != "":
 				maps.append(str(info.name))
 		var guide := [el("h2", "如何获得异化装备")]
-		for t in ["在" + "、".join(PackedStringArray(maps)) + "的小怪战斗中，每场有1%机会出现紫色的异化敌人。" if not maps.is_empty() else "",
-				"部分首领每场最多有1%机会异化，奖励来自该首领装备池的强力异化装备。",
+		var tq_w := XTianqi.active(st)
+		for t in [("在" + "、".join(PackedStringArray(maps)) + ("的小怪战斗中，有较低概率遭遇紫色异化敌人。" if tq_w else "的小怪战斗中，每场有1%机会出现紫色的异化敌人。")) if not maps.is_empty() else "",
+				"部分首领有较低概率异化，击败可得强力异化装备。" if tq_w else "部分首领每场最多有1%机会异化，奖励来自该首领装备池的强力异化装备。",
 				"击败异化敌人并赢得战斗，必定掉落一件异化装备；逃跑或失败不会掉落。",
 				"重复的异化装备可以分解为异化能量（小怪装备1点、首领装备5点），%d点合成1颗异化石，用来重抽已有异化装备的词条。" % int(cfg.energyCost)]:
 			if t != "":
@@ -383,7 +384,7 @@ func _core_section(st: XState, stones: int) -> Dictionary:
 		cfg_vals["engrave"] = opts[0].value if not opts.is_empty() else null
 	var kids := [el("h2", "异化核（%d）" % list.size())]
 	if list.is_empty():
-		kids.append(el("p", "取核、骑士和 34～36 层的首领会给异化核。"))
+		kids.append(el("p", "取核或击败骑士、34～36 层首领可得异化核。"))
 		return el("section", null, "alien-cores", kids)
 	if opts.is_empty() and _v3():   # T366（T367 P3）：有核但没有能刻的装备＝整节一句空状态（原来是个没有选项的下拉＋灰掉的钮）
 		kids.append(el("p", "背包里没有能刻异化词条的装备（已装备、锁定或绑定的不能刻）。", "alien-note"))
@@ -425,11 +426,11 @@ func _reforge_section(st: XState) -> Dictionary:
 				var lp := XTianqiMoney.lock_price(st, item, n)
 				row.append(btn("锁第%d条洗其余（%d%s）" % [n + 1, lp, unit], _reforge_lock.bind(n), st.gold < lp or XTianqiReforge.washable(item, n).is_empty()))
 			kids.append(el("div", null, "alien-actions", row))
-		kids.append(el("p", "在同级池中重抽一条（不会与该装备已有词条重复），品质随机重掷；不会重铸出「连击」「再动」词条。", "alien-note"))
+		kids.append(el("p", "同品阶重抽 1 条（不重复，不出「连击」「再动」），成色随机重掷。", "alien-note"))
 		if XTianqiSkillAffix.on(st) and not XTianqiSkillAffix.entry_of(item).is_empty():
-			kids.append(el("p", "带技能等级的装备，重铸都按四阶收钱。重铸技能等级这条，会随机换成队里某人的某一招，挑不了。", "alien-note"))
+			kids.append(el("p", "含技能等级词条均按四阶计费，重铸随机更换队中角色的随机技能。", "alien-note"))
 		if XTianqiWeaponAbsorb.used(item) > 0:
-			kids.append(el("p", "标〔吸〕的词条是吸取来的，锁一条洗其余时不会洗到。", "alien-note"))
+			kids.append(el("p", "标〔吸〕为吸取词条，锁条重铸时不洗去。", "alien-note"))
 		if str(confirming_tq.get("where", "")) == "reforge":
 			kids.append(_tq_confirm())
 		if XTianqiMoney.reforge_on(st):
@@ -447,11 +448,11 @@ func _reforge(index: int, redo_absorbed := false) -> void:
 	var item = _reforge_target(st)
 	var cur: Array = XTianqiReforge.list_of(item) if item != null else []
 	if item != null and not redo_absorbed and index >= 0 and index < cur.size() and bool(cur[index].get("absorbed", false)):
-		_ask_tq({"where": "reforge", "title": "确认重铸吸取来的词条", "body": "「%s」会被洗掉、找不回来；洗完放出一次吸取。" % XTianqiAffixText.entry_line(cur[index], XTianqiWeaponAbsorb.entry_tier(cur[index])),
+		_ask_tq({"where": "reforge", "title": "重铸吸取词条？", "body": "重铸「%s」？不可恢复，返还 1 次吸取。" % XTianqiAffixText.entry_line(cur[index], XTianqiWeaponAbsorb.entry_tier(cur[index])),
 			"yes": "确认重铸", "do": _reforge.bind(index, true)})
 		return
 	confirming_tq = {}
-	var r: Dictionary = XTianqiReforge.reforge(st, item, index, Callable(), redo_absorbed) if item != null else {"error": "先选重铸哪件"}
+	var r: Dictionary = XTianqiReforge.reforge(st, item, index, Callable(), redo_absorbed) if item != null else {"error": "请先选重铸装备"}
 	error_text = str(r.error) if r.has("error") else ""
 	render(r.has("error"))
 
@@ -462,13 +463,13 @@ func _absorb_section(st: XState) -> Dictionary:
 	var targets := XTianqiWeaponAbsorb.targets(st)
 	var kids := [el("h2", "武器词条吸取")]
 	if targets.is_empty():
-		kids.append(el("p", "还没有能吸取词条的武器（要传说以上、带词条）。", "alien-note"))
+		kids.append(el("p", "无可吸取武器（需传说以上、带词条）。", "alien-note"))
 		return el("section", null, "alien-absorb", kids)
 	var opts := targets.map(func(i): return _opt(str(i.get("instanceId", "")), _gear_label(i)))
 	if cfg_vals.get("absorb") == null or not opts.any(func(o): return str(o.value) == str(cfg_vals.absorb)):
 		cfg_vals["absorb"] = opts[0].value
 		cfg_vals["absorb_slot"] = -1
-	kids.append(_select_node("哪件武器", opts, cfg_vals.get("absorb"), "absorb"))
+	kids.append(_select_node("选目标武器", opts, cfg_vals.get("absorb"), "absorb"))
 	var target := _by_instance(targets, cfg_vals.absorb)
 	var unit := str(XDB.system().get("currencyUnit", "精魂"))
 	var list: Array = XTianqiWeaponAbsorb.entries(target)
@@ -488,7 +489,7 @@ func _absorb_section(st: XState) -> Dictionary:
 	var mopts := mats.map(func(i): return _opt(str(i.get("instanceId", "")), _gear_label(i)))
 	if cfg_vals.get("absorb_mat") == null or not mopts.any(func(o): return str(o.value) == str(cfg_vals.absorb_mat)):
 		cfg_vals["absorb_mat"] = mopts[0].value
-	kids.append(_select_node("用哪件当材料", mopts, cfg_vals.get("absorb_mat"), "absorb_mat"))
+	kids.append(_select_node("选材料", mopts, cfg_vals.get("absorb_mat"), "absorb_mat"))
 	var mat := _by_instance(mats, cfg_vals.absorb_mat)
 	var theirs: Array = XTianqiWeaponAbsorb.entries(mat)
 	for n in theirs.size():
@@ -516,7 +517,7 @@ func _absorb(slot: int, idx: int, sure := false) -> void:
 	var target := _by_instance(XTianqiWeaponAbsorb.targets(st), cfg_vals.get("absorb"))
 	var mat := _by_instance(XTianqiWeaponAbsorb.materials(st, target), cfg_vals.get("absorb_mat"))
 	if not sure and XTianqiWeaponAbsorb.error_of(st, target, slot, mat, idx) == "":
-		_ask_tq({"where": "absorb", "title": "确认吸取到 " + str(target.name), "body": "「%s」换成「%s」。%s会整件消失，连同它的强化、宝石、异化。" % [
+		_ask_tq({"where": "absorb", "title": "确认吸取至 " + str(target.name), "body": "「%s」→「%s」？材料「%s」及其强化、宝石、异化不可恢复。" % [
 			XTianqiAffixText.entry_line(XTianqiWeaponAbsorb.entries(target)[slot], XTianqiWeaponAbsorb.entry_tier(XTianqiWeaponAbsorb.entries(target)[slot])),
 			XTianqiAffixText.entry_line(XTianqiWeaponAbsorb.entries(mat)[idx], XTianqiWeaponAbsorb.entry_tier(XTianqiWeaponAbsorb.entries(mat)[idx])), str(mat.name)],
 			"yes": "确认吸取", "do": _absorb.bind(slot, idx, true)})
