@@ -1385,6 +1385,29 @@ def skill_rework_rules(table: dict) -> list:
                 bad.append('actors/%s traits_remove（角色本体特性移除，T411）要是 [[code, dataId]…] 整数对列表：%r' % (aid, tr))
         if isinstance(row, dict) and 'attack1' in row:
             bad += _attack1_shape(aid, row['attack1'])
+    al = table.get('attack_line')  # T863 普攻流的数（XTianqiAttackLine）
+    pos = lambda v, hi: isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= hi
+    if al is not None:
+        if not (pos(al.get('lianji_pct'), 200) and pos(al.get('max_hits'), 10)):
+            bad.append('attack_line 的 lianji_pct 要 1～200、max_hits 要 1～10 的整数')
+        rp = al.get('replace', {})
+        if set(rp) - {'skills', 'exempt'}:
+            bad.append('attack_line/replace 只有 skills、exempt 两栏（折扣按技能号管，不按装备号）：%r' % sorted(rp))
+        for key, row in rp.get('skills', {}).items():
+            if not key.isdigit() or not isinstance(row, dict) or set(row) - {'extra_pct', 'except', 'armors'} or not pos(row.get('extra_pct'), 100) \
+                    or not all(pos(x, 9999) for x in row.get('except', []) + row.get('armors', [])):
+                bad.append('attack_line/replace/skills/%s 键要技能号，值要 {extra_pct: 1～100, except: [角色号…], armors: [防具号…]}：%r' % (key, row))
+        seen = [int(k) for k in rp.get('skills', {}) if k.isdigit()]
+        for why, group in rp.get('exempt', {}).items():
+            if not isinstance(group, list) or not all(pos(x, 99999) for x in group):
+                bad.append('attack_line/replace/exempt/%s 要技能号列表：%r' % (why, group))
+            else:
+                seen += group
+        if len(seen) != len(set(seen)):
+            bad.append('attack_line/replace 同一个技能号写了两处：%r' % sorted(x for x in set(seen) if seen.count(x) > 1))
+        for aid, row in al.get('actors', {}).items():
+            if not aid.isdigit() or set(row) - {'extra_pct', 'warm_pct', 'mastery_cap'} or not all(pos(v, 200 if k == 'mastery_cap' else 100) for k, v in row.items()):
+                bad.append('attack_line/actors/%s 只能写 extra_pct、warm_pct（1～100）、mastery_cap（1～200）整数：%r' % (aid, row))
     for sid, row in table.get('skills', {}).items():
         if isinstance(row, dict) and 'prep' in row:
             pr = row['prep']
@@ -1431,7 +1454,7 @@ def _attack1_shape(aid, a1) -> list:
     return bad
 
 
-TUNE_KEYS = ('D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T643', 'T645', 'T783', 'T771')  # 同 XTianqiSkills.data()：按这个顺序叠（T192 加 D198；T204 加 D208、D209；T496 加 D287；T644 加 K-D 改型；T643 加 K-C 13 人落表；T645 加 K-E 辅助出伤档；T783 加必中稀有化；T771 加启封撤专武）
+TUNE_KEYS = ('D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T643', 'T645', 'T783', 'T771', 'T863')  # 同 XTianqiSkills.data()：按这个顺序叠（T192 加 D198；T204 加 D208、D209；T496 加 D287；T644 加 K-D 改型；T643 加 K-C 13 人落表；T645 加 K-E 辅助出伤档；T783 加必中稀有化；T771 加启封撤专武）
 
 
 def tune_merge(base: dict, patch: dict) -> dict:
@@ -4870,6 +4893,8 @@ def check_ring_styles(_args) -> bool:
 # breaker_weapons.json：XTianqiBreaker（T773 破印兵器）。code → 要的参数（stat_rate.param 可为 0，其余正整数）
 BREAKER_FX = {
     'attack_times': ('value',),
+    'attack_line_hit': ('value',),
+    'warm': ('pct', 'max'),
     'turn_hits_skill_dmg': ('hits', 'value'),
     'dart_followup': ('pct', 'per_turn'),
     'shadow_stack': ('agi_pct', 'dmg_pct', 'max'),

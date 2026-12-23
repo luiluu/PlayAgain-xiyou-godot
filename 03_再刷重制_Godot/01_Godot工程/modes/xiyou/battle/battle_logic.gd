@@ -2866,7 +2866,7 @@ static func _note_int(rec: Dictionary, tag: String) -> int:
 
 ## Game_Action.numRepeats 的 MV 本体：次数＋普通攻击（isAttack，看此刻的 attackSkillId）时的追加次数，取整
 static func attack_repeats(u: XBattler, skill: Dictionary, base: int) -> int:
-	return floori(base + u.attack_times_add()) if u.is_attack(skill) else base
+	return floori(base + XTianqiAttackLine.attack_add(u, skill)) if u.is_attack(skill) else base  # T863：启封主动普攻另加道法连击、指虎
 
 
 ## dsPassiveSkill 的 Game_Action.numRepeats 包装（T046，O-547）：MV 本体之后加被动 atkk，再把 AgainUse 几率
@@ -2986,7 +2986,10 @@ func execute(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := false,
 	XTianqiSuits.begin_action(self, u, skill, true)  # T778 R1（P1-1）：所有 execute 出口自带成对招牌帧守卫（外部直调 execute 退出也必归 0）
 	XTianqiCombat.begin_action(self, u)  # T783（D344）：启封敌人一次行动最多反击 1 次行动帧（复用外层帧）
 	XTianqiOrbSets.begin_exec(self, u)  # T764 R1（P3-1）：剑魄按行动者独立出手帧，嵌套 execute 不互相踩序号
+	var prev_forcing := _exec_forcing
+	_exec_forcing = forcing
 	var logs := _execute_body(u, skill, chosen, forcing, stream_root)
+	_exec_forcing = prev_forcing
 	XTianqiOrbSets.end_exec(self, u)
 	if framed:
 		logs.append_array(XTianqiElementEffects.frame_end(self, u))
@@ -3078,7 +3081,9 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 		var times := XLiuying.repeats(u, skill, XYunshang.repeats(u, skill, XYomiJingliu.begin_action(u, skill, XRaven.repeats(u, skill, passive_repeats(u, skill, attack_repeats(u, skill, 1))))))
 		times = XTianqiQiyinEffects.repeats(self, u, skill, times)  # dsPassiveSkill 被动 atkk／AgainUse 在渡鸦里层（passive_repeats；天启篇只读改写稿写的再释放）。天启篇战流派攻击次数 +1。黄泉 numRepeats 包装（也开始新行动）；渡鸦包装在里层、云裳双针 ×2 在外层
 		times = XTianqiRunewordSigs.cap_repeats(u, skill, times)  # T680（次段管控）：破晓拔剑全体普攻严格 1 段
-		var extra_n := XTianqiBreaker.extra_segs(u, skill, times)  # T838 R1：每个目标最后几段是斩风多打的
+		var line := XTianqiAttackLine.cast_plan(self, u, skill, times)  # T838 R1／T863：每个目标最后几段是多打的，各有比例
+		times = line.times
+		var extra: Array = line.tail
 		var list := []
 		var guided := _guided_targets(u, skill, chosen, forcing)
 		var shaped := XTianqiWeakAffix.reshape(self, u, skill, guided)  # 天启篇弱者专属词条（T856）：选完目标后换形态、换目标
@@ -3102,16 +3107,18 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 		logs.append_array(XTianqiFukong.begin(self, u, skill))  # 天启篇芙空／咩咩子（T647）：咆哮解控
 		XTianqiBreaker.note_exec(self, u, skill, times, guided, true)  # T773 R1：同步真实直接段数（贯岳）、出手目标（连珠弩）与首次攻击穿防消费（开膛斧）
 		if list.size() != guided.size() * maxi(1, times):
-			extra_n = 0  # 甚尔主技能把目标收成一个、自己排段，由 XToji.effects 标
-		var plan := XTianqiAffixBattle.note_exec(self, u, skill, times, list, true, primary, extra_n)
-		cast_sequence(u, skill, list, logs, forcing, stream_root, extra_n, maxi(1, times))
+			extra = []  # 甚尔主技能把目标收成一个、自己排段，由 XToji.effects 标
+		var plan := XTianqiAffixBattle.note_exec(self, u, skill, times, list, true, primary, extra)
+		cast_sequence(u, skill, list, logs, forcing, stream_root, extra, maxi(1, times))
 		XTianqiAffixBattle.note_cast_done(self, plan)
 		return logs
 	var repeats := XLiuying.repeats(u, skill, XYunshang.repeats(u, skill, XYomiJingliu.begin_action(u, skill, XRaven.repeats(u, skill, passive_repeats(u, skill, attack_repeats(u, skill, int(skill.get("repeats", 1))))))))
 	repeats = XTianqiQiyinEffects.repeats(self, u, skill, repeats)  # 天启篇战流派攻击次数 +1。黄泉 numRepeats 包装；渡鸦冥羽连葬在里层；流萤（新源第 34 个）在云裳外层
 	repeats = XTianqiFukong.repeats(u, skill, repeats)  # 天启篇芙空异化路（T649）：脉动中翼刃连刺 5 段
 	repeats = XTianqiRunewordSigs.cap_repeats(u, skill, repeats)  # T680（次段管控）：破晓拔剑全体普攻严格 1 段
-	var extra_n := XTianqiBreaker.extra_segs(u, skill, repeats)  # T838 R1：每个目标最后几段是斩风多打的
+	var line := XTianqiAttackLine.cast_plan(self, u, skill, repeats)  # T838 R1／T863：每个目标最后几段是多打的，各有比例
+	repeats = line.times
+	var extra: Array = line.tail
 	var targets := _guided_targets(u, skill, chosen, forcing)
 	var shaped := XTianqiWeakAffix.reshape(self, u, skill, targets)  # 天启篇弱者专属词条（T856）：同上
 	if not shaped.is_empty():
@@ -3129,19 +3136,19 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 	XRimuru.begin_action(u, skill)  # 西游档利姆露：首段前锁定捕食层数与面板魔攻（T708）
 	logs.append_array(XTianqiFukong.begin(self, u, skill))  # 天启篇芙空／咩咩子（T647）：咆哮解控
 	XTianqiBreaker.note_exec(self, u, skill, repeats, targets, false)  # T773 R1：同步真实直接段数（贯岳）、出手目标（连珠弩）与首次攻击穿防消费（开膛斧）
-	var plan := XTianqiAffixBattle.note_exec(self, u, skill, repeats, targets, false, primary, extra_n)
-	cast_segments(u, skill, targets, repeats, logs, extra_n)
+	var plan := XTianqiAffixBattle.note_exec(self, u, skill, repeats, targets, false, primary, extra)
+	cast_segments(u, skill, targets, repeats, logs, extra)
 	XTianqiAffixBattle.note_cast_done(self, plan)
 	return logs
 
 
-## 首放和再放共用的出手段（T826 R1）。_extra_n＝每个目标最后几段是斩风多打的（半伤）、_per_target＝targets 里每个目标连着几份；
-## 序列路交给 seq.per_target／seq.extra_segs 标段（T838 R1），再放从首放计划取同一个数
-func cast_sequence(u: XBattler, skill: Dictionary, targets: Array, logs: Array, forcing := false, stream_root := false, _extra_n := 0, _per_target := 1) -> void:
+## 首放和再放共用的出手段（T826 R1）。extra＝每个目标最后几段是多打的，逐段比例（T863；斩风 0.5）、_per_target＝targets 里每个目标连着几份；
+## 序列路交给 seq.per_target／seq.extra_tail 标段（T838 R1），再放从首放计划取同一个数
+func cast_sequence(u: XBattler, skill: Dictionary, targets: Array, logs: Array, forcing := false, stream_root := false, extra := [], _per_target := 1) -> void:
 	var lotus_before := _lotus_hp(skill, targets)
 	var seq := XActionSequence.create(self, u, skill, targets)
 	seq.per_target = maxi(1, _per_target)
-	seq.extra_segs = _extra_n
+	seq.extra_tail = extra
 	seq.forcing = forcing
 	if stream_root:
 		seq.stream = _stream  # T225：根序列每条 ACTION EFFECT 前停下，画面演到再算
@@ -3150,8 +3157,8 @@ func cast_sequence(u: XBattler, skill: Dictionary, targets: Array, logs: Array, 
 	logs.append_array(mark_views(_lotus_strike(u, skill, lotus_before.keys(), lotus_before)))
 
 
-## _extra_n 同上：段循环里 i >= maxi(1, repeats) - _extra_n 的段标 _extra_seg（半伤）
-func cast_segments(u: XBattler, skill: Dictionary, targets: Array, repeats: int, logs: Array, _extra_n := 0) -> void:
+## extra 同上：段循环里最后 extra.size() 段标 _extra_seg、_extra_rate
+func cast_segments(u: XBattler, skill: Dictionary, targets: Array, repeats: int, logs: Array, extra := []) -> void:
 	var lotus_before := _lotus_hp(skill, targets)
 	for t0 in targets:
 		var t: XBattler = t0
@@ -3163,6 +3170,9 @@ func cast_segments(u: XBattler, skill: Dictionary, targets: Array, repeats: int,
 			seg = XTianqiFukong.retarget_segment(self, u, skill, seg, i, targets)  # 天启篇芙空异化路（T649）：残影乱舞·绝每段独立随机存活敌人
 			if seg == null:
 				break
+			var turned = XTianqiAttackLine.redirect(self, u, skill, seg)  # T863 普攻转火（排在战真印之前）
+			if turned != null:
+				seg = turned
 			if seg.is_dead() and not [9, 10].has(int(skill.scope)) and not _lotus_all(skill):
 				var nt = XTianqiQiyinEffects.redirect(self, u, skill, seg)  # 天启篇战真印：剩下的段转给另一个敌人（取第一个活着的，每段重判结果相同）
 				if nt == null:
@@ -3171,9 +3181,13 @@ func cast_segments(u: XBattler, skill: Dictionary, targets: Array, repeats: int,
 			if u.is_dead():
 				break
 			var prev_seg := _extra_seg
-			_extra_seg = int(skill.get("id", 0)) if i >= maxi(1, repeats) - _extra_n else 0
+			var prev_rate := _extra_rate
+			var at := i - (maxi(1, repeats) - extra.size())
+			_extra_seg = int(skill.get("id", 0)) if at >= 0 else 0
+			_extra_rate = float(extra[at]) if at >= 0 else XTianqiBreaker.T838_HALF
 			logs.append_array(mark_views(_invoke(u, skill, seg)))
 			_extra_seg = prev_seg
+			_extra_rate = prev_rate
 			XFleeSpirit.check_after_step(self)
 			if XFleeSpirit.has_fled(self):
 				break
@@ -3466,6 +3480,8 @@ var _direct_target: XBattler = null
 var _hit_direct = null
 ## T838 R1 斩风半伤：出手处正在打的这一段是武器多打的时＝技能号，否则 0；_extra_hit＝这一次 apply 就是那一段（XTianqiBreaker.extra_hit）
 var _extra_seg := 0
+var _extra_rate := XTianqiBreaker.T838_HALF  # T863：那一段的伤害比例
+var _exec_forcing := false  # T863：正在跑的 execute 是不是强制行动（怒击之类的普攻不吃连击、指虎）
 var _extra_hit := {}
 
 
@@ -4059,6 +4075,8 @@ func _apply(u: XBattler, skill: Dictionary, t: XBattler) -> Dictionary:
 			_establish(u, t, r)  # 天启篇元素免疫（0%）跳过零伤害触发链：respond／establish 不跑
 	for eff in skill.get("effects", []):
 		_effect(u, t, eff, r)
+	if XTianqiAttackLine.pojia_hit(self, u, skill, t):  # T860：道法破甲，所有主动攻击招命中都能挂
+		_effect(u, t, {"code": 21, "dataId": 0, "value1": 1.0, "value2": 0.0, "only": XTianqiAttackLine.POJIA_STATE}, r)
 	_otb_target_shift(skill, t)
 	_user_tp_gain(u, skill)
 	XXuanBattle.user_effect(self, u, skill, t)  # 璇 applyItemUserEffect 包装（原效果之后）：回光净化、璃壁、棱光减益
@@ -4364,7 +4382,12 @@ func _apply_effect(u: XBattler, t: XBattler, eff: Dictionary, r: Dictionary) -> 
 			_action_resources.gain(t, "tp", floorf(v1))
 		21:
 			var sid := int(eff.dataId)
-			var ids := u.attack_states() if sid == 0 else [sid]
+			var by: XBattler = XZhenqi.pojia_actor if eff.has("only") else u  # 破甲读持武者（屠苏武装招换上来的出手者不带这条道法）
+			var ids := by.attack_states() if sid == 0 else [sid]
+			if eff.has("only"):
+				ids = ids.filter(func(x): return int(x) == int(eff.only))
+			elif sid == 0 and XTianqiAttackLine.pojia_rule(self):
+				ids = ids.filter(func(x): return int(x) != XTianqiAttackLine.POJIA_STATE)  # T860：破甲在效果循环后面统一挂一次
 			for id in ids:
 				if XTianqiWeakB2.settle(self, u, t, id, r):  # 天启篇弱者专属词条批 2 露茜「催花」：旧持续回复一次结清，这一次不拿新的（照常掷一次，不挪随机）
 					_float("add_state")
@@ -4373,7 +4396,7 @@ func _apply_effect(u: XBattler, t: XBattler, eff: Dictionary, r: Dictionary) -> 
 				# 指定状态（YEP_BattleEngineCore itemEffectAddNormalState）对必中（hitType 0）的技能／物品不乘状态有效度与幸运差
 				var chance := v1
 				if sid == 0:
-					chance *= state_rate(t, id) * u.attack_states_rate(id) * _luk_rate(u, t)
+					chance *= state_rate(t, id) * by.attack_states_rate(id) * _luk_rate(u, t)
 				elif int(r.skill.get("hitType", 0)) != 0:
 					chance *= state_rate(t, id) * _luk_rate(u, t)
 				var base_chance := chance

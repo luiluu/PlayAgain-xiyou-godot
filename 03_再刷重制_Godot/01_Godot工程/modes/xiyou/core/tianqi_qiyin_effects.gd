@@ -504,7 +504,7 @@ static func repeats(logic, u, skill: Dictionary, n: int) -> int:
 static func seal_extra(logic, u, skill: Dictionary) -> int:
 	if logic == null or not XTianqiLedger.equip_hits_on() or not _active(logic) or not (u is XActor) or not _is_damage(skill) or int(_store(logic).depth) > 0:
 		return 0
-	return XTianqiLedger.seal_room(u, int(_p(logic, u, "extra_hits").get("value", 0)))
+	return XTianqiLedger.seal_room(u, int(_p(logic, u, "extra_hits").get("value", 0)), skill)
 
 
 ## 目标死了还剩段：战真印把剩下的段转给另一个活着的敌人；没有返回 null

@@ -122,6 +122,7 @@ func _tally(logs: Array, a, es: Array, only := 0) -> Dictionary:
 ## 同一种子半伤开关开、关各打一场，逐段比「开÷关」；招式浮动清零，比值才是正好 0.5。
 ## 冥羽走动作序列每轮打两下（多打的一轮两下都减），去掉序列走普通路每段一下
 func _test_zhanfeng_half_recast() -> void:
+	XTianqiAttackLine.TOJI_WHOLE = false  # T863 起甚尔不加段、改整套伤害（xiyou_tianqi_attack_line 测）；这里测关掉以后的段数
 	var F := XRaven.FEATHER
 	for c in [[XRaven.ACTOR, F, 1, 0, true, [1.0, 1.0, 0.5, 0.5]], [XRaven.ACTOR, F, 1, 0, false, [1.0, 1.0, 0.5]],
 			[XRaven.ACTOR, F, 2, 2, false, [1.0, 1.0, 0.5]], [XToji.ACTOR, XToji.MAIN[3], 1, 0, true, [1.0, 0.5]],
@@ -141,6 +142,7 @@ func _test_zhanfeng_half_recast() -> void:
 					ok = ok and x.size() == y.size() and row[-1] == c[5]
 				got.append(row)
 			_check("zhanfeng_half_%s_%d_%dfoe_%s" % [entry, c[1], c[2], "seq" if c[4] else "plain"], ok, got)
+	XTianqiAttackLine.TOJI_WHOLE = true
 
 
 ## 返回 [每次释放（首放、再放…）][每个敌人][每段伤害]
