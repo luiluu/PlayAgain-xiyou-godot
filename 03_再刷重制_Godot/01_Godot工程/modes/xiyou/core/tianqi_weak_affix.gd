@@ -582,9 +582,9 @@ static func say(text: String) -> Dictionary:
 
 
 # ---- 本人投影（批 1：纯数据样板，v0.3 第三节＋v0.3.1 第三节 21、17） ----
-## 表 entries[键].proj：{技能号: {stat_swap {原属性: 新属性}, mult 倍率, scope 新范围, header {表头: 值}, text {原词: 新词}}}。
+## 表 entries[键].proj：{技能号: {stat_swap {原属性: 新属性}, mult_pct 伤害倍率（整数百分比）, scope 新范围, header {表头: 值}, text {原词: 新词}}}。
 ## 只改本人看到的那一份技能（skill_view 复制一份改，不碰共享的改写表、XDB 记录）：技能页、帮助卡、战斗技能表、自动战斗、追加招都读这一份；
-## 伤害（stat_swap、mult）在 XTianqiSkills.formula 里按出手者 proj_of 算。要角色卡开着（cards_on）：卡关着时技能不走模块公式，投影整个不做。
+## 伤害（stat_swap、mult_pct）在 XTianqiSkills.formula 里按出手者 proj_of 算。要角色卡开着（cards_on）：卡关着时技能不走模块公式，投影整个不做。
 
 const VIEW_MARK := "_tq_weak_proj"
 const STAT_NAMES := {"atk": "物理攻击", "def": "物理防御", "mat": "魔法攻击", "mdf": "魔法防御", "agi": "敏捷", "luk": "幸运", "mhp": "最大生命", "mmp": "最大魔法"}
@@ -682,7 +682,7 @@ static func _proj_note(note: String, p: Dictionary) -> String:
 	for key in p.get("header", {}):
 		note = RegEx.create_from_string("<pos=APs text=%s:[^>]*?( size=[^>]*)>" % str(key)).sub(note, "<pos=APs text=%s:%s$1>" % [key, p.header[key]], true)
 	var rx := RegEx.create_from_string("<pos=APs text=\\\\c\\[1\\]伤害[：:][^>]*?(?= size=)")
-	var mult := float(p.get("mult", 1))
+	var mult := proj_mult(p)
 	var out := ""
 	var pos := 0
 	for hit in rx.search_all(note):
@@ -701,6 +701,11 @@ static func _proj_note(note: String, p: Dictionary) -> String:
 	if extra != "":
 		note += "\n<pos=APs text=\\c[1]%s%s>" % [extra, style]
 	return note
+
+
+## 投影的伤害倍率（表里填整数百分比）
+static func proj_mult(p: Dictionary) -> float:
+	return int(p.get("mult_pct", 100)) / 100.0
 
 
 ## 「×数」乘倍率（×40% 乘 1.1 → ×44%，最多两位小数）；「+1%」这类加成不动

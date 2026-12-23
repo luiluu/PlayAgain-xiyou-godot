@@ -1215,11 +1215,11 @@ static func _formula(a, b, item: Dictionary, sp_override: Dictionary = {}) -> fl
 	var coef := float(d.get("coef", 0.0))
 	if d.has("sub_coef") and _is_sub(a, b, item):
 		coef = float(d.sub_coef)  # T642：全体招主副分算，这一位不是主目标，吃副系数（单段上限按副系数算）
-	var v := base * coef * level_scale(a) * follow_scale * float(wp.get("mult", 1))
+	var v := base * coef * level_scale(a) * follow_scale * XTianqiWeakAffix.proj_mult(wp)
 	if NATIVE_COUNTER and a is XActor and a.has_meta("xtq_cnext_on") and follow_scale == 1.0:
 		v *= float(a.get_meta("xtq_cnext_on"))  # 牛马之魂：反击后下一招（不含追加、反击本身）
 	var hit_cap := XTianqiBase.single_hit_cap(a, _cur_skill)  # 期四：单段有效系数上限（总开关关着 0，不封；T641 传 _cur_skill 过渡识别待拆名单）
-	var eff := coef * (hit_weight(d) if hit_cap > 0.0 else 1.0) * float(wp.get("mult", 1))  # 口径同 天启篇数据校验.py single_hit_effective（专属倍率也算进单段上限）
+	var eff := coef * (hit_weight(d) if hit_cap > 0.0 else 1.0) * XTianqiWeakAffix.proj_mult(wp)  # 口径同 天启篇数据校验.py single_hit_effective（专属倍率也算进单段上限）
 	for c in d.get("conds", []):
 		var m := _cond(c, a, b)
 		v *= m

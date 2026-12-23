@@ -20,6 +20,7 @@ var foes := 2
 var mates: Array = [13, 127, 96]
 var helper := 71
 var selfcheck := false
+var force_cast := 0  # --cast=技能号：戴、不戴都让本人能放就放这一招
 var sets: Array = []  # 临时改表里的数试算：--set=invite.owe_pct:0,ward.every:1（只对正在量的那条里有的格子生效）
 
 
@@ -28,6 +29,7 @@ class BenchLogic extends VPLogic:
 	var kinds := {}     # 本人每种出手扣了几次血（root／follow／recast／counter／derived）
 	var by_kind := {}   # 本人每种出手打掉的血（拆出超在哪一块）
 	var casts := {}     # 本人每招出手几次（技能号 → 次数），解释戴上以后出手换没换
+	var force_cast := 0  # 本人能放就放这一招（量「平时出手表不选它」的词条，如飞雷神）
 	var focus := 0
 	var _in := 0        # 几个扣血入口会互相套，只算最外层
 
@@ -39,6 +41,14 @@ class BenchLogic extends VPLogic:
 			if id == focus:
 				var k: String = WA.kind(self)
 				by_kind[k] = float(by_kind.get(k, 0.0)) + lost
+
+	func decide(b: XBattler) -> Array:
+		var cmd: Array = super(b)
+		if force_cast > 0 and b is XActor and int(b.actor_id) == focus and b.skill_ids.has(force_cast):
+			var sk := XDB.rec("Skills", force_cast)
+			if can_use(b, sk):
+				return [sk, null]
+		return cmd
 
 	func act(u: XBattler, skill, target) -> Array:
 		if u is XActor and int(u.actor_id) == focus and skill is Dictionary:
@@ -92,6 +102,7 @@ func _ready() -> void:
 			"--foes": foes = int(v)
 			"--mates": mates = Array(v.split(",")).map(ints)
 			"--set": sets = Array(v.split(","))
+			"--cast": force_cast = int(v)
 			"--helper": helper = int(v)
 			"--selfcheck": selfcheck = true
 			"--out": out_path = v
@@ -132,6 +143,7 @@ func _arm(key: String, arm: String, sd: int) -> Dictionary:
 	var params := [2, 3, 4, 5, 6, 7].map(func(i): return a.param(i))  # 攻、防、魔攻、魔防、敏、运：看配装对不对路
 	var lg := BenchLogic.new()
 	lg.focus = aid
+	lg.force_cast = force_cast
 	var r := {}
 	if scene == "boss":
 		r = _fight_d271_floor(s, floor_no, "war", full, lg)
@@ -293,6 +305,14 @@ func _run() -> void:
 			print("T858_BAD|%s|表里没有这一条" % key)
 			bad += 1
 			continue
+		# 热身一场，不计数：进程里头一场各处缓存是冷的，随机取数次序和后面不一样（F3：同种子「戴但总开关关」和「不戴」对不上就是这个）
+		var full_turns := [turns, max_turns]
+		turns = mini(turns, 3)
+		max_turns = mini(max_turns, 3)
+		_reset_crown_file(crown)
+		_arm(key, "off", int(seeds[0]))
+		turns = full_turns[0]
+		max_turns = full_turns[1]
 		var rows := []
 		for sd in seeds:
 			var one := {"seed": sd}

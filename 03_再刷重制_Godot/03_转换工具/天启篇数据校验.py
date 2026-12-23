@@ -5045,7 +5045,7 @@ def check_trumpet(_args) -> bool:
 
 WEAK_SUB_SKILL_KEYS = {'settle': ('skill',), 'mark': ('skill',), 'pass': ('cast',), 'invite': ('throw', 'cast', 'cnt_skill'), 'ward': ('cast', 'guard_skill')}
 WEAK_SUB_PCT_KEYS = {'mark': ('cut_pct',), 'pass': ('pct',), 'invite': ('pct', 'cnt_pct'), 'ward': ('pct',)}
-WEAK_PROJ_KEYS = {'stat_swap', 'mult', 'scope', 'header', 'text', 'line'}
+WEAK_PROJ_KEYS = {'stat_swap', 'mult_pct', 'scope', 'header', 'text', 'line'}
 
 
 # 定名表（D110，私密仓 天启篇_弱者专属词条定名_v1.md）：角色号 → 定名。加条目时从定名表抄一行进来，表里名字要一字不差（T853／F2）
@@ -5115,8 +5115,8 @@ def weak_affix_rules(t: dict, six: dict = None, db_dir: Path = None, tiers: dict
             if str(sid).isdigit():
                 _need_ref(bad, '%s.proj' % w, skills, int(sid))
             v = pj[sid] if isinstance(pj[sid], dict) else {}
-            if 'mult' in v:
-                check('%s.proj.%s.mult' % (w, sid), _is_int(v['mult']) and v['mult'] > 0, '要是正整数倍率：%r' % v['mult'])
+            if 'mult_pct' in v:
+                check('%s.proj.%s.mult_pct' % (w, sid), _is_int(v['mult_pct']) and v['mult_pct'] > 0, '要是正整数百分比：%r' % v['mult_pct'])
             if 'scope' in v:
                 check('%s.proj.%s.scope' % (w, sid), _is_int(v['scope']) and v['scope'] > 0, '要是范围号：%r' % v['scope'])
         for sub, fields in WEAK_SUB_SKILL_KEYS.items():

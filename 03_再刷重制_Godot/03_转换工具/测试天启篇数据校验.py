@@ -1649,6 +1649,9 @@ class K5SixTables(unittest.TestCase):
         t['entries']['w21']['proj']['4507']['oops'] = 1
         self.has(chk.weak_affix_rules(t, six), 'proj')
         t = self.load('weak_affix_table.json')
+        t['entries']['w17']['proj']['188']['mult_pct'] = 1.1  # 倍率填整数百分比（附则 E）
+        self.has(chk.weak_affix_rules(t, six), 'proj.188.mult_pct')
+        t = self.load('weak_affix_table.json')
         t['entries']['w23']['thunder']['full_high'] = 9   # 高档满格比低档多
         t['entries']['w103']['mark']['cut_pct'] = 0
         t['entries']['w42']['invite'].pop('cast')
