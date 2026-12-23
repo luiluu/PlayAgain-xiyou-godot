@@ -367,7 +367,7 @@ func _clothes() -> void:
 	var e0: Dictionary = p.data[0]
 	var how := XChangeClothes.source_text(e0).trim_prefix("获得途径：")
 	check("cl.card_fields", cd.subtitle == "%s · %s" % [cats[0], "已解锁" if XChangeClothes.unlocked(int(e0.id)) else "未解锁"]
-		and str(cd.sections).contains("获取方式") and str(cd.sections).contains(how) and cd.buttons.size() == 2 and cd.buttons[0].text == "换上" and cd.buttons[1].text == "还原形象", cd)
+		and str(cd.sections).contains("获取方式") and str(cd.sections).contains(how) and cd.buttons.size() == 2 and cd.buttons[0].text == "穿戴" and cd.buttons[1].text == "还原形象", cd)
 	check("cl.wear_grey_in_category", cd.buttons[0].disabled)
 	await shots("clothes")
 	# P1-1：分类态真点击列表第 0 行进列表；列表态再点当前项换上
@@ -395,7 +395,7 @@ func _clothes() -> void:
 	act(p, "ui_accept")
 	var worn: Dictionary = p.data[first_open]
 	check("cl.wear_applies", XSkinChangeClothesPage.is_worn(s, worn) and str(s.player_costume.characterName) == str(worn.characterName))
-	check("cl.worn_tag", (sk.list.items[first_open].get("tags", []) as Array).has("穿着"), sk.list.items[first_open])
+	check("cl.worn_tag", (sk.list.items[first_open].get("tags", []) as Array).has("已穿戴"), sk.list.items[first_open])
 	await shots("clothes_worn")
 	# 光标：上下走一整行（±2），左右 ±1（本档不够四格时只核不越界）
 	p._select(0)
@@ -453,7 +453,7 @@ func _clothes() -> void:
 		act(p, "ui_accept")
 	# X 还原
 	key(p, KEY_X)
-	check("cl.x_restores", s.player_costume.is_empty() and not (sk.list.items[first_open].get("tags", []) as Array).has("穿着"), [s.player_costume, p.mode, p.data.size()])
+	check("cl.x_restores", s.player_costume.is_empty() and not (sk.list.items[first_open].get("tags", []) as Array).has("已穿戴"), [s.player_costume, p.mode, p.data.size()])
 	# 牌上按钮：还原形象钮、换上钮
 	p._select(first_open)
 	sk._on_card_button(0)

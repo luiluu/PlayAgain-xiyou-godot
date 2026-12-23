@@ -365,7 +365,7 @@ func _skill_page() -> void:
 	await shots("ui_skin_1b_skill_type")
 	page._unhandled_input(_key("ui_accept"))
 	check("skill_list_mode", page.mode == "list" and sk.focus == "list")
-	check("skill_hints_list", sk.hint_list == [["确定", "选择"], ["取消", "回类型"], ["Q / E", "翻页"]], sk.hint_list)
+	check("skill_hints_list", sk.hint_list == [["确定", "选择"], ["取消", "返回"], ["Q / E", "翻页"]], sk.hint_list)
 	check("skill_list_rows", sk.list.items.size() == page.entries().size() and sk.list.columns == 2)
 	if page.entries().size() > 1:
 		page._unhandled_input(_key("ui_right"))

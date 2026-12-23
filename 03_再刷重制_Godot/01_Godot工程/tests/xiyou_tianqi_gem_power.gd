@@ -161,7 +161,7 @@ func _run() -> void:
 				head_sec = sec.title
 			elif str(r.text).contains("生命 +30"):
 				line_sec = sec.title
-	_check("skin_gem_lines_same_section", head_sec != "" and head_sec == line_sec and head_sec != "自带", [head_sec, line_sec])
+	_check("skin_gem_lines_same_section", head_sec != "" and head_sec == line_sec and head_sec != "基础", [head_sec, line_sec])
 	var card := {"sections": []}
 	XTianqiGemPower.dress_card(none, XDB.rec("Items", STONE), "upgrade", -1, card)
 	_check("dress_card_section", card.sections.size() == 1 and card.sections[0].title == "镶在这件装备上" and str(card.sections[0].rows[0].text).begins_with("光耀"), card)

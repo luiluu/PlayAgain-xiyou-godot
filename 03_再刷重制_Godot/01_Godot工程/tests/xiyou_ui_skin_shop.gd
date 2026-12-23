@@ -395,7 +395,7 @@ func _sell() -> void:
 				return i
 		return -1
 	var lr: Dictionary = pg.list.items[row_of.call(gear[1])]
-	check("sell.locked_row", lr.get("tags", []).has("已锁定") and lr.right == "不能卖" and lr.disabled and not lr.has("check"), lr)
+	check("sell.locked_row", lr.get("tags", []).has("已锁定") and lr.right == "不可售" and lr.disabled and not lr.has("check"), lr)
 	check("sell.locked_name_clean", not str(lr.text).contains(XItemMarks.LOCK), lr.text)
 	var r0: Dictionary = pg.list.items[row_of.call(gear[0])]
 	check("sell.row_price_and_carry", r0.right == XSkinTemplatePage._group(XItemMarks.selling_price(gear[0])) and str(r0.sub) == XItemRow.right_text(d[row_of.call(gear[0])]), r0)
@@ -555,7 +555,7 @@ func _special_shops() -> void:
 		var cname := str(XDB.rec("Items", int(bi.keys()[0])).get("name", ""))
 		check("alt.currency_follows", pg.currency_pairs().any(func(x): return x[0] == cname) and not pg.currency_pairs().any(func(x): return x[0] == "精魂"), pg.currency_pairs())
 		check("alt.price_unit", str(pg.list.items[0].right).contains(cname), pg.list.items[0])
-		check("alt.short_button", pg.card.buttons[0].text == cname + "不够", pg.card.buttons)
+		check("alt.short_button", pg.card.buttons[0].text == cname + "不足", pg.card.buttons)
 		await shots("shop_state_item_currency")
 		act(shop, "ui_down")
 		check("alt.currency_back_gold", pg.currency_pairs().any(func(x): return x[0] == "精魂"))

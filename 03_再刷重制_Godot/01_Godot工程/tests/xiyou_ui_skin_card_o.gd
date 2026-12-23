@@ -757,7 +757,7 @@ func _forget() -> void:
 	var row_ok := sk.list.items.size() == page.rows.size()
 	for i in page.rows.size():
 		var it: Dictionary = sk.list.items[i]
-		row_ok = row_ok and str(it.text) == str(XDB.rec("Skills", page.rows[i].id).get("name", "")) and str(it.right) == "记着"
+		row_ok = row_ok and str(it.text) == str(XDB.rec("Skills", page.rows[i].id).get("name", "")) and str(it.right) == "已习得"
 	check("fg_rows", row_ok)
 	check("fg_card_button", str(page.skin_card().buttons[0].text) == "遗忘" and any_has(card_texts(page.skin_card()), "说明"))
 	await shots("fg_normal")
@@ -769,7 +769,7 @@ func _forget() -> void:
 	await shots("fg_forgotten")
 	act(page, "ui_accept", true)   # 按住连发＝再翻一次
 	await frames()
-	check("fg_hold_repeat", a.skill_ids.has(id0) and str(sk.list.items[0].right) == "记着")
+	check("fg_hold_repeat", a.skill_ids.has(id0) and str(sk.list.items[0].right) == "已习得")
 	act(page, "ui_down")
 	await frames()
 	check("fg_move", page.index == 1 and sk.list.index == 1)

@@ -386,7 +386,7 @@ func _two_level(s: XState) -> void:
 	await frames(3)
 	var m := menu.skin
 	check("two_start_ring", m.level == 0 and m.gi == 0 and not m.bar.visible)
-	check("two_hints_l0", m.hints.hints == [["确定", "进入"], ["取消", "回地图"], ["Q / E", "换组"]])
+	check("two_hints_l0", m.hints.hints == [["确定", "进入"], ["取消", "返回地图"], ["Q / E", "换组"]])
 	# 单项组：中块组名＋说明
 	check("two_single_note", m.rows().map(func(r): return r.kind) == ["header", "note"])
 	# 移到角色：中块只列角色的子项

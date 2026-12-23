@@ -121,7 +121,7 @@ func _run() -> void:
 	_check("skill_rework_merged_one_line", merged_left.is_empty(), merged_left.slice(0, 5))
 	_check("skill_rework_sign_spaced", sign_left.is_empty(), sign_left.slice(0, 5))
 	_check("skill_rework_hidden_kept", int(sr.skills["2534"].get("_hidden_desc", []).size()) == 1 and sr.skills["2534"].desc.is_empty(), sr.skills["2534"])
-	_check("skill_rework_keys_untouched", sr.skills.has("1240") and sr.gear.has("armor:4520") and str(sr.gear["armor:4520"].name) == "命运骰子（半成品）")
+	_check("skill_rework_keys_untouched", sr.skills.has("1240") and sr.gear.has("armor:4520") and str(sr.gear["armor:4520"].name) == "命运骰子")
 
 	var passed := results.filter(func(r): return r.passed).size()
 	for r in results:
