@@ -1,6 +1,7 @@
 extends Node
 ## T868（D501）：33 层守层者变身后（930 号）的天道制裁·混沌至高。正式 33 层首胜必给一把（大厅牢妲再挑战不算），之后每场 0.1%；
 ## 930 原表那一行在天启篇不掷；西游档、开关关掉照原版必掉。
+## 并 T866：产出删除栏位装备的配方在天启篇不显示。
 
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
 
@@ -40,6 +41,7 @@ func _run() -> void:
 	_old_save()
 	_no_transform()
 	_rows_and_switch()
+	_recipes()
 	XEnemy.force_roll = old_roll
 	kit.teardown()
 	var passed := results.filter(func(r): return r.passed).size()
@@ -144,3 +146,20 @@ func _rows_and_switch() -> void:
 	x.add_actor(1)
 	# 西游档 930 原表那行照旧参与掷骰（0.2 底率），不走 T868 的路径
 	_check("xiyou_unchanged", _has_row(x) and not XTianqiDrop.f33_on(x) and _book(x).is_empty())
+
+
+func _recipes() -> void:
+	var beasts := XCrafting.recipes().filter(func(r): return str(r.result.type) == "armor" and XTianqiGear.deleted_armor(int(r.result.id)))
+	var s := _state()
+	for r in beasts:
+		XCrafting.learn(s, int(r.id))
+	var shown := beasts.filter(func(r): return XCrafting.known(s, r)).size()
+	XCrafting.HIDE_DELETED_SLOT_RECIPES = false
+	var off := beasts.filter(func(r): return XCrafting.known(s, r)).size()
+	XCrafting.HIDE_DELETED_SLOT_RECIPES = true
+	var x := XState.new_game_blank()
+	XState.current = x
+	for r in beasts:
+		XCrafting.learn(x, int(r.id))
+	var xiyou := beasts.filter(func(r): return XCrafting.known(x, r)).size()
+	_check("deleted_slot_recipes_hidden", beasts.size() > 0 and shown == 0 and off == beasts.size() and xiyou == beasts.size(), [beasts.size(), shown, off, xiyou])
