@@ -185,9 +185,12 @@ func _swap() -> void:
 		var key := "%s:%d" % [to[0], to[1]]
 		uses[key] = int(uses.get(key, 0)) + 1
 		var rec := XDB.rec("Armors" if to[0] == "armor" else "Items", int(to[1]))
-		if not XTianqiGear.deleted_armor(id) or rec.is_empty() or (to[0] == "armor" and not [9, 10].has(int(rec.etypeId))) or (to[0] == "item" and s.item_gain_blocked(int(to[1]))):
+		if not XTianqiGear.deleted_armor(id) or rec.is_empty() or not (_wearable(rec) if to[0] == "armor" else _usable(s, int(to[1]))):
 			bad.append([id, to, str(rec.get("name", ""))])
 	_check("swap_table_usable", bad.is_empty(), bad)
+	# 检查本身要能报红：宝物专用精华液、没有强化数据的 269、删掉栏位的宝物都算用不上
+	var useless := [270, 271, 272, 273, 455, 269].filter(func(i): return _usable(s, i))
+	_check("usable_check_rejects", useless.is_empty() and not _wearable(XDB.rec("Armors", 978)), useless)
 	var over := uses.keys().filter(func(k): return uses[k] > 2)
 	_check("swap_at_most_twice", over.is_empty(), over)
 	await _event_gain(s, 978)
@@ -227,4 +230,62 @@ func _dig() -> void:
 	XState.current = s
 	var ring := _dig_one(s, 1089)
 	var mat := _dig_one(s, 4386)
-	_check("dig_swapped", _armor_count(s, 1108) == 1 and s.item_count(270) == 1 and _armor_count(s, 1089) + _armor_count(s, 4386) == 0, [ring, mat])
+	_check("dig_swapped", _armor_count(s, 1108) == 1 and s.item_count(266) == 1 and _armor_count(s, 1089) + _armor_count(s, 4386) == 0, [ring, mat])
+
+
+## 首饰能戴：项链／戒指、启封栏位放行、至少有一个职业能穿这一类防具
+func _wearable(rec: Dictionary) -> bool:
+	if not [9, 10].has(int(rec.get("etypeId", 0))) or not XTianqiGear.allows(rec):
+		return false
+	var atype := float(rec.get("atypeId", 0))
+	return XDB.table("Classes").any(func(c): return c is Dictionary and (c.get("traits", []) as Array).any(func(t): return int(t.code) == 52 and float(t.dataId) == atype))
+
+
+## 材料能镶或能用。带强化数据的只认能镶进启封留着的栏位（全部武器、防具类型 1～5）；
+## 其余要有使用效果、被事件查持有、是配方材料或能卖成货币
+func _usable(s: XState, id: int) -> bool:
+	var item := XDB.rec("Items", id)
+	if item.is_empty() or s.item_gain_blocked(id):
+		return false
+	if str(item.get("note", "")).contains("<Upgrade"):
+		return _upgrade_targets().any(func(g): return XGearUpgrade.reason(g, item, 1) == "")
+	if not (item.get("effects", []) as Array).is_empty() or str(item.note).contains(" sell Price:"):
+		return true
+	if XCrafting.recipes().any(func(r): return (r.materials as Array).any(func(m): return str(m.type) == "item" and int(m.id) == id) and not XCrafting.is_deleted_slot_recipe(s, r)):
+		return true
+	return _events_check_item(id)
+
+
+var _targets: Array = []
+var _checked_items := {}
+
+
+func _upgrade_targets() -> Array:
+	if _targets.is_empty():
+		var seen := {}
+		for kind in ["weapon", "armor"]:
+			for rec in XDB.table("Weapons" if kind == "weapon" else "Armors"):
+				if not (rec is Dictionary) or str(rec.get("name", "")) == "":
+					continue
+				if kind == "armor" and (XTianqiGear.deleted_armor(int(rec.id)) or not [1, 2, 3, 4, 5].has(int(rec.atypeId))):
+					continue
+				var key := "%s:%d" % [kind, int(rec.get("wtypeId" if kind == "weapon" else "atypeId", 0))]
+				if not seen.has(key):
+					seen[key] = true
+					var g := XGear.template(kind, int(rec.id))
+					g["kind"] = kind
+					g["wtypeId" if kind == "weapon" else "atypeId"] = int(rec.get("wtypeId" if kind == "weapon" else "atypeId", 0))
+					g["upgradeSlots"] = 6
+					_targets.append(g)
+	return _targets
+
+
+## 公共事件里有「持有这件物品」的条件分歧
+func _events_check_item(id: int) -> bool:
+	if _checked_items.is_empty():
+		for e in XDB.table("CommonEvents"):
+			if e is Dictionary:
+				for c in e.get("list", []):
+					if int(c.code) == 111 and int(c.parameters[0]) == 8:
+						_checked_items[int(c.parameters[1])] = true
+	return _checked_items.has(id)
