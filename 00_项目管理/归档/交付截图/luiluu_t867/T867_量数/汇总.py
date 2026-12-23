@@ -7,7 +7,7 @@ X = R + '/03_再刷重制_Godot/01_Godot工程/modes/xiyou'
 BL = json.load(open(X + '/tianqi_data/base_line.json'))['actors']
 NAME = {x['id']: x['name'] for x in json.load(open(X + '/generated/db/Actors.json')) if x}
 NAME.update({180: '五条悟', 181: '芙空', 182: '咩咩子', 93: '炭治郎'})
-SRW = json.load(open(X + '/tianqi_data/skill_rework.json')); TT = {a: t for t in ('超强者', '强者') for a in SRW['tiers'][t]}
+SRW = json.load(open(X + '/tianqi_data/skill_rework.json')); TT = {a: t for t in ('超强者', '强者') for a in SRW['tiers'][t]}; TT.update({181: '超强者', 182: '超强者'})  # 两个新角色按 T687 口径算超强者
 OLD = {r['a']: r for r in json.load(open(H + '/../../luiluu_t687/T687_量数/峰值_逐人.json'))}
 RG = {'超强者': (252, 348), '强者': (149, 225), '弱者': (75, 125)}
 SUP = {107, 175, 176, 177}
@@ -80,14 +80,22 @@ for c in cases:
         d = lambda z: med([sum(r['dmg'].values()) / max(1, r['turns']) for r in z])
         fc = lambda z: f"{g(z,'focus_dpt')/4000:.0f}" if c[0] == 'a' else ''
         p(f"| {lab} | {fl} | {sum(r['won'] for r in a)}/{len(a)} | {sum(r['won'] for r in b)}/{len(b)} | {g(a,'turns'):.0f} | {g(b,'turns'):.0f} | {fc(a)} | {fc(b)} | {g(a,'team_dpt')/4000:.0f} | {g(b,'team_dpt')/4000:.0f} | {g(a,'left'):.0%} |")
-p('\n### B2 拆账：每回合伤害「现在 ÷ 没有这项改动」，前 8 回合同种子配对中位（单人看主核，队伍看全队）\n\n| 谁 | 档 | 对旧版 | 四分位 | 配对 | 去再动换伤 | 防具元素 | 收武器 | 调系数 | 拆旧顶 | 浸染 | 连乘 | 28 层 | 31 层 | 36 层 |\n' + '|---' * 15 + '|')
+p('\n### B2 拆账：每回合伤害「现在 ÷ 没有这项改动」，前 8 回合同种子配对中位（单人看主核，队伍看全队）\n\n| 谁 | 档 | 对旧版 | 四分位 | 配对 | 去再动换伤 | 防具元素 | 收武器 | 调系数 | 拆旧顶 | 浸染 | 单止戈 | 单斩风 | 单其它 | 连乘 | 28 层 | 31 层 | 36 层 |\n' + '|---' * 18 + '|')
 for c in cases:
     i = 0 if c[0] == 'a' else 1; w = ratio(N, Q, c, i); qs = st.quantiles(w, n=4) if len(w) > 3 else [0, 0, 0]
-    parts = {m: ratio(N, B[m], c, i) for m in ('act', 'armor', 'weapon', 'tune', 'cap', 'jinran')}; pr = 1
-    for q in parts.values(): pr *= med(q) if q else 1
+    parts = {m: ratio(N, B[m], c, i) for m in ('act', 'armor', 'weapon', 'tune', 'cap', 'jinran', 'w_zhige', 'w_zhanfeng', 'w_other')}; pr = 1
+    for m, q in parts.items(): pr *= med(q) if q and not m.startswith('w_') else 1
     t = tier.get(int(c[1:]), '') if c[0] == 'a' else ''; lab = nm(int(c[1:])) if c[0] == 'a' else '队' + c[1:]
     J.append(dict(c=c, tier=t, total=med(w) if w else None, **{m: med(q) if q else None for m, q in parts.items()}))
     p(f"| {lab} | {t} | {f2(w)} | {qs[0]:.2f}～{qs[2]:.2f} | {len(w)} | " + ' | '.join(f2(q) for q in parts.values()) + f' | {pr:.2f} | ' + ' | '.join(f2(ratio(N, Q, c, i, fl)) for fl in (28, 31, 36)) + ' |')
+p('\n### B4 试补偿（内存里改，首领台）\n\n| 谁 | 补后÷现在 | 28 | 31 | 36 | 补后主核 28／31／36（万） |\n|---|---|---|---|---|---|')
+for c in sorted({k[0] for k in B['fix']}):
+    e = '／'.join(f"{med([r['focus_dpt'] for k, r in B['fix'].items() if k[0] == c and k[1] == fl])/4000:.0f}" for fl in (28, 31, 36))
+    p(f"| {nm(int(c[1:]))} | {f2(ratio(B['fix'], N, c, 0, None, 25))} | " + ' | '.join(f2(ratio(B['fix'], N, c, 0, fl, 25)) for fl in (28, 31, 36)) + f' | {e} |')
+fx = defaultdict(list)
+for f in glob.glob(H + '/峰值补/s*.json'):
+    for r in json.load(open(f))['rows']: fx[r['actor']].append(r['peak'] / 4000)
+p('\n试补偿峰值：', '；'.join(f'{nm(a)} {med(v):.1f}（{min(v):.0f}～{max(v):.0f}，{len(v)} 种子）' for a, v in fx.items()))
 p('\n### B3 按档：主核每回合伤害（万）中位\n\n| 档 | 28 | 31 | 36 | 对旧版中位 | 胜 | 旧胜 |\n|---|---|---|---|---|---|---|')
 for t in RG:
     cs = [c for c in cases if c[0] == 'a' and tier.get(int(c[1:])) == t]

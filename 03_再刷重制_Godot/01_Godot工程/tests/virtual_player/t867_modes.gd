@@ -29,25 +29,37 @@ static func apply(mode: String) -> void:
 			XTianqiJinran.ENABLED = false
 		"cap":  # 九线合用旧顶装回来（T687 拆的）
 			XTianqiLedger.CAP_NINE = true
-		"fix":  # 稿里建议的补偿，只在内存里乘
+		"fix", "kirito2", "fist", "raven", "best":  # 试补法，见 SETS
 			pass
 		_:
 			push_error("T867 不认识的模式 " + mode)
 	XTianqiSkills.reload_table()
-	if mode == "fix":
-		apply_fix()
+	if SETS.has(mode):
+		apply_fix(mode)
 	print("T867_MODE|" + mode)
 
 
-## 建议的补偿：招 → 倍数（乘在生效后的总系数上）。桐人每段 30%→50%、36%→58%、25%→38%、60%→96%；
-## 宿傩 解／捌每段 3→3.3、领域斩 1→1.1；拳一 每段 96%→102%、真.认真一拳 3→3.2
-const FIX := {9972: 50.0 / 30.0, 9973: 58.0 / 36.0, 9974: 38.0 / 25.0, 9977: 1.6, 10229: 1.1, 10230: 1.1, 10231: 1.1, 9938: 1.0625, 9939: 1.0625, 10615: 3.2 / 3.0}
-static func apply_fix() -> void:
+
+## 试补法，只在内存里换这几招生效后的 damage 字段：
+##   fix  桐人系数 ×1.6 左右（攻敏一起加）  kirito2  桐人合计不变、敏捷那半全改吃物攻
+##   fist 拳一每段 96%→100%  raven 渡鸦黑翼裁决每段魔攻 80%→120%
+const SETS := {
+	"fix": {9972: {"atk": 0.5, "agi": 0.5}, 9973: {"atk": 0.58, "agi": 0.58}, 9974: {"atk": 0.38, "agi": 0.38}, 9977: {"atk": 0.96, "agi": 0.96}},
+	"kirito2": {9972: {"atk": 0.6}, 9973: {"atk": 0.72}, 9974: {"atk": 0.5}, 9977: {"atk": 1.2}},
+	"fist": {9938: 1.0, 9939: 1.0},
+	"raven": {10125: {"mat": 1.2, "mhp": 0.01}},
+	"best": {9972: {"atk": 0.6}, 9973: {"atk": 0.72}, 9974: {"atk": 0.5}, 9977: {"atk": 1.2}, 9938: 1.0, 9939: 1.0, 10125: {"mat": 1.2, "mhp": 0.01}},
+}
+static func apply_fix(name := "fix") -> void:
 	var d := XTianqiSkills.data()
 	if d.has("_t867_fix"):
 		return
 	d["_t867_fix"] = 1
-	for id in FIX:
+	for id in SETS[name]:
 		var dm: Dictionary = d.skills[str(id)].damage
-		dm["coef"] = float(dm.get("coef", 1.0)) * float(FIX[id])
-		print("T867_FIX|%d|%s|%s" % [id, str(dm.stats), str(XTianqiSkills.spec(id).damage.coef)])
+		var v = SETS[name][id]
+		if v is Dictionary:
+			dm["stats"] = v
+		else:
+			dm["coef"] = v
+		print("T867_FIX|%d|%s" % [id, str(XTianqiSkills.spec(id).damage)])

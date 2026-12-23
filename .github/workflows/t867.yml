@@ -27,8 +27,8 @@ jobs:
       - id: key
         run: |
           gen=$(git ls-remote origin "$GENREF" | cut -f1); [ -n "$gen" ]
-          k=try; [ "$GITHUB_REF_NAME" = ci-t867/all ] && k=all; [ "$GITHUB_REF_NAME" = ci-t867/ext ] && k=ext
-          if [ $k = all ]; then m=$(python3 "$LAB/云端跑.py" plan 全); elif [ $k = ext ]; then m=$(python3 "$LAB/云端跑.py" plan 补); else m=$(python3 "$LAB/云端跑.py" plan 试); fi
+          k=try; [ "$GITHUB_REF_NAME" = ci-t867/all ] && k=all; [ "$GITHUB_REF_NAME" = ci-t867/foes ] && k=ext
+          if [ $k = all ]; then m=$(python3 "$LAB/云端跑.py" plan 全); elif [ $k = ext ]; then m=$(python3 "$LAB/云端跑.py" plan 三敌); else m=$(python3 "$LAB/云端跑.py" plan 试); fi
           echo "matrix=$m" >> "$GITHUB_OUTPUT"
           echo "godot_key=godot-v2-${{ hashFiles('03_再刷重制_Godot/07_开发环境/环境登记.json') }}" >> "$GITHUB_OUTPUT"
           echo "ws_key=t867-$gen" >> "$GITHUB_OUTPUT"
