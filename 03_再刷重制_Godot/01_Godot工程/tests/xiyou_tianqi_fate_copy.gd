@@ -282,6 +282,7 @@ func _t268_check() -> void:
 	_check("t268.floor_lift", floor_ok, floor_rows)
 	print("T268_FLOOR ", floor_rows)
 	# 二、终极 6875 六段各一属性（六种命运此刻的属性，依次火风地雷冰混沌）
+	XEnemy.measure_hp_mult = 1e6  # T870：双攻折算后第一个敌人在六段打出来之前就倒了，量不到属性
 	var lg2 := _logic(true, false)
 	var a2: XActor = lg2.state.actor(94)
 	for sw in range(2261, 2267):
@@ -292,6 +293,7 @@ func _t268_check() -> void:
 	for r in lg2.run_turn({a2: [XDB.rec("Skills", 6861), lg2.enemies[0]]}):
 		if r is Dictionary and r.get("type") == "hit" and r.get("skill") is Dictionary and int(r.skill.get("id", 0)) == 6875 and r.get("target") == lg2.enemies[0]:
 			els.append(int(r.skill.damage.elementId))
+	XEnemy.measure_hp_mult = 1.0
 	ce.list = keep
 	var want_els := []
 	for sid in [6862, 6863, 6864, 6865, 6866, 6867]:
