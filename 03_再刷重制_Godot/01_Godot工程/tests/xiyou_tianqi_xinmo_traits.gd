@@ -23,6 +23,7 @@ func _check(name: String, ok: bool, detail = null) -> void:
 
 
 func _run() -> void:
+	XTianqiJinran.ENABLED = false  # T839 浸染默认开：队友器灵「挡灾」会替他挡 24%～30%，这里量的是心魔特点本身的数
 	XMessageBox.auto = true
 	MVInterpreter.fixed_random = 0.5
 	XEnemy.force_roll = 100.0

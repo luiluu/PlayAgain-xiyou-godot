@@ -1416,6 +1416,54 @@ class K5SixTables(unittest.TestCase):
         t['orb_drop']['bands'][0]['ranks'] = [1, 3]   # 与 weights 非零区间不符
         self.has(chk.drop_table_rules(t), 'ranks对weights')
 
+    def test_drop_v10(self):
+        """T830-C1/C2 + D482：v10 段的曲线、难度倍率、托底分界、白名单、精细取整、C2 通用池与部位权重。"""
+        def bad(word, fn):
+            t = self.load('drop_table.json')
+            fn(t['v10'])
+            self.has(chk.drop_table_rules(t), word)
+        bad('v10.bonus 的键', lambda v: v['bonus'].update(extra=1))
+        bad('v10.bonus.k', lambda v: v['bonus'].update(k=0))
+        bad('v10.bonus.eff_cap', lambda v: v['bonus'].update(eff_cap=155))
+        bad('不比旧曲线高', lambda v: v['bonus'].update(k=201))
+        bad('v10.diff_mult', lambda v: v['diff_mult'].pop('jiusi'))
+        bad('v10.diff_mult 顺序', lambda v: v['diff_mult'].update(zhengdao=1.2))
+        bad('v10.item_no_floor_max', lambda v: v.update(item_no_floor_max=0.01))
+        bad('v10.item_floor_keep_ids', lambda v: v.update(item_floor_keep_ids=[661, 661]))
+        bad('v10.prd_fine_snap', lambda v: v.update(prd_fine_snap=0))
+        bad('v10 的键', lambda v: v.update(nope=1))
+        bad('v10.generic', lambda v: v.pop('generic'))
+        bad('v10.generic 的键', lambda v: v['generic'].update(nope=1))
+        bad('v10.generic.pool_rare_below', lambda v: v['generic'].update(pool_rare_below=0))
+        bad('v10.generic.f1_25_weights', lambda v: v['generic'].update(f1_25_weights=[30, 50, 10, 5]))
+        bad('v10.generic.f26_30_wild_imm', lambda v: v['generic']['f26_30_wild_imm'].pop('jiusi'))
+        bad('王者不朽不低于野外', lambda v: v['generic']['f26_30_king_imm'].update(xunchang=0.10))
+        bad('v10.generic.f26_30_tier_t', lambda v: v['generic'].update(f26_30_tier_t=[0.0, 0.5, 0.3, 1.0]))
+        bad('v10.generic.slot_weights_10', lambda v: v['generic']['slot_weights_10'].update({'1': 20}))
+        bad('v10.generic.min_slot_cands', lambda v: v['generic'].update(min_slot_cands=0))
+        bad('v10.generic.reroll_cut_raw', lambda v: v['generic'].update(reroll_cut_raw=0))
+        t = self.load('drop_table.json')
+        del t['v10']
+        self.has(chk.drop_table_rules(t), 'v10')
+
+    def test_drop_fx(self):
+        """T830-C5：启封独立分档 v10 段。"""
+        self.assertEqual(chk.drop_fx_rules(self.load('drop_fx.json')), [])
+
+        def bad(word, fn):
+            t = self.load('drop_fx.json')
+            fn(t)
+            self.has(chk.drop_fx_rules(t), word)
+        bad('v10 要是对象', lambda t: t.pop('v10'))
+        bad('v10 的键', lambda t: t['v10'].pop('dh_tiers'))
+        bad('v10.tiers', lambda t: t['v10']['tiers'].update({'armor:0': 1}))
+        bad('v10.tiers', lambda t: t['v10']['tiers'].update({'armor:9': 5}))
+        bad('第 4 档', lambda t: t['v10']['tiers'].update({'armor:4483': 4}))
+        bad('第 4 档', lambda t: t['v10']['tiers'].pop('armor:4486'))
+        bad('v10.immortal_tier', lambda t: t['v10'].update(immortal_tier=0))
+        bad('不高过 immortal_tier', lambda t: t['v10']['dh_tiers'].update({'183': 2}))
+        bad('顶层键', lambda t: t.update(nope=1))
+
     def test_drop_refs(self):
         t = self.load('drop_table.json')
         with tempfile.TemporaryDirectory() as d:

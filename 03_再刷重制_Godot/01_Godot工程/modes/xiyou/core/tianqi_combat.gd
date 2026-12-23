@@ -199,6 +199,19 @@ static func end_action(battle) -> void:
 		f["depth"] = d
 
 
+## T826 R2（D344）：这次行动到此刻被敌人反击过没有（行动帧开着时读，首放收尾记进再放计划）
+static func was_countered(battle) -> bool:
+	var f = battle.get_meta(_CNT_META) if battle != null and battle.has_meta(_CNT_META) else null
+	return f is Dictionary and bool(f.get("countered", false))
+
+
+## T826 R2（D344）：再放和首放算同一次行动——开帧时接上首放的「已反击」标记；收尾照常 end_action
+static func begin_recast(battle, u, countered: bool) -> void:
+	begin_action(battle, u)
+	if countered and battle != null and battle.has_meta(_CNT_META):
+		battle.get_meta(_CNT_META)["countered"] = true
+
+
 static func enemy_counter_blocked(battle, u, t) -> bool:
 	if not COUNTER_ONCE_PER_ACTION or not on() or battle == null or u == null or t == null:
 		return false

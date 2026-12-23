@@ -446,6 +446,7 @@ func _report(tag: String, f: Dictionary) -> void:
 
 
 func _run() -> void:
+	XTianqiJinran.ENABLED = false  # 合批 qifeng-1222a：T839 起浸染默认开，入队自带的本命法宝会加属性、器灵会多打几下；本专项数命运骰子掷点
 	XMessageBox.auto = true
 	seed(20261119)
 	XTianqiBase.clear_cache()

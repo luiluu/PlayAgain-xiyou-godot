@@ -400,9 +400,12 @@ static func run_final(host, s: XState, key: String) -> int:
 		progress(key, s)["cleared"] = true
 		var first := not bool(s.flags.tianqi.get("reincarnate", false))
 		s.flags.tianqi["reincarnate"] = true
+		var clear_title_got := XTianqiTitles.on_line_clear(s, key)  # T845：本线 × 本档通关称号（全局解锁、不重复发）
 		await XTianqiRewards.after_final(host, s, key, r)  # 天启篇奖励：遗物、徽记、终焉核
 		if first and host != null and host.has_method("show_text"):  # 结局结算：本档记下「已清除异化·某线」（读档界面线名后面也标）
 			await host.show_text("", 0, ["\\c[2]%s线·终\\c[0]　本档记下了「%s」。" % [str(XTianqi.line_info(key).get("name", key)), clear_title(key)]])
+		if clear_title_got != "" and host != null and host.has_method("show_text"):
+			await host.show_text("", 0, ["\\c[2]%s%s\\c[0]" % [XTianqiTitles.TOAST_PREFIX, clear_title_got]])
 	else:
 		await say(host, key, "final_lost")
 	await XTianqiWeakClear.finish(host, s, r)  # 全弱者通关资格：打赢且全弱者就记本档（输了只收场）

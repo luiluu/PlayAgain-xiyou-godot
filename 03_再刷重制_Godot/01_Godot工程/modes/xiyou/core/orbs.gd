@@ -101,6 +101,11 @@ static func socket_count_for(seed: int, weapon_socket: bool, is_weapon: bool, nu
 			return i
 	return weights.size() - 1
 
+## 这个部位最多能有几个孔（孔数权重表的最后一档）
+static func max_sockets(eq: Dictionary) -> int:
+	var sockets: Dictionary = config().get("sockets", {})
+	return ((sockets.get("weapon", [15, 35, 35, 15]) if is_weapon_socket(eq) else sockets.get("armor", [35, 45, 20])) as Array).size() - 1
+
 static func instance_number(eq: Dictionary) -> int:
 	return int(str(eq.get("instanceId", "xg:0")).get_slice(":", 1))
 

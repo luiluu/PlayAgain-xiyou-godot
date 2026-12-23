@@ -1,0 +1,11 @@
+05:01:36 START bare_uncap_C
+05:59:40 DONE bare_uncap_C exit 0
+06:00:10 START bare_uncap_X
+06:03:04 START bare_uncap_A
+06:30:53 DONE bare_uncap_X exit 0
+06:30:53 START bare_uncap_B
+06:41:51 DONE bare_uncap_A exit 0
+06:46:23 START bare_uncap_D
+06:53:34 DONE bare_uncap_B exit 0
+06:54:49 DONE bare_uncap_D exit 0
+ALL_DONE

@@ -341,9 +341,12 @@ static func roll_advance_stone(s: XState, who: Dictionary) -> String:
 	var need := (1 if rank < 1 else 0) if who == TOJI else 3 - rank
 	if need <= 0:
 		return ""
-	if s.item_count(int(who.stone)) >= need or MVInterpreter.random_int(0, 49, s) != 0:
-		return ""
 	var id := int(who.stone)
+	if s.item_count(id) >= need:
+		return ""
+	var pity := XTianqiDrop.stone_counts(s, id)  # T830-C5：启封档角色在队时走保底，其余照原版独立掷
+	if (not XTianqiDrop.roll_stone(s, id)) if pity else (MVInterpreter.random_int(0, 49, s) != 0):
+		return ""
 	s.gain_item(id, 1)
 	return "获得了 %s！" % str(XDB.rec("Items", id).get("name", "甚尔进阶石" if who == TOJI else "咒王进阶石"))
 

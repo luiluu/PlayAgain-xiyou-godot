@@ -69,7 +69,9 @@ func layout_for(n1: int, n2: int) -> void:
 
 
 func show_orders(current: Array, next: Array, instant := false) -> void:
-	layout_for(current.size(), next.size())
+	var n1 := fold_consecutive(current).size() if _fold_on() else current.size()
+	var n2 := fold_consecutive(next).size() if _fold_on() else next.size()
+	layout_for(n1, n2)
 	super.show_orders(current, next, instant)
 
 
@@ -274,3 +276,19 @@ class Disk extends Node2D:
 			ring = Color(XUiSkin.GOLD, XUiSkin.target_pulse(icon._t))
 			w = 2.5
 		draw_arc(Vector2.ZERO, r, 0.0, TAU, 48, ring, w, true)
+		if icon.stack_count > 1 and not icon.big and not icon.has_meta("preview"):
+			var f := XUiSkin.font("body")
+			var txt := "×%d" % icon.stack_count
+			var fs := 12
+			var sz := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+			var bw := sz.x + 8.0
+			var bh := float(fs) + 4.0
+			var rx := r - bw + 5.0
+			var ry := r - bh + 4.0
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(0.08, 0.06, 0.09, 0.92)
+			sb.border_color = Color(0.92, 0.78, 0.45, 0.9)
+			sb.set_border_width_all(1)
+			sb.set_corner_radius_all(5)
+			sb.draw(get_canvas_item(), Rect2(rx, ry, bw, bh))
+			XUiSkin.ds(self, f, Vector2(rx + 4.0, ry + float(fs) + 1.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.92, 0.65, 1.0))

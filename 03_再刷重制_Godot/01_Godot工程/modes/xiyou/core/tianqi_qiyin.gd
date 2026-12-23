@@ -258,6 +258,7 @@ static func claim(s: XState) -> Array:
 	if not p.get("artifacts_got") is Array:
 		p["artifacts_got"] = []
 	for k in p.artifacts:
+		XTianqiTitles.on_artifact_gained(s, str(k))
 		var item := XTianqiQiyinEquip.give(s, XTianqiQiyinEquip.make_artifact(str(k)), "qiyin_artifact|" + str(k))
 		if not item.is_empty():
 			got.append(item)
@@ -487,6 +488,7 @@ static func settle(host, s: XState, key: String, offering: Dictionary, run: Dict
 		_stash(s, item)
 	if str(r.artifact) != "":
 		p.artifacts.append(str(r.artifact))
+		XTianqiTitles.on_artifact_gained(s, str(r.artifact))
 	var gained_shards := int(run.get("shards", 0)) + int(r.shards) + int(r.refund)
 	p.shards = shards(s) + gained_shards
 	var refund := rng.next_float("qiyin_key_refund") < float(data().keys.refund_chance)

@@ -834,6 +834,7 @@ func _resist(s: XState) -> void:
 
 
 func _run() -> void:
+	XTianqiJinran.ENABLED = false  # 冻结既有 HP 审计的输入，避免器灵回 TP 改变对照快照
 	XMessageBox.auto = true
 	MVInterpreter.fixed_random = 0.5
 	XEnemy.force_roll = 100.0

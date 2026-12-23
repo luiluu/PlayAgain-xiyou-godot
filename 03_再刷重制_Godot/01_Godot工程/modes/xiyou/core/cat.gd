@@ -123,7 +123,7 @@ static func tq_ops(item: Dictionary, a, _b) -> Array:
 
 static func action_plus_set(a, rates: Array) -> void:
 	if _tq() and advanced(a) and learned(a, SKILL_SPEED):
-		rates.append(0.1)
+		rates.append(0.05 if XTianqiLedger.uncap_actions_on() else 0.1)  # T826：再动降到 5%
 
 
 ## Game_Actor.param 的包装（v 是包装前、已取整夹值的值）

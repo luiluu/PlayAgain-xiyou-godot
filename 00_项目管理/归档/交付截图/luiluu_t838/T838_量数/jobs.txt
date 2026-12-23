@@ -1,0 +1,30 @@
+aft_s1_o	改后/s1_o	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--book-build=lianyu	--noisy	--cap-nine=0	--force-all-tiers	--actors=162,120,182,28,32,4,107,175	--seed=1	--out={OUT}.json
+aft_s1_m	改后/s1_m	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--book-build=lianyu	--noisy	--cap-nine=0	--force-all-tiers	--actors=153,180	--seed=1	--mat-weapon	--out={OUT}.json
+aft_s2_o	改后/s2_o	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--book-build=lianyu	--noisy	--cap-nine=0	--force-all-tiers	--actors=162,120,182,28,32,4,107,175	--seed=2	--out={OUT}.json
+aft_s2_m	改后/s2_m	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--book-build=lianyu	--noisy	--cap-nine=0	--force-all-tiers	--actors=153,180	--seed=2	--mat-weapon	--out={OUT}.json
+aft_s3_o	改后/s3_o	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--book-build=lianyu	--noisy	--cap-nine=0	--force-all-tiers	--actors=162,120,182,28,32,4,107,175	--seed=3	--out={OUT}.json
+aft_s3_m	改后/s3_m	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--book-build=lianyu	--noisy	--cap-nine=0	--force-all-tiers	--actors=153,180	--seed=3	--mat-weapon	--out={OUT}.json
+aft_s4_o	改后/s4_o	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--book-build=lianyu	--noisy	--cap-nine=0	--force-all-tiers	--actors=162,120,182,28,32,4,107,175	--seed=4	--out={OUT}.json
+aft_s4_m	改后/s4_m	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--book-build=lianyu	--noisy	--cap-nine=0	--force-all-tiers	--actors=153,180	--seed=4	--mat-weapon	--out={OUT}.json
+aft_s5_o	改后/s5_o	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--book-build=lianyu	--noisy	--cap-nine=0	--force-all-tiers	--actors=162,120,182,28,32,4,107,175	--seed=5	--out={OUT}.json
+aft_s5_m	改后/s5_m	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--book-build=lianyu	--noisy	--cap-nine=0	--force-all-tiers	--actors=153,180	--seed=5	--mat-weapon	--out={OUT}.json
+aft_s6_o	改后/s6_o	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--book-build=lianyu	--noisy	--cap-nine=0	--force-all-tiers	--actors=162,120,182,28,32,4,107,175	--seed=6	--out={OUT}.json
+aft_s6_m	改后/s6_m	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--book-build=lianyu	--noisy	--cap-nine=0	--force-all-tiers	--actors=153,180	--seed=6	--mat-weapon	--out={OUT}.json
+aft_s7_o	改后/s7_o	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--book-build=lianyu	--noisy	--cap-nine=0	--force-all-tiers	--actors=162,120,182,28,32,4,107,175	--seed=7	--out={OUT}.json
+aft_s7_m	改后/s7_m	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--book-build=lianyu	--noisy	--cap-nine=0	--force-all-tiers	--actors=153,180	--seed=7	--mat-weapon	--out={OUT}.json
+aft_s8_o	改后/s8_o	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--book-build=lianyu	--noisy	--cap-nine=0	--force-all-tiers	--actors=162,120,182,28,32,4,107,175	--seed=8	--out={OUT}.json
+aft_s8_m	改后/s8_m	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--book-build=lianyu	--noisy	--cap-nine=0	--force-all-tiers	--actors=153,180	--seed=8	--mat-weapon	--out={OUT}.json
+aft_s9_o	改后/s9_o	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--book-build=lianyu	--noisy	--cap-nine=0	--force-all-tiers	--actors=162,120,182,28,32,4,107,175	--seed=9	--out={OUT}.json
+aft_s9_m	改后/s9_m	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--book-build=lianyu	--noisy	--cap-nine=0	--force-all-tiers	--actors=153,180	--seed=9	--mat-weapon	--out={OUT}.json
+aft_s10_o	改后/s10_o	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--book-build=lianyu	--noisy	--cap-nine=0	--force-all-tiers	--actors=162,120,182,28,32,4,107,175	--seed=10	--out={OUT}.json
+aft_s10_m	改后/s10_m	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--book-build=lianyu	--noisy	--cap-nine=0	--force-all-tiers	--actors=153,180	--seed=10	--mat-weapon	--out={OUT}.json
+bef_s1_o	改前/s1_o	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--book-build=lianyu	--noisy	--cap-nine=0	--force-all-tiers	--actors=162,120,182,28,32,4,107,175	--seed=1	--t838=0	--out={OUT}.json
+bef_s1_m	改前/s1_m	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--book-build=lianyu	--noisy	--cap-nine=0	--force-all-tiers	--actors=153,180	--seed=1	--mat-weapon	--t838=0	--out={OUT}.json
+bef_s2_o	改前/s2_o	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--book-build=lianyu	--noisy	--cap-nine=0	--force-all-tiers	--actors=162,120,182,28,32,4,107,175	--seed=2	--t838=0	--out={OUT}.json
+bef_s2_m	改前/s2_m	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--book-build=lianyu	--noisy	--cap-nine=0	--force-all-tiers	--actors=153,180	--seed=2	--mat-weapon	--t838=0	--out={OUT}.json
+bef_s3_o	改前/s3_o	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--book-build=lianyu	--noisy	--cap-nine=0	--force-all-tiers	--actors=162,120,182,28,32,4,107,175	--seed=3	--t838=0	--out={OUT}.json
+bef_s3_m	改前/s3_m	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--book-build=lianyu	--noisy	--cap-nine=0	--force-all-tiers	--actors=153,180	--seed=3	--mat-weapon	--t838=0	--out={OUT}.json
+weap_zhanfeng	武器/zhanfeng	res://tests/virtual_player/t687_weapon_bench.tscn	--key=zhanfeng	--seeds=10	--force-all-tiers
+weap_dunfeng	武器/dunfeng	res://tests/virtual_player/t687_weapon_bench.tscn	--key=dunfeng	--seeds=10	--force-all-tiers
+dummy_aft	木桩/改后	res://tests/virtual_player/t687_full_dummy.tscn	--ids=162,153,120,182,28,32,4,107,175,180	--seeds=3	--out={OUT}.json	--force-all-tiers
+dummy_bef	木桩/改前	res://tests/virtual_player/t687_full_dummy.tscn	--ids=162,153,120,182,28,32,4,107,175,180	--seeds=3	--t838=0	--out={OUT}.json	--force-all-tiers

@@ -1269,7 +1269,6 @@ func _run() -> void:
 	b.read_touch()
 	_check("xiyou_zero_change_all_13", xy_ok and xy_orig and is_equal_approx(xy_on, xy_off), [xy_ok, xy_orig, xy_on, xy_off])
 
-	XTianqiLedger.CAP_NINE = true
 	var passed := results.filter(func(r): return r.passed).size()
 	for r in results:
 		if not r.passed:

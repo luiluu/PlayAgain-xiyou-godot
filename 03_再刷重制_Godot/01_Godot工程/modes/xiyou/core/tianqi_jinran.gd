@@ -16,10 +16,11 @@ extends RefCounted
 ## 随机（3.3 第 8 条）：XTianqiRandom.save_stream(s, "jinran|角色号|n|子键")，子键 ok／key／tone／deck。只看存档种子、角色号和这件的 n，
 ## 所以没存档就重开、再做一次，掷出同样的结果；存了档读回来做，也同样。
 ##
-## 开关（O-705，总装合并时换号）：ENABLED＝false（默认，J2 接线、J8 标定前不开）时 on() 为假：不能浸染、不能再浸、不能洗，
+## 开关（O-705，总装合并时换号）：ENABLED＝false 时 on() 为假：不能浸染、不能再浸、不能洗，
 ## is_benming 为假（本命锁解除，玩家自己的出售锁不归这里管），jinran 字段留着不读不删。
+## T839（D472，Kyo 12-17 事项 73：按稳档打开）起默认 true；只在启封生效，西游档仍一律不碰。
 
-static var ENABLED := false
+static var ENABLED := true
 ## 测试用：异源物品号（>0 时代替 jinran.json 的 material_item；J4 建物品前表里是 0）
 static var material_override := 0
 ## 测试用：成功判定的掷数磁带（0～99，非空时先取它，代替存档派生流；只用来摆出「这一步成功／失败」的场面）
@@ -940,6 +941,11 @@ static func _retry_drop(actor_id: int, iid: String) -> void:
 		_retry.erase(actor_id)
 	else:
 		_retry[actor_id] = l
+
+
+## 给铁匠升阶（XTianqiJinranForge，T839）用：按来源键生成一件本命表里的底本，返回新实例（失败为空表）
+static func make_for(s: XState, actor_id: int, base: int, key: String) -> Dictionary:
+	return _make(s, actor_id, base, key)
 
 
 ## 按本命表生成一件（来源键 jinran|角色号，存档派生、读档不变；副件 jinran|角色号|底本），返回新实例

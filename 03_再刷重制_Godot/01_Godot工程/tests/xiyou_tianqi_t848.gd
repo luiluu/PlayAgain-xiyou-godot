@@ -382,6 +382,11 @@ func _review1() -> void:
 			if int(r.autoRemovalTiming) != 0 and str(r.note).to_lower().contains("<permanent>"):
 				bad.append(id)
 	_check("states.no_permanent", bad.is_empty(), bad)
+	# 剑破万法、杀人如麻只加本派招式，不给别派的招（混搭不外溢）
+	for row in [[8032, 1.2], [8025, 1.1]]:
+		_check("own_only.%d" % row[0], not str(XDB.rec("Skills", row[0]).note).contains("passiveCrHarmRi"))
+		var rows: Array = XTianqiSkills.data().actors["99"].conds.filter(func(c): return int(c.need) == row[0])
+		_check("own_rows.%d" % row[0], rows.size() == 1 and is_equal_approx(rows[0].mult, row[1]) and rows[0].skills.all(func(x): return int(x) % 10 == int(row[0]) % 10 or int(x) in [8085, 8088]), rows)
 	_check("text.8007", str(XDB.rec("Skills", 8007).note).contains("魔法反射率 −50%"))
 	_check("text.8087", str(XDB.rec("Skills", 8087).note).contains("合计150%"))
 

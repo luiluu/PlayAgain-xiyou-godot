@@ -528,6 +528,7 @@ static func begin(logic, u, skill: Dictionary, targets: Array) -> Array:
 		return out
 	targets.append(target)
 	action.extra = extra
+	action.half = index != 2 and XTianqiBreaker.zhanfeng_half(u)  # T838 R1：斩风多打的一段（释魂刀段数固定，不吃攻次）
 	action.count = 5 + extra if index == 0 else (shihun_hits() if index == 2 else 1 + extra)
 	return out
 
@@ -548,14 +549,18 @@ static func _count(u, id: int) -> int:
 static func effects(seq, args: Array) -> bool:
 	if not own(seq.user) or not is_main(int(seq.skill.get("id", 0))) or internal or not action.has("count"):
 		return false
-	if bool(action.done):
+	var done_key := "recast_done" if XTianqiLedger.is_recast(seq.logic) else "done"
+	if bool(action.get(done_key, false)):
 		return true
-	action.done = true
-	for i in _count(seq.user, int(seq.skill.id)):
+	action[done_key] = true
+	var total := _count(seq.user, int(seq.skill.id))
+	for i in total:
 		var list: Array = seq.make_targets(str(args[0])) if not args.is_empty() and str(args[0]) != "" else seq.targets
 		if not list.any(func(t): return t != null and t.is_alive()):
 			break
+		seq.force_extra = 1 if bool(action.get("half", false)) and i == total - 1 else 0
 		seq._action_effect(args)
+	seq.force_extra = -1
 	return true
 
 
@@ -585,7 +590,7 @@ static func apply(logic, u, skill: Dictionary, t) -> Array:
 	_hit_animation(r, id)
 	var borrow := int(action.get("borrow", -1))
 	var spear: bool = bool(action.get("spear", false))
-	if (is_main(id) and (id == MAIN[3] or (borrow == 3 and spear))) or (id == RANDOM[3] and spear):
+	if not XTianqiLedger.is_recast(logic) and ((is_main(id) and (id == MAIN[3] or (borrow == 3 and spear))) or (id == RANDOM[3] and spear)):
 		if not (_tq() and (_boss(t) or int(seal_turn.get(t, -99)) > logic.turn - 3)):  # 天启篇：首领不封，同一目标 3 回合内只封一次
 			logic._state_add(t, SEAL)
 			if _tq() and t.state_ids.has(SEAL):

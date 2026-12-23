@@ -1,0 +1,5883 @@
+{
+ "meta": {
+  "cap_nine": false,
+  "elapsed_sec": 257.545,
+  "floors": [
+   33
+  ],
+  "inner": true,
+  "lines": [
+   "war",
+   "famine",
+   "death",
+   "plague"
+  ],
+  "max_turns": 25,
+  "mode": "full_uncap",
+  "script": "t687_recount_bench.gd",
+  "seeds": [
+   1,
+   2,
+   3
+  ],
+  "teams_per_template": 1,
+  "templates": [
+   "A"
+  ]
+ },
+ "results": {
+  "A": {
+   "build_template": "A",
+   "difficulty": "jianxian",
+   "floors": {
+    "33": {
+     "cases": [
+      {
+       "aborted": false,
+       "boss_turns": 1,
+       "dealt": {
+        "117": 0.0,
+        "20": 321308.0,
+        "39": 0.0,
+        "93": 31972.0
+       },
+       "deaths": 0,
+       "falls_total": 4,
+       "helper": 10,
+       "legs": [
+        {
+         "aborted": false,
+         "acts": {
+          "20": 1,
+          "39": 1
+         },
+         "dealt": {
+          "20": 11040.0,
+          "39": 0.0
+         },
+         "deaths": 1,
+         "enemy_hp0": 11040,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 249,
+         "turns": 1,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "20": 1
+         },
+         "dealt": {
+          "20": 11040.0
+         },
+         "deaths": 1,
+         "enemy_hp0": 11040,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 250,
+         "turns": 1,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "117": 1,
+          "20": 2,
+          "39": 1,
+          "93": 2
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 299228.0,
+          "39": 0.0,
+          "93": 31972.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 331200,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 2,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 52,
+         "turns": 1,
+         "won": true
+        }
+       ],
+       "line": "war",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": [
+         {
+          "actor": 93,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 20,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 39,
+          "orb": "kunyue",
+          "orb_sets": [
+           "坤岳3"
+          ],
+          "orbs_placed": 3,
+          "role": "坦克",
+          "rw": "庇护者",
+          "suits": [
+           104,
+           183
+          ]
+         },
+         {
+          "actor": 117,
+          "orb": "chunsheng",
+          "orb_sets": [
+           "春生3"
+          ],
+          "orbs_placed": 3,
+          "role": "辅助",
+          "rw": "治疗之神",
+          "suits": [
+           181
+          ]
+         }
+        ]
+       },
+       "rule": "no_cure",
+       "seal": "bai",
+       "seed": 1,
+       "state": "won",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "turns": 3,
+       "won": true
+      },
+      {
+       "aborted": false,
+       "boss_turns": 2,
+       "dealt": {
+        "117": 0.0,
+        "20": 224161.0,
+        "39": 41947.0,
+        "93": 76132.0
+       },
+       "deaths": 0,
+       "falls_total": 3,
+       "helper": 10,
+       "legs": [
+        {
+         "aborted": false,
+         "acts": {
+          "117": 1,
+          "20": 1,
+          "39": 1,
+          "93": 2
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 11040.0,
+          "39": 0.0,
+          "93": 22080.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 33120,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 33,
+         "turns": 1,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "117": 1,
+          "20": 1,
+          "39": 1,
+          "93": 2
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 11040.0,
+          "39": 0.0,
+          "93": 22080.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 33120,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 34,
+         "turns": 1,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "117": 1,
+          "20": 2,
+          "39": 2,
+          "93": 2
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 202081.0,
+          "39": 41947.0,
+          "93": 31972.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 276000,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 39,
+         "turns": 2,
+         "won": true
+        }
+       ],
+       "line": "war",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": [
+         {
+          "actor": 93,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 20,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 39,
+          "orb": "kunyue",
+          "orb_sets": [
+           "坤岳3"
+          ],
+          "orbs_placed": 3,
+          "role": "坦克",
+          "rw": "庇护者",
+          "suits": [
+           104,
+           183
+          ]
+         },
+         {
+          "actor": 117,
+          "orb": "chunsheng",
+          "orb_sets": [
+           "春生3"
+          ],
+          "orbs_placed": 3,
+          "role": "辅助",
+          "rw": "治疗之神",
+          "suits": [
+           181
+          ]
+         }
+        ]
+       },
+       "rule": "war_cry",
+       "seal": "hong",
+       "seed": 1,
+       "state": "won",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "turns": 4,
+       "won": true
+      },
+      {
+       "aborted": false,
+       "boss_turns": 2,
+       "dealt": {
+        "117": 0.0,
+        "20": 168697.0,
+        "39": 21618.0,
+        "93": 59925.0
+       },
+       "deaths": 0,
+       "falls_total": 3,
+       "helper": 10,
+       "legs": [
+        {
+         "aborted": false,
+         "acts": {
+          "117": 2,
+          "20": 2,
+          "39": 2,
+          "93": 1
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 11271.0,
+          "39": 21618.0,
+          "93": 231.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 33120,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 10,
+         "turns": 2,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "117": 1,
+          "20": 1,
+          "39": 1,
+          "93": 2
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 11040.0,
+          "39": 0.0,
+          "93": 22080.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 33120,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 11,
+         "turns": 1,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "117": 1,
+          "20": 2,
+          "39": 1,
+          "93": 2
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 146386.0,
+          "39": 0.0,
+          "93": 37614.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 184000,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 8,
+         "turns": 2,
+         "won": true
+        }
+       ],
+       "line": "war",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": [
+         {
+          "actor": 93,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 20,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 39,
+          "orb": "kunyue",
+          "orb_sets": [
+           "坤岳3"
+          ],
+          "orbs_placed": 3,
+          "role": "坦克",
+          "rw": "庇护者",
+          "suits": [
+           104,
+           183
+          ]
+         },
+         {
+          "actor": 117,
+          "orb": "chunsheng",
+          "orb_sets": [
+           "春生3"
+          ],
+          "orbs_placed": 3,
+          "role": "辅助",
+          "rw": "治疗之神",
+          "suits": [
+           181
+          ]
+         }
+        ]
+       },
+       "rule": "exam",
+       "seal": "hei",
+       "seed": 1,
+       "state": "won",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "turns": 5,
+       "won": true
+      },
+      {
+       "aborted": false,
+       "boss_turns": 2,
+       "dealt": {
+        "117": 0.0,
+        "20": 205360.0,
+        "39": 0.0,
+        "93": 22800.0
+       },
+       "deaths": 0,
+       "falls_total": 0,
+       "helper": 10,
+       "legs": [
+        {
+         "aborted": false,
+         "acts": {
+          "117": 1,
+          "20": 2,
+          "39": 1,
+          "93": 1
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 22080.0,
+          "39": 0.0,
+          "93": 11040.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 33120,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 0,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 291,
+         "turns": 2,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "20": 1
+         },
+         "dealt": {
+          "20": 11040.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 11040,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 0,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 297,
+         "turns": 1,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "117": 1,
+          "20": 2,
+          "39": 1,
+          "93": 1
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 172240.0,
+          "39": 0.0,
+          "93": 11760.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 184000,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 0,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 296,
+         "turns": 2,
+         "won": true
+        }
+       ],
+       "line": "war",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": [
+         {
+          "actor": 93,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 20,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 39,
+          "orb": "kunyue",
+          "orb_sets": [
+           "坤岳3"
+          ],
+          "orbs_placed": 3,
+          "role": "坦克",
+          "rw": "庇护者",
+          "suits": [
+           104,
+           183
+          ]
+         },
+         {
+          "actor": 117,
+          "orb": "chunsheng",
+          "orb_sets": [
+           "春生3"
+          ],
+          "orbs_placed": 3,
+          "role": "辅助",
+          "rw": "治疗之神",
+          "suits": [
+           181
+          ]
+         }
+        ]
+       },
+       "rule": "magic_tower",
+       "seal": "hui",
+       "seed": 1,
+       "state": "won",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "turns": 5,
+       "won": true
+      },
+      {
+       "aborted": false,
+       "boss_turns": 2,
+       "dealt": {
+        "117": 0.0,
+        "20": 170924.0,
+        "39": 0.0,
+        "93": 57236.0
+       },
+       "deaths": 0,
+       "falls_total": 4,
+       "helper": 10,
+       "legs": [
+        {
+         "aborted": false,
+         "acts": {
+          "20": 1,
+          "39": 1
+         },
+         "dealt": {
+          "20": 11040.0,
+          "39": 0.0
+         },
+         "deaths": 1,
+         "enemy_hp0": 11040,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 122,
+         "turns": 1,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "117": 1,
+          "20": 1,
+          "39": 1,
+          "93": 2
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 11040.0,
+          "39": 0.0,
+          "93": 22080.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 33120,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 2,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 123,
+         "turns": 1,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "117": 1,
+          "20": 2,
+          "39": 1,
+          "93": 2
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 148844.0,
+          "39": 0.0,
+          "93": 35156.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 184000,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 138,
+         "turns": 2,
+         "won": true
+        }
+       ],
+       "line": "war",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": [
+         {
+          "actor": 93,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 20,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 39,
+          "orb": "kunyue",
+          "orb_sets": [
+           "坤岳3"
+          ],
+          "orbs_placed": 3,
+          "role": "坦克",
+          "rw": "庇护者",
+          "suits": [
+           104,
+           183
+          ]
+         },
+         {
+          "actor": 117,
+          "orb": "chunsheng",
+          "orb_sets": [
+           "春生3"
+          ],
+          "orbs_placed": 3,
+          "role": "辅助",
+          "rw": "治疗之神",
+          "suits": [
+           181
+          ]
+         }
+        ]
+       },
+       "rule": "sacrifice",
+       "seal": "xun",
+       "seed": 1,
+       "state": "won",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "turns": 4,
+       "won": true
+      },
+      {
+       "aborted": false,
+       "boss_turns": 1,
+       "dealt": {
+        "117": 0.0,
+        "20": 174108.0,
+        "39": 0.0,
+        "93": 54052.0
+       },
+       "deaths": 0,
+       "falls_total": 4,
+       "helper": 10,
+       "legs": [
+        {
+         "aborted": false,
+         "acts": {
+          "117": 1,
+          "20": 1,
+          "39": 1,
+          "93": 2
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 11040.0,
+          "39": 0.0,
+          "93": 22080.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 33120,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 187,
+         "turns": 1,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "20": 1,
+          "39": 1
+         },
+         "dealt": {
+          "20": 11040.0,
+          "39": 0.0
+         },
+         "deaths": 1,
+         "enemy_hp0": 11040,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 188,
+         "turns": 1,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "117": 1,
+          "20": 2,
+          "39": 1,
+          "93": 2
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 152028.0,
+          "39": 0.0,
+          "93": 31972.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 184000,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 2,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 333,
+         "turns": 1,
+         "won": true
+        }
+       ],
+       "line": "war",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": [
+         {
+          "actor": 93,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 20,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 39,
+          "orb": "kunyue",
+          "orb_sets": [
+           "坤岳3"
+          ],
+          "orbs_placed": 3,
+          "role": "坦克",
+          "rw": "庇护者",
+          "suits": [
+           104,
+           183
+          ]
+         },
+         {
+          "actor": 117,
+          "orb": "chunsheng",
+          "orb_sets": [
+           "春生3"
+          ],
+          "orbs_placed": 3,
+          "role": "辅助",
+          "rw": "治疗之神",
+          "suits": [
+           181
+          ]
+         }
+        ]
+       },
+       "rule": "star_fall",
+       "seal": "zhen",
+       "seed": 1,
+       "state": "won",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "turns": 3,
+       "won": true
+      },
+      {
+       "aborted": false,
+       "boss_turns": 2,
+       "dealt": {
+        "117": 0.0,
+        "20": 170332.0,
+        "39": 3782.0,
+        "93": 54046.0
+       },
+       "deaths": 0,
+       "falls_total": 2,
+       "helper": 10,
+       "legs": [
+        {
+         "aborted": false,
+         "acts": {
+          "117": 1,
+          "20": 1,
+          "39": 1,
+          "93": 2
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 11040.0,
+          "39": 0.0,
+          "93": 22080.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 33120,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 216,
+         "turns": 1,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "20": 1
+         },
+         "dealt": {
+          "20": 11040.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 11040,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 0,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 220,
+         "turns": 1,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "117": 1,
+          "20": 2,
+          "39": 2,
+          "93": 2
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 148252.0,
+          "39": 3782.0,
+          "93": 31966.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 184000,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 217,
+         "turns": 2,
+         "won": true
+        }
+       ],
+       "line": "war",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": [
+         {
+          "actor": 93,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 20,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 39,
+          "orb": "kunyue",
+          "orb_sets": [
+           "坤岳3"
+          ],
+          "orbs_placed": 3,
+          "role": "坦克",
+          "rw": "庇护者",
+          "suits": [
+           104,
+           183
+          ]
+         },
+         {
+          "actor": 117,
+          "orb": "chunsheng",
+          "orb_sets": [
+           "春生3"
+          ],
+          "orbs_placed": 3,
+          "role": "辅助",
+          "rw": "治疗之神",
+          "suits": [
+           181
+          ]
+         }
+        ]
+       },
+       "rule": "silence",
+       "seal": "mo",
+       "seed": 1,
+       "state": "won",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "turns": 4,
+       "won": true
+      },
+      {
+       "aborted": false,
+       "boss_turns": 2,
+       "dealt": {
+        "117": 0.0,
+        "20": 288115.0,
+        "39": 0.0,
+        "93": 65165.0
+       },
+       "deaths": 0,
+       "falls_total": 0,
+       "helper": 10,
+       "legs": [
+        {
+         "aborted": false,
+         "acts": {
+          "117": 1,
+          "93": 1
+         },
+         "dealt": {
+          "117": 0.0,
+          "93": 11040.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 11040,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 0,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 249,
+         "turns": 1,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "117": 1,
+          "93": 1
+         },
+         "dealt": {
+          "117": 0.0,
+          "93": 11040.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 11040,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 0,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 250,
+         "turns": 1,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "117": 2,
+          "20": 2,
+          "39": 1,
+          "93": 2
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 288115.0,
+          "39": 0.0,
+          "93": 43085.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 331200,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 0,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 52,
+         "turns": 2,
+         "won": true
+        }
+       ],
+       "line": "famine",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": [
+         {
+          "actor": 93,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 20,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 39,
+          "orb": "kunyue",
+          "orb_sets": [
+           "坤岳3"
+          ],
+          "orbs_placed": 3,
+          "role": "坦克",
+          "rw": "庇护者",
+          "suits": [
+           104,
+           183
+          ]
+         },
+         {
+          "actor": 117,
+          "orb": "chunsheng",
+          "orb_sets": [
+           "春生3"
+          ],
+          "orbs_placed": 3,
+          "role": "辅助",
+          "rw": "治疗之神",
+          "suits": [
+           181
+          ]
+         }
+        ]
+       },
+       "rule": "no_cure",
+       "seal": "bai",
+       "seed": 2,
+       "state": "won",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "turns": 4,
+       "won": true
+      },
+      {
+       "aborted": false,
+       "boss_turns": 2,
+       "dealt": {
+        "117": 0.0,
+        "20": 177268.0,
+        "39": 88412.0,
+        "93": 76560.0
+       },
+       "deaths": 0,
+       "falls_total": 3,
+       "helper": 10,
+       "legs": [
+        {
+         "aborted": false,
+         "acts": {
+          "117": 1,
+          "20": 1,
+          "39": 2,
+          "93": 2
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 0.0,
+          "39": 11040.0,
+          "93": 22080.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 33120,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 33,
+         "turns": 2,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "117": 2,
+          "20": 1,
+          "39": 2,
+          "93": 1
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 11040.0,
+          "39": 11040.0,
+          "93": 11040.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 33120,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 34,
+         "turns": 2,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "117": 2,
+          "20": 2,
+          "39": 2,
+          "93": 3
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 166228.0,
+          "39": 66332.0,
+          "93": 43440.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 276000,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 39,
+         "turns": 2,
+         "won": true
+        }
+       ],
+       "line": "famine",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": [
+         {
+          "actor": 93,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 20,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 39,
+          "orb": "kunyue",
+          "orb_sets": [
+           "坤岳3"
+          ],
+          "orbs_placed": 3,
+          "role": "坦克",
+          "rw": "庇护者",
+          "suits": [
+           104,
+           183
+          ]
+         },
+         {
+          "actor": 117,
+          "orb": "chunsheng",
+          "orb_sets": [
+           "春生3"
+          ],
+          "orbs_placed": 3,
+          "role": "辅助",
+          "rw": "治疗之神",
+          "suits": [
+           181
+          ]
+         }
+        ]
+       },
+       "rule": "war_cry",
+       "seal": "hong",
+       "seed": 2,
+       "state": "won",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "turns": 6,
+       "won": true
+      },
+      {
+       "aborted": false,
+       "boss_turns": 2,
+       "dealt": {
+        "117": 0.0,
+        "20": 159066.0,
+        "39": 43456.0,
+        "93": 47718.0
+       },
+       "deaths": 0,
+       "falls_total": 3,
+       "helper": 10,
+       "legs": [
+        {
+         "aborted": false,
+         "acts": {
+          "117": 1,
+          "20": 2,
+          "39": 1,
+          "93": 1
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 22080.0,
+          "39": 0.0,
+          "93": 11040.0
+         },
+         "deaths": 1,
+         "enemy_hp0": 33120,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 10,
+         "turns": 2,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "39": 1
+         },
+         "dealt": {
+          "39": 33120.0
+         },
+         "deaths": 1,
+         "enemy_hp0": 33120,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 11,
+         "turns": 1,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "117": 2,
+          "20": 1,
+          "39": 2,
+          "93": 2
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 136986.0,
+          "39": 10336.0,
+          "93": 36678.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 184000,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 8,
+         "turns": 2,
+         "won": true
+        }
+       ],
+       "line": "famine",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": [
+         {
+          "actor": 93,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 20,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 39,
+          "orb": "kunyue",
+          "orb_sets": [
+           "坤岳3"
+          ],
+          "orbs_placed": 3,
+          "role": "坦克",
+          "rw": "庇护者",
+          "suits": [
+           104,
+           183
+          ]
+         },
+         {
+          "actor": 117,
+          "orb": "chunsheng",
+          "orb_sets": [
+           "春生3"
+          ],
+          "orbs_placed": 3,
+          "role": "辅助",
+          "rw": "治疗之神",
+          "suits": [
+           181
+          ]
+         }
+        ]
+       },
+       "rule": "exam",
+       "seal": "hei",
+       "seed": 2,
+       "state": "won",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "turns": 5,
+       "won": true
+      },
+      {
+       "aborted": false,
+       "boss_turns": 2,
+       "dealt": {
+        "117": 0.0,
+        "20": 185472.0,
+        "39": 11040.0,
+        "93": 31648.0
+       },
+       "deaths": 0,
+       "falls_total": 0,
+       "helper": 10,
+       "legs": [
+        {
+         "aborted": false,
+         "acts": {
+          "117": 2,
+          "20": 1,
+          "39": 2,
+          "93": 1
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 11040.0,
+          "39": 11040.0,
+          "93": 11040.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 33120,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 0,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 291,
+         "turns": 2,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "117": 1,
+          "93": 1
+         },
+         "dealt": {
+          "117": 0.0,
+          "93": 11040.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 11040,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 0,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 297,
+         "turns": 1,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "117": 2,
+          "20": 2,
+          "39": 1,
+          "93": 1
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 174432.0,
+          "39": 0.0,
+          "93": 9568.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 184000,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 0,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 296,
+         "turns": 2,
+         "won": true
+        }
+       ],
+       "line": "famine",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": [
+         {
+          "actor": 93,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 20,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 39,
+          "orb": "kunyue",
+          "orb_sets": [
+           "坤岳3"
+          ],
+          "orbs_placed": 3,
+          "role": "坦克",
+          "rw": "庇护者",
+          "suits": [
+           104,
+           183
+          ]
+         },
+         {
+          "actor": 117,
+          "orb": "chunsheng",
+          "orb_sets": [
+           "春生3"
+          ],
+          "orbs_placed": 3,
+          "role": "辅助",
+          "rw": "治疗之神",
+          "suits": [
+           181
+          ]
+         }
+        ]
+       },
+       "rule": "magic_tower",
+       "seal": "hui",
+       "seed": 2,
+       "state": "won",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "turns": 5,
+       "won": true
+      },
+      {
+       "aborted": false,
+       "boss_turns": 1,
+       "dealt": {
+        "117": 0.0,
+        "20": 176270.0,
+        "39": 11040.0,
+        "93": 40850.0
+       },
+       "deaths": 0,
+       "falls_total": 1,
+       "helper": 10,
+       "legs": [
+        {
+         "aborted": false,
+         "acts": {
+          "117": 1,
+          "93": 1
+         },
+         "dealt": {
+          "117": 0.0,
+          "93": 11040.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 11040,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 0,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 122,
+         "turns": 1,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "117": 2,
+          "20": 1,
+          "39": 2,
+          "93": 1
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 11040.0,
+          "39": 11040.0,
+          "93": 11040.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 33120,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 123,
+         "turns": 2,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "117": 1,
+          "20": 1,
+          "93": 1
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 165230.0,
+          "93": 18770.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 184000,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 0,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 138,
+         "turns": 1,
+         "won": true
+        }
+       ],
+       "line": "famine",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": [
+         {
+          "actor": 93,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 20,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 39,
+          "orb": "kunyue",
+          "orb_sets": [
+           "坤岳3"
+          ],
+          "orbs_placed": 3,
+          "role": "坦克",
+          "rw": "庇护者",
+          "suits": [
+           104,
+           183
+          ]
+         },
+         {
+          "actor": 117,
+          "orb": "chunsheng",
+          "orb_sets": [
+           "春生3"
+          ],
+          "orbs_placed": 3,
+          "role": "辅助",
+          "rw": "治疗之神",
+          "suits": [
+           181
+          ]
+         }
+        ]
+       },
+       "rule": "sacrifice",
+       "seal": "xun",
+       "seed": 2,
+       "state": "won",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "turns": 4,
+       "won": true
+      },
+      {
+       "aborted": false,
+       "boss_turns": 2,
+       "dealt": {
+        "117": 0.0,
+        "20": 0.0,
+        "39": 143704.0,
+        "93": 84456.0
+       },
+       "deaths": 0,
+       "falls_total": 2,
+       "helper": 10,
+       "legs": [
+        {
+         "aborted": false,
+         "acts": {
+          "117": 1,
+          "20": 1,
+          "39": 2,
+          "93": 2
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 0.0,
+          "39": 11040.0,
+          "93": 22080.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 33120,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 187,
+         "turns": 2,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "93": 1
+         },
+         "dealt": {
+          "93": 11040.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 11040,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 0,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 188,
+         "turns": 1,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "117": 2,
+          "20": 2,
+          "39": 2,
+          "93": 3
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 0.0,
+          "39": 132664.0,
+          "93": 51336.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 184000,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 333,
+         "turns": 2,
+         "won": true
+        }
+       ],
+       "line": "famine",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": [
+         {
+          "actor": 93,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 20,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 39,
+          "orb": "kunyue",
+          "orb_sets": [
+           "坤岳3"
+          ],
+          "orbs_placed": 3,
+          "role": "坦克",
+          "rw": "庇护者",
+          "suits": [
+           104,
+           183
+          ]
+         },
+         {
+          "actor": 117,
+          "orb": "chunsheng",
+          "orb_sets": [
+           "春生3"
+          ],
+          "orbs_placed": 3,
+          "role": "辅助",
+          "rw": "治疗之神",
+          "suits": [
+           181
+          ]
+         }
+        ]
+       },
+       "rule": "star_fall",
+       "seal": "zhen",
+       "seed": 2,
+       "state": "won",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "turns": 5,
+       "won": true
+      },
+      {
+       "aborted": false,
+       "boss_turns": 3,
+       "dealt": {
+        "117": 5583.0,
+        "20": 117446.0,
+        "39": 38269.0,
+        "93": 66855.0
+       },
+       "deaths": 0,
+       "falls_total": 1,
+       "helper": 10,
+       "legs": [
+        {
+         "aborted": false,
+         "acts": {
+          "117": 1,
+          "39": 1
+         },
+         "dealt": {
+          "117": 0.0,
+          "39": 33120.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 33120,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 0,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 216,
+         "turns": 1,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "117": 1,
+          "93": 1
+         },
+         "dealt": {
+          "117": 0.0,
+          "93": 11040.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 11040,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 0,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 220,
+         "turns": 1,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "117": 3,
+          "20": 3,
+          "39": 2,
+          "93": 3
+         },
+         "dealt": {
+          "117": 5583.0,
+          "20": 117446.0,
+          "39": 5149.0,
+          "93": 55815.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 184000,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 217,
+         "turns": 3,
+         "won": true
+        }
+       ],
+       "line": "famine",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": [
+         {
+          "actor": 93,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 20,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 39,
+          "orb": "kunyue",
+          "orb_sets": [
+           "坤岳3"
+          ],
+          "orbs_placed": 3,
+          "role": "坦克",
+          "rw": "庇护者",
+          "suits": [
+           104,
+           183
+          ]
+         },
+         {
+          "actor": 117,
+          "orb": "chunsheng",
+          "orb_sets": [
+           "春生3"
+          ],
+          "orbs_placed": 3,
+          "role": "辅助",
+          "rw": "治疗之神",
+          "suits": [
+           181
+          ]
+         }
+        ]
+       },
+       "rule": "silence",
+       "seal": "mo",
+       "seed": 2,
+       "state": "won",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "turns": 5,
+       "won": true
+      },
+      {
+       "aborted": false,
+       "boss_turns": 3,
+       "dealt": {
+        "117": 0.0,
+        "20": 169214.0,
+        "39": 116671.0,
+        "93": 67395.0
+       },
+       "deaths": 0,
+       "falls_total": 2,
+       "helper": 10,
+       "legs": [
+        {
+         "aborted": false,
+         "acts": {
+          "93": 1
+         },
+         "dealt": {
+          "93": 11040.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 11040,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 0,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 249,
+         "turns": 1,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "117": 1,
+          "20": 1,
+          "39": 1
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 11040.0,
+          "39": 0.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 11040,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 250,
+         "turns": 1,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "117": 2,
+          "20": 2,
+          "39": 3,
+          "93": 3
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 158174.0,
+          "39": 116671.0,
+          "93": 56355.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 331200,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 52,
+         "turns": 3,
+         "won": true
+        }
+       ],
+       "line": "death",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": [
+         {
+          "actor": 93,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 20,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 39,
+          "orb": "kunyue",
+          "orb_sets": [
+           "坤岳3"
+          ],
+          "orbs_placed": 3,
+          "role": "坦克",
+          "rw": "庇护者",
+          "suits": [
+           104,
+           183
+          ]
+         },
+         {
+          "actor": 117,
+          "orb": "chunsheng",
+          "orb_sets": [
+           "春生3"
+          ],
+          "orbs_placed": 3,
+          "role": "辅助",
+          "rw": "治疗之神",
+          "suits": [
+           181
+          ]
+         }
+        ]
+       },
+       "rule": "no_cure",
+       "seal": "bai",
+       "seed": 3,
+       "state": "won",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "turns": 5,
+       "won": true
+      },
+      {
+       "aborted": false,
+       "boss_turns": 2,
+       "dealt": {
+        "117": 0.0,
+        "20": 309120.0,
+        "39": 0.0,
+        "93": 33120.0
+       },
+       "deaths": 1,
+       "falls_total": 3,
+       "helper": 10,
+       "legs": [
+        {
+         "aborted": false,
+         "acts": {
+          "117": 2,
+          "20": 2,
+          "39": 1,
+          "93": 1
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 22080.0,
+          "39": 0.0,
+          "93": 11040.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 33120,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 33,
+         "turns": 2,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "117": 1,
+          "20": 1,
+          "39": 1,
+          "93": 2
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 11040.0,
+          "39": 0.0,
+          "93": 22080.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 33120,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 34,
+         "turns": 1,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "117": 1,
+          "20": 2,
+          "39": 1
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 276000.0,
+          "39": 0.0
+         },
+         "deaths": 1,
+         "enemy_hp0": 276000,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 39,
+         "turns": 2,
+         "won": true
+        }
+       ],
+       "line": "death",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": [
+         {
+          "actor": 93,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 20,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 39,
+          "orb": "kunyue",
+          "orb_sets": [
+           "坤岳3"
+          ],
+          "orbs_placed": 3,
+          "role": "坦克",
+          "rw": "庇护者",
+          "suits": [
+           104,
+           183
+          ]
+         },
+         {
+          "actor": 117,
+          "orb": "chunsheng",
+          "orb_sets": [
+           "春生3"
+          ],
+          "orbs_placed": 3,
+          "role": "辅助",
+          "rw": "治疗之神",
+          "suits": [
+           181
+          ]
+         }
+        ]
+       },
+       "rule": "war_cry",
+       "seal": "hong",
+       "seed": 3,
+       "state": "won",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "turns": 5,
+       "won": true
+      },
+      {
+       "aborted": false,
+       "boss_turns": 2,
+       "dealt": {
+        "117": 0.0,
+        "20": 169870.0,
+        "39": 11040.0,
+        "93": 69330.0
+       },
+       "deaths": 0,
+       "falls_total": 3,
+       "helper": 10,
+       "legs": [
+        {
+         "aborted": false,
+         "acts": {
+          "117": 1,
+          "20": 1,
+          "39": 1,
+          "93": 2
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 11040.0,
+          "39": 0.0,
+          "93": 22080.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 33120,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 10,
+         "turns": 1,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "117": 1,
+          "20": 1,
+          "39": 2,
+          "93": 1
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 11040.0,
+          "39": 11040.0,
+          "93": 11040.0
+         },
+         "deaths": 1,
+         "enemy_hp0": 33120,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 11,
+         "turns": 2,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "117": 1,
+          "20": 2,
+          "39": 1,
+          "93": 2
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 147790.0,
+          "39": 0.0,
+          "93": 36210.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 184000,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 8,
+         "turns": 2,
+         "won": true
+        }
+       ],
+       "line": "death",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": [
+         {
+          "actor": 93,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 20,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 39,
+          "orb": "kunyue",
+          "orb_sets": [
+           "坤岳3"
+          ],
+          "orbs_placed": 3,
+          "role": "坦克",
+          "rw": "庇护者",
+          "suits": [
+           104,
+           183
+          ]
+         },
+         {
+          "actor": 117,
+          "orb": "chunsheng",
+          "orb_sets": [
+           "春生3"
+          ],
+          "orbs_placed": 3,
+          "role": "辅助",
+          "rw": "治疗之神",
+          "suits": [
+           181
+          ]
+         }
+        ]
+       },
+       "rule": "exam",
+       "seal": "hei",
+       "seed": 3,
+       "state": "won",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "turns": 5,
+       "won": true
+      },
+      {
+       "aborted": false,
+       "boss_turns": 2,
+       "dealt": {
+        "117": 0.0,
+        "20": 198903.0,
+        "39": 0.0,
+        "93": 29257.0
+       },
+       "deaths": 0,
+       "falls_total": 0,
+       "helper": 10,
+       "legs": [
+        {
+         "aborted": false,
+         "acts": {
+          "117": 1,
+          "20": 2,
+          "39": 1,
+          "93": 1
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 22080.0,
+          "39": 0.0,
+          "93": 11040.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 33120,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 0,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 291,
+         "turns": 2,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "20": 1,
+          "93": 1
+         },
+         "dealt": {
+          "20": 1246.0,
+          "93": 9794.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 11040,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 0,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 297,
+         "turns": 1,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "117": 1,
+          "20": 2,
+          "39": 1,
+          "93": 1
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 175577.0,
+          "39": 0.0,
+          "93": 8423.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 184000,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 0,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 296,
+         "turns": 2,
+         "won": true
+        }
+       ],
+       "line": "death",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": [
+         {
+          "actor": 93,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 20,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 39,
+          "orb": "kunyue",
+          "orb_sets": [
+           "坤岳3"
+          ],
+          "orbs_placed": 3,
+          "role": "坦克",
+          "rw": "庇护者",
+          "suits": [
+           104,
+           183
+          ]
+         },
+         {
+          "actor": 117,
+          "orb": "chunsheng",
+          "orb_sets": [
+           "春生3"
+          ],
+          "orbs_placed": 3,
+          "role": "辅助",
+          "rw": "治疗之神",
+          "suits": [
+           181
+          ]
+         }
+        ]
+       },
+       "rule": "magic_tower",
+       "seal": "hui",
+       "seed": 3,
+       "state": "won",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "turns": 5,
+       "won": true
+      },
+      {
+       "aborted": false,
+       "boss_turns": 1,
+       "dealt": {
+        "117": 0.0,
+        "20": 180854.0,
+        "39": 0.0,
+        "93": 47306.0
+       },
+       "deaths": 0,
+       "falls_total": 2,
+       "helper": 10,
+       "legs": [
+        {
+         "aborted": false,
+         "acts": {
+          "93": 1
+         },
+         "dealt": {
+          "93": 11040.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 11040,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 0,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 122,
+         "turns": 1,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "117": 1,
+          "20": 2,
+          "39": 1,
+          "93": 1
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 22080.0,
+          "39": 0.0,
+          "93": 11040.0
+         },
+         "deaths": 1,
+         "enemy_hp0": 33120,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 123,
+         "turns": 2,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "117": 1,
+          "20": 1,
+          "39": 1,
+          "93": 2
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 158774.0,
+          "39": 0.0,
+          "93": 25226.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 184000,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 138,
+         "turns": 1,
+         "won": true
+        }
+       ],
+       "line": "death",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": [
+         {
+          "actor": 93,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 20,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 39,
+          "orb": "kunyue",
+          "orb_sets": [
+           "坤岳3"
+          ],
+          "orbs_placed": 3,
+          "role": "坦克",
+          "rw": "庇护者",
+          "suits": [
+           104,
+           183
+          ]
+         },
+         {
+          "actor": 117,
+          "orb": "chunsheng",
+          "orb_sets": [
+           "春生3"
+          ],
+          "orbs_placed": 3,
+          "role": "辅助",
+          "rw": "治疗之神",
+          "suits": [
+           181
+          ]
+         }
+        ]
+       },
+       "rule": "sacrifice",
+       "seal": "xun",
+       "seed": 3,
+       "state": "won",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "turns": 4,
+       "won": true
+      },
+      {
+       "aborted": false,
+       "boss_turns": 2,
+       "dealt": {
+        "117": 0.0,
+        "20": 173587.0,
+        "39": 0.0,
+        "93": 57033.0
+       },
+       "deaths": 0,
+       "falls_total": 2,
+       "helper": 10,
+       "legs": [
+        {
+         "aborted": false,
+         "acts": {
+          "117": 2,
+          "20": 2,
+          "39": 1,
+          "93": 1
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 22080.0,
+          "39": 0.0,
+          "93": 11040.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 33120,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 187,
+         "turns": 2,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "93": 1
+         },
+         "dealt": {
+          "93": 11040.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 11040,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 0,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 188,
+         "turns": 1,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "117": 1,
+          "20": 2,
+          "39": 1,
+          "93": 2
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 151507.0,
+          "39": 0.0,
+          "93": 34953.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 184000,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 333,
+         "turns": 2,
+         "won": true
+        }
+       ],
+       "line": "death",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": [
+         {
+          "actor": 93,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 20,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 39,
+          "orb": "kunyue",
+          "orb_sets": [
+           "坤岳3"
+          ],
+          "orbs_placed": 3,
+          "role": "坦克",
+          "rw": "庇护者",
+          "suits": [
+           104,
+           183
+          ]
+         },
+         {
+          "actor": 117,
+          "orb": "chunsheng",
+          "orb_sets": [
+           "春生3"
+          ],
+          "orbs_placed": 3,
+          "role": "辅助",
+          "rw": "治疗之神",
+          "suits": [
+           181
+          ]
+         }
+        ]
+       },
+       "rule": "star_fall",
+       "seal": "zhen",
+       "seed": 3,
+       "state": "won",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "turns": 5,
+       "won": true
+      },
+      {
+       "aborted": false,
+       "boss_turns": 2,
+       "dealt": {
+        "117": 6419.0,
+        "20": 156304.0,
+        "39": 8404.0,
+        "93": 57033.0
+       },
+       "deaths": 0,
+       "falls_total": 2,
+       "helper": 10,
+       "legs": [
+        {
+         "aborted": false,
+         "acts": {
+          "117": 2,
+          "20": 2,
+          "39": 2,
+          "93": 1
+         },
+         "dealt": {
+          "117": 6419.0,
+          "20": 11040.0,
+          "39": 4621.0,
+          "93": 11040.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 33120,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 216,
+         "turns": 2,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "93": 1
+         },
+         "dealt": {
+          "93": 11040.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 11040,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 0,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 220,
+         "turns": 1,
+         "won": true
+        },
+        {
+         "aborted": false,
+         "acts": {
+          "117": 1,
+          "20": 2,
+          "39": 2,
+          "93": 2
+         },
+         "dealt": {
+          "117": 0.0,
+          "20": 145264.0,
+          "39": 3783.0,
+          "93": 34953.0
+         },
+         "deaths": 0,
+         "enemy_hp0": 184000,
+         "enemy_hp_left_pct": 0.0,
+         "falls_total": 1,
+         "lost": false,
+         "state": "won",
+         "timeout": false,
+         "troop": 217,
+         "turns": 2,
+         "won": true
+        }
+       ],
+       "line": "death",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": [
+         {
+          "actor": 93,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 20,
+          "orb": "jianpo",
+          "orb_sets": [
+           "剑魄3"
+          ],
+          "orbs_placed": 3,
+          "role": "输出",
+          "rw": "冻血",
+          "suits": [
+           167,
+           211
+          ]
+         },
+         {
+          "actor": 39,
+          "orb": "kunyue",
+          "orb_sets": [
+           "坤岳3"
+          ],
+          "orbs_placed": 3,
+          "role": "坦克",
+          "rw": "庇护者",
+          "suits": [
+           104,
+           183
+          ]
+         },
+         {
+          "actor": 117,
+          "orb": "chunsheng",
+          "orb_sets": [
+           "春生3"
+          ],
+          "orbs_placed": 3,
+          "role": "辅助",
+          "rw": "治疗之神",
+          "suits": [
+           181
+          ]
+         }
+        ]
+       },
+       "rule": "silence",
+       "seal": "mo",
+       "seed": 3,
+       "state": "won",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "turns": 5,
+       "won": true
+      }
+     ],
+     "level": 75,
+     "summary": {
+      "aborted": 0,
+      "n": 21,
+      "n_total": 21,
+      "turns_median": 5.0,
+      "wins": 21
+     }
+    }
+   },
+   "label": "A_艰险顺推混搭对照(均req≈58)",
+   "teams": [
+    {
+     "field": [
+      93,
+      20,
+      39,
+      117
+     ],
+     "helper": 10,
+     "helper_name": "美娜",
+     "helper_tier": "弱者",
+     "names": [
+      "头柱",
+      "伯伦希尔",
+      "沙和尚",
+      "绯红蔷薇"
+     ],
+     "roles": [
+      "输出",
+      "输出",
+      "坦克",
+      "辅助"
+     ],
+     "shape": "A",
+     "tiers": [
+      "强者",
+      "弱者",
+      "弱者",
+      "强者"
+     ]
+    }
+   ],
+   "template": "A"
+  }
+ }
+}

@@ -57,6 +57,8 @@ func _run() -> void:
 	seed(20261116)
 	XTianqiLedger.reload_table()
 	_pills()
+	_t687_defaults()
+	XTianqiLedger.CAP_NINE = true  # T687 起默认关；下面这一段守的是回退路径（合用顶开着时照旧算）
 	_nine_cap()
 	_budget()
 	_derived_table()
@@ -106,6 +108,44 @@ func _pills() -> void:
 	xa.state_data[XPercentPills.FIELD] = {"2": 10}
 	xa.param_mark_dirty()
 	_check("pill_xiyou_same", xa.param(2) > xb and not XTianqiLedger.pill_delisted(1693) and XItemMarks.shop_goods([[0, 1693, 0, 0]]).any(func(g): return int(g[1]) == 2882))
+
+
+# ---- T687：拆 N07 九线合用旧顶（默认关），秘籍格每本每池 ＋15% 照封 ----
+func _t687_defaults() -> void:
+	_check("t687_default_switches", not XTianqiLedger.CAP_NINE and XTianqiLedger.SECRET_CAP and XTianqiLedger.SPLIT_CAPS
+		and not XTianqiLedger.switch_on("CAP_NINE") and XTianqiLedger.switch_on("SECRET_CAP"))
+	var s := _state()
+	var a := s.actor(int(s.battle_slots[0]))
+	var keep := [XTianqiGeneralBooks.ENABLED, XTianqiSecrets.ENABLED]
+	XTianqiGeneralBooks.ENABLED = false  # 同 _nine_cap：用原版视图的书验证单本封顶
+	XTianqiSecrets.ENABLED = false
+	var empty := {"critHarmRi": {}, "skillTypeDvup": {}, "SkETypeHarmRi": {}, "skillPass": {}, "passiveELUP": {}, "elementAmplify": {}}
+	var book := _secret_books(1)
+	var key := "#%d" % int(book[0])
+	var per := XTianqiBase.secret_slot(XTianqiLedger.nine_cap("secret_slot"))
+	# 终伤池：一本秘籍 ＋50%（只算 per）；符文之语、种族各 ＋15%、真气 ＋12%（各自额度内，合计 ＋42% 超旧合用顶 ＋35%）
+	var by := empty.duplicate(true)
+	by["globalHarmRi"] = {"secret": 0.5, "runeword": 0.15, "race": 0.15, "zhenqi": 0.12}
+	by["books"] = empty.duplicate(true)
+	by.books["globalHarmRi"] = {key: 0.5}
+	by["critHarmRi"] = {"orb": 0.5}
+	var run := func(nine: bool, secret: bool) -> Dictionary:
+		var frame := {"normalAdd": 0.0, "finalAdd": 0.92, "criticalAdd": 0.5, "elementAdd": {}}
+		XTianqiLedger.CAP_NINE = nine
+		XTianqiLedger.SECRET_CAP = secret
+		XTianqiLedger.apply_nine_cap(XDB.rec("Skills", 1), a, frame, {"bySource": by}, {})
+		XTianqiLedger.CAP_NINE = false
+		XTianqiLedger.SECRET_CAP = true
+		return frame
+	a.learn_skill(int(book[0]))
+	var now: Dictionary = run.call(false, true)
+	var old: Dictionary = run.call(true, true)
+	var bare: Dictionary = run.call(false, false)
+	_check("t687_secret_still_capped", is_equal_approx(float(now.finalAdd), 0.42 + per) and is_equal_approx(float(bare.finalAdd), 0.92), [now, bare, per])
+	_check("t687_shared_cap_gone", is_equal_approx(float(old.finalAdd), 0.35 + per) and is_equal_approx(float(now.criticalAdd), 0.5), [now, old])
+	_check("t687_param_cap_gone", XTianqiLedger.param_cap(a, 2, 1.0, 1.5) == 1.0)
+	XTianqiGeneralBooks.ENABLED = keep[0]
+	XTianqiSecrets.ENABLED = keep[1]
 
 
 # ---- 二、九线封顶 ----
@@ -177,9 +217,9 @@ func _nine_cap() -> void:
 	var one := _calc(a, e)
 	var by: Dictionary = a.passive_cache().get("bySource", {})
 	var raw1 := float(by.get("globalHarmRi", {}).get("secret", 0.0))
-	XTianqiLedger.CAP_NINE = false
+	XTianqiLedger.SECRET_CAP = false  # T687：秘籍格封顶从 CAP_NINE 拆出来单独成开关
 	var one_off := _calc(a, e)
-	XTianqiLedger.CAP_NINE = true
+	XTianqiLedger.SECRET_CAP = true
 	var per := XTianqiBase.secret_slot(XTianqiLedger.nine_cap("secret_slot"))
 	var cut1 := maxf(0.0, raw1 - per)
 	_check("cap_one_book", is_equal_approx(float(one.breakdown.row.terminal), float(one_off.breakdown.row.terminal) - cut1), [raw1, one.breakdown.row.terminal, one_off.breakdown.row.terminal])
@@ -191,9 +231,9 @@ func _nine_cap() -> void:
 	var kept := XTianqiLedger.secret_kept(a, by)
 	_check("secret_kept_count", kept.size() == slots, kept)
 	var res := _calc(a, e)
-	XTianqiLedger.CAP_NINE = false
+	XTianqiLedger.SECRET_CAP = false
 	var res_off := _calc(a, e)
-	XTianqiLedger.CAP_NINE = true
+	XTianqiLedger.SECRET_CAP = true
 	var raw := float(by.globalHarmRi.get("secret", 0.0))
 	var terminal_drop := float(res_off.breakdown.row.terminal) - float(res.breakdown.row.terminal)
 	_check("cap_secret_slots", terminal_drop > 0.0 and is_equal_approx(terminal_drop, raw - per * slots) and res.breakdown.row.has("nineCap"), [raw, slots, per, terminal_drop, res.breakdown.row.get("nineCap")])
@@ -322,6 +362,8 @@ func _nine_cap() -> void:
 
 # ---- 三、回合预算 ----
 func _budget() -> void:
+	var prev_uncap := XTianqiLedger.UNCAP_ACTIONS
+	XTianqiLedger.UNCAP_ACTIONS = false  # T826：此段验旧期三回退开关（UNCAP_ACTIONS=false）的 max_extra_actions=1 预算
 	var s := _state()
 	var u := s.actor(int(s.battle_slots[0]))
 	var v := s.actor(int(s.battle_slots[1]))
@@ -412,6 +454,7 @@ func _budget() -> void:
 	var self1 := XYunshang.add_actions(L, y, 1, "gift", true)
 	var self2 := XYunshang.add_actions(L, y, 1, "gift", true)
 	_check("budget_yunshang_self_gift", self1 and not self2 and L.current_order.count(y) == 1, L.current_order.count(y))
+	XTianqiLedger.UNCAP_ACTIONS = prev_uncap
 	L.free()
 
 

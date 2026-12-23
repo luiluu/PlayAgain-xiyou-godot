@@ -171,6 +171,22 @@ static func quality_grade(raw: int) -> int:
 
 
 ## Star_ActorAdvanced 进阶表：本角色当前进阶次数（XAdvance.rank）那一行的 AdvancedActNumMaX；没有行（已满）显示当前次数
+## 启封人物图鉴的本命栏：有绑定显示实际法宝与品阶，否则按本命表提示。
+static func jinran_summary(id: int) -> String:
+	var s := XState.current
+	if not XTianqiJinran.on(s):
+		return ""
+	var row := XTianqiJinran.benming_row(id)
+	if row.is_empty():
+		return ""
+	var item = XTianqiJinran.bound_item(s, id)
+	if item is Dictionary:
+		return "%s · %s" % [str(item.get("name", "")), XTianqiJinran.tier_name(int(XTianqiJinran.state_of(item).tier))]
+	if row.has("pick"):
+		return "在异源池选择"
+	return str(XDB.rec("Armors", int(row.get("base", 0))).get("name", ""))
+
+
 static func advance_max(id: int) -> String:
 	# installNativeRavenRuntime 运行时补登渡鸦 0～4 阶五条（AdvancedActNumMaX 5；XAdvance 不含，渡鸦不在切片），满后显示次数
 	var n := XAdvance.rank(XState.current, id)
@@ -365,6 +381,10 @@ static func status_ops(id: int, measure: Callable) -> Array:
 		ops.append(_t(str(np[0]), cols[0] + sp7, y, cw, XUI.SYSTEM))
 		ops.append(_t(str(np[1]), cols[0] + tw.call(str(np[0]) + "        "), y, cw, XUI.TEXT))
 	y += LH
+	var fabao := jinran_summary(id)
+	if fabao != "":
+		ops.append(_t("本命法宝  " + fabao, 0.0, y, CONTENT_W, XUI.TEXT))
+		y += LH
 	var raven := id == 167 or id == 173
 	var skill_lh := 32.0 if raven else LH
 	var note_y := y + LH * 10
@@ -404,7 +424,7 @@ static func status_ops(id: int, measure: Callable) -> Array:
 	var mx: float = offsets[2] if raven and not aura_book else 0.0
 	var mw: float = CONTENT_W - mx - 4 if raven else BOX_W
 	var sys: Dictionary = XDB.system()
-	var traits: Array = XDB.rec("Classes", class_id(id)).get("traits", [])
+	var traits: Array = XTianqiSkills.book_mastery_traits(id, class_id(id), XDB.rec("Classes", class_id(id)).get("traits", []))
 	for kind in [[51, "武器掌握", "weaponTypes"], [52, "防具掌握", "armorTypes"]]:
 		ops.append(_t(kind[1], mx, y, mw, XUI.SYSTEM))
 		y += LH

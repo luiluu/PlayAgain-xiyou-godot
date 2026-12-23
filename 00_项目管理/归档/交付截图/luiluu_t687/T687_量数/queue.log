@@ -1,0 +1,148 @@
+07:58:52 START full_uncap_C
+08:00:30 START full_uncap_X
+08:32:56 START full_uncap_A
+08:33:50 DONE full_uncap_X exit 0
+08:33:50 START full_uncap_B
+09:04:58 DONE full_uncap_C exit 0
+09:04:58 START full_uncap_D
+09:06:21 DONE full_uncap_B exit 0
+09:06:21 START bare_cap_C
+09:09:44 DONE full_uncap_A exit 0
+09:09:44 START bare_cap_X
+09:16:38 DONE full_uncap_D exit 0
+09:16:38 START bare_cap_A
+09:39:31 DONE bare_cap_X exit 0
+09:39:31 START bare_cap_B
+09:50:24 DONE bare_cap_C exit 0
+09:50:24 START bare_cap_D
+09:55:03 DONE bare_cap_A exit 0
+09:55:03 START peak_c0_s1_p1
+09:59:11 DONE bare_cap_D exit 0
+10:00:26 START peak_c0_s1_p2
+10:02:04 DONE bare_cap_B exit 0
+10:02:04 START peak_c0_s1_p3
+10:14:27 DONE peak_c0_s1_p1 exit 1
+10:14:27 START peak_c0_s1_p4
+=== restart 21:01:22
+21:01:22 START peak_c0_s1_p2
+21:01:45 START peak_c0_s1_p3
+21:01:53 START peak_c0_s1_p4
+21:20:16 DONE peak_c0_s1_p3 exit 1
+21:21:47 DONE peak_c0_s1_p2 exit 1
+21:22:32 DONE peak_c0_s1_p4 exit 0
+21:22:32 START peak_c1_s1_p1
+21:25:25 START peak_c1_s1_p2
+21:25:33 START peak_c1_s1_p3
+21:40:41 DONE peak_c1_s1_p1 exit 1
+21:43:57 START peak_c1_s1_p4
+21:44:05 DONE peak_c1_s1_p3 exit 1
+21:44:05 START full_cap_X
+21:45:58 DONE peak_c1_s1_p2 exit 1
+21:45:58 START full_cap_A
+22:04:22 DONE peak_c1_s1_p4 exit 0
+22:04:22 START full_cap_B
+22:08:30 DONE full_cap_X exit 0
+22:08:30 START full_cap_C
+22:16:08 DONE full_cap_A exit 0
+22:16:08 START full_cap_D
+22:25:32 DONE full_cap_C exit 0
+22:25:32 DONE full_cap_D exit 0
+22:25:32 START no_lianji_X
+22:25:40 START no_lianji_A
+22:32:33 DONE full_cap_B exit 0
+22:32:33 START no_lianji_B
+22:48:56 DONE no_lianji_X exit 0
+22:48:56 START no_lianji_C
+22:53:35 DONE no_lianji_A exit 0
+22:53:35 START no_lianji_D
+23:00:28 DONE no_lianji_B exit 0
+23:00:28 START no_yingyuan_X
+23:03:21 DONE no_lianji_D exit 0
+23:03:21 START no_yingyuan_A
+23:05:59 DONE no_lianji_C exit 0
+23:05:59 START no_yingyuan_B
+23:23:53 DONE no_yingyuan_X exit 0
+23:23:53 START no_yingyuan_C
+23:32:01 DONE no_yingyuan_A exit 0
+23:32:01 START no_yingyuan_D
+23:33:24 DONE no_yingyuan_B exit 0
+23:33:24 START yingyuan_multi_X
+23:40:03 DONE no_yingyuan_C exit 0
+23:40:03 START yingyuan_multi_A
+23:42:11 DONE no_yingyuan_D exit 0
+23:42:11 START yingyuan_multi_B
+23:56:49 DONE yingyuan_multi_X exit 0
+23:56:49 START yingyuan_multi_C
+00:07:43 DONE yingyuan_multi_A exit 0
+00:07:43 START yingyuan_multi_D
+00:09:51 DONE yingyuan_multi_B exit 0
+00:09:51 START jinran_X
+00:13:29 DONE yingyuan_multi_C exit 0
+00:13:29 START jinran_A
+00:17:07 DONE yingyuan_multi_D exit 0
+00:17:07 START jinran_B
+00:32:01 DONE jinran_X exit 0
+00:32:01 START jinran_C
+00:41:39 DONE jinran_A exit 0
+00:41:39 START jinran_D
+00:46:17 DONE jinran_B exit 0
+00:46:17 START armor_final_X
+00:47:55 DONE jinran_C exit 0
+00:47:55 START armor_final_A
+00:53:34 DONE jinran_D exit 0
+00:53:34 START armor_final_B
+01:09:12 DONE armor_final_X exit 0
+01:09:12 START armor_final_C
+01:14:50 DONE armor_final_A exit 0
+01:14:50 START armor_final_D
+01:20:59 DONE armor_final_B exit 0
+01:20:59 START peak_c0_s2_p1
+01:24:07 DONE armor_final_D exit 0
+01:24:07 START peak_c0_s2_p2
+01:25:30 DONE armor_final_C exit 0
+01:25:30 START peak_c0_s2_p3
+01:38:38 DONE peak_c0_s2_p1 exit 1
+01:38:38 START peak_c0_s2_p4
+01:44:02 DONE peak_c0_s2_p3 exit 1
+01:44:02 START peak_c1_s2_p1
+01:44:10 DONE peak_c0_s2_p2 exit 1
+01:44:10 START peak_c1_s2_p2
+01:59:03 DONE peak_c0_s2_p4 exit 0
+01:59:03 START peak_c1_s2_p3
+02:01:41 DONE peak_c1_s2_p1 exit 1
+02:01:41 START peak_c1_s2_p4
+02:04:19 DONE peak_c1_s2_p2 exit 1
+02:04:20 START peak_c0_s3_p1
+02:11:33 START peak_c1_s2_p3
+02:11:41 START peak_c1_s2_p4
+02:11:49 START peak_c0_s3_p1
+02:32:46 DONE peak_c0_s3_p1 exit 1
+02:33:01 DONE peak_c1_s2_p3 exit 1
+02:34:01 START peak_c0_s3_p2
+02:35:10 DONE peak_c1_s2_p4 exit 0
+03:06:53 DONE peak_c0_s3_p2 exit 1
+03:35:50 START peak_c0_s3_p3
+03:35:58 START peak_c0_s3_p4
+03:44:54 START peak_c1_s3_p1
+04:09:44 DONE peak_c0_s3_p3 exit 1
+04:12:45 DONE peak_c0_s3_p4 exit 0
+04:18:17 DONE peak_c1_s3_p1 exit 1
+04:21:33 START peak_c1_s3_p2
+04:43:05 DONE peak_c1_s3_p2 exit 1
+05:01:28 START peak_c1_s3_p3
+05:25:46 DONE peak_c1_s3_p3 exit 1
+05:34:04 START peak_c1_s3_p4
+06:03:13 DONE peak_c1_s3_p4 exit 0
+06:41:50 START inner_full_uncap_A
+06:46:30 DONE inner_full_uncap_A exit 0
+06:53:33 START inner_full_uncap_C
+06:54:57 START inner_full_uncap_D
+06:58:06 DONE inner_full_uncap_C exit 0
+06:58:06 START inner_bare_cap_A
+06:59:00 DONE inner_full_uncap_D exit 0
+06:59:00 START inner_bare_cap_C
+07:01:54 DONE inner_bare_cap_A exit 0
+07:01:54 DONE inner_bare_cap_C exit 0
+07:01:54 START inner_bare_cap_D
+07:04:18 DONE inner_bare_cap_D exit 0
+ALL_DONE

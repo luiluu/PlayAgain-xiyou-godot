@@ -122,6 +122,13 @@ const BERSERK_CDMG := 0.02
 const BERSERK_DRAIN := 0.01
 const APEX_STEP := 0.03            # 每损失 10% 生命攻击、速度 +3%
 const APEX_CAP := 0.30
+## T838（D469，Kyo 12-17）：破棘灭尽旋·天／极整招（本体、飞射黑刺、极的引爆）×0.7，启封复量 418 万 → 约 292 万；
+## 读 XTianqiBase.TUNE_T838A，关掉回 1.0。普通冲撞引爆、流血不动
+const DIVE_T838 := 0.7
+
+
+static func dive_mult() -> float:
+	return DIVE_T838 if XTianqiBase.TUNE_T838A and XTianqi.active(XState.current) else 1.0
 
 ## T662 咩咩子定值清单（已收口）
 const NUMBERS_T662 := {
@@ -444,6 +451,15 @@ static func patch_skill(id: int, r: Dictionary) -> void:
 		MM_RUINER_DIVE, MM_KING_DIVE:
 			r.repeats = DIVE_HITS
 			r.erase("yepSeq")
+			if dive_mult() < 1.0:  # T838：卡面倍率跟着 ×0.7（80%→56%、40%→28%）
+				var subs := [["每段物理攻击力80%", "每段物理攻击力56%"], ["每段40%", "每段28%"], ["各80%", "各56%"],
+					["引爆全场裂伤每层回2%血（最多30%）", "引爆裂伤每层56%，回血2%（限30%）"]]
+				for k in ["note", "description"]:
+					var t := str(r.get(k, ""))
+					for p in subs:
+						t = t.replace(str(p[0]), str(p[1]))
+					r[k] = t
+				r.meta = XTianqiSkills.parse_meta(r.note)
 		MM_KING_SLASH:
 			r.repeats = SLASH_HITS
 			r.erase("yepSeq")
@@ -460,11 +476,11 @@ static func patch_skill(id: int, r: Dictionary) -> void:
 # ---- 公式 ----
 
 static func sub_coef_of(id: int) -> float:
-	return SUB_COEF_DIVE if ENABLED and (id == MM_RUINER_DIVE or id == MM_KING_DIVE) else 0.0
+	return SUB_COEF_DIVE * dive_mult() if ENABLED and (id == MM_RUINER_DIVE or id == MM_KING_DIVE) else 0.0
 
 
 static func main_coef_of(id: int) -> float:
-	return COEF_DIVE if ENABLED and (id == MM_RUINER_DIVE or id == MM_KING_DIVE) else 0.0
+	return COEF_DIVE * dive_mult() if ENABLED and (id == MM_RUINER_DIVE or id == MM_KING_DIVE) else 0.0
 
 
 static func formula(a, b, item: Dictionary) -> float:
@@ -478,7 +494,7 @@ static func formula(a, b, item: Dictionary) -> float:
 		MM_BRUTAL_CHARGE, MM_KING_CHARGE:
 			coef = COEF_CHARGE
 		MM_RUINER_DIVE, MM_KING_DIVE:
-			coef = SUB_COEF_DIVE if XTianqiSkills.is_sub_target(a, b, item) else COEF_DIVE
+			coef = (SUB_COEF_DIVE if XTianqiSkills.is_sub_target(a, b, item) else COEF_DIVE) * dive_mult()
 		MM_KING_SLASH:
 			coef = COEF_SLASH
 		MM_KING_NEEDLES:
@@ -866,7 +882,7 @@ static func _finish_cast(logic, u, id: int) -> Array:
 				var tt := _thorn_targets(logic, [], 1)
 				if tt.is_empty():
 					break
-				logs.append_array(_derived_hit(logic, u, tt[0], COEF_BLACK_THORN, "black"))
+				logs.append_array(_derived_hit(logic, u, tt[0], COEF_BLACK_THORN * dive_mult(), "black"))
 		MM_KING_SLASH:
 			var others: Array = logic.alive(logic.enemies).filter(func(e): return not is_same(e, main))
 			for e in ([main] if main != null and main.is_alive() else []) + others:
@@ -893,7 +909,7 @@ static func _finish_cast(logic, u, id: int) -> Array:
 		for e in logic.alive(logic.enemies):
 			var n := lacer(e)
 			total += n
-			logs.append_array(_detonate(logic, u, e, n))
+			logs.append_array(_detonate(logic, u, e, n, dive_mult()))
 		if total > 0 and u.is_alive():
 			logic.gain_hp(u, float(u.mhp) * minf(DIVE_HEAL_CAP, DIVE_HEAL_PER * float(total)))
 	# 资源
@@ -927,11 +943,11 @@ static func _finish_cast(logic, u, id: int) -> Array:
 	return logs
 
 
-static func _detonate(logic, u, e, n: int) -> Array:
+static func _detonate(logic, u, e, n: int, mult := 1.0) -> Array:
 	n = mini(n, lacer(e))
 	if n <= 0 or not e.is_alive():
 		return []
-	var logs := _derived_hit(logic, u, e, LACER_COEF * float(n), "detonate")  # 设定 1.4／4.2：先结算再移除（这一下的嗜血狂战按引爆前层数算）
+	var logs := _derived_hit(logic, u, e, LACER_COEF * float(n) * mult, "detonate")  # 设定 1.4／4.2：先结算再移除（这一下的嗜血狂战按引爆前层数算）
 	if _lacer.has(e):
 		set_lacer(logic, e, lacer(e) - n)
 	return logs

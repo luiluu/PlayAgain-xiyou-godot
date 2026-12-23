@@ -1,0 +1,20 @@
+等槽：T687 raw3_c0_s2 已等 60 秒（占 1 槽，共用上限 4）
+等槽：T687 raw3_c0_s2 已等 120 秒（占 1 槽，共用上限 4）
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+T687_PEAK|cap_nine=false
+VP_TEST_MODE|entry=t445_book_probe|real=false|isolated=false
+VP_TEST_MODE|entry=k_calibrate|real=false|isolated=false
+T687_RAW|93|1 攻击|29241
+K_ROW {"actor":93,"atk":12752.0,"cond_fac":1.0,"input_name":"攻击","input_skill":1,"ledger_violations":0,"lottery_count":0,"mat":3968.0,"mhp":727781.0,"peak":29241,"peak_base":29241,"peak_single":29241,"raw_fallback":true,"segments":[29241.0],"segs_base":1,"skill":1,"skill_name":"攻击","tier":"强者","variance":0}
+T687_RAW|117|1 攻击|29241
+K_ROW {"actor":117,"atk":12752.0,"cond_fac":1.0,"input_name":"攻击","input_skill":1,"ledger_violations":0,"lottery_count":0,"mat":4081.0,"mhp":735493.0,"peak":29241,"peak_base":29241,"peak_single":29241,"raw_fallback":true,"segments":[29241.0],"segs_base":1,"skill":1,"skill_name":"攻击","tier":"强者","variance":0}
+T687_RAW|146|10092 雷霆天罚*诛灭|89157028796600
+T687_RAW|146|10093 玉玺禁章【亢龙乘天怒飞潮】|1509450956022
+T687_RAW|146|10094 天子御龙篇【惊鸿血浪龙腾云】|2012601274696
+T687_RAW|146|10095 天子御龙篇【惊鸿乘云龙飞霄】|1929566122890
+T687_RAW|146|10096 苍龙御宇【逐道】|13399764742305
+T687_RAW|146|1 攻击|104478
+K_ROW {"actor":146,"atk":14027.0,"cond_fac":1.0,"input_name":"雷霆天罚*诛灭","input_skill":10092,"ledger_violations":0,"lottery_count":0,"mat":4166.0,"mhp":813161.0,"peak":89157028796600,"peak_base":89157028796600,"peak_single":44578514398300,"raw_fallback":true,"segments":[44578514398300.0,44578514398300.0],"segs_base":2,"skill":10092,"skill_name":"雷霆天罚*诛灭","tier":"强者","variance":0}
+K_REPORT {"强者":{"max":89157028796600.0,"max_brand":89157028796600.0,"median":29241.0,"n":3}} mastery=0
+BOOK_PROBE {"build":"lianyu","historical":false,"invalid":false,"rows":3,"t488_proposal":false,"violations":0}

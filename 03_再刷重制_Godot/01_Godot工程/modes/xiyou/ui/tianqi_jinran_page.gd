@@ -129,8 +129,12 @@ func rows() -> Array:
 		row.icon = int(it.get("iconIndex", 0))
 		row.icon_overlay = XTianqiJinranArt.overlay(it, s)
 		row.sub = str(it.get("name", ""))
-		row.right2 = "待选择" if j.get("pending") is Dictionary else XTianqiJinran.tier_name(int(j.tier))
-		row.right2_color = XUiSkin.GOLD_LIGHT if j.get("pending") is Dictionary else XTianqiJinranText.tier_color(int(j.tier))
+		if j.get("pending") is Dictionary:
+			row.right2 = "• 待选择"
+			row.right2_color = XUiSkin.SEL2_RED_TEXT
+		else:
+			row.right2 = XTianqiJinran.tier_name(int(j.tier))
+			row.right2_color = XTianqiJinranText.tier_color(int(j.tier))
 		return row)
 
 

@@ -1273,6 +1273,10 @@ static func after_hp(logic, u, t, value: float, item: Dictionary, hp_before := I
 		pending.append_array(derived(logic, t, u, MOUNTAIN, {"rate": 0.5}))
 
 
+## T826（D463）／R1：一身两世每回合限复演 1 次（未觉醒 50%、觉醒 100%）独立可回退开关（false＝回到旧版觉醒每动 2×100%）
+static var T826_YISHEN_ONCE := true
+
+
 ## finishAction（endAction 包装，原 endAction 之前）：赊月偿星 2 用伤害还债 33%；一身两世 12 复演（每回合一次，醒着每次 2 遍）；衣魂计次（赠行、收存余光不算）
 static func finish(logic, u, skill) -> Array:
 	var logs := []
@@ -1290,7 +1294,7 @@ static func finish(logic, u, skill) -> Array:
 	if mine:
 		frame.finished = true
 	var dmg := mine and damage_action(skill)
-	if int(d.key) == 7 and (mine or id == XBattleLogic.GUARD_SKILL) and not XBattleLogic.is_item(skill):  # 防御不走 prepare，也算一次别的技能
+	if int(d.key) == 7 and not XTianqiLedger.is_recast(logic) and (mine or id == XBattleLogic.GUARD_SKILL) and not XBattleLogic.is_item(skill):  # 防御不走 prepare，也算一次别的技能；T826 再释放不算又放了一招
 		var eye := int(setting(u).eye)
 		if id == eye:
 			d.needle_used = true
@@ -1303,19 +1307,28 @@ static func finish(logic, u, skill) -> Array:
 				u.cooldowns.erase(eye)
 	if int(d.key) == 2 and dmg:
 		repay(d, float(frame.total) * 0.33)
-	if int(d.key) == 12 and dmg and (awake(u) or int(d.clone_round) != round):
-		var clones := 2 if awake(u) else 1
-		d.clone_round = round
-		var foes: Array = logic.enemies if u is XActor else logic.actors
-		for n in clones:
-			for h in frame.hits:
-				var t = h.target if h.target.is_alive() else (logic.alive(foes)[0] if not logic.alive(foes).is_empty() else null)
-				if t == null:
-					continue
-				logs.append_array(derived(logic, u, t, id, {"damage": h.value}))
-				for e in skill.get("effects", []):
-					if int(e.code) == 21 and (transfer_debuffs().has(int(e.dataId)) or SHARE_BUFFS.has(int(e.dataId))) and logic._float("yunshang_clone_state") < float(e.value1):
-						state_copy(logic, u, t, int(e.dataId))
+	if int(d.key) == 12 and dmg:
+		var tq_clone := XTianqiLedger.uncap_actions_on() and T826_YISHEN_ONCE
+		if (int(d.clone_round) != round) if tq_clone else (awake(u) or int(d.clone_round) != round):
+			var clones := 1 if tq_clone else (2 if awake(u) else 1)
+			var mult := (1.0 if awake(u) else 0.5) if tq_clone else 1.0
+			d.clone_round = round
+			var foes: Array = logic.enemies if u is XActor else logic.actors
+			if tq_clone:
+				XTianqiLedger.push_recast(logic)  # T826（D463）：一身两世复演不再触发再动／再释放等别的联动
+			for n in clones:
+				for h in frame.hits:
+					var t = h.target if h.target.is_alive() else (logic.alive(foes)[0] if not logic.alive(foes).is_empty() else null)
+					if t == null:
+						continue
+					var dmg_val: float = floorf(float(h.value) * mult) if tq_clone else float(h.value)
+					logs.append_array(derived(logic, u, t, id, {"damage": dmg_val}))
+					if not tq_clone:
+						for e in skill.get("effects", []):
+							if int(e.code) == 21 and (transfer_debuffs().has(int(e.dataId)) or SHARE_BUFFS.has(int(e.dataId))) and logic._float("yunshang_clone_state") < float(e.value1):
+								state_copy(logic, u, t, int(e.dataId))
+			if tq_clone:
+				XTianqiLedger.pop_recast(logic)
 	if int(d.ghost) > 0 and not (not XBattleLogic.is_item(skill) and id in [GIFT, STORE]):
 		d.ghost = int(d.ghost) - 1
 		d.ghost_done = int(d.ghost_done) + 1
@@ -1496,7 +1509,10 @@ static func ai_profile(a, rec: Dictionary) -> Dictionary:
 		var logic = XAlienBattle.active_logic()
 		var active: bool = _ai_awake(a) and not (id == GATHER and logic != null and _ai_gather(logic, a) == a)
 		if int(d.key) == 12:
-			mult *= 3.0 if active else (1.0 if int(d.clone_round) == round else 2.0)
+			if XTianqiLedger.uncap_actions_on():
+				mult *= 1.0 if int(d.clone_round) == round else (2.0 if active else 1.5)
+			else:
+				mult *= 3.0 if active else (1.0 if int(d.clone_round) == round else 2.0)
 		if int(d.key) == 13 and active:
 			mult *= 2.0
 	p.multiplier = mult

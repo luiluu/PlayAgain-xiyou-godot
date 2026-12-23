@@ -510,7 +510,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 	if live.add != 0.0:  # 期四 live 增伤归池（T185 样板、T187 铺开，POOL_LIVE）：确认阶段「结果 ×k」归池改成 ＋add% 进③
 		frame.finalAdd = float(frame.finalAdd) + float(live.add)
 	frame.criticalAdd = float(frame.criticalAdd) + float(live.get("crit", 0.0))  # T205：live 暴击专属段进④（爆伤池）
-	if ctx_tq and (XTianqiLedger.CAP_NINE or XTianqiLedger.SPLIT_CAPS) and b is XEnemy:  # 伤害加成总账：九线分池（T530 SPLIT_CAPS）＋旧九线合用封顶（CAP_NINE，留给 N13 拆）
+	if ctx_tq and (XTianqiLedger.CAP_NINE or XTianqiLedger.SPLIT_CAPS or XTianqiLedger.SECRET_CAP) and b is XEnemy:  # 伤害加成总账：九线分池（T530 SPLIT_CAPS）＋秘籍格每本封顶（SECRET_CAP）＋旧九线合用封顶（CAP_NINE，T687 起默认关）
 		XTianqiLedger.apply_nine_cap(item, a, frame, cache, {"race": XTianqiLedger.hook_bonus(report.trace, "race-blessings"), "orb": XTianqiLedger.hook_bonus(report.trace, "orb-sets"), "suit": suit_add, "live": live.nine, "live_books": live.get("books", {})})
 	if ctx_tq:
 		frame.finalAdd = float(frame.finalAdd) + XTianqiBrandRealm.final_add(a, b, dmg_type)  # T676（3B 劫火）：HP<30% 伤害 +10% 进终伤池，增量记境支（西游档／关开关恒 0）

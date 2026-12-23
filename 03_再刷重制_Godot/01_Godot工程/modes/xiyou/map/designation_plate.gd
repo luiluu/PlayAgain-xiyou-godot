@@ -42,15 +42,36 @@ func place(shift: float) -> void:
 	position = Vector2(-W / 2.0, -shift - offset_y() - H)
 
 
+static func _flow_style_of(d_name: String, s: XState) -> String:
+	var st := XHonghuangTitles.flow_style(d_name)
+	if st != "":
+		return st
+	return XTianqiTitles.flow_style(d_name, s)
+
+
+static func _flow_color(style: String, i: int, n: int, t: float) -> Color:
+	if style == XTianqiTitles.FLOW_ZHENGDAO:
+		return XTianqiTitles.flow_color(style, i, n, t)
+	return XHonghuangTitles.flow_color(style, i, n, t)
+
+
+static func _flow_outline(style: String, t: float):
+	if style == XTianqiTitles.FLOW_ZHENGDAO:
+		return XTianqiTitles.flow_outline(style, t)
+	return XHonghuangTitles.flow_outline(style, t)
+
+
 func refresh(s: XState) -> void:
 	var d := s.designation if s != null else {}
-	var sig := "%s|%s|%s|%s|%s|%s|%s|%s" % [XUiSkin.on(), s.actor_name if s != null else "", d.get("name", ""), d.get("icon", 0), d.get("color", ""),
-		XHonghuangTitles.ENABLED, XGraphics.fx_on(), XHonghuangTitles.worn_ok(s)]
+	var d_name := str(d.get("name", ""))
+	var flow := _flow_style_of(d_name, s)
+	var sig := "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [XUiSkin.on(), s.actor_name if s != null else "", d_name, d.get("icon", 0), d.get("color", ""),
+		XHonghuangTitles.ENABLED, XTianqiTitles.ENABLED, flow, XGraphics.fx_on(), XHonghuangTitles.worn_ok(s)]
 	if sig != _sig:
 		_sig = sig
 		queue_redraw()
-	elif XHonghuangTitles.flow_style(str(d.get("name", ""))) != "" and XGraphics.fx_on():
-		queue_redraw()  # T493 流光称号：画面特效开着才每帧重画，关着停在一帧
+	elif flow != "" and XGraphics.fx_on():
+		queue_redraw()  # T493／T845 流光称号：画面特效开着才每帧重画，关着停在一帧
 
 
 ## T493 流光的时间（画面特效关着时停在 0）
@@ -65,7 +86,7 @@ func _paint(c: XMVCanvas) -> void:
 	var d := s.designation if XHonghuangTitles.worn_ok(s) else {}  # T493 返修 P1-1：没兑换记号的 52／53 不显示
 	var col := Color.from_string(str(d.get("color", "#ffffff")), Color.WHITE)
 	var d_name := str(d.get("name", ""))
-	var flow := XHonghuangTitles.flow_style(d_name)
+	var flow := _flow_style_of(d_name, s)
 	if XUiSkin.on():
 		# 新界面：称号（标题字体）＋名字（正文字体），不再垫底框（T095，Kyo 11-16「玩家名怎么有个框」）；
 		# 地面颜色深浅都有，字带一圈黑描边保证看得清
@@ -107,20 +128,21 @@ func _outlined(c: XMVCanvas, f: Font, s: String, y: float, col: Color) -> void:
 	c.draw_set_transform(Vector2.ZERO)
 
 
-## T493 流光称号一行：居中、逐字按 XHonghuangTitles.flow_color 上色（时间流动）；描边黑色，洪荒首证换成明暗起伏的暖色光晕
+## T493／T845 流光称号一行：居中、逐字按流光函数上色（时间流动）；描边黑色，洪荒首证／天启证道换成明暗起伏的暖色光晕
 func _flow_line(c: XMVCanvas, f: Font, s: String, y: float, size: int, style: String) -> void:
 	var t := flow_time()
 	var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var sx := minf(1.0, (W - 8.0) / maxf(w, 1.0))
 	var base := y + LINE - (LINE - size * 0.7) / 2.0
-	var ol = XHonghuangTitles.flow_outline(style, t)
+	var ol = _flow_outline(style, t)
 	var outline: Color = ol if ol is Color else PLATE_OUTLINE
+	var ol_size := PLATE_OUTLINE_SIZE + (1 if style == XTianqiTitles.FLOW_ZHENGDAO else 0)
 	c.draw_set_transform(Vector2(roundf((W - w * sx) / 2.0), roundf(base)), 0.0, Vector2(sx, 1.0))
-	c.draw_string_outline(f, Vector2.ZERO, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, PLATE_OUTLINE_SIZE, outline)
+	c.draw_string_outline(f, Vector2.ZERO, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, ol_size, outline)
 	var x := 0.0
 	var n := s.length()
 	for i in range(n):
 		var ch := s.substr(i, 1)
-		XUiSkin.ds(c, f, Vector2(x, 0.0), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, XHonghuangTitles.flow_color(style, i, n, t))
+		XUiSkin.ds(c, f, Vector2(x, 0.0), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, _flow_color(style, i, n, t))
 		x += f.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	c.draw_set_transform(Vector2.ZERO)

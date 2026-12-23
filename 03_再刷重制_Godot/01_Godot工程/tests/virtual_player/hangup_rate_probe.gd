@@ -18,7 +18,8 @@ class DungeonProbeMap:
 		print("DUNGEON_PROBE: 队伍全灭")
 
 var args := {"map": 117, "x": 24, "y": 22, "floor": 21, "diff": "zhengdao", "level": 80, "secs": 480,
-	"fast": false, "trained": false, "tier": "强者", "boost": 1, "seed": 20261212, "event_repeats": 0, "dungeon_tier": 0, "out": ""}
+	"fast": false, "trained": false, "jinran": false, "tier": "强者", "boost": 1, "seed": 20261212,
+	"event_repeats": 0, "event_limit": 180, "dungeon_tier": 0, "out": ""}
 
 
 func _ready() -> void:
@@ -33,7 +34,7 @@ func _ready() -> void:
 
 func _parse() -> void:
 	for a in OS.get_cmdline_user_args():
-		if a in ["--fast", "--trained"]:
+		if a in ["--fast", "--trained", "--jinran"]:
 			args[a.substr(2)] = true
 			continue
 		if not a.begins_with("--") or not a.contains("="):
@@ -56,6 +57,9 @@ func _run() -> void:
 		return
 	seed(int(args.seed))
 	var s := _starting_team()
+	if s == null:
+		_abort("毕业队浸染夹具未能装备本命", kit)
+		return
 	if bool(args.trained):
 		s.map_id = int(args.map)
 		s.x = int(args.x)
@@ -128,7 +132,8 @@ func _run() -> void:
 	var frames := Engine.get_physics_frames() - f0
 	var done := won
 	var out := {"map": args.map, "floor": args.floor, "diff": args.diff, "level": args.level, "tier": args.tier, "boost": args.boost, "trained": args.trained,
-		"fast": args.fast, "seed": args.seed, "start_msg": why, "game_secs": frames / 60.0, "wall_secs": (Time.get_ticks_msec() - t0) / 1000.0,
+		"fast": args.fast, "jinran": args.jinran, "team": s.battle_members().map(func(a): return a.display_name()),
+		"seed": args.seed, "start_msg": why, "game_secs": frames / 60.0, "wall_secs": (Time.get_ticks_msec() - t0) / 1000.0,
 		"battles_started": battles, "battles_done": done, "battle_secs_avg": (b_frames / 60.0 / maxi(done, 1)),
 		"per_hour": done * 3600.0 / maxf(frames / 60.0, 1.0), "stopped": stopped, "test_mode": XTestMode.enabled(),
 		"visited_cells": visited.size(), "dead": s.members().filter(func(a): return a.is_dead()).map(func(a): return a.display_name())}
@@ -139,9 +144,14 @@ func _starting_team() -> XState:
 	if bool(args.trained):
 		var bench := T606.new()
 		bench.gear_floor = 35
-		bench.keep_seals = false
+		bench.keep_seals = bool(args.jinran)
 		var team: Dictionary = bench._teams("D")[0]
 		var state: XState = bench._build_state("D", str(args.diff), team, 35, int(args.level), "war", int(args.seed)).state
+		if bool(args.jinran):
+			bench._install(state, "installed", 4)
+			if bench.failed:
+				bench.free()
+				return null
 		bench.free()
 		return state
 	var lineup := XTier.ids(str(args.tier)).filter(func(id): return not XImportedBalance.is_disabled_actor(id) and not XActorModules.IDS.has(id)).slice(0, 5)
@@ -163,17 +173,29 @@ func _measure_28_event(map: XMapScene, kit: Kit) -> void:
 		push_error("仅支持 28 层乌尔奇奥拉的重复开战页")
 		get_tree().quit(2)
 		return
-	XConfig.set_flag("codexBattleAutoDefault", true)
+	XBattleScene.force_auto = true
 	var attempts := []
-	for _i in range(int(args.event_repeats)):
+	for i in range(int(args.event_repeats)):
 		var before := Engine.get_physics_frames()
 		var tick := Time.get_ticks_msec()
+		print("EVENT_BATTLE start=%d troop=%d" % [i + 1, int(battle[0].parameters[1])])
+		var deadline := get_tree().create_timer(float(args.event_limit), true, false, true)
+		var stop := func():
+			for child in map.ui.get_children():
+				if child is XBattleScene:
+					print("EVENT_BATTLE timeout turn=%d over=%s enemies=%s" % [child.logic.turn, child.logic.is_over(),
+						child.logic.enemies.map(func(e): return [e.hp, e.mhp])])
+			_abort("重复事件战 %d 秒内未完成" % int(args.event_limit), kit)
+		deadline.timeout.connect(stop)
 		var result := await map.start_battle(int(battle[0].parameters[1]), false, true)
+		deadline.timeout.disconnect(stop)
 		attempts.append({"won": result == 0, "game_secs": (Engine.get_physics_frames() - before) / 60.0,
 			"wall_secs": (Time.get_ticks_msec() - tick) / 1000.0})
+		print("EVENT_BATTLE result=", attempts[-1])
 		if result != 0:
 			break
 	_write({"floor": 28, "diff": args.diff, "level": args.level, "tier": args.tier, "boost": args.boost, "trained": args.trained,
+		"jinran": args.jinran, "team": XState.current.battle_members().map(func(a): return a.display_name()),
 		"seed": args.seed, "event": event.name, "attempts": attempts, "test_mode": XTestMode.enabled()}, kit)
 
 

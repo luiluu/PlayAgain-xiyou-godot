@@ -270,7 +270,7 @@ static func reroll_pool(rec: Dictionary, pool = null) -> Array:
 	var out := []
 	for r in (pool if pool is Array else drop_pool()):
 		var other := XDB.rec("Weapons" if int(r[0]) == 2 else "Armors", int(r[1]))
-		if _reroll_ok(int(r[0]), other) and drop_group(other) == want and not XTianqiDrop.rare_gear(int(r[0]), int(r[1])):  # T099：低档稀有装备不当替补
+		if _reroll_ok(int(r[0]), other) and drop_group(other) == want and not XTianqiDrop.is_pool_rare(int(r[0]), int(r[1])):  # T099／T830-C2：稀有件不当替补
 			out.append(r)
 	return out
 
@@ -279,11 +279,14 @@ static func reroll_pool(rec: Dictionary, pool = null) -> Array:
 static func reroll_drops(drops: Array, roll: Callable, pool = null) -> Array:
 	if not CLEAN_DELETED or not on():
 		return drops
+	var cut := XTianqiDrop.reroll_cut_raw()
 	var out := []
 	for d in drops:
 		if int(d.get("kind", 0)) != 3 or not deleted_armor(int(d.id)):
 			out.append(d)
 			continue
+		if cut > 0.0 and d.has("raw") and float(d.raw) < cut - 1e-12:
+			continue  # T830-C2：raw < 0.003 的删除栏位防具直接过滤不掉
 		var cands := reroll_pool(XDB.rec("Armors", int(d.id)), pool)
 		if cands.is_empty():
 			continue
@@ -1489,7 +1492,7 @@ static func elem_amp_view(item):
 	var src_note := str(item.get("note", ""))
 	var fin := armor_final_on() and kind == "armor" and sp.get("final") is Dictionary and plain_armor(item)
 	if fin:
-		sp = sp.final  # T532 终态：防具单件重排（ARMOR_FINAL，默认关，待 Kyo 定）
+		sp = sp.final  # T532 终态：防具单件重排（ARMOR_FINAL；T838 D468 起默认开，单件 1%～3%）
 	var amp: Dictionary = sp.get("amp", {})
 	var ckey := "%s:%d%s" % [kind, base_id, ":f" if fin else ""]
 	var c = _elem_amp_views.get(ckey)
@@ -1512,8 +1515,9 @@ static func elem_amp_view(item):
 ## false＝回退到 T451（各件全额相加）。西游档恒不生效（elem_amp_on 守 XTianqi.active）。
 static var ARMOR_ELEM_CAP := true
 ## 开关（T532 终态）：true＝防具单件改读 armors.<id>.final（重排后单件数，满穿合计入额）；false＝照 T451 单件 5～20%。
-## 改的是 Kyo 事项 50 亲定的数，Kyo 点头前默认关（协调 11-27 批）。
-static var ARMOR_FINAL := false
+## T838（D468，Kyo 12-17 事项 73／94 已定）：默认开启，单件 1%～3%。
+## 视图层换算，存档里不存这个数：旧档读档即按新表，不删词条；合计上限 armor_cap 照旧兜底。
+static var ARMOR_FINAL := true
 ## 进合计上限的防具栏（副手～戒指，etype 2～10）；法宝（13，系别法宝线）、坐骑（16）、神器（17，成长神器线）不进
 const ARMOR_CAP_ETYPES := [2, 3, 4, 5, 6, 7, 8, 9, 10]
 

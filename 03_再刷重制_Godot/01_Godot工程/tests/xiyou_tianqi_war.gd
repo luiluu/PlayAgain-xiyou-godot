@@ -61,6 +61,7 @@ func _ids(tier: String) -> Array:
 func _state(tough := 0.0, line := "") -> XState:
 	var lineup := _ids(XTier.WEAK).slice(0, 5)
 	var s := XTianqi.start_new_game(3, "jianxian", lineup)
+	s.orb_seed = 1222  # T839 浸染默认开：入队按存档种子掷本命词条，先固定再入队
 	XTianqi.take_pending()
 	for id in lineup:
 		XTianqi._joining = true

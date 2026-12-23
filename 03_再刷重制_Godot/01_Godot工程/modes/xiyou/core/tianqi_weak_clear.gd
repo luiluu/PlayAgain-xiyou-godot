@@ -141,9 +141,9 @@ static func finish(host, s: XState, r: int) -> bool:
 	return first
 
 
-## 奖励接口（另行标定，现在不给东西）
-static func reward(_s: XState, _diff: String) -> void:
-	pass
+## 奖励接口（T845：全弱者通关奖励为纯展示称号，不加数值）
+static func reward(s: XState, _diff: String) -> void:
+	XTianqiTitles.on_weak_clear(s)
 
 
 ## 这份存档在某档（默认本档）有没有全弱者通关资格

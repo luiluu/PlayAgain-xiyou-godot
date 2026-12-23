@@ -603,20 +603,37 @@ static func _with_stat_spans_legacy(r: Dictionary) -> Dictionary:
 	return out
 
 
+## 圣诞装备的随机词条按实例已掷中的原件备注认，含「碎空霸体」等没有通用前缀的词条。
+static func _xmas_affix_texts(item: Dictionary) -> Dictionary:
+	var texts := {}
+	if not XXmas.is_xiyou_save(XState.current) or not XXmas.is_xmas_gear(item):
+		return texts
+	for affix in item.get("affixIds", []):
+		var rec := XDB.rec(str(affix.table), int(affix.id))
+		for line in XCharacterHelp._note_rows(str(rec.get("note", ""))):
+			texts[_xmas_affix_text_key(XHelpCard.gear_text(XHelpCard._p43_tidy(str(line))))] = true
+	return texts
+
+
+static func _xmas_affix_text_key(line: String) -> String:
+	return XHelpCard._plain41(line.replace(XHelpCard.UNIQUE_MARK, ""))
+
+
 ## 收口批（CORE_V2）：装备说明按样稿分节——自带（「名：数」的基础属性）、词条（特效／效果／成长／异化等）、套装、说明（其余）。
 ## rows 是 help_rows 的结果。CORE_V2 关时原样一节无标题（同旧）。
-static func help_sections(rows: Array) -> Array:
+static func help_sections(rows: Array, item := {}) -> Array:
 	if not XUiSkin.CORE_V2:
 		return [{"title": "", "rows": rows}]
 	var base_re := RegEx.create_from_string("^[^：:，。]{1,10}[：:]\\s*[+\\-]?\\d[\\d.,%％]*(?:\\s|　|$)|^[^：:，。\\s]{2,8}[+\\-]\\d[\\d.%％]*$")
 	var affix_re := RegEx.create_from_string("^(?:特效|效果|词条|成长|异化|吸取|专武|被动|◆|●|★|【)")
 	var set_re := RegEx.create_from_string("套装|^\\d\\s*件[：:]|\\(\\d/\\d\\)|（\\d/\\d）")
+	var xmas_affixes := _xmas_affix_texts(item)
 	var buckets := {"自带": [], "词条": [], "套装": [], "说明": []}
 	for r in rows:
 		var t := str(r.get("text", ""))
 		if set_re.search(t) != null:
 			buckets["套装"].append(r)
-		elif affix_re.search(t) != null:
+		elif affix_re.search(t) != null or (not xmas_affixes.is_empty() and xmas_affixes.has(_xmas_affix_text_key(t))):
 			buckets["词条"].append(r)
 		elif RegEx.create_from_string(XTianqiGemPower.NAME + "\\d+%").search(t) != null:   # T164：宝石光耀度行（含宝石名行）留「说明」，不被 base_re 吸进「自带」
 			buckets["说明"].append(r)

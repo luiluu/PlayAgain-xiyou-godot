@@ -114,13 +114,19 @@ func _run() -> void:
 	XTianqiSixDim.ENABLED = false
 	var fx_prev := XTianqiElements.ENABLED
 	var notes_prev := XTianqiActorNotes.ENABLED
+	var jinran_prev := XTianqiJinran.ENABLED
+	var staff_prev := XGojo.STAFF
 	XTianqiElements.ENABLED = false  # T482：元素效果开着时旧窗口多一行「角色属性」，这条只比六维开关，所以关着元素效果比
 	XTianqiActorNotes.ENABLED = false  # T556：天启篇全员备注开着时旧窗口多出统一备注，这条只比六维开关，所以关着备注比
+	XTianqiJinran.ENABLED = false  # 同一项对照隔离人物图鉴的本命法宝行
+	XGojo.STAFF = false  # T838：启封五条悟的「武器掌握」多列法杖（西游档没有），这条只比六维开关，所以关着比
 	var hide_prev: Array = XSkinBookPage.HIDE_ARMOR_TYPES
 	XSkinBookPage.HIDE_ARMOR_TYPES = []  # T571：天启篇不列防具「矢」，同上理由关着比
 	var off := XActorBook.status_ops(180, func(s, size): return XActorBook.js_width(s, size))
 	XTianqiElements.ENABLED = fx_prev
 	XTianqiActorNotes.ENABLED = notes_prev
+	XTianqiJinran.ENABLED = jinran_prev
+	XGojo.STAFF = staff_prev
 	XSkinBookPage.HIDE_ARMOR_TYPES = hide_prev
 	_check("book_disabled_equals_legacy", off == legacy)
 	XTianqiSixDim.ENABLED = true

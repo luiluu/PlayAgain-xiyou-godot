@@ -88,6 +88,7 @@ func _tianqi_state() -> XState:
 	XTianqiWeakAffix.test_entries["w21"] = e
 	var lineup := [MARSHA, 23, 3, 1, 2]
 	var s := XTianqi.start_new_game(3, "jianxian", lineup)
+	s.orb_seed = 1222  # 合批 qifeng-1222a：两场要掷出同一件本命法宝（T839 浸染默认开），存档种子固定才好比
 	XTianqi.take_pending()
 	for id in lineup:
 		XTianqi._joining = true

@@ -160,8 +160,9 @@ func _state_and_fight(team: Array) -> void:
 	c2.wine = false
 	var s2: XState = c2._state(team, {})
 	_check("state.no_wine_flag", not XTianqiMoney.money(s2).get("scale", {}).get("goods", []).has("wine"))
-	var normal: Dictionary = c._fight(c._state(team, {}), 1, false)
-	var immune: Dictionary = c._fight(c._state(team, {}), 1, true)
+	# T826 清掉 150 桐人本体 100% 再动漏网后，单回合里 1 敌标尺会被同群另两只非木桩分走目标；改用 3 木桩敌群使首回合全部出手打在木桩上
+	var normal: Dictionary = c._fight(c._state(team, {}), 3, false)
+	var immune: Dictionary = c._fight(c._state(team, {}), 3, true)
 	_check("fight.has_damage", (normal.per_turn as Array).size() == 1 and float(normal.per_turn[0]) > 0.0, normal.per_turn)
 	_check("fight.no_crit_dummy_lower", float(immune.per_turn[0]) < float(normal.per_turn[0]), [immune.per_turn, normal.per_turn])
 	_check("fight.hits_recorded", not (normal.hits as Array).is_empty())
@@ -184,7 +185,9 @@ func _zhengdao_team() -> void:
 	var nw: XState = C.build_state(team, {}, 3, 10, 0, 1, 0.0, false, "zhengdao")
 	_check("zhengdao.state_keeps_team", (ids.call(nw) as Array) == team, ids.call(nw))
 	_check("zhengdao.flag_difficulty", str(nw.flags["tianqi"]["difficulty"]) == "zhengdao")
-	var g: Dictionary = C.floor_gears(team, [3], 3, 1, 20261121, func(_f): return 10, "zhengdao")
+	# 合批 qifeng-1222a：每层 1 场改 8 场。1 场只掷十几件，本来就常有人空手（40 颗种子里旧规则 5 次、T833 后 8 次），
+	# 原断言靠固定种子碰巧成立，T833 改成先抽部位后随机结果换了就红；8 场时 40 颗种子没有人空手、每人至少 2 件
+	var g: Dictionary = C.floor_gears(team, [3], 3, 8, 20261121, func(_f): return 10, "zhengdao")
 	_check("zhengdao.floor_gears_has_floor", g.has(3), g.keys())
 	var all_have := g.has(3)
 	if all_have:

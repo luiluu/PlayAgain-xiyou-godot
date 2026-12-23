@@ -295,7 +295,7 @@ static func card_data(rec: Dictionary) -> Dictionary:
 		var overlay := XTianqiJinranArt.overlay(rec, s)
 		if overlay != null:
 			d.icon_overlay = overlay
-		d.sections = XSkinTemplatePage.help_sections(XSkinTemplatePage.help_rows(XHelpCard.detail_rows(rec, 300.0)))
+		d.sections = XSkinTemplatePage.help_sections(XSkinTemplatePage.help_rows(XHelpCard.detail_rows(rec, 300.0)), rec)
 		XTianqiSkinShow.dress_card(rec, d)   # 天启篇七印装备（3A，#82）：印、类别、真印、成色
 		return d
 	var fx := effect_lines(rec)

@@ -235,10 +235,10 @@ static func tq_ops(item: Dictionary, a, b) -> Array:
 	return [{"op": "mul", "field": "finalMultiplier", "value": m}] if m != 1.0 else []
 
 
-## 天启篇 actionPlusSet：四臂、星空再动 10%（不再固定行动 2 次）
+## 天启篇 actionPlusSet：四臂、星空再动降到 5%（T826 D463；不再固定行动 2 次）
 static func action_plus_set(a, rates: Array) -> void:
 	if own(a) and _tq() and a.skill_ids.has(GROWTH) and int(STAGES[stage(a)].actions) > 1:
-		rates.append(0.1)
+		rates.append(0.05 if XTianqiLedger.uncap_actions_on() else 0.1)
 
 
 ## makeActionTimes 包装：形态每回合行动次数（没学 10269 为 1）

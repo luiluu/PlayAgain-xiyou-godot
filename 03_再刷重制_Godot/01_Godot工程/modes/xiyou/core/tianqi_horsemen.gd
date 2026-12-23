@@ -72,6 +72,12 @@ const MODE_LINES := {"survival": ["war", "famine", "plague", "death"], "shadow":
 static var _pending_mode := "body"
 ## 正在打的骑士战（BattleLogic）；挂钩先看它，没有就原样返回
 static var _logic_ref: WeakRef = null
+## 最近一场 36 层骑士本体战是否达成无伤胜利（T845，供测试与结算读取）
+static var _last_body_no_damage := false
+
+
+static func last_body_no_damage() -> bool:
+	return _last_body_no_damage
 
 
 # ---- 数据 ----
@@ -444,9 +450,18 @@ static func survived(logic) -> bool:
 
 ## 开战（BattleLogic.setup 末尾）：本线终焉与开场的援军、小怪
 static func start(logic) -> void:
+	_last_body_no_damage = false
 	if not active(logic):
 		return
 	var f := fight(logic)
+	f["no_damage"] = true
+	f["enemy_hit_pending"] = false
+	var snap := {}
+	for a in doom_people(logic):
+		snap[a] = float(a.hp)
+		if a.is_dead():
+			f["no_damage"] = false
+	f["hp_snap"] = snap
 	match str(f.line):
 		"war":
 			_reinforce(logic, f)
@@ -465,12 +480,38 @@ static func start(logic) -> void:
 static func end(logic) -> void:
 	if logic != null and logic.has_meta(META):
 		var f := fight(logic)
+		var won_body: bool = str(f.get("mode", "")) == "body" and f.get("knight") != null and (f.knight as XEnemy).is_dead() and not logic.alive(logic.actors).is_empty()
+		var no_dmg: bool = won_body and bool(f.get("no_damage", false)) and _actors_unharmed(logic, f)
+		_last_body_no_damage = no_dmg
+		if no_dmg:
+			XTianqiTitles.on_knight_no_damage(logic.state)
 		logic.remove_meta(META)
 		for a in logic.actors:
 			if a is XBattler:
 				a.param_mark_dirty()
 		f.clear()
 	_logic_ref = null
+
+
+static func _actors_unharmed(logic, f: Dictionary) -> bool:
+	var snap: Dictionary = f.get("hp_snap", {})
+	for a in doom_people(logic):
+		if a.is_dead():
+			return false
+		if snap.has(a) and float(a.hp) < float(snap[a]):
+			return false
+	return true
+
+
+static func _refresh_hp_snap(logic, f: Dictionary, check_enemy_loss: bool) -> void:
+	var snap: Dictionary = f.get("hp_snap", {})
+	for a in doom_people(logic):
+		if a.is_dead():
+			f["no_damage"] = false
+		elif check_enemy_loss and snap.has(a) and float(a.hp) < float(snap[a]):
+			f["no_damage"] = false
+		snap[a] = float(a.hp)
+	f["hp_snap"] = snap
 
 
 # ---- 查询 ----
@@ -635,6 +676,7 @@ static func end_turn(logic) -> Array:
 		_say(f, "终末 %d／%d。" % [int(f.finale), int(knight("death").finale.full)])
 	_zd_regen(logic, f, logs)
 	_check_kills(logic, f)
+	_refresh_hp_snap(logic, f, true)
 	if str(f.mode) == "survival" and not bool(f.survived) and int(logic.turn) >= int(data().survival.survive_turns) and not _alive_actors(logic).is_empty():
 		_survive(logic, f)
 	_flush_params(logic)
@@ -1388,7 +1430,11 @@ static func _strike(logic, u, t, skill: Dictionary, base: float, critical: bool)
 			val = 0.0
 		else:
 			val = floorf(raw * er)
-	return logic.horseman_strike(u, t, skill, val, critical)
+	var hp_before: float = float(t.hp) if t is XActor else 0.0
+	var hit: Dictionary = logic.horseman_strike(u, t, skill, val, critical)
+	if t is XActor and (float(t.hp) < hp_before or t.is_dead()):
+		f["no_damage"] = false
+	return hit
 
 
 static func _lose_hp(logic, t, n: float, logs: Array, through_shield := false) -> void:
@@ -1400,6 +1446,8 @@ static func _lose_hp(logic, t, n: float, logs: Array, through_shield := false) -
 		t.shield = 0.0
 	t.hp = maxf(0.0, t.hp - v)
 	t.refresh_resources()
+	if t is XActor and (t.hp < before or t.is_dead()) and active(logic):
+		fight(logic)["no_damage"] = false
 	logs.append({"type": "regen", "target": t, "hp": before - t.hp, "views": logic.views([t])})
 	if t.is_dead():
 		logic._die(t)
@@ -1436,6 +1484,9 @@ static func after_action(logic, u) -> Array:
 		_defiance(logic, f, u, int(knight("plague").defiance.get("per_add", 1)))
 	_check_kills(logic, f)
 	_check_phase(logic, f)
+	var enemy_loss := (u is XEnemy) or bool(f.get("enemy_hit_pending", false))
+	f["enemy_hit_pending"] = false
+	_refresh_hp_snap(logic, f, enemy_loss)
 	if str(f.line) == "war" and str(f.mode) == "survival" and not bool(f.survived):
 		var full := int(data().survival.war_spark_full)
 		if int(f.sparks) >= full:
@@ -1454,6 +1505,8 @@ static func hp_damage(logic, u, t, value: float) -> float:
 	if not active(logic):
 		return value
 	var f := fight(logic)
+	if value > 0.0 and t is XActor and not (u is XActor):
+		f["enemy_hit_pending"] = true
 	if value > 0.0 and str(f.mode) == "survival" and is_same(t, f.knight):
 		return minf(value, maxf(0.0, float(t.hp) - 1.0))  # 生存战：骑士生命锁住，打不完
 	if value < 0.0 and t is XActor:

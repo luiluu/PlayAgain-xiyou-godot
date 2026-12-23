@@ -137,6 +137,7 @@ func _pick_states() -> void:
 
 func _run() -> void:
 	XMessageBox.auto = true
+	XTianqiJinran.ENABLED = false  # T839 浸染默认开：器灵「吞咽」会吞掉开场头几次控制，这里量的是自然命中率
 	seed(20261120)
 	XTianqiSixDim.ENABLED = true
 	_pick_states()

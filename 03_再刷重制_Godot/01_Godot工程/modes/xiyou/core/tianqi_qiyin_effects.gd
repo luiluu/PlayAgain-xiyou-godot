@@ -183,20 +183,47 @@ static func gear_effects(a) -> Array:
 		match str(m.get("kind", "")):
 			"weapon":
 				var sc := XTianqiQiyinGear.school(str(m.seal))
+				var zg_mark := str(m.seal) == "hong" and str(m.get("key", "")) == ZHIGE_KEY  # T838：止戈不吃红印攻次、每段增伤 1%
 				for fx in sc.get("mark", []):
-					out.append(_tag(fx, "mark:" + str(m.seal)))
+					var f2: Dictionary = zhige_fx(fx) if zg_mark else fx
+					if not f2.is_empty():
+						out.append(_tag(f2, "mark:" + str(m.seal)))
 				if bool(m.get("true_seal", false)):
 					for fx in sc.get("true_extra", []):
 						out.append(_tag(fx, "true:" + str(m.seal)))
 				var key := str(m.get("unique", "")) if str(m.seal) == "mo" else str(m.get("key", ""))
 				for fx in XTianqiQiyinGear.weapon(key).get("effects", []):
 					if str(fx.get("code", "")) != "random_unique":
-						out.append(_tag(fx, "unique:" + key))
+						out.append(_tag(zhige_fx(fx) if key == ZHIGE_KEY else fx, "unique:" + key))  # D481：不立文字刻的止戈也按改过的补 1 段
 			"engrave":
 				for fx in XTianqiQiyinGear.weapon(str(m.get("key", ""))).get("effects", []):
 					if str(fx.get("code", "")) != "random_unique":
 						out.append(_tag(fx, "engrave:" + str(m.key)))
 	return out
+
+
+## T838（D469，Kyo 12-17 事项 73；T687 二次复量第 2 件）：止戈收回。固有「每 10 段补全体 5 段」改补 1 段；红印「攻击次数 +1」止戈不吃；
+## 红印「同一次行动每多一段 +5%」在止戈上 +1%。红印其余武器（开山斧等）不动；不立文字刻入的止戈同样补 1 段（D481，Kyo 12-22）。false＝回退（说明读档时按开关重写，XTianqiQiyinEquip.refresh_zhige）
+static var ZHIGE_T838 := true
+const ZHIGE_KEY := "zhige"
+const ZHIGE_T838_FX := {
+	"hit_count_burst": {"bonus_hits": 1, "text": "本场每累计打出 10 段，下一次行动对敌方全体各补 1 段"},
+	"extra_hits": null,
+	"combo_hit_ramp_pct": {"value": 1, "text": "同一次行动里每多打一段，后面的段伤害 +1%"},
+}
+
+
+## 止戈身上的一条效果（红印印记或固有）按 T838 改过的副本；{} ＝这一条不算。开关关着、不在表里的原样返回
+static func zhige_fx(fx: Dictionary) -> Dictionary:
+	var code := str(fx.get("code", ""))
+	if not ZHIGE_T838 or not ZHIGE_T838_FX.has(code):
+		return fx
+	var o = ZHIGE_T838_FX[code]
+	if o == null:
+		return {}
+	var d := fx.duplicate(true)
+	d.merge(o, true)
+	return d
 
 
 static func artifact_key(a) -> String:
@@ -459,7 +486,7 @@ static func begin_action(logic, u, skill: Dictionary) -> void:
 			var low = _lowest(logic.actors)
 			if low != null:
 				low.add_shield(cost)
-	if bool(un.double_armed) and not u.is_attack(skill):
+	if bool(un.double_armed) and not u.is_attack(skill) and not (XTianqiLedger.uncap_actions_on() and bool(XTianqiSkills.spec(int(skill.get("id", 0))).get("no_recast", false))):  # T826 R2：不参与再释放的招不用掉这次机会
 		un.double_armed = false
 		f.double = true
 
@@ -530,6 +557,8 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 	fu_mark(logic, u, t, r)
 	if not _active(logic) or u == null or t == null:
 		return
+	if XTianqiLedger.is_recast(logic):
+		return  # T826 R1：再释放窗口不触发七印击杀记录、疫／判决／落星／处决等追加钩子
 	var st := _store(logic)
 	var f: Dictionary = st.act
 	var hit := not bool(r.get("missed", false)) and not bool(r.get("evaded", false))
@@ -698,11 +727,17 @@ static func end_action(logic, u, skill) -> Array:
 			var t = f.targets[0] if f.targets[0].is_alive() else _random_enemy(logic)
 			if t != null and XTianqiLedger.take_derived(logic, u, "qiyin.single_skill_repeat"):
 				logs.append_array(_derived(logic, u, skill, t, float(rep.dmg_pct) / 100.0))  # derived:qiyin.single_skill_repeat
-	# 震印 5 件：这个技能再放一次（不付费）。属「再释放」：占回合预算（和击倒再动、词条再释放共用每回合多 1 次，期三）
-	if bool(f.double) and u.is_alive() and XTianqiLedger.take_extra(logic, u, "qiyin.double", true):
-		for t in f.targets:
-			if t.is_alive():
-				logs.append_array(_derived(logic, u, skill, t, 1.0))  # recast:qiyin.double
+	# 震印 5 件：这个技能再放一次（不付费；T826 保留每 3 回合本身不动，走再释放保护：不触发再动／再释放／冷却推进）
+	# T826 R2：照首放计划重放（段数、目标、序列、变招后的 skill 都和首放一致）；词条模块关着没有计划时退回逐个目标打一下
+	var plan := XTianqiAffixBattle.recast_plan(logic, u) if bool(f.double) and XTianqiLedger.uncap_actions_on() else {}
+	var empty_cast: bool = plan.has("kamado") and (plan.kamado as Dictionary).is_empty()
+	if bool(f.double) and u.is_alive() and not empty_cast and XTianqiLedger.take_extra(logic, u, "qiyin.double", true):
+		if not plan.is_empty():
+			logs.append_array(XTianqiAffixBattle.replay_skill(logic, u, plan.skill, plan))
+		else:
+			for t in f.targets:
+				if t.is_alive():
+					logs.append_array(_derived(logic, u, skill, t, 1.0))  # recast:qiyin.double
 	st.depth = int(st.depth) - 1
 	# 击倒后再行动一次（红印 5 件、灰真印、夺和大刀；同名只算一条，每回合 per_turn 次）
 	if not f.killed.is_empty():
@@ -792,6 +827,8 @@ static func fu_clear(logic) -> void:
 
 ## 追加出手前：窗口开着且出手的是这次行动者，返回此刻还活着的敌人，并开始记这次出手的致命一击（fu_mark）；否则空。只读，不取随机数
 static func fu_snap(logic, u) -> Array:
+	if XTianqiLedger.is_recast(logic):
+		return []
 	var fu := _fu(logic)
 	if fu.is_empty() or not is_same(fu.u, u):
 		return []
@@ -802,6 +839,8 @@ static func fu_snap(logic, u) -> Array:
 ## 每次 apply 之后（after_apply 开头，七印没开也跑）：窗口在记、出手的是行动者本人、打的是敌人，这一击之后目标倒了或 0 血挂 IMMORTAL，记成致命一击。
 ## 反击阶段（敌人出手、反伤打敌人）出手的不是行动者，不记；连命同步倒下的没挨这一击，不记
 static func fu_mark(logic, u, t, r: Dictionary) -> void:
+	if XTianqiLedger.is_recast(logic):
+		return
 	var fu := _fu(logic)
 	if fu.is_empty() or not bool(fu.watch) or not is_same(fu.u, u) or not (t is XEnemy):
 		return
@@ -813,6 +852,8 @@ static func fu_mark(logic, u, t, r: Dictionary) -> void:
 
 ## 追加出手后：fu_snap 时活着、这次出手里挨过行动者的致命一击、现在真倒下的，记给行动者（序列追加招在序列跑完后调，IMMORTAL 已解除）
 static func fu_note(logic, u, before: Array) -> void:
+	if XTianqiLedger.is_recast(logic):
+		return
 	var fu := _fu(logic)
 	if fu.is_empty() or not is_same(fu.u, u):
 		return

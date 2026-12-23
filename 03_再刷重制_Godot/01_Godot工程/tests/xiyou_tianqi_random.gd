@@ -4,6 +4,8 @@ extends Node
 ## 老档原文（背包、身上、仓库都有装备；一件带旧号、一对同 instanceId 的复制品），以及当时读档补出来的号和各入口掷出的序列。
 ## 本专项把那份存档原文写进存档位、真读档（XSave.load_slot），逐件比补出来的号、逐个比各入口的结果；门面和 XTianqi 的同名转发各跑一遍。
 ## 另：reload_same（存→读→再取相同）、开关关时回到全局随机、读档补号改由 XTianqiSave.after_load 调（关存档门面开关也照补）。
+## 夹具早于法宝浸染（T839 起默认开）：基线整场关着浸染比，断言照旧是精确相等；_jinran_adds_only 另验浸染开着读同一份老档，
+## 原有装备的号、次序和随机流水一个不变，只在后面多出浸染发的本命。
 ## 重生成夹具（只在搬家前的代码上做过一次，以后不要重生成，否则断言失去意义）：XIYOU_TQ_RANDOM_WRITE=1 跑本场景。
 
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
@@ -276,10 +278,10 @@ func _r2_baselines() -> void:
 		var got = XTianqiMerchant.draw(s_m_rt, spec[0], "武器", spec[1])
 		m_items.append({"id": int(got.id), "kind": str(got.kind), "name": str(got.name),
 			"tq_seed_id": str(got.get("tq_seed_id", "")), "affixes": got.get("tianqi_affixes", [])})
-	var exp_m := [  # T772：词条扩到 1～7 条（传说 5、不朽 6、神话 7），重录
+	var exp_m := [  # T826（D463）：深渊商人不出再动／再释放词条（recast 升传奇稀有仅神话 4 阶），重录
 		{"affixes":[{"extra":{},"grade":"normal","key":"mmp","tier":3},{"extra":{},"grade":"normal","key":"atk","tier":3},{"extra":{},"grade":"fine","key":"mat","tier":3},{"extra":{},"grade":"perfect","key":"mrg","tier":3},{"extra":{},"grade":"normal","key":"hit","tier":3},{"extra":{},"grade":"normal","key":"crit_damage","tier":3}],"id":1431,"kind":"weapon","name":"旧神的契约书","tq_seed_id":"eb9d7179d0ea7fac"},
-		{"affixes":[{"extra":{},"grade":"fine","key":"hit","tier":3},{"extra":{},"grade":"normal","key":"mat","tier":3},{"extra":{},"grade":"normal","key":"agi","tier":3},{"extra":{},"grade":"normal","key":"atk","tier":3},{"extra":{},"grade":"fine","key":"recast","tier":3},{"extra":{},"grade":"fine","key":"first_strike","tier":3}],"id":1579,"kind":"weapon","name":"劈~！","tq_seed_id":"4fb6c9d95f40fa61"},
-		{"affixes":[{"extra":{},"grade":"fine","key":"atk","tier":3},{"extra":{},"grade":"normal","key":"mat","tier":3},{"extra":{},"grade":"normal","key":"hit","tier":3},{"extra":{},"grade":"normal","key":"mrg","tier":3},{"extra":{},"grade":"normal","key":"mmp","tier":3},{"extra":{},"grade":"fine","key":"skill_cost","tier":3}],"id":1432,"kind":"weapon","name":"圣甲虫巨弩","tq_seed_id":"448f521e98956631"},
+		{"affixes":[{"extra":{},"grade":"fine","key":"hit","tier":3},{"extra":{},"grade":"normal","key":"mat","tier":3},{"extra":{},"grade":"normal","key":"agi","tier":3},{"extra":{},"grade":"normal","key":"atk","tier":3},{"extra":{},"grade":"fine","key":"skill_cost","tier":3},{"extra":{},"grade":"fine","key":"first_strike","tier":3}],"id":1579,"kind":"weapon","name":"劈~！","tq_seed_id":"4fb6c9d95f40fa61"},
+		{"affixes":[{"extra":{},"grade":"fine","key":"atk","tier":3},{"extra":{},"grade":"normal","key":"mat","tier":3},{"extra":{},"grade":"normal","key":"hit","tier":3},{"extra":{},"grade":"normal","key":"mrg","tier":3},{"extra":{},"grade":"normal","key":"mmp","tier":3},{"extra":{},"grade":"fine","key":"lifesteal","tier":3}],"id":1432,"kind":"weapon","name":"圣甲虫巨弩","tq_seed_id":"448f521e98956631"},
 	]
 	_check("r2_merchant_items", _norm(m_items) == _norm(exp_m), m_items)
 	Kit.new_game("jianxian", "war", ORB_SEED)
@@ -330,9 +332,36 @@ func _r2_baselines() -> void:
 		and [rng_empty.randi(), rng_empty.randi()] == [rng_empty_ref.randi(), rng_empty_ref.randi()], rng_empty.seed)
 
 
+## 浸染开着读夹具老档：老装备照旧，多出来的都是本命
+func _jinran_adds_only() -> void:
+	var fx = JSON.parse_string(FileAccess.get_file_as_string(FIXTURE))
+	if not fx is Dictionary:
+		return
+	var off := _load_fixture_raw(fx.save)
+	var sig := func(g): return [str(g.get("instanceId", "")), str(g.get("tq_seed_id", ""))]
+	var had: Array = XTianqiRandom.all_gear(off).map(sig)
+	var src_off: Dictionary = (off.flags.tianqi.get("src_n", {}) as Dictionary).duplicate(true)
+	XTianqiJinran.ENABLED = true
+	var s := _load_fixture_raw(fx.save)
+	var all: Array = XTianqiRandom.all_gear(s)
+	var extra := all.filter(func(g): return not had.has(sig.call(g)))
+	var kept: Array = all.map(sig).filter(func(x): return had.has(x))
+	_check("jr_old_gear_same", kept == had, [kept, had])
+	_check("jr_extra_only_benming", not extra.is_empty() and extra.all(func(g): return XTianqiJinran.is_benming(s, g)), extra.map(func(g): return g.get("name", "")))
+	var src: Dictionary = s.flags.tianqi.get("src_n", {})
+	var new_keys: Array = src.keys().filter(func(k): return not src_off.has(k))
+	_check("jr_src_only_jinran", src_off.keys().all(func(k): return _norm(src.get(k)) == _norm(src_off[k]))
+		and new_keys.size() == extra.size() and new_keys.all(func(k): return str(k).begins_with("jinran|")), new_keys)
+	_check("jr_rolls_same", _floats(XTianqiRandom.item_roll(s, s.gear[0], "reforge"), 3) == _floats(XTianqiRandom.item_roll(off, off.gear[0], "reforge"), 3)
+		and _floats(XTianqiRandom.save_roll(s, "alien_attach|3"), 4) == _floats(XTianqiRandom.save_roll(off, "alien_attach|3"), 4))
+	XTianqiJinran.ENABLED = false
+
+
 func _run() -> void:
 	seed(20261114)
 	kit = Kit.new("xiyou_tianqi_random")
+	var jinran_on := XTianqiJinran.ENABLED
+	XTianqiJinran.ENABLED = false
 	if OS.get_environment("XIYOU_TQ_RANDOM_WRITE") == "1":
 		_write_fixture()
 	else:
@@ -340,6 +369,8 @@ func _run() -> void:
 		_reload_same()
 		_switches()
 		_r2_baselines()
+		_jinran_adds_only()
+	XTianqiJinran.ENABLED = jinran_on
 	XTianqiSave.ENABLED = true
 	XTianqi.SEED_FROM_SAVE = true
 	kit.teardown()

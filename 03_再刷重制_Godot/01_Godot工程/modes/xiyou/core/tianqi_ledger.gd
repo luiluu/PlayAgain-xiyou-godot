@@ -153,6 +153,7 @@ static func switch_on(name: String) -> bool:
 		"COMBAT_RULES": return COMBAT_RULES
 		"NO_PILLS": return NO_PILLS
 		"CAP_NINE": return CAP_NINE
+		"SECRET_CAP": return SECRET_CAP
 		"SPLIT_CAPS": return SPLIT_CAPS
 		"REBUILD_SOURCES": return REBUILD_SOURCES
 		"ELEM_RESIST_CAP": return ELEM_RESIST_CAP
@@ -170,6 +171,7 @@ static func switch_on(name: String) -> bool:
 		"NO_SOURCE": return true  # T187 R1：工程里找不到任何挂它的路径（1454、1669、1766、1722），没有回退
 		"NO_DIFF_PASSIVE": return XTianqiNoDiffPassive.ENABLED
 		"UNIFIED_LEGACY": return XTianqi.UNIFIED_LEGACY
+		"UNCAP_ACTIONS": return UNCAP_ACTIONS
 	return true
 
 
@@ -1033,13 +1035,22 @@ static func bucket_total(buckets: Dictionary, caps := {}) -> float:
 	return total
 
 
-# ---- 期三「回合预算」（设计稿第五节第 2 条）----
-## 我方角色每人每回合最多多 1 次完整出手（1＋skill_rework.rules.max_extra_actions）：追加行动（插队）和再释放共用；
-## 回合开始掷出来的再动、九九六插进顺序的那次也占（按「本回合已行动＋顺序里还排着的－1」算，不重复记）。
-## 派生攻击、连击段数不占出手预算；派生攻击按 damage_ledger.json 的 derived 表各自每回合最多几次（take_derived）。
-## 骑士、怪物不管（照旧）。预算记在战斗对象的 meta 上，每回合换号即清；不进存档。
+# ---- 期三「回合预算」与 T826 拆全局上限（D457／D459／D463）----
+## UNCAP_ACTIONS＝true（默认）：拆掉 max_extra_actions=1 全局玩法上限，再动与再释放分开记账，
+## 仅留三道纯技术防死循环熔断：单人单回合 20 动、我方全队单回合 60 动、单次行动内再释放 5 次；
+## 碰到熔断静默拒绝并记结构化日志，绝不卡死。派生攻击次数（take_derived）完全照旧。
+## UNCAP_ACTIONS＝false：回退到旧回合预算（每人每回合最多多 1 次，再动与再释放共用）。
 static var TURN_BUDGET := true
+static var UNCAP_ACTIONS := true
 const BUDGET_META := "xtq_turn_budget"
+const CB_LOG_META := "xtq_cb_log"
+const ACTION_CB_ACTOR := 20
+const ACTION_CB_PARTY := 60
+const RECAST_CB_ACTION := 5
+
+
+static func uncap_actions_on(s = null) -> bool:
+	return TURN_BUDGET and UNCAP_ACTIONS and (XTianqi.active(s) if s != null else active())
 
 
 static func budget_on(logic, u) -> bool:
@@ -1049,47 +1060,159 @@ static func budget_on(logic, u) -> bool:
 static func _budget(logic) -> Dictionary:
 	var b: Dictionary = logic.get_meta(BUDGET_META) if logic.has_meta(BUDGET_META) else {}
 	if int(b.get("turn", -1)) != int(logic.turn):
-		b = {"turn": int(logic.turn), "recast": {}, "free": {}, "derived": {}, "log": []}
+		b = {"turn": int(logic.turn), "extra": {}, "recast": {}, "action_recast": 0, "recast_depth": 0, "free": {}, "derived": {}, "log": [], "cb_hits": []}
 		logic.set_meta(BUDGET_META, b)
 	return b
+
+
+## 主行动开始时清空单次出手内的再释放计数（不干扰嵌套再释放层）
+static func begin_action(logic, u) -> void:
+	if not budget_on(logic, u):
+		return
+	var b := _budget(logic)
+	if int(b.get("recast_depth", 0)) == 0:
+		b["action_recast"] = 0
+
+
+## 标记进入／离开「再释放或一身两世复演」结算区间：区间内禁止再触发再动、再释放、冷却推进与九曲回针计次
+static func push_recast(logic) -> void:
+	if logic == null or not active():
+		return
+	var b := _budget(logic)
+	b["recast_depth"] = int(b.get("recast_depth", 0)) + 1
+
+
+static func pop_recast(logic) -> void:
+	if logic == null or not active():
+		return
+	var b := _budget(logic)
+	b["recast_depth"] = maxi(0, int(b.get("recast_depth", 0)) - 1)
+
+
+static func is_recast(logic) -> bool:
+	if logic == null or not active() or not logic.has_meta(BUDGET_META):
+		return false
+	var b: Dictionary = logic.get_meta(BUDGET_META)
+	return int(b.get("turn", -1)) == int(logic.turn) and int(b.get("recast_depth", 0)) > 0
+
+
+## 记录一次防死循环熔断命中（静默停、记结构化日志，不抛异常）
+static func note_cb(logic, u, kind: String, source: String, count: int, limit: int) -> void:
+	if logic == null:
+		return
+	var entry := {
+		"turn": int(logic.turn),
+		"actor": int(u.actor_id) if u is XActor else 0,
+		"kind": kind,
+		"source": source,
+		"count": count,
+		"limit": limit,
+	}
+	var b := _budget(logic)
+	(b.cb_hits as Array).append(entry)
+	var all: Array = logic.get_meta(CB_LOG_META) if logic.has_meta(CB_LOG_META) else []
+	all.append(entry)
+	logic.set_meta(CB_LOG_META, all)
+	push_warning("XTianqiLedger circuit-breaker hit: %s" % JSON.stringify(entry))
+
+
+## 取整场战斗累计的熔断日志（测试与量数核查用）
+static func cb_log(logic) -> Array:
+	if logic == null or not logic.has_meta(CB_LOG_META):
+		return []
+	return logic.get_meta(CB_LOG_META)
+
+
+## 单人本回合已行动＋队列里已排次数（in_action＝当前行动尚未记入 _acted）
+static func actor_planned_actions(logic, u, in_action := false) -> int:
+	return int(logic._acted.get(u, 0)) + int(logic.current_order.count(u)) + (1 if in_action else 0)
+
+
+## 我方全队本回合已行动＋队列里已排总次数
+static func party_planned_actions(logic, in_action := false) -> int:
+	var total := 1 if in_action else 0
+	for a in logic.actors:
+		total += int(logic._acted.get(a, 0)) + int(logic.current_order.count(a))
+	return total
+
+
+## 我方全队本回合已实际执行完的行动总数
+static func party_acted_total(logic) -> int:
+	var total := 0
+	for a in logic.actors:
+		total += int(logic._acted.get(a, 0))
+	return total
 
 
 static func max_extra() -> int:
 	return int(XTianqiSkills.rules().get("max_extra_actions", 1))
 
 
-## 本回合已经用掉的「多出来的完整出手」：已行动＋顺序里还排着的－1（不算不占预算的 free 插队）＋直接再释放的次数。
-## in_action：在 u 自己这次行动的结算中途问（这次还没记进已行动）
+## 本回合已经用掉的「多出来的完整出手」：旧预算模式下共用；UNCAP_ACTIONS 开着时仅作兼容读数（不含再释放）
 static func extra_used(logic, u, in_action := false) -> int:
 	var b := _budget(logic)
 	var planned: int = int(logic._acted.get(u, 0)) + int(logic.current_order.count(u)) + (1 if in_action else 0) - int(b.free.get(u, 0))
+	if UNCAP_ACTIONS:
+		return maxi(0, planned - 1)
 	return maxi(0, planned - 1) + int(b.recast.get(u, 0))
 
 
-## 统一入口：还有预算就扣掉、返回真；没有返回假（调用方就不插队／不再放）。不归预算管的（敌人、西游档、开关关）恒真。
-## recast＝直接再打一次（不经行动顺序，要自己记数）；插队的调用方在返回真后自己 push_front（顺序里的次数就是记数）。
+## 统一入口：UNCAP_ACTIONS 开着时再动与再释放分账，仅受三道防死循环熔断与「再释放中不触发再动」约束；
+## 关着时回退到旧 max_extra_actions = 1 玩法上限。不归预算管的（敌人、西游档、开关关）恒真。
 static func take_extra(logic, u, source: String, recast := false, in_action := false) -> bool:
 	if not budget_on(logic, u):
 		return true
 	var b := _budget(logic)
-	var ok := extra_used(logic, u, in_action) < max_extra()
-	if ok and recast:
+	if not UNCAP_ACTIONS:
+		var ok_old := extra_used(logic, u, in_action) < max_extra()
+		if ok_old and recast:
+			b.recast[u] = int(b.recast.get(u, 0)) + 1
+		b.log.append({"actor": int(u.actor_id), "source": source, "recast": recast, "ok": ok_old})
+		return ok_old
+	if recast:
+		var cur_rc := int(b.get("action_recast", 0))
+		if cur_rc >= RECAST_CB_ACTION:
+			note_cb(logic, u, "recast_action", source, cur_rc, RECAST_CB_ACTION)
+			b.log.append({"actor": int(u.actor_id), "source": source, "recast": true, "ok": false, "reason": "cb_recast"})
+			return false
+		b["action_recast"] = cur_rc + 1
 		b.recast[u] = int(b.recast.get(u, 0)) + 1
-	b.log.append({"actor": int(u.actor_id), "source": source, "ok": ok})
-	return ok
+		b.log.append({"actor": int(u.actor_id), "source": source, "recast": true, "ok": true})
+		return true
+	if is_recast(logic):
+		b.log.append({"actor": int(u.actor_id), "source": source, "recast": false, "ok": false, "reason": "in_recast"})
+		return false
+	var a_cnt := actor_planned_actions(logic, u, in_action)
+	if a_cnt >= ACTION_CB_ACTOR:
+		note_cb(logic, u, "actor_turn", source, a_cnt, ACTION_CB_ACTOR)
+		b.log.append({"actor": int(u.actor_id), "source": source, "recast": false, "ok": false, "reason": "cb_actor"})
+		return false
+	var p_cnt := party_planned_actions(logic, in_action)
+	if p_cnt >= ACTION_CB_PARTY:
+		note_cb(logic, u, "party_turn", source, p_cnt, ACTION_CB_PARTY)
+		b.log.append({"actor": int(u.actor_id), "source": source, "recast": false, "ok": false, "reason": "cb_party"})
+		return false
+	b.extra[u] = int(b.extra.get(u, 0)) + 1
+	b.log.append({"actor": int(u.actor_id), "source": source, "recast": false, "ok": true})
+	return true
 
 
-## 不占预算的插队（技能卡 free_action 里不造成伤害的）：记一笔，extra_used 扣掉它
+## 不占预算的插队（技能卡 free_action 里不造成伤害的）：记一笔，仍受防死循环熔断兜底
 static func note_free(logic, u) -> void:
 	if budget_on(logic, u):
 		var b := _budget(logic)
 		b.free[u] = int(b.free.get(u, 0)) + 1
 
 
-## 昏迷醒来补排当前回合（battle_logic._insert_orders）：不重掷，用「1＋max_extra − 已行动 − 已用预算」；-1＝不归预算管（照原来掷）
+## 昏迷醒来补排当前回合（battle_logic._insert_orders）：
+## UNCAP_ACTIONS 开着时只补齐基础 1 动（不重掷再动），且尊重全队 60 动熔断；关着回退旧预算；-1＝不归预算管
 static func wake_times(logic, u) -> int:
 	if not budget_on(logic, u):
 		return -1
+	if UNCAP_ACTIONS:
+		if party_planned_actions(logic) >= ACTION_CB_PARTY:
+			return 0
+		return maxi(0, 1 - int(logic._acted.get(u, 0)))
 	var b := _budget(logic)
 	return maxi(0, 1 + max_extra() - int(logic._acted.get(u, 0)) - int(b.recast.get(u, 0)))
 
@@ -1233,10 +1356,20 @@ static func nine_kept_traits(a, code: int) -> Array:
 	return out
 
 
+## T826（D463）：清原版残留再动（仅天启篇）：流萤职业 177 的 30% trait 61；4 件旧装开局再动状态（244／690／764／805）与精神酒状态（652）的 trait 61
+const LEGACY_APLUS_STATES := [244, 690, 764, 805, 652]
+const LIUYING_CLASS_ID := 177
+
+
 ## 同上，一个对象
 static func _nine_kept_of(a, o: Dictionary, code: int) -> Array:
 	if not nine_off(a):  # 九线停用关着：全算
 		return o.get("traits", []).filter(func(t): return int(t.code) == code)
+	if code == 61 and uncap_actions_on():
+		if o.has("expParams") and int(o.get("id", 0)) == LIUYING_CLASS_ID:
+			return []
+		if o.has("restriction") and int(o.get("id", 0)) in LEGACY_APLUS_STATES:
+			return []
 	var out := []
 	if nine_off_source(a, o):
 		# 卡改写的专属装备（skill_rework.gear 的 traits_set）：卡定的那几条照算，其余照停（T130）
@@ -1350,8 +1483,15 @@ static func nine_aplus_values(a) -> Array:
 ##     ③伤害加成池 ＋35%（含种族祝福、宝珠共鸣、套装确认阶段 ＋(k−1) 这三条钩子来的量）；④暴击只封秘籍（稿子没给其余九线的数）。
 ## （3）属性 ＋30%：原版套装的属性倍率 × 符文之语、成长装备上的属性倍率特性（param_cap）；宝珠镶进装备的、原版装备本身的分不出来源，不封。
 ## 白印「持续伤害 ＋20%」（疫，不过伤害帧）不封（期二补记 3）。超出的量记在伤害详情 nineCap（「九线封顶」）。
-static var CAP_NINE := true
-## T530（v0.16 六.2～4 / 九.1·7甲·8·9甲·19·21②）：九线分池各线独立额度＋自动回复分线封顶（与 CAP_NINE 并存、各自独立可开关；拆旧顶归 T536）
+## 【cc·未经审查】T687（N07 拆旧顶，D290／D332／D334／D337）：九条养成线各有自己的额度（SPLIT_CAPS）且矩阵都过了线或有 Kyo 批的例外，
+## 上面（2）（3）的九线合用顶（含九线爆伤合计 ＋30%）默认关；true 回到合用顶。（1）秘籍格不是九线，拆出来由 SECRET_CAP 单独管，照留。
+static var CAP_NINE := false
+## 【cc·未经审查】T687：上面（1）秘籍格每本每池封顶（D203／D274①：＋15%）。原先捆在 CAP_NINE 里，拆旧顶时分开；false 不封（只作对照）
+static var SECRET_CAP := true
+## T838（D468，Kyo 12-17）：「原版装备」线（split_caps.lines.equip）补元素上限 element_pct（+30%，每一系），和宝珠、角色自带同额；
+## 拆旧顶后旧装高元素武器（如绝世好剑物理 +200%）不再全额生效。false＝不封这一项（回到拆顶后、补顶前）
+static var EQUIP_ELEM_CAP := true
+## T530（v0.16 六.2～4 / 九.1·7甲·8·9甲·19·21②）：九线分池各线独立额度＋自动回复分线封顶（与 CAP_NINE 并存、各自独立可开关；旧顶 T687 已拆）
 static var SPLIT_CAPS := true
 ## T530（v0.16 六.4 / 九.19 甲）：4 件整系免疫武器折 −30% 抗性＋固定词条元素抗性每系封 −30%（角色主动限时无敌保留）
 static var ELEM_RESIST_CAP := true
@@ -1512,6 +1652,23 @@ static func _hit_share(by: Dictionary, b: String, hit: Dictionary) -> Dictionary
 	return {"skill": skill, "bonus": float(by.globalHarmRi.get(b, 0.0)), "crit": float(by.critHarmRi.get(b, 0.0)), "element": elem}
 
 
+## 状态页常驻元素加成扣除装备分线的超额，口径和战斗一致。
+static func equip_element_panel_cut(a, cache: Dictionary) -> Dictionary:
+	if not EQUIP_ELEM_CAP or not split_caps_on() or not cache.has("bySource"):
+		return {}
+	var cap := split_cap_line("equip", "element_pct")
+	if cap < 0.0:
+		return {}
+	var hit := {"wtypes": [], "types": [], "pass_pooled": false}
+	var elem: Dictionary = _hit_share(cache.bySource, "equip", hit).element
+	var cut := {}
+	for e in elem:
+		if float(elem[e]) > cap:
+			cut[e] = float(elem[e]) - cap
+	_cap_derived_elements(a, cut)
+	return cut
+
+
 ## 一本书各池封到 ＋8% 后的量
 static func _book_capped(share: Dictionary, per: float) -> Dictionary:
 	var elem := {}
@@ -1569,7 +1726,8 @@ static func _max_nested(d: Dictionary, b: String) -> float:
 static func apply_nine_cap(item: Dictionary, a, frame: Dictionary, cache: Dictionary, hooks: Dictionary) -> Dictionary:
 	var use_split := split_caps_on()
 	var use_nine := CAP_NINE and active()
-	if not (use_split or use_nine) or not a is XActor or not cache.has("bySource"):
+	var use_secret := SECRET_CAP and active()
+	if not (use_split or use_nine or use_secret) or not a is XActor or not cache.has("bySource"):
 		return {}
 	var by: Dictionary = _with_live_books(cache.bySource, hooks.get("live_books", {}))
 	var types := []
@@ -1582,8 +1740,8 @@ static func apply_nine_cap(item: Dictionary, a, frame: Dictionary, cache: Dictio
 			wtypes.append(wt)
 	var hit := {"types": types, "wtypes": wtypes, "skill": int(item.get("id", 0)), "pass_pooled": pool_on("POOL_SKILL_PASS")}
 	var cut := {"skill": 0.0, "bonus": 0.0, "crit": 0.0, "element": {}}
-	# （1）秘籍格（随 CAP_NINE；新秘籍格系统由 XTianqiSecrets 管）
-	if use_nine:
+	# （1）秘籍格每本每池封顶（SECRET_CAP；T687 起和九线旧顶分开）；占格、封存由 XTianqiSecrets 管
+	if use_secret:
 		var raw_secret := _hit_share(by, "secret", hit)
 		var kept := {"skill": 0.0, "bonus": 0.0, "crit": 0.0, "element": {}}
 		var per := XTianqiBase.secret_slot(nine_cap("secret_slot"))  # 期四开着读 phase4.secret_slot
@@ -1631,7 +1789,7 @@ static func apply_nine_cap(item: Dictionary, a, frame: Dictionary, cache: Dictio
 				cut.crit += ex
 				sh.crit = cc
 				bc["crit"] = ex
-			var ce := split_cap_line(b, "element_pct")
+			var ce := split_cap_line(b, "element_pct") if (b != "equip" or EQUIP_ELEM_CAP) else -1.0
 			if ce >= 0.0:
 				var ecut := {}
 				for e in sh.element:
@@ -1651,7 +1809,7 @@ static func apply_nine_cap(item: Dictionary, a, frame: Dictionary, cache: Dictio
 		var sc := _self_cap(by, hit, cut)
 		if not sc.is_empty():
 			split_cut["self"] = sc
-	# （3）旧九线合用封顶（留给 T536/N13 拆；汇总各线分池后的余量，避免重复扣减）
+	# （3）旧九线合用封顶（T687 起默认关；开着时汇总各线分池后的余量，避免重复扣减）
 	if use_nine:
 		var nine := {"skill": 0.0, "bonus": 0.0, "crit": 0.0, "element": {}}
 		# T530 R2（核查 P2-1）：分池关着时 fabao／enhance 没有自己的额度，照合并前同记在装备里、吃旧合用顶

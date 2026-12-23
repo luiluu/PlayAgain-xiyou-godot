@@ -651,6 +651,8 @@ static func begin_action(logic, u) -> void:
 static func after_apply(logic, u, t, hp_before: float, r: Dictionary) -> void:
 	if not _battle_on(logic, u) or not (t is XEnemy) or hp_before <= 0.0:
 		return
+	if XTianqiLedger.is_recast(logic):
+		return  # T826 R1：再释放击倒不触发 #24 饮魔击杀回蓝
 	var enemy := t as XEnemy
 	var actor := u as XActor
 	var pct := kill_mp_pct(actor)

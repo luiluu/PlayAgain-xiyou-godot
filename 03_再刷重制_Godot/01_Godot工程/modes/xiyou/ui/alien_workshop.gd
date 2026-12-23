@@ -455,9 +455,9 @@ func _reforge(index: int, redo_absorbed := false) -> void:
 
 
 ## 武器词条吸取（XTianqiWeaponAbsorb，T772）：选武器→选换哪条→选材料→选吸哪条
+## 天启篇类一律写全名调用：起别名（var W := XTianqi…）发行空壳认不出，会漏生成函数（T846）
 func _absorb_section(st: XState) -> Dictionary:
-	var W := XTianqiWeaponAbsorb
-	var targets := W.targets(st)
+	var targets := XTianqiWeaponAbsorb.targets(st)
 	var kids := [el("h2", "武器词条吸取")]
 	if targets.is_empty():
 		kids.append(el("p", "还没有能吸取词条的武器（要传说以上、带词条）。", "alien-note"))
@@ -469,15 +469,15 @@ func _absorb_section(st: XState) -> Dictionary:
 	kids.append(_select_node("哪件武器", opts, cfg_vals.get("absorb"), "absorb"))
 	var target := _by_instance(targets, cfg_vals.absorb)
 	var unit := str(XDB.system().get("currencyUnit", "精魂"))
-	var list: Array = W.entries(target)
-	kids.append(el("p", "吸取次数 %d／%d。先选要换掉的词条，再选材料；材料整件消失。" % [W.used(target), W.cap(target)], "alien-note"))
+	var list: Array = XTianqiWeaponAbsorb.entries(target)
+	kids.append(el("p", "吸取次数 %d／%d。先选要换掉的词条，再选材料；材料整件消失。" % [XTianqiWeaponAbsorb.used(target), XTianqiWeaponAbsorb.cap(target)], "alien-note"))
 	var slot := int(cfg_vals.get("absorb_slot", -1))
-	if W.slot_error(target, slot) != "":
+	if XTianqiWeaponAbsorb.slot_error(target, slot) != "":
 		slot = -1
 	for n in list.size():
-		kids.append(el("div", null, "alien-actions", [el("p", XTianqiAffixText.entry_line(list[n], W.entry_tier(list[n]))),
-			btn("已选第%d条" % (n + 1) if n == slot else "换掉第%d条" % (n + 1), set_value.bind("absorb_slot", n), n == slot or W.slot_error(target, n) != "")]))
-	var mats := W.materials(st, target)
+		kids.append(el("div", null, "alien-actions", [el("p", XTianqiAffixText.entry_line(list[n], XTianqiWeaponAbsorb.entry_tier(list[n]))),
+			btn("已选第%d条" % (n + 1) if n == slot else "换掉第%d条" % (n + 1), set_value.bind("absorb_slot", n), n == slot or XTianqiWeaponAbsorb.slot_error(target, n) != "")]))
+	var mats := XTianqiWeaponAbsorb.materials(st, target)
 	if mats.is_empty():
 		kids.append(el("p", "背包里没有能当材料的武器或副手（已装备、锁定或占用的不能用）。", "alien-cost"))
 		return el("section", null, "alien-absorb", kids)
@@ -488,11 +488,11 @@ func _absorb_section(st: XState) -> Dictionary:
 		cfg_vals["absorb_mat"] = mopts[0].value
 	kids.append(_select_node("用哪件当材料", mopts, cfg_vals.get("absorb_mat"), "absorb_mat"))
 	var mat := _by_instance(mats, cfg_vals.absorb_mat)
-	var theirs: Array = W.entries(mat)
+	var theirs: Array = XTianqiWeaponAbsorb.entries(mat)
 	for n in theirs.size():
-		var price := W.price_of(st, theirs[n])
-		var err := W.error_of(st, target, slot, mat, n)
-		var row := [el("p", XTianqiAffixText.entry_line(theirs[n], W.entry_tier(theirs[n]))),
+		var price := XTianqiWeaponAbsorb.price_of(st, theirs[n])
+		var err := XTianqiWeaponAbsorb.error_of(st, target, slot, mat, n)
+		var row := [el("p", XTianqiAffixText.entry_line(theirs[n], XTianqiWeaponAbsorb.entry_tier(theirs[n]))),
 			btn("吸取第%d条（%d%s）" % [n + 1, price, unit], _absorb.bind(slot, n), err != "" or st.gold < price)]
 		if err != "":
 			row.append(el("p", err, "alien-note"))
@@ -511,17 +511,16 @@ static func _by_instance(list: Array, id) -> Dictionary:
 
 func _absorb(slot: int, idx: int, sure := false) -> void:
 	var st := s()
-	var W := XTianqiWeaponAbsorb
-	var target := _by_instance(W.targets(st), cfg_vals.get("absorb"))
-	var mat := _by_instance(W.materials(st, target), cfg_vals.get("absorb_mat"))
-	if not sure and W.error_of(st, target, slot, mat, idx) == "":
+	var target := _by_instance(XTianqiWeaponAbsorb.targets(st), cfg_vals.get("absorb"))
+	var mat := _by_instance(XTianqiWeaponAbsorb.materials(st, target), cfg_vals.get("absorb_mat"))
+	if not sure and XTianqiWeaponAbsorb.error_of(st, target, slot, mat, idx) == "":
 		_ask_tq({"where": "absorb", "title": "确认吸取到 " + str(target.name), "body": "「%s」换成「%s」。%s会整件消失，连同它的强化、宝石、异化。" % [
-			XTianqiAffixText.entry_line(W.entries(target)[slot], W.entry_tier(W.entries(target)[slot])),
-			XTianqiAffixText.entry_line(W.entries(mat)[idx], W.entry_tier(W.entries(mat)[idx])), str(mat.name)],
+			XTianqiAffixText.entry_line(XTianqiWeaponAbsorb.entries(target)[slot], XTianqiWeaponAbsorb.entry_tier(XTianqiWeaponAbsorb.entries(target)[slot])),
+			XTianqiAffixText.entry_line(XTianqiWeaponAbsorb.entries(mat)[idx], XTianqiWeaponAbsorb.entry_tier(XTianqiWeaponAbsorb.entries(mat)[idx])), str(mat.name)],
 			"yes": "确认吸取", "do": _absorb.bind(slot, idx, true)})
 		return
 	confirming_tq = {}
-	var r: Dictionary = W.absorb(st, target, slot, mat, idx)
+	var r: Dictionary = XTianqiWeaponAbsorb.absorb(st, target, slot, mat, idx)
 	error_text = str(r.error) if r.has("error") else ""
 	if not r.has("error"):
 		cfg_vals["absorb_slot"] = -1

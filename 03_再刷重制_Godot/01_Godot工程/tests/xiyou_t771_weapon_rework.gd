@@ -763,9 +763,34 @@ func _r1_text() -> void:
 		check("r1t_%s_phys_hit" % id, int(d.skills[id].get("hit_type", 0)) == 1 and not bool(d.skills[id].get("certain_hit", false)), d.skills[id])
 
 
+## 浸染开着：器灵随击另算，剑气对旁敌仍只溅射一次；多开几档，确保碰到过器灵
+func _r1_splash_jinran() -> void:
+	XTianqiJinran.ENABLED = true
+	var spirit := 0
+	var bad := []
+	for i in 30:
+		var s := _dragon_state()
+		var lg := _dragon_battle(s)
+		var dragon := XTianqiQiyinDragonRun.dragon(lg)
+		var logs := lg.act(s.actor(70), XDB.rec("Skills", 2774), lg.enemies[1])
+		var on_dragon := logs.filter(func(r): return r is Dictionary and r.get("type") == "hit" and is_same(r.get("target"), dragon))
+		var own := on_dragon.filter(func(r): return int((r.get("skill", {}) as Dictionary).get("id", 0)) == 2774).size()
+		if own != 1:
+			bad.append([i, own])
+		spirit += logs.filter(func(r): return r is Dictionary and r.get("type") == "hit" and str((r.get("skill", {}) as Dictionary).get("name", "")) == "器灵").size()
+		lg.end_battle(0)
+		if spirit > 0 and i >= 9:
+			break
+	XTianqiJinran.ENABLED = false
+	check("r1s_jinran_splash_once", bad.is_empty() and spirit > 0, [bad, spirit])
+
+
 func _run() -> void:
 	XMessageBox.auto = true
 	seed(20261210)
+	# 本命「器灵」随击按几率多打一下（T839 起浸染默认开），本专项逐下数伤害：整场关着浸染，另在 _r1_splash_jinran 验开着时溅射照旧
+	var jinran_on := XTianqiJinran.ENABLED
+	XTianqiJinran.ENABLED = false
 	_sources()
 	_ichigo()
 	_mechanics()
@@ -774,10 +799,12 @@ func _run() -> void:
 	_r1_warehouse()
 	_r1_merchant()
 	_r1_splash()
+	_r1_splash_jinran()
 	_r2_horseman()
 	_r2_stats()
 	_r2_four()
 	_r1_text()
 	XState.current = null
+	XTianqiJinran.ENABLED = jinran_on
 	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": total}))
 	get_tree().quit.call_deferred(0 if passed == total else 1)

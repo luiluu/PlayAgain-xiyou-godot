@@ -1,0 +1,4 @@
+staff180_s1	峰值/法杖180_s1	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=180	--book-build=lianyu	--noisy	--seed=1	--cap-nine=0	--staff-180	--out={OUT}.json
+staff180_s2	峰值/法杖180_s2	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=180	--book-build=lianyu	--noisy	--seed=2	--cap-nine=0	--staff-180	--out={OUT}.json
+staff180_s3	峰值/法杖180_s3	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=180	--book-build=lianyu	--noisy	--seed=3	--cap-nine=0	--staff-180	--out={OUT}.json
+chk180_s1	峰值/复核180_s1	res://tests/virtual_player/t687_peak_probe.tscn	--tier=all	--actors=180	--book-build=lianyu	--noisy	--seed=1	--cap-nine=0	--out={OUT}.json

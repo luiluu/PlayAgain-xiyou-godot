@@ -1,6 +1,6 @@
 extends Node
 ## 【小A·T530】天启篇总账改造核心（预算稿 v0.16 五／六.2～4／九.1·7甲·8·9甲·19·21②／附表一二四＋D290＋T529 核 P2-1）：
-## 1. 九线分池（旧顶 CAP_NINE 留给 T536 拆）＋老装备按来源重建（宝珠／符文之语／强化／法宝／固定残余）＋系别法宝拆记
+## 1. 九线分池（旧顶 CAP_NINE 由 T687 拆，默认关）＋老装备按来源重建（宝珠／符文之语／强化／法宝／固定残余）＋系别法宝拆记
 ## 2. 词条减伤 −25%／回复 15%／抗性 −40%／再释 20% 先封再并套、回复套只算一套（5%）、守套 −15%（两套 −19%）不折、
 ##    自带回 ≤10%、吸血单次施放 20%、随机词条进攻面例外不封（九.8）
 ## 3. 4 件整系免疫武器（94/2021/2022/2023）折 −30%、固定抗性每系 −30%、限时无敌保留、双系抗并各自一系取大
@@ -150,12 +150,12 @@ func _test_1_split_rebuild_fabao() -> void:
 	var eq_hi := {"kind": "armor", "id": 99001, "etypeId": 3, "params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [],
 		"note": "<passiveHarmRi:25%><passiveCrHarmRi:35%><SkillTypesDvupA:25%>", "meta": {}, "yep": {}}
 	_put_equips(a, [eq_hi])
+	XTianqiLedger.CAP_NINE = true  # T687 起默认关
 	var res_both := XDamage.calculate(sk, a, e, {"critical": true, "variance": false, "rawValue": 10000.0})
 	XTianqiLedger.CAP_NINE = false
 	var res_split_only := XDamage.calculate(sk, a, e, {"critical": true, "variance": false, "rawValue": 10000.0})
 	XTianqiLedger.SPLIT_CAPS = false
 	var res_none := XDamage.calculate(sk, a, e, {"critical": true, "variance": false, "rawValue": 10000.0})
-	XTianqiLedger.CAP_NINE = true
 	XTianqiLedger.SPLIT_CAPS = true
 	_check("t1_split_caps_equip_quotas",
 		_near(float(res_split_only.breakdown.row.pools.skill), 1.12)
@@ -247,7 +247,13 @@ func _test_2_affix_caps_and_suits() -> void:
 	_check("t2_affix_dr_cap_25", _near(float(p_only.p.get("damage_reduction", 1.0)), 0.75), p_only.p.get("damage_reduction"))
 	_check("t2_affix_er_cap_40", _near(float(p_only.p.get("element_resist:fire", 1.0)), 0.60), p_only.p.get("element_resist:fire"))
 	_check("t2_affix_hrg_cap_15", _near(float(p_only.affix_hrg), 15.0) and _near(float(p_only.p.get("hrg", 0.0)), 15.0), p_only)
-	_check("t2_affix_recast_cap_20", _near(float(p_only.p.get("recast", 0.0)), 20.0), p_only.p.get("recast"))
+	# T826（D463）：拆再释放 20% 封顶（UNCAP_ACTIONS=true 不封顶，8×15%=120%；回退开关 false 时恢复 20% 封顶）
+	var prev_u_rc := XTianqiLedger.UNCAP_ACTIONS
+	XTianqiLedger.UNCAP_ACTIONS = false
+	var p_rc_cap := XTianqiAffixBattle.personal_parts(a)
+	XTianqiLedger.UNCAP_ACTIONS = prev_u_rc
+	_check("t2_affix_recast_cap_20", _near(float(p_rc_cap.p.get("recast", 0.0)), 20.0) and _near(float(p_only.p.get("recast", 0.0)), 120.0),
+		[p_rc_cap.p.get("recast"), p_only.p.get("recast")])
 	# 进攻面例外（九.8）：8 条四阶极品 skill_damage (8×10=80%) 与 element_damage:fire (8×11=88%) 不封顶
 	var sd_one := float(XTianqiAffixTable.value("skill_damage", 4, "perfect"))
 	var ed_one := float(XTianqiAffixTable.value("element_damage", 4, "perfect"))
@@ -706,9 +712,13 @@ func _test_6_combos_1_3_4_5() -> void:
 		lg.remove_meta(XTianqiLedger.BUDGET_META)
 	lg._acted[a] = 1
 	lg.current_order.clear()
+	# T826（D463）：回退（UNCAP_ACTIONS=false）保留 20% 封顶与每回合 1 次预算；开启时拆封顶并按单次出手 5 次熔断
+	var prev_u_c4 := XTianqiLedger.UNCAP_ACTIONS
+	XTianqiLedger.UNCAP_ACTIONS = false
 	var c4_recast_pct := float(XTianqiAffixBattle.personal(a).get("recast", 0.0))
 	var c4_extra1 := XTianqiLedger.take_extra(lg, a, "affix.recast", true)
 	var c4_extra2 := XTianqiLedger.take_extra(lg, a, "affix.recast", true)
+	XTianqiLedger.UNCAP_ACTIONS = prev_u_c4
 	var c4_combo := XTianqiAffixBattle.attack_times(a)
 	XTianqiLedger.note_free(lg, a)
 	print("T530_COMBO4|recast_cap=%.0f%%|extra1=%s|extra2=%s|combo=+%.0f" % [c4_recast_pct, str(c4_extra1), str(c4_extra2), c4_combo])
@@ -931,6 +941,7 @@ func _test_11_all_off_fabao_old_cap() -> void:
 	XTianqiLedger.ELEM_RESIST_CAP = false
 	XTianqiLedger.NO_ENEMY_FLAT_MIT = false
 	XTianqiLedger.SELF_CAP = false
+	XTianqiLedger.CAP_NINE = true  # T687 起默认关；「全关回到旧总账」要把旧合用顶开回来
 	XTianqiAffixBattle.CAPS_V16 = false
 	XTianqiAffixBattle.RESIST_PER_ELEMENT = false
 	_put_equips(a, [w_fire, fabao])
@@ -940,6 +951,7 @@ func _test_11_all_off_fabao_old_cap() -> void:
 	XTianqiLedger.ELEM_RESIST_CAP = true
 	XTianqiLedger.NO_ENEMY_FLAT_MIT = true
 	XTianqiLedger.SELF_CAP = true
+	XTianqiLedger.CAP_NINE = false
 	XTianqiAffixBattle.CAPS_V16 = true
 	XTianqiAffixBattle.RESIST_PER_ELEMENT = true
 	_put_equips(a, [w_fire, fabao])

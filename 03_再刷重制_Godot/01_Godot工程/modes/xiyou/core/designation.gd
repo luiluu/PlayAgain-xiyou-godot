@@ -40,6 +40,9 @@ static func table() -> Array:
 	for t in XHonghuangTitles.table_rows():  # T493 洪荒三款称号（西游档、开关开着才列；见 XHonghuangTitles）
 		if not out.any(func(d): return int(d.id) == int(t.id)):
 			out.append(t)
+	for t in XTianqiTitles.table_rows():  # T845 启封称号（71～95，只在天启篇存档、开关开着才列；西游档零改动）
+		if not out.any(func(d): return int(d.id) == int(t.id)):
+			out.append(t)
 	return out
 
 static func unlocked(id: int) -> bool:

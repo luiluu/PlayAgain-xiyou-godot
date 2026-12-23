@@ -1621,6 +1621,7 @@ class CheckerTests(Fixture):
 
     def test_cloud_quota_exhausted_falls_back_to_local(self):
         # tools29：云端一个任务都没启动（额度用完）不是代码问题，同一批场景改在本机跑，CHECK_JOBS 默认 3
+        self.env.pop('CHECK_JOBS', None)
         rc, out, ran = self.cloud_check(wait_rc=4)
         self.assertEqual(rc, 0, out)
         self.assertIn('额度用完', out)

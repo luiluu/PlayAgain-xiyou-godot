@@ -758,7 +758,7 @@ static func begin_action(logic) -> void:
 ## 雪绒护手（几率冰冻）、冬青棘环·漩涡触角（普攻 12% 降物防 -20%）。
 static func after_apply(logic, u: XBattler, skill: Dictionary, t: XBattler, r: Dictionary) -> Array:
 	var logs: Array = []
-	if not _logic_ok(logic) or u == null or t == null or skill.is_empty():
+	if not _logic_ok(logic) or u == null or t == null or skill.is_empty() or XTianqiLedger.is_recast(logic):
 		return logs
 	var st := _store(logic)
 	if int(st.get("extra_depth", 0)) > 0:

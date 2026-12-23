@@ -1,0 +1,5691 @@
+{
+ "meta": {
+  "cap_nine": false,
+  "elapsed_sec": 2304.23,
+  "floors": [
+   31,
+   32,
+   33,
+   34,
+   35,
+   36
+  ],
+  "inner": false,
+  "lines": [
+   "war",
+   "famine",
+   "death",
+   "plague"
+  ],
+  "max_turns": 35,
+  "mode": "bare_uncap",
+  "script": "t687_recount_bench.gd",
+  "seeds": [
+   1,
+   2,
+   3
+  ],
+  "teams_per_template": 1,
+  "templates": [
+   "A"
+  ]
+ },
+ "results": {
+  "A": {
+   "build_template": "A",
+   "difficulty": "jianxian",
+   "floors": {
+    "31": {
+     "cases": [
+      {
+       "aborted": false,
+       "acts": {
+        "117": 34,
+        "20": 35,
+        "39": 35,
+        "93": 41
+       },
+       "dealt": {
+        "117": 9058.0,
+        "20": 1999080.0,
+        "39": 752984.0,
+        "93": 360582.0
+       },
+       "deaths": 0,
+       "enemy_hp0": 5184000,
+       "enemy_hp_left_pct": 1.317,
+       "falls_total": 7,
+       "helper": 10,
+       "line": "war",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": []
+       },
+       "seed": 1,
+       "state": "timeout",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "timeout": true,
+       "turns": 35,
+       "won": false
+      },
+      {
+       "aborted": false,
+       "acts": {
+        "117": 35,
+        "20": 33,
+        "39": 35,
+        "93": 38
+       },
+       "dealt": {
+        "117": 5744.0,
+        "20": 1200522.0,
+        "39": 360780.0,
+        "93": 222310.0
+       },
+       "deaths": 0,
+       "enemy_hp0": 5184000,
+       "enemy_hp_left_pct": 1.322,
+       "falls_total": 7,
+       "helper": 10,
+       "line": "famine",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": []
+       },
+       "seed": 2,
+       "state": "timeout",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "timeout": true,
+       "turns": 35,
+       "won": false
+      },
+      {
+       "aborted": false,
+       "acts": {
+        "117": 33,
+        "20": 25,
+        "39": 28,
+        "93": 44
+       },
+       "dealt": {
+        "117": 9513.0,
+        "20": 741084.0,
+        "39": 422754.0,
+        "93": 221893.0
+       },
+       "deaths": 2,
+       "enemy_hp0": 5184000,
+       "enemy_hp_left_pct": 1.358,
+       "falls_total": 17,
+       "helper": 10,
+       "line": "death",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": []
+       },
+       "seed": 3,
+       "state": "timeout",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "timeout": true,
+       "turns": 35,
+       "won": false
+      }
+     ],
+     "level": 75,
+     "summary": {
+      "aborted": 0,
+      "n": 3,
+      "n_total": 3,
+      "turns_median": 35.0,
+      "wins": 0
+     }
+    },
+    "32": {
+     "cases": [
+      {
+       "aborted": false,
+       "acts": {
+        "117": 35,
+        "20": 35,
+        "39": 33,
+        "93": 37
+       },
+       "dealt": {
+        "117": 4616.0,
+        "20": 1794700.0,
+        "39": 287104.0,
+        "93": 330095.0
+       },
+       "deaths": 0,
+       "enemy_hp0": 790400,
+       "enemy_hp_left_pct": 0.386,
+       "falls_total": 6,
+       "helper": 10,
+       "line": "war",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": []
+       },
+       "seed": 1,
+       "state": "timeout",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "timeout": true,
+       "turns": 35,
+       "won": false
+      },
+      {
+       "aborted": false,
+       "acts": {
+        "117": 34,
+        "20": 35,
+        "39": 35,
+        "93": 41
+       },
+       "dealt": {
+        "117": 4850.0,
+        "20": 1227739.0,
+        "39": 527837.0,
+        "93": 262129.0
+       },
+       "deaths": 0,
+       "enemy_hp0": 790400,
+       "enemy_hp_left_pct": 1.187,
+       "falls_total": 6,
+       "helper": 10,
+       "line": "famine",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": []
+       },
+       "seed": 2,
+       "state": "timeout",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "timeout": true,
+       "turns": 35,
+       "won": false
+      },
+      {
+       "aborted": false,
+       "acts": {
+        "117": 35,
+        "20": 35,
+        "39": 35,
+        "93": 40
+       },
+       "dealt": {
+        "117": 6509.0,
+        "20": 1059390.0,
+        "39": 466847.0,
+        "93": 208381.0
+       },
+       "deaths": 0,
+       "enemy_hp0": 790400,
+       "enemy_hp_left_pct": 0.73,
+       "falls_total": 7,
+       "helper": 10,
+       "line": "death",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": []
+       },
+       "seed": 3,
+       "state": "timeout",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "timeout": true,
+       "turns": 35,
+       "won": false
+      }
+     ],
+     "level": 75,
+     "summary": {
+      "aborted": 0,
+      "n": 3,
+      "n_total": 3,
+      "turns_median": 35.0,
+      "wins": 0
+     }
+    },
+    "33": {
+     "cases": [
+      {
+       "aborted": false,
+       "acts": {
+        "117": 13,
+        "20": 15,
+        "39": 13,
+        "93": 17
+       },
+       "dealt": {
+        "117": 0.0,
+        "20": 499698.0,
+        "39": 240274.0,
+        "93": 115503.0
+       },
+       "deaths": 0,
+       "enemy_hp0": 257600,
+       "enemy_hp_left_pct": 0.0,
+       "falls_total": 4,
+       "helper": 10,
+       "line": "war",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": []
+       },
+       "seed": 1,
+       "state": "won",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "timeout": false,
+       "turns": 14,
+       "won": true
+      },
+      {
+       "aborted": false,
+       "acts": {
+        "117": 11,
+        "20": 11,
+        "39": 11,
+        "93": 13
+       },
+       "dealt": {
+        "117": 3971.0,
+        "20": 337417.0,
+        "39": 178347.0,
+        "93": 71823.0
+       },
+       "deaths": 0,
+       "enemy_hp0": 257600,
+       "enemy_hp_left_pct": 0.0,
+       "falls_total": 2,
+       "helper": 10,
+       "line": "famine",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": []
+       },
+       "seed": 2,
+       "state": "won",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "timeout": false,
+       "turns": 11,
+       "won": true
+      },
+      {
+       "aborted": false,
+       "acts": {
+        "117": 18,
+        "20": 14,
+        "39": 12,
+        "93": 18
+       },
+       "dealt": {
+        "117": 1272.0,
+        "20": 466838.0,
+        "39": 101220.0,
+        "93": 79389.0
+       },
+       "deaths": 4,
+       "enemy_hp0": 257600,
+       "enemy_hp_left_pct": 0.887,
+       "falls_total": 11,
+       "helper": 10,
+       "line": "death",
+       "lost": true,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": []
+       },
+       "seed": 3,
+       "state": "lost",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "timeout": false,
+       "turns": 18,
+       "won": false
+      }
+     ],
+     "level": 75,
+     "summary": {
+      "aborted": 0,
+      "n": 3,
+      "n_total": 3,
+      "turns_median": 14.0,
+      "wins": 2
+     }
+    },
+    "34": {
+     "cases": [
+      {
+       "aborted": false,
+       "acts": {
+        "117": 35,
+        "20": 35,
+        "39": 35,
+        "93": 39
+       },
+       "dealt": {
+        "117": 3238.0,
+        "20": 1397998.0,
+        "39": 214255.0,
+        "93": 330703.0
+       },
+       "deaths": 0,
+       "enemy_hp0": 24000000,
+       "enemy_hp_left_pct": 1.36,
+       "falls_total": 7,
+       "helper": 10,
+       "line": "war",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": []
+       },
+       "seed": 1,
+       "state": "timeout",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "timeout": true,
+       "turns": 35,
+       "won": false
+      },
+      {
+       "aborted": false,
+       "acts": {
+        "117": 33,
+        "20": 35,
+        "39": 35,
+        "93": 36
+       },
+       "dealt": {
+        "117": 8272.0,
+        "20": 1008682.0,
+        "39": 614506.0,
+        "93": 191506.0
+       },
+       "deaths": 0,
+       "enemy_hp0": 24000000,
+       "enemy_hp_left_pct": 1.353,
+       "falls_total": 4,
+       "helper": 10,
+       "line": "famine",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": []
+       },
+       "seed": 2,
+       "state": "timeout",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "timeout": true,
+       "turns": 35,
+       "won": false
+      },
+      {
+       "aborted": false,
+       "acts": {
+        "117": 8,
+        "20": 7,
+        "39": 2,
+        "93": 8
+       },
+       "dealt": {
+        "117": 0.0,
+        "20": 167968.0,
+        "39": 21234.0,
+        "93": 42666.0
+       },
+       "deaths": 4,
+       "enemy_hp0": 24000000,
+       "enemy_hp_left_pct": 1.36,
+       "falls_total": 8,
+       "helper": 10,
+       "line": "death",
+       "lost": true,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": []
+       },
+       "seed": 3,
+       "state": "lost",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "timeout": false,
+       "turns": 6,
+       "won": false
+      }
+     ],
+     "level": 80,
+     "summary": {
+      "aborted": 0,
+      "n": 3,
+      "n_total": 3,
+      "turns_median": 35.0,
+      "wins": 0
+     }
+    },
+    "35": {
+     "cases": [
+      {
+       "aborted": false,
+       "acts": {
+        "117": 24,
+        "20": 24,
+        "39": 24,
+        "93": 27
+       },
+       "dealt": {
+        "117": 0.0,
+        "20": 786957.0,
+        "39": 239617.0,
+        "93": 361426.0
+       },
+       "deaths": 0,
+       "enemy_hp0": 758000,
+       "enemy_hp_left_pct": 0.0,
+       "falls_total": 5,
+       "helper": 10,
+       "line": "war",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": []
+       },
+       "seed": 1,
+       "state": "won",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "timeout": false,
+       "turns": 24,
+       "won": true
+      },
+      {
+       "aborted": false,
+       "acts": {
+        "117": 7,
+        "20": 8,
+        "39": 8,
+        "93": 9
+       },
+       "dealt": {
+        "117": 0.0,
+        "20": 565204.0,
+        "39": 0.0,
+        "93": 102796.0
+       },
+       "deaths": 0,
+       "enemy_hp0": 668000,
+       "enemy_hp_left_pct": 0.0,
+       "falls_total": 2,
+       "helper": 10,
+       "line": "famine",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": []
+       },
+       "seed": 1,
+       "state": "won",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "timeout": false,
+       "turns": 8,
+       "won": true
+      },
+      {
+       "aborted": false,
+       "acts": {
+        "117": 12,
+        "20": 14,
+        "39": 14,
+        "93": 13
+       },
+       "dealt": {
+        "117": 0.0,
+        "20": 316628.0,
+        "39": 0.0,
+        "93": 57566.0
+       },
+       "deaths": 4,
+       "enemy_hp0": 668000,
+       "enemy_hp_left_pct": 0.44,
+       "falls_total": 9,
+       "helper": 10,
+       "line": "death",
+       "lost": true,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": []
+       },
+       "seed": 1,
+       "state": "lost",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "timeout": false,
+       "turns": 14,
+       "won": false
+      },
+      {
+       "aborted": false,
+       "acts": {
+        "117": 16,
+        "20": 25,
+        "39": 20,
+        "93": 17
+       },
+       "dealt": {
+        "117": 0.0,
+        "20": 288676.0,
+        "39": 0.0,
+        "93": 43482.0
+       },
+       "deaths": 4,
+       "enemy_hp0": 668000,
+       "enemy_hp_left_pct": 0.727,
+       "falls_total": 9,
+       "helper": 10,
+       "line": "plague",
+       "lost": true,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": []
+       },
+       "seed": 1,
+       "state": "lost",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "timeout": false,
+       "turns": 26,
+       "won": false
+      },
+      {
+       "aborted": false,
+       "acts": {
+        "117": 14,
+        "20": 15,
+        "39": 15,
+        "93": 17
+       },
+       "dealt": {
+        "117": 0.0,
+        "20": 580782.0,
+        "39": 350577.0,
+        "93": 186641.0
+       },
+       "deaths": 0,
+       "enemy_hp0": 758000,
+       "enemy_hp_left_pct": 0.0,
+       "falls_total": 3,
+       "helper": 10,
+       "line": "war",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": []
+       },
+       "seed": 2,
+       "state": "won",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "timeout": false,
+       "turns": 15,
+       "won": true
+      },
+      {
+       "aborted": false,
+       "acts": {
+        "117": 6,
+        "20": 7,
+        "39": 6,
+        "93": 6
+       },
+       "dealt": {
+        "117": 0.0,
+        "20": 432800.0,
+        "39": 174724.0,
+        "93": 60476.0
+       },
+       "deaths": 1,
+       "enemy_hp0": 668000,
+       "enemy_hp_left_pct": 0.0,
+       "falls_total": 2,
+       "helper": 10,
+       "line": "famine",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": []
+       },
+       "seed": 2,
+       "state": "won",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "timeout": false,
+       "turns": 7,
+       "won": true
+      },
+      {
+       "aborted": false,
+       "acts": {
+        "117": 13,
+        "20": 17,
+        "39": 16,
+        "93": 17
+       },
+       "dealt": {
+        "117": 0.0,
+        "20": 374912.0,
+        "39": 218443.0,
+        "93": 74645.0
+       },
+       "deaths": 2,
+       "enemy_hp0": 668000,
+       "enemy_hp_left_pct": 0.0,
+       "falls_total": 10,
+       "helper": 10,
+       "line": "death",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": []
+       },
+       "seed": 2,
+       "state": "won",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "timeout": false,
+       "turns": 15,
+       "won": true
+      },
+      {
+       "aborted": false,
+       "acts": {
+        "117": 22,
+        "20": 20,
+        "39": 33,
+        "93": 31
+       },
+       "dealt": {
+        "117": 0.0,
+        "20": 276760.0,
+        "39": 217374.0,
+        "93": 59556.0
+       },
+       "deaths": 4,
+       "enemy_hp0": 668000,
+       "enemy_hp_left_pct": 0.682,
+       "falls_total": 13,
+       "helper": 10,
+       "line": "plague",
+       "lost": true,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": []
+       },
+       "seed": 2,
+       "state": "lost",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "timeout": false,
+       "turns": 32,
+       "won": false
+      },
+      {
+       "aborted": false,
+       "acts": {
+        "117": 21,
+        "20": 22,
+        "39": 21,
+        "93": 24
+       },
+       "dealt": {
+        "117": 0.0,
+        "20": 746921.0,
+        "39": 355629.0,
+        "93": 285450.0
+       },
+       "deaths": 0,
+       "enemy_hp0": 758000,
+       "enemy_hp_left_pct": 0.0,
+       "falls_total": 4,
+       "helper": 10,
+       "line": "war",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": []
+       },
+       "seed": 3,
+       "state": "won",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "timeout": false,
+       "turns": 22,
+       "won": true
+      },
+      {
+       "aborted": false,
+       "acts": {
+        "117": 6,
+        "20": 7,
+        "39": 6,
+        "93": 8
+       },
+       "dealt": {
+        "117": 0.0,
+        "20": 497268.0,
+        "39": 112891.0,
+        "93": 57841.0
+       },
+       "deaths": 0,
+       "enemy_hp0": 668000,
+       "enemy_hp_left_pct": 0.0,
+       "falls_total": 2,
+       "helper": 10,
+       "line": "famine",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": []
+       },
+       "seed": 3,
+       "state": "won",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "timeout": false,
+       "turns": 7,
+       "won": true
+      },
+      {
+       "aborted": false,
+       "acts": {
+        "117": 15,
+        "20": 14,
+        "39": 17,
+        "93": 22
+       },
+       "dealt": {
+        "117": 0.0,
+        "20": 316012.0,
+        "39": 169689.0,
+        "93": 98875.0
+       },
+       "deaths": 4,
+       "enemy_hp0": 668000,
+       "enemy_hp_left_pct": 0.125,
+       "falls_total": 11,
+       "helper": 10,
+       "line": "death",
+       "lost": true,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": []
+       },
+       "seed": 3,
+       "state": "lost",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "timeout": false,
+       "turns": 18,
+       "won": false
+      },
+      {
+       "aborted": false,
+       "acts": {
+        "117": 20,
+        "20": 30,
+        "39": 17,
+        "93": 19
+       },
+       "dealt": {
+        "117": 0.0,
+        "20": 391453.0,
+        "39": 99671.0,
+        "93": 34146.0
+       },
+       "deaths": 4,
+       "enemy_hp0": 668000,
+       "enemy_hp_left_pct": 0.661,
+       "falls_total": 11,
+       "helper": 10,
+       "line": "plague",
+       "lost": true,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": []
+       },
+       "seed": 3,
+       "state": "lost",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "timeout": false,
+       "turns": 29,
+       "won": false
+      }
+     ],
+     "level": 80,
+     "summary": {
+      "aborted": 0,
+      "n": 12,
+      "n_total": 12,
+      "turns_median": 16.5,
+      "wins": 7
+     }
+    },
+    "36": {
+     "cases": [
+      {
+       "aborted": false,
+       "acts": {
+        "117": 29,
+        "20": 25,
+        "39": 24,
+        "93": 28
+       },
+       "dealt": {
+        "117": 0.0,
+        "20": 362034.0,
+        "39": 400647.0,
+        "93": 264861.0
+       },
+       "deaths": 4,
+       "enemy_hp0": 890000,
+       "enemy_hp_left_pct": 0.654,
+       "falls_total": 12,
+       "helper": 10,
+       "line": "war",
+       "lost": true,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": []
+       },
+       "seed": 1,
+       "state": "lost",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "timeout": false,
+       "turns": 30,
+       "won": false
+      },
+      {
+       "aborted": false,
+       "acts": {
+        "117": 9,
+        "20": 9,
+        "39": 8,
+        "93": 8
+       },
+       "dealt": {
+        "117": 0.0,
+        "20": 506632.0,
+        "39": 208050.0,
+        "93": 83748.0
+       },
+       "deaths": 0,
+       "enemy_hp0": 798000,
+       "enemy_hp_left_pct": 0.0,
+       "falls_total": 2,
+       "helper": 10,
+       "line": "famine",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": []
+       },
+       "seed": 1,
+       "state": "won",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "timeout": false,
+       "turns": 9,
+       "won": true
+      },
+      {
+       "aborted": false,
+       "acts": {
+        "117": 21,
+        "20": 22,
+        "39": 19,
+        "93": 21
+       },
+       "dealt": {
+        "117": 0.0,
+        "20": 525468.0,
+        "39": 231896.0,
+        "93": 70985.0
+       },
+       "deaths": 4,
+       "enemy_hp0": 888000,
+       "enemy_hp_left_pct": 0.967,
+       "falls_total": 10,
+       "helper": 10,
+       "line": "death",
+       "lost": true,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": []
+       },
+       "seed": 1,
+       "state": "lost",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "timeout": false,
+       "turns": 20,
+       "won": false
+      },
+      {
+       "aborted": false,
+       "acts": {
+        "117": 17,
+        "20": 16,
+        "39": 16,
+        "93": 14
+       },
+       "dealt": {
+        "117": 0.0,
+        "20": 324853.0,
+        "39": 38979.0,
+        "93": 23768.0
+       },
+       "deaths": 2,
+       "enemy_hp0": 264000,
+       "enemy_hp_left_pct": 0.0,
+       "falls_total": 8,
+       "helper": 10,
+       "line": "plague",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": []
+       },
+       "seed": 1,
+       "state": "won",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "timeout": false,
+       "turns": 16,
+       "won": true
+      },
+      {
+       "aborted": false,
+       "acts": {
+        "117": 35,
+        "20": 35,
+        "39": 35,
+        "93": 40
+       },
+       "dealt": {
+        "117": 0.0,
+        "20": 822101.0,
+        "39": 507770.0,
+        "93": 484643.0
+       },
+       "deaths": 0,
+       "enemy_hp0": 890000,
+       "enemy_hp_left_pct": 0.074,
+       "falls_total": 9,
+       "helper": 10,
+       "line": "war",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": []
+       },
+       "seed": 2,
+       "state": "timeout",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "timeout": true,
+       "turns": 35,
+       "won": false
+      },
+      {
+       "aborted": false,
+       "acts": {
+        "117": 6,
+        "20": 7,
+        "39": 7,
+        "93": 7
+       },
+       "dealt": {
+        "117": 0.0,
+        "20": 404977.0,
+        "39": 289022.0,
+        "93": 89001.0
+       },
+       "deaths": 1,
+       "enemy_hp0": 798000,
+       "enemy_hp_left_pct": 0.0,
+       "falls_total": 2,
+       "helper": 10,
+       "line": "famine",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": []
+       },
+       "seed": 2,
+       "state": "won",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "timeout": false,
+       "turns": 7,
+       "won": true
+      },
+      {
+       "aborted": false,
+       "acts": {
+        "117": 16,
+        "20": 22,
+        "39": 15,
+        "93": 16
+       },
+       "dealt": {
+        "117": 0.0,
+        "20": 435461.0,
+        "39": 280312.0,
+        "93": 74440.0
+       },
+       "deaths": 4,
+       "enemy_hp0": 888000,
+       "enemy_hp_left_pct": 1.01,
+       "falls_total": 9,
+       "helper": 10,
+       "line": "death",
+       "lost": true,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": []
+       },
+       "seed": 2,
+       "state": "lost",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "timeout": false,
+       "turns": 20,
+       "won": false
+      },
+      {
+       "aborted": false,
+       "acts": {
+        "117": 18,
+        "20": 19,
+        "39": 11,
+        "93": 12
+       },
+       "dealt": {
+        "117": 0.0,
+        "20": 309256.0,
+        "39": 27495.0,
+        "93": 37649.0
+       },
+       "deaths": 1,
+       "enemy_hp0": 264000,
+       "enemy_hp_left_pct": 0.0,
+       "falls_total": 7,
+       "helper": 10,
+       "line": "plague",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": []
+       },
+       "seed": 2,
+       "state": "won",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "timeout": false,
+       "turns": 19,
+       "won": true
+      },
+      {
+       "aborted": false,
+       "acts": {
+        "117": 35,
+        "20": 34,
+        "39": 35,
+        "93": 43
+       },
+       "dealt": {
+        "117": 0.0,
+        "20": 807141.0,
+        "39": 502007.0,
+        "93": 441440.0
+       },
+       "deaths": 1,
+       "enemy_hp0": 890000,
+       "enemy_hp_left_pct": 0.145,
+       "falls_total": 10,
+       "helper": 10,
+       "line": "war",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": []
+       },
+       "seed": 3,
+       "state": "timeout",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "timeout": true,
+       "turns": 35,
+       "won": false
+      },
+      {
+       "aborted": false,
+       "acts": {
+        "117": 8,
+        "20": 8,
+        "39": 8,
+        "93": 10
+       },
+       "dealt": {
+        "117": 0.0,
+        "20": 384526.0,
+        "39": 329611.0,
+        "93": 91018.0
+       },
+       "deaths": 0,
+       "enemy_hp0": 798000,
+       "enemy_hp_left_pct": 0.0,
+       "falls_total": 3,
+       "helper": 10,
+       "line": "famine",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": []
+       },
+       "seed": 3,
+       "state": "won",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "timeout": false,
+       "turns": 8,
+       "won": true
+      },
+      {
+       "aborted": false,
+       "acts": {
+        "117": 17,
+        "20": 16,
+        "39": 15,
+        "93": 16
+       },
+       "dealt": {
+        "117": 0.0,
+        "20": 365334.0,
+        "39": 128042.0,
+        "93": 62523.0
+       },
+       "deaths": 4,
+       "enemy_hp0": 888000,
+       "enemy_hp_left_pct": 1.049,
+       "falls_total": 6,
+       "helper": 10,
+       "line": "death",
+       "lost": true,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": []
+       },
+       "seed": 3,
+       "state": "lost",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "timeout": false,
+       "turns": 15,
+       "won": false
+      },
+      {
+       "aborted": false,
+       "acts": {
+        "117": 16,
+        "20": 17,
+        "39": 16,
+        "93": 16
+       },
+       "dealt": {
+        "117": 0.0,
+        "20": 271551.0,
+        "39": 85241.0,
+        "93": 35580.0
+       },
+       "deaths": 2,
+       "enemy_hp0": 264000,
+       "enemy_hp_left_pct": 0.0,
+       "falls_total": 7,
+       "helper": 10,
+       "line": "plague",
+       "lost": false,
+       "prep": {
+        "armor_amp": [
+         {
+          "actor": 93,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 20,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 45.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 40.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 5
+         },
+         {
+          "actor": 39,
+          "amp": {
+           "1": 59.0,
+           "2": 65.0,
+           "3": 48.0,
+           "4": 65.0,
+           "5": 48.0,
+           "6": 48.0,
+           "7": 60.0,
+           "8": 48.0,
+           "9": 48.0
+          },
+          "pieces": 7
+         },
+         {
+          "actor": 117,
+          "amp": {
+           "1": 39.0,
+           "2": 45.0,
+           "3": 28.0,
+           "4": 56.0,
+           "5": 28.0,
+           "6": 28.0,
+           "7": 51.0,
+           "8": 28.0,
+           "9": 28.0
+          },
+          "pieces": 7
+         }
+        ],
+        "build_3c": [
+         {
+          "actor_id": 93,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:2"
+          ],
+          "name": "头柱",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 20,
+          "branches": {
+           "1": "yingyuan",
+           "2": "fenggu"
+          },
+          "daofas": [
+           "benming:4"
+          ],
+          "name": "伯伦希尔",
+          "realm": 2,
+          "role": "输出"
+         },
+         {
+          "actor_id": 39,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "hufa"
+          ],
+          "name": "沙和尚",
+          "realm": 2,
+          "role": "坦克"
+         },
+         {
+          "actor_id": 117,
+          "branches": {
+           "1": "dichen",
+           "2": "jingu"
+          },
+          "daofas": [
+           "huichun"
+          ],
+          "name": "绯红蔷薇",
+          "realm": 2,
+          "role": "辅助"
+         }
+        ],
+        "jinran": {},
+        "overlay": []
+       },
+       "seed": 3,
+       "state": "won",
+       "team": [
+        93,
+        20,
+        39,
+        117
+       ],
+       "team_idx": 0,
+       "timeout": false,
+       "turns": 17,
+       "won": true
+      }
+     ],
+     "level": 81,
+     "summary": {
+      "aborted": 0,
+      "n": 12,
+      "n_total": 12,
+      "turns_median": 18.0,
+      "wins": 6
+     }
+    }
+   },
+   "label": "A_艰险顺推混搭对照(均req≈58)",
+   "teams": [
+    {
+     "field": [
+      93,
+      20,
+      39,
+      117
+     ],
+     "helper": 10,
+     "helper_name": "美娜",
+     "helper_tier": "弱者",
+     "names": [
+      "头柱",
+      "伯伦希尔",
+      "沙和尚",
+      "绯红蔷薇"
+     ],
+     "roles": [
+      "输出",
+      "输出",
+      "坦克",
+      "辅助"
+     ],
+     "shape": "A",
+     "tiers": [
+      "强者",
+      "弱者",
+      "弱者",
+      "强者"
+     ]
+    }
+   ],
+   "template": "A"
+  }
+ }
+}

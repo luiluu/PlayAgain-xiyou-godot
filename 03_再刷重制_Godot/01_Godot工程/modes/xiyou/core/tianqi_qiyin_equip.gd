@@ -107,7 +107,7 @@ static func _scaled(params: Array, mult: float) -> Array:
 
 ## 掷七条词条（天启篇词条表：每槽按难度的层几率抽层，每件上限照神话品质，抽不到退到低一层；同名不重复；成色用掉落时掷定的）。
 ## 抽取顺序：每槽 层 → 词条 →（随机系）系 →（有变体）变体
-static func roll_affixes(group: String, grades: Array, difficulty: String, rng: XRandomStream) -> Array:
+static func roll_affixes(group: String, grades: Array, difficulty: String, rng: XRandomStream, slot := "") -> Array:
 	var tier := 4
 	var odds := T.layer_odds(difficulty)
 	if odds.is_empty():
@@ -129,7 +129,7 @@ static func roll_affixes(group: String, grades: Array, difficulty: String, rng: 
 			var cap := T.per_item_max(k, "shenhua")
 			if cap >= 0 and int(count.get(k, 0)) >= cap:
 				continue
-			var cands: Array = T.candidates(k, group).filter(func(a): return not picked.has(a) and T.available(a, tier))
+			var cands: Array = T.candidates(k, group).filter(func(a): return not picked.has(a) and T.available_for(a, tier, slot, "shenhua"))
 			if cands.is_empty():
 				continue
 			var total := 0.0
@@ -262,7 +262,7 @@ static func _finish(item: Dictionary, m: Dictionary, desc: Dictionary, group: St
 	if str(m.kind) == "weapon":
 		m.wtype = str(desc.get("wtype", ""))
 	var given = desc.get("affixes", null)
-	m.affixes = given.duplicate(true) if given is Array else roll_affixes(group, grades, difficulty, rng)
+	m.affixes = given.duplicate(true) if given is Array else roll_affixes(group, grades, difficulty, rng, XTianqiAffixRoll.slot_key(item))
 	describe(item)
 
 
@@ -281,17 +281,21 @@ static func describe(item: Dictionary) -> void:
 	else:
 		var sc := XTianqiQiyinGear.school(seal)
 		lines.append("%s「%s」" % [str(n.kind_weapon), str(sc.get("name", ""))])
+		var zg_mark := seal == "hong" and str(m.get("key", "")) == XTianqiQiyinEffects.ZHIGE_KEY  # T838：止戈卡面按改过的效果写
 		for fx in sc.get("mark", []):
-			lines.append(str(n.school_mark) % XTianqiQiyinArt.fx_text(fx))
+			var f2: Dictionary = XTianqiQiyinEffects.zhige_fx(fx) if zg_mark else fx
+			if not f2.is_empty():
+				lines.append(str(n.school_mark) % XTianqiQiyinArt.fx_text(f2))
 		if bool(m.get("true_seal", false)):
 			for fx in sc.get("true_extra", []):
 				lines.append(str(n.true_extra) % XTianqiQiyinArt.fx_text(fx))
-		for fx in XTianqiQiyinGear.weapon(str(m.get("key", ""))).get("effects", []):
+		var wkey := str(m.get("key", ""))
+		for fx in XTianqiQiyinGear.weapon(wkey).get("effects", []):
 			if str(fx.get("code", "")) != "random_unique":
-				lines.append(str(n.unique) % XTianqiQiyinArt.fx_text(fx))
+				lines.append(str(n.unique) % XTianqiQiyinArt.fx_text(XTianqiQiyinEffects.zhige_fx(fx) if zg_mark else fx))
 		if str(m.get("unique", "")) != "":
 			for fx in XTianqiQiyinGear.weapon(str(m.unique)).get("effects", []):
-				lines.append(str(n.engraved) % XTianqiQiyinArt.fx_text(fx))
+				lines.append(str(n.engraved) % XTianqiQiyinArt.fx_text(XTianqiQiyinEffects.zhige_fx(fx) if str(m.unique) == XTianqiQiyinEffects.ZHIGE_KEY else fx))  # D481：不立文字刻的止戈同本体
 	for a in m.get("affixes", []):
 		lines.append(affix_line(a))
 	item.description = "\n".join(PackedStringArray(lines))
@@ -299,6 +303,23 @@ static func describe(item: Dictionary) -> void:
 
 static func affix_line(a: Dictionary) -> String:
 	return XTianqiAffixText.entry_line(a, 4)
+
+
+## T838：读档后（XTianqiSave.after_load）把背包里、身上、普通仓库里的止戈（含不立文字刻的，D481）按当前开关重写说明；只启封档，幂等。返回重写了几件
+static func refresh_zhige(s: XState) -> int:
+	if s == null or not XTianqi.active(s):
+		return 0
+	return XTianqiSave.held_gear(s).filter(func(e): return refresh_item(e)).size()
+
+
+## 一件的说明按开关重写（星级仓库也用），改了返回 true
+static func refresh_item(e: Dictionary) -> bool:
+	var m := XTianqiQiyinEffects.mark_of(e)
+	if str(m.get("kind", "")) != "weapon" or not XTianqiQiyinEffects.ZHIGE_KEY in [str(m.get("key", "")), str(m.get("unique", ""))]:
+		return false
+	var before := str(e.get("description", ""))
+	describe(e)
+	return str(e.description) != before
 
 
 # ---- 背包 ----

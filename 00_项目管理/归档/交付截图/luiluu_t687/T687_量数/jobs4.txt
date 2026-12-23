@@ -1,0 +1,5 @@
+bare_uncap_C	五档/bare_uncap_C	res://tests/virtual_player/t687_recount_bench.tscn	--templates=C	--floors=31,32,33,34,35,36	--teams=3	--seeds=1,2,3	--max-turns=25	--modes=bare_uncap	--out-dir={DIR}	--tag=C
+bare_uncap_X	五档/bare_uncap_X	res://tests/virtual_player/t687_recount_bench.tscn	--templates=X	--floors=31,32,33,34,35,36	--teams=1	--seeds=1,2,3	--max-turns=25	--modes=bare_uncap	--out-dir={DIR}	--tag=X
+bare_uncap_A	五档/bare_uncap_A	res://tests/virtual_player/t687_recount_bench.tscn	--templates=A	--floors=31,32,33,34,35,36	--teams=1	--seeds=1,2,3	--max-turns=35	--modes=bare_uncap	--out-dir={DIR}	--tag=A
+bare_uncap_B	五档/bare_uncap_B	res://tests/virtual_player/t687_recount_bench.tscn	--templates=B	--floors=31,32,33,34,35,36	--teams=1	--seeds=1,2,3	--max-turns=25	--modes=bare_uncap	--out-dir={DIR}	--tag=B
+bare_uncap_D	五档/bare_uncap_D	res://tests/virtual_player/t687_recount_bench.tscn	--templates=D	--floors=31,32,33,34,35,36	--teams=1	--seeds=1,2,3	--max-turns=25	--modes=bare_uncap	--out-dir={DIR}	--tag=D

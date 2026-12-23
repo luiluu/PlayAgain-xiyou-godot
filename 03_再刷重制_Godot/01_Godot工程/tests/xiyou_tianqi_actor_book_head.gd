@@ -207,7 +207,8 @@ func _head() -> void:
 			uniq.append(x)
 	check("head.weapons_dedup", w == uniq and w.count("法杖") == 1, w)
 	var rows := XSkinBookPage.head_rows(i127)
-	check("head.rows_labels", rows.map(func(r): return str(r[0])) == [XTianqiNature.LABEL, "武器", "防具"], rows.map(func(r): return r[0]))
+	check("head.rows_labels", rows.map(func(r): return str(r[0])) == [XTianqiNature.LABEL, "武器", "防具", "本命法宝"], rows.map(func(r): return r[0]))
+	check("head.benming", str(rows[3][1][0][0]) == "铃兰的玩偶" and str(XSkinBookPage.actor_info(96).fabao) == "在异源池选择")
 	check("head.suzuran_weapons_all", bool(i127.weapons_all) and str(rows[1][1][0][0]) == XSkinBookPage.T_ALL, rows[1])
 	# 角色属性上元素色（小铃兰火焰）
 	var nat := XTianqiNature.natures_of_actor_id(127)

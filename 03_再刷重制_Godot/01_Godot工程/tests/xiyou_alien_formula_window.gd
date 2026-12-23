@@ -88,6 +88,7 @@ func _xiyou(affix: String, rand_seed := "0000000000000296", hubris := false) -> 
 func _tianqi(rand_seed := "0000000000000296") -> XBattleLogic:
 	var group := [1, 100, 131, 107]
 	var s := XTianqi.start_new_game(3, "lianyu", group.slice(0, 3))
+	s.orb_seed = 1222  # 合批 qifeng-1222a：两场要掷出同一件本命法宝（T839 浸染默认开），存档种子固定才好比
 	XTianqi.take_pending()
 	for id in group:
 		XTianqi._joining = true

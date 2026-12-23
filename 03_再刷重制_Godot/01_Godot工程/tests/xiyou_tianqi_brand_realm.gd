@@ -22,6 +22,7 @@ func _check(name: String, ok: bool, detail = null) -> void:
 
 
 func _run() -> void:
+	XTianqiJinran.ENABLED = false  # T839 浸染默认开：队友器灵「挡灾」会替他挡 24%～30%，这里量的是境底本身的数
 	XMessageBox.auto = true
 	seed(20261125)
 	XTianqiBase.clear_cache()

@@ -187,6 +187,8 @@ func _actor_reachable(id: int) -> Array:
 	var info := XSkinBookPage.actor_info(id)
 	var have := []
 	_flat(info, have)
+	if str(info.get("fabao", "")) != "":
+		have.append("本命法宝  " + str(info.fabao))
 	for c in info.get("cols", []):
 		for sk in c.skills:
 			have.append(str(sk.name))

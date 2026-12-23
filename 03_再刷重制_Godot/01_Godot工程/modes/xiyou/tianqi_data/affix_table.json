@@ -15,7 +15,9 @@
   "turns",
   "trait_code",
   "num",
-  "den"
+  "den",
+  "min_tier",
+  "weight"
  ],
  "tiers": [
   {
@@ -420,6 +422,10 @@
   {
    "key": "max_party",
    "name": "全队同名取最高"
+  },
+  {
+   "key": "independent",
+   "name": "每条各自判定"
   }
  ],
  "pools": [
@@ -1058,20 +1064,25 @@
   {
    "key": "recast",
    "name": "再释放",
-   "layer": "special",
-   "tag": "gen",
-   "effect": "技能放完后 % 概率再放一次",
+   "layer": "legendary",
+   "tag": "atk",
+   "slots": [
+    "weapon",
+    "offhand"
+   ],
+   "min_tier": 4,
+   "min_quality": "shenhua",
+   "effect": "技能放完后 % 概率再次释放",
    "values": [
-    1,
-    2,
-    3,
     5,
-    6
+    10,
+    15
    ],
    "unit": "percent",
-   "weight": 1,
+   "weight": 0.04,
    "stack": "sum",
    "pool": "recast",
+   "rare": true,
    "no_chain": true
   },
   {
@@ -1381,16 +1392,21 @@
    "name": "再动",
    "layer": "legendary",
    "tag": "gen",
+   "slots": [
+    "necklace",
+    "ring"
+   ],
+   "min_tier": 4,
+   "min_quality": "shenhua",
    "effect": "每回合 % 概率多行动一次",
    "values": [
     5,
     10,
-    15,
-    20
+    15
    ],
    "unit": "percent",
-   "weight": 0.3,
-   "stack": "max_per_actor",
+   "weight": 0.03,
+   "stack": "independent",
    "pool": "extra_action",
    "rare": true,
    "no_chain": true,

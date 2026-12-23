@@ -1,0 +1,106 @@
+{
+ "brand_max_bonus": 0.5,
+ "brand_pct": 75.0,
+ "build": "full",
+ "cap_nine": false,
+ "caps": {
+  "弱者": 8.0,
+  "强者": 11.0,
+  "超强者": 4.4
+ },
+ "def": 8200.0,
+ "fabao_level": 99,
+ "gear_level": 80,
+ "hits": 20,
+ "k": 0.5,
+ "level": 81,
+ "mastery_max_level_seen": 0,
+ "metric": "cast_total",
+ "missing": [],
+ "rows": [
+  {
+   "actor": 93,
+   "atk": 13360.0,
+   "cond_fac": 1.0,
+   "input_name": "攻击",
+   "input_skill": 1,
+   "ledger_violations": 0,
+   "lottery_count": 0,
+   "mat": 4081.0,
+   "mhp": 903452.0,
+   "peak": 31190,
+   "peak_base": 31190,
+   "peak_single": 31190,
+   "raw_fallback": true,
+   "segments": [
+    31190.0
+   ],
+   "segs_base": 1,
+   "skill": 1,
+   "skill_name": "攻击",
+   "tier": "强者",
+   "variance": 0
+  },
+  {
+   "actor": 117,
+   "atk": 13967.0,
+   "cond_fac": 1.0,
+   "input_name": "攻击",
+   "input_skill": 1,
+   "ledger_violations": 0,
+   "lottery_count": 0,
+   "mat": 4573.0,
+   "mhp": 913026.0,
+   "peak": 33156,
+   "peak_base": 33156,
+   "peak_single": 33156,
+   "raw_fallback": true,
+   "segments": [
+    33156.0
+   ],
+   "segs_base": 1,
+   "skill": 1,
+   "skill_name": "攻击",
+   "tier": "强者",
+   "variance": 0
+  },
+  {
+   "actor": 146,
+   "atk": 13390.0,
+   "cond_fac": 1.0,
+   "input_name": "雷霆天罚*诛灭",
+   "input_skill": 10092,
+   "ledger_violations": 0,
+   "lottery_count": 0,
+   "mat": 4682.0,
+   "mhp": 813161.0,
+   "peak": 97213590824796,
+   "peak_base": 97213590824796,
+   "peak_single": 48606795412398,
+   "raw_fallback": true,
+   "segments": [
+    48606795412398.0,
+    48606795412398.0
+   ],
+   "segs_base": 2,
+   "skill": 10092,
+   "skill_name": "雷霆天罚*诛灭",
+   "tier": "强者",
+   "variance": 0
+  }
+ ],
+ "t488_proposal": false,
+ "tiers": {
+  "强者": {
+   "max": 97213590824796.0,
+   "max_brand": 97213590824796.0,
+   "median": 33156.0,
+   "n": 3
+  }
+ },
+ "trade_all": false,
+ "tune_d189": true,
+ "tune_d198": true,
+ "tune_d208": true,
+ "tune_d209": true
+}

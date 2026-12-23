@@ -1,0 +1,41 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+VP_TEST_MODE|entry=t773_breaker_bench|real=false|isolated=false
+T687DIAG|cap=false|atk=13248|mat=3226|cri=3.500
+T687DIAG_SK|10437 小猫斩|settled=281941|nine={"bonus":0.1,"crit":1.2,"element":{},"skill":2.76}|split={"equip":{"bonus":0.1,"crit":1.2,"skill":2.76}}|pools={"bonus":1.1,"crit":1.0,"element":3.62,"skill":1.61,"tier":1.093125}
+T687DIAG_SK|10438 十字斩|settled=144144|nine={"bonus":0.1,"crit":1.2,"element":{},"skill":2.76}|split={"equip":{"bonus":0.1,"crit":1.2,"skill":2.76}}|pools={"bonus":1.1,"crit":1.0,"element":3.62,"skill":1.61,"tier":1.093125}
+T687DIAG_SK|10439 连斩|settled=140970|nine={"bonus":0.1,"crit":1.2,"element":{},"skill":2.76}|split={"equip":{"bonus":0.1,"crit":1.2,"skill":2.76}}|pools={"bonus":1.1,"crit":1.0,"element":3.62,"skill":1.61,"tier":1.093125}
+T687DIAG_SK|10440 哈基米至圣斩|settled=216961|nine={"bonus":0.1,"crit":1.2,"element":{},"skill":2.76}|split={"equip":{"bonus":0.1,"crit":1.2,"skill":2.76}}|pools={"bonus":1.1,"crit":1.0,"element":1.17,"skill":1.61,"tier":1.093125}
+T687DIAG_USE|cap=false|dpt=342342|{"哈基米至圣斩":[204860,204860],"小猫斩":[432792,679107,515884,515884,518768,561406],"攻击":[121089,111271,121089,121089]}
+T687DIAG|cap=true|atk=13248|mat=3226|cri=3.500
+T687DIAG_SK|10437 小猫斩|settled=101249|nine={"bonus":0.1,"crit":1.2,"element":{"1":2.32},"skill":2.76}|split={"equip":{"bonus":0.1,"crit":1.2,"skill":2.76}}|pools={"bonus":1.1,"crit":1.0,"element":1.3,"skill":1.61,"tier":1.093125}
+T687DIAG_SK|10438 十字斩|settled=51764|nine={"bonus":0.1,"crit":1.2,"element":{"1":2.32},"skill":2.76}|split={"equip":{"bonus":0.1,"crit":1.2,"skill":2.76}}|pools={"bonus":1.1,"crit":1.0,"element":1.3,"skill":1.61,"tier":1.093125}
+T687DIAG_SK|10439 连斩|settled=50625|nine={"bonus":0.1,"crit":1.2,"element":{"1":2.32},"skill":2.76}|split={"equip":{"bonus":0.1,"crit":1.2,"skill":2.76}}|pools={"bonus":1.1,"crit":1.0,"element":1.3,"skill":1.61,"tier":1.093125}
+T687DIAG_SK|10440 哈基米至圣斩|settled=216961|nine={"bonus":0.1,"crit":1.2,"element":{"1":2.32},"skill":2.76}|split={"equip":{"bonus":0.1,"crit":1.2,"skill":2.76}}|pools={"bonus":1.1,"crit":1.0,"element":1.17,"skill":1.61,"tier":1.093125}
+T687DIAG_USE|cap=true|dpt=144822|{"哈基米至圣斩":[204860,204860],"小猫斩":[155422,243879,185264,185264,186296,201608],"攻击":[43485,39959,43485,43485]}
+T687FULL|178|uncap=[342341.583333333]|cap=[144822.25]|acts=[0]
+T687DIAG|cap=false|atk=11836|mat=5415|cri=3.670
+T687DIAG_SK|9934 普通一拳|settled=146104|nine={"bonus":2.4,"crit":1.95,"element":{},"skill":0.0}|split={"equip":{"bonus":1.7,"crit":0.95},"self":{"bonus":0.7,"crit":1.0}}|pools={"bonus":1.6,"crit":1.0,"element":1.52,"skill":1.19,"tier":1.821875}
+T687DIAG_SK|9938 认真一拳|settled=85559|nine={"bonus":2.4,"crit":1.95,"element":{},"skill":0.0}|split={"equip":{"bonus":1.7,"crit":0.95},"self":{"bonus":0.7,"crit":1.0}}|pools={"bonus":1.6,"crit":1.0,"element":1.52,"skill":1.19,"tier":1.821875}
+T687DIAG_SK|9939 认真连续拳！|settled=70130|nine={"bonus":2.4,"crit":1.95,"element":{},"skill":0.0}|split={"equip":{"bonus":1.7,"crit":0.95},"self":{"bonus":0.7,"crit":1.0}}|pools={"bonus":1.6,"crit":1.0,"element":1.52,"skill":1.19,"tier":1.821875}
+T687DIAG_USE|cap=false|dpt=426989|{"?":[0],"普通一拳":[401989,297644,313174,328703,336467,326684],"普通闪躲":[0],"认真一拳":[936606,696562,725681,760359]}
+T687DIAG|cap=true|atk=11836|mat=5415|cri=3.670
+T687DIAG_SK|9934 普通一拳|settled=124958|nine={"bonus":2.4,"crit":1.95,"element":{"1":0.22},"skill":0.0}|split={"equip":{"bonus":1.7,"crit":0.95},"self":{"bonus":0.7,"crit":1.0}}|pools={"bonus":1.6,"crit":1.0,"element":1.3,"skill":1.19,"tier":1.821875}
+T687DIAG_SK|9938 认真一拳|settled=73175|nine={"bonus":2.4,"crit":1.95,"element":{"1":0.22},"skill":0.0}|split={"equip":{"bonus":1.7,"crit":0.95},"self":{"bonus":0.7,"crit":1.0}}|pools={"bonus":1.6,"crit":1.0,"element":1.3,"skill":1.19,"tier":1.821875}
+T687DIAG_SK|9939 认真连续拳！|settled=59980|nine={"bonus":2.4,"crit":1.95,"element":{"1":0.22},"skill":0.0}|split={"equip":{"bonus":1.7,"crit":0.95},"self":{"bonus":0.7,"crit":1.0}}|pools={"bonus":1.6,"crit":1.0,"element":1.3,"skill":1.19,"tier":1.821875}
+T687DIAG_USE|cap=true|dpt=370078|{"?":[0],"普通一拳":[343806,254564,267846,281128,287768,279400],"普通闪躲":[0],"认真一拳":[795927,617469,620260,692771]}
+T687FULL|163|uncap=[426989.083333333]|cap=[370078.25]|acts=[0]
+T687DIAG|cap=false|atk=11011|mat=2943|cri=3.170
+T687DIAG_SK|73 PUA|settled=-1232|nine={}|split={}|pools={}
+T687DIAG_SK|543 三英合击|settled=0|nine={"bonus":0.9,"crit":0.95,"element":{},"skill":0.0}|split={"equip":{"bonus":0.9,"crit":0.95}}|pools={"bonus":1.1,"crit":1.0,"element":1.0,"skill":1.0,"tier":0.75}
+T687DIAG_SK|72 仁义剑法|settled=69378|nine={"bonus":0.9,"crit":0.95,"element":{},"skill":0.28}|split={"equip":{"bonus":0.9,"crit":0.95,"skill":0.28}}|pools={"bonus":1.1,"crit":1.0,"element":1.79,"skill":1.12,"tier":0.75}
+T687DIAG_SK|3647 汲血连环斩|settled=11563|nine={"bonus":0.9,"crit":0.95,"element":{},"skill":0.88}|split={"equip":{"bonus":0.9,"crit":0.95,"skill":0.88}}|pools={"bonus":1.1,"crit":1.0,"element":1.79,"skill":1.12,"tier":0.75}
+T687DIAG_USE|cap=false|dpt=34674|{"PUA":[0,0,0,0],"仁义剑法":[83235,83235],"顾应剑法":[42172,42172,42172,38752,42172,42172]}
+T687DIAG|cap=true|atk=11011|mat=2943|cri=3.170
+T687DIAG_SK|73 PUA|settled=-1232|nine={}|split={}|pools={}
+T687DIAG_SK|543 三英合击|settled=0|nine={"bonus":0.9,"crit":0.95,"element":{"1":0.39,"6":0.05,"8":0.01},"skill":0.0}|split={"equip":{"bonus":0.9,"crit":0.95}}|pools={"bonus":1.1,"crit":1.0,"element":1.0,"skill":1.0,"tier":0.75}
+T687DIAG_SK|72 仁义剑法|settled=54262|nine={"bonus":0.9,"crit":0.95,"element":{"1":0.39,"6":0.05,"8":0.01},"skill":0.28}|split={"equip":{"bonus":0.9,"crit":0.95,"skill":0.28}}|pools={"bonus":1.1,"crit":1.0,"element":1.4,"skill":1.12,"tier":0.75}
+T687DIAG_SK|3647 汲血连环斩|settled=9044|nine={"bonus":0.9,"crit":0.95,"element":{"1":0.39,"6":0.05,"8":0.01},"skill":0.88}|split={"equip":{"bonus":0.9,"crit":0.95,"skill":0.88}}|pools={"bonus":1.1,"crit":1.0,"element":1.4,"skill":1.12,"tier":0.75}
+T687DIAG_USE|cap=true|dpt=27119|{"PUA":[0,0,0,0],"仁义剑法":[65100,65100],"顾应剑法":[32984,32984,32984,30308,32984,32984]}
+T687FULL|13|uncap=[34673.5]|cap=[27119.0]|acts=[0]
+T687FULL_DONE

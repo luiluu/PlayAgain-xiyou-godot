@@ -64,7 +64,8 @@ func _wear(a: XActor, marks: Array) -> void:
 
 ## 战真印剑：流派印记 攻击次数 +1（extra_hits）＋真印 overflow_hits_redirect
 func _true_hong() -> Array:
-	return [{"kind": "weapon", "seal": "hong", "wtype": "sword", "true_seal": true}]
+	# T838 起止戈（剑）不吃红印攻次，这里要红印的 +1 段，改用红印斧
+	return [{"kind": "weapon", "seal": "hong", "wtype": "axe", "true_seal": true}]
 
 
 func _plain(scope: int, repeats: int) -> Dictionary:
@@ -186,7 +187,7 @@ func _edges() -> void:
 	var leg := _probe("西游档普攻", func(u): return u.attack_skill(), 1, false, false)
 	_check("legacy_no_redirect", not leg.has("skip") and int(leg.hits_other) == 0, leg)
 	# 没戴战真印（同流派武器但不是真印）：普攻 2 段，第二段照打 0 血目标
-	var plain := _probe("非真印普攻", func(u): return u.attack_skill(), 1, false, true, [{"kind": "weapon", "seal": "hong", "wtype": "sword", "true_seal": false}])
+	var plain := _probe("非真印普攻", func(u): return u.attack_skill(), 1, false, true, [{"kind": "weapon", "seal": "hong", "wtype": "axe", "true_seal": false}])
 	_check("no_true_seal_no_redirect", int(plain.hits_other) == 0 and int(plain.hits_low) == 2, plain)
 	# 只剩一个敌人：没得转，照原样打在原目标上（不丢段）
 	var lg := _logic()
@@ -261,6 +262,7 @@ func _rule() -> void:
 
 
 func _run() -> void:
+	XTianqiJinran.ENABLED = false  # 合批 qifeng-1222a：T839 起浸染默认开，入队自带的本命法宝会加属性、器灵会多打几下；本专项逐段数命中
 	XTianqiQiyinEffects.ENABLED = true
 	_measure()
 	_edges()

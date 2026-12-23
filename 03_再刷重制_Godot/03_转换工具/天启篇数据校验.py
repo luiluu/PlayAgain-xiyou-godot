@@ -914,7 +914,7 @@ def affix_text_rules(text: dict, table_data: dict, ici: set) -> list:
     spot = [
         ('物攻四阶极', x.line('atk', 4, 'perfect'), '极·物攻 +8%'),
         ('终伤四阶上品', x.line('final_damage', 4, 'fine'), '上品·伤害加成 +12%'),
-        ('再动四阶极', x.line('reaction', 4, 'perfect'), '极·〔稀有〕每回合有 20% 概率多行动一次'),
+        ('再动四阶极', x.line('reaction', 4, 'perfect'), '极·〔稀有〕每回合有 15% 概率多行动一次'),
         ('全能光环四阶极', x.line('aura_versatile', 4, 'perfect'), '极·全队·八项属性 +6%'),
         ('连击', x.line('combo', 4, 'perfect'), '〔稀有〕攻击次数 +1'),
         ('暴怒四阶普通', x.line('aura_fury', 4, 'normal'), '全队·暴击率 +3%，爆伤 +6%'),
@@ -2539,6 +2539,36 @@ def jinran_rules(t: dict) -> list:
         if not (isinstance(tr, list) and len(tr) == 2 and all(is_int(x) and x >= 1 for x in tr) and tr[0] <= tr[1]):
             bad.append('sources.treasure_range 要两个正整数 [lo, hi] 且 lo<=hi：%r' % (tr,))
     bad += jinran_benming_rules(t.get('benming'))
+    bad += jinran_forge_rules(t.get('forge'), t.get('benming'))
+    return bad
+
+
+# T839 铁匠升阶 forge：角色号 → {from 本命基础件, to 强化件（要在 up 里）, floor 1～36, cost ≥1}
+def jinran_forge_rules(fg, bm) -> list:
+    if fg is None:
+        return []
+    if not isinstance(fg, dict):
+        return ['forge 要是表（角色号 → 升阶行）']
+    bad = []
+    bm = bm if isinstance(bm, dict) else {}
+    for k, r in fg.items():
+        if k.startswith('_'):
+            continue
+        if not isinstance(r, dict) or set(r) != {'from', 'to', 'floor', 'cost'}:
+            bad.append('forge.%s 要正好有 from、to、floor、cost' % k)
+            continue
+        row = bm.get(k) if isinstance(bm.get(k), dict) else {}
+        if not all(_is_int(r[f]) for f in ('from', 'to', 'floor', 'cost')):
+            bad.append('forge.%s 的字段都要是整数' % k)
+            continue
+        if row.get('base') != r['from']:
+            bad.append('forge.%s.from 要是本命表这个人的 base' % k)
+        if r['to'] not in row.get('up', []):
+            bad.append('forge.%s.to 要在本命表这个人的 up 里' % k)
+        if not 1 <= r['floor'] <= 36:
+            bad.append('forge.%s.floor 要在 1～36' % k)
+        if r['cost'] < 1:
+            bad.append('forge.%s.cost 要是正整数' % k)
     return bad
 
 
@@ -4308,6 +4338,79 @@ def drop_table_rules(t: dict, db_dir: Path = None) -> list:
           '键要是 0～%d 的品质档，值 [下限, 上限] 在 0～1 且下限≤上限：%r' % (K5_GRADE_MAX, gr))
     for k in ('item_base', 'item_floor', 'prd_exact_from'):
         check('signature.' + k, _in(s.get(k), 0, 1), '要在 0～1：%r' % s.get(k))
+    # 掉率重设计 v1.0（T830）；C2～C5 往这一段加键时在这里补规则，不认识的键报错
+    v = t.get('v10')
+    check('v10', isinstance(v, dict), '要是对象')
+    if isinstance(v, dict):
+        known = {'_note', 'bonus', 'diff_mult', 'item_no_floor_max', 'item_floor_keep_ids', 'prd_fine_snap', 'generic'}
+        check('v10 的键', set(v) <= known, '不认识：%r' % sorted(set(v) - known))
+        vb = v.get('bonus', {})
+        vb = vb if isinstance(vb, dict) else {}
+        check('v10.bonus 的键', set(vb) <= {'k', 'eff_cap'}, '不认识：%r' % sorted(set(vb) - {'k', 'eff_cap'}))
+        check('v10.bonus.k', _in(vb.get('k'), 1, 100000), '要是正数：%r' % vb.get('k'))
+        check('v10.bonus.eff_cap', _in(vb.get('eff_cap'), 1, 1000) and _num(vb.get('k')) and vb['eff_cap'] < vb['k'],
+              '要是正数且小于 k（不然永远到不了顶）：%r' % vb.get('eff_cap'))
+        check('v10.bonus 不比旧曲线高', _num(vb.get('k')) and _num(b.get('k')) and vb['k'] <= b['k'], 'v10 %r，bonus.k %r' % (vb.get('k'), b.get('k')))
+        dm = v.get('diff_mult')
+        dm_ok = isinstance(dm, dict) and set(dm) == set(K5_DIFFS) and all(_in(x, 1, 100) for x in dm.values())
+        check('v10.diff_mult', dm_ok, '要五档都有、都 ≥1：%r' % (dm,))
+        if dm_ok:
+            seq = [dm[d] for d in K5_DIFFS]
+            check('v10.diff_mult 顺序', seq == sorted(seq), '难度越高不能越低：%r' % (seq,))
+        nf = v.get('item_no_floor_max')
+        check('v10.item_no_floor_max', _in(nf, 0, 1) and nf > 0 and _num(s.get('item_floor')) and nf <= s['item_floor'], '要在 (0, signature.item_floor]：%r' % (nf,))
+        fk = v.get('item_floor_keep_ids')
+        fk_ok = isinstance(fk, list) and all(_is_int(x) and x > 0 for x in fk) and len(set(fk)) == len(fk)
+        check('v10.item_floor_keep_ids', fk_ok, '要是不重复的正整数道具号列表：%r' % (fk,))
+        if fk_ok:
+            item_ids_v10 = _db_ids('Items.json', db_dir)
+            for iid in fk:
+                _need_ref(bad, 'v10.item_floor_keep_ids', item_ids_v10, iid)
+        check('v10.prd_fine_snap', _in(v.get('prd_fine_snap'), 0, 0.001) and v.get('prd_fine_snap') > 0, '要在 (0, 0.001]：%r' % v.get('prd_fine_snap'))
+        vg = v.get('generic')
+        check('v10.generic', isinstance(vg, dict), '要是对象')
+        if isinstance(vg, dict):
+            g_known = {
+                'pool_rare_below', 'f1_25_weights', 'f26_30_from',
+                'f26_30_wild_epic', 'f26_30_king_epic',
+                'f26_30_wild_imm', 'f26_30_king_imm', 'f26_30_tier_t',
+                'slot_weights_10', 'min_slot_cands', 'reroll_cut_raw',
+            }
+            check('v10.generic 的键', set(vg) <= g_known, '不认识：%r' % sorted(set(vg) - g_known))
+            check('v10.generic.pool_rare_below', _in(vg.get('pool_rare_below'), 0, 1) and vg.get('pool_rare_below') > 0,
+                  '要在 (0,1]：%r' % vg.get('pool_rare_below'))
+            fw = vg.get('f1_25_weights')
+            check('v10.generic.f1_25_weights', isinstance(fw, list) and len(fw) == 4 and all(_is_int(x) and x >= 0 for x in fw) and sum(fw) == 100,
+                  '要是 4 个非负整数且和为 100：%r' % (fw,))
+            check('v10.generic.f26_30_from', _is_int(vg.get('f26_30_from')) and 1 <= vg.get('f26_30_from') <= K5_FLOOR_MAX,
+                  '要是 1～%d 的整数：%r' % (K5_FLOOR_MAX, vg.get('f26_30_from')))
+            we = vg.get('f26_30_wild_epic')
+            ke = vg.get('f26_30_king_epic')
+            check('v10.generic.f26_30_wild_epic', _in(we, 0, 1), '要在 0～1：%r' % (we,))
+            check('v10.generic.f26_30_king_epic', _in(ke, 0, 1), '要在 0～1：%r' % (ke,))
+            wi = vg.get('f26_30_wild_imm')
+            ki = vg.get('f26_30_king_imm')
+            wi_ok = isinstance(wi, dict) and set(wi) == set(K5_DIFFS) and all(_in(x, 0, 1) and x > 0 for x in wi.values())
+            ki_ok = isinstance(ki, dict) and set(ki) == set(K5_DIFFS) and all(_in(x, 0, 1) and x > 0 for x in ki.values())
+            check('v10.generic.f26_30_wild_imm', wi_ok, '要五档都有且在 (0,1]：%r' % (wi,))
+            check('v10.generic.f26_30_king_imm', ki_ok, '要五档都有且在 (0,1]：%r' % (ki,))
+            if wi_ok and _in(we, 0, 1):
+                check('v10.generic.f26_30_wild_imm 上界', all(we + wi[d] < 1.0 for d in K5_DIFFS), '史诗＋不朽不能 ≥1')
+            if ki_ok and _in(ke, 0, 1):
+                check('v10.generic.f26_30_king_imm 上界', all(ke + ki[d] < 1.0 for d in K5_DIFFS), '史诗＋不朽不能 ≥1')
+            if wi_ok and ki_ok:
+                check('v10.generic 王者不朽不低于野外', all(ki[d] >= wi[d] for d in K5_DIFFS), '王者不朽占比不能低于野外')
+            tt = vg.get('f26_30_tier_t')
+            check('v10.generic.f26_30_tier_t', isinstance(tt, list) and len(tt) == 4 and all(_in(x, 0, 1) for x in tt)
+                  and tt == sorted(tt) and tt[0] == 0 and tt[-1] == 1, '要是四档递增插值 [0,…,1]：%r' % (tt,))
+            sw = vg.get('slot_weights_10')
+            reg10 = {'1', '2', '3', '4', '5', '6', '7', '8', '9', '10'}
+            sw_ok = isinstance(sw, dict) and set(sw) == reg10 and all(_is_int(x) and x > 0 for x in sw.values()) and sum(sw.values()) == 100
+            check('v10.generic.slot_weights_10', sw_ok, '要是 10 个常规栏位（1～10）的正整数权重且和为 100：%r' % (sw,))
+            check('v10.generic.min_slot_cands', _is_int(vg.get('min_slot_cands')) and 1 <= vg.get('min_slot_cands') <= 20,
+                  '要是 1～20 的整数：%r' % vg.get('min_slot_cands'))
+            check('v10.generic.reroll_cut_raw', _in(vg.get('reroll_cut_raw'), 0, 1) and vg.get('reroll_cut_raw') > 0,
+                  '要在 (0,1]：%r' % vg.get('reroll_cut_raw'))
     od = t.get('orb_drop', {})
     check('orb_drop', isinstance(od, dict), '要是对象')
     if isinstance(od, dict):
@@ -4413,6 +4516,52 @@ def drop_table_rules(t: dict, db_dir: Path = None) -> list:
 
 def check_drop_table(_args) -> bool:
     return _run_table('drop_table.json', drop_table_rules)
+
+
+DROP_FX_TOP = {'version', 'tiers', 'alien_tiers', 'breaker_tiers', 'v10'}
+DROP_FX_V10 = {'_note', 'tiers', 'dh_tiers', 'prestige_tier', 'immortal_tier', 'rift_alien_tiers', 'classic_alien_tiers'}
+DROP_FX_LEGEND = {'armor:4486', 'armor:4538', 'armor:4536'}
+
+
+def drop_fx_rules(t: dict, db_dir: Path = None) -> list:
+    """稀有掉落特效分档（drop_fx.json）：T830-C5 的 v10 段是启封档独立分档，第 4 档只有三件绝世。"""
+    bad = []
+
+    def check(name, ok, detail=''):
+        if not ok:
+            bad.append('%s %s' % (name, detail))
+
+    def tier(v):
+        return isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= 4
+
+    check('顶层键', set(t) <= DROP_FX_TOP, '不认识：%r' % sorted(set(t) - DROP_FX_TOP))
+    v = t.get('v10')
+    check('v10', isinstance(v, dict), '要是对象')
+    if not isinstance(v, dict):
+        return bad
+    check('v10 的键', set(v) == DROP_FX_V10, '多或缺：%r' % sorted(set(v) ^ DROP_FX_V10))
+    for sec, tiers in (('tiers', t.get('tiers')), ('v10.tiers', v.get('tiers'))):
+        ok = isinstance(tiers, dict) and bool(tiers)
+        check(sec, ok, '要是非空对象')
+        for k, n in (tiers.items() if ok else ()):
+            check(sec, bool(re.fullmatch(r'(weapon|armor|item):[1-9][0-9]*', k)) and tier(n), '%s: %r' % (k, n))
+    for sec in ('dh_tiers', 'rift_alien_tiers', 'classic_alien_tiers'):
+        m = v.get(sec)
+        check('v10.' + sec, isinstance(m, dict) and bool(m) and all(tier(n) for n in m.values()), '%r' % (m,))
+    for sec in ('prestige_tier', 'immortal_tier'):
+        check('v10.' + sec, tier(v.get(sec)), '%r' % (v.get(sec),))
+    dh = v.get('dh_tiers')
+    if isinstance(dh, dict) and tier(v.get('immortal_tier')):  # classify 先看 dh 再看品质、取高的：dh 档高了，没点名的不朽就落不到 immortal_tier
+        over = {k: n for k, n in dh.items() if tier(n) and n > v['immortal_tier']}
+        check('v10.dh_tiers 不高过 immortal_tier', not over, '%r' % over)
+    if isinstance(v.get('tiers'), dict):
+        four = {k for k, n in v['tiers'].items() if n == 4}
+        check('v10.tiers 第 4 档', four == DROP_FX_LEGEND, '只能是三件绝世：%r' % sorted(four ^ DROP_FX_LEGEND))
+    return bad
+
+
+def check_drop_fx(_args) -> bool:
+    return _run_table('drop_fx.json', drop_fx_rules)
 
 
 def gojo_trials_rules(t: dict, six: dict = None, db_dir: Path = None) -> list:
@@ -6832,6 +6981,7 @@ CHECKS = [
     ('six_dim', check_six_dim),
     ('xinmo_traits', check_xinmo_traits),
     ('drop_table', check_drop_table),
+    ('drop_fx', check_drop_fx),
     ('gojo_trials', check_gojo_trials),
     ('money_table', check_money_table),
     ('ring_styles', check_ring_styles),

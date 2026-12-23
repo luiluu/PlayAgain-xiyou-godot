@@ -81,6 +81,8 @@ const GEAR_KEYS := {
 	"tq_jinran_wh": {"owner": "XTianqiJinran", "copy": false},  # 法宝浸染（T598 R4）：关开关星级仓库一次性存仓凭条，取出即删、复制不带走
 	"tq_robe_affix_v": {"owner": "XTianqiAffixRoll", "copy": true},  # T827（D460）：云裳天衣随机词条迁移版本号（只重出一次，复制／发货带走）
 	"tq_robe_star_tq": {"owner": "XTianqiAffixRoll", "copy": true},  # T827（D460）：天启篇天衣存入星级仓库的模式隔离标记（西游档不可见）
+	"tq_affix_v": {"owner": "XTianqiAffixRoll", "copy": true},  # T826（D463）：旧存档再动／再释放词条一次性迁移版本号（只换一次，复制带走）
+	"tq_affix_bak": {"owner": "XTianqiAffixRoll", "copy": true},  # T826 R1：旧存档再动／再释放词条迁移前原始条目与阶位备份（关开关可完整回退还原）
 }
 
 
@@ -195,7 +197,24 @@ static func after_load(s: XState) -> void:
 	XTianqiSecrets.migrate_after_load(s)
 	XTianqiJinran.after_load(s)  # 法宝浸染（T598 J2）：旧档、开关关→开，队里每人补绑本命（只激活不换装），幂等；开关关着不动
 	XTianqiAffixRoll.backfill_yunshang_robes(s)  # T827（D460）：天启档老天衣按 _yunUid 确定性重出词条一次（西游档／关开关不动）
+	XTianqiAffixRoll.migrate_legacy_action_affixes(s)  # T826（D463）：旧档再动／再释放词条一次性迁移（合规留新值、不合规同层替换；西游档不动）
+	XTianqiQiyinEquip.refresh_zhige(s)  # T838：止戈说明按开关重写（西游档不动，幂等）
+	XTianqiBreaker.refresh_desc(s)  # T838：斩风、钝锋说明按开关重写（西游档不动，幂等）
 	_raven_clamp(s)
+
+
+## 本档手上的全部装备：背包、各人身上、普通仓库（PH_Warehouse）。T838 刷新说明用
+static func held_gear(s: XState) -> Array:
+	var out: Array = s.gear.duplicate()
+	for id in s.actors:
+		out.append_array(s.actors[id].raw_equip_list())
+	for w in s.warehouses.values():
+		var items = w.get("items") if w is Dictionary else null
+		if items is Dictionary:
+			for list in items.values():
+				if list is Array:
+					out.append_array(list)
+	return out.filter(func(e): return e is Dictionary)
 
 
 ## growth_clamp 读写的是 XState.current（from_dict 在 _become_current 之后才调这里），不是当前档就不动

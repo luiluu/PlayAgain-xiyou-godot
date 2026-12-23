@@ -52,7 +52,10 @@ class AffixTable:
         self.qualities = {q["key"]: q for q in data["qualities"]}
 
     def tier_start(self, key: str) -> int:
-        return int(self.layers[self.affixes[key]["layer"]]["tier_start"])
+        a = self.affixes[key]
+        if "min_tier" in a:
+            return int(a["min_tier"])
+        return int(self.layers[a["layer"]]["tier_start"])
 
     def value(self, key: str, tier: int, grade: str):
         """不能出的阶返回 None。"""
@@ -134,8 +137,8 @@ def check_affix_table(data: dict, r: Report) -> None:
     r.check("表头 source", data.get("source") == "天启篇词条重构设计稿 v0.3", data.get("source"))
     r.check("表头 dev 占位", "dev" in data, "缺 dev")
 
-    # 1. 条数、键不重复
-    expect = {"base": 12, "special": 18, "legendary": 12, "aura": 9}
+    # 1. 条数、键不重复（T826 D463：recast 升为传奇稀有，special 17／legendary 13）
+    expect = {"base": 12, "special": 17, "legendary": 13, "aura": 9}
     for layer, n in expect.items():
         got = sum(1 for a in aff if a["layer"] == layer)
         r.check(f"条数 {layer}={n}", got == n, got)
@@ -160,7 +163,7 @@ def check_affix_table(data: dict, r: Report) -> None:
         if a.get("fixed"):
             r.check(f"{a['key']} 固定值", v == [1] and a["unit"] == "count", v)
             continue
-        n = t.layers[a["layer"]]["row_len"]
+        n = (4 - int(a["min_tier"]) + 3) if "min_tier" in a else t.layers[a["layer"]]["row_len"]
         r.check(f"{a['key']} 长度 {n}", len(v) == n, len(v))
         r.check(f"{a['key']} 严格递增", all(x < y for x, y in zip(v, v[1:])), v)
     for layer, n in (("base", 6), ("special", 5), ("legendary", 4), ("aura", 5)):
@@ -258,15 +261,16 @@ def check_affix_table(data: dict, r: Report) -> None:
     r.check("四阶分界 1/30/60/70", [t.tier_of_level(x) for x in (1, 29, 30, 59, 60, 69, 70, 99)] == [1, 1, 2, 2, 3, 3, 4, 4])
     expect_tags = {
         "atk": ["atk", "mat", "hit", "cri", "crit_damage", "final_damage", "skill_damage", "element_damage", "lifesteal",
-                "first_strike", "last_stand", "headhunter", "expose", "suppress", "combo"],
+                "recast", "first_strike", "last_stand", "headhunter", "expose", "suppress", "combo"],
         "def": ["mhp", "def", "mdf", "eva", "hrg", "damage_reduction", "element_resist", "state_resist", "heal_received",
                 "opening_shield", "target_rate", "bulwark", "unyielding", "tenacity"],
     }
     got_tags = {tg: [a["key"] for a in aff if a["tag"] == tg and a["layer"] != "aura"] for tg in ("atk", "def")}
-    r.check("攻、守标签对设计稿第 4～6 节", got_tags == expect_tags, got_tags)
-    r.check("稀有词条：连击、再动，权重 0.3",
-            sorted(a["key"] for a in aff if a.get("rare")) == ["combo", "reaction"]
-            and all(a["weight"] == (0.3 if a.get("rare") else 1) for a in aff))
+    r.check("攻、守标签对设计稿第 4～6 节（含 T826 recast 归攻）", got_tags == expect_tags, got_tags)
+    expect_weights = {"combo": 0.3, "reaction": 0.03, "recast": 0.04}
+    r.check("稀有词条：连击 0.3、再动 0.03、再释放 0.04（T826 方案乙）",
+            sorted(a["key"] for a in aff if a.get("rare")) == ["combo", "reaction", "recast"]
+            and all(abs(a["weight"] - expect_weights.get(a["key"], 1)) < EPS for a in aff))
 
     # 8. 抽查对设计稿
     def row(k, tr=4):
@@ -274,7 +278,14 @@ def check_affix_table(data: dict, r: Report) -> None:
     r.check("物攻四阶 5/6/8", row("atk") == [5, 6, 8], row("atk"))
     r.check("物攻一阶 1/2/3", row("atk", 1) == [1, 2, 3], row("atk", 1))
     r.check("终伤四阶 9/12/15", row("final_damage") == [9, 12, 15], row("final_damage"))
-    r.check("再动四阶 10/15/20、三阶 5/10/15", row("reaction") == [10, 15, 20] and row("reaction", 3) == [5, 10, 15])
+    r.check("再动仅四阶神话 5/10/15、三阶不出（T826 方案乙）",
+            row("reaction") == [5, 10, 15] and t.value("reaction", 3, "normal") is None
+            and t.affixes["reaction"].get("slots") == ["necklace", "ring"]
+            and t.affixes["reaction"].get("min_quality") == "shenhua")
+    r.check("再释放仅四阶神话 5/10/15、三阶不出（T826 方案乙）",
+            row("recast") == [5, 10, 15] and t.value("recast", 3, "normal") is None
+            and t.affixes["recast"].get("slots") == ["weapon", "offhand"]
+            and t.affixes["recast"].get("min_quality") == "shenhua")
     r.check("全能光环四阶 3/5/6", row("aura_versatile") == [3, 5, 6], row("aura_versatile"))
     r.check("暴怒四阶暴击 3/5/6、爆伤 6/10/12", row("aura_fury") == [3, 5, 6]
             and [t.secondary_value("aura_fury", 4, g) for g in GRADES] == [6, 10, 12])

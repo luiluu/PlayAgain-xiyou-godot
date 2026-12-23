@@ -331,7 +331,7 @@ func _execute(c: Dictionary):
 			else:
 				var ce := XDB.rec("CommonEvents", ce_id)
 				if not ce.is_empty() and _depth < 30:
-					_child = _make_child(ce.get("list", []))
+					_child = _make_child(XTianqiDrop.boss_event_list(state(), ce_id, ce.get("list", [])))  # T830-C5：启封档的副本首领附加
 					_child._depth = _depth + 1
 					_child.common_id = ce_id
 					_child.lottery_id = ce_id if XLotteryRework.is_lottery(ce_id) else lottery_id
