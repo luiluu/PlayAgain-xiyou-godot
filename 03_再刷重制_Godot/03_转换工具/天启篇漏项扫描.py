@@ -189,6 +189,16 @@ def parse_tag_magnitude(tag: str, val: str) -> tuple[float, bool]:
     return (max(nums, default=0.0), is_pct)
 
 
+def _elem_amp_owns(elem_amp: dict | None, gkey: str, tag: str) -> bool:
+    """这件装备的这一系元素增幅是否由 gear_elem_amp.json 接管（weapons／armors 段的 amp）。"""
+    m = re.match(r"^Element\s+Amplify\s+(\d+)$", tag, re.I)
+    if not m or ":" not in gkey:
+        return False
+    kind, sid = gkey.split(":", 1)
+    row = (elem_amp or {}).get(kind + "s", {}).get(sid, {})
+    return m.group(1) in row.get("amp", {})
+
+
 def scan_class_a(
     eff_sr: dict,
     gb: dict,
@@ -197,8 +207,12 @@ def scan_class_a(
     armors: dict[int, dict],
     weapons: dict[int, dict],
     min_pct: float = 50.0,
+    elem_amp: dict | None = None,
 ) -> dict:
-    """扫描 A 类：改写后仍残留 >= min_pct 旧数值标签，及 note_add 同名旧标签冲突。"""
+    """扫描 A 类：改写后仍残留 >= min_pct 旧数值标签，及 note_add 同名旧标签冲突。
+
+    elem_amp＝gear_elem_amp.json：XTianqiGear.elem_amp_view 在 skill_rework.gear 之后再叠一层，登记了的装备、
+    登记了的那几系 <Element Amplify N> 由它改成新值，不算残留；没登记的系和别的标签照报。"""
     residual_hits = []
     duplicate_hits = []
     reworked_states = {int(k) for k in eff_sr.get("states", {}) if str(k).isdigit()}
@@ -221,7 +235,7 @@ def scan_class_a(
             tags_hit = []
             for m in COMBAT_TAG_RE.finditer(edited):
                 raw = m.group(0)
-                if raw in added_exact:
+                if raw in added_exact or (sec == "gear" and _elem_amp_owns(elem_amp, str(k), m.group(1))):
                     continue
                 tag, val = m.group(1), m.group(2).strip()
                 mag, is_pct = parse_tag_magnitude(tag, val)
@@ -1547,7 +1561,8 @@ def main(argv: list[str] | None = None) -> int:
     tr_path = TQ_DIR / "trumpet.json"
     trumpet = json.loads(tr_path.read_text(encoding="utf-8")) if tr_path.exists() else {}
 
-    res_a = scan_class_a(eff_sr, gb, skills, states, armors, weapons, min_pct=args.min_pct)
+    res_a = scan_class_a(eff_sr, gb, skills, states, armors, weapons, min_pct=args.min_pct,
+                         elem_amp=json.loads((TQ_DIR / "gear_elem_amp.json").read_text(encoding="utf-8")))
     res_b = scan_class_b(
         eff_sr, gb, sb, trumpet, skills, states, actors, classes, ces, items, troops, maps,
         note_tables={"armor": armors, "weapon": weapons},
