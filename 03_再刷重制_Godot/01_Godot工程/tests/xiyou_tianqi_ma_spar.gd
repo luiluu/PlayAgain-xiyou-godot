@@ -120,6 +120,7 @@ func _run() -> void:
 	_floor_hp()
 	_percent()
 	_compare()
+	_floor30()
 	await _direct("auto")
 	await _direct("over")
 	await _direct("escape")
@@ -141,6 +142,11 @@ func _texts() -> void:
 	_check("chairman_once", XTianqiMaSpar.rewrite_message(s, 82, 6, m).lines.size() == 2)
 	_check("abyss_chairman", XTianqiMaSpar.rewrite_message(s, 141, 8, {"lines": ["\\n<副本协会主席>呵呵，天道扭曲"]}).lines.size() == 2)
 	_check("chairman_other_line", XTianqiMaSpar.rewrite_message(s, 82, 6, {"lines": ["<副本协会主席>进去吧！"]}).lines.size() == 1)
+	for row in [[148, 9, "<协会会长>我阐述你的梦！！"], [189, 1, "\\n<副本协会 主席>哼~！撞了人\\c[10]还想走\\c[0]~?"], [198, 1, "\\n<协会主席>可否改日再战，我现在两腿发软，腰都挺不直~！"]]:
+		var got: Dictionary = XTianqiMaSpar.rewrite_message(s, row[0], row[1], {"lines": [row[2]]})
+		_check("chairman_odd_%d" % row[0], got.lines.size() == 2 and got.lines[1] == XTianqiMaSpar.CHAIRMAN_LINE, got)
+		_check("chairman_odd_xiyou_%d" % row[0], XTianqiMaSpar.rewrite_message(plain, row[0], row[1], {"lines": [row[2]]}).lines.size() == 1)
+	_check("chairman_odd_scope", XTianqiMaSpar.rewrite_message(s, 189, 1, {"lines": ["\\n<信徒 村民>年轻人，你撞到我了~！"]}).lines.size() == 1)
 	_check("guard_line", (XTianqiMaSpar.GUARD_LINE % 16).contains("第16层"))
 	_check("tower_line", str(XTianqiMaSpar.rewrite_message(s, 31, 4, {"lines": ["\\n<勇者之塔>"]}).lines[-1]).contains("16层"))
 	_check("tower_elsewhere", XTianqiMaSpar.rewrite_message(s, 18, 2, {"lines": ["勇者之塔"]}).lines.size() == 1)
@@ -239,6 +245,7 @@ func _compare() -> void:
 		a.change_level(99)
 		a.hp = a.mhp
 		a.mp = a.mmp
+	_plain_deck(s, 16)
 	var g := XTianqiMaSpar.guardian_profile(s)
 	for row in [[14, 322], [120, 5625]]:
 		var real := _single(s, g, row[0], row[1], false)
@@ -246,6 +253,11 @@ func _compare() -> void:
 		print("CMP 角色 %d 招 %d 单下 守层者 %.0f 切磋 %.0f（%.1f%%） 整招 %.0f → %.0f" % [row[0], row[1], real.avg, spar.avg, (spar.avg / real.avg - 1.0) * 100.0, real.act, spar.act])
 		_check("cmp_single_%d" % row[1], real.avg > 0.0 and absf(spar.avg / real.avg - 1.0) <= 0.1, [real.avg, spar.avg])
 		_check("cmp_guard_%d" % row[1], real.guard == spar.guard, [real.guard, spar.guard])
+
+
+## 弱抗免按开局种子掷，掷到免疫时两边都是 0、比不出东西：对比用的那一层清成无弱抗免
+func _plain_deck(s: XState, floor_no: int) -> void:
+	XTianqiElements.ensure_deck(s)[str(floor_no)] = {"weak": [], "resist": [], "immune": []}
 
 
 func _single(s: XState, g: Dictionary, actor_id: int, skill_id: int, spar: bool) -> Dictionary:
@@ -298,6 +310,49 @@ func _single(s: XState, g: Dictionary, actor_id: int, skill_id: int, spar: bool)
 		logic.end_battle(-1)
 		XState._become_current(keep)
 	return out
+
+
+## 小A 复核 P2-1～P2-3：第 16、30 层八项能力值、层号、首领判定、烙印认场都要跟守层者一样
+func _floor30() -> void:
+	for cleared in [16, 30]:
+		var s := Kit.new_game()
+		s.set_variable(20, cleared + 1)
+		var g := XTianqiMaSpar.guardian_profile(s)
+		XTianqiMaSpar.guard = g
+		XTianqiMaSpar.running = true
+		var logic := XBattleLogic.new()
+		logic.setup(XTianqiMaSpar.TROOP, s)
+		var e: XEnemy = logic.enemies[0]
+		var got := [e.mhp, e.mmp, e.atk, e.def, e.mat, e.mdf, e.agi, e.luk]
+		var same := true
+		for i in 8:
+			same = same and absf(got[i] - float(g.params[i])) <= maxf(1.0, float(g.params[i]) * 0.00001)
+		_check("params8_%d" % cleared, same and e.mp == e.mmp, [got, g.params, e.mp])
+		_check("enemy_floor_%d" % cleared, XTianqiCombat.enemy_floor(e) == cleared, XTianqiCombat.enemy_floor(e))
+		_check("brand_boss_%d" % cleared, XTianqiBrandRealm.is_boss_attacker(e), e.boss_difficulty_boss)
+		var facts := XTianqiBrand.facts_of(logic, s)
+		_check("brand_facts_%d" % cleared, int(facts.guardian_floor) == cleared and str(XTianqiBrand.classify(facts).key) == "guardian:%d" % cleared, facts)
+		logic.end_battle(-1)
+		logic = XBattleLogic.new()  # 同一份守层者读数开第二场，数不能叠加
+		logic.setup(XTianqiMaSpar.TROOP, s)
+		_check("params8_again_%d" % cleared, absf(logic.enemies[0].agi - float(g.params[6])) <= 1.0, [logic.enemies[0].agi, g.params[6]])
+		XTianqiMaSpar.running = false
+		XTianqiMaSpar.guard = {}
+		logic.end_battle(-1)
+		if cleared == 30:  # 看对手敏捷的招（疾风丸）
+			var id := 14
+			XTianqi._joining = true
+			s.add_actor(id)
+			XTianqi._joining = false
+			var a: XActor = s.actors[id]
+			a.change_level(99)
+			a.hp = a.mhp
+			a.mp = a.mmp
+			_plain_deck(s, 30)
+			var real := _single(s, g, id, 1226, false)
+			var spar := _single(s, g, id, 1226, true)
+			print("CMP 第 30 层 招 1226 单下 %.0f → %.0f" % [real.avg, spar.avg])
+			_check("cmp_single_agi", real.avg > 0.0 and absf(spar.avg / real.avg - 1.0) <= 0.1, [real.avg, spar.avg])
 
 
 func _snapshot(s: XState) -> String:

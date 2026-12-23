@@ -22,6 +22,8 @@ const FACE := "mbg"
 const SPEAKER := "\\n<宗师 马老师>"
 const INTRO := [SPEAKER + "年轻人，我先让你\\c[3]十回合\\c[0]，快点\\c[10]打我啊\\c[0]~！", "我只接招，不还手。想收手就选逃跑，打完给你报数。"]
 const CHOICES := ["切磋", "取消"]
+## 对话写法特殊、认不出开场白的几个主席事件（地图:事件 → 说话人），建议层数照样加
+const ODD_CHAIRMAN := {"148:9": "协会会长>", "189:1": "副本协会 主席>", "198:1": "协会主席>"}
 ## 开场里告诉玩家他照第几层守层者算
 const GUARD_LINE := "老夫这身筋骨，抵得上\\c[4]第%d层\\c[0]的守层者，放心招呼。"
 
@@ -73,6 +75,11 @@ static func spar(host, original: XState) -> int:
 	return result
 
 
+## 这场按第几层守层者认场（烙印的生战熟战）：切磋里照抄的那一层，别的按敌群
+static func guard_floor(logic) -> int:
+	return int(guard.get("floor", 0)) if running else XGuardianRework.troop_floor(logic)
+
+
 static func hp_floor(s: XState) -> int:
 	return clampi(XTianqi.cleared_floors(s), 1, HP_FLOOR_MAX)
 
@@ -121,12 +128,15 @@ static func setup_enemies(logic) -> void:
 				var own: float = e.mhp if i == 0 else e.param(i)
 				if own > 0.0:
 					e._rates[i] = float(guard.params[i]) / own
+				else:  # 敌人表里这一项是 0（魔力、攻击、魔攻、敏捷、幸运），乘倍率没用，直接补上
+					e.add_param(i, float(guard.params[i]))
 			e.spar_traits = [
 				{"code": XBattler.TRAIT_SPARAM, "dataId": 6, "value": float(guard.pdr) - e.pdr + 1.0},
 				{"code": XBattler.TRAIT_SPARAM, "dataId": 7, "value": float(guard.mdr) - e.mdr + 1.0},
 			]
 			e.param_mark_dirty()
 		e.hp = e.mhp
+		e.mp = e.mmp
 
 
 ## 扣血结算（XBattleLogic.execute_hp_damage）每一下记一次：按打出的数记到出手者头上，记完马上回满
@@ -199,6 +209,8 @@ static func rewrite_message(s, map_id: int, event_id: int, msg: Dictionary) -> D
 	var joined := "\n".join(lines)
 	var extra := ""
 	if joined.contains("副本协会主席>") and (joined.contains("真诚为大家") or joined.contains("天道扭曲")):
+		extra = CHAIRMAN_LINE
+	elif ODD_CHAIRMAN.has("%d:%d" % [map_id, event_id]) and joined.contains(ODD_CHAIRMAN["%d:%d" % [map_id, event_id]]):
 		extra = CHAIRMAN_LINE
 	elif map_id == TOWER_MAP and event_id == TOWER_EVENT and joined.contains("勇者之塔"):
 		extra = TOWER_LINE
