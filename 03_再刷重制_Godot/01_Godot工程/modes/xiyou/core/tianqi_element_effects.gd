@@ -446,6 +446,65 @@ static func _settle(logic, f: Dictionary) -> Array:
 	return _take_logs(fx)
 
 
+# ---- 旧状态（技能自带、写明几率）也看抗性（T891 追加，D510） ----
+
+## 旧状态属于哪一系：elements_table.old_state_elements（灼伤火、冰冷冰、碎甲地、麻痹雷）；不在表里＝跟元素无关，返回 0
+static func old_state_element(sid: int) -> int:
+	var tab: Dictionary = data().get("old_state_elements", {})
+	for e in tab:
+		if (tab[e] as Array).has(float(sid)) or (tab[e] as Array).has(sid):
+			return int(e)
+	return 0
+
+
+## 技能自带的旧状态挂上几率要乘的元素通过率。西游档、开关关、自己人之间、跟元素无关的状态恒 1。
+## row＝这一下的伤害明细：结算系就是这个状态的系时直接用那个有效度；否则用同一招指定这一系走一遍 XDamage.calculate 预览取有效度（不掷骰、不结算），不另写抗性公式。
+## 只乘在旧状态自己的几率上；行动收尾另掷的十系特效是另一次判定，各乘一次
+static func old_state_through(logic, u, t, skill: Dictionary, sid: int, row := {}) -> float:
+	if not XTianqiElements.EFFECT_RESIST or logic == null or not XTianqiElements.on(logic.state) or not _side_ok(u, t):
+		return 1.0
+	var e := old_state_element(sid)
+	if e <= 0:
+		return 1.0
+	if int(row.get("element", 0)) == e:
+		return resist_through(float(row.get("resistance", 1.0)))
+	if int(skill.get("damage", {}).get("type", 0)) in [1, 5]:
+		var r1 := _probe_row(logic, u, t, skill, e)
+		if int(r1.get("element", 0)) == e:
+			return resist_through(float(r1.get("resistance", 1.0)))
+	# 不带伤害的技能，或这一招被锁成别的系：拿一下最普通的该系伤害来问
+	var r2 := _probe_row(logic, u, t, {"id": 0, "name": "", "scope": 1, "hitType": 2, "stypeId": 0, "note": "", "meta": {}, "effects": [],
+		"damage": {"type": 1, "elementId": e, "critical": false, "variance": 0, "formula": "1"}}, e)
+	return resist_through(float(r2.get("resistance", 1.0))) if int(r2.get("element", 0)) == e else 1.0
+
+
+static func _probe_row(logic, u, t, item: Dictionary, e: int) -> Dictionary:
+	var guard := XTianqiLedger.GUARD
+	XTianqiLedger.GUARD = false  # 同 XDamage.preview_detail：预览不记违规
+	var res := XDamage.calculate(item, u, t, {"preview": true, "variance": false, "critical": false, "rawValue": 1000.0, "vars": logic.vars(),
+		"battleRound": maxi(1, int(logic.turn)), "tianqi_logic": logic, "elements": [e]})
+	XTianqiLedger.GUARD = guard
+	return res.get("breakdown", {}).get("row", {})
+
+
+## 伤害时附加（<PushState号: 几率%>）这一行是不是装备给的：装备命中附加不在这次范围，照旧
+static func push_row_from_gear(u, sid: int, probability: float) -> bool:
+	for it in u.stat_equips():
+		for m in XActor._note_scans(str(it.get("note", "")))[7]:
+			if int(m[0]) == sid and is_equal_approx(float(m[1]), probability):
+				return true
+	return false
+
+
+## 施放时已掷好几率的（技能行 cast_pick）：落到目标身上前按通过率再掷一次，走效果子流，不动战斗主流
+static func old_state_lands(logic, u, t, skill: Dictionary, sid: int, row := {}) -> bool:
+	if not XTianqiElements.EFFECT_RESIST or not XTianqiElements.on(logic.state) or old_state_element(sid) <= 0:
+		return true
+	var fx := _fx(logic)
+	var roll: float = fx.stream.next_float("tianqi_old_state", "%d" % sid) if not fx.is_empty() else logic._float("tianqi_old_state")
+	return roll < old_state_through(logic, u, t, skill, sid, row)
+
+
 # ---- 判定与施加 ----
 
 ## T891（D510）元素通过率：伤害明细里这一下实际用的元素有效度（1－抗性，无视抗性、降抗都已算进去），夹在 0～1。

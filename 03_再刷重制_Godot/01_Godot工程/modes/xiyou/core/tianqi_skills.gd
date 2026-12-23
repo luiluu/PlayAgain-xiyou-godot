@@ -1915,7 +1915,8 @@ static func after_apply(logic, u, skill, t, r := {}) -> void:
 				if not pd.has(t):
 					pd.append(t)
 					f.pick_done = pd
-					logic.sequence_add_state(t, int(pk.foe))
+					if XTianqiElementEffects.old_state_lands(logic, u, t, skill, int(pk.foe), r.get("best_row", {})):  # T891：看该系抗性
+						logic.sequence_add_state(t, int(pk.foe))
 			if pk.has("self") and not bool(f.get("pick_self_done", false)):
 				f.pick_self_done = true
 				logic.sequence_add_state(u, int(pk.self))

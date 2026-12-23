@@ -1225,6 +1225,8 @@ static func profile_tooltip(prof: Dictionary) -> String:
 	var fmt := func(arr: Array): return "、".join(arr.map(func(e): return element_name(int(e)))) if not arr.is_empty() else "无"
 	lines.append("弱点（+50%% / 转换书+25%%）：%s" % fmt.call(prof.get("weak", [])))
 	lines.append(("抗性（伤害、特效几率 -33%%）：%s" if EFFECT_RESIST else "抗性（-33%%）：%s") % fmt.call(prof.get("resist", [])))
+	if EFFECT_RESIST and not (prof.get("resist", []) as Array).is_empty():
+		lines.append("灼伤、冰冷、碎甲、麻痹这类有几率的状态，也按对应抗性减少。")
 	lines.append("免疫（无效 0%%）：%s" % fmt.call(prof.get("immune", [])))
 	lines.append(XTianqiNature.FLOOR_HELP)  # T482：楼层免疫是伤害倍率 0，和角色属性（只挡元素效果）两回事
 	return "\n".join(lines)

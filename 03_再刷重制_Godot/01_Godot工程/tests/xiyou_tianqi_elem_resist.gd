@@ -319,6 +319,7 @@ func _test_switch_same_seed(s: XState) -> void:
 	lw.setup(_plain_troop, w)
 	E.frame_begin(lw, w.battle_members()[0])
 	E.note_hit(lw, w.battle_members()[0], _stub(98970, 2), lw.enemies[0], {"hp_loss": 100.0, "best_row": {"element": 2, "resistance": 0.4}})
+	_check("west_old_states_untouched", XTianqiElementEffects.old_state_through(lw, w.battle_members()[0], lw.enemies[0], _stub(98970, 2), 18, {"element": 2, "resistance": 0.4}) == 1.0)
 	_check("west_untouched", not lw.has_meta(E.META) and not E.STATE_IDS.any(func(id): return lw.enemies[0].state_ids.has(id)))
 	XState.current = s
 

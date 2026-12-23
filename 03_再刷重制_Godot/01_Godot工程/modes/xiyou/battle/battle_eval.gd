@@ -330,6 +330,8 @@ func benefit(t: XBattler, rec: Dictionary, long_fight: bool, opp: bool, fri: boo
 		if code == 21 and id > 1 and harmful == opp and not t.is_state_affected(id) and not t.traits_set(XBattler.TRAIT_STATE_RESIST).has(id) \
 				and not (_hyper_armor(t) and XEnemy.boss_control_state(id)):
 			var probability := minf(1.0, maxf(0.0, float(e.value1)) * logic.state_rate(t, id))
+			if float(e.value1) < 1.0 and opp:
+				probability *= XTianqiElementEffects.old_state_through(logic, user, t, rec, id)  # 启封（T891）：写明几率的旧状态看该系抗性，估值跟实战同一口径
 			var control := int(st.get("restriction", 0)) > 0
 			var value := (11000.0 if control else 4200.0) if opp else 5000.0
 			score += value * probability * (1.0 if long_fight else 0.18)

@@ -1062,18 +1062,33 @@ func _test_b2_enemy_budgets_and_holy() -> void:
 	var elite_pred := XTianqiElementEffects.effect_elite(le, ee)
 	a.recover_all()
 	b.recover_all()
-	var got_stops := []
-	for round_i in 3:
-		_hit(le, ee, _stub(98662 + round_i, 5, "200"), a)
-		got_stops.append(a.state_ids.has(XTianqiElementEffects.ST_PARALYZE))
-		if a.state_ids.has(XTianqiElementEffects.ST_PARALYZE):
-			le.act(a, a.attack_skill(), ee)  # 吃位
-			for k in 5:
-				le.act(a, a.attack_skill(), ee)  # 走完 5 次共用冷却
-		le.turn += 3
-	_hit(le, ee, _stub(98666, 5, "200"), b)
-	_check("b2_elite_max_2_stops_per_actor", elite_pred and got_stops == [true, true, false]
-		and b.state_ids.has(XTianqiElementEffects.ST_PARALYZE), [elite_pred, got_stops, b.state_ids])
+	# T891：怪每次行动前回满。原来只在开头满血，角色普攻变强后第 2 下就把怪打死，冷却走不完，后两次怎么都挂不上（main 90d245be1 之前就红），考不到上限
+	var elite_out := {}
+	for cap in [2, 3]:  # 3 是反证：上限拨到 3，第三次就挂得上，说明第三次落空确实是被「最多 2 次」挡的
+		le = _normal_logic(s)
+		ee = le.enemies[0]
+		ee.elite = true
+		XTianqiElements.data().enemy_effect_rules.elite_stun_per_battle = cap
+		a.recover_all()
+		b.recover_all()
+		var got_stops := []
+		var ready := []
+		for round_i in 3:
+			ready.append(ee.is_alive() and int(XTianqiElementEffects._unit(XTianqiElementEffects._fx(le), a).stop_need) == 0)
+			_hit(le, ee, _stub(98662 + round_i, 5, "200"), a)
+			got_stops.append(a.state_ids.has(XTianqiElementEffects.ST_PARALYZE))
+			if a.state_ids.has(XTianqiElementEffects.ST_PARALYZE):
+				for k in 6:  # 第 1 位被吃掉，后 5 次走完共用冷却
+					ee.hp = ee.mhp
+					a.hp = a.mhp
+					le.act(a, a.attack_skill(), ee)
+			le.turn += 3
+		ee.hp = ee.mhp
+		_hit(le, ee, _stub(98666, 5, "200"), b)
+		elite_out[cap] = [got_stops, ready, b.state_ids.has(XTianqiElementEffects.ST_PARALYZE)]
+	XTianqiElements.data().enemy_effect_rules.elite_stun_per_battle = 2
+	_check("b2_elite_max_2_stops_per_actor", elite_pred and elite_out[2] == [[true, true, false], [true, true, true], true]
+		and elite_out[3] == [[true, true, true], [true, true, true], true], [elite_pred, elite_out])
 	# ④ 首领（含终焉）：每次行动最多 1 个新效果；被体质免疫的目标不占预算，下一人照挂
 	var lb := _boss_logic(s)
 	var boss: XEnemy = lb.enemies[0]

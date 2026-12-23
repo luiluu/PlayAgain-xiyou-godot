@@ -1839,6 +1839,7 @@ class ElementEffectsRules(unittest.TestCase):
             (lambda t: t['effect_immunity']['2']['constitution'].append(11), 'constitution'),
             (lambda t: t['effect_immunity'].__setitem__('8', {}), '神圣以外'),
             (lambda t: t['effect_merge'].__setitem__('2', ''), 'effect_merge'),
+            (lambda t: t['old_state_elements']['3'].append(17), '归了两系'),
             (lambda t: t['holy_ally'].__setitem__('by_nature', 1), 'by_nature'),
             (lambda t: t['holy_ally']['skills'].append('5571'), 'holy_ally.skills'),
             (lambda t: t['holy_ally']['exclude'].append(5571), '重叠'),
