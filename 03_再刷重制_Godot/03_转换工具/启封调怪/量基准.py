@@ -132,7 +132,7 @@ def main(argv=None):
             bad = [k for k, v in d['jobs'].items() if not v.get('ok')]
             if bad:
                 raise SystemExit('还有 %d 条没出结果，先补跑：%s' % (len(bad), ' '.join(bad[:8])))
-            docs += [(k, v['result']) for k, v in d['jobs'].items()]
+            docs += [(k + '/' + f, r) for k, v in d['jobs'].items() for f, r in v['result'].items()]  # result 是 {输出文件名: 内容}
         else:
             docs.append((p, d))
     out = merge(docs)

@@ -173,9 +173,12 @@ static func split(a: Dictionary, b: Dictionary, n_turns: int) -> Dictionary:
 	per.fill(0.0)
 	var ok: bool = a.rows.size() == b.rows.size()
 	var skills := {}
+	var diverge := []   # 第一处对不上：[a 的那条, b 的那条]，查原因用
 	for i in a.rows.size():
 		var x: Array = a.rows[i]   # [回合, 角色, 招, 第几只靶, 掉血]
 		var d := float(x[4])
+		if diverge.is_empty() and (i >= b.rows.size() or x.slice(0, 4) != b.rows[i].slice(0, 4)):
+			diverge = [x, b.rows[i] if i < b.rows.size() else []]
 		if ok:
 			var y: Array = b.rows[i]
 			if x.slice(0, 4) != y.slice(0, 4):
@@ -187,7 +190,7 @@ static func split(a: Dictionary, b: Dictionary, n_turns: int) -> Dictionary:
 				skills[str(x[2])] = true
 		direct += d
 		per[int(x[0])] += d
-	return {"direct": direct / float(n_turns), "per_turn": per, "read_hp": read_hp / float(n_turns), "read_hp_skills": skills.keys(), "dot": float(a.dot) / float(n_turns), "kills": a.get("kills", 0), "ok": ok}
+	return {"direct": direct / float(n_turns), "per_turn": per, "read_hp": read_hp / float(n_turns), "read_hp_skills": skills.keys(), "dot": float(a.dot) / float(n_turns), "kills": a.get("kills", 0), "ok": ok, "diverge": diverge, "n_rows": [a.rows.size(), b.rows.size()]}
 
 
 # ---------------- 标准靶 ----------------
