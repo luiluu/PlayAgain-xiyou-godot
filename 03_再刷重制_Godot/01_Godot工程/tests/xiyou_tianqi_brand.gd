@@ -120,6 +120,7 @@ func _state(tianqi := true, diff := "jianxian") -> XState:
 	if tianqi:
 		s = XTianqi.start_new_game(3, diff, lineup)
 		XTianqi.take_pending()
+		s.orb_seed = 1222  # T839 浸染默认开：入队就按存档种子掷本命词条，先固定种子再入队，两场才可比
 	else:
 		s = XState.new()
 	for id in lineup:

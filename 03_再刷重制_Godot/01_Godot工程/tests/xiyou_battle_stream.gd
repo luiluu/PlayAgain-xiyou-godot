@@ -111,6 +111,7 @@ func _battle(c: Array, skill: int, on: bool, seed: int, prep := Callable()) -> D
 	var s: XState
 	if c[3]:
 		s = XTianqi.start_new_game(3, "lianyu", [actor_id])  # 炼狱：一场能上 2 个超强者
+		s.orb_seed = 1222  # 合批 qifeng-1222a：两场要掷出同一件本命法宝（T839 浸染默认开），存档种子固定才好比
 		XTianqi.take_pending()
 		XTianqi._joining = true
 		s.add_actor(actor_id)

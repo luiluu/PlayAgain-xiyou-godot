@@ -543,6 +543,7 @@ func _skill_kills() -> void:
 
 
 func _run() -> void:
+	XTianqiJinran.ENABLED = false  # 合批 qifeng-1222a：T839 起浸染默认开，入队自带的本命法宝会加属性、器灵会多打几下；本专项逐段数命中与击倒
 	XTianqiQiyinEffects.ENABLED = true
 	_measure()
 	_carry_chain()

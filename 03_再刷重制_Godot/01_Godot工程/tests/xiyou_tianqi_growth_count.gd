@@ -55,6 +55,7 @@ func _mul(ops: Array) -> Array:
 
 
 func _run() -> void:
+	XTianqiJinran.ENABLED = false  # 合批 qifeng-1222a：T839 起浸染默认开，入队自带的本命法宝会加属性、器灵会多打几下；夹具要光身角色（渡鸦不穿镰刀）
 	XTianqi.JOIN_GIFTS = false  # T398：夹具要不带入队赠品的光身角色（赠品装备另有专项 xiyou_tianqi_join_gifts）
 	XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS = false  # T771 专武停产后 4004 拿不到；这里测的是它的成长口径，开回退开关测
 	kit = Kit.new("xiyou_tianqi_growth_count")

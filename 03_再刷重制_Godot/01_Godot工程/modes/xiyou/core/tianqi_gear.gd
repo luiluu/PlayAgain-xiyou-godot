@@ -279,14 +279,11 @@ static func reroll_pool(rec: Dictionary, pool = null) -> Array:
 static func reroll_drops(drops: Array, roll: Callable, pool = null) -> Array:
 	if not CLEAN_DELETED or not on():
 		return drops
-	var cut := XTianqiDrop.reroll_cut_raw()
 	var out := []
 	for d in drops:
 		if int(d.get("kind", 0)) != 3 or not deleted_armor(int(d.id)):
 			out.append(d)
 			continue
-		if cut > 0.0 and d.has("raw") and float(d.raw) < cut - 1e-12:
-			continue  # T830-C2：raw < 0.003 的删除栏位防具直接过滤不掉
 		var cands := reroll_pool(XDB.rec("Armors", int(d.id)), pool)
 		if cands.is_empty():
 			continue

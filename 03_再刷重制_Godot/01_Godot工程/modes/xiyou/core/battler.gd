@@ -272,6 +272,7 @@ func pay_cooldown(skill: Dictionary) -> void:
 	if cd == null or cooldown_bypass(int(skill.id)):
 		return
 	cooldowns[int(skill.id)] = XSkillMastery.cooldown(self, int(skill.id), maxf(0.0, float(str(cd).strip_edges())))  # YEP_SkillMasteryLevels applyCooldownMods 包装
+	XTianqiSkills.share_cooldown(self, int(skill.id))
 
 ## 战斗开始：<Warmup: x> 的技能设预热。
 func start_warmups() -> void:

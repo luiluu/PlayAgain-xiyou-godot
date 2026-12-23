@@ -61,6 +61,7 @@ func _switches(on: bool) -> void:
 ## 天启篇存档 4 人（学全部重构技），可选穿七印＋词条、学号卷；返回 XBattleLogic
 func _setup(group: Array, troop := 394, seals := [], learn := [], big_hp := true, rand_seed := "0000000000000293", no_skill_dmg := false) -> XBattleLogic:
 	var s := XTianqi.start_new_game(3, "lianyu", group.slice(0, 3))
+	s.orb_seed = 1222  # 合批 qifeng-1222a：两场要掷出同一件本命法宝（T839 浸染默认开），存档种子固定才好比
 	XTianqi.take_pending()
 	s.random_master = XRandomStream.hex64(20261120)
 	s._equipment_random = null
@@ -404,6 +405,7 @@ func _battle_fate(turns: int) -> String:
 	seed(20261120)
 	var lineup := [94, 1, 100]
 	var s := XTianqi.start_new_game(3, "jianxian", lineup)
+	s.orb_seed = 1222  # 合批 qifeng-1222a：两场要掷出同一件本命法宝（T839 浸染默认开），存档种子固定才好比
 	XTianqi.take_pending()
 	for id in lineup:
 		XTianqi._joining = true

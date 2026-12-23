@@ -371,6 +371,7 @@ func _tianqi() -> void:
 	var mk := func() -> XState:
 		var lineup := [21, 23, 3, 1, 2]
 		var tq := XTianqi.start_new_game(3, "jianxian", lineup)
+		tq.orb_seed = 1222  # T839 浸染默认开：入队按存档种子掷本命词条，先固定再入队，三态才是同一局
 		XTianqi.take_pending()
 		for id in lineup:
 			XTianqi._joining = true

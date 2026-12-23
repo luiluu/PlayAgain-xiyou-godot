@@ -20,6 +20,7 @@ func _check(name: String, ok: bool, detail = null) -> void:
 
 
 func _run() -> void:
+	XTianqiJinran.ENABLED = false  # 合批 qifeng-1222a：T839 起浸染默认开，入队自带的本命法宝会加属性、器灵会多打几下；本专项比落雷本身的伤害
 	XMessageBox.auto = true
 	seed(20261119)
 	_lucy()

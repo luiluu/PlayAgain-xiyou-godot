@@ -532,6 +532,9 @@ func ok() -> void:
 			var r := current()
 			if r.is_empty() or not XCrafting.craftable(XState.current, r):
 				XSound.system(3)
+				var why := XCrafting.kept_hint(XState.current, r)
+				if why != "":
+					XToast.show_text(why, true)
 				return
 			XSound.system(1)
 			if XGrowthForge.is_forge_recipe(int(r.id)):

@@ -375,14 +375,17 @@ static func choose_and_run(host, s: XState, preset := "") -> int:
 static func _ask_offering(host, s: XState, key: String):
 	var cost := int(XTianqiQiyinDrop.data().get("offering", {}).get("shards", {}).get("cost", 5))
 	var weapons := XTianqiQiyinEquip.offer_weapons(s, key) if XTianqiQiyinEquip.on(s) else []
+	var kept := XTianqiQiyinEquip.offer_kept_line(s, key) if XTianqiQiyinEquip.on(s) and weapons.is_empty() else ""
 	var can_shards := shards(s) >= cost
-	if not can_shards and weapons.is_empty():
+	if not can_shards and weapons.is_empty() and kept == "":
 		return {}
 	var opts := ["不献"]
 	if can_shards:
 		opts.append("献 %d 个印屑，指定第一件的部位" % cost)
 	if not weapons.is_empty():
 		opts.append("献一把本印毕业武器（本次毕业武器概率翻倍、必为同类型武器）")
+	elif kept != "":
+		opts.append("献一把本印毕业武器（没有能献的）")
 	opts.append("返回")
 	var i: int = await ask(host, "offer_head", opts, [shards(s)])
 	if i == 0:
@@ -390,6 +393,9 @@ static func _ask_offering(host, s: XState, key: String):
 	if i < 0 or i >= opts.size() - 1:
 		return null
 	if str(opts[i]).begins_with("献一把"):
+		if weapons.is_empty():
+			await host.show_text("", 0, [kept])
+			return null
 		var labels: Array = weapons.map(func(w): return str(w.name))
 		labels.append("返回")
 		var w: int = await host.show_text_with_choices("", 0, ["献哪一把？（献了就没了）"], labels, labels.size() - 1)
