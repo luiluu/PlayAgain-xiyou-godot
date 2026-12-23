@@ -22,6 +22,8 @@ const FACE := "mbg"
 const SPEAKER := "\\n<宗师 马老师>"
 const INTRO := [SPEAKER + "年轻人，我先让你\\c[3]十回合\\c[0]，快点\\c[10]打我啊\\c[0]~！", "我只接招，不还手。想收手就选逃跑，打完给你报数。"]
 const CHOICES := ["切磋", "取消"]
+## 开场里告诉玩家他照第几层守层者算
+const GUARD_LINE := "老夫这身筋骨，抵得上\\c[4]第%d层\\c[0]的守层者，放心招呼。"
 
 ## 正在切磋（战斗画面、逃跑、成就、存盘认它）
 static var running := false
@@ -29,8 +31,8 @@ static var running := false
 static var damage := {}
 ## 不归到某一名角色头上的掉血（持续伤害等），结算里写「其他」
 static var other := 0.0
-## 马老师本场的生命上限（开打时取守层者的），0＝不改
-static var dummy_hp := 0.0
+## 本场照抄的守层者数值 {floor, params[8], pdr, mdr}（开打时读），空＝不改
+static var guard := {}
 
 ## 生命取哪一层：已通关最高层；没通关过取第 1 层。守层者表目前到 33 层（34 层鸿钧要先过四骑士布场，不在表里）
 const HP_FLOOR_MAX := 33
@@ -45,14 +47,16 @@ static func intercepts(s, map_id: int, event_id: int) -> bool:
 
 
 static func run_event(host, s: XState) -> void:
-	var i: int = await host.show_text_with_choices(FACE, 0, INTRO.duplicate(), CHOICES.duplicate(), 1)
+	var lines: Array = INTRO.duplicate()
+	lines.append(GUARD_LINE % hp_floor(s))
+	var i: int = await host.show_text_with_choices(FACE, 0, lines, CHOICES.duplicate(), 1)
 	if i == 0:
 		await spar(host, s)
 
 
 ## 开打：换上复制份，打完换回原状态。返回战斗结果码（切磋里恒为 0，开不了战是 -1）
 static func spar(host, original: XState) -> int:
-	dummy_hp = guardian_hp(original)
+	guard = guardian_profile(original)
 	var data := original.to_dict().duplicate(true)  # 深拷贝：from_dict 直接引用字典，浅拷贝会把原状态一起改了
 	var dungeon_battle: Dictionary = XDungeon.battle.duplicate(true)
 	var copy := XState.from_dict(data)
@@ -73,27 +77,31 @@ static func hp_floor(s: XState) -> int:
 	return clampi(XTianqi.cleared_floors(s), 1, HP_FLOOR_MAX)
 
 
-## 守层者生命：在复制份上照当前难度摆一次那一层的守层者战，取守层者本体（多名取最高的）的生命上限，摆完丢掉
-static func guardian_hp(original: XState) -> float:
+## 读同层守层者：在复制份上照当前难度摆一次那一层的守层者战，记下本体（多名取生命最高的）的能力值和减伤倍率，摆完丢掉。
+## 只读数，守层者的限伤、变身、反击、援护、召唤都不带过来
+static func guardian_profile(original: XState) -> Dictionary:
 	var f := hp_floor(original)
 	var dungeon_battle: Dictionary = XDungeon.battle.duplicate(true)
 	var probe := XState.from_dict(original.to_dict().duplicate(true))
 	XState._become_current(probe)
 	var logic := XBattleLogic.new()
 	logic.setup(int(XGuardianRework.TROOPS[f]), probe)
-	var best := 0.0
-	var any := 0.0
+	var best: XEnemy = null
 	for e in logic.enemies:
-		any = maxf(any, e.mhp)
-		if XGuardianRework.floor_of(e.enemy_id) == f:
-			best = maxf(best, e.mhp)
+		if XGuardianRework.floor_of(e.enemy_id) == f and (best == null or e.mhp > best.mhp):
+			best = e
+	if best == null:
+		for e in logic.enemies:
+			if best == null or e.mhp > best.mhp:
+				best = e
+	var out := {"floor": f, "params": [best.mhp] + range(1, 8).map(func(i): return best.param(i)), "pdr": best.pdr, "mdr": best.mdr}
 	logic.end_battle(-1)
 	XState._become_current(original)
 	XDungeon.battle = dungeon_battle
-	return best if best > 0.0 else any
+	return out
 
 
-## 马老师：双防固定成中性的数（不吃启封敌人倍率），生命换成守层者的；打不倒（生命最低留 1，所以击杀类效果不触发）
+## 马老师：照同层守层者算（首领、能力值、减伤、按层的抗性弱抗表），没有行动；打不倒（生命最低留 1，所以击杀类效果不触发）
 static func setup_enemies(logic) -> void:
 	if not running:
 		return
@@ -102,10 +110,21 @@ static func setup_enemies(logic) -> void:
 		e.spar_dummy = true
 		if e.has_meta(XGuardianRework.META_FLOOR):  # 大厅地图会被当第 1 层小怪标层号
 			e.remove_meta(XGuardianRework.META_FLOOR)
-		e._rates = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]  # 照敌人表原数：物防 1、魔防 1
+		e._rates = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]  # 去掉启封敌人倍率
+		e.spar_floor = int(guard.get("floor", 0))
+		e.boss_difficulty_boss = e.spar_floor > 0  # 首领：「首领无效」、控制和减益按首领算
+		e.spar_traits = []
+		e.refresh_passive()
 		e.param_mark_dirty()
-		if dummy_hp > 0.0:
-			e._rates[0] = dummy_hp / e.mhp
+		if not guard.is_empty():
+			for i in 8:
+				var own: float = e.mhp if i == 0 else e.param(i)
+				if own > 0.0:
+					e._rates[i] = float(guard.params[i]) / own
+			e.spar_traits = [
+				{"code": XBattler.TRAIT_SPARAM, "dataId": 6, "value": float(guard.pdr) - e.pdr + 1.0},
+				{"code": XBattler.TRAIT_SPARAM, "dataId": 7, "value": float(guard.mdr) - e.mdr + 1.0},
+			]
 			e.param_mark_dirty()
 		e.hp = e.mhp
 

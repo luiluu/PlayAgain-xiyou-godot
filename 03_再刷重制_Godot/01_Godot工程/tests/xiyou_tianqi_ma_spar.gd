@@ -42,6 +42,7 @@ class SparBattle extends XBattleScene:
 		summary.reason = reason
 		summary.mastery = logic.actors.reduce(func(n, a): return n + a.mastery_uses.values().reduce(func(x, y): return x + y, 0.0), 0.0)
 		summary.full = logic.enemies.all(func(e): return e.hp == e.mhp)
+		summary.dealt = logic.enemies.reduce(func(n, e): return n + e.dealt, 0.0)
 		summary.alive = logic.enemies.all(func(e): return e.is_alive())
 		var e: XEnemy = logic.enemies[0]
 		summary.enemy = [e.def, e.mdf, e.mhp, e.pdr, e.mdr, range(1, XDB.system().elements.size()).map(func(i): return e.element_rate(i)), e.state_ids]
@@ -80,7 +81,7 @@ class Host:
 	func start_battle(troop: int, escape: bool, lose: bool) -> int:
 		battle = SparBattle.new()
 		battle.plan = plan
-		battle.over_skill = Host.formula_skill(Host.bin("*", Host.target("mhp"), Host.num(5.0)))
+		battle.over_skill = Host.formula_skill(Host.bin("*", Host.target("mhp"), Host.num(50.0)))
 		battle.setup(troop, escape, lose, XDB.map(5))
 		node.get_tree().root.add_child(battle)
 		var result: int = await battle.finished
@@ -118,6 +119,7 @@ func _run() -> void:
 	_texts()
 	_floor_hp()
 	_percent()
+	_compare()
 	await _direct("auto")
 	await _direct("over")
 	await _direct("escape")
@@ -139,6 +141,7 @@ func _texts() -> void:
 	_check("chairman_once", XTianqiMaSpar.rewrite_message(s, 82, 6, m).lines.size() == 2)
 	_check("abyss_chairman", XTianqiMaSpar.rewrite_message(s, 141, 8, {"lines": ["\\n<副本协会主席>呵呵，天道扭曲"]}).lines.size() == 2)
 	_check("chairman_other_line", XTianqiMaSpar.rewrite_message(s, 82, 6, {"lines": ["<副本协会主席>进去吧！"]}).lines.size() == 1)
+	_check("guard_line", (XTianqiMaSpar.GUARD_LINE % 16).contains("第16层"))
 	_check("tower_line", str(XTianqiMaSpar.rewrite_message(s, 31, 4, {"lines": ["\\n<勇者之塔>"]}).lines[-1]).contains("16层"))
 	_check("tower_elsewhere", XTianqiMaSpar.rewrite_message(s, 18, 2, {"lines": ["勇者之塔"]}).lines.size() == 1)
 	_check("xiyou_text_untouched", XTianqiMaSpar.rewrite_message(plain, 82, 6, {"lines": [chair]}).lines.size() == 1
@@ -166,10 +169,10 @@ func _floor_hp() -> void:
 	var s := Kit.new_game()
 	s.set_variable(20, 0)
 	_check("floor_none", XTianqiMaSpar.hp_floor(s) == 1, s.variable(20))
-	var one := XTianqiMaSpar.guardian_hp(s)
+	var one := float(XTianqiMaSpar.guardian_profile(s).params[0])
 	_check("hp_floor1", one > 0.0 and one == _guardian_mhp(s, 1), [one, _guardian_mhp(s, 1)])
 	s.set_variable(20, 17)
-	var high := XTianqiMaSpar.guardian_hp(s)
+	var high := float(XTianqiMaSpar.guardian_profile(s).params[0])
 	_check("hp_floor16", XTianqiMaSpar.hp_floor(s) == 16 and high == _guardian_mhp(s, 16) and high > one, [high, one])
 	s.set_variable(20, 40)
 	_check("hp_floor_cap", XTianqiMaSpar.hp_floor(s) == XTianqiMaSpar.HP_FLOOR_MAX)
@@ -180,8 +183,8 @@ func _floor_hp() -> void:
 func _percent() -> void:
 	var s := Kit.new_game()
 	s.set_variable(20, 17)
-	var hp := XTianqiMaSpar.guardian_hp(s)
-	XTianqiMaSpar.dummy_hp = hp
+	var hp := float(XTianqiMaSpar.guardian_profile(s).params[0])
+	XTianqiMaSpar.guard = XTianqiMaSpar.guardian_profile(s)
 	XTianqiMaSpar.running = true
 	XTianqiMaSpar.damage = {}
 	XTianqiMaSpar.other = 0.0
@@ -189,7 +192,10 @@ func _percent() -> void:
 	logic.setup(XTianqiMaSpar.TROOP, s)
 	var e: XEnemy = logic.enemies[0]
 	var a: XActor = logic.actors[0]
-	_check("dummy_hp", absf(e.mhp - hp) <= 2.0 and e.hp == e.mhp and e.def == 1.0, [e.mhp, hp, e.def])
+	var g: Dictionary = XTianqiMaSpar.guard
+	_check("dummy_hp", absf(e.mhp - hp) <= 2.0 and e.hp == e.mhp, [e.mhp, hp])
+	_check("dummy_boss", e.boss_difficulty_boss and XGuardianRework.guardian_floor(e) == 16 and XTianqiElements.is_boss_enemy(e)
+		and XTianqiSkills.boss_pct_immune(a, e, 5625), [e.boss_difficulty_boss, XGuardianRework.guardian_floor(e)])
 	var hit := func(value: Dictionary) -> float:
 		return float(logic.apply(a, Host.formula_skill(value), e).record_hp)
 	var tenth := Host.bin("*", Host.target("mhp"), Host.num(0.1))
@@ -197,14 +203,14 @@ func _percent() -> void:
 	var pct: float = hit.call(tenth)
 	_check("percent_of_floor_hp", flat > 0.0 and absf(pct / flat - e.mhp * 0.1 / 10000000.0) < pct / flat * 0.001, [flat, pct, e.mhp])
 	var before := float(XTianqiMaSpar.damage.get(a.actor_id, 0.0))
-	var over: float = hit.call(Host.bin("*", Host.target("mhp"), Host.num(3.0)))
+	var over: float = hit.call(Host.bin("*", Host.target("mhp"), Host.num(30.0)))
 	_check("over_total_unclamped", over > e.mhp and float(XTianqiMaSpar.damage.get(a.actor_id, 0.0)) - before == over, [over, e.mhp])
 	_check("over_still_alive", e.is_alive() and e.hp == e.mhp and not logic.is_over())
 	# 斩杀：目标生命不超过 25% 时翻倍；上一下打出了超过总生命的伤害，这一下看到的还是满血
 	var execute: float = hit.call({"op": "select", "pos": 0, "condition": Host.bin("<=", Host.target("hp"), Host.bin("*", Host.target("mhp"), Host.num(0.25))),
 		"yes": Host.num(20000000.0), "no": Host.num(10000000.0)})
 	_check("execute_sees_full_hp", execute == flat and e.is_alive(), [execute, flat])
-	var drain := Host.formula_skill(Host.bin("*", Host.target("mhp"), Host.num(3.0)))
+	var drain := Host.formula_skill(Host.bin("*", Host.target("mhp"), Host.num(30.0)))
 	drain.damage.type = 5
 	var sucked := float(logic.apply(a, drain, e).record_hp)
 	_check("drain_over_total_unclamped", sucked > e.mhp, [sucked, e.mhp])
@@ -217,8 +223,81 @@ func _percent() -> void:
 	_check("never_zero", e.hp == 1.0 and e.is_alive())
 	XTianqiMaSpar.refill(logic)
 	XTianqiMaSpar.running = false
-	XTianqiMaSpar.dummy_hp = 0.0
+	XTianqiMaSpar.guard = {}
 	logic.end_battle(-1)
+
+
+## 切磋与同层守层者实战：第 16 层，99 级不穿装备，单下 40 次平均（含浮动、暴击）差在 10% 以内；弱抗表、减伤逐项一致
+func _compare() -> void:
+	var s := Kit.new_game()
+	s.set_variable(20, 17)
+	for id in [14, 120]:
+		XTianqi._joining = true
+		s.add_actor(id)
+		XTianqi._joining = false
+		var a: XActor = s.actors[id]
+		a.change_level(99)
+		a.hp = a.mhp
+		a.mp = a.mmp
+	var g := XTianqiMaSpar.guardian_profile(s)
+	for row in [[14, 322], [120, 5625]]:
+		var real := _single(s, g, row[0], row[1], false)
+		var spar := _single(s, g, row[0], row[1], true)
+		print("CMP 角色 %d 招 %d 单下 守层者 %.0f 切磋 %.0f（%.1f%%） 整招 %.0f → %.0f" % [row[0], row[1], real.avg, spar.avg, (spar.avg / real.avg - 1.0) * 100.0, real.act, spar.act])
+		_check("cmp_single_%d" % row[1], real.avg > 0.0 and absf(spar.avg / real.avg - 1.0) <= 0.1, [real.avg, spar.avg])
+		_check("cmp_guard_%d" % row[1], real.guard == spar.guard, [real.guard, spar.guard])
+
+
+func _single(s: XState, g: Dictionary, actor_id: int, skill_id: int, spar: bool) -> Dictionary:
+	var out := {}
+	for whole in [false, true]:
+		var keep := XState.current
+		var st := XState.from_dict(s.to_dict().duplicate(true))
+		XState._become_current(st)
+		XTianqiMaSpar.running = spar
+		XTianqiMaSpar.guard = g if spar else {}
+		XTianqiMaSpar.damage = {}
+		XTianqiMaSpar.other = 0.0
+		var logic := XBattleLogic.new()
+		logic.setup(XTianqiMaSpar.TROOP if spar else int(XGuardianRework.TROOPS[int(g.floor)]), st)
+		var a: XActor = st.actors[actor_id]
+		var e: XEnemy = null
+		for x in logic.enemies:
+			if spar or XGuardianRework.floor_of(x.enemy_id) == int(g.floor):
+				e = x if e == null or x.mhp > e.mhp else e
+		a.hp = a.mhp
+		a.mp = a.mmp
+		if whole:
+			var total := 0.0
+			for i in 20:
+				e.hp = e.mhp
+				a.hp = a.mhp
+				a.mp = a.mmp
+				a.cooldowns.clear()
+				XTianqiMaSpar.damage = {}
+				XTianqiMaSpar.other = 0.0
+				var before := e.hp
+				logic.act(a, XDB.rec("Skills", skill_id), e)
+				total += float(XTianqiMaSpar.damage.get(actor_id, 0.0)) + XTianqiMaSpar.other if spar else before - e.hp
+			out.act = total / 20.0
+		else:
+			var sum := 0.0
+			var n := 0
+			for i in 40:
+				e.hp = e.mhp
+				a.mp = a.mmp
+				var r := logic.apply(a, XDB.rec("Skills", skill_id), e)
+				if float(r.record_hp) > 0.0:
+					sum += float(r.record_hp)
+					n += 1
+			out.avg = sum / maxi(1, n)
+			out.guard = [roundf(e.def), roundf(e.mdf), snappedf(e.pdr, 0.0001), snappedf(e.mdr, 0.0001), e.boss_difficulty_boss,
+				range(1, XDB.system().elements.size()).map(func(i): return e.element_rate(i)), XTianqiElements.enemy_profile(e, logic, st)]
+		XTianqiMaSpar.running = false
+		XTianqiMaSpar.guard = {}
+		logic.end_battle(-1)
+		XState._become_current(keep)
+	return out
 
 
 func _snapshot(s: XState) -> String:
@@ -262,16 +341,18 @@ func _direct(plan: String) -> void:
 	_check(plan + "_no_save", not b.saved_during)
 	_check(plan + "_no_mastery", r.mastery == 0.0, r.mastery)
 	_check(plan + "_enemy_alive", r.alive)
-	_check(plan + "_enemy_neutral", r.enemy[0] == 1.0 and r.enemy[1] == 1.0, r.enemy)
+	var g: Dictionary = XTianqiMaSpar.guard
+	_check(plan + "_enemy_as_guardian", absf(r.enemy[0] - float(g.params[3])) <= 1.0 and absf(r.enemy[1] - float(g.params[5])) <= 1.0, [r.enemy, g])
 	var sum := 0.0
 	for row in r.rows:
 		sum += row[1]
 	_check(plan + "_total_is_sum", sum == r.total, [sum, r.total, r.rows])
-	_check(plan + "_hp_set", r.full and absf(r.enemy[2] - XTianqiMaSpar.dummy_hp) <= 2.0, [r.enemy[2], XTianqiMaSpar.dummy_hp])
+	_check(plan + "_hp_set", r.full and absf(r.enemy[2] - float(g.params[0])) <= 2.0, [r.enemy[2], g.params[0]])
 	_check(plan + "_lines_fit", r.lines.size() <= 4, r.lines)
 	print(plan, " ", b.turns, " 回合 ", r.reason, " ", JSON.stringify(r.rows), " 敌 ", r.enemy)
 	match plan:
 		"auto":
+			_check("ma_never_attacks", r.dealt == 0.0, r.dealt)
 			_check("ten_turns", b.turns == XTianqiMaSpar.TURNS and r.total > 0.0, [b.turns, r.total])
 		"over":
 			_check("ten_turns_over_total", b.turns == XTianqiMaSpar.TURNS and r.total > r.enemy[2] * 10.0, [b.turns, r.total, r.enemy[2]])
