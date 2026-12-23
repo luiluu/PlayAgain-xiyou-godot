@@ -458,11 +458,12 @@ static func inlay_row(r: Dictionary, kind: int) -> Dictionary:
 
 ## 人物技能详情一行：图标＋名字（品质色）、类型小标（T893：启封主动技同步类别显示名与淡色）；没学会的（特殊角色）变灰、行尾「未解锁」
 static func skill_row(id: int, s: Dictionary, known: Array) -> Dictionary:
-	var tag := {"text": skill_type(id, s), "color": XUiSkin.TEXT_2}
+	var col := XUiSkin.TEXT_2
 	if XTianqiSkillCategory.on():
 		var cat := XTianqiSkillCategory.category_of_actor_id(id, int(s.get("id", 0)))
 		if cat != "":
-			tag = {"text": XTianqiSkillCategory.display_name(cat), "color": XTianqiSkillCategory.color(cat)}
+			col = XTianqiSkillCategory.color(cat)
+	var tag := {"text": skill_type(id, s), "color": col}
 	var row := {"text": str(s.get("name", "")), "icon": int(s.get("iconIndex", 0)), "color": XQuality.list_color(s), "tags": [tag]}
 	if id in XActorBook.PREVIEW_ACTORS and not XTestMode.book_all() and not known.has(int(s.id)):   # 同旧页 list_row_ops 的 preview
 		row["disabled"] = true
@@ -471,10 +472,14 @@ static func skill_row(id: int, s: Dictionary, known: Array) -> Dictionary:
 	return row
 
 
-## 旧技能详情的「【类型】」（去掉方括号）：光环、被动、战技等（skillTypes）、其他；米拉黑龙段带「黑龙·」
+## 旧技能详情的「【类型】」（去掉方括号）：光环、被动、战技等（skillTypes）、其他；米拉黑龙段带「黑龙·」；T893 启封主动技改读类别显示名，西游档保持原样
 static func skill_type(id: int, s: Dictionary) -> String:
-	var sid := int(s.id)
+	var sid := int(s.get("id", 0))
 	var dragon := id == 168 and ((sid >= 10148 and sid <= 10154) or (sid >= 10161 and sid <= 10164) or sid == 10167)
+	if XTianqiSkillCategory.on():
+		var cat := XTianqiSkillCategory.category_of_actor_id(id, sid)
+		if cat != "":
+			return ("黑龙·" if dragon else "") + XTianqiSkillCategory.display_name(cat)
 	var t := int(s.stypeId)
 	var types: Array = XDB.system().get("skillTypes", [])
 	var tn := "光环" if XActorBook.is_aura_note(s) else "被动" if t == 4 else str(types[t]) if t < types.size() and str(types[t]) != "" else "其他"
