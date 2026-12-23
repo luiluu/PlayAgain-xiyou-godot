@@ -41,9 +41,6 @@ func _prep(team: Array, gear: Dictionary, mode: String, main: int) -> Array:
 	s.flags.tianqi["line"] = "war"
 	var a: XActor = s.actor(int(team[0]))
 	a.keep_unequippable = true
-	for sk in a.skills() + [a.attack_skill()]:
-		a.mastery_levels[int(sk.id)] = 10
-		a.mastery_group[XTianqiSkillLevel.root(a, int(sk.id))] = [10, 0]
 	for i in a.equips.size():  # 每件按种子掷真词条（和掉落同一个掷法），各种模式同一套
 		var eq = a.equips[i]
 		if eq is Dictionary and XTianqiAffixRoll.slot_key(eq) != "":
@@ -53,6 +50,9 @@ func _prep(team: Array, gear: Dictionary, mode: String, main: int) -> Array:
 	for eq in a.equips:  # 掷到的装备自己换普攻的（主手、副手都有）：不回 TP，招放不出来，技能流不会拿；去掉那一行、面板不变，同 T881 台
 		if eq is Dictionary:
 			eq.note = RegEx.create_from_string("(?i)<Replace Attack:[^>]*>").sub(str(eq.get("note", "")), "", true)
+	for sk in a.skills() + [a.attack_skill()]:
+		a.mastery_levels[int(sk.id)] = 10  # 去掉替换普攻之后再设，不然 1 号普攻在关着时是 0 级
+		a.mastery_group[XTianqiSkillLevel.root(a, int(sk.id))] = [10, 0]
 	var swapped := 0
 	if mode in ["m13", "m13n", "solo13", "h13"]:
 		a.mastery_group[main] = [13, 0]
@@ -132,6 +132,8 @@ func _shot(gear: Dictionary, mode: String, main: int, foe_n: int, sd: int) -> Ar
 					after += float(e.hp)
 				var d := maxf(0.0, before - after)
 				total += d
+				if OS.get_cmdline_user_args().has("--trace"):
+					print("TRACE_HIT %s r%d %d tp=%d states=%s foe=%s" % [mode, _r, roundi(d), a.tp, a.state_ids, foes[0].state_ids])
 				top = maxf(top, d)
 				if cmd[0] is Dictionary and not a.is_attack(cmd[0]):
 					var r := XTianqiSkillLevel.root(a, int(cmd[0].id))
@@ -220,6 +222,12 @@ func _run() -> void:
 			if solo == 0 and XTianqiSkillLevel.type_of(a, int(sk.id)) in REGULAR and XTianqiSkillLevel.root(a, int(sk.id)) == int(sk.id):
 				solo = int(sk.id)
 		row.merge({"main": main, "solo": solo, "dpt": {}, "top": {}, "share": snappedf(float(by_root.get(main, 0.0)) / maxf(1.0, by_root.values().reduce(func(x, y): return x + y, 0.0)), 0.001)})
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--modes="):  # 查台子自己的波动：照给的顺序各跑一遍（可重复），打一个木桩
+				for mode in arg.trim_prefix("--modes=").split(","):
+					print("T884_MODE ", mode, " ", _shot(gear, mode, main, 1, 8740 + sd0 * 101))
+				get_tree().quit()
+				return
 		for n in [1, 3]:
 			for mode in ["off", "on", "m13", "m13n", "swap"] + (["solo", "solo13"] if solo > 0 else []):
 				var o := _shot(gear, mode, solo if mode.begins_with("solo") else main, n, 8740 + sd0 * 101)
