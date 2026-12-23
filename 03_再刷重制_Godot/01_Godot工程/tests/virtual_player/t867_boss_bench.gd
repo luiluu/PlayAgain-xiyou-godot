@@ -120,6 +120,13 @@ func _equip_actor(s: XState, a: XActor, tpl: String, diff: String, role: String,
 		for sid in SUN:
 			if not a.skill_ids.has(sid):
 				a.learn_skill(sid)
+	if int(a.actor_id) == 71:  # 诸葛：五行招由遁甲天书·终篇（CE359）教，照事件的学会／忘掉顺序跑（T871；第一轮没补，整场普攻）
+		for c in XDB.rec("CommonEvents", 359).list:
+			if int(c.code) == 318:
+				if int(c.parameters[2]) == 0:
+					a.learn_skill(int(c.parameters[3]))
+				else:
+					a.forget_skill(int(c.parameters[3]))
 	a.param_mark_dirty()
 	a.refresh_passive()
 	if preferred_weapon == "":

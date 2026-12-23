@@ -339,6 +339,8 @@ static func run(phase: String, holder: XBattler, ctx := {}) -> float:
 		rows = XTianqiLedger.live_confirm_rows(holder, rows)  # 期四 live 增伤（T185 样板、T187 铺开，POOL_LIVE）：归池或停用的那一步对敌人不再乘
 		if XTianqiLedger.auditing(holder):
 			XTianqiLedger.audit_confirm(holder, rows, ctx)  # 总账守卫：确认阶段乘逐个认来源（只记不改数）
+	elif phase == "establish":
+		rows = XTianqiAttackLine.confirm_rows(rows)  # T862×T863：状态 1642 已迁到 establish，过滤同步跟上
 	for st in rows:
 		var next := ctx.duplicate()
 		next.execute = execute

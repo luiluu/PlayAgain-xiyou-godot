@@ -401,7 +401,7 @@ func _blade() -> void:
 		lg._state_add(a, L.BLADE_STATE)  # 状态在出手的人身上，打中谁扣谁
 		a.param_refresh()
 		var n := [0]
-		XStateEffects.observer = func(phase, sid, _h, _c): n[0] += 1 if phase == "confirm" and int(sid) == L.BLADE_STATE else 0
+		XStateEffects.observer = func(phase, sid, _h, _c): n[0] += 1 if phase in ["confirm", "establish"] and int(sid) == L.BLADE_STATE else 0
 		var hits := _hits(lg, a, lg.act(a, _plain(a), e), a.attack_skill_id())
 		XStateEffects.observer = Callable()
 		L.BLADE_RAIN = true

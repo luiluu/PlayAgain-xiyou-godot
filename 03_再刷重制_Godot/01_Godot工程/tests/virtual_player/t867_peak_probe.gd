@@ -117,6 +117,10 @@ func _lianyu_state(id: int) -> XState:
 		if x.begins_with("--fix="):  # 试补法：读表之后换一次
 			load("res://tests/virtual_player/t867_modes.gd").apply_fix(x.substr(6))
 	var s := super._lianyu_state(id)
+	if id == 99:  # T871：--wear=4994 小明戴唐门の屌丝，--wear=0 专属栏空着；不带这个参数照原来
+		for x in OS.get_cmdline_user_args():
+			if x.begins_with("--wear="):
+				_wear(s, s.actor(id), int(x.substr(7)))
 	if id != 147:
 		return s
 	var a := s.actor(id)
@@ -128,6 +132,22 @@ func _lianyu_state(id: int) -> XState:
 	a.refresh_passive()
 	a.recover_all()
 	return s
+
+
+func _wear(s: XState, a: XActor, armor: int) -> void:
+	for slot in a.equip_slots().size():
+		if int(a.equip_slots()[slot]) != 13:
+			continue
+		var old = a.equips[slot]
+		var it := XGear.template("armor", armor) if armor > 0 else {}
+		if armor > 0 and not XEquipment.fits(a, slot, it):
+			push_error("T871 小明专属装不上：%d" % armor)
+			invalid = true
+		a.equips[slot] = it.duplicate(true) if armor > 0 else null
+		a.param_mark_dirty()
+		a.refresh_passive()
+		a.recover_all()
+		print("T871_WEAR|%d|%s -> %s" % [slot, str(old.get("name", "")) if old is Dictionary else "空", str(it.get("name", "空"))])
 
 
 ## 【cc·T870】--panel-only：不出招，只打印开战后的八项面板（T870_PANEL），给副属性折算表做实测对照
