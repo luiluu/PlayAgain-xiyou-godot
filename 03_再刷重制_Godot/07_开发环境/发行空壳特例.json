@@ -291,6 +291,7 @@
   "XTianqiAttackLine.attack_add": "float(a.attack_times_add())",
   "XTianqiAttackLine.cast_plan": "{\"times\": times, \"tail\": []}",
   "XTianqiAttackLine.confirm_rows": "rows",
+  "XTianqiAttackLine.set_hits": "1",
   "XTianqiAttackLine.toji_mult": "1.0",
   "XTianqiFukong.repeats": "n",
   "XTianqiFukong.retarget_segment": "seg",

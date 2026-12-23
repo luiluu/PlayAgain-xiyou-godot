@@ -25,13 +25,16 @@
 - 转火：普攻和甚尔两条出手路都接上，排在战真印之前；挑衅的敌人优先，再放、反击、追加不转。连杀时击杀类效果每只敌人只触发一次。
 - 破甲：普查启封 979 条对敌伤害招，627 条原来挂不上（没有「攻击附带状态」标记）。改成命中后统一挂一次，再次释放、反击、追加、溅射不挂。
 - 马宝国 3896：原版动作序列后 4 段的目标写成「我方全体」。同类扫了一遍，51 条对敌招有段写成我方，我方拿得到的只有 3896，其余是敌人在用（对敌人来说写法正常）或没有来源。
-- 十一条各有回退开关，另有 `XTianqiBase.TUNE_T863` 管马宝国。西游档同种子 44 组和 main 逐行相同。
+- 道法「连击」的说明按现在真正生效的普攻折算：学了核桃显示 10%，副手的魔法射击被主手天问盖住时显示 100%。换装、学忘秘籍、天虎令触发时说明跟着变。
+- 甚尔的钥匙串、雷火弹不再吃「整套伤害提高」。
+- 芙空异化路「翼刃连刺」（路没开放）自带 3 段、脉动 5 段算一整套，连击、指虎各多打一整套，不会被 4 下上限吞掉。
+- 十二条各有回退开关，另有 `XTianqiBase.TUNE_T863` 管马宝国。西游档同种子 44 组和 main 逐行相同。
 
 ## 优化登记草稿
 
 | 编号 | 位置 | 原版行为 | 优化 | 理由 | 恢复方法 | 执行者 | 状态 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| O-待定 | `modes/xiyou/core/tianqi_attack_line.gd` `LIANJI`、`ZHIHU`、`DISCOUNT`、`TOJI_WHOLE`、`OWN_CAP`、`BOOK_DISCOUNT`、`BLADE_RAIN`、`MASTERY_CLAMP` | 道法连击 25% 几率追加；指虎不加攻次；多打的下人人全额；甚尔每次攻次多打一段；自带攻次不封顶；千刃乱雨每下触发；普攻熟练涨到 130% | 启封档：普攻流成长线 P1 的八条，一次普攻最多 4 下 | D494～D496，普攻流从零散词条变成一条流派 | 对应开关设 `false`，逐条回到改之前 | cc（T863） | 保留 |
+| O-待定 | `modes/xiyou/core/tianqi_attack_line.gd` `LIANJI`、`ZHIHU`、`DISCOUNT`、`TOJI_WHOLE`、`OWN_CAP`、`BOOK_DISCOUNT`、`BLADE_RAIN`、`MASTERY_CLAMP`、`WHOLE_SET` | 道法连击 25% 几率追加；指虎不加攻次；多打的下人人全额；甚尔每次攻次多打一段；自带攻次不封顶；千刃乱雨每下触发；普攻熟练涨到 130% | 启封档：普攻流成长线 P1 的几条，一次普攻最多 4 下（自带多段的替换普攻整套算 1 下） | D494～D496，普攻流从零散词条变成一条流派 | 对应开关设 `false`，逐条回到改之前 | cc（T863） | 保留 |
 | O-待定 | 同上 `REDIRECT` | 目标倒下后普攻剩下的几下打空 | 启封档转打血最少的活敌人，挑衅优先 | 打小怪时最后几下不浪费（项目经理定） | `XTianqiAttackLine.REDIRECT = false` | cc（T863） | 保留 |
 | O-待定 | 同上 `POJIA_ALL` | 道法破甲只有带「攻击附带状态」的招挂得上，979 条里 627 条挂不上 | 启封档所有主动攻击招命中都能挂 | 道法说明没有这个限制，玩家以为坏了（T860） | `XTianqiAttackLine.POJIA_ALL = false` | cc（T863） | 保留 |
 | O-待定 | 同上 `DAWN_ONE` | 符文「破晓」只封外层次数，替换普攻自己的 3 倍、5～9 段照样打全体 | 启封档压成每敌一段 1 倍再 ×60% | 核桃、天问等配破晓超标（T872 盘点） | `XTianqiAttackLine.DAWN_ONE = false` | cc（T863） | 保留 |
@@ -183,9 +186,11 @@
 
 ## 验证
 
-- 专项 `xiyou_tianqi_attack_line`：113/113（含尸山血海穿齐、没穿齐各一条；这两条和对应改动在云端那次之后加，没有重跑云端）。
+- 专项 `xiyou_tianqi_attack_line`：131/131（收 P2 时新增 18 条）。尸山血海和三条 P2 的改动都在云端那次之后，没有重跑云端。
+- 开缓存校验（`XIYOU_READ_VERIFY=1`）跑新增三组：18/18，没有缓存不一致。
+- 相关场景：九个全过（本机，提交 b70947d81 的代码）：`xiyou_tianqi_fukong_k3` 83、`xiyou_tianqi_rewards` 81、`xiyou_skills_xcall` 116、`xiyou_battle_state_batch` 54、`xiyou_toji_battle` 1339、`xiyou_power` 139、`xiyou_tianqi_smart_ai_eval` 70、`xiyou_tianqi_breaker` 440、`xiyou_tianqi_brand_realm` 86。
 - 云端选测（按 D504 走 GitHub，不推 main）：[run 51273059521](https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51273059521)，提交 51f59e61a，727 个场景过 724。红的 3 个：`xiyou_t771_weapon_rework`（紫霞打倒主目标后转火，旧断言把转过去的普通命中当成溅射）、`xiyou_tianqi_xufeng`（旧开关看的是自带攻次 +2，现在封顶 1）、`xiyou_tianqi_attack_line`（专项里两把武器属性不同）。查实都是测试问题，不是代码错，只改了测试；本机重跑三个：t771 138/138、xufeng 31/31、attack_line 当时 111/111。改完没有再上云整跑一遍。
-- 西游档同种子对照：44 组和 main 逐行相同（最后一次改代码之后又跑了一遍）。
+- 西游档同种子对照（补小A 没跑完的那项）：本分支和 main（eaa824b42 的干净副本）各跑一遍，44 行 `cmp` 完全相同，两边 md5 都是 `c36174a1045e21a55559e3c0ddea44de`。是在三条 P2 的游戏代码改完之后跑的。
 - 语法检查 1538 个 .gd 0 问题；天启篇数据校验全过；`发行空壳.py check` 过，`测试发行空壳.py` 34 项过。
 - 旧专项里 8 个写死了旧规则，改成在对应开关关着时测旧规则：`t681_3c`、`t838_half_hit`、`breaker`、`t826_r2`、`qiyin_redirect`、`qiyin_seq_kill`、`t771_weapon_rework`、`xufeng`。没有删断言。
 
@@ -206,6 +211,10 @@
 | `XTianqiLedger.seal_room`、`seal_hits` | 5 处 | 多一个可选参数，不传时和原来一样；红印和指虎共用装备那一格 |
 | `XToji.begin`、`effects`、`ai_profile` | 1、1、3 处 | 启封不加段、改乘整套；西游档段数不变（发行空壳 `toji_whole` 返回 false） |
 | `XStateEffects.run` | 19 处 | 只滤 1642 千刃乱雨，且只在多打的那几下；其余状态行原样返回 |
+| `XActor.replace_attack_objects` | 拆出 `replace_attack_worn`，顺序不变 | 西游档返回值不变（44 组双侧逐行相同） |
+| `XBattler.state_class` | 启封带换普攻的状态按「技能表要重建」一类 | 只多作废缓存；西游档分类不变 |
+| `XActor.skill_replace_ids`（新） | 1 处 | 记住每个技能换不换普攻，说明重算从 0.57～0.81 ms 降到 0.13 ms |
+| `XPower._repeat_count`、`XTianqiBreaker._planned_hits` | 各 1 处 | 只对 11518 按整套算 |
 | `XSkillMastery.damage` | 1 处 | 启封分支外面包一层封顶，只对普攻和名单 15 人 |
 | `XTianqiBrandRealm.lianji_followup`、`daofa_skill_view`、`daofa_pick_page` | 各 1 处 | 连击开关开时不再追加一击，说明换新 |
 | `BattleEval.hits_of`、`XSmartAI.tq_hits`、`XPower._repeat_count` | 4、1 处 | 估伤按比例折，和实打同一份 `plan` |
@@ -213,6 +222,26 @@
 | `XActor._skills_switches` | 1 处 | 缓存签名加 4 个会改说明的开关 |
 | `XTianqiSkills.attack1_applies`、`attack1_formula` | 4 处（`rg 'attack1_(applies\|formula)\('`） | 多认一个破晓投影标记，只有启封装了破晓、换过普攻时才有；其余照旧 |
 | `XTianqiRunewordSigs.project_skill` | 1 处 | 末尾过一道 `dawn`，1 号普攻和甚尔原样 |
+
+## 小A 复核后收的三条 P2
+
+| 条 | 改法 | 专项 |
+| --- | --- | --- |
+| P2-1 翼刃连刺（11518）加段被吞 | `plan` 按「套」算再展开成段，估伤、战力、七印最后一段同口径；开关 `WHOLE_SET` | `_thrusts`：平时和脉动各四种搭配的实打段数、估伤、关开关 |
+| P2-2 连击说明报错数 | 新 `replaced_id`，和 `attack_skill_id` 同一个优先序，命中第一个就停；`actor.gd` 把「状态＋装备＋自带」拆成 `replace_attack_worn` 共用。换普攻的状态在启封增减时技能表重建，说明才会跟着变（`battler.gd` `state_class`，只在启封） | `_replaced_desc`：核桃、不息神风、花与鸟之矢、天问盖住副手、天问盖住秘籍、天虎令上下、19 人逐个和实际普攻号比 |
+| P2-3 钥匙串、雷火弹吃甚尔整套提高 | 两处伤害改走 `relic_damage`，只免这一项，别的加成不变 | `_relic_toji`：提高 5% 和 100% 打出来一样，面板估伤照旧跟着变 |
+
+复核里四条 P3 派单没要求，都没改：云裳双针叠多个来源的边缘、`hits_of` 不含红印、10301 的分组、量数台 `switches()` 漏 `DAWN_ONE`。
+
+## 合批接法（小A 试合过）
+
+- **T862（必改，git 不报冲突）**：T862 把状态 1642 千刃乱雨从 `confirm` 搬到 `establish`，本单的过滤只挂在 `confirm`，直接合会失效。合批时改两处：
+  1. `battle` 结算用的 `core/state_effects.gd` `run`：在 `if phase == "confirm":` 那一段后面加 `elif phase == "establish": rows = XTianqiAttackLine.confirm_rows(rows)`（已有 `establish` 分支就并进去）。
+  2. `tests/xiyou_tianqi_attack_line.gd` `_blade()`：判断阶段的地方改成 `phase in ["confirm", "establish"]`。
+  改完跑 `xiyou_tianqi_attack_line -- --only=_blade`。这两处我没有在合并后的树上跑过。
+- T848：`skill_rework.json` 的 `new_states` 末尾和 `attack_line` 相邻，两边都留。
+- T869：`发行空壳特例.json` 两边的键都留，合完跑 `发行空壳.py check`。本次又多一个 `XTianqiAttackLine.set_hits`。
+- T865：`tianqi_base.gd`、`tianqi_skills.gd` 的 tune 列表、`skill_rework.json`、`天启篇数据校验.py` 的 `TUNE_KEYS` 都是 T863 在前、T865 在后，两层并列；漏项扫描的 `TUNE_ORDER` 补上 T865。
 
 ## 可优化（流程／工具／效率）
 
@@ -248,4 +277,6 @@
 - 0a2ddbde1 T863 两份旧专项按开关测旧规则（溅射关转火、自带攻次关封顶）
 - 387c81da5 T863 交付单
 - 2359f6931 T863 尸山血海：血月三件穿齐才打 50%，没穿齐不打折
+- 3c4416430 T863 交付单更新
+- b70947d81 T863 收小A 三条 P2：连击说明按实际普攻折算、甚尔钥匙串雷火弹不吃整套提高、翼刃连刺按整套加段
 - 本交付单所在提交

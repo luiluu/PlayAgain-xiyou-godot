@@ -118,7 +118,7 @@ func _run() -> void:
 	XMessageBox.auto = true
 	XTianqiBalance.data()["combat_rules"]["enemy_hp_pct"] = 100
 	var only: Array = Array(OS.get_cmdline_user_args()).filter(func(x): return x.begins_with("--only=")).map(func(x): return x.substr(7))
-	for f in [_numbers, _segments, _cap4, _toji, _raven, _warm, _derived, _mastery, _blade, _desc, _redirect, _kills, _pojia, _mabaoguo, _sources, _xueyue, _dawn, _friendly, _west]:
+	for f in [_numbers, _segments, _cap4, _toji, _raven, _warm, _derived, _mastery, _blade, _desc, _redirect, _kills, _pojia, _mabaoguo, _sources, _xueyue, _dawn, _friendly, _replaced_desc, _relic_toji, _thrusts, _west]:
 		if only.is_empty() or only[0].split(",").has(f.get_method()):
 			var t0 := Time.get_ticks_msec()
 			f.call()
@@ -763,6 +763,151 @@ func _friendly() -> void:
 		a.param_mark_dirty()
 		var sk := a.attack_skill()
 		_check("friendly.%d" % wid, int(sk.id) > 1 and int(sk.scope) >= 7 and not L.lianji_adds(a, sk) and XBattleLogic.attack_repeats(a, sk, 1) == 1 + int(a.attack_times_add()), [sk.id, sk.scope, XBattleLogic.attack_repeats(a, sk, 1)])
+
+
+# ---- 小A 复核三条 P2 ----
+
+## 连击的说明按现在生效的普攻折算：和 rate_of(attack_skill_id) 同一个数
+func _replaced_desc() -> void:
+	var id: int = _weak()[0]
+	var s := _state(id)
+	var a: XActor = s.actor(id)
+	var text := func(p: String) -> String: return "主动普攻的攻击次数 +1，多出的一击造成 %s%% 伤害" % p
+	# 技能表里那一条（玩家看到的）也要跟着变
+	var shown := func() -> String:
+		for sk in a.skills():
+			if str(sk.get("note", "")).contains("daofa:lianji"):
+				return str(sk.note)
+		return ""
+	var look := func(name: String, want: int, pct: String) -> void:
+		XState.current = s
+		_check("p2.desc." + name, L.replaced_id(a) == want and a.attack_skill_id() == want and L.lianji_text(a) == text.call(pct) and shown.call().contains("造成 %s%% 伤害" % pct), [want, L.replaced_id(a), a.attack_skill_id(), L.lianji_text(a), shown.call().left(120)])
+	_dress(s, a, "", ["lianji"])
+	look.call("plain", a.attack_skill_id(), "100")
+	for b in [[6144, 3931], [6183, 6181]]:
+		a.learn_skill(b[0])
+		look.call("book%d" % b[0], b[1], "10")
+		a.forget_skill(b[0])
+	a.equips[1] = XGear.template("armor", 4541)
+	a.read_touch()
+	look.call("offhand", 7313, "10")
+	a.equips[0] = XGear.template("weapon", 1376)
+	a.read_touch()
+	look.call("covered_by_main", 1969, "100")
+	# 秘籍排在装备后面，被主手盖住
+	a.learn_skill(6144)
+	look.call("book_covered", 1969, "100")
+	a.equips[0] = null
+	a.equips[1] = null
+	a.forget_skill(6144)
+	a.read_touch()
+	# 状态给的排最前：天虎令·烈风爆影，加上去和拿掉说明都要跟着换
+	shown.call()
+	a.add_state(1335)
+	look.call("state", 7508, "25")
+	a.remove_state(1335)
+	look.call("state_gone", a.attack_skill_id(), "100")
+	# 全部弱者：说明用的号和实际生效的一致
+	var bad := []
+	var n := 0
+	for x in _weak().slice(0, 12) + [70, 13, 4, XSukuna.ACTOR, 181, 180, XRaven.ACTOR]:
+		var s2 := _state(int(x))
+		XState.current = s2
+		var o: XActor = s2.actor(int(x))
+		if o == null:
+			continue
+		n += 1
+		if L.replaced_id(o) != o.attack_skill_id():
+			bad.append([x, L.replaced_id(o), o.attack_skill_id()])
+	_check("p2.desc.same_id_all", bad.is_empty() and n >= 15, [n, bad])
+	var t0 := Time.get_ticks_usec()
+	XState.current = s
+	for i in 200:
+		L.lianji_text(a)
+	print("CASES=text_us %.1f" % ((Time.get_ticks_usec() - t0) / 200.0))
+
+
+## 甚尔的钥匙串、雷火弹：同一下，整套提高 5% 和 100% 打出来一样；主动那一下照旧提高
+func _relic_toji() -> void:
+	var s := _state(XToji.ACTOR)
+	var a: XActor = s.actor(XToji.ACTOR)
+	_dress(s, a, "", ["lianji"])
+	var slot := a.equip_slots().find(int(XTianqiRewards.make_item("relic", "war", 0, false).etypeId))
+	var was = a.equips[slot]
+	for line in ["war", "death"]:
+		var it := XTianqiRewards.make_item("relic", line, 0, false)
+		s.register_gear(it)
+		a.equips[slot] = it
+		a.refresh_passive()
+		a.read_touch()
+		var run := func(pct: int) -> Array:
+			L._d().actors["171"].extra_pct = pct
+			XActor.skills_touch()  # 说明里有这个数，改表要通知
+			var lg := _fight(s, 91)
+			var out := []
+			for i in 40:
+				lg.turn = i + 1
+				# 行动收尾之后调，行动帧已经弹出
+				out.append_array(_hits(lg, a, XTianqiRewards.after_action(lg, a, XDB.rec("Skills", 311)), a.attack_skill_id()))
+			var est := lg._damage_value(a, a.attack_skill(), lg.enemies[0], false)
+			L._d().actors["171"].extra_pct = 5
+			XActor.skills_touch()
+			return [out, est]
+		run.call(5)
+		var x: Array = run.call(5)
+		var y: Array = run.call(100)
+		_check("p2.relic.%s" % line, not x[0].is_empty() and x[0].size() == y[0].size() and range(x[0].size()).all(func(i): return x[0][i][1] == y[0][i][1]), [x[0].size(), x[0].slice(0, 3), y[0].slice(0, 3)])
+		_check("p2.relic.%s_estimate_kept" % line, absf(y[1] / x[1] - 2.0 / 1.05) < 0.02, [x[1], y[1]])
+	a.equips[slot] = was
+	a.refresh_passive()
+	a.read_touch()
+
+
+## 芙空异化路「翼刃连刺」：自带 3 段（脉动 5 段）算一整套，连击、指虎各多打一整套；关开关回到按段数截
+func _thrusts() -> void:
+	XTianqiPlaceholders.unlock_override = {181: true}  # 没开放的占位角色当停用角色，招打出去没有伤害
+	var s := _state(181)
+	var a: XActor = s.actor(181)
+	XState.current = s
+	a.change_level(80)
+	XTianqiFukong.set_fukong_route(a, "alien")
+	var id := XTianqiFukong.FK_ALIEN_THRUSTS
+	var shot := func(key: String, daofa: Array, pulse: bool) -> Array:
+		_dress(s, a, key, daofa)
+		var lg := _fight(s, 95)
+		if a.state_ids.has(1):
+			lg._state_remove(a, 1)  # 他刚入队时是倒下的（同 xiyou_tianqi_fukong_k3）
+		a.hp = a.mhp
+		a.cooldowns.clear()
+		a.state_ids.erase(XTianqiFukongAlien.ST_PULSE)  # 上一次留下的
+		if pulse:
+			a.add_state(XTianqiFukongAlien.ST_PULSE)
+			a.read_touch()
+		var sk := _plain(a)
+		var h := _hits(lg, a, lg.act(a, sk, lg.enemies[0]), id).filter(func(x): return x[0] == 0)
+		var e := L.effective(lg, a, sk, float(XBattleLogic.attack_repeats(a, sk, 1)))
+		return [h, e, a.attack_skill_id(), XTianqiFukongAlien.is_pulse(a)]
+	shot.call("", [], false)
+	var disc := L.rate_of(a, {"id": id})
+	var own := maxi(0, floori(a.attack_times_add()))  # 自带攻次也是多打整套
+	for pulse in [false, true]:
+		var tag := "pulse" if pulse else "normal"
+		var set_n := 5 if pulse else 3
+		var got := []
+		for c in [["", []], ["", ["lianji"]], ["zhihu", []], ["zhihu", ["lianji"]]]:
+			got.append(shot.call(c[0], c[1], pulse))
+		var counts := got.map(func(x): return x[0].size())
+		var base := set_n * (1 + own)
+		_check("p2.thrusts.%s_counts" % tag, got.all(func(x): return x[2] == id and x[3] == pulse) and counts == [base, base + set_n, base + set_n, base + 2 * set_n], [counts, own, a.mhp, a.state_ids])
+		var est := got.map(func(x): return snappedf(x[1], 0.001))
+		_check("p2.thrusts.%s_estimate" % tag, est == [base, base + set_n * disc, base + set_n * disc, base + 2 * set_n * disc].map(func(v): return snappedf(float(v), 0.001)), [est, disc])
+	L.WHOLE_SET = false
+	var off := [shot.call("zhihu", ["lianji"], false)[0].size(), shot.call("zhihu", ["lianji"], true)[0].size()]
+	L.WHOLE_SET = true
+	_check("p2.thrusts.switch_off", off == [4, 5], off)
+	XState.current = s
+	XTianqiFukong.set_fukong_route(a, "base")
+	XTianqiPlaceholders.unlock_override = {}
 
 
 func _west() -> void:

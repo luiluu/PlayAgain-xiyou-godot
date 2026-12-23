@@ -30,6 +30,8 @@ static var POJIA_ALL := true
 
 ## 符文「破晓」把替换过的普攻压成一段：物攻魔攻取高 ×1，再乘破晓的 60%；false＝沿用那一招自己的倍率和招内多段（核桃 3 倍变全体 1.8 倍）
 static var DAWN_ONE := true
+## 芙空异化路「翼刃连刺」自带 3 段（脉动 5 段）写在 repeats 上：一整套算 1 下，连击、指虎多打的也是整套；false＝按段数算，会被 4 下上限吞掉
+static var WHOLE_SET := true
 
 ## T874：从普攻变出来的招仍算普攻——最后的牌的黄牌、蓝牌，霸王丸一系打出的霸王连斩、红丸；吃得到连击 +1、热手，不再算技能。false＝变招后不算普攻
 static var FORMS := true
@@ -171,6 +173,23 @@ static func plan(logic, a, skill: Dictionary, times: int) -> Dictionary:
 		old.resize(XTianqiBreaker.extra_segs(a, skill, times))
 		old.fill(XTianqiBreaker.T838_HALF)
 		return {"times": times, "tail": old}
+	var whole := set_hits(a, skill)
+	if whole > 1 and times > whole:
+		var p := _plan_casts(logic, a, skill, 1 + times - whole)
+		var tail := []
+		for r in p.tail:
+			for i in whole:
+				tail.append(r)
+		return {"times": int(p.times) * whole, "tail": tail}
+	return _plan_casts(logic, a, skill, times)
+
+
+## 自带多段又不走动作序列的替换普攻，一整套几段；别的恒 1（走序列的，次数本来就按整套算）
+static func set_hits(a, skill: Dictionary) -> int:
+	return XTianqiFukongAlien.repeats(a, skill, maxi(1, int(skill.get("repeats", 1)))) if WHOLE_SET and on() and int(skill.get("id", 0)) == XTianqiFukong.FK_ALIEN_THRUSTS else 1
+
+
+static func _plan_casts(logic, a, skill: Dictionary, times: int) -> Dictionary:
 	if times <= 1:
 		return {"times": times, "tail": []}
 	var mult := XYunshang.repeats(a, skill, 1)
@@ -189,20 +208,21 @@ static func plan(logic, a, skill: Dictionary, times: int) -> Dictionary:
 ## 出手处用：定下数并把七印「最后一段」记的计划段数对上
 static func cast_plan(logic, a, skill: Dictionary, times: int) -> Dictionary:
 	var p := plan(logic, a, skill, times)
-	if int(p.times) != times and XTianqiQiyinEffects._active(logic) and XTianqiQiyinEffects._is_damage(skill) and int(XTianqiQiyinEffects._store(logic).depth) == 0:
+	if (int(p.times) != times or set_hits(a, skill) > 1) and XTianqiQiyinEffects._active(logic) and XTianqiQiyinEffects._is_damage(skill) and int(XTianqiQiyinEffects._store(logic).depth) == 0:
 		XTianqiQiyinEffects._store(logic).act.planned = maxi(1, int(p.times))
 	return p
 
 
-## 估伤、战力用：n 段按多打那几下的比例折成等效段数
+## 估伤、战力用：n 段按多打那几下的比例折成等效段数。n 从 1 起算（1＝本体一套），一整套多段的（set_hits）在这里乘回去
 static func effective(logic, a, skill: Dictionary, n: float) -> float:
 	if not (a is XActor) or not on() or not a.is_attack(skill):
 		return n
-	var p := plan(logic, a, skill, floori(n))
+	var whole := set_hits(a, skill)
+	var p := _plan_casts(logic, a, skill, floori(n)) if whole > 1 else plan(logic, a, skill, floori(n))
 	var out := n - float(floori(n) - int(p.times))
 	for r in p.tail:
 		out -= 1.0 - float(r)
-	return out
+	return out * float(whole)
 
 
 # ---- 甚尔：不加段，整套伤害提高 ----
@@ -227,6 +247,16 @@ static func toji_tail(logic, a, skill: Dictionary) -> Array:
 
 
 # ---- 伤害钩子、热手 ----
+
+static var _relic := false
+
+
+## 钥匙串、雷火弹（XTianqiRewards.after_action）的普攻伤害：行动已经收尾，不能当估伤算上甚尔的整套提高
+static func relic_damage(logic, u, atk: Dictionary, t) -> float:
+	_relic = true
+	var v: float = logic._damage_value(u, atk, t, false)
+	_relic = false
+	return v
 
 ## 主动普攻命中（XTianqiBreaker.after_apply，f＝行动帧）：热手 +1 层，每次出手最多一次，本场不清
 static func note_hit(logic, a, skill: Dictionary, f: Dictionary) -> void:
@@ -262,7 +292,9 @@ static func damage_ops(item: Dictionary, a, b) -> Array:
 		out.append({"op": "add", "field": "finalAdd", "value": warm})
 	if toji_whole() and XToji.own(a) and XToji.is_main(int(item.get("id", 0))):
 		var m := 1.0
-		if logic == null or logic._hit_direct == null:
+		if _relic:
+			pass  # 钥匙串、雷火弹：不是主动那一下，不提高
+		elif logic == null or logic._hit_direct == null:
 			m = toji_mult(logic, a, item)  # 估伤、面板
 		elif XTianqiLedger.is_recast(logic) or XTianqiBreaker._store(logic).frames.is_empty() or not XTianqiBreaker._main_frame(logic, a, item).is_empty():
 			m = float(XToji.action.get("line_mult", 1.0))  # 反击只有本来那一下，不提高
@@ -364,13 +396,32 @@ static func lianji_text(a) -> String:
 	var pct := lianji_pct(a)
 	if toji_whole() and XToji.own(a):
 		return "主动普攻的攻击次数 +1，改为整套伤害 +%s%%" % _num(float(_row(a).get("extra_pct", 5)) * pct / 100.0)
-	# 说明在建技能表时算，不能读 attack_skill_id（它要技能表）：换普攻的秘籍直接看身上的装备
-	var r := rate_of(a, {})
-	for e in a.equips:
-		var id := XBattler.replace_attack_of(e)
+	return "主动普攻的攻击次数 +1，多出的一击造成 %s%% 伤害" % _num(float(pct) * rate_of(a, {"id": replaced_id(a)}))
+
+
+## 现在生效的普攻技能号，和 a.attack_skill_id() 同一个优先序、命中第一个就停。
+## 说明在建技能表时算，attack_skill_id 要读技能表会绕回来，所以学会的技能按编号直接查记录（XActor.skill_replace_ids 记着）
+static func replaced_id(a) -> int:
+	if a.actor_id == XSukuna.ACTOR:
+		return 10238
+	return XTianqiFukong.attack_id(a, _replaced_native(a))
+
+
+static func _replaced_native(a) -> int:
+	for o in a.replace_attack_worn():
+		var id := XBattler.replace_attack_of(o)
 		if id > 0:
-			r = minf(r, rate_of(a, {"id": id}))
-	return "主动普攻的攻击次数 +1，多出的一击造成 %s%% 伤害" % _num(float(pct) * r)
+			return id
+	var sealed: Array = XTianqiSecrets.sealed_raw(a)
+	var ids: Array = a._ids_held()
+	var by_skill := XActor.skill_replace_ids(ids if sealed.is_empty() else ids.filter(func(x): return not XTianqiSecrets.is_sealed(a, x)))
+	if by_skill > 0:
+		return by_skill
+	for o in [a.class_data(), a.data()]:
+		var id := XBattler.replace_attack_of(o)
+		if id > 0:
+			return id
+	return XBattler.ATTACK_SKILL_ID
 
 
 static func _num(v: float) -> String:

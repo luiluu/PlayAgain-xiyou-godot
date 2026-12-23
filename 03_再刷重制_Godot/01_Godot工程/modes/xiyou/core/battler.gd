@@ -898,7 +898,8 @@ static func state_class(id: int) -> int:
 		_state_masks = {}
 		_state_counter_init_only = {}
 	var ci_light := COUNTER_INIT_LIGHT and (XState.current == null or not XTianqi.active(XState.current))
-	var key := "%s|%d" % [str(XTianqiSkills.state_key(id)), 1 if ci_light else 0]
+	var tq := XTianqi.active(XState.current)
+	var key := "%s|%d|%d" % [str(XTianqiSkills.state_key(id)), 1 if ci_light else 0, 1 if tq else 0]
 	var hit = _state_classes.get(key)
 	if hit != null:
 		return hit
@@ -910,6 +911,8 @@ static func state_class(id: int) -> int:
 		has_hard_phase = false
 	if id == 1 or id == XZhenqi.POJIA_STATE or st.is_empty() or traits.any(func(t): return int(t.code) == TRAIT_SKILL_ADD) or has_hard_phase:
 		cls = STATE_HARD
+	if tq and _replace_attack_raw(st) > 0:
+		cls = STATE_HARD  # T863：启封道法连击的说明跟着生效的替换普攻走，换普攻的状态增减时技能表要重建
 	_state_classes[key] = cls
 	var mask := 0
 	for t in traits:
