@@ -67,6 +67,7 @@ func _equip(tag: String, s: XState, actor: int, slot: int, detail_tab := -1) -> 
 	if detail_tab >= 0:
 		page.skin.toggle_detail()
 		page.skin.detail.choose(detail_tab)
+		page.skin.detail.scroll_by(9999.0)
 	await _shot(tag)
 	page.queue_free()
 	await _frames(3)
@@ -112,6 +113,7 @@ func _run() -> void:
 		s.gear.append(other)
 		print("GEAR ", other.get("name", "?"), " slot ", slot, " lv ", XSkillMastery.actual(a, 504))
 		await _equip("%s_5_equip_idle" % v[0], s, 2, slot)
+		await _equip("%s_5b_idle_detail" % v[0], s, 2, slot, 0)
 		await _equip("%s_6_equip_compare" % v[0], s, 2, slot, 1)
 		T.learn(a, 504, 7)
 		T.wear(a, 0, 504)

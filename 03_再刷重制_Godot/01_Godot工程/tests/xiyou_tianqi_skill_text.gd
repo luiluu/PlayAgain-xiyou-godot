@@ -339,6 +339,6 @@ func _list() -> void:
 	var f := XUiSkin.font("body")
 	var it := {"text": "医疗模式(点击切换为作战模式)", "sub_spans": [{"text": "12 级"}, {"text": "10＋2"}, {"text": "已满"}]}
 	_check("spans_all", l.sub_spans_fit(f, it, 400.0).size() == 3)
-	_check("spans_drop_tail", l.sub_spans_fit(f, it, 205.0).size() < 3 and l.sub_spans_fit(f, it, 40.0).size() == 1)
+	_check("spans_drop_tail", l.sub_spans_fit(f, it, 90.0).size() < 3 and l.sub_spans_fit(f, it, 40.0).size() == 1)
 	_check("spans_none", l.sub_spans_fit(f, {"text": "x"}, 100.0).is_empty())
 	l.free()

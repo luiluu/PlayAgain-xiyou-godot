@@ -481,9 +481,11 @@ func _relayout(instant := false) -> void:
 	queue_redraw()
 
 
-## T886：名字后的几段小字（行键 sub_spans：[{text, color}]）。和 sub 不同，它先占宽、名字让位；名字剩不到 SPAN_NAME_MIN 时从后往前省，第一段总留着
-const SPAN_GAP := 8.0
-const SPAN_NAME_MIN := 96.0
+## T886：名字下面另起一行的几段小字（行键 sub_spans：[{text, color}]），名字上移、宽度不受影响；这一行也放不下时从后往前省，第一段总留着。
+## 用不了的行里这几段照原色画（菜单里多数招都「用不了」，等级不该跟着变暗）
+const SPAN_GAP := 10.0
+const SPAN_UP := 0.19     # 名字上移、小字下移（占行高的比例）
+const SPAN_DOWN := 0.27
 
 
 func sub_spans_w(f: Font, spans: Array) -> float:
@@ -495,10 +497,7 @@ func sub_spans_w(f: Font, spans: Array) -> float:
 
 func sub_spans_fit(f: Font, it: Dictionary, w: float) -> Array:
 	var out: Array = (it.get("sub_spans", []) as Array).duplicate()
-	if out.is_empty():
-		return out
-	var name_w := minf(f.get_string_size(str(it.get("text", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x, SPAN_NAME_MIN)
-	while out.size() > 1 and w - sub_spans_w(f, out) < name_w:
+	while out.size() > 1 and sub_spans_w(f, out) - SPAN_GAP > w:
 		out.pop_back()
 	return out
 
@@ -654,9 +653,15 @@ func _draw() -> void:
 				else:
 					break
 			tags_w = used
-		var spans := sub_spans_fit(body, it, max_w - tags_w - badge_w)
-		var spans_w := sub_spans_w(body, spans)
-		var fit := fit_text(body, str(it.get("text", "")), maxf(16.0, max_w - tags_w - badge_w - spans_w), XSkinSelScale.fs(font_size, sk, sel_font_cap()), min_font_size)
+		var spans := sub_spans_fit(body, it, max_w)
+		if not spans.is_empty():
+			var py := base + r.size.y * SPAN_DOWN + sub_size * 0.36
+			var px := x
+			for sp in spans:
+				XUiSkin.ds(self, body, Vector2(px, py), str(sp.text), HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size, sp.get("color", XUiSkin.TEXT_2))
+				px += body.get_string_size(str(sp.text), HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size).x + SPAN_GAP
+			base -= r.size.y * SPAN_UP
+		var fit := fit_text(body, str(it.get("text", "")), maxf(16.0, max_w - tags_w - badge_w), XSkinSelScale.fs(font_size, sk, sel_font_cap()), min_font_size)
 		var text: String = fit[0]
 		var fs: int = fit[1]
 		XUiSkin.ds(self, body, Vector2(x, base + fs * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, dis_color(i) if dis else col)
@@ -679,11 +684,6 @@ func _draw() -> void:
 			if dx + 4.0 < x + max_w:
 				draw_circle(Vector2(dx, base), 4.0, Color(XUiSkin.GOLD, 0.45 if dis else 1.0))
 				after += 14.0
-		var px := x + body.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + after
-		for sp in spans:
-			px += SPAN_GAP
-			XUiSkin.ds(self, body, Vector2(px, base + sub_size * 0.36), str(sp.text), HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size, dis_color(i) if dis else sp.get("color", XUiSkin.TEXT_2))
-			px += body.get_string_size(str(sp.text), HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size).x
 		var sub := str(it.get("sub", ""))
 		if sub != "":
 			var tw := body.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + after
