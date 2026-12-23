@@ -19,3 +19,13 @@ func _lianyu_state(id: int) -> XState:
 	a.refresh_passive()
 	a.recover_all()
 	return s
+
+
+## 【cc·T870】--panel-only：不出招，只打印开战后的八项面板（T870_PANEL），给副属性折算表做实测对照
+func _measure_lianyu(s: XState, a: XActor, tier: String) -> Dictionary:
+	if not OS.get_cmdline_user_args().has("--panel-only"):
+		return super._measure_lianyu(s, a, tier)
+	var logic := _lianyu_battle(s, a, 20261117 + int(a.actor_id) + seed_off)
+	print("T870_PANEL|%d|%s" % [int(a.actor_id), JSON.stringify(range(8).map(func(i): return roundi(a.param(i))))])
+	logic.end_battle()
+	return {}

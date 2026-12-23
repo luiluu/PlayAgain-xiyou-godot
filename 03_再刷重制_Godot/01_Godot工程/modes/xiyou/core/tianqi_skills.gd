@@ -82,8 +82,8 @@ static func data() -> Dictionary:
 			return {}
 		XTextFix.expand_actor_refs(parsed)  # T568：{角色号} → actor_names.json 的名字；只在首次读表时做一次
 		_data = parsed
-		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645", "T783", "T771", "T838A", "T838B"]:  # T191：D200 叠在 D189 之后；T192：D198；T204：D208、D209；T496：D287；T644：K-D 四处改型；T643：K-C 13 人落表；T645：K-E 辅助出伤档；T783：必中稀有化；T771：启封撤专武；T838A／B：复量收高／生命算伤，各自开关
-			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644, "T643": XTianqiBase.TUNE_T643, "T645": XTianqiBase.TUNE_T645, "T783": XTianqiBase.TUNE_T783, "T771": XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS, "T838A": XTianqiBase.TUNE_T838A, "T838B": XTianqiBase.TUNE_T838B}[key]:
+		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645", "T783", "T771", "T838A", "T838B", "T870"]:  # T191：D200 叠在 D189 之后；T192：D198；T204：D208、D209；T496：D287；T644：K-D 四处改型；T643：K-C 13 人落表；T645：K-E 辅助出伤档；T783：必中稀有化；T771：启封撤专武；T838A／B：复量收高／生命算伤，各自开关
+			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644, "T643": XTianqiBase.TUNE_T643, "T645": XTianqiBase.TUNE_T645, "T783": XTianqiBase.TUNE_T783, "T771": XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS, "T838A": XTianqiBase.TUNE_T838A, "T838B": XTianqiBase.TUNE_T838B, "T870": XTianqiBase.STAT_FOLD}[key]:
 				continue
 			var tune: Dictionary = _data.get("tune", {}).get(key, {})
 			for sec in ["skills", "actors", "gear"]:  # gear：T209＋D213 改百谷生卡面
@@ -970,6 +970,10 @@ static func _rewrite_desc(note: String, sp: Dictionary) -> String:
 		note = RegEx.create_from_string("<pos=APs text=\\\\c\\[1\\][^>]*>").sub(note, "", true)
 		for line in sp.desc:
 			note += "\n<pos=APs text=\\c[1]%s%s>" % [str(line), style]
+		var dm = sp.get("damage")
+		var fold := XTianqiBase.fold_line(dm.get("stats", {})) if dm is Dictionary else ""  # T870：吃敏捷、幸运、双攻的招写清怎么折算
+		if fold != "":
+			note += "\n<pos=APs text=\\c[1]%s%s>" % [fold, style]
 	return note
 
 
@@ -1205,6 +1209,8 @@ static func _formula(a, b, item: Dictionary, sp_override: Dictionary = {}) -> fl
 	var wp := XTianqiWeakAffix.proj_of(a, _cur_skill)  # 天启篇弱者专属词条批 1：本人投影（玛莎换属性、克洛什单体 ×2）
 	if wp.has("stat_swap"):
 		stats = XTianqiWeakAffix.swap_stats(stats, wp.stat_swap)
+	if XTianqiBase.fold_on(a):
+		stats = XTianqiBase.fold_stats(stats)  # T870：敏捷、幸运、对半双攻先折成攻击
 	for k in stats:
 		base += float(stats[k]) * float(a.param(STATS.find(str(k))))
 	if d.has("max_of"):  # 取几项里最高的那项（露丝：物攻、魔攻取高）
@@ -2084,7 +2090,8 @@ static func _on_hit(logic, u, skill, t, f: Dictionary) -> void:
 static func dot_value(a, b, d: Dictionary) -> float:
 	var n := int(b.state_data.get("_tq_stack_%d" % int(d.get("state", 0)), 1))
 	var stat := STATS.find(str(d.get("stat", "atk")))
-	return float(a.param(stat)) * float(d.get("per", 0.0)) * float(maxi(1, n)) * level_scale(a)
+	var fold := XTianqiBase.fold_rate(str(d.get("stat", "atk"))) if XTianqiBase.fold_on(a) else 1.0  # T870：白晶晶骨毒吃幸运，同一口径
+	return float(a.param(stat)) * fold * float(d.get("per", 0.0)) * float(maxi(1, n)) * level_scale(a)
 
 
 ## 开战状态挂完之后（XBattleLogic._battle_start_states）：角色行 start_turns [{need, state, turns}] 改这件专属物开局状态的回合数，
