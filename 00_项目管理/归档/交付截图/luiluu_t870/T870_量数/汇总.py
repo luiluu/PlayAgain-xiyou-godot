@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """T870 汇总：峰值/*.json、峰值93/*.json 对 T867 的 峰值_逐人.json → 汇总_输出.md、峰值_逐人.json。
-用法：先 tar xJf 原始数据.tar.xz，再 python3 汇总.py。单位万＝显示伤害÷4000；范围 D148。"""
+用法：先在本目录 tar xJf 原始数据.tar.xz，再 python3 汇总.py。单位万＝显示伤害÷4000；范围 D148。"""
 import glob, json, os, statistics as st
 from collections import defaultdict
 H = os.path.dirname(os.path.abspath(__file__)); T = os.path.abspath(H + '/../../../../..') + '/03_再刷重制_Godot/01_Godot工程/modes/xiyou/tianqi_data/'

@@ -64,6 +64,13 @@ func _snap() -> Dictionary:
 	return out
 
 
+func _west_rows(ids: Array, a: XActor, e) -> Array:
+	return ids.map(func(id):
+		var rec: Dictionary = XDB.rec("Skills", id)
+		var r: Dictionary = XDamage.calculate(rec, a, e, {"critical": false, "variance": false})
+		return [JSON.stringify(rec), XDamage.pass_attack(rec, a), JSON.stringify(r), 1.0 if r.get("available", true) and float(r.get("value", 0)) > 0.0 else 0.0])
+
+
 func _run() -> void:
 	XMessageBox.auto = true
 	seed(870)
@@ -150,6 +157,21 @@ func _run() -> void:
 	var west_off := [XTianqiBase.fold_on(wa), JSON.stringify(rec_off), XDamage.pass_attack(rec_off, wa), JSON.stringify(XDamage.calculate(rec_off, wa, e, {"critical": false, "variance": false}))]
 	_sw(true)
 	_check("west_same", not XTianqi.active(w) and west_on == west_off and west_on[0] == false and not west_on[1].contains("折算："), [west_on[2], west_off[2]])
+	# 西游档全扫：吃敏捷、幸运、双攻的招和 tune.T870 压过系数的招，逐招比技能记录、通过率、伤害
+	var ids := []
+	for k in XTianqiSkills.data().get("skills", {}):
+		var dm = XTianqiSkills.data().skills[k].get("damage")
+		var sts: Dictionary = dm.get("stats", {}) if dm is Dictionary else {}
+		if tuned.has(k) or sts.has("agi") or sts.has("luk") or XTianqiBase.fold_pair(sts):
+			ids.append(int(k))
+	var w_on := _west_rows(ids, wa, e)
+	_sw(false)
+	var w_off := _west_rows(ids, wa, e)
+	_sw(true)
+	var bad := range(ids.size()).filter(func(i): return w_on[i] != w_off[i]).map(func(i): return ids[i])
+	var hits := w_on.filter(func(x): return x[3] > 0.0).size()
+	print("T870_WEST|招 %d|有伤害 %d|不同 %d" % [ids.size(), hits, bad.size()])
+	_check("west_all_same", ids.size() > 50 and hits > 20 and bad.is_empty(), [ids.size(), hits, bad])
 	XState.current = null
 	var passed := results.filter(func(x): return x.passed).size()
 	for x in results:
