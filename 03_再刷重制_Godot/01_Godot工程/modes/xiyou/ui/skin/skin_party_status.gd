@@ -67,6 +67,7 @@ func render() -> void:
 	list.index_changed.connect(func(_i: int): _fill_card())
 	add_child(list)
 	state_card = XSkinCard.new()
+	state_card.fold = true
 	add_child(state_card)
 	hints = XSkinKeyHints.new()
 	hints.set_hints([["↑ / ↓", "选状态"], ["← / →", "换分类"], ["Q / E", "换人"], ["取消", BACK_TEXT]])
@@ -235,8 +236,10 @@ func _fill_card() -> void:
 		state_card.setup({"icon": null, "title": a.display_name(), "title_color": XUiSkin.TEXT, "subtitle": "", "desc": "", "sections": sections})
 		return
 	var row: Dictionary = shown[list.index]
+	var dt := XTianqiElementEffects.state_detail(int(row.get("id", 0)))
+	var dsecs := [{"title": "完整规则", "rows": [{"text": dt, "color": XUiSkin.TEXT}]}] if dt != "" else []
 	state_card.setup({"icon": XUiSkin.icon(int(row.icon)), "title": str(row.name), "title_color": XUiSkin.DOWN if row.kind == "异常" else XUiSkin.TEXT,
-		"subtitle": meta_text(row), "desc": str(row.description), "sections": sections})
+		"subtitle": meta_text(row), "desc": str(row.description), "sections": sections, "detail_sections": dsecs})
 
 
 ## 人物属性一节：元素属性＋各元素承伤（XPowerPanel 同一份取数，去掉开头「人物属性：」）。
@@ -281,6 +284,9 @@ func _draw() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if state_card != null and state_card.handle_input(event):
+		XKeyMap.handled(self)
+		return
 	if XKeyMap.popup_cancel(event, self):
 		XKeyMap.handled(self)
 		close()

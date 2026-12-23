@@ -730,10 +730,10 @@ static func skill_view(sk: Dictionary, a) -> Dictionary:
 	var p := proj_of(a, id)
 	if p.is_empty():
 		return sk
-	var fold := ""
-	if p.has("stat_swap"):  # T870：换成敏捷、幸运以后要折算，卡面补一行（玛莎御风术）
-		fold = XTianqiBase.fold_line(swap_stats(XTianqiSkills.spec(id).get("damage", {}).get("stats", {}), p.stat_swap))
-	var sig := JSON.stringify(p) + fold
+	var fold_r := {}
+	if p.has("stat_swap"):  # T870＋T892：换成敏捷、幸运后把折算直接乘进伤害行（玛莎御风术）
+		fold_r = XTianqiBase.fold_rates(swap_stats(XTianqiSkills.spec(id).get("damage", {}).get("stats", {}), p.stat_swap))
+	var sig := JSON.stringify(p) + JSON.stringify(fold_r)
 	var hit = _views.get(id)
 	if hit is Array and is_same(hit[0], sk) and str(hit[1]) == sig:
 		return hit[2]
@@ -741,7 +741,7 @@ static func skill_view(sk: Dictionary, a) -> Dictionary:
 	v[VIEW_MARK] = str(p.key)
 	if p.has("scope"):
 		v.scope = int(p.scope)
-	v.note = _proj_note(str(v.get("note", "")), p, fold)
+	v.note = _proj_note(str(v.get("note", "")), p, fold_r)
 	for w in p.get("sub", {}):  # T856：说明里整句换掉（冰锥雨那句「之后追加……」）
 		v.note = str(v.note).replace(str(w), str(p.sub[w]))
 	v.meta = XTianqiSkills.parse_meta(v.note)
@@ -750,7 +750,7 @@ static func skill_view(sk: Dictionary, a) -> Dictionary:
 
 
 ## 说明跟着变（v0.3.1 第二节第 4 条）：表头（对象）、「伤害」行里的属性名和 × 后面的系数、指定的词；末尾加一行专属说明
-static func _proj_note(note: String, p: Dictionary, fold := "") -> String:
+static func _proj_note(note: String, p: Dictionary, fold_r := {}) -> String:
 	var style := " size=18 color=rgba(255,255,255,1) line=false align=0"
 	var m := RegEx.create_from_string("<pos=APs text=[^>]*?( size=[^>]*)>").search(note)
 	if m != null:
@@ -770,13 +770,14 @@ static func _proj_note(note: String, p: Dictionary, fold := "") -> String:
 			line = line.replace(str(w), str(p.text[w]))
 		if mult != 1.0:
 			line = _mult_line(line, mult)
+		if not fold_r.is_empty():
+			line = XTianqiBase.fold_desc_line(line, fold_r)
 		out += line
 		pos = hit.get_end()
 	note = out + note.substr(pos)
 	var extra := str(p.get("line", ""))
-	for ln in [extra, "" if note.contains("折算：") else fold]:
-		if ln != "":
-			note += "\n<pos=APs text=\\c[1]%s%s>" % [ln, style]
+	if extra != "":
+		note += "\n<pos=APs text=\\c[1]%s%s>" % [extra, style]
 	return note
 
 

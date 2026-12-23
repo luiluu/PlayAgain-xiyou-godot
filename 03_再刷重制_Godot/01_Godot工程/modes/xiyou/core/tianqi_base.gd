@@ -210,21 +210,255 @@ static func fold_stats(stats: Dictionary) -> Dictionary:
 	return out
 
 
-## 卡面说明的一句话；这招不用折算返回空串。max_of＝「几项取高」的属性名；brief＝状态说明用的短句
-static func fold_line(stats: Dictionary, max_of := [], brief := false) -> String:
+## 副属性折算系数表：{stat_key: rate}；不用折算返回空字典
+static func fold_rates(stats: Dictionary, max_of := []) -> Dictionary:
 	if not STAT_FOLD or not PHASE4:
-		return ""
-	var parts := []
+		return {}
+	var out := {}
 	if fold_pair(stats):
-		parts.append("物攻、魔攻各先乘%s" % _k_text(fold_rate("pair")))
-	for r in [["agi", "敏捷"], ["luk", "幸运"]]:
-		if float(stats.get(r[0], 0)) > 0.0 or r[0] in max_of:
-			parts.append("%s先乘%s" % [r[1], _k_text(fold_rate(r[0]))])
-	if brief:
-		return "，".join(parts)
-	if not parts.is_empty() and not max_of.is_empty() and stats.is_empty():
-		return "折算：" + "，".join(parts) + "，再比高低"
-	return "" if parts.is_empty() else "折算：" + "，".join(parts) + "，再按上面的倍数算"
+		out["atk"] = fold_rate("pair")
+		out["mat"] = fold_rate("pair")
+	for k in ["agi", "luk"]:
+		if float(stats.get(k, 0)) > 0.0 or k in max_of:
+			out[k] = fold_rate(k)
+	return out
+
+
+const _FOLD_NAME_KEY := {
+	"物理攻击": "atk", "物攻": "atk", "魔法攻击": "mat", "魔攻": "mat",
+	"物理防御": "def", "物防": "def", "魔法防御": "mdf", "魔防": "mdf",
+	"敏捷": "agi", "幸运": "luk", "生命上限": "mhp", "最大生命": "mhp", "魔法上限": "mmp", "最大MP": "mmp",
+}
+const _FOLD_NPAT := "(?:物理攻击|物攻|魔法攻击|魔攻|物理防御|物防|魔法防御|魔防|敏捷|幸运|生命上限|最大生命|魔法上限|最大MP)"
+
+
+static func _fold_fmt(v: float) -> String:
+	var ri := roundf(v)
+	if absf(v - ri) < 0.0001:
+		return str(int(ri))
+	var s2 := String.num(v, 2).rstrip("0").rstrip(".")
+	if v > 0.0 and absf(s2.to_float() - v) / v <= 0.008:
+		return s2
+	return String.num(v, 3).rstrip("0").rstrip(".")
+
+
+## 把折算倍数直接乘进卡面伤害行，去掉单独的「折算：」行（T892 DEL-00）
+static func fold_desc_line(ln: String, rates: Dictionary, stats := {}, max_of := []) -> String:
+	if rates.is_empty():
+		return ln
+	var re_name := RegEx.create_from_string(_FOLD_NPAT)
+	# A. 取高（如 物攻、敏捷取高×1.2 → 物攻、敏捷×2.4取高×1.2）
+	var re_max := RegEx.create_from_string("(%s(?:、%s)+)\\s*取高" % [_FOLD_NPAT, _FOLD_NPAT])
+	var mm := re_max.search(ln)
+	if mm != null:
+		var parts := []
+		var hit_any := false
+		for nm_m in re_name.search_all(mm.get_string(1)):
+			var nm := nm_m.get_string(0)
+			var k := str(_FOLD_NAME_KEY.get(nm, ""))
+			if rates.has(k):
+				parts.append("%s×%s" % [nm, _fold_fmt(float(rates[k]))])
+				hit_any = true
+			else:
+				parts.append(nm)
+		if hit_any:
+			return ln.substr(0, mm.get_start()) + "、".join(parts) + "取高" + ln.substr(mm.get_end())
+	var out := ln
+	var old_sum := 0.0
+	var new_sum := 0.0
+	var changed := false
+	# F. 全属性平均×M
+	var re_all := RegEx.create_from_string("全属性平均×(\\d+(?:\\.\\d+)?)(%?)")
+	var ma := re_all.search(out)
+	if ma != null:
+		var M := ma.get_string(1).to_float()
+		var suf := ma.get_string(2)
+		var sw_atk := float(stats.get("atk", 1.0 / 6.0))
+		var sw_def := float(stats.get("def", 1.0 / 6.0))
+		var sw_agi := float(stats.get("agi", 1.0 / 6.0))
+		var sw_luk := float(stats.get("luk", 1.0 / 6.0))
+		var s_tot := sw_atk * 2.0 + sw_def * 2.0 + sw_agi + sw_luk
+		if s_tot <= 0.0:
+			s_tot = 1.0
+		var c_pair := M * (sw_atk / s_tot) * float(rates.get("atk", 1.0))
+		var c_def := M * (sw_def / s_tot)
+		var c_agi := M * (sw_agi / s_tot) * float(rates.get("agi", 1.0))
+		var c_luk := M * (sw_luk / s_tot) * float(rates.get("luk", 1.0))
+		old_sum += M / (100.0 if suf == "%" else 1.0)
+		new_sum += (c_pair * 2.0 + c_def * 2.0 + c_agi + c_luk) / (100.0 if suf == "%" else 1.0)
+		var rep := "双攻各×%s%s＋双防各×%s%s＋敏捷×%s%s＋幸运×%s%s" % [
+			_fold_fmt(c_pair), suf, _fold_fmt(c_def), suf, _fold_fmt(c_agi), suf, _fold_fmt(c_luk), suf]
+		out = out.substr(0, ma.get_start()) + rep + out.substr(ma.get_end())
+		changed = true
+	# E. A、B[、C](平均|合计)×M（各占...）
+	var re_avg := RegEx.create_from_string("(%s(?:、%s)+)(?:平均|合计)×(\\d+(?:\\.\\d+)?)(%?)(?:（各占[^）]*）)?" % [_FOLD_NPAT, _FOLD_NPAT])
+	var me_all := re_avg.search_all(out)
+	if not me_all.is_empty():
+		var buf := ""
+		var pos := 0
+		for me in me_all:
+			buf += out.substr(pos, me.get_start() - pos)
+			var nms := re_name.search_all(me.get_string(1)).map(func(x): return x.get_string(0))
+			var M := me.get_string(2).to_float()
+			var suf := me.get_string(3)
+			var n := float(maxi(1, nms.size()))
+			var parts := []
+			for nm in nms:
+				var k := str(_FOLD_NAME_KEY.get(nm, ""))
+				var c0 := M / n
+				var c1 := c0 * float(rates.get(k, 1.0))
+				old_sum += c0 / (100.0 if suf == "%" else 1.0)
+				new_sum += c1 / (100.0 if suf == "%" else 1.0)
+				parts.append("%s×%s%s" % [nm, _fold_fmt(c1), suf])
+			buf += "＋".join(parts)
+			pos = me.get_end()
+			changed = true
+		out = buf + out.substr(pos)
+	# D. A、B各×M(%)
+	var re_each := RegEx.create_from_string("(%s(?:、%s)+)各×(\\d+(?:\\.\\d+)?)(%?)" % [_FOLD_NPAT, _FOLD_NPAT])
+	var md_all := re_each.search_all(out)
+	if not md_all.is_empty():
+		var buf := ""
+		var pos := 0
+		for md in md_all:
+			buf += out.substr(pos, md.get_start() - pos)
+			var nms := re_name.search_all(md.get_string(1)).map(func(x): return x.get_string(0))
+			var M := md.get_string(2).to_float()
+			var suf := md.get_string(3)
+			var rs := nms.map(func(nm): return float(rates.get(str(_FOLD_NAME_KEY.get(nm, "")), 1.0)))
+			var any_f := rs.any(func(r): return not is_equal_approx(r, 1.0))
+			if not any_f:
+				buf += md.get_string(0)
+			else:
+				var same := rs.all(func(r): return is_equal_approx(r, float(rs[0])))
+				old_sum += M * nms.size() / (100.0 if suf == "%" else 1.0)
+				if same:
+					var c := M * float(rs[0])
+					new_sum += c * nms.size() / (100.0 if suf == "%" else 1.0)
+					buf += "%s各×%s%s" % [md.get_string(1), _fold_fmt(c), suf]
+				else:
+					var parts := []
+					for i in nms.size():
+						var c := M * float(rs[i])
+						new_sum += c / (100.0 if suf == "%" else 1.0)
+						parts.append("%s×%s%s" % [nms[i], _fold_fmt(c), suf])
+					buf += "＋".join(parts)
+				changed = true
+			pos = md.get_end()
+		out = buf + out.substr(pos)
+	# B & C. (A×a＋B×b...)[÷D][×M...]
+	var term_p := "%s(?:×\\d+(?:\\.\\d+)?%?)?" % _FOLD_NPAT
+	var re_par := RegEx.create_from_string("[（(](%s(?:[＋+]%s)+)[）)](?:÷(\\d+))?((?:×\\d+(?:\\.\\d+)?%?)*)" % [term_p, term_p])
+	var mp_all := re_par.search_all(out)
+	if not mp_all.is_empty():
+		var re_it := RegEx.create_from_string("(%s)(?:×(\\d+(?:\\.\\d+)?)(%?))?" % _FOLD_NPAT)
+		var re_mul := RegEx.create_from_string("×(\\d+(?:\\.\\d+)?)(%?)")
+		var buf := ""
+		var pos := 0
+		for mp in mp_all:
+			buf += out.substr(pos, mp.get_start() - pos)
+			var items := re_it.search_all(mp.get_string(1))
+			var hit_f := false
+			for it in items:
+				if rates.has(str(_FOLD_NAME_KEY.get(it.get_string(1), ""))):
+					hit_f = true
+					break
+			if not hit_f:
+				buf += mp.get_string(0)
+			else:
+				var div := mp.get_string(2).to_float() if mp.get_string(2) != "" else 1.0
+				var M := 1.0
+				for mf in re_mul.search_all(mp.get_string(3)):
+					var fv := mf.get_string(1).to_float()
+					M *= (fv / 100.0) if mf.get_string(2) == "%" else fv
+				var parts := []
+				for it in items:
+					var nm := it.get_string(1)
+					var a := it.get_string(2).to_float() if it.get_string(2) != "" else 1.0
+					var is_pct := it.get_string(3) == "%"
+					var c0 := a * M / div
+					var c1 := c0 * float(rates.get(str(_FOLD_NAME_KEY.get(nm, "")), 1.0))
+					old_sum += c0 / (100.0 if is_pct else 1.0)
+					new_sum += c1 / (100.0 if is_pct else 1.0)
+					parts.append("%s×%s%s" % [nm, _fold_fmt(c1), "%" if is_pct else ""])
+				buf += "＋".join(parts)
+				changed = true
+			pos = mp.get_end()
+		out = buf + out.substr(pos)
+	# G. 独立 属性×M(%)
+	if not changed:
+		var re_s := RegEx.create_from_string("(%s)×(\\d+(?:\\.\\d+)?)(%?)" % _FOLD_NPAT)
+		var ms_all := re_s.search_all(out)
+		if not ms_all.is_empty():
+			var buf := ""
+			var pos := 0
+			for ms in ms_all:
+				buf += out.substr(pos, ms.get_start() - pos)
+				var nm := ms.get_string(1)
+				var M := ms.get_string(2).to_float()
+				var suf := ms.get_string(3)
+				var r := float(rates.get(str(_FOLD_NAME_KEY.get(nm, "")), 1.0))
+				old_sum += M / (100.0 if suf == "%" else 1.0)
+				var c := M * r
+				new_sum += c / (100.0 if suf == "%" else 1.0)
+				if is_equal_approx(r, 1.0):
+					buf += ms.get_string(0)
+				else:
+					buf += "%s×%s%s" % [nm, _fold_fmt(c), suf]
+					changed = true
+				pos = ms.get_end()
+			out = buf + out.substr(pos)
+	# H. 同步括号内的合计值（或无属性名的纯合计行如 189 绿矢*极）
+	if changed and old_sum > 0.0 and absf(new_sum - old_sum) > 0.00001:
+		var ratio := new_sum / old_sum
+		var re_tot := RegEx.create_from_string("(（[^）]*?合计(?:平均|约)?)(\\d+(?:\\.\\d+)?)(?:(～)(\\d+(?:\\.\\d+)?))?")
+		var mt := re_tot.search(out)
+		if mt != null:
+			var s1 := _fold_fmt(mt.get_string(2).to_float() * ratio)
+			var rep := mt.get_string(1) + s1 + (mt.get_string(3) + _fold_fmt(mt.get_string(4).to_float() * ratio) if mt.get_string(4) != "" else "")
+			out = out.substr(0, mt.get_start()) + rep + out.substr(mt.get_end())
+	elif not changed and not stats.is_empty():
+		var s_raw := 0.0
+		var s_fold := 0.0
+		for k in stats:
+			s_raw += float(stats[k])
+			s_fold += float(stats[k]) * float(rates.get(str(k), 1.0))
+		if s_raw > 0.0 and absf(s_fold - s_raw) > 0.00001:
+			var re_x := RegEx.create_from_string("×(\\d+(?:\\.\\d+)?)")
+			var mx := re_x.search(out)
+			if mx != null:
+				out = out.substr(0, mx.get_start()) + "×" + _fold_fmt(mx.get_string(1).to_float() * (s_fold / s_raw)) + out.substr(mx.get_end())
+	return out
+
+
+## 对 desc 数组里的伤害行乘入折算倍数（不追加「折算：」行）
+static func fold_desc_rows(desc: Array, stats: Dictionary, max_of := []) -> Array:
+	var rates := fold_rates(stats, max_of)
+	if rates.is_empty():
+		return desc
+	var out := []
+	for ln in desc:
+		var s := str(ln)
+		out.append(fold_desc_line(s, rates, stats, max_of) if s.begins_with("伤害：") else s)
+	return out
+
+
+## 持续伤害状态说明（如白晶晶骨毒）：直接把折算倍数乘进系数，不拼「先乘」
+static func fold_dot_note(sn: String, stat_key: String) -> String:
+	if not STAT_FOLD or not PHASE4 or not (stat_key in ["agi", "luk"]):
+		return sn
+	var r := fold_rate(stat_key)
+	var nm := "敏捷" if stat_key == "agi" else "幸运"
+	var re := RegEx.create_from_string("(%s×)(\\d+(?:\\.\\d+)?)(%?)" % nm)
+	var m := re.search(sn)
+	if m == null:
+		return sn
+	return sn.substr(0, m.get_start()) + m.get_string(1) + _fold_fmt(m.get_string(2).to_float() * r) + m.get_string(3) + sn.substr(m.get_end())
+
+
+## 兼容旧调用签名；T892 已把折算直接乘进伤害行，不再输出单独「折算：」行
+static func fold_line(_stats: Dictionary, _max_of := [], _brief := false) -> String:
+	return ""
 
 
 ## 表里有没有这个人（不开放的 12 人、敌人、表外角色没有：照原版职业曲线；芙空／咩咩子 T647 读 placeholders 段）
@@ -299,7 +533,7 @@ static func realm_rec(id: int, base: Dictionary) -> Dictionary:
 	var note := XTianqiSkills._note_edit(str(r.get("note", "")), {"note_remove": REALM_NOTE_REMOVE})
 	r.note = note
 	r.meta = XTianqiSkills.parse_meta(note)
-	r.description = "通用境界被动：天启篇里暂不生效（境界整套重做）。"
+	r.description = "天启篇中不生效"
 	_realm_recs[id] = [base, r]
 	return r
 

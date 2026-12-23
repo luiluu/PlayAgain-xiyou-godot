@@ -311,11 +311,11 @@ static func build(id: int, base: Dictionary) -> Dictionary:
 		note = RegEx.create_from_string("(?i)<COOLDOWN:[^>]*>").sub(note, "", true)
 		note += "\n<Cooldown: %d>" % int(sp.cooldown)
 	note += str(sp.get("note_add", ""))
-	if sp.has("desc") and sp.get("damage") is Dictionary:  # T870：吃敏捷、幸运、双攻的招在说明末尾写清怎么折算（通用书的公式不折，不写）
-		var fold := XTianqiBase.fold_line(sp.damage.get("stats", {}), sp.damage.get("max_of", []))
-		if fold != "":
+	if sp.has("desc") and sp.get("damage") is Dictionary:  # T870＋T892：副属性折算直接乘进伤害行倍数，不再单挂「折算：」行
+		var folded_desc := XTianqiBase.fold_desc_rows(sp.desc as Array, sp.damage.get("stats", {}), sp.damage.get("max_of", []))
+		if folded_desc != sp.desc:
 			sp = sp.duplicate()
-			sp.desc = (sp.desc as Array) + [fold]
+			sp.desc = folded_desc
 	note = _rewrite_desc(note, sp)
 	if sp.has("hit_type"):
 		r.hitType = int(sp.hit_type)
@@ -781,12 +781,11 @@ static func rec_state(id: int, base: Dictionary) -> Dictionary:
 		r.tianqiKind = str(sp.state_kind)
 	var note := _note_edit(str(r.get("note", "")), sp)
 	note += str(sp.get("note_add", ""))
-	if sp.has("state_note") and sp.get("dot") is Dictionary:  # T870：持续伤害吃敏捷、幸运的，状态说明同样写清折算（白晶晶骨毒）
-		var fold := XTianqiBase.fold_line({str(sp.dot.get("stat", "atk")): 1}, [], true)
-		if fold != "":
+	if sp.has("state_note") and sp.get("dot") is Dictionary:  # T870＋T892：持续伤害副属性折算直接乘进状态说明系数
+		var folded_sn := XTianqiBase.fold_dot_note(str(sp.state_note), str(sp.dot.get("stat", "atk")))
+		if folded_sn != str(sp.state_note):
 			sp = sp.duplicate()
-			var sn0 := str(sp.state_note)
-			sp.state_note = sn0.replace("（最多", "（%s，最多" % fold) if sn0.contains("（最多") else sn0 + "；" + fold
+			sp.state_note = folded_sn
 	if sp.has("state_note"):
 		var sn_re := RegEx.create_from_string("(?s)<StateNote>.*?</StateNote>")
 		if sp.get("state_note_append", true) and str(sp.state_note) != "" and sn_re.search(note) == null:  # T566：原记录没有 <StateNote> 的补一段，否则说明进不了运行时记录（默认补；写 state_note_append: false 才不补）
