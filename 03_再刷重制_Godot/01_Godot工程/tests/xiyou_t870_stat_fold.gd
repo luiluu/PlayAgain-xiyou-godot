@@ -120,6 +120,7 @@ func _run() -> void:
 	for row in [[9973, "敏捷先乘2.4"], [4940, "幸运先乘3.3"], [10539, "物攻、魔攻各先乘1.6"]]:
 		_check("card_%d" % row[0], str(XDB.rec("Skills", row[0]).note).contains(row[1]), XTianqiBase.fold_line(XTianqiSkills.spec(row[0]).damage.stats))
 	_check("card_plain_none", not str(XDB.rec("Skills", 6913).note).contains("折算："))
+	_check("card_book_none", XTianqiGeneralBooks.on() and str(XDB.rec("Skills", 6227).note).contains("幸运") and not str(XDB.rec("Skills", 6227).note).contains("折算："), str(XDB.rec("Skills", 6227).note).right(300))  # 通用书公式不折算，卡面不许写
 	# 骨毒
 	var dot := {"stat": "luk", "per": 0.5, "state": 502}
 	var dv := XTianqiSkills.dot_value(a, e, dot)

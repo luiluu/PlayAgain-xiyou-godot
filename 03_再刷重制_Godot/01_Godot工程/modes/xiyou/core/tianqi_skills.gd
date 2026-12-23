@@ -309,6 +309,11 @@ static func build(id: int, base: Dictionary) -> Dictionary:
 		note = RegEx.create_from_string("(?i)<COOLDOWN:[^>]*>").sub(note, "", true)
 		note += "\n<Cooldown: %d>" % int(sp.cooldown)
 	note += str(sp.get("note_add", ""))
+	if sp.has("desc") and sp.get("damage") is Dictionary:  # T870：吃敏捷、幸运、双攻的招在说明末尾写清怎么折算（通用书的公式不折，不写）
+		var fold := XTianqiBase.fold_line(sp.damage.get("stats", {}))
+		if fold != "":
+			sp = sp.duplicate()
+			sp.desc = (sp.desc as Array) + [fold]
 	note = _rewrite_desc(note, sp)
 	if sp.has("hit_type"):
 		r.hitType = int(sp.hit_type)
@@ -970,10 +975,6 @@ static func _rewrite_desc(note: String, sp: Dictionary) -> String:
 		note = RegEx.create_from_string("<pos=APs text=\\\\c\\[1\\][^>]*>").sub(note, "", true)
 		for line in sp.desc:
 			note += "\n<pos=APs text=\\c[1]%s%s>" % [str(line), style]
-		var dm = sp.get("damage")
-		var fold := XTianqiBase.fold_line(dm.get("stats", {})) if dm is Dictionary else ""  # T870：吃敏捷、幸运、双攻的招写清怎么折算
-		if fold != "":
-			note += "\n<pos=APs text=\\c[1]%s%s>" % [fold, style]
 	return note
 
 
