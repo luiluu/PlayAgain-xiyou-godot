@@ -40,7 +40,8 @@ func _run() -> void:
 	var gears_of := []
 	for tm in teams:
 		CT.clear_cache()
-		gears_of.append(CT.floor_gears(tm, [1, 10, 20, 28, 31], 5, 6, 20261223, func(x): return level_cap(int(x)), "lianyu"))
+		gears_of.append(CT.floor_gears(tm, [1, 10, 20, 28, 31], 1, 6, 20261223, func(x): return level_cap(int(x)), "lianyu"))
+	print("GEARS ", Time.get_ticks_msec())
 	var mech := []
 	for f in [1, 10, 20, 28, 31]:
 		var logics := []
@@ -57,6 +58,7 @@ func _run() -> void:
 					for e in logic.enemies:
 						v.append(XTianqiResist.mech_rate(logic, a, e, key))
 			mech.append({"key": key, "name": r.name, "floor": f, "left": _med(v)})
+	print("MECH ", Time.get_ticks_msec())
 	# 敌人招：每招取用它的第一只能开打的敌人（敌群里有它的），按那场的层配装
 	var troop_of := {}
 	for t in XDB.table("Troops"):
@@ -102,6 +104,8 @@ func _run() -> void:
 				was.append(roundi(pair[0]))
 				ratio.append(pair[1] / pair[0] if pair[0] > 0.0 else -1.0)
 		_kinds(true)
+		if foe.size() % 20 == 0:
+			print("FOE %d %d" % [foe.size(), Time.get_ticks_msec()])
 		foe.append({"id": int(k), "name": item.name, "enemy": users[k], "floor": fl, "type": XTianqiResist.type_of(item), "was": was, "ratio": ratio})
 	FileAccess.open(out_path, FileAccess.WRITE).store_string(JSON.stringify({"mech": mech, "foe": foe}))
 	print("T889_KIND_DONE mech=%d foe=%d" % [mech.size(), foe.size()])
