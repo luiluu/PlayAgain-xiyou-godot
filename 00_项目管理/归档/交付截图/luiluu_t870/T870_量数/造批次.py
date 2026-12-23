@@ -24,5 +24,11 @@ for t, xs, n in ALL:
         L.append([f'ev1{t}{c}', f'事件/s1_{t}{c}', 'now', K, '--tier=all', '--actors=' + ','.join(map(str, xs[c::n])), '--book-build=lianyu', '--noisy', '--seed=1', '--cap-nine=0', '--force-all-tiers', '--raw-fallback', '--event-tail', '--out={OUT}.json'] + (['--mat-weapon'] if t == 'm' else []))
 for s in range(1, 11):
     L.append([f'fx{s}o83', f'峰值补/s{s}_o83', 'now', K, '--tier=all', '--actors=83', '--book-build=lianyu', '--noisy', f'--seed={s}', '--cap-nine=0', '--force-all-tiers', '--raw-fallback', '--out={OUT}.json'])
+# eq＝有事件强制段的人（ev1 扫出 16 人，另加 ev1 没扫的 93），改前改后各 10 种子，一人一场（同场多人时静态数据会串，124 差过 7%）
+EV = [5, 13, 14, 16, 61, 79, 81, 84, 85, 94, 96, 100, 108, 117, 123, 127, 149, 93]
+for a in EV:
+    for s in range(1, 11):
+        for f in (0, 1):
+            L.append([f'eq{a}s{s}f{f}', f'事件10/{a}_s{s}_f{f}', 'now', K, '--tier=all', f'--actors={a}', '--book-build=lianyu', '--noisy', f'--seed={s}', '--cap-nine=0', '--force-all-tiers', '--raw-fallback', '--event-tail', f'--fold={f}', '--out={OUT}.json'] + (['--mat-weapon'] if a in MAT else []))
 (H / 'jobs.txt').write_text('\n'.join('\t'.join(x) for x in L) + '\n')
 print(len(L), '条', len(ORI) + len(MAT), '人＋93')

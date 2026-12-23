@@ -20,6 +20,7 @@ func _run() -> void:
 		XTianqiPlaceholders.unlock_override[id] = true
 	rb = RB.new()
 	XTianqiLedger.CAP_NINE = false
+	event_tail = not OS.get_cmdline_user_args().has("--no-event-tail")  # T870：T867 归档的 C 节数是没跑事件量的，要对旧数时带这个参数
 	var fix := ""
 	var fl := [1, 3]
 	for a in OS.get_cmdline_user_args():
