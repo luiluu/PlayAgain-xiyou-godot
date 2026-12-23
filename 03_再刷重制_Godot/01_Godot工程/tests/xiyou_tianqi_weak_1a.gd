@@ -14,6 +14,23 @@ const WHO := {
 	"w75": {"id": 75, "learn": [2682, 2684, 5123, 5129], "gain": 2684, "release": 2684},
 }
 var _rows_keep := {}
+var _seed := 20261222
+
+## 批 2 的夹具开战时没给随机种子（每次跑的暴击、浮动都不同），加血后又没刷新能力值缓存（出手时还读原血 1667）：
+## 两样凑一起就时死时活、断言时红时绿。这里固定种子并当场刷新（T855）
+func _logic(lineup: Array) -> XBattleLogic:
+	var s := _state(lineup)
+	var lg := XBattleLogic.new()
+	lg.setup(2, s, XBattleRandom.create("%016x" % _seed))
+	for a in lg.actors:
+		a.change_level(99)
+		a.param_refresh()
+	for e in lg.enemies:
+		e.add_param(0, 1.0e12)
+		e.param_refresh()
+		e.hp = e.mhp
+	return lg
+
 
 
 func _run() -> void:
@@ -23,6 +40,7 @@ func _run() -> void:
 		if a.begins_with("--seed="):
 			sd = int(a.substr(7))  # 换种子重跑，查偶发
 	seed(sd)
+	_seed = sd
 	_logic([1]).end_battle(0)  # 先把技能改写表读进来
 	_table()
 	for k in KEYS:
@@ -55,10 +73,6 @@ func _hero(key: String, on := true) -> Array:
 	if on:
 		_on(key)
 		_exclusive(a, key)
-	for e in lg.enemies:
-		if e.mhp < 1.0e12:
-			e.add_param(0, 1.0e12)
-		e.param_refresh()  # 能力值缓存照原版延迟刷新：不刷的话出手那一刻偶尔还读到原血 1667，当场被打死
 	_fresh(lg)
 	_ready_cd(a)
 	return [lg, a]

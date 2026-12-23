@@ -8,6 +8,22 @@ const CASES := [
 ]
 
 
+## 批 2 的夹具开战时没给随机种子（每次跑的暴击、浮动都不同），加血后又没刷新能力值缓存（出手时还读原血 1667）：
+## 两样凑一起就时死时活、断言时红时绿。这里固定种子并当场刷新（T855）
+func _logic(lineup: Array) -> XBattleLogic:
+	var s := _state(lineup)
+	var lg := XBattleLogic.new()
+	lg.setup(2, s, XBattleRandom.create("0000000020261222"))
+	for a in lg.actors:
+		a.change_level(99)
+		a.param_refresh()
+	for e in lg.enemies:
+		e.add_param(0, 1.0e12)
+		e.param_refresh()
+		e.hp = e.mhp
+	return lg
+
+
 func _run() -> void:
 	XMessageBox.auto = true
 	seed(20261222)
