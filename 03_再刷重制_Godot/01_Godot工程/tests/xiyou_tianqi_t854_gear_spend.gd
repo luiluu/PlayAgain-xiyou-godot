@@ -6,6 +6,7 @@ extends Node
 const G := preload("res://modes/xiyou/core/gear_spend.gd")
 const J := preload("res://modes/xiyou/core/tianqi_jinran.gd")
 const PLAIN_RECIPE := 115    # 兑换大厅图 132 卖它的图纸，吃三件同底子的防具
+const UI_RECIPE := 5         # 打造列表里看得见的配方（T868 起启封把灵兽栏产物的配方藏了，115 不在列表里）
 const BENMING_RECIPE := 143  # 三合一，材料是 29 号的本命底本
 const BENMING_ACTOR := 29
 const TRADE_WEAPON := 1107   # 图 111：范海辛要三把
@@ -593,7 +594,7 @@ func _others() -> void:
 
 func _ui() -> void:
 	var s := _qf([108])
-	var r := XCrafting.recipe(PLAIN_RECIPE)
+	var r := XCrafting.recipe(UI_RECIPE)
 	_materials(s, r)
 	for i in 3:
 		_put(s, "armor", int(r.materials[0].id), "lock")
@@ -602,7 +603,7 @@ func _ui() -> void:
 	sc.cat_index = XCrafting.category_id(r)
 	sc._reset_list()
 	sc.mode = "list"
-	sc.index = sc.list.find_custom(func(q): return int(q.id) == PLAIN_RECIPE)
+	sc.index = sc.list.find_custom(func(q): return int(q.id) == UI_RECIPE)
 	var n := XToast.shown.size()
 	sc.ok()
 	_check("ui_buzz_tells", sc.mode == "list" and XToast.shown.slice(n).any(func(t): return str(t).contains("锁定的 3 件")), XToast.shown.slice(n))

@@ -70,6 +70,9 @@ func _put_equips(a: XActor, items: Array) -> void:
 
 
 func _run() -> void:
+	# T848 把佛祖金身 1375 改成「承伤 −30%」、不再免疫元素；这里只借它当「限时元素免疫」样本，本进程里退回原版记录
+	XTianqiSkills.data()
+	XTianqiSkills._states.erase(1375)
 	_test_1_all_18_capped_and_preserved()
 	_test_2_multiply_gear_and_timed_state()
 	_test_3_three_cards_and_actor_notes()
