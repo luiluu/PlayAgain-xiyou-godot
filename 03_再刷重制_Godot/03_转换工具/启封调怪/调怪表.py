@@ -353,10 +353,13 @@ def write_short(bk, k, path):
             v[0]['name'], i, v[0]['tier'], rg(sorted(q['f'] for q in v), '%d'), len(v), rg(sorted(q['did'] for q in v), '%.0f%%'), rg(sorted(q['now'] for q in v), '%.1f'), rg(need, '%.1f') if need else '补出手没用',
             '、'.join('%s（%s）' % (skills[int(q)]['name'].strip(), q) for q in dict.fromkeys(q for w in v for q in w['sk'])))))
     rows.sort(key=lambda q: q[0])
+    al = [q['need'] for v in by.values() for q in v if q['need']]
+    lv = [sum(q <= 8 for q in al), sum(8 < q <= 16 for q in al), sum(q > 16 for q in al)]
     path.write_text('\n'.join([
         '# 单次封顶优先之后做不满的怪（艰险，脚本生成，别手改）', '',
         '有攻的 %d 行里，做满 %d 行，做不满 %d 行、%d 只怪。攻已经停在单次封顶以内的最大处；**只补出手**，招的倍率、打几个人都不动。' % (n, full, n - full, len(by)), '',
         '「做到几成」＝每回合实际打掉的 ÷ 该打掉的（机制扣血算在内）。「要补到几次」按现有几招的出手比例一起加、每次伤害不变来算，没开战验。三个 K 只差血量，这张表都一样。', '',
+        '艰险守 8 回合，一回合一动就是 8 次。做不满的行里：补到 8 次以内就够的 %d 行；要 8～16 次（一回合最多两动）的 %d 行；要 16 次以上（一回合两动还不够）的 %d 行。' % tuple(lv), '',
         '| 怪（敌人号） | 档 | 层 | 行 | 做到几成 | 8 回合现在出手几次 | 要补到几次 | 单次封顶卡住的招 |', '|---|---|---|--:|--:|--:|--:|---|'] + [q[1] for q in rows]) + '\n', encoding='utf-8')
     return n, full, len(by)
 
