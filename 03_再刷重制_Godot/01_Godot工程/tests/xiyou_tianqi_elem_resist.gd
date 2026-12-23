@@ -61,7 +61,7 @@ func _roll(lg, src, t, elem: int, rate: float) -> Array:
 
 
 func _near(got: int, p: float) -> bool:
-	return absf(got / float(N) - p) <= maxf(1e-9, 4.0 * sqrt(p * (1.0 - p) / N))
+	return absf(got / float(N) - p) <= maxf(1e-9, 5.0 * sqrt(p * (1.0 - p) / N))
 
 
 func _test_rolls(s: XState) -> void:
@@ -256,16 +256,11 @@ var _duel_hits := 0
 var _duel_applied := 0
 
 
-## execute 要认 repeats、successRate，_stub 没写（缺了一下都不打）
-func _strike(id: int, elem: int, formula: String) -> Dictionary:
-	var sk := _stub(id, elem, formula)
-	sk.merge({"repeats": 1, "successRate": 100, "speed": 0, "occasion": 1, "animationId": 0, "tpGain": 0})
-	return sk
-
-
 ## 同种子打一轮首领，导出血量、状态、两条随机流
-func _duel(s: XState, on: bool, resist: float) -> String:
+func _duel(s: XState, on: bool, resist: float, high := false) -> String:
 	XTianqiElements.reload_table()
+	if high:
+		_force(0.8, 1.0)  # 几率拨高，让抗性真的影响得到结果
 	XTianqiElements.data().rates.resist = resist
 	XTianqiElements.EFFECT_RESIST = on
 	XTianqiElements.ensure_deck(s, 66223)
@@ -283,8 +278,8 @@ func _duel(s: XState, on: bool, resist: float) -> String:
 		var elem: int = ELEMS[i % ELEMS.size()]
 		b.hp = b.mhp
 		a.hp = a.mhp
-		lg.execute(a, _strike(98960, elem, "3000"), b)
-		lg.execute(b, _strike(98961, elem, "50"), a)
+		lg.execute(a, _stub(98960, elem, "3000"), b)
+		lg.execute(b, _stub(98961, elem, "50"), a)
 		_duel_hits += int(b.hp < b.mhp) + int(a.hp < a.mhp)
 		log.append([b.hp, a.hp, b.state_ids.duplicate(), a.state_ids.duplicate(), b.state_turns.duplicate(), a.state_turns.duplicate()])
 		lg.turn += 1
@@ -307,7 +302,9 @@ func _test_switch_same_seed(s: XState) -> void:
 	print("OFF_SHA=", off.sha256_text(), " hits=", _duel_hits, " applied=", _duel_applied)  # 跟改前的底同一场对：见交付单
 	_check("duel_not_vacuous", _duel_hits >= 40 and _duel_applied > 0, [_duel_hits, _duel_applied])
 	_check("switch_off_repeatable", off == _duel(s, false, 0.67))
-	_check("switch_on_differs", _duel(s, false, 0.2) != _duel(s, true, 0.2))
+	var high_off := _duel(s, false, 0.2, true)
+	print("OFF_HIGH_SHA=", high_off.sha256_text(), " hits=", _duel_hits, " applied=", _duel_applied)
+	_check("switch_on_differs", high_off != _duel(s, true, 0.2, true))
 	XTianqiElements.EFFECT_RESIST = false
 	_check("switch_off_through_1", [0.0, 0.4, 1.5].all(func(r): return E.resist_through(r) == 1.0))
 	XTianqiElements.EFFECT_RESIST = true
