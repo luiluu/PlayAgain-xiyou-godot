@@ -36,6 +36,56 @@ def run(fn, *a):
     return ok, buf.getvalue()
 
 
+class PermanentTimedRules(unittest.TestCase):
+    """T876：限时状态带 <Permanent> 要报；登记过的放行，登记过时也报。"""
+    DB = [None, {'id': 1, 'name': '甲', 'note': '<Permanent>', 'autoRemovalTiming': 2}, {'id': 2, 'name': '乙', 'note': '<permanent>', 'autoRemovalTiming': 0}]
+
+    def setUp(self):
+        self.keep = chk.PERMANENT_TIMED_OK, chk.PERMANENT_TIMED_BASE, chk.PERMANENT_TIMED_PENDING
+        chk.PERMANENT_TIMED_OK, chk.PERMANENT_TIMED_BASE, chk.PERMANENT_TIMED_PENDING = {}, frozenset(), set()
+
+    def tearDown(self):
+        chk.PERMANENT_TIMED_OK, chk.PERMANENT_TIMED_BASE, chk.PERMANENT_TIMED_PENDING = self.keep
+
+    def ids(self, states, new=None, books=None, db=DB):
+        out = chk.permanent_timed_rules({'states': states, 'new_states': new or {}}, {'states': books or {}}, db)
+        return [int(x.split('「')[0].split()[1]) for x in out]
+
+    def test_base(self):
+        self.assertEqual(self.ids({}), [1])
+
+    def test_removed(self):
+        self.assertEqual(self.ids({'1': {'note_remove': ['Permanent']}}), [])
+
+    def test_whole_battle_turned_timed(self):  # 整场的改成按回合，忘了去标记
+        self.assertEqual(self.ids({'1': {'note_remove': ['Permanent']}, '2': {'turns': 2, 'auto': 2}}), [2])
+
+    def test_timed_turned_whole_battle(self):
+        self.assertEqual(self.ids({'1': {'auto': 0}}), [])
+
+    def test_new_state(self):
+        self.assertEqual(self.ids({'1': {'note_remove': ['Permanent']}, '10999': {'turns': 2}}, {'10999': {'from': 1}}), [10999])
+
+    def test_books_and_note_add(self):
+        self.assertEqual(self.ids({'1': {'note_remove': ['Permanent']}}, books={'1': {'note_add': '<Permanent>'}}), [1])
+
+    def test_no_db(self):
+        self.assertEqual(self.ids({'5': {'turns': 2, 'note_add': '<Permanent>'}}, db=None), [5])
+
+    def test_registered(self):
+        chk.PERMANENT_TIMED_OK = {1: '有依据'}
+        self.assertEqual(self.ids({}), [])
+
+    def test_base_list_not_for_reworked(self):  # 原版名单只管没改写行的
+        chk.PERMANENT_TIMED_BASE = frozenset((1,))
+        self.assertEqual(self.ids({}), [])
+        self.assertEqual(self.ids({'1': {'turns': 3}}), [1])
+
+    def test_stale(self):
+        chk.PERMANENT_TIMED_OK = {1: '有依据', 2: '过时'}
+        self.assertEqual(len(chk.permanent_timed_rules({}, {}, self.DB)), 1)
+
+
 class AffixSlotRules(unittest.TestCase):
     """T772：1～7 条、层上限、吸取次数、兵器组基础池 ≥ 7、七印七条。"""
     def setUp(self):
