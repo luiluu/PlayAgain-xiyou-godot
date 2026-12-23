@@ -69,7 +69,7 @@ static var _frost_rec: Dictionary = {}
 static var deriving := 0
 ## 测试用：掉落掷数磁带（[0.0, 1.0)）；空时走本场确定性随机流
 static var drop_roll_tape: Array = []
-## T835（掉率重设计 v1.0 卡 4，D464～D467；优化号 O-待定）：四个可反复入口不乘难度倍率、只吃全队加成，五档各有基础率和硬顶，
+## T835（掉率重设计 v1.0 卡 4，D464～D467；优化号 O-748）：四个可反复入口不乘难度倍率、只吃全队加成，五档各有基础率和硬顶，
 ## 递增概率＋每个入口连空 19 次后第 20 次必出（存档 flags.tianqi.drop.breaker_pity：{入口: [连空次数, 掷过次数]}）；
 ## 28～30 层守层者（含替身）首杀必给一把，每层只一次（breaker_guardian_got 层号数组），旧档已过的层算领过。
 ## 关掉回到 基础率 × 全队 × 难度倍率、不保底、守层者 35%。XTianqiDrop.REDESIGN_V10 关掉时一起关
