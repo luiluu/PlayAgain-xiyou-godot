@@ -4012,6 +4012,7 @@
   },
   "actors": {
    "1": {"level_pct": 390},
+   "2": {"level_pct": 170},
    "6": {"level_pct": 145},
    "13": {"extra_pct": 70, "mastery_cap": 100, "level_pct": 100},
    "20": {"level_pct": 205},
@@ -4037,6 +4038,7 @@
    "90": {"extra_pct": 75, "mastery_cap": 100, "level_pct": 100},
    "104": {"level_pct": 330},
    "106": {"extra_pct": 5, "warm_pct": 50, "mastery_cap": 100, "level_pct": 100},
+   "108": {"level_pct": 155},
    "109": {"extra_pct": 43, "warm_pct": 50, "mastery_cap": 100, "level_pct": 100},
    "122": {"level_pct": 170},
    "150": {"mastery_cap": 105, "level_pct": 105},

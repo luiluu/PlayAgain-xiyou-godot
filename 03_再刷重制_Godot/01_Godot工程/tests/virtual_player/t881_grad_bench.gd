@@ -7,7 +7,7 @@ extends "res://tests/virtual_player/t687_peak_probe.gd"
 const AL := preload("res://modes/xiyou/core/tianqi_attack_line.gd")
 const BW := preload("res://modes/xiyou/core/tianqi_breaker_weapons.gd")
 const CT := preload("res://tests/virtual_player/c_tier.gd")
-const FIST := [171, 85, 106, 109, 159, 162, 165, 20, 29, 42, 43, 60, 74, 83, 87, 89, 90, 156, 122, 108]
+const FIST := [171, 85, 106, 109, 159, 162, 165, 20, 29, 42, 43, 60, 74, 83, 87, 89, 90, 156, 122]  # 奈叶（108）能戴，但戴了物攻反超魔攻、普攻转物理，不如自己的法杖
 const TURNS := 10
 var aid := 0
 var weapon := 0
