@@ -29,6 +29,7 @@ func _run() -> void:
 	_sects()
 	_support()
 	_parts()
+	_no_group()
 	_reported()
 	_untouched()
 	XBattleEval.TQ_BIG_FIRST = true
@@ -39,7 +40,7 @@ func _run() -> void:
 
 
 ## 一队人对一只血极厚的敌人（长战）。sect＞0 时小明学那一派
-func _logic(group: Array, sect := 0, tianqi := true) -> XBattleLogic:
+func _logic(group: Array, sect := 0, tianqi := true, branded := []) -> XBattleLogic:
 	var s := XState.new_game(XTianqi.legacy_of("lianyu"), int(group[0]), [])
 	if tianqi:
 		s.flags["tianqi"] = {"rules": XTianqi.RULES_VERSION, "difficulty": "lianyu", "lineup": group.duplicate()}
@@ -55,6 +56,11 @@ func _logic(group: Array, sect := 0, tianqi := true) -> XBattleLogic:
 		s.set_battle_slot(i, int(group[i]) if i < group.size() else 0)
 	for id in group:
 		s.actor(int(id)).change_level_mv(75)
+		if branded.has(id):  # 烙印 75%：过 55% 不合群
+			XZhenqi.data(s.actor(id))
+			s.actor(id).zhenqi["brand_carved"] = 1
+			s.actor(id).zhenqi["brand_realm"] = XTianqiBrand.last_realm()
+			s.actor(id).zhenqi["brand"] = roundi(75.0 * XTianqiBrand.scale())
 	if sect > 0:
 		Sect.learn_sect(s.actor(99), sect)
 	var lg := XBattleLogic.new()
@@ -139,8 +145,9 @@ func _parts() -> void:
 	ally.add_state(int(team.effects[0].dataId))
 	_check("part.has_state_zero", ev.benefit(ally, team, true, false, true) == 0.0)
 	var cap := XBattleEval.TQ_BUFF_CAP
-	_check("part.cap", is_equal_approx(20000.0 - ev.buff_cut(20000.0, false), cap) and is_equal_approx(ev.buff_cut(cap * 0.5, false), 0.0))
-	_check("part.ready", is_equal_approx(20000.0 - ev.buff_cut(20000.0, true), cap * XBattleEval.TQ_BUFF_READY))
+	_check("part.cap", is_equal_approx(20000.0 + ev.buff_adjust(20000.0, false), cap) and is_equal_approx(ev.buff_adjust(cap * 0.5, false), 0.0))
+	_check("part.ready", is_equal_approx(20000.0 + ev.buff_adjust(20000.0, true), cap * XBattleEval.TQ_BUFF_READY))
+	_check("part.scale", XBattleEval.buff_scale(100.0) == 1.0 and is_equal_approx(20000.0 + ev.buff_adjust(20000.0, false, XBattleEval.buff_scale(XBattleEval.TQ_ATTACK_BASE * 3.0)), cap * 3.0))
 	# 控制、减益、解除减益的分开关前后一样
 	var foe: XBattler = lg.enemies[0]
 	var same := true
@@ -159,6 +166,21 @@ func _parts() -> void:
 	var pure := {"scope": 1, "damage": {"type": 0}, "effects": ball.effects}
 	_check("part.debuff_hit", is_equal_approx(ev.benefit(foe, ball, true, true, false), XBattleEval.TQ_DEBUFF_HIT * lg.state_rate(foe, 12)), ev.benefit(foe, ball, true, true, false))
 	_check("part.debuff_pure", is_equal_approx(ev.benefit(foe, pure, true, true, false), 4200.0 * lg.state_rate(foe, 12)), ev.benefit(foe, pure, true, true, false))
+
+
+## 不合群：烙印过 55% 的队友收不到治愈之歌。收得到的都挂上了就别再唱；原来每回合白唱
+func _no_group() -> void:
+	var lg := _logic([31, 108, 131, 1], 0, true, [108])
+	var song := XDB.rec("Skills", 623)
+	_check("group.rule", not lg.targets_for(_who(lg, 31), song).has(_who(lg, 108)) and lg.targets_for(_who(lg, 31), song).has(_who(lg, 1)))
+	_check("group.first_song", _pick(lg, 31) == 623, _pick(lg, 31))
+	for id in [31, 131, 1]:
+		_who(lg, id).add_state(55)
+		_who(lg, id).add_state(56)
+	_check("group.then_attack", XBattleEval.for_opponent(XDB.rec("Skills", _pick(lg, 31))), _pick(lg, 31))
+	_check("group.off_repro", _pick(lg, 31, false) == 623, _pick(lg, 31, false))
+	_who(lg, 1).hp = _who(lg, 1).mhp * 0.2
+	_check("group.low_hp_heal", XBattleEval.for_friend(XDB.rec("Skills", _pick(lg, 31))), _pick(lg, 31))
 
 
 ## 协调追加：艾坤的大灌篮、水门的飞雷神

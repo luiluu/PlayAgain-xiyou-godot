@@ -1047,6 +1047,8 @@ func score_candidate(rec: Dictionary, item: bool, ctx: Dictionary, dir := {}) ->
 	var targets: Array = ctx.foes if for_opponent(d) else [actor] if for_user(d) else \
 		ctx.friends.filter(func(t): return (t.is_dead() and not revive_planned(logic, t)) if for_dead_friend(d) else t.is_alive())
 	targets = XAlienBattle.filter_targets(actor, rec, targets)  # 恶愿：除自己外
+	if for_friend(d) and eval_core().big_first():
+		targets = XTianqiBrand.filter_group(logic, actor, d, targets)  # T878：烙印过 55% 的队友收不到别人的全体技能（出手时同一道过滤），原来照给分，露茜满血每回合白唱
 	var p := profile(actor, rec)
 	if p.is_empty() and not item:
 		p = tq_garou_profile(rec)
@@ -1096,7 +1098,7 @@ func score_candidate(rec: Dictionary, item: bool, ctx: Dictionary, dir := {}) ->
 		var buffs := 0.0
 		for r in rows:
 			buffs += float(r.buffs)
-		score -= eval_core().buff_cut(buffs if for_all(d) else float(best.buffs), bool(ctx.get("bigReady", false)))
+		score += eval_core().buff_adjust(buffs if for_all(d) else float(best.buffs), bool(ctx.get("bigReady", false)), float(ctx.get("buffScale", 1.0)))
 	var main_pick = null
 	if not item and for_all(d) and not random and for_opponent(d) and dmg_type in [1, 5] and XTianqiSkills.splits(rec):
 		# T642 天启篇全体招主副分算：上面每位都按主目标估；改成每位吃副伤、再加上「挑一位吃主伤」多出来的收益最大的那位，它就是主目标
@@ -1317,6 +1319,7 @@ func _choose(cannon_only := false, allow_items := true, dry := false) -> Diction
 	for t in foes:
 		whole += damage_utility(t, t.hp + shield_points(t), foes)
 	context.longFight = not foes.is_empty() and best_attack < whole * 0.92
+	context.buffScale = XBattleEval.buff_scale(best_attack)
 	var ids := logic.state.items.keys().map(func(k): return int(k))
 	ids.sort()
 	for id in ([] if cannon_only or not allow_items else ids):

@@ -75,6 +75,9 @@ class Rec extends "res://tests/virtual_player/vp_battle_logic.gd":
 				var pt := ai._parts(a, f, v)
 				print("T878_ELEM|%d|%d|%s|行动元素 %s|%s|静态倍率 %.2f|正式链 %.0f|React归零 %s|敌 %d 牌组 %s" % [turn, int(s.id), s.name, XDamage.action_elements(v, a), ai.eval_core().element_kind(f, v), f.element_rate(int(v.get("damage", {}).get("elementId", 0))),
 					0.0 if pt.is_empty() else ai.eval_core().expected_damage(a, f, v, float(pt.raw), float(pt.repeats)), ai.react_zero(a, f, v), int(f.enemy_id), XTianqiElements.enemy_profile(f, self)])
+				if category(v) in ["heal", "buff"]:
+					print("T878_BUFF|%d|%d|%s|效果 %s|%s" % [turn, int(s.id), s.name, v.get("effects", []).map(func(e): return [int(e.code), int(e.dataId), e.value1]),
+						ai.context.friends.map(func(t): return [int(t.actor_id), roundi(100.0 * t.hp / t.mhp), roundi(ai.benefit(t, v, ai.context)), v.get("effects", []).map(func(e): return t.is_state_affected(int(e.dataId)) if int(e.code) == 21 else null)])])
 				print("T878_DUMP|%d|%d|%s|%.0f|est %.0f|hits %.1f|cm %.3f|foes %d" % [turn, int(s.id), s.name, rows[-1][1], rows[-1][2], ai.tq_hits(a, s), ai.cost_multiplier(s, false), foes.size()])
 		XActor.read_end()
 		var top := 0.0

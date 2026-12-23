@@ -28,6 +28,7 @@ static var TQ_BUFF_CAP := 6500.0  # 一招的增益分合计上限
 static var TQ_BUFF_READY := 0.5  # 有大招／爆发能放时增益分再乘
 static var TQ_TP_RATE := [0.05, 0.08]  # TP 代价系数：占上限、占现有（原 0.25、0.35）
 static var TQ_DEBUFF_HIT := 2500.0  # 伤害招附带的减益（不含控制）每个状态（原 4200：低伤带减益的招压过五倍伤害的招，艾坤 31 层一直投球不灌篮）；单独的减益招、控制不动
+const TQ_ATTACK_BASE := 5500.0  # 长战里对单个首领最好一招的攻击分大约这么多
 const TQ_BIG_TP := 50.0  # 耗 TP 到这个数的伤害招算大招／爆发
 const TQ_BUFF_URGENT := 0.4  # 血＋盾低于这个比例算残血
 
@@ -289,9 +290,14 @@ func big_first() -> bool:
 	return TQ_BIG_FIRST and user is XActor and XTianqiSkills.cards_on(logic.state)
 
 
-## 增益分里超出上限、以及有大招能放时该扣掉的部分（buffs＝这招各目标增益分合计）
-func buff_cut(buffs: float, big_ready: bool) -> float:
-	return buffs - minf(buffs, TQ_BUFF_CAP) * (TQ_BUFF_READY if big_ready else 1.0)
+## 增益分的倍数：群攻打几个敌人分就翻几倍，增益也跟着这一刻最好的攻击分同比放大（单个敌人时约 1 倍），不然敌人一多辅助就再也不上增益
+static func buff_scale(best_attack: float) -> float:
+	return clampf(best_attack / TQ_ATTACK_BASE, 1.0, 4.0)
+
+
+## 增益分封顶、放大、有大招能放时打折以后，和原来合计差多少（加回总分用；buffs＝这招各目标增益分合计）
+func buff_adjust(buffs: float, big_ready: bool, scale := 1.0) -> float:
+	return minf(buffs, TQ_BUFF_CAP) * scale * (TQ_BUFF_READY if big_ready else 1.0) - buffs
 
 
 ## 威胁度：0.8＋0.35×(攻＋魔＋0.3速)/本方对手里最高的，首领 +0.15，封顶 1.4
