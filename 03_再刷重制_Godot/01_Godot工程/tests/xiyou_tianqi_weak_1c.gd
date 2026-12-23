@@ -249,7 +249,9 @@ func _w36() -> void:
 	var e: Array = lg.enemies
 	for x in e:  # 血撑大：打倒了就不追、也不好数
 		x.add_param(0, 1e9)
+		x.param_refresh()  # 不刷新 mhp 还是旧值，照样会被一招打倒
 		x.hp = x.mhp
+	_check("w36_enemies_big", e.all(func(x): return x.mhp > 1e8 and x.hp > 1e8), e.map(func(x): return [x.hp, x.mhp]))
 	_check("w36_bearer", is_same(W.bearer(lg, a), ally) and XTianqiWeakAffix.badges(lg, ally) == ["真火"] and XTianqiWeakAffix.badges(lg, a).is_empty(), XTianqiWeakAffix.badges(lg, ally))
 	# 他自己的火招：不挂印记、不带横扫
 	var logs := _go(lg, a, 1086)
@@ -261,7 +263,7 @@ func _w36() -> void:
 	for t in targets:
 		if not uniq.has(t):
 			uniq.append(t)
-	_check("w36_chase", not uniq.is_empty() and _seg(logs, a, 1090) == 3 * mini(2, uniq.size()) and uniq.slice(0, 2).all(func(t): return _seg(logs, a, 1090, t) == 3) and _has_text(logs, "横扫而至"), logs.filter(func(l): return l is Dictionary and l.get("type") == "hit").map(func(l): return [l.user.display_name(), l.skill.get("id", 0), e.find(l.target), l.get("hp"), l.get("missed", false), l.get("evaded", false)]))
+	_check("w36_chase", not uniq.is_empty() and _seg(logs, a, 1090) == 3 * mini(2, uniq.size()) and uniq.slice(0, 2).all(func(t): return _seg(logs, a, 1090, t) == 3) and _has_text(logs, "横扫而至"), logs.filter(func(l): return l is Dictionary and l.get("type") == "hit").map(func(l): return [l.user.display_name(), l.skill.get("id", 0), e.find(l.target), l.target.is_alive(), l.get("hp"), l.get("missed", false), l.get("evaded", false)]))
 	# 每回合 1 次；下回合又有
 	_check("w36_once_per_turn", _seg(_go(lg, ally, FIRE), a, 1090) == 0)
 	_next_turn(lg)
