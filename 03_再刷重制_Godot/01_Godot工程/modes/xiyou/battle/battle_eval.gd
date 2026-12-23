@@ -18,6 +18,18 @@ extends RefCounted
 ##   raw             Callable(a, t, rec) -> float：公式本身的值（调用方的受控估算）；不给走 raw_value
 const DEFAULT_OPTS := {"check_weakness": true, "check_kill": true, "check_shield": true, "ally_weight": 1.0}
 
+## T878：启封我方自动出手「该放大招时放大招」。原来给队友加状态一人固定 5000、全队合计两万，压过任何大招；100TP 的大招又被代价折得比 50TP 的爆发还低。
+## 开着时（只对启封存档里我方角色，敌方 AI 与西游档不进）：给友方加状态／加能力的分按人降、全队合计封顶，手里有大招或爆发能放时再打折；TP 代价减轻。
+## 治疗、护盾、复活、解除减益、对敌人的控制和减益都不动；残血（血＋盾低于四成）的队友照旧给满分，保命的增益不会被压。false＝全部回到原来的打分
+static var TQ_BIG_FIRST := true
+static var TQ_BUFF_TEAM := 1800.0  # 全队增益里每人每个状态（原 5000）
+static var TQ_BUFF_SOLO := 5000.0  # 单人、自己用的增益每个状态
+static var TQ_BUFF_CAP := 6500.0  # 一招的增益分合计上限
+static var TQ_BUFF_READY := 0.5  # 有大招／爆发能放时增益分再乘
+static var TQ_TP_RATE := [0.05, 0.08]  # TP 代价系数：占上限、占现有（原 0.25、0.35）
+const TQ_BIG_TP := 50.0  # 耗 TP 到这个数的伤害招算大招／爆发
+const TQ_BUFF_URGENT := 0.4  # 血＋盾低于这个比例算残血
+
 var logic: XBattleLogic
 var user: XBattler
 var allies: Array
@@ -271,6 +283,16 @@ func _rate_kind(t: XBattler, rec: Dictionary) -> String:
 
 
 # ---- 打分零件（数值同 XSmartAI 原版移植，敌我共用）----
+## T878 的新打分此刻生不生效
+func big_first() -> bool:
+	return TQ_BIG_FIRST and user is XActor and XTianqiSkills.cards_on(logic.state)
+
+
+## 增益分里超出上限、以及有大招能放时该扣掉的部分（buffs＝这招各目标增益分合计）
+func buff_cut(buffs: float, big_ready: bool) -> float:
+	return buffs - minf(buffs, TQ_BUFF_CAP) * (TQ_BUFF_READY if big_ready else 1.0)
+
+
 ## 威胁度：0.8＋0.35×(攻＋魔＋0.3速)/本方对手里最高的，首领 +0.15，封顶 1.4
 func threat(t: XBattler) -> float:
 	return threat_in(t, foes)
@@ -318,9 +340,15 @@ static func _hyper_armor(t) -> bool:
 	return t is XEnemy and t.boss_difficulty_boss and t.boss_hyper_armor
 
 
+var buff_points := 0.0  # 上一次 benefit 里属于「给友方加增益」的分（T878：封顶和打折只动这部分）
+
+
 ## 增减益与状态收益（长战才计满）；opp／fri：这招对敌／对友（异化投影时由调用方按投影给）
 func benefit(t: XBattler, rec: Dictionary, long_fight: bool, opp: bool, fri: bool) -> float:
 	var score := 0.0
+	buff_points = 0.0
+	var tune := fri and big_first() and t.hp + shield_points(t, true) >= t.mhp * TQ_BUFF_URGENT
+	var state_value := 5000.0 if not tune else TQ_BUFF_TEAM if for_all(rec) else TQ_BUFF_SOLO
 	for e in rec.get("effects", []):
 		var code := int(e.code)
 		var id := int(e.dataId)
@@ -331,8 +359,10 @@ func benefit(t: XBattler, rec: Dictionary, long_fight: bool, opp: bool, fri: boo
 				and not (_hyper_armor(t) and XEnemy.boss_control_state(id)):
 			var probability := minf(1.0, maxf(0.0, float(e.value1)) * logic.state_rate(t, id))
 			var control := int(st.get("restriction", 0)) > 0
-			var value := (11000.0 if control else 4200.0) if opp else 5000.0
+			var value := (11000.0 if control else 4200.0) if opp else state_value
 			score += value * probability * (1.0 if long_fight else 0.18)
+			if tune:
+				buff_points += value * probability * (1.0 if long_fight else 0.18)
 		if code == 22 and id > 1 and t.is_state_affected(id) and not (id == XEnemy.BOSS_ARMOR_STATE and _hyper_armor(t)):
 			if fri and harmful:
 				score += 40000.0 if int(st.get("restriction", 0)) > 0 else 16000.0
@@ -342,6 +372,8 @@ func benefit(t: XBattler, rec: Dictionary, long_fight: bool, opp: bool, fri: boo
 		var buff: int = t.buffs[id] if id >= 0 and id < 8 else 0
 		if code == 31 and fri and buff < 2:
 			score += 2200.0 * weight * (2 - buff) * (1.0 if long_fight else 0.1)
+			if tune:
+				buff_points += 2200.0 * weight * (2 - buff) * (1.0 if long_fight else 0.1)
 		if code == 32 and opp and buff > -2:
 			score += 3000.0 * weight * (2 + buff) * (1.0 if long_fight else 0.2)
 		if code == 33 and opp and buff > 0:
@@ -359,8 +391,9 @@ func cost_multiplier(rec: Dictionary) -> float:
 	var hp := float(XBattleLogic.skill_hp_cost(user, rec))
 	var after := (user.hp - hp) / maxf(1.0, user.mhp)
 	var danger := (4.0 if after < 0.25 else 1.6 if after < 0.5 else 0.0) if hp > 0.0 else 0.0
+	var tp_rate: Array = TQ_TP_RATE if big_first() else [0.25, 0.35]
 	return 1.0 / (1.0 + 0.25 * c.mp / maxf(1.0, user.mmp) + 0.6 * c.mp / maxf(1.0, user.mp)
-		+ 0.25 * c.tp / maxf(1.0, user.max_tp()) + 0.35 * c.tp / maxf(1.0, user.tp)
+		+ tp_rate[0] * c.tp / maxf(1.0, user.max_tp()) + tp_rate[1] * c.tp / maxf(1.0, user.tp)
 		+ 1.5 * hp / maxf(1.0, user.hp) + danger)
 
 

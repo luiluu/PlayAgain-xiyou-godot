@@ -1065,6 +1065,7 @@ func score_candidate(rec: Dictionary, item: bool, ctx: Dictionary, dir := {}) ->
 			var gap := maxf(0.0, t.mhp * 0.8 - shield_points(t))
 			score += 16000.0 * minf(gap, shield_estimate(actor, t, rec)) / maxf(1.0, t.mhp) * (1.0 if ctx.longFight else 0.12)
 		score += benefit(t, rec, ctx, d)
+		var buffs := eval_core().buff_points
 		if p.has("targetUtility"):
 			score += float(p.targetUtility.call(t, ctx, self))  # 档案的目标收益（云裳御风、换锦、赠行、储行、敕衣点神）
 		if for_opponent(d) and dmg_type in [1, 5]:
@@ -1081,7 +1082,7 @@ func score_candidate(rec: Dictionary, item: bool, ctx: Dictionary, dir := {}) ->
 			score += hit_score
 		elif for_opponent(d) and dmg_type in [2, 6]:
 			score += 4000.0 * minf(t.mp, expected_damage(actor, t, rec)) / maxf(1.0, t.mmp)
-		rows.append({"target": t, "score": score, "hitDamage": hit_damage, "hitScore": hit_score})
+		rows.append({"target": t, "score": score, "hitDamage": hit_damage, "hitScore": hit_score, "buffs": buffs})
 	var best: Dictionary = rows[0]
 	var total := 0.0
 	for r in rows:
@@ -1091,6 +1092,11 @@ func score_candidate(rec: Dictionary, item: bool, ctx: Dictionary, dir := {}) ->
 	var prayer_n := XAlienBattle.prayer_random_count(rec)  # 逆祷原 scope 3～6：投影 scope 8，实际随机友方 n 个
 	var random := for_random(d) or prayer_n > 0
 	var score := 0.0 if random else total if for_all(d) else float(best.score)
+	if not random and for_friend(d) and eval_core().big_first():  # T878：增益分封顶，有大招／爆发能放时再打折
+		var buffs := 0.0
+		for r in rows:
+			buffs += float(r.buffs)
+		score -= eval_core().buff_cut(buffs if for_all(d) else float(best.buffs), bool(ctx.get("bigReady", false)))
 	var main_pick = null
 	if not item and for_all(d) and not random and for_opponent(d) and dmg_type in [1, 5] and XTianqiSkills.splits(rec):
 		# T642 天启篇全体招主副分算：上面每位都按主目标估；改成每位吃副伤、再加上「挑一位吃主伤」多出来的收益最大的那位，它就是主目标
@@ -1287,6 +1293,7 @@ func _choose(cannon_only := false, allow_items := true, dry := false) -> Diction
 	var urgent := friends.any(func(t): return t.is_dead() or (t.hp + shield_points(t)) / maxf(1.0, t.mhp) < 0.25)
 	context = {"friends": friends, "foes": foes, "urgent": urgent, "longFight": false, "damageScale": 0.0}
 	var scale := 0.0
+	var big_first := eval_core().big_first()
 	for c in candidates:
 		var rec: Dictionary = c.eval
 		var entry := _tq_entry(rec)  # 命运之手这类入口技也算本回合能打出的伤害（T281 核查 P2-3）
@@ -1294,6 +1301,8 @@ func _choose(cannon_only := false, allow_items := true, dry := false) -> Diction
 			continue
 		if XTianqiSkills.prep_phase(logic, actor, rec) in ["prep", "same"]:
 			continue  # T644（小A 核 P2-3）：这次只会准备的招本回合不出伤，不算进本回合伤害尺度
+		if big_first and float(logic.skill_cost(actor, c.rec).tp) >= XBattleEval.TQ_BIG_TP:
+			context.bigReady = true  # T878：手里有大招／爆发能放（legal 过了才进候选）
 		var reps := maxf(1.0, num_targets(c.dir) / maxf(1.0, foes.size())) if for_random(c.dir) else 1.0
 		for t in foes:
 			scale = maxf(scale, (tq_entry_damage(t, rec) if entry else expected_damage(actor, t, rec)) * reps)
