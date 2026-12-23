@@ -51,7 +51,7 @@ func _totals() -> void:
 			var sum := n * float(XTianqiSkills.spec(id).damage.coef)
 			_check("total_%d_%s" % [id, on], is_equal_approx(sum, TOTAL[id][int(on)]), [n, sum])
 	var d: Dictionary = XTianqiSkills.spec(10126).damage
-	_check("raven_sub_same", int(d.sub_coef) == 1 and float(d.conds[0].cap) == 0.15, d)
+	_check("raven_sub_same", int(d.sub_coef) == 1 and float(d.conds[0].cap) == 0.16, d)
 	_check("fate_values", [6862, 6863, 6864, 6865, 6866].all(func(i): return XTianqiSkills.spec(i).damage.stats == {"atk": 0.7, "mat": 0.7}) and XTianqiSkills.spec(6867).damage.stats.atk == 0.8 and XTianqiSkills.spec(6875).damage.stats.mat == 0.6)
 
 
