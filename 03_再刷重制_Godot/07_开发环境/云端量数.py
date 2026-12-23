@@ -31,6 +31,7 @@ FLOW_REL = '.github/workflows/cloud-bench.yml'
 JOB_REL = '.ci-bench/job.json'
 STATE_ROOT = ROOT / '04_验证/本地结果/云端量数'
 FLOW_NAME = '云端量数'
+FLOW_FILE = Path(FLOW_REL).name
 BRANCH_PREFIX = 'ci-bench/'
 MAX_SHARDS = 12  # 所有量数加起来同时最多这么多片，给总装全量留位置
 CHECK_JOBS = 2
@@ -265,8 +266,17 @@ def free_slots(branch):
     return MAX_SHARDS - used
 
 
+def check_branch(st, branch):
+    """强推前看远端同名分支：不是本机这次量数推的就停（别的机器撞名，强推会盖掉人家的）。返回远端现在的提交，没有是空串。"""
+    out = sh(['git', '-C', str(ROOT), 'ls-remote', remote_name(), 'refs/heads/' + branch]).stdout.split()
+    if out and out[0] not in st.get('commits', []):
+        raise RuntimeError('远端已有 %s（%s），不是这次量数推的：换个 --name，或确认没人用后手动删' % (branch, out[0][:9]))
+    return out[0] if out else ''
+
+
 def dispatch(st, ids, shards, deadline):
     branch = BRANCH_PREFIX + st['name']
+    check_branch(st, branch)  # 先查一次，免得传完产物才发现撞名
     jobs = [j for j in st['jobs'] if j['id'] in ids]
     groups = split(jobs, shards)
     while True:
@@ -285,7 +295,10 @@ def dispatch(st, ids, shards, deadline):
     files = dict(st['overlay'])
     files[JOB_REL] = blob
     commit = make_commit(st['head'], files, 'ci bench %s p%d' % (st['name'], parallel))
-    sh(['git', '-C', str(ROOT), 'push', '--force', '--no-verify', remote_name(), '%s:refs/heads/%s' % (commit, branch)], timeout=900)
+    lease = '--force-with-lease=refs/heads/%s:%s' % (branch, check_branch(st, branch))  # 查完到推之间别人抢先建了也不会盖
+    st.setdefault('commits', []).append(commit)  # 先记账再推：推完断网时下次还认得是自己的
+    save(st)
+    sh(['git', '-C', str(ROOT), 'push', lease, '--no-verify', remote_name(), '%s:refs/heads/%s' % (commit, branch)], timeout=900)
     st['pushed'] = {'branch': branch, 'commit': commit, 'time': time.time()}
     save(st)
     say('已推 %s：%d 条，分 %d 片（同时 %d 片）' % (branch, len(jobs), len(groups), parallel))
@@ -296,7 +309,7 @@ def fetch_results(st, deadline, interval):
     pushed = st['pushed']
     warned = False
     while True:
-        runs = gh_json('run', 'list', '--commit', pushed['commit'], '--json', 'databaseId,status,url')
+        runs = gh_json('run', 'list', '--workflow', FLOW_FILE, '--commit', pushed['commit'], '--json', 'databaseId,status,url')
         if runs and runs[0]['status'] == 'completed':
             run = runs[0]
             arts = gh_json('api', 'repos/{owner}/{repo}/actions/runs/%d/artifacts?per_page=100' % run['databaseId'])
@@ -376,7 +389,7 @@ def advance(st, a):
         if st['sent']:
             say('没出结果 %d 条：%s。补跑：python3 %s rerun %s' % (len(missing), ' '.join(missing), TOOL_REL, st['name']))
             return 1
-        ids = check_ids if not st['checked'] else missing
+        ids = [i for i in check_ids if i in missing] if not st['checked'] else missing  # 对照片里已出结果的不重跑
         dispatch(st, ids, len(ids) if not st['checked'] else st['shards'], deadline)
         st['sent'] = True
         save(st)
