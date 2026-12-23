@@ -45,7 +45,7 @@ static var o_tianqi_smart_ai := true
 ## 底座 XBattleEval 不看这个开关，敌方 AI（T277）照样用统一预览
 static var o_tianqi_preview_damage := false
 ## 纯公共事件入口、本身没有伤害的技能：天启篇放行并按下面的最小估分（命运之手 6861 → 六选一的 6862～6867）
-const TQ_ENTRY_SKILLS := {6861: [6862, 6863, 6864, 6865, 6866, 6867]}
+const TQ_ENTRY_SKILLS := {6861: [6862, 6863, 6864, 6865, 6866, 6867], 7481: [7471], 7482: [7471]}
 ## 公共事件（含 117 调用的子事件）里出现这些指令自动战斗会卡住、扣钱或离开战斗，不放行：
 ## 选项 102、输入数字 103、选物品 104、滚字 105、改金币 125、切图 201、战斗／商店／改名 301～303、撤退 340、菜单／存档／GameOver／标题 351～354
 const TQ_CE_BLOCK := [102, 103, 104, 105, 125, 201, 301, 302, 303, 340, 351, 352, 353, 354]
@@ -200,7 +200,7 @@ func can_use(rec: Dictionary) -> bool:
 
 ## actor.skills()：宿傩的 skills 包装在战斗中另滤一遍（空间斩／次元斩、领域有准备层时的神灶、没有准备层时的神灶：开不列，XSukuna.listed）
 func skill_list() -> Array:
-	return actor.skills().filter(func(s): return XSukuna.listed(actor, s))
+	return actor.skills().filter(func(s): return XSukuna.listed(actor, s) and XTianqiOldSkills.listed(actor, s))
 
 
 ## legalCandidate

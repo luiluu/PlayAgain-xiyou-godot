@@ -58,6 +58,8 @@ static func reason(s: XState, fabao: Dictionary, item: Dictionary) -> String:
 		return "不在背包里"
 	if XItemMarks.is_locked(s, item):
 		return "已锁定"
+	if XGearSpend.refuse(s, item) != "":
+		return XGearSpend.refuse(s, item)
 	if XStarWarehouse.push_dct(item) or XFestRing.is_ring(item) or XXmasGear.is_bound(item):
 		return "限定装备无法喂入"  # 冠军戒指、圣诞限定等绑定装备：解了锁也不能喂（冠军庆典 v0.3.1 第 3 节／T809）
 	if XTianqiDrop.feed_blocked(s, item):
@@ -83,7 +85,7 @@ static func feed(s: XState, fabao: Dictionary, items: Array, owner: XActor = nul
 		var gain := exp_of(item)
 		XMagicWeapon.gain_exp(work, float(gain), null if preview else owner)
 		if not preview:
-			s.lose_gear(item)
+			XGearSpend.take(s, [item])
 		out.used += 1
 		out.exp += gain
 	out.to = XMagicWeapon.level_of(work)

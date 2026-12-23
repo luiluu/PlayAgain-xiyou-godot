@@ -66,7 +66,7 @@ static func run_or_reserve(logic, id: int) -> void:
 
 ## 公共事件实际要跑的指令表（天启篇收口见 TIANQI_SKIP_SHELL_LEARN；只返回副本，不改数据库）
 static func command_list(id: int, ce: Dictionary) -> Array:
-	var list: Array = ce.get("list", [])
+	var list: Array = XTianqiOldSkills.edit(id, ce.get("list", []))  # T850：老招改写的事件侧（鼬觉醒、六灭秘本封顶等）
 	if not TIANQI_SKIP_SHELL_LEARN or not XTianqi.active(XState.current):
 		return list
 	if id == TIANQI_FIRE_CE:

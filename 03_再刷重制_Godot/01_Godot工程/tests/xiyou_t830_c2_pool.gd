@@ -1,8 +1,8 @@
 extends Node
 ## T833（T830-C2 通用池移出、10 栏部位均衡、五档不朽占比、删栏堵漏 + D482 11 样恢复 0.5% 托底）：
-## 一、通用池移出：精确移出 132 件（含 A3612/W2011/47 件随机头目/3 匹低档坐骑），严守 <0.002 保住 299 件压线主力装；
+## 一、通用池移出：精确移出 132 件（含 A3612/W2011/47 件随机头目/3 匹低档坐骑），严守 <0.002：299 件压线装备留 298 件，只有低档坐骑 A7998 移出；
 ##     rare_gear 原样不动；reroll_pool 同步移出 132 件；停产专武均被移出。
-## 二、删栏重抽堵漏：raw < 0.003 的删除栏位防具（史诗及以上 209 行 + 22 行低档稀有）直接过滤不掉、不进 reroll_drops；
+## 二、删栏重抽堵漏：raw < 0.003 的删除栏位防具（史诗及以上 209 行 + 22 行低档稀有）在 keeps_row、signature_base 两处过滤不掉；
 ##     其余 125 行（0.003 <= raw < 1.0）按 raw × 0.2 不垫 1%～3% 托底；6 行原表必掉照旧 1.0。
 ## 三、10 栏部位均衡与两步防重复：30F 史诗/传说/不朽单件最高占比 ≤ 5.5% / 3.7% / 1.3%；先抽部位再做 60% 能穿偏向；
 ##     10 件普通法宝与 1 匹普通白马不进通用抽取；守层者固定装备件数与品质不变。
@@ -74,6 +74,7 @@ func _run() -> void:
 	var old_roll := XEnemy.force_roll
 	_tiers = XTianqiDrop.table().bonus.tiers
 	XEnemy.force_roll = 100.0
+	XTianqiDrop.SIGNATURE_V10 = false  # 这里只核 C1、C2 两层；C3 的招牌另有 xiyou_t830_c3_signature
 	_collect()
 	_pool_removal()
 	_deleted_armor_plug()
@@ -84,6 +85,7 @@ func _run() -> void:
 	_switches_back_to_c1()
 	_xiyou_untouched()
 	XEnemy.force_roll = old_roll
+	XTianqiDrop.SIGNATURE_V10 = true
 	XTianqiDrop.table().bonus["tiers"] = _tiers
 	kit.teardown()
 	var passed := results.filter(func(r): return r.passed).size()
@@ -152,7 +154,7 @@ func _c1_base(r: Array) -> float:
 	return clampf(raw, OLD_RANGE[g][0], OLD_RANGE[g][1])
 
 
-# ---- 一、通用池移出 132 件、299 件压线、47 件随机头目、reroll_pool、rare_gear 不动 ----
+# ---- 一、通用池移出 132 件、298 件压线、47 件随机头目、reroll_pool、rare_gear 不动 ----
 func _pool_removal() -> void:
 	var s := _state("xunchang")
 	XState.current = s
@@ -182,7 +184,7 @@ func _pool_removal() -> void:
 	_check("removed_exact_132", removed.size() == 132 and by_grade == {0: 3, 3: 2, 4: 30, 5: 95, 6: 2},
 		[removed.size(), by_grade])
 	# 299 件 bns == 0.002 中，仅 A7998（1 级坐骑，rare_gear == true）被移出，其余 298 件主力装全部保留
-	_check("border_002_299_kept", at_002_total == 299 and at_002_kept == 298 and at_002_removed == [[3, 7998]],
+	_check("border_002_298_of_299_kept", at_002_total == 299 and at_002_kept == 298 and at_002_removed == [[3, 7998]],
 		[at_002_total, at_002_kept, at_002_removed])
 	_check("sure_only_removed", XTianqiDrop.best_non_sure_rate(3, 3612) == 0.0 and XTianqiDrop.is_pool_rare(3, 3612)
 		and XTianqiDrop.best_non_sure_rate(2, 2011) == 0.0 and XTianqiDrop.is_pool_rare(2, 2011),
@@ -284,11 +286,6 @@ func _deleted_armor_plug() -> void:
 			if int(c.kind) == 3 and XTianqiGear.deleted_armor(int(c.id)):
 				leak_preview.append([e.enemy_id, c])
 	_check("del_armor_28f_no_battle_or_preview_leak", leak_battle.is_empty() and leak_preview.is_empty(), [leak_battle, leak_preview])
-	# reroll_drops 直接传入带 raw 的项：raw < 0.003 过滤、raw >= 0.003 照常重抽
-	var d_in := [{"kind": 3, "id": 3582, "raw": 0.001}, {"kind": 3, "id": 3582, "raw": 0.005}]
-	var d_out := XTianqiGear.reroll_drops(d_in, func(): return 0.5)
-	_check("reroll_drops_raw_cut", d_out.size() == 1 and int(d_out[0].get("tianqi_reroll", 0)) == 3582
-		and not XTianqiDrop.is_pool_rare(int(d_out[0].kind), int(d_out[0].id)), d_out)
 	lg.end_battle(1)
 
 
@@ -755,7 +752,7 @@ func _xiyou_untouched() -> void:
 		return [
 			enemies.map(func(e): return lg.drop_chances(e, true).map(func(c): return [int(c.kind), int(c.id), float(c.chance), bool(c.get("fine", false))])),
 			enemies.map(func(e): return XMapTransfer.drops(x, e.data()).map(func(c): return [int(c.kind), int(c.id), float(c.rate), int(c.fails)])),
-			XTianqiGear.reroll_drops([{"kind": 3, "id": 3582, "raw": 0.001}], func(): return 0.5),
+			XTianqiGear.reroll_drops([{"kind": 3, "id": 3582}], func(): return 0.5),
 		]
 	var on: Array = snap.call()
 	XTianqiDrop.REDESIGN_V10 = false

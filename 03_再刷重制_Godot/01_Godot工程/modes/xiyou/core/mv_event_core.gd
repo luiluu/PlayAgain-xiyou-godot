@@ -383,9 +383,12 @@ func _execute(c: Dictionary):
 			var gid := int(p[0])
 			if int(p[1]) == 0 and n > 0:
 				gid = XTianqiWeaponRework.event_weapon(state(), kind, gid)  # T771 启封撤专武
+			var had := state().gear_count(kind, gid)
 			state().gain_gear(kind, gid, n if int(p[1]) == 0 else -n, "event|%d|%d|%d|%s:%d" % [_map_id(), _event_id(), common_id, kind, gid])  # 来源键（XTianqiRandom.on_register）
 			var rec := XDB.rec("Weapons" if code == 127 else "Armors", gid)
-			if not (int(p[1]) == 0 and n > 0 and XTianqiWeaponRework.blocks_gear(state(), kind, gid)):  # T771：没给就不弹「获得」
+			if int(p[1]) == 1 and XGearSpend.on(state()):
+				n = had - state().gear_count(kind, gid)  # T854：锁定、本命没扣的不弹「失去」
+			if not (int(p[1]) == 1 and n == 0 and XGearSpend.on(state())) and not (int(p[1]) == 0 and n > 0 and XTianqiWeaponRework.blocks_gear(state(), kind, gid)):  # T771：没给就不弹「获得」
 				_treasure_popup(rec, n if int(p[1]) == 0 else -n)
 			# 装备都是独立物品（YEP_ItemCore）：原版按数据库原件数 $gameParty.numItems 计，所得恒为 0，不进宝箱收获
 			_record_gain(kind, int(p[0]), 0, str(rec.get("name", "")))
@@ -673,8 +676,8 @@ func _game_data(type: int, p1: int, p2: int):
 	var s := state()
 	match type:
 		0: return s.item_count(p1)
-		1: return s.gear_count("weapon", p1)
-		2: return s.gear_count("armor", p1)
+		1: return XGearSpend.event_count(s, list, index, "weapon", p1)
+		2: return XGearSpend.event_count(s, list, index, "armor", p1)
 		3:
 			if XDB.rec("Actors", p1).is_empty():
 				return 0
@@ -944,7 +947,7 @@ func _condition(p: Array) -> bool:
 		9, 10:
 			# 武器／防具 [9|10, 编号, 含装备]（YEP_ItemCore Game_Party.hasItem）：背包里按底材编号有一件；含装备时再看队员身上（isAnyMemberEquipped）
 			var kind := "weapon" if int(p[0]) == 9 else "armor"
-			if s.gear_count(kind, int(p[1])) > 0:
+			if XGearSpend.event_count(s, list, index, kind, int(p[1])) > 0:  # T854：启封后面要扣这件的，只数能扣的
 				return true
 			return bool(p[2]) and s.members().any(func(a): return a.equip_list().any(func(e): return e.get("kind", "") == kind and int(e.get("base", 0)) == int(p[1])))
 		12:

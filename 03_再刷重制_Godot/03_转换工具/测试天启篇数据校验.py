@@ -738,6 +738,11 @@ class SkillReworkGrowth(unittest.TestCase):
         t['states']['850']['cast_grant'] = 1
         self.assertTrue(any('states/850 cast_grant' in b for b in chk.skill_rework_rules(t)))
 
+    def test_end_on_act_bool(self):
+        t = self._table()
+        t['states']['10837']['end_on_act'] = 1
+        self.assertTrue(any('end_on_act' in b for b in chk.skill_rework_rules(t)))
+
     def test_battle_end_bool(self):
         t = self._table()
         self.assertFalse([b for b in chk.skill_rework_rules(t) if 'battle_end' in b])
@@ -1442,9 +1447,41 @@ class K5SixTables(unittest.TestCase):
         bad('v10.generic.slot_weights_10', lambda v: v['generic']['slot_weights_10'].update({'1': 20}))
         bad('v10.generic.min_slot_cands', lambda v: v['generic'].update(min_slot_cands=0))
         bad('v10.generic.reroll_cut_raw', lambda v: v['generic'].update(reroll_cut_raw=0))
+        # T834（C3）：招牌区间、稀有款名单、绝世与敌群
+        bad('v10.signature', lambda v: v.pop('signature'))
+        bad('v10.signature 的键', lambda v: v['signature'].update(nope=1))
+        bad('v10.signature 区间和硬顶', lambda v: v['signature']['caps_by_diff']['5'].pop('jiusi'))
+        bad('v10.signature 区间 5/xunchang', lambda v: v['signature']['caps_by_diff']['5'].update(xunchang=0.02))
+        bad('区间不比旧的高 5/xunchang', lambda v: v['signature']['gear_range_by_diff']['5'].update(xunchang=[0.02, 0.03]))
+        bad('v10.signature.rare2.2A', lambda v: v['signature']['rare2']['2A'].update(cap=0.001))
+        bad('v10.signature 不重复', lambda v: v['signature']['raw_only'].append([3, 4486]))
+        bad('epic[0].p', lambda v: v['signature']['epic'][0].update(p=0.5))
+        bad('epic[0] 的键', lambda v: v['signature']['epic'][0].update(cap=0.1))
+        bad('epic[0].diffs', lambda v: v['signature']['epic'][0].update(diffs=['nope']))
+        bad('epic[8].keep_rows', lambda v: v['signature']['epic'][8].update(keep_rows=1))
+        bad('troop_rare[0].troops', lambda v: v['signature']['troop_rare'][0]['troops'].append(125))
         t = self.load('drop_table.json')
         del t['v10']
         self.has(chk.drop_table_rules(t), 'v10')
+
+    def test_breaker_drop_v10(self):
+        """T835：破印兵器四入口的五档基础率、硬顶、保底。"""
+        def bad(word, fn):
+            t = self.load('drop_table.json')
+            fn(t['breaker_drop']['v10'])
+            self.has(chk.drop_table_rules(t), word)
+        bad('breaker_drop.v10 的键', lambda v: v.update(nope=1))
+        bad('breaker_drop.v10.pity', lambda v: v.update(pity=1))
+        bad('breaker_drop.v10.guardian_first_sure', lambda v: v.update(guardian_first_sure=1))
+        bad('breaker_drop.v10.rechallenge_troops', lambda v: v.update(rechallenge_troops=[]))
+        bad('breaker_drop.v10.entries', lambda v: v['entries'].pop('f31'))
+        bad('breaker_drop.v10.f31', lambda v: v['entries']['f31']['rate'].pop('jiusi'))
+        bad('breaker_drop.v10.f31', lambda v: v['entries']['f31']['cap'].update(zhengdao=1.0))
+        bad('不倒挂', lambda v: v['entries']['trial_boss']['rate'].update(zhengdao=0.26))
+        bad('硬顶高于基础', lambda v: v['entries']['trial_elite']['cap'].update(xunchang=0.1))
+        t = self.load('drop_table.json')
+        del t['breaker_drop']['v10']
+        self.has(chk.drop_table_rules(t), 'breaker_drop.v10')
 
     def test_drop_fx(self):
         """T830-C5：启封独立分档 v10 段。"""

@@ -1068,7 +1068,7 @@ func usable_skills(a: XActor) -> Array:
 func battle_skills(a: XActor) -> Array:
 	var out := []
 	for s in a.skills():
-		if int(s.id) > GUARD_SKILL and int(s.stypeId) != 4 and not s.get("meta", {}).has("Hide in Battle") and XSukuna.listed(a, s) and XToji.listed(a, s) and XGojo.listed(a, s):
+		if int(s.id) > GUARD_SKILL and int(s.stypeId) != 4 and not s.get("meta", {}).has("Hide in Battle") and XSukuna.listed(a, s) and XToji.listed(a, s) and XGojo.listed(a, s) and XTianqiOldSkills.listed(a, s):
 			out.append(s)
 	out.append_array(XTianqiSkills.battle_extra(a))  # 天启篇技能重构：专属物给的战斗招（诸葛命星：五行移位）
 	out.append_array(XTianqiQiyinEffects.battle_skills(a))  # 天启篇默印 5 件：附带技能「万籁俱寂」
@@ -1844,6 +1844,8 @@ func _act_body(u: XBattler, skill, target) -> Array:
 	if started:
 		XMira.pay_hp(u, skill)  # 米拉 endAction 包装（原 endAction 之前）：禁忌生命代价
 		_tick_states(u, 1)
+		if not skipped:
+			XTianqiSkills.act_spent(self, u)  # 状态行 end_on_act：正常行动一次后解除（潮压）
 		_mastery_end(u, logs)
 		XMira.liberate(self, u, skill)  # 米拉 endAction 包装（原 endAction 之后）：解放·黑龙
 		XNanoha.finish(self, u)  # 奈叶 endAction 包装（原 endAction 之后，米拉、渡鸦、镜流、甚尔在里层）：队友击杀给奈叶永久生命／魔法
@@ -2460,7 +2462,7 @@ func _force_action(p: Array, first_subject: XBattler) -> Array:
 			return logs
 		tq_copy_uses[int(p[2])] = used + 1
 	for u in users:
-		if u.is_dead() or skill.is_empty():
+		if u.is_dead() or skill.is_empty() or not XTianqiOldSkills.force_ok(self, u, int(p[2])):
 			continue
 		logs.append_array(_forced_run(u, skill, _forced_target(u, skill, int(p[3])), first_subject))
 	return logs
@@ -4753,6 +4755,7 @@ func rewards() -> Dictionary:
 	drops.append_array(XXmasRewards.extra_drops(self))  # T800 圣诞老人套装 4 件：打败的首领普通概率行再掷一次（只算出战者）
 	drops.append_array(_elemental_king_drops())  # 西游档：未知存在图＋第二层深渊全部敌人固定 1/888 掉落「元素之王的赐福」＋888 只保底（T622；不吃掉率、不被屏蔽）
 	drops.append_array(_tag_src(XTianqiDrop.battle_drops(self), "generic"))  # 天启篇通用掉落：每场掷一次（带 generic 标记，倒下即发的锁不拦它，见 grant）
+	drops.append_array(_tag_src(XTianqiDrop.battle_troop_drops(self), "troop"))  # T834 启封绝世、神话收藏、极光剑一：按敌群每场掷一次（带 tq_troop 标记，倒下即发的锁不拦它，见 grant）
 	drops.append_array(XTianqiJinran.battle_drops(self))  # 天启篇法宝浸染（T602 J4）：启封普通战斗三档与 1～30 守层者（含替身）首胜异源（不吃难度／掉率、不被屏蔽）
 	drops = _tianqi_gainable(drops)  # T688：附加掉落里被背包入口挡下的也拿掉（敌人掉落在 drops_of 里已滤）
 	var gold_total := floorf(gold * (2.0 if state.party_ability(4) else 1.0))
@@ -4854,9 +4857,10 @@ func drop_chances(e: XEnemy, all_rows := false) -> Array:
 	var xm := XXmasRewards.drop_mult(self) if not tq_drop else 1.0  # T800 圣诞老人套装 2／4 件：只放大单独掷概率的行（分母 > 1／低于 100%），只看出战者
 	var famine := XTianqiFamineAlien.drop_mult(self) if tq_drop else 1.0  # 荒年乘在加成之后，封顶在它之后夹
 	var tq_mults: Array = XTianqiDrop.row_mults(state, XTianqiDrop._members(self)) if sig else []  # T830-C1：材料、装备各用各的倍率
+	var tq_half := XTianqiDrop.half_mult(state, XTianqiDrop._members(self)) if sig else 1.0  # T834：二档稀有款只吃一半全队加成
 	var tq_rates: Array = [XTianqiDrop.table_rate(self, 1) * famine, XTianqiDrop.table_rate(self, 2) * famine] if tq_drop and not sig else []
 	for drop: Dictionary in di:
-		if int(drop.kind) > 0 and float(drop.denominator) > 0 and (all_rows or XTianqiDrop.keeps_row(state, int(drop.kind), int(drop.dataId), 1.0 / float(drop.denominator))):  # 天启篇：精良及以下的装备交给通用掉落；C2 过滤 <0.003 删栏防具
+		if int(drop.kind) > 0 and float(drop.denominator) > 0 and XTianqiDrop.row_open(state, int(drop.kind), int(drop.dataId), 1.0 / float(drop.denominator), all_rows):  # 天启篇：精良及以下的装备交给通用掉落；C2 过滤 <0.003 删栏防具
 			if not tq_rates.is_empty():
 				rate = XTianqiDrop.row_mult(tq_rates, int(drop.kind))
 			var row := {"kind": int(drop.kind), "id": int(drop.dataId), "chance": rate / float(drop.denominator), "extra": false}
@@ -4866,7 +4870,7 @@ func drop_chances(e: XEnemy, all_rows := false) -> Array:
 				else:
 					row["xmas_sure"] = true  # 数据上的必掉：不放大、4 件多掷不掷它
 			if sig:
-				row.chance = minf(1.0, XTianqiDrop.signature_base(int(drop.kind), int(drop.dataId), 1.0 / float(drop.denominator), e.enemy_id) * (XTianqiDrop.row_mult(tq_mults, int(drop.kind)) * famine))
+				row.chance = XTianqiDrop.row_chance(state, int(drop.kind), int(drop.dataId), 1.0 / float(drop.denominator), e.enemy_id, tq_mults, tq_half, famine)
 				if XTianqiDrop.fine_row(int(drop.kind), 1.0 / float(drop.denominator), int(drop.dataId)):
 					row["fine"] = true
 				row["sig"] = "%d:%d:%d" % [e.enemy_id, int(drop.kind), int(drop.dataId)]
@@ -4874,7 +4878,7 @@ func drop_chances(e: XEnemy, all_rows := false) -> Array:
 	var extras := _extra_drops(e.data())
 	extras.append_array(XTianqiSuitEnd.drop_rows(state, e.enemy_id).map(func(x): return {"kind": x.kind, "id": x.id, "rate": x.rate}))  # T762：火语套装挂 20 层火系怪（天启篇）
 	for extra in extras:
-		if all_rows or XTianqiDrop.keeps_row(state, int(extra.kind), int(extra.id), float(extra.rate)):
+		if XTianqiDrop.row_open(state, int(extra.kind), int(extra.id), float(extra.rate), all_rows):
 			if not tq_rates.is_empty():
 				rate = XTianqiDrop.row_mult(tq_rates, int(extra.kind))
 			var row := {"kind": extra.kind, "id": extra.id, "chance": extra.rate * rate, "extra": true}
@@ -4884,7 +4888,7 @@ func drop_chances(e: XEnemy, all_rows := false) -> Array:
 				else:
 					row["xmas_sure"] = true
 			if sig:
-				row.chance = minf(1.0, XTianqiDrop.signature_base(int(extra.kind), int(extra.id), float(extra.rate), e.enemy_id) * (XTianqiDrop.row_mult(tq_mults, int(extra.kind)) * famine))
+				row.chance = XTianqiDrop.row_chance(state, int(extra.kind), int(extra.id), float(extra.rate), e.enemy_id, tq_mults, tq_half, famine)
 				if XTianqiDrop.fine_row(int(extra.kind), float(extra.rate), int(extra.id)):
 					row["fine"] = true
 				row["sig"] = "%d:%d:%d" % [e.enemy_id, int(extra.kind), int(extra.id)]
@@ -4966,7 +4970,7 @@ func grant(r: Dictionary) -> Array:
 	if not drop_lock:
 		gain_drops(r.drops)
 	else:
-		gain_drops((r.drops as Array).filter(func(d): return d.get("generic", false) or d.get("elem_king", false) or d.get("jinran", false) or d.get("xmas_extra", false) or d.get("mira_abyss", false) or d.get("liuying_core", false)))  # 天启篇通用掉落、西游档元素之王的赐福、启封法宝浸染异源、圣诞Boss额外掉落及深渊黑龙进阶石／萨姆残核（西游与天启均放行，T683／T685）不是哪只怪倒下时发的，锁着也要发
+		gain_drops((r.drops as Array).filter(func(d): return d.get("generic", false) or d.get("elem_king", false) or d.get("jinran", false) or d.get("xmas_extra", false) or d.get("mira_abyss", false) or d.get("liuying_core", false) or d.get("tq_troop", false)))  # 天启篇通用掉落、西游档元素之王的赐福、启封法宝浸染异源、圣诞Boss额外掉落及深渊黑龙进阶石／萨姆残核（西游与天启均放行，T683／T685）不是哪只怪倒下时发的，锁着也要发
 	XXmasRewards.commit(self, r)  # T800 圣诞：树顶坐骑入包＋保底、树根热红酒（不受倒下即发的锁影响）
 	XElementalKing.commit(self, r)  # T622 西游档：元素之王的赐福 888 只保底计数写进存档（本场掉了就重算）
 	XTianqiJinran.commit_battle(self, r)  # T602 启封法宝浸染（J4）：仅胜利结算提交 1～30 层守层者（含替身）首胜去重

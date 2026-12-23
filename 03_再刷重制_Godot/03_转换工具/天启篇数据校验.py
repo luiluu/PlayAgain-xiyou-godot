@@ -1325,6 +1325,8 @@ def skill_rework_rules(table: dict) -> list:
             bad.append('skills/%s 治疗比例要在 0～1' % sid)
         if 'mp_pct' in row and not 0 < float(row['mp_pct']) <= 100:
             bad.append('skills/%s 魔法比例要在 0～100' % sid)
+        if 'mode' in row and row['mode'] not in ('physical', 'magical', 'mixed'):
+            bad.append('skills/%s mode（伤害防御口径覆写，T760）要是 physical／magical／mixed：%r' % (sid, row['mode']))
         for f in row.get('follow', []):
             rates = [f.get('rate', 0)] + list(f.get('rate_with', {}).values())
             if not all(0 <= float(r) <= 1 for r in rates):
@@ -1352,6 +1354,8 @@ def skill_rework_rules(table: dict) -> list:
     for sid, row in table.get('states', {}).items():
         if isinstance(row, dict) and 'battle_end' in row and not isinstance(row['battle_end'], bool):
             bad.append('states/%s battle_end（战斗结束移除，T263）要是 true／false' % sid)
+        if isinstance(row, dict) and 'end_on_act' in row and not isinstance(row['end_on_act'], bool):
+            bad.append('states/%s end_on_act（正常行动一次后解除，T760）要是 true／false' % sid)
         if isinstance(row, dict) and 'state_note_append' in row and not isinstance(row['state_note_append'], bool):
             bad.append('states/%s state_note_append（原记录没有 <StateNote> 时补一段，默认补，T566）要是 true／false' % sid)
         if isinstance(row, dict) and 'state_kind' in row and row['state_kind'] not in ('异常', '增益', '常驻'):
@@ -1631,6 +1635,7 @@ INNATE_MUTEX_GROUPS = (
     frozenset(('sk:4944', 'sk:4945', 'sk:4946', 'sk:4947')),
     frozenset(('sk:5859', 'sk:5861')),
     frozenset(('sk:7500', 'sk:7517')),
+    frozenset(('sk:5877', 'sk:5879', 'sk:5880', 'sk:5881', 'sk:5882')),  # 88 西西卡血轮眼（T850）：CE1614 进化时学新忘旧，同时只会一个
     frozenset(('sk:10113', 'sk:10579', 'sk:10580', 'sk:10581', 'sk:10582', 'sk:10583',
                'sk:10585', 'sk:10586', 'sk:10587', 'sk:10588', 'sk:10589', 'sk:10591')),
 )
@@ -4284,6 +4289,81 @@ def _need_ref(bad, where, ids, v):
         bad.append('%s＝%r 在数据库里不存在' % (where, v))
 
 
+def _drop_signature_v10(bad, check, g, old_range, db_dir):
+    """v10.signature（T834，C3）：普通招牌区间与硬顶、二档稀有款名单、绝世和神话收藏、按敌群挂的极光剑一。"""
+    check('v10.signature', isinstance(g, dict), '要是对象')
+    if not isinstance(g, dict):
+        return
+    known = {'_note', 'gear_range_by_diff', 'caps_by_diff', 'rare2', 'raw_only', 'removed', 'epic', 'troop_rare'}
+    check('v10.signature 的键', set(g) == known, '多或缺：%r' % sorted(set(g) ^ known))
+    rng, caps = g.get('gear_range_by_diff'), g.get('caps_by_diff')
+    grades = {'3', '4', '5', '6'}
+    shape = all(isinstance(x, dict) and set(x) == grades and all(isinstance(d, dict) and set(d) == set(K5_DIFFS) for d in x.values()) for x in (rng, caps))
+    check('v10.signature 区间和硬顶', shape, '要 3～6 品质、五档都有')
+    if shape:
+        for q in sorted(grades):
+            for d in K5_DIFFS:
+                r, c = rng[q][d], caps[q][d]
+                ok = isinstance(r, list) and len(r) == 2 and all(_in(x, 0, 1) and x > 0 for x in r) and r[0] <= r[1] and _in(c, 0, 1) and r[1] <= c
+                check('v10.signature 区间 %s/%s' % (q, d), ok, '要 0<下限≤上限≤硬顶≤1：%r 顶 %r' % (r, c))
+                old = old_range.get(q) if isinstance(old_range, dict) else None
+                if ok and isinstance(old, list) and len(old) == 2:
+                    check('v10.signature 区间不比旧的高 %s/%s' % (q, d), r[0] <= old[0] and r[1] <= old[1], '%r 旧 %r' % (r, old))
+    seen = {}
+
+    def gear(where, x):
+        ok = isinstance(x, list) and len(x) == 2 and x[0] in (2, 3) and _is_int(x[1]) and x[1] > 0
+        check(where, ok, '要是 [2 或 3, 编号]：%r' % (x,))
+        if ok:
+            check('v10.signature 不重复', tuple(x) not in seen, '%r 同时在 %s 和 %s' % (x, seen.get(tuple(x)), where))
+            seen[tuple(x)] = where
+            _need_ref(bad, where, _db_ids('Weapons.json' if x[0] == 2 else 'Armors.json', db_dir), x[1])
+
+    def base_cap(where, r):
+        check(where, _in(r.get('base'), 0, 1) and _in(r.get('cap'), 0, 1) and 0 < r['base'] <= r['cap'], '要 0<base≤cap≤1：%r' % ([r.get('base'), r.get('cap')],))
+
+    def troops(where, x):
+        ok = _pos_ints(x) and bool(x) and len(set(x)) == len(x)
+        check(where, ok, '要是不重复的敌群号')
+        for tid in (x if ok else []):
+            _need_ref(bad, where, _db_ids('Troops.json', db_dir), tid)
+
+    rare = g.get('rare2')
+    check('v10.signature.rare2', isinstance(rare, dict) and bool(rare) and all(isinstance(r, dict) and set(r) == {'base', 'cap', 'gear'} and isinstance(r['gear'], list)
+                                                                              for r in rare.values()), '每档要有 base、cap、gear')
+    for k, r in (rare.items() if isinstance(rare, dict) else []):
+        if isinstance(r, dict) and isinstance(r.get('gear'), list):
+            base_cap('v10.signature.rare2.%s' % k, r)
+            for x in r['gear']:
+                gear('v10.signature.rare2.%s.gear' % k, x)
+    for k in ('raw_only', 'removed'):
+        check('v10.signature.' + k, isinstance(g.get(k), list), '要是列表')
+        for x in (g.get(k) if isinstance(g.get(k), list) else []):
+            gear('v10.signature.' + k, x)
+    for k, need, more in (('epic', {'gear', 'p', 'troops'}, {'diffs', 'hall_troops', 'summit', 'keep_rows'}), ('troop_rare', {'gear', 'base', 'cap', 'troops'}, set())):
+        rows = g.get(k)
+        check('v10.signature.' + k, isinstance(rows, list) and bool(rows), '要是非空列表')
+        for i, r in enumerate(rows if isinstance(rows, list) else []):
+            w = 'v10.signature.%s[%d]' % (k, i)
+            ok = isinstance(r, dict) and need <= set(r) <= need | more
+            check(w + ' 的键', ok, '%r' % (sorted(r) if isinstance(r, dict) else r,))
+            if not ok:
+                continue
+            gear(w + '.gear', r['gear'])
+            troops(w + '.troops', r['troops'])
+            if k == 'epic':
+                check(w + '.p', _in(r['p'], 0, 0.01) and r['p'] > 0, '绝世要在 (0, 1%%]：%r' % (r['p'],))
+                if 'diffs' in r:
+                    check(w + '.diffs', isinstance(r['diffs'], list) and bool(r['diffs']) and set(r['diffs']) <= set(K5_DIFFS), '%r' % (r['diffs'],))
+                if 'hall_troops' in r:
+                    troops(w + '.hall_troops', r['hall_troops'])
+                for f in ('summit', 'keep_rows'):
+                    if f in r:
+                        check(w + '.' + f, isinstance(r[f], bool), '要是真假值')
+            else:
+                base_cap(w, r)
+
+
 def drop_table_rules(t: dict, db_dir: Path = None) -> list:
     bad, check = _checker()
     check('version', _is_int(t.get('version')), '要是整数')
@@ -4342,7 +4422,7 @@ def drop_table_rules(t: dict, db_dir: Path = None) -> list:
     v = t.get('v10')
     check('v10', isinstance(v, dict), '要是对象')
     if isinstance(v, dict):
-        known = {'_note', 'bonus', 'diff_mult', 'item_no_floor_max', 'item_floor_keep_ids', 'prd_fine_snap', 'generic'}
+        known = {'_note', 'bonus', 'diff_mult', 'item_no_floor_max', 'item_floor_keep_ids', 'prd_fine_snap', 'generic', 'signature'}
         check('v10 的键', set(v) <= known, '不认识：%r' % sorted(set(v) - known))
         vb = v.get('bonus', {})
         vb = vb if isinstance(vb, dict) else {}
@@ -4411,6 +4491,7 @@ def drop_table_rules(t: dict, db_dir: Path = None) -> list:
                   '要是 1～20 的整数：%r' % vg.get('min_slot_cands'))
             check('v10.generic.reroll_cut_raw', _in(vg.get('reroll_cut_raw'), 0, 1) and vg.get('reroll_cut_raw') > 0,
                   '要在 (0,1]：%r' % vg.get('reroll_cut_raw'))
+        _drop_signature_v10(bad, check, v.get('signature'), gr, db_dir)
     od = t.get('orb_drop', {})
     check('orb_drop', isinstance(od, dict), '要是对象')
     if isinstance(od, dict):
@@ -4506,12 +4587,45 @@ def drop_table_rules(t: dict, db_dir: Path = None) -> list:
                 f31_dirs.update(ds if isinstance(ds, list) else [])
             check('breaker_drop.floor31_troops 覆盖 6 方向', f31_dirs == {1, 2, 3, 4, 5, 6}, str(sorted(f31_dirs)))
             check('breaker_drop.iron.rate 在 (0,1]', _in(ir.get('rate'), 0, 1) and ir.get('rate') > 0, str(ir.get('rate')))
+            breaker_v10_rules(bd.get('v10'), check)
             bw_path = DATA_DIR / 'breaker_weapons.json'
             if bw_path.is_file():
                 bw = json.loads(bw_path.read_text(encoding='utf-8'))
                 check('breaker_drop.iron.item_id 同 breaker_weapons.iron_item',
                       ir.get('item_id') == bw.get('iron_item'), '%r vs %r' % (ir.get('item_id'), bw.get('iron_item')))
     return bad
+
+
+BREAKER_ENTRIES = ('f31', 'trial_boss', 'abyss_elite', 'trial_elite')
+
+
+def breaker_v10_rules(v, check) -> None:
+    """T835（掉率重设计 v1.0 卡 4）：破印兵器四个可反复入口的五档基础率、硬顶和保底。"""
+    check('breaker_drop.v10', isinstance(v, dict), '要是对象')
+    if not isinstance(v, dict):
+        return
+    known = {'_note', 'pity', 'guardian_first_sure', 'rechallenge_troops', 'entries'}
+    check('breaker_drop.v10 的键', set(v) <= known, '不认识：%r' % sorted(set(v) - known))
+    check('breaker_drop.v10.pity', _is_int(v.get('pity')) and v['pity'] >= 2, '要是 ≥2 的整数：%r' % v.get('pity'))
+    check('breaker_drop.v10.guardian_first_sure', isinstance(v.get('guardian_first_sure'), bool), '要是真假值')
+    rt = v.get('rechallenge_troops')
+    check('breaker_drop.v10.rechallenge_troops', isinstance(rt, list) and bool(rt) and all(_is_int(x) and x > 0 for x in rt), '要是敌群号列表：%r' % (rt,))
+    en = v.get('entries')
+    ok = isinstance(en, dict) and set(en) == set(BREAKER_ENTRIES)
+    check('breaker_drop.v10.entries', ok, '要正好四个入口')
+    if not ok:
+        return
+    for name in BREAKER_ENTRIES:
+        row = en[name]
+        shaped = isinstance(row, dict) and set(row) == {'rate', 'cap'} and all(
+            isinstance(row[k], dict) and set(row[k]) == set(K5_DIFFS) and all(_in(x, 0, 1) and 0 < x < 1 for x in row[k].values()) for k in ('rate', 'cap'))
+        check('breaker_drop.v10.%s' % name, shaped, 'rate、cap 要五档都有、都在 (0,1)')
+        if not shaped:
+            continue
+        for k in ('rate', 'cap'):
+            seq = [row[k][d] for d in K5_DIFFS]
+            check('breaker_drop.v10.%s.%s 不倒挂' % (name, k), seq == sorted(seq), '难度越高不能越低：%r' % seq)
+        check('breaker_drop.v10.%s 硬顶高于基础' % name, all(row['cap'][d] > row['rate'][d] for d in K5_DIFFS), '硬顶要高于基础率')
 
 
 def check_drop_table(_args) -> bool:

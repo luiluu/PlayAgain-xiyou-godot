@@ -32,6 +32,14 @@
      被 skill_rework.gear 明确移除且未再加回、或 <req_actors> 全部落在 tiers.不开放 的条目显式列进 dropped（不静默丢）；
    - 标签值不是纯技能号（表达式、技能名、缺参）、未知 *LearnSkill*／*AddSkill* 标签、或 <req_actors> 无法解析的，一律进 manual 人工核对，不静默判 dropped。
 
+4. D 类（T850）——每个开放角色「实际拿得到」的未改写技能，补 B 类只看公共事件里 318 的盲区：
+   - 起点：职业与角色自带、天启篇 learn、地图与敌群事件及公共事件里点名给 TA 的 318／learnSkill；
+   - 沿技能往下追：效果 44、<Replace Attack: N>、<ChangeTo[N]>、<ShareSkill: N>、备注脚本 reserveCommonEvent，
+     以及技能挂上的状态（效果 21、Start…PushState、PushsubState、RecPushState）的脚本带出的公共事件、替换普攻；
+     公共事件里的 117、强制行动 339（点名 TA 的）、318／learnSkill 继续追；改写表删掉的效果、标签不算；
+   - 每条带来路（chain）；已接管（KNOWN_HANDLED_SKILLS）的只标注；高危而没登记的（D 类登记.json）--strict 拦；
+   - 地图／敌群事件里给全队或变量指定角色的 318、脚本追不到角色或技能号的，进 manual。
+
 用法：
   python3 03_再刷重制_Godot/03_转换工具/天启篇漏项扫描.py
   python3 03_再刷重制_Godot/03_转换工具/天启篇漏项扫描.py --min-pct 30 --json
@@ -54,7 +62,7 @@ DB_DIR = GODOT_DIR / "modes/xiyou/generated/db"
 MAP_DIR = GODOT_DIR / "modes/xiyou/generated/maps"
 TQ_DIR = GODOT_DIR / "modes/xiyou/tianqi_data"
 
-TUNE_ORDER = ("D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643")
+TUNE_ORDER = ("D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645", "T783", "T771", "T838A", "T838B")  # 与 XTianqiSkills.data 同序
 
 # 参与战斗数值结算的旧标签正则（用于 A 类残留检测）
 COMBAT_TAG_RE = re.compile(
@@ -882,6 +890,170 @@ def scan_class_b(
     }
 
 
+# ---- D 类（T850）：每个角色实际拿得到的未改写技能（地图事件学会、替换普攻、状态脚本、强制行动连带） ----
+
+_D_REG_PATH = HERE / "天启篇漏项扫描_D类登记.json"
+_D_REG = json.loads(_D_REG_PATH.read_text(encoding="utf-8")) if _D_REG_PATH.exists() else {}
+CLASS_D_EXEMPT = {int(k): str(v) for k, v in _D_REG.get("skills", {}).items()}
+D_REPLACE_RE = re.compile(r"<\s*(?:ATTACK\s+REPLACE|REPLACE\s+ATTACK)\s*:\s*(\d+)\s*>", re.I)
+D_SHARE_RE = re.compile(r"<\s*ShareSkill\s*:\s*(\d+)\s*>", re.I)
+D_STATE_RE = re.compile(r"<\s*(?:Start\w*PushState|RecPushState|PushsubState|PushState)\s*0*(\d+)", re.I)
+
+
+def _ce_actions(cmds: list, skills: dict[int, dict]) -> dict:
+    """一串事件指令里对技能做的事：learn／force＝[(角色号, 技能)]，calls＝调到的公共事件，loose＝追不到角色或技能的学会。"""
+    out = {"learn": [], "force": [], "calls": _ce_refs_in_cmds(cmds), "loose": []}
+    for c in cmds:
+        p = c.get("parameters") or []
+        if c.get("code") == 318 and len(p) >= 4 and int(p[2]) == 0:
+            if int(p[0]) == 0 and int(p[1]) > 0:
+                out["learn"].append((int(p[1]), int(p[3])))
+            else:
+                out["loose"].append(("318 全队" if int(p[0]) == 0 else f"318 变量{p[1]} 指定角色", int(p[3]), ""))
+        elif c.get("code") == 339 and len(p) >= 3 and int(p[0]) == 1:
+            out["force"].append((int(p[1]), int(p[2])))
+    for s in _script_blocks(cmds):
+        calls = _call_args(s, LEARN_TOKEN_RE)
+        fixed = sorted({int(x) for x in SCRIPT_ACTOR_RE.findall(s)})
+        single = fixed[0] if len(fixed) == 1 and not SCRIPT_DYNAMIC_ACTOR_RE.search(s) else None
+        for arg, snippet in calls:
+            sid = None if arg is None else _resolve_script_skill(arg, s, skills)
+            if sid is not None and single is not None:
+                out["learn"].append((single, sid))
+            else:
+                out["loose"].append(("脚本 learnSkill", sid, snippet if sid is None else ""))
+    return out
+
+
+def scan_class_d(eff_sr, gb, sb, trumpet, skills, states, actors, classes, ces, troops=None, maps=None) -> dict:
+    reworked = _reworked_skill_ids(eff_sr, gb, sb, trumpet)
+    reworked_states = _reworked_state_ids(eff_sr, gb)
+    hidden = {int(x) for x in eff_sr.get("tiers", {}).get("不开放", [])}
+    open_actors = {int(sp["actor"]) for sp in eff_sr.get("skills", {}).values() if isinstance(sp, dict) and sp.get("actor")}
+    for t, arr in eff_sr.get("tiers", {}).items():
+        if t != "不开放" and isinstance(arr, list):
+            open_actors.update(int(x) for x in arr)
+    open_actors -= hidden
+
+    ce_act = {cid: _ce_actions(ce.get("list", []) or [], skills) for cid, ce in ces.items()}
+    start: dict[int, list[tuple[int, str]]] = defaultdict(list)
+    manual: dict[tuple, dict] = {}
+    # 地图、敌群事件里直接学的，以及它们调到的公共事件（沿 117 传递）里学的
+    for tag, cmds in _event_pages_cmds(maps, troops):
+        act = _ce_actions(cmds, skills)
+        stack = [(tag, act)]
+        seen: set[int] = set()
+        while stack:
+            via, ac = stack.pop()
+            for aid, sid in ac["learn"]:
+                start[aid].append((sid, via))
+            if via == tag:
+                for how, sid, expr in ac["loose"]:
+                    if sid is None or sid not in reworked:
+                        row = manual.setdefault((how, sid, expr), {"target": how, "skill": _summarize_skill(sid, skills, states, reworked_states, expr), "sources": []})
+                        if tag not in row["sources"]:
+                            row["sources"].append(tag)
+            for cid in sorted(ac["calls"]):
+                if cid in ce_act and cid not in seen:
+                    seen.add(cid)
+                    stack.append((f"{tag}>CE{cid}", ce_act[cid]))
+
+    def skill_view(sid: int) -> tuple[list, str]:
+        sk = skills.get(sid, {})
+        sp = eff_sr.get("skills", {}).get(str(sid)) or gb.get("skills", {}).get(str(sid)) or {}
+        rem = {(int(e[0]), int(e[1])) for e in sp.get("effects_remove", [])}
+        effs = [e for e in sk.get("effects", []) if (int(e.get("code", -1)), int(e.get("dataId", -1))) not in rem] + list(sp.get("effects_add", []))
+        return effs, note_edit(str(sk.get("note", "")), sp) + str(sp.get("note_add", ""))
+
+    def state_note(stid: int) -> str:
+        sp = eff_sr.get("states", {}).get(str(stid)) or gb.get("states", {}).get(str(stid)) or {}
+        note = note_edit(str(states.get(stid, {}).get("note", "")), sp) + str(sp.get("note_add", ""))
+        if sp.get("effects_remove") is True:  # 状态脚本整段去掉
+            note = re.sub(r"<Custom[^>]*>.*?</Custom[^>]*>", "", note, flags=re.S | re.I)
+        return note
+
+    def follow_ce(aid: int, cid: int, via: str, seen_ce: set[int]):
+        """沿 117／reserveCommonEvent 往下，产出（技能号, 来路, 渠道）。"""
+        stack = [(cid, via)]
+        while stack:
+            c, v = stack.pop()
+            if c in seen_ce or c not in ce_act:
+                continue
+            seen_ce.add(c)
+            here = f"{v}>CE{c}"
+            for a, s in ce_act[c]["learn"]:
+                if a == aid:
+                    yield s, here, "ce_learn"
+            for a, s in ce_act[c]["force"]:
+                if a == aid:
+                    yield s, here, "force"
+            stack.extend((n, here) for n in sorted(ce_act[c]["calls"]))
+
+    items = []
+    for aid in sorted(open_actors):
+        a, cl = actors.get(aid, {}), classes.get(actors.get(aid, {}).get("classId", 0), {})
+        queue = [(int(l["skillId"]), "升级", "level") for l in cl.get("learnings", [])]
+        queue += [(int(l[1]), "天启篇 learn", "level") for l in eff_sr.get("learn", {}).get(str(aid), [])]
+        queue += [(int(t["dataId"]), "自带特性", "level") for obj in (a, cl) for t in obj.get("traits", []) if t.get("code") == 43]
+        queue += [(sid, via, "map_event" if via.startswith("map") else "troop_event") for sid, via in start.get(aid, [])]
+        got: dict[int, dict] = {}
+        seen_ce: set[int] = set()
+        seen_st: set[int] = set()
+        i = 0
+        while i < len(queue):
+            sid, via, ch = queue[i]
+            i += 1
+            if sid in got:
+                if ch not in got[sid]["channels"]:
+                    got[sid]["channels"].append(ch)
+                continue
+            if sid not in skills:
+                continue
+            got[sid] = {"chain": via, "channels": [ch]}
+            effs, note = skill_view(sid)
+            here = f"{via}>{sid}"
+            queue += [(int(m), here, "replace_attack") for m in D_REPLACE_RE.findall(note)]
+            queue += [(int(m), here, "change_to") for m in CHANGE_TO_RE.findall(note)]
+            queue += [(int(m), here, "share_skill") for m in D_SHARE_RE.findall(note)]
+            for sp_row in (eff_sr.get("skills", {}).get(str(sid)) or {}).get("follow", []) or []:
+                if str(sp_row.get("cast", "")).isdecimal():
+                    queue.append((int(sp_row["cast"]), here, "follow"))
+            refs = {int(e["dataId"]) for e in effs if e.get("code") == 44} | _ce_refs_in_script(note)
+            for cid in sorted(refs):
+                queue += list(follow_ce(aid, cid, here, seen_ce))
+            for stid in sorted({int(e["dataId"]) for e in effs if e.get("code") == 21} | {int(m) for m in D_STATE_RE.findall(note)}):
+                if stid <= 0 or stid in seen_st:
+                    continue
+                seen_st.add(stid)
+                sn = state_note(stid)
+                sv = f"{here}>态{stid}"
+                queue += [(int(m), sv, "replace_attack") for m in D_REPLACE_RE.findall(sn)]
+                for cid in sorted(_ce_refs_in_script(sn)):
+                    for s2, v2, c2 in follow_ce(aid, cid, sv, seen_ce):
+                        queue.append((s2, v2, "state_script" if c2 == "force" else c2))
+        for sid, info in sorted(got.items()):
+            if sid in reworked or sid <= 7:
+                continue
+            row = _summarize_skill(sid, skills, states, reworked_states)
+            sk = skills.get(sid, {})
+            # 复活、治疗、回满生命的招没有伤害公式，_summarize_skill 判不出来（小马乱撞、伊邪那美就是这样漏的）
+            if not row["handled_by"] and (sk.get("damage", {}).get("type", 0) in (3, 4) or any(
+                    (e.get("code") == 22 and e.get("dataId") == 1) or (e.get("code") == 11 and float(e.get("value1", 0)) >= 0.5)
+                    for e in sk.get("effects", []))):
+                row["high_risk"] = True
+            items.append({"actor_id": aid, "actor_name": a.get("name", ""), **row, **info, "exempt": CLASS_D_EXEMPT.get(sid, "")})
+    risky = [x for x in items if x["high_risk"]]
+    return {
+        "item_count": len(items),
+        "high_risk_count": len(risky),
+        "unexempted_count": sum(1 for x in risky if not x["exempt"]),
+        "stale_exempt": sorted(set(CLASS_D_EXEMPT) - {x["id"] for x in risky}),
+        "items": items,
+        "manual_count": len(manual),
+        "manual": [{**m, "sources": m["sources"][:8]} for _, m in sorted(manual.items(), key=lambda kv: str(kv[0]))],
+    }
+
+
 # ---- C 类（T541）：装备赋予／触发的未改写技能 ----
 GEAR_SHARE_LEARN_RE = re.compile(r"<\s*ShareLearnSkill\b(?:\s*:\s*([^>]*))?>", re.I)
 GEAR_REPLACE_ATTACK_RE = re.compile(r"<\s*(?:ATTACK\s+REPLACE|REPLACE\s+ATTACK)\b(?:\s*:\s*([^>]*))?>", re.I)
@@ -1192,7 +1364,7 @@ def scan_class_c(
     }
 
 
-def print_text_report(res_a: dict, res_b: dict, res_c: dict | None = None) -> None:
+def print_text_report(res_a: dict, res_b: dict, res_c: dict | None = None, res_d: dict | None = None) -> None:
     print(f"=== A 类扫描：改写后残留旧数值标签（阈值 >= {res_a['min_pct']:g}%）===")
     unex = [r for r in res_a["residuals"] if r["status"] == "unexempted"]
     pend = [r for r in res_a["residuals"] if r["status"] == "pending"]
@@ -1282,6 +1454,16 @@ def print_text_report(res_a: dict, res_b: dict, res_c: dict | None = None) -> No
         for d in res_c["dropped"]:
             print(f"  - {d['gear']}({d['gear_name']}) [{d['channel']}|{d['reason']}] -> {d['skill']['id']} {d['skill']['name']}")
 
+    if res_d is not None:
+        print(f"\n=== D 类扫描：角色实际拿得到的未改写技能（共 {res_d['item_count']} 条，其中高危 {res_d['high_risk_count']} 条；未登记 {res_d['unexempted_count']} 条）===")
+        for x in res_d["items"]:
+            flag = "已接管" if x["handled_by"] else ("高危" if x["high_risk"] else "低危")
+            tail = "；".join(t for t in (x["damage_formula"], ",".join(x["combat_tags"][:3]), ("登记=" + x["exempt"]) if x["exempt"] else "") if t)
+            print(f"  [{flag}] {x['actor_id']} {x['actor_name']} {x['id']} {x['name']} ｜ {'/'.join(x['channels'])} ｜ {x['chain']}" + (f" ｜ {tail}" if tail else ""))
+        print(f"\n=== D 类人工核对：地图／敌群事件里追不到角色或技能号的学会 {res_d['manual_count']} 条 ===")
+        for m in res_d["manual"]:
+            print(f"  - [{m['target']}] {m['skill']['id']} {m['skill']['name']} ← {'、'.join(m['sources'][:4])}")
+
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="天启篇技能改写漏项扫描（T524／T541）")
@@ -1316,16 +1498,20 @@ def main(argv: list[str] | None = None) -> int:
     suit_tpl = json.loads((TQ_DIR / "suit_template.json").read_text(encoding="utf-8"))
     res_c = scan_class_c(eff_sr, gb, sb, trumpet, skills, states, weapons, armors, suits, suit_tpl)
 
+    res_d = scan_class_d(eff_sr, gb, sb, trumpet, skills, states, actors, classes, ces, troops, maps)
+
     if args.json:
-        print(json.dumps({"class_a": res_a, "class_b": res_b, "class_c": res_c}, ensure_ascii=False, indent=2))
+        print(json.dumps({"class_a": res_a, "class_b": res_b, "class_c": res_c, "class_d": res_d}, ensure_ascii=False, indent=2))
     else:
-        print_text_report(res_a, res_b, res_c)
+        print_text_report(res_a, res_b, res_c, res_d)
 
     if args.strict:
         unex = [r for r in res_a["residuals"] if r["status"] == "unexempted"]
         if unex or res_a["duplicates"]:
             return 1
         if res_c["unexempted_count"]:  # T549：C 类未改写又没登记豁免理由的也拦
+            return 1
+        if res_d["unexempted_count"]:  # T850：D 类同理（地图事件学会、替换普攻、状态脚本带出的）
             return 1
     return 0
 

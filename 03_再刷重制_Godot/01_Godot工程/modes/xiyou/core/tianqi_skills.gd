@@ -242,6 +242,15 @@ static func sync_hit_type_header(note: String, hit_type: int, certain: bool) -> 
 	return _hit_hdr_re.sub(note, "$1" + label, true)
 
 
+## 技能行 cooldown_share [技能号…]：放完把这几招也设成同样的剩余冷却（非天万剑灭、麒麟湮灭斩共用冷却）。只天启篇卡开着、角色放的
+static func share_cooldown(u, id: int) -> void:
+	if not (u is XActor) or not cards_on():
+		return
+	for other in spec(id).get("cooldown_share", []):
+		if u.skill_ids.has(int(other)):
+			u.cooldowns[int(other)] = maxf(float(u.cooldowns.get(int(other), 0)), float(u.cooldowns.get(id, 0)))
+
+
 ## XDB.rec 包装：天启篇存档里换成改写后的记录
 static func cards_on(s = null) -> bool:
 	return cards_flag() and on(s)
@@ -425,6 +434,9 @@ static func _seq_edit(cmds: Array, ops: Array) -> Array:
 				out = out.filter(func(c): return not (str(c[0]) == "action effect" and not (c[1] as Array).is_empty()))
 			"drop_cmd":  # 删掉某条命令（劲夫乱打开头的 Add State 942：印记要先挂上才引爆）
 				out = out.filter(func(c): return str(c[0]) != str(op.get("match", "")))
+			"move_last":  # 某条命令挪到整条序列最后（小青圣灵剑法：先打完再挂灼伤，免得第一下就吃到自己挂的加伤）
+				var moved := out.filter(func(c): return str(c[0]) == str(op.get("match", "")))
+				out = out.filter(func(c): return str(c[0]) != str(op.get("match", ""))) + moved
 			"keep_effects":  # 整条序列只留前 n 段（迪昂普攻版狂乱·灭：一段）
 				var kept2 := 0
 				var res3 := []
@@ -780,6 +792,8 @@ static func rec_state(id: int, base: Dictionary) -> Dictionary:
 		r.maxTurns = int(sp.turns)
 	if sp.has("auto"):  # 解除时机（0 不自动、1 行动结束、2 回合结束）：原版「整场」的状态改成按回合
 		r.autoRemovalTiming = int(sp.auto)
+	if sp.has("restriction"):  # 行动限制（0 无；T849 剑*坏原版带强制普攻，改成只压回复）
+		r.restriction = int(sp.restriction)
 	if sp.has("restrict_remove"):  # T644（小A 核 P2-4）：受控（眩晕、混乱等 restriction>0）时去掉（removeByRestriction，蓄焰这类准备状态被打断）
 		r.removeByRestriction = bool(sp.restrict_remove)
 	if sp.has("battle_end"):  # 战斗结束是否移除（T263 R1：命运-火5 1485 原版跨战残留，天启篇改成战斗结束移除）
@@ -1940,6 +1954,15 @@ static func boss_turns(e, id: int, n: int) -> int:
 	return n
 
 
+## 状态行 end_on_act：带着它的人正常行动一次就解除（反击、强制放招不算），回合数照旧当上限（炭治郎潮压：首领先出手的回合挂上，也能管到它下一次行动）
+static func act_spent(logic, u) -> void:
+	if not cards_flag() or not cards_on():
+		return
+	for id in u.state_ids.duplicate():
+		if bool(_states.get(int(id), {}).get("end_on_act", false)) and not XTianqiQiyinRule.keeps_state(logic, int(id), u):
+			logic._state_remove(u, int(id), true)
+
+
 ## 技能行 shield {pct, self}：放这招时给目标（self：给自己）加施放者生命上限这个比例的护盾（钟离、立希、云霄；只在正式结算时加）
 static func after_formula(a, b, item: Dictionary) -> void:
 	if not cards_flag() or not cards_on():
@@ -2159,6 +2182,9 @@ static func damage_ops(item: Dictionary, a, b) -> Array:
 	var ops := []
 	var id := int(item.get("id", 0))
 	if has(id):
+		var dm := str(spec(id).get("mode", ""))
+		if dm in ["physical", "magical", "mixed"]:
+			ops.append({"op": "set", "field": "mode", "value": dm})
 		var p: Dictionary = spec(id).get("pierce", {})
 		var prev := _cur_skill  # _when→_cond 读「正在算的技能号」：formula 算完已复原（T282），这里自己设、判完复原（T282 核查 P3-3）
 		_cur_skill = id
@@ -2441,7 +2467,7 @@ static func _follow_of(u: XActor, skill: Dictionary) -> Array:
 			continue
 		var cast := XTianqiWeakAffix.skill_view(XDB.rec("Skills", int(r.get("cast", skill.get("id", 0)))), u)  # 弱者专属词条：追加招也按本人投影（克洛什极、破改单体）
 		if not cast.is_empty():
-			out.append([cast, rate, float(r.get("scale", 1.0)), r.get("then", {})])
+			out.append([cast, rate, float(r.get("scale", 1.0)), r.get("then", {}), r.get("chain", [])])
 	return out
 
 
@@ -2576,6 +2602,13 @@ static func end_action(logic, u, skill) -> Array:
 	st.depth = int(st.depth) + 1
 	follow_scale = float(hit[2])
 	logs.append_array(_cast(logic, u, cast, targets))
+	# 追加行 chain [技能号…]：同一次追加里依次接着放（非天剑*唯一 → 三尊封神剑火、冰、神圣），都打当时还活着的全体敌人，只占一次追加
+	for cid in (hit[4] if hit.size() > 4 else []):
+		var foes: Array = logic.alive(logic.enemies)
+		var link := XDB.rec("Skills", int(cid))
+		if foes.is_empty() or link.is_empty() or not u.is_alive():
+			break
+		logs.append_array(_cast(logic, u, link, foes))
 	follow_scale = 1.0
 	# 追加之后再接一招（then：{cast, rate, need_skill}，比如兽魂之力后心无旁羁的苍龙之力）
 	var then: Dictionary = hit[3] if hit[3] is Dictionary else {}

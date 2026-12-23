@@ -207,13 +207,14 @@ func _run() -> void:
 		[orb_3305.get("name", ""), orb_3310.get("name", ""), XDropFx.classify(orb_3305, tq_s), XDropFx.classify(orb_3310, tq_s)])
 	XState.current = s
 
+	# D492：启封档的 2011 是神话收藏（每场 0.1%），记第 3 档；33 层守层者变身后（930 号）原表必掉的那行也还在，派单定按收藏记第 3 档。西游档仍是第 2 档
 	# R2-3：天道制裁·混沌至高（weapon:2011）、麒麟啸风甲（armor:7989）及全表所有 100% 必掉装备一律不进第 3、4 档
 	var w2011 := XDB.rec("Weapons", 2011).duplicate()
 	w2011["kind"] = "weapon"; w2011["base"] = 2011
 	var a7989 := XDB.rec("Armors", 7989).duplicate()
 	a7989["kind"] = "armor"; a7989["base"] = 7989
 	check("r2_3_guaranteed_mythic_w2011_a7989_downgraded_tier2",
-		XDropFx.classify(w2011, s) == 2 and XDropFx.classify(a7989, s) == 2 and XDropFx.classify(w2011, tq_s) == 2 and XDropFx.classify(a7989, tq_s) == 2,
+		XDropFx.classify(w2011, s) == 2 and XDropFx.classify(a7989, s) == 2 and XDropFx.classify(w2011, tq_s) == 3 and XDropFx.classify(a7989, tq_s) == 2,
 		[XDropFx.classify(w2011, s), XDropFx.classify(a7989, s), XDropFx.classify(w2011, tq_s), XDropFx.classify(a7989, tq_s)])
 	var bad_guaranteed := []
 	var seen_g := {}
@@ -234,7 +235,7 @@ func _run() -> void:
 					if not rec.is_empty():
 						var tc := XDropFx.classify(rec, s)
 						var tt := XDropFx.classify(rec, tq_s)
-						if tc >= 3 or tt >= 3:
+						if tc >= 3 or (tt >= 3 and not (gk == "2:2011" and tt == 3)):
 							bad_guaranteed.append([gk, str(rec.get("name", "")), tc, tt])
 		for ex in XBattleLogic._extra_drops(e_rec):
 			var ek := int(ex.get("kind", 0))
