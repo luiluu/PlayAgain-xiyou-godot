@@ -1,7 +1,7 @@
 # 交付：luiluu/t876
 
 - 车道／工作者：T876 限时状态去永久标记／cc（claude-opus-5-6，medium）
-- 状态：进行中
+- 状态：可合并
 
 ## 变更记录草稿
 
@@ -182,7 +182,7 @@
 ## 检查记录
 
 - 专项 `xiyou_tianqi_t876` 255/255：60 条生效记录不带标记；照原回合数到期；倒下即清；1317 倒下仍留；西游档照旧带标记。
-- 相关场景（本机逐场跑）：`xiyou_tianqi_skills` 257/257、`xiyou_tianqi_t850_old_skills` 55/55、`xiyou_tianqi_qishi_states` 24/24、`xiyou_tianqi_t568` 19/19、`xiyou_t564_gear_passives` 91/91、`xiyou_text_batch23` 28/28、`xiyou_tianqi_t760_tanjiro` 27/27、@@T549@@。
+- 相关场景（本机逐场跑）：`xiyou_tianqi_skills` 257/257、`xiyou_tianqi_t850_old_skills` 55/55、`xiyou_tianqi_qishi_states` 24/24、`xiyou_tianqi_t568` 19/19、`xiyou_t564_gear_passives` 91/91、`xiyou_text_batch23` 28/28、`xiyou_tianqi_t760_tanjiro` 27/27、`xiyou_t549_gear_skills` 2289/2289（本机单场 575 秒，接近 600 秒上限，合批时留意）。
 - 选测共 19 场，其余 10 场没跑，留给合批：`xiyou_json_cache`、`xiyou_t523_lindong_qishang`、`xiyou_t538_hp_audit`、`xiyou_t693_actor_element_cap`、`xiyou_tianqi_affix_text`、`xiyou_tianqi_balance`、`xiyou_tianqi_ledger`、`xiyou_tianqi_phase4`、`xiyou_tianqi_phase4_modules`、`xiyou_tianqi_t644`。
 - 没跑云端：派单写明云端紧，超过 10 场的留给合批。
 - 启封改前改后导出逐字段比对：只有 60 条变，且只少了标记。西游档 2852 条完全一致。
@@ -206,4 +206,5 @@
 
 - 8ffcc75b1 60 个状态去标记
 - 9fcfe50ee 常驻检查、专项、对打台
-- 本提交：交付单
+- d72d2400c、f715fd86c 交付单初稿
+- 本提交：交付单定稿
