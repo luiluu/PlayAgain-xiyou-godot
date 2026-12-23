@@ -426,6 +426,8 @@ func _reforge_section(st: XState) -> Dictionary:
 				row.append(btn("锁第%d条洗其余（%d%s）" % [n + 1, lp, unit], _reforge_lock.bind(n), st.gold < lp or XTianqiReforge.washable(item, n).is_empty()))
 			kids.append(el("div", null, "alien-actions", row))
 		kids.append(el("p", "在同级池中重抽一条（不会与该装备已有词条重复），品质随机重掷；不会重铸出「连击」「再动」词条。", "alien-note"))
+		if XTianqiSkillAffix.on(st) and not XTianqiSkillAffix.entry_of(item).is_empty():
+			kids.append(el("p", "带技能等级的装备，重铸都按四阶收钱。重铸技能等级这条，会随机换成队里某人的某一招，挑不了。", "alien-note"))
 		if XTianqiWeaponAbsorb.used(item) > 0:
 			kids.append(el("p", "标〔吸〕的词条是吸取来的，锁一条洗其余时不会洗到。", "alien-note"))
 		if str(confirming_tq.get("where", "")) == "reforge":

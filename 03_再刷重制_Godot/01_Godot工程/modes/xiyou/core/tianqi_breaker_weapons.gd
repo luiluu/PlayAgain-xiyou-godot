@@ -472,7 +472,7 @@ static func upgrade(s: XState, item: Dictionary, rng := Callable()) -> Dictionar
 		item.name = shown.replace(old, _stage_name(w, SEAL))
 	item.baseName = snap_base_name.replace(old, _stage_name(w, SEAL))
 	var list: Array = snap_affixes.duplicate(true)
-	var added := XTianqiAffixRoll.fill(item, list, XTianqiAffixRoll._difficulty(s), rng)
+	var added := XTianqiAffixRoll.fill(item, list, XTianqiAffixRoll._difficulty(s), rng, s)
 	if list.size() <= snap_affixes.size() and added.is_empty():
 		# 异常回滚：绝不扣材料
 		item[FIELD]["stage"] = snap_stage

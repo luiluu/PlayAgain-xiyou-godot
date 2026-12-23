@@ -9,7 +9,7 @@ extends RefCounted
 ##   追加招（sub）学在身上才共用；没学的是内部结算，照旧读自己的（0 级）。几招共用的追加（parents）读那几招里最高的，自己不涨。
 ##   普攻：本人所有替换普攻共用技能 1 的等级；甚尔（各咒具各练各的）、宿傩（读来源招）除外。
 ## - 上限（CAP）：按变量 20（当前层，全工程只加不减）查表 4～10 级，不读变量 8、13，不靠大厅对话；练得比上限高的按原等级，只是不再涨。
-## - 练的等级是 XSkillMastery.effective，实际等级（练的＋装备词条）是 XSkillMastery.actual；词条那一份由 bonus 给，等 S3。
+## - 练的等级是 XSkillMastery.effective，实际等级（练的＋装备词条）是 XSkillMastery.actual；词条那一份由 XTianqiSkillAffix 给（S3，T873）。
 
 const PATH := "res://modes/xiyou/tianqi_data/skill_groups.json"
 const FLOOR_VAR := 20
@@ -187,9 +187,32 @@ static func write(b, skill_id: int, lv: int, used: float) -> void:
 		b.mastery_group[int(e[0])] = [lv, used]
 
 
-## 装备词条给这一招加几级（S3 接；这一张恒 0）
-static func bonus(_b, _skill_id: int) -> int:
-	return 0
+## 装备词条（XTianqiSkillAffix）该看哪几招：[[根号, 那一招练的等级（−1＝就是本招）]…]。
+## 几招共用的追加看它的几个本招；没学在身上的追加是内部结算，一招都不看（留给 S4）
+static func bonus_roots(b, skill_id: int) -> Array:
+	var e := entry(b, skill_id)
+	if _internal(b, skill_id, e):
+		return []
+	var parents: Array = row(b, int(e[0])).get("parents", [])
+	return parents.map(func(p): return [root(b, p), XSkillMastery.level(b, p)]) if not parents.is_empty() else [[int(e[0]), -1]]
+
+
+## 归并表里这个角色的各招（一招一行）
+static func actor_groups(actor_id: int) -> Array:
+	_load()
+	return (_groups.get(actor_id, {}) as Dictionary).values()
+
+
+## 普攻不归并的角色（甚尔各咒具各练各的，宿傩读来源招）
+static func attack_apart(actor_id: int) -> bool:
+	_load()
+	return _apart.has(actor_id)
+
+
+## 一招的全部技能号
+static func ids_of(actor_id: int, root_id: int) -> Array:
+	_load()
+	return (_groups.get(actor_id, {}) as Dictionary).get(root_id, {}).get("ids", [root_id])
 
 
 # ---- 大厅进塔的门（Map004 EV036）：原来在这里抬变量 8、弹「技能等级上限＝11」 ----
