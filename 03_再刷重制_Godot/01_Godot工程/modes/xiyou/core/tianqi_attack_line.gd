@@ -102,12 +102,13 @@ static func rate_of(a, skill: Dictionary) -> float:
 		r = float(_row(a).get("extra_pct", 100)) / 100.0
 	if BOOK_DISCOUNT:
 		var e := _replace_row(int(skill.get("id", 0)))
-		if not Array(e.get("except", [])).any(func(x): return int(x) == int(a.actor_id)):
+		if not Array(e.get("except", [])).any(func(x): return int(x) == int(a.actor_id)) and Array(e.get("armors", [])).all(func(x): return a.has_base_equip("armor", int(x))):
 			r = minf(r, float(e.get("extra_pct", 100)) / 100.0)
 	return r
 
 
-## 替换普攻那一招的折扣（attack_line.replace.skills）：只认换上的技能号，不管是秘籍、武器、副手还是法宝换的，换哪件都绕不过去
+## 替换普攻那一招的折扣（attack_line.replace.skills）：只认换上的技能号，不管是秘籍、武器、副手还是法宝换的，换哪件都绕不过去。
+## armors＝这几件防具全穿上才打折（尸山血海：血月三件穿齐才多两段）
 static func _replace_row(id: int) -> Dictionary:
 	return _d().get("replace", {}).get("skills", {}).get(str(id), {})
 

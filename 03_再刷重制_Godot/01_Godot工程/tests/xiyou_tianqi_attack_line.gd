@@ -118,7 +118,7 @@ func _run() -> void:
 	XMessageBox.auto = true
 	XTianqiBalance.data()["combat_rules"]["enemy_hp_pct"] = 100
 	var only: Array = Array(OS.get_cmdline_user_args()).filter(func(x): return x.begins_with("--only=")).map(func(x): return x.substr(7))
-	for f in [_numbers, _segments, _cap4, _toji, _raven, _warm, _derived, _mastery, _blade, _desc, _redirect, _kills, _pojia, _mabaoguo, _sources, _dawn, _friendly, _west]:
+	for f in [_numbers, _segments, _cap4, _toji, _raven, _warm, _derived, _mastery, _blade, _desc, _redirect, _kills, _pojia, _mabaoguo, _sources, _xueyue, _dawn, _friendly, _west]:
 		if only.is_empty() or only[0].split(",").has(f.get_method()):
 			var t0 := Time.get_ticks_msec()
 			f.call()
@@ -682,6 +682,32 @@ func _sources() -> void:
 			var r: Dictionary = XDB.rec("Skills", int(id))
 			print("SRC|%s" % JSON.stringify({"id": id, "name": r.get("name", ""), "scope": r.get("scope"), "n": r.get("yepEffects"), "type": r.damage.type, "tq": XTianqiSkills.spec(int(id)).get("damage"), "reg": L.registered(int(id)), "src": ids[id]}))
 	_check("sources.all_registered", ids.size() > 80 and miss.is_empty(), {"n": ids.size(), "miss": miss})
+
+
+## 尸山血海：血月三件穿齐才多两段（合计 2 倍），多打的下才打 50%；没穿齐是 1 倍，打满
+func _xueyue() -> void:
+	var id: int = _weak()[0]
+	var s := _state(id)
+	XState.current = s
+	var a: XActor = s.actor(id)
+	var keep := a.equips.duplicate()
+	_dress(s, a, "", ["lianji"])
+	a.equips[0] = XGear.create("weapon", 1105, s)
+	var wear := func(ids: Array) -> Array:
+		for x in [1568, 1569, 1570]:
+			a.equips[a.equip_slots().find(int(XDB.rec("Armors", x).etypeId))] = XGear.create("armor", x, s) if ids.has(x) else null
+		a.param_mark_dirty()
+		var lg := _fight(s, 95)
+		var sk := a.attack_skill()
+		var tail: Array = L.plan(lg, a, sk, XBattleLogic.attack_repeats(a, sk, 1)).tail
+		return [int(sk.id), tail, _hits(lg, a, lg.act(a, _plain(a), lg.enemies[0]), 995).size()]
+	var part: Array = wear.call([1568, 1569])
+	var full: Array = wear.call([1568, 1569, 1570])
+	_check("xueyue.partial_full_rate", part[0] == 995 and part[1] == [1.0] and part[2] == 4, part)
+	_check("xueyue.set_half", full[0] == 995 and full[1] == [0.5] and full[2] == 8, full)
+	for i in keep.size():
+		a.equips[i] = keep[i]
+	a.param_mark_dirty()
 
 
 ## 符文破晓：替换过的普攻压成每个敌人一段、1 倍（物攻魔攻取高）再 ×60%；1 号普攻不变

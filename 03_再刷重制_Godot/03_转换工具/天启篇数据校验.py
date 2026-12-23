@@ -1394,9 +1394,9 @@ def skill_rework_rules(table: dict) -> list:
         if set(rp) - {'skills', 'exempt'}:
             bad.append('attack_line/replace 只有 skills、exempt 两栏（折扣按技能号管，不按装备号）：%r' % sorted(rp))
         for key, row in rp.get('skills', {}).items():
-            if not key.isdigit() or not isinstance(row, dict) or set(row) - {'extra_pct', 'except'} or not pos(row.get('extra_pct'), 100) \
-                    or not all(pos(x, 9999) for x in row.get('except', [])):
-                bad.append('attack_line/replace/skills/%s 键要技能号，值要 {extra_pct: 1～100, except: [角色号…]}：%r' % (key, row))
+            if not key.isdigit() or not isinstance(row, dict) or set(row) - {'extra_pct', 'except', 'armors'} or not pos(row.get('extra_pct'), 100) \
+                    or not all(pos(x, 9999) for x in row.get('except', []) + row.get('armors', [])):
+                bad.append('attack_line/replace/skills/%s 键要技能号，值要 {extra_pct: 1～100, except: [角色号…], armors: [防具号…]}：%r' % (key, row))
         seen = [int(k) for k in rp.get('skills', {}) if k.isdigit()]
         for why, group in rp.get('exempt', {}).items():
             if not isinstance(group, list) or not all(pos(x, 99999) for x in group):
