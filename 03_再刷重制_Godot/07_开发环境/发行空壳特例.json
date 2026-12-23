@@ -145,6 +145,7 @@
   "XTianqiSkillLevel.bonus": "0",
   "XTianqiSkillLevel.cap": "0",
   "已确认空值安全": {
+    "XTianqiMaSpar.result_message": "T880：battle_scene._spar_end 才调，只在 XTianqiMaSpar.running 时进；running 只在 spar() 里置真，空壳 intercepts 恒 false，走不到",
     "XTianqiSkillLevel.trained": "T869：skill_mastery.gd 的 level／uses 才调，都先判 groups_on()，空壳恒 false，走不到",
     "XTianqiSkillLevel.to_save": "T869：xstate.gd 只在 mastery_group 不空时调；它只由 XTianqiSkillLevel.write 写，西游档恒空，走不到",
     "XTianqiSlotSwap.swap": "T868：指令 128 和挖宝调用；空数组＝不换装备，就是西游档原样（真脚本在非天启档也返回 []）",

@@ -258,6 +258,7 @@ func setup(troop: int, s: XState, random_context: XBattleRandom = null) -> void:
 	_garou_boss = XGarou.boss_battle(enemies)  # 开战时的敌群成员（含隐藏）有没有 Boss 血条
 	XZhenqi.troop_setup(enemies.filter(func(e): return not e.hidden), s.difficulty, elite_roll, _rule())  # 瓶颈之战：幻化为参照守层者之力（Game_Troop.setup）
 	XGuardianRework.xinmo_setup(self, s)  # 天启篇心魔（T315）：幻化之后换成参照守层者的合成记录，按层重标血量、双防（守层者重算在上面，早于幻化，心魔战在那里跳过）
+	XTianqiMaSpar.setup_enemies(self)  # T880 马老师不会倒下
 	XTianqiEnemyLine.shadow_of(self, s)  # 天启篇敌人统一线（T607 E1）影子模式：开关默认关；开着也只读现行数值、出新旧对照与待判，不改敌人
 	for i in range(actors.size()):
 		_ids[actors[i]] = "actor:%d:%d" % [i, actors[i].actor_id]
@@ -4684,6 +4685,9 @@ func _regenerate(b: XBattler, logs: Array) -> void:
 ## MV：逃跑率在战斗开始时算一次（0.5×我方平均敏捷/敌方平均敏捷），每失败一次 +0.1。
 ## 逃跑失败在 OTB 下只消耗这名角色的本次行动（由画面层调用 act(u, null, null)）。
 func try_escape() -> bool:
+	if XTianqiMaSpar.running:  # T880 切磋随时可以收手，不掷随机数
+		escaped = true
+		return true
 	if XTianqiHorsemen.blocks_escape(self) or XTianqiDeathAlien.blocks_escape(self):  # 天启四骑士：死亡骑士战逃跑必定失败（没变身的当场变身骑士队长）；死亡线骑士队长异化在场同样
 		escaped = false
 		return false
