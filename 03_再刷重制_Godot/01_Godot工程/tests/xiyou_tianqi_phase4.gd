@@ -292,6 +292,8 @@ func _fabao() -> void:
 func _tune_d189() -> void:
 	var d287_was := XTianqiBase.TUNE_D287
 	XTianqiBase.TUNE_D287 = false  # T496/T502/T528：D287 叠在 D189/D200/D198 之上，本段只看 D189/D200/D198 各自层，D287 层由 xiyou_tianqi_skills p7_d287_table 管
+	var fold_was := XTianqiBase.STAT_FOLD
+	XTianqiBase.STAT_FOLD = false  # T870 叠在最上面，又调了流萤 10623；这几段只看各自的层，T870 由 xiyou_t870_stat_fold 管
 	var t644_was := XTianqiBase.TUNE_T644
 	XTianqiBase.TUNE_T644 = false  # T644：K-D 改型层叠在 D287 之后（9934、10151、10218、9995），本段同样只看下面几层，T644 层由 xiyou_tianqi_t644 管
 	var t643_was := XTianqiBase.TUNE_T643
@@ -375,6 +377,7 @@ func _tune_d189() -> void:
 	_check("tune_d198.cap_hits", XTianqiSkills.cap_hits({"coef": 12, "cap_hits": 9}) == 9.0 and XTianqiSkills.cap_hits({"coef": 12}) == 1.0)
 	XTianqiBase.TUNE_D209 = d209_was
 	XTianqiBase.TUNE_D287 = d287_was
+	XTianqiBase.STAT_FOLD = fold_was
 	XTianqiBase.TUNE_T644 = t644_was
 	XTianqiBase.TUNE_T643 = t643_was
 	XTianqiBase.TUNE_T645 = t645_was
