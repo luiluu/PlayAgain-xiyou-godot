@@ -687,8 +687,11 @@ func _draw_category_tag(t: Control, f: Font, x0: float, y: float, w: float, bott
 				XUiSkin.ds(t, f, Vector2(tx + cw, ty), str(rfit[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _fa(XUiSkin.TEXT_2, va))
 			var hx := pill_rect.end.x - pad_x - 5.0
 			var hfs := maxi(11, fs - 2)
-			var mark := "▴" if _cat_tip_open else "?"
-			XUiSkin.ds(t, f, Vector2(hx - 4.0, cy + hfs * 0.35), mark, HORIZONTAL_ALIGNMENT_LEFT, -1, hfs, _fa(Color(col, 0.78), va))
+			if _cat_tip_open:
+				var tri := PackedVector2Array([Vector2(hx, cy - 2.5), Vector2(hx + 3.8, cy + 2.3), Vector2(hx - 3.8, cy + 2.3)])
+				t.draw_colored_polygon(tri, _fa(Color(col, 0.85), va))
+			else:
+				XUiSkin.ds(t, f, Vector2(hx - 4.0, cy + hfs * 0.35), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, hfs, _fa(Color(col, 0.78), va))
 	y += pill_h + 2.0
 	if _cat_tip_open:
 		var tip_txt := str(category_tag.get("tip", ""))

@@ -64,6 +64,12 @@ func _skill(tag: String, s: XState, actor_id: int, skill_id: int, filter_cat := 
 	await _frames(3)
 
 
+func _set_lv(a: XActor, id: int, lv: int) -> void:
+	if not a.skill_ids.has(id):
+		a.skill_ids.append(id)
+	XSkillMastery._write(a, id, lv, 0.0)
+
+
 func _battle(tag: String, a: XActor) -> void:
 	XMessageBox.auto = true
 	var b := XBattleScene.new()
@@ -75,6 +81,12 @@ func _battle(tag: String, a: XActor) -> void:
 		await get_tree().process_frame
 	XMessageBox.auto = false
 	await _frames(30)
+	if b.cmd_win != null:
+		var mi := b.cmd_win.entries.find_custom(func(e): return str(e.get("text", "")) == "魔法")
+		if mi >= 0:
+			b.cmd_win.select(mi)
+		b.cmd_win.active = false
+		b.cmd_win.visible = false
 	XSkinBattle.help_open = true
 	var list: Array = b.logic.battle_skills(a).filter(func(x): return int(x.stypeId) == int(XDB.rec("Skills", 504).stypeId))
 	a.mp = float(a.mmp)
@@ -117,28 +129,30 @@ func _run() -> void:
 	XUiSkin.FORCE = true
 	XUiSkin.motion_override = XUiSkin.Motion.OFF
 	T.switches(true)
-	var lineup := [2, 31, 149, 181, 123, 153]
+	var lineup := [31, 2, 149, 123, 153]
 	for v in [["1280", 1280, 720, 0], ["phone", 2340, 1080, 1]]:
 		XUiSkin.touch_override = v[3]
 		await _win(v[1], v[2])
 		var s := T.state(30, lineup)
 		s.orb_seed = 893001
+		XTianqi._joining = true
+		s.add_actor(171)
+		XTianqi._joining = false
+		s.actor_max_level = 80
 		for m in s.members():
 			m.change_level_mv(80)
-		# 1. 普攻（181 芙空 11501 / 11518）
-		var a181 := s.actor(181)
-		a181.learn_skill(11501)
-		a181.learn_skill(11502)
-		a181.learn_skill(11503)
-		a181.learn_skill(11510)
-		a181.learn_skill(11511)
-		await _skill("%s_1_basic" % v[0], s, 181, 11501)
+		# 1. 普攻（171 伏黑甚尔 10216 游云 / 10217 万里锁 / 10219 天逆鉾，功法页含普攻/玄技/天技筛选）
+		var a171 := s.actor(171)
+		for sid in [10216, 10217, 10219, 10220, 10221]:
+			a171.learn_skill(sid)
+		await _skill("%s_1_basic" % v[0], s, 171, 10216)
 		# 2. 凡技 + 点击标签弹出短解释（2 绿司机 161 奥义·大绿帽术）
 		var a2 := s.actor(2)
-		T.learn(a2, 102, 10)
-		T.learn(a2, 161, 8)
-		T.learn(a2, 504, 10)
-		T.learn(a2, 313, 6)
+		a2.mastery_group.clear()
+		_set_lv(a2, 102, 10)
+		_set_lv(a2, 161, 8)
+		_set_lv(a2, 504, 10)
+		_set_lv(a2, 313, 6)
 		T.wear(a2, 3, 504)
 		await _skill("%s_2_fanji_tip" % v[0], s, 2, 161, "", true)
 		# 3. 玄技 + 筛选条选中「玄技」+ 13 级极限·绿光普照
