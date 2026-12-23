@@ -107,10 +107,11 @@
 - 专项 `xiyou_tianqi_weak_1c` 119 条，三个种子全过：触发、每回合上限、互斥、再次释放与反击不重复触发、存读档、换装卸下、本人倒下、战斗结束清空、总开关关掉逐位相同、西游档不生效
 - 全过的相关场景：determinism 310、tianqi_skills 257、tianqi_forced_b2 157、horsemen_battle 154、custom_damage 145、weak_affix 101、zhenhuo 97、affix_battle 91、weak_b2 60、forced_b1 51、weak_clear 46、otb 34、counter_guard 27、battle_forced_fast 16、formulas 7
 - **两条红不是本单引入的**：`weak_b1` 的 `kloss_kill_not_counted`、`weak_b2b` 的 `brand_latest_only`。我把 `modes/` 换回起点 2165a49c0 跑，红在同样两条；T858 交付单也记过。原因没查
-- zhenhuo、affix_battle、horsemen_battle、weak_b2、weak_clear 是调数之前跑的；调数之后代码只多了「赊刀最多欠 1 点」一处，这几个没重跑
+- 上面这些场景都是按调数后的代码跑的
 - 语法检查 0 问题；天启篇数据校验、发行空壳 check、工具回归全过
 - 截图 1280×720、1600×720：四种角标（真火、余气、缠意、欠杀气）都看过，不挡人。在 `00_项目管理/归档/交付截图/luiluu_t857/`
-- 没跑：云端全量（留合批）；`检查.sh --oracle`（合批时加跑，本单动了 `next_subject`、`can_use`、伤害乘区）；装备卡和图鉴的实际显示（等 T855）
+- 没跑云端：派单写明全量留合批，本机只跑了上面的专项和相关场景
+- 也没跑：`检查.sh --oracle`（合批时加跑，本单动了 `next_subject`、`can_use`、伤害乘区）；装备卡和图鉴的实际显示（等 T855）
 
 ## 动了的共用函数和开关
 
