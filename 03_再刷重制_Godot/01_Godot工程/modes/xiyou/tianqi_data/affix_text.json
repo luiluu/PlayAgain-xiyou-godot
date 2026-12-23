@@ -325,5 +325,14 @@
    "line": "八项属性 +{v}%",
    "detail": "全队最大生命、最大魔法、物攻、物防、魔攻、魔防、敏捷、幸运 +{v}%。"
   }
- ]
+ ],
+ "skill_level": {
+  "_note": "T873 技能等级词条（默认关）。{who} 角色名、{skill} 招名、{top} 最高等级。unlearned 只在显示时补，不写死进装备。",
+  "key": "skill_level",
+  "line": "{who}·{skill} 等级 +{v}",
+  "unlearned": "（学会后生效）",
+  "detail": "只认{who}的这一招：等级 +{v}，最高 {top} 级。没学会就先留着，学会那天算数；旁人穿着不顶用。",
+  "any_who": "队里某人",
+  "any_skill": "某一招"
+ }
 }

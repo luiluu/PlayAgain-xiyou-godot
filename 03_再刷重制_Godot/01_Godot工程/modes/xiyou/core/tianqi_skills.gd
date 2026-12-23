@@ -84,11 +84,11 @@ static func data() -> Dictionary:
 			return {}
 		XTextFix.expand_actor_refs(parsed)  # T568：{角色号} → actor_names.json 的名字；只在首次读表时做一次
 		_data = parsed
-		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645", "T783", "T771", "T838A", "T838B", "T863", "T865", "T870", "T870F", "T871"]:  # T191：D200 叠在 D189 之后；T192：D198；T204：D208、D209；T496：D287；T644：K-D 四处改型；T643：K-C 13 人落表；T645：K-E 辅助出伤档；T783：必中稀有化；T771：启封撤专武；T838A／B：复量收高／生命算伤，各自开关；T863：马宝国 3896；T865：实放和卡面对平；T870／T870F：副属性折算压系数（必须在 T865 后面）；T871：八人补强
-			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644, "T643": XTianqiBase.TUNE_T643, "T645": XTianqiBase.TUNE_T645, "T783": XTianqiBase.TUNE_T783, "T771": XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS, "T838A": XTianqiBase.TUNE_T838A, "T838B": XTianqiBase.TUNE_T838B, "T863": XTianqiBase.TUNE_T863, "T865": XTianqiBase.TUNE_T865, "T870": XTianqiBase.STAT_FOLD, "T870F": XTianqiBase.STAT_FOLD and XTianqiBase.TUNE_T870F, "T871": XTianqiBase.TUNE_T871}[key]:
+		for key in ["D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645", "T783", "T771", "T838A", "T838B", "T863", "T874", "T865", "T870", "T870F", "T871"]:  # T191：D200 叠在 D189 之后；T192：D198；T204：D208、D209；T496：D287；T644：K-D 四处改型；T643：K-C 13 人落表；T645：K-E 辅助出伤档；T783：必中稀有化；T771：启封撤专武；T838A／B：复量收高／生命算伤，各自开关；T863：马宝国 3896；T874：替换普攻的装备；T865：实放和卡面对平；T870：副属性折算压系数，T870F：祈求者连放（都要排在 T865 后）；T871：八人补强
+			if not {"D189": XTianqiBase.TUNE_D189, "D200": XTianqiBase.TUNE_D200, "D198": XTianqiBase.TUNE_D198, "D208": XTianqiBase.TUNE_D208, "D209": XTianqiBase.TUNE_D209, "D287": XTianqiBase.TUNE_D287, "T644": XTianqiBase.TUNE_T644, "T643": XTianqiBase.TUNE_T643, "T645": XTianqiBase.TUNE_T645, "T783": XTianqiBase.TUNE_T783, "T771": XTianqiWeaponRework.RETIRE_EXCLUSIVE_WEAPONS, "T838A": XTianqiBase.TUNE_T838A, "T838B": XTianqiBase.TUNE_T838B, "T863": XTianqiBase.TUNE_T863, "T874": XTianqiBase.TUNE_T874, "T865": XTianqiBase.TUNE_T865, "T870": XTianqiBase.STAT_FOLD, "T870F": XTianqiBase.STAT_FOLD and XTianqiBase.TUNE_T870F, "T871": XTianqiBase.TUNE_T871}[key]:
 				continue
 			var tune: Dictionary = _data.get("tune", {}).get(key, {})
-			for sec in ["skills", "actors", "gear"]:  # gear：T209＋D213 改百谷生卡面
+			for sec in ["skills", "actors", "gear", "attack_line"]:  # gear：T209＋D213 改百谷生卡面
 				for k in tune.get(sec, {}):
 					if str(k).begins_with("_"):
 						continue
@@ -785,7 +785,8 @@ static func rec_state(id: int, base: Dictionary) -> Dictionary:
 		var fold := XTianqiBase.fold_line({str(sp.dot.get("stat", "atk")): 1}, [], true)
 		if fold != "":
 			sp = sp.duplicate()
-			sp.state_note = str(sp.state_note) + "；" + fold
+			var sn0 := str(sp.state_note)
+			sp.state_note = sn0.replace("（最多", "（%s，最多" % fold) if sn0.contains("（最多") else sn0 + "；" + fold
 	if sp.has("state_note"):
 		var sn_re := RegEx.create_from_string("(?s)<StateNote>.*?</StateNote>")
 		if sp.get("state_note_append", true) and str(sp.state_note) != "" and sn_re.search(note) == null:  # T566：原记录没有 <StateNote> 的补一段，否则说明进不了运行时记录（默认补；写 state_note_append: false 才不补）

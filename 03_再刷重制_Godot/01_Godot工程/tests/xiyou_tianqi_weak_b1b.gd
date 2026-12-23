@@ -287,7 +287,7 @@ func _xue() -> void:
 	var foes: Array = lg.enemies
 	var logs := _act(lg, a, 689)
 	_check("xue_marks_all", XTianqiWeakMarks.list(lg, a, "w18").size() == 4 and XTianqiWeakAffix.badges(lg, foes[1]) == ["雪痕 3"], XTianqiWeakAffix.badges(lg, foes[1]))
-	_check("xue_no_follow", not logs.any(func(l): return l is Dictionary and l.get("type") == "action" and int(l.get("skill", {}).get("id", 0)) == 814) and _hits(logs, a) == 8, _hits(logs, a))  # 冰锥雨现行每个敌人两段（whole 默认一段＋target 一段）
+	_check("xue_no_follow", not logs.any(func(l): return l is Dictionary and l.get("type") == "action" and int(l.get("skill", {}).get("id", 0)) == 814) and _hits(logs, a) == 4, _hits(logs, a))  # 冰锥雨每个敌人一段（T865 收掉多打的那一段）
 	logs = _act(lg, a, 194, foes[0])
 	_check("xue_crush_segs", _hits(logs, a, foes[0]) == 1 + 4 and _hits(logs, a, foes[1]) == 1 and _hits(logs, a, foes[3]) == 1, [_hits(logs, a, foes[0]), _hits(logs, a, foes[1])])
 	_check("xue_only_main_crushed", not XTianqiWeakMarks.has(lg, a, "w18", foes[0]) and XTianqiWeakMarks.list(lg, a, "w18").size() == 3)

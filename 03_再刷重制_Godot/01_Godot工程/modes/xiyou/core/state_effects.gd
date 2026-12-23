@@ -340,7 +340,7 @@ static func run(phase: String, holder: XBattler, ctx := {}) -> float:
 		if XTianqiLedger.auditing(holder):
 			XTianqiLedger.audit_confirm(holder, rows, ctx)  # 总账守卫：确认阶段乘逐个认来源（只记不改数）
 	elif phase == "establish":
-		rows = XTianqiAttackLine.confirm_rows(rows)  # T862×T863：状态 1642 已迁到 establish，过滤同步跟上
+		rows = XTianqiAttackLine.confirm_rows(rows)  # T862×T863：状态 1642 改到 establish 结算，过滤跟着挂到这一步
 	for st in rows:
 		var next := ctx.duplicate()
 		next.execute = execute

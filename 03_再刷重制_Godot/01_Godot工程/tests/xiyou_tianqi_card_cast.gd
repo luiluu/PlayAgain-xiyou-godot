@@ -313,12 +313,12 @@ func _measure() -> Dictionary:
 const NUM := "(\\d+(?:\\.\\d+)?|[一二两俩双三四五六七八九十]+)"
 const CNUM := {"一": 1, "二": 2, "两": 2, "俩": 2, "双": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9}
 static var _seg := RegEx.create_from_string("(?<![第每最追加外共满前后到这一二两三四五六七八九十])" + NUM + "\\s*(?:段(?!数)|刀|剑|箭|拳|连击|连斩|次攻击)(?![式主])")
-static var _seg2 := RegEx.create_from_string("(?:连续攻击|攻击|分|随机攻击|随机释放)\\s*" + NUM + "\\s*次")
+static var _seg2 := RegEx.create_from_string("(?:连续攻击|攻击|分|随机攻击|随机释放)\\s*" + NUM + "\\s*次|连[抽撞打发]\\s*" + NUM + "\\s*[鞭下枚]")  # 后半：小明「连抽三鞭」「连撞五下」「连发四枚」
 static var _panel := RegEx.create_from_string("段数：(\\d+)")
 static var _pick := RegEx.create_from_string("随机(?:攻击|释放|斩击)?\\s*" + NUM + "\\s*(?:个(?:敌人|目标)|名敌人|次|段|箭|道)")
 static var _each := RegEx.create_from_string("(?:各|每次|每道)\\s*(?:斩)?" + NUM + "\\s*段")
 static var _others := RegEx.create_from_string("其他敌人各\\s*" + NUM + "\\s*段")
-static var _cond := RegEx.create_from_string("再释放|再放|追加|额外|另外|随后|之后|觉醒|习得|学会|学了|若|时|几率|概率|多[一两]段|每多|强化后|进阶|级起|时分|满|达到|\\+\\d段")
+static var _cond := RegEx.create_from_string("再释放|再放|追加|额外|另外|随后|之后|觉醒|习得|学会|学了|若|时|几率|概率|多[一两]段|每多|强化后|进阶|级起|时分|满(?!载)|达到|\\+\\d段")
 static var _plain := RegEx.create_from_string("平时")
 static var _paren := RegEx.create_from_string("（[^（）]*(?:级|学会|习得|概率|时|最多|强化|增至|之后)[^（）]*）")
 static var _target := RegEx.create_from_string("^(?:伤害属性.*?|.*\\s)?目标[：:](.*?)(?=命中[：:]|暴击[：:]|伤害[：:]|消耗[：:]|$)")
@@ -395,12 +395,12 @@ static func _read_clause(c: String, out: Dictionary) -> void:
 		c = c.replace(e.get_string(0), "")
 	for re in [_seg, _seg2]:
 		for m in re.search_all(c):
-			_put(out.segs, _n(m.get_string(1)))
+			_put(out.segs, _n(m.get_string(1) if m.get_string(1) != "" else m.get_string(2)))  # _seg2 有两种写法，数在第 1 或第 2 组
 
 
 const STAT_IDX := {"物理攻击": 2, "物攻": 2, "魔法攻击": 4, "魔攻": 4, "物理防御": 3, "物防": 3, "魔法防御": 5, "魔防": 5, "敏捷": 6, "幸运": 7, "生命上限": 0, "最大生命": 0, "魔法上限": 1, "最大MP": 1}
 const NAMES := "(?:物理攻击|物攻|魔法攻击|魔攻|物理防御|物防|魔法防御|魔防|敏捷|幸运|生命上限|最大生命|魔法上限|最大MP|双防|双攻)"
-static var _term := RegEx.create_from_string("(（?)(" + NAMES + "(?:[、＋]" + NAMES + ")*)(）?)\\s*(取高|各)?\\s*(?:×|的)?\\s*(\\d+(?:\\.\\d+)?)?\\s*(%|倍)?")
+static var _term := RegEx.create_from_string("(（?)(" + NAMES + "(?:[、＋]" + NAMES + ")*)(）?)(?:÷(\\d+))?\\s*(取高|各)?\\s*(?:×|的)?\\s*(\\d+(?:\\.\\d+)?)?\\s*(%|倍)?")
 
 
 ## 一句公式 → {v 按 params 算出来的数, k 倍率之和, head 公式前面的字}；没有公式 v 为 0
@@ -416,14 +416,16 @@ static func _formula(c: String, params: Array) -> Dictionary:
 		var idx := []
 		for n in names:
 			idx.append_array([3, 5] if n == "双防" else [2, 4] if n == "双攻" else [STAT_IDX[n]])
-		var k := m.get_string(5).to_float() if m.get_string(5) != "" else 1.0
-		if m.get_string(6) == "%":
+		var k := m.get_string(6).to_float() if m.get_string(6) != "" else 1.0
+		if m.get_string(7) == "%":
 			k /= 100.0
+		if m.get_string(4) != "":  # （物理攻击＋幸运）÷2×1
+			k /= m.get_string(4).to_float()
 		var vals := idx.map(func(x): return float(params[x]))
-		if m.get_string(4) == "取高":
+		if m.get_string(5) == "取高":
 			v += k * float(vals.max())
 			ks += k
-		elif m.get_string(4) == "各" or m.get_string(1) != "" or idx.size() == 1 or m.get_string(2).contains("、"):
+		elif m.get_string(5) == "各" or m.get_string(1) != "" or idx.size() == 1 or m.get_string(2).contains("、"):
 			v += k * float(vals.reduce(func(x, y): return x + y, 0.0))
 			ks += k * idx.size()
 		else:  # 物攻＋生命上限×2%：前面的按 1 倍
@@ -443,9 +445,24 @@ static var _sum := RegEx.create_from_string("合计\\s*" + NAMES + "?\\s*×?\\s*
 const REST_ON := {174: 10276}
 
 
+static var _fold := RegEx.create_from_string("(物攻、魔攻各|敏捷|幸运)先乘(\\d+(?:\\.\\d+)?)")
+
+
+## 卡面「折算：」行（T870）：点名的属性先乘上写的倍数，后面的公式再按它算
+static func _folded(card: Array, params: Array) -> Array:
+	var out := params.duplicate()
+	for row in card:
+		if str(row).begins_with("折算："):
+			for m in _fold.search_all(str(row)):
+				for i in {"物攻、魔攻各": [2, 4], "敏捷": [6], "幸运": [7]}[m.get_string(1)]:
+					out[i] = float(params[i]) * m.get_string(2).to_float()
+	return out
+
+
 ## 卡面伤害行 → {v 按 params 算出来的一段（或合计）数, total 写的是不是合计, rest 其他目标的一段是 v 的几倍, sums [[写的合计, 每段倍率]]}；读不出为空
 static func read_damage(card: Array, params: Array, actor := 0) -> Dictionary:
 	var out := {}
+	params = _folded(card, params)
 	for i in range(1, card.size()):
 		var ln := str(card[i]).replace("（满级；1 级一半）", "")
 		if not (ln.begins_with("伤害：") or (ln.begins_with("效果") and RegEx.create_from_string("造成" + NAMES).search(ln) != null)):
@@ -486,6 +503,9 @@ static func read_damage(card: Array, params: Array, actor := 0) -> Dictionary:
 		var cut := RegEx.create_from_string("每段按([\\d.]+)%算").search(str(row))
 		if cut != null:
 			out.v *= cut.get_string(1).to_float() / 100.0
+		var more := RegEx.create_from_string("每段伤害额外附带其([\\d.]+)%").search(str(row))  # 小明 取死之道
+		if more != null:
+			out.v *= 1.0 + more.get_string(1).to_float() / 100.0
 	return out
 
 

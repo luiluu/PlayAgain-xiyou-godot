@@ -1414,6 +1414,8 @@ def skill_rework_rules(table: dict) -> list:
                 seen += group
         if len(seen) != len(set(seen)):
             bad.append('attack_line/replace 同一个技能号写了两处：%r' % sorted(x for x in set(seen) if seen.count(x) > 1))
+        if not all(pos(x, 99999) for x in al.get('one_share', [])) or not set(al.get('one_share', [])) <= set(seen):
+            bad.append('attack_line/one_share（T874 一次只给一份的替换普攻）要技能号列表，且都登记在 replace 里：%r' % al.get('one_share'))
         for aid, row in al.get('actors', {}).items():
             if not aid.isdigit() or set(row) - {'extra_pct', 'warm_pct', 'mastery_cap'} or not all(pos(v, 200 if k == 'mastery_cap' else 100) for k, v in row.items()):
                 bad.append('attack_line/actors/%s 只能写 extra_pct、warm_pct（1～100）、mastery_cap（1～200）整数：%r' % (aid, row))
@@ -1463,7 +1465,7 @@ def _attack1_shape(aid, a1) -> list:
     return bad
 
 
-TUNE_KEYS = ('D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T643', 'T645', 'T783', 'T771', 'T863', 'T865', 'T870', 'T870F', 'T871')  # 同 XTianqiSkills.data()：按这个顺序叠（T192 加 D198；T204 加 D208、D209；T496 加 D287；T644 加 K-D 改型；T643 加 K-C 13 人落表；T645 加 K-E 辅助出伤档；T783 加必中稀有化；T771 加启封撤专武；T865 加实放和卡面对平；T838A／T838B 还没加进来，加了有 7 项小数不过，等定）
+TUNE_KEYS = ('D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T643', 'T645', 'T783', 'T771', 'T863', 'T874', 'T865', 'T870', 'T870F', 'T871')  # 同 XTianqiSkills.data()：按这个顺序叠（T192 加 D198；T204 加 D208、D209；T496 加 D287；T644 加 K-D 改型；T643 加 K-C 13 人落表；T645 加 K-E 辅助出伤档；T783 加必中稀有化；T771 加启封撤专武；T874 加替换普攻的装备；T865 加实放和卡面对平；T870、T870F 加副属性折算和祈求者连放；T838A／T838B 还没加进来，加了有 7 项小数不过，等定）
 
 
 def tune_merge(base: dict, patch: dict) -> dict:
@@ -1486,7 +1488,7 @@ def apply_skill_tune(table: dict) -> dict:
     out = copy.deepcopy(table)
     for key in TUNE_KEYS:
         tune = table.get('tune', {}).get(key, {})
-        for sec in ('skills', 'actors', 'gear'):  # gear：T209＋D213 改百谷生卡面
+        for sec in ('skills', 'actors', 'gear', 'attack_line'):  # attack_line：T874；gear：T209＋D213 改百谷生卡面
             for k, v in tune.get(sec, {}).items():
                 if str(k).startswith('_'):
                     continue
@@ -2538,6 +2540,51 @@ def affix_slot_rules(table: dict, drop: dict = None, gear: dict = None) -> list:
 
 def check_affix_slots(_args) -> bool:
     return _run_table('affix_table.json', lambda t: affix_slot_rules(t, _qiyin_load('drop'), _qiyin_load('gear')))
+
+
+def skill_level_rules(table: dict, text: dict = None, groups: dict = None) -> list:
+    """affix_table.skill_level（T873 技能等级词条，XTianqiSkillAffix 读）：层几率只多不少且留得出基础层、权重与计价范围、文字占位；
+    给了 skill_groups 就查常驻规矩：渡鸦不涨级的招、宿傩借源的招不许当成能掷的招。"""
+    bad, check = _checker()
+    c = table.get('skill_level', {})
+    a = c.get('affix', {})
+    check('skill_level.affix 键、层、部位', a.get('key') == 'skill_level' and a.get('layer') == 'special'
+          and sorted(a.get('slots', [])) == ['necklace', 'offhand', 'ring', 'weapon'], a)
+    check('skill_level 固定 +1、三阶起、史诗起', a.get('fixed') is True and a.get('values') == [1] and a.get('min_tier') == 3 and a.get('min_quality') == 'shishi', a)
+    check('skill_level.weight 是正数', _is_num(a.get('weight')) and a['weight'] > 0, a.get('weight'))
+    check('skill_level 不进 affixes（别处掷不到）', all(x.get('key') != 'skill_level' for x in table.get('affixes', [])))
+    odds = table.get('layer_odds', {})
+    so = c.get('special_odds', {})
+    check('special_odds 只有兵器、饰品', sorted(so) == ['bingqi', 'shipin'], sorted(so))
+    for g, row in so.items():
+        check('special_odds.%s 难度齐' % g, sorted(row) == sorted(odds), sorted(row))
+        for k, v in row.items():
+            o = odds.get(k, {})
+            check('special_odds.%s.%s 在原特效几率以上、留得出基础层' % (g, k),
+                  _is_num(v) and o.get('special', 1) <= v and v + o.get('legendary', 0) < 1, v)
+    check('seats 是 5（出战 4＋助力位 1）', c.get('seats') == 5, c.get('seats'))
+    check('max_level 是 13（D497）', c.get('max_level') == 13, c.get('max_level'))
+    check('main_weight 是正整数', _is_int(c.get('main_weight')) and c['main_weight'] >= 1, c.get('main_weight'))
+    check('price_tier 是阶', c.get('price_tier') in [t.get('tier') for t in table.get('tiers', [])], c.get('price_tier'))
+    check('price_mult_cap 是正数', _is_num(c.get('price_mult_cap')) and c['price_mult_cap'] > 0, c.get('price_mult_cap'))
+    if text is not None:
+        e = text.get('skill_level', {})
+        check('affix_text.skill_level 行里有人、招、数', all(x in e.get('line', '') for x in ('{who}', '{skill}', '{v}')), e.get('line'))
+        check('affix_text.skill_level 说明和没学会的话', bool(e.get('detail')) and bool(e.get('unlearned')))
+    if groups is not None:
+        types = {g['type'] for x in groups.get('actors', {}).values() for g in x['groups']}
+        check('main_types 都在归并表的类别里', c.get('main_types') and set(c['main_types']) <= types | {'普攻'}, c.get('main_types'))
+        for aid, x in groups.get('actors', {}).items():
+            for g in x['groups']:
+                if 10127 <= g['root'] <= 10139:
+                    check('渡鸦不涨级的招不进归并表', False, g['root'])
+                if aid == '172' and g['root'] in (10233, 10234, 10235, 10236, 10237, 10238):
+                    check('宿傩借源的招要标 source', bool(g.get('source')), g['root'])
+    return bad
+
+
+def check_skill_level(_args) -> bool:
+    return _run_table('affix_table.json', lambda t: skill_level_rules(t, _load_opt('affix_text.json'), _load_opt('skill_groups.json')))
 
 
 def check_reforge(_args) -> bool:
@@ -5065,6 +5112,12 @@ def breaker_weapons_rules(t: dict, db_dir: Path = None) -> list:
         for m in blk.get('items', []):
             ok_item = _is_int(m.get('id')) and m['id'] in item_ids and _is_int(m.get('count')) and m['count'] > 0
             check('%s.items 物品号与数量有效' % sec, ok_item, str(m))
+    rf = t.get('refine')  # T874 旧兵精铸（XTianqiBreaker.refine）
+    if rf is not None:
+        check('refine 的 min_floor、level、quality 是正整数，gold 非负', all(_is_int(rf.get(k)) and rf[k] > 0 for k in ('min_floor', 'level', 'quality')) and _is_int(rf.get('gold')) and rf['gold'] >= 0, str(rf))
+        check('refine.prefix 非空', isinstance(rf.get('prefix'), str) and bool(rf['prefix']))
+        check('refine.weapons 是武器号', bool(rf.get('weapons')) and all(_is_int(x) and x in _db_ids('Weapons.json', db_dir) for x in rf.get('weapons', [])), str(rf.get('weapons')))
+        check('refine.items 物品号与数量有效', bool(rf.get('items')) and all(m.get('id') in item_ids and _is_int(m.get('count')) and m['count'] > 0 for m in rf.get('items', [])), str(rf.get('items')))
     weapons_db = json.loads(((db_dir or DB_DIR) / 'Weapons.json').read_text(encoding='utf-8'))
     db_names = {w['name'] for w in weapons_db if isinstance(w, dict) and w.get('name')}
     qy_path = DATA_DIR / 'qiyin_gear.json'
@@ -7275,6 +7328,7 @@ CHECKS = [
     ('affix_text', lambda args: check_affix_text(args.affix_text)),
     ('rewards', check_rewards),
     ('affix_slots', check_affix_slots),
+    ('skill_level', check_skill_level),
     ('qiyin_gear', lambda _args: check_qiyin('gear')),
     ('qiyin_drop', lambda _args: check_qiyin('drop')),
     ('qiyin_dragon', lambda _args: check_qiyin('dragon')),

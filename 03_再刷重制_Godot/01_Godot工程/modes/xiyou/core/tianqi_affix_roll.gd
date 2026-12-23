@@ -329,7 +329,7 @@ static func apply(item: Dictionary, s: XState, rng := Callable()) -> void:
 	var slot := slot_key(item)
 	if slot == "":
 		return
-	var list := roll(item, slot, _difficulty(s), rng)
+	var list := roll(item, slot, _difficulty(s), rng, 0, s)
 	if list.is_empty():
 		return
 	set_affixes(item, list)
@@ -387,7 +387,7 @@ static func set_affixes(item: Dictionary, list: Array) -> void:
 	item["tianqi_affixes"] = list
 	var lines := PackedStringArray()
 	for a in list:
-		var t := XTianqiAffixText.entry_line(a, int(a.tier))
+		var t := XTianqiAffixText.entry_line(a, int(a.tier), false)
 		if t != "":
 			lines.append(t)
 	var d := str(item.tianqi_desc_base)
@@ -440,7 +440,7 @@ static func _difficulty(s: XState) -> String:
 
 
 ## 掷一件的词条（纯逻辑）：[{key, tier, grade, extra}]；tier_override > 0 时按指定阶位（天衣开工按 max(req_level, 云裳等级) 定阶）
-static func roll(item: Dictionary, slot: String, difficulty: String, rng: Callable, tier_override := 0) -> Array:
+static func roll(item: Dictionary, slot: String, difficulty: String, rng: Callable, tier_override := 0, s: XState = null) -> Array:
 	var group := T.slot_group(slot)
 	var q := quality_key(item)
 	var n := T.slot_count(q)
@@ -451,6 +451,7 @@ static func roll(item: Dictionary, slot: String, difficulty: String, rng: Callab
 	var odds := T.layer_odds(difficulty)
 	if odds.is_empty():
 		odds = T.layer_odds("jianxian")
+	odds = XTianqiSkillAffix.odds(s, difficulty, group, tier, odds)  # 技能等级词条（T873，默认关）
 	var picked := []
 	var count := {}
 	var out := []
@@ -471,26 +472,33 @@ static func roll(item: Dictionary, slot: String, difficulty: String, rng: Callab
 				layer = k
 				break
 		var key := ""
+		var cands := []
 		for k in T.layer_tries(layer, odds):
 			if not allowed.has(k):
 				continue
 			var cap := T.per_item_max(k, q)
 			if cap >= 0 and int(count.get(k, 0)) >= cap:
 				continue
-			key = _pick(T.candidates(k, group).filter(func(a):
-				return not picked.has(a) and T.available_for(a, tier, slot, q) and (not forbid_action_rare or not T.is_action_rare(a))), rng)
+			cands = T.candidates(k, group).filter(func(a):
+				return not picked.has(a) and T.available_for(a, tier, slot, q) and (not forbid_action_rare or not T.is_action_rare(a)))
+			if not picked.has(XTianqiSkillAffix.KEY):
+				cands = XTianqiSkillAffix.extend(cands, s, k, tier, slot, q)
+			key = _pick(cands, rng)
 			if key != "":
 				count[k] = int(count.get(k, 0)) + 1
 				break
 		if key == "":
 			continue
-		picked.append(key)
-		out.append(_entry(key, tier, q, rng))
+		var e := XTianqiSkillAffix.make(key, cands, tier, q, rng, s)
+		if e.is_empty():
+			continue
+		picked.append(str(e.key))
+		out.append(e)
 	return out
 
 
 ## 把一件已有的词条 list 补到这个品质的条数（T773 破印兵器升阶）：按难度的层几率掷层，不和已有的同名，不超每件层上限。就地改 list，返回新补的
-static func fill(item: Dictionary, list: Array, difficulty: String, rng: Callable) -> Array:
+static func fill(item: Dictionary, list: Array, difficulty: String, rng: Callable, s: XState = null) -> Array:
 	var q := quality_key(item)
 	var slot := slot_key(item)
 	var group := T.slot_group(slot)
@@ -498,6 +506,7 @@ static func fill(item: Dictionary, list: Array, difficulty: String, rng: Callabl
 	var odds := T.layer_odds(difficulty)
 	if odds.is_empty():
 		odds = T.layer_odds("jianxian")
+	odds = XTianqiSkillAffix.odds(s, difficulty, group, tier, odds)
 	var added := []
 	while list.size() < T.slot_count(q):
 		var r := float(rng.call())
@@ -509,17 +518,23 @@ static func fill(item: Dictionary, list: Array, difficulty: String, rng: Callabl
 				layer = k
 				break
 		var key := ""
+		var cands := []
 		for k in T.layer_tries(layer, odds):
 			var cap := T.per_item_max(k, q)
 			if not T.quality_layers(q).has(k) or cap >= 0 and list.filter(func(a): return str(T.affix(str(a.key)).get("layer", "")) == k).size() >= cap:
 				continue
-			key = _pick(T.candidates(k, group).filter(func(a):
-				return T.available_for(a, tier, slot, q) and (not forbid_action_rare or not T.is_action_rare(a)) and not list.any(func(x): return str(x.key) == a)), rng)
+			cands = T.candidates(k, group).filter(func(a):
+				return T.available_for(a, tier, slot, q) and (not forbid_action_rare or not T.is_action_rare(a)) and not list.any(func(x): return str(x.key) == a))
+			if not list.any(func(x): return XTianqiSkillAffix.is_entry(x)):
+				cands = XTianqiSkillAffix.extend(cands, s, k, tier, slot, q)
+			key = _pick(cands, rng)
 			if key != "":
 				break
 		if key == "":
 			break
-		var e := _entry(key, tier, q, rng)
+		var e := XTianqiSkillAffix.make(key, cands, tier, q, rng, s)
+		if e.is_empty():
+			break
 		list.append(e)
 		added.append(e)
 	return added

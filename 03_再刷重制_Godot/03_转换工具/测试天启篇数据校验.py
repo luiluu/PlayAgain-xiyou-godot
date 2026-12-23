@@ -125,6 +125,38 @@ class AffixSlotRules(unittest.TestCase):
         self.bad('true_rest')
 
 
+class SkillLevelRules(unittest.TestCase):
+    """T873 技能等级词条"""
+
+    def setUp(self):
+        d = chk.DATA_DIR
+        self.t, self.x, self.g = (json.loads((d / n).read_text(encoding='utf-8')) for n in ('affix_table.json', 'affix_text.json', 'skill_groups.json'))
+
+    def bad(self, text):
+        out = chk.skill_level_rules(self.t, self.x, self.g)
+        self.assertTrue(any(text in x for x in out), out)
+
+    def test_ok(self):
+        self.assertEqual(chk.skill_level_rules(self.t, self.x, self.g), [])
+
+    def test_odds(self):
+        self.t['skill_level']['special_odds']['bingqi']['zhengdao'] = 0.9
+        self.bad('留得出基础层')
+
+    def test_entrance(self):
+        self.t['affixes'].append(self.t['skill_level']['affix'])
+        self.bad('不进 affixes')
+
+    def test_raven(self):
+        self.g['actors']['167']['groups'].append({'root': 10127, 'type': '功能'})
+        self.bad('渡鸦')
+
+    def test_sukuna(self):
+        for g in self.g['actors']['172']['groups']:
+            g.pop('source', None)
+        self.bad('宿傩')
+
+
 class GuardianPhase4Rules(unittest.TestCase):
     def test_ok_and_absent(self):
         self.assertEqual(chk.guardian_phase4_rules(None), [])
