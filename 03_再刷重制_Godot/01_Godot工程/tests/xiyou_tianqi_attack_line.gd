@@ -686,13 +686,16 @@ func _sources() -> void:
 
 ## 符文破晓：替换过的普攻压成每个敌人一段、1 倍（物攻魔攻取高）再 ×60%；1 号普攻不变
 func _dawn() -> void:
+	var made := []
 	var run := func(on: bool, atk: int, id: int = _weak()[0]) -> Array:
 		var s := _state(id)
 		XState.current = s
 		var a: XActor = s.actor(id)
 		L.DAWN_ONE = on
 		_dress(s, a, "", ["lianji"])
-		var w := XGear.create("weapon", 9, s)
+		if made.is_empty():  # 属性是随机掷的，几场共用一把
+			made.append(XGear.create("weapon", 9, s))
+		var w: Dictionary = made[0].duplicate(true)
 		w["runewords"] = [15]
 		w["runewordName"] = "破晓"
 		w["_rw_clean"] = true
@@ -703,7 +706,7 @@ func _dawn() -> void:
 		a.refresh_passive()
 		a.param_mark_dirty()
 		var lg := _fight(s, 91)
-		var hits := _hits(lg, a, lg.act(a, a.attack_skill(), lg.enemies[0]))
+		var hits := _hits(lg, a, lg.act(a, a.attack_skill(), lg.enemies[0]), a.attack_skill_id())  # 只数普攻，不数随后追加的别的招
 		var used := a.attack_skill_id()
 		if atk > 0:
 			a.forget_skill(atk)
