@@ -399,7 +399,7 @@ BATCH2_HEAL_4442 = {
 BATCH2_WHIP_2602 = {
     'name': '攻击', 'kind': '普攻', 'tp': 0, 'mp': 0, 'damage': {'stats': {}, 'coef': 0, 'flat': 100},
     'critical': False, 'variance': 0, 'element': 0, 'seq': [{'op': 'drop_if'}, {'op': 'clear_effect_args'}],
-    'desc': ['效果：普通攻击变为对一名队友造成 100 点真实伤害；命中时附加「狂热斗志」，命中时附加「破阵——特殊魅惑」，必定命中'],
+    'desc': ['效果：普通攻击变为对一名队友造成 100 点真实伤害；命中时附加「狂热斗志」，命中时附加「破阵——特殊魅惑」（5次行动），必定命中'],
     '_note': f'{TAG} 装备招批 2（R2 P2-6）：传承:凌厉长鞭打队友，原卡 100 点真实伤害 → 固定 100（不暴击、无波动、无属性），不按普攻 1.0'}
 STAT_KEYS = ('atk', 'mat', 'agi', 'luk', 'def', 'mdf')
 STAT_NAME.update({'luk': '幸运', 'def': '物理防御', 'mdf': '魔法防御'})

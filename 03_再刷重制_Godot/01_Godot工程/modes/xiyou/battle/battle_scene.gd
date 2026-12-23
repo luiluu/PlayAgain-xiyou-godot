@@ -890,6 +890,7 @@ func _build_ui(vs: Vector2) -> void:
 	# 天启篇弱者专属词条：头顶文字角标（蓄雷格数、传球库存…，只写状态不写词条名；模块不在天启篇档时不建）
 	tianqi_weak_badges = XTianqiWeakBadges.make(logic, func(): return sprites)
 	if tianqi_weak_badges != null:
+		tianqi_weak_badges.blockers = record_window_rects  # T855：不压指令环
 		fx.add_child(tianqi_weak_badges)
 	# 天启篇烙印的灼痕槽（XTianqiSearBar）：右侧状态栏生命条下面一条细槽；烙印关着、不在天启篇战斗里不画
 	tianqi_sear_bar = XTianqiSearBar.make(logic, func(): return status_rows)

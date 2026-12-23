@@ -120,6 +120,7 @@ static func content(obj: Dictionary, kind := "", skill_copy := false, width := -
 		rows.append_array(XTianqiSkillText.card_rows(cost_actor, obj))  # T886：技能等级一节（天启篇、等级重做开着、正看着某个人的技能时才有）
 		rows.append_array(XTianqiOrbSets.card_rows(obj, scene_actor))  # T764：宝珠共鸣说明卡显示当前生效套名与效果（西游档／关开关为空）
 		rows.append_array(XTianqiJinranText.card_rows(obj))  # T603：本命法宝的品阶和器灵词条（西游档／关开关为空）
+		rows.append_array(XTianqiWeakCard.card_rows(obj))  # T855：弱者专属词条，放最后（西游档／条目关着为空）
 	return rows
 
 
@@ -143,7 +144,7 @@ static func detail_rows(obj: Dictionary, width: float) -> Array:
 	if kind == "weapon" or kind == "armor":
 		for r in rows:
 			r[0] = gear_text(str(r[0]))
-	return panel_view(obj, rows, width) + XTianqiGemPower.detail_rows(obj) + XTianqiOrbSets.card_rows(obj, scene_actor) + XTianqiJinranText.card_rows(obj)  # T164 光耀度；T603 本命品阶词条；T764 宝珠共鸣（西游档／关开关为空）
+	return panel_view(obj, rows, width) + XTianqiGemPower.detail_rows(obj) + XTianqiOrbSets.card_rows(obj, scene_actor) + XTianqiJinranText.card_rows(obj) + XTianqiWeakCard.card_rows(obj)  # T164 光耀度；T603 本命品阶词条；T764 宝珠共鸣；T855 弱者专属（放最后）（西游档／关开关为空）
 
 
 ## 装备说明的改写视图链（_content 在拆出单件套 note_view 之前依次套的这几层；note_view 也拿它改写成员原件备注再比对）
@@ -168,6 +169,7 @@ static func _content(obj: Dictionary, kind := "", skill_copy := false, power := 
 	obj = XTianqiSuitFixed.note_view(obj, gear_note_views)
 	obj = XTianqiSuits.signature_note_view(obj, gear_note_views)  # T778（2D 十二套招牌套）：替换原版旧套装备注为正式简练文案（西游档／关开关原样）
 	obj = XXmasRewards.suit_note_view(obj)  # T800 R1：圣诞老人套装 2／4／6 件效果（掉落效果不在套装表里；启封档、非套装件原样）
+	obj = XTianqiCardFix.gear_view(obj)  # T865：等级需求按实际、套装名用正式名（西游档／关开关原样）
 	obj = XThreeGrowth.view(obj)  # 三法宝成长 R.syncItem：法宝说明条目（relicLines）、名字、说明
 	obj = XLiuyingHelp.view(obj)  # 流萤 Sprite_ItemHelp.setItem 包装：10622／10623 说明按流萤当前进阶重写（L.refreshText）
 	if kind == "":
@@ -1901,9 +1903,14 @@ static func section_tags(rows: Array, obj := {}) -> Array:
 	var gaps := rows.any(func(r): return r is Array and _gap_row(r))
 	var block := 0
 	var out := []
+	var weak := false
 	for i in rows.size():
 		var r: Array = rows[i]
 		var raw := str(r[0])
+		weak = weak or (gear and i > 0 and XTianqiWeakCard.is_head(raw))
+		if weak:   # T855：弱者专属词条是卡尾连着的几行，整段进「词条」，不逐句猜
+			out.append("affix")
+			continue
 		var t := _js_trim(esc.sub(raw, "", true))
 		var tag := ""
 		if _gap_row(r):

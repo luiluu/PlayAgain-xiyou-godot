@@ -81,7 +81,9 @@ func _build() -> void:
 	match tab:
 		0:
 			if not item.is_empty():
+				XTianqiWeakCard.viewer = actor   # T855：专属词条按正在看的角色判断变灰
 				_rows = XSkinTemplatePage.help_rows(XHelpCard.detail_rows(absorb_view(item), 300.0))
+				XTianqiWeakCard.viewer = null
 				XTianqiSkinShow.dress_detail_rows(item, _rows)  # T827（D460）：天衣随机词条着色行
 				XTianqiSkillText.dim_rows(actor, item, _rows)  # T886：对这个人不起作用的技能等级词条变灰
 				var crowd := "" if compare else XTianqiSuits.note(actor, item)  # 天启篇一人最多两套（T513）
