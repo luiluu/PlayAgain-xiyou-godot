@@ -223,7 +223,7 @@ func _w19() -> void:
 	_check("w19_fire_longer", int(e[0].state_turns.get(21, 0)) == base[21] + 1, [base, e[0].state_turns])
 	l = _act(lg, a, 6929, e[0])
 	var r := _rows(l, a, 4846)
-	_check("w19_act2_ice", _idx(lg, r) == [0, 1, 2] and r.map(func(x): return roundi(_coef(a, x, "mat") * 100)) == [180, 165, 165], [_idx(lg, r), r.map(func(x): return _coef(a, x, "mat"))])
+	_check("w19_act2_ice", _idx(lg, r) == [0, 1, 2] and r.map(func(x): return roundi(_coef(a, x, "mat") * 100)) == [240, 220, 220], [_idx(lg, r), r.map(func(x): return _coef(a, x, "mat"))])
 	_check("w19_ice_longer", e.all(func(x): return int(x.state_turns.get(26, 0)) == base[26] + 1), e.map(func(x): return x.state_turns))
 	_check("w19_badge_elec", _badge(lg, a) == "下一幕 电", _badge(lg, a))
 	l = _act(lg, a, 6929, e[0])
@@ -253,7 +253,7 @@ func _w19() -> void:
 	_stock(lg, a, "w19").act = 1
 	_learn2(a, [4848])
 	r = _rows(_act(lg, a, 6929, e[0]), a, 4846)
-	_check("w19_4848_total", r.size() == 9 and roundi(_coef(a, r[0], "mat") * 100) == 65, [r.size(), _coef(a, r[0], "mat")])
+	_check("w19_4848_total", r.size() == 9 and roundi(_coef(a, r[0], "mat") * 100) == 87, [r.size(), _coef(a, r[0], "mat")])
 	# 专业魔术师（6925）：不变招，整条不生效
 	_learn2(a, [6925])
 	_check("w19_6925_off", not B.wears(lg, a, "w19") and _badge(lg, a) == "")
