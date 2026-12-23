@@ -252,6 +252,17 @@ func _test_ranshuang(s: XState) -> void:
 	a.read_touch()
 
 
+var _duel_hits := 0
+var _duel_applied := 0
+
+
+## execute 要认 repeats、successRate，_stub 没写（缺了一下都不打）
+func _strike(id: int, elem: int, formula: String) -> Dictionary:
+	var sk := _stub(id, elem, formula)
+	sk.merge({"repeats": 1, "successRate": 100, "speed": 0, "occasion": 1, "animationId": 0, "tpGain": 0})
+	return sk
+
+
 ## 同种子打一轮首领，导出血量、状态、两条随机流
 func _duel(s: XState, on: bool, resist: float) -> String:
 	XTianqiElements.reload_table()
@@ -267,18 +278,23 @@ func _duel(s: XState, on: bool, resist: float) -> String:
 	var b: XEnemy = lg.enemies[0]
 	b.recover_all()
 	var log := []
+	_duel_hits = 0
 	for i in 40:
 		var elem: int = ELEMS[i % ELEMS.size()]
 		b.hp = b.mhp
 		a.hp = a.mhp
-		lg.execute(a, _stub(98960, elem, "3000"), b)
-		lg.execute(b, _stub(98961, elem, "50"), a)
+		lg.execute(a, _strike(98960, elem, "3000"), b)
+		lg.execute(b, _strike(98961, elem, "50"), a)
+		_duel_hits += int(b.hp < b.mhp) + int(a.hp < a.mhp)
 		log.append([b.hp, a.hp, b.state_ids.duplicate(), a.state_ids.duplicate(), b.state_turns.duplicate(), a.state_turns.duplicate()])
 		lg.turn += 1
 		E.end_turn(lg)
 		for t in [a, b]:
 			if i % 3 == 2:
 				_clean(lg, t)
+	_duel_applied = 0
+	for k in E.stats(lg):
+		_duel_applied += int(E.stats(lg)[k].applied)
 	var out := JSON.stringify([log, lg.random.rule.snapshot(), E._fx(lg).stream.snapshot()])
 	E.finish(lg)
 	return out
@@ -288,7 +304,8 @@ func _test_switch_same_seed(s: XState) -> void:
 	_natures({})
 	_actor_natures({})
 	var off := _duel(s, false, 0.67)
-	print("OFF_SHA=", off.sha256_text())  # 跟改前的底同一场对：见交付单
+	print("OFF_SHA=", off.sha256_text(), " hits=", _duel_hits, " applied=", _duel_applied)  # 跟改前的底同一场对：见交付单
+	_check("duel_not_vacuous", _duel_hits >= 40 and _duel_applied > 0, [_duel_hits, _duel_applied])
 	_check("switch_off_repeatable", off == _duel(s, false, 0.67))
 	_check("switch_on_differs", _duel(s, false, 0.2) != _duel(s, true, 0.2))
 	XTianqiElements.EFFECT_RESIST = false

@@ -131,8 +131,12 @@ func _run() -> void:
 	_test_holy_real_db()
 	_test_r2_table_and_shield()
 	_test_b2_enemy_to_actor_and_nature()
+	XTianqiElements.EFFECT_RESIST = false  # T891：这组夹具按韧性、停手次数卡几率，受试角色自带 10% 抗性会搅进来；抗性另由 xiyou_tianqi_elem_resist 验
 	_test_b2_actor_judgment_and_slots()
+	XTianqiElements.EFFECT_RESIST = true
+	XTianqiElements.EFFECT_RESIST = false  # T891：这组夹具按韧性、停手次数卡几率，受试角色自带 10% 抗性会搅进来；抗性另由 xiyou_tianqi_elem_resist 验
 	_test_b2_enemy_budgets_and_holy()
+	XTianqiElements.EFFECT_RESIST = true
 	_test_b2_higher_no_expand_and_guard()
 	_test_stream_and_switch()
 	_test_t482_ui()
