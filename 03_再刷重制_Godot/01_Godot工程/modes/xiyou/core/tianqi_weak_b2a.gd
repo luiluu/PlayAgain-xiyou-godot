@@ -19,7 +19,7 @@ extends RefCounted
 ##   不超过物攻×cap，不再吃暴击和加伤。
 ## w66：电球术打中、还有别的敌人 → 本招每段 ball_pct% 且没有「神雷落九天」的加成，收尾时传给另外至多 arcs 名（正麻痹的优先），传到的有人麻痹再弹回一段。
 ## w90：莫名剑法三段依次 els 的属性，打中留「三色剑意」；带着它放光暗交织改成三段各承一色。只换招式本身的属性（不算转属），仍打物防。
-## w91：两条龙在 within 回合内先后放：后一条主目标 main_pct%、其余 side_pct%；水龙后到，主目标的冰冷换成 −20% 那一档，回合照原来的。
+## w91：两条龙在 within 回合内先后放：后一条主目标 main_pct%、其余 side_pct%；水龙后到，主目标的冰冷换成 −20% 那一档，回合照原来的，首领身上至少 cold_boss 回合。
 
 const KEYS := {6: "w6", 19: "w19", 30: "w30", 55: "w55", 66: "w66", 90: "w90", 91: "w91"}
 const FORM := "b2a"  # _tq_weak 里记是谁的形态
@@ -520,6 +520,8 @@ class You:
 			return []
 		var had: int = int(t.state_turns.get(to, 0)) if t.is_state_affected(to) else 0
 		var n := maxi(had, int(t.state_turns.get(from, 0)))
+		if t is XEnemy and t.boss_difficulty_boss:
+			n = maxi(n, XTianqiWeakB2A.pi("w91", "cold_boss"))  # 首领减半后只剩 1 回合等于没用，合流的这一下也留 2 回合（同致残的记号）
 		logic._state_add(t, to)
 		if not t.is_state_affected(to):
 			return []  # 这一档免疫：留着原来的

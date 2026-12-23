@@ -312,7 +312,7 @@
         "每对龙只合流一次，之后重新计。",
         "施展其他招式不会打断。"
       ],
-      "_note": "v0.6 第七节 91（T882）：7472／7473 放过一条，within 回合内主动放另一条：主目标 main_pct%、其余 side_pct%；水龙后到，主目标 cold_from 换成 cold_to（敏捷 −20%），回合照原来的。每对一次。可调 main_pct 130～150、side_pct 50～60",
+      "_note": "v0.6 第七节 91（T882）：7472／7473 放过一条，within 回合内主动放另一条：主目标 main_pct%、其余 side_pct%；水龙后到，主目标 cold_from 换成 cold_to（敏捷 −20%），回合照原来的，首领身上至少 cold_boss 回合（项目经理cc 2026-12-23：不然减半只剩 1 回合）。每对一次。可调 main_pct 130～150、side_pct 50～60",
       "b2a": {
         "dragons": [7472, 7473],
         "water": 7473,
@@ -320,7 +320,8 @@
         "main_pct": 150,
         "side_pct": 50,
         "cold_from": 10810,
-        "cold_to": 26
+        "cold_to": 26,
+        "cold_boss": 2
       },
       "proj": {
         "7472": {

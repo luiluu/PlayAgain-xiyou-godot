@@ -584,4 +584,15 @@ func _w91() -> void:
 	_kill(e[2])
 	r = _rows(_act(lg, a, 7473, e[0], false), a, 7473)
 	_check("w91_single", r.size() == 5 and int(r[0].skill.get(XTianqiWeakAffix.SHAPE, {}).get("main", 0)) == B._uid(e[0]), r.size())
+	# 首领：平常的冰冷减半成 1 回合，合流加深的留 2 回合
+	for id in [26, 10810]:
+		lg._state_remove(e[0], id)
+	e[0].boss_difficulty_boss = true
+	_act(lg, a, 7473, e[0], false)
+	var plain := int(e[0].state_turns.get(10810, 0))
+	lg._state_remove(e[0], 10810)
+	XTianqiWeakAffix.stock(lg, a, "w91").id = 0
+	_act(lg, a, 7472, e[0], false)
+	_act(lg, a, 7473, e[0], false)
+	_check("w91_boss_cold", plain == 1 and e[0].is_state_affected(26) and not e[0].is_state_affected(10810) and int(e[0].state_turns.get(26, 0)) == 2, [plain, e[0].state_turns])
 	lg.end_battle(0)

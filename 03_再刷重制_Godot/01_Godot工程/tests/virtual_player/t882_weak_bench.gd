@@ -2,7 +2,7 @@ extends "res://tests/virtual_player/t773_breaker_bench.gd"
 ## 【cc·T882】弱者专属词条卡 2A 七人：戴和不戴的输出比（目标 95%～110%，最多 115%）。不是专项；单独跑：
 ##   占槽.py -- 07_开发环境/godot --headless --audio-driver Dummy --path 01_Godot工程 -s res://tests/test_main_loop.gd res://tests/virtual_player/t882_weak_bench.tscn -- --keys=w6 [--scenes=dummy,two,three,guard] [--seeds=10] [--base=0] [--turns=12] [--set=w6.many_pct:60]
 ## 口径同 T687／T855～T857（证道、75 级、31 层、装备逐层掷到 30 层的中位一套、本人法宝；同一个人、同一套装备、同一种子只切条目开关）。
-## dummy 单木桩、two 两木桩、three 三木桩（防御钉住、攻击压到 1）；guard 31 层守层者（防御、抗性、出手是真的，只把血补满）。每回合补满血蓝，TP、冷却照真的。
+## dummy 单木桩、two 两木桩、three 三木桩（防御钉住、攻击压到 1）；guard 31 层守层者（防御、抗性、出手是真的，只把血补满），guardNN 换成第 NN 层的守层者（看属性克制）。每回合补满血蓝，TP、冷却照真的。
 ## 出招：戴和不戴各按设计稿重算的最优打法（橙、娜莎戴上后出招会变，其余同一套顺序）。
 const GD := preload("res://tests/virtual_player/baseline_dps.gd")
 const HEROES := {
@@ -80,26 +80,37 @@ func _run() -> void:
 	get_tree().quit()
 
 
-func _pick(lg, u, h: Dictionary, key: String, on: bool, n: int, t) -> Array:
+## 这名敌人挂不挂得上（免疫坏死的首领，玩家看一眼就知道光线开不了伤口，照原来的打法）
+func _immune(lg, u, t, id: int) -> bool:
+	if t.is_state_affected(id):
+		return false
+	return lg.state_rate(t, id) * lg._luk_rate(u, t) <= 0.0 or t.traits_set(XBattler.TRAIT_STATE_RESIST).has(id)
+
+
+func _pick(lg, u, h: Dictionary, key: String, on: bool, n: int, t, n_left := 0) -> Array:
 	if n > 1 and h.has("all"):
 		return h.get("all_on", h.all) if on else h.all
-	if key == "w55" and on:
-		# 开伤口 → 灌炮 → 快到期或灌满时收
+	if key == "w55" and on and n_left > 0 and not _immune(lg, u, t, 10806):
+		# 光线只顶替最弱的炮（重型歼敌弹），毁灭能量弹转好了先放；伤口快到期、灌满、或者最后一手就收；快打完不再开新的
 		var left := XTianqiWeakMarks.left(lg, u, "w55", t)
 		var sum := float(XTianqiWeakB2A._sums(lg, u).get(t, 0.0))
-		if left <= 1 or sum * 1.5 >= XTianqiWeakB2A.burst_cap(lg, u, t):
+		var cd: int = u.cooldown_left(2082)
+		if left > 0 and sum > 0.0 and (left <= 1 or n_left == 1 or sum * 1.5 >= XTianqiWeakB2A.burst_cap(lg, u, t)):
+			return [2078]
+		if cd > 0 and ((left <= 0 and n_left > 2) or (left == 2 and cd == 1 and sum > 0.0)):
 			return [2078]
 	return h.rot
 
 
 func _duel(h: Dictionary, key: String, gear: Dictionary, sc: String, on: bool, sd: int) -> Dictionary:
 	var id := int(h.id)
+	var floor_no := int(sc.substr(5)) if sc.length() > 5 and sc.begins_with("guard") else 31
 	XTianqiWeakAffix.test_entries.clear()
 	if on:
 		var ent: Dictionary = XTianqiWeakAffix.data().entries[key].duplicate(true)
 		ent.enabled = true
 		XTianqiWeakAffix.test_entries[key] = ent
-	var s: XState = CT.build_state([id], gear, 31, 75, 99, 20261210, 75.0, false, "zhengdao")
+	var s: XState = CT.build_state([id], gear, floor_no, 75, 99, 20261210, 75.0, false, "zhengdao")
 	s.flags.tianqi["line"] = "war"
 	var a: XActor = s.actor(id)
 	for k in h.learn:
@@ -122,13 +133,13 @@ func _duel(h: Dictionary, key: String, gear: Dictionary, sc: String, on: bool, s
 	seed(sd)
 	var n := int({"two": 2, "three": 3}.get(sc, 1))
 	var troop := CT.dummy_troop(3 if n > 1 else 1)
-	if sc == "guard":
-		troop = int(GD.GUARDIAN[31]) if GD.GUARDIAN.has(31) else int(XGuardianRework.TROOPS[31])
+	if sc.begins_with("guard"):
+		troop = int(GD.GUARDIAN[floor_no])
 	var lg := XBattleLogic.new()
 	lg.setup(troop, s, XBattleRandom.create(XRandomStream.hex64(sd)))
 	lg.auto = true
 	var ds: Array = lg.alive(lg.enemies)
-	if sc != "guard":
+	if not sc.begins_with("guard"):
 		ds = ds.slice(0, n)
 		for d in ds:
 			_pin(d)
@@ -144,7 +155,7 @@ func _duel(h: Dictionary, key: String, gear: Dictionary, sc: String, on: bool, s
 		x.tp = 0.0
 	for r in long_turns:
 		for d in ds:
-			if sc != "guard":
+			if not sc.begins_with("guard"):
 				K._pin_def(d)
 			d.hp = d.mhp
 		for x in lg.actors:
@@ -160,7 +171,7 @@ func _duel(h: Dictionary, key: String, gear: Dictionary, sc: String, on: bool, s
 				break
 			var cmd: Array = [u.attack_skill(), ds[0]] if u is XActor else lg.decide(u)
 			if u is XActor:
-				for sid in _pick(lg, u, h, key, on, ds.size(), ds[0]):
+				for sid in _pick(lg, u, h, key, on, ds.size(), ds[0], long_turns - r):
 					var sk := XTianqiWeakAffix.skill_view(XDB.rec("Skills", int(sid)), u)
 					if lg.can_use(u, sk):
 						cmd = [sk, ds[0]]
