@@ -2537,6 +2537,51 @@ def check_affix_slots(_args) -> bool:
     return _run_table('affix_table.json', lambda t: affix_slot_rules(t, _qiyin_load('drop'), _qiyin_load('gear')))
 
 
+def skill_level_rules(table: dict, text: dict = None, groups: dict = None) -> list:
+    """affix_table.skill_level（T873 技能等级词条，XTianqiSkillAffix 读）：层几率只多不少且留得出基础层、权重与计价范围、文字占位；
+    给了 skill_groups 就查常驻规矩：渡鸦不涨级的招、宿傩借源的招不许当成能掷的招。"""
+    bad, check = _checker()
+    c = table.get('skill_level', {})
+    a = c.get('affix', {})
+    check('skill_level.affix 键、层、部位', a.get('key') == 'skill_level' and a.get('layer') == 'special'
+          and sorted(a.get('slots', [])) == ['necklace', 'offhand', 'ring', 'weapon'], a)
+    check('skill_level 固定 +1、三阶起、史诗起', a.get('fixed') is True and a.get('values') == [1] and a.get('min_tier') == 3 and a.get('min_quality') == 'shishi', a)
+    check('skill_level.weight 是正数', _is_num(a.get('weight')) and a['weight'] > 0, a.get('weight'))
+    check('skill_level 不进 affixes（别处掷不到）', all(x.get('key') != 'skill_level' for x in table.get('affixes', [])))
+    odds = table.get('layer_odds', {})
+    so = c.get('special_odds', {})
+    check('special_odds 只有兵器、饰品', sorted(so) == ['bingqi', 'shipin'], sorted(so))
+    for g, row in so.items():
+        check('special_odds.%s 难度齐' % g, sorted(row) == sorted(odds), sorted(row))
+        for k, v in row.items():
+            o = odds.get(k, {})
+            check('special_odds.%s.%s 在原特效几率以上、留得出基础层' % (g, k),
+                  _is_num(v) and o.get('special', 1) <= v and v + o.get('legendary', 0) < 1, v)
+    check('seats 是 5（出战 4＋助力位 1）', c.get('seats') == 5, c.get('seats'))
+    check('max_level 是 13（D497）', c.get('max_level') == 13, c.get('max_level'))
+    check('main_weight 是正整数', _is_int(c.get('main_weight')) and c['main_weight'] >= 1, c.get('main_weight'))
+    check('price_tier 是阶', c.get('price_tier') in [t.get('tier') for t in table.get('tiers', [])], c.get('price_tier'))
+    check('price_mult_cap 是正数', _is_num(c.get('price_mult_cap')) and c['price_mult_cap'] > 0, c.get('price_mult_cap'))
+    if text is not None:
+        e = text.get('skill_level', {})
+        check('affix_text.skill_level 行里有人、招、数', all(x in e.get('line', '') for x in ('{who}', '{skill}', '{v}')), e.get('line'))
+        check('affix_text.skill_level 说明和没学会的话', bool(e.get('detail')) and bool(e.get('unlearned')))
+    if groups is not None:
+        types = {g['type'] for x in groups.get('actors', {}).values() for g in x['groups']}
+        check('main_types 都在归并表的类别里', c.get('main_types') and set(c['main_types']) <= types | {'普攻'}, c.get('main_types'))
+        for aid, x in groups.get('actors', {}).items():
+            for g in x['groups']:
+                if 10127 <= g['root'] <= 10139:
+                    check('渡鸦不涨级的招不进归并表', False, g['root'])
+                if aid == '172' and g['root'] in (10233, 10234, 10235, 10236, 10237, 10238):
+                    check('宿傩借源的招要标 source', bool(g.get('source')), g['root'])
+    return bad
+
+
+def check_skill_level(_args) -> bool:
+    return _run_table('affix_table.json', lambda t: skill_level_rules(t, _load_opt('affix_text.json'), _load_opt('skill_groups.json')))
+
+
 def check_reforge(_args) -> bool:
     return _run_table('reforge.json', lambda t: reforge_rules(t, _load_opt('affix_table.json')))
 
@@ -7278,6 +7323,7 @@ CHECKS = [
     ('affix_text', lambda args: check_affix_text(args.affix_text)),
     ('rewards', check_rewards),
     ('affix_slots', check_affix_slots),
+    ('skill_level', check_skill_level),
     ('qiyin_gear', lambda _args: check_qiyin('gear')),
     ('qiyin_drop', lambda _args: check_qiyin('drop')),
     ('qiyin_dragon', lambda _args: check_qiyin('dragon')),

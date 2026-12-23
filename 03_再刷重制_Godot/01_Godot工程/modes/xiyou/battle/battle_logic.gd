@@ -5023,6 +5023,7 @@ func grant(r: Dictionary) -> Array:
 		return []  # T776 西游档挂机叠钢模式：不发常规奖励与独立发物／成长，仅在 end_battle 保留心钢入账
 	if XTianqiGojoTrial.no_rewards(self):
 		return []  # 天启篇五条悟专属试炼：不发经验、金钱、掉落、法宝经验、真气等
+	XTianqiSkillAffix.note_victory(self)  # 技能等级词条（T873）：记下打完时的队伍，掷词条和重铸都认它
 	_phase("grant")  # 天启篇钉住的本场：发奖里的规则取数（不朽之书、升级）走结算子流
 	var garou_text := XGarou.credit_victory(state, _garou, _garou_boss)  # 饿狼 processVictory 包装：累计突破、神之触媒
 	if garou_text != "":
