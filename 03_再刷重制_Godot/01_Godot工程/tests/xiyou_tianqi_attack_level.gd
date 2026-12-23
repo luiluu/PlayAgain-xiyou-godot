@@ -243,6 +243,8 @@ func _cards() -> void:
 		var res := B.refine(s, w)
 		var now := XTianqiGear.effective_params(XTianqiSkills.gear_view(w))
 		_check("cards.refine.%d" % wid, res.has("ok") and maxf(now[2], now[4]) > before and str(w.name).contains("精铸·"), [res.get("error"), before, now])
+	var price := func(wid): return B.refine_cost(XGear.create("weapon", wid, s)).items.map(func(x): return int(x.count))
+	_check("cards.price", price.call(1505) == [70, 6] and price.call(1504) == [70, 6] and price.call(1748) == [70, 6] and price.call(1887) == [50, 4] and price.call(1508) == [35, 3] and price.call(1614) == [35, 3], [1505, 1504, 1748, 1887, 1508, 1614].map(price))
 	_check("cards.bow_not_yet", not B.refinable(XGear.create("weapon", 1123, s)))
 
 
