@@ -137,7 +137,11 @@
   "XTianqiBase.realm_rec": "base",
   "XTianqiGemPower.full_value": "v",
   "XTianqiWeakAffix.guide_targets": "list",
+  "XTianqiSkillLevel.bonus": "0",
+  "XTianqiSkillLevel.cap": "0",
   "已确认空值安全": {
+    "XTianqiSkillLevel.trained": "T869：skill_mastery.gd 的 level／uses 才调，都先判 groups_on()，空壳恒 false，走不到",
+    "XTianqiSkillLevel.to_save": "T869：xstate.gd 只在 mastery_group 不空时调；它只由 XTianqiSkillLevel.write 写，西游档恒空，走不到",
     "XTianqiWeaponAbsorb.targets": "T846：alien_workshop.gd 的 _absorb_section／_absorb 才调，两处都只在 XTianqiWeaponAbsorb.on 为真时才有入口，空壳 on() 恒 false，走不到；即便走到，空列表只显示「还没有能吸取词条的武器」",
     "XTianqiWeaponAbsorb.materials": "T846：alien_workshop.gd 的 _absorb_section／_absorb 才调，两处都只在 XTianqiWeaponAbsorb.on 为真时才有入口，空壳 on() 恒 false，走不到；即便走到，空列表只显示没有材料",
     "XTianqiWeaponAbsorb.slot_error": "T846：alien_workshop.gd 的 _absorb_section／_absorb 才调，两处都只在 XTianqiWeaponAbsorb.on 为真时才有入口，空壳 on() 恒 false，走不到；真脚本能动时本来就返回 \"\"",
