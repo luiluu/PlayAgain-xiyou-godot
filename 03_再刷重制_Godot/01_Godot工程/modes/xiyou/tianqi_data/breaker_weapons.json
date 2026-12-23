@@ -30,6 +30,7 @@
   "gold": 0,
   "items": [{"id": 2530, "count": 30}, {"id": 3411, "count": 6}]
  },
+ "refine": {"draft": true, "_note": "T874 旧兵精铸：铸兵台把这几把（Weapons 号）原地升到这一档等级、品质，词条补满条数，招式和固有效果不变；价格＝铸造试锋胚＋破印升阶两笔合起来。开关 XTianqiBreaker.REFINE。", "prefix": "精铸·", "min_floor": 21, "level": 75, "quality": 8, "weapons": [1748, 1390], "gold": 0, "items": [{"id": 2530, "count": 70}, {"id": 3411, "count": 6}]},
  "weapons": [
   {
    "key": "zhanfeng", "name": "斩风", "wtype": 2, "direction": 1, "base_id": 1560, "element": 1,

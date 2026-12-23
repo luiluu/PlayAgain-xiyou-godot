@@ -38,6 +38,7 @@
      以及技能挂上的状态（效果 21、Start…PushState、PushsubState、RecPushState）的脚本带出的公共事件、替换普攻；
      公共事件里的 117、强制行动 339（点名 TA 的）、318／learnSkill 继续追；改写表删掉的效果、标签不算；
    - 每条带来路（chain）；已接管（KNOWN_HANDLED_SKILLS）的只标注；高危而没登记的（D 类登记.json）--strict 拦；
+   - 登记里的 verdicts（T862）是核过入口的裁定：学到它的地方多了、拦着入口的代码行没了、开关／道具多了来源，--strict 拦；manual 里没裁定的也拦；
    - 地图／敌群事件里给全队或变量指定角色的 318、脚本追不到角色或技能号的，进 manual。
 
 用法：
@@ -62,7 +63,7 @@ DB_DIR = GODOT_DIR / "modes/xiyou/generated/db"
 MAP_DIR = GODOT_DIR / "modes/xiyou/generated/maps"
 TQ_DIR = GODOT_DIR / "modes/xiyou/tianqi_data"
 
-TUNE_ORDER = ("D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645", "T783", "T771", "T838A", "T838B", "T863", "T865")  # 与 XTianqiSkills.data 同序
+TUNE_ORDER = ("D189", "D200", "D198", "D208", "D209", "D287", "T644", "T643", "T645", "T783", "T771", "T838A", "T838B", "T863", "T874", "T865", "T870", "T870F")  # 与 XTianqiSkills.data 同序
 
 # 参与战斗数值结算的旧标签正则（用于 A 类残留检测）
 COMBAT_TAG_RE = re.compile(
@@ -894,7 +895,9 @@ def scan_class_b(
 
 _D_REG_PATH = HERE / "天启篇漏项扫描_D类登记.json"
 _D_REG = json.loads(_D_REG_PATH.read_text(encoding="utf-8")) if _D_REG_PATH.exists() else {}
+CLASS_D_VERDICTS = _D_REG.get("verdicts", [])  # T862：核过入口的裁定（走不到／有意不改），带来源清单和门闩
 CLASS_D_EXEMPT = {int(k): str(v) for k, v in _D_REG.get("skills", {}).items()}
+CLASS_D_EXEMPT.update({int(k): f"{n}｜{g['verdict']}：{g['why']}" for g in CLASS_D_VERDICTS for k, n in g["ids"].items()})
 D_REPLACE_RE = re.compile(r"<\s*(?:ATTACK\s+REPLACE|REPLACE\s+ATTACK)\s*:\s*(\d+)\s*>", re.I)
 D_SHARE_RE = re.compile(r"<\s*ShareSkill\s*:\s*(\d+)\s*>", re.I)
 D_STATE_RE = re.compile(r"<\s*(?:Start\w*PushState|RecPushState|PushsubState|PushState)\s*0*(\d+)", re.I)
@@ -923,6 +926,56 @@ def _ce_actions(cmds: list, skills: dict[int, dict]) -> dict:
             else:
                 out["loose"].append(("脚本 learnSkill", sid, snippet if sid is None else ""))
     return out
+
+
+def _walk_cmds(ces: dict, maps: dict, troops: dict):
+    """全库事件指令，逐个（标签, 指令表）；标签跟 _event_pages_cmds 同写法，公共事件是 CE号。"""
+    yield from _event_pages_cmds(maps or {}, troops or {})
+    for cid, ce in ces.items():
+        yield f"CE{cid}", ce.get("list", []) or []
+
+
+def check_verdicts(verdicts: list, skills, ces, troops, maps, classes, code_dir: Path) -> list[str]:
+    """T862：裁定过「走不到」的招，来源多出来、门闩没了就报；空列表＝都还成立。"""
+    learn: dict[int, set[str]] = defaultdict(set)
+    gives: dict[tuple[str, int], set[str]] = defaultdict(set)
+    for cid, cl in classes.items():
+        for l in cl.get("learnings", []):
+            learn[int(l["skillId"])].add(f"class{cid}")
+    for tag, cmds in _walk_cmds(ces, maps, troops):
+        act = _ce_actions(cmds, skills)
+        for sid in [x[1] for x in act["learn"]] + [x[1] for x in act["loose"] if x[1] is not None]:
+            learn[int(sid)].add(tag)
+        for c in cmds:
+            p = c.get("parameters") or []
+            if c.get("code") == 121 and int(p[2]) == 0:
+                for i in range(int(p[0]), int(p[1]) + 1):
+                    gives[("switch", i)].add(tag)
+            elif c.get("code") == 126 and int(p[1]) == 0:
+                gives[("item", int(p[0]))].add(tag)
+        js = _strip_js_comments("\n".join(_script_blocks(cmds)))
+        for m in re.finditer(r"\$gameSwitches\.setValue\(\s*(\d+)\s*,\s*(?!false)", js):
+            gives[("switch", int(m.group(1)))].add(tag)
+        for m in re.finditer(r"gainItem\(\s*\$dataItems\[\s*(\d+)\s*\]", js):
+            gives[("item", int(m.group(1)))].add(tag)
+    bad = []
+    for g in verdicts:
+        who = "、".join(list(g["ids"])[:3]) + ("等" if len(g["ids"]) > 3 else "")
+        for k, n in g["ids"].items():
+            more = sorted(learn.get(int(k), set()) - set(g.get("sources", [])))
+            if more:
+                bad.append(f"{k} {n}：裁定「{g['verdict']}」之后又多了学到它的地方 {more}，重新核入口")
+        for t in g.get("gates", []):
+            if "file" in t:
+                f = code_dir / t["file"]
+                if not f.is_file() or not re.search(t["re"], f.read_text(encoding="utf-8")):
+                    bad.append(f"{who}：拦着入口的那行没了（{t['file']} 里找不到 {t['re']}），重新核入口")
+                continue
+            kind = "switch" if "switch" in t else "item"
+            more = sorted(gives.get((kind, int(t[kind])), set()) - set(t["from"]))
+            if more:
+                bad.append(f"{who}：{'开关' if kind == 'switch' else '道具'} {t[kind]} 多了打开／给出的地方 {more}，重新核入口")
+    return bad
 
 
 def scan_class_d(eff_sr, gb, sb, trumpet, skills, states, actors, classes, ces, troops=None, maps=None) -> dict:
@@ -1047,10 +1100,12 @@ def scan_class_d(eff_sr, gb, sb, trumpet, skills, states, actors, classes, ces, 
         "item_count": len(items),
         "high_risk_count": len(risky),
         "unexempted_count": sum(1 for x in risky if not x["exempt"]),
-        "stale_exempt": sorted(set(CLASS_D_EXEMPT) - {x["id"] for x in risky}),
+        "stale_exempt": sorted(set(CLASS_D_EXEMPT) - {x["id"] for x in risky} - {m["skill"]["id"] for m in manual.values()}),
         "items": items,
         "manual_count": len(manual),
-        "manual": [{**m, "sources": m["sources"][:8]} for _, m in sorted(manual.items(), key=lambda kv: str(kv[0]))],
+        "manual_unjudged": sorted({f"{m['skill']['id']} {m['skill']['name']}" for m in manual.values() if m["skill"]["id"] not in CLASS_D_EXEMPT}),  # T862
+        "verdict_broken": [],  # main 里填（check_verdicts）
+        "manual": [{**m, "exempt": CLASS_D_EXEMPT.get(m["skill"]["id"], ""), "sources": m["sources"][:8]} for _, m in sorted(manual.items(), key=lambda kv: str(kv[0]))],
     }
 
 
@@ -1462,7 +1517,10 @@ def print_text_report(res_a: dict, res_b: dict, res_c: dict | None = None, res_d
             print(f"  [{flag}] {x['actor_id']} {x['actor_name']} {x['id']} {x['name']} ｜ {'/'.join(x['channels'])} ｜ {x['chain']}" + (f" ｜ {tail}" if tail else ""))
         print(f"\n=== D 类人工核对：地图／敌群事件里追不到角色或技能号的学会 {res_d['manual_count']} 条 ===")
         for m in res_d["manual"]:
-            print(f"  - [{m['target']}] {m['skill']['id']} {m['skill']['name']} ← {'、'.join(m['sources'][:4])}")
+            print(f"  - [{m['target']}] {m['skill']['id']} {m['skill']['name']} ← {'、'.join(m['sources'][:4])} ｜ {m.get('exempt') or '没裁定'}")
+        print(f"\n=== D 类裁定检查：没裁定 {len(res_d['manual_unjudged'])} 条，裁定失效 {len(res_d['verdict_broken'])} 条，过时登记 {len(res_d['stale_exempt'])} 条 ===")
+        for t in res_d["manual_unjudged"] + res_d["verdict_broken"]:
+            print(f"  - {t}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1500,6 +1558,8 @@ def main(argv: list[str] | None = None) -> int:
 
     res_d = scan_class_d(eff_sr, gb, sb, trumpet, skills, states, actors, classes, ces, troops, maps)
 
+    res_d["verdict_broken"] = check_verdicts(CLASS_D_VERDICTS, skills, ces, troops, maps, classes, GODOT_DIR / "modes/xiyou")
+
     if args.json:
         print(json.dumps({"class_a": res_a, "class_b": res_b, "class_c": res_c, "class_d": res_d}, ensure_ascii=False, indent=2))
     else:
@@ -1512,6 +1572,8 @@ def main(argv: list[str] | None = None) -> int:
         if res_c["unexempted_count"]:  # T549：C 类未改写又没登记豁免理由的也拦
             return 1
         if res_d["unexempted_count"]:  # T850：D 类同理（地图事件学会、替换普攻、状态脚本带出的）
+            return 1
+        if res_d["manual_unjudged"] or res_d["verdict_broken"]:  # T862：人工核对没裁定、或裁定走不到的入口开了
             return 1
     return 0
 

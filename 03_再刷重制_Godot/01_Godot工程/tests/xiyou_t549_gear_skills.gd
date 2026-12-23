@@ -479,8 +479,10 @@ func _test_cards() -> void:
 	check("t549.card.6240.tp", str(XTianqiSkills.spec(6240).desc).contains("补满 TP"), XTianqiSkills.spec(6240).desc)
 	check("t549.card.861.state", str(XTianqiSkills.spec(861).desc).contains("「自然之风」"), XTianqiSkills.spec(861).desc)
 	check("t549.card.3651.change", str(XTianqiSkills.spec(3651).desc).contains("20% 几率改为黄牌") and str(XTianqiSkills.spec(3651).desc).contains("另有 20% 几率改为蓝牌"), XTianqiSkills.spec(3651).desc)
-	for sid in [127, 258, 259, 2802, 2806, 638]:
+	for sid in [127, 258, 259, 638]:
 		check("t549.card.%d.unleash_wording" % sid, str(XTianqiSkills.spec(sid).desc[0]).begins_with("效果：普通攻击时有几率"), XTianqiSkills.spec(sid).desc)
+	for sid in [2802, 2806]:  # T874：霸王丸系连斩由普攻变出，仍算普攻
+		check("t549.card.%d.unleash_wording" % sid, str(XTianqiSkills.spec(sid).desc[0]).begins_with("效果：由普通攻击变出，仍算普通攻击"), XTianqiSkills.spec(sid).desc)
 	check("t549.card.3913.hp", str(XTianqiSkills.spec(3913).desc).contains("自身最大生命的 12%"), XTianqiSkills.spec(3913).desc)
 	check("t549.card.3549.dual", str(XTianqiSkills.spec(3549).desc).contains("每段物理攻击×25%＋敏捷×25%，6 段合计物理攻击×150%＋敏捷×150%"), XTianqiSkills.spec(3549).desc)
 	# 装备面板：skill_rework.gear 里 R1 的行，替换串都进了视图备注
@@ -567,6 +569,9 @@ func _test_r2() -> void:
 		if str(sp.get("kind", "")) != "普攻" or not str(sp.get("_note", "")).contains("装备招批 2（替换普攻") or sid in [995, 1968]:
 			continue
 		var tt := _total(sid)
+		if sid == 1278:  # T874：分裂箭改回全体，每个目标 65%
+			check("t549.r2.1278.total", tt == 0.65 and int(XDB.rec("Skills", sid).scope) == 2, tt)
+			continue
 		check("t549.r2.%d.total" % sid, (tt >= 0.9 and tt <= 1.0) or (tt >= 1.35 and tt <= 1.5), tt)
 	# 凌厉长鞭：天启篇打队友固定 100（三种子、暴击种子也一样），附加狂热斗志；西游档原公式不动
 	for sd in SEEDS:
