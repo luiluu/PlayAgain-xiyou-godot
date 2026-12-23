@@ -1409,6 +1409,8 @@ def skill_rework_rules(table: dict) -> list:
                 seen += group
         if len(seen) != len(set(seen)):
             bad.append('attack_line/replace 同一个技能号写了两处：%r' % sorted(x for x in set(seen) if seen.count(x) > 1))
+        if not all(pos(x, 99999) for x in al.get('one_share', [])) or not set(al.get('one_share', [])) <= set(seen):
+            bad.append('attack_line/one_share（T874 一次只给一份的替换普攻）要技能号列表，且都登记在 replace 里：%r' % al.get('one_share'))
         for aid, row in al.get('actors', {}).items():
             if not aid.isdigit() or set(row) - {'extra_pct', 'warm_pct', 'mastery_cap'} or not all(pos(v, 200 if k == 'mastery_cap' else 100) for k, v in row.items()):
                 bad.append('attack_line/actors/%s 只能写 extra_pct、warm_pct（1～100）、mastery_cap（1～200）整数：%r' % (aid, row))
@@ -1458,7 +1460,7 @@ def _attack1_shape(aid, a1) -> list:
     return bad
 
 
-TUNE_KEYS = ('D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T643', 'T645', 'T783', 'T771', 'T863', 'T865')  # 同 XTianqiSkills.data()：按这个顺序叠（T192 加 D198；T204 加 D208、D209；T496 加 D287；T644 加 K-D 改型；T643 加 K-C 13 人落表；T645 加 K-E 辅助出伤档；T783 加必中稀有化；T771 加启封撤专武；T865 加实放和卡面对平；T838A／T838B 还没加进来，加了有 7 项小数不过，等定）
+TUNE_KEYS = ('D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T643', 'T645', 'T783', 'T771', 'T863', 'T874', 'T865')  # 同 XTianqiSkills.data()：按这个顺序叠（T192 加 D198；T204 加 D208、D209；T496 加 D287；T644 加 K-D 改型；T643 加 K-C 13 人落表；T645 加 K-E 辅助出伤档；T783 加必中稀有化；T771 加启封撤专武；T874 加替换普攻的装备；T865 加实放和卡面对平；T838A／T838B 还没加进来，加了有 7 项小数不过，等定）
 
 
 def tune_merge(base: dict, patch: dict) -> dict:
@@ -1481,7 +1483,7 @@ def apply_skill_tune(table: dict) -> dict:
     out = copy.deepcopy(table)
     for key in TUNE_KEYS:
         tune = table.get('tune', {}).get(key, {})
-        for sec in ('skills', 'actors', 'gear'):  # gear：T209＋D213 改百谷生卡面
+        for sec in ('skills', 'actors', 'gear', 'attack_line'):  # attack_line：T874；gear：T209＋D213 改百谷生卡面
             for k, v in tune.get(sec, {}).items():
                 if str(k).startswith('_'):
                     continue
@@ -5034,6 +5036,12 @@ def breaker_weapons_rules(t: dict, db_dir: Path = None) -> list:
         for m in blk.get('items', []):
             ok_item = _is_int(m.get('id')) and m['id'] in item_ids and _is_int(m.get('count')) and m['count'] > 0
             check('%s.items 物品号与数量有效' % sec, ok_item, str(m))
+    rf = t.get('refine')  # T874 旧兵精铸（XTianqiBreaker.refine）
+    if rf is not None:
+        check('refine 的 min_floor、level、quality 是正整数，gold 非负', all(_is_int(rf.get(k)) and rf[k] > 0 for k in ('min_floor', 'level', 'quality')) and _is_int(rf.get('gold')) and rf['gold'] >= 0, str(rf))
+        check('refine.prefix 非空', isinstance(rf.get('prefix'), str) and bool(rf['prefix']))
+        check('refine.weapons 是武器号', bool(rf.get('weapons')) and all(_is_int(x) and x in _db_ids('Weapons.json', db_dir) for x in rf.get('weapons', [])), str(rf.get('weapons')))
+        check('refine.items 物品号与数量有效', bool(rf.get('items')) and all(m.get('id') in item_ids and _is_int(m.get('count')) and m['count'] > 0 for m in rf.get('items', [])), str(rf.get('items')))
     weapons_db = json.loads(((db_dir or DB_DIR) / 'Weapons.json').read_text(encoding='utf-8'))
     db_names = {w['name'] for w in weapons_db if isinstance(w, dict) and w.get('name')}
     qy_path = DATA_DIR / 'qiyin_gear.json'

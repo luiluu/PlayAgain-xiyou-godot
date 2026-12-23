@@ -1464,7 +1464,11 @@ func replace_attack_worn() -> Array:
 ## Game_Actor.weaponUnleashes：状态 → 装备（按槽序）→ 职业 → 角色
 func weapon_unleash_objects() -> Array:
 	var out := super.weapon_unleash_objects()
-	out.append_array(equip_list())
+	if REPLACE_ATTACK_TIANQI_VIEW and XTianqiSkills.cards_on():  # T874：武器触发同样读改写后的备注（至臻霸王丸改成替换普攻后不再触发）
+		for e in equip_list():
+			out.append(XTianqiSkills.gear_view(e))
+	else:
+		out.append_array(equip_list())
 	out.append(class_data())
 	out.append(data())
 	return out
