@@ -33,6 +33,8 @@ extends RefCounted
 ##   extend_debuff {turns, per_target_turn}       技能命中时随机延长目标 1 个非永久减益 turns 回合（每目标每回合限 per_target_turn 次）
 ##   attack_as_skill                              主动普攻算技能：吃技能伤加成
 ##   attack_restore {tp, mp_pct}                  主动普攻命中回 TP、最大魔法百分比，每次出手一次
+##   attack_line_hit {value}                      只给主动普攻的攻击次数，和装备攻次共用一格（XTianqiAttackLine.zhihu_adds，T863）
+##   warm {pct, max}                              热手：主动普攻命中后本场普攻伤害 +pct%（③池），每次出手一层，封顶 max%（T863）
 ##   star_mark {turns, hit_pct, crit_dmg_pct}     主动命中挂星标（turns 回合不叠加）：全队打带标目标命中 +hit_pct%、暴伤 +crit_dmg_pct%（④池）
 ##   silent_aid {hp_pct, tp}                      处于沉默或执行普攻／防御时，为生命最低的 1 名队友回复 hp_pct% 最大生命与 tp TP
 ##   attack_mp_restore {mp_pct}                   主动普攻命中回复自身 mp_pct% 最大魔法，每次出手一次
@@ -217,6 +219,7 @@ const T838_HALF := 0.5
 const T838_DESC := {
 	"zhanfeng": ["攻击次数 +1（装备攻次合计上限 +1）", "攻击次数 +1，多打的这一下伤害减半（装备攻次合计上限 +1）"],
 	"dunfeng": ["每 10% 暴击率转为 3% 伤害，上限 +25%", "每 10% 暴击率转为 3% 伤害，上限 +15%"],
+	"zhihu": XTianqiAttackLine.ZHIHU_DESC,  # T863
 }
 
 
@@ -236,7 +239,7 @@ static func desc_of(w: Dictionary) -> String:
 
 
 static func _retuned(k: String) -> bool:
-	return ZHANFENG_HALF_HIT if k == "zhanfeng" else DUNFENG_CRIT_CAP
+	return XTianqiAttackLine.ZHIHU if k == "zhihu" else ZHANFENG_HALF_HIT if k == "zhanfeng" else DUNFENG_CRIT_CAP
 
 
 ## T838：读档后（XTianqiSave.after_load）把背包里、身上、普通仓库里的斩风、钝锋说明里那一句按开关换成当前的（词条行不动）；只启封档，幂等。返回改了几件
@@ -293,7 +296,7 @@ static func extra_hit(logic, u, skill: Dictionary, t, prev_hit) -> Dictionary:
 	if int(logic._extra_seg) <= 0 or int(logic._extra_seg) != int(skill.get("id", 0)) or prev_hit != null or not (u is XActor) or not is_same(t, logic._direct_target) \
 			or deriving > 0 or XLiuying.sub or XTianqiSkills.counter_depth > 0 or XTianqiQiyinEffects.in_derived(logic) or XTianqiWeaponRework.deriving:
 		return {}
-	return {"u": u, "t": t, "id": int(skill.get("id", 0))}
+	return {"u": u, "t": t, "id": int(skill.get("id", 0)), "rate": float(logic._extra_rate)}
 
 
 static func is_extra_hit(logic, a, item: Dictionary, b) -> bool:
@@ -472,7 +475,7 @@ static func upgrade(s: XState, item: Dictionary, rng := Callable()) -> Dictionar
 		item.name = shown.replace(old, _stage_name(w, SEAL))
 	item.baseName = snap_base_name.replace(old, _stage_name(w, SEAL))
 	var list: Array = snap_affixes.duplicate(true)
-	var added := XTianqiAffixRoll.fill(item, list, XTianqiAffixRoll._difficulty(s), rng)
+	var added := XTianqiAffixRoll.fill(item, list, XTianqiAffixRoll._difficulty(s), rng, s)
 	if list.size() <= snap_affixes.size() and added.is_empty():
 		# 异常回滚：绝不扣材料
 		item[FIELD]["stage"] = snap_stage
@@ -485,6 +488,85 @@ static func upgrade(s: XState, item: Dictionary, rng := Callable()) -> Dictionar
 		return {"error": "升阶词条补全异常，材料未消耗"}
 	_pay_price(s, upgrade_price())
 	XTianqiAffixRoll.set_affixes(item, list)
+	for a in s.members():
+		a.param_mark_dirty()
+		a.refresh_passive()
+	return {"ok": added}
+
+
+# ---- 旧兵精铸（T874）：优雅提琴、修补能量锤的后期升阶 ----
+
+## 铸兵台「旧兵精铸」；false＝没有这一项（精铸过的照旧能用）
+static var REFINE := true
+
+
+static func refine_price() -> Dictionary:
+	return data().get("refine", {})
+
+
+## 能精铸的：表里的旧兵，等级还没到精铸那一档（精铸只改等级、品质，不另记标记）
+static func refinable(item) -> bool:
+	var r := refine_price()
+	return item is Dictionary and str(item.get("kind", "")) == "weapon" and not XTianqiGear.borrowed_base(item) and not r.is_empty() \
+		and r.weapons.any(func(x): return int(x) == int(item.get("base", 0))) and int(item.get("meta", {}).get("req_level", 0)) < int(r.level)
+
+
+static func refine_candidates(s: XState) -> Array:
+	if not REFINE or not on(s):
+		return []
+	var out := []
+	for a in s.members():
+		for e in a.raw_equip_list():
+			if refinable(e):
+				out.append({"item": e, "wearer": a})
+	for e in s.gear:
+		if refinable(e) and not out.any(func(c): return is_same(c.item, e)):
+			out.append({"item": e, "wearer": null})
+	return out
+
+
+## 现在能不能精铸；能＝""
+static func refine_error(s: XState, item: Dictionary) -> String:
+	if not REFINE or not on(s) or not refinable(item):
+		return "这件不能精铸"
+	var r := refine_price()
+	if maxi(1, int(s.variable(20))) < int(r.min_floor):
+		return "抵达神魔之塔第 %d 层后方可精铸" % int(r.min_floor)
+	var who = wearer(s, item)
+	if who == null and not XAlienation._has(s.gear, item):
+		return "未持有这件兵器"
+	if who != null and int(who.level) < int(r.level):
+		return "佩戴者尚未达到 %d 级，请先卸下" % int(r.level)
+	return _price_error(s, r)
+
+
+## 原地精铸：同一个实例，词条、宝珠、镶嵌都不动，等级品质换档，词条补满条数。返回 {ok: 新补的词条} 或 {error}，失败不动材料
+static func refine(s: XState, item: Dictionary, rng := Callable()) -> Dictionary:
+	var err := refine_error(s, item)
+	if err != "":
+		return {"error": err}
+	if not rng.is_valid():
+		rng = XTianqiRandom.item_roll(s, item, "refine")
+	var r := refine_price()
+	var base := str(XDB.rec("Weapons", int(item.base)).name)
+	var meta: Dictionary = (item.get("meta", {}) as Dictionary).duplicate(true)
+	meta["req_level"] = str(int(r.level))
+	var note := str(item.get("note", ""))
+	note = RegEx.create_from_string("<req_level:\\s*\\d+>").sub(note, "<req_level:%d>" % int(r.level), true)
+	note = RegEx.create_from_string("等级需求:\\s*\\d+").sub(note, "等级需求:%d" % int(r.level), true)
+	for k in ["quality", "ici"]:  # 备注和 meta 都要改：改写过卡面的装备（XTianqiSkills.gear_view）从备注重读 meta
+		if int(meta.get(k, 0)) < int(r.quality):
+			meta[k] = str(int(r.quality))
+			note = RegEx.create_from_string("<%s:\\s*\\d+>" % k).sub(note, "<%s:%d>" % [k, int(r.quality)], true)
+	item.meta = meta
+	item.note = note
+	for k in ["name", "baseName"]:
+		if item.has(k) and not str(item[k]).contains(str(r.prefix)):
+			item[k] = str(item[k]).replace(base, str(r.prefix) + base)
+	var list: Array = (item.get("tianqi_affixes", []) as Array).duplicate(true)
+	var added := XTianqiAffixRoll.fill(item, list, XTianqiAffixRoll._difficulty(s), rng)
+	XTianqiAffixRoll.set_affixes(item, list)
+	_pay_price(s, r)
 	for a in s.members():
 		a.param_mark_dirty()
 		a.refresh_passive()
@@ -919,6 +1001,15 @@ static func act_begin(logic, u, skill) -> void:
 	})
 
 
+## T874：普攻变招（最后的牌、霸王连斩、红丸）后，主动帧改记变出来的那一招，否则连击、热手对不上帧里的技能号
+static func note_form(logic, u, from: Dictionary, skill: Dictionary) -> void:
+	if int(from.get("id", 0)) == int(skill.get("id", 0)) or not XTianqiAttackLine.is_form(u, int(skill.get("id", 0))):
+		return
+	var f := _main_frame(logic, u, from)
+	if not f.is_empty():
+		f.skill = skill
+
+
 ## _execute_body 确定最终执行段数与目标后调用：
 ## 1) 同步贯岳真实直接段数（含 AgainUse、七印攻次与角色段数包装）
 ## 2) 登记连珠弩单体技能出手目标（即使后续未命中/被闪避也可补射）
@@ -1279,7 +1370,10 @@ static func _planned_hits(a: XActor, skill: Dictionary) -> int:
 	var scope := int(skill.get("scope", 0))
 	var rand_hits := (scope - 2) if scope in [4, 5, 6] else 1
 	var per := _seq_action_effects(skill)
-	var extra := maxi(0, floori(a.attack_times_add())) if a.is_attack(skill) else 0
+	var extra := maxi(0, floori(XTianqiAttackLine.attack_add(a, skill))) if a.is_attack(skill) else 0
+	var whole := XTianqiAttackLine.set_hits(a, skill)
+	if whole > 1:
+		return (1 + extra) * whole * rand_hits * per * _wrap_hits_mult(a, skill)
 	return (rep + extra) * rand_hits * per * _wrap_hits_mult(a, skill)
 
 
@@ -1621,9 +1715,9 @@ static func damage_ops(item: Dictionary, a, b) -> Array:
 	var combo := fx(a, "turn_hits_skill_dmg")
 	if not combo.is_empty() and _boosts(a, item):
 		ops.append({"op": "add", "field": "normalAdd", "value": float(combo.value) / 100.0})
-	# 2b) T838：斩风攻击次数 +1 多打的那一下只打一半（哪一段是多打的由出手处标，见 extra_segs）
-	if logic != null and is_extra_hit(logic, a, item, b):
-		ops.append({"op": "mul", "field": "finalMultiplier", "value": T838_HALF, "src": "breaker.zhanfeng"})
+	# 2b) T838／T863：多打的那一下按它的比例打（斩风一半；哪一段、多少由出手处标，见 XTianqiAttackLine.plan）
+	if logic != null and is_extra_hit(logic, a, item, b) and float(logic._extra_hit.rate) != 1.0:
+		ops.append({"op": "mul", "field": "finalMultiplier", "value": float(logic._extra_hit.rate), "src": "breaker.zhanfeng"})
 	# 3) 掠影刃：急影层数 → ③池
 	var sf := fx(a, "shadow_stack")
 	if not sf.is_empty() and logic != null and logic.has_meta(META) and _store(logic).units.has(a):
@@ -1776,7 +1870,8 @@ static func after_apply(logic, u, skill: Dictionary, t, r: Dictionary) -> void:
 		un.shadow_until = int(logic.turn) + 1
 		if int(un.shadow_stacks) != prev_s:
 			u.param_mark_dirty()
-	# 3) 赤铜指虎：主动普攻回 TP 与 MP（每次出手一次）
+	# 3) 赤铜指虎：主动普攻回 TP 与 MP（每次出手一次）；T863 热手
+	XTianqiAttackLine.note_hit(logic, u, skill, f)
 	if not bool(f.restored):
 		var rs := fx(u, "attack_restore")
 		if not rs.is_empty() and u.is_attack(skill):

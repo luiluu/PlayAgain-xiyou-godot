@@ -142,6 +142,7 @@ func _enrage() -> void:
 		# 实打：同一段本体伤害在狂暴回合 ×倍率；援军／小怪不乘
 		var kn: XEnemy = f.knight
 		var t: XActor = lg.actors[0]
+		XTianqiHorsemen.permit_mute = ["probe"]  # T858：测试造的假技能，不在登记表里
 		var sk := XTianqiHorsemen._skill("probe", "探针", 1, 1, 1.0, false)
 		lg.turn = r - 1
 		t.recover_all()

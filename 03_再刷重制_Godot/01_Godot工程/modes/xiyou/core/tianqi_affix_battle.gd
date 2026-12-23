@@ -317,6 +317,16 @@ static func _same_equips(x: Array, y: Array) -> bool:
 	return true
 
 
+## 技能等级词条（XTianqiSkillAffix）：战斗中按开战时的视图缓存，战斗外现算
+static func skill_levels(a) -> Dictionary:
+	if _store(_logic()).is_empty():
+		return XTianqiSkillAffix.levels(a)
+	var v := view(a)
+	if not v.has("skill_lv"):
+		v["skill_lv"] = XTianqiSkillAffix.levels(a)
+	return v.skill_lv
+
+
 static func _pv(a, key: String) -> float:
 	var v := view(a)
 	return float(v.get("p", {}).get(key, 0.0)) if not v.is_empty() else 0.0
@@ -599,14 +609,14 @@ static func reset_recast_plan(logic) -> void:
 
 
 ## 在变招和定目标完成后锁定主施法计划，独立于命中帧，避免被序列内的强制行动覆盖。
-static func note_exec(logic, u, skill: Dictionary, hits: int, targets: Array, is_seq: bool, primary := true, extra_n := 0) -> Dictionary:
+static func note_exec(logic, u, skill: Dictionary, hits: int, targets: Array, is_seq: bool, primary := true, extra := []) -> Dictionary:
 	if not primary or not _active(logic) or not XTianqiLedger.uncap_actions_on():
 		return {}
 	var st := _store(logic)
 	if int(st.depth) > 0:
 		return {}
 	var plan := {
-		"u": u, "skill": skill, "exec_hits": maxi(1, hits), "exec_targets": targets.duplicate(), "is_seq": is_seq, "extra_n": extra_n,
+		"u": u, "skill": skill, "exec_hits": maxi(1, hits), "exec_targets": targets.duplicate(), "is_seq": is_seq, "extra": extra,
 		"toji": XToji.action.duplicate() if XToji.own(u) else {},
 		"sukuna": XSukuna.cast.duplicate() if XSukuna.own(u) else {},
 		"black_flash": XBlackFlash.cast.duplicate(),
@@ -818,12 +828,12 @@ static func replay_skill(logic, u, skill: Dictionary, f: Dictionary) -> Array:
 	XTianqiSkills.set_main(logic, u, skill, f.get("main"), tgts)
 	XTianqiLedger.push_recast(logic)
 	XTianqiCombat.begin_recast(logic, u, bool(f.get("countered", false)))  # D344：再放和首放合起来最多被反击 1 次
-	var extra_n := int(f.get("extra_n", 0))
+	var extra: Array = f.get("extra", [])
 	logs.append({"type": "action", "user": u, "skill": skill, "views": logic.views(), "recast": true})
 	if is_seq:
-		logic.cast_sequence(u, skill, tgts, logs, true, false, extra_n, hits)  # 再放不运行序列内的公共事件检查点
+		logic.cast_sequence(u, skill, tgts, logs, true, false, extra, hits)  # 再放不运行序列内的公共事件检查点
 	else:
-		logic.cast_segments(u, skill, tgts, hits, logs, extra_n)
+		logic.cast_segments(u, skill, tgts, hits, logs, extra)
 	f["countered"] = XTianqiCombat.was_countered(logic)
 	XTianqiCombat.end_action(logic)
 	XTianqiLedger.pop_recast(logic)

@@ -103,6 +103,11 @@ static func price(s: XState, units: float) -> int:
 	return nice(units * field_money(s) * price_mult(s))
 
 
+## 重铸这一条的场钱 × 难度价格倍数（技能等级词条：整件按四阶算、洗它自己时难度倍数封顶，T873）
+static func _reforge_units(s: XState, item: Dictionary, entry: Dictionary) -> float:
+	return _line_units(XTianqiSkillAffix.price_tier(item, XTianqiReforge.effective_tier(item, entry))) * XTianqiSkillAffix.price_mult(entry, price_mult(s))
+
+
 ## 两位有效数字（四舍五入）；小于 10 的取整（D205：不再避 4）
 static func nice(x: float) -> int:
 	if x <= 0.0:
@@ -213,6 +218,8 @@ static func _line_units(tier: int) -> float:
 
 ## 重铸一条的价钱（与 XTianqiReforge.choices／写回共用同一有效阶位）
 static func reforge_price(s: XState, item: Dictionary, entry: Dictionary) -> int:
+	if XTianqiSkillAffix.ENABLED:
+		return nice(_reforge_units(s, item, entry) * reforge_escalation(item) * field_money(s))
 	return price(s, _line_units(XTianqiReforge.effective_tier(item, entry)) * reforge_escalation(item))
 
 
@@ -220,6 +227,10 @@ static func reforge_price(s: XState, item: Dictionary, entry: Dictionary) -> int
 static func lock_price(s: XState, item: Dictionary, keep: int) -> int:
 	var list: Array = item.get("tianqi_affixes", [])
 	var units := 0.0
+	if XTianqiSkillAffix.ENABLED:
+		for i in XTianqiReforge.washable(item, keep):
+			units += _reforge_units(s, item, list[i])
+		return nice(units * reforge_escalation(item) * float(_sec("reforge").get("lock_mult", 3)) * field_money(s))
 	for i in XTianqiReforge.washable(item, keep):  # 吸取来的条不洗、不收钱（T772）
 		units += _line_units(XTianqiReforge.effective_tier(item, list[i]))
 	return price(s, units * reforge_escalation(item) * float(_sec("reforge").get("lock_mult", 3)))

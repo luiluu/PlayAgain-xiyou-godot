@@ -63,12 +63,12 @@ var _group_hit := {}
 var _last_hit := false
 ## 当前在跑的那一段指令表（T268：算本条 ACTION EFFECT 是第几段）
 var _list: Array = []
-## T838 R1 斩风半伤：all_targets 里每个目标连着 per_target 份，最后 extra_segs 份是武器多打的；_ti＝target 段正轮到第几份；
-## force_extra＝甚尔主技能自己排段时由 XToji.effects 逐段指定（-1 不指定）
+## T838 R1 斩风半伤：all_targets 里每个目标连着 per_target 份，最后 extra_tail.size() 份是多打的（逐份比例，T863）；_ti＝target 段正轮到第几份；
+## force_rate＝甚尔主技能自己排段时由 XToji.effects 逐段指定（0＝不是多打的，-1 不指定）
 var per_target := 1
-var extra_segs := 0
+var extra_tail: Array = []
 var _ti := -1
-var force_extra := -1
+var force_rate := -1.0
 ## 数值序列持有独立结果槽；嵌套时只共享当前战斗的Boss域。
 var _resources: XResourceContext
 ## T225 逐段结算：主行动的根序列才有（XBattleStream），每条 ACTION EFFECT 前停下等画面演到
@@ -404,7 +404,7 @@ func _action_effect(args: Array) -> void:
 	# T268 天启篇命运编织者：终极命运逐段换属性、副属性抬下限收窄浮动（XTianqiSkills.seg_view；别的招 seg_on 为假，原记录照用）
 	var sk := XTianqiSkills.seg_view(user, skill, _seg_index()) if XTianqiSkills.seg_on(user, skill) else skill
 	_last_hit = false
-	var whole := _phase != "target" and extra_segs > 0 and list == all_targets
+	var whole := _phase != "target" and not extra_tail.is_empty() and list == all_targets
 	var li := -1
 	for t0 in list:
 		li += 1
@@ -412,26 +412,37 @@ func _action_effect(args: Array) -> void:
 		if t == null:
 			continue
 		if not [9, 10].has(int(skill.get("scope", 0))) and not (XStateEffects.FIX_LOTUS_7303 and int(skill.get("id", 0)) == 7303):
+			var wt = XTianqiWeakB1B.seg_redirect(logic, skill, t)  # 天启篇弱者专属词条 桑克莱「战象分三砸」：倒下的人剩的段转给名单里还站着的
+			if wt != null:
+				t = wt
+			var turned = XTianqiAttackLine.redirect(logic, user, skill, t)  # T863 普攻转火（排在战真印之前）
+			if turned != null:
+				t = turned
 			var rt = XTianqiQiyinEffects.seq_redirect(logic, user, skill, t)  # 天启篇战真印（T234）：已倒或 0 血挂 IMMORTAL 的，这一段转给另一个站着的敌人；不转为 null
 			if rt != null:
 				t = rt
 			if t.is_dead():
 				continue
 		var prev_seg := logic._extra_seg
-		logic._extra_seg = int(sk.get("id", 0)) if _is_extra(li if whole else _ti if _phase == "target" else -1) else 0
+		var prev_rate := logic._extra_rate
+		var rate := _extra_at(li if whole else _ti if _phase == "target" else -1)
+		logic._extra_seg = int(sk.get("id", 0)) if rate > 0.0 else 0
+		logic._extra_rate = rate
 		var got: Array = logic.mark_views(logic._invoke(user, sk, t))
 		logic._extra_seg = prev_seg
+		logic._extra_rate = prev_rate
 		for x in got:
 			if x is Dictionary and x.get("type") == "hit" and is_same(x.get("user"), user) and not bool(x.get("missed", false)) and not bool(x.get("evaded", false)):
 				_last_hit = true
 		logs.append_array(got)
 
 
-## all_targets 的第 at 份是不是斩风多打的那一段
-func _is_extra(at: int) -> bool:
-	if force_extra >= 0:
-		return force_extra == 1
-	return extra_segs > 0 and at >= 0 and at % per_target >= per_target - extra_segs
+## all_targets 的第 at 份是多打的那一段时的伤害比例，不是为 0
+func _extra_at(at: int) -> float:
+	if force_rate >= 0.0:
+		return force_rate
+	var i := at % per_target - (per_target - extra_tail.size()) if at >= 0 else -1
+	return float(extra_tail[i]) if i >= 0 else 0.0
 
 
 ## 本条 ACTION EFFECT 在这一段指令表里是第几条（0 起，条件块里的也算）

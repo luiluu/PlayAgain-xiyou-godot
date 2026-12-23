@@ -684,6 +684,8 @@ func learn_skill(id: int) -> void:
 		id = STRONG_SKILL_REPLACE[id]
 	if XTianqiNoDiffPassive.blocks_learn(id):  # 天启篇开局不发难度被动（普通难度、难度适应、天道诅咒；O-421）
 		return
+	if XTianqiOldSkills.blocks_learn(id):  # 天启篇不学裴钱「天道注视」（T862）
+		return
 	if not XWeakChallenge.can_learn(self, id):  # 弱者挑战 learnSkill 包装：10357 只给本局已通关的弱者
 		return
 	if not XActorModules.can_learn(self, id) or (XPowerBooks.is_power(id) and not XPowerBooks.learn_reason(self, id).is_empty()):
@@ -796,6 +798,7 @@ static var skills_xcall_builds := 0
 ## 测试切了影响技能记录的回退开关、重载了数据表之后调：所有角色的技能表缓存作废
 static func skills_touch() -> void:
 	_skills_epoch += 1
+	_skill_replace_key = []
 	_hold_gen += 1
 
 func _skills_key() -> Array:
@@ -811,9 +814,30 @@ static func _skills_switches() -> int:
 			XTianqiSect.YI, XTianqiTrumpet.ENABLED, XTianqiGeneralBooks.ENABLED, XGuardianRework.GROWTH_NERF, XXufeng.REWORK, XXufeng.LOCK_FIX, XXufeng.JIAN9, XRimuru.REWORK,
 			XXiyouNerf.ENABLED, XQilinxing.ENABLED, XTianqiElements.ENABLED, XTianqiElements.SKILL_SHIFTS, XTianqiSecrets.ENABLED,
 			XTianqiSecrets.GONGFA_REWORK, XFestRoad.ENABLED, XFest.ENABLED, XTianqiGear.ENABLED, XTianqiWeakAffix.ENABLED,
-			XMagicWeapon.SCALE_99_TO_888, XTianqiElements.PHYSICAL_DUAL_KEEP_NEUTRAL, XTianqiBrand.ENABLED, XTianqiLedger.NINE_OFF, XTianqiBrandRealm.ENABLED, XTianqiBrandRealm.LINKS_ENABLED, XTianqiBrandRealm.DAOFA_ENABLED, ReleaseEntry.is_release()]:  # T681 R1 补烙印／NINE_OFF／境支／道法开关；后三个 T546 R1：徐凤年 9998 系数、自然物攻单／双属性、发行（天启篇各层 on() 认 RELEASE_OPEN or not is_release）
+			XMagicWeapon.SCALE_99_TO_888, XTianqiElements.PHYSICAL_DUAL_KEEP_NEUTRAL, XTianqiBrand.ENABLED, XTianqiLedger.NINE_OFF, XTianqiBrandRealm.ENABLED, XTianqiBrandRealm.LINKS_ENABLED, XTianqiBrandRealm.DAOFA_ENABLED,
+			XTianqiAttackLine.LIANJI, XTianqiAttackLine.DISCOUNT, XTianqiAttackLine.BOOK_DISCOUNT, XTianqiAttackLine.TOJI_WHOLE, ReleaseEntry.is_release()]:  # T681 R1 补烙印／NINE_OFF／境支／道法开关；后三个 T546 R1：徐凤年 9998 系数、自然物攻单／双属性、发行（天启篇各层 on() 认 RELEASE_OPEN or not is_release）
 		bits = bits * 2 + (1 if v else 0)
 	return bits
+
+## 技能号 → 它换上的普攻（没有是 0）。T863 道法连击的说明每次重建技能表都要问一遍，逐条取天启篇记录一条约 0.08 ms，所以记下来；
+## 存档、底表、回退开关变了或 skills_touch() 就整张丢
+static var _skill_replace := {}
+static var _skill_replace_key: Array = []
+static func skill_replace_ids(ids: Array) -> int:
+	var tbl = XDB._tables.get("Skills")
+	var key := [XState.current.get_instance_id() if XState.current != null else 0, _skills_switches()]
+	if _skill_replace_key.size() != 3 or _skill_replace_key[0] != key[0] or _skill_replace_key[1] != key[1] or not is_same(_skill_replace_key[2], tbl):
+		_skill_replace = {}
+		_skill_replace_key = key + [tbl]
+	for sid in ids:
+		var hit = _skill_replace.get(sid)
+		if hit == null:
+			hit = XBattler.replace_attack_of(XDB.rec("Skills", sid))
+			_skill_replace[sid] = hit
+		if hit > 0:
+			return hit
+	return 0
+
 
 ## T576 西游档卡顿（O-684）：技能 id 表在战斗里跨「轻写入」保留。
 ## 一次给全队回 HP／MP／TP 的行动（朵莉亚「逐浪·再释放」8153：10 人 × 三项）每写一次资源，只读窗口就作废，接着读生命／魔法上限
@@ -1418,6 +1442,14 @@ static var REPLACE_ATTACK_TIANQI_VIEW := true
 
 ## Game_Actor.replaceAttackSkillId：状态 → 装备（按槽序）→ 技能 → 职业 → 角色
 func replace_attack_objects() -> Array:
+	var out := replace_attack_worn()
+	out.append_array(skills())
+	out.append(class_data())
+	out.append(data())
+	return out
+
+## 排在技能前面的那几样：状态、装备、自带。不读技能表（道法连击的说明在建技能表时算，XTianqiAttackLine.replaced_id 要用）
+func replace_attack_worn() -> Array:
 	var out := super.replace_attack_objects()
 	if REPLACE_ATTACK_TIANQI_VIEW and XTianqiSkills.cards_on():
 		for e in equip_list():
@@ -1427,15 +1459,16 @@ func replace_attack_objects() -> Array:
 	var own := XTianqiWeaponRework.innate_attack(self)  # T771：专武给的招牌普攻改成自带，排在装备之后
 	if own > 0:
 		out.append({"note": "<Replace Attack: %d>" % own})
-	out.append_array(skills())
-	out.append(class_data())
-	out.append(data())
 	return out
 
 ## Game_Actor.weaponUnleashes：状态 → 装备（按槽序）→ 职业 → 角色
 func weapon_unleash_objects() -> Array:
 	var out := super.weapon_unleash_objects()
-	out.append_array(equip_list())
+	if REPLACE_ATTACK_TIANQI_VIEW and XTianqiSkills.cards_on():  # T874：武器触发同样读改写后的备注（至臻霸王丸改成替换普攻后不再触发）
+		for e in equip_list():
+			out.append(XTianqiSkills.gear_view(e))
+	else:
+		out.append_array(equip_list())
 	out.append(class_data())
 	out.append(data())
 	return out

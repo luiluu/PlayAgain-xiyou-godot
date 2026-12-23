@@ -78,6 +78,7 @@ func _debt1() -> void:
 	u.param_mark_dirty()
 	for e in lg.enemies:
 		e.add_param(0, 1e12)
+		e.param_refresh()
 	var t = lg.enemies[0]
 	var rows := []
 	for c in [189, 190, 533, 4370]:
@@ -174,7 +175,9 @@ func _marsha() -> void:
 	a.param_refresh()
 	var on_agi := [_f(a, e, 4507), _f(a, e, 10707)]
 	_check("marsha_reads_agi", _near(on_mat[0], on[0]) and _near(on_mat[1], on[1]) and on_agi[0] > on_mat[0] and on_agi[1] > on_mat[1], [off, on, on_mat, on_agi])
-	# 交换是等量的：把魔攻、敏捷两个值对调后，戴着的伤害＝没戴的伤害
+	_check("marsha_fold_card", str(_view(a, 4507).note).contains("折算：敏捷先乘2.4") and str(_view(a, 10707).note).contains("折算：敏捷先乘2.4") and not shared_note.contains("折算："))
+	# 交换是等量的：把魔攻、敏捷两个值对调后，戴着的伤害＝没戴的伤害 × 敏捷折算倍数（T870）
+	var k := XTianqiBase.fold_rate("agi")
 	var mat := float(a.param(4))
 	var agi := float(a.param(6))
 	var bare := [_f(a, e, 4507), 0.0]
@@ -185,7 +188,7 @@ func _marsha() -> void:
 	a.param_refresh()
 	_exclusive(a, "w21")
 	var swapped := [_f(a, e, 4507), _f(a, e, 10707)]
-	_check("marsha_swap_equal", _near(swapped[0], no_wear[0]) and _near(swapped[1], no_wear[1]), [bare, no_wear, swapped])
+	_check("marsha_swap_equal", _near(swapped[0], no_wear[0] * k) and _near(swapped[1], no_wear[1] * k), [bare, no_wear, swapped])
 	_exclusive(a, "")
 	var removed := _f(a, e, 4507)
 	_check("marsha_off_reads_mat", _near(removed, no_wear[0] if false else _f(a, e, 4507)) and _view(a, 4507).get(XTianqiWeakAffix.VIEW_MARK, "") == "", removed)
@@ -245,7 +248,7 @@ func _marsha() -> void:
 			a.param_refresh()
 			rows.append({"build": build, "wear": wear, "mat": a.param(4), "agi": a.param(6), "4507": roundi(_f(a, e, 4507)), "10707": roundi(_f(a, e, 10707))})
 	print("MARSHA_BUILDS ", JSON.stringify(rows))
-	_check("marsha_build_rows", rows[0]["4507"] == rows[3]["4507"] and rows[1]["4507"] == rows[2]["4507"], rows)  # 魔攻装没戴＝敏捷装戴着
+	_check("marsha_build_rows", absf(rows[0]["4507"] * k - rows[3]["4507"]) <= 2.0 and absf(rows[1]["4507"] - rows[2]["4507"] * k) <= 2.0, rows)  # 魔攻装没戴 ×敏捷折算＝敏捷装戴着（T870）
 	lg.end_battle(0)
 
 
@@ -267,6 +270,8 @@ func _kloss_setup(wear: bool, n_hp := 1e12) -> Array:
 	_exclusive(u, "w17" if wear else "")
 	for e in lg.enemies:
 		e.add_param(0, n_hp)
+		e.param_refresh()  # 不刷新的话缓存里还是旧上限，「补满」只补到一千多，暴击一下就打死（F3：brand_latest_only、kloss_kill_not_counted 时红时绿就是这个）
+		e.measure_hp_mult = 1e6  # T870：上面那句被生命上限夹住（只剩 1667 血），主招变强后一下就打死，追加出不来
 	_fresh(lg)
 	return [s, lg, u]
 
@@ -279,20 +284,20 @@ func _kloss() -> void:
 	var u: XActor = r[2]
 	_check("kloss_multi_enemy", lg.enemies.size() >= 2, lg.enemies.size())
 	var t: XEnemy = lg.enemies[0]
-	# ① 三招都改到了：本人看到的 188／189／190 都是单体，说明 ×2；追加招也是单体
+	# ① 三招都改到了：本人看到的 188／189／190 都是单体，说明 ×1.1；追加招也是单体
 	var views := [188, 189, 190].map(func(id): return _view(u, id))
 	var notes: Array = views.map(func(v): return str(v.get("note", "")))
 	_check("kloss_scope_all3", views.all(func(v): return int(v.get("scope", 0)) == 1 and v.get(XTianqiWeakAffix.VIEW_MARK, "") == "w17"), views.map(func(v): return v.get("scope")))
-	_check("kloss_text", notes[0].contains("单个敌人 物理攻击、敏捷、幸运各×80%") and notes[0].contains("对象:单个敌人") and notes[1].contains("各×14%")
-		and notes[2].contains("各×26%") and notes[0].contains("专属·精准击中"), notes.map(func(n): return _lines(n)))
+	_check("kloss_text", notes[0].contains("单个敌人 物理攻击、敏捷、幸运各×44%") and notes[0].contains("对象:单个敌人") and notes[1].contains("各×7.7%")
+		and notes[2].contains("各×14.3%") and notes[0].contains("专属·精准击中"), notes.map(func(n): return _lines(n)))
 	var follow_rows := XTianqiSkills._follow_of(u, XDB.rec("Skills", 188))
 	_check("kloss_follow_cast_single", follow_rows.size() == 2 and follow_rows.all(func(c): return int(c[0].scope) == 1), follow_rows.map(func(c): return [c[0].id, c[0].scope]))
-	# 系数 ×2（三招）
+	# 系数 ×1.1（三招；F3 从 ×2 压下来）
 	var on := [188, 189, 190].map(func(id): return _f(u, t, id))
 	_exclusive(u, "")
 	var off := [188, 189, 190].map(func(id): return _f(u, t, id))
 	_exclusive(u, "w17")
-	_check("kloss_mult2", range(3).all(func(i): return _near(float(on[i]), float(off[i]) * 2.0)), [on, off])
+	_check("kloss_mult", range(3).all(func(i): return _near(float(on[i]), float(off[i]) * 1.1)), [on, off])
 	# ④ 多敌场面主招只打一个；追加打同一个目标
 	var sp: Dictionary = XTianqiSkills._skills[188]
 	var keep = sp.follow
@@ -363,7 +368,7 @@ func _kloss() -> void:
 
 ## ② 固定种子下追加出不出、出哪招，和没戴时一样。战斗随机是一条流（理由只是标签），多敌时全体打 3 人、单体打 1 人，命中、暴击、浮动取数的次数不同，
 ## 追加那一掷在流里的位置自然不同；所以在「只剩一个敌人」（单首领档，主招戴不戴都只打这一个人、取数次数相同）下比：每一掷的结果都要一样。
-## 同时量主招一下的伤害：×2
+## 同时量主招一下的伤害：×1.1
 func _kloss_seed() -> void:
 	_on("w17")
 	var seqs := []
@@ -396,7 +401,7 @@ func _kloss_seed() -> void:
 	var n: int = seqs[0].filter(func(x): return not x.is_empty()).size()
 	print("KLOSS_SEED ", JSON.stringify({"off": seqs[0], "on": seqs[1], "follows": n}))
 	_check("kloss_seed_same_follow", seqs[0] == seqs[1] and n > 5 and n < 30, n)
-	_check("kloss_single_boss_x2", _near(float(dmg[1]), float(dmg[0]) * 2.0), dmg)
+	_check("kloss_single_boss_mult", _near(float(dmg[1]), float(dmg[0]) * 1.1), dmg)
 
 
 # ---- 验收 4：三层约束生效即让步（混子之盾嘲讽：敌人本来就打嘲讽的人，列表没变也不引导） ----
@@ -456,6 +461,7 @@ func _audit() -> void:
 		_learn(u, sids)
 		for e in lg.enemies:
 			e.add_param(0, 1e12)
+			e.param_refresh()
 		for sid in sids:
 			var sk := _view(u, sid)
 			if sk.is_empty():
