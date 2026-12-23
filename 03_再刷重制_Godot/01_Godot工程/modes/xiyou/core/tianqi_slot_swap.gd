@@ -39,6 +39,8 @@ const DEAD_BOOKS := [985, 986, 987, 988, 989, 990, 991, 992, 993, 994, 995, 996,
 const EMPTY_BOOKS := [709, 1999, 3045, 3047, 3050, 3055, 3056]
 ## 事件（指令 126，图 225）直接给的四张换成同价材料（都卖 1 肝帝积分）：图纸 → 物品
 const BOOK_SWAP := {987: 1757, 1000: 1758, 1001: 1759, 1005: 1760}
+## 只能打一次的首领必掉的图纸（T395，Kyo 11-22 定必掉）也换同价材料，照旧必掉：敌人号 → {图纸: 物品}
+const SURE_DROP_SWAP := {983: {1001: 1759}}
 ## 只卖灵兽和灵兽图纸的「灵兽领养员」：启封三个货架全空，不出现
 const EMPTY_VENDOR := "132:5"
 
@@ -74,8 +76,17 @@ static func shop_goods(s, goods: Array) -> Array:
 	return goods.filter(func(g): return not (int(g[0]) == 0 and _useless(int(g[1])))) if books_on(s) else goods
 
 
-## 掉落行去掉这些图纸（kind 1 物品）
-static func drop_rows(s, rows: Array) -> Array:
+## 这只敌人的掉落物品改给什么（不换返回原号）
+static func drop_item(s, enemy_id: int, id: int) -> int:
+	return int(SURE_DROP_SWAP.get(enemy_id, {}).get(id, id)) if books_on(s) else id
+
+
+## 掉落行：必掉的那张换成材料（招牌键 sig 不动，照旧按原行判必掉），其余图纸去掉（kind 1 物品）
+static func drop_rows(s, enemy_id: int, rows: Array) -> Array:
+	if books_on(s):
+		for r in rows:
+			if int(r.get("kind", 0)) == 1:
+				r["id"] = drop_item(s, enemy_id, int(r.get("id", 0)))
 	return rows.filter(func(r): return not (int(r.get("kind", 0)) == 1 and _useless(int(r.get("id", 0))))) if books_on(s) else rows
 
 

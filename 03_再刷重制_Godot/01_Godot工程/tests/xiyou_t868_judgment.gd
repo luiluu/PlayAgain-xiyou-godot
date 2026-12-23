@@ -324,6 +324,8 @@ func _books() -> void:
 	_check("drops_no_dead_books", drops.all(func(n): return n == 0) and XTianqiSlotSwap.hides(132, 5), drops)
 	var listed := [539, 599, 814, 983, 2001, 2003, 2018, 2019].filter(func(e): return XMapTransfer.drops(s, XDB.rec("Enemies", e), 0.2).any(func(r): return int(r.kind) == 1 and (XTianqiSlotSwap._useless(int(r.id)) or int(r.id) == 1746)))
 	_check("book_preview_no_dead_books", listed.is_empty(), listed)
+	var sure := XMapTransfer.drops(s, XDB.rec("Enemies", 983), 0.2).filter(func(r): return int(r.kind) == 1 and int(r.id) == 1759)
+	_check("sure_book_swapped_in_preview", sure.size() == 1 and is_equal_approx(float(sure[0].rate), 100.0), sure.map(func(r): return r.rate))
 	XCrafting.HIDE_DELETED_SLOT_RECIPES = false
 	await _give_item(s, 987)
 	_check("books_switch_off", s.item_count(987) == 1 and not XTianqiSlotSwap.hides(132, 5) and [539, 599, 814, 2001, 2003, 2018, 2019].all(func(e): return _dead_drops(s, e).size() > 0))
