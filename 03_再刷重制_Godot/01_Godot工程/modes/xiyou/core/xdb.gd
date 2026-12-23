@@ -232,6 +232,8 @@ static func rec(name: String, id: int) -> Dictionary:
 		out = XTianqiFukong.actor_rec(id, out)  # 天启篇芙空／咩咩子角色记录（T647，仅天启篇）
 	if name == "Items" and XTianqiOrbs.touches_item(id):
 		out = XTianqiOrbs.item_view(id, out)  # 天启篇宝珠新表：说明文字换新表数（T518）
+	if name == "Items" and XTianqiSlotSwap.touches_item(id):
+		out = XTianqiSlotSwap.item_rec(out)  # T868：装备盒:女娲石开出的换成奥法之链，盒名跟着改
 	if name == "Items" and XTianqiSect.has_item(XState.current, id):
 		out = XTianqiSect.item_rec(id, out)  # 天启篇教派连带内容（包丙）：老钱／小钱的账本
 	if CROW_BLUEPRINT_NAMES:

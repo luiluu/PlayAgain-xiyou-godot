@@ -79,9 +79,19 @@ static func is_orb_recipe(r: Dictionary) -> bool:
 	return str(r.result.type) == "item" and XOrbs.is_orb_item(int(r.result.id))
 
 
+## T868（并 T866）：产物在天启篇删掉的装备栏上的配方不显示。false 回到照常显示；西游档不受影响
+static var HIDE_DELETED_SLOT_RECIPES := true
+
+
+static func is_deleted_slot_recipe(s: XState, r: Dictionary) -> bool:
+	return HIDE_DELETED_SLOT_RECIPES and XTianqiGear.on(s) and str(r.result.type) == "armor" and XTianqiGear.deleted_armor(int(r.result.id))
+
+
 static func known(s: XState, r: Dictionary) -> bool:
 	if is_orb_recipe(r):
 		return false
+	if is_deleted_slot_recipe(s, r):
+		return false  # T868（并 T866）：启封没有的栏位（宝物、护符、灵兽等），产出它们的配方不显示
 	if XTianqiWeaponRework.blocks_recipe(s, int(r.id)):
 		return false  # T771 启封撤专武：专武配方不显示
 	if XGrowthForge.is_forge_recipe(int(r.id)):
