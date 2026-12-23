@@ -9,6 +9,7 @@ func _run() -> void:
 	XTianqiJinran.ENABLED = false
 	XTianqiBase.PHASE4 = false
 	XTianqiSkills.MASTERY = false
+	XTianqiSkills.CARDS = true  # 重构后的几率（闪电鞭 20%、三法 10%……）在角色卡里
 	XTianqiSkills.reload_table()
 	XTianqiBase.clear_cache()
 	seed(20261223)
@@ -17,6 +18,7 @@ func _run() -> void:
 	XTianqiElements.EFFECT_RESIST = true
 	XTianqiElements.reload_table()
 	XTianqiNature.reload_table()
+	XTianqiSkills.CARDS = false
 	XState.current = null
 	var passed := results.filter(func(r): return r.passed).size()
 	for r in results:
@@ -145,8 +147,6 @@ func _test_old_states(s: XState) -> void:
 			var sid: int = OLD_PUSH[id]
 			var rows: Array = a.passive_cache().get("pushStates", []).filter(func(x): return int(x.stateId) == sid)
 			for elem in [1, XTianqiElementEffects.old_state_element(sid)]:  # 普通物理招、同系招各一遍
-				if elem == 1:
-					print("DBG ", id, " skills=", a.skills().any(func(x): return int(x.id) == id), " push=", a.passive_cache().get("pushStates", []), " note=", str(XDB.skill_for(a, id).note).right(160).replace("\n", "|"))
 				var p := _pair(lg, a, _stub(98990, elem), en, sid)
 				print("OLD 伤害附加 %d 状态%d 原%s%% 招系%d：%.3f→%.3f" % [id, sid, str(rows.map(func(x): return x.probability)), elem, p[0], p[1]])
 				if rows.size() != 1 or not _ratio_ok(p, R):
@@ -205,6 +205,9 @@ func _test_old_states(s: XState) -> void:
 			if x is Dictionary and str(x.get("note", "")).contains("PushState0021") and str(x.get("note", "")).contains("75%"):
 				w = x
 				break
+	if not w.is_empty():
+		w = w.duplicate(true)
+		w.kind = "armor"
 	a.equips[0] = w if not w.is_empty() else old
 	_renew(a)
 	var gp := _pair(lg, a, _stub(98990, 2), en, 21, 1000)

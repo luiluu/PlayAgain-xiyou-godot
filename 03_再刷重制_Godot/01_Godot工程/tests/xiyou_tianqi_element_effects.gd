@@ -1062,7 +1062,7 @@ func _test_b2_enemy_budgets_and_holy() -> void:
 	var elite_pred := XTianqiElementEffects.effect_elite(le, ee)
 	a.recover_all()
 	b.recover_all()
-	# T891：怪每次行动前回满。原来只在开头满血，角色普攻变强后第 2 下就把怪打死，冷却走不完，后两次怎么都挂不上（main 90d245be1 之前就红），考不到上限
+	# T891：走冷却用 5 点伤害的招，怪不会死。原来用普攻，第 2 下就把怪打死，冷却走不完，后两次怎么都挂不上（main 上也红），考不到上限
 	var elite_out := {}
 	for cap in [2, 3]:  # 3 是反证：上限拨到 3，第三次就挂得上，说明第三次落空确实是被「最多 2 次」挡的
 		le = _normal_logic(s)
@@ -1081,7 +1081,7 @@ func _test_b2_enemy_budgets_and_holy() -> void:
 				for k in 6:  # 第 1 位被吃掉，后 5 次走完共用冷却
 					ee.hp = ee.mhp
 					a.hp = a.mhp
-					le.act(a, a.attack_skill(), ee)
+					le.act(a, _stub(98669, 1), ee)  # 5 点伤害的无特效招：普攻会把怪打死
 			le.turn += 3
 		ee.hp = ee.mhp
 		_hit(le, ee, _stub(98666, 5, "200"), b)
