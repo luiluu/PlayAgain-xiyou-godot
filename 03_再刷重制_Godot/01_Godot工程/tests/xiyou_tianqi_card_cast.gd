@@ -7,6 +7,7 @@ const PARTS := 4
 const STAND_IN := 3
 var results: Array = []
 var total := 0
+var cast_params := []  # 出手前一刻的六维（含开战就生效的加成），卡面倍率按它算
 var kit
 
 
@@ -142,13 +143,42 @@ func _pin_def(e) -> void:
 	e.param_refresh()
 
 
+const MULS := ["critical", "defense", "bonus", "terminal", "matchup", "normal", "race", "growth", "guard", "incoming", "independent", "resistance", "runeword", "runewordGuard", "suit"]
+
+
+## 这一下的公式值：打出的数 shown 除掉暴击、防御、元素、终态、档位这些卡面不写的乘区。没有明细返回 0
+static func bare(row: Dictionary, shown: float) -> float:
+	if row.is_empty():
+		return 0.0
+	var m := float((row.get("pools", {}) as Dictionary).get("tier", 1.0))
+	for k in MULS:
+		m *= float(row.get(k, 1.0))
+	return shown / m if m > 0.0 else 0.0
+
+
+## 「满足条件才加」的伤害项先全摘掉，量出来的就是卡面写的底数；无条件的（always）留着
+func _strip_conds() -> void:
+	var actors: Dictionary = XTianqiSkills.data().get("actors", {})
+	for k in actors:
+		if actors[k] is Dictionary:
+			actors[k].erase("conds")  # 角色被动给的加成写在被动自己的卡上
+	for tab in [XTianqiSkills.data().get("skills", {}), XTianqiGeneralBooks.data().get("skills", {})]:
+		for k in tab:
+			var d = tab[k].get("damage") if tab[k] is Dictionary else null
+			if d is Dictionary and d.get("conds") is Array:
+				d["conds"] = (d.conds as Array).filter(func(c): return str(c.get("if", "")) == "always")
+
+
 func _hits(logs, logic, acc: Array) -> void:
 	for x in logs:
 		if x is Array:
 			_hits(x, logic, acc)
 		elif x is Dictionary and str(x.get("type", "")) == "hit" and not bool(x.get("reflected", false)) and x.get("user") is XActor:
 			var at: int = logic.enemies.find(x.get("target"))
-			acc.append([int(x.get("skill", {}).get("id", 0)), at, roundi(absf(float(x.get("shown", {}).get("hp", 0.0)) + float(x.get("hit_extra", 0.0))))])
+			if OS.has_environment("T865_ROW") and at == 0:  # 调试：这一下的结算明细
+				print("ROW ", x.get("skill", {}).get("id", 0), " ", JSON.stringify(x.get("best_row", {})).left(1500))
+			var shown := absf(float(x.get("shown", {}).get("hp", 0.0)) + float(x.get("hit_extra", 0.0)))
+			acc.append([int(x.get("skill", {}).get("id", 0)), at, roundi(shown), bare(x.get("best_row", {}), shown)])
 
 
 ## 要先搭场面才放得出来的招：神灶要目标被斩过、神灶：开要在领域里、黑日焚界要先准备一回合、屠苏的支援招由武器自己放
@@ -183,6 +213,7 @@ func _cast(st: XState, a: XActor, sk: Dictionary, troop: int, n: int) -> Array:
 	a.mp = a.mmp
 	a.tp = 0
 	var segs := []
+	cast_params = range(8).map(func(i): return a.param(i))
 	XStateEffects.force_critical = true
 	_hits(_fire(logic, a, sk), logic, segs)
 	XStateEffects.force_critical = false
@@ -207,7 +238,7 @@ func _card(rec: Dictionary) -> Array:
 const WITH := {2377: [2376]}
 
 
-## 分给本份的招：角色整个归一份（倍率按同角色中位数比）；通用书、秘籍都挂在替身 STAND_IN 名下，平均切开
+## 分给本份的招：角色整个归一份；通用书、秘籍都挂在替身 STAND_IN 名下，平均切开
 func _share(want: Dictionary) -> Dictionary:
 	var out := {}
 	var load := range(PARTS).map(func(_i): return 0)
@@ -228,6 +259,7 @@ func _measure() -> Dictionary:
 	var rows := {}
 	var troop := _stump()
 	var want := _wanted()
+	_strip_conds()
 	total = want.values().reduce(func(n, l): return n + l.size(), 0)
 	want = _share(want)
 	if OS.has_environment("T865_ONLY"):  # 只放这几招（调试）
@@ -255,6 +287,7 @@ func _measure() -> Dictionary:
 			var row := {"actor": id, "name": str(sk.name), "scope": int(sk.scope), "card": [], "runs": [], "spec": XTianqiSkills.spec(sid) if XTianqiSkills.has(sid) else XTianqiGeneralBooks.spec(sid), "params": range(8).map(func(i): return a.param(i)), "seq": sk.get("yepSeq", {}), "rep": int(sk.get("repeats", 1))}
 			for n in 2:
 				row.runs.append(_cast(st, a, sk, troop, n))
+			row.params = cast_params
 			# 两遍都换成了变招（变招自己另有一条）：把变招条件拿掉再放两遍量本招。「必定变成」的就按变招判
 			if not str(sk.note).contains("必定变成") and (row.runs as Array).all(func(run): return not (run as Array).is_empty() and (run as Array).all(func(h): return int(h[0]) != sid)):
 				sk.note = RegEx.create_from_string("<ChangeTo\\[").sub(str(sk.note), "<Off[", true)
@@ -265,9 +298,12 @@ func _measure() -> Dictionary:
 				if again.all(func(run): return (run as Array).any(func(h): return int(h[0]) == sid)):
 					row.runs = again
 				XTianqiSkills.reload_table()
+				_strip_conds()
 			row.card = _card(XDB.rec("Skills", sid))  # 云裳按等级自动补学被动，卡面跟着变，放完再取
 			rows[str(sid)] = row
 		print("CAST ", id, " ", want[id].size())
+	XTianqiSkills.reload_table()
+	XTianqiGeneralBooks._data = {}
 	return rows
 
 
@@ -283,6 +319,7 @@ static var _pick := RegEx.create_from_string("随机(?:攻击|释放|斩击)?\\s
 static var _each := RegEx.create_from_string("(?:各|每次|每道)\\s*(?:斩)?" + NUM + "\\s*段")
 static var _others := RegEx.create_from_string("其他敌人各\\s*" + NUM + "\\s*段")
 static var _cond := RegEx.create_from_string("再释放|再放|追加|额外|另外|随后|之后|觉醒|习得|学会|学了|若|时|几率|概率|多[一两]段|每多|强化后|进阶|级起|时分|满|达到|\\+\\d段")
+static var _plain := RegEx.create_from_string("平时")
 static var _paren := RegEx.create_from_string("（[^（）]*(?:级|学会|习得|概率|时|最多|强化|增至|之后)[^（）]*）")
 static var _target := RegEx.create_from_string("^(?:伤害属性.*?|.*\\s)?目标[：:](.*?)(?=命中[：:]|暴击[：:]|伤害[：:]|消耗[：:]|$)")
 
@@ -314,7 +351,7 @@ static func read_card(card: Array) -> Dictionary:
 			continue
 		if RegEx.create_from_string("其他敌人|其余|所有敌人再|溅射|扩散|波及").search(ln) != null:
 			out.spread = true
-		ln = _paren.sub(ln, "", true)
+		ln = _paren.sub(_plain.sub(ln, "", true), "", true)
 		for c in ln.replace("伤害：", "").replace("效果：", "").replace("。", "；").split("；"):
 			for sub in c.split("，"):
 				var o := _others.search(sub)
@@ -386,6 +423,13 @@ static func read_damage(card: Array, params: Array) -> Dictionary:
 					for x in vals.slice(0, -1):
 						v += x
 			if v > 0.0:
+				var after := RegEx.create_from_string("\\)×(\\d+)%").search(c)  # (物攻×1＋物防×10%)×90%
+				if after != null:
+					v *= after.get_string(1).to_float() / 100.0
+				for row in card:
+					var cut := RegEx.create_from_string("每段按([\\d.]+)%算").search(str(row))
+					if cut != null:
+						v *= cut.get_string(1).to_float() / 100.0
 				var head := c.substr(0, _term.search(c).get_start())
 				return {"v": v, "total": head.contains("合计")}
 	return {}
@@ -460,7 +504,6 @@ func _run() -> void:
 		var f := FileAccess.open(OS.get_environment("T865_OUT"), FileAccess.WRITE)
 		f.store_string(JSON.stringify(rows))
 		f.close()
-	var per := {}
 	for k in rows:
 		var row: Dictionary = rows[k]
 		row["bad"] = judge(int(k), row)
@@ -472,26 +515,19 @@ func _run() -> void:
 		if d.is_empty() or mine.is_empty():
 			row["k"] = -1.0
 			continue
-		var got := 0.0
-		if d.total:
-			for h in mine:
-				got += float(h[2])
-		else:
-			got = float(mine[0][2])
-		row["k"] = got / float(d.v)
-		per.get_or_add(int(row.actor), []).append(row.k)
-	var mid := {}
-	for a in per:
-		per[a].sort()
-		mid[a] = per[a][per[a].size() / 2]
+		# 写合计的：各段相加；模块自己把合计平分到各段的（cap_hits），分摊已在终态乘区里除掉，一段就是合计
+		var split: bool = row.spec.get("damage") is Dictionary and float(row.spec.damage.get("cap_hits", 1)) > 1.0
+		row["k"] = float(mine[0][3]) * (mine.size() if d.total and not split else 1) / float(d.v)
+		if row.k <= 0.0:
+			row["bad"].append("这一下没有结算明细，倍率对不了")
+		elif absf(row.k - 1.0) > 0.02:
+			row["bad"].append("倍率和实际差 ×%.3f" % row.k)
 	var red := []
 	var used := {}
 	for k in rows:
 		var row: Dictionary = rows[k]
 		if row.k < 0.0:
 			row["bad"].append("伤害行读不出倍率")
-		elif absf(row.k / mid[int(row.actor)] - 1.0) > 0.04:
-			row["bad"].append("倍率和实际差 ×%.3f" % (row.k / mid[int(row.actor)]))
 		for b in row.bad:
 			var why := excuse(int(k), str(b))
 			if why != "":
@@ -499,7 +535,6 @@ func _run() -> void:
 				continue
 			red.append("%s %s：%s" % [k, row.name, b])
 			print("BAD %s %d %s | %s | %s" % [k, int(row.actor), row.name, b, " / ".join(row.card.slice(1).filter(func(l): return RegEx.create_from_string("目标：|段数：|^效果|^伤害：").search(l) != null))])
-	print("MID ", mid)
 	_check("cast_all_moves", total >= 900 and rows.size() >= total / PARTS - 60, [rows.size(), total])
 	_check("card_matches_cast", red.is_empty(), red.slice(0, 40))
 	var stale := []
@@ -526,7 +561,22 @@ func _check(name: String, ok: bool, detail = null) -> void:
 
 # ---- 豁免：理由 → {哪一项: [技能号]}。不再需要的豁免也会红 ----
 
-const EXEMPT := {}
+const EXEMPT := {
+	"幸运到物攻一半、等于物攻各多一段，卡上写着；台上六维一样高，两段全吃到": {"段数": [10171, 10172, 10173, 10174]},
+	"敏捷高于目标多出手，卡上写着（三段时每段 −20%）；台上敏捷高": {"段数": [1226, 2121], "倍率": [1226]},
+	"敏捷到目标 1.5 倍多两段，卡上写着；台上敏捷高": {"段数": [10439]},
+	"控制招，只挂长梦，卡上不写伤害": {"倍率": [5514]},
+	"原版连击普攻，没有改写卡，卡上不写伤害": {"倍率": [3]},
+	"按谷雨攒下的生命储备算，台上没有储备": {"倍率": [10292]},
+	"捌写的是每轮（体术＋斩击）合计，这里只量到第一下体术": {"倍率": [10230]},
+	"宿傩觉醒后各招 ×1.2（黑闪觉醒，写在觉醒的卡上），台上已觉醒": {"倍率": [10229, 10231, 10232, 10233, 10238]},
+	"纯真值开场就有 2 点，每点 +5%，卡上写着": {"倍率": [5526]},
+	"剑势接近程度、朔望层数、霜痕都乘在公式里，卡上逐条写着": {"倍率": [10187]},
+	"岚脚会变成别的五式，两遍都变了招；变招各自另有一条对账": {"倍率": [223]},
+	"再释放才放的半伤版，单独放不减半": {"倍率": [1348]},
+	"合击：由在场的刘关张各放自己那一招（632～634），自身不出伤": {"无伤害": [543], "倍率": [543]},
+	"T863 正在修打自己人；修好合进来后把这条删掉": {"段数": [3896], "目标": [3896]},
+}
 
 
 static func _sort_of(b: String) -> String:

@@ -136,6 +136,7 @@
   "XTianqiRandom.battle_random": "s.reserve_battle_random()",
   "XTianqiBase.realm_rec": "base",
   "XTianqiGemPower.full_value": "v",
+  "XTianqiCardFix.suit_name": "fallback",
   "XTianqiWeakAffix.guide_targets": "list",
   "已确认空值安全": {
     "XTianqiWeaponAbsorb.targets": "T846：alien_workshop.gd 的 _absorb_section／_absorb 才调，两处都只在 XTianqiWeaponAbsorb.on 为真时才有入口，空壳 on() 恒 false，走不到；即便走到，空列表只显示「还没有能吸取词条的武器」",
