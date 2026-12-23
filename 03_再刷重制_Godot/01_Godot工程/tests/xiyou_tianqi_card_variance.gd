@@ -83,7 +83,8 @@ func _run() -> void:
 	print("TQ_VARIANCE_REWORDED=", reworded.size(), " ", reworded)
 	_check("amount_matches_record", wrong.is_empty(), wrong.slice(0, 8))
 	_check("one_wording", odd.is_empty(), odd.slice(0, 8))
-	_check("added_32", added.size() == 32, [added.size(), added])
+	# 1222b：T760 的 7128（生生流转 水龙，浮动 25%）进表后多 1 招
+	_check("added_33", added.size() == 33, [added.size(), added])
 	_check("heal_word", _card(XDB.rec("Skills", 680)).contains("治疗浮动±40%"), _card(XDB.rec("Skills", 680)))
 	_check("written_reworded", _card(XDB.rec("Skills", 3517)).contains("浮动±39%"), _card(XDB.rec("Skills", 3517)))
 	_check("range_percent_reworded", _card(XDB.rec("Skills", 1216)).contains("（浮动±100%）") and _card(XDB.rec("Skills", 1217)).contains("伤害浮动±100%"), [_card(XDB.rec("Skills", 1216)), _card(XDB.rec("Skills", 1217))])
