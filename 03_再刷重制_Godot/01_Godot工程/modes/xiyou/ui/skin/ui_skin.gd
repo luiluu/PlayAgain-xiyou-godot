@@ -407,7 +407,7 @@ const GROUPS := [
 		{"key": "race", "name": "种族祝福", "cmd": "race", "desc": "种族加成与进阶"},
 		{"key": "formation", "name": "整队", "cmd": "formation", "desc": "调整出战人员和顺序"}]},
 	{"key": "pets", "name": "宠物", "icon": 384, "hide": "pet", "items": [{"key": "pets", "name": "宠物", "cmd": "pet", "desc": "查看和培养宠物"}]},
-	{"key": "workshop", "name": "工坊", "art": "workshop", "icon": 193, "items": [{"key": "crafting", "name": "制作", "cmd": "crafting", "desc": "用材料做物品和装备"},
+	{"key": "workshop", "name": "工坊", "art": "workshop", "icon": 193, "items": [{"key": "crafting", "name": "制作", "cmd": "crafting", "desc": "锻造物品与装备"},
 		{"key": "orb_shop", "name": "宝珠坊", "cmd": "orbs", "desc": "鉴定、兑换、分解宝珠"},
 		{"key": "alien_workshop", "name": "异化工坊", "cmd": "alienation", "hide": "alien", "desc": "分解异化装备、重铸词条"}]},
 	{"key": "codex", "name": "图鉴", "art": "codex", "icon": 1360, "items": [{"key": "actor_book", "name": "人物图鉴", "cmd": "actorBook", "desc": "查看角色资料"},

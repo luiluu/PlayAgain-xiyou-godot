@@ -341,7 +341,7 @@ func _r1_keys(gs: XGearSearch, p: XSkinGearSearch) -> void:
 	check("r1_fixed_h_matches_layout", absf(last.end.y - (XSkinGearSearch.FIXED_H + _type_rows_h(p))) < 0.5, [last.end.y, XSkinGearSearch.FIXED_H, _type_rows_h(p)])
 	# P3：文字、部位名预览
 	check("r1_p3_sort_names", p.sort_short("original") == "默认" and p.sort_short("term") == "词条")
-	check("r1_p3_search_text", str(p.chips[_chips(p, "search")[0]].text) == "搜词条" and p.search_edit.placeholder_text == "搜装备名或词条，空格隔开")
+	check("r1_p3_search_text", str(p.chips[_chips(p, "search")[0]].text) == "搜词条" and p.search_edit.placeholder_text == "搜名称或词条（空格分隔）")
 	p.set_focus("filters")
 	p.cursor = _chips(p, "type")[1]
 	check("r1_p3_type_preview", p.group_note("type").contains(str(p.chips[p.cursor].text)) and str(XGearSearch.filter.type) == "", p.group_note("type"))

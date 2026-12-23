@@ -48,6 +48,8 @@ var expanded := false
 ## T360 F-11：浮层说明卡（XHelpCard 按节画的那张）：XUiSkin.detail_on() 开时底画 S3 暖炭实底＋柔投影，不画烟底亮雾边；常规右牌不设
 var floating_s3 := false
 var scroll := 0.0
+## 仅展开态（Y 详情）才显示的补充规则节，收起时隐藏但会触发「Y 详情 ▾」入口
+var detail_sections: Array = []
 const FADE_H := 56.0
 const STRIP_H := 40.0
 const SCROLL_STEP := 54.0
@@ -71,6 +73,7 @@ func _init() -> void:
 
 func setup(d: Dictionary) -> XSkinCard:
 	icon_overlay = d.get("icon_overlay")
+	detail_sections = []
 	for k in d:
 		set(k, d[k])
 	if not fold:   # fold 由真切假（如技能页切到渡鸦账本说明）：展开的牌收掉，Y／取消回到页面（小A核 P2-2）
@@ -78,7 +81,7 @@ func setup(d: Dictionary) -> XSkinCard:
 		if expanded:
 			set_expanded(false)
 	else:
-		var key := str([title, subtitle, desc, sections])
+		var key := str([title, subtitle, desc, sections, detail_sections])
 		if key != _content_key:   # 换了一张牌：收起、回到顶
 			_content_key = key
 			scroll = 0.0
@@ -267,7 +270,7 @@ func _draw() -> void:
 	var bottom := content_bottom()
 	_overflow = false
 	if fold:
-		_overflow = natural_height(size.x) > size.y + 0.5
+		_overflow = not detail_sections.is_empty() or natural_height(size.x) > size.y + 0.5
 	if _overflow:
 		_fade_y = bottom - FADE_H
 		_body(self, pad, pad, size.x - pad * 2, bottom - 20.0, false)
@@ -349,7 +352,14 @@ func _draw_sheet() -> void:
 	_top_cut = pad
 	_cut_y = bottom
 	_fade_y = bottom - 28.0 if scroll < _max_scroll - 0.5 else INF
-	var end := _body(s, pad, pad - scroll, s.size.x - pad * 2, INF, false)
+	var end := 0.0
+	if detail_sections.is_empty():
+		end = _body(s, pad, pad - scroll, s.size.x - pad * 2, INF, false)
+	else:
+		var saved_secs := sections
+		sections = saved_secs + detail_sections
+		end = _body(s, pad, pad - scroll, s.size.x - pad * 2, INF, false)
+		sections = saved_secs
 	_top_cut = -INF
 	_cut_y = INF
 	_fade_y = INF
@@ -371,7 +381,7 @@ func _strip_text(open: bool) -> String:
 	var touch := XSkinKeyHints.touch_mode()
 	if open:
 		return "收起 ▴" if touch else "Y 收起 ▴"
-	return "看完整说明 ▾" if touch else "Y 看完整说明 ▾"
+	return "详情 ▾" if touch else "Y 详情 ▾"
 
 
 ## 牌底居中一行提示（「看完整说明 ▾」「收起 ▴」），r 是这一条

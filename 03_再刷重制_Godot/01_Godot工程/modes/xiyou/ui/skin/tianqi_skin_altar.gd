@@ -25,11 +25,10 @@ const RING_DONE_TEXT := "已揭开"
 static var STATE_TEXT: Array:
 	get: return ["· 未开启", "◇ 可揭开", "◆ 已揭开"] if XUiSkin.COMFORT_V2 else ["未开启", "可揭开", "已揭开"]
 const RULES := [
-	"打过对应的层，这一印就开启，可以进它的里副本",
-	"掉下来的东西都是封着的，先进印库",
-	"结算时可以当场揭，也可以回这里揭；揭开才能穿",
-	"首通过的印可以「直取」只打首领",
-	"进之前可以献印屑，定第一件掉哪个部位",
+	"通关对应楼层开启此印，可进入里副本",
+	"掉落装备均封存入印库，结算或回祭坛解封后可穿戴",
+	"首通后可「直取」，直接挑战首领",
+	"入场前可献祭印屑，指定首件掉落部位",
 ]
 
 ## 上次停在哪一印（同一次开祭坛里来回，回到这一页还停在那）
@@ -571,7 +570,7 @@ func _draw_card() -> void:
 		var lines := sealed_lines(r)
 		if lines.is_empty():
 			if y + 28 <= bottom:
-				XUiSkin.ds(card, body, Vector2(pad, y + 19), "这一印没有封着的东西", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, XUiSkin.TEXT_3)
+				XUiSkin.ds(card, body, Vector2(pad, y + 19), "本印无封存装备", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, XUiSkin.TEXT_3)
 		for ln in lines:
 			if y + 28 > bottom:
 				break
@@ -624,9 +623,9 @@ static func _card_lines(r: Dictionary) -> Array:
 static func sealed_lines(r: Dictionary) -> Array:
 	var out := []
 	if int(r.get("set", 0)) > 0:
-		out.append(["封着的套装件", int(r.set)])
+		out.append(["封存套装件", int(r.set)])
 	if int(r.get("weapon", 0)) > 0:
-		out.append(["封着的毕业武器", int(r.weapon)])
+		out.append(["封存毕业武器", int(r.weapon)])
 	return out
 
 
@@ -667,7 +666,7 @@ func rules_lines() -> Array:
 	var out := []
 	for t in RULES:
 		out.append(["◆", t])
-	out.append(["◆", "进一次里副本花 %d 把印钥，输了不退" % int(XTianqiQiyin.data().get("keys", {}).get("cost", 1))])
+	out.append(["◆", "耗印钥 %d（败则不退）" % int(XTianqiQiyin.data().get("keys", {}).get("cost", 1))])
 	return out
 
 
@@ -692,7 +691,7 @@ func _draw_rules() -> void:
 	var pad := float(XUiSkin.PAD_LG)
 	var x := box.position.x + pad
 	var y := box.position.y + pad
-	XUiSkin.ds(rules, head, Vector2(x, y + XUiSkin.FS_CARD * 0.86), "怎么玩", HORIZONTAL_ALIGNMENT_LEFT, -1, XUiSkin.FS_CARD, XUiSkin.TEXT)
+	XUiSkin.ds(rules, head, Vector2(x, y + XUiSkin.FS_CARD * 0.86), "规则", HORIZONTAL_ALIGNMENT_LEFT, -1, XUiSkin.FS_CARD, XUiSkin.TEXT)
 	y += XUiSkin.FS_CARD + 16
 	for ln in rules_lines():
 		XUiSkin.ds(rules, body, Vector2(x, y + 17), str(ln[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, XUiSkin.GOLD)

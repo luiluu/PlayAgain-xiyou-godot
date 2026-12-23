@@ -12,7 +12,7 @@ extends XPartyStatusPanel
 const LEFT_W := 300.0
 const RIGHT_W := 380.0
 const TAB_H := 38.0
-const SUBTITLE := "查看时暂停战斗，关闭后继续。"
+const SUBTITLE := ""
 const BACK_TEXT := "返回战斗"
 const SECTION_ATTR := "人物属性"
 

@@ -16,14 +16,14 @@ const LIST_W := 360.0
 ## 按钮要不要先弹确认（重抽、净化、刻到有词条的装备）；返回 XSkinConfirm.setup 的字典，空＝不用确认
 static func ask_spec(text: String, item_name: String, engrave_replaces := false, target_name := "") -> Dictionary:
 	if text.begins_with("使用1颗异化石重抽"):
-		return {"title": "用 1 颗异化石重抽？", "body": "%s：异化石马上用掉、不退；抽完在旧词条和新词条里挑一条。" % item_name,
+		return {"title": "重抽异化词条？", "body": "%s：耗异化石 1，新旧择一保留" % item_name,
 			"buttons": ["重抽", "取消"], "danger": true}
-	if text.begins_with("使用1颗异化石净化"):
-		return {"title": "净化 %s？" % item_name, "body": "异化词条会被移除、找不回来，退还一部分异化能量；会用掉 1 颗异化石，装备保留。",
+	if text.begins_with("使用1颗异化石净化") or text.begins_with("净化"):
+		return {"title": "净化「%s」？" % item_name, "body": "耗异化石 1，移除异化词条（不可恢复），返还部分能量、保留装备",
 			"buttons": ["净化", "取消"], "danger": true}
-	if text.begins_with("刻上") and engrave_replaces:
-		return {"title": "刻到 %s 上？" % target_name, "body": "这件已有的异化词条会被换掉、找不回来；会用掉 1 颗异化石。",
-			"buttons": ["刻上", "取消"], "danger": true}
+	if (text.begins_with("刻上") or text.begins_with("刻印")) and engrave_replaces:
+		return {"title": "刻印至「%s」？" % target_name, "body": "耗异化石 1，原异化词条不可恢复",
+			"buttons": ["刻印", "取消"], "danger": true}
 	return {}
 
 

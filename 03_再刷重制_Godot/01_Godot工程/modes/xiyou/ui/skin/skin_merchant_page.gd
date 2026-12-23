@@ -22,11 +22,11 @@ const T_PRIOR := "‹ 上一页"
 const T_NEXT := "下一页 ›"
 const T_DETAIL := "详情"
 const T_DRAW := "抽取"
-const T_SHORT_POINTS := "点数不够"
-const T_SHORT_TIMES := "次数已用完"
+const T_SHORT_POINTS := "点数不足"
+const T_SHORT_TIMES := "次数已尽"
 const T_PICK := "选词条"
 const T_UNAVAILABLE := "不可选"
-const T_ERROR := "出错了"
+const T_ERROR := "抽取失败"
 const PAGER_H := 36.0
 const LINE_H := 30.0
 const HEAD_RESERVE := 132.0     # 牌头（图标、名字、小字）占掉的高，分页时先扣
@@ -201,9 +201,9 @@ func _add_draw_button(d: Dictionary, r: Dictionary) -> void:
 	var short := cost - bal
 	var rows: Array = d.sections
 	if short > 0:
-		rows.append({"title": "", "rows": [{"text": "还差 %d 点" % short, "color": XUiSkin.DOWN}]})
+		rows.append({"title": "", "rows": [{"text": "缺 %d 点" % short, "color": XUiSkin.DOWN}]})
 	elif used_up:
-		rows.append({"title": "", "rows": [{"text": "这次来访的抽取次数用完了", "color": XUiSkin.DOWN}]})
+		rows.append({"title": "", "rows": [{"text": "抽取次数已尽", "color": XUiSkin.DOWN}]})
 	var blocked: bool = short > 0 or used_up or r.get("enabled", true) == false
 	d.buttons = [{"text": (T_SHORT_POINTS if short > 0 else (T_SHORT_TIMES if used_up else T_UNAVAILABLE)) if blocked else T_DRAW, "primary": true, "disabled": blocked}]
 
@@ -278,7 +278,7 @@ func _hints() -> Array:
 	var h := super()
 	if dialog == null and detail_pages > 1:
 		h = h.duplicate()
-		h.insert(1, ["Q / E", "翻详情"])
+		h.insert(1, ["Q / E", "翻页"])
 	return h
 
 

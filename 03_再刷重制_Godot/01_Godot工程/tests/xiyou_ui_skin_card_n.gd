@@ -556,7 +556,7 @@ func _merchant() -> void:
 	check("mc.tier.short_gray_button", cs.buttons[0].disabled and cs.buttons[0].text == XSkinMerchantPage.T_SHORT_POINTS and str(cs.sections).contains("还差 4 点"), cs)
 	await shots("merchant_tier_short")
 	# 灰行行尾写原因（T254 3.18）：点数不够／次数已用完／（首页池空）不可选；灰按钮点一下蜂鸣、焦点不留
-	check("mc.row_reason_short", tr.list.items[0].get("right", "") == "点数不够" and tr.list.items[0].get("disabled", false), tr.list.items)
+	check("mc.row_reason_short", tr.list.items[0].get("right", "") == "点数不足" and tr.list.items[0].get("disabled", false), tr.list.items)
 	var wev := _click(tr.card.button_rect(0).get_center())
 	XSound.system_log.clear()
 	tr._on_card_gui(wev)

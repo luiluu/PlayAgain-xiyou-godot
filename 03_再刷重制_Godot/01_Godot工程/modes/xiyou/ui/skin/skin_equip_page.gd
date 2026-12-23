@@ -243,11 +243,11 @@ func relayout() -> void:
 
 
 static func slot_hints() -> Array:
-	return [["确定", "更换"], ["取消", "返回"], ["Y", "全部属性与词条"], ["X", "检索排序"], ["键盘 C", "清空"], ["Q / E", "换人"]]
+	return [["确定", "更换"], ["取消", "返回"], ["Y", "详情"], ["X", "检索排序"], ["键盘 C", "清空"], ["Q / E", "换人"]]
 
 
 static func item_hints() -> Array:
-	return [["确定", "装备"], ["取消", "回栏位"], ["Y", "全部属性与词条"], ["X", "检索排序"], ["Q / E", "换人"]]
+	return [["确定", "装备"], ["取消", "返回"], ["Y", "详情"], ["X", "检索排序"], ["Q / E", "换人"]]
 
 
 static func detail_hints() -> Array:
@@ -524,8 +524,8 @@ func caption() -> String:
 			n += 1
 	var pp := ring_pages(scene.slot_view().size())
 	if int(pp[0]) <= 1:
-		return "身上 %d 件" % n + XTianqiRingStyle.caption_suffix(ring_style)
-	return "身上 %d 件 · 栏位第 %d / %d 页" % [n, floori(scene._slot_row() / float(pp[1])) + 1, pp[0]]
+		return "已装备 %d 件" % n + XTianqiRingStyle.caption_suffix(ring_style)
+	return "已装备 %d 件 · 第 %d / %d 页" % [n, floori(scene._slot_row() / float(pp[1])) + 1, pp[0]]
 
 
 ## 候选一行的主属性：武器看攻击；别的看八项里绝对值最大的那项（一样大取靠前的）
@@ -690,8 +690,9 @@ func _sync_card(a: XActor) -> void:
 		_cache_compare(a, temp)
 		var ch: Dictionary = _compare
 		var lines: Array = ch.lines.duplicate()
-		lines.append({"left": "能力值不变" if ch.lines.is_empty() else "其余 %d 项不变" % int(ch.same), "color": XUiSkin.TEXT_3})
-		var sec := {"title": "换上后", "lines": lines}
+		if lines.is_empty():
+			lines.append({"left": "无变化", "color": XUiSkin.TEXT_3})
+		var sec := {"title": "变化", "lines": lines}
 		var cmp_sec := XTianqiSkinShow.compare_affix_section(sc._slot_item(), rec)
 		d.sections = ([sec, cmp_sec] if not cmp_sec.is_empty() else [sec]) + d.get("sections", [])
 		if XTianqiOrbSets.on():  # T764：装备页显示换装后的宝珠共鸣（西游档／关开关不显示）

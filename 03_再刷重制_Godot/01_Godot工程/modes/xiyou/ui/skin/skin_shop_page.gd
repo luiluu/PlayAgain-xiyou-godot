@@ -26,8 +26,8 @@ static var ENABLED := true
 const T_BUY := "购买"
 const T_SELL := "出售"
 const T_ONEKEY := "一键出售"
-const T_EMPTY_BUY := "这家店现在没货"
-const T_EMPTY_SELL := "这一类没有东西"
+const T_EMPTY_BUY := "暂无商品"
+const T_EMPTY_SELL := "空无一物"
 ## 环上三个球的占位图标（金币、物品袋、武器；美术出了再换）
 const ORB_ICONS := [416, 116, 160]
 const FOOT_LINE_H := 30.0
@@ -236,7 +236,7 @@ func _sync_list(mode: String) -> void:
 			list.empty_text = ""
 			rows = onekey_rows()
 			idx = sc._onekey
-			_list_right = "按品质一次卖掉"
+			_list_right = "批量出售"
 	var key := [pg, sc._cat, list.check_column, rows.map(func(r): return [r.text, r.get("right", ""), r.get("right2", ""), r.get("disabled", false), r.get("tags", []), r.get("check", -1), r.get("sub", ""), r.get("right_color", Color.WHITE)])]
 	if key != _list_key:
 		_list_key = key
@@ -309,7 +309,7 @@ func sell_row(e: Dictionary, markable: bool) -> Dictionary:
 	if not tags.is_empty():
 		r.tags = tags
 	if locked or not XItemMarks.can_sell(rec):
-		r.right = "不能卖"
+		r.right = "不可售"
 		r.disabled = true
 	else:
 		r.right = price_text(sell_prices(rec))
@@ -334,7 +334,7 @@ func onekey_rows() -> Array:
 				r.right = "没有"
 				r.disabled = (p.keep as Array).is_empty()
 				if not r.disabled:
-					r.right = "全留住"
+					r.right = "全部保留"
 			else:
 				r.right = "%d 件" % (p.sell as Array).size()
 				r.right_color = XUiSkin.TEXT_2
@@ -427,19 +427,19 @@ func buy_block_reason(e: Dictionary) -> String:
 	var r := XItemMarks.sell_rewards(item)
 	for id in r.buy_items:
 		if s.item_count(int(id)) < int(r.buy_items[id]):
-			return str(XDB.rec("Items", int(id)).get("name", "")) + "不够"
+			return str(XDB.rec("Items", int(id)).get("name", "")) + "不足"
 	for v in r.buy_vars:
 		if s.variable(int(v)) < int(r.buy_vars[v]):
-			return var_name(int(v)) + "不够"
+			return var_name(int(v)) + "不足"
 	if XItemMarks.is_gear(item):
 		var kind := str(item.get("kind", "weapon"))
 		if s.gear.filter(func(x): return x.kind == kind).size() >= XItemMarks.MAX_ITEMS:
-			return "拿满了"
+			return "已满"
 	elif s.item_count(int(item.get("id", 0))) >= XItemMarks.MAX_ITEMS:
-		return "拿满了"
+		return "已满"
 	if int(e.price) > s.gold:
-		return "精魂不够"
-	return "买不了"
+		return "精魂不足"
+	return "无法购买"
 
 
 # ---- 右上货币：跟着选中的商品（XShop._paint_gold 同一套：有别的计价物且数据库价为 0 时不写精魂）----
@@ -529,14 +529,13 @@ func _sync_card(mode: String) -> void:
 		if sellable:
 			_foot_lines.append(["出售可得" if not stack else "合计", price_text(sell_prices(rec), n2), XUiSkin.GOLD_LIGHT])
 		if XShop.MULTI_SELL and sc.has_marks() and (sc._gear_sell_list() or sc._mode == "confirm") and not in_number:
-			_foot_lines.append(["按确定会先弹出确认。", "", XUiSkin.TEXT_2])
 			buttons.append({"text": multi_button_text(), "primary": true})
 		elif in_number and sc._number_mark:
 			buttons.append({"text": "加入已选", "primary": true})
 		elif sellable:
 			buttons.append({"text": T_SELL, "primary": true})
 		else:
-			buttons.append({"text": "不能卖", "primary": true, "disabled": true})
+			buttons.append({"text": "不可售", "primary": true, "disabled": true})
 	d.buttons = buttons
 	if mode == "number" and not stepper.visible:
 		d.button_index = 0
@@ -565,7 +564,7 @@ func _sync_onekey_card() -> void:
 		return
 	var p := plan_of(g)
 	var sections := []
-	sections.append({"title": "会卖掉", "lines": [{"left": "件数", "right": str((p.sell as Array).size())},
+	sections.append({"title": "将售出", "lines": [{"left": "件数", "right": str((p.sell as Array).size())},
 		{"left": "出售可得", "right": XSkinTemplatePage._group(plan_gold(p)), "right_color": XUiSkin.GOLD_LIGHT}]})
 	var keep: Array = p.keep
 	if not keep.is_empty():
@@ -575,10 +574,10 @@ func _sync_onekey_card() -> void:
 		var lines := []
 		for why in counts:
 			lines.append({"left": why, "right": str(counts[why])})
-		sections.append({"title": "自动留住 %d 件" % keep.size(), "lines": lines})
-	var desc := "按确定会先弹出确认，光标停在「取消」。" if XSafeSell.ENABLED else ""
+		sections.append({"title": "保留 %d 件" % keep.size(), "lines": lines})
+	var desc := ""
 	set_card({"title": str(row.text), "subtitle": "保留词条：" + XSafeSell.label(s) if XSafeSell.ENABLED else "", "desc": desc, "sections": sections,
-		"buttons": [{"text": "卖掉这一档…", "primary": true, "disabled": (p.sell as Array).is_empty()}]})
+		"buttons": [{"text": "批量出售…", "primary": true, "disabled": (p.sell as Array).is_empty()}]})
 
 
 ## 状态窗「持有数」：代购商品看代购件；装备按模板数
@@ -597,7 +596,7 @@ func equip_section(rec: Dictionary) -> Dictionary:
 	var s := XState.current
 	var members := s.members()
 	if members.is_empty():
-		return {"title": "换上后", "lines": []}
+		return {"title": "变化", "lines": []}
 	var item := rec if rec.has("kind") else XGear.template("weapon" if rec.has("wtypeId") else "armor", int(rec.id))
 	if sc._stat_default and XShop.STAT_DEFAULT_MODE:
 		var lines := []
@@ -606,28 +605,26 @@ func equip_section(rec: Dictionary) -> Dictionary:
 		for i in range(start, mini(start + XShop.PAGE_SIZE, members.size())):
 			var a: XActor = members[i]
 			if not a.can_equip(item):
-				lines.append({"left": a.display_name(), "right": "装不上", "right_color": XUiSkin.TEXT_3})
+				lines.append({"left": a.display_name(), "right": "无法装备", "right_color": XUiSkin.TEXT_3})
 				continue
 			var ch := int(XTianqiGear.param_of(item, sc._param_id)) - XShop._worst_equipped_param(a, int(item.etypeId), sc._param_id)
 			lines.append({"left": a.display_name(), "right": _delta(ch), "right_color": _delta_color(ch)})
-		return {"title": "换上后　‹ %s ›" % XItemStatusPainter.param_name(sc._param_id), "lines": lines}
+		return {"title": "变化　‹ %s ›" % XItemStatusPainter.param_name(sc._param_id), "lines": lines}
 	var idx := clampi(sc._actor_index, 0, members.size() - 1)
 	var a2: XActor = members[idx]
-	var head := "换上后　‹ %s ›" % a2.display_name()
+	var head := "变化　‹ %s ›" % a2.display_name()
 	if not a2.can_equip(item):
-		return {"title": head, "lines": [{"left": "装不上", "color": XUiSkin.TEXT_3}]}
+		return {"title": head, "lines": [{"left": "无法装备", "color": XUiSkin.TEXT_3}]}
 	var slot: int = a2.equip_slots().find(int(item.etypeId))
 	var cur = a2.equips[slot] if slot >= 0 and slot < a2.equips.size() else null
 	var out := []
-	var same := 0
 	for i in range(8):
 		var ch2 := int(XTianqiGear.param_of(item, i)) - (int(XTianqiGear.param_of(cur, i)) if cur != null else 0)
 		if ch2 == 0:
-			same += 1
 			continue
 		out.append({"left": XItemStatusPainter.param_name(i), "right": _delta(ch2), "right_color": _delta_color(ch2), "color": XUiSkin.TEXT})
-	if same > 0:
-		out.append({"left": "其余 %d 项不变" % same if not out.is_empty() else "八项都不变", "color": XUiSkin.TEXT_3})
+	if out.is_empty():
+		out.append({"left": "无变化", "color": XUiSkin.TEXT_3})
 	return {"title": head, "lines": out}
 
 
@@ -723,7 +720,7 @@ func confirm_data() -> Dictionary:
 	if sc._confirm_kind == "xmas_sell":
 		var nm := XQuality.list_name(sc._xmas_sell_item).replace(XItemMarks.LOCK, "").strip_edges()
 		return {"title": ("出售「%s」？" % nm) if nm != "" else "确认出售", "body": XXmasGear.sell_confirm_text(sc._xmas_sell_item), "buttons": buttons, "danger": true}
-	return {"title": "卖掉这一档？", "body": "%s。%s" % [str(rows[0][0]), str(rows[1][0])], "buttons": buttons, "danger": true}
+	return {"title": "出售该品质全部装备？", "body": "%s。%s" % [str(rows[0][0]), str(rows[1][0])], "buttons": buttons, "danger": true}
 
 
 func _on_dialog_index(i: int) -> void:

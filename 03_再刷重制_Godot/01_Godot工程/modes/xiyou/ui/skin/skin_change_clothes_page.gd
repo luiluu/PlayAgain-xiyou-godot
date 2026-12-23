@@ -18,9 +18,9 @@ static var ENABLED := true
 const T_TITLE := "更衣"
 const T_UNLOCKED := "已解锁"
 const T_LOCKED_STATE := "未解锁"
-const T_WEAR := "换上"
+const T_WEAR := "穿戴"
 const T_RESTORE := "还原形象"
-const T_WORN := "穿着"
+const T_WORN := "已穿戴"
 const T_HOW := "获取方式"
 const T_UNKNOWN := "？？？"
 const FIG_H := 168.0        # 小人区高（3 倍 48＝144＋脚下光）
@@ -59,7 +59,7 @@ func _ready() -> void:
 	super()
 	list.empty_center = true
 	list.icon_size = 40
-	list.empty_text = "这一档没有形象"
+	list.empty_text = "空无一物"
 	list.index_changed.connect(_on_list_index)
 	list.gui_input.connect(_list_gui)
 	ring.changed.connect(_on_ring_changed)
@@ -225,7 +225,7 @@ func sync() -> void:
 	list.active = sc.mode == "list"
 	_sync_card()
 	if sc.mode == "list":
-		set_hint_list([["确定", "换上"], ["X", "还原形象"], ["Q / E", "翻页"], ["取消", "回到分类"]])
+		set_hint_list([["确定", "穿戴"], ["X", "还原形象"], ["Q / E", "翻页"], ["取消", "返回"]])
 	else:
 		set_hint_list([["确定", "进入列表"], ["X", "还原形象"], ["取消", "离开"]])
 	_syncing = false

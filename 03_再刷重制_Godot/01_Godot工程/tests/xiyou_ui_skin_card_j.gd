@@ -453,7 +453,7 @@ func _party_page() -> void:
 	check("party.slot_geometry", sk.slot_row.position.y == XUiSkin.TOP and sk.slot_row.size.y == XSkinPartyPage.SLOT_H and sk.layout.center.position.y == XUiSkin.TOP + XSkinPartyPage.SLOT_H + XUiSkin.PANEL_GAP)
 	# 名单：首行「空出这一格」，后面每人（旧 list_data 去掉末尾「离队」）
 	var items: Array = sk.list.items
-	check("party.roster_first_remove", items[0].text == "空出这一格" and items.size() == s.party.size() + 1, items.size())
+	check("party.roster_first_remove", items[0].text == "清空" and items.size() == s.party.size() + 1, items.size())
 	var ok_rows := true
 	for k in s.party.size():
 		var a := s.actor(int(p.list_data()[k + 1]))

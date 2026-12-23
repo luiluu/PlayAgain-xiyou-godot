@@ -238,7 +238,7 @@ func _skill_list(b: XBattleScene, a: XActor, cold: Dictionary) -> void:
 		var c := b.logic.skill_cost(a, cold)
 		_check("list_cost_text", e.skin_costs.size() > 0 and str(e.skin_costs[0].text) == "TP %d" % int(c.tp), e.skin_costs)
 		_check("list_usable_no_reason", bool(e.enabled) and str(e.reason) == "", e)
-		var want := "%s · 用完剩 TP %d" % [XSkinBattle.SCOPE_TEXT[int(cold.scope)], floori(a.tp) - int(c.tp)]
+		var want := "%s · 剩 TP %d" % [XSkinBattle.SCOPE_TEXT[int(cold.scope)], floori(a.tp) - int(c.tp)]
 		_check("list_foot_target_left", lw.foot_text() == want, [lw.foot_text(), want])
 		await _frames(2)
 		var hc: XHelpCard = b.help_card
@@ -281,7 +281,7 @@ func _reasons(b: XBattleScene, a: XActor, cold: Dictionary) -> void:
 	a.tp = 0.0
 	var row := b._list_entry(a, cold, false)
 	var d := XSkinBattle.decorate(L, a, cold, row, false)
-	_check("reason_tp_short", not bool(d.enabled) and str(d.reason) == "TP 不够", d.reason)
+	_check("reason_tp_short", not bool(d.enabled) and str(d.reason) == "TP 不足", d.reason)
 	var one := XSkinBattleSkillList.create_list(b.ui, [d], "战技")
 	one.active = false  # 只看说明栏，不收键
 	# T371：列表压在敌人名牌上，说明栏第一行不被名牌挡（截图：新层级／旧层级对照）
@@ -293,7 +293,7 @@ func _reasons(b: XBattleScene, a: XActor, cold: Dictionary) -> void:
 	one.z_index = XSkinBattleSkillList.GAUGE_Z
 	one.position = Vector2(300, 260)   # T360 F-16 截图：不能用的行＋说明栏写原因
 	await _shot("t360_reason_foot")
-	_check("reason_foot_only_reason", one.foot_text() == "TP 不够", one.foot_text())
+	_check("reason_foot_only_reason", one.foot_text() == "TP 不足", one.foot_text())
 	one.queue_free()
 	await _frames(1)
 	a.tp = tp
@@ -319,7 +319,7 @@ func _item_list(b: XBattleScene, a: XActor) -> void:
 	_check("item_row_count", i >= 0, lw.entries.map(func(e): return e.get("skin_costs")))
 	if i >= 0:
 		lw.select(i)
-		_check("item_foot", lw.foot_text().ends_with("用完剩 ×%d" % (n - 1)), lw.foot_text())
+		_check("item_foot", lw.foot_text().ends_with("剩 ×%d" % (n - 1)), lw.foot_text())
 	await _shot("battle_2a_item_list")
 	await _press("ui_cancel")
 	await _frames(3)

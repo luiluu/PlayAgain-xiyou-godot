@@ -137,7 +137,7 @@ func _sync_now() -> void:
 			set_hint_list([["确定", "选择"], ["取消", "返回"], ["Q / E", "换人"]])
 		"list":
 			var acc := XTianqiSecrets.ui_accept_hint(a, sc.current())
-			set_hint_list([["确定", acc if not acc.is_empty() else "选择"], ["取消", "回类型"], ["Q / E", "翻页"]])   # 列表里 Q/E 是翻页（同旧页）
+			set_hint_list([["确定", acc if not acc.is_empty() else "选择"], ["取消", "返回"], ["Q / E", "翻页"]])   # 列表里 Q/E 是翻页（同旧页）
 		_:
 			set_hint_list([["确定", "选择"], ["取消", "返回"]])   # 选人时 Q/E 不换人
 	_syncing = false
@@ -264,7 +264,7 @@ func _sync_card(a: XActor) -> void:
 			tr.append({"name": m.display_name(), "face": XUiSkin.face(str(m.data().get("faceName", "")), int(m.data().get("faceIndex", 0))),
 				"kind": "hp", "cur": m.hp, "max": m.mhp, "dim": m.is_dead() != (scope in [9, 10])})
 		show_targets(tr, true, scope in [8, 10], sc.actor_pick)
-		targets.title = "给谁用"
+		targets.title = "选目标"
 	else:
 		show_targets([])
 

@@ -759,13 +759,13 @@ func _forget() -> void:
 		var it: Dictionary = sk.list.items[i]
 		row_ok = row_ok and str(it.text) == str(XDB.rec("Skills", page.rows[i].id).get("name", "")) and str(it.right) == "记着"
 	check("fg_rows", row_ok)
-	check("fg_card_button", str(page.skin_card().buttons[0].text) == "遗忘" and any_has(card_texts(page.skin_card()), "遗忘了会怎样"))
+	check("fg_card_button", str(page.skin_card().buttons[0].text) == "遗忘" and any_has(card_texts(page.skin_card()), "说明"))
 	await shots("fg_normal")
 	var id0 := int(page.rows[0].id)
 	act(page, "ui_accept")
 	await frames()
 	check("fg_toggle", not a.skill_ids.has(id0) and str(sk.list.items[0].right) == "已遗忘" and sk.list.items[0].right_color == XUiSkin.DOWN and page.is_inside_tree())
-	check("fg_card_recall", str(page.skin_card().buttons[0].text) == "记回来")
+	check("fg_card_recall", str(page.skin_card().buttons[0].text) == "恢复")
 	await shots("fg_forgotten")
 	act(page, "ui_accept", true)   # 按住连发＝再翻一次
 	await frames()

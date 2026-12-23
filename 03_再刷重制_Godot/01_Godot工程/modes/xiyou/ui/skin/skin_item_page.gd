@@ -19,7 +19,7 @@ var _count_key := []
 var _counts: Array = []
 ## 分类环的占位图标（物品、消耗品、武器、护甲、重要物品；美术出了再换）
 const CAT_ICONS := {"item": 116, "consumable": 1725, "weapon": 160, "armor": 9, "keyItem": 384}
-const OCCASION_TEXT := ["战斗中和菜单里都能用", "只能在战斗中用", "只能在菜单里用", "不能使用"]
+const OCCASION_TEXT := ["通用", "仅战斗", "仅菜单", "不可用"]
 
 
 func _init(s: XItemScene) -> void:
@@ -111,7 +111,7 @@ func sync() -> void:
 		"category":
 			set_hint_list([["确定", "选择"], ["取消", "返回"], ["X", "检索排序"]])
 		"list":
-			set_hint_list([["确定", "选择"], ["取消", "回分类"], ["X", "检索排序"]])
+			set_hint_list([["确定", "选择"], ["取消", "返回"], ["X", "检索排序"]])
 		_:
 			set_hint_list([["确定", "选择"], ["取消", "返回"]])
 	_syncing = false
@@ -253,7 +253,7 @@ func _sync_card(mode: String) -> void:
 		set_card({"title": XShop.CATEGORIES[sc._cat][0], "subtitle": "%d %s" % [n, ring_center[1]] if n > 0 else "", "desc": "" if n > 0 else list.empty_text, "notice": ""})
 		show_targets([])
 		return
-	var d := card_data(rec)
+	var d := card_data(rec, false)
 	if mode in ["upgrade", "augment"]:
 		XTianqiGemPower.dress_card(sc._item, rec, mode, sc._aug_slot, d)  # T164 镶嵌预览（期四开着才有）
 	# 用完的提示（notifyBag）：光标没离开那一行就一直写在牌上（含动作菜单返回）
@@ -265,13 +265,13 @@ func _sync_card(mode: String) -> void:
 	var friend := mode in ["list", "actor"] and usable   # 操作菜单开着时牌底让给菜单 and int(rec.get("scope", 0)) in [7, 8, 9, 10, 11]
 	if friend:
 		show_targets(target_rows(rec), mode == "actor", mode == "actor" and int(rec.get("scope", 0)) in [8, 10], sc._actor if mode == "actor" else -1)
-		targets.title = "给谁学" if _learns(rec) else "给谁用"
+		targets.title = "选角色" if _learns(rec) else "选目标"
 	else:
 		show_targets([])
 
 
-## 物品／装备 → 详情牌数据（静态：别的页、测试直接用）
-static func card_data(rec: Dictionary) -> Dictionary:
+## 物品／装备 → 详情牌数据（静态：别的页、测试直接用；背包列表已有 ×数量，传 show_count=false 省略重复）
+static func card_data(rec: Dictionary, show_count := true) -> Dictionary:
 	var s := XState.current
 	var gear := XItemMarks.is_gear(rec)
 	var kind := XHelpCard.kind_of(rec)
@@ -286,7 +286,7 @@ static func card_data(rec: Dictionary) -> Dictionary:
 	else:
 		var it := int(rec.get("itypeId", 1))
 		sub.append("重要物品" if it == 2 else ("消耗品" if bool(rec.get("consumable", false)) else "物品"))
-		if s != null and int(rec.get("id", 0)) > 0:
+		if show_count and s != null and int(rec.get("id", 0)) > 0:
 			sub.append("持有 %d" % s.item_count(int(rec.id)))
 	var d := {"icon": XUiSkin.icon(int(rec.get("iconIndex", 0))), "title": XQuality.list_name(rec), "title_color": XGear.color(rec),
 		"subtitle": " · ".join(sub), "desc": str(rec.get("description", "")).strip_edges(), "sections": []}
@@ -303,7 +303,7 @@ static func card_data(rec: Dictionary) -> Dictionary:
 	if not fx.is_empty():
 		lines.append({"left": "效果", "right_text": "、".join(fx)})
 	var occ := int(rec.get("occasion", 0))
-	if occ >= 0 and occ < OCCASION_TEXT.size() and int(rec.get("itypeId", 1)) != 2:
+	if occ > 0 and occ < OCCASION_TEXT.size() and int(rec.get("itypeId", 1)) != 2:
 		lines.append({"left": "用法", "right_text": OCCASION_TEXT[occ]})
 	if not lines.is_empty():
 		d.sections.append({"title": "", "rows": lines.map(func(l): return {"text": "%s　%s" % [l.left, l.right_text], "color": XUiSkin.TEXT})})

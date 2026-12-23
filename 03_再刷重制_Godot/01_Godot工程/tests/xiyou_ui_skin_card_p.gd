@@ -491,7 +491,7 @@ func _enemy() -> void:
 		check("enemy.drop_rows_eq_old", ok_rows and sk.detail_list.items.size() == p.drop_list.size())
 		check("enemy.drop_card_title", str(sk.card.title).contains(str(p.drop_list[0].base.name)), [sk.card.title])
 		await shots("enemy_book_drops")
-		check("enemy.drops_hint", sk._hint_list == [["上下", "选掉落"], ["取消", "回目录"]])
+		check("enemy.drops_hint", sk._hint_list == [["上下", "选掉落"], ["取消", "返回"]])
 		act(p, "ui_accept")   # 确定回目录（照旧）
 		check("enemy.drops_ok_back", p.mode == "index" and not sk.detail_list.visible)
 	# 没登记的：右牌「还没遇到过」，确定不进掉落

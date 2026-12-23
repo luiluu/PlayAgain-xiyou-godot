@@ -1973,9 +1973,16 @@ static func skin_card_data(rows: Array, obj := {}) -> Dictionary:
 			"info", "base":
 				if not buckets.has(tag):
 					buckets[tag] = []
+				var tq_card := XTianqi.active(XState.current)
 				for c in cells:
 					for ln in str(c).split("\n", false):
-						buckets[tag].append(_cell(_js_trim(ln)))
+						var cell := _cell(_js_trim(ln))
+						if tq_card and tag == "info" and cell[0] == "暴击":
+							if cell[1] == "可":
+								continue
+							if cell[1] == "不可":
+								cell = ["不可暴击", ""]
+						buckets[tag].append(cell)
 			_:
 				if not buckets.has(tag):
 					buckets[tag] = []
@@ -1993,6 +2000,11 @@ static func skin_card_data(rows: Array, obj := {}) -> Dictionary:
 		if not buckets.has(tag) or (buckets[tag] as Array).is_empty():
 			continue
 		var sec := {"title": SECTION_TITLES.get(tag, ""), "size": XUiSkin.FS_AUX_MAX, "tag": tag}
+		if XTianqi.active(XState.current):
+			if tag == "base":
+				sec["title"] = "基础"
+			elif tag == "now":
+				sec["title"] = "本场"
 		sec["cells" if tag in ["info", "base"] else "rows"] = buckets[tag]
 		sections.append(sec)
 	var icon_index := int(obj.get("iconIndex", 0)) if not obj.is_empty() else 0

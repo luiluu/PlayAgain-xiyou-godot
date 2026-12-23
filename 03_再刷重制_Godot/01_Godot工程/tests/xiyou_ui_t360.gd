@@ -99,7 +99,7 @@ func _stats_off() -> void:
 	_check("off_text_unchanged", str(r.text) == "攻击:+12  最大生命值: 379", r.text)
 	_check("off_whole_chunk_old_color", str(r.spans[0][0]) == "攻击:+12" and r.spans[0][1] == Color("ff9b5e"), r.spans)
 	_check("off_stat_color_old", XSkinTemplatePage.stat_color("生命") == Color("7fd67a"))
-	_check("off_reason_legacy", XSkinBattle.reason(null, null, {}, false) == "现在不能用")
+	_check("off_reason_legacy", XSkinBattle.reason(null, null, {}, false) == "不可用")
 	XUiSkin.DETAIL_V1 = true
 
 
