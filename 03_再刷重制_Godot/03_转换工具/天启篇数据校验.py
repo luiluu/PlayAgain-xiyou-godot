@@ -1394,9 +1394,9 @@ def skill_rework_rules(table: dict) -> list:
         if set(rp) - {'skills', 'exempt'}:
             bad.append('attack_line/replace 只有 skills、exempt 两栏（折扣按技能号管，不按装备号）：%r' % sorted(rp))
         for key, row in rp.get('skills', {}).items():
-            if not key.isdigit() or not isinstance(row, dict) or set(row) - {'extra_pct', 'except', 'armors'} or not pos(row.get('extra_pct'), 100) \
+            if not key.isdigit() or not isinstance(row, dict) or set(row) - {'extra_pct', 'base_pct', 'except', 'armors'} or not pos(row.get('extra_pct'), 100) or not pos(row.get('base_pct', 100), 1000) \
                     or not all(pos(x, 9999) for x in row.get('except', []) + row.get('armors', [])):
-                bad.append('attack_line/replace/skills/%s 键要技能号，值要 {extra_pct: 1～100, except: [角色号…], armors: [防具号…]}：%r' % (key, row))
+                bad.append('attack_line/replace/skills/%s 键要技能号，值要 {extra_pct: 1～100, base_pct: 1～1000, except: [角色号…], armors: [防具号…]}：%r' % (key, row))
         seen = [int(k) for k in rp.get('skills', {}) if k.isdigit()]
         for why, group in rp.get('exempt', {}).items():
             if not isinstance(group, list) or not all(pos(x, 99999) for x in group):
@@ -1408,8 +1408,13 @@ def skill_rework_rules(table: dict) -> list:
         if not all(pos(x, 99999) for x in al.get('one_share', [])) or not set(al.get('one_share', [])) <= set(seen):
             bad.append('attack_line/one_share（T874 一次只给一份的替换普攻）要技能号列表，且都登记在 replace 里：%r' % al.get('one_share'))
         for aid, row in al.get('actors', {}).items():
-            if not aid.isdigit() or set(row) - {'extra_pct', 'warm_pct', 'mastery_cap'} or not all(pos(v, 200 if k == 'mastery_cap' else 100) for k, v in row.items()):
-                bad.append('attack_line/actors/%s 只能写 extra_pct、warm_pct（1～100）、mastery_cap（1～200）整数：%r' % (aid, row))
+            top = {'extra_pct': 100, 'warm_pct': 100, 'mastery_cap': 200, 'level_pct': 1000, 'element': 15}
+            if not aid.isdigit() or set(row) - set(top) - {'counter_level'} or not all(pos(v, top[k]) for k, v in row.items() if k in top) or not isinstance(row.get('counter_level', True), bool):
+                bad.append('attack_line/actors/%s 只能写 extra_pct、warm_pct（1～100）、mastery_cap（1～200）、level_pct（1～1000）、element（1～15）整数和 counter_level：%r' % (aid, row))
+        lv = al.get('level')  # T881 普攻等级
+        if not isinstance(lv, dict) or set(lv) != {'default_pct', 'over_pct', 'aoe_pct', 'guard_level', 'guard_pct'} or not pos(lv['default_pct'], 1000) or not pos(lv['aoe_pct'], 100) \
+                or not pos(lv['guard_level'], 13) or not pos(lv['guard_pct'], 100) or not isinstance(lv['over_pct'], list) or len(lv['over_pct']) != 3 or not all(pos(x, 300) for x in lv['over_pct']):
+            bad.append('attack_line/level（T881）要 default_pct、over_pct（11～13 级三个数）、aoe_pct、guard_level、guard_pct 整数：%r' % (lv,))
     for sid, row in table.get('skills', {}).items():
         if isinstance(row, dict) and 'prep' in row:
             pr = row['prep']

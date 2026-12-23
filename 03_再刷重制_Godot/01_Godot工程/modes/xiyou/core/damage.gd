@@ -55,6 +55,8 @@ static func is_magical(item: Dictionary) -> bool:
 static func item_mode(item: Dictionary, skills_only := false) -> String:
 	if skills_only and not item.has("stypeId"):
 		return "magical" if is_magical(item) else "physical"
+	if item.has(XTianqiAttackLine.MAG_KEY):
+		return "magical"  # T881：魔攻高的人的 1 号普攻
 	var spec: Dictionary = elements_data().skills.get(str(int(item.get("id", 0))), {})
 	return str(spec.get("mode", "magical" if is_magical(item) else "physical"))
 

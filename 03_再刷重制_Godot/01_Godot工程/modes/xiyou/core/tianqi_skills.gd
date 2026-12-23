@@ -1167,6 +1167,7 @@ static func formula(a, b, item: Dictionary) -> float:
 ## 回退：ATTACK1 = false（我方普攻回原版 a.atk*4）。
 static var ATTACK1 := true
 const ATTACK1_SPEC := {"kind": "普攻", "damage": {"coef": 1.0, "stats": {"atk": 1}}}
+const ATTACK1_MAG_SPEC := {"kind": "普攻", "damage": {"coef": 1.0, "stats": {"mat": 1}}}  # T881：魔攻高的人，XTianqiAttackLine.typed
 
 
 ## T565（T553 核查 P2-2）：只认技能记录（带 stypeId）；同号 1 的道具（小治疗药水）照原版公式。
@@ -1176,7 +1177,7 @@ static func attack1_applies(item: Dictionary, a) -> bool:
 
 static func attack1_formula(a, b, item: Dictionary) -> float:
 	var prev := _cur_skill
-	var v := _formula(a, b, item, XTianqiAttackLine.DAWN_SPEC if item.has("_t863_dawn") else attack1_spec(a))
+	var v := _formula(a, b, item, XTianqiAttackLine.DAWN_SPEC if item.has("_t863_dawn") else ATTACK1_MAG_SPEC if item.has(XTianqiAttackLine.MAG_KEY) else attack1_spec(a))
 	_cur_skill = prev
 	return v
 
@@ -1193,7 +1194,7 @@ static func attack1_spec(a) -> Dictionary:
 
 ## 1 号普攻（或被破晓压成一段的替换普攻，T863）按哪几项属性算，主属性判定用
 static func attack1_damage(item: Dictionary) -> Dictionary:
-	return XTianqiAttackLine.DAWN_SPEC.damage if item.has("_t863_dawn") else ATTACK1_SPEC.damage
+	return XTianqiAttackLine.DAWN_SPEC.damage if item.has("_t863_dawn") else ATTACK1_MAG_SPEC.damage if item.has(XTianqiAttackLine.MAG_KEY) else ATTACK1_SPEC.damage
 
 
 static func _formula(a, b, item: Dictionary, sp_override: Dictionary = {}) -> float:

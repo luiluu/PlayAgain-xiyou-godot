@@ -984,6 +984,7 @@ static func act_begin(logic, u, skill) -> void:
 	var next_pen := false
 	if u is XActor and skill is Dictionary and not is_it:
 		var un := _unit(logic, u)
+		XTianqiAttackLine.guard_end(logic, u)
 		last_elem_snap = int(un.last_elem)
 		poise = _poise_ready(logic, u)
 		thunder = is_dmg and is_skill(u, skill) and has(u, "odd_thunder") and bool(un.thunder_ready)
