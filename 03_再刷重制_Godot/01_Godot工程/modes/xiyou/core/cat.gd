@@ -87,10 +87,12 @@ static func growth(a) -> float:
 ## 已学剑技里最高的技能等级（不超过变量 8）；原版直接读 _skillMasteryLevels（原始等级，不经角色包装）
 static func mastery(a) -> int:
 	var cap := int(XState.current.variable(8)) if XState.current != null else 0
+	var by_floor := XTianqiSkillLevel.cap_on()  # 天启篇层数上限：不看变量 8，练到几级就是几级
 	var best := 0
 	for sid in ACTIVE:
 		if learned(a, sid):
-			best = maxi(best, mini(cap, XSkillMastery.level(a, sid)))
+			var lv := XSkillMastery.level(a, sid)
+			best = maxi(best, lv if by_floor else mini(cap, lv))
 	return best
 
 

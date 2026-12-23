@@ -118,10 +118,20 @@ static func eval(formula: String, x: float, level: float, cat := 0.0, fallback :
 	return float(v)
 
 
-static func max_level(skill_id: int) -> int:
+## b：给了就按这个角色算（天启篇层数上限：练得更高的不压低）；敌人不吃层数上限
+static func max_level(skill_id: int, b = null) -> int:
+	if (b == null or b is XActor) and XTianqiSkillLevel.cap_on():
+		return XTianqiSkillLevel.max_level(b, skill_id)
 	if XTianqiSkills.mastery_on():
 		return mini(_max_level(skill_id), XTianqiSkills.mastery_cap())  # 天启篇：熟练度上限 10 级
 	return _max_level(skill_id)
+
+
+## 这招自己标的上限，不看变量 8 和层数（渡鸦 10122～10126 没标、其余 0）
+static func note_max(skill_id: int) -> int:
+	if skill_id > RAVEN_CAPPED_LAST and skill_id <= RAVEN_LAST:
+		return 0
+	return int(data(skill_id).max)
 
 
 static func _max_level(skill_id: int) -> int:
@@ -143,11 +153,30 @@ static func usage_max(b, skill_id: int) -> float:
 
 
 static func level(b, skill_id: int) -> int:
+	if b is XActor and XTianqiSkillLevel.groups_on():
+		return XTianqiSkillLevel.trained(b, skill_id)[0]
 	return int(b.mastery_levels.get(skill_id, 0))
 
 
 static func uses(b, skill_id: int) -> float:
+	if b is XActor and XTianqiSkillLevel.groups_on():
+		return XTianqiSkillLevel.trained(b, skill_id)[1]
 	return float(b.mastery_uses.get(skill_id, 0))
+
+
+## 写练的等级和本级已用次数
+static func _write(b, skill_id: int, lv: int, used) -> void:
+	if b is XActor and XTianqiSkillLevel.groups_on():
+		XTianqiSkillLevel.write(b, skill_id, lv, used)
+		return
+	b.mastery_levels[skill_id] = lv
+	b.mastery_uses[skill_id] = used
+
+
+## 实际等级＝练的（effective）＋装备词条；伤害、费用、冷却、界面都读这个，升不升级看练的
+static func actual(b, skill_id: int, obj := false) -> int:
+	var lv := effective(b, skill_id, obj)
+	return lv + XTianqiSkillLevel.bonus(b, skill_id) if b is XActor and XTianqiSkillLevel.on() else lv
 
 
 ## 包装后的 skillMasteryLevel（只有角色有包装；敌人是原始等级）。obj：原版这处传的是技能对象（伤害、费用、甚尔、技能窗），见 o_alien_object
@@ -177,10 +206,13 @@ static func _native(b, skill_id: int) -> int:
 	if o_garou_borrow and XGarou.mastery_source != 0 and XGarou.own(b):
 		id = XGarou.mastery_source
 	var v := level(b, id)
-	if XRaven.own(b) and id >= RAVEN_FIRST and id <= RAVEN_CAPPED_LAST:
+	var by_floor := XTianqiSkillLevel.cap_on()  # 天启篇层数上限：练的时候已经封过，读的时候不再夹（旧档更高的不压低）
+	if not by_floor and XRaven.own(b) and id >= RAVEN_FIRST and id <= RAVEN_CAPPED_LAST:
 		v = mini(v, raven_cap())
 	if XSukuna.own(b) and id >= SUKUNA_FIRST and id <= SUKUNA_LAST:
 		var src := int(XSukuna.MASTERY_SOURCE.get(id, id))
+		if by_floor:
+			return level(b, src)
 		var s := XState.current
 		var cap := int(s.variable(8)) if s != null else 0
 		v = mini(level(b, src), cap if cap != 0 else max_level(src))
@@ -189,7 +221,7 @@ static func _native(b, skill_id: int) -> int:
 
 ## isMaxedSkillMasteryLevel：包装后的等级（传编号）≥ 上限
 static func is_maxed(b, skill_id: int) -> bool:
-	return effective(b, skill_id) >= max_level(skill_id)
+	return effective(b, skill_id) >= max_level(skill_id, b)
 
 
 ## skillMasteryRate：满级 1，否则 本级已用÷本级所需
@@ -201,25 +233,27 @@ static func rate(b, skill_id: int) -> float:
 
 
 ## setSkillMasteryLevel：夹到 [0, 上限]，已用次数归 0
-static func set_level(b, skill_id: int, value: int) -> void:
+## keep：换招时把旧招的等级带过来，天启篇层数上限不往下压
+static func set_level(b, skill_id: int, value: int, keep := false) -> void:
 	if XDB.rec("Skills", skill_id).is_empty():
 		return
 	var before := effective(b, skill_id)
-	b.mastery_levels[skill_id] = clampi(value, 0, max_level(skill_id))
-	b.mastery_uses[skill_id] = 0
+	var top := max_level(skill_id, b)
+	if keep and b is XActor and XTianqiSkillLevel.cap_on():
+		top = mini(note_max(skill_id), maxi(top, value))
+	_write(b, skill_id, clampi(value, 0, top), 0)
 	XSkillNotice.report(b, skill_id, before, effective(b, skill_id))  # installSkillLevelNoticeRuntime 包装：前后都读包装后的等级
 
 
 ## gainSkillMasteryLevel：先夹上限，变量 13 为 1 时再夹变量 8（0 当 100000）；已用次数归 0
 static func gain_level(b, skill_id: int, value: int) -> void:
-	var lv := clampi(level(b, skill_id) + value, 0, max_level(skill_id))
+	var lv := clampi(level(b, skill_id) + value, 0, max_level(skill_id, b))
 	var s := XState.current
-	if s != null and int(s.variable(13)) == 1:
+	if s != null and not (b is XActor and XTianqiSkillLevel.cap_on()) and int(s.variable(13)) == 1:
 		var cap := int(s.variable(8))
 		lv = clampi(lv, 0, 100000 if cap == 0 else cap)
 	var before := effective(b, skill_id)
-	b.mastery_levels[skill_id] = lv
-	b.mastery_uses[skill_id] = 0
+	_write(b, skill_id, lv, 0)
 	XSkillNotice.report(b, skill_id, before, effective(b, skill_id))  # installSkillLevelNoticeRuntime 包装：前后都读包装后的等级
 
 
@@ -227,9 +261,8 @@ static func gain_level(b, skill_id: int, value: int) -> void:
 static func set_uses(b, skill_id: int, value: float) -> void:
 	if XDB.rec("Skills", skill_id).is_empty():
 		return
-	b.mastery_levels[skill_id] = level(b, skill_id)
-	b.mastery_uses[skill_id] = maxf(0.0, value)
-	if float(b.mastery_uses[skill_id]) >= usage_max(b, skill_id):
+	_write(b, skill_id, level(b, skill_id), maxf(0.0, value))
+	if maxf(0.0, value) >= usage_max(b, skill_id):
 		gain_level(b, skill_id, 1)
 
 
@@ -277,7 +310,7 @@ static func cost(b, skill: Dictionary, kind: String, value: int) -> int:
 	if value <= 0 or skill.is_empty() or XBattleLogic.is_item(skill):
 		return value
 	var id := int(skill.id)
-	var v := eval(str(data(id)[kind]), float(value), float(effective(b, id, true)), 0.0, float(value))
+	var v := eval(str(data(id)[kind]), float(value), float(actual(b, id, true)), 0.0, float(value))
 	var lo := int(XDB.plugin("YEP_SkillMasteryLevels").get("Minimum %s Cost" % kind.to_upper(), "1"))
 	return maxi(floori(v) if not (is_nan(v) or is_inf(v)) else value, lo)
 
@@ -286,7 +319,7 @@ static func cost(b, skill: Dictionary, kind: String, value: int) -> int:
 static func cooldown(b, skill_id: int, turns: float) -> float:
 	if turns <= 0.0:
 		return turns
-	var v := eval(str(data(skill_id).cooldown), turns, float(effective(b, skill_id, true)), 0.0, turns)
+	var v := eval(str(data(skill_id).cooldown), turns, float(actual(b, skill_id, true)), 0.0, turns)
 	var lo := float(XDB.plugin("YEP_SkillMasteryLevels").get("Minimum Cooldown", "1"))
 	return maxf(lo, floorf(v) if not (is_nan(v) or is_inf(v)) else turns)
 

@@ -77,6 +77,9 @@ func _guard_all(lg: XBattleLogic) -> Dictionary:
 func _run() -> void:
 	XMessageBox.auto = true
 	seed(20261111)
+	# T848 把佛祖金身 1375 改成「承伤 −30%」、不再免疫元素；这里只借它当「限时元素免疫」样本，本进程里退回原版记录
+	XTianqiSkills.data()
+	XTianqiSkills._states.erase(1375)
 	_setup_common()
 	_death()
 	_war()

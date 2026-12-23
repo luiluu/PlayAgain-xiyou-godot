@@ -254,6 +254,7 @@ want tools && { if python3 "$ENV_DIR/测试状态js翻译.py" >/dev/null 2>&1; t
 want tools && { if python3 "$ENV_DIR/测试转换器写入.py"; then ok "转换器增量写入与中断恢复"; else bad "转换器写入回归失败"; fi; }
 want tools && { if python3 "$ENV_DIR/测试资源加密.py" >/dev/null 2>&1; then ok "资源加密工具与发行内容审计"; else bad "资源加密专项回归失败，单跑 07_开发环境/测试资源加密.py 看详情"; fi; }
 want tools && { if python3 "$ENV_DIR/测试记录工具.py" >/dev/null 2>&1; then ok "变更记录分卷与待核查清单工具"; else bad "记录工具回归失败"; fi; }
+want tools && { if python3 "$ENV_DIR/测试云端量数.py" >/dev/null 2>&1; then ok "云端量数（分片、逐位比、只补跑）"; else bad "云端量数回归失败，单跑 07_开发环境/测试云端量数.py 看详情"; fi; }
 want tools && { if python3 "$ENV_DIR/测试云端准备.py" && python3 "$ENV_DIR/测试推送重试.py"; then ok "云端导入失败保护、推送重试"; else bad "云端导入保护回归失败"; fi; }
 want tools && { if python3 "$ENV_DIR/测试发布补丁.py"; then ok "发布补丁工具（清单、签名、两次提交）"; else bad "发布补丁工具回归失败，单跑 07_开发环境/测试发布补丁.py 看详情"; fi; }
 want tools && { if python3 "$ENV_DIR/测试生成更新清单.py"; then ok "生成更新清单工具（比对、基线、签名）"; else bad "生成更新清单工具回归失败，单跑 07_开发环境/测试生成更新清单.py 看详情"; fi; }
@@ -263,6 +264,7 @@ want tools && { if python3 "$ENV_DIR/测试临时探针.py" >/dev/null 2>&1; the
 want tools && { if python3 "$ENV_DIR/测试快速补齐.py" >/dev/null 2>&1; then ok "新建工作树 --快速（引擎软链、generated 克隆）"; else bad "快速补齐回归失败，单跑 07_开发环境/测试快速补齐.py 看详情"; fi; }
 want tools && { if python3 "$ENV_DIR/测试导入超时.py" >/dev/null 2>&1; then ok "补齐整轮重导入走长任务"; else bad "导入超时工具回归失败，单跑 07_开发环境/测试导入超时.py 看详情"; fi; }
 want tools && { if python3 "$ROOT/03_再刷重制_Godot/03_转换工具/测试天启篇数据校验.py" >/dev/null 2>&1 && python3 "$ROOT/03_再刷重制_Godot/03_转换工具/天启篇数据校验.py" >/dev/null; then ok "天启篇数据表校验（规则自检与回归）"; else bad "天启篇数据表校验失败，单跑 03_转换工具/天启篇数据校验.py 看详情"; fi; }
+want tools && { if python3 "$ROOT/03_再刷重制_Godot/03_转换工具/天启篇技能归并生成.py" --check >/dev/null 2>&1; then ok "天启篇技能归并表没过期"; else bad "天启篇技能归并表过期或有错（改了招式要重跑）：python3 03_转换工具/天启篇技能归并生成.py，再加 --check 看详情"; fi; }
 want tools && { if python3 "$ENV_DIR/测试发行入口冒烟.py" >/dev/null 2>&1; then ok "发行入口冒烟安卓分支"; else bad "发行入口冒烟工具回归失败，单跑 07_开发环境/测试发行入口冒烟.py 看详情"; fi; }
 want tools && { if python3 "$ENV_DIR/测试发行出包.py" >/dev/null 2>&1; then ok "发行出包（发行说明、旧目录、体积表）"; else bad "发行出包工具回归失败，单跑 07_开发环境/测试发行出包.py 看详情"; fi; }
 want tools && { if python3 "$ENV_DIR/测试发行预设排除检查.py" >/dev/null 2>&1; then ok "发行预设排除检查与出包实跑门禁"; else bad "发行预设排除检查回归失败，单跑 07_开发环境/测试发行预设排除检查.py 看详情"; fi; }

@@ -170,9 +170,13 @@ static func learned(a, id: int) -> void:
 
 
 static func _carry_mastery(a) -> void:
-	var lv := mini(XSkillMastery.level(a, SIGAI_OLD), XSkillMastery.max_level(SIGAI_NEW))
+	if XTianqiSkillLevel.same(a, SIGAI_OLD, SIGAI_NEW):
+		return  # 招式归并开着：两招同一个等级
+	var lv := XSkillMastery.level(a, SIGAI_OLD)
+	if not XTianqiSkillLevel.cap_on():
+		lv = mini(lv, XSkillMastery.max_level(SIGAI_NEW))
 	if lv > XSkillMastery.level(a, SIGAI_NEW):
-		XSkillMastery.set_level(a, SIGAI_NEW, lv)
+		XSkillMastery.set_level(a, SIGAI_NEW, lv, true)
 
 
 ## 读档补正（XTianqiSave.after_load）：幂等；没觉醒过的、西游档不动

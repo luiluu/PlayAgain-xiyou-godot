@@ -524,7 +524,8 @@ func _opening() -> void:
 	_check("difficulty", s.difficulty == 3 and s.switch(2491) and not s.switch(2490) and not s.switch(2500) and s.flags.get("DCultyL3") == true, [s.difficulty, s.flags])
 	_check("switches", s.switch(682) and s.switch(14) and s.switch(15) and s.switch(166) and int(s.variable(20)) == 1)
 	_check("no_sect", not s.switch(2301) and not s.switch(2302) and not s.switch(2303) and not s.switch(2307))
-	_check("items", s.item_count(4) == 1 and s.item_count(2896) == 1 and s.item_count(10) == 0 and s.item_count(1395) == 0,
+	# T847：九死开局赠礼 抽奖★★ 一张（别的档与开关见 xiyou_t847）
+	_check("items", s.item_count(4) == 1 and s.item_count(2896) == 1 and s.item_count(10) == 0 and s.item_count(1395) == 1,
 		[s.item_count(4), s.item_count(2896), s.item_count(10), s.item_count(1395)])
 	_check("first_slot_skills", s.actor(lineup[0]).skill_ids.has(2571) and s.actor(lineup[0]).skill_ids.has(2786))
 	_check("init_events_ran", s.switch(1561) and range(1694, 1700).any(func(id): return s.switch(id)))
