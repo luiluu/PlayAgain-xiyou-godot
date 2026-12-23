@@ -1,0 +1,146 @@
+extends Node
+## T868（D501）：33 层守层者变身后（930 号）的天道制裁·混沌至高。正式 33 层首胜必给一把（大厅牢妲再挑战不算），之后每场 0.1%；
+## 930 原表那一行在天启篇不掷；西游档、开关关掉照原版必掉。
+
+const Kit := preload("res://tests/lib/tq_save_kit.gd")
+
+var results: Array = []
+var kit: Kit
+
+
+class FixedStream extends XRandomStream:
+	var value := 0.999
+	func _take(kind: String, reason: String, _event_key: String):
+		draws += 1
+		if kind != "float":
+			return 2147483648
+		return value if reason == "tianqi_epic" else 0.999
+
+
+func _ready() -> void:
+	if has_meta("runner"):
+		_run.call_deferred()
+		return
+	var runner := Node.new()
+	runner.set_script(get_script())
+	runner.set_meta("runner", true)
+	get_tree().root.add_child.call_deferred(runner)
+
+
+func _check(name: String, ok: bool, detail = null) -> void:
+	results.append({"name": name, "passed": ok, "detail": detail})
+
+
+func _run() -> void:
+	kit = Kit.new("xiyou_t868_judgment")
+	var old_roll := XEnemy.force_roll
+	XEnemy.force_roll = 100.0
+	_first_then_rare()
+	_hall_not_first()
+	_old_save()
+	_no_transform()
+	_rows_and_switch()
+	XEnemy.force_roll = old_roll
+	kit.teardown()
+	var passed := results.filter(func(r): return r.passed).size()
+	for r in results:
+		if not r.passed:
+			print("FAIL ", r.name, " ", JSON.stringify(r.detail).left(900))
+	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": results.size()}))
+	get_tree().quit.call_deferred(0 if passed == results.size() else 1)
+
+
+func _state(floor_no := 33) -> XState:
+	var s := Kit.new_game("xunchang")
+	s.set_variable(20, floor_no)
+	s.map_id = 5
+	return s
+
+
+## 打一场 33 层守层者；返回本场给了几把（按背包增量）
+func _fight(s: XState, roll: float, transform := true) -> int:
+	var lg := XBattleLogic.new()
+	var rand := XBattleRandom.create("0000000000000868")
+	var fx := FixedStream.new()
+	fx.value = roll
+	fx.domain = "reward"
+	rand.reward = fx
+	lg.setup(469, s, rand)
+	if transform:
+		lg.enemy_transform(0, 930)
+	for e in lg.enemies:
+		e.hp = 0.0
+		if not e.state_ids.has(1):
+			e.add_new_state(1)
+	var before := _count(s)
+	lg.resolve_collapses()
+	var r := {}
+	for _i in 3:
+		r = lg.rewards()
+	lg.grant(r)
+	lg.end_battle(0)
+	return _count(s) - before
+
+
+func _count(s: XState) -> int:
+	return s.gear.filter(func(g): return str(g.kind) == "weapon" and int(g.base) == 2011).size()
+
+
+func _first_then_rare() -> void:
+	var s := _state()
+	var first := _fight(s, 0.999)
+	_check("first_kill_sure", first == 1 and XTianqiDrop.f33_claimed(s), [first, XTianqiDrop.store(s)])
+	var miss := _fight(s, 0.999)
+	var edge := _fight(s, 0.001)
+	var hit := _fight(s, 0.000999)
+	_check("after_first_one_in_thousand", miss == 0 and edge == 0 and hit == 1, [miss, edge, hit])
+
+
+func _hall_not_first() -> void:
+	var s := _state()
+	s.map_id = XTianqi.HALL_MAP
+	var got := _fight(s, 0.999)
+	_check("hall_not_first", got == 0 and not XTianqiDrop.f33_claimed(s), got)
+	_check("hall_still_rare", _fight(s, 0.0) == 1 and not XTianqiDrop.f33_claimed(s))
+	s.map_id = 5
+	_check("formal_after_hall_sure", _fight(s, 0.999) == 1 and XTianqiDrop.f33_claimed(s))
+
+
+func _old_save() -> void:
+	var s := _state(34)
+	_check("old_save_claimed", XTianqiDrop.f33_claimed(s) and _fight(s, 0.999) == 0)
+
+
+func _no_transform() -> void:
+	var s := _state()
+	_check("no_transform_no_drop", _fight(s, 0.0, false) == 0 and not XTianqiDrop.f33_claimed(s))
+
+
+func _has_row(s: XState) -> bool:
+	var lg := XBattleLogic.new()
+	lg.setup(469, s, XBattleRandom.create("0000000000000868"))
+	lg.enemy_transform(0, 930)
+	var found := lg.drop_chances(lg.enemies[0]).any(func(c): return int(c.kind) == 2 and int(c.id) == 2011)
+	lg.end_battle(1)
+	return found
+
+
+func _book(s: XState) -> Array:
+	return XTianqiDrop.troop_rows(s, 930).filter(func(r): return int(r.id) == 2011).map(func(r): return float(r.chance))
+
+
+func _rows_and_switch() -> void:
+	var s := _state()
+	_check("original_row_gone", not _has_row(s))
+	var before := _book(s)
+	_fight(s, 0.999)
+	_check("book_rows", before == [1.0] and _book(s) == [0.001], [before, _book(s)])
+	XTianqiDrop.F33_JUDGMENT = false
+	var off := _state()
+	_check("switch_off_original", _has_row(off) and _fight(off, 0.999) == 1 and _fight(off, 0.999) == 1 and _book(off).is_empty())
+	XTianqiDrop.F33_JUDGMENT = true
+	var x := XState.new_game_blank()
+	XState.current = x
+	x.add_actor(1)
+	# 西游档 930 原表那行照旧参与掷骰（0.2 底率），不走 T868 的路径
+	_check("xiyou_unchanged", _has_row(x) and not XTianqiDrop.f33_on(x) and _book(x).is_empty())

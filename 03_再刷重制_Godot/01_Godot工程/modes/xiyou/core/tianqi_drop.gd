@@ -434,6 +434,54 @@ static func _index() -> Dictionary:
 	return _sig_index
 
 
+# ---- T868（D501）：33 层守层者变身后（930 号）的天道制裁·混沌至高 ----
+## 正式 33 层打赢第一次必给一把（大厅牢妲再挑战不算首杀），之后每场独立掷一次 F33_CHANCE，不吃爆率和难度、不累计，
+## 走绝世的掉落路径（battle_troop_drops）；930 原表那一行在天启篇不再掷。31 层七位守护者照旧走 v10.signature.epic。
+## F33_JUDGMENT = false 回到原表必掉。
+static var F33_JUDGMENT := true
+const F33_ENEMY := 930
+const F33_WEAPON := 2011
+const F33_FLOOR := 33
+const F33_CHANCE := 0.001
+
+
+static func f33_on(s) -> bool:
+	return F33_JUDGMENT and XTianqi.active(s) and signature_v10_on(s)
+
+
+## 首杀那把领过没有：有记录，或旧档已经过了 33 层（变量 20 大于 33）。只读，不建分区
+static func f33_claimed(s: XState) -> bool:
+	if int(s.variable(20)) > F33_FLOOR:
+		return true
+	var acct = XTianqiSave.peek(s, "drop")
+	return acct is Dictionary and bool(acct.get("f33_judgment_got", false))
+
+
+## 这一场打赢是不是必给：没领过，且不是大厅牢妲的再挑战
+static func f33_sure(s: XState) -> bool:
+	return not f33_claimed(s) and int(s.map_id) != XTianqi.HALL_MAP
+
+
+## XBattleLogic.grant 在掉落入包后调：本场掉的是首杀那把就记下
+static func f33_commit(s: XState, drops: Array) -> void:
+	if drops.any(func(d): return d.get("tq_f33_first", false)):
+		store(s).f33_judgment_got = true
+
+
+## 这一场 930 号那把掉不掉（[] 或一行）。34 层鸿钧借同一个敌群，不算。roll_fn 给一个 0～1 随机数，必给时不取
+static func _f33_drops(logic, roll_fn: Callable) -> Array:
+	var s: XState = logic.state
+	if not f33_on(s) or XTianqiSummit.last_was_hongjun() or not logic.enemies.any(func(e): return not e.hidden and int(e.enemy_id) == F33_ENEMY):
+		return []
+	var first := f33_sure(s)
+	if not first and float(roll_fn.call()) >= F33_CHANCE:
+		return []
+	var d := {"kind": 2, "id": F33_WEAPON, "tq_troop": true}
+	if first:
+		d["tq_f33_first"] = true
+	return [d]
+
+
 ## 改成按敌群每场掷的装备（和麒麟啸风甲）：怪物表里原来的低概率行不掷，必掉行照旧
 static func moved_row(s: XState, kind: int, id: int, raw: float) -> bool:
 	return kind >= 2 and raw < 1.0 and signature_v10_on(s) and _index().moved.has("%d:%d" % [kind, id])
@@ -448,7 +496,9 @@ static func off_slot_low(kind: int, id: int) -> bool:
 
 
 ## 怪物表这一行掷不掷。all_rows：连交给通用掉落的行也算（异化装备挑本体用），但搬走的绝世行一样不算
-static func row_open(s: XState, kind: int, id: int, raw: float, all_rows := false) -> bool:
+static func row_open(s: XState, kind: int, id: int, raw: float, all_rows := false, enemy_id := -1) -> bool:
+	if enemy_id == F33_ENEMY and kind == 2 and id == F33_WEAPON and f33_on(s):
+		return false  # T868：这一行改由 _f33_drops 给
 	if moved_row(s, kind, id, raw):
 		return false
 	return all_rows or keeps_row(s, kind, id, raw) or (signature_v10_on(s) and pool_slot_on(s) and off_slot_low(kind, id))
@@ -523,9 +573,10 @@ static func battle_troop_drops(logic) -> Array:
 	if not logic.has_meta("tianqi_troop_drops"):
 		var drops := []
 		if not logic.enemies.any(func(e): return e.zq_trial_loot) and logic.enemies.any(func(e): return not e.hidden):
+			var roll := func(): return logic.random.reward_for("tianqi_epic").next_float("tianqi_epic", "battle")
 			drops = troop_drops(logic.state, int(logic.troop_id), int(logic.get_meta("tianqi_rechallenge", 0)),
-				half_mult(logic.state, _members(logic)), XTianqiFamineAlien.drop_mult(logic),
-				func(): return logic.random.reward_for("tianqi_epic").next_float("tianqi_epic", "battle"))
+				half_mult(logic.state, _members(logic)), XTianqiFamineAlien.drop_mult(logic), roll)
+			drops.append_array(_f33_drops(logic, roll))
 		logic.set_meta("tianqi_troop_drops", drops)
 	return (logic.get_meta("tianqi_troop_drops") as Array).duplicate(true)
 
@@ -547,6 +598,8 @@ static func troop_rows(s: XState, enemy_id: int) -> Array:
 						_troop_rows_by_enemy[eid] = []
 					_troop_rows_by_enemy[eid].append([part, i])
 	var out := []
+	if enemy_id == F33_ENEMY and f33_on(s):  # T868：930 不在任何敌群里，图鉴单独列
+		out.append({"kind": 2, "id": F33_WEAPON, "chance": F33_CHANCE if f33_claimed(s) else 1.0, "fails": 0})
 	for ref in _troop_rows_by_enemy.get(enemy_id, []):
 		var row: Dictionary = g[ref[0]][ref[1]]
 		if ref[0] == "epic":
