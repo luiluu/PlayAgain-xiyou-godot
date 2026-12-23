@@ -206,5 +206,5 @@ static func from_save(b, d) -> void:
 	b.mastery_group.clear()
 	if d is Dictionary:
 		for k in d:
-			if str(k).is_valid_int() and d[k] is Array and d[k].size() == 2:
+			if str(k).is_valid_int() and d[k] is Array and d[k].size() == 2 and d[k].all(func(v): return v is int or v is float):
 				b.mastery_group[int(k)] = [int(d[k][0]), float(d[k][1])]
