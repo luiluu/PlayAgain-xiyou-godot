@@ -250,7 +250,7 @@ func _page() -> void:
 	# Y：规则
 	page.handle_input(_keycode(KEY_Y))
 	check("rules_open", page.rules_open and page.rules.visible and page.hint_list() == [["Y / 取消", "关闭"]])
-	check("rules_lines", page.rules_lines().size() == 6 and str(page.rules_lines()[0][1]).begins_with("打过对应的层"), page.rules_lines())
+	check("rules_lines", page.rules_lines().size() == 5 and str(page.rules_lines()[0][1]).begins_with("通关对应楼层"), page.rules_lines())
 	page.handle_input(_key("ui_right"))
 	page.handle_input(_key("ui_accept"))
 	check("rules_swallow", page.index == 1 and got.is_empty())

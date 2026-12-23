@@ -516,7 +516,7 @@ func _detail_parity(gs: XGearSearch, p: XSkinGearSearch) -> void:
 # ---- 没有结果、取消顺序 ----
 func _empty_and_cancel(gs: XGearSearch, p: XSkinGearSearch, host: Control) -> void:
 	gs._on_field("这词不存在zzz", "query")
-	check("empty_list", p.list.items.is_empty() and p.list.empty_center and p.list.empty_text.contains("没有符合"))
+	check("empty_list", p.list.items.is_empty() and p.list.empty_center and p.list.empty_text.contains("未找到匹配装备"))
 	check("empty_card", p.card.title == "" and p.card.sections.is_empty())
 	check("empty_title", p.list_title.begins_with("符合 0 / "), p.list_title)
 	gs._on_field("", "query")

@@ -179,7 +179,7 @@ func _ring(b: XBattleScene, a: XActor) -> void:
 		return
 	var ring: XSkinBattleRing = r
 	_check("ring_entries", ring.entries.map(func(e): return e.text) == ["攻击", "战技", "魔法", "防御", "物品", "逃跑"], ring.entries.map(func(e): return e.text))
-	_check("ring_title", ring.title == a.display_name() + "的行动", ring.title)   # T096：同样稿
+	_check("ring_title", ring.title == a.display_name() + "的回合", ring.title)   # T892：「的行动」统一改「的回合」
 	var feet: Vector2 = b._origin + b.sprites[a].position
 	# 环心＝脚底＋OFFSET，整环夹在画面里（战斗站位两排错开／菱形时下排角色站得低，环会被往上夹，party-formation 合并后）
 	var want: Vector2 = b.sprites[a].position + XSkinBattleRing.OFFSET - ring.center
@@ -299,7 +299,7 @@ func _reasons(b: XBattleScene, a: XActor, cold: Dictionary) -> void:
 	a.tp = tp
 	_check("reason_restored", L.can_use(a, cold))
 	# 范围文字：攻击（scope 1）、全体（2）、自己（11）
-	_check("scope_texts", XSkinBattle.target_text(a, XDB.rec("Skills", 1)) == "敌方单体" and XSkinBattle.SCOPE_TEXT[2] == "敌方全体" and XSkinBattle.SCOPE_TEXT[11] == "自己")
+	_check("scope_texts", XSkinBattle.target_text(a, XDB.rec("Skills", 1)) == "敌方单体" and XSkinBattle.SCOPE_TEXT[2] == "敌方全体" and XSkinBattle.SCOPE_TEXT[11] == "自身")
 
 
 ## 物品列表：标题「物品」、右侧「×数量」、说明栏「用完剩 ×n」

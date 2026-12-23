@@ -286,8 +286,8 @@ func buy_row(e: Dictionary) -> Dictionary:
 		return r
 	r.right = price_text(buy_prices(e))
 	r.right_color = XUiSkin.GOLD_LIGHT if reason == "" else XUiSkin.DOWN
-	if reason != "" and not reason.ends_with("不够"):
-		r.disabled = true   # 不是钱的原因（拿满了、没解锁……）整行变灰
+	if reason != "" and not reason.ends_with("不足"):
+		r.disabled = true   # 不是钱的原因（已满、没解锁……）整行变灰
 	return r
 
 

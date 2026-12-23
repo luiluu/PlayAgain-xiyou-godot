@@ -88,6 +88,8 @@ func _cover(tag: String, obj: Dictionary, rows: Array) -> bool:
 				var t := ln.strip_edges()
 				if t == "":
 					continue
+				if XTianqi.active(XState.current) and (t == "暴击：可" or t == "暴击:可" or t == "暴击：不可" or t == "暴击:不可"):
+					continue
 				# 节里去掉了和小标题重复的字头（效果：／成长：／伤害：），比字头后面的部分
 				var core := RegEx.create_from_string("^(?:效果|成长|伤害)[：:]\\s*").sub(t, "")
 				core = RegEx.create_from_string("^([^：:]{1,12})[：:]\\s*").sub(core, "")   # 格子里「名：值」拆开了，比值
@@ -204,7 +206,7 @@ func _shapes(s: XState) -> void:
 		(XHeartsteel._ledger if XHeartsteel.is_gear(o) else XHubris._ledger).append({"item": o, "gain": cases[0][1]})
 		var dg := XHelpCard.skin_card_data(XHelpCard.detail_rows(o, 300.0), o)
 		var now := _sec(dg, "now")
-		check("growth.now_section", not now.is_empty() and str(now.title) == "这一场" and str(now.rows[0].text).begins_with("本场成长") and now.rows[0].color == XUiSkin.GOLD_LIGHT, now)
+		check("growth.now_section", not now.is_empty() and str(now.title) == ("本场" if XTianqi.active(s) else "这一场") and str(now.rows[0].text).begins_with("本场成长") and now.rows[0].color == XUiSkin.GOLD_LIGHT, now)
 		var g_tags: Array = dg.sections.map(func(x): return str(x.tag))
 		var g_head: Array = ["growth", "now"] if XTianqiGear.cap_on() and XTianqiGear.is_growth_artifact(o) and XTianqiGear.effective_params(o).all(func(v): return float(v) == 0.0) else ["base", "growth", "now"]
 		check("growth.order", g_tags.slice(0, g_head.size()) == g_head, g_tags)  # T678：天启篇成长神器白板归零、没有词条时不出八项那一节

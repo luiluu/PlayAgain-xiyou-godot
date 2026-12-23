@@ -75,7 +75,7 @@ func _run() -> void:
 	sp._start_confirm("要读取这份存档吗？")
 	_check("save_confirm_text", sp.confirm_text == "要读取这份存档吗？" and not FileAccess.get_file_as_string("res://modes/xiyou/ui/save_scene.gd").contains("此保存文件"), sp.confirm_text)
 	sp.queue_free()
-	_check("trumpet_limit", XTianqiTrumpet._limit_line().contains("每名角色") and XTianqiTrumpet._limit_line().contains("满了先用"), XTianqiTrumpet._limit_line())
+	_check("trumpet_limit", XTianqiTrumpet._limit_line().contains("每名角色") and XTianqiTrumpet._limit_line().contains("已满需先以"), XTianqiTrumpet._limit_line())
 	# 五
 	var m4: Dictionary = XDB.map(4)
 	var t54 := _all_text(m4.events[54])

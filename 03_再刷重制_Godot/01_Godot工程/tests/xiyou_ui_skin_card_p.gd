@@ -567,7 +567,7 @@ func _inlay_reachable(r: Dictionary, k: int) -> Array:
 	for sp in info.get("effects", []):
 		for part in sp:
 			eff += str(part[0])
-	var skip := ["武器镶嵌属性:", "防具镶嵌属性:", "武器镶嵌效果:", "防具镶嵌效果:", "需求武器镶嵌类型:", "需求防具镶嵌类型:", "镶嵌顺序:", "镶嵌顺序为从左到右显示", ""] + XInlayBook.ATTRS
+	var skip := ["武器镶嵌属性:", "防具镶嵌属性:", "武器镶嵌效果:", "防具镶嵌效果:", "需求武器镶嵌类型:", "需求防具镶嵌类型:", "镶嵌顺序:", "镶嵌顺序（从左到右）：", "镶嵌顺序为从左到右显示", ""] + XInlayBook.ATTRS
 	var chars := ""
 	var missing := []
 	for o in ops:
