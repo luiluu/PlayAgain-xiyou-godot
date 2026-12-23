@@ -29,6 +29,7 @@ func _run() -> void:
 	_sects()
 	_support()
 	_parts()
+	_reported()
 	_untouched()
 	XBattleEval.TQ_BIG_FIRST = true
 	kit.teardown()
@@ -143,16 +144,45 @@ func _parts() -> void:
 	# 控制、减益、解除减益的分开关前后一样
 	var foe: XBattler = lg.enemies[0]
 	var same := true
-	for id in [8059, 8036, 8056]:
+	for id in [8059, 8056]:
 		var on := ev.benefit(foe, XDB.rec("Skills", id), true, true, false)
 		XBattleEval.TQ_BIG_FIRST = false
 		same = same and on == ev.benefit(foe, XDB.rec("Skills", id), true, true, false)
 		XBattleEval.TQ_BIG_FIRST = true
-	var stun := {"scope": 1, "effects": [{"code": 21, "dataId": 1399, "value1": 1, "value2": 0}, {"code": 32, "dataId": 2, "value1": 3, "value2": 0}]}
+	var stun := {"scope": 1, "damage": {"type": 1}, "effects": [{"code": 21, "dataId": 10, "value1": 1, "value2": 0}, {"code": 32, "dataId": 2, "value1": 3, "value2": 0}]}
 	var on2 := ev.benefit(foe, stun, true, true, false)
 	XBattleEval.TQ_BIG_FIRST = false
 	_check("part.control_same", same and on2 > 0.0 and on2 == ev.benefit(foe, stun, true, true, false), on2)
 	XBattleEval.TQ_BIG_FIRST = true
+	# 伤害招附带的减益降分，单独的减益招不变
+	var ball := XDB.rec("Skills", 103)
+	var pure := {"scope": 1, "damage": {"type": 0}, "effects": ball.effects}
+	_check("part.debuff_hit", is_equal_approx(ev.benefit(foe, ball, true, true, false), XBattleEval.TQ_DEBUFF_HIT * lg.state_rate(foe, 12)), ev.benefit(foe, ball, true, true, false))
+	_check("part.debuff_pure", is_equal_approx(ev.benefit(foe, pure, true, true, false), 4200.0 * lg.state_rate(foe, 12)), ev.benefit(foe, pure, true, true, false))
+
+
+## 协调追加：艾坤的大灌篮、水门的飞雷神
+func _reported() -> void:
+	var lg := _logic([3, 100, 131])
+	_one_foe(lg)
+	_check("aikun.dunk", _pick(lg, 3) == 506, _pick(lg, 3))
+	_check("aikun.off_repro", _pick(lg, 3, false) == 103, _pick(lg, 3, false))
+	# 飞雷神每个敌人合计 1.8 倍、苦无单体 3.6 倍：一个敌人时苦无强一倍，三个以上飞雷神更高
+	lg = _logic([103, 100, 131])
+	var a := _who(lg, 103)
+	a.cooldowns[7090] = 3
+	a.cooldowns[7091] = 3
+	var foes := lg.enemies.size()
+	var many := _pick(lg, 103)
+	_check("minato.many", foes < 3 or many == 7089, [foes, many])
+	_one_foe(lg)
+	_check("minato.single", _pick(lg, 103) == 10735, _pick(lg, 103))
+
+
+func _one_foe(lg: XBattleLogic) -> void:
+	for i in range(1, lg.enemies.size()):
+		lg.enemies[i].hp = 0.0
+		lg.enemies[i].add_state(1)
 
 
 func _print_of(lg: XBattleLogic) -> String:

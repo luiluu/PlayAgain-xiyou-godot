@@ -5,19 +5,22 @@ extends "res://tests/virtual_player/t438_d271_benchmark.gd"
 ##   godot --headless --audio-driver Dummy --path <工程> -s res://tests/test_main_loop.gd res://tests/virtual_player/t878_ai_bench.tscn -- \
 ##     --actor=99006 --seeds=1,2 --ai=off,base --floors=32 --templates=C --out=<json>
 ##   --actor=99001～99009＝小明九派；0＝原队不换人
-##   --ai：off＝关开关；其余写 每人/单人/上限/打折/占上限/占现有，如 1800/5000/6500/0.5/0.05/0.08；base＝代码里的现值
+##   --ai：off＝关开关；其余写 每人/单人/上限/打折/占上限/占现有[/伤害招带的减益，不写＝4200]，如 1800/5000/6500/0.5/0.05/0.08/2500；base＝代码里的现值
 const Sect := preload("res://tests/virtual_player/t848_sect_probe.gd")
 
 var actor_arg := 0
 var variants: Array = ["off", "base"]
 var who := 0
 var sect := 0
+var dump := false
 
 
 class Rec extends "res://tests/virtual_player/vp_battle_logic.gd":
 	var watch := 0
 	var picks: Array = []
 	var dealt := {}
+	var seen := {}  # {招号: [能放次数, 选中次数, 最好时的分÷当时第一名, 那次的估伤÷当时最强估伤]}：查「能放却从不被选」
+	var dump := false
 
 	static func category(rec: Dictionary) -> String:
 		var t := int(rec.get("damage", {}).get("type", 0))
@@ -46,10 +49,44 @@ class Rec extends "res://tests/virtual_player/vp_battle_logic.gd":
 					big = s
 					big_dmg = d
 		var got: Dictionary = r[0]
+		_tally(a, got, foes)
 		var own := _est(ai, a, got, foes) if category(got) == "hit" and not XBattleEval.is_item(got) else 0.0
 		picks.append([int(a.actor_id), turn, int(got.get("id", 0)), category(got), roundi(a.tp), int(big.get("id", 0)),
 			snappedf(own / big_dmg, 0.01) if big_dmg > 0.0 else -1.0, roundi(100.0 * a.hp / maxf(1.0, a.mhp))])
 		return r
+
+	## 把这一刻能放的每一招都打一遍分（只读）。got 是真选中的
+	func _tally(a: XActor, got: Dictionary, foes: Array) -> void:
+		XActor.read_begin()
+		var ai := XSmartAI.new(self, a)
+		ai._choose(false, false, true)
+		var rows := []
+		for s in ai.skill_list() + [a.attack_skill()]:
+			if rows.any(func(x): return x[0] == int(s.id)):
+				continue
+			if not ai.legal(s, false):
+				if dump and int(s.get("damage", {}).get("type", 0)) > 0:
+					print("T878_DUMP|%d|%d|%s|illegal|can_use=%s" % [turn, int(s.id), s.name, ai.can_use(s)])
+				continue
+			var v := ai.valued(s, false)
+			rows.append([int(s.id), float(ai.score_candidate(v, false, ai.context, ai.directed(s, false)).score), _est(ai, a, v, foes) if category(v) == "hit" else 0.0])
+			if dump:
+				var f: XBattler = foes[0]
+				var pt := ai._parts(a, f, v)
+				print("T878_ELEM|%d|%d|%s|行动元素 %s|%s|静态倍率 %.2f|正式链 %.0f|React归零 %s|敌 %d 牌组 %s" % [turn, int(s.id), s.name, XDamage.action_elements(v, a), ai.eval_core().element_kind(f, v), f.element_rate(int(v.get("damage", {}).get("elementId", 0))),
+					0.0 if pt.is_empty() else ai.eval_core().expected_damage(a, f, v, float(pt.raw), float(pt.repeats)), ai.react_zero(a, f, v), int(f.enemy_id), XTianqiElements.enemy_profile(f, self)])
+				print("T878_DUMP|%d|%d|%s|%.0f|est %.0f|hits %.1f|cm %.3f|foes %d" % [turn, int(s.id), s.name, rows[-1][1], rows[-1][2], ai.tq_hits(a, s), ai.cost_multiplier(s, false), foes.size()])
+		XActor.read_end()
+		var top := 0.0
+		var hit := 0.0
+		for x in rows:
+			top = maxf(top, x[1])
+			hit = maxf(hit, x[2])
+		for x in rows:
+			var k := str(x[0])
+			var o: Array = seen.get(k, [0, 0, 0.0, 0.0])
+			var rate := snappedf(x[1] / top, 0.01) if top > 0.0 else 0.0
+			seen[k] = [o[0] + 1, o[1] + (1 if x[0] == int(got.get("id", 0)) else 0), maxf(o[2], rate), snappedf(x[2] / hit, 0.01) if hit > 0.0 and rate > o[2] else o[3]]
 
 	func _est(ai: XSmartAI, a: XActor, s: Dictionary, foes: Array) -> float:
 		var out := 0.0
@@ -91,12 +128,15 @@ func _set_ai(v: String) -> void:
 	XBattleEval.TQ_BUFF_CAP = p[2]
 	XBattleEval.TQ_BUFF_READY = p[3]
 	XBattleEval.TQ_TP_RATE = [p[4], p[5]]
+	XBattleEval.TQ_DEBUFF_HIT = p[6] if p.size() > 6 else 4200.0
 
 
 func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--actor="):
 			actor_arg = int(arg.trim_prefix("--actor="))
+		elif arg == "--dump":
+			dump = true
 		elif arg.begins_with("--ai="):
 			variants = Array(arg.trim_prefix("--ai=").split(","))
 	XGojo.unlock_override = 1  # 模板队带五条悟；不写死的话，换个用户目录（云端、空 HOME）就换成另一队，和 T848 的守层者实战对不上
@@ -130,13 +170,14 @@ func _run() -> void:
 						a.recover_all()
 					var lg := Rec.new()
 					lg.watch = who
+					lg.dump = dump
 					var ms := Time.get_ticks_msec()
 					var r := _fight_d271_floor(built.state, int(f), "war", int(sd), lg)
 					var all := 0.0
 					for k in lg.dealt:
 						all += float(lg.dealt[k])
 					rows.append({"actor": actor_arg, "field": t.field, "tpl": tpl, "floor": int(f), "seed": int(sd), "ai": v, "won": r.won, "turns": r.turns, "falls": r.falls_total,
-						"left": r.get("enemy_hp_left_pct", 1.0), "own": roundi(float(lg.dealt.get(who, 0.0))), "team": roundi(all), "picks": lg.picks, "ms": Time.get_ticks_msec() - ms})
+						"left": r.get("enemy_hp_left_pct", 1.0), "own": roundi(float(lg.dealt.get(who, 0.0))), "team": roundi(all), "picks": lg.picks, "seen": lg.seen if who > 0 else {}, "ms": Time.get_ticks_msec() - ms})
 					print("T878 ", JSON.stringify(rows[-1]) if out_path == "" else "%d %s %d" % [actor_arg, v, int(sd)])
 	_cleanup_crown(tmp_crown, prev_crown)
 	if out_path != "":

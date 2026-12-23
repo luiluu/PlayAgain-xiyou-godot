@@ -27,6 +27,7 @@ static var TQ_BUFF_SOLO := 5000.0  # 单人、自己用的增益每个状态
 static var TQ_BUFF_CAP := 6500.0  # 一招的增益分合计上限
 static var TQ_BUFF_READY := 0.5  # 有大招／爆发能放时增益分再乘
 static var TQ_TP_RATE := [0.05, 0.08]  # TP 代价系数：占上限、占现有（原 0.25、0.35）
+static var TQ_DEBUFF_HIT := 2500.0  # 伤害招附带的减益（不含控制）每个状态（原 4200：低伤带减益的招压过五倍伤害的招，艾坤 31 层一直投球不灌篮）；单独的减益招、控制不动
 const TQ_BIG_TP := 50.0  # 耗 TP 到这个数的伤害招算大招／爆发
 const TQ_BUFF_URGENT := 0.4  # 血＋盾低于这个比例算残血
 
@@ -348,6 +349,7 @@ func benefit(t: XBattler, rec: Dictionary, long_fight: bool, opp: bool, fri: boo
 	var score := 0.0
 	buff_points = 0.0
 	var tune := fri and big_first() and t.hp + shield_points(t, true) >= t.mhp * TQ_BUFF_URGENT
+	var debuff_value := TQ_DEBUFF_HIT if opp and int(rec.get("damage", {}).get("type", 0)) in [1, 5] and big_first() else 4200.0
 	var state_value := 5000.0 if not tune else TQ_BUFF_TEAM if for_all(rec) else TQ_BUFF_SOLO
 	for e in rec.get("effects", []):
 		var code := int(e.code)
@@ -359,7 +361,7 @@ func benefit(t: XBattler, rec: Dictionary, long_fight: bool, opp: bool, fri: boo
 				and not (_hyper_armor(t) and XEnemy.boss_control_state(id)):
 			var probability := minf(1.0, maxf(0.0, float(e.value1)) * logic.state_rate(t, id))
 			var control := int(st.get("restriction", 0)) > 0
-			var value := (11000.0 if control else 4200.0) if opp else state_value
+			var value := (11000.0 if control else debuff_value) if opp else state_value
 			score += value * probability * (1.0 if long_fight else 0.18)
 			if tune:
 				buff_points += value * probability * (1.0 if long_fight else 0.18)
