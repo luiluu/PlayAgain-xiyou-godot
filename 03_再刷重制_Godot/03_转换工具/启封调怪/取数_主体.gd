@@ -55,8 +55,9 @@ func _prepare(job: Dictionary, st: XState, key: String) -> bool:
 				st.add_actor(180)
 				XTianqi._joining = false
 			st.actor_max_level = int(job.level)
-			st.set_battle_slot(0, 180)
 			st.actor(180).change_level_mv(int(job.level))
+			st.party.assign([180])  # 和 XTianqiGojoTrial.begin 一样换成单挑
+			st.battle_slots = [180, 0, 0, 0, 0]
 			XTianqiGojoTrial.prepare(int(sp.tier))
 			return st.battle_members().any(func(a): return int(a.actor_id) == 180)
 		"preset":
@@ -118,14 +119,20 @@ func _pages(troop: int) -> Array:
 
 
 func _dump(key: String) -> void:
-	var st: XState = load(KIT).new_game(key)
-	XState.current = st
-	if not bool(cfg.get("full_party", false)):
-		for id in st.party.slice(1):  # 只留一个弱者上场：敌人的数和人数无关（交付单里拿五人队整份对过），开一场快得多
-			st.remove_actor(int(id))
+	# 普通场只留一个上阵的弱者（敌人的数和人数无关，交付单里拿五人队整份对过），开一场快得多；
+	# 特殊玩法（骑士的敏捷跟队伍走、心魔要读上阵的人）照五人队开；五条悟会入队，每次单开一份新档，别带进后面的场次。
+	var full: XState = load(KIT).new_game(key)
+	var solo: XState = load(KIT).new_game(key)
+	var keep := int(solo.battle_members()[0].actor_id)
+	for id in solo.party.duplicate():
+		if int(id) != keep:
+			solo.remove_actor(int(id))
 	for job in cfg.jobs:
 		if job.get("diffs") is Array and not key in job.diffs:
 			continue
+		var kind := str(job.get("special", {}).get("kind", ""))
+		var st: XState = load(KIT).new_game(key) if kind == "gojo" else full if kind != "" or bool(cfg.get("full_party", false)) else solo
+		XState.current = st
 		st.map_id = int(job.map)
 		st.set_variable(20, int(job.prog))
 		var ok := _prepare(job, st, key)

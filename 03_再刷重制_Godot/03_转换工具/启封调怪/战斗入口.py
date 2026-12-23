@@ -142,6 +142,8 @@ class Entry:
                 kind = '守层者' if troop in guard and guard[troop] == fl else '深渊' if abyss else '随机遇敌' if enc else '事件战'
                 if ms[0][0] == HALL:
                     kind = '大厅'
+                if self.names(troop).startswith('木桩'):
+                    kind = '木桩'  # 练手靶子，不算怪：清单里照列，不判异常、不出目标值
                 where = '；'.join('%s（%s）' % (self.map_name(m), '随机遇敌' if evs == ['遇敌'] else '碰事件' if '遇敌' not in evs else '随机遇敌、碰事件') for m, evs in ms[:3])
                 add('T%d@%d' % (troop, scale if scale else -fl), troop, ms[0][0], fl, max(1, fl) + (1 if not scale else 0), where, kind,
                     guard=kind == '守层者', scaled=scale > 0, paths=len(paths))

@@ -211,14 +211,14 @@ def write_list(bk, path):
             forms += [('残血 %d%% 变身后' % round(t['at'] * 100), [r['transforms'][i] for r in rs]) for i, t in enumerate(rs[1]['transforms'])]
             for when, five in forms:
                 e = five[1]
-                for k in ('def', 'mdf', 'agi', 'out', 'harm'):
+                for k in ('def', 'mdf', 'out', 'harm'):
                     assert all(x[k] == e[k] for x in five), ('五档的 %s 不一样，这一列得拆开' % k, key, e['name'])
                 harm = sorted(set(e['harm'].values()))
                 fl = '地图写着层号' if j.get('scaled') else '玩法规定' if j['kind'] not in ('随机遇敌', '事件战', '深渊') else \
                     '地图没层号，不跟层缩血；按原版血量折到这层（最早 %d 层进得去）' % j['floor']
                 w.writerow([key, b['floor'], fl, j['kind'], j['how'], j['troop'], e['i'] + 1, e['id'], e['name'].strip(), TIER_CN[bk.tier1(j, e)], when] +
                            [round(x['hp']) for x in five] + [x['atk'] for x in five] + [x['mat'] for x in five] +
-                           [e['def'], e['mdf'], e['agi'], '%.3g' % e['out'], '%.3g' % e['focus'][1] if e['focus'][0] else '', '～'.join(n0(h) for h in ([harm[0], harm[-1]] if len(harm) > 1 else harm)),
+                           [e['def'], e['mdf'], '～'.join(str(v) for v in sorted({min(x['agi'] for x in five), max(x['agi'] for x in five)})), '%.3g' % e['out'], '%.3g' % e['focus'][1] if e['focus'][0] else '', '～'.join(n0(h) for h in ([harm[0], harm[-1]] if len(harm) > 1 else harm)),
                             '是' if e['boss'] else '', '；'.join(bk.mech(e)), round(b['total'][1]), round(b['ref'][1])] + [times(v) for v in b['ratio']] + [times(b['out']), '；'.join(b['notes'])])
                 n += 1
     return n
@@ -228,7 +228,7 @@ def judge(bk):
     """→ [(严重度, 类, 说明, battle)]，一场可以挂几条，按最重的一条排"""
     res = []
     for key, j in bk.jobs.items():
-        if len(bk.rows[key]) < 5 or j['kind'] == '天启骑士' or j.get('variant'):
+        if len(bk.rows[key]) < 5 or j['kind'] in ('天启骑士', '木桩') or j.get('variant'):
             continue
         b = bk.battle(key)
         x, hits = b['ratio'][1], []
@@ -312,6 +312,8 @@ def write_target(bk, k, path, note):
                 for e, x in zip(r['enemies'], t['enemies']):
                     new = x['new'] or {}
                     why = '' if x['new'] else '；'.join(dict.fromkeys(q.replace('待判（暂不出新值）：', '') for q in x['flags'])) or '；'.join(q['what'] for q in t['pending'] if q['idx'] in (-1, e['i']))
+                    if j['kind'] == '木桩':
+                        continue
                     if x['tier'] == 'horseman':
                         why = '骑士、五条悟试炼第一轮不进线（骑士只换算不改数，归 T014）'
                     hp = new.get('mhp') if new.get('mhp') and new['mhp'] > 0 else x['pool']

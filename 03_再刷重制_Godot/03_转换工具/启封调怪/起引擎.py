@@ -12,7 +12,7 @@ ENV = ROOT / '07_开发环境'
 PROJ = ROOT / '01_Godot工程'
 
 
-def run(cfg, out, limit=1500):
+def run(cfg, out, limit=1500, script='取数.gd'):
     out = Path(out).resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
     out.unlink(missing_ok=True)
@@ -21,7 +21,7 @@ def run(cfg, out, limit=1500):
         inp.write_text(json.dumps(cfg, ensure_ascii=False), encoding='utf-8')
         r = subprocess.run([sys.executable, str(ENV / '占槽.py'), '--label', 'T612', '--', 'perl', '-e', 'alarm shift; exec @ARGV', str(limit),
                             str(ENV / '当前Godot.app/Contents/MacOS/Godot'), '--headless', '--audio-driver', 'Dummy', '--path', str(PROJ),
-                            '-s', str(HERE / '取数.gd'), '--', str(inp), str(out)],
+                            '-s', str(HERE / script), '--', str(inp), str(out)],
                            env={**os.environ, 'HOME': home}, capture_output=True, text=True)
     log = r.stdout + r.stderr
     out.with_suffix('.log').write_text(log, encoding='utf-8')
