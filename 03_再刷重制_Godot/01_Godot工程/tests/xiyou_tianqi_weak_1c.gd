@@ -270,12 +270,12 @@ func _w36() -> void:
 		_check("w36_need_two_enemies", e.size() >= 2, e.size())
 	logs = _root(lg, ally, FIRE, e + e)
 	_check("w36_two_targets", _seg(logs, a, 1090) == 3 * mini(2, e.size()), [_seg(logs, a, 1090), e.size()])
-	# 系数：每段＝物攻×pct%（1090 现行×2、半伤、再 ×80%）
+	# 系数：每段＝物攻×pct%（1090 现行×2、半伤、再 ×140%）
 	_next_turn(lg)
-	XTianqiSkills.follow_scale = 0.8
+	XTianqiSkills.follow_scale = 1.4
 	var v := _f(a, e[0], XDB.rec("Skills", 1090)) * XZhenhuo.scale_of(a)
 	XTianqiSkills.follow_scale = 1.0
-	_check("w36_coef", absf(v / (a.atk * XTianqiSkills.level_scale(a)) - 0.8) < 0.01, v / (a.atk * XTianqiSkills.level_scale(a)))
+	_check("w36_coef", absf(v / (a.atk * XTianqiSkills.level_scale(a)) - 1.4) < 0.01, v / (a.atk * XTianqiSkills.level_scale(a)))
 	# 没打中、非火招、别的队友、非主动根：不追、不扣次数
 	_check("w36_miss", _seg(_root(lg, ally, FIRE), a, 1090) == 0)
 	_check("w36_not_fire", _seg(_root(lg, ally, 1090, [e[0]]), a, 1090) == 0)
@@ -502,13 +502,13 @@ func _w80() -> void:
 		mult[q] = _f(a, e[0], _view(lg, a, 4450))
 	set_qi.call(3)
 	var plain := _f(a, e[0], sk)
-	_check("w80_mult", [3, 4, 5].all(func(q): return absf(mult[q] / plain - 1.5) < 0.005) and absf(mult[6] / plain - 1.6667) < 0.005, [mult, plain])
+	_check("w80_mult", [3, 4, 5].all(func(q): return absf(mult[q] / plain - 1.4) < 0.005) and absf(mult[6] / plain - 1.6667) < 0.005, [mult, plain])
 	a.forget_skill(4461)  # 打倒返还单独测
 	for q in [3, 4, 5]:
 		XTianqiWeakAffix.stock(lg, a, "w80").debt = 0
 		set_qi.call(q)
 		var lq := _go(lg, a, 4450)
-		_check("w80_borrow_%d" % q, _seg(lq, a, 4450) == 3 and W.qi(lg) == 0 and W.debt(lg, a) == 6 - q and _has_text(lq, "欠下杀气 %d 点" % (6 - q)), [W.qi(lg), W.debt(lg, a), _texts(lq)])
+		_check("w80_borrow_%d" % q, _seg(lq, a, 4450) == 3 and W.qi(lg) == 0 and W.debt(lg, a) == 1 and _has_text(lq, "欠下杀气 1 点"), [W.qi(lg), W.debt(lg, a), _texts(lq)])
 	# 没还清不能再放；攒到的先还债
 	XTianqiWeakAffix.stock(lg, a, "w80").debt = 2
 	set_qi.call(5)
@@ -550,13 +550,13 @@ func _w80() -> void:
 	e[0].hp = 1.0
 	lg.current_order = []
 	_go(lg, a, 4450, e[0], [e[0]])
-	_check("w80_refund", e[0].is_dead() and W.debt(lg, a) == 0 and W.qi(lg) == 0 and not bool(a.get_meta("xtq_charge_again")) and lg.current_order.is_empty(), [W.debt(lg, a), W.qi(lg), a.get_meta("xtq_charge_again")])
-	# 再次释放：一样 ×1.5，只欠一次
+	_check("w80_refund", e[0].is_dead() and W.debt(lg, a) == 0 and W.qi(lg) == 1 and not bool(a.get_meta("xtq_charge_again")) and lg.current_order.is_empty(), [W.debt(lg, a), W.qi(lg), a.get_meta("xtq_charge_again")])
+	# 再次释放：一样 ×1.4，只欠一次
 	_wear_affix(a, _recast7())
 	XTianqiWeakAffix.stock(lg, a, "w80").debt = 0
 	set_qi.call(3)
 	var logs := _go(lg, a, 4450)
-	_check("w80_recast", logs.any(func(l): return l is Dictionary and l.get("recast", false) and str(l.skill.get(W.MARK, "")) == W.LOAN) and _seg(logs, a, 4450) == 6 and W.debt(lg, a) == 3, [_seg(logs, a, 4450), W.debt(lg, a)])
+	_check("w80_recast", logs.any(func(l): return l is Dictionary and l.get("recast", false) and str(l.skill.get(W.MARK, "")) == W.LOAN) and _seg(logs, a, 4450) == 6 and W.debt(lg, a) == 1, [_seg(logs, a, 4450), W.debt(lg, a)])
 	_wear_affix(a, [])
 	# 攒满 6 点：照原样耗 6、不欠
 	XTianqiWeakAffix.stock(lg, a, "w80").debt = 0

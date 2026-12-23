@@ -12,7 +12,7 @@ extends RefCounted
 ## w37：主动放神霄净世诀 1098，按 TP 的加伤减半；耗光那一刻的 TP × give_pct%（封顶 give_cap）存成余气（1 份，新的盖旧的），
 ##   之后第一个轮到行动、动得了的队友在选招之前拿到（直接加，不算治疗、不触发别人的回气）。
 ## w78：缠意满 6 层时独穹（3743～3748）变单体三段、每段魔攻×mpct%、不吃缠意加成；放出去就散 3 层，这一招不加层。
-## w80：3～5 点杀气、没欠债时断天休按 +loan_pct% 放，差几点欠几点；以后得的杀气先还债；没还清不能再放；每欠 1 点受到的伤害 +taken_pct%。
+## w80：3～5 点杀气、没欠债时断天休按 +loan_pct% 放，手上的杀气全付掉，差的点数只欠 owe 点（v0.6 原是差几点欠几点，首领战里从来不值得赊，项目经理cc 12-23 准改）；以后得的杀气先还债；没还清不能再放；每欠 1 点受到的伤害 +taken_pct%。
 
 const MARK := "_tq_b1c"
 const NET := "net"
@@ -384,7 +384,9 @@ static func is_loan(logic, u, skill) -> bool:
 	return skill is Dictionary and str(skill.get(MARK, "")) == LOAN and wears(logic, u, "w80")
 
 
+## 赊一刀欠多少：差的点数，最多 owe 点
 static func borrow(logic, u, n: int) -> void:
+	n = mini(n, _p("w80", "owe", 1))
 	XTianqiWeakAffix.stock(logic, u, "w80").debt = n
 	_queue(logic, "先赊后斩，%s 欠下杀气 %d 点" % [u.display_name(), n])
 

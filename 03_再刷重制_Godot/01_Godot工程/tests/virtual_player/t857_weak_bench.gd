@@ -8,10 +8,11 @@ const GD := preload("res://tests/virtual_player/baseline_dps.gd")
 const HEROES := {
 	"w36": {"id": 36, "mate": 71, "learn": [1083, 1089], "rot": [1083], "mate_learn": [2511, 2518], "mate_single": [2511], "mate_all": [2518]},
 	"w37": {"id": 37, "mate": 36, "learn": [1094, 1095, 1098], "rot": [[1098, 1094]], "rot_all": [[1098, 1095]], "mate_learn": [1083, 1086], "mate_single": [1086, 1083], "mate_all": [1086, 1083]},
+	"w37b": {"key": "w37", "id": 37, "mate": 1, "learn": [1094, 1095, 1098], "rot": [[1098, 1094]], "rot_all": [[1098, 1095]], "mate_learn": [101, 160, 502], "mate_single": [502, 101, 160], "mate_all": [502, 160, 101]},  # 队友换狗逍遥：不缺 TP（常规招耗蓝或 10 TP），攒够 50 就放剑神诀
 	"w78": {"id": 78, "learn": [3742, 3748, 10721], "turns": 24},
 	"w80": {"id": 80, "learn": [4448, 4450]},
 }
-const WTYPE := {36: [1083], 80: [4448]}
+const WTYPE := {36: [1083], 80: [4448], 1: [101]}
 var keys := []
 var scenes := ["dummy", "three", "guard"]
 var long_turns := 0
@@ -44,6 +45,7 @@ func _run() -> void:
 	CT.JOIN_ALL = true
 	for hk in keys:
 		var h: Dictionary = HEROES[hk]
+		var ek := str(h.get("key", hk))
 		var ids := [int(h.id)] + ([int(h.mate)] if h.has("mate") else [])
 		var gear: Dictionary = CT.floor_gears(ids, [30], 3, 6, 20261210, func(_f): return 75, "zhengdao")[30]
 		for id in ids:
@@ -54,8 +56,8 @@ func _run() -> void:
 			var last := {}
 			var off := {}
 			for i in seeds:
-				off = _duel(h, hk, gear, sc, false, 7730 + i * 101)
-				last = _duel(h, hk, gear, sc, true, 7730 + i * 101)
+				off = _duel(h, ek, gear, sc, false, 7730 + i * 101)
+				last = _duel(h, ek, gear, sc, true, 7730 + i * 101)
 				ratio.append((float(off.own) + float(last.total) - float(off.total)) / maxf(1.0, off.own))
 			var sorted := ratio.duplicate()
 			sorted.sort()
@@ -85,7 +87,7 @@ func _bq(left: int, q: int, d: int, used: bool, on: bool) -> Array:
 		if q >= 6:
 			big = 12.0 + float(_bq(left - 1, q - 6, 0, used, on)[0])
 		elif on:
-			big = 7.2 * (1.0 + XTianqiWeakB1C._p("w80", "loan_pct", 50) / 100.0) + float(_bq(left - 1, 0, 6 - q, used, on)[0])
+			big = 7.2 * (1.0 + XTianqiWeakB1C._p("w80", "loan_pct", 50) / 100.0) + float(_bq(left - 1, 0, mini(6 - q, XTianqiWeakB1C._p("w80", "owe", 1)), used, on)[0])
 		else:
 			big = 7.2 + float(_bq(left - 1, q - 3, 0, used, on)[0])
 	var out := [maxf(small, big), big > small]

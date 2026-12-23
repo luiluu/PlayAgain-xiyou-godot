@@ -2254,7 +2254,7 @@ static func _charge(logic, u, f: Dictionary) -> void:
 		var tiers: Array = ch.spend[sid]
 		var cost := int(tiers[1]) if tiers.size() > 1 and v >= int(tiers[1]) else int(tiers[0])
 		cost = mini(cost, v)
-		if XTianqiWeakB1C.is_loan(logic, u, f.skill):  # T857：赊刀——手上的全付掉，差几点欠几点
+		if XTianqiWeakB1C.is_loan(logic, u, f.skill):  # T857：赊刀——手上的全付掉，欠的点数见 borrow（最多 owe 点）
 			cost = v
 			XTianqiWeakB1C.borrow(logic, u, cap - cost)
 		v -= cost
