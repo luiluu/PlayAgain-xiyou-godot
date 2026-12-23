@@ -1,6 +1,6 @@
 extends Node
 ## T873 技能等级词条（XTianqiSkillAffix）：掷、叠、随机重铸，总开关默认关。
-## 一、招池常驻检查：每个角色都有招可掷，不涨级、借源、单独追加的招不进；二、掷人各 20%、主力三倍，缩队伍不改几率；
+## 一、招池常驻检查：每个角色都有招可掷，不涨级、借源、单独追加的招不进；二、掷人各 20%、主力三倍，缩队伍、存角色仓库都不改几率；
 ## 三、携带率与层几率，防具和低阶不变；四、队伍快照只在够格的胜仗更新（低层首领不算）、进存档；五、重铸只在本类换、不会洗出原样、计价；
 ## 六、一件最多一条（掷、补条、吸取、重铸）；七、等级叠加、13 封顶、换人穿不算、宿傩、饿狼、异化、共用追加；八、文字；九、关着和西游档不动。
 
@@ -86,6 +86,7 @@ func _run() -> void:
 	_people()
 	_carry()
 	_snapshot()
+	_few_people()
 	_reforge()
 	_single()
 	_levels()
@@ -161,7 +162,7 @@ func _people() -> void:
 	var rate := {}
 	for up in [1, 3, 5]:
 		_seat(s, LINEUP.slice(0, up))
-		s.flags.tianqi.erase("skill_affix")
+		XTianqiSkillAffix._keep(s)
 		var c := {}
 		var burst := 0
 		var normal := 0
@@ -179,6 +180,7 @@ func _people() -> void:
 	# 低级角色只会一招也不缩池：学没学会不影响
 	_check("unlearned_counts", XTianqiSkillAffix.pool(2).size() == 5 and s.actor(2).skill_ids.filter(func(x): return x in [102, 161, 313, 504]).size() < 4, s.actor(2).skill_ids)
 	var small := _state([2, 3], 2)
+	XTianqiSkillAffix._keep(small)
 	var none := 0
 	for i in 20000:
 		if XTianqiSkillAffix.pick(small, _r).is_empty():
@@ -258,7 +260,8 @@ func _boss_tier(id: int) -> int:
 ## 快照：低层小怪和首领、打输逃跑不更新，高层胜仗才更新；读档后换队伍再洗结果不变
 func _snapshot() -> void:
 	var s := _state(LINEUP)
-	XTianqiSkillAffix.roster(s)
+	_check("none_yet", XTianqiSkillAffix.roster(s).roster.is_empty() and XTianqiSave.peek(s, "skill_affix") == null)
+	XTianqiSkillAffix._keep(s)
 	var kept: Array = (XTianqiSave.peek(s, "skill_affix").roster as Array).duplicate()
 	_check("first_kept", kept == LINEUP.slice(0, 5), kept)
 	var low := _map_of(1)
@@ -326,6 +329,81 @@ func _snapshot() -> void:
 	var old: XState = kit.reload()
 	_check("legacy_loads", old != null and XTianqiSave.peek(old, "skill_affix") == null)
 	_check("legacy_gear_kept", str(old.gear.filter(func(g): return str(g.instanceId) == uid)[0].tianqi_affixes[0].key) == "skill_level")
+
+
+## 高层打赢一场，记下名单
+func _win(s: XState) -> void:
+	var lg := _battle(s, 2, _map_of(28))
+	lg.grant({"exp": 0, "gold": 0, "drops": []})
+	lg.end_battle(0)
+	XAlienBattle._logic_ref = null
+	s.map_id = 4
+
+
+## 真重铸 n 次：[占比最高的人的占比, 2 号的占比, 2 号绿光普照的占比, 没留在本类的次数]
+func _wash(s: XState, n: int) -> Array:
+	var it := _gear(s, "weapon", _find("weapon", 5, 4, "weapon"), [_entry(66, 1)])
+	var c := {}
+	var main := 0
+	var lost := 0
+	for i in n:
+		s.gold = 1000000000
+		XTianqiReforge.reforge(s, it, 0, _r)
+		var e: Dictionary = it.tianqi_affixes[0]
+		if not XTianqiSkillAffix.is_entry(e):
+			lost += 1
+			it.tianqi_affixes = [_entry(66, 1)]
+			continue
+		c[int(e.extra.actor)] = int(c.get(int(e.extra.actor), 0)) + 1
+		main += int(int(e.extra.actor) == 2 and int(e.extra.skill) == 504)
+	return [float(c.values().max()) / n, float(c.get(2, 0)) / n, float(main) / n, lost]
+
+
+## 存掉队友、只招一两个人，都不能把某个人的机会抬过 20%（小A 复核 P1-1）；没有快照时读档换队结果不变（P2-1）
+func _few_people() -> void:
+	var out := {}
+	for k in ["满队", "留 1 人", "留 2 人", "全存仓库", "只有 1 人"]:
+		var ids: Array = {"只有 1 人": [2], "全存仓库": LINEUP}.get(k, LINEUP.slice(0, 5))
+		var s := _state(ids)
+		var left: int = {"留 1 人": 1, "留 2 人": 2, "全存仓库": 1, "只有 1 人": 1}.get(k, 5)
+		while s.party.size() > left:  # 走游戏里的角色仓库
+			if XActorWarehouse.deposit(s, s.party.size() - 1) != "ok":
+				break
+		_win(s)
+		out[k] = _wash(s, 2000) + [s.party.size(), s.saved_actors.size(), XTianqiSave.peek(s, "skill_affix")]
+	for k in out:
+		var v: Array = out[k]
+		_check("few_%s" % k, v[0] < 0.23 and absf(v[1] - 0.2) < 0.03 and absf(v[2] - out["满队"][2]) < 0.02 and v[3] == 0, v)
+	_check("few_setup", [out["留 1 人"].slice(4, 6), out["留 2 人"].slice(4, 6), out["全存仓库"].slice(4, 6), out["只有 1 人"].slice(4, 6)] == [[1, 4], [2, 3], [1, 6], [1, 0]])
+	# 没快照：洗 2000 次没有谁超过 20%；存 → 读 → 换不相交的队伍，同一件连洗 20 次逐次一样，也不写快照
+	var n := _state(LINEUP)
+	var v := _wash(n, 2000)
+	_check("no_snapshot_share", v[0] < 0.23 and v[3] == 0, v)
+	n.map_id = 4
+	n.gold = 1000000000
+	var it := _gear(n, "weapon", _find("weapon", 5, 4, "weapon"), [_entry(2, 504)])
+	var uid := str(it.instanceId)
+	kit.save()
+	var runs := []
+	for seats in [[2, 3, 4, 19, 55], [66, 12], [12]]:
+		var b: XState = kit.reload()
+		_seat(b, seats)
+		if seats.size() == 1:
+			while b.party.size() > 1 and XActorWarehouse.deposit(b, b.party.size() - 1) == "ok":
+				pass
+		var hit: Dictionary = b.gear.filter(func(g): return str(g.instanceId) == uid)[0]
+		var got := []
+		for i in 20:
+			b.gold = 1000000000
+			got.append(XTianqiReforge.reforge(b, hit, 0).get("ok", {}).get("extra"))
+		runs.append(JSON.stringify(got))
+		_check("no_snapshot_kept_none_%d" % seats.size(), XTianqiSave.peek(b, "skill_affix") == null)
+	_check("no_snapshot_reload_same", runs[0] == runs[1] and runs[1] == runs[2] and not runs[0].contains("null"), runs)
+	# 候选认传进来的存档，不认当前存档
+	var west := XState.new()
+	XState._become_current(west)
+	_check("choices_reads_given_state", XTianqiReforge.choices(it, 0, n) == ["skill_level"] and XTianqiReforge.choices(it, 0, west).is_empty(), XTianqiReforge.choices(it, 0, n))
+	XState._become_current(n)
 
 
 func _reforge() -> void:

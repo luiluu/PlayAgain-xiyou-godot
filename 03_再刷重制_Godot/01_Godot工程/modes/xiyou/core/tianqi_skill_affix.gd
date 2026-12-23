@@ -6,11 +6,12 @@ extends RefCounted
 ##   它不进 XTianqiAffixTable.candidates：只有 roll、fill、重铸 choices 三处用 extend 加进候选，
 ##   七印原生词条、深渊商人货架、再动／再释放迁移都掷不到，也就没有任何指定它的入口。
 ## - 一条：{key: "skill_level", tier, grade: "normal", extra: {actor: 角色号, skill: 招的根号}}，掉落时定死。同一件不出同名词条，所以最多一条。
-## - 掷人：固定 5 个位置（出战 4＋助力位 1）各 20%；空着的由其他已入队的人随机补，补不上的那份改掷同层别的特效。
+## - 掷人：固定 5 个位置（出战 4＋助力位 1）各 20%，一个人任何时候都不超过 20%。空着的由队里没上场的补，队伍不满 5 人再加角色仓库里的人。
+##   还补不上的那份：掉落改掷同层别的特效；重铸从启封能招到的其他角色里补（不然存掉队友只留一个人，洗出他的招就是 5 倍）。
 ## - 掷招：这个人全部可学的主动招加普攻，没学会的也占位（防止低级角色站助力位缩小招池）；掷到没学会的照给，学会后生效。
 ##   主力招（爆发、大招、普攻、治疗、复活）权重 3，其余 1。被动、追加招、不涨级的招（渡鸦 10127 起）、等级从来源招读的（宿傩）不进池。
 ## - 队伍认「上一场打完时」的快照，存在 flags.tianqi.skill_affix；只有能掉三阶装备的层，或自己掉三阶装备的首领，打赢才更新（防止去低层打小怪、打首领换重铸结果）。
-##   正在打的这一场够格时，它自己的掉落按场上的队伍掷。
+##   正在打的这一场够格时，它自己的掉落按场上的队伍掷。还没有快照（旧档、开局）时不认当前队伍，5 份都从启封能招到的角色里补，读档换队结果不变。
 ## - 等级：实际等级＝练的＋身上点到这招的条数，最多 13；穿在别人身上、借来的招不算，内部结算的追加招留给 S4。
 
 ## 总开关
@@ -110,15 +111,39 @@ static func pick(s: XState, rng: Callable, old := {}) -> Dictionary:
 	if not on(s):
 		return {}
 	var was: Dictionary = old.get("extra", {}) if is_entry(old) else {}
+	var r := roster(s)
+	var open: bool = is_entry(old) or (r.roster as Array).is_empty()  # 缺的份额由外面的人补满；否则（掉落）缺着，掷到就换别的特效
 	var people := []
-	for p in shares(roster(s)):
-		var skills := pool(int(p[0])).filter(func(r): return int(p[0]) != int(was.get("actor", 0)) or int(r[0]) != int(was.get("skill", 0)))
+	var left := 1.0
+	for p in shares(r):
+		var skills := _rest(int(p[0]), was)
 		if not skills.is_empty():
 			people.append([p[0], p[1], skills])
-	var hit = _weighted(people, float(rng.call()), 0.0 if is_entry(old) else 1.0)
+			left -= float(p[1])
+	if open and left > 0.000001:
+		var more := outsiders(s, r).filter(func(id): return not _rest(id, was).is_empty())
+		for id in more:
+			people.append([id, left / more.size(), _rest(id, was)])
+	var hit = _weighted(people, float(rng.call()), 1.0)
 	if hit == null:
 		return {}
 	return {"actor": int(hit[0]), "skill": int(_weighted(hit[2], float(rng.call()))[0])}
+
+
+## 这个人还能掷的招：去掉原来那一条
+static func _rest(actor_id: int, was: Dictionary) -> Array:
+	return pool(actor_id).filter(func(x): return actor_id != int(was.get("actor", 0)) or int(x[0]) != int(was.get("skill", 0)))
+
+
+## 补位池：这个难度能招到、又不在名单里的角色，按编号排好（不看当前队伍，读档换队不变）
+static func outsiders(s: XState, r: Dictionary) -> Array:
+	var out := []
+	for ids in XTianqi.pool(str(s.flags.get("tianqi", {}).get("difficulty", ""))).values():
+		for id in ids:
+			if not out.has(int(id)) and not r.roster.has(int(id)) and not r.bench.has(int(id)) and not pool(int(id)).is_empty():
+				out.append(int(id))
+	out.sort()
+	return out
 
 
 ## 重铸前先问：这一条还有没有别的可换（扣钱之前）
@@ -139,7 +164,7 @@ static func _weighted(rows: Array, r: float, total := 0.0):
 	return rows[-1] if not rows.is_empty() and sum >= total - 0.000001 else null
 
 
-## 每个人分到的份额 [[角色号, 份额]…]：在位的各一份（1／位置数），空位平分给没上场的
+## 每个人分到的份额 [[角色号, 份额]…]：在位的各一份（1／位置数），空位平分给没上场的；一个人不超过一份
 static func shares(r: Dictionary) -> Array:
 	var seats := maxi(1, int(conf().get("seats", 5)))
 	var out := []
@@ -160,20 +185,21 @@ static func _now(s: XState) -> Dictionary:
 	for id in s.party:
 		if not up.has(int(id)):
 			bench.append(int(id))
+	if up.size() + bench.size() < int(conf().get("seats", 5)):  # 队伍不满 5 人：角色仓库里的人也来补
+		for id in s.saved_actors:
+			if not up.has(int(id)) and not bench.has(int(id)) and not XImportedBalance.is_hidden_actor(int(id)) and not XImportedBalance.is_disabled_actor(int(id)):
+				bench.append(int(id))
 	bench.sort()
 	return {"roster": up, "bench": bench}
 
 
-## 掷词条、重铸认的队伍
+## 掷词条、重铸认的队伍；roster 空＝还没有快照
 static func roster(s: XState) -> Dictionary:
 	var logic = XAlienBattle.active_logic()
 	if logic != null and is_same(logic.state, s) and counts(logic):
 		return _now(s)
 	var kept = XTianqiSave.peek(s, SECTION)
-	if kept == null or (kept.get("roster", []) as Array).is_empty():
-		_keep(s)  # 还没打过够格的仗（旧档、开局）：先记下现在的，之后照规矩更新
-		kept = XTianqiSave.peek(s, SECTION)
-	return kept if kept != null else _now(s)
+	return kept if kept != null else {"roster": [], "bench": []}  # 还没打过够格的仗（旧档、开局）：不认当前队伍
 
 
 static func _keep(s: XState) -> void:
