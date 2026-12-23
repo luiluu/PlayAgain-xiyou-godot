@@ -155,6 +155,12 @@ func _west() -> void:
 	XState._become_current(s)
 	_check("west_is_west", not XTianqi.active(s))
 	_silent("west_silent", s)
+	var t := _titles(s.actor(GREEN))
+	_check("west_damage_title", t.has("伤害怎么算") and not t.has("伤害"), t)
+
+
+func _titles(a) -> Array:
+	return XHelpCard.skin_card_data(_card(a, BURST), XDB.rec("Skills", BURST)).sections.map(func(x): return x.title)
 
 
 func _levels() -> void:
@@ -162,24 +168,31 @@ func _levels() -> void:
 	var a := s.actor(GREEN)
 	learn(a, BURST, 5, 1.0)
 	var need := int(XSkillMastery.usage_max(a, BURST) - 1.0)
-	_check("below_cap", _lines(a, BURST).slice(0, 2) == ["等级 5", "当前上限 6 级，再用 %d 次升级" % need], _lines(a, BURST))
+	_check("below_cap", _lines(a, BURST).slice(0, 2) == ["5 / 13 级", "再用 %d 次升级" % need], _lines(a, BURST))
 	_check("below_row", _spans(a, BURST) == "5 级", _spans(a, BURST))
 	learn(a, BURST, 6)
-	_check("at_cap", _lines(a, BURST).slice(0, 2) == ["等级 6", "当前上限 6 级，到第 16 层提升"], _lines(a, BURST))
-	_check("at_cap_row", _spans(a, BURST) == "6 级|已满", _spans(a, BURST))
+	_check("at_cap", _lines(a, BURST).slice(0, 2) == ["6 / 13 级", "至第 16 层提升上限"], _lines(a, BURST))
+	_check("at_cap_row", _spans(a, BURST) == "6 级", _spans(a, BURST))
 	learn(a, BURST, 6, 12.0)
-	_check("stored", _lines(a, BURST)[1].ends_with("\n已存 12 次，上限提升后立刻升级"), _lines(a, BURST))
+	_check("stored", _lines(a, BURST)[1] == "至第 16 层提升上限　已存 12 次", _lines(a, BURST))
 	learn(a, BURST, 8)
-	_check("old_save", _lines(a, BURST).slice(0, 2) == ["等级 8", "当前上限 6 级，到第 26 层提升"], _lines(a, BURST))
+	_check("old_save", _lines(a, BURST).slice(0, 2) == ["8 / 13 级", "至第 26 层提升上限"], _lines(a, BURST))
 	learn(a, BURST, 5)
 	wear(a, 2, BURST)
-	_check("not_full_gear", _lines(a, BURST)[0] == "等级 7（练到 5，装备 +2）" and _spans(a, BURST) == "7 级|5＋2", _lines(a, BURST))
+	_check("not_full_gear", _lines(a, BURST)[0] == "7 / 13 级　5 +2" and _spans(a, BURST) == "7 级|5 +2", _lines(a, BURST))
 	s.set_variable(20, 30)
 	learn(a, BURST, 10)
-	_check("twelve", _lines(a, BURST) == ["等级 12（练到 10，装备 +2）", "已练到最高 10 级", "13 级解锁：余势，下一次常规招或普攻伤害 +40%"], _lines(a, BURST))
-	_check("twelve_row", _spans(a, BURST) == "12 级|10＋2|已满", _spans(a, BURST))
+	_check("twelve", _lines(a, BURST) == ["12 / 13 级　10 +2", "13 级　余势　下次凡技或普攻伤害 +40%"], _lines(a, BURST))
+	_check("twelve_row", _spans(a, BURST) == "12 级|10 +2", _spans(a, BURST))
 	wear(a, 4, BURST)
-	_check("over", _lines(a, BURST) == ["等级 13（练到 10，装备 +4）", "最高 13 级，多出的 1 级不生效", "已练到最高 10 级", "13 级：余势，下一次常规招或普攻伤害 +40%"], _lines(a, BURST))
+	_check("over", _lines(a, BURST) == ["13 / 13 级　10 +4", "余势　下次凡技或普攻伤害 +40%"], _lines(a, BURST))
+	var card := XHelpCard.skin_card_data(_card(a, BURST), XDB.rec("Skills", BURST))
+	var first: Dictionary = card.sections.filter(func(x): return x.tag == "level")[0].rows[0]
+	_check("over_dim", "".join(PackedStringArray(first.spans.map(func(x): return x[0]))) == first.text and first.spans[1] == ["+4", Color(Text.ROW_DIM)]
+		and Text.row_spans(a, BURST)[1].color == XUiSkin.TEXT_3, first)
+	_check("damage_title", _titles(a).has("伤害") and not _titles(a).has("伤害怎么算"), _titles(a))
+	_check("follows", Text.next_text({"follows": ["甲", "乙"], "full": false, "next_floor": 0}) == "随甲、乙提升" and Text.next_text({"follows": ["甲"], "full": true, "next_floor": 0}) == ""
+		and Text._leads(s.actor(2), {"source": BURST}) == ["绿光普照"])
 	_check("over_actual", XSkillMastery.actual(a, BURST) == 13 and XTianqiSkillAffix.bonus(a, BURST, 10) == 3)
 	wear(a, 2, XTianqiSkillLevel.ATTACK)
 	learn(a, 1, 10)
@@ -207,7 +220,7 @@ func _same_as_battle() -> void:
 			bad.append([lv, shown, k, dmg])
 	_check("coef_same_as_battle", bad.is_empty(), bad if not bad.is_empty() else texts[13])
 	var tags := XHelpCard.section_tags(_card(a, BURST), XDB.rec("Skills", BURST))
-	_check("own_section", tags.count("level") == 3, tags)
+	_check("own_section", tags.count("level") == 2, tags)
 	_check("no_actor_no_change", not XHelpCard.content(XDB.rec("Skills", BURST), "skill").any(func(r): return Text.is_row(r)))
 
 
@@ -236,6 +249,7 @@ func _table() -> void:
 	var stuck := []
 	var n := 0
 	var empty := []
+	var low := []
 	for k in XTianqiSkillLevel._groups:
 		var actor := s.actor(int(k))
 		if actor == null:
@@ -246,7 +260,9 @@ func _table() -> void:
 				continue
 			learn(actor, id, 10)
 			var rec := XDB.rec("Skills", id)
-			if Text.card_rows(actor, rec).size() < 2:
+			if XSkillMastery.note_max(id) < 10:
+				low.append([k, id, XSkillMastery.note_max(id)])
+			if not (Text.card_rows(actor, rec)[0][0] as String).begins_with("10 / 13 级"):
 				empty.append([k, id])
 			var raw := RegEx.create_from_string("伤害[：:][^>]*(?:攻击|物攻|魔攻|\\)|）)×\\d").search(str(rec.get("note", "")))
 			if raw == null:
@@ -259,14 +275,15 @@ func _table() -> void:
 			if before == after:
 				stuck.append([k, id, rec.name])
 	_check("every_skill_has_rows", empty.is_empty(), empty.slice(0, 12))
+	_check("max_is_ten", low.is_empty(), low.slice(0, 12))
 	_check("every_coef_scales", n > 300 and stuck.is_empty(), [n, stuck.size(), stuck.slice(0, 12)])
 
 
 func _effects() -> void:
 	var s := state(30)
-	var want := {[2, 504]: "余势，下一次常规招或普攻伤害 +40%", [4, 3517]: "余势，下一次常规招或普攻伤害 +80%", [2, 161]: "孤敌，场上只剩一个敌人时，此招伤害 +10%",
-		[3, 312]: "破绽先手，每次施放，第一段伤害 +30%", [2, 102]: "熟手，本场每施放一次，此招伤害 +2%，最多 +10%",
-		[56, 2089]: "盈护，溢出的治疗化为护盾，最多为目标生命上限的 8%", [56, 2095]: "绵长，增益多持续 1 回合", [2, 313]: ""}
+	var want := {[2, 504]: "余势　下次凡技或普攻伤害 +40%", [4, 3517]: "余势　下次凡技或普攻伤害 +80%", [2, 161]: "孤敌　场上只剩一个敌人时，此招伤害 +10%",
+		[3, 312]: "破绽先手　每次施放，第一段伤害 +30%", [2, 102]: "熟手　本场每施放一次，此招伤害 +2%，最多 +10%",
+		[56, 2089]: "盈护　溢出的治疗化为护盾，最多为目标生命上限的 8%", [56, 2095]: "绵长　增益多持续 1 回合", [2, 313]: ""}
 	for k in want:
 		var got := Text.effect_text(s.actor(k[0]), k[1])
 		_check("effect_%d" % k[1], got == want[k], got)
@@ -324,11 +341,14 @@ func _toast() -> void:
 	var s := state(5)
 	Text._risen = []
 	s.set_variable(20, 6)
-	_check("toast_waits_hall", Text.hall_toast(46) == "" and Text.hall_toast(4) == "技能等级上限提升到 5 级")
+	_check("toast_waits_hall", Text.hall_toast(46) == "" and Text.hall_toast(4) == "技能等级上限　4 → 5")
 	_check("toast_once", Text.hall_toast(4) == "")
 	s.set_variable(20, 7)
 	_check("toast_only_when_raised", Text.hall_toast(4) == "")
 	s.set_variable(20, 11)
+	s.set_variable(20, 16)
+	_check("toast_from_first", Text.hall_toast(4) == "技能等级上限　5 → 7")
+	s.set_variable(20, 21)
 	state(1)
 	_check("toast_not_other_save", Text.hall_toast(4) == "")
 	Text._risen = []
@@ -337,8 +357,8 @@ func _toast() -> void:
 func _list() -> void:
 	var l := XSkinList.new()
 	var f := XUiSkin.font("body")
-	var it := {"text": "医疗模式(点击切换为作战模式)", "sub_spans": [{"text": "12 级"}, {"text": "10＋2"}, {"text": "已满"}]}
-	_check("spans_all", l.sub_spans_fit(f, it, 400.0).size() == 3)
-	_check("spans_drop_tail", l.sub_spans_fit(f, it, 90.0).size() < 3 and l.sub_spans_fit(f, it, 40.0).size() == 1)
+	var it := {"text": "医疗模式(点击切换为作战模式)", "sub_spans": [{"text": "12 级"}, {"text": "10 +2"}]}
+	_check("spans_all", l.sub_spans_fit(f, it, 400.0).size() == 2)
+	_check("spans_drop_tail", l.sub_spans_fit(f, it, 40.0).size() == 1)
 	_check("spans_none", l.sub_spans_fit(f, {"text": "x"}, 100.0).is_empty())
 	l.free()

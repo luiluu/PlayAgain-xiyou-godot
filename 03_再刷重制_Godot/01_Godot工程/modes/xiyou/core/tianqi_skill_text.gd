@@ -19,7 +19,10 @@ const ROW_SIZE := 17
 
 const HALL_MAP := 4
 
-static var _risen := []  # [存档实例号, 新上限]：打过守层者、还没回大厅
+## 「余势」里那一类招（type_of 的三种「常规」）叫什么（D512）：只写在这里，类别整套由 T893 做，到时接过去
+const NORMAL_NAME := "凡技"
+
+static var _risen := []  # [存档实例号, 新上限, 原上限]：打过守层者、还没回大厅
 
 
 static func on() -> bool:
@@ -39,27 +42,34 @@ static func info(a, skill_id: int) -> Dictionary:
 	return {"level": level, "trained": trained, "gear": raw - trained, "over": maxi(0, raw - level) if raw > trained else 0, "cap": cap,
 		"full": trained >= cap, "top": XTianqiSkillAffix.top(),
 		"need": maxi(1, ceili(XSkillMastery.usage_max(a, skill_id) - used)), "stored": floori(used),
-		"follows": not (g.get("parents", []) as Array).is_empty() or g.has("source"),
+		"follows": _leads(a, g),
 		"next_floor": XTianqiSkillLevel.next_floor(maxi(trained, cap), XSkillMastery.note_max(skill_id)) if XTianqiSkillLevel.cap_on() else 0}
+
+
+## 自己不涨、跟着别的招走的（几招共用的追加、读来源招的）：那几招的名字
+static func _leads(a, g: Dictionary) -> Array:
+	var ids: Array = g.get("parents", [])
+	if ids.is_empty() and g.has("source"):
+		ids = [g.source]
+	return ids.map(func(k): return XTianqiSkillAffix.skill_name(int(a.actor_id), int(k)))
 
 
 # ---- 技能页的一行 ----
 
-## 名字后面的小字 [{text, color}]：「12 级」「10＋2」（金）「已满」。排不下时从后往前省
+## 名字下面的小字 [{text, color}]：「12 级」「10 +2」（金；超出封顶变灰）。排不下时从后往前省
 static func row_spans(a, skill_id: int) -> Array:
 	var f := info(a, skill_id)
 	if f.is_empty() or f.level <= 0:
 		return []
 	var out := [{"text": "%d 级" % f.level, "color": XUiSkin.TEXT_2}]
 	if f.gear > 0:
-		out.append({"text": "%d＋%d" % [f.trained, f.gear], "color": XUiSkin.GOLD})
-	if f.full:
-		out.append({"text": "已满", "color": XUiSkin.TEXT_3})
+		out.append({"text": "%d +%d" % [f.trained, f.gear], "color": XUiSkin.TEXT_3 if f.over > 0 else XUiSkin.GOLD})
 	return out
 
 
 # ---- 说明卡 ----
 
+## [字, 字号, 行色, …]；第 6 格（可空）是分段颜色 [[字, 颜色]…]，XHelpCard.skin_card_data 读
 static func _row(text: String, color := ROW_COLOR) -> Array:
 	return [text, ROW_SIZE, color, false, 0]
 
@@ -76,27 +86,34 @@ static func card_rows(a, skill: Dictionary) -> Array:
 	var f := info(a, id)
 	if f.is_empty():
 		return []
-	var out := [_row("等级 %d（练到 %d，装备 +%d）" % [f.level, f.trained, f.gear] if f.gear > 0 else "等级 %d" % f.level, ROW_GOLD if f.gear > 0 else ROW_COLOR)]
-	if f.over > 0:
-		out.append(_row("最高 %d 级，多出的 %d 级不生效" % [f.top, f.over], ROW_DIM))
-	out.append(_row(cap_text(f)))
+	# 第一行：「13 / 13 级　10 +4」，装备加的单独上色，超出封顶变灰
+	var head := "%d / %d 级" % [f.level, f.top]
+	var first := _row(head)
+	if f.gear > 0:
+		var own := "%s　%d " % [head, f.trained]
+		var plus := "+%d" % f.gear
+		first = _row(own + plus)
+		first.append([[own, Color(ROW_COLOR)], [plus, Color(ROW_DIM if f.over > 0 else ROW_GOLD)]])
+	var out := [first]
+	var next := next_text(f)
+	if next != "":
+		out.append(_row(next))
 	var e := effect_text(a, id)
 	if e != "":
 		var live: bool = f.level >= f.top
-		out.append(_row(("%d 级：%s" if live else "%d 级解锁：%s") % [f.top, e], ROW_GOLD if live else ROW_DIM))
+		out.append(_row(e if live else "%d 级　%s" % [f.top, e], ROW_GOLD if live else ROW_DIM))
 	return out
 
 
-static func cap_text(f: Dictionary) -> String:
-	if f.follows:
-		return "随本招一同提升"
+## 下一步能做什么；没有就空着
+static func next_text(f: Dictionary) -> String:
+	if not f.follows.is_empty():
+		return "随%s提升" % "、".join(PackedStringArray(f.follows)) if not f.full or f.next_floor > 0 else ""
 	if not f.full:
-		return "当前上限 %d 级，再用 %d 次升级" % [f.cap, f.need]
+		return "再用 %d 次升级" % f.need
 	if f.next_floor <= 0:
-		return "已练到最高 %d 级" % f.trained
-	if f.stored > 0:
-		return "当前上限 %d 级，到第 %d 层提升\n已存 %d 次，上限提升后立刻升级" % [f.cap, f.next_floor, f.stored]
-	return "当前上限 %d 级，到第 %d 层提升" % [f.cap, f.next_floor]
+		return ""
+	return "至第 %d 层提升上限" % f.next_floor + ("　已存 %d 次" % f.stored if f.stored > 0 else "")
 
 
 static func _pct(v) -> String:
@@ -109,7 +126,7 @@ static func effect(a, skill_id: int) -> Array:
 	var c := XTianqiSkillPeak.conf()
 	match k:
 		"carry":
-			return ["余势", "下一次常规招或普攻伤害 +%s" % _pct(c.carry[XTianqiSkillLevel.type_of(a, skill_id)])]
+			return ["余势", "下次%s或普攻伤害 +%s" % [NORMAL_NAME, _pct(c.carry[XTianqiSkillLevel.type_of(a, skill_id)])]]
 		"lone_foe":
 			return ["孤敌", "场上只剩一个敌人时，此招伤害 +%s" % _pct(c.lone_foe)]
 		"opener":
@@ -129,7 +146,7 @@ static func effect(a, skill_id: int) -> Array:
 
 static func effect_text(a, skill_id: int) -> String:
 	var e := effect(a, skill_id)
-	return "" if e.is_empty() else (e[1] if e[0] == "" else "%s，%s" % e)
+	return "" if e.is_empty() else (e[1] if e[0] == "" else "%s　%s" % e)
 
 
 # ---- 说明卡上的倍率：直接写成当前等级算好的 ----
@@ -312,8 +329,10 @@ static func note_floor(s, before: float) -> void:
 	if s != XState.current or not on() or not XTianqiSkillLevel.cap_on(s):
 		return
 	var now := XTianqiSkillLevel.cap(s)
-	if now > XTianqiSkillLevel.cap_at(int(before)):
-		_risen = [s.get_instance_id(), now]
+	var was := XTianqiSkillLevel.cap_at(int(before))
+	if now > was:
+		var same: bool = not _risen.is_empty() and _risen[0] == s.get_instance_id()
+		_risen = [s.get_instance_id(), now, _risen[2] if same else was]  # 没回大厅又抬一次：从最早那次写起
 
 
 ## 进大厅时取要弹的那句，取走就没了；没有返回空
@@ -322,4 +341,4 @@ static func hall_toast(map_id: int) -> String:
 		return ""
 	var r := _risen
 	_risen = []
-	return "技能等级上限提升到 %d 级" % r[1] if r[0] == XState.current.get_instance_id() and on() else ""
+	return "技能等级上限　%d → %d" % [r[2], r[1]] if r[0] == XState.current.get_instance_id() and on() else ""

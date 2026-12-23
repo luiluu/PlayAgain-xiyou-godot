@@ -1876,6 +1876,11 @@ const SECTION_LABELS := {"effect": "^效果[：:]\\s*", "growth": "^成长[：:]
 const _SEC_ESC := "(?i)(?:\\\\|\u001b)(?:[a-z]+\\[\\d*\\]|[{}])"
 
 
+## 小标题。启封档里「伤害怎么算」只写「伤害」（Kyo 12-23，T886），西游档照旧
+static func section_title(tag: String) -> String:
+	return "伤害" if tag == "formula" and XTianqi.active(XState.current) else str(SECTION_TITLES.get(tag, ""))
+
+
 static func _gap_row(r: Array) -> bool:
 	return str(r[0]) == " " and r[1] != null and int(r[1]) <= P43_SIZE.gap
 
@@ -1981,15 +1986,17 @@ static func skin_card_data(rows: Array, obj := {}) -> Dictionary:
 					if lt == "":
 						continue
 					if SECTION_LABELS.has(tag):
-						var label_re: String = "^伤害(?:公式)?[：:]\\s*" if (tag == "formula" and _legacy_note_fix_on()) else str(SECTION_LABELS[tag])
+						var label_re: String = "^伤害(?:公式)?[：:]\\s*" if (tag == "formula" and (_legacy_note_fix_on() or XTianqi.active(XState.current))) else str(SECTION_LABELS[tag])
 						lt = RegEx.create_from_string(label_re).sub(lt, "")
 					buckets[tag].append({"text": lt, "color": _section_color(tag, _css(str(rows[i][2]))),
 						"dim": tag == "effect" and _re(XLiuyingHelp.LOCKED_ROW, _js_trim(ln))})
+					if tag == "level" and rows[i].size() > 5:
+						buckets[tag][-1]["spans"] = rows[i][5]  # T886：装备加的等级单独上色
 	var sections := []
 	for tag in SECTION_ORDER:
 		if not buckets.has(tag) or (buckets[tag] as Array).is_empty():
 			continue
-		var sec := {"title": SECTION_TITLES.get(tag, ""), "size": XUiSkin.FS_AUX_MAX, "tag": tag}
+		var sec := {"title": section_title(tag), "size": XUiSkin.FS_AUX_MAX, "tag": tag}
 		sec["cells" if tag in ["info", "base"] else "rows"] = buckets[tag]
 		sections.append(sec)
 	var icon_index := int(obj.get("iconIndex", 0)) if not obj.is_empty() else 0
