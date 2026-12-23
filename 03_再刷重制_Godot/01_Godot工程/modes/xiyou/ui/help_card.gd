@@ -75,6 +75,7 @@ static var KEEP_GAP_ROWS := true
 static var scene_actor = null
 ## T590：说明卡上的消耗按谁算（XSkillHelpFix）；只在技能页、战斗、遗忘页出卡时设，别处为 null（scene_actor 离开场景不清，不能直接用）
 static var cost_actor = null
+var _title_prefix := ""   # T886：看着的人这个技能到了 13 级，牌名前的「极限·」
 ## T590：战斗里出卡时的当前战斗（本场的消耗加费只认这个实例）；战斗外为 null
 static var cost_logic: XBattleLogic = null
 ## characterHelpView 的 listCosts（chars-gaps2）：原版 SceneManager._scene 是 Scene_Battle 或 Scene_Skill 时为真，技能列表里已经显示消耗，
@@ -119,6 +120,7 @@ static func content(obj: Dictionary, kind := "", skill_copy := false, width := -
 		rows.append_array(XTianqiSkillText.card_rows(cost_actor, obj))  # T886：技能等级一节（天启篇、等级重做开着、正看着某个人的技能时才有）
 		rows.append_array(XTianqiOrbSets.card_rows(obj, scene_actor))  # T764：宝珠共鸣说明卡显示当前生效套名与效果（西游档／关开关为空）
 		rows.append_array(XTianqiJinranText.card_rows(obj))  # T603：本命法宝的品阶和器灵词条（西游档／关开关为空）
+		rows.append_array(XTianqiWeakCard.card_rows(obj))  # T855：弱者专属词条，放最后（西游档／条目关着为空）
 	return rows
 
 
@@ -142,7 +144,7 @@ static func detail_rows(obj: Dictionary, width: float) -> Array:
 	if kind == "weapon" or kind == "armor":
 		for r in rows:
 			r[0] = gear_text(str(r[0]))
-	return panel_view(obj, rows, width) + XTianqiGemPower.detail_rows(obj) + XTianqiOrbSets.card_rows(obj, scene_actor) + XTianqiJinranText.card_rows(obj)  # T164 光耀度；T603 本命品阶词条；T764 宝珠共鸣（西游档／关开关为空）
+	return panel_view(obj, rows, width) + XTianqiGemPower.detail_rows(obj) + XTianqiOrbSets.card_rows(obj, scene_actor) + XTianqiJinranText.card_rows(obj) + XTianqiWeakCard.card_rows(obj)  # T164 光耀度；T603 本命品阶词条；T764 宝珠共鸣；T855 弱者专属（放最后）（西游档／关开关为空）
 
 
 ## 装备说明的改写视图链（_content 在拆出单件套 note_view 之前依次套的这几层；note_view 也拿它改写成员原件备注再比对）
@@ -167,6 +169,7 @@ static func _content(obj: Dictionary, kind := "", skill_copy := false, power := 
 	obj = XTianqiSuitFixed.note_view(obj, gear_note_views)
 	obj = XTianqiSuits.signature_note_view(obj, gear_note_views)  # T778（2D 十二套招牌套）：替换原版旧套装备注为正式简练文案（西游档／关开关原样）
 	obj = XXmasRewards.suit_note_view(obj)  # T800 R1：圣诞老人套装 2／4／6 件效果（掉落效果不在套装表里；启封档、非套装件原样）
+	obj = XTianqiCardFix.gear_view(obj)  # T865：等级需求按实际、套装名用正式名（西游档／关开关原样）
 	obj = XThreeGrowth.view(obj)  # 三法宝成长 R.syncItem：法宝说明条目（relicLines）、名字、说明
 	obj = XLiuyingHelp.view(obj)  # 流萤 Sprite_ItemHelp.setItem 包装：10622／10623 说明按流萤当前进阶重写（L.refreshText）
 	if kind == "":
@@ -1575,6 +1578,9 @@ func show_for(obj, kind := "", with_extras := true) -> void:
 	var battle := _battle_scene()
 	cost_logic = battle.logic if battle != null else null
 	rows = content(obj, kind, skill_copy, note_width(obj, card_width) - PAD * 2)
+	_title_prefix = XTianqiSkillText.prefix(cost_actor, int(obj.get("id", 0)), str(obj.get("name", ""))) if obj.has("stypeId") else ""   # T886
+	if _title_prefix != "" and not sectioned() and not rows.is_empty():
+		rows[0][0] = _title_prefix + str(rows[0][0])
 	cost_actor = null
 	cost_logic = null
 	quality = _quality(obj)
@@ -1876,6 +1882,11 @@ const SECTION_LABELS := {"effect": "^效果[：:]\\s*", "growth": "^成长[：:]
 const _SEC_ESC := "(?i)(?:\\\\|\u001b)(?:[a-z]+\\[\\d*\\]|[{}])"
 
 
+## 小标题。启封档里「伤害怎么算」只写「伤害」（Kyo 12-23，T886），西游档照旧
+static func section_title(tag: String) -> String:
+	return "伤害" if tag == "formula" and XTianqi.active(XState.current) else str(SECTION_TITLES.get(tag, ""))
+
+
 static func _gap_row(r: Array) -> bool:
 	return str(r[0]) == " " and r[1] != null and int(r[1]) <= P43_SIZE.gap
 
@@ -1892,9 +1903,14 @@ static func section_tags(rows: Array, obj := {}) -> Array:
 	var gaps := rows.any(func(r): return r is Array and _gap_row(r))
 	var block := 0
 	var out := []
+	var weak := false
 	for i in rows.size():
 		var r: Array = rows[i]
 		var raw := str(r[0])
+		weak = weak or (gear and i > 0 and XTianqiWeakCard.is_head(raw))
+		if weak:   # T855：弱者专属词条是卡尾连着的几行，整段进「词条」，不逐句猜
+			out.append("affix")
+			continue
 		var t := _js_trim(esc.sub(raw, "", true))
 		var tag := ""
 		if _gap_row(r):
@@ -1981,15 +1997,17 @@ static func skin_card_data(rows: Array, obj := {}) -> Dictionary:
 					if lt == "":
 						continue
 					if SECTION_LABELS.has(tag):
-						var label_re: String = "^伤害(?:公式)?[：:]\\s*" if (tag == "formula" and _legacy_note_fix_on()) else str(SECTION_LABELS[tag])
+						var label_re: String = "^伤害(?:公式)?[：:]\\s*" if (tag == "formula" and (_legacy_note_fix_on() or XTianqi.active(XState.current))) else str(SECTION_LABELS[tag])
 						lt = RegEx.create_from_string(label_re).sub(lt, "")
 					buckets[tag].append({"text": lt, "color": _section_color(tag, _css(str(rows[i][2]))),
 						"dim": tag == "effect" and _re(XLiuyingHelp.LOCKED_ROW, _js_trim(ln))})
+					if tag == "level" and rows[i].size() > 5:
+						buckets[tag][-1]["spans"] = rows[i][5]  # T886：装备加的等级单独上色
 	var sections := []
 	for tag in SECTION_ORDER:
 		if not buckets.has(tag) or (buckets[tag] as Array).is_empty():
 			continue
-		var sec := {"title": SECTION_TITLES.get(tag, ""), "size": XUiSkin.FS_AUX_MAX, "tag": tag}
+		var sec := {"title": section_title(tag), "size": XUiSkin.FS_AUX_MAX, "tag": tag}
 		sec["cells" if tag in ["info", "base"] else "rows"] = buckets[tag]
 		sections.append(sec)
 	var icon_index := int(obj.get("iconIndex", 0)) if not obj.is_empty() else 0
@@ -2052,7 +2070,7 @@ func _apply_sections(w: float) -> void:
 		skin_card.floating_s3 = true   # T360 F-11 返修：真实说明卡走这里画，浮层底改 S3 实底（detail_on() 关时照旧）
 		add_child(skin_card)
 	var d := skin_card_data(rows, _obj)
-	d.merge({"notice": "", "buttons": [], "button_index": -1, "reserve_bottom": 0.0}, true)
+	d.merge({"notice": "", "buttons": [], "button_index": -1, "reserve_bottom": 0.0, "title_prefix": _title_prefix}, true)
 	var bc := Color(XUiSkin.LINE, 0.38)
 	if robe_card:
 		bc = Color(XUiSkin.HP, 0.6)

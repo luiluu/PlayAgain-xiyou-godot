@@ -1385,6 +1385,29 @@ def skill_rework_rules(table: dict) -> list:
                 bad.append('actors/%s traits_remove（角色本体特性移除，T411）要是 [[code, dataId]…] 整数对列表：%r' % (aid, tr))
         if isinstance(row, dict) and 'attack1' in row:
             bad += _attack1_shape(aid, row['attack1'])
+    al = table.get('attack_line')  # T863 普攻流的数（XTianqiAttackLine）
+    pos = lambda v, hi: isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= hi
+    if al is not None:
+        if not (pos(al.get('lianji_pct'), 200) and pos(al.get('max_hits'), 10)):
+            bad.append('attack_line 的 lianji_pct 要 1～200、max_hits 要 1～10 的整数')
+        rp = al.get('replace', {})
+        if set(rp) - {'skills', 'exempt'}:
+            bad.append('attack_line/replace 只有 skills、exempt 两栏（折扣按技能号管，不按装备号）：%r' % sorted(rp))
+        for key, row in rp.get('skills', {}).items():
+            if not key.isdigit() or not isinstance(row, dict) or set(row) - {'extra_pct', 'except', 'armors'} or not pos(row.get('extra_pct'), 100) \
+                    or not all(pos(x, 9999) for x in row.get('except', []) + row.get('armors', [])):
+                bad.append('attack_line/replace/skills/%s 键要技能号，值要 {extra_pct: 1～100, except: [角色号…], armors: [防具号…]}：%r' % (key, row))
+        seen = [int(k) for k in rp.get('skills', {}) if k.isdigit()]
+        for why, group in rp.get('exempt', {}).items():
+            if not isinstance(group, list) or not all(pos(x, 99999) for x in group):
+                bad.append('attack_line/replace/exempt/%s 要技能号列表：%r' % (why, group))
+            else:
+                seen += group
+        if len(seen) != len(set(seen)):
+            bad.append('attack_line/replace 同一个技能号写了两处：%r' % sorted(x for x in set(seen) if seen.count(x) > 1))
+        for aid, row in al.get('actors', {}).items():
+            if not aid.isdigit() or set(row) - {'extra_pct', 'warm_pct', 'mastery_cap'} or not all(pos(v, 200 if k == 'mastery_cap' else 100) for k, v in row.items()):
+                bad.append('attack_line/actors/%s 只能写 extra_pct、warm_pct（1～100）、mastery_cap（1～200）整数：%r' % (aid, row))
     for sid, row in table.get('skills', {}).items():
         if isinstance(row, dict) and 'prep' in row:
             pr = row['prep']
@@ -1431,7 +1454,7 @@ def _attack1_shape(aid, a1) -> list:
     return bad
 
 
-TUNE_KEYS = ('D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T643', 'T645', 'T783', 'T771')  # 同 XTianqiSkills.data()：按这个顺序叠（T192 加 D198；T204 加 D208、D209；T496 加 D287；T644 加 K-D 改型；T643 加 K-C 13 人落表；T645 加 K-E 辅助出伤档；T783 加必中稀有化；T771 加启封撤专武）
+TUNE_KEYS = ('D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T643', 'T645', 'T783', 'T771', 'T863', 'T865')  # 同 XTianqiSkills.data()：按这个顺序叠（T192 加 D198；T204 加 D208、D209；T496 加 D287；T644 加 K-D 改型；T643 加 K-C 13 人落表；T645 加 K-E 辅助出伤档；T783 加必中稀有化；T771 加启封撤专武；T865 加实放和卡面对平；T838A／T838B 还没加进来，加了有 7 项小数不过，等定）
 
 
 def tune_merge(base: dict, patch: dict) -> dict:
@@ -1946,6 +1969,82 @@ def need_gear_rules(table: dict) -> list:
     for sec in ('actors', 'skills', 'states', 'shared', 'rules'):
         walk(table.get(sec, {}), sec)
     return bad
+
+
+# ---- T876：限时状态不许带永久标记 ----
+# <Permanent> 的作用不是「不到期」（回合照减、到点照样去掉），而是倒下、复活、recoverAll 不清，净化、驱散、盗形也动不了它，状态窗还写「常驻」。
+# 说明写着 N 回合的状态带着它，就会倒下再复活还在、减益解不掉。确实要带的登记在 PERMANENT_TIMED_OK，写清依据。
+PERMANENT_NOTE = re.compile(r'(?i)<\s*Permanent\s*>|<\s*永続ステート\s*>')
+
+PERMANENT_TIMED_OK = {
+    # 改写表里的：有用才留
+    1317: '亲朋好友：队友倒下后要靠身上还留着这个状态，才触发鼬开万花筒（Deselect 效果 → 公共事件 1514），去掉就开不了',
+    1833: '恨锁天地·己：放完招自己 1 回合不能动的代价；去掉标记后队友净化能把代价解掉',
+    # 原版记录、改写招还在用的：机制要它，或没效果不用动（1045、1311、1316、1839、2035 协调 12-23 定保留）
+    1045: '破阵——特殊魅惑：本来就要净化不掉，行动 5 次后自己解除',
+    1311: '水晶·修改：跟着「始源之律者」形态走，不单独清',
+    1316: '替身术免死：免死，去掉会被提前清掉',
+    1839: '恨魂不屈3：每场一次复活链上的一环（1837 → 1838＋1839），去掉会被提前清掉',
+    2003: '太极破坏效果：上身扣双防、解除时加回来；倒下清掉不走解除，扣掉的加不回来',
+    2010: '查克拉属性提升：上身加双攻、解除时扣回去；倒下清掉不走解除，加的收不回来',
+    2035: '整事儿弄景：空状态，没有效果，不用动',
+}
+PERMANENT_TIMED_PENDING = set()  # 别的分支正在去标记、去没去掉都不算过时的号（1223b 合完 T848 已清空）
+# 原版库里没有启封改写招在用的（食物酒水 50～500 回合跨战斗、难度模式被动、怪物与剧情状态等），原样留着；改写招新用到里面某一条、
+# 或给它写了改写行，要从这里拿出去重新判断
+PERMANENT_TIMED_BASE = frozenset((
+    289, 333, 334, 525, 649, 650, 651, 652, 653, 655, 656, 657, 658, 659, 660, 661, 662, 663, 664, 666, 667, 668, 669, 670, 671, 672, 673, 674,
+    675, 677, 678, 679, 680, 681, 682, 683, 684, 685, 699, 754, 755, 756, 757, 992, 1068, 1091, 1111, 1113, 1114, 1143, 1144, 1147, 1149, 1224,
+    1225, 1228, 1251, 1267, 1268, 1289, 1299, 1349, 1390, 1395, 1462, 1463, 1464, 1465, 1466, 1467, 1469, 1470, 1529, 1666, 1685, 1704, 1706,
+    1723, 1728, 1729, 1730, 1732, 1743, 1744, 1745, 1746, 1779, 2025, 2027, 2030, 2048, 2049, 2050, 2300, 2579))
+
+
+def permanent_timed_rules(rework: dict, books: dict, db_states) -> list:
+    """限时（解除时机 1／2）的状态带着 <Permanent> 且没登记的报出来；登记了却已经不带的也报。
+    db_states＝原版 States.json（没有转换产物时给 None：只查改写行自己写进去的标记，不查过时登记）。改写行用生效值算（回合、解除时机、备注增删）。"""
+    bad = []
+    has_db = db_states is not None
+    base = {int(x['id']): x for x in (db_states or []) if isinstance(x, dict) and x.get('id')}
+    for nid, spec in rework.get('new_states', {}).items():
+        if str(nid).isdigit() and isinstance(spec, dict):
+            base[int(nid)] = dict(base.get(int(spec.get('from', 0) or 0), {}), id=int(nid))
+    rows = {}
+    for name, table in (('skill_rework', rework), ('general_books', books)):  # 同 XDB.rec 的先后
+        for sid, sp in table.get('states', {}).items():
+            if str(sid).isdigit() and isinstance(sp, dict):
+                rows.setdefault(int(sid), []).append((name, sp))
+    hit = set()
+    for sid in sorted(set(base) | set(rows)):
+        rec = base.get(sid, {})
+        note, auto, name = str(rec.get('note') or ''), int(rec.get('autoRemovalTiming') or 0), str(rec.get('name') or '')
+        for _t, sp in rows.get(sid, []):
+            note = _apply_note_edit(note, sp)
+            auto = int(sp.get('auto', auto))
+            name = str(sp.get('name', name))
+            if not rec and 'turns' in sp:
+                auto = auto or 2  # 没有原版库时，写了回合数就当限时
+        if auto not in (1, 2) or PERMANENT_NOTE.search(note) is None:
+            continue
+        hit.add(sid)
+        if sid in PERMANENT_TIMED_OK or (sid in PERMANENT_TIMED_BASE and sid not in rows):
+            continue
+        where = '／'.join(t for t, _sp in rows.get(sid, [])) or '原版库'
+        bad.append('状态 %d「%s」（%s）有回合数却带着 <Permanent>：倒下复活后还在、净化不掉。限时的在改写行 note_remove 里加 "Permanent"；'
+                   '确实要带的登记进 PERMANENT_TIMED_OK 写清依据' % (sid, name, where))
+    if has_db:
+        for sid in sorted((set(PERMANENT_TIMED_OK) - PERMANENT_TIMED_PENDING | PERMANENT_TIMED_BASE) - hit):
+            bad.append('状态 %d 已经不是「限时带永久标记」，把它从 PERMANENT_TIMED_OK／BASE 里删掉' % sid)
+    return bad
+
+
+def check_permanent_timed(_args) -> bool:
+    try:
+        path = PROJECT / 'modes' / 'xiyou' / 'generated' / 'db' / 'States.json'
+        db = json.loads(path.read_text(encoding='utf-8')) if path.is_file() else None
+        bad = permanent_timed_rules(_read_table('skill_rework.json'), _read_table('general_books.json'), db)
+    except Exception as e:
+        bad = ['能读表并跑完全部检查：%s: %s' % (type(e).__name__, e)]
+    return _report('skill_rework.json＋general_books.json', '限时状态不带永久标记（T876）', bad)
 
 
 def check_skill_rework(_args) -> bool:
@@ -5085,6 +5184,8 @@ def check_ring_styles(_args) -> bool:
 # breaker_weapons.json：XTianqiBreaker（T773 破印兵器）。code → 要的参数（stat_rate.param 可为 0，其余正整数）
 BREAKER_FX = {
     'attack_times': ('value',),
+    'attack_line_hit': ('value',),
+    'warm': ('pct', 'max'),
     'turn_hits_skill_dmg': ('hits', 'value'),
     'dart_followup': ('pct', 'per_turn'),
     'shadow_stack': ('agi_pct', 'dmg_pct', 'max'),
@@ -5269,11 +5370,66 @@ def check_trumpet(_args) -> bool:
 
 
 WEAK_SUB_SKILL_KEYS = {'settle': ('skill',), 'mark': ('skill',), 'pass': ('cast',), 'invite': ('throw', 'cast', 'cnt_skill'), 'ward': ('cast', 'guard_skill')}
-WEAK_SUB_PCT_KEYS = {'mark': ('cut_pct',), 'pass': ('pct',), 'invite': ('pct', 'cnt_pct'), 'ward': ('pct',)}
-WEAK_PROJ_KEYS = {'stat_swap', 'mult', 'scope', 'header', 'text', 'line'}
+WEAK_SUB_PCT_KEYS = {'mark': ('cut_pct',), 'pass': ('pct',), 'invite': ('pct', 'cnt_pct', 'owe_pct'), 'ward': ('pct',)}
+WEAK_PROJ_KEYS = {'stat_swap', 'mult', 'mult_pct', 'scope', 'header', 'text', 'line'}
+WEAK_PROJ_KEYS |= {'pct', 'drop_if', 'drop_need'}  # T855：整数百分比倍率、拿走的条件加成（按条件名／按条件要的技能号）
+WEAK_PROJ_KEYS |= {'sub'}  # T856：说明整句换掉
+WEAK_STOCK_IDS = ('gain', 'release', 'mask', 'single', 'forms')  # T855 攒放表 stock：技能号列表
+WEAK_STOCK_INTS = ('per', 'cap', 'cast', 'cast_from', 'cost', 'pct', 'full_pct', 'main_mpct', 'side_mpct', 'mpct', 'all_mpct', 'one_mpct', 'more_every', 'base', 'key_state', 'mute_state', 'over_tp')
 
 
-def weak_affix_rules(t: dict, six: dict = None, db_dir: Path = None) -> list:
+def _weak_stock_rules(w, e, skills, bad, check):
+    for f in ('need', 'ban'):
+        if f in e:
+            check('%s.%s' % (w, f), _pos_ints(e[f]), '要是技能号列表：%r' % e[f])
+            for x in e[f] if _pos_ints(e[f]) else []:
+                _need_ref(bad, '%s.%s' % (w, f), skills, x)
+    if 'stock' not in e:
+        return
+    s = e['stock']
+    if not isinstance(s, dict):
+        check(w + '.stock', False, '要是字典')
+        return
+    check(w + '.stock.label', _text(s.get('label')), '要有角标名')
+    check(w + '.stock.cap', _is_int(s.get('cap')) and s['cap'] > 0, '要有正整数上限：%r' % s.get('cap'))
+    for f in WEAK_STOCK_IDS:
+        if f in s:
+            check('%s.stock.%s' % (w, f), _pos_ints(s[f]), '要是技能号列表：%r' % s[f])
+            for x in s[f] if _pos_ints(s[f]) else []:
+                _need_ref(bad, '%s.stock.%s' % (w, f), skills, x)
+    for f in WEAK_STOCK_INTS:
+        if f in s:
+            check('%s.stock.%s' % (w, f), _is_int(s[f]) and s[f] > 0, '要是正整数：%r' % s[f])
+    known = set(WEAK_STOCK_IDS) | set(WEAK_STOCK_INTS) | {'label', 'cap_with', 'once_turn', 'gain_first', 'more_with'}
+    check(w + '.stock 字段', set(s) <= known, '不认识：%s' % sorted(set(s) - known))
+
+
+# 定名表（D110，私密仓 天启篇_弱者专属词条定名_v1.md）：角色号 → 定名。加条目时从定名表抄一行进来，表里名字要一字不差（T853／F2）
+WEAK_NAMES = {3: '一坤年之威', 17: '精准击中', 21: '御风术', 23: '蓄雷', 31: '催花', 42: '半人马竞技场', 86: '太极宗师', 103: '黄色闪光'}
+WEAK_NAMES |= {34: '真·悔过书', 57: '吐纳太刀术', 61: '芝士雪豹', 62: '土钉', 73: '蓄星·塞西莉', 75: '蓄星·智甚'}  # T855
+WEAK_NAMES |= {14: '偃月拖刀', 18: '踏雪', 28: '战象分三砸', 49: '致残太刀', 53: '吞咒天罚'}  # T856
+WEAK_NAMES |= {36: '一根猴毛·火', 37: '天蓬神力', 78: '万丝缠身', 80: '长平先赊刀'}  # T857
+# 停用的弱者不在 skill_rework 的「不开放」里（XImportedBalance.DISABLED_ACTORS），单列（T853／F1）
+WEAK_DISABLED = {141, 161}
+
+
+def weak_extra_cost_rules(w: str, c, skills, bad: list, check) -> None:
+    """批 0B-1 额外费用（T858）：XTianqiWeakAffix.extra_cost_of 读"""
+    if not isinstance(c, dict):
+        bad.append(w + '.extra_cost 要是对象')
+        return
+    check(w + '.extra_cost.skills', _pos_ints(c.get('skills')), '要是技能号列表：%r' % (c.get('skills'),))
+    for sid in c['skills'] if _pos_ints(c.get('skills')) else []:
+        _need_ref(bad, w + '.extra_cost.skills', skills, sid)
+    kind = c.get('kind')
+    check(w + '.extra_cost.kind', kind in ('hp', 'soul'), '只能是 hp／soul：%r' % (kind,))
+    f = 'amount' if kind == 'soul' else 'pct'
+    check(w + '.extra_cost.' + f, _is_int(c.get(f)) and c[f] > 0 and (f == 'amount' or c[f] < 100), '要是正整数（百分比小于 100）：%r' % (c.get(f),))
+    check(w + '.extra_cost.replace_mp', isinstance(c.get('replace_mp', False), bool), '要是布尔')
+    check(w + '.extra_cost.fallback', c.get('fallback') in ('normal', 'block'), '只能是 normal／block：%r' % (c.get('fallback'),))
+
+
+def weak_affix_rules(t: dict, six: dict = None, db_dir: Path = None, tiers: dict = None) -> list:
     bad, check = _checker()
     check('version', _text(t.get('version')), '要有版本文字')
     r = t.get('rules', {})
@@ -5303,8 +5459,15 @@ def weak_affix_rules(t: dict, six: dict = None, db_dir: Path = None) -> list:
         actor_seen.add(e.get('actor'))
         if isinstance(actors, dict) and _is_int(e.get('actor')):
             check(w + '.actor 在六维表', str(e['actor']) in actors, '角色 %r 不在 six_dim.json 的 actors 里' % e['actor'])
+        if isinstance(tiers, dict) and _is_int(e.get('actor')):
+            other = [x for x in ('超强者', '强者', '不开放') if e['actor'] in tiers.get(x, [])]
+            check(w + '.actor 是启封弱者', not other and e['actor'] not in WEAK_DISABLED, '角色 %r 是%s，掉不出专属' % (e['actor'], '、'.join(other) or '停用角色'))
         check(w + '.enabled', isinstance(e.get('enabled'), bool), '要是布尔')
         check(w + '.name', _text(e.get('name')), '要有显示名')
+        check(w + '.name 同定名表', e.get('name') == WEAK_NAMES.get(e.get('actor')), '%r≠定名 %r' % (e.get('name'), WEAK_NAMES.get(e.get('actor'))))
+        if 'extra_cost' in e:
+            weak_extra_cost_rules(w, e['extra_cost'], skills, bad, check)
+        _weak_stock_rules(w, e, skills, bad, check)
         pj = e.get('proj', {})
         check(w + '.proj', isinstance(pj, dict) and all(str(a).isdigit() and isinstance(v, dict) and v and set(v) <= WEAK_PROJ_KEYS for a, v in pj.items()),
               '键要是技能号、值只用 %s' % sorted(WEAK_PROJ_KEYS))
@@ -5312,6 +5475,14 @@ def weak_affix_rules(t: dict, six: dict = None, db_dir: Path = None) -> list:
             if str(sid).isdigit():
                 _need_ref(bad, '%s.proj' % w, skills, int(sid))
             v = pj[sid] if isinstance(pj[sid], dict) else {}
+            if 'mult_pct' in v:
+                check('%s.proj.%s.mult_pct' % (w, sid), _is_int(v['mult_pct']) and v['mult_pct'] > 0, '要是正整数百分比：%r' % v['mult_pct'])
+            if 'pct' in v:
+                check('%s.proj.%s.pct' % (w, sid), _is_int(v['pct']) and v['pct'] > 0, '要是正整数百分比：%r' % v['pct'])
+            if 'drop_need' in v:
+                check('%s.proj.%s.drop_need' % (w, sid), _pos_ints(v['drop_need']), '要是技能号列表：%r' % v['drop_need'])
+            if 'drop_if' in v:
+                check('%s.proj.%s.drop_if' % (w, sid), isinstance(v['drop_if'], list) and v['drop_if'] and all(_text(x) for x in v['drop_if']), '要是条件名列表：%r' % v['drop_if'])
             if 'mult' in v:
                 check('%s.proj.%s.mult' % (w, sid), _is_int(v['mult']) and v['mult'] > 0, '要是正整数倍率：%r' % v['mult'])
             if 'scope' in v:
@@ -5337,6 +5508,9 @@ def weak_affix_rules(t: dict, six: dict = None, db_dir: Path = None) -> list:
                 _need_ref(bad, w + '.mark.state', states, m['state'])
             check(w + '.mark.turns', _is_int(m.get('turns')) and m['turns'] > 0, '要是正整数')
             check(w + '.mark.shift', _is_int(m.get('shift')), '要是整数')
+        if 'b1c' in e:  # 卡 1C（T857）：XTianqiWeakB1C._p 读，全是正整数
+            bd = e['b1c']
+            check(w + '.b1c', isinstance(bd, dict) and bd and all(_is_int(x) and x > 0 for x in bd.values()), '要是 {名字: 正整数}：%r' % (bd,))
         if 'thunder' in e:
             th = e['thunder'] if isinstance(e['thunder'], dict) else {}
             cs = th.get('casts')
@@ -5355,7 +5529,7 @@ def weak_affix_rules(t: dict, six: dict = None, db_dir: Path = None) -> list:
 
 
 def check_weak_affix_table(_args) -> bool:
-    return _run_table('weak_affix_table.json', lambda t: weak_affix_rules(t, _load_opt('six_dim.json')))
+    return _run_table('weak_affix_table.json', lambda t: weak_affix_rules(t, _load_opt('six_dim.json'), None, (_load_opt('skill_rework.json') or {}).get('tiers')))
 
 
 def secret_books_rules(t: dict, db_dir: Path = None) -> list:
@@ -7289,6 +7463,7 @@ CHECKS = [
     ('qiyin_altar', lambda _args: check_qiyin('altar')),
     ('qiyin_refs', check_qiyin_refs),
     ('skill_rework', check_skill_rework),
+    ('permanent_timed', check_permanent_timed),
     ('skill_overrides', lambda _args: _run_table('skill_overrides.json', skill_overrides_rules)),
     ('enemy_line', lambda _args: _run_table('enemy_line.json', enemy_line_rules)),
     ('elements_table', check_elements_table),

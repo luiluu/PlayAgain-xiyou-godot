@@ -195,6 +195,7 @@ func _measure() -> void:
 
 ## 溢出（大刀阔斧）、送行连斩：普攻（序列）打倒 1 血敌人后，溢出落到下一个敌人、连斩出派生一击；开关关时都没有
 func _carry_chain() -> void:
+	XTianqiAttackLine.REDIRECT = false  # T863 普攻转火也会让另一个敌人掉血，关掉才看得出溢出
 	for on in [true, false]:
 		XTianqiQiyinEffects.SEQ_KILLS = on
 		var tag := "on" if on else "off"
@@ -203,6 +204,7 @@ func _carry_chain() -> void:
 		var chain := _probe("普攻", [{"kind": "weapon", "seal": "hui", "key": "songxing"}], func(u): return u.attack_skill(), 1, false)
 		_check("kill_chain_slash_" + tag, (int(chain.derived) >= 1) == on and bool(chain.other_dropped) == on, chain)
 	XTianqiQiyinEffects.SEQ_KILLS = true
+	XTianqiAttackLine.REDIRECT = true
 	var lg := _logic()
 	var u: XActor = lg.actors[0]
 	_wear(u, [{"kind": "weapon", "seal": "hui", "key": "songxing"}])

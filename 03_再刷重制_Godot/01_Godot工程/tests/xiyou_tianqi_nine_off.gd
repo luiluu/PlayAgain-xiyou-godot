@@ -19,6 +19,7 @@ class FakeLogic extends Node:
 	var current_order: Array = []
 	var _acted: Dictionary = {}
 	var turn := 1
+	var state: XState = null  # 弱者专属词条（T857）的还债入口会看；这里没有整场战斗，留空＝词条不生效
 	func _float(_reason: String) -> float:
 		return 0.0
 

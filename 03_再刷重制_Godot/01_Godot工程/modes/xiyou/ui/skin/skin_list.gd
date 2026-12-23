@@ -425,6 +425,15 @@ static func fit_text(f: Font, text: String, max_w: float, fs: int, min_fs: int) 
 	return [text.substr(0, n) + "…", s]
 
 
+## T886：名字前有不能截的一段（行键 prefix，「极限·」）：一起缩字，还放不下只截名字。返回 [名字, 字号, 前一段的宽]
+static func fit_prefixed(f: Font, pre: String, text: String, max_w: float, fs: int, min_fs: int) -> Array:
+	if pre == "":
+		return fit_text(f, text, max_w, fs, min_fs) + [0.0]
+	var s := int(fit_text(f, pre + text, max_w, fs, min_fs)[1])
+	var pw := f.get_string_size(pre, HORIZONTAL_ALIGNMENT_LEFT, -1, s).x
+	return [fit_text(f, text, maxf(1.0, max_w - pw), s, s)[0], s, pw]
+
+
 ## T049 翻页：往后（d>0）或往前（d<0）整整一页（visible_rows 行）；到头不动返回 false。
 ## move_index＝选中项跟着挪一页（光标留在同一屏位置）；列表没焦点（active＝false）时只翻不挪，免得悄悄换了选中项。
 func page(d: int, move_index := true) -> bool:
@@ -661,9 +670,14 @@ func _draw() -> void:
 				XUiSkin.ds(self, body, Vector2(px, py), str(sp.text), HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size, sp.get("color", XUiSkin.TEXT_2))
 				px += body.get_string_size(str(sp.text), HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size).x + SPAN_GAP
 			base -= r.size.y * SPAN_UP
-		var fit := fit_text(body, str(it.get("text", "")), maxf(16.0, max_w - tags_w - badge_w), XSkinSelScale.fs(font_size, sk, sel_font_cap()), min_font_size)
+		var pre := str(it.get("prefix", ""))
+		var fit := fit_prefixed(body, pre, str(it.get("text", "")), maxf(16.0, max_w - tags_w - badge_w), XSkinSelScale.fs(font_size, sk, sel_font_cap()), min_font_size)
 		var text: String = fit[0]
 		var fs: int = fit[1]
+		if pre != "":
+			XUiSkin.ds(self, body, Vector2(x, base + fs * 0.36), pre, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, XUiSkin.GOLD)
+			x += fit[2]
+			max_w -= fit[2]
 		XUiSkin.ds(self, body, Vector2(x, base + fs * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, dis_color(i) if dis else col)
 		var after := 0.0   # 小标占掉的宽（sub 接在小标后面）
 		if not shown_tags.is_empty():

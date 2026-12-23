@@ -602,7 +602,7 @@ static func after_action(logic, u, skill: Dictionary) -> Array:
 				_log(logic, "%s追加了一次普攻。" % u.display_name())
 				logs.append_array(take_logs(logic))
 				var atk: Dictionary = u.attack_skill()
-				logs.append(logic.horseman_strike(u, t, atk, logic._damage_value(u, atk, t, false), false))
+				logs.append(logic.horseman_strike(u, t, atk, XTianqiAttackLine.relic_damage(logic, u, atk, t), false))
 	var pw := _relic_p(u, "war")
 	if not pw.is_empty():
 		var n := int(f.sparks.get(u, 0)) + 1
@@ -613,7 +613,7 @@ static func after_action(logic, u, skill: Dictionary) -> Array:
 			var atk: Dictionary = u.attack_skill()
 			for e in logic.enemies.duplicate():
 				if e.is_alive() and not e.hidden:
-					logs.append(logic.horseman_strike(u, e, atk, floorf(logic._damage_value(u, atk, e, false) * float(pw.bomb_coef)), false))
+					logs.append(logic.horseman_strike(u, e, atk, floorf(XTianqiAttackLine.relic_damage(logic, u, atk, e) * float(pw.bomb_coef)), false))
 		f.sparks[u] = n
 	logs.append_array(take_logs(logic))
 	return logs

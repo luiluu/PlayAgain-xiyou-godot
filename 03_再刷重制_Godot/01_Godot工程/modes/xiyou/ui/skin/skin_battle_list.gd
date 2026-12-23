@@ -326,8 +326,12 @@ func _draw_row(i: int, body: Font, num: Font) -> void:
 		name_col = Color.WHITE
 	name_col.a = a
 	if XUiSkin.FONT_V2:   # 收口批（小A核 P2-3）：大字号时先缩字到 15，还放不下加「…」，不再硬裁
-		var fit := XSkinList.fit_text(body, str(e.get("text", "")), maxf(20.0, x - nx), nfs, XUiSkin.FS_MIN)
+		var pre := str(e.get("prefix", ""))   # T886：「极限·」
+		var fit := XSkinList.fit_prefixed(body, pre, str(e.get("text", "")), maxf(20.0, x - nx), nfs, XUiSkin.FS_MIN)
+		if pre != "":
+			XUiSkin.ds(self, body, Vector2(nx, cy + int(fit[1]) * 0.36), pre, HORIZONTAL_ALIGNMENT_LEFT, -1, int(fit[1]), Color(XUiSkin.GOLD, a))
+			nx += fit[2]
 		XUiSkin.ds(self, body, Vector2(nx, cy + int(fit[1]) * 0.36), str(fit[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(fit[1]), name_col)
 	else:
-		XUiSkin.ds(self, body, Vector2(nx, cy + 7), str(e.get("text", "")), HORIZONTAL_ALIGNMENT_LEFT, maxf(20.0, x - nx), XUiSkin.FS_LIST, name_col,
+		XUiSkin.ds(self, body, Vector2(nx, cy + 7), str(e.get("prefix", "")) + str(e.get("text", "")), HORIZONTAL_ALIGNMENT_LEFT, maxf(20.0, x - nx), XUiSkin.FS_LIST, name_col,
 			TextServer.JUSTIFICATION_NONE)

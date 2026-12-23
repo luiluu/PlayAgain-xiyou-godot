@@ -287,6 +287,8 @@ static func help_text(text: String, item: Dictionary, a) -> String:
 	var g := growth(a) if a != null else 0.06
 	var adv := advanced(a)
 	var agi: float = a.agi if a != null else 0.0
+	if _tq() and XTianqiBase.TUNE_T865 and XTianqiSkills.has(int(item.get("id", 0))):
+		return text  # T865：启封档这几招的伤害和冷却按改写表写，不换回原版公式
 	if weight != 0.0 and RegEx.create_from_string("^伤害[：:]").search(text) != null:
 		return "伤害：[己·物理攻击×" + _n(1500.0 * weight * g) + "＋己·速度×" + _n(3000.0 * weight * g) + "]×[1＋剑技等级]×[1＋剑技等级×0.1]"
 	if k == "sword" and text.contains("抱剑护身"):

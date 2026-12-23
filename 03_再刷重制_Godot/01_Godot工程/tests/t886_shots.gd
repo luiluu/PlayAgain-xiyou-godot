@@ -1,7 +1,7 @@
 extends Node
 ## 工具（不是专项）：T886 技能等级界面截图。要真窗口：
-##   godot --audio-driver Dummy --path 01_Godot工程 res://tests/t886_shots.tscn -- --out=<目录>
-## 三套：1280×720、1600×720、手机横屏（2340×1080，触屏）。
+##   07_开发环境/godot --audio-driver Dummy --path 01_Godot工程 res://tests/t886_shots.tscn -- --out=<目录>
+## 两套：1280×720、手机横屏（2340×1080，触屏）。
 const TestEnv = preload("res://tests/xiyou_test_env.gd")
 const T := preload("res://tests/xiyou_tianqi_skill_text.gd")
 var out_dir := ""
@@ -73,6 +73,30 @@ func _equip(tag: String, s: XState, actor: int, slot: int, detail_tab := -1) -> 
 	await _frames(3)
 
 
+## 战斗：技能列表（带说明卡）和跳出的技能名
+func _battle(tag: String, s: XState, a: XActor) -> void:
+	XMessageBox.auto = true
+	var b := XBattleScene.new()
+	b.setup(2, true, false, XDB.map(5))
+	add_child(b)
+	for i in 900:
+		if b.cmd_win != null:
+			break
+		await get_tree().process_frame
+	XMessageBox.auto = false
+	await _frames(60)
+	XSkinBattle.help_open = true
+	var list: Array = b.logic.battle_skills(a).filter(func(x): return int(x.stypeId) == int(XDB.rec("Skills", 504).stypeId))
+	a.mp = a.max_mp() if a.has_method("max_mp") else float(a.mmp)
+	b._active = a   # 说明卡按行动者算
+	b._pick_from_list(a, list, false, maxi(0, list.find_custom(func(x): return int(x.id) == 504)))
+	b._log_action(XDB.rec("Skills", 504), a)
+	await _frames(40)
+	await _shot(tag)
+	b.queue_free()
+	await _frames(5)
+
+
 func _run() -> void:
 	if out_dir == "" or DisplayServer.get_name() == "headless":
 		print("SKIP 工具场景，没给参数")
@@ -85,7 +109,7 @@ func _run() -> void:
 	XUiSkin.FORCE = true
 	XUiSkin.motion_override = XUiSkin.Motion.OFF
 	T.switches(true)
-	for v in [["1280", 1280, 720, 0], ["1600", 1600, 720, 0], ["phone", 2340, 1080, 1]]:
+	for v in [["1280", 1280, 720, 0], ["phone", 2340, 1080, 1]]:
 		XUiSkin.touch_override = v[3]
 		await _win(v[1], v[2])
 		var s := T.state(30)
@@ -103,8 +127,14 @@ func _run() -> void:
 		await _skill("%s_3_over" % v[0], s, 2, 504)
 		var b := s.actor(56)
 		T.learn(b, 5497, 10)
-		T.wear(b, 2, 5497)
+		T.wear(b, 3, 5497)
 		await _skill("%s_4_long_name" % v[0], s, 56, 5497)
+		XSkillMastery._write(a, 161, 10, 0)
+		T.wear(a, 3, 161)
+		await _skill("%s_8_dot_name" % v[0], s, 2, 161)
+		T.wear(a, 3, 504)
+		await _battle("%s_9_battle" % v[0], s, a)
+		XSkillMastery._write(a, 161, 7, 3)
 		# 装备：身上那件点的是自己，候选点的是别人；换上去从 13 掉到 12
 		a.change_level(90)
 		var slot: int = T.dress(s, a, 3, 504)[0]
@@ -118,8 +148,10 @@ func _run() -> void:
 		T.learn(a, 504, 7)
 		T.wear(a, 0, 504)
 		s.set_variable(20, 15)
+		XTianqiSkillText.hall_toast(4)   # 清掉摆场景时记下的
 		s.set_variable(20, 16)
 		XToast.show_text(XTianqiSkillText.hall_toast(4))
 		await _skill("%s_7_capped" % v[0], s, 2, 504)
+		await get_tree().create_timer(5.0).timeout   # 等提示收掉，别带进下一套
 	print("TEST_RESULT=" + JSON.stringify({"passed": 1, "total": 1}))
 	get_tree().quit.call_deferred(0)

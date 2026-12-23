@@ -97,7 +97,7 @@ static func entry(key: String) -> Dictionary:
 ## 这一条开着没有（按条开关，默认关）
 static func enabled(key: String) -> bool:
 	var e := entry(key)
-	return not e.is_empty() and bool(e.get("enabled", false))
+	return not e.is_empty() and bool(e.get("enabled", false)) and (WEAK_EXTRA_COST or not e.has("extra_cost"))
 
 
 static func register(key: String, handler: Object) -> void:
@@ -108,8 +108,10 @@ static func register(key: String, handler: Object) -> void:
 
 
 static func guidable(skill) -> bool:
-	if not (skill is Dictionary) or skill.has("tianqi_horseman") or int(skill.get("scope", 0)) != 1:
+	if not (skill is Dictionary) or int(skill.get("scope", 0)) != 1:
 		return false
+	if skill.has("tianqi_horseman"):
+		return horsemen_permit(skill.tianqi_horseman, "guide")  # 批 0B-3：骑士问登记表
 	var id := int(skill.get("id", 0))
 	var list: Array = data().get("guidable_skills", [])
 	return test_guidable.has(id) or list.has(id) or list.has(float(id))  # JSON 读进来是浮点（T231：Array.has 分 int／float）
@@ -173,14 +175,21 @@ static func start(logic) -> void:
 	if logic.has_meta(META):
 		logic.remove_meta(META)
 	cut = {}
+	_live = weakref(logic) if _active(logic) else null  # 倒下快照（批 0B-2）认这一场
 	XTianqiWeakB2.install()  # 批 2 前四人（T230）的处理对象
+	XTianqiWeakStock.install()  # 批 1A 攒放六人（T855）的处理对象
+	XTianqiWeakB1B.install()  # 卡 1B 五人（T856）的处理对象
+	XTianqiWeakB1C.install()  # 卡 1C 四人（T857）的处理对象
 	if _active(logic):
 		_store(logic)
+	XTianqiWeakB1C.battle_start(logic)  # 至尊宝开战定持印人；要写库存，排在 _store 之后
 
 
 ## BattleLogic.end_battle：库存、格数、标签全清（战斗结束、逃跑都走这里）
 static func finish(logic) -> void:
 	cut = {}
+	_live = null
+	XTianqiWeakB1C.battle_end()  # T857
 	if logic != null and logic.has_meta(META):
 		logic.remove_meta(META)
 
@@ -197,6 +206,10 @@ static func unit(logic, a) -> Dictionary:
 			sig += "|%d" % (hash(a.equips[slot]) if slot < a.equips.size() and a.equips[slot] is Dictionary else 0)  # 换了别的一件也算换装
 	var u = units.get(a)
 	if not (u is Dictionary) or str(u.sig) != sig:
+		for k in (u.stock.keys() if u is Dictionary else []):  # T857：旧库存作废前告诉处理对象（白起倒下，杀气一起清）
+			var h = _handlers.get(k)
+			if h != null and h.has_method("dropped"):
+				h.dropped(logic, a)
 		u = {"sig": sig, "stock": {}}
 		units[a] = u
 	return u
@@ -229,6 +242,7 @@ static func root_begin(logic, u, skill) -> void:
 		unit(logic, a)  # 根与根之间换过装、离过场、倒下过的：在这里对签名，变了从零起
 	st.roots = int(st.roots) + 1
 	st.frames.append({"id": int(st.roots), "user": u, "skill": _skill_key(skill), "forced": false,
+		"scope": int(skill.get("scope", 0)) if skill is Dictionary else 0,  # 这一根是单体还是全体（T855 龙马：只认单体招打中）
 		"kinds": [ROOT], "used": {}, "hits": [], "guide": {}, "finish": []})
 
 
@@ -237,10 +251,42 @@ static func root_skill(logic, skill) -> void:
 	var f := _frame(logic)
 	if not f.is_empty() and _kind(f) == ROOT:
 		f.skill = _skill_key(skill)
+		f.scope = int(skill.get("scope", 0)) if skill is Dictionary else 0
 		for k in _live_keys(logic):
 			var h = _handlers.get(k)
 			if h != null and h.has_method("root_skill"):
 				h.root_skill(logic, f, skill)
+
+
+## 招式拷贝里记专属改写的键（T856）：{pct 整数百分比, mult 倍率, stats 换掉属性权重和系数, skip／force [条件名]：这些条件不算／一律当满足}
+const SHAPE := "_tq_weak"
+
+
+## execute 选完目标后（主动根的那一招）：出手者的专属可以换形态、换目标（T856）。处理对象 reshape(logic, frame, u, skill, targets)
+## → {} 不改，或 {skill, targets, logs}。返回同样三项。再次释放重放的是换过的这一份
+static func reshape(logic, u, skill, targets: Array) -> Dictionary:
+	if not _active(logic) or not (u is XActor) or not (skill is Dictionary) or not XTianqiSkills.cards_on(logic.state):
+		return {}
+	var f := _frame(logic)
+	if f.is_empty() or _kind(f) != ROOT or not is_same(u, f.user) or _skill_key(skill) != str(f.skill):
+		return {}
+	for k in active_keys(logic, u):
+		var h = _handlers.get(k)
+		if h != null and h.has_method("reshape"):
+			var r: Dictionary = h.reshape(logic, f, u, skill, targets)
+			if not r.is_empty():
+				return r
+	return {}
+
+
+## 改写过的招里一条卡上条件的倍率
+static func shaped_cond(sh: Dictionary, c: Dictionary, a, b) -> float:
+	var name := str(c.get("if", ""))
+	if (sh.get("skip", []) as Array).has(name):
+		return 1.0
+	if (sh.get("force", []) as Array).has(name):
+		return float(c.get("mult", 1.0))
+	return XTianqiSkills._cond(c, a, b)
 
 
 ## 这一根定的主目标（execute 选目标、专属引导之后的第一个；全体技取它排第一的那个）。没有＝null
@@ -270,8 +316,8 @@ static func root_end(logic, _u = null) -> Array:
 	cut = {}
 	f.kinds = [DERIVED]  # 派生不能自称主动根
 	_drop_dead_guiders(st)
-	var logs := []
-	for k in _live_keys(logic):
+	var logs := _settle_fallen(logic, st)  # 自动复活都判过了：真倒下的在这里结算（批 0B-2）
+	for k in ([] if bool(f.get("skipped", false)) else _live_keys(logic)):  # 付不起被跳过的不触发收尾（批 0B-1）
 		var h = _handlers.get(k)
 		if h != null and h.has_method("root_end"):
 			logs.append_array(h.root_end(logic, f))
@@ -411,6 +457,8 @@ static func turn_end(logic) -> void:
 	if not _active(logic):
 		return
 	var st := _store(logic)
+	for l in _settle_fallen(logic, st):  # 回合末持续伤害打倒的
+		XTianqiWeakB2._queue(logic, l)
 	st.turn_used.clear()
 	st.marks.clear()
 	for k in _live_keys(logic):
@@ -576,9 +624,9 @@ static func say(text: String) -> Dictionary:
 
 
 # ---- 本人投影（批 1：纯数据样板，v0.3 第三节＋v0.3.1 第三节 21、17） ----
-## 表 entries[键].proj：{技能号: {stat_swap {原属性: 新属性}, mult 整数倍率, scope 新范围, header {表头: 值}, text {原词: 新词}}}。
+## 表 entries[键].proj：{技能号: {stat_swap {原属性: 新属性}, mult 整数倍率, mult_pct 整数百分比（卡面「×数」自动跟着乘）, pct 整数百分比（卡面用 text 自己写）、drop_if／drop_need 拿走的条件加成（T855）, scope 新范围, header {表头: 值}, text {原词: 新词}}}。
 ## 只改本人看到的那一份技能（skill_view 复制一份改，不碰共享的改写表、XDB 记录）：技能页、帮助卡、战斗技能表、自动战斗、追加招都读这一份；
-## 伤害（stat_swap、mult）在 XTianqiSkills.formula 里按出手者 proj_of 算。要角色卡开着（cards_on）：卡关着时技能不走模块公式，投影整个不做。
+## 伤害（stat_swap、proj_mult）在 XTianqiSkills.formula 里按出手者 proj_of 算。要角色卡开着（cards_on）：卡关着时技能不走模块公式，投影整个不做。
 
 const VIEW_MARK := "_tq_weak_proj"
 const STAT_NAMES := {"atk": "物理攻击", "def": "物理防御", "mat": "魔法攻击", "mdf": "魔法防御", "agi": "敏捷", "luk": "幸运", "mhp": "最大生命", "mmp": "最大魔法"}
@@ -615,13 +663,42 @@ static func proj_of(a, skill_id: int, s = null) -> Dictionary:
 		return {}
 	for k in keys_of(a):
 		var e := entry(k)
-		if enabled(k) and int(e.get("actor", 0)) == int(a.actor_id):
+		if enabled(k) and int(e.get("actor", 0)) == int(a.actor_id) and prereq(a, e):
 			var p = e.get("proj", {}).get(str(skill_id), null)
 			if p is Dictionary:
 				var out: Dictionary = p.duplicate()
 				out["key"] = k
 				return out
 	return {}
+
+
+## 条目的前置（T855）：need 列的技能都要学了、ban 列的一个都不能有；不满足整条不生效。没写＝满足
+static func prereq(a, e: Dictionary) -> bool:
+	for id in e.get("need", []):
+		if not XTianqiSkills.owns(a, int(id)):
+			return false
+	for id in e.get("ban", []):
+		if XTianqiSkills.owns(a, int(id)):
+			return false
+	return true
+
+
+## 投影的伤害倍率（全文件只此一份，T858 F3＋T855）：mult 整数倍 × mult_pct、pct 整数百分比；没写＝1。XTianqiSkills._formula 只乘这一次，别处不再单乘 pct
+static func proj_mult(p: Dictionary) -> float:
+	return float(p.get("mult", 1)) * (int(p.get("mult_pct", 100)) / 100.0) * (int(p.get("pct", 100)) / 100.0)
+
+
+## 卡面伤害行「×数」自动乘的那部分：不含 pct，带 pct 的条目都用 text 写好了新数，再乘就减两次
+static func _line_mult(p: Dictionary) -> float:
+	return float(p.get("mult", 1)) * (int(p.get("mult_pct", 100)) / 100.0)
+
+
+## 投影拿走这条条件加成吗（T855）：drop_if 按条件名、drop_need 按条件要的技能号
+static func drops_cond(p: Dictionary, c: Dictionary) -> bool:
+	if p.is_empty():
+		return false
+	var need = c.get("need_skill", 0)
+	return (p.get("drop_if", []) as Array).has(str(c.get("if", ""))) or ((p.get("drop_need", []) as Array).has(float(need)) or (p.get("drop_need", []) as Array).has(int(need)))
 
 
 ## 属性换算：stats {属性: 权重} 按 swap {原: 新} 换键，系数不变
@@ -641,7 +718,7 @@ static func view_sig(a) -> Array:
 	for k in keys_of(a):
 		var e := entry(k)
 		if enabled(k) and int(e.get("actor", 0)) == int(a.actor_id):
-			out.append([k, (e.get("proj", {}) as Dictionary).duplicate(true) if e.get("proj", {}) is Dictionary else e.get("proj")])
+			out.append([k, prereq(a, e), (e.get("proj", {}) as Dictionary).duplicate(true) if e.get("proj", {}) is Dictionary else e.get("proj")])
 	return out
 
 
@@ -662,6 +739,8 @@ static func skill_view(sk: Dictionary, a) -> Dictionary:
 	if p.has("scope"):
 		v.scope = int(p.scope)
 	v.note = _proj_note(str(v.get("note", "")), p)
+	for w in p.get("sub", {}):  # T856：说明里整句换掉（冰锥雨那句「之后追加……」）
+		v.note = str(v.note).replace(str(w), str(p.sub[w]))
 	v.meta = XTianqiSkills.parse_meta(v.note)
 	_views[id] = [sk, sig, v]
 	return v
@@ -676,7 +755,7 @@ static func _proj_note(note: String, p: Dictionary) -> String:
 	for key in p.get("header", {}):
 		note = RegEx.create_from_string("<pos=APs text=%s:[^>]*?( size=[^>]*)>" % str(key)).sub(note, "<pos=APs text=%s:%s$1>" % [key, p.header[key]], true)
 	var rx := RegEx.create_from_string("<pos=APs text=\\\\c\\[1\\]伤害[：:][^>]*?(?= size=)")
-	var mult := int(p.get("mult", 1))
+	var mult := _line_mult(p)
 	var out := ""
 	var pos := 0
 	for hit in rx.search_all(note):
@@ -686,7 +765,7 @@ static func _proj_note(note: String, p: Dictionary) -> String:
 			line = line.replace(str(STAT_NAMES.get(str(k), k)), str(STAT_NAMES.get(str(p.stat_swap[k]), p.stat_swap[k])))
 		for w in p.get("text", {}):
 			line = line.replace(str(w), str(p.text[w]))
-		if mult != 1:
+		if mult != 1.0:
 			line = _mult_line(line, mult)
 		out += line
 		pos = hit.get_end()
@@ -697,8 +776,8 @@ static func _proj_note(note: String, p: Dictionary) -> String:
 	return note
 
 
-## 「×数」乘整数倍（×40% → ×80%，×1 → ×2）；「+1%」这类加成不动
-static func _mult_line(line: String, mult: int) -> String:
+## 「×数」乘倍率（×40% 乘 1.1 → ×44%，最多两位小数）；「+1%」这类加成不动
+static func _mult_line(line: String, mult: float) -> String:
 	var rx := RegEx.create_from_string("×(\\d+(?:\\.\\d+)?)")
 	var out := ""
 	var pos := 0
@@ -723,12 +802,17 @@ static func drop_candidates(item: Dictionary, s: XState) -> Array:
 		if out.has(k) or not enabled(k):
 			continue
 		var id := int(entry(k).get("actor", 0))
-		if id <= 0 or not s.party.has(id) or not XTier.is_weak(id):
+		if id <= 0 or not s.party.has(id) or not can_drop_for(id, s):
 			continue
 		var a: XActor = s.actor(id)
 		if a != null and a.can_equip(item):
 			out.append(k)
 	return out
+
+
+## 专属只给启封档位里的弱者（T853：原来认西游名单，2 绿司机、22 维利在启封已是强者），停用、隐藏的不给
+static func can_drop_for(id: int, s: XState = null) -> bool:
+	return XTianqiSkills.is_weak(id, true) and not XImportedBalance.is_disabled_actor(id, s) and not XImportedBalance.is_hidden_actor(id, s)
 
 
 ## 掷专属：池空不掷（不动任何随机）、返回 ""；否则走这件装备自己的流（XTianqiRandom.item_roll，读档不变、不挪别的抽样）
@@ -742,3 +826,302 @@ static func roll_drop(item: Dictionary, s: XState) -> String:
 	var k: String = pool[mini(pool.size() - 1, int(float(r.call()) * pool.size()))]
 	item[ITEM_KEY] = {"key": k}
 	return k
+
+
+
+# ---- 批 0B-1 额外费用（T858，v0.6 第四节） ----
+## 表 entries[键].extra_cost：{skills [技能号], kind "hp"|"soul", pct（hp：最大生命的整数百分比）或 amount（soul：精魂数）, replace_mp, fallback "normal"|"block"}。
+## 处理对象可有 extra_cost_on(logic, a, skill, target) -> bool（此刻收不收：余烬在不在、对自己放、点没点「加钱」）、
+## extra_amount(logic, a, skill) -> int（按当前层定价）。
+## 只在主动根付一次；六号全免、异化沉默、屠苏代付已经免掉或换掉费用的，本条不收，按没戴词条的形态放。
+
+## false＝带 extra_cost 的条目整条不生效（enabled 里判；不许变成免费）
+static var WEAK_EXTRA_COST := true
+const SKIP_TEXT := "生命不足，未能施展"
+
+
+## 只读：这个人此刻放这招要付的额外费用 {key, kind, amount, replace_mp, fallback, affordable}；{}＝没有。界面、自动战斗、can_use 都问它
+static func extra_cost_of(logic, a, skill, target = null) -> Dictionary:
+	if not WEAK_EXTRA_COST or not (skill is Dictionary) or skill.is_empty() or not _active(logic) or XBattleLogic.is_item(skill):
+		return {}
+	var id := int(skill.get("id", 0))
+	for k in active_keys(logic, a):
+		var c = entry(k).get("extra_cost", null)
+		if not (c is Dictionary) or not (c.get("skills", []) as Array).any(func(x): return int(x) == id):
+			continue
+		var h = _handlers.get(k)
+		if h != null and h.has_method("extra_cost_on") and not h.extra_cost_on(logic, a, skill, target):
+			continue
+		if XTianqiTrumpet.free_all(a) or XAlienBattle.silence_skill(a, skill) or XTusu.can_pay(a, skill, 0.0) != null:
+			return {}
+		var swap := bool(c.get("replace_mp", false))
+		if swap and int(logic.skill_cost(a, skill).mp) <= 0:
+			return {}  # 魔法本来就免了：不再收血
+		var out := {"key": k, "kind": str(c.get("kind", "")), "replace_mp": swap, "fallback": str(c.get("fallback", "block"))}
+		if out.kind == "soul":
+			if turn_count(logic, a, "extra:" + k) > 0:
+				return {}  # 每自然回合 1 次，再动不能多买
+			out.amount = int(h.extra_amount(logic, a, skill)) if h != null and h.has_method("extra_amount") else int(c.get("amount", 0))
+			out.affordable = out.amount > 0 and int(logic.state.gold) >= out.amount
+		else:
+			out.amount = maxi(1, floori(float(a.mhp) * int(c.get("pct", 0)) / 100.0))
+			out.affordable = float(a.hp) - out.amount - XBattleLogic.skill_hp_cost(a, skill) >= 1.0  # 付完（连招式自己的血费）至少剩 1
+		return out
+	return {}
+
+
+## can_use 用：额外费用付不付得起决定能不能选。常规费用 c 由调用方算好
+static func extra_can_use(ex: Dictionary, mp_ok: bool, tp_ok: bool) -> bool:
+	if not tp_ok:
+		return false
+	if bool(ex.affordable):
+		return mp_ok or bool(ex.replace_mp)
+	return mp_ok and str(ex.fallback) == "normal"
+
+
+## 出手付费前调一次（BattleLogic._execute_body，pay_skill_cost 之前）："paid" 已付／"normal" 照常规费用／"skip" 这次行动跳过
+static func pay_extra(logic, a, skill, target = null) -> String:
+	var ex := extra_cost_of(logic, a, skill, target)
+	if ex.is_empty():
+		return "normal"
+	var f := _frame(logic)
+	if f.is_empty() or _kind(f) != ROOT or not is_same(a, f.user) or not take_root(logic, a, "extra_cost"):
+		return "normal"  # 再次释放、追加、反击、专属派生不付
+	if not bool(ex.affordable):
+		if str(ex.fallback) == "normal" and (not bool(ex.replace_mp) or logic.can_pay_mp_tp(a, skill)):
+			return "normal"
+		f.skipped = true
+		return "skip"
+	if ex.kind == "soul":
+		take_turn(logic, a, "extra:" + str(ex.key))
+		logic.state.gain_gold(-int(ex.amount))
+	else:
+		a.hp -= float(ex.amount)  # 同 YEP paySkillHpCost：直接减本人生命，不过护盾、不转给别人、不算受伤
+	f.extra = ex
+	f.waive_mp = bool(ex.replace_mp)
+	return "paid"
+
+
+## pay_skill_cost 扣魔法前取一次：这一次的魔法换成额外费用了吗（取完即清）
+static func take_mp_waiver(logic, a) -> bool:
+	if not _active(logic):
+		return false
+	var f := _frame(logic)
+	if f.is_empty() or not is_same(a, f.user) or not bool(f.get("waive_mp", false)):
+		return false
+	f.waive_mp = false
+	return true
+
+
+## 这一根付过的额外费用（没付＝{}）：各条专属据此换形态；再次释放还在同一根里，沿用首放的结果
+static func extra_paid(logic) -> Dictionary:
+	return _frame(logic).get("extra", {}) if _active(logic) else {}
+
+
+## 这一根被跳过（付不起）：不触发收尾
+static func root_skipped(logic) -> bool:
+	return _active(logic) and bool(_frame(logic).get("skipped", false))
+
+
+# ---- 批 0B-2 状态的跳、续、转（T858，v0.6 第四节） ----
+## 倒下快照：XBattler.add_new_state 挂阵亡、清状态之前 note_dying 拍；等自动复活判定过了（root_end、回合边界）还倒着，
+## 才交给处理对象的 on_fallen(logic, b, snap) -> Array；活回来了就丢掉。
+## opts：allow [状态号]（必填，各人自己的清单）、turns 改剩余回合、add_stacks 叠到目标已有的层数上（骨毒）、stacks 只搬几层、cap 层数上限、
+##   hop 受「同一状态每回合对同一目标只跳一次、跳过去的不再引发跳」限制（no_rehop：不只本回合，跳过去的永远不再引发）、
+##   snap 用倒下快照里的那一条（from 已经倒下、身上没有了）。
+
+static var WEAK_STATE_MOVE := true
+## 阿语「转化」标着异常，其实是免死：搬走等于偷走队友的免死。写死不可搬、不可存、不可净化
+const STATE_BANNED := [1, 969]
+const STACK_KEY := "_tq_stack_%d"
+static var _live: WeakRef = null
+
+
+static func state_banned(id: int) -> bool:
+	return STATE_BANNED.has(id)
+
+
+static func snapshot_states(b) -> Array:
+	var out := []
+	if b == null:
+		return out
+	var logic = _live.get_ref() if _live != null else null
+	for id in b.state_ids:
+		if state_banned(int(id)):
+			continue
+		var e := {"id": int(id), "turns": int(b.state_turns.get(id, 0)), "origin": b.state_origins.get(id), "boss": _boss(b),
+			"stack": b.state_data.get(STACK_KEY % int(id)), "counter": b.state_data.get("_stateCounter", {}).get(str(id)), "hopped": 0}
+		if logic != null and logic.has_meta(META):
+			e.hopped = int(_store(logic).get("hopped", {}).get(b, {}).get(int(id), 0))
+		out.append(e)
+	return out
+
+
+static func _boss(b) -> bool:
+	return b is XEnemy and b.boss_difficulty_boss
+
+
+## XBattler.add_new_state(1) 清状态之前
+static func note_dying(b) -> void:
+	if not WEAK_STATE_MOVE or _live == null:
+		return
+	var logic = _live.get_ref()
+	if not _active(logic) or not logic.has_meta(META) or not (logic.actors.has(b) or logic.enemies.has(b)):
+		return
+	if not _live_keys(logic).any(func(k): return _handlers.get(k) != null and _handlers[k].has_method("on_fallen")):
+		return
+	var st := _store(logic)
+	if not st.has("dying"):
+		st.dying = {}
+	st.dying[b] = snapshot_states(b)
+
+
+static func _settle_fallen(logic, st: Dictionary) -> Array:
+	var logs := []
+	var dying: Dictionary = st.get("dying", {})
+	if dying.is_empty():
+		return logs
+	st.dying = {}
+	for b in dying:
+		if not is_instance_valid(b) or not b.is_dead():
+			continue  # 自动复活了：快照作废
+		for k in _live_keys(logic):
+			var h = _handlers.get(k)
+			if h != null and h.has_method("on_fallen"):
+				logs.append_array(h.on_fallen(logic, b, dying[b]))
+	return logs
+
+
+## 别处正常给 b 挂上 id：不再算「跳过去的」
+static func note_state_added(logic, b, id: int) -> void:
+	if _active(logic) and logic.has_meta(META):
+		_store(logic).get("hopped", {}).get(b, {}).erase(id)
+
+
+static func _no(reason: String) -> Dictionary:
+	return {"ok": false, "reason": reason}
+
+
+static func move_state(logic, from, to, id: int, opts := {}) -> Dictionary:
+	return _transfer(logic, from, to, id, opts, false)
+
+
+## 抄一份（原件留着）
+static func copy_state(logic, from, to, id: int, opts := {}) -> Dictionary:
+	return _transfer(logic, from, to, id, opts, true)
+
+
+static func _transfer(logic, from, to, id: int, opts: Dictionary, keep: bool) -> Dictionary:
+	if not WEAK_STATE_MOVE or not _active(logic):
+		return _no("off")
+	if state_banned(id):
+		return _no("banned")
+	if not (opts.get("allow", []) as Array).any(func(x): return int(x) == id):
+		return _no("not_allowed")
+	if to == null or is_same(from, to) or not legal(logic, to):
+		return _no("target")
+	var e: Dictionary = opts.get("snap", {})
+	if e.is_empty():
+		if from == null or not from.state_ids.has(id):
+			return _no("missing")
+		for x in snapshot_states(from):
+			if x.id == id:
+				e = x
+		if not keep and (XAlienBattle.blocks_removal(from, id, false) or XLiuying.mark_locked(from, id)):
+			return _no("locked")  # 原件去不掉就不搬，免得变两份
+	elif int(e.id) != id:
+		return _no("missing")
+	var st := _store(logic)
+	var hop_key := "hop:%d" % id
+	if bool(opts.get("hop", false)):
+		if int(e.hopped) == int(logic.turn) + 1 or (bool(opts.get("no_rehop", false)) and int(e.hopped) > 0):
+			return _no("hopped")
+		if turn_count(logic, to, hop_key) > 0:
+			return _no("hop_limit")
+	var timed := int(XDB.rec("States", id).get("autoRemovalTiming", 0)) != 0
+	var turns := int(opts.get("turns", e.turns))
+	if timed and _boss(to) and not bool(e.boss):
+		turns = boss_turns(to, id, turns)  # 普通 → 首领只折这一次；首领 → 别人不再折、也不还原
+	if timed and turns <= 0:
+		return _no("boss" if _boss(to) else "expired")
+	var had: bool = to.state_ids.has(id)
+	var before := int(to.state_turns.get(id, 0))
+	if not had:
+		if logic.state_rate(to, id) <= 0.0:
+			return _no("immune")
+		var acting = XImportedBalance.acting_battler()
+		XImportedBalance.set_acting(e.origin.get_ref() if e.origin is WeakRef else null)
+		if not (to is XEnemy and _boss_refuses(to, id)):
+			logic._state_add(to, id)  # 正常上状态的那条路：免疫、霸体、骑士规则都在里面
+		XImportedBalance.set_acting(acting)
+		if not to.state_ids.has(id):
+			return _no("immune")
+	if not had or (timed and turns > before):  # 同名取剩余回合较长的一边，归属跟着那一边走
+		to.state_turns[id] = turns  # 覆盖刚掷的回合：不重掷、不吃时长加成、不再折
+		if e.origin is WeakRef:
+			to.state_origins[id] = e.origin  # 施放者倒下、离场照样记他，伤害归属不变
+		else:
+			to.state_origins.erase(id)
+	_carry_stacks(to, id, e, opts, had)
+	if bool(opts.get("hop", false)):
+		take_turn(logic, to, hop_key)
+		if not st.has("hopped"):
+			st.hopped = {}
+		if not st.hopped.has(to):
+			st.hopped[to] = {}
+		st.hopped[to][id] = int(logic.turn) + 1
+	if not keep and from != null and from.state_ids.has(id):
+		logic._state_remove(from, id)
+		from.state_data.erase(STACK_KEY % id)
+	return {"ok": true, "reason": "", "turns": int(to.state_turns.get(id, 0))}
+
+
+## 首领不收的几种：霸体挡控制；1 回合的控制无效、按招换成别的状态（换了就不是搬），见 XTianqiSkills.boss_add
+static func _boss_refuses(e: XEnemy, id: int) -> bool:
+	return (e.boss_hyper_armor and e.boss_difficulty_boss and XEnemy.boss_control_state(id)) or XTianqiSkills.boss_add(e, id) != 0
+
+
+## 层数：启封的 _tq_stack_N 和状态脚本的 _stateCounter 都带走；已有同名取较多的一边（add_stacks 则相加），不超过 cap
+static func _carry_stacks(to, id: int, e: Dictionary, opts: Dictionary, had: bool) -> void:
+	var cap := int(opts.get("cap", 0))
+	var n = e.stack
+	if n != null or opts.has("stacks"):
+		var give := int(opts.get("stacks", n if n != null else 1))
+		var old := maxi(1, int(to.state_data.get(STACK_KEY % id, 1))) if had else 0
+		var v := old + give if bool(opts.get("add_stacks", false)) else maxi(old, give)
+		if cap > 0:
+			v = maxi(old, mini(v, cap))  # 目标自己已经超过这个上限（法宝加高）的不往下砍
+		to.state_data[STACK_KEY % id] = v
+	if e.counter != null:
+		var c: Dictionary = to.state_data.get("_stateCounter", {})
+		var v2 := maxf(float(e.counter), float(c.get(str(id), 0.0)) if had else 0.0)
+		c[str(id)] = minf(v2, cap) if cap > 0 else v2
+		to.state_data["_stateCounter"] = c
+	to.param_mark_dirty()
+
+
+## 续 n 回合（没有回合数的状态不用续）
+static func extend_state(logic, b, id: int, n: int) -> Dictionary:
+	if not WEAK_STATE_MOVE or not _active(logic):
+		return _no("off")
+	if state_banned(id):
+		return _no("banned")
+	if b == null or n <= 0 or not legal(logic, b) or not b.state_ids.has(id):
+		return _no("missing")
+	if int(XDB.rec("States", id).get("autoRemovalTiming", 0)) == 0:
+		return _no("untimed")
+	n = boss_turns(b, id, n)
+	if n <= 0:
+		return _no("boss")
+	b.state_turns[id] = int(b.state_turns.get(id, 0)) + n
+	return {"ok": true, "reason": "", "turns": int(b.state_turns[id])}
+
+
+# ---- 批 0B-3 骑士登记表（T858，v0.6 第四节）：表在 XTianqiHorsemen.SKILL_PERMIT／MARK_PERMIT ----
+
+static var WEAK_HORSEMEN_PERMIT := true
+
+
+## 骑士的技能、标记准不准 action（guide 引导、move 转移、bear 代受、purge 净化）；没登记、不是字符串（援军记录里的 true）＝否
+static func horsemen_permit(k, action: String) -> bool:
+	return WEAK_HORSEMEN_PERMIT and k is String and XTianqiHorsemen.permits(k, action)

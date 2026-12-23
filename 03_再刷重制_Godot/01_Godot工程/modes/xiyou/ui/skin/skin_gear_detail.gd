@@ -81,7 +81,9 @@ func _build() -> void:
 	match tab:
 		0:
 			if not item.is_empty():
+				XTianqiWeakCard.viewer = actor   # T855：专属词条按正在看的角色判断变灰
 				_rows = XSkinTemplatePage.help_rows(XHelpCard.detail_rows(absorb_view(item), 300.0))
+				XTianqiWeakCard.viewer = null
 				XTianqiSkinShow.dress_detail_rows(item, _rows)  # T827（D460）：天衣随机词条着色行
 				XTianqiSkillText.dim_rows(actor, item, _rows)  # T886：对这个人不起作用的技能等级词条变灰
 				var crowd := "" if compare else XTianqiSuits.note(actor, item)  # 天启篇一人最多两套（T513）
@@ -343,7 +345,14 @@ func _draw_body() -> void:
 				for li in ep.size():
 					if y + elh >= 0 and y <= body.size.y:
 						var erg := ep[li]
-						XUiSkin.ds(body, font, Vector2(0, y + efs * 1.15), etext.substr(erg.x, erg.y - erg.x), HORIZONTAL_ALIGNMENT_LEFT, -1, efs, er.get("color", XUiSkin.TEXT_2))
+						var part := etext.substr(erg.x, erg.y - erg.x)
+						var ex := 0.0
+						var epre := str(er.spans[0][0]) if li == 0 and not (er.get("spans", []) as Array).is_empty() else ""   # T886：「极限·」单独上金色
+						if epre != "" and part.begins_with(epre):
+							XUiSkin.ds(body, font, Vector2(0, y + efs * 1.15), epre, HORIZONTAL_ALIGNMENT_LEFT, -1, efs, er.spans[0][1])
+							ex = font.get_string_size(epre, HORIZONTAL_ALIGNMENT_LEFT, -1, efs).x
+							part = part.substr(epre.length())
+						XUiSkin.ds(body, font, Vector2(ex, y + efs * 1.15), part, HORIZONTAL_ALIGNMENT_LEFT, -1, efs, er.get("color", XUiSkin.TEXT_2))
 					y += elh
 	else:
 		var fs := XUiSkin.FS_AUX_MAX
