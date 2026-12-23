@@ -287,6 +287,16 @@ static func rec(id: int, base: Dictionary) -> Dictionary:
 	return out
 
 
+## 一条规格给玩家看的说明行：表里的 desc，伤害吃敏捷、幸运、双攻的再接一行「折算」（自己拼卡面的地方也走这里，如 XLiuyingHelp）
+static func desc_lines(sp: Dictionary) -> Array:
+	var out: Array = (sp.get("desc", []) as Array).duplicate()
+	if sp.get("damage") is Dictionary:
+		var fold := XTianqiBase.fold_line(sp.damage.get("stats", {}), sp.damage.get("max_of", []))
+		if fold != "":
+			out.append(fold)
+	return out
+
+
 ## 按规格改写一条技能记录（不改原记录）
 static func build(id: int, base: Dictionary) -> Dictionary:
 	var sp := spec(id)
@@ -312,10 +322,8 @@ static func build(id: int, base: Dictionary) -> Dictionary:
 		note += "\n<Cooldown: %d>" % int(sp.cooldown)
 	note += str(sp.get("note_add", ""))
 	if sp.has("desc") and sp.get("damage") is Dictionary:  # T870：吃敏捷、幸运、双攻的招在说明末尾写清怎么折算（通用书的公式不折，不写）
-		var fold := XTianqiBase.fold_line(sp.damage.get("stats", {}), sp.damage.get("max_of", []))
-		if fold != "":
-			sp = sp.duplicate()
-			sp.desc = (sp.desc as Array) + [fold]
+		sp = sp.duplicate()
+		sp.desc = desc_lines(sp)
 	note = _rewrite_desc(note, sp)
 	if sp.has("hit_type"):
 		r.hitType = int(sp.hit_type)
