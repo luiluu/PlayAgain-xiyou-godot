@@ -58,7 +58,11 @@
 
 ## 验证
 
-@@VERIFY@@
+- **停在这里（12-23，项目经理cc 叫停让测试位）**：代码、归并表、专项都提交了。下一步：跑第 2～4 批 24 个专项（`/tmp/t869_batches.sh` 的后三行；没了就照下面名单），再 `git merge main`、跑 `交付自检.py`、改状态、回报。
+- 已过（本机，8 个场景全绿）：新专项 xiyou_tianqi_skill_level 54/54，xiyou_skill_mastery 306/306，xiyou_tianqi_skills 257/257，xiyou_tianqi_t850_old_skills 55/55，xiyou_cat 1033/1033，xiyou_toji 75/75，xiyou_test_mode 88/88，xiyou_save_corrupt 53/53。
+- 关着和 main 一样：临时探针拿 main 的旧 `skill_mastery.gd` 和新的做同样的随机操作，启封档、西游档各 11 个角色，15400 步的等级、次数、上限、伤害、费用、冷却、存档逐项相同（探针没入库）。
+- 语法检查、发行空壳 check、天启篇数据校验、漏项扫描 --strict、工具回归已过。
+- 没跑：xiyou_garou_progress xiyou_garou_battle xiyou_raven_battle xiyou_raven_soul xiyou_t775_yomi_raven xiyou_sukuna_battle xiyou_toji_battle xiyou_power xiyou_save_slim xiyou_save_cold_load xiyou_tianqi_save xiyou_determinism xiyou_equipment_clone_state xiyou_tianqi_hall xiyou_common_scripts xiyou_skill_change_to xiyou_panels xiyou_skill_page xiyou_battle xiyou_tianqi_gem_power xiyou_caocao_tianhu_states xiyou_yunshang xiyou_formula_rest xiyou_dungeon
 - 没跑云端：只跑了本机相关专项；`选测.py main --list` 几乎选中全部场景（动了 `battler.gd`、`xstate.gd`），留给总装合批时跑。
 
 ## 本分支提交
