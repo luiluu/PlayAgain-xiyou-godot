@@ -1,8 +1,8 @@
 extends "res://tests/virtual_player/t773_breaker_bench.gd"
 ## 【cc·T863】普攻流第一张量数：单人木桩（口径同 T773 台：证道、75 级、31 层、逐层掷的中位装备），同一个人同一种子打五遍，每回合伤害：
-##   skill  智能选招、普通不朽武器（技能流基准）          zh_off／zh_on  技能流只换赤铜指虎，T863 关／开（同一把、同词条，不悟连击）
+##   skill  智能选招、本人掷出来的武器（技能流基准） zh_off／zh_on  技能流只换赤铜指虎，T863 关／开（同一把、同词条，不悟连击；只量 --fist 里的人）
 ##   lj_off／lj_on  技能流普通武器＋悟连击，T863 关／开     atk_off／atk_on  普攻流（只按普攻）：装备 +1 下＋悟连击（整下），T863 关／开
-## 装备 +1 下：--fist 里的人戴赤铜指虎，其余普通武器加词条连击。--skill-only 时技能流把普攻换成跳过（智能选招没招可放时会出普攻）。
+## 装备 +1 下：--fist 里的人戴赤铜指虎，其余本人武器加词条连击。normals＝那一遍里出了几次普攻（没招可放时智能选招会出普攻）。
 ## --book=<技能号>：普攻流和技能流都带上换成这个普攻的秘籍（3931 核桃、6181 不息神风）
 ## 跑法：godot --headless --audio-driver Dummy --path <工程> -s res://tests/test_main_loop.gd res://tests/virtual_player/t863_attack_line_bench.tscn -- --ids=3,97 --fist=97 --seeds=10 [--book=3931]
 const AL := preload("res://modes/xiyou/core/tianqi_attack_line.gd")
@@ -10,7 +10,6 @@ var ids := []
 var fist := []
 var book := 0
 var modes := ["skill", "zh_off", "zh_on", "lj_off", "lj_on", "atk_off", "atk_on"]
-var pure := 0
 
 
 func _ready() -> void:
@@ -47,15 +46,17 @@ func _shot(id: int, gear: Dictionary, mode: String, sd: int) -> Array:
 	var a: XActor = s.actor(id)
 	a.keep_unequippable = true
 	var zh: bool = mode.begins_with("zh") or atk and fist.has(id)
-	var w := B.make("zhihu", "seal", s, _rng(sd))
-	var affixes: Array = w.tianqi_affixes.duplicate(true)
-	if not zh:
-		w = XGear.template("weapon", 1840)
-		if atk:
-			affixes[0] = {"key": "combo", "tier": 4, "grade": "perfect", "extra": {}}
-	XTianqiAffixRoll.set_affixes(w, affixes)
-	s.register_gear(w)
-	a.equips[0] = w
+	if zh:
+		var w := B.make("zhihu", "seal", s, _rng(sd))
+		s.register_gear(w)
+		a.equips[0] = w
+	elif atk and a.equips[0] is Dictionary:  # 不戴指虎的：本人那把武器第一条词条换成连击
+		var own: Dictionary = a.equips[0]
+		var affixes: Array = own.get("tianqi_affixes", []).duplicate(true)
+		if affixes.is_empty():
+			affixes = [{}]
+		affixes[0] = {"key": "combo", "tier": 4, "grade": "perfect", "extra": {}}
+		XTianqiAffixRoll.set_affixes(own, affixes)
 	if book > 0:
 		for rec in XDB.table("Armors"):
 			if rec is Dictionary and XBattler.replace_attack_of(rec) == book:
@@ -93,9 +94,9 @@ func _shot(id: int, gear: Dictionary, mode: String, sd: int) -> Array:
 			var u = lg.next_subject()
 			if u == null:
 				break
-			var cmd := lg.decide(u)
-			if u is XActor and atk:
-				cmd = [a.attack_skill(), foe]
+			var cmd: Array = [a.attack_skill(), foe] if u is XActor and atk else lg.decide(u)
+			if u is XActor and OS.get_cmdline_user_args().has("--trace"):
+				print("TRACE %s r%d %s mp=%d/%d tp=%d skills=%d usable=%s" % [mode, _r, str(cmd[0].get("name", "")) if cmd[0] is Dictionary else "-", a.mp, a.mmp, a.tp, a.skills().size(), str(a.skills().filter(func(k): return lg.can_use(a, k) and int(k.damage.type) in [1, 5]).map(func(k): return "%d%s" % [k.id, k.name]))])
 			var before := float(foe.hp)
 			lg.act(u, cmd[0], cmd[1])
 			if u is XActor:
@@ -121,14 +122,13 @@ func _run() -> void:
 		var gear: Dictionary = CT.floor_gears([id], [30], 3, 6, 20261210, func(_f): return 75, "zhengdao")[30]
 		for r in gear[id]:
 			r.slot = int(r.slot)
-		gear[id] = gear[id].filter(func(r): return int(r.slot) != 0)
 		var m := {}
 		var nn := {}
 		var t0 := Time.get_ticks_msec()
-		for mode in modes:
+		for mode in modes.filter(func(x): return fist.has(id) or not str(x).begins_with("zh")):
 			m[mode] = []
 			nn[mode] = 0
-			for i in seeds:
+			for i in (mini(3, seeds) if str(mode).begins_with("lj") else seeds):  # 连击对技能流只验零变化，3 个种子
 				var o := _shot(int(id), gear, mode, 8630 + i * 101)
 				m[mode].append(roundi(o[0]))
 				nn[mode] += o[1]
