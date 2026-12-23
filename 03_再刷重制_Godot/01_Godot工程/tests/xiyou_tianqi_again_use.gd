@@ -15,6 +15,9 @@ var kit: Kit
 
 ## T826（D463）：保留的 3 处再释放被动（全降到 5%：诸葛孔明 5162、阿语 5506、渡鸦 10137）；T848 小明龙虎派 8039 照 D463 的 5% 新加一处
 const EXPECT := {
+	# T862 狼堡科技 1 级～满级：1%～5%
+	4588: ["AgainUseAll", 1], 4589: ["AgainUseAll", 1], 4590: ["AgainUseAll", 2], 4591: ["AgainUseAll", 2], 4592: ["AgainUseAll", 3],
+	4593: ["AgainUseAll", 3], 4594: ["AgainUseAll", 4], 4595: ["AgainUseAll", 4], 4596: ["AgainUseAll", 5], 4597: ["AgainUseAll", 5],
 	5162: ["AgainUseAll", 5], 5506: ["AgainUseAll", 5], 10137: ["AgainUseMf", 5], 8039: ["AgainUseAll", 5],
 }
 const ATTACK := 1
@@ -97,7 +100,7 @@ func _table() -> void:
 	keys.sort()
 	var want := EXPECT.keys().map(func(k): return str(k))
 	want.sort()
-	_check("table_is_the_4", keys == want and keys.size() == 4, [keys.size(), keys])
+	_check("table_is_the_14", keys == want and keys.size() == 14, [keys.size(), keys])
 	var bad := []
 	for k in EXPECT:
 		if k is int:
