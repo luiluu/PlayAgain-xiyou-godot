@@ -45,8 +45,12 @@ def say(*a):
     print('[云端量数]', *a, flush=True)
 
 
-def sh(cmd, check=True, **kw):
-    p = subprocess.run(cmd, capture_output=True, text=True, **kw)
+def sh(cmd, check=True, timeout=120, **kw):
+    """每条都带时限：网络抖的时候 gh／git 会一直挂着。超时当失败（124）。"""
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, **kw)
+    except subprocess.TimeoutExpired:
+        p = subprocess.CompletedProcess(cmd, 124, '', '超过 %d 秒没返回' % timeout)
     if check and p.returncode:
         raise RuntimeError('%s 失败：%s' % (' '.join(map(str, cmd[:4])), p.stderr.strip()[-400:]))
     return p
@@ -234,7 +238,7 @@ def make_commit(head, files, message, root=None):
 
 
 def upload_generated():
-    p = sh([sys.executable, str(HERE / '云端选测.py'), 'upload'], cwd=ROOT)
+    p = sh([sys.executable, str(HERE / '云端选测.py'), 'upload'], cwd=ROOT, timeout=3600)
     m = re.search(r'^GENERATED_REF=(\S+) (\S+)$', p.stdout, re.M)
     if not m:
         raise RuntimeError('产物快照没传成：%s' % p.stderr.strip()[-300:])
@@ -281,7 +285,7 @@ def dispatch(st, ids, shards, deadline):
     files = dict(st['overlay'])
     files[JOB_REL] = blob
     commit = make_commit(st['head'], files, 'ci bench %s p%d' % (st['name'], parallel))
-    sh(['git', '-C', str(ROOT), 'push', '--force', '--no-verify', remote_name(), '%s:refs/heads/%s' % (commit, branch)])
+    sh(['git', '-C', str(ROOT), 'push', '--force', '--no-verify', remote_name(), '%s:refs/heads/%s' % (commit, branch)], timeout=900)
     st['pushed'] = {'branch': branch, 'commit': commit, 'time': time.time()}
     save(st)
     say('已推 %s：%d 条，分 %d 片（同时 %d 片）' % (branch, len(jobs), len(groups), parallel))
@@ -298,7 +302,7 @@ def fetch_results(st, deadline, interval):
             arts = gh_json('api', 'repos/{owner}/{repo}/actions/runs/%d/artifacts?per_page=100' % run['databaseId'])
             if arts is not None:
                 with tempfile.TemporaryDirectory() as tmp:
-                    if not arts['artifacts'] or sh(['gh', 'run', 'download', str(run['databaseId']), '-D', tmp], check=False, cwd=ROOT).returncode == 0:
+                    if not arts['artifacts'] or sh(['gh', 'run', 'download', str(run['databaseId']), '-D', tmp], check=False, cwd=ROOT, timeout=600).returncode == 0:
                         got = {f.stem: json.loads(f.read_text()) for f in Path(tmp).rglob('*.json')}
                         break
         elif runs == [] and time.time() - pushed['time'] > 600:
