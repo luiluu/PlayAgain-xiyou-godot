@@ -135,7 +135,7 @@ func _set_ai(v: String) -> void:
 	XBattleEval.TQ_TP_RATE = [p[4], p[5]]
 	XBattleEval.TQ_DEBUFF_HIT = p[6] if p.size() > 6 else 4200.0
 	XBattleEval.TQ_WEAK_BUFF = p[7] if p.size() > 7 else 1.0  # 纯辅助倍数，不写＝不抬
-	XBattleEval.TQ_WEAK_HIT = p[8] if p.size() > 8 else 0.001
+	XBattleEval.TQ_WEAK_HIT = p[8] if p.size() > 8 else 0.002
 
 
 func _run() -> void:

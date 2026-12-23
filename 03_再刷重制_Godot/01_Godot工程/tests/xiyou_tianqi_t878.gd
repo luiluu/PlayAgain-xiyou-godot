@@ -30,6 +30,7 @@ func _run() -> void:
 	_support()
 	_parts()
 	_no_group()
+	_weak_hit()
 	_reported()
 	_untouched()
 	XBattleEval.TQ_BIG_FIRST = true
@@ -181,6 +182,27 @@ func _no_group() -> void:
 	_check("group.off_repro", _pick(lg, 31, false) == 623, _pick(lg, 31, false))
 	_who(lg, 1).hp = _who(lg, 1).mhp * 0.2
 	_check("group.low_hp_heal", XBattleEval.for_friend(XDB.rec("Skills", _pick(lg, 31))), _pick(lg, 31))
+
+
+## 纯辅助：普攻两千点对几千万血，分却有五千多。队里两位不合群时增益只算两个人，不抬一抬就光普攻；都挂上了照旧去打，不空放
+func _weak_hit() -> void:
+	var lg := _logic([117, 108, 131, 1], 0, true, [108, 131])
+	_one_foe(lg)
+	for id in [1583, 1584]:  # 神话领域先挂着，剩下的都是一人一条的小增益
+		for a in lg.actors:
+			a.add_state(id)
+	var on := _pick(lg, 117)
+	_check("weak.buff", XBattleEval.for_friend(XDB.rec("Skills", on)), on)
+	var keep := XBattleEval.TQ_WEAK_BUFF
+	XBattleEval.TQ_WEAK_BUFF = 1.0
+	var flat := _pick(lg, 117)
+	XBattleEval.TQ_WEAK_BUFF = keep
+	_check("weak.flat_repro", XBattleEval.for_opponent(XDB.rec("Skills", flat)), flat)
+	for a in lg.actors:
+		for id in [278, 1559, 1560, 1582]:
+			a.add_state(id)
+	_check("weak.then_attack", XBattleEval.for_opponent(XDB.rec("Skills", _pick(lg, 117))), _pick(lg, 117))
+	_check("weak.share", is_equal_approx(XBattleEval.hit_share(lg.enemies[0].mhp * 0.5, [lg.enemies[0]]), 0.5))
 
 
 ## 协调追加：艾坤的大灌篮、水门的飞雷神
