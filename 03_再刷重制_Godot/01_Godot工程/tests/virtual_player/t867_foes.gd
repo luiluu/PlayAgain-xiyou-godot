@@ -3,6 +3,15 @@ extends "res://tests/virtual_player/t687_full_dummy.gd"
 ## --ids= --seeds=3 --turns=12 --foes-list=1,3 [--fix=<t867_modes.gd 里 SETS 的名字>] --out=<json>
 
 
+## T867 R1：先把进阶做满再配装。原来没进阶，渡鸦停在 0 阶，黑翼裁决、万魂归鸦都没学会
+func _weapon(which: String, key: String, s: XState, sd: int) -> Dictionary:
+	var a: XActor = s.battle_members()[0]
+	preload("res://tests/virtual_player/t438_d271_benchmark.gd")._apply_advance(s, a, "C")
+	if sd == 7730:
+		print("T867F_ADV|%d|阶=%d|招=%s" % [a.actor_id, XAdvance.rank(s, a.actor_id), str(a.skill_ids)])
+	return super(which, key, s, sd)
+
+
 func _run() -> void:
 	XMessageBox.auto = true
 	CT.JOIN_ALL = true

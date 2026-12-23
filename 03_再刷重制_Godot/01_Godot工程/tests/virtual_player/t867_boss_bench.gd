@@ -25,6 +25,7 @@ class Bench extends VPLogic:
 	var casts := {}
 	var trace: Array = []  # 每回合末的累计 [被量的人, 全队]，拆账批只打 8 回合，靠它和 now 的前 8 回合对齐
 	var focus := 0
+	var diag := false
 
 	func total() -> float:
 		var v := 0.0
@@ -46,6 +47,13 @@ class Bench extends VPLogic:
 			dmg[id] = float(dmg.get(id, 0.0)) + v
 
 	func act(u: XBattler, skill, target) -> Array:
+		if diag and u is XActor and int(u.actor_id) == focus:  # 查「整场普攻」：蓝、状态、被封的技能类、哪些招能放
+			var sk: Array = u.skills().filter(func(x): return int(x.get("occasion", 0)) <= 1 and int(x.get("stypeId", 0)) > 0)
+			for e in alive(enemies):
+				print("T867_FOE|t%d|%d%s|mdef=%d|元素=%s" % [turn, int(e.enemy_id), e.display_name() if e.has_method("display_name") else "", int(e.param(5)), str(range(1, 25).map(func(i): return "%d:%.2f" % [i, e.element_rate(i)]))])
+			print("T867_DIAG|t%d|%s|mp=%d/%d tp=%d|states=%s|sealtype=%s|sealskill=%s|types=%s|can=%s|cost=%s" % [turn, str(skill.get("name", "")) if skill is Dictionary else "null", int(u.mp), int(u.mmp), int(u.tp),
+				str(u.state_ids.map(func(i): return "%d%s" % [i, XDB.rec("States", i).get("name", "")])), str(u.traits_set(XBattler.TRAIT_STYPE_SEAL)), str(u.traits_set(XBattler.TRAIT_SKILL_SEAL)), str(u.traits_set(XBattler.TRAIT_STYPE_ADD)),
+				str(sk.filter(func(x): return can_use(u, x)).map(func(x): return x.name)), str(sk.map(func(x): return "%s:%d" % [x.name, int(skill_cost(u, x).mp)]))])
 		if u is XActor and skill is Dictionary:
 			var id := int((u as XActor).actor_id)
 			acts[id] = int(acts.get(id, 0)) + 1
@@ -113,7 +121,8 @@ func _equip_actor(s: XState, a: XActor, tpl: String, diff: String, role: String,
 
 
 ## 按主招吃什么发武器，和峰值口径同一把（没列的照 T438 自己挑）
-const WEAPONS := {95: "katana", 122: "katana", 163: "fist", 167: "staff", 1: "sword", 3: "staff", 18: "sword", 169: "katana",
+## T867 R1：98 金狐、108 奈叶主招吃魔攻，物攻不低于魔攻，自动挑会挑成物理武器，也写明法杖
+const WEAPONS := {98: "staff", 108: "staff", 95: "katana", 122: "katana", 163: "fist", 167: "staff", 1: "sword", 3: "staff", 18: "sword", 169: "katana",
 	171: "sword", 179: "sword", 180: "staff", 153: "staff", 78: "staff", 99: "staff", 124: "staff", 2: "staff", 100: "staff", 127: "staff"}
 
 
@@ -174,6 +183,7 @@ func _run() -> void:
 						print("T867_GEAR|%s|%d|%s" % [key, int(a.actor_id), "、".join(PackedStringArray(a.equips.map(func(x): return str(x.get("name", x)) if x is Dictionary else (str(x.name) if x is Object and "name" in x else str(x)))))])
 				var L := Bench.new()
 				L.focus = int(c.focus)
+				L.diag = OS.get_cmdline_user_args().has("--diag")
 				var t1 := Time.get_ticks_msec()
 				var r := _fight_d271_floor(s, int(fl), ln, bs, L)
 				var turns := maxi(1, int(r.turns))
