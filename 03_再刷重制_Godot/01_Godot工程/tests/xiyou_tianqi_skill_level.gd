@@ -105,17 +105,37 @@ func _table() -> void:
 	_check("table_no_dup", dup.is_empty(), dup)
 	_check("table_rows_ok", gone.is_empty(), gone)
 	_check("table_size", d.actors.size() == 155 and moves > 600, [d.actors.size(), moves])
-	# 改写表里有角色、又不是被动的技能都有归属
+	# 改写表里有角色、又不是被动、运行时能涨级的技能都有归属
 	var passive := ["被动", "光环", "心法", "血脉", "领袖", "领袖说明", "进阶", "<null>", ""]
 	var lost := []
 	for id in XTianqiSkills._skills:
 		var sp: Dictionary = XTianqiSkills.spec(id)
-		if sp.get("actor") == null or passive.has(str(sp.get("kind", ""))) or bool(sp.get("actor_only", false)):
+		if sp.get("actor") == null or passive.has(str(sp.get("kind", ""))) or bool(sp.get("actor_only", false)) or XSkillMastery.note_max(int(id)) <= 0:
 			continue
 		var who: Dictionary = d.actors.get(str(int(sp.actor)), {})
 		if not (who.get("attack", []) as Array).has(float(id)) and not who.get("groups", []).any(func(g): return (g.ids as Array).has(float(id))):
 			lost.append(id)
 	_check("table_all_owned", lost.is_empty(), lost)
+	# 分类（1223a 按小A 复核改）：[角色, 技能号, 类别]
+	var wrong := []
+	for t in [[131, 5651, "功能"], [131, 5648, "功能"], [107, 5671, "功能"], [107, 5674, "功能"], [102, 5589, "功能"], [71, 2516, "功能"], [44, 3701, "复活"],
+			[119, 5613, "常规·单体"], [123, 6034, "常规·单体"], [123, 6035, "常规·单体"], [93, 7117, "常规·单体"], [48, 1211, "常规·多段或随机"],
+			[22, 212, "常规·单体"], [33, 675, "常规·全体"], [33, 6921, "常规·单体"], [147, 10487, "大招"], [147, 10488, "大招"],
+			[181, 11502, "常规·单体"], [181, 11508, "常规·全体"], [181, 11519, "爆发"], [181, 11503, "功能"], [181, 11509, "功能"], [181, 11520, "爆发"], [181, 11501, "普攻"]]:
+		var who := XActor.new()
+		who.actor_id = t[0]
+		var got := XTianqiSkillLevel.type_of(who, t[1])
+		if got != t[2]:
+			wrong.append([t, got])
+	_check("table_types", wrong.is_empty(), wrong)
+	# 渡鸦 10127 起不涨级，不进表；宿傩借来源招的标 source，和运行时同一张
+	var raven := (d.actors["167"].groups as Array).filter(func(g): return int(g.root) > XSkillMastery.RAVEN_CAPPED_LAST)
+	_check("table_no_raven_zero", raven.is_empty(), raven)
+	var src := {}
+	for g in d.actors["172"].groups:
+		if g.has("source"):
+			src[int(g.root)] = int(g.source)
+	_check("table_sukuna_source", src.size() == 4 and src.keys().all(func(k): return XSukuna.MASTERY_SOURCE[k] == src[k]), src)
 
 
 ## 每个角色的每个技能号，0～10 级：开着和关着的 masteryDamage 逐点相同（30 层，上限 10）

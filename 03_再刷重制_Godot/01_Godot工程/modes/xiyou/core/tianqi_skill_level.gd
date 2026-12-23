@@ -123,6 +123,15 @@ static func row(b, root_id: int) -> Dictionary:
 	return (_groups.get(int(b.actor_id), {}) as Dictionary).get(root_id, {})
 
 
+## 这个技能号按哪一类算（普攻／爆发／大招／常规·…／治疗／复活／功能）。一组里各阶段类别可能不同（芙空两条觉醒路），要按号读，别直接读组的 type
+static func type_of(b, skill_id: int) -> String:
+	var r := root(b, skill_id)
+	if r == ATTACK:
+		return "普攻"
+	var g := row(b, r)
+	return str((g.get("types", {}) as Dictionary).get(str(skill_id), g.get("type", "")))
+
+
 static func same(b, x: int, y: int) -> bool:
 	return groups_on() and root(b, x) == root(b, y)
 

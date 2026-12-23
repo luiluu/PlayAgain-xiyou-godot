@@ -14,6 +14,10 @@
   3. 进阶表和事件里一换一的（忘一招学一招，或两边同类各一招）归一招；名字不同的另列清单。
   4. 追加、变招：归到放出它的那招（follow／variants）；一条追加被几招共用时不并，记 parents，读几招里最高的。
 追加招标 sub：学在身上才共用等级，没学的照旧 0 级（稿 2.3）；变招会付费计次，算本招自己。
+
+分类（1223a 按小A 复核改）：治疗只看类别里写没写「治疗」（heal 字段常用来把原版公式清零，不能当依据）；功能招带伤害公式的按常规算；
+常规的子类先看生效的对象范围（改写表 scope 盖过原版 Skills.json），再看卡面，书名号里的招名不算。
+两条觉醒路互斥的招（例外表「分路」）照样共用一个等级，但类别按每个号自己的算，读类别要走 XTianqiSkillLevel.type_of。
 """
 import json
 import re
@@ -33,6 +37,8 @@ ATTACK = 1
 # 同 XTianqiSkills.data() 的叠加顺序
 TUNES = ['D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T643', 'T645', 'T783', 'T771', 'T838A', 'T838B']
 PASSIVE = {'被动', '光环', '心法', '血脉', '领袖', '领袖说明', '进阶', None}
+SUKUNA = XY / 'core' / 'sukuna.gd'
+RAVEN_NO_LEVEL = range(10127, 10140)  # 同 XSkillMastery.note_max：渡鸦这一段运行时上限写死 0
 SUB_PREFIX = ('追加', '追击', '派生', '终式', '支援', '合击')  # 被放出来、不付费的
 TYPES = ['普攻', '爆发', '大招', '常规·全体', '常规·多段或随机', '常规·单体', '治疗', '复活', '功能']
 
@@ -154,6 +160,7 @@ def casts(row):
         if isinstance(v, dict):
             if 'cast' in v:
                 out.append((int(v['cast']), variant))
+                out.extend((int(c), variant) for c in v.get('chain') or [])  # 同一次追加接着放的（非天三尊封神剑）
             for x in v.values():
                 walk(x, variant)
         elif isinstance(v, list):
@@ -165,9 +172,16 @@ def casts(row):
     return out
 
 
+def borrowed():
+    """宿傩：等级读别招的招 {招: 来源招}，照 XSukuna.MASTERY_SOURCE"""
+    m = re.search(r'const MASTERY_SOURCE := \{([^}]*)\}', SUKUNA.read_text(encoding='utf-8'))
+    return {int(x): int(y) for x, y in re.findall(r'(\d+): (\d+)', m[1])}
+
+
 def type_of(row):
     k = str(row.get('kind'))
-    desc = ' '.join(map(str, row.get('desc') or []))
+    desc = re.sub(r'「[^」]*」|『[^』]*』', '', ' '.join(map(str, row.get('desc') or [])))
+    scope = row.get('scope', row.get('db_scope'))
     if k == '普攻':
         return '普攻'
     if k.startswith('复活'):
@@ -178,14 +192,12 @@ def type_of(row):
         return '爆发'
     if k.startswith('大招'):
         return '大招'
-    if k.startswith('常规') or (k == '招牌' or is_sub(k) or k == '变招') and row.get('damage'):
+    if k.startswith('常规') or (k in ('招牌', '变招', '功能') or is_sub(k)) and row.get('damage'):
         if '全体' in k or (not k.startswith('常规') and re.search('全体|每个敌人', desc)):
             return '常规·全体'
-        if '随机' in k or re.search(r'随机|每段|[二三四五六七八九十两\d]\s*段|连击', desc):
+        if '随机' in k or scope in (3, 4, 5, 6) or re.search(r'随机|每段|[二三四五六七八九十两\d]\s*段|连击', desc):
             return '常规·多段或随机'
         return '常规·单体'
-    if row.get('heal'):
-        return '治疗'
     return '功能'
 
 
@@ -198,7 +210,11 @@ def build():
     apart = set(ex['普攻不归并'])
     for k, v in ex.get('补招', {}).items():
         sk[int(k)] = v
-    maxed0 = {i for i, s in db.items() if re.search(r'(?i)<MAX MASTERY LEVEL: 0>', s.get('note') or '')}
+    for i, r in sk.items():
+        r['db_scope'] = db.get(i, {}).get('scope')
+    maxed0 = {i for i, s in db.items() if re.search(r'(?i)<MAX MASTERY LEVEL: 0>', s.get('note') or '')} | set(RAVEN_NO_LEVEL)
+    source = borrowed()
+    forks = set(ex['分路'])
     for i, kind in ex.get('改类', {}).items():
         sk[int(i)] = dict(sk[int(i)], kind=kind)
     err = []
@@ -309,11 +325,15 @@ def build():
             sub = [i for i in g if is_sub(sk[i]['kind'])]
             core = [i for i in g if i not in sub and i not in variants] or [i for i in g if i not in sub] or g
             root = min(core)
-            row = OrderedDict(root=root, name=base_name(sk[root]['name']), type=type_of(sk[max(core)]), ids=g)
+            row = OrderedDict(root=root, name=base_name(sk[root]['name']), type=type_of(sk[root if root in forks else max(core)]), ids=g)
             row['type'] = ex['改型'].get(str(root), row['type'])
             mixed = {str(i): type_of(sk[i]) for i in core if type_of(sk[i]) != row['type']}
             if mixed and str(root) not in ex['改型']:
                 row['types'] = mixed
+            if root in forks:
+                row['fork'] = True
+            if root in source:
+                row['source'] = source[root]
             if sub:
                 row['sub'] = sub
             ps = sorted({p for i in g for p in shared.get(i, [])})
@@ -332,7 +352,7 @@ def build():
         if sorted(seen) != sorted(ids):
             err.append('角色 %d 有招没归属或重复' % a)
     data = OrderedDict([
-        ('_说明', '03_转换工具/天启篇技能归并生成.py 生成，别手改；要改例外改 天启篇技能归并_例外.json 再重跑。ids＝归一招的全部技能号；sub＝追加招（学在身上才共用等级）；parents＝几招共用的追加，读这些招里最高的等级；only_sub＝没有本招的追加，不算一招；types＝和 type 不同类的那几个号'),
+        ('_说明', '03_转换工具/天启篇技能归并生成.py 生成，别手改；要改例外改 天启篇技能归并_例外.json 再重跑。ids＝归一招的全部技能号；sub＝追加招（学在身上才共用等级）；parents＝几招共用的追加，读这些招里最高的等级；only_sub＝没有本招的追加，不算一招；types＝和 type 不同类的那几个号；fork＝两条觉醒路互斥，type 只是觉醒前的，类别按号读；source＝等级从来源招读，不单独掷词条'),
         ('cap_by_floor', ex['上限表']), ('attack_shared', shared_attack), ('attack_apart', sorted(apart)), ('actors', out)])
     info = dict(sk=sk, renamed=renamed, loose=loose, toggles=toggles, multi=multi, dual=dual, zero=zero, actors=actors, ex=ex)
     return data, info, err
@@ -353,14 +373,15 @@ def dump(data):
 def table(data, info):
     sk, names = info['sk'], info['actors']
     nm = lambda i: '普通攻击' if i == ATTACK else '%s（%d，%s）' % (sk[i]['name'], i, sk[i]['kind'])
-    real = [(a, v, g) for a, v in data['actors'].items() for g in v['groups'] if not g.get('only_sub')]
+    real = [(a, v, g) for a, v in data['actors'].items() for g in v['groups'] if not g.get('only_sub') and 'source' not in g]
     cnt = Counter(g['type'] for _, _, g in real)
     L = ['# T869 招式归并与分类表', '', '`03_转换工具/天启篇技能归并生成.py` 生成，别手改；改例外表再重跑。', '',
-         '- 角色 %d 人，%d 招（不含普攻），平均每人 %.1f 招；一招有几个技能号的 %d 招。' % (
+         '- 角色 %d 人，%d 招（不含归进「普通攻击」的；甚尔三把咒具的普攻各算一招），平均每人 %.1f 招；一招有几个技能号的 %d 招。' % (
              len({a for a, _, _ in real}), len(real), len(real) / len({a for a, _, _ in real}),
              sum(1 for _, _, g in real if len([i for i in g['ids'] if i not in g.get('sub', [])]) > 1)),
          '- 技能号：主动招 %d 个都有归属；另有上限为 0 不涨级的 %d 个不进表。' % (
              sum(len(g['ids']) for v in data['actors'].values() for g in v['groups']) + sum(len(v['attack']) for v in data['actors'].values()), len(info['zero'])),
+         '- 等级从来源招读的（宿傩，不算一招、不单独掷词条）：' + '、'.join('%s→%s' % (nm(g['root']), nm(g['source'])) for v in data['actors'].values() for g in v['groups'] if 'source' in g) + '。',
          '- 各类招数：' + '，'.join('%s %d' % (t, cnt[t]) for t in TYPES if cnt[t]) + '。', '',
          '## 一、名字不同的进阶（请小A 过）', '', '| 角色 | 旧招 | 新招 | 出处 |', '|---|---|---|---|']
     L += ['| %s | %s | %s | %s |' % (names.get(a, a), nm(x), nm(y), w) for a, x, y, w in info['renamed']]
@@ -373,7 +394,7 @@ def table(data, info):
     L += ['', '## 四、找不到本招的追加（各算各的，不算一招）', '', '| 角色 | 追加 |', '|---|---|']
     L += ['| %s | %s |' % (names.get(a, a), nm(c)) for a, c in info['loose']]
     L += ['', '## 五、又是主动招、又被装备或状态换成普攻的（按主动招算）', '', '、'.join(nm(i) for i in info['dual']) or '无', '',
-          '## 六、一招里几个号类型不同的（按最后一阶归类）', '', '| 角色 | 招 | 归类 | 不同的号 |', '|---|---|---|---|']
+          '## 六、一招里几个号类型不同的（按最后一阶归类；芙空两条觉醒路互斥，按觉醒前归类、用的时候按号读）', '', '| 角色 | 招 | 归类 | 不同的号 |', '|---|---|---|---|']
     L += ['| %s | %s | %s | %s |' % (v['name'], g['name'], g['type'], '、'.join('%s %s' % (nm(int(i)), t) for i, t in g['types'].items())) for a, v, g in real if 'types' in g]
     L += ['', '## 七、名字相近但没归在一起的（没找到换招的记录，请小A 看有没有漏）', '', '| 角色 | 一招 | 另一招 |', '|---|---|---|']
     for a, v in data['actors'].items():
