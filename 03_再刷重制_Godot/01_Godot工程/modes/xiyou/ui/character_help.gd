@@ -638,7 +638,7 @@ static func _dyn2(obj: Dictionary, a) -> Dictionary:
 		var yh := func(i: int) -> bool:
 			var g: Array = XYunshang.GATES.get(i, [1, 0])
 			return _learned(a, i) and lv >= int(g[0]) and rank >= int(g[1])
-		if [10270, 10271, 10274].has(id):
+		if [10270, 10271, 10274].has(id) or (id == 10282 and XTianqiBase.TUNE_T865 and XTianqiSkills.cards_on()):  # T865：山河击也吃云丝展幅、双针并行
 			out["目标："] = "目标：" + ("敌方全体" if yh.call(10276) else "敌方单体")
 			out["段数："] = "段数：" + ("2" if yh.call(10277) else "1")
 		var mul := "4" if lv >= 50 and rank >= 2 else "3" if lv >= 40 and rank >= 1 else "2.5" if lv >= 35 and rank >= 1 else "2" if lv >= 30 else "1.5" if lv >= 25 else "1"

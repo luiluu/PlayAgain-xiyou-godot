@@ -107,7 +107,7 @@ func _wanted() -> Dictionary:
 	var out := {}
 	for sid in own:
 		var r := XDB.rec("Skills", sid)
-		if r.is_empty() or str(r.get("name", "")).strip_edges() == "" or not int(r.get("damage", {}).get("type", 0)) in [1, 5] or not int(r.get("scope", 0)) in range(1, 7) or int(r.get("occasion", 0)) == 3:
+		if r.is_empty() or str(r.get("name", "")).strip_edges() == "" or not int(r.get("damage", {}).get("type", 0)) in [1, 5] or not int(r.get("scope", 0)) in range(1, 7) or int(r.get("occasion", 0)) == 3 or int(r.get("stypeId", 0)) == 4:  # 4＝被动，战斗里不列（剑一～剑八）
 			continue
 		out.get_or_add(own[sid], []).append(sid)
 	return out
@@ -147,6 +147,27 @@ func _hits(logs, logic, acc: Array) -> void:
 			acc.append([int(x.get("skill", {}).get("id", 0)), at, roundi(absf(float(x.get("shown", {}).get("hp", 0.0)) + float(x.get("hit_extra", 0.0))))])
 
 
+## 要先搭场面才放得出来的招：神灶要目标被斩过、神灶：开要在领域里、黑日焚界要先准备一回合、屠苏的支援招由武器自己放
+func _fire(logic, a: XActor, sk: Dictionary):
+	var id := int(sk.id)
+	match id:
+		10232:
+			XSukuna.target_data(logic.enemies[0]).charged = true
+		10233:
+			logic._state_add(a, XSukuna.DOMAIN)
+			XSukuna.temp(a).domain = 1
+			XSukuna.temp(a).prep = 1
+			return XSukuna.open(logic, a)
+		10151:
+			logic.execute(a, sk, logic.enemies[0], true)
+			logic.turn += 1
+		10319, 10323:
+			XTusu._logs = []
+			XTusu.cast(logic, a, id, logic.enemies if id == 10319 else [logic.enemies[0]], true, {"support_bonus": 1.0})
+			return XTusu._logs
+	return logic.execute(a, sk, logic.enemies[0], true)
+
+
 func _cast(st: XState, a: XActor, sk: Dictionary, troop: int, n: int) -> Array:
 	var logic := XBattleLogic.new()
 	logic.setup(troop, st, XBattleRandom.create(str(st.random_master) + str(n)))
@@ -159,7 +180,7 @@ func _cast(st: XState, a: XActor, sk: Dictionary, troop: int, n: int) -> Array:
 	a.tp = 0
 	var segs := []
 	XStateEffects.force_critical = true
-	_hits(logic.execute(a, sk, logic.enemies[0], true), logic, segs)
+	_hits(_fire(logic, a, sk), logic, segs)
 	XStateEffects.force_critical = false
 	XSukuna.cast = {}
 	logic.end_battle(0)
@@ -178,11 +199,21 @@ func _card(rec: Dictionary) -> Array:
 	return out
 
 
+## 卡面写的就是带着某个前置被动的样子：放的时候一起学上
+const WITH := {2377: [2376]}
+
+
 func _measure() -> Dictionary:
 	var rows := {}
 	var troop := _stump()
 	var want := _wanted()
+	if OS.has_environment("T865_ONLY"):  # 只放这几招（调试）
+		var only_ids := Array(OS.get_environment("T865_ONLY").split(",")).map(func(x): return int(x))
+		for id in want:
+			want[id] = want[id].filter(func(x): return only_ids.has(int(x)))
 	for id in want:
+		if want[id].is_empty():
+			continue
 		var st := _solo(id)
 		var a := st.actor(id)
 		a.change_level_mv(99)
@@ -194,12 +225,24 @@ func _measure() -> Dictionary:
 			sk.damage["elementId"] = 0
 			sk.hitType = 0
 			var only: Array[int] = [sid]
+			only.append_array(WITH.get(sid, []))
 			a.read_touch()
 			a.skill_ids = only
 			a.refresh_passive()
-			var row := {"actor": id, "name": str(sk.name), "scope": int(sk.scope), "card": _card(XDB.rec("Skills", sid)), "runs": [], "spec": XTianqiSkills.spec(sid) if XTianqiSkills.has(sid) else XTianqiGeneralBooks.spec(sid), "params": range(8).map(func(i): return a.param(i)), "seq": sk.get("yepSeq", {}), "rep": int(sk.get("repeats", 1))}
+			var row := {"actor": id, "name": str(sk.name), "scope": int(sk.scope), "card": [], "runs": [], "spec": XTianqiSkills.spec(sid) if XTianqiSkills.has(sid) else XTianqiGeneralBooks.spec(sid), "params": range(8).map(func(i): return a.param(i)), "seq": sk.get("yepSeq", {}), "rep": int(sk.get("repeats", 1))}
 			for n in 2:
 				row.runs.append(_cast(st, a, sk, troop, n))
+			# 两遍都换成了变招（变招自己另有一条）：把变招条件拿掉再放两遍量本招。「必定变成」的就按变招判
+			if not str(sk.note).contains("必定变成") and (row.runs as Array).all(func(run): return not (run as Array).is_empty() and (run as Array).all(func(h): return int(h[0]) != sid)):
+				sk.note = RegEx.create_from_string("<ChangeTo\\[").sub(str(sk.note), "<Off[", true)
+				XTianqiSkills.spec(sid).erase("variants")
+				var again := []
+				for n in 2:
+					again.append(_cast(st, a, sk, troop, n))
+				if again.all(func(run): return (run as Array).any(func(h): return int(h[0]) == sid)):
+					row.runs = again
+				XTianqiSkills.reload_table()
+			row.card = _card(XDB.rec("Skills", sid))  # 云裳按等级自动补学被动，卡面跟着变，放完再取
 			rows[str(sid)] = row
 		print("CAST ", id, " ", want[id].size())
 	return rows
@@ -210,13 +253,14 @@ func _measure() -> Dictionary:
 
 const NUM := "(\\d+(?:\\.\\d+)?|[一二两俩双三四五六七八九十]+)"
 const CNUM := {"一": 1, "二": 2, "两": 2, "俩": 2, "双": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9}
-static var _seg := RegEx.create_from_string("(?<![第每最追加外共满前后打到出一二两三四五六七八九十])" + NUM + "\\s*(?:段(?!数)|刀|剑|箭|拳|连击|连斩|次攻击)(?![式主])")
+static var _seg := RegEx.create_from_string("(?<![第每最追加外共满前后到这一二两三四五六七八九十])" + NUM + "\\s*(?:段(?!数)|刀|剑|箭|拳|连击|连斩|次攻击)(?![式主])")
 static var _seg2 := RegEx.create_from_string("(?:连续攻击|攻击|分|随机攻击|随机释放)\\s*" + NUM + "\\s*次")
 static var _panel := RegEx.create_from_string("段数：(\\d+)")
 static var _pick := RegEx.create_from_string("随机(?:攻击|释放|斩击)?\\s*" + NUM + "\\s*(?:个(?:敌人|目标)|名敌人|次|段|箭|道)")
 static var _each := RegEx.create_from_string("(?:各|每次|每道)\\s*(?:斩)?" + NUM + "\\s*段")
+static var _others := RegEx.create_from_string("其他敌人各\\s*" + NUM + "\\s*段")
 static var _cond := RegEx.create_from_string("再释放|再放|追加|额外|另外|随后|之后|觉醒|习得|学会|学了|若|时|几率|概率|多[一两]段|每多|强化后|进阶|级起|时分|满|达到|\\+\\d段")
-static var _paren := RegEx.create_from_string("（[^（）]*(?:级|学会|习得|概率|时|最多|强化)[^（）]*）")
+static var _paren := RegEx.create_from_string("（[^（）]*(?:级|学会|习得|概率|时|最多|强化|增至|之后)[^（）]*）")
 static var _target := RegEx.create_from_string("^(?:伤害属性.*?|.*\\s)?目标[：:](.*?)(?=命中[：:]|暴击[：:]|伤害[：:]|消耗[：:]|$)")
 
 
@@ -231,7 +275,7 @@ static func _n(t: String) -> int:
 
 ## 卡面 → {target 目标行, cls 目标行归类, text 正文归类, segs 写到的每一个段数, pick 随机几次, spread 写了波及}
 static func read_card(card: Array) -> Dictionary:
-	var out := {"target": "", "cls": "", "all": false, "spread": false, "segs": [], "pick": 0, "each": 0}
+	var out := {"target": "", "cls": "", "all": false, "spread": false, "segs": [], "pick": 0, "each": 0, "others": 0}
 	for i in range(1, card.size()):
 		var ln := str(card[i])
 		var m := _target.search(ln)
@@ -249,13 +293,19 @@ static func read_card(card: Array) -> Dictionary:
 			out.spread = true
 		ln = _paren.sub(ln, "", true)
 		for c in ln.replace("伤害：", "").replace("效果：", "").replace("。", "；").split("；"):
+			for sub in c.split("，"):
+				var o := _others.search(sub)
+				if o != null:
+					out.others = _n(o.get_string(1))
+					out.spread = true
+					c = c.replace(sub, "")
 			if _cond.search(c) != null and not c.strip_edges().begins_with("每段"):
 				continue
 			if RegEx.create_from_string("全体|每个敌人|所有敌人|群体").search(c) != null:
 				out.all = true
 			_read_clause(c, out)
 	var t: String = out.target
-	out.cls = "random" if t.contains("随机") else "all" if RegEx.create_from_string("全体|群体|所有敌人").search(t) != null else "one" if RegEx.create_from_string("单|攻击1次").search(t) != null else ""
+	out.cls = "random" if t.contains("随机") else "one" if t.contains("波及") else "all" if RegEx.create_from_string("全体|群体|所有敌人").search(t) != null else "some" if t.contains("不同") else "one" if RegEx.create_from_string("单|攻击1次").search(t) != null else ""
 	return out
 
 
@@ -351,6 +401,8 @@ static func judge(sid: int, row: Dictionary) -> Array:
 	var cls: String = "random" if random else "all" if n[1] > 0 and n[2] > 0 else "one" if n[1] + n[2] == 0 else "some"
 	var said: String = "random" if c.pick > 0 else "all" if c.all else "one"
 	var real := "%s %s" % [cls, n]
+	if c.others > 0 and (n[1] != c.others or n[2] != c.others):
+		bad.append("写其他敌人各 %d 段，实际 %s" % [c.others, real])
 	if cls == "all" and c.spread and c.cls in ["one", ""]:
 		pass  # 单体主目标＋波及其他人
 	elif c.cls != "" and c.cls != cls:
@@ -409,14 +461,123 @@ func _run() -> void:
 	for a in per:
 		per[a].sort()
 		mid[a] = per[a][per[a].size() / 2]
+	var red := []
+	var used := {}
 	for k in rows:
 		var row: Dictionary = rows[k]
 		if row.k < 0.0:
 			row["bad"].append("伤害行读不出倍率")
 		elif absf(row.k / mid[int(row.actor)] - 1.0) > 0.04:
 			row["bad"].append("倍率和实际差 ×%.3f" % (row.k / mid[int(row.actor)]))
-		if not row.bad.is_empty():
-			print("BAD %s %d %s | %s | %s" % [k, int(row.actor), row.name, "；".join(row.bad), " / ".join(row.card.slice(1).filter(func(l): return RegEx.create_from_string("目标：|段数：|^效果|^伤害：").search(l) != null))])
+		for b in row.bad:
+			var why := excuse(int(k), str(b))
+			if why != "":
+				used["%s|%s" % [k, _sort_of(str(b))]] = true
+				continue
+			red.append("%s %s：%s" % [k, row.name, b])
+			print("BAD %s %d %s | %s | %s" % [k, int(row.actor), row.name, b, " / ".join(row.card.slice(1).filter(func(l): return RegEx.create_from_string("目标：|段数：|^效果|^伤害：").search(l) != null))])
 	print("MID ", mid)
+	_check("cast_all_moves", rows.size() >= 900, rows.size())
+	_check("card_matches_cast", red.is_empty(), red.slice(0, 40))
+	var stale := []
+	for why in EXEMPT:
+		for sort in EXEMPT[why]:
+			for id in EXEMPT[why][sort]:
+				if not used.has("%d|%s" % [id, sort]):
+					stale.append("%d %s（%s）" % [id, sort, why])
+	_check("no_stale_exempt", stale.is_empty(), stale)
+	_gear_cards()
+	_switch_off()
+	var passed := results.filter(func(r): return r.passed).size()
+	for r in results:
+		print(("PASS " if r.passed else "FAIL "), r.name, "" if r.passed else " " + JSON.stringify(r.detail).left(3000))
+	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": results.size()}))
 	kit.teardown()
-	get_tree().quit(0)
+	get_tree().quit(0 if passed == results.size() else 1)
+
+
+func _check(name: String, ok: bool, detail = null) -> void:
+	results.append({"name": name, "passed": ok, "detail": detail})
+
+
+# ---- 豁免：理由 → {哪一项: [技能号]}。不再需要的豁免也会红 ----
+
+const EXEMPT := {}
+
+
+static func _sort_of(b: String) -> String:
+	if b.contains("倍率"):
+		return "倍率"
+	if b.contains("没有伤害"):
+		return "无伤害"
+	if b.begins_with("目标行") or b.begins_with("正文") or b.begins_with("打到"):
+		return "目标"
+	return "段数"
+
+
+static func excuse(id: int, b: String) -> String:
+	for why in EXEMPT:
+		if (EXEMPT[why].get(_sort_of(b), []) as Array).has(id):
+			return why
+	return ""
+
+
+# ---- 装备卡面：等级需求＝能不能穿实际读的那条；套装名＝正式名 ----
+
+func _gear_bad() -> Array:
+	var bad := []
+	var seen := [0, 0]
+	var lv := RegEx.create_from_string("等级需求\\s*[:：]\\s*(\\d+|无)")
+	var st := RegEx.create_from_string("^套装\\s*[:：]\\s*([^(（]+?)\\s*[(（]\\s*\\d")
+	for t in ["Weapons", "Armors"]:
+		for i in range(1, XDB.table(t).size()):
+			var raw := XDB.rec(t, i)
+			if str(raw.get("name", "")) == "" or not (str(raw.get("note", "")).contains("等级需求") or str(raw.get("note", "")).contains("套装")):
+				continue
+			var need := int(raw.get("meta", {}).get("req_level", 0))
+			var names := {}
+			for sid in raw.get("equipment", {}).get("suits", []):
+				names[XTianqiCardFix.suit_name(int(sid), str(XDB.rec("EquipSuits", int(sid)).get("name", "")))] = true
+				names[str(XTianqiSuits.signature_of(int(sid)).get("name", ""))] = true
+			for row in XHelpCard.content(raw, "weapon" if t == "Weapons" else "armor"):
+				var ln := _esc.sub(str(row[0]), "", true).strip_edges()
+				var m := lv.search(ln)
+				if m != null:
+					seen[0] += 1
+					if m.get_string(1) != (str(need) if need > 0 else "无"):
+						bad.append("%s%d %s 等级写 %s 实际 %d" % [t[0], i, raw.name, m.get_string(1), need])
+				m = st.search(ln)
+				if m != null:
+					seen[1] += 1
+					if not names.has(m.get_string(1)):
+						bad.append("%s%d %s 套装写 %s 实际 %s" % [t[0], i, raw.name, m.get_string(1), names.keys()])
+	_check("gear_seen", seen[0] > 500 and seen[1] > 100, seen) if XTianqi.active() and XTianqiBase.TUNE_T865 else null
+	return bad
+
+
+func _gear_cards() -> void:
+	var bad := _gear_bad()
+	_check("gear_cards", bad.is_empty(), bad)
+
+
+## 开关关掉回到改前；西游档一直是原版
+func _switch_off() -> void:
+	var line := func(t: String, i: int) -> String:
+		return "\n".join(XHelpCard.content(XDB.rec(t, i)).map(func(r): return str(r[0])))
+	_check("on_level", line.call("Weapons", 409).contains("等级需求:17") or line.call("Weapons", 409).contains("等级需求：17"), line.call("Weapons", 409))
+	XTianqiBase.TUNE_T865 = false
+	XTianqiSkills.reload_table()
+	XTianqiGeneralBooks.reload_table()
+	_check("off_level", not line.call("Weapons", 409).contains("17"))
+	_check("off_seq", not XTianqiSkills.spec(1229).has("seq") or not JSON.stringify(XTianqiSkills.spec(1229).seq).contains("clear_effect_args"))
+	_check("off_cat", line.call("Skills", 10437).contains("剑技等级"))
+	XTianqiBase.TUNE_T865 = true
+	XTianqiSkills.reload_table()
+	XTianqiGeneralBooks.reload_table()
+	_check("on_cat", not line.call("Skills", 10437).contains("剑技等级"))
+	var tq := XState.current
+	XState.current = XState.new_game(2, 1, [])
+	_check("xiyou_gear", not line.call("Weapons", 409).contains("17") and XTianqiCardFix.suit_name(23, "所有伤害板甲") == "所有伤害板甲")
+	_check("xiyou_skill", XDB.rec("Skills", 1229) == XDB.table("Skills")[1229] and XDB.rec("Skills", 790) == XDB.table("Skills")[790])
+	_check("xiyou_cat", line.call("Skills", 10437).contains("剑技等级"))
+	XState.current = tq

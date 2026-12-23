@@ -166,6 +166,7 @@ static func _content(obj: Dictionary, kind := "", skill_copy := false, power := 
 	obj = XTianqiSuitFixed.note_view(obj, gear_note_views)
 	obj = XTianqiSuits.signature_note_view(obj, gear_note_views)  # T778（2D 十二套招牌套）：替换原版旧套装备注为正式简练文案（西游档／关开关原样）
 	obj = XXmasRewards.suit_note_view(obj)  # T800 R1：圣诞老人套装 2／4／6 件效果（掉落效果不在套装表里；启封档、非套装件原样）
+	obj = XTianqiCardFix.gear_view(obj)  # T865：等级需求按实际、套装名用正式名（西游档／关开关原样）
 	obj = XThreeGrowth.view(obj)  # 三法宝成长 R.syncItem：法宝说明条目（relicLines）、名字、说明
 	obj = XLiuyingHelp.view(obj)  # 流萤 Sprite_ItemHelp.setItem 包装：10622／10623 说明按流萤当前进阶重写（L.refreshText）
 	if kind == "":

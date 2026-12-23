@@ -456,6 +456,11 @@ static func _seq_edit(cmds: Array, ops: Array) -> Array:
 					continue
 				for k in int(op.get("n", 1)):
 					out.insert(last + 1, ["action effect", []])
+			"insert_effect":  # 在 after 命令最后一次出现的后面补一段（致死原招没有命中段，T865）；没有这条命令的序列不动
+				for i in range(out.size() - 1, -1, -1):
+					if str(out[i][0]) == str(op.get("after", "")):
+						out.insert(i + 1, ["action effect", []])
+						break
 			"clear_effect_args":
 				for c in out:
 					if str(c[0]) == "action effect":
