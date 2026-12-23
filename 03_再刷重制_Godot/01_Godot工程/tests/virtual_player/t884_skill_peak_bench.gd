@@ -1,7 +1,7 @@
 extends "res://tests/virtual_player/t773_breaker_bench.gd"
 ## 【cc·T884】技能 11～13 级量数：台同 T773（证道、75 级、31 层中位装备、钉住防御的木桩、10 回合），伤害是全部木桩合计、每回合。技能都按 10 级起。
 ##   off T884 关（现在）   on 开、全 10 级（只差治疗和功能招省消耗）   m13 主招（off 那遍伤害占比最高的招）练成 13 级   m13n 同 m13、只要等级不要新效果
-##   swap 三件装备各拿一条换成 +1 主招（T873 开，先换特效层，没有就换最后一条）   solo／solo13 全程只放一个常规招，10／13 级（放不出就普攻）
+##   （每件装备另按种子掷一套真词条，各模式同一套）   swap 三件装备各拿一条换成 +1 主招（T873 开，先换特效层，没有就换最后一条）   solo／solo13 全程只放一个常规招，10／13 级（放不出就普攻）
 ##   top＝一次行动打出的最高伤害。--support：治疗、护盾的人，每回合对残血／快满血的队友放一次，量补了多少血、多少护盾、花多少蓝。
 ## 跑法：godot … res://tests/virtual_player/t884_skill_peak_bench.tscn -- --id=150 --seed=1 --out=/tmp/x.json（云端量数.py --each id=…）
 const REGULAR := ["常规·全体", "常规·多段或随机", "常规·单体"]
@@ -30,7 +30,7 @@ func _switches(mode: String) -> void:
 	XTianqiSkillLevel.ENABLED = mode != "off"
 	XTianqiSkillPeak.ENABLED = mode != "off"
 	XTianqiSkillPeak.EFFECTS = mode != "m13n"
-	XTianqiSkillAffix.ENABLED = mode == "swap"
+	XTianqiSkillAffix.ENABLED = false  # 掷词条时关着，各模式掷出来才一样；swap 换完再开
 
 
 ## 队里第一个是要量的人；main＝要点的那一招（组根）
@@ -43,6 +43,14 @@ func _prep(team: Array, gear: Dictionary, mode: String, main: int) -> Array:
 	for sk in a.skills() + [a.attack_skill()]:
 		a.mastery_levels[int(sk.id)] = 10
 		a.mastery_group[XTianqiSkillLevel.root(a, int(sk.id))] = [10, 0]
+	for i in a.equips.size():  # 每件按种子掷真词条（和掉落同一个掷法），各种模式同一套
+		var eq = a.equips[i]
+		if eq is Dictionary and XTianqiAffixRoll.slot_key(eq) != "":
+			var got := XTianqiAffixRoll.roll(eq, XTianqiAffixRoll.slot_key(eq), "zhengdao", _rng(884 + sd0 * 1009 + i * 31), 0, s)
+			if not got.is_empty():
+				XTianqiAffixRoll.set_affixes(eq, got)
+	if a.equips[0] is Dictionary:  # 掷到的中位武器自己换普攻的：技能流不拿它（不回 TP，招放不出来），去掉那一行、面板不变，同 T881 台
+		a.equips[0].note = RegEx.create_from_string("(?i)<Replace Attack:[^>]*>").sub(str(a.equips[0].get("note", "")), "", true)
 	var swapped := 0
 	if mode in ["m13", "m13n", "solo13", "h13"]:
 		a.mastery_group[main] = [13, 0]
@@ -62,9 +70,12 @@ func _prep(team: Array, gear: Dictionary, mode: String, main: int) -> Array:
 			list[at] = {"key": "skill_level", "tier": 4, "grade": "normal", "extra": {"actor": aid, "skill": main}}
 			XTianqiAffixRoll.set_affixes(it, list)
 			swapped += 1
+		XTianqiSkillAffix.ENABLED = true
 	a.param_mark_dirty()
 	a.refresh_passive()
 	a.recover_all()
+	if OS.get_cmdline_user_args().has("--trace"):
+		print("TRACE_GEAR ", mode, " ", a.equips.map(func(q): return [XTianqiAffixRoll.slot_key(q), (q.get("tianqi_affixes", []) as Array).map(func(z): return z.key)] if q is Dictionary else null))
 	return [s, a, swapped]
 
 
@@ -108,6 +119,8 @@ func _shot(gear: Dictionary, mode: String, main: int, foe_n: int, sd: int) -> Ar
 			var before := 0.0
 			for e in foes:
 				before += float(e.hp)
+			if u is XActor and OS.get_cmdline_user_args().has("--trace"):
+				print("TRACE %s r%d %s mp=%d/%d tp=%d usable=%s" % [mode, _r, str(cmd[0].get("id", "")) if cmd[0] is Dictionary else "-", a.mp, a.mmp, a.tp, a.skills().map(func(k): return "%d%s" % [k.id, "+" if lg.can_use(a, k) else "-"])])
 			lg.act(u, cmd[0], cmd[1])
 			if u is XActor:
 				var after := 0.0
@@ -171,6 +184,7 @@ func _run() -> void:
 	for id in team:
 		for r in gear[id]:
 			r.slot = int(r.slot)
+	print("T884_GEAR ", Time.get_ticks_msec() - t0)
 	var row := {"id": aid, "seed": sd0}
 	var a: XActor = _prep(team, gear, "off", 0)[1]
 	if support:

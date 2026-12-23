@@ -180,6 +180,8 @@ class PhaseValueProgram:
 	func _gain(receiver: String, resource: String, amount: float):
 		if effects.get("execute", false):
 			if resource == "hp":
+				if amount < 0.0 and effects.get("dot", false):
+					amount *= XTianqiSkillPeak.dot_mult(XAlienBattle.active_logic(), _battlers[receiver], int(effects.context.get("state_id", 0)))  # T884：毒奶这类每回合掉血的脚本，施放时 10 级以上的那几级（默认关恒 1）
 				amount = XTianqiNoX6.program_hp(effects.get("context", {}), _battlers[receiver], amount)  # 天启篇去全队 ×6：状态脚本里按绝对值写的扣血／回血（O-470）
 			(effects.resources as XResourceContext).gain(_battlers[receiver], resource, amount)
 		return UNDEFINED
@@ -526,6 +528,7 @@ static func _effect_program(e: Dictionary, phase: String, _state_id: int, holder
 	vm.effects = {"execute": execute, "resources": c.get("resources"), "context": c}
 	vm.effects.battlers = {"o": c.origin}
 	var regenerating: bool = phase == "regenerate" and execute
+	vm.effects.dot = regenerating
 	if regenerating:
 		(c.resources as XResourceContext).seed_result(holder, XResourceContext.empty_result())  # regenerateStateEffects 每个状态先 clearResult
 	var extra := {}

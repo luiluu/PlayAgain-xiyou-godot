@@ -613,14 +613,13 @@ func _inner() -> void:
 		if on:
 			XTianqiSkillPeak.note_state(lg, u, foe, 732, XDB.rec("Skills", 4552))
 		foe.state_origins[732] = weakref(u)
-		var logs := []
-		XExtDot.tick(lg, foe, logs)
-		for x in logs:
-			if x is Dictionary and int(x.get("state", 0)) == 732:
-				tick[on] = absf(float(x.hp))
-		if not tick.has(on):
-			tick[on] = [foe.mhp - foe.hp, logs.map(func(x): return x.keys() if x is Dictionary else x)]
-	_check("dot_real_tick", tick[false] is float and tick[true] is float and tick[false] > 0.0 and _near(tick[true] / tick[false], 1.3, 0.02), tick)
+		foe.state_data["_stackingPoison"] = 1.0
+		var emitted := []
+		XStateEffects.run("regenerate", foe, {"random": lg._rule(), "variables": lg.vars(), "emit": func(e): emitted.append(e)})
+		for x in emitted:
+			if int(x.get("state", 0)) == 732:
+				tick[on] = float(x.hp)
+	_check("dot_real_tick", tick.size() == 2 and tick[false] > 0.0 and _near(tick[true] / tick[false], 1.3, 0.02), tick)
 	# 治愈之歌的每回合回血
 	var h = lg.actors[3]
 	_lv(h, 623, 13)
