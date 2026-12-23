@@ -66,7 +66,7 @@ func _forms(a: XActor, n := SEEDS) -> Dictionary:
 func _bow() -> void:
 	var a := _wear(1123, [])
 	var sk := a.attack_skill()
-	_check("bow.skill", int(sk.id) == 1278 and int(sk.scope) == 2 and is_equal_approx(L.rate_of(a, sk), 0.5), [sk.id, sk.scope, L.rate_of(a, sk)])
+	_check("bow.skill", int(sk.id) == 1278 and int(sk.scope) == 2 and is_equal_approx(L.rate_of(a, sk), 0.8), [sk.id, sk.scope, L.rate_of(a, sk)])
 	var r := _swing(a, 7)
 	var base: int = XBattleLogic.attack_repeats(a, sk, 1)
 	var idx := {}
@@ -74,7 +74,7 @@ func _bow() -> void:
 		idx[h[0]] = int(idx.get(h[0], 0)) + 1
 	_check("bow.hits_all", int(r.foes) >= 3 and idx.size() == int(r.foes) and idx.values().all(func(v): return v == base), [r.foes, idx, base])
 	a = _wear(1123)
-	_check("bow.lianji", XBattleLogic.attack_repeats(a, sk, 1) == base + 1 and L.plan(null, a, sk, base + 1).tail == [0.5], L.plan(null, a, sk, base + 1))
+	_check("bow.lianji", XBattleLogic.attack_repeats(a, sk, 1) == base + 1 and L.plan(null, a, sk, base + 1).tail == [0.8], L.plan(null, a, sk, base + 1))
 	_check("bow.card", str(XTianqiSkills.gear_view(a.equips[0]).note).contains("箭落全场"))
 	_tune(false)
 	a = _wear(1123)

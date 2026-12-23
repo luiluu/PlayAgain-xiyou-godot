@@ -135,9 +135,8 @@ func _run() -> void:
 		var gear: Dictionary = CT.floor_gears([id], [30], 3, 6, 20261210, func(_f): return 75, "zhengdao")[30]
 		for r in gear[id]:
 			r.slot = int(r.slot)
-		var nm := XTextFix.actor_name(id, str(XDB.rec("Actors", id).name))
 		if support:
-			print("T874S|%s" % JSON.stringify({"w": weapon, "id": id, "name": nm, "off": range(seeds).map(func(i): return _support(id, gear, false, 8740 + i * 101)), "on": range(seeds).map(func(i): return _support(id, gear, true, 8740 + i * 101))}))
+			print("T874S|%s" % JSON.stringify({"w": weapon, "id": id, "off": range(seeds).map(func(i): return _support(id, gear, false, 8740 + i * 101)), "on": range(seeds).map(func(i): return _support(id, gear, true, 8740 + i * 101))}))
 			continue
 		for n in [1, 3]:
 			foe_n = n
@@ -145,5 +144,5 @@ func _run() -> void:
 			var t0 := Time.get_ticks_msec()
 			for mode in ["skill", "plain", "old", "new", "ceil"]:
 				m[mode] = range(seeds).map(func(i): return _shot2(id, gear, mode, 8740 + i * 101))
-			print("T874|%s" % JSON.stringify({"w": weapon, "id": id, "name": nm, "foes": n, "dpt": m, "ms": Time.get_ticks_msec() - t0}))
+			print("T874|%s" % JSON.stringify({"w": weapon, "id": id, "foes": n, "dpt": m, "ms": Time.get_ticks_msec() - t0}))
 	get_tree().quit()

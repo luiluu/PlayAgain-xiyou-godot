@@ -5651,6 +5651,6 @@
    "weapon:1748": {"name": "优雅提琴", "note_add": "\n<pos=APs text=\\c[1]特效:一曲只为一人(不随攻击次数增加) size=18 color=rgba(255,255,255,1) line=false align=0>"},
    "weapon:1390": {"note_sub": [["(<pos=APs text=\\\\c\\[1\\]特效:能量修补)(?=[(（])[^>]*?(?= size=)", "${1}(普通攻击变为给一名友方回复 20 TP；一锤一份，不随攻击次数增加)"]]}
   },
-  "attack_line": {"replace": {"skills": {"1278": {"extra_pct": 50}}, "exempt": {"T874 关着时的分裂箭（单体 1 倍）": []}}}
+  "attack_line": {"replace": {"skills": {"1278": {"extra_pct": 80}}, "exempt": {"T874 关着时的分裂箭（单体 1 倍）": []}}}
  }}
 }
