@@ -118,6 +118,7 @@ static func content(obj: Dictionary, kind := "", skill_copy := false, width := -
 	if not rows.is_empty():
 		rows.append_array(XTianqiOrbSets.card_rows(obj, scene_actor))  # T764：宝珠共鸣说明卡显示当前生效套名与效果（西游档／关开关为空）
 		rows.append_array(XTianqiJinranText.card_rows(obj))  # T603：本命法宝的品阶和器灵词条（西游档／关开关为空）
+		rows.append_array(XTianqiWeakCard.card_rows(obj))  # T855：弱者专属词条，放最后（西游档／条目关着为空）
 	return rows
 
 
@@ -141,7 +142,7 @@ static func detail_rows(obj: Dictionary, width: float) -> Array:
 	if kind == "weapon" or kind == "armor":
 		for r in rows:
 			r[0] = gear_text(str(r[0]))
-	return panel_view(obj, rows, width) + XTianqiGemPower.detail_rows(obj) + XTianqiOrbSets.card_rows(obj, scene_actor) + XTianqiJinranText.card_rows(obj)  # T164 光耀度；T603 本命品阶词条；T764 宝珠共鸣（西游档／关开关为空）
+	return panel_view(obj, rows, width) + XTianqiGemPower.detail_rows(obj) + XTianqiOrbSets.card_rows(obj, scene_actor) + XTianqiJinranText.card_rows(obj) + XTianqiWeakCard.card_rows(obj)  # T164 光耀度；T603 本命品阶词条；T764 宝珠共鸣；T855 弱者专属（放最后）（西游档／关开关为空）
 
 
 ## 装备说明的改写视图链（_content 在拆出单件套 note_view 之前依次套的这几层；note_view 也拿它改写成员原件备注再比对）
@@ -1890,9 +1891,14 @@ static func section_tags(rows: Array, obj := {}) -> Array:
 	var gaps := rows.any(func(r): return r is Array and _gap_row(r))
 	var block := 0
 	var out := []
+	var weak := false
 	for i in rows.size():
 		var r: Array = rows[i]
 		var raw := str(r[0])
+		weak = weak or (gear and i > 0 and XTianqiWeakCard.is_head(raw))
+		if weak:   # T855：弱者专属词条是卡尾连着的几行，整段进「词条」，不逐句猜
+			out.append("affix")
+			continue
 		var t := _js_trim(esc.sub(raw, "", true))
 		var tag := ""
 		if _gap_row(r):

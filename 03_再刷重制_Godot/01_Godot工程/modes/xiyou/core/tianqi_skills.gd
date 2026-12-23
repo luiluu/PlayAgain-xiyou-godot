@@ -1223,11 +1223,15 @@ static func _formula(a, b, item: Dictionary, sp_override: Dictionary = {}) -> fl
 	var hit_cap := XTianqiBase.single_hit_cap(a, _cur_skill)  # 期四：单段有效系数上限（总开关关着 0，不封；T641 传 _cur_skill 过渡识别待拆名单）
 	var eff := coef * (hit_weight(d) if hit_cap > 0.0 else 1.0) * XTianqiWeakAffix.proj_mult(wp)  # 口径同 天启篇数据校验.py single_hit_effective（专属倍率也算进单段上限）
 	for c in d.get("conds", []):
+		if XTianqiWeakAffix.drops_cond(wp, c):
+			continue  # 弱者专属词条（T855）拿走的加成：签弟的忏悔次数
 		var m := _cond(c, a, b)
 		v *= m
 		eff *= m
 	if a is XActor:
 		for c in data().get("actors", {}).get(str(int(a.actor_id)), {}).get("conds", []):
+			if XTianqiWeakAffix.drops_cond(wp, c):
+				continue  # 同上：布兰博的群山崩殒
 			var m2 := _cond(c, a, b)
 			v *= m2
 			if not CAP_DECOUPLE_POOL or c.has("skills"):  # T641（T628 K-A）：伤池（无 skills 过滤）只乘伤害 v、不乘 eff
@@ -2478,6 +2482,16 @@ static var follow_scale := 1.0
 ## 霸者连环斩随机三段）；表里追加招的系数都是按「每段」填的。false 回到只 apply 一次（每个目标一段，只打出三分之一到五分之一）
 static var FOLLOW_FULL := true
 
+## 给己方放的招后面接的单体攻击打敌人（T855，O-待定）：目标原来一律取「这次行动碰过的第一个人」，主招是给自己、队友放的时就打到自己人身上
+## （町甄 瑞克五代三招→半伤芝士雪豹、沙和尚 流沙护体→流沙乱舞）。81 号的口含先天序列自己打全体敌人，改不改都一样。主招本来打敌人的（含混乱打到队友）不动。false 回到旧选法
+static var FOLLOW_FOE := true
+
+
+## 先用这次行动里打过、还活着的敌人；没有就照正常行动挑一名（嘲讽、挑衅照认）
+static func _follow_foes(logic, u, cast: Dictionary, touched: Array) -> Array:
+	var foes := touched.filter(func(t): return t.is_actor() != u.is_actor())
+	return [foes[0]] if not foes.is_empty() else logic.targets_for(u, cast)
+
 
 ## 放一次追加（或 then 接的招）：画面一条 action，再按 FOLLOW_FULL 打满或只打一段
 static func _cast(logic, u, cast: Dictionary, targets: Array) -> Array:
@@ -2562,7 +2576,7 @@ static func end_action(logic, u, skill) -> Array:
 	# 天启篇弱者专属词条批 2 魔雷老人「蓄雷」：五雷不再掷，按格落（落雷仍是原生追加，占本回合的追加次数）
 	var wb := XTianqiWeakB2.thunder(logic, u, cands, used)
 	logs.append_array(wb.logs)
-	cands = wb.cands
+	cands = XTianqiWeakStock.mask(logic, u, wb.cands)  # 弱者专属词条批 1A（T855）：改成攒着放的那一份原生追加不掷
 	if not (wb.fall as Array).is_empty():
 		st.used[u] = int(logic.turn)
 		st.depth = int(st.depth) + 1
@@ -2591,6 +2605,8 @@ static func end_action(logic, u, skill) -> Array:
 			targets = logic.alive(logic.actors)
 	if FOLLOW_FULL and int(cast.get("scope", 1)) in [3, 4, 5, 6]:
 		targets = logic.targets_for(u, cast, alive[0] if not alive.is_empty() else null)  # 随机几段（霸者连环斩、一石三鸟）照正常行动随机挑敌人
+	if FOLLOW_FOE and int(cast.get("scope", 1)) == 1 and int(f.skill.get("scope", 1)) in [7, 8, 9, 10, 11]:
+		targets = _follow_foes(logic, u, cast, alive)
 	if targets.is_empty():
 		return logs
 	st.used[u] = int(logic.turn)
@@ -2838,5 +2854,5 @@ static func change_to(logic, u, skill):
 		if rate > 0.0 and logic._float("tianqi_skill_variant") < rate:
 			var cast := XDB.rec("Skills", int(r.cast))
 			if not cast.is_empty():
-				return cast
-	return skill
+				return XTianqiWeakStock.star_form(logic, u, skill, cast)  # 弱者专属词条 智甚（T855）：多出的星先存着
+	return XTianqiWeakStock.star_form(logic, u, skill, skill)

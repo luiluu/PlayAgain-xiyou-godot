@@ -1676,6 +1676,16 @@ class K5SixTables(unittest.TestCase):
         for w in ('extra_cost.pct', 'extra_cost.fallback'):
             self.has(b, w)
         t = self.load('weak_affix_table.json')
+        t['entries']['w62']['proj']['4506']['pct'] = 0.8   # T855 攒放表：小数百分比、小数系数、没上限、不认识的字段、前置不是列表
+        t['entries']['w62']['proj']['4506']['drop_need'] = 5448
+        t['entries']['w62']['stock']['mpct'] = 0.9
+        t['entries']['w34']['stock'].pop('cap')
+        t['entries']['w73']['stock']['oops'] = 1
+        t['entries']['w61']['need'] = 5522
+        b = chk.weak_affix_rules(t, six)
+        for w in ('4506.pct', '4506.drop_need', 'w62.stock.mpct', 'w34.stock.cap', 'w73.stock 字段', 'w61.need'):
+            self.has(b, w)
+        t = self.load('weak_affix_table.json')
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / 'Skills.json').write_text(json.dumps([None, {'id': 623}, {'id': 9000}]), encoding='utf-8')
             self.has(chk.weak_affix_rules(t, six, Path(d)), 'guidable_skills')   # 库里范围内缺的技能号
