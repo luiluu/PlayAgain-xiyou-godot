@@ -1952,6 +1952,15 @@ static func boss_turns(e, id: int, n: int) -> int:
 	return n
 
 
+## 状态行 end_on_act：带着它的人正常行动一次就解除（反击、强制放招不算），回合数照旧当上限（炭治郎潮压：首领先出手的回合挂上，也能管到它下一次行动）
+static func act_spent(logic, u) -> void:
+	if not cards_flag() or not cards_on():
+		return
+	for id in u.state_ids.duplicate():
+		if bool(_states.get(int(id), {}).get("end_on_act", false)) and not XTianqiQiyinRule.keeps_state(logic, int(id), u):
+			logic._state_remove(u, int(id), true)
+
+
 ## 技能行 shield {pct, self}：放这招时给目标（self：给自己）加施放者生命上限这个比例的护盾（钟离、立希、云霄；只在正式结算时加）
 static func after_formula(a, b, item: Dictionary) -> void:
 	if not cards_flag() or not cards_on():
@@ -2156,6 +2165,9 @@ static func damage_ops(item: Dictionary, a, b) -> Array:
 	var ops := []
 	var id := int(item.get("id", 0))
 	if has(id):
+		var dm := str(spec(id).get("mode", ""))
+		if dm in ["physical", "magical", "mixed"]:
+			ops.append({"op": "set", "field": "mode", "value": dm})
 		var p: Dictionary = spec(id).get("pierce", {})
 		var prev := _cur_skill  # _when→_cond 读「正在算的技能号」：formula 算完已复原（T282），这里自己设、判完复原（T282 核查 P3-3）
 		_cur_skill = id

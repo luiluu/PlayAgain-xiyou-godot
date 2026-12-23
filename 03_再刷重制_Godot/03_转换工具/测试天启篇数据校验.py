@@ -738,6 +738,11 @@ class SkillReworkGrowth(unittest.TestCase):
         t['states']['850']['cast_grant'] = 1
         self.assertTrue(any('states/850 cast_grant' in b for b in chk.skill_rework_rules(t)))
 
+    def test_end_on_act_bool(self):
+        t = self._table()
+        t['states']['10837']['end_on_act'] = 1
+        self.assertTrue(any('end_on_act' in b for b in chk.skill_rework_rules(t)))
+
     def test_battle_end_bool(self):
         t = self._table()
         self.assertFalse([b for b in chk.skill_rework_rules(t) if 'battle_end' in b])

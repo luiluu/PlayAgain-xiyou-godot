@@ -1325,6 +1325,8 @@ def skill_rework_rules(table: dict) -> list:
             bad.append('skills/%s 治疗比例要在 0～1' % sid)
         if 'mp_pct' in row and not 0 < float(row['mp_pct']) <= 100:
             bad.append('skills/%s 魔法比例要在 0～100' % sid)
+        if 'mode' in row and row['mode'] not in ('physical', 'magical', 'mixed'):
+            bad.append('skills/%s mode（伤害防御口径覆写，T760）要是 physical／magical／mixed：%r' % (sid, row['mode']))
         for f in row.get('follow', []):
             rates = [f.get('rate', 0)] + list(f.get('rate_with', {}).values())
             if not all(0 <= float(r) <= 1 for r in rates):
@@ -1352,6 +1354,8 @@ def skill_rework_rules(table: dict) -> list:
     for sid, row in table.get('states', {}).items():
         if isinstance(row, dict) and 'battle_end' in row and not isinstance(row['battle_end'], bool):
             bad.append('states/%s battle_end（战斗结束移除，T263）要是 true／false' % sid)
+        if isinstance(row, dict) and 'end_on_act' in row and not isinstance(row['end_on_act'], bool):
+            bad.append('states/%s end_on_act（正常行动一次后解除，T760）要是 true／false' % sid)
         if isinstance(row, dict) and 'state_note_append' in row and not isinstance(row['state_note_append'], bool):
             bad.append('states/%s state_note_append（原记录没有 <StateNote> 时补一段，默认补，T566）要是 true／false' % sid)
         if isinstance(row, dict) and 'state_kind' in row and row['state_kind'] not in ('异常', '增益', '常驻'):
