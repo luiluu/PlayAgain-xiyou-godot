@@ -17,7 +17,7 @@ static var DISCOUNT := true
 static var TOJI_WHOLE := true
 ## 角色自带攻次封顶 1（负数一直按 0）
 static var OWN_CAP := true
-## 换普攻的来源额外每下打折（attack_line.replace：七本秘籍 10%、吕布用大奉先例外；装备来源往 gear 里加）
+## 换普攻的来源额外每下打折（attack_line.replace：按换上的技能号，吕布用大奉先例外）
 static var BOOK_DISCOUNT := true
 ## 东方教主「千刃乱雨」（状态 1642）不随多打的那几下触发
 static var BLADE_RAIN := true
@@ -28,6 +28,10 @@ static var REDIRECT := true
 ## 道法「破甲」（T860）：所有主动攻击招命中都能挂；false＝只有带「攻击附带状态」（效果 21 号 0）的招挂得上
 static var POJIA_ALL := true
 
+## 符文「破晓」把替换过的普攻压成一段：物攻魔攻取高 ×1，再乘破晓的 60%；false＝沿用那一招自己的倍率和招内多段（核桃 3 倍变全体 1.8 倍）
+static var DAWN_ONE := true
+
+const DAWN_SPEC := {"kind": "普攻", "damage": {"coef": 1.0, "stats": {}, "max_of": ["atk", "mat"]}}
 const BLADE_STATE := 1642
 const POJIA_STATE := 2705
 
@@ -51,6 +55,8 @@ static func _row(a) -> Dictionary:
 static func strikes(a, skill: Dictionary) -> bool:
 	if not (a is XActor) or not on() or XBattleLogic.is_item(skill) or not a.is_attack(skill) or XTianqiBreaker.deriving > 0:
 		return false
+	if int(skill.get("scope", 1)) >= 7:
+		return false  # 打队友、打自己的替换普攻（悦耳、能量修补、石中剑）不多打，免得每次回两三份 TP
 	var logic = XAlienBattle.active_logic()
 	if logic == null:
 		return true
@@ -95,21 +101,20 @@ static func rate_of(a, skill: Dictionary) -> float:
 	if DISCOUNT:
 		r = float(_row(a).get("extra_pct", 100)) / 100.0
 	if BOOK_DISCOUNT:
-		var e := _replace_row(a, int(skill.get("id", 0)))
+		var e := _replace_row(int(skill.get("id", 0)))
 		if not Array(e.get("except", [])).any(func(x): return int(x) == int(a.actor_id)):
 			r = minf(r, float(e.get("extra_pct", 100)) / 100.0)
 	return r
 
 
-## 换普攻的来源在 attack_line.replace 里的那一条：先看是哪件装备换的（gear，键同 XTianqiSkills.gear_key），没写再按换上的技能号（skills）
-static func _replace_row(a, id: int) -> Dictionary:
-	var t: Dictionary = _d().get("replace", {})
-	var gear: Dictionary = t.get("gear", {})
-	if not gear.is_empty() and a is XActor:
-		for e in a.equip_list():
-			if e is Dictionary and XBattler.replace_attack_of(XTianqiSkills.gear_view(e)) == id and gear.has(XTianqiSkills.gear_key(e)):
-				return gear[XTianqiSkills.gear_key(e)]
-	return t.get("skills", {}).get(str(id), {})
+## 替换普攻那一招的折扣（attack_line.replace.skills）：只认换上的技能号，不管是秘籍、武器、副手还是法宝换的，换哪件都绕不过去
+static func _replace_row(id: int) -> Dictionary:
+	return _d().get("replace", {}).get("skills", {}).get(str(id), {})
+
+
+## 替换普攻的技能号登记过没有：有折扣，或写在 replace.exempt 的某一组里（组名就是理由）。专项拿全部来源来查
+static func registered(id: int) -> bool:
+	return id == 1 or not _replace_row(id).is_empty() or _d().get("replace", {}).get("exempt", {}).values().any(func(g): return g.any(func(x): return int(x) == id))
 
 
 ## 装备那一下自己的比例：只有斩风给的才减半，同时拿着指虎按指虎算
@@ -282,6 +287,20 @@ static func redirect(logic, a, skill: Dictionary, t):
 		if e.hp < best.hp:
 			best = e
 	return best
+
+
+# ---- 符文「破晓」 ----
+
+## XTianqiRunewordSigs.project_skill 投影完再过一道：替换过的普攻只留一段、不带那一招的倍率。1 号普攻本来就是一段；甚尔自己排段，不动
+static func dawn(copy: Dictionary) -> Dictionary:
+	var id := int(copy.get("id", 0))
+	if not DAWN_ONE or not on() or id == 1 or XToji.is_main(id):
+		return copy
+	copy["_t863_dawn"] = true
+	copy.damage["type"] = 1
+	copy["yepSeq"] = XDB.rec("Skills", 1).get("yepSeq")
+	copy["yepEffects"] = 1
+	return copy
 
 
 # ---- 破甲（T860） ----

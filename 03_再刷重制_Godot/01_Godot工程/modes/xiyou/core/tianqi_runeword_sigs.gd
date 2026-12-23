@@ -623,7 +623,7 @@ static func project_skill(logic, u: XBattler, skill: Dictionary) -> Dictionary:
 	copy["repeats"] = 1
 	copy["_rw_draw_sword"] = true
 	_bump_stat(_store(logic), "draw_sword")
-	return copy
+	return XTianqiAttackLine.dawn(copy)  # T863：替换过的普攻压成一段，不带秘籍的 3 倍和招内多段
 
 
 ## XBattleLogic._execute_body 钩子（次段管控）：破晓拔剑全体普攻严格 1 段

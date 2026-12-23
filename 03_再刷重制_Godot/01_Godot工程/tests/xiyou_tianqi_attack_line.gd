@@ -118,7 +118,7 @@ func _run() -> void:
 	XMessageBox.auto = true
 	XTianqiBalance.data()["combat_rules"]["enemy_hp_pct"] = 100
 	var only: Array = Array(OS.get_cmdline_user_args()).filter(func(x): return x.begins_with("--only=")).map(func(x): return x.substr(7))
-	for f in [_numbers, _segments, _cap4, _toji, _raven, _warm, _derived, _mastery, _blade, _desc, _redirect, _kills, _pojia, _mabaoguo, _west]:
+	for f in [_numbers, _segments, _cap4, _toji, _raven, _warm, _derived, _mastery, _blade, _desc, _redirect, _kills, _pojia, _mabaoguo, _sources, _dawn, _friendly, _west]:
 		if only.is_empty() or only[0].split(",").has(f.get_method()):
 			var t0 := Time.get_ticks_msec()
 			f.call()
@@ -179,7 +179,7 @@ func _numbers() -> void:
 	a.read_touch()
 	_check("num.own_cap", capped == 1.0 and free == own + 3.0 and neg == 0.0, [own, capped, free, neg])
 	# 名单折扣
-	for p in [[106, 0.05], [45, 0.1], [70, 0.2], [182, 0.3], [109, 0.43], [159, 0.65], [13, 0.7], [181, 0.75], [60, 0.75], [90, 0.75], [54, 0.8], [4, 1.0]]:
+	for p in [[106, 0.05], [45, 0.1], [70, 0.2], [182, 0.3], [109, 0.43], [159, 0.65], [13, 0.7], [181, 0.75], [60, 0.75], [90, 0.75], [54, 0.8], [104, 1.0], [4, 1.0]]:
 		var x := _state(int(p[0])).actor(int(p[0]))
 		XState.current = _state(int(p[0]))
 		_check("num.rate.%d" % p[0], is_equal_approx(L.rate_of(x, {"id": 1}), float(p[1])), L.rate_of(x, {"id": 1}))
@@ -193,24 +193,17 @@ func _numbers() -> void:
 	_check("num.book_lvbu", L.rate_of(lb, {"id": 3521}) == 1.0 and is_equal_approx(L.rate_of(lb, {"id": 3931}), 0.1), [L.rate_of(lb, {"id": 3521}), L.rate_of(lb, {"id": 3931})])
 	XState.current = s
 	_check("num.book", [3930, 3931, 6170, 6181, 3521, 4769, 4771, 4782].all(func(k): return is_equal_approx(L.rate_of(a, {"id": k}), 0.1)))
+	_check("num.replace_by_skill", is_equal_approx(L.rate_of(a, {"id": 7313}), 0.1) and is_equal_approx(L.rate_of(a, {"id": 3649}), 0.5) and is_equal_approx(L.rate_of(a, {"id": 3889}), 0.4) and is_equal_approx(L.rate_of(a, {"id": 7508}), 0.25) and L.rate_of(a, {"id": 1969}) == 1.0)
+	var worn = a.equips[0]
+	for p in [[1709, 0.1], [1707, 0.1], [1612, 0.5]]:
+		a.equips[0] = XGear.create("weapon", int(p[0]), s)
+		a.param_mark_dirty()
+		_check("num.replace_weapon.%d" % p[0], a.attack_skill_id() > 1 and is_equal_approx(L.rate_of(a, a.attack_skill()), float(p[1])), [a.attack_skill_id(), L.rate_of(a, a.attack_skill())])
+	a.equips[0] = worn
+	a.param_mark_dirty()
 	L.BOOK_DISCOUNT = false
 	_check("num.book_switch_off", L.rate_of(a, {"id": 3931}) == 1.0)
 	L.BOOK_DISCOUNT = true
-	# 装备来源（replace.gear，T872 往里加）：核桃镖没写条目时按 3931 打折，写了就按它的；换成别的来源不受影响
-	var rp: Dictionary = XTianqiSkills.data().attack_line.replace
-	var keep = a.equips[0]
-	a.equips[0] = XGear.create("weapon", 1709, s)
-	a.param_mark_dirty()
-	var bare: float = L.rate_of(a, {"id": 3931})
-	rp.gear["weapon:1709"] = {"extra_pct": 60}
-	var geared: float = L.rate_of(a, {"id": 3931})
-	var other: float = L.rate_of(a, {"id": 6181})
-	rp.gear["weapon:1709"] = {"extra_pct": 60, "except": [int(a.actor_id)]}
-	var spared: float = L.rate_of(a, {"id": 3931})
-	rp.gear.erase("weapon:1709")
-	a.equips[0] = keep
-	a.param_mark_dirty()
-	_check("num.replace_gear", is_equal_approx(bare, 0.1) and is_equal_approx(geared, 0.6) and is_equal_approx(other, 0.1) and spared == 1.0, [bare, geared, other, spared])
 
 
 # ---- 真打逐段比 ----
@@ -383,7 +376,7 @@ func _derived() -> void:
 
 
 func _mastery() -> void:
-	for p in [[172, 1.25], [154, 1.15], [150, 1.05], [155, 1.05], [70, 1.0], [4, 1.3], [171, 1.3]]:
+	for p in [[172, 1.25], [154, 1.15], [150, 1.05], [155, 1.05], [70, 1.0], [4, 1.3], [171, 1.3], [152, 1.0]]:
 		var s := _state(int(p[0]))
 		XState.current = s
 		var a: XActor = s.actor(int(p[0]))
@@ -657,6 +650,89 @@ func _mabaoguo() -> void:
 				if str(c[0]).to_lower() == "action effect" and c.size() > 1 and not c[1].is_empty() and ["actors", "friends", "allies", "all actors"].has(str(c[1][0]).to_lower()):
 					bad.append(int(sid))
 	_check("mabaoguo.no_other", bad.is_empty(), bad)
+
+
+## 全部能换普攻的来源：换上的技能号都要在 attack_line.replace 里有折扣或登记豁免。新加装备、秘籍没登记，这条就红
+func _sources() -> void:
+	XState.current = _state(_weak()[0])
+	var ids := {}
+	var add := func(id: int, src: String) -> void:
+		if id > 1:
+			ids[id] = ids.get(id, []) + [src]
+	for t in [["Weapons", "weapon"], ["Armors", "armor"]]:
+		for r in XDB.table(t[0]):
+			if r is Dictionary and str(r.get("name", "")) != "":
+				var view: Dictionary = r.duplicate()
+				view["kind"] = t[1]
+				add.call(XBattler.replace_attack_of(XTianqiSkills.gear_view(view)), "%s:%d%s" % [t[1], r.id, r.name])
+	for t in ["Skills", "States", "Classes", "Actors"]:
+		for r in XDB.table(t):
+			if r is Dictionary:
+				add.call(XBattler.replace_attack_of(XDB.rec(t, int(r.id))), "%s:%d%s" % [t, r.id, r.get("name", "")])
+	for k in XTianqiWeaponRework.ATTACKS:
+		add.call(int(XTianqiWeaponRework.ATTACKS[k][0]), "自带:%d" % k)
+	for id in XActor.TOJI_MAIN + [10238]:
+		add.call(int(id), "写死")
+	for id in [XTianqiFukong.FK_WING_SWEEP, XTianqiFukong.FK_RED_GLIDE, XTianqiFukong.FK_ALIEN_THRUSTS, XTianqiFukong.MM_FLYING_SPIKE, XTianqiFukong.MM_KING_SPIKE, XTusu.RETURN_SKILL]:
+		add.call(int(id), "写死")
+	var miss := ids.keys().filter(func(x): return not L.registered(int(x)))
+	miss.sort()
+	if OS.get_cmdline_user_args().has("--dump"):
+		for id in ids:
+			var r: Dictionary = XDB.rec("Skills", int(id))
+			print("SRC|%s" % JSON.stringify({"id": id, "name": r.get("name", ""), "scope": r.get("scope"), "n": r.get("yepEffects"), "type": r.damage.type, "tq": XTianqiSkills.spec(int(id)).get("damage"), "reg": L.registered(int(id)), "src": ids[id]}))
+	_check("sources.all_registered", ids.size() > 80 and miss.is_empty(), {"n": ids.size(), "miss": miss})
+
+
+## 符文破晓：替换过的普攻压成每个敌人一段、1 倍（物攻魔攻取高）再 ×60%；1 号普攻不变
+func _dawn() -> void:
+	var run := func(on: bool, atk: int, id: int = _weak()[0]) -> Array:
+		var s := _state(id)
+		XState.current = s
+		var a: XActor = s.actor(id)
+		L.DAWN_ONE = on
+		_dress(s, a, "", ["lianji"])
+		var w := XGear.create("weapon", 9, s)
+		w["runewords"] = [15]
+		w["runewordName"] = "破晓"
+		w["_rw_clean"] = true
+		s.register_gear(w)
+		a.equips[0] = w
+		if atk > 0:
+			a.learn_skill(atk)
+		a.refresh_passive()
+		a.param_mark_dirty()
+		var lg := _fight(s, 91)
+		var hits := _hits(lg, a, lg.act(a, a.attack_skill(), lg.enemies[0]))
+		var used := a.attack_skill_id()
+		if atk > 0:
+			a.forget_skill(atk)
+		L.DAWN_ONE = true
+		return [used, lg.alive(lg.enemies).size(), hits]
+	var plain: Array = run.call(true, 0)
+	var plain_off: Array = run.call(false, 0)
+	_check("dawn.plain_same", plain[2].size() == plain[1] and plain[2] == plain_off[2], [plain, plain_off])
+	var on: Array = run.call(true, 6144)
+	var off: Array = run.call(false, 6144)
+	_check("dawn.book_one_hit_each", on[0] == 3931 and on[2].size() == on[1] and on[1] >= 2, on)
+	_check("dawn.book_no_triple", not on[2].is_empty() and not off[2].is_empty() and on[2][0][1] < off[2][0][1] * 0.5, [on, off])
+	var many: Array = run.call(true, 0, 106)
+	var many_off: Array = run.call(false, 0, 106)
+	_check("dawn.multi_segment_to_one", many[0] == 7222 and many[2].size() == many[1] and many_off[2].size() > many_off[1], [many, many_off])
+
+
+## 打队友、打自己的替换普攻不多打：悦耳 4442、能量修补 2250、石中剑 849
+func _friendly() -> void:
+	var id: int = _weak()[0]
+	var s := _state(id)
+	XState.current = s
+	var a: XActor = s.actor(id)
+	for wid in [1748, 1390, 1044]:
+		_dress(s, a, "", ["lianji"])
+		a.equips[0] = XGear.create("weapon", wid, s)
+		a.param_mark_dirty()
+		var sk := a.attack_skill()
+		_check("friendly.%d" % wid, int(sk.id) > 1 and int(sk.scope) >= 7 and not L.lianji_adds(a, sk) and XBattleLogic.attack_repeats(a, sk, 1) == 1 + int(a.attack_times_add()), [sk.id, sk.scope, XBattleLogic.attack_repeats(a, sk, 1)])
 
 
 func _west() -> void:

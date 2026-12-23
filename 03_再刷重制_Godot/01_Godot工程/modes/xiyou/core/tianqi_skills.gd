@@ -1169,12 +1169,12 @@ const ATTACK1_SPEC := {"kind": "普攻", "damage": {"coef": 1.0, "stats": {"atk"
 
 ## T565（T553 核查 P2-2）：只认技能记录（带 stypeId）；同号 1 的道具（小治疗药水）照原版公式。
 static func attack1_applies(item: Dictionary, a) -> bool:
-	return ATTACK1 and int(item.get("id", 0)) == 1 and item.has("stypeId") and a is XActor and cards_on() and not has(1)
+	return bool(item.get("_t863_dawn", false)) and a is XActor and cards_on() or ATTACK1 and int(item.get("id", 0)) == 1 and item.has("stypeId") and a is XActor and cards_on() and not has(1)
 
 
 static func attack1_formula(a, b, item: Dictionary) -> float:
 	var prev := _cur_skill
-	var v := _formula(a, b, item, attack1_spec(a))
+	var v := _formula(a, b, item, XTianqiAttackLine.DAWN_SPEC if item.has("_t863_dawn") else attack1_spec(a))
 	_cur_skill = prev
 	return v
 
@@ -1187,6 +1187,11 @@ static func attack1_spec(a) -> Dictionary:
 		if ov is Dictionary and not (ov as Dictionary).is_empty():
 			return ov
 	return ATTACK1_SPEC
+
+
+## 1 号普攻（或被破晓压成一段的替换普攻，T863）按哪几项属性算，主属性判定用
+static func attack1_damage(item: Dictionary) -> Dictionary:
+	return XTianqiAttackLine.DAWN_SPEC.damage if item.has("_t863_dawn") else ATTACK1_SPEC.damage
 
 
 static func _formula(a, b, item: Dictionary, sp_override: Dictionary = {}) -> float:

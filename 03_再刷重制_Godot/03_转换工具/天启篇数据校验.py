@@ -1391,13 +1391,20 @@ def skill_rework_rules(table: dict) -> list:
         if not (pos(al.get('lianji_pct'), 200) and pos(al.get('max_hits'), 10)):
             bad.append('attack_line 的 lianji_pct 要 1～200、max_hits 要 1～10 的整数')
         rp = al.get('replace', {})
-        if set(rp) - {'skills', 'gear'}:
-            bad.append('attack_line/replace 只有 skills、gear 两栏：%r' % sorted(rp))
-        for col, pat in (('skills', r'\d+'), ('gear', r'(weapon|armor):\d+')):
-            for key, row in rp.get(col, {}).items():
-                if not re.fullmatch(pat, key) or not isinstance(row, dict) or set(row) - {'extra_pct', 'except'} or not pos(row.get('extra_pct'), 100) \
-                        or not all(pos(x, 9999) for x in row.get('except', [])):
-                    bad.append('attack_line/replace/%s/%s 键要技能号或 weapon:号／armor:号，值要 {extra_pct: 1～100, except: [角色号…]}：%r' % (col, key, row))
+        if set(rp) - {'skills', 'exempt'}:
+            bad.append('attack_line/replace 只有 skills、exempt 两栏（折扣按技能号管，不按装备号）：%r' % sorted(rp))
+        for key, row in rp.get('skills', {}).items():
+            if not key.isdigit() or not isinstance(row, dict) or set(row) - {'extra_pct', 'except'} or not pos(row.get('extra_pct'), 100) \
+                    or not all(pos(x, 9999) for x in row.get('except', [])):
+                bad.append('attack_line/replace/skills/%s 键要技能号，值要 {extra_pct: 1～100, except: [角色号…]}：%r' % (key, row))
+        seen = [int(k) for k in rp.get('skills', {}) if k.isdigit()]
+        for why, group in rp.get('exempt', {}).items():
+            if not isinstance(group, list) or not all(pos(x, 99999) for x in group):
+                bad.append('attack_line/replace/exempt/%s 要技能号列表：%r' % (why, group))
+            else:
+                seen += group
+        if len(seen) != len(set(seen)):
+            bad.append('attack_line/replace 同一个技能号写了两处：%r' % sorted(x for x in set(seen) if seen.count(x) > 1))
         for aid, row in al.get('actors', {}).items():
             if not aid.isdigit() or set(row) - {'extra_pct', 'warm_pct', 'mastery_cap'} or not all(pos(v, 200 if k == 'mastery_cap' else 100) for k, v in row.items()):
                 bad.append('attack_line/actors/%s 只能写 extra_pct、warm_pct（1～100）、mastery_cap（1～200）整数：%r' % (aid, row))

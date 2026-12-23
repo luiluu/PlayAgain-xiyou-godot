@@ -138,6 +138,7 @@
   "XTianqiGemPower.full_value": "v",
   "XTianqiWeakAffix.guide_targets": "list",
   "已确认空值安全": {
+    "XTianqiSkills.attack1_damage": "T863：damage.gd card_damage_spec 只在 attack1_applies 为真时调，空壳恒 false，走不到",
     "XTianqiAttackLine.toji_tail": "T863：toji.gd 甚尔自带段的尾段比例，空数组＝没有多打的段；真脚本在西游档也返回 []",
     "XTianqiWeaponAbsorb.targets": "T846：alien_workshop.gd 的 _absorb_section／_absorb 才调，两处都只在 XTianqiWeaponAbsorb.on 为真时才有入口，空壳 on() 恒 false，走不到；即便走到，空列表只显示「还没有能吸取词条的武器」",
     "XTianqiWeaponAbsorb.materials": "T846：alien_workshop.gd 的 _absorb_section／_absorb 才调，两处都只在 XTianqiWeaponAbsorb.on 为真时才有入口，空壳 on() 恒 false，走不到；即便走到，空列表只显示没有材料",
