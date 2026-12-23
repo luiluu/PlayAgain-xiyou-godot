@@ -170,10 +170,7 @@ func _sync_now() -> void:
 			set_hint_list([["确定", "选择"], ["取消", "返回"], ["Q / E", "换人"]])
 		"list":
 			var acc := XTianqiSecrets.ui_accept_hint(a, sc.current())
-			var hl := [["确定", acc if not acc.is_empty() else "选择"], ["取消", "回类型"], ["Q / E", "翻页"]]
-			if cat_bar != null and cat_bar.visible and _cat_chips.size() > 1:
-				hl.append(["Tab / X", "筛选类别"])
-			set_hint_list(hl)   # 列表里 Q/E 是翻页（同旧页）
+			set_hint_list([["确定", acc if not acc.is_empty() else "选择"], ["取消", "回类型"], ["Q / E", "翻页"]])   # 列表里 Q/E 是翻页（同旧页）
 		_:
 			set_hint_list([["确定", "选择"], ["取消", "返回"]])   # 选人时 Q/E 不换人
 	_syncing = false
