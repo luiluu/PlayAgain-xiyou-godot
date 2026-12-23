@@ -5055,10 +5055,32 @@ def check_trumpet(_args) -> bool:
 
 WEAK_SUB_SKILL_KEYS = {'settle': ('skill',), 'mark': ('skill',), 'pass': ('cast',), 'invite': ('throw', 'cast', 'cnt_skill'), 'ward': ('cast', 'guard_skill')}
 WEAK_SUB_PCT_KEYS = {'mark': ('cut_pct',), 'pass': ('pct',), 'invite': ('pct', 'cnt_pct'), 'ward': ('pct',)}
-WEAK_PROJ_KEYS = {'stat_swap', 'mult', 'scope', 'header', 'text', 'line'}
+WEAK_PROJ_KEYS = {'stat_swap', 'mult_pct', 'scope', 'header', 'text', 'line'}
 
 
-def weak_affix_rules(t: dict, six: dict = None, db_dir: Path = None) -> list:
+# 定名表（D110，私密仓 天启篇_弱者专属词条定名_v1.md）：角色号 → 定名。加条目时从定名表抄一行进来，表里名字要一字不差（T853／F2）
+WEAK_NAMES = {3: '一坤年之威', 17: '精准击中', 21: '御风术', 23: '蓄雷', 31: '催花', 42: '半人马竞技场', 86: '太极宗师', 103: '黄色闪光'}
+# 停用的弱者不在 skill_rework 的「不开放」里（XImportedBalance.DISABLED_ACTORS），单列（T853／F1）
+WEAK_DISABLED = {141, 161}
+
+
+def weak_extra_cost_rules(w: str, c, skills, bad: list, check) -> None:
+    """批 0B-1 额外费用（T858）：XTianqiWeakAffix.extra_cost_of 读"""
+    if not isinstance(c, dict):
+        bad.append(w + '.extra_cost 要是对象')
+        return
+    check(w + '.extra_cost.skills', _pos_ints(c.get('skills')), '要是技能号列表：%r' % (c.get('skills'),))
+    for sid in c['skills'] if _pos_ints(c.get('skills')) else []:
+        _need_ref(bad, w + '.extra_cost.skills', skills, sid)
+    kind = c.get('kind')
+    check(w + '.extra_cost.kind', kind in ('hp', 'soul'), '只能是 hp／soul：%r' % (kind,))
+    f = 'amount' if kind == 'soul' else 'pct'
+    check(w + '.extra_cost.' + f, _is_int(c.get(f)) and c[f] > 0 and (f == 'amount' or c[f] < 100), '要是正整数（百分比小于 100）：%r' % (c.get(f),))
+    check(w + '.extra_cost.replace_mp', isinstance(c.get('replace_mp', False), bool), '要是布尔')
+    check(w + '.extra_cost.fallback', c.get('fallback') in ('normal', 'block'), '只能是 normal／block：%r' % (c.get('fallback'),))
+
+
+def weak_affix_rules(t: dict, six: dict = None, db_dir: Path = None, tiers: dict = None) -> list:
     bad, check = _checker()
     check('version', _text(t.get('version')), '要有版本文字')
     r = t.get('rules', {})
@@ -5088,8 +5110,14 @@ def weak_affix_rules(t: dict, six: dict = None, db_dir: Path = None) -> list:
         actor_seen.add(e.get('actor'))
         if isinstance(actors, dict) and _is_int(e.get('actor')):
             check(w + '.actor 在六维表', str(e['actor']) in actors, '角色 %r 不在 six_dim.json 的 actors 里' % e['actor'])
+        if isinstance(tiers, dict) and _is_int(e.get('actor')):
+            other = [x for x in ('超强者', '强者', '不开放') if e['actor'] in tiers.get(x, [])]
+            check(w + '.actor 是启封弱者', not other and e['actor'] not in WEAK_DISABLED, '角色 %r 是%s，掉不出专属' % (e['actor'], '、'.join(other) or '停用角色'))
         check(w + '.enabled', isinstance(e.get('enabled'), bool), '要是布尔')
         check(w + '.name', _text(e.get('name')), '要有显示名')
+        check(w + '.name 同定名表', e.get('name') == WEAK_NAMES.get(e.get('actor')), '%r≠定名 %r' % (e.get('name'), WEAK_NAMES.get(e.get('actor'))))
+        if 'extra_cost' in e:
+            weak_extra_cost_rules(w, e['extra_cost'], skills, bad, check)
         pj = e.get('proj', {})
         check(w + '.proj', isinstance(pj, dict) and all(str(a).isdigit() and isinstance(v, dict) and v and set(v) <= WEAK_PROJ_KEYS for a, v in pj.items()),
               '键要是技能号、值只用 %s' % sorted(WEAK_PROJ_KEYS))
@@ -5097,8 +5125,8 @@ def weak_affix_rules(t: dict, six: dict = None, db_dir: Path = None) -> list:
             if str(sid).isdigit():
                 _need_ref(bad, '%s.proj' % w, skills, int(sid))
             v = pj[sid] if isinstance(pj[sid], dict) else {}
-            if 'mult' in v:
-                check('%s.proj.%s.mult' % (w, sid), _is_int(v['mult']) and v['mult'] > 0, '要是正整数倍率：%r' % v['mult'])
+            if 'mult_pct' in v:
+                check('%s.proj.%s.mult_pct' % (w, sid), _is_int(v['mult_pct']) and v['mult_pct'] > 0, '要是正整数百分比：%r' % v['mult_pct'])
             if 'scope' in v:
                 check('%s.proj.%s.scope' % (w, sid), _is_int(v['scope']) and v['scope'] > 0, '要是范围号：%r' % v['scope'])
         for sub, fields in WEAK_SUB_SKILL_KEYS.items():
@@ -5140,7 +5168,7 @@ def weak_affix_rules(t: dict, six: dict = None, db_dir: Path = None) -> list:
 
 
 def check_weak_affix_table(_args) -> bool:
-    return _run_table('weak_affix_table.json', lambda t: weak_affix_rules(t, _load_opt('six_dim.json')))
+    return _run_table('weak_affix_table.json', lambda t: weak_affix_rules(t, _load_opt('six_dim.json'), None, (_load_opt('skill_rework.json') or {}).get('tiers')))
 
 
 def secret_books_rules(t: dict, db_dir: Path = None) -> list:

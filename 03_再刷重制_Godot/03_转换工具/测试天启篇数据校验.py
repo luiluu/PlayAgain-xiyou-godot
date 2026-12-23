@@ -1649,11 +1649,31 @@ class K5SixTables(unittest.TestCase):
         t['entries']['w21']['proj']['4507']['oops'] = 1
         self.has(chk.weak_affix_rules(t, six), 'proj')
         t = self.load('weak_affix_table.json')
+        t['entries']['w17']['proj']['188']['mult_pct'] = 1.1  # 倍率填整数百分比（附则 E）
+        self.has(chk.weak_affix_rules(t, six), 'proj.188.mult_pct')
+        t = self.load('weak_affix_table.json')
         t['entries']['w23']['thunder']['full_high'] = 9   # 高档满格比低档多
         t['entries']['w103']['mark']['cut_pct'] = 0
         t['entries']['w42']['invite'].pop('cast')
         b = chk.weak_affix_rules(t, six)
         for w in ('thunder 满格', 'cut_pct', 'invite.cast'):
+            self.has(b, w)
+        # T853／T858：定名、启封档位、额外费用
+        tiers = self.load('skill_rework.json')['tiers']
+        t = self.load('weak_affix_table.json')
+        self.assertEqual(chk.weak_affix_rules(t, six, None, tiers), [])
+        t['entries']['w42']['name'] = '掷矛邀战'
+        self.has(chk.weak_affix_rules(t, six), 'name 同定名表')
+        for bad_actor in (2, 141):
+            t = self.load('weak_affix_table.json')
+            t['entries']['w21']['actor'] = bad_actor
+            self.has(chk.weak_affix_rules(t, six, None, tiers), 'actor 是启封弱者')
+        t = self.load('weak_affix_table.json')
+        t['entries']['w21']['extra_cost'] = {'skills': [4507], 'kind': 'hp', 'pct': 5, 'replace_mp': True, 'fallback': 'normal'}
+        self.assertEqual(chk.weak_affix_rules(t, six, None, tiers), [])
+        t['entries']['w21']['extra_cost'].update(pct=0.5, fallback='free')
+        b = chk.weak_affix_rules(t, six)
+        for w in ('extra_cost.pct', 'extra_cost.fallback'):
             self.has(b, w)
         t = self.load('weak_affix_table.json')
         with tempfile.TemporaryDirectory() as d:
