@@ -979,6 +979,8 @@ func can_use(a: XBattler, skill: Dictionary) -> bool:
 		return false
 	if XTianqiWeakB1C.blocks(self, a, skill):  # 弱者专属词条 白起「长平先赊刀」（T857）：债没还清不能放断天休
 		return false
+	if XTianqiWeakC2B.blocks(self, a, skill):  # 弱者专属词条 孙悟空（T883）：元气不够一颗小的
+		return false
 	if not XTianqiQiyinRule.can_use(self, a, skill):  # 七印祭坛：寂静双数回合、限时用满时只能普攻、防御、用物品
 		return false
 	if XTianqiRunewordSigs.blocks_use(self, a, skill):  # T680（2N 捆仙绳）：每场限 1 次（西游档恒 false）
@@ -2967,7 +2969,8 @@ func pay_skill_cost(u, skill: Dictionary) -> void:
 			elif not XTianqiTrumpet.famine_free(u):  # 号卷六号第 1 回合：口粮、透支照扣（Kyo 11-14），按没有六号时的原始费用判断零消耗
 				XTianqiTrumpet.famine_raw(func(): XTianqiFamineAlien.after_pay(self, u, skill, c_raw))
 	XTusu.pay_after(u, skill, tusu_who)
-	u.pay_cooldown(skill)
+	if not XTianqiWeakC2B.no_cooldown(self, u, skill):  # 弱者专属词条 孙悟空「小元气弹」（T883）：元气弹改看元气
+		u.pay_cooldown(skill)
 
 
 ## 执行一次行动：消耗、目标、连击、命中、伤害、效果。
@@ -3019,7 +3022,8 @@ func _execute_body(u: XBattler, skill: Dictionary, chosen: XBattler, forcing := 
 	logs.append_array(XYunshang.prepare(self, u, skill))  # 云裳 startAction 包装（prepareAction）：敌人引爆符针、钉影虚弱、余辉、收针
 	if u.is_dead():
 		return logs  # 被引爆的符针打倒：原版 _subject 清空，整次行动不执行
-	skill = XTianqiSkills.change_to(self, u, change_to(u, skill))  # TorigoyaMZ_SkillChangeTo：startAction 链里在行动开始状态效果之前；天启篇技能重构的变招
+	if not XTianqiWeakC2B.holds_form(self, u, skill):  # 弱者专属词条 美娜「先制猫步」（T883）：寒锋不掷变招，选完目标按敏捷定
+		skill = XTianqiSkills.change_to(self, u, change_to(u, skill))  # TorigoyaMZ_SkillChangeTo：startAction 链里在行动开始状态效果之前；天启篇技能重构的变招
 	XStateEffects.run("action_start", u)  # Custom Action Start：BattleManager.startAction 之前（强制行动同）
 	_take_state_reserves()
 	skill = weapon_unleash(u, skill)  # YEP_WeaponUnleash：行动开始状态效果之后、付费之前
@@ -3712,6 +3716,9 @@ func item_cri_raw(u: XBattler, skill: Dictionary, dt: XBattler) -> float:
 	cri = XTianqiQiyinEffects.cri(self, u, cri)  # 天启篇黑印 5 件：一次用掉 5 层砝码必定暴击
 	cri = XTianqiTrumpet.cri(u, cri)  # 天启篇号卷四号：暴击率 −10%
 	cri = XTianqiRunewordSigs.cri_force(self, u, skill, cri)  # T680（2L 曜日第 1 回合普攻必暴／2O 怒击反击必暴，在敌暴免之后）
+	var wv := XTianqiWeakC2B.crit_verdict(self, u)  # 弱者专属词条 涅斐莉「强袭之力」（T883）：整招必暴／整招不暴（本来就必暴的照旧）
+	if wv != 0 and cri < 1.0:
+		cri = 1.0 if wv > 0 else 0.0
 	return maxf(0.0, cri)
 
 
