@@ -668,6 +668,7 @@ func _run() -> void:
 		[stack_after_forced, stack_after_act, dr_after_forced, dr_after_act, ms_after_forced, ms_after_act, act_mp_ok, arc_miss_ok, ice_k0, ice_k_mid, ice_k1])
 
 	# 17. R1 返修回归（P1-2）：派生／器灵／机制直扣／原生反击与反射／再释放／DOT 不误触发蓝染、蚩尤与奥数；蓝染严格在护盾／阻伤之后扣 MP
+	XTianqiResist.FOE_LEVEL = false  # T889：这只怪攻很低，找平后 200 的直伤只剩个位数；这一段只验机制，关掉找平
 	var sk_e_true200 := {"id": 99952, "name": "测试敌直伤200", "scope": 1, "hitType": 0, "stypeId": 1,
 		"mpCost": 0, "tpCost": 0, "note": "<DamageType:true>", "successRate": 100, "effects": [], "repeats": 1,
 		"damage": {"type": 1, "elementId": 0, "critical": false, "variance": 0, "formula": "200",
@@ -810,6 +811,7 @@ func _run() -> void:
 	var r_aw_ref := r1_lg.apply(ra, sk_wave_pure, re)
 	r1_lg._reflecting = false
 	var arcane_reflect_ok := _near(ra.mp, 0.0, 0.5) and _near(float(r_aw_ref.get("arcane_aftershock", 0.0)), 0.0, 0.5)
+	XTianqiResist.FOE_LEVEL = true
 	_check("r1_p1_2_derived_indirect_guards",
 		aizen_dir_ok and chiyou_dir_ok and aizen_full_shield_ok and aizen_part_shield_ok
 		and derived_blocked_ok and ql_no_mp and mech_no_mp and counter_blocked_ok and wr_blocked_ok and toji_blocked_ok and dot_blocked_ok

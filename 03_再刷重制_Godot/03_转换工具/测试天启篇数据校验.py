@@ -154,6 +154,16 @@ class ResistRules(unittest.TestCase):
         self.b['horsemen']['body'] = 40
         self.bad('horsemen')
 
+    def test_foe_set(self):
+        self.b['foe_set'] = {'2020': [22], '2015': []}
+        self.assertEqual(chk.resist_base_rules(self.b), [])
+        bads = [{'虎面剑客': [22]}, {'2020': 22}, {'2020': [40]}, {'2020': [22, 22]}]
+        if chk._db_ids('Enemies.json'):  # 云端没有转换产物时不查敌人号
+            bads.append({'99999999': [22]})
+        for bad in bads:
+            self.b['foe_set'] = bad
+            self.bad('foe_set')
+
     def test_second_floor_table(self):
         self.b['maps'] = {'69': 21}
         self.bad('不在这里另写一份')

@@ -7357,6 +7357,10 @@ def resist_base_rules(table: dict) -> list:
         wrong = {a: b for a, b in table.get(k, {}).items() if not ok(b)}
         check('%s 有值且层号在 1～36' % k, table.get(k) and not wrong, wrong)
     check('horsemen 三种场次齐', sorted(table.get('horsemen', {})) == ['body', 'shadow', 'survival'], sorted(table.get('horsemen', {})))
+    fs = table.get('foe_set', {})
+    ids = _db_ids('Enemies.json', None)
+    wrong = {k: v for k, v in fs.items() if not k.isdigit() or (ids and int(k) not in ids) or not isinstance(v, list) or not all(ok(f) for f in v) or len(set(v)) != len(v)}
+    check('foe_set 是 敌人号 → 不重复的层号数组（空＝哪层都算），敌人号在 Enemies.json 里', not wrong, wrong)
     extra = sorted(set(table) & {'maps', 'seals', 'troops', 'level_cap'})
     check('按哪层算不在这里另写一份', not extra, extra)
     return bad

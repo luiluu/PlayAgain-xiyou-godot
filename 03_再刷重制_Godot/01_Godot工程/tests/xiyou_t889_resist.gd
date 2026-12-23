@@ -140,6 +140,17 @@ func _run() -> void:
 	R.FOE_LEVEL = false
 	_check("l5_switch", _near(float(_row(phys, e, a).defense), R.pass_rate(R.resist_of(a, 3), base)))
 	R.FOE_LEVEL = true
+	# 逐只排除：按新公式铺过数的怪不找平，别的怪、别的层照旧
+	var fs: Dictionary = R.data().get("foe_set", {}).duplicate(true)
+	var eid := str(int(e.enemy_id))
+	var bare := R.pass_rate(R.resist_of(a, 3), base)
+	R.data()["foe_set"] = {eid: [float(R.current_floor(lg))]}
+	_check("l5_set_this_floor", _near(float(_row(phys, e, a).defense), bare) and R.foe_out(lg, e, a) == [1.0, 1.0] and R.fixed_out(lg, e, a) == [1.0, 1.0])
+	R.data()["foe_set"] = {eid: []}
+	_check("l5_set_all_floors", _near(float(_row(phys, e, a).defense), bare))
+	R.data()["foe_set"] = {eid: [float(R.current_floor(lg) + 1)], "1": []} if eid != "1" else {eid: [float(R.current_floor(lg) + 1)]}
+	_check("l5_set_other", _near(float(_row(phys, e, a).defense), p1))
+	R.data()["foe_set"] = fs
 	_check("l5_reduction_pct", _near(R.reduction_pct(base, 10), 50.0) and _near(R.reduction_pct(-base, 10), -50.0) and R.reduction_pct(0.0, 10) == 0.0)
 	# 6. 开关
 	R.ON = false

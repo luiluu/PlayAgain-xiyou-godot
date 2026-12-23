@@ -17,7 +17,8 @@ extends RefCounted
 ##
 ## 我方挨打用同一张基准表。敌人的攻击比我方高出或低出几十倍（出伤另有 output_scale 找平），通过率一换口径会整体漂，
 ## 所以开场按「这只怪打本层标准抗性的人，伤害和旧公式一样」给每只怪定一个出伤找平数（foe_out），只定一次，场上加攻减攻不再影响通过率。
-## 调怪（T612）铺完、敌人数值按新公式重定之后，把 FOE_LEVEL 关掉即可。
+## 按新公式铺过数的怪不能再找平：写进 resist_base.json 的 foe_set（敌人号 → 按哪几层铺过，空数组＝哪层都算），逐只排除，新旧怪可以并存。
+## 调怪（T612）全层铺完后，找平和 foe_set 整个删掉。
 ##
 ## 回退：ON = false，启封逐点回到旧公式（攻 ÷（攻＋防）、T533 主属性、T870 取高）。西游档恒不进。
 
@@ -263,9 +264,19 @@ static func rates(b: XBattler, keep_p: float, keep_m: float, base: float) -> Arr
 	return [pass_rate(after_pen(resist_of(b, 3), keep_p), base), pass_rate(after_pen(resist_of(b, 5), keep_m), base)]
 
 
+## 这只怪要不要找平：总开关开着、是敌人、没按新公式铺过数（foe_set）
+static func needs_level(logic, a) -> bool:
+	if not FOE_LEVEL or not a is XEnemy:
+		return false
+	var fl = data().get("foe_set", {}).get(str(int((a as XEnemy).enemy_id)))
+	if not fl is Array:
+		return true
+	return not fl.is_empty() and not fl.any(func(v): return int(v) == current_floor(logic))
+
+
 ## 敌人打我方：乘在通过率外面的出伤找平数 [物理, 魔法]；别的情况 [1, 1]
 static func foe_out(logic, a: XBattler, b: XBattler) -> Array:
-	if not FOE_LEVEL or not a is XEnemy or not b is XActor:
+	if not b is XActor or not needs_level(logic, a):
 		return [1.0, 1.0]
 	var r = a.get_meta(META_OUT) if a.has_meta(META_OUT) else null
 	if not r is Array or int(r[2]) != int((a as XEnemy).enemy_id):  # 变身、半路换记录的按新样子重定
@@ -275,7 +286,7 @@ static func foe_out(logic, a: XBattler, b: XBattler) -> Array:
 
 ## 敌人原来写死的数（fixed）归进物理／魔法后：打本层标准抗性的人时和原来一样多，抗性高的少挨、低的多挨
 static func fixed_out(logic, a: XBattler, b: XBattler) -> Array:
-	if not FOE_LEVEL or not a is XEnemy or not b is XActor:
+	if not b is XActor or not needs_level(logic, a):
 		return [1.0, 1.0]
 	var f := current_floor(logic)
 	var v := 1.0 / pass_rate(std_resist(f), base_of(f))
