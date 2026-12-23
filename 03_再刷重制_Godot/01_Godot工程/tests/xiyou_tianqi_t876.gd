@@ -5,7 +5,7 @@ extends Node
 ## 三、减益能被圣佑净化；四、西游档记录照旧带标记，倒下后照旧保留。
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
 const Bench := preload("res://tests/virtual_player/t876_boss_bench.gd")
-const KEEP := [1317, 1833, 2033]
+const KEEP := [1317, 1833, 1045, 1311, 1316, 1839, 2035]
 const DEBUFFS := [1129, 1134, 1135, 1139, 1145, 1187, 1527, 1564, 1567, 1664]
 
 var results: Array = []
@@ -57,6 +57,8 @@ func _records() -> void:
 	for id in DEBUFFS:
 		_check("cleanse.%d" % id, XTianqiElementEffects.removable_debuff(id) == (XBossStatus.kind_of(XDB.rec("States", id)) == "Debuff"))
 	_check("cleanse.stun", XTianqiElementEffects.removable_debuff(1187))
+	_check("note.1045", str(XDB.rec("States", 1045).note).contains("持续5次行动") and int(XDB.rec("States", 1045).minTurns) == 5)
+	_check("note.2033", str(XDB.rec("States", 2033).note).contains("持续3回合") and int(XDB.rec("States", 2033).minTurns) == 3)
 	_check("cleanse.cost", not XTianqiElementEffects.removable_debuff(1833))
 
 
