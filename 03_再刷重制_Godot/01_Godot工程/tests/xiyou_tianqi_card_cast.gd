@@ -225,7 +225,7 @@ func _cast(st: XState, a: XActor, sk: Dictionary, troop: int, n: int) -> Array:
 static var _esc := RegEx.create_from_string("(?i)\\\\[a-z]+\\[[^\\]]*\\]|\\\\[a-z{}!.|^<>]")
 
 
-func _card(rec: Dictionary) -> Array:
+static func _card(rec: Dictionary) -> Array:
 	var out := []
 	for row in XHelpCard.content(rec, "skill", false, 4000.0):
 		var t := _esc.sub(str(row[0]), "", true).strip_edges()
@@ -359,14 +359,24 @@ static func read_card(card: Array) -> Dictionary:
 					out.others = _n(o.get_string(1))
 					out.spread = true
 					c = c.replace(sub, "")
-			if _cond.search(c) != null and not c.strip_edges().begins_with("每段"):
-				continue
+			if not c.strip_edges().begins_with("每段"):
+				c = _before_cond(c)
 			if RegEx.create_from_string("全体|每个敌人|所有敌人|群体").search(c) != null:
 				out.all = true
 			_read_clause(c, out)
 	var t: String = out.target
 	out.cls = "random" if t.contains("随机") else "one" if t.contains("波及") else "all" if RegEx.create_from_string("全体|群体|所有敌人").search(t) != null else "some" if t.contains("不同") else "one" if RegEx.create_from_string("单|攻击1次").search(t) != null else ""
 	return out
+
+
+## 「九段，之后施加灼烧」：条件只管它自己和后面的逗号句，前面写死的照样核
+static func _before_cond(c: String) -> String:
+	var keep := []
+	for sub in c.split("，"):
+		if _cond.search(sub) != null:
+			break
+		keep.append(sub)
+	return "，".join(keep)
 
 
 static func _put(list: Array, n: int) -> void:
@@ -393,46 +403,90 @@ const NAMES := "(?:物理攻击|物攻|魔法攻击|魔攻|物理防御|物防|�
 static var _term := RegEx.create_from_string("(（?)(" + NAMES + "(?:[、＋]" + NAMES + ")*)(）?)\\s*(取高|各)?\\s*(?:×|的)?\\s*(\\d+(?:\\.\\d+)?)?\\s*(%|倍)?")
 
 
-## 卡面伤害行 → {v 按 params 算出来的一段（或合计）数, total 写的是不是合计}；读不出为空
-static func read_damage(card: Array, params: Array) -> Dictionary:
+## 一句公式 → {v 按 params 算出来的数, k 倍率之和, head 公式前面的字}；没有公式 v 为 0
+static func _formula(c: String, params: Array) -> Dictionary:
+	var v := 0.0
+	var ks := 0.0
+	var last := -1
+	for m in _term.search_all(c):
+		if last >= 0 and not c.substr(last, m.get_start() - last).strip_edges() in ["", "＋", "+"]:
+			break
+		last = m.get_end()
+		var names := RegEx.create_from_string(NAMES).search_all(m.get_string(2)).map(func(x): return x.get_string(0))
+		var idx := []
+		for n in names:
+			idx.append_array([3, 5] if n == "双防" else [2, 4] if n == "双攻" else [STAT_IDX[n]])
+		var k := m.get_string(5).to_float() if m.get_string(5) != "" else 1.0
+		if m.get_string(6) == "%":
+			k /= 100.0
+		var vals := idx.map(func(x): return float(params[x]))
+		if m.get_string(4) == "取高":
+			v += k * float(vals.max())
+			ks += k
+		elif m.get_string(4) == "各" or m.get_string(1) != "" or idx.size() == 1 or m.get_string(2).contains("、"):
+			v += k * float(vals.reduce(func(x, y): return x + y, 0.0))
+			ks += k * idx.size()
+		else:  # 物攻＋生命上限×2%：前面的按 1 倍
+			v += k * float(vals.back())
+			ks += k + idx.size() - 1
+			for x in vals.slice(0, -1):
+				v += x
+	if v <= 0.0:
+		return {"v": 0.0}
+	return {"v": v, "k": ks, "head": c.substr(0, _term.search(c).get_start())}
+
+
+static var _rest := RegEx.create_from_string("(?:其余|其他)(?:每个)?(?:敌人|目标)")
+static var _rest_pct := RegEx.create_from_string("^[^，；（]*?([\\d.]+)%")
+static var _sum := RegEx.create_from_string("合计\\s*" + NAMES + "?\\s*×?\\s*([\\d.]+)(%?)")
+## 其他目标吃几成写在被动自己卡上的角色：角色号 → 被动
+const REST_ON := {174: 10276}
+
+
+## 卡面伤害行 → {v 按 params 算出来的一段（或合计）数, total 写的是不是合计, rest 其他目标的一段是 v 的几倍, sums [[写的合计, 每段倍率]]}；读不出为空
+static func read_damage(card: Array, params: Array, actor := 0) -> Dictionary:
+	var out := {}
 	for i in range(1, card.size()):
 		var ln := str(card[i]).replace("（满级；1 级一半）", "")
 		if not (ln.begins_with("伤害：") or (ln.begins_with("效果") and RegEx.create_from_string("造成" + NAMES).search(ln) != null)):
 			continue
 		for c in ln.split("；"):
-			var v := 0.0
-			var last := -1
-			for m in _term.search_all(c):
-				if last >= 0 and not c.substr(last, m.get_start() - last).strip_edges() in ["", "＋", "+"]:
-					break
-				last = m.get_end()
-				var names := RegEx.create_from_string(NAMES).search_all(m.get_string(2)).map(func(x): return x.get_string(0))
-				var idx := []
-				for n in names:
-					idx.append_array([3, 5] if n == "双防" else [2, 4] if n == "双攻" else [STAT_IDX[n]])
-				var k := m.get_string(5).to_float() if m.get_string(5) != "" else 1.0
-				if m.get_string(6) == "%":
-					k /= 100.0
-				var vals := idx.map(func(x): return float(params[x]))
-				if m.get_string(4) == "取高":
-					v += k * float(vals.max())
-				elif m.get_string(4) == "各" or m.get_string(1) != "" or idx.size() == 1 or m.get_string(2).contains("、"):
-					v += k * float(vals.reduce(func(x, y): return x + y, 0.0))
-				else:  # 物攻＋生命上限×2%：前面的按 1 倍
-					v += k * float(vals.back())
-					for x in vals.slice(0, -1):
-						v += x
-			if v > 0.0:
+			if out.has("v") and _rest.search(c) == null:
+				continue
+			var r := _rest.search(c)
+			var f := _formula(c if r == null or out.has("v") else c.substr(0, r.get_start()), params)
+			if f.v <= 0.0:
+				continue
+			if not out.has("v"):
 				var after := RegEx.create_from_string("\\)×(\\d+)%").search(c)  # (物攻×1＋物防×10%)×90%
 				if after != null:
-					v *= after.get_string(1).to_float() / 100.0
-				for row in card:
-					var cut := RegEx.create_from_string("每段按([\\d.]+)%算").search(str(row))
-					if cut != null:
-						v *= cut.get_string(1).to_float() / 100.0
-				var head := c.substr(0, _term.search(c).get_start())
-				return {"v": v, "total": head.contains("合计")}
-	return {}
+					f.v *= after.get_string(1).to_float() / 100.0
+				out = {"v": f.v, "total": str(f.head).contains("合计"), "sums": []}
+			if str(f.head).contains("每段"):
+				var sm := _sum.search(c)
+				if sm != null:
+					out.sums.append([sm.get_string(1).to_float() / (100.0 if sm.get_string(2) == "%" else 1.0), f.k])
+		if out.has("v"):
+			break
+	if out.is_empty():
+		return out
+	for row in card + ([] if not REST_ON.has(actor) else _card(XDB.rec("Skills", REST_ON[actor]))):
+		var r := _rest.search(str(row))
+		if r != null and not out.has("rest"):
+			var t := str(row).substr(r.get_end())
+			var f := _formula(t, params)
+			var p := _rest_pct.search(t)
+			if f.v > 0.0:
+				out["rest"] = f.v / out.v
+			elif t.contains("一半"):
+				out["rest"] = 0.5
+			elif p != null:
+				out["rest"] = p.get_string(1).to_float() / 100.0
+	for row in card:
+		var cut := RegEx.create_from_string("每段按([\\d.]+)%算").search(str(row))
+		if cut != null:
+			out.v *= cut.get_string(1).to_float() / 100.0
+	return out
 
 
 # ---- 对账 ----
@@ -492,6 +546,40 @@ static func judge(sid: int, row: Dictionary) -> Array:
 	return bad
 
 
+## 溅射的折扣有的乘在终态乘区里（已除掉），这时拿实际打出的数跟主目标比；三个木桩防御一样，比值就是折扣
+static func _splash_ok(own: Array, h: Array, rest: float) -> bool:
+	return own.any(func(m): return int(m[1]) == 0 and float(m[2]) > 0.0 and absf(float(h[2]) / float(m[2]) / rest - 1.0) <= 0.02)
+
+
+## 倍率：每一段、每个目标都要对上卡面（其他目标写了几成就按几成）；写了「合计 N」的，N＝每段倍率×卡面段数
+static func judge_mult(row: Dictionary) -> Array:
+	var own: Array = row.own.filter(func(h): return int(h[1]) >= 0)
+	var d := read_damage(row.card, row.params, int(row.actor))
+	if d.is_empty() or own.is_empty():
+		return ["伤害行读不出倍率"]
+	var bad := []
+	# 写合计的：各段相加；模块自己把合计平分到各段的（cap_hits），分摊已在终态乘区里除掉，一段就是合计
+	var split: bool = row.spec.get("damage") is Dictionary and float(row.spec.damage.get("cap_hits", 1)) > 1.0
+	var random: bool = int(row.scope) in [3, 4, 5, 6]
+	var off := {}
+	for at in 3:
+		var hs: Array = own.filter(func(h): return int(h[1]) == at)
+		var want := float(d.v) * (float(d.get("rest", 1.0)) if at > 0 and not random else 1.0)
+		for h in hs:
+			var k := float(h[3]) * (hs.size() if d.total and not split else 1) / want
+			if k <= 0.0:
+				off["有一段没有结算明细，倍率对不了"] = true
+			elif absf(k - 1.0) > 0.02 and not (at > 0 and d.get("rest", 1.0) < 1.0 and _splash_ok(own, h, float(d.rest))):
+				off["%s倍率和实际差 ×%.2f" % ["" if at == 0 or random else "其他敌人", k]] = true
+	bad.append_array(off.keys())
+	var c := read_card(row.card)
+	var segs: int = maxi(1, c.pick) * maxi(1, c.each) if random else int(c.segs[0]) if not c.segs.is_empty() else own.filter(func(h): return int(h[1]) == 0).size()
+	for x in d.sums:
+		if absf(float(x[0]) - float(x[1]) * segs) > 0.011 * float(x[0]):
+			bad.append("合计倍率写 %s，按每段×%d 段是 %s" % [snappedf(x[0], 0.01), segs, snappedf(float(x[1]) * segs, 0.01)])
+	return bad
+
+
 func _run() -> void:
 	XTianqiSegAlien.ENABLED = false
 	Kit.new_game("zhengdao")
@@ -508,30 +596,15 @@ func _run() -> void:
 		var row: Dictionary = rows[k]
 		row["bad"] = judge(int(k), row)
 		row["own"] = own_hits(int(k), row.runs)
-		var d := read_damage(row.card, row.params)
-		var mine: Array = row.own.filter(func(h): return int(h[1]) == 0)
-		if mine.is_empty():
-			mine = row.own
-		if d.is_empty() or mine.is_empty():
-			row["k"] = -1.0
-			continue
-		# 写合计的：各段相加；模块自己把合计平分到各段的（cap_hits），分摊已在终态乘区里除掉，一段就是合计
-		var split: bool = row.spec.get("damage") is Dictionary and float(row.spec.damage.get("cap_hits", 1)) > 1.0
-		row["k"] = float(mine[0][3]) * (mine.size() if d.total and not split else 1) / float(d.v)
-		if row.k <= 0.0:
-			row["bad"].append("这一下没有结算明细，倍率对不了")
-		elif absf(row.k - 1.0) > 0.02:
-			row["bad"].append("倍率和实际差 ×%.3f" % row.k)
+		row["bad"].append_array(judge_mult(row))
 	var red := []
 	var used := {}
 	for k in rows:
 		var row: Dictionary = rows[k]
-		if row.k < 0.0:
-			row["bad"].append("伤害行读不出倍率")
 		for b in row.bad:
 			var why := excuse(int(k), str(b))
 			if why != "":
-				used["%s|%s" % [k, _sort_of(str(b))]] = true
+				used["%s|%s" % [k, b]] = true
 				continue
 			red.append("%s %s：%s" % [k, row.name, b])
 			print("BAD %s %d %s | %s | %s" % [k, int(row.actor), row.name, b, " / ".join(row.card.slice(1).filter(func(l): return RegEx.create_from_string("目标：|段数：|^效果|^伤害：").search(l) != null))])
@@ -539,10 +612,10 @@ func _run() -> void:
 	_check("card_matches_cast", red.is_empty(), red.slice(0, 40))
 	var stale := []
 	for why in EXEMPT:
-		for sort in EXEMPT[why]:
-			for id in EXEMPT[why][sort]:
-				if rows.has(str(id)) and not used.has("%d|%s" % [id, sort]):
-					stale.append("%d %s（%s）" % [id, sort, why])
+		for id in EXEMPT[why]:
+			for b in EXEMPT[why][id]:
+				if rows.has(str(id)) and not used.has("%d|%s" % [id, b]):
+					stale.append("%d %s（%s）" % [id, b, why])
 	_check("no_stale_exempt", stale.is_empty(), stale)
 	if part == 1:
 		_gear_cards()
@@ -559,36 +632,29 @@ func _check(name: String, ok: bool, detail = null) -> void:
 	results.append({"name": name, "passed": ok, "detail": detail})
 
 
-# ---- 豁免：理由 → {哪一项: [技能号]}。不再需要的豁免也会红 ----
+# ---- 豁免：理由 → {技能号: [报出来的原话]}。连预期实打几段、差几倍一起写死：多一句、数不同都照样红；不再需要的也会红 ----
 
 const EXEMPT := {
-	"幸运到物攻一半、等于物攻各多一段，卡上写着；台上六维一样高，两段全吃到": {"段数": [10171, 10172, 10173, 10174]},
-	"敏捷高于目标多出手，卡上写着（三段时每段 −20%）；台上敏捷高": {"段数": [1226, 2121]},
-	"敏捷到目标 1.5 倍多两段，卡上写着；台上敏捷高": {"段数": [10439]},
-	"控制招，只挂长梦，卡上不写伤害": {"倍率": [5514]},
-	"原版连击普攻，没有改写卡，卡上不写伤害": {"倍率": [3]},
-	"按谷雨攒下的生命储备算，台上没有储备": {"倍率": [10292]},
-	"剑势接近程度、朔望层数、霜痕都乘在公式里，卡上逐条写着": {"倍率": [10187]},
-	"岚脚会变成别的五式，两遍都变了招；变招各自另有一条对账": {"倍率": [223]},
-	"再释放才放的半伤版，单独放不减半": {"倍率": [1348]},
-	"合击：由在场的刘关张各放自己那一招（632～634），自身不出伤": {"无伤害": [543], "倍率": [543]},
-	"T863 正在修打自己人；修好合进来后把这条删掉": {"段数": [3896], "目标": [3896]},
+	"幸运到物攻一半、等于物攻各多一段，卡上写着；台上六维一样高，两段全吃到": {10171: ["写 2 段，实际 4 段"], 10172: ["写 2 段，实际 4 段"], 10173: ["写 2 段，实际 4 段"], 10174: ["写 6 段，实际 8 段"]},
+	"敏捷高于目标多出手，卡上写着（三段时每段 −20%）；台上敏捷高": {1226: ["写 2 段，实际 3 段"], 2121: ["写 2 段，实际 3 段"]},
+	"敏捷到目标 1.5 倍多两段，卡上写着；台上敏捷高": {10439: ["写 4 段，实际 6 段"]},
+	"控制招，只挂长梦，卡上不写伤害": {5514: ["伤害行读不出倍率"]},
+	"原版连击普攻，没有改写卡，卡上不写伤害": {3: ["伤害行读不出倍率"]},
+	"按谷雨攒下的生命储备算，台上没有储备": {10292: ["有一段没有结算明细，倍率对不了"]},
+	"剑势接近程度、朔望层数、霜痕都乘在公式里，卡上逐条写着": {10187: ["倍率和实际差 ×1.39"]},
+	"岚脚会变成别的五式，两遍都变了招；变招各自另有一条对账": {223: ["倍率和实际差 ×1.33"]},
+	"再释放才放的半伤版，单独放不减半": {1348: ["倍率和实际差 ×2.00"]},
+	"合击：由在场的刘关张各放自己那一招（632～634），自身不出伤": {543: ["放出来没有伤害", "伤害行读不出倍率"]},
+	"第一段挂上戮仙印记，之后每段 ×4；启封要不要留、卡上怎么写另开卡": {5576: ["倍率和实际差 ×4.00", "其他敌人倍率和实际差 ×4.00"], 5577: ["倍率和实际差 ×4.00", "其他敌人倍率和实际差 ×4.00"]},
+	"打完主目标自己生命上限变 3.5 倍，后面的敌人按涨过的算；另开卡": {5624: ["其他敌人倍率和实际差 ×3.50"]},
+	"打完第一个目标自己就进极脆，后两次按削过的物攻算；另开卡": {10458: ["倍率和实际差 ×0.38"]},
+	"T863 正在修打自己人；修好合进来后把这条删掉": {3896: ["打到自己人", "目标行写「敌方单体」，实际 all [2, 2, 2]", "写 6 段，实际 2 段"]},
 }
-
-
-static func _sort_of(b: String) -> String:
-	if b.contains("倍率"):
-		return "倍率"
-	if b.contains("没有伤害"):
-		return "无伤害"
-	if b.begins_with("目标行") or b.begins_with("正文") or b.begins_with("打到"):
-		return "目标"
-	return "段数"
 
 
 static func excuse(id: int, b: String) -> String:
 	for why in EXEMPT:
-		if (EXEMPT[why].get(_sort_of(b), []) as Array).has(id):
+		if (EXEMPT[why].get(id, []) as Array).has(b):
 			return why
 	return ""
 
