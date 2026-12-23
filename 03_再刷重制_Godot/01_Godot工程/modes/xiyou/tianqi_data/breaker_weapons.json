@@ -140,7 +140,7 @@
   },
   {
    "key": "ranshuang", "name": "燃霜", "wtype": 11, "direction": 4, "base_id": 1612, "element": 1,
-   "desc": "攻击附加火／冰双系取优判定，命中弱点系时本次伤害 +15%\n命中时 35% 概率附加 2 回合灼烧或冻伤",
+   "desc": "攻击附加火／冰双系取优判定，命中弱点系时本次伤害 +15%\n命中时 35% 概率附加 2 回合灼烧或冻伤，火／冰抗性会压低概率",
    "effects": [
     {"code": "fire_ice_dual", "weak_dmg_pct": 15, "status_chance": 35, "status_turns": 2}
    ]

@@ -2145,6 +2145,10 @@ def element_effects_rules(table: dict) -> list:
     for name in ('boss_chance_rate', 'dot_tick_cap'):
         if not (isinstance(rules.get(name), (int, float)) and 0 <= rules[name] <= 1):
             bad.append('effect_rules.%s 应在 [0, 1]' % name)
+    rt = rules.get('resist_through')  # T891：元素抗性折挂上几率的上下限
+    if not (isinstance(rt, dict) and set(rt) == {'min', 'max'}
+            and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in rt.values()) and 0 <= rt['min'] <= rt['max'] <= 1):
+        bad.append('effect_rules.resist_through 应为 {min, max}，0 ≤ min ≤ max ≤ 1：%r' % (rt,))
     for k, v in table.get('effect_immunity', {}).items():
         if int(k) not in base or int(k) == 8:
             bad.append('effect_immunity 键应为神圣以外的基础十系：%s' % k)

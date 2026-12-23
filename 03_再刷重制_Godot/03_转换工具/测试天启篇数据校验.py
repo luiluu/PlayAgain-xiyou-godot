@@ -1834,6 +1834,8 @@ class ElementEffectsRules(unittest.TestCase):
             (lambda t: t['effect_tiers']['many'].__setitem__('chance', 2), 'chance'),
             (lambda t: t['effect_tier_of'].__setitem__('5', 'huge'), 'effect_tier_of'),
             (lambda t: t['effect_rules'].__setitem__('stun_shared_cooldown', -1), 'stun_shared_cooldown'),
+            (lambda t: t['effect_rules'].pop('resist_through'), 'resist_through'),
+            (lambda t: t['effect_rules']['resist_through'].__setitem__('max', 1.5), 'resist_through'),
             (lambda t: t['effect_immunity']['2']['constitution'].append(11), 'constitution'),
             (lambda t: t['effect_immunity'].__setitem__('8', {}), '神圣以外'),
             (lambda t: t['effect_merge'].__setitem__('2', ''), 'effect_merge'),
