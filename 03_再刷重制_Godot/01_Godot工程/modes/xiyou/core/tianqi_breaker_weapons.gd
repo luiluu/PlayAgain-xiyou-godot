@@ -511,6 +511,19 @@ static func refinable(item) -> bool:
 		and r.weapons.any(func(x): return int(x) == int(item.get("base", 0))) and int(item.get("meta", {}).get("req_level", 0)) < int(r.level)
 
 
+## 精铸过的旧兵：名单里的武器，等级已到精铸那一档、原表没到（精铸不另记标记）。不看 REFINE，关了开关也认得出
+static func is_refined(item) -> bool:
+	var r := refine_price()
+	if not (item is Dictionary) or r.is_empty() or str(item.get("kind", "")) != "weapon" or not r.weapons.any(func(x): return int(x) == int(item.get("base", 0))):
+		return false
+	return int(item.get("meta", {}).get("req_level", 0)) >= int(r.level) and int(XDB.rec("Weapons", int(item.base)).get("meta", {}).get("req_level", 0)) < int(r.level)
+
+
+## 星级仓库：精铸过的旧兵西游档不列、不能取（名字、等级、词条在那边都不对），原物留在仓库；启封档之间照常互通
+static func star_refined_blocked(s: XState, item) -> bool:
+	return is_refined(item) and not (s != null and XTianqi.active(s))
+
+
 static func refine_candidates(s: XState) -> Array:
 	if not REFINE or not on(s):
 		return []

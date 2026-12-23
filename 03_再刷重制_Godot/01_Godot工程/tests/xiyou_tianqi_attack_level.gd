@@ -29,7 +29,7 @@ func _run() -> void:
 	XMessageBox.auto = true
 	XTianqiBalance.data()["combat_rules"]["enemy_hp_pct"] = 100
 	_on(true)
-	for f in [_mults, _shared, _low, _aoe, _eats, _magic, _guard, _off, _cards]:
+	for f in [_mults, _shared, _low, _aoe, _eats, _magic, _guard, _off, _cards, _warehouse]:
 		f.call()
 	_on(false)
 	XState.current = null
@@ -212,7 +212,7 @@ func _cards() -> void:
 	XState.current = s
 	var it := XGear.create("weapon", 1614, s)
 	var note := str(XTianqiSkills.gear_view(it).note)
-	_check("cards.last_card", not note.contains("攻击次数+1") and note.contains("平手牌"), note.left(900))
+	_check("cards.last_card", not note.contains("攻击次数+1") and not note.contains("平手牌") and note.count("卡牌大师（") == 1 and note.contains("三张牌都算普通攻击）"), note.left(900))
 	s.set_variable(20, 25)
 	for wid in [1504, 1505, 1508, 1614, 1887]:
 		var w := XGear.create("weapon", wid, s)
@@ -225,3 +225,49 @@ func _cards() -> void:
 		var now := XTianqiGear.effective_params(XTianqiSkills.gear_view(w))
 		_check("cards.refine.%d" % wid, res.has("ok") and maxf(now[2], now[4]) > before and str(w.name).contains("精铸·"), [res.get("error"), before, now])
 	_check("cards.bow_not_yet", not B.refinable(XGear.create("weapon", 1123, s)))
+
+
+## 精铸过的旧兵存进星级仓库：西游档列不出、取不出、东西还在；另一个启封档照常取
+func _warehouse() -> void:
+	var old_dir := XSave.dir_override
+	XSave.dir_override = ProjectSettings.globalize_path("user://t881_wh_%d" % OS.get_process_id())
+	DirAccess.make_dir_recursive_absolute(XSave.dir_override)
+	XStarWarehouse.path_override = XSave.dir().path_join("star_warehouse.json")
+	XStarWarehouse._loaded_path = "<unloaded>"
+	XStarWarehouse._gear.clear()
+	XStarWarehouse._pending.clear()
+	XStarWarehouse._owners.clear()
+	var s := _state(162)
+	XState.current = s
+	s.set_variable(20, 25)
+	var list: Array = B.refine_price().weapons
+	for wid in list + [1505]:  # 最后一把 1505 不精铸，当对照
+		var w := XGear.create("weapon", int(wid), s)
+		s.gear.append(w)
+		if w != null and XStarWarehouse._gear.size() < list.size():
+			s.gain_item(2530, 999)
+			s.gain_item(3411, 99)
+			_check("wh.refine.%d" % wid, not B.is_refined(w) and B.refine(s, w).has("ok") and B.is_refined(w))
+		_check("wh.deposit.%d" % wid, XStarWarehouse.deposit_gear(s, w) == "", XStarWarehouse.last_error)
+	var n := list.size() + 1
+	XStarWarehouse._loaded_path = "<unloaded>"  # 从盘上重读一遍，走 JSON
+	var all: Array = XStarWarehouse.gear().duplicate()
+	_check("wh.all_in", all.size() == n and all.filter(func(e): return B.is_refined(e)).size() == n - 1, all.size())
+	var west := XState.new()
+	XState.current = west
+	west.add_actor(4)
+	var seen := XStarWarehouse.withdrawable_gear()
+	_check("wh.west_sees_plain_only", seen.size() == 1 and not B.is_refined(seen[0]), seen.map(func(e): return e.name))
+	_check("wh.west_cannot_take", all.filter(func(e): return B.is_refined(e)).all(func(e): return not XStarWarehouse.can_withdraw_gear(west, e) and not XStarWarehouse.withdraw_gear(west, e)))
+	_check("wh.west_keeps", XStarWarehouse.gear().size() == n and west.gear.is_empty(), XStarWarehouse.gear().size())
+	var other := _state(70)  # 另一个启封档
+	XState.current = other
+	_check("wh.tianqi_sees_all", XStarWarehouse.withdrawable_gear().size() == n)
+	for e in all.filter(func(x): return B.is_refined(x)):
+		_check("wh.tianqi_takes.%d" % int(e.base), XStarWarehouse.can_withdraw_gear(other, e) and XStarWarehouse.withdraw_gear(other, e) and str(e.name).contains("精铸·"), [XStarWarehouse.last_error, e.name])
+	XStarWarehouse.path_override = ""
+	XStarWarehouse._loaded_path = "<unloaded>"
+	for f in DirAccess.get_files_at(XSave.dir_override):
+		DirAccess.remove_absolute(XSave.dir_override.path_join(f))
+	DirAccess.remove_absolute(XSave.dir_override)
+	XSave.dir_override = old_dir
