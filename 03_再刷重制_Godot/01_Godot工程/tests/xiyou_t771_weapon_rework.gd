@@ -722,6 +722,7 @@ func _r2_stats() -> void:
 ## 四骑士各线（本体＋生存战）真实战斗探针：紫霞打一个非骑士的旁敌（没有就打骑士），溅射别撞规则：
 ## 生存战骑士锁血≥1、每行记账不超过目标实际掉的血、骑士不被溅射打死在锁血之外
 func _r2_four() -> void:
+	XTianqiAttackLine.REDIRECT = false  # T863：主目标倒下后普攻会转火，那几行是普通命中，不是这里要查的溅射
 	for line in ["death", "war", "famine", "plague"]:
 		for mode in ["body", "survival"]:
 			var s := _tq([70, 8, 9, 10], 40)
@@ -753,6 +754,7 @@ func _r2_four() -> void:
 				ok = ok and kn.hp >= 1.0
 			check("r2f_%s_%s" % [line, mode], ok, why)
 			lg.end_battle(0)
+	XTianqiAttackLine.REDIRECT = true
 
 
 func _r1_text() -> void:

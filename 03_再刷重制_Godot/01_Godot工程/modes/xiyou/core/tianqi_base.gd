@@ -68,6 +68,8 @@ static var TUNE_T783 := true
 static var TUNE_T838A := true
 ## T838（D470）：钟离（天星·陨、地心·岩脊）、谷雨按生命算的伤害压到 225 万以下的覆盖层（tune.T838B；护盾、治疗、储备上限不动）。false＋reload_table() 回退
 static var TUNE_T838B := true
+## T863：马宝国 3896 六段都打所选敌人（原版后 4 段写成我方全体）的覆盖层（tune.T863）。false＋XTianqiSkills.reload_table() 回退
+static var TUNE_T863 := true
 ## T865：启封技能实放和卡面对平的覆盖层（skill_rework.json 的 tune.T865，叠在最后）：动作里多打出来的段、单体招误打全体改回设计，其余只改卡面。false＋XTianqiSkills.reload_table() 回退
 static var TUNE_T865 := true
 ## T870（D502，Kyo 12-23「改公式，保留敏捷流幸运流」）：吃敏捷、幸运、双攻的招不再扣两道。开着时我方角色卡招：敏捷、幸运、对半的双攻先按 base_line.json 的
