@@ -125,6 +125,7 @@
   "XTianqiLedger.live_confirm_rows": "rows",
   "XTianqiLedger.live_confirm_add": "{\"add\": 0.0, \"nine\": 0.0}",
   "XTianqiBase.param_base": "NAN",
+  "XTianqiBase.fold_rate": "1.0",
   "XTianqiBrand.realm": "0",
   "XTianqiBrand.last_realm": "6",
   "XTianqiLedger.take_module_derived": "true",
