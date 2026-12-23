@@ -776,7 +776,7 @@ func _safe_damage(a: XBattler, t: XBattler, rec: Dictionary) -> float:
 	var m := _mastery_re.search(str(rec.get("note", "")))
 	var mastery := 1.0 + level * (float(m.get_string(1)) if m else 0.10)
 	if tq_on() and XTianqiSkills.mastery_on() and not is_item(rec):
-		mastery = XTianqiSkills.mastery_damage(1.0, int(level))  # 天启篇：每级 +3%、上限 10 级
+		mastery = XTianqiSkillPeak.mastered(rec, a, 1.0, int(level)) * XTianqiSkillPeak.effect_mult(rec, a, {"tianqi_logic": logic})  # 天启篇：每级 +3%、上限 10 级；11 级以上和 13 级新效果（T884）
 	var extra := float(p.get("multiplier", 1.0)) * (1.0 if tq_rec else XSmartAIProfiles.boosts(a, rec))
 	if type == 1 and a is XActor:
 		extra *= maxf(0.0, 1.0 + float(a.passive_cache().get("globalHarmRi", 0.0)))

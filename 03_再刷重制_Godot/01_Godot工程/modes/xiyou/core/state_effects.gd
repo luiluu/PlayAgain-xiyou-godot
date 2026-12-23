@@ -891,7 +891,7 @@ static func _poison_tick(e: Dictionary, holder: XBattler, c: Dictionary, ctx: Di
 	var rc: XResourceContext = ctx.resources
 	# regenerateStateEffects clears this holder's result, while retaining the source domain.
 	rc.seed_result(holder, XResourceContext.empty_result())
-	rc.gain(holder, "hp", -XTianqiNoX6.scale_direct(c.get("origin"), holder, float(out.value)))  # 去全队 ×6：按我方能力算的绝对值直接扣血跟敌人血量缩 1/6（O-470）
+	rc.gain(holder, "hp", -XTianqiNoX6.scale_direct(c.get("origin"), holder, float(out.value) * XTianqiSkillPeak.dot_mult(XAlienBattle.active_logic(), holder, int(c.state_id))))  # T884：施放时 10 级以上的那几级；去全队 ×6：按我方能力算的绝对值直接扣血跟敌人血量缩 1/6（O-470）
 	var r := rc.result(holder)
 	if ctx.get("emit") is Callable and ctx.emit.is_valid():
 		ctx.emit.call({"type": "regen", "target": holder, "hp": r.hpDamage, "animation": int(e.animation), "state": int(c.state_id)})

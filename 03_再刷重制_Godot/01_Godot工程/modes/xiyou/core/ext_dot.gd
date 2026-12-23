@@ -83,7 +83,7 @@ static func _one(logic: XBattleLogic, rc: XResourceContext, b: XBattler, st: Dic
 		return
 	var value := 0.0
 	if kind == "tianqi":  # 天启篇技能重构的层数持续伤害（曹操霸道真气）
-		value = XTianqiSkills.dot_value(a, b, d)
+		value = XTianqiSkills.dot_value(a, b, d) * XTianqiSkillPeak.dot_mult(logic, b, id)  # T884：施放时 10 级以上的那几级
 	elif kind == "damagedot":
 		# 2038：施加者是角色→原版取全局泄漏值，起点 0＝什么也不做；否则读持有者的 damagedot（Apply Effect 写入 state_data._damagedot，
 		# 见 state_effects 2038 apply；敌人持有者 hasSkill 报错没写＝原版 value 是 undefined，gainHp(NaN) 对敌人什么也没改，只多一个 0 的弹字，这里不弹）
@@ -103,6 +103,8 @@ static func _one(logic: XBattleLogic, rc: XResourceContext, b: XBattler, st: Dic
 			return
 		value = float(out.value)
 		value = XTianqiBase.dot_value(id, value, b, program)  # 天启篇期四（总开关关着原样）：常数持续伤害整条换成持有者生命上限的百分比（abs_rescale.json，T081）
+		if _reads_origin(program):
+			value *= XTianqiSkillPeak.dot_mult(logic, b, id)  # T884：只跟按施加者能力算的
 		value = XGuardianRework.dot_pct(id, value, a, b)  # T402（D257）：守层者本身挂的、表里单列的层（22 层三眼娃毒、出血）改按本层比例
 	value = XTianqiTrumpet.dot_value(a, value)  # 天启篇号卷三号：自己上的持续伤害、持续回复 +33%
 	var healing := bool(d.healing)

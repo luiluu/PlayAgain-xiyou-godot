@@ -409,6 +409,7 @@ static func formula(a, b, item: Dictionary) -> float:
 		n = int(last_cast.get("pairs", 0))
 	if ai_preview and own(a) and cast.is_empty():
 		n = pairs(a)  # 智能 AI 选招预览（还没开始放，cast 空）：按当前苍、赫印的对数估，只读
+	n = XTianqiSkillPeak.pairs(a, id, n, pairs.size())  # T884：13 级多算一对（默认关）
 	if pairs.is_empty() or n < 1:
 		return 0.0
 	var coef := float(pairs[mini(n, pairs.size()) - 1]) / maxf(1.0, float(sp.get("gojo_hits", 1)))  # T209：gojo_hits 段（卡上写合计，按段分；seq split_effects 同段数）
