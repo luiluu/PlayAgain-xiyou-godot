@@ -108,6 +108,7 @@ func _arm(key: String, arm: String, sd: int) -> Dictionary:
 	WA.test_entries.clear()
 	WA.ENABLED = true
 	var team: Array = [aid] + mates
+	bench_key = key
 	dress_key = key if arm != "off" else ""
 	var s: XState = _build_state("B", diff, {"field": team, "roles": ["输出", "坦克", "辅助", "辅助"], "helper": helper}, floor_no, 75, "war", full).state
 	dress_key = ""
@@ -144,11 +145,52 @@ func _arm(key: String, arm: String, sd: int) -> Dictionary:
 		all += float(x)
 	WA.test_entries.clear()
 	WA.ENABLED = true
-	return {"own": float(lg.dmg.get(aid, 0.0)) / n, "team": all / n, "turns": int(r.turns), "won": bool(r.get("won", false)), "falls": int(r.get("falls_total", 0)), "kinds": lg.kinds, "casts": lg.casts, "by_kind": lg.by_kind, "params": params, "killed": int(r.get("killed", 0))}
+	return {"own": float(lg.dmg.get(aid, 0.0)) / n, "team": all / n, "turns": int(r.turns), "won": bool(r.get("won", false)), "falls": int(r.get("falls_total", 0)), "kinds": lg.kinds, "casts": lg.casts, "by_kind": lg.by_kind, "params": params, "weapon": [str(a.equips[0].get("name", "")), int(a.equips[0].get("wtypeId", 0))] if a.equips[0] is Dictionary else [], "killed": int(r.get("killed", 0))}
 
 
 ## 戴「属性换读」类词条（玛莎御风术）时按词条配装：挑装备那一刻把被换的招当成读新属性，装完马上还原。不戴照旧按魔攻配
 var dress_key := ""
+var bench_key := ""  # 正在量的那条，戴不戴都设
+
+
+## 词条里点名的招要什么武器类型（克洛什绿矢要弓、张三丰太极拳要拳爪）。配装按分数挑，挑到别的类型招就放不出来、整场普攻，量出来的比值是虚的
+func _need_wtypes(row: Dictionary) -> Array:
+	var ids: Array = row.get("proj", {}).keys()
+	for box in row.values():
+		if box is Dictionary and box.has("cast"):
+			ids.append(box.cast)
+	var out := []
+	for id in ids:
+		var sk := XDB.rec("Skills", int(id))
+		for k in ["requiredWtypeId1", "requiredWtypeId2"]:
+			if int(sk.get(k, 0)) > 0 and not out.has(int(sk[k])):
+				out.append(int(sk[k]))
+	return out
+
+
+## 主手类型不对就换：同一池子（先 65～75 级 5～6 品，没有再放宽）里分最高的那把，词条照同一个随机流掷
+func _fix_weapon(s: XState, a: XActor, role: String, need: Array, lv: int, rng: RandomNumberGenerator) -> void:
+	if need.is_empty() or (a.equips[0] is Dictionary and need.has(int(a.equips[0].get("wtypeId", 0)))):
+		return
+	var w := K.main_weights(a)
+	for band in [[65, 5], [40, 3], [1, 1]]:
+		var best := {}
+		var top := -1.0
+		for row in _db_items(1):
+			if int(row.req) < band[0] or int(row.req) > mini(75, lv) or int(row.grade) < band[1] or int(row.grade) > 6 or not need.has(int(row.rec.get("wtypeId", 0))):
+				continue
+			var item := XGear.template("weapon", int(row.rec.id))
+			if not a.can_equip(item) or not XTianqiGear.applies(item):
+				continue
+			var sc := _role_gear_score(XTianqiGear.effective_params(item), role, w, 1) + float(row.req) * 2.0 + float(row.grade) * 50.0
+			if sc > top:
+				top = sc
+				best = item
+		if not best.is_empty():
+			best["instanceId"] = "t858_fix_%d" % int(a.actor_id)
+			XTianqiAffixRoll.apply(best, s, func(): return rng.randf())
+			a.equips[0] = best
+			return
 
 
 func _equip_actor(s: XState, a: XActor, tpl: String, d: String, role: String, f: int, lv: int, rng: RandomNumberGenerator, qstream: XRandomStream, preferred_weapon := "") -> Array:
@@ -168,6 +210,9 @@ func _equip_actor(s: XState, a: XActor, tpl: String, d: String, role: String, f:
 	var out: Array = super(s, a, tpl, d, role, f, lv, rng, qstream, preferred_weapon)
 	for sid in kept:
 		XTianqiSkills.spec(int(sid)).damage.stats = kept[sid]
+	var me: Dictionary = WA.data().entries.get(bench_key, {})
+	if int(me.get("actor", 0)) == int(a.actor_id):
+		_fix_weapon(s, a, role, _need_wtypes(me), lv, rng)
 	return out
 
 
