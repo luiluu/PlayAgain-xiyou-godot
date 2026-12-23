@@ -315,7 +315,13 @@ static func lianji_text(a) -> String:
 	var pct := lianji_pct(a)
 	if toji_whole() and XToji.own(a):
 		return "主动普攻的攻击次数 +1，改为整套伤害 +%s%%" % _num(float(_row(a).get("extra_pct", 5)) * pct / 100.0)
-	return "主动普攻的攻击次数 +1，多出的一击造成 %s%% 伤害" % _num(float(pct) * rate_of(a, a.attack_skill()))
+	# 说明在建技能表时算，不能读 attack_skill_id（它要技能表）：换普攻的秘籍直接看身上的装备
+	var r := rate_of(a, {})
+	for e in a.equips:
+		var id := XBattler.replace_attack_of(e)
+		if id > 0:
+			r = minf(r, rate_of(a, {"id": id}))
+	return "主动普攻的攻击次数 +1，多出的一击造成 %s%% 伤害" % _num(float(pct) * r)
 
 
 static func _num(v: float) -> String:
