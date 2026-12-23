@@ -1,7 +1,7 @@
 # 交付：luiluu/t888
 
 - 车道／工作者：T888 启封属性标色、防御改叫物理抗性和魔法抗性（cc，claude-opus-5-6＋medium）
-- 状态：进行中
+- 状态：可合并
 
 ## 变更记录草稿
 
@@ -60,9 +60,17 @@
 
 ### 要知道的
 
-- 和 luiluu/t886 试合，只有 `skin_equip_page.gd` 的 `_sync_card` 一处冲突：两边都在 `card_data` 那行后面加了一行，两行都留就行。
+- 和 luiluu/t886（8fa2ad381）试合有四处冲突。`battle_logic.gd`、`skill_mastery.gd`、`skin_equip_page.gd` 三处是底 ce4d4a4f6 和 T886 之间本来就有的，跟本单无关。本单只多一处：`skin_gear_detail.gd` 属性对比下面画词条变化的那一段，T886 把「极限·」前缀单独画成金色。没有真合过，建议的合法：前缀照 T886 画，剩下的走本单的上色，把 T886 那段最后一句 `XUiSkin.ds(…part…)` 换成下面这样（`etext` 已经过 `show`，开头跳过前缀的字数）：
+
+  ```gdscript
+  var from := erg.x + (epre.length() if ex > 0.0 else 0)
+  if not XStatText.paint(body, font, Vector2(ex, y + efs * 1.15), etext, from, erg.y, efs, XUiSkin.paint_color(er.get("color", XUiSkin.TEXT_2)), XUiSkin.outline_size(), XUiSkin.outline_color()):
+      XUiSkin.ds(body, font, Vector2(ex, y + efs * 1.15), part, HORIZONTAL_ALIGNMENT_LEFT, -1, efs, er.get("color", XUiSkin.TEXT_2))
+  ```
+- 和 batch/qifeng-1223c（ba954a357）、main（f49d4d9a1）试合没有冲突。
 - 「攻防敏运」这类缩写、「破防」没改，请小A 看要不要动。
 - 按钮上的字只改名，不上色。
+- 说明卡里「特效：」这类词条按句子上色；并列词共用一个数时（「暴击率、命中率+100%」），数跟着最后一个词。
 - 说明卡「命中 魔法」「暴击 可」几行归 T893，这里没细配。
 
 ## 进度账
@@ -73,3 +81,36 @@
 
 - 无
 
+## 动了的共用函数和开关
+
+| 函数／开关 | 调用方 N 处（附 grep 命令） | 逐处结论 |
+| --- | --- | --- |
+| `XUiSkin.ds` | 工程里 323 处（`git grep 'XUiSkin\.ds('`），没有逐处看 | 没开启封时只多一次判断，字和颜色照原样；启封里只换属性词的字和中性色，金色、涨跌色、品质色不动 |
+| `XSkinArt.bg_string` | 12 处（`git grep 'bg_string('`） | 只改名，不上色 |
+| `XMVCanvas.text` | 旧式窗口都走它，没有逐处看 | 同 `ds`；西游档 35 张图逐像素相同 |
+| `XUiSkin.HP`（常量改成按档取值） | 18 处（`git grep -w 'XUiSkin\.HP'`） | 西游档仍是玫粉；启封里是生命红。天衣卡边改读新常量 `XUiSkin.ROBE`，颜色没变 |
+| `XSkinText.wrap_lines` | 14 处（`git grep 'wrap_lines('`） | 折行前先改名，改名前后字数基本相同，行数不变 |
+| `XWebPanel._label` | 本文件和子类共用 | 返回 `XStatLabel`（还是 Label）；没有属性词时和原来一样 |
+| `XSkinTemplatePage.help_rows` | 42 处（`git grep 'help_rows('`） | 只在启封里把物理系元素的「物理抗性」写成「物理系抗性」；西游档原样返回 |
+| `XGearQuery.matches` | 检索页 | 只多认新词，旧词照旧 |
+
+## 验证
+
+- 新专项 xiyou_tianqi_stat_text 547/547：颜色表覆盖全部属性名、对比度都在 4.5:1 以上、同一个词处处同色、启封文案改名后没有漏网的「物防／魔防／防御力」、西游档和关开关时不变、搜索和减伤接口。技能说明卡是每 12 个抽 1 个，不是全量。
+- 云端选测（代码头 e1945beaa，266 场）：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51440365368 。失败 2 场：xiyou_tianqi_card_cast_2、xiyou_tianqi_t566。第一轮已对过日志，底 ce4d4a4f6 上同样失败，失败行逐字相同，不是本单引起的。
+- 改了两场旧测试的口径：xiyou_tianqi_battle_rules 按改名后的字比「不截断」，xiyou_ui_skin 的绘字登记表加了两个新文件。本机 144/144、111/111。
+- 西游档：35 张界面图和底逐像素相同（`皮肤关闭对照.py`，另外 23 张有差异的都是启封存档，本来就该变）；44 组同种子战斗和底逐行相同（t863_xiyou_same_seed）。这两项在 9410d6cf8 之前跑，之后只改了启封里的上色和测试。`--oracle` 没跑，战斗代码没动。
+- 语法检查、发行空壳 check、工具回归已过。没在真手机上看过。
+
+### 截图
+
+`03_再刷重制_Godot/04_验证/T888_属性标色/`，每张上半改前、下半改后。1280_ 是 1280×720，phone_ 是手机横屏 2340×1080 触屏（存成宽 1600）。人物、装备和飘字的数是摆出来的。样张1～3 是给 Kyo 看的那一版，物理抗性还是压深前的黄。神话装在商店那张（★绮天神极魄），装备页里同一件掷出来显示为不朽。这套图拍在 9410d6cf8，之后只多了一处变化：「双抗x115%」这种用字母 x 写的倍数，图上数字还是白的，现在跟属性同色（专项有查）；重拍排队太久，没补。
+
+## 本分支提交
+
+- 1206dddb2 颜色表、改名、专项和截图场景
+- de836cf87 折行前先改名、列表数值上色
+- 43bafe05d 状态详情和工坊行内上色
+- a72ccf3b8 血条同红、物理抗性压深、检索下拉改名
+- 9410d6cf8 加成与抗性页一致、状态详情胶囊上色
+- e1945beaa 字母 x 的倍数上色、两场旧测试口径
