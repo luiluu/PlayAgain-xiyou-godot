@@ -1,5 +1,5 @@
 extends "res://tests/virtual_player/t773_breaker_bench.gd"
-## 【cc·T884】技能 11～13 级量数：台同 T773（证道、75 级、31 层中位装备、钉住防御的木桩、10 回合），伤害是全部木桩合计、每回合。技能都按 10 级起。
+## 【cc·T884】技能 11～13 级量数：台同 T773（证道、75 级、31 层中位装备、钉住防御的木桩、10 回合，每回合给 25 TP、补满魔法），伤害是全部木桩合计、每回合。技能都按 10 级起。
 ##   off T884 关（现在）   on 开、全 10 级（只差治疗和功能招省消耗）   m13 主招（off 那遍伤害占比最高的招）练成 13 级   m13n 同 m13、只要等级不要新效果
 ##   （每件装备另按种子掷一套真词条，各模式同一套）   swap 三件装备各拿一条换成 +1 主招（T873 开，先换特效层，没有就换最后一条）   solo／solo13 全程只放一个常规招，10／13 级（放不出就普攻）
 ##   top＝一次行动打出的最高伤害。--support：治疗、护盾的人，每回合对残血／快满血的队友放一次，量补了多少血、多少护盾、花多少蓝。
@@ -49,8 +49,9 @@ func _prep(team: Array, gear: Dictionary, mode: String, main: int) -> Array:
 			var got := XTianqiAffixRoll.roll(eq, XTianqiAffixRoll.slot_key(eq), "zhengdao", _rng(884 + sd0 * 1009 + i * 31), 0, s)
 			if not got.is_empty():
 				XTianqiAffixRoll.set_affixes(eq, got)
-	if a.equips[0] is Dictionary:  # 掷到的中位武器自己换普攻的：技能流不拿它（不回 TP，招放不出来），去掉那一行、面板不变，同 T881 台
-		a.equips[0].note = RegEx.create_from_string("(?i)<Replace Attack:[^>]*>").sub(str(a.equips[0].get("note", "")), "", true)
+	for eq in a.equips:  # 掷到的装备自己换普攻的（主手、副手都有）：不回 TP，招放不出来，技能流不会拿；去掉那一行、面板不变，同 T881 台
+		if eq is Dictionary:
+			eq.note = RegEx.create_from_string("(?i)<Replace Attack:[^>]*>").sub(str(eq.get("note", "")), "", true)
 	var swapped := 0
 	if mode in ["m13", "m13n", "solo13", "h13"]:
 		a.mastery_group[main] = [13, 0]
@@ -106,6 +107,8 @@ func _shot(gear: Dictionary, mode: String, main: int, foe_n: int, sd: int) -> Ar
 			K._pin_def(e)
 			e.hp = e.mhp
 		a.hp = a.mhp
+		a.tp = minf(a.max_tp(), a.tp + 25.0)  # 木桩不还手，攒不出 TP：每回合给 25，约合 6 回合一次大招、一次爆发（方案 4.2 的标准循环）
+		a.mp = a.mmp
 		lg.start_turn()
 		lg.take_turn_start_logs()
 		for _i in 40:
