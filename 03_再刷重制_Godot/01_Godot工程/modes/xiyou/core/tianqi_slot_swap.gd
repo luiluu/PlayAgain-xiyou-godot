@@ -41,8 +41,8 @@ const EMPTY_BOOKS := [709, 1999, 3045, 3047, 3050, 3055, 3056]
 const BOOK_SWAP := {987: 1757, 1000: 1758, 1001: 1759, 1005: 1760}
 ## 只能打一次的首领必掉的图纸（T395，Kyo 11-22 定必掉）也换同价材料，照旧必掉：敌人号 → {图纸: 物品}
 const SURE_DROP_SWAP := {983: {1001: 1759}}
-## 只卖灵兽和灵兽图纸的「灵兽领养员」：启封三个货架全空，不出现
-const EMPTY_VENDOR := "132:5"
+## 去掉图纸后什么都不卖的商人，启封不出现："图:事件"。132:5 灵兽领养员（只卖灵兽和灵兽图纸）、106:20 演武商人（只卖 709）
+const EMPTY_VENDORS := ["132:5", "106:20"]
 
 
 static func on(s) -> bool:
@@ -91,7 +91,7 @@ static func drop_rows(s, enemy_id: int, rows: Array) -> Array:
 
 
 static func hides(map_id: int, event_id: int) -> bool:
-	return "%d:%d" % [map_id, event_id] == EMPTY_VENDOR and books_on(XState.current)
+	return EMPTY_VENDORS.has("%d:%d" % [map_id, event_id]) and books_on(XState.current)
 
 
 static func touches_item(id: int) -> bool:
