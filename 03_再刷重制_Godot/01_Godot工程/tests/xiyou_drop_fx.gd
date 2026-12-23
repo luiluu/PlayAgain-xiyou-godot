@@ -207,7 +207,7 @@ func _run() -> void:
 		[orb_3305.get("name", ""), orb_3310.get("name", ""), XDropFx.classify(orb_3305, tq_s), XDropFx.classify(orb_3310, tq_s)])
 	XState.current = s
 
-	# D492：启封档的 2011 是神话收藏（每场 0.1%），记第 3 档；原版必掉它的 930 号不在任何敌群里。西游档仍是第 2 档
+	# D492：启封档的 2011 是神话收藏（每场 0.1%），记第 3 档；33 层守层者变身后（930 号）原表必掉的那行也还在，派单定按收藏记第 3 档。西游档仍是第 2 档
 	# R2-3：天道制裁·混沌至高（weapon:2011）、麒麟啸风甲（armor:7989）及全表所有 100% 必掉装备一律不进第 3、4 档
 	var w2011 := XDB.rec("Weapons", 2011).duplicate()
 	w2011["kind"] = "weapon"; w2011["base"] = 2011
