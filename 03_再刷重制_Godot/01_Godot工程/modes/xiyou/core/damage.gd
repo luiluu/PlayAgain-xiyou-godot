@@ -582,7 +582,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 	var physical := mode == "physical" if options.has("mode") else is_physical(item)
 	var magical := mode == "magical" if options.has("mode") else is_magical(item)
 	var incoming := _calc_incoming(b, physical, magical, kind, frame, int(item.get("hitType", 0)) == 0 and not options.has("mode"), ctx_save, true)  # T534：必中招（没传 mode）
-	if kinds_on and kind != "true" and int(item.get("hitType", 0)) == 0 and not options.has("mode"):  # T889（D511）：必中只是躲不掉，承伤率按归的类型取，混合招按两份占比；接替 T534 的「两项取低」（T534 开关只在归类关着时起作用）
+	if kinds_on and kind != "true" and not options.has("mode") and (mode != "mixed" or int(item.get("hitType", 0)) == 0):  # T889（D511）：承伤率跟抗性一样按归的类型取，命中只管躲不躲得掉（接替 T534 的「两项取低」，T534 开关只在归类关着时起作用）；混合招有命中类型的照旧，必中的按两份占比
 		incoming = weights[0] * _calc_incoming(b, true, false, kind, frame) + weights[1] * _calc_incoming(b, false, true, kind, frame)
 	var guard := 1.0 if kind == "true" else (1.0 / (2.0 * b.grd) if b.is_guard() else 1.0)
 	var growth := maxf(0.0, frame.growthMultiplier) * XZhenqi.damage_mult(a, b, options)

@@ -92,9 +92,14 @@ static func type_of(item: Dictionary, s = null) -> String:
 		return ""
 	if kinds_on(s) and item.has("stypeId"):
 		var row = kinds().get("skills", {}).get(str(int(item.get("id", 0))))
-		if row is Dictionary:
+		if row is Dictionary and not (row.get("foe", false) and _worn_rewrite(item)):
 			return str(row.type)
 	return XDamage.item_mode(item, kinds_on(s))
+
+
+## 敌我共用一个号、我方装备另有改写的招（T549，例：魔力居合斩）：敌人招的归类只管敌人那份原记录，我方照自己的卡面
+static func _worn_rewrite(item: Dictionary) -> bool:
+	return XTianqiSkills.actor_only(int(item.get("id", 0))) and str(item.get("damage", {}).get("formula", "")).begins_with("XTianqiSkills.formula(")
 
 
 ## 只问物理／魔法／混合的地方用（套装、破阵、归类）：真实和非伤害照原表

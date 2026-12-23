@@ -10,7 +10,7 @@ extends Node
 ## 8. 说明卡表头「伤害类型」跟结算读的是同一个
 
 var results: Array = []
-const R := XTianqiResist
+const R := preload("res://modes/xiyou/core/tianqi_resist.gd")
 
 
 func _ready() -> void:
@@ -166,6 +166,20 @@ func _run() -> void:
 	R.KINDS = true
 	_check("k7_mech_stat", _near(R.mech_rate(lg, a, e, "qiyin:plague"), R.pass_rate(R.resist_of(e, 3), base)))
 	_check("k7_mech_hit_once", R.mech_rate(lg, a, e, "element:burn") == 1.0 and R.mech_rate(lg, a, e, "state:106") == 1.0 and R.mech_rate(lg, a, e, "没有这个") == 1.0)
+	# 敌人招：命中写一种、原表记另一种的只有一个类型，抗性、承伤都读它；敌我共用号的我方改写版照自己的卡
+	var suck := XDB.foe_skill(4037)
+	var sr := _row(suck, e, a)
+	_check("k7_foe_one_type", int(suck.hitType) == 1 and R.type_of(suck, s) == "magical" and _near(float(sr.incoming), maxf(0.0, a.mdr)), [suck.get("hitType"), a.pdr, a.mdr, sr.get("incoming")])
+	_check("k7_shared_id", R.type_of(XDB.foe_skill(309), s) == "physical" and R.type_of(XDB.rec("Skills", 309), s) == "magical", [R.type_of(XDB.foe_skill(309), s), R.type_of(XDB.rec("Skills", 309), s)])
+	var by := {}
+	for en in XDB.table("Enemies"):
+		for ac in (en.get("actions", []) if en is Dictionary else []):
+			var sk := XDB.foe_skill(int(ac.skillId))
+			var nm := str(sk.get("name", "")).strip_edges()
+			if R.type_of(sk, s) != "" and not R.kinds().keep.has(str(int(ac.skillId))) and str(XDamage.elements_data().skills.get(str(int(ac.skillId)), {}).get("kind", "")) == "fixed":
+				by[nm] = by.get(nm, {})
+				by[nm][R.type_of(sk, s)] = int(ac.skillId)
+	_check("k7_same_name_same_type", by.size() > 40 and by.keys().filter(func(n): return by[n].size() > 1).is_empty(), by.keys().filter(func(n): return by[n].size() > 1))
 	# 8. 说明卡
 	var bad := []
 	var n := 0

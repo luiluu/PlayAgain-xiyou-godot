@@ -1,5 +1,5 @@
 {
- "_note": "T889（D511，Kyo 12-23）：伤害只有三种结算——物理、魔法、真实。统一从 XTianqiResist.type_of 读。skills＝跟原表（CodexDamageElements 的 mode）不一样的招，其余照原表；keep＝按生命百分比扣我方血的首领机制，先不归类、照旧不过抗性（减伤口径等调怪一起定）；mechs＝不走技能结算的伤害：type 归哪种（main＝看施放者物攻、魔攻哪项高），from＝hit 从实际扣血折出来（抗性已经减过一次，不再减）、stat 按面板算（过抗性）、pct 按生命百分比（不过抗性）、true 真实。",
+ "_note": "T889（D511，Kyo 12-23）：伤害只有三种结算——物理、魔法、真实。统一从 XTianqiResist.type_of 读。skills＝跟原表（CodexDamageElements 的 mode）不一样的招，其余照原表；keep＝按生命百分比扣我方血的首领机制，先不归类、照旧不过抗性（减伤口径等调怪一起定）；mechs＝不走技能结算的伤害：type 归哪种（main＝看施放者物攻、魔攻哪项高），from＝hit 从实际扣血折出来（抗性已经减过一次，不再减）、stat 按面板算（过抗性）、pct 按生命百分比（不过抗性）、true 真实。 foe＝敌人招（同名统一：术法归魔法，拳脚、践踏、啃食、撕裂归物理）；抗性、承伤率都按 type 取，命中（能不能闪、能不能反射）照原表。",
  "skills": {
   "5135": {
    "name": "豹魂之力",
@@ -95,6 +95,552 @@
    "name": "攻击（凌厉长鞭打队友）",
    "type": "true",
    "why": "卡面写明「对一名队友造成 100 点真实伤害」，是代价，不该被队友的抗性减掉"
+  },
+  "180": {
+   "name": "巨浪术",
+   "type": "magical",
+   "why": "命中写魔法、原表记物理，按招的本意归魔法",
+   "foe": true
+  },
+  "309": {
+   "name": "魔力居合斩",
+   "type": "physical",
+   "why": "命中写物理、原表记魔法，按招的本意归物理",
+   "foe": true
+  },
+  "448": {
+   "name": "影杀",
+   "type": "physical",
+   "why": "命中写物理、原表记魔法，按招的本意归物理",
+   "foe": true
+  },
+  "456": {
+   "name": "影杀",
+   "type": "physical",
+   "why": "命中写物理、原表记魔法，按招的本意归物理",
+   "foe": true
+  },
+  "471": {
+   "name": "影杀",
+   "type": "physical",
+   "why": "命中写物理、原表记魔法，按招的本意归物理",
+   "foe": true
+  },
+  "573": {
+   "name": "邪毒入体",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "897": {
+   "name": "折磨",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "961": {
+   "name": "地爆天星",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "963": {
+   "name": "折磨",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "970": {
+   "name": "恶魔之眼",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "978": {
+   "name": "恶魔之眼",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "980": {
+   "name": "黑暗凝视",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "981": {
+   "name": "恶魔印记",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "982": {
+   "name": "鲜血汲取",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "983": {
+   "name": "魔星降世",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "985": {
+   "name": "恶魔印记",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "998": {
+   "name": "鲜血汲取",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "1002": {
+   "name": "鲜血汲取",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "1026": {
+   "name": "鲜血汲取",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "1032": {
+   "name": "束缚术",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "1034": {
+   "name": "鲜血汲取",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "1051": {
+   "name": "神圣新星",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "1285": {
+   "name": "老君符",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "1289": {
+   "name": "鲜血汲取",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "1302": {
+   "name": "老君符",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "1329": {
+   "name": "封神榜",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "1692": {
+   "name": "攻击",
+   "type": "physical",
+   "why": "拳脚兵器招，同名统一归物理",
+   "foe": true
+  },
+  "1878": {
+   "name": "沉默凝视",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "1879": {
+   "name": "愤怒凝视",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "1880": {
+   "name": "混乱凝视",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "1917": {
+   "name": "地爆天星",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "1918": {
+   "name": "鲜血汲取",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "1919": {
+   "name": "归墟弹",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "1991": {
+   "name": "恶魔之眼",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "1992": {
+   "name": "恶魔之眼",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "1993": {
+   "name": "鲜血汲取",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "1994": {
+   "name": "鲜血汲取",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "1996": {
+   "name": "沉默凝视",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "1997": {
+   "name": "愤怒凝视",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "1998": {
+   "name": "混乱凝视",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "1999": {
+   "name": "虎王怒嚎",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "2000": {
+   "name": "时间停滞",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "2002": {
+   "name": "虎王怒嚎",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "2247": {
+   "name": "电击器",
+   "type": "magical",
+   "why": "命中写魔法、原表记物理，按招的本意归魔法",
+   "foe": true
+  },
+  "2445": {
+   "name": "极恶凝视",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "2446": {
+   "name": "恶魔之眼",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "2566": {
+   "name": "魔化·老君符",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "2572": {
+   "name": "天道*裁决",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "2653": {
+   "name": "鲜血汲取",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "2654": {
+   "name": "恶魔之眼",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "2657": {
+   "name": "流星火雨",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "2659": {
+   "name": "鲜血汲取",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "2661": {
+   "name": "地爆天星",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "2662": {
+   "name": "归墟",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "2672": {
+   "name": "克拉辛的入梦曲",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "2673": {
+   "name": "死亡梦魇",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "2723": {
+   "name": "如来神掌",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "3208": {
+   "name": "如来神掌",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "3822": {
+   "name": "爷拳",
+   "type": "physical",
+   "why": "拳脚兵器招，同名统一归物理",
+   "foe": true
+  },
+  "3937": {
+   "name": "嘤嘤嘤",
+   "type": "magical",
+   "why": "命中写魔法、原表记物理，按招的本意归魔法",
+   "foe": true
+  },
+  "3966": {
+   "name": "如来神掌",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "3977": {
+   "name": "影杀",
+   "type": "physical",
+   "why": "命中写物理、原表记魔法，按招的本意归物理",
+   "foe": true
+  },
+  "3992": {
+   "name": "回音重踏",
+   "type": "physical",
+   "why": "拳脚兵器招，同名统一归物理",
+   "foe": true
+  },
+  "4070": {
+   "name": "鲜血汲取",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "4072": {
+   "name": "地爆天星",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "4073": {
+   "name": "归墟",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "4163": {
+   "name": "鲜血汲取",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "4170": {
+   "name": "鲜血汲取",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "4175": {
+   "name": "束缚术",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "4180": {
+   "name": "老君符",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "4182": {
+   "name": "奇拉美之毒",
+   "type": "magical",
+   "why": "命中写魔法、原表记物理，按招的本意归魔法",
+   "foe": true
+  },
+  "4184": {
+   "name": "鲜血汲取",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "4203": {
+   "name": "恶魔之眼",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "4204": {
+   "name": "鲜血汲取",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "4205": {
+   "name": "沉默凝视",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "4206": {
+   "name": "愤怒凝视",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "4207": {
+   "name": "混乱凝视",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "4208": {
+   "name": "虎王怒嚎",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "4209": {
+   "name": "时间停滞",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "4214": {
+   "name": "极恶凝视",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "4215": {
+   "name": "恶魔之眼",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "4235": {
+   "name": "克拉辛的入梦曲",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "4236": {
+   "name": "死亡梦魇",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "4242": {
+   "name": "如来神掌",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "4290": {
+   "name": "极恶凝视",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "4291": {
+   "name": "恶魔之眼",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "6107": {
+   "name": "天道*放逐",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "8079": {
+   "name": "雷霆万钧",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "8081": {
+   "name": "神之制裁",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "10517": {
+   "name": "雷法·神雷咒【boss】必中",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
+  },
+  "10526": {
+   "name": "苦闷之环",
+   "type": "magical",
+   "why": "名字是术法，同名统一归魔法",
+   "foe": true
   }
  },
  "keep": {
