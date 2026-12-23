@@ -910,7 +910,7 @@ func _skill_cost(a: XBattler, skill: Dictionary, panel: bool, shift: float) -> D
 	var cskill := XRaven.cost_skill(a, skill)
 	var nc := note_costs(cskill)
 	# YEP skillMpCost：(基础＋最大MP×比例)×mcr 向下取整、不低于 0；skillTpCost：基础＋最大TP×比例 向下取整
-	var mp := float(nc.get("mpCost", cskill.get("mpCost", 0))) + a.mmp * float(nc.get("mpCostPer", 0.0))
+	var mp := float(nc.get("mpCost", cskill.get("mpCost", 0))) + a.mmp * (float(nc.get("mpCostPer", 0.0)) + XTianqiWeakC2B.mp_shift(self, a, skill, float(nc.get("mpCostPer", 0.0))))  # 弱者专属词条 孙悟空（T883）：小元气弹耗蓝
 	if skill.has("mpCostCurrentRate"):
 		mp = floorf(a.mp * float(skill.mpCostCurrentRate))  # YEP <Custom MP Cost>（奈叶大招 5703～5709）：eval 把 cost 改写成 ⌊当前MP×比例⌋，再 ×mcr
 	var tp := float(nc.get("tpCost", skill.get("tpCost", 0))) + a.max_tp() * float(nc.get("tpCostPer", 0.0))

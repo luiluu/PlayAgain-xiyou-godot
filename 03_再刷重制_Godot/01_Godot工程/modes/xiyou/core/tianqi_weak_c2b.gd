@@ -10,8 +10,9 @@ extends RefCounted
 ## w10：寒锋（含弑神版）不掷变招；选完目标比敏捷，快＝背刺两次、不快＝普通一击加重，收尾给自己敏捷 +10%。
 ## w12：龙炎降威力，打中后记下目标第一个弱点；幻化龙爪、龙魂强击、天龙帝爪按它转属（目标侧按转属 ×125%，再乘 weak_pct）。仍打物防、吃物理增伤。
 ## w20：强踢付完费后剩余 TP 每 10 点多一段（最多 6 段，每段 pct%），剩余 TP 全清。
-## w32：每次主动伤害技把对主目标的暴击率加进强袭；满 100% 整招必暴、扣 100%、暴击伤害加成打折；没满整招不暴。本来就必暴的（暴击率到 100%）不加不扣。
-## w52：开场 16 份元气；我方每次主动出招 +1（每回合最多 4）；元气弹不进冷却：8～23 份放小的（一段、无余波），24 份放完整的。只剩自己一人时照原招。
+## w32：每次主动伤害技把对主目标的暴击率加进强袭；满 100% 整招必暴、扣 100%、暴击伤害加成打折；没满整招不暴。
+## 　　这一次出手的暴击率（最终值）已到 100% 时换一条规则：每次加 full_add，满 100 扣 100、整招威力 full_pct%，不打折。两条规则共用一份强袭，每次出手只走一条，来回切不会得两份。
+## w52：开场 16 份元气；我方每次主动出招 +1（每回合最多 4）；元气弹不进冷却：8～23 份放小的（一段、无余波、只耗 small_mp% 魔法），24 份放完整的。只剩自己一人时照原招。
 ## w58：持剑主动放外门伤害技打中主目标 → 追一道剑气（每回合一次，不回 TP）；自己的剑气、三绝剑气回 TP 降低。
 ## w97：妖狐之舞收尾现真体（状态，受击权重变成常人两倍）；真体期间妖狐之爪按造成的伤害回血。前置：学了狐影遁形 7061。
 ##   「没核」一项核实：被打概率不在技能 7061 上（那条只有文字），在角色 97 和其职业的特性 23/0（各 0.3，按加法合成 1−0.7−0.7，不到 0 按 0：平时根本不会被随机点到），_random_target 按 tgr 加权。
@@ -102,6 +103,13 @@ static func blocks(logic, a, skill) -> bool:
 		and not alone(logic) and qi(logic, a) < _p("w52", "small", 8)
 
 
+## _skill_cost：最大魔法比例要加减多少（0＝不改，发行空壳靠这个保住西游档耗蓝）。元气没攒满时放的是小颗，按 small_mp% 收；满 24 份、独自一人照原招
+static func mp_shift(logic, a, skill: Dictionary, rate: float) -> float:
+	if int(skill.get("id", 0)) != BALL or XBattleLogic.is_item(skill) or not wears(logic, a, "w52") or alone(logic) or qi(logic, a) >= _p("w52", "full", 24):
+		return 0.0
+	return _p("w52", "small_mp", 7) / 100.0 - rate
+
+
 ## pay_skill_cost：元气弹不进冷却
 static func no_cooldown(logic, u, skill: Dictionary) -> bool:
 	return int(skill.get("id", 0)) == BALL and not XBattleLogic.is_item(skill) and wears(logic, u, "w52") and not alone(logic)
@@ -127,7 +135,7 @@ static func crit_verdict(logic, u) -> int:
 static func crit_cut(logic, a, mult: float) -> float:
 	if logic == null or crit_verdict(logic, a) != 1:
 		return 0.0
-	return maxf(0.0, mult - 1.0) * (100 - _p("w32", "crit_pct", 80)) / 100.0
+	return maxf(0.0, mult - 1.0) * (100 - _p("w32", "crit_pct", 90)) / 100.0
 
 
 ## 这一份招转成的元素（没有＝0）
@@ -208,7 +216,7 @@ class Sigai:
 		var el := int(XTianqiWeakAffix.stock(logic, u, "w12").get("el", 0))
 		if el <= 0 or not XTianqiWeakB1B._is(skill, CLAWS):
 			return {}
-		return {"skill": XTianqiWeakB1B._copy(skill, {"el": el, "weak_pct": XTianqiWeakC2B._p("w12", "weak_pct", 90)}), "targets": targets, "logs": []}
+		return {"skill": XTianqiWeakB1B._copy(skill, {"el": el, "weak_pct": XTianqiWeakC2B._p("w12", "weak_pct", 85)}), "targets": targets, "logs": []}
 
 	func root_end(logic, f: Dictionary) -> Array:
 		var u = f.get("user")
@@ -262,13 +270,18 @@ class Niefeili:
 		if t == null or t.is_actor() == u.is_actor():
 			return {}
 		var rate: float = logic.item_cri(u, skill, t)  # 已扣掉目标的暴击闪避
-		if rate >= 1.0:
-			return {}  # 本来就必暴：不加也不扣
 		var s := XTianqiWeakAffix.stock(logic, u, "w32")
+		if rate >= 1.0:  # 本来就必暴：不碰暴击（不设 f.w32），攒满换威力
+			var w := float(s.get("v", 0.0)) + XTianqiWeakC2B._p("w32", "full_add", 50)
+			s.v = w - 100.0 if w >= 100.0 else w
+			if w < 100.0:
+				return {}
+			var pct := XTianqiWeakC2B._p("w32", "full_pct", 115)
+			return {"skill": XTianqiWeakB1B._copy(skill, {"pct": pct}), "targets": targets, "logs": [XTianqiWeakC2B._say("强袭之力：威力 +%d%%！" % (pct - 100))]}
 		var v := float(s.get("v", 0.0)) + rate * 100.0
 		f.w32 = 1 if v >= 100.0 else -1
 		s.v = v - 100.0 if v >= 100.0 else v
-		return {"skill": skill, "targets": targets, "logs": [XTianqiWeakC2B._say("强袭之力：此招必定暴击！")]} if f.w32 == 1 else {}
+		return {"skill": skill, "targets": targets, "logs": [XTianqiWeakC2B._say("强袭之力：必定暴击！")]} if f.w32 == 1 else {}
 
 	func badge(logic, b) -> String:
 		return "强袭 %d%%" % floori(float(XTianqiWeakAffix.stock(logic, b, "w32").get("v", 0.0))) if XTianqiWeakC2B.wears(logic, b, "w32") else ""
@@ -305,7 +318,7 @@ class Wukong:
 			return {"skill": skill, "targets": targets, "logs": [XTianqiWeakC2B._say("众人元气汇聚，元气弹完全体！")]}
 		s.v = maxi(0, int(s.get("v", 0)) - XTianqiWeakC2B._p("w52", "small", 8))
 		f.w52_small = true
-		var x := XTianqiWeakC2B._p("w52", "small_pct", 280) / 100.0
+		var x := XTianqiWeakC2B._p("w52", "small_pct", 170) / 100.0
 		return {"skill": XTianqiWeakB1B._copy(skill, {"stats": {"atk": x, "mat": x}}, [{"op": "keep_effects", "n": 1}]), "targets": targets,
 			"logs": [XTianqiWeakC2B._say("小元气弹！")]}
 

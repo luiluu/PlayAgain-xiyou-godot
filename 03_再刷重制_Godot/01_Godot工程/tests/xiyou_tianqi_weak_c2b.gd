@@ -79,7 +79,7 @@ func _meina() -> void:
 	var logs := _act(lg, a, 3644, e)
 	_check("w10_fast_two", _hits(logs, a, e) == 2 and not a.state_ids.has(sid), _hits(logs, a, e))
 	var sh := _shape(lg, a, 3644, [e])
-	_check("w10_fast_coef", _near(_f(a, e, sh.skill) / XTianqiSkills.level_scale(a), atk * _pct("w10", "back_pct")), [_f(a, e, sh.skill), atk])
+	_check("w10_fast_coef", _near(_f(a, e, sh.skill) / XTianqiSkills.level_scale(a), _w(a, ["atk", "agi"]) * _pct("w10", "back_pct")), [_f(a, e, sh.skill), atk])
 	_check("w10_same_id", int(sh.skill.id) == 3644)
 	_recast_gear(a)
 	lg.recast = true
@@ -94,7 +94,7 @@ func _meina() -> void:
 	_act(lg, a, 3644, e)
 	_check("w10_no_stack", a.state_ids.count(sid) == 1 and _near(a.param(6), (atk - a.param(2)) * 1.1))
 	sh = _shape(lg, a, 3644, [e])
-	_check("w10_slow_coef", _near(_f(a, e, sh.skill) / XTianqiSkills.level_scale(a), (a.param(2) + a.param(6)) * _pct("w10", "slow_pct")))
+	_check("w10_slow_coef", _near(_f(a, e, sh.skill) / XTianqiSkills.level_scale(a), _w(a, ["atk", "agi"]) * _pct("w10", "slow_pct")))
 	agi.call(1.0)
 	_check("w10_equal_not_fast", e.param(6) == a.param(6) and not _texts(_shape(lg, a, 3644, [e]).logs).contains("绕背"), [a.param(6), e.param(6)])
 	var hell := _shape(lg, a, 4811, [e])
@@ -141,7 +141,7 @@ func _sigai() -> void:
 		var sk: Dictionary = _shape(lg, a, id, [e]).skill
 		var raw := XTianqiWeakAffix.skill_view(XDB.rec("Skills", id), a)
 		_check("w12_el_%d" % id, XDamage.action_elements(sk, a) == [int(weak[0])] and XDamage.conversion_id(sk, a) == int(weak[0]) and XDamage.is_physical(sk) and XDamage.original_elements(sk, a) == XDamage.original_elements(raw, a), XDamage.action_elements(sk, a))
-		_check("w12_90_%d" % id, _near(_f(a, e, sk), _f(a, e, raw) * _pct("w12", "weak_pct")))
+		_check("w12_pct_%d" % id, _near(_f(a, e, sk), _f(a, e, raw) * _pct("w12", "weak_pct")))
 		var o := {"critical": false, "variance": false, "vars": lg.vars(), "tianqi_logic": lg}
 		o.rawValue = _f(a, e, sk)
 		var x := float(XDamage.calculate(sk, a, e, o).value)
@@ -250,13 +250,13 @@ func _niefeili() -> void:
 	_stock(lg, a, "w32").v = 99.99
 	XTianqiWeakAffix._frame(lg).main = e
 	XTianqiWeakAffix.reshape(lg, a, sk, [e])
-	_check("w32_cut_80", _near(XTianqiWeakC2B.crit_cut(lg, a, 2.0), 1.0 - _pct("w32", "crit_pct")) and lg.item_cri(a, sk, e) == 1.0)
+	_check("w32_cut", _near(XTianqiWeakC2B.crit_cut(lg, a, 2.0), 1.0 - _pct("w32", "crit_pct")) and lg.item_cri(a, sk, e) == 1.0)
 	XTianqiWeakAffix.push_kind(lg, XTianqiWeakAffix.COUNTER)
 	_check("w32_counter_native", XTianqiWeakC2B.crit_verdict(lg, a) == 0 and _near(lg.item_cri(a, sk, e), rate))
 	XTianqiWeakAffix.pop_kind(lg)
 	XTianqiWeakAffix.root_end(lg)
 	lg.end_battle(0)
-	# 本来就必暴：不加不扣
+	# 本来就必暴：每次攒 50，满了那次威力 115%；和没满时的规则共用一份，每次只走一条
 	XState.current = lg.state
 	var cl := CritLogic.new()
 	cl.cr = 1.0
@@ -266,8 +266,25 @@ func _niefeili() -> void:
 		x.hidden = false
 		x.add_param(0, 1e12)
 		x.hp = x.mhp
-	_act(cl, a, 1696, cl.enemies[0])
-	_check("w32_forced_free", float(_stock(cl, a, "w32").v) == 50.0, _stock(cl, a, "w32"))
+	var ce: XEnemy = cl.enemies[0]
+	_stock(cl, a, "w32").v = 0.0
+	_act(cl, a, 1696, ce)
+	_check("w32_full_bank", float(_stock(cl, a, "w32").v) == 50.0, _stock(cl, a, "w32"))
+	var r32 := _shape(cl, a, 1696, [ce])
+	_check("w32_full_power", _near(_f(a, ce, r32.skill), _f(a, ce, sk) * _pct("w32", "full_pct")) and float(_stock(cl, a, "w32").v) == 0.0, [_f(a, ce, r32.skill), _f(a, ce, sk), _stock(cl, a, "w32")])
+	_stock(cl, a, "w32").v = 50.0
+	rows2 = _hit_rows(_act(cl, a, 1696, ce), a, ce)
+	_check("w32_full_crit", not rows2.is_empty() and rows2.all(func(r): return bool(r.critical)) and float(_stock(cl, a, "w32").v) == 0.0, _stock(cl, a, "w32"))
+	_stock(cl, a, "w32").v = 50.0
+	cl.cr = 0.4  # 掉到 100% 以下：回到攒暴击，这一次没满、整招不暴
+	rows2 = _hit_rows(_act(cl, a, 1696, ce), a, ce)
+	_check("w32_switch_down", not rows2.is_empty() and rows2.all(func(r): return not bool(r.get("critical", false))) and absf(float(_stock(cl, a, "w32").v) - 90.0) < 0.01, _stock(cl, a, "w32"))
+	r32 = _shape(cl, a, 1696, [ce])
+	_check("w32_switch_no_power", _near(_f(a, ce, r32.skill), _f(a, ce, sk)) and absf(float(_stock(cl, a, "w32").v) - 30.0) < 0.01, _stock(cl, a, "w32"))
+	_stock(cl, a, "w32").v = 90.0
+	cl.cr = 1.0  # 又满了：只给威力，不打暴伤折，余数留着
+	r32 = _shape(cl, a, 1696, [ce])
+	_check("w32_switch_up", _near(_f(a, ce, r32.skill), _f(a, ce, sk) * _pct("w32", "full_pct")) and float(_stock(cl, a, "w32").v) == 40.0 and XTianqiWeakC2B.crit_cut(cl, a, 2.0) == 0.0, _stock(cl, a, "w32"))
 	cl.end_battle(0)
 
 
@@ -289,7 +306,15 @@ func _wukong() -> void:
 	var logs := _act(lg, a, 6013, e)
 	_check("w52_small", _hits(logs, a) == 1 and XTianqiWeakC2B.qi(lg, a) == 9 and a.cooldown_left(6013) <= 0, [_hits(logs, a), XTianqiWeakC2B.qi(lg, a)])
 	var sk: Dictionary = _shape(lg, a, 6013, [e]).skill
-	_check("w52_small_coef", _near(_f(a, e, sk) / XTianqiSkills.level_scale(a), (a.param(2) + a.param(4)) * _pct("w52", "small_pct")))
+	_check("w52_small_coef", _near(_f(a, e, sk) / XTianqiSkills.level_scale(a), _w(a, ["atk", "mat"]) * _pct("w52", "small_pct")))
+	var small_mp: int = lg.skill_cost(a, ball).mp
+	_stock(lg, a, "w52").v = 24
+	var full_mp: int = lg.skill_cost(a, ball).mp
+	_check("w52_mp", small_mp > 0 and absf(float(small_mp) / full_mp - _pct("w52", "small_mp") / 0.2) < 0.01, [small_mp, full_mp])
+	_stock(lg, a, "w52").v = 8
+	a.mp = small_mp
+	_act(lg, a, 6013, e)
+	_check("w52_mp_paid", a.mp < 1.0, a.mp)
 	_stock(lg, a, "w52").v = 7
 	a.mp = a.mmp
 	_check("w52_blocked", not lg.can_use(a, ball))
@@ -479,3 +504,16 @@ func _change() -> void:
 	XTianqiWeakAffix.turn_begin(lg)
 	_check("w156_weak_ver", str(_shape(lg, a, 10035, lg.enemies).skill.get(XTianqiWeakAffix.SHAPE, {}).get("moon", "")) == "new" and not _shape(lg, a, 10739, lg.enemies).skill.has(XTianqiWeakAffix.SHAPE))
 	lg.end_battle(0)
+
+
+## 几项各×1 的底数：副属性、双攻按 T870 折算（折算开着时）
+func _w(a: XActor, keys: Array) -> float:
+	var st := {}
+	for k in keys:
+		st[k] = 1.0
+	if XTianqiBase.fold_on(a):
+		st = XTianqiBase.fold_stats(st)
+	var v := 0.0
+	for k in st:
+		v += float(st[k]) * a.param({"atk": 2, "mat": 4, "agi": 6}[k])
+	return v
