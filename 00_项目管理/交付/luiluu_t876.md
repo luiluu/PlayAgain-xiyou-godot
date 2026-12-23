@@ -181,7 +181,13 @@
 
 ## 检查记录
 
-@@TEST@@
+- 专项 `xiyou_tianqi_t876` 255/255：60 条生效记录不带标记；照原回合数到期；倒下即清；1317 倒下仍留；西游档照旧带标记。
+- 相关场景（本机逐场跑）：`xiyou_tianqi_skills` 257/257、`xiyou_tianqi_t850_old_skills` 55/55、`xiyou_tianqi_qishi_states` 24/24、`xiyou_tianqi_t568` 19/19、`xiyou_t564_gear_passives` 91/91、`xiyou_text_batch23` 28/28、`xiyou_tianqi_t760_tanjiro` 27/27、@@T549@@。
+- 选测共 19 场，其余 10 场没跑，留给合批：`xiyou_json_cache`、`xiyou_t523_lindong_qishang`、`xiyou_t538_hp_audit`、`xiyou_t693_actor_element_cap`、`xiyou_tianqi_affix_text`、`xiyou_tianqi_balance`、`xiyou_tianqi_ledger`、`xiyou_tianqi_phase4`、`xiyou_tianqi_phase4_modules`、`xiyou_tianqi_t644`。
+- 没跑云端：派单写明云端紧，超过 10 场的留给合批。
+- 启封改前改后导出逐字段比对：只有 60 条变，且只少了标记。西游档 2852 条完全一致。
+- `天启篇数据校验.py` 全过；它的回归全过（新增 10 例）；`天启篇漏项扫描.py --strict` 0；`发行空壳.py check` 0；语法检查 0 个问题。
+- `工具回归.py` 报 1 项失败：「长任务只停自己」收尾时 PermissionError，跟本单改动无关；单跑 9/9 通过，算偶发。
 
 ## 可优化（流程／工具／效率）
 
