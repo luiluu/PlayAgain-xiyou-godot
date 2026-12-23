@@ -1063,6 +1063,9 @@ static func _solve_group(logic, g: Dictionary, rows: Array, f: int, dkey: String
 		row["mmp_status"] = "待判：给足（现值与轨迹期望耗蓝 %.0f 取大）" % float(tb.get("mp_need", 0.0))
 		row["dur"] = dur
 		row["mech"] = mech
+		row["cast_sum"] = {}   # 招号 → [整场期望放几次, 每选中整招%, 每次选中几人次]（查「招太软」用）
+		for us in tb.traj.uses:
+			row.cast_sum[str(us.skill)] = [us.per_turn.reduce(func(acc, v): return acc + float(v), 0.0), int(tb.traj.skills[us.skill].power), us.sel.reduce(func(acc, v): return acc + float(v), 0.0)]
 		row["x"] = res.get("x", -1)
 		if float(tb.get("ls_ref_pool", 0.0)) > 0.0:
 			var lin2: Dictionary = tb.lin.duplicate(true)

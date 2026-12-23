@@ -318,7 +318,7 @@ def thin(bk):
 
 def write_target(bk, k, path, note):
     head = ['战斗', '层', '类别', '怎么进', '敌群号', '第几只', '敌人号', '名字', '档位', '难度', '血量·现值', '血量·目标', '目标÷现值', '目标血池（没折机制）', '物攻·现值', '物攻·目标', '魔攻·现值', '魔攻·目标', '物防·现值', '物防·目标',
-            '魔防·现值', '魔防·目标', '敏捷·现值', '敏捷·目标', '固定减伤·现值', '固定减伤·目标', '每回合该打掉我方多少血', '出不了完整目标值的原因']
+            '魔防·现值', '魔防·目标', '敏捷·现值', '敏捷·目标', '固定减伤·现值', '固定减伤·目标', '每回合该打掉我方多少血', '变身后', '血量·目标（吸血按档位上限计）', '出不了完整目标值的原因']
     st = Counter()
     with open(path, 'w', newline='', encoding='utf-8-sig') as fh:
         w = csv.writer(fh)
@@ -332,7 +332,7 @@ def write_target(bk, k, path, note):
                 t = r['target'][k]
                 for e, x in zip(r['enemies'], t['enemies']):
                     new = x['new'] or {}
-                    why = '' if x['new'] else '；'.join(dict.fromkeys(q.replace('待判（暂不出新值）：', '') for q in x['flags'])) or '；'.join(q['what'] for q in t['pending'] if q['idx'] in (-1, e['i']))
+                    why = '；'.join(q for q in x['flags'] if q.startswith('轨迹空')) if x['new'] else '；'.join(dict.fromkeys(q.replace('待判（暂不出新值）：', '') for q in x['flags'])) or '；'.join(q['what'] for q in t['pending'] if q['idx'] in (-1, e['i']))
                     if j['kind'] == '木桩':
                         continue
                     if str(e['id']) in bk.egg:
@@ -346,7 +346,8 @@ def write_target(bk, k, path, note):
                     st['攻击出了目标' if new.get('atk') is not None else '攻击没出'] += 1
                     harm = max(e['harm'].values(), default=0)
                     w.writerow([key, t['floor'], j['kind'], j['how'], j['troop'], e['i'] + 1, e['id'], e['name'].strip(), TIER_CN[x['tier']], dn, round(e['hp']), hp, '%.3g' % (hp / e['hp']) if hp and e['hp'] else '', x['pool'],
-                                e['atk'], new.get('atk'), e['mat'], new.get('mat'), e['def'], new.get('def'), e['mdf'], new.get('mdf'), e['agi'], new.get('agi'), round(harm), 0 if hp else '', x['out'], why])
+                                e['atk'], new.get('atk'), e['mat'], new.get('mat'), e['def'], new.get('def'), e['mdf'], new.get('mdf'), e['agi'], new.get('agi'), round(harm), 0 if hp else '', x['out'],
+                                '；'.join('第 %d 回合变成敌人 %d，最大生命 %s' % (p['turn'], p['id'], n0(p['mhp'])) for p in x.get('phases', [])[1:]), x.get('ls_cap'), why])
     return st
 
 

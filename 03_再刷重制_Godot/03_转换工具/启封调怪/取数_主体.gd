@@ -217,7 +217,10 @@ func _target(logic, st: XState, job: Dictionary, key: String, base_line: Diction
 	for g in groups:
 		EL._solve_group(logic, g, rows, f, key, base, n, res.pending, e_now)
 	for row in rows:
-		var o := {"i": row.idx, "tier": row.tier, "mods": row.mods, "pool": row.get("pool", null), "out": row.get("out", null), "new": row.new, "flags": row.flags}
+		var o := {"i": row.idx, "tier": row.tier, "mods": row.mods, "pool": row.get("pool", null), "out": row.get("out", null), "new": row.new, "flags": row.flags, "phases": row.get("phases", []), "ls_cap": row.get("mhp_if_ls_cap", null)}
+		if key == "jianxian" and check:
+			o["casts"] = row.get("cast_sum", {})
+			o["mech"] = row.get("mech", null)
 		res.enemies.append(o)
 	res.groups = groups.map(func(g): return {"kind": g.kind, "tier": g.tier, "members": g.members, "b_hp": g.b_hp, "b_out": g.b_out})
 	res["U"] = u
