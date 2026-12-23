@@ -77,6 +77,7 @@ class Book:
         for f, m in ((35, 'shadow'), (36, 'body')):
             self.ref[f] = [stat.median(self.total('K%s-%s@%d' % (ln, m, f))[i] for ln in ('war', 'famine', 'plague', 'death')) for i in range(5)]
         self.home = self._homes()
+        self.egg = set(load(TQ / 'enemy_line.json').get('mechanics', {}).get('easter_egg_excluded', {}))
 
     # ---- 一场的总血：开场＋会出现的援军＋变身／回满多出来的血条 ----
     def total(self, key, notes=None):
@@ -232,7 +233,7 @@ def judge(bk):
             continue
         b = bk.battle(key)
         x, hits = b['ratio'][1], []
-        egg = any(e['id'] == 303 for e in b['enemies'])
+        egg = any(str(e['id']) in bk.egg for e in b['enemies'])
         if x and x >= 100:
             hits.append((3 + math.log10(x) / 20, '甲·还是原版量级', '总血是同层守层者的 %s 倍' % times(x)))
         elif x and x >= 5 and j['kind'] != '守层者':
@@ -291,8 +292,28 @@ def write_bad(bk, path):
             nm = '＋'.join(dict.fromkeys(e['name'].strip() for e in b['enemies'])).replace('|', '／')[:46]
             L.append('| %s | %s%s | %s | %s | %s | %s | %s | %s | %s | %d |' % (fs, nm, '（彩蛋，D436 不改）' if egg else '', b['job']['kind'], b['job']['how'][:44], n0(b['total'][1]), n0(b['ref'][1]), times(b['ratio'][1]),
                                                                         hits[0][2], '；'.join(h[2] for h in hits[1:]), b['job']['troop']))
+    L += thin(bk)
     path.write_text('\n'.join(L) + '\n', encoding='utf-8')
     return Counter({c: len(by[c]) for c in order}), res
+
+
+def thin(bk):
+    """写着层号的地图里，不带首领的普通战斗按层汇总：一场总血是同层守层者的百分之几（一场一场列太多，单独成表）"""
+    by = defaultdict(list)
+    for key, j in bk.jobs.items():
+        if j['kind'] in ('随机遇敌', '事件战') and j.get('scaled') and len(bk.rows[key]) == 5:
+            b = bk.battle(key)
+            if b['tier'] not in BOSSY and b['ratio'][1]:
+                by[j['floor']].append((b['ratio'][1] * 100, b['total'][1], '＋'.join(dict.fromkeys(e['name'].strip() for e in b['enemies']))))
+    L = ['', '## 附：有层号的地图，小怪薄成什么样（按层）', '',
+         '缩血是按「原版血 ÷ 本层守层者原版血」同比缩的，原版小怪和守层者差几万倍，缩完就只剩几点血。新线的起点是一组杂兵约 1 回合、罕见 1.5 回合清完，折成守层者总血大约是 12%～40%。', '',
+         '| 层 | 几场 | 中位（守层者的百分之几） | 不到 1% 的几场 | 最薄的一场（总血） |', '|--:|--:|--:|--:|---|']
+    for f, v in sorted(by.items()):
+        v.sort()
+        L.append('| %d | %d | %s%% | %d | %s（%s） |' % (f, len(v), times(stat.median(x[0] for x in v)), sum(x[0] < 1 for x in v), v[0][2][:30], n0(v[0][1])))
+    a = [x[0] for v in by.values() for x in v]
+    L.append('| 合计 | %d | %s%% | %d | |' % (len(a), times(stat.median(a)), sum(x < 1 for x in a)))
+    return L
 
 
 def write_target(bk, k, path, note):
@@ -314,7 +335,10 @@ def write_target(bk, k, path, note):
                     why = '' if x['new'] else '；'.join(dict.fromkeys(q.replace('待判（暂不出新值）：', '') for q in x['flags'])) or '；'.join(q['what'] for q in t['pending'] if q['idx'] in (-1, e['i']))
                     if j['kind'] == '木桩':
                         continue
-                    if x['tier'] == 'horseman':
+                    if str(e['id']) in bk.egg:
+                        x = {**x, 'pool': None, 'out': None}
+                        new, why = {}, '彩蛋首领，D436 不改'
+                    elif x['tier'] == 'horseman':
                         why = '骑士、五条悟试炼第一轮不进线（骑士只换算不改数，归 T014）'
                     hp = new.get('mhp') if new.get('mhp') and new['mhp'] > 0 else x['pool']
                     st['行'] += 1

@@ -142,7 +142,7 @@ class Entry:
                 kind = '守层者' if troop in guard and guard[troop] == fl else '深渊' if abyss else '随机遇敌' if enc else '事件战'
                 if ms[0][0] == HALL:
                     kind = '大厅'
-                if self.names(troop).startswith('木桩'):
+                if '木桩' in self.names(troop):
                     kind = '木桩'  # 练手靶子，不算怪：清单里照列，不判异常、不出目标值
                 where = '；'.join('%s（%s）' % (self.map_name(m), '随机遇敌' if evs == ['遇敌'] else '碰事件' if '遇敌' not in evs else '随机遇敌、碰事件') for m, evs in ms[:3])
                 add('T%d@%d' % (troop, scale if scale else -fl), troop, ms[0][0], fl, max(1, fl) + (1 if not scale else 0), where, kind,
@@ -160,7 +160,7 @@ class Entry:
         # 三、代码入口的特殊战
         add('T469@34', 469, 158, 34, 34, '34 层太清天，大厅的门直接送到', '守层者', guard=True, scaled=True, tier={'0': 'guardian'}, special={'kind': 'hongjun'})
         for line, nm in (('war', '战争'), ('famine', '饥荒'), ('plague', '瘟疫'), ('death', '死亡')):
-            for mode, f, w in (('shadow', 35, '35 层玉清天，%s线的影子'), ('body', 36, '36 层天外天，%s线骑士本体')):
+            for mode, f, w in (('survival', 6, '%s线剧情最后一节「天外裂」生存战（撑回合，输赢都往下走）'), ('shadow', 35, '35 层玉清天，%s线的影子'), ('body', 36, '36 层天外天，%s线骑士本体')):
                 add('K%s-%s@%d' % (line, mode, f), 30, 158, f, f, w % nm, '天启骑士', guard=False, scaled=False, tier={'*': 'horseman'}, special={'kind': 'horsemen', 'line': line, 'mode': mode})
             d = load(TQ / ('%s_line.json' % line))['presets']
             for k, v in d.items():
@@ -184,6 +184,9 @@ class Entry:
         for t, lv, nm in ((1, 25, '怀玉'), (2, 55, '新宿')):
             f = level_floor(lv)
             add('G%d' % t, 30, HALL, f, f + 1, '五条悟 %d 级进阶试炼「%s」' % (lv, nm), '五条悟试炼', guard=False, scaled=False, tier={'*': 'horseman'}, level=lv, special={'kind': 'gojo', 'tier': t})
+        add('C1999', 1999, HALL, level_floor(35), level_floor(35) + 1, '小猫 35 级专属试炼（一个人打）', '小猫试炼', guard=False, scaled=False, tier={'*': 'boss'}, level=35, special={'kind': 'cat'})
+        for f in (30, 31, 32, 33):  # 大厅不写层号，但守层者认敌群号，数应当和本层一样：各记一遍好核对
+            add('T%d@%d/M%d' % (GUARD[f], f, HALL), GUARD[f], HALL, f, f + 1, '大厅牢妲「挑战%d层守层者」' % f, '守层者', guard=True, scaled=True, variant=True)
         for f in range(1, 34):
             add('X%d' % f, 901, HALL, f, f + 1, '闭关打心魔（修行进度 %d 层）' % f, '心魔', guard=False, scaled=False, tier={'*': 'guardian'}, special={'kind': 'xinmo', 'target': 1})
         for t in (903, 904, 905, 906, 907, 908, 909, 2005, 2006, 2007, 2008, 2009):

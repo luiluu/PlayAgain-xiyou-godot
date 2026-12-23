@@ -60,6 +60,16 @@ func _prepare(job: Dictionary, st: XState, key: String) -> bool:
 			st.battle_slots = [180, 0, 0, 0, 0]
 			XTianqiGojoTrial.prepare(int(sp.tier))
 			return st.battle_members().any(func(a): return int(a.actor_id) == 180)
+		"cat":  # 照 XCat.start_trial 换成单挑
+			XTianqi._joining = true
+			st.add_actor(XCat.ACTOR)
+			XTianqi._joining = false
+			st.actor_max_level = int(job.level)
+			st.actor(XCat.ACTOR).change_level_mv(int(job.level))
+			st.flags["_codexCatTrial"] = {"actors": st.party.duplicate(), "slots": st.battle_slots.duplicate()}
+			st.party.assign([XCat.ACTOR])
+			st.battle_slots = [XCat.ACTOR, 0, 0, 0, 0]
+			return true
 		"preset":
 			st.flags.tianqi["line"] = str(sp.line)
 			var mod = {"war": XTianqiWarAlien, "famine": XTianqiFamineAlien, "plague": XTianqiPlagueAlien, "death": XTianqiDeathAlien}[str(sp.line)]
@@ -120,7 +130,7 @@ func _pages(troop: int) -> Array:
 
 func _dump(key: String) -> void:
 	# 普通场只留一个上阵的弱者（敌人的数和人数无关，交付单里拿五人队整份对过），开一场快得多；
-	# 特殊玩法（骑士的敏捷跟队伍走、心魔要读上阵的人）照五人队开；五条悟会入队，每次单开一份新档，别带进后面的场次。
+	# 特殊玩法（骑士的敏捷跟队伍走、心魔要读上阵的人）照五人队开；五条悟、小猫会入队，每次单开一份新档，别带进后面的场次。
 	var full: XState = load(KIT).new_game(key)
 	var solo: XState = load(KIT).new_game(key)
 	var keep := int(solo.battle_members()[0].actor_id)
@@ -131,7 +141,7 @@ func _dump(key: String) -> void:
 		if job.get("diffs") is Array and not key in job.diffs:
 			continue
 		var kind := str(job.get("special", {}).get("kind", ""))
-		var st: XState = load(KIT).new_game(key) if kind == "gojo" else full if kind != "" or bool(cfg.get("full_party", false)) else solo
+		var st: XState = load(KIT).new_game(key) if kind in ["gojo", "cat"] else full if kind != "" or bool(cfg.get("full_party", false)) else solo
 		XState.current = st
 		st.map_id = int(job.map)
 		st.set_variable(20, int(job.prog))
@@ -151,7 +161,7 @@ func _dump(key: String) -> void:
 		for k in cfg.get("bases", {}):  # {候选 K: 基准线}：同一场只开一次，几个 K 一起解
 			if not row.has("target"):
 				row["target"] = {}
-			row.target[k] = _target(logic, st, job, key, cfg.bases[k])
+			row.target[k] = _target(logic, st, job, key, cfg.bases[k], k == cfg.bases.keys()[0])
 		for pg in _pages(int(job.troop)):
 			for c in pg.cmds:
 				if int(c[0]) == 336:
@@ -170,7 +180,7 @@ func _dump(key: String) -> void:
 # ---------------- 目标值（E1 生成器，只算不改） ----------------
 
 ## 和 XTianqiEnemyLine.shadow_report 同一套静态函数；多两样：层、档位可以由 job 指定（七印、心魔、深渊、没有层号的地图），五档都出。
-func _target(logic, st: XState, job: Dictionary, key: String, base_line: Dictionary) -> Dictionary:
+func _target(logic, st: XState, job: Dictionary, key: String, base_line: Dictionary, check: bool) -> Dictionary:
 	var EL = XTianqiEnemyLine
 	var t: Dictionary = EL.table()
 	EL.BASE_OVERRIDE = base_line
@@ -212,12 +222,12 @@ func _target(logic, st: XState, job: Dictionary, key: String, base_line: Diction
 	res.groups = groups.map(func(g): return {"kind": g.kind, "tier": g.tier, "members": g.members, "b_hp": g.b_hp, "b_out": g.b_out})
 	res["U"] = u
 	EL.BASE_OVERRIDE = {}
-	if bool(cfg.get("cross_check", false)) and force.is_empty() and int(st.map_id) > 0 and XDungeon.map_floor(st.map_id) == f:
+	if check and bool(cfg.get("cross_check", false)) and force.is_empty() and int(st.map_id) > 0 and XDungeon.map_floor(st.map_id) == f:
 		_cross(logic, st, job, key, res, base_line)
 	return res
 
 
-## 自检：普通场和 E1 自己的 shadow_report 逐只对，差一个数就记错误
+## 自检：普通场和 E1 自己的 shadow_report 逐只对，差一个数就记错误；K 只乘在 H 上、解法一样，只拿第一个 K 对
 func _cross(logic, st: XState, job: Dictionary, key: String, res: Dictionary, base_line: Dictionary) -> void:
 	var EL = XTianqiEnemyLine
 	EL.BASE_OVERRIDE = base_line

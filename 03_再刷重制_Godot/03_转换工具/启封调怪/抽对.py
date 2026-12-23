@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""抽 14 场照游戏的路真开（地图场景 → start_battle → 战斗场景），和 调怪表.py 存下的取数逐项对。
+"""抽 16 场照游戏的路真开（地图场景 → start_battle → 战斗场景），和 调怪表.py 存下的取数逐项对。
   python3 抽对.py 取数.json [结果.md]        # 有一项对不上就退出 1"""
 import json
 import sys
@@ -11,7 +11,8 @@ import 起引擎  # noqa: E402
 
 PICK = [('T458@22', 'jianxian', '守层者'), ('T466@30', 'zhengdao', '守层者'), ('T469@34', 'jiusi', '守层者（鸿钧）'), ('T28@5', 'xunchang', '守层者'), ('T788@15', 'jianxian', '事件首领'),
         ('T2022@22', 'lianyu', '剑道争锋'), ('T2020@13', 'jianxian', '剑道争锋'), ('X10', 'jianxian', '心魔'), ('T470@15', 'jiusi', '深渊'), ('Qhong-3', 'jianxian', '七印首领'),
-        ('B823@45', 'jianxian', '823 大厅'), ('B824@60/M118', 'zhengdao', '824 在 23 层'), ('T261@-17', 'jianxian', '没层号的地图'), ('T688@-20', 'jianxian', '没层号的地图')]
+        ('B823@45', 'jianxian', '823 大厅'), ('B824@60/M118', 'zhengdao', '824 在 23 层'), ('T261@-17', 'jianxian', '没层号的地图'), ('T688@-20', 'jianxian', '没层号的地图'),
+        ('T2@1', 'jianxian', '普通遇敌'), ('T488@22', 'jiusi', '普通遇敌')]
 COL = [('hp', '血量'), ('atk', '物攻'), ('mat', '魔攻'), ('def', '物防'), ('mdf', '魔防'), ('agi', '敏捷'), ('out', '出伤倍率'), ('harm', '固定减伤')]
 
 
