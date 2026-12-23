@@ -24,6 +24,7 @@ def boss(mode, seeds, turns, floors='28,31,36', solo=SOLO, teams=range(6), n=2):
         L.append([f'b_{mode}_t{i}', f'首领/{mode}_t{i}', proj, B, f'--mode={mode}', f'--teams={i}', f'--floors={floors}', f'--seeds={seeds}', f'--max-turns={turns}', '--out={OUT}.jsonl'])
 for m in ('act', 'armor'):  # 冒烟
     L.append([f'smoke_{m}', f'冒烟/{m}', m if m == 'act' else 'now', B, f'--mode={m}', '--actors=180', '--floors=36', '--seeds=1', '--max-turns=8', '--out={OUT}.jsonl'])
+L.append(['smoke_old', '冒烟/old', 'old', B, '--mode=old', '--actors=97', '--floors=28,36', '--seeds=1', '--max-turns=25', '--out={OUT}.jsonl'])
 for s in (1, 2, 3): peak(s)
 for b in ('sun', 'water'):
     L.append([f'tj_{b}', f'峰值93/{b}', 'now', 'res://tests/virtual_player/t760_tanjiro_t687_probe.tscn', '--book-build=lianyu', '--noisy', '--force-all-tiers', f'--branch={b}', '--seeds=1,2,3,4,5,6,7,8,9,10', '--out={OUT}.json'])

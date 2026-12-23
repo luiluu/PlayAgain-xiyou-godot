@@ -1,5 +1,6 @@
 smoke_act	冒烟/act	act	res://tests/virtual_player/t867_boss_bench.tscn	--mode=act	--actors=180	--floors=36	--seeds=1	--max-turns=8	--out={OUT}.jsonl
 smoke_armor	冒烟/armor	now	res://tests/virtual_player/t867_boss_bench.tscn	--mode=armor	--actors=180	--floors=36	--seeds=1	--max-turns=8	--out={OUT}.jsonl
+smoke_old	冒烟/old	old	res://tests/virtual_player/t867_boss_bench.tscn	--mode=old	--actors=97	--floors=28,36	--seeds=1	--max-turns=25	--out={OUT}.jsonl
 pk1o0	峰值/s1_o0	now	res://tests/virtual_player/t867_peak_probe.tscn	--tier=all	--actors=1,12,24,36,49,60,72,90,106,130,155,171,182	--book-build=lianyu	--noisy	--seed=1	--cap-nine=0	--force-all-tiers	--raw-fallback	--out={OUT}.json
 pk1o1	峰值/s1_o1	now	res://tests/virtual_player/t867_peak_probe.tscn	--tier=all	--actors=2,13,25,37,50,61,74,91,107,131,156,172	--book-build=lianyu	--noisy	--seed=1	--cap-nine=0	--force-all-tiers	--raw-fallback	--out={OUT}.json
 pk1o2	峰值/s1_o2	now	res://tests/virtual_player/t867_peak_probe.tscn	--tier=all	--actors=3,14,26,38,51,62,75,92,108,142,159,173	--book-build=lianyu	--noisy	--seed=1	--cap-nine=0	--force-all-tiers	--raw-fallback	--out={OUT}.json
