@@ -263,18 +263,19 @@ func _ce_recipes(ce: int, seen: Array) -> Array:
 
 ## 所有事件里的货单（302＋605）和直接给的物品（126）
 func _sources() -> Dictionary:
-	var out := {"shops": [], "gives": {}}
-	var lists: Array = XDB.table("CommonEvents").filter(func(c): return c is Dictionary).map(func(c): return c.list)
+	var out := {"shops": [], "where": [], "gives": {}}
+	var lists: Array = XDB.table("CommonEvents").filter(func(c): return c is Dictionary).map(func(c): return ["", c.list])
 	for i in range(1, 400):
 		if FileAccess.file_exists("res://modes/xiyou/generated/maps/Map%03d.json" % i):
 			for e in XDB.map(i).get("events", []):
 				if e is Dictionary:
 					for pg in e.pages:
-						lists.append(pg.list)
+						lists.append(["%d:%d" % [i, int(e.id)], pg.list])
 	for l in lists:
-		for x in l:
+		for x in l[1]:
 			if int(x.code) == 302:
 				out.shops.append([])
+				out.where.append(l[0])
 			if int(x.code) in [302, 605]:
 				out.shops[-1].append(x.parameters)
 			elif int(x.code) == 126 and int(x.parameters[1]) == 0:
@@ -307,12 +308,21 @@ func _books() -> void:
 	_check("empty_books_teach_nothing", XTianqiSlotSwap.EMPTY_BOOKS.all(func(id): return books.has(id) and not books[id].any(func(r): return _shown(s, r))))
 	var src := _sources()
 	var sold := {}
-	for goods in src.shops:
-		for g in XShopStock.prepare_policy(goods):
-			if int(g[0]) == 0 and dead.has(int(g[1])):
+	var emptied := {}
+	for i in src.shops.size():
+		var left := XShopStock.prepare_policy(src.shops[i])
+		if left.is_empty():
+			emptied[src.where[i]] = true
+		for g in left:
+			if int(g[0]) == 0 and XTianqiSlotSwap._useless(int(g[1])):
 				sold[int(g[1])] = true
 	XShopStock.close_policy()
 	_check("shops_no_dead_books", src.shops.size() > 50 and sold.is_empty(), [src.shops.size(), sold.keys()])
+	var vendors := emptied.keys()
+	vendors.sort()
+	var hidden_vendors: Array = XTianqiSlotSwap.EMPTY_VENDORS.duplicate()
+	hidden_vendors.sort()
+	_check("no_visible_empty_vendor", vendors == hidden_vendors and XTianqiSlotSwap.hides(106, 20) and not XTianqiSlotSwap.hides(106, 19), vendors)
 	var given: Array = src.gives.keys().filter(func(i): return dead.has(i))
 	_check("events_dead_books_swapped", given.size() == XTianqiSlotSwap.BOOK_SWAP.size() and given.all(func(i): return XTianqiSlotSwap.BOOK_SWAP.has(i) and _usable(s, XTianqiSlotSwap.BOOK_SWAP[i])), given)
 	_check("dig_no_dead_books", XTreasureMap.spots().size() > 50 and not XTreasureMap.spots().any(func(x): return x is Dictionary and x.item.any(func(i): return dead.has(int(i)))))
@@ -324,6 +334,8 @@ func _books() -> void:
 	_check("drops_no_dead_books", drops.all(func(n): return n == 0) and XTianqiSlotSwap.hides(132, 5), drops)
 	var listed := [539, 599, 814, 983, 2001, 2003, 2018, 2019].filter(func(e): return XMapTransfer.drops(s, XDB.rec("Enemies", e), 0.2).any(func(r): return int(r.kind) == 1 and (XTianqiSlotSwap._useless(int(r.id)) or int(r.id) == 1746)))
 	_check("book_preview_no_dead_books", listed.is_empty(), listed)
+	var sure := XMapTransfer.drops(s, XDB.rec("Enemies", 983), 0.2).filter(func(r): return int(r.kind) == 1 and int(r.id) == 1759)
+	_check("sure_book_swapped_in_preview", sure.size() == 1 and is_equal_approx(float(sure[0].rate), 100.0), sure.map(func(r): return r.rate))
 	XCrafting.HIDE_DELETED_SLOT_RECIPES = false
 	await _give_item(s, 987)
 	_check("books_switch_off", s.item_count(987) == 1 and not XTianqiSlotSwap.hides(132, 5) and [539, 599, 814, 2001, 2003, 2018, 2019].all(func(e): return _dead_drops(s, e).size() > 0))
