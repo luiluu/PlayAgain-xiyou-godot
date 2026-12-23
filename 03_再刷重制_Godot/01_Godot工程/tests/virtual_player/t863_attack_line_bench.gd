@@ -6,6 +6,7 @@ extends "res://tests/virtual_player/t773_breaker_bench.gd"
 ## --book=<技能号>：普攻流和技能流都带上换成这个普攻的秘籍（3931 核桃、6181 不息神风）
 ## 跑法：godot --headless --audio-driver Dummy --path <工程> -s res://tests/test_main_loop.gd res://tests/virtual_player/t863_attack_line_bench.tscn -- --ids=3,97 --fist=97 --seeds=10 [--book=3931]
 const AL := preload("res://modes/xiyou/core/tianqi_attack_line.gd")
+const BOOKS := {3931: 6144, 6181: 6183}  # 换上的普攻 → 秘籍（功法，学了就生效）
 var ids := []
 var fist := []
 var book := 0
@@ -58,15 +59,11 @@ func _shot(id: int, gear: Dictionary, mode: String, sd: int) -> Array:
 		affixes[0] = {"key": "combo", "tier": 4, "grade": "perfect", "extra": {}}
 		XTianqiAffixRoll.set_affixes(own, affixes)
 	if book > 0:
-		for rec in XDB.table("Armors"):
-			if rec is Dictionary and XBattler.replace_attack_of(rec) == book:
-				var slot := a.equip_slots().find(int(rec.etypeId))
-				a.equips[slot] = XGear.create("armor", int(rec.id), s)
-				break
+		a.learn_skill(BOOKS[book])
 	if atk or mode.begins_with("lj"):
-		var d := XZhenqi.data(a)
-		d.daofa = {"lianji": 1}
-		d.daofaStages = {"lianji": 3}
+		var zq := XZhenqi.data(a)
+		zq.daofa = {"lianji": 1}
+		zq.daofaStages = {"lianji": 3}
 		XZhenqi.learn_key(a, "daofa:lianji")
 	a.param_mark_dirty()
 	a.refresh_passive()
@@ -83,6 +80,8 @@ func _shot(id: int, gear: Dictionary, mode: String, sd: int) -> Array:
 			e.add_state(1)
 	var total := 0.0
 	var n := 0
+	var cast := 0.0  # 主动放技能（不是普攻）那几手的伤害
+	var casts := 0
 	a.tp = 0.0
 	for _r in turns:
 		K._pin_def(foe)
@@ -100,9 +99,13 @@ func _shot(id: int, gear: Dictionary, mode: String, sd: int) -> Array:
 			var before := float(foe.hp)
 			lg.act(u, cmd[0], cmd[1])
 			if u is XActor:
-				total += maxf(0.0, before - float(foe.hp))
+				var d := maxf(0.0, before - float(foe.hp))
+				total += d
 				if cmd[0] is Dictionary and a.is_attack(cmd[0]):
 					n += 1
+				else:
+					cast += d
+					casts += 1
 		if lg.is_over():
 			print("T863_WARN over ", id, mode)
 			break
@@ -111,7 +114,7 @@ func _shot(id: int, gear: Dictionary, mode: String, sd: int) -> Array:
 		print("T863_WARN book ", a.attack_skill_id())
 	lg.end_battle(0)
 	switches(true)
-	return [total / turns, n]
+	return [total / turns, n, cast, casts]
 
 
 func _run() -> void:
@@ -124,6 +127,7 @@ func _run() -> void:
 			r.slot = int(r.slot)
 		var m := {}
 		var nn := {}
+		var cc := {}
 		var t0 := Time.get_ticks_msec()
 		for mode in modes.filter(func(x): return fist.has(id) or not str(x).begins_with("zh")):
 			m[mode] = []
@@ -132,6 +136,7 @@ func _run() -> void:
 				var o := _shot(int(id), gear, mode, 8630 + i * 101)
 				m[mode].append(roundi(o[0]))
 				nn[mode] += o[1]
-		print("T863|%s" % JSON.stringify({"id": id, "name": XTextFix.actor_name(id, str(XDB.rec("Actors", id).name)), "book": book, "dpt": m, "normals": nn, "ms": Time.get_ticks_msec() - t0}))
+				cc[mode] = [float(cc.get(mode, [0.0, 0])[0]) + o[2], int(cc.get(mode, [0.0, 0])[1]) + int(o[3])]
+		print("T863|%s" % JSON.stringify({"id": id, "name": XTextFix.actor_name(id, str(XDB.rec("Actors", id).name)), "book": book, "dpt": m, "normals": nn, "casts": cc, "ms": Time.get_ticks_msec() - t0}))
 	print("T863_DONE")
 	get_tree().quit()

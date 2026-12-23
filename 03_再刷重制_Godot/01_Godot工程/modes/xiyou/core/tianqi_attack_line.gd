@@ -17,7 +17,7 @@ static var DISCOUNT := true
 static var TOJI_WHOLE := true
 ## 角色自带攻次封顶 1（负数一直按 0）
 static var OWN_CAP := true
-## 七本换普攻的秘籍额外每下 10%（吕布用大奉先例外）
+## 换普攻的来源额外每下打折（attack_line.replace：七本秘籍 10%、吕布用大奉先例外；装备来源往 gear 里加）
 static var BOOK_DISCOUNT := true
 ## 东方教主「千刃乱雨」（状态 1642）不随多打的那几下触发
 static var BLADE_RAIN := true
@@ -30,7 +30,6 @@ static var POJIA_ALL := true
 
 const BLADE_STATE := 1642
 const POJIA_STATE := 2705
-const LVBU := 6
 
 
 static func _d() -> Dictionary:
@@ -96,15 +95,21 @@ static func rate_of(a, skill: Dictionary) -> float:
 	if DISCOUNT:
 		r = float(_row(a).get("extra_pct", 100)) / 100.0
 	if BOOK_DISCOUNT:
-		var b: Dictionary = _d().get("books", {})
-		var id := int(skill.get("id", 0))
-		if _has_id(b.get("skills", []), id) and not (int(a.actor_id) == LVBU and _has_id(b.get("lvbu_skills", []), id)):
-			r = minf(r, float(b.get("extra_pct", 100)) / 100.0)
+		var e := _replace_row(a, int(skill.get("id", 0)))
+		if not Array(e.get("except", [])).any(func(x): return int(x) == int(a.actor_id)):
+			r = minf(r, float(e.get("extra_pct", 100)) / 100.0)
 	return r
 
 
-static func _has_id(list: Array, id: int) -> bool:
-	return list.any(func(x): return int(x) == id)
+## 换普攻的来源在 attack_line.replace 里的那一条：先看是哪件装备换的（gear，键同 XTianqiSkills.gear_key），没写再按换上的技能号（skills）
+static func _replace_row(a, id: int) -> Dictionary:
+	var t: Dictionary = _d().get("replace", {})
+	var gear: Dictionary = t.get("gear", {})
+	if not gear.is_empty() and a is XActor:
+		for e in a.equip_list():
+			if e is Dictionary and XBattler.replace_attack_of(XTianqiSkills.gear_view(e)) == id and gear.has(XTianqiSkills.gear_key(e)):
+				return gear[XTianqiSkills.gear_key(e)]
+	return t.get("skills", {}).get(str(id), {})
 
 
 ## 装备那一下自己的比例：只有斩风给的才减半，同时拿着指虎按指虎算

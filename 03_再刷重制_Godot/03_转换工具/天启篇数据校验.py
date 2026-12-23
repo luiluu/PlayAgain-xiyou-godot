@@ -1390,9 +1390,14 @@ def skill_rework_rules(table: dict) -> list:
     if al is not None:
         if not (pos(al.get('lianji_pct'), 200) and pos(al.get('max_hits'), 10)):
             bad.append('attack_line 的 lianji_pct 要 1～200、max_hits 要 1～10 的整数')
-        bk = al.get('books', {})
-        if not (pos(bk.get('extra_pct'), 100) and all(isinstance(x, int) for x in bk.get('skills', []) + bk.get('lvbu_skills', [])) and set(bk.get('lvbu_skills', [])) <= set(bk.get('skills', []))):
-            bad.append('attack_line/books 要 extra_pct 1～100、skills 技能号列表、lvbu_skills 是它的子集：%r' % (bk,))
+        rp = al.get('replace', {})
+        if set(rp) - {'skills', 'gear'}:
+            bad.append('attack_line/replace 只有 skills、gear 两栏：%r' % sorted(rp))
+        for col, pat in (('skills', r'\d+'), ('gear', r'(weapon|armor):\d+')):
+            for key, row in rp.get(col, {}).items():
+                if not re.fullmatch(pat, key) or not isinstance(row, dict) or set(row) - {'extra_pct', 'except'} or not pos(row.get('extra_pct'), 100) \
+                        or not all(pos(x, 9999) for x in row.get('except', [])):
+                    bad.append('attack_line/replace/%s/%s 键要技能号或 weapon:号／armor:号，值要 {extra_pct: 1～100, except: [角色号…]}：%r' % (col, key, row))
         for aid, row in al.get('actors', {}).items():
             if not aid.isdigit() or set(row) - {'extra_pct', 'warm_pct', 'mastery_cap'} or not all(pos(v, 200 if k == 'mastery_cap' else 100) for k, v in row.items()):
                 bad.append('attack_line/actors/%s 只能写 extra_pct、warm_pct（1～100）、mastery_cap（1～200）整数：%r' % (aid, row))

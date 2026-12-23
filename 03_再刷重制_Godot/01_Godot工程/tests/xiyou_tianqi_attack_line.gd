@@ -196,6 +196,21 @@ func _numbers() -> void:
 	L.BOOK_DISCOUNT = false
 	_check("num.book_switch_off", L.rate_of(a, {"id": 3931}) == 1.0)
 	L.BOOK_DISCOUNT = true
+	# 装备来源（replace.gear，T872 往里加）：核桃镖没写条目时按 3931 打折，写了就按它的；换成别的来源不受影响
+	var rp: Dictionary = XTianqiSkills.data().attack_line.replace
+	var keep = a.equips[0]
+	a.equips[0] = XGear.create("weapon", 1709, s)
+	a.param_mark_dirty()
+	var bare: float = L.rate_of(a, {"id": 3931})
+	rp.gear["weapon:1709"] = {"extra_pct": 60}
+	var geared: float = L.rate_of(a, {"id": 3931})
+	var other: float = L.rate_of(a, {"id": 6181})
+	rp.gear["weapon:1709"] = {"extra_pct": 60, "except": [int(a.actor_id)]}
+	var spared: float = L.rate_of(a, {"id": 3931})
+	rp.gear.erase("weapon:1709")
+	a.equips[0] = keep
+	a.param_mark_dirty()
+	_check("num.replace_gear", is_equal_approx(bare, 0.1) and is_equal_approx(geared, 0.6) and is_equal_approx(other, 0.1) and spared == 1.0, [bare, geared, other, spared])
 
 
 # ---- 真打逐段比 ----
