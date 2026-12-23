@@ -350,7 +350,9 @@ static func advance(s: XState, a, expected: int) -> Dictionary:
 		a.learn_skill(int(id))
 	advancing = true  # a._garouAdvancing：继承期间不报技能升级通告
 	for r in inherit:
-		XSkillMastery.set_level(a, r[0], r[1])
+		if XTianqiSkillLevel.same(a, INHERIT[r[0]], r[0]):
+			continue  # 天启篇招式归并：本来就是同一个等级
+		XSkillMastery.set_level(a, r[0], r[1], true)
 		XSkillMastery.set_uses(a, r[0], r[2])
 	advancing = false
 	s.actor_advance[ACTOR] = expected + 1
