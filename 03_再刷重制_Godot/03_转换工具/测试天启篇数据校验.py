@@ -1240,13 +1240,27 @@ class ForcedCopyT255(unittest.TestCase):
         self.assertTrue(any('502' in b for b in chk.forced_copy_rules(self.t)))
 
     def test_unreachable_needs_reason_and_gap(self):
-        # 4507 玛莎风旋术：公共事件 945 只在学了 229 时放 4893，天启篇走不到，登在 forced_copy_unreachable 放行
+        # 走不到的副本登在 forced_copy_unreachable 放行，要写原因（表里原来的一条 4507 玛莎风旋术 T862 起副本 4893 已进卡，不用登）
+        self.t['skills']['502']['effects_remove'] = []
+        self.t['forced_copy_unreachable']['502'] = '测试：走不到'
         self.assertEqual(chk.forced_copy_rules(self.t), [])
-        self.assertIn('4507', self.t['forced_copy_unreachable'])
-        self.t['forced_copy_unreachable']['4507'] = ' '
-        self.assertTrue(any('4507' in b for b in chk.forced_copy_rules(self.t)))
-        del self.t['forced_copy_unreachable']['4507']
-        self.assertTrue(any('4507' in b for b in chk.forced_copy_rules(self.t)))
+        self.t['forced_copy_unreachable']['502'] = ' '
+        self.assertTrue(any('502' in b for b in chk.forced_copy_rules(self.t)))
+        del self.t['forced_copy_unreachable']['502']
+        self.assertTrue(any('502' in b for b in chk.forced_copy_rules(self.t)))
+
+    def test_masha_secret_copy_in_card(self):
+        # T862：公共事件 945 会强制放的 4893 进卡，不再靠「走不到」登记；4893 自己不再调 945（不然自己带出自己）
+        self.assertNotIn('4507', self.t['forced_copy_unreachable'])
+        self.assertIn([44, 945], self.t['skills']['4893']['effects_remove'])
+        del self.t['skills']['4893']
+        self.assertTrue(any('4893' in b for b in chk.forced_copy_rules(self.t)))
+
+    def test_hit_extra_burst_format(self):
+        row = self.t['states']['1642']
+        self.assertFalse(any('hit_extra_every' in b for b in chk.skill_rework_rules(self.t)))
+        row['hit_extra_every'] = 1
+        self.assertTrue(any('hit_extra_every' in b for b in chk.skill_rework_rules(self.t)))
 
     def test_unreachable_stale(self):
         self.t['forced_copy_unreachable']['502'] = '测试'

@@ -9,7 +9,9 @@ extends RefCounted
 ## - force_ok：张无忌乾坤倒置（挨打反击 5850、出招追加 5838）合起来每回合最多一次
 ## - listed：西西卡学会须佐能乎*神威雷切后，战斗里不再列神威雷切（单体的雷切留着）
 ## - learned：斯盖拿龙魂强击换来天龙帝爪时，熟练度跟过来（两招同数，从零练起就是越学越弱）
-## - after_load：旧档里已经觉醒、被原事件忘掉两招的鼬补回来
+## - after_load：旧档里已经觉醒、被原事件忘掉两招的鼬补回来；裴钱身上的「天道注视」剥掉
+## - blocks_learn／hides（T862）：裴钱「天道注视」6213（恶性扣属性、扣掉率）启封不学，给它的 Map064 EV007 整件不出——
+##   那件事只有「一线生机换天道注视」一个内容，两样在启封都早就没了（CE1330 整段不做），留着只会弹假提示
 
 ## false＝回到只改表、不改事件的样子
 static var ENABLED := true
@@ -33,6 +35,21 @@ const META_FLIP := "tq_wuji_flip"
 
 const XIXIKA_OLD := 5889
 const XIXIKA_NEW := 5890
+
+
+const PEIQIAN := 79
+const CURSED := [6213]
+const HIDDEN_EVENTS := {"64:7": true}
+
+
+## 学技能前（XActor.learn_skill）：天启篇不学的惩罚被动
+static func blocks_learn(id: int) -> bool:
+	return CURSED.has(id) and on()
+
+
+## 地图上整件不出（MVEvent._is_hidden_event）
+static func hides(map_id: int, event_id: int) -> bool:
+	return HIDDEN_EVENTS.has("%d:%d" % [map_id, event_id]) and on()
 
 
 static func on() -> bool:
@@ -181,6 +198,10 @@ static func after_load(s: XState) -> void:
 		return
 	if s.actors.has(SIGAI) and s.actors[SIGAI].skill_ids.has(SIGAI_NEW):
 		_carry_mastery(s.actors[SIGAI])
+	if s.actors.has(PEIQIAN):
+		for id in CURSED:
+			if s.actors[PEIQIAN].skill_ids.has(id):
+				s.actors[PEIQIAN].forget_skill(id)
 	if not s.actors.has(ITACHI):
 		return
 	var a: XActor = s.actors[ITACHI]
