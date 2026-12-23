@@ -104,19 +104,20 @@
 
 | 函数／开关 | 逐处结论 |
 | --- | --- |
-| `XTianqiSkills._seq_edit` 新操作 `insert_effect` | 只有数据里写了它才走，现有各条不受影响 |
-| `XTianqiSkills` 覆盖层列表加 T865 | 排在最后。T863 也在同一行加，合并时两边都留，T865 放最后 |
-| `XTianqiGeneralBooks` 覆盖层改成循环 | T783 照旧先叠，T865 后叠 |
-| `XSukuna.apply`、`open` | 只在启封、开关开时放行第二段；再次释放照首放打中的次数，不会多 |
-| `XCat.help_text` | 启封且改写表里有这招才原样返回，西游档照旧显示原版公式 |
-| `XHelpCard._content`、`XGearInfo.details` | 多过一道 `XTianqiCardFix`，西游档原样返回；发行空壳也原样返回 |
+| `XTianqiSkills._seq_edit` 新操作 `insert_effect` | 调用方 4 处逐处结论：技能改写 1 处、通用书 2 处、弱者词条 `tianqi_weak_b2` 1 处。数据里没写这个操作就走不到，另三处的结果不变 |
+| `XTianqiSkills.data` 覆盖层列表加 T865 | 签名和返回结构没变，读表的地方（游戏内跨文件 6 处：谷雨 2、规则、掉落、元素效果、弱者通关）只会读到新的卡面和动作数据；开关关着时和改前一样。T863 也在同一行加，合并时两边都留，T865 放最后 |
+| `XTianqiGeneralBooks.data` 覆盖层改成循环 | 只在本文件里被读。T783 照旧先叠，T865 后叠 |
+| `XSukuna.apply` | 调用方 3 处逐处结论：战斗里 2 处（对自己、对目标）同一条动作，神灶第二段在这里放行；`perform` 内部 1 处不经过这条放行。再次释放照首放打中的次数，不会多 |
+| `XSukuna.open` | 调用方 2 处逐处结论：主动施放收尾、领域到期自动放，都要两段。启封关着或开关关着仍是一次 |
+| `XCat.help_text` | 调用方 1 处逐处结论（人物说明页）：启封且改写表里有这招才原样返回，西游档照旧显示原版公式 |
+| `XHelpCard._content`、`XGearInfo.details` | 各多过一道 `XTianqiCardFix`，西游档原样返回；发行空壳也原样返回 |
 | `XCharacterHelp._dyn2` | 云裳四招；启封才写「每段按55.5%算」 |
 
-合并提醒：T862、T863 也改 `skill_rework.json`。本单只在 `tune.T865` 里加，条目与 T862 不重叠。
+合并提醒：T862、T863 也改 `skill_rework.json`。本单只在 `tune.T865` 里加，拿 t862、t863 两棵树当时的数据比过，条目都不重叠。
 
 ## 验证
 
-- 云端选测（提交 5c97b842b，245 个场景）：242 个过，含四份对账、宿傩和再次释放的专项。红的 3 个都已修，修后本机单跑通过：
+- 云端选测 https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51273092843 （提交 5c97b842b，245 个场景）：242 个过，含四份对账、宿傩和再次释放的专项。红的 3 个都已修，修后本机单跑通过：
   - `xiyou_tianqi_skills`：8 条被动清旧卡面的写法会把新卡面也算成该删的，数据改用 `note_sub`。
   - `xiyou_t549_gear_skills`：强化·嘤嘤嘤 2797 的对象行被我改掉了，恢复「随机敌人3次」。
   - `xiyou_tianqi_t783_certain_hit`：连斩卡面从「耗识破必中」改成「耗去识破则必中」，专项的字样跟上。机制没变。
