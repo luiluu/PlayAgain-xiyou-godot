@@ -1,6 +1,6 @@
 extends "res://tests/virtual_player/t527_trade_probe.gd"
 ## T862：剩下的老招改写复量。沿用 T527 口径（炼狱毕业装、36 层、单木桩、换伤支全选），建档后把各人的事件招学上。
-## --bare＝不学（对照）；--full＝再加全队能学到的（九条科技满级、萨麦尔格的祝福、天龙之力、欧皇／非酋之证），看全拿满有没有过头。
+## --t862-none＝不学（对照）；--t862-team＝再加全队能学到的（九条科技满级、萨麦尔格的祝福、天龙之力、欧皇／非酋之证），看全拿满有没有过头。
 ## 用法同 T850：--tier=all --actors=… --book-build=lianyu --noisy --seed=N --trade=all --force-all-tiers --act-tail --out=…
 
 const LEARN := {
@@ -14,8 +14,8 @@ const TEAM := [4564, 4575, 4586, 4597, 4608, 4619, 4630, 4641, 4652, 5560, 5565,
 func _secrets(a: XActor) -> void:
 	super._secrets(a)
 	var args := OS.get_cmdline_user_args()
-	if args.has("--bare"):
+	if args.has("--t862-none"):
 		return
-	for sid in LEARN.get(int(a.actor_id), []) + (TEAM if args.has("--full") else []):
+	for sid in LEARN.get(int(a.actor_id), []) + (TEAM if args.has("--t862-team") else []):
 		if not a.skill_ids.has(sid):
 			a.learn_skill(sid)
