@@ -362,7 +362,7 @@ func _review1() -> void:
 	for id in [8041, 8042, 8043, 8044, 8045, 8036, 8047, 8048, 8049]:
 		_check("burst.%d" % id, int(XDB.rec("Skills", id).tpCost) == 50 and str(XDB.rec("Skills", id).note).contains("冷却时间:4回合") and str(XDB.rec("Skills", id).note).contains("回复20TP"), XDB.rec("Skills", id).tpCost)
 	# 混搭：九派前世今生全会，主派取最高一段
-	var halo := [1360, 1375, 1356, 1370, 1358, 1359, 1365, 1368, 1355, 1357, 1389]
+	var halo := [1360, 1375, 10854, 1356, 1370, 1358, 1359, 1365, 1368, 1355, 1357, 1389]
 	for row in [[[8011, 8029, 8038, 8047, 8056], [1356, 1370]], [[8019, 8022, 8031, 8045, 8059], [1359, 1365]], [[8016, 8027, 8039, 8048], [1358]], [[8011, 8021, 8031, 8049, 8052], []]]:
 		var a := _state().actor(ID)
 		for sid in range(8001, 8010) + row[0]:
@@ -373,11 +373,20 @@ func _review1() -> void:
 		_check("halo.%s" % str(row[0]), got == row[1], got)
 	var one := _state().actor(ID)
 	_learn(one, 1)
+	var zen := _logic(1)
+	var za: XActor = zen.actors[0]
+	_check("zen.on", za.state_ids.has(10854) and is_equal_approx(za.trg, 0.1), [za.state_ids, za.trg])
+	_check("zen.self_only", not zen.actors.slice(1).any(func(x): return x.state_ids.has(10854)))
+	_check("zen.card", str(XDB.rec("Skills", 8031).note).contains("每回合回复10TP"), XDB.rec("Skills", 8031).note)
+	za.tp = 0.0
+	zen._regenerate(za, [])
+	_check("zen.tp", za.tp == 10.0, za.tp)
+	zen.end_battle()
 	_check("halo.pure", [1360, 1375].all(func(x): return one.battle_start_state_tags().any(func(t): return int(t[1]) == x)))
 	var bad := []
-	for k in XTianqiSkills.data().states.keys() + ["10850", "10851", "10852", "10853"]:
+	for k in XTianqiSkills.data().states.keys() + ["10850", "10851", "10852", "10853", "10854"]:
 		var id := int(k)
-		if (id >= 1351 and id <= 1414) or id >= 10850 and id <= 10853:
+		if (id >= 1351 and id <= 1414) or id >= 10850 and id <= 10854:
 			var r := XDB.rec("States", id)
 			if int(r.autoRemovalTiming) != 0 and str(r.note).to_lower().contains("<permanent>"):
 				bad.append(id)
