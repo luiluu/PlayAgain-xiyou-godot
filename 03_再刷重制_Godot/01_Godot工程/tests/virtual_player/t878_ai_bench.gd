@@ -99,6 +99,7 @@ func _run() -> void:
 			actor_arg = int(arg.trim_prefix("--actor="))
 		elif arg.begins_with("--ai="):
 			variants = Array(arg.trim_prefix("--ai=").split(","))
+	XGojo.unlock_override = 1  # 模板队带五条悟；不写死的话，换个用户目录（云端、空 HOME）就换成另一队，和 T848 的守层者实战对不上
 	XMessageBox.auto = true
 	XEnemy.force_roll = 100.0
 	var tmp_crown := OS.get_cache_dir().path_join("t878_crown_%d.json" % OS.get_process_id())  # 魔冠账本定向到临时文件
@@ -134,7 +135,7 @@ func _run() -> void:
 					var all := 0.0
 					for k in lg.dealt:
 						all += float(lg.dealt[k])
-					rows.append({"actor": actor_arg, "tpl": tpl, "floor": int(f), "seed": int(sd), "ai": v, "won": r.won, "turns": r.turns, "falls": r.falls_total,
+					rows.append({"actor": actor_arg, "field": t.field, "tpl": tpl, "floor": int(f), "seed": int(sd), "ai": v, "won": r.won, "turns": r.turns, "falls": r.falls_total,
 						"left": r.get("enemy_hp_left_pct", 1.0), "own": roundi(float(lg.dealt.get(who, 0.0))), "team": roundi(all), "picks": lg.picks, "ms": Time.get_ticks_msec() - ms})
 					print("T878 ", JSON.stringify(rows[-1]) if out_path == "" else "%d %s %d" % [actor_arg, v, int(sd)])
 	_cleanup_crown(tmp_crown, prev_crown)

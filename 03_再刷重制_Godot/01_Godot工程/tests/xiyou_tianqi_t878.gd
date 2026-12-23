@@ -1,0 +1,190 @@
+extends Node
+## T878：启封自动出手「该放大招时放大招」（XBattleEval.TQ_BIG_FIRST）。
+## 一、玄心：没能量时先上全队增益，攒够就放大招；关开关复现原毛病（攒满仍放增益）；龙虎：122TP 选大招不选爆发；
+## 二、治疗、救急、护盾、控场不受影响：残血队友先救、残血时增益不压、护盾照放、控制和减益的分不变、辅助位没能量时照上增益；
+## 三、零件：封顶、打折、已有同一增益不重复给分；
+## 四、西游档与敌方 AI：开关开着和关着，选招、每个候选的分数全一样；选招不改战斗、不抽随机数。
+const Kit := preload("res://tests/lib/tq_save_kit.gd")
+const Sect := preload("res://tests/virtual_player/t848_sect_probe.gd")
+const BIG_HP := 1e12
+
+var results: Array = []
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _check(name: String, ok: bool, detail = null) -> void:
+	results.append({"name": name, "passed": ok})
+	if not ok:
+		print("FAIL ", name, " ", JSON.stringify(detail).left(900))
+
+
+func _run() -> void:
+	GameApp.fast_headless_frames()
+	var kit := Kit.new("xiyou_tianqi_t878")
+	seed(878)
+	_check("switch.default_on", XBattleEval.TQ_BIG_FIRST)
+	_sects()
+	_support()
+	_parts()
+	_untouched()
+	XBattleEval.TQ_BIG_FIRST = true
+	kit.teardown()
+	var passed := results.filter(func(r): return r.passed).size()
+	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": results.size()}))
+	get_tree().quit.call_deferred(0 if passed == results.size() else 1)
+
+
+## 一队人对一只血极厚的敌人（长战）。sect＞0 时小明学那一派
+func _logic(group: Array, sect := 0, tianqi := true) -> XBattleLogic:
+	var s := XState.new_game(XTianqi.legacy_of("lianyu"), int(group[0]), [])
+	if tianqi:
+		s.flags["tianqi"] = {"rules": XTianqi.RULES_VERSION, "difficulty": "lianyu", "lineup": group.duplicate()}
+	s.set_variable(20, 32)
+	s.actor_max_level = 81
+	XState._become_current(s)
+	for id in group:
+		if not s.party.has(int(id)):
+			XTianqi._joining = true
+			s.add_actor(int(id))
+			XTianqi._joining = false
+	for i in 5:
+		s.set_battle_slot(i, int(group[i]) if i < group.size() else 0)
+	for id in group:
+		s.actor(int(id)).change_level_mv(75)
+	if sect > 0:
+		Sect.learn_sect(s.actor(99), sect)
+	var lg := XBattleLogic.new()
+	lg.setup(2, s, XBattleRandom.create("0000000000000878"))
+	for e in lg.enemies:
+		var p: Array = (e.data().params as Array).map(func(v): return float(v))
+		p[0] += BIG_HP
+		e.zq_ref = {"p": p, "k": 1.0}
+		e.param_mark_dirty()
+		e.param_refresh()
+		e.recover_all()
+	lg.start_turn()
+	for b in lg.actors:
+		b.recover_all()
+	return lg
+
+
+func _who(lg: XBattleLogic, id: int) -> XActor:
+	for a in lg.actors:
+		if int(a.actor_id) == id:
+			return a
+	return null
+
+
+func _pick(lg: XBattleLogic, id: int, on := true) -> int:
+	XBattleEval.TQ_BIG_FIRST = on
+	var r := XSmartAI.choose(lg, _who(lg, id), false, false)
+	XBattleEval.TQ_BIG_FIRST = true
+	return int(r.get("skill", {}).get("id", 0))
+
+
+func _sects() -> void:
+	var lg := _logic([99, 100, 131, 1], 6)
+	var a := _who(lg, 99)
+	a.tp = 0.0
+	_check("xuanxin.open_buff", _pick(lg, 99) == 8026, _pick(lg, 99))
+	a.tp = 120.0
+	_check("xuanxin.big", _pick(lg, 99) == 8056, _pick(lg, 99))
+	_check("xuanxin.off_repro", _pick(lg, 99, false) == 8026, _pick(lg, 99, false))
+	lg = _logic([99, 100, 131, 1], 9)
+	a = _who(lg, 99)
+	a.tp = 122.0
+	_check("longhu.big", _pick(lg, 99) == 8059, _pick(lg, 99))
+
+
+func _support() -> void:
+	# 残血：小明圣光手里大招能放，队友一成血，先救人
+	var lg := _logic([99, 100, 131, 1], 8)
+	var a := _who(lg, 99)
+	a.tp = 120.0
+	_check("heal.full_hp_big", [8048, 8058].has(_pick(lg, 99)), _pick(lg, 99))  # 群体爆发或单体大招，看敌人数
+	for id in [100, 131, 1]:
+		_who(lg, id).hp = _who(lg, id).mhp * 0.1
+	_check("heal.low_hp_heal", XBattleEval.for_friend(XDB.rec("Skills", _pick(lg, 99))), _pick(lg, 99))
+	# 奶妈云霄满能量，队友残血，照样治疗；和关开关选的一样
+	lg = _logic([100, 131, 1])
+	_who(lg, 100).tp = 200.0
+	_who(lg, 1).hp = _who(lg, 1).mhp * 0.1
+	var got := _pick(lg, 100)
+	_check("heal.yunxiao", [5567, 5571, 5572, 5574].has(got) and got == _pick(lg, 100, false), [got, _pick(lg, 100, false)])
+	# 护盾：钟离没盾时，加盾招的分里护盾那部分不动，比普通攻击高
+	lg = _logic([107, 1, 100])
+	var zl := _who(lg, 107)
+	var ai := XSmartAI.new(lg, zl)
+	ai._choose(false, false, true)
+	var guard: float = ai.score_candidate(XDB.rec("Skills", 5672), false, ai.context).score
+	var hit: float = ai.score_candidate(zl.attack_skill(), false, ai.context).score
+	_check("shield.over_attack", guard > hit and guard > 0.0, [guard, hit])
+
+
+func _parts() -> void:
+	var lg := _logic([99, 100, 131, 1], 6)
+	var a := _who(lg, 99)
+	var ev := XBattleEval.create_for(lg, a)
+	var team := XDB.rec("Skills", 8026)
+	var ally := _who(lg, 1)
+	var full := ev.benefit(ally, team, true, false, true)
+	_check("part.team_value", is_equal_approx(full, XBattleEval.TQ_BUFF_TEAM) and is_equal_approx(ev.buff_points, full), [full, ev.buff_points])
+	ally.hp = ally.mhp * 0.2
+	_check("part.low_hp_full", is_equal_approx(ev.benefit(ally, team, true, false, true), 5000.0) and ev.buff_points == 0.0)
+	ally.hp = ally.mhp
+	ally.add_state(int(team.effects[0].dataId))
+	_check("part.has_state_zero", ev.benefit(ally, team, true, false, true) == 0.0)
+	var cap := XBattleEval.TQ_BUFF_CAP
+	_check("part.cap", is_equal_approx(20000.0 - ev.buff_cut(20000.0, false), cap) and is_equal_approx(ev.buff_cut(cap * 0.5, false), 0.0))
+	_check("part.ready", is_equal_approx(20000.0 - ev.buff_cut(20000.0, true), cap * XBattleEval.TQ_BUFF_READY))
+	# 控制、减益、解除减益的分开关前后一样
+	var foe: XBattler = lg.enemies[0]
+	var same := true
+	for id in [8059, 8036, 8056]:
+		var on := ev.benefit(foe, XDB.rec("Skills", id), true, true, false)
+		XBattleEval.TQ_BIG_FIRST = false
+		same = same and on == ev.benefit(foe, XDB.rec("Skills", id), true, true, false)
+		XBattleEval.TQ_BIG_FIRST = true
+	var stun := {"scope": 1, "effects": [{"code": 21, "dataId": 1399, "value1": 1, "value2": 0}, {"code": 32, "dataId": 2, "value1": 3, "value2": 0}]}
+	var on2 := ev.benefit(foe, stun, true, true, false)
+	XBattleEval.TQ_BIG_FIRST = false
+	_check("part.control_same", same and on2 > 0.0 and on2 == ev.benefit(foe, stun, true, true, false), on2)
+	XBattleEval.TQ_BIG_FIRST = true
+
+
+func _print_of(lg: XBattleLogic) -> String:
+	var f := func(b): return [b.hp, b.mp, b.tp, b.shield, b.state_ids.duplicate(), b.state_turns.duplicate(), b.buffs.duplicate(), b.cooldowns.duplicate()]
+	return JSON.stringify([lg.actors.map(f), lg.enemies.map(f), lg.random.snapshot(), lg.turn])
+
+
+func _ranking(lg: XBattleLogic, a: XActor, on: bool) -> String:
+	XBattleEval.TQ_BIG_FIRST = on
+	var r := XSmartAI.choose(lg, a)
+	XBattleEval.TQ_BIG_FIRST = true
+	return JSON.stringify([r.get("skill", {}).get("id", 0), r.get("score", 0.0), r.get("candidates", []).map(func(c): return [c.id, c.score])])
+
+
+func _untouched() -> void:
+	# 西游档：几队人、几种能量和血量，逐次选招与候选分全一样
+	for group in [[99, 100, 131, 1], [107, 1, 100, 94], [2, 45, 96, 118], [3, 7, 27, 60]]:
+		var lg := _logic(group, 6 if group.has(99) else 0, false)
+		var bad := []
+		for step in [[0.0, 1.0], [0.5, 0.6], [1.0, 1.0], [1.0, 0.2]]:
+			for a in lg.actors:
+				a.tp = a.max_tp() * float(step[0])
+				a.hp = a.mhp * float(step[1])
+			for a in lg.actors:
+				if _ranking(lg, a, true) != _ranking(lg, a, false):
+					bad.append([int(a.actor_id), step])
+		_check("xiyou.same.%d" % int(group[0]), bad.is_empty(), bad)
+	# 敌方估值不进新规则
+	var lg := _logic([99, 100, 131, 1], 6)
+	var foe := XBattleEval.create_for(lg, lg.enemies[0])
+	_check("enemy.off", not foe.big_first() and XBattleEval.create_for(lg, lg.actors[0]).big_first())
+	var before := _print_of(lg)
+	for a in lg.actors:
+		XSmartAI.choose(lg, a)
+	_check("readonly", before == _print_of(lg))
