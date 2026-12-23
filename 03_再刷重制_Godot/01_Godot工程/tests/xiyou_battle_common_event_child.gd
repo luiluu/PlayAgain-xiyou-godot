@@ -14,10 +14,10 @@ class ProbeLogic extends XBattleLogic:
 	var forced := []
 	var v := 0
 
-	func _force_action(p: Array, first_subject: XBattler) -> Array:
+	func _force_action(p: Array, first_subject: XBattler, from_event := false) -> Array:
 		var who := ("a%d" % int(p[1])) if int(p[0]) == 1 else ("e%d" % int(p[1]))
 		forced.append({"subject": who, "skill": int(p[2]), "v": int(state.variable(v))})
-		return super(p, first_subject)
+		return super(p, first_subject, from_event)
 
 
 func _ready() -> void:
