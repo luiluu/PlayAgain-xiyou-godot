@@ -11,6 +11,7 @@ const HEROES := {
 	"w78": {"id": 78, "learn": [3742, 3748, 10721], "turns": 24},
 	"w80": {"id": 80, "learn": [4448, 4450]},
 }
+const WTYPE := {36: [1083], 80: [4448]}
 var keys := []
 var scenes := ["dummy", "three", "guard"]
 var long_turns := 0
@@ -64,6 +65,34 @@ func _run() -> void:
 	get_tree().quit()
 
 
+## 白起的最优出招（戴和不戴都用这一个，只差能不能赊）：小招 3、断天休 7.2／满 6 点 12、赊的 7.2×(1+赊来加成)；空自若暴击多得 1 点，
+## 这套装备下几乎必暴击，按每次 2 点算；第一次攒满 6 点那根之后再动一次（潇潇有蹄鸣，每场一次）
+var _memo := {}
+
+
+func _bq(left: int, q: int, d: int, used: bool, on: bool) -> Array:
+	if left <= 0:
+		return [0.0, false]
+	var k := [left, q, d, used, on]
+	if _memo.has(k):
+		return _memo[k]
+	var pay := mini(d, 2)
+	var q2 := mini(6, q + 2 - pay)
+	var again: bool = not used and q2 >= 6 and q < 6
+	var small: float = 3.0 + float(_bq(left if again else left - 1, q2, d - pay, used or again, on)[0])
+	var big := -1.0
+	if q >= 3 and d == 0:
+		if q >= 6:
+			big = 12.0 + float(_bq(left - 1, q - 6, 0, used, on)[0])
+		elif on:
+			big = 7.2 * (1.0 + XTianqiWeakB1C._p("w80", "loan_pct", 50) / 100.0) + float(_bq(left - 1, 0, 6 - q, used, on)[0])
+		else:
+			big = 7.2 + float(_bq(left - 1, q - 3, 0, used, on)[0])
+	var out := [maxf(small, big), big > small]
+	_memo[k] = out
+	return out
+
+
 ## 这一手放什么（戴和不戴各按自己的最优出招，照 v0.6 重算的打法）
 func _pick(lg, u, h: Dictionary, key: String, on: bool, many: bool, left: int) -> Array:
 	var want := []
@@ -79,8 +108,8 @@ func _pick(lg, u, h: Dictionary, key: String, on: bool, many: bool, left: int) -
 		else:
 			want = [10721, 3742]
 	elif key == "w80":
-		var q := XTianqiWeakB1C.qi(lg)
-		want = [4450, 4448] if (q >= 6 or on or (left <= 3 and left < 7 - q)) else [4448]
+		var best := _bq(left, XTianqiWeakB1C.qi(lg), XTianqiWeakB1C.debt(lg, u), u.has_meta("t857_burst"), on)
+		want = [4450, 4448] if best[1] else [4448]
 	else:
 		var r: Array = h.get("rot_all", h.rot) if many else h.rot
 		want = r[0] if r[0] is Array else r
@@ -110,6 +139,14 @@ func _duel(h: Dictionary, key: String, gear: Dictionary, sc: String, on: bool, s
 				a.keep_unequippable = true
 				a.equips[0] = w
 			w[XTianqiWeakAffix.ITEM_KEY] = {"key": key}
+		for k in WTYPE.get(x, []):  # 掷到的主手类型对不上，他的招就全放不出来（只会普攻）：属性词条不动，只把类型换成招式要的
+			var hand = a.equips[0]
+			if hand is Dictionary and not XBattleLogic.wtype_ok(a, XDB.rec("Skills", int(k))):
+				var h2: Dictionary = hand.duplicate(true)
+				var need := XDB.rec("Skills", int(k))
+				h2.wtypeId = maxi(int(need.get("requiredWtypeId1", 0)), int(need.get("requiredWtypeId2", 0)))
+				a.keep_unequippable = true
+				a.equips[0] = h2
 		a.param_mark_dirty()
 		a.refresh_passive()
 		a.recover_all()
@@ -135,6 +172,7 @@ func _duel(h: Dictionary, key: String, gear: Dictionary, sc: String, on: bool, s
 	var total := 0.0
 	var own := 0.0
 	var casts := {}
+	_memo.clear()
 	for x in lg.actors:
 		x.tp = 0.0
 	var n_turns: int = long_turns if long_turns > 0 else int(h.get("turns", turns))
@@ -167,7 +205,10 @@ func _duel(h: Dictionary, key: String, gear: Dictionary, sc: String, on: bool, s
 					var c: Dictionary = lg.skill_cost(u, sk)
 					print("WHY r%d %d skill %d use %s wtype %s(need %s/%s) stype %s/%s seal %s cd %s meets %s mp %d/%d tp %d/%d hp %s item %s qi %s blocks %s" % [r, u.actor_id, sid, lg.can_use(u, sk), XBattleLogic.wtype_ok(u, sk), sk.get("requiredWtypeId1"), sk.get("requiredWtypeId2"), sk.stypeId, u.traits_set(XBattler.TRAIT_STYPE_ADD), u.traits_set(XBattler.TRAIT_STYPE_SEAL), u.cooldown_left(int(sid)), XTianqiSkills.meets(u, sk), u.mp, c.mp, u.tp, c.tp, lg.can_pay_hp(u, sk), lg.can_pay_items(u, sk), XTianqiWeakB1C.qi(lg), XTianqiWeakB1C.blocks(lg, u, sk)])
 			var before: Array = ds.map(func(d): return float(d.hp))
+			var q0 := XTianqiWeakB1C.qi(lg)
 			lg.act(u, cmd[0], cmd[1])
+			if key == "w80" and q0 < 6 and XTianqiWeakB1C.qi(lg) >= 6:
+				u.set_meta("t857_burst", true)
 			if u is XActor:
 				var got := 0.0
 				for i in ds.size():
