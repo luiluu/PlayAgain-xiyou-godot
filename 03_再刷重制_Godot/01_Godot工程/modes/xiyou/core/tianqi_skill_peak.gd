@@ -201,7 +201,7 @@ static func effect_mult(item: Dictionary, a, options: Dictionary) -> float:
 	if logic == null:
 		return 1.0
 	var f: Dictionary = _peek(logic).get("frame", {})
-	if not f.is_empty() or not bool(options.get("preview", not options.has("random"))):
+	if not f.is_empty() or not bool(options.get("preview", false)):  # 预览要明写：连珠弩那类派生追击两样都不带，不是预览
 		f = _match(logic, a, item)
 		return 1.0 if f.is_empty() else 1.0 + maxf(f.flat, float(conf().opener) if f.opener and f.first else 0.0)
 	var p := _plan(logic, a, item)

@@ -28,6 +28,8 @@ func _ready() -> void:
 
 func _check(name: String, ok: bool, detail = null) -> void:
 	results.append({"name": name, "passed": ok, "detail": detail})
+	if not ok:
+		print("FAIL_NOW ", name, " ", JSON.stringify(detail).left(900))
 
 
 func _state(lineup: Array, level := 60) -> XState:
@@ -101,6 +103,10 @@ func _mult(lg, a, id: int) -> float:
 
 func _near(x: float, y: float, eps := 0.004) -> bool:
 	return absf(x - y) <= eps * maxf(1.0, absf(y))
+
+
+func _same(x: Array, y: Array) -> bool:
+	return x.size() == y.size() and range(x.size()).all(func(i): return is_equal_approx(float(x[i]), float(y[i])))
 
 
 func _run() -> void:
@@ -372,7 +378,7 @@ func _others13() -> void:
 	_check("many_foes", lg.enemies.size() > 1 and _mult(lg, a, 161) == 1.0, lg.enemies.size())
 	for i in range(1, lg.enemies.size()):
 		lg.enemies[i].hp = 0.0
-		lg.enemies[i].state_ids = [1]
+		lg.enemies[i].state_ids.assign([1])
 	_check("lone_foe", is_equal_approx(_mult(lg, a, 161), 1.1), _mult(lg, a, 161))
 	a.mastery_levels[161] = 12
 	_check("lone_foe_needs_13", _mult(lg, a, 161) == 1.0)
@@ -388,7 +394,7 @@ func _others13() -> void:
 	for i in 8:
 		seen.append(snappedf(_mult(lg, a, 102) - 1.0, 0.0001))
 		_cast(lg, a, 102)
-	_check("practice", seen == [0.0, 0.02, 0.04, 0.06, 0.08, 0.1, 0.1, 0.1], seen)
+	_check("practice", _same(seen, [0.0, 0.02, 0.04, 0.06, 0.08, 0.1, 0.1, 0.1]), seen)
 	# 破绽先手：单体多段只第一段；打全体的每个敌人各第一段
 	var b = lg.actors[2]
 	_lv(b, 200, 13)
@@ -487,7 +493,7 @@ func _costs() -> void:
 	for lv in [0, 1, 10, 11, 12, 13]:
 		a.mastery_levels[742] = lv
 		got[lv] = snappedf(XTianqiSkillPeak.cost_rate(a, sk), 0.0001)
-	_check("function_cost_extend", got == {0: 1.0, 1: 0.98, 10: 0.8, 11: 0.7, 12: 0.6, 13: 0.6}, got)
+	_check("function_cost_extend", _same(got.values(), [1.0, 0.98, 0.8, 0.7, 0.6, 0.6]), got)
 	a.mastery_levels[742] = 0
 	var full: int = lg.skill_cost(a, sk).mp
 	a.mastery_levels[742] = 13
@@ -562,7 +568,7 @@ func _extend() -> void:
 					n += 1
 					var sid := int(e.dataId)
 					var t = lg.actors[1]
-					t.state_ids = [sid]
+					t.state_ids.assign([sid])
 					t.state_turns = {sid: 5}
 					XTianqiSkillPeak._store(lg).frame = {"u": a, "skill": sk, "root": XTianqiSkillLevel.root(a, int(v)), "depth": lg._exec_depth}
 					XTianqiSkillPeak.note_state(lg, a, t, sid, sk)
@@ -607,11 +613,14 @@ func _inner() -> void:
 		if on:
 			XTianqiSkillPeak.note_state(lg, u, foe, 732, XDB.rec("Skills", 4552))
 		foe.state_origins[732] = weakref(u)
-		foe.state_data["_stackingPoison"] = 1.0
-		var emitted := []
-		XStateEffects.run("regenerate", foe, {"random": lg._rule(), "variables": lg.vars(), "emit": func(e): emitted.append(e)})
-		tick[on] = float(emitted[0].hp) if not emitted.is_empty() else 0.0
-	_check("dot_real_tick", tick[false] > 0.0 and _near(tick[true] / tick[false], 1.3, 0.02), tick)
+		var logs := []
+		XExtDot.tick(lg, foe, logs)
+		for x in logs:
+			if x is Dictionary and int(x.get("state", 0)) == 732:
+				tick[on] = absf(float(x.hp))
+		if not tick.has(on):
+			tick[on] = [foe.mhp - foe.hp, logs.map(func(x): return x.keys() if x is Dictionary else x)]
+	_check("dot_real_tick", tick[false] is float and tick[true] is float and tick[false] > 0.0 and _near(tick[true] / tick[false], 1.3, 0.02), tick)
 	# 治愈之歌的每回合回血
 	var h = lg.actors[3]
 	_lv(h, 623, 13)
@@ -698,6 +707,16 @@ func _preview() -> void:
 
 # ---- 十、敌人、西游档 ----
 
+func _xiyou() -> XState:
+	var x := XState.new()
+	XState._become_current(x)
+	x.add_actor(4)
+	x.map_id = 4
+	_lv(x.actor(4), 104, 13)
+	_lv(x.actor(4), 508, 13)
+	return x
+
+
 func _outside() -> void:
 	var s := _state([4, 14, 2, 31])
 	_switch(true)
@@ -706,19 +725,13 @@ func _outside() -> void:
 	e.mastery_levels[104] = 13
 	_check("enemy_same", XTianqiSkillPeak.mastered(XDB.rec("Skills", 104), e, 1000.0, 13) == 1300.0 and XTianqiSkillPeak.effect_mult(XDB.rec("Skills", 104), e, {"tianqi_logic": lg}) == 1.0 and XTianqiSkillPeak.cost_rate(e, XDB.rec("Skills", 742)) == 1.0)
 	XAlienBattle._logic_ref = null
-	var x := XState.new()
-	XState._become_current(x)
-	x.add_actor(4)
-	x.map_id = 4
-	var a: XActor = x.actor(4)
-	_lv(a, 104, 13)
-	_lv(a, 508, 13)
+	var a: XActor = _xiyou().actor(4)
 	_check("xiyou_off", not XTianqiSkillPeak.on() and XTianqiSkillPeak.cost_rate(a, XDB.rec("Skills", 749)) == 1.0 and XTianqiSkillPeak.over(a, 104) == 0)
 	var got := {}
 	for on in [false, true]:
 		XTianqiSkillPeak.ENABLED = on
 		var xl := Det.new()
-		xl.setup(2, x, XBattleRandom.create("0000000000000884"))
+		xl.setup(2, _xiyou(), XBattleRandom.create("0000000000000884"))
 		var u = xl.actors[0]
 		_full(u)
 		var logs := []
