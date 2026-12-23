@@ -237,6 +237,7 @@
 | `XTianqiHorsemen.perform` 的盾击、拍板砖 | 同一函数内 2 处 | 2 处逐处结论：没有人挂引导时 `guide_targets` 原样还回目标 |
 | `XTianqiWeakAffix.start`／`finish`／`root_end`／`turn_end`／`enabled` | 按类名数，前四个在 `modes/` 里共 5 处，都在 `battle_logic.gd`（309、1870、1983、2545、5063 行）；`enabled` 只在弱者词条自己的脚本里用 | 5 处逐处结论：调用写法没变；没有条目用到新接口时只多记、多清一个本场引用。`enabled` 只对带额外费用的条目多看一个开关，现有条目都没带 |
 | `XTianqiWeakAffix.drop_candidates`、`guidable` | 4 处、7 处（`modes/` 各 1 处） | 11 处逐处结论：掉落名单变窄（F1 要的）；普通敌人技能的引导规则不变，骑士技能改问登记表 |
+| `XTianqiWeakAffix.proj_mult`（F3 新）、`_mult_line`（参数改小数） | `proj_mult` 在 `tianqi_skills.gd` 2 处；`_mult_line` 只在本脚本内用 | 逐处结论：原来直接读 `mult`，现在都从 `mult_pct` 换算；没戴词条时返回 1.0，结果不变 |
 
 ## 待交叉核查
 
