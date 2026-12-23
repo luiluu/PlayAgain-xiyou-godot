@@ -1237,8 +1237,8 @@ static func _formula(a, b, item: Dictionary, sp_override: Dictionary = {}) -> fl
 		eff *= m
 	if a is XActor:
 		for c in data().get("actors", {}).get(str(int(a.actor_id)), {}).get("conds", []):
-			if XTianqiWeakAffix.drops_cond(wp, c):
-				continue  # 同上：布兰博的群山崩殒
+			if XTianqiWeakAffix.drops_cond(wp, c) or XTianqiWeakAffix.drops_cond(shape, c):
+				continue  # 同上：布兰博的群山崩殒、娜莎的神雷落九天（T882）
 			var m2 := _cond(c, a, b)
 			v *= m2
 			if not CAP_DECOUPLE_POOL or c.has("skills"):  # T641（T628 K-A）：伤池（无 skills 过滤）只乘伤害 v、不乘 eff
@@ -2608,7 +2608,7 @@ static func end_action(logic, u, skill) -> Array:
 			break
 	if hit.is_empty():
 		return logs
-	var cast: Dictionary = hit[0]
+	var cast: Dictionary = XTianqiWeakB2A.follow_form(logic, u, hit[0])  # 弱者专属词条 吕布（T882）：灭爸再放鬼神连环击照首放每段的打法
 	# 追加的是全体技（敌方全体 2、我方全体 8）时打全场（单体治疗后接全体治疗、炎帝打倒目标后的余焰）；否则打这次行动打到、还活着的目标
 	var targets: Array = alive if alive.size() <= 1 else [alive[0]]
 	match int(cast.get("scope", 1)):

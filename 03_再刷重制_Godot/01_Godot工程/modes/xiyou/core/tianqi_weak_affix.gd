@@ -180,6 +180,7 @@ static func start(logic) -> void:
 	XTianqiWeakStock.install()  # 批 1A 攒放六人（T855）的处理对象
 	XTianqiWeakB1B.install()  # 卡 1B 五人（T856）的处理对象
 	XTianqiWeakB1C.install()  # 卡 1C 四人（T857）的处理对象
+	XTianqiWeakB2A.install()  # 卡 2A 七人（T882）的处理对象
 	if _active(logic):
 		_store(logic)
 	XTianqiWeakB1C.battle_start(logic)  # 至尊宝开战定持印人；要写库存，排在 _store 之后

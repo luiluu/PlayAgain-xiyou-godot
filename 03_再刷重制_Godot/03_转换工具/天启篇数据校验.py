@@ -5093,6 +5093,7 @@ WEAK_NAMES = {3: '一坤年之威', 17: '精准击中', 21: '御风术', 23: '�
 WEAK_NAMES |= {34: '真·悔过书', 57: '吐纳太刀术', 61: '芝士雪豹', 62: '土钉', 73: '蓄星·塞西莉', 75: '蓄星·智甚'}  # T855
 WEAK_NAMES |= {14: '偃月拖刀', 18: '踏雪', 28: '战象分三砸', 49: '致残太刀', 53: '吞咒天罚'}  # T856
 WEAK_NAMES |= {36: '一根猴毛·火', 37: '天蓬神力', 78: '万丝缠身', 80: '长平先赊刀'}  # T857
+WEAK_NAMES |= {6: '辕门斩', 19: '魔术戏法', 30: '倾城一掷', 55: '破伤风射线', 66: '连环电', 90: '三法·莫名剑术', 91: '双龙'}  # T882
 # 停用的弱者不在 skill_rework 的「不开放」里（XImportedBalance.DISABLED_ACTORS），单列（T853／F1）
 WEAK_DISABLED = {141, 161}
 
@@ -5195,6 +5196,13 @@ def weak_affix_rules(t: dict, six: dict = None, db_dir: Path = None, tiers: dict
         if 'b1c' in e:  # 卡 1C（T857）：XTianqiWeakB1C._p 读，全是正整数
             bd = e['b1c']
             check(w + '.b1c', isinstance(bd, dict) and bd and all(_is_int(x) and x > 0 for x in bd.values()), '要是 {名字: 正整数}：%r' % (bd,))
+        if 'b2a' in e:  # 卡 2A（T882）：XTianqiWeakB2A.p 读，正整数或正整数列表；技能号要存在
+            bd = e['b2a']
+            check(w + '.b2a', isinstance(bd, dict) and bd and all(_pos_ints(x) or (_is_int(x) and x > 0) for x in bd.values()), '要是 {名字: 正整数或正整数列表}：%r' % (bd,))
+            for f in ('skills', 'fire', 'others', 'rays', 'guns', 'dragons', 'flower', 'storm', 'ray', 'ball', 'sword', 'weave', 'water', 'drop_need'):
+                v = bd.get(f, []) if isinstance(bd, dict) else []
+                for sid in v if isinstance(v, list) else [v]:
+                    _need_ref(bad, '%s.b2a.%s' % (w, f), skills, sid)
         if 'thunder' in e:
             th = e['thunder'] if isinstance(e['thunder'], dict) else {}
             cs = th.get('casts')
