@@ -1001,6 +1001,15 @@ static func act_begin(logic, u, skill) -> void:
 	})
 
 
+## T874：普攻变招（最后的牌、霸王连斩、红丸）后，主动帧改记变出来的那一招，否则连击、热手对不上帧里的技能号
+static func note_form(logic, u, from: Dictionary, skill: Dictionary) -> void:
+	if int(from.get("id", 0)) == int(skill.get("id", 0)) or not XTianqiAttackLine.is_form(u, int(skill.get("id", 0))):
+		return
+	var f := _main_frame(logic, u, from)
+	if not f.is_empty():
+		f.skill = skill
+
+
 ## _execute_body 确定最终执行段数与目标后调用：
 ## 1) 同步贯岳真实直接段数（含 AgainUse、七印攻次与角色段数包装）
 ## 2) 登记连珠弩单体技能出手目标（即使后续未命中/被闪避也可补射）
