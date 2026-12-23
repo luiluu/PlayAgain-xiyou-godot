@@ -464,7 +464,7 @@ static func f33_sure(s: XState) -> bool:
 
 ## XBattleLogic.grant 在掉落入包后调：本场掉的是首杀那把就记下
 static func f33_commit(s: XState, drops: Array) -> void:
-	if drops.any(func(d): return d.get("tq_f33_first", false)):
+	if drops.any(func(d): return d.get("f33_first", false)):
 		store(s).f33_judgment_got = true
 
 
@@ -478,7 +478,7 @@ static func _f33_drops(logic, roll_fn: Callable) -> Array:
 		return []
 	var d := {"kind": 2, "id": F33_WEAPON, "tq_troop": true}
 	if first:
-		d["tq_f33_first"] = true
+		d["f33_first"] = true
 	return [d]
 
 

@@ -36,7 +36,7 @@ func _run() -> void:
 		if dm is Dictionary and dm.has("sub_coef"):
 			var sc := float(dm.sub_coef)
 			var c := float(dm.get("coef", 0.0))
-			if not (sc > 0.0 and sc < c and int(XDB.rec("Skills", int(sid)).get("scope", 0)) == 2):
+			if not (sc > 0.0 and sc < c and int(sp.get("scope", XDB.rec("Skills", int(sid)).get("scope", 0))) == 2):  # 改写行自己给的 scope 优先（小明 8048、8056）
 				bad_sub.append([sid, c, sc])
 	var t643_was := XTianqiBase.TUNE_T643
 	XTianqiBase.TUNE_T643 = false
