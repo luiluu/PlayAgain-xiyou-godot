@@ -38,6 +38,17 @@ const EXACT_NOTES := {
 const EXACT_NAMES := {2499: "人问", 1519: "封弊", 1583: "神话领域", 1584: "神话领域", 2561: "吃瘪之力", 2564: "普通攻击追加"}
 
 
+## T870：持续伤害吃幸运的两个，运行时在说明里补上折算，和表里原句不一样
+const FOLDED := {
+	502: "每层回合结束受到施加者幸运×50%的伤害（幸运先乘3.3，最多3层）",
+	1386: "每层回合结束受到施加者幸运×50%的黑暗伤害（幸运先乘3.3，最多3层）",
+}
+
+
+static func _shown(id: int, spec: Dictionary) -> String:
+	return str(FOLDED.get(id, spec.state_note))
+
+
 ## 走队员状态窗的列表入口（XPartyStatusPanel.rows_for，会过 visible_state）：逐个挂上，列表里要有这一行，名字、说明照改写表
 func _panel_list(s: XState, ids: Array, states: Dictionary) -> void:
 	XTianqi._joining = true
@@ -60,7 +71,7 @@ func _panel_list(s: XState, ids: Array, states: Dictionary) -> void:
 		rows_of[id] = hit[0]
 		var spec: Dictionary = states[str(id)]
 		var want_name := str(spec.get("name", XDB.rec("States", id).get("name", "")))
-		if str(hit[0].name) == "" or str(hit[0].name) != want_name or str(hit[0].description) != XGearQuery.text(str(spec.state_note)):
+		if str(hit[0].name) == "" or str(hit[0].name) != want_name or str(hit[0].description) != XGearQuery.text(_shown(id, spec)):
 			wrong.append([id, hit[0].name, hit[0].description])
 	_check("panel_list_has_%d" % ids.size(), missing.is_empty(), [missing.size(), missing.slice(0, 20)])
 	_check("panel_list_name_and_text", wrong.is_empty(), [wrong.size(), wrong.slice(0, 10)])
@@ -120,7 +131,7 @@ func _run() -> void:
 	var wrong_boss := []
 	var new_ids := 0
 	for id in ids:
-		var want := str(states[str(id)].state_note)
+		var want := _shown(id, states[str(id)])
 		var st := XDB.rec("States", id)
 		if XTianqiSkills.has_new_state(id):
 			new_ids += 1

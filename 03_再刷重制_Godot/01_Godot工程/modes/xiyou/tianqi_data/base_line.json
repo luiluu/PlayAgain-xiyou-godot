@@ -7,6 +7,20 @@
   "hp_mult": 25,
   "mp_mult": 25
  },
+ "stat_fold": {
+  "_note": "T870（D502，Kyo 12-23「改公式，保留敏捷流幸运流」）：副属性折算成攻击的唯一一张表，XTianqiBase.fold_stats 读。panel＝满配面板中位（81 级、炼狱毕业装，146 名角色开战后实测，T870 --panel-only）：main 物攻魔攻里高的那项、off 低的那项。标准线本体上敏捷、幸运和物攻一样高，差距全来自装备（gear_base.json 主攻部位系数合计 2.8，敏捷、幸运各只有 0.3），所以拿满配面板算。pct（整数百分比，取到 10）：agi＝main÷agi，luk＝main÷luk，pair（一招里物攻、魔攻权重相同时两项各乘）＝2×main÷(main＋off)。改 panel 就要重算 pct，xiyou_t870_stat_fold 会核。",
+  "panel": {
+   "main": 12580,
+   "off": 3583,
+   "agi": 5182,
+   "luk": 3829
+  },
+  "pct": {
+   "agi": 240,
+   "luk": 330,
+   "pair": 160
+  }
+ },
  "roles": {
   "输出": {
    "hp": 0.9,

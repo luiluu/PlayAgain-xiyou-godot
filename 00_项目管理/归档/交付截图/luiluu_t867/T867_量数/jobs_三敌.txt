@@ -1,0 +1,39 @@
+y_foes0	三敌/n0	now	res://tests/virtual_player/t867_foes.tscn	--ids=1,25,49,73,97,130,172	--seeds=3	--turns=12	--out={OUT}.json
+y_foes1	三敌/n1	now	res://tests/virtual_player/t867_foes.tscn	--ids=2,26,50,74,98,131,173	--seeds=3	--turns=12	--out={OUT}.json
+y_foes2	三敌/n2	now	res://tests/virtual_player/t867_foes.tscn	--ids=3,27,51,75,99,142,174	--seeds=3	--turns=12	--out={OUT}.json
+y_foes3	三敌/n3	now	res://tests/virtual_player/t867_foes.tscn	--ids=4,28,52,76,100,147,175	--seeds=3	--turns=12	--out={OUT}.json
+y_foes4	三敌/n4	now	res://tests/virtual_player/t867_foes.tscn	--ids=5,29,53,77,101,148,176	--seeds=3	--turns=12	--out={OUT}.json
+y_foes5	三敌/n5	now	res://tests/virtual_player/t867_foes.tscn	--ids=6,30,54,78,102,149,177	--seeds=3	--turns=12	--out={OUT}.json
+y_foes6	三敌/n6	now	res://tests/virtual_player/t867_foes.tscn	--ids=7,31,55,79,103,150,178	--seeds=3	--turns=12	--out={OUT}.json
+y_foes7	三敌/n7	now	res://tests/virtual_player/t867_foes.tscn	--ids=8,32,56,80,104,151,179	--seeds=3	--turns=12	--out={OUT}.json
+y_foes8	三敌/n8	now	res://tests/virtual_player/t867_foes.tscn	--ids=9,33,57,81,105,152,180	--seeds=3	--turns=12	--out={OUT}.json
+y_foes9	三敌/n9	now	res://tests/virtual_player/t867_foes.tscn	--ids=10,34,58,82,106,153,181	--seeds=3	--turns=12	--out={OUT}.json
+y_foes10	三敌/n10	now	res://tests/virtual_player/t867_foes.tscn	--ids=11,35,59,83,107,154,182	--seeds=3	--turns=12	--out={OUT}.json
+y_foes11	三敌/n11	now	res://tests/virtual_player/t867_foes.tscn	--ids=12,36,60,84,108,155	--seeds=3	--turns=12	--out={OUT}.json
+y_foes12	三敌/n12	now	res://tests/virtual_player/t867_foes.tscn	--ids=13,37,61,85,109,156	--seeds=3	--turns=12	--out={OUT}.json
+y_foes13	三敌/n13	now	res://tests/virtual_player/t867_foes.tscn	--ids=14,38,62,86,115,158	--seeds=3	--turns=12	--out={OUT}.json
+y_foes14	三敌/n14	now	res://tests/virtual_player/t867_foes.tscn	--ids=15,39,63,87,117,159	--seeds=3	--turns=12	--out={OUT}.json
+y_foes15	三敌/n15	now	res://tests/virtual_player/t867_foes.tscn	--ids=16,40,64,88,118,162	--seeds=3	--turns=12	--out={OUT}.json
+y_foes16	三敌/n16	now	res://tests/virtual_player/t867_foes.tscn	--ids=17,41,65,89,119,163	--seeds=3	--turns=12	--out={OUT}.json
+y_foes17	三敌/n17	now	res://tests/virtual_player/t867_foes.tscn	--ids=18,42,66,90,120,164	--seeds=3	--turns=12	--out={OUT}.json
+y_foes18	三敌/n18	now	res://tests/virtual_player/t867_foes.tscn	--ids=19,43,67,91,122,165	--seeds=3	--turns=12	--out={OUT}.json
+y_foes19	三敌/n19	now	res://tests/virtual_player/t867_foes.tscn	--ids=20,44,68,92,123,167	--seeds=3	--turns=12	--out={OUT}.json
+y_foes20	三敌/n20	now	res://tests/virtual_player/t867_foes.tscn	--ids=21,45,69,93,124,168	--seeds=3	--turns=12	--out={OUT}.json
+y_foes21	三敌/n21	now	res://tests/virtual_player/t867_foes.tscn	--ids=22,46,70,94,127,169	--seeds=3	--turns=12	--out={OUT}.json
+y_foes22	三敌/n22	now	res://tests/virtual_player/t867_foes.tscn	--ids=23,47,71,95,128,170	--seeds=3	--turns=12	--out={OUT}.json
+y_foes23	三敌/n23	now	res://tests/virtual_player/t867_foes.tscn	--ids=24,48,72,96,129,171	--seeds=3	--turns=12	--out={OUT}.json
+y_foesfix	三敌/best	now	res://tests/virtual_player/t867_foes.tscn	--ids=150,163,167	--seeds=3	--turns=12	--fix=best	--out={OUT}.json
+y_foesfix1	三敌/fix	now	res://tests/virtual_player/t867_foes.tscn	--ids=150	--seeds=3	--turns=12	--fix=fix	--out={OUT}.json
+y_best_a150	首领/best_a150	now	res://tests/virtual_player/t867_boss_bench.tscn	--mode=best	--actors=150	--floors=28,31,36	--seeds=1-5	--max-turns=25	--out={OUT}.jsonl
+y_best_a163	首领/best_a163	now	res://tests/virtual_player/t867_boss_bench.tscn	--mode=best	--actors=163	--floors=28,31,36	--seeds=1-5	--max-turns=25	--out={OUT}.jsonl
+y_best_a167	首领/best_a167	now	res://tests/virtual_player/t867_boss_bench.tscn	--mode=best	--actors=167	--floors=28,31,36	--seeds=1-5	--max-turns=25	--out={OUT}.jsonl
+y_pkbest1	峰值补/best_s1	now	res://tests/virtual_player/t867_peak_probe.tscn	--tier=all	--actors=150,163,167	--book-build=lianyu	--noisy	--seed=1	--cap-nine=0	--force-all-tiers	--raw-fallback	--out={OUT}.json	--fix=best
+y_pkbest2	峰值补/best_s2	now	res://tests/virtual_player/t867_peak_probe.tscn	--tier=all	--actors=150,163,167	--book-build=lianyu	--noisy	--seed=2	--cap-nine=0	--force-all-tiers	--raw-fallback	--out={OUT}.json	--fix=best
+y_pkbest3	峰值补/best_s3	now	res://tests/virtual_player/t867_peak_probe.tscn	--tier=all	--actors=150,163,167	--book-build=lianyu	--noisy	--seed=3	--cap-nine=0	--force-all-tiers	--raw-fallback	--out={OUT}.json	--fix=best
+y_pkbest4	峰值补/best_s4	now	res://tests/virtual_player/t867_peak_probe.tscn	--tier=all	--actors=150,163,167	--book-build=lianyu	--noisy	--seed=4	--cap-nine=0	--force-all-tiers	--raw-fallback	--out={OUT}.json	--fix=best
+y_pkbest5	峰值补/best_s5	now	res://tests/virtual_player/t867_peak_probe.tscn	--tier=all	--actors=150,163,167	--book-build=lianyu	--noisy	--seed=5	--cap-nine=0	--force-all-tiers	--raw-fallback	--out={OUT}.json	--fix=best
+y_pkbest6	峰值补/best_s6	now	res://tests/virtual_player/t867_peak_probe.tscn	--tier=all	--actors=150,163,167	--book-build=lianyu	--noisy	--seed=6	--cap-nine=0	--force-all-tiers	--raw-fallback	--out={OUT}.json	--fix=best
+y_pkbest7	峰值补/best_s7	now	res://tests/virtual_player/t867_peak_probe.tscn	--tier=all	--actors=150,163,167	--book-build=lianyu	--noisy	--seed=7	--cap-nine=0	--force-all-tiers	--raw-fallback	--out={OUT}.json	--fix=best
+y_pkbest8	峰值补/best_s8	now	res://tests/virtual_player/t867_peak_probe.tscn	--tier=all	--actors=150,163,167	--book-build=lianyu	--noisy	--seed=8	--cap-nine=0	--force-all-tiers	--raw-fallback	--out={OUT}.json	--fix=best
+y_pkbest9	峰值补/best_s9	now	res://tests/virtual_player/t867_peak_probe.tscn	--tier=all	--actors=150,163,167	--book-build=lianyu	--noisy	--seed=9	--cap-nine=0	--force-all-tiers	--raw-fallback	--out={OUT}.json	--fix=best
+y_pkbest10	峰值补/best_s10	now	res://tests/virtual_player/t867_peak_probe.tscn	--tier=all	--actors=150,163,167	--book-build=lianyu	--noisy	--seed=10	--cap-nine=0	--force-all-tiers	--raw-fallback	--out={OUT}.json	--fix=best

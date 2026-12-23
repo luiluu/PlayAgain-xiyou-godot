@@ -10,6 +10,19 @@ const CASES := [
 
 ## 批 2 的夹具开战时没给随机种子（每次跑的暴击、浮动都不同），加血后又没刷新能力值缓存（出手时还读原血 1667）：
 ## 两样凑一起就时死时活、断言时红时绿。这里固定种子并当场刷新（T855）
+func _state(lineup: Array) -> XState:
+	var s := XTianqi.start_new_game(3, "jianxian", lineup)
+	s.orb_seed = 1222  # 浸染（T839）入队时按存档种子掷本命词条，个别词条会多带一段追加：先固定再入队（同 weak_b1）
+	XTianqi.take_pending()
+	for id in lineup:
+		XTianqi._joining = true
+		s.add_actor(int(id))
+		XTianqi._joining = false
+	s.map_id = 4
+	XState.current = s
+	return s
+
+
 func _logic(lineup: Array) -> XBattleLogic:
 	var s := _state(lineup)
 	var lg := XBattleLogic.new()
