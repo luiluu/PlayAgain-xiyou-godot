@@ -215,6 +215,7 @@ static func bg_text_2() -> Color:
 ## 直接放在背景上的字：READ 时先描 3px 深色边再写
 static func bg_string(ci: CanvasItem, font: Font, pos: Vector2, text: String, fs: int, color: Color, width := -1.0) -> void:
 	var col := XUiSkin.paint_color(color)
+	text = XStatText.show(text)
 	if read_on():
 		ci.draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, width, fs, READ_OUTLINE, READ_OUTLINE_C)
 	if read_on():   # 已描过 READ 的粗边，不再叠 FONT_V00300 的 1px

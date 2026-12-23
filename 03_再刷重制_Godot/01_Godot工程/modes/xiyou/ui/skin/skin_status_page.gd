@@ -193,10 +193,10 @@ func _draw_actor() -> void:
 	for b in bars:
 		if y + bp > sz.y - pad:
 			break
-		XUiSkin.ds(actor_panel, body, Vector2(pad, y + 16), str(b[0]), HORIZONTAL_ALIGNMENT_LEFT, w * 0.5, XUiSkin.FS_AUX, XUiSkin.TEXT_2)
+		XUiSkin.ds(actor_panel, body, Vector2(pad, y + 16), str(b[0]), HORIZONTAL_ALIGNMENT_LEFT, w * 0.5, XUiSkin.FS_AUX, XStatText.tint(str(b[0]), XUiSkin.TEXT_2))
 		var vt := str(b[5])
 		var vw := num.get_string_size(vt, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
-		XUiSkin.ds(actor_panel, num, Vector2(pad + w - vw, y + 17), vt, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, b[4])
+		XUiSkin.ds(actor_panel, num, Vector2(pad + w - vw, y + 17), vt, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, XStatText.tint(str(b[0]), XUiSkin.TEXT) if XStatText.on() and XStatText.color_of(str(b[0])) != null else b[4])
 		var track := Rect2(pad, y + 26, w, 6)
 		var mx := float(b[2])
 		var rate := clampf(float(b[1]) / mx, 0.0, 1.0) if mx > 0 else 0.0
@@ -308,6 +308,8 @@ func _draw_page_body() -> void:
 	var body := XUiSkin.font("body")
 	var y0 := XStatusPage.LH * XStatusPage.HEADER_LINES
 	var top: int = scene.tops[p] if p < scene.tops.size() else 0
+	var last_name := ""   # T888：同一行刚画过的属性名，后面跟着的数跟它同色
+	var last_y := -1.0
 	for op in body_ops(a, p):
 		match str(op[0]):
 			"text":
@@ -318,6 +320,18 @@ func _draw_page_body() -> void:
 				var col := skin_color(str(op[8]))
 				if s.begins_with("【"):
 					col = XUiSkin.GOLD
+				var mit := ""
+				if XStatText.on():
+					if XStatText.color_of(s) != null:
+						last_name = s
+						last_y = float(op[3])
+						s = XStatText.label(s)
+					elif float(op[3]) != last_y or RegEx.create_from_string("^[+\\-]?[\\d.,]").search(s) == null:
+						last_name = ""
+					if last_name != "":
+						col = XStatText.tint(last_name, col)
+						if s != XStatText.label(last_name) and p == 0:
+							mit = XStatText.mitigation(a, {"物理防御": 3, "魔法防御": 5}.get(last_name, -1))
 				var x := float(op[2]) * sx
 				var w := maxf(float(op[4]) * sx, 1.0)
 				var align := HORIZONTAL_ALIGNMENT_LEFT
@@ -341,6 +355,8 @@ func _draw_page_body() -> void:
 					x -= (tw - w) if align == HORIZONTAL_ALIGNMENT_RIGHT else (tw - w) / 2.0
 					w = tw
 				XUiSkin.ds(page_body, body, Vector2(x, row * ROW + ROW / 2.0 + f2 * 0.36), s, align, w if align != HORIZONTAL_ALIGNMENT_LEFT else -1.0, f2, col)
+				if mit != "":   # 减伤百分比写在数的右边（D508，等 T889 接函数）
+					XUiSkin.ds(page_body, body, Vector2(x + w + 6.0, row * ROW + ROW / 2.0 + XUiSkin.FS_MIN * 0.36), mit, HORIZONTAL_ALIGNMENT_LEFT, -1, XUiSkin.FS_MIN, col)
 			"icon":
 				var row2 := (float(op[3]) - 2.0 - y0) / XStatusPage.LH - top
 				if row2 < 0 or (row2 + 1) * ROW > sz.y + 0.5:

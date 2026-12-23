@@ -638,6 +638,11 @@ static func outline_color(a := 1.0) -> Color:
 ## 新皮肤画字的唯一入口（替代 draw_string）：FONT_V00300 开着先描 1px 黑 0.45 边再写字；关着＝原样 draw_string。
 static func ds(ci: CanvasItem, font: Font, pos: Vector2, text: String, align: int = HORIZONTAL_ALIGNMENT_LEFT, width: float = -1.0, fs: int = 16, color: Color = Color.WHITE, just: int = 3) -> void:
 	var col := paint_color(color)
+	if XStatText.on():   # T888：启封里属性改名、标色
+		text = XStatText.show(text)
+		col = XStatText.bar_text(col)
+		if XStatText.paint_line(ci, font, pos, text, align, width, fs, col, T100_OUTLINE_PX if FONT_V00300 else 0, outline_color(col.a)):
+			return
 	if FONT_V00300 and col.a > 0.0:
 		ci.draw_string_outline(font, pos, text, align, width, fs, T100_OUTLINE_PX, outline_color(col.a))
 	ci.draw_string(font, pos, text, align, width, fs, col, just)

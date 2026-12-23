@@ -471,7 +471,7 @@ func _tex_rect(tex: Texture2D, sz: Vector2, center: Vector2) -> TextureRect:
 
 func _label(text: String, size: int, color: Color) -> Label:
 	var l := Label.new()
-	l.text = text
+	l.text = XStatText.show(text)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.add_theme_font_override("font", XUiSkin.font("title"))

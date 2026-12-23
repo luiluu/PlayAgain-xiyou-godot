@@ -984,7 +984,7 @@ func _label(text: String, size_px := BODY_SIZE, color := TEXT, bold := false) ->
 ## 按钮：XWebPanel 主题（内距 9/12、高 47.2）；gp-primary 青边浅青底、gp-danger 红字红边；选中项光标色；不可点整体 0.4
 func _button(text: String, cls := "", disabled := false) -> Button:
 	var b := Button.new()
-	b.text = text
+	b.text = XStatText.show(text)
 	b.disabled = disabled
 	if skin:
 		return _skin_button(b, cls)
@@ -1231,7 +1231,7 @@ func _skin_color(c: Color) -> Color:
 ## 字：h1 页名宋体 34、h2 宋体 24、h3 黑体 19 旧金、正文 17；行距 4
 func _skin_label(text: String, size_px: int, color: Color, bold: bool) -> Label:
 	var l := Label.new()
-	l.text = text
+	l.text = XStatText.show(text)
 	var ls := LabelSettings.new()
 	var big := bold and size_px >= SIZES.h2
 	ls.font = XUiSkin.font("title" if big else "body")
