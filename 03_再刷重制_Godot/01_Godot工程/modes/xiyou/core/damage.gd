@@ -288,7 +288,9 @@ static func pass_attack(item: Dictionary, a: XBattler, save_ctx = null, has_save
 	var d := card_damage_spec(item, a)
 	if d.is_empty():
 		return []
-	var v := main_stat_value(d, a, "B" if XTianqiBase.fold_on(a) else "A")  # T870：副属性不再拉低通过率
+	var v := main_stat_value(d, a)
+	if XTianqiBase.fold_on(a):  # T870：副属性不再拉低通过率；吃「攻击＋生命」的人加权平均本来更高，照旧（只消掉扣，不新增扣）
+		v = maxf(v, main_stat_value(d, a, "B"))
 	return [v, v]
 
 
