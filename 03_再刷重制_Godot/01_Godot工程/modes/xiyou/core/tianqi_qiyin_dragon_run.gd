@@ -128,7 +128,7 @@ static func after_boss(host, s: XState, rng: XRandomStream = null) -> bool:
 static func offer(host, s: XState, appeared: bool) -> int:
 	if not appeared or str(state(s).rift) != XTianqiQiyinDragon.RIFT_OFFERED:
 		return -1
-	var i: int = await ask(host, "rift_ask", ["进去", "先存着（回去整队再来）"])
+	var i: int = await ask(host, "rift_ask", ["进入龙隙", "暂存（整队再来）"])
 	if i == 0:
 		return await run_fight(host, s)
 	_put(s, XTianqiQiyinDragon.store_rift(state(s)).state)
@@ -227,7 +227,7 @@ static func settle(host, s: XState, rng: XRandomStream = null) -> Array:
 		await XTianqiQiyinShow.artifact(host, art)
 		await host.show_text("", 0, ["神器「%s」" % str(XTianqiQiyinGear.artifact(art).get("name", art))])
 	await say(host, "blood_get", [int(r.dragon_blood)])
-	var c: int = await host.show_text_with_choices("", 0, ["现在就揭开吗？"], ["揭开", "先收着"], 1)
+	var c: int = await host.show_text_with_choices("", 0, ["立即解封？"], ["解封", "暂存印库"], 1)
 	if c == 0:
 		for idx in range(first_idx, first_idx + got.size()):
 			var it := XTianqiQiyin.reveal(s, idx)

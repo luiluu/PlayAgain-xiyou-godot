@@ -297,7 +297,10 @@
     "XTianqiAffixRoll.backfill_yunshang_robes": "T827：读档后给天启老天衣重出词条，调用处不取返回值，西游档空操作、空表安全",
     "XTianqiAffixText.item_badge": "T827：进阶选天衣行的天启词条短摘要，只在 tq_robe 分支调用且空串不追加，西游档走不到",
     "XTianqiSkinShow.compare_affix_section": "T827：新皮肤装备页候选对比附加节，调用处判 not is_empty 才插入，发行里新皮肤与天启均关、空表安全",
-    "XTianqiTitles.flow_outline": "T845：只在 XDesignationPlate／XSkinSavePage／XTianqiLineCards 的天启证道流光分支调用，调用处判 is Color 否则用默认描边色，空壳返回 null 安全"
+    "XTianqiTitles.flow_outline": "T845：只在 XDesignationPlate／XSkinSavePage／XTianqiLineCards 的天启证道流光分支调用，调用处判 is Color 否则用默认描边色，空壳返回 null 安全",
+    "XTianqiElementEffects.state_detail": "T892：战斗状态详情牌展开态补充规则，调用处判非空才插入 detail_sections，西游档空串安全",
+    "XTianqiAffixText.detail_rule_rows": "T892：装备详情与说明卡 Y 展开补充词条规则，空数组不追加，西游档安全",
+    "XTianqiQiyinGear.detail_rule_rows": "T892：七印毕业武器 Y 展开补充规则，空数组不追加，西游档安全"
   },
   "_已确认空值安全说明": "T149：被西游代码调用、空壳按类型返回 []／{}／\"\"／null 的成员，逐个核对调用处后登记在此（值是理由）。新加的天启篇函数被西游档调用时，check 会要求来这里登记或写特例。",
   "XTianqiBrandRealm.debuff_rate": "1.0",

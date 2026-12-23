@@ -58,7 +58,7 @@ const CHALLENGE_DEFS := [
 	{"id": TITLE_QIYIN_ALL_SETS, "name": "印灵", "icon": ICON_QIYIN_ALL_SETS, "color": "#d29aff", "cond": "七印七套套装全部揭齐"},
 	{"id": TITLE_QIYIN_ALL_ARTIFACTS, "name": "神兵归", "icon": ICON_QIYIN_ALL_ARTIFACTS, "color": "#ff785a", "cond": "集齐全部五件七印神器"},
 	{"id": TITLE_KNIGHT_NO_DAMAGE, "name": "小小骑士，可笑可笑", "icon": ICON_KNIGHT_NO_DAMAGE, "color": "#6ee7ff",
-		"cond": "击败 36 层四骑士本体，全程没被骑士打掉血（中毒、灼烧等持续掉血也算；自己技能扣血不算）"},
+		"cond": "击败 36 层四骑士本体，全程未受骑士生命伤害（含持续伤害；自损除外）"},
 ]
 ## 95 号名字长，左列表小标放不下（超宽的小标整枚不画），用短写；右牌照旧显示全名
 const LIST_TAG_SHORT := {"小小骑士，可笑可笑": "可笑可笑"}

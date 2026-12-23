@@ -222,4 +222,4 @@ static func confirm_body(slot: int) -> String:
 
 
 const CONFIRM_YES := "踏入证道"
-const CONFIRM_NO := "再想想"
+const CONFIRM_NO := "取消"
