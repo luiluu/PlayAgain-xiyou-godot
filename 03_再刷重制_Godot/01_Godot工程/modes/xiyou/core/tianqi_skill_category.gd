@@ -188,14 +188,45 @@ static func category_of(actor, skill_id: int) -> String:
 	return ""
 
 
+## 图鉴等仅有 actor_id 没有 XActor 实例时的查类入口（可精确区分觉醒前后／分路）
+static func category_of_actor_id(actor_id: int, skill_id: int) -> String:
+	_ensure()
+	if skill_id <= 0:
+		return ""
+	if actor_id > 0:
+		XTianqiSkillLevel._load()
+		var idx: Dictionary = XTianqiSkillLevel._index.get(actor_id, {})
+		if idx.has(skill_id):
+			var r := int(idx[skill_id][0])
+			if r == XTianqiSkillLevel.ATTACK:
+				return "basic"
+			var g: Dictionary = XTianqiSkillLevel._groups.get(actor_id, {}).get(r, {})
+			var t := str(g.get("types", {}).get(str(skill_id), g.get("type", "")))
+			var k := key_of(t)
+			if k != "":
+				return k
+	return category_of(null, skill_id)
+
+
 ## 技能是否为伤害类（决定合成标签要不要写「伤害 · 元素」两项；治疗、复活、辅助不写后两项）
 static func shows_damage_tags(cat_key: String) -> bool:
 	return cat_key in ["basic", "fanji", "xuanji", "tianji"]
 
 
-## 范围短字（只写范围，不重复段数）
-static func scope_text(skill: Dictionary) -> String:
-	var sc := int(skill.get("scope", 0))
+## 范围短字（只写范围，不重复段数；有 actor 时兼顾异化投影与云裳云丝展幅）
+static func scope_text(skill: Dictionary, actor = null) -> String:
+	var sk := skill
+	if actor is XActor:
+		var proj := XAlienBattle.project(actor, skill)
+		if proj is Dictionary and not proj.is_empty():
+			sk = proj
+		var sid := int(sk.get("id", 0))
+		if int(actor.actor_id) == 174 and sid in [10270, 10271, 10274, 10282]:
+			var g: Array = XYunshang.GATES.get(10276, [1, 0])
+			var rk := XAdvance.rank(XState.current, 174) if XState.current != null else 0
+			if actor.skill_ids.has(10276) and int(actor.level) >= int(g[0]) and rk >= int(g[1]):
+				return "全体"
+	var sc := int(sk.get("scope", 0))
 	match sc:
 		1:
 			return "单体"
@@ -260,6 +291,8 @@ static func element_text(actor, skill: Dictionary) -> String:
 		var n := XTianqiElements.element_name(ei)
 		if n != "" and n != "无属性" and not names.has(n):
 			names.append(n)
+	if names.size() >= 6:
+		return "全元素"
 	return "/".join(names)
 
 
@@ -273,7 +306,7 @@ static func tag_parts(actor, skill: Dictionary) -> Dictionary:
 	if k == "":
 		return {}
 	var cname := display_name(k)
-	var sc := scope_text(skill)
+	var sc := scope_text(skill, actor)
 	var parts := [cname]
 	if sc != "":
 		parts.append(sc)
@@ -319,6 +352,128 @@ static func runeword_kind_name(stat_kind: String) -> String:
 			return display_name("basic")
 		_:
 			return ""
+
+
+static var _re_drop_meta: RegEx
+static var _re_crit_yes: RegEx
+static var _re_crit_no: RegEx
+static var _re_cost_head: RegEx
+static var _re_cd_head: RegEx
+static var _re_prep_head: RegEx
+static var _re_zero_cost: RegEx
+static var _re_mp_num: RegEx
+static var _re_tp_num: RegEx
+static var _re_hp_num: RegEx
+
+
+static func _init_meta_re() -> void:
+	if _re_drop_meta != null:
+		return
+	_re_drop_meta = RegEx.create_from_string("^(?:伤害属性|攻击属性|触发攻击属性|伤害类型|目标|对象|命中类型|命中)[：:]")
+	_re_crit_yes = RegEx.create_from_string("^(?:能否暴击|暴击)[：:]\\s*(?:可|是|能)$")
+	_re_crit_no = RegEx.create_from_string("^(?:能否暴击|暴击)[：:]\\s*(?:不可|否|不能)$")
+	_re_cost_head = RegEx.create_from_string("^(?:(?:基础)?(?:MP|TP|HP|魔法|怒气|能量|生命))?消耗[：:]\\s*(.+)$")
+	_re_cd_head = RegEx.create_from_string("^(?:冷却时间|冷却)[：:]\\s*(.+)$")
+	_re_prep_head = RegEx.create_from_string("^准备时间[：:]\\s*(.+)$")
+	_re_zero_cost = RegEx.create_from_string("^(?:0(?:MP|TP|HP|%)|无)$")
+	_re_mp_num = RegEx.create_from_string("(?i)(?:MP|魔法)")
+	_re_tp_num = RegEx.create_from_string("(?i)(?:TP|怒气|能量)")
+	_re_hp_num = RegEx.create_from_string("(?i)(?:HP|生命)")
+
+
+## T893 第 5 条：启封主动技能说明卡基本信息精简。
+## - 删「伤害属性、目标、命中」三行与「暴击 可」；不能暴击改写「不暴击」；
+## - 魔耗、怒气、生命、物品消耗与冷却／准备合成一行，同项只写一次。
+static func compress_skill_meta(meta: Array, obj: Dictionary, actor = null) -> Array:
+	if not on() or obj.is_empty() or tag_parts(actor, obj).is_empty():
+		return meta
+	_init_meta_re()
+	var kept := []
+	var cost_parts := []
+	var cd_parts := []
+	var has_mp := false
+	var has_tp := false
+	var has_hp := false
+	var cost_at := 999999
+	var has_no_crit := false
+	for m in meta:
+		var t := str(m.get("text", "")).strip_edges()
+		if t == "":
+			continue
+		if _re_drop_meta.search(t) != null or _re_crit_yes.search(t) != null:
+			continue
+		if _re_crit_no.search(t) != null:
+			if not has_no_crit:
+				has_no_crit = true
+				kept.append({"text": "不暴击", "rank": 3, "at": int(m.get("at", 0))})
+			continue
+		var cm := _re_cost_head.search(t)
+		if cm != null:
+			cost_at = mini(cost_at, int(m.get("at", 0)))
+			var raw_head := t.split("：")[0].split(":")[0]
+			var val := cm.get_string(1).strip_edges()
+			for seg in RegEx.create_from_string("[；;／/、·]+").sub(val, "\u0001", true).split("\u0001", false):
+				var p := str(seg).strip_edges()
+				if p == "" or _re_zero_cost.search(p) != null:
+					continue
+				if p.is_valid_int():
+					if raw_head.contains("MP") or raw_head.contains("魔法"):
+						p = p + "MP"
+					elif raw_head.contains("TP") or raw_head.contains("怒气") or raw_head.contains("能量"):
+						p = p + "TP"
+					elif raw_head.contains("HP") or raw_head.contains("生命"):
+						p = p + "HP"
+				var is_mp := _re_mp_num.search(p) != null
+				var is_tp := _re_tp_num.search(p) != null
+				var is_hp := _re_hp_num.search(p) != null
+				if is_mp:
+					if has_mp:
+						continue
+					has_mp = true
+				elif is_tp:
+					if has_tp:
+						continue
+					has_tp = true
+				elif is_hp:
+					if has_hp:
+						continue
+					has_hp = true
+				if not cost_parts.has(p):
+					cost_parts.append(p)
+			continue
+		var cdm := _re_cd_head.search(t)
+		if cdm != null:
+			cost_at = mini(cost_at, int(m.get("at", 0)))
+			var cv := cdm.get_string(1).strip_edges()
+			if cv != "" and cv != "无" and cv != "0" and cv != "0回合":
+				var label := cv if cv.begins_with("冷却") or cv.begins_with("每场") else "冷却 " + cv
+				if not cd_parts.has(label):
+					cd_parts.append(label)
+			continue
+		var prm := _re_prep_head.search(t)
+		if prm != null:
+			cost_at = mini(cost_at, int(m.get("at", 0)))
+			var pv := prm.get_string(1).strip_edges()
+			if pv != "" and pv != "无" and pv != "0" and pv != "0回合":
+				var label := pv if pv.begins_with("准备") else "准备 " + pv
+				if not cd_parts.has(label):
+					cd_parts.append(label)
+			continue
+		kept.append(m)
+	# 合成唯一一行：优先写「消耗：魔耗 · 怒气 · 冷却」，无资源消耗时直接写「冷却：N回合」
+	var merged := ""
+	if not cost_parts.is_empty():
+		var all := cost_parts.duplicate()
+		all.append_array(cd_parts)
+		merged = "消耗：" + " · ".join(PackedStringArray(all))
+	elif not cd_parts.is_empty():
+		if cd_parts.size() == 1 and str(cd_parts[0]).begins_with("冷却 "):
+			merged = "冷却：" + str(cd_parts[0]).substr(3)
+		else:
+			merged = " · ".join(PackedStringArray(cd_parts))
+	if merged != "":
+		kept.insert(0, {"text": merged, "rank": 0, "at": cost_at, "full_row": true})
+	return kept
 
 
 ## 在 CanvasItem 上矢量绘制七类角标（与 04_验证/T893_技能类别/角标小样.png 逐形一致，缩放不糊、色弱靠形可辨）

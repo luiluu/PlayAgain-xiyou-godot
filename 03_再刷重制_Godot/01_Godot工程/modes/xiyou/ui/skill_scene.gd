@@ -48,6 +48,8 @@ var secret_pick := 0
 var _free_pick_touched: Dictionary = {}
 var help_card: XHelpCard
 var logic: XBattleLogic
+## T893：技能页类别筛选（""＝全部，非空＝七类键之一；只在启封档且新皮肤开着时生效，西游档恒空）
+var category_filter := ""
 ## 新界面（天启篇，XUiSkin.on() 时）：同一套状态换成模板页布局画（XSkinSkillPage）；关着时为 null，旧页一行不变
 var skin: XSkinSkillPage
 
@@ -101,7 +103,7 @@ func type_name(id: int) -> String:
 	return str(names[id]) if id >= 0 and id < names.size() else ""
 
 
-func entries() -> Array:
+func raw_entries() -> Array:
 	var list := types()
 	if list.is_empty():
 		return []
@@ -111,6 +113,23 @@ func entries() -> Array:
 	if XTianqiSecrets.is_secret_stype(st):
 		out.append_array(XTianqiSecrets.sealed_entries_for_stype(a, st))
 	return out
+
+
+func entries() -> Array:
+	var out := raw_entries()
+	if category_filter != "" and skin != null and XTianqiSkillCategory.on():
+		var a := actor()
+		out = out.filter(func(s): return XTianqiSkillCategory.category_of(a, int(s.get("id", 0))) == category_filter)
+	return out
+
+
+func set_category_filter(cat: String) -> void:
+	if category_filter == cat:
+		return
+	category_filter = cat
+	index = 0
+	top = 0
+	_refresh()
 
 
 func current() -> Dictionary:
@@ -612,6 +631,7 @@ func change_actor(d: int) -> void:
 	mode = "type"
 	type_index = 0
 	type_top = 0
+	category_filter = ""
 	index = 0
 	top = 0
 	_refresh()
@@ -625,6 +645,7 @@ func _move(d: int, horizontal: bool, wrap: bool) -> void:
 				return
 			type_index = XMenu._move(type_index, d, types().size(), wrap)
 			type_top = XMenu._scroll_to(type_index, type_top, TYPE_ROWS)
+			category_filter = ""
 			index = 0
 			top = 0
 		"list":

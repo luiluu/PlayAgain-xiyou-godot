@@ -168,7 +168,13 @@ func _shapes(s: XState) -> void:
 	var order: Array = d.sections.map(func(x): return str(x.tag))
 	check("raven.order", order.slice(0, 2) == ["info", "formula"] and order.has("effect"), [order, _texts(XHelpCard.content(raven, "skill", false, 300.0))])
 	check("raven.titles", d.sections.all(func(x): return str(x.title) == str(XHelpCard.section_title(x.tag))), d.sections.map(func(x): return x.title))
-	check("raven.info_cells", (_sec(d, "info").get("cells", []) as Array).has(["目标", "敌方单体"]), _sec(d, "info"))
+	var cat_on := XTianqiSkillCategory.on()
+	if cat_on:
+		var ct: Dictionary = d.get("category_tag", {})
+		var info_cells: Array = _sec(d, "info").get("cells", [])
+		check("raven.info_cells", str(ct.get("scope", "")) == "单体" and not info_cells.any(func(c): return str(c[0]) in ["目标", "伤害属性", "命中"]), [ct, info_cells])
+	else:
+		check("raven.info_cells", (_sec(d, "info").get("cells", []) as Array).has(["目标", "敌方单体"]), _sec(d, "info"))
 	# 专属技能里带成长行的：成长节在效果节前、字是 UP 绿；全段节次序都照 SECTION_ORDER
 	var grown := 0
 	var bad_order := []

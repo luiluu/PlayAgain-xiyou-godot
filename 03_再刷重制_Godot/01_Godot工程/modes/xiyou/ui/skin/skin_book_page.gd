@@ -359,7 +359,7 @@ func _sync_actor() -> void:
 		if card.visible:
 			var s: Dictionary = h.skill_list[h.skill_index].duplicate()
 			s.note = RegEx.create_from_string("(?i)<HelpWidth:\\s*\\d+>").sub(str(s.get("note", "")), "", true)
-			card.setup(help_card_data(s, "skill", true, card.size.x))
+			card.setup(help_card_data(s, "skill", true, card.size.x, XActorBook._live(id)))
 	else:
 		_detail_key = []
 		if card.expanded:
@@ -456,9 +456,14 @@ static func inlay_row(r: Dictionary, kind: int) -> Dictionary:
 	return {"text": str(r.get("name", "")), "icon": icon if icon > 0 else blank_icon(), "color": XQuality.list_color(tpl) if not tpl.is_empty() else XUiSkin.TEXT}
 
 
-## 人物技能详情一行：图标＋名字（品质色）、类型小标；没学会的（特殊角色）变灰、行尾「未解锁」
+## 人物技能详情一行：图标＋名字（品质色）、类型小标（T893：启封主动技同步类别显示名与淡色）；没学会的（特殊角色）变灰、行尾「未解锁」
 static func skill_row(id: int, s: Dictionary, known: Array) -> Dictionary:
-	var row := {"text": str(s.get("name", "")), "icon": int(s.get("iconIndex", 0)), "color": XQuality.list_color(s), "tags": [{"text": skill_type(id, s), "color": XUiSkin.TEXT_2}]}
+	var tag := {"text": skill_type(id, s), "color": XUiSkin.TEXT_2}
+	if XTianqiSkillCategory.on():
+		var cat := XTianqiSkillCategory.category_of_actor_id(id, int(s.get("id", 0)))
+		if cat != "":
+			tag = {"text": XTianqiSkillCategory.display_name(cat), "color": XTianqiSkillCategory.color(cat)}
+	var row := {"text": str(s.get("name", "")), "icon": int(s.get("iconIndex", 0)), "color": XQuality.list_color(s), "tags": [tag]}
 	if id in XActorBook.PREVIEW_ACTORS and not XTestMode.book_all() and not known.has(int(s.id)):   # 同旧页 list_row_ops 的 preview
 		row["disabled"] = true
 		row["right"] = T_LOCKED
@@ -497,13 +502,13 @@ static func drop_row(r: Dictionary) -> Dictionary:
 
 
 ## 长说明卡（卡 S）：说明行照 XHelpCard.content 给（不改字、不改次序），按节画；放不下 Y 展开
-static func help_card_data(obj: Dictionary, k: String, skill_copy: bool, width: float) -> Dictionary:
+static func help_card_data(obj: Dictionary, k: String, skill_copy: bool, width: float, tag_actor = null) -> Dictionary:
 	if obj.has(XAffixAbsorb.KEY):
 		obj = XAffixAbsorb.view(obj)
 	var rows := XHelpCard.content(obj, k, skill_copy, XHelpCard.note_width(obj, width) - XHelpCard.PAD * 2)
 	var d := {}
 	if XHelpCard.SECTIONS:
-		d = XHelpCard.skin_card_data(rows, obj)
+		d = XHelpCard.skin_card_data(rows, obj, tag_actor)
 	else:
 		var hr := XSkinTemplatePage.help_rows(rows)
 		d = {"title": str(obj.get("name", "")), "title_color": XQuality.list_color(obj), "icon": XUiSkin.icon(int(obj.get("iconIndex", 0))) if int(obj.get("iconIndex", 0)) > 0 else null,

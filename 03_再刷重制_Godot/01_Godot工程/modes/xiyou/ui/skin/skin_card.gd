@@ -17,6 +17,8 @@ var title := ""
 var title_prefix := ""
 var title_color := XUiSkin.TEXT
 var title_size := XUiSkin.FS_CARD
+## T893：技能名下一行合成标签（XTianqiSkillCategory.tag_parts 返回值，含 key/name/color/badge/tip/parts/line）；每次 setup 不给就清掉
+var category_tag: Dictionary = {}
 var subtitle := ""
 var notice := ""
 var desc := ""
@@ -63,6 +65,9 @@ var _cut_y := INF
 var _fade_y := INF
 var _drag := XSkinDrag.new()
 var _press := -1   # T339 D3：按着的按钮（按下 0ms 微缩压暗，松手清）
+var _cat_tip_open := false
+var _cat_tag_rect := Rect2()
+var _sheet_cat_tag_rect := Rect2()
 
 
 func _init() -> void:
@@ -74,21 +79,41 @@ func _init() -> void:
 func setup(d: Dictionary) -> XSkinCard:
 	icon_overlay = d.get("icon_overlay")
 	title_prefix = ""
+	category_tag = {}
 	for k in d:
 		set(k, d[k])
+	var cat_key := str([title_prefix + title, category_tag.get("line", ""), subtitle, desc, sections])
+	if cat_key != _content_key:
+		_cat_tip_open = false
 	if not fold:   # fold 由真切假（如技能页切到渡鸦账本说明）：展开的牌收掉，Y／取消回到页面（小A核 P2-2）
 		_overflow = false
+		_content_key = cat_key
 		if expanded:
 			set_expanded(false)
 	else:
-		var key := str([title_prefix + title, subtitle, desc, sections])
-		if key != _content_key:   # 换了一张牌：收起、回到顶
-			_content_key = key
+		if cat_key != _content_key:   # 换了一张牌：收起、回到顶
+			_content_key = cat_key
 			scroll = 0.0
 			if expanded:
 				set_expanded(false)
 	queue_redraw()
+	if _sheet != null and _sheet.visible:
+		_sheet.queue_redraw()
 	return self
+
+
+## T893：点击类别合成标签，切换显示／收起一句短解释（从唯一数据源 XTianqiSkillCategory.tip 读）
+func toggle_category_tip() -> void:
+	if category_tag.is_empty():
+		return
+	_cat_tip_open = not _cat_tip_open
+	queue_redraw()
+	if _sheet != null and _sheet.visible:
+		_sheet.queue_redraw()
+
+
+func is_category_tip_open() -> bool:
+	return _cat_tip_open and not category_tag.is_empty()
 
 
 ## 说明、分节能画到的最低处（按钮和 reserve_bottom 之上）
@@ -223,6 +248,11 @@ func _gui_input(event: InputEvent) -> void:
 					button_pressed.emit(i)
 				accept_event()
 				return
+		if not category_tag.is_empty() and _cat_tag_rect.has_point(event.position):
+			toggle_category_tip()
+			XSound.system(0)
+			accept_event()
+			return
 		if can_expand() and not expanded and strip_rect().has_point(event.position):
 			set_expanded(true)
 			XSound.system(0)
@@ -240,8 +270,12 @@ func _sheet_input(event: InputEvent) -> void:
 			if mb.pressed:
 				_drag.press(mb.position, scroll)
 			elif _drag.release():
-				set_expanded(false)
-				XSound.system(0)
+				if not category_tag.is_empty() and _sheet_cat_tag_rect.has_point(mb.position):
+					toggle_category_tip()
+					XSound.system(0)
+				else:
+					set_expanded(false)
+					XSound.system(0)
 			_sheet.accept_event()
 	elif event is InputEventMouseMotion and _drag.active():
 		var to := _drag.motion((event as InputEventMouseMotion).position, XSkinDrag.is_touch_event(event))
@@ -422,6 +456,13 @@ func _body(t: Control, x0: float, y: float, w: float, bottom: float, dry: bool) 
 				x += fit[2]
 			XUiSkin.ds(t, head, Vector2(x, ty), fit[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fit[1], title_color)
 		y += maxf(48.0 if icon != null else 0.0, title_size * 1.25)
+	if not dry:
+		if t == self:
+			_cat_tag_rect = Rect2()
+		else:
+			_sheet_cat_tag_rect = Rect2()
+	if not category_tag.is_empty():
+		y = _draw_category_tag(t, body, x0, y, w, bottom, dry)
 	if subtitle != "":
 		y += 4
 		if not dry and _vis(y, XUiSkin.FS_AUX_MAX) > 0.0:
@@ -590,6 +631,87 @@ func _paragraph(t: Control, f: Font, text: String, y: float, x0: float, w: float
 			else:
 				_span_line(t, f, spans, line_text_range.x, line_text_range.y, Vector2(x0, y + off + fs * 1.1), fs, a)
 		y += lh
+	return y
+
+
+## T893：技能名下一行合成标签「[角标] 类别 · 范围 · 伤害 · 元素」；点击可展开／收起一句短解释
+func _draw_category_tag(t: Control, f: Font, x0: float, y: float, w: float, bottom: float, dry: bool) -> float:
+	var key := str(category_tag.get("key", ""))
+	var cname := str(category_tag.get("name", ""))
+	if key == "" or cname == "":
+		return y
+	var col: Color = category_tag.get("color", XUiSkin.TEXT_2)
+	var parts: Array = category_tag.get("parts", [cname])
+	var rest := ""
+	if parts.size() > 1:
+		rest = " · " + " · ".join(PackedStringArray(parts.slice(1).map(func(p): return str(p))))
+	var fs := mini(XUiSkin.FS_AUX, 16)
+	var pad_x := 8.0
+	var badge_r := 6.5
+	var badge_w := badge_r * 2.0 + 6.0
+	var hint_w := 18.0
+	var full_txt := cname + rest
+	while fs > 11 and pad_x * 2.0 + badge_w + f.get_string_size(full_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + hint_w > w:
+		fs -= 1
+	var pill_h := maxf(26.0, float(fs) + 10.0)
+	y += 4.0
+	if y + pill_h > bottom:
+		return y
+	var text_w := f.get_string_size(full_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var pill_w := minf(w, pad_x * 2.0 + badge_w + text_w + hint_w)
+	var pill_rect := Rect2(x0, y, pill_w, pill_h)
+	var hit_rect := Rect2(x0, y - 3.0, w, pill_h + 6.0)
+	if not dry:
+		if t == self:
+			_cat_tag_rect = hit_rect
+		else:
+			_sheet_cat_tag_rect = hit_rect
+		var va := _vis(y, pill_h)
+		if va > 0.0:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(col.r, col.g, col.b, (0.16 if _cat_tip_open else 0.08) * va)
+			sb.border_color = Color(col.r, col.g, col.b, (0.65 if _cat_tip_open else 0.32) * va)
+			sb.set_border_width_all(1)
+			sb.set_corner_radius_all(6)
+			sb.draw(t.get_canvas_item(), pill_rect)
+			var cy := y + pill_h / 2.0
+			var bx := x0 + pad_x + badge_r
+			XTianqiSkillCategory.draw_badge(t, key, Vector2(bx, cy), badge_r, va, col)
+			var tx := x0 + pad_x + badge_w
+			var ty := cy + fs * 0.36
+			XUiSkin.ds(t, f, Vector2(tx, ty), cname, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _fa(col, va))
+			var cw := f.get_string_size(cname, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			if rest != "":
+				var max_rw := maxf(8.0, pill_w - pad_x * 2.0 - badge_w - cw - hint_w + 4.0)
+				var rfit := XSkinList.fit_text(f, rest, max_rw, fs, fs)
+				XUiSkin.ds(t, f, Vector2(tx + cw, ty), str(rfit[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _fa(XUiSkin.TEXT_2, va))
+			var hx := pill_rect.end.x - pad_x - 5.0
+			var hfs := maxi(11, fs - 2)
+			var mark := "▴" if _cat_tip_open else "?"
+			XUiSkin.ds(t, f, Vector2(hx - 4.0, cy + hfs * 0.35), mark, HORIZONTAL_ALIGNMENT_LEFT, -1, hfs, _fa(Color(col, 0.78), va))
+	y += pill_h + 2.0
+	if _cat_tip_open:
+		var tip_txt := str(category_tag.get("tip", ""))
+		if tip_txt != "":
+			y += 4.0
+			var tfs := mini(XUiSkin.FS_AUX, 15)
+			var tlh := roundf(tfs * 1.45)
+			var tranges := XSkinText.wrap_ranges(tip_txt, f, tfs, w - 22.0)
+			var th := float(maxi(1, tranges.size())) * tlh + 10.0
+			if y + th <= bottom:
+				var va2 := _vis(y, th)
+				if not dry and va2 > 0.0:
+					var tsb := StyleBoxFlat.new()
+					tsb.bg_color = Color(0.11, 0.10, 0.095, 0.92 * va2)
+					tsb.border_color = Color(col.r, col.g, col.b, 0.50 * va2)
+					tsb.set_border_width_all(1)
+					tsb.set_corner_radius_all(6)
+					tsb.draw(t.get_canvas_item(), Rect2(x0, y, w, th))
+					t.draw_rect(Rect2(x0 + 1.0, y + 4.0, 2.5, maxf(4.0, th - 8.0)), Color(col.r, col.g, col.b, 0.85 * va2))
+					for li in tranges.size():
+						var rg := tranges[li]
+						XUiSkin.ds(t, f, Vector2(x0 + 11.0, y + 5.0 + float(li) * tlh + tfs * 0.94), tip_txt.substr(rg.x, rg.y - rg.x), HORIZONTAL_ALIGNMENT_LEFT, -1, tfs, _fa(XUiSkin.TEXT, va2))
+				y += th + 2.0
 	return y
 
 

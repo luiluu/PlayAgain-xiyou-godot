@@ -500,7 +500,8 @@ const SPAN_DOWN := 0.27
 func sub_spans_w(f: Font, spans: Array) -> float:
 	var w := 0.0
 	for sp in spans:
-		w += SPAN_GAP + f.get_string_size(str(sp.text), HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size).x
+		var bw := 14.0 if str(sp.get("badge_cat", "")) != "" else 0.0
+		w += SPAN_GAP + bw + f.get_string_size(str(sp.text), HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size).x
 	return w
 
 
@@ -667,7 +668,12 @@ func _draw() -> void:
 			var py := base + r.size.y * SPAN_DOWN + sub_size * 0.36
 			var px := x
 			for sp in spans:
-				XUiSkin.ds(self, body, Vector2(px, py), str(sp.text), HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size, sp.get("color", XUiSkin.TEXT_2))
+				var bc := str(sp.get("badge_cat", ""))
+				var sc: Color = sp.get("color", XUiSkin.TEXT_2)
+				if bc != "":
+					XTianqiSkillCategory.draw_badge(self, bc, Vector2(px + 5.5, py - sub_size * 0.34), 5.5, 1.0, sc)
+					px += 14.0
+				XUiSkin.ds(self, body, Vector2(px, py), str(sp.text), HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size, sc)
 				px += body.get_string_size(str(sp.text), HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size).x + SPAN_GAP
 			base -= r.size.y * SPAN_UP
 		var pre := str(it.get("prefix", ""))

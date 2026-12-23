@@ -34,6 +34,7 @@ func _check(name: String, ok: bool, detail = null) -> void:
 
 func _state(lineup: Array, level := 60) -> XState:
 	var s := XTianqi.start_new_game(3, "jianxian", lineup.slice(0, 5))
+	s.orb_seed = 884001  # T893：固定存档种子，避免 add_actor 绑本命法宝随机掷出「哺主」器灵词条导致 free_tp 偶现 +6/+7 TP
 	XTianqi.take_pending()
 	for id in lineup:
 		XTianqi._joining = true

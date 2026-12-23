@@ -44,7 +44,9 @@ func _run() -> void:
 	_check_extra_skills_and_affix_isolation()
 	_check_battle_unification(s)
 	_check_tag_parts(s)
-	_check_xiyou_isolation(s)
+	await _check_ui_and_cards(s)
+	_check_text_sync(s)
+	await _check_xiyou_isolation(s)
 
 	kit.teardown()
 	var passed := results.filter(func(r): return r.passed).size()
@@ -225,9 +227,128 @@ func _check_tag_parts(s: XState) -> void:
 	_check("tag_support_no_dmg", t_749.get("key") == "support" and t_749.get("damage_type") == "" and t_749.get("element") == "", t_749)
 	var t_2602 := XTianqiSkillCategory.tag_parts(a1, XDB.rec("Skills", 2602))  # 固定 100 真实伤害
 	_check("tag_true_damage", t_2602.get("damage_type") == "真实" and t_2602.get("element") == "", t_2602)
-	# 无 actor 上下文（图鉴）也能读到类别
+	# 无 actor 上下文（图鉴）也能读到类别；混合伤写「物理/魔法」；全元素简写「全元素」
 	var t_codex := XTianqiSkillCategory.tag_parts(null, XDB.rec("Skills", 1233))  # 万剑归宗
 	_check("tag_codex_no_actor", t_codex.get("key") == "tianji" and t_codex.get("name") == "天技", t_codex)
+	var t_mixed := XTianqiSkillCategory.tag_parts(_actor(149), XDB.rec("Skills", 9963))  # 祈求者 超震声波（混合+多元素）
+	_check("tag_mixed_multi", t_mixed.get("key") == "tianji" and t_mixed.get("damage_type") == "物理/魔法" and str(t_mixed.get("element", "")).contains("/"), t_mixed)
+	var t_allelem := XTianqiSkillCategory.tag_parts(_actor(153), XDB.rec("Skills", 10007))  # 惠惠 真·爆裂魔法（10元素→全元素）
+	_check("tag_all_elements", t_allelem.get("element") == "全元素", t_allelem)
+
+
+func _frames(n := 2) -> void:
+	for _i in range(n):
+		await get_tree().process_frame
+
+
+func _check_ui_and_cards(s: XState) -> void:
+	XUiSkin.FORCE = true
+	XUiSkin.motion_override = XUiSkin.Motion.OFF
+	# 1. 说明卡：合成标签行、去掉伤害属性/目标/命中/暴击可、不能暴击写「不暴击」、消耗与冷却合一行只写一次
+	var a2 := s.actor(2)
+	a2.change_level_mv(60)
+	a2.learn_skill(504)
+	a2.learn_skill(102)
+	a2.learn_skill(313)
+	XHelpCard.cost_actor = a2
+	var rows504 := XHelpCard.content(XDB.rec("Skills", 504), "skill", false, 300.0)
+	XHelpCard.cost_actor = null
+	var card504 := XHelpCard.skin_card_data(rows504, XDB.rec("Skills", 504), a2)
+	var ct504: Dictionary = card504.get("category_tag", {})
+	var info504 := []
+	for sec in card504.get("sections", []):
+		if str(sec.get("tag", "")) == "info":
+			info504 = sec.get("cells", [])
+	var flat504 := "\n".join(PackedStringArray(info504.map(func(c): return str(c[0]) + ":" + str(c[1]))))
+	_check("card_504_tag_and_compressed",
+		ct504.get("key") == "xuanji"
+		and str(ct504.get("line", "")).begins_with("玄技 · 单体 · 魔法 · 自然")
+		and not info504.any(func(c): return str(c[0]) in ["伤害属性", "目标", "命中", "暴击"])
+		and flat504.count("消耗:") <= 1
+		and flat504.contains("冷却"),
+		{"tag": ct504, "info": info504})
+	# 不能暴击的技能（如 749 冷血或其它 critical=false 招）显示「不暴击」
+	var a4 := _actor(4)
+	a4.learn_skill(749)
+	XHelpCard.cost_actor = a4
+	var rows749 := XHelpCard.content(XDB.rec("Skills", 749), "skill", false, 300.0)
+	XHelpCard.cost_actor = null
+	var card749 := XHelpCard.skin_card_data(rows749, XDB.rec("Skills", 749), a4)
+	var info749 := []
+	for sec in card749.get("sections", []):
+		if str(sec.get("tag", "")) == "info":
+			info749 = sec.get("cells", [])
+	_check("card_749_no_crit_and_support",
+		card749.get("category_tag", {}).get("key") == "support"
+		and info749.any(func(c): return str(c[0]) == "不暴击")
+		and not info749.any(func(c): return str(c[0]) in ["伤害属性", "目标", "命中"]),
+		{"tag": card749.get("category_tag", {}), "info": info749})
+	# 2. 技能页：左环分页不动、类别筛选条可用、列表行带角标、右牌点标签出短解释
+	var page := XSkillScene.new()
+	page.actor_index = s.party.find(2)
+	add_child(page)
+	await _frames(3)
+	var st_idx := maxi(0, page.types().find(int(XDB.rec("Skills", 504).stypeId)))
+	page.type_index = st_idx
+	page.mode = "list"
+	page.index = 0
+	page._refresh()
+	await _frames(2)
+	var skin := page.skin
+	var all_n := page.entries().size()
+	var bar_vis := skin != null and skin.cat_bar != null and skin.cat_bar.visible
+	var row0: Dictionary = skin.list.items[0] if skin != null and not skin.list.items.is_empty() else {}
+	var has_badge := (row0.get("sub_spans", []) as Array).any(func(sp): return str(sp.get("badge_cat", "")) != "")
+	page.set_category_filter("xuanji")
+	await _frames(2)
+	var filt_entries := page.entries()
+	var filt_ok := not filt_entries.is_empty() and filt_entries.size() < all_n and filt_entries.all(func(sk): return XTianqiSkillCategory.category_of(a2, int(sk.id)) == "xuanji")
+	var card_node: XSkinCard = skin.card
+	var tag_ok := card_node != null and str(card_node.category_tag.get("key", "")) == "xuanji" and not card_node.is_category_tip_open()
+	if card_node != null:
+		card_node.toggle_category_tip()
+	var tip_open := card_node != null and card_node.is_category_tip_open() and str(card_node.category_tag.get("tip", "")) == XTianqiSkillCategory.tip("xuanji")
+	page.set_category_filter("")
+	await _frames(2)
+	var reset_ok := page.entries().size() == all_n
+	_check("skill_page_filter_badge_tip", bar_vis and has_badge and filt_ok and tag_ok and tip_open and reset_ok,
+		{"bar_vis": bar_vis, "has_badge": has_badge, "all_n": all_n, "filt_n": filt_entries.size(), "tag_ok": tag_ok, "tip_open": tip_open, "reset_ok": reset_ok})
+	page.queue_free()
+	await _frames(2)
+	# 3. 战斗选招装饰、图鉴技能行、遗忘页同步
+	var lg := XBattleLogic.new()
+	lg.setup(2, s, XBattleRandom.create("0000000000000893"))
+	var dec := XSkinBattle.decorate(lg, lg.actors[1], XDB.rec("Skills", 504), {"text": "绿光普照", "enabled": true, "costs": []}, false)
+	var book_row := XSkinBookPage.skill_row(2, XDB.rec("Skills", 504), [504])
+	var forget_row := XForgetSkillScene.skin_row({"id": 504, "kept": true})
+	_check("battle_book_forget_sync",
+		str(dec.get("cat_key", "")) == "xuanji"
+		and str(book_row.tags[0].text) == "玄技"
+		and book_row.tags[0].color == XTianqiSkillCategory.color("xuanji")
+		and (forget_row.get("sub_spans", []) as Array).any(func(sp): return str(sp.get("badge_cat", "")) == "xuanji" and str(sp.get("text", "")) == "玄技"),
+		{"battle": dec.get("cat_key", ""), "book": book_row.tags, "forget": forget_row.get("sub_spans", [])})
+	XUiSkin.FORCE = false
+	XUiSkin.motion_override = -1
+
+
+func _check_text_sync(s: XState) -> void:
+	var was_lv := XTianqiSkillLevel.ENABLED
+	var was_pk := XTianqiSkillPeak.ENABLED
+	XTianqiSkillLevel.ENABLED = true
+	XTianqiSkillPeak.ENABLED = true
+	var a2 := s.actor(2)
+	var e504 := XTianqiSkillText.effect(a2, 504)
+	var e161 := XTianqiSkillText.effect(a2, 161)
+	var e102 := XTianqiSkillText.effect(a2, 102)
+	_check("skill_text_from_single_source",
+		e504 == "下次凡技或普攻伤害 +40%"
+		and not e504.contains("余势")
+		and e161.contains("此技能") and not e161.contains("这招")
+		and e102.contains("此技能") and not e102.contains("这招")
+		and XHelpCard.section_title("formula") == "伤害",
+		[e504, e161, e102, XHelpCard.section_title("formula")])
+	XTianqiSkillLevel.ENABLED = was_lv
+	XTianqiSkillPeak.ENABLED = was_pk
 
 
 func _check_xiyou_isolation(tq_s: XState) -> void:
@@ -235,5 +356,23 @@ func _check_xiyou_isolation(tq_s: XState) -> void:
 	XTianqiSkillCategory.ENABLED = false
 	_check("off_by_switch", not XTianqiSkillCategory.on(tq_s), null)
 	XTianqiSkillCategory.ENABLED = true
-	var xy_s := XState.new()
+	var xy_s := XState.new_game(3, 2, [3])
+	XState._become_current(xy_s)
 	_check("off_in_xiyou", not XTianqiSkillCategory.on(xy_s), null)
+	# 西游档说明卡逐条不变（不删三行、不出 category_tag、小标题仍为「伤害怎么算」）
+	var xa := xy_s.actor(2)
+	XHelpCard.cost_actor = xa
+	var r_on := XHelpCard.content(XDB.rec("Skills", 504), "skill", false, 300.0)
+	var d_on := XHelpCard.skin_card_data(r_on, XDB.rec("Skills", 504), xa)
+	XTianqiSkillCategory.ENABLED = false
+	var r_off := XHelpCard.content(XDB.rec("Skills", 504), "skill", false, 300.0)
+	var d_off := XHelpCard.skin_card_data(r_off, XDB.rec("Skills", 504), xa)
+	XTianqiSkillCategory.ENABLED = true
+	XHelpCard.cost_actor = null
+	_check("xiyou_help_card_identical",
+		r_on == r_off
+		and not d_on.has("category_tag")
+		and str(d_on) == str(d_off)
+		and XHelpCard.section_title("formula") == "伤害怎么算",
+		{"same_rows": r_on == r_off, "has_tag": d_on.has("category_tag"), "title": XHelpCard.section_title("formula")})
+	await _frames(1)

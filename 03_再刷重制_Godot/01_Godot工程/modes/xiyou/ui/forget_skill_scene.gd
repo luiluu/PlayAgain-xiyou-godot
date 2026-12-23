@@ -250,8 +250,14 @@ static func type_name(sk: Dictionary) -> String:
 ## 一行（测试按 T254 3.12 对应表核）
 static func skin_row(r: Dictionary) -> Dictionary:
 	var sk := XDB.rec("Skills", int(r.id))
-	return {"text": str(sk.get("name", "")), "icon": int(sk.get("iconIndex", 0)), "color": XSkinSkillPage.name_color(sk), "sub": type_name(sk),
+	var row := {"text": str(sk.get("name", "")), "icon": int(sk.get("iconIndex", 0)), "color": XSkinSkillPage.name_color(sk), "sub": type_name(sk),
 		"right": T_KEPT if r.kept else T_GONE, "right_color": XUiSkin.TEXT_2 if r.kept else XUiSkin.DOWN}
+	if XTianqiSkillCategory.on():
+		var cat := XTianqiSkillCategory.category_of(null, int(r.id))
+		if cat != "":
+			row["sub"] = ""
+			row["sub_spans"] = [{"badge_cat": cat, "text": XTianqiSkillCategory.display_name(cat), "color": XTianqiSkillCategory.color(cat)}]
+	return row
 
 
 func skin_card() -> Dictionary:
@@ -269,8 +275,10 @@ func skin_card() -> Dictionary:
 	if not desc.is_empty():
 		secs.append({"title": T_DESC, "rows": desc})
 	secs.append({"title": T_AFTER, "rows": [{"text": T_AFTER_KEPT if r.kept else T_AFTER_GONE, "color": XUiSkin.TEXT if r.kept else XUiSkin.DOWN}]})
+	var cat_tag := XTianqiSkillCategory.tag_parts(actor, view) if XTianqiSkillCategory.on() else {}
+	var sub_txt := (T_GONE if not r.kept else "") if not cat_tag.is_empty() else (type_name(sk) + ("　" + T_GONE if not r.kept else ""))
 	return {"icon": XUiSkin.icon(int(sk.get("iconIndex", 0))), "title": str(sk.get("name", "")), "title_prefix": XTianqiSkillText.prefix(actor, int(r.id)), "title_color": XSkinSkillPage.name_color(sk),
-		"subtitle": type_name(sk) + ("　" + T_GONE if not r.kept else ""), "sections": secs,
+		"category_tag": cat_tag, "subtitle": sub_txt, "sections": secs,
 		"buttons": [{"text": T_FORGET if r.kept else T_RECALL, "primary": true}]}
 
 

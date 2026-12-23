@@ -15,6 +15,10 @@ var _sprite_layer: Control
 var _sprite_step := 0
 var confirm_dlg: XSkinConfirm
 var _card_actions: Array = []
+## T893：技能页类别筛选条（只在中块列表顶显示，战技／魔法／功法左侧分页环不动）
+var cat_bar: Control
+var _cat_chips: Array = []   # [{key, name, rect}]
+const CAT_BAR_H := 38.0
 
 
 func _init(s: XSkillScene) -> void:
@@ -35,6 +39,13 @@ func _ready() -> void:
 	party = XSkinPartyStrip.new()
 	party.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layout.left.add_child(party)
+	cat_bar = Control.new()
+	cat_bar.name = "SkillCatBar"
+	cat_bar.visible = false
+	cat_bar.mouse_filter = Control.MOUSE_FILTER_STOP
+	cat_bar.draw.connect(_draw_cat_bar)
+	cat_bar.gui_input.connect(_on_cat_bar_input)
+	list_panel.add_child(cat_bar)
 	ring.draw.connect(_draw_face)
 	_ensure_sprite_layer()
 	ring.changed.connect(_on_ring_changed)
@@ -76,6 +87,26 @@ func relayout() -> void:
 	party.size = Vector2(lb.x, XUiSkin.MEMBER_H + 12)
 	party.position = Vector2(0, lb.y - party.size.y)
 	ring.position.y = maxf((lb.y - party.size.y - ring.size.y) / 2.0, 0.0)
+	_place_cat_bar()
+
+
+func _place_cat_bar() -> void:
+	if cat_bar == null or layout == null or list == null:
+		return
+	var cs := layout.center.size
+	var lx := 28.0 if XSkinArt.select_on() else 8.0
+	if cat_bar.visible:
+		cat_bar.position = Vector2(XUiSkin.PAD + 6.0, LIST_TOP - 4.0)
+		cat_bar.size = Vector2(maxf(120.0, cs.x - (XUiSkin.PAD + 6.0) * 2.0), CAT_BAR_H)
+		var ltop := LIST_TOP + CAT_BAR_H
+		list.position = Vector2(lx, ltop)
+		var rows := maxi(1, floori((cs.y - ltop - FOOTER_H) / float(row_height)))
+		list.size = Vector2(cs.x - lx - 8.0, rows * row_height)
+	else:
+		list.position = Vector2(lx, LIST_TOP)
+		var rows := maxi(1, floori((cs.y - LIST_TOP - FOOTER_H) / float(row_height)))
+		list.size = Vector2(cs.x - lx - 8.0, rows * row_height)
+	cat_bar.queue_redraw()
 
 
 ## 整段包只读窗口（XSkillScene.read_only，T545）：每按一下都重建本类全部行，每行读好几次能力值
@@ -105,6 +136,8 @@ func _sync_now() -> void:
 		_put_glyphs(types)
 	elif ring.index != sc.type_index and sc.type_index < ring.items.size():
 		ring.select(sc.type_index)
+	# 类别筛选条（T893：只在启封且当前分页含已归类主动技时显示，左环战技／魔法／功法分页不动）
+	_sync_cat_bar(a)
 	# 列表
 	var st: int = int(types[clampi(sc.type_index, 0, types.size() - 1)]) if not types.is_empty() else 0
 	var rows := []
@@ -115,7 +148,7 @@ func _sync_now() -> void:
 		currencies = XTianqiSecrets.ui_gold_currency(XState.current) if XTianqiSecrets.is_secret_stype(st) else []
 		if top_layer != null:
 			top_layer.queue_redraw()
-	var key := [a.actor_id, sc.type_index, list_title, rows.map(func(r): return [r.text, r.get("right", ""), r.disabled, r.get("sub", ""), r.get("reason", ""), r.get("sub_spans", []), r.get("prefix", "")])]
+	var key := [a.actor_id, sc.type_index, sc.category_filter, list_title, rows.map(func(r): return [r.text, r.get("right", ""), r.disabled, r.get("sub", ""), r.get("reason", ""), r.get("sub_spans", []), r.get("prefix", "")])]
 	if key != _list_key:
 		_list_key = key
 		set_items(rows, clampi(sc.index, 0, maxi(rows.size() - 1, 0)))
@@ -137,7 +170,10 @@ func _sync_now() -> void:
 			set_hint_list([["确定", "选择"], ["取消", "返回"], ["Q / E", "换人"]])
 		"list":
 			var acc := XTianqiSecrets.ui_accept_hint(a, sc.current())
-			set_hint_list([["确定", acc if not acc.is_empty() else "选择"], ["取消", "回类型"], ["Q / E", "翻页"]])   # 列表里 Q/E 是翻页（同旧页）
+			var hl := [["确定", acc if not acc.is_empty() else "选择"], ["取消", "回类型"], ["Q / E", "翻页"]]
+			if cat_bar != null and cat_bar.visible and _cat_chips.size() > 1:
+				hl.append(["Tab / X", "筛选类别"])
+			set_hint_list(hl)   # 列表里 Q/E 是翻页（同旧页）
 		_:
 			set_hint_list([["确定", "选择"], ["取消", "返回"]])   # 选人时 Q/E 不换人
 	_syncing = false
@@ -200,11 +236,23 @@ func _row(a: XActor, sk: Dictionary) -> Dictionary:
 	elif sm.has("badge"):
 		r.right = str(sm.badge)
 		r.right_color = XUiSkin.DOWN if sealed else XUiSkin.GOLD
-	if XTianqiSkillText.on():   # T886：「12 级 10 +2」
-		r.sub_spans = XTianqiSkillText.row_spans(a, int(sk.get("id", 0)))
-		r.prefix = XTianqiSkillText.prefix(a, int(sk.get("id", 0)), r.text)
+	var sid := int(sk.get("id", 0))
+	var cat := XTianqiSkillCategory.category_of(a, sid) if XTianqiSkillCategory.on() else ""
+	if XTianqiSkillText.on():   # T886：「12 级 10 +2」；T893：前置类别角标与淡色名
+		var spans := []
+		if cat != "":
+			spans.append({"badge_cat": cat, "text": XTianqiSkillCategory.display_name(cat), "color": XTianqiSkillCategory.color(cat)})
+		spans.append_array(XTianqiSkillText.row_spans(a, sid))
+		r.sub_spans = spans
+		r.prefix = XTianqiSkillText.prefix(a, sid, r.text)
 		return r
-	var lv := a.skillMasteryLevelOf(int(sk.get("id", 0))) if int(sk.get("id", 0)) > 0 else 0
+	var lv := a.skillMasteryLevelOf(sid) if sid > 0 else 0
+	if cat != "":
+		var spans := [{"badge_cat": cat, "text": XTianqiSkillCategory.display_name(cat), "color": XTianqiSkillCategory.color(cat)}]
+		if lv > 0:
+			spans.append({"text": str(XDB.plugin("YEP_SkillMasteryLevels").get("Text Format", "LV.%1")).replace("%1", XSkillScene.mastery_level_text(lv)), "color": XUiSkin.TEXT_2})
+		r.sub_spans = spans
+		return r
 	if lv > 0:
 		r.sub = str(XDB.plugin("YEP_SkillMasteryLevels").get("Text Format", "LV.%1")).replace("%1", XSkillScene.mastery_level_text(lv))
 	return r
@@ -259,12 +307,18 @@ func _sync_card(a: XActor) -> void:
 			if told.contains(str(c.text).replace(",", "")):
 				sub.erase(str(c.text))
 	var rows: Array = soul.map(func(t): return {"text": str(t), "color": XUiSkin.TEXT_2}) if not soul.is_empty() else XSkinTemplatePage.help_rows(help)
-	# T288 卡 S：长说明卡分节（XHelpCard.SECTIONS 关＝照旧一节无标题）；牌头小字仍用本页的「类型 · 消耗」
+	# T288 卡 S：长说明卡分节（XHelpCard.SECTIONS 关＝照旧一节无标题）；T893：启封主动技用合成标签行，牌头不重复写类型和消耗
 	var split := XHelpCard.SECTIONS and soul.is_empty()
-	var sd := XHelpCard.skin_card_data(help, view) if split else {}
+	var sd := XHelpCard.skin_card_data(help, view, a) if split else {}
+	var cat_tag: Dictionary = sd.get("category_tag", {})
+	if cat_tag.is_empty() and XTianqiSkillCategory.on() and soul.is_empty():
+		cat_tag = XTianqiSkillCategory.tag_parts(a, view)
+	var card_sub := " · ".join(sub.filter(func(x): return str(x) != ""))
+	if not cat_tag.is_empty():
+		card_sub = str(sec_act.get("tag", "")) if not sec_act.is_empty() else ""
 	card.fold = split
 	set_card({"icon": XUiSkin.icon(int(sk.get("iconIndex", 0))), "title": str(sk.get("name", "")), "title_prefix": XTianqiSkillText.prefix(a, int(sk.get("id", 0)), str(sk.get("name", ""))), "title_color": name_color(sk),
-		"subtitle": " · ".join(sub.filter(func(x): return str(x) != "")), "desc": sd.get("desc", ""), "sections": sd.sections if split else [{"title": "", "rows": rows}],
+		"category_tag": cat_tag, "subtitle": card_sub, "desc": sd.get("desc", ""), "sections": sd.sections if split else [{"title": "", "rows": rows}],
 		"buttons": _card_actions})
 	var scope := int(sk.get("scope", 0))
 	if sc.mode == "actor":
@@ -286,6 +340,7 @@ func _on_ring_changed(i: int) -> void:
 		return
 	scene.mode = "type"
 	scene.type_index = i
+	scene.category_filter = ""
 	scene.index = 0
 	scene.top = 0
 	XSound.system(0)
@@ -396,13 +451,162 @@ func _sync_secret_confirm() -> void:
 		confirm_dlg.setup(d)
 
 
-## 类型环上左右也能换类型（旧页只认上下）；确认弹窗开着时拦截全部按键；其余按键交回旧代码
+## 类型环上左右也能换类型（旧页只认上下）；列表里 Tab／[／]／手柄 X 切换类别筛选；确认弹窗开着时拦截全部按键；其余按键交回旧代码
 func input(event: InputEvent) -> bool:
 	if confirm_dlg != null:
 		return confirm_dlg.handle_input(event)
+	if scene.mode == "list" and cat_bar != null and cat_bar.visible and _cat_chips.size() > 1:
+		var step := 0
+		if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
+			var kc := (event as InputEventKey).keycode
+			if kc == KEY_TAB:
+				step = -1 if (event as InputEventKey).shift_pressed else 1
+			elif kc == KEY_BRACKETLEFT:
+				step = -1
+			elif kc == KEY_BRACKETRIGHT:
+				step = 1
+		elif event is InputEventJoypadButton and (event as InputEventJoypadButton).pressed and (event as InputEventJoypadButton).button_index == JOY_BUTTON_X:
+			step = 1
+		if step != 0:
+			cycle_category_filter(step)
+			return true
 	if scene.mode != "type":
 		return false
 	if event.is_action_pressed("ui_left", true) or event.is_action_pressed("ui_right", true):
 		scene._move(-1 if event.is_action("ui_left") else 1, false, not event.is_echo())
 		return true
 	return false
+
+
+# ---- T893：技能页类别筛选条 ----
+
+func _sync_cat_bar(a: XActor) -> void:
+	if cat_bar == null:
+		return
+	var show := false
+	var chips := []
+	if XTianqiSkillCategory.on():
+		var present := {}
+		for sk in scene.raw_entries():
+			var k := XTianqiSkillCategory.category_of(a, int(sk.get("id", 0)))
+			if k != "":
+				present[k] = true
+		if not present.is_empty():
+			show = true
+			chips.append({"key": "", "name": "全部"})
+			for k in XTianqiSkillCategory.order():
+				if present.has(k):
+					chips.append({"key": k, "name": XTianqiSkillCategory.display_name(k)})
+			if scene.category_filter != "" and not present.has(scene.category_filter):
+				scene.category_filter = ""
+	else:
+		scene.category_filter = ""
+	var vis_changed := cat_bar.visible != show
+	cat_bar.visible = show
+	_cat_chips = chips
+	if vis_changed:
+		_place_cat_bar()
+	elif show:
+		cat_bar.queue_redraw()
+
+
+func cycle_category_filter(step: int) -> void:
+	if _cat_chips.size() <= 1:
+		return
+	var cur := 0
+	for i in _cat_chips.size():
+		if str(_cat_chips[i].key) == scene.category_filter:
+			cur = i
+			break
+	var nxt := posmod(cur + step, _cat_chips.size())
+	XSound.system(0)
+	scene.set_category_filter(str(_cat_chips[nxt].key))
+
+
+func _layout_cat_chips(f: Font) -> Array:
+	var avail := cat_bar.size.x
+	var fs := mini(XUiSkin.FS_AUX, 14)
+	var gap := 6.0
+	var pad_x := 10.0
+	var badge_w := 17.0
+	var widths := []
+	var total := 0.0
+	for attempt in 4:
+		widths = []
+		total = 0.0
+		for i in _cat_chips.size():
+			var ch: Dictionary = _cat_chips[i]
+			var has_b := str(ch.key) != ""
+			var w := pad_x * 2.0 + (badge_w if has_b else 0.0) + f.get_string_size(str(ch.name), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			widths.append(w)
+			total += w + (gap if i > 0 else 0.0)
+		if total <= avail or attempt == 3:
+			break
+		if attempt == 0:
+			gap = 4.0
+			pad_x = 7.0
+		elif attempt == 1:
+			fs = maxi(11, fs - 1)
+			badge_w = 15.0
+		else:
+			fs = maxi(11, fs - 1)
+			pad_x = 5.0
+	var out := []
+	var x := 0.0
+	var h := 28.0
+	var y := (cat_bar.size.y - h) / 2.0
+	for i in _cat_chips.size():
+		var w := float(widths[i])
+		out.append({"key": str(_cat_chips[i].key), "name": str(_cat_chips[i].name), "rect": Rect2(x, y, w, h), "fs": fs, "pad_x": pad_x, "badge_w": badge_w})
+		x += w + gap
+	return out
+
+
+func _draw_cat_bar() -> void:
+	if _cat_chips.is_empty():
+		return
+	var body := XUiSkin.font("body")
+	var items := _layout_cat_chips(body)
+	var ci := cat_bar.get_canvas_item()
+	for it in items:
+		var key := str(it.key)
+		var r: Rect2 = it.rect
+		var sel := key == scene.category_filter
+		var col := XTianqiSkillCategory.color(key) if key != "" else XUiSkin.TEXT
+		var sb := StyleBoxFlat.new()
+		sb.set_corner_radius_all(14)
+		sb.set_border_width_all(1)
+		if sel:
+			sb.bg_color = Color("#a83228")
+			sb.border_color = Color("#e06858")
+		else:
+			sb.bg_color = Color(0.11, 0.10, 0.095, 0.84)
+			sb.border_color = Color(col.r, col.g, col.b, 0.36)
+		sb.draw(ci, r)
+		var cy := r.position.y + r.size.y / 2.0
+		var tx := r.position.x + float(it.pad_x)
+		var fs := int(it.fs)
+		if key != "":
+			var br := 5.5 if fs <= 12 else 6.0
+			XTianqiSkillCategory.draw_badge(cat_bar, key, Vector2(tx + br, cy), br, 1.0, Color.WHITE if sel else col)
+			tx += float(it.badge_w)
+		XUiSkin.ds(cat_bar, body, Vector2(tx, cy + fs * 0.36), str(it.name), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE if sel else col)
+
+
+func _on_cat_bar_input(event: InputEvent) -> void:
+	if not (event is InputEventMouseButton):
+		return
+	var mb := event as InputEventMouseButton
+	if not mb.pressed or mb.button_index != MOUSE_BUTTON_LEFT:
+		return
+	var body := XUiSkin.font("body")
+	for it in _layout_cat_chips(body):
+		var hit: Rect2 = (it.rect as Rect2).grow_individual(2.0, 5.0, 2.0, 5.0)
+		if hit.has_point(mb.position):
+			var k := str(it.key)
+			if scene.mode == "type":
+				scene.mode = "list"
+			XSound.system(0)
+			scene.set_category_filter("" if (k != "" and scene.category_filter == k) else k)
+			cat_bar.accept_event()
+			return

@@ -1,0 +1,174 @@
+extends Node
+## 工具（不是专项）：T893 技能类别界面截图（1280×720 与 手机横屏 2340×1080 触屏）。
+## 用法（真窗口）：
+##   07_开发环境/godot --audio-driver Dummy --path 01_Godot工程 res://tests/t893_shots.tscn -- --out=<目录>
+const TestEnv = preload("res://tests/xiyou_test_env.gd")
+const T := preload("res://tests/xiyou_tianqi_skill_text.gd")
+var out_dir := ""
+
+
+func _ready() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--out="):
+			out_dir = arg.substr(6)
+	_run.call_deferred()
+
+
+func _frames(n := 8) -> void:
+	for _i in range(n):
+		await get_tree().process_frame
+
+
+func _shot(name: String) -> void:
+	await _frames(6)
+	await RenderingServer.frame_post_draw
+	DirAccess.make_dir_recursive_absolute(out_dir)
+	var img := get_viewport().get_texture().get_image()
+	if img.get_width() > 1600:
+		var h := roundi(float(img.get_height()) * 1600.0 / float(img.get_width()))
+		img.resize(1600, h, Image.INTERPOLATE_LANCZOS)
+	img.save_jpg(out_dir.path_join(name + ".jpg"), 0.88)
+	print("SHOT ", name)
+
+
+func _win(w: int, h: int) -> void:
+	var win := get_window()
+	win.unresizable = false
+	win.borderless = true
+	win.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP_HEIGHT if w * 9 != h * 16 else Window.CONTENT_SCALE_ASPECT_KEEP
+	win.size = Vector2i(w, h)
+	DisplayServer.window_set_size(Vector2i(w, h))
+	await get_tree().create_timer(0.5).timeout
+	await _frames(10)
+
+
+func _skill(tag: String, s: XState, actor_id: int, skill_id: int, filter_cat := "", open_tip := false) -> void:
+	var page := XSkillScene.new()
+	page.actor_index = s.party.find(actor_id)
+	add_child(page)
+	await _frames(4)
+	var stype := int(XDB.rec("Skills", skill_id).get("stypeId", 1))
+	page.type_index = maxi(0, page.types().find(stype))
+	page.mode = "list"
+	if filter_cat != "":
+		page.set_category_filter(filter_cat)
+		await _frames(2)
+	page.index = maxi(0, page.entries().find_custom(func(x): return int(x.id) == skill_id))
+	page._refresh()
+	await _frames(3)
+	if open_tip and page.skin != null and page.skin.card != null:
+		page.skin.card.toggle_category_tip()
+		await _frames(2)
+	await _shot(tag)
+	page.queue_free()
+	await _frames(3)
+
+
+func _battle(tag: String, a: XActor) -> void:
+	XMessageBox.auto = true
+	var b := XBattleScene.new()
+	b.setup(2, true, false, XDB.map(5))
+	add_child(b)
+	for _i in 600:
+		if b.cmd_win != null:
+			break
+		await get_tree().process_frame
+	XMessageBox.auto = false
+	await _frames(30)
+	XSkinBattle.help_open = true
+	var list: Array = b.logic.battle_skills(a).filter(func(x): return int(x.stypeId) == int(XDB.rec("Skills", 504).stypeId))
+	a.mp = float(a.mmp)
+	b._active = a
+	b._pick_from_list(a, list, false, maxi(0, list.find_custom(func(x): return int(x.id) == 504)))
+	await _frames(20)
+	await _shot(tag)
+	b.queue_free()
+	await _frames(4)
+
+
+func _book(tag: String, actor_id: int, skill_id: int) -> void:
+	var bk := XActorBook.new()
+	add_child(bk)
+	await _frames(4)
+	var ids := XActorBook.index_ids()
+	var idx := ids.find(actor_id)
+	if idx >= 0:
+		bk.select(idx)
+		bk.ok()
+		await _frames(3)
+		var si := bk.skill_list.find_custom(func(x): return int(x.id) == skill_id)
+		if si >= 0:
+			bk.select_skill(si)
+		await _frames(3)
+	await _shot(tag)
+	bk.queue_free()
+	await _frames(3)
+
+
+func _run() -> void:
+	if out_dir == "" or DisplayServer.get_name() == "headless":
+		print("SKIP 工具场景，没给参数")
+		print("TEST_RESULT=" + JSON.stringify({"passed": 1, "total": 1}))
+		get_tree().quit.call_deferred(0)
+		return
+	TestEnv.isolate("t893_shots")
+	XSplashScreen.shown = true
+	XUpdateClient.ENABLED = false
+	XUiSkin.FORCE = true
+	XUiSkin.motion_override = XUiSkin.Motion.OFF
+	T.switches(true)
+	var lineup := [2, 31, 149, 181, 123, 153]
+	for v in [["1280", 1280, 720, 0], ["phone", 2340, 1080, 1]]:
+		XUiSkin.touch_override = v[3]
+		await _win(v[1], v[2])
+		var s := T.state(30, lineup)
+		s.orb_seed = 893001
+		for m in s.members():
+			m.change_level_mv(80)
+		# 1. 普攻（181 芙空 11501 / 11518）
+		var a181 := s.actor(181)
+		a181.learn_skill(11501)
+		a181.learn_skill(11502)
+		a181.learn_skill(11503)
+		a181.learn_skill(11510)
+		a181.learn_skill(11511)
+		await _skill("%s_1_basic" % v[0], s, 181, 11501)
+		# 2. 凡技 + 点击标签弹出短解释（2 绿司机 161 奥义·大绿帽术）
+		var a2 := s.actor(2)
+		T.learn(a2, 102, 10)
+		T.learn(a2, 161, 8)
+		T.learn(a2, 504, 10)
+		T.learn(a2, 313, 6)
+		T.wear(a2, 3, 504)
+		await _skill("%s_2_fanji_tip" % v[0], s, 2, 161, "", true)
+		# 3. 玄技 + 筛选条选中「玄技」+ 13 级极限·绿光普照
+		await _skill("%s_3_xuanji_filter" % v[0], s, 2, 504, "xuanji", false)
+		# 4. 天技 + 最长标签行（149 祈求者 9963 超震声波：天技 · 随机 · 物理/魔法 · 火焰/寒冰/雷电，多技能角色＋筛选条）
+		var a149 := s.actor(149)
+		for sid in [9954, 9955, 9956, 9957, 9958, 9959, 9960, 9961, 9962, 9963, 9964, 9965, 9966, 9967]:
+			a149.learn_skill(sid)
+		await _skill("%s_4_tianji_longest" % v[0], s, 149, 9963, "", true)
+		# 5. 治疗（31 露茜 623 治愈之歌，展示治疗省略伤害/元素）
+		var a31 := s.actor(31)
+		for sid in [622, 623, 625, 742, 825]:
+			a31.learn_skill(sid)
+		await _skill("%s_5_heal" % v[0], s, 31, 623)
+		# 6. 复活（31 露茜 622 复苏之歌，展示复活省略伤害/元素）
+		await _skill("%s_6_revive" % v[0], s, 31, 622)
+		# 7. 辅助（123 南宫恨·武道 6034 绵指扣穴，多技能角色＋筛选条）
+		var a123 := s.actor(123)
+		for sid in [6029, 6030, 6031, 6032, 6033, 6034, 6035, 6036, 6037, 6038, 6039]:
+			a123.learn_skill(sid)
+		await _skill("%s_7_support" % v[0], s, 123, 6034)
+		# 8. 全元素最长标（153 惠惠 10007 真·爆裂魔法）
+		var a153 := s.actor(153)
+		a153.learn_skill(10006)
+		a153.learn_skill(10007)
+		a153.learn_skill(10008)
+		await _skill("%s_8_allelem" % v[0], s, 153, 10007)
+		# 9. 战斗选招面板（角标＋说明卡）
+		await _battle("%s_9_battle" % v[0], a2)
+		# 10. 人物图鉴技能详情（149 祈求者 9963）
+		await _book("%s_10_book" % v[0], 149, 9963)
+	print("TEST_RESULT=" + JSON.stringify({"passed": 1, "total": 1}))
+	get_tree().quit.call_deferred(0)

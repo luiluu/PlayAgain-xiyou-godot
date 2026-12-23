@@ -76,6 +76,7 @@ static var scene_actor = null
 ## T590：说明卡上的消耗按谁算（XSkillHelpFix）；只在技能页、战斗、遗忘页出卡时设，别处为 null（scene_actor 离开场景不清，不能直接用）
 static var cost_actor = null
 var _title_prefix := ""   # T886：看着的人这个技能到了 13 级，牌名前的「极限·」
+var _tag_actor = null     # T893：技能合成标签（类别·范围·伤害·元素）所用的角色上下文
 ## T590：战斗里出卡时的当前战斗（本场的消耗加费只认这个实例）；战斗外为 null
 static var cost_logic: XBattleLogic = null
 ## characterHelpView 的 listCosts（chars-gaps2）：原版 SceneManager._scene 是 Scene_Battle 或 Scene_Skill 时为真，技能列表里已经显示消耗，
@@ -211,7 +212,8 @@ static func _content(obj: Dictionary, kind := "", skill_copy := false, power := 
 		rows = XYomiJingliu.help_rows(obj, rows)  # 镜流 Sprite_ItemHelp.setItem 包装：10194 卡尾的星魂行
 		rows.append_array(XToji.help_rows(obj, scene_actor))  # 甚尔 Sprite_ItemHelp.setItem 包装：主技能卡尾两行熟练度（先并入，characterHelpView 再分组）
 		# 专属角色技能（10122～10299）走 characterHelpView（XCharacterHelp），其余技能走 genericHelpView
-		rows = XCharacterHelp.view(obj, rows, list_costs) if XCharacterHelp.target(obj) else XCharacterHelp.now_growth(obj, _generic_view(obj, rows))
+		var keep_cost_for_cat := XTianqiSkillCategory.on() and not XTianqiSkillCategory.tag_parts(cost_actor if cost_actor != null else scene_actor, obj).is_empty()
+		rows = XCharacterHelp.view(obj, rows, false if keep_cost_for_cat else list_costs) if XCharacterHelp.target(obj) else XCharacterHelp.now_growth(obj, _generic_view(obj, rows))
 		rows.append_array(XBlackFlash.help_rows(obj, scene_actor))  # 黑闪 Sprite_ItemHelp.setItem 包装（在 characterHelpView 之内）：卡尾两行现况
 		if not skill_copy:
 			rows.append_array(XTianqiGrowth.help_rows(obj, scene_actor))
@@ -492,6 +494,8 @@ static func panel_view(obj: Dictionary, rows: Array, width: float) -> Array:
 		body = body.filter(func(b): return not _re("^基础[：:]", b.text))
 	var by := func(a, b): return a.rank < b.rank or (a.rank == b.rank and a.at < b.at)
 	meta.sort_custom(by)
+	if kind == "skill" and XTianqiSkillCategory.on():
+		meta = XTianqiSkillCategory.compress_skill_meta(meta, obj, cost_actor if cost_actor != null else scene_actor)
 	body.sort_custom(by)
 	var blocks := []
 	var head_block := []
@@ -1579,6 +1583,7 @@ func show_for(obj, kind := "", with_extras := true) -> void:
 	cost_logic = battle.logic if battle != null else null
 	rows = content(obj, kind, skill_copy, note_width(obj, card_width) - PAD * 2)
 	_title_prefix = XTianqiSkillText.prefix(cost_actor, int(obj.get("id", 0)), str(obj.get("name", ""))) if obj.has("stypeId") else ""   # T886
+	_tag_actor = cost_actor if cost_actor != null else scene_actor   # T893
 	if _title_prefix != "" and not sectioned() and not rows.is_empty():
 		rows[0][0] = _title_prefix + str(rows[0][0])
 	cost_actor = null
@@ -1952,7 +1957,7 @@ static func section_tags(rows: Array, obj := {}) -> Array:
 
 ## 说明行 → XSkinCard 的牌（title／title_color／icon／subtitle／desc／sections）。
 ## 名字行进牌名；品质等抬头行进小字；背景说明进描述；基本信息、自带拆成两列「名 值」格子（cells）；其余各节一行一条。
-static func skin_card_data(rows: Array, obj := {}) -> Dictionary:
+static func skin_card_data(rows: Array, obj := {}, tag_actor = null) -> Dictionary:
 	var tags := section_tags(rows, obj)
 	var esc := RegEx.create_from_string("(?i)(?:\\\\|\u001b)(?:[a-z]+\\[[^\\]]*\\]|[{}.|!><^$])")
 	var col := RegEx.create_from_string("(?i)(?:\\\\|\u001b)col\\[\\d+\\]")
@@ -2017,6 +2022,11 @@ static func skin_card_data(rows: Array, obj := {}) -> Dictionary:
 	var overlay := XTianqiJinranArt.overlay(obj, XState.current)
 	if overlay != null:
 		card.icon_overlay = overlay
+	if not obj.is_empty() and kind_of(obj) == "skill" and XTianqiSkillCategory.on():
+		var ta = tag_actor if tag_actor != null else (cost_actor if cost_actor != null else scene_actor)
+		var cat_tag := XTianqiSkillCategory.tag_parts(ta, obj)
+		if not cat_tag.is_empty():
+			card["category_tag"] = cat_tag
 	return card
 
 
@@ -2069,7 +2079,7 @@ func _apply_sections(w: float) -> void:
 		skin_card.fold = true
 		skin_card.floating_s3 = true   # T360 F-11 返修：真实说明卡走这里画，浮层底改 S3 实底（detail_on() 关时照旧）
 		add_child(skin_card)
-	var d := skin_card_data(rows, _obj)
+	var d := skin_card_data(rows, _obj, _tag_actor)
 	d.merge({"notice": "", "buttons": [], "button_index": -1, "reserve_bottom": 0.0, "title_prefix": _title_prefix}, true)
 	var bc := Color(XUiSkin.LINE, 0.38)
 	if robe_card:

@@ -69,6 +69,12 @@ static func decorate(logic: XBattleLogic, a: XActor, e: Dictionary, row: Diction
 	r.target = target_text(a, e)
 	r.left = left_text(logic, a, e, items)
 	r.desc = desc_text(e)
+	if not items and XTianqiSkillCategory.on():
+		var cat := XTianqiSkillCategory.category_of(a, int(e.get("id", 0)))
+		if cat != "":
+			r.cat_key = cat
+			if r.desc == "":
+				r.desc = str(XTianqiSkillCategory.tag_parts(a, e).get("line", ""))
 	return r
 
 

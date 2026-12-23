@@ -19,9 +19,7 @@ const ROW_SIZE := 17
 
 const HALL_MAP := 4
 
-## 「余势」里那一类招（type_of 的三种「常规」）叫什么（D512）：只写在这里，类别整套由 T893 做，到时接过去
-const NORMAL_NAME := "凡技"
-## 13 级的叫法和效果行的行首（D513）：都只写在这里
+## 13 级的叫法和效果行的行首（D513）：都只写在这里；类别名统一从 XTianqiSkillCategory（skill_categories.json）读
 const LIMIT := "极限"
 const EFFECT_HEAD := "极限效果："
 
@@ -128,7 +126,7 @@ static func effect(a, skill_id: int) -> String:
 	var c := XTianqiSkillPeak.conf()
 	match XTianqiSkillPeak.effect_kind(a, skill_id):
 		"carry":
-			return "下次%s或普攻伤害 +%s" % [NORMAL_NAME, _pct(c.carry[XTianqiSkillLevel.type_of(a, skill_id)])]
+			return "下次%s伤害 +%s" % [XTianqiSkillCategory.carry_label(), _pct(c.carry[XTianqiSkillLevel.type_of(a, skill_id)])]
 		"lone_foe":
 			return "场上只剩一个敌人时，此技能伤害 +%s" % _pct(c.lone_foe)
 		"opener":
