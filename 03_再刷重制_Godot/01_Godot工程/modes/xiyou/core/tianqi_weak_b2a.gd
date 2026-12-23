@@ -156,7 +156,9 @@ static func segment(seq, sk: Dictionary, list: Array) -> Array:
 
 ## XDamage 的档位乘区：形态按目标给的整数百分比（没换形态恒 1）
 static func out_mult(item: Dictionary, b) -> float:
-	var sh = item.get(XTianqiWeakAffix.SHAPE)
+	if not item.has(XTianqiWeakAffix.SHAPE):
+		return 1.0
+	var sh = item[XTianqiWeakAffix.SHAPE]
 	if not (sh is Dictionary) or not sh.has(FORM):
 		return 1.0
 	match str(sh[FORM]):

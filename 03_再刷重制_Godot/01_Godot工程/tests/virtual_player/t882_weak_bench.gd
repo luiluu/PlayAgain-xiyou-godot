@@ -18,10 +18,12 @@ var keys := []
 var scenes := ["dummy", "two", "three", "guard"]
 var long_turns := 12
 var base := 0  # 种子从第几个起（分段跑）
+var out := ""  # 云端量数用：--seed=N（第 N 个种子）、--out=文件.json
 
 
 func _ready() -> void:
 	seeds = 10
+	var one := 0
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--keys="):
 			keys = Array(a.substr(7).split(","))
@@ -31,6 +33,10 @@ func _ready() -> void:
 			long_turns = int(a.substr(8))
 		elif a.begins_with("--base="):
 			base = int(a.substr(7))
+		elif a.begins_with("--out="):
+			out = a.substr(6)
+		elif a.begins_with("--seed="):
+			one = int(a.substr(7))
 		elif a.begins_with("--set="):
 			for kv in a.substr(6).split(","):
 				var p := kv.split(":")
@@ -39,11 +45,15 @@ func _ready() -> void:
 	if keys.is_empty():
 		keys = HEROES.keys()
 	super()
+	if one > 0:
+		base = one - 1
+		seeds = 1
 
 
 func _run() -> void:
 	XMessageBox.auto = true
 	CT.JOIN_ALL = true
+	var rows := {}
 	for key in keys:
 		var h: Dictionary = HEROES[key]
 		var gear: Dictionary = CT.floor_gears([int(h.id)], [30], 3, 6, 20261210, func(_f): return 75, "zhengdao")[30]
@@ -60,7 +70,12 @@ func _run() -> void:
 			var sorted := ratio.duplicate()
 			sorted.sort()
 			var med: float = (sorted[(seeds - 1) / 2] + sorted[seeds / 2]) / 2.0
+			rows["%s_%s" % [key, sc]] = {"ratio": ratio, "off": off.casts, "on": last.casts}
 			print("T882|%s|%s|med %.3f|mean %.3f|%s|off %s|on %s" % [key, sc, med, ratio.reduce(func(x, y): return x + y, 0.0) / seeds, " ".join(ratio.map(func(x): return "%.3f" % x)), JSON.stringify(off.casts), JSON.stringify(last.casts)])
+	if out != "":
+		var fa := FileAccess.open(out, FileAccess.WRITE)
+		fa.store_string(JSON.stringify(rows))
+		fa.close()
 	print("T882_DONE")
 	get_tree().quit()
 
