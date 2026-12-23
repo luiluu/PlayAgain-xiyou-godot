@@ -1,0 +1,244 @@
+{
+ "_note": "T889（D511，Kyo 12-23）：伤害只有三种结算——物理、魔法、真实。统一从 XTianqiResist.type_of 读。skills＝跟原表（CodexDamageElements 的 mode）不一样的招，其余照原表；keep＝按生命百分比扣我方血的首领机制，先不归类、照旧不过抗性（减伤口径等调怪一起定）；mechs＝不走技能结算的伤害：type 归哪种（main＝看施放者物攻、魔攻哪项高），from＝hit 从实际扣血折出来（抗性已经减过一次，不再减）、stat 按面板算（过抗性）、pct 按生命百分比（不过抗性）、true 真实。",
+ "skills": {
+  "5135": {
+   "name": "豹魂之力",
+   "type": "magical",
+   "why": "必中招，卡面只吃魔法攻击"
+  },
+  "5136": {
+   "name": "熊魂之力",
+   "type": "magical",
+   "why": "必中招，卡面只吃魔法攻击"
+  },
+  "5137": {
+   "name": "鹿魂之力",
+   "type": "magical",
+   "why": "必中招，卡面只吃魔法攻击"
+  },
+  "5138": {
+   "name": "龟魂之力",
+   "type": "magical",
+   "why": "必中招，卡面只吃魔法攻击"
+  },
+  "5140": {
+   "name": "苍龙之力",
+   "type": "magical",
+   "why": "必中招，卡面只吃魔法攻击"
+  },
+  "5896": {
+   "name": "苍龙之力 复制版",
+   "type": "magical",
+   "why": "必中招，卡面只吃魔法攻击"
+  },
+  "7327": {
+   "name": "一与无限之约",
+   "type": "magical",
+   "why": "必中招，卡面只吃魔法攻击"
+  },
+  "7318": {
+   "name": "以此身，诀别世间",
+   "type": "magical",
+   "why": "必中招，卡面只吃魔法攻击"
+  },
+  "6267": {
+   "name": "霸王色霸气·极道霸气",
+   "type": "magical",
+   "why": "必中招，卡面只吃魔法攻击"
+  },
+  "8016": {
+   "name": "玄心奥妙",
+   "type": "magical",
+   "why": "卡面写魔法命中、吃魔法攻击，原表记成物理"
+  },
+  "8018": {
+   "name": "圣光神降",
+   "type": "magical",
+   "why": "卡面写魔法命中、吃魔法攻击，原表记成物理"
+  },
+  "8019": {
+   "name": "金光咒印",
+   "type": "magical",
+   "why": "卡面写魔法命中、吃魔法攻击，原表记成物理"
+  },
+  "8036": {
+   "name": "玄心奥术",
+   "type": "magical",
+   "why": "卡面写魔法命中、吃魔法攻击，原表记成物理"
+  },
+  "8048": {
+   "name": "诸神黄昏",
+   "type": "magical",
+   "why": "卡面写魔法命中、吃魔法攻击，原表记成物理"
+  },
+  "8049": {
+   "name": "五雷正法",
+   "type": "magical",
+   "why": "卡面写魔法命中、吃魔法攻击，原表记成物理"
+  },
+  "8056": {
+   "name": "玄心奥义",
+   "type": "magical",
+   "why": "卡面写魔法命中、吃魔法攻击，原表记成物理"
+  },
+  "7120": {
+   "name": "水之呼吸·伍之型 乾天的慈雨 寒冰",
+   "type": "physical",
+   "why": "卡面写物理命中、吃物理攻击，原表记成魔法"
+  },
+  "7124": {
+   "name": "水之呼吸·捌之型 泷壶",
+   "type": "physical",
+   "why": "卡面写物理命中、吃物理攻击，原表记成魔法"
+  },
+  "2602": {
+   "name": "攻击（凌厉长鞭打队友）",
+   "type": "true",
+   "why": "卡面写明「对一名队友造成 100 点真实伤害」，是代价，不该被队友的抗性减掉"
+  }
+ },
+ "keep": {
+  "857": "净化之雷",
+  "5557": "地狱黑洞",
+  "8208": "魇眼之魔眼的终视"
+ },
+ "mechs": {
+  "state:106": {
+   "name": "霸道真气",
+   "type": "true",
+   "from": "true",
+   "why": "卡面写明「真实伤害」，每层 10% 物攻，最多 6 层"
+  },
+  "state:732": {
+   "name": "毒奶",
+   "type": "magical",
+   "from": "stat"
+  },
+  "state:502": {
+   "name": "骨毒",
+   "type": "physical",
+   "from": "stat"
+  },
+  "state:1386": {
+   "name": "亲母缠绕",
+   "type": "physical",
+   "from": "stat"
+  },
+  "state:1819": {
+   "name": "火痕",
+   "type": "physical",
+   "from": "stat"
+  },
+  "qiling:attack": {
+   "name": "器灵 随击、碎痕、残光",
+   "type": "main",
+   "from": "stat"
+  },
+  "qiling:overflow": {
+   "name": "器灵 溢噬、益势",
+   "type": "main",
+   "from": "hit"
+  },
+  "qiyin:plague": {
+   "name": "白印 疫",
+   "type": "physical",
+   "from": "stat"
+  },
+  "qiyin:judgment": {
+   "name": "殉印 判决（攻击时、被打时）",
+   "type": "physical",
+   "from": "stat"
+  },
+  "qiyin:star": {
+   "name": "震印 落星",
+   "type": "main",
+   "from": "hit"
+  },
+  "qiyin:overflow": {
+   "name": "七印 击倒溢出",
+   "type": "main",
+   "from": "hit"
+  },
+  "qiyin:execute": {
+   "name": "灰镰 处决",
+   "type": "true",
+   "from": "true",
+   "why": "直接处决普通敌人，本来就是扣掉剩下的全部生命"
+  },
+  "breaker:shield_bonus": {
+   "name": "穿云弩 附伤",
+   "type": "main",
+   "from": "stat"
+  },
+  "breaker:frostbite": {
+   "name": "燃霜 冻伤",
+   "type": "magical",
+   "from": "hit"
+  },
+  "breaker:fixed": {
+   "name": "飞蝗暗镖、轰雷溅射",
+   "type": "physical",
+   "from": "hit"
+  },
+  "weapon:splash": {
+   "name": "武器溅射",
+   "type": "main",
+   "from": "hit"
+  },
+  "element:burn": {
+   "name": "灼烧、寄生等元素跳伤",
+   "type": "magical",
+   "from": "hit"
+  },
+  "element:space_erosion": {
+   "name": "空蚀",
+   "type": "magical",
+   "from": "hit"
+  },
+  "orb:bonus": {
+   "name": "宝珠 焚雷、影猎附伤",
+   "type": "magical",
+   "from": "hit"
+  },
+  "race:poison": {
+   "name": "人族 毒鸡汤",
+   "type": "main",
+   "from": "hit"
+  },
+  "race:echo": {
+   "name": "种族 残响",
+   "type": "main",
+   "from": "hit"
+  },
+  "reflect": {
+   "name": "反弹、反伤",
+   "type": "physical",
+   "from": "hit"
+  },
+  "alien:mirror": {
+   "name": "异化 镜伤",
+   "type": "physical",
+   "from": "hit"
+  },
+  "alien:corrosion": {
+   "name": "异化 腐蚀",
+   "type": "magical",
+   "from": "pct"
+  },
+  "knight:hp_pct": {
+   "name": "四骑士 战火、疫病、吞食",
+   "type": "magical",
+   "from": "pct"
+  },
+  "war:finale_bomb": {
+   "name": "烟火师 终焉轰炸",
+   "type": "physical",
+   "from": "pct"
+  },
+  "plague:gland": {
+   "name": "疫囊者 毒",
+   "type": "magical",
+   "from": "pct"
+  }
+ }
+}

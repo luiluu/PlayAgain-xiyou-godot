@@ -415,8 +415,17 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 	var vars: Array = options.get("vars", [])
 	var spec: Dictionary = elements_data().skills.get(str(int(item.id)), {})
 	var cache: Dictionary = a.passive_cache()
+	var ctx_save = _context_save(options)
+	var kinds_on := XTianqiResist.kinds_on(ctx_save)  # T889（D511）：伤害只分物理、魔法、真实
 	var mode := item_mode(item)
 	var kind := str(options.get("kind", spec.get("kind", "normal")))
+	var was_fixed := kinds_on and kind in ["fixed", "percent"]
+	if kinds_on and not options.has("kind"):
+		kind = XTianqiResist.kind_of(item, kind, ctx_save)
+		var tp := XTianqiResist.type_of(item, ctx_save)
+		if tp in ["physical", "magical", "mixed"]:
+			mode = tp
+	was_fixed = was_fixed and kind == "normal"
 	var skill_pass: Dictionary = cache.get("skillPass", {}).get(int(item.id), {})
 	var final_add := float(cache.get("globalHarmRi", 0.0))
 	var critical_add := float(cache.get("critHarmRi", 0.0))
@@ -437,7 +446,6 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 		for t in (parsed if parsed is Array else []):
 			normal_add += float(cache.get("skillTypeDvup", {}).get(str(t), 0.0))
 
-	var ctx_save = _context_save(options)
 	var ctx_tq := ctx_save != null and XTianqi.active(ctx_save)
 	var tq_deck := ctx_save != null and XTianqiElements.deck_on(ctx_save)
 	var dmg_type := int(item.damage.type)
@@ -516,7 +524,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 		weights = _mixed_weights(item, a, b, vars)
 	var res_logic = options.get("tianqi_logic", XAlienBattle.active_logic()) if ctx_tq else null
 	var res_base := XTianqiResist.base_of(XTianqiResist.current_floor(res_logic, ctx_save)) if ctx_tq and XTianqiResist.on(ctx_save) else 0.0  # T889：＞0＝启封新公式
-	var foe_out: Array = XTianqiResist.foe_out(res_logic, a, b) if res_base > 0.0 else [1.0, 1.0]
+	var foe_out: Array = (XTianqiResist.fixed_out(res_logic, a, b) if was_fixed else XTianqiResist.foe_out(res_logic, a, b)) if res_base > 0.0 else [1.0, 1.0]
 	var pass_att := pass_attack(item, a, ctx_save, true) if res_base <= 0.0 else []  # T533：旧公式里卡公式招按主属性算通过率（空＝照旧物攻／魔攻）；新公式不看攻击方，整段不进
 	var defense := _calc_defense(a, b, mode, kind, weights, frame, float(frame.physicalDefenseRate), float(frame.magicalDefenseRate), pass_att, res_base, foe_out)
 
@@ -574,6 +582,8 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 	var physical := mode == "physical" if options.has("mode") else is_physical(item)
 	var magical := mode == "magical" if options.has("mode") else is_magical(item)
 	var incoming := _calc_incoming(b, physical, magical, kind, frame, int(item.get("hitType", 0)) == 0 and not options.has("mode"), ctx_save, true)  # T534：必中招（没传 mode）
+	if kinds_on and kind != "true" and int(item.get("hitType", 0)) == 0 and not options.has("mode"):  # T889（D511）：必中只是躲不掉，承伤率按归的类型取，混合招按两份占比；接替 T534 的「两项取低」（T534 开关只在归类关着时起作用）
+		incoming = weights[0] * _calc_incoming(b, true, false, kind, frame) + weights[1] * _calc_incoming(b, false, true, kind, frame)
 	var guard := 1.0 if kind == "true" else (1.0 / (2.0 * b.grd) if b.is_guard() else 1.0)
 	var growth := maxf(0.0, frame.growthMultiplier) * XZhenqi.damage_mult(a, b, options)
 	var tianqi := XTianqiCombat.damage_mult(a, b) if ctx_tq else 1.0  # 天启篇档位出伤／承伤、弱者协力、助力位光环（独立乘区，只乘一次；原版档恒 1）

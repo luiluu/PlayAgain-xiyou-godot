@@ -144,6 +144,7 @@ static func build(id: int, base: Dictionary) -> Dictionary:
 	if sp.has("hit_type"):
 		r.hitType = int(sp.hit_type)
 		note = XTianqiSkills.sync_hit_type_header(note, int(r.hitType), false)
+	note = XTianqiResist.sync_type_header(note, r)  # T889（D511）
 	r.note = note
 	r.meta = XTianqiSkills.parse_meta(note)
 	if sp.has("damage") or sp.has("heal"):

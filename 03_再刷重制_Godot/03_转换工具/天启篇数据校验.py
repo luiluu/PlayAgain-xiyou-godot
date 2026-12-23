@@ -7309,6 +7309,45 @@ def check_placeholders(_args) -> bool:
     return _run_table('actor_names.json', lambda t: placeholder_rules(
         t, _load_opt('actor_notes.json') or {}, _load_opt('base_line.json') or {}, _load_opt('six_dim.json') or {}))
 # 每张表一个检查函数：(名字, 函数(args) -> 是否通过)。词条表那张单加 affix_table 时往这里登记。
+def resist_base_rules(table: dict) -> list:
+    """resist_base.json（T889 启封防御公式只看抗性，XTianqiResist 读）：36 层都有、整数、随层不降；地图、场次、等级换层的层号都在 1～36。"""
+    bad, check = _checker()
+    base, std = table.get('base', {}), table.get('std_resist', {})
+    want = [str(f) for f in range(1, 37)]
+    for name, row in (('base', base), ('std_resist', std)):
+        check('%s 是 1～36 层各一个正整数' % name, sorted(row) == sorted(want) and all(_is_int(v) and v > 0 for v in row.values()), sorted(set(want) ^ set(row)))
+    if sorted(base) == sorted(want):
+        drop = [f for f in range(2, 37) if base[str(f)] < base[str(f - 1)]]
+        check('base 随层不降', not drop, drop)
+    ok = lambda v: _is_int(v) and 1 <= v <= 36
+    for k in ('maps', 'horsemen', 'seals'):
+        wrong = {a: b for a, b in table.get(k, {}).items() if not ok(b)}
+        check('%s 有值且层号在 1～36' % k, table.get(k) and not wrong, wrong)
+    check('horsemen 三种场次齐', sorted(table.get('horsemen', {})) == ['body', 'shadow', 'survival'], sorted(table.get('horsemen', {})))
+    check('seals 七印齐', sorted(table.get('seals', {})) == ['bai', 'hei', 'hong', 'hui', 'mo', 'xun', 'zhen'], sorted(table.get('seals', {})))
+    wrong = {a: b for a, b in table.get('troops', {}).items() if not (ok(b) or (isinstance(b, dict) and list(b) == ['actor'] and _is_int(b['actor'])))}
+    check('troops 写层号或 {actor: 角色号}', not wrong, wrong)
+    cap = table.get('level_cap', [])
+    check('level_cap 是 [层, 等级] 且两列都递增、收在 36 层', cap and all(len(r) == 2 and ok(r[0]) and _is_int(r[1]) for r in cap)
+          and all(x[0] < y[0] and x[1] < y[1] for x, y in zip(cap, cap[1:])) and cap[-1][0] == 36, cap[-1:])
+    return bad
+
+
+def damage_kinds_rules(table: dict) -> list:
+    """damage_kinds.json（T889、D511，XTianqiResist.type_of／mech_rate 读）：类型只有物理、魔法、真实；真实的每条要写理由，招不超过 3 个。"""
+    bad, check = _checker()
+    skills, mechs = table.get('skills', {}), table.get('mechs', {})
+    for sid, r in skills.items():
+        check('skills/%s 类型是 physical／magical／mixed／true，写了 name、why' % sid, sid.isdigit() and r.get('type') in ('physical', 'magical', 'mixed', 'true') and r.get('name') and r.get('why'), r)
+    true_skills = [k for k, r in skills.items() if r.get('type') == 'true']
+    check('真实伤害的招不超过 3 个', len(true_skills) <= 3, true_skills)
+    check('keep 只写技能号、不和 skills 重复', all(k.isdigit() and v and k not in skills for k, v in table.get('keep', {}).items()), table.get('keep'))
+    for k, r in mechs.items():
+        check('mechs/%s 的 type、from、name' % k, r.get('type') in ('physical', 'magical', 'main', 'true') and r.get('from') in ('hit', 'stat', 'pct', 'true') and r.get('name'), r)
+        check('mechs/%s 真实的 type 和 from 要一起写并写 why' % k, (r.get('type') == 'true') == (r.get('from') == 'true') and (r.get('type') != 'true' or r.get('why')), r)
+    return bad
+
+
 CHECKS = [
     ('jinran', check_jinran),
     ('balance_table', lambda args: check_balance_table(args.params)),
@@ -7333,6 +7372,8 @@ CHECKS = [
     ('permanent_timed', check_permanent_timed),
     ('skill_overrides', lambda _args: _run_table('skill_overrides.json', skill_overrides_rules)),
     ('enemy_line', lambda _args: _run_table('enemy_line.json', enemy_line_rules)),
+    ('resist_base', lambda _args: _run_table('resist_base.json', resist_base_rules)),
+    ('damage_kinds', lambda _args: _run_table('damage_kinds.json', damage_kinds_rules)),
     ('elements_table', check_elements_table),
     ('enemy_nature', check_enemy_nature),
     ('actor_nature', check_actor_nature),

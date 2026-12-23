@@ -125,6 +125,53 @@ class AffixSlotRules(unittest.TestCase):
         self.bad('true_rest')
 
 
+class ResistRules(unittest.TestCase):
+    """T889 启封防御公式基准表、结算归类表"""
+
+    def setUp(self):
+        self.b, self.k = (json.loads((chk.DATA_DIR / n).read_text(encoding='utf-8')) for n in ('resist_base.json', 'damage_kinds.json'))
+
+    def bad(self, text):
+        out = chk.resist_base_rules(self.b) + chk.damage_kinds_rules(self.k)
+        self.assertTrue(any(text in x for x in out), out)
+
+    def test_ok(self):
+        self.assertEqual(chk.resist_base_rules(self.b) + chk.damage_kinds_rules(self.k), [])
+
+    def test_missing_floor(self):
+        del self.b['base']['17']
+        self.bad('1～36 层各一个正整数')
+
+    def test_not_int(self):
+        self.b['std_resist']['3'] = 450.5
+        self.bad('std_resist 是')
+
+    def test_drop(self):
+        self.b['base']['20'] = 1
+        self.bad('base 随层不降')
+
+    def test_map_floor(self):
+        self.b['maps']['69'] = 40
+        self.bad('maps')
+
+    def test_level_cap(self):
+        self.b['level_cap'][3] = [1, 5]
+        self.bad('level_cap')
+
+    def test_kind_type(self):
+        self.k['skills']['7327']['type'] = 'fixed'
+        self.bad('skills/7327')
+
+    def test_too_many_true(self):
+        for s in ('5135', '5136', '5137'):
+            self.k['skills'][s]['type'] = 'true'
+        self.bad('不超过 3 个')
+
+    def test_true_needs_why(self):
+        del self.k['mechs']['state:106']['why']
+        self.bad('mechs/state:106')
+
+
 class SkillLevelRules(unittest.TestCase):
     """T873 技能等级词条"""
 

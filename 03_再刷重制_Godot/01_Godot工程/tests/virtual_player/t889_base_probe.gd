@@ -11,6 +11,7 @@ func _ready() -> void:
 	for x in OS.get_cmdline_user_args():
 		if x.begins_with("--tap-out="):
 			_tap_out = x.substr(10)
+	XTianqiResist.ON = false  # 量的是旧公式下的有效攻击
 	XDamage.pass_tap = _on_tap
 	super._ready()
 
