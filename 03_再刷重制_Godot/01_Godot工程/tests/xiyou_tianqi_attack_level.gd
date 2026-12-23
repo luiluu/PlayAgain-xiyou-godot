@@ -83,6 +83,8 @@ func _low() -> void:
 func _aoe() -> void:
 	var a := _actor(162)
 	_check("aoe.dawn_half", is_equal_approx(L.level_mult(a, {"id": 1, "scope": 2, "_rw_draw_sword": true}, 10), 1.225))
+	_check("aoe.own_group_found", L._own_attack(3222) and L._own_attack(1199) and not L._own_attack(636))
+	_check("aoe.others_half", is_equal_approx(L.level_mult(a, {"id": 554, "scope": 2}, 10), 1.225) and is_equal_approx(L.level_mult(a, {"id": 3222, "scope": 2}, 10), 1.45))
 	_check("aoe.dawn_over_book", is_equal_approx(L.level_mult(a, {"id": 3930, "scope": 2, "_rw_draw_sword": true, "_t863_dawn": true}, 10), 1.225))
 
 
@@ -134,6 +136,23 @@ func _magic() -> void:
 	var sk := a.attack_skill()
 	_check("magic.turned", a.mat > a.atk and sk.has(L.MAG_KEY) and XDamage.item_mode(sk) == "magical" and int(sk.hitType) == 2 and a.is_attack(sk), [a.atk, a.mat])
 	var e := L.main_element(a)
+	var t0 := Time.get_ticks_usec()
+	for i in 200:
+		a.attack_skill()
+	var cost := (Time.get_ticks_usec() - t0) / 200.0
+	t0 = Time.get_ticks_usec()
+	for i in 200:
+		var _m: bool = a.mat > a.atk
+	print("ATTACK_SKILL_US on=%.1f params=%.1f" % [cost, (Time.get_ticks_usec() - t0) / 200.0])
+	var want := 2 if e != 2 else 3
+	var ids_was: Array = a.skill_ids.duplicate()
+	for sid in range(3, 3000).filter(func(i):
+			var r := XDB.rec("Skills", i)
+			return not r.is_empty() and int(r.get("damage", {}).get("type", 0)) == 1 and int(r.damage.get("elementId", 0)) == want).slice(0, 12):
+		a.learn_skill(sid)
+	_check("magic.element_follows_skills", L.main_element(a) == want, [e, L.main_element(a)])
+	a.skill_ids.assign(ids_was)
+	_check("magic.element_back", L.main_element(a) == e, L.main_element(a))
 	_check("magic.element", e > 1 and int(sk.damage.elementId) == e and XDamage.action_elements(sk, a) == [XTianqiElements.map_element_id(e, s)], [e, XDamage.action_elements(sk, a)])
 	_check("magic.value_is_mat", XDamage.pass_attack(sk, a) == [a.mat, a.mat], XDamage.pass_attack(sk, a))
 	_check("magic.record_untouched", not XDB.rec("Skills", 1).has(L.MAG_KEY) and int(XDB.rec("Skills", 1).damage.elementId) == -1)

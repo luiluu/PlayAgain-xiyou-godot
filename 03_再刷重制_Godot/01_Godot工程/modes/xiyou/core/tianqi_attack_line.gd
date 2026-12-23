@@ -426,10 +426,17 @@ static func typed(a, skill: Dictionary) -> Dictionary:
 	return copy
 
 
+static var _elem := {}  # 角色号 → [会的技能号那一套, 主系别]；每次取普攻都要问，重数一遍技能表约 2 ms
+
+
 ## 本人主系别：表里写了 element 认它；没写＝会的伤害招里最多的那一系，一样多取后学的；一招有系的都没有＝0（无属性）
 static func main_element(a) -> int:
 	if _row(a).has("element"):
 		return int(_row(a).element)
+	var key: Array = [a.actor_id, XActor._skills_epoch, XState.current.get_instance_id() if XState.current != null else 0, a._ids_held().duplicate()]
+	var kept = _elem.get(a.actor_id)
+	if kept is Array and kept[0] == key:
+		return kept[1]
 	var n := {}
 	var best := 0
 	for s in a.skills():
@@ -441,6 +448,7 @@ static func main_element(a) -> int:
 		n[e] = int(n.get(e, 0)) + 1
 		if best == 0 or int(n[e]) >= int(n[best]):
 			best = e
+	_elem[a.actor_id] = [key, best]
 	return best
 
 
