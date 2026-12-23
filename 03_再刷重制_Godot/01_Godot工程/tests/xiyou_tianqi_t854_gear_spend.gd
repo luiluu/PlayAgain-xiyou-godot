@@ -5,8 +5,8 @@ extends Node
 
 const G := preload("res://modes/xiyou/core/gear_spend.gd")
 const J := preload("res://modes/xiyou/core/tianqi_jinran.gd")
-const PLAIN_RECIPE := 115    # 兑换大厅图 132 卖它的图纸，吃三件同底子的防具
-const UI_RECIPE := 5         # 打造列表里看得见的配方（T868 起启封把灵兽栏产物的配方藏了，115 不在列表里）
+const PLAIN_RECIPE := 115    # 吃三件同底子的防具（产物是灵兽，T868 起启封不卖图纸；这里只借它测扣材料）
+const UI_RECIPE := 5         # 图 18 卖它的图纸，打造列表里看得见（115 已藏）
 const BENMING_RECIPE := 143  # 三合一，材料是 29 号的本命底本
 const BENMING_ACTOR := 29
 const TRADE_WEAPON := 1107   # 图 111：范海辛要三把
@@ -192,6 +192,7 @@ func _reach() -> void:
 				if goods.is_empty():
 					continue
 				goods = XTianqiWeaponRework.shop_goods(s, XTianqiTrumpet.shop_goods(s, XTianqiSect.shop_goods(s, m, int(e.id), XTianqiTrim.shop_goods(s, m, int(e.id), goods))))
+				goods = XTianqiSlotSwap.shop_goods(s, goods)
 				for g in goods:
 					if int(g[0]) == 0:
 						sold.get_or_add(int(g[1]), {})[m] = true
@@ -221,7 +222,7 @@ func _reach() -> void:
 		all.merge(open[m])
 	print("T854_REACH=", JSON.stringify({"gear_recipes": gear_n, "benming_recipes": ben.size(), "benming_taught": ben_open, "sold_in_qifeng": all.size(), "per_map": per}))
 	_check("benming_recipes_never_taught", ben.size() > 0 and ben_open.is_empty(), [ben, ben_open])
-	_check("plain_recipe_sold_in_hall", open.get(132, {}).has(PLAIN_RECIPE), per)
+	_check("ui_recipe_sold", open.get(18, {}).has(UI_RECIPE) and not open.has(132), per)  # 132 的灵兽图纸 T868 起不卖
 
 
 # ---- 配方 ----

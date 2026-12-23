@@ -164,6 +164,8 @@ static func drops(s: XState, enemy: Dictionary, rate_base := -1.0) -> Array:
 		var kind := int(d.kind)
 		if not TYPES.has(kind) or float(d.denominator) <= 0:
 			continue
+		if kind == 1 and s != null and (XTianqiSlotSwap.dead_book(s, int(d.dataId)) or XTianqiWeaponRework.blocks_item(s, int(d.dataId))):
+			continue  # T868：天启篇不掉的灵兽、专武图纸，预览和图鉴也不列（同实战 drop_chances）
 		var item := XDB.rec(TABLES[kind], int(d.dataId))
 		var rate := minf(XPower.js_round((1.0 / float(d.denominator)) * base * (xm if XXmasRewards.row_rolls(float(d.denominator)) else 1.0) * 100000.0) / 1000.0, 100.0)
 		var fails := 0

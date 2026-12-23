@@ -801,6 +801,8 @@ func item_gain_blocked(id: int) -> bool:
 		return true
 	if XTianqiWeaponRework.blocks_item(self, id):  # T771 启封撤专武：专武图纸、碎片得不到
 		return true
+	if XTianqiSlotSwap.dead_book(self, id):  # T868：只教被藏配方的灵兽图纸得不到
+		return true
 	return XTianqiPetHide.blocks_item(id)  # 天启篇隐藏宠物：捕获道具、魔兽要诀、宠物口粮得不到
 
 
