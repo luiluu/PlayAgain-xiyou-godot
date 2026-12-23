@@ -190,7 +190,7 @@ static func split(a: Dictionary, b: Dictionary, n_turns: int) -> Dictionary:
 				skills[str(x[2])] = true
 		direct += d
 		per[int(x[0])] += d
-	return {"direct": direct / float(n_turns), "per_turn": per, "read_hp": read_hp / float(n_turns), "read_hp_skills": skills.keys(), "dot": float(a.dot) / float(n_turns), "kills": a.get("kills", 0), "ok": ok, "diverge": diverge, "n_rows": [a.rows.size(), b.rows.size()]}
+	return {"direct": direct / float(n_turns), "per_turn": per, "read_hp": read_hp / float(n_turns), "read_hp_skills": skills.keys(), "dot": float(a.dot) / float(n_turns), "kills": [a.get("kills", 0), b.get("kills", 0)], "dot2": float(b.dot) / float(n_turns), "ok": ok, "diverge": diverge, "n_rows": [a.rows.size(), b.rows.size()]}
 
 
 # ---------------- 标准靶 ----------------
@@ -345,6 +345,7 @@ static func _fill(foe: Array) -> void:
 	for e in foe:
 		if e.is_alive():
 			e.hp = e.mhp
+			e.immortal = true   # 靶子不倒：按生命百分比的持续伤害一回合能打掉九成多，两遍一边倒一边没倒，后面的出手就分叉了。行动序列收尾会清掉，所以每次补满都重挂
 
 
 static func _lost(foe: Array) -> float:
