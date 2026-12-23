@@ -14,7 +14,7 @@ func _run() -> void:
 	_events()
 	_battle_cases()
 	_xiyou()
-	print("TEST_RESULT %d/%d" % [passed, total])
+	print("TEST_RESULT=" + JSON.stringify({"name": "xiyou_t849_feitian", "passed": passed, "total": total}))
 	get_tree().quit(0 if passed == total else 1)
 
 
