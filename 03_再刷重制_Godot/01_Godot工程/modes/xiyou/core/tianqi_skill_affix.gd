@@ -9,7 +9,7 @@ extends RefCounted
 ## - 掷人：固定 5 个位置（出战 4＋助力位 1）各 20%；空着的由其他已入队的人随机补，补不上的那份改掷同层别的特效。
 ## - 掷招：这个人全部可学的主动招加普攻，没学会的也占位（防止低级角色站助力位缩小招池）；掷到没学会的照给，学会后生效。
 ##   主力招（爆发、大招、普攻、治疗、复活）权重 3，其余 1。被动、追加招、不涨级的招（渡鸦 10127 起）、等级从来源招读的（宿傩）不进池。
-## - 队伍认「上一场打完时」的快照，存在 flags.tianqi.skill_affix；只有打赢首领战或能掉三阶装备的战斗才更新（防止去一层打小怪换重铸结果）。
+## - 队伍认「上一场打完时」的快照，存在 flags.tianqi.skill_affix；只有能掉三阶装备的层，或自己掉三阶装备的首领，打赢才更新（防止去低层打小怪、打首领换重铸结果）。
 ##   正在打的这一场够格时，它自己的掉落按场上的队伍掷。
 ## - 等级：实际等级＝练的＋身上点到这招的条数，最多 13；穿在别人身上、借来的招不算，内部结算的追加招留给 S4。
 
@@ -186,12 +186,23 @@ static func fill(d: Dictionary) -> void:
 			d[k] = []
 
 
-## 这一场打赢了更不更新名单：首领战，或这一层的通用装备够得到三阶
+## 这一场打赢了更不更新名单：这一层的通用装备够得到三阶，或者这场首领自己掉三阶以上装备。
+## 低层首领不算，不然几秒重打一次就能换重铸结果；低层小怪身上零星的高阶稀有件也不算
 static func counts(logic) -> bool:
-	if logic.enemies.any(func(e): return not e.hidden and XEnemy.boss_id(int(e.enemy_id))) or XZhenqi.GUARDIANS.has(int(logic.troop_id)):
-		return true
 	var f := XDungeon.boss_floor(int(logic.state.map_id))
-	return f > 0 and T.tier_of_level(XTianqiDrop.level_of(f)) >= int(T.affix(KEY).get("min_tier", 3))
+	if f > 0 and T.tier_of_level(XTianqiDrop.level_of(f)) >= _min_tier():
+		return true
+	return logic.enemies.any(func(e): return not e.hidden and XEnemy.boss_id(int(e.enemy_id)) and _boss_gear(logic, e))
+
+
+static func _min_tier() -> int:
+	return int(T.affix(KEY).get("min_tier", 3))
+
+
+## 这只首领自己的掉落（怪物表里现在真会掉的行，加按敌群挂的）有没有三阶以上装备
+static func _boss_gear(logic, e) -> bool:
+	return (logic.drop_chances(e) + XTianqiDrop.troop_rows(logic.state, int(e.enemy_id))).any(func(r):
+		return int(r.kind) >= 2 and float(r.chance) > 0.0 and XTianqiAffixRoll.tier_of(XGear.template("weapon" if int(r.kind) == 2 else "armor", int(r.id))) >= _min_tier())
 
 
 ## XBattleLogic.grant（打赢、发奖之前）调

@@ -1,7 +1,7 @@
 extends Node
 ## T873 技能等级词条（XTianqiSkillAffix）：掷、叠、随机重铸，总开关默认关。
 ## 一、招池常驻检查：每个角色都有招可掷，不涨级、借源、单独追加的招不进；二、掷人各 20%、主力三倍，缩队伍不改几率；
-## 三、携带率与层几率，防具和低阶不变；四、队伍快照只在够格的胜仗更新、进存档；五、重铸只在本类换、不会洗出原样、计价；
+## 三、携带率与层几率，防具和低阶不变；四、队伍快照只在够格的胜仗更新（低层首领不算）、进存档；五、重铸只在本类换、不会洗出原样、计价；
 ## 六、一件最多一条（掷、补条、吸取、重铸）；七、等级叠加、13 封顶、换人穿不算、宿傩、饿狼、异化、共用追加；八、文字；九、关着和西游档不动。
 
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
@@ -246,7 +246,16 @@ func _map_of(floor_no: int) -> int:
 	return 0
 
 
-## 快照：低层小怪、打输逃跑不更新，高层胜仗才更新；读档后换队伍再洗结果不变
+## 怪物表里这只怪的装备最高几阶（只看表，给上面挑样本用）
+func _boss_tier(id: int) -> int:
+	var best := 0
+	for d in XDB.rec("Enemies", id).get("dropItems", []):
+		if int(d.kind) >= 2 and float(d.denominator) == 1.0:
+			best = maxi(best, XTianqiAffixRoll.tier_of(XGear.template("weapon" if int(d.kind) == 2 else "armor", int(d.dataId))))
+	return best
+
+
+## 快照：低层小怪和首领、打输逃跑不更新，高层胜仗才更新；读档后换队伍再洗结果不变
 func _snapshot() -> void:
 	var s := _state(LINEUP)
 	XTianqiSkillAffix.roster(s)
@@ -272,10 +281,32 @@ func _snapshot() -> void:
 	XAlienBattle._logic_ref = null
 	var now = XTianqiSave.peek(s, "skill_affix")
 	_check("high_win_updates", now.roster == [66, 12] and (now.bench as Array).size() == 5, now)
-	# 首领战：哪一层都算
-	var lg4 := _battle(s, 2, low)
-	lg4.troop_id = int(XZhenqi.GUARDIANS.keys()[0])
-	_check("guardian_counted", XTianqiSkillAffix.counts(lg4))
+	# 首领战：低层守层者、低层首领不算；高层照算；低层首领自己掉三阶以上装备的照旧算
+	var lg4 := _battle(s, 4, low)
+	_check("low_guardian_not_counted", int(XZhenqi.GUARDIANS.get(4, 0)) == 1 and not XTianqiSkillAffix.counts(lg4))
+	lg4.grant({"exp": 0, "gold": 0, "drops": []})
+	lg4.end_battle(0)
+	XAlienBattle._logic_ref = null
+	_check("low_guardian_keeps", XTianqiSave.peek(s, "skill_affix").roster == now.roster)
+	var plain := 0  # 首领，但自己不掉三阶以上装备
+	var rich := 0
+	for t in XDB.table("Troops"):
+		if not t is Dictionary or (plain > 0 and rich > 0):
+			continue
+		var es: Array = t.get("members", [])
+		if es.size() != 1 or not XEnemy.boss_id(int(es[0].enemyId)):
+			continue
+		if _boss_tier(int(es[0].enemyId)) >= 3:
+			rich = rich if rich > 0 else int(t.id)
+		elif plain == 0 and int(t.id) != 4:
+			plain = int(t.id)
+	_check("boss_samples", plain > 0 and rich > 0, [plain, rich])
+	_check("low_boss_not_counted", not XTianqiSkillAffix.counts(_battle(s, plain, low)), plain)
+	_check("high_boss_counted", XTianqiSkillAffix.counts(_battle(s, plain, high)), plain)
+	_check("low_rich_boss_counted", XTianqiSkillAffix.counts(_battle(s, rich, low)), rich)
+	var edge := range(1, 34).filter(func(f): return T.tier_of_level(XTianqiDrop.level_of(f)) >= 3)
+	var fm := func(f): return XTianqiSkillAffix.counts(_battle(s, plain, _map_of(f)))
+	_check("floor_edge", not fm.call(int(edge[0]) - 1) and fm.call(int(edge[0])), edge[0])
 	XAlienBattle._logic_ref = null
 	# 存 → 读 → 换队伍再洗：结果一样；老档没有这一节照读
 	s.map_id = 4
