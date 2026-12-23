@@ -801,6 +801,8 @@ func item_gain_blocked(id: int) -> bool:
 		return true
 	if XTianqiWeaponRework.blocks_item(self, id):  # T771 启封撤专武：专武图纸、碎片得不到
 		return true
+	if XTianqiSlotSwap.dead_book(self, id):  # T868：只教被藏配方的灵兽图纸得不到
+		return true
 	return XTianqiPetHide.blocks_item(id)  # 天启篇隐藏宠物：捕获道具、魔兽要诀、宠物口粮得不到
 
 
@@ -967,6 +969,8 @@ func to_dict() -> Dictionary:
 			var m := XSkillMastery.to_save(x2)
 			a[str(id)]["masteryLevels"] = m[0]
 			a[str(id)]["masteryUses"] = m[1]
+		if not x2.mastery_group.is_empty():  # 天启篇招式归并（T869）；没用过就不写
+			a[str(id)]["masteryGroups"] = XTianqiSkillLevel.to_save(x2)
 		# A removed-death result can leave a native battler alive at zero HP.
 		# Persist only this exceptional state; legacy saves retain their HP fallback.
 		if x2.resource_death_blocked:
@@ -1053,6 +1057,8 @@ static func from_dict(d: Dictionary) -> XState:
 		for k in row.get("cooldowns", {}):
 			x2.cooldowns[int(k)] = float(row.cooldowns[k])
 		XSkillMastery.from_save(x2, row.get("masteryLevels", {}), row.get("masteryUses", {}))
+		if row.has("masteryGroups"):
+			XTianqiSkillLevel.from_save(x2, row.masteryGroups)
 		s.actors[int(id_s)] = x2
 	s.party.assign(d.party.map(func(v): return int(v)))
 	# 旧档没有出战栏位：按队伍前 5 人（toInitializeBattleMembers）

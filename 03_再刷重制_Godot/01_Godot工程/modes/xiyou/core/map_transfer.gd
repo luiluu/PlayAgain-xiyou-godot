@@ -164,17 +164,20 @@ static func drops(s: XState, enemy: Dictionary, rate_base := -1.0) -> Array:
 		var kind := int(d.kind)
 		if not TYPES.has(kind) or float(d.denominator) <= 0:
 			continue
-		var item := XDB.rec(TABLES[kind], int(d.dataId))
+		var show_id := XTianqiSlotSwap.drop_item(s, int(enemy.get("id", -1)), int(d.dataId)) if kind == 1 else int(d.dataId)
+		if kind == 1 and s != null and (XTianqiSlotSwap.dead_book(s, show_id) or XTianqiWeaponRework.blocks_item(s, show_id)):
+			continue  # T868：天启篇不掉的灵兽、专武图纸，预览和图鉴也不列（同实战 drop_chances）
+		var item := XDB.rec(TABLES[kind], show_id)
 		var rate := minf(XPower.js_round((1.0 / float(d.denominator)) * base * (xm if XXmasRewards.row_rolls(float(d.denominator)) else 1.0) * 100000.0) / 1000.0, 100.0)
 		var fails := 0
 		if tq_sig:  # 天启篇招牌掉落：面板概率（递增概率的长期平均）、连着没出几次；交给通用掉落的行不列
-			if not XTianqiDrop.row_open(s, kind, int(d.dataId), 1.0 / float(d.denominator)):
+			if not XTianqiDrop.row_open(s, kind, int(d.dataId), 1.0 / float(d.denominator), false, int(enemy.get("id", -1))):
 				continue
 			rate = minf(XPower.js_round(XTianqiDrop.row_chance(s, kind, int(d.dataId), 1.0 / float(d.denominator), int(enemy.get("id", -1)), tq_mults, tq_half) * 100000.0) / 1000.0, 100.0)
 			if float(d.denominator) <= 1.0 and XTianqiDrop.sure_medal(kind, int(d.dataId), int(enemy.get("id", -1))):
 				rate = 100.0  # T395：必掉的奖碑等，掉率加成为负时也显示 100%（实战 roll_signature 照给）
 			fails = XTianqiDrop.signature_fails(s, "%d:%d:%d" % [int(enemy.get("id", 0)), kind, int(d.dataId)])
-		out.append({"type": TYPES[kind], "kind": kind, "id": int(d.dataId), "rate": rate, "item": item, "order": out.size(), "fails": fails})
+		out.append({"type": TYPES[kind], "kind": kind, "id": show_id, "rate": rate, "item": item, "order": out.size(), "fails": fails})
 	for r in XTianqiDrop.troop_rows(s, int(enemy.get("id", -1))):  # T834：按敌群每场掷一次的绝世、神话收藏、极光剑一
 		out.append({"type": TYPES[r.kind], "kind": r.kind, "id": r.id, "rate": XPower.js_round(float(r.chance) * 100000.0) / 1000.0, "item": XDB.rec(TABLES[r.kind], r.id), "order": out.size(), "fails": r.fails})
 	out.sort_custom(func(a, b):

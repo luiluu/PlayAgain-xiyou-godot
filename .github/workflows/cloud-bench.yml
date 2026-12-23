@@ -1,0 +1,113 @@
+# 云端量数（T875）：长量数分片放到 GitHub Actions 上跑。用法见 03_再刷重制_Godot/07_开发环境/云端测试.md「云端量数」。
+# 触发：云端量数.py 推 ci-bench/<名>（任务表在该提交的 .ci-bench/job.json），或在这种分支上手动 Run workflow。
+# 只读权限、不用密钥；附件只有编号和数字，保留 1 天，脚本收完就删。
+name: 云端量数
+run-name: ${{ github.event.head_commit.message || github.ref_name }}
+
+on:
+  push:
+    branches: ['ci-bench/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloud-bench-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TOOL: 03_再刷重制_Godot/07_开发环境/云端量数.py
+  CLOUD: 03_再刷重制_Godot/07_开发环境/云端选测.py
+  PROJECT: 03_再刷重制_Godot/01_Godot工程
+  GENERATED: 03_再刷重制_Godot/01_Godot工程/modes/xiyou/generated
+
+jobs:
+  # 解开产物、导入一次，存进 Actions 缓存，各片直接取（同 godot-tests.yml）
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      parallel: ${{ steps.plan.outputs.parallel }}
+      ws_key: ${{ steps.key.outputs.ws_key }}
+      godot_key: ${{ steps.key.outputs.godot_key }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: plan
+        run: python3 "$TOOL" plan
+      - id: key
+        env:
+          GEN: ${{ steps.plan.outputs.generated_commit }}
+        run: |
+          echo "godot_key=godot-v2-${{ hashFiles('03_再刷重制_Godot/07_开发环境/环境登记.json') }}" >> "$GITHUB_OUTPUT"
+          echo "ws_key=ws-v1-${GEN}-${{ hashFiles('03_再刷重制_Godot/01_Godot工程/**', '03_再刷重制_Godot/07_开发环境/环境登记.json') }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/xiyou-godot
+          key: ${{ steps.key.outputs.godot_key }}
+      - id: godot
+        run: python3 "$CLOUD" godot
+      - id: ws
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ env.PROJECT }}/.godot
+            ${{ env.GENERATED }}
+          key: ${{ steps.key.outputs.ws_key }}
+          restore-keys: |
+            ws-v1-${{ steps.plan.outputs.generated_commit }}-
+            ws-v1-
+      - if: steps.ws.outputs.cache-hit != 'true'
+        run: python3 "$CLOUD" fetch --ref "${{ steps.plan.outputs.generated_ref }}"
+      - if: steps.ws.outputs.cache-hit != 'true'
+        env:
+          GODOT: ${{ steps.godot.outputs.godot }}
+        run: |
+          sed -i '/^textures\/webp_compression\//d' "$PROJECT/project.godot"
+          rc=0; timeout 2100 "$GODOT" --headless --audio-driver Dummy --path "$PROJECT" --import > import.log 2>&1 || rc=$?
+          echo "import rc=$rc errors=$(grep -cE 'SCRIPT ERROR|^ERROR:' import.log || true)"
+          [ "$rc" -eq 0 ]
+      - if: steps.ws.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ env.PROJECT }}/.godot
+            ${{ env.GENERATED }}
+          key: ${{ steps.key.outputs.ws_key }}
+
+  run:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(needs.prepare.outputs.parallel) }}
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    name: s${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/xiyou-godot
+          key: ${{ needs.prepare.outputs.godot_key }}
+      - id: godot
+        run: python3 "$CLOUD" godot
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ env.PROJECT }}/.godot
+            ${{ env.GENERATED }}
+          key: ${{ needs.prepare.outputs.ws_key }}
+          fail-on-cache-miss: true
+      - env:
+          GODOT: ${{ steps.godot.outputs.godot }}
+          SHARD: ${{ matrix.shard }}
+        run: python3 "$TOOL" shard --shard "$SHARD" --godot "$GODOT" --work "$RUNNER_TEMP/bench"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: r${{ matrix.shard }}
+          path: ${{ runner.temp }}/bench/out
+          retention-days: 1
+          if-no-files-found: ignore

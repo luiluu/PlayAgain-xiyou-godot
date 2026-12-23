@@ -306,16 +306,17 @@ func end_battle_cooldowns() -> void:
 ## 技能熟练度（YEP_SkillMasteryLevels，XSkillMastery）：技能 → 等级、本级已用次数；action_mastery 是本行动付过费、待 onAllActionsEnd 计数的技能
 var mastery_levels := {}
 var mastery_uses := {}
+var mastery_group := {}  # 天启篇招式归并后的 根号 → [等级, 次数]（XTianqiSkillLevel，总开关关着时恒空）
 var action_mastery: Array[int] = []
 
 
 ## 包装后的等级（角色的渡鸦／宿傩／饿狼／异化包装，XSkillMastery.effective）；原始等级是 XSkillMastery.level
 func skillMasteryLevel(skill_id: int) -> int:
-	return XSkillMastery.effective(self, skill_id)
+	return XSkillMastery.actual(self, skill_id)
 
 ## 原版传技能对象的那几处（伤害、费用、甚尔武器库、技能窗）：异化取 min 看 O-146 o_alien_object
 func skillMasteryLevelOf(skill_id: int) -> int:
-	return XSkillMastery.effective(self, skill_id, true)
+	return XSkillMastery.actual(self, skill_id, true)
 
 
 # ---- 护盾（ShieldSystem v2.8；参数 decayRate／damageReduction 取自插件设置）----

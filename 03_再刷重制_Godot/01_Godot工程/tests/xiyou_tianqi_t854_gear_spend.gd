@@ -5,7 +5,8 @@ extends Node
 
 const G := preload("res://modes/xiyou/core/gear_spend.gd")
 const J := preload("res://modes/xiyou/core/tianqi_jinran.gd")
-const PLAIN_RECIPE := 115    # 兑换大厅图 132 卖它的图纸，吃三件同底子的防具
+const PLAIN_RECIPE := 115    # 吃三件同底子的防具（产物是灵兽，T868 起启封不卖图纸；这里只借它测扣材料）
+const UI_RECIPE := 5         # 图 18 卖它的图纸，打造列表里看得见（115 已藏）
 const BENMING_RECIPE := 143  # 三合一，材料是 29 号的本命底本
 const BENMING_ACTOR := 29
 const TRADE_WEAPON := 1107   # 图 111：范海辛要三把
@@ -191,6 +192,7 @@ func _reach() -> void:
 				if goods.is_empty():
 					continue
 				goods = XTianqiWeaponRework.shop_goods(s, XTianqiTrumpet.shop_goods(s, XTianqiSect.shop_goods(s, m, int(e.id), XTianqiTrim.shop_goods(s, m, int(e.id), goods))))
+				goods = XTianqiSlotSwap.shop_goods(s, goods)
 				for g in goods:
 					if int(g[0]) == 0:
 						sold.get_or_add(int(g[1]), {})[m] = true
@@ -220,7 +222,7 @@ func _reach() -> void:
 		all.merge(open[m])
 	print("T854_REACH=", JSON.stringify({"gear_recipes": gear_n, "benming_recipes": ben.size(), "benming_taught": ben_open, "sold_in_qifeng": all.size(), "per_map": per}))
 	_check("benming_recipes_never_taught", ben.size() > 0 and ben_open.is_empty(), [ben, ben_open])
-	_check("plain_recipe_sold_in_hall", open.get(132, {}).has(PLAIN_RECIPE), per)
+	_check("ui_recipe_sold", open.get(18, {}).has(UI_RECIPE) and not open.has(132), per)  # 132 的灵兽图纸 T868 起不卖
 
 
 # ---- 配方 ----
@@ -593,7 +595,7 @@ func _others() -> void:
 
 func _ui() -> void:
 	var s := _qf([108])
-	var r := XCrafting.recipe(PLAIN_RECIPE)
+	var r := XCrafting.recipe(UI_RECIPE)
 	_materials(s, r)
 	for i in 3:
 		_put(s, "armor", int(r.materials[0].id), "lock")
@@ -602,7 +604,7 @@ func _ui() -> void:
 	sc.cat_index = XCrafting.category_id(r)
 	sc._reset_list()
 	sc.mode = "list"
-	sc.index = sc.list.find_custom(func(q): return int(q.id) == PLAIN_RECIPE)
+	sc.index = sc.list.find_custom(func(q): return int(q.id) == UI_RECIPE)
 	var n := XToast.shown.size()
 	sc.ok()
 	_check("ui_buzz_tells", sc.mode == "list" and XToast.shown.slice(n).any(func(t): return str(t).contains("锁定的 3 件")), XToast.shown.slice(n))

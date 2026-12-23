@@ -384,6 +384,7 @@ func _host_command(c: Dictionary):
 			goods = XTianqiTrumpet.shop_goods(state(), goods)  # 天启篇：封卷只在炼狱、证道上架
 			goods = XTianqiWeaponRework.shop_goods(state(), goods)  # T771 启封撤专武
 			goods = XTianqiElements.shop_goods(state(), map_id, goods)  # 天启篇元素重做：8 号当铺上架水/风转换书
+			goods = XTianqiHall.shop_goods(state(), map_id, event_id, goods)  # T847：启封九死起大厅秘境被动书货架加地狱淬体V
 			XShopStock.set_context(map_id, event_id)   # installBalanceShopV041Runtime 包 command302：当铺／大厅 EV54 的商店规则
 			await host.open_shop(goods, bool(p[4]))
 			XShopStock.shop_context = {}

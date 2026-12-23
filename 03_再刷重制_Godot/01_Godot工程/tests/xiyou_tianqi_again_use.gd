@@ -13,9 +13,9 @@ const Kit := preload("res://tests/lib/tq_save_kit.gd")
 var results: Array = []
 var kit: Kit
 
-## T826（D463）：保留的 3 处再释放被动（全降到 5%：诸葛孔明 5162、阿语 5506、渡鸦 10137）
+## T826（D463）：保留的 3 处再释放被动（全降到 5%：诸葛孔明 5162、阿语 5506、渡鸦 10137）；T848 小明龙虎派 8039 照 D463 的 5% 新加一处
 const EXPECT := {
-	5162: ["AgainUseAll", 5], 5506: ["AgainUseAll", 5], 10137: ["AgainUseMf", 5],
+	5162: ["AgainUseAll", 5], 5506: ["AgainUseAll", 5], 10137: ["AgainUseMf", 5], 8039: ["AgainUseAll", 5],
 }
 const ATTACK := 1
 const WAR := 9  # 战技 stypeId 1
@@ -97,7 +97,7 @@ func _table() -> void:
 	keys.sort()
 	var want := EXPECT.keys().map(func(k): return str(k))
 	want.sort()
-	_check("table_is_the_3_kept", keys == want and keys.size() == 3, [keys.size(), keys])
+	_check("table_is_the_4", keys == want and keys.size() == 4, [keys.size(), keys])
 	var bad := []
 	for k in EXPECT:
 		if k is int:

@@ -168,6 +168,9 @@ func _pick() -> void:
 func _run() -> void:
 	XMessageBox.auto = true
 	seed(20261120)
+	# T848 把佛祖金身 1375 改成「承伤 −30%」、不再免疫元素；这里只借它当「限时元素免疫」样本，本进程里退回原版记录
+	XTianqiSkills.data()
+	XTianqiSkills._states.erase(1375)
 	XTianqiSixDim.ENABLED = true
 	XTianqiEnemyAI.ENABLED = true
 	_logic().end_battle()  # 先立天启篇存档，按它看到的记录挑招
@@ -279,6 +282,7 @@ func _weights() -> void:
 	# 战商 3 档：全体免疫 ×10，打得到弱点 ×130；2 档不看
 	for a in foes:
 		a.add_state(IMMUNE_ST)
+	_check("immune_state_works", foes.all(func(a): return a.element_rate(2) == 0.0), [IMMUNE_ST, foes.map(func(a): return a.element_rate(2))])
 	_set_enemy(e, _six())
 	var w3 := _w(lg, e, [DMG_E, DMG_N])
 	_check("w3_immune_x10", w3 == [30, 300], w3)
@@ -324,6 +328,10 @@ func _weights() -> void:
 	for i in range(1, foes.size()):
 		foes[i].hp = 0.0
 		foes[i].add_state(1)
+	# 小明改写后库里挑到的群攻带近 20 万固定底数：把剩下这人血垫厚，免得斩杀 ×140 混进来
+	var hp_first: float = foes[0].hp
+	foes[0].add_param(0, 10000000.0)
+	foes[0].hp = foes[0].mhp
 	_set_enemy(e, _six("C", "C", "C", "A"))
 	var wa := _w(lg, e, [AOE, DMG_N])
 	_check("w4_aoe_waste_x50", wa == [150, 300], wa)
@@ -331,6 +339,8 @@ func _weights() -> void:
 	rnd.scope = 4  # 随机 2 下：单敌时全段集中，不算群攻浪费（r1 P2-1）
 	var wr := _w(lg, e, [rnd, DMG_N])
 	_check("w4_random_not_waste", XBattleEval.for_random(rnd) and wr == [300, 300], wr)
+	foes[0].add_param(0, -10000000.0)
+	foes[0].hp = hp_first
 	for i in range(1, foes.size()):
 		foes[i].remove_state(1)
 		foes[i].recover_all()

@@ -2191,5 +2191,7 @@ func battle_start_state_tags() -> Array:
 				var key := str(k)
 				if key.begins_with(prefix) and key.substr(prefix.length()).is_valid_int():
 					var sid := int(key.substr(prefix.length()))
+					if XTianqiSkills.start_off(self, sid):
+						continue  # T848 R1：小明混搭时开场光环只认主派
 					out.append([prefix, sid, _num(o.meta[k])])
 	return out

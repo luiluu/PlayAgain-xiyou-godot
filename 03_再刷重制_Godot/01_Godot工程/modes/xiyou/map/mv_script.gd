@@ -802,6 +802,8 @@ static func _statements(js: String, interp) -> Array:
 			continue
 		if st.begins_with("$.toaster"):
 			var text := _toaster_text(st)
+			if XTianqiSkillLevel.skips_toast(text):
+				continue  # 天启篇技能上限按层数算，不弹旧的「技能等级上限＝11」
 			if text != "":
 				interp.host.toast(text)
 			elif toaster_threw:
@@ -1182,6 +1184,8 @@ static func _target_block(js: String, env: Dictionary, interp, run: bool) -> Var
 			var text := _toaster_text(call)
 			if text == "":
 				return "throw"  # 读 null 的角色名等：原版抛错
+			if XTianqiSkillLevel.skips_toast(text):
+				continue
 			interp.host.toast(text)
 			continue
 		var end := _statement_end(rest)

@@ -55,6 +55,7 @@ static func prepare_policy(goods: Array) -> Array:
 			r[3] = ceili(float(r[3]) * 13.0 / 10.0)
 		return r)
 	out = XTianqiGear.shop_goods(out)  # 天启篇：删除栏位的防具不上架
+	out = XTianqiSlotSwap.shop_goods(XState.current, out)  # T868：天启篇不卖只教被藏配方的灵兽图纸
 	out = XTianqiSuitEnd.shop_goods(out)  # T762：天启篇不卖教错的「配方:火语饰品套装」
 	var chief := bool(shop_context.get("chief", false))
 	policy = {"active": true, "pawn": bool(shop_context.get("pawn", false)), "chief": chief,

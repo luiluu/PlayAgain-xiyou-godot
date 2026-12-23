@@ -845,7 +845,7 @@ static func evaluate(actor: XActor, naked: bool) -> Dictionary:
 
 static func _signature(a: XActor) -> String:
 	var scaled := XMagicWeapon.scale_active()
-	return JSON.stringify([a.actor_id, a.class_id, a.level, a.skill_ids, a.state_ids, a.equips, XState.current.variable(8) if XState.current else 0,
+	return JSON.stringify([a.actor_id, a.class_id, a.level, a.skill_ids, a.state_ids, a.equips, XTianqiSkillLevel.cap() if XTianqiSkillLevel.cap_on() else (XState.current.variable(8) if XState.current else 0),
 		int(a.zhenqi.get("realm", 0)), XRaceBattle.data_of(a), scaled, XMagicWeapon.level_cap(XState.current) if scaled else 0])   # 突破改道法缩放而技能表可能不变；种族（含血契开关）；法宝 99→888 折算与本层上限
 
 
