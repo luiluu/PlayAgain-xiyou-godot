@@ -5565,5 +5565,25 @@
    "5673": {"damage": {"stats": {"mhp": 0.02}, "coef": 2, "sub_coef": 1}, "desc": ["效果：准备1回合；两段；50%几率石化1回合；必定命中", "伤害：主目标每段承受生命上限4%的伤害，其他敌人每段承受生命上限2%的伤害"]},
    "10292": {"desc": ["条件：花期中，且谷雨有生命储备", "效果：消耗全部生命储备并结束花期；必定命中", "伤害：每个敌人 谷雨生命储备×3%（自然），再减目标魔法防御的一半", "消耗：最大魔法8%"]}
   }
+ }, "T865": {
+  "_note": "WIP",
+  "skills": {
+   "689": {"seq": [{"op": "drop_cmd", "match": "ACTION EFFECT"}]},
+   "1098": {"seq": [{"match": "includes(1099)", "n": 2, "op": "if_to_effects"}, {"match": "dataWeapons[1527]", "n": 1, "op": "if_keep"}, {"match": "dataWeapons[1544]", "n": 1, "op": "if_keep"}, {"op": "drop_cmd", "match": "ACTION EFFECT"}]},
+   "1102": {"seq": [{"match": "includes(1099)", "n": 2, "op": "if_to_effects"}, {"match": "dataWeapons[1527]", "n": 1, "op": "if_keep"}, {"match": "dataWeapons[1544]", "n": 1, "op": "if_keep"}, {"op": "drop_cmd", "match": "ACTION EFFECT"}]},
+   "1229": {"seq": [{"op": "clear_effect_args"}]},
+   "2124": {"seq": [{"op": "clear_effect_args"}]},
+   "4370": {"seq": [{"op": "clear_effect_args"}, {"op": "drop_cmd", "match": "ACTION EFFECT"}]},
+   "4380": {"seq": [{"op": "clear_effect_args"}]},
+   "5310": {"seq": [{"match": "hasArmor", "op": "drop_if"}, {"op": "clear_effect_args"}]},
+   "5312": {"seq": [{"match": "hasArmor", "op": "drop_if"}, {"op": "clear_effect_args"}]},
+   "5888": {"seq": [{"op": "clear_effect_args"}]},
+   "5900": {"seq": [{"match": "includes(588", "op": "drop_if"}, {"op": "clear_effect_args"}, {"op": "drop_cmd", "match": "ACTION EFFECT"}]},
+   "5918": {"seq": [{"op": "drop_if", "match": "includes(588"}, {"op": "keep_effects", "n": 1}, {"op": "add_effects", "n": 2}]},
+   "6161": {"seq": [{"match": "includes(616", "op": "drop_if"}, {"op": "drop_cmd", "match": "ACTION EFFECT"}]},
+   "9960": {"seq": [{"match": "includes(5682)", "op": "drop_if"}, {"op": "clear_effect_args"}]},
+   "10016": {"seq": [{"n": 4, "op": "keep_effects"}, {"op": "clear_effect_args"}]},
+   "10721": {"seq": [{"n": 2, "op": "split_effects"}, {"op": "clear_effect_args"}]}
+  }
  }}
 }
