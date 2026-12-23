@@ -5057,6 +5057,7 @@ WEAK_SUB_SKILL_KEYS = {'settle': ('skill',), 'mark': ('skill',), 'pass': ('cast'
 WEAK_SUB_PCT_KEYS = {'mark': ('cut_pct',), 'pass': ('pct',), 'invite': ('pct', 'cnt_pct', 'owe_pct'), 'ward': ('pct',)}
 WEAK_PROJ_KEYS = {'stat_swap', 'mult', 'mult_pct', 'scope', 'header', 'text', 'line'}
 WEAK_PROJ_KEYS |= {'pct', 'drop_if', 'drop_need'}  # T855：整数百分比倍率、拿走的条件加成（按条件名／按条件要的技能号）
+WEAK_PROJ_KEYS |= {'sub'}  # T856：说明整句换掉
 WEAK_STOCK_IDS = ('gain', 'release', 'mask', 'single', 'forms')  # T855 攒放表 stock：技能号列表
 WEAK_STOCK_INTS = ('per', 'cap', 'cast', 'cast_from', 'cost', 'pct', 'full_pct', 'main_mpct', 'side_mpct', 'mpct', 'all_mpct', 'one_mpct', 'more_every', 'base', 'key_state', 'mute_state', 'over_tp')
 
@@ -5090,6 +5091,7 @@ def _weak_stock_rules(w, e, skills, bad, check):
 # 定名表（D110，私密仓 天启篇_弱者专属词条定名_v1.md）：角色号 → 定名。加条目时从定名表抄一行进来，表里名字要一字不差（T853／F2）
 WEAK_NAMES = {3: '一坤年之威', 17: '精准击中', 21: '御风术', 23: '蓄雷', 31: '催花', 42: '半人马竞技场', 86: '太极宗师', 103: '黄色闪光'}
 WEAK_NAMES |= {34: '真·悔过书', 57: '吐纳太刀术', 61: '芝士雪豹', 62: '土钉', 73: '蓄星·塞西莉', 75: '蓄星·智甚'}  # T855
+WEAK_NAMES |= {14: '偃月拖刀', 18: '踏雪', 28: '战象分三砸', 49: '致残太刀', 53: '吞咒天罚'}  # T856
 # 停用的弱者不在 skill_rework 的「不开放」里（XImportedBalance.DISABLED_ACTORS），单列（T853／F1）
 WEAK_DISABLED = {141, 161}
 

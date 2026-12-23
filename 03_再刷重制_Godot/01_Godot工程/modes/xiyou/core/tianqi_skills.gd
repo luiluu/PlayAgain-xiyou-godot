@@ -1207,6 +1207,8 @@ static func _formula(a, b, item: Dictionary, sp_override: Dictionary = {}) -> fl
 	var wp := XTianqiWeakAffix.proj_of(a, _cur_skill)  # 天启篇弱者专属词条批 1：本人投影（玛莎换属性、克洛什单体倍率）
 	if wp.has("stat_swap"):
 		stats = XTianqiWeakAffix.swap_stats(stats, wp.stat_swap)
+	var shape: Dictionary = item.get(XTianqiWeakAffix.SHAPE, {})  # 天启篇弱者专属词条卡 1B（T856）：这一份招被专属改过形态
+	stats = shape.get("stats", stats)
 	for k in stats:
 		base += float(stats[k]) * float(a.param(STATS.find(str(k))))
 	if d.has("max_of"):  # 取几项里最高的那项（露丝：物攻、魔攻取高）
@@ -1217,15 +1219,20 @@ static func _formula(a, b, item: Dictionary, sp_override: Dictionary = {}) -> fl
 	var coef := float(d.get("coef", 0.0))
 	if d.has("sub_coef") and _is_sub(a, b, item):
 		coef = float(d.sub_coef)  # T642：全体招主副分算，这一位不是主目标，吃副系数（单段上限按副系数算）
+	if shape.has("stats"):
+		coef = 1.0  # 换掉整条系数：权重直接写在 stats 里
+	var shape_mult := int(shape.get("pct", 100)) / 100.0 * float(shape.get("mult", 1.0))  # wp.pct 已在 proj_mult 里乘过，这里不再乘
 	var v := base * coef * level_scale(a) * follow_scale * XTianqiWeakAffix.proj_mult(wp)
 	if NATIVE_COUNTER and a is XActor and a.has_meta("xtq_cnext_on") and follow_scale == 1.0:
 		v *= float(a.get_meta("xtq_cnext_on"))  # 牛马之魂：反击后下一招（不含追加、反击本身）
 	var hit_cap := XTianqiBase.single_hit_cap(a, _cur_skill)  # 期四：单段有效系数上限（总开关关着 0，不封；T641 传 _cur_skill 过渡识别待拆名单）
 	var eff := coef * (hit_weight(d) if hit_cap > 0.0 else 1.0) * XTianqiWeakAffix.proj_mult(wp)  # 口径同 天启篇数据校验.py single_hit_effective（专属倍率也算进单段上限）
+	v *= shape_mult
+	eff *= shape_mult
 	for c in d.get("conds", []):
 		if XTianqiWeakAffix.drops_cond(wp, c):
 			continue  # 弱者专属词条（T855）拿走的加成：签弟的忏悔次数
-		var m := _cond(c, a, b)
+		var m := _cond(c, a, b) if shape.is_empty() else XTianqiWeakAffix.shaped_cond(shape, c, a, b)
 		v *= m
 		eff *= m
 	if a is XActor:
@@ -2576,7 +2583,8 @@ static func end_action(logic, u, skill) -> Array:
 	# 天启篇弱者专属词条批 2 魔雷老人「蓄雷」：五雷不再掷，按格落（落雷仍是原生追加，占本回合的追加次数）
 	var wb := XTianqiWeakB2.thunder(logic, u, cands, used)
 	logs.append_array(wb.logs)
-	cands = XTianqiWeakStock.mask(logic, u, wb.cands)  # 弱者专属词条批 1A（T855）：改成攒着放的那一份原生追加不掷
+	# 弱者专属词条：批 1A（T855）改成攒着放的那一份原生追加不掷；卡 1B（T856）雪清寒「踏雪」冰锥雨不再追加落雪剑
+	cands = XTianqiWeakB1B.drop_follow(logic, u, f.skill, XTianqiWeakStock.mask(logic, u, wb.cands))
 	if not (wb.fall as Array).is_empty():
 		st.used[u] = int(logic.turn)
 		st.depth = int(st.depth) + 1
