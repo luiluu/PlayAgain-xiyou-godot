@@ -709,6 +709,7 @@ func _dawn() -> void:
 			a.forget_skill(atk)
 		L.DAWN_ONE = true
 		return [used, lg.alive(lg.enemies).size(), hits]
+	run.call(true, 0)  # 新档第一场的开战状态和后面不同，先空打一场
 	var plain: Array = run.call(true, 0)
 	var plain_off: Array = run.call(false, 0)
 	_check("dawn.plain_same", plain[2].size() == plain[1] and plain[2] == plain_off[2], [plain, plain_off])
