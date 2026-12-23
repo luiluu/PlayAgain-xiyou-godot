@@ -29,6 +29,21 @@ const SWAP := {
 	4979: ["item", 1757, 5], 4980: ["item", 1757, 5],
 }
 
+## 只教「被藏配方」（XCrafting.is_deleted_slot_recipe，灵兽进化）的 63 张图纸：启封不上架、不掉、得不到；跟着 XCrafting.HIDE_DELETED_SLOT_RECIPES 走。
+## 名单由专项 xiyou_t868_judgment 逐件核：能拿到的图纸至少教一条看得见的配方
+const DEAD_BOOKS := [985, 986, 987, 988, 989, 990, 991, 992, 993, 994, 995, 996, 997, 998, 999, 1000, 1001, 1002, 1003, 1004, 1005,
+	1575, 1579, 1593, 1594, 1595, 1596, 1597, 1598, 1599, 1600, 1601, 1602, 1603, 1604, 1605, 1606, 1607, 1608, 1609, 1610,
+	1612, 1613, 1614, 1615, 1616, 1617, 1618, 1619, 1620, 1621, 1622, 1623, 1624, 1625, 1626, 1627, 1628, 1629, 1761, 1762, 1763, 1764]
+## 学了也没有配方可做的 7 张：709、1999 教的是宝珠配方（一律不显示），其余教的配方只有西游档有（3045／3047／3055／3056 剑道争锋首领会掉，
+## 3050 只在启封进不去的图 238 给）。启封同样不掉、得不到
+const EMPTY_BOOKS := [709, 1999, 3045, 3047, 3050, 3055, 3056]
+## 事件（指令 126，图 225）直接给的四张换成同价材料（都卖 1 肝帝积分）：图纸 → 物品
+const BOOK_SWAP := {987: 1757, 1000: 1758, 1001: 1759, 1005: 1760}
+## 只能打一次的首领必掉的图纸（T395，Kyo 11-22 定必掉）也换同价材料，照旧必掉：敌人号 → {图纸: 物品}
+const SURE_DROP_SWAP := {983: {1001: 1759}}
+## 去掉图纸后什么都不卖的商人，启封不出现："图:事件"。132:5 灵兽领养员（只卖灵兽和灵兽图纸）、106:20 演武商人（只卖 709）
+const EMPTY_VENDORS := ["132:5", "106:20"]
+
 
 static func on(s) -> bool:
 	return ENABLED and s != null and XTianqiGear.on(s)
@@ -37,6 +52,46 @@ static func on(s) -> bool:
 ## 这件防具换成什么（[种类, 编号, 件数]）；不换为空
 static func swap(s, armor_id: int) -> Array:
 	return SWAP.get(armor_id, []) if on(s) else []
+
+
+static func books_on(s) -> bool:
+	return XCrafting.HIDE_DELETED_SLOT_RECIPES and s != null and XTianqiGear.on(s)
+
+
+static func _useless(id: int) -> bool:
+	return DEAD_BOOKS.has(id) or EMPTY_BOOKS.has(id)
+
+
+static func dead_book(s, id: int) -> bool:
+	return _useless(id) and books_on(s)
+
+
+## 事件给的这件物品改给什么（不换返回原号）
+static func event_item(s, id: int) -> int:
+	return int(BOOK_SWAP.get(id, id)) if books_on(s) else id
+
+
+## 货架去掉这些图纸（[种类 0 物品／1 武器／2 防具, 编号, …]）
+static func shop_goods(s, goods: Array) -> Array:
+	return goods.filter(func(g): return not (int(g[0]) == 0 and _useless(int(g[1])))) if books_on(s) else goods
+
+
+## 这只敌人的掉落物品改给什么（不换返回原号）
+static func drop_item(s, enemy_id: int, id: int) -> int:
+	return int(SURE_DROP_SWAP.get(enemy_id, {}).get(id, id)) if books_on(s) else id
+
+
+## 掉落行：必掉的那张换成材料（招牌键 sig 不动，照旧按原行判必掉），其余图纸去掉（kind 1 物品）
+static func drop_rows(s, enemy_id: int, rows: Array) -> Array:
+	if books_on(s):
+		for r in rows:
+			if int(r.get("kind", 0)) == 1:
+				r["id"] = drop_item(s, enemy_id, int(r.get("id", 0)))
+	return rows.filter(func(r): return not (int(r.get("kind", 0)) == 1 and _useless(int(r.get("id", 0))))) if books_on(s) else rows
+
+
+static func hides(map_id: int, event_id: int) -> bool:
+	return EMPTY_VENDORS.has("%d:%d" % [map_id, event_id]) and books_on(XState.current)
 
 
 static func touches_item(id: int) -> bool:

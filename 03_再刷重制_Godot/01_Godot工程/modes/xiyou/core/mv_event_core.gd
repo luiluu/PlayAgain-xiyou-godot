@@ -369,14 +369,17 @@ func _execute(c: Dictionary):
 			_record_gain("gold", 0, state().gold - before, str(XDB.system().get("currencyUnit", "")))
 		126:
 			var n := _operand(int(p[2]), int(p[3]))
-			var before := state().item_count(int(p[0]))
-			var got := state().gain_item(int(p[0]), n if int(p[1]) == 0 else -n)
+			var iid := int(p[0])
+			if int(p[1]) == 0 and n > 0:
+				iid = XTianqiSlotSwap.event_item(state(), iid)  # T868：只教被藏配方的图纸换成同价材料
+			var before := state().item_count(iid)
+			var got := state().gain_item(iid, n if int(p[1]) == 0 else -n)
 			if XTianqi.active(state()) and int(p[1]) == 0 and n > 0:
 				if got > 0:  # T688 天启篇：弹窗按实际进包数；被挡下（宠物道具、号角、下架丹药）就不弹
-					_treasure_popup(XDB.rec("Items", int(p[0])), got)
+					_treasure_popup(XDB.rec("Items", iid), got)
 			else:
-				_treasure_popup(XDB.rec("Items", int(p[0])), n if int(p[1]) == 0 else -n)
-			_record_gain("item", int(p[0]), state().item_count(int(p[0])) - before, str(XDB.rec("Items", int(p[0])).get("name", "")))
+				_treasure_popup(XDB.rec("Items", iid), n if int(p[1]) == 0 else -n)
+			_record_gain("item", iid, state().item_count(iid) - before, str(XDB.rec("Items", iid).get("name", "")))
 			_data_changed()
 		127, 128:
 			var n := _operand(int(p[2]), int(p[3]))
