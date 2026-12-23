@@ -4347,7 +4347,8 @@ func _apply_effect(u: XBattler, t: XBattler, eff: Dictionary, r: Dictionary) -> 
 			_action_resources.gain(t, "tp", floorf(v1))
 		21:
 			var sid := int(eff.dataId)
-			var ids := u.attack_states() if sid == 0 else [sid]
+			var by: XBattler = XZhenqi.pojia_actor if eff.has("only") else u  # 破甲读持武者（屠苏武装招换上来的出手者不带这条道法）
+			var ids := by.attack_states() if sid == 0 else [sid]
 			if eff.has("only"):
 				ids = ids.filter(func(x): return int(x) == int(eff.only))
 			elif sid == 0 and XTianqiAttackLine.pojia_rule(self):
@@ -4360,7 +4361,7 @@ func _apply_effect(u: XBattler, t: XBattler, eff: Dictionary, r: Dictionary) -> 
 				# 指定状态（YEP_BattleEngineCore itemEffectAddNormalState）对必中（hitType 0）的技能／物品不乘状态有效度与幸运差
 				var chance := v1
 				if sid == 0:
-					chance *= state_rate(t, id) * u.attack_states_rate(id) * _luk_rate(u, t)
+					chance *= state_rate(t, id) * by.attack_states_rate(id) * _luk_rate(u, t)
 				elif int(r.skill.get("hitType", 0)) != 0:
 					chance *= state_rate(t, id) * _luk_rate(u, t)
 				var base_chance := chance

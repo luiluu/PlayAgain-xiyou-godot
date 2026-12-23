@@ -178,6 +178,7 @@ func _half_real() -> void:
 		return lg.act(a, sk, lg.enemies[0]))
 	_check("half.skill_untouched", skill.size() == 4 and skill.all(func(r): return r[2] == 1.0), skill)
 	# 甚尔四把咒具：多打的末段半伤（不管是不是当前形态的普攻）；释魂刀段数固定不减；万里锁溅射、武器库追击不减
+	XTianqiAttackLine.TOJI_WHOLE = false  # T863 起甚尔不加段、改整套伤害；这里测关掉以后逐段半伤
 	for i in 4:
 		var id: int = XToji.MAIN[i]
 		var seen := 0
@@ -195,6 +196,7 @@ func _half_real() -> void:
 		_check("half.toji.%d" % id, bad.is_empty() and seen > 0, bad.slice(0, 2))
 		var tc := _ratio(XToji.ACTOR, "zhanfeng", [_e("combo")], 37, func(lg, a): return lg.act(a, XDB.rec("Skills", id), lg.enemies[0]))
 		_check("half.toji_combo.%d" % id, not tc.is_empty() and tc.all(func(r): return r[2] in [1.0, -1.0]), tc)
+	XTianqiAttackLine.TOJI_WHOLE = true
 	# 渡鸦冥羽吃攻次，每轮 2 段，多打的一轮两段都减（开关两边前面打出的伤害不同，渡鸦这几段的比值会差几个百分点，来源没细查）；云裳双针并行整串翻倍，多打的是后两段
 	var feather := _ratio(XRaven.ACTOR, "zhanfeng", [], 40, func(lg, a): return lg.act(a, XDB.rec("Skills", XRaven.FEATHER), lg.enemies[0]))
 	var fv := _on(feather, 0, XRaven.FEATHER)

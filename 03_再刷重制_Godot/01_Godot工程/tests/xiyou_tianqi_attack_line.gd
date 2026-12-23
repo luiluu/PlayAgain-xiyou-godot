@@ -239,7 +239,7 @@ func _segments() -> void:
 func _cap4() -> void:
 	# 渡鸦、椰羊、诛仙、五条悟、小猫剑圣＋云裳：全都带上，单次普攻每个目标不超过 4 下
 	var seen := {}
-	for id in [XRaven.ACTOR, 106, 97, 180, XCat.ACTOR, XYunshang.ACTOR, _weak()[0]]:
+	for id in [XRaven.ACTOR, 106, 162, 180, XCat.ACTOR, XYunshang.ACTOR, _weak()[0]]:
 		var s := _state(id)
 		var a: XActor = s.actor(id)
 		if id == XYunshang.ACTOR and not a.skill_ids.has(XYunshang.DOUBLE):
@@ -484,6 +484,14 @@ func _redirect() -> void:
 	XTianqiLedger.pop_recast(lg)
 	e[2].hidden = true
 	_check("redirect.hidden_no", is_same(L.redirect(lg, a, atk, e[0]), e[1]))
+	e[2].hidden = false
+	# 有活着的挑衅者：不管血多血少都转给它；挑衅者就是刚倒的那只时照常先打血少的
+	XTianqiPlagueAlien._logic_ref = weakref(lg)
+	lg.set_meta(XTianqiPlagueAlien.META, {"units": {e[1]: {"kind": "taunt", "idx": 1}}, "marks": {}})
+	_check("redirect.taunter_first", is_same(L.redirect(lg, a, atk, e[0]), e[1]))
+	lg.set_meta(XTianqiPlagueAlien.META, {"units": {e[0]: {"kind": "taunt", "idx": 1}}, "marks": {}})
+	_check("redirect.fallen_taunter", is_same(L.redirect(lg, a, atk, e[0]), e[2]))
+	lg.remove_meta(XTianqiPlagueAlien.META)
 	B.main_end(lg)
 	_check("redirect.not_main_no", L.redirect(lg, a, atk, e[0]) == null)
 	B.act_end(lg)
@@ -508,6 +516,38 @@ func _kills() -> void:
 	_check("kills.two_down", e[0].is_dead() and e[1].is_dead() and on.slice(0, 3) == [0, 1, 2], [on, falls])
 	_check("kills.collapse_once_each", falls.count(0) == 1 and falls.count(1) == 1, falls)
 	_check("kills.warm_once", is_equal_approx(L.warm_bonus(lg, a), 0.05), L.warm_bonus(lg, a))
+
+
+	# 斩获（一次行动只回一次）、饮魔（同）：打倒 1 只和连打倒 2 只，出手者回的一样多
+	_dress(s, a, "zhihu", ["lianji"], 4, [{"key": "harvest", "tier": 4, "grade": "perfect", "extra": {}}])
+	var back := []
+	for n in 3:
+		var lg2 := _fight(s, 96, 3)
+		for i in n:
+			lg2.enemies[i].hp = 1.0
+		a.hp = 1.0
+		a.mp = 0.0
+		lg2.act(a, sk, lg2.enemies[0])
+		back.append([lg2.enemies.filter(func(x): return x.is_dead()).size(), a.hp, a.mp])
+	_check("kills.harvest_once_per_act", back[0][0] == 0 and back[1][0] == 1 and back[2][0] == 2 and back[1][1] > back[0][1] and back[1][1] == back[2][1] and back[1][2] == back[2][2], back)
+	# 入殓师：每只死怪各触发一次
+	_dress(s, a, "", ["lianji"])
+	var w := XGear.create("weapon", 1200, s)
+	w["instanceId"] = "t863_burial"
+	w["tianqi_affixes"] = [{"key": "combo", "tier": 4, "grade": "perfect", "extra": {}}]
+	w["runewords"] = [13]
+	w["runewordName"] = str(XTianqiRunewords.recipe_by_id(13).name)
+	w["_rw_clean"] = true
+	a.equips[0] = w
+	a.param_mark_dirty()
+	a.refresh_passive()
+	a.read_touch()
+	var lg3 := _fight(s, 97, 3)
+	lg3.enemies[0].hp = 1.0
+	lg3.enemies[1].hp = 1.0
+	lg3.act(a, sk, lg3.enemies[0])
+	var st: Dictionary = lg3.get_meta(XTianqiRunewordSigs.META_KEY, {})
+	_check("kills.burial_once_each", st.get("burial_counted", {}).size() == 2 and (st.get("burial_pending", []) as Array).is_empty() and st.burial.has(lg3.enemies[2]), [st.get("burial_counted", {}).size(), st.get("burial", {}).size()])
 
 
 # ---- 破甲（T860） ----
