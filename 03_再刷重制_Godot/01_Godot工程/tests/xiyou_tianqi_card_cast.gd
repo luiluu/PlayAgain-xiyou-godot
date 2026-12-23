@@ -445,9 +445,24 @@ static var _sum := RegEx.create_from_string("合计\\s*" + NAMES + "?\\s*×?\\s*
 const REST_ON := {174: 10276}
 
 
+static var _fold := RegEx.create_from_string("(物攻、魔攻各|敏捷|幸运)先乘(\\d+(?:\\.\\d+)?)")
+
+
+## 卡面「折算：」行（T870）：点名的属性先乘上写的倍数，后面的公式再按它算
+static func _folded(card: Array, params: Array) -> Array:
+	var out := params.duplicate()
+	for row in card:
+		if str(row).begins_with("折算："):
+			for m in _fold.search_all(str(row)):
+				for i in {"物攻、魔攻各": [2, 4], "敏捷": [6], "幸运": [7]}[m.get_string(1)]:
+					out[i] = float(params[i]) * m.get_string(2).to_float()
+	return out
+
+
 ## 卡面伤害行 → {v 按 params 算出来的一段（或合计）数, total 写的是不是合计, rest 其他目标的一段是 v 的几倍, sums [[写的合计, 每段倍率]]}；读不出为空
 static func read_damage(card: Array, params: Array, actor := 0) -> Dictionary:
 	var out := {}
+	params = _folded(card, params)
 	for i in range(1, card.size()):
 		var ln := str(card[i]).replace("（满级；1 级一半）", "")
 		if not (ln.begins_with("伤害：") or (ln.begins_with("效果") and RegEx.create_from_string("造成" + NAMES).search(ln) != null)):
