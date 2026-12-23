@@ -31,6 +31,7 @@ class BenchLogic extends VPLogic:
 	var casts := {}     # 本人每招出手几次（技能号 → 次数），解释戴上以后出手换没换
 	var guard_rolls: Array = []  # 原生护短掷过的骰（查「不戴」那遍护短出没出）
 	var force_cast := 0  # 本人能放就放这一招（量「平时出手表不选它」的词条，如飞雷神）
+	var full_mp := false  # 本人每次出手前魔法补满：两遍装备不同时，有的装备挨打扣魔法，会把某一遍饿成普攻
 	var focus := 0
 	var _in := 0        # 几个扣血入口会互相套，只算最外层
 
@@ -50,6 +51,8 @@ class BenchLogic extends VPLogic:
 		return v
 
 	func decide(b: XBattler) -> Array:
+		if full_mp and b is XActor and int(b.actor_id) == focus:
+			b.mp = b.mmp
 		var cmd: Array = super(b)
 		if force_cast > 0 and b is XActor and int(b.actor_id) == focus and b.skill_ids.has(force_cast):
 			var sk := XDB.rec("Skills", force_cast)
@@ -110,6 +113,7 @@ func _ready() -> void:
 			"--mates": mates = Array(v.split(",")).map(ints)
 			"--set": sets = Array(v.split(","))
 			"--cast": force_cast = int(v)
+			"--full-mp": full_mp = true
 			"--helper": helper = int(v)
 			"--selfcheck": selfcheck = true
 			"--out": out_path = v
@@ -152,6 +156,7 @@ func _arm(key: String, arm: String, sd: int) -> Dictionary:
 	var lg := BenchLogic.new()
 	lg.focus = aid
 	lg.force_cast = force_cast
+	lg.full_mp = full_mp
 	var r := {}
 	if scene == "boss":
 		r = _fight_d271_floor(s, floor_no, "war", full, lg)
@@ -170,6 +175,7 @@ func _arm(key: String, arm: String, sd: int) -> Dictionary:
 
 ## 戴「属性换读」类词条（玛莎御风术）时按词条配装：挑装备那一刻把被换的招当成读新属性，装完马上还原。不戴照旧按魔攻配
 var dress_key := ""
+var full_mp := false
 var bench_key := ""  # 正在量的那条，戴不戴都设
 
 
