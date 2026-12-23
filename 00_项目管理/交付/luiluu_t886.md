@@ -72,17 +72,18 @@
 
 | 函数／开关 | 调用方 N 处（附 grep 命令） | 逐处结论 |
 | --- | --- | --- |
-| `XTianqiSkillAffix.bonus` | 1 处（`XSkillMastery.actual`） | 拆出不封顶的 `raw_bonus` 给界面写「多出几级」；`bonus` 仍封 13，T873 专项全过 |
-| `XTianqiSkillPeak._own_effect` | 本文件内 | 拆出 `_may_effect`，结果不变，T884 专项全过；加了只给界面用的 `effect_kind` |
-| `XTianqiSkillLevel.cap` | T869 各处 | 拆出 `cap_at(层)`，结果不变 |
-| `XState.set_variable` | 全工程共用 | 只在变量 20 时多记一次上限有没有抬，开关关着直接返回 |
-| `XHelpCard.content`、`_content` | 全部说明卡 | 只有给了 `cost_actor` 的技能卡、开着时才加行、改数；别的原样 |
+| `XTianqiSkillAffix.bonus` | 1 处（`XSkillMastery.actual`，`git grep 'XTianqiSkillAffix\.bonus('`） | 拆出不封顶的 `raw_bonus` 给界面写「多出几级」；`bonus` 仍封 13，T873 专项全过 |
+| `XTianqiSkillPeak._own_effect` | 本文件内 6 处（`git grep '_own_effect('`） | 拆出 `_may_effect`，结果不变，T884 专项全过；加了只给界面用的 `effect_kind` |
+| `XTianqiSkillLevel.cap` | 本文件外：`power.gd:846`，加本单新写的 `tianqi_skill_text.gd` 两处（`git grep 'XTianqiSkillLevel\.cap('`） | 拆出 `cap_at(层)`，结果不变，T869 专项全过 |
+| `XState.set_variable` | 45 行（`git grep "set_variable("`，含定义），没有逐处看 | 只在变量 20 时多记一次上限有没有抬，开关关着直接返回 |
+| `XToji.help_rows` | 1 处（`help_card.gd:209`） | 开着时少一行「咒具熟练」，关着原样，xiyou_toji 75/75 |
+| `XHelpCard.content`、`_content` | `XHelpCard.content(` 5 处，全部说明卡 | 只有给了 `cost_actor` 的技能卡、开着时才加行、改数；别的原样 |
 | `XSkinList` 行键 `sub_spans` | 只有技能页给 | 新键，不给就和原来一样 |
 
 ## 验证
 
 - 新专项 xiyou_tianqi_skill_text 62/62：开关关着和西游档逐行不变；0～13 级界面等级、倍率和战斗伤害函数逐级相同；全部角色的招都出得来等级；预览和真脱下后的等级一致。
-- 直接相关 9 场全过：xiyou_ui_skin_1b、xiyou_ui_skin_1c、xiyou_help_card、xiyou_help_card_sections、xiyou_skill_page、xiyou_tianqi_skill_affix、xiyou_tianqi_skill_peak、xiyou_tianqi_skill_level、xiyou_toji。
+- 直接相关 9 场全过：xiyou_ui_skin_1b 85/85、xiyou_ui_skin_1c 84/84、xiyou_help_card 1075/1075、xiyou_help_card_sections 35/35、xiyou_skill_page 39/39、xiyou_tianqi_skill_affix 96/96、xiyou_tianqi_skill_peak 85/85、xiyou_tianqi_skill_level 57/57、xiyou_toji 75/75。测试跑在 5c82e449e 上，之后只有文档提交。
 - 发行空壳 check、天启篇数据校验、漏项扫描 --strict 已过。
 - 没跑云端：派单要求只跑专项和直接相关的几场；动了 `xstate.gd`、`help_card.gd`，整套回归留给总装合批。
 - 焦点与安全区：没有新增可聚焦的控件，按键、焦点走原来的列表和牌；内容都在原布局的安全区内。没在真手机上看过。
