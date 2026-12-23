@@ -1,0 +1,249 @@
+extends RefCounted
+## 取数主体：由 取数.gd 在自动加载就绪后再载入。只读：在启封档状态下调游戏自己的函数开战，把实际生效的数写成 JSON，不写任何游戏数据。
+## 输入 JSON：{mode: "dump"|"team", jobs: [...], bases: {K: 基准线}, difficulty: {Q, R}, cross_check}
+## - dump：每个 job（敌群×地图×层×开法）五档各真开一场（XBattleLogic.setup），记每只敌人的现值、敌群页里的变身／回满／出现／强制；
+##   给了 bases（基准线）就顺带用 XTianqiEnemyLine（E1 生成器）解目标值，仍然一个敌人数值都不改。
+## - team：给试算用的参考队（丙档中位装备一支队），读四人逐人能力值。
+
+const KIT := "res://tests/lib/tq_save_kit.gd"
+const DIFFS := ["xunchang", "jianxian", "jiusi", "lianyu", "zhengdao"]
+const P := ["mhp", "mmp", "atk", "def", "mat", "mdf", "agi", "luk"]
+
+var cfg := {}
+var out := {"rows": [], "errors": [], "stamp": {}}
+
+
+func run(in_path: String, out_path: String) -> void:
+	cfg = JSON.parse_string(FileAccess.get_file_as_string(in_path))
+	var kit = load(KIT).new("t612_dump")
+	XTianqiSegAlien.ENABLED = false  # 五档用同一把尺：关掉按层段随机异化（异化规则另记）
+	out.stamp = {"base_damage": XTianqiCombat.combat_rule("base_damage"), "enemy_hp_pct": XTianqiCombat.combat_rule("enemy_hp_pct"),
+		"line_enabled_default": XTianqiEnemyLine.ENABLED}
+	if str(cfg.mode) == "team":
+		_teams()
+	else:
+		for key in DIFFS:
+			_dump(key)
+			print("STEP ", key)
+	var f := FileAccess.open(out_path, FileAccess.WRITE)
+	f.store_string(JSON.stringify(out))
+	f.close()
+	kit.teardown()
+	print("DUMP_OK")
+
+
+# ---------------- 开一场 ----------------
+
+func _prepare(job: Dictionary, st: XState, key: String) -> bool:
+	var sp: Dictionary = job.get("special", {})
+	match str(sp.get("kind", "")):
+		"hongjun":
+			return XTianqiSummit.prepare_hongjun(st)
+		"horsemen":
+			st.flags.tianqi["line"] = str(sp.line)
+			XTianqiLine.progress(str(sp.line), st)["stage"] = XTianqiLine.stage_done(str(sp.line))
+			return XTianqiHorsemen.prepare(str(sp.line), st, str(sp.mode))
+		"qiyin":
+			return XTianqiQiyinRule.prepare(str(sp.seal), bool(sp.boss), {})
+		"dragon":
+			XTianqiQiyinDragonRun.prepare(key)
+			return true
+		"gojo":
+			# 试炼只在五条悟出战时换成影子：让他入队、按进阶等级上场（影子的血跟着他的等级本体算）
+			if not st.party.has(180):
+				XTianqi._joining = true
+				st.add_actor(180)
+				XTianqi._joining = false
+			st.actor_max_level = int(job.level)
+			st.set_battle_slot(0, 180)
+			st.actor(180).change_level_mv(int(job.level))
+			XTianqiGojoTrial.prepare(int(sp.tier))
+			return st.battle_members().any(func(a): return int(a.actor_id) == 180)
+		"preset":
+			st.flags.tianqi["line"] = str(sp.line)
+			var mod = {"war": XTianqiWarAlien, "famine": XTianqiFamineAlien, "plague": XTianqiPlagueAlien, "death": XTianqiDeathAlien}[str(sp.line)]
+			return mod.prepare(str(sp.key), st)
+		"xinmo":
+			var ref := XZhenqi.trial_ref(st, 1)
+			XZhenqi.pending_trial = {"actorId": int(st.battle_members()[0].actor_id), "target": int(sp.get("target", 1)), "ref": ref, "kind": "心魔", "troopId": int(job.troop), "brand": true}
+			return true
+		"shenbing":
+			var ref2 := XZhenqi.trial_ref(st, 1)
+			ref2.scale = XZhenqi.WEAPON_TRIAL_SCALE
+			XZhenqi.pending_scale = {"ref": ref2, "master": 0, "wtype": 0, "troopId": int(job.troop)}
+			return true
+	return true
+
+
+func _enemy(e: XEnemy, i: int) -> Dictionary:
+	var r := {"i": i, "id": int(e.enemy_id), "name": str(e.data().get("name", "")), "hidden": bool(e.hidden), "hp": e.mhp,
+		"out": e.output_scale, "focus": [e.focus_skill, e.focus_scale], "boss": bool(e.boss_difficulty_boss),
+		"harm": e._passive_cache.get("harmRe", {}).duplicate() if e._passive_cache is Dictionary else {},
+		"harm_pct": float(e._passive_cache.get("globalHarmRi", 0.0)) if e._passive_cache is Dictionary else 0.0,
+		"hrg": e.xparam(7), "eva": e.xparam(1), "mev": e.xparam(4), "tier": XTianqiEnemyLine.tier_of_name(str(e.data().get("name", "")), XEnemy.boss_id(e.enemy_id)),
+		"cls": XTianqiSegAlien.class_of(e), "rec": str(e.horseman.get("rec", {}).get("_ref", "")) if not e.horseman.is_empty() else "",
+		"horseman": not e.horseman.is_empty(), "actions": e.data().get("actions", []).map(func(a): return int(a.get("skillId", 0)))}
+	for p in range(2, 8):
+		r[P[p]] = roundi(e.param(p))
+	return r
+
+
+## 敌群页里和血量、阵容有关的指令（公共事件跟两层；领域关着时照游戏只留 334）
+func _scan(list: Array, depth: int, acc: Array) -> void:
+	for c in list:
+		var p: Array = c.get("parameters", [])
+		match int(c.get("code", 0)):
+			117:
+				if depth < 2:
+					var ce: Array = XDB.rec("CommonEvents", int(p[0])).get("list", [])
+					if XGuardianRework.DOMAIN_OFF and int(p[0]) in XGuardianRework.DOMAIN_EVENTS:
+						ce = ce.filter(func(x): return int(x.get("code", 0)) == 334)
+					_scan(ce, depth + 1, acc)
+			331, 334, 335, 336, 339, 340:
+				acc.append([int(c.code), p.map(func(x): return x if (x is int or x is float or x is bool) else str(x))])
+
+
+func _pages(troop: int) -> Array:
+	var res := []
+	for pg in XDB.rec("Troops", troop).get("pages", []):
+		var acc := []
+		_scan(pg.get("list", []), 0, acc)
+		if acc.is_empty():
+			continue
+		var c: Dictionary = pg.conditions
+		res.append({"span": int(pg.get("span", 0)), "turn": [int(c.get("turnA", 0)), int(c.get("turnB", 0))] if bool(c.get("turnValid", false)) else null,
+			"hp": [int(c.get("enemyIndex", 0)), int(c.get("enemyHp", 0))] if bool(c.get("enemyValid", false)) else null,
+			"sw": int(c.get("switchId", 0)) if bool(c.get("switchValid", false)) else 0, "cmds": acc})
+	return res
+
+
+func _dump(key: String) -> void:
+	var st: XState = load(KIT).new_game(key)
+	XState.current = st
+	if not bool(cfg.get("full_party", false)):
+		for id in st.party.slice(1):  # 只留一个弱者上场：敌人的数和人数无关（交付单里拿五人队整份对过），开一场快得多
+			st.remove_actor(int(id))
+	for job in cfg.jobs:
+		if job.get("diffs") is Array and not key in job.diffs:
+			continue
+		st.map_id = int(job.map)
+		st.set_variable(20, int(job.prog))
+		var ok := _prepare(job, st, key)
+		if not ok:
+			out.errors.append([key, job.key, "这种开法没被收（prepare 返回 false）"])
+			continue
+		var logic := XBattleLogic.new()
+		logic.setup(int(job.troop), st)
+		var row := {"key": job.key, "diff": key, "enemies": [], "transforms": [], "guard": XGuardianRework.troop_floor(logic)}
+		for i in logic.enemies.size():
+			row.enemies.append(_enemy(logic.enemies[i], i))
+		if key == "xunchang" or not (out.get("pages", {}) as Dictionary).has(job.key):
+			if not out.has("pages"):
+				out["pages"] = {}
+			out.pages[job.key] = _pages(int(job.troop))
+		for k in cfg.get("bases", {}):  # {候选 K: 基准线}：同一场只开一次，几个 K 一起解
+			if not row.has("target"):
+				row["target"] = {}
+			row.target[k] = _target(logic, st, job, key, cfg.bases[k])
+		for pg in _pages(int(job.troop)):
+			for c in pg.cmds:
+				if int(c[0]) == 336:
+					var idx := int(c[1][0])
+					if idx < 0 or idx >= logic.enemies.size():
+						continue
+					var frac: float = (float(pg.hp[1]) / 100.0) if pg.hp is Array else 1.0
+					logic.enemy_transform(idx, int(c[1][1]))
+					var er := _enemy(logic.enemies[idx], idx)
+					er["at"] = frac
+					row.transforms.append(er)
+		out.rows.append(row)
+		XZhenqi.battle = {}
+
+
+# ---------------- 目标值（E1 生成器，只算不改） ----------------
+
+## 和 XTianqiEnemyLine.shadow_report 同一套静态函数；多两样：层、档位可以由 job 指定（七印、心魔、深渊、没有层号的地图），五档都出。
+func _target(logic, st: XState, job: Dictionary, key: String, base_line: Dictionary) -> Dictionary:
+	var EL = XTianqiEnemyLine
+	var t: Dictionary = EL.table()
+	EL.BASE_OVERRIDE = base_line
+	for col in ["Q", "R"]:
+		for d in cfg.difficulty[col]:
+			t.difficulty[col][d] = cfg.difficulty[col][d]
+	var f := int(job.floor)
+	var res := {"floor": f, "enemies": [], "groups": [], "pending": []}
+	var base: Dictionary = EL.base_of(f, key)
+	var base_j: Dictionary = EL.base_of(f, "jianxian")
+	var q: int = EL.coef("Q", key, f)
+	var r: int = EL.coef("R", key, f)
+	var n: int = EL.n_of(key)
+	if base.is_empty() or base_j.is_empty() or q < 0 or r < 0:
+		res.pending.append({"idx": -1, "what": "这一层没有基准线或难度系数"})
+		return res
+	var rows := []
+	var force: Dictionary = job.get("tier", {})
+	for i in logic.enemies.size():
+		var e: XEnemy = logic.enemies[i]
+		var td: Dictionary = EL.tier_of_name(str(e.data().get("name", "")), XEnemy.boss_id(e.enemy_id))
+		var tier := str(td.tier)
+		if force.has(str(i)):
+			tier = str(force[str(i)])
+		elif force.has("*"):
+			tier = str(force["*"])
+		var old := {}
+		for p in 8:
+			old[P[p]] = roundi(e.param(p))
+		rows.append({"idx": i, "id": e.enemy_id, "name": str(e.data().get("name", "")), "hidden": e.hidden, "tier": tier, "mods": td.mods, "old": old, "new": null, "flags": td.flags.duplicate()})
+	var u: float = EL.unit_out(float(base_j.E), r, EL.w_of(key), n)
+	var e_now := float(base_j.E) * float(r) / 100.0
+	var groups: Array = EL._make_groups(rows, bool(job.get("guard", false)), key, f, base, float(base_j.H), q, u, res.pending)
+	for g in groups:
+		EL._solve_group(logic, g, rows, f, key, base, n, res.pending, e_now)
+	for row in rows:
+		var o := {"i": row.idx, "tier": row.tier, "mods": row.mods, "pool": row.get("pool", null), "out": row.get("out", null), "new": row.new, "flags": row.flags}
+		res.enemies.append(o)
+	res.groups = groups.map(func(g): return {"kind": g.kind, "tier": g.tier, "members": g.members, "b_hp": g.b_hp, "b_out": g.b_out})
+	res["U"] = u
+	EL.BASE_OVERRIDE = {}
+	if bool(cfg.get("cross_check", false)) and force.is_empty() and int(st.map_id) > 0 and XDungeon.map_floor(st.map_id) == f:
+		_cross(logic, st, job, key, res, base_line)
+	return res
+
+
+## 自检：普通场和 E1 自己的 shadow_report 逐只对，差一个数就记错误
+func _cross(logic, st: XState, job: Dictionary, key: String, res: Dictionary, base_line: Dictionary) -> void:
+	var EL = XTianqiEnemyLine
+	EL.BASE_OVERRIDE = base_line
+	EL.PILOT_ONLY = false
+	var rep: Dictionary = EL.shadow_report(logic, st)
+	EL.PILOT_ONLY = true
+	EL.BASE_OVERRIDE = {}
+	out["cross_n"] = int(out.get("cross_n", 0)) + 1
+	for i in rep.enemies.size():
+		if str(rep.enemies[i].tier) == "horseman":
+			continue
+		if JSON.stringify(rep.enemies[i].get("pool")) != JSON.stringify(res.enemies[i].pool) or JSON.stringify(rep.enemies[i].new) != JSON.stringify(res.enemies[i].new):
+			out.errors.append([key, job.key, "和 E1 影子报告对不上：第 %d 只" % i])
+
+
+# ---------------- 试算用参考队 ----------------
+
+func _teams() -> void:
+	var CT = load("res://tests/virtual_player/c_tier.gd")
+	var BD = load("res://tests/virtual_player/baseline_dps.gd")
+	var floors: Array = cfg.floors.map(func(v): return int(v))
+	var seeds: Array = cfg.seeds.map(func(v): return int(v))
+	for sd in seeds:
+		var team: Array = CT.pick_teams(1, sd)[0]
+		var gears: Dictionary = CT.floor_gears(team, floors, int(cfg.sets), 10, sd, BD.level_cap)
+		for f in floors:
+			var s: XState = CT.build_state(team, gears[f], f, BD.level_cap(f), BD.fabao_cap(f), sd, 0.75, true)
+			var ms := []
+			for a in s.battle_members():
+				var tk := float(XTianqiCombat.taken_parts(a, s).get("mult", 1.0))
+				var w: Dictionary = CT.K.main_weights(a)
+				ms.append({"id": int(a.actor_id), "mhp": a.mhp, "atk": roundi(a.param(2)), "def": roundi(a.param(3)), "mat": roundi(a.param(4)), "mdf": roundi(a.param(5)),
+					"agi": roundi(a.param(6)), "luk": roundi(a.param(7)), "eva": roundi(a.xparam(1) * 100.0), "mev": roundi(a.xparam(4) * 100.0), "taken": roundi(tk * 100.0),
+					"phys": float(w.get("atk", 0.0)) >= float(w.get("mat", 0.0))})
+			out.rows.append({"seed": sd, "floor": f, "level": BD.level_cap(f), "team": ms})
+		print("STEP team ", sd)
