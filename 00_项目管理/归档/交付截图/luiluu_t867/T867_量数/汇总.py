@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""T867 汇总：峰值/*.json、峰值93/*.json、首领/*.jsonl → 汇总_输出.md、峰值_逐人.json、首领_逐例.json。用法：python3 汇总.py"""
+"""T867 汇总：峰值/*.json、峰值93/*.json、首领/*.jsonl → 汇总_输出.md、峰值_逐人.json、首领_逐例.json。用法：先 tar xJf 原始数据.tar.xz，再 python3 汇总.py"""
 import glob, json, os, statistics as st
 from collections import defaultdict
 H = os.path.dirname(os.path.abspath(__file__)); R = os.path.abspath(H + '/../../../../..')
@@ -88,14 +88,32 @@ for c in cases:
     t = tier.get(int(c[1:]), '') if c[0] == 'a' else ''; lab = nm(int(c[1:])) if c[0] == 'a' else '队' + c[1:]
     J.append(dict(c=c, tier=t, total=med(w) if w else None, **{m: med(q) if q else None for m, q in parts.items()}))
     p(f"| {lab} | {t} | {f2(w)} | {qs[0]:.2f}～{qs[2]:.2f} | {len(w)} | " + ' | '.join(f2(q) for q in parts.values()) + f' | {pr:.2f} | ' + ' | '.join(f2(ratio(N, Q, c, i, fl)) for fl in (28, 31, 36)) + ' |')
-p('\n### B4 试补偿（内存里改，首领台）\n\n| 谁 | 补后÷现在 | 28 | 31 | 36 | 补后主核 28／31／36（万） |\n|---|---|---|---|---|---|')
-for c in sorted({k[0] for k in B['fix']}):
-    e = '／'.join(f"{med([r['focus_dpt'] for k, r in B['fix'].items() if k[0] == c and k[1] == fl])/4000:.0f}" for fl in (28, 31, 36))
-    p(f"| {nm(int(c[1:]))} | {f2(ratio(B['fix'], N, c, 0, None, 25))} | " + ' | '.join(f2(ratio(B['fix'], N, c, 0, fl, 25)) for fl in (28, 31, 36)) + f' | {e} |')
-fx = defaultdict(list)
-for f in glob.glob(H + '/峰值补/s*.json'):
-    for r in json.load(open(f))['rows']: fx[r['actor']].append(r['peak'] / 4000)
-p('\n试补偿峰值：', '；'.join(f'{nm(a)} {med(v):.1f}（{min(v):.0f}～{max(v):.0f}，{len(v)} 种子）' for a, v in fx.items()))
+p('\n### B4 试补法（内存里改，首领台）\n\n| 补法 | 谁 | 补后÷现在 | 28 | 31 | 36 | 补后主核 28／31／36（万） |\n|---|---|---|---|---|---|---|')
+for m in ('fix', 'best'):
+    for c in sorted({k[0] for k in B[m]}):
+        e = '／'.join(f"{med([r['focus_dpt'] for k, r in B[m].items() if k[0] == c and k[1] == fl])/4000:.0f}" for fl in (28, 31, 36))
+        p(f"| {m} | {nm(int(c[1:]))} | {f2(ratio(B[m], N, c, 0, None, 25))} | " + ' | '.join(f2(ratio(B[m], N, c, 0, fl, 25)) for fl in (28, 31, 36)) + f' | {e} |')
+for pre in ('s', 'best_s'):
+    fx = defaultdict(list)
+    for f in glob.glob(H + f'/峰值补/{pre}[0-9]*.json'):
+        for r in json.load(open(f))['rows']: fx[r['actor']].append(r['peak'] / 4000)
+    p(f"\n试补法峰值（{'fix' if pre == 's' else 'best'}）：", '；'.join(f'{nm(a)} {med(v):.1f}（{min(v):.0f}～{max(v):.0f}，{len(v)} 种子）' for a, v in fx.items()))
+FO = {}; FX = []
+for f in glob.glob(H + '/三敌/*.json'):
+    for r in json.load(open(f))['rows']:
+        if r.get('skip'): FX.append(('没装备可配', r['actor'])); continue
+        v = (med(r['f1']) / 4000, med(r['f3']) / 4000 if 'f3' in r else 0)
+        if r['fix']: FX.append((r['fix'], nm(r['actor']), round(v[0]), round(v[1]), round(v[1] / v[0], 2)))
+        else: FO[r['actor']] = v
+p('\n## C 一敌和三敌木桩：12 回合每回合伤害（万，三敌是三只合计）\n\n| 档 | 定位 | 人数 | 一敌中位 | 三敌中位 | 三敌÷一敌中位 |\n|---|---|---|---|---|---|')
+FM = {}
+for t in RG:
+    for cl in ('输出', '辅助'):
+        q = [FO[a] for a in FO if tier.get(a) == t and cls(a) == cl]; FM[t, cl] = [med([x[i] for x in q]) for i in (0, 1)]
+        p(f"| {t} | {cl} | {len(q)} | {FM[t, cl][0]:.0f} | {FM[t, cl][1]:.0f} | {med([x[1] / max(.01, x[0]) for x in q]):.2f} |")
+p('\n补法：', FX, '\n\n| 档 | 角色 | 定位 | 一敌 | 三敌 | 三敌÷一敌 | 一敌占本档同定位中位 | 三敌占 |\n|---|---|---|---|---|---|---|---|')
+for a in sorted(FO, key=lambda a: (list(RG).index(tier[a]), -FO[a][1])):
+    v, m = FO[a], FM[tier[a], cls(a)]; p(f"| {tier[a]} | {nm(a)} | {role(a)} | {v[0]:.0f} | {v[1]:.0f} | {v[1]/max(.01,v[0]):.2f} | {v[0]/m[0]:.0%} | {v[1]/m[1]:.0%} |")
 p('\n### B3 按档：主核每回合伤害（万）中位\n\n| 档 | 28 | 31 | 36 | 对旧版中位 | 胜 | 旧胜 |\n|---|---|---|---|---|---|---|')
 for t in RG:
     cs = [c for c in cases if c[0] == 'a' and tier.get(int(c[1:])) == t]
