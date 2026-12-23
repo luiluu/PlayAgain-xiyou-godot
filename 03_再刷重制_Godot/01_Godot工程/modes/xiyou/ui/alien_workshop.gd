@@ -420,7 +420,7 @@ func _reforge_section(st: XState) -> Dictionary:
 				continue
 			var price := XTianqiReforge.price_of(st, item, n)
 			var row := [el("p", XTianqiAffixText.entry_line(a, XTianqiWeaponAbsorb.entry_tier(a))),
-				btn("重铸第%d条（%d%s）" % [n + 1, price, unit], _reforge.bind(n), st.gold < price or XTianqiReforge.choices(item, n).is_empty())]
+				btn("重铸第%d条（%d%s）" % [n + 1, price, unit], _reforge.bind(n), st.gold < price or XTianqiReforge.choices(item, n, st).is_empty())]
 			if XTianqiReforge.can_lock(st, item):  # 天启篇金钱重构：锁这一条、洗其余
 				var lp := XTianqiMoney.lock_price(st, item, n)
 				row.append(btn("锁第%d条洗其余（%d%s）" % [n + 1, lp, unit], _reforge_lock.bind(n), st.gold < lp or XTianqiReforge.washable(item, n).is_empty()))
