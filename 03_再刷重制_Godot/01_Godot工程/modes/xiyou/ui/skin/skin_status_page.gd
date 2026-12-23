@@ -322,7 +322,7 @@ func _draw_page_body() -> void:
 					col = XUiSkin.GOLD
 				var mit := ""
 				if XStatText.on():
-					if XStatText.color_of(s) != null:
+					if XStatText.color_of(s) != null and not (p == 1 and s in ["治疗", "穿透"]):   # 加成与抗性页的这两个是元素行、表头
 						last_name = s
 						last_y = float(op[3])
 						s = XStatText.label(s)

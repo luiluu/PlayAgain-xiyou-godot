@@ -91,11 +91,9 @@ static func dress(s: XState, a: XActor) -> int:
 		var t := XGear.template("armor", id)
 		if t.is_empty() or not (int(t.get("etypeId", 0)) in [3, 4, 5, 6, 7, 8]) or not a.can_equip(t):
 			continue
-		if (t.get("equipment", {}).get("affixes", []) as Array).size() < 9:
-			continue
 		if XQuality.grade(t) != 6:   # 要神话
 			continue
-		var n := (t.params as Array).filter(func(v): return v != null and float(v) != 0.0).size() * 100000 + int(t.params[3])
+		var n := (t.params as Array).filter(func(v): return v != null and float(v) != 0.0).size() * 100000 + int(t.params[3]) + (t.get("equipment", {}).get("affixes", []) as Array).size() * 200000
 		if n > top:
 			top = n
 			best = id

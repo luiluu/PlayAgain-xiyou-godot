@@ -119,6 +119,8 @@ func _color() -> void:
 	_check("hp_bar", XUiSkin.HP == c.hp and XSkinArcGauge.color_of("boss") == c.hp)
 	for o in [Color(XHelpCard.ELEMENT_COLORS[5]), XUiSkin.GOLD]:   # 物抗的黄跟雷电、标题金同屏要分得开
 		_check("def_apart", absf(c.def.r - o.r) + absf(c.def.g - o.g) + absf(c.def.b - o.b) > 0.35, o)
+	# 单格名字表里的词都要有颜色
+	_check("names_have_color", XStatText.NAMES.values().all(func(k): return XStatText.COLORS.has(k)))
 	# 只能放一种颜色的 Label：换成自己逐段画的，透明底、原色留在 base；没有属性词的和普通 Label 一样
 	var l := XWebPanel._label("进入睡眠状态，闪避率−100%，受到伤害醒来", 13, Color.WHITE)
 	_check("label_inline", l is XStatLabel and l.active and l.get_theme_color("font_color").a == 0.0 and l.base.a == 1.0)
