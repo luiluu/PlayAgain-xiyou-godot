@@ -46,6 +46,16 @@ class TestLeakScanner(unittest.TestCase):
         self.assertEqual(len(res["duplicates"]), 1)
         self.assertEqual(res["duplicates"][0]["id"], "2")
 
+    def test_class_a_gear_elem_amp_owns_only_listed_elements(self) -> None:
+        note = "<Element Amplify 2: +100%>\n<Element Amplify 9: +100%>\n<SkillPass1:80>"
+        weapons = {i: {"id": i, "name": str(i), "note": note} for i in (1, 2)}
+        eff_sr = {"gear": {"weapon:1": {"note_add": "\nx"}, "weapon:2": {"note_add": "\nx"}}}
+        amp = {"weapons": {"1": {"amp": {"2": 18}}}, "armors": {"2": {"amp": {"2": 18}}}}
+        res = SCAN.scan_class_a(eff_sr, {}, {}, {}, {}, weapons, min_pct=50.0, elem_amp=amp)
+        tags = {r["id"]: [t["tag"] for t in r["tags"]] for r in res["residuals"]}
+        self.assertEqual(tags, {"weapon:1": ["Element Amplify 9", "SkillPass1"],
+                                "weapon:2": ["Element Amplify 2", "Element Amplify 9", "SkillPass1"]})
+
     def test_class_b_detects_ce_taught_unreworked_skill(self) -> None:
         skills = {
             100: {"id": 100, "name": "起始技能", "stypeId": 1, "effects": [{"code": 44, "dataId": 1}], "note": ""},
