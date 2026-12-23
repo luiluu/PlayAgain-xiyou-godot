@@ -976,7 +976,7 @@ func _log_add(text: String) -> void:
 
 ## YEP displayAction 不清日志时（饿狼追击／反击直接 apply）：再加一行「<SIMPLE>\i[图标]名字」
 func _log_add_action(skill: Dictionary, user = null) -> void:
-	_log_lines.append({"text": "\\i[%d]%s" % [int(skill.get("iconIndex", 0)), XTianqiSkillText.log_name(user, skill)], "simple": true})
+	_log_lines.append({"text": "\\i[%d]%s" % [int(skill.get("iconIndex", 0)), XTianqiSkillText.log_prefix(user, skill) + str(skill.get("name", ""))], "simple": true})
 	if _log_lines.size() > 10:
 		_log_lines.pop_front()
 	log_canvas.queue_redraw()
@@ -989,7 +989,7 @@ func _banner(text: String) -> void:
 
 ## YEP_BattleEngineCore displayAction：日志一行「<SIMPLE>\i[图标]名字」居中
 func _log_action(skill: Dictionary, user = null) -> void:
-	_log_lines = [{"text": "\\i[%d]%s" % [int(skill.get("iconIndex", 0)), XTianqiSkillText.log_name(user, skill)], "simple": true}]
+	_log_lines = [{"text": "\\i[%d]%s" % [int(skill.get("iconIndex", 0)), XTianqiSkillText.log_prefix(user, skill) + str(skill.get("name", ""))], "simple": true}]
 	log_canvas.queue_redraw()
 
 

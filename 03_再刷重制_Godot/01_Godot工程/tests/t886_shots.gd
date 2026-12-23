@@ -87,6 +87,8 @@ func _battle(tag: String, s: XState, a: XActor) -> void:
 	await _frames(60)
 	XSkinBattle.help_open = true
 	var list: Array = b.logic.battle_skills(a).filter(func(x): return int(x.stypeId) == int(XDB.rec("Skills", 504).stypeId))
+	a.mp = a.max_mp() if a.has_method("max_mp") else float(a.mmp)
+	b._active = a   # 说明卡按行动者算
 	b._pick_from_list(a, list, false, maxi(0, list.find_custom(func(x): return int(x.id) == 504)))
 	b._log_action(XDB.rec("Skills", 504), a)
 	await _frames(40)
@@ -146,8 +148,10 @@ func _run() -> void:
 		T.learn(a, 504, 7)
 		T.wear(a, 0, 504)
 		s.set_variable(20, 15)
+		XTianqiSkillText.hall_toast(4)   # 清掉摆场景时记下的
 		s.set_variable(20, 16)
 		XToast.show_text(XTianqiSkillText.hall_toast(4))
 		await _skill("%s_7_capped" % v[0], s, 2, 504)
+		await get_tree().create_timer(5.0).timeout   # 等提示收掉，别带进下一套
 	print("TEST_RESULT=" + JSON.stringify({"passed": 1, "total": 1}))
 	get_tree().quit.call_deferred(0)

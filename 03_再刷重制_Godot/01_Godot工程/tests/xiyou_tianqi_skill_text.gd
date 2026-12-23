@@ -141,7 +141,7 @@ func _silent(tag: String, s: XState) -> void:
 	var without := _card(a, BURST)
 	Text.SHOW = true
 	s.set_variable(20, 11)
-	_check(tag + "_prefix", Text.prefix(a, BURST) == "" and Text.log_name(a, XDB.rec("Skills", BURST)) == "绿光普照")
+	_check(tag + "_prefix", Text.prefix(a, BURST) == "" and Text.log_prefix(a, XDB.rec("Skills", BURST)) == "")
 	_check(tag, _lines(a, BURST).is_empty() and _spans(a, BURST) == "" and with == without and Text.changes(a, a).is_empty()
 		and not Text.idle(a, gear("x", [entry(3, 506)])) and Text._risen.is_empty() and Text.hall_toast(4) == "")
 
@@ -345,10 +345,10 @@ func _prefix() -> void:
 	learn(a, BURST, 10)
 	var rec := XDB.rec("Skills", BURST)
 	wear(a, 2, BURST)
-	_check("twelve_no_prefix", Text.prefix(a, BURST) == "" and Text.log_name(a, rec) == "绿光普照")
+	_check("twelve_no_prefix", Text.prefix(a, BURST) == "" and Text.log_prefix(a, rec) == "")
 	wear(a, 3, BURST)
-	_check("prefix", Text.prefix(a, BURST) == "极限·" and Text.log_name(a, rec) == "\\c[14]极限·\\c[0]绿光普照" and str(rec.name) == "绿光普照", Text.log_name(a, rec))
-	_check("prefix_enemy", Text.log_name(null, rec) == "绿光普照" and Text.log_name(s.actor(3), rec) == "绿光普照")
+	_check("prefix", Text.prefix(a, BURST) == "极限·" and Text.log_prefix(a, rec) == "\\c[14]极限·\\c[0]" and str(rec.name) == "绿光普照", Text.log_prefix(a, rec))
+	_check("prefix_enemy", Text.log_prefix(null, rec) == "" and Text.log_prefix(s.actor(3), rec) == "")
 	var b := XBattleScene.new()
 	b.logic.setup(3, s, XBattleRandom.create("0000000000000176"))
 	var row := b._list_entry(a, rec, false)

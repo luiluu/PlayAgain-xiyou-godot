@@ -159,11 +159,10 @@ static func prefix(a, skill_id: int, name := "") -> String:
 	return LIMIT + (" " if name.contains("·") or name.contains("•") else "·")
 
 
-## 战斗日志里的技能名（文字码上金色）；a＝出手的人
-static func log_name(a, skill: Dictionary) -> String:
-	var name := str(skill.get("name", ""))
-	var pre := prefix(a, int(skill.get("id", 0)), name) if skill.has("stypeId") else ""
-	return name if pre == "" else "\\c[14]%s\\c[0]%s" % [pre, name]
+## 战斗日志里技能名前的那一段（文字码上金色）；a＝出手的人。只给前缀，名字由战斗自己写：发行包的空壳返回空字也不会把名字弄没
+static func log_prefix(a, skill: Dictionary) -> String:
+	var pre := prefix(a, int(skill.get("id", 0)), str(skill.get("name", ""))) if skill.has("stypeId") else ""
+	return "" if pre == "" else "\\c[14]%s\\c[0]" % pre
 
 
 # ---- 说明卡上的倍率：直接写成当前等级算好的 ----
