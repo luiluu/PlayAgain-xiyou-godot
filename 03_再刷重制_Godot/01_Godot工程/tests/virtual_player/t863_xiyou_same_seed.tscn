@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/virtual_player/t863_xiyou_same_seed.gd" id="1"]
+
+[node name="T863West" type="Node"]
+script = ExtResource("1")

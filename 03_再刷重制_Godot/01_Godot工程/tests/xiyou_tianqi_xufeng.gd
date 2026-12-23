@@ -98,8 +98,11 @@ func _run() -> void:
 	check("tq.strip.phys_rate", is_equal_approx(a.element_rate(1), 1.0), a.element_rate(1))
 	# 回退开关 ACTOR_TRAITS_STRIP = false
 	XTianqiSkills.ACTOR_TRAITS_STRIP = false
+	XTianqiAttackLine.OWN_CAP = false  # T863：自带攻次封顶 1，这里看的是原来的 +2
 	a.param_mark_dirty()
 	check("tq.strip.off_atk_times", is_equal_approx(a.attack_times_add(), 2.0), a.attack_times_add())
+	XTianqiAttackLine.OWN_CAP = true
+	a.param_mark_dirty()
 	check("tq.strip.off_phys_rate", is_equal_approx(a.element_rate(1), 0.9), a.element_rate(1))  # T693：自带每系最低 0.90（原 0.80 恢复后封顶到 0.90）
 	XTianqiSkills.ACTOR_TRAITS_STRIP = true
 	a.param_mark_dirty()

@@ -296,7 +296,7 @@ static func pass_attack(item: Dictionary, a: XBattler, save_ctx = null, has_save
 static func card_damage_spec(item: Dictionary, a: XBattler) -> Dictionary:
 	var d := {}
 	if XTianqiSkills.attack1_applies(item, a):
-		d = XTianqiSkills.ATTACK1_SPEC.damage
+		d = XTianqiSkills.attack1_damage(item)
 	else:
 		var program: Dictionary = item.get("damage", {}).get("formulaProgram", {})
 		if str(program.get("status", "")) != "module" or program.get("module") != XTianqiSkills.MODULE:

@@ -1385,6 +1385,29 @@ def skill_rework_rules(table: dict) -> list:
                 bad.append('actors/%s traits_remove（角色本体特性移除，T411）要是 [[code, dataId]…] 整数对列表：%r' % (aid, tr))
         if isinstance(row, dict) and 'attack1' in row:
             bad += _attack1_shape(aid, row['attack1'])
+    al = table.get('attack_line')  # T863 普攻流的数（XTianqiAttackLine）
+    pos = lambda v, hi: isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= hi
+    if al is not None:
+        if not (pos(al.get('lianji_pct'), 200) and pos(al.get('max_hits'), 10)):
+            bad.append('attack_line 的 lianji_pct 要 1～200、max_hits 要 1～10 的整数')
+        rp = al.get('replace', {})
+        if set(rp) - {'skills', 'exempt'}:
+            bad.append('attack_line/replace 只有 skills、exempt 两栏（折扣按技能号管，不按装备号）：%r' % sorted(rp))
+        for key, row in rp.get('skills', {}).items():
+            if not key.isdigit() or not isinstance(row, dict) or set(row) - {'extra_pct', 'except', 'armors'} or not pos(row.get('extra_pct'), 100) \
+                    or not all(pos(x, 9999) for x in row.get('except', []) + row.get('armors', [])):
+                bad.append('attack_line/replace/skills/%s 键要技能号，值要 {extra_pct: 1～100, except: [角色号…], armors: [防具号…]}：%r' % (key, row))
+        seen = [int(k) for k in rp.get('skills', {}) if k.isdigit()]
+        for why, group in rp.get('exempt', {}).items():
+            if not isinstance(group, list) or not all(pos(x, 99999) for x in group):
+                bad.append('attack_line/replace/exempt/%s 要技能号列表：%r' % (why, group))
+            else:
+                seen += group
+        if len(seen) != len(set(seen)):
+            bad.append('attack_line/replace 同一个技能号写了两处：%r' % sorted(x for x in set(seen) if seen.count(x) > 1))
+        for aid, row in al.get('actors', {}).items():
+            if not aid.isdigit() or set(row) - {'extra_pct', 'warm_pct', 'mastery_cap'} or not all(pos(v, 200 if k == 'mastery_cap' else 100) for k, v in row.items()):
+                bad.append('attack_line/actors/%s 只能写 extra_pct、warm_pct（1～100）、mastery_cap（1～200）整数：%r' % (aid, row))
     for sid, row in table.get('skills', {}).items():
         if isinstance(row, dict) and 'prep' in row:
             pr = row['prep']
@@ -1431,7 +1454,7 @@ def _attack1_shape(aid, a1) -> list:
     return bad
 
 
-TUNE_KEYS = ('D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T643', 'T645', 'T783', 'T771')  # 同 XTianqiSkills.data()：按这个顺序叠（T192 加 D198；T204 加 D208、D209；T496 加 D287；T644 加 K-D 改型；T643 加 K-C 13 人落表；T645 加 K-E 辅助出伤档；T783 加必中稀有化；T771 加启封撤专武）
+TUNE_KEYS = ('D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T643', 'T645', 'T783', 'T771', 'T863', 'T865')  # 同 XTianqiSkills.data()：按这个顺序叠（T192 加 D198；T204 加 D208、D209；T496 加 D287；T644 加 K-D 改型；T643 加 K-C 13 人落表；T645 加 K-E 辅助出伤档；T783 加必中稀有化；T771 加启封撤专武；T865 加实放和卡面对平；T838A／T838B 还没加进来，加了有 7 项小数不过，等定）
 
 
 def tune_merge(base: dict, patch: dict) -> dict:
@@ -1946,6 +1969,82 @@ def need_gear_rules(table: dict) -> list:
     for sec in ('actors', 'skills', 'states', 'shared', 'rules'):
         walk(table.get(sec, {}), sec)
     return bad
+
+
+# ---- T876：限时状态不许带永久标记 ----
+# <Permanent> 的作用不是「不到期」（回合照减、到点照样去掉），而是倒下、复活、recoverAll 不清，净化、驱散、盗形也动不了它，状态窗还写「常驻」。
+# 说明写着 N 回合的状态带着它，就会倒下再复活还在、减益解不掉。确实要带的登记在 PERMANENT_TIMED_OK，写清依据。
+PERMANENT_NOTE = re.compile(r'(?i)<\s*Permanent\s*>|<\s*永続ステート\s*>')
+
+PERMANENT_TIMED_OK = {
+    # 改写表里的：有用才留
+    1317: '亲朋好友：队友倒下后要靠身上还留着这个状态，才触发鼬开万花筒（Deselect 效果 → 公共事件 1514），去掉就开不了',
+    1833: '恨锁天地·己：放完招自己 1 回合不能动的代价；去掉标记后队友净化能把代价解掉',
+    # 原版记录、改写招还在用的：机制要它，或没效果不用动（1045、1311、1316、1839、2035 协调 12-23 定保留）
+    1045: '破阵——特殊魅惑：本来就要净化不掉，行动 5 次后自己解除',
+    1311: '水晶·修改：跟着「始源之律者」形态走，不单独清',
+    1316: '替身术免死：免死，去掉会被提前清掉',
+    1839: '恨魂不屈3：每场一次复活链上的一环（1837 → 1838＋1839），去掉会被提前清掉',
+    2003: '太极破坏效果：上身扣双防、解除时加回来；倒下清掉不走解除，扣掉的加不回来',
+    2010: '查克拉属性提升：上身加双攻、解除时扣回去；倒下清掉不走解除，加的收不回来',
+    2035: '整事儿弄景：空状态，没有效果，不用动',
+}
+PERMANENT_TIMED_PENDING = set()  # 别的分支正在去标记、去没去掉都不算过时的号（1223b 合完 T848 已清空）
+# 原版库里没有启封改写招在用的（食物酒水 50～500 回合跨战斗、难度模式被动、怪物与剧情状态等），原样留着；改写招新用到里面某一条、
+# 或给它写了改写行，要从这里拿出去重新判断
+PERMANENT_TIMED_BASE = frozenset((
+    289, 333, 334, 525, 649, 650, 651, 652, 653, 655, 656, 657, 658, 659, 660, 661, 662, 663, 664, 666, 667, 668, 669, 670, 671, 672, 673, 674,
+    675, 677, 678, 679, 680, 681, 682, 683, 684, 685, 699, 754, 755, 756, 757, 992, 1068, 1091, 1111, 1113, 1114, 1143, 1144, 1147, 1149, 1224,
+    1225, 1228, 1251, 1267, 1268, 1289, 1299, 1349, 1390, 1395, 1462, 1463, 1464, 1465, 1466, 1467, 1469, 1470, 1529, 1666, 1685, 1704, 1706,
+    1723, 1728, 1729, 1730, 1732, 1743, 1744, 1745, 1746, 1779, 2025, 2027, 2030, 2048, 2049, 2050, 2300, 2579))
+
+
+def permanent_timed_rules(rework: dict, books: dict, db_states) -> list:
+    """限时（解除时机 1／2）的状态带着 <Permanent> 且没登记的报出来；登记了却已经不带的也报。
+    db_states＝原版 States.json（没有转换产物时给 None：只查改写行自己写进去的标记，不查过时登记）。改写行用生效值算（回合、解除时机、备注增删）。"""
+    bad = []
+    has_db = db_states is not None
+    base = {int(x['id']): x for x in (db_states or []) if isinstance(x, dict) and x.get('id')}
+    for nid, spec in rework.get('new_states', {}).items():
+        if str(nid).isdigit() and isinstance(spec, dict):
+            base[int(nid)] = dict(base.get(int(spec.get('from', 0) or 0), {}), id=int(nid))
+    rows = {}
+    for name, table in (('skill_rework', rework), ('general_books', books)):  # 同 XDB.rec 的先后
+        for sid, sp in table.get('states', {}).items():
+            if str(sid).isdigit() and isinstance(sp, dict):
+                rows.setdefault(int(sid), []).append((name, sp))
+    hit = set()
+    for sid in sorted(set(base) | set(rows)):
+        rec = base.get(sid, {})
+        note, auto, name = str(rec.get('note') or ''), int(rec.get('autoRemovalTiming') or 0), str(rec.get('name') or '')
+        for _t, sp in rows.get(sid, []):
+            note = _apply_note_edit(note, sp)
+            auto = int(sp.get('auto', auto))
+            name = str(sp.get('name', name))
+            if not rec and 'turns' in sp:
+                auto = auto or 2  # 没有原版库时，写了回合数就当限时
+        if auto not in (1, 2) or PERMANENT_NOTE.search(note) is None:
+            continue
+        hit.add(sid)
+        if sid in PERMANENT_TIMED_OK or (sid in PERMANENT_TIMED_BASE and sid not in rows):
+            continue
+        where = '／'.join(t for t, _sp in rows.get(sid, [])) or '原版库'
+        bad.append('状态 %d「%s」（%s）有回合数却带着 <Permanent>：倒下复活后还在、净化不掉。限时的在改写行 note_remove 里加 "Permanent"；'
+                   '确实要带的登记进 PERMANENT_TIMED_OK 写清依据' % (sid, name, where))
+    if has_db:
+        for sid in sorted((set(PERMANENT_TIMED_OK) - PERMANENT_TIMED_PENDING | PERMANENT_TIMED_BASE) - hit):
+            bad.append('状态 %d 已经不是「限时带永久标记」，把它从 PERMANENT_TIMED_OK／BASE 里删掉' % sid)
+    return bad
+
+
+def check_permanent_timed(_args) -> bool:
+    try:
+        path = PROJECT / 'modes' / 'xiyou' / 'generated' / 'db' / 'States.json'
+        db = json.loads(path.read_text(encoding='utf-8')) if path.is_file() else None
+        bad = permanent_timed_rules(_read_table('skill_rework.json'), _read_table('general_books.json'), db)
+    except Exception as e:
+        bad = ['能读表并跑完全部检查：%s: %s' % (type(e).__name__, e)]
+    return _report('skill_rework.json＋general_books.json', '限时状态不带永久标记（T876）', bad)
 
 
 def check_skill_rework(_args) -> bool:
@@ -4870,6 +4969,8 @@ def check_ring_styles(_args) -> bool:
 # breaker_weapons.json：XTianqiBreaker（T773 破印兵器）。code → 要的参数（stat_rate.param 可为 0，其余正整数）
 BREAKER_FX = {
     'attack_times': ('value',),
+    'attack_line_hit': ('value',),
+    'warm': ('pct', 'max'),
     'turn_hits_skill_dmg': ('hits', 'value'),
     'dart_followup': ('pct', 'per_turn'),
     'shadow_stack': ('agi_pct', 'dmg_pct', 'max'),
@@ -7152,6 +7253,7 @@ CHECKS = [
     ('qiyin_altar', lambda _args: check_qiyin('altar')),
     ('qiyin_refs', check_qiyin_refs),
     ('skill_rework', check_skill_rework),
+    ('permanent_timed', check_permanent_timed),
     ('skill_overrides', lambda _args: _run_table('skill_overrides.json', skill_overrides_rules)),
     ('enemy_line', lambda _args: _run_table('enemy_line.json', enemy_line_rules)),
     ('elements_table', check_elements_table),

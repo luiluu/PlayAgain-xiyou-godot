@@ -262,6 +262,7 @@ func _rule() -> void:
 
 
 func _run() -> void:
+	XTianqiAttackLine.REDIRECT = false  # T863 起普攻谁打都转火（xiyou_tianqi_attack_line 测）；这里只测战真印自己那一条
 	XTianqiJinran.ENABLED = false  # 合批 qifeng-1222a：T839 起浸染默认开，入队自带的本命法宝会加属性、器灵会多打几下；本专项逐段数命中
 	XTianqiQiyinEffects.ENABLED = true
 	_measure()

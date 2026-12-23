@@ -1434,7 +1434,10 @@ static func _cap_equip_hits(a, gear: float) -> int:
 ## XActor.attack_times_add：自带的＋封顶后的装备攻次
 static func attack_times(a) -> float:
 	var sp := _attack_times_split(a)
-	return maxf(0.0, float(sp[1])) + float(_cap_equip_hits(a, float(sp[0])))
+	var own := maxf(0.0, float(sp[1]))
+	if XTianqiAttackLine.OWN_CAP:
+		own = minf(own, 1.0)  # T863：自带攻次封顶 1，负数按 0
+	return own + float(_cap_equip_hits(a, float(sp[0])))
 
 
 ## 这一招段数里已经含装备攻次的：普攻、渡鸦冥羽；黄泉、镜流、流萤的招段数整个换掉，前面加的不剩
@@ -1448,12 +1451,12 @@ static func _counts_attack_times(a, skill: Dictionary) -> bool:
 static func seal_hits(a, skill: Dictionary, seal: int) -> int:
 	if seal <= 0 or not equip_hits_on():
 		return seal
-	return seal_room(a, seal) if _counts_attack_times(a, skill) else mini(EQUIP_EXTRA_HITS_CAP, seal)
+	return seal_room(a, seal, skill) if _counts_attack_times(a, skill) else mini(EQUIP_EXTRA_HITS_CAP, seal)
 
 
 ## 段数里已经含装备攻次时，红印还能补几段
-static func seal_room(a, seal: int) -> int:
-	var used := equip_attack_times(a)
+static func seal_room(a, seal: int, skill := {}) -> int:
+	var used := equip_attack_times(a) + (XTianqiAttackLine.zhihu_adds(a, skill) if not skill.is_empty() else 0)  # T863：指虎的 +1 也占装备那一格
 	return maxi(0, mini(EQUIP_EXTRA_HITS_CAP, used + seal) - used)
 
 
