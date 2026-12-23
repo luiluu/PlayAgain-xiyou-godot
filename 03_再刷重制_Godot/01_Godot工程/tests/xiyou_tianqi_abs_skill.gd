@@ -124,12 +124,12 @@ func _on() -> void:
 	var e500 := XTianqiBase.abs_entry("skill_fixed_drain", 500)
 	var v500 := _raw(lg, e, 500, b)
 	_check("on.drain_mp_500", str(e500.new.pct_of) == "mmp" and v500 == floorf(float(b.mmp) * float(e500.new.pct) / 100.0), [v500, b.mmp, e500.new])
-	# raw 行（普度众生 8021：b.mhp×0.5）照原值
-	var on8021 := _raw(lg, a, 8021, b)
+	# raw 行（外壳静血装 10524：a.hp×0.2）照原值。原来拿普度众生 8021 当例子，T848 已把它改成走效果复活
+	var on10524 := _raw(lg, a, 10524, b)
 	XTianqiBase.ABS_SKILL = false
-	var off8021 := _raw(lg, a, 8021, b)
+	var off10524 := _raw(lg, a, 10524, b)
 	XTianqiBase.ABS_SKILL = true
-	_check("on.raw_8021", on8021 == off8021 and on8021 == -float(b.mhp) * 0.5, [on8021, off8021])
+	_check("on.raw_10524", on10524 == off10524 and on10524 < 0.0 and is_equal_approx(on10524, -float(a.hp) * 0.2), [on10524, off10524, a.hp])
 	# 公式被改写、对不上 orig：照原值（警告一次）
 	var sk: Dictionary = XDB.rec("Skills", 8).duplicate(true)
 	sk.damage.formulaGd = "201 + a.mat"
