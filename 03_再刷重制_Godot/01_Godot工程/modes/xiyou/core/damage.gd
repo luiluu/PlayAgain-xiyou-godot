@@ -291,6 +291,8 @@ static func pass_attack(item: Dictionary, a: XBattler, save_ctx = null, has_save
 	if d.is_empty():
 		return []
 	var v := main_stat_value(d, a)
+	if XTianqiBase.fold_on(a):  # T870：副属性不再拉低通过率；吃「攻击＋生命」的人加权平均本来更高，照旧（只消掉扣，不新增扣）
+		v = maxf(v, main_stat_value(d, a, "B"))
 	return [v, v]
 
 
@@ -314,7 +316,8 @@ static func card_damage_spec(item: Dictionary, a: XBattler) -> Dictionary:
 	return d
 
 
-## T533：主属性值。method "A"（产品口径）＝Σ(权重×属性)÷hit_weight；"B"（只给对照表）＝折算后权重最大的那一项 ÷ 折算倍数（并列物攻、魔攻优先）。
+## T533：主属性值。method "A"（产品口径）＝Σ(权重×属性)÷hit_weight；"B"（T870 起我方角色用）＝折算后权重最大的那一项 ÷ 折算倍数；
+## 并列时物攻、魔攻优先，物攻魔攻并列取高的那项；最大项是敏捷、幸运时按 XTianqiBase.fold_rate 折成攻击。
 ## 生命、魔法上限的折算倍数读标准线 hp_mult／mp_mult（默认 25），max_of（露丝）记成权重 1 的一项，值取几项里最高的。
 static func main_stat_value(d: Dictionary, a: XBattler, method := "A") -> float:
 	var l: Dictionary = XTianqiBase.line_data().get("line", {})
@@ -330,16 +333,20 @@ static func main_stat_value(d: Dictionary, a: XBattler, method := "A") -> float:
 	if d.has("max_of"):
 		var hi := 0.0
 		for k in d.max_of:
-			hi = maxf(hi, float(a.param(XTianqiSkills.STATS.find(str(k)))))
+			hi = maxf(hi, float(a.param(XTianqiSkills.STATS.find(str(k)))) * XTianqiBase.fold_solo(a, str(k)))  # T870：同 _formula，敏捷、幸运先折再比
 		terms.append(["max_of", 1.0, 1.0, hi])
 	if method == "B":
 		var best: Array = []
 		for t in terms:
 			if t[1] <= 0.0:
 				continue
-			if best.is_empty() or t[1] * t[2] > best[1] * best[2] or (t[1] * t[2] == best[1] * best[2] and t[0] in ["atk", "mat"] and not best[0] in ["atk", "mat"]):
+			var tie: bool = not best.is_empty() and is_equal_approx(t[1] * t[2], best[1] * best[2])
+			var main: bool = t[0] in ["atk", "mat"]
+			if best.is_empty() or (not tie and t[1] * t[2] > best[1] * best[2]) or (tie and main and (not best[0] in ["atk", "mat"] or t[3] > best[3])):
 				best = t
-		return a.atk if best.is_empty() else float(best[3]) / float(best[2])
+		if best.is_empty():
+			return a.atk
+		return float(best[3]) / float(best[2]) * (XTianqiBase.fold_rate(best[0]) if best[0] in ["agi", "luk"] and XTianqiBase.fold_on(a) else 1.0)
 	var num := 0.0
 	var den := 0.0
 	for t in terms:
@@ -562,6 +569,7 @@ static func _calculate(item: Dictionary, a: XBattler, b: XBattler, options := {}
 		tianqi *= XTianqiElementEffects.out_mult(a)  # 天启篇元素效果（T480）浸湿：造成的伤害 −11%（没挂恒 1）
 		tianqi *= XTianqiBrand.taken_mult(b, a)  # 天启篇烙印破防＋境底承伤＋3B 迎锋／定形／不移（只生命伤害、吸取；开关关着恒 1）
 		tianqi *= XTianqiRunewordSigs.out_mult(a, item, options) * XTianqiRunewordSigs.taken_mult(b, kind, options)  # T680（2L～2O 石心／破晓缩减与守护之魂／庇护阵／石心／盾碎承伤减免；西游档／关开关恒 1）
+		tianqi *= XTianqiWeakB1C.taken_mult(b)  # T857（弱者专属词条 白起）：每欠 1 点杀气受到的伤害 +5%（没欠、西游档恒 1）
 		tianqi *= XTianqiSuits.taken_mult(b)  # T778（2D 招牌套红魔 3 件自身受伤害 +15%；西游档／关开关恒 1）
 	var tq_elem := tq_deck and b is XEnemy
 	var conv_e := 0 if (explicit != null or frame.noElement) else conversion_id(item, a, options)

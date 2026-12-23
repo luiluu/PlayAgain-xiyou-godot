@@ -29,6 +29,8 @@ static func reload_table(d := {}) -> void:
 
 
 static func entry(key: String) -> Dictionary:
+	if key == XTianqiSkillAffix.KEY:
+		return data().get(key, {})
 	for x in data().get("affixes", []):
 		if str(x.get("key", "")) == key:
 			return x
@@ -93,6 +95,11 @@ static func _fills(key: String, tier: int, grade: String, extra: Dictionary) -> 
 		f["rate"] = num_text(a.condition.rate)
 	if a.has("turns"):
 		f["turns"] = num_text(a.turns)
+	if key == XTianqiSkillAffix.KEY:
+		var who := int(extra.get("actor", 0))
+		f["who"] = XTianqiSkillAffix.actor_name(who) if who > 0 else str(entry(key).get("any_who", ""))
+		f["skill"] = XTianqiSkillAffix.skill_name(who, int(extra.get("skill", 0))) if who > 0 else str(entry(key).get("any_skill", ""))
+		f["top"] = str(XTianqiSkillAffix.top())
 	return f
 
 
@@ -133,8 +140,11 @@ static func line(key: String, tier: int, grade: String, extra := {}) -> String:
 
 
 ## 装备上一条词条的说明行：吸取来的（absorbed，T772）行首标〔吸〕。tier＝不带阶的条按第几阶算
-static func entry_line(a: Dictionary, tier := 1) -> String:
+## live＝技能等级词条点到的人还没学会时补一句；写死进装备说明的传 false（显示时由 desc_base_of 现补）
+static func entry_line(a: Dictionary, tier := 1, live := true) -> String:
 	var t := line(str(a.get("key", "")), int(a.get("tier", tier)), str(a.get("grade", "normal")), a.get("extra", {}))
+	if live and t != "" and XTianqiSkillAffix.is_entry(a) and XTianqiSkillAffix.unlearned(a.get("extra", {})):
+		t += str(entry(XTianqiSkillAffix.KEY).get("unlearned", ""))
 	return ("〔吸〕" + t) if t != "" and bool(a.get("absorbed", false)) else t
 
 
@@ -205,7 +215,7 @@ static func robe_split_affixes(obj) -> bool:
 static func desc_base_of(obj: Dictionary) -> String:
 	if robe_split_affixes(obj):
 		return str(obj.get("tianqi_desc_base", obj.get("description", "")))
-	return str(obj.get("description", ""))
+	return XTianqiSkillAffix.decorate(obj, str(obj.get("description", "")))
 
 
 ## 列表短标签数组（给仓库、装备候选、进阶选材用）：如 ["四阶", "极"]／["四阶", "稀有"]；非天启或无词条返回 []

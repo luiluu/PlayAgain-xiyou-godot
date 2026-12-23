@@ -81,7 +81,7 @@ static func effective_quality(item: Dictionary) -> String:
 
 static func cost(entry: Dictionary, item: Dictionary = {}) -> int:
 	var c: Array = data().get("costs", [])
-	var tier := effective_tier(item, entry)
+	var tier := XTianqiSkillAffix.price_tier(item, effective_tier(item, entry))
 	return int(c[clampi(tier - 1, 0, c.size() - 1)]) if not c.is_empty() else 0
 
 
@@ -109,8 +109,8 @@ static func washable(item: Dictionary, keep: int) -> Array:
 	return range(list.size()).filter(func(i): return i != keep and not bool(list[i].get("absorbed", false)))
 
 
-## 这一条能重铸成的词条
-static func choices(item: Dictionary, index: int) -> Array:
+## 这一条能重铸成的词条；s＝哪个存档（不给时认当前存档）
+static func choices(item: Dictionary, index: int, s: XState = null) -> Array:
 	var list: Array = list_of(item)
 	if index < 0 or index >= list.size():
 		return []
@@ -119,13 +119,16 @@ static func choices(item: Dictionary, index: int) -> Array:
 	for i in list.size():
 		if i != index:
 			others.append(str(list[i].key))
+	if XTianqiSkillAffix.is_entry(list[index]):
+		return [XTianqiSkillAffix.KEY] if XTianqiSkillAffix.on(s) else []  # 技能等级词条只在本类里换人换招（T873）
 	var tier := effective_tier(item, list[index])
 	var slot := XTianqiAffixRoll.slot_key(item)
 	var q := effective_quality(item)
 	var group := "fabao" if XTianqiAffixRoll.general_artifact(item) else T.slot_group(slot)
-	return T.candidates(layer, group).filter(func(k): return not others.has(k) and T.available_for(k, tier, slot, q) \
+	var out := T.candidates(layer, group).filter(func(k): return not others.has(k) and T.available_for(k, tier, slot, q) \
 		and not T.is_action_rare(k) \
 		and (bool(data().get("allow_rare", false)) or not bool(T.affix(k).get("rare", false))))
+	return out if others.has(XTianqiSkillAffix.KEY) else XTianqiSkillAffix.extend(out, s, layer, tier, slot, q)
 
 
 ## 重铸第 index 条；rng 返回 [0,1)（缺省存档派生流 XTianqiRandom.item_roll，开关关着回到 randf）。返回 {ok: 新的那条} 或 {error}
@@ -141,9 +144,11 @@ static func reforge(s: XState, item: Dictionary, index: int, rng := Callable(), 
 		return {"error": "七印原生词条不能重铸，只能重铸吸取来的"}
 	if bool(list[index].get("absorbed", false)) and not redo_absorbed:
 		return {"error": "这条是吸取来的，默认不重铸", "absorbed": true}
-	var c := choices(item, index)
+	var c := choices(item, index, s)
 	if c.is_empty():
 		return {"error": "这条没有别的词条可重铸"}
+	if XTianqiSkillAffix.is_entry(list[index]) and not XTianqiSkillAffix.can_swap(s, list[index]):
+		return {"error": "没有别的招可换"}
 	var price := price_of(s, item, index)
 	if int(s.gold) < price:
 		return {"error": "%s不足（要 %d）" % [str(XDB.system().get("currencyUnit", "精魂")), price]}
@@ -151,10 +156,12 @@ static func reforge(s: XState, item: Dictionary, index: int, rng := Callable(), 
 		rng = XTianqiRandom.item_roll(s, item, "reforge")  # 存档派生（装备 instanceId＋tq_rng_n），读档不能重掷（O-449）
 	var key := XTianqiAffixRoll._pick(c, rng)
 	var old: Dictionary = list[index]
-	var e := XTianqiAffixRoll._entry(key, effective_tier(item, old), effective_quality(item), rng)
+	var e := XTianqiSkillAffix.make(key, c, effective_tier(item, old), effective_quality(item), rng, s, old)
+	if e.is_empty():
+		return {"error": "这条没有别的词条可重铸"}
 	if not bool(data().get("allow_perfect", true)) and str(e.grade) == "perfect":
 		e.grade = "fine"
-	if is_qiyin(item) and index < 3 and bool(item.qiyin.get("true_seal", false)):
+	if is_qiyin(item) and index < 3 and bool(item.qiyin.get("true_seal", false)) and not XTianqiSkillAffix.is_entry(e):
 		e.grade = "perfect"  # 真印前 3 槽固定极（吸取只占槽，重铸要保住）；第 4～7 槽照常掷成色
 	if bool(old.get("growth", false)):
 		e["growth"] = true
@@ -186,11 +193,13 @@ static func reforge_locked(s: XState, item: Dictionary, keep: int, rng := Callab
 	for i in washable(item, keep):
 		var probe := item.duplicate()
 		probe["tianqi_affixes"] = work
-		var c := choices(probe, i)
+		var c := choices(probe, i, s)
 		if c.is_empty():
 			continue
 		var old: Dictionary = work[i]
-		var e := XTianqiAffixRoll._entry(XTianqiAffixRoll._pick(c, rng), effective_tier(item, old), effective_quality(item), rng)
+		var e := XTianqiSkillAffix.make(XTianqiAffixRoll._pick(c, rng), c, effective_tier(item, old), effective_quality(item), rng, s, old)
+		if e.is_empty():
+			continue
 		if not bool(data().get("allow_perfect", true)) and str(e.grade) == "perfect":
 			e.grade = "fine"
 		if bool(old.get("growth", false)):

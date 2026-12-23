@@ -412,6 +412,9 @@ func _action_effect(args: Array) -> void:
 		if t == null:
 			continue
 		if not [9, 10].has(int(skill.get("scope", 0))) and not (XStateEffects.FIX_LOTUS_7303 and int(skill.get("id", 0)) == 7303):
+			var wt = XTianqiWeakB1B.seg_redirect(logic, skill, t)  # 天启篇弱者专属词条 桑克莱「战象分三砸」：倒下的人剩的段转给名单里还站着的
+			if wt != null:
+				t = wt
 			var turned = XTianqiAttackLine.redirect(logic, user, skill, t)  # T863 普攻转火（排在战真印之前）
 			if turned != null:
 				t = turned

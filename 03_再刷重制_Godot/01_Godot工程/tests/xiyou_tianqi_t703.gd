@@ -42,6 +42,7 @@ func _setup() -> Array:
 	g.recover_all()
 	var lg: XBattleLogic = _h._make_dummy_battle(s, 2, "0000000000000703")
 	var foe: XBattler = lg.enemies[0]
+	XEnemy.measure_hp_mult = 1e6  # T870（小A P2-2）：能力值上限会把加的血夹掉，木桩被打死后智能选招全返空
 	foe.add_param(0, 1.0e10)
 	foe.param_mark_dirty()
 	foe.param_refresh()
@@ -84,7 +85,9 @@ func _test_gamma() -> void:
 	var lg: XBattleLogic = stp[1]
 	var g: XActor = stp[2]
 	var foe: XBattler = stp[3]
+	XTianqiBase.STAT_FOLD = false  # T870：单段上限按卡面系数量，双攻折算不算进去
 	var per_hit := XTianqiSkills.formula(g, foe, XDB.rec("Skills", 10261)) / maxf(1e-9, _unit(g, foe, 10261))
+	XTianqiBase.STAT_FOLD = true
 	var cap := XTianqiBase.single_hit_cap(g, 10261)
 	_check("gamma_single_hit_cap", per_hit > 0.0 and per_hit <= cap + 1e-6, {"per_hit_game": per_hit, "cap": cap})
 	lg.end_battle(0)

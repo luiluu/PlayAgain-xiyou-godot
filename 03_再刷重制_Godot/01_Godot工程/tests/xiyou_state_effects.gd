@@ -102,11 +102,11 @@ class ChainLogic:
 	extends ReviveLogic
 	var chain := 3
 	var ran := 0
-	func _force_action(p: Array, first_subject: XBattler) -> Array:
+	func _force_action(p: Array, first_subject: XBattler, from_event := false) -> Array:
 		ran += 1
 		if ran < chain:
 			XStateEffects.queue_force_quiet(actors[0], 1, 0)
-		return super._force_action(p, first_subject)
+		return super._force_action(p, first_subject, from_event)
 
 
 class ValueBattler:

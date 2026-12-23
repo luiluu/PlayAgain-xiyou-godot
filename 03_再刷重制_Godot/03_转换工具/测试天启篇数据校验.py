@@ -36,6 +36,56 @@ def run(fn, *a):
     return ok, buf.getvalue()
 
 
+class PermanentTimedRules(unittest.TestCase):
+    """T876：限时状态带 <Permanent> 要报；登记过的放行，登记过时也报。"""
+    DB = [None, {'id': 1, 'name': '甲', 'note': '<Permanent>', 'autoRemovalTiming': 2}, {'id': 2, 'name': '乙', 'note': '<permanent>', 'autoRemovalTiming': 0}]
+
+    def setUp(self):
+        self.keep = chk.PERMANENT_TIMED_OK, chk.PERMANENT_TIMED_BASE, chk.PERMANENT_TIMED_PENDING
+        chk.PERMANENT_TIMED_OK, chk.PERMANENT_TIMED_BASE, chk.PERMANENT_TIMED_PENDING = {}, frozenset(), set()
+
+    def tearDown(self):
+        chk.PERMANENT_TIMED_OK, chk.PERMANENT_TIMED_BASE, chk.PERMANENT_TIMED_PENDING = self.keep
+
+    def ids(self, states, new=None, books=None, db=DB):
+        out = chk.permanent_timed_rules({'states': states, 'new_states': new or {}}, {'states': books or {}}, db)
+        return [int(x.split('「')[0].split()[1]) for x in out]
+
+    def test_base(self):
+        self.assertEqual(self.ids({}), [1])
+
+    def test_removed(self):
+        self.assertEqual(self.ids({'1': {'note_remove': ['Permanent']}}), [])
+
+    def test_whole_battle_turned_timed(self):  # 整场的改成按回合，忘了去标记
+        self.assertEqual(self.ids({'1': {'note_remove': ['Permanent']}, '2': {'turns': 2, 'auto': 2}}), [2])
+
+    def test_timed_turned_whole_battle(self):
+        self.assertEqual(self.ids({'1': {'auto': 0}}), [])
+
+    def test_new_state(self):
+        self.assertEqual(self.ids({'1': {'note_remove': ['Permanent']}, '10999': {'turns': 2}}, {'10999': {'from': 1}}), [10999])
+
+    def test_books_and_note_add(self):
+        self.assertEqual(self.ids({'1': {'note_remove': ['Permanent']}}, books={'1': {'note_add': '<Permanent>'}}), [1])
+
+    def test_no_db(self):
+        self.assertEqual(self.ids({'5': {'turns': 2, 'note_add': '<Permanent>'}}, db=None), [5])
+
+    def test_registered(self):
+        chk.PERMANENT_TIMED_OK = {1: '有依据'}
+        self.assertEqual(self.ids({}), [])
+
+    def test_base_list_not_for_reworked(self):  # 原版名单只管没改写行的
+        chk.PERMANENT_TIMED_BASE = frozenset((1,))
+        self.assertEqual(self.ids({}), [])
+        self.assertEqual(self.ids({'1': {'turns': 3}}), [1])
+
+    def test_stale(self):
+        chk.PERMANENT_TIMED_OK = {1: '有依据', 2: '过时'}
+        self.assertEqual(len(chk.permanent_timed_rules({}, {}, self.DB)), 1)
+
+
 class AffixSlotRules(unittest.TestCase):
     """T772：1～7 条、层上限、吸取次数、兵器组基础池 ≥ 7、七印七条。"""
     def setUp(self):
@@ -73,6 +123,38 @@ class AffixSlotRules(unittest.TestCase):
         self.bad('qiyin_gear.weapon_rule')
         self.d['grades']['true_rest'] = {'grade': 'x', 'upgrade_chance': 2}
         self.bad('true_rest')
+
+
+class SkillLevelRules(unittest.TestCase):
+    """T873 技能等级词条"""
+
+    def setUp(self):
+        d = chk.DATA_DIR
+        self.t, self.x, self.g = (json.loads((d / n).read_text(encoding='utf-8')) for n in ('affix_table.json', 'affix_text.json', 'skill_groups.json'))
+
+    def bad(self, text):
+        out = chk.skill_level_rules(self.t, self.x, self.g)
+        self.assertTrue(any(text in x for x in out), out)
+
+    def test_ok(self):
+        self.assertEqual(chk.skill_level_rules(self.t, self.x, self.g), [])
+
+    def test_odds(self):
+        self.t['skill_level']['special_odds']['bingqi']['zhengdao'] = 0.9
+        self.bad('留得出基础层')
+
+    def test_entrance(self):
+        self.t['affixes'].append(self.t['skill_level']['affix'])
+        self.bad('不进 affixes')
+
+    def test_raven(self):
+        self.g['actors']['167']['groups'].append({'root': 10127, 'type': '功能'})
+        self.bad('渡鸦')
+
+    def test_sukuna(self):
+        for g in self.g['actors']['172']['groups']:
+            g.pop('source', None)
+        self.bad('宿傩')
 
 
 class GuardianPhase4Rules(unittest.TestCase):
@@ -1240,13 +1322,27 @@ class ForcedCopyT255(unittest.TestCase):
         self.assertTrue(any('502' in b for b in chk.forced_copy_rules(self.t)))
 
     def test_unreachable_needs_reason_and_gap(self):
-        # 4507 玛莎风旋术：公共事件 945 只在学了 229 时放 4893，天启篇走不到，登在 forced_copy_unreachable 放行
+        # 走不到的副本登在 forced_copy_unreachable 放行，要写原因（表里原来的一条 4507 玛莎风旋术 T862 起副本 4893 已进卡，不用登）
+        self.t['skills']['502']['effects_remove'] = []
+        self.t['forced_copy_unreachable']['502'] = '测试：走不到'
         self.assertEqual(chk.forced_copy_rules(self.t), [])
-        self.assertIn('4507', self.t['forced_copy_unreachable'])
-        self.t['forced_copy_unreachable']['4507'] = ' '
-        self.assertTrue(any('4507' in b for b in chk.forced_copy_rules(self.t)))
-        del self.t['forced_copy_unreachable']['4507']
-        self.assertTrue(any('4507' in b for b in chk.forced_copy_rules(self.t)))
+        self.t['forced_copy_unreachable']['502'] = ' '
+        self.assertTrue(any('502' in b for b in chk.forced_copy_rules(self.t)))
+        del self.t['forced_copy_unreachable']['502']
+        self.assertTrue(any('502' in b for b in chk.forced_copy_rules(self.t)))
+
+    def test_masha_secret_copy_in_card(self):
+        # T862：公共事件 945 会强制放的 4893 进卡，不再靠「走不到」登记；4893 自己不再调 945（不然自己带出自己）
+        self.assertNotIn('4507', self.t['forced_copy_unreachable'])
+        self.assertIn([44, 945], self.t['skills']['4893']['effects_remove'])
+        del self.t['skills']['4893']
+        self.assertTrue(any('4893' in b for b in chk.forced_copy_rules(self.t)))
+
+    def test_hit_extra_burst_format(self):
+        row = self.t['states']['1642']
+        self.assertFalse(any('hit_extra_every' in b for b in chk.skill_rework_rules(self.t)))
+        row['hit_extra_every'] = 1
+        self.assertTrue(any('hit_extra_every' in b for b in chk.skill_rework_rules(self.t)))
 
     def test_unreachable_stale(self):
         self.t['forced_copy_unreachable']['502'] = '测试'
@@ -1649,11 +1745,41 @@ class K5SixTables(unittest.TestCase):
         t['entries']['w21']['proj']['4507']['oops'] = 1
         self.has(chk.weak_affix_rules(t, six), 'proj')
         t = self.load('weak_affix_table.json')
+        t['entries']['w17']['proj']['188']['mult_pct'] = 1.1  # 倍率填整数百分比（附则 E）
+        self.has(chk.weak_affix_rules(t, six), 'proj.188.mult_pct')
+        t = self.load('weak_affix_table.json')
         t['entries']['w23']['thunder']['full_high'] = 9   # 高档满格比低档多
         t['entries']['w103']['mark']['cut_pct'] = 0
         t['entries']['w42']['invite'].pop('cast')
         b = chk.weak_affix_rules(t, six)
         for w in ('thunder 满格', 'cut_pct', 'invite.cast'):
+            self.has(b, w)
+        # T853／T858：定名、启封档位、额外费用
+        tiers = self.load('skill_rework.json')['tiers']
+        t = self.load('weak_affix_table.json')
+        self.assertEqual(chk.weak_affix_rules(t, six, None, tiers), [])
+        t['entries']['w42']['name'] = '掷矛邀战'
+        self.has(chk.weak_affix_rules(t, six), 'name 同定名表')
+        for bad_actor in (2, 141):
+            t = self.load('weak_affix_table.json')
+            t['entries']['w21']['actor'] = bad_actor
+            self.has(chk.weak_affix_rules(t, six, None, tiers), 'actor 是启封弱者')
+        t = self.load('weak_affix_table.json')
+        t['entries']['w21']['extra_cost'] = {'skills': [4507], 'kind': 'hp', 'pct': 5, 'replace_mp': True, 'fallback': 'normal'}
+        self.assertEqual(chk.weak_affix_rules(t, six, None, tiers), [])
+        t['entries']['w21']['extra_cost'].update(pct=0.5, fallback='free')
+        b = chk.weak_affix_rules(t, six)
+        for w in ('extra_cost.pct', 'extra_cost.fallback'):
+            self.has(b, w)
+        t = self.load('weak_affix_table.json')
+        t['entries']['w62']['proj']['4506']['pct'] = 0.8   # T855 攒放表：小数百分比、小数系数、没上限、不认识的字段、前置不是列表
+        t['entries']['w62']['proj']['4506']['drop_need'] = 5448
+        t['entries']['w62']['stock']['mpct'] = 0.9
+        t['entries']['w34']['stock'].pop('cap')
+        t['entries']['w73']['stock']['oops'] = 1
+        t['entries']['w61']['need'] = 5522
+        b = chk.weak_affix_rules(t, six)
+        for w in ('4506.pct', '4506.drop_need', 'w62.stock.mpct', 'w34.stock.cap', 'w73.stock 字段', 'w61.need'):
             self.has(b, w)
         t = self.load('weak_affix_table.json')
         with tempfile.TemporaryDirectory() as d:
@@ -2474,6 +2600,28 @@ class SuitSingleFixedCheckTest(unittest.TestCase):
         t['suits'].pop('3')
         bad = chk.suit_single_fixed_rules(t, self.db, self.tpl)
         self.assertTrue(any('不漏不多' in x for x in bad), bad)
+
+
+class StatFoldAndForceCut(unittest.TestCase):
+    """T870：副属性折算表、连放牌打折的格式。"""
+    GOOD = {'panel': {'main': 12580, 'off': 3583, 'agi': 5182, 'luk': 3829}, 'pct': {'agi': 240, 'luk': 330, 'pair': 160}}
+
+    def test_stat_fold(self):
+        self.assertEqual(chk.stat_fold_rules(self.GOOD), [])
+        self.assertTrue(chk.stat_fold_rules(None))
+        for sec, k, v in (('pct', 'agi', 250), ('pct', 'luk', 3.3), ('pct', 'pair', 165), ('panel', 'agi', 0), ('panel', 'main', 25160)):
+            bad = copy.deepcopy(self.GOOD)
+            bad[sec][k] = v
+            self.assertTrue(chk.stat_fold_rules(bad), (sec, k, v))
+        bad = copy.deepcopy(self.GOOD)
+        del bad['pct']['pair']
+        self.assertTrue(chk.stat_fold_rules(bad))
+
+    def test_force_cut(self):
+        t = lambda fc: {'skills': {'9967': {'force_cut': fc}}}
+        self.assertEqual(chk.coef_integer_rules(t({'ce': 1683, 'pct': 28})), [])
+        for fc in ({'ce': 1683, 'pct': 0.28}, {'ce': 1683, 'pct': 0}, {'ce': 1683}, {'ce': 0, 'pct': 28}, 28):
+            self.assertTrue(chk.coef_integer_rules(t(fc)), fc)
 
 
 if __name__ == '__main__':

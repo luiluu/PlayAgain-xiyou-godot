@@ -44,14 +44,16 @@ static func data() -> Dictionary:
 			push_error("XTianqiGeneralBooks: JSON 解析失败 " + PATH)
 			return {}
 		_data = parsed
-		if TUNE_T783:
-			var t783_sk = _data.get("tune", {}).get("T783", {}).get("skills", {})
-			if t783_sk is Dictionary:
-				for k in t783_sk:
+		for layer in ["T783", "T865"]:  # T865 跟技能改写表同一个开关（XTianqiBase.TUNE_T865）
+			if not (TUNE_T783 if layer == "T783" else XTianqiBase.TUNE_T865):
+				continue
+			var tune_sk = _data.get("tune", {}).get(layer, {}).get("skills", {})
+			if tune_sk is Dictionary:
+				for k in tune_sk:
 					if str(k).begins_with("_"):
 						continue
 					var cur = _data.get("skills", {}).get(k)
-					_data["skills"][k] = XTianqiSkills.tune_merge(cur if cur is Dictionary else {}, t783_sk[k])
+					_data["skills"][k] = XTianqiSkills.tune_merge(cur if cur is Dictionary else {}, tune_sk[k])
 		_skills = {}
 		for k in _data.get("skills", {}):
 			if str(k).is_valid_int():

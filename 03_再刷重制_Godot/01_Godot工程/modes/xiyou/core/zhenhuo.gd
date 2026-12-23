@@ -92,7 +92,7 @@ static func apply_begin(logic, u, skill: Dictionary, t):
 		slot = {"target": t, "marked_before": t.is_state_affected(MARK), "chased": false, "marked": false}
 		_slots.append(slot)
 	var fire := _fire(skill, u)
-	if fire and UNIQUE.has(int(skill.get("id", 0))) and not slot.marked and is_owner(u):
+	if fire and UNIQUE.has(int(skill.get("id", 0))) and not slot.marked and is_owner(u) and not XTianqiWeakB1C.masks_mark(logic, u):  # T857 一根猴毛·火：真火给了队友，自己不挂印记
 		if mark(logic, t):
 			slot.marked = true
 	slot.fire = fire
@@ -128,7 +128,7 @@ static func apply_end(logic, u, skill: Dictionary, t, slot, r: Dictionary) -> vo
 		owner = origin
 	if owner == null and is_owner(u):
 		owner = u
-	if owner == null:
+	if owner == null or XTianqiWeakB1C.masks_mark(logic, owner):  # T857：印记不再带出横扫
 		return
 	var index: int = logic.enemies.find(t)
 	if index < 0:

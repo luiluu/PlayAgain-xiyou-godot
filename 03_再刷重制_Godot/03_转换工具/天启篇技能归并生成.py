@@ -35,7 +35,7 @@ OUT = XY / 'tianqi_data' / 'skill_groups.json'
 TABLE = ROOT / '04_验证' / 'T869_技能归并' / '分类表.md'
 ATTACK = 1
 # 同 XTianqiSkills.data() 的叠加顺序
-TUNES = ['D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T643', 'T645', 'T783', 'T771', 'T838A', 'T838B']
+TUNES = ['D189', 'D200', 'D198', 'D208', 'D209', 'D287', 'T644', 'T643', 'T645', 'T783', 'T771', 'T838A', 'T838B', 'T863', 'T874', 'T865', 'T870', 'T870F']
 PASSIVE = {'被动', '光环', '心法', '血脉', '领袖', '领袖说明', '进阶', None}
 SUKUNA = XY / 'core' / 'sukuna.gd'
 RAVEN_NO_LEVEL = range(10127, 10140)  # 同 XSkillMastery.note_max：渡鸦这一段运行时上限写死 0

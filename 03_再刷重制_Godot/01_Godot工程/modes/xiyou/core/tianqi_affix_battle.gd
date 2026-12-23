@@ -317,6 +317,16 @@ static func _same_equips(x: Array, y: Array) -> bool:
 	return true
 
 
+## 技能等级词条（XTianqiSkillAffix）：战斗中按开战时的视图缓存，战斗外现算
+static func skill_levels(a) -> Dictionary:
+	if _store(_logic()).is_empty():
+		return XTianqiSkillAffix.levels(a)
+	var v := view(a)
+	if not v.has("skill_lv"):
+		v["skill_lv"] = XTianqiSkillAffix.levels(a)
+	return v.skill_lv
+
+
 static func _pv(a, key: String) -> float:
 	var v := view(a)
 	return float(v.get("p", {}).get(key, 0.0)) if not v.is_empty() else 0.0
