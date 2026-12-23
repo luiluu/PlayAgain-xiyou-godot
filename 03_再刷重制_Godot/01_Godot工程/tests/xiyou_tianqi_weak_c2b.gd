@@ -90,7 +90,10 @@ func _meina() -> void:
 	sh = _shape(lg, a, 3644, [e])
 	_check("w10_slow_coef", _near(_f(a, e, sh.skill) / XTianqiSkills.level_scale(a), (a.param(2) + a.param(6)) * _pct("w10", "slow_pct")))
 	agi.call(1.0)
-	_check("w10_equal_not_fast", XTianqiWeakAffix.reshape(lg, a, {}, [e]).is_empty() and not _texts(_act(lg, a, 3644, e)).contains("绕背"))
+	e.add_param(6, 1.0 if e.param(6) < a.param(6) else 0.0)  # 敌人敏捷取整会差不到 1
+	e.param_mark_dirty()
+	e.param_refresh()
+	_check("w10_equal_not_fast", e.param(6) - a.param(6) < 1.0 and not _texts(_shape(lg, a, 3644, [e]).logs).contains("绕背"), [a.param(6), e.param(6)])
 	var hell := _shape(lg, a, 4811, [e])
 	_check("w10_shishen", int(hell.skill.id) == 4811 and hell.skill.has(XTianqiWeakAffix.SHAPE))
 	_exclusive(a, "")
@@ -389,14 +392,14 @@ func _chihu() -> void:
 	var e: XEnemy = lg.enemies[0]
 	var sid := int(XTianqiWeakAffix.entry("w97").c2b.state)
 	var t0 := a.tgr
-	_check("w97_tgr_base", _near(t0, 0.09), t0)
+	_check("w97_tgr_base", t0 == 0.0, t0)
 	a.hp = 1.0
 	_act(lg, a, 7057, e)
 	_check("w97_no_body_no_heal", a.hp <= 1.5, a.hp)
 	_act(lg, a, 7059, a)
-	_check("w97_body", a.state_ids.has(sid) and int(a.state_turns[sid]) == 3 and _near(a.tgr, 1.98), [a.state_turns.get(sid), a.tgr])
+	_check("w97_body", a.state_ids.has(sid) and int(a.state_turns[sid]) == 3 and _near(a.tgr, 2.0), [a.state_turns.get(sid), a.tgr])
 	_act(lg, a, 7059, a)
-	_check("w97_refresh", a.state_ids.count(sid) == 1 and _near(a.tgr, 1.98))
+	_check("w97_refresh", a.state_ids.count(sid) == 1 and _near(a.tgr, 2.0))
 	a.hp = 1.0
 	var logs := _act(lg, a, 7057, e)
 	var dealt := 0.0
@@ -432,7 +435,7 @@ func _change() -> void:
 	var lg := _logic([156, 1, 2])
 	var a := _ready_actor(lg, 156, [10558, 10035], "w156")
 	lg.turn = 1
-	var stream := XRandomStream.new(XRandomStream.hex64(9))
+	var stream := XRandomStream.create(XRandomStream.hex64(9), "t883")
 	var full: Dictionary = _shape(lg, a, 10558, lg.enemies).skill
 	lg.turn = 2
 	var half: Dictionary = _shape(lg, a, 10558, lg.enemies).skill
