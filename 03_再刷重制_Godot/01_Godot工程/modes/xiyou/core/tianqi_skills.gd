@@ -1202,7 +1202,7 @@ static func _formula(a, b, item: Dictionary, sp_override: Dictionary = {}) -> fl
 		return -float(d.flat) if kind in [3, 4] else float(d.flat)
 	var base := 0.0
 	var stats: Dictionary = d.get("stats", {"atk": 1})
-	var wp := XTianqiWeakAffix.proj_of(a, _cur_skill)  # 天启篇弱者专属词条批 1：本人投影（玛莎换属性、克洛什单体 ×2）
+	var wp := XTianqiWeakAffix.proj_of(a, _cur_skill)  # 天启篇弱者专属词条批 1：本人投影（玛莎换属性、克洛什单体倍率）
 	if wp.has("stat_swap"):
 		stats = XTianqiWeakAffix.swap_stats(stats, wp.stat_swap)
 	for k in stats:

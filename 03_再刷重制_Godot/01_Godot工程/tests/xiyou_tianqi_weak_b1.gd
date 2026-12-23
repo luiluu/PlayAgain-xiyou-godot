@@ -281,20 +281,20 @@ func _kloss() -> void:
 	var u: XActor = r[2]
 	_check("kloss_multi_enemy", lg.enemies.size() >= 2, lg.enemies.size())
 	var t: XEnemy = lg.enemies[0]
-	# ① 三招都改到了：本人看到的 188／189／190 都是单体，说明 ×2；追加招也是单体
+	# ① 三招都改到了：本人看到的 188／189／190 都是单体，说明 ×1.1；追加招也是单体
 	var views := [188, 189, 190].map(func(id): return _view(u, id))
 	var notes: Array = views.map(func(v): return str(v.get("note", "")))
 	_check("kloss_scope_all3", views.all(func(v): return int(v.get("scope", 0)) == 1 and v.get(XTianqiWeakAffix.VIEW_MARK, "") == "w17"), views.map(func(v): return v.get("scope")))
-	_check("kloss_text", notes[0].contains("单个敌人 物理攻击、敏捷、幸运各×80%") and notes[0].contains("对象:单个敌人") and notes[1].contains("各×14%")
-		and notes[2].contains("各×26%") and notes[0].contains("专属·精准击中"), notes.map(func(n): return _lines(n)))
+	_check("kloss_text", notes[0].contains("单个敌人 物理攻击、敏捷、幸运各×44%") and notes[0].contains("对象:单个敌人") and notes[1].contains("各×7.7%")
+		and notes[2].contains("各×14.3%") and notes[0].contains("专属·精准击中"), notes.map(func(n): return _lines(n)))
 	var follow_rows := XTianqiSkills._follow_of(u, XDB.rec("Skills", 188))
 	_check("kloss_follow_cast_single", follow_rows.size() == 2 and follow_rows.all(func(c): return int(c[0].scope) == 1), follow_rows.map(func(c): return [c[0].id, c[0].scope]))
-	# 系数 ×2（三招）
+	# 系数 ×1.1（三招；F3 从 ×2 压下来）
 	var on := [188, 189, 190].map(func(id): return _f(u, t, id))
 	_exclusive(u, "")
 	var off := [188, 189, 190].map(func(id): return _f(u, t, id))
 	_exclusive(u, "w17")
-	_check("kloss_mult2", range(3).all(func(i): return _near(float(on[i]), float(off[i]) * 2.0)), [on, off])
+	_check("kloss_mult", range(3).all(func(i): return _near(float(on[i]), float(off[i]) * 1.1)), [on, off])
 	# ④ 多敌场面主招只打一个；追加打同一个目标
 	var sp: Dictionary = XTianqiSkills._skills[188]
 	var keep = sp.follow
@@ -365,7 +365,7 @@ func _kloss() -> void:
 
 ## ② 固定种子下追加出不出、出哪招，和没戴时一样。战斗随机是一条流（理由只是标签），多敌时全体打 3 人、单体打 1 人，命中、暴击、浮动取数的次数不同，
 ## 追加那一掷在流里的位置自然不同；所以在「只剩一个敌人」（单首领档，主招戴不戴都只打这一个人、取数次数相同）下比：每一掷的结果都要一样。
-## 同时量主招一下的伤害：×2
+## 同时量主招一下的伤害：×1.1
 func _kloss_seed() -> void:
 	_on("w17")
 	var seqs := []
@@ -398,7 +398,7 @@ func _kloss_seed() -> void:
 	var n: int = seqs[0].filter(func(x): return not x.is_empty()).size()
 	print("KLOSS_SEED ", JSON.stringify({"off": seqs[0], "on": seqs[1], "follows": n}))
 	_check("kloss_seed_same_follow", seqs[0] == seqs[1] and n > 5 and n < 30, n)
-	_check("kloss_single_boss_x2", _near(float(dmg[1]), float(dmg[0]) * 2.0), dmg)
+	_check("kloss_single_boss_mult", _near(float(dmg[1]), float(dmg[0]) * 1.1), dmg)
 
 
 # ---- 验收 4：三层约束生效即让步（混子之盾嘲讽：敌人本来就打嘲讽的人，列表没变也不引导） ----

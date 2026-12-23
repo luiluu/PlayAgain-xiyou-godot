@@ -582,7 +582,7 @@ static func say(text: String) -> Dictionary:
 
 
 # ---- 本人投影（批 1：纯数据样板，v0.3 第三节＋v0.3.1 第三节 21、17） ----
-## 表 entries[键].proj：{技能号: {stat_swap {原属性: 新属性}, mult 整数倍率, scope 新范围, header {表头: 值}, text {原词: 新词}}}。
+## 表 entries[键].proj：{技能号: {stat_swap {原属性: 新属性}, mult 倍率, scope 新范围, header {表头: 值}, text {原词: 新词}}}。
 ## 只改本人看到的那一份技能（skill_view 复制一份改，不碰共享的改写表、XDB 记录）：技能页、帮助卡、战斗技能表、自动战斗、追加招都读这一份；
 ## 伤害（stat_swap、mult）在 XTianqiSkills.formula 里按出手者 proj_of 算。要角色卡开着（cards_on）：卡关着时技能不走模块公式，投影整个不做。
 
@@ -682,7 +682,7 @@ static func _proj_note(note: String, p: Dictionary) -> String:
 	for key in p.get("header", {}):
 		note = RegEx.create_from_string("<pos=APs text=%s:[^>]*?( size=[^>]*)>" % str(key)).sub(note, "<pos=APs text=%s:%s$1>" % [key, p.header[key]], true)
 	var rx := RegEx.create_from_string("<pos=APs text=\\\\c\\[1\\]伤害[：:][^>]*?(?= size=)")
-	var mult := int(p.get("mult", 1))
+	var mult := float(p.get("mult", 1))
 	var out := ""
 	var pos := 0
 	for hit in rx.search_all(note):
@@ -692,7 +692,7 @@ static func _proj_note(note: String, p: Dictionary) -> String:
 			line = line.replace(str(STAT_NAMES.get(str(k), k)), str(STAT_NAMES.get(str(p.stat_swap[k]), p.stat_swap[k])))
 		for w in p.get("text", {}):
 			line = line.replace(str(w), str(p.text[w]))
-		if mult != 1:
+		if mult != 1.0:
 			line = _mult_line(line, mult)
 		out += line
 		pos = hit.get_end()
@@ -703,8 +703,8 @@ static func _proj_note(note: String, p: Dictionary) -> String:
 	return note
 
 
-## 「×数」乘整数倍（×40% → ×80%，×1 → ×2）；「+1%」这类加成不动
-static func _mult_line(line: String, mult: int) -> String:
+## 「×数」乘倍率（×40% 乘 1.1 → ×44%，最多两位小数）；「+1%」这类加成不动
+static func _mult_line(line: String, mult: float) -> String:
 	var rx := RegEx.create_from_string("×(\\d+(?:\\.\\d+)?)")
 	var out := ""
 	var pos := 0

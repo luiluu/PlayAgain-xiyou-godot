@@ -3,7 +3,7 @@ extends "res://tests/xiyou_tianqi_weak_b2.gd"
 ## ① 整招重放（词条 recast、震印 5 件两条路）里：水门那 30% 照扣、只推一次；露茜不重复结清；魔雷不多蓄格；艾坤不多入库、不多传球；
 ##    投掷吃敌人反击合计最多 1 次；克洛什重放仍是单体。② 大玉螺旋丸不刻印；再动得到的飞雷神不再触发。
 ## ③ 反击坦（42）、护犊（86）：同一根里首放加重放都打中，只还手一次。④ 浸染开着：只扣反击招那 30%，本命法宝给的照留；五雷按 40% 换算。
-## ⑤ F3 定的两处收法：42 反击后下一次投掷减半、86 每 3 回合最多追 1 次。
+## ⑤ F3 定的两处收法：42 反击后下一次投掷减半、86 每 2 回合最多追 1 次。
 ## 都走真实的 act；掷骰按名字定死，其余恒 0.5（必中、不暴击、无浮动差）。
 
 const Q := preload("res://modes/xiyou/core/tianqi_qiyin_effects.gd")
@@ -277,7 +277,7 @@ func _brand_owe(entry: String) -> void:
 	_close(k, "w42")
 
 
-# ---- 86 收势（F3 数值）：每 3 回合最多追 1 次；没追成的回合不算歇 ----
+# ---- 86 收势（F3 数值）：每 2 回合最多追 1 次；没追成的回合不算歇 ----
 func _zhang_rest() -> void:
 	var k := _open(ZHANG, "w86", "", [5860, 5863])
 	var a1: XActor = k.lg.state.actor(1)
@@ -293,7 +293,7 @@ func _zhang_rest() -> void:
 		rows.append([ward != null, chased])
 		_fresh(k.lg)
 		_next_turn(k.lg)
-	_check("zhang_chase_every_3_turns", rows == [[true, 0], [true, 1], [false, 0], [false, 0], [true, 1], [false, 0], [false, 0], [true, 1]], rows)
+	_check("zhang_chase_every_2_turns", rows == [[true, 0], [true, 1], [false, 0], [true, 1], [false, 0], [true, 1], [false, 0], [true, 1]], rows)
 	_close(k, "w86")
 
 
