@@ -10,9 +10,24 @@ extends RefCounted
 ##   （天启篇五档都借原版难度 3，2489 不开，这几页本来就出不来；协调 11-17 同意，D173 待 Kyo）。
 ## - 七印祭坛入口 EV048：原版那页是天顶剑合成提示（天启篇删了天顶剑），没有一印揭开时不出；揭开后照 XTianqiQiyin 当祭坛入口。
 ## - 治愈辅 5978：唯一的学习入口是 EV057（全工程只此一处），EV057 删了，天启篇里学不到、也就不生效。五只猫（110～114）的数据不动。
+## - T847（掉率重设计 v1.0 4.2 第 4 条），只在启封：
+##   PRUNE_DEAD_V10：奥尔夫尼选单里去掉两项死的：难度赠礼 EV059（原版困难／地狱开关启封从来不开）、
+##   武器碎片 EV045（两种碎片随专武撤掉了，T771，点了也给不出东西）。
+##   SHELF_2230_V10：九死起，EV061 的秘境被动书货架多一本地狱淬体V（I2230，39 安慰奖券＋1300 肝帝积分，价格读物品备注）。
+##   只在通用书重标开着时上架（重标前它是结算伤害 ×1.3，太超模）。
 ## 回退开关 ENABLED（O-560）：false 回到清理前（大厅照原样，各事件按原条件出现）。
 
 static var ENABLED := true
+static var PRUNE_DEAD_V10 := true
+static var SHELF_2230_V10 := true
+
+const GIFT_EVENT := 59
+const SHARD_EVENT := 45
+const BOOK_EVENT := 61
+const BOOK_ITEM := 2230
+## 秘境被动书货架的第一本（用它认货架，专精书货架不加）
+const BOOK_SHELF_FIRST := 1488
+const BOOK_DIFFICULTIES := ["jiusi", "lianyu", "zhengdao"]
 
 const MAP := 4
 ## 删（D138）：3／16／35 包甲、乙已下架，这里一并列上，回退时只回本卡
@@ -86,6 +101,26 @@ static func hides(map_id: int, event_id: int) -> bool:
 	return false
 
 
+# ---- 货单（MVInterpreter 302）----
+
+static func shop_goods(s, map_id: int, event_id: int, goods: Array) -> Array:
+	if not SHELF_2230_V10 or map_id != MAP or event_id != BOOK_EVENT or s == null or not XTianqi.active(s) \
+			or not BOOK_DIFFICULTIES.has(str(s.flags.tianqi.get("difficulty", ""))) or not XTianqiGeneralBooks.on(s) \
+			or not goods.any(func(g): return int(g[0]) == 0 and int(g[1]) == BOOK_SHELF_FIRST) \
+			or goods.any(func(g): return int(g[0]) == 0 and int(g[1]) == BOOK_ITEM):
+		return goods
+	var out := goods.duplicate()
+	out.append([0, BOOK_ITEM, 0, 0])
+	return out
+
+
+## 选单里不列的源
+static func _dead_source(s, event_id: int) -> bool:
+	if not PRUNE_DEAD_V10:
+		return false
+	return event_id == GIFT_EVENT or (event_id == SHARD_EVENT and XTianqiWeaponRework.on(s))
+
+
 # ---- 合并选单（XMapScene.run_event）----
 
 ## 别的模块有意下架的事件（洪荒 O-410、包甲／乙／丙、O-265 等）：合并后也不出
@@ -127,7 +162,7 @@ static func menu(host, s, event_id: int) -> Array:
 		out.append([ROSTER_LABELS[0], ["roster", "strong"]])
 		out.append([ROSTER_LABELS[1], ["roster", "super"]])
 	for src in MERGED:
-		if int(MERGED[src]) == event_id and not source_page(host, int(src)).is_empty():
+		if int(MERGED[src]) == event_id and not _dead_source(s, int(src)) and not source_page(host, int(src)).is_empty():
 			out.append([str(LABELS.get(src, "")), ["src", int(src)]])
 	if out.size() == 1:
 		return []   # 一个源都没成立：宿主照原样跑
