@@ -505,6 +505,59 @@ class TestLeakScanner(unittest.TestCase):
         finally:
             SCAN.load_effective_skill_rework = orig
 
+    def test_class_d_event_replace_attack_state_and_force(self) -> None:
+        """T850：地图事件学会、替换普攻、状态脚本带出的公共事件、复活招都追得到；改写表删掉的来路不算。"""
+        def cmd(c, *p):
+            return {"code": c, "indent": 0, "parameters": list(p)}
+        dmg = {"type": 1, "formula": "a.atk*99"}
+        skills = {
+            101: {"id": 101, "name": "被动甲", "note": "<Replace Attack: 102><StartPushState9: 100%>"},
+            102: {"id": 102, "name": "替换普攻", "note": "", "damage": dmg},
+            103: {"id": 103, "name": "状态带出", "note": "", "damage": dmg},
+            104: {"id": 104, "name": "复活", "note": "", "damage": {"type": 3}, "effects": [{"code": 22, "dataId": 1}]},
+            105: {"id": 105, "name": "地图里再调公共事件", "note": "", "damage": dmg},
+            106: {"id": 106, "name": "全队学会", "note": "", "damage": dmg},
+        }
+        states = {9: {"id": 9, "name": "态", "note": "$gameTemp.reserveCommonEvent(7);"}}
+        ces = {7: {"id": 7, "list": [cmd(339, 1, 1, 103, -1), cmd(339, 1, 2, 105, -1)]}, 8: {"id": 8, "list": [cmd(318, 0, 1, 0, 105)]}}
+        maps = {5: {"events": [None, {"id": 3, "pages": [{"list": [cmd(318, 0, 1, 0, 101), cmd(318, 0, 1, 0, 104), cmd(318, 0, 1, 1, 102), cmd(117, 8), cmd(318, 0, 0, 0, 106)]}]}]}}
+        actors = {1: {"id": 1, "name": "甲", "classId": 1}}
+        def run(rows):
+            return SCAN.scan_class_d({"tiers": {"强者": [1]}, "skills": rows}, {}, {}, {}, skills, states, actors, {1: {"learnings": []}}, ces, {}, maps)
+        res = run({})
+        by = {x["id"]: x for x in res["items"]}
+        self.assertEqual(sorted(by), [101, 102, 103, 104, 105])
+        self.assertEqual(by[101]["channels"], ["map_event"])
+        self.assertEqual(by[102]["channels"], ["replace_attack"])
+        self.assertEqual(by[103]["channels"], ["state_script"])
+        self.assertTrue(by[104]["high_risk"])
+        self.assertIn("map5:ev3>CE8", by[105]["chain"])
+        self.assertEqual([m["skill"]["id"] for m in res["manual"]], [106])
+        # 被动进了改写表、标签都删掉：102、103 不再带出
+        res2 = run({"101": {"actor": 1, "note_remove": ["Replace Attack", "StartPushState\\d+"]}})
+        self.assertEqual(sorted(x["id"] for x in res2["items"]), [104, 105])
+
+    def test_real_repo_class_d_catches_t850_skills(self) -> None:
+        """T850：真库内存里删掉这批改写，地图事件学会、替换普攻带出的都要被扫到、被拦。"""
+        want = {7471, 7476, 7091, 6140, 2839, 5889, 5890, 2841, 2843, 3701, 3702, 5850}
+        orig = SCAN.load_effective_skill_rework
+        def patched():
+            sr = orig()
+            for i in want:
+                sr["skills"].pop(str(i), None)
+            return sr
+        SCAN.load_effective_skill_rework = patched
+        try:
+            import contextlib, io, json as _json
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = SCAN.main(["--strict", "--json"])
+            self.assertEqual(rc, 1)
+            got = {x["id"] for x in _json.loads(buf.getvalue())["class_d"]["items"] if x["high_risk"] and not x["exempt"]}
+            self.assertEqual(want - got, set())
+        finally:
+            SCAN.load_effective_skill_rework = orig
+
     def test_real_repo_strict_passes(self) -> None:
         rc = SCAN.main(["--strict", "--json"])
         self.assertEqual(rc, 0)

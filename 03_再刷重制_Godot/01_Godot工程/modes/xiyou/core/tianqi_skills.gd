@@ -425,6 +425,9 @@ static func _seq_edit(cmds: Array, ops: Array) -> Array:
 				out = out.filter(func(c): return not (str(c[0]) == "action effect" and not (c[1] as Array).is_empty()))
 			"drop_cmd":  # 删掉某条命令（劲夫乱打开头的 Add State 942：印记要先挂上才引爆）
 				out = out.filter(func(c): return str(c[0]) != str(op.get("match", "")))
+			"move_last":  # 某条命令挪到整条序列最后（小青圣灵剑法：先打完再挂灼伤，免得第一下就吃到自己挂的加伤）
+				var moved := out.filter(func(c): return str(c[0]) == str(op.get("match", "")))
+				out = out.filter(func(c): return str(c[0]) != str(op.get("match", ""))) + moved
 			"keep_effects":  # 整条序列只留前 n 段（迪昂普攻版狂乱·灭：一段）
 				var kept2 := 0
 				var res3 := []

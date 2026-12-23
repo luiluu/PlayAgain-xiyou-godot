@@ -10,6 +10,8 @@
     "XTianqi.join_allowed": "入队门槛：天启篇未开时返回 true，否则西游无法招募角色",
     "XTianqiDrop.keeps_row": "掉落表行过滤：天启篇通用掉落未开时返回 true，否则西游怪物不掉原表物品",
     "XTianqiGear.allows": "穿戴栏位与神器白名单：天启篇未开时返回 true，否则西游无法穿戴防具饰品",
+    "XTianqiOldSkills.force_ok": "强制行动放行（T850）：天启篇未开时返回 true，否则西游公共事件里的强制行动全部不出手",
+    "XTianqiOldSkills.listed": "战斗技能列表过滤（T850）：天启篇未开时返回 true，否则西游全员技能列表为空",
     "XTianqiQiyinRule.can_use": "七印战斗规则：天启篇未开时返回 true，否则西游全员无法放技能",
     "XTianqiSkills.meets": "天启篇技能重构条件：未开时返回 true，否则西游全员无法放技能",
     "XTianqiLedger.take_extra": "回合预算：天启篇未开时恒放行（返回 true），否则西游档的击倒再动、再释放、九九六、技能卡 free_action 全被拦",

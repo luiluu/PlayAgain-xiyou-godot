@@ -200,6 +200,7 @@ static func after_load(s: XState) -> void:
 	XTianqiAffixRoll.migrate_legacy_action_affixes(s)  # T826（D463）：旧档再动／再释放词条一次性迁移（合规留新值、不合规同层替换；西游档不动）
 	XTianqiQiyinEquip.refresh_zhige(s)  # T838：止戈说明按开关重写（西游档不动，幂等）
 	XTianqiBreaker.refresh_desc(s)  # T838：斩风、钝锋说明按开关重写（西游档不动，幂等）
+	XTianqiOldSkills.after_load(s)  # T850：已觉醒的鼬补回被原事件忘掉的两招，幂等
 	_raven_clamp(s)
 
 
