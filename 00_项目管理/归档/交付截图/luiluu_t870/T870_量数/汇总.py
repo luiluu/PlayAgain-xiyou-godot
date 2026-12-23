@@ -43,6 +43,18 @@ for f in glob.glob(H + '/事件10/*.json'):
     if k == 1: EVT.setdefault(a, []).append((s,) + best)
 for a in EV:
     if a != 93 and len(EV[a][1]) == 10: val[a] = dict(EV[a][1])
+# 收口（协调 12-23）：祈求者连放牌打折、四人系数改成合规整数以后重量的 10 种子（都带事件段），盖掉前面的改后数；改前数不动
+CUT = {}
+for f in glob.glob(H + '/收口/*.json'):
+    a, s = os.path.basename(f)[:-5].split('_s'); a, s = int(a), int(s); d = json.load(open(f)); best = ('本体', (d['rows'][0]['peak_base'] if a == 179 else d['rows'][0]['peak']) / 4000); by = {}
+    for c in d['event_casts']:
+        v = max([(b + e) / 4000 for b, e, h in zip(c['base'], c['ev'], c['hits']) if h] or [0]); by[c['skill']] = v
+        if v > best[1]: best = (c['skill'], v)
+    CUT.setdefault(a, {})[s] = (best[1], best[0], by, d['rows'][0]['peak'] / 4000, d['rows'][0].get('skill'))
+for a in CUT:
+    val[a] = {s: x[0] for s, x in CUT[a].items()}; sk[a] = [x[4] if x[1] == '本体' else x[1] for x in CUT[a].values()]
+    if a in EV:
+        EV[a] = (EV[a][0], dict(val[a])); EVB[a] = (EVB[a][0], {s: x[3] for s, x in CUT[a].items()})
 SOLO = {45}  # 协调 12-23：木桩上单次打 5220 万的根因小A 在查，先单列，不进中位和最高
 P = []
 for a, v in val.items():
@@ -74,5 +86,12 @@ O += ['', '## 有事件强制段的人（10 种子中位，万）', '', '| 角�
 for a in sorted(EV):
     md = lambda x: st.median(x.values()); q = [x for x in EVT[a] if x[2]]; sk1 = st.mode(x[2] for x in q) if q else None
     O.append(f"| {a} {OLD[a]['name']} | {OLD[a]['tier']} | {md(EVB[a][0]):.1f} → {md(EVB[a][1]):.1f} | {md(EV[a][0]):.1f} → **{md(EV[a][1]):.1f}** | {min(EV[a][1].values()):.1f}～{max(EV[a][1].values()):.1f} | {f'{sk1} ＋ ' + '、'.join(sorted({z for x in q if x[2] == sk1 for z in x[5]})) if sk1 else '没超过原峰值'} | {RG[OLD[a]['tier']][1]} |")
+O += ['', '## 收口后逐种子（万）', '', '| 角色 | ' + ' | '.join(f'种子{s}' for s in range(1, 11)) + ' | 中位 |', '|---' * 12 + '|']
+for a in sorted(CUT):
+    O.append(f"| {a} {OLD[a]['name']} | " + ' | '.join(f'{CUT[a][s][0]:.0f}' for s in sorted(CUT[a])) + f" | **{st.median(x[0] for x in CUT[a].values()):.1f}** |")
+    if a == 149:
+        O.append('| 　手动单招最高 | ' + ' | '.join(f'{CUT[a][s][3]:.0f}' for s in sorted(CUT[a])) + f" | {st.median(x[3] for x in CUT[a].values()):.1f} |")
+        for k, n in ((9964, '民工三连'), (9965, '吹风磁暴'), (9966, '辅助三连'), (9967, '钢琴卡')):
+            O.append(f'| 　{k} {n} | ' + ' | '.join(f'{CUT[a][s][2].get(k, 0):.0f}' for s in sorted(CUT[a])) + f" | {st.median(x[2].get(k, 0) for x in CUT[a].values()):.1f} |")
 O += ['', '## 吃副属性但最高招没变的', '', '、'.join(f"{r['a']} {r['name']}" for r in P if r['use'] and r not in ch), '', '## 改后高于上沿的', '', '、'.join(f"{r['a']} {r['name']} {r['old']}→{r['m']}" for r in P if r['gap'] > 0)]
 open(H + '/汇总_输出.md', 'w').write('\n'.join(O) + '\n')
