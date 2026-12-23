@@ -34,19 +34,28 @@ func _run() -> void:
 	XEnemy.force_roll = 100.0
 	CT.JOIN_ALL = true
 	_kinds(true)
-	var gears := CT.floor_gears(_seats, [1, 10, 20, 28, 31], 9, 6, 20261223, func(x): return level_cap(int(x)), "lianyu")
+	var teams := []  # 低层一队最多上 3 人，两人一队分开量
+	for i in range(0, _seats.size(), 2):
+		teams.append(_seats.slice(i, i + 2))
+	var gears_of := []
+	for tm in teams:
+		CT.clear_cache()
+		gears_of.append(CT.floor_gears(tm, [1, 10, 20, 28, 31], 5, 6, 20261223, func(x): return level_cap(int(x)), "lianyu"))
 	var mech := []
 	for f in [1, 10, 20, 28, 31]:
-		var s0 := CT.build_state(_seats, gears[f], f, level_cap(f), fabao_cap(f), 20261223, 0.75, true, "lianyu")
-		var logic = _logic(_seats, f, _troop_for(s0, f), gears[f])
+		var logics := []
+		for i in teams.size():
+			var s0 := CT.build_state(teams[i], gears_of[i][f], f, level_cap(f), fabao_cap(f), 20261223, 0.75, true, "lianyu")
+			logics.append(_logic(teams[i], f, _troop_for(s0, f), gears_of[i][f]))
 		for key in XTianqiResist.kinds().get("mechs", {}):
 			var r: Dictionary = XTianqiResist.kinds().mechs[key]
 			if str(r.get("from", "")) != "stat":
 				continue
 			var v := []
-			for a in logic.actors:
-				for e in logic.enemies:
-					v.append(XTianqiResist.mech_rate(logic, a, e, key))
+			for logic in logics:
+				for a in logic.actors:
+					for e in logic.enemies:
+						v.append(XTianqiResist.mech_rate(logic, a, e, key))
 			mech.append({"key": key, "name": r.name, "floor": f, "left": _med(v)})
 	# 敌人招：每招取用它的第一只能开打的敌人（敌群里有它的），按那场的层配装
 	var troop_of := {}
@@ -69,31 +78,31 @@ func _run() -> void:
 					users[k] = int(en.id)
 	var foe := []
 	for k in users:
-		var logic = null
-		for f in [10]:
-			logic = _logic(_seats, f, troop_of[users[k]], gears[f])
-		var fl := XTianqiResist.current_floor(logic)
-		var near: int = [1, 10, 20, 28, 31].reduce(func(p, q): return q if absi(q - fl) < absi(p - fl) else p, 1)
-		logic = _logic(_seats, near, troop_of[users[k]], gears[near])
-		var e = null
-		for x in logic.enemies:
-			if int(x.enemy_id) == int(users[k]):
-				e = x
-		if e == null:
-			continue
 		var item: Dictionary = XDB.foe_skill(int(k))
 		var ratio := []
 		var was := []
-		for a in logic.actors:
-			a.hp = a.mhp
-			var pair := []
-			for on in [false, true]:
-				_kinds(on)
-				pair.append(float(XDamage.calculate(item, e, a, {"critical": false, "variance": false, "vars": logic.vars(), "tianqi_logic": logic}).value))
-			was.append(roundi(pair[0]))
-			ratio.append(pair[1] / pair[0] if pair[0] > 0.0 else -1.0)
+		var fl := 0
+		for i in teams.size():
+			if fl == 0:
+				fl = XTianqiResist.current_floor(_logic(teams[i], 10, troop_of[users[k]], gears_of[i][10]))
+			var near: int = [1, 10, 20, 28, 31].reduce(func(p, q): return q if absi(q - fl) < absi(p - fl) else p, 1)
+			var logic = _logic(teams[i], near, troop_of[users[k]], gears_of[i][near])
+			var e = null
+			for x in logic.enemies:
+				if int(x.enemy_id) == int(users[k]):
+					e = x
+			if e == null:
+				continue
+			for a in logic.actors:
+				a.hp = a.mhp
+				var pair := []
+				for on in [false, true]:
+					_kinds(on)
+					pair.append(float(XDamage.calculate(item, e, a, {"critical": false, "variance": false, "vars": logic.vars(), "tianqi_logic": logic}).value))
+				was.append(roundi(pair[0]))
+				ratio.append(pair[1] / pair[0] if pair[0] > 0.0 else -1.0)
 		_kinds(true)
-		foe.append({"id": int(k), "name": item.name, "enemy": users[k], "floor": XTianqiResist.current_floor(logic), "type": XTianqiResist.type_of(item), "was": was, "ratio": ratio})
+		foe.append({"id": int(k), "name": item.name, "enemy": users[k], "floor": fl, "type": XTianqiResist.type_of(item), "was": was, "ratio": ratio})
 	FileAccess.open(out_path, FileAccess.WRITE).store_string(JSON.stringify({"mech": mech, "foe": foe}))
 	print("T889_KIND_DONE mech=%d foe=%d" % [mech.size(), foe.size()])
 	get_tree().quit()

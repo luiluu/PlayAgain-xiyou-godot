@@ -87,12 +87,12 @@ static func kinds_on(s = null) -> bool:
 ## 这一招（或道具）按哪种结算："physical"／"magical"／"mixed"（物魔两份各过各的抗性）／"true"（不看物抗、魔抗、元素抗性）；
 ## 不是伤害（恢复、无伤害）返回 ""。结算、智能战斗估值、说明卡都读这一个。
 ## 先认 damage_kinds.json 的 skills（跟原表不一样的才写），其余照原表 mode；必中只表示躲不掉，不影响归类。没开归类时＝原表
-static func type_of(item: Dictionary, s = null) -> String:
+static func type_of(item: Dictionary, s = null, worn := false) -> String:
 	if not int(item.get("damage", {}).get("type", 0)) in [1, 2, 5, 6]:
 		return ""
 	if kinds_on(s) and item.has("stypeId"):
 		var row = kinds().get("skills", {}).get(str(int(item.get("id", 0))))
-		if row is Dictionary and not (row.get("foe", false) and _worn_rewrite(item)):
+		if row is Dictionary and not (row.get("foe", false) and (worn or _worn_rewrite(item))):
 			return str(row.type)
 	return XDamage.item_mode(item, kinds_on(s))
 
@@ -117,10 +117,10 @@ static var _hdr_re: RegEx = null
 
 
 ## 说明卡表头补一行「伤害类型：物理／魔法／物理＋魔法／真实」，插在「命中类型」后面（XTianqiSkills 改写卡面时调；没有命中类型行的卡不加）
-static func sync_type_header(note: String, r: Dictionary) -> String:
+static func sync_type_header(note: String, r: Dictionary, worn := false) -> String:
 	if not kinds_on():
 		return note
-	var n := type_name(type_of(r))
+	var n := type_name(type_of(r, null, worn))
 	if n == "" or note.contains("<pos=APs text=伤害类型"):
 		return note
 	if _hdr_re == null:

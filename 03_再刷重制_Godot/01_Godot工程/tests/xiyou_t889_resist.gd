@@ -122,8 +122,10 @@ func _run() -> void:
 	# 减到负抗
 	var def0 := e.def
 	e.add_param(3, -int(def0) - 1000)
+	e.param_cells = []
 	_check("c3_negative_resist", e.def <= 0.0 and R.resist_of(e, 3) < 0.0 and float(_row(phys, a, e).defense) > 1.0, [e.def, R.resist_of(e, 3), _row(phys, a, e).defense])
 	e.add_param(3, int(def0) + 1000)
+	e.param_cells = []
 	_check("c3_restore", _near(float(_row(phys, a, e).defense), r0))
 	# 5. 找平
 	var std := R.std_resist(10)
@@ -131,8 +133,10 @@ func _run() -> void:
 	_check("l5_std_same_as_old", _near(R.pass_rate(std, base) * float(fo[0]), XDamage.defense_rate(e.param_base(2) * e.warehouse_rate() * e.boss_attribute_rate(), std), 1e-5), fo)
 	var p1 := float(_row(phys, e, a).defense)
 	e.add_param(2, 9999)
+	e.param_cells = []
 	_check("l5_buff_not_in_pass", _near(float(_row(phys, e, a).defense), p1))
 	e.add_param(2, -9999)
+	e.param_cells = []
 	R.FOE_LEVEL = false
 	_check("l5_switch", _near(float(_row(phys, e, a).defense), R.pass_rate(R.resist_of(a, 3), base)))
 	R.FOE_LEVEL = true
