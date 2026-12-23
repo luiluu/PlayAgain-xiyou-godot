@@ -211,9 +211,12 @@ func _target(logic, st: XState, job: Dictionary, key: String, base_line: Diction
 		for p in 8:
 			old[P[p]] = roundi(e.param(p))
 		rows.append({"idx": i, "id": e.enemy_id, "name": str(e.data().get("name", "")), "hidden": e.hidden, "tier": tier, "mods": td.mods, "old": old, "new": null, "flags": td.flags.duplicate()})
+	var strong := int(cfg.get("strong", {}).get(key, 0))  # 这一档的基准队带几个超强者
+	var rows2 := rows.duplicate(true)
 	var u: float = EL.unit_out(float(base_j.E), r, EL.w_of(key), n)
 	var e_now := float(base_j.E) * float(r) / 100.0
 	var groups: Array = EL._make_groups(rows, bool(job.get("guard", false)), key, f, base, float(base_j.H), q, u, res.pending)
+	var groups2 := groups.duplicate(true)
 	for g in groups:
 		EL._solve_group(logic, g, rows, f, key, base, n, res.pending, e_now)
 	for row in rows:
@@ -221,6 +224,16 @@ func _target(logic, st: XState, job: Dictionary, key: String, base_line: Diction
 		res.enemies.append(o)
 	res.groups = groups.map(func(g): return {"kind": g.kind, "tier": g.tier, "members": g.members, "b_hp": g.b_hp, "b_out": g.b_out})
 	res["U"] = u
+	# 吃「每个超强者 +20%」的首领：偶数回合霸体，掉血再乘一次同样的倍率（boss_output_context.loss_value，机制伤害也算在内）。
+	# 奇偶回合各半，平均多打 (1＋倍率)÷2，所以先把要打的伤害除掉这一乘再解一遍攻击；能力值那一乘留给 调怪表.py 除。
+	var boss := range(rows.size()).filter(func(i): return bool(logic.enemies[i].boss_difficulty_boss))
+	if strong > 0 and not boss.is_empty():
+		var m := 1.0 + 0.2 * strong
+		for g in groups2:
+			g.b_out = roundi(float(g.b_out) / ((1.0 + m) / 2.0))
+			EL._solve_group(logic, g, rows2, f, key, base, n, [], e_now)
+		for i in boss:
+			res.enemies[i]["strong"] = {"n": strong, "new": rows2[i].new, "flags": rows2[i].flags}
 	EL.BASE_OVERRIDE = {}
 	if check and bool(cfg.get("cross_check", false)) and force.is_empty() and int(st.map_id) > 0 and XDungeon.map_floor(st.map_id) == f:
 		_cross(logic, st, job, key, res, base_line)

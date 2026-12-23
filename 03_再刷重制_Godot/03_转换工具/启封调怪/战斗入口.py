@@ -2,10 +2,14 @@
 """T612 前置：启封能遇到的每一场战斗 → 取数任务单。
 
 入口闭包用 T609 的《启封敌人招式清单.json》troop_paths／map_paths（从启封新开局大厅起走可达地图、事件、公共事件、随机遇敌、代码入口，
-已剔掉只在西游档出现的），这里只补三件事：定每场在哪一层、补 T609 漏的角色突破战、把代码入口的特殊战按游戏真正的开法列出来。
+已剔掉只在西游档出现的），这里补四件事：定每场在哪一层、补 T609 漏的角色突破战和包庚放开的传承者、去掉启封拿不到入口道具的、
+把代码入口的特殊战按游戏真正的开法列出来。
+
+  python3 战斗入口.py --check     # 漏项自检：把可达地图的事件、技能、物品能走到的开战指令逐个比清单，漏一个没写原因的就退出 1
 """
 import json
 import re
+import sys
 from collections import defaultdict
 from pathlib import Path
 
@@ -21,10 +25,20 @@ DOOR = 36  # 大厅通往各层的门：按变量 20 送人
 GUARD = {1: 4, 2: 5, 3: 8, 4: 22, 5: 28, 6: 39, 7: 52, 8: 53, 9: 67, 10: 69, 11: 109, 12: 110, 13: 111, 14: 118, 15: 138, 16: 172, 17: 173,
          18: 174, 19: 333, 20: 456, 21: 457, 22: 458, 23: 459, 24: 460, 25: 461, 26: 462, 27: 463, 28: 464, 29: 465, 30: 466, 31: 467, 32: 468, 33: 469}
 LEVEL_CAP = [[1, 10], [5, 15], [6, 20], [8, 25], [10, 30], [12, 33], [13, 35], [14, 38], [15, 40], [16, 43], [17, 45], [18, 48], [19, 50],
-             [21, 55], [23, 60], [25, 65], [29, 75], [31, 80], [36, 81]]
+             [21, 55], [23, 60], [25, 65], [29, 75], [34, 80], [36, 81]]  # 75 级往上照 tianqi_data/summit.json：打完 33 层开 80、打完 35 层开 81
 # T609 漏的：角色自己的突破招 → 公共事件 → 开战。学会等级读 Classes.json（自检里核），层＝等级上限第一次够得着的那层
-BREAK = [(823, '小明', 45, 1554), (824, '小明', 60, 1555), (824, '小明', 75, 1556), (902, '张无忌', 45, 1597), (901, '张三丰', 45, 1600), (2028, '夏娜', 50, 1706)]
-BREAK_SKILL = {1554: (99, 8064), 1555: (99, 8065), 1556: (99, 8066), 1597: (87, 5844), 1600: (86, 5856), 1706: (152, 10017)}
+BREAK = [(823, '小明', 45, 1554), (824, '小明', 60, 1555), (824, '小明', 75, 1556), (825, '小明', 80, 1561), (902, '张无忌', 45, 1597), (901, '张三丰', 45, 1600), (2028, '夏娜', 50, 1706)]
+BREAK_SKILL = {1554: (99, 8064), 1555: (99, 8065), 1556: (99, 8066), 1597: (87, 5844), 1600: (86, 5856), 1706: (154, 10017), 1561: (99, 8070)}  # 8070 不是升级学的：30 层弥罗宫（M146/E6）小明 80 级时教
+# 包庚（tianqi_sect.gd 的 page_override）绕过教派开关放开的传承者；T609 按开关关着判成进不去，漏了。同类绕过的只有这一处
+PASS = [(32, 8), (116, 7), (147, 5)]
+# 死神觉醒线后半段要「强者的证明」（物品 1982）：只在蜜雪冰城（M225）和终末之间（M55）给，这两张图启封都进不去，代码、数据表里也没有别的来源 → 启封打不到。
+# 2010（凤凰殿）、2013（灵王宫）同条件，图本来就进不去，T609 没收
+NO_ITEM = {2011: '完现术（M235），进图要物品 1982', 2012: '麒麟殿（M236），进图要物品 1982', 2018: '29 层 M144/E15，要物品 1982', 2019: '31 层 M148/E39，要物品 1982'}
+# 有开战指令、启封打不到的（自检用）：敌群 → 原因
+OUT_OF = {**{t: '求道者，要教派开关，启封不开（包庚只放开传承者）' for t in [*range(748, 766), *range(798, 815)]},
+          **{t: '守护者，要教派开关，启封不开' for t in [767, *range(791, 798)]},
+          **{t: '洪荒宝宝，入口 M4/E66 在启封裁掉（XTianqiTrim.HONGHUANG_EVENTS）' for t in range(848, 858)},
+          420: '物品 781 召唤，启封拿不到这件物品', **NO_ITEM}
 SEAL_FLOOR = {'bai': 31, 'hong': 31, 'hei': 32, 'hui': 33, 'xun': 34, 'zhen': 35, 'mo': 36}
 
 
@@ -56,8 +70,11 @@ class Entry:
         self.troops = load(DB / 'Troops.json')
         self.enemies = load(DB / 'Enemies.json')
         src = load(ROOT / '00_设计/启封敌人招式清单.json')
-        self.troop_paths = {int(t): p for t, p in src['troop_paths']}
+        self.troop_paths = {int(t): p for t, p in src['troop_paths'] if int(t) not in NO_ITEM}
         self.map_paths = {int(m): p for m, p in src['map_paths']}
+        for m, ev in PASS:
+            for t in self.event_fights(m, ev):
+                self.troop_paths.setdefault(t, []).append('M%d/E%d' % (m, ev))
         self._door()
         self._entry_floor()
 
@@ -70,6 +87,10 @@ class Entry:
                 return f
             m, n = self.infos[m]['parentId'], n + 1
         return 0
+
+    def event_fights(self, m, ev):
+        e = next(e for e in load(X / ('generated/maps/Map%03d.json' % m))['events'] if e and e['id'] == ev)
+        return sorted({int(c['parameters'][1]) for pg in e['pages'] for c in pg['list'] if c['code'] == 301 and c['parameters'][0] == 0})
 
     def map_name(self, m):
         if m >= len(self.infos) or not self.infos[m]:
@@ -144,7 +165,7 @@ class Entry:
                     kind = '大厅'
                 if '木桩' in self.names(troop):
                     kind = '木桩'  # 练手靶子，不算怪：清单里照列，不判异常、不出目标值
-                where = '；'.join('%s（%s）' % (self.map_name(m), '随机遇敌' if evs == ['遇敌'] else '碰事件' if '遇敌' not in evs else '随机遇敌、碰事件') for m, evs in ms[:3])
+                where = '；'.join('%s（%s）' % (self.map_name(m), '随机遇敌' if evs == ['遇敌'] else '碰事件' if '遇敌' not in evs else '随机遇敌、碰事件') for m, evs in ms[:3]) + (' 等 %d 张图' % len(ms) if len(ms) > 3 else '')
                 add('T%d@%d' % (troop, scale if scale else -fl), troop, ms[0][0], fl, max(1, fl) + (1 if not scale else 0), where, kind,
                     guard=kind == '守层者', scaled=scale > 0, paths=len(paths))
         # 29 层守层者在「住轮天外」，地图名没有层号，上面已按大厅的门归到 29 层
@@ -152,9 +173,9 @@ class Entry:
         for troop, who, lv, ce in BREAK:
             f = level_floor(lv)
             add('B%d@%d' % (troop, lv), troop, HALL, f, f + 1, '%s %d 级撕开基因锁／突破时开战（在大厅用）' % (who, lv), '角色突破', guard=False, scaled=False, tier={'*': 'boss'}, level=lv)
-        # 小明那两场在楼层地图里点开，会跟着那张图的层缩：拿 1 层林地和本等级所在层各记一遍
-        for troop, lv in ((823, 45), (824, 60)):
-            for mp, nm in ((5, '一层林地'), (32 if lv == 45 else 118, '十五层黑暗废墟' if lv == 45 else '23 层娑罗天')):
+        # 小明那几场在楼层地图里点开，会跟着那张图的层缩：拿 1 层林地和本等级附近的层各记一遍
+        for troop, lv, at in ((823, 45, (32, '十五层黑暗废墟')), (824, 60, (118, '23 层娑罗天')), (825, 80, (146, '30 层弥罗宫'))):
+            for mp, nm in ((5, '一层林地'), at):
                 f = level_floor(lv)
                 add('B%d@%d/M%d' % (troop, lv, mp), troop, mp, f, f + 1, '小明 %d 级撕开基因锁（在%s里点）' % (lv, nm), '角色突破', guard=False, scaled=True, tier={'*': 'boss'}, level=lv, variant=True)
         # 三、代码入口的特殊战
@@ -194,9 +215,42 @@ class Entry:
                 add('S%d@%d' % (t, f), t, HALL, f, f + 1, '神兵试炼（修行进度 %d 层时打）' % f, '神兵试炼', guard=False, scaled=False, tier={'*': 'boss'}, special={'kind': 'shenbing'})
         return out
 
+    # ---- 漏项自检 ----
+    def check(self):
+        ce = load(DB / 'CommonEvents.json')
+
+        def fights(lst, seen=()):
+            for c in lst:
+                p = c['parameters']
+                if c['code'] == 301 and p[0] == 0:
+                    yield int(p[1])
+                elif c['code'] == 117 and int(p[0]) not in seen and int(p[0]) < len(ce) and ce[int(p[0])]:
+                    yield from fights(ce[int(p[0])]['list'], (*seen, int(p[0])))
+        have = {j['troop'] for j in self.jobs()}
+        found = defaultdict(set)
+        for m in self.map_paths:
+            for ev in load(X / ('generated/maps/Map%03d.json' % m))['events']:
+                for pg in (ev or {}).get('pages', []):
+                    for t in fights(pg['list']):
+                        found[t].add('M%d/E%d' % (m, ev['id']))
+        for kind, f in (('技能', 'Skills'), ('物品', 'Items')):
+            for r in load(DB / (f + '.json')):
+                for ef in (r or {}).get('effects', []):
+                    if ef['code'] == 44:
+                        for t in fights(ce[int(ef['dataId'])]['list'], (int(ef['dataId']),)):
+                            found[t].add('%s %d' % (kind, r['id']))
+        lost = {t: sorted(w) for t, w in found.items() if t not in have}
+        bad = {t: w for t, w in lost.items() if t not in OUT_OF}
+        print('可达地图、技能、物品里能走到的开战指令涉及 %d 个敌群；不在清单的 %d 个，都写了原因的 %d 个，没写原因的 %d 个' % (len(found), len(lost), len(lost) - len(bad), len(bad)))
+        for t, w in sorted(bad.items()):
+            print('  漏', t, self.names(t)[:24], w[:4])
+        return not bad
+
 
 if __name__ == '__main__':
     e = Entry()
+    if '--check' in sys.argv:
+        sys.exit(0 if e.check() else 1)
     js = e.jobs()
     from collections import Counter
     print(len(js), Counter(j['kind'] for j in js))

@@ -4,6 +4,7 @@
   python3 调怪表.py --k 0.45 --k 0.40 --k 0.34                # 用试算基准线，几个候选 K 一起出表（真开战取数，约 13 分钟；只要现值加 --no-target，约 2.5 分钟）
   python3 调怪表.py --k 0.40 --base 正式基准线.json            # E2 量完基准后换成正式的
   python3 调怪表.py --raw 上次取数.json                        # 不起游戏，只重排表（取数里带哪几个 K 就出哪几个）
+  python3 调怪表.py --raw 上次取数.json --fill --k 0.45 …      # 只补上次没有的场次和缺的折算，补完存回 --save-raw，再重排表
   python3 调怪表.py --make-trial-base                          # 重造试算基准线（起游戏读一支参考队，H 用现行守层者血量倒推）
 
 基准线文件：{"_note", "freeze": {"K": 量的时候的 K, ...}, "base": {层: {难度键: {H, G, E, A, S, L, team}}}, "difficulty": {"Q": {难度键: [6 段]}, "R": ...}}，
@@ -28,6 +29,8 @@ from 战斗入口 import Entry, GUARD, ROOT, TQ, load  # noqa: E402
 DIFF = ['xunchang', 'jianxian', 'jiusi', 'lianyu', 'zhengdao']
 DCN = ['寻常', '艰险', '九死', '炼狱', '证道']
 TURNS = [6, 8, 10, 12, 15]
+# 各档基准队带几个超强者（九死 4 强者；炼狱、证道 2 超强 2 强，D271）。首领每遇一个超强者全属性 +20%，规则不动，目标值写进数据前按这个人数除一次
+STRONG = {'xunchang': 0, 'jianxian': 0, 'jiusi': 0, 'lianyu': 2, 'zhengdao': 2}
 OUT = ROOT / '00_设计/启封调怪'
 TRIAL = OUT / '基准线_试算.json'
 TIER_CN = {'minion': '杂兵', 'uncommon': '罕见', 'rare': '稀有', 'elite': '精英', 'boss': '首领', 'unseen': '前所未见', 'abyss': '深渊', 'guardian': '守层者', 'outer': '天外首领', 'horseman': '骑士／特殊战'}
@@ -77,6 +80,7 @@ class Book:
         for f, m in ((35, 'shadow'), (36, 'body')):
             self.ref[f] = [stat.median(self.total('K%s-%s@%d' % (ln, m, f))[i] for ln in ('war', 'famine', 'plague', 'death')) for i in range(5)]
         self.home = self._homes()
+        self.over = {t: [int(pg['conditions']['turnA']) for pg in tr['pages'] if any(c['code'] == 353 for c in pg['list'])] for t, tr in enumerate(entry.troops) if tr}
         self.egg = set(load(TQ / 'enemy_line.json').get('mechanics', {}).get('easter_egg_excluded', {}))
 
     # ---- 一场的总血：开场＋会出现的援军＋变身／回满多出来的血条 ----
@@ -217,10 +221,11 @@ def write_list(bk, path):
                 harm = sorted(set(e['harm'].values()))
                 fl = '地图写着层号' if j.get('scaled') else '玩法规定' if j['kind'] not in ('随机遇敌', '事件战', '深渊') else \
                     '地图没层号，不跟层缩血；按原版血量折到这层（最早 %d 层进得去）' % j['floor']
+                mech = bk.mech(e) + ['第 %d 回合直接判输' % t for t in bk.over[j['troop']]]
                 w.writerow([key, b['floor'], fl, j['kind'], j['how'], j['troop'], e['i'] + 1, e['id'], e['name'].strip(), TIER_CN[bk.tier1(j, e)], when] +
                            [round(x['hp']) for x in five] + [x['atk'] for x in five] + [x['mat'] for x in five] +
                            [e['def'], e['mdf'], '～'.join(str(v) for v in sorted({min(x['agi'] for x in five), max(x['agi'] for x in five)})), '%.3g' % e['out'], '%.3g' % e['focus'][1] if e['focus'][0] else '', '～'.join(n0(h) for h in ([harm[0], harm[-1]] if len(harm) > 1 else harm)),
-                            '是' if e['boss'] else '', '；'.join(bk.mech(e)), round(b['total'][1]), round(b['ref'][1])] + [times(v) for v in b['ratio']] + [times(b['out']), '；'.join(b['notes'])])
+                            '是' if e['boss'] else '', '；'.join(mech), round(b['total'][1]), round(b['ref'][1])] + [times(v) for v in b['ratio']] + [times(b['out']), '；'.join(b['notes'])])
                 n += 1
     return n
 
@@ -253,6 +258,8 @@ def judge(bk):
             hits.append((1.0, '丙·机制和数值冲突', '；'.join(b['notes'])))
         if any(e['id'] in bk.timed for e in b['enemies']) and not egg:
             hits.append((1.5, '丙·机制和数值冲突', '到点秒人（D436 留着），血量要让人来得及打完'))
+        if bk.over[j['troop']]:
+            hits.append((1.5, '丙·机制和数值冲突', '第 %d 回合直接判输，血量要让人来得及打完' % bk.over[j['troop']][0]))
         if hits:
             hits.sort(reverse=True)
             res.append((hits[0][0], hits, b, egg))
@@ -318,11 +325,11 @@ def thin(bk):
 
 def write_target(bk, k, path, note):
     head = ['战斗', '层', '类别', '怎么进', '敌群号', '第几只', '敌人号', '名字', '档位', '难度', '血量·现值', '血量·目标', '目标÷现值', '目标血池（没折机制）', '物攻·现值', '物攻·目标', '魔攻·现值', '魔攻·目标', '物防·现值', '物防·目标',
-            '魔防·现值', '魔防·目标', '敏捷·现值', '敏捷·目标', '固定减伤·现值', '固定减伤·目标', '每回合该打掉我方多少血', '出不了完整目标值的原因']
+            '魔防·现值', '魔防·目标', '敏捷·现值', '敏捷·目标', '固定减伤·现值', '固定减伤·目标', '每回合该打掉我方多少血', '超强者折算', '基准队实际面对的血量', '出不了完整目标值的原因']
     st = Counter()
     with open(path, 'w', newline='', encoding='utf-8-sig') as fh:
         w = csv.writer(fh)
-        w.writerow(['【%s】影子模式，没写进游戏' % note])
+        w.writerow(['【%s】影子模式，没写进游戏。现值、目标都是队里没有超强者时的数；炼狱、证道的首领已按基准队 2 个超强者折过一次' % note])
         w.writerow(head)
         for key, j in bk.jobs.items():
             for d, dn in zip(DIFF, DCN):
@@ -340,13 +347,23 @@ def write_target(bk, k, path, note):
                         new, why = {}, '彩蛋首领，D436 不改'
                     elif x['tier'] == 'horseman':
                         why = '骑士、五条悟试炼第一轮不进线（骑士只换算不改数，归 T014）'
+                    cut = STRONG[d] if e['boss'] and x['tier'] != 'horseman' and str(e['id']) not in bk.egg else 0
+                    if cut:
+                        assert x.get('strong', {}).get('n') == cut, ('取数里没有这一档的超强者折算，加 --fill 补', key, d)
+                        new = x['strong']['new'] or {}
                     hp = new.get('mhp') if new.get('mhp') and new['mhp'] > 0 else x['pool']
+                    face = hp
+                    if cut:
+                        m = 1 + 0.2 * cut
+                        hp = hp and round(hp / m)
+                        new = {q: v if v is None else round(v / m) for q, v in new.items()}
+                        st['折过超强者'] += 1
                     st['行'] += 1
                     st['血量出了目标' if hp else '血量没出'] += 1
                     st['攻击出了目标' if new.get('atk') is not None else '攻击没出'] += 1
                     harm = max(e['harm'].values(), default=0)
                     w.writerow([key, t['floor'], j['kind'], j['how'], j['troop'], e['i'] + 1, e['id'], e['name'].strip(), TIER_CN[x['tier']], dn, round(e['hp']), hp, '%.3g' % (hp / e['hp']) if hp and e['hp'] else '', x['pool'],
-                                e['atk'], new.get('atk'), e['mat'], new.get('mat'), e['def'], new.get('def'), e['mdf'], new.get('mdf'), e['agi'], new.get('agi'), round(harm), 0 if hp else '', x['out'], why])
+                                e['atk'], new.get('atk'), e['mat'], new.get('mat'), e['def'], new.get('def'), e['mdf'], new.get('mdf'), e['agi'], new.get('agi'), round(harm), 0 if hp else '', x['out'], '全属性÷%.1f，出伤再÷%.1f（偶数回合霸体）' % (m, (1 + m) / 2) if cut else '', face, why])
     return st
 
 
@@ -378,6 +395,43 @@ def trial_base(raw, team, entry):
             'difficulty': {c: {d: [100] * 6 for d in DIFF} for c in 'QR'}}
 
 
+def missing(old, jobs, sent, ks):
+    """上次取数里缺哪些（场，难度）：没取过、开法变了、少了某个 K、首领少了超强者折算"""
+    was, rows = {j['key']: j for j in old['jobs']}, {(r['key'], r['diff']): r for r in old['rows']}
+    same = ('troop', 'map', 'floor', 'prog', 'guard', 'scaled', 'tier', 'special', 'level', 'cmp_floor')
+    out = []
+    for j, s in zip(jobs, sent):
+        o, need = was.get(j['key']), []
+        for d in DIFF:
+            r = rows.get((j['key'], d))
+            ok = r and o and all(o.get(c) == j.get(c) for c in same) and all(k in r.get('target', {}) for k in ks)
+            if ok and STRONG[d]:
+                ok = all(not e['boss'] or r['target'][k]['enemies'][e['i']].get('strong', {}).get('n') == STRONG[d] for k in ks for e in r['enemies'])
+            if not ok:
+                need.append(d)
+        if need:
+            out.append({**s, 'diffs': need})
+    return out
+
+
+def merge(old, new, jobs, entry):
+    """补取的并进上次的；重取的行现值要和上次一样，不一样就报出来"""
+    keys = {j['key']: j for j in jobs}
+    rows = {(r['key'], r['diff']): r for r in old['rows'] if r['key'] in keys}
+    for r in new['rows']:
+        k = (r['key'], r['diff'])
+        if k in rows and (rows[k]['enemies'] != r['enemies'] or rows[k]['transforms'] != r['transforms']):
+            new['errors'].append(['重取的现值和上次不一样', *k])
+        rows[k] = r
+    assert old['stamp'] == new['stamp'], ('两次取数的参数不同', old['stamp'], new['stamp'])
+    new['rows'] = sorted(rows.values(), key=lambda r: DIFF.index(r['diff']))
+    new['pages'] = {k: v for k, v in {**old['pages'], **new.get('pages', {})}.items() if k in keys}
+    new['errors'] = old['errors'] + new['errors']
+    # 和 E1 互对过的场数按条件数（取数_主体.gd _target 末尾同一个条件）
+    new['cross_n'] = sum(not keys[k].get('tier') and entry.map_floor(keys[k]['map']) == keys[k]['cmp_floor'] for k, _ in rows)
+    return new
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--k', action='append', type=float, default=[])
@@ -388,6 +442,7 @@ def main():
     ap.add_argument('--make-trial-base', action='store_true')
     ap.add_argument('--team', help='复用上次读的参考队')
     ap.add_argument('--no-target', action='store_true', help='只出现值清单和异常名单')
+    ap.add_argument('--fill', action='store_true', help='配 --raw：只补缺的场次和折算')
     a = ap.parse_args()
     entry = Entry()
     out = Path(a.out)
@@ -400,8 +455,8 @@ def main():
         TRIAL.write_text(json.dumps(trial_base(raw, team, entry), ensure_ascii=False, indent=1), encoding='utf-8')
         print('写好', TRIAL)
         return
-    base = None if a.no_target or a.raw else load(a.base)
-    if a.raw:
+    base = None if a.no_target or (a.raw and not a.fill) else load(a.base)
+    if a.raw and not a.fill:
         raw = load(a.raw)
     else:
         cfg = {'mode': 'dump', 'jobs': jobs}
@@ -418,11 +473,22 @@ def main():
             cfg['bases'] = {'%g' % k: {f: {d: {**b, 'H': round(b['H'] * k / k0)} for d, b in v.items()} for f, v in base['base'].items()} for k in a.k}
             cfg['difficulty'] = base['difficulty']
             cfg['cross_check'] = True
-        raw = 起引擎.run(cfg, a.save_raw)
-        raw['jobs'] = jobs
-        raw['base_note'] = base['_note'] if base else ''
-        raw['base_kind'] = base['freeze'].get('kind', '实量') if base else ''
-        Path(a.save_raw).write_text(json.dumps(raw, ensure_ascii=False), encoding='utf-8')
+            cfg['strong'] = STRONG
+        note = {'jobs': jobs, 'base_note': base['_note'] if base else '', 'base_kind': base['freeze'].get('kind', '实量') if base else ''}
+
+        def save(r):
+            r.update(note)
+            Path(a.save_raw).write_text(json.dumps(r, ensure_ascii=False), encoding='utf-8')
+            return r
+        if a.raw:  # 分批补，每批不超过 10 分钟；断了拿存下的那份接着 --fill
+            raw = load(a.raw)
+            todo = missing(raw, jobs, cfg['jobs'], ['%g' % k for k in a.k])
+            print('补取 %d 场 %d 行' % (len(todo), sum(len(j['diffs']) for j in todo)), flush=True)
+            for i in range(0, len(todo), 200):
+                raw = save(merge(raw, 起引擎.run({**cfg, 'jobs': todo[i:i + 200]}, a.save_raw + '.批.json', 600), jobs, entry))
+                print('  补到', min(i + 200, len(todo)), '对不上', len(raw['errors']), flush=True)
+        else:
+            raw = save(起引擎.run(cfg, a.save_raw))
     raw.setdefault('jobs', jobs)
     if raw['errors']:
         print('取数里有 %d 条对不上，先看：' % len(raw['errors']), raw['errors'][:8])
