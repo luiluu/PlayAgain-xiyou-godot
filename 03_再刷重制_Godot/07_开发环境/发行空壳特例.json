@@ -132,6 +132,8 @@
   "XTianqiLedger.live_confirm_rows": "rows",
   "XTianqiLedger.live_confirm_add": "{\"add\": 0.0, \"nine\": 0.0}",
   "XTianqiBase.param_base": "NAN",
+  "XTianqiBase.fold_rate": "1.0",
+  "XTianqiBase.fold_solo": "1.0",
   "XTianqiBrand.realm": "0",
   "XTianqiBrand.last_realm": "6",
   "XTianqiLedger.take_module_derived": "true",
@@ -160,6 +162,7 @@
   "已确认空值安全": {
     "XTianqiSkillText.log_prefix": "T886：战斗日志里技能名前的「极限·」，空字就是不加前缀；名字由 battle_scene 自己接在后面，西游档本来就没有这一段",
     "XTianqiSkillText.change_rows": "T886：skin_equip_page.gd、skin_gear_detail.gd 只把它接在换装对比后面，空数组＝不多写一节，就是西游档原样（真脚本在开关关着和西游档也返回 []）",
+    "XTianqiSkills.desc_lines": "只在流萤两招的启封卡面（XLiuyingHelp.tq_lines）里拼说明行，外面先判 cards_on()，发行版恒为假，走西游自己的 lines()",
     "XTianqiSkillAffix.entry_of": "T873：alien_workshop.gd 的重铸页才调，先判 XTianqiSkillAffix.on()，空壳恒 false，走不到",
     "XTianqiSkillLevel.trained": "T869：skill_mastery.gd 的 level／uses 才调，都先判 groups_on()，空壳恒 false，走不到",
     "XTianqiSkillLevel.to_save": "T869：xstate.gd 只在 mastery_group 不空时调；它只由 XTianqiSkillLevel.write 写，西游档恒空，走不到",

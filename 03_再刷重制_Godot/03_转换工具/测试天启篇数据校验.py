@@ -1396,13 +1396,27 @@ class ForcedCopyT255(unittest.TestCase):
         self.assertTrue(any('502' in b for b in chk.forced_copy_rules(self.t)))
 
     def test_unreachable_needs_reason_and_gap(self):
-        # 4507 玛莎风旋术：公共事件 945 只在学了 229 时放 4893，天启篇走不到，登在 forced_copy_unreachable 放行
+        # 走不到的副本登在 forced_copy_unreachable 放行，要写原因（表里原来的一条 4507 玛莎风旋术 T862 起副本 4893 已进卡，不用登）
+        self.t['skills']['502']['effects_remove'] = []
+        self.t['forced_copy_unreachable']['502'] = '测试：走不到'
         self.assertEqual(chk.forced_copy_rules(self.t), [])
-        self.assertIn('4507', self.t['forced_copy_unreachable'])
-        self.t['forced_copy_unreachable']['4507'] = ' '
-        self.assertTrue(any('4507' in b for b in chk.forced_copy_rules(self.t)))
-        del self.t['forced_copy_unreachable']['4507']
-        self.assertTrue(any('4507' in b for b in chk.forced_copy_rules(self.t)))
+        self.t['forced_copy_unreachable']['502'] = ' '
+        self.assertTrue(any('502' in b for b in chk.forced_copy_rules(self.t)))
+        del self.t['forced_copy_unreachable']['502']
+        self.assertTrue(any('502' in b for b in chk.forced_copy_rules(self.t)))
+
+    def test_masha_secret_copy_in_card(self):
+        # T862：公共事件 945 会强制放的 4893 进卡，不再靠「走不到」登记；4893 自己不再调 945（不然自己带出自己）
+        self.assertNotIn('4507', self.t['forced_copy_unreachable'])
+        self.assertIn([44, 945], self.t['skills']['4893']['effects_remove'])
+        del self.t['skills']['4893']
+        self.assertTrue(any('4893' in b for b in chk.forced_copy_rules(self.t)))
+
+    def test_hit_extra_burst_format(self):
+        row = self.t['states']['1642']
+        self.assertFalse(any('hit_extra_every' in b for b in chk.skill_rework_rules(self.t)))
+        row['hit_extra_every'] = 1
+        self.assertTrue(any('hit_extra_every' in b for b in chk.skill_rework_rules(self.t)))
 
     def test_unreachable_stale(self):
         self.t['forced_copy_unreachable']['502'] = '测试'
@@ -2660,6 +2674,28 @@ class SuitSingleFixedCheckTest(unittest.TestCase):
         t['suits'].pop('3')
         bad = chk.suit_single_fixed_rules(t, self.db, self.tpl)
         self.assertTrue(any('不漏不多' in x for x in bad), bad)
+
+
+class StatFoldAndForceCut(unittest.TestCase):
+    """T870：副属性折算表、连放牌打折的格式。"""
+    GOOD = {'panel': {'main': 12580, 'off': 3583, 'agi': 5182, 'luk': 3829}, 'pct': {'agi': 240, 'luk': 330, 'pair': 160}}
+
+    def test_stat_fold(self):
+        self.assertEqual(chk.stat_fold_rules(self.GOOD), [])
+        self.assertTrue(chk.stat_fold_rules(None))
+        for sec, k, v in (('pct', 'agi', 250), ('pct', 'luk', 3.3), ('pct', 'pair', 165), ('panel', 'agi', 0), ('panel', 'main', 25160)):
+            bad = copy.deepcopy(self.GOOD)
+            bad[sec][k] = v
+            self.assertTrue(chk.stat_fold_rules(bad), (sec, k, v))
+        bad = copy.deepcopy(self.GOOD)
+        del bad['pct']['pair']
+        self.assertTrue(chk.stat_fold_rules(bad))
+
+    def test_force_cut(self):
+        t = lambda fc: {'skills': {'9967': {'force_cut': fc}}}
+        self.assertEqual(chk.coef_integer_rules(t({'ce': 1683, 'pct': 28})), [])
+        for fc in ({'ce': 1683, 'pct': 0.28}, {'ce': 1683, 'pct': 0}, {'ce': 1683}, {'ce': 0, 'pct': 28}, 28):
+            self.assertTrue(chk.coef_integer_rules(t(fc)), fc)
 
 
 if __name__ == '__main__':

@@ -33,6 +33,14 @@ static var DAWN_ONE := true
 ## 芙空异化路「翼刃连刺」自带 3 段（脉动 5 段）写在 repeats 上：一整套算 1 下，连击、指虎多打的也是整套；false＝按段数算，会被 4 下上限吞掉
 static var WHOLE_SET := true
 
+## T874：从普攻变出来的招仍算普攻——最后的牌的黄牌、蓝牌，霸王丸一系打出的霸王连斩、红丸；吃得到连击 +1、热手，不再算技能。false＝变招后不算普攻
+static var FORMS := true
+## T874：打队友、打自己的替换普攻（attack_line.one_share）一次只给一份，自带、词条、红印、双针给的攻击次数都不加。false＝只有连击和指虎不加
+static var ONE_SHARE := true
+
+## 变出来的招 → 普攻得是哪一招才算（0＝身上有打出它的武器触发就算）
+const FORM_OF := {3652: 3651, 3653: 3651, 2802: 0, 2806: 0}
+
 const DAWN_SPEC := {"kind": "普攻", "damage": {"coef": 1.0, "stats": {}, "max_of": ["atk", "mat"]}}
 const BLADE_STATE := 1642
 const POJIA_STATE := 2705
@@ -48,6 +56,18 @@ static func on() -> bool:
 
 static func _row(a) -> Dictionary:
 	return _d().get("actors", {}).get(str(int(a.actor_id)), {})
+
+
+## 这一招是不是由这个人此刻的普攻变出来的（XBattler.is_attack 认它）
+static func is_form(u, id: int) -> bool:
+	if not FORM_OF.has(id) or not FORMS or not (u is XActor) or not on():
+		return false
+	var from := int(FORM_OF[id])
+	return u.attack_skill_id() == from if from > 0 else u.weapon_unleashes().any(func(w): return int(w[0]) == id)
+
+
+static func one_share(a, skill: Dictionary) -> bool:
+	return ONE_SHARE and a is XActor and on() and not XBattleLogic.is_item(skill) and _d().get("one_share", []).any(func(x): return int(x) == int(skill.get("id", 0))) and a.is_attack(skill)
 
 
 # ---- 下数 ----
@@ -92,6 +112,8 @@ static func attack_add(a, skill: Dictionary) -> float:
 	var n: float = a.attack_times_add()
 	if not (a is XActor) or not on():
 		return n
+	if one_share(a, skill):
+		return 0.0
 	if toji_whole() and XToji.own(a) and XToji.is_main(int(skill.get("id", 0))):
 		return 0.0
 	return n + (1.0 if lianji_adds(a, skill) else 0.0) + float(zhihu_adds(a, skill))
@@ -144,6 +166,8 @@ static func _sources(logic, a, skill: Dictionary) -> Array:
 ## 这一招每个目标打几下、最后几下是多打的和各自比例：{times, tail}。只读。
 ## times 是各层包装算完的段数；云裳双针并行整串 ×2，多打的也各 2 段。加了连击／指虎后不超过 max_hits（本来就更多的不往下砍）
 static func plan(logic, a, skill: Dictionary, times: int) -> Dictionary:
+	if one_share(a, skill):
+		return {"times": mini(times, 1), "tail": []}
 	if not (a is XActor) or not on() or XBattleLogic.is_item(skill) or not a.is_attack(skill) or not XTianqiLedger._counts_attack_times(a, skill):
 		var old := []
 		old.resize(XTianqiBreaker.extra_segs(a, skill, times))
@@ -372,7 +396,10 @@ static func lianji_text(a) -> String:
 	var pct := lianji_pct(a)
 	if toji_whole() and XToji.own(a):
 		return "主动普攻的攻击次数 +1，改为整套伤害 +%s%%" % _num(float(_row(a).get("extra_pct", 5)) * pct / 100.0)
-	return "主动普攻的攻击次数 +1，多出的一击造成 %s%% 伤害" % _num(float(pct) * rate_of(a, {"id": replaced_id(a)}))
+	var now := replaced_id(a)
+	if ONE_SHARE and on() and _d().get("one_share", []).any(func(x): return int(x) == now):
+		return "主动普攻的攻击次数 +1；手中这件的普攻一次只给一份，不加次数"
+	return "主动普攻的攻击次数 +1，多出的一击造成 %s%% 伤害" % _num(float(pct) * rate_of(a, {"id": now}))
 
 
 ## 现在生效的普攻技能号，和 a.attack_skill_id() 同一个优先序、命中第一个就停。

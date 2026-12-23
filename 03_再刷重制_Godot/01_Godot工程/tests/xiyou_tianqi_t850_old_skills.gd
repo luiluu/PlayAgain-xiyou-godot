@@ -14,6 +14,8 @@ var results: Array = []
 class Host extends Node:
 	func refresh_events() -> void:
 		pass
+	func toast(_a = null, _b = null, _c = null) -> void:
+		pass
 	func character(_id: int, _event_id: int):
 		return null
 
