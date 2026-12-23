@@ -24,6 +24,8 @@
   - https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51322765704（偶发 `xiyou_star_warehouse`，单跑通过；这条 11-27 起云端多次偶发，不是本单引入的）
   - 两场偶发首跑的失败输出没留下，原因没查。
 - T859 云端选测：选测通过，17 场、6 片（提交 17e0be6cc，基准 97e0b1472）：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51386957717
+- T859 续：另七个只关 `ALIGN_LOBBY` 的测试同样改关异化总开关。六个（2e4c3358b：`xiyou_combat`、`difficulty_troop`、`event_compare`、`floor_run`、`pet_capture`、`troop_events`，含分段共 17 场）云端指定场景全过：https://github.com/luiluu/PlayAgain-xiyou-godot/actions/runs/51400330468 ；第七个（b90a98c24：`xiyou_tianqi_pozhen_type`，小A 复核指出）本机 140/140，没跑云端（单场）。
+- 两场偶发是不是同一个原因：没查到。本机重复跑 `star_warehouse` 8 次、`tianqi_skill_debt` 4 次全过（第 5 次被后台时限打断）。读代码：`skill_debt` 开战没给战斗随机种子（`random_master` 现取），又有按次数区间判的断言，我猜是它；`star_warehouse` 走按键输入和子进程，不像同一类。
 - 顺带查 `xiyou_tianqi_follow_foe`（合批 1223b 整轮并行失败一次）：没有日志、没复现，没查到。读代码它没固定存档种子，猜是浸染词条每次不同；并行测试每场独立临时 HOME，基本不是抢存档。
 
 ## 交接板
@@ -37,7 +39,7 @@
 
 ## 可优化（流程／工具／效率）
 
-- 建议：`xiyou_combat`、`xiyou_difficulty_troop`、`xiyou_event_compare`、`xiyou_floor_run`、`xiyou_pet_capture`、`xiyou_troop_events` 也是靠关 `ALIGN_LOBBY` 避异化，直接起 godot 时有同样隐患（没逐个复现）；改成关 `XRiftAlien.ENABLED`，归测试车道。
+- 已做：另七个靠关 `ALIGN_LOBBY` 避异化的测试改关 `XRiftAlien.ENABLED`（回退：还原 2e4c3358b、b90a98c24）。
 - 建议：直接起 godot 跑单场会读本机 options.json、写本机用户目录；单场也走临时 HOME（`并行测试.py`）更稳。
 - 建议：`random_master` 也可经同一入口固定，先看有没有抽样类测试依赖它现取。
 
@@ -51,3 +53,5 @@
 
 - 97e0b1472 T864
 - 17e0be6cc T859
+- 2e4c3358b T859 续（六个）
+- b90a98c24 T859 续（第七个）
