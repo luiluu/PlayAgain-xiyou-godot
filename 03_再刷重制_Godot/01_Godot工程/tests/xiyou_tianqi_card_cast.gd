@@ -1,13 +1,17 @@
 extends Node
 ## T865 启封卡面与实放对账（常驻）：会放、能放的主动攻击招对着三个木桩各实放一遍，卡面写的段数、目标、倍率和实际不一致就红。
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
+## 全放一遍要六分多钟，按角色分成 PARTS 份，各有一个同名带号的场景（_2～_4 只换 part）；装备卡面和关开关对照只在第 1 份里跑
+const PARTS := 4
+@export var part := 1
 const STAND_IN := 3
 var results: Array = []
+var total := 0
 var kit
 
 
 func _ready() -> void:
-	kit = Kit.new("xiyou_tianqi_card_cast")
+	kit = Kit.new("xiyou_tianqi_card_cast_%d" % part)
 	_run.call_deferred()
 
 
@@ -159,8 +163,8 @@ func _fire(logic, a: XActor, sk: Dictionary):
 			XSukuna.temp(a).prep = 1
 			return XSukuna.open(logic, a)
 		10151:
-			logic.execute(a, sk, logic.enemies[0], true)
-			logic.turn += 1
+			logic._state_add(a, 10834)  # 蓄焰：当作上一回合已经准备好
+			a.set_meta(XTianqiSkills.PREP_META + "10151", int(logic.turn) - 1)
 		10319, 10323:
 			XTusu._logs = []
 			XTusu.cast(logic, a, id, logic.enemies if id == 10319 else [logic.enemies[0]], true, {"support_bonus": 1.0})
@@ -203,10 +207,29 @@ func _card(rec: Dictionary) -> Array:
 const WITH := {2377: [2376]}
 
 
+## 分给本份的招：角色整个归一份（倍率按同角色中位数比）；通用书、秘籍都挂在替身 STAND_IN 名下，平均切开
+func _share(want: Dictionary) -> Dictionary:
+	var out := {}
+	var load := range(PARTS).map(func(_i): return 0)
+	var ids := want.keys()
+	ids.erase(STAND_IN)
+	ids.sort_custom(func(a, b): return want[a].size() > want[b].size() or (want[a].size() == want[b].size() and a < b))
+	for id in ids:
+		var to: int = load.find(load.min())
+		load[to] += want[id].size()
+		if to == part - 1:
+			out[id] = want[id]
+	var books: Array = want.get(STAND_IN, [])
+	out[STAND_IN] = range(books.size()).filter(func(i): return i % PARTS == part - 1).map(func(i): return books[i])
+	return out
+
+
 func _measure() -> Dictionary:
 	var rows := {}
 	var troop := _stump()
 	var want := _wanted()
+	total = want.values().reduce(func(n, l): return n + l.size(), 0)
+	want = _share(want)
 	if OS.has_environment("T865_ONLY"):  # 只放这几招（调试）
 		var only_ids := Array(OS.get_environment("T865_ONLY").split(",")).map(func(x): return int(x))
 		for id in want:
@@ -477,17 +500,18 @@ func _run() -> void:
 			red.append("%s %s：%s" % [k, row.name, b])
 			print("BAD %s %d %s | %s | %s" % [k, int(row.actor), row.name, b, " / ".join(row.card.slice(1).filter(func(l): return RegEx.create_from_string("目标：|段数：|^效果|^伤害：").search(l) != null))])
 	print("MID ", mid)
-	_check("cast_all_moves", rows.size() >= 900, rows.size())
+	_check("cast_all_moves", total >= 900 and rows.size() >= total / PARTS - 60, [rows.size(), total])
 	_check("card_matches_cast", red.is_empty(), red.slice(0, 40))
 	var stale := []
 	for why in EXEMPT:
 		for sort in EXEMPT[why]:
 			for id in EXEMPT[why][sort]:
-				if not used.has("%d|%s" % [id, sort]):
+				if rows.has(str(id)) and not used.has("%d|%s" % [id, sort]):
 					stale.append("%d %s（%s）" % [id, sort, why])
 	_check("no_stale_exempt", stale.is_empty(), stale)
-	_gear_cards()
-	_switch_off()
+	if part == 1:
+		_gear_cards()
+		_switch_off()
 	var passed := results.filter(func(r): return r.passed).size()
 	for r in results:
 		print(("PASS " if r.passed else "FAIL "), r.name, "" if r.passed else " " + JSON.stringify(r.detail).left(3000))
