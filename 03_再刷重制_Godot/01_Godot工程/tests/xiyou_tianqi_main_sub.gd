@@ -40,9 +40,15 @@ func _run() -> void:
 				bad_sub.append([sid, c, sc])
 	var t643_was := XTianqiBase.TUNE_T643
 	XTianqiBase.TUNE_T643 = false
+	var stat_fold_was := XTianqiBase.STAT_FOLD
+	var t871_was := XTianqiBase.TUNE_T871
+	XTianqiBase.STAT_FOLD = false  # 后来的 T870（流萤）、T871（渡鸦）各自又写了主副系数，一起关掉才看得出 T643 自己撤没撤干净
+	XTianqiBase.TUNE_T871 = false
 	XTianqiSkills.reload_table()
 	var t643_off_sub := [5696, 5703, 5704, 5705, 5710, 6028, 10126, 10143, 10150, 10151, 10261, 10623].filter(func(i): return XTianqiSkills.spec(i).get("damage", {}).has("sub_coef"))
 	XTianqiBase.TUNE_T643 = t643_was
+	XTianqiBase.STAT_FOLD = stat_fold_was
+	XTianqiBase.TUNE_T871 = t871_was
 	XTianqiSkills.reload_table()
 	_check("live_table_sub_valid", bad_sub.is_empty() and t643_off_sub.is_empty(), [bad_sub, t643_off_sub])
 	var zhongli_pairs := [5670, 5673].map(func(sid):

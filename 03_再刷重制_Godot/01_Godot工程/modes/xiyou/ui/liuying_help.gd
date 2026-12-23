@@ -63,7 +63,12 @@ static func tq_lines(id: int, r: int) -> Array:
 	else:
 		out.append_array(["攻击次数：9", "冷却时间：%d回合" % (5 if r >= 3 else 6), "消耗：当前全部护盾", "装备限制：剑",
 			"效果：施放后回复全部生命" + ("，并获得最大生命20%的护盾" if r >= 3 else "")])
-	out.append_array(XTianqiSkills.spec(id).get("desc", []))
+	var sp := XTianqiSkills.spec(id)
+	out.append_array(sp.get("desc", []))
+	if sp.get("damage") is Dictionary:  # T870 的「折算」行：这里自己拼说明，不走 XTianqiSkills 的改写，要自己补
+		var fold := XTianqiBase.fold_line(sp.damage.get("stats", {}), sp.damage.get("max_of", []))
+		if fold != "":
+			out.append(fold)
 	if id == XLiuying.RANSHAO and r < 2:
 		out.append("解锁：进阶2阶")
 	return out
