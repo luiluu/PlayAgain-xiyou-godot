@@ -60,8 +60,15 @@ func _run() -> void:
 		_wear(s.actor(14), "w14")
 		_wear(s.actor(18), "w18")
 		_wear(s.actor(49), "w49")
+		for id in [14, 18, 49]:  # 1 级开场就被打倒，角标画不出来
+			s.actor(id).change_level(99)
+			s.actor(id).param_refresh()
+			s.actor(id).recover_all()
 		var scene := XBattleScene.new()
 		scene.setup(144, true, false, XDB.map(5))
+		for e in scene.logic.enemies if scene.logic != null else []:
+			e.add_param(2, 1.0 - float(e.param(2)))
+			e.add_param(4, 1.0 - float(e.param(4)))
 		add_child(scene)
 		for i in 900:
 			if scene.inputting:
