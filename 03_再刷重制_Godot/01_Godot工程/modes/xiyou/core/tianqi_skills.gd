@@ -287,6 +287,14 @@ static func rec(id: int, base: Dictionary) -> Dictionary:
 	return out
 
 
+## 一条规格给玩家看的说明行：表里的 desc，伤害吃敏捷、幸运、双攻的直接把折算倍数乘进伤害行（T892 DEL-00；自己拼卡面的地方也走这里，如 XLiuyingHelp）
+static func desc_lines(sp: Dictionary) -> Array:
+	var out: Array = (sp.get("desc", []) as Array).duplicate()
+	if sp.get("damage") is Dictionary:
+		out = XTianqiBase.fold_desc_rows(out, sp.damage.get("stats", {}), sp.damage.get("max_of", []))
+	return out
+
+
 ## 按规格改写一条技能记录（不改原记录）
 static func build(id: int, base: Dictionary) -> Dictionary:
 	var sp := spec(id)
@@ -312,10 +320,8 @@ static func build(id: int, base: Dictionary) -> Dictionary:
 		note += "\n<Cooldown: %d>" % int(sp.cooldown)
 	note += str(sp.get("note_add", ""))
 	if sp.has("desc") and sp.get("damage") is Dictionary:  # T870＋T892：副属性折算直接乘进伤害行倍数，不再单挂「折算：」行
-		var folded_desc := XTianqiBase.fold_desc_rows(sp.desc as Array, sp.damage.get("stats", {}), sp.damage.get("max_of", []))
-		if folded_desc != sp.desc:
-			sp = sp.duplicate()
-			sp.desc = folded_desc
+		sp = sp.duplicate()
+		sp.desc = desc_lines(sp)
 	note = _rewrite_desc(note, sp)
 	if sp.has("hit_type"):
 		r.hitType = int(sp.hit_type)
@@ -2547,7 +2553,7 @@ static var follow_scale := 1.0
 ## 霸者连环斩随机三段）；表里追加招的系数都是按「每段」填的。false 回到只 apply 一次（每个目标一段，只打出三分之一到五分之一）
 static var FOLLOW_FULL := true
 
-## 给己方放的招后面接的单体攻击打敌人（T855，O-待定）：目标原来一律取「这次行动碰过的第一个人」，主招是给自己、队友放的时就打到自己人身上
+## 给己方放的招后面接的单体攻击打敌人（T855，O-754）：目标原来一律取「这次行动碰过的第一个人」，主招是给自己、队友放的时就打到自己人身上
 ## （町甄 瑞克五代三招→半伤芝士雪豹、沙和尚 流沙护体→流沙乱舞）。81 号的口含先天序列自己打全体敌人，改不改都一样。主招本来打敌人的（含混乱打到队友）不动。false 回到旧选法
 static var FOLLOW_FOE := true
 
