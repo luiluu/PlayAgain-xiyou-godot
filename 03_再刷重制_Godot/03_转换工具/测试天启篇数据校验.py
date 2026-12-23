@@ -1459,6 +1459,25 @@ class K5SixTables(unittest.TestCase):
         del t['v10']
         self.has(chk.drop_table_rules(t), 'v10')
 
+    def test_breaker_drop_v10(self):
+        """T835：破印兵器四入口的五档基础率、硬顶、保底。"""
+        def bad(word, fn):
+            t = self.load('drop_table.json')
+            fn(t['breaker_drop']['v10'])
+            self.has(chk.drop_table_rules(t), word)
+        bad('breaker_drop.v10 的键', lambda v: v.update(nope=1))
+        bad('breaker_drop.v10.pity', lambda v: v.update(pity=1))
+        bad('breaker_drop.v10.guardian_first_sure', lambda v: v.update(guardian_first_sure=1))
+        bad('breaker_drop.v10.rechallenge_troops', lambda v: v.update(rechallenge_troops=[]))
+        bad('breaker_drop.v10.entries', lambda v: v['entries'].pop('f31'))
+        bad('breaker_drop.v10.f31', lambda v: v['entries']['f31']['rate'].pop('jiusi'))
+        bad('breaker_drop.v10.f31', lambda v: v['entries']['f31']['cap'].update(zhengdao=1.0))
+        bad('不倒挂', lambda v: v['entries']['trial_boss']['rate'].update(zhengdao=0.26))
+        bad('硬顶高于基础', lambda v: v['entries']['trial_elite']['cap'].update(xunchang=0.1))
+        t = self.load('drop_table.json')
+        del t['breaker_drop']['v10']
+        self.has(chk.drop_table_rules(t), 'breaker_drop.v10')
+
     def test_drop_fx(self):
         """T830-C5：启封独立分档 v10 段。"""
         self.assertEqual(chk.drop_fx_rules(self.load('drop_fx.json')), [])
