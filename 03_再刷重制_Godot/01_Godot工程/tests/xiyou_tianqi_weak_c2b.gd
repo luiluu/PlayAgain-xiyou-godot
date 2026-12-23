@@ -66,7 +66,13 @@ func _meina() -> void:
 	var a := _ready_actor(lg, 10, [3644], "w10")
 	a.skill_ids = a.skill_ids.filter(func(x): return not int(x) in [3922, 4803])
 	var e: XEnemy = lg.enemies[0]
-	var agi := func(k: float): e.add_param(6, a.param(6) * k - e.param(6)); e.param_mark_dirty(); e.param_refresh()
+	var agi := func(k: float):  # 敌人的加值还要乘难度那份倍率，逐次逼近
+		for _n in 6:
+			var cur := e.param(6)
+			var raw := float(e.param_base_unscaled(6)) + float(e.added_params.get(6, 0.0))
+			e.add_param(6, (a.param(6) * k - cur) / (cur / raw if raw > 0.0 and cur > 0.0 else 1.0))
+			e.param_mark_dirty()
+			e.param_refresh()
 	var sid := int(XTianqiWeakAffix.entry("w10").c2b.state)
 	agi.call(0.5)
 	var atk: float = a.param(2) + a.param(6)
@@ -90,10 +96,7 @@ func _meina() -> void:
 	sh = _shape(lg, a, 3644, [e])
 	_check("w10_slow_coef", _near(_f(a, e, sh.skill) / XTianqiSkills.level_scale(a), (a.param(2) + a.param(6)) * _pct("w10", "slow_pct")))
 	agi.call(1.0)
-	e.add_param(6, 1.0 if e.param(6) < a.param(6) else 0.0)  # 敌人敏捷取整会差不到 1
-	e.param_mark_dirty()
-	e.param_refresh()
-	_check("w10_equal_not_fast", e.param(6) - a.param(6) < 1.0 and not _texts(_shape(lg, a, 3644, [e]).logs).contains("绕背"), [a.param(6), e.param(6)])
+	_check("w10_equal_not_fast", e.param(6) == a.param(6) and not _texts(_shape(lg, a, 3644, [e]).logs).contains("绕背"), [a.param(6), e.param(6)])
 	var hell := _shape(lg, a, 4811, [e])
 	_check("w10_shishen", int(hell.skill.id) == 4811 and hell.skill.has(XTianqiWeakAffix.SHAPE))
 	_exclusive(a, "")
