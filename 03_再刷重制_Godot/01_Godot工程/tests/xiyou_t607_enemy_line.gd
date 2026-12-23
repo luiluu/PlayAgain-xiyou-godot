@@ -193,16 +193,19 @@ func _parts() -> void:
 	_check("parts.no_direct_skill_xmin_A1pct", int(xmf.x) == 1 and _has(xmf.flags, "无直伤招"), xmf)
 	var sxf := L.solve_x(flat, 0.0, 1)
 	_check("parts.flat_independent_of_x", _has(sxf.flags, "直伤与 x 无关"), sxf)
-	# 爆发：整招上限 20%，一招 400% 单体（施放很少）打穿 → 封招、x 重解（升）、最后不超
+	# 单次封顶优先：整招上限 20%，一招 400% 单体（施放很少）打穿 → 攻停在不超的最大处，再高 1 就超；招不动，缺口记进 short
 	var bt := {"turns": 1, "phi_atk": 100, "A": 100, "focus_idx": 0, "team": _team(), "addon": {},
 		"skills": {"9": {"power": 400, "stat": "atk", "hit": "certain", "segments": 1, "conc": 1}, "1": {"power": 100, "stat": "atk", "hit": "certain", "segments": 1, "conc": 1}},
 		"uses": [{"skill": "9", "per_turn": [0.01], "sel": [0.25, 0.25, 0.25, 0.25]}, {"skill": "1", "per_turn": [0.99], "sel": [0.25, 0.25, 0.25, 0.25]}]}
 	var free := L.solve_x(bt, 1500.0, 1)
 	var b0 := L.burst_of(bt, "9", int(free.x))
 	var bm := L.solve_member(bt, 1500.0, 0.0, [20, 100], [])
-	var b1 := L.burst_of(bt, "9", int(bm.x), int(bm.powers.get("9", 400)))
+	var b1 := L.burst_of(bt, "9", int(bm.x))
 	_check("parts.burst_over_before", b0 > 20.0, b0)
-	_check("parts.burst_capped_and_resolved", bm.powers.has("9") and int(bm.powers["9"]) < 400 and int(bm.x) > int(free.x) and b1 <= 20.0 + 1e-9 and int(bm.iters) >= 1, [bm, b1])
+	_check("parts.burst_cap_first", int(bm.x) < int(free.x) and b1 <= 20.0 + 1e-9 and L.burst_of(bt, "9", int(bm.x) + 1) > 20.0, [bm, b1])
+	_check("parts.burst_short_recorded", bm.short.get("skills", []) == ["9"] and float(bm.short.direct) < 1500.0 and _near(bm.short.target, 1500.0, 1e-9) and _near(bm.short.direct, L.direct_of(bt, int(bm.x)), 1e-9) and _has(bm.flags, "做不满"), bm)
+	var bf := L.solve_member(bt, 1500.0, 0.0, [100, 100], [])
+	_check("parts.burst_under_cap_untouched", int(bf.x) == int(free.x) and bf.short.is_empty() and not _has(bf.flags, "做不满"), bf)
 	# 随从：从守层者组切、上限 30%
 	var rc := L.retinue_cut(8000, 6250, 4000, 3000, 30)
 	_check("parts.retinue_cap_30", rc.ret_hp == 2400 and rc.ret_out == 1875 and rc.guard_hp == 5600 and rc.guard_out == 4375 and rc.capped, rc)
@@ -495,7 +498,7 @@ func _r1(reps: Array) -> void:
 	for t in 8:
 		m_ok = m_ok and td.size() == 8 and float(td[t]) >= float(tb22.mech_turn[t]) - 1e-6
 	_check("r1.p2.22.mech_turn_dot", float(tb22.mech_turn[7]) > 0.0 and mono and m_ok and _near(L.mech_dot(15, _team(), [[1.0], [1.0], [1.0], [1.0]], 1), 6000.0, 1e-6), tb22.mech_turn)
-	var foc_on := L.turn_burst(_traj22(), 89, [], 40000.0, {}, {"3560": 113085})
+	var foc_on := L.turn_burst(_traj22(), 89, [], 40000.0, {"3560": 113085})
 	var foc_off := L.turn_burst(_traj22(), 89, [], 40000.0)
 	# 第 4 回合集火 4/3 次（常规 ⅓＋血线强制 1）、成长 103%：解出的 m 让每次实扣 40%×9000＝3600（含附伤 264），比只算附伤多 (3600−264)×4/3×1.03
 	_check("r1.p2.focus_uses_solved_m", _near(float(foc_on.per_turn[3]) - float(foc_off.per_turn[3]), (3600.0 - 264.0) * 4.0 / 3.0 * 1.03, 1.0), [foc_on.per_turn[3], foc_off.per_turn[3]])
@@ -625,11 +628,11 @@ func _t879() -> void:
 	_check("t879.extra_actions_33", _near(L.extra_actions(lg33.enemies[0], 537), 2.25, 1e-6) and _near(L.extra_actions(null, 930), 1.5, 1e-6), [L.extra_actions(lg33.enemies[0], 537), L.extra_actions(null, 930)])
 	var lg823 := _setup_only(st, 823)
 	var tb8 := L.build_traj(lg823, lg823.enemies[0], 0, "boss", 17, "jianxian", fx, 8, 3000)
-	# 雷霆万钧、以炁化实各半，非第 3、6 回合每次每人封顶 20%：6/8 × 20% × 全队生命
+	# 雷霆万钧、以炁化实各半，非第 3、6 回合每招全队只扣一次 10%：6/8 × 10% × 全队生命
 	var e_tot := 0.0
 	for m in fx.team:
 		e_tot += float(m.mhp)
-	_check("t879.823_hp_pct_capped", _near(tb8.mech, e_tot * 0.2 * 6.0 / 8.0, 1.0), [tb8.mech, e_tot])
+	_check("t879.823_hp_pct_once", _near(tb8.mech, e_tot * 0.1 * 6.0 / 8.0, 1.0), [tb8.mech, e_tot])
 	XZhenqi.battle = {}
 
 
@@ -643,10 +646,21 @@ func _floor_by() -> void:
 			[823, 5, 17, "boss", "level", "小明 45 级，在 1 层点"], [823, 4, 17, "boss", "level", "小明 45 级，在大厅点"], [2028, 4, 19, "boss", "level", "夏娜 50 级"],
 			[825, 146, 34, "boss", "level", "小明 80 级，在 30 层点；打完 33 层才开 80 级"],
 			[901, 4, 17, "boss", "level", "张三丰突破：901 不是闭关开的"], [903, 4, 12, "guardian", "trial", "神兵跟修行进度"],
-			[291, 83, 16, "", "map", "勇者之塔二层不当 2 层"], [30, 186, 30, "", "map", "神魔战场写死"], [30, 13, 6, "", "map_name", "地图写着层号"], [30, 4, 12, "", "progress", "大厅没层，按进度"]]:
+			[291, 83, 16, "", "map", "勇者之塔二层不当 2 层"], [30, 186, 30, "", "map", "神魔战场写死"], [30, 87, 31, "", "map", "毒蛇沼泽"], [30, 106, 14, "", "map", "演武遗迹"], [30, 189, 16, "", "map", "城隍庙以后加怪也按 16"], [30, 13, 6, "", "map_name", "地图写着层号"], [30, 4, 12, "", "progress", "大厅没层，按进度"]]:
 		st.map_id = int(q[1])
 		var fi := L.floor_info(_setup_only(st, int(q[0])), st)
 		_check("t879.floor.%d@%d %s" % [int(q[0]), int(q[1]), q[5]], int(fi.floor) == int(q[2]) and str(fi.tier) == str(q[3]) and str(fi.src) == str(q[4]) and str(fi.excluded) == "", fi)
+	# 骑士线剧情战：死亡线两场单独写层，不跟勇者之塔变 16；别的线照地图。同一个敌群平常打还是 16
+	var lw = st.flags.tianqi.get("line", "")
+	for q in [["death", "omen", 291, 82, 5, "preset"], ["death", "spread", 294, 84, 5, "preset"], ["death", "", 291, 82, 16, "map"], ["war", "omen", 30, 13, 6, "map_name"], ["plague", "spread", 248, 61, 7, "map_name"]]:
+		st.flags.tianqi["line"] = q[0]
+		st.map_id = int(q[3])
+		if q[1] != "":
+			(XTianqiDeathAlien if q[0] == "death" else XTianqiWarAlien if q[0] == "war" else XTianqiPlagueAlien).prepare(q[1], st)
+		var lp := _setup_only(st, int(q[2]))
+		var fp := L.floor_info(lp, st)
+		_check("t879.floor.line_%s_%s" % [q[0], q[1]], lp.has_meta(L.LINE_ALIEN[q[0]]) == (q[1] != "") and int(fp.floor) == int(q[4]) and str(fp.src) == str(q[5]), [lp.has_meta(L.LINE_ALIEN[q[0]]), fp])
+	st.flags.tianqi["line"] = lw
 	# 七印第三场借的是守层者的敌群号，层照揭印层、首领用天外首领；七印书卷只借规则，层不变
 	st.map_id = 54
 	var line_was = st.flags.tianqi.get("line", "")

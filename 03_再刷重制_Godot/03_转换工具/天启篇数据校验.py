@@ -6843,11 +6843,15 @@ def enemy_line_rules(table: dict) -> list:
         _int_only(table.get(sec), sec, bad)
     fb = table.get('floor_by', {})  # T879：按哪层算（D505、D506）
     ok_f = lambda v: type(v) is int and 1 <= v <= 36
-    for sec in ('maps', 'troops', 'excluded', 'seals', 'level_floor', 'breaks', 'trial_troops'):
+    for sec in ('maps', 'troops', 'excluded', 'seals', 'level_floor', 'breaks', 'trial_troops', 'presets'):
         check('floor_by.' + sec, bool(fb.get(sec)), '缺这一段')
     for sec in ('maps', 'troops'):
         for k, r in fb.get(sec, {}).items():
             check('floor_by.%s.%s' % (sec, k), k.isdigit() and ok_f(r.get('floor')), '键要是编号，floor 要是 1～36 的整数')
+    for ln, rows in fb.get('presets', {}).items():  # 骑士线剧情战单独写层（D509 同批定）
+        known = json.loads((DATA_DIR / (ln + '_line.json')).read_text(encoding='utf-8')).get('presets', {}) if ln in ('war', 'famine', 'plague', 'death') else {}
+        for k, r in rows.items():
+            check('floor_by.presets.%s.%s' % (ln, k), isinstance(known.get(k), dict) and ok_f(r.get('floor')), '要是这条线真有的剧情战，floor 要是 1～36 的整数')
     check('floor_by.seals', set(fb.get('seals', {})) == {'bai', 'hong', 'hei', 'hui', 'xun', 'zhen', 'mo'} and all(ok_f(v) for v in fb.get('seals', {}).values()), '七印要齐，层是 1～36 的整数')
     lf = fb.get('level_floor') or []
     check('floor_by.level_floor', all(len(r) == 2 and ok_f(r[0]) and type(r[1]) is int for r in lf) and all(a[0] < b[0] and a[1] < b[1] for a, b in zip(lf, lf[1:])), '要是逐行递增的 [层, 等级上限]')
@@ -6896,18 +6900,18 @@ def enemy_line_rules(table: dict) -> list:
             for col, val in (v.items() if isinstance(v, dict) else []):
                 check('difficulty.floor_overrides.%s.%s.%s' % (fk, dk, col), _el_pos(val), '要正整数（Q、R 是%，E_direct 是本档合计生命）')
     check('r_by_floor.after', type(rt.get('after', 60)) is int and 0 < rt.get('after', 60) <= 100, '1～100 整数%')
-    # R1 P2-3：rules 逐项类型与值域（生成器直接读，字符串、负数、0 都会把 D248 目标、爆发迭代、x 搜索弄坏）
+    # R1 P2-3：rules 逐项类型与值域（生成器直接读，字符串、负数、0 都会把 D248 目标、x 搜索弄坏）
     rules = table['rules']
     pct_rules = ('retinue_cap_pct', 'summon_pct', 'mech_over_pct', 'hp_floor_pool_pct', 'nonlinear_report_pct', 'focus_pct',
                  'xmin_pct', 'x_err_pct', 'pass_floor_pct', 'group_pct')
     for k in pct_rules:
         check('rules.' + k, _el_pos(rules.get(k)) and rules[k] <= 100, '要 1～100 整数%')
-    for k in ('head_weight', 'burst_iter_max', 'x_hi_cap'):
+    for k in ('head_weight', 'x_hi_cap'):
         check('rules.' + k, _el_pos(rules.get(k)), '要正整数')
     sc = rules.get('shape_clamp')
     check('rules.shape_clamp', isinstance(sc, list) and len(sc) == 2 and all(_el_pos(x) for x in sc) and sc[0] < sc[1], '要 [下限, 上限] 正整数%')
     for k in rules:
-        if not k.startswith('_') and k not in pct_rules + ('head_weight', 'burst_iter_max', 'x_hi_cap', 'shape_clamp'):
+        if not k.startswith('_') and k not in pct_rules + ('head_weight', 'x_hi_cap', 'shape_clamp'):
             bad.append('rules.%s：没登记的规则项（生成器不读，先在校验里登记值域）' % k)
     tiers = table['tiers']
     check('tiers', sorted(tiers) == sorted(ENEMY_LINE_TIERS), '十档要齐：%s' % ENEMY_LINE_TIERS)

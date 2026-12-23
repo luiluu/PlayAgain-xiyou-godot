@@ -2163,6 +2163,8 @@ class EnemyLineT607Tests(unittest.TestCase):
     def test_floor_by_blocked(self):
         self._bad(lambda t: t.pop('floor_by'), 'floor_by.maps')
         self._bad(lambda t: t['floor_by']['maps']['186'].__setitem__('floor', 37), 'floor_by.maps.186')
+        self._bad(lambda t: t['floor_by']['presets']['death']['omen'].__setitem__('floor', 0), 'floor_by.presets.death.omen')
+        self._bad(lambda t: t['floor_by']['presets']['death'].__setitem__('omne', {'floor': 5}), 'floor_by.presets.death.omne')
         self._bad(lambda t: t['floor_by']['troops']['661'].__setitem__('tier', 'king'), 'floor_by.troops.661')
         self._bad(lambda t: t['floor_by']['seals'].pop('mo'), 'floor_by.seals')
         self._bad(lambda t: t['floor_by']['breaks']['824'].__setitem__('levels', [75, 60]), 'floor_by.breaks.824')
@@ -2211,7 +2213,7 @@ class EnemyLineT607Tests(unittest.TestCase):
         zero_team.pop('A')
         self._bad(lambda t: t['base_line'].__setitem__('22', {'jianxian': zero_team}), 'base_line.22.jianxian.A')
         self._bad(lambda t: t['base_line'].__setitem__('22', {'jianxian': zero_team}), 'base_line.22.jianxian.team[0].mhp')
-        self._bad(lambda t: t['rules'].__setitem__('burst_iter_max', 0), 'rules.burst_iter_max')
+        self._bad(lambda t: t['rules'].__setitem__('x_hi_cap', 0), 'rules.x_hi_cap')
         self._bad(lambda t: t['base_line'].__setitem__('22', {'jianxian': self._base_row(G={'2': -5})}), 'base_line.22.jianxian.G')
         ok = copy.deepcopy(self.t)
         ok['base_line']['22'] = {'jianxian': self._base_row()}

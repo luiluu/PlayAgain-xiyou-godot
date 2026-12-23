@@ -25,7 +25,7 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import 起引擎  # noqa: E402
-from 战斗入口 import Entry, GUARD, ROOT, TQ, load  # noqa: E402
+from 战斗入口 import DB, Entry, GUARD, ROOT, TQ, load  # noqa: E402
 
 DIFF = ['xunchang', 'jianxian', 'jiusi', 'lianyu', 'zhengdao']
 DCN = ['寻常', '艰险', '九死', '炼狱', '证道']
@@ -321,9 +321,49 @@ def thin(bk):
     return L
 
 
+def did(x):
+    """单次封顶卡住的怪，每回合实际做到该打的百分之几（机制扣血算在内）"""
+    s = x['short']
+    return 100 * (1 - (s['target'] - s['direct']) / s['out'])
+
+
+def write_short(bk, k, path):
+    """单次封顶优先之后做不满的怪（艰险）：一只一行，只补出手的话要补到几次。攻、招式倍率、打几个人都不动，按现有几招的出手比例一起加"""
+    skills = load(DB / 'Skills.json')
+    by, n, full = defaultdict(list), 0, 0
+    for key, j in bk.jobs.items():
+        r = bk.rows[key].get('jianxian')
+        if not r or 'target' not in r or j.get('excluded') or j['kind'] == '木桩':
+            continue
+        for e, x in zip(r['enemies'], r['target'][k]['enemies']):
+            if x['tier'] == 'horseman' or str(e['id']) in bk.egg or (x['new'] or {}).get('atk') is None:
+                continue
+            n += 1
+            if not x.get('short'):
+                full += 1
+                continue
+            now = sum(c for c, pw, _ in x['casts'].values() if pw > 0)
+            s = x['short']
+            by[e['id']].append(dict(f=r['target'][k]['floor'], name=e['name'].strip(), tier=TIER_CN[x['tier']], did=did(x), now=now, need=now * s['target'] / s['direct'] if s['direct'] > 0 else None, sk=s['skills']))
+    rg = lambda v, fm: fm % v[0] if fm % v[0] == fm % v[-1] else (fm + '～' + fm) % (v[0], v[-1])
+    rows = []
+    for i, v in by.items():
+        need = sorted(q['need'] for q in v if q['need'])
+        rows.append((min(q['did'] for q in v), '| %s（%d） | %s | %s | %d | %s | %s | %s | %s |' % (
+            v[0]['name'], i, v[0]['tier'], rg(sorted(q['f'] for q in v), '%d'), len(v), rg(sorted(q['did'] for q in v), '%.0f%%'), rg(sorted(q['now'] for q in v), '%.1f'), rg(need, '%.1f') if need else '补出手没用',
+            '、'.join('%s（%s）' % (skills[int(q)]['name'].strip(), q) for q in dict.fromkeys(q for w in v for q in w['sk'])))))
+    rows.sort(key=lambda q: q[0])
+    path.write_text('\n'.join([
+        '# 单次封顶优先之后做不满的怪（艰险，脚本生成，别手改）', '',
+        '有攻的 %d 行里，做满 %d 行，做不满 %d 行、%d 只怪。攻已经停在单次封顶以内的最大处；**只补出手**，招的倍率、打几个人都不动。' % (n, full, n - full, len(by)), '',
+        '「做到几成」＝每回合实际打掉的 ÷ 该打掉的（机制扣血算在内）。「要补到几次」按现有几招的出手比例一起加、每次伤害不变来算，没开战验。三个 K 只差血量，这张表都一样。', '',
+        '| 怪（敌人号） | 档 | 层 | 行 | 做到几成 | 8 回合现在出手几次 | 要补到几次 | 单次封顶卡住的招 |', '|---|---|---|--:|--:|--:|--:|---|'] + [q[1] for q in rows]) + '\n', encoding='utf-8')
+    return n, full, len(by)
+
+
 def write_target(bk, k, path, note):
     head = ['战斗', '层', '类别', '怎么进', '敌群号', '第几只', '敌人号', '名字', '档位', '难度', '血量·现值', '血量·目标', '目标÷现值', '目标血池（没折机制）', '物攻·现值', '物攻·目标', '魔攻·现值', '魔攻·目标', '物防·现值', '物防·目标',
-            '魔防·现值', '魔防·目标', '敏捷·现值', '敏捷·目标', '固定减伤·现值', '固定减伤·目标', '每回合该打掉我方多少血', '变身后', '血量·目标（吸血按档位上限计）', '攻要配着压低的招', '单次仍超封顶', '超强者折算', '基准队实际面对的血量', '出不了完整目标值的原因']
+            '魔防·现值', '魔防·目标', '敏捷·现值', '敏捷·目标', '固定减伤·现值', '固定减伤·目标', '每回合该打掉我方多少血', '变身后', '血量·目标（吸血按档位上限计）', '单次封顶卡住的招', '每回合只做到该打的几成', '取下限攻单次仍超封顶', '超强者折算', '基准队实际面对的血量', '出不了完整目标值的原因']
     st = Counter()
     with open(path, 'w', newline='', encoding='utf-8-sig') as fh:
         w = csv.writer(fh)
@@ -351,7 +391,7 @@ def write_target(bk, k, path, note):
                     cut = STRONG[d] if e['boss'] and x['tier'] != 'horseman' and str(e['id']) not in bk.egg else 0
                     if cut:
                         assert x.get('strong', {}).get('n') == cut, ('取数里没有这一档的超强者折算，加 --fill 补', key, d)
-                        x = {**x, **{q: x['strong'][q] for q in ('new', 'flags', 'phases', 'ls_cap', 'cut')}}
+                        x = {**x, **{q: x['strong'][q] for q in ('new', 'flags', 'phases', 'ls_cap', 'short')}}
                         new = x['new'] or {}
                     hp = new.get('mhp') if new.get('mhp') and new['mhp'] > 0 else x['pool']
                     face = hp
@@ -369,7 +409,7 @@ def write_target(bk, k, path, note):
                     w.writerow([key, t['floor'], j['kind'], j['how'], j['troop'], e['i'] + 1, e['id'], e['name'].strip(), TIER_CN[x['tier']], dn, round(e['hp']), hp, '%.3g' % (hp / e['hp']) if hp and e['hp'] else '', x['pool'],
                                 e['atk'], new.get('atk'), e['mat'], new.get('mat'), e['def'], new.get('def'), e['mdf'], new.get('mdf'), e['agi'], new.get('agi'), round(harm), 0 if hp else '', x['out'],
                                 '；'.join('第 %d 回合变成敌人 %d，最大生命 %s' % (p['turn'], p['id'], n0(p['mhp'])) for p in x.get('phases', [])[1:]), x.get('ls_cap'),
-                                '、'.join('%s→%s%%' % (q, n0(v)) for q, v in (x.get('cut') or {}).items()), '是' if any('次迭代后仍超' in q for q in x['flags']) else '',
+                                '、'.join(x['short']['skills']) if x.get('short') and x['out'] else '', '%.0f%%' % did(x) if x.get('short') and x['out'] else '', '是' if any('仍超' in q for q in x['flags']) and x['out'] else '',
                                 '全属性÷%.1f，出伤再÷%.1f（偶数回合霸体）' % (m, (1 + m) / 2) if cut else '', face, why])
     return st
 
@@ -531,6 +571,8 @@ def main():
         kind = raw.get('base_kind') or '试算'
         st = write_target(bk, k, out / ('目标值_%sK%s.csv' % ('试算_' if kind == '试算' else '', k)), '%s：K %s，基准线：%s' % (kind, k, raw.get('base_note', '')))
         print('K', k, dict(st))
+    if ks:
+        print('艰险有攻 %d 行，做满 %d 行，做不满的怪 %d 只' % write_short(bk, ks[0], out / '做不满_逐只补出手.md'))
     if 'cross_n' in raw:
         print('和 E1 影子报告逐只互对 %d 场' % raw['cross_n'])
     sys.exit(1 if raw['errors'] else 0)

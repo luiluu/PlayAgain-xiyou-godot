@@ -14,8 +14,8 @@ extends RefCounted
 ##   只入一次  retinue_cut（守层者随从从守层者组切、上限 30%）、summon_reserve（召唤物生命、出伤预留，出伤计入 M）
 ##   耐久修正  durability（线性项）＋ max_hp_of（非线性项按 T538 解锚 ÷(1−比例扣血)，机制超预算／50% 待判只标不压）
 ##   出伤      mech_dot／mech_focus_reserve（机制额度 M）→ x_min_of（直伤下限）→ solve_x（固定轨迹反解，lower bound）→ focus_m（D248 集火系数，不回头改 x）
-##   爆发      solve_member（2.6.6：整招集中打一人超上限就封招再重解，最多三次，还超记「超额」）
-##   整回合    turn_burst 逐回合明细（封招后倍率＋解出的集火 m＋逐回合持续伤害）→ _aggregate 组、全场按回合相加判线；机制 80% 组级判（R1 P1-2）
+##   爆发      solve_member（2.6.6：单次封顶优先：攻停在没有一招整招集中打一人超上限的最大处，招不动，差的份额记 short、标「做不满」）
+##   整回合    turn_burst 逐回合明细（直伤＋解出的集火 m＋逐回合持续伤害）→ _aggregate 组、全场按回合相加判线；机制 80% 组级判（R1 P1-2）
 ## 影子构建（shadow_of）：按认档（3.4）分组，从 Enemies 行动表、troop 强制页（walk_page 按分支走，R1 P1-1）、skill_overrides.json（T609）拼固定轨迹；
 ## Q／R 换算读艰险 H／E，逐人参考队、A、G、S、L 读本档（R1 P2-2）；认不出、表里缺、语义没核的一律进待判清单，不猜；
 ## 轨迹里有没支持的分支（循环、认不出又会影响出伤的条件）这只暂不出新值。
@@ -361,15 +361,14 @@ static func _mult(u: Dictionary, t: int) -> float:
 	return float(m[t]) / 100.0 if m is Array and t < m.size() else 1.0
 
 
-## 每回合期望直伤（集火招整招不进，2.6.5 第 3 步）；powers 可临时覆写某招倍率（爆发迭代用）
-static func direct_of(traj: Dictionary, x: int, powers := {}) -> float:
+## 每回合期望直伤（集火招整招不进，2.6.5 第 3 步）
+static func direct_of(traj: Dictionary, x: int) -> float:
 	var tot := 0.0
 	var team: Array = traj.get("team", [])
 	for u in traj.get("uses", []):
 		var sk: Dictionary = traj.skills.get(str(u.skill), {})
 		if sk.is_empty() or bool(sk.get("focus", false)):
 			continue
-		var pw := int(powers.get(str(u.skill), -1))
 		var pt: Array = u.get("per_turn", [])
 		for t in pt.size():
 			var c := float(pt[t])
@@ -377,7 +376,7 @@ static func direct_of(traj: Dictionary, x: int, powers := {}) -> float:
 				continue
 			var s := 0.0
 			for i in team.size():
-				s += float(u.sel[i]) * hit_damage(traj, sk, x, team[i], pw, t)
+				s += float(u.sel[i]) * hit_damage(traj, sk, x, team[i], -1, t)
 			tot += c * _mult(u, t) * s
 	return tot / float(maxi(1, int(traj.get("turns", 1))))
 
@@ -446,9 +445,9 @@ static func _lower_bound(f: Callable, need: float, lo: int, start: int) -> int:
 
 
 ## 反解 x（2.6.5 第 3 步）：直伤(x) ≥ 目标 的最小整数 x；目标 ≤ 直伤(x_min) 取 x_min；误差超 1% 只标不改
-static func solve_x(traj: Dictionary, target: float, x_min: int, powers := {}) -> Dictionary:
+static func solve_x(traj: Dictionary, target: float, x_min: int) -> Dictionary:
 	var flags: Array = []
-	var f := func(x: int) -> float: return direct_of(traj, x, powers)
+	var f := func(x: int) -> float: return direct_of(traj, x)
 	var d_min := float(f.call(x_min))
 	if target <= d_min:
 		var big := float(f.call(maxi(x_min * 2, x_min + 1000)))
@@ -540,7 +539,7 @@ static func focus_m(traj: Dictionary, skill: String, x: int, pct := -1) -> Dicti
 
 
 ## 整招集中打一人占目标最大生命%（2.6.6；随机目标按全部点到同一人）
-static func burst_of(traj: Dictionary, skill: String, x: int, power_override := -1) -> float:
+static func burst_of(traj: Dictionary, skill: String, x: int) -> float:
 	var sk: Dictionary = traj.skills[skill]
 	var tgt: Dictionary = traj.team[int(traj.get("focus_idx", 0))]
 	var best := -1.0
@@ -549,15 +548,22 @@ static func burst_of(traj: Dictionary, skill: String, x: int, power_override := 
 			var pt: Array = u.get("per_turn", [])
 			for t in pt.size():
 				if float(pt[t]) > 0.0:
-					best = maxf(best, hit_damage(traj, sk, x, tgt, power_override, t) * _mult(u, t))
+					best = maxf(best, hit_damage(traj, sk, x, tgt, -1, t) * _mult(u, t))
 	if best < 0.0:
-		best = hit_damage(traj, sk, x, tgt, power_override)
+		best = hit_damage(traj, sk, x, tgt)
 	return float(sk.get("conc", 1)) * best / float(tgt.mhp) * 100.0
 
 
-## 整回合（R1 P1-2）：逐回合伤害明细＝直伤（用爆发迭代后的 powers）＋D248 集火（用解出的 m，整招只打集火目标）＋机制 mech_turn[t]；
+## 攻取 x 时哪些招整招集中打一人超过单次封顶（集火招另按 40% 解、不算）
+static func _over_cap(traj: Dictionary, x: int, cap: float, exempt: Array) -> Array:
+	return traj.skills.keys().filter(func(k):
+		var sk: Dictionary = traj.skills[k]
+		return not bool(sk.get("focus", false)) and not k in exempt and int(sk.get("power", 0)) > 0 and burst_of(traj, k, x) > cap + 1e-9)
+
+
+## 整回合（R1 P1-2）：逐回合伤害明细＝直伤＋D248 集火（用解出的 m，整招只打集火目标）＋机制 mech_turn[t]；
 ## 返回最重那一回合 ÷ E 和逐回合明细 per_turn（组、全场按回合相加用）
-static func turn_burst(traj: Dictionary, x: int, mech_turn := [], e_total := -1.0, powers := {}, focus_ms := {}) -> Dictionary:
+static func turn_burst(traj: Dictionary, x: int, mech_turn := [], e_total := -1.0, focus_ms := {}) -> Dictionary:
 	var team: Array = traj.get("team", [])
 	var e := e_total
 	if e <= 0.0:
@@ -573,7 +579,6 @@ static func turn_burst(traj: Dictionary, x: int, mech_turn := [], e_total := -1.
 		var sk: Dictionary = traj.skills.get(str(u.skill), {})
 		if sk.is_empty():
 			continue
-		var pw := int(powers.get(str(u.skill), -1))
 		var pt: Array = u.get("per_turn", [])
 		for t in mini(n, pt.size()):
 			if float(pt[t]) == 0.0:
@@ -583,7 +588,7 @@ static func turn_burst(traj: Dictionary, x: int, mech_turn := [], e_total := -1.
 				s = hit_damage(traj, sk, x, team[fi], int(focus_ms.get(str(u.skill), 0)), t)
 			else:
 				for i in team.size():
-					s += float(u.sel[i]) * hit_damage(traj, sk, x, team[i], pw, t)
+					s += float(u.sel[i]) * hit_damage(traj, sk, x, team[i], -1, t)
 			per[t] += float(pt[t]) * _mult(u, t) * s
 	var best := 0
 	for t in n:
@@ -594,7 +599,7 @@ static func turn_burst(traj: Dictionary, x: int, mech_turn := [], e_total := -1.
 
 ## 一名成员的出伤全流程（2.6.5 第 2～4 步＋2.6.6）：
 ##   out: 这名成员每回合出伤份额；mech: 每回合机制额度 M(e)（已含召唤出伤预留）；caps: [整招上限%, 整回合上限%]
-## 返回 x、物攻魔攻、集火系数、改过的招式倍率、各种标记
+## 返回 x、物攻魔攻、集火系数、被单次封顶卡住的缺口 short（空＝做满了）、各种标记
 ## group_mode（影子按组解时传 true）：机制 80% 与整回合上限改由组级判（2.6.5 第 2 步 2.／4.），成员只出逐回合明细
 static func solve_member(traj: Dictionary, out: float, mech: float, caps: Array, exempt := [], mech_turn := [], e_total := -1.0, group_mode := false) -> Dictionary:
 	var flags: Array = []
@@ -605,47 +610,37 @@ static func solve_member(traj: Dictionary, out: float, mech: float, caps: Array,
 	var target := out - mech
 	if not group_mode and out > 0.0 and mech >= out * float(rule("mech_over_pct", 80)) / 100.0:
 		flags.append("机制超预算：M %.0f ≥ 出伤 %.0f 的 %d%%" % [mech, out, int(rule("mech_over_pct", 80))])
-	var powers := {}
-	var sx := solve_x(traj, target, int(xm.x), powers)
+	var sx := solve_x(traj, target, int(xm.x))
 	if bool(sx.get("at_min", false)) and target <= float(sx.get("direct", 0.0)):
 		flags.append("直伤取下限 x_min")
-	var iters := 0
+	# 单次封顶优先（2026-12-23 定，取代 2.6.6 的「压倍率、抬攻、迭代」）：攻停在没有一招单次超封顶的最大处，招不动；差的份额记进 short，逐只补出手
 	var cap1 := float(caps[0]) if caps.size() > 0 else 1e9
-	while iters < int(rule("burst_iter_max", 3)) and int(sx.x) > 0:
-		var over := false
-		for k in traj.skills:
-			var sk: Dictionary = traj.skills[k]
-			if bool(sk.get("focus", false)) or k in exempt or int(sk.get("power", 0)) <= 0:
-				continue
-			var cur := int(powers.get(k, int(sk.power)))
-			if burst_of(traj, k, int(sx.x), cur) > cap1 + 1e-9:
-				over = true
-				var lo := 0
-				var hi := cur
-				while hi - lo > 1:
-					var mid := lo + (hi - lo) / 2
-					if burst_of(traj, k, int(sx.x), mid) <= cap1 + 1e-9:
-						lo = mid
-					else:
-						hi = mid
-				powers[k] = lo
-		if not over:
-			break
-		iters += 1
-		sx = solve_x(traj, target, int(xm.x), powers)
-	var still: Array = []
-	if int(sx.x) > 0:
-		for k in traj.skills:
-			var sk2: Dictionary = traj.skills[k]
-			if bool(sk2.get("focus", false)) or k in exempt or int(sk2.get("power", 0)) <= 0:
-				continue
-			if burst_of(traj, k, int(sx.x), int(powers.get(k, int(sk2.power)))) > cap1 + 1e-9:
-				still.append(k)
-	if not still.is_empty():
-		flags.append("超额：整招集中 %s 三次迭代后仍超 %d%%" % [str(still), int(cap1)])
+	var short := {}
+	var top := int(sx.x) if int(sx.x) > 0 else int(rule("x_hi_cap", 2147483648))
+	var over := _over_cap(traj, top, cap1, exempt)
+	if not over.is_empty():
+		var x := int(xm.x)
+		var still := _over_cap(traj, x, cap1, exempt)
+		if still.is_empty():
+			var hi := top
+			while hi - x > 1:
+				var mid := x + (hi - x) / 2
+				var ov := _over_cap(traj, mid, cap1, exempt)
+				if ov.is_empty():
+					x = mid
+				else:
+					hi = mid
+					over = ov
+		else:
+			flags.append("超额：攻取下限 x_min，整招集中 %s 仍超 %d%%" % [str(still), int(cap1)])
+		var d := direct_of(traj, x)
+		sx = {"x": x, "direct": d, "err_pct": (d - target) / target * 100.0 if target > 0.0 else 0.0, "flags": [], "at_min": x == int(xm.x)}
+		if d < target:
+			short = {"skills": over, "direct": d, "target": target, "out": out}
+			flags.append("做不满：单次封顶 %d%% 卡住 %s，直伤只到要的 %.0f%%" % [int(cap1), str(over), d / target * 100.0])
 	flags.append_array(sx.flags)
 	var res := {"x": sx.x, "x_min": xm.x, "x_min_skill": xm.skill, "direct": sx.get("direct", 0.0), "target": target, "mech": mech,
-		"err_pct": sx.get("err_pct", 0.0), "powers": powers, "iters": iters, "flags": flags, "at_min": bool(sx.get("at_min", false))}
+		"err_pct": sx.get("err_pct", 0.0), "short": short, "flags": flags, "at_min": bool(sx.get("at_min", false))}
 	if int(sx.x) > 0:
 		var st := stats_of(int(sx.x), int(traj.get("phi_atk", 50)))
 		res["atk"] = st.atk
@@ -657,7 +652,7 @@ static func solve_member(traj: Dictionary, out: float, mech: float, caps: Array,
 				res["focus_" + k] = fm
 				flags.append_array(fm.flags)
 				ms[k] = maxi(0, int(fm.m))
-		var tb := turn_burst(traj, int(sx.x), mech_turn, e_total, powers, ms)
+		var tb := turn_burst(traj, int(sx.x), mech_turn, e_total, ms)
 		res["turn_burst"] = tb.pct
 		res["turn_detail"] = tb.per_turn
 		if not group_mode and caps.size() > 1 and tb.pct > float(caps[1]) + 1e-9:
@@ -725,7 +720,10 @@ static func _floor_of(logic, s: XState) -> int:
 	return int(floor_info(logic, s).floor)
 
 
-## 这场按哪一层、哪一档算（D505、D506）：读 enemy_line.json 的 floor_by，先后见表里 _note。
+const LINE_ALIEN := {"war": XTianqiWarAlien.META, "famine": XTianqiFamineAlien.META, "plague": XTianqiPlagueAlien.META, "death": XTianqiDeathAlien.META}
+
+
+## 这场按哪一层、哪一档算（D505、D506、D509）：读 enemy_line.json 的 floor_by，先后见表里 _note。
 ## 返回 {floor, tier（"" ＝照名字认档）, src（按哪条定的）, excluded（非空＝不铺数的原因）}
 static func floor_info(logic, s: XState) -> Dictionary:
 	var fb: Dictionary = table().get("floor_by", {})
@@ -763,6 +761,12 @@ static func floor_info(logic, s: XState) -> Dictionary:
 	var tt: Dictionary = fb.get("trial_troops", {})
 	if (tt.get("troops", []) as Array).any(func(t): return int(t) == troop):
 		return out.merged({"floor": clampi(XTianqi.cleared_floors(s), 1, 36), "tier": str(tt.get("tier", "")), "src": "trial"}, true)
+	var pm: Dictionary = {}   # 骑士线剧情战单独写层，不跟着借来的地图变
+	for k in LINE_ALIEN:
+		if logic.has_meta(LINE_ALIEN[k]):
+			pm = fb.get("presets", {}).get(k, {}).get(str(logic.get_meta(LINE_ALIEN[k]).get("preset", "")), {})
+	if not pm.is_empty():
+		return out.merged({"floor": int(pm.floor), "src": "preset"}, true)
 	var mp: Dictionary = fb.get("maps", {}).get(str(int(s.map_id)), {})
 	if not mp.is_empty():
 		return out.merged({"floor": int(mp.floor), "src": "map"}, true)
@@ -1135,7 +1139,7 @@ static func _solve_group(logic, g: Dictionary, rows: Array, f: int, dkey: String
 		for us in tb.traj.uses:
 			row.cast_sum[str(us.skill)] = [us.per_turn.reduce(func(acc, v): return acc + float(v), 0.0), int(tb.traj.skills[us.skill].power), us.sel.reduce(func(acc, v): return acc + float(v), 0.0)]
 		row["x"] = res.get("x", -1)
-		row["powers_cut"] = res.get("powers", {})   # 单次超封顶时压低过的招 {招号: 整招%}：攻是配着它解的，只抄攻不改招会超伤
+		row["short"] = res.get("short", {})   # 单次封顶卡住、每回合份额做不满：{skills 卡住的招, direct 做到的直伤, target 要的直伤, out 这只的份额（含机制扣血）}
 		if float(tb.get("ls_ref_pool", 0.0)) > 0.0:
 			var lin2: Dictionary = tb.lin.duplicate(true)
 			lin2.pool_add.append(float(tb.ls_ref_pool))
@@ -1892,7 +1896,7 @@ static func build_traj(logic, e: XEnemy, idx: int, tier: String, f: int, dkey: S
 			var hp_scope := int(hp_part.get("scope", 2))
 			if tier_hp_cap > 0:
 				mech_hp_entries.append({"sid": sid, "basis": "target_max_hp", "rate_pct": raw_pct, "cap_pct": tier_hp_cap, "scope": hp_scope, "pt": pt})
-			flags.append("招 %d 原式一次施放每人另扣最大生命 %d%%，按 4.4 本档封顶 %d%% 计入机制额度" % [sid, raw_pct, mini(raw_pct, tier_hp_cap)])
+			flags.append("招 %d 一次施放每人另扣最大生命 %d%%，按 4.4 本档封顶 %d%% 计入机制额度" % [sid, raw_pct, mini(raw_pct, tier_hp_cap)])
 		var scope := int(row.get("target", {}).get("scope", sk_rec.get("scope", 1)))
 		var gp := int(row.get("target", {}).get("group_pct", 100))
 		var rep_ok := bool(row.get("target", {}).get("random_can_repeat", false))

@@ -137,8 +137,8 @@ class Entry:
         return '＋'.join(self.enemies[int(m['enemyId'])]['name'] for m in (t or {}).get('members', []))
 
     def calc(self, j):
-        """按哪一层、哪一档算（D505、D506）：规则在 enemy_line.json 的 floor_by，和生成器 floor_info 同一份、同一先后；取数时逐场互对"""
-        fb, t = self.floor_by, str(j['troop'])
+        """按哪一层、哪一档算（D505、D506、D509）：规则在 enemy_line.json 的 floor_by，和生成器 floor_info 同一份、同一先后；取数时逐场互对"""
+        fb, t, sp = self.floor_by, str(j['troop']), j.get('special', {})
         j['calc_floor'], j['floor_src'] = j['floor'], '地图写着层号' if j.get('scaled') else '玩法规定'
         if j['troop'] in fb['excluded']['troops']:
             j['excluded'] = '%s：%s' % (fb['excluded']['ref'], fb['excluded']['reason'])
@@ -152,8 +152,10 @@ class Entry:
             j.update(calc_floor=level_floor(lv), floor_src='按角色等级（%d 级）' % lv, tier={'*': fb['breaks'][t]['tier']})
         elif j['troop'] in fb['trial_troops']['troops']:
             j.update(floor_src='跟修行进度，和本层守层者一比一', tier={'*': fb['trial_troops']['tier']})
+        elif sp.get('kind') == 'preset' and sp['key'] in fb['presets'].get(sp['line'], {}):
+            j.update(calc_floor=fb['presets'][sp['line']][sp['key']]['floor'], floor_src='剧情战单独写层')
         elif str(j['map']) in fb['maps']:
-            j.update(calc_floor=fb['maps'][str(j['map'])]['floor'], floor_src='表里按地图写死（初稿）')
+            j.update(calc_floor=fb['maps'][str(j['map'])]['floor'], floor_src='表里按地图写死（D509）')
 
     def jobs(self):
         out = self._jobs()
@@ -179,8 +181,11 @@ class Entry:
             for m, evs in by.items():
                 scale = self.map_floor(m)
                 fl = scale or self.door.get(m) or self.entry.get(m, 0)
-                grp[(scale, fl)].append((m, sorted(set(evs))))
-            for (scale, fl), ms in sorted(grp.items()):
+                # 没层号的图各写各的层：同一个敌群在写着不同层的图里要分开算（主席这类按敌群写死的不用分）
+                own = 0 if str(troop) in self.floor_by['troops'] else self.floor_by['maps'].get(str(m), {}).get('floor', 0)
+                grp[(scale, fl, own)].append((m, sorted(set(evs))))
+            used = set()
+            for (scale, fl, own), ms in sorted(grp.items()):
                 enc = any('遇敌' in evs for _, evs in ms)
                 name = self.map_name(ms[0][0])
                 abyss = all('深渊' in self.map_name(m) for m, _ in ms)
@@ -190,7 +195,10 @@ class Entry:
                 if '木桩' in self.names(troop):
                     kind = '木桩'  # 练手靶子，不算怪：清单里照列，不判异常、不出目标值
                 where = '；'.join('%s（%s）' % (self.map_name(m), '随机遇敌' if evs == ['遇敌'] else '碰事件' if '遇敌' not in evs else '随机遇敌、碰事件') for m, evs in ms[:3]) + (' 等 %d 张图' % len(ms) if len(ms) > 3 else '')
-                add('T%d@%d' % (troop, scale if scale else -fl), troop, ms[0][0], fl, max(1, fl) + (1 if not scale else 0), where, kind,
+                key = 'T%d@%d' % (troop, scale if scale else -fl)
+                key = key + '/M%d' % ms[0][0] if key in used else key
+                used.add(key)
+                add(key, troop, ms[0][0], fl, max(1, fl) + (1 if not scale else 0), where, kind,
                     guard=kind == '守层者', scaled=scale > 0, paths=len(paths))
         # 29 层守层者在「住轮天外」，地图名没有层号，上面已按大厅的门归到 29 层
         # 二、角色突破战

@@ -225,7 +225,7 @@ func _target(logic, st: XState, job: Dictionary, key: String, base_line: Diction
 	for g in groups:
 		EL._solve_group(logic, g, rows, f, key, base, n, res.pending, e_now)
 	for row in rows:
-		var o := {"i": row.idx, "tier": row.tier, "mods": row.mods, "pool": row.get("pool", null), "out": row.get("out", null), "new": row.new, "flags": row.flags, "phases": row.get("phases", []), "ls_cap": row.get("mhp_if_ls_cap", null), "cut": row.get("powers_cut", {})}
+		var o := {"i": row.idx, "tier": row.tier, "mods": row.mods, "pool": row.get("pool", null), "out": row.get("out", null), "new": row.new, "flags": row.flags, "phases": row.get("phases", []), "ls_cap": row.get("mhp_if_ls_cap", null), "short": row.get("short", {})}
 		if key == "jianxian" and check:
 			o["casts"] = row.get("cast_sum", {})
 			o["mech"] = row.get("mech", null)
@@ -241,7 +241,7 @@ func _target(logic, st: XState, job: Dictionary, key: String, base_line: Diction
 			g.b_out = roundi(float(g.b_out) / ((1.0 + m) / 2.0))
 			EL._solve_group(logic, g, rows2, f, key, base, n, [], e_now)
 		for i in boss:
-			res.enemies[i]["strong"] = {"n": strong, "new": rows2[i].new, "flags": rows2[i].flags, "phases": rows2[i].get("phases", []), "ls_cap": rows2[i].get("mhp_if_ls_cap", null), "cut": rows2[i].get("powers_cut", {})}
+			res.enemies[i]["strong"] = {"n": strong, "new": rows2[i].new, "flags": rows2[i].flags, "phases": rows2[i].get("phases", []), "ls_cap": rows2[i].get("mhp_if_ls_cap", null), "short": rows2[i].get("short", {})}
 	EL.BASE_OVERRIDE = {}
 	if check and bool(cfg.get("cross_check", false)) and force.is_empty() and int(st.map_id) > 0 and not job.has("excluded") and int(EL.floor_info(logic, st).floor) == f:
 		_cross(logic, st, job, key, res, base_line)
