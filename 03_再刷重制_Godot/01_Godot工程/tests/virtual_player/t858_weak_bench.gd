@@ -5,6 +5,7 @@ extends "res://tests/virtual_player/t438_d271_benchmark.gd"
 ##     --keys=w42,w86 --scene=dummy|boss [--seeds=1,…,10] [--diff=jiusi] [--floor=N] [--turns=12] [--mates=13,127,96] [--helper=71] [--selfcheck] [--out=<json>]
 ## 木桩场（dummy，缺省 31 层）：--foes 只普通敌人（缺省 2），每回合补满、防御钉住，攻击照原样，会还手；我方每回合补满生命（倒下的扶起来），量满 12 回合。
 ## 守层者场（boss，缺省 28 层）：真打，不补血、照跑敌群事件，打到分出胜负或 --max-turns 回合。
+## 木桩单只（--foes=1）是 F3 的定数口径；玛莎的「戴」按敏捷配装、「不戴」按魔攻配装。
 ## 每行：本人伤害、全队伤害（含敌人回合里的还手）每回合，戴÷不戴，逐种子和中位；另报本人还手和派生多出的扣血次数：靠还手、追打的条目这里是 0 就等于没触发，不能拿来定数。
 ## --selfcheck：另打一遍「戴着但总开关关掉」，必须和不戴逐点相同。
 ## 出手用虚拟玩家出手层（有人倒下先复活）；档、装备照 t438 的 B 模板（同 T850 守层者台）。
@@ -19,18 +20,31 @@ var foes := 2
 var mates: Array = [13, 127, 96]
 var helper := 71
 var selfcheck := false
+var sets: Array = []  # 临时改表里的数试算：--set=invite.owe_pct:0,ward.every:1（只对正在量的那条里有的格子生效）
 
 
 class BenchLogic extends VPLogic:
 	var dmg := {}       # 角色号 → 打掉敌人的血
 	var kinds := {}     # 本人每种出手扣了几次血（root／follow／recast／counter／derived）
+	var by_kind := {}   # 本人每种出手打掉的血（拆出超在哪一块）
+	var casts := {}     # 本人每招出手几次（技能号 → 次数），解释戴上以后出手换没换
 	var focus := 0
 	var _in := 0        # 几个扣血入口会互相套，只算最外层
 
 	func _note(u, t, before: float) -> void:
 		if _in == 0 and t is XEnemy and u is XActor:
 			var id := int(u.actor_id)
-			dmg[id] = float(dmg.get(id, 0.0)) + maxf(0.0, before - float(t.hp))
+			var lost := maxf(0.0, before - float(t.hp))
+			dmg[id] = float(dmg.get(id, 0.0)) + lost
+			if id == focus:
+				var k: String = WA.kind(self)
+				by_kind[k] = float(by_kind.get(k, 0.0)) + lost
+
+	func act(u: XBattler, skill, target) -> Array:
+		if u is XActor and int(u.actor_id) == focus and skill is Dictionary:
+			var id := str(int(skill.get("id", 0)))
+			casts[id] = int(casts.get(id, 0)) + 1
+		return super(u, skill, target)
 
 	func _execute_hp_damage(u: XBattler, t: XBattler, value: float, drain: bool) -> float:
 		var before := float(t.hp)
@@ -77,6 +91,7 @@ func _ready() -> void:
 			"--max-turns": max_turns = int(v)
 			"--foes": foes = int(v)
 			"--mates": mates = Array(v.split(",")).map(ints)
+			"--set": sets = Array(v.split(","))
 			"--helper": helper = int(v)
 			"--selfcheck": selfcheck = true
 			"--out": out_path = v
@@ -93,7 +108,9 @@ func _arm(key: String, arm: String, sd: int) -> Dictionary:
 	WA.test_entries.clear()
 	WA.ENABLED = true
 	var team: Array = [aid] + mates
+	dress_key = key if arm != "off" else ""
 	var s: XState = _build_state("B", diff, {"field": team, "roles": ["输出", "坦克", "辅助", "辅助"], "helper": helper}, floor_no, 75, "war", full).state
+	dress_key = ""
 	var a: XActor = s.actor(aid)
 	if arm != "off":
 		if not (a.equips[0] is Dictionary):
@@ -101,11 +118,17 @@ func _arm(key: String, arm: String, sd: int) -> Dictionary:
 		a.equips[0][WA.ITEM_KEY] = {"key": key}
 		var e := row.duplicate(true)
 		e.enabled = true
+		for x in sets:
+			var path: String = x.get_slice(":", 0)
+			var box = e.get(path.get_slice(".", 0))
+			if box is Dictionary and box.has(path.get_slice(".", 1)):
+				box[path.get_slice(".", 1)] = int(x.get_slice(":", 1))
 		WA.test_entries[key] = e
 		WA.ENABLED = arm != "dead"
 	a.param_mark_dirty()
 	a.refresh_passive()
 	a.recover_all()
+	var params := [2, 3, 4, 5, 6, 7].map(func(i): return a.param(i))  # 攻、防、魔攻、魔防、敏、运：看配装对不对路
 	var lg := BenchLogic.new()
 	lg.focus = aid
 	var r := {}
@@ -121,7 +144,31 @@ func _arm(key: String, arm: String, sd: int) -> Dictionary:
 		all += float(x)
 	WA.test_entries.clear()
 	WA.ENABLED = true
-	return {"own": float(lg.dmg.get(aid, 0.0)) / n, "team": all / n, "turns": int(r.turns), "won": bool(r.get("won", false)), "falls": int(r.get("falls_total", 0)), "kinds": lg.kinds}
+	return {"own": float(lg.dmg.get(aid, 0.0)) / n, "team": all / n, "turns": int(r.turns), "won": bool(r.get("won", false)), "falls": int(r.get("falls_total", 0)), "kinds": lg.kinds, "casts": lg.casts, "by_kind": lg.by_kind, "params": params, "killed": int(r.get("killed", 0))}
+
+
+## 戴「属性换读」类词条（玛莎御风术）时按词条配装：挑装备那一刻把被换的招当成读新属性，装完马上还原。不戴照旧按魔攻配
+var dress_key := ""
+
+
+func _equip_actor(s: XState, a: XActor, tpl: String, d: String, role: String, f: int, lv: int, rng: RandomNumberGenerator, qstream: XRandomStream, preferred_weapon := "") -> Array:
+	var kept := {}
+	var row: Dictionary = WA.data().entries.get(dress_key, {})
+	if int(row.get("actor", 0)) == int(a.actor_id):
+		for sid in row.get("proj", {}):
+			var swap: Dictionary = row.proj[sid].get("stat_swap", {})
+			var dmg: Dictionary = XTianqiSkills.spec(int(sid)).get("damage", {})
+			if swap.is_empty() or dmg.is_empty():
+				continue
+			kept[sid] = dmg.stats
+			var st := {}
+			for k in dmg.stats:
+				st[swap.get(k, k)] = dmg.stats[k]
+			dmg.stats = st
+	var out: Array = super(s, a, tpl, d, role, f, lv, rng, qstream, preferred_weapon)
+	for sid in kept:
+		XTianqiSkills.spec(int(sid)).damage.stats = kept[sid]
+	return out
 
 
 func _dummy(s: XState, lg: BenchLogic, sd: int) -> Dictionary:
@@ -142,6 +189,7 @@ func _dummy(s: XState, lg: BenchLogic, sd: int) -> Dictionary:
 		d.add_param(0, 1.0e10)
 		d.param_mark_dirty()
 	var falls := 0
+	var killed := 0  # 一回合里就被打倒的木桩（伤害会被剩余生命截断，出现就不能用）
 	var done := 0
 	for _r in turns:
 		for d in ds:
@@ -164,15 +212,18 @@ func _dummy(s: XState, lg: BenchLogic, sd: int) -> Dictionary:
 				break
 		if lg.is_over():
 			return {"error": "第 %d 回合就分了胜负（木桩血 %s）" % [done + 1, ds.map(func(d): return d.hp)]}
+		killed += ds.filter(func(d): return d.is_dead() or d.hp <= 0.0).size()
 		lg.end_turn()
 		done += 1
 	lg.end_battle(0)
-	return {"turns": done, "falls_total": falls}
+	return {"turns": done, "falls_total": falls, "killed": killed}
 
 
 static func _bare(r: Dictionary) -> Dictionary:
 	var x := r.duplicate()
 	x.erase("kinds")
+	x.erase("casts")
+	x.erase("by_kind")
 	return x
 
 
@@ -206,9 +257,14 @@ func _run() -> void:
 				if one[arm].has("error"):
 					print("T858_BAD|%s|种子 %d %s|%s" % [key, sd, arm, one[arm].error])
 					bad += 1
+			if int(one.off.get("killed", 0)) + int(one.on.get("killed", 0)) > 0:
+				print("T858_BAD|%s|种子 %d 木桩在回合里被打倒，伤害被截断" % [key, sd])
+				bad += 1
 			if one.off.has("error") or one.on.has("error"):
 				continue
 			if selfcheck:
+				one.dead.erase("casts")
+				one.dead.erase("by_kind")
 				one.dead.erase("kinds")  # 总开关关掉就不分出手种类，只比伤害、回合、倒下
 			if selfcheck and JSON.stringify(one.dead) != JSON.stringify(_bare(one.off)):
 				print("T858_BAD|%s|种子 %d 总开关关掉仍和不戴不同|%s|%s" % [key, sd, one.dead, one.off])

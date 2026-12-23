@@ -339,6 +339,19 @@ static func counter_cut(logic, t) -> float:
 
 
 class Brand:
+	## 收力（F3）：专属反击过，下一次投掷伤害 ×(100−owe_pct)%（这一根连同再释放都照扣，用掉就清）；引导和反击照旧，伤害是从投掷里挪过来的
+	func root_skill(logic, f: Dictionary, skill) -> void:
+		var b = f.get("user")
+		var sp: Dictionary = XTianqiWeakAffix.entry("w42").get("invite", {})
+		var owe := int(sp.get("owe_pct", 0))
+		if owe <= 0 or not XTianqiWeakB2.wears(logic, b, "w42") or not (skill is Dictionary) or int(skill.get("id", 0)) != int(sp.get("throw", 0)):
+			return
+		var s := XTianqiWeakAffix.stock(logic, b, "w42")
+		if not bool(s.get("owe", false)):
+			return
+		s.owe = false
+		XTianqiWeakAffix.cut = {"user": b, "skill": int(sp.get("throw", 0)), "pct": 100 - owe}
+
 	func root_end(logic, f: Dictionary) -> Array:
 		var b = XTianqiWeakB2._holder(logic, "w42")
 		if b == null:
@@ -371,11 +384,14 @@ class Brand:
 		b.tp = tp  # 兜底：别的包装回了 TP 也还原
 		if not c.is_empty():
 			c[0].w42 = true
+		XTianqiWeakAffix.stock(logic, b, "w42").owe = int(sp.get("owe_pct", 0)) > 0
 		XTianqiSkills._arm_next(logic, b)  # 进阶 4 牛马之魂：认这次专属反击（每回合最多挂 1 次）
 		return [XTianqiWeakAffix.say("半人马竞技场：%s 反击 %s！" % [XTianqiWeakB2._name(b), XTianqiWeakB2._name(u)])] + c
 
 	func badge(logic, x) -> String:
 		var b = XTianqiWeakB2._holder(logic, "w42")
+		if b != null and is_same(x, b) and bool(XTianqiWeakAffix.stock(logic, b, "w42").get("owe", false)):
+			return "收力"
 		return "受邀" if b != null and x is XEnemy and XTianqiWeakAffix.guiders_of(logic, x).has(b) else ""
 
 
@@ -415,15 +431,19 @@ class Zhang:
 		var z = XTianqiWeakB2._holder(logic, "w86")
 		if not XTianqiWeakB2.zhang_on(logic, z):
 			return
+		var s := XTianqiWeakAffix.stock(logic, z, "w86")
+		s.said = false
+		if int(s.get("rest", 0)) > 0:
+			s.rest = int(s.rest) - 1
+			s.ward = null  # 收势（F3）：追击过后歇够 every−1 个回合，这几回合不选人、不追；没追成就不歇，下回合照选
+			return
 		var best = null
 		for a in logic.actors:
 			if is_same(a, z) or not a.is_alive():
 				continue
 			if best == null or a.hp / maxf(1.0, a.mhp) < best.hp / maxf(1.0, best.mhp):
 				best = a  # 生命比例最低；平局留出战栏靠前的
-		var s := XTianqiWeakAffix.stock(logic, z, "w86")
 		s.ward = best
-		s.said = false
 
 	func root_end(logic, f: Dictionary) -> Array:
 		var z = XTianqiWeakB2._holder(logic, "w86")
@@ -443,6 +463,7 @@ class Zhang:
 		if not XTianqiWeakAffix.take_turn(logic, z, "w86"):
 			return logs
 		var sp: Dictionary = XTianqiWeakAffix.entry("w86").get("ward", {})
+		s.rest = maxi(1, int(sp.get("every", 1))) - 1
 		var cast: Dictionary = XDB.rec("Skills", int(sp.get("cast", 0))).duplicate(true)
 		cast.effects = (cast.get("effects", []) as Array).filter(func(e): return int(e.get("code", 0)) != 44)  # 不带太极再释放、不攒太极之力（同原生护短）
 		var gs := XTianqiSkills._fstore(logic)

@@ -64,6 +64,7 @@ func _logic(lineup: Array) -> XBattleLogic:
 		a.param_refresh()
 	for e in lg.enemies:
 		e.add_param(0, 1e12)
+		e.param_refresh()  # 不刷新的话缓存里还是旧上限，「补满」只补到一千多，暴击一下就打死（F3：brand_latest_only、kloss_kill_not_counted 时红时绿就是这个）
 	_fresh(lg)
 	return lg
 

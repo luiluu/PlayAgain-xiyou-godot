@@ -78,6 +78,7 @@ func _debt1() -> void:
 	u.param_mark_dirty()
 	for e in lg.enemies:
 		e.add_param(0, 1e12)
+		e.param_refresh()
 	var t = lg.enemies[0]
 	var rows := []
 	for c in [189, 190, 533, 4370]:
@@ -267,6 +268,7 @@ func _kloss_setup(wear: bool, n_hp := 1e12) -> Array:
 	_exclusive(u, "w17" if wear else "")
 	for e in lg.enemies:
 		e.add_param(0, n_hp)
+		e.param_refresh()  # 不刷新的话缓存里还是旧上限，「补满」只补到一千多，暴击一下就打死（F3：brand_latest_only、kloss_kill_not_counted 时红时绿就是这个）
 	_fresh(lg)
 	return [s, lg, u]
 
@@ -456,6 +458,7 @@ func _audit() -> void:
 		_learn(u, sids)
 		for e in lg.enemies:
 			e.add_param(0, 1e12)
+			e.param_refresh()
 		for sid in sids:
 			var sk := _view(u, sid)
 			if sk.is_empty():
