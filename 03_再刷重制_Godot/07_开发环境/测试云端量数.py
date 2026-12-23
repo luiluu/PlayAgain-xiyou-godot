@@ -62,6 +62,48 @@ class PureTests(unittest.TestCase):
             self.assertEqual(run('status', '--porcelain'), '')
 
 
+class RemoteTests(unittest.TestCase):
+    """真推到本地裸仓：别人的同名分支不盖，自己的可以盖。"""
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.remote, self.root = Path(tmp.name, 'r.git'), Path(tmp.name, 'w')
+        subprocess.run(['git', 'init', '-q', '--bare', str(self.remote)], check=True)
+        subprocess.run(['git', 'init', '-q', str(self.root)], check=True)
+        for a in (['config', 'user.name', 't'], ['config', 'user.email', 't@t'], ['commit', '-q', '--allow-empty', '-m', 'a'],
+                  ['remote', 'add', 'github', str(self.remote)]):
+            bench.git(*a, root=self.root)
+        for name, value in (('ROOT', self.root), ('STATE_ROOT', Path(tmp.name, 'state')), ('free_slots', lambda b: 12),
+                            ('upload_generated', lambda: ('ref', 'c'))):
+            p = mock.patch.object(bench, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+        self.st = {'name': 'x', 'scene': 's', 'head': bench.git('rev-parse', 'HEAD', root=self.root), 'overlay': {}, 'per_shard': 1,
+                   'timeout': 1, 'jobs': bench.make_jobs([1, 2], [], []), 'done': {}, 'pushed': None}
+
+    def tip(self):
+        return bench.git('ls-remote', 'github', 'refs/heads/ci-bench/x', root=self.root).split()[0]
+
+    def test_push_twice_own_branch(self):
+        bench.dispatch(self.st, ['s1', 's2'], 2, 0)
+        first = self.tip()
+        bench.dispatch(self.st, ['s2'], 1, 0)
+        self.assertEqual(self.tip(), self.st['pushed']['commit'])
+        self.assertNotEqual(first, self.tip())
+
+    def test_foreign_branch_not_overwritten(self):
+        bench.git('push', '-q', 'github', 'HEAD:refs/heads/ci-bench/x', root=self.root)
+        with self.assertRaises(RuntimeError):
+            bench.dispatch(self.st, ['s1'], 1, 0)
+        self.assertEqual(self.tip(), self.st['head'])
+
+    def test_fetch_filters_workflow(self):
+        self.st['pushed'] = {'branch': 'ci-bench/x', 'commit': 'c', 'time': 0}
+        with mock.patch.object(bench, 'gh_json', return_value=[]) as g, self.assertRaises(RuntimeError):
+            bench.fetch_results(self.st, 0, 0)
+        self.assertEqual(g.call_args.args[:4], ('run', 'list', '--workflow', 'cloud-bench.yml'))
+
+
 class FlowTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -95,6 +137,13 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(bench.advance(self.st, self.a), 0)
         self.assertEqual(self.sent[-1], ['s4'])
         self.assertTrue(json.loads((bench.STATE_ROOT / 'x/merged.json').read_text())['jobs']['s4']['ok'])
+
+    def test_check_round_reruns_only_failed(self):
+        self.fail = {'s2'}
+        self.assertEqual(bench.advance(self.st, self.a), 1)
+        self.fail, self.st['sent'] = set(), False
+        self.assertEqual(bench.advance(self.st, self.a), 0)
+        self.assertEqual(self.sent, [['s1', 's2'], ['s2'], ['s3', 's4', 's5']])
 
     def test_mismatch_stops(self):
         self.same = False

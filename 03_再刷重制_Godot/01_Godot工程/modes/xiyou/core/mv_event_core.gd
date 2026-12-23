@@ -331,7 +331,8 @@ func _execute(c: Dictionary):
 			else:
 				var ce := XDB.rec("CommonEvents", ce_id)
 				if not ce.is_empty() and _depth < 30:
-					_child = _make_child(XTianqiDrop.boss_event_list(state(), ce_id, ce.get("list", [])))  # T830-C5：启封档的副本首领附加
+					var run_list := XTianqiCountFix.event_list(state(), ce_id, ce.get("list", []))  # T847：启封按背包实有数重读持有数
+					_child = _make_child(XTianqiDrop.boss_event_list(state(), ce_id, run_list))  # T830-C5：启封档的副本首领附加
 					_child._depth = _depth + 1
 					_child.common_id = ce_id
 					_child.lottery_id = ce_id if XLotteryRework.is_lottery(ce_id) else lottery_id
@@ -368,19 +369,32 @@ func _execute(c: Dictionary):
 			_record_gain("gold", 0, state().gold - before, str(XDB.system().get("currencyUnit", "")))
 		126:
 			var n := _operand(int(p[2]), int(p[3]))
-			var before := state().item_count(int(p[0]))
-			var got := state().gain_item(int(p[0]), n if int(p[1]) == 0 else -n)
+			var iid := int(p[0])
+			if int(p[1]) == 0 and n > 0:
+				iid = XTianqiSlotSwap.event_item(state(), iid)  # T868：只教被藏配方的图纸换成同价材料
+			var before := state().item_count(iid)
+			var got := state().gain_item(iid, n if int(p[1]) == 0 else -n)
 			if XTianqi.active(state()) and int(p[1]) == 0 and n > 0:
 				if got > 0:  # T688 天启篇：弹窗按实际进包数；被挡下（宠物道具、号角、下架丹药）就不弹
-					_treasure_popup(XDB.rec("Items", int(p[0])), got)
+					_treasure_popup(XDB.rec("Items", iid), got)
 			else:
-				_treasure_popup(XDB.rec("Items", int(p[0])), n if int(p[1]) == 0 else -n)
-			_record_gain("item", int(p[0]), state().item_count(int(p[0])) - before, str(XDB.rec("Items", int(p[0])).get("name", "")))
+				_treasure_popup(XDB.rec("Items", iid), n if int(p[1]) == 0 else -n)
+			_record_gain("item", iid, state().item_count(iid) - before, str(XDB.rec("Items", iid).get("name", "")))
 			_data_changed()
 		127, 128:
 			var n := _operand(int(p[2]), int(p[3]))
 			var kind := "weapon" if code == 127 else "armor"
 			var gid := int(p[0])
+			var swap := XTianqiSlotSwap.swap(state(), gid) if kind == "armor" and int(p[1]) == 0 and n > 0 else []  # T868：启封没有的栏位装备
+			if not swap.is_empty() and swap[0] == "item":
+				var got := state().gain_item(int(swap[1]), n * int(swap[2]))
+				if got > 0:
+					_treasure_popup(XDB.rec("Items", int(swap[1])), got)
+				_record_gain("item", int(swap[1]), got, str(XDB.rec("Items", int(swap[1])).get("name", "")))
+				_data_changed()
+				return
+			if not swap.is_empty():
+				gid = int(swap[1])
 			if int(p[1]) == 0 and n > 0:
 				gid = XTianqiWeaponRework.event_weapon(state(), kind, gid)  # T771 启封撤专武
 			var had := state().gear_count(kind, gid)
@@ -391,7 +405,7 @@ func _execute(c: Dictionary):
 			if not (int(p[1]) == 1 and n == 0 and XGearSpend.on(state())) and not (int(p[1]) == 0 and n > 0 and XTianqiWeaponRework.blocks_gear(state(), kind, gid)):  # T771：没给就不弹「获得」
 				_treasure_popup(rec, n if int(p[1]) == 0 else -n)
 			# 装备都是独立物品（YEP_ItemCore）：原版按数据库原件数 $gameParty.numItems 计，所得恒为 0，不进宝箱收获
-			_record_gain(kind, int(p[0]), 0, str(rec.get("name", "")))
+			_record_gain(kind, int(p[0]) if swap.is_empty() else gid, 0, str(rec.get("name", "")))
 		129:
 			if int(p[1]) == 0:
 				state().add_actor(int(p[0]), _notice)  # 超强者在地狱以下不入队：提示走本解释器（地图为宿主提示）
@@ -866,6 +880,8 @@ func _operand(type: int, value: int) -> int:
 
 
 func _set_variables(p: Array) -> void:
+	if XTianqiSkillLevel.skips_cap_write(_map_id(), _event_id(), int(p[0]), int(p[1])):
+		return  # 天启篇技能上限按层数算，进塔那扇门不再抬变量 8
 	var value := 0.0
 	match int(p[3]):
 		0: value = float(p[4])

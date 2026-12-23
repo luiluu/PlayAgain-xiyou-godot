@@ -164,6 +164,12 @@ const LINEUP_WEIGHTS := {
 ## 第 20 层（第 4 次，从 0 数是 3）混合档位的权重：弱＋强、强＋超强；其余各次照旧按人头均匀
 const MIX_DRAW_INDEX := 3
 const MIX_WEIGHTS := {"弱者": {"弱者": 55, "强者": 45}, "强者": {"强者": 65, "超强者": 35}}
+## T847（掉率重设计 v1.0 4.2 第 4 条）：开局赠礼按难度发，寻常／艰险没有。每档 [配方号, …]、肝帝积分抽奖券张数（原版 Map001 困难／地狱／天灾那三档的东西）。
+## false＝不发。只在 UNIFIED_LEGACY 下发（关掉时各档借原版难度分支，原版自己会给）
+static var OPENING_GIFT_V10 := true
+const OPENING_GIFTS := {"jiusi": [[1395], 50], "lianyu": [[1395, 1396], 80], "zhengdao": [[1395, 1396, 1397], 100]}
+const OPENING_TICKET := 1639
+const OPENING_GIFT_LINE := "往上的路不好走，抽奖秘本和肝帝积分券先收着。秘本得从一星起按顺序用。"
 ## 抽角色、开局阵容入队时为真（NO_RECRUIT 下只有这两处能让新角色入队）
 static var _joining := false
 
@@ -533,6 +539,7 @@ static func opening_commands(slot: int, key: String, lineup: Array) -> Array:
 	# 原版这里进教派选择（Map221），雕像给指路灯与难度修正后进大厅；教派删了，物品照给
 	c.append(_item(4, 1))
 	c.append(_item(2896, 1))
+	c.append_array(_opening_gift(key))
 	c.append_array(XTianqiSect.opening_commands())  # 大厅两位使者撤了：他们送的副本协会控制器、牛马关指路灯改开局给（XTianqiSect 包甲）
 	for ce in [839, 1319, 1322, 1328]:
 		c.append({"code": 117, "indent": 0, "parameters": [ce]})
@@ -546,6 +553,17 @@ static func opening_commands(slot: int, key: String, lineup: Array) -> Array:
 	c.append(_script("$gamePlayer.SaveActorName = prompt(\"请输入你的名字\",\"\");"))
 	c.append_array(_say("记住了。去吧，塔就在前面。"))
 	c.append({"code": 0, "indent": 0, "parameters": []})
+	return c
+
+
+static func _opening_gift(key: String) -> Array:
+	if not (OPENING_GIFT_V10 and UNIFIED_LEGACY and OPENING_GIFTS.has(key)):
+		return []
+	var c := []
+	for id in OPENING_GIFTS[key][0]:
+		c.append(_item(int(id), 1))
+	c.append(_item(OPENING_TICKET, int(OPENING_GIFTS[key][1])))
+	c.append_array(_say(OPENING_GIFT_LINE))
 	return c
 
 

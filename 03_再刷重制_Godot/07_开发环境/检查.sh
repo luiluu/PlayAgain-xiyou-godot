@@ -265,6 +265,7 @@ want tools && { if python3 "$ENV_DIR/测试临时探针.py" >/dev/null 2>&1; the
 want tools && { if python3 "$ENV_DIR/测试快速补齐.py" >/dev/null 2>&1; then ok "新建工作树 --快速（引擎软链、generated 克隆）"; else bad "快速补齐回归失败，单跑 07_开发环境/测试快速补齐.py 看详情"; fi; }
 want tools && { if python3 "$ENV_DIR/测试导入超时.py" >/dev/null 2>&1; then ok "补齐整轮重导入走长任务"; else bad "导入超时工具回归失败，单跑 07_开发环境/测试导入超时.py 看详情"; fi; }
 want tools && { if python3 "$ROOT/03_再刷重制_Godot/03_转换工具/测试天启篇数据校验.py" >/dev/null 2>&1 && python3 "$ROOT/03_再刷重制_Godot/03_转换工具/天启篇数据校验.py" >/dev/null; then ok "天启篇数据表校验（规则自检与回归）"; else bad "天启篇数据表校验失败，单跑 03_转换工具/天启篇数据校验.py 看详情"; fi; }
+want tools && { if python3 "$ROOT/03_再刷重制_Godot/03_转换工具/天启篇技能归并生成.py" --check >/dev/null 2>&1; then ok "天启篇技能归并表没过期"; else bad "天启篇技能归并表过期或有错（改了招式要重跑）：python3 03_转换工具/天启篇技能归并生成.py，再加 --check 看详情"; fi; }
 want tools && { if python3 "$ENV_DIR/测试发行入口冒烟.py" >/dev/null 2>&1; then ok "发行入口冒烟安卓分支"; else bad "发行入口冒烟工具回归失败，单跑 07_开发环境/测试发行入口冒烟.py 看详情"; fi; }
 want tools && { if python3 "$ENV_DIR/测试发行出包.py" >/dev/null 2>&1; then ok "发行出包（发行说明、旧目录、体积表）"; else bad "发行出包工具回归失败，单跑 07_开发环境/测试发行出包.py 看详情"; fi; }
 want tools && { if python3 "$ENV_DIR/测试发行预设排除检查.py" >/dev/null 2>&1; then ok "发行预设排除检查与出包实跑门禁"; else bad "发行预设排除检查回归失败，单跑 07_开发环境/测试发行预设排除检查.py 看详情"; fi; }

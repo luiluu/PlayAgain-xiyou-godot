@@ -186,8 +186,15 @@ static func _dig(s: XState, spot: Dictionary, out: Dictionary) -> void:
 			out.toasts.append("获取防具失败：请重新使用")
 		else:
 			var id: int = spot.armor[v % spot.armor.size()]
-			s.gain_gear("armor", id, 1)
-			out.toasts.append("获得防具：" + str(XDB.rec("Armors", id).get("name", "")))
+			var swap := XTianqiSlotSwap.swap(s, id)  # T868：启封没有的栏位装备
+			if not swap.is_empty() and swap[0] == "item":
+				s.gain_item(int(swap[1]), int(swap[2]))
+				out.toasts.append("获得物品：" + str(XDB.rec("Items", int(swap[1])).get("name", "")) + (" ×%d" % int(swap[2]) if int(swap[2]) > 1 else ""))
+			else:
+				if not swap.is_empty():
+					id = int(swap[1])
+				s.gain_gear("armor", id, 1)
+				out.toasts.append("获得防具：" + str(XDB.rec("Armors", id).get("name", "")))
 	elif roll < 60:
 		if spot.weapon.is_empty():
 			s.gain_item(ticket, 1)

@@ -4860,7 +4860,7 @@ func drop_chances(e: XEnemy, all_rows := false) -> Array:
 	var tq_half := XTianqiDrop.half_mult(state, XTianqiDrop._members(self)) if sig else 1.0  # T834：二档稀有款只吃一半全队加成
 	var tq_rates: Array = [XTianqiDrop.table_rate(self, 1) * famine, XTianqiDrop.table_rate(self, 2) * famine] if tq_drop and not sig else []
 	for drop: Dictionary in di:
-		if int(drop.kind) > 0 and float(drop.denominator) > 0 and XTianqiDrop.row_open(state, int(drop.kind), int(drop.dataId), 1.0 / float(drop.denominator), all_rows):  # 天启篇：精良及以下的装备交给通用掉落；C2 过滤 <0.003 删栏防具
+		if int(drop.kind) > 0 and float(drop.denominator) > 0 and XTianqiDrop.row_open(state, int(drop.kind), int(drop.dataId), 1.0 / float(drop.denominator), all_rows, e.enemy_id):  # 天启篇：精良及以下的装备交给通用掉落；C2 过滤 <0.003 删栏防具
 			if not tq_rates.is_empty():
 				rate = XTianqiDrop.row_mult(tq_rates, int(drop.kind))
 			var row := {"kind": int(drop.kind), "id": int(drop.dataId), "chance": rate / float(drop.denominator), "extra": false}
@@ -4878,7 +4878,7 @@ func drop_chances(e: XEnemy, all_rows := false) -> Array:
 	var extras := _extra_drops(e.data())
 	extras.append_array(XTianqiSuitEnd.drop_rows(state, e.enemy_id).map(func(x): return {"kind": x.kind, "id": x.id, "rate": x.rate}))  # T762：火语套装挂 20 层火系怪（天启篇）
 	for extra in extras:
-		if XTianqiDrop.row_open(state, int(extra.kind), int(extra.id), float(extra.rate), all_rows):
+		if XTianqiDrop.row_open(state, int(extra.kind), int(extra.id), float(extra.rate), all_rows, e.enemy_id):
 			if not tq_rates.is_empty():
 				rate = XTianqiDrop.row_mult(tq_rates, int(extra.kind))
 			var row := {"kind": extra.kind, "id": extra.id, "chance": extra.rate * rate, "extra": true}
@@ -4896,6 +4896,7 @@ func drop_chances(e: XEnemy, all_rows := false) -> Array:
 	out = XTianqiSect.drop_rows(state, e.enemy_id, out)  # 天启篇教派连带内容：研究日志去掉、夏娜心魔换碎片（XTianqiSect）
 	out = XTianqiOrbs.drop_rows(state, out)  # 天启篇原作旧宝珠不再掉（T518）
 	out = XTianqiWeaponRework.drop_rows(state, out)  # T771 启封撤专武：专武、图纸不掉
+	out = XTianqiSlotSwap.drop_rows(state, e.enemy_id, out)  # T868：只教被藏配方的灵兽图纸不掉
 	return XTianqiSecrets.filter_drop_rows(state, out)  # T443：封禁功法书（炎黄后裔 2237／九阳淬体图 2240）天启篇不掉
 
 
@@ -4971,6 +4972,7 @@ func grant(r: Dictionary) -> Array:
 		gain_drops(r.drops)
 	else:
 		gain_drops((r.drops as Array).filter(func(d): return d.get("generic", false) or d.get("elem_king", false) or d.get("jinran", false) or d.get("xmas_extra", false) or d.get("mira_abyss", false) or d.get("liuying_core", false) or d.get("tq_troop", false)))  # 天启篇通用掉落、西游档元素之王的赐福、启封法宝浸染异源、圣诞Boss额外掉落及深渊黑龙进阶石／萨姆残核（西游与天启均放行，T683／T685）不是哪只怪倒下时发的，锁着也要发
+	XTianqiDrop.f33_commit(state, r.drops)  # T868：33 层首杀天道制裁记已领
 	XXmasRewards.commit(self, r)  # T800 圣诞：树顶坐骑入包＋保底、树根热红酒（不受倒下即发的锁影响）
 	XElementalKing.commit(self, r)  # T622 西游档：元素之王的赐福 888 只保底计数写进存档（本场掉了就重算）
 	XTianqiJinran.commit_battle(self, r)  # T602 启封法宝浸染（J4）：仅胜利结算提交 1～30 层守层者（含替身）首胜去重
