@@ -274,7 +274,7 @@ func _table() -> void:
 			var before := _card(actor, id)
 			Text.SHOW = true
 			var after := _card(actor, id).filter(func(r): return not Text.is_row(r))
-			if before == after:
+			if before == after and not is_equal_approx(XSkillMastery.damage(rec, actor, 1.0), 1.0):  # 实战倍率没变的（甘雨 7222 按普攻封顶，T863）卡面也不该变
 				stuck.append([k, id, rec.name])
 	_check("every_skill_has_rows", empty.is_empty(), empty.slice(0, 12))
 	_check("max_is_ten", low.is_empty(), low.slice(0, 12))
