@@ -1,0 +1,168 @@
+extends "res://tests/virtual_player/t773_breaker_bench.gd"
+## 【cc·T882】弱者专属词条卡 2A 七人：戴和不戴的输出比（目标 95%～110%，最多 115%）。不是专项；单独跑：
+##   占槽.py -- 07_开发环境/godot --headless --audio-driver Dummy --path 01_Godot工程 -s res://tests/test_main_loop.gd res://tests/virtual_player/t882_weak_bench.tscn -- --keys=w6 [--scenes=dummy,two,three,guard] [--seeds=10] [--base=0] [--turns=12] [--set=w6.many_pct:60]
+## 口径同 T687／T855～T857（证道、75 级、31 层、装备逐层掷到 30 层的中位一套、本人法宝；同一个人、同一套装备、同一种子只切条目开关）。
+## dummy 单木桩、two 两木桩、three 三木桩（防御钉住、攻击压到 1）；guard 31 层守层者（防御、抗性、出手是真的，只把血补满）。每回合补满血蓝，TP、冷却照真的。
+## 出招：戴和不戴各按设计稿重算的最优打法（橙、娜莎戴上后出招会变，其余同一套顺序）。
+const GD := preload("res://tests/virtual_player/baseline_dps.gd")
+const HEROES := {
+	"w6": {"id": 6, "learn": [164], "rot": [164]},
+	"w19": {"id": 19, "learn": [6929, 731], "rot": [731, 6929]},
+	"w30": {"id": 30, "learn": [596, 597], "rot": [597, 596]},
+	"w55": {"id": 55, "learn": [2076, 2078, 2079, 2081, 2082], "rot": [2082, 2076], "all": [2079]},
+	"w66": {"id": 66, "learn": [4508, 10716, 10717], "rot": [10717, 4508], "all": [10717, 10716], "all_on": [10717, 4508]},
+	"w90": {"id": 90, "learn": [7451, 10726], "rot": [10726, 7451]},
+	"w91": {"id": 91, "learn": [7471, 7472, 7473], "rot": [7473, 7472, 7471]},
+}
+var keys := []
+var scenes := ["dummy", "two", "three", "guard"]
+var long_turns := 12
+var base := 0  # 种子从第几个起（分段跑）
+
+
+func _ready() -> void:
+	seeds = 10
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--keys="):
+			keys = Array(a.substr(7).split(","))
+		elif a.begins_with("--scenes="):
+			scenes = Array(a.substr(9).split(","))
+		elif a.begins_with("--turns="):
+			long_turns = int(a.substr(8))
+		elif a.begins_with("--base="):
+			base = int(a.substr(7))
+		elif a.begins_with("--set="):
+			for kv in a.substr(6).split(","):
+				var p := kv.split(":")
+				var q := p[0].split(".")
+				XTianqiWeakAffix.data().entries[q[0]].b2a[q[1]] = int(p[1])
+	if keys.is_empty():
+		keys = HEROES.keys()
+	super()
+
+
+func _run() -> void:
+	XMessageBox.auto = true
+	CT.JOIN_ALL = true
+	for key in keys:
+		var h: Dictionary = HEROES[key]
+		var gear: Dictionary = CT.floor_gears([int(h.id)], [30], 3, 6, 20261210, func(_f): return 75, "zhengdao")[30]
+		for r in gear[int(h.id)]:
+			r.slot = int(r.slot)
+		for sc in scenes:
+			var ratio := []
+			var last := {}
+			var off := {}
+			for i in seeds:
+				off = _duel(h, key, gear, sc, false, 7730 + (i + base) * 101)
+				last = _duel(h, key, gear, sc, true, 7730 + (i + base) * 101)
+				ratio.append(float(last.total) / maxf(1.0, off.total))
+			var sorted := ratio.duplicate()
+			sorted.sort()
+			var med: float = (sorted[(seeds - 1) / 2] + sorted[seeds / 2]) / 2.0
+			print("T882|%s|%s|med %.3f|mean %.3f|%s|off %s|on %s" % [key, sc, med, ratio.reduce(func(x, y): return x + y, 0.0) / seeds, " ".join(ratio.map(func(x): return "%.3f" % x)), JSON.stringify(off.casts), JSON.stringify(last.casts)])
+	print("T882_DONE")
+	get_tree().quit()
+
+
+func _pick(lg, u, h: Dictionary, key: String, on: bool, n: int, t) -> Array:
+	if n > 1 and h.has("all"):
+		return h.get("all_on", h.all) if on else h.all
+	if key == "w55" and on:
+		# 开伤口 → 灌炮 → 快到期或灌满时收
+		var left := XTianqiWeakMarks.left(lg, u, "w55", t)
+		var sum := float(XTianqiWeakB2A._sums(lg, u).get(t, 0.0))
+		if left <= 1 or sum * 1.5 >= XTianqiWeakB2A.burst_cap(lg, u, t):
+			return [2078]
+	return h.rot
+
+
+func _duel(h: Dictionary, key: String, gear: Dictionary, sc: String, on: bool, sd: int) -> Dictionary:
+	var id := int(h.id)
+	XTianqiWeakAffix.test_entries.clear()
+	if on:
+		var ent: Dictionary = XTianqiWeakAffix.data().entries[key].duplicate(true)
+		ent.enabled = true
+		XTianqiWeakAffix.test_entries[key] = ent
+	var s: XState = CT.build_state([id], gear, 31, 75, 99, 20261210, 75.0, false, "zhengdao")
+	s.flags.tianqi["line"] = "war"
+	var a: XActor = s.actor(id)
+	for k in h.learn:
+		if not a.skill_ids.has(int(k)):
+			a.learn_skill(int(k))
+	a.keep_unequippable = true
+	if not (a.equips[0] is Dictionary) or (a.equips[0] as Dictionary).is_empty():
+		print("T882_WARN no weapon ", id)
+		a.equips[0] = {"kind": "weapon", "base": 1, "etypeId": 1, "name": "测试兵器", "params": [0, 0, 0, 0, 0, 0, 0, 0], "traits": [], "wtypeId": 1}
+	var w: Dictionary = a.equips[0].duplicate(true)
+	w[XTianqiWeakAffix.ITEM_KEY] = {"key": key}
+	a.equips[0] = w
+	for k in h.learn:  # 掷到的主手类型对不上，他的招就全放不出来（只会普攻）：属性词条不动，只把类型换成招式要的
+		var need := XDB.rec("Skills", int(k))
+		if not XBattleLogic.wtype_ok(a, need):
+			w.wtypeId = maxi(int(need.get("requiredWtypeId1", 0)), int(need.get("requiredWtypeId2", 0)))
+	a.param_mark_dirty()
+	a.refresh_passive()
+	a.recover_all()
+	seed(sd)
+	var n := int({"two": 2, "three": 3}.get(sc, 1))
+	var troop := CT.dummy_troop(3 if n > 1 else 1)
+	if sc == "guard":
+		troop = int(GD.GUARDIAN[31]) if GD.GUARDIAN.has(31) else int(XGuardianRework.TROOPS[31])
+	var lg := XBattleLogic.new()
+	lg.setup(troop, s, XBattleRandom.create(XRandomStream.hex64(sd)))
+	lg.auto = true
+	var ds: Array = lg.alive(lg.enemies)
+	if sc != "guard":
+		ds = ds.slice(0, n)
+		for d in ds:
+			_pin(d)
+		for e in lg.enemies.filter(func(x): return not ds.has(x)):
+			e.hp = 0.0
+			e.add_state(1)
+	else:
+		for d in ds:
+			d.add_param(0, 1.0e10)
+	var total := 0.0
+	var casts := {}
+	for x in lg.actors:
+		x.tp = 0.0
+	for r in long_turns:
+		for d in ds:
+			if sc != "guard":
+				K._pin_def(d)
+			d.hp = d.mhp
+		for x in lg.actors:
+			if x.is_dead():
+				x.remove_state(1)
+			x.hp = x.mhp
+			x.mp = x.mmp
+		lg.start_turn()
+		lg.take_turn_start_logs()
+		for _i in 40:
+			var u = lg.next_subject()
+			if u == null:
+				break
+			var cmd: Array = [u.attack_skill(), ds[0]] if u is XActor else lg.decide(u)
+			if u is XActor:
+				for sid in _pick(lg, u, h, key, on, ds.size(), ds[0]):
+					var sk := XTianqiWeakAffix.skill_view(XDB.rec("Skills", int(sid)), u)
+					if lg.can_use(u, sk):
+						cmd = [sk, ds[0]]
+						break
+			var before: Array = ds.map(func(d): return float(d.hp))
+			lg.act(u, cmd[0], cmd[1])
+			lg.run_events()  # 公共事件强制出来的招算本人的
+			if u is XActor:
+				for i in ds.size():
+					total += maxf(0.0, before[i] - float(ds[i].hp))
+				var cid := str(cmd[0].get("id", 0)) if cmd[0] is Dictionary else "-"
+				casts[cid] = int(casts.get(cid, 0)) + 1
+			for d in ds:
+				d.hp = d.mhp
+		if lg.is_over():
+			print("T882_WARN over ", key, " ", sc, " on ", on, " r", r)
+			break
+		lg.end_turn()
+	lg.end_battle(0)
+	return {"total": total, "casts": casts}

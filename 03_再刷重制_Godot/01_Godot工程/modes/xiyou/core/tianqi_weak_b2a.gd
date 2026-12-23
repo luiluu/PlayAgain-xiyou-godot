@@ -89,6 +89,11 @@ static func _name(b) -> String:
 	return XTianqiWeakB2._name(b)
 
 
+## 拷贝里记人用实例号：伤害模块只收纯数值的招式，放战斗者对象整次伤害算不出来
+static func _uid(b) -> int:
+	return int(b.get_instance_id()) if b != null else 0
+
+
 ## 改写过的拷贝：shape 写进 _tq_weak
 static func _copy(skill: Dictionary, key: String, shape := {}) -> Dictionary:
 	var c := skill.duplicate()
@@ -139,7 +144,7 @@ static func segment(seq, sk: Dictionary, list: Array) -> Array:
 			i %= 3 if dice[0] == dice[1] else 2
 			if i < 2:
 				return [_seg(sk, {"stats": {"atk": int(dice[i]) * pi("w30", "pip_pct") / 100.0}}), list]
-			return [_seg(sk, {"stats": {"atk": pi("w30", "echo_pct") / 100.0}}), [sh.main] if XTianqiWeakAffix.legal(seq.logic, sh.main) else []]
+			return [_seg(sk, {"stats": {"atk": pi("w30", "echo_pct") / 100.0}}), foes(seq.logic).filter(func(e): return _uid(e) == int(sh.main))]
 		"w90":
 			var at := i % int(sh.n)
 			var o := {"el": int((p("w90", "els") as Array)[at])}
@@ -156,9 +161,9 @@ static func out_mult(item: Dictionary, b) -> float:
 		return 1.0
 	match str(sh[FORM]):
 		"w55":
-			return (100 - int(sh.cut)) / 100.0 if (sh.wounded as Array).has(b) else 1.0
+			return (100 - int(sh.cut)) / 100.0 if (sh.wounded as Array).has(_uid(b)) else 1.0
 		"w91":
-			return int(sh.main_pct if is_same(sh.main, b) else sh.side_pct) / 100.0
+			return int(sh.main_pct if int(sh.main) == _uid(b) else sh.side_pct) / 100.0
 	return 1.0
 
 
@@ -299,7 +304,7 @@ class Nvdi:
 			d[low] = logic._int(1, 6, "weak_dice")
 			text += "，较小一枚重掷为 %d 点" % d[low]
 		var twin: bool = d[0] == d[1]
-		var c := XTianqiWeakB2A._copy(skill, "w30", {"dice": d, "main": XTianqiWeakB2A._main(logic, u, skill, targets)})
+		var c := XTianqiWeakB2A._copy(skill, "w30", {"dice": d, "main": XTianqiWeakB2A._uid(XTianqiWeakB2A._main(logic, u, skill, targets))})
 		XTianqiWeakB2A._whole_times(c, 3 if twin else 2)
 		return {"skill": c, "targets": targets, "logs": [XTianqiWeakB2A._say(text + ("，同点再追一击！" if twin else ""))]}
 
@@ -339,7 +344,7 @@ class Cheng:
 		if hurt.is_empty():
 			return {}
 		f.w55 = hurt
-		return {"skill": XTianqiWeakB2A._copy(skill, "w55", {"wounded": hurt, "cut": XTianqiWeakB2A.pi("w55", "cut_pct")}), "targets": targets, "logs": []}
+		return {"skill": XTianqiWeakB2A._copy(skill, "w55", {"wounded": hurt.map(XTianqiWeakB2A._uid), "cut": XTianqiWeakB2A.pi("w55", "cut_pct")}), "targets": targets, "logs": []}
 
 	func root_end(logic, f: Dictionary) -> Array:
 		var a = XTianqiWeakB2A.holder(logic, "w55")
@@ -493,7 +498,7 @@ class You:
 		if main == null:
 			return {}
 		f.w91 = main
-		var c := XTianqiWeakB2A._copy(skill, "w91", {"main": main, "main_pct": XTianqiWeakB2A.pi("w91", "main_pct"), "side_pct": XTianqiWeakB2A.pi("w91", "side_pct")})
+		var c := XTianqiWeakB2A._copy(skill, "w91", {"main": XTianqiWeakB2A._uid(main), "main_pct": XTianqiWeakB2A.pi("w91", "main_pct"), "side_pct": XTianqiWeakB2A.pi("w91", "side_pct")})
 		return {"skill": c, "targets": targets, "logs": [XTianqiWeakB2A._say("双龙合流，直取 %s！" % XTianqiWeakB2A._name(main))]}
 
 	func root_end(logic, f: Dictionary) -> Array:

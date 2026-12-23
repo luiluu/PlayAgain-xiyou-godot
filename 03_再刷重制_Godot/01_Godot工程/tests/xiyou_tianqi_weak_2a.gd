@@ -10,6 +10,7 @@ const WHO := {"w6": 6, "w19": 19, "w30": 30, "w55": 55, "w66": 66, "w90": 90, "w
 const MIN_CHECKS := {"w6": 27, "w19": 31, "w30": 27, "w55": 33, "w66": 27, "w90": 26, "w91": 31}
 
 var _sd := 0
+var _objs := []  # 招式拷贝里混进了对象的（伤害模块只收纯数值）
 
 
 func _run() -> void:
@@ -29,6 +30,7 @@ func _run() -> void:
 		_common2(k)
 		_check(k + "_all_ran", results.size() - n0 >= int(MIN_CHECKS[k]), results.size() - n0)  # 中途脚本报错会少跑一段
 	XTianqiWeakAffix.test_entries.clear()
+	_check("values_only", _objs.is_empty(), _objs)
 	var passed := results.filter(func(r): return r.passed).size()
 	for r in results:
 		print(("PASS " if r.passed else "FAIL "), r.name, "" if r.passed else " " + str(r.detail).left(600))
@@ -56,6 +58,9 @@ func _kill(e) -> void:
 
 ## 直接伤害的命中行（带着那一段真正用的招）
 func _rows(logs: Array, u, id := 0) -> Array:
+	for l in logs:
+		if l is Dictionary and str(l.get("type", "")) == "hit" and l.skill.has(XTianqiWeakAffix.SHAPE) and XModuleRegistry.value_copy(l.skill[XTianqiWeakAffix.SHAPE]) == null:
+			_objs.append(l.skill.id)
 	return logs.filter(func(l): return l is Dictionary and str(l.get("type", "")) == "hit" and is_same(l.get("user"), u) and (id == 0 or int(l.skill.get("id", 0)) == id) and not bool(l.get("missed", false)) and not bool(l.get("evaded", false)))
 
 
@@ -329,7 +334,7 @@ func _w55() -> void:
 	var sums: Dictionary = B._sums(lg, a)
 	_check("w55_cut", absf(cut / full - 0.8) < 0.12 and _near(sums.get(e[0], 0.0), cut * 0.25), [full, cut, sums.get(e[0])])
 	var bare := XDamage.preview_hit(XDB.rec("Skills", 2076), a, e[0], {"tianqi_logic": lg, "vars": lg.vars()})
-	var shp := XDamage.preview_hit(B._copy(XDB.rec("Skills", 2076), "w55", {"wounded": [e[0]], "cut": 20}), a, e[0], {"tianqi_logic": lg, "vars": lg.vars()})
+	var shp := XDamage.preview_hit(B._copy(XDB.rec("Skills", 2076), "w55", {"wounded": [B._uid(e[0])], "cut": 20}), a, e[0], {"tianqi_logic": lg, "vars": lg.vars()})
 	_check("w55_cut_exact", absf(shp / bare - 0.8) < 0.002, shp / bare)
 	# 打没伤口的：不减不记
 	l = _act(lg, a, 2076, e[1])
@@ -340,7 +345,7 @@ func _w55() -> void:
 	_check("w55_mate_no_store", sums.get(e[0]) == before)
 	# 水果枪（公式走广义武学书那一支）也减、也记
 	var fruit := XDamage.preview_hit(XDB.rec("Skills", 3931), a, e[0], {"tianqi_logic": lg, "vars": lg.vars()})
-	var fruit2 := XDamage.preview_hit(B._copy(XDB.rec("Skills", 3931), "w55", {"wounded": [e[0]], "cut": 20}), a, e[0], {"tianqi_logic": lg, "vars": lg.vars()})
+	var fruit2 := XDamage.preview_hit(B._copy(XDB.rec("Skills", 3931), "w55", {"wounded": [B._uid(e[0])], "cut": 20}), a, e[0], {"tianqi_logic": lg, "vars": lg.vars()})
 	_check("w55_fruit", fruit > 0.0 and absf(fruit2 / fruit - 0.8) < 0.002, [fruit, fruit2])
 	# 爆发
 	l = _act(lg, a, 2078, e[0])
@@ -508,7 +513,8 @@ func _w91() -> void:
 	var r := _rows(l, a, 7473)
 	var sh: Dictionary = r[0].skill.get(XTianqiWeakAffix.SHAPE, {})
 	_check("w91_merge", r.size() == 15 and int(sh.get("main_pct", 0)) == 150 and int(sh.get("side_pct", 0)) == 50 and _texts(l).contains("双龙"), [r.size(), _texts(l)])
-	var m: XEnemy = sh.get("main", e[0])
+	var ms: Array = e.filter(func(x): return B._uid(x) == int(sh.get("main", 0)))
+	var m: XEnemy = ms[0] if not ms.is_empty() else e[0]
 	var side: XEnemy = e.filter(func(x): return x != m)[0]
 	var ok := []
 	for t in [m, side]:
@@ -535,7 +541,7 @@ func _w91() -> void:
 	l = _act(lg, a, 7472, e[0])
 	var sp := _split(l, a, 7472)
 	_check("w91_fire_last", sp[0].size() == 15 and sp[0][0].skill.has(XTianqiWeakAffix.SHAPE) and e.all(func(x): return not x.is_state_affected(26)))
-	_check("w91_recast", sp[1].size() == 15 and is_same(sp[1][0].skill[XTianqiWeakAffix.SHAPE].main, sp[0][0].skill[XTianqiWeakAffix.SHAPE].main) and _badge(lg, a) == "", [sp[1].size(), _badge(lg, a)])
+	_check("w91_recast", sp[1].size() == 15 and sp[1][0].skill[XTianqiWeakAffix.SHAPE].main == sp[0][0].skill[XTianqiWeakAffix.SHAPE].main and _badge(lg, a) == "", [sp[1].size(), _badge(lg, a)])
 	lg.recast = false
 	a.equips[1] = null
 	# 只剩一敌照样合流
@@ -543,5 +549,5 @@ func _w91() -> void:
 	_kill(e[1])
 	_kill(e[2])
 	r = _rows(_act(lg, a, 7473, e[0], false), a, 7473)
-	_check("w91_single", r.size() == 5 and is_same(r[0].skill.get(XTianqiWeakAffix.SHAPE, {}).get("main"), e[0]), r.size())
+	_check("w91_single", r.size() == 5 and int(r[0].skill.get(XTianqiWeakAffix.SHAPE, {}).get("main", 0)) == B._uid(e[0]), r.size())
 	lg.end_battle(0)
