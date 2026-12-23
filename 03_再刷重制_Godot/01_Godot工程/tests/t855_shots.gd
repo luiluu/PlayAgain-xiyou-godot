@@ -71,6 +71,11 @@ func _equip_shot(who: int, item_mode: bool, name: String) -> void:
 	eq._refresh()
 	await _frames(8)
 	await _shot(name)
+	if item_mode:   # 「全部属性与词条」详情里的变灰
+		eq.skin.expanded = true
+		eq._refresh()
+		await _frames(8)
+		await _shot(name.replace("gray", "gray_detail"))
 	eq.queue_free()
 	await _frames(4)
 

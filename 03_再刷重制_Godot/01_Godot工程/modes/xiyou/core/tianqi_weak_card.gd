@@ -11,7 +11,7 @@ extends RefCounted
 const GREY := Color("8a8a8a")
 const GREY_CSS := "#8a8a8a"
 const TITLE_CSS := "#ffd65a"
-const TEXT_CSS := "#ffe9b0"
+const TEXT_CSS := "#ffffff"  # 皮肤会按亮度归色：白＝正文色，和变灰拉得开
 const HEAD := "专属·"
 
 ## 装备页正在给谁看（候选还在背包里时要知道拿谁比）：出卡前设、出完就还原，别处恒为 null（XHelpCard.scene_actor 离开场景不清，不能用）

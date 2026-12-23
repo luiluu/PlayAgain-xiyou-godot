@@ -644,7 +644,7 @@ static func help_sections(rows: Array, item := {}) -> Array:
 		else:
 			buckets["说明"].append(r)
 	var out := []
-	for k in ["自带", "词条", "专属", "套装", "说明"]:
+	for k in ["自带", "专属", "词条", "套装", "说明"]:   # 专属紧跟自带：装备页选候选时牌只够看前两节，变灰要当场看得到（T855）
 		if not (buckets[k] as Array).is_empty():
 			out.append({"title": k, "rows": buckets[k]})
 	return out

@@ -34,6 +34,8 @@ func _run() -> void:
 	_meteors()
 	_stars()
 	_xiyou_zero()
+	var bx := Rect2(100, 100, 80, 26)
+	_check("badge_clears_ring", XTianqiWeakBadges.clear_shift(bx, [Rect2(60, 95, 60, 32), Rect2(300, 95, 60, 32)]) == 24.0 and XTianqiWeakBadges.clear_shift(bx, [Rect2(0, 0, 500, 500)]) == 0.0 and XTianqiWeakBadges.clear_shift(bx, []) == 0.0)
 	XTianqiWeakAffix.test_entries.clear()
 	var passed := results.filter(func(r): return r.passed).size()
 	for r in results:
@@ -223,6 +225,8 @@ func _common(key: String) -> void:
 	_check(key + "_card_loose_plain", XTianqiWeakCard.card_rows(loose).all(func(r): return r[2] != XTianqiWeakCard.GREY_CSS) and not XTianqiWeakCard.card_rows(loose).is_empty())
 	_check(key + "_help_card", XHelpCard.detail_rows(item, 300.0).any(func(r): return str(r[0]) == ent.card) and XHelpCard.content(item).any(func(r): return str(r[0]) == ent.card))
 	var secs: Array = XSkinItemPage.card_data(item).sections.filter(func(x): return x.title == "专属")
+	var order: Array = XSkinItemPage.card_data(item).sections.map(func(x): return x.title)
+	_check(key + "_skin_order", order.find("专属") <= 1, order)
 	_check(key + "_skin_section", secs.size() == 1 and secs[0].rows.size() == 2 + (ent.tips as Array).size(), secs)
 	_check(key + "_book", (XSkinBookPage.actor_info(a.actor_id).note as Array).has(ent.card))
 	for sid in ent.proj:
