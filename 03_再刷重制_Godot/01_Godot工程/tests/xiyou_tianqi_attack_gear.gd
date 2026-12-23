@@ -148,6 +148,7 @@ func _support() -> void:
 		a.read_touch()
 		var sk := a.attack_skill()
 		_check("support.%d.stacked" % p[0], int(sk.id) == int(p[1]) and a.attack_times_add() >= 1.0, a.attack_times_add())
+		_check("support.%d.lianji_text" % p[0], L.lianji_text(a).contains("只给一份"), L.lianji_text(a))
 		var run := func(on: bool) -> Array:
 			L.ONE_SHARE = on
 			var lg := _fight(XState.current, 11, 2)

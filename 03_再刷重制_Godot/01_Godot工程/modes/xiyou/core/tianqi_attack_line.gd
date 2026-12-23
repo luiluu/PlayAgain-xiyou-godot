@@ -396,7 +396,10 @@ static func lianji_text(a) -> String:
 	var pct := lianji_pct(a)
 	if toji_whole() and XToji.own(a):
 		return "主动普攻的攻击次数 +1，改为整套伤害 +%s%%" % _num(float(_row(a).get("extra_pct", 5)) * pct / 100.0)
-	return "主动普攻的攻击次数 +1，多出的一击造成 %s%% 伤害" % _num(float(pct) * rate_of(a, {"id": replaced_id(a)}))
+	var now := replaced_id(a)
+	if ONE_SHARE and on() and _d().get("one_share", []).any(func(x): return int(x) == now):
+		return "主动普攻的攻击次数 +1；手中这件的普攻一次只给一份，不加次数"
+	return "主动普攻的攻击次数 +1，多出的一击造成 %s%% 伤害" % _num(float(pct) * rate_of(a, {"id": now}))
 
 
 ## 现在生效的普攻技能号，和 a.attack_skill_id() 同一个优先序、命中第一个就停。
