@@ -2520,6 +2520,128 @@ def check_skill_peak(_args) -> bool:
     return _run_table('skill_peak.json', lambda t: skill_peak_rules(t, _load_opt('skill_groups.json'), _load_opt('affix_table.json')))
 
 
+def skill_categories_rules(t: dict, groups: dict = None, rework: dict = None, books: dict = None) -> list:
+    """skill_categories.json（T893 技能类别系统，XTianqiSkillCategory 读）：
+    七类齐全、角标唯一、淡雅配色避开 T888 属性色与品质色且在暗炭底 #1e1b1b 对比度 ≥ 4.5、
+    internal_map 覆盖 skill_groups 全类别、规矩阈值有序、特例合法、表外主动招不重复且不与 skill_groups 重叠、
+    装备主动与通用书主动零遗漏。"""
+    bad, check = _checker()
+    want_order = ['basic', 'fanji', 'xuanji', 'tianji', 'heal', 'revive', 'support']
+    check('order 为七类固定顺序', t.get('order') == want_order, t.get('order'))
+    cats = t.get('categories', {})
+    check('categories 恰好包含七类', isinstance(cats, dict) and set(cats) == set(want_order), sorted(cats) if isinstance(cats, dict) else cats)
+    # T888 属性色＋品质色（不得撞色）
+    forbidden = {
+        '#f47c7c', '#86d67f', '#6ba6f8', '#bf92f5', '#f0a04b', '#c9b318', '#5cd3d0',
+        '#bfe06a', '#f3a6d2', '#46e0b0',
+        '#ebf0f7', '#8fdc5a', '#80ff1c', '#39b9ff', '#9d88ff', '#ffa040', '#ffd65a', '#ff483c', '#ff5c84',
+    }
+
+    def _lum(hx: str) -> float:
+        r, g, b = (int(hx[i:i + 2], 16) / 255.0 for i in (1, 3, 5))
+        f = lambda c: c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+
+    bg_lum = _lum('#1e1b1b')
+    badges = set()
+    names = set()
+    for k in want_order:
+        row = cats.get(k, {}) if isinstance(cats, dict) else {}
+        nm = row.get('name', '')
+        col = str(row.get('color', '')).lower()
+        bdg = row.get('badge', '')
+        tip = row.get('tip', '')
+        check('categories.%s 名称非空不重复' % k, isinstance(nm, str) and bool(nm) and nm not in names, nm)
+        names.add(nm)
+        check('categories.%s 角标非空不重复' % k, isinstance(bdg, str) and bool(bdg) and bdg not in badges, bdg)
+        badges.add(bdg)
+        check('categories.%s 提示短句 6～32 字' % k, isinstance(tip, str) and 6 <= len(tip) <= 32, tip)
+        hex_ok = bool(re.match(r'^#[0-9a-f]{6}$', col))
+        check('categories.%s 颜色为 #rrggbb 且不撞属性/品质色' % k, hex_ok and col not in forbidden, col)
+        if hex_ok:
+            cr = (_lum(col) + 0.05) / (bg_lum + 0.05)
+            check('categories.%s 在暗炭底对比度 ≥ 4.5' % k, cr >= 4.5, round(cr, 2))
+    imap = t.get('internal_map', {})
+    check('internal_map 全部落入七类', isinstance(imap, dict) and bool(imap) and all(v in want_order for v in imap.values()), imap)
+    if groups is not None:
+        g_types = set()
+        for x in groups.get('actors', {}).values():
+            for g in x.get('groups', []):
+                g_types.add(g.get('type', ''))
+                for v in (g.get('types') or {}).values():
+                    g_types.add(v)
+        g_types.add('普攻')
+        check('internal_map 覆盖 skill_groups 全部内部类别', g_types <= set(imap), sorted(g_types - set(imap)))
+    rules = t.get('rules', {})
+    dt = rules.get('damage_tiers', {}) if isinstance(rules, dict) else {}
+    f_r, x_r, t_r = dt.get('fanji', {}), dt.get('xuanji', {}), dt.get('tianji', {})
+    check('damage_tiers TP 阈值严格递增',
+          all(_is_int(v) for v in (f_r.get('tp_max'), x_r.get('tp_min'), x_r.get('tp_max'), t_r.get('tp_min')))
+          and f_r['tp_max'] < x_r['tp_min'] <= x_r['tp_max'] < t_r['tp_min'], dt)
+    check('damage_tiers 冷却阈值严格递增',
+          all(_is_int(v) for v in (f_r.get('cd_max'), x_r.get('cd_min'), x_r.get('cd_max'), t_r.get('cd_min')))
+          and f_r['cd_max'] < x_r['cd_min'] <= x_r['cd_max'] < t_r['cd_min'], dt)
+    check('rules.boundaries 七条边界齐全',
+          isinstance(rules.get('boundaries'), dict)
+          and {'cooldown_only', 'mp_only', 'support_with_chip_damage', 'prep_and_warmup', 'per_battle', 'custom_resource', 'awakening_and_fork'} <= set(rules['boundaries'])
+          and all(isinstance(v, str) and bool(v) for v in rules['boundaries'].values()), list(rules.get('boundaries', {}).keys()))
+    exc = t.get('exceptions', [])
+    check('exceptions 每条含 id/category/reason',
+          isinstance(exc, list) and bool(exc) and all(_is_int(e.get('id')) and e.get('category') in want_order and isinstance(e.get('reason'), str) and bool(e['reason']) for e in exc), len(exc))
+    ex = t.get('extra_skills', {})
+    buckets = ('actor_missing', 'gear_active', 'general_books')
+    seen_extra = {}
+    for b in buckets:
+        m = ex.get(b, {}) if isinstance(ex, dict) else {}
+        check('extra_skills.%s 为非空字典' % b, isinstance(m, dict) and bool(m), b)
+        for sid, cat in (m.items() if isinstance(m, dict) else []):
+            check('extra_skills.%s 技能号与类别合法' % b, str(sid).isdigit() and cat in want_order, (sid, cat))
+            check('extra_skills 跨桶不重复', sid not in seen_extra, (sid, seen_extra.get(sid), b))
+            seen_extra[sid] = b
+    sg_ids = set()
+    if groups is not None:
+        sg_ids.update(str(i) for i in groups.get('attack_shared', []))
+        for x in groups.get('actors', {}).values():
+            sg_ids.update(str(i) for i in x.get('attack', []))
+            for g in x.get('groups', []):
+                sg_ids.update(str(i) for i in g.get('ids', []))
+        overlap = sorted(set(seen_extra) & sg_ids)
+        check('extra_skills 不与 skill_groups 重叠', not overlap, overlap[:10])
+    if rework is not None and groups is not None:
+        passive = {'被动', '光环', '心法', '血脉', '领袖', '领袖说明', '进阶', None}
+        miss_gear = []
+        for k, v in rework.get('skills', {}).items():
+            if not k.isdigit() or not isinstance(v, dict):
+                continue
+            if not (v.get('actor') is None or v.get('actor_only')):
+                continue
+            if v.get('kind') in passive or v.get('kind') == '敌人自疗':
+                continue
+            if k not in sg_ids and k not in seen_extra:
+                miss_gear.append(k)
+        check('装备/套装主动招全部有归类', not miss_gear, miss_gear[:10])
+    if books is not None and groups is not None:
+        db_path = DATA_DIR.parent / 'generated' / 'db' / 'Skills.json'
+        if db_path.is_file():
+            db_sk = {s['id']: s for s in json.loads(db_path.read_text(encoding='utf-8')) if s}
+            miss_gb = []
+            for k in books.get('skills', {}):
+                if not k.isdigit():
+                    continue
+                s = db_sk.get(int(k), {})
+                if s.get('stypeId') in (4, 10, 11) or s.get('occasion', 3) == 3:
+                    continue
+                if k not in sg_ids and k not in seen_extra:
+                    miss_gb.append(k)
+            check('通用技能书主动招全部有归类', not miss_gb, miss_gb[:10])
+    return bad
+
+
+def check_skill_categories(_args) -> bool:
+    return _run_table('skill_categories.json', lambda t: skill_categories_rules(
+        t, _load_opt('skill_groups.json'), _load_opt('skill_rework.json'), _load_opt('general_books.json')))
+
+
 def check_reforge(_args) -> bool:
     return _run_table('reforge.json', lambda t: reforge_rules(t, _load_opt('affix_table.json')))
 
@@ -7160,6 +7282,7 @@ CHECKS = [
     ('affix_slots', check_affix_slots),
     ('skill_level', check_skill_level),
     ('skill_peak', check_skill_peak),
+    ('skill_categories', check_skill_categories),
     ('qiyin_gear', lambda _args: check_qiyin('gear')),
     ('qiyin_drop', lambda _args: check_qiyin('drop')),
     ('qiyin_dragon', lambda _args: check_qiyin('dragon')),

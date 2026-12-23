@@ -145,6 +145,42 @@ class SkillPeakRules(unittest.TestCase):
         self.bad('余势不给')
 
 
+class SkillCategoryRules(unittest.TestCase):
+    """T893 技能类别系统"""
+
+    def setUp(self):
+        d = chk.DATA_DIR
+        self.t, self.g, self.r, self.b = (
+            json.loads((d / n).read_text(encoding='utf-8'))
+            for n in ('skill_categories.json', 'skill_groups.json', 'skill_rework.json', 'general_books.json')
+        )
+
+    def bad(self, text):
+        out = chk.skill_categories_rules(self.t, self.g, self.r, self.b)
+        self.assertTrue(any(text in x for x in out), out)
+
+    def test_ok(self):
+        self.assertEqual(chk.skill_categories_rules(self.t, self.g, self.r, self.b), [])
+
+    def test_color_collision_and_badge_dup(self):
+        self.t['categories']['fanji']['color'] = '#f47c7c'
+        self.bad('不撞属性/品质色')
+        self.t['categories']['fanji']['color'] = '#c8c4bc'
+        self.t['categories']['xuanji']['badge'] = self.t['categories']['fanji']['badge']
+        self.bad('角标非空不重复')
+
+    def test_extra_overlap_and_missing(self):
+        self.t['extra_skills']['actor_missing']['101'] = 'fanji'
+        self.bad('不与 skill_groups 重叠')
+        self.t['extra_skills']['actor_missing'].pop('101')
+        self.t['extra_skills']['gear_active'].pop('345')
+        self.bad('装备/套装主动招')
+
+    def test_internal_map_missing(self):
+        self.t['internal_map'].pop('爆发')
+        self.bad('覆盖 skill_groups')
+
+
 class GuardianPhase4Rules(unittest.TestCase):
     def test_ok_and_absent(self):
         self.assertEqual(chk.guardian_phase4_rules(None), [])
