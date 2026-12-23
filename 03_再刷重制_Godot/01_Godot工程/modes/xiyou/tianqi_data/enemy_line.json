@@ -480,6 +480,165 @@
       },
       "current_hp_max": 50,
       "current_hp_nonlethal": true
+    },
+    "traj_rows": {
+      "_note": "【T879】覆盖表（skill_overrides.json）里还待判或没有的招，生成器先按编译后的序列照实拆出来算轨迹，只给影子用，不替 T609 定档；覆盖表定了之后以覆盖表为准，这里的行自动不用。hp：直伤之外序列里另按最大生命%扣的血，照 4.4 按本档封顶。",
+      "rows": {
+        "765": {
+          "kind": "direct",
+          "role": "minor",
+          "power_pct": 150,
+          "stat": "mat",
+          "target": {
+            "scope": 2,
+            "mode": "original",
+            "group_pct": 60,
+            "random_can_repeat": false
+          },
+          "segments": {
+            "mode": "equal",
+            "count": 1
+          },
+          "basis": "全体魔法直伤一段，半血以下才放；按小招。原招还按造成伤害的 1000% 吸血，照 D299 另算"
+        },
+        "3802": {
+          "kind": "direct",
+          "role": "minor",
+          "power_pct": 150,
+          "stat": "atk",
+          "target": {
+            "scope": 2,
+            "mode": "override",
+            "group_pct": 60,
+            "random_can_repeat": false
+          },
+          "segments": {
+            "mode": "equal",
+            "count": 1
+          },
+          "basis": "序列里「action effect: actors」打我方全体一段，照 3801（D438）的先例按全体；无条件常用，按小招"
+        },
+        "4179": {
+          "kind": "direct",
+          "role": "minor",
+          "power_pct": 150,
+          "stat": "mat",
+          "target": {
+            "scope": 2,
+            "mode": "original",
+            "group_pct": 60,
+            "random_can_repeat": false
+          },
+          "segments": {
+            "mode": "equal",
+            "count": 5
+          },
+          "basis": "全体，每人连挨五段；这只唯一的伤害招，无条件，按小招。另有石化 1 回合没折"
+        },
+        "8079": {
+          "kind": "direct",
+          "role": "minor",
+          "power_pct": 150,
+          "stat": "mat",
+          "target": {
+            "scope": 2,
+            "mode": "original",
+            "group_pct": 60,
+            "random_can_repeat": false
+          },
+          "segments": {
+            "mode": "equal",
+            "count": 2
+          },
+          "hp": {
+            "basis": "target_max_hp",
+            "rate_pct": 40,
+            "scope": 2
+          },
+          "basis": "全体两段常数伤害，改乘魔攻、按小招；序列里每打一个目标全队再扣 10%，四个目标合计 40%"
+        },
+        "8080": {
+          "kind": "direct",
+          "role": "minor",
+          "power_pct": 150,
+          "stat": "atk",
+          "target": {
+            "scope": 4,
+            "mode": "original",
+            "group_pct": 60,
+            "random_can_repeat": true
+          },
+          "segments": {
+            "mode": "equal",
+            "count": 1
+          },
+          "hp": {
+            "basis": "target_max_hp",
+            "rate_pct": 20,
+            "scope": 2
+          },
+          "basis": "随机两人各一段；每打一个目标全队再扣 10%，合计 20%"
+        },
+        "8081": {
+          "kind": "direct",
+          "role": "major",
+          "power_pct": 250,
+          "stat": "mat",
+          "target": {
+            "scope": 1,
+            "mode": "original",
+            "group_pct": 100,
+            "random_can_repeat": false
+          },
+          "segments": {
+            "mode": "equal",
+            "count": 1
+          },
+          "basis": "单体一段，每 3 回合一次，按大招；另扣的 9999 点固定血照 4.4 清零"
+        },
+        "10447": {
+          "kind": "direct",
+          "role": "minor",
+          "power_pct": 150,
+          "stat": "atk",
+          "target": {
+            "scope": 1,
+            "mode": "original",
+            "group_pct": 100,
+            "random_can_repeat": false
+          },
+          "segments": {
+            "mode": "equal",
+            "count": 1
+          },
+          "basis": "小猫试炼专用爪击，单体一段；按四人参考队算，单挑另折"
+        },
+        "10613": {
+          "kind": "direct",
+          "role": "minor",
+          "power_pct": 150,
+          "stat": "atk",
+          "target": {
+            "scope": 5,
+            "mode": "original",
+            "group_pct": 60,
+            "random_can_repeat": true
+          },
+          "segments": {
+            "mode": "equal",
+            "count": 1
+          },
+          "basis": "随机三人各一段，这只唯一的招，按小招；另有三成几率石化没折"
+        },
+        "4439": {
+          "kind": "keep",
+          "basis": "给我方回满血、蓝、怒气，不打人"
+        },
+        "4440": {
+          "kind": "keep",
+          "basis": "给我方回满血、蓝、怒气，不打人"
+        }
+      }
     }
   }
 }

@@ -6,7 +6,7 @@ extends Node
 ##     开着在 22、29 层守层者那场与罕见混编场出新旧对照和待判清单（基准线用 §2.6.7 的示意值，**不是实量**）。
 ## 四、R1 返修（小o 复核 P1×2、P2×3、P3×1）：真实 troop 458／465 页走分支（四选一各 ¼、8111 单独、首回合 842 互斥、领域过滤、血线页 853）、
 ##     整回合用封招后倍率＋解出的 m＋逐回合持续伤害、组与全场按回合相加（两成员同回合叠伤）、组级机制 80%、
-##     非艰险读本档参考队＋直接实量分支不要 R、个体组组级修饰、33 层同槽变身待判不出新值、魔法／幸运列。
+##     非艰险读本档参考队＋直接实量分支不要 R、个体组组级修饰、33 层同槽变身（T879 起出新值）、魔法／幸运列。
 ## 环境变量 T607_REPORT 给了路径时把对照表写进那个文件（交付单附件用）。
 
 const L := preload("res://modes/xiyou/core/tianqi_enemy_line.gd")
@@ -526,7 +526,7 @@ func _r1(reps: Array) -> void:
 	tbl.difficulty.Q = keep[0]
 	tbl.difficulty.floor_overrides = keep[1]
 	L.BASE_OVERRIDE = {}
-	# P2-1 组级修饰个体组也收、成员级不收；33 层 469 同槽变身待判、不出新值
+	# P2-1 组级修饰个体组也收、成员级不收；33 层 469 同槽变身
 	_check("r1.p21.group_mods_individual", L._group_mods([{"mods": ["eternal"]}]) == ["eternal"] and L._group_mods([{"mods": ["alien"]}]).is_empty())
 	_check("r1.p21.not_alien_empty", L.alien_mod(lg22, lg22.enemies[0]).is_empty())
 	L.BASE_OVERRIDE = fx
@@ -534,7 +534,10 @@ func _r1(reps: Array) -> void:
 	var on33 := _battle(st, 469, true)
 	L.PILOT_ONLY = true
 	L.BASE_OVERRIDE = {}
-	_check("r1.p21.33_transform_blocked", int(on33[1].get("floor", 0)) == 33 and _pend_has(on33[1], "同槽变身") and on33[1].enemies[0].new == null and bool(on33[1].get("field", {}).get("incomplete", false)), on33[1].get("pending"))
+	# 【T879】同槽变身已支持：33 层出得来血、攻，两段同一个最大生命
+	var e33: Dictionary = on33[1].enemies[0]
+	_check("t879.33_transform_solved", int(on33[1].get("floor", 0)) == 33 and _pend_has(on33[1], "变身成敌人 930") and e33.new is Dictionary and int(e33.new.mhp) > 0 and e33.new.atk != null and not bool(on33[1].get("field", {}).get("incomplete", false)), [e33.new, e33.flags])
+	_check("t879.33_two_phases", e33.get("phases", []).size() == 2 and int(e33.phases[1].id) == 930 and int(e33.phases[1].mhp) == int(e33.phases[0].mhp), e33.get("phases"))
 	# P3-1 魔法、幸运列
 	var md := L.report_markdown([reps[0]])
 	var e0: Dictionary = reps[0].enemies[0]
@@ -567,6 +570,7 @@ func _run() -> void:
 	var reps: Array = []
 	_shadow(reps)
 	_r1(reps)
+	_t879()
 	L.ENABLED = was[0]
 	L.PILOT_ONLY = was[1]
 	XEnemy.force_roll = -1.0
@@ -581,3 +585,48 @@ func _run() -> void:
 			print("FAIL ", r.name, " ", r.detail)
 	print("TEST_RESULT=" + JSON.stringify({"passed": passed, "total": results.size()}))
 	get_tree().quit.call_deferred(0 if passed == results.size() else 1)
+
+
+# ---------------- T879：多阶段、按回合回满、无关分支、再动、待判招拆招、不打人的 ----------------
+
+func _t879() -> void:
+	var a := L.timeline_of(8, [], [])
+	_check("t879.line.plain", _near(a.pool, 100.0, 1e-9) and _near(a.start[4].hp, 50.0, 1e-9) and a.phases.size() == 1, a)
+	var b := L.timeline_of(8, [], [{"hp": 20, "heal": 1.0, "to": 0, "key": 2}])
+	_check("t879.line.heal_at_20", _near(b.pool, 180.0, 1e-9) and int(b.line_turn[2]) == 4, b)
+	var c := L.timeline_of(8, [], [{"hp": 10, "heal": 1.0, "to": 930, "key": 3}, {"hp": 30, "heal": 1.0, "to": 0, "key": 2}])
+	_check("t879.line.heal_then_transform", _near(c.pool, 260.0, 1e-9) and int(c.line_turn[2]) == 3 and int(c.line_turn[3]) == 5 and c.phases.size() == 2 and int(c.start[5].phase) == 1, c)
+	var c2 := L.timeline_of(8, [], [{"hp": 10, "heal": 0.0, "to": 930, "key": 3}], 2.0)
+	_check("t879.line.transform_no_heal_keeps_blood", _near(c2.pool, 100.0, 1e-9), c2)   # 90 ＋ 剩的 10，不凭空多血
+	var d := L.timeline_of(8, [{"t": 1, "heal": 1.0, "to": 0}, {"t": 2, "heal": 1.0, "to": 0}, {"t": 3, "heal": 1.0, "to": 0}, {"t": 4, "heal": 1.0, "to": 175}], [])
+	_check("t879.line.turn_heals_last_leg", _near(d.pool, 160.0, 1e-9) and int(d.start[3].phase) == 1 and _near(d.start[7].hp, 20.0, 1e-9), d)
+	var g := L.timeline_of(8, [{"t": 4, "heal": 1.0, "to": 0}, {"t": 6, "heal": 1.0, "to": 0}], [])
+	_check("t879.line.turn_heals_longest_leg", _near(g.pool, 800.0 / 3.0, 1e-9), g)
+	# 1 层嘤嘤怪：四页都是「某人在队就给他上状态」，不碰战斗账 → 不挡；有出伤指令的认不出条件照旧挡
+	var st := _state(true)
+	for pi in range(1, 5):
+		var w := L.walk_page(XDB.rec("Troops", 1).pages[pi].list, 0, st, true)
+		_check("t879.walk.t1_page%d_skipped" % (pi + 1), w.block.is_empty() and w.casts.is_empty(), w.block)
+	var bad := [{"code": 111, "indent": 0, "parameters": [4, 4, 0]}, {"code": 339, "indent": 1, "parameters": [0, 0, 1, -2]}, {"code": 0, "indent": 1, "parameters": []}, {"code": 412, "indent": 0, "parameters": []}]
+	_check("t879.walk.touching_branch_still_blocks", not L.walk_page(bad, 0, st, true).block.is_empty())
+	# 真实敌群：两段、再动、待判招、不打人的都出得来
+	var fx := _fixture()
+	for q in [[165, 16, "boss", 2], [466, 30, "guardian", 2], [467, 31, "guardian", 2], [468, 32, "guardian", 2], [469, 33, "guardian", 2], [818, 31, "boss", 2], [2004, 28, "boss", 1], [2019, 31, "boss", 1], [2025, 26, "boss", 1], [823, 17, "boss", 1], [662, 1, "boss", 1]]:
+		var lg := _setup_only(st, int(q[0]))
+		var tb := L.build_traj(lg, lg.enemies[0], 0, str(q[2]), int(q[1]), "jianxian", fx, 8, 8000)
+		_check("t879.traj.%d_no_block" % int(q[0]), tb.block.is_empty() and tb.phases.size() == int(q[3]) and tb.unresolved.is_empty(), [tb.block, tb.phases, tb.unresolved])
+		if int(q[0]) == 662:
+			var nd := L._no_direct(tb, 1000.0, 0.0)
+			_check("t879.no_direct_one_pct", tb.traj.uses.is_empty() and int(nd.x) == maxi(1, roundi(float(tb.traj.A) / 100.0)) and nd.atk != null, nd)
+		else:
+			_check("t879.traj.%d_has_hits" % int(q[0]), not tb.traj.uses.is_empty() and L.xmin_skill(tb.traj) != "", tb.traj.uses.size())
+	var lg33 := _setup_only(st, 469)
+	_check("t879.extra_actions_33", _near(L.extra_actions(lg33.enemies[0], 537), 2.25, 1e-6) and _near(L.extra_actions(null, 930), 1.5, 1e-6), [L.extra_actions(lg33.enemies[0], 537), L.extra_actions(null, 930)])
+	var lg823 := _setup_only(st, 823)
+	var tb8 := L.build_traj(lg823, lg823.enemies[0], 0, "boss", 17, "jianxian", fx, 8, 3000)
+	# 雷霆万钧、以炁化实各半，非第 3、6 回合每次每人封顶 20%：6/8 × 20% × 全队生命
+	var e_tot := 0.0
+	for m in fx.team:
+		e_tot += float(m.mhp)
+	_check("t879.823_hp_pct_capped", _near(tb8.mech, e_tot * 0.2 * 6.0 / 8.0, 1.0), [tb8.mech, e_tot])
+	XZhenqi.battle = {}

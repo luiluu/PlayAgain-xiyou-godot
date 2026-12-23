@@ -6977,6 +6977,17 @@ def enemy_line_rules(table: dict) -> list:
         check(loc, isinstance(ad, dict) and _el_nonneg(ad.get('atk', 0)) and _el_nonneg(ad.get('mat', 0))
               and ad.get('per', 'segment') == 'segment',
               'addon_states 须为非负整数%且依 D437 维持按段触发（不得使用已撤回的 cast_target）')
+    for sid, r in mech.get('traj_rows', {}).get('rows', {}).items():  # T879：待判招的影子拆招
+        loc = 'mechanics.traj_rows.rows.' + str(sid)
+        ok = re.fullmatch(r'[1-9][0-9]*', str(sid)) and isinstance(r, dict) and isinstance(r.get('basis'), str) and r['basis']
+        if ok and r.get('kind') == 'direct':
+            tg, sg, hp = r.get('target', {}), r.get('segments', {}), r.get('hp', {})
+            ok = (r.get('role') in ('attack', 'minor', 'major', 'finisher') and r.get('stat') in ('atk', 'mat', 'atk_mat') and _el_pos(r.get('power_pct'))
+                  and tg.get('scope') in (1, 2, 3, 4, 5, 6) and _el_pos(tg.get('group_pct')) and _el_pos(sg.get('count'))
+                  and (not hp or hp.get('basis') == 'target_max_hp' and _el_pos(hp.get('rate_pct')) and hp['rate_pct'] <= 100 and hp.get('scope') in (1, 2, 3, 4, 5, 6)))
+        elif ok:
+            ok = r.get('kind') == 'keep'
+        check(loc, bool(ok), '拆招行：kind 只认 direct／keep，写明 basis；direct 要有定位、倍率、主属性、范围、段数')
     if 'easter_egg_excluded' in mech:
         for eid, ee in mech['easter_egg_excluded'].items():
             if str(eid).startswith('_'):
