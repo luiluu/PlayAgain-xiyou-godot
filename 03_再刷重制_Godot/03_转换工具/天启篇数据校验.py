@@ -7343,7 +7343,7 @@ def check_placeholders(_args) -> bool:
         t, _load_opt('actor_notes.json') or {}, _load_opt('base_line.json') or {}, _load_opt('six_dim.json') or {}))
 # 每张表一个检查函数：(名字, 函数(args) -> 是否通过)。词条表那张单加 affix_table 时往这里登记。
 def resist_base_rules(table: dict) -> list:
-    """resist_base.json（T889 启封防御公式只看抗性，XTianqiResist 读）：36 层都有、整数、随层不降；地图、场次、等级换层的层号都在 1～36。"""
+    """resist_base.json（T889 启封防御公式只看抗性，XTianqiResist 读）：36 层都有、整数、随层不降；骑士场次的层号在 1～36（别的场次、地图读 enemy_line.json 的 floor_by，不在这张表里另写）。"""
     bad, check = _checker()
     base, std = table.get('base', {}), table.get('std_resist', {})
     want = [str(f) for f in range(1, 37)]
@@ -7353,16 +7353,12 @@ def resist_base_rules(table: dict) -> list:
         drop = [f for f in range(2, 37) if base[str(f)] < base[str(f - 1)]]
         check('base 随层不降', not drop, drop)
     ok = lambda v: _is_int(v) and 1 <= v <= 36
-    for k in ('maps', 'horsemen', 'seals'):
+    for k in ('horsemen',):
         wrong = {a: b for a, b in table.get(k, {}).items() if not ok(b)}
         check('%s 有值且层号在 1～36' % k, table.get(k) and not wrong, wrong)
     check('horsemen 三种场次齐', sorted(table.get('horsemen', {})) == ['body', 'shadow', 'survival'], sorted(table.get('horsemen', {})))
-    check('seals 七印齐', sorted(table.get('seals', {})) == ['bai', 'hei', 'hong', 'hui', 'mo', 'xun', 'zhen'], sorted(table.get('seals', {})))
-    wrong = {a: b for a, b in table.get('troops', {}).items() if not (ok(b) or (isinstance(b, dict) and list(b) == ['actor'] and _is_int(b['actor'])))}
-    check('troops 写层号或 {actor: 角色号}', not wrong, wrong)
-    cap = table.get('level_cap', [])
-    check('level_cap 是 [层, 等级] 且两列都递增、收在 36 层', cap and all(len(r) == 2 and ok(r[0]) and _is_int(r[1]) for r in cap)
-          and all(x[0] < y[0] and x[1] < y[1] for x, y in zip(cap, cap[1:])) and cap[-1][0] == 36, cap[-1:])
+    extra = sorted(set(table) & {'maps', 'seals', 'troops', 'level_cap'})
+    check('按哪层算不在这里另写一份', not extra, extra)
     return bad
 
 

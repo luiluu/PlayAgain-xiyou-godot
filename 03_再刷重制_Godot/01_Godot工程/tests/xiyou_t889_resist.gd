@@ -85,12 +85,12 @@ func _run() -> void:
 		if f > 1:
 			ok = ok and R.base_of(f) >= R.base_of(f - 1)
 	_check("t4_table_complete", ok)
-	_check("t4_level_floor", R.level_floor(1) == 1 and R.level_floor(25) == 8 and R.level_floor(55) == 21 and R.level_floor(81) == 36 and R.level_floor(999) == 36)
+	_check("t4_level_floor", XTianqiEnemyLine.level_floor(25) == 8 and XTianqiEnemyLine.level_floor(55) == 21 and XTianqiEnemyLine.level_floor(81) == 36)
 
 	var s := _state(true)
 	var a: XActor = s.actor(int(s.party[0]))
 	_check("t4_maps", true)
-	for row in [[67, 30], [69, 21], [203, 17], [81, 16], [213, 29], [149, 11]]:
+	for row in [[67, 30], [69, 21], [203, 17], [138, 23], [87, 31], [149, 11]]:
 		s.map_id = row[0]
 		_check("t4_map_%d" % row[0], R.place_floor(s) == row[1], R.place_floor(s))
 	s.map_id = 4

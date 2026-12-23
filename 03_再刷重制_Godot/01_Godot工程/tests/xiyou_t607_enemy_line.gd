@@ -98,22 +98,24 @@ func _examples() -> void:
 	_check("ex4.m91_1614", _near(m91, 1614.0, 1.0), m91)
 	_check("ex4.focus_1650", _near(mfoc, 1650.0, 1e-6), mfoc)
 	_check("ex4.m_7823_over_80pct", _near(mech, 7823.0, 1.5) and mech >= 6250.0 * 0.8, mech)
+	# T889 起通过率＝基准÷(基准＋抗性)：22 层基准 5300、抗性 3000 → 0.63855，跟怪的攻击无关；下面几个数按它手算重写
+	_check("ex4.base_22", XTianqiResist.base_of(22) == 5300.0 and _near(L.pass_rate(3000.0, 22), 5300.0 / 8300.0, 1e-9), XTianqiResist.base_of(22))
 	var xm := L.x_min_of(tr)
 	_check("ex4.xmin_skill_1835", str(xm.skill) == "1835", xm)
-	_check("ex4.xmin_89", int(xm.x) == 89, xm)
-	var st := L.stats_of(89, 33)
-	_check("ex4.x89_atk29_mat59", st.atk == 29 and st.mat == 59, st)
-	var h88 := L.hit_damage(tr, tr.skills["1835"], 88, tr.team[0])
-	var h89 := L.hit_damage(tr, tr.skills["1835"], 89, tr.team[0])
-	_check("ex4.single_hit_89.6_90.7", _near(h88, 89.6, 0.05) and _near(h89, 90.7, 0.05), [h88, h89])
-	var d89 := L.direct_of(tr, 89)
-	_check("ex4.direct_235", _near(d89, 235.0, 1.0), d89)
+	_check("ex4.xmin_66", int(xm.x) == 66, xm)
+	var st := L.stats_of(66, 33)
+	_check("ex4.x66_atk21_mat44", st.atk == 21 and st.mat == 44, st)
+	var h65 := L.hit_damage(tr, tr.skills["1835"], 65, tr.team[0])
+	var h66 := L.hit_damage(tr, tr.skills["1835"], 66, tr.team[0])
+	_check("ex4.single_hit_88.7_90.3", _near(h65, 88.712, 0.01) and _near(h66, 90.287, 0.01), [h65, h66])
+	var d66 := L.direct_of(tr, 66)
+	_check("ex4.direct_226", _near(d66, 225.77, 0.1), d66)
 	var sm := L.solve_member(tr, 6250.0, mech, [50, 30], [])
-	_check("ex4.solve_at_xmin_and_flag", int(sm.x) == 89 and _has(sm.flags, "机制超预算") and _has(sm.flags, "直伤取下限"), sm)
+	_check("ex4.solve_at_xmin_and_flag", int(sm.x) == 66 and _has(sm.flags, "机制超预算") and _has(sm.flags, "直伤取下限"), sm)
 	var fm: Dictionary = sm.get("focus_3560", {})
-	_check("ex4.focus_addon_264", _near(fm.get("addon", 0.0), 264.0, 1e-6), fm)
-	_check("ex4.focus_m_113085", int(fm.get("m", 0)) == 113085 and _has(fm.flags, "超出终结档"), fm)
-	_check("ex4.total_8058", _near(mech + d89, 8058.0, 2.0), mech + d89)
+	_check("ex4.focus_addon_195", _near(fm.get("addon", 0.0), 195.0, 1e-6), fm)
+	_check("ex4.focus_m_12119", int(fm.get("m", 0)) == 12119 and _has(fm.flags, "超出终结档"), fm)
+	_check("ex4.total_8049", _near(mech + d66, 8049.0, 2.0), mech + d66)
 
 	# 例 5 33 层三管血：三管合计＝一份守层者组（H×800%），各管比例照原数据，最大余数取整
 	var bars := L.largest_remainder(8000, [3, 2, 2])
@@ -139,7 +141,7 @@ static func _traj22() -> Dictionary:
 	foc[3] += 1.0
 	var four := [0.0, 0.0, 0.25, 0.0, 0.0, 0.25, 0.0, 0.0]
 	return {
-		"turns": 8, "phi_atk": 33, "A": 2000, "focus_idx": 0, "team": _team(), "addon": {"atk": 100, "mat": 100},
+		"turns": 8, "floor": 22, "phi_atk": 33, "A": 2000, "focus_idx": 0, "team": _team(), "addon": {"atk": 100, "mat": 100},
 		"skills": {
 			"1835": {"power": 90, "stat": "mat", "hit": "mag", "segments": 1, "conc": 1},
 			"919": {"power": 150, "stat": "atk", "hit": "phys", "segments": 1, "conc": 1},
@@ -183,10 +185,10 @@ func _parts() -> void:
 	# x 是满足 ≥ 的最小整数
 	var tr := _traj22()
 	var tgt := 3000.0
-	var sx := L.solve_x(tr, tgt, 89)
-	_check("parts.solve_x_lower_bound", int(sx.x) > 89 and L.direct_of(tr, int(sx.x)) >= tgt and L.direct_of(tr, int(sx.x) - 1) < tgt, sx)
-	var sx2 := L.solve_x(tr, 100.0, 89)
-	_check("parts.solve_x_below_min_takes_min", int(sx2.x) == 89 and bool(sx2.at_min), sx2)
+	var sx := L.solve_x(tr, tgt, 66)
+	_check("parts.solve_x_lower_bound", int(sx.x) > 66 and L.direct_of(tr, int(sx.x)) >= tgt and L.direct_of(tr, int(sx.x) - 1) < tgt, sx)
+	var sx2 := L.solve_x(tr, 100.0, 66)
+	_check("parts.solve_x_below_min_takes_min", int(sx2.x) == 66 and bool(sx2.at_min), sx2)
 	# 直伤与 x 无关（全真伤常数 → 这里用无招轨迹）
 	var flat := {"turns": 8, "phi_atk": 50, "A": 100, "focus_idx": 0, "team": _team(), "addon": {}, "skills": {}, "uses": []}
 	var xmf := L.x_min_of(flat)
@@ -219,8 +221,14 @@ func _parts() -> void:
 	_check("parts.nonlinear_anchor_1333", int(nl.mhp) == 1333 and nl.flags.is_empty(), nl)
 	_check("parts.nonlinear_50_flag", _has(L.max_hp_of(800, 100.0, 0.5).flags, "50%"))
 	_check("parts.nonlinear_100_no_solution", int(L.max_hp_of(800, 100.0, 1.0).mhp) == -1)
-	# 防：r_t 55 → 防 ≈ 81.8% × A；r(f) 1 层 90、30 层 60、31 层 60
-	_check("parts.def_r55", L.defense(1000.0, 55) == 818, L.defense(1000.0, 55))
+	# 防：T889 起按本层基准定。22 层基准 5300、r_t 55 → 5300×45÷55≈4336；拿这个抗性去打，通过率正好回到 55%
+	_check("parts.def_r55", L.defense(22, 55) == 4336 and _near(L.pass_rate(4336.0, 22), 0.55, 1e-4), L.defense(22, 55))
+	# T889（D511）：必中招按归的类型取抗性和承伤率；真实不看抗性
+	var tt := {"def": 5300, "mdf": 0, "take_phys": 50, "take_mag": 80, "take_certain": 80, "hit": 100}
+	var one := {"floor": 22, "phi_atk": 100, "skills": {}, "uses": []}
+	_check("parts.res_physical_certain", _near(L.hit_damage(one, {"power": 100, "stat": "atk", "hit": "certain", "res": "physical", "segments": 1}, 1000, tt), 250.0, 1e-6))
+	_check("parts.res_magical_by_atk", _near(L.hit_damage(one, {"power": 100, "stat": "atk", "hit": "mag", "res": "magical", "segments": 1}, 1000, tt), 800.0, 1e-6))
+	_check("parts.res_true", _near(L.hit_damage(one, {"power": 100, "stat": "atk", "hit": "phys", "res": "true", "segments": 1}, 1000, tt), 1000.0, 1e-6))
 	_check("parts.r_floor", L.r_floor(1) == 90 and L.r_floor(30) == 60 and L.r_floor(31) == 60 and L.r_floor(15) == 76, [L.r_floor(1), L.r_floor(15), L.r_floor(30), L.r_floor(31)])
 	_check("parts.r_tier_offset", L.r_tier(30, -5) == 55, L.r_tier(30, -5))
 	# 认档：多前缀按优先级；十分罕见＝罕见＋修饰；认不出按杂兵报警；无前缀但在首领表 → 首领

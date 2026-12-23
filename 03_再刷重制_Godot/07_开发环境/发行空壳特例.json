@@ -150,6 +150,7 @@
   "XTianqiSkillAffix.bonus": "0",
   "XTianqiSkillLevel.cap": "0",
   "已确认空值安全": {
+    "XTianqiResist.rates": "T889：damage.gd、smart_ai_profiles.gd 都先判 XTianqiResist.on()（或基准大于 0），空壳恒 false，走不到",
     "XTianqiSkillAffix.entry_of": "T873：alien_workshop.gd 的重铸页才调，先判 XTianqiSkillAffix.on()，空壳恒 false，走不到",
     "XTianqiSkillLevel.trained": "T869：skill_mastery.gd 的 level／uses 才调，都先判 groups_on()，空壳恒 false，走不到",
     "XTianqiSkillLevel.to_save": "T869：xstate.gd 只在 mastery_group 不空时调；它只由 XTianqiSkillLevel.write 写，西游档恒空，走不到",
@@ -313,6 +314,8 @@
   "XTianqiAttackLine.confirm_rows": "rows",
   "XTianqiAttackLine.set_hits": "1",
   "XTianqiAttackLine.toji_mult": "1.0",
+  "XTianqiResist.base_of": "1.0",
+  "XTianqiResist.current_floor": "1",
   "XTianqiFukong.repeats": "n",
   "XTianqiFukong.retarget_segment": "seg",
   "XTianqiFukong.cri_bonus": "0.0",

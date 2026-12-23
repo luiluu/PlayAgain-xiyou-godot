@@ -37,7 +37,6 @@ const META_OUT := "tq_resist_out"
 
 static var _data := {}
 static var _kinds := {}
-static var _map_floor := {}
 
 
 static func data() -> Dictionary:
@@ -67,7 +66,6 @@ static func kinds() -> Dictionary:
 static func reload() -> void:
 	_kinds = {}
 	_data = {}
-	_map_floor = {}
 
 
 static func on(s = null) -> bool:
@@ -194,6 +192,11 @@ static func _row(key: String, floor_no: int) -> float:
 	return float(data().get(key, {}).get(str(clampi(floor_no, 1, FLOOR_MAX)), 1.0))
 
 
+## 要让通过率正好是 pass_pct（整数%）得有多少抗性（影子出表用，pass_rate 的反函数）
+static func resist_for(pass_pct: float, base: float) -> float:
+	return base * (100.0 - pass_pct) / pass_pct if pass_pct > 0.0 else 0.0
+
+
 ## 给界面：抗性 resist 在这一层挡掉百分之几（负数＝多挨百分之几）。floor_no 不传＝现在所在的层（战斗里是这场的层）
 static func reduction_pct(resist: float, floor_no := 0) -> float:
 	var f := floor_no if floor_no > 0 else current_floor()
@@ -213,16 +216,12 @@ static func current_floor(logic = null, s = null) -> int:
 	return place_floor(s)
 
 
-## 不在战斗里：固定表 → 地图写的层 → 已通关的最高层
+## 不在战斗里：图表（enemy_line.json 的 floor_by.maps，D509 定稿）→ 地图写的层 → 修行进度层
 static func place_floor(s) -> int:
 	if s == null:
 		return 1
-	var m := int(s.map_id)
-	if not _map_floor.has(m):
-		var f := int(data().get("maps", {}).get(str(m), 0))
-		_map_floor[m] = f if f > 0 else XDungeon.map_floor(m)
-	var v := int(_map_floor[m])
-	return clampi(v if v > 0 else XTianqi.cleared_floors(s), 1, FLOOR_MAX)
+	var mp: Dictionary = XTianqiEnemyLine.table().get("floor_by", {}).get("maps", {}).get(str(int(s.map_id)), {})
+	return clampi(int(mp.floor) if not mp.is_empty() else XTianqiSegAlien.floor_of(s), 1, FLOOR_MAX)
 
 
 ## XBattleLogic.setup 末尾（所有重标之后）调：定层数、给每只敌人定出伤找平数
@@ -236,44 +235,25 @@ static func setup(logic, s: XState) -> void:
 		level_foe(logic, e)
 
 
-## 特殊战先认玩法自己的层，再认敌群固定表，最后按地点
+## 这场算第几层。和调怪（T879）同一份口径：XTianqiEnemyLine.floor_info（七印、守层者、心魔、敌群、角色挑战、神兵试炼、剧情战、地图）。
+## 它不管的三种先认：四骑士三种场次、小猫试炼的龙按 36 层，马老师切磋按切磋对手的层，五条悟试炼按他的等级
 static func battle_floor(logic, s: XState) -> int:
 	if XTianqiHorsemen.active(logic):
 		return int(data().get("horsemen", {}).get(XTianqiHorsemen.mode_of(logic), FLOOR_MAX))
 	for e in logic.enemies:
 		if str(e.horseman.get("rec", {}).get("_ref", "")) == "dragon":
 			return FLOOR_MAX
-	if XTianqiQiyinRule.active(logic):
-		return int(data().get("seals", {}).get(str(XTianqiQiyinRule.fight(logic).seal), 33))
-	var f := XGuardianRework.troop_floor(logic)
-	if f > 0:
-		return f
-	for e in logic.enemies:  # 心魔、马老师切磋（T880 的 spar_floor 也走这里）
-		f = maxi(f, XGuardianRework.guardian_floor(e))
-	if f > 0:
-		return f
-	var trial: Dictionary = XZhenqi.battle.get("scaled", {})
-	if not trial.is_empty() and int(XZhenqi.battle.get("troopId", 0)) == int(logic.troop_id):  # 神兵试炼：参照的那位守层者在哪层就按哪层
-		return clampi(int(trial.ref.floor), 1, FLOOR_MAX)
-	if XTianqiGojoTrial.active(logic):
-		return level_floor(_actor_level(s, 180))
-	var row = data().get("troops", {}).get(str(int(logic.troop_id)))
-	if row is Dictionary:  # 角色自己的挑战战：按这个角色的等级对应的层
-		return level_floor(_actor_level(s, int(row.actor)))
-	return int(row) if row != null else place_floor(s)
-
-
-static func _actor_level(s: XState, id: int) -> int:
-	var a = s.actors.get(id)
-	return int(a.level) if a != null else int(s.actor_max_level)
-
-
-## 等级上限第一次够得着这个等级的那一层
-static func level_floor(level: int) -> int:
-	for r in data().get("level_cap", []):
-		if int(r[1]) >= level:
-			return int(r[0])
-	return FLOOR_MAX
+	var fi := XTianqiEnemyLine.floor_info(logic, s)
+	if str(fi.src) in ["map", "map_name", "progress"]:
+		var f := 0
+		for e in logic.enemies:  # 马老师切磋（T880 的 spar_floor 走这里）
+			f = maxi(f, XGuardianRework.guardian_floor(e))
+		if f > 0:
+			return f
+		if XTianqiGojoTrial.active(logic):
+			var a = s.actors.get(180)
+			return XTianqiEnemyLine.level_floor(int(a.level) if a != null else int(s.actor_max_level))
+	return clampi(int(fi.floor), 1, FLOOR_MAX)
 
 
 # ---- 伤害结算（XDamage._calc_defense 调）----

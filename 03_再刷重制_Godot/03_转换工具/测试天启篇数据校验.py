@@ -151,12 +151,12 @@ class ResistRules(unittest.TestCase):
         self.bad('base 随层不降')
 
     def test_map_floor(self):
-        self.b['maps']['69'] = 40
-        self.bad('maps')
+        self.b['horsemen']['body'] = 40
+        self.bad('horsemen')
 
-    def test_level_cap(self):
-        self.b['level_cap'][3] = [1, 5]
-        self.bad('level_cap')
+    def test_second_floor_table(self):
+        self.b['maps'] = {'69': 21}
+        self.bad('不在这里另写一份')
 
     def test_kind_type(self):
         self.k['skills']['7327']['type'] = 'fixed'
