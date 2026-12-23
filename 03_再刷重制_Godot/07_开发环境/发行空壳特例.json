@@ -138,6 +138,8 @@
   "XTianqiGemPower.full_value": "v",
   "XTianqiWeakAffix.guide_targets": "list",
   "已确认空值安全": {
+    "XTianqiSlotSwap.swap": "T868：指令 128 和挖宝调用；空数组＝不换装备，就是西游档原样（真脚本在非天启档也返回 []）",
+    "XTianqiSlotSwap.item_rec": "T868：XDB.rec 只在 touches_item 为真时调，空壳里恒 false，走不到",
     "XTianqiWeaponAbsorb.targets": "T846：alien_workshop.gd 的 _absorb_section／_absorb 才调，两处都只在 XTianqiWeaponAbsorb.on 为真时才有入口，空壳 on() 恒 false，走不到；即便走到，空列表只显示「还没有能吸取词条的武器」",
     "XTianqiWeaponAbsorb.materials": "T846：alien_workshop.gd 的 _absorb_section／_absorb 才调，两处都只在 XTianqiWeaponAbsorb.on 为真时才有入口，空壳 on() 恒 false，走不到；即便走到，空列表只显示没有材料",
     "XTianqiWeaponAbsorb.slot_error": "T846：alien_workshop.gd 的 _absorb_section／_absorb 才调，两处都只在 XTianqiWeaponAbsorb.on 为真时才有入口，空壳 on() 恒 false，走不到；真脚本能动时本来就返回 \"\"",

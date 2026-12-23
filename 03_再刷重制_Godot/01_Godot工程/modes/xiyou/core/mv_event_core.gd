@@ -381,6 +381,16 @@ func _execute(c: Dictionary):
 			var n := _operand(int(p[2]), int(p[3]))
 			var kind := "weapon" if code == 127 else "armor"
 			var gid := int(p[0])
+			var swap := XTianqiSlotSwap.swap(state(), gid) if kind == "armor" and int(p[1]) == 0 and n > 0 else []  # T868：启封没有的栏位装备
+			if not swap.is_empty() and swap[0] == "item":
+				var got := state().gain_item(int(swap[1]), n * int(swap[2]))
+				if got > 0:
+					_treasure_popup(XDB.rec("Items", int(swap[1])), got)
+				_record_gain("item", int(swap[1]), got, str(XDB.rec("Items", int(swap[1])).get("name", "")))
+				_data_changed()
+				return
+			if not swap.is_empty():
+				gid = int(swap[1])
 			if int(p[1]) == 0 and n > 0:
 				gid = XTianqiWeaponRework.event_weapon(state(), kind, gid)  # T771 启封撤专武
 			var had := state().gear_count(kind, gid)
@@ -391,7 +401,7 @@ func _execute(c: Dictionary):
 			if not (int(p[1]) == 1 and n == 0 and XGearSpend.on(state())) and not (int(p[1]) == 0 and n > 0 and XTianqiWeaponRework.blocks_gear(state(), kind, gid)):  # T771：没给就不弹「获得」
 				_treasure_popup(rec, n if int(p[1]) == 0 else -n)
 			# 装备都是独立物品（YEP_ItemCore）：原版按数据库原件数 $gameParty.numItems 计，所得恒为 0，不进宝箱收获
-			_record_gain(kind, int(p[0]), 0, str(rec.get("name", "")))
+			_record_gain(kind, int(p[0]) if swap.is_empty() else gid, 0, str(rec.get("name", "")))
 		129:
 			if int(p[1]) == 0:
 				state().add_actor(int(p[0]), _notice)  # 超强者在地狱以下不入队：提示走本解释器（地图为宿主提示）

@@ -1,7 +1,7 @@
 extends Node
 ## T868（D501）：33 层守层者变身后（930 号）的天道制裁·混沌至高。正式 33 层首胜必给一把（大厅牢妲再挑战不算），之后每场 0.1%；
 ## 930 原表那一行在天启篇不掷；西游档、开关关掉照原版必掉。
-## 并 T866：产出删除栏位装备的配方在天启篇不显示。
+## 并 T866：产出删除栏位装备的配方在天启篇不显示；事件（指令 128）和挖宝直接给的删除栏位装备换成首饰或材料。
 
 const Kit := preload("res://tests/lib/tq_save_kit.gd")
 
@@ -42,6 +42,8 @@ func _run() -> void:
 	_no_transform()
 	_rows_and_switch()
 	_recipes()
+	await _swap()
+	_dig()
 	XEnemy.force_roll = old_roll
 	kit.teardown()
 	var passed := results.filter(func(r): return r.passed).size()
@@ -163,3 +165,66 @@ func _recipes() -> void:
 		XCrafting.learn(x, int(r.id))
 	var xiyou := beasts.filter(func(r): return XCrafting.known(x, r)).size()
 	_check("deleted_slot_recipes_hidden", beasts.size() > 0 and shown == 0 and off == beasts.size() and xiyou == beasts.size(), [beasts.size(), shown, off, xiyou])
+
+
+func _event_gain(s: XState, id: int) -> void:
+	XState.current = s
+	await MVInterpreter.new(self, 0, 0, [{"code": 128, "indent": 0, "parameters": [id, 0, 0, 1, false]}, {"code": 0, "indent": 0, "parameters": []}]).run()
+
+
+func _armor_count(s: XState, id: int) -> int:
+	return s.gear.filter(func(g): return str(g.kind) == "armor" and int(g.base) == id).size()
+
+
+func _swap() -> void:
+	var s := _state()
+	var bad := []
+	var uses := {}
+	for id in XTianqiSlotSwap.SWAP:
+		var to: Array = XTianqiSlotSwap.SWAP[id]
+		var key := "%s:%d" % [to[0], to[1]]
+		uses[key] = int(uses.get(key, 0)) + 1
+		var rec := XDB.rec("Armors" if to[0] == "armor" else "Items", int(to[1]))
+		if not XTianqiGear.deleted_armor(id) or rec.is_empty() or (to[0] == "armor" and not [9, 10].has(int(rec.etypeId))) or (to[0] == "item" and s.item_gain_blocked(int(to[1]))):
+			bad.append([id, to, str(rec.get("name", ""))])
+	_check("swap_table_usable", bad.is_empty(), bad)
+	var over := uses.keys().filter(func(k): return uses[k] > 2)
+	_check("swap_at_most_twice", over.is_empty(), over)
+	await _event_gain(s, 978)
+	_check("event_gives_jewel", _armor_count(s, 920) == 1 and _armor_count(s, 978) == 0, [_armor_count(s, 920), _armor_count(s, 978)])
+	var before := s.item_count(2530)
+	await _event_gain(s, 4977)
+	_check("event_gives_material", s.item_count(2530) == before + 10 and _armor_count(s, 4977) == 0, [s.item_count(2530) - before])
+	await _event_gain(s, 1844)
+	await _event_gain(s, 639)
+	_check("kept_as_is", _armor_count(s, 1844) == 1 and _armor_count(s, 639) == 1)
+	s.map_id = 5
+	_check("box_renamed", str(XDB.rec("Items", 776).name) == XTianqiSlotSwap.BOX_NAME)
+	XTianqiSlotSwap.ENABLED = false
+	await _event_gain(s, 978)
+	_check("swap_switch_off", _armor_count(s, 978) == 1 and str(XDB.rec("Items", 776).name) == "装备盒:女娲石")
+	XTianqiSlotSwap.ENABLED = true
+	var x := XState.new_game_blank()
+	x.add_actor(1)
+	await _event_gain(x, 978)
+	_check("swap_xiyou_unchanged", _armor_count(x, 978) == 1 and str(XDB.rec("Items", 776).name) == "装备盒:女娲石", _armor_count(x, 978))
+
+
+func refresh_events() -> void:
+	pass
+
+
+## 挖宝走另一条路：预掷值 20 ⇒ 防具档，候选只放一件
+func _dig_one(s: XState, id: int) -> Array:
+	s.rom = {"g": [20], "gn": 0}
+	var out := {"toasts": [], "reserve": 0}
+	XTreasureMap._dig(s, {"ticket": 319, "armor": [id], "item": [], "weapon": [], "common": []}, out)
+	return out.toasts
+
+
+func _dig() -> void:
+	var s := _state()
+	XState.current = s
+	var ring := _dig_one(s, 1089)
+	var mat := _dig_one(s, 4386)
+	_check("dig_swapped", _armor_count(s, 1108) == 1 and s.item_count(270) == 1 and _armor_count(s, 1089) + _armor_count(s, 4386) == 0, [ring, mat])
