@@ -506,10 +506,10 @@ func _r1(reps: Array) -> void:
 	for t in 8:
 		m_ok = m_ok and td.size() == 8 and float(td[t]) >= float(tb22.mech_turn[t]) - 1e-6
 	_check("r1.p2.22.mech_turn_dot", float(tb22.mech_turn[7]) > 0.0 and mono and m_ok and _near(L.mech_dot(15, _team(), [[1.0], [1.0], [1.0], [1.0]], 1), 6000.0, 1e-6), tb22.mech_turn)
-	var foc_on := L.turn_burst(_traj22(), 89, [], 40000.0, {"3560": 113085})
-	var foc_off := L.turn_burst(_traj22(), 89, [], 40000.0)
-	# 第 4 回合集火 4/3 次（常规 ⅓＋血线强制 1）、成长 103%：解出的 m 让每次实扣 40%×9000＝3600（含附伤 264），比只算附伤多 (3600−264)×4/3×1.03
-	_check("r1.p2.focus_uses_solved_m", _near(float(foc_on.per_turn[3]) - float(foc_off.per_turn[3]), (3600.0 - 264.0) * 4.0 / 3.0 * 1.03, 1.0), [foc_on.per_turn[3], foc_off.per_turn[3]])
+	var foc_on := L.turn_burst(_traj22(), 66, [], 40000.0, {"3560": 12119})
+	var foc_off := L.turn_burst(_traj22(), 66, [], 40000.0)
+	# 第 4 回合集火 4/3 次（常规 ⅓＋血线强制 1）、成长 103%：解出的 m 让每次实扣 40%×9000＝3600（含附伤 195），比只算附伤多 (3600−195)×4/3×1.03（T889 新公式的 x、m）
+	_check("r1.p2.focus_uses_solved_m", _near(float(foc_on.per_turn[3]) - float(foc_off.per_turn[3]), (3600.0 - 195.0) * 4.0 / 3.0 * 1.03, 1.0), [foc_on.per_turn[3], foc_off.per_turn[3]])
 	# P2-2 非艰险：本档参考队、S、L 读本档；直接实量分支不要 R
 	var tbl: Dictionary = L.table()
 	var keep := [tbl.difficulty.Q.duplicate(true), tbl.difficulty.floor_overrides.duplicate(true)]
