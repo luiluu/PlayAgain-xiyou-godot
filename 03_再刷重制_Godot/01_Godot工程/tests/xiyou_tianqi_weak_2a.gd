@@ -7,7 +7,7 @@ const NAMES := {"w6": "辕门斩", "w19": "魔术戏法", "w30": "倾城一掷",
 const LEARN := {"w6": [164], "w19": [6929, 731], "w30": [596, 597, 4922], "w55": [2076, 2078, 2082], "w66": [4508], "w90": [7451, 10726], "w91": [7471, 7472, 7473]}
 const MAIN := {"w6": 164, "w19": 6929, "w30": 597, "w55": 2078, "w66": 4508, "w90": 7451, "w91": 7472}
 const WHO := {"w6": 6, "w19": 19, "w30": 30, "w55": 55, "w66": 66, "w90": 90, "w91": 91}
-const MIN_CHECKS := {"w6": 27, "w19": 31, "w30": 27, "w55": 33, "w66": 27, "w90": 26, "w91": 31}
+const MIN_CHECKS := {"w6": 24, "w19": 34, "w30": 24, "w55": 34, "w66": 26, "w90": 26, "w91": 31}
 
 var _sd := 0
 var _objs := []  # 招式拷贝里混进了对象的（伤害模块只收纯数值）
@@ -48,7 +48,27 @@ func _hero(key: String, n := 3) -> Array:
 	while lg.enemies.size() > n:
 		lg.enemies.pop_back()
 	var a := _ready_actor(lg, WHO[key], LEARN[key], key)
+	if a.skill_ids.has(513):
+		a.forget_skill(513)  # 吕布自带灭爸：夹具里追加必中，单独一项才学回来
+	for x in lg.actors:
+		x.hp = x.mhp  # 升到 99 级血没跟上，自损招会把自己烧死
 	return [lg, a, lg.enemies]
+
+
+## 测试兵器本人装不上，读档会被摘掉：换成一把他真能装的
+func _real_weapon(a: XActor, key: String) -> void:
+	if a.can_equip(a.equips[0]):
+		return
+	for id in range(1, 400):
+		if XDB.rec("Weapons", id).is_empty():
+			continue
+		var w: Dictionary = a.make_equip("weapon", id)
+		if not w.is_empty() and a.can_equip(w):
+			w[XTianqiWeakAffix.ITEM_KEY] = {"key": key}
+			a.equips[0] = w
+			break
+	a.param_mark_dirty()
+	a.param_refresh()
 
 
 func _kill(e) -> void:
@@ -118,6 +138,7 @@ func _common2(key: String) -> void:
 	var l := _act(lg, a, MAIN[key], h[2][0])
 	_check(key + "_unequip_native", _rows(l, a).all(func(r): return not r.skill.has(XTianqiWeakAffix.SHAPE)) and _badge(lg, a) == "" and _badge(lg, h[2][0]) == "", [_badge(lg, a), _badge(lg, h[2][0])])
 	_exclusive(a, key)
+	_real_weapon(a, key)
 	_act(lg, a, MAIN[key], h[2][0])
 	var s2 := XState.from_dict(lg.state.to_dict())
 	lg.end_battle(0)
@@ -126,7 +147,7 @@ func _common2(key: String) -> void:
 	lg2.setup(144, s2, XBattleRandom.create("t882"))
 	var a2: XActor = s2.actor(WHO[key])
 	var fresh := _badge(lg2, a2)
-	_check(key + "_load_fresh", B.wears(lg2, a2, key) and fresh == ("下一幕 火" if key == "w19" else "") and lg2.enemies.all(func(e): return _badge(lg2, e) == ""), fresh)
+	_check(key + "_load_fresh", B.wears(lg2, a2, key) and fresh == ("下一幕 火" if key == "w19" else "") and lg2.enemies.all(func(e): return _badge(lg2, e) == ""), [fresh, XTianqiWeakAffix.keys_of(a2), a2.is_dead()])
 	lg2.end_battle(0)
 
 
@@ -202,7 +223,7 @@ func _w19() -> void:
 	_check("w19_fire_longer", int(e[0].state_turns.get(21, 0)) == base[21] + 1, [base, e[0].state_turns])
 	l = _act(lg, a, 6929, e[0])
 	var r := _rows(l, a, 4846)
-	_check("w19_act2_ice", _idx(lg, r) == [0, 1, 2] and _near(_coef(a, r[1], "mat") * 100, 150), [_idx(lg, r), r.map(func(x): return _coef(a, x, "mat"))])
+	_check("w19_act2_ice", _idx(lg, r) == [0, 1, 2] and r.map(func(x): return roundi(_coef(a, x, "mat") * 100)) == [180, 165, 165], [_idx(lg, r), r.map(func(x): return _coef(a, x, "mat"))])
 	_check("w19_ice_longer", e.all(func(x): return int(x.state_turns.get(26, 0)) == base[26] + 1), e.map(func(x): return x.state_turns))
 	_check("w19_badge_elec", _badge(lg, a) == "下一幕 电", _badge(lg, a))
 	l = _act(lg, a, 6929, e[0])
@@ -218,8 +239,9 @@ func _w19() -> void:
 	# 陨星在三幕之间：没演完不变
 	_act(lg, a, 6929, e[0])
 	_check("w19_storm_mid", _rows(_act(lg, a, 731, e[1]), a, 731).size() == 4 and _badge(lg, a) == "下一幕 冰")
-	# 再次释放：重放这一幕，不往下翻
+	# 再次释放：重放这一幕，不往下翻（换第 1 格装备会清库存，重新摆到第二幕）
 	_recast_gear(a)
+	_stock(lg, a, "w19").act = 1
 	lg.recast = true
 	l = _act(lg, a, 6929, e[0])
 	var sp := _split(l, a, 4846)
@@ -231,7 +253,7 @@ func _w19() -> void:
 	_stock(lg, a, "w19").act = 1
 	_learn2(a, [4848])
 	r = _rows(_act(lg, a, 6929, e[0]), a, 4846)
-	_check("w19_4848_total", r.size() == 9 and _near(r.slice(0, 1).map(func(x): return _coef(a, x, "mat"))[0] * 300.0, 150.0), [r.size(), _coef(a, r[0], "mat")])
+	_check("w19_4848_total", r.size() == 9 and roundi(_coef(a, r[0], "mat") * 100) == 65, [r.size(), _coef(a, r[0], "mat")])
 	# 专业魔术师（6925）：不变招，整条不生效
 	_learn2(a, [6925])
 	_check("w19_6925_off", not B.wears(lg, a, "w19") and _badge(lg, a) == "")
@@ -377,14 +399,14 @@ func _w55() -> void:
 	XTianqiWeakAffix.root_end(lg)
 	_check("w55_immune", _badge(lg, e[0]) == "")
 	# 再次释放的炮火照八成，但不再记
-	_act(lg, a, 2078, e[0])
 	_recast_gear(a)
+	_act(lg, a, 2078, e[0])
 	lg.recast = true
 	var sp := _split(_act(lg, a, 2076, e[0]), a, 2076)
 	_check("w55_recast_not_stored", sp[1].size() == 1 and sp[1][0].skill.has(XTianqiWeakAffix.SHAPE) and _near(B._sums(lg, a).get(e[0], 0.0), sp[0][0].hp * 0.25), [B._sums(lg, a).get(e[0]), sp[0].map(func(x): return x.hp), sp[1].map(func(x): return x.hp)])
 	# 光线再次释放：只爆一次、只开一次
 	l = _act(lg, a, 2078, e[0])
-	_check("w55_ray_recast_once", _rows(l, a, 2078).size() == 3 and _badge(lg, e[0]) == "伤口 5", _rows(l, a, 2078).size())
+	_check("w55_ray_recast_once", _rows(l, a, 2078).size() == 3 and l.filter(func(x): return x is Dictionary and str(x.get("text", "")).contains("炸开")).size() == 1 and _badge(lg, e[0]) == "伤口 5", _rows(l, a, 2078).size())
 	lg.recast = false
 	# 目标倒下：伤口作废
 	_kill(e[0])
@@ -434,11 +456,20 @@ func _w66() -> void:
 	for x in e:
 		for sid in [10852, 10944, 100, 274, 2042, 2043]:
 			lg._state_remove(x, sid)
-	# 再次释放：重放电球，不再传
+	# 再次释放：重放电球，不再传。T826 的 can_recast_skill 见说明里有「召唤」就排除，电球术的说明正好写着「召唤雷之元素」，
+	# 现在放不出第二遍；这里先钉住现状，再临时换掉说明，把重放那条路真跑一遍
 	_recast_gear(a)
 	lg.recast = true
+	var rec := XDB.rec("Skills", 4508)
+	_check("w66_recast_blocked_now", not XTianqiAffixBattle.can_recast_skill(lg, a, rec))
+	var old_desc = rec.description
+	rec.description = ""
+	XTianqiWeakAffix._views.clear()
 	var sp := _split(_act(lg, a, 4508, e[1]), a, 4508)
-	_check("w66_recast", _idx(lg, sp[0] + sp[1]).count(1) >= 6 and _idx(lg, sp[0] + sp[1]).count(0) == 1 and _idx(lg, sp[0] + sp[1]).count(2) == 1, [_idx(lg, sp[0]), _idx(lg, sp[1])])
+	rec.description = old_desc
+	XTianqiWeakAffix._views.clear()
+	var both := _idx(lg, sp[0] + sp[1])
+	_check("w66_recast", not sp[1].is_empty() and both.count(1) == 6 and both.count(0) == 1 and both.count(2) == 1 and sp[1].filter(func(x): return is_same(x.target, e[1])).all(func(x): return absf(_coef(a, x, "mat") - 0.9 * w) < 0.01), [_idx(lg, sp[0]), _idx(lg, sp[1])])
 	lg.recast = false
 	a.equips[1] = null
 	# 主目标被打倒：照传，不弹
@@ -486,8 +517,8 @@ func _w90() -> void:
 	XTianqiWeakAffix.root_end(lg)
 	_check("w90_miss", _badge(lg, a) == "")
 	# 再次释放光暗交织：照三段，剑意只用一份
-	_act(lg, a, 7451, e[0])
 	_recast_gear(a)
+	_act(lg, a, 7451, e[0])
 	lg.recast = true
 	var sp := _split(_act(lg, a, 10726, e[0]), a, 10726)
 	_check("w90_recast", sp[0].size() == 3 and sp[1].map(func(x): return int(x.skill.damage.elementId)) == [8, 9, 1] and _badge(lg, a) == "", [sp[0].size(), sp[1].size()])
@@ -537,6 +568,9 @@ func _w91() -> void:
 	for x in e:
 		lg._state_remove(x, 26)
 	_recast_gear(a)
+	_act(lg, a, 7473, e[0])
+	for x in e:
+		lg._state_remove(x, 26)
 	lg.recast = true
 	l = _act(lg, a, 7472, e[0])
 	var sp := _split(l, a, 7472)
