@@ -1192,7 +1192,7 @@ static func attack1_spec(a) -> Dictionary:
 
 
 static func _formula(a, b, item: Dictionary, sp_override: Dictionary = {}) -> float:
-	var sp := sp_override if not sp_override.is_empty() else spec(int(item.get("id", 0)))
+	var sp := sp_override if not sp_override.is_empty() else XTianqiWeakB1C.spec_of(a, item)  # 弱者专属词条卡 1C（T857）：换了形态的招用换过的系数，其余就是 spec(id)
 	var kind := int(item.get("damage", {}).get("type", 1))
 	if sp.has("heal"):
 		var h: Dictionary = sp.heal
@@ -2244,13 +2244,13 @@ static func hp_free(u, skill: Dictionary) -> bool:
 
 
 ## 放了这招给变量加数（var_add {var, add, need_skill}：曼德斯给白起加杀气）
-static func _var_add(u, skill: Dictionary) -> void:
+static func _var_add(u, skill: Dictionary, logic = null) -> void:
 	var va: Dictionary = spec(int(skill.get("id", 0))).get("var_add", {})
 	if va.is_empty() or not (u is XActor) or (va.has("need_skill") and not owns(u, va.need_skill)):
 		return
 	var s := XState.current
 	if s != null:
-		s.set_variable(int(va["var"]), float(s.variable(int(va["var"]))) + float(va.add))
+		s.set_variable(int(va["var"]), float(s.variable(int(va["var"]))) + float(XTianqiWeakB1C.repay_var(logic, int(va["var"]), int(va.add))))  # T857：白起欠着杀气时先还债
 
 
 ## 技能行 hp_equalize 加成比例：放完把己方活着的人生命比例拉平到平均值再加这么多（孙权制衡；原版 Before/After Eval 没移植）
@@ -2299,18 +2299,22 @@ static func _charge(logic, u, f: Dictionary) -> void:
 	var v := mini(cap, int(s.variable(vid)))
 	var before := v
 	if ch.get("gain", {}).has(sid):
-		v += int(ch.gain[sid])
+		var got := int(ch.gain[sid])
 		var gc: Dictionary = ch.get("gain_crit", {})
 		if bool(f.get("crit", false)) and not gc.is_empty() and owns(u, gc.need):
-			v += int(gc.get("n", 1))
+			got += int(gc.get("n", 1))
+		v += XTianqiWeakB1C.repay(logic, u, got)  # 弱者专属词条 白起「长平先赊刀」（T857）：先还债
 	if ch.get("spend", {}).has(sid):
 		var tiers: Array = ch.spend[sid]
 		var cost := int(tiers[1]) if tiers.size() > 1 and v >= int(tiers[1]) else int(tiers[0])
 		cost = mini(cost, v)
+		if XTianqiWeakB1C.is_loan(logic, u, f.skill):  # T857：赊刀——手上的全付掉，欠的点数见 borrow（最多 owe 点）
+			cost = v
+			XTianqiWeakB1C.borrow(logic, u, cap - cost)
 		v -= cost
 		var rk: Dictionary = ch.get("refund_kill", {})
 		if not rk.is_empty() and owns(u, rk.need) and (f.targets as Array).any(func(t): return t is XBattler and not t.is_alive()):
-			v += int(floorf(cost * float(rk.get("rate", 0.5))))
+			v += XTianqiWeakB1C.repay(logic, u, int(floorf(cost * float(rk.get("rate", 0.5)))))  # T857：返还的也先还债
 	v = clampi(v, 0, cap)
 	s.set_variable(vid, v)
 	if ch.has("full_again") and v >= cap and before < cap and owns(u, ch.full_again) and not bool(u.get_meta("xtq_charge_again", false)) and u.is_alive():
@@ -2548,9 +2552,10 @@ static func end_action(logic, u, skill) -> Array:
 		_act_skill = 0
 	if int(st.depth) == 0 and not f.is_empty() and is_same(f.u, u):
 		logs.append_array(XTianqiWeaponRework.splash(logic, f))  # T771 紫霞剑气溅射
-		_var_add(u, f.skill)
+		_var_add(u, f.skill, logic)
 		_foe_states(logic, u, f.skill)
 		if bool(spec(int(f.skill.get("id", 0))).get("tp_drain", false)):
+			XTianqiWeakB1C.note_drain(logic, u, f.skill, float(u.tp))  # 弱者专属词条 天蓬「天蓬神力」（T857）：耗掉的 TP 一半存成余气
 			u.tp = 0.0  # 技能行 tp_drain：放完耗光 TP（天蓬神霄净世诀）
 		_consume(logic, u, f)
 		_charge(logic, u, f)
