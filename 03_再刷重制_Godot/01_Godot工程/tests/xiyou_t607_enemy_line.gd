@@ -571,6 +571,7 @@ func _run() -> void:
 	_shadow(reps)
 	_r1(reps)
 	_t879()
+	_floor_by()
 	L.ENABLED = was[0]
 	L.PILOT_ONLY = was[1]
 	XEnemy.force_roll = -1.0
@@ -629,4 +630,32 @@ func _t879() -> void:
 	for m in fx.team:
 		e_tot += float(m.mhp)
 	_check("t879.823_hp_pct_capped", _near(tb8.mech, e_tot * 0.2 * 6.0 / 8.0, 1.0), [tb8.mech, e_tot])
+	XZhenqi.battle = {}
+
+
+# ---------------- T879：按哪层算（D505、D506，enemy_line.json 的 floor_by） ----------------
+
+func _floor_by() -> void:
+	var st := _state(true)
+	st.set_variable(20, 13)   # 打过 12 层
+	# [敌群, 地图, 层, 档, 按哪条, 名]
+	for q in [[466, 4, 30, "", "guardian", "守层者在大厅开也按本层"], [661, 82, 16, "boss", "troop", "主席在勇者之塔"], [661, 5, 16, "boss", "troop", "主席在 1 层，不随图变"],
+			[823, 5, 17, "boss", "level", "小明 45 级，在 1 层点"], [823, 4, 17, "boss", "level", "小明 45 级，在大厅点"], [2028, 4, 19, "boss", "level", "夏娜 50 级"],
+			[901, 4, 17, "boss", "level", "张三丰突破：901 不是闭关开的"], [903, 4, 12, "guardian", "trial", "神兵跟修行进度"],
+			[291, 83, 16, "", "map", "勇者之塔二层不当 2 层"], [30, 186, 30, "", "map", "神魔战场写死"], [30, 13, 6, "", "map_name", "地图写着层号"], [30, 4, 12, "", "progress", "大厅没层，按进度"]]:
+		st.map_id = int(q[1])
+		var fi := L.floor_info(_setup_only(st, int(q[0])), st)
+		_check("t879.floor.%d@%d %s" % [int(q[0]), int(q[1]), q[5]], int(fi.floor) == int(q[2]) and str(fi.tier) == str(q[3]) and str(fi.src) == str(q[4]) and str(fi.excluded) == "", fi)
+	st.map_id = 5
+	_check("t879.floor.ma_excluded", str(L.floor_info(_setup_only(st, 662), st).excluded) != "")
+	_check("t879.floor.ma_no_values", str(L.shadow_report(_setup_only(st, 662), st).get("skipped", "")).contains("D506"))
+	# 小明 60、75 级同一敌群：取本人够得着的最高一级，没到 60 也按 60
+	XTianqi._joining = true
+	st.add_actor(99)
+	XTianqi._joining = false
+	st.actor_max_level = 99
+	for lv in [[45, 23], [60, 23], [74, 23], [75, 29], [81, 29]]:
+		st.actor(99).change_level_mv(lv[0])
+		_check("t879.floor.824_lv%d" % lv[0], int(L.floor_info(_setup_only(st, 824), st).floor) == lv[1], [st.actor(99).level, L.floor_info(_setup_only(st, 824), st)])
+	_check("t879.floor.level_rows", L.level_floor(10) == 1 and L.level_floor(46) == 18 and L.level_floor(99) == 36, [L.level_floor(10), L.level_floor(46), L.level_floor(99)])
 	XZhenqi.battle = {}

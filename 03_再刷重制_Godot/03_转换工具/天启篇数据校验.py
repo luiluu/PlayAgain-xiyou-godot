@@ -6831,6 +6831,24 @@ def enemy_line_rules(table: dict) -> list:
         return bad
     for sec in ('pilot_floors', 'r_by_floor', 'difficulty', 'tiers', 'modifiers', 'rules', 'skill_grades', 'shapes', 'base_line', 'mechanics'):
         _int_only(table.get(sec), sec, bad)
+    fb = table.get('floor_by', {})  # T879：按哪层算（D505、D506）
+    ok_f = lambda v: type(v) is int and 1 <= v <= 36
+    for sec in ('maps', 'troops', 'excluded', 'seals', 'level_floor', 'breaks', 'trial_troops'):
+        check('floor_by.' + sec, bool(fb.get(sec)), '缺这一段')
+    for sec in ('maps', 'troops'):
+        for k, r in fb.get(sec, {}).items():
+            check('floor_by.%s.%s' % (sec, k), k.isdigit() and ok_f(r.get('floor')), '键要是编号，floor 要是 1～36 的整数')
+    check('floor_by.seals', set(fb.get('seals', {})) == {'bai', 'hong', 'hei', 'hui', 'xun', 'zhen', 'mo'} and all(ok_f(v) for v in fb.get('seals', {}).values()), '七印要齐，层是 1～36 的整数')
+    lf = fb.get('level_floor') or []
+    check('floor_by.level_floor', all(len(r) == 2 and ok_f(r[0]) and type(r[1]) is int for r in lf) and all(a[0] < b[0] and a[1] < b[1] for a, b in zip(lf, lf[1:])), '要是逐行递增的 [层, 等级上限]')
+    for k, r in fb.get('breaks', {}).items():
+        lv = r.get('levels') or []
+        check('floor_by.breaks.' + k, bool(lv) and all(type(v) is int for v in lv) and lv == sorted(lv) and bool(lf) and lv[-1] <= lf[-1][1], 'levels 要从低到高，且不超过等级表')
+    tiers = set(table.get('tiers', {}))
+    for loc, t in [('troops.' + k, r.get('tier')) for k, r in fb.get('troops', {}).items()] + [('breaks.' + k, r.get('tier')) for k, r in fb.get('breaks', {}).items()] + [('trial_troops', fb.get('trial_troops', {}).get('tier'))]:
+        check('floor_by.' + loc, t in tiers, '档位 %r 不在 tiers 里' % t)
+    ex = fb.get('excluded', {}).get('troops', [])
+    check('floor_by.excluded', not {str(t) for t in ex} & (set(fb.get('troops', {})) | set(fb.get('breaks', {}))), '不铺数的敌群不能同时又写死层')
     pf = table.get('pilot_floors')
     check('pilot_floors', isinstance(pf, list) and pf and all(type(f) is int and 1 <= f <= 36 for f in pf), '试点层要是 1～36 的整数')
     rt = table['r_by_floor']

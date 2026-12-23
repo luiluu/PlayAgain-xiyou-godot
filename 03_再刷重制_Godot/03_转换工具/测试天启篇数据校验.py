@@ -2160,6 +2160,15 @@ class EnemyLineT607Tests(unittest.TestCase):
     def test_real_table_passes(self):
         self.assertEqual(chk.enemy_line_rules(self.t), [])
 
+    def test_floor_by_blocked(self):
+        self._bad(lambda t: t.pop('floor_by'), 'floor_by.maps')
+        self._bad(lambda t: t['floor_by']['maps']['186'].__setitem__('floor', 37), 'floor_by.maps.186')
+        self._bad(lambda t: t['floor_by']['troops']['661'].__setitem__('tier', 'king'), 'floor_by.troops.661')
+        self._bad(lambda t: t['floor_by']['seals'].pop('mo'), 'floor_by.seals')
+        self._bad(lambda t: t['floor_by']['breaks']['824'].__setitem__('levels', [75, 60]), 'floor_by.breaks.824')
+        self._bad(lambda t: t['floor_by']['level_floor'].reverse(), 'floor_by.level_floor')
+        self._bad(lambda t: t['floor_by']['excluded']['troops'].append(661), 'floor_by.excluded')
+
     def test_float_coefficient_blocked(self):
         self._bad(lambda t: t['tiers']['rare'].__setitem__('out_share', 50.5), '附则 E')
         self._bad(lambda t: t['difficulty']['W'].__setitem__('lianyu', 1.75), '附则 E')

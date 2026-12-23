@@ -187,7 +187,7 @@ static func split(a: Dictionary, b: Dictionary, n_turns: int) -> Dictionary:
 				skills[str(x[2])] = true
 		direct += d
 		per[int(x[0])] += d
-	return {"direct": direct / float(n_turns), "per_turn": per, "read_hp": read_hp / float(n_turns), "read_hp_skills": skills.keys(), "dot": float(a.dot) / float(n_turns), "ok": ok}
+	return {"direct": direct / float(n_turns), "per_turn": per, "read_hp": read_hp / float(n_turns), "read_hp_skills": skills.keys(), "dot": float(a.dot) / float(n_turns), "kills": a.get("kills", 0), "ok": ok}
 
 
 # ---------------- 标准靶 ----------------
@@ -285,6 +285,7 @@ func _fight(s: XState, n: int, n_turns: int, seed_val: int, hp: float, df: int, 
 		errors.append("dummy:%d:%s" % [n, ",".join(bad)])
 	var rows := []
 	var dot := 0.0
+	var kills := 0   # 靶子被按生命百分比的伤害、斩杀打死几次；当场复活（状态、强化照留），不让后面几回合没靶可打
 	for t in n_turns:
 		for a in logic.actors:
 			if a.hp <= 0:
@@ -293,10 +294,11 @@ func _fight(s: XState, n: int, n_turns: int, seed_val: int, hp: float, df: int, 
 					logic.next_order.append(a)
 			a.hp = a.mhp
 		_fill(foe)
-		var before := _lost(foe)
+		var snap: Dictionary = bd._enemy_snap(logic)
 		logic.start_turn()
 		logic.take_turn_start_logs()
-		dot += _lost(foe) - before
+		dot += _lost(foe)
+		kills += _revive(logic, foe, snap)
 		var guard := 0
 		while guard < 120:
 			var u := logic.next_subject()
@@ -308,23 +310,32 @@ func _fight(s: XState, n: int, n_turns: int, seed_val: int, hp: float, df: int, 
 			if u is XActor and cmd[0] is Dictionary and int(cmd[0].get("scope", 0)) == 1:
 				cmd[1] = foe[0]
 			var pre: Array = foe.map(func(e): return float(e.hp))
+			snap = bd._enemy_snap(logic)
 			logic.act(u, cmd[0], cmd[1])
 			for i in foe.size():
 				var d := float(pre[i]) - float(foe[i].hp)
 				if d > 0.0:
 					rows.append([t, int(u.actor_id) if u is XActor else -1, int(cmd[0].get("id", 0)) if cmd[0] is Dictionary else 0, i, d])
-				if foe[i].is_dead():
-					errors.append("dummy_dead:n%d:t%d" % [n, t])
+			kills += _revive(logic, foe, snap)
 		if logic.is_over():
 			errors.append("over:n%d:t%d" % [n, t])
 			break
 		_fill(foe)
+		snap = bd._enemy_snap(logic)
 		logic.end_turn()
 		dot += _lost(foe)
+		kills += _revive(logic, foe, snap)
 	logic.end_battle(0)
 	tr.members = keep[0]
 	tr.pages = keep[1]
-	return {"rows": rows, "dot": dot}
+	return {"rows": rows, "dot": dot, "kills": kills}
+
+
+func _revive(logic, foe: Array, snap: Dictionary) -> int:
+	var n := foe.filter(func(e): return e.is_dead()).size()
+	if n > 0:
+		bd._revive_enemies(logic, snap)
+	return n
 
 
 static func _fill(foe: Array) -> void:

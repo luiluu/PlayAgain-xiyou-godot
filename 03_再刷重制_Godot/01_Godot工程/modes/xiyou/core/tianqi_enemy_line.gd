@@ -722,8 +722,58 @@ static func shadow_of(logic, s: XState) -> void:
 
 
 static func _floor_of(logic, s: XState) -> int:
+	return int(floor_info(logic, s).floor)
+
+
+## 这场按哪一层、哪一档算（D505、D506）：读 enemy_line.json 的 floor_by，先后见表里 _note。
+## 返回 {floor, tier（"" ＝照名字认档）, src（按哪条定的）, excluded（非空＝不铺数的原因）}
+static func floor_info(logic, s: XState) -> Dictionary:
+	var fb: Dictionary = table().get("floor_by", {})
+	var troop := int(logic.troop_id)
+	var out := {"floor": 0, "tier": "", "src": "", "excluded": ""}
+	var ex: Dictionary = fb.get("excluded", {})
+	if (ex.get("troops", []) as Array).any(func(t): return int(t) == troop):
+		out.excluded = "%s：%s" % [str(ex.get("ref", "")), str(ex.get("reason", ""))]
 	var g := XGuardianRework.troop_floor(logic)
-	return g if g > 0 else XTianqiSegAlien.floor_of(s)
+	if g > 0:
+		return out.merged({"floor": g, "src": "guardian"}, true)
+	if XGuardianRework.xinmo_on(logic):   # 闭关心魔跟参照的守层者；901 也是张三丰的突破战，靠这一句分开
+		for e in logic.enemies:
+			var xf := XGuardianRework.xinmo_floor(e)
+			if xf > 0:
+				return out.merged({"floor": xf, "tier": "guardian", "src": "xinmo"}, true)
+	var tr: Dictionary = fb.get("troops", {}).get(str(troop), {})
+	if not tr.is_empty():
+		return out.merged({"floor": int(tr.floor), "tier": str(tr.get("tier", "")), "src": "troop"}, true)
+	var seal := str(XTianqiQiyinRule.fight(logic).get("seal", ""))
+	if fb.get("seals", {}).has(seal):
+		return out.merged({"floor": int(fb.seals[seal]), "src": "seal"}, true)
+	var br: Dictionary = fb.get("breaks", {}).get(str(troop), {})
+	if not br.is_empty():
+		# 同一敌群有几个等级的挑战：取本人等级够得着的最高一级；没有本人（单测、量数）取最低一级
+		var lv := int(br.levels[0])
+		var aid := int(br.get("actor", 0))
+		if aid > 0 and s.actors.has(aid):
+			for v in br.levels:
+				if int(v) <= int(s.actors[aid].level):
+					lv = maxi(lv, int(v))
+		return out.merged({"floor": level_floor(lv), "tier": str(br.get("tier", "")), "src": "level"}, true)
+	var tt: Dictionary = fb.get("trial_troops", {})
+	if (tt.get("troops", []) as Array).any(func(t): return int(t) == troop):
+		return out.merged({"floor": clampi(XTianqi.cleared_floors(s), 1, 36), "tier": str(tt.get("tier", "")), "src": "trial"}, true)
+	var mp: Dictionary = fb.get("maps", {}).get(str(int(s.map_id)), {})
+	if not mp.is_empty():
+		return out.merged({"floor": int(mp.floor), "src": "map"}, true)
+	return out.merged({"floor": XTianqiSegAlien.floor_of(s), "src": "map_name" if XDungeon.map_floor(int(s.map_id)) > 0 else "progress"}, true)
+
+
+## 角色等级 → 等级上限第一次够得着它的那层
+static func level_floor(lv: int) -> int:
+	var rows: Array = table().get("floor_by", {}).get("level_floor", [])
+	for r in rows:
+		if int(r[1]) >= lv:
+			return int(r[0])
+	return int(rows[-1][0]) if not rows.is_empty() else 0
 
 
 static func base_of(f: int, dkey: String) -> Dictionary:
@@ -734,10 +784,15 @@ static func base_of(f: int, dkey: String) -> Dictionary:
 
 ## 只读：算这一场的新旧对照与待判清单（不改任何敌人）
 static func shadow_report(logic, s: XState) -> Dictionary:
-	var f := _floor_of(logic, s)
+	var fi := floor_info(logic, s)
+	var f := int(fi.floor)
 	var dkey := str(s.flags.get("tianqi", {}).get("difficulty", ""))
 	var rep := {"troop": int(logic.troop_id), "floor": f, "difficulty": dkey, "enemies": [], "groups": [], "pending": []}
 	var pend: Array = rep.pending
+	rep["floor_src"] = str(fi.src)
+	if str(fi.excluded) != "":
+		rep["skipped"] = str(fi.excluded)
+		return rep
 	if f <= 0:
 		pend.append({"idx": -1, "what": "认不出这场所在层（地图层与修行进度层都是 0），不出新值"})
 		return rep
@@ -755,6 +810,8 @@ static func shadow_report(logic, s: XState) -> Dictionary:
 		var nm := str(e.data().get("name", ""))
 		var td := tier_of_name(nm, XEnemy.boss_id(e.enemy_id))
 		var ee_tab: Dictionary = table().get("mechanics", {}).get("easter_egg_excluded", {})
+		if str(fi.tier) != "":
+			td = {"tier": str(fi.tier), "mods": td.mods, "flags": td.flags}
 		if ee_tab.has(str(e.enemy_id)):
 			var ee_info: Dictionary = ee_tab[str(e.enemy_id)]
 			td = {"tier": "horseman", "mods": [], "flags": ["彩蛋首领排除统一线（%s：%s）" % [str(ee_info.get("ref", "D436")), str(ee_info.get("reason", "彩蛋不改"))]]}

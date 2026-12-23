@@ -158,6 +158,11 @@ func _dump(key: String) -> void:
 			if not out.has("pages"):
 				out["pages"] = {}
 			out.pages[job.key] = _pages(int(job.troop))
+		# 按哪层算：出表工具和游戏里的生成器各算一遍，必须一样。骑士、五条悟、七首之龙不进线；小明 75 级那场要本人在队才认得出，不对
+		if job.has("calc_floor") and not str(job.kind) in ["天启骑士", "五条悟试炼", "七首之龙", "木桩"] and str(job.key) != "B824@75":
+			var fi: Dictionary = XTianqiEnemyLine.floor_info(logic, st)
+			if int(fi.floor) != int(job.calc_floor) or (str(fi.excluded) != "") != job.has("excluded"):
+				out.errors.append([key, job.key, "按哪层算对不上：生成器 %d（%s），出表 %d" % [int(fi.floor), str(fi.src), int(job.calc_floor)]])
 		for k in cfg.get("bases", {}):  # {候选 K: 基准线}：同一场只开一次，几个 K 一起解
 			if not row.has("target"):
 				row["target"] = {}
@@ -225,7 +230,7 @@ func _target(logic, st: XState, job: Dictionary, key: String, base_line: Diction
 	res.groups = groups.map(func(g): return {"kind": g.kind, "tier": g.tier, "members": g.members, "b_hp": g.b_hp, "b_out": g.b_out})
 	res["U"] = u
 	EL.BASE_OVERRIDE = {}
-	if check and bool(cfg.get("cross_check", false)) and force.is_empty() and int(st.map_id) > 0 and XDungeon.map_floor(st.map_id) == f:
+	if check and bool(cfg.get("cross_check", false)) and force.is_empty() and int(st.map_id) > 0 and not job.has("excluded") and int(EL.floor_info(logic, st).floor) == f:
 		_cross(logic, st, job, key, res, base_line)
 	return res
 

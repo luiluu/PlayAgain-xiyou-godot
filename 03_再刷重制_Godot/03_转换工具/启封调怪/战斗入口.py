@@ -25,7 +25,6 @@ LEVEL_CAP = [[1, 10], [5, 15], [6, 20], [8, 25], [10, 30], [12, 33], [13, 35], [
 # T609 漏的：角色自己的突破招 → 公共事件 → 开战。学会等级读 Classes.json（自检里核），层＝等级上限第一次够得着的那层
 BREAK = [(823, '小明', 45, 1554), (824, '小明', 60, 1555), (824, '小明', 75, 1556), (902, '张无忌', 45, 1597), (901, '张三丰', 45, 1600), (2028, '夏娜', 50, 1706)]
 BREAK_SKILL = {1554: (99, 8064), 1555: (99, 8065), 1556: (99, 8066), 1597: (87, 5844), 1600: (86, 5856), 1706: (152, 10017)}
-SEAL_FLOOR = {'bai': 31, 'hong': 31, 'hei': 32, 'hui': 33, 'xun': 34, 'zhen': 35, 'mo': 36}
 
 
 def load(p):
@@ -58,6 +57,7 @@ class Entry:
         src = load(ROOT / '00_设计/启封敌人招式清单.json')
         self.troop_paths = {int(t): p for t, p in src['troop_paths']}
         self.map_paths = {int(m): p for m, p in src['map_paths']}
+        self.floor_by = load(TQ / 'enemy_line.json')['floor_by']
         self._door()
         self._entry_floor()
 
@@ -116,7 +116,32 @@ class Entry:
         t = self.troops[troop] if troop < len(self.troops) else None
         return '＋'.join(self.enemies[int(m['enemyId'])]['name'] for m in (t or {}).get('members', []))
 
+    def calc(self, j):
+        """按哪一层、哪一档算（D505、D506）：规则在 enemy_line.json 的 floor_by，和生成器 floor_info 同一份、同一先后；取数时逐场互对"""
+        fb, t = self.floor_by, str(j['troop'])
+        j['calc_floor'], j['floor_src'] = j['floor'], '地图写着层号' if j.get('scaled') else '玩法规定'
+        if j['troop'] in fb['excluded']['troops']:
+            j['excluded'] = '%s：%s' % (fb['excluded']['ref'], fb['excluded']['reason'])
+        if j['guard'] or j['kind'] in ('木桩', '七印', '心魔', '天启骑士', '七首之龙', '五条悟试炼', '大厅'):
+            return
+        if t in fb['troops']:
+            r = fb['troops'][t]
+            j.update(calc_floor=r['floor'], floor_src='表里按敌群写死（%s）' % r['ref'], tier={'*': r['tier']})
+        elif t in fb['breaks']:
+            lv = j.get('level', fb['breaks'][t]['levels'][0])
+            j.update(calc_floor=level_floor(lv), floor_src='按角色等级（%d 级）' % lv, tier={'*': fb['breaks'][t]['tier']})
+        elif j['troop'] in fb['trial_troops']['troops']:
+            j.update(floor_src='跟修行进度，和本层守层者一比一', tier={'*': fb['trial_troops']['tier']})
+        elif str(j['map']) in fb['maps']:
+            j.update(calc_floor=fb['maps'][str(j['map'])]['floor'], floor_src='表里按地图写死（初稿）')
+
     def jobs(self):
+        out = self._jobs()
+        for j in out:
+            self.calc(j)
+        return out
+
+    def _jobs(self):
         out = []
 
         def add(key, troop, mp, floor, prog, how, kind, **kw):
@@ -178,7 +203,7 @@ class Entry:
                 boss = i == len(v['troops']) - 1
                 n = len(self.troops[int(t)]['members'])
                 bi = next((k for k, m in enumerate(self.troops[int(t)]['members']) if int(m['enemyId']) == int(v['boss']['enemy'])), 0) if boss else -1
-                add('Q%s-%d' % (s, i + 1), int(t), int(v['map']), SEAL_FLOOR[s], 37, '七印祭坛·%s 第 %d 场%s' % (v['seal'], i + 1, '（首领）' if boss else ''), '七印', guard=False, scaled=False,
+                add('Q%s-%d' % (s, i + 1), int(t), int(v['map']), self.floor_by['seals'][s], 37, '七印祭坛·%s 第 %d 场%s' % (v['seal'], i + 1, '（首领）' if boss else ''), '七印', guard=False, scaled=False,
                     tier={str(k): 'outer' if k == bi else 'elite' for k in range(n)}, special={'kind': 'qiyin', 'seal': s, 'boss': boss})
         add('D221', 221, 54, 36, 37, '里副本首领打赢后出的龙隙', '七首之龙', guard=False, scaled=False, tier={'*': 'outer'}, special={'kind': 'dragon'})
         for t, lv, nm in ((1, 25, '怀玉'), (2, 55, '新宿')):

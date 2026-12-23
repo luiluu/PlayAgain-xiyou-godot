@@ -152,10 +152,8 @@ class Book:
         return infos[m]['name'] if infos[m]['name'] not in ('挑战神魔之塔',) else infos[last]['name']
 
     def floor_of(self, j):
-        """这场拿哪一层比：有层号的就是那层；没层号的取「最早进得去的层」和「原版血量对应的层」里大的那个"""
-        if j['kind'] in ('随机遇敌', '事件战', '深渊') and not j.get('scaled'):
-            return max(j['floor'], self.home.get(self.region(j['map']), (1, 0))[0])
-        return j['floor']
+        """这场按哪一层算：战斗入口.calc 按 enemy_line.json 的 floor_by 定好了"""
+        return j['calc_floor']
 
     def battle(self, key):
         j = self.jobs[key]
@@ -216,8 +214,7 @@ def write_list(bk, path):
                 for k in ('def', 'mdf', 'out', 'harm'):
                     assert all(x[k] == e[k] for x in five), ('五档的 %s 不一样，这一列得拆开' % k, key, e['name'])
                 harm = sorted(set(e['harm'].values()))
-                fl = '地图写着层号' if j.get('scaled') else '玩法规定' if j['kind'] not in ('随机遇敌', '事件战', '深渊') else \
-                    '地图没层号，不跟层缩血；按原版血量折到这层（最早 %d 层进得去）' % j['floor']
+                fl = j['floor_src']
                 w.writerow([key, b['floor'], fl, j['kind'], j['how'], j['troop'], e['i'] + 1, e['id'], e['name'].strip(), TIER_CN[bk.tier1(j, e)], when] +
                            [round(x['hp']) for x in five] + [x['atk'] for x in five] + [x['mat'] for x in five] +
                            [e['def'], e['mdf'], '～'.join(str(v) for v in sorted({min(x['agi'] for x in five), max(x['agi'] for x in five)})), '%.3g' % e['out'], '%.3g' % e['focus'][1] if e['focus'][0] else '', '～'.join(n0(h) for h in ([harm[0], harm[-1]] if len(harm) > 1 else harm)),
@@ -339,6 +336,9 @@ def write_target(bk, k, path, note):
                     if str(e['id']) in bk.egg:
                         x = {**x, 'pool': None, 'out': None}
                         new, why = {}, '彩蛋首领，D436 不改'
+                    elif j.get('excluded'):
+                        x = {**x, 'pool': None, 'out': None}
+                        new, why = {}, j['excluded']
                     elif x['tier'] == 'horseman':
                         why = '骑士、五条悟试炼第一轮不进线（骑士只换算不改数，归 T014）'
                     hp = new.get('mhp') if new.get('mhp') and new['mhp'] > 0 else x['pool']
@@ -438,12 +438,7 @@ def main():
         if base:
             if not a.k:
                 sys.exit('要出目标值得给 --k（可以给几个），只要现值加 --no-target')
-            probe = Book.__new__(Book)  # 没层号的地图要先知道拿哪层比：只用原版数据，不用取数
-            probe.entry, probe.jobs = entry, {j['key']: j for j in jobs}
-            probe.home = probe._homes()
-            for j in jobs:
-                j['cmp_floor'], j['map_floor_note'] = probe.floor_of(j), j['floor']
-            cfg['jobs'] = [{**j, 'floor': j['cmp_floor']} for j in jobs]
+            cfg['jobs'] = [{**j, 'floor': j['calc_floor']} for j in jobs]
             k0 = float(base['freeze']['K'])
             cfg['bases'] = {'%g' % k: {f: {d: {**b, 'H': round(b['H'] * k / k0)} for d, b in v.items()} for f, v in base['base'].items()} for k in a.k}
             cfg['difficulty'] = base['difficulty']
