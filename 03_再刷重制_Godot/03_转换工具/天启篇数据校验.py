@@ -4965,6 +4965,7 @@ def breaker_weapons_rules(t: dict, db_dir: Path = None) -> list:
         check('refine 的 min_floor、level、quality 是正整数，gold 非负', all(_is_int(rf.get(k)) and rf[k] > 0 for k in ('min_floor', 'level', 'quality')) and _is_int(rf.get('gold')) and rf['gold'] >= 0, str(rf))
         check('refine.prefix 非空', isinstance(rf.get('prefix'), str) and bool(rf['prefix']))
         check('refine.weapons 是武器号', bool(rf.get('weapons')) and all(_is_int(x) and x in _db_ids('Weapons.json', db_dir) for x in rf.get('weapons', [])), str(rf.get('weapons')))
+        check('refine.prices 只写名单里的武器，物品号与数量有效', all(str(k).isdigit() and int(k) in rf.get('weapons', []) and _is_int(v.get('gold')) and v['gold'] >= 0 and v.get('items') and all(m.get('id') in item_ids and _is_int(m.get('count')) and m['count'] > 0 for m in v['items']) for k, v in rf.get('prices', {}).items()), str(rf.get('prices')))
         check('refine.items 物品号与数量有效', bool(rf.get('items')) and all(m.get('id') in item_ids and _is_int(m.get('count')) and m['count'] > 0 for m in rf.get('items', [])), str(rf.get('items')))
     weapons_db = json.loads(((db_dir or DB_DIR) / 'Weapons.json').read_text(encoding='utf-8'))
     db_names = {w['name'] for w in weapons_db if isinstance(w, dict) and w.get('name')}

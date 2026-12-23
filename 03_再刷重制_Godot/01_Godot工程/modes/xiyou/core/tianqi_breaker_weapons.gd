@@ -504,6 +504,12 @@ static func refine_price() -> Dictionary:
 	return data().get("refine", {})
 
 
+## 这一件的精铸价：表里 prices.<武器号> 有单写的用它，没有用统一价
+static func refine_cost(item: Dictionary) -> Dictionary:
+	var r := refine_price()
+	return r.get("prices", {}).get(str(int(item.get("base", 0))), r)
+
+
 ## 能精铸的：表里的旧兵，等级还没到精铸那一档（精铸只改等级、品质，不另记标记）
 static func refinable(item) -> bool:
 	var r := refine_price()
@@ -550,7 +556,7 @@ static func refine_error(s: XState, item: Dictionary) -> String:
 		return "未持有这件兵器"
 	if who != null and int(who.level) < int(r.level):
 		return "佩戴者尚未达到 %d 级，请先卸下" % int(r.level)
-	return _price_error(s, r)
+	return _price_error(s, refine_cost(item))
 
 
 ## 原地精铸：同一个实例，词条、宝珠、镶嵌都不动，等级品质换档，词条补满条数。返回 {ok: 新补的词条} 或 {error}，失败不动材料
@@ -579,7 +585,7 @@ static func refine(s: XState, item: Dictionary, rng := Callable()) -> Dictionary
 	var list: Array = (item.get("tianqi_affixes", []) as Array).duplicate(true)
 	var added := XTianqiAffixRoll.fill(item, list, XTianqiAffixRoll._difficulty(s), rng)
 	XTianqiAffixRoll.set_affixes(item, list)
-	_pay_price(s, r)
+	_pay_price(s, refine_cost(item))
 	for a in s.members():
 		a.param_mark_dirty()
 		a.refresh_passive()

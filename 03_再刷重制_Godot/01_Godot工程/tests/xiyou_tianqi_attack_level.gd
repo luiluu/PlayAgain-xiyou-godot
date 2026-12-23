@@ -264,9 +264,13 @@ func _warehouse() -> void:
 		var w := XGear.create("weapon", int(wid), s)
 		s.gear.append(w)
 		if w != null and XStarWarehouse._gear.size() < list.size():
-			s.gain_item(2530, 999)
-			s.gain_item(3411, 99)
+			s.gain_item(2530, 999 - s.item_count(2530))
+			s.gain_item(3411, 99 - s.item_count(3411))
 			_check("wh.refine.%d" % wid, not B.is_refined(w) and B.refine(s, w).has("ok") and B.is_refined(w))
+			var cost: Array = B.refine_cost(w).items  # 按把定价：扣的就是这一把的价
+			_check("wh.cost.%d" % wid, cost.all(func(m): return s.item_count(int(m.id)) == {2530: 999, 3411: 99}[int(m.id)] - int(m.count)), [cost, s.item_count(2530), s.item_count(3411)])
+			s.gain_item(2530, 999 - s.item_count(2530))
+			s.gain_item(3411, 99 - s.item_count(3411))
 		_check("wh.deposit.%d" % wid, XStarWarehouse.deposit_gear(s, w) == "", XStarWarehouse.last_error)
 	var n := list.size() + 1
 	XStarWarehouse._loaded_path = "<unloaded>"  # 从盘上重读一遍，走 JSON
