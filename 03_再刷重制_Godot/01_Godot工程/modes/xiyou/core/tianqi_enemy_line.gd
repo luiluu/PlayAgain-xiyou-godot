@@ -1067,6 +1067,7 @@ static func _solve_group(logic, g: Dictionary, rows: Array, f: int, dkey: String
 		for us in tb.traj.uses:
 			row.cast_sum[str(us.skill)] = [us.per_turn.reduce(func(acc, v): return acc + float(v), 0.0), int(tb.traj.skills[us.skill].power), us.sel.reduce(func(acc, v): return acc + float(v), 0.0)]
 		row["x"] = res.get("x", -1)
+		row["powers_cut"] = res.get("powers", {})   # 单次超封顶时压低过的招 {招号: 整招%}：攻是配着它解的，只抄攻不改招会超伤
 		if float(tb.get("ls_ref_pool", 0.0)) > 0.0:
 			var lin2: Dictionary = tb.lin.duplicate(true)
 			lin2.pool_add.append(float(tb.ls_ref_pool))

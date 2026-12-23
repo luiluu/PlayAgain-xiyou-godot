@@ -22,7 +22,7 @@ func run(in_path: String, out_path: String) -> void:
 	if str(cfg.mode) == "team":
 		_teams()
 	else:
-		for key in DIFFS:
+		for key in cfg.get("diffs", DIFFS):  # T879：可以只取一部分难度（调怪表.py 一档一份，断了接着跑）
 			_dump(key)
 			print("STEP ", key)
 	var f := FileAccess.open(out_path, FileAccess.WRITE)
@@ -217,7 +217,7 @@ func _target(logic, st: XState, job: Dictionary, key: String, base_line: Diction
 	for g in groups:
 		EL._solve_group(logic, g, rows, f, key, base, n, res.pending, e_now)
 	for row in rows:
-		var o := {"i": row.idx, "tier": row.tier, "mods": row.mods, "pool": row.get("pool", null), "out": row.get("out", null), "new": row.new, "flags": row.flags, "phases": row.get("phases", []), "ls_cap": row.get("mhp_if_ls_cap", null)}
+		var o := {"i": row.idx, "tier": row.tier, "mods": row.mods, "pool": row.get("pool", null), "out": row.get("out", null), "new": row.new, "flags": row.flags, "phases": row.get("phases", []), "ls_cap": row.get("mhp_if_ls_cap", null), "cut": row.get("powers_cut", {})}
 		if key == "jianxian" and check:
 			o["casts"] = row.get("cast_sum", {})
 			o["mech"] = row.get("mech", null)

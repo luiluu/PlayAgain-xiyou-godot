@@ -10,6 +10,7 @@
 base、difficulty 的写法和 tianqi_data/enemy_line.json 一样，定稿后可以直接搬进去。K 只乘在 H（我方每回合伤害）上：H(K) ＝ H × K ÷ freeze.K。
 """
 import argparse
+import hashlib
 import csv
 import json
 import math
@@ -318,7 +319,7 @@ def thin(bk):
 
 def write_target(bk, k, path, note):
     head = ['战斗', '层', '类别', '怎么进', '敌群号', '第几只', '敌人号', '名字', '档位', '难度', '血量·现值', '血量·目标', '目标÷现值', '目标血池（没折机制）', '物攻·现值', '物攻·目标', '魔攻·现值', '魔攻·目标', '物防·现值', '物防·目标',
-            '魔防·现值', '魔防·目标', '敏捷·现值', '敏捷·目标', '固定减伤·现值', '固定减伤·目标', '每回合该打掉我方多少血', '变身后', '血量·目标（吸血按档位上限计）', '出不了完整目标值的原因']
+            '魔防·现值', '魔防·目标', '敏捷·现值', '敏捷·目标', '固定减伤·现值', '固定减伤·目标', '每回合该打掉我方多少血', '变身后', '血量·目标（吸血按档位上限计）', '攻要配着压低的招', '单次仍超封顶', '出不了完整目标值的原因']
     st = Counter()
     with open(path, 'w', newline='', encoding='utf-8-sig') as fh:
         w = csv.writer(fh)
@@ -347,7 +348,8 @@ def write_target(bk, k, path, note):
                     harm = max(e['harm'].values(), default=0)
                     w.writerow([key, t['floor'], j['kind'], j['how'], j['troop'], e['i'] + 1, e['id'], e['name'].strip(), TIER_CN[x['tier']], dn, round(e['hp']), hp, '%.3g' % (hp / e['hp']) if hp and e['hp'] else '', x['pool'],
                                 e['atk'], new.get('atk'), e['mat'], new.get('mat'), e['def'], new.get('def'), e['mdf'], new.get('mdf'), e['agi'], new.get('agi'), round(harm), 0 if hp else '', x['out'],
-                                '；'.join('第 %d 回合变成敌人 %d，最大生命 %s' % (p['turn'], p['id'], n0(p['mhp'])) for p in x.get('phases', [])[1:]), x.get('ls_cap'), why])
+                                '；'.join('第 %d 回合变成敌人 %d，最大生命 %s' % (p['turn'], p['id'], n0(p['mhp'])) for p in x.get('phases', [])[1:]), x.get('ls_cap'),
+                                '、'.join('%s→%s%%' % (q, n0(v)) for q, v in (x.get('cut') or {}).items()), '是' if any('次迭代后仍超' in q for q in x['flags']) else '', why])
     return st
 
 
@@ -377,6 +379,33 @@ def trial_base(raw, team, entry):
     return {'_note': '【试算，不是实量】H＝现行守层者那场艰险开场血 ÷ 8 回合，再抹成逐层不降；参考队＝艰险丙档中位装备 3 强 1 弱一支队，隔几层读一次、中间沿用低的那层；群效率 G 用设计稿 2.6.7 的示意数；五档 Q、R 都先当 100。E2 量完整份换掉。',
             'freeze': {'K': raw['stamp']['base_damage'], 'enemy_hp_pct': raw['stamp']['enemy_hp_pct'], 'kind': '试算'}, 'raw_H': {str(f): round(v) for f, v in zip(fl, rawh)}, 'base': base,
             'difficulty': {c: {d: [100] * 6 for d in DIFF} for c in 'QR'}}
+
+
+DIFFS = ['xunchang', 'jianxian', 'jiusi', 'lianyu', 'zhengdao']
+
+
+def dump_parts(cfg, save):
+    """一档难度起一次游戏、出完就落盘；中途断了重跑同一条命令，已出的档直接用。工程、参数有任何改动，指纹就变，不会用旧数。"""
+    h = hashlib.md5(json.dumps(cfg, ensure_ascii=False, sort_keys=True).encode())
+    proj = 起引擎.PROJ
+    for f in sorted([*(proj / 'modes/xiyou').rglob('*.gd'), *(proj / 'modes/xiyou/tianqi_data').rglob('*.json'), *起引擎.HERE.glob('*.gd')]):
+        h.update(f.read_bytes())
+    raw = None
+    for d in DIFFS:
+        part = Path('%s.%s.%s.json' % (save, d, h.hexdigest()[:10]))
+        one = load(part) if part.exists() else 起引擎.run({**cfg, 'diffs': [d]}, part)
+        print('取完', d, len(one['rows']), '行', flush=True)
+        if raw is None:
+            raw = one
+            continue
+        if one['stamp'] != raw['stamp']:
+            sys.exit('各档取数时的规则不一样，删掉 %s.* 重取' % save)
+        raw['rows'] += one['rows']
+        raw['errors'] += one['errors']
+        raw['cross_n'] = raw.get('cross_n', 0) + one.get('cross_n', 0)
+        for k, v in one.get('pages', {}).items():
+            raw['pages'].setdefault(k, v)
+    return raw
 
 
 def main():
@@ -419,7 +448,7 @@ def main():
             cfg['bases'] = {'%g' % k: {f: {d: {**b, 'H': round(b['H'] * k / k0)} for d, b in v.items()} for f, v in base['base'].items()} for k in a.k}
             cfg['difficulty'] = base['difficulty']
             cfg['cross_check'] = True
-        raw = 起引擎.run(cfg, a.save_raw)
+        raw = dump_parts(cfg, a.save_raw)
         raw['jobs'] = jobs
         raw['base_note'] = base['_note'] if base else ''
         raw['base_kind'] = base['freeze'].get('kind', '实量') if base else ''
