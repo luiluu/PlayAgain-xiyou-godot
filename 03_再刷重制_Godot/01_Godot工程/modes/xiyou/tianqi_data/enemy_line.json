@@ -107,7 +107,7 @@
     }
   },
   "floor_by": {
-    "_note": "这场按哪一层算（D505、D506，Kyo 2026-12-23）。生成器和 03_转换工具/启封调怪 共用这一份。先后：守层者认敌群 → excluded → troops → 七印 seals → 角色挑战 breaks → 神兵试炼 trial_troops → maps → 地图名里的层 → 都没有才用修行进度层。maps 是初稿，等 Kyo 过目。",
+    "_note": "这场按哪一层算（D505、D506，Kyo 2026-12-23）。生成器和 03_转换工具/启封调怪 共用这一份。先后：excluded 只挂标记 → 七印 seals（七印书卷借规则的不算）→ 守层者认敌群 → 心魔 → troops → 角色挑战 breaks → 神兵试炼 trial_troops → maps → 地图名里的层 → 都没有才用修行进度层。maps 是初稿，等 Kyo 过目。",
     "maps": {
       "67": {"floor": 30, "name": "牛马关"},
       "69": {"floor": 21, "name": "天之上"},

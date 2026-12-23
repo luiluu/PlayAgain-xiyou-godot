@@ -734,6 +734,11 @@ static func floor_info(logic, s: XState) -> Dictionary:
 	var ex: Dictionary = fb.get("excluded", {})
 	if (ex.get("troops", []) as Array).any(func(t): return int(t) == troop):
 		out.excluded = "%s：%s" % [str(ex.get("ref", "")), str(ex.get("reason", ""))]
+	# 七印要先认：第三场借的就是守层者的敌群号。七印书卷（enemy_only）只是借规则，场子还是原来那场，不算七印
+	var qf := XTianqiQiyinRule.fight(logic)
+	var seal := str(qf.get("seal", ""))
+	if fb.get("seals", {}).has(seal) and not bool(qf.get("enemy_only", false)):
+		return out.merged({"floor": int(fb.seals[seal]), "src": "seal"}, true)
 	var g := XGuardianRework.troop_floor(logic)
 	if g > 0:
 		return out.merged({"floor": g, "src": "guardian"}, true)
@@ -745,9 +750,6 @@ static func floor_info(logic, s: XState) -> Dictionary:
 	var tr: Dictionary = fb.get("troops", {}).get(str(troop), {})
 	if not tr.is_empty():
 		return out.merged({"floor": int(tr.floor), "tier": str(tr.get("tier", "")), "src": "troop"}, true)
-	var seal := str(XTianqiQiyinRule.fight(logic).get("seal", ""))
-	if fb.get("seals", {}).has(seal):
-		return out.merged({"floor": int(fb.seals[seal]), "src": "seal"}, true)
 	var br: Dictionary = fb.get("breaks", {}).get(str(troop), {})
 	if not br.is_empty():
 		# 同一敌群有几个等级的挑战：取本人等级够得着的最高一级；没有本人（单测、量数）取最低一级
@@ -801,7 +803,12 @@ static func shadow_report(logic, s: XState) -> Dictionary:
 		return rep
 	# 旧值（现行全部重标之后的实际数值）＋认档
 	var rows: Array = []
-	var guard_troop := XGuardianRework.troop_floor(logic) > 0
+	var guard_troop := str(fi.src) == "guardian"
+	var seal_boss := -1   # 七印首领用天外首领档，同场其余一律精英
+	if str(fi.src) == "seal":
+		var qf := XTianqiQiyinRule.fight(logic)
+		if bool(qf.get("boss", false)):
+			seal_boss = int(XTianqiQiyin.seal_info(str(qf.seal)).get("boss", {}).get("enemy", -1))
 	for i in logic.enemies.size():
 		var e: XEnemy = logic.enemies[i]
 		var old := {}
@@ -812,10 +819,14 @@ static func shadow_report(logic, s: XState) -> Dictionary:
 		var ee_tab: Dictionary = table().get("mechanics", {}).get("easter_egg_excluded", {})
 		if str(fi.tier) != "":
 			td = {"tier": str(fi.tier), "mods": td.mods, "flags": td.flags}
+		if str(fi.src) == "seal":
+			td = {"tier": "outer" if e.enemy_id == seal_boss else "elite", "mods": td.mods, "flags": td.flags}
+			if e.enemy_id == seal_boss:
+				seal_boss = -1   # 同名的只认第一只
 		if ee_tab.has(str(e.enemy_id)):
 			var ee_info: Dictionary = ee_tab[str(e.enemy_id)]
 			td = {"tier": "horseman", "mods": [], "flags": ["彩蛋首领排除统一线（%s：%s）" % [str(ee_info.get("ref", "D436")), str(ee_info.get("reason", "彩蛋不改"))]]}
-		elif not e.horseman.is_empty():
+		elif not e.horseman.is_empty() and str(fi.src) != "seal":   # 七印首领也用这个字段记换算，但它要按揭印层出数（D505）
 			td = {"tier": "horseman", "mods": [], "flags": ["特殊战（骑士／鸿钧／影子等）第一轮不进线"]}
 		var row := {"idx": i, "id": e.enemy_id, "name": nm, "hidden": e.hidden, "tier": td.tier, "mods": td.mods, "old": old, "new": null, "flags": td.flags.duplicate()}
 		for fl in td.flags:

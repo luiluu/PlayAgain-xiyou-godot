@@ -647,6 +647,21 @@ func _floor_by() -> void:
 		st.map_id = int(q[1])
 		var fi := L.floor_info(_setup_only(st, int(q[0])), st)
 		_check("t879.floor.%d@%d %s" % [int(q[0]), int(q[1]), q[5]], int(fi.floor) == int(q[2]) and str(fi.tier) == str(q[3]) and str(fi.src) == str(q[4]) and str(fi.excluded) == "", fi)
+	# 七印第三场借的是守层者的敌群号，层照揭印层、首领用天外首领；七印书卷只借规则，层不变
+	st.map_id = 54
+	var line_was = st.flags.tianqi.get("line", "")
+	st.flags.tianqi["line"] = "war"   # 没选线的档七印不开
+	XTianqiQiyinRule.prepare("bai", true, {})
+	var lq := _setup_only(st, 52)
+	var qi := L.floor_info(lq, st)
+	_check("t879.floor.seal_boss", int(qi.floor) == 31 and str(qi.src) == "seal" and XGuardianRework.troop_floor(lq) == 7, qi)
+	L.PILOT_ONLY = false
+	var qr: Array = L.shadow_report(lq, st).get("enemies", [])
+	L.PILOT_ONLY = true
+	_check("t879.floor.seal_tiers", qr.filter(func(x): return str(x.tier) == "outer").size() == 1 and qr.all(func(x): return str(x.tier) in ["outer", "elite"]), qr.map(func(x): return x.tier))
+	lq.get_meta(XTianqiQiyinRule.META)["enemy_only"] = true
+	_check("t879.floor.seal_scroll", int(L.floor_info(lq, st).floor) == 7, L.floor_info(lq, st))
+	st.flags.tianqi["line"] = line_was
 	st.map_id = 5
 	_check("t879.floor.ma_excluded", str(L.floor_info(_setup_only(st, 662), st).excluded) != "")
 	_check("t879.floor.ma_no_values", str(L.shadow_report(_setup_only(st, 662), st).get("skipped", "")).contains("D506"))
